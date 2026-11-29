@@ -108,6 +108,20 @@ export function talkLine(ctx: TalkContext) {
   return pick(STAGE_LINES[ctx.stage - 1]);
 }
 
+/**
+ * 남의 펫이 먼저 하는 말(2026-11-29 ④, 코드 세션이 정함): 그 펫의 단계·값은 모르므로 곳·때의 말(캠프파이어 맵·모험·농장, 아침·밤)을,
+ * 없으면 2단계 말을 쓴다. 힘이 없으면(weak, 배부름이나 함께함 0) 0일 때 말. 주인님을 부르는 말은 없다.
+ */
+export function otherPetLine(place: TalkContext['place'], hour: number, weak: boolean) {
+  if (weak) return pick(ZERO_LINES);
+  const lines: string[] = [];
+  if (place && place !== 'campfire') lines.push(...PLACE_LINES[place]);
+  if (place === 'campfireMap') lines.push(...PLACE_LINES.campfire);
+  if (hour >= 6 && hour <= 11) lines.push(...PLACE_LINES.morning);
+  if (hour >= 19 || hour <= 5) lines.push(...PLACE_LINES.night);
+  return pick(lines.length ? lines : STAGE_LINES[1]);
+}
+
 /** 글로 말하기에서 칭찬으로 치는 낱말(칭찬하기와 간격·횟수를 같이 셈) */
 export function isPraiseText(text: string) {
   return ['잘했어', '착해', '최고'].some((w) => text.includes(w));

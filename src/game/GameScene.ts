@@ -208,6 +208,7 @@ import { HUSH_HOLD_MS, openHush } from './hush';
 import { inSafeZone, spawnCandidates, type MonsterKind } from './dungeon';
 import { isMonsterTarget, MonsterField, registerMonsterAnims } from './monsters';
 import { inWorkSafeZone, workOpenArea, workSpawnCandidates } from './workMonsters';
+import { Chatter, CHATTER_CHECK_MS, type ChatterSpeaker } from './chatter';
 import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate } from './farmLayout';
@@ -252,7 +253,7 @@ import { byInput } from '../ui/touch';
 import { sound } from '../sound/engine';
 import { bgmForMap, isBossYard, toggleSfx, weaponSfx, zoneBgm, type SfxKey } from '../sound/catalog';
 import { BGM_FADE } from '../sound/engine';
-import { FAREWELL_LINE } from './petLines';
+import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
 
 /** 창을 내리거나 다른 탭으로 가도 작업을 이어 가도록 확인하는 간격 */
 const WORK_TICK_MS = 250;
@@ -584,6 +585,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 맵 위 내 펫 말풍선(내 화면에만, 2.5초) */
   private petBubble: HTMLElement | null = null;
   private petBubbleTimer = 0;
+  /** 남의 펫 머리 위 말풍선(먼저 말 걸기, 사람 id마다, 보일 때만 자리를 고침) */
+  private readonly otherPetBubbles = new Map<string, { el: HTMLElement; until: number }>();
+  /** NPC·펫 먼저 말 걸기(chatter.ts) */
+  private readonly chatter = new Chatter();
+  private nextChatterAt = 0;
   /** 전쟁터의 손전등 시야 */
   private flashlight!: Flashlight;
   private gloom!: Gloom;
@@ -1913,6 +1919,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.doors.clear();
     this.walkDoors = [];
     this.npcs.clear();
+    this.chatter.clear();
+    for (const { el } of this.otherPetBubbles.values()) el.remove();
+    this.otherPetBubbles.clear();
     this.npcGoal = null;
     this.npcOpenTimer?.remove();
     this.npcOpenTimer = null;
@@ -1991,6 +2000,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const picking = this.updatePickupHint();
     this.updateFarmPanel(picking);
     this.placeNameTags();
+    if (time >= this.nextChatterAt) {
+      this.nextChatterAt = time + CHATTER_CHECK_MS;
+      this.chatter.tick(time, this.chatterSpeakers());
+    }
     this.updateMinimap(time);
     this.updateChapterMap(time);
     // 거래소 안에 있으면 시세판을 1분마다 새로 받는다(Market.refresh가 1분 안에는 건너뛴다).
@@ -3155,6 +3168,71 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.petBubble.style.left = `${(head.x - cam.worldView.x) * cam.zoom}px`;
       this.petBubble.style.top = `${(head.y - 2 - cam.worldView.y) * cam.zoom}px`;
     }
+    // 남의 펫 말풍선(먼저 말 걸기): 떠 있는 동안만, 펫이 안 보이거나 시간이 지나면 지운다.
+    if (this.otherPetBubbles.size) {
+      const now = this.time.now;
+      for (const [id, bubble] of this.otherPetBubbles) {
+        const other = this.others.get(id)?.pet;
+        if (now >= bubble.until || !other?.visibleNow) {
+          bubble.el.remove();
+          this.otherPetBubbles.delete(id);
+          continue;
+        }
+        const head = other.head;
+        bubble.el.style.left = `${(head.x - cam.worldView.x) * cam.zoom}px`;
+        bubble.el.style.top = `${(head.y - 2 - cam.worldView.y) * cam.zoom}px`;
+      }
+    }
+  }
+
+  /**
+   * 먼저 말 걸기(chatter.ts): 화면에 보이는 NPC, 내 펫, 남의 펫. 자는 펫은 말하지 않는다.
+   * 내 펫은 말 걸기 칸을 비우고 보냈을 때와 같은 말(talkLine, 그날 첫 인사는 뺌)을 머리 위에만 띄운다(상태 창 줄은 그대로).
+   */
+  private chatterSpeakers(): ChatterSpeaker[] {
+    const list: ChatterSpeaker[] = [];
+    for (const npc of this.npcs.visible(this.cameras.main.worldView)) {
+      list.push({ key: `npc:${npc.spec.id}`, say: () => (this.npcs.chatter(npc), true) });
+    }
+    const mine = this.me?.pet;
+    const care = this.petCare;
+    if (mine?.visibleNow && !mine.asleep && care?.kind && !this.farewelling) {
+      list.push({
+        key: 'pet:me',
+        say: () => {
+          const v = care.values();
+          const { place, hour } = this.petTalkPlace();
+          this.petSay(talkLine({ stage: care.stage, zero: care.zero, greet: false, fullness: v.fullness, energy: v.energy, company: v.company, place, hour }));
+          return true;
+        },
+      });
+    }
+    for (const [id, avatar] of this.others) {
+      const pet = avatar.pet;
+      if (!pet?.visibleNow || pet.asleep) continue;
+      list.push({ key: `pet:${id}`, say: () => this.otherPetSay(id, pet.weak) });
+    }
+    return list;
+  }
+
+  /** 남의 펫 머리 위 말풍선(PET_BUBBLE_MS). 자리는 placeNameTags가 고친다. */
+  private otherPetSay(id: string, weak: boolean) {
+    const root = document.getElementById('hud');
+    if (!root) return false;
+    let bubble = this.otherPetBubbles.get(id);
+    if (!bubble) {
+      const el = document.createElement('div');
+      el.className = 'player-tag pet-say';
+      el.append(document.createElement('div'));
+      (el.firstChild as HTMLElement).className = 'bubble';
+      root.append(el);
+      bubble = { el, until: 0 };
+      this.otherPetBubbles.set(id, bubble);
+    }
+    const { place, hour } = this.petTalkPlace();
+    (bubble.el.firstChild as HTMLElement).textContent = otherPetLine(place === 'campfire' ? null : place, hour, weak);
+    bubble.until = this.time.now + PET_BUBBLE_MS;
+    return true;
   }
 
   /**
@@ -4555,6 +4633,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcGoal = null;
     this.stopWork();
     this.npcs.greet(npc, this.me.tile);
+    this.chatter.bump(`npc:${npc.spec.id}`, this.time.now);
     this.npcOpenTimer = this.time.delayedCall(NPC_OPEN_DELAY_MS, () => {
       this.npcOpenTimer = null;
       if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens);
@@ -6261,6 +6340,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     (this.petBubble.firstChild as HTMLElement).textContent = text;
     this.petBubble.hidden = false;
+    this.chatter.bump('pet:me', this.time.now);
     window.clearTimeout(this.petBubbleTimer);
     this.petBubbleTimer = window.setTimeout(() => {
       if (this.petBubble) this.petBubble.hidden = true;

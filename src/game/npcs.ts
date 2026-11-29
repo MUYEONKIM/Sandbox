@@ -143,6 +143,14 @@ function saveTalkBook() {
   }
 }
 
+/** 지금까지 센 이야기 수(세지 않음). NPC가 먼저 말할 때 쓴다. 기기에 적지 못하면 null. */
+function peekTalkCount(id: string): number | null {
+  const book = readTalkBook();
+  if (!book) return null;
+  const n = book[id]?.n;
+  return Number.isFinite(n) ? (n as number) : 0;
+}
+
 /** 이번 이야기를 하나 세고 센 수를 돌려준다. 기기에 적지 못하면 null(처음 온 사람도 단골도 아님). */
 function talkCount(id: string): number | null {
   const book = readTalkBook();
@@ -341,14 +349,28 @@ export class NpcCrew {
     this.tags.say(npc.tag, this.pickLine(npc.spec.id, first), NPC_BUBBLE_MS);
   }
 
+  /** 화면(+32px) 안에 있는 NPC(먼저 말 걸기, chatter.ts) */
+  visible(view: Phaser.Geom.Rectangle): Npc[] {
+    return this.list.filter((npc) => this.onScreen(npc, view));
+  }
+
+  /**
+   * 먼저 말 걸기(2026-11-29 ④): 말을 걸 때와 같은 규칙으로 한 줄을 골라 머리 위 말풍선에 띄운다. 돌아보지 않고, 첫 인사는 쓰지 않으며
+   * (내가 말을 걸 때 첫 인사가 그대로 나옴), 그 기기의 이야기 수(처음 온 사람·단골)는 세지 않는다.
+   */
+  chatter(npc: Npc) {
+    this.tags.say(npc.tag, this.pickLine(npc.spec.id, false, false), NPC_BUBBLE_MS);
+  }
+
   /**
    * 대사 고르기(npc-lines-1128.md 2절): 맵에 들어와 처음이면 첫 인사. 크리스마스·새해 첫날이면 그날 첫 번 뒤 이야기에 날 줄을 한 번.
    * 그 밖에는 3번에 1번 그때 줄(때·계절·날·처음 온 사람·단골), 나머지는 늘 하는 말. 바로 앞 3줄은 다시 고르지 않는다.
+   * count가 false면(먼저 말 걸기) 이야기 수를 세지 않고 지금까지 센 수로 고른다.
    */
-  private pickLine(npcId: string, first: boolean): string {
+  private pickLine(npcId: string, first: boolean, count = true): string {
     const id = talkId(npcId);
     const lines = npcLinesOf(npcId);
-    const count = talkCount(id);
+    const talks = count ? talkCount(id) : peekTalkCount(id);
     if (!lines) return DEFAULT_GREET;
     if (first) return lines.greet;
     const now = kstNow();
@@ -362,8 +384,8 @@ export class NpcCrew {
     if (!line && Math.random() < 1 / 3) {
       const moment = [lines.phase[talkPhase(now.hour)], lines.season[talkSeason(now.month)]];
       if (day) moment.push(lines.day[day]);
-      if (count !== null && count <= NEWCOMER_TALKS) moment.push(lines.newcomer);
-      if (count !== null && count > REGULAR_TALKS) moment.push(lines.regular);
+      if (talks !== null && talks <= NEWCOMER_TALKS) moment.push(lines.newcomer);
+      if (talks !== null && talks > REGULAR_TALKS) moment.push(lines.regular);
       line = pickOne(moment.filter((text) => !recent.includes(text)));
     }
     line ??= pickOne(lines.always.filter((text) => !recent.includes(text))) ?? pickOne(lines.always) ?? lines.greet;
