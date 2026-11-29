@@ -33,6 +33,8 @@ export interface PetGuestHost {
   fed(food: PetFood, grade: Grade | null, left: number | null): void;
   /** 돌보기가 됐다(같은 맵에 알림) */
   cared(owner: string, act: PetAct): void;
+  /** 내가 그 펫에게 한 말(채팅 [펫] 탭, 펫이 답할 때만) */
+  said(text: string): void;
 }
 
 const ACTS = [
@@ -278,11 +280,13 @@ export class PetGuestPanel {
     if (pet) this.render(pet);
   }
 
-  private async doAct(act: 'pat' | 'praise' | 'play', reply?: string) {
+  private async doAct(act: 'pat' | 'praise' | 'play', reply?: string, said?: string) {
     const pet = this.who ? this.host.pet(this.who) : null;
     if (!pet || (act === 'play' && pet.asleep) || this.cooldown(act) > 0) return;
     const r = await this.send(act);
-    if (r) this.react(act, r, reply);
+    if (!r) return;
+    if (said) this.host.said(said);
+    this.react(act, r, reply);
   }
 
   /** 서버 답에 맞춰 그 펫의 동작과 말(내 펫 창과 같은 말, 하트 없음) */
@@ -315,7 +319,7 @@ export class PetGuestPanel {
       if (this.cooldown('praise') > 0) return;
       this.input.value = '';
       this.input.blur();
-      await this.doAct('praise');
+      await this.doAct('praise', undefined, text);
       return;
     }
     if (this.cooldown('talk') > 0) return;
@@ -324,6 +328,7 @@ export class PetGuestPanel {
     this.input.value = '';
     this.input.blur();
     const ctx = this.ctx(r);
+    if (text) this.host.said(text);
     this.say(text ? replyTo(text, ctx) : guestTalkLine(ctx));
   }
 

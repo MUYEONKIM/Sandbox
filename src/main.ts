@@ -477,7 +477,7 @@ function enterGame(
 
   const scene = new GameScene(inventory, hud, keys, chat, tags, minimap, session, economy, office, shop, castle, fame, elevator, casino, notices, board, wanted, exchange, market, groundUi, dungeon, dungeonData.monsters, coop, forge, adventure, adventureWindow, chapterMap, new BoxUi(root, session, economy, groundUi));
 
-  wirePets(root, scene, hud, economy, info, adventure, petCare);
+  wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 
   hud.onUsePotion = () => scene.drinkSelectedPotion();
   hud.onReselect = () => scene.reloadOrRotate();
@@ -525,8 +525,11 @@ function foodIcon(food: PetFood) {
  * 펫(2026-11-28 코드 묶음 7): 상태 창, 고르는 창·입양 창·작별 창, 정보창 줄, 인벤토리 '펫' 탭, 상점 간식 수를 PetCare(서버 값)에 잇는다.
  * 처음 접속한 계정(펫 없음, 잃은 적 없음)은 고르는 창이 뜨고 고를 때까지 닫히지 않는다(사용자 결정 ⑤).
  */
-function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Economy, info: InfoView, adventure: Adventure, petCare: PetCare) {
+function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Economy, info: InfoView, adventure: Adventure, petCare: PetCare, chat: ChatBox, myName: () => string) {
   scene.petCare = petCare;
+  // 채팅 [펫] 탭(2026-11-30 ⑥): 펫의 말과 내가 펫에게 한 말(내 닉네임)
+  scene.onPetLine = (name, text) => chat.petLine(name, text);
+  const said = (text: string) => chat.petLine(myName(), text, true);
   const foodName = (food: PetFood) =>
     food === 'treat' ? '펫 간식' : isCropId(food) ? (economy.cropInfo(food)?.name ?? food) : (economy.lootItem(food)?.name ?? food);
   const countOf = (food: PetFood) => (food === 'treat' ? economy.petTreats : isCropId(food) ? economy.cropCount(food) : economy.stashCount(food));
@@ -573,6 +576,7 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
     foods,
     fed,
     adopt: () => openPick(true),
+    said,
     favorites: (kind) => favoriteFoods(kind).map(foodName),
     rename: () => {
       const current = petCare.name;
@@ -600,6 +604,7 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
     foods,
     fed,
     cared: (owner, act) => scene.sendPetCare(owner, act),
+    said,
   });
   petGuestPanel = guest;
   scene.onOtherPetClick = (owner) => guest.open(owner);

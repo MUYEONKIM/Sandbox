@@ -1276,6 +1276,72 @@ canvas {
   display: none;
 }
 
+/*
+ * 채팅 기록 위 탭 [전체] [펫](2026-11-30 ⑥). 기록과 같은 어두운 바탕, 고른 탭은 금색 글자와 밑줄.
+ * 보지 않는 탭에 새 줄이 오면 글자 오른쪽 위 작은 점(.unread). 접은 채팅에서는 숨긴다.
+ */
+.chat-tabs {
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  pointer-events: auto;
+}
+
+#hud .chat-tab {
+  position: relative;
+  padding: 1px 12px 2px;
+  color: var(--text-dim);
+  background: rgb(20 14 10 / 82%);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-image: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+#hud .chat-tab.on {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+
+.chat-tab-dot {
+  display: none;
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  background: #e8566e;
+  border-radius: 50%;
+}
+
+.chat-tab.unread .chat-tab-dot {
+  display: block;
+}
+
+.chat.folded .chat-tabs {
+  display: none;
+}
+
+/* [펫] 탭 줄: 펫 이름은 분홍, 내가 한 말은 사람 채팅처럼 금색 닉네임 */
+.chat-pet-name {
+  margin-right: 6px;
+  color: #ffb3c4;
+  font-weight: 700;
+}
+
+/* 손가락 화면: 탭을 누르기 쉽게 키운다. */
+@media (pointer: coarse) {
+  #hud .chat-tab {
+    padding: 3px 14px 4px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+}
+
 .chat-author {
   margin-right: 6px;
   color: var(--gold);
@@ -3328,9 +3394,24 @@ canvas {
   bottom: var(--bottom-bar);
 }
 
-@media (max-width: 1240px) {
+/*
+ * 아래 막대(가운데, 폭 약 934px)와 채팅(왼쪽 16px, 폭 300px)이 겹치는 폭에서는 채팅을 막대 위로 올린다.
+ * 막대 왼쪽 끝이 채팅 오른쪽 끝(316px)보다 오른쪽에 오는 것은 폭 약 1582px부터라 1600px까지 올린다
+ * (2026-11-30 사용자 "함께 고쳐", 예전 기준 1240px에서는 1241~1580px 폭에서 채팅이 레벨·HP 칸을 가렸다. 제가 정한 것).
+ */
+@media (max-width: 1600px) {
   .chat {
     bottom: var(--bottom-bar);
+  }
+}
+
+/*
+ * 휴대폰 폭: 오른쪽 아래 펫 창(접은 칸·펼친 창 폭 약 222px, 오른쪽 8px)과 채팅 기록이 겹치지 않게 채팅 폭을 그 왼쪽까지로 줄인다
+ * (2026-11-30, 제가 정한 것). 입력줄은 열 때만 화면 폭으로 넓힌다(touch.css).
+ */
+@media (max-width: 620px) {
+  .chat {
+    width: min(260px, calc(100% - 256px));
   }
 }
 
@@ -3638,11 +3719,13 @@ canvas {
   right: 2px;
 }
 
+/* 접기 버튼은 탭 줄 오른쪽 끝에 있어(2026-11-30 ⑥) 기록 오른쪽을 비워 두지 않는다. */
 .chat.foldable .chat-log {
-  padding-right: 30px;
+  padding-right: 10px;
 }
 
-.chat:has(.chat-log:empty) .chat-fold {
+/* 두 탭의 기록이 모두 비었을 때만 접기 버튼을 숨긴다(2026-11-30 ⑥ 탭). 버튼은 탭 줄 오른쪽 끝에 온다. */
+.chat:not(:has(.chat-log:not(:empty))) .chat-fold {
   display: none;
 }
 

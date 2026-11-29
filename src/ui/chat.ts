@@ -17,15 +17,26 @@ type Mode = keyof typeof MODES;
 
 /** 새로고침해도 남기는 채팅 기록 한 줄(2026-11-12 사용자 요청). 브라우저에 계정별로 저장한다. tag는 칭호 글("명장 · 갑부", 2026-11-28) */
 type Saved = { author: string; text: string; everyone: boolean; tag?: string } | { system: string };
+/** [펫] 탭 기록 한 줄(2026-11-30 ⑥): 펫 이름(없으면 종류 이름)과 말, mine이면 내가 펫에게 한 말(name은 내 닉네임) */
+type PetSaved = { name: string; text: string; mine?: boolean };
+type Tab = 'all' | 'pet';
 const MAX_LENGTH = 100;
 /** 맨 아래에서 이만큼 안이면 맨 아래를 보고 있는 것으로 친다. */
 const BOTTOM_SLACK = 24;
 /** 접힌 칸의 새 메시지 수는 여기까지 쓰고 넘으면 "99+" */
 const UNREAD_MAX = 99;
 
-/** 채팅 기록과 입력창 */
+/**
+ * 채팅 기록과 입력창. 기록 위에 탭 [전체] [펫](2026-11-30 ⑥, 사용자 "좌하단 채팅에 '펫' 탭도 추가한다." → "내 펫·내가 돌본 펫", "펫 탭에만").
+ * [전체]는 사람 말·알림 그대로, [펫]은 내 펫의 말과 내가 펫에게 한 말, 내가 돌보거나 말을 건 남의 펫의 답(남의 펫 혼잣말은 넣지 않음).
+ * 펫 기록도 계정별로 브라우저에 50줄까지 남는다. 보지 않는 탭에 새 줄이 오면 그 탭에 작은 점.
+ */
 export class ChatBox {
   private readonly log: HTMLElement;
+  private readonly petLog: HTMLElement;
+  private readonly tabButtons: Record<Tab, HTMLButtonElement>;
+  private tab: Tab = 'all';
+  private petHistory: PetSaved[] = [];
   private readonly input: HTMLInputElement;
   private readonly entry: HTMLElement;
   private readonly modeBadge: HTMLElement;
@@ -52,7 +63,21 @@ export class ChatBox {
   ) {
     const box = element('chat', root);
     this.box = box;
+    const tabs = element('chat-tabs', box);
+    const tabButton = (tab: Tab, label: string) => {
+      const button = element('chat-tab', tabs, 'button') as HTMLButtonElement;
+      button.type = 'button';
+      button.tabIndex = -1;
+      element('', button, 'span').textContent = label;
+      element('chat-tab-dot', button, 'i');
+      button.addEventListener('pointerdown', (e) => e.preventDefault());
+      button.addEventListener('click', () => this.setTab(tab));
+      return button;
+    };
+    this.tabButtons = { all: tabButton('all', '전체'), pet: tabButton('pet', '펫') };
     this.log = element('chat-log', box);
+    this.petLog = element('chat-log chat-pet-log', box);
+    this.petLog.hidden = true;
     // 접으면 기록 대신 왼쪽 아래 작은 칸 "채팅 [새 메시지 수] +"가 남는다(ui-minimize.md). 칸 아무 데나 눌러도 편다.
     box.classList.add('foldable');
     const chip = element('chat-chip', box);
@@ -98,6 +123,71 @@ export class ChatBox {
       if (!keep) this.close();
     });
     this.restore();
+    this.restorePets();
+    this.renderTabs();
+  }
+
+  /** 탭 바꾸기: 고른 탭의 기록만 보이고 그 탭의 점을 지운다. */
+  private setTab(tab: Tab) {
+    if (tab === this.tab) return;
+    this.tab = tab;
+    this.tabButtons[tab].classList.remove('unread');
+    this.renderTabs();
+    const log = tab === 'pet' ? this.petLog : this.log;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  private renderTabs() {
+    this.log.hidden = this.tab !== 'all';
+    this.petLog.hidden = this.tab !== 'pet';
+    for (const tab of ['all', 'pet'] as const) this.tabButtons[tab].classList.toggle('on', tab === this.tab);
+  }
+
+  /** 보지 않는 탭(또는 접힌 채팅)에 새 줄이 왔다: 그 탭에 작은 점 */
+  private markUnread(tab: Tab) {
+    if (tab !== this.tab || this.folded) this.tabButtons[tab].classList.add('unread');
+  }
+
+  /** [펫] 탭에 한 줄(펫의 말, mine이면 내가 펫에게 한 말). 새로고침해도 남는다. */
+  petLine(name: string, text: string, mine = false) {
+    const entry: PetSaved = mine ? { name, text, mine } : { name, text };
+    this.drawPet(entry);
+    this.petHistory.push(entry);
+    if (this.petHistory.length > MAX_MESSAGES) this.petHistory.shift();
+    try {
+      localStorage.setItem(this.petKey, JSON.stringify(this.petHistory));
+    } catch {
+      // 저장소를 못 쓰면 기록만 안 남는다.
+    }
+    this.markUnread('pet');
+  }
+
+  private get petKey() {
+    return `${this.storageKey}:pet`;
+  }
+
+  private drawPet(entry: PetSaved) {
+    const line = this.addLine('chat-line', this.petLog);
+    element(entry.mine ? 'chat-author' : 'chat-pet-name', line, 'span').textContent = entry.name;
+    element('chat-text', line, 'span').textContent = entry.text;
+    this.settle(this.petLog);
+  }
+
+  private restorePets() {
+    let saved: unknown = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(this.petKey) ?? 'null');
+    } catch {
+      return;
+    }
+    if (!Array.isArray(saved)) return;
+    const isText = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 200;
+    for (const entry of saved.slice(-MAX_MESSAGES)) {
+      const e = entry as Partial<{ name: unknown; text: unknown; mine: unknown }> | null;
+      if (!e || !isText(e.name) || !isText(e.text)) continue;
+      this.petHistory.push(e.mine === true ? { name: e.name as string, text: e.text as string, mine: true } : { name: e.name as string, text: e.text as string });
+    }
+    for (const entry of this.petHistory) this.drawPet(entry);
   }
 
   get isOpen() {
@@ -105,6 +195,8 @@ export class ChatBox {
   }
 
   open() {
+    // 사람에게 말하려고 여는 것이라 [전체] 기록을 보인다(제가 정한 것).
+    this.setTab('all');
     this.entry.hidden = false;
     this.input.hidden = false;
     this.opener.hidden = true;
@@ -163,6 +255,7 @@ export class ChatBox {
     const entry: Saved = tag ? { author, text, everyone, tag } : { author, text, everyone };
     this.draw(entry);
     this.remember(entry);
+    if (id !== this.me) this.markUnread('all');
     if (this.folded && id !== this.me) {
       this.unreadCount++;
       this.unread.textContent = this.unreadCount > UNREAD_MAX ? `${UNREAD_MAX}+` : String(this.unreadCount);
@@ -180,6 +273,8 @@ export class ChatBox {
     this.unread.textContent = '';
     this.stuckToBottom = true;
     this.log.scrollTop = this.log.scrollHeight;
+    this.petLog.scrollTop = this.petLog.scrollHeight;
+    this.tabButtons[this.tab].classList.remove('unread');
   }
 
   /** 입장, 처치 같은 전체 알림을 채팅 기록에도 남긴다. */
@@ -199,7 +294,7 @@ export class ChatBox {
       element('chat-author', line, 'span').textContent = entry.author;
       element('chat-text', line, 'span').textContent = entry.text;
     }
-    this.settle();
+    this.settle(this.log);
   }
 
   /** 칭호 칸: 남긴 칭호 글("명장 · 갑부")을 이름과 갑부로 나눠 칭호 표에서 등급을 찾는다. */
@@ -246,14 +341,17 @@ export class ChatBox {
     for (const entry of this.history) this.draw(entry);
   }
 
-  /** 줄을 붙이기 전에 맨 아래를 보고 있었는지 기억한다. 위로 올려 읽는 중이면 끌어내리지 않는다. */
-  private addLine(className: string) {
-    this.stuckToBottom = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < BOTTOM_SLACK;
-    return element(className, this.log);
+  /**
+   * 줄을 붙이기 전에 맨 아래를 보고 있었는지 기억한다. 위로 올려 읽는 중이면 끌어내리지 않는다.
+   * 숨은 탭의 기록은 높이가 0이라 늘 맨 아래로 친다(탭을 바꿀 때 맨 아래로 내림).
+   */
+  private addLine(className: string, log = this.log) {
+    this.stuckToBottom = log.hidden === true || log.scrollHeight - log.scrollTop - log.clientHeight < BOTTOM_SLACK;
+    return element(className, log);
   }
 
-  private settle() {
-    if (this.log.childElementCount > MAX_MESSAGES) this.log.firstElementChild?.remove();
-    if (this.stuckToBottom) this.log.scrollTop = this.log.scrollHeight;
+  private settle(log: HTMLElement) {
+    if (log.childElementCount > MAX_MESSAGES) log.firstElementChild?.remove();
+    if (this.stuckToBottom) log.scrollTop = log.scrollHeight;
   }
 }

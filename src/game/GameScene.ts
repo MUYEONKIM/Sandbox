@@ -128,7 +128,7 @@ import { opaqueAt } from './alphaMask';
 import { Avatar, memberOf, TEAM_H, TEAM_W } from './avatar';
 import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
 import type { PetCare } from './petCare';
-import type { PetKind, SentMood } from './pets';
+import { petNameOf, type PetKind, type SentMood } from './pets';
 import type { PetAct } from '../net/pets';
 import { BULLET_HEIGHT, Bullets, type BulletTarget } from './bullets';
 import { sameArm, setGoldNight, type HeldArm } from './weaponGlow';
@@ -6452,6 +6452,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 펫 머리 위 말풍선(2.5초, 내 화면에만) */
   petSay(text: string) {
     if (!this.me?.pet) return;
+    // 채팅 [펫] 탭(2026-11-30 ⑥): 내 펫의 말은 모두 여기를 지난다(답·혼잣말·돌보기 답·기회·작별).
+    this.onPetLine?.(petNameOf(this.me.pet.kind, this.petCare?.state?.name), text);
     if (!this.petBubble) {
       const root = document.getElementById('hud');
       if (!root) return;
@@ -6542,10 +6544,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.others.get(owner)?.pet?.playCare(kind, false);
   }
 
-  /** 남의 펫 머리 위 말풍선(돌보기 답) */
+  /** 남의 펫 머리 위 말풍선(돌보기 답). 내가 돌보거나 말을 건 펫의 답이라 채팅 [펫] 탭에도 적는다(남의 펫 혼잣말은 적지 않음). */
   otherPetReply(owner: string, line: string) {
+    const avatar = this.others.get(owner);
+    if (avatar?.pet) this.onPetLine?.(petNameOf(avatar.pet.kind, avatar.petName), line);
     this.otherPetSay(owner, false, line);
   }
+
+  /** 펫이 한 말(채팅 [펫] 탭, main.ts가 잇는다): 펫 이름(없으면 종류 이름)과 말 */
+  onPetLine: ((name: string, text: string) => void) | null = null;
 
   /** 남의 펫을 돌봤다고 같은 맵에 알린다(서버가 받아 준 뒤) */
   sendPetCare(owner: string, act: PetAct) {

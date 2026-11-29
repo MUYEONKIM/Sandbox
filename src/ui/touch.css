@@ -25,13 +25,16 @@
     font-weight: 700;
   }
 
-  /* 채팅 입력줄을 연 동안에는 같은 줄의 인벤토리 버튼을 숨기고 채팅 칸을 화면 폭만큼 넓힌다(휴대폰 폭에서 겹치고 입력칸이 좁다). */
+  /*
+   * 채팅 입력줄을 연 동안에는 같은 줄의 인벤토리 버튼을 숨기고 입력줄을 화면 폭만큼 넓힌다(휴대폰 폭에서 겹치고 입력칸이 좁다).
+   * 기록은 넓히지 않는다: 넓히면 오른쪽 아래 펫 창을 덮는다(2026-11-30, 제가 정한 것).
+   */
   #hud:has(.chat-entry:not([hidden])) .bag-button {
     display: none;
   }
 
-  #hud .chat:has(.chat-entry:not([hidden])) {
-    width: calc(100% - 32px);
+  #hud .chat .chat-entry:not([hidden]) {
+    width: calc(100vw - 32px);
   }
 
   .chat-send {

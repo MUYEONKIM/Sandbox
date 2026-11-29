@@ -42,6 +42,8 @@ export interface PetPanelHost {
   fed(food: PetFood, grade: Grade | null, left: number | null): void;
   /** [입양하기] */
   adopt(): void;
+  /** 내가 펫에게 한 말(채팅 [펫] 탭, 펫이 답할 때만) */
+  said(text: string): void;
   /** 이름을 눌렀다(이름 바꾸기 창) */
   rename(): void;
   /** 그 종류가 좋아하는 먹이의 보이는 이름(감자, 말 안 듣는 붕어 …) */
@@ -412,7 +414,7 @@ export class PetPanel {
     return { stage: this.care.stage, zero: v.fullness === 0 || v.company === 0, greet, fullness: v.fullness, energy: v.energy, company: v.company, ...this.host.talkContext() };
   }
 
-  private async doAct(act: 'pat' | 'praise' | 'play', reply?: string) {
+  private async doAct(act: 'pat' | 'praise' | 'play', reply?: string, said?: string) {
     if (this.busy || !this.care.kind || !this.host.canCare()) return;
     if (act === 'play' && this.host.asleep()) return;
     if (this.care.cooldown(act) > 0) return;
@@ -420,6 +422,7 @@ export class PetPanel {
     const r = await this.care.act(act).finally(() => (this.busy = false));
     if (typeof r === 'string') return;
     this.markCool(act);
+    if (said) this.host.said(said);
     this.react(act, r, reply);
   }
 
@@ -464,7 +467,7 @@ export class PetPanel {
       if (this.care.cooldown('praise') > 0) return;
       this.input.value = '';
       this.input.blur();
-      await this.doAct('praise', careLine('praise', this.care.stage));
+      await this.doAct('praise', careLine('praise', this.care.stage), text);
       return;
     }
     if (this.care.cooldown('talk') > 0) return;
@@ -476,6 +479,7 @@ export class PetPanel {
     this.input.blur();
     this.markCool('talk');
     const ctx = this.ctx(r.greet);
+    if (text) this.host.said(text);
     if (r.greet) {
       this.care.joy();
       this.host.playCare('praise', this.care.takeHeart());
