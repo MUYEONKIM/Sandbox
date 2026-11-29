@@ -57,8 +57,9 @@ class Heap {
  * from에서 to까지 걸어갈 칸들을 찾는다 (from은 빼고 to까지).
  * 대각선은 걸리는 시간만큼 비싸게 친다. 포탈은 도착지일 때만 밟는다.
  * to에 갈 수 없으면 갈 수 있는 칸 중 to에 가장 가까운 칸까지 간다.
+ * avoid가 있으면 그 칸은 밟지 않는다(작업장 몬스터: 쉼터).
  */
-export function findPath(world: World, from: Tile, to: Tile): Tile[] {
+export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean): Tile[] {
   const { size } = world.map;
   const key = (x: number, y: number) => x + y * size;
   const cost = new Float64Array(size * size).fill(Infinity);
@@ -92,6 +93,7 @@ export function findPath(world: World, from: Tile, to: Tile): Tile[] {
       const next = key(nx, ny);
       if (!world.canStep({ x, y }, dx, dy)) continue;
       if (next !== goal && world.portalAt(nx, ny)) continue;
+      if (avoid?.(nx, ny)) continue;
       const total = spent + Math.hypot(dx, dy);
       if (total >= cost[next]) continue;
       cost[next] = total;

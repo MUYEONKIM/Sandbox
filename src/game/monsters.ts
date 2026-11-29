@@ -17,6 +17,7 @@ import type { Tile } from './world';
  * 호스트가 나가면 다음으로 id가 작은 사람이 마지막으로 받은 위치에서 이어서 움직인다.
  * 서버는 몬스터 체력을 모르므로 보상은 kill_monster의 간격 제한으로만 막는다(친구끼리 하는 게임이라 에이전트가 정함).
  * 작업장 몬스터(2026-11-29, workMonsters.ts)도 이것을 쓴다: 한 마리, 다시 생기는 때는 서버가 정하고(mayRespawn), 길을 찾아 사람을 찾아간다(route).
+ * 블록에 막히면(openArea) 쫓거나 찾아가는 사람에게 30초 동안 닿지 못할 때 그 사람 곁으로 순간이동한다(watchStuck, unstick).
  */
 
 /** 호스트가 위치를 보내는 간격 */
@@ -64,6 +65,10 @@ interface Monster {
   /** 따라가는 길(hooks.route가 있을 때)과 다시 찾을 시각 */
   route: Tile[];
   routeAt: number;
+  /** 갇힘 재기(hooks.openArea가 있을 때): 쫓거나 찾아가는 사람에게 닿지 못한 채 쌓인 시간 */
+  stuckMs: number;
+  /** 블록 너머의 사람 곁으로 옮겼을 때 그 사람을 때리는 거리와 옮긴 자리(자리를 떠나면 지움) */
+  reachTo: { id: string; reach: number; x: number; y: number } | null;
   // 그림
   sprite: Phaser.GameObjects.Sprite;
   fromX: number;
@@ -97,12 +102,38 @@ export interface MonsterHooks {
   onDied?(kind: MonsterKind): void;
   /** 있으면 시야 밖의 사람도 길을 찾아 찾아가고, 쫓을 때도 길을 따른다(작업장). 없으면 둘레를 거닌다(던전). */
   route?(from: Tile, to: Tile): Tile[];
+  /**
+   * 있으면 블록에 막힐 때를 다룬다(작업장). 넓은 땅(포탈 도착 칸에서 걸어서 닿는 칸)인지 알려 주는 함수를 돌려준다.
+   * 몬스터는 그 안에만 생기고, 쫓거나 찾아가는 사람에게 STUCK_MS 동안 닿지 못하면 그 사람 곁으로 순간이동한다.
+   * 생길 때와 순간이동할 때만 부른다.
+   */
+  openArea?(): (x: number, y: number) => boolean;
 }
 
 /** 길을 다시 찾는 간격 */
 const ROUTE_MS = 700;
 /** 시야 밖의 사람을 찾아갈 때의 걸음(쫓을 때 걸음에 곱함) */
 const HUNT_SPEED = 0.5;
+/**
+ * 쫓거나 찾아가는 사람(쉼터 밖)에게 이만큼 닿지 못하면 그 사람 곁으로 순간이동한다(2026-11-29 사용자 "맵이 막혀 있으면 30초간
+ * 시도해보다가 안되면 플레이어에게 텔레포트하는식이다"). 길이 있어도 멀리 돌아가느라 닿지 못하면 같다. 쫓을 사람이 없으면 세지 않는다.
+ */
+const STUCK_MS = 30_000;
+/** 받은 위치가 이보다 멀리 바뀌면 옮겨 간 것이라 미끄러지지 않고 바로 그 자리에 그린다. */
+const JUMP_TILES = 3;
+const AROUND = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+] as const;
+
+/** 갇힘 재기에 알리는 것: 사람에게 가는 중(try), 휘두르는 중·맞는 중(hold, 그대로 둠), 닿았거나 쫓을 사람이 없음(reset) */
+type Going = 'try' | 'hold' | 'reset';
 
 /** 몬스터 그림의 동작들을 Phaser에 등록한다. 게임을 시작할 때 한 번 부른다. */
 export function registerMonsterAnims(scene: Phaser.Scene, image: (id: string) => HTMLImageElement) {
@@ -184,6 +215,7 @@ export class MonsterField {
       m.lerp = 1;
       m.target = null;
       m.goal = null;
+      m.stuckMs = 0;
       m.nextAttackAt = now + m.kind.attackMs;
       m.stateUntil = now;
       if (m.state === 'dead') m.deadAt = now;
@@ -250,11 +282,16 @@ export class MonsterField {
         }
       }
       m.target = target?.id ?? null;
+      if (m.reachTo && dist(m.x, m.y, m.reachTo.x, m.reachTo.y) > 0.3) m.reachTo = null;
 
+      // 갇힘 재기에 알릴 것과 가려는 사람
+      let going: Going = 'hold';
+      let aim: { id: string; x: number; y: number } | undefined;
       if (target) {
         const d = dist(m.x, m.y, target.x, target.y);
         this.faceToward(m, target.x - m.x, target.y - m.y);
-        if (d <= m.kind.reach) {
+        if (d <= this.reachOf(m, target.id)) {
+          going = 'reset';
           // 맞는 중에도 공격한다. 맞았다고 멈추는 시간은 없다(2026-11-15 사용자 요청 "무적시간 따위는 없다").
           if (now >= m.nextAttackAt) {
             m.state = 'attack';
@@ -268,13 +305,22 @@ export class MonsterField {
           // 맞는 중에도 쫓아온다. 맞은 동작은 걷기로 바뀌기 전까지만 보인다.
           const moved = this.hooks.route ? this.follow(m, target, now, dt, 1) : this.move(m, target.x, target.y, m.kind.speed, dt);
           if (m.state !== 'hurt' || moved) m.state = moved ? 'walk' : 'idle';
+          going = 'try';
+          aim = target;
         }
       } else if (m.state !== 'hurt') {
         // 작업장: 시야 밖이라도 가장 가까운 사람에게 천천히 찾아간다. 아무도 없으면 둘레를 거닌다.
         const prey = this.hooks.route ? this.nearest(m, players) : undefined;
-        if (prey) m.state = this.follow(m, prey, now, dt, HUNT_SPEED) ? 'walk' : 'idle';
-        else this.wander(m, now, dt);
+        if (prey) {
+          m.state = this.follow(m, prey, now, dt, HUNT_SPEED) ? 'walk' : 'idle';
+          going = 'try';
+          aim = prey;
+        } else {
+          this.wander(m, now, dt);
+          going = 'reset';
+        }
       }
+      if (this.hooks.openArea) this.watchStuck(m, dt, going, aim);
     }
     this.separate();
     this.resolveAttacks(now);
@@ -327,11 +373,16 @@ export class MonsterField {
     return best;
   }
 
-  /** 찾은 길을 따라 target 쪽으로 걷는다(길은 ROUTE_MS마다 다시 찾음). 움직였으면 true */
+  /**
+   * 찾은 길을 따라 target 쪽으로 걷는다(길은 ROUTE_MS마다 다시 찾음). 움직였으면 true.
+   * 길이 다 떨어져도 ROUTE_MS 전에는 다시 찾지 않는다(닿지 못하는 사람이면 길 찾기가 맵 전체를 훑으므로 0.1초마다 하지 않음).
+   */
   private follow(m: Monster, target: { x: number; y: number }, now: number, dt: number, pace: number) {
-    if (now >= m.routeAt || m.route.length === 0) {
+    if (now >= m.routeAt) {
       m.routeAt = now + ROUTE_MS;
-      m.route = this.hooks.route!({ x: Math.round(m.x), y: Math.round(m.y) }, { x: Math.round(target.x), y: Math.round(target.y) });
+      const from = { x: Math.round(m.x), y: Math.round(m.y) };
+      const to = { x: Math.round(target.x), y: Math.round(target.y) };
+      m.route = this.hooks.route!(from, to);
     }
     while (m.route.length && dist(m.x, m.y, m.route[0].x, m.route[0].y) < 0.25) m.route.shift();
     const next = m.route.length > 1 ? m.route[0] : target;
@@ -361,6 +412,72 @@ export class MonsterField {
       return;
     }
     m.state = 'walk';
+  }
+
+  /** 이 사람을 때릴 수 있는 거리(블록 너머의 사람 곁으로 옮겼으면 그 거리) */
+  private reachOf(m: Monster, id: string) {
+    return m.reachTo?.id === id ? m.reachTo.reach : m.kind.reach;
+  }
+
+  /**
+   * 쫓거나 찾아가는 사람에게 닿지 못한 시간을 센다(작업장). 때릴 거리에 닿거나 쫓을 사람이 없으면 다시 센다.
+   * 사람이 바뀌어도 이어 센다. STUCK_MS가 쌓이면 지금 가려는 사람 곁으로 순간이동한다.
+   */
+  private watchStuck(m: Monster, dt: number, going: Going, aim: { id: string; x: number; y: number } | undefined) {
+    if (going === 'reset') m.stuckMs = 0;
+    if (going !== 'try' || !aim) return;
+    m.stuckMs += dt;
+    if (m.stuckMs >= STUCK_MS) this.unstick(m, aim);
+  }
+
+  /**
+   * 몬스터가 갇혔든 사람이 스스로 막았든 같다: 그 사람 곁 8칸의 빈 칸으로, 곁에 빈 칸이 없으면 넓은 땅에서 그 사람과
+   * 가장 가까운 칸으로 순간이동하고 그 거리에서 때린다(블록 너머). 옮길 칸이 없으면 다시 센다.
+   */
+  private unstick(m: Monster, aim: { id: string; x: number; y: number }) {
+    m.stuckMs = 0;
+    const to = this.besideTile(aim, this.hooks.openArea!());
+    if (!to) return;
+    m.x = to.x;
+    m.y = to.y;
+    m.route = [];
+    m.routeAt = 0;
+    m.goal = null;
+    m.restUntil = 0;
+    m.reachTo = { id: aim.id, reach: Math.max(m.kind.reach, dist(to.x, to.y, aim.x, aim.y) + 0.2), x: to.x, y: to.y };
+  }
+
+  /** 사람 곁 8칸 중 빈 칸(가까운 것부터), 없으면 넓은 땅에서 그 사람과 가장 가까운 칸 */
+  private besideTile(aim: { x: number; y: number }, open: (x: number, y: number) => boolean): Tile | null {
+    const ax = Math.round(aim.x);
+    const ay = Math.round(aim.y);
+    const free = (x: number, y: number) => this.hooks.walkable(x, y) && !this.hooks.safe(x, y);
+    const around = AROUND.map(([dx, dy]) => ({ x: ax + dx, y: ay + dy })).filter((t) => free(t.x, t.y));
+    const tiles = around.length ? around : this.hooks.spawnTiles.filter((t) => open(t.x, t.y) && free(t.x, t.y));
+    let best: Tile | null = null;
+    let gap = Infinity;
+    for (const t of tiles) {
+      // 거리가 같으면 무작위로 고른다.
+      const d = dist(t.x, t.y, aim.x, aim.y) + Math.random() * 0.01;
+      if (d < gap) {
+        gap = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  /** 새로 생길 칸: 사람에게서 SPAWN_CLEAR 넘게 떨어진, 막히지 않은 칸(넓은 땅이 있으면 그 안) */
+  private pickTile(players: { x: number; y: number }[], open?: (x: number, y: number) => boolean): Tile | null {
+    const tiles = this.hooks.spawnTiles;
+    for (let tries = 0; tries < 40; tries++) {
+      const tile = tiles[Math.floor(Math.random() * tiles.length)];
+      if (!tile || !this.hooks.walkable(tile.x, tile.y)) continue;
+      if (open && !open(tile.x, tile.y)) continue;
+      if (players.some((p) => dist(p.x, p.y, tile.x, tile.y) < SPAWN_CLEAR)) continue;
+      return tile;
+    }
+    return null;
   }
 
   private separate() {
@@ -399,7 +516,7 @@ export class MonsterField {
       const m = this.monsters.get(hit.id);
       const target = players.find((p) => p.id === hit.target);
       if (!m || m.state === 'dead' || !target) continue;
-      if (dist(m.x, m.y, target.x, target.y) > m.kind.reach * DODGE_SLACK) continue;
+      if (dist(m.x, m.y, target.x, target.y) > this.reachOf(m, hit.target) * DODGE_SLACK) continue;
       sound.play('monster_attack', { at: { x: this.shownX(m), y: this.shownY(m) } });
       if (hit.target === this.hooks.myId) this.hooks.onHitMe(m.kind);
       else this.hooks.send({ event: 'matk', id: m.id, kind: m.kind.id, target: hit.target });
@@ -423,17 +540,13 @@ export class MonsterField {
 
   private spawn(kind: MonsterKind, players = this.hooks.players()) {
     if (this.hooks.mayRespawn && !this.hooks.mayRespawn(kind)) return false;
-    const tiles = this.hooks.spawnTiles;
-    for (let tries = 0; tries < 40; tries++) {
-      const tile = tiles[Math.floor(Math.random() * tiles.length)];
-      if (!tile || !this.hooks.walkable(tile.x, tile.y)) continue;
-      if (players.some((p) => dist(p.x, p.y, tile.x, tile.y) < SPAWN_CLEAR)) continue;
-      const id = Math.floor(Math.random() * 2 ** 31);
-      if (this.monsters.has(id)) continue;
-      this.add(id, kind, tile.x, tile.y, kind.hp, 'idle', 1);
-      return true;
-    }
-    return false;
+    // 작업장은 블록으로 둘러싸인 곳에 생기지 않게 넓은 땅 안에만 생긴다.
+    const tile = this.pickTile(players, this.hooks.openArea?.());
+    if (!tile) return false;
+    let id = Math.floor(Math.random() * 2 ** 31);
+    while (this.monsters.has(id)) id = Math.floor(Math.random() * 2 ** 31);
+    this.add(id, kind, tile.x, tile.y, kind.hp, 'idle', 1);
+    return true;
   }
 
   /** 호스트가 피해를 준다. by가 마지막 한 방이면 보상을 받는다. */
@@ -568,9 +681,11 @@ export class MonsterField {
       }
       // 내가 쓰러뜨렸다고 미리 보이는 동안에는 호스트가 아직 내 공격을 받기 전의 알림이라도 쓰러진 채로 둔다.
       if (m.predictedUntil > performance.now() && STATES[stateIndex] !== 'dead') continue;
-      m.fromX = this.shownX(m);
-      m.fromY = this.shownY(m);
-      m.lerp = 0;
+      // 호스트가 몬스터를 다른 곳으로 옮겼으면(작업장 갇힘) 미끄러지지 않고 바로 그 자리에 보인다.
+      const jump = dist(this.shownX(m), this.shownY(m), x, y) > JUMP_TILES;
+      m.fromX = jump ? x : this.shownX(m);
+      m.fromY = jump ? y : this.shownY(m);
+      m.lerp = jump ? 1 : 0;
       m.x = x;
       m.y = y;
       m.hp = hp;
@@ -600,6 +715,8 @@ export class MonsterField {
       restUntil: 0,
       route: [],
       routeAt: 0,
+      stuckMs: 0,
+      reachTo: null,
       sprite,
       fromX: x,
       fromY: y,

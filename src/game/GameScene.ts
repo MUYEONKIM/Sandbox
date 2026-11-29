@@ -207,7 +207,7 @@ import { inBuildReach, inReach, World, type Tile } from './world';
 import { HUSH_HOLD_MS, openHush } from './hush';
 import { inSafeZone, spawnCandidates, type MonsterKind } from './dungeon';
 import { isMonsterTarget, MonsterField, registerMonsterAnims } from './monsters';
-import { inWorkSafeZone, workSpawnCandidates } from './workMonsters';
+import { inWorkSafeZone, workOpenArea, workSpawnCandidates } from './workMonsters';
 import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate } from './farmLayout';
@@ -5556,6 +5556,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 작업장에 들어왔다: 그 작업장 몬스터(서버 workplace_monsters, 한 마리)를 던전과 같은 MonsterField로 돌린다.
    * 다시 생기는 때는 서버가 정한다. 생길 차례가 오면 서버에 한 번 더 물어 살아 있을 때만 만든다(다른 호스트가 잡았을 수 있음).
    * 보상은 없고, 쓰러지면 호스트 화면이 서버에 죽은 때를 적는다. 총알·칼은 사람과 몬스터 둘 다 맞힌다(작업장은 PK가 되는 곳).
+   * 블록에 막히면 30초 뒤 옮긴다(openArea, monsters.ts STUCK_MS).
    */
   private async startWorkMonster(place: WorkId) {
     const state = await this.session.workplaceMonster(place);
@@ -5580,7 +5581,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         onHitMe: (k) => void this.hitByMonster(k),
         mayRespawn: () => this.workMonsterReady(),
         onDied: () => void this.workMonsterDied(),
-        route: (from, to) => findPath(this.world, from, to),
+        // 길은 쉼터를 지나지 않는다(몬스터가 쉼터 가장자리에 걸리지 않게).
+        route: (from, to) => findPath(this.world, from, to, (x, y) => inWorkSafeZone(place, x, y)),
+        openArea: () => workOpenArea(this.world, place),
       },
       DEPTH_OVERLAY + 0.5,
     );
