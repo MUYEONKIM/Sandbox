@@ -2561,6 +2561,15 @@ canvas {
   }
 }
 
+/* 새 소식 창은 펫 창을 막지 않는다(2026-11-29 PM "새 소식 창이 떠 있어도 펫 창 단추는 눌려야 합니다"): 막은 보이되 창 밖을 누르면 아래로 지나간다. */
+.modal-backdrop:has(> .whats-new) {
+  pointer-events: none;
+}
+
+.modal-backdrop > .whats-new {
+  pointer-events: auto;
+}
+
 .whats-new-list {
   display: flex;
   flex-direction: column;

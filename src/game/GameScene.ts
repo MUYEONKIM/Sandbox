@@ -6228,8 +6228,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 돌볼 수 있는 때(다른 창이 열렸거나 쓰러졌거나 맵을 옮기는 중이면 안 됨, 기획 3.1) */
+  /**
+   * 펫 창 돌보기: 내 펫이 있고 쓰러지거나 맵을 옮기는 중이 아니면 된다. 다른 창(새 소식 창 포함)이 떠 있어도 펫 창 단추는 눌린다
+   * (2026-11-29 PM이 정함. 전에는 canAct라 새 소식 창이 떠 있으면 단추를 눌러도 아무 일이 없었다).
+   */
   get canCarePet() {
-    return this.canAct && !!this.me?.pet;
+    return !!this.me?.pet && !this.traveling && !this.down && !this.advBusy;
   }
 
   /** 펫이 무릎·침대 위에서 자는 중 */

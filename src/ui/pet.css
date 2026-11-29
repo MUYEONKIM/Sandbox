@@ -178,6 +178,7 @@
 
 .pet-status {
   position: absolute;
+  z-index: 3;
   right: 16px;
   bottom: 12px;
   width: 236px;
@@ -187,6 +188,7 @@
 
 .pet-chip {
   position: absolute;
+  z-index: 3;
   right: 16px;
   bottom: 12px;
   display: flex;
@@ -258,10 +260,10 @@
   text-overflow: ellipsis;
 }
 
-/* 이름 줄이 오른쪽 위 접기 단추 밑으로 들어가지 않게(휴대폰 폭에서 8자 이름) */
+/* 이름 줄이 오른쪽 위 접기 단추와 ? 단추 밑으로 들어가지 않게(휴대폰 폭에서 8자 이름) */
 .pet-status .pet-head > :last-child {
   min-width: 0;
-  padding-right: 20px;
+  padding-right: 34px;
 }
 
 @media (max-width: 620px) {
@@ -470,7 +472,7 @@
 }
 
 .pet-chip-name {
-  padding-right: 16px;
+  padding-right: 42px;
   overflow: hidden;
   font-size: 14px;
   font-weight: 700;
@@ -542,6 +544,71 @@
   position: absolute;
   top: -5px;
   right: -6px;
+}
+
+/*
+ * 펫 값 설명(2026-11-29 ⑤): 접기 단추 왼쪽에 같은 크기의 ? 단추. 이름 줄 오른쪽 여백을 그만큼 늘려 이름·하트를 가리지 않는다.
+ * 설명 창은 #hud에 하나이고 펼친 창이나 접은 칸 바로 위에 뜬다(petPanel.openHelp가 자리를 잰다). 펫 창과 이름표보다 위, 다른 창보다 아래(z-index 3).
+ */
+#hud .pet-help-btn {
+  position: absolute;
+  top: -5px;
+  right: 20px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 10px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.pet-help {
+  position: absolute;
+  z-index: 3;
+  width: min(300px, calc(100vw - 16px));
+  padding: 2px 4px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+
+.pet-help-rows {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 8px;
+}
+
+.pet-help-rows b {
+  white-space: nowrap;
+}
+
+.pet-help-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--panel-edge);
+}
+
+/* 손가락 화면: 접기 단추(30px, 위 −8 · 오른쪽 −8)에 맞춰 키운다. */
+@media (pointer: coarse), (max-width: 620px) {
+  #hud .pet-help-btn {
+    top: -8px;
+    right: 24px;
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+    line-height: 16px;
+  }
+
+  .pet-status .pet-head > :last-child {
+    padding-right: 44px;
+  }
+
+  .pet-chip-name {
+    padding-right: 48px;
+  }
 }
 
 /* 펫이 없을 때(잃은 뒤): 빈 방석 + [입양하기] */

@@ -58,6 +58,18 @@ const ACTS = [
   ['feed', '먹이주기'],
   ['play', '놀아주기'],
 ] as const;
+/**
+ * 펫 값 설명(2026-11-29 사용자 "해당 스텟이 어떤걸 의미하는지 사용자들이 모른다. 화면 펫에 ? 버튼을 하나 놔두고 거기에 설명을 적어라.",
+ * 고른 것 "뜻과 오르는 법"). 안내 문구를 넣지 않는 규칙에서 이 창만 사용자가 예외로 두었다. 문구는 사용자가 고른 그대로이고 바꾸지 않는다.
+ */
+const HELP_ROWS = [
+  ['배부름', '배가 부른 정도. 먹이를 주면 오르고, 시간이 지나면 줄어듭니다.'],
+  ['기운', '놀 수 있는 힘. 쉬면 차고, 놀거나 걸으면 줄어듭니다. 앉거나 누우면 빨리 찹니다.'],
+  ['함께함', '주인과 함께 있는 느낌. 쓰다듬기·칭찬·놀아 주기·말 걸기로 오르고, 접속하지 않으면 줄어듭니다.'],
+  ['행복', '배부름·기운·함께함의 평균. 펫의 표정에 드러납니다.'],
+  ['친밀도', '펫과 가까워진 정도. 돌보고 함께 지내면 오르고, 하루에 오르는 양이 정해져 있습니다. 돌보지 않은 날에는 조금 줄어듭니다.'],
+] as const;
+const HELP_NOTE = '배부름이나 함께함이 0이 되면 발바닥 하나가 사라집니다. 발바닥이 없을 때 또 0이 되면 펫이 떠납니다.';
 const BARS = [
   ['fullness', '배부름', '#e08a3c'],
   ['energy', '기운', '#5aa85e'],
@@ -141,6 +153,9 @@ export class PetPanel {
   private big: HTMLElement | null = null;
   private bigTimer = 0;
   private coolTimers = new Map<PetAct, number>();
+  /** 펫 값 설명 창과 그것을 여닫는 ? 단추(펼친 창·접은 칸에 하나씩) */
+  private readonly help: HTMLElement;
+  private readonly helpButtons: HTMLButtonElement[] = [];
   /** 앞에 그린 값(같으면 DOM을 고치지 않음) */
   private readonly drawn = new Map<string, string>();
   /** 1초에 DOM을 고친 수(성능 재기용) */
@@ -155,6 +170,7 @@ export class PetPanel {
     // ── 펼친 창 ──
     this.box = element('pet-skin pet-status', root);
     foldButton(this.box, () => this.setFolded(true));
+    this.helpButton(this.box);
     const head = element('pet-head', this.box);
     this.face = petFace(head, 48);
     this.face.addEventListener('click', () => void this.doAct('pat'));
@@ -215,6 +231,7 @@ export class PetPanel {
     this.chip = element('pet-skin pet-chip', root);
     const chipFold = foldButton(this.chip, () => this.setFolded(false));
     showFoldButton(chipFold, true);
+    this.helpButton(this.chip);
     this.chip.addEventListener('click', () => this.setFolded(false));
     this.chipFace = petFace(this.chip, 44);
     this.chipFace.addEventListener('click', (e) => {
@@ -249,9 +266,23 @@ export class PetPanel {
     showFoldButton(foldButton(this.noneChip, () => this.setFolded(false)), true);
     element('pet-cushion', this.noneChip, 'span').style.setProperty('--fs', '48px');
 
+    // ── 펫 값 설명: 펼친 창이나 접은 칸 바로 위에 뜬다(열 때 자리를 잰다) ──
+    this.help = element('pet-skin pet-help', root);
+    const rows = element('pet-help-rows', this.help);
+    for (const [name, text] of HELP_ROWS) {
+      element('', rows, 'b').textContent = name;
+      element('', rows, 'span').textContent = text;
+    }
+    element('pet-help-note', this.help).textContent = HELP_NOTE;
+    this.help.hidden = true;
+    // 휴대폰에서는 설명이 ? 단추를 덮을 수 있어 설명을 눌러도 닫힌다.
+    this.help.addEventListener('click', () => this.closeHelp());
+
     for (const e of [this.box, this.chip, this.noneBox, this.noneChip]) e.hidden = true;
     document.addEventListener('pointerdown', (e) => {
-      if (!this.food.hidden && e.target instanceof Node && !this.food.contains(e.target) && e.target !== this.buttons.get('feed')) this.closeFood();
+      const target = e.target instanceof Node ? e.target : null;
+      if (!this.food.hidden && target && !this.food.contains(target) && target !== this.buttons.get('feed')) this.closeFood();
+      if (!this.help.hidden && target && !this.help.contains(target) && !this.helpButtons.some((b) => b.contains(target))) this.closeHelp();
     });
     care.onRearmed = () => window.setTimeout(() => this.say(REARM_LINE), 600);
     this.render();
@@ -268,6 +299,7 @@ export class PetPanel {
     if (folded === this.folded) return;
     this.folded = folded;
     if (folded) this.closeFood();
+    this.closeHelp();
     try {
       localStorage.setItem(FOLD_KEY, folded ? '1' : '0');
     } catch {
@@ -385,8 +417,7 @@ export class PetPanel {
     if (act === 'play' && this.host.asleep()) return;
     if (this.care.cooldown(act) > 0) return;
     this.busy = true;
-    const r = await this.care.act(act);
-    this.busy = false;
+    const r = await this.care.act(act).finally(() => (this.busy = false));
     if (typeof r === 'string') return;
     this.markCool(act);
     this.react(act, r, reply);
@@ -438,8 +469,7 @@ export class PetPanel {
     }
     if (this.care.cooldown('talk') > 0) return;
     this.busy = true;
-    const r = await this.care.act('talk');
-    this.busy = false;
+    const r = await this.care.act('talk').finally(() => (this.busy = false));
     if (typeof r === 'string' || !r.ok) return;
     this.input.value = '';
     // 보낸 뒤에는 글 칸에서 나온다(이동 키가 다시 게임으로 감).
@@ -457,6 +487,7 @@ export class PetPanel {
   private toggleFood() {
     if (!this.food.hidden) return this.closeFood();
     if (!this.care.kind || !this.host.canCare() || this.host.asleep()) return;
+    this.closeHelp();
     this.openFood();
   }
 
@@ -502,11 +533,45 @@ export class PetPanel {
       // 다음에 차례만 달라진다.
     }
     this.busy = true;
-    const r = await this.care.act('feed', food);
-    this.busy = false;
+    const r = await this.care.act('feed', food).finally(() => (this.busy = false));
     if (typeof r === 'string') return;
     if (r.ok) this.host.fed(food, r.grade, r.left);
     this.react('feed', r);
+  }
+
+  // ── 펫 값 설명 ──
+  private helpButton(parent: HTMLElement) {
+    const button = noFocus(element('pet-help-btn', parent, 'button') as HTMLButtonElement);
+    button.type = 'button';
+    button.textContent = '?';
+    button.setAttribute('aria-label', '설명');
+    button.addEventListener('click', (e) => {
+      // 접은 칸은 누르면 펼쳐지므로 그쪽으로 넘기지 않는다.
+      e.stopPropagation();
+      if (this.help.hidden) this.openHelp(parent);
+      else this.closeHelp();
+    });
+    this.helpButtons.push(button);
+  }
+
+  private openHelp(panel: HTMLElement) {
+    this.closeFood();
+    const hud = this.root.getBoundingClientRect();
+    const at = panel.getBoundingClientRect();
+    this.help.style.right = `${Math.max(8, hud.right - at.right)}px`;
+    this.help.style.maxHeight = `${hud.height - 16}px`;
+    this.help.hidden = false;
+    // 창 위로 단추 높이만큼 띄운다. 위가 모자라면(휴대폰) 화면 안에 다 들어오게 펫 창 위에 겹쳐 둔다.
+    const above = hud.bottom - at.top + 10;
+    const fits = above + this.help.offsetHeight <= hud.height - 8;
+    this.help.style.bottom = `${fits ? above : Math.max(8, hud.height - 8 - this.help.offsetHeight)}px`;
+    sound.play('ui_open');
+  }
+
+  private closeHelp() {
+    if (this.help.hidden) return;
+    this.help.hidden = true;
+    sound.play('ui_close');
   }
 
   // ── 기회·큰 화면 ──
