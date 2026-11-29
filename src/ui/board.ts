@@ -1,4 +1,4 @@
-import { NOTICE_TITLE, UPDATES } from '../updates';
+import { NOTICE_TITLE, UPDATES, updateLines } from '../updates';
 import { element } from './dom';
 import { byInput } from './touch';
 import { sound } from '../sound/engine';
@@ -161,7 +161,16 @@ export class BoardWindow {
       const entry = element(index === UPDATES.length - 1 ? 'board-update latest' : 'board-update', body);
       element('board-update-date', entry).textContent = dotDate(update.date);
       const items = element('board-update-items', entry, 'ul');
-      for (const item of update.items) element('board-update-item', items, 'li').textContent = item;
+      for (const item of update.items) {
+        const { text, details } = updateLines(item);
+        const li = element('board-update-item', items, 'li');
+        li.textContent = text;
+        // 자세한 줄(2026-11-30): 제목 아래 '- ' 작은 줄
+        if (details.length) {
+          const sub = element('update-details', li, 'ul');
+          for (const line of details) element('', sub, 'li').textContent = line;
+        }
+      }
     });
     return body;
   }

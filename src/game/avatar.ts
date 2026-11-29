@@ -182,6 +182,8 @@ export class Avatar {
   maxHp: number;
   /** 따라오는 펫(2026-11-28). 없으면 null */
   pet: PetFollower | null = null;
+  /** 다른 사람 펫의 지어 준 이름(2026-11-30 ③, 이동 신호의 petName). 짓지 않았으면 null이고 이름표를 띄우지 않는다. */
+  petName: string | null = null;
   /** 펫이 설 수 있는 칸인지(주인 뒤로 옮길 때, GameScene이 넣음). 없으면 어디든 */
   canStand: ((x: number, y: number) => boolean) | null = null;
 

@@ -15,6 +15,9 @@ const POLL_MS = 30 * 1000;
 const JOY_MS = 2000;
 const HEART_GAP_MS = 10 * 1000;
 const BIG_GAP_MS = 10 * 60 * 1000;
+/** 남이 돌본 뒤 다시 읽기: 처음 기다림과 가장 짧은 간격 */
+const GUEST_REFRESH_DELAY_MS = 400;
+const GUEST_REFRESH_GAP_MS = 3000;
 /** 행동마다 되풀이 간격(초, 서버 pet_act와 같음) */
 export const ACT_GAP_S: Record<PetAct, number> = { pat: 30, praise: 30, feed: 0, play: 120, talk: 3 };
 
@@ -105,6 +108,22 @@ export class PetCare {
     const s = await petState();
     if (s) this.apply(s, true);
   }
+
+  /**
+   * 남이 내 펫을 돌봤다(2026-11-30 ③, 같은 맵 알림): 0.4초 뒤 한 번 다시 읽는다. 여럿이 잇달아 돌봐도 3초에 한 번까지(제가 정한 것).
+   */
+  refreshSoon() {
+    if (this.soonTimer || !this.state?.pet) return;
+    const wait = Math.max(GUEST_REFRESH_DELAY_MS, this.lastSoonAt + GUEST_REFRESH_GAP_MS - performance.now());
+    this.soonTimer = window.setTimeout(() => {
+      this.soonTimer = 0;
+      this.lastSoonAt = performance.now();
+      void this.refresh();
+    }, wait);
+  }
+
+  private soonTimer = 0;
+  private lastSoonAt = -Infinity;
 
   get kind() {
     return this.state?.pet ?? null;

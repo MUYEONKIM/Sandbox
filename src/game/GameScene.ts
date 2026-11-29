@@ -126,9 +126,10 @@ import type { ShopWindow } from '../ui/shop';
 import type { ForgeWindow } from '../ui/forge';
 import { opaqueAt } from './alphaMask';
 import { Avatar, memberOf, TEAM_H, TEAM_W } from './avatar';
-import { lieSeat, sitSeat, type PetSeat } from './petFollower';
+import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
 import type { PetCare } from './petCare';
 import type { PetKind, SentMood } from './pets';
+import type { PetAct } from '../net/pets';
 import { BULLET_HEIGHT, Bullets, type BulletTarget } from './bullets';
 import { sameArm, setGoldNight, type HeldArm } from './weaponGlow';
 import { BlockChunks } from './blockChunks';
@@ -297,6 +298,24 @@ const DEPTH_OVERLAY = 1;
 const HEAD_HEIGHT = 40;
 /** 펫 말풍선이 떠 있는 시간(기획 4.1) */
 const PET_BUBBLE_MS = 2500;
+/** 남의 펫 말풍선 밑: 펫 머리(PetFollower.head)에서 기분 얼굴(16px)과 1px 틈 위(맵 px) */
+const PET_BADGE_H = 18;
+/** 남의 펫 이름표 자리: 기분 얼굴 오른쪽 끝(가운데에서 8px + 1px 틈)과 얼굴 가운데 높이(머리 위 9px, 맵 px) */
+const PET_BADGE_HALF = 9;
+const PET_BADGE_MID = 9;
+/** 남의 펫 이름표·말풍선을 그리는 화면 가장자리 여유(맵 px) */
+const PET_TAG_MARGIN = 24;
+
+/** 남의 펫 머리 위 DOM 둘: 말풍선(say)과 이름표(name). text·until·자리(sayAt·nameAt)·talking은 바뀐 때만 DOM을 고치려고 둔 앞 값 */
+interface OtherPetTag {
+  say: HTMLElement;
+  name: HTMLElement;
+  text: string;
+  until: number;
+  sayAt: string;
+  nameAt: string;
+  talking: boolean;
+}
 const PORTAL_TAG_HEIGHT = 44;
 const PORTAL_FRAME_MS = 100;
 
@@ -585,8 +604,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 맵 위 내 펫 말풍선(내 화면에만, 2.5초) */
   private petBubble: HTMLElement | null = null;
   private petBubbleTimer = 0;
-  /** 남의 펫 머리 위 말풍선(먼저 말 걸기, 사람 id마다, 보일 때만 자리를 고침) */
-  private readonly otherPetBubbles = new Map<string, { el: HTMLElement; until: number }>();
+  /**
+   * 남의 펫 머리 위(사람 id마다): 말풍선(먼저 말 걸기·돌보기 답, until까지)과 지어 준 이름표(2026-11-30 ③). 둘 다 펫이 화면 안일 때만 보이고,
+   * 이름표는 이름이 있을 때만 뜬다. 처음 쓸 때 만들고, 보이기·글·자리는 바뀐 때만 DOM을 고친다.
+   */
+  private readonly otherPetTags = new Map<string, OtherPetTag>();
+  /** 남의 펫 이름표 자리를 고친 수(성능 재기용, window.sandbox로 읽음) */
+  petTagMoves = 0;
   /** NPC·펫 먼저 말 걸기(chatter.ts) */
   private readonly chatter = new Chatter();
   private nextChatterAt = 0;
@@ -928,7 +952,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       this.updateHover();
       if (pointer.rightButtonDown()) void this.collectBlock();
-      else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc() && !this.clickMyPet()) this.useSelectedItem();
+      else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc() && !this.clickPet()) this.useSelectedItem();
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       this.touchFiring = false;
@@ -1920,8 +1944,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.walkDoors = [];
     this.npcs.clear();
     this.chatter.clear();
-    for (const { el } of this.otherPetBubbles.values()) el.remove();
-    this.otherPetBubbles.clear();
+    for (const tag of this.otherPetTags.values()) {
+      tag.say.remove();
+      tag.name.remove();
+    }
+    this.otherPetTags.clear();
+    this.onOtherPetGone?.();
     this.npcGoal = null;
     this.npcOpenTimer?.remove();
     this.npcOpenTimer = null;
@@ -2217,7 +2245,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.clickMonster(wx, wy)) return;
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
     if (this.clickNpc(wx, wy)) return;
-    if (this.clickMyPet(wx, wy)) return;
+    if (this.clickPet(wx, wy)) return;
     const g = worldToGrid(wx, wy);
     const goal = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
     this.advPending = null;
@@ -3168,21 +3196,91 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.petBubble.style.left = `${(head.x - cam.worldView.x) * cam.zoom}px`;
       this.petBubble.style.top = `${(head.y - 2 - cam.worldView.y) * cam.zoom}px`;
     }
-    // 남의 펫 말풍선(먼저 말 걸기): 떠 있는 동안만, 펫이 안 보이거나 시간이 지나면 지운다.
-    if (this.otherPetBubbles.size) {
-      const now = this.time.now;
-      for (const [id, bubble] of this.otherPetBubbles) {
-        const other = this.others.get(id)?.pet;
-        if (now >= bubble.until || !other?.visibleNow) {
-          bubble.el.remove();
-          this.otherPetBubbles.delete(id);
-          continue;
+    this.placeOtherPetTags();
+  }
+
+  /**
+   * 남의 펫 이름표와 말풍선(2026-11-30 ③): 펫이 화면 안일 때만 보인다(PetFollower가 화면 밖이면 숨김).
+   * 이름표는 머리 위 기분 얼굴(16px) 오른쪽 옆, 같은 높이에 둔다. 펫이 주인 바로 뒤를 따라다녀서 얼굴 위로 쌓으면 주인 이름표와 겹치기 때문이다(제가 정한 것).
+   * 말풍선은 기분 얼굴 바로 위. 사람 수만큼 도는 견줌뿐이고, 보이기·글·자리는 바뀐 때만 DOM을 고친다.
+   */
+  private placeOtherPetTags() {
+    const cam = this.cameras.main;
+    const now = this.time.now;
+    const view = cam.worldView;
+    for (const [id, avatar] of this.others) {
+      const pet = avatar.pet;
+      // 화면 안(가장자리 여유 PET_TAG_MARGIN): 가만히 있는 펫은 내 카메라가 움직여도 visibleNow가 그대로라 자리로 다시 본다.
+      const head = pet?.visibleNow ? pet.head : null;
+      const inView = !!head && head.x > view.x - PET_TAG_MARGIN && head.x < view.right + PET_TAG_MARGIN && head.y > view.y - PET_TAG_MARGIN && head.y < view.bottom + PET_TAG_MARGIN;
+      const name = inView ? avatar.petName : null;
+      let tag = this.otherPetTags.get(id);
+      const talking = !!tag && inView && now < tag.until;
+      if (!tag) {
+        if (!name) continue;
+        tag = this.makeOtherPetTag(id);
+      }
+      const text = name ?? '';
+      if (tag.text !== text) {
+        tag.text = text;
+        if (text) (tag.name.firstChild as HTMLElement).textContent = text;
+        tag.name.hidden = text === '';
+      }
+      if (tag.talking !== talking) {
+        tag.talking = talking;
+        tag.say.hidden = !talking;
+      }
+      if (!head || (!text && !talking)) continue;
+      const x = (head.x - view.x) * cam.zoom;
+      const y = (head.y - view.y) * cam.zoom;
+      if (text) {
+        const at = `${Math.round(x + PET_BADGE_HALF * cam.zoom)},${Math.round(y - PET_BADGE_MID * cam.zoom)}`;
+        if (tag.nameAt !== at) {
+          tag.nameAt = at;
+          const [left, top] = at.split(',');
+          tag.name.style.left = `${left}px`;
+          tag.name.style.top = `${top}px`;
+          this.petTagMoves++;
         }
-        const head = other.head;
-        bubble.el.style.left = `${(head.x - cam.worldView.x) * cam.zoom}px`;
-        bubble.el.style.top = `${(head.y - 2 - cam.worldView.y) * cam.zoom}px`;
+      }
+      if (talking) {
+        const at = `${Math.round(x)},${Math.round(y - PET_BADGE_H * cam.zoom)}`;
+        if (tag.sayAt !== at) {
+          tag.sayAt = at;
+          const [left, top] = at.split(',');
+          tag.say.style.left = `${left}px`;
+          tag.say.style.top = `${top}px`;
+        }
       }
     }
+    if (this.otherPetTags.size) {
+      for (const [id, tag] of this.otherPetTags) {
+        if (this.others.has(id)) continue;
+        tag.say.remove();
+        tag.name.remove();
+        this.otherPetTags.delete(id);
+      }
+    }
+  }
+
+  private makeOtherPetTag(id: string): OtherPetTag {
+    const root = document.getElementById('hud') ?? document.body;
+    const say = document.createElement('div');
+    say.className = 'player-tag pet-tag';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    say.append(bubble);
+    say.hidden = true;
+    const name = document.createElement('div');
+    name.className = 'player-tag pet-tag-side';
+    const label = document.createElement('div');
+    label.className = 'player-name pet-tag-name';
+    name.append(label);
+    name.hidden = true;
+    root.append(say, name);
+    const tag = { say, name, text: '', until: 0, sayAt: '', nameAt: '', talking: false };
+    this.otherPetTags.set(id, tag);
+    return tag;
   }
 
   /**
@@ -3215,23 +3313,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return list;
   }
 
-  /** 남의 펫 머리 위 말풍선(PET_BUBBLE_MS). 자리는 placeNameTags가 고친다. */
-  private otherPetSay(id: string, weak: boolean) {
-    const root = document.getElementById('hud');
-    if (!root) return false;
-    let bubble = this.otherPetBubbles.get(id);
-    if (!bubble) {
-      const el = document.createElement('div');
-      el.className = 'player-tag pet-say';
-      el.append(document.createElement('div'));
-      (el.firstChild as HTMLElement).className = 'bubble';
-      root.append(el);
-      bubble = { el, until: 0 };
-      this.otherPetBubbles.set(id, bubble);
-    }
+  /** 남의 펫 머리 위 말풍선(PET_BUBBLE_MS). line이 없으면 먼저 하는 말(otherPetLine). 자리는 placeOtherPetTags가 고친다. */
+  private otherPetSay(id: string, weak: boolean, line?: string) {
+    if (!this.others.get(id)?.pet) return false;
+    const tag = this.otherPetTags.get(id) ?? this.makeOtherPetTag(id);
     const { place, hour } = this.petTalkPlace();
-    (bubble.el.firstChild as HTMLElement).textContent = otherPetLine(place === 'campfire' ? null : place, hour, weak);
-    bubble.until = this.time.now + PET_BUBBLE_MS;
+    (tag.say.firstChild as HTMLElement).textContent = line ?? otherPetLine(place === 'campfire' ? null : place, hour, weak);
+    tag.until = this.time.now + PET_BUBBLE_MS;
+    this.chatter.bump(`pet:${id}`, this.time.now);
     return true;
   }
 
@@ -5222,10 +5311,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.seated?.kind ?? null;
   }
 
-  /** 내 펫과 기분(이동 알림·접속 명단, 2026-11-28). 잃었거나 고르지 않았으면 null */
-  currentPet(): { kind: PetKind; mood: SentMood } | null {
+  /** 내 펫과 기분, 지어 준 이름(이동 알림·접속 명단, 2026-11-28·2026-11-30 ③). 잃었거나 고르지 않았으면 null, 이름을 짓지 않았으면 name null */
+  currentPet(): { kind: PetKind; mood: SentMood; name: string | null } | null {
     const kind = this.petCare?.kind;
-    return kind ? { kind, mood: this.petCare!.sentMood() } : null;
+    return kind ? { kind, mood: this.petCare!.sentMood(), name: this.petCare!.state?.name ?? null } : null;
   }
 
   currentTile() {
@@ -5326,7 +5415,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.level;
   }
 
-  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, work, run, torch, arm, pose, title, rich, pet, petMood }: PlayerMove) {
+  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, work, run, torch, arm, pose, title, rich, pet, petMood, petName }: PlayerMove) {
     let avatar = this.others.get(id);
     this.doorsDirty = true;
     // 남이 든 횃불: 전쟁터에서는 켜지 않는다(사용자 "전쟁터에서는 안 켜짐").
@@ -5335,6 +5424,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     avatar?.hold(arm && !work ? arm.kind : null, arm?.level ?? 0);
     // 남의 펫과 기분 얼굴(2026-11-28): 바뀐 때만 그림이 바뀐다. 힘없음이면 느린 걸음.
     avatar?.setPet(pet, petMood, petMood === 'weak');
+    if (avatar) avatar.petName = pet ? petName : null;
     // 모험 맵 이름표의 판 레벨: 바뀌었을 때만 고친다.
     const runChanged = (this.otherRuns.get(id) ?? null) !== run;
     this.otherRuns.set(id, run);
@@ -5351,6 +5441,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.applyPose(avatar, pose);
       }
       avatar.setPet(pet, petMood, petMood === 'weak');
+      avatar.petName = pet ? petName : null;
       const shown = avatar;
       shown.sounds = (key) => sound.play(key, { at: shown.tile, who: id });
       // 남이 이 맵에 나타남(×0.5, 3초에 한 번, 내가 막 들어온 때는 빼고)
@@ -5476,7 +5567,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!this.others.has(move.id)) this.onMove(move);
     else {
       this.tags.setTitle(move.id, move.title, move.rich);
-      this.others.get(move.id)?.setPet(move.pet, move.petMood, move.petMood === 'weak');
+      const other = this.others.get(move.id);
+      other?.setPet(move.pet, move.petMood, move.petMood === 'weak');
+      if (other) other.petName = move.pet ? move.petName : null;
     }
   }
 
@@ -6302,10 +6395,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   // ───────── 펫(2026-11-28 코드 묶음 7, pets.md·pet-care-1127.md) ─────────
 
-  /** 이동 알림에 싣는 '종류:기분'(바뀌면 횃불·무기와 같은 0.3초 묶음으로 알림) */
+  /** 이동 알림에 싣는 '종류:기분:이름'(바뀌면 횃불·무기와 같은 0.3초 묶음으로 알림) */
   private petKey() {
     const pet = this.currentPet();
-    return pet ? `${pet.kind}:${pet.mood}` : '';
+    return pet ? `${pet.kind}:${pet.mood}:${pet.name ?? ''}` : '';
   }
 
   /** 작별 연출 중(끝날 때까지 펫 그림을 남김) */
@@ -6390,18 +6483,82 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 맵 위 내 펫을 눌렀으면 쓰다듬기(기획 3.1). 눌렀으면 true */
-  private clickMyPet(wx?: number, wy?: number) {
-    const pet = this.me?.pet;
-    if (!pet || !pet.visibleNow || !this.onPetClick) return false;
+  /**
+   * 맵 위 펫을 눌렀으면 내 펫은 쓰다듬기, 남의 펫은 그 펫 돌보기 창(2026-11-30 ③). 펫 그림 둘레(발밑 좌우 9, 위 16·아래 3)를 누른 것으로 보고,
+   * 여럿이 겹치면 누른 자리에서 가장 가까운 펫(제가 정한 것). 눌렀으면 true
+   */
+  private clickPet(wx?: number, wy?: number) {
     const at = wx === undefined || wy === undefined ? this.pointerWorld() : { x: wx, y: wy };
-    const { x, y } = pet.anchor;
-    if (Math.abs(at.x - x) > 9 || at.y < y - 16 || at.y > y + 3) return false;
-    this.onPetClick();
+    const reach = (pet: PetFollower | null | undefined) => {
+      if (!pet?.visibleNow) return Infinity;
+      const { x, y } = pet.anchor;
+      if (Math.abs(at.x - x) > 9 || at.y < y - 16 || at.y > y + 3) return Infinity;
+      return Math.hypot(at.x - x, at.y - (y - 6));
+    };
+    let best: string | null = null;
+    let bestD = this.onPetClick ? reach(this.me?.pet) : Infinity;
+    if (this.onOtherPetClick) {
+      for (const [id, avatar] of this.others) {
+        const d = reach(avatar.pet);
+        if (d < bestD) {
+          bestD = d;
+          best = id;
+        }
+      }
+    }
+    if (bestD === Infinity) return false;
+    if (best) this.onOtherPetClick!(best);
+    else this.onPetClick!();
     return true;
   }
 
   /** 펫 그림을 누름(main.ts가 상태 창의 쓰다듬기로 잇는다) */
   onPetClick: (() => void) | null = null;
+
+  // ───────── 남의 펫(2026-11-30 ③, 사용자 "다른사람의 펫에도 상호작용을 할 수 있도록한다." → "돌보기 그대로, 친밀도만 빼고") ─────────
+
+  /** 남의 펫을 누름(주인 id) */
+  onOtherPetClick: ((owner: string) => void) | null = null;
+  /** 맵이 바뀌어 남의 펫이 모두 사라짐(돌보기 창을 닫음) */
+  onOtherPetGone: (() => void) | null = null;
+  /** 남이 내 펫을 돌봤다(main.ts가 값을 다시 읽는다) */
+  onMyPetCared: ((act: PetAct) => void) | null = null;
+
+  /** 남의 펫 돌보기가 되는 때: 쓰러지거나 맵을 옮기는 중·모험 전투 중이 아님(내 펫 창과 같은 조건에서 내 펫만 뺌) */
+  get canCareOtherPet() {
+    return !!this.me && !this.traveling && !this.down && !this.advBusy;
+  }
+
+  /** 지금 이 맵에 보이는 그 사람의 펫(돌보기 창이 1초마다 봄). 없으면 null */
+  otherPet(owner: string): { kind: PetKind; mood: SentMood | null; name: string | null; nickname: string; asleep: boolean } | null {
+    const avatar = this.others.get(owner);
+    const pet = avatar?.pet;
+    if (!avatar || !pet) return null;
+    return { kind: pet.kind, mood: pet.currentMood, name: avatar.petName, nickname: this.tags.nameOf(owner) ?? '', asleep: pet.asleep };
+  }
+
+  /** 남의 펫 돌보기 동작(내 화면, 하트 없음: 친밀도가 오르지 않음) */
+  playOtherPetCare(owner: string, kind: 'pat' | 'praise' | 'feed' | 'shake' | 'shakeOnly' | 'play') {
+    this.others.get(owner)?.pet?.playCare(kind, false);
+  }
+
+  /** 남의 펫 머리 위 말풍선(돌보기 답) */
+  otherPetReply(owner: string, line: string) {
+    this.otherPetSay(owner, false, line);
+  }
+
+  /** 남의 펫을 돌봤다고 같은 맵에 알린다(서버가 받아 준 뒤) */
+  sendPetCare(owner: string, act: PetAct) {
+    this.session.sendPetCare(owner, act);
+  }
+
+  /** 같은 맵 사람이 남의 펫을 돌봤다: 그 펫의 돌보기 동작(하트 없음). 내 펫이면 값을 다시 읽는다. */
+  onPetCare(_id: string, owner: string, act: PetAct) {
+    // 말 걸기는 주인이 할 때처럼 동작이 없다.
+    const pet = owner === this.session.profile.id ? (this.farewelling ? null : this.me?.pet) : this.others.get(owner)?.pet;
+    if (act !== 'talk') pet?.playCare(act, false);
+    if (owner === this.session.profile.id) this.onMyPetCared?.(act);
+  }
 
   /**
    * 10분 틱에 보낼 펫 활동(기획 5.2): 걸은 칸(맞닿은 칸으로 옮길 때마다 1), 앉거나 누운 시간, 그 가운데 캠프파이어 통나무·의자에 앉은 시간.

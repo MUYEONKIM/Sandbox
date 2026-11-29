@@ -37,10 +37,11 @@ import { AdventureWindow } from './ui/adventure';
 import { cropOfSeed, paintItem, WEAPONS } from './items';
 import { PetCare } from './game/petCare';
 import { favoriteFoods, foodValue, PET_FOODS, type PetFood, type PetKind } from './game/pets';
-import { isCropId } from './game/farm';
+import { isCropId, type Grade } from './game/farm';
 import { spriteUrl } from './art/sprites';
 import { PLACE_ICONS } from './ui/office';
 import { PetPanel, type PetFoodRow } from './ui/petPanel';
+import { PetGuestPanel } from './ui/petGuest';
 import { BAD_NAME, openFarewell, openPetRename, PetPickWindow } from './ui/petWindows';
 import { ForgeWindow } from './ui/forge';
 import { CoopWindow } from './ui/coop';
@@ -435,6 +436,10 @@ function enterGame(
         closeTopModal();
         return;
       }
+      if (petGuestPanel?.isOpen) {
+        petGuestPanel.close();
+        return;
+      }
       if (chapterMap.isOpen) {
         chapterMap.close();
         return;
@@ -495,9 +500,12 @@ function enterGame(
 
   // 개발 중 브라우저 콘솔에서 상태를 확인하기 위한 통로
   if (import.meta.env.DEV) {
-    Object.assign(window, { sandbox: { sound, weaponTip, scene, inventory, hud, chat, session, economy, office, dungeon, coop, shop, forge, castle, fame, board, exchange, market, elevator, casino, groundUi, adventure, adventureWindow, titles, petCare } });
+    Object.assign(window, { sandbox: { sound, weaponTip, scene, inventory, hud, chat, session, economy, office, dungeon, coop, shop, forge, castle, fame, board, exchange, market, elevator, casino, groundUi, adventure, adventureWindow, titles, petCare, petGuest: petGuestPanel } });
   }
 }
+
+/** 남의 펫 돌보기 창(wirePets가 만듦, Esc로 닫음) */
+let petGuestPanel: PetGuestPanel | null = null;
 
 /** 펫 먹이 이름·그림(작물은 씨앗 아이콘과 같은 다 자란 그림, 붕어·풀은 낚시터·채집장 그림, 제가 정한 것) */
 const foodIcons = new Map<PetFood, string>();
@@ -549,6 +557,13 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
     });
   };
 
+  const fed = (food: PetFood, grade: Grade | null, left: number | null) => {
+    if (food === 'treat') economy.setPetTreats(left ?? 0);
+    else if (isCropId(food)) {
+      if (grade) economy.setCropCount(food, grade, left ?? 0);
+    } else economy.setStashCount(food, left ?? 0);
+    hud.refreshPetBag();
+  };
   const panel = new PetPanel(root, petCare, {
     canCare: () => scene.canCarePet,
     asleep: () => scene.petAsleep,
@@ -556,13 +571,7 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
     petSay: (text) => scene.petSay(text),
     talkContext: () => scene.petTalkPlace(),
     foods,
-    fed: (food, grade, left) => {
-      if (food === 'treat') economy.setPetTreats(left ?? 0);
-      else if (isCropId(food)) {
-        if (grade) economy.setCropCount(food, grade, left ?? 0);
-      } else economy.setStashCount(food, left ?? 0);
-      hud.refreshPetBag();
-    },
+    fed,
     adopt: () => openPick(true),
     favorites: (kind) => favoriteFoods(kind).map(foodName),
     rename: () => {
@@ -579,6 +588,23 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
     },
   });
   scene.onPetClick = () => panel.pat();
+
+  // 남의 펫(2026-11-30 ③): 맵 위 남의 펫을 누르면 돌보기 창. 먹이는 내 것을 쓴다. 남이 내 펫을 돌보면 값을 다시 읽는다.
+  const guest = new PetGuestPanel(root, {
+    canCare: () => scene.canCareOtherPet,
+    pet: (owner) => scene.otherPet(owner),
+    myPanel: () => panel.visibleElement,
+    playCare: (owner, kind) => scene.playOtherPetCare(owner, kind),
+    say: (owner, line) => scene.otherPetReply(owner, line),
+    talkContext: () => scene.petTalkPlace(),
+    foods,
+    fed,
+    cared: (owner, act) => scene.sendPetCare(owner, act),
+  });
+  petGuestPanel = guest;
+  scene.onOtherPetClick = (owner) => guest.open(owner);
+  scene.onOtherPetGone = () => guest.close();
+  scene.onMyPetCared = () => petCare.refreshSoon();
 
   petCare.onChange = () => {
     panel.render();

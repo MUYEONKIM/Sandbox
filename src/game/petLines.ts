@@ -122,6 +122,15 @@ export function otherPetLine(place: TalkContext['place'], hour: number, weak: bo
   return pick(lines.length ? lines : STAGE_LINES[1]);
 }
 
+/**
+ * 남의 펫에게 칸을 비우고 말을 걸었을 때(2026-11-30 ③, 코드 세션이 정함): 0이면 0일 때 말, 30 아래 값이 있으면 그 상태의 말,
+ * 그 밖에는 남의 펫이 먼저 하는 말(otherPetLine)과 같다. 그날 첫 인사와 단계 말(주인을 기다린 말)은 쓰지 않는다. 주인님을 부르는 말은 없다.
+ */
+export function guestTalkLine(ctx: TalkContext) {
+  if (ctx.zero) return pick(ZERO_LINES);
+  return lowLine(ctx) ?? otherPetLine(ctx.place === 'campfire' ? null : ctx.place, ctx.hour, false);
+}
+
 /** 글로 말하기에서 칭찬으로 치는 낱말(칭찬하기와 간격·횟수를 같이 셈) */
 export function isPraiseText(text: string) {
   return ['잘했어', '착해', '최고'].some((w) => text.includes(w));

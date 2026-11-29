@@ -268,6 +268,11 @@ export class PetFollower {
     }
   }
 
+  /** 다른 사람 펫의 기분 얼굴(이동 신호 값, 남의 펫 돌보기 창 얼굴). 내 펫이면 null */
+  get currentMood() {
+    return this.mood;
+  }
+
   /** 지금 자리(화면 px, 펫 발밑) */
   get anchor() {
     return { x: this.x, y: this.y };

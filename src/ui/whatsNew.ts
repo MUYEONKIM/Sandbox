@@ -1,4 +1,4 @@
-import { NOTICE_TITLE, UPDATES } from '../updates';
+import { NOTICE_TITLE, UPDATES, updateLines } from '../updates';
 import { element } from './dom';
 import { Modal } from './modal';
 
@@ -34,7 +34,16 @@ export function showWhatsNew(root: HTMLElement, playerId: string) {
       ul = element('whats-new-items', list, 'ul');
       lastDate = date;
     }
-    for (const item of items) element('', ul, 'li').textContent = item;
+    for (const item of items) {
+      const { text, details } = updateLines(item);
+      const li = element('', ul, 'li');
+      li.textContent = text;
+      // 자세한 줄(2026-11-30): 제목 아래 '- ' 작은 줄
+      if (details.length) {
+        const sub = element('update-details', li, 'ul');
+        for (const line of details) element('', sub, 'li').textContent = line;
+      }
+    }
   }
   const older = from - (seen ?? from);
   element('whats-new-more', modal.box).textContent =

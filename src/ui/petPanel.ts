@@ -608,4 +608,9 @@ export class PetPanel {
   get element() {
     return this.folded ? this.chip : this.box;
   }
+
+  /** 지금 보이는 창(펼친 창·접은 칸·빈 방석). 없으면 null. 남의 펫 돌보기 창이 곁에 자리를 잡을 때 쓴다. */
+  get visibleElement() {
+    return [this.box, this.chip, this.noneBox, this.noneChip].find((e) => !e.hidden) ?? null;
+  }
 }

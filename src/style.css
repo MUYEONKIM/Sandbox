@@ -2586,6 +2586,21 @@ canvas {
   gap: 4px;
 }
 
+/*
+ * 새 소식 창이 길어도(자세한 줄, 2026-11-30) 제목·안내 줄·확인 단추는 늘 보이고 목록만 스크롤된다.
+ * 창 높이는 .modal의 max-height(화면 안)이고 목록이 남는 높이를 나눠 갖는다.
+ */
+.modal.whats-new {
+  overflow: hidden;
+}
+
+.whats-new .whats-new-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: text;
+}
+
 .whats-new-date {
   color: var(--gold);
   font-size: 16px;
@@ -2601,6 +2616,25 @@ canvas {
 .whats-new-more {
   color: var(--text-dim);
   font-size: 15px;
+}
+
+/* 업데이트 항목의 자세한 줄(2026-11-30 사용자가 고른 모양: 제목 줄 아래 '- 자세한 줄'을 작은 줄로). 게시판 공지와 새 소식 창이 같이 쓴다. */
+.update-details {
+  margin: 1px 0 4px;
+  padding: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.45;
+  list-style: none;
+}
+
+.update-details li {
+  padding-left: 0.9em;
+  text-indent: -0.9em;
+}
+
+.update-details li::before {
+  content: '- ';
 }
 
 /* 0번 메모장 칸: 다른 칸과 조금 띄우고 종이색 테두리 */

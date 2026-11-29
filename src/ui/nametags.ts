@@ -137,6 +137,13 @@ export class NameTags {
     element('portal-line2', label, 'span').textContent = second;
   }
 
+  /** 플레이어 이름표의 닉네임(남의 펫 돌보기 창의 주인 이름). 없으면 null */
+  nameOf(id: string) {
+    const name = this.tags.get(id)?.name;
+    const text = name && [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
+    return text ? text.textContent : null;
+  }
+
   /** 플레이어 이름표의 닉네임을 바꾼다(닉네임 변경권, 2026-11-13). 같으면 그대로 둔다. */
   setName(id: string, nickname: string) {
     const name = this.tags.get(id)?.name;

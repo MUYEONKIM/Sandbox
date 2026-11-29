@@ -35,6 +35,10 @@ export interface PetServerState {
 }
 
 export type PetAct = 'pat' | 'praise' | 'feed' | 'play' | 'talk';
+
+export function isPetAct(value: unknown): value is PetAct {
+  return value === 'pat' || value === 'praise' || value === 'feed' || value === 'play' || value === 'talk';
+}
 export type PetRefusal = 'soon' | 'zero' | 'tired' | 'full' | 'food';
 
 export interface PetActResult extends PetServerState {
@@ -108,6 +112,56 @@ export async function petAct(act: PetAct, food?: PetFood): Promise<PetActResult 
     firstPat: d.firstPat === true,
     rearmed: d.rearmed === true,
     newStage: d.newStage === null || d.newStage === undefined ? null : num(d.newStage),
+  };
+}
+
+/**
+ * 남의 펫 돌보기 결과(SQL 20261130100000_pet_guests.sql pet_guest_act). 그 펫의 값은 주인이 할 때와 같게 바뀌고 친밀도는 오르지 않는다.
+ * acts는 내가 그 펫에 한 행동마다 마지막 시각(서버 초, 간격은 돌보는 사람마다 따로), now는 서버 지금(ms).
+ */
+export interface PetGuestResult {
+  ok: boolean;
+  reason: PetRefusal | null;
+  kind: PetKind | null;
+  stage: number;
+  fullness: number;
+  energy: number;
+  company: number;
+  grade: Grade | null;
+  left: number | null;
+  favorite: boolean;
+  acts: Partial<Record<PetAct, number>>;
+  now: number;
+}
+
+/** 남의 펫 돌보기 하나. 그 사람이 다른 맵이거나 자리에 없으면 'not here', 펫이 없으면 'no pet', 그 밖의 실패는 'failed' */
+export async function petGuestAct(owner: string, act: PetAct, food?: PetFood): Promise<PetGuestResult | 'not here' | 'no pet' | 'failed'> {
+  const { data, error } = await supabase.rpc('pet_guest_act', food ? { owner, act, food } : { owner, act });
+  if (error) {
+    const m = error.message;
+    return m.includes('not here') ? 'not here' : m.includes('no pet') ? 'no pet' : 'failed';
+  }
+  const d = data as Record<string, unknown> | null;
+  if (!d || typeof d !== 'object') return 'failed';
+  const acts: Partial<Record<PetAct, number>> = {};
+  const rawActs = d.acts as Record<string, unknown> | null;
+  if (rawActs && typeof rawActs === 'object') {
+    for (const a of ['pat', 'praise', 'feed', 'play', 'talk'] as const) if (rawActs[a] !== undefined) acts[a] = num(rawActs[a]);
+  }
+  const reason = d.reason;
+  return {
+    ok: d.ok === true,
+    reason: reason === 'soon' || reason === 'zero' || reason === 'tired' || reason === 'full' || reason === 'food' ? reason : null,
+    kind: isPetKind(d.kind) ? d.kind : null,
+    stage: Math.min(5, Math.max(1, Math.round(num(d.stage, 1)))),
+    fullness: num(d.fullness, 100),
+    energy: num(d.energy, 100),
+    company: num(d.company, 100),
+    grade: d.grade === 'normal' || d.grade === 'praise' || d.grade === 'blame' ? d.grade : null,
+    left: d.left === null || d.left === undefined ? null : num(d.left),
+    favorite: d.favorite === true,
+    acts,
+    now: num(d.now, Date.now()),
   };
 }
 

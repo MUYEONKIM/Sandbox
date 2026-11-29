@@ -793,6 +793,85 @@
   font-size: 14px;
 }
 
+/*
+ * 남의 펫 머리 위(2026-11-30 ③, GameScene.placeOtherPetTags): 말풍선은 기분 얼굴 바로 위(내 펫 말풍선과 같은 크기),
+ * 지어 준 이름표는 기분 얼굴 오른쪽 옆에 세로 가운데를 맞춘다(플레이어 이름표 모양, 글자 12px).
+ */
+.pet-tag {
+  z-index: 2;
+}
+
+.pet-tag .bubble {
+  max-width: 200px;
+  font-size: 14px;
+}
+
+.player-tag.pet-tag-side {
+  transform: translate(0, -50%);
+}
+
+.pet-tag-name {
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* 남의 펫 돌보기 창(2026-11-30 ③): 내 펫 창과 같은 모양, 막대·친밀도 없음. 자리와 휴대폰 폭은 petGuest.ts가 내 펫 창 곁으로 잡는다. */
+.pet-guest .pet-head {
+  margin-bottom: 5px;
+}
+
+.pet-guest .pet-head > :last-child {
+  min-width: 0;
+  padding-right: 22px;
+}
+
+.pet-guest .pet-head .pet-name {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+
+.pet-guest-owner {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#hud .pet-guest-close {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 18px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 620px) {
+  #hud .pet-guest-close {
+    top: -8px;
+    right: -8px;
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
+    line-height: 22px;
+  }
+
+  .pet-guest .pet-head > :last-child {
+    padding-right: 28px;
+  }
+}
+
 /* 인벤토리 '펫' 탭: 가진 먹이 */
 .pet-bag {
   display: flex;

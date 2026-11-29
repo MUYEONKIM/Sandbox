@@ -16,7 +16,8 @@ import type { TendAct } from '../ui/farmPanel';
 import type { Quote } from '../game/market';
 import { isTitleId, type MyTitles, type TitleKind } from '../game/titles';
 import type { HeldArm } from '../game/weaponGlow';
-import { isPetKind, isSentMood, type PetKind, type SentMood } from '../game/pets';
+import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from '../game/pets';
+import { isPetAct, type PetAct } from './pets';
 import { supabase } from './supabase';
 
 export type Motion = 'walk' | 'run' | 'jump';
@@ -176,6 +177,8 @@ export interface PlayerMove {
   pet: PetKind | null;
   /** 펫 기분 얼굴(좋음·보통·시무룩·배고픔·졸림·외로움·힘없음). 펫이 없으면 null */
   petMood: SentMood | null;
+  /** 지어 준 펫 이름(2026-11-30 ③, 머리 위 이름표). 짓지 않았거나 펫이 없거나 옛 화면이면 null. 이름 규칙(cleanPetName)에 맞는 것만 믿는다. */
+  petName: string | null;
 }
 
 /** 가구를 쓰는 자세 */
@@ -356,8 +359,10 @@ export interface SessionEvents {
   currentArm(): HeldArm | null;
   /** 내가 가구에 앉았거나 누웠는지 */
   currentPose(): Posture | null;
-  /** 내 펫과 기분(이동 알림과 접속 명단에 싣는다). 없으면 null */
-  currentPet(): { kind: PetKind; mood: SentMood } | null;
+  /** 내 펫과 기분, 지어 준 이름(이동 알림과 접속 명단에 싣는다). 펫이 없으면 null, 이름을 짓지 않았으면 name null */
+  currentPet(): { kind: PetKind; mood: SentMood; name: string | null } | null;
+  /** 같은 맵 사람(id)이 남의 펫(owner의 펫)을 돌봤다(2026-11-30 ③). 그 펫의 돌보기 동작과, 내 펫이면 값 다시 읽기에 쓴다. */
+  onPetCare(id: string, owner: string, act: PetAct): void;
   onMove(move: PlayerMove): void;
   onShot(shot: PlayerShot): void;
   /** 서버가 알려 주는 체력 변화. max는 그 사람의 최대 체력이고, 옛 서버 함수는 보내지 않아 null이다. */
@@ -493,14 +498,14 @@ export function parseMove(value: unknown): PlayerMove | null {
     title: ((v) => (isTitleId(v) ? v : null))((m as { title?: unknown }).title),
     rich: (m as { rich?: unknown }).rich === true,
     arm: parseArm((m as { arm?: unknown }).arm),
-    ...parsePet((m as { pet?: unknown }).pet, (m as { petMood?: unknown }).petMood),
+    ...parsePet((m as { pet?: unknown }).pet, (m as { petMood?: unknown }).petMood, (m as { petName?: unknown }).petName),
   };
 }
 
-/** 펫 칸: 7종 가운데 하나일 때만. 기분은 펫이 있을 때만(모르는 기분이면 null) */
-function parsePet(pet: unknown, mood: unknown): { pet: PetKind | null; petMood: SentMood | null } {
-  if (!isPetKind(pet)) return { pet: null, petMood: null };
-  return { pet, petMood: isSentMood(mood) ? mood : null };
+/** 펫 칸: 종류 목록에 있을 때만. 기분·이름은 펫이 있을 때만(모르는 기분, 이름 규칙에 맞지 않는 이름이면 null) */
+function parsePet(pet: unknown, mood: unknown, name: unknown): { pet: PetKind | null; petMood: SentMood | null; petName: string | null } {
+  if (!isPetKind(pet)) return { pet: null, petMood: null, petName: null };
+  return { pet, petMood: isSentMood(mood) ? mood : null, petName: typeof name === 'string' ? cleanPetName(name) : null };
 }
 
 /** 손에 든 무기: 종류가 무기이고 단계가 0~LEVEL_MAX 정수일 때만(기본 권총은 0). 옛 화면은 이 칸이 없어 null이다. */
@@ -813,6 +818,11 @@ export class GameSession {
       .on('broadcast', { event: 'fuel' }, ({ payload }) => {
         if (current() && typeof payload?.id === 'string' && payload.id !== this.profile.id) events.onFuel(payload.id);
       })
+      .on('broadcast', { event: 'petcare' }, ({ payload }) => {
+        const act = payload?.act;
+        if (current() && typeof payload?.id === 'string' && payload.id !== this.profile.id && typeof payload.owner === 'string' && payload.owner !== payload.id && isPetAct(act))
+          events.onPetCare(payload.id, payload.owner, act);
+      })
       .on('broadcast', { event: 'mstate' }, ({ payload }) => this.monsterIn(current, 'mstate', payload))
       .on('broadcast', { event: 'mhit' }, ({ payload }) => this.monsterIn(current, 'mhit', payload))
       .on('broadcast', { event: 'mdead' }, ({ payload }) => this.monsterIn(current, 'mdead', payload))
@@ -961,6 +971,7 @@ export class GameSession {
       pose: this.events.currentPose(),
       pet: this.events.currentPet()?.kind ?? null,
       petMood: this.events.currentPet()?.mood ?? null,
+      petName: this.events.currentPet()?.name ?? null,
       title: this.title,
       rich: this.rich,
     };
@@ -1008,6 +1019,15 @@ export class GameSession {
   sendFuel() {
     if (!this.joined || !this.channel || this.others === 0) return;
     void this.channel.send({ type: 'broadcast', event: 'fuel', payload: { id: this.profile.id } });
+  }
+
+  /**
+   * 남의 펫(owner의 펫)을 돌봤다고 같은 맵 사람에게 알린다(2026-11-30 ③, 서버 pet_guest_act가 된 뒤에만). 주인 화면은 값을 다시 읽고,
+   * 보는 사람은 그 펫의 돌보기 동작을 본다. 횟수는 서버 간격(쓰다듬기·칭찬 30초, 놀아 주기 2분, 말 걸기 3초)과 먹이 수가 막는다.
+   */
+  sendPetCare(owner: string, act: PetAct) {
+    if (!this.joined || !this.channel || this.others === 0) return;
+    void this.channel.send({ type: 'broadcast', event: 'petcare', payload: { id: this.profile.id, owner, act } });
   }
 
   /**
