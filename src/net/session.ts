@@ -1199,7 +1199,7 @@ export class GameSession {
     });
   }
 
-  /** 내 칭호와 단 칭호, 최고 강화 기록. 정각이 지났으면 서버가 랭킹 칭호를 먼저 다시 정한다. 실패하면 null이다. */
+  /** 내 칭호와 단 칭호, 최고 강화 기록. 1분이 지났으면 서버가 랭킹 칭호를 먼저 다시 정한다. 실패하면 null이다. */
   async myTitles(): Promise<MyTitles | null> {
     const { data, error } = await supabase.rpc('my_titles');
     return error ? null : parseMyTitles(data);

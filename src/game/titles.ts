@@ -1,6 +1,6 @@
 /**
  * 칭호(2026-11-28, 기획 growth-1127.md 8-1~8-3, 랭킹 칭호 ranking-titles.md). 하나만 달고, 이름표·정보창·채팅·명예의 전당에 보인다.
- * 가진 칭호와 단 칭호는 서버(my_titles, set_title)가 정한다. 랭킹 칭호는 매시 정각에 서버가 다시 정하므로 그때 한 번 다시 읽는다.
+ * 가진 칭호와 단 칭호는 서버(my_titles, set_title)가 정한다. 랭킹 칭호는 1분마다 서버가 다시 정하므로 1분에 한 번 다시 읽는다.
  * 골드 1위 '갑부'(kind rich)는 칭호 칸을 쓰지 않고 단 칭호 옆에 늘 함께 보인다.
  */
 export type TitleKind = 'forge' | 'rank' | 'rich';
@@ -124,8 +124,11 @@ export class Titles {
     this.listeners.push(listener);
   }
 
-  /** 서버 답으로 바꾸고 그 전과 견줘 얻은 것과 잃은 것을 돌려준다. */
+  /** 서버 답으로 바꾸고 그 전과 견줘 얻은 것과 잃은 것을 돌려준다. 그 전과 같으면 이름표·정보창을 다시 그리지 않는다. */
   apply(mine: MyTitles) {
+    if (this.loaded && mine.worn === this.worn && mine.best === this.best && JSON.stringify(mine.titles) === JSON.stringify(this.owned)) {
+      return { gained: [], lost: [] };
+    }
     const before = new Set(this.owned.map((t) => t.id));
     const after = new Set(mine.titles.map((t) => t.id));
     const gained = this.loaded ? mine.titles.filter((t) => !before.has(t.id)) : [];

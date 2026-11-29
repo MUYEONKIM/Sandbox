@@ -65,10 +65,10 @@ const FAME_SIZE = 50;
 const BOARD_SIZE = 50;
 /** Tab 킬/데스 순위표에 보여 줄 인원 */
 const KILL_BOARD_SIZE = 10;
-const HOUR_MS = 60 * 60 * 1000;
-/** 매시 정각 뒤 내 칭호를 다시 읽기까지 기다리는 시간(모두가 한꺼번에 부르지 않게 5~30초 사이로 흩음) */
-const TITLE_DELAY_MS = 5_000;
-const TITLE_SPREAD_MS = 25_000;
+const MINUTE_MS = 60_000;
+/** 1분이 바뀐 뒤 내 칭호를 다시 읽기까지 기다리는 시간(모두가 한꺼번에 부르지 않게 2~50초 사이로 흩음) */
+const TITLE_DELAY_MS = 2_000;
+const TITLE_SPREAD_MS = 48_000;
 
 function enterGame(
   profile: Profile,
@@ -354,9 +354,9 @@ function enterGame(
     tags.repaintTitles();
     chat.repaintTitles();
   });
-  // 랭킹 칭호는 서버가 매시 정각에 다시 정한다. 그 뒤 한 번 읽는다(1시간에 한 번).
+  // 랭킹 칭호는 서버가 1분마다 다시 정한다. 1분에 한 번 읽는다(바뀐 것이 없으면 아무것도 다시 그리지 않음).
   const scheduleTitles = () =>
-    window.setTimeout(() => void refreshTitles().finally(scheduleTitles), HOUR_MS - (Date.now() % HOUR_MS) + TITLE_DELAY_MS + Math.random() * TITLE_SPREAD_MS);
+    window.setTimeout(() => void refreshTitles().finally(scheduleTitles), MINUTE_MS - (Date.now() % MINUTE_MS) + TITLE_DELAY_MS + Math.random() * TITLE_SPREAD_MS);
   void refreshTitles();
   scheduleTitles();
   const board = new BoardWindow(root, {
