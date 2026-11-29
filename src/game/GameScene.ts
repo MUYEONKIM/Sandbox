@@ -207,6 +207,7 @@ import { inBuildReach, inReach, World, type Tile } from './world';
 import { HUSH_HOLD_MS, openHush } from './hush';
 import { inSafeZone, spawnCandidates, type MonsterKind } from './dungeon';
 import { isMonsterTarget, MonsterField, registerMonsterAnims } from './monsters';
+import { inWorkSafeZone, workSpawnCandidates } from './workMonsters';
 import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate } from './farmLayout';
@@ -283,6 +284,9 @@ function savedZoom() {
 
 /** 몬스터를 움직이는 간격(호스트만). 탭이 숨어도 도는 시계로 돈다. */
 const MONSTER_TICK_MS = 100;
+/** 작업장 몬스터가 생길 차례에 서버에 다시 묻는 간격과, 서버가 답하지 않을 때 다시 묻기까지 */
+const WORK_MONSTER_CHECK_MS = 5_000;
+const WORK_MONSTER_RETRY_MS = 30_000;
 /** 서버 kill_monster는 0.3초 안에 다시 부르면 거절한다. 조금 넉넉히 띄운다. */
 const KILL_CLAIM_GAP_MS = 330;
 const DEPTH_GROUND = 0;
@@ -652,8 +656,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 두 손가락으로 화면을 확대·축소하는 중이면 기준 거리(화면 px), 아니면 null */
   private pinch: number | null = null;
 
-  /** 던전 몬스터. 던전이 아니면 null */
+  /** 던전 몬스터와 작업장 몬스터(2026-11-29). 둘 다 아니면 null */
   private monsters: MonsterField | null = null;
+  /** 작업장 몬스터가 다시 생겨도 되는 시각(performance.now 기준, 서버 답으로 맞춤)과 서버에 마지막으로 물은 시각. 작업장이 아니면 null */
+  private workMonster: { place: WorkId; readyAt: number; checkedAt: number; checking: boolean } | null = null;
   private stopMonsterTicker: (() => void) | null = null;
   /** 몬스터 보상을 차례로 받는 줄과 마지막으로 부른 시각 */
   private killClaims: Promise<void> = Promise.resolve();
@@ -1326,6 +1332,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     );
     if (isTower(id)) this.showInterior(id);
     if (isDungeon(id)) this.startMonsters(id);
+    else if (info.work) void this.startWorkMonster(id as WorkId);
     if (id === 'farm') this.startFarm();
     if (isAdventure(id)) void this.startAdventureField(id);
     // 모험 맵에서는 이름표 아래 필드 HP 막대를 빼고(CSS), 정보 칸·내 이름표를 판 레벨로 바꾼다. 마을로 돌아오면 마을 것.
@@ -3542,7 +3549,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private bulletTargets(): BulletTarget[] {
     // 던전에서는 몬스터만 맞는다. 같이 사냥하는 사람끼리 총알이 맞지 않게 한다(에이전트가 정함).
-    if (this.monsters) return this.monsters.targets();
+    // 작업장은 사람과 몬스터 둘 다 맞는다(2026-11-29, 작업장은 PK가 되는 곳).
+    if (this.monsters && isDungeon(this.mapId)) return this.monsters.targets();
     const targets: BulletTarget[] = [];
     const add = (id: string, avatar: Avatar) => {
       if (avatar.isDown) return;
@@ -3551,6 +3559,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     add(this.session.profile.id, this.me);
     for (const [id, avatar] of this.others) add(id, avatar);
+    if (this.monsters) targets.push(...this.monsters.targets());
     return targets;
   }
 
@@ -5380,8 +5389,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.notices.show(notice);
     if (notice.kind === 'kill' && notice.killer === this.session.profile.nickname) sound.play('kill');
     this.chat.system(noticeText(notice));
-    // 누가 쓰러지면 악업이 바뀌므로 현상범 명단을 다시 읽는다.
-    if (notice.kind === 'kill') void this.wanted.refresh();
+    // 누가 쓰러지면 악업이 바뀌므로 현상범 명단을 다시 읽는다(작업장 몬스터에게 쓰러진 것은 악업이 그대로다).
+    if (notice.kind === 'kill' && !notice.monster) void this.wanted.refresh();
     if (notice.kind === 'rename') this.tags.setName(notice.id, notice.to);
   }
 
@@ -5517,12 +5526,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       kinds,
       {
         myId,
-        players: () => {
-          const list: { id: string; x: number; y: number }[] = [];
-          if (!this.down) list.push({ id: myId, ...this.me.tile });
-          for (const [other, avatar] of this.others) if (!avatar.isDown) list.push({ id: other, ...avatar.tile });
-          return list;
-        },
+        players: () => this.monsterPlayers(myId),
         walkable: (x, y) => this.world.isWalkable(x, y),
         safe: (x, y) => inSafeZone(id, x, y),
         spawnTiles: spawnCandidates(id),
@@ -5545,6 +5549,81 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.stopMonsterTicker = null;
     this.monsters?.destroy();
     this.monsters = null;
+    this.workMonster = null;
+  }
+
+  /**
+   * 작업장에 들어왔다: 그 작업장 몬스터(서버 workplace_monsters, 한 마리)를 던전과 같은 MonsterField로 돌린다.
+   * 다시 생기는 때는 서버가 정한다. 생길 차례가 오면 서버에 한 번 더 물어 살아 있을 때만 만든다(다른 호스트가 잡았을 수 있음).
+   * 보상은 없고, 쓰러지면 호스트 화면이 서버에 죽은 때를 적는다. 총알·칼은 사람과 몬스터 둘 다 맞힌다(작업장은 PK가 되는 곳).
+   */
+  private async startWorkMonster(place: WorkId) {
+    const state = await this.session.workplaceMonster(place);
+    const kind = state && this.monsterKinds.find((k) => k.id === state.kind);
+    if (!state || !kind || this.mapId !== place || this.monsters) return;
+    const now = performance.now();
+    const watch = { place, readyAt: now + state.waitMs, checkedAt: now, checking: false };
+    this.workMonster = watch;
+    const myId = this.session.profile.id;
+    this.monsters = new MonsterField(
+      this,
+      [{ ...kind, count: 1 }],
+      {
+        myId,
+        players: () => this.monsterPlayers(myId),
+        walkable: (x, y) => this.world.isWalkable(x, y),
+        safe: (x, y) => inWorkSafeZone(place, x, y),
+        spawnTiles: workSpawnCandidates(place),
+        send: (message) => this.session.sendMonster(message),
+        onKillSeen: () => {},
+        onMyKill: () => {},
+        onHitMe: (k) => void this.hitByMonster(k),
+        mayRespawn: () => this.workMonsterReady(),
+        onDied: () => void this.workMonsterDied(),
+        route: (from, to) => findPath(this.world, from, to),
+      },
+      DEPTH_OVERLAY + 0.5,
+    );
+    this.stopMonsterTicker = startTicker(MONSTER_TICK_MS, () => this.monsters?.tick());
+  }
+
+  /** 몬스터가 쫓을 수 있는 사람들(쓰러지지 않은 사람, 나 포함) */
+  private monsterPlayers(myId: string) {
+    const list: { id: string; x: number; y: number }[] = [];
+    if (!this.down) list.push({ id: myId, ...this.me.tile });
+    for (const [other, avatar] of this.others) if (!avatar.isDown) list.push({ id: other, ...avatar.tile });
+    return list;
+  }
+
+  /** 작업장 몬스터가 지금 생겨도 되는지. 서버에 물은 지 5초가 지났으면 다시 묻고 답이 올 때까지는 만들지 않는다. */
+  private workMonsterReady() {
+    const watch = this.workMonster;
+    if (!watch) return false;
+    const now = performance.now();
+    if (now < watch.readyAt) return false;
+    if (now - watch.checkedAt < WORK_MONSTER_CHECK_MS) return true;
+    if (!watch.checking) {
+      watch.checking = true;
+      void this.session.workplaceMonster(watch.place).then((state) => {
+        watch.checking = false;
+        const at = performance.now();
+        // 실패하면 30초 뒤에 다시 묻는다.
+        watch.readyAt = at + (state ? state.waitMs : WORK_MONSTER_RETRY_MS);
+        watch.checkedAt = state ? at : 0;
+      });
+    }
+    return false;
+  }
+
+  /** 호스트 화면에서 작업장 몬스터가 쓰러졌다: 바로 다시 생기지 않게 막고 서버에 죽은 때를 적는다. */
+  private async workMonsterDied() {
+    const watch = this.workMonster;
+    if (!watch) return;
+    watch.readyAt = Infinity;
+    const state = await this.session.killWorkplaceMonster(watch.place);
+    const at = performance.now();
+    watch.readyAt = at + (state ? state.waitMs : WORK_MONSTER_RETRY_MS);
+    watch.checkedAt = state ? at : 0;
   }
 
   /**

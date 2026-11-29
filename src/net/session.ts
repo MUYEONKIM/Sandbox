@@ -507,6 +507,18 @@ function parseShot(value: unknown): PlayerShot | null {
 
 const isName = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
+/** 서버 workplace_monster의 답 */
+export interface WorkMonsterState {
+  kind: string;
+  waitMs: number;
+}
+
+function parseWorkMonster(value: unknown): WorkMonsterState | null {
+  const d = value as { kind?: unknown; wait_ms?: unknown } | null;
+  const wait = Number(d?.wait_ms);
+  return d && isName(d.kind) && Number.isFinite(wait) && wait >= 0 ? { kind: d.kind, waitMs: wait } : null;
+}
+
 function parseNotice(value: unknown): Notice | null {
   const n = value as { kind?: unknown; name?: unknown; killer?: unknown; victim?: unknown } | null;
   if (n?.kind === 'join' && isName(n.name)) return { kind: 'join', name: n.name.slice(0, MAX_NAME) };
@@ -519,12 +531,13 @@ function parseNotice(value: unknown): Notice | null {
     return { kind: n.kind, name: forge.name.slice(0, MAX_NAME), item: forge.item, level: Number(forge.level) };
   }
   if (n?.kind === 'kill' && isName(n.killer) && isName(n.victim)) {
-    const wanted = (n as { wanted?: unknown }).wanted;
+    const { wanted, monster } = n as { wanted?: unknown; monster?: unknown };
     return {
       kind: 'kill',
       killer: n.killer.slice(0, MAX_NAME),
       victim: n.victim.slice(0, MAX_NAME),
       wanted: typeof wanted === 'number' && wanted >= 0 && wanted <= 5 ? wanted : 0,
+      ...(monster === true ? { monster: true as const } : {}),
     };
   }
   return null;
@@ -1120,6 +1133,18 @@ export class GameSession {
   async monsterHit(kind: string): Promise<number | null> {
     const { data, error } = await supabase.rpc('monster_hit', { kind });
     return error || typeof data !== 'number' ? null : data;
+  }
+
+  /** 작업장 몬스터의 종류와 다시 생기기까지 남은 밀리초(살아 있으면 0). 작업장이 아니거나 실패하면 null이다. */
+  async workplaceMonster(place: string): Promise<WorkMonsterState | null> {
+    const { data, error } = await supabase.rpc('workplace_monster', { place });
+    return error ? null : parseWorkMonster(data);
+  }
+
+  /** 작업장 몬스터가 쓰러졌다고 서버에 적는다(보상 없음). 답은 다시 생기기까지 남은 때다. 실패하면 null이다. */
+  async killWorkplaceMonster(place: string): Promise<WorkMonsterState | null> {
+    const { data, error } = await supabase.rpc('kill_workplace_monster', { place });
+    return error ? null : parseWorkMonster(data);
   }
 
   /** 던전마다 지금 있는 사람(최근 2분 안에 움직였거나 몬스터를 잡은 사람). 실패하면 null이다. */

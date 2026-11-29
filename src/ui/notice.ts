@@ -5,8 +5,8 @@ import { sound } from '../sound/engine';
 /** 서버가 모두에게 보내는 알림 */
 export type Notice =
   | { kind: 'join'; name: string }
-  /** wanted는 잡힌 사람의 악업(0이면 현상범이 아니었음) */
-  | { kind: 'kill'; killer: string; victim: string; wanted: number }
+  /** wanted는 잡힌 사람의 악업(0이면 현상범이 아니었음). monster면 killer는 작업장 몬스터 이름이다(2026-11-29). */
+  | { kind: 'kill'; killer: string; victim: string; wanted: number; monster?: true }
   /** 닉네임 변경(2026-11-13 사용자 요청 "전체에 알림"). id로 같은 맵 사람의 이름표를 바꾼다. */
   | { kind: 'rename'; id: string; from: string; to: string }
   /** 대장간에서 +35 이상으로 올렸다(weapons.md 6장 "+35 이상 알림") */
