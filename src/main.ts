@@ -467,6 +467,7 @@ function enterGame(
   hud.setMemoRenderer((pane) => groundUi.renderBag(pane));
   groundUi.onChange(() => hud.refreshMemos());
   hud.onDropGold = () => groundUi.openGoldDrop(economy.gold, (amount) => scene.dropGold(amount));
+  info.dropStuff = (stuff, grade, name, have) => groundUi.openStuffDrop(name, have, (count) => scene.dropStuff(stuff, grade, count, name));
   void session.myMemos().then((memos) => groundUi.setHeld(memos));
 
   const scene = new GameScene(inventory, hud, keys, chat, tags, minimap, session, economy, office, shop, castle, fame, elevator, casino, notices, board, wanted, exchange, market, groundUi, dungeon, dungeonData.monsters, coop, forge, adventure, adventureWindow, chapterMap, new BoxUi(root, session, economy, groundUi));

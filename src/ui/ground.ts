@@ -17,6 +17,7 @@ export function dropFailText(reason: DropFail) {
   if (reason === 'wrong-map') return '맵을 옮기는 중입니다. 잠시 뒤 다시 해 보세요.';
   if (reason === 'too-many') return '땅에 둔 것이 벌써 20개입니다. 몇 개는 주워 오세요.';
   if (reason === 'gold') return '골드가 모자랍니다.';
+  if (reason === 'not-enough') return '가진 것보다 많이 버릴 수는 없습니다.';
   return '놓지 못했습니다. 잠시 뒤 다시 해 보세요.';
 }
 
@@ -178,6 +179,43 @@ export class GroundUi {
           return false;
         }
         const fail = await drop(amount);
+        if (fail) error.textContent = fail;
+        return fail ? false : undefined;
+      },
+      true,
+    );
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ok.click();
+    });
+    window.setTimeout(() => input.focus(), 0);
+  }
+
+  /** 거둔 작물·붕어·풀 버리기 창(2026-11-30 ②). 몇 개를 버릴지 적는다. */
+  openStuffDrop(name: string, have: number, drop: (count: number) => Promise<string | null>) {
+    const modal = new Modal(this.root, 'gold-drop', `${name} 버리기`);
+    element('modal-note', modal.box).textContent = `가진 ${name} ${have.toLocaleString()}개`;
+    const input = element('gold-drop-input', modal.box, 'input') as HTMLInputElement;
+    input.type = 'number';
+    input.min = '1';
+    input.max = String(have);
+    input.step = '1';
+    input.inputMode = 'numeric';
+    input.placeholder = '버릴 개수';
+    const error = element('modal-error', modal.box);
+    modal.button('취소', () => undefined);
+    const ok = modal.button(
+      '버리기',
+      async () => {
+        const count = Number(input.value);
+        if (!Number.isSafeInteger(count) || count < 1) {
+          error.textContent = '1개 이상 정수로 적어 주세요.';
+          return false;
+        }
+        if (count > have) {
+          error.textContent = '가진 것보다 많이 버릴 수는 없습니다.';
+          return false;
+        }
+        const fail = await drop(count);
         if (fail) error.textContent = fail;
         return fail ? false : undefined;
       },

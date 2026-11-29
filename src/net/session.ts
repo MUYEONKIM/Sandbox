@@ -250,8 +250,17 @@ export interface GroundItem {
   id: number;
   x: number;
   y: number;
-  /** 골드면 액수, 메모면 null */
+  /** 골드면 액수, 메모·물건이면 null */
   amount: number | null;
+  /** 거둔 작물(등급)·말 안 듣는 붕어·길가의 그냥 풀(2026-11-30 ②). 골드·메모면 null */
+  stuff: GroundStuff | null;
+}
+
+/** 땅에 떨어진 물건: 작물이면 grade가 있고, 붕어·풀이면 null */
+export interface GroundStuff {
+  id: string;
+  grade: Grade | null;
+  count: number;
 }
 
 /** 내가 들고 있는 메모 */
@@ -289,19 +298,30 @@ function parseBoxItem(row: { id?: unknown; amount?: unknown; memo?: unknown } | 
 }
 
 /** 땅에 놓기가 안 된 까닭: 맵이 서버와 다름, 땅에 둔 것이 너무 많음, 골드 부족, 그 밖 */
-export type DropFail = 'wrong-map' | 'too-many' | 'gold' | 'failed';
+export type DropFail = 'wrong-map' | 'too-many' | 'gold' | 'not-enough' | 'failed';
 
 export type PickResult =
   | { ok: true; kind: 'gold'; amount: number; gold: Gold }
   | { ok: true; kind: 'memo'; memo: HeldMemo }
+  | { ok: true; kind: 'stuff'; stuff: GroundStuff; total: number }
   | { ok: false; reason: 'gone' | 'failed' };
 
-function parseGround(row: { id?: unknown; x?: unknown; y?: unknown; amount?: unknown }): GroundItem | null {
+function parseGround(row: { id?: unknown; x?: unknown; y?: unknown; amount?: unknown; stuff?: unknown; grade?: unknown; count?: unknown }): GroundItem | null {
   const id = Number(row.id);
   if (!Number.isSafeInteger(id) || !isTileCoord(row.x) || !isTileCoord(row.y)) return null;
   const amount = row.amount === null || row.amount === undefined ? null : Number(row.amount);
   if (amount !== null && !(Number.isSafeInteger(amount) && amount > 0)) return null;
-  return { id, x: row.x, y: row.y, amount };
+  const stuff = parseStuff(row);
+  if (row.stuff !== null && row.stuff !== undefined && !stuff) return null;
+  return { id, x: row.x, y: row.y, amount, stuff };
+}
+
+function parseStuff(row: { stuff?: unknown; grade?: unknown; count?: unknown }): GroundStuff | null {
+  const count = Number(row.count);
+  if (typeof row.stuff !== 'string' || !Number.isSafeInteger(count) || count < 1) return null;
+  const grade = row.grade === 'normal' || row.grade === 'praise' || row.grade === 'blame' ? row.grade : null;
+  if (grade === null && row.grade !== null && row.grade !== undefined) return null;
+  return { id: row.stuff, grade, count };
 }
 
 function parseMemo(row: { id?: unknown; body?: unknown; author?: unknown } | null | undefined): HeldMemo | null {
@@ -314,6 +334,7 @@ function dropFail(message: string): DropFail {
   if (message.includes('wrong map')) return 'wrong-map';
   if (message.includes('too many')) return 'too-many';
   if (message.includes('not enough gold')) return 'gold';
+  if (message.includes('not enough')) return 'not-enough';
   return 'failed';
 }
 
@@ -1362,7 +1383,7 @@ export class GameSession {
   /** 지금 맵 땅에 놓인 것을 서버 기준으로 다시 받는다. 한 사람당 20개까지라 1,000줄이면 넉넉하다. */
   async syncGround() {
     const { mapId } = this;
-    const { data, error } = await supabase.from('ground_items').select('id, x, y, amount').eq('map', mapId).order('id').limit(1000);
+    const { data, error } = await supabase.from('ground_items').select('id, x, y, amount, stuff, grade, count').eq('map', mapId).order('id').limit(1000);
     if (error || !data || mapId !== this.mapId) return;
     this.events?.onGroundLoaded(data.map(parseGround).filter((item): item is GroundItem => item !== null));
   }
@@ -1389,14 +1410,30 @@ export class GameSession {
     return item ? { ok: true, item, gold: toGold(d!.gold) } : { ok: false, reason: dropFail(error?.message ?? '') };
   }
 
+  /**
+   * 거둔 작물(grade)·붕어·풀(grade null)을 count개 (x, y)에 떨어뜨린다(2026-11-30 ②). 서버가 개수를 빼고, left는 그 칸에 남은 수다.
+   */
+  async dropStuff(stuff: string, grade: Grade | null, count: number, x: number, y: number): Promise<{ ok: true; item: GroundItem; left: number } | { ok: false; reason: DropFail }> {
+    const { data, error } = await supabase.rpc('drop_stuff', { stuff, grade, count, map: this.mapId, x, y });
+    const d = data as { item?: unknown; left?: unknown } | null;
+    const item = error || !d ? null : parseGround(d.item as Parameters<typeof parseGround>[0]);
+    const left = Number(d?.left);
+    return item && Number.isSafeInteger(left) ? { ok: true, item, left } : { ok: false, reason: dropFail(error?.message ?? '') };
+  }
+
   /** 땅의 것을 줍는다. 먼저 주운 사람만 받는다. */
   async pickUp(item: number): Promise<PickResult> {
     const { data, error } = await supabase.rpc('pick_up', { item });
     if (error) {
       return { ok: false, reason: error.message.includes('gone') ? 'gone' : 'failed' };
     }
-    const d = data as { amount?: unknown; gold?: unknown; memo?: Parameters<typeof parseMemo>[0] };
+    const d = data as { amount?: unknown; gold?: unknown; memo?: Parameters<typeof parseMemo>[0]; stuff?: unknown; grade?: unknown; count?: unknown; total?: unknown };
     if (d.amount !== undefined && d.amount !== null) return { ok: true, kind: 'gold', amount: Number(d.amount), gold: toGold(d.gold) };
+    if (d.stuff !== undefined && d.stuff !== null) {
+      const stuff = parseStuff(d);
+      const total = Number(d.total);
+      return stuff && Number.isSafeInteger(total) ? { ok: true, kind: 'stuff', stuff, total } : { ok: false, reason: 'failed' };
+    }
     const memo = parseMemo(d.memo);
     return memo ? { ok: true, kind: 'memo', memo } : { ok: false, reason: 'failed' };
   }

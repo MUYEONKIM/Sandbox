@@ -1053,6 +1053,16 @@ canvas {
   text-align: right;
 }
 
+/* 거둔 작물·붕어·풀 줄 끝의 '버리기'(2026-11-30 ②) */
+.info-row.has-drop {
+  grid-template-columns: 1fr max-content max-content max-content;
+}
+
+#hud .info-row-drop {
+  padding: 0 8px;
+  font-size: 13px;
+}
+
 .info-row-value {
   color: var(--gold);
   text-align: right;

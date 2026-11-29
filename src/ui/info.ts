@@ -1,5 +1,5 @@
 import { RENAME_PRICE, type Economy } from '../game/economy';
-import { GRADE_NAME } from '../game/farm';
+import { GRADE_NAME, type Grade } from '../game/farm';
 import { formatNumber, levelNeed } from '../game/level';
 import { profitText, STOCK_INFO, type Market } from '../game/market';
 import { statEffect } from '../game/stats';
@@ -44,6 +44,8 @@ export class InfoView {
 
   /** 펫 줄(2026-11-28, pets.md 4절·9-5): 펫 종류와 보이는 이름(없으면 null). 펫 서버 함수가 없으면 undefined라 줄을 그리지 않는다. */
   pet: (() => { kind: PetKind; name: string } | null | undefined) | null = null;
+  /** 거둔 작물·붕어·풀의 '버리기'(2026-11-30 ②): 무엇을(작물이면 등급), 보이는 이름, 가진 수 */
+  dropStuff: ((stuff: string, grade: Grade | null, name: string, have: number) => void) | null = null;
 
   /**
    * 단 칭호 카드(칭호 꾸밈 title-look.md 6절): 큰 등급 아이콘, '칭호', 칭호 이름(갑부면 옆에 [금화]갑부), 효과 숫자. 달지 않았으면 갑부, 둘 다 없으면 '없음'.
@@ -164,11 +166,12 @@ export class InfoView {
     lootTitle.textContent = loot.length ? `보유 자원 · 상점에 팔면 ${goldText(this.economy.stashValue)}` : '보유 자원';
     const lootList = element('info-list', this.root);
     if (!loot.length) element('info-empty', lootList).textContent = '주머니가 텅 비었습니다. 노동청에서 일거리를 찾아보세요.';
-    for (const { name, count, price } of loot) {
+    for (const { item, name, count, price } of loot) {
       const row = element('info-row', lootList);
       element('info-row-name', row, 'span').textContent = name;
       element('info-row-count', row, 'span').textContent = `${count.toLocaleString()}개`;
       element('info-row-value', row, 'span').textContent = goldText(price * count);
+      if (item === 'rebel_carp' || item === 'roadside_grass') this.dropButton(row, () => this.dropStuff?.(item, null, name, count));
     }
 
     // 거둔 농장 작물(2026-11-15 사용자 요청 "I 창에서도 보이게"). 칭찬·일반·비난이 따로 쌓인다. 씨앗은 인벤토리 '씨앗' 탭에 있다.
@@ -180,9 +183,11 @@ export class InfoView {
     if (!crops.length) element('info-empty', cropList).textContent = '거둔 작물이 없습니다.';
     for (const { crop, grade, count, value } of crops) {
       const row = element('info-row', cropList);
-      element('info-row-name', row, 'span').textContent = `${GRADE_NAME[grade]}${crop.name}`;
+      const name = `${GRADE_NAME[grade]}${crop.name}`;
+      element('info-row-name', row, 'span').textContent = name;
       element('info-row-count', row, 'span').textContent = `${count.toLocaleString()}개`;
       element('info-row-value', row, 'span').textContent = goldText(value);
+      this.dropButton(row, () => this.dropStuff?.(crop.id, grade, name, count));
     }
 
     const owned = this.market.owned();
@@ -200,5 +205,15 @@ export class InfoView {
       const profit = profitText(quote.price * shares, cost);
       element(`info-row-value tone-${profit.tone}`, row, 'span').textContent = profit.text;
     }
+  }
+
+  /** 줄 끝 '버리기'(골드 버리기 단추와 같은 모양) */
+  private dropButton(row: HTMLElement, onClick: () => void) {
+    if (!this.dropStuff) return;
+    row.classList.add('has-drop');
+    const button = element('bag-gold-drop info-row-drop', row, 'button') as HTMLButtonElement;
+    button.type = 'button';
+    button.textContent = '버리기';
+    button.addEventListener('click', onClick);
   }
 }

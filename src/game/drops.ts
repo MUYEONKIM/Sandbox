@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { goldTier, paintGlow, paintGoldPile, paintMemoNote, paintSparkle } from '../art/drops';
 import type { Art } from '../art/props';
+import { spriteUrl } from '../art/sprites';
+import { paintItem } from '../items';
 import { depthOf, tileCenter } from '../iso';
 import type { GroundItem } from '../net/session';
 
@@ -12,6 +14,42 @@ const GLOW_MS = 900;
 /** 별이 뜨는 범위: 물건 가운데에서 좌우, 위로 (월드 픽셀) */
 const SPARKLE_SPREAD_X = 9;
 const SPARKLE_SPREAD_UP = 12;
+
+/** 땅에 떨어진 물건 그림 크기(px) */
+const STUFF_PX = 16;
+/** 붕어·풀 그림: 펫 먹이 목록·일터 아이콘과 같다(ui/office.ts PLACE_ICONS 낚시터·채집장) */
+const STUFF_ICONS: Record<string, string> = { rebel_carp: 'buttons0007', roadside_grass: 'buttons0001' };
+
+/**
+ * 땅에 떨어진 물건(2026-11-30 ②) 그림: 거둔 작물은 다 자란 모습(씨앗 아이콘과 같음), 붕어·풀은 일터 아이콘.
+ * 일터 아이콘은 미리 읽지 않은 그림이라 읽히면 칸에 그리고 ready로 텍스처를 고친다.
+ */
+function paintStuff(id: string, ready: () => void): Art {
+  const canvas = document.createElement('canvas');
+  canvas.width = STUFF_PX;
+  canvas.height = STUFF_PX;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  const draw = (src: CanvasImageSource, w: number, h: number) => {
+    const k = Math.min(STUFF_PX / w, STUFF_PX / h);
+    const dw = Math.round(w * k);
+    const dh = Math.round(h * k);
+    ctx.drawImage(src, Math.round((STUFF_PX - dw) / 2), STUFF_PX - dh, dw, dh);
+  };
+  const icon = STUFF_ICONS[id];
+  if (icon) {
+    const image = new Image();
+    image.onload = () => {
+      draw(image, image.naturalWidth, image.naturalHeight);
+      ready();
+    };
+    image.src = spriteUrl(icon);
+  } else {
+    const crop = paintItem(`seed_${id}` as Parameters<typeof paintItem>[0]);
+    draw(crop, crop.width, crop.height);
+  }
+  return { canvas, ax: STUFF_PX / 2, ay: STUFF_PX - 1 };
+}
 
 interface Shown {
   item: GroundItem;
@@ -66,9 +104,15 @@ export class GroundItems {
 
   add(item: GroundItem) {
     if (this.shown.has(item.id)) return;
-    const { amount } = item;
-    const key = amount === null ? 'drop-memo' : `drop-gold-${goldTier(amount)}`;
-    const art = this.art(key, () => (amount === null ? paintMemoNote() : paintGoldPile(goldTier(amount))));
+    const { amount, stuff } = item;
+    const key = stuff ? `drop-stuff-${stuff.id}` : amount === null ? 'drop-memo' : `drop-gold-${goldTier(amount)}`;
+    const art = this.art(key, () =>
+      stuff
+        ? paintStuff(stuff.id, () => (this.scene.textures.get(key) as Phaser.Textures.CanvasTexture).refresh())
+        : amount === null
+          ? paintMemoNote()
+          : paintGoldPile(goldTier(amount)),
+    );
     if (!this.scene.textures.exists('drop-sparkle')) this.scene.textures.addCanvas('drop-sparkle', paintSparkle());
     if (!this.scene.textures.exists('drop-glow')) this.scene.textures.addCanvas('drop-glow', paintGlow());
 

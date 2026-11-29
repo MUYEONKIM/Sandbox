@@ -3757,7 +3757,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.groundUi.setHint(null);
       return false;
     }
-    const what = top.amount === null ? '메모' : goldText(top.amount);
+    const what = top.stuff
+      ? `${this.stuffName(top.stuff.id, top.stuff.grade)} ${top.stuff.count.toLocaleString()}개`
+      : top.amount === null
+        ? '메모'
+        : goldText(top.amount);
     this.groundUi.setHint(items.length > 1 ? `${what} 외 ${items.length - 1}개` : what);
     return true;
   }
@@ -3859,7 +3863,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * items는 발밑의 것(서 있을 때만, 그리지 않는 칸은 빔). 서 있는 칸이나 그 메모가 바뀔 때만 일하고, 글은 메모마다 한 번 서버에서 받아 다시 쓴다.
    */
   private updateMemoPeek(items: readonly GroundItem[]) {
-    const memo = items.find((item) => item.amount === null);
+    const memo = items.find((item) => item.amount === null && !item.stuff);
     const id = memo?.id ?? 0;
     const { x, y } = this.me.tile;
     const peek = this.memoPeek;
@@ -3915,6 +3919,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.hud.toast(`${goldText(result.amount)} 줍줍`, '주인은 지금쯤 땅을 치고 있습니다', true);
       return;
     }
+    if (result.kind === 'stuff') {
+      const { id, grade, count } = result.stuff;
+      if (grade) this.economy.setCropCount(id as CropId, grade, result.total);
+      else this.economy.setStashCount(id, result.total);
+      this.hud.toast(`${this.stuffName(id, grade)} ${count.toLocaleString()}개를 주웠습니다`);
+      return;
+    }
     this.groundUi.addHeld(result.memo);
     this.groundUi.showMemo(result.memo, true);
   }
@@ -3945,6 +3956,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.drops.add(result.item);
     this.hud.toast(`${goldText(amount)}를 버렸습니다`, '발밑에서 반짝입니다. 먼저 줍는 사람이 임자');
     return null;
+  }
+
+  /** 거둔 작물·붕어·풀을 지금 선 칸에 버린다(2026-11-30 ②, 사용자 "땅에 떨어뜨려 주고받기"). 실패하면 까닭 문구 */
+  async dropStuff(stuff: string, grade: Grade | null, count: number, name: string): Promise<string | null> {
+    if (this.traveling || this.down) return '지금은 버릴 수 없습니다.';
+    const { x, y } = this.me.tile;
+    const result = await this.session.dropStuff(stuff, grade, count, x, y);
+    if (!result.ok) return dropFailText(result.reason);
+    sound.play('item_drop');
+    if (grade) this.economy.setCropCount(stuff as CropId, grade, result.left);
+    else this.economy.setStashCount(stuff, result.left);
+    this.drops.add(result.item);
+    this.hud.toast(`${name} ${count.toLocaleString()}개를 버렸습니다`);
+    return null;
+  }
+
+  /** 땅의 물건 이름: 작물이면 등급과 작물 이름, 붕어·풀이면 자원 이름 */
+  private stuffName(id: string, grade: Grade | null) {
+    if (grade) return `${GRADE_NAME[grade]}${this.economy.cropInfo(id as CropId)?.name ?? id}`;
+    return this.economy.lootItem(id)?.name ?? id;
   }
 
   /** 주운 메모를 지금 선 칸에 다시 놓는다. 실패하면 까닭 문구 */

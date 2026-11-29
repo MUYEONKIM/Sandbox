@@ -140,6 +140,6 @@ export class BoxUi {
       return;
     }
     if (result.kind === 'gold') this.economy.setGold(result.gold);
-    else this.groundUi.addHeld(result.memo);
+    else if (result.kind === 'memo') this.groundUi.addHeld(result.memo);
   }
 }
