@@ -61,6 +61,8 @@ const FAIL: Record<string, string> = {
   'bad preset': '스텟마다 0~10, 합 1 이상으로 적어 주세요.',
 };
 export const failText = (reason: string) => FAIL[reason] ?? '잠시 후 다시 해 주세요.';
+/** 장신구 끼기·빼기에서만 다르게 보이는 오류 글(판 중 다른 맵, 2026-12-01) */
+export const EQUIP_FAIL: Record<string, string> = { 'not in the field': '지금 맵에서는 바꿀 수 없습니다.' };
 
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
 
@@ -83,6 +85,12 @@ export function itemEffect(item: AdvItem) {
       return `때린 피해의 ${pct(item.value)} 회복`;
     case 'endure':
       return item.value >= 1 ? '0이 될 때 한 번 1로 버팀' : `0이 될 때 ${pct(item.value)} 확률로 한 번 1로 버팀`;
+    case 'ward':
+      return `받는 피해 −${pct(item.value)}`;
+    case 'hunt':
+      return `보스·중간 보스·수문장에게 주는 피해 +${pct(item.value)}`;
+    case 'first':
+      return `첫 턴 공격 피해 +${pct(item.value)}`;
   }
 }
 
@@ -106,11 +114,18 @@ export function button(cls: string, parent: HTMLElement, text: string, onClick: 
 }
 
 /** 서버 함수를 부르고 값을 바꾼다. 실패하면 say로 이유를 보인다. */
-export async function adventureCall(adventure: Adventure, call: () => Promise<AdvView | string>, say: (text: string) => void, done = '', okSound?: SfxKey) {
+export async function adventureCall(
+  adventure: Adventure,
+  call: () => Promise<AdvView | string>,
+  say: (text: string) => void,
+  done = '',
+  okSound?: SfxKey,
+  fail?: Record<string, string>,
+) {
   const view = await call();
   if (typeof view === 'string') {
     sound.play('deny');
-    say(failText(view));
+    say(fail?.[view] ?? failText(view));
     return false;
   }
   if (okSound) sound.play(okSound);
@@ -118,6 +133,9 @@ export async function adventureCall(adventure: Adventure, call: () => Promise<Ad
   say(done);
   return true;
 }
+
+/** 장신구 끼기·빼기가 되는지(서버 adventure_equip과 같음): 판 밖이면 시작마을, 판 중이면 그 판의 필드 */
+export const canSwapTrinkets = (view: AdvView, mapId: string) => (view.inRun ? mapId === view.runMap : mapId === 'plains');
 
 /** 남은 포인트(서버가 글자로 보냄)를 BigInt로. 못 읽으면 0 */
 function pointsOf(text: string) {
@@ -257,6 +275,9 @@ function combatRows(parent: HTMLElement, view: AdvView, compact: boolean) {
   const comboMax = pct(fx.comboMax);
   const leech = fx.leech > 0 ? pct(fx.leech) : '';
   const endure = fx.endure.map(([chance]) => pct(chance)).join(' · ');
+  // 새 장신구 둘(2026-12-01): 낀 때만 보인다
+  const hunt = (fx.hunt ?? 0) > 0 ? `+${pct(fx.hunt ?? 0)}` : '';
+  const first = (fx.first ?? 0) > 0 ? `+${pct(fx.first ?? 0)}` : '';
   if (compact) {
     const box = element('adv-combat-lines', parent);
     const row = (items: [string, string, string?][]) => {
@@ -275,6 +296,8 @@ function combatRows(parent: HTMLElement, view: AdvView, compact: boolean) {
     const extra: [string, string][] = [];
     if (leech) extra.push(['흡혈', leech]);
     if (endure) extra.push(['버팀', endure]);
+    if (hunt) extra.push(['보스 피해', hunt]);
+    if (first) extra.push(['첫 턴 피해', first]);
     if (extra.length) row(extra);
     return;
   }
@@ -305,6 +328,8 @@ function combatRows(parent: HTMLElement, view: AdvView, compact: boolean) {
   cell('무기 드랍', drop);
   if (leech) cell('흡혈', leech, [], [], true);
   if (endure) cell('버팀', endure, [], [], true);
+  if (hunt) cell('보스 피해', hunt, [], [], true);
+  if (first) cell('첫 턴 피해', first, [], [], true);
 }
 
 /**
@@ -624,6 +649,8 @@ export class AdventureWindow {
 
   private renderGear(view: AdvView) {
     const atGate = this.gateNote(view);
+    // 끼기·빼기는 판 중 그 판의 필드에서도 된다(2026-12-01 사용자 "A 전투 사이 무료"). 팔기는 마을만.
+    const canSwap = canSwapTrinkets(view, this.actions.mapId());
     const itemOf = (id: string) => view.shop.find((i) => i.id === id);
     element('adv-section', this.body).textContent = `낀 장신구 (칸 ${view.slots} / ${MAX_SLOTS})`;
     const gear = element('adv-gear', this.body);
@@ -648,15 +675,15 @@ export class AdventureWindow {
       itemCard(items, item, `${item.name} ${item.tier}단계`, o.slot ? 'owned' : '', (foot) => {
         if (o.slot) {
           element('', foot, 'span').textContent = `${o.slot}번 칸에 낌`;
-          button('adv-btn', foot, '빼기', () => void adventureCall(this.adventure, () => adventureEquip(o.slot!, null), this.say, '', 'equip'), !atGate);
+          button('adv-btn', foot, '빼기', () => void adventureCall(this.adventure, () => adventureEquip(o.slot!, null), this.say, '', 'equip', EQUIP_FAIL), !canSwap);
         } else {
           button('adv-btn gold', foot, '끼기', () => {
             const used = new Set(view.owned.map((x) => x.slot));
             let free = 0;
             for (let s = 1; s <= view.slots && !free; s++) if (!used.has(s)) free = s;
             if (!free) this.say('빈 칸이 없습니다. 먼저 하나를 빼 주세요.');
-            else void adventureCall(this.adventure, () => adventureEquip(free, o.id), this.say, '', 'equip');
-          }, !atGate);
+            else void adventureCall(this.adventure, () => adventureEquip(free, o.id), this.say, '', 'equip', EQUIP_FAIL);
+          }, !canSwap);
         }
         button('adv-btn', foot, `팔기 ${goldText(BigInt(o.paid) / 2n)}`, () => void adventureCall(this.adventure, () => adventureSell(o.id), this.say, '팔았습니다.'), !atGate);
       });

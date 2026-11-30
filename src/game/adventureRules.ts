@@ -32,6 +32,12 @@ export interface AdvFx {
   guard?: number;
   /** 장착 무기(LUC ★4 이상): 보통 몬스터 무기 드랍 + 몫 */
   drop?: number;
+  /** 단단한 팔찌: 받는 피해 줄임 몫(guard에 이미 곱해져 있음, 2026-12-01) */
+  ward?: number;
+  /** 사냥꾼 부적: 보스·중간 보스·수문장에게 주는 피해 + 몫 */
+  hunt?: number;
+  /** 선제 반지: 첫 턴 공격 피해 + 몫 */
+  first?: number;
 }
 export type AdvPower = AdvStats & { fx: AdvFx };
 
@@ -80,7 +86,7 @@ export const MAX_SLOTS = 8;
 /** 3~8번째 장신구 칸 값(마을 골드) */
 export const SLOT_PRICES = [200000, 1000000, 5000000, 25000000, 125000000, 625000000];
 
-export const NO_FX: AdvFx = { comboAdd: 0, comboMax: COMBO_MAX, critMul: CRIT_MUL, leech: 0, endure: [], exp: 0, gold: 0, guard: 0, drop: 0 };
+export const NO_FX: AdvFx = { comboAdd: 0, comboMax: COMBO_MAX, critMul: CRIT_MUL, leech: 0, endure: [], exp: 0, gold: 0, guard: 0, drop: 0, ward: 0, hunt: 0, first: 0 };
 
 /** 레벨 L, 세기 d인 몬스터 */
 /** 몬스터 체력 × 2, 공격 × 1.5(2026-11-20 사용자 "공격 1.5, 체력 *2 로", 서버 adventure_battle, 지역 세기는 그대로) */
@@ -160,8 +166,8 @@ export function rng(seed: number) {
   };
 }
 
-/** 전투 하나(서버 adventure_battle, 계산기 fightOnce). 이기면 true. */
-export function fightOnce(p: AdvPower, m: { hp: number; atk: number }, L: number, r: () => number) {
+/** 전투 하나(서버 adventure_battle, 계산기 fightOnce). 이기면 true. m.big은 보스·중간 보스·수문장(사냥꾼 부적이 듦). */
+export function fightOnce(p: AdvPower, m: { hp: number; atk: number; big?: boolean }, L: number, r: () => number) {
   const fx = p.fx;
   const combo = Math.min(fx.comboMax, p.agi / (p.agi + L * COMBO_K) + fx.comboAdd);
   const crit = Math.min(CRIT_MAX, (p.agi + p.luc) / (p.agi + p.luc + L * CRIT_K));
@@ -169,14 +175,16 @@ export function fightOnce(p: AdvPower, m: { hp: number; atk: number }, L: number
   const saves = fx.endure.slice();
   let me = p.hp;
   let mon = m.hp;
+  const bigMul = m.big ? 1 + (fx.hunt ?? 0) : 1;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     let hits = 1;
     while (hits < MAX_HITS && r() < combo) hits++;
+    const turnMul = bigMul * (turn === 0 ? 1 + (fx.first ?? 0) : 1);
     for (let h = 0; h < hits; h++) {
       // 난수를 뽑는 차례도 계산기와 같게 둔다(같은 씨앗이면 계산기와 같은 값).
       const v = 0.9 + 0.2 * r();
       const isCrit = r() < crit;
-      const dmg = Math.min(mon, p.atk * v * (isCrit ? fx.critMul : 1));
+      const dmg = Math.min(mon, p.atk * turnMul * v * (isCrit ? fx.critMul : 1));
       mon -= dmg;
       if (mon <= 0) return true;
       if (fx.leech) me = Math.min(p.hp, me + dmg * fx.leech);

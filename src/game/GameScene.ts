@@ -2725,9 +2725,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private async adventureFight(zone: string, monster: FieldMonster) {
     if (this.advBusy) return;
     this.advBusy = true;
-    // 정보 칸 레벨 업 막대(마을 레벨 등)나 위 HUD 금화 오르기가 돌고 있으면 끝 모습으로 가고 싸운다.
+    // 정보 칸 레벨 업 막대(마을 레벨 등)나 위 HUD 금화 오르기가 돌고 있으면 끝 모습으로 가고 싸운다. 장신구 바꾸기 목록은 닫는다.
     this.hud.finishLevel();
     this.advField?.finishGold();
+    this.advField?.closeTrinketPick();
     this.clearRoute();
     const root = document.getElementById('hud')!;
     const before = this.adventure.view;

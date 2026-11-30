@@ -37,7 +37,7 @@ export interface AdvZone {
 
 export interface AdvItem {
   id: string;
-  kind: 'gem' | 'learn' | 'pouch' | 'combo' | 'sharp' | 'leech' | 'endure';
+  kind: 'gem' | 'learn' | 'pouch' | 'combo' | 'sharp' | 'leech' | 'endure' | 'ward' | 'hunt' | 'first';
   stat: AdvStat | null;
   tier: number;
   name: string;

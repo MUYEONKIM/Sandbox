@@ -161,7 +161,7 @@ export class AdventureField {
   private tagAtlas = '';
   private panelVersion = -1;
   /** 장비창의 화면 상태(스텟 탭, 고른 무기). 창을 다시 그려도 남기고, 닫으면 처음으로 돌린다. */
-  private readonly gearUi: GearUi = { tab: null, sel: null };
+  private readonly gearUi: GearUi = { tab: null, sel: null, pick: null };
   /** 장비창을 그린 값(gearKey). 같으면 다시 그리지 않는다. */
   private gearShown = '';
   /** 잰 값(성능 확인용): 장비창을 통째로 그린 횟수와 시간(ms) */
@@ -399,9 +399,15 @@ export class AdventureField {
 
   /** 장비창을 비우고 탭·고른 무기를 처음으로(다음에 열면 낀 무기의 스텟 탭) */
   private clearGear() {
+    this.gearUi.pick?.();
     this.gear.replaceChildren();
     this.gearShown = '';
-    Object.assign(this.gearUi, { tab: null, sel: null });
+    Object.assign(this.gearUi, { tab: null, sel: null, pick: null });
+  }
+
+  /** 장신구 바꾸기 목록을 닫는다(전투를 걸 때, 2026-12-01). */
+  closeTrinketPick() {
+    this.gearUi.pick?.();
   }
 
   get statsOpen() {
@@ -707,7 +713,7 @@ export class AdventureField {
     const top = this.gear.scrollTop;
     const sheetTop = this.sheet.scrollTop;
     this.gear.replaceChildren();
-    gearWindow(this.gear, this.adventure, view, this.gearUi);
+    gearWindow(this.gear, this.adventure, view, this.gearUi, this.map.id);
     if (top) this.gear.scrollTop = top;
     if (sheetTop) this.sheet.scrollTop = sheetTop;
     this.gearStats.draws++;
