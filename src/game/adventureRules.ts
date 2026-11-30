@@ -66,6 +66,11 @@ export const COMBO_MAX = 0.5;
 export const CRIT_MAX = 0.5;
 /** 마을 스텟 1 = 그 스텟 모험 포인트 10개(100 → 10, 2026-11-18 사용자 "4. 시작 마을 스텟의 *100 으로 시작하니깐 너무 쉽다. 10배로 줄인다.", 서버 adventure_power) */
 export const TOWN_X = 10;
+/**
+ * 마을 스텟 1 = 모험의 그 스텟 +0.1%(2026-11-30 사용자 "2번으로", HP는 마을 최대 체력 − 100). 서버 adventure_power의 town_pct(SQL 20261130200000_adventure_town_gems.sql)와 같다.
+ * 컬렉션 %와 같은 괄호에 더한다. 화면은 서버가 보내는 power.townBonus를 보이고 이 값은 쓰지 않는다.
+ */
+export const TOWN_PCT = 0.001;
 /** 이긴 전투 하나에 가져가는 마을 경험치(기획 8장, 계산기 dungeon-run.js TOWN_EXP_PER_WIN). 4,900 → 5,400(2026-11-18 결과 칸 클릭 규칙 뒤 다시 맞춤, 기획 17장 '결과 칸 클릭 규칙의 안', 사용자 "추천안으로") */
 export const TOWN_EXP_PER_WIN = 5400;
 /** 판 금화 가운데 마을 골드로 가져가는 몫(0.5 → 1, 2026-11-19 사용자 "가져오는 재화는 100%로 같게하고, 금화를 현재보다 2배로 늘려라.") */

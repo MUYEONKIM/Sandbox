@@ -195,7 +195,7 @@ export function statRows(parent: HTMLElement, adventure: Adventure, view: AdvVie
     element('adv-stat-key', row).textContent = STAT_NAME[k];
     const mid = element('', row);
     element('adv-stat-value', mid).textContent = bigText(p[k]);
-    element('adv-stat-desc', mid).textContent = compact ? STAT_DESC[k] : `${STAT_DESC[k]} · 나눈 포인트 ${bigText(view.spent[k])} · 마을 +${bigText(p.town[k] * TOWN_X)} · 무기 +${bigText(p.flat?.[k] ?? 0)}${p.gem?.[k] ? ` · 보석 +${bigText(p.gem[k])}` : ''}`;
+    element('adv-stat-desc', mid).textContent = compact ? STAT_DESC[k] : `${STAT_DESC[k]} · 나눈 포인트 ${bigText(view.spent[k])} · 마을 +${bigText(p.town[k] * TOWN_X)}${p.townBonus?.[k] ? ` (+${pct(p.townBonus[k])})` : ''} · 무기 +${bigText(p.flat?.[k] ?? 0)}${p.gem?.[k] ? ` · 보석 +${bigText(p.gem[k])}` : ''}`;
     const add = element('adv-stat-add', row);
     const steps: [string, bigint][] = [['+1', 1n], ['+10', 10n], ['+100', 100n], ['절반', half], ['전부', points]];
     for (const [label, amount] of steps) {
@@ -563,8 +563,10 @@ export class AdventureWindow {
   private renderStats(view: AdvView) {
     statRows(this.body, this.adventure, view, false, this.say);
     const b = view.power.bonus;
+    const t = view.power.townBonus;
+    const town = t ? ` + 마을 HP +${pct(t.hp)} · ATK +${pct(t.atk)} · DEF +${pct(t.def)} · AGI +${pct(t.agi)} · LUC +${pct(t.luc)}` : '';
     element('adv-bonus', this.body).textContent =
-      `전투 스텟 = (처음 값 + (나눈 포인트 + 마을 스텟 × ${TOWN_X} + 무기·보석 고정 포인트) × 1포인트 효과) × (1 + 컬렉션 HP +${pct(b.hp)} · ATK +${pct(b.atk)} · DEF +${pct(b.def)} · AGI +${pct(b.agi)} · LUC +${pct(b.luc)}) × 베이스 ×${view.power.mul}`;
+      `전투 스텟 = (처음 값 + (나눈 포인트 + 마을 스텟 × ${TOWN_X} + 무기·보석 고정 포인트) × 1포인트 효과) × (1 + 컬렉션 HP +${pct(b.hp)} · ATK +${pct(b.atk)} · DEF +${pct(b.def)} · AGI +${pct(b.agi)} · LUC +${pct(b.luc)}${town}) × 베이스 ×${view.power.mul}`;
   }
 
   /** 상점과 장신구 끼기·팔기가 되는지: 시작마을이고 판 중이 아닐 때(서버도 막음, 기획 3장). 안 되면 버튼만 누를 수 없다(까닭은 쓰지 않음). */

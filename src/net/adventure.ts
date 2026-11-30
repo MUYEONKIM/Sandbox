@@ -79,6 +79,8 @@ export interface AdvPowerView extends AdvStats {
   mul: number;
   town: AdvStats;
   bonus: AdvStats;
+  /** 마을 스텟 % 몫(스텟마다, 0.3 = +30%, 2026-11-30 마을 스텟 1 = +0.1%). bonus(컬렉션 + 지역 다 모음)와 같은 괄호에 더해짐. 예전 서버는 없음 */
+  townBonus?: AdvStats;
   /** 무기 고정 포인트(컬렉션 + 장착, 2026-11-19). 판 포인트·마을 스텟 × 10과 같은 자리에 더해짐 */
   flat: AdvStats;
   /** 낀 보석 고정 포인트(2026-11-19 보석을 % 대신 고정 포인트로). 무기 고정 포인트와 같은 자리에 더해짐 */
