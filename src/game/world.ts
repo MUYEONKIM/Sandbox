@@ -241,9 +241,13 @@ export class World {
     return this.portals.find((p) => p.x === x && p.y === y);
   }
 
-  /** 포탈과 그 앞 도착 칸은 막으면 안 되므로 블록을 놓지 못한다. */
-  private isPortalArea(x: number, y: number) {
-    return this.portals.some((p) => (p.x === x && p.y === y) || (p.landing.x === x && p.landing.y === y));
+  /**
+   * 포탈과 그 앞 도착 칸은 막으면 안 되므로 블록을 놓지 못한다. floorTile이면 도착 칸(문 앞 칸)은 허용한다:
+   * 바닥 타일은 밟고 지나가므로 길을 막지 않는다(2026-11-30 ⑦ 사용자 "방 꾸밀떄 입구 들어오는 문앞의 공간 2개에는 타일 설치를 못한다.
+   * 할 수 있게해야한다", PM: 납작한 바닥 타일만, 벽·가구·장식은 지금처럼 막음). 포탈 칸 자체는 그대로 막는다.
+   */
+  private isPortalArea(x: number, y: number, floorTile = false) {
+    return this.portals.some((p) => (p.x === x && p.y === y) || (!floorTile && p.landing.x === x && p.landing.y === y));
   }
 
   /** 블록을 놓을 수 있는 빈 바닥인지(벽, 가구, 허공, 물이 아닌 칸) */
@@ -357,7 +361,7 @@ export class World {
       const lift = this.supportOf(target.x, target.y, this.heightAt(target.x, target.y), true).lift;
       if (tiles.some((t) => this.supportOf(t.x, t.y, this.heightAt(t.x, t.y), true).lift !== lift)) return false;
     }
-    return tiles.every((tile) => this.isFreeForBlock(tile, player));
+    return tiles.every((tile) => this.isFreeForBlock(tile, player, isFloorTile(id)));
   }
 
   /**
@@ -386,11 +390,11 @@ export class World {
   /** 이 맵에서 블록을 놓을 수 있는 칸을 더 좁힌다. 농장은 내 땅의 빈 칸에만 놓는다(서버 정책도 같음). */
   buildFilter: ((x: number, y: number) => boolean) | null = null;
 
-  private isFreeForBlock(target: Tile, player: Tile) {
+  private isFreeForBlock(target: Tile, player: Tile, floorTile = false) {
     if (target.x === player.x && target.y === player.y) return false;
     if (this.buildFilter && !this.buildFilter(target.x, target.y)) return false;
     if (!this.map.buildZones.some((zone) => isInside(zone, target.x, target.y))) return false;
-    if (this.isPortalArea(target.x, target.y)) return false;
+    if (this.isPortalArea(target.x, target.y, floorTile)) return false;
     if (this.map.reserved.some(({ x, y }) => x === target.x && y === target.y)) return false;
     if (this.covered.has(this.key(target.x, target.y))) return false;
     return this.isOpenGround(target.x, target.y) && this.isFlatStack(target.x, target.y);
