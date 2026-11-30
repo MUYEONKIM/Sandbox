@@ -13,21 +13,23 @@
 --        4: 40,000 → 120,000 / 12,000,000 → 1,000,000
 --        5: 80,000 → 1,200,000 / 100,000,000 → 5,000,000
 --        6: 750,000 → 12,000,000 / 800,000,000 → 25,000,000
---   3. adventure_tuning foe_x 0.8 → 0.9(몬스터 체력과 공격 모두 × 1.125). 1·2로 플레이어가 세진 만큼 되돌려, 기준 계정이 지금과 같은 지역까지 가게 한다.
---      계산(기획 계산 스크립트, 계정마다 60판, 마지막으로 잡은 보스 지역 평균): 중간 5.62 → 5.75, 중간+ 7.15 → 7.00, 상위 9.28 → 9.17, 상위+ 11.37 → 11.07.
+--   3. adventure_tuning foe_x 0.8 → 0.85(몬스터 체력과 공격 모두 × 1.0625, 2026-12-01 사용자 "0.85로"). 1·2로 플레이어가 세진 만큼 되돌려, 기준 계정이 지금과 같은 지역까지 가게 한다.
+--      처음 안 0.9는 로컬 시험(실제 서버 함수, 계정마다 60판)에서 보석 없는 계정이 지역 0.15~0.47 내려가 0.85로 낮췄다.
+--      0.85 계산(마지막으로 잡은 보스 지역 평균, 중간 / 중간+ / 상위 / 상위+): 보석 0개 5.35 / 6.85 / 9.23 / 11.43, 보석 1개 5.82 / 7.00 / 9.42 / 11.48
+--      (예전 값 보석 0개 5.60 / 6.88 / 9.20 / 11.48).
 --      보석을 낀 계정은 뺀 계정보다 지역 하나쯤 더 간다.
 -- 다시 실행해도 된다(함수 다시 만들기, 값 넣기).
 --
 -- ⚠ 되돌리기 어려운 것(운영 DB):
 --   1. 보석 값이 바뀐다. 이미 산 보석의 효과는 새 value를 따른다(모두 커짐). 팔 때는 예전처럼 산 값(adventure_owned.paid)의 절반을 돌려받아 예전에 산 사람도 손해가 없다.
---   2. foe_x가 바뀌어 다음 전투부터 모든 몬스터가 1.125배 세진다. 되돌리려면 adventure_tuning에서 foe_x를 0.8로 다시 넣는다.
+--   2. foe_x가 바뀌어 다음 전투부터 모든 몬스터가 1.0625배 세진다. 되돌리려면 adventure_tuning에서 foe_x를 0.8로 다시 넣는다.
 --
 -- 확인 쿼리(운영 DB에서 읽기만, 모든 칸 true):
 --   select
 --     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_power(uuid)')) = '6e8b1fa7da5241ec20d545149c4e99d1', false) as f_power,
 --     (select count(*) from public.adventure_items where kind = 'gem' and (stat, tier, value, price) in (select s, t, v, p from unnest(array['hp','atk','def','agi','luc']) s
 --       cross join (values (1, 2000, 10000), (2, 6000, 50000), (3, 25000, 250000), (4, 120000, 1000000), (5, 1200000, 5000000), (6, 12000000, 25000000)) as x(t, v, p))) = 30 as gems_ok,
---     (select value from public.adventure_tuning where key = 'foe_x') = 0.9 as foe_x_ok,
+--     (select value from public.adventure_tuning where key = 'foe_x') = 0.85 as foe_x_ok,
 --     coalesce(not has_function_privilege('authenticated', to_regprocedure('public.adventure_power(uuid)'), 'execute')
 --       and not has_function_privilege('anon', to_regprocedure('public.adventure_power(uuid)'), 'execute'), false) as power_private,
 --     (select string_agg(attname, ',' order by attname) from pg_attribute where attrelid = 'public.profiles'::regclass and attnum > 0 and not attisdropped
@@ -246,4 +248,4 @@ from (values
 where i.kind = 'gem' and i.tier = x.t;
 
 -- ───────── 3. 몬스터 배수 ─────────
-update public.adventure_tuning set value = 0.9 where key = 'foe_x';
+update public.adventure_tuning set value = 0.85 where key = 'foe_x';
