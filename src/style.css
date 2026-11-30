@@ -7454,3 +7454,23 @@ canvas {
     will-change: auto;
   }
 }
+
+/* 결과 칸·판 결과 창에 얻은 장신구·보석(2026-12-01) */
+.adv-res-item {
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+.adv-end-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.adv-end-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.adv-end-item canvas {
+  image-rendering: pixelated;
+}

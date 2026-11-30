@@ -38,7 +38,8 @@ export interface AdvZone {
 export interface AdvItem {
   id: string;
   kind: 'gem' | 'learn' | 'pouch' | 'combo' | 'sharp' | 'leech' | 'endure' | 'ward' | 'hunt' | 'first';
-  stat: AdvStat | null;
+  /** 보석이 올리는 스텟. 'all'은 균형의 보석(다섯 스텟에 같은 포인트, 2026-12-01) */
+  stat: AdvStat | 'all' | null;
   tier: number;
   name: string;
   value: number;
@@ -46,6 +47,8 @@ export interface AdvItem {
   price: string;
   opens: number;
   stack: boolean;
+  /** 상점에 나오는지. false는 보스·중간 보스 드랍 전용(2026-12-01). 예전 서버는 없음(= true) */
+  shop?: boolean;
 }
 
 /** 컬렉션 무기 정의. art는 adv-weapons.png 칸 번호(글자). zone은 지역 id(adv_1~adv_8), mini는 중간 보스가 주는 무기. */
@@ -125,6 +128,8 @@ export interface AdvResult {
   gold: string;
   townGold: string;
   drops: string[];
+  /** 이 판에 보스·중간 보스에게서 얻은 장신구·보석 id(2026-12-01). 예전 서버는 없음 */
+  items?: string[];
 }
 
 export interface AdvView {
@@ -180,6 +185,8 @@ export interface AdvBattle {
   points: string;
   gold: string;
   drop: string | null;
+  /** 이 전투로 얻은 장신구·보석 id(보스·중간 보스 드랍, 2026-12-01). 예전 서버는 없음 */
+  items?: string[];
   /** 떨어진 무기를 이제 몇 개 가졌는지(1이면 새 무기, 2 이상이면 단계가 오름) */
   dropCopies: number;
   firstBoss: boolean;

@@ -1,4 +1,4 @@
-import { battleBg, DEFAULT_HELD, HERO_ART, heldWeapon, loadAdventureArt, loadMapBg, WEAPON_CELL, weaponIcon as weaponIconOf, type AdventureArt } from '../art/adventureArt';
+import { battleBg, DEFAULT_HELD, HERO_ART, heldWeapon, itemIcon, loadAdventureArt, loadMapBg, WEAPON_CELL, weaponIcon as weaponIconOf, type AdventureArt } from '../art/adventureArt';
 import { FORGE_HELD, FORGE_HELD_SIZE } from '../art/forgeArt';
 import type { AdvBattle } from '../net/adventure';
 import { bigOf } from '../ui/countUp';
@@ -659,8 +659,9 @@ function fillResult(box: HTMLElement, battle: AdvBattle, ctx: BattleContext): Re
   bar.classList.add('lv-anim');
   const exp = element('adv-res-exp', box);
   const drops: HTMLElement[] = [];
+  let dropRow: HTMLElement | null = null;
   if (battle.drop && ctx.drop) {
-    const row = element('adv-res-drops', box);
+    const row = (dropRow = element('adv-res-drops', box));
     const cell = element('adv-res-drop', row);
     const icon = weaponIconOf(ctx.drop.art);
     icon.style.width = '40px';
@@ -694,6 +695,19 @@ function fillResult(box: HTMLElement, battle: AdvBattle, ctx: BattleContext): Re
         show((e as PointerEvent).pointerType === 'mouse' || tip.hidden !== false);
       });
     }
+  }
+  // 보스·중간 보스에게서 얻은 장신구·보석(2026-12-01): 무기 칸 옆에 아이콘 40px + "이름 n단계"
+  for (const id of battle.items ?? []) {
+    const item = battle.state.shop.find((i) => i.id === id);
+    if (!item) continue;
+    dropRow ??= element('adv-res-drops', box);
+    const cell = element('adv-res-drop', dropRow);
+    const icon = itemIcon(item.kind, item.stat);
+    icon.style.width = '40px';
+    icon.style.height = '40px';
+    cell.appendChild(icon);
+    element('adv-res-item', cell).textContent = `${item.name} ${item.tier}단계`;
+    drops.push(cell);
   }
   return { level, upLayer, fill, flash, gain, exp, drops };
 }

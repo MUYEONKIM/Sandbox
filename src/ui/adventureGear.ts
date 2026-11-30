@@ -54,6 +54,8 @@ const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
 export function trinketStat(t: AdvItem) {
   switch (t.kind) {
     case 'gem': {
+      // 균형의 보석은 띠가 좁아 포인트 그대로 한 줄(2026-12-01)
+      if (t.stat === 'all') return `모든 스텟 +${formatNumber(t.value)}`;
       const s = t.stat ?? 'hp';
       return `${STAT_NAME[s]} +${formatNumber(t.value * PER_POINT[s])}`;
     }

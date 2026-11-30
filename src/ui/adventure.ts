@@ -70,6 +70,8 @@ export function itemEffect(item: AdvItem) {
   switch (item.kind) {
     case 'gem': {
       // 보석은 그 스텟 고정 포인트(2026-11-19 사용자 "보석은 %로 하지않고, 절대값으로 한다."): 화면은 HP × 5, DEF × 3(무기 고정 수치와 같음)
+      // 균형의 보석(stat 'all', 2026-12-01)은 다섯 스텟을 모두 적는다.
+      if (item.stat === 'all') return ADV_STATS.map((s) => `${STAT_NAME[s]} +${formatNumber(item.value * PER_POINT[s])}`).join(' · ');
       const stat = item.stat ?? 'hp';
       return `${STAT_NAME[stat]} +${formatNumber(item.value * PER_POINT[stat])}`;
     }
@@ -611,14 +613,19 @@ export class AdventureWindow {
     button('adv-btn', slots, '칸 늘리기', () => void adventureCall(this.adventure, adventureBuySlot, this.say, '칸을 늘렸습니다.', 'buy'), price === null || lockedSlot || !atGate);
 
     const ownCount = (id: string) => view.owned.filter((o) => o.item === id).length;
+    // 상점에는 shop이 false가 아닌 것만(보석 5·6단계, 4단계 장신구는 보스 드랍 전용, 2026-12-01)
+    const sold = view.shop.filter((i) => i.shop !== false);
     element('adv-section', this.body).textContent = '보석 · 그 스텟 고정 수치 (여러 개 껴도 됨)';
-    const gems = view.shop.filter((i) => i.kind === 'gem');
+    const gems = sold.filter((i) => i.kind === 'gem');
     const tiers = [...new Set(gems.map((g) => g.tier))].sort((a, b) => a - b);
     for (const tier of tiers) {
       const row = gems.filter((g) => g.tier === tier);
-      const first = row[0];
+      const first = row.find((g) => g.stat !== 'all') ?? row[0];
+      const all = row.find((g) => g.stat === 'all' && g !== first);
       const locked = first.opens > bosses;
-      line('adv-zone-line', this.body, [`${tier}단계 · `, [goldText(BigInt(first.price)), 'adv-gold']]);
+      // 균형의 보석은 값이 달라 줄에 따로 적는다(2026-12-01)
+      line('adv-zone-line', this.body, [`${tier}단계 · `, [goldText(BigInt(first.price)), 'adv-gold'],
+        ...(all ? [' · 균형 ', [goldText(BigInt(all.price)), 'adv-gold'] as [string, string]] : [])]);
       const cards = element('adv-gems', this.body);
       for (const gem of row) {
         const owned = ownCount(gem.id);
@@ -632,7 +639,7 @@ export class AdventureWindow {
     }
     element('adv-section', this.body).textContent = '그 밖의 장신구 · 한 종류에 하나만 낌';
     const items = element('adv-items', this.body);
-    for (const item of view.shop.filter((i) => i.kind !== 'gem')) {
+    for (const item of sold.filter((i) => i.kind !== 'gem')) {
       const locked = item.opens > bosses;
       itemCard(items, item, `${item.name} ${item.tier}단계`, locked ? 'locked' : ownCount(item.id) ? 'owned' : '', (foot) => {
         if (!locked) {
@@ -685,7 +692,10 @@ export class AdventureWindow {
             else void adventureCall(this.adventure, () => adventureEquip(free, o.id), this.say, '', 'equip', EQUIP_FAIL);
           }, !canSwap);
         }
-        button('adv-btn', foot, `팔기 ${goldText(BigInt(o.paid) / 2n)}`, () => void adventureCall(this.adventure, () => adventureSell(o.id), this.say, '팔았습니다.'), !atGate);
+        // 드랍으로 얻은 것(paid 0)은 [팔기 0G] 대신 [버리기](같은 adventureSell, 2026-12-01)
+        const free = BigInt(o.paid) === 0n;
+        button('adv-btn', foot, free ? '버리기' : `팔기 ${goldText(BigInt(o.paid) / 2n)}`,
+          () => void adventureCall(this.adventure, () => adventureSell(o.id), this.say, free ? '버렸습니다.' : '팔았습니다.'), !atGate);
       });
     }
   }
@@ -933,6 +943,17 @@ export function showAdventureResult(root: HTMLElement, result: AdvResult, advent
     for (const w of new Map(drops.map((d) => [d.id, d])).values()) {
       const copies = adventure.copies(w.id);
       weaponSlot(list, w, { isNew: copies === (seen.get(w.id) ?? 0), plus: copies > 1 ? copies - 1 : 0 });
+    }
+  });
+  // 이 판에 보스·중간 보스에게서 얻은 장신구·보석(2026-12-01). 없으면 줄을 두지 않는다.
+  const shop = adventure.view?.shop ?? [];
+  const gotItems = (result.items ?? []).map((id) => shop.find((i) => i.id === id)).filter((i): i is AdvItem => !!i);
+  if (gotItems.length) row('장신구', (v) => {
+    const list = element('adv-end-items', v);
+    for (const item of gotItems) {
+      const cell = element('adv-end-item', list);
+      cell.appendChild(itemIcon(item.kind, item.stat));
+      element('', cell, 'span').textContent = `${item.name} ${item.tier}단계`;
     }
   });
   modal.button(onVillage ? '마을로' : '확인', () => onVillage?.(), true);

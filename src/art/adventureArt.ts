@@ -55,7 +55,7 @@ export function battleBg(map: string): HTMLImageElement | null {
 }
 
 /** 장신구 아이콘(adv-items.png, 32×32 칸): 보석은 스텟, 그 밖의 장신구는 종류로 고른다. */
-const ITEM_COL: Record<string, number> = { hp: 0, atk: 1, def: 2, agi: 3, luc: 4, learn: 5, pouch: 6, combo: 7, sharp: 8, leech: 9, endure: 10, ward: 11, hunt: 12, first: 13 };
+const ITEM_COL: Record<string, number> = { hp: 0, atk: 1, def: 2, agi: 3, luc: 4, learn: 5, pouch: 6, combo: 7, sharp: 8, leech: 9, endure: 10, ward: 11, hunt: 12, first: 13, all: 14 };
 export const ITEM_ICON = 32;
 export const itemIconCol = (kind: string, stat: string | null) => ITEM_COL[kind === 'gem' ? (stat ?? 'hp') : kind] ?? 0;
 

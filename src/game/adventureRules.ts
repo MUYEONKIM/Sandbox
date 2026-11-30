@@ -6,7 +6,7 @@
  * 스텟 창 전투 수치(크리티컬, 연속 공격, 받는 피해, 판 금화·무기 드랍 배율)는 서버 adventure_combat(SQL 20261128300000_adventure_presets.sql)이
  * adventure_battle과 같은 식으로 셈해 view.combat으로 보낸다. 아래 fightOnce의 combo·crit·hit 식을 바꾸면 그 함수도 함께 고친다.
  * 몬스터 레벨은 몬스터마다 자료에 있다(adventureMaps.ts, 서버 몬스터 표).
- * 2026-11-23부터 서버 전투의 드랍 0.08·0.15, 경험치 10·보스 3, 몬스터 체력 2·공격 1.5·세기 0.8, 구역 보너스 배수는 설정 표 adventure_tuning 값이다
+ * 2026-11-23부터 서버 전투의 드랍 0.08·0.15(2026-12-01부터 0.05·0.10), 경험치 10·보스 3, 몬스터 체력 2·공격 1.5·세기 0.8, 구역 보너스 배수는 설정 표 adventure_tuning 값이다
  * (SQL 20261123100000_adventure_tuning.sql, 사용자가 실제 DB에서 바로 고침). 아래 같은 이름의 상수와 식(monster, expOf, dropChance, bossDropChance)은
  * 그 처음 값이고 게임 화면은 쓰지 않는다. 화면에서 표를 읽는 곳은 일곱 빛 구역 글(adventureField lightText)뿐이다.
  */
@@ -105,13 +105,15 @@ export const lucGold = (luc: number, L: number) => 1 + (3 * luc) / (luc + 4 * L)
 /**
  * 보통 몬스터 무기 드랍(0.02 → 0.002, 2026-11-18 사용자 "전반적으로 드롭률이 너무 높다. 파격적으로 줄여줘." → 0.08, 2026-11-23 사용자 "일반 몬스터 무기 드랍 비율을
  * 지금의 10배로 올린다." 뒤 "일반 몬스터 무기 드롭률 8%로 올리자.", 서버 20261123000000_adventure_drop8_weaker.sql adventure_battle).
+ * → 0.05(2026-12-01 사용자 "8 -> 5", 서버 20261201100000_adventure_drops.sql 설정 표).
  */
-export const dropChance = (luc: number, L: number) => 0.08 * (1 + luc / (luc + 4 * L));
+export const dropChance = (luc: number, L: number) => 0.05 * (1 + luc / (luc + 4 * L));
 /**
  * 보스·중간 보스 무기 드랍: 보통 식(그때 0.002)에서 그 자리만 0.15(2026-11-21 사용자 "보스 한판당 한번이니깐 드롭률을 15% 정도로 올려라.", "LUC, 장착무기의 드랍효과는 적용되야한다.",
  * 서버 20261121300000_adventure_maps_v7.sql). 장착 무기 드랍 효과는 보통 식처럼 밖에서 곱한다. 화면에 확률은 보이지 않는다(계산기·견주기용).
+ * → 0.10(2026-12-01 사용자 "15 ->10, 무기만"). 장신구·보석 보스 드랍은 서버 adventure_item_drops 표(같은 LUC 몫과 무기 드랍 효과를 곱함).
  */
-export const bossDropChance = (luc: number, L: number) => 0.15 * (1 + luc / (luc + 4 * L));
+export const bossDropChance = (luc: number, L: number) => 0.10 * (1 + luc / (luc + 4 * L));
 /**
  * 무기 고정 수치(2026-11-19 사용자 "이대로 (추천)", 기획 10장 '고정 수치'): 고정 포인트 = 그 몫의 % × 2 × 무기 지역의 보스 레벨(무기마다 버림).
  * 서버 adventure_power(numeric으로 정확히 셈)와 끝자리까지 같게 정수로 센다(소수 곱하기의 오차로 버림이 1 어긋나지 않게).
