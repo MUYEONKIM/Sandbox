@@ -341,6 +341,9 @@ function dropFail(message: string): DropFail {
   return 'failed';
 }
 
+/** 전등이 있는 방(SQL room_lights의 map) */
+const ROOM_LIGHT_MAPS: ReadonlySet<string> = new Set(['annex']);
+
 export interface SessionEvents {
   /** 내 현재 칸. 새로 들어온 플레이어에게 위치를 알릴 때 쓴다. */
   currentTile(): { x: number; y: number };
@@ -403,6 +406,8 @@ export interface SessionEvents {
   onFarmPlot(plot: Plot): void;
   /** 농장 땅 한 칸이 팔려 빈 땅이 됐다. */
   onFarmPlotRemoved(x: number, y: number): void;
+  /** 방 전등이 켜지거나 꺼졌다(SQL room_lights, 전등이 있는 맵에서만 받음). */
+  onRoomLight(map: string, off: boolean): void;
 }
 
 interface ProfilePatch {
@@ -765,6 +770,15 @@ export class GameSession {
         if (message && mapChat === this.mapChat) events.onChat(message);
       })
       .subscribe();
+
+    // 방 전등(2026-12-02)은 전등이 있는 방에서만 받는다.
+    if (ROOM_LIGHT_MAPS.has(mapId)) {
+      channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'room_lights', filter: `map=eq.${mapId}` }, (change) => {
+        if (!current()) return;
+        const row = change.new as { map?: unknown; off?: unknown };
+        if (row.map === mapId && typeof row.off === 'boolean') events.onRoomLight(mapId, row.off);
+      });
+    }
 
     // 농장 땅 바뀜은 농장 맵에서만 받는다(다른 맵에서 받으면 버리기만 하므로, 2026-11-25 Realtime 메시지 줄이기).
     if (mapId === 'farm') {
@@ -1146,6 +1160,20 @@ export class GameSession {
       plots: (d.plots ?? []).map(parsePlot).filter((plot) => plot !== null),
       nextAt: typeof d.next_at === 'string' ? Date.parse(d.next_at) : Date.now() + 30 * 60_000,
     };
+  }
+
+  /** 방 전등이 꺼져 있는지(SQL room_lights). 읽지 못하면 null */
+  async readRoomLight(map: string): Promise<boolean | null> {
+    const { data, error } = await supabase.from('room_lights').select('off').eq('map', map).maybeSingle();
+    return error || !data ? null : data.off === true;
+  }
+
+  /** 방 전등을 켜고 끈다(SQL toggle_room_light, 그 방에 있어야 함). ok는 바꿨는지, off는 서버의 지금 상태. 실패하면 null */
+  async toggleRoomLight(map: string): Promise<{ ok: boolean; off: boolean } | null> {
+    const { data, error } = await supabase.rpc('toggle_room_light', { room: map });
+    if (error || !data) return null;
+    const d = data as { ok?: unknown; off?: unknown };
+    return { ok: d.ok === true, off: d.off === true };
   }
 
   /** 이 작물에 내가 다시 누를 수 있는 시각(ms). 누른 적 없으면 null */

@@ -21,6 +21,7 @@ import {
   LABOR_FURNITURE,
   SNAIL_TRACK,
   type PartitionKind,
+  ANNEX_SWITCH,
 } from './tower';
 import { layoutBattlefield, type BattleProp } from './battlefield';
 import { layoutVillage, type Scenery } from './village';
@@ -210,6 +211,7 @@ export function generateMap(id: MapId): GameMap {
       buildings.push({ ...COUNTER });
       scenery.trees.push(...LOBBY_FURNITURE);
     }
+    if (id === 'annex') solid[ANNEX_SWITCH.x + ANNEX_SWITCH.y * size] = 1;
     if (id === 'casino') {
       scenery.trees.push(...CASINO_FURNITURE);
       const [tx0, ty0, tx1, ty1] = SNAIL_TRACK;

@@ -59,6 +59,8 @@ export class Daylight {
   holeMs = 0;
   private phase: DayPhase = phaseOf(kstHour());
   private outdoor = false;
+  /** 실제 시각 대신 쓰는 시간대(불을 끈 방은 'evening'). 있으면 건물 안이어도 바깥 맵처럼 덮고 횃불 구멍을 낸다. */
+  private forced: DayPhase | null = null;
   /** 시간대 대신 늘 덮는 색(지옥 던전처럼 분위기가 정해진 맵) */
   private mood: { color: number; alpha: number } | null = null;
   /** 시간대가 정해지거나 바뀔 때 부른다(등 빛이 진하기를 맞춘다, lights.ts). fade면 2.5초 동안 바뀌는 중이다. */
@@ -76,6 +78,7 @@ export class Daylight {
   setMap(outdoor: boolean, left: number, top: number, width: number, height: number, mood: { color: number; alpha: number } | null = null) {
     this.outdoor = outdoor;
     this.mood = mood;
+    this.forced = null;
     this.scene.tweens.killTweensOf(this.cover);
     this.cover.setPosition(left, top).setSize(width, height);
     this.paint(false);
@@ -85,17 +88,26 @@ export class Daylight {
     const phase = phaseOf(kstHour());
     if (phase === this.phase) return;
     this.phase = phase;
-    this.paint(true);
+    if (!this.forced) this.paint(true);
   }
 
+  /** 지금 화면에 쓰는 시간대(정해 둔 것이 있으면 그것) */
   get current() {
-    return this.phase;
+    return this.forced ?? this.phase;
+  }
+
+  /** 실제 시각과 상관없이 이 시간대로 덮는다(null이면 되돌림). 맵을 옮기면(setMap) 풀린다. fade면 2.5초 동안 바뀐다. */
+  force(phase: DayPhase | null, fade: boolean) {
+    if (phase === this.forced) return;
+    this.forced = phase;
+    this.paint(fade);
   }
 
   private paint(fade: boolean) {
-    this.onPhase?.(this.phase, fade);
-    const { color, alpha } = this.mood ?? LOOK[this.phase];
-    const target = this.mood ? alpha : this.outdoor ? alpha : 0;
+    const phase = this.current;
+    this.onPhase?.(phase, fade);
+    const { color, alpha } = this.mood ?? LOOK[phase];
+    const target = this.mood ? alpha : this.outdoor || this.forced ? alpha : 0;
     this.color = color;
     this.holeImage?.setTint(color);
     this.cover.setFillStyle(color, 1);
@@ -106,7 +118,7 @@ export class Daylight {
 
   /** 횃불 구멍을 낼 수 있는 덮개인지: 바깥 맵의 시간대 덮개(지옥 분위기 색과 전쟁터 어둠은 그대로 둔다) */
   private get holeable() {
-    return this.outdoor && !this.mood;
+    return (this.outdoor || this.forced !== null) && !this.mood;
   }
 
   /**

@@ -64,11 +64,12 @@ const PHASE_STRENGTH: Record<DayPhase, number> = { morning: 0, sunset: 0.55, eve
  * - 캠프파이어 맵(늘 밤, 사람에 밤 색을 곱함): 늘 1, 덮개가 없어 효과는 사람 곁
  * - 건물 안·층·모험 맵(덮개 없음)과 전쟁터(어둠 속에서 자리가 드러나지 않게): 0
  */
-export function setGoldNight(scene: Phaser.Scene, id: MapId, phase: DayPhase, daylightDepth: number) {
+export function setGoldNight(scene: Phaser.Scene, id: MapId, phase: DayPhase, daylightDepth: number, roomDark = false) {
   const info = MAPS[id];
   const night = goldNightOf(scene);
   const camp = id === 'campfire';
-  const outdoor = !isTower(id) && !info.dark && !isAdventure(id);
+  // 불을 끈 방(2026-12-02)은 건물 안이어도 바깥처럼 시간대를 따른다.
+  const outdoor = roomDark || (!isTower(id) && !info.dark && !isAdventure(id));
   night.strength = info.mood || camp ? 1 : outdoor ? PHASE_STRENGTH[phase] : 0;
   night.lightDepth = daylightDepth + 0.2;
   night.fxDepth = night.strength > 0 && !camp ? daylightDepth + 0.3 : null;

@@ -508,6 +508,11 @@ export const ANNEX: Area = [16, 16, 39, 35];
 const ANNEX_EXIT = { x: ANNEX[2], y: ANNEX[3] };
 const ANNEX_ENTRY = { x: ANNEX_EXIT.x - 2, y: ANNEX_EXIT.y - 2 };
 /**
+ * 전등 스위치(2026-12-02): 7층 포탈 바로 옆 칸에 서는 스위치. 포탈 칸·들어와 서는 칸(ANNEX_ENTRY)·그 사이 대각선 칸은 비워 둔다(제가 정한 것).
+ * 그 칸은 지나갈 수 없고 블록도 놓지 않는다(map.ts). 맞닿은 칸에서 F나 누르기로 켜고 끈다(GameScene.flipRoomLight, SQL toggle_room_light).
+ */
+export const ANNEX_SWITCH = { x: ANNEX_EXIT.x, y: ANNEX_EXIT.y - 1 };
+/**
  * 빈방 뒤쪽 오른쪽 벽의 발코니 문(2026-11-27 사용자 "문 열고 나가면 발코니", 자리와 그림은 디자인 세션 8): 벽을 따라 칸 x 27·28에 걸친
  * 유리 두 짝 문이다. 문 그림은 벽 모서리에서 u px부터 30px 폭, 높이 top px이다(디자인 balcony.json).
  * 같은 날 사용자 "비밀의 방 발코니 가는 포탈은 놓지 않는다 … 문으로 가면 문열리는 애니메이션과 함께 자연스럽게 발코니로 나가진다":

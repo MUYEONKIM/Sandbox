@@ -215,6 +215,10 @@ export class Lights {
 
   /** 맵을 떠날 때. 고정 등 이미지는 지우고 플레이어 조명 이미지는 숨겨 두었다가 다시 쓴다. */
   clear() {
+    // 맵을 옮기면 옮기던 진하기(불을 켠 방의 건물 안으로 가기 등)를 끝 값으로 끝낸다(다음 맵에서 건물 안이 되지 않게).
+    this.fade?.remove();
+    this.fade = null;
+    this.strength = this.target;
     for (const lit of [...this.fixed, ...this.adventure]) {
       lit.pool?.destroy();
       lit.halo.destroy();
@@ -229,6 +233,44 @@ export class Lights {
     }
     this.enabled = false;
     this.timer.paused = true;
+  }
+
+  /**
+   * 건물 안(늘 INDOOR_STRENGTH) ↔ 바깥처럼(시간대 진하기)을 바꾼다(2026-12-02 불을 끈 방). 바깥처럼으로 갈 때는 지금 보이는 진하기에서
+   * 이어 받아 뒤이은 setPhase가 옮기고, 건물 안으로 갈 때는 fade면 2.5초 동안 INDOOR_STRENGTH로 옮긴 뒤 건물 안이 된다.
+   */
+  setIndoor(indoor: boolean, fade: boolean) {
+    if (!this.enabled) return;
+    this.fade?.remove();
+    this.fade = null;
+    if (!indoor) {
+      if (this.indoor) this.strength = INDOOR_STRENGTH;
+      this.indoor = false;
+      this.refresh();
+      return;
+    }
+    if (!fade || this.indoor) {
+      this.indoor = true;
+      this.strength = this.target;
+      this.refresh();
+      return;
+    }
+    const from = this.strength;
+    this.fade = this.scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: FADE_MS,
+      onUpdate: (tween) => {
+        this.strength = from + (INDOOR_STRENGTH - from) * tween.getValue()!;
+      },
+      onComplete: () => {
+        this.fade = null;
+        this.indoor = true;
+        this.strength = this.target;
+        this.refresh();
+      },
+    });
+    this.refresh();
   }
 
   /** 시간대가 바뀌었다(Daylight). fade면 2.5초 동안 옮긴다. */

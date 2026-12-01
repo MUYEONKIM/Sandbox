@@ -179,6 +179,7 @@ import {
   EXCHANGE_HALL_SIGN,
   FLOORS,
   ANNEX_DOOR,
+  ANNEX_SWITCH,
   BALCONY_DOOR_ART,
   BALCONY_RAILS,
   BALCONY_VIEW,
@@ -200,6 +201,7 @@ import { maxHpOf, type StatId } from './stats';
 import { startTicker } from './ticker';
 import { WorkFx } from './workFx';
 import { Daylight, type Point } from './daylight';
+import { paintLightSwitch } from '../art/lightSwitch';
 import { Flashlight } from './vision';
 import { Gloom } from './gloom';
 import type { BattleKind } from './battlefield';
@@ -422,6 +424,10 @@ const SUPPORT_DEPTH = 0.001;
 const DOOR_CLOSE_MS = 500;
 /** 등·커튼을 한 사람이 다시 누를 수 있을 때까지(ms, room-rules.md 2절) */
 const TOGGLE_GAP_MS = 500;
+/** 방 전등 스위치 그림(켜짐·꺼짐)과 같은 사람이 다시 누르는 간격(서버 toggle_room_light는 방마다 1초) */
+const SWITCH_ON = 'light-switch-on';
+const SWITCH_OFF = 'light-switch-off';
+const ROOM_LIGHT_GAP_MS = 1000;
 /** 문을 여닫는 사이 반쯤 열린 그림을 보이는 시간(ms) */
 const DOOR_HALF_MS = 150;
 /** 꺼진 등에 끈 그림이 따로 없을 때 켠 그림에 칠하는 색 */
@@ -792,6 +798,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 앉았거나 누운 다른 사람: id → 자세 */
   private readonly otherPoses = new Map<string, Posture>();
   private lastToggleAt = 0;
+  /** 방 전등(2026-12-02): 지금 보는 방이 꺼져 어두운지, 마지막으로 안 서버 상태, 스위치 그림, 마지막으로 누른 때 */
+  private roomDark = false;
+  private roomLightOff = false;
+  private roomSwitch: Phaser.GameObjects.Image | null = null;
+  private lastSwitchAt = 0;
   /** 바닥 타일만 담는 층(2026-11-24). 층 안의 깊이는 놓을 때만 정렬된다. */
   private floorTiles!: Phaser.GameObjects.Layer;
 
@@ -844,7 +855,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.glows.setPhase(phase, fade);
       this.setDayPhase(phase);
       // 무기 금빛의 밤 빛 그림 진하기와 +30 효과 깊이(맵에 들어갈 때도 불림, weaponGlow.ts)
-      setGoldNight(this, this.mapId, phase, DEPTH_DAYLIGHT);
+      setGoldNight(this, this.mapId, phase, DEPTH_DAYLIGHT, this.roomDark);
       // 시간대가 바뀌면 시작마을 곡을 낮·밤으로 3초 겹쳐 바꾼다(sound-plan.md 1절 2번).
       if (fade && this.mapId === 'plains') this.syncBgm(3);
     };
@@ -1353,6 +1364,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);
+    this.roomDark = false;
+    this.roomSwitch = null;
     this.daylight.setMap(
       !isTower(id) && !info.dark && !isAdventure(id),
       rect.left - DAYLIGHT_PAD,
@@ -1408,6 +1421,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 등 빛: 시간대 덮개가 있는 바깥 맵만(건물 안, 전쟁터, 분위기 색 맵은 뺀다, lantern-glow.md 7-5)
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     this.glows.enter(!info.dark && !info.mood, this.world.map.buildings, isTower(id));
+    if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
       for (const light of CAMP_LIGHTS) {
@@ -2247,6 +2261,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
     if (this.clickNpc(wx, wy)) return;
     if (this.clickPet(wx, wy)) return;
+    if (this.tapRoomSwitch(wx, wy)) return;
     const g = worldToGrid(wx, wy);
     const goal = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
     this.advPending = null;
@@ -4888,6 +4903,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (!isTower(this.mapId)) return false;
     for (const tile of only ? [only] : tiles) {
+      if (this.mapId === 'annex' && tile.x === ANNEX_SWITCH.x && tile.y === ANNEX_SWITCH.y) return this.flipRoomLight();
       const use = this.usableAt(tile);
       if (!use) continue;
       if (use.kind === 'seat') return this.sitOn(tile, use.pose);
@@ -5068,6 +5084,85 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.otherPoses.delete(id);
       avatar.setPosture(null);
     }
+  }
+
+  /**
+   * 방 전등 스위치(2026-12-02, 공유 노트 annex-light-switch-1202.md): 스위치를 세우고 마지막으로 안 상태로 그린 뒤 서버에서 다시 읽는다.
+   * 꺼진 방은 실제 시각과 상관없이 바깥 저녁처럼 덮고(Daylight.force), 놓인 조명과 횃불도 바깥 저녁처럼 다룬다(Lights.setIndoor).
+   */
+  private showRoomSwitch() {
+    if (!this.paintedArt.has(SWITCH_OFF)) {
+      const art = paintLightSwitch(false);
+      this.paintedArt.set(SWITCH_OFF, art);
+      this.textures.addCanvas(SWITCH_OFF, art.canvas);
+    }
+    this.roomSwitch = this.addMapArt(SWITCH_ON, () => paintLightSwitch(true), ANNEX_SWITCH.x, ANNEX_SWITCH.y);
+    this.applyRoomDark(this.roomLightOff, false);
+    void this.loadRoomLight(false);
+  }
+
+  private async loadRoomLight(fade: boolean) {
+    const mapId = this.mapId;
+    const off = await this.session.readRoomLight(mapId);
+    if (off === null || mapId !== this.mapId) return;
+    this.roomLightOff = off;
+    this.applyRoomDark(off, fade);
+  }
+
+  /** 방을 어둡게(dark) 또는 밝게. 상태가 바뀔 때만 덮개·빛을 다시 고른다. fade면 시간대 바뀜과 같은 2.5초 */
+  private applyRoomDark(dark: boolean, fade: boolean) {
+    if (this.mapId !== 'annex') return;
+    this.roomSwitch?.setTexture(dark ? SWITCH_OFF : SWITCH_ON);
+    if (dark === this.roomDark) return;
+    this.roomDark = dark;
+    if (dark) {
+      this.glows.setIndoor(false, fade);
+      this.daylight.force('evening', fade);
+    } else {
+      this.daylight.force(null, fade);
+      this.glows.setIndoor(true, fade);
+    }
+  }
+
+  /** 스위치를 눌렀다: 먼저 내 화면을 바꾸고 서버에 알린다. 서버 상태가 다르면(1초 안에 남이 누름 등) 그것으로 맞춘다. */
+  private flipRoomLight() {
+    const now = performance.now();
+    if (now - this.lastSwitchAt < ROOM_LIGHT_GAP_MS) return true;
+    this.lastSwitchAt = now;
+    const off = !this.roomDark;
+    sound.play(off ? 'switch_off' : 'switch_on');
+    this.roomLightOff = off;
+    this.applyRoomDark(off, true);
+    const { mapId } = this;
+    void this.session.toggleRoomLight(mapId).then((result) => {
+      if (mapId !== this.mapId) return;
+      if (!result) {
+        void this.loadRoomLight(true);
+        return;
+      }
+      this.roomLightOff = result.off;
+      this.applyRoomDark(result.off, true);
+    });
+    return true;
+  }
+
+  /** 스위치 그림을 눌렀다(판이 칸보다 높아 그림으로 본다): 맞닿았으면 켜고 끄고, 멀면 그 옆까지 걷는다. */
+  private tapRoomSwitch(wx: number, wy: number) {
+    const image = this.roomSwitch;
+    if (!image || !image.getBounds().contains(wx, wy)) return false;
+    if (this.seated) this.standUp();
+    else if (inReach(this.me.tile, ANNEX_SWITCH)) this.flipRoomLight();
+    else this.walkTo(ANNEX_SWITCH);
+    return true;
+  }
+
+  /** 남이 방 전등을 켜거나 껐다(실시간). */
+  onRoomLight(map: string, off: boolean) {
+    if (map !== this.mapId) return;
+    this.roomLightOff = off;
+    if (off === this.roomDark) return;
+    sound.play(off ? 'switch_off' : 'switch_on', { at: ANNEX_SWITCH });
+    this.applyRoomDark(off, true);
   }
 
   /** 등을 켜고 끄거나 커튼을 여닫는다: 먼저 내 화면을 바꾸고 서버에 알린다(그 맵 모두에게 UPDATE로 감). 같은 사람은 0.5초에 한 번 */
