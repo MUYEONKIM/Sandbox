@@ -7472,5 +7472,9 @@ canvas {
   gap: 4px;
 }
 .adv-end-item canvas {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  aspect-ratio: auto;
   image-rendering: pixelated;
 }

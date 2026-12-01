@@ -630,9 +630,11 @@ export class AdventureWindow {
       for (const gem of row) {
         const owned = ownCount(gem.id);
         const card = element(`adv-gem${locked ? ' locked' : owned ? ' owned' : ''}`, cards);
-        card.title = gem.name;
+        // 균형의 보석은 카드가 좁아 "모든 스텟 +n"(포인트)만 적고, 다섯 스텟 값은 마우스를 올리면 보인다(2026-12-01)
+        const all = gem.stat === 'all';
+        card.title = all ? `${gem.name} · ${itemEffect(gem)}` : gem.name;
         card.appendChild(itemIcon(gem.kind, gem.stat));
-        element('adv-gem-stat', card).textContent = itemEffect(gem);
+        element('adv-gem-stat', card).textContent = all ? `모든 스텟 +${formatNumber(gem.value)}` : itemEffect(gem);
         element('adv-gem-own', card).textContent = owned ? `가짐 ${owned}` : gem.name.replace('의 보석', '');
         if (!locked) button('', card, '사기', () => void this.buy(gem), !atGate);
       }
