@@ -99,7 +99,7 @@ export class CoopWindow extends PurchaseWindow {
         }
       });
       this.refreshers.push(() => {
-        note.textContent = `${formatGrow(crop.growSeconds)}에 다 자람 · 작물 1개 ${goldText(crop.price)} · 가진 씨앗 ${economy.seedCount(crop.id).toLocaleString()}개`;
+        note.textContent = `${formatGrow(crop.growSeconds)}에 다 자람 · 작물 1개 ${goldText(crop.sellPrice)} · 가진 씨앗 ${economy.seedCount(crop.id).toLocaleString()}개`;
         for (const { amount, button } of buttons) {
           button.textContent = `${amount}개 ${goldText(crop.price * amount)}`;
           button.disabled = this.busy || economy.gold < crop.price * amount;

@@ -331,8 +331,8 @@ const HARVEST_TOAST_MS = 2000;
 const TEND_HOLD_MS = 500;
 /** 한 번에 돌보기에서 한 칸도 바뀌지 않았을 때 알림(그 일의 0, 2026-11-28 농장 1-1) */
 const TEND_NONE: Record<TendAct | 'all', string> = { harvest: '거둔 작물 0', plant: '심은 칸 0', praise: '칭찬한 칸 0', all: '돌본 칸 0' };
-/** 한 작물에 칭찬·비난하는 간격(서버 vote_crop의 10분) */
-const VOTE_GAP_MS = 10 * 60_000;
+/** 한 작물에 칭찬·비난하는 간격(서버 vote_crop의 30분, 2026-12-02 사용자 "칭찬및 비난의 쿨타임을 30분으로 늘린다.") */
+const VOTE_GAP_MS = 30 * 60_000;
 
 /**
  * 건물 이름표를 다는 위치 (건물 그림 기준 픽셀, 이름표 아래 가운데). 2026-11-15 건물을 현대 도시풍으로 다시 그리며
@@ -886,6 +886,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!this.canAct) return;
       if (button === 'action') this.farmKey();
       else if (button === 'second') this.farmBlame();
+      else if (button === 'blameAll') this.farmBlameAll();
       else this.farmTend(button);
     };
     this.groundUi.farm.onSeed = (crop) => this.holdSeed(crop);
@@ -3937,6 +3938,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       action: action && FARM_DO_LABEL[action],
       second: second && '비난',
       tend: plot.owner === situation.myId ? { canPlant: !!seedId && this.economy.seedCount(cropOfSeed(seedId)) > 0 } : null,
+      blameAll: plot.owner !== situation.myId,
       seeds: showsSeeds(situation) ? this.economy.ownedSeeds : null,
       held: seedId ? cropOfSeed(seedId) : null,
     });
@@ -4010,7 +4012,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (result.kind === 'stuff') {
       const { id, grade, count } = result.stuff;
-      if (grade) this.economy.setCropCount(id as CropId, grade, result.total);
+      if (grade) this.economy.setCropCount(id as CropId, grade, result.total, result.totalStack);
       else this.economy.setStashCount(id, result.total);
       this.hud.toast(`${this.stuffName(id, grade)} ${count.toLocaleString()}개를 주웠습니다`);
       return;
@@ -4054,7 +4056,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const result = await this.session.dropStuff(stuff, grade, count, x, y);
     if (!result.ok) return dropFailText(result.reason);
     sound.play('item_drop');
-    if (grade) this.economy.setCropCount(stuff as CropId, grade, result.left);
+    if (grade) this.economy.setCropCount(stuff as CropId, grade, result.left, result.leftStack);
     else this.economy.setStashCount(stuff, result.left);
     this.drops.add(result.item);
     this.hud.toast(`${name} ${count.toLocaleString()}개를 버렸습니다`);
@@ -6014,7 +6016,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return;
       }
       sound.play('crop_harvest');
-      this.economy.addCrop(result.crop, result.grade, result.count);
+      this.economy.addCrop(result.crop, result.grade, result.count, result.stack);
       this.farm?.upsert({ ...this.plotNow(plot), crop: null, plantedAt: null, praise: 0, blame: 0 });
       this.toastHarvest([result]);
       if (sow && this.economy.seedCount(sow) > 0 && this.mapId === 'farm') await this.sendPlant(plot, sow);
@@ -6042,8 +6044,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
-   * 칭찬(good) 또는 비난: 창 없이 바로 보낸다(2026-11-28 농장 UX 3번). 받은 다음 누를 때를 적어 안내 창에 "다음 10분"으로 보이고,
-   * 10분이 안 지나 거절되면 서버(my_vote_next)에서 그 때를 받아 적는다.
+   * 칭찬(good) 또는 비난: 창 없이 바로 보낸다(2026-11-28 농장 UX 3번). 받은 다음 누를 때를 적어 안내 창에 "다음 30분"으로 보이고,
+   * 30분이 안 지나 거절되면 서버(my_vote_next)에서 그 때를 받아 적는다.
    */
   private voteCrop(plot: Plot, good: boolean) {
     this.farmRequest(plot, async () => {
@@ -6125,7 +6127,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       if (this.mapId === 'farm') this.farm?.upsert(fresh);
     }
-    for (const { crop, grade, count } of result.harvested) this.economy.addCrop(crop, grade, count);
+    for (const { crop, grade, count, stack } of result.harvested) this.economy.addCrop(crop, grade, count, stack);
     if (seed && result.seeds !== null) this.economy.setSeedCount(seed, result.seeds);
     if (result.harvested.length) sound.play('crop_harvest');
     else if (result.planted) sound.play('plant');
@@ -6137,6 +6139,46 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (result.planted) parts.push(`${result.planted}칸 심음`);
     if (result.praised) parts.push(`${result.praised}칸 칭찬`);
     this.hud.toast(parts.length ? parts.join(' · ') : TEND_NONE[act ?? 'all']);
+  }
+
+  /**
+   * 남의 땅 한 번에 비난하기(2026-12-01 사용자 "상대방 농작물에 들어서면 한 번에 비난하기 기능도 추가", SQL blame_plots):
+   * 안내 창이 다루는 칸 주인의 땅 가운데 그 칸이 든 6×6 구획 안의 자라는 작물을 한 번에 비난한다(한 칸 비난과 같은 30분 규칙).
+   * 그 구획에 가는 한 칸 요청이 있으면 끝나기를 기다렸다 보낸다. 결과는 알림 한 줄("12칸 비난", 없으면 "비난한 칸 0").
+   */
+  private farmBlameAll() {
+    const plot = this.farm ? this.farmTarget() : null;
+    if (!plot || plot.owner === this.session.profile.id) return;
+    const sector = sectorOf(plot.x, plot.y);
+    if (!sector) return;
+    const sk = sector.x0 + sector.y0 * 1000;
+    if (this.farmTending.has(sk)) return;
+    this.farmTending.add(sk);
+    const inSector = (k: number) => {
+      const x = k % 1000;
+      const y = Math.floor(k / 1000);
+      return x >= sector.x0 && x < sector.x0 + 6 && y >= sector.y0 && y < sector.y0 + 6;
+    };
+    const waiting = [...this.farmPending].filter(([k]) => inSector(k)).map(([, job]) => job);
+    void this.sendBlameAll(plot, waiting).finally(() => this.farmTending.delete(sk));
+  }
+
+  private async sendBlameAll(plot: Plot, waiting: Promise<void>[]) {
+    await Promise.all(waiting);
+    const result = await this.session.blamePlots(plot.x, plot.y);
+    if (typeof result === 'string') {
+      sound.play('deny');
+      this.notice('비난하지 못했습니다', '잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    const blamed = new Set(result.cells.map(({ x, y }) => x + y * 1000));
+    for (const fresh of result.plots) {
+      fresh.nickname = this.farm?.at(fresh.x, fresh.y)?.nickname ?? plot.nickname;
+      if (blamed.has(fresh.x + fresh.y * 1000)) this.setVoteNext(fresh, result.nextAt);
+      if (this.mapId === 'farm') this.farm?.upsert(fresh);
+    }
+    if (result.blamed) sound.play('ui_tab');
+    this.hud.toast(result.blamed ? `${result.blamed}칸 비난` : '비난한 칸 0');
   }
 
   /**

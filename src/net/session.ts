@@ -37,7 +37,7 @@ export type HarvestFail = 'elsewhere' | 'failed';
 
 /** 구획 돌보기 한 번의 결과(SQL tend_plots). seeds는 든 씨앗의 남은 수(씨앗을 안 들었으면 null) */
 export interface TendResult {
-  harvested: { crop: CropId; grade: Grade; count: number }[];
+  harvested: { crop: CropId; grade: Grade; count: number; stack: number }[];
   planted: number;
   praised: number;
   seeds: number | null;
@@ -306,7 +306,7 @@ export type DropFail = 'wrong-map' | 'too-many' | 'gold' | 'not-enough' | 'faile
 export type PickResult =
   | { ok: true; kind: 'gold'; amount: number; gold: Gold }
   | { ok: true; kind: 'memo'; memo: HeldMemo }
-  | { ok: true; kind: 'stuff'; stuff: GroundStuff; total: number }
+  | { ok: true; kind: 'stuff'; stuff: GroundStuff; total: number; totalStack: number | null }
   | { ok: false; reason: 'gone' | 'failed' };
 
 function parseGround(row: { id?: unknown; x?: unknown; y?: unknown; amount?: unknown; stuff?: unknown; grade?: unknown; count?: unknown }): GroundItem | null {
@@ -1100,9 +1100,11 @@ export class GameSession {
     return error ? farmFail(error.message) : Number(data);
   }
 
-  async harvestPlot(x: number, y: number): Promise<{ crop: CropId; grade: Grade; count: number } | string> {
+  async harvestPlot(x: number, y: number): Promise<{ crop: CropId; grade: Grade; count: number; stack: number } | string> {
     const { data, error } = await supabase.rpc('harvest_plot', { px: x, py: y });
-    return error ? farmFail(error.message) : (data as { crop: CropId; grade: Grade; count: number });
+    if (error) return farmFail(error.message);
+    const d = data as { crop: CropId; grade: Grade; count: number; stack: unknown };
+    return { crop: d.crop, grade: d.grade, count: Number(d.count), stack: Number(d.stack) || 0 };
   }
 
   async voteCrop(x: number, y: number, good: boolean): Promise<{ praise: number; blame: number; next_at: string } | string> {
@@ -1118,14 +1120,31 @@ export class GameSession {
   async tendPlots(x: number, y: number, seed: CropId | null, act: TendAct | null): Promise<TendResult | string> {
     const { data, error } = await supabase.rpc('tend_plots', act ? { px: x, py: y, seed, act } : { px: x, py: y, seed });
     if (error) return farmFail(error.message);
-    const d = data as { harvested: { crop: CropId; grade: Grade; count: number }[]; planted: number; praised: number; seeds: number | null; plots: Record<string, unknown>[] };
+    const d = data as { harvested: { crop: CropId; grade: Grade; count: number; stack: unknown }[]; planted: number; praised: number; seeds: number | null; plots: Record<string, unknown>[] };
     const owner = this.profile.id;
     return {
-      harvested: (d.harvested ?? []).filter((h) => isCropId(h.crop)).map((h) => ({ crop: h.crop, grade: h.grade, count: Number(h.count) })),
+      harvested: (d.harvested ?? []).filter((h) => isCropId(h.crop)).map((h) => ({ crop: h.crop, grade: h.grade, count: Number(h.count), stack: Number(h.stack) || 0 })),
       planted: Number(d.planted) || 0,
       praised: Number(d.praised) || 0,
       seeds: d.seeds === null || d.seeds === undefined ? null : Number(d.seeds),
       plots: (d.plots ?? []).map((row) => parsePlot({ ...row, owner })).filter((plot) => plot !== null),
+    };
+  }
+
+  /**
+   * 남의 땅 한 번에 비난하기(2026-12-01, SQL blame_plots): (x, y) 칸 주인의 땅 가운데 그 칸이 든 6×6 구획 안의 자라는 작물을 비난한다.
+   * cells는 이번에 비난한 칸, plots는 비난한 뒤 그 구획의 그 주인 땅이다.
+   */
+  async blamePlots(x: number, y: number): Promise<{ blamed: number; cells: { x: number; y: number }[]; plots: Plot[]; nextAt: number } | string> {
+    const { data, error } = await supabase.rpc('blame_plots', { px: x, py: y });
+    if (error) return farmFail(error.message);
+    const d = data as { blamed: unknown; cells: unknown; plots: Record<string, unknown>[]; next_at: unknown };
+    const cells = Array.isArray(d.cells) ? d.cells.filter((c): c is [number, number] => Array.isArray(c) && c.length === 2).map(([cx, cy]) => ({ x: Number(cx), y: Number(cy) })) : [];
+    return {
+      blamed: Number(d.blamed) || 0,
+      cells,
+      plots: (d.plots ?? []).map(parsePlot).filter((plot) => plot !== null),
+      nextAt: typeof d.next_at === 'string' ? Date.parse(d.next_at) : Date.now() + 30 * 60_000,
     };
   }
 
@@ -1433,12 +1452,19 @@ export class GameSession {
   /**
    * 거둔 작물(grade)·붕어·풀(grade null)을 count개 (x, y)에 떨어뜨린다(2026-11-30 ②). 서버가 개수를 빼고, left는 그 칸에 남은 수다.
    */
-  async dropStuff(stuff: string, grade: Grade | null, count: number, x: number, y: number): Promise<{ ok: true; item: GroundItem; left: number } | { ok: false; reason: DropFail }> {
+  async dropStuff(
+    stuff: string,
+    grade: Grade | null,
+    count: number,
+    x: number,
+    y: number,
+  ): Promise<{ ok: true; item: GroundItem; left: number; leftStack: number | null } | { ok: false; reason: DropFail }> {
     const { data, error } = await supabase.rpc('drop_stuff', { stuff, grade, count, map: this.mapId, x, y });
-    const d = data as { item?: unknown; left?: unknown } | null;
+    const d = data as { item?: unknown; left?: unknown; left_stack?: unknown } | null;
     const item = error || !d ? null : parseGround(d.item as Parameters<typeof parseGround>[0]);
     const left = Number(d?.left);
-    return item && Number.isSafeInteger(left) ? { ok: true, item, left } : { ok: false, reason: dropFail(error?.message ?? '') };
+    const leftStack = d?.left_stack === null || d?.left_stack === undefined ? null : Number(d.left_stack);
+    return item && Number.isSafeInteger(left) ? { ok: true, item, left, leftStack } : { ok: false, reason: dropFail(error?.message ?? '') };
   }
 
   /** 땅의 것을 줍는다. 먼저 주운 사람만 받는다. */
@@ -1447,12 +1473,13 @@ export class GameSession {
     if (error) {
       return { ok: false, reason: error.message.includes('gone') ? 'gone' : 'failed' };
     }
-    const d = data as { amount?: unknown; gold?: unknown; memo?: Parameters<typeof parseMemo>[0]; stuff?: unknown; grade?: unknown; count?: unknown; total?: unknown };
+    const d = data as { amount?: unknown; gold?: unknown; memo?: Parameters<typeof parseMemo>[0]; stuff?: unknown; grade?: unknown; count?: unknown; total?: unknown; total_stack?: unknown };
     if (d.amount !== undefined && d.amount !== null) return { ok: true, kind: 'gold', amount: Number(d.amount), gold: toGold(d.gold) };
     if (d.stuff !== undefined && d.stuff !== null) {
       const stuff = parseStuff(d);
       const total = Number(d.total);
-      return stuff && Number.isSafeInteger(total) ? { ok: true, kind: 'stuff', stuff, total } : { ok: false, reason: 'failed' };
+      const totalStack = d.total_stack === null || d.total_stack === undefined ? null : Number(d.total_stack);
+      return stuff && Number.isSafeInteger(total) ? { ok: true, kind: 'stuff', stuff, total, totalStack } : { ok: false, reason: 'failed' };
     }
     const memo = parseMemo(d.memo);
     return memo ? { ok: true, kind: 'memo', memo } : { ok: false, reason: 'failed' };

@@ -194,18 +194,25 @@ export async function loadPotions(): Promise<{ catalog: PotionInfo[]; counts: { 
 }
 
 /** 농장 작물 표와 내 씨앗·거둔 작물. 표가 아직 없거나 실패하면 빈 목록이다. */
-export async function loadFarm(): Promise<{ crops: CropInfo[]; stock: { kind: 'seed' | Grade; crop: CropId; count: number }[] }> {
+export async function loadFarm(): Promise<{ crops: CropInfo[]; stock: { kind: 'seed' | Grade; crop: CropId; count: number; stack: number }[] }> {
   const [crops, stock] = await Promise.all([
-    supabase.from('crops').select('id, name, grow_seconds, price, yield').order('sort'),
-    supabase.from('farm_stock').select('kind, crop, count'),
+    supabase.from('crops').select('id, name, grow_seconds, price, sell_price, yield').order('sort'),
+    supabase.from('farm_stock').select('kind, crop, count, stack'),
   ]);
   if (crops.error || stock.error) return { crops: [], stock: [] };
   return {
-    crops: (crops.data as { id: string; name: string; grow_seconds: number; price: number; yield: number }[])
+    crops: (crops.data as { id: string; name: string; grow_seconds: number; price: number; sell_price: number; yield: number }[])
       .filter((row) => isCropId(row.id))
-      .map((row) => ({ id: row.id as CropId, name: row.name, growSeconds: row.grow_seconds, price: row.price, yield: row.yield })),
-    stock: (stock.data as { kind: 'seed' | Grade; crop: string; count: number }[]).filter(
-      (row): row is { kind: 'seed' | Grade; crop: CropId; count: number } => isCropId(row.crop),
-    ),
+      .map((row) => ({
+        id: row.id as CropId,
+        name: row.name,
+        growSeconds: row.grow_seconds,
+        price: row.price,
+        sellPrice: row.sell_price,
+        yield: row.yield,
+      })),
+    stock: (stock.data as { kind: 'seed' | Grade; crop: string; count: number; stack: unknown }[])
+      .filter((row) => isCropId(row.crop))
+      .map((row) => ({ kind: row.kind, crop: row.crop as CropId, count: row.count, stack: Number(row.stack) || 0 })),
   };
 }

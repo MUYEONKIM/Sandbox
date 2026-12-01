@@ -96,3 +96,9 @@ GitHub Pages의 버릇:
 - 내가 만든 PNG는 `art-source/` 아래의 Node 스크립트로 만든다(`art-source/tower/make-props.cjs` 등, PNG 쓰기는 같은 폴더의 `png.cjs`). 스크립트는 커밋하지 않는다.
 - 아이티공간 층 그림(바닥, 벽, 문)은 PNG가 아니라 `src/art/interior.ts`가 실행 중에 그린다.
 - 웹에서 그림을 내려받을 때는 파일 이름, 출처, 크기를 말하고 사용자 허락을 받는다.
+
+## 6. 다른 곳에서 한 작업 받기 (2026-11-30 정함)
+
+- 이 PC 밖에서 하는 작업은 main이 아니라 `away/<월일>-<이름>` 가지에 올린다. 바뀐 점·업데이트 내역 초안·SQL·테스트 항목은 그 가지의 `docs/agent/inbox/<가지 이름의 /를 -로>.md`에 적고, `src/updates.ts`와 `docs/agent/status.md`는 고치지 않는다. main 푸시, force push, 운영 DB 쓰기는 하지 않는다. 다른 곳 세션에 준 안내 전문은 PM 노트 폴더가 아니라 사용자 문서 `its-sandbox-away-work.md`에 있다.
+- 받는 순서(PM과 이 PC의 코드 세션): `git fetch origin` → `git show origin/<가지>:docs/agent/inbox/<파일>.md`로 읽기 → 코드 세션이 big-gold에서 `git merge origin/<가지>` → inbox 내용을 `src/updates.ts`·`docs/agent/status.md`로 옮기고 inbox 파일은 지움 → 2절 로컬 확인 → (SQL이 있으면 3절대로 사용자가 백업 뒤 실행) → "배포해 줘" 뒤 4절 배포. 합친 가지는 다시 쓰지 않는다.
+- 다른 곳에서 일하는 동안에는 시작할 때 받은 "고칠 곳"을 이 PC의 코드 세션이 건드리지 않는다.

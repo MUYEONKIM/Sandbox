@@ -17,6 +17,8 @@ export interface FarmPanelView {
   second: string | null;
   /** 내 땅이면 한 번에 거두기·심기·칭찬하기 버튼 셋(2026-11-28 농장 1-1). 심기는 든 씨앗이 있을 때만 눌린다. */
   tend: { canPlant: boolean } | null;
+  /** 남의 땅이면 한 번에 비난하기 버튼(2026-12-01 사용자 "상대방 농작물에 들어서면 한 번에 비난하기 기능도 추가"). 버튼 셋 자리에 하나만 */
+  blameAll: boolean;
   /** 씨앗 고르기 줄. 가진 씨앗만(작물 차례). 안 띄우면 null */
   seeds: readonly FarmSeedView[] | null;
   /** 들고 있는 씨앗(씨앗 고르기 줄에서 밝게) */
@@ -25,7 +27,7 @@ export interface FarmPanelView {
 
 /** 한 번에 하는 일 셋(서버 tend_plots의 act) */
 export type TendAct = 'harvest' | 'plant' | 'praise';
-export type FarmPanelButton = 'action' | 'second' | TendAct;
+export type FarmPanelButton = 'action' | 'second' | TendAct | 'blameAll';
 
 const TEND_BUTTONS: readonly [TendAct, string][] = [
   ['harvest', '한 번에 거두기'],
@@ -37,7 +39,7 @@ const TEND_BUTTONS: readonly [TendAct, string][] = [
 const MAX_LINES = 4;
 
 function sameView(a: FarmPanelView, b: FarmPanelView) {
-  if (a.action !== b.action || a.second !== b.second || a.held !== b.held) return false;
+  if (a.action !== b.action || a.second !== b.second || a.held !== b.held || a.blameAll !== b.blameAll) return false;
   if ((a.tend === null) !== (b.tend === null) || a.tend?.canPlant !== b.tend?.canPlant) return false;
   if (a.lines.length !== b.lines.length || !a.lines.every((line, i) => line === b.lines[i])) return false;
   if (a.seeds === null || b.seeds === null) return a.seeds === b.seeds;
@@ -61,6 +63,7 @@ export class FarmPanel {
   private readonly second: HTMLButtonElement;
   private readonly tendRow: HTMLElement;
   private readonly tend = new Map<TendAct, HTMLButtonElement>();
+  private readonly blameAll: HTMLButtonElement;
   private shown: FarmPanelView | null = null;
   /** 창의 버튼을 누르면(첫 버튼은 F와 같은 일). GameScene이 정한다. */
   onAction: ((button: FarmPanelButton) => void) | null = null;
@@ -91,10 +94,14 @@ export class FarmPanel {
       b.addEventListener('click', () => this.onAction?.(act));
       this.tend.set(act, b);
     }
+    this.blameAll = element('farm-panel-button', this.tendRow, 'button') as HTMLButtonElement;
+    this.blameAll.type = 'button';
+    this.blameAll.textContent = '한 번에 비난하기';
+    this.blameAll.addEventListener('click', () => this.onAction?.('blameAll'));
     this.button.addEventListener('click', () => this.onAction?.('action'));
     this.second.addEventListener('click', () => this.onAction?.('second'));
     // 버튼이 초점을 가져가면 Space·Enter가 버튼을 다시 누른다(fold.ts와 같은 까닭).
-    for (const b of [this.button, this.second, ...this.tend.values()]) {
+    for (const b of [this.button, this.second, ...this.tend.values(), this.blameAll]) {
       b.tabIndex = -1;
       b.addEventListener('pointerdown', (e) => e.preventDefault());
     }
@@ -157,7 +164,9 @@ export class FarmPanel {
     this.second.hidden = view.second === null;
     if (view.second !== null && this.second.textContent !== view.second) this.second.textContent = view.second;
     this.buttonRow.hidden = view.action === null && view.second === null;
-    this.tendRow.hidden = view.tend === null;
+    this.tendRow.hidden = view.tend === null && !view.blameAll;
+    for (const b of this.tend.values()) b.hidden = view.tend === null;
+    this.blameAll.hidden = !view.blameAll;
     if (view.tend) this.tend.get('plant')!.disabled = !view.tend.canPlant;
     this.root.hidden = false;
     this.fitAboveBag();
