@@ -1,0 +1,15 @@
+{
+  "name": "후반1(중간+)",
+  "note": "마을 Lv 150, 1~5 ×2, 6의 80%·7의 50%, 보스 1~7",
+  "town": { "level": 150, "str": 200, "def": 200, "agi": 200, "luk": 200, "max_hp": 300 },
+  "adventure": { "slots": 8, "bosses": 7 },
+  "weapons": [
+    { "zones": "1-5", "copies": 2 },
+    { "zone": 6, "only": "normal", "frac": 0.8, "copies": 1 },
+    { "zone": 7, "only": "normal", "frac": 0.5, "copies": 1 },
+    { "zones": "6-7", "only": "boss", "copies": 1 }
+  ],
+  "equip": "auto",
+  "items": ["sharp_4", "combo_4", "leech_4", "endure_4", "learn_3"],
+  "bag": ["learn_4", "ward_4", "hunt_4", "first_4"]
+}

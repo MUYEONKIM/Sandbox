@@ -1,0 +1,15 @@
+{
+  "name": "후반4(상위++)",
+  "note": "마을 Lv 800, 1~9 ×4, 10·11 ×2, 12, 보스 1~12",
+  "town": { "level": 800, "str": 200, "def": 200, "agi": 200, "luk": 200, "max_hp": 300 },
+  "adventure": { "slots": 8, "bosses": 12 },
+  "weapons": [
+    { "zones": "1-9", "copies": 4 },
+    { "zones": "10-11", "only": "normal", "copies": 2 },
+    { "zone": 12, "copies": 1 },
+    { "zones": "10-11", "only": "boss", "copies": 1 }
+  ],
+  "equip": "auto",
+  "items": ["sharp_4", "combo_4", "leech_4", "endure_4", "learn_3"],
+  "bag": ["learn_4", "ward_4", "hunt_4", "first_4"]
+}

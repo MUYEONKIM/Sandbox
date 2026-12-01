@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "adv:test": "node scripts/adv-testkit.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

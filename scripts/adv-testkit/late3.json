@@ -1,0 +1,16 @@
+{
+  "name": "후반3(상위+)",
+  "note": "마을 Lv 500, 1~8 ×4, 9 ×2, 10, 11의 50%, 보스 1~11",
+  "town": { "level": 500, "str": 200, "def": 200, "agi": 200, "luk": 200, "max_hp": 300 },
+  "adventure": { "slots": 8, "bosses": 11 },
+  "weapons": [
+    { "zones": "1-8", "copies": 4 },
+    { "zone": 9, "only": "normal", "copies": 2 },
+    { "zone": 10, "copies": 1 },
+    { "zone": 11, "only": "normal", "frac": 0.5, "copies": 1 },
+    { "zones": "9-11", "only": "boss", "copies": 1 }
+  ],
+  "equip": "auto",
+  "items": ["sharp_4", "combo_4", "leech_4", "endure_4", "learn_3"],
+  "bag": ["learn_4", "ward_4", "hunt_4", "first_4"]
+}

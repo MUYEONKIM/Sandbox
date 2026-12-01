@@ -1,0 +1,9 @@
+{
+  "name": "빈 시작 계정",
+  "note": "마을 Lv 1, 스텟 0, 무기·보스·장신구 없음, 칸 2",
+  "town": { "level": 1, "str": 0, "def": 0, "agi": 0, "luk": 0, "max_hp": 100, "gold": 0 },
+  "adventure": { "slots": 2, "bosses": 0 },
+  "weapons": [],
+  "equip": null,
+  "items": []
+}
