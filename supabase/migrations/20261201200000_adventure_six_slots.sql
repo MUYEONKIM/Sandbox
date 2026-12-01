@@ -1,4 +1,4 @@
--- 모험 장신구 6칸·균형의 보석 드랍 전용(2026-12-01, PM 전달 사용자 답: 1 "칸 값 돌려줌 (추천)", 2 "×0.5 (추천)", 3 "돌려주고 거둠 (추천)", 드랍 표는 기획안 8-4 그대로).
+-- 모험 장신구 6칸·균형의 보석 드랍 전용(2026-12-01, PM 전달 사용자 답: 1 "칸 값 돌려줌 (추천)", 2 "×0.5 (추천)", 3 "돌려주고 거둠 (추천)", 드랍 자리는 정하지 않음: 2026-12-01 사용자 "맵은 나중에 내가 추가 해줄것이다", PM 전달).
 -- 까닭: 4단계 장신구를 여덟 칸 다 끼면 후반 도달 지역이 +0.2~+0.5 늘어 너무 셌다. 6칸이면 넷째 보스 뒤 다 열리고 최상 다섯 + 하나를 고르게 된다.
 --   균형의 보석은 상점에서 사면 칸 하나에 스텟 보석보다 약했고(×0.2), 드랍 전용으로 바꾸며 같은 단계 스텟 보석 값의 50%를 다섯 스텟에 주게 올린다(×0.5).
 --   계산은 기획 세션 노트 trinkets-plan-1201.md 8·9절.
@@ -9,7 +9,8 @@
 --   3. 균형의 보석 gem_all_1~6: value ×2.5(1,000 / 3,000 / 12,500 / 60,000 / 600,000 / 6,000,000), 모두 shop false. price·opens는 그대로(price > 0 제약).
 --   4. 상점에서 산 균형의 보석(paid > 0)을 거두고 산 값을 골드로 돌려준다. 기록은 drops 파일의 adventure_refund_1201에 같이 남긴다(item으로 구분).
 --      낀 것은 그 칸이 빈다. 드랍으로 얻은 것(paid 0)은 남고 새 값을 따른다.
---   5. 드랍 표 adventure_item_drops: 균형 1~5단계 10줄 더함, 유령 늪(adv_10) 보스 균형 5 줄 지움(21 − 1 + 10 = 30줄). adventure_battle은 표를 읽으므로 그대로.
+--   5. 드랍 표 adventure_item_drops: 균형의 보석 줄을 모두 지운다(drops 파일의 유령 늪 균형 5, 저주받은 성·용의 둥지 균형 6, 21 − 3 = 18줄).
+--      균형의 보석은 당분간 어디서도 나오지 않는다. 나중에 새 맵 보스 줄을 더한다(사용자가 맵을 정함). adventure_battle은 표를 읽으므로 그대로.
 --   6. adventure_buy_slot(20261117000000_adventure.sql 본문): 최대 6칸, 칸 값 넷(20만 / 100만 / 500만 / 2,500만).
 --   다시 실행해도 한 번만 된다: 2는 slots > 6 줄이 없으면 아무것도 안 하고, 4는 paid > 0 균형이 없으면 아무것도 안 하고, 나머지는 값을 넣는 식이다.
 --   ⚠ 운영에 drops 파일(20261201100000)이 아직 없으면 이 파일 앞에 먼저 실행한다(adventure_items.shop, adventure_refund_1201, adventure_item_drops가 그 파일에 있음).
@@ -49,9 +50,8 @@
 --       ('gem_all_5', 5, 600000), ('gem_all_6', 6, 6000000))) = 6 as gem_all_ok,
 --     (select count(*) from public.adventure_items where not shop) = 24 as shop_off_24,
 --     not exists (select 1 from public.adventure_owned where item like 'gem_all_%' and paid > 0) as gem_all_reclaimed,
---     (select count(*) from public.adventure_item_drops) = 30 and (select count(*) from public.adventure_item_drops where item like 'gem_all_%') = 12
---       and not exists (select 1 from public.adventure_item_drops where zone = 'adv_10' and item like 'gem_all_%')
---       and (select sum(chance) from public.adventure_item_drops where item like 'gem_all_%') = 0.23 as drops_ok,
+--     (select count(*) from public.adventure_item_drops) = 18 and (select sum(chance) from public.adventure_item_drops) = 0.33
+--       and not exists (select 1 from public.adventure_item_drops where item like 'gem_all_%') as drops_ok,
 --     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_buy_slot()')) = '2a52880969dd21221e2501a600144e8b', false) as f_buy_slot,
 --     coalesce(has_function_privilege('authenticated', to_regprocedure('public.adventure_buy_slot()'), 'execute')
 --       and not has_function_privilege('anon', to_regprocedure('public.adventure_buy_slot()'), 'execute'), false) as buy_slot_auth_only,
@@ -72,7 +72,7 @@
 --       where schemaname = 'public' and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')) = 'blocks:DELETE,blocks:INSERT,profiles:UPDATE' as same_write_policies;
 --   칸 뜻: slots_max_6·no_slot_over_6 6칸 넘는 사람·낀 것 없음, owned_slot_check·players_slots_check 새 제약, refund_slots_rows 칸 값 돌려받은 사람 수 = 실행 전 세기,
 --     refund_gem_all_rows 거둔 균형 줄 수 = 실행 전 세기, gem_all_ok 새 값과 상점에서 뺌, shop_off_24 상점에 안 나오는 줄 20 + 균형 1~4단계 넷,
---     gem_all_reclaimed 산 균형이 남지 않음, drops_ok 드랍 표 30줄·균형 12줄(유령 늪 줄 없음), f_buy_slot 새 함수 본문, buy_slot_auth_only 칸 사기는 로그인한 사람만,
+--     gem_all_reclaimed 산 균형이 남지 않음, drops_ok 드랍 표 18줄·확률 합 0.33·균형 줄 없음, f_buy_slot 새 함수 본문, buy_slot_auth_only 칸 사기는 로그인한 사람만,
 --     new_table_private 새 표에 화면 권한 없음, 뒤 다섯 칸은 권한 확인(docs/agent/workflow.md 3절, 20261128410000_profiles_grants.sql).
 
 -- ───────── 1. 기록 표 ─────────
@@ -134,19 +134,8 @@ update public.profiles as p set gold = p.gold + r.total
   where p.id = r.player;
 
 -- ───────── 5. 드랍 표 ─────────
-insert into public.adventure_item_drops (zone, spot, idx, item, tier, chance) values
-  ('adv_1', 'mini', 1, 'gem_all_1', 1, 0.03),
-  ('adv_1', 'mini', 2, 'gem_all_1', 1, 0.03),
-  ('adv_2', 'mini', 1, 'gem_all_2', 2, 0.02),
-  ('adv_2', 'mini', 2, 'gem_all_2', 2, 0.02),
-  ('adv_2', 'mini', 3, 'gem_all_2', 2, 0.02),
-  ('adv_2', 'mini', 4, 'gem_all_2', 2, 0.02),
-  ('adv_3', 'mini', 1, 'gem_all_3', 3, 0.03),
-  ('adv_5', 'boss', null, 'gem_all_4', 4, 0.02),
-  ('adv_7', 'boss', null, 'gem_all_5', 5, 0.015),
-  ('adv_8', 'boss', null, 'gem_all_5', 5, 0.015)
-on conflict on constraint adventure_item_drops_key do update set chance = excluded.chance;
-delete from public.adventure_item_drops where zone = 'adv_10' and spot = 'boss' and item = 'gem_all_5';
+-- 균형의 보석 줄을 모두 지운다. 드랍 자리는 나중에 새 맵과 함께 정한다.
+delete from public.adventure_item_drops where item like 'gem_all_%';
 
 -- ───────── 6. 칸 사기 ─────────
 -- adventure_buy_slot: 20261117000000_adventure.sql 본문 + 최대 6칸, 칸 값 넷.
