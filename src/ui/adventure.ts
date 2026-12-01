@@ -621,11 +621,9 @@ export class AdventureWindow {
     for (const tier of tiers) {
       const row = gems.filter((g) => g.tier === tier);
       const first = row.find((g) => g.stat !== 'all') ?? row[0];
-      const all = row.find((g) => g.stat === 'all' && g !== first);
       const locked = first.opens > bosses;
-      // 균형의 보석은 값이 달라 줄에 따로 적는다(2026-12-01)
-      line('adv-zone-line', this.body, [`${tier}단계 · `, [goldText(BigInt(first.price)), 'adv-gold'],
-        ...(all ? [' · 균형 ', [goldText(BigInt(all.price)), 'adv-gold'] as [string, string]] : [])]);
+      // 가격은 카드마다 아래에 적는다(2026-12-01 사용자 "보석도 해당 보석 밑에 금액이 나오도록"). 줄 머리는 단계만.
+      element('adv-zone-line', this.body).textContent = `${tier}단계`;
       const cards = element('adv-gems', this.body);
       for (const gem of row) {
         const owned = ownCount(gem.id);
@@ -633,9 +631,11 @@ export class AdventureWindow {
         // 균형의 보석은 카드가 좁아 "모든 스텟 +n"(포인트)만 적고, 다섯 스텟 값은 마우스를 올리면 보인다(2026-12-01)
         const all = gem.stat === 'all';
         card.title = all ? `${gem.name} · ${itemEffect(gem)}` : gem.name;
-        card.appendChild(itemIcon(gem.kind, gem.stat));
+        card.appendChild(itemIcon(gem));
         element('adv-gem-stat', card).textContent = all ? `모든 스텟 +${formatNumber(gem.value)}` : itemEffect(gem);
         element('adv-gem-own', card).textContent = owned ? `가짐 ${owned}` : gem.name.replace('의 보석', '');
+        // 휴대폰 좁은 칸에서는 쉼표 뒤에서 줄을 바꾼다(폭 0 공백)
+        element('adv-gem-price adv-gold', card).textContent = goldText(BigInt(gem.price)).replaceAll(',', ',​');
         if (!locked) button('', card, '사기', () => void this.buy(gem), !atGate);
       }
     }
@@ -673,7 +673,7 @@ export class AdventureWindow {
       const slot = element(`adv-gear-slot${item ? '' : ' empty'}`, gear);
       if (item) {
         slot.title = `${item.name} ${item.tier}단계 · ${itemEffect(item)}`;
-        slot.appendChild(itemIcon(item.kind, item.stat));
+        slot.appendChild(itemIcon(item));
       }
     }
     element('adv-section', this.body).textContent = '가진 장신구';
@@ -881,7 +881,7 @@ export function weaponSlot(parent: HTMLElement, w: AdvWeapon, opts: { isNew?: bo
 
 function itemCard(parent: HTMLElement, item: AdvItem, name: string, cls: string, fillFoot: (foot: HTMLElement) => void) {
   const card = element(`adv-item${cls ? ` ${cls}` : ''}`, parent);
-  element('adv-item-icon', card).appendChild(itemIcon(item.kind, item.stat));
+  element('adv-item-icon', card).appendChild(itemIcon(item));
   element('adv-item-name', card).textContent = name;
   element('adv-item-effect', card).textContent = itemEffect(item);
   fillFoot(element('adv-item-foot', card));
@@ -954,7 +954,7 @@ export function showAdventureResult(root: HTMLElement, result: AdvResult, advent
     const list = element('adv-end-items', v);
     for (const item of gotItems) {
       const cell = element('adv-end-item', list);
-      cell.appendChild(itemIcon(item.kind, item.stat));
+      cell.appendChild(itemIcon(item));
       element('', cell, 'span').textContent = `${item.name} ${item.tier}단계`;
     }
   });

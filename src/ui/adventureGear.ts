@@ -125,7 +125,7 @@ function trinketStrip(parent: HTMLElement, adv: Adventure, view: AdvView, ui: Ge
       });
     }
     if (!t) continue;
-    cell.appendChild(itemIcon(t.kind, t.stat));
+    cell.appendChild(itemIcon(t));
     cell.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'mouse' && !box.dataset.pick) show(cell, t);
     });
@@ -182,7 +182,7 @@ function trinketPicker(box: HTMLElement, cell: HTMLElement, adv: Adventure, view
   };
   const row = (t: AdvItem, label: string, item: number | null, off: boolean) => {
     const el = element(`adv-pick-row${off ? ' off' : ''}`, list);
-    el.appendChild(itemIcon(t.kind, t.stat));
+    el.appendChild(itemIcon(t));
     const text = element('adv-pick-text', el);
     element('adv-pick-name', text).textContent = `${t.name} ${t.tier}단계`;
     element('adv-pick-stat', text).textContent = trinketStat(t);
