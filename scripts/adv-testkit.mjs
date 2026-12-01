@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const CONTAINER = 'supabase_db_iso-sandbox';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -14,7 +14,7 @@ const BACKUP = path.join(KIT, '.backup');
 
 // 운영 값(2026-11-30 Original, docs/agent/status.md '사용자가 실제 DB에서 직접 바꾼 값')과 흡혈 4단계.
 // 저장소 마이그레이션에는 없는 값이라 로컬 DB에는 예전 숫자가 들어 있다.
-const PROD = {
+export const PROD = {
   zones: {
     adv_1: [1, 5.76], adv_6: [6.38, 10.19], adv_7: [12.4875, 18.208125], adv_8: [13.753125, 22.055625],
     adv_9: [15.406875, 26.02125], adv_10: [18.444375, 27.658125], adv_11: [20.9925, 32.63625],
@@ -28,12 +28,24 @@ const PROD = {
 };
 
 // ---------- DB ----------
+/** 멈출 까닭. 명령줄은 '멈춤:'과 함께 찍고 끝내고, 개발 서버 조작판(scripts/adv-testkit/devpanel.mjs)은 그 글을 화면에 보인다. */
+export class KitError extends Error {}
 function die(msg) {
-  console.error(`멈춤: ${msg}`);
-  process.exit(1);
+  throw new KitError(msg);
+}
+/** 출력 줄. 명령줄은 console.log, 조작판은 모아서 돌려준다. */
+let out = (...a) => console.log(...a);
+export function withOutput(sink, fn) {
+  const prev = out;
+  out = sink;
+  try {
+    return fn();
+  } finally {
+    out = prev;
+  }
 }
 
-function checkLocal() {
+export function checkLocal() {
   const r = spawnSync('docker', ['inspect', CONTAINER, '--format', '{{json .Config.Labels}}|{{.State.Running}}|{{json .HostConfig.PortBindings}}'], { encoding: 'utf8' });
   if (r.status !== 0) die(`로컬 DB 컨테이너 ${CONTAINER}가 없습니다. 먼저 npx supabase start`);
   const [labels, running, ports] = r.stdout.trim().split('|');
@@ -43,26 +55,40 @@ function checkLocal() {
   if (!ports.includes('"54322"')) die('컨테이너 포트가 로컬 개발 포트(54322)가 아닙니다.');
 }
 
-function psql(sql) {
+export function psql(sql) {
   const r = spawnSync('docker', ['exec', '-i', CONTAINER, 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-tA', '-v', 'ON_ERROR_STOP=1'], {
     input: sql, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
   });
   if (r.status !== 0) die(`SQL 오류\n${r.stderr.trim()}`);
   return r.stdout.trim();
 }
-const json = (sql) => JSON.parse(psql(`select coalesce((${sql})::text, 'null');`) || 'null');
-const rows = (sql) => json(`select coalesce(json_agg(t), '[]') from (${sql}) as t`);
+export const json = (sql) => JSON.parse(psql(`select coalesce((${sql})::text, 'null');`) || 'null');
+export const rows = (sql) => json(`select coalesce(json_agg(t), '[]') from (${sql}) as t`);
 // 되돌리기 기록용: DB가 낸 JSON 글자 그대로(숫자 자릿수·큰 수를 JS 숫자로 바꾸지 않음)
 const rawRows = (sql) => psql(`select coalesce(json_agg(t), '[]')::text from (${sql}) as t;`);
-const lit = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
-const num = (v) => {
+export const lit = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
+export const num = (v) => {
   const n = Number(v);
   if (!Number.isFinite(n)) die(`숫자가 아닙니다: ${v}`);
   return String(n);
 };
 
+/** 장신구 칸 수 범위(DB 제약 adventure_players_slots_check에서 읽음. 가지마다 2~8, 2~6처럼 다르다) */
+export const SLOT_CHECK_SQL = `select pg_get_constraintdef(oid) from pg_constraint where conname = 'adventure_players_slots_check'`;
+export function parseSlotRange(def) {
+  const m = String(def ?? '').match(/slots >= (\d+)\).*slots <= (\d+)\)/);
+  return m ? [Number(m[1]), Number(m[2])] : [2, 8];
+}
+export const slotRange = () => parseSlotRange(psql(`${SLOT_CHECK_SQL};`));
+
 // ---------- 계정 ----------
-function findPlayer(nick) {
+/** 닉네임 또는 { id }로 계정을 찾는다(조작판은 로그인한 계정의 id로 찾음). */
+export function findPlayer(nick) {
+  if (nick && typeof nick === 'object') {
+    const r = rows(`select p.id, p.nickname, u.email from public.profiles as p left join auth.users as u on u.id = p.id where p.id::text = ${lit(nick.id)}`);
+    if (r.length !== 1) die('로그인한 계정이 로컬 DB에 없습니다.');
+    return r[0];
+  }
   if (!nick) die('닉네임을 적어 주세요.');
   const r = rows(`select p.id, p.nickname, u.email from public.profiles as p left join auth.users as u on u.id = p.id where p.nickname = ${lit(nick)}`);
   if (r.length === 0) die(`닉네임 '${nick}' 계정이 로컬 DB에 없습니다. 로컬 게임에서 먼저 가입하세요.`);
@@ -71,7 +97,7 @@ function findPlayer(nick) {
 }
 
 // ---------- 설정 읽기 ----------
-function loadConfig(name) {
+export function loadConfig(name) {
   let file = name;
   if (!fs.existsSync(file)) file = path.join(KIT, name.endsWith('.json') ? name : `${name}.json`);
   if (!fs.existsSync(file)) die(`설정 '${name}'이 없습니다. list로 이름을 보세요.`);
@@ -169,9 +195,9 @@ function resolveItems(cfg, items, slots) {
 }
 
 // ---------- 되돌리기 기록 ----------
-const backupFile = (id) => path.join(BACKUP, `${id}.json`);
+export const backupFile = (id) => path.join(BACKUP, `${id}.json`);
 
-function snapshot(id) {
+export function snapshot(id) {
   const P = lit(id);
   return {
     at: new Date().toISOString(),
@@ -208,15 +234,15 @@ update public.profiles as p set map = 'plains' where p.id = ${P} and p.map like 
 }
 
 // ---------- 명령 ----------
-function cmdList() {
-  console.log('미리 만든 설정(scripts/adv-testkit/*.json):');
+export function cmdList() {
+  out('미리 만든 설정(scripts/adv-testkit/*.json):');
   for (const f of fs.readdirSync(KIT).filter((f) => f.endsWith('.json')).sort()) {
     const c = JSON.parse(fs.readFileSync(path.join(KIT, f), 'utf8'));
-    console.log(`  ${f.replace(/\.json$/, '').padEnd(10)} ${c.name ?? ''}${c.note ? ` - ${c.note}` : ''}`);
+    out(`  ${f.replace(/\.json$/, '').padEnd(10)} ${c.name ?? ''}${c.note ? ` - ${c.note}` : ''}`);
   }
 }
 
-function cmdApply(nick, name) {
+export function cmdApply(nick, name, show = true) {
   const who = findPlayer(nick);
   const { file, cfg } = loadConfig(name ?? die('설정 이름을 적어 주세요.'));
   const weapons = rows(`select w.id, w.star, w.stat, w.zone, w.boss, w.equip_pct, w.equip_fx, z.sort, z.boss_level
@@ -226,8 +252,13 @@ function cmdApply(nick, name) {
   const items = rows(`select id, kind, stack from public.adventure_items`);
   const adv = cfg.adventure ?? {};
   const cur = rows(`select slots, in_run, bp from public.adventure_players where player = ${lit(who.id)}`)[0];
-  const slots = Number(adv.slots ?? cur?.slots ?? 2);
-  if (!(slots >= 2 && slots <= 8)) die('slots는 2~8입니다.');
+  const [lo, hi] = slotRange();
+  let slots = Number(adv.slots ?? cur?.slots ?? lo);
+  if (slots > hi) {
+    out(`  칸 ${slots}: 이 DB는 칸이 ${lo}~${hi}라 ${hi}로 넣음.`);
+    slots = hi;
+  }
+  if (!(slots >= lo && slots <= hi)) die(`slots는 ${lo}~${hi}입니다.`);
 
   const coll = resolveWeapons(cfg.weapons, weapons);
   let main = cfg.equip ?? 'auto';
@@ -242,9 +273,9 @@ function cmdApply(nick, name) {
   const bf = backupFile(who.id);
   if (!fs.existsSync(bf)) {
     fs.writeFileSync(bf, JSON.stringify({ nickname: who.nickname, ...snapshot(who.id) }, null, 1));
-    console.log(`넣기 전 상태를 기록함: ${path.relative(process.cwd(), bf)}`);
+    out(`넣기 전 상태를 기록함: ${path.relative(process.cwd(), bf)}`);
   } else {
-    console.log(`처음 넣기 전 기록이 이미 있어 그대로 둠(restore는 그 상태로 돌아감): ${path.relative(process.cwd(), bf)}`);
+    out(`처음 넣기 전 기록이 이미 있어 그대로 둠(restore는 그 상태로 돌아감): ${path.relative(process.cwd(), bf)}`);
   }
 
   const P = lit(who.id);
@@ -267,35 +298,35 @@ ${owned.length ? `insert into public.adventure_owned (player, item, paid, slot) 
 update public.adventure_players set slots = ${slots}, main_weapon = ${lit(main)}${adv.bp !== undefined && cur?.in_run ? `, bp = ${num(adv.bp)}` : ''} where player = ${P};
 commit;`;
   psql(sql);
-  console.log(`'${who.nickname}'에 '${path.basename(file)}'를 넣음.`);
-  if (adv.bp !== undefined && !cur?.in_run) console.log('  BP: 판 밖이라 넣지 않음(판을 시작하면 20). 판 중에 bp 명령으로 바꾸세요.');
-  console.log('  게임 화면은 새로 고침(F5)해야 바뀐 값이 보입니다.\n');
-  cmdShow(nick);
+  out(`'${who.nickname}'에 '${path.basename(file)}'를 넣음.`);
+  if (adv.bp !== undefined && !cur?.in_run) out('  BP: 판 밖이라 넣지 않음(판을 시작하면 20). 판 중에 bp 명령으로 바꾸세요.');
+  out('  게임 화면은 새로 고침(F5)해야 바뀐 값이 보입니다.\n');
+  if (show) cmdShow(nick);
 }
 
-function cmdRestore(nick) {
+export function cmdRestore(nick, show = true) {
   const who = findPlayer(nick);
   const bf = backupFile(who.id);
   if (!fs.existsSync(bf)) die(`'${who.nickname}'의 넣기 전 기록이 없습니다.`);
   const s = JSON.parse(fs.readFileSync(bf, 'utf8'));
   psql(`begin;\n${restoreSql(who.id, s)}\ncommit;`);
   fs.unlinkSync(bf);
-  console.log(`'${who.nickname}'를 처음 넣기 전(${s.at}) 상태로 되돌림. 기록 파일은 지움. 게임 화면은 새로 고침하세요.\n`);
-  cmdShow(nick);
+  out(`'${who.nickname}'를 처음 넣기 전(${s.at}) 상태로 되돌림. 기록 파일은 지움. 게임 화면은 새로 고침하세요.\n`);
+  if (show) cmdShow(nick);
 }
 
-function cmdBp(nick, n) {
+export function cmdBp(nick, n) {
   const who = findPlayer(nick);
   const cur = rows(`select in_run from public.adventure_players where player = ${lit(who.id)}`)[0];
   if (!cur?.in_run) die('판 중이 아닙니다. 판을 시작한 뒤에 쓰세요.');
   psql(`update public.adventure_players set bp = ${num(n)} where player = ${lit(who.id)};`);
-  console.log(`'${who.nickname}' BP = ${n}. 게임 화면은 다음 전투나 새로 고침 뒤에 바뀝니다.`);
+  out(`'${who.nickname}' BP = ${n}. 게임 화면은 다음 전투나 새로 고침 뒤에 바뀝니다.`);
 }
 
 const fmt = (v) => Math.floor(Number(v)).toLocaleString('en-US');
 const pct = (v) => `${+(Number(v) * 100).toFixed(2)}%`;
 
-function cmdShow(nick) {
+export function cmdShow(nick) {
   const who = findPlayer(nick);
   const P = lit(who.id);
   psql(`select public.adventure_prepare(${P});`);
@@ -309,21 +340,21 @@ function cmdShow(nick) {
   const bosses = rows(`select z.sort from public.adventure_bosses as b join public.adventure_zones as z on z.id = b.zone where b.player = ${P} order by z.sort`).map((r) => r.sort);
   const owned = rows(`select o.item, o.slot from public.adventure_owned as o where o.player = ${P} order by o.slot nulls last, o.item`);
 
-  console.log(`계정 ${who.nickname} (${who.email ?? '-'})`);
-  console.log(`마을  Lv ${fmt(p.level)}  STR ${fmt(p.str)}  DEF ${fmt(p.def)}  AGI ${fmt(p.agi)}  LUK ${fmt(p.luk)}  최대 HP ${fmt(p.max_hp)}  골드 ${fmt(p.gold)}`);
-  console.log(`모험  베이스 레벨 ${pw.base} (× ${pw.mul})  칸 ${a.slots}  ${a.in_run ? `판 중(${a.run_map}, Lv ${fmt(a.run_level)}, BP ${a.bp})` : '판 밖'}`);
-  if (a.in_run) console.log(`      판 포인트 HP ${fmt(a.run_hp)} ATK ${fmt(a.run_atk)} DEF ${fmt(a.run_def)} AGI ${fmt(a.run_agi)} LUC ${fmt(a.run_luc)}`);
-  console.log(`처음 잡은 보스  ${bosses.length ? bosses.join(',') : '없음'}`);
-  console.log(`컬렉션(지역: 가진 종류/전체, 가진 수)  ${coll.length ? coll.map((c) => `${c.sort}: ${c.kinds}/${c.total} ×${c.lo === c.hi ? c.lo : `${c.lo}~${c.hi}`}`).join('  ') : '없음'}`);
-  console.log(`장착 무기  ${a.main_weapon ?? '없음'}${pw.equip ? ` (${pw.equip.stat} +${pct(pw.equip.pct)}, 고정 +${fmt(pw.equip.flat)}${pw.equip.fx ? `, ${pw.equip.fx} ${pw.equip.value}` : ''})` : ''}`);
-  console.log(`장신구·보석  ${owned.length ? owned.map((o) => `${o.item}${o.slot ? `@${o.slot}` : '(가방)'}`).join(' ') : '없음'}`);
-  console.log('전투력(adventure_power, 지금 판 포인트 포함)');
-  console.log(`  HP ${fmt(pw.hp)}  ATK ${fmt(pw.atk)}  DEF ${fmt(pw.def)}  AGI ${fmt(pw.agi)}  LUC ${fmt(pw.luc)}`);
+  out(`계정 ${who.nickname} (${who.email ?? '-'})`);
+  out(`마을  Lv ${fmt(p.level)}  STR ${fmt(p.str)}  DEF ${fmt(p.def)}  AGI ${fmt(p.agi)}  LUK ${fmt(p.luk)}  최대 HP ${fmt(p.max_hp)}  골드 ${fmt(p.gold)}`);
+  out(`모험  베이스 레벨 ${pw.base} (× ${pw.mul})  칸 ${a.slots}  ${a.in_run ? `판 중(${a.run_map}, Lv ${fmt(a.run_level)}, BP ${a.bp})` : '판 밖'}`);
+  if (a.in_run) out(`      판 포인트 HP ${fmt(a.run_hp)} ATK ${fmt(a.run_atk)} DEF ${fmt(a.run_def)} AGI ${fmt(a.run_agi)} LUC ${fmt(a.run_luc)}`);
+  out(`처음 잡은 보스  ${bosses.length ? bosses.join(',') : '없음'}`);
+  out(`컬렉션(지역: 가진 종류/전체, 가진 수)  ${coll.length ? coll.map((c) => `${c.sort}: ${c.kinds}/${c.total} ×${c.lo === c.hi ? c.lo : `${c.lo}~${c.hi}`}`).join('  ') : '없음'}`);
+  out(`장착 무기  ${a.main_weapon ?? '없음'}${pw.equip ? ` (${pw.equip.stat} +${pct(pw.equip.pct)}, 고정 +${fmt(pw.equip.flat)}${pw.equip.fx ? `, ${pw.equip.fx} ${pw.equip.value}` : ''})` : ''}`);
+  out(`장신구·보석  ${owned.length ? owned.map((o) => `${o.item}${o.slot ? `@${o.slot}` : '(가방)'}`).join(' ') : '없음'}`);
+  out('전투력(adventure_power, 지금 판 포인트 포함)');
+  out(`  HP ${fmt(pw.hp)}  ATK ${fmt(pw.atk)}  DEF ${fmt(pw.def)}  AGI ${fmt(pw.agi)}  LUC ${fmt(pw.luc)}`);
   const fx = pw.fx;
-  console.log(`  크리 배수 ×${fx.critMul}  콤보 +${pct(fx.comboAdd)} 상한 ${pct(fx.comboMax)}  흡혈 ${pct(fx.leech)}  막기 ${pct(fx.guard)}  사냥 ${pct(fx.hunt)}  선제 ${pct(fx.first)}  경험치 +${pct(fx.exp)}  금화 +${pct(fx.gold)}  드랍 +${pct(fx.drop)}  버팀 ${JSON.stringify(fx.endure)}`);
+  out(`  크리 배수 ×${fx.critMul}  콤보 +${pct(fx.comboAdd)} 상한 ${pct(fx.comboMax)}  흡혈 ${pct(fx.leech)}  막기 ${pct(fx.guard)}  사냥 ${pct(fx.hunt)}  선제 ${pct(fx.first)}  경험치 +${pct(fx.exp)}  금화 +${pct(fx.gold)}  드랍 +${pct(fx.drop)}  버팀 ${JSON.stringify(fx.endure)}`);
 }
 
-function cmdProdValues() {
+export function cmdProdValues() {
   const bf = path.join(BACKUP, 'values-local.json');
   const zones = rows(`select id, strength, boss_strength from public.adventure_zones where id in (${Object.keys(PROD.zones).map(lit).join(',')}) order by sort`);
   const minis = rows(`select zone, idx, strength from public.adventure_minis where zone in (${Object.keys(PROD.minis).map(lit).join(',')}) order by zone, idx`);
@@ -339,12 +370,12 @@ function cmdProdValues() {
     }, null, 1));
   }
   const sql = ['begin;'];
-  console.log('로컬 DB 값을 운영 값으로 바꿈(바뀌는 줄만):');
+  out('로컬 DB 값을 운영 값으로 바꿈(바뀌는 줄만):');
   let n = 0;
   for (const z of zones) {
     const [s, b] = PROD.zones[z.id];
     if (Number(z.strength) !== s || Number(z.boss_strength) !== b) {
-      console.log(`  지역 ${z.id.padEnd(6)} 세기 ${z.strength} → ${s}, 보스 세기 ${z.boss_strength} → ${b}`);
+      out(`  지역 ${z.id.padEnd(6)} 세기 ${z.strength} → ${s}, 보스 세기 ${z.boss_strength} → ${b}`);
       n++;
     }
     sql.push(`update public.adventure_zones set strength = ${s}, boss_strength = ${b} where id = ${lit(z.id)};`);
@@ -353,7 +384,7 @@ function cmdProdValues() {
     const v = PROD.minis[m.zone][m.idx - 1];
     if (v === undefined) continue;
     if (Number(m.strength) !== v) {
-      console.log(`  중간 보스 ${m.zone}#${m.idx} 세기 ${m.strength} → ${v}`);
+      out(`  중간 보스 ${m.zone}#${m.idx} 세기 ${m.strength} → ${v}`);
       n++;
     }
     sql.push(`update public.adventure_minis set strength = ${v} where zone = ${lit(m.zone)} and idx = ${m.idx};`);
@@ -361,17 +392,17 @@ function cmdProdValues() {
   for (const i of items) {
     const v = PROD.items[i.id];
     if (Number(i.value) !== v) {
-      console.log(`  장신구 ${i.id} 값 ${i.value} → ${v}`);
+      out(`  장신구 ${i.id} 값 ${i.value} → ${v}`);
       n++;
     }
     sql.push(`update public.adventure_items set value = ${v} where id = ${lit(i.id)};`);
   }
   sql.push('commit;');
   psql(sql.join('\n'));
-  console.log(n ? `${n}줄 바꿈. 처음 값은 ${path.relative(process.cwd(), bf)}에 있고 local-values로 되돌립니다.` : '이미 운영 값입니다.');
+  out(n ? `${n}줄 바꿈. 처음 값은 ${path.relative(process.cwd(), bf)}에 있고 local-values로 되돌립니다.` : '이미 운영 값입니다.');
 }
 
-function cmdLocalValues() {
+export function cmdLocalValues() {
   const bf = path.join(BACKUP, 'values-local.json');
   if (!fs.existsSync(bf)) die('prod-values 전 기록이 없습니다.');
   const s = JSON.parse(fs.readFileSync(bf, 'utf8'));
@@ -381,7 +412,7 @@ update public.adventure_minis as m set strength = r.strength from ${rs(s.minis, 
 update public.adventure_items as i set value = r.value from ${rs(s.items, 'adventure_items')} as r where i.id = r.id;
 commit;`);
   fs.unlinkSync(bf);
-  console.log(`지역·중간 보스 세기와 흡혈 4단계를 prod-values 전(${s.at}) 값으로 되돌림.`);
+  out(`지역·중간 보스 세기와 흡혈 4단계를 prod-values 전(${s.at}) 값으로 되돌림.`);
 }
 
 const HELP = `로컬 전용 모험 시험 도구 (로컬 DB ${CONTAINER}에만 씀)
@@ -394,20 +425,33 @@ const HELP = `로컬 전용 모험 시험 도구 (로컬 DB ${CONTAINER}에만 �
   npm run adv:test -- local-values              prod-values 전 값으로 되돌리기
 --show, --restore처럼 앞에 --를 붙여도 됩니다.`;
 
-const [cmdRaw, ...args] = process.argv.slice(2);
-const cmd = (cmdRaw ?? 'help').replace(/^--/, '');
-if (cmd === 'help' || cmd === 'h') {
-  console.log(HELP);
-  process.exit(0);
+function main() {
+  const [cmdRaw, ...args] = process.argv.slice(2);
+  const cmd = (cmdRaw ?? 'help').replace(/^--/, '');
+  if (cmd === 'help' || cmd === 'h') {
+    console.log(HELP);
+    return;
+  }
+  checkLocal();
+  switch (cmd) {
+    case 'list': cmdList(); break;
+    case 'show': cmdShow(args[0]); break;
+    case 'apply': cmdApply(args[0], args[1]); break;
+    case 'restore': cmdRestore(args[0]); break;
+    case 'bp': cmdBp(args[0], args[1]); break;
+    case 'prod-values': cmdProdValues(); break;
+    case 'local-values': cmdLocalValues(); break;
+    default: console.log(HELP); process.exitCode = 1;
+  }
 }
-checkLocal();
-switch (cmd) {
-  case 'list': cmdList(); break;
-  case 'show': cmdShow(args[0]); break;
-  case 'apply': cmdApply(args[0], args[1]); break;
-  case 'restore': cmdRestore(args[0]); break;
-  case 'bp': cmdBp(args[0], args[1]); break;
-  case 'prod-values': cmdProdValues(); break;
-  case 'local-values': cmdLocalValues(); break;
-  default: console.log(HELP); process.exit(1);
+
+// 명령줄로 부를 때만 돈다(조작판은 함수만 가져다 씀)
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try {
+    main();
+  } catch (e) {
+    if (!(e instanceof KitError)) throw e;
+    console.error(`멈춤: ${e.message}`);
+    process.exit(1);
+  }
 }

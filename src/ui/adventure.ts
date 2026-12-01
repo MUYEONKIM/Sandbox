@@ -10,6 +10,7 @@ import { element } from './dom';
 import { Modal } from './modal';
 import { sound } from '../sound/engine';
 import type { SfxKey } from '../sound/catalog';
+import type { AdvDev } from './adventureDev';
 
 /**
  * 모험 창(2026-11-17, 기획 docs/balance/dungeon-rework.md 3장, 디자인 세션 시안 adventure-ui.md 4장).
@@ -434,6 +435,8 @@ export class AdventureWindow {
   private shownKey = '';
   /** 다시 쓴 횟수(성능 확인용) */
   renders = 0;
+  /** 시험 조작판(로컬 개발 서버에서만, adventureDev.ts). 빌드에는 들어가지 않는다. */
+  private dev: AdvDev | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -454,6 +457,11 @@ export class AdventureWindow {
     adventure.onChange(() => {
       if (!this.root.hidden) this.render();
     });
+    if (import.meta.env.DEV)
+      void import('./adventureDev').then((m) => {
+        this.dev = m.createDev({ adventure, say: this.say, rerender: () => this.rerender(), mapId: () => actions.mapId() });
+        this.rerender();
+      });
   }
 
   get isOpen() {
@@ -474,6 +482,7 @@ export class AdventureWindow {
     this.shownKey = '';
     this.render();
     if (!adventureArt) void loadAdventureArt().then(() => this.rerender());
+    void this.dev?.load();
     const result = await this.adventure.refresh();
     if (typeof result === 'string') this.say(failText(result));
     else if (result) showAdventureResult(this.root.parentElement!, result, this.adventure);
@@ -507,7 +516,7 @@ export class AdventureWindow {
 
   /** 다시 그릴지 가르는 값(서버 값, 순위, 탭, 고른 무기, 그림, 맵, 무기 목록) */
   private renderKey() {
-    return `${this.adventure.version}|${this.rankingVersion}|${this.tab}|${this.chosenWeapon}|${adventureArt ? 1 : 0}|${this.actions.mapId()}|${this.adventure.weapons.length}`;
+    return `${this.adventure.version}|${this.rankingVersion}|${this.tab}|${this.chosenWeapon}|${adventureArt ? 1 : 0}|${this.actions.mapId()}|${this.adventure.weapons.length}|${this.dev?.version ?? ''}`;
   }
 
   private say = (text: string) => {
@@ -589,6 +598,7 @@ export class AdventureWindow {
 
   private renderStats(view: AdvView) {
     statRows(this.body, this.adventure, view, false, this.say);
+    this.dev?.stats(this.body, view);
     const b = view.power.bonus;
     const t = view.power.townBonus;
     const town = t ? ` + 마을 HP +${pct(t.hp)} · ATK +${pct(t.atk)} · DEF +${pct(t.def)} · AGI +${pct(t.agi)} · LUC +${pct(t.luc)}` : '';
@@ -676,6 +686,7 @@ export class AdventureWindow {
         slot.appendChild(itemIcon(item));
       }
     }
+    this.dev?.gear(this.body, view);
     element('adv-section', this.body).textContent = '가진 장신구';
     const items = element('adv-items', this.body);
     for (const o of view.owned) {
@@ -698,6 +709,7 @@ export class AdventureWindow {
         const free = BigInt(o.paid) === 0n;
         button('adv-btn', foot, free ? '버리기' : `팔기 ${goldText(BigInt(o.paid) / 2n)}`,
           () => void adventureCall(this.adventure, () => adventureSell(o.id), this.say, free ? '버렸습니다.' : '팔았습니다.'), !atGate);
+        this.dev?.dropButton(foot, o.id);
       });
     }
   }
@@ -713,8 +725,10 @@ export class AdventureWindow {
       element('adv-note', this.body).textContent = '무기 목록을 불러오는 중입니다.';
       return;
     }
+    const dev = this.dev;
     const wrap = element('adv-coll-wrap', this.body);
     const foot = element('adv-coll-foot', this.body);
+    dev?.collectionTop(this.body);
     const tip = floatTip(wrap, adv);
     // 창에 보이는 칸의 아래 절반이면 카드를 칸 위에 띄운다(아래 고정 칸에 가리지 않게)
     const above = (cell: HTMLElement) => cell.getBoundingClientRect().top - this.root.getBoundingClientRect().top > this.root.clientHeight / 2;
@@ -723,6 +737,13 @@ export class AdventureWindow {
     const showFoot = () => {
       foot.replaceChildren();
       const show = adv.weapon(this.chosenWeapon ?? view.mainWeapon);
+      // 시험 조작판이 있으면 없는 무기도 고를 수 있다: 카드(가진 수 1로 셈)와 얻기·빼기 줄
+      if (dev && show && !adv.copies(show.id)) {
+        foot.hidden = false;
+        weaponCard(foot, adv, show, 'view', undefined, 1);
+        dev.weaponFoot(foot, show);
+        return;
+      }
       foot.hidden = !show || !adv.copies(show.id);
       if (!show || foot.hidden) return;
       const on = show.id === view.mainWeapon;
@@ -733,22 +754,25 @@ export class AdventureWindow {
           this.rerender();
         });
       });
+      dev?.weaponFoot(foot, show);
     };
     for (const zone of view.zones) {
       const list = adv.weapons
         .filter((w) => w.zone === zone.id)
         .sort((a, b) => Number(a.boss) - Number(b.boss) || a.star - b.star || Number(a.art) - Number(b.art));
       const have = list.filter((w) => adv.copies(w.id) > 0).length;
-      element('adv-section', wrap).textContent = `${zone.open ? zone.name : '???'} 무기 ${have} / ${list.length}`;
+      const head = element('adv-section', wrap);
+      head.textContent = `${zone.open || dev ? zone.name : '???'} 무기 ${have} / ${list.length}`;
+      dev?.zoneHead(head, zone.id);
       const grid = element('adv-collection', wrap);
       for (const w of list) {
         const copies = adv.copies(w.id);
         const slot = weaponSlot(grid, w, { unknown: copies === 0, plus: copies > 1 ? copies - 1 : 0, chosen: w.id === this.chosenWeapon, equipped: w.id === view.mainWeapon });
         if (w.id === this.chosenWeapon) chosenCell = slot;
-        if (!copies) continue;
+        if (!copies && !dev) continue;
         slot.style.cursor = 'pointer';
         slot.addEventListener('pointerenter', (e) => {
-          if (e.pointerType === 'mouse' && w.id !== this.chosenWeapon) tip.show(w, slot, above(slot));
+          if (e.pointerType === 'mouse' && copies && w.id !== this.chosenWeapon) tip.show(w, slot, above(slot));
         });
         slot.addEventListener('pointerleave', (e) => {
           if (e.pointerType === 'mouse') tip.hide();
