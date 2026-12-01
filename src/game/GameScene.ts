@@ -5481,7 +5481,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       feet.push(avatar.anchor);
     }
     this.torchLight.update(spots, this.glows.glow, time);
-    this.daylight.setHoles(view, mine, feet, time);
+    this.daylight.setHoles(view, mine, feet, time, this.glows.holes, this.glows.holesVersion);
   }
 
   /**
