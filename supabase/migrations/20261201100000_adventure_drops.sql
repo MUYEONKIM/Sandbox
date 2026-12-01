@@ -1,6 +1,8 @@
 -- 모험 드랍·장신구 얻는 법 바꾸기(2026-12-01, PM 전달 사용자 답: 1 "8 -> 5 , 15 ->10, 무기만", 2 "보석 5·6 + 장신구 4 (추천)", 3 "산 값 돌려주고 거둠", 4 "3%").
 -- 까닭: 무기가 빨리 모이고, 높은 단계 보석·장신구를 마을 골드로 바로 살 수 있어 보스를 잡는 보람이 적었다. 계산은 기획 세션 노트 trinkets-plan-1201.md 6·7절
 --   (판당 무기 약 −35%, 판 안 도달 −0.0~−0.06, 4단계 장신구 하나 3%면 약 33판).
+--   장신구 값 조정(2026-12-01 후반 밸런스 시험 뒤, 사용자 "A안으로 낮춤 (추천)", "15%로 올림 (추천)"): 새 셋 4단계를 다 끼면 예전보다 도달 지역 +0.5~+0.9라
+--   A안 값으로 낮춤(+0.1~+0.5). 흡혈 3단계 15%면 4단계 없이 3단계만 가진 계정의 손해가 −0.3~−0.8에서 −0.25~−0.5로 줄어든다.
 -- 하는 일:
 --   1. 설정 표: drop_normal 0.08 → 0.05, drop_boss 0.15 → 0.10(무기 드랍만).
 --   2. adventure_items: 칸 shop(상점에 나오는지, 기본 true). stat에 'all'(균형의 보석, 다섯 스텟에 같은 포인트).
@@ -17,6 +19,9 @@
 --   6. adventure_start(20261117000000_adventure.sql)·adventure_settle(20261128400000_pets.sql, 펫 줄 그대로): run_items를 비우고, 판 결과에 'items'.
 --   7. adventure_power(20261201000000_adventure_trinkets.sql): 보석 합에 stat 'all'을 다섯 스텟 모두 더한다.
 --   8. adventure_buy(20261117000000_adventure.sql): shop false면 'unknown item'. adventure_view(20261128300000_adventure_presets.sql): shop 목록에 'shop', 판 값에 'items'.
+--   9. 장신구 값: 선제 반지 first_3 1.0 → 0.5, first_4 1.5 → 0.75 / 단단한 팔찌 ward_3 0.08 → 0.05, ward_4 0.12 → 0.08 /
+--      사냥꾼 부적 hunt_3 0.12 → 0.08, hunt_4 0.20 → 0.12 / 흡혈 목걸이 leech_3 0.10 → 0.15(운영 0.10은 2026-11-28 직접 실행한 SQL 값, 마이그레이션 기록과 로컬은 0.01).
+--      값을 넣는 식이라 다시 실행해도 같다. leech_4(운영 0.20)는 그대로.
 --
 -- ⚠ 되돌리기 어려운 것(운영):
 --   ① 산 4단계 장신구·5·6단계 보석이 모두 사라지고 그 산 값 전부가 마을 골드로 들어간다. 되돌리려면 adventure_refund_1201로 줄을 다시 넣고 골드를 빼야 하는데,
@@ -45,6 +50,8 @@
 --     (select count(*) from public.adventure_items where kind = 'gem' and stat = 'all' and stack and (tier, value, price, opens, shop) in (values
 --       (1, 400, 20000, 0, true), (2, 1200, 100000, 0, true), (3, 5000, 500000, 1, true), (4, 24000, 2000000, 2, true),
 --       (5, 240000, 10000000, 4, false), (6, 2400000, 50000000, 6, false))) = 6 as gem_all_ok,
+--     (select count(*) from public.adventure_items where (id, value) in (values
+--       ('first_3', 0.5), ('first_4', 0.75), ('ward_3', 0.05), ('ward_4', 0.08), ('hunt_3', 0.08), ('hunt_4', 0.12), ('leech_3', 0.15))) = 7 as trinket_values_ok,
 --     (select count(*) from public.adventure_items where not shop) = 20
 --       and (select count(*) from public.adventure_items where not shop and ((kind = 'gem' and tier >= 5) or (kind <> 'gem' and tier = 4))) = 20 as shop_off_ok,
 --     not exists (select 1 from public.adventure_owned as o join public.adventure_items as i on i.id = o.item where not i.shop and o.paid > 0) as reclaimed,
@@ -80,7 +87,7 @@
 --           and (has_column_privilege('anon', c.oid, a.attnum, 'INSERT,UPDATE') or has_column_privilege('authenticated', c.oid, a.attnum, 'INSERT,UPDATE'))))) as no_open_writes,
 --     (select string_agg(distinct tablename || ':' || cmd, ',' order by tablename || ':' || cmd) from pg_policies
 --       where schemaname = 'public' and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')) = 'blocks:DELETE,blocks:INSERT,profiles:UPDATE' as same_write_policies;
---   칸 뜻: tuning_ok 무기 드랍 두 값, learn_ok·gem_all_ok 새 줄 값, shop_off_ok 상점에서 뺀 20줄, reclaimed 산 높은 단계가 남지 않음,
+--   칸 뜻: tuning_ok 무기 드랍 두 값, learn_ok·gem_all_ok 새 줄 값, trinket_values_ok 조정한 장신구 일곱 값, shop_off_ok 상점에서 뺀 20줄, reclaimed 산 높은 단계가 남지 않음,
 --     learn_moved 예전 learn_2가 모두 learn_3으로 옮겨짐(실행 뒤 1분 안에는 거둔 줄이 없으면 false가 날 수 있음), refund_rows 기록 표 줄 수 = 실행 전 세기,
 --     drops_ok 드랍 표 21줄, f_* 새 함수 본문, inner_private 안쪽 함수는 화면이 직접 못 부름, buy_auth_only 사기는 로그인한 사람만,
 --     new_tables_private 새 표 두 개에 화면 권한 없음, 뒤 다섯 칸은 권한 확인(docs/agent/workflow.md 3절, 20261128410000_profiles_grants.sql).
@@ -121,6 +128,12 @@ update public.adventure_items set value = 0.3, price = 100000 where id = 'learn_
 
 -- 상점에서 빼는 줄(보석 5·6단계, 4단계 장신구). 나머지는 상점에 둔다.
 update public.adventure_items set shop = not ((kind = 'gem' and tier >= 5) or (kind <> 'gem' and tier = 4));
+
+-- 장신구 값 조정(2026-12-01 후반 밸런스 시험 뒤, 머리말 9번). 값을 넣는 식이라 다시 실행해도 같다.
+update public.adventure_items as i set value = v.value
+  from (values ('first_3', 0.5), ('first_4', 0.75), ('ward_3', 0.05), ('ward_4', 0.08), ('hunt_3', 0.08), ('hunt_4', 0.12), ('leech_3', 0.15))
+    as v (id, value)
+  where i.id = v.id;
 
 -- ───────── 3. 거두고 돌려주기 ─────────
 create table if not exists public.adventure_refund_1201 (
