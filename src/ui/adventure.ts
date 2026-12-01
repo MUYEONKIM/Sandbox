@@ -623,7 +623,7 @@ export class AdventureWindow {
     button('adv-btn', slots, '칸 늘리기', () => void adventureCall(this.adventure, adventureBuySlot, this.say, '칸을 늘렸습니다.', 'buy'), price === null || lockedSlot || !atGate);
 
     const ownCount = (id: string) => view.owned.filter((o) => o.item === id).length;
-    // 상점에는 shop이 false가 아닌 것만(보석 5·6단계, 4단계 장신구는 보스 드랍 전용, 2026-12-01)
+    // 상점에는 shop이 false가 아닌 것만(보석 5·6단계, 4단계 장신구, 균형의 보석 1~6단계는 보스 드랍 전용, 2026-12-01)
     const sold = view.shop.filter((i) => i.shop !== false);
     element('adv-section', this.body).textContent = '보석 · 그 스텟 고정 수치 (여러 개 껴도 됨)';
     const gems = sold.filter((i) => i.kind === 'gem');

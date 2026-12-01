@@ -82,9 +82,10 @@ export const TOWN_EXP_PER_WIN = 5400;
 /** 판 금화 가운데 마을 골드로 가져가는 몫(0.5 → 1, 2026-11-19 사용자 "가져오는 재화는 100%로 같게하고, 금화를 현재보다 2배로 늘려라.") */
 export const TAKE_GOLD = 1;
 export const BASE_SLOTS = 2;
-export const MAX_SLOTS = 8;
-/** 3~8번째 장신구 칸 값(마을 골드) */
-export const SLOT_PRICES = [200000, 1000000, 5000000, 25000000, 125000000, 625000000];
+/** 최대 장신구 칸(8 → 6, 2026-12-01 사용자 "칸 값 돌려줌 (추천)", SQL 20261201200000_adventure_six_slots.sql) */
+export const MAX_SLOTS = 6;
+/** 3~6번째 장신구 칸 값(마을 골드) */
+export const SLOT_PRICES = [200000, 1000000, 5000000, 25000000];
 
 export const NO_FX: AdvFx = { comboAdd: 0, comboMax: COMBO_MAX, critMul: CRIT_MUL, leech: 0, endure: [], exp: 0, gold: 0, guard: 0, drop: 0, ward: 0, hunt: 0, first: 0 };
 
@@ -131,7 +132,7 @@ export const runGold = (L: number, luc: number, boss: boolean, pouch = 0) =>
 /** 베이스 레벨 = 마을 레벨 ÷ 1,000(버림), 모험 스텟 × (1 + 0.25 × 베이스 레벨) */
 export const baseLevel = (townLevel: number) => Math.floor(townLevel / 1000);
 export const baseMul = (townLevel: number) => 1 + baseLevel(townLevel) * 0.25;
-/** 처음 잡은 지역 보스 수로 열리는 장신구 칸 수(보스 하나에 칸 하나, 여섯째 보스에서 8칸) */
+/** 처음 잡은 지역 보스 수로 열리는 장신구 칸 수(보스 하나에 칸 하나, 넷째 보스에서 6칸) */
 /**
  * 판 레벨 L에서 다음 레벨까지 찬 몫(0~1): 레벨 L에 닿는 경험치는 50·L·(L − 1), 한 레벨은 100·L(levelFromExp, 서버 adventure_battle).
  * 큰 수라 BigInt로 센다. 전투 결과 칸 막대가 쓴다.
