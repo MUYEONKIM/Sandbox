@@ -54,10 +54,32 @@ export function battleBg(map: string): HTMLImageElement | null {
   return bgs.get(bgName(map)) ?? null;
 }
 
-/** 장신구 아이콘(adv-items.png, 32×32 칸): 보석은 스텟, 그 밖의 장신구는 종류로 고른다. */
+/**
+ * 장신구 아이콘(adv-items.png, 32×32 칸): 칸(열)은 보석이면 스텟, 그 밖의 장신구는 종류로 고른다.
+ * 줄 0은 예전 아이콘, 줄 n은 n단계 그림이다(2026-12-01 사용자가 준 단계별 그림, art-source/icons-1201/make_icons.py).
+ * 단계 그림이 없는 종류·단계는 줄 0을 쓴다.
+ */
 const ITEM_COL: Record<string, number> = { hp: 0, atk: 1, def: 2, agi: 3, luc: 4, learn: 5, pouch: 6, combo: 7, sharp: 8, leech: 9, endure: 10, ward: 11, hunt: 12, first: 13, all: 14 };
+const GEM_TIERS = [1, 2, 3, 4, 5, 6];
+const TRINKET_TIERS = [3, 4];
+const ITEM_TIERS: Record<string, number[]> = {
+  hp: GEM_TIERS, atk: GEM_TIERS, def: GEM_TIERS, agi: GEM_TIERS, luc: GEM_TIERS, all: GEM_TIERS,
+  learn: [1, 2, 3, 4], pouch: [2], endure: [4],
+  combo: TRINKET_TIERS, sharp: TRINKET_TIERS, leech: TRINKET_TIERS, ward: TRINKET_TIERS, hunt: TRINKET_TIERS, first: TRINKET_TIERS,
+};
 export const ITEM_ICON = 32;
-export const itemIconCol = (kind: string, stat: string | null) => ITEM_COL[kind === 'gem' ? (stat ?? 'hp') : kind] ?? 0;
+/** 아이콘을 고를 때 쓰는 것(상점 물건 AdvItem이 그대로 맞는다) */
+export interface ItemIconOf {
+  kind: string;
+  stat: string | null;
+  tier: number;
+}
+const itemKey = (item: ItemIconOf) => (item.kind === 'gem' ? (item.stat ?? 'hp') : item.kind);
+/** 시트의 칸 자리(열, 줄) */
+export function itemIconCell(item: ItemIconOf) {
+  const key = itemKey(item);
+  return { col: ITEM_COL[key] ?? 0, row: ITEM_TIERS[key]?.includes(item.tier) ? item.tier : 0 };
+}
 
 /** 대표 무기가 없을 때(컬렉션 전) 전투에서 드는 무기: 대장간 손 그림의 장검(에이전트가 정함) */
 export const DEFAULT_HELD = 'longsword';
@@ -97,7 +119,7 @@ export function loadAdventureArt() {
 }
 
 /** 장신구 아이콘 한 칸을 그린 32×32 캔버스(그림을 아직 못 읽었으면 빈 칸) */
-export function itemIcon(kind: string, stat: string | null) {
+export function itemIcon(item: ItemIconOf) {
   const c = document.createElement('canvas');
   c.width = ITEM_ICON;
   c.height = ITEM_ICON;
@@ -105,7 +127,8 @@ export function itemIcon(kind: string, stat: string | null) {
   if (art) {
     const g = c.getContext('2d')!;
     g.imageSmoothingEnabled = false;
-    g.drawImage(art.items, itemIconCol(kind, stat) * ITEM_ICON, 0, ITEM_ICON, ITEM_ICON, 0, 0, ITEM_ICON, ITEM_ICON);
+    const { col, row } = itemIconCell(item);
+    g.drawImage(art.items, col * ITEM_ICON, row * ITEM_ICON, ITEM_ICON, ITEM_ICON, 0, 0, ITEM_ICON, ITEM_ICON);
   }
   return c;
 }

@@ -5100,6 +5100,15 @@ canvas {
   font-size: 12px;
 }
 
+/* 보석 가격(카드마다, 2026-12-01): 좁은 칸에서 "100,000,000G"가 넘치지 않게 줄여 한 줄로 */
+.adv-gem-price {
+  max-width: 100%;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 #hud .adv-gem button {
   padding: 0 8px;
   font-size: 13px;
@@ -5110,6 +5119,7 @@ canvas {
   .adv-gems { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
   .adv-gem { font-size: 11px; min-width: 0; }
   .adv-gem-stat { font-size: 10px; }
+  .adv-gem-price { font-size: 10px; white-space: normal; }
 }
 
 /* 휴대폰: 상태 칸은 한 줄씩, 필드 스텟 창은 HUD 아래에 폭 가득 */

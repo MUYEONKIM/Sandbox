@@ -702,7 +702,7 @@ function fillResult(box: HTMLElement, battle: AdvBattle, ctx: BattleContext): Re
     if (!item) continue;
     dropRow ??= element('adv-res-drops', box);
     const cell = element('adv-res-drop', dropRow);
-    const icon = itemIcon(item.kind, item.stat);
+    const icon = itemIcon(item);
     icon.style.width = '40px';
     icon.style.height = '40px';
     cell.appendChild(icon);
