@@ -5,5 +5,11 @@ export default defineConfig({
   base: './',
   // public 그림 주소 뒤에 붙여 배포마다 새로 받게 하는 값(src/assetUrl.ts)
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // dev 서버 파일 감시에서 뺄 곳(vite 기본 .git·node_modules 등 뒤에 붙는다). 2026-12-02 본 저장소 5173 서버가 .claude/worktrees 아래
+    // 서브에이전트 worktree의 dist를 끝없이 다시 읽어 CPU 2.7코어를 쓰던 것을 PM이 찾음. art-source·dist도 게임 코드가 아니라 뺀다.
+    watch: { ignored: ['**/.claude/**', '**/art-source/**', '**/dist/**'] },
+  },
 });

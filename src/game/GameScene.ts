@@ -238,6 +238,7 @@ import {
 } from './campfire';
 import { TorchLight, type TorchSpot } from './torches';
 import type { Adventure } from './adventure';
+import { AdventureBackdrop } from './adventureBackdrop';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -771,6 +772,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private skyline!: Skyline;
   /** 캠프파이어 맵 밖 하늘·별·산·숲과 별똥별(2026-11-28, campfire.ts) */
   private campSky!: CampSky;
+  /** 모험 지역 맵 바깥 빈 곳의 지역 배경 그림(2026-12-03) */
+  private advBackdrop!: AdventureBackdrop;
   /** 지금 맵의 모닥불 불꽃(시작마을 2×2칸, 캠프파이어 맵 큰 불): 90ms마다 다음 장이고, 장작을 넣으면 1.6초 큰 불꽃 */
   private campFlame: { image: Phaser.GameObjects.Image; base: FlameArt; art: FlameArt; frame: number; at: { x: number; y: number } } | null = null;
   /** 캠프파이어 맵 큰 불 위로 늘 오르는 불티(불꽃과 같은 타이머로 넘김) */
@@ -869,6 +872,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.phaseArt = new PhaseArt(this, this.daylight.current);
     this.skyline = new Skyline(this, this.phaseArt, DEPTH_GROUND - 1);
     this.campSky = new CampSky(this, DEPTH_GROUND - 1);
+    // 모험 지역 배경 그림은 그보다도 뒤(맵 뒤 가장 아래)에 깐다.
+    this.advBackdrop = new AdventureBackdrop(this, DEPTH_GROUND - 2);
     // 남의 행동 소리는 내 칸과의 거리로 줄인다(소리를 낼 때만 묻는다).
     sound.setListener(() => this.me?.tile ?? null);
     this.workFx.myId = this.session.profile.id;
@@ -946,6 +951,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.blockChunks.update(camera.worldView);
       this.skyline.update(camera);
       this.campSky.update(camera);
+      this.advBackdrop.update(camera);
     });
     // 마우스 휠로 화면을 넓게 보거나 크게 본다(2026-11-15 사용자 요청). 도트가 뭉개지지 않게 정해 둔 단계로만 바꾸고 이 브라우저에 기억한다.
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
@@ -1361,6 +1367,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
             ? INDOOR_BACKGROUND
             : WORLD_BACKGROUND,
     );
+    // 모험 지역 맵이면 그 지역 배경 그림을 단색 위에 깐다(같은 지역이면 그대로, 입구 맵·마을이면 내려놓음).
+    this.advBackdrop.show(isAdventure(id) ? advMap(id)?.zone : undefined);
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);
