@@ -3,7 +3,7 @@ import { assetUrl } from '../assetUrl';
 
 /**
  * 모험 지역 맵 바깥 빈 곳의 배경 그림(2026-12-03 사용자 "모험 맵 뒤의 공허 배경", "프로젝트 폴더에 bg 폴더에 사진 위치시켜뒀다", PM 전달).
- * 지역 id 번호(adv_N의 N, 맵 id 앞부분)마다 한 장 `public/sprites/adventure/bg/<N>.webp`(1600×900, 원본은 본 저장소 `bg/<N>.png`,
+ * 지역 id 번호(adv_N의 N, 맵 id 앞부분)마다 한 장 `public/sprites/adventure/bg/<N>.webp`(원본 크기 1672×941, 품질 90, 원본은 본 저장소 `bg/<N>.png`,
  * 줄이는 스크립트는 본 저장소 `art-source/adventure-bg/convert.py`). 입구 맵(adv_gate)은 지역이 없어 그리지 않는다.
  * - 화면에 고정(scrollFactor 0)해 맵 뒤 가장 아래에 깔고, 화면을 덮게(cover) 맞춘다. 시차 없음.
  * - 그 지역에 들어갈 때 그 장만 읽고, 다른 지역이나 마을로 나가면 텍스처를 내려놓는다. 같은 지역 안에서 맵을 옮기면 그대로 둔다.
@@ -135,7 +135,8 @@ export class AdventureBackdrop {
     const started = performance.now();
     const key = keyOf(zone);
     const textures = this.scene.textures;
-    if (!textures.exists(key)) textures.addImage(key, source as HTMLImageElement)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    // smoothPixelArt: 키울 때 픽셀은 또렷하게 두고 픽셀 사이 경계만 부드럽게(LINEAR로 키우면 흐림, NEAREST는 픽셀 폭이 고르지 않음, 2026-12-03 사용자 "해상도가 너무 낮은데?").
+    if (!textures.exists(key)) textures.addImage(key, source as HTMLImageElement)?.setSmoothPixelArt(true);
     this.source = source;
     this.image = this.scene.add.image(0, 0, key).setScrollFactor(0).setDepth(this.depth);
     const dim = DIM[zone] ?? 0;

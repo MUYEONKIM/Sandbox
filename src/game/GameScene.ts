@@ -780,8 +780,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private advBackdrop!: AdventureBackdrop;
   /** 맵 바깥 풍경 그림(월드 고정, 2026-12-03 낚시터부터) */
   private workBackdrop!: MapBackdrop;
-  /** 바닥 그림이 바닥 자리(worldRect 왼쪽 위)에서 떨어진 만큼(배경 위 바닥은 칠한 곳만 잘라 둠). 없으면 0, 0 */
-  private groundOffsets = new Map<string, { x: number; y: number }>();
+  /** 바닥 그림을 놓을 월드 자리와 배율(배경 위 바닥: 칠한 곳만 잘라 배경 그림 격자에 놓음). 없으면 worldRect 왼쪽 위, 1배 */
+  private groundOffsets = new Map<string, { x: number; y: number; scale: number }>();
   /** 배경 위 바닥(낚시터) 굽기: 여러 프레임에 나눠 하고(update), 다 구우면 다음 프레임에 텍스처로 올려 바꿔 낀다. */
   private floorJob: { id: MapId; job: BackdropFloorJob; started: number } | null = null;
   /** 확인용: 배경 위 바닥을 마지막으로 구운 시간(ms): 시작부터 바꿔 낄 때까지, 무늬 읽기, 칠하기(합), 텍스처 올리기, 걸린 프레임 수 */
@@ -887,7 +887,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 모험 지역 배경 그림은 그보다도 뒤(맵 뒤 가장 아래)에 깐다.
     this.advBackdrop = new AdventureBackdrop(this, DEPTH_GROUND - 2);
     // 그림을 다 읽으면 바닥을 배경 그림과 같은 그림체로 다시 굽는 맵(낚시터)은 바닥을 바꿔 낀다(backdropFloor).
-    this.workBackdrop = new MapBackdrop(this, DEPTH_GROUND - 2, (id, source, scale) => this.backdropFloor(id, source, scale));
+    this.workBackdrop = new MapBackdrop(this, DEPTH_GROUND - 2, (id, source, grid) => this.backdropFloor(id, source, grid));
     // 남의 행동 소리는 내 칸과의 거리로 줄인다(소리를 낼 때만 묻는다).
     sound.setListener(() => this.me?.tile ?? null);
     this.workFx.myId = this.session.profile.id;
@@ -1090,14 +1090,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 풀밭은 투명해 아래의 배경 그림이 비치고, 흙길·연못은 그 그림에서 떼어 낸 무늬다(workGround.ts BackdropFloorJob).
    * 굽기는 update에서 프레임마다 조금씩 한다(stepFloorJob). 구운 바닥은 남겨 두고(다음에 들어올 때 바로 씀), 그림을 읽기 전 바닥은 지운다.
    */
-  private backdropFloor(id: MapId, source: BackdropSource, scale: number) {
+  private backdropFloor(id: MapId, source: BackdropSource, grid: { left: number; top: number; scale: number }) {
     if (this.mapId !== id || !hasBackdropFloor(id)) return;
     if (this.textures.exists(`ground-${id}-bd`)) {
       this.swapGround(`ground-${id}-bd`);
       return;
     }
     if (this.floorJob?.id === id) return;
-    this.floorJob = { id, job: new BackdropFloorJob(this.world.map, id as WorkId, source, scale), started: performance.now() };
+    this.floorJob = { id, job: new BackdropFloorJob(this.world.map, id as WorkId, source, grid), started: performance.now() };
   }
 
   /** 배경 위 바닥 굽기를 한 프레임 몫(약 6ms) 한다. 다 구운 다음 프레임에 텍스처로 올려 바꿔 낀다. */
@@ -1115,9 +1115,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const started = performance.now();
     const key = `ground-${work.id}-bd`;
-    // 배경 그림처럼 LINEAR로 키운다(같은 그림에서 떼어 낸 무늬가 배경과 같은 결로 보이게).
-    this.textures.addCanvas(key, job.canvas)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
-    this.groundOffsets.set(key, { x: job.x, y: job.y });
+    // 배경 그림과 같은 격자·배율이고 같은 방식(smoothPixelArt)으로 키운다: 흙길·연못 픽셀이 둘레 풀밭 픽셀과 같은 크기로 또렷하게 보인다.
+    this.textures.addCanvas(key, job.canvas)?.setSmoothPixelArt(true);
+    this.groundOffsets.set(key, { x: job.x, y: job.y, scale: job.scale });
     this.swapGround(key);
     this.floorStats = {
       wallMs: performance.now() - work.started,
@@ -1135,7 +1135,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const old = this.ground.texture.key;
     if (old === key) return;
     const at = this.groundOffsets.get(key);
-    this.ground.setTexture(key).setPosition(worldRect(this.world.map.size).left + (at?.x ?? 0), at?.y ?? 0);
+    this.ground.setTexture(key).setPosition(at ? at.x : worldRect(this.world.map.size).left, at ? at.y : 0).setScale(at?.scale ?? 1);
     if (this.textures.exists(old)) this.textures.remove(old);
   }
 
@@ -1417,7 +1417,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const rect = worldRect(this.world.map.size);
     const groundKey = this.groundTexture(id);
     const groundAt = this.groundOffsets.get(groundKey);
-    this.ground.setTexture(groundKey).setPosition(rect.left + (groundAt?.x ?? 0), groundAt?.y ?? 0);
+    this.ground.setTexture(groundKey).setPosition(groundAt ? groundAt.x : rect.left, groundAt ? groundAt.y : 0).setScale(groundAt?.scale ?? 1);
     // 발코니만 따라가는 자리가 다르다(updateBalconyCamera). 그 밖의 맵은 캐릭터를 화면 가운데에 둔다.
     this.cameras.main.setFollowOffset(0, 0);
     this.balconyCam = false;

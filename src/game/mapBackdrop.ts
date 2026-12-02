@@ -53,8 +53,8 @@ export class MapBackdrop {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly depth: number,
-    /** 그림을 깐 직후(그 맵에 있는 동안 한 번): 원본 그림과 배율(월드 픽셀 / 원본 픽셀) */
-    private readonly onReady?: (id: MapId, source: BackdropSource, scale: number) => void,
+    /** 그림을 깐 직후(그 맵에 있는 동안 한 번): 원본 그림과 그림 격자(왼쪽 위 월드 자리, 배율 = 월드 픽셀 / 원본 픽셀) */
+    private readonly onReady?: (id: MapId, source: BackdropSource, grid: { left: number; top: number; scale: number }) => void,
   ) {}
 
   /** 그림이 깔려 있는지(확인용) */
@@ -97,14 +97,15 @@ export class MapBackdrop {
     const started = performance.now();
     const key = keyOf(id);
     const textures = this.scene.textures;
-    if (!textures.exists(key)) textures.addImage(key, source as HTMLImageElement)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    // smoothPixelArt: 화면에서 2.2배(줌 2)로 커지므로 픽셀은 또렷하게, 픽셀 사이 경계만 부드럽게 키운다(2026-12-03, adventureBackdrop.ts와 같음).
+    if (!textures.exists(key)) textures.addImage(key, source as HTMLImageElement)?.setSmoothPixelArt(true);
     this.source = source;
     const image = this.scene.add.image(area.x + area.width / 2, area.y + area.height / 2, key).setDepth(this.depth);
     image.setScale(Math.max(area.width / image.width, area.height / image.height));
     this.image = image;
     this.scene.cameras.main.setBackgroundColor(MAP_BACKDROPS[id]!.edge);
     this.buildMs = performance.now() - started;
-    this.onReady?.(id, source, image.scaleX);
+    this.onReady?.(id, source, { left: image.x - image.displayWidth / 2, top: image.y - image.displayHeight / 2, scale: image.scaleX });
   }
 
   /** 맵을 떠날 때: 그림을 지우고 텍스처를 GPU에서 내려놓는다. 읽는 중이면 버린다. */
