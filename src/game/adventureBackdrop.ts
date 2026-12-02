@@ -65,7 +65,7 @@ function bitmapFlipWorks() {
  * 뒤집히지 않은 채 올라가 거꾸로 보였다. 미리 뒤집어 두면 <img>와 같은 방향이 된다(문맥을 잃었다가 다시 올릴 때도 같은 원본이라 같음).
  * createImageBitmap이 없거나 'flipY'를 지키지 않는 브라우저는 <img>.
  */
-async function decodeBackdrop(url: string): Promise<ImageBitmap | HTMLImageElement> {
+export async function decodeBackdrop(url: string): Promise<ImageBitmap | HTMLImageElement> {
   if (typeof createImageBitmap === 'function' && (await bitmapFlipWorks())) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`backdrop ${res.status}`);

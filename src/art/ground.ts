@@ -22,6 +22,35 @@ export function worldRect(size: number) {
   return { left: ORIGIN_X - (size * TILE_W) / 2, width: size * TILE_W, height: ORIGIN_Y + size * TILE_H + BLOCK_SIDE * 2 };
 }
 
+/**
+ * 맵 앞쪽 두 변(왼쪽 아래·오른쪽 아래) 아래로 보이는 블록 옆면을 바닥 그림에서 지운다(2026-12-03, 맵 바깥에 풍경 그림이 이어지는 맵:
+ * 떠 있는 판처럼 보이지 않게, mapBackdrop.ts). 윗면 마름모(격자 꼭짓점 넷)는 그대로 두고, 그 아래를 투명하게 한다.
+ */
+export function trimGroundSides(canvas: HTMLCanvasElement, size: number) {
+  const rect = worldRect(size);
+  const ctx = canvas.getContext('2d')!;
+  const at = (gx: number, gy: number) => {
+    const p = gridToWorld(gx, gy);
+    return { x: p.x - rect.left, y: p.y };
+  };
+  const left = at(0, size);
+  const bottom = at(size, size);
+  const right = at(size, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.moveTo(0, left.y);
+  ctx.lineTo(left.x, left.y);
+  ctx.lineTo(bottom.x, bottom.y);
+  ctx.lineTo(right.x, right.y);
+  ctx.lineTo(canvas.width, right.y);
+  ctx.lineTo(canvas.width, canvas.height);
+  ctx.lineTo(0, canvas.height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 /** 같은 칸에는 항상 같은 타일이 나오도록 좌표로 고른다. */
 function pick(tiles: number[], x: number, y: number) {
   return tiles[Math.floor(hash2(x, y) * tiles.length)];

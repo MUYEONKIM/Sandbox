@@ -2,8 +2,9 @@ import { Terrain, type GameMap } from '../game/map';
 import type { WorkId } from '../game/maps';
 import { isPlot } from '../game/farm';
 import { ORIGIN_X, ORIGIN_Y } from '../iso';
+import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
-import { frac, hash2, type Color } from './pixels';
+import { clamp01, frac, hash2, shade, type Color } from './pixels';
 
 /**
  * 작업장 바닥(2026-11-16 사용자 "작업장들도 디자인을 제대로", 그림과 꾸밈은 디자인 세션이 정함).
@@ -339,6 +340,215 @@ function fishing(size: number): { ground: Shader; water: Shader } {
   return { ground, water };
 }
 
+// ───── 낚시터 바닥을 배경 그림 그림체로(2026-12-03 사용자 "배경과 현재 타일이 … 그림체가 달라서 어색하다", "바닥을 배경에 맞춤", PM 전달) ─────
+// 낚시터 맵 바깥 풍경 그림(mapBackdrop.ts)을 읽은 뒤 바닥을 한 번 더 굽는다(GameScene backdropFloor).
+// - 풀밭은 칠하지 않는다(CLEAR): 맵 아래에 깔린 배경 그림의 가운데 풀밭이 그대로 비친다. 맵 마름모가 그림 풀밭과 거의 겹치게 놓여 있어서
+//   맵 테두리에서 바닥과 배경이 끊기지 않고, 같은 무늬가 되풀이되지도 않는다. 맵 안에 들던 그림 속 물가(위 귀퉁이)와 바위는
+//   그림 파일(public/sprites/work/bg/fishing.webp)을 만들 때 풀밭으로 덮어 두었다(본 저장소 art-source/work-bg/convert.py).
+// - 흙길·물가 모래는 그림 왼쪽 아래 오솔길, 연못 물은 그림 위쪽 호수, 연잎은 그림 속 연잎을 그대로 가져다 배경 배율로 칠한다(backdropFloor.ts).
+// - 연못 모양·칸, 길 경로, 연잎 자리는 예전 바닥(fishing)과 같다.
+
+/** 원본 그림(본 저장소 bg/평화로운 호숫가 초원 풍경.png, 1672×941) 안에서 무늬를 가져올 자리 */
+const FISHING_ART: { water: readonly Box[]; dirt: readonly Box[]; lilies: readonly Box[] } = {
+  // 위쪽 호수의 탁 트인 물(연잎·갈대는 keep으로 뺌)
+  water: [[600, 0, 990, 112]],
+  // 왼쪽 아래 오솔길(풀·바위는 keep으로 뺌)
+  dirt: [[300, 770, 760, 941]],
+  // 연잎 넷
+  lilies: [
+    [1001, 70, 1034, 85],
+    [1032, 81, 1067, 98],
+    [1546, 356, 1589, 374],
+    [1596, 369, 1640, 390],
+  ],
+};
+/** 물: 파란 픽셀과 물비늘(흰 점) */
+const isLakeWater = (r: number, g: number, b: number) => (b > r + 15 && b > g - 6) || (r > 170 && g > 190 && b > 190);
+/** 흙: 붉은빛이 도는 누런 픽셀 */
+const isPathDirt = (r: number, g: number, b: number) => r > g + 6 && r > b + 30 && r > 110;
+/** 연잎: 초록이 파랑보다 진한 픽셀 */
+const isLeaf = (_r: number, g: number, b: number) => g >= b - 4;
+const SAND_TINT = 0xe6d29c;
+const WET_SAND = 0x6b5a3c;
+const DIRT_RIM = 0x6e5434;
+/**
+ * 맵 위 귀퉁이에서 맵 밖이 그림 속 호수인 테두리: gy = 0 변은 gx 0~top, gx = 0 변은 gy 0~left 칸.
+ * 여기에 물가 모래를 얇게 깔아 풀밭이 호수에 곧게 잘려 보이지 않게 한다(배경 그림 위치가 바뀌면 다시 잰다).
+ */
+const FISHING_LAKE_EDGE = { top: 6.3, left: 6.8 };
+/** 얕은 물에 비치는 모래 빛(물가 쪽 물에 섞음) */
+const SHALLOW_TINT = 0x8fc4c8;
+/** 배경 그림을 읽기 전 바닥 단색(그림 무늬 평균에 가깝게) */
+const PLACEHOLDER = { water: 0x2f6b8a, bank: 0x7a6a48, sand: 0xd9c38c, dirt: 0xc9a467 };
+
+/** 칸마다 이웃 여덟 칸 가운데 조건에 맞는 칸을 비트로(왼 1, 오른 2, 위 4, 아래 8, 왼위 16, 오른위 32, 왼아래 64, 오른아래 128) */
+function neighborMask(size: number, match: (x: number, y: number) => boolean) {
+  const mask = new Uint8Array(size * size);
+  const at = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && match(x, y);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      mask[x + y * size] =
+        (at(x - 1, y) ? 1 : 0) |
+        (at(x + 1, y) ? 2 : 0) |
+        (at(x, y - 1) ? 4 : 0) |
+        (at(x, y + 1) ? 8 : 0) |
+        (at(x - 1, y - 1) ? 16 : 0) |
+        (at(x + 1, y - 1) ? 32 : 0) |
+        (at(x - 1, y + 1) ? 64 : 0) |
+        (at(x + 1, y + 1) ? 128 : 0);
+    }
+  }
+  return mask;
+}
+
+/** 칸 안 자리 (fx, fy)에서 mask가 가리키는 이웃 칸까지 거리(칸, 이웃이 없으면 9) */
+function edgeDistance(m: number, fx: number, fy: number) {
+  if (!m) return 9;
+  let d = 9;
+  if (m & 1) d = fx;
+  if (m & 2) d = Math.min(d, 1 - fx);
+  if (m & 4) d = Math.min(d, fy);
+  if (m & 8) d = Math.min(d, 1 - fy);
+  if (m & 16) d = Math.min(d, Math.hypot(fx, fy));
+  if (m & 32) d = Math.min(d, Math.hypot(1 - fx, fy));
+  if (m & 64) d = Math.min(d, Math.hypot(fx, 1 - fy));
+  if (m & 128) d = Math.min(d, Math.hypot(1 - fx, 1 - fy));
+  return d;
+}
+
+/** 무늬를 떼어 셰이더를 만든다. 한 프레임이 길어지지 않게 무늬 하나마다 쉰다(yield, BackdropFloorJob). */
+function* fishingOverBackdrop(map: GameMap, source: BackdropSource, scale: number): Generator<void, FloorShaders, void> {
+  const { size, terrain } = map;
+  // 물은 큰 밝고 어두운 덩어리를 지우고(flatten) 조각 네 벌을 겹쳐 섞는다(blend). 대신 아래 swell로 부드러운 물빛 차이를 새로 준다.
+  const water = new Swatch(source, { boxes: FISHING_ART.water, keep: isLakeWater, patch: 48, wobble: 0, flatten: 16, blend: true }, scale, 1);
+  yield;
+  const dirt = new Swatch(source, { boxes: FISHING_ART.dirt, keep: isPathDirt, patch: 12, wobble: 3, allow: 0.04 }, scale, 2);
+  const lilies = cutStamps(source, FISHING_ART.lilies, isLeaf);
+  yield;
+  const rect = worldRect(size);
+  // 연잎은 물 높이(WATER_DROP 아래)에 놓는다.
+  const lilyAt = LILIES.map(([lx, ly], i) => {
+    const stamp = lilies[i % lilies.length];
+    return { x: ORIGIN_X + (lx - ly) * 16 - rect.left, y: ORIGIN_Y + (lx + ly) * 8 + WATER_DROP, stamp, hw: (stamp.w * scale) / 2 + 1, hh: (stamp.h * scale) / 2 + 1 };
+  });
+  const isWater = (x: number, y: number) => terrain[x + y * size] === Terrain.Water;
+  const waterNear = neighborMask(size, isWater);
+  const groundNear = neighborMask(size, (x, y) => !isWater(x, y));
+  const path = pathFields(size, FISHING_PATH, 1.2);
+  const rag = new Field(size, 4, (x, y) => noise(x * 1.7, y * 1.7, 41));
+  const shoreRag = new Field(size, 4, (x, y) => noise(x / 1.4, y / 1.4, 43));
+  const swell = new Field(size, 4, (x, y) => noise(x / 4.5, y / 4.5, 47));
+  const sand = (sx: number, sy: number) => mix(dirt.at(sx + 397, sy + 211), SAND_TINT, 0.3);
+
+  // 흙길·물가에서 이만큼 먼 땅은 바로 투명(대부분의 풀밭 픽셀이 여기서 끝나 굽기가 빠르다)
+  const far2 = (POND.r + 1.3) ** 2;
+  const ground: Shader = (gx, gy, sx, sy) => {
+    const d = path.d.at(gx, gy);
+    const cx = gx | 0;
+    const cy = gy | 0;
+    const near = waterNear[cx + cy * size];
+    const ex = gx - POND.x;
+    const ey = gy - POND.y;
+    if (d > 1.1 && !near && ex * ex + ey * ey > far2 && gx + gy > FISHING_LAKE_EDGE.left + 2) return CLEAR;
+    const grain = hash2(sx, sy) - 0.5;
+    // 흙길: 가장자리를 들쭉날쭉하게 끊고, 가장자리 띠는 조금 어둡게(그림 오솔길처럼)
+    const edge = 0.7 + (rag.at(gx, gy) - 0.5) * 0.32 + grain * 0.1;
+    if (d < edge) {
+      const c = dirt.at(sx, sy);
+      return d > edge - 0.12 ? mix(c, DIRT_RIM, 0.22) : c;
+    }
+    // 연못 둘레 모래: 물 칸 바로 옆은 늘 모래, 바깥쪽 끝은 원을 따라 들쭉날쭉
+    const stair = edgeDistance(near, gx - cx, gy - cy);
+    const ring = Math.sqrt(ex * ex + ey * ey) - POND.r;
+    const reach = 0.7 + (shoreRag.at(gx, gy) - 0.5) * 0.9 + grain * 0.12;
+    if (stair < 0.3 + grain * 0.1 || ring < reach) {
+      // 물에 가까운(원 안쪽으로 파고든) 모래는 젖어 조금 어둡다.
+      const wet = clamp01(0.3 - ring) * 0.7;
+      const c = sand(sx, sy);
+      return wet > 0 ? mix(c, WET_SAND, wet) : c;
+    }
+    // 위 귀퉁이 호숫가: 테두리까지 거리(칸), 호수가 끝나는 쪽으로 갈수록 빨리 늘어 띠가 가늘어지며 끝난다.
+    const lake = Math.min(gx + Math.max(0, gy - FISHING_LAKE_EDGE.left) * 2, gy + Math.max(0, gx - FISHING_LAKE_EDGE.top) * 2);
+    if (lake < 0.7 + (shoreRag.at(gx, gy) - 0.5) * 0.9 + (rag.at(gx, gy) - 0.5) * 0.3 + grain * 0.12) {
+      const c = sand(sx, sy);
+      return lake < 0.3 ? mix(c, WET_SAND, (0.3 - lake) * 1.4) : c;
+    }
+    return CLEAR;
+  };
+
+  const waterShader: Shader = (gx, gy, sx, sy) => {
+    for (const l of lilyAt) {
+      if (Math.abs(sx - l.x) < l.hw && Math.abs(sy - l.y) < l.hh) {
+        const c = stampAt(l.stamp, scale, l.x, l.y, sx, sy);
+        if (c >= 0) return c;
+      }
+    }
+    const grain = hash2(sx, sy) - 0.5;
+    const cx = gx | 0;
+    const cy = gy | 0;
+    const stair = edgeDistance(groundNear[cx + cy * size], gx - cx, gy - cy);
+    const ex = gx - POND.x;
+    const ey = gy - POND.y;
+    const circle = POND.r - Math.sqrt(ex * ex + ey * ey);
+    // 칸 계단이 원 밖으로 튀어나온 물 칸 귀퉁이는 젖은 모래로 칠해 물가를 둥글게 한다(물 칸 가운데는 늘 원 안 0.5칸 넘게 들어가 물로 보임).
+    if (circle < 0.3 + grain * 0.15) return mix(sand(sx, sy), WET_SAND, 0.35);
+    // 물가까지 거리(칸): 원으로 잰 값을 주로 쓴다(칸 계단보다 둥근 물가). 칸 경계 바로 옆은 늘 얕다.
+    const inward = Math.min(circle, stair + 0.3) + grain * 0.15;
+    // 부드러운 물빛 차이와, 깊은 가운데는 조금 어둡게
+    let c = shade(water.at(sx, sy), 0.94 + swell.at(gx, gy) * 0.12 - clamp01((inward - 2.5) / 5) * 0.08);
+    // 물가는 얕아서 모래가 비친다(그림 호숫가처럼).
+    const shallow = clamp01(1 - inward / 2.6);
+    if (shallow > 0) c = mix(c, mix(sand(sx, sy), SHALLOW_TINT, 0.35), shallow * shallow * 0.85);
+    // 물이 모래에 닿는 곳은 젖은 모래 빛으로 이어 칸 경계를 흐린다.
+    if (stair < 0.18) c = mix(c, mix(sand(sx, sy), WET_SAND, 0.35), (0.18 - stair) * 3.5);
+    return c;
+  };
+
+  // 물이 땅보다 낮아 연못 뒤쪽에 드러나는 땅 옆면: 젖은 모래
+  const bank: Shader = (_gx, _gy, sx, sy) => mix(sand(sx, sy), WET_SAND, 0.3);
+  return { ground, water: waterShader, bank };
+}
+
+/** 낚시터 바닥을 배경 그림 무늬로 굽기 전(그림을 읽는 동안): 물 칸, 물가 모래 칸, 흙길 칸을 칸 모양 단색으로 */
+function fishingPlaceholder(map: GameMap, ctx: CanvasRenderingContext2D) {
+  const { size, terrain } = map;
+  const left = worldRect(size).left;
+  const cell = (x: number, y: number, color: number, drop: number) => {
+    const p = (gx: number, gy: number) => [ORIGIN_X + (gx - gy) * 16 - left, ORIGIN_Y + (gx + gy) * 8 + drop] as const;
+    ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+    ctx.beginPath();
+    ctx.moveTo(...p(x, y));
+    ctx.lineTo(...p(x + 1, y));
+    ctx.lineTo(...p(x + 1, y + 1));
+    ctx.lineTo(...p(x, y + 1));
+    ctx.closePath();
+    ctx.fill();
+  };
+  const isWater = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && terrain[x + y * size] === Terrain.Water;
+  // 둑(물 칸을 땅 높이에) → 물(WATER_DROP 아래) → 물가 모래와 흙길(땅 높이)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (isWater(x, y)) cell(x, y, PLACEHOLDER.bank, 0);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (isWater(x, y)) cell(x, y, PLACEHOLDER.water, WATER_DROP);
+  const path = FISHING_PATH;
+  const nearPath = (x: number, y: number) => {
+    for (let k = 0; k + 1 < path.length; k++) {
+      const [ax, ay] = path[k];
+      const [bx, by] = path[k + 1];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < 0.75) return true;
+    }
+    return false;
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (isWater(x, y)) continue;
+      if (nearPath(x + 0.5, y + 0.5)) cell(x, y, PLACEHOLDER.dirt, 0);
+      else if (isWater(x - 1, y) || isWater(x + 1, y) || isWater(x, y - 1) || isWater(x, y + 1)) cell(x, y, PLACEHOLDER.sand, 0);
+    }
+  }
+}
+
 // ───────── 농장(2026-11-16 사용자 "농장도 꾸며졌으면 좋겠다", 디자인 세션 farm-decor.md 2-1) ─────────
 // 구획 사이 길과 둘레 길은 바퀴 자국이 난 다진 흙길, 길 쪽 구획 가장자리는 풀 둑, 아직 안 산 땅은 고랑 진 풀,
 // 맵 앞쪽 띠와 뒤쪽 가장자리는 들꽃 풀밭, 포탈 앞과 창고 앞은 흙 마당이다. 산 땅은 FarmField의 밭 타일과 작물이 덮는다.
@@ -425,53 +635,193 @@ function farm(size: number): Shader {
   };
 }
 
+/** 바닥 픽셀마다 칠할 셰이더. 땅 칸, 물 칸(땅보다 WATER_DROP 낮음), 물 뒤로 드러나는 땅 옆면(둑) */
+interface FloorShaders {
+  ground: Shader;
+  water?: Shader | null;
+  /** 없으면 둑은 칠하지 않는다(바탕 tiles.png 옆면이 보임). */
+  bank?: Shader;
+}
+
+/**
+ * 맵 마름모 픽셀을 셰이더로 칠한다(칠하지 않은 픽셀과 CLEAR를 돌려준 픽셀은 투명). 바닥 그림과 같은 크기와 자리다.
+ * 셰이더가 받는 gx, gy는 그 픽셀이 보이는 칸 좌표(물 칸과 둑은 물 높이로 잰 좌표)다.
+ * 위에서부터 줄 단위로 나눠 칠할 수 있다(배경 위 바닥은 여러 프레임에 나눠 굽는다).
+ */
+class FloorPainter {
+  readonly image: ImageData;
+  /** 칠한 픽셀이 든 사각형 [x0, y0, x1, y1](x1·y1은 들지 않음, 칠한 것이 없으면 x0 > x1) */
+  readonly painted = [Infinity, Infinity, -Infinity, -Infinity];
+  private row = ORIGIN_Y;
+  private readonly bottom: number;
+
+  constructor(
+    private readonly map: GameMap,
+    private readonly shaders: FloorShaders,
+    width: number,
+    height: number,
+  ) {
+    this.image = new ImageData(width, height);
+    this.bottom = Math.min(height, ORIGIN_Y + map.size * 16 + WATER_DROP);
+  }
+
+  /** rows 줄을 더 칠한다. 다 칠했으면 true */
+  paint(rows: number) {
+    const data = this.image.data;
+    const width = this.image.width;
+    const { size, terrain } = this.map;
+    const rect = worldRect(size);
+    const { ground, water, bank } = this.shaders;
+    const kindAt = (gx: number, gy: number) => (gx < 0 || gy < 0 || gx >= size || gy >= size ? -1 : terrain[(gx | 0) + (gy | 0) * size]);
+    const end = Math.min(this.bottom, this.row + rows);
+    const box = this.painted;
+    for (let sy = this.row; sy < end; sy++) {
+      const v = (sy + 0.5 - ORIGIN_Y) / 8;
+      const w = v - WATER_DROP / 8;
+      // 이 줄에서 맵 마름모가 걸치는 가로 범위만 돈다.
+      const half = Math.min(v, size * 2 - v) * 16;
+      const x0 = Math.max(0, Math.floor(ORIGIN_X - rect.left - half - 16));
+      const x1 = Math.min(width, Math.ceil(ORIGIN_X - rect.left + half + 16));
+      for (let sx = x0; sx < x1; sx++) {
+        const u = (sx + 0.5 + rect.left - ORIGIN_X) / 16;
+        let gx = (u + v) / 2;
+        let gy = (v - u) / 2;
+        const top = kindAt(gx, gy);
+        let paint: Shader | null | undefined = top === Terrain.Ground ? ground : null;
+        if (top !== Terrain.Ground && water) {
+          gx = (u + w) / 2;
+          gy = (w - u) / 2;
+          const low = kindAt(gx, gy);
+          if (low === Terrain.Water) paint = water;
+          else if (top === Terrain.Water && low === Terrain.Ground) paint = bank;
+        }
+        if (!paint) continue;
+        const c = paint(gx, gy, sx, sy);
+        if (c < 0) continue;
+        const i = (sy * width + sx) * 4;
+        data[i] = (c >> 16) & 255;
+        data[i + 1] = (c >> 8) & 255;
+        data[i + 2] = c & 255;
+        data[i + 3] = 255;
+        if (sx < box[0]) box[0] = sx;
+        if (sx >= box[2]) box[2] = sx + 1;
+        if (sy < box[1]) box[1] = sy;
+        if (sy >= box[3]) box[3] = sy + 1;
+      }
+    }
+    this.row = end;
+    return end >= this.bottom;
+  }
+}
+
+function shadeFloor(map: GameMap, shaders: FloorShaders, width: number, height: number) {
+  const painter = new FloorPainter(map, shaders, width, height);
+  painter.paint(Infinity);
+  return painter.image;
+}
+
 /** 작업장(과 농장) 바닥 한 장. paintGround와 같은 크기와 자리(왼쪽 위 = worldRect(size).left, 0)다. */
 export function paintWorkGround(map: GameMap, id: WorkId | 'farm'): HTMLCanvasElement {
   const canvas = paintGround(map);
   // 칠한 픽셀만 불투명한 덧그림을 따로 만들어 위에 얹는다(바닥 그림을 읽어 오는 getImageData는 느리다).
-  const image = new ImageData(canvas.width, canvas.height);
-  const data = image.data;
-  const { size, terrain } = map;
-  const rect = worldRect(size);
-  let ground: Shader;
-  let water: Shader | null = null;
-  if (id === 'fishing') ({ ground, water } = fishing(size));
-  else ground = id === 'farm' ? farm(size) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size);
-  const kindAt = (gx: number, gy: number) => (gx < 0 || gy < 0 || gx >= size || gy >= size ? -1 : terrain[(gx | 0) + (gy | 0) * size]);
-  const bottom = Math.min(canvas.height, ORIGIN_Y + size * 16 + WATER_DROP);
-  const width = canvas.width;
-  for (let sy = ORIGIN_Y; sy < bottom; sy++) {
-    const v = (sy + 0.5 - ORIGIN_Y) / 8;
-    const w = v - WATER_DROP / 8;
-    // 이 줄에서 맵 마름모가 걸치는 가로 범위만 돈다.
-    const half = Math.min(v, size * 2 - v) * 16;
-    const x0 = Math.max(0, Math.floor(ORIGIN_X - rect.left - half - 16));
-    const x1 = Math.min(width, Math.ceil(ORIGIN_X - rect.left + half + 16));
-    for (let sx = x0; sx < x1; sx++) {
-      const u = (sx + 0.5 + rect.left - ORIGIN_X) / 16;
-      let gx = (u + v) / 2;
-      let gy = (v - u) / 2;
-      let kind = kindAt(gx, gy);
-      let paint: Shader | null = kind === Terrain.Ground ? ground : null;
-      if (kind !== Terrain.Ground && water) {
-        gx = (u + w) / 2;
-        gy = (w - u) / 2;
-        kind = kindAt(gx, gy);
-        if (kind === Terrain.Water) paint = water;
-      }
-      if (!paint) continue;
-      const c = paint(gx, gy, sx, sy);
-      const i = (sy * width + sx) * 4;
-      data[i] = (c >> 16) & 255;
-      data[i + 1] = (c >> 8) & 255;
-      data[i + 2] = c & 255;
-      data[i + 3] = 255;
-    }
-  }
+  const { size } = map;
+  let shaders: FloorShaders;
+  if (id === 'fishing') shaders = fishing(size);
+  else shaders = { ground: id === 'farm' ? farm(size) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+  const image = shadeFloor(map, shaders, canvas.width, canvas.height);
   const overlay = document.createElement('canvas');
   overlay.width = canvas.width;
   overlay.height = canvas.height;
   overlay.getContext('2d')!.putImageData(image, 0, 0);
   canvas.getContext('2d')!.drawImage(overlay, 0, 0);
   return canvas;
+}
+
+/**
+ * 배경 그림 위에 까는 바닥(풀밭은 투명해 배경이 비침, 2026-12-03 낚시터부터). 배경 그림(source)을 읽은 뒤 굽는다.
+ * - make: 배경 그림에서 무늬를 떼어 셰이더를 만든다(배경 그림 안에서 무늬를 가져올 자리, 투명하게 둘 땅).
+ * - placeholder: 배경 그림을 읽기 전에 쓰는 바닥. 픽셀을 돌지 않고 칸 모양만 단색으로 칠한다(한 번에 수 ms). 풀밭 자리는
+ *   mapBackdrop.ts가 그림 풀밭 평균색 마름모로 채운다.
+ * 다른 작업장도 같은 식으로 하려면 여기에 한 줄을 넣고, mapBackdrop.ts MAP_BACKDROPS에 그 맵 그림과 floor 색을 넣는다.
+ */
+const BACKDROP_FLOORS: Partial<
+  Record<
+    WorkId,
+    { make: (map: GameMap, source: BackdropSource, scale: number) => Generator<void, FloorShaders, void>; placeholder: (map: GameMap, ctx: CanvasRenderingContext2D) => void }
+  >
+> = {
+  fishing: { make: fishingOverBackdrop, placeholder: fishingPlaceholder },
+};
+
+export const hasBackdropFloor = (id: string) => (BACKDROP_FLOORS as Record<string, unknown>)[id] !== undefined;
+
+/** 배경 그림을 읽기 전 바닥(풀밭 자리는 투명). 크기와 자리는 paintGround와 같다. */
+export function paintBackdropPlaceholder(map: GameMap, id: WorkId): HTMLCanvasElement {
+  const rect = worldRect(map.size);
+  const canvas = document.createElement('canvas');
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  BACKDROP_FLOORS[id]?.placeholder(map, canvas.getContext('2d')!);
+  return canvas;
+}
+
+/**
+ * 배경 위 바닥 굽기. 한 프레임이 길어지지 않게 step(budgetMs)으로 여러 프레임에 나눠 한다(GameScene이 매 프레임 부름).
+ * 끝나면 canvas가 생긴다: 칠한 픽셀이 든 사각형만 잘라 낸 그림이고, 바닥 그림(paintGround 크기) 안에서 (x, y)에 놓인다(텍스처 메모리를 줄임).
+ * scale은 배경 그림 배율(월드 픽셀 / 원본 픽셀)이다.
+ */
+export class BackdropFloorJob {
+  canvas: HTMLCanvasElement | null = null;
+  x = 0;
+  y = 0;
+  /** 확인용: 무늬 읽기(합), 칠하기(합), 걸린 프레임 수, 한 프레임에 가장 오래 일한 시간 */
+  readMs = 0;
+  paintMs = 0;
+  frames = 0;
+  maxStepMs = 0;
+  private maker: Generator<void, FloorShaders, void> | null = null;
+  private painter: FloorPainter | null = null;
+
+  constructor(
+    private readonly map: GameMap,
+    private readonly id: WorkId,
+    private readonly source: BackdropSource,
+    private readonly scale: number,
+  ) {}
+
+  /** budgetMs 남짓 일한다. 다 구웠으면 true */
+  step(budgetMs: number): boolean {
+    if (this.canvas) return true;
+    const make = BACKDROP_FLOORS[this.id]?.make;
+    if (!make) return true;
+    this.frames++;
+    const started = performance.now();
+    const rect = worldRect(this.map.size);
+    if (!this.painter) {
+      this.maker ??= make(this.map, this.source, this.scale);
+      const next = this.maker.next();
+      if (next.done) this.painter = new FloorPainter(this.map, next.value, rect.width, rect.height);
+      const spent = performance.now() - started;
+      this.readMs += spent;
+      this.maxStepMs = Math.max(this.maxStepMs, spent);
+      return false;
+    }
+    let done = false;
+    while (!done && performance.now() - started < budgetMs) done = this.painter.paint(6);
+    if (done) {
+      const [x0, y0, x1, y1] = this.painter.painted;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, x1 - x0);
+      canvas.height = Math.max(1, y1 - y0);
+      if (x1 > x0) canvas.getContext('2d')!.putImageData(this.painter.image, -x0, -y0, x0, y0, x1 - x0, y1 - y0);
+      this.canvas = canvas;
+      this.x = x1 > x0 ? x0 : 0;
+      this.y = y1 > y0 ? y0 : 0;
+      this.painter = null;
+    }
+    const spent = performance.now() - started;
+    this.paintMs += spent;
+    this.maxStepMs = Math.max(this.maxStepMs, spent);
+    return done;
+  }
 }

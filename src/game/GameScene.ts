@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { paintJumpShadow, paintSmoke } from '../art/effects';
-import { DECOR_LIFT, paintGround, TILE_CELL, worldRect } from '../art/ground';
-import { paintWorkGround } from '../art/workGround';
+import { DECOR_LIFT, paintGround, TILE_CELL, trimGroundSides, worldRect } from '../art/ground';
+import { BackdropFloorJob, hasBackdropFloor, paintBackdropPlaceholder, paintWorkGround } from '../art/workGround';
+import type { BackdropSource } from '../art/backdropFloor';
 import {
   interiorOrigin,
   paintInterior,
@@ -239,6 +240,7 @@ import {
 import { TorchLight, type TorchSpot } from './torches';
 import type { Adventure } from './adventure';
 import { AdventureBackdrop, backdropRegion } from './adventureBackdrop';
+import { hasMapBackdrop, MapBackdrop } from './mapBackdrop';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -461,6 +463,8 @@ const DARK_BACKGROUND = '#07090f';
 const CROPS_CENTER = { x: 64, y: 58 };
 
 /** 맵 가장자리에서도 캐릭터가 화면 UI에 가리지 않도록 카메라에 주는 여백 (아트 픽셀) */
+/** 배경 위 바닥(낚시터)을 구울 때 한 프레임에 쓰는 시간(ms) */
+const FLOOR_JOB_BUDGET_MS = 6;
 const CAMERA_PAD_X = 80;
 const CAMERA_PAD_Y = 110;
 
@@ -774,6 +778,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private campSky!: CampSky;
   /** 모험 지역 맵 바깥 빈 곳의 지역 배경 그림(2026-12-03) */
   private advBackdrop!: AdventureBackdrop;
+  /** 맵 바깥 풍경 그림(월드 고정, 2026-12-03 낚시터부터) */
+  private workBackdrop!: MapBackdrop;
+  /** 바닥 그림이 바닥 자리(worldRect 왼쪽 위)에서 떨어진 만큼(배경 위 바닥은 칠한 곳만 잘라 둠). 없으면 0, 0 */
+  private groundOffsets = new Map<string, { x: number; y: number }>();
+  /** 배경 위 바닥(낚시터) 굽기: 여러 프레임에 나눠 하고(update), 다 구우면 다음 프레임에 텍스처로 올려 바꿔 낀다. */
+  private floorJob: { id: MapId; job: BackdropFloorJob; started: number } | null = null;
+  /** 확인용: 배경 위 바닥을 마지막으로 구운 시간(ms): 시작부터 바꿔 낄 때까지, 무늬 읽기, 칠하기(합), 텍스처 올리기, 걸린 프레임 수 */
+  floorStats: { wallMs: number; readMs: number; paintMs: number; uploadMs: number; frames: number; maxStepMs: number } | null = null;
   /** 지금 맵의 모닥불 불꽃(시작마을 2×2칸, 캠프파이어 맵 큰 불): 90ms마다 다음 장이고, 장작을 넣으면 1.6초 큰 불꽃 */
   private campFlame: { image: Phaser.GameObjects.Image; base: FlameArt; art: FlameArt; frame: number; at: { x: number; y: number } } | null = null;
   /** 캠프파이어 맵 큰 불 위로 늘 오르는 불티(불꽃과 같은 타이머로 넘김) */
@@ -874,6 +886,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.campSky = new CampSky(this, DEPTH_GROUND - 1);
     // 모험 지역 배경 그림은 그보다도 뒤(맵 뒤 가장 아래)에 깐다.
     this.advBackdrop = new AdventureBackdrop(this, DEPTH_GROUND - 2);
+    // 그림을 다 읽으면 바닥을 배경 그림과 같은 그림체로 다시 굽는 맵(낚시터)은 바닥을 바꿔 낀다(backdropFloor).
+    this.workBackdrop = new MapBackdrop(this, DEPTH_GROUND - 2, (id, source, scale) => this.backdropFloor(id, source, scale));
     // 남의 행동 소리는 내 칸과의 거리로 줄인다(소리를 낼 때만 묻는다).
     sound.setListener(() => this.me?.tile ?? null);
     this.workFx.myId = this.session.profile.id;
@@ -1036,16 +1050,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 그 맵 몬스터 그림(새 지역의 두 번째 그림)을 못 읽었을 때도 따로 둔다(몬스터 그림자가 빠진 바닥).
     const key = isAdventure(id) && !adventureMapsReady(id) ? `ground-${id}-empty` : `ground-${id}`;
     if (isAdventure(id)) this.keepAdventureGround(key);
+    // 배경 그림 그림체로 다시 구운 바닥(backdropFloor)이 있으면 그것을 쓴다. 풀밭이 투명해 그림을 읽는 동안은 카메라 바탕색(maps.ts background, 풀밭 평균색)이 비친다.
+    if (hasBackdropFloor(id) && this.textures.exists(`${key}-bd`)) return `${key}-bd`;
     if (!this.textures.exists(key)) {
       const map = generateMap(id);
       // 농장도 길·둑·풀밭을 칠한 바닥이다(2026-11-16 농장 꾸밈, workGround.ts).
       // 모험 맵은 그 지역 새 바닥 아틀라스로 땅 칸을 그린다(2026-11-20).
       const deco = isAdventure(id) ? decoArt(id) : null;
-      const canvas = MAPS[id].work
+      // 바닥을 배경 그림 그림체로 다시 굽는 맵(낚시터)은 그림을 읽기 전까지 칸 모양 단색 바닥을 쓴다(풀밭 자리는 투명, backdropFloor).
+      const canvas = hasBackdropFloor(id)
+        ? paintBackdropPlaceholder(map, id as WorkId)
+        : MAPS[id].work
         ? paintWorkGround(map, id as WorkId)
         : id === 'farm'
           ? paintWorkGround(map, 'farm')
           : paintGround(map, deco ? { image: deco.image, tiles: deco.meta.tiles, water: deco.water } : undefined);
+      // 바깥에 풍경 그림이 이어지는 맵은 앞쪽 블록 옆면을 지운다(떠 있는 판처럼 보이지 않게, 2026-12-03).
+      if (hasMapBackdrop(id)) trimGroundSides(canvas, map.size);
       // 모험 맵: 바닥 조각, 일곱 빛, 별, 보스 고리, 떠 있는 몬스터 그림자를 같은 바닥 그림에 한 번 그린다.
       const data = isAdventure(id) ? advMap(id) : undefined;
       if (data) paintAdventureGround(canvas, data, map, monstersOf(id));
@@ -1062,6 +1083,60 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.textures.addCanvas(key, canvas);
     }
     return key;
+  }
+
+  /**
+   * 바닥을 배경 그림과 같은 그림체로(2026-12-03 사용자 "바닥을 배경에 맞춤", PM 전달, 낚시터부터): 맵 바깥 풍경 그림을 읽은 뒤 굽고 바꿔 낀다.
+   * 풀밭은 투명해 아래의 배경 그림이 비치고, 흙길·연못은 그 그림에서 떼어 낸 무늬다(workGround.ts BackdropFloorJob).
+   * 굽기는 update에서 프레임마다 조금씩 한다(stepFloorJob). 구운 바닥은 남겨 두고(다음에 들어올 때 바로 씀), 그림을 읽기 전 바닥은 지운다.
+   */
+  private backdropFloor(id: MapId, source: BackdropSource, scale: number) {
+    if (this.mapId !== id || !hasBackdropFloor(id)) return;
+    if (this.textures.exists(`ground-${id}-bd`)) {
+      this.swapGround(`ground-${id}-bd`);
+      return;
+    }
+    if (this.floorJob?.id === id) return;
+    this.floorJob = { id, job: new BackdropFloorJob(this.world.map, id as WorkId, source, scale), started: performance.now() };
+  }
+
+  /** 배경 위 바닥 굽기를 한 프레임 몫(약 6ms) 한다. 다 구운 다음 프레임에 텍스처로 올려 바꿔 낀다. */
+  private stepFloorJob() {
+    const work = this.floorJob;
+    if (!work) return;
+    if (this.mapId !== work.id) {
+      this.floorJob = null;
+      return;
+    }
+    const { job } = work;
+    if (!job.canvas) {
+      job.step(FLOOR_JOB_BUDGET_MS);
+      return;
+    }
+    const started = performance.now();
+    const key = `ground-${work.id}-bd`;
+    // 배경 그림처럼 LINEAR로 키운다(같은 그림에서 떼어 낸 무늬가 배경과 같은 결로 보이게).
+    this.textures.addCanvas(key, job.canvas)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    this.groundOffsets.set(key, { x: job.x, y: job.y });
+    this.swapGround(key);
+    this.floorStats = {
+      wallMs: performance.now() - work.started,
+      readMs: job.readMs,
+      paintMs: job.paintMs,
+      uploadMs: performance.now() - started,
+      frames: job.frames + 1,
+      maxStepMs: job.maxStepMs,
+    };
+    this.floorJob = null;
+  }
+
+  /** 지금 바닥 그림을 key로 바꾸고 예전 것은 지운다(배경 위 바닥으로 바꿀 때). */
+  private swapGround(key: string) {
+    const old = this.ground.texture.key;
+    if (old === key) return;
+    const at = this.groundOffsets.get(key);
+    this.ground.setTexture(key).setPosition(worldRect(this.world.map.size).left + (at?.x ?? 0), at?.y ?? 0);
+    if (this.textures.exists(old)) this.textures.remove(old);
   }
 
   /** 모험 바닥 그림: 이번 것을 맨 앞에 두고 ADV_GROUND_KEEP을 넘는 오래된 것은 지운다(지금 바닥 그림이 쓰는 앞 맵 것은 둘째라 남음). */
@@ -1340,7 +1415,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.blockedWalls = blockedWallCells(id);
     // 7, 8층처럼 넓은 맵은 월드 범위가 왼쪽 아래로 더 나가서 바닥 그림과 카메라 범위를 맵마다 맞춘다.
     const rect = worldRect(this.world.map.size);
-    this.ground.setTexture(this.groundTexture(id)).setPosition(rect.left, 0);
+    const groundKey = this.groundTexture(id);
+    const groundAt = this.groundOffsets.get(groundKey);
+    this.ground.setTexture(groundKey).setPosition(rect.left + (groundAt?.x ?? 0), groundAt?.y ?? 0);
     // 발코니만 따라가는 자리가 다르다(updateBalconyCamera). 그 밖의 맵은 캐릭터를 화면 가운데에 둔다.
     this.cameras.main.setFollowOffset(0, 0);
     this.balconyCam = false;
@@ -1370,6 +1447,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 모험 지역 맵이면 그 지역 배경 그림을 단색 위에 깐다(같은 지역이면 그대로, 입구 맵·마을이면 내려놓음).
     // 그림은 지역 id 번호(adv_2 = 지옥)로 고른다. 맵 자료 zone은 자리 번호라 2026-12-03부터 지옥·유령 늪에서 다르다.
     this.advBackdrop.show(isAdventure(id) && advMap(id)?.zone ? backdropRegion(id) : undefined);
+    // 맵 바깥 풍경 그림(낚시터 등, mapBackdrop.ts): 맵과 함께 움직이게 월드에 고정하고 카메라가 갈 수 있는 범위를 덮는다. 없는 맵이면 내려놓는다.
+    this.workBackdrop.show(id, { x: rect.left - CAMERA_PAD_X, y: -CAMERA_PAD_Y, width: rect.width + CAMERA_PAD_X * 2, height: rect.height + CAMERA_PAD_Y * 2 });
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);
@@ -2021,6 +2100,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   update(time: number) {
     // Phaser의 delta는 포커스가 바뀐 뒤 잠시 16.7ms로 묶여 프레임이 낮으면 움직임이 느려진다.
     const delta = Math.min(this.game.loop.rawDelta, MAX_FRAME_MS);
+    this.stepFloorJob();
     this.advancePlayer(delta);
     this.trackPetActivity(delta);
     this.updatePress(time);
