@@ -19,7 +19,7 @@
 --   실행 전에 backup-prod.ps1로 백업한다.
 -- 차례: ⚠ 운영 SQL 실행 직후 바로 푸시(배포)한다. 그 사이 접속한 사람은 판이 없어져 싸움·이동이 오류가 나고, 예전 화면은 몬스터 자리가 서버와 달라
 --   싸움이 거절된다. 새로고침하면 마을로 간다(GameScene.startAdventureField: 판이 없는데 모험 맵이면 시작마을로).
---   앞 파일: 20261201100000_adventure_drops.sql, 20261201200000_adventure_six_slots.sql이 운영에 먼저 있어야 한다(adventure_item_drops 표, 18줄).
+--   앞 파일: 20261202300000_adventure_drops.sql, 20261202400000_adventure_six_slots.sql이 운영에 먼저 있어야 한다(adventure_item_drops 표, 18줄).
 --
 -- 실행 전 읽기 쿼리(운영 DB에서 읽기만). 결과를 적어 두고 확인 쿼리의 IN_RUN·C·O·B·K·SPOTS_ALL에 넣는다:
 --   select count(*) as in_run, coalesce(sum(floor(run_gold)), 0) as gold_lost, coalesce(sum(run_wins * 5400), 0) as town_exp_lost,
@@ -421,7 +421,7 @@ create table if not exists public.adventure_run_reset_v11 as
   from public.adventure_players where in_run;
 alter table public.adventure_run_reset_v11 enable row level security;
 revoke all on table public.adventure_run_reset_v11 from anon, authenticated;
-comment on table public.adventure_run_reset_v11 is '2026-12-01 맵 v11 SQL 때 정산 없이 끝낸 판(20261201300000_adventure_maps_v11.sql). 손으로 돌려줄 때 본다.';
+comment on table public.adventure_run_reset_v11 is '2026-12-01 맵 v11 SQL 때 정산 없이 끝낸 판(20261202500000_adventure_maps_v11.sql). 손으로 돌려줄 때 본다.';
 update public.adventure_players set
   in_run = false, bp = 20, run_map = null, run_bosses = '{}', run_level = 1, run_exp = 0, run_points = 0,
   run_hp = 0, run_atk = 0, run_def = 0, run_agi = 0, run_luc = 0, run_gold = 0, run_wins = 0, run_losses = 0,

@@ -73,7 +73,7 @@ export const CRIT_MAX = 0.5;
 /** 마을 스텟 1 = 그 스텟 모험 포인트 10개(100 → 10, 2026-11-18 사용자 "4. 시작 마을 스텟의 *100 으로 시작하니깐 너무 쉽다. 10배로 줄인다.", 서버 adventure_power) */
 export const TOWN_X = 10;
 /**
- * 마을 스텟 1 = 모험의 그 스텟 +0.1%(2026-11-30 사용자 "2번으로", HP는 마을 최대 체력 − 100). 서버 adventure_power의 town_pct(SQL 20261130200000_adventure_town_gems.sql)와 같다.
+ * 마을 스텟 1 = 모험의 그 스텟 +0.1%(2026-11-30 사용자 "2번으로", HP는 마을 최대 체력 − 100). 서버 adventure_power의 town_pct(SQL 20261202100000_adventure_town_gems.sql)와 같다.
  * 컬렉션 %와 같은 괄호에 더한다. 화면은 서버가 보내는 power.townBonus를 보이고 이 값은 쓰지 않는다.
  */
 export const TOWN_PCT = 0.001;
@@ -82,7 +82,7 @@ export const TOWN_EXP_PER_WIN = 5400;
 /** 판 금화 가운데 마을 골드로 가져가는 몫(0.5 → 1, 2026-11-19 사용자 "가져오는 재화는 100%로 같게하고, 금화를 현재보다 2배로 늘려라.") */
 export const TAKE_GOLD = 1;
 export const BASE_SLOTS = 2;
-/** 최대 장신구 칸(8 → 6, 2026-12-01 사용자 "칸 값 돌려줌 (추천)", SQL 20261201200000_adventure_six_slots.sql) */
+/** 최대 장신구 칸(8 → 6, 2026-12-01 사용자 "칸 값 돌려줌 (추천)", SQL 20261202400000_adventure_six_slots.sql) */
 export const MAX_SLOTS = 6;
 /** 3~6번째 장신구 칸 값(마을 골드) */
 export const SLOT_PRICES = [200000, 1000000, 5000000, 25000000];
@@ -106,7 +106,7 @@ export const lucGold = (luc: number, L: number) => 1 + (3 * luc) / (luc + 4 * L)
 /**
  * 보통 몬스터 무기 드랍(0.02 → 0.002, 2026-11-18 사용자 "전반적으로 드롭률이 너무 높다. 파격적으로 줄여줘." → 0.08, 2026-11-23 사용자 "일반 몬스터 무기 드랍 비율을
  * 지금의 10배로 올린다." 뒤 "일반 몬스터 무기 드롭률 8%로 올리자.", 서버 20261123000000_adventure_drop8_weaker.sql adventure_battle).
- * → 0.05(2026-12-01 사용자 "8 -> 5", 서버 20261201100000_adventure_drops.sql 설정 표).
+ * → 0.05(2026-12-01 사용자 "8 -> 5", 서버 20261202300000_adventure_drops.sql 설정 표).
  */
 export const dropChance = (luc: number, L: number) => 0.05 * (1 + luc / (luc + 4 * L));
 /**

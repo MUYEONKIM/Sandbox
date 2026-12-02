@@ -23,7 +23,7 @@
 - public/sprites/adventure/adv-items.png(15번째 칸, 다섯 빛 점이 있는 흰 원)
 
 ## SQL
-- 있음: supabase/migrations/20261201100000_adventure_drops.sql (실행 전 읽기 쿼리·확인 쿼리는 파일 맨 위)
+- 있음: supabase/migrations/20261202300000_adventure_drops.sql (실행 전 읽기 쿼리·확인 쿼리는 파일 맨 위)
 - **운영 실행 전 backup-prod.ps1 백업 필수. 파일 맨 위 '실행 전 읽기 쿼리'로 종류별 개수·paid 합과 사람별 돌려줄 골드 합계를 먼저 사용자에게 보인다.**
 - ⚠ 되돌리기 어려움: 거두기와 돌려준 골드, learn_2 → learn_3 옮기기, 무기 드랍 감소.
 - 확인 쿼리의 refund_rows `N`은 실행 전 첫 쿼리 n의 합으로 바꿔 쓴다.

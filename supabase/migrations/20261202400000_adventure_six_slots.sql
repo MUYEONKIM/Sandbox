@@ -13,7 +13,7 @@
 --      균형의 보석은 당분간 어디서도 나오지 않는다. 나중에 새 맵 보스 줄을 더한다(사용자가 맵을 정함). adventure_battle은 표를 읽으므로 그대로.
 --   6. adventure_buy_slot(20261117000000_adventure.sql 본문): 최대 6칸, 칸 값 넷(20만 / 100만 / 500만 / 2,500만).
 --   다시 실행해도 한 번만 된다: 2는 slots > 6 줄이 없으면 아무것도 안 하고, 4는 paid > 0 균형이 없으면 아무것도 안 하고, 나머지는 값을 넣는 식이다.
---   ⚠ 운영에 drops 파일(20261201100000)이 아직 없으면 이 파일 앞에 먼저 실행한다(adventure_items.shop, adventure_refund_1201, adventure_item_drops가 그 파일에 있음).
+--   ⚠ 운영에 drops 파일(20261202300000)이 아직 없으면 이 파일 앞에 먼저 실행한다(adventure_items.shop, adventure_refund_1201, adventure_item_drops가 그 파일에 있음).
 --
 -- ⚠ 되돌리기 어려운 것(운영):
 --   ① 7·8칸 값(7칸 1억 2,500만, 8칸 6억 2,500만)이 마을 골드로 들어간다. 되돌리려면 골드를 빼야 하는데 그 사이 쓴 골드는 뺄 수 없다.
@@ -83,7 +83,7 @@ create table if not exists public.adventure_refund_slots_1201 (
   unequipped jsonb not null default '[]',
   refunded_at timestamptz not null default now()
 );
-comment on table public.adventure_refund_slots_1201 is '2026-12-01 장신구 칸을 6칸으로 줄이며 7·8칸 값을 골드로 돌려주고 7·8칸에 낀 것(owned id)을 뺀 기록(20261201200000_adventure_six_slots.sql)';
+comment on table public.adventure_refund_slots_1201 is '2026-12-01 장신구 칸을 6칸으로 줄이며 7·8칸 값을 골드로 돌려주고 7·8칸에 낀 것(owned id)을 뺀 기록(20261202400000_adventure_six_slots.sql)';
 alter table public.adventure_refund_slots_1201 enable row level security;
 revoke all on table public.adventure_refund_slots_1201 from anon, authenticated;
 

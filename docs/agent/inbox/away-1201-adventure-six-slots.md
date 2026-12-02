@@ -1,6 +1,6 @@
 # away/1201-adventure-six-slots
 
-**away/1201-adventure-icons 위에 쌓음, 먼저 합쳐야 함.** 합치는 차례: away/1130-adventure-town-gems → away/1201-adventure-trinkets → away/1201-adventure-drops → away/1201-adventure-icons → 이 가지. (0f8a4f9 위. SQL은 drops 가지의 `20261201100000_adventure_drops.sql` 뒤에 실행한다.)
+**away/1201-adventure-icons 위에 쌓음, 먼저 합쳐야 함.** 합치는 차례: away/1130-adventure-town-gems → away/1201-adventure-trinkets → away/1201-adventure-drops → away/1201-adventure-icons → 이 가지. (0f8a4f9 위. SQL은 drops 가지의 `20261202300000_adventure_drops.sql` 뒤에 실행한다.)
 
 ## 한 일
 - 모험 장신구 칸이 최대 6칸이 된다(예전 8칸). 칸 값은 3~6번째 20만 / 100만 / 500만 / 2,500만 그대로, 넷째 보스를 잡은 뒤 다 열 수 있다.
@@ -11,13 +11,13 @@
 - 균형의 보석 드랍 줄은 모두 지웠다(drops 가지의 유령 늪 5단계, 저주받은 성·용의 둥지 6단계 줄 포함). 당분간 어디서도 나오지 않는다. 드랍 자리는 사용자가 나중에 새 맵과 함께 정한다(2026-12-01 사용자 "맵은 나중에 내가 추가 해줄것이다", PM 전달). 적정 보스 레벨 수치는 기획 세션이 따로 낸다.
 
 ## 바꾼 파일
-- supabase/migrations/20261201200000_adventure_six_slots.sql (새 파일)
+- supabase/migrations/20261202400000_adventure_six_slots.sql (새 파일)
 - src/game/adventureRules.ts (MAX_SLOTS 6, SLOT_PRICES 넷, slotCap 주석)
 - src/ui/adventure.ts (상점 필터 주석 한 줄. 칸 줄·장신구 탭·상점 보석 줄은 MAX_SLOTS와 shop 값을 따라 저절로 바뀜)
 - src/ui/adventureGear.ts, src/style.css는 바꾸지 않음(장신구 띠가 열린 칸만 그리고 줄바꿈이 flex라 6칸이 한 줄, 폭 520px 안)
 
 ## SQL
-- 있음: `supabase/migrations/20261201200000_adventure_six_slots.sql` (실행 전 읽기 쿼리·확인 쿼리는 파일 맨 위, 확인 쿼리 열여덟 칸 모두 true)
+- 있음: `supabase/migrations/20261202400000_adventure_six_slots.sql` (실행 전 읽기 쿼리·확인 쿼리는 파일 맨 위, 확인 쿼리 열여덟 칸 모두 true)
   1. 새 기록 표 `adventure_refund_slots_1201`(player, slots_before, gold, unequipped). RLS 켬, anon·authenticated 권한 없음.
   2. 7·8칸 비우기와 칸 값 돌려주기(한 문장). 그다음 제약 `adventure_owned_slot_check` 1~6, `adventure_players_slots_check` 2~6.
   3. `gem_all_1~6` value ×2.5, shop false(price·opens 그대로).

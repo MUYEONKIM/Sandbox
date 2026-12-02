@@ -31,13 +31,13 @@
 - 초보(잡은 보스 0)는 평원 보스를 못 넘는다(보석 1·2단계로도). 이번 변경과 따로인 문제.
 
 ## 바꾼 파일
-- supabase/migrations/20261130200000_adventure_town_gems.sql (새 파일)
+- supabase/migrations/20261202100000_adventure_town_gems.sql (새 파일)
 - src/net/adventure.ts (`AdvPowerView.townBonus?`)
 - src/ui/adventure.ts (스텟 줄 마을 %, 전투 스텟 식 줄)
 - src/game/adventureRules.ts (`TOWN_PCT = 0.001` 상수, 설명 주석)
 
 ## SQL
-- 있음: supabase/migrations/20261130200000_adventure_town_gems.sql (확인 쿼리는 파일 맨 위, 모든 칸 true)
+- 있음: supabase/migrations/20261202100000_adventure_town_gems.sql (확인 쿼리는 파일 맨 위, 모든 칸 true)
 - 하는 일: `adventure_power` 다시 만들기(20261128300000_adventure_presets.sql 본문 + 마을 % 몫 + `townBonus`, 실행 권한은 다시 막음), 보석 30줄 value·price 값 넣기, `foe_x` = 0.85.
 - ⚠ 되돌리기 어려운 것: 보석 효과가 바뀜(이미 산 보석도 새 값을 따름, 모두 커짐), 다음 전투부터 모든 몬스터 × 1.0625(되돌리려면 `foe_x`를 0.8로).
 - SQL보다 화면을 먼저 올려도 깨지지 않는다(`townBonus`가 없으면 화면은 예전처럼 보임). 반대로 SQL만 먼저 실행해도 예전 화면이 그대로 돈다.

@@ -1,6 +1,6 @@
 # away/1201-adventure-trinkets
 
-**away/1130-adventure-town-gems 위에 쌓음, 먼저 합쳐야 함.** (그 가지 커밋 3e4079f 위. `adventure_power`는 그 가지의 `20261130200000_adventure_town_gems.sql` 본문을 고친 것이다.)
+**away/1130-adventure-town-gems 위에 쌓음, 먼저 합쳐야 함.** (그 가지 커밋 3e4079f 위. `adventure_power`는 그 가지의 `20261202100000_adventure_town_gems.sql` 본문을 고친 것이다.)
 
 ## 한 일
 - 모험 장신구 세 가지를 더했다(3·4단계씩 여섯).
@@ -16,7 +16,7 @@
 - 장신구 아이콘 세 칸(팔찌, 부적, 반지)을 `adv-items.png` 11~13칸에 더했다. 기존 11칸은 그대로.
 
 ## 바꾼 파일
-- supabase/migrations/20261201000000_adventure_trinkets.sql (새 파일)
+- supabase/migrations/20261202200000_adventure_trinkets.sql (새 파일)
 - src/net/adventure.ts (AdvItem.kind)
 - src/game/adventureRules.ts (AdvFx ward·hunt·first, NO_FX, fightOnce에 부적·반지 곱)
 - src/ui/adventure.ts (itemEffect, 전투 숫자 칸 둘, 장신구 탭 끼기·빼기 허용, `canSwapTrinkets`, `EQUIP_FAIL`, `adventureCall`의 fail 인자)
@@ -28,7 +28,7 @@
 - public/sprites/adventure/adv-items.png (352×32 → 448×32)
 
 ## SQL
-- 있음: `supabase/migrations/20261201000000_adventure_trinkets.sql` (확인 쿼리는 파일 맨 위, 열두 칸 모두 true)
+- 있음: `supabase/migrations/20261202200000_adventure_trinkets.sql` (확인 쿼리는 파일 맨 위, 열두 칸 모두 true)
   - adventure_items.kind 제약에 'ward','hunt','first'를 더하고 여섯 줄 넣기(on conflict). 지금 장신구·보석 줄, leech 값은 건드리지 않음.
   - adventure_power: 장신구 loop에 ward·hunt·first(큰 값), guard := 1 − (1 − 무기 guard)(1 − ward), fx에 ward·hunt·first.
   - adventure_battle(20261128300000 8절 본문): 때리는 피해 × (1 + hunt)(spot kind가 normal이 아닐 때) × (1 + first)(첫 턴).
@@ -36,7 +36,7 @@
   - adventure_buy·sell·buy_slot은 그대로.
 - ⚠ 되돌리기 어려운 것: 없음에 가깝다. 실행하면 판 중 필드 장신구 끼기·빼기가 바로 풀린다.
 - 차례: SQL 먼저 실행해도 예전 화면은 깨지지 않는다(새 장신구는 아이콘 0번 칸, 효과 글 빈칸). 화면은 SQL 뒤에 올린다.
-- 20261130200000_adventure_town_gems.sql이 먼저 실행돼 있어야 한다(같은 함수 본문 위에 쌓음).
+- 20261202100000_adventure_town_gems.sql이 먼저 실행돼 있어야 한다(같은 함수 본문 위에 쌓음).
 
 ## 업데이트 내역 초안 (기획 세션 안 그대로)
 제목: 모험 장신구 세 가지가 늘고, 모험 중에도 장신구를 바꿔 낄 수 있습니다.

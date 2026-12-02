@@ -1,7 +1,17 @@
 # away/1201-adventure-maps-v11
 
-**away/1201-adventure-six-slots 위에 쌓음, 먼저 합쳐야 함.** 합치는 차례: away/1130-adventure-town-gems → away/1201-adventure-trinkets → away/1201-adventure-drops → away/1201-adventure-icons → away/1201-adventure-six-slots → 이 가지. (16cd714 위. SQL은 six-slots 가지의 `20261201200000_adventure_six_slots.sql` 뒤에 실행한다.)
+**합치는 방법: 이 가지 하나만 main에 합치면 모험 다섯 가지(town-gems → trinkets → drops → icons → six-slots)와 이 가지가 모두 들어간다.** 이 가지는 16cd714(six-slots) 위에 쌓았고, origin/main b894770을 이미 합쳤다(겹침 없음). 앞 가지들을 따로 합치지 않는다.
 away/1201-adventure-devpanel과는 파일이 겹치지 않는다(따로 합침).
+
+**운영 SQL 실행 순서(새 이름 다섯, 차례대로):**
+1. `20261202100000_adventure_town_gems.sql`
+2. `20261202200000_adventure_trinkets.sql`
+3. `20261202300000_adventure_drops.sql`
+4. `20261202400000_adventure_six_slots.sql`
+5. `20261202500000_adventure_maps_v11.sql` (판 초기화, 실행 직후 바로 푸시)
+- main의 `20261201000000_crop_sell_price.sql`·`20261202000000_room_lights.sql`은 이미 운영에 있는 것으로 보고 그 뒤에 온다. 다섯 파일은 그 둘과 겹치는 함수·표가 없다.
+- 파일 이름을 바꾼 까닭: main의 crop_sell_price가 trinkets(옛 `20261201000000`)와 버전이 같고, room_lights(`20261202000000`)가 우리 파일들보다 늦어서(away 규칙: 운영에 아직 안 낸 우리 파일 시각을 main 뒤로). 옛 이름 → 새 이름: 20261130200000 → 20261202100000(town_gems), 20261201000000 → 20261202200000(trinkets), 20261201100000 → 20261202300000(drops), 20261201200000 → 20261202400000(six_slots), 20261201300000 → 20261202500000(maps_v11).
+- 앞 가지들(town-gems, trinkets, drops, icons, six-slots)의 원래 가지에 있는 inbox에는 옛 파일 이름이 남아 있다. **이 가지 기준으로 본다.** 이 가지 안의 inbox 다섯은 새 이름으로 고쳤다.
 
 **⚠ SQL 있음, 판 초기화 있음. 운영 SQL 실행 직후 바로 배포해야 함.**
 
@@ -22,7 +32,7 @@ away/1201-adventure-devpanel과는 파일이 겹치지 않는다(따로 합침).
 - SQL 실행 때 판 중이던 사람의 판을 끝낸다(판 금화·마을 경험치·펫 친밀도 몰수, 드랍은 남김).
 
 ## 바꾼 파일
-- supabase/migrations/20261201300000_adventure_maps_v11.sql (새 파일)
+- supabase/migrations/20261202500000_adventure_maps_v11.sql (새 파일)
 - public/sprites/adventure/adv-maps.json (7~14지역 32맵 새로, version 11. 6b의 7a 포탈 도착 칸만 새 자리로. 1~6지역 다른 값은 그대로)
 - public/sprites/adventure/adv-lights.json (32맵 등불 줄 지움)
 - public/sprites/adventure/chapter-layout.json (7~14지역 wide·tall 배치)
@@ -31,7 +41,7 @@ away/1201-adventure-devpanel과는 파일이 겹치지 않는다(따로 합침).
 - `public/sprites/adventure/monster-spots.json`: 코드가 쓰는 곳이 없어(주석에만 나옴) 그대로 둠.
 
 ## SQL
-- 있음: `supabase/migrations/20261201300000_adventure_maps_v11.sql` (실행 전 읽기 쿼리·확인 쿼리는 파일 맨 위, 확인 쿼리 열일곱 칸 모두 true, 권한 다섯 칸 포함)
+- 있음: `supabase/migrations/20261202500000_adventure_maps_v11.sql` (실행 전 읽기 쿼리·확인 쿼리는 파일 맨 위, 확인 쿼리 열일곱 칸 모두 true, 권한 다섯 칸 포함)
   1. `adventure_minis` 새 중간 보스 6(gold 1, 세기는 그 지역 기존 둘의 평균, 무기는 그 맵 쪽 기존 무기).
   2. `adventure_item_drops` 심연·뼈 사막 새 중간 보스 넷에 6단계 보석 0.5%(18 → 22줄, 합 0.33 → 0.35). 12·14지역은 기존 중간 보스 줄이 없어 넣지 않음.
   3. `adventure_spots` 32맵 줄을 지우고 다시 넣음(309 → 315줄). 지금 줄과 (map, kind, level, art)로 짝지어 새 중간 보스 6줄만 더해짐을 스크립트로 확인.
@@ -43,7 +53,7 @@ away/1201-adventure-devpanel과는 파일이 겹치지 않는다(따로 합침).
   ① 판 중이던 사람의 판 금화·마을 EXP·펫 친밀도는 돌아오지 않는다. 손으로 돌려주려면 `adventure_run_reset_v11`(금화 = floor(run_gold), EXP = run_wins × 5,400).
   ② 32맵 몬스터 자리가 바뀐다. 되돌리려면 v10 자리와 화면 자료를 다시 넣어야 한다.
 - **차례: 사용자가 운영 SQL Editor에서 실행했다고 말한 직후 바로 푸시한다.** 그 사이 접속한 사람은 판이 없어져 싸움·이동이 오류가 나고, 예전 화면은 몬스터 자리가 서버와 달라 싸움이 거절된다. 새로고침하면 마을로 간다.
-- 파일 시각: main에 `20261202000000_room_lights.sql`이 이미 있다(이 파일보다 늦음). 규칙대로 main을 합칠 때 이 파일 시각을 그 뒤로(예: `20261202100000_adventure_maps_v11.sql`) 바꾸고, 파일 안에 제 이름이 나오는 곳(기록 표 comment 한 곳)도 함께 고친다. 내용은 순서와 상관없다(room_lights와 겹치는 표 없음).
+- 파일 시각: main을 합치며 `20261202500000`으로 바꿨다(위 '운영 SQL 실행 순서').
 
 ## 업데이트 내역 초안 (제목 줄 + 자세한 줄)
 제목: 모험 7~14지역 맵 32장의 모양을 새로 만들었습니다.
@@ -102,4 +112,17 @@ away/1201-adventure-devpanel과는 파일이 겹치지 않는다(따로 합침).
 
 ## main 기준
 - 시작한 커밋: 16cd714(away/1201-adventure-six-slots)
-- 마지막으로 합친 main 커밋: 합치지 않음
+- 마지막으로 합친 main 커밋: b894770(2026-12-02, 겹침 없이 합쳐짐)
+
+## main 합친 뒤 확인 (2026-12-02, 로컬)
+- 마이그레이션 다섯 이름을 `git mv`로 바꾸고, 파일 머리말·주석·기록 표 comment·inbox·`src/game/adventureRules.ts` 주석의 파일 이름을 새 이름으로 고쳤다.
+  - 한 곳만 남김: `20261202300000_adventure_drops.sql` 674줄(adventure_battle 함수 본문 안 주석의 `20261201100000_adventure_drops.sql`). 고치면 함수 본문 md5가 바뀌어 확인 쿼리 f_battle이 어긋나므로 옛 이름 그대로 둔다(뜻에는 상관없음).
+- 로컬 DB: `supabase_migrations.schema_migrations`의 옛 버전 다섯 줄을 새 버전으로 바꿈(update 5, 이미 적용된 내용이라 다시 돌리지 않음). 그다음 `npx supabase migration up`은 "Found local migration files to be inserted before the last migration"로 멈춰(main 두 파일이 마지막 적용 버전보다 앞 시각), `npx supabase migration up --include-all`로 crop_sell_price·room_lights를 적용했다. 두 파일은 우리 다섯 파일과 겹치는 함수·표가 없음을 먼저 확인했다. `db reset`은 쓰지 않았다.
+- 파일마다 맨 위 확인 쿼리(로컬, 자리값은 지금 기록 표 값):
+  - crop_sell_price 12/12, room_lights 10/10, maps_v11 17/17 true.
+  - town_gems 8/9: f_power false — 뒤 trinkets가 adventure_power를 다시 만들어 정상.
+  - trinkets 9/12: f_power·f_battle false — 뒤 drops가 두 함수를 다시 만듦. items_ok false — 뒤 drops·six_slots가 상점 칸(shop)·균형 값을 바꿈. 정상.
+  - drops 20/23: gem_all_ok·shop_off_ok·drops_ok false — 뒤 six_slots가 균형 값·상점·드랍 줄을 바꿈. 정상. f_battle·f_power 등 함수 md5는 true(이름 바꾸기로 본문이 바뀌지 않음).
+  - six_slots 17/18: drops_ok false — 뒤 maps_v11이 드랍 넷을 더해 22줄·0.35가 됨. 정상.
+- `npx tsc --noEmit`, `npm run build` 통과.
+- 브라우저(시험 계정 look-…@example.test): 게임이 뜨고 모험 창(들어가기 탭)·농협 창(씨앗·밭 줄)이 열림. 로그인 뒤 요청은 모두 200(crops sell_price 포함), 콘솔 오류는 가입 전 401 여덟 줄뿐. 시험 계정 지움.

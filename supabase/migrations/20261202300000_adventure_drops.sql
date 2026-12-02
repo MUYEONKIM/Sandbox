@@ -1,37 +1,80 @@
--- 모험 장신구 세 가지 추가와 판 중 장신구 끼기·빼기(2026-12-01, 사용자 1번 "A 셋 다 (추천)", 2번 "A 전투 사이 무료 (추천)").
--- 까닭: 장신구 종류가 적어 칸이 늘어도 고를 것이 없었고, 판 중에는 무기만 바꿀 수 있었다. 계산은 기획 세션 노트 trinkets-plan-1201.md 3·4절
---   (하나 더 낄 때 지역 +0.05~+0.18, 8칸 최상 조합 +0.14~+0.36, 판 중 바꿔 치기는 고정 최상보다 크지 않음).
+-- 모험 드랍·장신구 얻는 법 바꾸기(2026-12-01, PM 전달 사용자 답: 1 "8 -> 5 , 15 ->10, 무기만", 2 "보석 5·6 + 장신구 4 (추천)", 3 "산 값 돌려주고 거둠", 4 "3%").
+-- 까닭: 무기가 빨리 모이고, 높은 단계 보석·장신구를 마을 골드로 바로 살 수 있어 보스를 잡는 보람이 적었다. 계산은 기획 세션 노트 trinkets-plan-1201.md 6·7절
+--   (판당 무기 약 −35%, 판 안 도달 −0.0~−0.06, 4단계 장신구 하나 3%면 약 33판).
+--   장신구 값 조정(2026-12-01 후반 밸런스 시험 뒤, 사용자 "A안으로 낮춤 (추천)", "15%로 올림 (추천)"): 새 셋 4단계를 다 끼면 예전보다 도달 지역 +0.5~+0.9라
+--   A안 값으로 낮춤(+0.1~+0.5). 흡혈 3단계 15%면 4단계 없이 3단계만 가진 계정의 손해가 −0.3~−0.8에서 −0.25~−0.5로 줄어든다.
 -- 하는 일:
---   1. adventure_items.kind에 'ward', 'hunt', 'first'를 더하고 여섯 줄을 넣는다(값·열림은 지금 3·4단계와 같음). 지금 장신구·보석 줄은 건드리지 않는다.
---        ward_3 / ward_4   단단한 팔찌  받는 피해 −8% / −12%(무기 막기와 곱함)
---        hunt_3 / hunt_4   사냥꾼 부적  보스·중간 보스·수문장에게 주는 피해 +12% / +20%
---        first_3 / first_4 선제 반지    첫 턴 공격 피해 +100% / +150%(첫 턴의 모든 연타)
---        값 1,500,000 / 12,000,000, 열림(처음 잡은 보스 수) 1 / 2, sort 163·164·173·174·183·184
---   2. adventure_power(20261130200000_adventure_town_gems.sql 본문): 장신구 loop에 ward·hunt·first(같은 종류는 큰 값),
---      guard := 1 − (1 − 무기 guard)(1 − ward). fx에 ward·hunt·first를 더한다. 받는 피해 식(adventure_battle·adventure_combat)은 guard를 쓰므로 고치지 않는다.
---   3. adventure_battle(20261128300000_adventure_presets.sql 8절 본문): 때리는 피해에 × (1 + hunt)(보스·중간 보스·수문장), × (1 + first)(첫 턴). 나머지는 같다.
---   4. adventure_equip(20261117000000_adventure.sql 본문): 판 중이면 그 판의 필드(me.map = run_map)에서 허용, 아니면 'not in the field'.
---      판 밖은 예전처럼 시작마을(plains)에서만('not at the gate'). 'in run' 오류는 없앤다. adventure_buy·sell·buy_slot은 그대로(마을, 판 밖).
--- 다시 실행해도 된다(제약 다시 만들기, on conflict, create or replace).
+--   1. 설정 표: drop_normal 0.08 → 0.05, drop_boss 0.15 → 0.10(무기 드랍만).
+--   2. adventure_items: 칸 shop(상점에 나오는지, 기본 true). stat에 'all'(균형의 보석, 다섯 스텟에 같은 포인트).
+--      새 줄 learn_1(+15%, 2만), learn_3(+50%, 30만, 열림 1), learn_4(+75%, 드랍 전용), gem_all_1~6(400 / 1,200 / 5,000 / 24,000 / 240,000 / 2,400,000).
+--      learn_2는 +50% 20만 → +30% 10만. 지금 learn_2를 가진 줄은 learn_3으로 옮긴다(효과 같음, paid 그대로).
+--      shop false(20줄): 보석 5·6단계 12줄(gem_<스텟>_5·6, gem_all_5·6), 4단계 장신구 8줄(combo·sharp·leech·endure·ward·hunt·first·learn _4).
+--   3. 거두고 돌려주기: 산 4단계 장신구 7종(learn_4 빼고)·스텟 보석 5·6단계 10종(paid > 0인 줄)을 지우고, 산 값(paid) 전부를 마을 골드에 더한다.
+--      지운 줄은 새 표 adventure_refund_1201에 남긴다. 낀 것은 그 칸이 빈다(다른 칸은 그대로). 판 중인 사람은 다음 전투부터 빠진 채로 싸운다.
+--      paid > 0만 거두므로 다시 실행해도 한 번만 된다(이 SQL 뒤에는 그 줄을 살 수 없고, 드랍으로 얻은 줄은 paid 0).
+--   4. 새 표 adventure_item_drops(21줄): 보스 8곳 4단계 장신구 3%, 구름 정원 중간 보스 넷 5단계 보석 1.5%, 심연·유령 늪·뼈 사막 중간 보스 여섯 6단계 보석 0.5%,
+--      유령 늪 보스 균형 5 1%, 저주받은 성·용의 둥지 보스 균형 6 0.5%. item이 null이면 그 단계 스텟 보석 다섯 가운데 하나.
+--   5. adventure_battle(20261202200000_adventure_trinkets.sql 본문): 이긴 것이 보스·중간 보스면 그 자리 드랍 줄마다 chance × LUC 몫 × (1 + 무기 드랍 효과)로 굴린다.
+--      겹쳐 낄 수 없는 장신구는 이미 가지면 굴리지 않는다. 나오면 adventure_owned(paid 0, slot null). 결과 json 'items', 판 기록 adventure_players.run_items.
+--   6. adventure_start(20261117000000_adventure.sql)·adventure_settle(20261128400000_pets.sql, 펫 줄 그대로): run_items를 비우고, 판 결과에 'items'.
+--   7. adventure_power(20261202200000_adventure_trinkets.sql): 보석 합에 stat 'all'을 다섯 스텟 모두 더한다.
+--   8. adventure_buy(20261117000000_adventure.sql): shop false면 'unknown item'. adventure_view(20261128300000_adventure_presets.sql): shop 목록에 'shop', 판 값에 'items'.
+--   9. 장신구 값: 선제 반지 first_3 1.0 → 0.5, first_4 1.5 → 0.75 / 단단한 팔찌 ward_3 0.08 → 0.05, ward_4 0.12 → 0.08 /
+--      사냥꾼 부적 hunt_3 0.12 → 0.08, hunt_4 0.20 → 0.12 / 흡혈 목걸이 leech_3 0.10 → 0.15(운영 0.10은 2026-11-28 직접 실행한 SQL 값, 마이그레이션 기록과 로컬은 0.01).
+--      값을 넣는 식이라 다시 실행해도 같다. leech_4(운영 0.20)는 그대로.
 --
--- ⚠ 되돌리기 어려운 것: 없음에 가깝다(새 줄과 함수). 실행하면 판 중 필드에서 장신구 끼기·빼기가 바로 풀린다.
---   차례: 이 SQL을 먼저 실행해도 예전 화면은 깨지지 않는다(새 장신구는 아이콘 0번 칸, 효과 글 빈칸). 화면은 SQL 뒤에 올린다.
+-- ⚠ 되돌리기 어려운 것(운영):
+--   ① 산 4단계 장신구·5·6단계 보석이 모두 사라지고 그 산 값 전부가 마을 골드로 들어간다. 되돌리려면 adventure_refund_1201로 줄을 다시 넣고 골드를 빼야 하는데,
+--      그 사이 골드를 쓴 사람은 뺄 수 없다. 실행 전에 backup-prod.ps1로 백업하고, 아래 '실행 전 읽기 쿼리'로 돌려줄 골드 합을 먼저 사용자에게 보인다.
+--   ② learn_2(+50%)를 가진 사람은 learn_3으로 옮겨진다(효과 같음). learn_2 줄은 +30%가 된다.
+--   ③ 무기 드랍이 다음 전투부터 줄어든다(되돌리려면 adventure_tuning 두 줄).
+--   차례: SQL과 화면을 함께 올린다. SQL만 먼저면 예전 화면 상점에 shop false 줄이 보이지만 사기는 'unknown item'으로 막힌다.
 --
--- 확인 쿼리(운영 DB에서 읽기만, 모든 칸 true):
+-- 실행 전 읽기 쿼리(운영 DB에서 읽기만):
+--   select o.item, count(*) as n, sum(o.paid) as paid from public.adventure_owned as o
+--   where o.paid > 0 and o.item in ('combo_4', 'sharp_4', 'leech_4', 'endure_4', 'ward_4', 'hunt_4', 'first_4',
+--     'gem_hp_5', 'gem_hp_6', 'gem_atk_5', 'gem_atk_6', 'gem_def_5', 'gem_def_6', 'gem_agi_5', 'gem_agi_6', 'gem_luc_5', 'gem_luc_6')
+--   group by o.item order by o.item;
+--   select p.nickname, count(*) as n, sum(o.paid) as refund, p.gold as gold_now from public.adventure_owned as o join public.profiles as p on p.id = o.player
+--   where o.paid > 0 and o.item in ('combo_4', 'sharp_4', 'leech_4', 'endure_4', 'ward_4', 'hunt_4', 'first_4',
+--     'gem_hp_5', 'gem_hp_6', 'gem_atk_5', 'gem_atk_6', 'gem_def_5', 'gem_def_6', 'gem_agi_5', 'gem_agi_6', 'gem_luc_5', 'gem_luc_6')
+--   group by p.id, p.nickname, p.gold order by refund desc;
+--   select count(*) as learn_2_rows from public.adventure_owned where item = 'learn_2';
+--
+-- 확인 쿼리(운영 DB에서 읽기만, 모든 칸 true. refund_rows의 N은 위 첫 쿼리 n의 합으로 바꾼다):
 --   select
---     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_power(uuid)')) = '3f535926aeaaf1089b53de868fe163c9', false) as f_power,
---     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_battle(text, integer, integer)')) = '4d5c1bc818870e4c8526b93711784791', false) as f_battle,
---     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_equip(integer, bigint)')) = 'cafccd52c1365e9ce651ea8c7156f206', false) as f_equip,
---     (select count(*) from public.adventure_items where (id, kind, tier, value, price, opens, sort) in (values
---       ('ward_3', 'ward', 3, 0.08, 1500000, 1, 163), ('ward_4', 'ward', 4, 0.12, 12000000, 2, 164),
---       ('hunt_3', 'hunt', 3, 0.12, 1500000, 1, 173), ('hunt_4', 'hunt', 4, 0.20, 12000000, 2, 174),
---       ('first_3', 'first', 3, 1.0, 1500000, 1, 183), ('first_4', 'first', 4, 1.5, 12000000, 2, 184))) = 6 as items_ok,
---     (select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.adventure_items'::regclass and conname = 'adventure_items_kind_check')
---       like '%''ward''%''hunt''%''first''%' as kind_ok,
+--     (select jsonb_object_agg(key, value) from public.adventure_tuning where key in ('drop_normal', 'drop_boss')) = '{"drop_normal": 0.05, "drop_boss": 0.10}' as tuning_ok,
+--     (select count(*) from public.adventure_items where (id, tier, value, price, opens, shop) in (values
+--       ('learn_1', 1, 0.15, 20000, 0, true), ('learn_2', 2, 0.3, 100000, 0, true),
+--       ('learn_3', 3, 0.5, 300000, 1, true), ('learn_4', 4, 0.75, 12000000, 2, false)) and kind = 'learn') = 4 as learn_ok,
+--     (select count(*) from public.adventure_items where kind = 'gem' and stat = 'all' and stack and (tier, value, price, opens, shop) in (values
+--       (1, 400, 20000, 0, true), (2, 1200, 100000, 0, true), (3, 5000, 500000, 1, true), (4, 24000, 2000000, 2, true),
+--       (5, 240000, 10000000, 4, false), (6, 2400000, 50000000, 6, false))) = 6 as gem_all_ok,
+--     (select count(*) from public.adventure_items where (id, value) in (values
+--       ('first_3', 0.5), ('first_4', 0.75), ('ward_3', 0.05), ('ward_4', 0.08), ('hunt_3', 0.08), ('hunt_4', 0.12), ('leech_3', 0.15))) = 7 as trinket_values_ok,
+--     (select count(*) from public.adventure_items where not shop) = 20
+--       and (select count(*) from public.adventure_items where not shop and ((kind = 'gem' and tier >= 5) or (kind <> 'gem' and tier = 4))) = 20 as shop_off_ok,
+--     not exists (select 1 from public.adventure_owned as o join public.adventure_items as i on i.id = o.item where not i.shop and o.paid > 0) as reclaimed,
+--     not exists (select 1 from public.adventure_owned as o where o.item = 'learn_2'
+--       and o.bought_at < coalesce((select min(refunded_at) from public.adventure_refund_1201), now() - interval '1 minute')) as learn_moved,
+--     (select count(*) from public.adventure_refund_1201) = N as refund_rows,
+--     (select count(*) from public.adventure_item_drops) = 21 and (select sum(chance) from public.adventure_item_drops) = 0.35 as drops_ok,
+--     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_power(uuid)')) = '3bf2cd4ef315b192ca1d414d4f15c44e', false) as f_power,
+--     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_battle(text, integer, integer)')) = '74338448215718430955c262f36d219c', false) as f_battle,
+--     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_settle(uuid, text)')) = 'd06ade7689cdd5a061167d29d6d8f41a', false) as f_settle,
+--     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_start()')) = '081de7406e5c6ae01fe4c0390e55b731', false) as f_start,
+--     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_buy(text)')) = 'd4b2d4e316b016f6054bb04e1fce13c3', false) as f_buy,
+--     coalesce((select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = to_regprocedure('public.adventure_view(uuid)')) = 'edd641124c83ce42ecbc5a2fdd2a5fe6', false) as f_view,
 --     coalesce(not has_function_privilege('authenticated', to_regprocedure('public.adventure_power(uuid)'), 'execute')
---       and not has_function_privilege('anon', to_regprocedure('public.adventure_power(uuid)'), 'execute'), false) as power_private,
---     coalesce(has_function_privilege('authenticated', to_regprocedure('public.adventure_equip(integer, bigint)'), 'execute')
---       and not has_function_privilege('anon', to_regprocedure('public.adventure_equip(integer, bigint)'), 'execute'), false) as equip_auth_only,
+--       and not has_function_privilege('anon', to_regprocedure('public.adventure_power(uuid)'), 'execute')
+--       and not has_function_privilege('authenticated', to_regprocedure('public.adventure_settle(uuid, text)'), 'execute')
+--       and not has_function_privilege('authenticated', to_regprocedure('public.adventure_view(uuid)'), 'execute'), false) as inner_private,
+--     coalesce(has_function_privilege('authenticated', to_regprocedure('public.adventure_buy(text)'), 'execute')
+--       and not has_function_privilege('anon', to_regprocedure('public.adventure_buy(text)'), 'execute'), false) as buy_auth_only,
+--     not has_table_privilege('authenticated', 'public.adventure_item_drops', 'SELECT,INSERT,UPDATE,DELETE')
+--       and not has_table_privilege('anon', 'public.adventure_item_drops', 'SELECT,INSERT,UPDATE,DELETE')
+--       and not has_table_privilege('authenticated', 'public.adventure_refund_1201', 'SELECT,INSERT,UPDATE,DELETE')
+--       and not has_table_privilege('anon', 'public.adventure_refund_1201', 'SELECT,INSERT,UPDATE,DELETE') as new_tables_private,
 --     (select string_agg(attname, ',' order by attname) from pg_attribute where attrelid = 'public.profiles'::regclass and attnum > 0 and not attisdropped
 --       and has_column_privilege('authenticated', attrelid, attnum, 'UPDATE')) = 'inventory,map,x,y' as profiles_update_cols,
 --     (select string_agg(p, ',') from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
@@ -44,28 +87,129 @@
 --           and (has_column_privilege('anon', c.oid, a.attnum, 'INSERT,UPDATE') or has_column_privilege('authenticated', c.oid, a.attnum, 'INSERT,UPDATE'))))) as no_open_writes,
 --     (select string_agg(distinct tablename || ':' || cmd, ',' order by tablename || ':' || cmd) from pg_policies
 --       where schemaname = 'public' and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')) = 'blocks:DELETE,blocks:INSERT,profiles:UPDATE' as same_write_policies;
---   칸 뜻: f_power·f_battle·f_equip 새 함수 본문, items_ok 새 여섯 줄, kind_ok 종류 제약에 새 셋, power_private adventure_power는 화면이 직접 못 부름,
---     equip_auth_only 끼기는 로그인한 사람만, 뒤 다섯 칸은 권한 확인(docs/agent/workflow.md 3절, 20261128410000_profiles_grants.sql).
+--   칸 뜻: tuning_ok 무기 드랍 두 값, learn_ok·gem_all_ok 새 줄 값, trinket_values_ok 조정한 장신구 일곱 값, shop_off_ok 상점에서 뺀 20줄, reclaimed 산 높은 단계가 남지 않음,
+--     learn_moved 예전 learn_2가 모두 learn_3으로 옮겨짐(실행 뒤 1분 안에는 거둔 줄이 없으면 false가 날 수 있음), refund_rows 기록 표 줄 수 = 실행 전 세기,
+--     drops_ok 드랍 표 21줄, f_* 새 함수 본문, inner_private 안쪽 함수는 화면이 직접 못 부름, buy_auth_only 사기는 로그인한 사람만,
+--     new_tables_private 새 표 두 개에 화면 권한 없음, 뒤 다섯 칸은 권한 확인(docs/agent/workflow.md 3절, 20261128410000_profiles_grants.sql).
 
--- ───────── 1. 장신구 종류 ─────────
-alter table public.adventure_items drop constraint if exists adventure_items_kind_check;
-alter table public.adventure_items add constraint adventure_items_kind_check
-  check (kind in ('gem', 'learn', 'pouch', 'combo', 'sharp', 'leech', 'endure', 'ward', 'hunt', 'first'));
+-- ───────── 1. 무기 드랍 ─────────
+update public.adventure_tuning set value = 0.05,
+  note = '보통 몬스터·수문장 무기 드랍 기본 확률(0.05 = 5%, 2026-12-01 0.08에서). 실제 확률 = 이 값 × (1 + LUC ÷ (LUC + 4 × 몬스터 레벨)) × 구역 드랍 배수 × (1 + 장착 무기 드랍 효과)'
+  where key = 'drop_normal';
+update public.adventure_tuning set value = 0.10,
+  note = '보스·중간 보스 무기 드랍 기본 확률(0.10 = 10%, 2026-12-01 0.15에서). 곱하는 것은 drop_normal과 같다'
+  where key = 'drop_boss';
 
--- 새 장신구 여섯 줄(값·열림은 지금 3·4단계와 같다). 지금 줄은 건드리지 않는다.
-insert into public.adventure_items (id, kind, tier, name, stat, value, value2, price, opens, stack, sort) values
-  ('ward_3', 'ward', 3, '단단한 팔찌', null, 0.08, null, 1500000, 1, false, 163),
-  ('ward_4', 'ward', 4, '단단한 팔찌', null, 0.12, null, 12000000, 2, false, 164),
-  ('hunt_3', 'hunt', 3, '사냥꾼 부적', null, 0.12, null, 1500000, 1, false, 173),
-  ('hunt_4', 'hunt', 4, '사냥꾼 부적', null, 0.20, null, 12000000, 2, false, 174),
-  ('first_3', 'first', 3, '선제 반지', null, 1.0, null, 1500000, 1, false, 183),
-  ('first_4', 'first', 4, '선제 반지', null, 1.5, null, 12000000, 2, false, 184)
-on conflict (id) do update set
-  kind = excluded.kind, tier = excluded.tier, name = excluded.name, stat = excluded.stat, value = excluded.value,
-  value2 = excluded.value2, price = excluded.price, opens = excluded.opens, stack = excluded.stack, sort = excluded.sort;
+-- ───────── 2. 장신구 줄 ─────────
+alter table public.adventure_items add column if not exists shop boolean not null default true;
+comment on column public.adventure_items.shop is '상점에 나오는지(false는 보스 드랍 전용, adventure_buy가 막음)';
+alter table public.adventure_items drop constraint if exists adventure_items_stat_check;
+alter table public.adventure_items add constraint adventure_items_stat_check
+  check (stat in ('hp', 'atk', 'def', 'agi', 'luc', 'all'));
 
--- ───────── 2. 전투 세기 ─────────
--- adventure_power: 20261130200000_adventure_town_gems.sql 본문 + ward·hunt·first.
+-- price check(> 0) 때문에 드랍 전용 줄도 값을 둔다(상점에 안 나와 화면에 안 보임).
+insert into public.adventure_items (id, kind, tier, name, stat, value, value2, price, opens, stack, sort, shop) values
+  ('learn_1', 'learn', 1, '배움의 보석', null, 0.15, null, 20000, 0, false, 101, true),
+  ('learn_3', 'learn', 3, '배움의 보석', null, 0.5, null, 300000, 1, false, 103, true),
+  ('learn_4', 'learn', 4, '배움의 보석', null, 0.75, null, 12000000, 2, false, 104, false),
+  ('gem_all_1', 'gem', 1, '균형의 보석', 'all', 400, null, 20000, 0, true, 61, true),
+  ('gem_all_2', 'gem', 2, '균형의 보석', 'all', 1200, null, 100000, 0, true, 62, true),
+  ('gem_all_3', 'gem', 3, '균형의 보석', 'all', 5000, null, 500000, 1, true, 63, true),
+  ('gem_all_4', 'gem', 4, '균형의 보석', 'all', 24000, null, 2000000, 2, true, 64, true),
+  ('gem_all_5', 'gem', 5, '균형의 보석', 'all', 240000, null, 10000000, 4, true, 65, false),
+  ('gem_all_6', 'gem', 6, '균형의 보석', 'all', 2400000, null, 50000000, 6, true, 66, false)
+on conflict (id) do update set kind = excluded.kind, tier = excluded.tier, name = excluded.name, stat = excluded.stat, value = excluded.value,
+  value2 = excluded.value2, price = excluded.price, opens = excluded.opens, stack = excluded.stack, sort = excluded.sort, shop = excluded.shop;
+
+-- 배움 50%(learn_2)를 가진 줄은 learn_3으로 옮긴다. learn_2가 아직 50%일 때만 돌아서 다시 실행해도 한 번만 된다. paid는 그대로(팔면 산 값 절반).
+update public.adventure_owned as o set item = 'learn_3'
+  where o.item = 'learn_2' and exists (select 1 from public.adventure_items as i where i.id = 'learn_2' and i.value = 0.5);
+update public.adventure_items set value = 0.3, price = 100000 where id = 'learn_2';
+
+-- 상점에서 빼는 줄(보석 5·6단계, 4단계 장신구). 나머지는 상점에 둔다.
+update public.adventure_items set shop = not ((kind = 'gem' and tier >= 5) or (kind <> 'gem' and tier = 4));
+
+-- 장신구 값 조정(2026-12-01 후반 밸런스 시험 뒤, 머리말 9번). 값을 넣는 식이라 다시 실행해도 같다.
+update public.adventure_items as i set value = v.value
+  from (values ('first_3', 0.5), ('first_4', 0.75), ('ward_3', 0.05), ('ward_4', 0.08), ('hunt_3', 0.08), ('hunt_4', 0.12), ('leech_3', 0.15))
+    as v (id, value)
+  where i.id = v.id;
+
+-- ───────── 3. 거두고 돌려주기 ─────────
+create table if not exists public.adventure_refund_1201 (
+  owned_id bigint primary key,
+  player uuid not null,
+  item text not null,
+  paid numeric not null,
+  slot integer,
+  refunded_at timestamptz not null default now()
+);
+comment on table public.adventure_refund_1201 is '2026-12-01 상점에서 뺀 높은 단계를 거두고 산 값(paid)을 골드로 돌려준 기록(20261202300000_adventure_drops.sql)';
+alter table public.adventure_refund_1201 enable row level security;
+revoke all on table public.adventure_refund_1201 from anon, authenticated;
+
+-- paid > 0(산 것)만 거둔다. 드랍으로 얻은 줄(paid 0)은 건드리지 않아 다시 실행해도 아무것도 바뀌지 않는다.
+with gone as (
+  delete from public.adventure_owned as o
+  where o.paid > 0 and o.item in ('combo_4', 'sharp_4', 'leech_4', 'endure_4', 'ward_4', 'hunt_4', 'first_4',
+    'gem_hp_5', 'gem_hp_6', 'gem_atk_5', 'gem_atk_6', 'gem_def_5', 'gem_def_6', 'gem_agi_5', 'gem_agi_6', 'gem_luc_5', 'gem_luc_6')
+  returning o.id, o.player, o.item, o.paid, o.slot
+), logged as (
+  insert into public.adventure_refund_1201 (owned_id, player, item, paid, slot)
+  select gone.id, gone.player, gone.item, gone.paid, gone.slot from gone
+  on conflict do nothing
+  returning player, paid
+)
+update public.profiles as p set gold = p.gold + r.total
+  from (select logged.player, sum(logged.paid) as total from logged group by logged.player) as r
+  where p.id = r.player;
+
+-- ───────── 4. 드랍 표 ─────────
+-- 보스·중간 보스를 이길 때마다 줄마다 굴린다(adventure_battle). spot 'boss'는 idx null, 'mini'는 중간 보스 idx.
+-- item이 null이면 그 tier 스텟 보석(hp·atk·def·agi·luc) 가운데 하나. chance는 기본 확률이고 LUC 몫과 무기 드랍 효과를 곱한다.
+create table if not exists public.adventure_item_drops (
+  id integer generated always as identity primary key,
+  zone text not null references public.adventure_zones (id),
+  spot text not null check (spot in ('boss', 'mini')),
+  idx integer,
+  item text references public.adventure_items (id),
+  tier integer not null,
+  chance numeric not null check (chance >= 0 and chance <= 1),
+  constraint adventure_item_drops_key unique nulls not distinct (zone, spot, idx, item, tier)
+);
+comment on table public.adventure_item_drops is '보스·중간 보스 장신구·보석 드랍(2026-12-01). chance만 고친다.';
+alter table public.adventure_item_drops enable row level security;
+revoke all on table public.adventure_item_drops from anon, authenticated;
+
+insert into public.adventure_item_drops (zone, spot, idx, item, tier, chance) values
+  ('adv_2', 'boss', null, 'endure_4', 4, 0.03),
+  ('adv_3', 'boss', null, 'leech_4', 4, 0.03),
+  ('adv_4', 'boss', null, 'ward_4', 4, 0.03),
+  ('adv_5', 'boss', null, 'combo_4', 4, 0.03),
+  ('adv_6', 'boss', null, 'sharp_4', 4, 0.03),
+  ('adv_7', 'boss', null, 'hunt_4', 4, 0.03),
+  ('adv_8', 'boss', null, 'first_4', 4, 0.03),
+  ('adv_9', 'boss', null, 'learn_4', 4, 0.03),
+  ('adv_6', 'mini', 1, null, 5, 0.015),
+  ('adv_6', 'mini', 2, null, 5, 0.015),
+  ('adv_6', 'mini', 3, null, 5, 0.015),
+  ('adv_6', 'mini', 4, null, 5, 0.015),
+  ('adv_9', 'mini', 1, null, 6, 0.005),
+  ('adv_9', 'mini', 2, null, 6, 0.005),
+  ('adv_10', 'mini', 1, null, 6, 0.005),
+  ('adv_10', 'mini', 2, null, 6, 0.005),
+  ('adv_11', 'mini', 1, null, 6, 0.005),
+  ('adv_11', 'mini', 2, null, 6, 0.005),
+  ('adv_10', 'boss', null, 'gem_all_5', 5, 0.01),
+  ('adv_12', 'boss', null, 'gem_all_6', 6, 0.005),
+  ('adv_13', 'boss', null, 'gem_all_6', 6, 0.005)
+on conflict on constraint adventure_item_drops_key do nothing;
+
+-- 판에서 얻은 장신구·보석 id(판 결과 창에 보임). 판이 끝나면 비운다.
+alter table public.adventure_players add column if not exists run_items jsonb not null default '[]';
+
+-- ───────── 5. 스텟(균형의 보석) ─────────
+-- adventure_power: 20261202200000_adventure_trinkets.sql 본문 + stat 'all'.
 create or replace function public.adventure_power(who uuid) returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -170,12 +314,13 @@ begin
   ) as done;
 
   -- 보석: 그 스텟 고정 포인트(2026-11-19 사용자 "보석은 %로 하지않고, 절대값으로 한다.", 기획 9장). 예전은 % 합
+  -- 균형의 보석(stat 'all', 2026-12-01)은 다섯 스텟 모두에 같은 포인트를 더한다. 'gem' 결과도 다섯에 들어간다.
   select
-    coalesce(sum(i.value) filter (where i.stat = 'hp'), 0),
-    coalesce(sum(i.value) filter (where i.stat = 'atk'), 0),
-    coalesce(sum(i.value) filter (where i.stat = 'def'), 0),
-    coalesce(sum(i.value) filter (where i.stat = 'agi'), 0),
-    coalesce(sum(i.value) filter (where i.stat = 'luc'), 0)
+    coalesce(sum(i.value) filter (where i.stat in ('hp', 'all')), 0),
+    coalesce(sum(i.value) filter (where i.stat in ('atk', 'all')), 0),
+    coalesce(sum(i.value) filter (where i.stat in ('def', 'all')), 0),
+    coalesce(sum(i.value) filter (where i.stat in ('agi', 'all')), 0),
+    coalesce(sum(i.value) filter (where i.stat in ('luc', 'all')), 0)
   into g_hp, g_atk, g_def, g_agi, g_luc
   from public.adventure_owned as o join public.adventure_items as i on i.id = o.item
   where o.player = who and o.slot is not null and i.kind = 'gem';
@@ -265,8 +410,8 @@ $$;
 
 revoke execute on function public.adventure_power(uuid) from public, anon, authenticated;
 
--- ───────── 3. 전투 ─────────
--- adventure_battle: 20261128300000_adventure_presets.sql 8절 본문 + hunt·first.
+-- ───────── 6. 전투(장신구·보석 드랍) ─────────
+-- adventure_battle: 20261202200000_adventure_trinkets.sql 본문 + 드랍 표 굴림·run_items·결과 'items'.
 create or replace function public.adventure_battle(map text, x integer, y integer) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -321,6 +466,10 @@ declare
   t_foe_hp numeric; t_foe_atk numeric; t_foe numeric;
   t_exp3 numeric; t_exp2 numeric; t_exp15 numeric; t_drop3 numeric; t_drop2 numeric; t_foe_hp_half numeric; t_foe_atk_half numeric;
   t_bp_boss numeric; t_bp_mini numeric;
+  -- 장신구·보석 드랍(2026-12-01): 드랍 표 한 줄, 나온 장신구 id, 이번 전투에 나온 것들
+  dr record;
+  got text;
+  got_items jsonb := '[]';
 begin
   -- 정각이 지났으면 랭킹 칭호를 먼저 다시 정한다(프로필을 잠그기 전에, 2026-11-28). 칭호 효과는 adventure_power가 본다.
   perform public.refresh_rank_titles();
@@ -522,7 +671,7 @@ begin
       -- "LUC, 장착무기의 드랍효과는 적용되야한다."(중간 보스도 같음은 PM이 정함). 상한은 두지 않는다(가장 높으면 약 0.15 × 2 × 1.75 ≈ 52%).
       -- 예전: 0.002(같은 날 "안 2: 일반 몹과 같은 식 (추천)", 처음 잡을 때 반드시 주던 것과 판마다 처음 이길 때만(fresh) 2%는 없앴다).
       -- 보스 자리에는 구역 보너스가 없어 drop_mul은 1이다. 처음 잡을 때 금화 × 5, BP, firstBoss·firstMini·firstKill, 나오는 무기, 가진 수 5에서 멈춤은 그대로다.
-      -- 0.15는 설정 표 drop_boss(2026-11-23 사용자 "옮겨").
+      -- 0.15는 설정 표 drop_boss(2026-11-23 사용자 "옮겨"). 2026-12-01 0.15 → 0.10(사용자 "15 ->10, 무기만", 20261201100000_adventure_drops.sql).
       if random() < t_drop_boss * (1 + luc / (luc + 4 * lv)) * drop_mul * (1 + coalesce((pw -> 'fx' ->> 'drop')::numeric, 0)) then
         if is_boss then
           select w.id into dropped from public.adventure_weapons as w where w.zone = z.id and w.boss order by w.id limit 1;
@@ -531,7 +680,7 @@ begin
         end if;
       end if;
     elsif random() < t_drop_normal * (1 + luc / (luc + 4 * lv)) * drop_mul * (1 + coalesce((pw -> 'fx' ->> 'drop')::numeric, 0)) then
-      -- 0.08은 설정 표 drop_normal(2026-11-23 사용자 "옮겨").
+      -- 0.08은 설정 표 drop_normal(2026-11-23 사용자 "옮겨"). 2026-12-01 0.08 → 0.05(사용자 "8 -> 5").
       -- 보통 몬스터 무기 기본값 8%(2026-11-23 사용자 "일반 몬스터 무기 드랍 비율을 지금의 10배로 올린다." 뒤 "일반 몬스터 무기 드롭률 8%로 올리자.", 예전 0.2%).
       -- LUC 몫, 구역 drop_mul(일곱 빛 드롭 방 × 2·× 3), 장착 무기 드랍 효과는 그대로 곱한다(가장 높으면 약 0.08 × 2 × 3 × 1.75 ≈ 84%, 1을 넘지 않음).
       -- 장착 무기 드랍 +25~75%는 보통 몬스터 드랍과 보스·중간 보스 무기에 똑같이 붙는다(2026-11-21부터, 위 식)
@@ -547,6 +696,34 @@ begin
         select pool.id, sum(pool.weight) over (order by pool.id) as upto, sum(pool.weight) over () as total from pool
       )
       select ranges.id into dropped from ranges where ranges.upto > roll * ranges.total order by ranges.upto limit 1;
+    end if;
+    -- 장신구·보석 드랍(2026-12-01 사용자 "보석 5·6 + 장신구 4 (추천)", "3%", 기획 trinkets-plan-1201.md 7절): 이긴 것이 보스·중간 보스면
+    -- 그 자리의 드랍 표 줄마다 굴린다. 확률 = chance × LUC 몫 × (1 + 장착 무기 드랍 효과)(무기 보스 드랍과 같은 몫, 구역 보너스 없음).
+    -- 겹쳐 낄 수 없는 장신구(stack false)는 이미 가지면(낌·안 낌 모두) 굴리지 않는다. item이 null이면 그 tier 스텟 보석 다섯 가운데 하나(같은 확률).
+    -- 나온 것은 adventure_owned에 paid 0, slot null로 넣는다(팔면 0G). 무기 드랍과 따로 굴린다.
+    if is_boss or is_mini then
+      for dr in
+        select d.item, d.tier, d.chance from public.adventure_item_drops as d
+        where d.zone = z.id and d.spot = case when is_boss then 'boss' else 'mini' end
+          and d.idx is not distinct from case when is_mini then m.idx end
+        order by d.id
+      loop
+        continue when dr.item is not null
+          and exists (select 1 from public.adventure_items as i where i.id = dr.item and not i.stack)
+          and exists (select 1 from public.adventure_owned as o where o.player = me.id and o.item = dr.item);
+        if random() < dr.chance * (1 + luc / (luc + 4 * lv)) * (1 + coalesce((pw -> 'fx' ->> 'drop')::numeric, 0)) then
+          got := coalesce(dr.item, (
+            select i.id from public.adventure_items as i
+            where i.kind = 'gem' and i.tier = dr.tier and i.stat in ('hp', 'atk', 'def', 'agi', 'luc')
+            order by random() limit 1
+          ));
+          if got is not null then
+            insert into public.adventure_owned (player, item, paid, slot) values (me.id, got, 0, null);
+            got_items := got_items || to_jsonb(got);
+          end if;
+        end if;
+      end loop;
+      a.run_items := a.run_items || got_items;
     end if;
     -- 수문장(평원 1, 2026-11-19 사용자 "통로에 길을 막고 있는 화산폭풍의 일반몹 수문장"): 이기면 이번 판에 그 맵의 높은 지역 포탈이 열린다('gate:맵'). BP는 없다.
     if s.kind = 'gate' and not (('gate:' || s.map) = any (a.run_bosses)) then
@@ -579,7 +756,7 @@ begin
     bp = a.bp, run_level = a.run_level, run_exp = a.run_exp, run_points = a.run_points,
     run_hp = a.run_hp, run_atk = a.run_atk, run_def = a.run_def, run_agi = a.run_agi, run_luc = a.run_luc,
     run_gold = a.run_gold, run_wins = a.run_wins, run_losses = a.run_losses, run_drops = a.run_drops,
-    run_bosses = a.run_bosses, last_battle_at = now(),
+    run_bosses = a.run_bosses, run_items = a.run_items, last_battle_at = now(),
     -- 최고 레벨: 판 레벨이 지금까지보다 오르면 함께 올린다(같은 레벨이면 먼저 닿은 때를 남김).
     best_level = greatest(q.best_level, a.run_level),
     best_at = case when a.run_level > q.best_level then now() else q.best_at end
@@ -604,6 +781,7 @@ begin
     'gold', gold_gain::text,
     'drop', dropped,
     'dropCopies', drop_copies,
+    'items', got_items,
     'firstBoss', is_boss and first_kill,
     'firstMini', is_mini and first_kill,
     'firstKill', first_kill,
@@ -614,58 +792,173 @@ begin
 end;
 $$;
 
--- ───────── 4. 장신구 끼기 ─────────
--- adventure_equip: 20261117000000_adventure.sql 본문 + 판 중 필드 허용.
--- 보석이 아닌 장신구는 한 종류에 하나만 낀다.
-create or replace function public.adventure_equip(slot integer, item bigint) returns jsonb
+-- ───────── 7. 판 시작·끝(run_items) ─────────
+-- adventure_start: 20261117000000_adventure.sql 본문 + run_items 비움.
+create or replace function public.adventure_start() returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  a public.adventure_players%rowtype;
+begin
+  perform 1 from public.profiles as p where p.id = auth.uid() for update;
+  if not found then
+    raise exception 'no profile';
+  end if;
+  a := public.adventure_prepare(auth.uid());
+  if not a.in_run then
+    update public.adventure_players as x set
+      in_run = true, bp = 20, run_map = 'adv_gate', run_bosses = '{}', run_level = 1, run_exp = 0, run_points = 0,
+      run_hp = 0, run_atk = 0, run_def = 0, run_agi = 0, run_luc = 0, run_gold = 0, run_wins = 0, run_losses = 0, run_drops = '[]',
+      run_items = '[]'
+      where x.player = auth.uid();
+  end if;
+  return public.adventure_view(auth.uid());
+end;
+$$;
+
+-- adventure_settle: 20261128400000_pets.sql 본문(펫 줄 그대로) + 판 결과 'items', run_items 비움.
+create or replace function public.adventure_settle(who uuid, reason text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  a public.adventure_players%rowtype;
+  town_exp integer;
+  town_gold numeric;
+  outcome jsonb;
+begin
+  select * into strict a from public.adventure_players as x where x.player = who for update;
+  if not a.in_run then
+    return null;
+  end if;
+  town_exp := a.run_wins * 5400;
+  town_gold := floor(a.run_gold);
+  if town_exp > 0 then
+    perform public.gain_exp(who, town_exp);
+  end if;
+  if town_gold > 0 then
+    update public.profiles as p set gold = p.gold + town_gold where p.id = who;
+  end if;
+  perform public.pet_after_adventure(who);
+  outcome := jsonb_build_object(
+    'reason', reason, 'map', a.run_map, 'level', a.run_level::text, 'wins', a.run_wins, 'losses', a.run_losses,
+    'exp', a.run_exp::text, 'townExp', town_exp, 'gold', a.run_gold::text, 'townGold', town_gold::text, 'drops', a.run_drops,
+    'items', a.run_items
+  );
+  update public.adventure_players as x set
+    in_run = false, bp = 20, run_map = null, run_bosses = '{}', run_level = 1, run_exp = 0, run_points = 0,
+    run_hp = 0, run_atk = 0, run_def = 0, run_agi = 0, run_luc = 0, run_gold = 0, run_wins = 0, run_losses = 0,
+    run_drops = '[]', run_items = '[]', last_result = outcome
+    where x.player = who;
+  return outcome;
+end;
+$$;
+
+revoke execute on function public.adventure_settle(uuid, text) from public, anon, authenticated;
+
+-- ───────── 8. 상점 ─────────
+-- adventure_buy: 20261117000000_adventure.sql 본문 + shop false 막음.
+create or replace function public.adventure_buy(item text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
   me public.profiles%rowtype;
   a public.adventure_players%rowtype;
   it public.adventure_items%rowtype;
+  free_slot integer;
 begin
   select * into me from public.profiles as p where p.id = auth.uid() for update;
   if not found then
     raise exception 'no profile';
   end if;
-  a := public.adventure_prepare(me.id);
-  -- 판 중에는 그 판의 필드에서 끼고 뺀다(2026-12-01 사용자 "A 전투 사이 무료"). 판 밖은 예전처럼 시작마을에서만.
-  -- 전투는 걸 때 adventure_power를 읽으므로 바꾼 장신구는 다음 전투부터 든다. 횟수·비용 제한 없음(무기 장착과 같음).
-  if a.in_run then
-    if me.map is distinct from a.run_map then
-      raise exception 'not in the field';
-    end if;
-  elsif me.map <> 'plains' then
+  if me.map <> 'plains' then
     raise exception 'not at the gate';
   end if;
-  if adventure_equip.slot is null or adventure_equip.slot < 1 or adventure_equip.slot > a.slots then
-    raise exception 'bad slot';
+  a := public.adventure_prepare(me.id);
+  if a.in_run then
+    raise exception 'in run';
   end if;
-  if adventure_equip.item is not null then
-    select i.* into it from public.adventure_owned as o join public.adventure_items as i on i.id = o.item
-      where o.id = adventure_equip.item and o.player = me.id;
-    if not found then
-      raise exception 'not owned';
-    end if;
-    if not it.stack and exists (
-      select 1 from public.adventure_owned as o join public.adventure_items as i on i.id = o.item
-      where o.player = me.id and o.slot is not null and o.slot <> adventure_equip.slot and o.id <> adventure_equip.item and i.kind = it.kind
-    ) then
-      raise exception 'one of a kind';
-    end if;
+  select * into it from public.adventure_items as i where i.id = adventure_buy.item;
+  -- 상점에 안 나오는 것(보스 드랍 전용, 2026-12-01)은 살 수 없다.
+  if not found or not it.shop then
+    raise exception 'unknown item';
   end if;
-  update public.adventure_owned as o set slot = null where o.player = me.id and o.slot = adventure_equip.slot;
-  if adventure_equip.item is not null then
-    update public.adventure_owned as o set slot = adventure_equip.slot where o.id = adventure_equip.item and o.player = me.id;
+  if it.opens > (select count(*) from public.adventure_bosses as b where b.player = me.id) then
+    raise exception 'item locked';
   end if;
+  if me.gold < it.price then
+    raise exception 'not enough gold';
+  end if;
+  update public.profiles as p set gold = p.gold - it.price where p.id = me.id;
+
+  select s into free_slot from generate_series(1, a.slots) as s
+    where not exists (select 1 from public.adventure_owned as o where o.player = me.id and o.slot = s)
+    order by s limit 1;
+  if not it.stack and exists (
+    select 1 from public.adventure_owned as o join public.adventure_items as i on i.id = o.item
+    where o.player = me.id and o.slot is not null and i.kind = it.kind
+  ) then
+    free_slot := null;
+  end if;
+  insert into public.adventure_owned (player, item, paid, slot) values (me.id, it.id, it.price, free_slot);
   return public.adventure_view(me.id);
 end;
 $$;
 
--- ───────── 5. 권한(예전과 같음) ─────────
-revoke execute on function public.adventure_power(uuid) from public, anon, authenticated;
-revoke execute on function public.adventure_battle(text, integer, integer) from public, anon;
-grant execute on function public.adventure_battle(text, integer, integer) to authenticated;
-revoke execute on function public.adventure_equip(integer, bigint) from public, anon;
-grant execute on function public.adventure_equip(integer, bigint) to authenticated;
+-- adventure_view: 20261128300000_adventure_presets.sql 본문 + shop 목록 'shop', 판 값 'items'.
+create or replace function public.adventure_view(who uuid) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object(
+    'bp', a.bp, 'inRun', a.in_run, 'runMap', a.run_map, 'runBosses', to_jsonb(a.run_bosses),
+    'level', a.run_level::text, 'exp', a.run_exp::text, 'points', a.run_points::text,
+    'spent', jsonb_build_object('hp', a.run_hp::text, 'atk', a.run_atk::text, 'def', a.run_def::text, 'agi', a.run_agi::text, 'luc', a.run_luc::text),
+    'runGold', a.run_gold::text, 'wins', a.run_wins, 'losses', a.run_losses, 'drops', a.run_drops, 'items', a.run_items,
+    'auto', a.auto_split, 'autoPreset', a.auto_preset, 'presets', a.presets, 'slots', a.slots, 'mainWeapon', a.main_weapon,
+    'bosses', (select coalesce(jsonb_agg(b.zone order by b.zone), '[]') from public.adventure_bosses as b where b.player = who),
+    'zones', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', z.id, 'name', z.name, 'map', z.map, 'strength', z.strength,
+        'first', (select min(s.level) from public.adventure_spots as s where s.zone = z.id and s.kind = 'normal'),
+        'maps', (select coalesce(jsonb_agg(mp.map order by mp.idx), '[]') from public.adventure_maps as mp where mp.zone = z.id),
+        'bossLevel', z.boss_level, 'bossStrength', z.boss_strength,
+        'open', z.unlock_after is null or exists (select 1 from public.adventure_bosses as b where b.player = who and b.zone = z.unlock_after),
+        'minis', (
+          select coalesce(jsonb_agg(jsonb_build_object(
+            'idx', m.idx, 'name', m.name, 'level', m.level, 'strength', m.strength, 'gold', m.gold, 'weapon', m.weapon,
+            'killed', exists (select 1 from public.adventure_mini_kills as k where k.player = who and k.zone = m.zone and k.idx = m.idx)
+          ) order by m.idx), '[]')
+          from public.adventure_minis as m where m.zone = z.id
+        )
+      ) order by z.sort), '[]')
+      from public.adventure_zones as z
+    ),
+    'shop', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', i.id, 'kind', i.kind, 'stat', i.stat, 'tier', i.tier, 'name', i.name, 'value', i.value, 'value2', i.value2,
+        'price', i.price::text, 'opens', i.opens, 'stack', i.stack, 'shop', i.shop
+      ) order by i.sort), '[]')
+      from public.adventure_items as i
+    ),
+    'owned', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'item', o.item, 'slot', o.slot, 'paid', o.paid::text) order by o.id), '[]')
+      from public.adventure_owned as o where o.player = who
+    ),
+    'collection', (
+      select coalesce(jsonb_agg(jsonb_build_object('weapon', c.weapon, 'copies', c.copies) order by c.weapon), '[]')
+      from public.adventure_collection as c where c.player = who
+    ),
+    'power', w.pw,
+    -- 전투 수치(기준 레벨은 지금 판 레벨, 2026-11-28 기획 growth-1127.md 9-3)
+    'combat', public.adventure_combat(a.in_run, a.run_level, a.run_map, w.pw),
+    'townLevel', p.level::text,
+    'townGold', p.gold::text
+  )
+  from public.adventure_players as a join public.profiles as p on p.id = a.player
+  -- adventure_power를 한 번만 부른다(offset 0: 위로 풀려 power와 combat에서 두 번 셈하지 않게)
+  cross join lateral (select public.adventure_power(who) as pw offset 0) as w
+  where a.player = who;
+$$;
+
+revoke execute on function public.adventure_view(uuid) from public, anon, authenticated;
+
+notify pgrst, 'reload schema';
