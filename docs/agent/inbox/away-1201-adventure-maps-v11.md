@@ -1,7 +1,7 @@
 # away/1201-adventure-maps-v11
 
 **합치는 방법: 이 가지 하나만 main에 합치면 모험 다섯 가지(town-gems → trinkets → drops → icons → six-slots)와 이 가지가 모두 들어간다.** 이 가지는 16cd714(six-slots) 위에 쌓았고, origin/main b894770을 이미 합쳤다(겹침 없음). 앞 가지들을 따로 합치지 않는다.
-away/1201-adventure-devpanel과는 파일이 겹치지 않는다(따로 합침).
+away/1201-adventure-devpanel(로컬 시험 조작판)·testkit은 합치지 않는다(사용자: 운영 세션에 넘기지 않음). 전체 인계는 `away-1202-adventure-handoff.md`.
 
 **운영 SQL 실행 순서(새 이름 다섯, 차례대로):**
 1. `20261202100000_adventure_town_gems.sql`
