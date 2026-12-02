@@ -171,19 +171,35 @@
     - 이어짐 `adventure_links` 168줄과 함수는 바뀌지 않았다.
     - 5번 SQL은 판 중인 판을 정산 없이 비운다(기록 `adventure_run_reset_v11`). 그래서 한 번만 실행한다.
 - **모험 지역 배경 그림**(2026-12-03 사용자 "모험 맵 뒤의 공허 배경", PM 전달, 코드 `src/game/adventureBackdrop.ts`)
-  - 파일: `public/sprites/adventure/bg/<n>.webp`(1600×900 WebP, 64~236KB). n은 맵 자료 `zone` = 지역 sort(1 평원 … 14 화산 폭풍)이고, 입구 맵(adv_gate)은 zone이 없어 그림이 없다.
+  - 파일: `public/sprites/adventure/bg/<n>.webp`(1600×900 WebP, 64~236KB). n은 지역 id 번호(adv_N의 N, 맵 id 앞부분, `backdropRegion`)다. 맵 자료 `zone`(자리 번호)이 아니다: 2026-12-03부터 지옥(adv_2)은 10번째, 유령 늪(adv_10)은 2번째 자리라 다르다. 입구 맵(adv_gate)은 그림이 없다.
   - 원본은 본 저장소 `bg/<n>.png`(사용자 그림, 1672×941, 커밋 안 함)이고, 줄이는 스크립트는 본 저장소 `art-source/adventure-bg/convert.py`(커밋 안 함)다.
   - 그리기: GameScene `showMap`이 `advBackdrop.show(zone)`를 부른다. 화면 고정(scrollFactor 0)으로 맵 뒤 가장 아래(깊이 DEPTH_GROUND − 2)에 깔고 화면을 덮게 맞춘다. 시차는 없다.
     - 크기는 카메라 FOLLOW_UPDATE에서 화면 크기·줌 숫자만 견주고, 바뀐 때만 다시 맞춘다.
     - 같은 지역 안에서 맵을 옮기면 그대로 둔다. 다른 지역·입구 맵·마을로 가면 그림을 지우고 텍스처를 내려놓는다. GPU에는 지역 하나만 있다(약 5.5MB).
     - 읽는 동안이나 못 읽으면 카메라 배경 단색(maps.ts `adventureInfo`의 background)이 보인다.
     - 지옥 분위기 덮개(Daylight mood, 맵 ± 2000px)는 그림 위에 예전처럼 덮인다.
-  - 읽기: `fetch` → `createImageBitmap`으로 메인 스레드 밖에서 풀고 텍스처로 올린다(한 프레임 약 8~18ms). `<img>`를 그대로 올리면 그 프레임에 다시 풀어 약 80ms가 걸리므로 바꾸지 않는다.
+  - 읽기: `fetch` → `createImageBitmap`으로 메인 스레드 밖에서 풀고 텍스처로 올린다(한 프레임 약 5~18ms). `<img>`를 그대로 올리면 그 프레임에 다시 풀어 약 80ms가 걸리므로 바꾸지 않는다.
+  - **ImageBitmap은 `imageOrientation: 'flipY'`로 만든다**(2026-12-03 사용자 "모든 맵의 배경이 상하가 바뀌었다", 쉰째 배포에서 거꾸로 나감).
+    - Phaser 4는 모든 텍스처를 `UNPACK_FLIP_Y_WEBGL`을 켜고 올리고 그에 맞춰 그린다. WebGL 규격상 ImageBitmap을 올릴 때는 이 플래그가 무시되므로, 미리 뒤집어 두어야 `<img>`와 같은 방향이 된다.
+    - 이 옵션을 지키지 않는 브라우저는 처음 한 번 1×2 그림으로 알아보고(`bitmapFlipWorks`) `<img>`로 읽는다.
+    - 다른 곳에서 ImageBitmap을 Phaser 텍스처로 올릴 때도 같다.
   - 어두운 막: 그림이 걷는 땅보다 눈에 띄는 지역은 그림 위에 검은 반투명 막(`DIM`: 평원 0.35, 구름 정원 0.2, 심연 골짜기 0.25)을 얹는다.
   - 그림을 바꿀 때
     1. 원본을 `bg/<n>.png`에 두고 `convert.py`를 돌린다(1600×900, 300KB 이하가 되게 품질을 낮춤).
     2. 지역 맵 화면에서 걷는 땅·몬스터·포탈이 묻히지 않는지 보고 `DIM` 값을 고친다.
     3. 새 지역을 더하면 그 번호 그림을 넣는다. 그림이 없으면 단색 그대로이고 오류는 없다.
+- **모험 지옥·유령 늪 자리 맞바꾸기**(2026-12-03 사용자 "act2랑 act10 … 서로 레벨이랑 위치만 바꾸는 느낌이다", PM 전달, SQL `20261203000000_adventure_swap_hell_marsh.sql`)
+  - **지역 id와 자리가 두 지역에서 다르다**: 지옥 adv_2는 sort 10, 유령 늪 adv_10은 sort 2다. 맵 id(adv_2a…, adv_10a…)도 그대로다.
+    - 지역 id(맵 id 번호)를 따르는 것: 맵 모양·꾸밈, 몬스터 자리·그림·구역 보너스(지옥 경험치 방), 지역·중간 보스 이름, 배경 그림(`backdropRegion`), 곡(`catalog.zoneBgm`), 지옥 붉은 덮개(maps.ts mood), 보스 키(run_bosses 'adv_2', 'adv_2#3').
+    - 자리(sort, 맵 자료 `zone`, 지역 목록 차례)를 따르는 것: 지역 번호(전체지도 제목 "2 유령 늪"), 세기·보스 레벨·보스 세기, 몬스터·중간 보스·보스 레벨, 지역 무기(adventure_weapons.zone), 드랍 줄, 처음 잡은 보스·중간 보스 기록, 지역 사이 이어짐(평원 1c ↔ 10a, 10b ↔ 3a, 9b ↔ 2a, 2b ↔ 11a), unlock_after.
+  - 중간 보스는 지역을 따라 수가 남는다(유령 늪 2, 지옥 4). 값은 같은 쪽(왼길·오른길)끼리 옮겼다.
+    - 유령 늪 1·2 ← 예전 지옥 2·4.
+    - 지옥 2·4 ← 예전 유령 늪 1·2. 지옥 1·3은 같은 쪽 값에서 레벨만 예전 지옥 비율(1÷2, 3÷4)로 낮췄다.
+    - 6단계 보석 드랍은 지옥 2·4, endure_4는 유령 늪 보스. 중간 보스 기록은 같은 규칙으로 옮겨 합쳤다.
+    - 바꾸기 전 값은 표 `adventure_swap_1203`에 있다.
+  - 서버 함수는 바꾸지 않았다. 함수가 지역 id와 표 값으로만 고르기 때문이다(`adventure_power`의 '지역 무기 다 모음'은 sort ≤ 8, `adventure_view`는 sort 차례).
+  - 화면 자료는 본 저장소 `art-source/adventure-swap-1203/swap_json.py`(커밋 안 함)로 고쳤다: `adv-maps.json`의 두 지역 맵 zone 번호, 몬스터 레벨, 지역 사이 포탈 여덟(to·at), arrivals from, zones 목록 n·first·boss, 그리고 `chapter-layout.json`의 zones '2' ↔ '10'.
+  - **맵 자료를 다시 만들 때**: 7~14지역을 만드는 away `build4.py`나 예전 디자인 자료로 다시 만들면 지옥·유령 늪이 예전 자리로 돌아간다. 다시 만든 뒤에는 위 스크립트의 규칙을 다시 대고, 서버 몬스터 줄과 견준다.
 - **새 맵**: `MapId`, `MAPS`, 포탈 양쪽. 건물 안 맵은 `MAPS`의 `links`가 아니라 `tower.ts`의 `FLOORS`에서 포탈을 받는다. 포탈이 하나도 없으면 부활 칸(`respawnTile`)이 없어 깨진다.
   - 실시간 채널은 `world:<맵>`이고 정책이 `world:%`를 허용하므로 채널 때문에 SQL이 필요하지는 않다.
   - 새 맵은 기본으로 공격과 블록이 된다. 공격을 막으려면 위의 공격 금지 맵처럼 SQL도 바꾼다.

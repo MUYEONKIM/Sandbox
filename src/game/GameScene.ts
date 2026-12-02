@@ -238,7 +238,7 @@ import {
 } from './campfire';
 import { TorchLight, type TorchSpot } from './torches';
 import type { Adventure } from './adventure';
-import { AdventureBackdrop } from './adventureBackdrop';
+import { AdventureBackdrop, backdropRegion } from './adventureBackdrop';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -1368,7 +1368,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
             : WORLD_BACKGROUND,
     );
     // 모험 지역 맵이면 그 지역 배경 그림을 단색 위에 깐다(같은 지역이면 그대로, 입구 맵·마을이면 내려놓음).
-    this.advBackdrop.show(isAdventure(id) ? advMap(id)?.zone : undefined);
+    // 그림은 지역 id 번호(adv_2 = 지옥)로 고른다. 맵 자료 zone은 자리 번호라 2026-12-03부터 지옥·유령 늪에서 다르다.
+    this.advBackdrop.show(isAdventure(id) && advMap(id)?.zone ? backdropRegion(id) : undefined);
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);

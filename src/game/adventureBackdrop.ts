@@ -3,7 +3,7 @@ import { assetUrl } from '../assetUrl';
 
 /**
  * 모험 지역 맵 바깥 빈 곳의 배경 그림(2026-12-03 사용자 "모험 맵 뒤의 공허 배경", "프로젝트 폴더에 bg 폴더에 사진 위치시켜뒀다", PM 전달).
- * 지역 번호(맵 자료 zone = 지역 sort 1~14)마다 한 장 `public/sprites/adventure/bg/<번호>.webp`(1600×900, 원본은 본 저장소 `bg/<번호>.png`,
+ * 지역 id 번호(adv_N의 N, 맵 id 앞부분)마다 한 장 `public/sprites/adventure/bg/<N>.webp`(1600×900, 원본은 본 저장소 `bg/<N>.png`,
  * 줄이는 스크립트는 본 저장소 `art-source/adventure-bg/convert.py`). 입구 맵(adv_gate)은 지역이 없어 그리지 않는다.
  * - 화면에 고정(scrollFactor 0)해 맵 뒤 가장 아래에 깔고, 화면을 덮게(cover) 맞춘다. 시차 없음.
  * - 그 지역에 들어갈 때 그 장만 읽고, 다른 지역이나 마을로 나가면 텍스처를 내려놓는다. 같은 지역 안에서 맵을 옮기면 그대로 둔다.
@@ -19,18 +19,57 @@ import { assetUrl } from '../assetUrl';
  */
 const DIM: Record<number, number> = { 1: 0.35, 6: 0.2, 9: 0.25 };
 
+/**
+ * 맵 id의 지역 id 번호(adv_10l → 10, adv_7 → 7). 배경 그림은 지역을 따라가므로 이 번호로 고른다.
+ * 맵 자료 zone(자리 번호, sort)과는 2026-12-03 지옥·유령 늪 자리 맞바꾸기 뒤로 다르다(지옥 adv_2는 10번째, 유령 늪 adv_10은 2번째).
+ */
+export function backdropRegion(mapId: string): number | undefined {
+  const n = Number(/^adv_(\d+)[a-z]?$/.exec(mapId)?.[1]);
+  return n > 0 ? n : undefined;
+}
+
 const keyOf = (zone: number) => `adv-backdrop-${zone}`;
 const urlOf = (zone: number) => assetUrl(`sprites/adventure/bg/${zone}.webp`);
 
 /**
- * 그림을 받아 풀어 둔다. ImageBitmap으로 풀면(받기·풀기는 메인 스레드 밖) 텍스처로 올릴 때 한 프레임 약 10ms이고,
- * <img>를 그대로 올리면 그때 다시 풀어 약 80ms가 든다(2026-12-03 1600×900 잰 값). createImageBitmap이 없는 브라우저만 <img>.
+ * 이 브라우저가 createImageBitmap의 imageOrientation 'flipY'를 지키는지(처음 한 번만 셈): 위 빨강·아래 파랑 1×2를 뒤집어 만들고 2D 캔버스로 읽는다.
+ */
+let flipYWorks: Promise<boolean> | null = null;
+function bitmapFlipWorks() {
+  flipYWorks ??= (async () => {
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 2;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#ff0000';
+    g.fillRect(0, 0, 1, 1);
+    g.fillStyle = '#0000ff';
+    g.fillRect(0, 1, 1, 1);
+    const bitmap = await createImageBitmap(c, { imageOrientation: 'flipY' });
+    const d = document.createElement('canvas');
+    d.width = 1;
+    d.height = 2;
+    const h = d.getContext('2d', { willReadFrequently: true })!;
+    h.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return h.getImageData(0, 0, 1, 1).data[2] > 128;
+  })().catch(() => false);
+  return flipYWorks;
+}
+
+/**
+ * 그림을 받아 풀어 둔다. ImageBitmap으로 풀면(받기·풀기는 메인 스레드 밖) 텍스처로 올릴 때 한 프레임 약 5~10ms이고,
+ * <img>를 그대로 올리면 그때 다시 풀어 약 80ms가 든다(2026-12-03 1600×900 잰 값).
+ * **ImageBitmap은 위아래를 뒤집어(imageOrientation 'flipY') 만든다**(2026-12-03 사용자 "모든 맵의 배경이 상하가 바뀌었다"):
+ * Phaser 4는 모든 텍스처를 UNPACK_FLIP_Y_WEBGL을 켜고 올리고 그에 맞춰 그리는데, WebGL 규격상 ImageBitmap을 올릴 때는 이 플래그를 무시해
+ * 뒤집히지 않은 채 올라가 거꾸로 보였다. 미리 뒤집어 두면 <img>와 같은 방향이 된다(문맥을 잃었다가 다시 올릴 때도 같은 원본이라 같음).
+ * createImageBitmap이 없거나 'flipY'를 지키지 않는 브라우저는 <img>.
  */
 async function decodeBackdrop(url: string): Promise<ImageBitmap | HTMLImageElement> {
-  if (typeof createImageBitmap === 'function') {
+  if (typeof createImageBitmap === 'function' && (await bitmapFlipWorks())) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`backdrop ${res.status}`);
-    return createImageBitmap(await res.blob());
+    return createImageBitmap(await res.blob(), { imageOrientation: 'flipY' });
   }
   const img = new Image();
   img.src = url;
