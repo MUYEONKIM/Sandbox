@@ -179,6 +179,7 @@ import {
   EXCHANGE_HALL_SIGN,
   FLOORS,
   ANNEX_DOOR,
+  ANNEX_SWITCH,
   BALCONY_DOOR_ART,
   BALCONY_RAILS,
   BALCONY_VIEW,
@@ -200,6 +201,7 @@ import { maxHpOf, type StatId } from './stats';
 import { startTicker } from './ticker';
 import { WorkFx } from './workFx';
 import { Daylight, type Point } from './daylight';
+import { paintLightSwitch } from '../art/lightSwitch';
 import { Flashlight } from './vision';
 import { Gloom } from './gloom';
 import type { BattleKind } from './battlefield';
@@ -331,8 +333,8 @@ const HARVEST_TOAST_MS = 2000;
 const TEND_HOLD_MS = 500;
 /** 한 번에 돌보기에서 한 칸도 바뀌지 않았을 때 알림(그 일의 0, 2026-11-28 농장 1-1) */
 const TEND_NONE: Record<TendAct | 'all', string> = { harvest: '거둔 작물 0', plant: '심은 칸 0', praise: '칭찬한 칸 0', all: '돌본 칸 0' };
-/** 한 작물에 칭찬·비난하는 간격(서버 vote_crop의 10분) */
-const VOTE_GAP_MS = 10 * 60_000;
+/** 한 작물에 칭찬·비난하는 간격(서버 vote_crop의 30분, 2026-12-02 사용자 "칭찬및 비난의 쿨타임을 30분으로 늘린다.") */
+const VOTE_GAP_MS = 30 * 60_000;
 
 /**
  * 건물 이름표를 다는 위치 (건물 그림 기준 픽셀, 이름표 아래 가운데). 2026-11-15 건물을 현대 도시풍으로 다시 그리며
@@ -422,6 +424,10 @@ const SUPPORT_DEPTH = 0.001;
 const DOOR_CLOSE_MS = 500;
 /** 등·커튼을 한 사람이 다시 누를 수 있을 때까지(ms, room-rules.md 2절) */
 const TOGGLE_GAP_MS = 500;
+/** 방 전등 스위치 그림(켜짐·꺼짐)과 같은 사람이 다시 누르는 간격(서버 toggle_room_light는 방마다 1초) */
+const SWITCH_ON = 'light-switch-on';
+const SWITCH_OFF = 'light-switch-off';
+const ROOM_LIGHT_GAP_MS = 1000;
 /** 문을 여닫는 사이 반쯤 열린 그림을 보이는 시간(ms) */
 const DOOR_HALF_MS = 150;
 /** 꺼진 등에 끈 그림이 따로 없을 때 켠 그림에 칠하는 색 */
@@ -792,6 +798,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 앉았거나 누운 다른 사람: id → 자세 */
   private readonly otherPoses = new Map<string, Posture>();
   private lastToggleAt = 0;
+  /** 방 전등(2026-12-02): 지금 보는 방이 꺼져 어두운지, 마지막으로 안 서버 상태, 스위치 그림, 마지막으로 누른 때 */
+  private roomDark = false;
+  private roomLightOff = false;
+  private roomSwitch: Phaser.GameObjects.Image | null = null;
+  private lastSwitchAt = 0;
   /** 바닥 타일만 담는 층(2026-11-24). 층 안의 깊이는 놓을 때만 정렬된다. */
   private floorTiles!: Phaser.GameObjects.Layer;
 
@@ -844,7 +855,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.glows.setPhase(phase, fade);
       this.setDayPhase(phase);
       // 무기 금빛의 밤 빛 그림 진하기와 +30 효과 깊이(맵에 들어갈 때도 불림, weaponGlow.ts)
-      setGoldNight(this, this.mapId, phase, DEPTH_DAYLIGHT);
+      setGoldNight(this, this.mapId, phase, DEPTH_DAYLIGHT, this.roomDark);
       // 시간대가 바뀌면 시작마을 곡을 낮·밤으로 3초 겹쳐 바꾼다(sound-plan.md 1절 2번).
       if (fade && this.mapId === 'plains') this.syncBgm(3);
     };
@@ -886,6 +897,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!this.canAct) return;
       if (button === 'action') this.farmKey();
       else if (button === 'second') this.farmBlame();
+      else if (button === 'blameAll') this.farmBlameAll();
       else this.farmTend(button);
     };
     this.groundUi.farm.onSeed = (crop) => this.holdSeed(crop);
@@ -1352,6 +1364,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);
+    this.roomDark = false;
+    this.roomSwitch = null;
     this.daylight.setMap(
       !isTower(id) && !info.dark && !isAdventure(id),
       rect.left - DAYLIGHT_PAD,
@@ -1407,6 +1421,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 등 빛: 시간대 덮개가 있는 바깥 맵만(건물 안, 전쟁터, 분위기 색 맵은 뺀다, lantern-glow.md 7-5)
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     this.glows.enter(!info.dark && !info.mood, this.world.map.buildings, isTower(id));
+    if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
       for (const light of CAMP_LIGHTS) {
@@ -2246,6 +2261,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
     if (this.clickNpc(wx, wy)) return;
     if (this.clickPet(wx, wy)) return;
+    if (this.tapRoomSwitch(wx, wy)) return;
     const g = worldToGrid(wx, wy);
     const goal = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
     this.advPending = null;
@@ -3938,6 +3954,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       action: action && FARM_DO_LABEL[action],
       second: second && '비난',
       tend: plot.owner === situation.myId ? { canPlant: !!seedId && this.economy.seedCount(cropOfSeed(seedId)) > 0 } : null,
+      blameAll: plot.owner !== situation.myId,
       seeds: showsSeeds(situation) ? this.economy.ownedSeeds : null,
       held: seedId ? cropOfSeed(seedId) : null,
     });
@@ -4011,7 +4028,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (result.kind === 'stuff') {
       const { id, grade, count } = result.stuff;
-      if (grade) this.economy.setCropCount(id as CropId, grade, result.total);
+      if (grade) this.economy.setCropCount(id as CropId, grade, result.total, result.totalStack);
       else this.economy.setStashCount(id, result.total);
       this.hud.toast(`${this.stuffName(id, grade)} ${count.toLocaleString()}개를 주웠습니다`);
       return;
@@ -4055,7 +4072,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const result = await this.session.dropStuff(stuff, grade, count, x, y);
     if (!result.ok) return dropFailText(result.reason);
     sound.play('item_drop');
-    if (grade) this.economy.setCropCount(stuff as CropId, grade, result.left);
+    if (grade) this.economy.setCropCount(stuff as CropId, grade, result.left, result.leftStack);
     else this.economy.setStashCount(stuff, result.left);
     this.drops.add(result.item);
     this.hud.toast(`${name} ${count.toLocaleString()}개를 버렸습니다`);
@@ -4887,6 +4904,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (!isTower(this.mapId)) return false;
     for (const tile of only ? [only] : tiles) {
+      if (this.mapId === 'annex' && tile.x === ANNEX_SWITCH.x && tile.y === ANNEX_SWITCH.y) return this.flipRoomLight();
       const use = this.usableAt(tile);
       if (!use) continue;
       if (use.kind === 'seat') return this.sitOn(tile, use.pose);
@@ -5067,6 +5085,85 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.otherPoses.delete(id);
       avatar.setPosture(null);
     }
+  }
+
+  /**
+   * 방 전등 스위치(2026-12-02, 공유 노트 annex-light-switch-1202.md): 스위치를 세우고 마지막으로 안 상태로 그린 뒤 서버에서 다시 읽는다.
+   * 꺼진 방은 실제 시각과 상관없이 바깥 저녁처럼 덮고(Daylight.force), 놓인 조명과 횃불도 바깥 저녁처럼 다룬다(Lights.setIndoor).
+   */
+  private showRoomSwitch() {
+    if (!this.paintedArt.has(SWITCH_OFF)) {
+      const art = paintLightSwitch(false);
+      this.paintedArt.set(SWITCH_OFF, art);
+      this.textures.addCanvas(SWITCH_OFF, art.canvas);
+    }
+    this.roomSwitch = this.addMapArt(SWITCH_ON, () => paintLightSwitch(true), ANNEX_SWITCH.x, ANNEX_SWITCH.y);
+    this.applyRoomDark(this.roomLightOff, false);
+    void this.loadRoomLight(false);
+  }
+
+  private async loadRoomLight(fade: boolean) {
+    const mapId = this.mapId;
+    const off = await this.session.readRoomLight(mapId);
+    if (off === null || mapId !== this.mapId) return;
+    this.roomLightOff = off;
+    this.applyRoomDark(off, fade);
+  }
+
+  /** 방을 어둡게(dark) 또는 밝게. 상태가 바뀔 때만 덮개·빛을 다시 고른다. fade면 시간대 바뀜과 같은 2.5초 */
+  private applyRoomDark(dark: boolean, fade: boolean) {
+    if (this.mapId !== 'annex') return;
+    this.roomSwitch?.setTexture(dark ? SWITCH_OFF : SWITCH_ON);
+    if (dark === this.roomDark) return;
+    this.roomDark = dark;
+    if (dark) {
+      this.glows.setIndoor(false, fade);
+      this.daylight.force('evening', fade);
+    } else {
+      this.daylight.force(null, fade);
+      this.glows.setIndoor(true, fade);
+    }
+  }
+
+  /** 스위치를 눌렀다: 먼저 내 화면을 바꾸고 서버에 알린다. 서버 상태가 다르면(1초 안에 남이 누름 등) 그것으로 맞춘다. */
+  private flipRoomLight() {
+    const now = performance.now();
+    if (now - this.lastSwitchAt < ROOM_LIGHT_GAP_MS) return true;
+    this.lastSwitchAt = now;
+    const off = !this.roomDark;
+    sound.play(off ? 'switch_off' : 'switch_on');
+    this.roomLightOff = off;
+    this.applyRoomDark(off, true);
+    const { mapId } = this;
+    void this.session.toggleRoomLight(mapId).then((result) => {
+      if (mapId !== this.mapId) return;
+      if (!result) {
+        void this.loadRoomLight(true);
+        return;
+      }
+      this.roomLightOff = result.off;
+      this.applyRoomDark(result.off, true);
+    });
+    return true;
+  }
+
+  /** 스위치 그림을 눌렀다(판이 칸보다 높아 그림으로 본다): 맞닿았으면 켜고 끄고, 멀면 그 옆까지 걷는다. */
+  private tapRoomSwitch(wx: number, wy: number) {
+    const image = this.roomSwitch;
+    if (!image || !image.getBounds().contains(wx, wy)) return false;
+    if (this.seated) this.standUp();
+    else if (inReach(this.me.tile, ANNEX_SWITCH)) this.flipRoomLight();
+    else this.walkTo(ANNEX_SWITCH);
+    return true;
+  }
+
+  /** 남이 방 전등을 켜거나 껐다(실시간). */
+  onRoomLight(map: string, off: boolean) {
+    if (map !== this.mapId) return;
+    this.roomLightOff = off;
+    if (off === this.roomDark) return;
+    sound.play(off ? 'switch_off' : 'switch_on', { at: ANNEX_SWITCH });
+    this.applyRoomDark(off, true);
   }
 
   /** 등을 켜고 끄거나 커튼을 여닫는다: 먼저 내 화면을 바꾸고 서버에 알린다(그 맵 모두에게 UPDATE로 감). 같은 사람은 0.5초에 한 번 */
@@ -5385,7 +5482,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       feet.push(avatar.anchor);
     }
     this.torchLight.update(spots, this.glows.glow, time);
-    this.daylight.setHoles(view, mine, feet, time);
+    this.daylight.setHoles(view, mine, feet, time, this.glows.holes, this.glows.holesVersion);
   }
 
   /**
@@ -6015,7 +6112,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return;
       }
       sound.play('crop_harvest');
-      this.economy.addCrop(result.crop, result.grade, result.count);
+      this.economy.addCrop(result.crop, result.grade, result.count, result.stack);
       this.farm?.upsert({ ...this.plotNow(plot), crop: null, plantedAt: null, praise: 0, blame: 0 });
       this.toastHarvest([result]);
       if (sow && this.economy.seedCount(sow) > 0 && this.mapId === 'farm') await this.sendPlant(plot, sow);
@@ -6043,8 +6140,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
-   * 칭찬(good) 또는 비난: 창 없이 바로 보낸다(2026-11-28 농장 UX 3번). 받은 다음 누를 때를 적어 안내 창에 "다음 10분"으로 보이고,
-   * 10분이 안 지나 거절되면 서버(my_vote_next)에서 그 때를 받아 적는다.
+   * 칭찬(good) 또는 비난: 창 없이 바로 보낸다(2026-11-28 농장 UX 3번). 받은 다음 누를 때를 적어 안내 창에 "다음 30분"으로 보이고,
+   * 30분이 안 지나 거절되면 서버(my_vote_next)에서 그 때를 받아 적는다.
    */
   private voteCrop(plot: Plot, good: boolean) {
     this.farmRequest(plot, async () => {
@@ -6126,7 +6223,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       if (this.mapId === 'farm') this.farm?.upsert(fresh);
     }
-    for (const { crop, grade, count } of result.harvested) this.economy.addCrop(crop, grade, count);
+    for (const { crop, grade, count, stack } of result.harvested) this.economy.addCrop(crop, grade, count, stack);
     if (seed && result.seeds !== null) this.economy.setSeedCount(seed, result.seeds);
     if (result.harvested.length) sound.play('crop_harvest');
     else if (result.planted) sound.play('plant');
@@ -6138,6 +6235,46 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (result.planted) parts.push(`${result.planted}칸 심음`);
     if (result.praised) parts.push(`${result.praised}칸 칭찬`);
     this.hud.toast(parts.length ? parts.join(' · ') : TEND_NONE[act ?? 'all']);
+  }
+
+  /**
+   * 남의 땅 한 번에 비난하기(2026-12-01 사용자 "상대방 농작물에 들어서면 한 번에 비난하기 기능도 추가", SQL blame_plots):
+   * 안내 창이 다루는 칸 주인의 땅 가운데 그 칸이 든 6×6 구획 안의 자라는 작물을 한 번에 비난한다(한 칸 비난과 같은 30분 규칙).
+   * 그 구획에 가는 한 칸 요청이 있으면 끝나기를 기다렸다 보낸다. 결과는 알림 한 줄("12칸 비난", 없으면 "비난한 칸 0").
+   */
+  private farmBlameAll() {
+    const plot = this.farm ? this.farmTarget() : null;
+    if (!plot || plot.owner === this.session.profile.id) return;
+    const sector = sectorOf(plot.x, plot.y);
+    if (!sector) return;
+    const sk = sector.x0 + sector.y0 * 1000;
+    if (this.farmTending.has(sk)) return;
+    this.farmTending.add(sk);
+    const inSector = (k: number) => {
+      const x = k % 1000;
+      const y = Math.floor(k / 1000);
+      return x >= sector.x0 && x < sector.x0 + 6 && y >= sector.y0 && y < sector.y0 + 6;
+    };
+    const waiting = [...this.farmPending].filter(([k]) => inSector(k)).map(([, job]) => job);
+    void this.sendBlameAll(plot, waiting).finally(() => this.farmTending.delete(sk));
+  }
+
+  private async sendBlameAll(plot: Plot, waiting: Promise<void>[]) {
+    await Promise.all(waiting);
+    const result = await this.session.blamePlots(plot.x, plot.y);
+    if (typeof result === 'string') {
+      sound.play('deny');
+      this.notice('비난하지 못했습니다', '잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    const blamed = new Set(result.cells.map(({ x, y }) => x + y * 1000));
+    for (const fresh of result.plots) {
+      fresh.nickname = this.farm?.at(fresh.x, fresh.y)?.nickname ?? plot.nickname;
+      if (blamed.has(fresh.x + fresh.y * 1000)) this.setVoteNext(fresh, result.nextAt);
+      if (this.mapId === 'farm') this.farm?.upsert(fresh);
+    }
+    if (result.blamed) sound.play('ui_tab');
+    this.hud.toast(result.blamed ? `${result.blamed}칸 비난` : '비난한 칸 0');
   }
 
   /**

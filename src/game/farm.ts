@@ -20,19 +20,32 @@ export interface CropInfo {
   id: CropId;
   name: string;
   growSeconds: number;
-  /** 작물 1개 값 = 씨앗 값 */
+  /** 씨앗 1개 값 */
   price: number;
+  /** 작물 1개를 팔 때 값(일반 등급, 서버 crops.sell_price). 2026-12-01부터 씨앗 값과 따로다(사용자 "농작물 판매가격 전부 10배" → "10배 말고 7배"). */
+  sellPrice: number;
   /** 한 번 거둘 때 기본 개수 */
   yield: number;
 }
 
 export type Grade = 'normal' | 'praise' | 'blame';
 export const GRADE_NAME: Record<Grade, string> = { normal: '', praise: '칭찬 ', blame: '비난 ' };
-const GRADE_RATE: Record<Grade, number> = { normal: 1, praise: 1.1, blame: 0.9 };
 
-/** 작물 1개를 팔 때 값(서버 sell_crops와 같은 식) */
-export function cropValue(price: number, grade: Grade) {
-  return Math.round(price * GRADE_RATE[grade]);
+/**
+ * 거둔 작물 한 줄(같은 등급·작물)을 팔 때 값(서버 sell_crops와 같은 식, 2026-12-01 사용자 "칭찬 스택 1 마다 판매가격 2% 상승, 비난 스택마다 2% 하락").
+ * stack은 그 줄 작물들의 (칭찬 − 비난) 합(서버 farm_stock.stack, 작물마다 −50에서 멈춤)이다. sellPrice × (count + 0.02 × stack)을 한 번 반올림하고 0 아래는 0이다.
+ * 셈은 모두 정수라 서버 반올림과 같다(50으로 나눈 값이 x.5면 위로).
+ */
+export function cropValue(sellPrice: number, count: number, stack: number) {
+  return Math.round((sellPrice * Math.max(50 * count + stack, 0)) / 50);
+}
+
+/** 줄에서 taken개를 뺀 뒤 남는 스택(서버 트리거 farm_stock_keep_stack과 같은 식: 뺀 개수만큼 평균, 반올림은 0에서 먼 쪽) */
+export function stackAfterTaking(stack: number, count: number, taken: number) {
+  if (count <= 0 || taken <= 0) return stack;
+  if (taken >= count) return 0;
+  const moved = (stack * taken) / count;
+  return stack - Math.sign(moved) * Math.round(Math.abs(moved));
 }
 
 /** 땅 한 칸 */
@@ -132,7 +145,7 @@ export function showsCard(plot: Plot | undefined, myId: string): plot is Plot {
   return !!plot && (plot.crop !== null || plot.owner === myId);
 }
 
-/** 칭찬·비난을 지금 누를 수 있는지: 자라는 중이고 10분이 지났거나 모름 */
+/** 칭찬·비난을 지금 누를 수 있는지: 자라는 중이고 30분이 지났거나 모름 */
 function canVote(s: PlotSituation) {
   return !!s.crop && s.now < ripeAt(s.plot, s.crop) && !(s.voteNext !== null && s.voteNext > s.now);
 }

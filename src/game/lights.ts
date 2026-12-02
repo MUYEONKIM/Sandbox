@@ -60,6 +60,18 @@ export interface SteadyLight {
   setStrength(value: number): void;
 }
 
+/** 밤 덮개에 구멍을 낼 등 자리: 바닥 점과 크기(횃불 구멍의 6분의 몇) */
+export interface LightHole {
+  x: number;
+  y: number;
+  sixths: number;
+}
+
+/** 등 빛 크기(웅덩이)로 정한 구멍 크기: 횃불(웅덩이 72)과 같으면 6, 작은 등은 3(제가 정한 것, 3~7) */
+function holeSixths(look: GlowLook) {
+  return Math.min(7, Math.max(3, Math.round((look.pool / GLOW_LOOKS.torch.pool) * 6)));
+}
+
 interface PlayerLight {
   key: string;
   look: GlowLookId;
@@ -116,6 +128,13 @@ export class Lights {
   private fade: Phaser.Tweens.Tween | null = null;
   private readonly fixed: Lit[] = [];
   /**
+   * 밤 덮개에 구멍을 낼 등(2026-12-02 사용자 "횃불보다는 덜 밝게. 횃불의 0.7정도로는 빛나는 장식품들은 빛이 나야 한다"): 고정 등과 고른 플레이어 조명.
+   * 등을 고를 때만 다시 만들고 holesVersion을 올린다(Daylight가 바뀐 때만 다시 그림).
+   */
+  readonly holes: LightHole[] = [];
+  holesVersion = 0;
+  private readonly fixedHoles: LightHole[] = [];
+  /**
    * 모험 맵 등불 빛(2026-11-24, 디자인 adv-lights.md 8절 4번): 진하기가 지역마다 늘 같고(시간대를 따르지 않아 아침에도 켬),
    * 지옥(분위기 색) 맵에서도 켠다. enter의 enabled와 상관없다. 깜빡임은 같은 타이머가 한다.
    */
@@ -160,8 +179,10 @@ export class Lights {
         const pool = this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL);
         const halo = this.image(`halo:${spot.look}`, ground.x, ground.y - look.head, this.haloDepth);
         this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: 1, level: -1 });
+        this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
       });
     }
+    this.setHoles([]);
     this.queueChoose();
     this.refresh();
   }
@@ -215,6 +236,12 @@ export class Lights {
 
   /** 맵을 떠날 때. 고정 등 이미지는 지우고 플레이어 조명 이미지는 숨겨 두었다가 다시 쓴다. */
   clear() {
+    // 맵을 옮기면 옮기던 진하기(불을 켠 방의 건물 안으로 가기 등)를 끝 값으로 끝낸다(다음 맵에서 건물 안이 되지 않게).
+    this.fade?.remove();
+    this.fade = null;
+    this.strength = this.target;
+    this.fixedHoles.length = 0;
+    this.setHoles([]);
     for (const lit of [...this.fixed, ...this.adventure]) {
       lit.pool?.destroy();
       lit.halo.destroy();
@@ -229,6 +256,44 @@ export class Lights {
     }
     this.enabled = false;
     this.timer.paused = true;
+  }
+
+  /**
+   * 건물 안(늘 INDOOR_STRENGTH) ↔ 바깥처럼(시간대 진하기)을 바꾼다(2026-12-02 불을 끈 방). 바깥처럼으로 갈 때는 지금 보이는 진하기에서
+   * 이어 받아 뒤이은 setPhase가 옮기고, 건물 안으로 갈 때는 fade면 2.5초 동안 INDOOR_STRENGTH로 옮긴 뒤 건물 안이 된다.
+   */
+  setIndoor(indoor: boolean, fade: boolean) {
+    if (!this.enabled) return;
+    this.fade?.remove();
+    this.fade = null;
+    if (!indoor) {
+      if (this.indoor) this.strength = INDOOR_STRENGTH;
+      this.indoor = false;
+      this.refresh();
+      return;
+    }
+    if (!fade || this.indoor) {
+      this.indoor = true;
+      this.strength = this.target;
+      this.refresh();
+      return;
+    }
+    const from = this.strength;
+    this.fade = this.scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: FADE_MS,
+      onUpdate: (tween) => {
+        this.strength = from + (INDOOR_STRENGTH - from) * tween.getValue()!;
+      },
+      onComplete: () => {
+        this.fade = null;
+        this.indoor = true;
+        this.strength = this.target;
+        this.refresh();
+      },
+    });
+    this.refresh();
   }
 
   /** 시간대가 바뀌었다(Daylight). fade면 2.5초 동안 옮긴다. */
@@ -358,7 +423,15 @@ export class Lights {
       }
       this.place(slot, light, pooled.has(light.key));
     }
+    this.setHoles(chosen);
     this.refresh();
+  }
+
+  private setHoles(chosen: readonly PlayerLight[]) {
+    this.holes.length = 0;
+    this.holes.push(...this.fixedHoles);
+    for (const light of chosen) this.holes.push({ x: light.px, y: light.py, sixths: holeSixths(GLOW_LOOKS[light.look]) });
+    this.holesVersion++;
   }
 
   private newSlot() {

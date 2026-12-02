@@ -58,9 +58,22 @@ export const TORCH_WARM = 'torch-warm';
  * 지우기는 덮개 알파 × (1 − 이 알파)라 계단이 덮개 진하기 0, 1/4, 2/4, 3/4, 1이 된다. 맵에 처음 쓸 때 한 번 만든다.
  */
 export function ensureTorchHole(scene: Phaser.Scene) {
-  if (scene.textures.exists(TORCH_HOLE)) return;
-  const w = Math.ceil(TILE_RX * EDGE_TILES) * 2 + 2;
-  const h = Math.ceil(TILE_RY * EDGE_TILES) * 2 + 2;
+  if (!scene.textures.exists(TORCH_HOLE)) paintHole(scene, TORCH_HOLE, CLEAR_TILES, EDGE_TILES);
+}
+
+/**
+ * 빛나는 장식품·가로등 구멍(2026-12-02 사용자 "횃불의 0.7정도로는 빛나는 장식품들은 빛이 나야 한다"): 횃불 구멍을 sixths/6배로 줄이거나 늘린 것.
+ * 크기마다 처음 쓸 때 한 번 만들고 키를 돌려준다. 진하기(0.7)는 지울 때 정한다(Daylight).
+ */
+export function ensureLightHole(scene: Phaser.Scene, sixths: number) {
+  const key = `light-hole-${sixths}`;
+  if (!scene.textures.exists(key)) paintHole(scene, key, (CLEAR_TILES * sixths) / 6, (EDGE_TILES * sixths) / 6);
+  return key;
+}
+
+function paintHole(scene: Phaser.Scene, key: string, clear: number, edge: number) {
+  const w = Math.ceil(TILE_RX * edge) * 2 + 2;
+  const h = Math.ceil(TILE_RY * edge) * 2 + 2;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -69,10 +82,10 @@ export function ensureTorchHole(scene: Phaser.Scene) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const r = tilesFrom(x + 0.5, y + 0.5, w / 2, h / 2);
-      if (r >= EDGE_TILES) continue;
+      if (r >= edge) continue;
       let cover = 0;
-      if (r > CLEAR_TILES) {
-        const f = ((r - CLEAR_TILES) / (EDGE_TILES - CLEAR_TILES)) * 4;
+      if (r > clear) {
+        const f = ((r - clear) / (edge - clear)) * 4;
         const i = Math.floor(f);
         cover = Math.min(4, f - i > BAYER[(x & 3) + (y & 3) * 4] ? i + 1 : i) / 4;
       }
@@ -82,7 +95,7 @@ export function ensureTorchHole(scene: Phaser.Scene) {
     }
   }
   ctx.putImageData(data, 0, 0);
-  scene.textures.addCanvas(TORCH_HOLE, canvas);
+  scene.textures.addCanvas(key, canvas);
 }
 
 /** 따뜻한 빛 웅덩이(가산 혼합, 바닥 깊이): 0xffc070, 반지름 5칸, 알파 0.24 × 등 빛 계단((1 − 거리)^1.4) */

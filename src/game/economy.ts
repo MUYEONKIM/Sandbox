@@ -1,5 +1,5 @@
 import type { PotionId, WeaponId } from '../items';
-import { CROP_IDS, cropValue, type CropId, type CropInfo, type Grade } from './farm';
+import { CROP_IDS, cropValue, stackAfterTaking, type CropId, type CropInfo, type Grade } from './farm';
 import type { WorkId } from './maps';
 import type { StatId } from './stats';
 import type { Gold } from './gold';
@@ -103,7 +103,8 @@ export class Economy {
   /** 농장 작물 표, 내 씨앗과 거둔 작물(2026-11-15) */
   crops: CropInfo[] = [];
   private readonly seeds = new Map<CropId, number>();
-  private readonly harvested = new Map<string, number>();
+  /** 거둔 작물 줄(등급:작물)마다 개수와 스택(서버 farm_stock.stack, 2026-12-01) */
+  private readonly harvested = new Map<string, { count: number; stack: number }>();
 
   constructor(data: EconomyData) {
     this.gold = data.gold;
@@ -235,14 +236,14 @@ export class Economy {
   }
 
   /** 작물 표와 내 씨앗·작물. 접속할 때 따로 읽는다(표가 없으면 빈 목록). */
-  setFarm(crops: CropInfo[], stock: { kind: 'seed' | Grade; crop: CropId; count: number }[]) {
+  setFarm(crops: CropInfo[], stock: { kind: 'seed' | Grade; crop: CropId; count: number; stack: number }[]) {
     this.crops = crops;
     this.seedVersion++;
     this.seeds.clear();
     this.harvested.clear();
-    for (const { kind, crop, count } of stock) {
+    for (const { kind, crop, count, stack } of stock) {
       if (kind === 'seed') this.seeds.set(crop, count);
-      else if (count > 0) this.harvested.set(`${kind}:${crop}`, count);
+      else if (count > 0) this.harvested.set(`${kind}:${crop}`, { count, stack });
     }
     this.changed();
   }
@@ -278,9 +279,11 @@ export class Economy {
     return CROP_IDS.filter((id) => (this.seeds.get(id) ?? 0) > 0).map((crop) => ({ crop, count: this.seeds.get(crop)! }));
   }
 
-  addCrop(crop: CropId, grade: Grade, count: number) {
+  /** 거둔 작물을 더한다. stack은 서버가 돌려준 이번 몫의 스택 */
+  addCrop(crop: CropId, grade: Grade, count: number, stack: number) {
     const k = `${grade}:${crop}`;
-    this.harvested.set(k, (this.harvested.get(k) ?? 0) + count);
+    const row = this.harvested.get(k);
+    this.harvested.set(k, { count: (row?.count ?? 0) + count, stack: (row?.stack ?? 0) + stack });
     this.changed();
   }
 
@@ -292,14 +295,19 @@ export class Economy {
   /** 펫 먹이(2026-11-28): 거둔 작물 수(등급 합) */
   cropCount(crop: CropId) {
     let n = 0;
-    for (const grade of ['normal', 'praise', 'blame'] as Grade[]) n += this.harvested.get(`${grade}:${crop}`) ?? 0;
+    for (const grade of ['normal', 'praise', 'blame'] as Grade[]) n += this.harvested.get(`${grade}:${crop}`)?.count ?? 0;
     return n;
   }
 
-  /** 펫이 작물 하나를 먹었다: 그 등급의 남은 수를 서버 값으로 맞춘다. */
-  setCropCount(crop: CropId, grade: Grade, count: number) {
+  /**
+   * 그 등급 줄의 남은 수를 서버 값으로 맞춘다(펫 먹이, 떨어뜨리기, 줍기). stack을 서버가 돌려주면 그 값을 쓰고,
+   * 아니면(펫 먹이) 서버 트리거와 같은 식으로 뺀 개수만큼 평균 스택을 뺀다.
+   */
+  setCropCount(crop: CropId, grade: Grade, count: number, stack?: number | null) {
     const k = `${grade}:${crop}`;
-    if (count > 0) this.harvested.set(k, count);
+    const row = this.harvested.get(k);
+    const next = stack ?? (row ? stackAfterTaking(row.stack, row.count, row.count - count) : 0);
+    if (count > 0) this.harvested.set(k, { count, stack: next });
     else this.harvested.delete(k);
     this.changed();
   }
@@ -331,8 +339,8 @@ export class Economy {
     const rows: { crop: CropInfo; grade: Grade; count: number; value: number }[] = [];
     for (const crop of this.crops) {
       for (const grade of ['praise', 'normal', 'blame'] as Grade[]) {
-        const count = this.harvested.get(`${grade}:${crop.id}`) ?? 0;
-        if (count > 0) rows.push({ crop, grade, count, value: count * cropValue(crop.price, grade) });
+        const row = this.harvested.get(`${grade}:${crop.id}`);
+        if (row && row.count > 0) rows.push({ crop, grade, count: row.count, value: cropValue(crop.sellPrice, row.count, row.stack) });
       }
     }
     return rows;
