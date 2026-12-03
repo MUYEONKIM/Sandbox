@@ -239,8 +239,8 @@ import {
 } from './campfire';
 import { TorchLight, type TorchSpot } from './torches';
 import type { Adventure } from './adventure';
-import { AdventureBackdrop, backdropRegion } from './adventureBackdrop';
-import { hasMapBackdrop, MapBackdrop } from './mapBackdrop';
+import { AdventureBackdrop, backdropRegion, bitmapFlipWorks } from './adventureBackdrop';
+import { hasMapBackdrop, MapBackdrop, setBackdropFilter } from './mapBackdrop';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -782,8 +782,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private workBackdrop!: MapBackdrop;
   /** 바닥 그림을 놓을 월드 자리와 배율(배경 위 바닥: 칠한 곳만 잘라 배경 그림 격자에 놓음). 없으면 worldRect 왼쪽 위, 1배 */
   private groundOffsets = new Map<string, { x: number; y: number; scale: number }>();
-  /** 배경 위 바닥(낚시터) 굽기: 여러 프레임에 나눠 하고(update), 다 구우면 다음 프레임에 텍스처로 올려 바꿔 낀다. */
-  private floorJob: { id: MapId; job: BackdropFloorJob; started: number } | null = null;
+  /** 배경 위 바닥(낚시터) 굽기: 여러 프레임에 나눠 하고(update), 다 구우면 ImageBitmap으로 바꿔 다음 프레임에 올려 바꿔 낀다. upload: 올릴 그림(바꾸는 중이면 null) */
+  private floorJob: { id: MapId; job: BackdropFloorJob; started: number; upload?: ImageBitmap | HTMLCanvasElement | null } | null = null;
   /** 확인용: 배경 위 바닥을 마지막으로 구운 시간(ms): 시작부터 바꿔 낄 때까지, 무늬 읽기, 칠하기(합), 텍스처 올리기, 걸린 프레임 수 */
   floorStats: { wallMs: number; readMs: number; paintMs: number; uploadMs: number; frames: number; maxStepMs: number } | null = null;
   /** 지금 맵의 모닥불 불꽃(시작마을 2×2칸, 캠프파이어 맵 큰 불): 90ms마다 다음 장이고, 장작을 넣으면 1.6초 큰 불꽃 */
@@ -1091,13 +1091,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 굽기는 update에서 프레임마다 조금씩 한다(stepFloorJob). 구운 바닥은 남겨 두고(다음에 들어올 때 바로 씀), 그림을 읽기 전 바닥은 지운다.
    */
   private backdropFloor(id: MapId, source: BackdropSource, grid: { left: number; top: number; scale: number }) {
-    if (this.mapId !== id || !hasBackdropFloor(id)) return;
+    if (this.mapId !== id || !hasBackdropFloor(id)) return false;
     if (this.textures.exists(`ground-${id}-bd`)) {
       this.swapGround(`ground-${id}-bd`);
-      return;
+      this.applyBackdropFilter();
+      return false;
     }
-    if (this.floorJob?.id === id) return;
+    // 굽는 동안 배경 그림 원본을 읽는다. 다 읽으면 stepFloorJob이 원본을 닫는다(workBackdrop.releaseSource).
+    if (this.floorJob?.id === id) return !this.floorJob.job.sourceDone;
     this.floorJob = { id, job: new BackdropFloorJob(this.world.map, id as WorkId, source, grid), started: performance.now() };
+    return true;
+  }
+
+  /** 배경 그림과 그 그림 격자로 구운 바닥의 거르기를 화면 배율에 맞춘다(mapBackdrop.ts setBackdropFilter). 배율을 바꿀 때와 그림·바닥을 깔 때. */
+  private applyBackdropFilter() {
+    this.workBackdrop.applyFilter();
+    const key = this.ground.texture.key;
+    const at = this.groundOffsets.get(key);
+    if (at && at.scale !== 1) setBackdropFilter(this.ground.texture, this.cameras.main.zoom * at.scale);
   }
 
   /** 배경 위 바닥 굽기를 한 프레임 몫(약 6ms) 한다. 다 구운 다음 프레임에 텍스처로 올려 바꿔 낀다. */
@@ -1111,14 +1122,33 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { job } = work;
     if (!job.canvas) {
       job.step(FLOOR_JOB_BUDGET_MS);
+      if (job.sourceDone) this.workBackdrop.releaseSource();
       return;
     }
+    // 다 구운 바닥은 ImageBitmap(위아래를 뒤집어, adventureBackdrop.ts decodeBackdrop과 같은 규칙)으로 바꿔 다음 프레임에 올린다:
+    // 캔버스를 그대로 올리면 한 프레임이 20ms 넘게 멈췄다(2026-12-03 GT 730, 4K 격자 바닥 1347×1433). 바꾸지 못하는 브라우저는 캔버스 그대로.
+    if (work.upload === undefined) {
+      work.upload = null;
+      const canvas = job.canvas;
+      bitmapFlipWorks()
+        .then((ok): Promise<ImageBitmap | HTMLCanvasElement> | HTMLCanvasElement => (ok ? createImageBitmap(canvas, { imageOrientation: 'flipY' }) : canvas))
+        .catch((): HTMLCanvasElement => canvas)
+        .then((image: ImageBitmap | HTMLCanvasElement) => {
+          if (this.floorJob === work) work.upload = image;
+          else if (image instanceof ImageBitmap) image.close();
+        });
+      return;
+    }
+    if (!work.upload) return;
     const started = performance.now();
     const key = `ground-${work.id}-bd`;
-    // 배경 그림과 같은 격자·배율이고 같은 방식(smoothPixelArt)으로 키운다: 흙길·연못 픽셀이 둘레 풀밭 픽셀과 같은 크기로 또렷하게 보인다.
-    this.textures.addCanvas(key, job.canvas)?.setSmoothPixelArt(true);
+    // 배경 그림과 같은 격자·배율이고 같은 거르기로 키운다(applyBackdropFilter): 흙길·연못 픽셀이 둘레 풀밭 픽셀과 같은 크기로 보인다.
+    // ImageBitmap은 닫지 않는다(WebGL 문맥을 되찾을 때 Phaser가 다시 올림, 캔버스로 둘 때와 같은 메모리).
+    if (work.upload instanceof HTMLCanvasElement) this.textures.addCanvas(key, work.upload);
+    else this.textures.addImage(key, work.upload as unknown as HTMLImageElement);
     this.groundOffsets.set(key, { x: job.x, y: job.y, scale: job.scale });
     this.swapGround(key);
+    this.applyBackdropFilter();
     this.floorStats = {
       wallMs: performance.now() - work.started,
       readMs: job.readMs,
@@ -2100,6 +2130,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   update(time: number) {
     // Phaser의 delta는 포커스가 바뀐 뒤 잠시 16.7ms로 묶여 프레임이 낮으면 움직임이 느려진다.
     const delta = Math.min(this.game.loop.rawDelta, MAX_FRAME_MS);
+    // 맵 바깥 풍경 그림 띠를 한 프레임에 하나씩 올리고, 배경 위 바닥을 조금씩 굽는다(올릴 것이 없으면 바로 돌아옴).
+    this.workBackdrop.step();
     this.stepFloorJob();
     this.advancePlayer(delta);
     this.trackPetActivity(delta);
@@ -2315,6 +2347,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const next = ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, at + step))];
     if (next === cam.zoom) return true;
     cam.setZoom(next);
+    this.applyBackdropFilter();
     try {
       localStorage.setItem(ZOOM_KEY, String(next));
     } catch {

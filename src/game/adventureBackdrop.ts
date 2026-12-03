@@ -35,7 +35,7 @@ const urlOf = (zone: number) => assetUrl(`sprites/adventure/bg/${zone}.webp`);
  * 이 브라우저가 createImageBitmap의 imageOrientation 'flipY'를 지키는지(처음 한 번만 셈): 위 빨강·아래 파랑 1×2를 뒤집어 만들고 2D 캔버스로 읽는다.
  */
 let flipYWorks: Promise<boolean> | null = null;
-function bitmapFlipWorks() {
+export function bitmapFlipWorks() {
   flipYWorks ??= (async () => {
     const c = document.createElement('canvas');
     c.width = 1;

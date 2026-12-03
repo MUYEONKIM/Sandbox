@@ -3,18 +3,28 @@ import { assetUrl } from '../assetUrl';
 import type { BackdropSource } from '../art/backdropFloor';
 import { decodeBackdrop } from './adventureBackdrop';
 import type { MapId } from './maps';
+import { TOUCH } from '../ui/touch';
 
 /**
  * 맵 바깥 빈 곳에 깔 풍경 그림(2026-12-03 사용자 "작업장에 쓸 맵 뒤의 배경", "bg폴더에 평화로운 호숫가 초원 풍경.png 로 넣어놨다. 먼저적용", PM 전달).
- * 맵 id → 그림. 그림을 더하려면 여기 한 줄을 넣는다(원본은 본 저장소 `bg/`, 줄이기는 본 저장소 `art-source/work-bg/convert.py`,
+ * 맵 id → 그림. 그림을 더하려면 여기 한 줄을 넣는다(원본은 본 저장소 `bg/`, 만들기는 본 저장소 `art-source/work-bg/convert.py`,
  * edge는 그 스크립트가 찍는 그림 가장자리 평균색).
  * 모험 지역 배경(adventureBackdrop.ts, 화면 고정)과 달리 **월드에 고정**한다: 맵과 함께 움직여 땅이 맵 밖으로 이어져 보인다.
  * 배경이 있는 맵은 바닥 그림의 앞쪽 블록 옆면을 지운다(ground.ts trimGroundSides, 떠 있는 판처럼 보이지 않게).
  * 그림을 읽으면 onReady로 알린다: 바닥을 배경 그림과 같은 그림체로 다시 굽는 맵(workGround.ts BACKDROP_FLOORS, 2026-12-03 낚시터)이 쓴다.
+ *
+ * 큰 그림(2026-12-03 사용자 "낚시터 배경이 마찬가지로 너무 뭉게지면서 나온다", 4K 그림, PM 전달):
+ * - PC는 large(3840×2160)를 쓰고, 휴대폰(손가락 화면)·텍스처 한도가 작은 기기·메모리가 작은 기기는 file(같은 그림을 1672×941로 줄인 것)을 쓴다(useLarge, 제가 정한 것).
+ * - 큰 그림을 한 번에 GPU에 올리면 한 프레임이 40ms 넘게 멈춘다(GT 730에서 잰 값). 그래서 가로 띠(약 110만 픽셀씩, 4K는 8개)로 잘라
+ *   한 프레임에 한 띠씩 올리고(step, GameScene이 매 프레임 부름), 다 올리면 한꺼번에 보인다. 띠는 한 줄씩 겹쳐 이음매가 생기지 않게 한다.
+ * - 원본 그림(ImageBitmap)은 올린 뒤 닫는다: 띠는 올리자마자, 통째 그림은 바닥 굽기가 다 읽은 뒤(releaseSource).
+ *   Phaser는 WebGL 문맥을 되찾을 때 원본으로 텍스처를 다시 만들므로, 닫은 원본 대신 빈 텍스처를 만들게 하고(pixels = null) 되찾은 뒤 그림을 다시 읽는다(reload).
  */
 export interface MapBackdropArt {
-  /** 그림 주소(public 아래) */
+  /** 그림 주소(public 아래). 휴대폰용(1672×941) */
   file: string;
+  /** PC용 큰 그림(같은 그림, 같은 자리). 가로세로 픽셀은 기기가 올릴 수 있는지 볼 때 쓴다. */
+  large?: { file: string; width: number; height: number };
   /**
    * 그림을 깐 뒤 카메라 바탕색: 그림 가장자리 평균색(줌 1에서 화면이 카메라 범위보다 넓을 때 그림 밖에 보임).
    * 그림을 깔기 전에는 maps.ts background가 보인다. 바닥 풀밭이 투명해 그림이 비치는 맵(workGround.ts BACKDROP_FLOORS)은
@@ -25,7 +35,7 @@ export interface MapBackdropArt {
 }
 
 export const MAP_BACKDROPS: Partial<Record<MapId, MapBackdropArt>> = {
-  fishing: { file: 'sprites/work/bg/fishing.webp', edge: '#4f775a' },
+  fishing: { file: 'sprites/work/bg/fishing.webp', large: { file: 'sprites/work/bg/fishing-4k.webp', width: 3840, height: 2160 }, edge: '#4f775a' },
 };
 
 export const hasMapBackdrop = (id: MapId) => MAP_BACKDROPS[id] !== undefined;
@@ -38,33 +48,130 @@ export interface BackdropArea {
   height: number;
 }
 
-const keyOf = (id: MapId) => `work-backdrop-${id}`;
+/** 그림 격자: 그림 왼쪽 위 월드 자리, 배율(월드 픽셀 / 그림 픽셀), 그림 크기(픽셀) */
+export interface BackdropGrid {
+  left: number;
+  top: number;
+  scale: number;
+  width: number;
+  height: number;
+}
+
+/** 띠 하나의 픽셀 수(약 4.4MB). 4K 그림은 8띠, 1672 그림은 2띠 */
+const STRIP_PIXELS = 1_100_000;
+/** 띠끼리 겹치는 줄 수(이음매에 틈이 생기지 않게) */
+const STRIP_OVERLAP = 1;
+
+const keyOf = (id: MapId, strip: number) => `work-backdrop-${id}-${strip}`;
+
+/**
+ * 큰 그림을 쓸지(제가 정한 것): 손가락 화면이 아니고(TOUCH, 휴대폰·태블릿), 텍스처 한도가 그림보다 크고, 기기 메모리를 알 수 있으면 4GB 이상.
+ * 큰 그림은 GPU에 약 33MB, 작은 그림은 약 6.3MB다.
+ */
+function useLarge(scene: Phaser.Scene, large: { width: number; height: number }) {
+  if (TOUCH) return false;
+  const renderer = scene.game.renderer;
+  if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return false;
+  if (renderer.getMaxTextureSize() < Math.max(large.width, large.height)) return false;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return memory === undefined || memory >= 4;
+}
+
+/**
+ * 배경 그림(과 그 그림 격자로 구운 바닥)의 거르기(2026-12-03 4K 그림, 제가 정한 것). magnification = 화면 배율 × 그림 배율(화면 픽셀 / 그림 픽셀).
+ * - 그림 1픽셀이 화면 1픽셀보다 크게 보이면 smoothPixelArt: 픽셀은 또렷하고 픽셀 사이 경계만 부드럽다.
+ * - 작게 보이면(4K 그림을 배율 1·1.5·2로 볼 때) LINEAR: smoothPixelArt는 줄일 때 가까운 픽셀 하나만 골라 걸을 때 반짝인다.
+ * 두 방식 모두 GPU는 LINEAR로 읽고, smoothPixelArt는 셰이더만 다르다. 그래서 배율을 바꿀 때 텍스처를 다시 올리지 않는다(useLinear).
+ * 처음 smoothPixelArt로 그릴 때 Phaser가 셰이더를 한 번 만든다.
+ */
+export function setBackdropFilter(texture: Phaser.Textures.Texture, magnification: number) {
+  useLinear(texture);
+  const smooth = magnification >= SMOOTH_FROM;
+  if (texture.smoothPixelArt !== smooth) texture.smoothPixelArt = smooth;
+}
+/** smoothPixelArt로 키우기 시작하는 화면 픽셀 / 그림 픽셀 */
+const SMOOTH_FROM = 1;
+
+/**
+ * GPU 거르기를 LINEAR로. Phaser setFilter·setSmoothPixelArt(true)는 텍스처를 원본에서 통째로 다시 올린다(4K 그림이면 한 프레임 40ms 넘게,
+ * 원본을 닫았으면 빈 텍스처가 됨). 그래서 GL 값만 바꾸고 Phaser가 적어 두는 값도 맞춘다(문맥을 되찾아 다시 만들 때 쓰임).
+ */
+function useLinear(texture: Phaser.Textures.Texture) {
+  const renderer = texture.manager.game.renderer;
+  const source = texture.source[0];
+  const wrapper = source?.glTexture;
+  if (!wrapper || !(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+  const gl = renderer.gl;
+  if (wrapper.minFilter === gl.LINEAR && wrapper.magFilter === gl.LINEAR) return;
+  const units = renderer.glTextureUnits;
+  const current = units.units[0];
+  units.bind(wrapper, 0);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  wrapper.minFilter = gl.LINEAR;
+  wrapper.magFilter = gl.LINEAR;
+  source.scaleMode = Phaser.ScaleModes.LINEAR;
+  if (current) units.bind(current, 0);
+}
+
+/** 텍스처의 원본을 닫은 뒤: 문맥을 되찾을 때 Phaser가 닫힌 원본을 올리지 않고 빈 텍스처를 만들게 한다. */
+function forgetPixels(texture: Phaser.Textures.Texture) {
+  const glTexture = texture.source[0]?.glTexture;
+  if (glTexture) glTexture.pixels = null;
+}
+
+interface Strip {
+  /** 그림 안 첫 줄과 끝 줄(끝은 들지 않음) */
+  y0: number;
+  y1: number;
+  bitmap: BackdropSource | null;
+}
 
 export class MapBackdrop {
-  image: Phaser.GameObjects.Image | null = null;
+  /** 띠 그림들(위에서 아래로). 다 올리기 전에는 비어 있다. */
+  images: Phaser.GameObjects.Image[] = [];
+  /** 그림 격자(다 깔았을 때) */
+  grid: BackdropGrid | null = null;
   private source: BackdropSource | null = null;
+  private strips: Strip[] = [];
+  private uploading: { id: MapId; area: BackdropArea; next: number; started: number } | null = null;
   private mapId: MapId | null = null;
+  private area: BackdropArea | null = null;
+  /** 원본을 닫았는지(문맥을 되찾으면 다시 읽어야 함) */
+  private released = false;
   private epoch = 0;
-  /** 성능 확인용: 그림을 받기 시작한 횟수, 받고 풀기(비동기, ms), 텍스처 올리고 그림 만들기(한 프레임 안, ms) */
+  /** 성능 확인용: 그림을 받기 시작한 횟수, 받고 풀기(비동기, ms), 띠 하나 올리기 가운데 가장 긴 것(ms), 띠 수, 읽은 그림 주소 */
   loads = 0;
   loadMs = 0;
   buildMs = 0;
+  stripCount = 0;
+  file: string | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly depth: number,
-    /** 그림을 깐 직후(그 맵에 있는 동안 한 번): 원본 그림과 그림 격자(왼쪽 위 월드 자리, 배율 = 월드 픽셀 / 원본 픽셀) */
-    private readonly onReady?: (id: MapId, source: BackdropSource, grid: { left: number; top: number; scale: number }) => void,
-  ) {}
+    /**
+     * 그림을 다 깐 직후(그 맵에 있는 동안 한 번): 원본 그림(통째)과 그림 격자.
+     * 원본 그림을 더 읽을 것이면 true를 돌려주고 다 읽은 뒤 releaseSource를 부른다. 아니면 바로 닫는다.
+     */
+    private readonly onReady?: (id: MapId, source: BackdropSource, grid: BackdropGrid) => boolean,
+  ) {
+    const renderer = scene.game.renderer;
+    if (renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+      const restore = () => this.reload();
+      renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, restore);
+      scene.events.once(Phaser.Scenes.Events.DESTROY, () => renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, restore));
+    }
+  }
 
-  /** 그림이 깔려 있는지(확인용) */
+  /** 그림이 다 깔려 있는지(확인용) */
   get shown() {
-    return this.image !== null;
+    return this.grid !== null;
   }
 
   /**
    * 맵에 들어갈 때. 그 맵 그림이 없으면 내려놓는다. 그림 가운데를 area 가운데에 두고 area를 덮게 키운다(맵 크기는 정해져 있어 한 번만 맞춤).
-   * 매 프레임 하는 일은 없다.
+   * 그림을 받고 풀기는 메인 스레드 밖이고, 띠로 자른 뒤 step이 한 프레임에 한 띠씩 올린다.
    */
   show(id: MapId, area: BackdropArea) {
     const art = MAP_BACKDROPS[id];
@@ -75,17 +182,24 @@ export class MapBackdrop {
     if (id === this.mapId) return;
     this.hide();
     this.mapId = id;
+    this.area = area;
     const epoch = ++this.epoch;
     const started = performance.now();
     this.loads++;
-    decodeBackdrop(assetUrl(art.file))
-      .then((source) => {
+    const file = art.large && useLarge(this.scene, art.large) ? art.large.file : art.file;
+    this.file = file;
+    decodeBackdrop(assetUrl(file))
+      .then(async (source) => {
+        const strips = await cutStrips(source);
         if (epoch !== this.epoch) {
-          if (source instanceof ImageBitmap) source.close();
+          closeAll(source, strips);
           return;
         }
+        this.source = source;
+        this.strips = strips;
+        this.stripCount = strips.length;
         this.loadMs = performance.now() - started;
-        this.build(id, source, area);
+        this.uploading = { id, area, next: 0, started: performance.now() };
       })
       .catch(() => {
         // 못 읽으면 maps.ts background 단색 그대로. 다시 들어오면 다시 읽는다.
@@ -93,29 +207,119 @@ export class MapBackdrop {
       });
   }
 
-  private build(id: MapId, source: BackdropSource, area: BackdropArea) {
+  /** 매 프레임(GameScene update): 올릴 띠가 있으면 하나 올린다. 마지막 띠를 올리면 띠 그림을 만들어 한꺼번에 보인다. */
+  step() {
+    const up = this.uploading;
+    if (!up) return;
     const started = performance.now();
-    const key = keyOf(id);
     const textures = this.scene.textures;
-    // smoothPixelArt: 화면에서 2.2배(줌 2)로 커지므로 픽셀은 또렷하게, 픽셀 사이 경계만 부드럽게 키운다(2026-12-03, adventureBackdrop.ts와 같음).
-    if (!textures.exists(key)) textures.addImage(key, source as HTMLImageElement)?.setSmoothPixelArt(true);
-    this.source = source;
-    const image = this.scene.add.image(area.x + area.width / 2, area.y + area.height / 2, key).setDepth(this.depth);
-    image.setScale(Math.max(area.width / image.width, area.height / image.height));
-    this.image = image;
-    this.scene.cameras.main.setBackgroundColor(MAP_BACKDROPS[id]!.edge);
-    this.buildMs = performance.now() - started;
-    this.onReady?.(id, source, { left: image.x - image.displayWidth / 2, top: image.y - image.displayHeight / 2, scale: image.scaleX });
+    const strip = this.strips[up.next];
+    const key = keyOf(up.id, up.next);
+    if (!textures.exists(key) && strip.bitmap) {
+      const texture = textures.addImage(key, strip.bitmap as HTMLImageElement);
+      // 띠 원본은 올리자마자 닫는다(ImageBitmap일 때).
+      if (texture && typeof ImageBitmap !== 'undefined' && strip.bitmap instanceof ImageBitmap) {
+        forgetPixels(texture);
+        strip.bitmap.close();
+        strip.bitmap = null;
+        this.released = true;
+      }
+    }
+    up.next++;
+    this.buildMs = Math.max(this.buildMs, performance.now() - started);
+    if (up.next < this.strips.length) return;
+    this.uploading = null;
+    this.build(up.id, up.area);
   }
 
-  /** 맵을 떠날 때: 그림을 지우고 텍스처를 GPU에서 내려놓는다. 읽는 중이면 버린다. */
+  private build(id: MapId, area: BackdropArea) {
+    const source = this.source!;
+    const scale = Math.max(area.width / source.width, area.height / source.height);
+    const left = area.x + area.width / 2 - (source.width * scale) / 2;
+    const top = area.y + area.height / 2 - (source.height * scale) / 2;
+    this.images = this.strips.map((strip, i) =>
+      this.scene.add
+        .image(left, top + strip.y0 * scale, keyOf(id, i))
+        .setOrigin(0, 0)
+        .setScale(scale)
+        .setDepth(this.depth),
+    );
+    this.grid = { left, top, scale, width: source.width, height: source.height };
+    this.applyFilter();
+    this.scene.cameras.main.setBackgroundColor(MAP_BACKDROPS[id]!.edge);
+    const keep = this.onReady?.(id, source, this.grid) ?? false;
+    if (!keep) this.releaseSource();
+  }
+
+  /** 화면 배율이 바뀌었을 때와 그림을 깔 때: 거르기를 맞춘다(setBackdropFilter). */
+  applyFilter() {
+    const grid = this.grid;
+    if (!grid) return;
+    const zoom = this.scene.cameras.main.zoom;
+    for (const image of this.images) setBackdropFilter(image.texture, zoom * grid.scale);
+  }
+
+  /** 통째 원본 그림(ImageBitmap)을 닫는다: 텍스처는 띠로 이미 GPU에 올라가 있다(큰 그림이면 약 33MB를 아낌). */
+  releaseSource() {
+    const source = this.source;
+    if (typeof ImageBitmap === 'undefined' || !(source instanceof ImageBitmap)) return;
+    source.close();
+    this.source = null;
+  }
+
+  /** WebGL 문맥을 되찾았을 때: 원본을 닫아 빈 텍스처가 된 그림을 다시 읽는다. */
+  private reload() {
+    if (!this.released || !this.mapId || !this.area) return;
+    const id = this.mapId;
+    const area = this.area;
+    this.hide();
+    this.show(id, area);
+  }
+
+  /** 맵을 떠날 때: 그림을 지우고 텍스처를 GPU에서 내려놓는다. 읽거나 올리는 중이면 버린다. */
   hide() {
     this.epoch++;
-    this.image?.destroy();
-    this.image = null;
-    if (this.mapId && this.scene.textures.exists(keyOf(this.mapId))) this.scene.textures.remove(keyOf(this.mapId));
-    if (this.source instanceof ImageBitmap) this.source.close();
+    for (const image of this.images) image.destroy();
+    this.images = [];
+    this.grid = null;
+    if (this.mapId) {
+      for (let i = 0; i < this.strips.length; i++) {
+        const key = keyOf(this.mapId, i);
+        if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+      }
+    }
+    closeAll(this.source, this.strips);
     this.source = null;
+    this.strips = [];
+    this.uploading = null;
+    this.released = false;
     this.mapId = null;
+    this.area = null;
   }
+}
+
+/** 그림을 가로 띠로 자른다(ImageBitmap이면 위아래가 뒤집혀 있어 아래쪽부터 자름). <img>면 띠 없이 한 장이다. */
+async function cutStrips(source: BackdropSource): Promise<Strip[]> {
+  const { width, height } = source;
+  if (typeof ImageBitmap === 'undefined' || !(source instanceof ImageBitmap)) return [{ y0: 0, y1: height, bitmap: source }];
+  const rows = Math.max(1, Math.floor(STRIP_PIXELS / width));
+  const count = Math.ceil(height / rows);
+  const strips: Strip[] = [];
+  for (let i = 0; i < count; i++) {
+    const y0 = i * rows;
+    const y1 = Math.min(height, (i + 1) * rows + STRIP_OVERLAP);
+    strips.push({ y0, y1, bitmap: null });
+  }
+  await Promise.all(
+    strips.map(async (strip) => {
+      strip.bitmap = await createImageBitmap(source, 0, height - strip.y1, width, strip.y1 - strip.y0);
+    }),
+  );
+  return strips;
+}
+
+function closeAll(source: BackdropSource | null, strips: Strip[]) {
+  const isBitmap = (b: BackdropSource | null): b is ImageBitmap => typeof ImageBitmap !== 'undefined' && b instanceof ImageBitmap;
+  for (const strip of strips) if (isBitmap(strip.bitmap)) strip.bitmap.close();
+  if (isBitmap(source)) source.close();
 }

@@ -346,10 +346,14 @@ function fishing(size: number): { ground: Shader; water: Shader } {
 //   맵 테두리에서 바닥과 배경이 끊기지 않고, 같은 무늬가 되풀이되지도 않는다. 맵 안에 들던 그림 속 물가(위 귀퉁이)와 바위는
 //   그림 파일(public/sprites/work/bg/fishing.webp)을 만들 때 풀밭으로 덮어 두었다(본 저장소 art-source/work-bg/convert.py).
 // - 흙길·물가 모래는 그림 왼쪽 아래 오솔길, 연못 물은 그림 위쪽 호수, 연잎은 그림 속 연잎을 그대로 가져다 칠한다(backdropFloor.ts). 바닥 픽셀은 배경 그림 픽셀과
-//   같은 격자(배경 배율로 놓음)라 원본 픽셀을 그대로 쓰고, 배경처럼 smoothPixelArt로 키운다(GameScene stepFloorJob).
+//   같은 격자(배경 배율로 놓음)라 원본 픽셀을 그대로 쓰고, 배경과 같은 거르기로 키운다(mapBackdrop.ts setBackdropFilter, GameScene applyBackdropFilter).
 // - 연못 모양·칸, 길 경로, 연잎 자리는 예전 바닥(fishing)과 같다.
 
-/** 원본 그림(본 저장소 bg/평화로운 호숫가 초원 풍경.png, 1672×941) 안에서 무늬를 가져올 자리 */
+/**
+ * 배경 그림 안에서 무늬를 가져올 자리. 1672×941 그림(휴대폰용 public/sprites/work/bg/fishing.webp) 기준 픽셀이고,
+ * 큰 그림(PC용 fishing-4k.webp, 3840×2160, 같은 그림을 키운 것이라 자리가 같음)은 그림 크기에 맞춰 늘려 읽는다(artScale).
+ */
+const FISHING_ART_SIZE = { width: 1672, height: 941 };
 const FISHING_ART: { water: readonly Box[]; dirt: readonly Box[]; lilies: readonly Box[] } = {
   // 위쪽 호수의 탁 트인 물(연잎·갈대는 keep으로 뺌)
   water: [[600, 0, 990, 112]],
@@ -381,6 +385,14 @@ const FISHING_LAKE_EDGE = { top: 6.3, left: 6.8 };
 const SHALLOW_TINT = 0x8fc4c8;
 /** 배경 그림을 읽기 전 바닥 단색(그림 무늬 평균에 가깝게) */
 const PLACEHOLDER = { water: 0x2f6b8a, bank: 0x7a6a48, sand: 0xd9c38c, dirt: 0xc9a467 };
+
+/** 기준 크기(base)로 적은 그림 자리를 실제 그림 크기에 맞춘 것과, 가로 배율 k(무늬 조각 크기·흔들림을 늘릴 때) */
+function artScale(source: BackdropSource, base: { width: number; height: number }) {
+  const kx = source.width / base.width;
+  const ky = source.height / base.height;
+  const box = ([x0, y0, x1, y1]: Box): Box => [Math.round(x0 * kx), Math.round(y0 * ky), Math.round(x1 * kx), Math.round(y1 * ky)];
+  return { k: kx, boxes: (list: readonly Box[]) => list.map(box) };
+}
 
 /** 칸마다 이웃 여덟 칸 가운데 조건에 맞는 칸을 비트로(왼 1, 오른 2, 위 4, 아래 8, 왼위 16, 오른위 32, 왼아래 64, 오른아래 128) */
 function neighborMask(size: number, match: (x: number, y: number) => boolean) {
@@ -420,14 +432,16 @@ function edgeDistance(m: number, fx: number, fy: number) {
 /**
  * 무늬를 떼어 셰이더를 만든다. 한 프레임이 길어지지 않게 무늬 하나마다 쉰다(yield, BackdropFloorJob).
  * 바닥 픽셀 격자(frame)가 배경 그림 픽셀과 같으므로 무늬는 원본 픽셀을 그대로(배율 1) 읽는다.
+ * 조각 크기·흔들림·물빛 고르기 반지름은 1672 그림 기준 값을 그림 크기(art.k)만큼 늘린다: 큰 그림에서도 월드에서 보이는 무늬 크기가 같다.
  */
 function* fishingOverBackdrop(map: GameMap, source: BackdropSource, frame: FloorFrame): Generator<void, FloorShaders, void> {
   const { size, terrain } = map;
+  const art = artScale(source, FISHING_ART_SIZE);
+  const k = art.k;
   // 물은 큰 밝고 어두운 덩어리를 지우고(flatten) 조각 네 벌을 겹쳐 섞는다(blend). 대신 아래 swell로 부드러운 물빛 차이를 새로 준다.
-  const water = new Swatch(source, { boxes: FISHING_ART.water, keep: isLakeWater, patch: 48, wobble: 0, flatten: 16, blend: true }, 1, 1);
-  yield;
-  const dirt = new Swatch(source, { boxes: FISHING_ART.dirt, keep: isPathDirt, patch: 12, wobble: 3, allow: 0.04 }, 1, 2);
-  const lilies = cutStamps(source, FISHING_ART.lilies, isLeaf);
+  const water = yield* Swatch.build(source, { boxes: art.boxes(FISHING_ART.water), keep: isLakeWater, patch: Math.round(48 * k), wobble: 0, flatten: Math.round(16 * k), blend: true }, 1, 1);
+  const dirt = yield* Swatch.build(source, { boxes: art.boxes(FISHING_ART.dirt), keep: isPathDirt, patch: Math.round(12 * k), wobble: 3 * k, allow: 0.04 }, 1, 2);
+  const lilies = cutStamps(source, art.boxes(FISHING_ART.lilies), isLeaf);
   yield;
   // 연잎은 물 높이(WATER_DROP 아래)에 놓는다. 자리는 바닥 픽셀 좌표다.
   const lilyAt = LILIES.map(([lx, ly], i) => {
@@ -439,11 +453,19 @@ function* fishingOverBackdrop(map: GameMap, source: BackdropSource, frame: Floor
   const isWater = (x: number, y: number) => terrain[x + y * size] === Terrain.Water;
   const waterNear = neighborMask(size, isWater);
   const groundNear = neighborMask(size, (x, y) => !isWater(x, y));
+  yield;
   const path = pathFields(size, FISHING_PATH, 1.2);
+  yield;
   const rag = new Field(size, 4, (x, y) => noise(x * 1.7, y * 1.7, 41));
+  yield;
   const shoreRag = new Field(size, 4, (x, y) => noise(x / 1.4, y / 1.4, 43));
+  yield;
   const swell = new Field(size, 4, (x, y) => noise(x / 4.5, y / 4.5, 47));
-  const sand = (sx: number, sy: number) => mix(dirt.at(sx + 397, sy + 211), SAND_TINT, 0.3);
+  yield;
+  // 모래는 흙 무늬의 다른 자리(흙길과 같은 무늬가 나란히 보이지 않게 비켜 읽음)
+  const sandDx = Math.round(397 * k);
+  const sandDy = Math.round(211 * k);
+  const sand = (sx: number, sy: number) => mix(dirt.at(sx + sandDx, sy + sandDy), SAND_TINT, 0.3);
 
   // 흙길·물가에서 이만큼 먼 땅은 바로 투명(대부분의 풀밭 픽셀이 여기서 끝나 굽기가 빠르다)
   const far2 = (POND.r + 1.3) ** 2;
@@ -801,6 +823,8 @@ export class BackdropFloorJob {
   private maker: Generator<void, FloorShaders, void> | null = null;
   private painter: FloorPainter | null = null;
   private readonly frame: FloorFrame;
+  /** 한 번에 칠할 줄 수: 한 줄 픽셀 수가 배율에 반비례하므로 배율에 비례하게(1672 그림 6줄, 4K 그림 3줄) */
+  private readonly rows: number;
 
   constructor(
     private readonly map: GameMap,
@@ -816,6 +840,12 @@ export class BackdropFloorJob {
     const j1 = Math.ceil((rect.height - grid.top) / grid.scale);
     this.frame = { left: grid.left + i0 * grid.scale, top: grid.top + j0 * grid.scale, scale: grid.scale, width: i1 - i0, height: j1 - j0 };
     this.scale = grid.scale;
+    this.rows = Math.max(1, Math.round(5.4 * grid.scale));
+  }
+
+  /** 배경 그림(source)을 다 읽었는지: 셰이더를 다 만들면 더 읽지 않는다(원본 그림을 닫아도 됨). */
+  get sourceDone() {
+    return this.painter !== null || this.canvas !== null;
   }
 
   /** budgetMs 남짓 일한다. 다 구웠으면 true */
@@ -826,16 +856,19 @@ export class BackdropFloorJob {
     this.frames++;
     const started = performance.now();
     if (!this.painter) {
+      // 무늬 떼기: 쉬는 곳(yield)마다 남은 시간을 보고 이 프레임 몫을 넘으면 다음 프레임에 잇는다.
       this.maker ??= make(this.map, this.source, this.frame);
-      const next = this.maker.next();
-      if (next.done) this.painter = new FloorPainter(this.map, next.value, this.frame);
+      while (!this.painter && performance.now() - started < budgetMs) {
+        const next = this.maker.next();
+        if (next.done) this.painter = new FloorPainter(this.map, next.value, this.frame);
+      }
       const spent = performance.now() - started;
       this.readMs += spent;
       this.maxStepMs = Math.max(this.maxStepMs, spent);
       return false;
     }
     let done = false;
-    while (!done && performance.now() - started < budgetMs) done = this.painter.paint(6);
+    while (!done && performance.now() - started < budgetMs) done = this.painter.paint(this.rows);
     if (done) {
       const [x0, y0, x1, y1] = this.painter.painted;
       const canvas = document.createElement('canvas');

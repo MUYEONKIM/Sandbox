@@ -9,7 +9,11 @@ import { hash2, type Color } from './pixels';
  * - 되풀이가 보이지 않게, 바닥을 원본 patch 크기 조각으로 나누고 조각마다 원본의 다른 자리에서 가져온다.
  *   조각 경계는 흔들고(wobble) 픽셀 단위로 섞어(dither) 이음매가 무늬 결처럼 보이게 한다.
  * 바닥을 구울 때 한 번만 쓰고(맵에 처음 들어갈 때), 매 프레임 하는 일은 없다.
+ * 무늬 떼기는 Swatch.build로 조금씩 한다(픽셀을 도는 곳마다 ROWS_PER_YIELD줄씩 쉼): 4K 그림이면 물 무늬 한 벌이 40ms 넘게 걸려서다(workGround.ts BackdropFloorJob이 프레임마다 나눠 부름).
  */
+
+/** 무늬 떼기에서 이만큼 줄을 돌 때마다 쉰다(yield). */
+const ROWS_PER_YIELD = 24;
 
 /** 이 픽셀은 칠하지 않는다(바닥 그림이 투명해서 아래의 배경 그림이 비친다). */
 export const CLEAR = -1;
@@ -84,23 +88,32 @@ export class Swatch {
   private readonly starts: number[] = [];
   private readonly window: number;
   /** 무늬 평균색(조각을 못 찾았을 때와 대신 칠할 때) */
-  readonly mean: Color;
+  mean: Color = 0;
 
-  constructor(
-    source: BackdropSource,
+  private constructor(
     private readonly spec: SwatchSpec,
     /** 배경 그림 배율(월드 픽셀 / 원본 픽셀) */
     private readonly scale: number,
-    private readonly seed = 0,
+    private readonly seed: number,
   ) {
     // 조각 하나가 읽는 원본 범위: 흔들림 양쪽 + 섞기 1 + 두 픽셀 사이 값 1
     this.window = Math.ceil(spec.patch + spec.wobble * 2) + 3;
+  }
+
+  /** 원본에서 무늬를 떼어 낸다. 픽셀을 도는 곳마다 쉰다(yield*로 부르고, 끝나면 Swatch를 돌려줌). */
+  static *build(source: BackdropSource, spec: SwatchSpec, scale: number, seed = 0): Generator<void, Swatch, void> {
+    const swatch = new Swatch(spec, scale, seed);
     let sr = 0;
     let sg = 0;
     let sb = 0;
     let n = 0;
-    const images = spec.boxes.map((box) => readBox(source, box));
-    const sums = images.map(({ width: w, height: h, data }) => {
+    const images: ImageData[] = [];
+    for (const box of spec.boxes) {
+      images.push(readBox(source, box));
+      yield;
+    }
+    const sums: Int32Array[] = [];
+    for (const { width: w, height: h, data } of images) {
       // 버릴 픽셀 누적 합(조각 자리마다 버릴 픽셀 수를 바로 센다)
       const sum = new Int32Array((w + 1) * (h + 1));
       for (let y = 0; y < h; y++) {
@@ -115,29 +128,32 @@ export class Swatch {
           } else row++;
           sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row;
         }
+        if (y % ROWS_PER_YIELD === ROWS_PER_YIELD - 1) yield;
       }
-      return sum;
-    });
+      sums.push(sum);
+    }
     const mr = n ? sr / n : 128;
     const mg = n ? sg / n : 128;
     const mb = n ? sb / n : 128;
-    if (spec.flatten) for (let k = 0; k < images.length; k++) flattenImage(images[k], sums[k], spec.flatten, [mr, mg, mb]);
+    if (spec.flatten) for (let k = 0; k < images.length; k++) yield* flattenImage(images[k], sums[k], spec.flatten, [mr, mg, mb]);
     for (let k = 0; k < images.length; k++) {
       const image = images[k];
       const sum = sums[k];
       const { width: w, height: h } = image;
-      const win = this.window;
+      const win = swatch.window;
       const limit = Math.floor((spec.allow ?? 0) * win * win);
-      const region = this.regions.length;
+      const region = swatch.regions.length;
       for (let y = 0; y + win <= h; y += 2) {
         for (let x = 0; x + win <= w; x += 2) {
           const bad = sum[(y + win) * (w + 1) + x + win] - sum[y * (w + 1) + x + win] - sum[(y + win) * (w + 1) + x] + sum[y * (w + 1) + x];
-          if (bad <= limit) this.starts.push(region, x, y);
+          if (bad <= limit) swatch.starts.push(region, x, y);
         }
+        if (y % (ROWS_PER_YIELD * 2) === ROWS_PER_YIELD * 2 - 2) yield;
       }
-      this.regions.push(image);
+      swatch.regions.push(image);
     }
-    this.mean = (Math.round(mr) << 16) | (Math.round(mg) << 8) | Math.round(mb);
+    swatch.mean = (Math.round(mr) << 16) | (Math.round(mg) << 8) | Math.round(mb);
+    return swatch;
   }
 
   /** 쓸 수 있는 조각 자리 수(확인용) */
@@ -246,9 +262,10 @@ export class Swatch {
  * 픽셀마다 반지름 radius 안 keep 픽셀 평균을 빼고 mean을 더한다(큰 밝기 덩어리를 지우고 자잘한 결만 남김).
  * bad는 버릴 픽셀 누적 합(Swatch가 만든 것)이다. 버릴 픽셀은 평균에 넣지 않는다.
  */
-function flattenImage(image: ImageData, bad: Int32Array, radius: number, mean: readonly [number, number, number]) {
+function* flattenImage(image: ImageData, bad: Int32Array, radius: number, mean: readonly [number, number, number]): Generator<void, void, void> {
   const { width: w, height: h, data } = image;
-  const tables = [0, 1, 2].map((c) => {
+  const tables: Float64Array[] = [];
+  for (let c = 0; c < 3; c++) {
     const t = new Float64Array((w + 1) * (h + 1));
     for (let y = 0; y < h; y++) {
       let row = 0;
@@ -257,9 +274,10 @@ function flattenImage(image: ImageData, bad: Int32Array, radius: number, mean: r
         if (okBefore) row += data[(y * w + x) * 4 + c];
         t[(y + 1) * (w + 1) + x + 1] = t[y * (w + 1) + x + 1] + row;
       }
+      if (y % ROWS_PER_YIELD === ROWS_PER_YIELD - 1) yield;
     }
-    return t;
-  });
+    tables.push(t);
+  }
   const out = new Uint8ClampedArray(data.length);
   for (let y = 0; y < h; y++) {
     const y0 = Math.max(0, y - radius);
@@ -272,6 +290,7 @@ function flattenImage(image: ImageData, bad: Int32Array, radius: number, mean: r
       for (let c = 0; c < 3; c++) out[i + c] = good > 0 ? data[i + c] - boxSum(tables[c], w, x0, y0, x1, y1) / good + mean[c] : data[i + c];
       out[i + 3] = data[i + 3];
     }
+    if (y % ROWS_PER_YIELD === ROWS_PER_YIELD - 1) yield;
   }
   data.set(out);
 }
