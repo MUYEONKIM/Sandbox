@@ -11,11 +11,12 @@ import type { Tile } from './world';
  *   몬스터(맵마다 monsters), 돌아오는 자리(back, zoneBack), 보스·중간 보스 칸, 되돌림 칸, 일곱 빛, 별, 지역 여덟(zones). 띠는 없다.
  *   입구 맵 포탈은 평원 1로 가는 하나, 지역 첫 맵에 앞 지역 포탈(prev_zone)(2026-11-18 사용자 "맵은 전체가 다 이어져있는 것이기 떄문에 시작맵에 포탈이 열리는 형식은 맞지않다", "판마다 다시 잡기", 앞 지역 포탈 "둔다 (추천)").
  * - infernus.png, infernus-floor.png, infernus.json: 꾸밈 조각
- * - monsters.json, monsters.webp: 떠 있는 몬스터 59마리 그림(칸, 발밑 점, 역할, 맵, 지역, 자리, 임시 이름). 그림 파일 이름은 json의 image 값,
- *   그림은 2배 해상도(scale 0.5)
- * - monsters-new.json, monsters-new.webp(2026-11-19 새 지역 여섯, 78마리, 844KB, GPU 약 6.7MB): 맵 자료 몬스터의 sheet가 'new'인 것.
- *   처음부터 읽지 않고 그 몬스터가 있는 맵에 들어가기 전에만 읽는다(loadAdventureMaps(map), 렌더링 성능 먼저).
- * - 수문장(2026-11-25 맵 v8부터 해골 기사 s0-02, 그림은 monsters.json): 예전 수문장 그림 monsters-gate.json·.webp는 더 쓰지 않아 지웠다.
+ * - monsters-z<지역 번호>.json, .webp(2026-12-03 지역 몬스터 그림): 지역마다 그 지역 맵이 쓰는 몬스터 그림만 묶은 한 장(11~17마리, 100~220KB, GPU 1~1.8MB).
+ *   칸, 발밑 점, 역할, 지역, 자리, 내부 이름. 그림은 2배 해상도(scale 0.5). 그 지역 맵에 들어가기 전에만 읽고 지금 지역과 바로 앞 지역 것만 둔다
+ *   (loadAdventureMaps(map), 렌더링 성능 먼저). 묶는 스크립트는 본 저장소 art-source/monsters-1203/pack.py(커밋 안 함): 지역 테마 새 그림(PM 검수 지역)은
+ *   맵 자료 art를 'z<지역>-<key>'로 바꾸고, 아직 안 바꾼 지역은 예전 monsters.webp·monsters-new.webp(지움, 사본은 art-source)에서 그대로 잘라 온다.
+ *   맵 자료를 다시 만들면 pack.py도 다시 돌린다. 서버 adventure_spots.art는 게임이 읽지 않는다(그림은 맵 자료 art만 봄).
+ * - 수문장(2026-11-25 맵 v8부터, 평원 adv_1a): 맵 자료 몬스터의 gate 키가 있는 자리. 그림은 평원 그림 묶음에 있다.
  *   수문장은 맵 자료 몬스터의 gate 키('gate:adv_1a')가 있고, 이번 판에 이기면(서버 run_bosses에 그 키) 화면에서 치우고 그 칸의 높은 지역 포탈을 세운다.
  * - deco-<지역>.json, deco-<지역>.png(2026-11-20 디자인 세션 새 바닥·꾸밈, 디자인 노트 adventure-deco.md): 지역마다 아틀라스 하나(열다섯, 256px 폭, GPU 150~383KB).
  *   맵 자료 deco(아틀라스 이름), decoFloor(칸마다 tiles 번호), decoProps(서 있는 조각), decoFloors(바닥 조각). 그 맵에 들어가기 전에만 읽고,
@@ -79,10 +80,8 @@ export interface AdvMonsterSpot extends Tile {
   level: number;
   /** 'normal' / 중간 보스 방 이름 / 'boss' 등 */
   slot: string;
-  /** monsters.json 프레임 id(sheet가 'new'이면 monsters-new.json 프레임 id) */
+  /** 지역 몬스터 그림(monsters-z<지역>.json) 프레임 id */
   art: string;
-  /** 'new': 두 번째 몬스터 그림(새 지역 여섯) */
-  sheet?: string;
   /** 수문장: 이번 판에 이기면 서버 run_bosses에 붙는 키('gate:adv_1a') */
   gate?: string;
   /** 보스·중간 보스: 이번 판에 이기면 서버 run_bosses에 붙는 키(보스 'adv_N', 중간 보스 'adv_N#idx', v7) */
@@ -203,7 +202,7 @@ export interface MonsterFrame {
   name: string;
 }
 export interface MonsterMeta {
-  /** 몬스터 그림 파일 이름(같은 폴더). 없으면 monsters.png */
+  /** 몬스터 그림 파일 이름(같은 폴더) */
   image?: string;
   /** 그림 해상도 배율: 그림 1px이 월드 몇 px인지(고해상도 그림이면 0.5처럼). 없으면 1. 월드 크기 = 칸 크기 × scale */
   scale?: number;
@@ -214,7 +213,7 @@ export interface MonsterMeta {
 
 /** 맵 위에 뜬 몬스터 하나. 서버 adventure_spots의 한 줄과 같은 칸이다. */
 export interface FieldMonster extends Tile {
-  /** monsters.json 프레임 id */
+  /** 지역 몬스터 그림 프레임 id */
   art: string;
   kind: 'normal' | 'mini' | 'boss';
   /** 몬스터 레벨(자료에 몬스터마다 있음, 기획 19장 '몬스터 한 마리씩'). 서버 몬스터 표(adventure_spots)의 레벨과 같다. */
@@ -237,8 +236,6 @@ interface Loaded {
   meta: InfernusMeta;
   pieces: HTMLImageElement;
   floorPieces: HTMLImageElement;
-  monsters: MonsterMeta;
-  monsterSheet: HTMLImageElement;
 }
 
 /** 몬스터 그림 한 장(프레임 자료와 그림, Phaser 텍스처 키) */
@@ -289,9 +286,9 @@ let loaded: Loaded | null = null;
 /** 등불 자료와 그림(맵 자료와 함께 한 번 읽음, 약 21KB). 못 읽으면 등불 없이 간다. */
 let lamps: { data: AdvLampsData; image: HTMLImageElement } | null = null;
 let loading: Promise<Loaded> | null = null;
-/** 두 번째 몬스터 그림(새 지역 여섯). 그 몬스터가 있는 맵에 처음 들어갈 때 읽는다. */
-let newSheet: MonsterSheet | null = null;
-let newSheetLoading: Promise<MonsterSheet> | null = null;
+/** 읽어 둔 지역 몬스터 그림(지역 번호 → 그림). 넣은 차례가 쓴 차례라 맨 뒤가 가장 최근에 쓴 것이다. */
+const zoneSheets = new Map<number, MonsterSheet>();
+const zoneSheetLoading = new Map<number, Promise<MonsterSheet>>();
 /** 새 바닥·꾸밈 아틀라스: 한 번에 하나(지금 맵 지역 것) */
 let deco: DecoArt | null = null;
 let decoLoading: { name: string; promise: Promise<DecoArt> } | null = null;
@@ -312,13 +309,14 @@ async function json<T>(name: string): Promise<T> {
 }
 
 /**
- * 맵 자료(몬스터 포함), Infernus 그림, 몬스터 그림을 한 번 읽는다(약 1.5MB, 처음 한 번).
- * map을 주면 그 맵 몬스터가 두 번째 몬스터 그림을 쓸 때 그것도 기다린다(맵을 올리기 전에, 바닥 그림의 몬스터 그림자도 그 그림을 씀).
+ * 맵 자료(몬스터 포함)와 Infernus 그림을 한 번 읽는다(처음 한 번).
+ * map을 주면 그 맵 지역의 몬스터 그림과 바닥·꾸밈 아틀라스도 기다린다(맵을 올리기 전에, 바닥 그림의 몬스터 그림자도 몬스터 그림을 씀).
  */
 export async function loadAdventureMaps(map?: string) {
   const base = await loadBaseMaps();
   const area = map ? base.maps[map]?.deco : undefined;
-  await Promise.all([map && needsNewSheet(map) ? loadNewSheet() : null, area ? loadDeco(area) : null]);
+  const zone = map ? sheetZone(map) : null;
+  await Promise.all([zone !== null ? loadZoneSheet(zone) : null, area ? loadDeco(area) : null]);
   return base;
 }
 
@@ -355,20 +353,52 @@ export function decoArt(map: string): DecoArt | null {
   return name && deco?.name === name ? deco : null;
 }
 
-/** 이 맵에 두 번째 몬스터 그림을 쓰는 몬스터가 있는지(맵 자료를 읽은 뒤) */
-function needsNewSheet(map: string) {
-  return (loaded?.maps[map]?.monsters ?? []).some((m) => m.sheet === 'new');
+/** 이 맵이 쓰는 지역 몬스터 그림의 지역 번호. 몬스터가 없는 맵(입구)이나 맵 자료를 읽기 전이면 null */
+function sheetZone(map: string) {
+  const data = loaded?.maps[map];
+  return data?.zone && data.monsters?.length ? data.zone : null;
 }
 
-function loadNewSheet() {
-  newSheetLoading ??= json<MonsterMeta>('monsters-new.json').then(async (meta) => {
-    const image = await imageFile(meta.image ?? 'monsters-new.webp');
-    newSheet = { meta, image, key: 'adv-monsters-new' };
-    monsterCache.clear();
-    return newSheet;
+/**
+ * 지역 몬스터 그림 하나를 읽는다(자료와 그림을 함께 받음). 이미 있으면 쓴 차례만 맨 뒤로 옮긴다.
+ * 버리는 것은 맵을 올릴 때 한다(trimMonsterSheets): 포탈 이동이 실패해 지금 맵에 남아도 지금 지역 그림은 남는다.
+ */
+function loadZoneSheet(zone: number): Promise<MonsterSheet> {
+  const have = zoneSheets.get(zone);
+  if (have) {
+    zoneSheets.delete(zone);
+    zoneSheets.set(zone, have);
+    return Promise.resolve(have);
+  }
+  const pending = zoneSheetLoading.get(zone);
+  if (pending) return pending;
+  const name = `monsters-z${zone}`;
+  const promise = Promise.all([json<MonsterMeta>(`${name}.json`), imageFile(`${name}.webp`)]).then(([meta, image]) => {
+    const sheet: MonsterSheet = { meta, image, key: `adv-${name}` };
+    zoneSheets.set(zone, sheet);
+    return sheet;
   });
-  newSheetLoading.catch(() => (newSheetLoading = null));
-  return newSheetLoading;
+  zoneSheetLoading.set(zone, promise);
+  const done = () => {
+    if (zoneSheetLoading.get(zone) === promise) zoneSheetLoading.delete(zone);
+  };
+  promise.then(done, done);
+  return promise;
+}
+
+/**
+ * 맵을 올릴 때(GameScene showDecoPieces): 지역 몬스터 그림을 이 맵 지역 것과 가장 최근에 쓴 다른 지역 것 하나만 남기고 버린다(제가 정한 것).
+ * 남긴 그림의 Phaser 텍스처 키를 돌려준다(나머지 'adv-monsters-' 텍스처는 지워도 됨). 모험 맵이 아니면 가장 최근 둘을 남긴다.
+ */
+export function trimMonsterSheets(map: string) {
+  const here = sheetZone(map);
+  let other = here === null ? 2 : 1;
+  for (const zone of [...zoneSheets.keys()].reverse()) {
+    if (zone === here) continue;
+    if (other > 0) other--;
+    else zoneSheets.delete(zone);
+  }
+  return new Set([...zoneSheets.values()].map((s) => s.key));
 }
 
 function loadBaseMaps() {
@@ -377,12 +407,11 @@ function loadBaseMaps() {
     json<InfernusMeta>('infernus.json'),
     imageFile('infernus.png'),
     imageFile('infernus-floor.png'),
-    json<MonsterMeta>('monsters.json').then(async (m) => [m, await imageFile(m.image ?? 'monsters.png')] as const),
     json<AdvLampsData>('adv-lights.json')
       .then(async (data) => ({ data, image: await imageFile(data.image) }))
       .catch(() => null),
-  ]).then(([data, meta, pieces, floorPieces, [monsters, monsterSheet], lampData]) => {
-    loaded = { maps: data.maps, meta, pieces, floorPieces, monsters, monsterSheet };
+  ]).then(([data, meta, pieces, floorPieces, lampData]) => {
+    loaded = { maps: data.maps, meta, pieces, floorPieces };
     lamps = lampData;
     monsterCache.clear();
     return loaded;
@@ -393,15 +422,19 @@ function loadBaseMaps() {
 
 /** 맵 자료를 읽었는지. map을 주면 그 맵이 쓰는 몬스터 그림까지 읽었는지 */
 export const adventureMapsReady = (map?: string) =>
-  loaded !== null && (!map || ((!needsNewSheet(map) || newSheet !== null) && (!loaded.maps[map]?.deco || decoArt(map) !== null)));
+  loaded !== null && (!map || ((sheetZone(map) === null || zoneSheets.has(sheetZone(map)!)) && (!loaded.maps[map]?.deco || decoArt(map) !== null)));
 
-/** 몬스터 그림 키로 그 몬스터의 프레임과 그림을 찾는다(두 그림의 키는 겹치지 않음). 아직 못 읽었으면 null */
+/**
+ * 몬스터 그림 키로 그 몬스터의 프레임과 그림을 찾는다. 가장 최근에 쓴 지역 그림부터 본다
+ * (예전 그림 id는 여러 지역 묶음에 같은 그림으로 들어 있을 수 있음). 아직 못 읽었으면 null
+ */
 export function monsterArt(art: string): (MonsterSheet & { frame: MonsterFrame }) | null {
-  if (!loaded) return null;
-  const old = loaded.monsters.frames[art];
-  if (old) return { meta: loaded.monsters, image: loaded.monsterSheet, key: 'adv-monsters', frame: old };
-  const next = newSheet?.meta.frames[art];
-  return next && newSheet ? { ...newSheet, frame: next } : null;
+  const sheets = [...zoneSheets.values()];
+  for (let i = sheets.length - 1; i >= 0; i--) {
+    const frame = sheets[i].meta.frames[art];
+    if (frame) return { ...sheets[i], frame };
+  }
+  return null;
 }
 
 /** 이 맵의 등불: 지역 등불 종류(id, 그림 자리, 빛 값)와 칸 [x, y, 뒤집기 0|1]. 자료를 못 읽었거나 등불이 없는 맵이면 null */
@@ -460,7 +493,7 @@ export function monstersOf(id: string): FieldMonster[] {
   if (cached) return cached;
   const data = advMap(id);
   if (!loaded || !data?.zone) return [];
-  // 두 번째 몬스터 그림을 아직 못 읽었으면 그 몬스터는 빼고, 다음에 다시 만든다(남기지 않음).
+  // 지역 몬스터 그림을 아직 못 읽었으면 그 몬스터는 빼고, 다음에 다시 만든다(남기지 않음).
   const missing = (data.monsters ?? []).some((m) => !monsterArt(m.art));
   const legend = data.lights?.legend ?? [];
   const out = (data.monsters ?? [])

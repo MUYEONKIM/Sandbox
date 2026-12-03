@@ -6,7 +6,7 @@ import { sprite } from './sprites';
  * 모험 화면 그림(2026-11-17 디자인 세션 art-source/adventure, 공유 노트 adventure-ui.md). 그림은 public/sprites/adventure/에 있다.
  * 모험 창을 열거나 모험 필드에 들어갈 때 한 번 읽는다(게임 시작 때 읽지 않음). 아래 표는 디자인 세션 JSON(adv-heroes.json,
  * adv-items.json)을 옮겨 적은 것이다. 그림을 다시 만들면 함께 고친다.
- * 몬스터 그림은 맵 위 몬스터와 같은 몬스터 그림(monsters.json의 image, adventureMaps.ts)를 쓴다(2026-11-18). 예전 옆모습 몬스터 넷과 색 단계는 쓰지 않는다.
+ * 몬스터 그림은 맵 위 몬스터와 같은 몬스터 그림(지역 몬스터 그림 monsters-z<지역>, adventureMaps.ts)을 쓴다(2026-11-18, 2026-12-03 지역별). 예전 옆모습 몬스터 넷과 색 단계는 쓰지 않는다.
  */
 
 /** 내 캐릭터 전투 그림: 줄 = 캐릭터(필드 캐릭터 시트의 일곱 종), 칸 = 동작 */

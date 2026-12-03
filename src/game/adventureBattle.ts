@@ -123,13 +123,13 @@ const lungeOf = (u: number) => (u < 0.3 ? easeOut(u / 0.3) : u < 0.6 ? 1 : 1 - (
 /** 잰 값(성능 확인용): 연 횟수, 연 데 걸린 시간 합, 그린 장면 수, 그린 시간 합 */
 export const battleStats = { opens: 0, openMs: 0, frames: 0, drawMs: 0 };
 
-/** 전투 상대 그림: 몬스터 그림(monsters.json)의 프레임 */
+/** 전투 상대 그림: 지역 몬스터 그림(monsters-z<지역>.json)의 프레임 */
 interface Foe {
   frame: MonsterFrame;
   sheet: CanvasImageSource;
   name: string;
   role: MonsterRole;
-  /** 그림 해상도 배율(monsters.json scale) */
+  /** 그림 해상도 배율(몬스터 그림 json scale) */
   k: number;
 }
 
@@ -481,7 +481,7 @@ export interface BattleContext {
   zoneName: string;
   /** 중간 보스와 싸우면 그 방 이름(용암 굴 2) */
   miniName: string | null;
-  /** 상대 그림(monsters.json 프레임 id), 임시 이름, 역할 */
+  /** 상대 그림(지역 몬스터 그림 프레임 id), 내부 이름, 역할 */
   foe: { art: string; name: string; role: MonsterRole } | null;
   /** 필드 캐릭터 번호(0~6) */
   member: number;
@@ -512,7 +512,7 @@ export async function playBattle(parent: HTMLElement, battle: AdvBattle, ctx: Ba
   const [art] = await Promise.all([loadAdventureArt(), loadMapBg(battle.mon.map).catch(() => null)]);
   const t0 = performance.now();
   const { mon } = battle;
-  // 몬스터 그림은 두 장 가운데 그 몬스터가 있는 것(새 지역 여섯은 monsters-new)
+  // 몬스터 그림은 그 지역 몬스터 그림(필드가 읽어 둔 것)
   const found = ctx.foe ? monsterArt(ctx.foe.art) : null;
   const foe: Foe | null = found && ctx.foe ? { frame: found.frame, sheet: found.image, name: ctx.foe.name, role: ctx.foe.role, k: found.meta.scale ?? 1 } : null;
   const veil = element(`adv-battle-veil${mon.boss ? ' boss' : ''}${ctx.onBackdrop ? ' on-backdrop' : ''}`, parent);

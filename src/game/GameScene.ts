@@ -246,7 +246,7 @@ import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
 import { adventureBattle, adventureMove, adventureReturn, adventureStart, type AdvResult } from '../net/adventure';
 import { confirmReturn, failText, showAdventureResult, weaponInfoCard, type AdventureWindow } from '../ui/adventure';
-import { advEntry, advLampFrames, advLamps, advMap, decoArt, infernus, loadAdventureMaps, adventureMapsReady, monsterArt, monstersOf, type FieldMonster } from './adventureMaps';
+import { advEntry, advLampFrames, advLamps, advMap, decoArt, infernus, loadAdventureMaps, adventureMapsReady, monsterArt, monstersOf, trimMonsterSheets, type FieldMonster } from './adventureMaps';
 import { paintAdventureGround } from '../art/adventureGround';
 import { FIGHT_GAP_MS } from './adventureRules';
 import { BattleIntro, LEAVE_MS, swirlKind } from './battleIntro';
@@ -1210,8 +1210,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private showDecoPieces(map: GameMap) {
     const art = isAdventure(this.mapId) ? decoArt(this.mapId) : null;
+    // 지역 몬스터 그림도 이 맵 지역과 바로 앞 지역 것만 남기고 그 텍스처만 둔다(2026-12-03, adventureMaps trimMonsterSheets).
+    const monsters = trimMonsterSheets(this.mapId);
     for (const key of this.textures.getTextureKeys()) {
       if (key.startsWith('deco-') && key !== art?.key) this.textures.remove(key);
+      else if (key.startsWith('adv-monsters-') && !monsters.has(key)) this.textures.remove(key);
     }
     if (!art || !map.decoPieces.length) return;
     if (!this.textures.exists(art.key)) {

@@ -241,7 +241,7 @@ export class AdventureField {
       this.sheetTexture(art);
       const frame = art.frame;
       const role = art.meta.roles[frame.role];
-      // 고해상도 그림이면 배율만큼 줄여 그려 월드 크기를 같게 한다(monsters.json scale).
+      // 고해상도 그림이면 배율만큼 줄여 그려 월드 크기를 같게 한다(몬스터 그림 json scale).
       const k = art.meta.scale ?? 1;
       const c = tileCenter(m.x, m.y);
       const baseY = c.y - role.lift;
