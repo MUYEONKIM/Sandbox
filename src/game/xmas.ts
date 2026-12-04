@@ -4,7 +4,7 @@ import { gridToWorld } from '../iso';
 import { TILE_H, TILE_W } from '../config';
 import type { Building } from './map';
 import type { DayPhase } from './daylight';
-import { XMAS_ORNAMENT_ART } from './xmasArt';
+import { XMAS_ORNAMENT_ART, XMAS_ORNAMENT_LIGHT } from './xmasArt';
 
 /**
  * 크리스마스 마을(2026-12-04, PM 기획 plan-xmas-friends-1204.md 5·6, 디자인 세션 14 xmas-design-1204.md 2판 안 1).
@@ -17,13 +17,13 @@ export { XMAS } from './xmasFlag';
 // ───────── 광장: 모닥불 대신 1.5배 트리와 둘레 통나무(안 1) ─────────
 
 /**
- * 트리(6판 바닥 4×4칸 (22~25, 22~25), 가운데 (24, 24) = 넓은 광장 정가운데 = 크리스마스를 끈 2×2 모닥불 가운데, 그림 192×310, 땅 줄 = 높이 − 1).
- * 사용자 "광장 정 중앙에 트리가 놓여지도록 한다". 장식을 구운 캔버스 텍스처가 이 이름을 쓴다.
+ * 트리(8판 안 B 바닥 4×4칸 (25~28, 18~21), 가운데 (27, 20), 그림 192×310, 땅 줄 = 높이 − 1). 6판 광장 정가운데 (22~25, 22~25)에서
+ * 2026-12-04 사용자 "트리랑 통나무 등을 오른쪽으로 4칸 옮긴다"로 (+3, −4)(화면 오른쪽 3.5칸·위 8px, 디자인 권함 안 B를 사용자가 고름). 장식을 구운 캔버스 텍스처가 이 이름을 쓴다.
  */
 export const XMAS_TREE = {
   sprite: 'xmas/tree-15' as SpriteName,
-  x: 22,
-  y: 22,
+  x: 25,
+  y: 18,
   w: 4,
   d: 4,
   width: 192,
@@ -36,23 +36,23 @@ export const XMAS_TREE = {
     [81, 135], [109, 120], [85, 104], [105, 88], [89, 72], [101, 56], [92, 40],
   ] as const,
 };
-/** 트리 앞에 서는 칸(6판 stand, 트리 앞 두 변 가운데, 누르면 가까운 쪽으로 걸어가 꾸미기 창) */
+/** 트리 앞에 서는 칸(8판 안 B stand, 트리 앞 두 변 가운데, 누르면 가까운 쪽으로 걸어가 꾸미기 창) */
 export const XMAS_STAND = [
-  { x: 24, y: 26 },
-  { x: 26, y: 24 },
+  { x: 27, y: 22 },
+  { x: 29, y: 20 },
 ];
 /**
  * 6판 트리와 둘레 통나무·그루터기 다섯(7자리, campfire.ts XMAS_PLAINS_SEATS), 눈사람 (30, 29)·(13, 34), 선물 (28, 29)·(12, 35). 건물처럼 칸을 막는다.
- * 통나무 고리는 7판(2026-12-04 사용자 "마을 중앙에 모여있는 사람들이 너무 가깝게 트리랑 붙어있다. 조금 띄워 둔다")에서 트리 가운데 (24, 24)에서 약 3.6칸 → 4.5칸으로 넓혔다.
+ * 통나무 고리는 7판(2026-12-04 사용자 "마을 중앙에 모여있는 사람들이 너무 가깝게 트리랑 붙어있다. 조금 띄워 둔다")에서 반지름 약 4.5칸으로 넓혔고, 8판 안 B에서 트리와 함께 (+3, −4) 옮겼다.
  * 우편함은 크리스마스와 상관없이 늘 있다(campfire.ts VILLAGE_MAILBOX).
  */
 export const XMAS_PLAZA: Building[] = [
   { sprite: XMAS_TREE.sprite, x: XMAS_TREE.x, y: XMAS_TREE.y, w: XMAS_TREE.w, d: XMAS_TREE.d },
-  { sprite: 'campfire/vstump', x: 20, y: 26, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-sw', x: 22, y: 27, w: 2, d: 1 },
-  { sprite: 'campfire/vstump', x: 27, y: 27, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-nw', x: 28, y: 23, w: 1, d: 2 },
-  { sprite: 'campfire/vstump', x: 26, y: 20, w: 1, d: 1 },
+  { sprite: 'campfire/vstump', x: 23, y: 22, w: 1, d: 1 },
+  { sprite: 'campfire/vlog-sw', x: 26, y: 24, w: 2, d: 1 },
+  { sprite: 'campfire/vstump', x: 30, y: 23, w: 1, d: 1 },
+  { sprite: 'campfire/vlog-nw', x: 31, y: 20, w: 1, d: 2 },
+  { sprite: 'campfire/vstump', x: 29, y: 16, w: 1, d: 1 },
   { sprite: 'xmas/snowman' as SpriteName, x: 30, y: 29, w: 1, d: 1 },
   { sprite: 'xmas/gifts' as SpriteName, x: 28, y: 29, w: 1, d: 1 },
   { sprite: 'xmas/snowman' as SpriteName, x: 13, y: 34, w: 1, d: 1 },
@@ -184,7 +184,7 @@ export function ornamentBox(o: { kind: string; x: number; y: number }) {
  * 트리 바탕 + 장식(오래된 것부터 그려 최근 것이 위) + 꼭대기 별을 캔버스에 굽는다. 장식 줄은 최근 ORNAMENTS_SHOWN개만.
  * origin을 주면 트리 그림의 그 점(그림 px)이 캔버스 왼쪽 위에 온다(꾸미기 창이 빈 가장자리를 잘라 그릴 때, TREE_CROP).
  */
-export function bakeTree(canvas: HTMLCanvasElement, list: readonly Ornament[], scale = 1, highlight: number | null = null, origin = { x: 0, y: 0 }, mound = false) {
+export function bakeTree(canvas: HTMLCanvasElement, list: readonly Ornament[], scale = 1, highlight: number | null = null, origin = { x: 0, y: 0 }, mound = false, glow = 0) {
   const g = canvas.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, canvas.width, canvas.height);
@@ -205,6 +205,14 @@ export function bakeTree(canvas: HTMLCanvasElement, list: readonly Ornament[], s
   }
   const star = TOP_STAR;
   g.drawImage(ornamentArt(star), (XMAS_TREE.topStar.x - star.anchor[0]) * scale, (XMAS_TREE.topStar.y - star.anchor[1] + 14) * scale, star.size[0] * scale, star.size[1] * scale);
+  // 꾸미기 창(밤하늘)에서는 트리 전구와 불 들어오는 장식의 빛을 더해 그린다(glow = 진하기).
+  if (glow > 0) {
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = glow;
+    paintGlows(g, shown, scale);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
   g.restore();
 }
 
@@ -247,21 +255,77 @@ export function onTree(x: number, y: number) {
 
 // ───────── 밤 전구 빛 ─────────
 
-/** 트리 전구 빛 그림(트리와 같은 크기, 가산 혼합): 전구 자리마다 작은 빛무리. 한 번 만든다. */
-export function paintTreeGlow() {
-  const c = document.createElement('canvas');
+/** 빛나는 장식 수 상한(최근 단 것부터, 제가 정한 것): 빛 그림은 장식이 바뀔 때만 한 장에 굽지만 굽는 시간을 짧게 둔다. */
+export const ORNAMENT_GLOWS = 48;
+
+/** 장식 빛 색: 그 장식 그림에서 가장 밝고 선명한 픽셀(종류마다 한 번 셈) */
+const glowColors = new Map<string, [number, number, number]>();
+function glowColor(def: OrnamentDef): [number, number, number] {
+  const have = glowColors.get(def.id);
+  if (have) return have;
+  const art = ornamentArt(def);
+  const data = art.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, art.width, art.height).data;
+  let best: [number, number, number] = [255, 226, 150];
+  let bestScore = -1;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    const r = data[i];
+    const gg = data[i + 1];
+    const b = data[i + 2];
+    const max = Math.max(r, gg, b);
+    const min = Math.min(r, gg, b);
+    const score = max * 2 + (max - min);
+    if (score > bestScore) {
+      bestScore = score;
+      best = [r, gg, b];
+    }
+  }
+  // 너무 어두운 색이면 따뜻한 흰빛으로
+  if (Math.max(...best) < 150) best = [255, 226, 150];
+  glowColors.set(def.id, best);
+  return best;
+}
+
+/** 트리 그림 px 좌표에 빛무리 하나 */
+function glowDot(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, scale: number) {
+  const grad = g.createRadialGradient(x * scale, y * scale, 0, x * scale, y * scale, r * scale);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect((x - r) * scale, (y - r) * scale, r * 2 * scale, r * 2 * scale);
+}
+
+/**
+ * 트리 전구(앞면 나선 14 + 꼭대기 별)와 불 들어오는 장식(XMAS_ORNAMENT_LIGHT, 최근 ORNAMENT_GLOWS개)의 빛무리를 그린다(2026-12-04 사용자 "트리 장식품들 중 조명같은것들은 빛나야 한다").
+ * 장식 빛은 그림 가운데에 그 장식의 밝은 색으로, 가로로 긴 줄 장식은 6px마다 작은 빛을 늘어놓는다.
+ */
+function paintGlows(g: CanvasRenderingContext2D, list: readonly Ornament[], scale: number) {
+  for (const [x, y] of XMAS_TREE.lights) glowDot(g, x, y, 9, 'rgba(255,230,160,0.85)', scale);
+  glowDot(g, XMAS_TREE.topStar.x, XMAS_TREE.topStar.y + 8, 14, 'rgba(255,210,74,0.9)', scale);
+  const lit = list.filter((o) => XMAS_ORNAMENT_LIGHT.has(o.kind));
+  for (const o of lit.slice(Math.max(0, lit.length - ORNAMENT_GLOWS))) {
+    const box = ornamentBox(o);
+    if (!box) continue;
+    const [r, gg, b] = glowColor(box.def);
+    const cy = box.top + box.h / 2;
+    if (box.w >= box.h * 2) {
+      const color = `rgba(${r},${gg},${b},0.8)`;
+      for (let x = box.left + 3; x <= box.left + box.w - 3; x += 6) glowDot(g, x, cy, 5, color, scale);
+    } else {
+      glowDot(g, box.left + box.w / 2, cy, Math.min(14, Math.max(7, Math.max(box.w, box.h) * 0.9)), `rgba(${r},${gg},${b},0.85)`, scale);
+    }
+  }
+}
+
+/** 트리 빛 그림(트리와 같은 크기, 가산 혼합, 밤 덮개 위): 전구와 불 들어오는 장식. canvas를 주면 그 캔버스에 다시 굽는다(장식이 바뀔 때). */
+export function paintTreeGlow(list: readonly Ornament[] = [], canvas?: HTMLCanvasElement) {
+  const c = canvas ?? document.createElement('canvas');
   c.width = XMAS_TREE.width;
   c.height = XMAS_TREE.height;
   const g = c.getContext('2d')!;
-  const dot = (x: number, y: number, r: number, color: string) => {
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, color);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grad;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-  };
-  for (const [x, y] of XMAS_TREE.lights) dot(x, y, 9, 'rgba(255,230,160,0.85)');
-  dot(XMAS_TREE.topStar.x, XMAS_TREE.topStar.y + 8, 14, 'rgba(255,210,74,0.9)');
+  g.clearRect(0, 0, c.width, c.height);
+  const shown = [...list].sort((a, b) => b.createdAt - a.createdAt || b.id - a.id).slice(0, ORNAMENTS_SHOWN).reverse();
+  paintGlows(g, shown, 1);
   return c;
 }
 

@@ -91,5 +91,7 @@ export const XMAS_ORNAMENT_ART: readonly (readonly [string, number, number, numb
   ['rd_cat_sit_1', 104, 82, 10, 11, 5, 10],
   ['top_star', 115, 82, 17, 17, 8, 16],
 ];
+/** 불이 들어오는 장식(json ornaments.items light: true, 24종): 트리에 달리면 밤에 빛난다(xmas.ts paintOrnamentGlows) */
+export const XMAS_ORNAMENT_LIGHT: ReadonlySet<string> = new Set(['rdx_wreath_light', 'rdx_star_wall', 'rdx_hang_star_lamp', 'rdx_lantern_red', 'rd4_neon_star', 'rd4_neon_heart_pink', 'rdx_string_color', 'rd4_string_stars', 'rdx_garland_light', 'rdx_string_icicle', 'rdx_tree_mini', 'rdx_candle_red', 'rdx_candle_advent', 'rdx_village_house', 'rd4_string_bulbs', 'rd4_string_lanterns', 'rd4_neon_moon', 'rd4_neon_note', 'rd4_neon_cat', 'rd_lamp_mushroom', 'rd_candle', 'rd_candle_jar', 'rd_lamp_moon', 'rd_string_lights']);
 /** 눈 덮인 그림(xmas/snow/<이름>.png, 원래 그림과 같은 크기·땅 점)이 있는 맵 그림 */
 export const XMAS_SNOWY = ['watchtower', 'work-cliff', 'work-cliff-x', 'work-crane', 'work-cart', 'work-rubble', 'work-blocks', 'work-lantern', 'cabin', 'work-logpile', 'work-logpile-x', 'work-sawhorse', 'work-firewood', 'work-stump', 'work-campfire', 'oaktree', 'pinetree', 'firtree', 'fruit', 'work-fruittree', 'work-bush', 'work-scarecrow', 'work-basket', 'work-wheelbarrow-x', 'crops', 'fish', 'work-dock', 'work-boat', 'work-bench-x', 'work-bench', 'work-rodrack', 'work-tackle', 'work-dryrack', 'villa/bench-out', 'board', 'camp/log-a', 'campfire/vlog-nw', 'camp/stump'] as const;

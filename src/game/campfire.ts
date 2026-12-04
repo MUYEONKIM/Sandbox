@@ -48,18 +48,20 @@ export const TRAIL_TREES: { sprite: SpriteName; x: number; y: number }[] = [
 ];
 
 /**
- * 광장 등 둘(6판 always.lamps): 서쪽·북쪽 길 어귀 옆. 건물처럼 놓고 FIXED_LIGHTS 'work-lantern' 빛을 쓴다(크리스마스와 상관없이 늘).
+ * 광장 등 둘(6판 always.lamps): 서쪽·북쪽 길 어귀 옆. 건물처럼 놓고 FIXED_LIGHTS 'work-lantern' 빛을 쓴다.
+ * 크리스마스 동안은 북쪽 (24, 16)을 뺀다: 옮긴 트리(8판)에 다 가려서(사용자 "해당 트리에 가려지는 조명은 삭제한다", json always.lamps.xmasAt). 끄면 다시 둔다(디자인이 정한 것).
  */
 export const PLAZA_LAMPS: Building[] = [
   { sprite: 'work-lantern', x: 16, y: 24, w: 1, d: 1 },
-  { sprite: 'work-lantern', x: 24, y: 16, w: 1, d: 1 },
+  ...(XMAS ? [] : [{ sprite: 'work-lantern' as SpriteName, x: 24, y: 16, w: 1, d: 1 }]),
 ];
 
 /**
- * 우편함(디자인 세션 14 xmas/mailbox, 32 × 46, 1×1 소품): 넓은 광장 동쪽 가장자리 (31, 21). 크리스마스와 상관없이 늘 둔다(제가 정한 것: 쪽지 우편함은 계절 행사가 아님).
- * 앞 칸은 우편함 앞면(+y 쪽) (31, 22)이고 블록 못 놓는 칸이라 막히지 않는다(제가 정한 것). 그 칸에 서거나 그림을 누르면 우편함 창.
+ * 우편함(디자인 세션 14 xmas/mailbox, 32 × 46, 1×1 소품): 아이티공간 정문 앞 칸 (11, 16) 바로 옆 보도 (11, 15)(2026-12-04 사용자 "우체통 위치를 아이티공간 빌딩 출입구 옆으로 옮긴다", 디자인 8판).
+ * 앞 칸은 (12, 15)(+y 칸은 정문 앞 칸이라 건물에 들어갈 때 창이 뜨지 않게, 디자인이 정함). 우편함 칸과 앞 칸은 블록 못 놓는 칸이다. 크리스마스와 상관없이 늘 둔다.
+ * 그 칸에 서거나 그림을 누르면 우편함 창. 옛 자리 (31, 21)은 광장 안이라 블록 금지 칸 그대로.
  */
-export const VILLAGE_MAILBOX = { sprite: 'xmas/mailbox' as SpriteName, x: 31, y: 21, w: 32, h: 46, front: { x: 31, y: 22 } };
+export const VILLAGE_MAILBOX = { sprite: 'xmas/mailbox' as SpriteName, x: 11, y: 15, w: 32, h: 46, front: { x: 12, y: 15 } };
 
 /**
  * 시작마을 바닥 한 장(2026-12-04 디자인 세션 14 5·6판 들판 바닥, 1472 × 824 webp, paintGround와 같은 크기·자리).
@@ -80,8 +82,8 @@ export const TRAIL_TILES = [14, 16, 11, 15];
 
 /**
  * 블록 못 놓는 칸(사용자 "캠프파이어 광장 원 안에는 블록을 못 놓게"): 2026-12-04 넓은 중앙 광장(디자인 세션 14 4~6판 안 1 넓게 퍼진 광장,
- * 성 둘레 길 안쪽 (16~31, 16~31)의 둥근 네모) 242칸. 일어나는 칸 (19, 24)와 트리·통나무·광장 등·우편함 자리가 모두 들어 있다.
- * 크리스마스를 켜고 끄는 것과 상관없이 늘 이 칸이다. 서버 SQL plains_reserved(20261204300000_plains_reserved_center.sql)와 같아야 한다.
+ * 성 둘레 길 안쪽 (16~31, 16~31)의 둥근 네모) 242칸과 아이티공간 정문 옆 우편함 칸·앞 칸 (11, 15)·(12, 15)(8판) = 244칸. 일어나는 칸 (19, 24)와 트리·통나무·광장 등이 모두 들어 있다.
+ * 크리스마스를 켜고 끄는 것과 상관없이 늘 이 칸이다. 서버 SQL plains_reserved(20261204600000_plains_reserved_mailbox.sql)와 같아야 한다.
  */
 const RESERVED_ROWS: readonly (readonly [number, number, number])[] = [
   // [y, x 처음, x 끝]
@@ -102,7 +104,11 @@ const RESERVED_ROWS: readonly (readonly [number, number, number])[] = [
   [30, 17, 30],
   [31, 19, 28],
 ];
-export const CAMP_RESERVED: Tile[] = RESERVED_ROWS.flatMap(([y, x0, x1]) => Array.from({ length: x1 - x0 + 1 }, (_, i) => ({ x: x0 + i, y })));
+export const CAMP_RESERVED: Tile[] = [
+  ...RESERVED_ROWS.flatMap(([y, x0, x1]) => Array.from({ length: x1 - x0 + 1 }, (_, i) => ({ x: x0 + i, y }))),
+  { x: 11, y: 15 },
+  { x: 12, y: 15 },
+];
 
 /** 노란 이름표: '캠프파이어'는 화덕 가운데 땅 점에서 74px 위. 길 안내 이름표('산길 ↖')는 2026-11-28 뺐다(campfire.json nosign). */
 export const VILLAGE_CAMP_SIGNS = [{ text: '캠프파이어', gx: 24, gy: 24, lift: 74 }];
@@ -160,16 +166,16 @@ function seatsOf(x: number, y: number, w: number, d: number, list: [number, numb
  * 캠프파이어 맵은 통나무 넷 10자리(8.2)·그루터기 둘(9)과 캠핑 의자 2자리(10)다.
  */
 /**
- * 크리스마스 동안 시작마을 트리 둘레 통나무 7자리(2026-12-04, 디자인 세션 14 7판 center4.xmas.logs): 트리 가운데 (24, 24)에서 반지름 약 4.5칸 앞쪽 반원 고리
- * (6판 3.6칸에서 넓힘, 사용자 "마을 중앙에 모여있는 사람들이 너무 가깝게 트리랑 붙어있다. 조금 띄워 둔다").
- * 그루터기 (20, 26)·(27, 27)·(26, 20)(앉는 높이 9), 2칸 통나무 (22~23, 27)·(28, 23~24)(7.6). 모두 트리를 본다. 모두 블록 금지 칸 안. 소품은 xmas.ts XMAS_PLAZA.
+ * 크리스마스 동안 시작마을 트리 둘레 통나무 7자리(2026-12-04, 디자인 세션 14 8판 안 B center4.xmas.logs): 트리 가운데 (27, 20)에서 반지름 약 4.5칸 앞쪽 반원 고리
+ * (7판에서 넓힌 고리를 트리와 함께 (+3, −4) 옮김, 사용자 "트리랑 통나무 등을 오른쪽으로 4칸 옮긴다").
+ * 그루터기 (23, 22)·(30, 23)·(29, 16)(앉는 높이 9), 2칸 통나무 (26~27, 24)·(31, 20~21)(7.6). 모두 트리를 본다. 모두 블록 금지 칸 안. 소품은 xmas.ts XMAS_PLAZA.
  */
 export const XMAS_PLAINS_SEATS: PropSeat[] = [
-  ...seatsOf(20, 26, 1, 1, [[0, 0, 0, 0, 9, 'SE']]),
-  ...seatsOf(22, 27, 2, 1, [[0, 0, -6.1, -4.6, 7.6, 'NE'], [1, 0, 6.2, 4.6, 7.6, 'NE']]),
-  ...seatsOf(27, 27, 1, 1, [[0, 0, 0, 0, 9, 'NW']]),
-  ...seatsOf(28, 23, 1, 2, [[0, 0, 9.1, -3.3, 7.6, 'NW'], [0, 1, -8.7, 3.5, 7.6, 'NW']]),
-  ...seatsOf(26, 20, 1, 1, [[0, 0, 0, 0, 9, 'SW']]),
+  ...seatsOf(23, 22, 1, 1, [[0, 0, 0, 0, 9, 'SE']]),
+  ...seatsOf(26, 24, 2, 1, [[0, 0, -6.1, -4.6, 7.6, 'NE'], [1, 0, 6.2, 4.6, 7.6, 'NE']]),
+  ...seatsOf(30, 23, 1, 1, [[0, 0, 0, 0, 9, 'NW']]),
+  ...seatsOf(31, 20, 1, 2, [[0, 0, 9.1, -3.3, 7.6, 'NW'], [0, 1, -8.7, 3.5, 7.6, 'NW']]),
+  ...seatsOf(29, 16, 1, 1, [[0, 0, 0, 0, 9, 'SW']]),
 ];
 
 export const PROP_SEATS: Partial<Record<string, PropSeat[]>> = {

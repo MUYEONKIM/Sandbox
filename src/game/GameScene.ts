@@ -6883,7 +6883,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.xmasTreeAt = { x: left, y: top };
       key = 'xmas-tree-glow';
       at = { x: left, y: top };
-      if (!this.textures.exists(key)) this.textures.addCanvas(key, paintTreeGlow());
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, paintTreeGlow(this.xmasTree?.ornaments ?? []));
     } else if (key) this.spriteTexture(key as SpriteName);
     if (!key) return;
     const glow = this.add

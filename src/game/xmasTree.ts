@@ -1,6 +1,9 @@
 import type Phaser from 'phaser';
 import { addOrnament, loadOrnaments, moveOrnament, readOrnament, removeOrnament } from '../net/tree';
-import { bakeTree, ORNAMENTS_SHOWN, XMAS_TREE, type Ornament } from './xmas';
+import { bakeTree, ORNAMENTS_SHOWN, paintTreeGlow, XMAS_TREE, type Ornament } from './xmas';
+
+/** GameScene addXmasGlow가 만드는 트리 빛 텍스처 이름 */
+const GLOW_KEY = 'xmas-tree-glow';
 
 /**
  * 시작마을 큰 트리의 장식 목록과 구운 텍스처(2026-12-04). 트리 건물 그림(세로 띠)은 XMAS_TREE.sprite 이름의 캔버스 텍스처를 쓰고,
@@ -76,6 +79,12 @@ export class XmasTreeView {
       if (!this.canvas || !this.texture) return;
       bakeTree(this.canvas, this.list);
       this.texture.refresh();
+      // 불 들어오는 장식의 밤 빛도 같은 때 한 장에 다시 굽는다(2026-12-04 "트리 장식품들 중 조명같은것들은 빛나야 한다").
+      if (this.scene.textures.exists(GLOW_KEY)) {
+        const glow = this.scene.textures.get(GLOW_KEY) as Phaser.Textures.CanvasTexture;
+        paintTreeGlow(this.list, glow.getCanvas());
+        glow.refresh();
+      }
     }, 200);
   }
 

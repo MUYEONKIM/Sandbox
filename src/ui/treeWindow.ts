@@ -121,7 +121,8 @@ export function openTreeWindow(root: HTMLElement, tree: XmasTreeView) {
 
   const paint = () => {
     const hidden = drag?.ghost && drag.id !== null ? drag.id : null;
-    bakeTree(canvas, hidden === null ? tree.ornaments : tree.ornaments.filter((o) => o.id !== hidden), scale, picked, TREE_CROP, true);
+    // 창은 밤하늘이라 트리 전구와 불 들어오는 장식이 은은하게 빛난다(진하기 0.55, 제가 정한 것).
+    bakeTree(canvas, hidden === null ? tree.ornaments : tree.ornaments.filter((o) => o.id !== hidden), scale, picked, TREE_CROP, true, 0.55);
     for (const [id, button] of buttons) button.classList.toggle('on', id === kind);
     remove.disabled = picked === null || busy;
     const mine = tree.ornaments.filter((o) => o.owner === tree.myId).length;
