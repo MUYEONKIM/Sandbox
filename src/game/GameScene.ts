@@ -2270,7 +2270,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // F는 발밑에 주울 것이 있으면 줍고, 없으면 일을 시작하거나 멈춘다.
     // 맞닿은 칸에 쓸 수 있는 가구가 있으면 쓴다(앉기·눕기, 등 켜고 끄기, 커튼, 상자, 2026-11-27).
     // 이야기 범위 안 NPC가 있으면 줍기 다음으로 말을 건다(2026-11-28 doors-npc.json talk.pc).
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.farmKey() && !this.useFurniture()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -6930,6 +6930,27 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   syncSnow() {
     if (XMAS && SNOW_MAPS.has(this.mapId) && snowOn()) this.snow.show();
     else this.snow.hide();
+  }
+
+  /**
+   * F키로 트리(2026-12-04 사용자 "F키로 상호작용으로 트리가 선택이 되어야 한다"): 트리 둘레 3칸 안에서 누르면 누를 때와 같다
+   * (트리를 보고 있거나 꾸미기 칸에 있으면 바로 창, 아니면 가까운 꾸미기 칸으로 걸어가 창). 통나무 옆이면서 트리를 보고 있지 않으면 앉기에 넘긴다.
+   */
+  private treeKey() {
+    if (!XMAS || this.mapId !== DEFAULT_MAP || !this.xmasTree || this.seated || this.me.moving) return false;
+    const { x, y } = this.me.tile;
+    const { x: tx, y: ty, w, d } = XMAS_TREE;
+    const inTree = (gx: number, gy: number) => gx >= tx && gx < tx + w && gy >= ty && gy < ty + d;
+    const far = Math.max(tx - x, x - (tx + w - 1), 0, ty - y, y - (ty + d - 1));
+    if (far > 3) return false;
+    const face = this.me.gridFacing;
+    const facingTree = far <= 1 && inTree(x + face.dx, y + face.dy);
+    if (!facingTree && !XMAS_STAND.some((t) => t.x === x && t.y === y)) {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && propSeatAt(this.mapId, x + dx, y + dy)) return false;
+    }
+    if (facingTree) this.openTree();
+    else this.goTree();
+    return true;
   }
 
   /** 트리를 누름: 트리 앞 칸에 있으면 바로, 아니면 가까운 앞 칸까지 걸어가서 꾸미기 창 */

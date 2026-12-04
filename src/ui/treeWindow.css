@@ -1,32 +1,104 @@
-/* 트리 꾸미기 창(2026-12-04, treeWindow.ts). 크기·자리는 에이전트가 정함. 트리 판 크기는 treeWindow.ts fit()이 창에 남는 자리로 정한다. */
+/* 트리 꾸미기 창(2026-12-04, treeWindow.ts). 크기·자리는 에이전트가 정함. 트리 판 크기는 treeWindow.ts fit()이 창에 남는 자리로 정한다.
+   창 너비는 내용에 맞춘다: 트리 판은 왼쪽 끝, 제목·장식 칸은 오른쪽 끝, 사이 24px(사용자 "서로 양끝으로 붙여서 살짝 띄워둔다"). */
 .modal.tree-window {
-  width: min(640px, 100%);
-  /* 트리를 크게 그리려고 위아래 안쪽 여백만 줄임(기본 18·14) */
-  padding-top: 10px;
-  padding-bottom: 8px;
-}
-
-.tree-body {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  justify-content: center;
-}
-
-.tree-canvas {
-  flex: none;
+  width: auto;
+  max-width: 100%;
+  padding: 8px;
+  /* 디자인 7판 창 틀(9조각 32px, 굵기는 treeWindow.ts fit()이 화면 픽셀 정수 배율로 정함)과 밤하늘 배경·눈 무늬(json decoWindow) */
+  border-style: solid;
+  border-color: transparent;
+  border-width: 64px;
+  border-image: var(--deco-frame) 32 round;
+  background:
+    var(--deco-bg) repeat 0 0 / var(--deco-tile, 128px) var(--deco-tile, 128px),
+    radial-gradient(ellipse at 50% 110%, rgb(255 176 90 / 30%), rgb(255 176 90 / 0%) 70%),
+    linear-gradient(#1b2350, #3b2747);
+  background-origin: border-box;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
   image-rendering: pixelated;
-  cursor: crosshair;
-  background: radial-gradient(ellipse at 50% 70%, #24365c, #101a2e);
-  border: 2px solid var(--slot-sunken);
+  color: #f3dcc0;
 }
 
-.tree-side {
+/* PC: 왼쪽 트리 판(두 줄을 차지), 오른쪽 위 제목·두 줄, 그 아래 장식 칸 */
+.tree-body {
+  display: grid;
+  grid-template-areas:
+    'tree head'
+    'tree side';
+  grid-template-columns: auto auto;
+  grid-template-rows: auto 1fr;
+  /* 트리와 장식 칸 사이(디자인 7판 약 100px, 트리 판 오른쪽 빈 8 그림 px 포함) */
+  column-gap: 84px;
+  row-gap: 10px;
+  align-items: start;
+}
+
+.tree-head {
+  grid-area: head;
   display: flex;
   flex-direction: column;
-  align-self: stretch;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 제목 '트리'와 왼쪽 호랑가시 가지(그림 26 × 16, 틀과 같은 배율) */
+.tree-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tree-title .modal-title {
+  color: #fff3dc;
+  font-size: 26px;
+}
+
+.tree-sprig {
+  width: var(--deco-sprig-w, 52px);
+  height: var(--deco-sprig-h, 32px);
+  background: var(--deco-sprig) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.tree-note {
+  color: #f3dcc0;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 트리 판은 배경 없이 창 밤하늘 위에 바로(밑에 눈 둔덕, bakeTree mound) */
+.tree-canvas {
+  grid-area: tree;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+/* 장식 칸 너비는 고정(9열 × 44 + 얇은 스크롤 막대 자리). 트리 판 크기를 잴 때 이 너비를 쓴다. */
+.tree-side {
+  grid-area: side;
+  width: 408px;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   min-width: 0;
+  min-height: 0;
+}
+
+.tree-palette {
+  display: grid;
+  grid-template-columns: repeat(9, 44px);
+  grid-auto-rows: 44px;
+  gap: 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  justify-content: start;
 }
 
 /* [떼기]·[닫기]는 장식 칸 아래, 트리 아래끝에 맞춤 */
@@ -35,50 +107,74 @@
   margin-top: auto;
 }
 
-.tree-palette {
-  display: grid;
-  grid-template-columns: repeat(4, 40px);
-  gap: 4px;
-}
-
-.tree-kind {
+/* 장식 칸(디자인 7판 deco-slot 9조각, 고른 칸은 deco-slot-on). 그림 배율은 treeWindow.ts가 칸에 맞는 정수로.
+   HUD 공통 버튼(#hud button, 눌렀을 때 포함)보다 앞서도록 #hud를 붙인다. */
+#hud .tree-window button.tree-kind,
+#hud .tree-window button.tree-kind:active:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  background: var(--slot);
-  border: 2px solid var(--slot-sunken);
-  cursor: pointer;
+  background: none;
+  border: 0;
+  border-image: var(--deco-slot) 8 fill / var(--deco-slot-b, 16px);
+  box-shadow: none;
+  image-rendering: pixelated;
+  cursor: grab;
 }
 
 .tree-kind canvas {
-  max-width: 34px;
-  max-height: 34px;
-  transform: scale(2);
-  transform-origin: center;
   image-rendering: pixelated;
+  pointer-events: none;
 }
 
-.tree-kind:has(canvas[width='32']) canvas {
-  transform: scale(1);
-}
-
-.tree-kind.on {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px var(--gold);
+#hud .tree-window button.tree-kind.on {
+  border-image-source: var(--deco-slot-on);
 }
 
 .tree-count {
-  color: var(--text-dim);
+  color: #f3dcc0;
   font-size: 14px;
   text-align: center;
+  opacity: 0.85;
 }
 
+/* 끄는 장식(마우스를 막지 않고 맨 위에 뜸) */
+.tree-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%));
+}
+
+/* 좁은 화면: 제목·두 줄이 맨 위, 그 아래 트리와 장식 칸(3열) */
 @media (max-width: 600px) {
+  .tree-body {
+    grid-template-areas:
+      'head head'
+      'tree side';
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+  }
+
+  .tree-title .modal-title {
+    font-size: 22px;
+  }
+
+  .tree-note {
+    font-size: 13px;
+  }
+
+  .tree-side {
+    width: 108px;
+  }
+
   .tree-palette {
     grid-template-columns: repeat(3, 36px);
+    grid-auto-rows: 36px;
   }
 
   .tree-side .modal-buttons .modal-button {
@@ -86,7 +182,7 @@
     padding: 5px 0;
   }
 
-  .tree-kind {
+  #hud .tree-window button.tree-kind {
     width: 36px;
     height: 36px;
   }

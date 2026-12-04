@@ -43,15 +43,16 @@ export const XMAS_STAND = [
 ];
 /**
  * 6판 트리와 둘레 통나무·그루터기 다섯(7자리, campfire.ts XMAS_PLAINS_SEATS), 눈사람 (30, 29)·(13, 34), 선물 (28, 29)·(12, 35). 건물처럼 칸을 막는다.
+ * 통나무 고리는 7판(2026-12-04 사용자 "마을 중앙에 모여있는 사람들이 너무 가깝게 트리랑 붙어있다. 조금 띄워 둔다")에서 트리 가운데 (24, 24)에서 약 3.6칸 → 4.5칸으로 넓혔다.
  * 우편함은 크리스마스와 상관없이 늘 있다(campfire.ts VILLAGE_MAILBOX).
  */
 export const XMAS_PLAZA: Building[] = [
   { sprite: XMAS_TREE.sprite, x: XMAS_TREE.x, y: XMAS_TREE.y, w: XMAS_TREE.w, d: XMAS_TREE.d },
-  { sprite: 'campfire/vstump', x: 21, y: 26, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-sw', x: 23, y: 27, w: 2, d: 1 },
-  { sprite: 'campfire/vstump', x: 26, y: 26, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-nw', x: 27, y: 23, w: 1, d: 2 },
-  { sprite: 'campfire/vstump', x: 26, y: 21, w: 1, d: 1 },
+  { sprite: 'campfire/vstump', x: 20, y: 26, w: 1, d: 1 },
+  { sprite: 'campfire/vlog-sw', x: 22, y: 27, w: 2, d: 1 },
+  { sprite: 'campfire/vstump', x: 27, y: 27, w: 1, d: 1 },
+  { sprite: 'campfire/vlog-nw', x: 28, y: 23, w: 1, d: 2 },
+  { sprite: 'campfire/vstump', x: 26, y: 20, w: 1, d: 1 },
   { sprite: 'xmas/snowman' as SpriteName, x: 30, y: 29, w: 1, d: 1 },
   { sprite: 'xmas/gifts' as SpriteName, x: 28, y: 29, w: 1, d: 1 },
   { sprite: 'xmas/snowman' as SpriteName, x: 13, y: 34, w: 1, d: 1 },
@@ -73,7 +74,7 @@ export const SNOW_MAPS = new Set(['plains', 'quarry', 'logging', 'gathering', 'f
  */
 export const SNOW_GROUND_MAPS = new Set(['quarry', 'logging', 'gathering']);
 
-// ───────── 트리 장식(이미 있는 꾸미기 장식 24종을 줄인 그림) ─────────
+// ───────── 트리 장식(이미 있는 꾸미기 장식 72종을 줄인 그림, 7판) ─────────
 
 export interface OrnamentDef {
   id: string;
@@ -86,7 +87,7 @@ export interface OrnamentDef {
   light: boolean;
 }
 
-/** 디자인 세션 14 최종 장식 시트(xmas/ornaments.png, 이미 줄인 그림, xmasArt.ts). 서버 ornament_kind_ok와 같은 24종이다. */
+/** 디자인 세션 14 7판 장식 시트(xmas/ornaments.png, 이미 줄인 그림, xmasArt.ts). 서버 ornament_kind_ok와 같은 72종이다. */
 const ornamentFrom = ([id, x, y, w, h, ax, ay]: readonly [string, number, number, number, number, number, number]): OrnamentDef => ({
   id,
   sheet: 'xmas/ornaments',
@@ -183,12 +184,13 @@ export function ornamentBox(o: { kind: string; x: number; y: number }) {
  * 트리 바탕 + 장식(오래된 것부터 그려 최근 것이 위) + 꼭대기 별을 캔버스에 굽는다. 장식 줄은 최근 ORNAMENTS_SHOWN개만.
  * origin을 주면 트리 그림의 그 점(그림 px)이 캔버스 왼쪽 위에 온다(꾸미기 창이 빈 가장자리를 잘라 그릴 때, TREE_CROP).
  */
-export function bakeTree(canvas: HTMLCanvasElement, list: readonly Ornament[], scale = 1, highlight: number | null = null, origin = { x: 0, y: 0 }) {
+export function bakeTree(canvas: HTMLCanvasElement, list: readonly Ornament[], scale = 1, highlight: number | null = null, origin = { x: 0, y: 0 }, mound = false) {
   const g = canvas.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.save();
   g.translate(-origin.x * scale, -origin.y * scale);
+  if (mound) paintMound(g, scale);
   g.drawImage(sprite(XMAS_TREE.sprite), 0, 0, XMAS_TREE.width * scale, XMAS_TREE.height * scale);
   const shown = [...list].sort((a, b) => b.createdAt - a.createdAt || b.id - a.id).slice(0, ORNAMENTS_SHOWN).reverse();
   for (const o of shown) {
@@ -204,6 +206,21 @@ export function bakeTree(canvas: HTMLCanvasElement, list: readonly Ornament[], s
   const star = TOP_STAR;
   g.drawImage(ornamentArt(star), (XMAS_TREE.topStar.x - star.anchor[0]) * scale, (XMAS_TREE.topStar.y - star.anchor[1] + 14) * scale, star.size[0] * scale, star.size[1] * scale);
   g.restore();
+}
+
+/**
+ * 꾸미기 창의 트리 밑 눈 둔덕(디자인 7판 창 견본 "밑에는 눈 둔덕"): 줄기 발(그림 y 278) 둘레 납작한 타원을 그림 px 줄마다 칠한다(가운데 줄은 밝고 가장자리는 푸른 그늘).
+ */
+function paintMound(g: CanvasRenderingContext2D, scale: number) {
+  const cx = 96;
+  const cy = 279;
+  const rx = 64;
+  const ry = 7;
+  for (let dy = -ry; dy <= ry; dy++) {
+    const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2));
+    g.fillStyle = dy <= -ry + 1 ? '#ffffff' : dy >= ry - 1 ? '#b9c8de' : dy > 2 ? '#d6e2f0' : '#eef4fb';
+    g.fillRect((cx - half) * scale, (cy + dy) * scale, half * 2 * scale, scale);
+  }
 }
 
 /**
