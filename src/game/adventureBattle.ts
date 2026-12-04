@@ -30,8 +30,11 @@ const FOE_X = 168;
 const LUNGE = 10;
 const FOE_LUNGE = 8;
 const IDLE_MS = 500;
-/** 몬스터는 움직임 프레임이 없는 한 장 그림이다(2026-11-18 맵 위 몬스터). 무대에서 일반은 그대로, 중간 보스·보스는 0.8배(디자인 세션 adventure-monsters.md 4절). */
-const FOE_SCALE: Record<MonsterRole, number> = { normal: 1, mid: 0.8, boss: 0.8 };
+/**
+ * 몬스터는 움직임 프레임이 없는 한 장 그림이다(2026-11-18 맵 위 몬스터). 무대에서 일반·중간 보스는 그대로, 보스는 0.8배(디자인 세션 adventure-monsters.md 4절).
+ * 2026-12-04 일반 몬스터 1.25배(무대 70)와 함께 중간 보스를 0.8 → 1(무대 80)로 올렸다(PM, 일반 70 < 중간 보스 80 < 보스 96).
+ */
+const FOE_SCALE: Record<MonsterRole, number> = { normal: 1, mid: 1, boss: 0.8 };
 /** 무대에서도 살짝 떠 있다(px)와 흔들림 폭, 한 바퀴(ms) */
 const FOE_LIFT = 4;
 const FOE_BOB = 1.5;
