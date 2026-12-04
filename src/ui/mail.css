@@ -1,0 +1,257 @@
+/* 쪽지·선물 우편함(2026-12-04, mail.ts). 편지 아이콘은 임시 그림(CSS)이고 디자인 세션 그림이 오면 바꾼다. 크기·색은 에이전트가 정함. */
+
+.account-mail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.account-mail[hidden] {
+  display: none;
+}
+
+/* 편지 아이콘(디자인 세션 14 letter@2x.png 40 × 30을 20 × 15로) */
+.mail-icon {
+  display: inline-block;
+  width: 20px;
+  height: 15px;
+  background: center / 20px 15px no-repeat;
+  image-rendering: pixelated;
+}
+
+.mail-count {
+  min-width: 18px;
+  padding: 0 4px;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  background: #c0392b;
+  border-radius: 9px;
+}
+
+.modal.mail-box,
+.modal.mail-write {
+  width: min(440px, 100%);
+}
+
+.mail-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+}
+
+.mail-row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  color: var(--text);
+  text-align: left;
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mail-row:hover {
+  border-color: var(--gold);
+}
+
+.mail-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.mail-row.unread .mail-dot {
+  background: #e05545;
+}
+
+.mail-row.unread .mail-from {
+  font-weight: 700;
+}
+
+.mail-from {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 받지 않은 선물이 든 편지: 작은 선물 상자(임시 그림) */
+.mail-gift-mark {
+  width: 12px;
+  height: 10px;
+  background: linear-gradient(90deg, transparent 5px, #f0c040 5px 7px, transparent 7px), #c0392b;
+  border: 1px solid #5a1a12;
+}
+
+.mail-when {
+  color: var(--text-dim);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.mail-empty {
+  padding: 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.mail-body {
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f3ead2;
+  color: #3a2a18;
+  border: 2px solid #b89a6a;
+}
+
+.mail-gifts,
+.mail-chosen,
+.mail-bag {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mail-gifts.claimed {
+  opacity: 0.55;
+}
+
+.mail-gift,
+.mail-bag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+}
+
+.mail-bag-row {
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mail-bag {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.mail-gift-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-gift-have,
+.mail-gold-have,
+.mail-pick-count,
+.mail-counter {
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.mail-counter {
+  margin-top: -8px;
+  text-align: right;
+}
+
+.mail-to,
+.mail-pick-head,
+.mail-gold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mail-label {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.mail-to-select,
+.mail-text,
+.mail-gold-input,
+.mail-count-input {
+  color: var(--text);
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  font: inherit;
+}
+
+.mail-to-select {
+  flex: 1;
+}
+
+.mail-text {
+  resize: vertical;
+  min-height: 80px;
+  padding: 6px 8px;
+}
+
+.mail-gold-input {
+  width: 9em;
+  padding: 2px 6px;
+}
+
+.mail-count-input {
+  width: 5em;
+  padding: 2px 4px;
+}
+
+.mail-small {
+  min-width: 28px;
+  padding: 0 6px;
+  color: var(--text);
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mail-small:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mail-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mail-card-title {
+  color: var(--gold);
+  text-align: center;
+}
+
+.mail-card-seen {
+  color: var(--text-dim);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .mail-count {
+    min-width: 16px;
+  }
+
+  .mail-list {
+    max-height: 46vh;
+  }
+}

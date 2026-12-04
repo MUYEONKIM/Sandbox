@@ -1,0 +1,93 @@
+/* 트리 꾸미기 창(2026-12-04, treeWindow.ts). 크기·자리는 에이전트가 정함. 트리 판 크기는 treeWindow.ts fit()이 창에 남는 자리로 정한다. */
+.modal.tree-window {
+  width: min(640px, 100%);
+  /* 트리를 크게 그리려고 위아래 안쪽 여백만 줄임(기본 18·14) */
+  padding-top: 10px;
+  padding-bottom: 8px;
+}
+
+.tree-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.tree-canvas {
+  flex: none;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  background: radial-gradient(ellipse at 50% 70%, #24365c, #101a2e);
+  border: 2px solid var(--slot-sunken);
+}
+
+.tree-side {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* [떼기]·[닫기]는 장식 칸 아래, 트리 아래끝에 맞춤 */
+.tree-side .modal-buttons {
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.tree-palette {
+  display: grid;
+  grid-template-columns: repeat(4, 40px);
+  gap: 4px;
+}
+
+.tree-kind {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  cursor: pointer;
+}
+
+.tree-kind canvas {
+  max-width: 34px;
+  max-height: 34px;
+  transform: scale(2);
+  transform-origin: center;
+  image-rendering: pixelated;
+}
+
+.tree-kind:has(canvas[width='32']) canvas {
+  transform: scale(1);
+}
+
+.tree-kind.on {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.tree-count {
+  color: var(--text-dim);
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .tree-palette {
+    grid-template-columns: repeat(3, 36px);
+  }
+
+  .tree-side .modal-buttons .modal-button {
+    flex: 1;
+    padding: 5px 0;
+  }
+
+  .tree-kind {
+    width: 36px;
+    height: 36px;
+  }
+}

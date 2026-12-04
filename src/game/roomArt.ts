@@ -6,6 +6,7 @@ import { gridToWorld } from '../iso';
 import { OUTDOOR_FRAMES, ROOM_WALL_FRAMES } from '../roomDecor';
 import { USE_LAYER_FRAMES, USE_WALL_FRAMES } from '../roomUse';
 import { MORE_LAYER_FRAMES } from '../roomMore';
+import { FIELD_TILE_SHEET, fieldTileFrames } from '../fieldTiles';
 import { ANNEX, ANNEX_DOOR, BALCONY, BALCONY4, BALCONY_LAMPS, FLOORS, TOWER4_DOOR, UPPER, VILLA_ROOM, VILLA_ROOM_DOOR, VILLA_ROOMS, villaRoomId, type TowerId } from './tower';
 import type { Tile } from './world';
 
@@ -178,6 +179,8 @@ export function ensureRoomTextures(scene: Phaser.Scene) {
       sheet(tileSheet(id)).add(id, 0, x, y, w, h);
     }
   }
+  // 시작마을 들판 바닥 타일: 칸 자리마다 고르는 무늬·밝기 프레임(src/fieldTiles.ts)
+  for (const [name, x, y, w, h] of fieldTileFrames()) sheet(FIELD_TILE_SHEET).add(name, 0, x, y, w, h);
   for (const [style, frames] of Object.entries(ROOM_WALL_FRAMES)) {
     frames.forEach(([x, y, w, h], mask) => sheet('room/room-walls').add(`${style}:${mask}`, 0, x, y, w, h));
   }

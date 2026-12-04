@@ -4,7 +4,8 @@ import { MAP_SIZE } from '../config';
 import type { Building } from './map';
 import { BOARD, CASTLE, CAVE, COOP, EXCHANGE, PORTAL_MARGIN, FAME, isInside, OFFICE, portalsOf, SHOP, SMITHY, TAVERN, VILLA, VILLAGE_DOORS, type Area } from './maps';
 import type { Tile } from './world';
-import { CAMP_RESERVED, CAMP_ROADS, TRAIL_DIRT, TRAIL_TILES, TRAIL_TREES, VILLAGE_CAMP_PROPS } from './campfire';
+import { CAMP_RESERVED, PLAZA_LAMPS, TRAIL_DIRT, TRAIL_TILES, TRAIL_TREES, VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
+import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
 
 /** tiles.png의 타일 번호 */
 const PAVING = [63, 63, 63, 63, 61];
@@ -44,8 +45,7 @@ const STONE_ROADS: Area[] = [
   [3, 39, 4, 40],
   // 상점 새 입구(2026-11-28 안 A, shop-fix.json road): 문 앞 칸 (9, 32)에서 광장 쪽 동서 돌길까지
   [9, 32, 13, 33],
-  // 가운데 캠프파이어로 이어지는 네 길
-  ...CAMP_ROADS,
+  // 가운데 캠프파이어로 이어지던 네 길(CAMP_ROADS)은 2026-12-04 넓은 중앙 광장이 덮어 뺐다(디자인 세션 14 4~6판 center4.always.roads).
   // 명예의 전당과 게시판 간판 앞으로
   [34, 21, 37, 22],
   [34, 26, 37, 27],
@@ -86,18 +86,19 @@ const BUILDINGS: Building[] = [
   { sprite: SMITHY.sprite, x: SMITHY.x, y: SMITHY.y, w: SMITHY.w, d: SMITHY.d },
   { sprite: CAVE.sprite, x: CAVE.x, y: CAVE.y, w: CAVE.w, d: CAVE.d },
   { sprite: VILLA.sprite, x: VILLA.x, y: VILLA.y, w: VILLA.w, d: VILLA.d },
-  // 가운데 2×2칸 캠프파이어와 산길 아치(2026-11-28, campfire.ts)
-  ...VILLAGE_CAMP_PROPS,
+  // 가운데 2×2칸 캠프파이어와 서쪽 숲 산길 아치(2026-11-28, 2026-12-04 옮김, campfire.ts). 크리스마스 동안은 모닥불 대신 큰 트리·둘레 통나무·눈사람·선물(2026-12-04, xmas.ts)
+  ...(XMAS ? [...VILLAGE_CAMP_PROPS.filter((p) => !XMAS_REMOVED.has(p.sprite)), ...XMAS_PLAZA] : VILLAGE_CAMP_PROPS),
+  // 넓은 중앙 광장 등 둘과 우편함(2026-12-04, 늘)
+  ...PLAZA_LAMPS,
+  { sprite: VILLAGE_MAILBOX.sprite, x: VILLAGE_MAILBOX.x, y: VILLAGE_MAILBOX.y, w: 1, d: 1 },
 ];
 
 const FIXED_TREES: Tree[] = [
-  // 옛 성문 양옆. (30, 27)은 캠프파이어 통나무·불을 가려 2026-11-28 (18, 17)로 옮겼다(디자인 세션 14 chosen.trees).
-  { sprite: 'pinetree', x: 30, y: 20 },
-  { sprite: 'pinetree', x: 18, y: 17 },
+  // 옛 성문 양옆 소나무 (30, 20)·(18, 17)은 2026-12-04 넓은 중앙 광장 안이라 뺐다(디자인 세션 14 4~6판 removeTrees).
   // 광장 오른쪽 잔디밭의 명예의 전당 간판과 게시판
   { sprite: FAME.sprite, x: FAME.x, y: FAME.y },
   { sprite: BOARD.sprite, x: BOARD.x, y: BOARD.y },
-  // 귀퉁이 포탈 길 안내판 셋은 2026-11-28 뺐다(maps.ts 주석). 아래는 산길 아치 뒤 나무 둘(캠프파이어 2판, campfire.ts TRAIL_TREES)
+  // 귀퉁이 포탈 길 안내판 셋은 2026-11-28 뺐다(maps.ts 주석). 아래는 서쪽 숲 산길 어귀 나무 넷(2026-12-04 6판, campfire.ts TRAIL_TREES)
   ...TRAIL_TREES,
   // 마을 나무(2026-11-16 디자인 세션이 포탈·안내판을 가리지 않는 자리로 고름, occlusion.md). 참나무 (23, 7)와 소나무 (29, 4)는
   // 2026-11-27 빌라 자리라 뺐다(사용자 "둘 다 빼고 그 자리에").
@@ -224,12 +225,12 @@ export function layoutVillage(): Village {
     });
   }
 
-  // 캠프파이어 산길 흙길(서쪽 돌길에서 아치 앞으로, 아치 뒤 링 도로까지, 2판)
+  // 캠프파이어 산길 흙길(서쪽 숲 아치 앞에서 성 둘레 길 서쪽까지, 2026-12-04 6판). 바닥 그림(campfire.ts VILLAGE_FIELD)에도 같은 자리로 칠해져 있다.
   for (const { x, y } of TRAIL_DIRT) {
     floorTiles.set(tileIndex(x, y), TRAIL_TILES[(x * 3 + y * 5) % TRAIL_TILES.length]);
     mark(x, y);
   }
-  // 캠프파이어 광장 원(돌바닥 그림이 덮음)과 일어나는 칸에는 꽃을 두지 않는다.
+  // 넓은 중앙 광장(블록 못 놓는 칸, 일어나는 칸 포함)에는 꽃을 두지 않는다.
   for (const { x, y } of CAMP_RESERVED) mark(x, y);
 
   for (const { x, y, w, d } of [OFFICE, CASTLE, SHOP, ...BUILDINGS]) eachTile([x, y, x + w - 1, y + d - 1], mark);

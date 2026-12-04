@@ -18,6 +18,7 @@ import { isTitleId, type MyTitles, type TitleKind } from '../game/titles';
 import type { HeldArm } from '../game/weaponGlow';
 import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from '../game/pets';
 import { isPetAct, type PetAct } from './pets';
+import { XMAS } from '../game/xmasFlag';
 import { supabase } from './supabase';
 
 export type Motion = 'walk' | 'run' | 'jump';
@@ -408,6 +409,8 @@ export interface SessionEvents {
   onFarmPlotRemoved(x: number, y: number): void;
   /** 방 전등이 켜지거나 꺼졌다(SQL room_lights, 전등이 있는 맵에서만 받음). */
   onRoomLight(map: string, off: boolean): void;
+  /** 시작마을 큰 트리 장식이 바뀜(INSERT·UPDATE·DELETE, 2026-12-04 크리스마스) */
+  onOrnament(event: string, row: unknown, old: unknown): void;
 }
 
 interface ProfilePatch {
@@ -653,6 +656,11 @@ export class GameSession {
   private onlineTimer = 0;
   /** 모든 맵을 합친 접속자 수가 바뀔 때만 부른다. 채널이 끊기면 null */
   onOnline: ((count: number | null) => void) | null = null;
+  /** 접속한 계정 id 명단이 바뀔 때만 부른다(부재 중 친구, 2026-12-04). 채널이 끊기면 부르지 않는다. */
+  onOnlineIds: ((ids: ReadonlySet<string>) => void) | null = null;
+  /** 내게 새 편지가 왔다(letters INSERT, 받는 사람만 RLS로 받음, 2026-12-04 우편함) */
+  onLetter: (() => void) | null = null;
+  private onlineKey = '';
   private mapId: string;
   private joined = false;
   /**
@@ -715,7 +723,13 @@ export class GameSession {
       .subscribe();
   }
 
-  /** 접속자 수 채널에 든다. 명단의 키(계정 id) 수가 접속자 수라, 한 사람이 창을 둘 열어도 한 명이다. */
+  /** 지금 접속한 계정 id(접속자 수 채널 명단). 채널이 끊겼으면 null */
+  onlineIds(): ReadonlySet<string> | null {
+    const channel = this.online;
+    return channel && channel.state === 'joined' ? new Set(Object.keys(channel.presenceState())) : null;
+  }
+
+  /** 접속자 수 채널에 든다. 명단의 키(계정 id) 수가 접속자 수라, 한 사람이 창을 둘 열어도 한 명이다. 내게 오는 새 편지 알림도 이 채널로 받는다. */
   private joinOnline() {
     const channel = supabase.channel(ONLINE_TOPIC, { config: { private: true, presence: { key: this.profile.id } } });
     this.online = channel;
@@ -726,7 +740,16 @@ export class GameSession {
     };
     channel
       .on('presence', { event: 'sync' }, () => {
-        if (channel === this.online) report(Object.keys(channel.presenceState()).length);
+        if (channel !== this.online) return;
+        const ids = Object.keys(channel.presenceState());
+        report(ids.length);
+        const key = ids.sort().join(',');
+        if (key === this.onlineKey) return;
+        this.onlineKey = key;
+        this.onOnlineIds?.(new Set(ids));
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'letters', filter: `recipient=eq.${this.profile.id}` }, () => {
+        if (channel === this.online) this.onLetter?.();
       })
       .subscribe((status) => {
         if (channel !== this.online) return;
@@ -780,6 +803,12 @@ export class GameSession {
       });
     }
 
+    // 시작마을 큰 트리 장식(2026-12-04 크리스마스)은 시작마을에서만 받는다.
+    if (XMAS && mapId === 'plains') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'tree_ornaments' }, (change) => {
+        if (current() && mapId === 'plains') events.onOrnament(change.eventType, change.new, change.old);
+      });
+    }
     // 농장 땅 바뀜은 농장 맵에서만 받는다(다른 맵에서 받으면 버리기만 하므로, 2026-11-25 Realtime 메시지 줄이기).
     if (mapId === 'farm') {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'farm_plots' }, (change) => {

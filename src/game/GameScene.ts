@@ -47,6 +47,7 @@ import {
   CUBE_IDS,
   type BlockId,
 } from '../blocks';
+import { fieldTileFrame } from '../fieldTiles';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
@@ -233,8 +234,8 @@ import {
   propSeatAt,
   SPARKS,
   VILLAGE_CAMP_SIGNS,
+  VILLAGE_FIELD,
   VILLAGE_FIRE,
-  VILLAGE_PLAZA,
   type FlameArt,
 } from './campfire';
 import { TorchLight, type TorchSpot } from './torches';
@@ -260,6 +261,11 @@ import { sound } from '../sound/engine';
 import { bgmForMap, isBossYard, toggleSfx, weaponSfx, zoneBgm, type SfxKey } from '../sound/catalog';
 import { BGM_FADE } from '../sound/engine';
 import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
+import { AwayCrew } from './awayFriends';
+import { onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_BUILDING_ART, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
+import { XmasTreeView } from './xmasTree';
+import { openTreeWindow } from '../ui/treeWindow';
+import { awayFriends, type AwayFriend } from '../net/mail';
 
 /** 창을 내리거나 다른 탭으로 가도 작업을 이어 가도록 확인하는 간격 */
 const WORK_TICK_MS = 250;
@@ -346,8 +352,6 @@ const VOTE_GAP_MS = 30 * 60_000;
 const CASTLE_SIGN = { x: 176, y: 243 };
 /** 상점: 옥상 MART 간판 위 */
 const SHOP_SIGN = { x: 95, y: 32 };
-/** 상점 문 앞 칸의 붉은 테 매트(2026-11-28 안 A, shop-fix.json mat): 마을 바닥 그림에 그 칸 마름모 왼쪽 위로 한 번 칠한다. */
-const SHOP_MAT = { sprite: 'doors/mat-red' as const, x: SHOP.door.x, y: SHOP.door.y };
 /** 그 밖의 마을 건물: 지붕(옥상 간판) 위 가운데 */
 const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number }>> = {
   inn: { name: OFFICE.name, x: 64, y: 14 },
@@ -759,6 +763,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private doorGoal: Portal | null = null;
   /** 건물 안·농장 NPC(2026-11-28, npcs.ts) */
   private npcs!: NpcCrew;
+  /** 부재 중 친구와 마을 우편함(2026-12-04) */
+  private away!: AwayCrew;
+  /** 크리스마스(2026-12-04, xmas.ts): 트리 장식, 밤 전구 빛 그림, 내리는 눈, 트리 그림 자리, 트리 앞으로 걸어가는 중 */
+  private xmasTree: XmasTreeView | null = null;
+  private xmasGlows: Phaser.GameObjects.Image[] = [];
+  private snow!: SnowFall;
+  private xmasTreeAt: { x: number; y: number } | null = null;
+  private treeGoal = false;
   /** 범위 밖 NPC를 눌러 범위 안으로 걸어가는 중이면 그 NPC(닿으면 말을 건다) */
   private npcGoal: Npc | null = null;
   /** 말을 건 뒤 창을 여는 타이머(0.3초) */
@@ -864,11 +876,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.daylight = new Daylight(this, DEPTH_DAYLIGHT);
     // 등 빛무리는 밤 덮개 바로 위, 지옥 던전 Gloom(+0.5)보다 아래다. 진하기는 시간대를 따른다.
     this.glows = new Lights(this, DEPTH_DAYLIGHT + 0.2, this.daylight.current);
+    // 크리스마스 내리는 눈은 밤 덮개와 빛무리 위(화면에 붙음)
+    this.snow = new SnowFall(this, DEPTH_DAYLIGHT + 0.3);
     this.torchLight = new TorchLight(this);
     this.dayPhase = this.daylight.current;
     this.daylight.onPhase = (phase, fade) => {
       this.glows.setPhase(phase, fade);
       this.setDayPhase(phase);
+      for (const glow of this.xmasGlows) glow.setAlpha(XMAS_GLOW_ALPHA[phase]);
       // 무기 금빛의 밤 빛 그림 진하기와 +30 효과 깊이(맵에 들어갈 때도 불림, weaponGlow.ts)
       setGoldNight(this, this.mapId, phase, DEPTH_DAYLIGHT, this.roomDark);
       // 시간대가 바뀌면 시작마을 곡을 낮·밤으로 3초 겹쳐 바꾼다(sound-plan.md 1절 2번).
@@ -894,6 +909,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 게임에 들어왔으니 효과음 묶음을 뒤에서 받는다(소리가 켜져 있으면 바로, 아니면 첫 입력 때).
     sound.enterGame();
     this.npcs = new NpcCrew(this, this.tags);
+    this.away = new AwayCrew(this, this.tags, awayFriends, (x, y) => this.world.isWalkable(x, y), () => this.session.profile.id);
     this.showMap(this.mapId);
     this.market.onChange(() => this.paintTickers());
     // 모험 맵: 보스를 처음 잡아 다음 지역이 열리면 포탈을 세우고, 스텟이 바뀌면 입구 맵 포탈 이름표 색을 다시 칠한다.
@@ -984,7 +1000,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       this.updateHover();
       if (pointer.rightButtonDown()) void this.collectBlock();
-      else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc() && !this.clickPet()) this.useSelectedItem();
+      else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc() && !this.clickPet() && !this.clickFriend()) this.useSelectedItem();
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       this.touchFiring = false;
@@ -1052,6 +1068,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isAdventure(id)) this.keepAdventureGround(key);
     // 배경 그림 그림체로 다시 구운 바닥(backdropFloor)이 있으면 그것을 쓴다. 풀밭이 투명해 그림을 읽는 동안은 카메라 바탕색(maps.ts background, 풀밭 평균색)이 비친다.
     if (hasBackdropFloor(id) && this.textures.exists(`${key}-bd`)) return `${key}-bd`;
+    // 시작마을은 디자인 세션 14가 그린 들판 바닥 한 장(2026-12-04 5·6판, paintGround와 같은 크기·자리)을 그대로 쓴다.
+    // 들풀 잔디, 모래빛 흙길·넓은 중앙 광장, 산길 흙길, 상점 문 앞 매트(옛 SHOP_MAT), 크리스마스 판의 서리·눈 더미·트리 밑 눈 둔덕이 다 들어 있다.
+    if (id === DEFAULT_MAP) {
+      if (!this.textures.exists(key)) this.textures.addImage(key, sprite(VILLAGE_FIELD));
+      return key;
+    }
     if (!this.textures.exists(key)) {
       const map = generateMap(id);
       // 농장도 길·둑·풀밭을 칠한 바닥이다(2026-11-16 농장 꾸밈, workGround.ts).
@@ -1070,15 +1092,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 모험 맵: 바닥 조각, 일곱 빛, 별, 보스 고리, 떠 있는 몬스터 그림자를 같은 바닥 그림에 한 번 그린다.
       const data = isAdventure(id) ? advMap(id) : undefined;
       if (data) paintAdventureGround(canvas, data, map, monstersOf(id));
-      // 시작마을 캠프파이어 광장 돌바닥(2026-11-28, 디자인 세션 14 campfireSmall.b.plaza): 바닥 그림에 함께 칠한다.
-      if (id === DEFAULT_MAP) {
-        const ctx = canvas.getContext('2d')!;
-        const left = worldRect(map.size).left;
-        const corner = gridToWorld(VILLAGE_PLAZA.gx, VILLAGE_PLAZA.gy);
-        ctx.drawImage(sprite(VILLAGE_PLAZA.sprite), corner.x + VILLAGE_PLAZA.dx - left, corner.y + VILLAGE_PLAZA.dy);
-        // 상점 문 앞 매트(2026-11-28)
-        const mat = gridToWorld(SHOP_MAT.x, SHOP_MAT.y);
-        ctx.drawImage(sprite(SHOP_MAT.sprite), mat.x - TILE_W / 2 - left, mat.y);
+      // 크리스마스 쌓인 눈(2026-12-04, xmas.ts): 작업장 바닥 그림을 만들 때 한 번 칠한다(서리와 얼룩). 시작마을은 눈 덮인 들판 그림, 낚시터는 겨울 배경에서 바닥을 굽는다.
+      if (XMAS && SNOW_GROUND_MAPS.has(id)) {
+        paintSnowGround(canvas.getContext('2d')!, worldRect(map.size).left, map.size, (x, y) => {
+          if (x < 0 || y < 0 || x >= map.size || y >= map.size) return null;
+          const i = x + y * map.size;
+          if (map.terrain[i] !== Terrain.Ground || map.solid[i]) return null;
+          return id === 'quarry' ? 'path' : 'grass';
+        });
       }
       this.textures.addCanvas(key, canvas);
     }
@@ -1363,6 +1384,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     const strips: Phaser.GameObjects.Image[] = [];
     const doorPieces: Phaser.GameObjects.Image[] = [];
+    // 크리스마스 시작마을: 지붕 눈·처마 전구·문 화환 겹침(그림 있는 곳만 자른 것, 건물 그림 왼쪽 위 + ox·oy)을
+    // 건물과 같은 세로 띠로 잘라 띠마다 그 띠 깊이 바로 위에 그린다(디자인 세션 14 최종 4번, xmasArt.ts).
+    const over = XMAS && this.mapId === DEFAULT_MAP ? XMAS_BUILDING_ART[name]?.overlay : undefined;
+    const overTexture = over ? this.textures.get(this.spriteTexture(over.file as SpriteName)) : null;
     for (let edge = (baseLeft % stripW) - stripW; edge < image.width; edge += stripW) {
       const sx = Math.max(edge, 0);
       const width = Math.min(edge + stripW, image.width) - sx;
@@ -1372,6 +1397,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const column = Math.round((edge - baseLeft) / stripW) - d;
       const depth = depthOf(x + frontmost(column), y);
       strips.push(this.add.image(left + sx, top, name, stripName).setOrigin(0, 0).setDepth(depth));
+      if (over && overTexture) {
+        const from = Math.max(sx, over.ox);
+        const to = Math.min(sx + width, over.ox + over.w);
+        if (to > from) {
+          if (!overTexture.has(stripName)) overTexture.add(stripName, 0, from - over.ox, 0, to - from, over.h);
+          strips.push(this.add.image(left + from, top + over.oy, over.file, stripName).setOrigin(0, 0).setDepth(depth + 0.001));
+        }
+      }
       if (door) {
         const piece = this.addDoorPiece(door, left, top, sx, width, depth + 0.001);
         if (piece) doorPieces.push(piece);
@@ -1485,6 +1518,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);
+    this.syncSnow();
     this.roomDark = false;
     this.roomSwitch = null;
     this.daylight.setMap(
@@ -1510,10 +1544,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else this.gloom.clear();
     this.chimneySmoke = [];
     const tintFrom = this.mapImages.length;
+    // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
+    const xmasVillage = XMAS && id === DEFAULT_MAP;
+    this.xmasGlows = [];
+    this.xmasTreeAt = null;
+    if (xmasVillage) {
+      this.xmasTree ??= new XmasTreeView(this, this.session.profile.id);
+      this.xmasTree.ensureTexture();
+    }
     for (const building of this.world.map.buildings) {
       // 시작마을 건물 여덟 곳의 출입문(걸어서 지나가는 문, 2026-11-28)
       const door = id === DEFAULT_MAP ? VILLAGE_DOORS.find((v) => v.building.sprite === building.sprite && v.building.x === building.x && v.building.y === building.y) : undefined;
       const { left, top, doorPieces } = this.showBuilding(building, door);
+      if (xmasVillage) this.addXmasGlow(building.sprite, left, top);
       if (door && doorPieces.length) {
         const portals = this.world.portals.filter((p) => p.door && p.to === door.to);
         this.walkDoors.push(new WalkDoor(doorPieces, portals, (f, i) => `${door.to}:${f}:${doorPieces[i].getData('cut')}`, door.frame));
@@ -1528,7 +1571,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (plain && id === DEFAULT_MAP) this.addSign(plain.name, left + plain.x, top + plain.y);
     }
     // 시작마을 가운데 2×2칸 캠프파이어 불꽃과 이름표('캠프파이어'. 길 안내 '산길 ↖'은 2026-11-28 뺌)
-    if (id === DEFAULT_MAP) {
+    if (xmasVillage) void this.xmasTree?.load();
+    // 크리스마스 동안은 모닥불 대신 트리라 불꽃·이름표를 두지 않는다(xmas.ts).
+    if (id === DEFAULT_MAP && !XMAS) {
       this.showCampFlame(VILLAGE_FIRE.art, VILLAGE_FIRE.gx, VILLAGE_FIRE.gy, VILLAGE_FIRE.lift);
       for (const sign of VILLAGE_CAMP_SIGNS) {
         const at = gridToWorld(sign.gx, sign.gy);
@@ -1577,10 +1622,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.portalSprites = this.world.portals.filter((portal) => !portal.door && !portal.secret).map((portal) => this.addPortalSprite(portal));
     // 건물 안·농장 NPC(2026-11-28)
     this.npcs.show(id);
+    // 시작마을 부재 중 친구와 우편함(2026-12-04)
+    this.away.show(id);
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP)).flatMap((door) => door.images);
     this.keepClear.guard([...this.portalSprites.map(({ image }) => image), ...boards, ...entrances, ...this.npcs.all.map(({ image }) => image)]);
     this.clearAdventurePortals();
+    // 크리스마스 작업장: 소품·나무·자원 그림 위쪽 가장자리에 눈을 얹은 사본으로 바꿔 낀다(그림마다 한 번, 그리는 수는 그대로).
+    if (XMAS && SNOW_MAPS.has(id)) this.capSnow(id !== DEFAULT_MAP && id !== 'fishing');
   }
 
   /**
@@ -2079,6 +2128,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.doors.clear();
     this.walkDoors = [];
     this.npcs.clear();
+    this.away.clear();
     this.chatter.clear();
     for (const tag of this.otherPetTags.values()) {
       tag.say.remove();
@@ -2136,6 +2186,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 맵 바깥 풍경 그림 띠를 한 프레임에 하나씩 올리고, 배경 위 바닥을 조금씩 굽는다(올릴 것이 없으면 바로 돌아옴).
     this.workBackdrop.step();
     this.stepFloorJob();
+    this.snow.update(time);
     this.advancePlayer(delta);
     this.trackPetActivity(delta);
     this.updatePress(time);
@@ -2242,6 +2293,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else if (this.openNpcWindow(portal.to)) return;
       else if (isAdventure(portal.to)) void this.goAdventureMap(portal.to);
       else this.travel(portal.to);
+      return;
+    }
+    // 트리 앞 칸에 막 섰다(트리를 눌러 걸어온 때만): 꾸미기 창(2026-12-04)
+    if (wasMoving && this.treeGoal && XMAS_STAND.some((t) => t.x === this.me.tile.x && t.y === this.me.tile.y)) {
+      this.treeGoal = false;
+      this.openTree();
+      return;
+    }
+    // 마을 우편함 칸에 막 섰다: 우편함 창(2026-12-04). 창을 닫은 뒤 그 자리에서 다시 열리지 않게 도착할 때만.
+    if (wasMoving && this.away.isMailbox(this.me.tile) && this.canAct) {
+      this.onMailbox?.();
       return;
     }
     // 휴대폰에서 누른 문 앞 칸에 닿았다: 문으로 넘어간다.
@@ -2381,11 +2443,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private tap(wx: number, wy: number) {
     this.doorGoal = null;
     this.npcGoal = null;
+    this.treeGoal = false;
     // 모험 맵: 몬스터를 누르면 그 옆 칸까지 걸어가 싸운다(기획 19장 3번). 누른 자리로 본다.
     if (this.clickMonster(wx, wy)) return;
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
     if (this.clickNpc(wx, wy)) return;
     if (this.clickPet(wx, wy)) return;
+    if (this.clickFriend(wx, wy)) return;
     if (this.tapRoomSwitch(wx, wy)) return;
     const g = worldToGrid(wx, wy);
     const goal = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
@@ -3331,6 +3395,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const { image, tag } of this.portalSprites) place(tag, image.x, image.y - PORTAL_TAG_HEIGHT);
     for (const { tag, x, y } of this.signs) place(tag, x, y);
     this.npcs.placeTags(place, HEAD_HEIGHT);
+    this.away.placeTags(place);
     // 내 펫 말풍선(보일 때만 자리를 고침)
     const pet = this.me.pet;
     if (this.petBubble && !this.petBubble.hidden && pet) {
@@ -5283,6 +5348,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 남이 방 전등을 켜거나 껐다(실시간). */
+  onOrnament(event: string, row: unknown, old: unknown) {
+    this.xmasTree?.apply(event, row, old);
+  }
+
   onRoomLight(map: string, off: boolean) {
     if (map !== this.mapId) return;
     this.roomLightOff = off;
@@ -5438,6 +5507,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         key = 'room/outdoor-decor';
         frameName = `${id}:${outdoorVariant(id, x, y)}`;
         frame = outdoorFrame(id, x, y);
+        // 크리스마스 시작마을 가로등: 리본·솔가지를 합친 같은 크기·같은 발끝 그림으로 바꿔 낀다(그림 수는 그대로).
+        if (XMAS && id === 'street_lamp' && this.mapId === DEFAULT_MAP) {
+          key = this.spriteTexture('xmas/street-lamp-xmas');
+          frameName = '__BASE';
+        }
       } else if (art.kind === 'pwall') {
         const mask = this.wallMask(x, y, art.axis);
         key = wallSheet(art.style);
@@ -5447,6 +5521,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         key = tileSheet(id);
         frameName = id;
         frame = art.frame;
+        // 시작마을 들판 바닥 타일은 칸 자리로 무늬·잔디 밝기를 고른다(크리스마스 시작마을은 서리 잔디, src/fieldTiles.ts).
+        const field = fieldTileFrame(id, x, y, XMAS && this.mapId === DEFAULT_MAP);
+        if (field) {
+          frameName = field.name;
+          frame = field.frame;
+        }
       }
       const [, , w, h, ax, ay] = frame;
       return keepDepth(image.setTexture(key, frameName).setOrigin(ax / w, ay / h).setPosition(c.x, c.y - lift), depth);
@@ -6779,6 +6859,127 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 펫 그림을 누름(main.ts가 상태 창의 쓰다듬기로 잇는다) */
   onPetClick: (() => void) | null = null;
+
+  // ───────── 부재 중 친구·우편함(2026-12-04, PM 기획 plan-xmas-friends-1204.md 1·2) ─────────
+
+  /** 우편함을 누르거나 그 칸에 섰다 */
+  onMailbox: (() => void) | null = null;
+  /** 부재 중 친구나 접속한 다른 사람을 눌렀다(seenAt은 부재 중 친구만) */
+  onPersonCard: ((person: { id: string; nickname: string; title: string | null; seenAt: number | null }) => void) | null = null;
+
+  /** 접속자 명단이 바뀜(main.ts가 세션에서 넘김): 들어온 친구는 일어나고, 나간 친구는 앉는다. */
+  setOnlineIds(ids: ReadonlySet<string>) {
+    this.away.setOnline(ids);
+  }
+
+  // ───────── 크리스마스(2026-12-04, xmas.ts) ─────────
+
+  /** 건물 밤 전구 빛(같은 크기 그림, 가산 혼합, 밤 덮개 위)과 트리 전구 빛. 진하기는 시간대를 따른다. 트리 그림 자리도 둔다. */
+  private addXmasGlow(name: string, left: number, top: number) {
+    const art = XMAS_BUILDING_ART[name]?.glow ?? null;
+    let key: string | null = art?.file ?? null;
+    let at = { x: left + (art?.ox ?? 0), y: top + (art?.oy ?? 0) };
+    if (name === XMAS_TREE.sprite) {
+      this.xmasTreeAt = { x: left, y: top };
+      key = 'xmas-tree-glow';
+      at = { x: left, y: top };
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, paintTreeGlow());
+    } else if (key) this.spriteTexture(key as SpriteName);
+    if (!key) return;
+    const glow = this.add
+      .image(at.x, at.y, key)
+      .setOrigin(0, 0)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(DEPTH_DAYLIGHT + 0.2)
+      .setAlpha(XMAS_GLOW_ALPHA[this.dayPhase]);
+    this.mapImages.push(glow);
+    this.xmasGlows.push(glow);
+  }
+
+  /**
+   * 디자인 세션 14 최종 눈 덮인 그림(xmas/snow/<이름>.png, 같은 크기·땅 점)이 있는 그림은 그것으로, 없으면(작업장 자원 등) 위 가장자리 눈 규칙으로
+   * 만든 사본으로 바꿔 낀다. 시작마을·낚시터는 최종 그림이 있는 것만 바꾼다(건물·나무 띠 프레임도 같은 이름으로 옮김).
+   */
+  private capSnow(rule: boolean) {
+    for (const image of this.mapImages) {
+      if (!(image instanceof Phaser.GameObjects.Image)) continue;
+      const key = image.texture.key;
+      if (key.endsWith('@snow') || key.startsWith('ground') || key.startsWith('xmas') || key.startsWith('__')) continue;
+      if ((XMAS_SNOWY as readonly string[]).includes(key)) {
+        const snowy = `${key}@snow`;
+        if (!this.textures.exists(snowy)) {
+          const made = this.textures.addImage(snowy, sprite(`xmas/snow/${key}` as SpriteName))!;
+          const from = this.textures.get(key);
+          for (const frame of from.getFrameNames()) {
+            const f = from.get(frame);
+            made.add(frame, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
+          }
+        }
+        image.setTexture(snowy, image.frame.name);
+        continue;
+      }
+      if (!rule) continue;
+      const source = image.texture.getSourceImage() as { width?: number; height?: number };
+      if (!source.width || !source.height || source.width > 1024 || source.height > 1024) continue;
+      const capped = snowCapTexture(this, key);
+      if (capped) image.setTexture(capped, image.frame.name);
+    }
+  }
+
+  /** 눈이 내리는 맵(시작마을·작업장 넷)이고 설정이 켜져 있으면 눈을 흘린다. */
+  syncSnow() {
+    if (XMAS && SNOW_MAPS.has(this.mapId) && snowOn()) this.snow.show();
+    else this.snow.hide();
+  }
+
+  /** 트리를 누름: 트리 앞 칸에 있으면 바로, 아니면 가까운 앞 칸까지 걸어가서 꾸미기 창 */
+  private goTree() {
+    const me = this.me.tile;
+    if (XMAS_STAND.some((t) => t.x === me.x && t.y === me.y)) {
+      this.openTree();
+      return;
+    }
+    const stand = [...XMAS_STAND].sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    if (this.seated) this.standUp();
+    this.clearRoute();
+    this.walkTo(stand);
+    this.treeGoal = true;
+  }
+
+  private openTree() {
+    const root = document.getElementById('hud');
+    if (!root || !this.xmasTree) return;
+    openTreeWindow(root, this.xmasTree);
+  }
+
+  /** 우편함, 부재 중 친구, 다른 사람을 누름. 펫·NPC 다음, 블록 놓기 전이다. */
+  private clickFriend(wx?: number, wy?: number) {
+    if (!this.canAct) return false;
+    const at = wx === undefined || wy === undefined ? this.pointerWorld() : { x: wx, y: wy };
+    if (this.xmasTreeAt && onTree(at.x - this.xmasTreeAt.x, at.y - this.xmasTreeAt.y)) {
+      this.goTree();
+      return true;
+    }
+    if (this.away.mailboxAt(at.x, at.y)) {
+      this.onMailbox?.();
+      return true;
+    }
+    const friend: AwayFriend | null = this.away.friendAt(at.x, at.y);
+    if (friend) {
+      this.onPersonCard?.({ id: friend.id, nickname: friend.nickname, title: friend.title, seenAt: friend.seenAt });
+      return true;
+    }
+    // 접속한 다른 사람은 공격이 없는 맵에서만(싸우는 맵에서는 누르면 쏜다)
+    if (!this.isSafeMap) return false;
+    for (const [id, avatar] of this.others) {
+      if (!avatar.sprite.visible || !avatar.sprite.getBounds().contains(at.x, at.y)) continue;
+      const nickname = this.tags.nameOf(id);
+      if (!nickname) continue;
+      this.onPersonCard?.({ id, nickname, title: null, seenAt: null });
+      return true;
+    }
+    return false;
+  }
 
   // ───────── 남의 펫(2026-11-30 ③, 사용자 "다른사람의 펫에도 상호작용을 할 수 있도록한다." → "돌보기 그대로, 친밀도만 빼고") ─────────
 

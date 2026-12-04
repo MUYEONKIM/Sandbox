@@ -66,9 +66,12 @@ export function isPlot(x: number, y: number) {
   return x >= 2 && x <= 39 && y >= 2 && y <= 39 && (x - 2) % 8 < 6 && (y - 2) % 8 < 6;
 }
 
-/** n번째 땅 값: 5,000G × 1.08^(n−1). 값은 서버가 정하고 여기서는 창에 보여 줄 값을 셈한다. */
+/**
+ * n번째 땅 값: 5,000G × 1.03^(n−1)(2026-12-04 사용자 "농장 땅 사는 값 너무 배율이 높게 오르는데 줄여라.", 전 1.08). 값은 서버 land_price가 정하고
+ * 여기서는 창에 보여 줄 값을 셈한다(SQL 20261204400000_land_price_103.sql과 같은 식).
+ */
 export function landPrice(n: number) {
-  return Math.round(5000 * 1.08 ** (n - 1));
+  return Math.round(5000 * 1.03 ** (n - 1));
 }
 
 /** 다 자라는 시각(ms) */

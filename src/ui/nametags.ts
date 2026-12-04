@@ -74,6 +74,12 @@ export class NameTags {
     if (isPlayer) this.paintTitle(id, tag, this.titles.get(id));
   }
 
+  /** 체력 막대를 숨긴다(부재 중 친구 이름표, 2026-12-04). 이름·칭호는 그대로다. */
+  hideHp(id: string) {
+    const bar = this.tags.get(id)?.hp?.parentElement;
+    if (bar) bar.hidden = true;
+  }
+
   /** 단 칭호와 갑부를 이름 위 한 줄에 쓴다("명장 · 갑부"). 글이 그대로면 DOM을 고치지 않는다. */
   setTitle(id: string, title: string | null, rich: boolean) {
     const state = this.titles.get(id);

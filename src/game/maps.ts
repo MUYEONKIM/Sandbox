@@ -1,3 +1,4 @@
+import { XMAS } from './xmasFlag';
 import type { Color } from '../art/pixels';
 import { MAP_SIZE } from '../config';
 import { GAMES, isGame, type GameId } from './casino';
@@ -393,7 +394,7 @@ export const MAPS: Record<MapId, MapInfo> = {
     work: true,
     // 맵 바깥 풍경 그림(mapBackdrop.ts) 속 맵 자리 풀밭의 평균색: 바닥 풀밭이 투명해(workGround.ts fishingOverBackdrop) 그림을 읽는 동안·못 읽었을 때
     // 맵 자리에 이 색이 보인다. 그림을 깔면 그림 가장자리 평균색(MAP_BACKDROPS edge)으로 바뀐다(2026-12-03).
-    background: '#9dbb3f',
+    background: XMAS ? '#d1dcd5' : '#9dbb3f',
   },
   // 던전은 시작마을 아래 "던전 입장" 포탈의 창에서 고른다. 위쪽 귀퉁이 포탈로 시작마을에 돌아간다.
   meadow: {
@@ -664,15 +665,16 @@ export const EXCHANGE = {
 
 /**
  * 캠프파이어 맵으로 가는 산길 입구(2026-11-28 사용자 "광장 옆 산길 입구 (추천)", 디자인 세션 14 campfire.json chosen.trail).
- * 아치(1×2칸, 막음) 바로 앞 두 칸이 숨은 포탈이고, 맵에서 돌아오면 오솔길 위 back에 선다.
+ * 2026-12-04 사용자 "캠핑장으로 가는길을 다른곳으로 옮긴다"로 마을 서쪽 끝 숲(아이티공간과 상점 사이, 맵 가장자리)으로 옮겼다(디자인 6판 center4.always.trail).
+ * 아치(1×2칸, 막음) 바로 앞 두 칸이 숨은 포탈이고, 캠프파이어 맵에서 돌아오면 오솔길 위 back에 선다(캠프파이어 맵 쪽 도착 칸 (23, 28)은 그대로).
  */
 export const CAMP_TRAIL = {
-  arch: { x: 17, y: 20 },
+  arch: { x: 0, y: 24 },
   triggers: [
-    { x: 18, y: 20 },
-    { x: 18, y: 21 },
+    { x: 1, y: 24 },
+    { x: 1, y: 25 },
   ],
-  back: { x: 20, y: 21 },
+  back: { x: 3, y: 25 },
 };
 
 /**
@@ -862,9 +864,10 @@ export function arrivalFor(to: MapId, from: MapId) {
 }
 
 /**
- * 시작마을에서 쓰러진 뒤 일어나는 칸(2026-11-28 캠프파이어 동쪽 길, 디자인 세션 14 chosen.respawn). 블록을 못 놓는 칸이다(village.ts의 CAMP_RESERVED, SQL plains_reserved).
+ * 시작마을에서 쓰러진 뒤 일어나는 칸(2026-11-28 캠프파이어 동쪽 길 (30, 23), 2026-12-04 넓은 중앙 광장 서쪽 (19, 24)로 옮김, 디자인 세션 14 4~6판 respawn).
+ * 블록을 못 놓는 칸이다(campfire.ts의 CAMP_RESERVED, SQL plains_reserved).
  */
-export const PLAINS_RESPAWN = { x: 30, y: 23 };
+export const PLAINS_RESPAWN = { x: 19, y: 24 };
 
 /** 쓰러진 뒤 일어나는 칸. 블록을 놓을 수 없는 칸이라 갇힐 일이 없다. 모험 맵은 입구 칸이다(나가는 포탈이 없음). */
 export function respawnTile(id: MapId) {

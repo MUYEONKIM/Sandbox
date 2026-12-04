@@ -55,6 +55,8 @@ import { showWhatsNew } from './ui/whatsNew';
 import { byInput } from './ui/touch';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
+import { setSnowOn, snowOn, XMAS } from './game/xmas';
+import { Mail } from './ui/mail';
 import { SoundPanel } from './ui/soundPanel';
 
 /** 탭·고르기 버튼(누르면 ui_tab): 인벤토리 큰·작은 탭, I 창 보기, 게시판·모험 탭, 고르는 칸(대장간 탭·수량), 도박 걸 곳 */
@@ -478,6 +480,36 @@ function enterGame(
   const scene = new GameScene(inventory, hud, keys, chat, tags, minimap, session, economy, office, shop, castle, fame, elevator, casino, notices, board, wanted, exchange, market, groundUi, dungeon, dungeonData.monsters, coop, forge, adventure, adventureWindow, chapterMap, new BoxUi(root, session, economy, groundUi));
 
   wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
+
+  // 부재 중 친구와 쪽지·선물 우편함(2026-12-04, PM 기획 plan-xmas-friends-1204.md 1·2)
+  const mail = new Mail(root, side.querySelector<HTMLElement>('.account')!, {
+    economy,
+    titleName: (id) => titles.nameOf(id),
+    canOpen: () => scene.canCareOtherPet,
+    toast: (title) => void hud.toast(title),
+  });
+  session.onLetter = () => mail.arrived();
+  session.onOnlineIds = (ids) => scene.setOnlineIds(ids);
+  const onlineNow = session.onlineIds();
+  if (onlineNow) scene.setOnlineIds(onlineNow);
+  scene.onMailbox = () => void mail.openMailbox();
+  scene.onPersonCard = (person) => mail.openCard(person);
+  void mail.start();
+  // 크리스마스 내리는 눈 끄기(2026-12-04, 이 기기에 저장): 소리 판 맨 아래 버튼
+  if (XMAS) {
+    const box = side.querySelector<HTMLElement>('.sound-panel');
+    if (box) {
+      const snowButton = element('sound-mute', box, 'button') as HTMLButtonElement;
+      snowButton.type = 'button';
+      const paintSnow = () => (snowButton.textContent = snowOn() ? '눈 끄기' : '눈 켜기');
+      snowButton.addEventListener('click', () => {
+        setSnowOn(!snowOn());
+        paintSnow();
+        scene.syncSnow();
+      });
+      paintSnow();
+    }
+  }
 
   hud.onUsePotion = () => scene.drinkSelectedPotion();
   hud.onReselect = () => scene.reloadOrRotate();

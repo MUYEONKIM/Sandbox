@@ -1,3 +1,4 @@
+import { XMAS } from '../game/xmasFlag';
 import { assetUrl } from '../assetUrl';
 
 /** public/sprites 폴더의 이미지를 게임 시작 전에 한 번에 읽어 둔다. */
@@ -180,6 +181,11 @@ const NAMES = [
   'room/room-openings',
   'room/room-tiles-3',
   'room/wall-textures-3',
+  // 민무늬 단색 바닥 타일·벽지 14색(2026-12-04, art-source/plain-tiles/make.py)
+  'room/room-tiles-plain',
+  // 시작마을 들판 바닥 타일(2026-12-04, art-source/field-tiles/make.py, src/fieldTiles.ts)
+  'room/room-tiles-field',
+  'room/wall-textures-plain',
   'room/new-decor',
   'room/new-rails',
   'room/poses',
@@ -218,7 +224,6 @@ const NAMES = [
   'campfire/vlog-nw',
   'campfire/vlog-sw',
   'campfire/vstump',
-  'campfire/plaza2',
   'campfire/woodpile',
   'campfire/pit',
   'campfire/blaze',
@@ -251,21 +256,104 @@ const NAMES = [
   'doors/village-doors',
   'doors/exit-doors',
   // 상점 문 앞 붉은 테 매트(2026-11-28 상점 입구 안 A). 마을 바닥 그림에 한 번 칠한다.
-  'doors/mat-red',
   'npcs',
   // 펫(2026-11-28, 디자인 세션 12 art-source/pets/out/final·faces, 공유 노트 pets.md): 게임 안 8종 × 18칸(34 × 32, 2026-11-28 7-2에서 갈색 강아지 줄을 더함), 효과(손·하트·밥그릇·공·반짝이),
   // 다른 사람 펫 머리 위 기분 얼굴(도트 40px 시트를 처음 쓸 때 16px로 줄임). 상태 창 얼굴·방석·발바닥·간식 그림은 CSS가 주소로 읽는다(src/ui/petPanel.ts).
   'pets/pets',
   'pets/pet-fx',
   'pets/faces-pixel',
+  // 크리스마스 마을(2026-12-04, 디자인 세션 14 xmas-design-1204.md 2판): XMAS가 꺼져 있으면 읽지 않는다(loadSprites가 거름).
+  'xmas/tree-15',
+  'xmas/mailbox',
+  'xmas/snowman',
+  'xmas/gifts',
+  'xmas/zz',
+  'xmas/snow-far',
+  'xmas/snow-near',
+  'xmas/snow-patches',
+  'xmas/street-lamp-xmas',
+  'xmas/b-inn',
+  'xmas/b-inn-glow',
+  'xmas/b-tavern',
+  'xmas/b-tavern-glow',
+  'xmas/b-villa',
+  'xmas/b-villa-glow',
+  'xmas/b-exchange',
+  'xmas/b-exchange-glow',
+  'xmas/b-smithy',
+  'xmas/b-smithy-glow',
+  'xmas/b-villa-house',
+  'xmas/b-villa-house-glow',
+  'xmas/b-thatched',
+  'xmas/b-thatched-glow',
+  'xmas/b-castle',
+  'xmas/b-castle-glow',
+  'xmas/b-cave-x',
+  'xmas/ornaments',
+  'xmas/snow/watchtower',
+  'xmas/snow/work-cliff',
+  'xmas/snow/work-cliff-x',
+  'xmas/snow/work-crane',
+  'xmas/snow/work-cart',
+  'xmas/snow/work-rubble',
+  'xmas/snow/work-blocks',
+  'xmas/snow/work-lantern',
+  'xmas/snow/cabin',
+  'xmas/snow/work-logpile',
+  'xmas/snow/work-logpile-x',
+  'xmas/snow/work-sawhorse',
+  'xmas/snow/work-firewood',
+  'xmas/snow/work-stump',
+  'xmas/snow/work-campfire',
+  'xmas/snow/oaktree',
+  'xmas/snow/pinetree',
+  'xmas/snow/firtree',
+  'xmas/snow/fruit',
+  'xmas/snow/work-fruittree',
+  'xmas/snow/work-bush',
+  'xmas/snow/work-scarecrow',
+  'xmas/snow/work-basket',
+  'xmas/snow/work-wheelbarrow-x',
+  'xmas/snow/crops',
+  'xmas/snow/fish',
+  'xmas/snow/work-dock',
+  'xmas/snow/work-boat',
+  'xmas/snow/work-bench-x',
+  'xmas/snow/work-bench',
+  'xmas/snow/work-rodrack',
+  'xmas/snow/work-tackle',
+  'xmas/snow/work-dryrack',
+  'xmas/snow/villa/bench-out',
+  'xmas/snow/board',
+  'xmas/snow/camp/log-a',
+  'xmas/snow/campfire/vlog-nw',
+  'xmas/snow/camp/stump',
+  // 시작마을 들판 바닥 한 장(2026-12-04 디자인 세션 14 5·6판, webp). 평소 판과 크리스마스 판 가운데 쓰는 것 하나만 읽는다(loadSprites).
+  'village/ground-field',
+  'village/ground-field-snow',
 ] as const;
 
 export type SpriteName = (typeof NAMES)[number];
 
 const images = new Map<string, HTMLImageElement>();
 
+/** png가 아닌 그림(무손실 webp, 2026-12-04 시작마을 들판 바닥 약 145KB, png면 약 500KB) */
+const WEBP = new Set(['village/ground-field', 'village/ground-field-snow']);
+
 export function spriteUrl(name: string) {
-  return assetUrl(`sprites/${name}.png`);
+  return assetUrl(`sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`);
+}
+
+/**
+ * 읽지 않는 그림: 크리스마스(XMAS)가 꺼져 있으면 xmas/ 그림(우편함만 빼고, 늘 쓰는 소품), 들판 바닥은 지금 쓰지 않는 판.
+ * 우편함 그림은 쪽지 우편함 소품이라 크리스마스와 상관없이 읽는다(campfire.ts VILLAGE_MAILBOX).
+ */
+function skipped(name: string) {
+  if (name === 'xmas/mailbox') return false;
+  if (name.startsWith('xmas/')) return !XMAS;
+  if (name === 'village/ground-field') return XMAS;
+  if (name === 'village/ground-field-snow') return !XMAS;
+  return false;
 }
 
 function loadImage(name: string) {
@@ -281,7 +369,7 @@ function loadImage(name: string) {
 }
 
 export async function loadSprites() {
-  await Promise.all(NAMES.map(loadImage));
+  await Promise.all(NAMES.filter((name) => !skipped(name)).map(loadImage));
 }
 
 export function sprite(name: SpriteName) {
@@ -322,8 +410,8 @@ function findGroundPoint(name: SpriteName) {
 export function groundPoint(name: SpriteName) {
   let point = groundPoints.get(name);
   if (!point) {
-    // 캠프파이어 그림은 바닥 아래 꼭짓점 줄이 비어 있어 그림 맨 아래 줄(높이 − 1)이 땅 줄이다(디자인 세션 14 campfire.json groundPointY).
-    const image = name.startsWith('campfire/') || name.startsWith('camp/') ? sprite(name) : null;
+    // 캠프파이어·크리스마스 그림은 바닥 아래 꼭짓점 줄이 비어 있어 그림 맨 아래 줄(높이 − 1)이 땅 줄이다(디자인 세션 14 campfire.json·xmas-art.json groundPointY).
+    const image = name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') ? sprite(name) : null;
     point = image ? { x: image.width / 2, y: image.height - 1 } : findGroundPoint(name);
     groundPoints.set(name, point);
   }

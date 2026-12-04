@@ -1,3 +1,4 @@
+import { XMAS } from './xmasFlag';
 import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl';
 import type { BackdropSource } from '../art/backdropFloor';
@@ -35,7 +36,10 @@ export interface MapBackdropArt {
 }
 
 export const MAP_BACKDROPS: Partial<Record<MapId, MapBackdropArt>> = {
-  fishing: { file: 'sprites/work/bg/fishing.webp', large: { file: 'sprites/work/bg/fishing-4k.webp', width: 3840, height: 2160 }, edge: '#4f775a' },
+  // 크리스마스 동안은 겨울판(디자인 세션 14 최종: 원본에 같은 덮기를 한 뒤 겨울 색, 1672 557KB·4K 1.3MB)으로 바꿔 낀다.
+  fishing: XMAS
+    ? { file: 'sprites/work/bg/fishing-winter.webp', large: { file: 'sprites/work/bg/fishing-winter-4k.webp', width: 3840, height: 2160 }, edge: '#5e8179' }
+    : { file: 'sprites/work/bg/fishing.webp', large: { file: 'sprites/work/bg/fishing-4k.webp', width: 3840, height: 2160 }, edge: '#4f775a' },
 };
 
 export const hasMapBackdrop = (id: MapId) => MAP_BACKDROPS[id] !== undefined;
