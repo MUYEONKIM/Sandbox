@@ -1,5 +1,6 @@
 import { parseGold, toGold, type Gold } from '../game/gold';
 import { isCropId, type CropId, type Grade } from '../game/farm';
+import { memberOf } from '../game/look';
 import { supabase } from './supabase';
 
 /**
@@ -79,7 +80,7 @@ export async function awayFriends(): Promise<AwayFriend[] | null> {
     if (typeof row.id !== 'string' || typeof row.nickname !== 'string' || !Number.isFinite(seenAt)) return [];
     const x = typeof row.x === 'number' ? row.x : null;
     const y = typeof row.y === 'number' ? row.y : null;
-    return [{ id: row.id, nickname: row.nickname, skin: Number(row.skin) || 0, title: typeof row.title === 'string' ? row.title : null, seenAt, x, y: x === null ? null : y }];
+    return [{ id: row.id, nickname: row.nickname, skin: row.skin == null ? memberOf(row.id) : Number(row.skin) || 0, title: typeof row.title === 'string' ? row.title : null, seenAt, x, y: x === null ? null : y }];
   });
 }
 

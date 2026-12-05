@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { BASE_HP, TEAM_SIZE } from '../config';
+import { BASE_HP } from '../config';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir } from '../iso';
 import { WEAPONS, type WeaponId } from '../items';
-import { ensureTorchTexture, TORCH_FLAME, TORCH_FRAME_MS, TORCH_GRIP, TORCH_HAND, TORCH_ORDER, TORCH_TEXTURE } from '../art/torch';
+import { ensureTorchTexture, TORCH_FLAME, TORCH_FRAME_MS, TORCH_GRIP, TORCH_ORDER, TORCH_TEXTURE } from '../art/torch';
 import {
   GOLD_BRIGHT_MS,
   GOLD_BRIGHT_ORDER,
@@ -22,24 +22,64 @@ import type { Tile } from './world';
 import type { SfxKey } from '../sound/catalog';
 import { PetFollower, type PetSeat } from './petFollower';
 import type { PetKind, SentMood } from './pets';
+import { lookBody, type Look, type LookFrame, type LookPose, type LookStandFrame } from './look';
+import { lookTextures } from './lookTextures';
 
-/** 캐릭터 시트의 칸 크기와, 칸 안에서 발이 닿는 높이 */
+export { memberOf } from './look';
+
+/** 캐릭터 그림 칸의 크기와, 칸 안에서 발이 닿는 높이(새 틀 body.json 서기·걷기 장도 22×40, 발 (11, 39)) */
 export const TEAM_W = 22;
 export const TEAM_H = 40;
 const TEAM_FOOT_Y = 39;
 
-/** 시트에는 한 사람당 2장씩 이어져 있다. 모두 왼쪽 앞을 보고 있고 뒷모습은 없다. */
-const TEAM_FRAMES = 2;
-/** 가만히 있을 때 두 장을 번갈아 보여 주는 간격. 원본 애니메이션과 같다. */
+/** 가만히 있을 때 두 장(idle0·idle1)을 번갈아 보여 주는 간격. */
 const IDLE_FRAME_MS = 500;
-/** 걷는 그림이 따로 없어서 걸음마다 살짝 뛰어오른다. (아트 픽셀) */
-const STEP_HOP = 2;
+/**
+ * 걸음마다 살짝 뛰어오르는 높이(아트 픽셀). 걷는 그림(2026-12-06 새 틀 walk0~3)이 생겨 0으로 둔다(계획서 6.2절 4번).
+ * 0이 아니면 예전처럼 걸음마다 뛴다.
+ */
+const STEP_HOP = 0;
 
-/** 캐릭터를 고른 적 없는 옛 계정은 id로 정한다. 어느 화면에서 봐도 같은 캐릭터가 나온다(모험 전투 화면도 씀). */
-export function memberOf(id: string) {
-  let sum = 0;
-  for (const char of id) sum += char.charCodeAt(0);
-  return sum % TEAM_SIZE;
+/** 서기·걷기 장 이름(앞 f, 뒤 b). 프레임마다 글자를 만들지 않으려고 표로 둔다. */
+const IDLE_FRAMES: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-idle0', 'f-idle1'], b: ['b-idle0', 'b-idle1'] };
+const WALK_FRAMES: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-walk0', 'f-walk1', 'f-walk2', 'f-walk3'], b: ['b-walk0', 'b-walk1', 'b-walk2', 'b-walk3'] };
+
+/**
+ * 장마다 손 자리(2026-12-06, body.json hand = 그림 오른쪽 손 가운데 칸). 횃불은 그 손 칸에 쥐고(뒤집으면 거울 자리),
+ * 무기는 반대쪽 손이라 몸 가운데에서 HAND_HEIGHT 위·HAND_REACH 옆 점을 축으로 돌리고 손 높이만 따라 오르내린다(bob).
+ * 반대쪽 손의 높이는 거울 걸음 장(walk0 ↔ walk2)의 손 높이로 본다(제가 정한 것).
+ */
+interface HandSpot {
+  /** 횃불 손잡이 칸 왼쪽 위 모서리(발 기준 아트 px), 뒤집지 않음 / 뒤집음 */
+  left: { dx: number; dy: number };
+  right: { dx: number; dy: number };
+  /** 무기 축이 서기 첫 장보다 내려가는 px */
+  bob: number;
+}
+const MIRROR_STEP: Partial<Record<LookStandFrame, LookStandFrame>> = { 'f-walk0': 'f-walk2', 'f-walk2': 'f-walk0', 'b-walk0': 'b-walk2', 'b-walk2': 'b-walk0' };
+let handSpots: Map<string, HandSpot> | null = null;
+
+function handSpot(name: LookStandFrame): HandSpot {
+  if (!handSpots) {
+    const frames = lookBody().frames;
+    const yOf = (f: LookFrame, fallback: number) => f.hand?.y ?? fallback;
+    handSpots = new Map();
+    for (const side of ['f', 'b'] as const) {
+      const base = frames[IDLE_FRAMES[side][0]];
+      const baseY = yOf(base, TEAM_FOOT_Y - 10);
+      for (const n of [...IDLE_FRAMES[side], ...WALK_FRAMES[side]]) {
+        const f = frames[n];
+        const hx = f.hand?.x ?? base.hand?.x ?? 15;
+        const hy = yOf(f, baseY);
+        handSpots.set(n, {
+          left: { dx: hx - TEAM_W / 2, dy: hy - TEAM_FOOT_Y },
+          right: { dx: TEAM_W / 2 - 1 - hx, dy: hy - TEAM_FOOT_Y },
+          bob: yOf(frames[MIRROR_STEP[n] ?? n], baseY) - baseY,
+        });
+      }
+    }
+  }
+  return handSpots.get(name)!;
 }
 
 /** 무기를 들었을 때 손의 높이와 몸에서 떨어진 거리 (아트 픽셀) */
@@ -97,7 +137,8 @@ const SMOKE_RISE = 9;
 /** 앉았거나 누운 자세 그림과 놓을 자리 */
 export interface Pose {
   kind: 'sit' | 'lie';
-  frame: string;
+  /** 자세 장 이름(사람 그림 look-<키>의 칸, body.json 6자세) */
+  frame: LookPose;
   x: number;
   y: number;
   originX: number;
@@ -120,7 +161,11 @@ export class Avatar {
   sounds: ((key: SfxKey) => void) | null = null;
   /** 불꽃 가운데(월드 좌표). 횃불이 보일 때만 맞는 값이다. */
   readonly flame = { x: 0, y: 0 };
-  private readonly firstFrame: number;
+  /** 사람 그림 키(기본 캐릭터 p0~p6, 3단계의 꾸민 사람 <id>@<ver>)와 그 텍스처 이름(look-<키>) */
+  private key: string;
+  private texture: string;
+  /** 성능 확인용: 모든 사람이 setTexture(그림 칸 바꾸기)를 부른 수 */
+  static frameSets = 0;
   /** 땅 위의 위치. 카메라가 따라가므로 점프나 밀려남에 흔들리지 않는다. */
   readonly anchor = { x: 0, y: 0 };
   private from: Tile;
@@ -149,7 +194,7 @@ export class Avatar {
   /** 칸에 선 캐릭터를 올려 그리는 높이(아트 px)를 주는 함수: 단·계단(2026-11-27, 보이기만 높음). 장면이 넣는다. */
   floorLift: ((x: number, y: number) => number) | null = null;
   /**
-   * 가구에 앉았거나 누운 자세(2026-11-27, 그림은 디자인 세션 8 poses.png). frame은 자세 그림 이름('스킨:자세'), (x, y)는 그 그림 기준점을
+   * 가구에 앉았거나 누운 자세(2026-11-27, 그림은 2026-12-06 새 틀의 6자세). frame은 자세 장 이름, (x, y)는 그 그림 기준점을
    * 둘 월드 자리(앉는 면·눕는 면), origin은 기준점(뒤집었으면 뒤집은 값), depth는 그 가구 바로 앞 깊이다.
    */
   private posture: Pose | null = null;
@@ -192,16 +237,18 @@ export class Avatar {
     id: string,
     public tile: Tile,
     hp = BASE_HP,
-    skin: number | null = null,
+    /** 사람 그림 키(look.ts presetKey: 꾸민 적 없으면 skin ?? memberOf(id) → p<번호>) */
+    lookKey = 'p0',
     maxHp = BASE_HP,
   ) {
     this.from = tile;
     this.hp = hp;
     this.maxHp = maxHp;
-    this.firstFrame = (skin ?? memberOf(id)) * TEAM_FRAMES;
+    this.key = lookKey;
+    this.texture = lookTextures(scene).acquire(lookKey);
     this.goldPhase = goldPhaseOf(id);
     this.goldNight = goldNightOf(scene);
-    this.image = scene.add.image(0, 0, 'team', this.firstFrame).setOrigin(0.5, TEAM_FOOT_Y / TEAM_H);
+    this.image = scene.add.image(0, 0, this.texture, 'f-idle0').setOrigin(0.5, TEAM_FOOT_Y / TEAM_H);
     this.gun = scene.add.image(0, 0, 'pistol').setVisible(false);
     this.setWeapon('pistol');
     this.shadow = scene.add.image(0, 0, 'jump-shadow');
@@ -275,9 +322,20 @@ export class Avatar {
     this.sync();
   }
 
-  /** 고른 캐릭터 번호(team.png 차례) */
-  get skinIndex() {
-    return this.firstFrame / TEAM_FRAMES;
+  /** 사람 그림 키(기본 캐릭터 p0~p6, 3단계의 꾸민 사람 <id>@<ver>) */
+  get lookKey() {
+    return this.key;
+  }
+
+  /** 그림만 바꾼다(3단계에서 꾸밈이 바뀔 때). 같은 키면 아무것도 하지 않는다. */
+  setLook(key: string, look?: Look | null) {
+    if (key === this.key) return;
+    const looks = lookTextures(this.scene);
+    const old = this.texture;
+    this.key = key;
+    this.texture = looks.acquire(key, look);
+    this.sync();
+    looks.release(old);
   }
 
   get postureKind() {
@@ -596,6 +654,13 @@ export class Avatar {
     return t < KNOCK_OUT ? t / KNOCK_OUT : ((1 - t) / (1 - KNOCK_OUT)) ** 2;
   }
 
+  /** 그림 칸을 바꾼다. 텍스처나 칸이 바뀐 때만 setTexture를 부른다(계획서 6.2절 4번). */
+  private showFrame(frame: string) {
+    if (this.image.frame.name === frame && this.image.texture.key === this.texture) return;
+    this.image.setTexture(this.texture, frame);
+    Avatar.frameSets++;
+  }
+
   private sync() {
     // 앉았거나 누웠으면 자세 그림 한 장을 그 자리에 둔다(걷기·점프·무기 그림 없음).
     if (this.posture) {
@@ -603,7 +668,8 @@ export class Avatar {
       const at = gridToWorld(this.tile.x + 0.5, this.tile.y + 0.5);
       this.anchor.x = at.x;
       this.anchor.y = at.y;
-      this.image.setTexture('poses', p.frame).setFlipX(p.flip).setOrigin(p.originX, p.originY).setRotation(0).setPosition(p.x, p.y);
+      this.showFrame(p.frame);
+      this.image.setFlipX(p.flip).setOrigin(p.originX, p.originY).setRotation(0).setPosition(p.x, p.y);
       keepDepth(this.image, p.depth);
       this.gun.setVisible(false);
       this.hideGoldLights();
@@ -627,15 +693,18 @@ export class Avatar {
     }
     const drawX = pos.x + this.knockX * KNOCK_DISTANCE * knock + this.poseX;
     const drawY = pos.y + this.knockY * KNOCK_DISTANCE * 0.6 * knock - lift + this.poseY - ground;
-    const idleFrame = Math.floor(this.scene.time.now / IDLE_FRAME_MS) % TEAM_FRAMES;
-    const frame = this.firstFrame + (walking ? this.stepFrame : idleFrame);
+    const idleFrame = Math.floor(this.scene.time.now / IDLE_FRAME_MS) % 2;
+    // 걷기: 한 칸이 반 걸음 두 장(walk0·1 또는 walk2·3), 걸음마다 발을 바꾼다.
+    const side = this.back ? 'b' : 'f';
+    const frame = walking ? WALK_FRAMES[side][this.stepFrame * 2 + (this.t >= 0.5 ? 1 : 0)] : IDLE_FRAMES[side][idleFrame];
+    const hand = handSpot(frame);
     // 공중에서는 넘어가는 벽보다 앞에 그려져야 벽에 가리지 않는다.
     const depth = this.airborne
       ? stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y) + 1
       : depthOf(x, y) + 1;
+    this.showFrame(frame);
     this.image
       .setPosition(drawX, drawY)
-      .setTexture(this.back ? 'team-back' : 'team', frame)
       .setFlipX(this.flip)
       .setRotation(this.knockX * KNOCK_LEAN * knock + this.poseLean);
     keepDepth(this.image, depth);
@@ -645,11 +714,10 @@ export class Avatar {
       const lit = this.torchLit;
       this.torch.setVisible(lit);
       if (lit) {
-        // 손잡이 점을 손 자리에. 쉬는 그림 둘째 장은 손이 1px 내려간다(torch.md 2절). 걸을 때 뛰는 높이와 점프는 drawY에 들어 있다.
-        const hand = this.flip ? TORCH_HAND.right : TORCH_HAND.left;
-        const bob = !walking && idleFrame === 1 ? 1 : 0;
-        const tx = drawX + hand.dx;
-        const ty = drawY + hand.dy + bob;
+        // 손잡이 칸을 그 장의 손 칸에(body.json hand, 뒤집으면 거울 자리). 점프는 drawY에 들어 있다.
+        const at = this.flip ? hand.right : hand.left;
+        const tx = drawX + at.dx;
+        const ty = drawY + at.dy;
         const name = `torch-${this.flip ? 'r' : 'l'}${TORCH_ORDER[Math.floor(this.scene.time.now / TORCH_FRAME_MS) % TORCH_ORDER.length]}`;
         if (this.torch.frame.name !== name) this.torch.setFrame(name);
         if (this.torch.x !== tx || this.torch.y !== ty) this.torch.setPosition(tx, ty);
@@ -669,8 +737,8 @@ export class Avatar {
       if (aiming) angle = this.aimAngle! + (this.swingT < 1 ? (this.swingT - 0.5) * SWING_ARC : 0);
       else {
         angle = this.back ? (this.flip ? -REST_ANGLE : REST_ANGLE - Math.PI) : this.flip ? REST_ANGLE : Math.PI - REST_ANGLE;
-        // 쉬는 그림 둘째 장은 손이 1px 내려간다(횃불과 같음).
-        if (!walking && idleFrame === 1) bob = 1;
+        // 내려 든 무기는 그 장의 손 높이를 따라 오르내린다(쉬는 둘째 장 1px 아래, 걸을 때 팔 흔들기).
+        bob = hand.bob;
       }
       const flipY = Math.abs(angle) > Math.PI / 2;
       const gx = drawX + Math.cos(angle) * HAND_REACH;
@@ -743,6 +811,7 @@ export class Avatar {
     this.pet?.destroy();
     this.pet = null;
     this.image.destroy();
+    lookTextures(this.scene).release(this.texture);
     this.torch?.destroy();
     this.gun.destroy();
     this.glow?.destroy();

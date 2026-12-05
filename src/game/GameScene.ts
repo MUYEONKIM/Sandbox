@@ -131,7 +131,8 @@ import type { OfficeWindow } from '../ui/office';
 import type { ShopWindow } from '../ui/shop';
 import type { ForgeWindow } from '../ui/forge';
 import { opaqueAt } from './alphaMask';
-import { Avatar, memberOf, TEAM_H, TEAM_W } from './avatar';
+import { Avatar, TEAM_H, TEAM_W } from './avatar';
+import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type LookPose } from './look';
 import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
 import type { PetCare } from './petCare';
 import { petNameOf, type PetKind, type SentMood } from './pets';
@@ -1000,7 +1001,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.nextMinimapAt = 0;
     });
     const { id, nickname, hp, max_hp: maxHp, skin } = this.session.profile;
-    this.me = new Avatar(this, id, this.startTile(), hp, skin, maxHp);
+    // 사람 그림(2026-12-06 캐릭터 도트 꾸미기 2단계): 꾸민 적 없으면 옛 번호를 닮은 기본 캐릭터 p0~p6(skin ?? memberOf(id)).
+    const myKey = presetKey(id, skin);
+    setMyLook(presetLook(presetIndex(myKey), lookBody()));
+    this.me = new Avatar(this, id, this.startTile(), hp, myKey, maxHp);
     if (this.mapId === 'campfire') this.me.setNight(CAMP_NIGHT_TINT);
     this.me.floorLift = this.floorLiftAt;
     this.me.canStand = this.petWalkable;
@@ -3179,7 +3183,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         zoneName: zones[place]?.name ?? '',
         miniName: mini?.name ?? null,
         foe: frame ? { art: monster.art, name: frame.name ?? '', role: frame.role } : null,
-        member: this.session.profile.skin ?? memberOf(this.session.profile.id),
+        hero: myBattleSheet(),
         levelBefore,
         expBefore: before?.inRun ? before.exp : '0',
         goldBefore: before?.inRun ? before.runGold : '0',
@@ -5405,12 +5409,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const propPose = `sit${prop.z <= 5 ? 'Floor' : ''}${back ? 'Back' : ''}` as const;
       const propFlip = prop.face === 'SE' || prop.face === 'NE';
       const c = gridToWorld(prop.cx, prop.cy);
-      const skinAt = Math.min(POSE_FRAMES.length - 1, avatar.skinIndex);
-      const [, , pw, ph, pax, pay] = POSE_FRAMES[skinAt][propPose];
+      const { w: pw, h: ph, ax: pax, ay: pay } = lookBody().frames[propPose];
       const person = { x: Math.round(c.x + prop.dx), y: Math.round(c.y + prop.dy - prop.z), depth: depthOf(x, y) + (back ? -0.5 : 0.5) };
       avatar.setPosture({
         kind,
-        frame: `${skinAt}:${propPose}`,
+        frame: propPose,
         x: person.x,
         y: person.y,
         originX: (propFlip ? pw - pax : pax) / pw,
@@ -5425,7 +5428,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const shown = id ? shownBlock(id) : null;
     const seat = shown ? turnSeat(USE_SEATS[shown.id], shown.turned) : undefined;
     const furnitureDepth = this.blockImages.get(`${owner.x},${owner.y},${owner.z}`)?.depth ?? depthOf(x, y);
-    let pose = kind === 'lie' ? 'lieHeadDown' : 'sit';
+    let pose: LookPose = kind === 'lie' ? 'lieHeadDown' : 'sit';
     let flip = false;
     let at = tileCenter(x, y);
     at.y -= this.world.supportOf(x, y, height).lift;
@@ -5453,7 +5456,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const t = tileCenter(x, y);
         const spot = [...seat.sit].sort((p, q) => Math.hypot(p.dx - (t.x - c.x), p.dy - (t.y - c.y)) - Math.hypot(q.dx - (t.x - c.x), q.dy - (t.y - c.y)))[0];
         const back = spot.face === 'NW' || spot.face === 'NE';
-        pose = `sit${spot.z <= 5 ? 'Floor' : ''}${back ? 'Back' : ''}`;
+        pose = `sit${spot.z <= 5 ? 'Floor' : ''}${back ? 'Back' : ''}` as const;
         flip = spot.face === 'SE' || spot.face === 'NE';
         at = { x: c.x + spot.dx, y: base + spot.dy - spot.z };
         const person = { x: Math.round(at.x), y: Math.round(at.y) };
@@ -5463,9 +5466,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const behind = pose.endsWith('Back') && !(id && /^rd_(sofa_corner|drum_set)_/.test(id));
     const depth = furnitureDepth + (behind ? -0.5 : 0.5);
-    const skin = Math.min(POSE_FRAMES.length - 1, avatar.skinIndex);
-    const [, , w, h, ax, ay] = POSE_FRAMES[skin][pose];
-    avatar.setPosture({ kind, frame: `${skin}:${pose}`, x: Math.round(at.x), y: Math.round(at.y), originX: (flip ? w - ax : ax) / w, originY: ay / h, flip, depth, pet: petAt(depth) });
+    // 자세 칸과 기준점은 모든 사람이 같다(body.json, 그림은 사람마다 look-<키>의 같은 이름 칸).
+    const { w, h, ax, ay } = lookBody().frames[pose];
+    avatar.setPosture({ kind, frame: pose, x: Math.round(at.x), y: Math.round(at.y), originX: (flip ? w - ax : ax) / w, originY: ay / h, flip, depth, pet: petAt(depth) });
   }
 
   /** 펫이 설 수 있는 바닥 칸(앉은 사람 옆자리 고르기) */
@@ -5956,7 +5959,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const runChanged = (this.otherRuns.get(id) ?? null) !== run;
     this.otherRuns.set(id, run);
     if (!avatar) {
-      avatar = new Avatar(this, id, { x, y }, hp, skin, maxHp);
+      avatar = new Avatar(this, id, { x, y }, hp, presetKey(id, skin), maxHp);
       if (this.mapId === 'campfire') avatar.setNight(CAMP_NIGHT_TINT);
       avatar.floorLift = this.floorLiftAt;
       avatar.canStand = this.petWalkable;

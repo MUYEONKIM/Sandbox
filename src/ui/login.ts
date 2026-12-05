@@ -1,18 +1,15 @@
 import type { User } from '@supabase/supabase-js';
-import { spriteUrl } from '../art/sprites';
 import { TEAM_SIZE } from '../config';
+import { composeLook, loadLookBody, presetLook } from '../game/look';
 import { signIn, signUp } from '../net/auth';
 import { element } from './dom';
 
 const MIN_NICKNAME = 2;
 const MAX_NICKNAME = 12;
 
-/** team.png의 한 칸을 화면에 그리는 크기와 줄마다 놓인 칸 수 */
-const SKIN_W = 44;
-const SKIN_H = 80;
-const SKIN_COLUMNS = 4;
-/** 캐릭터 한 명이 차지하는 칸 수 */
-const SKIN_FRAMES = 2;
+/** 캐릭터 그림 한 칸(서기 첫 장 f-idle0, 22×40). 화면에는 CSS로 2배(44×80)로 그린다. */
+const SKIN_W = 22;
+const SKIN_H = 40;
 
 /** 캐릭터 고르기. 고른 번호를 돌려주는 함수와 줄 전체를 돌려준다. */
 function skinPicker(parent: HTMLElement) {
@@ -21,21 +18,26 @@ function skinPicker(parent: HTMLElement) {
   const list = element('login-skins', row);
   let picked = 0;
 
-  const buttons = Array.from({ length: TEAM_SIZE }, (_, skin) => {
+  const faces = Array.from({ length: TEAM_SIZE }, (_, skin) => {
     const button = element('login-skin', list, 'button') as HTMLButtonElement;
     button.type = 'button';
     button.setAttribute('aria-label', `캐릭터 ${skin + 1}`);
-    const frame = skin * SKIN_FRAMES;
-    const face = element('login-skin-face', button);
-    face.style.backgroundImage = `url(${spriteUrl('team')})`;
-    face.style.backgroundPosition = `${-(frame % SKIN_COLUMNS) * SKIN_W}px ${-Math.floor(frame / SKIN_COLUMNS) * SKIN_H}px`;
+    const face = element('login-skin-face', button, 'canvas') as HTMLCanvasElement;
+    face.width = SKIN_W;
+    face.height = SKIN_H;
     button.addEventListener('click', () => pick(skin));
-    return button;
+    return { button, face };
   });
+  // 기본 캐릭터 7명(2026-12-06 새 틀): 틀을 읽으면 합성한 그림의 서기 첫 장을 그린다. 못 읽으면 빈 칸이다.
+  void loadLookBody()
+    .then((body) => {
+      faces.forEach(({ face }, skin) => face.getContext('2d')!.drawImage(composeLook(presetLook(skin, body), body), 0, 0, SKIN_W, SKIN_H, 0, 0, SKIN_W, SKIN_H));
+    })
+    .catch(() => {});
 
   const pick = (skin: number) => {
     picked = skin;
-    buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === skin)));
+    faces.forEach(({ button }, index) => button.setAttribute('aria-pressed', String(index === skin)));
   };
   pick(0);
 

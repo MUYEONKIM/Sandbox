@@ -9,6 +9,7 @@ import { bigText } from './adventure';
 import { monsterArt, type MonsterFrame, type MonsterRole } from './adventureMaps';
 import { BP_RUN } from './adventureRules';
 import { sound } from '../sound/engine';
+import { battleHand } from './look';
 
 /**
  * 모험 2D 전투 화면(2026-11-17, 기획 5장, 디자인 세션 시안 adventure-ui.md 2장, 바탕은 art-source/adventure/ui/battle.ts).
@@ -154,7 +155,7 @@ class Stage {
   constructor(
     stage: HTMLElement,
     private readonly art: AdventureArt,
-    private readonly fight: { map: string; member: number; weapon: { id: string; art: string } | null; foe: Foe | null; heroHp: number; foeHp: number; win: boolean; role: MonsterRole; turns: Turn[] },
+    private readonly fight: { map: string; hero: HTMLCanvasElement | null; weapon: { id: string; art: string } | null; foe: Foe | null; heroHp: number; foeHp: number; win: boolean; role: MonsterRole; turns: Turn[] },
     private readonly heroBar: Bar,
     private readonly foeBar: Bar,
     private readonly log: BattleLog,
@@ -301,8 +302,11 @@ class Stage {
     const col = m.poses.indexOf(pose);
     const left = Math.round(x - m.foot.x);
     const top = GROUND_Y - m.foot.y;
-    ctx.drawImage(art.heroes, col * m.cell.w, fight.member * m.cell.h, m.cell.w, m.cell.h, left, top, m.cell.w, m.cell.h);
-    const hand = m.hand[pose];
+    // 내 전투 그림(2026-12-06 새 틀 composeBattle, 220×46 한 줄). 없으면(틀을 못 읽음) 옛 그림 0번 줄.
+    if (fight.hero) ctx.drawImage(fight.hero, col * m.cell.w, 0, m.cell.w, m.cell.h, left, top, m.cell.w, m.cell.h);
+    else ctx.drawImage(art.heroes, col * m.cell.w, 0, m.cell.w, m.cell.h, left, top, m.cell.w, m.cell.h);
+    // 손 자리: 새 그림은 body.json 전투 장의 hand(손 가운데 칸), 옛 그림은 HERO_ART.hand
+    const hand = fight.hero ? battleHand(pose) : m.hand[pose];
     if (!hand) return;
     // 대표 무기(컬렉션)가 있으면 그 그림, 없으면 대장간 손 그림의 장검
     const custom = fight.weapon ? heldWeapon(fight.weapon.id, fight.weapon.art) : null;
@@ -486,8 +490,8 @@ export interface BattleContext {
   miniName: string | null;
   /** 상대 그림(지역 몬스터 그림 프레임 id), 내부 이름, 역할 */
   foe: { art: string; name: string; role: MonsterRole } | null;
-  /** 필드 캐릭터 번호(0~6) */
-  member: number;
+  /** 내 전투 그림(look.ts myBattleSheet, 220×46). 없으면 옛 그림 */
+  hero: HTMLCanvasElement | null;
   /** 전투 전 판 레벨(글자) */
   levelBefore: string;
   /** 전투 전 판 경험치(글자, 결과 칸 막대의 처음 자리) */
@@ -545,7 +549,7 @@ export async function playBattle(parent: HTMLElement, battle: AdvBattle, ctx: Ba
       `Status point ${bigText(ctx.pointsBefore)} -> ${bigText(pointsAfter)}`,
     ];
   }
-  const stage = new Stage(stageBox, art, { map: mon.map, member: ctx.member, weapon: ctx.weapon, foe, heroHp: battle.me.hp, foeHp: mon.hp, win: battle.win, role, turns: toTurns(battle) }, heroBar, foeBar, log);
+  const stage = new Stage(stageBox, art, { map: mon.map, hero: ctx.hero, weapon: ctx.weapon, foe, heroHp: battle.me.hp, foeHp: mon.hp, win: battle.win, role, turns: toTurns(battle) }, heroBar, foeBar, log);
   const result = element(`adv-result ${battle.win ? 'win' : 'lose'}`, panel);
   result.hidden = true;
   const parts = fillResult(result, battle, ctx);

@@ -3,6 +3,7 @@ import { bigText, type Adventure } from '../game/adventure';
 import { bpDots } from '../game/adventureBattle';
 import { ADV_STATS, baseLevel, BP_RUN, equipFlat, equipPct, MAX_SLOTS, PER_POINT, slotCap, slotPrice, SPLIT, TOWN_EXP_PER_WIN, TOWN_X, type AdvStat, type AdvStats } from '../game/adventureRules';
 import { formatNumber } from '../game/level';
+import { myBattleSheet } from '../game/look';
 import { goldText } from '../game/gold';
 import { adventureAssign, adventureBuy, adventureBuySlot, adventureEquip, adventureSell, adventureSetAuto, adventureSavePreset, adventureEquipWeapon, type AdvEquipFx, type AdvItem, type AdvPreset, type AdvWeapon, type AdvResult, type AdvView, adventureRanking, type AdvRanking } from '../net/adventure';
 import { bigOf, COUNT, countUp, type Counter } from './countUp';
@@ -918,9 +919,11 @@ export function showAdventureResult(root: HTMLElement, result: AdvResult, advent
       g.fillRect(x, y, 1, 1);
     }
   const m = HERO_ART;
-  // 죽었으면 쓰러진 모습, 귀환했으면 선 모습
+  // 죽었으면 쓰러진 모습(bt-down), 귀환했으면 선 모습(bt-idle0). 내 전투 그림이다(2026-12-06, 예전에는 누구든 3번 그림).
   const pose = result.reason === 'bp' ? 4 : 0;
-  if (art) g.drawImage(art.heroes, pose * m.cell.w, 3 * m.cell.h, m.cell.w, m.cell.h, 80 - m.foot.x, 50 - m.foot.y, m.cell.w, m.cell.h);
+  const hero = myBattleSheet();
+  if (hero) g.drawImage(hero, pose * m.cell.w, 0, m.cell.w, m.cell.h, 80 - m.foot.x, 50 - m.foot.y, m.cell.w, m.cell.h);
+  else if (art) g.drawImage(art.heroes, pose * m.cell.w, 0, m.cell.w, m.cell.h, 80 - m.foot.x, 50 - m.foot.y, m.cell.w, m.cell.h);
   element('adv-end-title', modal.box).textContent = result.reason === 'bp' ? '당신은 죽었습니다.' : '마을로 돌아왔습니다.';
   sound.play(result.reason === 'bp' ? 'run_dead' : 'run_home');
   const rows = element('adv-end-rows', modal.box);

@@ -1781,7 +1781,6 @@ canvas {
   flex: none;
   width: 44px;
   height: 80px;
-  background-size: 176px 320px;
   image-rendering: pixelated;
 }
 

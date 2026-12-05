@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { depthOf, gridToWorld, tileCenter } from '../iso';
 import type { AwayFriend } from '../net/mail';
-import { POSE_FRAMES } from '../roomUse';
+import { lookBody, presetKey, type LookPose } from './look';
+import { lookTextures } from './lookTextures';
 import type { NameTags } from '../ui/nametags';
 import { sprite } from '../art/sprites';
 import { CAMP_RESERVED, VILLAGE_MAILBOX, XMAS_PLAINS_SEATS, type PropSeat } from './campfire';
@@ -14,7 +15,7 @@ import type { Tile } from './world';
  * - 접속하지 않은 친구(서버 away_friends, 최근 30일·순위 제외 계정 뺌·최근 12명) 가운데 지금 접속자 명단에 없는 사람을 시작마을에 앉혀 둔다.
  *   마지막 맵이 시작마을이면 그 칸(막혔으면 가까운 빈칸), 아니면 캠프파이어 광장 원 둘레 빈자리부터 채운다(불을 보고 앉음).
  *   어느 맵에서 나갔는지는 서버가 주지 않고 화면도 쓰지 않는다.
- * - 앉은 자세 그림(poses.png sitFloor·sitFloorBack)과 머리 위 작은 Z(임시 그림, 디자인 세션 그림이 오면 바꿈). 길을 막지 않는다.
+ * - 앉은 자세 그림(2026-12-06부터 사람 그림 look-<키>의 sitFloor·sitFloorBack, 통나무는 sit·sitBack)과 머리 위 작은 Z(임시 그림, 디자인 세션 그림이 오면 바꿈). 길을 막지 않는다.
  * - 이름표(칭호 포함)는 접속한 사람과 같다. 누르면 GameScene이 카드 창을 연다.
  * - 우편함(디자인 그림 xmas/mailbox, campfire.ts VILLAGE_MAILBOX)은 넓은 중앙 광장 동쪽 가장자리 (31, 21)에 건물처럼 서 있고(칸 막음, 크리스마스와 상관없이 늘),
  *   누르거나 앞 칸 (31, 22)에 서면 우편함 창.
@@ -38,6 +39,8 @@ interface Seat {
   tween: Phaser.Tweens.Tween;
   tag: string;
   top: number;
+  /** 쓰는 사람 그림 텍스처(LookTextures에서 받음, 자리를 치울 때 돌려줌) */
+  texture: string;
 }
 
 /** 모닥불 둘레 자리(크리스마스를 끈 때): 불로 들어가는 두 줄(x 23, y 23)과 불 둘레를 빼고 앞(화면 아래)부터 불을 돌아가며 */
@@ -210,8 +213,8 @@ export class AwayCrew {
   }
 
   private addSeat(friend: AwayFriend, tile: Tile, plaza: boolean, spot?: PropSeat): Seat {
-    const skin = Math.min(POSE_FRAMES.length - 1, Math.max(0, friend.skin));
-    if (spot) return this.addLogSeat(friend, tile, skin, spot);
+    const texture = lookTextures(this.scene).acquire(presetKey(friend.id, friend.skin));
+    if (spot) return this.addLogSeat(friend, tile, texture, spot);
     // 광장이면 불을 본다. 앞 그림(sitFloor)은 남서(+y), 뒤 그림(sitFloorBack)은 북서(−x)를 보고, 뒤집으면 남동(+x)·북동(−y)이다.
     let back = false;
     let flip = false;
@@ -226,12 +229,12 @@ export class AwayCrew {
         flip = dy > 0;
       }
     }
-    const pose = back ? 'sitFloorBack' : 'sitFloor';
-    const [, , w, h, ax, ay] = POSE_FRAMES[skin][pose];
+    const pose: LookPose = back ? 'sitFloorBack' : 'sitFloor';
+    const { w, h, ax, ay } = lookBody().frames[pose];
     const c = tileCenter(tile.x, tile.y);
     const depth = depthOf(tile.x, tile.y) + 0.3;
     const image = this.scene.add
-      .image(c.x, c.y + 1, 'poses', `${skin}:${pose}`)
+      .image(c.x, c.y + 1, texture, pose)
       .setOrigin((flip ? w - ax : ax) / w, ay / h)
       .setFlipX(flip)
       .setAlpha(DIM_ALPHA)
@@ -254,21 +257,21 @@ export class AwayCrew {
     this.tags.add(tag, friend.nickname);
     this.tags.setTitle(tag, friend.title, false);
     this.tags.hideHp(tag);
-    return { friend, tile, image, z, tween, tag, top };
+    return { friend, tile, image, z, tween, tag, top, texture };
   }
 
   /** 크리스마스 트리 둘레 통나무에 앉힘: 앉은 사람과 같은 자리 점(소품 바닥 가운데 + dx·dy, 앉는 높이 z)과 자세(sit·sitBack) */
-  private addLogSeat(friend: AwayFriend, tile: Tile, skin: number, spot: PropSeat): Seat {
+  private addLogSeat(friend: AwayFriend, tile: Tile, texture: string, spot: PropSeat): Seat {
     const back = spot.face === 'NW' || spot.face === 'NE';
     const flip = spot.face === 'SE' || spot.face === 'NE';
-    const pose = back ? 'sitBack' : 'sit';
-    const [, , w, h, ax, ay] = POSE_FRAMES[skin][pose];
+    const pose: LookPose = back ? 'sitBack' : 'sit';
+    const { w, h, ax, ay } = lookBody().frames[pose];
     const c = gridToWorld(spot.cx, spot.cy);
     const x = Math.round(c.x + spot.dx);
     const y = Math.round(c.y + spot.dy - spot.z);
     const depth = depthOf(tile.x, tile.y) + (back ? -0.4 : 0.6);
     const image = this.scene.add
-      .image(x, y, 'poses', `${skin}:${pose}`)
+      .image(x, y, texture, pose)
       .setOrigin((flip ? w - ax : ax) / w, ay / h)
       .setFlipX(flip)
       .setAlpha(DIM_ALPHA)
@@ -280,13 +283,14 @@ export class AwayCrew {
     this.tags.add(tag, friend.nickname);
     this.tags.setTitle(tag, friend.title, false);
     this.tags.hideHp(tag);
-    return { friend, tile, image, z, tween, tag, top };
+    return { friend, tile, image, z, tween, tag, top, texture };
   }
 
   private removeSeats() {
     for (const seat of this.seats) {
       seat.tween.remove();
       seat.image.destroy();
+      lookTextures(this.scene).release(seat.texture);
       seat.z.destroy();
       this.tags.remove(seat.tag);
     }

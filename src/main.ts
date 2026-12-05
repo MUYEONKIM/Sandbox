@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { loadSprites } from './art/sprites';
+import { loadLookBody } from './game/look';
 import { isAdventure, isMapId } from './game/maps';
 import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
@@ -727,6 +728,8 @@ async function main() {
       loadFarm(),
       loadForge(),
       loadSprites(),
+      // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)
+      loadLookBody(),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.
       isMapId(profile.map) && isAdventure(profile.map) ? loadAdventureMaps(profile.map).catch(() => null) : null,
     ]);
