@@ -877,6 +877,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* 정보창 탭(style.css .info)과 같은 폭(2026-12-06): 펫 탭에서만 I 창이 좁아져 탭 줄 ?가 미니맵 ? 옆으로 옮겨 가던 것을 막는다. */
+  width: calc(var(--slot-size) * 9 + 32px);
+  max-width: calc(100vw - 56px);
   overflow-y: auto;
   height: calc(var(--slot-size) * 4 + 12px);
   max-height: calc(100vh - var(--bottom-bar) - 230px);

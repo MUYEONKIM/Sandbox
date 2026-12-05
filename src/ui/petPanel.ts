@@ -272,6 +272,8 @@ export class PetPanel {
 
     // ── 펫 값 설명: 펼친 창이나 접은 칸 바로 위에 뜬다(열 때 자리를 잰다) ──
     this.help = element('pet-skin pet-help', root);
+    // 제목 줄(2026-12-06, 콘텐츠 ? 설명 판과 같은 나무색 줄, help.css)
+    element('help-panel-title', this.help).textContent = '펫';
     // 처음 오는 사람을 위한 소개 세 줄(2026-12-05 콘텐츠 ?, 사용자가 "더하기"를 고름). 그 아래 값 설명은 사용자가 고른 글 그대로다.
     const intro = element('pet-help-intro', this.help);
     for (const line of PET_HELP_INTRO) element('', intro, 'p').textContent = line;

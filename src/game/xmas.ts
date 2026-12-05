@@ -67,7 +67,9 @@ export { XMAS_BUILDING_ART, XMAS_SNOWY } from './xmasArt';
 /** 밤 빛 진하기(디자인: 아침 0, 노을 0.55, 저녁 1, 새벽 0.65) */
 export const XMAS_GLOW_ALPHA: Record<DayPhase, number> = { morning: 0, sunset: 0.55, evening: 1, dawn: 0.65 };
 
-/** 눈이 내리고 쌓이는 맵: 시작마을과 작업장 넷 */
+/**
+ * 그림 위쪽에 눈을 얹는 맵: 시작마을과 작업장 넷. 내리는 눈은 2026-12-06부터 모험 맵을 뺀 모든 맵이다(GameScene.syncSnow).
+ */
 export const SNOW_MAPS = new Set(['plains', 'quarry', 'logging', 'gathering', 'fishing']);
 /**
  * 바닥 눈 얼룩·서리를 칠하는 맵. 시작마을은 눈 덮인 들판 바닥 그림(campfire.ts VILLAGE_FIELD -snow 판)에 서리·눈 더미가 이미 있어 빼고,

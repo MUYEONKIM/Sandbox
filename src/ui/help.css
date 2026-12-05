@@ -62,36 +62,131 @@
   padding-right: 46px;
 }
 
-.help-panel {
-  position: absolute;
-  z-index: 18;
-  width: min(320px, calc(100vw - 16px));
-  padding: 2px 4px;
+/*
+ * I 창 정보 탭의 칭호 카드 ?(2026-12-06): 감싼 칸을 기준으로 카드 안 오른쪽 위에 둔다.
+ * 예전에는 기준이 I 창 전체라 탭 줄 끝 ?와 같은 자리에 포개졌다. 카드 글이 ?에 닿지 않게 오른쪽을 비운다.
+ */
+.info-title-wrap {
+  position: relative;
+}
+
+#hud .info-title-wrap > .help-btn.help-corner {
+  top: 12px;
+  right: 10px;
+}
+
+#hud .info-title-wrap > .info-title-card,
+#hud .info-title-wrap > .info-title-card:active:not(:disabled) {
+  padding-right: 44px;
+}
+
+/*
+ * 설명 판(2026-12-06 다시 꾸밈, 사용자 "설명 창이 너무 밋밋하다"): 크림색 판에 게임 단추와 같은 나무색 제목 줄, 줄마다 작은 마름모,
+ * 아래로 떨어지는 그림자. 판 하나를 다시 쓰고(help.ts) 그림자는 판이 떠 있을 때만 그린다. 펫 창 ? 설명(pet.css .pet-help)도 같은 모양이다.
+ */
+.help-panel,
+.pet-help.pet-help {
+  padding: 0 2px 4px;
   overflow-y: auto;
   color: var(--text);
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.6;
   border-style: solid;
   border-color: transparent;
   border-width: 10px;
   border-image: url('./skin/panel.png') 5 fill / 10px / 0 stretch;
   image-rendering: pixelated;
+  filter: drop-shadow(0 4px 0 rgb(31 21 16 / 45%));
   pointer-events: auto;
+}
+
+.help-panel {
+  position: absolute;
+  z-index: 18;
+  width: min(340px, calc(100vw - 16px));
   user-select: text;
 }
 
+/* 제목 줄: 게임 단추 그림(나무색)에 밝은 글자, 앞에 동그란 ? 표. 글이 길어 판이 스크롤되어도 위에 붙어 있다. */
 .help-panel-title {
-  margin-bottom: 4px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 2px 6px 3px;
+  color: var(--button-text);
   font-size: 14px;
   font-weight: 700;
+  line-height: 20px;
+  text-shadow: 0 1px 0 #3e1f1d;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 6px 8px;
+  border-image: url('./skin/button.png') 4 4 5 fill / 6px 6px 8px / 0 stretch;
 }
 
-.help-panel-body p {
+.help-panel-title::before {
+  content: '?';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #603928;
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: none;
+  background: #fbf3dc;
+  border: 2px solid #3e1f1d;
+  border-radius: 50%;
+}
+
+.help-panel-body {
+  padding: 0 6px;
+}
+
+/* 본문 줄: 앞에 작은 나무색 마름모 */
+.help-panel-body p,
+.pet-help-intro p {
+  position: relative;
   margin: 0;
+  padding-left: 14px;
 }
 
-.help-panel-body p + p {
-  margin-top: 4px;
+.help-panel-body p::before,
+.pet-help-intro p::before {
+  content: '';
+  position: absolute;
+  top: 0.62em;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  background: #a26b3c;
+  transform: rotate(45deg);
+}
+
+.help-panel-body p + p,
+.pet-help-intro p + p {
+  margin-top: 6px;
+}
+
+/* 펫 창 ? 설명 안쪽: 제목 줄 아래 소개·값 줄·덧붙임을 같은 여백으로 */
+.pet-help .pet-help-intro,
+.pet-help .pet-help-rows,
+.pet-help .pet-help-note {
+  margin-right: 6px;
+  margin-left: 6px;
+}
+
+.pet-help .pet-help-intro {
+  border-bottom: 1px dashed rgb(96 57 40 / 45%);
+}
+
+.pet-help .pet-help-note {
+  border-top: 1px dashed rgb(96 57 40 / 45%);
 }
 
 /* 손가락 화면: 접기 단추(30px, 위 −8 · 오른쪽 −8)에 맞춰 키운다. */

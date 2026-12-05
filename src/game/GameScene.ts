@@ -262,7 +262,7 @@ import type { CoopWindow } from '../ui/coop';
 import { Modal } from '../ui/modal';
 import { mapHelp } from '../ui/helpText';
 import { element } from '../ui/dom';
-import { byInput } from '../ui/touch';
+import { byInput, TOUCH } from '../ui/touch';
 import { sound } from '../sound/engine';
 import { bgmForMap, isBossYard, toggleSfx, weaponSfx, zoneBgm, type SfxKey } from '../sound/catalog';
 import { BGM_FADE } from '../sound/engine';
@@ -2852,7 +2852,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.route.shift();
     this.lastDir = { dx, dy };
-    this.moveTo(next, STEP_MS * Math.hypot(dx, dy), 'walk');
+    // 휴대폰(손가락 화면, ui/touch.ts TOUCH)에서 눌러 가는 길은 늘 달린다(2026-12-06 사용자 "모바일에서는 언제나 마우스클릭해서 이동하는것은
+    // shift 즉 달리기를 이동하도록 한다"). PC는 예전처럼 걷는다(Shift 달리기는 키보드 이동만).
+    const run = TOUCH;
+    this.moveTo(next, (STEP_MS * Math.hypot(dx, dy)) / (run ? RUN_SPEED : 1), run ? 'run' : 'walk');
     this.me.face(dx, dy);
     this.walk = { from, dir: { dx, dy } };
     if (!this.route.length) this.clearRoute();
@@ -7147,9 +7150,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
   }
 
-  /** 눈이 내리는 맵(시작마을·작업장 넷)이고 설정이 켜져 있으면 눈을 흘린다. */
+  /**
+   * 크리스마스 동안 모험 맵이 아니고 설정이 켜져 있으면 눈을 흘린다(2026-12-06 사용자 "모험을 제외한 모든맵에서 지금처럼 눈이 내리고",
+   * 예전에는 시작마을·작업장 넷만). 건물 안·빌라 방·던전·전쟁터도 내린다. 눈은 화면에 붙은 그림 한두 장이라 맵 크기와 상관없다.
+   * 그림에 눈을 얹는 것(SNOW_MAPS, capSnow)과 바닥 눈 얼룩(SNOW_GROUND_MAPS)은 바깥 맵 그대로다.
+   */
   syncSnow() {
-    if (XMAS && SNOW_MAPS.has(this.mapId) && snowOn()) this.snow.show();
+    if (XMAS && !isAdventure(this.mapId) && snowOn()) this.snow.show();
     else this.snow.hide();
   }
 
