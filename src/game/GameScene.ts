@@ -93,7 +93,7 @@ import {
   TILE_W,
   ZOOM,
 } from '../config';
-import { areaDepth, depthOf, gridToWorld, keepDepth, projectView, setView, tileCenter, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
+import { areaDepth, depthOf, gridToWorld, keepDepth, projectView, setView, tileCenter, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
 import { cropOfSeed, isBlockItem, isGearRef, isPotion, isSeed, itemName, WEAPON_IDS, WEAPONS, type ItemId, type PotionId, type WeaponId } from '../items';
 import type {
@@ -130,7 +130,7 @@ import type { FameWindow } from '../ui/fame';
 import type { OfficeWindow } from '../ui/office';
 import type { ShopWindow } from '../ui/shop';
 import type { ForgeWindow } from '../ui/forge';
-import { opaqueAt } from './alphaMask';
+import { alphaMask, opaqueAt } from './alphaMask';
 import { Avatar, TEAM_H, TEAM_W } from './avatar';
 import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type LookPose } from './look';
 import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
@@ -142,6 +142,7 @@ import { sameArm, setGoldNight, type HeldArm } from './weaponGlow';
 import { BlockChunks } from './blockChunks';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
+import { BIG_FLOORS, FloorBaker, interiorKey, propArt, propStrips, removeFloorTexture, TURN_FLOORS } from './interiorTurn';
 import type { Economy, ShopTool } from './economy';
 import { HOTBAR_SIZE, type Arm, type Inventory } from './inventory';
 import type { Dir, Keys } from './keys';
@@ -168,6 +169,7 @@ import {
   isIndoor,
   ADVENTURE_GATE_MAP,
   type AdventureMapId,
+  type Area,
   type DungeonId,
   type MapId,
   type Portal,
@@ -295,10 +297,11 @@ function nearestZoom(zoom: number) {
 }
 
 /**
- * Q/E 화면 회전(2026-12-05, 공유 노트 plan-rotate-1205.md 1단계): 돌릴 수 있는 맵은 빌라 방 201~210뿐이다. 다른 맵에서는 Q/E가 아무 일도 하지 않는다(제가 정한 것).
- * 맵마다 마지막 회전을 이 브라우저에 기억한다(서버에는 저장하지 않음, 제가 정한 것).
+ * Q/E 화면 회전(2026-12-05, 공유 노트 plan-rotate-1205.md 1단계): 돌릴 수 있는 맵은 빌라 방 201~210이고,
+ * 2026-12-06 1.5단계부터 건물 안 층(아이티공간 1·4·7·8층, 상점, 대장간, 노동청, 농협, 도박장, 증권거래소, interiorTurn.ts TURN_FLOORS)도 돈다.
+ * 다른 맵에서는 Q/E가 아무 일도 하지 않는다(제가 정한 것). 맵마다 마지막 회전을 이 브라우저에 기억한다(서버에는 저장하지 않음, 제가 정한 것).
  */
-const canTurn = (id: string) => isVillaRoom(id);
+const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId);
 /** 빌라 방 바닥·벽 그림 텍스처 이름(회전마다 한 장, 열 방이 같이 씀). 회전 0은 예전 이름 그대로 */
 const villaRoomKey = (r: number) => (r ? `interior-villa-room-r${r}` : 'interior-villa-room');
 const TURN_KEY = 'view-turn:';
@@ -306,6 +309,8 @@ const TURN_KEY = 'view-turn:';
 const TURN_GAP_MS = 250;
 /** 돌리는 순간을 덮는 짧은 어둡기에서 밝히기(ms, 제가 정한 것) */
 const TURN_FADE_MS = 140;
+/** 돌린 화면에서 맵 소품이 덮으면 반투명하게 둘 NPC 그림 위쪽 줄 수(머리와 어깨, 그림 22 × 40의 절반, 제가 정한 것) */
+const NPC_HEAD_ROWS = 20;
 
 /** 180도 돌린 그림에서 보는 쪽 */
 const TURNED_FACE = { SW: 'NE', NE: 'SW', SE: 'NW', NW: 'SE' } as const;
@@ -884,6 +889,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private turnAt = -Infinity;
   /** 회전을 잰 값(개발 확인용): 바닥 굽기와 바꾸는 일 ms */
   readonly turnTimes: { r: number; bakeMs: number; swapMs: number }[] = [];
+  /**
+   * 건물 안 층 회전(2026-12-06 1.5단계): 층 그림을 나눠 굽는 줄, 그림이 다 구워지기를 기다리는 회전(큰 층에서 Q/E를 누른 뒤, 없으면 null),
+   * 화면을 돌릴 때 다시 놓을 맵 그림들(소품 띠, 나무, 사이 벽, 난간, 문, 간판), 돌린 화면에서 포탈·문·NPC를 덮는지 다시 볼 맵 그림,
+   * 포탈·문을 덮어 반투명하게 둔 놓인 블록. 맵을 떠나면 비운다.
+   */
+  readonly floorBaker = new FloorBaker(this, (id, r) => this.floorBaked(id, r));
+  private turnPending: number | null = null;
+  private viewRelayout: (() => void)[] = [];
+  private viewCovers: Phaser.GameObjects.Image[] = [];
+  private readonly keptBlocks = new Set<Phaser.GameObjects.Image>();
   /** 앉았거나 누운 다른 사람: id → 자세 */
   private readonly otherPoses = new Map<string, Posture>();
   private lastToggleAt = 0;
@@ -1428,6 +1443,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 마을 건물 출입문(door, 2026-11-28)은 문 그림도 같은 띠로 잘라 그 띠 깊이 + 0.001에 두고, 건물과 같이 반투명해지게 같은 덮개(covers)에 넣는다.
    */
   private showBuilding({ sprite: name, x, y, w, d }: Building, door?: VillageDoor) {
+    if (TURN_FLOORS.has(this.mapId)) return this.showTurnProp({ sprite: name, x, y, w, d });
     this.spriteTexture(name);
     const image = sprite(name);
     const texture = this.textures.get(name);
@@ -1482,6 +1498,40 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
+   * 돌릴 수 있는 건물 안 층의 소품(2026-12-06 Q/E 1.5단계): showBuilding과 같은 세로 띠를 보기 좌표로 자르고(interiorTurn.ts propStrips),
+   * 화면을 돌리면 같은 그림 물체에 그림·프레임·자리·깊이·좌우만 바꿔 끼운다(띠 수가 달라지면 더하거나 지움). 회전 0이면 showBuilding과 같은 그림이다.
+   */
+  private showTurnProp(spot: Building) {
+    const strips: Phaser.GameObjects.Image[] = [];
+    const lay = () => {
+      const specs = propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
+      specs.forEach((spec, i) => {
+        this.spriteTexture(spec.name);
+        const texture = this.textures.get(spec.name);
+        if (!texture.has(spec.frame)) texture.add(spec.frame, 0, spec.sx, 0, spec.width, spec.height);
+        let image = strips[i];
+        if (!image) {
+          image = this.add.image(spec.x, spec.y, spec.name, spec.frame).setOrigin(0, 0);
+          strips.push(image);
+          this.mapImages.push(image);
+          this.viewCovers.push(image);
+        } else if (image.texture.key !== spec.name || image.frame.name !== spec.frame) image.setTexture(spec.name, spec.frame);
+        image.setPosition(spec.x, spec.y).setDepth(spec.depth).setFlipX(spec.flip);
+      });
+      for (const extra of strips.splice(specs.length)) {
+        this.covers.remove(extra);
+        this.mapImages = this.mapImages.filter((image) => image !== extra);
+        this.viewCovers = this.viewCovers.filter((image) => image !== extra);
+        extra.destroy();
+      }
+    };
+    lay();
+    this.covers.add(strips);
+    this.viewRelayout.push(lay);
+    return { left: 0, top: 0, doorPieces: [] as Phaser.GameObjects.Image[] };
+  }
+
+  /**
    * 마을 건물 문 그림에서 건물 띠 [sx, sx + width) 안에 드는 조각 하나(그 띠와 겹치지 않으면 null). 조각마다 여닫힘 네 장을
    * '문:장:조각 시작' 프레임으로 처음 한 번 단다(그림 doors/village-doors, 건물마다 한 줄).
    */
@@ -1520,6 +1570,36 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       .setDepth(depthOf(back.x, back.y) + 2);
     this.mapImages.push(image);
     this.walkDoors.push(new WalkDoor([image], portals, (f) => `${id}:${f}`, EXIT_DOOR_FRAME));
+    if (TURN_FLOORS.has(id)) this.anchorExitDoor(id, image, portals);
+  }
+
+  /**
+   * 돌릴 수 있는 층의 나가는 문 그림(2026-12-06 Q/E 1.5단계): 문 세 칸이 걸친 변의 가운데 점(바닥 경계선)에 회전 0과 같은 차이로 붙인다.
+   * 그 변이 화면에서 회전 0과 같은 기울기면 그대로, 다른 기울기면 좌우를 뒤집어 붙인다. 앞 변이든 뒤 벽이든 늘 그린다(제가 정한 것).
+   * 깊이는 문 세 칸 가운데 가장 앞 칸의 depthOf + 2(회전 0이면 예전과 같음).
+   */
+  private anchorExitDoor(id: TowerId, image: Phaser.GameObjects.Image, portals: Portal[]) {
+    const art = EXIT_DOORS[id]!;
+    const [x0, y0] = FLOORS[id].area;
+    const first = portals[0];
+    const normal = { dx: Math.sign(first.x - (first.landing?.x ?? first.x)), dy: Math.sign(first.y - (first.landing?.y ?? first.y)) };
+    const along = portals.map((p) => (normal.dx ? p.y : p.x));
+    const middle = (Math.min(...along) + Math.max(...along) + 1) / 2;
+    const mid = normal.dx ? { x: first.x, y: middle } : { x: middle, y: first.y };
+    // 회전 0 투영에서 잰 문 그림 왼쪽 위와 가운데 점의 차이
+    const corner0 = projectView(x0, y0);
+    const mid0 = projectView(mid.x, mid.y);
+    const ox = corner0.x + art.u - mid0.x;
+    const oy = corner0.y + art.v - mid0.y;
+    const place = () => {
+      const at = gridToWorld(mid.x, mid.y);
+      const turned = viewDir(normal.dx, normal.dy);
+      const same = (turned.dx !== 0) === (normal.dx !== 0);
+      image.setFlipX(!same).setPosition(same ? at.x + ox : at.x - ox - EXIT_DOOR_FRAME.w, at.y + oy);
+      image.setDepth(Math.max(...portals.map((p) => depthOf(p.x, p.y))) + 2);
+    };
+    if (viewTurn()) place();
+    this.viewRelayout.push(place);
   }
 
   /** 노동청과 대장간 굴뚝에서 연기가 피어오른다. */
@@ -1546,6 +1626,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.world = new World(generateMap(id), this.visiblePortals(id));
     // 화면 회전: 맵에 들어가며 그 맵의 회전을 먼저 정한다(돌리지 않는 맵은 늘 0). 아래 그리기가 모두 이것을 따른다.
     setView(canTurn(id) ? savedTurn(id) : 0, this.world.map.size);
+    this.turnPending = null;
     this.villaDoorImage = null;
     this.interiorFloor = null;
     this.blockedWalls = blockedWallCells(id);
@@ -1678,10 +1759,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.xmasDecor.syncBlocks((x, y) => this.world.isOccupied(x, y));
     const boards: Phaser.GameObjects.Image[] = [];
+    const turnFloor = TURN_FLOORS.has(id);
     for (const { sprite, x, y } of this.world.map.trees) {
       const tree = this.addSprite(sprite, x, y);
       if (info.dark) tree.setTint(BURNT_TINT);
       if (sprite === 'board') boards.push(tree);
+      if (turnFloor) this.anchorToCell(tree, x, y);
     }
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
@@ -1699,6 +1782,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     // 걸어서 지나가는 문(Portal.door)과 숨은 입구(Portal.secret)는 포탈 그림·이름표가 없다.
     this.portalSprites = this.world.portals.filter((portal) => !portal.door && !portal.secret).map((portal) => this.addPortalSprite(portal));
+    if (turnFloor) {
+      this.viewRelayout.push(() => {
+        for (const { portal, image } of this.portalSprites) {
+          const c = tileCenter(portal.x, portal.y);
+          image.setPosition(c.x, c.y).setDepth(depthOf(portal.x, portal.y));
+        }
+      });
+    }
     // 건물 안·농장 NPC(2026-11-28)
     this.npcs.show(id);
     // 시작마을 부재 중 친구와 우편함(2026-12-04)
@@ -1707,6 +1798,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP)).flatMap((door) => door.images);
     this.keepClear.guard([...this.portalSprites.map(({ image }) => image), ...boards, ...entrances, ...this.npcs.all.map(({ image }) => image)]);
     this.clearAdventurePortals();
+    if (turnFloor) this.enterTurnFloor(id as TowerId);
     // 크리스마스 작업장: 소품·나무·자원 그림 위쪽 가장자리에 눈을 얹은 사본으로 바꿔 낀다(그림마다 한 번, 그리는 수는 그대로).
     if (XMAS && SNOW_MAPS.has(id)) this.capSnow(id !== DEFAULT_MAP && id !== 'fishing');
   }
@@ -1836,7 +1928,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     // 빌라 방 열은 넓이가 같아 빈방 그림 한 장을 같이 쓴다. 돌린 방향마다 한 장씩이다(Q/E, 처음 쓸 때 또는 들어온 뒤 쉬는 프레임에 굽는다).
-    const key = isVillaRoom(id) ? villaRoomKey(turn) : `interior-${id}`;
+    const key = isVillaRoom(id) ? villaRoomKey(turn) : interiorKey(id, turn);
     if (!this.textures.exists(key)) this.textures.addCanvas(key, paintInterior(id, turn, size));
     const floor = this.add.image(left, top, key).setOrigin(0, 0).setDepth(DEPTH_INTERIOR);
     this.mapImages.push(floor);
@@ -1844,6 +1936,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === 'rooftop' || id === 'stairs') this.showCityView(id, gridToWorld(x0, y0), floor);
     if (id === 'tower4') {
       // 4층 발코니 문(2026-11-27): 7층 빈방 발코니 문과 같은 자리 셈·깊이. 그림은 그 시간대 바깥이 유리에 비친 한 벌만 읽는다.
+      // 화면을 돌리면(2026-12-06 Q/E 1.5단계) 빌라 방 현관문과 같은 셈으로 붙인다: 회전 3은 왼쪽 뒤 벽에 뒤집어, 회전 1·2는 숨기고 앞 턱에 문틀 조각.
       const corner = gridToWorld(x0, y0);
       this.phaseArt.use(['balcony4-door-room']);
       const image = this.phaseArt.bind(
@@ -1855,6 +1948,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       );
       this.mapImages.push(image);
       this.walkDoors.push(new WalkDoor([image], this.world.portals.filter((p) => p.door)));
+      const place = () => this.placeBackDoor(image, TOWER4_DOOR, FLOORS.tower4.area);
+      if (turn) place();
+      this.viewRelayout.push(place);
     }
     if (id === 'annex') {
       // 발코니 문: 뒤쪽 오른쪽 벽에 붙인 그림(여닫힘 네 장). 벽지·벽걸이(0.52~0.54)보다 앞, 바닥 타일(0.58)보다 뒤에 그린다.
@@ -1881,17 +1977,60 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const rail = this.addMapArt('railing', paintRailing, x, y);
       // 바깥 계단 앞 난간도 계단 바닥과 같이 시간대 색을 곱한다(밤에 난간만 밝게 뜨지 않게, 제가 정한 것).
       if (id === 'stairs') this.floorTinted.push(rail);
+      // 7층 난간 줄은 월드 x로 놓였다. 화면을 90·270도 돌리면 보기 y로 놓이므로 좌우를 뒤집는다(기준점도 거울 자리, 2026-12-06).
+      if (TURN_FLOORS.has(id)) {
+        const art = this.paintedArt.get('railing')!;
+        this.anchorToCell(rail, x, y, () => {
+          const flip = viewTurn() % 2 === 1;
+          rail.setFlipX(flip).setOrigin((flip ? art.canvas.width - art.ax : art.ax) / art.canvas.width, art.ay / art.canvas.height);
+        });
+      }
     }
     this.showPartitions();
     if (id === 'tower1') {
       const sign = gridToWorld(CAFE_SIGN.x + 0.5, CAFE_SIGN.y);
       this.addSign("ITS'room", sign.x, sign.y - CAFE_SIGN.lift);
+      this.anchorWallTag(`sign-ITS'room`, CAFE_SIGN.x + 0.5, CAFE_SIGN.y, CAFE_SIGN.lift);
     }
     if (id === 'casino') {
       const sign = gridToWorld(CASINO_SIGN.x, CASINO_SIGN.y);
       this.addSign(MAPS.casino.name, sign.x, sign.y - CASINO_SIGN.lift);
+      this.anchorWallTag(`sign-${MAPS.casino.name}`, CASINO_SIGN.x, CASINO_SIGN.y, CASINO_SIGN.lift);
     }
     if (id === 'exchange') this.showTickers();
+  }
+
+  /**
+   * 돌릴 수 있는 층에서 칸 (x, y)에 선 그림(나무·화분·탁자·난간): 화면을 돌리면 칸 가운데 자리와 깊이를 다시 맞춘다. also는 그 뒤에 더 할 일.
+   * 돌린 화면에서 포탈·문·NPC를 덮는지 다시 보는 그림에도 넣는다(keepViewClear).
+   */
+  private anchorToCell(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void) {
+    const place = () => {
+      also?.();
+      const c = tileCenter(x, y);
+      image.setPosition(c.x, c.y).setDepth(depthOf(x, y));
+    };
+    if (viewTurn()) place();
+    this.viewRelayout.push(place);
+    this.viewCovers.push(image);
+  }
+
+  /**
+   * 뒤 오른쪽 벽(월드 y0 변)에 단 이름표(간판·시세판, 2026-12-06 Q/E 1.5단계): 벽 밑선 위 칸 자리 (gx, gy)에서 lift만큼 위다.
+   * 화면을 돌리면 자리를 다시 셈하고, 그 벽이 앞 변이 되면(회전 1·2) 벽 그림이 없으므로 이름표도 숨긴다.
+   */
+  private anchorWallTag(tag: string, gx: number, gy: number, lift: number) {
+    const sign = this.signs.find((s) => s.tag === tag);
+    if (!sign) return;
+    const place = () => {
+      const at = gridToWorld(gx, gy);
+      sign.x = at.x;
+      sign.y = at.y - lift;
+      const out = viewDir(0, -1);
+      this.tags.setHidden(tag, !(out.dx < 0 || out.dy < 0));
+    };
+    if (viewTurn()) place();
+    this.viewRelayout.push(place);
   }
 
   /**
@@ -1901,19 +2040,27 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private placeVillaDoor() {
     const image = this.villaDoorImage;
     if (!image || !isVillaRoom(this.mapId)) return;
-    const cells = VILLA_ROOM_DOOR.x.map((x): WallCell => ({ x, y: VILLA_ROOM[1] - 1, side: 'right' }));
+    this.placeBackDoor(image, VILLA_ROOM_DOOR, VILLA_ROOM);
+  }
+
+  /**
+   * 뒤 오른쪽 벽(월드 y0 변) 칸 door.x에 붙인 걸어 지나가는 문 그림(30px 폭, 벽 모서리에서 u px, 높이 top px)을 지금 화면 회전에 맞춘다.
+   * 빌라 방 현관문(1단계)과 4층 발코니 문(2026-12-06 1.5단계)이 같이 쓴다. 회전 0이면 예전 자리 그대로다.
+   */
+  private placeBackDoor(image: Phaser.GameObjects.Image, door: { x: readonly number[]; u: number; top: number }, area: Area) {
+    const cells = door.x.map((x): WallCell => ({ x, y: area[1] - 1, side: 'right' }));
     const side = viewSide(cells[0]);
     if (!side) {
       image.setVisible(false);
       return;
     }
     const size = this.world.map.size;
-    const view = interiorView(VILLA_ROOM, viewTurn(), size).view;
+    const view = interiorView(area, viewTurn(), size).view;
     const corner = projectView(view[0], view[1]);
-    // 문 그림 왼쪽(벽 모서리 쪽) 끝이 벽을 따라 잰 자리: 회전 0이면 VILLA_ROOM_DOOR.u(33)
+    // 문 그림 왼쪽(벽 모서리 쪽) 끝이 벽을 따라 잰 자리: 회전 0이면 door.u
     const along = Math.min(...cells.map(wallAlong)) - (side === 'right' ? view[0] : view[1]);
-    const u = along * 16 + VILLA_ROOM_DOOR.u - (VILLA_ROOM_DOOR.x[0] - VILLA_ROOM[0]) * 16;
-    const y = corner.y + Math.floor(u / 2) - VILLA_ROOM_DOOR.top;
+    const u = along * 16 + door.u - (door.x[0] - area[0]) * 16;
+    const y = corner.y + Math.floor(u / 2) - door.top;
     if (side === 'right') image.setVisible(true).setFlipX(false).setPosition(corner.x + u, y);
     else image.setVisible(true).setFlipX(true).setPosition(corner.x - u - WALK_DOOR_SIZE.w, y);
   }
@@ -1959,9 +2106,85 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.turnWanted = 0;
     if (!step || !canTurn(this.mapId) || this.traveling) return;
     this.turnAt = this.time.now;
-    const r = (viewTurn() + step + 4) % 4;
+    const r = ((this.turnPending ?? viewTurn()) + step + 4) % 4;
+    // 건물 안 층(2026-12-06 1.5단계): 그 방향 층 그림이 아직 없으면 맨 앞으로 굽게 하고, 다 구워지면 돈다(floorBaked). 기다리는 동안 또 누르면 그 다음 방향을 기다린다.
+    if (TURN_FLOORS.has(this.mapId)) {
+      if (r === viewTurn()) {
+        this.turnPending = null;
+        return;
+      }
+      if (!this.floorBaker.want(this.mapId as TowerId, r, this.world.map.size, true)) {
+        this.turnPending = r;
+        return;
+      }
+    }
+    this.turnPending = null;
     saveTurn(this.mapId, r);
     this.applyTurn(r);
+  }
+
+  /** 층 그림 하나를 다 구웠을 때(FloorBaker): 그 방향을 기다리던 회전이면 지금 돈다. */
+  private floorBaked(id: TowerId, r: number) {
+    if (id !== this.mapId || this.turnPending !== r || this.traveling) return;
+    this.turnPending = null;
+    saveTurn(id, r);
+    this.applyTurn(r);
+  }
+
+  /**
+   * 돌릴 수 있는 건물 안 층에 들어왔을 때(2026-12-06 1.5단계): 작은 층은 나머지 세 방향 그림을 쉬는 프레임에 나눠 굽는다(E 쪽, Q 쪽, 뒤 차례, 제가 정한 것).
+   * 7·8층은 누를 때만 굽는다. 돌린 채 들어왔으면 포탈·문·NPC를 덮는 소품을 반투명하게 둔다.
+   */
+  private enterTurnFloor(id: TowerId) {
+    const r = viewTurn();
+    if (!BIG_FLOORS.has(id)) for (const k of [1, 3, 2]) this.floorBaker.want(id, (r + k) % 4, this.world.map.size);
+    if (r) this.keepViewClear();
+    // 돌릴 때 덮는지 볼 그림(포탈 장마다, NPC, 문)의 알파를 쉬는 프레임에 읽어 둔다(처음 돌릴 때 한 번에 읽으면 20ms 넘게 멈춤, 제가 정한 것).
+    const portals = this.portalSprites.map(({ portal }) => portal);
+    const guarded = [...this.npcs.all.map(({ image }) => image), ...this.walkDoors.flatMap((door) => door.images)];
+    this.floorBaker.addTask(
+      function* (this: GameScene) {
+        for (const image of guarded) {
+          alphaMask(image.frame);
+          yield;
+        }
+        for (const portal of portals) {
+          for (let f = 0; f < PORTAL_FRAMES; f++) {
+            if (this.mapId !== id) return;
+            alphaMask(this.textures.getFrame(this.portalTexture(portal, f)));
+            yield;
+          }
+        }
+      }.call(this),
+    );
+  }
+
+  /**
+   * 돌린 화면에서 포탈·문·NPC 머리를 덮는 맵 그림(소품 띠, 나무, 사이 벽, 난간)은 그 방향 동안 늘 반투명하게 두고, 덮지 않게 되면 되돌린다(계획서 4.2의 1).
+   * 회전 0에서는 맵 그림을 예전처럼 그대로 둔다. 놓인 블록은 놓을 때와 같은 규칙(spawnBlock)을 지금 자리로 다시 본다. 돌릴 때와 돌린 채 들어올 때 한 번씩만 본다.
+   */
+  private keepViewClear() {
+    const r = viewTurn();
+    const heads = new Set(this.npcs.all.map(({ image }) => image));
+    for (const image of this.viewCovers) this.covers.keep(image, r !== 0 && this.keepClear.coversView(image, heads, NPC_HEAD_ROWS));
+    for (const [key, image] of this.blockImages) {
+      const [x, y, z] = key.split(',').map(Number);
+      const placed = this.world.blockAtLevel(x, y, z);
+      if (!placed) continue;
+      const rule = this.blockKeepRule(placed, x, y);
+      if (rule === 'skip') continue;
+      const cover = this.keepClear.covers(image);
+      if (cover === this.keptBlocks.has(image)) continue;
+      if (cover) {
+        this.keptBlocks.add(image);
+        if (rule === 'cover') this.covers.remove(image);
+        image.setAlpha(KEEP_CLEAR_ALPHA);
+      } else {
+        this.keptBlocks.delete(image);
+        image.setAlpha(1);
+        if (rule === 'cover') this.covers.add([image]);
+      }
+    }
   }
 
   /**
@@ -1974,18 +2197,29 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     setView(r, size);
     let bakeMs = 0;
     const id = this.mapId;
-    if (this.interiorFloor && isVillaRoom(id)) {
-      const key = villaRoomKey(r);
+    if (this.interiorFloor && (isVillaRoom(id) || TURN_FLOORS.has(id))) {
+      const key = isVillaRoom(id) ? villaRoomKey(r) : interiorKey(id, r);
       if (!this.textures.exists(key)) {
-        this.textures.addCanvas(key, paintInterior(id, r, size));
+        this.textures.addCanvas(key, paintInterior(id as TowerId, r, size));
         bakeMs = performance.now() - t0;
       }
-      const view = interiorView(VILLA_ROOM, r, size).view;
-      const { left, top } = interiorOrigin(id, projectView(view[0], view[1]), r, size);
+      const view = interiorView(FLOORS[id as TowerId].area, r, size).view;
+      const { left, top } = interiorOrigin(id as TowerId, projectView(view[0], view[1]), r, size);
+      const before = this.interiorFloor.texture.key;
       this.interiorFloor.setTexture(key).setPosition(left, top);
+      // 7·8층은 지금 방향과 바로 앞 방향 그림 두 장만 둔다(계획서 5.3, 제가 정한 것).
+      if (BIG_FLOORS.has(id)) {
+        for (let k = 0; k < 4; k++) {
+          const other = interiorKey(id, k);
+          if (other !== key && other !== before && !this.floorBaker.pending(id as TowerId, k)) removeFloorTexture(this.textures, other);
+        }
+      }
     }
     this.placeVillaDoor();
     this.xmasDecor.relayout();
+    // 건물 안 층의 소품·나무·사이 벽·난간·문·간판·포탈·NPC(2026-12-06 1.5단계)
+    for (const relayout of this.viewRelayout) relayout();
+    this.npcs.relayout();
     // 놓인 것: 그림·자리·깊이, 빛 자리
     for (const [key, image] of this.blockImages) {
       const [x, y, z] = key.split(',').map(Number);
@@ -2005,6 +2239,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const avatar = this.others.get(who);
       if (avatar) this.applyPose(avatar, pose);
     }
+    if (TURN_FLOORS.has(id)) this.keepViewClear();
     this.drawRange();
     this.drawRouteMarker();
     this.updateHover();
@@ -2234,11 +2469,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private showTickers() {
     const sign = gridToWorld(EXCHANGE_HALL_SIGN.x, EXCHANGE_HALL_SIGN.y);
     this.addSign(MAPS.exchange.name, sign.x, sign.y - EXCHANGE_HALL_SIGN.lift);
+    this.anchorWallTag(`sign-${MAPS.exchange.name}`, EXCHANGE_HALL_SIGN.x, EXCHANGE_HALL_SIGN.y, EXCHANGE_HALL_SIGN.lift);
     for (const { stock, x } of EXCHANGE_TICKERS) {
       const tag = `ticker-${stock}`;
       this.tags.add(tag, '', 'ticker');
       const at = gridToWorld(x + 0.5, EXCHANGE_HALL[1]);
       this.signs.push({ tag, x: at.x, y: at.y - TICKER_LIFT });
+      this.anchorWallTag(tag, x + 0.5, EXCHANGE_HALL[1], TICKER_LIFT);
     }
     this.paintTickers();
     void this.market.refresh();
@@ -2264,7 +2501,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
   }
 
-  /** 층 안의 벽. 칸마다 상자 하나를 세우고, 내 캐릭터를 가리면 반투명해지게 한다. */
+  /**
+   * 층 안의 벽. 칸마다 상자 하나를 세우고, 내 캐릭터를 가리면 반투명해지게 한다.
+   * 화면을 돌릴 수 있는 층(2026-12-06 Q/E 1.5단계)은 이음 모양을 보기 방향으로 다시 골라(뒤쪽 벽은 화면 뒤 두 변) 같은 그림 물체에 바꿔 끼운다. 회전 0이면 예전과 같다.
+   */
   private showPartitions() {
     const { partitions, bounds } = this.world.map;
     const kinds = new Map(partitions.map(({ x, y, kind }) => [`${x},${y}`, kind]));
@@ -2272,41 +2512,86 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const kind = kinds.get(`${x},${y}`);
       return kind !== undefined && THIN_PARTITIONS[kind] !== undefined;
     };
-    /** 콘크리트 덩어리나 뒤쪽 벽(바닥 뒤 바깥) */
-    const solidAt = (x: number, y: number) => (kinds.has(`${x},${y}`) && !thinAt(x, y)) || x < bounds[0] || y < bounds[1];
     const dirs = [
       [1, 0, NEIGHBOR.px],
       [-1, 0, NEIGHBOR.nx],
       [0, 1, NEIGHBOR.py],
       [0, -1, NEIGHBOR.ny],
     ] as const;
-    for (const { x, y, kind } of partitions) {
+    /** 칸 하나의 그림 이름과 세로 기준점. back은 지금 보기에서 바닥 뒤쪽 바깥(뒤쪽 벽)인지 본다. */
+    const look = (x: number, y: number, kind: PartitionKind, back: (x: number, y: number) => boolean, r: number) => {
       const thin = THIN_PARTITIONS[kind];
-      let key: string;
-      let originY: number;
       if (thin) {
         // 이웃한 얇은 벽과 잇는다. 콘크리트나 뒤쪽 벽은 벽이 그쪽으로 이어질 때만 붙인다.
         // 나란히 지나가는 벽까지 붙이면 칸마다 짧은 팔이 튀어나와 톱니처럼 보인다.
+        /** 콘크리트 덩어리나 뒤쪽 벽(바닥 뒤 바깥) */
+        const solidAt = (sx: number, sy: number) => (kinds.has(`${sx},${sy}`) && !thinAt(sx, sy)) || back(sx, sy);
         let mask = 0;
         for (const [dx, dy, bit] of dirs) if (thinAt(x + dx, y + dy)) mask |= bit;
         const line = mask;
         for (const [dx, dy, bit] of dirs) {
           if (solidAt(x + dx, y + dy) && (line === 0 || thinAt(x - dx, y - dy))) mask |= bit;
         }
-        key = `partition-${kind}-${mask}`;
-        if (!this.textures.exists(key)) this.textures.addCanvas(key, paintThinWall(thin, mask));
-        originY = thinWallOriginY(thin);
-      } else {
-        const { texture, height } = SOLID_PARTITIONS[kind]!;
-        key = `partition-${kind}`;
-        if (!this.textures.exists(key)) this.textures.addCanvas(key, paintCube(texture, texture, height, false));
-        originY = cubeOriginY(height);
+        // 이음 팔은 화면 방향으로 그린다(월드 방향 비트를 보기 방향으로 돌림, 회전 0이면 그대로).
+        mask = viewMask(mask, r);
+        const key = `partition-${kind}-${mask}`;
+        const made = !this.textures.exists(key);
+        if (made) this.textures.addCanvas(key, paintThinWall(thin, mask));
+        return { key, originY: thinWallOriginY(thin), made };
       }
+      const { texture, height } = SOLID_PARTITIONS[kind]!;
+      const key = `partition-${kind}`;
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, paintCube(texture, texture, height, false));
+      return { key, originY: cubeOriginY(height), made: false };
+    };
+    /** 회전 r의 보기에서 바닥 뒤쪽 바깥인 칸(회전 0이면 x < x0 또는 y < y0) */
+    const size = this.world.map.size;
+    const backOf = (r: number) => {
+      const [vx0, vy0] = interiorView(bounds, r, size).view;
+      return (x: number, y: number) => {
+        const c = turnPoint(x, y, r, size - 1);
+        return c.x < vx0 || c.y < vy0;
+      };
+    };
+    const back = backOf(viewTurn());
+    const placed = partitions.map(({ x, y, kind }) => {
+      const { key, originY } = look(x, y, kind, back, viewTurn());
       const c = tileCenter(x, y);
       const image = this.add.image(c.x, c.y, key).setOrigin(CUBE_ORIGIN_X, originY).setDepth(depthOf(x, y));
       this.mapImages.push(image);
       this.covers.add([image]);
-    }
+      return { x, y, kind, image };
+    });
+    if (!TURN_FLOORS.has(this.mapId)) return;
+    this.viewCovers.push(...placed.map(({ image }) => image));
+    // 다른 세 방향의 이음 모양 그림을 쉬는 프레임에 하나씩 미리 만든다(처음 돌릴 때 7·8층이 30~70ms 멈췄음, 2026-12-06).
+    const start = viewTurn();
+    const textures = this.textures;
+    this.floorBaker.addTask(
+      (function* () {
+        for (const k of [1, 3, 2]) {
+          const r = (start + k) % 4;
+          const turned = backOf(r);
+          for (const { x, y, kind } of partitions) {
+            if (!THIN_PARTITIONS[kind]) continue;
+            const { key, made } = look(x, y, kind, turned, r);
+            if (!made) continue;
+            // 돌린 뒤 포탈·문을 덮는지 볼 때 쓸 알파도 같이 읽어 둔다(처음 돌릴 때 7층이 26ms 멈췄음).
+            alphaMask(textures.getFrame(key));
+            yield;
+          }
+        }
+      })(),
+    );
+    this.viewRelayout.push(() => {
+      const turned = backOf(viewTurn());
+      for (const { x, y, kind, image } of placed) {
+        const { key } = look(x, y, kind, turned, viewTurn());
+        const c = tileCenter(x, y);
+        if (image.texture.key !== key) image.setTexture(key);
+        image.setPosition(c.x, c.y).setDepth(depthOf(x, y));
+      }
+    });
   }
 
 
@@ -2356,6 +2641,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.glows.clear();
     this.torchLight.hide();
     this.keepClear.clear();
+    // 건물 안 층 회전(2026-12-06 1.5단계): 굽던 것을 버리고, 이 층의 돌린 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀). 회전 0 그림은 예전처럼 둔다.
+    this.floorBaker.drop();
+    this.turnPending = null;
+    this.viewRelayout = [];
+    this.viewCovers = [];
+    this.keptBlocks.clear();
+    if (TURN_FLOORS.has(this.mapId)) {
+      for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, interiorKey(this.mapId, k));
+    }
     for (const { image, tag } of this.portalSprites) {
       image.destroy();
       this.tags.remove(tag);
@@ -2392,6 +2686,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 맵 바깥 풍경 그림 띠를 한 프레임에 하나씩 올리고, 배경 위 바닥을 조금씩 굽는다(올릴 것이 없으면 바로 돌아옴).
     this.workBackdrop.step();
     this.stepFloorJob();
+    this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
     this.snow.update(time);
     this.advancePlayer(delta);
     this.trackPetActivity(delta);
@@ -4853,19 +5148,31 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.doorsDirty = true;
     }
     if (art.kind === 'window') this.windows.add(`${x},${y},${z}`);
-    // 단·계단이 놓이면 그 칸에 선 사람 높이가 바뀐다(다음 프레임에 캐릭터가 읽음). 커튼은 가림 검사에서 뺀다(창문이 맡음).
-    if (art.kind === 'curtain') return;
-    // 벽지·벽걸이(늘 바닥 것보다 뒤), 바닥 타일, 깔개, 손바닥만 한 소품은 캐릭터를 가리지 않으므로 가림 검사와 포탈 지키기에서 뺀다.
-    if (art.kind === 'hang' || art.kind === 'ftile' || isRug(id) || (art.kind === 'paper' && wallCellAt(this.mapId, x, y))) return;
-    if (art.kind === 'room' && art.slot === 'top' && art.frame[3] < 24) return;
+    const rule = this.blockKeepRule(id, x, y);
+    if (rule === 'skip') return;
     // 포탈이나 안내판을 덮으면 늘 반투명하게 그린다(2026-11-16 사용자 "가려지면 안 된다").
     if (this.keepClear.covers(image)) {
       image.setAlpha(KEEP_CLEAR_ALPHA);
+      this.keptBlocks.add(image);
       return;
     }
+    if (rule === 'cover') this.covers.add([image]);
+  }
+
+  /**
+   * 놓인 블록이 포탈 지키기(keepClear)와 가림 검사(CoverFader) 대상인지: 'skip'은 둘 다 아님, 'guard'는 포탈 지키기만, 'cover'는 둘 다.
+   * 놓을 때(spawnBlock)와 화면을 돌린 뒤(keepViewClear) 같은 규칙을 쓴다.
+   */
+  private blockKeepRule(id: BlockId, x: number, y: number): 'skip' | 'guard' | 'cover' {
+    const art = blockArt(id);
+    // 단·계단이 놓이면 그 칸에 선 사람 높이가 바뀐다(다음 프레임에 캐릭터가 읽음). 커튼은 가림 검사에서 뺀다(창문이 맡음).
+    if (art.kind === 'curtain') return 'skip';
+    // 벽지·벽걸이(늘 바닥 것보다 뒤), 바닥 타일, 깔개, 손바닥만 한 소품은 캐릭터를 가리지 않으므로 가림 검사와 포탈 지키기에서 뺀다.
+    if (art.kind === 'hang' || art.kind === 'ftile' || isRug(id) || (art.kind === 'paper' && wallCellAt(this.mapId, x, y))) return 'skip';
+    if (art.kind === 'room' && art.slot === 'top' && art.frame[3] < 24) return 'skip';
     // 나무, 가구, 놓는 벽, 높이 쌓은 상자는 뒤에 선 캐릭터를 가리므로 반투명하게 할 대상에 넣는다.
-    if (art.kind === 'outdoor' && !BLOCKS[id].solid) return;
-    if (art.kind !== 'tile') this.covers.add([image]);
+    if (art.kind === 'outdoor' && !BLOCKS[id].solid) return 'guard';
+    return art.kind !== 'tile' ? 'cover' : 'guard';
   }
 
   /**

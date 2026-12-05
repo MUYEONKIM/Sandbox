@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { sprite } from '../art/sprites';
-import { depthOf, tileCenter } from '../iso';
+import { depthOf, tileCenter, viewCell, viewDir } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import type { GameId } from './casino';
 import type { MapId } from './maps';
@@ -94,6 +94,15 @@ export function npcsOf(id: MapId): readonly NpcSpec[] {
 /** tile이 이 NPC의 이야기 범위 안인지 */
 export function inTalkRange(npc: Tile, tile: Tile) {
   return Math.max(Math.abs(npc.x - tile.x), Math.abs(npc.y - tile.y)) <= NPC_TALK_RANGE;
+}
+
+/**
+ * 처음 보던 쪽의 좌우: 그림은 화면 왼쪽 아래(월드 +y, 회전 0)를 본다. 보는 월드 방향을 지금 보기로 돌려 화면 오른쪽이면 뒤집는다.
+ * 뒤를 보게 되는 회전에서도 앞모습 그림을 쓴다(뒷모습 그림이 오기 전까지, 1단계 가구와 같은 규칙). 회전 0이면 예전과 같다(+x면 뒤집음).
+ */
+function restFlip(spec: NpcSpec) {
+  const face = spec.face === '+x' ? viewDir(1, 0) : viewDir(0, 1);
+  return face.dx - face.dy > 0;
 }
 
 export interface Npc {
@@ -241,7 +250,7 @@ export class NpcCrew {
     this.idle = Math.floor(now / IDLE_FRAME_MS) % 2;
     for (const spec of specs) {
       const c = tileCenter(spec.x, spec.y);
-      const flip = spec.face === '+x';
+      const flip = restFlip(spec);
       const image = this.scene.add
         .image(c.x, c.y, NPC_TEXTURE, spec.row * PER_ROW + this.idle)
         .setOrigin(0.5, NPC_FOOT_Y / NPC_H)
@@ -261,6 +270,16 @@ export class NpcCrew {
     }
     this.list = [];
     this.greeted.clear();
+    this.seen = { x: Number.NaN, y: Number.NaN };
+  }
+
+  /** 화면을 돌린 뒤(Q/E, 2026-12-06 1.5단계): 자리·깊이·좌우를 지금 보기로 다시 맞춘다. 나를 돌아보던 NPC는 다음 watch에서 다시 돌아본다. */
+  relayout() {
+    for (const npc of this.list) {
+      const c = tileCenter(npc.spec.x, npc.spec.y);
+      npc.flip = restFlip(npc.spec);
+      npc.image.setPosition(c.x, c.y).setDepth(depthOf(npc.spec.x, npc.spec.y) + 1).setFlipX(npc.flip);
+    }
     this.seen = { x: Number.NaN, y: Number.NaN };
   }
 
@@ -395,9 +414,12 @@ export class NpcCrew {
 
   /** 좌우만 돈다. toward가 없으면 처음 보던 쪽이고, 화면에서 바로 위·아래면 지금 쪽을 둔다. */
   private turn(npc: Npc, toward: Tile | null) {
-    let flip = npc.spec.face === '+x';
+    let flip = restFlip(npc.spec);
     if (toward) {
-      const screenX = toward.x - npc.spec.x - (toward.y - npc.spec.y);
+      // 화면 좌우는 보기 칸으로 잰다(돌린 화면에서도 화면 오른쪽이면 뒤집음). 회전 0이면 예전 셈과 같다.
+      const a = viewCell(npc.spec.x, npc.spec.y);
+      const b = viewCell(toward.x, toward.y);
+      const screenX = b.x - a.x - (b.y - a.y);
       flip = screenX === 0 ? npc.flip : screenX > 0;
     }
     if (flip === npc.flip) return;

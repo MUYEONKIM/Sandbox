@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { alphaMask, opaqueAt } from './alphaMask';
+import { KEEP_CLEAR_ALPHA } from './keepClear';
 
 /** 가리는 동안의 불투명도 */
 const FADED_ALPHA = 0.5;
@@ -20,6 +21,8 @@ interface Cover {
 export class CoverFader {
   private covers: Cover[] = [];
   private readonly faded = new Set<Cover>();
+  /** 포탈·문·NPC를 덮어 늘 반투명하게 둔 그림(돌린 화면의 맵 소품, keep). 흐리기·밝히기 애니메이션에서 뺀다. */
+  private readonly kept = new Set<Phaser.GameObjects.Image>();
   private nextCheckAt = 0;
 
   constructor(private readonly scene: Phaser.Scene) {}
@@ -30,8 +33,26 @@ export class CoverFader {
     this.covers.push({ images });
   }
 
+  /**
+   * 그림 하나를 늘 반투명하게 둘지(on) 되돌릴지(2026-12-06 Q/E 1.5단계, 돌린 화면에서 포탈·문·NPC 머리를 덮는 소품 띠).
+   * 같은 덮개의 다른 그림은 그대로 흐려지고 밝아진다. 되돌리면 그 덮개의 지금 상태 투명도로 돌아간다.
+   */
+  keep(image: Phaser.GameObjects.Image, on: boolean) {
+    if (on === this.kept.has(image)) return;
+    this.scene.tweens.killTweensOf(image);
+    if (on) {
+      this.kept.add(image);
+      image.setAlpha(KEEP_CLEAR_ALPHA);
+      return;
+    }
+    this.kept.delete(image);
+    const faded = [...this.faded].some((cover) => cover.images.includes(image));
+    image.setAlpha(faded ? FADED_ALPHA : 1);
+  }
+
   /** 회수한 블록처럼 지운 그림을 뺀다. */
   remove(image: Phaser.GameObjects.Image) {
+    this.kept.delete(image);
     this.scene.tweens.killTweensOf(image);
     this.covers = this.covers.filter((cover) => !cover.images.includes(image));
     for (const cover of this.faded) if (cover.images.includes(image)) this.faded.delete(cover);
@@ -42,6 +63,7 @@ export class CoverFader {
     for (const { images } of this.covers) this.scene.tweens.killTweensOf(images);
     this.covers = [];
     this.faded.clear();
+    this.kept.clear();
   }
 
   update(time: number, avatar: Phaser.GameObjects.Image) {
@@ -53,8 +75,9 @@ export class CoverFader {
       if (hides === this.faded.has(cover)) continue;
       if (hides) this.faded.add(cover);
       else this.faded.delete(cover);
-      this.scene.tweens.killTweensOf(cover.images);
-      this.scene.tweens.add({ targets: cover.images, alpha: hides ? FADED_ALPHA : 1, duration: FADE_MS });
+      const targets = this.kept.size ? cover.images.filter((image) => !this.kept.has(image)) : cover.images;
+      this.scene.tweens.killTweensOf(targets);
+      this.scene.tweens.add({ targets, alpha: hides ? FADED_ALPHA : 1, duration: FADE_MS });
     }
   }
 
@@ -67,8 +90,10 @@ export class CoverFader {
       if (!image.displayList || image.depth <= avatar.depth) return false;
       const left = image.x - image.displayOriginX;
       const top = image.y - image.displayOriginY;
-      const px = Math.floor(avatar.x - left);
-      if (px < 0 || px >= image.width) return false;
+      const at = Math.floor(avatar.x - left);
+      if (at < 0 || at >= image.width) return false;
+      // 좌우를 뒤집어 그린 그림(돌린 화면의 소품, 2026-12-06)은 제자리에서 뒤집히므로 알파를 거울 자리에서 읽는다.
+      const px = image.flipX ? image.width - 1 - at : at;
       return BODY_HEIGHTS.some((height) => {
         const py = Math.floor(avatar.y - height - top);
         if (py < 0 || py >= image.height) return false;

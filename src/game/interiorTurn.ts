@@ -1,0 +1,267 @@
+import type Phaser from 'phaser';
+import { paintInteriorJob } from '../art/interior';
+import { groundPoint, hasSprite, sprite, type SpriteName } from '../art/sprites';
+import { TILE_W } from '../config';
+import { projectView, viewDir, viewRect } from '../iso';
+import { bitmapFlipWorks } from './adventureBackdrop';
+import type { MapId } from './maps';
+import type { TowerId } from './tower';
+
+/**
+ * Q/E 화면 회전 1.5단계(2026-12-06, 공유 노트 plan-rotate-1205.md): 건물 안 층 가운데 돌릴 수 있는 곳.
+ * 엘리베이터 안, 바깥 계단, 숨은 방, 발코니, 옥상, 캠프파이어, 빌라 로비·복도·옥상은 돌리지 않는다(PM 결정).
+ */
+export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'casino', 'exchange']);
+
+/**
+ * 큰 층(7·8층, 바닥 그림 2272 × 1250px 안팎, 한 장 약 11MB): 들어와서 미리 굽지 않고 Q/E를 누를 때 굽는다.
+ * 지금 방향과 바로 앞 방향 두 장만 둔다(계획서 5.2·5.3, 제가 정한 것). 작은 층은 들어오면 나머지 세 방향을 쉬는 프레임에 굽는다.
+ */
+export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8']);
+
+/** 층 그림 텍스처 이름. 회전 0은 예전 이름 그대로다. */
+export const interiorKey = (id: MapId, r: number) => (r ? `interior-${id}-r${r}` : `interior-${id}`);
+
+interface BakeJob {
+  id: TowerId;
+  r: number;
+  steps: Generator<void, HTMLCanvasElement, void>;
+  /** 다 구운 캔버스. ImageBitmap으로 바꾸는 중이면 upload가 채워질 때까지 기다린다. */
+  canvas?: HTMLCanvasElement;
+  upload?: ImageBitmap | HTMLCanvasElement | null;
+  started: number;
+  paintMs: number;
+  frames: number;
+  maxStepMs: number;
+}
+
+export interface BakeStat {
+  id: TowerId;
+  r: number;
+  /** 시작부터 올리기까지 걸린 시간(ms) */
+  wallMs: number;
+  /** 그리기만 더한 시간(ms) */
+  paintMs: number;
+  /** 한 프레임에 가장 오래 그린 시간(ms) */
+  maxStepMs: number;
+  frames: number;
+  /** GPU로 올린 시간(ms) */
+  uploadMs: number;
+}
+
+/**
+ * 층 그림을 여러 프레임에 나눠 굽는다(interior.ts paintInteriorJob). update가 프레임마다 step(예산 ms)을 부른다.
+ * 줄 맨 앞 것부터 굽고, 다 구우면 텍스처로 올린 뒤 ready를 부른다. 맵을 떠나면 drop으로 비운다.
+ */
+export class FloorBaker {
+  private queue: BakeJob[] = [];
+  /** 층 그림보다 먼저 하는 작은 일(사이 벽 다른 방향 그림 만들기 등). 한 번 멈출 때마다 작은 그림 하나 정도다. */
+  private tasks: Generator<void, void, void>[] = [];
+  readonly stats: BakeStat[] = [];
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly ready: (id: TowerId, r: number) => void,
+  ) {}
+
+  private get textures() {
+    return this.scene.textures;
+  }
+
+  /** 이 방향 그림이 있으면 true. 없으면 굽기 줄에 넣고(urgent면 맨 앞) false. */
+  want(id: TowerId, r: number, n: number, urgent = false) {
+    if (this.textures.exists(interiorKey(id, r))) return true;
+    const at = this.queue.findIndex((job) => job.id === id && job.r === r);
+    if (at >= 0) {
+      if (urgent && at > 0) this.queue.unshift(...this.queue.splice(at, 1));
+      return false;
+    }
+    const job: BakeJob = { id, r, steps: paintInteriorJob(id, r, n), started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
+    if (urgent) this.queue.unshift(job);
+    else this.queue.push(job);
+    return false;
+  }
+
+  /** 굽는 중이거나 기다리는 것 */
+  pending(id: TowerId, r: number) {
+    return this.queue.some((job) => job.id === id && job.r === r);
+  }
+
+  /** 작은 일을 줄에 넣는다(맵을 떠나면 drop이 버림). */
+  addTask(task: Generator<void, void, void>) {
+    this.tasks.push(task);
+  }
+
+  /** 맵을 떠날 때: 굽던 것을 모두 버린다. */
+  drop() {
+    for (const job of this.queue) if (job.upload instanceof ImageBitmap) job.upload.close();
+    this.queue = [];
+    this.tasks = [];
+  }
+
+  /** 이번 프레임에 budget ms까지 굽는다. 할 일이 없으면 바로 돌아온다. */
+  step(budget: number) {
+    const t0 = performance.now();
+    while (this.tasks.length && performance.now() - t0 < budget / 2) {
+      if (this.tasks[0].next().done) this.tasks.shift();
+    }
+    const job = this.queue[0];
+    if (!job) return;
+    if (!job.canvas) {
+      job.frames++;
+      for (;;) {
+        const s0 = performance.now();
+        const next = job.steps.next();
+        const spent = performance.now() - s0;
+        job.paintMs += spent;
+        job.maxStepMs = Math.max(job.maxStepMs, spent);
+        if (next.done) {
+          job.canvas = next.value;
+          break;
+        }
+        // 다음 한 단계도 방금 것만큼 걸린다고 보고, 예산을 넘길 것 같으면 다음 프레임으로 미룬다(한 프레임 ≈ 예산 안).
+        if (performance.now() - t0 + spent >= budget) return;
+      }
+      // 위아래를 뒤집은 ImageBitmap으로 바꿔(메인 스레드 밖) 다음 프레임에 올린다(adventureBackdrop.ts decodeBackdrop과 같은 규칙).
+      // 캔버스를 그대로 올리면(textures.addCanvas) 그 자리에서 멈춘다: 2026-12-06 잰 값 상점 10ms, 4층 23ms, 7층 60~77ms.
+      // ImageBitmap은 만들기 0.3ms, 올리기(처음 그리는 프레임) 약 1ms였다. 뒤집기가 안 되는 브라우저는 캔버스 그대로.
+      const canvas = job.canvas;
+      bitmapFlipWorks()
+        .then((ok): Promise<ImageBitmap | HTMLCanvasElement> | HTMLCanvasElement => (ok ? createImageBitmap(canvas, { imageOrientation: 'flipY' }) : canvas))
+        .catch((): HTMLCanvasElement => canvas)
+        .then((image) => {
+          if (this.queue.includes(job)) job.upload = image;
+          else if (image instanceof ImageBitmap) image.close();
+        });
+      job.upload = null;
+      return;
+    }
+    if (job.upload) this.finish(job, job.upload);
+  }
+
+  private finish(job: BakeJob, image: HTMLCanvasElement | ImageBitmap) {
+    this.queue.shift();
+    const key = interiorKey(job.id, job.r);
+    const t0 = performance.now();
+    if (!this.textures.exists(key)) {
+      if (image instanceof HTMLCanvasElement) this.textures.addCanvas(key, image);
+      else this.textures.addImage(key, image as unknown as HTMLImageElement);
+    } else if (image instanceof ImageBitmap) image.close();
+    const stat: BakeStat = {
+      id: job.id,
+      r: job.r,
+      wallMs: performance.now() - job.started,
+      paintMs: job.paintMs,
+      maxStepMs: job.maxStepMs,
+      frames: job.frames,
+      uploadMs: performance.now() - t0,
+    };
+    this.stats.push(stat);
+    if (this.stats.length > 40) this.stats.shift();
+    if (import.meta.env.DEV) {
+      console.info(
+        `[turn] bake ${job.id} r=${job.r} paint ${stat.paintMs.toFixed(1)}ms (max step ${stat.maxStepMs.toFixed(1)}ms, ${stat.frames} frames) upload ${stat.uploadMs.toFixed(1)}ms`,
+      );
+    }
+    this.ready(job.id, job.r);
+  }
+}
+
+/** 층 그림 텍스처를 지운다. ImageBitmap으로 올린 것은 닫는다. */
+export function removeFloorTexture(textures: Phaser.Textures.TextureManager, key: string) {
+  if (!textures.exists(key)) return;
+  const source = textures.get(key).getSourceImage();
+  textures.remove(key);
+  if (source instanceof ImageBitmap) source.close();
+}
+
+/** 소품 하나가 세워진 칸 사각형(건물과 같음) */
+export interface PropSpot {
+  sprite: SpriteName;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+}
+
+/** 소품 세로 띠 하나: 텍스처 name의 프레임 frame을 (x, y)에 왼쪽 위를 맞춰 depth로 그린다. flip이면 좌우를 뒤집는다. */
+export interface StripSpec {
+  name: SpriteName;
+  frame: string;
+  /** 프레임이 아직 없으면 텍스처에 더할 자리: 원본 그림의 [sx, sx + width) 열 */
+  sx: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  depth: number;
+  flip: boolean;
+}
+
+/**
+ * 지금 보기에서 소품 그림 고르기(계획서 1.6, 1단계 가구와 같은 규칙):
+ * - 앞을 보는 소품은 이름에 -x가 붙으면 월드 +x, 아니면 +y를 본다. 그 방향을 보기로 돌려 보기 x축(±x)이면 -x 그림, y축이면 기본 그림을 쓴다.
+ * - 뒤를 보게 되면(보기 −x·−y) 뒷모습 그림이 오기 전까지 같은 축의 앞모습을 쓴다.
+ * - 그 축 그림이 없으면 다른 축 그림을 좌우로 뒤집는다(뒤집으면 두 축이 바뀐다).
+ * - 앞뒤가 없는 소품(-x 짝이 없고 정사각형인 것, 황소만 뺌)은 늘 기본 그림이다.
+ */
+export function propArt(name: SpriteName, w: number, d: number, loaded: (name: string) => boolean = hasSprite): { name: SpriteName; flip: boolean } {
+  const xArt = name.endsWith('-x');
+  const base = (xArt ? name.slice(0, -2) : name) as SpriteName;
+  const pair = `${base}-x` as SpriteName;
+  const hasBase = loaded(base);
+  const hasPair = loaded(pair);
+  if (!hasPair && w === d && name !== 'bull') return { name, flip: false };
+  const facing = xArt ? viewDir(1, 0) : viewDir(0, 1);
+  const wantX = facing.dx !== 0;
+  if (wantX) return hasPair ? { name: pair, flip: false } : { name: base, flip: true };
+  return hasBase ? { name: base, flip: false } : { name: pair, flip: true };
+}
+
+/**
+ * 소품(건물과 같이 여러 칸) 그림을 화면 세로 띠(16px)로 잘라 띠마다 가장 앞 칸의 깊이를 준다(GameScene.showBuilding과 같은 셈을 보기 좌표로).
+ * 회전 0이고 뒤집지 않으면 showBuilding과 같은 프레임('strip-sx')·자리·깊이다. 뒤집은 띠는 원본의 거울 열을 'flip-sx-폭' 프레임으로 잘라 setFlipX로 그린다.
+ */
+export function propStrips({ x, y, w, d }: PropSpot, art: { name: SpriteName; flip: boolean }): StripSpec[] {
+  const image = sprite(art.name);
+  const width = image.width;
+  const stripW = TILE_W / 2;
+  const view = viewRect(x, y, w, d);
+  const a = view.a;
+  const b = view.b;
+  const span = (a + b) * stripW;
+  // 그림 안에서 바닥 왼쪽 끝 위치(보이는 그림 기준). 뒤집으면 원본 바닥 자리의 거울이다.
+  const sourceLeft = Math.floor((width - (w + d) * stripW) / 2);
+  const baseLeft = art.flip ? width - sourceLeft - span : sourceLeft;
+  const left = projectView(view.x0, view.y0 + b).x - baseLeft;
+  const top = projectView(view.x0 + a, view.y0 + b).y - groundPoint(art.name).y;
+  const frontmost = (column: number) => {
+    const c = Math.max(-b, Math.min(a - 1, column));
+    let best = 0;
+    for (let j = 0; j < b; j++) {
+      for (let i = 0; i < a; i++) if (i - j === c || i - j === c + 1) best = Math.max(best, i + j);
+    }
+    return best;
+  };
+  const strips: StripSpec[] = [];
+  for (let edge = (baseLeft % stripW) - stripW; edge < width; edge += stripW) {
+    const sx = Math.max(edge, 0);
+    const piece = Math.min(edge + stripW, width) - sx;
+    if (piece <= 0) continue;
+    const column = Math.round((edge - baseLeft) / stripW) - b;
+    const depth = 100 + (view.x0 + view.y0 + frontmost(column)) * 10;
+    const from = art.flip ? width - sx - piece : sx;
+    strips.push({
+      name: art.name,
+      frame: art.flip ? `flip-${from}-${piece}` : `strip-${sx}`,
+      sx: from,
+      width: piece,
+      height: image.height,
+      x: left + sx,
+      y: top,
+      depth,
+      flip: art.flip,
+    });
+  }
+  return strips;
+}

@@ -129,6 +129,14 @@ const NAMES = [
   'coop-sacks',
   'coop-crates',
   'coop-scale-x',
+  // 화면을 돌리면 보이는 다른 쪽 짝(2026-12-06 Q/E 1.5단계, 그림은 디자인 세션이 그려 둔 것)
+  'labor-counter-x',
+  'labor-lockers-x',
+  'labor-toolrack-x',
+  'labor-bench',
+  'labor-ticket-x',
+  'coop-counter-x',
+  'coop-scale',
   // 작업장 네 곳 소품(디자인 세션, 2026-11-16, workplace-art.md, src/game/workLayouts.ts). 쓰는 것만 읽는다.
   'work-cliff',
   'work-cliff-x',
@@ -390,6 +398,11 @@ function loadImage(name: string) {
 
 export async function loadSprites() {
   await Promise.all(NAMES.filter((name) => !skipped(name)).map(loadImage));
+}
+
+/** 읽어 둔 그림인지(이름 목록에 없거나 읽지 않은 그림이면 false) */
+export function hasSprite(name: string) {
+  return images.has(name);
 }
 
 export function sprite(name: SpriteName) {

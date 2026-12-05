@@ -28,7 +28,37 @@ const EDGE = 6;
 /** 벽을 따라 한 칸이 차지하는 화면 너비 */
 const U = 16;
 
-type Wall = 'left' | 'right';
+/**
+ * 월드 벽 이름(2026-12-06 Q/E 회전 1.5단계). left는 x0 변(y를 따라 d칸), right는 y0 변(x를 따라 w칸)으로 회전 0의 뒤쪽 두 벽이다.
+ * frontLeft는 y 끝 변(x를 따라 w칸), frontRight는 x 끝 변(y를 따라 d칸)으로 회전 0에서는 앞 변이라 벽이 없다.
+ * 벽을 따라 잰 u는 left·frontRight는 y0에서, right·frontLeft는 x0에서 잰다.
+ */
+type Wall = 'left' | 'right' | 'frontLeft' | 'frontRight';
+/** 화면에서 보이는 뒤 벽 쪽: 왼쪽 뒤 벽(보기 x0 변) 또는 오른쪽 뒤 벽(보기 y0 변) */
+type ViewSide = 'left' | 'right';
+
+/**
+ * 화면 회전 r마다 월드 벽이 화면 어느 뒤 벽에 보이는지와 벽을 따라 잰 방향이 뒤집히는지(같은 벽을 방 안에서 보므로 글씨는 바로 읽힌다).
+ * 없는 벽은 그 회전에서 앞 변이라 그리지 않는다(바닥 두께만 남음). 차례는 그리는 차례다(회전 0은 예전처럼 left, right).
+ */
+const WALL_VIEWS: readonly (readonly [Wall, ViewSide, boolean])[][] = [
+  [
+    ['left', 'left', false],
+    ['right', 'right', false],
+  ],
+  [
+    ['frontLeft', 'left', false],
+    ['left', 'right', true],
+  ],
+  [
+    ['frontRight', 'left', true],
+    ['frontLeft', 'right', true],
+  ],
+  [
+    ['right', 'left', true],
+    ['frontRight', 'right', false],
+  ],
+];
 
 const OUTLINE = 0x2c2430;
 const TRIM = 0xf6f7f8;
@@ -80,33 +110,64 @@ function textColumns(text: string) {
   return [...text].reduce((sum, ch) => sum + GLYPHS[ch][0].length + 1, -1);
 }
 
-/** 바닥 크기에 맞춘 도화지. 바닥은 W×D칸이고 오른쪽 벽이 W칸, 왼쪽 벽이 D칸이다. */
+/**
+ * 바닥 크기에 맞춘 도화지. 바닥은 W×D칸이고 오른쪽 벽이 W칸, 왼쪽 벽이 D칸이다.
+ * x0·y0·w·d는 월드 바닥(바닥 무늬와 벽 내용은 월드 칸으로 셈), vw·vd·cx는 화면 회전 r로 본 바닥이다(회전 0이면 같음).
+ */
 class Painter {
   readonly x0: number;
   readonly y0: number;
   readonly w: number;
   readonly d: number;
+  /** 보기 바닥의 x, y 칸 수와 보기 바닥 뒤 모서리 칸(보기 칸 번호) */
+  readonly vw: number;
+  readonly vd: number;
+  readonly vx0: number;
+  readonly vy0: number;
   /** 그림 안에서 바닥 뒤쪽 모서리의 x */
   readonly cx: number;
   readonly p: Pixels;
+  /** 지금 회전에서 보이는 두 벽(그리는 차례) */
+  readonly backWalls: Wall[];
+  private readonly views: Partial<Record<Wall, { side: ViewSide; flip: boolean }>> = {};
 
-  constructor([x0, y0, x1, y1]: Area) {
+  constructor(
+    [x0, y0, x1, y1]: Area,
+    readonly r = 0,
+    readonly n = 0,
+  ) {
     this.x0 = x0;
     this.y0 = y0;
     this.w = x1 - x0 + 1;
     this.d = y1 - y0 + 1;
-    this.cx = this.d * 16;
-    this.p = new Pixels((this.w + this.d) * 16, WALL_H + (this.w + this.d) * 8 + EDGE);
+    const { view } = interiorView([x0, y0, x1, y1], r, n);
+    this.vx0 = view[0];
+    this.vy0 = view[1];
+    this.vw = view[2] - view[0] + 1;
+    this.vd = view[3] - view[1] + 1;
+    this.cx = this.vd * 16;
+    this.p = new Pixels((this.vw + this.vd) * 16, WALL_H + (this.vw + this.vd) * 8 + EDGE);
+    const walls = WALL_VIEWS[r] ?? WALL_VIEWS[0];
+    this.backWalls = walls.map(([wall]) => wall);
+    for (const [wall, side, flip] of walls) this.views[wall] = { side, flip };
   }
 
   length(wall: Wall) {
-    return (wall === 'right' ? this.w : this.d) * U;
+    return (wall === 'right' || wall === 'frontLeft' ? this.w : this.d) * U;
   }
 
-  /** 벽 위의 점. u는 뒤쪽 모서리에서 벽을 따라 잰 화면 너비, v는 바닥에서 위로 잰 높이다. */
+  /** 이 월드 벽이 지금 회전에서 보이는지(앞 변이면 그 벽에 칠하는 것은 모두 버린다) */
+  shows(wall: Wall) {
+    return this.views[wall] !== undefined;
+  }
+
+  /** 벽 위의 점. u는 뒤쪽 모서리에서 벽을 따라 잰 화면 너비, v는 바닥에서 위로 잰 높이다. 앞 변이 된 벽이면 칠하지 않는다. */
   wall(wall: Wall, u: number, v: number, c: Color) {
+    const view = this.views[wall];
+    if (!view) return;
+    if (view.flip) u = this.length(wall) - 1 - Math.floor(u);
     const y = WALL_H + u / 2 - v;
-    if (wall === 'left') this.p.set(this.cx - u - 1, y, c);
+    if (view.side === 'left') this.p.set(this.cx - u - 1, y, c);
     else this.p.set(this.cx + u, y, c);
   }
 
@@ -138,9 +199,16 @@ class Painter {
     });
   }
 
-  /** 바닥 위의 점 (바닥 안쪽 격자 좌표, 바닥에서 z만큼 내려간 높이) */
+  /** 바닥 위의 점 (월드 바닥 안쪽 격자 좌표, 바닥에서 z만큼 내려간 높이). 화면을 돌렸으면 보기 자리로 옮긴다. */
   screen(gx: number, gy: number, z = 0) {
-    return [this.cx + (gx - gy) * 16, WALL_H + (gx + gy) * 8 + z] as const;
+    let lx = gx;
+    let ly = gy;
+    if (this.r) {
+      const v = turnPoint(this.x0 + gx, this.y0 + gy, this.r, this.n);
+      lx = v.x - this.vx0;
+      ly = v.y - this.vy0;
+    }
+    return [this.cx + (lx - ly) * 16, WALL_H + (lx + ly) * 8 + z] as const;
   }
 
   doorCenter({ wall, at }: Doorway) {
@@ -524,7 +592,7 @@ const FLOOR_SHADERS: Record<string, (painter: Painter, plan: FloorPlan) => Floor
 
 /** 건물 바깥 유리벽. 바깥 계단 뒤에 보인다. */
 function paintFacade(painter: Painter, plan: FloorPlan) {
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => {
       if (v < 4) return FRAME;
       if (v >= WALL_H - 3) return 0x9aa3ad;
@@ -541,7 +609,7 @@ function paintFacade(painter: Painter, plan: FloorPlan) {
 
 /** 엘리베이터 안 벽: 철판, 나무 손잡이, 왼쪽 벽의 거울 */
 function paintCabin(painter: Painter) {
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => {
       if (v < 4) return 0x2b2f36;
       if (v >= WALL_H - 4) return 0xf6f3e0;
@@ -565,13 +633,13 @@ function paintCasinoWalls(painter: Painter) {
   const oddEvenU = (ODDEVEN_BOARD_X - painter.x0) * U + U / 2;
   const signU = Math.round((ladderU + oddEvenU) / 2);
   const [, sy0, , sy1] = SNAIL_TRACK;
-  /** 벽등을 달 자리: 게임판과 점수판, 가운데 간판을 피한다. */
-  const sconces: Record<Wall, number[]> = {
+  /** 벽등을 달 자리: 게임판과 점수판, 가운데 간판을 피한다. 회전으로 새로 선 민 벽은 오른쪽 벽처럼 양 끝에 단다(제가 정한 것). */
+  const sconces: Partial<Record<Wall, number[]>> = {
     right: [24, painter.length('right') - 24],
     left: [(sy0 - painter.y0) * U - 4, (sy1 + 1 - painter.y0) * U + 4],
   };
-  for (const wall of ['left', 'right'] as Wall[]) {
-    const lights = sconces[wall];
+  for (const wall of painter.backWalls) {
+    const lights = sconces[wall] ?? [24, painter.length(wall) - 24];
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => {
       // 검은 대리석 걸레받이와 흰 결
       if (v < 6) return (u + v * 3) % 23 === 0 || (u * 2 + v) % 31 === 0 ? 0x5a5660 : 0x16141a;
@@ -702,7 +770,7 @@ function paintCasinoWalls(painter: Painter) {
  */
 function paintExchangeWalls(painter: Painter) {
   const NAVY = 0x1f2c47;
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => {
       // 검은 화강암 걸레받이
       if (v < 5) return hash2(u, v) > 0.9 ? 0x3a4050 : 0x14161c;
@@ -817,8 +885,25 @@ function paintSnailTrack(painter: Painter) {
   const at = (gx: number, gy: number, z = -lift): [number, number] => [...painter.screen(gx, gy, z)];
   const minus = (a: [number, number], b: [number, number]): [number, number] => [a[0] - b[0], a[1] - b[1]];
 
-  p.parallelogram(at(g0, h1), minus(at(g1, h1), at(g0, h1)), [0, lift], (_u, v) => (v > 0.7 ? 0x3a2414 : 0x6a4430));
-  p.parallelogram(at(g1, h0), minus(at(g1, h1), at(g1, h0)), [0, lift], (_u, v) => (v > 0.7 ? 0x2e1c10 : 0x5a3a22));
+  // 옆면 둘: 화면 앞-왼쪽을 보는 면(밝게)과 앞-오른쪽을 보는 면(어둡게). 화면을 돌리면 그 쪽을 보는 월드 면이 바뀐다.
+  // 월드 면: [바깥 방향, 한 끝, 다른 끝]
+  const faces: [number, number, [number, number], [number, number]][] = [
+    [0, 1, [g0, h1], [g1, h1]],
+    [1, 0, [g1, h0], [g1, h1]],
+    [0, -1, [g0, h0], [g1, h0]],
+    [-1, 0, [g0, h0], [g0, h1]],
+  ];
+  const facing = (vx: number, vy: number) => faces.find(([dx, dy]) => {
+    const t = turnPoint(dx, dy, painter.r, 0);
+    return t.x === vx && t.y === vy;
+  })!;
+  for (const [vx, vy, light, dark] of [
+    [0, 1, 0x6a4430, 0x3a2414],
+    [1, 0, 0x5a3a22, 0x2e1c10],
+  ]) {
+    const [, , a, b] = facing(vx, vy);
+    p.parallelogram(at(a[0], a[1]), minus(at(b[0], b[1]), at(a[0], a[1])), [0, lift], (_u, v) => (v > 0.7 ? dark : light));
+  }
   p.parallelogram(at(g0, h0), minus(at(g1, h0), at(g0, h0)), minus(at(g0, h1), at(g0, h0)), (u, v) => {
     if (u < 0.07 || u > 0.93) return 0x8a5a3c;
     const w = ((u - 0.07) / 0.86) * 3;
@@ -846,7 +931,7 @@ function paintMartWalls(painter: Painter) {
   const RED = 0xd8413b;
   const RED_DARK = 0x9b1f1f;
   const WALL = 0xf3f1ea;
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     const length = painter.length(wall);
     painter.wallRect(wall, 0, length, 0, WALL_H, (u, v) => {
       // 아래: 스테인리스 걸레받이
@@ -925,7 +1010,7 @@ function paintMartWalls(painter: Painter) {
  */
 function paintSmithyWalls(painter: Painter) {
   const MORTAR = 0x5e2f25;
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => {
       if (v < 8) return v === 7 ? 0x6a655d : (Math.floor(u / 12) + (v < 4 ? 1 : 0)) & 1 ? 0x57524b : 0x4d4842;
       if (v >= WALL_H - 5) return v === WALL_H - 5 ? 0x1f2227 : 0x2d3138;
@@ -970,7 +1055,7 @@ function paintSmithyWalls(painter: Painter) {
 function paintLaborWalls(painter: Painter) {
   const PLASTER = 0xe9e0c9;
   const GLOW = 0xfff1c8;
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     const length = painter.length(wall);
     const lamps: number[] = [];
     for (let u = 40; u < length - 20; u += 72) lamps.push(u);
@@ -1071,7 +1156,7 @@ function paintFarmcoopWalls(painter: Painter) {
   const BEAM = 0x5a3a22;
   const right = painter.length('right');
   const lanterns = [Math.round(right / 2) - 64, Math.round(right / 2) + 64];
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => {
       if (v < 10) {
         const row = Math.floor(v / 5);
@@ -1165,7 +1250,7 @@ function paintFarmcoopWalls(painter: Painter) {
 
 /** 빈방 벽(이름 없는 방, 2026-11-24 에이전트가 정함): 걸레받이, 무늬 없는 칠한 벽, 천장 아래 가는 테만 둔다. */
 function paintPlainWalls(painter: Painter) {
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (_u, v) => {
       if (v < 5) return v === 4 ? 0x9a9284 : 0x7e776a;
       if (v >= WALL_H - 3) return TRIM;
@@ -1186,7 +1271,8 @@ const SHOP_WALLS: Partial<Record<string, (painter: Painter) => void>> = {
 };
 
 /** 가장 먼저 그리는 벽면: 사무실 벽, 1층 로비 벽, 옥상 난간 */
-function paintWalls(painter: Painter, plan: FloorPlan) {
+/** 벽을 칠한다. 사무실·로비 벽은 큰 칠하기마다 멈춘다(7·8층 벽 한 번에 15ms가 넘어 여러 프레임에 나눔, 2026-12-06). 끝까지 돌리면 예전과 같은 그림이다. */
+function* paintWalls(painter: Painter, plan: FloorPlan): Generator<void, void, void> {
   const { style } = plan;
   const shopWalls = SHOP_WALLS[style];
   if (shopWalls) {
@@ -1211,7 +1297,7 @@ function paintWalls(painter: Painter, plan: FloorPlan) {
   }
   if (style === 'roof') {
     const gaps = plan.doorways.map((d) => painter.doorCenter(d));
-    for (const wall of ['left', 'right'] as Wall[]) {
+    for (const wall of painter.backWalls) {
       const base = wall === 'left' ? 0xb5b5b0 : 0xa7a7a2;
       painter.wallRect(wall, 0, painter.length(wall), 0, PARAPET_H, (u, v) => {
         if (wall === 'left' && gaps.some((g) => Math.abs(u - g) < 14)) return null;
@@ -1255,10 +1341,19 @@ function paintWalls(painter: Painter, plan: FloorPlan) {
     return PLASTER;
   };
   painter.wallRect('left', 0, painter.length('left'), 0, WALL_H, (u, v) => layered(u, v));
+  yield;
   painter.wallRect('right', 0, painter.length('right'), 0, WALL_H, (u, v) => {
     if (lobby && u < cafeEnd && v >= 6 && v < WALL_H - 3) return u % 8 === 0 ? 0x6a4430 : (u >> 3) & 1 ? 0x8a5a3c : 0x7f5236;
     return layered(u, v);
   });
+  yield;
+  // 화면을 돌려 뒤가 된 앞 변에는 같은 재료의 민 벽만 세운다(창·화이트보드·글씨 없음, 계획서 8절 2번 가).
+  for (const wall of painter.backWalls) {
+    if (wall === 'frontLeft' || wall === 'frontRight') {
+      painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => layered(u, v));
+      yield;
+    }
+  }
 
   // 오른쪽 벽에 건 것: 사무실은 화이트보드와 ITS 포스터를 번갈아, 문·엘리베이터·층 번호 둘레는 비운다.
   if (!lobby) {
@@ -1303,6 +1398,7 @@ function paintWalls(painter: Painter, plan: FloorPlan) {
     }
   }
 
+  yield;
   // 왼쪽 벽의 큰 창: 1층은 길가의 나무, 위층은 도시가 보인다.
   const pane = 64;
   for (let u0 = 8; u0 + pane - 8 <= painter.length('left'); u0 += pane) {
@@ -1440,10 +1536,11 @@ interface Sills {
   right: Set<number>;
 }
 
+/** 시작마을로 나가는 문(그림이 앞 변에도 서는 문)은 빼고, 벽에 붙은 걸어 지나가는 문만 앞 턱에 문틀 조각을 칠한다. */
 function sillCells(plan: FloorPlan, view: Area, r: number, n: number): Sills {
   const sills: Sills = { left: new Set(), right: new Set() };
   for (const portal of plan.portals) {
-    if (!portal.door || !portal.landing) continue;
+    if (!portal.door || !portal.landing || portal.to === 'plains') continue;
     const dir = turnPoint(portal.x - portal.landing.x, portal.y - portal.landing.y, r, 0);
     const at = turnPoint(portal.landing.x, portal.landing.y, r, n - 1);
     if (dir.x === 0 && dir.y === 1) sills.left.add(at.x - view[0]);
@@ -1452,9 +1549,15 @@ function sillCells(plan: FloorPlan, view: Area, r: number, n: number): Sills {
   return sills;
 }
 
-/** 바닥 윗면과 앞쪽 두께를 칠한다. sills가 있으면 그 칸의 앞 두께는 문틀 조각 색이다. */
-function paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]: number[], sills?: Sills) {
-  const { p, w, d, cx } = painter;
+/** 큰 층(7·8층)을 여러 프레임에 나눠 구울 때 한 번에 칠하는 바닥 줄 수(제가 정한 것, 8층 기준 한 번에 3ms 안팎) */
+const SLAB_ROWS = 16;
+
+/**
+ * 바닥 윗면과 앞쪽 두께를 칠한다. sills가 있으면 그 칸의 앞 두께는 문틀 조각 색이다.
+ * 보기 바닥(vw × vd)에 칠하고 SLAB_ROWS줄마다 멈춘다(paintInteriorJob).
+ */
+function* paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]: number[], sills?: Sills): Generator<void, void, void> {
+  const { p, vw: w, vd: d, cx } = painter;
 
   // 바닥 앞쪽 두께. 앞 모서리를 기준으로 왼쪽은 앞-왼쪽 변, 오른쪽은 앞-오른쪽 변이다.
   const corner = cx + (w - d) * 16;
@@ -1474,6 +1577,7 @@ function paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]:
       if (gx < 0 || gy < 0 || gx > w || gy > d) continue;
       p.set(sx, sy, shader(gx, gy, sx, sy));
     }
+    if ((sy - WALL_H) % SLAB_ROWS === SLAB_ROWS - 1) yield;
   }
 }
 
@@ -1497,28 +1601,28 @@ export function interiorView(area: Area, r: number, n: number) {
 
 /**
  * 층 하나를 그린다. 같은 층은 처음 들어갈 때 한 번만 그리면 된다.
- * r(화면 회전, 2026-12-05 Q/E 1단계)이 0이 아니면 빌라 방(빈방 'plain')만 된다: 바닥 무늬는 월드 칸을 따라 돌고, 뒤가 된 두 변에 같은 민 벽을 세운다.
+ * r(화면 회전, 2026-12-05 Q/E 1단계 빌라 방, 2026-12-06 1.5단계 건물 안 층)이 0이 아니면 바닥 무늬와 벽 내용은 월드 칸을 따라 돌고,
+ * 뒤가 된 앞 변에는 같은 재료의 민 벽을 세우며, 앞 변이 된 벽의 내용(창·화이트보드·간판·엘리베이터 문)은 그리지 않는다(계획서 8절 2번 가).
  * 걸어 지나가는 문이 앞 변이 된 벽에 있으면 앞 변 바닥 턱의 문 자리에 문틀 조각을 칠한다(계획서 4.2의 4). n은 맵 한 변 칸 수다.
+ * 단계마다 멈추는 굽기(yield)라 큰 층은 여러 프레임에 나눠 굽는다(GameScene). 끝까지 돌리면 paintInterior와 같은 그림이다.
  */
-export function paintInterior(id: TowerId, r = 0, n = 0): HTMLCanvasElement {
+export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HTMLCanvasElement, void> {
   const plan = FLOORS[id];
-  const { view, toWorld } = interiorView(plan.area, r, n);
-  const painter = new Painter(view);
+  const painter = new Painter(plan.area, r, n);
   const { p } = painter;
   const shader = FLOOR_SHADERS[plan.style](painter, plan);
-  if (!r) paintSlab(painter, shader, EDGE_COLORS[plan.style]);
+  if (!r) yield* paintSlab(painter, shader, EDGE_COLORS[plan.style]);
   else {
-    // 바닥 무늬 셈에는 월드 칸 기준 안쪽 좌표를 넘긴다(빈방 무늬는 칸마다 고른 돌 색과 줄눈뿐이라 돌려도 같은 칸이 같은 색).
+    // 바닥 무늬 셈에는 월드 칸 기준 안쪽 좌표를 넘긴다(보기 칸 → 월드 칸, interiorView의 toWorld를 풀어 씀).
     const [ax, ay] = plan.area;
-    paintSlab(
-      painter,
-      (gx, gy, sx, sy) => {
-        const w = toWorld(view[0] + gx, view[1] + gy);
-        return shader(w.x - ax, w.y - ay, sx, sy);
-      },
-      EDGE_COLORS[plan.style],
-      sillCells(plan, view, r, n),
-    );
+    const { vx0, vy0 } = painter;
+    const turned: FloorShader =
+      r === 1
+        ? (gx, gy, sx, sy) => shader(vy0 + gy - ax, n - vx0 - gx - ay, sx, sy)
+        : r === 2
+          ? (gx, gy, sx, sy) => shader(n - vx0 - gx - ax, n - vy0 - gy - ay, sx, sy)
+          : (gx, gy, sx, sy) => shader(n - vy0 - gy - ax, vx0 + gx - ay, sx, sy);
+    yield* paintSlab(painter, turned, EDGE_COLORS[plan.style], sillCells(plan, interiorView(plan.area, r, n).view, r, n));
   }
 
   // 시작마을로 나가는 문 앞 발판. 앞-오른쪽 변(x 끝)의 문이면 y로 길고, 앞-왼쪽 변(y 끝)의 문이면 x로 길다.
@@ -1526,17 +1630,35 @@ export function paintInterior(id: TowerId, r = 0, n = 0): HTMLCanvasElement {
   const door = plan.portals.find((portal) => portal.to === 'plains');
   const exit = door?.door ? door.landing : door;
   if (exit) {
-    const o = painter.screen(exit.x - painter.x0 - 1, exit.y - painter.y0 - 1);
+    const ex = exit.x - painter.x0;
+    const ey = exit.y - painter.y0;
+    const o = painter.screen(ex - 1, ey - 1);
     const frontLeft = exit.y === plan.area[3];
-    const [along, across]: [number, number][] = frontLeft ? [[48, 24], [-32, 16]] : [[32, 16], [-48, 24]];
-    p.parallelogram(o, along, across, (u, v) => (u < 0.06 || u > 0.94 || v < 0.04 || v > 0.96 ? 0x2a2c31 : 0x43464d));
+    // 발판 한 변은 3칸, 다른 변은 2칸. 화면을 돌려도 같은 월드 칸에 깔리게 월드 칸 모서리로 잰다.
+    const a = frontLeft ? painter.screen(ex + 2, ey - 1) : painter.screen(ex + 1, ey - 1);
+    const b = frontLeft ? painter.screen(ex - 1, ey + 1) : painter.screen(ex - 1, ey + 2);
+    p.parallelogram(o, [a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]], (u, v) =>
+      u < 0.06 || u > 0.94 || v < 0.04 || v > 0.96 ? 0x2a2c31 : 0x43464d,
+    );
   }
+  yield;
 
-  paintWalls(painter, plan);
+  yield* paintWalls(painter, plan);
+  yield;
   for (const door of plan.doorways) paintDoor(painter, door, plan.number);
   if (plan.style === 'casino') paintSnailTrack(painter);
-  p.outlineOuter(OUTLINE);
-  return p.toCanvas();
+  yield;
+  yield* p.outlineOuterSteps(OUTLINE);
+  return yield* p.toCanvasSteps();
+}
+
+/** 층 하나를 이 자리에서 다 굽는다(paintInteriorJob을 끝까지 돌림). */
+export function paintInterior(id: TowerId, r = 0, n = 0): HTMLCanvasElement {
+  const job = paintInteriorJob(id, r, n);
+  for (;;) {
+    const step = job.next();
+    if (step.done) return step.value;
+  }
 }
 
 /** 바닥 그림을 맵 위에 놓을 왼쪽 위 위치. corner는 바닥 뒤쪽 모서리의 월드 좌표다. */
@@ -1570,7 +1692,7 @@ function hideoutFloor(): FloorShader {
  * 따로 된 맵이 되면서 벽지·벽걸이를 붙일 수 있어 4·7·8층과 같은 높이로 그린다.
  */
 function paintHideoutWalls(painter: Painter) {
-  for (const wall of ['left', 'right'] as Wall[]) {
+  for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (u, v) => {
       if (v < 5) return 0x5a3e28;
       if (v >= WALL_H - 3) return 0xf3ead8;

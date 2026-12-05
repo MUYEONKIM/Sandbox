@@ -137,6 +137,21 @@ export class Pixels {
     for (let i = 0; i < targets.length; i += 2) this.set(targets[i], targets[i + 1], c);
   }
 
+  /** outlineOuter와 같은 그림을 rows줄마다 멈추며 만든다(큰 층 그림을 여러 프레임에 나눠 굽기, 2026-12-06). */
+  *outlineOuterSteps(c: Color, rows = 96): Generator<void, void, void> {
+    const targets: number[] = [];
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        if (this.opaque(x, y)) continue;
+        if (this.opaque(x - 1, y) || this.opaque(x + 1, y) || this.opaque(x, y - 1) || this.opaque(x, y + 1)) {
+          targets.push(x, y);
+        }
+      }
+      if (y % rows === rows - 1) yield;
+    }
+    for (let i = 0; i < targets.length; i += 2) this.set(targets[i], targets[i + 1], c);
+  }
+
   /** 불투명 영역 가장자리 픽셀을 어둡게 한다. */
   outlineInner(f: number) {
     const targets: number[] = [];
@@ -158,6 +173,19 @@ export class Pixels {
     canvas.width = this.w;
     canvas.height = this.h;
     canvas.getContext('2d')!.putImageData(this.image, 0, 0);
+    return canvas;
+  }
+
+  /** toCanvas와 같은 캔버스를 rows줄씩 옮기며 멈춘다(큰 그림을 여러 프레임에 나눠 굽기). */
+  *toCanvasSteps(rows = 256): Generator<void, HTMLCanvasElement, void> {
+    const canvas = document.createElement('canvas');
+    canvas.width = this.w;
+    canvas.height = this.h;
+    const context = canvas.getContext('2d')!;
+    for (let y = 0; y < this.h; y += rows) {
+      context.putImageData(this.image, 0, 0, 0, y, this.w, Math.min(rows, this.h - y));
+      if (y + rows < this.h) yield;
+    }
     return canvas;
   }
 }

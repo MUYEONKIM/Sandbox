@@ -26,7 +26,16 @@ export class KeepClear {
     return this.guarded.some((kept) => image.depth >= kept.depth && this.overlaps(image, kept));
   }
 
-  private overlaps(a: Phaser.GameObjects.Image, b: Phaser.GameObjects.Image) {
+  /**
+   * 돌린 화면의 맵 소품·벽용(2026-12-06 Q/E 1.5단계): covers와 같되 heads에 든 그림(NPC)은 위 rows줄(머리)만 지킨다.
+   * 카운터가 NPC 허리 아래를 가리는 것은 회전 0과 같은 모습이라 그대로 둔다(제가 정한 것).
+   */
+  coversView(image: Phaser.GameObjects.Image, heads: ReadonlySet<Phaser.GameObjects.Image>, rows: number) {
+    return this.guarded.some((kept) => image.depth >= kept.depth && this.overlaps(image, kept, heads.has(kept) ? rows : undefined));
+  }
+
+  /** rows가 있으면 b의 위 rows줄만 본다. */
+  private overlaps(a: Phaser.GameObjects.Image, b: Phaser.GameObjects.Image, rows?: number) {
     const ax = Math.round(a.x - a.displayOriginX);
     const ay = Math.round(a.y - a.displayOriginY);
     const bx = Math.round(b.x - b.displayOriginX);
@@ -39,12 +48,25 @@ export class KeepClear {
     const left = Math.max(ax, bx);
     const top = Math.max(ay, by);
     const right = Math.min(ax + ma.width, bx + mb.width);
-    const bottom = Math.min(ay + ma.height, by + mb.height);
+    const bottom = Math.min(ay + ma.height, by + (rows === undefined ? mb.height : Math.min(rows, mb.height)));
+    if (!a.flipX && !b.flipX) {
+      for (let y = top; y < bottom; y++) {
+        const rowA = (y - ay) * ma.width - ax;
+        const rowB = (y - by) * mb.width - bx;
+        for (let x = left; x < right; x++) {
+          if (ma.alpha[rowA + x] && mb.alpha[rowB + x]) return true;
+        }
+      }
+      return false;
+    }
+    // 좌우를 뒤집어 그린 그림(돌린 화면의 소품·NPC, 2026-12-06)은 제자리에서 뒤집히므로 그 그림의 열을 거울 자리에서 읽는다.
+    const columnA = (x: number) => (a.flipX ? ax + ma.width - 1 - x : x - ax);
+    const columnB = (x: number) => (b.flipX ? bx + mb.width - 1 - x : x - bx);
     for (let y = top; y < bottom; y++) {
-      const rowA = (y - ay) * ma.width - ax;
-      const rowB = (y - by) * mb.width - bx;
+      const rowA = (y - ay) * ma.width;
+      const rowB = (y - by) * mb.width;
       for (let x = left; x < right; x++) {
-        if (ma.alpha[rowA + x] && mb.alpha[rowB + x]) return true;
+        if (ma.alpha[rowA + columnA(x)] && mb.alpha[rowB + columnB(x)]) return true;
       }
     }
     return false;
