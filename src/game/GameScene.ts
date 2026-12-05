@@ -1576,7 +1576,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 돌릴 수 있는 층의 나가는 문 그림(2026-12-06 Q/E 1.5단계): 문 세 칸이 걸친 변의 가운데 점(바닥 경계선)에 회전 0과 같은 차이로 붙인다.
    * 그 변이 화면에서 회전 0과 같은 기울기면 그대로, 다른 기울기면 좌우를 뒤집어 붙인다. 앞 변이든 뒤 벽이든 늘 그린다(제가 정한 것).
-   * 깊이는 문 세 칸 가운데 가장 앞 칸의 depthOf + 2(회전 0이면 예전과 같음).
+   * 깊이는 앞 변이면 문 세 칸 가운데 가장 앞 칸의 depthOf + 2(회전 0이면 예전과 같음), 뒤 벽이면 4층 발코니 문처럼 벽 그림 바로 앞
+   * (DEPTH_FLOOR_TILE − 0.01)이라 문 칸에 선 사람과 소품이 문보다 앞에 그려진다.
    */
   private anchorExitDoor(id: TowerId, image: Phaser.GameObjects.Image, portals: Portal[]) {
     const art = EXIT_DOORS[id]!;
@@ -1596,7 +1597,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const turned = viewDir(normal.dx, normal.dy);
       const same = (turned.dx !== 0) === (normal.dx !== 0);
       image.setFlipX(!same).setPosition(same ? at.x + ox : at.x - ox - EXIT_DOOR_FRAME.w, at.y + oy);
-      image.setDepth(Math.max(...portals.map((p) => depthOf(p.x, p.y))) + 2);
+      const back = turned.dx < 0 || turned.dy < 0;
+      image.setDepth(back ? DEPTH_FLOOR_TILE - 0.01 : Math.max(...portals.map((p) => depthOf(p.x, p.y))) + 2);
     };
     if (viewTurn()) place();
     this.viewRelayout.push(place);
