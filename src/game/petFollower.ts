@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { STEP_MS } from '../config';
-import { depthOf, gridToWorld, keepDepth, worldToGrid } from '../iso';
+import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir, worldToGrid } from '../iso';
 import { sprite } from '../art/sprites';
 import { NO_BED, NO_LAP, PET_CELL, PET_FX, PET_KINDS, PET_MOODS, petFrameIndex, type PetFrame, type PetFx, type PetKind, type SentMood } from './pets';
 import type { Avatar } from './avatar';
@@ -313,6 +313,15 @@ export class PetFollower {
     this.depth = depthOf(this.tile.x, this.tile.y) + 0.95;
   }
 
+  /** 화면 회전(Q/E) 뒤: 서 있거나 걷던 펫을 칸 자리에 다시 세운다. 앉은 펫은 주인 자세를 다시 입힐 때 자리를 다시 잡는다. */
+  relayout() {
+    if (this.ended || this.show || this.seat) return;
+    this.t = 1;
+    this.from = this.tile;
+    this.placeOnGrid();
+    this.apply(true);
+  }
+
   update(delta: number) {
     if (this.ended) return;
     const now = this.scene.time.now;
@@ -435,14 +444,16 @@ export class PetFollower {
   private stepTo(to: Tile, ms: number, arc: number) {
     const dx = to.x - this.tile.x;
     const dy = to.y - this.tile.y;
-    this.face(dx - dy, dx + dy);
+    // 화면 좌우·앞뒤는 화면 회전(Q/E)을 거친 방향으로 고른다.
+    const v = viewDir(dx, dy);
+    this.face(v.dx - v.dy, v.dx + v.dy);
     this.from = this.tile;
     this.tile = { x: to.x, y: to.y };
     this.t = 0;
     this.ms = Math.max(1, ms);
     this.arc = arc;
     this.stepFrame = 1 - this.stepFrame;
-    this.depth = depthOf(Math.max(this.from.x, this.tile.x), Math.max(this.from.y, this.tile.y)) + 0.95;
+    this.depth = stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y) + 0.95;
     const walk = this.weak ? (this.stepFrame ? 'droopA' : 'droopB') : this.stepFrame ? 'walkA' : 'walkB';
     this.frame = (this.back ? `${walk}Back` : walk) as PetFrame;
   }

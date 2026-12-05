@@ -9,6 +9,8 @@ import type { PetAct, PetActResult } from '../net/pets';
 import { sound } from '../sound/engine';
 import { element } from './dom';
 import { foldButton, showFoldButton } from './fold';
+import { closeHelp as closeContentHelp, onOtherHelp } from './help';
+import { PET_HELP_INTRO } from './helpText';
 
 /**
  * 펫 상태 창(오른쪽 아래, 디자인 세션 12 시안 pets.md 8-5·9-3·9-5, 규칙 pet-care-1127.md 3·4·8·9장).
@@ -270,6 +272,9 @@ export class PetPanel {
 
     // ── 펫 값 설명: 펼친 창이나 접은 칸 바로 위에 뜬다(열 때 자리를 잰다) ──
     this.help = element('pet-skin pet-help', root);
+    // 처음 오는 사람을 위한 소개 세 줄(2026-12-05 콘텐츠 ?, 사용자가 "더하기"를 고름). 그 아래 값 설명은 사용자가 고른 글 그대로다.
+    const intro = element('pet-help-intro', this.help);
+    for (const line of PET_HELP_INTRO) element('', intro, 'p').textContent = line;
     const rows = element('pet-help-rows', this.help);
     for (const [name, text] of HELP_ROWS) {
       element('', rows, 'b').textContent = name;
@@ -286,6 +291,8 @@ export class PetPanel {
       if (!this.food.hidden && target && !this.food.contains(target) && target !== this.buttons.get('feed')) this.closeFood();
       if (!this.help.hidden && target && !this.help.contains(target) && !this.helpButtons.some((b) => b.contains(target))) this.closeHelp();
     });
+    // 다른 콘텐츠 ? 설명과 하나만 열린다(help.ts).
+    onOtherHelp(() => this.closeHelp());
     care.onRearmed = () => window.setTimeout(() => this.say(REARM_LINE), 600);
     this.render();
   }
@@ -560,6 +567,7 @@ export class PetPanel {
 
   private openHelp(panel: HTMLElement) {
     this.closeFood();
+    closeContentHelp(true);
     const hud = this.root.getBoundingClientRect();
     const at = panel.getBoundingClientRect();
     this.help.style.right = `${Math.max(8, hud.right - at.right)}px`;

@@ -1,0 +1,128 @@
+/*
+ * 콘텐츠 '?' 단추와 설명 판(2026-12-05, src/ui/help.ts, 공유 노트 plan-help-1205.md).
+ * 단추는 펫 창 ?(pet.css .pet-help-btn)와 같은 크기·그림이다(게임 단추 그림 #hud button). 휴대폰은 접기 단추처럼 30px.
+ * 판은 #hud에 하나이고 가운데 창(z 5)과 작은 창 장막(z 15) 위, 새 버전 안내(z 20) 아래다.
+ */
+#hud .help-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 10px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* 가운데 창(.office)·작은 창(.modal)·모험 판의 오른쪽 위 구석 */
+#hud .help-btn.help-corner {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 8px;
+}
+
+.modal:has(> .help-corner) {
+  position: relative;
+}
+
+.modal:has(> .help-corner) > .modal-title {
+  padding: 0 28px;
+}
+
+/* 접기(−/+)·닫기(×) 단추 왼쪽: 펫 창 ?와 같은 자리 */
+#hud .help-btn.help-fold {
+  position: absolute;
+  top: -5px;
+  right: 20px;
+}
+
+/* 채팅: 접기 단추가 기록 오른쪽 위 안쪽(top 2, right 2)에 있다. 접으면 기록과 함께 숨는다. */
+#hud .chat > .help-btn.help-fold {
+  top: 2px;
+  right: 30px;
+}
+
+.chat.folded > .help-btn {
+  display: none;
+}
+
+/* 줄 안의 맨 뒤 */
+#hud .help-btn.help-inline {
+  flex: none;
+  align-self: center;
+}
+
+/* 제목 줄이 ?와 겹치지 않게 오른쪽을 더 비운다. */
+.foldable:has(> .help-fold:not([hidden])) .minimap-title {
+  padding: 0 46px;
+}
+
+.foldable:has(> .help-fold:not([hidden])) .wanted-title {
+  padding-right: 46px;
+}
+
+.help-panel {
+  position: absolute;
+  z-index: 18;
+  width: min(320px, calc(100vw - 16px));
+  padding: 2px 4px;
+  overflow-y: auto;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 10px;
+  border-image: url('./skin/panel.png') 5 fill / 10px / 0 stretch;
+  image-rendering: pixelated;
+  pointer-events: auto;
+  user-select: text;
+}
+
+.help-panel-title {
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.help-panel-body p {
+  margin: 0;
+}
+
+.help-panel-body p + p {
+  margin-top: 4px;
+}
+
+/* 손가락 화면: 접기 단추(30px, 위 −8 · 오른쪽 −8)에 맞춰 키운다. */
+@media (pointer: coarse), (max-width: 620px) {
+  #hud .help-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+    line-height: 16px;
+  }
+
+  #hud .help-btn.help-fold {
+    top: -8px;
+    right: 24px;
+  }
+
+  /* 휴대폰 채팅은 폭이 탭 둘만큼(약 119px)이라 접기 단추 바로 위에 둔다(제가 정한 것). */
+  #hud .chat > .help-btn.help-fold {
+    top: -34px;
+    right: 2px;
+  }
+
+  .foldable:has(> .help-fold:not([hidden])) .minimap-title {
+    padding: 0 56px;
+  }
+
+  .foldable:has(> .help-fold:not([hidden])) .wanted-title {
+    padding-right: 56px;
+  }
+
+  .help-panel {
+    font-size: 14px;
+  }
+}

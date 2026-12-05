@@ -25,7 +25,7 @@ export class CastleWindow extends PurchaseWindow {
     economy: Economy,
     private readonly actions: CastleActions,
   ) {
-    super(parent, economy, "ITS'room 카운터", '돈으로 사람을 고쳐 드립니다. 부작용은 본인 책임입니다.');
+    super(parent, economy, "ITS'room 카운터", '돈으로 사람을 고쳐 드립니다. 부작용은 본인 책임입니다.', 'counter');
 
     element('office-section', this.root).textContent = '능력치';
     this.addAmountPicker();

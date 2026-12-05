@@ -102,7 +102,7 @@ export class GroundUi {
 
   /** 메모 쓰기 창. place가 실패 문구를 돌려주면 창을 닫지 않고 그 문구를 보인다. */
   openWriter(place: (body: string) => Promise<string | null>) {
-    const modal = new Modal(this.root, 'memo-writer', '메모 쓰기', 'paper');
+    const modal = new Modal(this.root, 'memo-writer', '메모 쓰기', 'paper').help('drop');
     element('modal-note', modal.box).textContent = '지금 선 자리에 놓습니다. 주운 사람이 읽고 가져갑니다.';
     const area = element('memo-input', modal.box, 'textarea') as HTMLTextAreaElement;
     area.maxLength = MEMO_MAX;
@@ -151,7 +151,7 @@ export class GroundUi {
 
   /** 골드 버리기 창. 얼마를 버릴지 적는다. */
   openGoldDrop(gold: Gold, drop: (amount: number) => Promise<string | null>) {
-    const modal = new Modal(this.root, 'gold-drop', '골드 버리기');
+    const modal = new Modal(this.root, 'gold-drop', '골드 버리기').help('drop');
     element('modal-note', modal.box).textContent = `가진 골드 ${goldText(gold)}. 지금 선 자리에 떨어뜨리고, 먼저 줍는 사람이 임자입니다. 한 번에 ${goldText(DROP_MAX)}까지 버립니다.`;
     const input = element('gold-drop-input', modal.box, 'input') as HTMLInputElement;
     input.type = 'number';
@@ -192,7 +192,7 @@ export class GroundUi {
 
   /** 거둔 작물·붕어·풀 버리기 창(2026-11-30 ②). 몇 개를 버릴지 적는다. */
   openStuffDrop(name: string, have: number, drop: (count: number) => Promise<string | null>) {
-    const modal = new Modal(this.root, 'gold-drop', `${name} 버리기`);
+    const modal = new Modal(this.root, 'gold-drop', `${name} 버리기`).help('drop');
     element('modal-note', modal.box).textContent = `가진 ${name} ${have.toLocaleString()}개`;
     const input = element('gold-drop-input', modal.box, 'input') as HTMLInputElement;
     input.type = 'number';

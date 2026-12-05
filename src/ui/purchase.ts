@@ -3,6 +3,7 @@ import { element } from './dom';
 import { byInput } from './touch';
 import { goldText } from '../game/gold';
 import { sound } from '../sound/engine';
+import { helpButton, type HelpSource } from './help';
 
 /** 골드를 내는 창의 공통 틀: 보유 골드 표시, 결제 중 버튼 잠금, 나가기 버튼 */
 export abstract class PurchaseWindow {
@@ -18,10 +19,13 @@ export abstract class PurchaseWindow {
     protected readonly economy: Economy,
     title: string,
     subtitle: string,
+    help?: HelpSource,
   ) {
     this.root = element('office', parent);
     this.root.hidden = true;
     element('office-title', this.root).textContent = title;
+    // 콘텐츠 설명 ?(2026-12-05, help.ts): 제목 줄 오른쪽 구석
+    if (help) helpButton(this.root, help);
     element('office-subtitle', this.root).textContent = subtitle;
     this.wallet = element('shop-wallet', this.root);
   }

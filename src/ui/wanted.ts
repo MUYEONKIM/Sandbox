@@ -1,4 +1,5 @@
 import { element } from './dom';
+import { helpButton } from './help';
 import { FoldBox } from './fold';
 
 export interface WantedEntry {
@@ -37,6 +38,8 @@ export class WantedPanel {
     this.list = element('wanted-list', this.root);
     // 접으면 "현상범 N명" 한 줄만 남는다. 이름 색이 이 명단에서 오므로 60초마다 읽기는 접혀도 한다.
     this.fold = new FoldBox('wanted', this.root, this.title);
+    // 콘텐츠 설명 ?(2026-12-05): 접기 단추 왼쪽
+    helpButton(this.root, 'wanted', { place: 'fold' });
     this.fold.onChange(() => this.showTitle());
     this.showTitle();
     void this.refresh();

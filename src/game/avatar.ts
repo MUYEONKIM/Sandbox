@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BASE_HP, TEAM_SIZE } from '../config';
-import { depthOf, gridToWorld, keepDepth } from '../iso';
+import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir } from '../iso';
 import { WEAPONS, type WeaponId } from '../items';
 import { ensureTorchTexture, TORCH_FLAME, TORCH_FRAME_MS, TORCH_GRIP, TORCH_HAND, TORCH_ORDER, TORCH_TEXTURE } from '../art/torch';
 import {
@@ -328,13 +328,23 @@ export class Avatar {
     return this.hp <= 0;
   }
 
-  /** 격자 이동 방향으로 몸을 돌린다. 그림이 왼쪽을 보므로 화면 오른쪽으로 갈 때 뒤집는다. */
+  /**
+   * 격자 이동 방향으로 몸을 돌린다. 그림이 왼쪽을 보므로 화면 오른쪽으로 갈 때 뒤집는다.
+   * dx·dy는 월드 방향이고(gridFacing에 그대로 둠), 화면 좌우·앞뒤는 화면 회전(Q/E)을 거친 방향으로 고른다.
+   */
   face(dx: number, dy: number) {
     if (dx || dy) this.dir = { dx: Math.sign(dx), dy: Math.sign(dy) };
-    const screenX = dx - dy;
+    const v = viewDir(dx, dy);
+    const screenX = v.dx - v.dy;
     if (screenX !== 0) this.flip = screenX > 0;
-    const screenY = dx + dy;
+    const screenY = v.dx + v.dy;
     if (screenY !== 0) this.back = screenY < 0;
+  }
+
+  /** 화면 회전(Q/E) 뒤: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고른다. 앉은 자세는 부르는 쪽이 다시 입힌다. */
+  refaceView() {
+    this.face(this.dir.dx, this.dir.dy);
+    this.pet?.relayout();
   }
 
   /** 지금 위치에서 to까지 걸어간다. 이동 중에 불러도 끊기지 않고 이어진다. */
@@ -621,7 +631,7 @@ export class Avatar {
     const frame = this.firstFrame + (walking ? this.stepFrame : idleFrame);
     // 공중에서는 넘어가는 벽보다 앞에 그려져야 벽에 가리지 않는다.
     const depth = this.airborne
-      ? depthOf(Math.max(this.from.x, this.tile.x), Math.max(this.from.y, this.tile.y)) + 1
+      ? stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y) + 1
       : depthOf(x, y) + 1;
     this.image
       .setPosition(drawX, drawY)

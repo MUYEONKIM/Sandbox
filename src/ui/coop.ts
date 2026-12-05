@@ -41,7 +41,7 @@ export class CoopWindow extends PurchaseWindow {
     private readonly myId: string,
     private readonly actions: CoopActions,
   ) {
-    super(parent, economy, '농협', '땅과 씨앗을 팔고 거둔 작물을 사 드립니다.');
+    super(parent, economy, '농협', '땅과 씨앗을 팔고 거둔 작물을 사 드립니다.', 'coop');
     this.hostRoot = parent;
 
     element('office-section', this.root).textContent = '내 땅';
@@ -182,7 +182,7 @@ export class CoopWindow extends PurchaseWindow {
   private async openLandMap() {
     const [plots, blocks] = await Promise.all([this.actions.loadFarm(), this.actions.loadBlocks()]);
     if (!plots || !blocks) return;
-    const modal = new Modal(this.hostRoot, 'land-map', '농장 땅');
+    const modal = new Modal(this.hostRoot, 'land-map', '농장 땅').help('landMap');
     const summary = element('land-summary', modal.box);
     const map = new LandMap(modal.box, {
       myId: this.myId,

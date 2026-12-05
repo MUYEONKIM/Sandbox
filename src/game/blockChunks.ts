@@ -57,6 +57,24 @@ export class BlockChunks {
     this.chunks.get(Math.floor(x / CHUNK) * 1000 + Math.floor(y / CHUNK))?.images.delete(image);
   }
 
+  /** 화면 회전(Q/E)으로 그림 자리가 모두 바뀐 뒤 한 번 부른다: 덩어리 사각형을 새로 세고 다음 update에서 화면과 다시 견준다. */
+  rebound() {
+    for (const chunk of this.chunks.values()) {
+      chunk.left = Infinity;
+      chunk.top = Infinity;
+      chunk.right = -Infinity;
+      chunk.bottom = -Infinity;
+      for (const image of chunk.images.keys()) {
+        const b = image.getBounds(this.bounds);
+        chunk.left = Math.min(chunk.left, b.x);
+        chunk.top = Math.min(chunk.top, b.y);
+        chunk.right = Math.max(chunk.right, b.x + b.width);
+        chunk.bottom = Math.max(chunk.bottom, b.y + b.height);
+      }
+    }
+    this.viewKey = '';
+  }
+
   /** 맵을 떠날 때 부른다(그림은 부르는 쪽이 지운다). */
   clear() {
     this.chunks.clear();

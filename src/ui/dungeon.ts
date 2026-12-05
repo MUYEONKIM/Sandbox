@@ -4,6 +4,7 @@ import { element } from './dom';
 import { byInput } from './touch';
 import { goldText, type Gold } from '../game/gold';
 import { sound } from '../sound/engine';
+import { helpButton } from './help';
 
 interface DungeonActions {
   onGo(dungeon: DungeonId): void;
@@ -32,6 +33,7 @@ export class DungeonWindow {
     this.root.hidden = true;
 
     element('office-title', this.root).textContent = '던전 입장';
+    helpButton(this.root, 'dungeon');
     element('office-subtitle', this.root).textContent = '몬스터를 잡으면 골드와 경험치를 받습니다. 같은 던전에 있는 사람과 같은 몬스터를 봅니다.';
 
     const places = element('office-places', this.root);

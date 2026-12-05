@@ -31,7 +31,7 @@ export class ShopWindow extends PurchaseWindow {
     economy: Economy,
     private readonly actions: ShopActions,
   ) {
-    super(parent, economy, '상점', '없는 것 빼고 다 팝니다. 캐 온 것도 사 드립니다. 환불은 없습니다.');
+    super(parent, economy, '상점', '없는 것 빼고 다 팝니다. 캐 온 것도 사 드립니다. 환불은 없습니다.', 'shop');
 
     // 가장 자주 쓰는 전리품 팔기를 맨 위에 둔다(2026-11-11 사용자 요청).
     this.sellButton = element('office-sell', this.root, 'button') as HTMLButtonElement;

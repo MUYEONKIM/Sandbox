@@ -65,7 +65,7 @@ export abstract class BetWindow extends PurchaseWindow {
     protected readonly stageH: number,
   ) {
     const info = GAMES[game];
-    super(parent, economy, info.name, info.blurb);
+    super(parent, economy, info.name, info.blurb, game);
     this.root.classList.add('casino');
 
     const canvas = element('casino-stage', this.root, 'canvas') as HTMLCanvasElement;

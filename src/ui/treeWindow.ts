@@ -2,6 +2,7 @@ import './treeWindow.css';
 import { assetUrl } from '../assetUrl';
 import { element } from './dom';
 import { Modal } from './modal';
+import { helpButton } from './help';
 import { bakeTree, onTree, ornamentArt, ornamentBox, ORNAMENTS, TREE_CROP } from '../game/xmas';
 import type { XmasTreeView } from '../game/xmasTree';
 
@@ -63,6 +64,8 @@ export function openTreeWindow(root: HTMLElement, tree: XmasTreeView) {
   const titleRow = element('tree-title', head);
   element('tree-sprig', titleRow, 'span');
   titleRow.append(modal.box.querySelector('.modal-title')!);
+  // 콘텐츠 설명 ?(2026-12-05): 제목 오른쪽(왼쪽 가지와 짝)
+  helpButton(titleRow, 'tree', { place: 'inline', anchor: modal.box });
   for (const line of NOTE) element('tree-note', head).textContent = line;
   const canvas = element('tree-canvas', body, 'canvas') as HTMLCanvasElement;
   /** 캔버스 한 그림 px = 화면 픽셀 scale개 */

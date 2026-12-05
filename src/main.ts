@@ -429,6 +429,7 @@ function enterGame(
       scene.toggleChapterMap();
     },
     onHideUi: () => setUiHidden(!root.classList.contains('ui-hidden')),
+    onTurn: (step) => scene.turnView(step),
     onEscape: () => {
       if (soundPanel.isOpen) {
         soundPanel.close();

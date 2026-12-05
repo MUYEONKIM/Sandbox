@@ -21,6 +21,8 @@ const NAMES = [
   'fish',
   'fruit',
   'furniture',
+  // 가구 뒷모습 _3·_4(2026-12-05 화면 회전 1단계, 디자인 세션 16 art-source/rotate/back)
+  'furniture-back',
   'house',
   'inn',
   'oaktree',
@@ -194,6 +196,8 @@ const NAMES = [
   'room/room-decor-4-sides',
   'room/room-openings-4',
   'room/room-decor-xmas',
+  // 방 꾸밈 뒷모습 _3·_4(2026-12-05 화면 회전 1단계, 디자인 세션 16)
+  'room/room-decor-back',
   // 발코니(2026-11-27, 디자인 세션 8): 바탕 그림, 앞 난간 조각, 방 안쪽 문과 발코니 쪽 문의 여닫힘 네 장. 야경 층은 그 맵에 들어갈 때 따로 읽는다.
   'balcony/balcony-base',
   'balcony/rail-x',

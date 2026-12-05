@@ -7,6 +7,7 @@ import { petGuestAct, type PetAct, type PetGuestResult } from '../net/pets';
 import type { Grade } from '../game/farm';
 import { sound } from '../sound/engine';
 import { element } from './dom';
+import { helpButton } from './help';
 import { petFace, setPetArtVars, type PetFoodRow } from './petPanel';
 
 /**
@@ -90,6 +91,8 @@ export class PetGuestPanel {
     close.textContent = '×';
     close.setAttribute('aria-label', '닫기');
     close.addEventListener('click', () => this.close());
+    // 콘텐츠 설명 ?(2026-12-05): × 왼쪽(펫 창 ?와 같은 자리)
+    helpButton(this.box, 'petGuest', { place: 'fold' });
     const head = element('pet-head', this.box);
     this.face = petFace(head, 40);
     this.face.addEventListener('click', () => void this.doAct('pat'));

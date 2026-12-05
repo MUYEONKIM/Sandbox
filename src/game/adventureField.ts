@@ -8,6 +8,7 @@ import { anyModalOpen } from '../ui/modal';
 import type { BossDot } from '../ui/minimap';
 import { statRows } from '../ui/adventure';
 import { gearKey, gearWindow, type GearUi } from '../ui/adventureGear';
+import { helpButton } from '../ui/help';
 import { bigOf, COUNT, countUp, type Counting } from '../ui/countUp';
 import { bigText, type Adventure } from './adventure';
 import { bpDots } from './adventureBattle';
@@ -616,6 +617,8 @@ export class AdventureField {
       leave.type = 'button';
       leave.textContent = '귀환';
       leave.addEventListener('click', () => this.hooks.leave());
+      // 콘텐츠 설명 ?(2026-12-05): [귀환] 오른쪽, 모험 맵 글
+      helpButton(r, 'advMap', { place: 'inline', anchor: this.hud });
     }
     this.paintGold(view?.inRun ? bigOf(view.runGold) : null);
     // 일곱 빛 들판: 선 구역의 빛과 보너스(상태). 구역이 바뀔 때만 고친다.
@@ -688,6 +691,8 @@ export class AdventureField {
     // 장착 칸과 무기 목록은 장비창으로 옮겼다(2026-11-21 디자인 23절). 판에는 스텟 줄만 남는다.
     const split = statRows(this.panel, this.adventure, view, true, (text) => (say.textContent = text));
     this.panel.append(say);
+    // 콘텐츠 설명 ?(2026-12-05): 판 오른쪽 위 구석(레벨 업 창도 같은 글)
+    helpButton(this.panel, 'advStats');
     if (up) {
       up.split = split;
       const row = element('adv-levelup-buttons', this.panel);
@@ -714,6 +719,8 @@ export class AdventureField {
     const sheetTop = this.sheet.scrollTop;
     this.gear.replaceChildren();
     gearWindow(this.gear, this.adventure, view, this.gearUi, this.map.id);
+    // 콘텐츠 설명 ?(2026-12-05): 장비창 오른쪽 위 구석
+    helpButton(this.gear, 'advGear');
     if (top) this.gear.scrollTop = top;
     if (sheetTop) this.sheet.scrollTop = sheetTop;
     this.gearStats.draws++;

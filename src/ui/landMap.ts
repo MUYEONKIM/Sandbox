@@ -593,7 +593,7 @@ export class LandMap {
       const [fx, fy, w, h, ax, ay] = art.frame;
       const { x0, y0, a, b } = footprintOf(id, x, y);
       const at = gridToWorld(x0 + a / 2, y0 + b / 2);
-      ctx.drawImage(sprite('furniture'), fx, fy, w, h, at.x - RECT.left - ax, at.y - lift - ay, w, h);
+      ctx.drawImage(sprite(art.sheet ?? 'furniture'), fx, fy, w, h, at.x - RECT.left - ax, at.y - lift - ay, w, h);
       return;
     }
     if (art.kind !== 'tile') return;

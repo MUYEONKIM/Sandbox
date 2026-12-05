@@ -4,6 +4,7 @@ import { formatNumber, levelNeed } from '../game/level';
 import { profitText, STOCK_INFO, type Market } from '../game/market';
 import { statEffect } from '../game/stats';
 import { element } from './dom';
+import { helpButton } from './help';
 import { goldText } from '../game/gold';
 import { titleEffect, titleGrade, type Titles } from '../game/titles';
 import { paintTitleChip, richNodes, titleIcon } from './title/chip';
@@ -56,7 +57,10 @@ export class InfoView {
     const worn = store.owned.find((t) => t.id === store.worn) ?? null;
     const shown = worn ?? store.owned.find((t) => t.kind === 'rich') ?? null;
     const grade = shown ? titleGrade(shown.id) : null;
-    const pick = element(grade ? `info-title-card tg-${grade}` : 'info-title-card empty', this.root, 'button') as HTMLButtonElement;
+    // 카드 오른쪽 위에 칭호 설명 ?(2026-12-05). 카드가 단추라 감싼 칸에 함께 둔다. 설명 판 자리는 정보창 전체로 잰다(다시 그려도 열려 있게).
+    const wrap = element('info-title-wrap', this.root);
+    const pick = element(grade ? `info-title-card tg-${grade}` : 'info-title-card empty', wrap, 'button') as HTMLButtonElement;
+    helpButton(wrap, 'title', { anchor: this.root });
     pick.type = 'button';
     if (grade) {
       // 큰 아이콘 오른쪽 위 작은 별은 2초마다 반짝인다(카드만, 이름표에는 없음)

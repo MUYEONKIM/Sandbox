@@ -1,6 +1,7 @@
 import { element } from './dom';
 import { sound } from '../sound/engine';
 import type { SfxKey } from '../sound/catalog';
+import { helpButton, type HelpSource } from './help';
 
 /**
  * 화면 가운데 작은 창(새 소식, 메모 쓰기와 읽기, 골드 버리기). 열 때 만들고 닫을 때 지운다.
@@ -53,6 +54,12 @@ export class Modal {
       if (!keep) this.close();
     });
     return button;
+  }
+
+  /** 콘텐츠 설명 ?(2026-12-05, help.ts)를 창 오른쪽 위 구석에 단다. */
+  help(source: HelpSource) {
+    helpButton(this.box, source);
+    return this;
   }
 
   whenClosed(callback: () => void) {

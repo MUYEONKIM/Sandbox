@@ -116,7 +116,7 @@ export class ForgeWindow extends PurchaseWindow {
     private readonly table: ForgeTable,
     private readonly actions: ForgeActions,
   ) {
-    super(parent, economy, '대장간', '무기를 사고, 망치로 두드려 강화하고, 팝니다. 강화할수록 비싸게 팔립니다.');
+    super(parent, economy, '대장간', '무기를 사고, 망치로 두드려 강화하고, 팝니다. 강화할수록 비싸게 팔립니다.', 'forge');
 
     const tabs = element('shop-amounts', this.root);
     for (const [id, label] of [

@@ -5,6 +5,7 @@ import { element } from './dom';
 import { byInput } from './touch';
 import { sound } from '../sound/engine';
 import { paintTitleChip } from './title/chip';
+import { helpButton } from './help';
 
 type LoadFame = (kind: FameKind) => Promise<{ rows: FameRow[]; me: FameRow | null } | null>;
 
@@ -76,6 +77,7 @@ export class FameWindow {
     this.root.hidden = true;
 
     element('office-title', this.root).textContent = '명예의 전당';
+    helpButton(this.root, 'fame');
     const tabs = element('board-tabs', this.root);
     for (const [kind, label] of FAME_TABS) {
       const button = element('board-tab', tabs, 'button') as HTMLButtonElement;

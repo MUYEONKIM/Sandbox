@@ -1,8 +1,11 @@
 import { MAP_SIZE } from '../config';
+import { toView } from '../iso';
 import type { Area } from '../game/maps';
 import type { Tile } from '../game/world';
 import { element } from './dom';
 import { FoldBox } from './fold';
+import { closeHelpFrom, helpButton } from './help';
+import type { HelpId } from './helpText';
 
 /** 칸 하나를 미니맵에서 몇 픽셀 옮길지. 맵처럼 2:1 마름모로 그린다. */
 const STEP_X = 2;
@@ -57,6 +60,9 @@ export class Minimap {
   private readonly mapButton: HTMLButtonElement;
   /** 지도 버튼을 눌렀을 때 */
   onMapButton: (() => void) | null = null;
+  /** 맵 이름 옆 콘텐츠 설명 ?(2026-12-05): 지금 맵의 글. 글이 없는 맵(숨은 방 등)에서는 숨긴다. */
+  private readonly helpBtn: HTMLButtonElement;
+  private help: HelpId | null = null;
 
   constructor(parent: HTMLElement) {
     const box = element('minimap', parent);
@@ -91,6 +97,16 @@ export class Minimap {
     this.bossKey.style.setProperty('--dot', COLOR_BOSS);
     this.bossKey.hidden = true;
     this.fold = new FoldBox('minimap', box, this.title);
+    this.helpBtn = helpButton(box, () => this.help, { place: 'fold' });
+    this.helpBtn.hidden = true;
+  }
+
+  /** 맵에 들어갈 때 그 맵의 설명 글(helpText.ts mapHelp). null이면 ?를 숨긴다. */
+  setHelp(id: HelpId | null) {
+    if (id === this.help) return;
+    closeHelpFrom(this.helpBtn);
+    this.help = id;
+    this.helpBtn.hidden = !id;
   }
 
   get folded() {
@@ -163,11 +179,15 @@ export class Minimap {
   /** 격자 위의 점을 미니맵 좌표로 옮긴다. 바닥 범위를 미니맵 가운데에 가득 차게 키운다. */
   private project(gx: number, gy: number) {
     const [x0, y0, x1, y1] = this.bounds;
-    const w = x1 - x0 + 1;
-    const d = y1 - y0 + 1;
+    // 화면 회전(Q/E): 점과 바닥 범위를 보기 좌표로 돌려 화면과 같이 돈다(제가 정한 것, 회전 0이면 그대로).
+    const p = toView(gx, gy);
+    const a = toView(x0, y0);
+    const b = toView(x1 + 1, y1 + 1);
+    const w = Math.abs(b.x - a.x);
+    const d = Math.abs(b.y - a.y);
     const zoom = MAP_SIZE / Math.max(w, d);
-    const u = (gx - x0) * zoom;
-    const v = (gy - y0) * zoom;
+    const u = (p.x - Math.min(a.x, b.x)) * zoom;
+    const v = (p.y - Math.min(a.y, b.y)) * zoom;
     const backX = WIDTH / 2 - ((w - d) / 2) * zoom * STEP_X;
     const backY = HEIGHT / 2 - ((w + d) / 2) * zoom * STEP_Y;
     return { x: backX + (u - v) * STEP_X, y: backY + (u + v) * STEP_Y };

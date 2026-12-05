@@ -1,4 +1,5 @@
 import type { Area } from '../game/maps';
+import { turnPoint } from '../iso';
 import { SNAIL_COLORS } from '../game/casino';
 import {
   BULL,
@@ -1433,8 +1434,26 @@ const EDGE_COLORS: Record<string, number[]> = {
   farmcoop: [0x4a3220, 0x3a2614],
 };
 
-/** 바닥 윗면과 앞쪽 두께를 칠한다. */
-function paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]: number[]) {
+/** 앞 변이 된 벽의 걸어 지나가는 문 자리: 앞-왼쪽 변(보기 +y)의 안쪽 x 칸, 앞-오른쪽 변(보기 +x)의 안쪽 y 칸 */
+interface Sills {
+  left: Set<number>;
+  right: Set<number>;
+}
+
+function sillCells(plan: FloorPlan, view: Area, r: number, n: number): Sills {
+  const sills: Sills = { left: new Set(), right: new Set() };
+  for (const portal of plan.portals) {
+    if (!portal.door || !portal.landing) continue;
+    const dir = turnPoint(portal.x - portal.landing.x, portal.y - portal.landing.y, r, 0);
+    const at = turnPoint(portal.landing.x, portal.landing.y, r, n - 1);
+    if (dir.x === 0 && dir.y === 1) sills.left.add(at.x - view[0]);
+    else if (dir.x === 1 && dir.y === 0) sills.right.add(at.y - view[1]);
+  }
+  return sills;
+}
+
+/** 바닥 윗면과 앞쪽 두께를 칠한다. sills가 있으면 그 칸의 앞 두께는 문틀 조각 색이다. */
+function paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]: number[], sills?: Sills) {
   const { p, w, d, cx } = painter;
 
   // 바닥 앞쪽 두께. 앞 모서리를 기준으로 왼쪽은 앞-왼쪽 변, 오른쪽은 앞-오른쪽 변이다.
@@ -1442,7 +1461,8 @@ function paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]:
   for (let sx = 0; sx < p.w; sx++) {
     const t = (sx + 0.5 - cx) / 16;
     const base = sx < corner ? WALL_H + (t + 2 * d) * 8 : WALL_H + (2 * w - t) * 8;
-    for (let e = 0; e < EDGE; e++) p.set(sx, base + e, sx < corner ? leftEdge : rightEdge);
+    const sill = sills && (sx < corner ? sills.left.has(Math.floor(t + d)) : sills.right.has(Math.floor(w - t)));
+    for (let e = 0; e < EDGE; e++) p.set(sx, base + e, sill ? DOOR_SILL[e === 0 ? 1 : 0] : sx < corner ? leftEdge : rightEdge);
   }
 
   for (let sy = WALL_H; sy <= WALL_H + (w + d) * 8; sy++) {
@@ -1457,12 +1477,49 @@ function paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]:
   }
 }
 
-/** 층 하나를 그린다. 같은 층은 처음 들어갈 때 한 번만 그리면 된다. */
-export function paintInterior(id: TowerId): HTMLCanvasElement {
+/** 앞 변 바닥 턱에 칠하는 문틀 조각 색(2026-12-05 Q/E 회전, 제가 정한 것): 문짝 나무색, 위 1px 밝은 줄 */
+const DOOR_SILL = [0x6b4a32, 0x8a6446];
+
+/**
+ * 화면 회전 r로 본 층의 바닥 사각형(보기 칸 번호, Area 꼴)과 보기 칸 → 월드 칸(이어진 점) 셈. n은 맵 한 변 칸 수다.
+ * 회전 0이면 area 그대로다.
+ */
+export function interiorView(area: Area, r: number, n: number) {
+  const [x0, y0, x1, y1] = area;
+  const a = turnPoint(x0, y0, r, n);
+  const b = turnPoint(x1 + 1, y1 + 1, r, n);
+  const vx0 = Math.min(a.x, b.x);
+  const vy0 = Math.min(a.y, b.y);
+  const view: Area = [vx0, vy0, Math.max(a.x, b.x) - 1, Math.max(a.y, b.y) - 1];
+  const back = (4 - r) % 4;
+  return { view, toWorld: (vx: number, vy: number) => turnPoint(vx, vy, back, n) };
+}
+
+/**
+ * 층 하나를 그린다. 같은 층은 처음 들어갈 때 한 번만 그리면 된다.
+ * r(화면 회전, 2026-12-05 Q/E 1단계)이 0이 아니면 빌라 방(빈방 'plain')만 된다: 바닥 무늬는 월드 칸을 따라 돌고, 뒤가 된 두 변에 같은 민 벽을 세운다.
+ * 걸어 지나가는 문이 앞 변이 된 벽에 있으면 앞 변 바닥 턱의 문 자리에 문틀 조각을 칠한다(계획서 4.2의 4). n은 맵 한 변 칸 수다.
+ */
+export function paintInterior(id: TowerId, r = 0, n = 0): HTMLCanvasElement {
   const plan = FLOORS[id];
-  const painter = new Painter(plan.area);
+  const { view, toWorld } = interiorView(plan.area, r, n);
+  const painter = new Painter(view);
   const { p } = painter;
-  paintSlab(painter, FLOOR_SHADERS[plan.style](painter, plan), EDGE_COLORS[plan.style]);
+  const shader = FLOOR_SHADERS[plan.style](painter, plan);
+  if (!r) paintSlab(painter, shader, EDGE_COLORS[plan.style]);
+  else {
+    // 바닥 무늬 셈에는 월드 칸 기준 안쪽 좌표를 넘긴다(빈방 무늬는 칸마다 고른 돌 색과 줄눈뿐이라 돌려도 같은 칸이 같은 색).
+    const [ax, ay] = plan.area;
+    paintSlab(
+      painter,
+      (gx, gy, sx, sy) => {
+        const w = toWorld(view[0] + gx, view[1] + gy);
+        return shader(w.x - ax, w.y - ay, sx, sy);
+      },
+      EDGE_COLORS[plan.style],
+      sillCells(plan, view, r, n),
+    );
+  }
 
   // 시작마을로 나가는 문 앞 발판. 앞-오른쪽 변(x 끝)의 문이면 y로 길고, 앞-왼쪽 변(y 끝)의 문이면 x로 길다.
   // 나가는 문(2026-11-28, 걸어서 지나가는 문)은 발판 가운데 칸이 첫 문 포탈의 문 앞 칸이다. 문 그림은 발판 앞 변에 선다(GameScene).
@@ -1487,8 +1544,9 @@ function originOf([, y0, , y1]: Area, corner: { x: number; y: number }) {
   return { left: corner.x - (y1 - y0 + 1) * 16, top: corner.y - WALL_H };
 }
 
-export function interiorOrigin(id: TowerId, corner: { x: number; y: number }) {
-  return originOf(FLOORS[id].area, corner);
+/** corner는 보기에서 바닥 뒤쪽 모서리의 월드 좌표다. r·n은 paintInterior와 같다(회전 0이면 층 넓이 그대로). */
+export function interiorOrigin(id: TowerId, corner: { x: number; y: number }, r = 0, n = 0) {
+  return originOf(interiorView(FLOORS[id].area, r, n).view, corner);
 }
 
 /** 두 색을 t만큼 섞는다. */

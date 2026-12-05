@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { BLOCK_IDS, BLOCKS, blockArt, layerSheet, tileSheet, wallFrame, wallSheet, type BlockId } from '../blocks';
 import { WALL_H } from '../art/interior';
 import { spritePixels, sprite, type SpriteName } from '../art/sprites';
-import { gridToWorld } from '../iso';
+import { projectView, viewCell, viewDir, viewRect, viewTurn, worldCell } from '../iso';
 import { OUTDOOR_FRAMES, ROOM_WALL_FRAMES } from '../roomDecor';
 import { USE_LAYER_FRAMES, USE_WALL_FRAMES } from '../roomUse';
 import { MORE_LAYER_FRAMES } from '../roomMore';
@@ -61,9 +61,34 @@ export function wallNext(cell: WallCell, k: number): WallCell {
   return cell.side === 'right' ? { ...cell, x: cell.x + k } : { ...cell, y: cell.y + k };
 }
 
-/** 벽 칸의 아래 모서리 기준점(월드 px): 오른쪽 벽은 칸 왼쪽 끝, 왼쪽 벽은 칸 오른쪽 끝이다. */
-function wallBase(cell: WallCell) {
-  return cell.side === 'right' ? gridToWorld(cell.x, cell.y + 1) : gridToWorld(cell.x + 1, cell.y);
+/**
+ * 월드 벽 칸이 지금 화면 회전에서 어느 쪽 뒤 벽으로 보이는지(2026-12-05 Q/E 회전). 앞 변이 된 벽이면 null이고 그 벽의 것은 그리지 않는다.
+ * 월드 오른쪽 벽(−y 변)은 회전 0에서 오른쪽, 회전 3에서 왼쪽이다. 월드 왼쪽 벽(−x 변)은 회전 0에서 왼쪽, 회전 1에서 오른쪽이다.
+ */
+export function viewSide(cell: WallCell): WallSide | null {
+  const n = cell.side === 'right' ? viewDir(0, -1) : viewDir(-1, 0);
+  if (n.dx === 0 && n.dy === -1) return 'right';
+  if (n.dx === -1 && n.dy === 0) return 'left';
+  return null;
+}
+
+/** 벽을 따라 잰 보기 좌표(화면 오른쪽 벽은 보기 x, 왼쪽 벽은 보기 y). 클수록 화면 앞쪽 칸이다. */
+export function wallAlong(cell: WallCell) {
+  const c = viewCell(cell.x, cell.y);
+  return (viewSide(cell) ?? cell.side) === 'right' ? c.x : c.y;
+}
+
+/** span칸 벽걸이의 그림 기준 칸: 차지하는 칸 중 화면에서 벽을 따라 가장 뒤 칸(회전 0이면 cell 그대로) */
+function wallAnchor(cell: WallCell, span: number) {
+  if (span <= 1 || !viewTurn()) return cell;
+  const last = wallNext(cell, span - 1);
+  return wallAlong(last) < wallAlong(cell) ? last : cell;
+}
+
+/** 벽 칸의 아래 모서리 기준점(월드 px): 화면 오른쪽 벽은 칸 왼쪽 끝, 왼쪽 벽은 칸 오른쪽 끝이다. */
+function wallBase(cell: WallCell, side = viewSide(cell) ?? cell.side) {
+  const c = viewCell(cell.x, cell.y);
+  return side === 'right' ? projectView(c.x, c.y + 1) : projectView(c.x + 1, c.y);
 }
 
 /**
@@ -122,31 +147,40 @@ export function backWallHang(mapId: string, id: BlockId, cell: WallCell): number
   return low + art.frame[3] <= WALL_H - HANG_MARGIN ? low : null;
 }
 
-/** 화면 점 (wx, wy)가 가리키는 뒤쪽 벽 칸. 벽면(바닥에서 WALL_H px까지) 밖이면 null */
+/** 화면 점 (wx, wy)가 가리키는 뒤쪽 벽 칸(지금 화면에서 뒤 벽인 것만). 벽면(바닥에서 WALL_H px까지) 밖이면 null */
 export function wallAtPoint(mapId: string, wx: number, wy: number): WallCell | null {
   const floor = floorOf(mapId);
   if (!floor) return null;
   const [x0, y0, x1, y1] = floor.area;
-  const only = WALL_SIDES[mapId];
-  const corner = gridToWorld(x0, y0);
+  const view = viewRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  const corner = projectView(view.x0, view.y0);
   const right = Math.floor(wx - corner.x);
-  if (right >= 0 && right < (x1 - x0 + 1) * 16 && only !== 'left') {
+  if (right >= 0 && right < view.a * 16) {
     const v = corner.y + Math.floor(right / 2) - wy;
-    if (v >= 0 && v < WALL_H) return { x: x0 + Math.floor(right / 16), y: y0 - 1, side: 'right' };
+    if (v >= 0 && v < WALL_H) {
+      const w = worldCell(view.x0 + Math.floor(right / 16), view.y0 - 1);
+      const cell = wallCellAt(mapId, w.x, w.y);
+      if (cell && viewSide(cell) === 'right') return cell;
+    }
   }
   const left = Math.floor(corner.x - 1 - wx);
-  if (left >= 0 && left < (y1 - y0 + 1) * 16 && only !== 'right') {
+  if (left >= 0 && left < view.b * 16) {
     const v = corner.y + Math.floor(left / 2) - wy;
-    if (v >= 0 && v < WALL_H) return { x: x0 - 1, y: y0 + Math.floor(left / 16), side: 'left' };
+    if (v >= 0 && v < WALL_H) {
+      const w = worldCell(view.x0 - 1, view.y0 + Math.floor(left / 16));
+      const cell = wallCellAt(mapId, w.x, w.y);
+      if (cell && viewSide(cell) === 'left') return cell;
+    }
   }
   return null;
 }
 
 /** 벽 칸의 테두리 네 점(월드 px, 벽을 따라 span칸): 아래 두 점, 위 두 점 */
 export function wallOutline(cell: WallCell, span = 1) {
-  const b = wallBase(cell);
+  const side = viewSide(cell) ?? cell.side;
+  const b = wallBase(wallAnchor(cell, span), side);
   const w = span * 16;
-  const far = cell.side === 'right' ? { x: b.x + w, y: b.y + w / 2 } : { x: b.x - w, y: b.y + w / 2 };
+  const far = side === 'right' ? { x: b.x + w, y: b.y + w / 2 } : { x: b.x - w, y: b.y + w / 2 };
   return [b, far, { x: far.x, y: far.y - WALL_H }, { x: b.x, y: b.y - WALL_H }];
 }
 
@@ -312,13 +346,22 @@ export function placeWallDecorAt(image: Phaser.GameObjects.Image, id: BlockId, s
   return true;
 }
 
-/** 벽지·벽걸이 그림을 벽 칸에 맞춘다. up은 그림을 디자인 높이보다 더 올리는 px(문 위로 올린 벽걸이). 그림이 없으면 false */
+/**
+ * 벽지·벽걸이 그림을 벽 칸에 맞춘다. up은 그림을 디자인 높이보다 더 올리는 px(문 위로 올린 벽걸이). 그림이 없으면 false
+ * 화면 회전으로 그 벽이 앞 변이 되었으면 숨기고 false다(월드 칸에는 그대로 있다).
+ */
 export function placeWallDecor(image: Phaser.GameObjects.Image, id: BlockId, cell: WallCell, up = 0) {
-  const name = `${id}:${cell.side}`;
+  const side = viewSide(cell);
+  if (!side) {
+    image.setVisible(false);
+    return false;
+  }
+  const name = `${id}:${side}`;
   const at = wallArts.get(name);
   if (!at) return false;
-  const base = wallBase(cell);
-  image.setTexture(WALL_DECOR_TEXTURE, name).setOrigin(0, 0).setPosition(base.x + at.dx, base.y + at.dy - up);
+  const art = blockArt(id);
+  const base = wallBase(wallAnchor(cell, art.kind === 'hang' ? art.span : 1), side);
+  image.setVisible(true).setTexture(WALL_DECOR_TEXTURE, name).setOrigin(0, 0).setPosition(base.x + at.dx, base.y + at.dy - up);
   return true;
 }
 

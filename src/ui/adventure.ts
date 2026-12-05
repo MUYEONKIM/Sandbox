@@ -10,6 +10,8 @@ import { element } from './dom';
 import { Modal } from './modal';
 import { sound } from '../sound/engine';
 import type { SfxKey } from '../sound/catalog';
+import { helpButton } from './help';
+import type { HelpId } from './helpText';
 
 /**
  * 모험 창(2026-11-17, 기획 docs/balance/dungeon-rework.md 3장, 디자인 세션 시안 adventure-ui.md 4장).
@@ -36,6 +38,9 @@ const TABS: [Tab, string][] = [
   ['gear', '장신구'],
   ['collection', '컬렉션'],
 ];
+
+/** 탭마다 ? 설명 글(helpText.ts) */
+const TAB_HELP: Record<Tab, HelpId> = { enter: 'advEnter', stats: 'advStats', shop: 'advShop', gear: 'advGear', collection: 'advCollection' };
 
 /** 서버 오류 글을 보이는 말로 */
 const FAIL: Record<string, string> = {
@@ -443,6 +448,8 @@ export class AdventureWindow {
     this.root = element('office adv-window', parent);
     this.root.hidden = true;
     element('office-title', this.root).textContent = '모험';
+    // 콘텐츠 설명 ?(2026-12-05): 지금 고른 탭의 글
+    helpButton(this.root, () => TAB_HELP[this.tab]);
     this.status = element('adv-status', this.root);
     const bar = element('adv-tabs', this.root);
     for (const [id, label] of TABS) this.tabs.set(id, button('adv-tab', bar, label, () => this.show(id)));

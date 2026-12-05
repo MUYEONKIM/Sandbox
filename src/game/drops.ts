@@ -168,6 +168,11 @@ export class GroundItems {
     for (const id of [...this.shown.keys()]) this.remove(id);
   }
 
+  /** 화면 회전(Q/E) 뒤: 놓인 것을 새 자리에 다시 그린다(빌라 방에 놓인 몇 개뿐이라 다시 만든다). */
+  relayout() {
+    if (this.shown.size) this.set([...this.shown.values()].map(({ item }) => item));
+  }
+
   /** 칸 (x, y)에 놓인 것, 나중에 놓인 것부터 */
   at(x: number, y: number): GroundItem[] {
     const items: GroundItem[] = [];

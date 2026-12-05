@@ -1,3 +1,5 @@
+import { worldDir } from '../iso';
+
 /** 격자 기준 이동량 */
 export interface Dir {
   dx: number;
@@ -28,7 +30,8 @@ const MOVE_KEYS: Record<string, readonly [number, number]> = {
  */
 function toDir(sx: number, sy: number): Dir | null {
   if (!sx && !sy) return null;
-  return { dx: Math.sign(sx + sy), dy: Math.sign(sy - sx) };
+  // 화면을 돌렸으면(Q/E) 화면 방향을 월드 방향으로 되돌린다(iso.ts worldDir, 회전 0이면 그대로).
+  return worldDir(Math.sign(sx + sy), Math.sign(sy - sx));
 }
 
 function isShift(e: KeyboardEvent) {
@@ -50,6 +53,8 @@ interface KeyActions {
   onMap(): void;
   /** U: 화면의 인터페이스를 모두 숨기고 다시 보인다(2026-11-27 사용자 "특정키 누르면 인터페이스들 다 안보이게", 키는 코드 세션 7이 정함). */
   onHideUi(): void;
+  /** Q·E: 화면을 90도 돌린다(2026-12-05, Q가 −1, E가 +1). 돌리지 않는 맵에서는 받는 쪽이 아무것도 하지 않는다. */
+  onTurn(step: 1 | -1): void;
 }
 
 /** event.code는 물리 키 위치를 뜻해서, 한글 입력 상태에서도 WASD와 I가 동작한다. */
@@ -129,6 +134,8 @@ export class Keys {
       this.actions.onMap();
     } else if (e.code === 'KeyU') {
       this.actions.onHideUi();
+    } else if (e.code === 'KeyQ' || e.code === 'KeyE') {
+      this.actions.onTurn(e.code === 'KeyE' ? 1 : -1);
     } else if (e.code === 'Escape') {
       this.actions.onEscape();
     } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {

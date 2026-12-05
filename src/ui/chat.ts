@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../net/session';
 import { element } from './dom';
+import { helpButton } from './help';
 import { foldButton, isFolded, saveFolded, showFoldButton } from './fold';
 import { TOUCH } from './touch';
 import { sound } from '../sound/engine';
@@ -89,6 +90,8 @@ export class ChatBox {
     );
     chip.addEventListener('click', () => this.setFolded(false));
     foldButton(box, () => this.setFolded(true)).classList.add('chat-fold');
+    // 콘텐츠 설명 ?(2026-12-05): 접기 단추 왼쪽. 접으면 함께 숨는다(help.css).
+    helpButton(box, 'chat', { place: 'fold' });
     this.folded = isFolded('chat');
     box.classList.toggle('folded', this.folded);
     this.entry = element('chat-entry', box);

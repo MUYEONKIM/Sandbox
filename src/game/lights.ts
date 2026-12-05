@@ -3,7 +3,7 @@ import { BLOCK_HEIGHT, TILE_W } from '../config';
 import { groundPoint, sprite } from '../art/sprites';
 import { BLOCKS } from '../blocks';
 import { ensureGlowTexture, ensureLookTexture, FIXED_LIGHTS, GLOW_LOOKS, GLOW_TEXTURE, LIGHT_BLOCKS, type GlowLook, type GlowLookId } from '../art/glow';
-import { gridToWorld, keepDepth, tileCenter } from '../iso';
+import { gridToWorld, keepDepth, projectView, tileCenter } from '../iso';
 import { CEIL_Z } from '../config';
 import { ROOM_LIGHTS } from '../roomDecor';
 import { LIGHT_TONES, USE_LIGHTS } from '../roomUse';
@@ -102,9 +102,10 @@ function lightSpot(id: string, look: GlowLook, x: number, y: number, lift: numbe
   const name = art.sprite as Parameters<typeof sprite>[0];
   const image = sprite(name);
   const foot = groundPoint(name);
-  const footX = gridToWorld(0, 1).x - Math.floor((image.width - TILE_W) / 2) + foot.x;
-  const footY = gridToWorld(1, 1).y;
-  const ground = gridToWorld(fixed.gx, fixed.gy);
+  // 그림 안 자리 차이라 화면 회전과 상관없이 회전 0 투영으로 센다(그림은 한 시점뿐).
+  const footX = projectView(0, 1).x - Math.floor((image.width - TILE_W) / 2) + foot.x;
+  const footY = projectView(1, 1).y;
+  const ground = projectView(fixed.gx, fixed.gy);
   const dx = ground.x - footX;
   const dy = ground.y - footY;
   return { px: c.x + dx, py: c.y + dy, hx: c.x + dx, hy: c.y - lift + dy - look.head };

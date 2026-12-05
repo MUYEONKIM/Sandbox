@@ -36,7 +36,7 @@ export class ExchangeWindow extends PurchaseWindow {
     private readonly market: Market,
     private readonly actions: ExchangeActions,
   ) {
-    super(parent, economy, '증권거래소', '오르면 내 실력, 내리면 세력 탓.');
+    super(parent, economy, '증권거래소', '오르면 내 실력, 내리면 세력 탓.', 'exchange');
     this.root.classList.add('exchange');
     this.note = element('exchange-note', this.root);
 

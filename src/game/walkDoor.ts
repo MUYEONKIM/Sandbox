@@ -109,7 +109,8 @@ export class WalkDoor {
 
   /** 화면 점 (wx, wy)가 문 그림 위인지(휴대폰에서 문을 눌렀을 때) */
   contains(wx: number, wy: number) {
-    const { x, y } = this.images[0];
-    return wx >= x && wx < x + this.size.w && wy >= y && wy < y + this.size.h;
+    const { x, y, visible } = this.images[0];
+    // 화면 회전으로 문 벽이 앞 변이 되어 숨긴 문(빌라 방)은 누를 수 없다.
+    return visible && wx >= x && wx < x + this.size.w && wy >= y && wy < y + this.size.h;
   }
 }

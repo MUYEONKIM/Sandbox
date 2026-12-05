@@ -60,8 +60,12 @@ export const LIGHT_BLOCKS: Readonly<Record<string, GlowLookId>> = {
   f_lamp_simple_2: 'lamp_simple',
   f_heater_round_on_1: 'heater_round',
   f_heater_round_on_2: 'heater_round',
+  f_heater_round_on_3: 'heater_round',
+  f_heater_round_on_4: 'heater_round',
   f_heater_rect_on_1: 'heater_rect',
   f_heater_rect_on_2: 'heater_rect',
+  f_heater_rect_on_3: 'heater_rect',
+  f_heater_rect_on_4: 'heater_rect',
   // 2026-11-16 사용자 "가로등을 플레이어도 설치": 작업장·농장 등 기둥과 같은 그림과 빛
   street_lamp: 'lantern',
 };

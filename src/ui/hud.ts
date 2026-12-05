@@ -7,6 +7,7 @@ import { isPotion, isSeed, isWeapon, paintItem, paintWeaponIcon, type GearRef, t
 import { goldTier } from '../art/goldArt';
 import { element } from './dom';
 import { foldButton } from './fold';
+import { helpButton } from './help';
 import type { MyStatus } from './info';
 import { COUNT, countUp, type Counting } from './countUp';
 import { LevelBar, type LevelPlayOptions } from './levelUpAnim';
@@ -253,6 +254,11 @@ export class Hud {
       });
       this.viewButtons.set(id, button);
     }
+    // 콘텐츠 설명 ?(2026-12-05): 탭 줄 오른쪽 끝. 정보창이면 정보창 글, 인벤토리면 큰 탭(꾸미기·전투·그 밖)에 따른 글.
+    helpButton(views, () => (this.view === 'info' ? 'info' : this.group === 'build' ? 'build' : this.group === 'battle' ? 'combat' : 'bag'), {
+      place: 'inline',
+      anchor: this.panel,
+    });
     this.infoPane = element('panel-pane', this.panel);
     this.bagPane = element('panel-pane', this.panel);
     // 가진 골드와 버리기 버튼(2026-11-13 사용자 요청 "인벤토리에서 나의 골드 옆에 '버리기' 버튼")

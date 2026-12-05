@@ -945,3 +945,18 @@
   --g-deep: #6a2246;
   --g-pale: #f1c9d8;
 }
+
+/* 펫 ? 설명 앞 소개 세 줄(2026-12-05 콘텐츠 ?). 아래 값 설명과 줄로 나눈다. */
+.pet-help-intro {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--panel-edge);
+}
+
+.pet-help-intro p {
+  margin: 0;
+}
+
+.pet-help-intro p + p {
+  margin-top: 4px;
+}

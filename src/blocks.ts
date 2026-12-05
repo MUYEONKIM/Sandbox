@@ -17,7 +17,7 @@ const TILE_COLUMNS = 11;
  * cube: block-textures.png의 텍스처 칸으로 그린 상자(기본 블록). 그 위에 다른 블록을 쌓을 수 있다. side는 옆면 텍스처.
  * sprite: public/sprites의 그림 한 장을 칸 위에 세운다(나무, 가구).
  * tile: tiles.png의 칸 그림이고, 같은 칸에는 늘 같은 그림이 나오도록 위치로 하나를 고른다(꽃, 바위 등).
- * furniture: furniture.png 한 장 안의 한 자리(사용자가 준 실내 꾸미기 에셋, src/furniture.ts).
+ * furniture: furniture.png 한 장 안의 한 자리(사용자가 준 실내 꾸미기 에셋, src/furniture.ts). sheet가 있으면 그 시트(뒷모습 furniture-back, 2026-12-05).
  *   frame은 [x, y, 너비, 높이, 차지하는 칸들의 가운데에 맞출 점 x, y, 차지하는 칸 수 x 방향, y 방향]이다.
  */
 export type Frame = readonly [number, number, number, number, number, number, number, number];
@@ -42,12 +42,13 @@ export type RoomSheet =
   | 'room/new-decor'
   | 'room/room-decor-4'
   | 'room/room-decor-4-sides'
-  | 'room/room-decor-xmas';
+  | 'room/room-decor-xmas'
+  | 'room/room-decor-back';
 export type BlockArt =
   | { kind: 'cube'; texture: number; side?: number }
   | { kind: 'sprite'; sprite: SpriteName }
   | { kind: 'tile'; tiles: readonly number[] }
-  | { kind: 'furniture'; frame: Frame }
+  | { kind: 'furniture'; sheet?: 'furniture-back'; frame: Frame }
   | { kind: 'room'; sheet: RoomSheet; slot: 'floor' | 'rug' | 'top' | 'ceil'; frame: Frame }
   | { kind: 'paper'; sheet: 'room/wall-textures' | 'room/wall-textures-more' | 'room/wall-textures-3' | 'room/wall-textures-plain'; frame: readonly [number, number, number, number] }
   | {
@@ -480,7 +481,7 @@ export function paintBlockIcon(id: BlockId): HTMLCanvasElement {
     const [x, y, w, h] = art.frame;
     const size = Math.max(w, h);
     canvas.width = canvas.height = size;
-    context.drawImage(sprite('furniture'), x, y, w, h, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);
+    context.drawImage(sprite(art.sheet ?? 'furniture'), x, y, w, h, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);
     return canvas;
   }
   if (art.kind === 'room' || art.kind === 'hang') {

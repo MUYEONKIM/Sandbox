@@ -5,6 +5,7 @@ import { BackdropFloorJob, hasBackdropFloor, paintBackdropPlaceholder, paintWork
 import type { BackdropSource } from '../art/backdropFloor';
 import {
   interiorOrigin,
+  interiorView,
   paintInterior,
   paintRailing,
 } from '../art/interior';
@@ -51,9 +52,9 @@ import { fieldTileFrame } from '../fieldTiles';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
-import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_STEP_MS } from './walkDoor';
+import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { inTalkRange, NPC_OPEN_DELAY_MS, NpcCrew, type Npc, type NpcWindow } from './npcs';
-import { BALCONY_RAIL_ART, POSE_FRAMES, USE_SEATS } from '../roomUse';
+import { BALCONY_RAIL_ART, POSE_FRAMES, USE_SEATS, type SeatInfo } from '../roomUse';
 import type { DayPhase } from './daylight';
 import {
   backWallHang,
@@ -70,6 +71,8 @@ import {
   wallFront,
   wallNext,
   wallOutline,
+  viewSide,
+  wallAlong,
   CEIL_MAPS,
   WALL_DECOR_MAPS,
   WALL_PAPER_OFF,
@@ -90,7 +93,8 @@ import {
   TILE_W,
   ZOOM,
 } from '../config';
-import { depthOf, gridToWorld, keepDepth, tileCenter, worldToGrid } from '../iso';
+import { areaDepth, depthOf, gridToWorld, keepDepth, projectView, setView, tileCenter, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
+import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
 import { cropOfSeed, isBlockItem, isGearRef, isPotion, isSeed, itemName, WEAPON_IDS, WEAPONS, type ItemId, type PotionId, type WeaponId } from '../items';
 import type {
   Bounty,
@@ -191,6 +195,7 @@ import {
   VILLA_HALL,
   VILLA_HALL_DOORS,
   VILLA_PLATE_LIFT,
+  VILLA_ROOM,
   VILLA_ROOM_DOOR,
   isTower,
   TICKER_LIFT,
@@ -255,6 +260,7 @@ import { bigText } from './adventure';
 import { cropStateText, FARM_DO_LABEL, FarmField, GRADE_NAME, isPlot, leftTick, ownerWord, plotAction, plotCardLines, plotSecond, registerFarmTextures, ripeAt, sectorOf, showsCard, showsSeeds, votesText, type CropId, type Grade, type Plot, type PlotSituation } from './farm';
 import type { CoopWindow } from '../ui/coop';
 import { Modal } from '../ui/modal';
+import { mapHelp } from '../ui/helpText';
 import { element } from '../ui/dom';
 import { byInput } from '../ui/touch';
 import { sound } from '../sound/engine';
@@ -283,6 +289,48 @@ const ZOOM_KEY = 'camera-zoom';
 
 function nearestZoom(zoom: number) {
   return ZOOM_LEVELS.reduce((best, level) => (Math.abs(level - zoom) < Math.abs(best - zoom) ? level : best));
+}
+
+/**
+ * Q/E 화면 회전(2026-12-05, 공유 노트 plan-rotate-1205.md 1단계): 돌릴 수 있는 맵은 빌라 방 201~210뿐이다. 다른 맵에서는 Q/E가 아무 일도 하지 않는다(제가 정한 것).
+ * 맵마다 마지막 회전을 이 브라우저에 기억한다(서버에는 저장하지 않음, 제가 정한 것).
+ */
+const canTurn = (id: string) => isVillaRoom(id);
+/** 빌라 방 바닥·벽 그림 텍스처 이름(회전마다 한 장, 열 방이 같이 씀). 회전 0은 예전 이름 그대로 */
+const villaRoomKey = (r: number) => (r ? `interior-villa-room-r${r}` : 'interior-villa-room');
+const TURN_KEY = 'view-turn:';
+/** 한 번 돈 뒤 다음 회전까지(ms): 1초에 4번까지(제가 정한 것) */
+const TURN_GAP_MS = 250;
+/** 돌리는 순간을 덮는 짧은 어둡기에서 밝히기(ms, 제가 정한 것) */
+const TURN_FADE_MS = 140;
+
+/** 180도 돌린 그림에서 보는 쪽 */
+const TURNED_FACE = { SW: 'NE', NE: 'SW', SE: 'NW', NW: 'SE' } as const;
+
+/** 평면 깔개를 180도 돌려 그렸을 때(facing.ts shownBlock turned) 앉는·눕는 자리도 그림 기준점 둘레로 180도 돌린다. */
+function turnSeat(seat: SeatInfo | undefined, turned: boolean): SeatInfo | undefined {
+  if (!seat || !turned) return seat;
+  return {
+    sit: seat.sit?.map((spot) => ({ ...spot, dx: -spot.dx, dy: -spot.dy, face: TURNED_FACE[spot.face] })),
+    lie: seat.lie && { head: [-seat.lie.head[0], -seat.lie.head[1]], foot: [-seat.lie.foot[0], -seat.lie.foot[1]], z: seat.lie.z },
+  };
+}
+
+function savedTurn(id: string) {
+  try {
+    return (Number(localStorage.getItem(TURN_KEY + id)) || 0) & 3;
+  } catch {
+    return 0;
+  }
+}
+
+function saveTurn(id: string, r: number) {
+  try {
+    if (r) localStorage.setItem(TURN_KEY + id, String(r));
+    else localStorage.removeItem(TURN_KEY + id);
+  } catch {
+    // 저장하지 못해도 이번 접속 동안은 돈 채로 둔다.
+  }
 }
 
 /** 이 브라우저에 기억한 화면 배율. 없거나 읽지 못하면 기본 배율 */
@@ -822,6 +870,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private dayPhase: DayPhase = 'morning';
   /** 내가 가구에 앉았거나 누웠는지: 자세, 일어나 설 칸, 앉은 칸 */
   private seated: { kind: Posture; from: Tile; seat: Tile } | null = null;
+  /** 건물 안 층 바닥·벽 그림과 빌라 방 현관문 그림(화면 회전 때 바꿔 끼움). 다른 맵이면 null */
+  private interiorFloor: Phaser.GameObjects.Image | null = null;
+  private villaDoorImage: Phaser.GameObjects.Image | null = null;
+  /** Q/E: 아직 하지 않은 마지막 회전(±1, 없으면 0), 기다리는 타이머, 마지막으로 돈 시각 */
+  private turnWanted: 1 | -1 | 0 = 0;
+  private turnTimer: Phaser.Time.TimerEvent | null = null;
+  private turnAt = -Infinity;
+  /** 회전을 잰 값(개발 확인용): 바닥 굽기와 바꾸는 일 ms */
+  readonly turnTimes: { r: number; bakeMs: number; swapMs: number }[] = [];
   /** 앉았거나 누운 다른 사람: id → 자세 */
   private readonly otherPoses = new Map<string, Posture>();
   private lastToggleAt = 0;
@@ -1044,13 +1101,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     registerFarmTextures(this);
   }
 
-  /** 가구 그림(furniture.png 한 장)을 등록하고 가구마다 그 안의 자리를 프레임으로 나눈다. 블록 id가 프레임 이름이다. */
+  /** 가구 그림(furniture.png와 뒷모습 furniture-back.png)을 등록하고 가구마다 그 안의 자리를 프레임으로 나눈다. 블록 id가 프레임 이름이다. */
   private furnitureTexture() {
     if (this.textures.exists('furniture')) return;
-    const texture = this.textures.addImage('furniture', sprite('furniture'))!;
+    const front = this.textures.addImage('furniture', sprite('furniture'))!;
+    const back = this.textures.addImage('furniture-back', sprite('furniture-back'))!;
     for (const [id, { art }] of Object.entries(FURNITURE_BLOCKS)) {
       const [x, y, w, h] = art.frame;
-      texture.add(id, 0, x, y, w, h);
+      ('sheet' in art ? back : front).add(id, 0, x, y, w, h);
     }
   }
 
@@ -1478,6 +1536,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 4층 숨은 방은 2026-11-27부터 따로 된 방(맵)이다. 들어오면 방 이름 글을 띄운다(예전 4층 안에서 드러날 때와 같음).
     if (id === 'hideout') this.hud.announce(HIDEOUT.title);
     this.world = new World(generateMap(id), this.visiblePortals(id));
+    // 화면 회전: 맵에 들어가며 그 맵의 회전을 먼저 정한다(돌리지 않는 맵은 늘 0). 아래 그리기가 모두 이것을 따른다.
+    setView(canTurn(id) ? savedTurn(id) : 0, this.world.map.size);
+    this.villaDoorImage = null;
+    this.interiorFloor = null;
     this.blockedWalls = blockedWallCells(id);
     // 7, 8층처럼 넓은 맵은 월드 범위가 왼쪽 아래로 더 나가서 바닥 그림과 카메라 범위를 맵마다 맞춘다.
     const rect = worldRect(this.world.map.size);
@@ -1497,6 +1559,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const adventureMap = isAdventure(id);
     const outline = adventureMap ? { cells: this.world.map.terrain, size: this.world.map.size, ground: Terrain.Ground } : undefined;
     this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && !!advMap(id)?.zone);
+    this.minimap.setHelp(mapHelp(id));
     this.chapterSeen = '';
     this.minimapEpoch++;
     this.cameras.main.setBackgroundColor(
@@ -1741,7 +1804,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     const [x0, y0] = FLOORS[id].area;
-    const { left, top } = interiorOrigin(id, gridToWorld(x0, y0));
+    // 화면을 돌렸으면(빌라 방) 바닥 뒤쪽 모서리는 보기 사각형의 모서리다. 회전 0이면 gridToWorld(x0, y0)와 같다.
+    const turn = viewTurn();
+    const size = this.world.map.size;
+    const view = interiorView(FLOORS[id].area, turn, size).view;
+    const { left, top } = interiorOrigin(id, projectView(view[0], view[1]), turn, size);
     // 시작마을로 나가는 문(2026-11-28, 상점·대장간·노동청·농협·도박장·거래소·아이티공간 1층·빌라 로비)
     this.showExitDoor(id, gridToWorld(x0, y0));
     if (id === 'balcony' || id === 'balcony4') {
@@ -1752,11 +1819,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showVillaFloor(id, gridToWorld(x0, y0), left, top);
       return;
     }
-    // 빌라 방 열은 넓이가 같아 빈방 그림 한 장을 같이 쓴다.
-    const key = isVillaRoom(id) ? 'interior-villa-room' : `interior-${id}`;
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, paintInterior(id));
+    // 빌라 방 열은 넓이가 같아 빈방 그림 한 장을 같이 쓴다. 돌린 방향마다 한 장씩이다(Q/E, 처음 쓸 때 또는 들어온 뒤 쉬는 프레임에 굽는다).
+    const key = isVillaRoom(id) ? villaRoomKey(turn) : `interior-${id}`;
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, paintInterior(id, turn, size));
     const floor = this.add.image(left, top, key).setOrigin(0, 0).setDepth(DEPTH_INTERIOR);
     this.mapImages.push(floor);
+    this.interiorFloor = floor;
     if (id === 'rooftop' || id === 'stairs') this.showCityView(id, gridToWorld(x0, y0), floor);
     if (id === 'tower4') {
       // 4층 발코니 문(2026-11-27): 7층 빈방 발코니 문과 같은 자리 셈·깊이. 그림은 그 시간대 바깥이 유리에 비친 한 벌만 읽는다.
@@ -1784,15 +1852,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.walkDoors.push(new WalkDoor([image], this.world.portals.filter((p) => p.door)));
     }
     if (isVillaRoom(id)) {
-      // 빌라 방 현관문(오른쪽 뒤 벽 x 18·19): 빈방 발코니 문과 같은 셈·깊이, 너머는 밝은 복도(디자인 세션 11).
-      const corner = gridToWorld(x0, y0);
+      // 빌라 방 현관문(오른쪽 뒤 벽 x 18·19): 빈방 발코니 문과 같은 셈·깊이, 너머는 밝은 복도(디자인 세션 11). 자리는 화면 회전마다 placeVillaDoor가 정한다.
       const name = ensureWalkDoorTexture(this, 'villa/door-room-frames');
-      const image = this.add
-        .image(corner.x + VILLA_ROOM_DOOR.u, corner.y + Math.floor(VILLA_ROOM_DOOR.u / 2) - VILLA_ROOM_DOOR.top, name, '0')
-        .setOrigin(0, 0)
-        .setDepth(DEPTH_FLOOR_TILE - 0.01);
+      const image = this.add.image(0, 0, name, '0').setOrigin(0, 0).setDepth(DEPTH_FLOOR_TILE - 0.01);
       this.mapImages.push(image);
+      this.villaDoorImage = image;
+      this.placeVillaDoor();
       this.walkDoors.push(new WalkDoor([image], this.world.portals.filter((p) => p.door)));
+      this.prebakeVillaRoom(id);
     }
     for (const { x, y } of this.world.map.railings) {
       const rail = this.addMapArt('railing', paintRailing, x, y);
@@ -1809,6 +1876,127 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.addSign(MAPS.casino.name, sign.x, sign.y - CASINO_SIGN.lift);
     }
     if (id === 'exchange') this.showTickers();
+  }
+
+  /**
+   * 빌라 방 현관문 그림을 지금 화면 회전에 맞춘다. 문이 있는 벽(월드 오른쪽 벽)이 회전 0에서는 오른쪽 뒤 벽, 회전 3에서는 왼쪽 뒤 벽이라 좌우로 뒤집어 같은 셈으로 붙인다.
+   * 회전 1·2에서는 그 벽이 앞 변이라 문 그림을 숨기고, 바닥 그림의 앞 턱에 문틀 조각이 칠해져 있다(interior.ts paintInterior). 여닫기와 소리는 그대로다.
+   */
+  private placeVillaDoor() {
+    const image = this.villaDoorImage;
+    if (!image || !isVillaRoom(this.mapId)) return;
+    const cells = VILLA_ROOM_DOOR.x.map((x): WallCell => ({ x, y: VILLA_ROOM[1] - 1, side: 'right' }));
+    const side = viewSide(cells[0]);
+    if (!side) {
+      image.setVisible(false);
+      return;
+    }
+    const size = this.world.map.size;
+    const view = interiorView(VILLA_ROOM, viewTurn(), size).view;
+    const corner = projectView(view[0], view[1]);
+    // 문 그림 왼쪽(벽 모서리 쪽) 끝이 벽을 따라 잰 자리: 회전 0이면 VILLA_ROOM_DOOR.u(33)
+    const along = Math.min(...cells.map(wallAlong)) - (side === 'right' ? view[0] : view[1]);
+    const u = along * 16 + VILLA_ROOM_DOOR.u - (VILLA_ROOM_DOOR.x[0] - VILLA_ROOM[0]) * 16;
+    const y = corner.y + Math.floor(u / 2) - VILLA_ROOM_DOOR.top;
+    if (side === 'right') image.setVisible(true).setFlipX(false).setPosition(corner.x + u, y);
+    else image.setVisible(true).setFlipX(true).setPosition(corner.x - u - WALK_DOOR_SIZE.w, y);
+  }
+
+  /**
+   * 빌라 방에 들어오면 아직 굽지 않은 다른 세 방향 바닥·벽 그림을 쉬는 프레임에 한 장씩 굽는다(0.15초 간격, 제가 정한 것).
+   * 그래서 Q/E를 누른 프레임에는 그림을 바꿔 끼우기만 한다. 열 방이 같은 그림을 같이 써서 다 해도 네 장이다.
+   */
+  private prebakeVillaRoom(id: TowerId) {
+    const size = this.world.map.size;
+    const bake = (r: number) => {
+      if (this.mapId !== id) return;
+      const key = villaRoomKey(r);
+      if (this.textures.exists(key)) return;
+      const t0 = performance.now();
+      this.textures.addCanvas(key, paintInterior(id, r, size));
+      if (import.meta.env.DEV) console.info(`[turn] bake r=${r} ${(performance.now() - t0).toFixed(1)}ms`);
+    };
+    [1, 2, 3].forEach((k, i) => this.time.delayedCall(150 * (i + 1), () => bake((viewTurn() + k) % 4)));
+  }
+
+  /**
+   * Q·E(2026-12-05): 돌릴 수 있는 맵(빌라 방)이면 화면을 90도 돌린다. 다른 맵이나 맵을 옮기는 중에는 아무것도 하지 않는다.
+   * 돌린 뒤 0.25초 안에 또 누르면 마지막 것 하나만 기억했다가 그때 돈다(키를 누르고 있어 반복되는 것은 keys.ts가 버림).
+   */
+  turnView(step: 1 | -1) {
+    if (!this.world || !canTurn(this.mapId) || this.traveling) return;
+    this.turnWanted = step;
+    if (this.turnTimer) return;
+    const wait = this.turnAt + TURN_GAP_MS - this.time.now;
+    if (wait > 0) {
+      this.turnTimer = this.time.delayedCall(wait, () => {
+        this.turnTimer = null;
+        this.runTurn();
+      });
+      return;
+    }
+    this.runTurn();
+  }
+
+  private runTurn() {
+    const step = this.turnWanted;
+    this.turnWanted = 0;
+    if (!step || !canTurn(this.mapId) || this.traveling) return;
+    this.turnAt = this.time.now;
+    const r = (viewTurn() + step + 4) % 4;
+    saveTurn(this.mapId, r);
+    this.applyTurn(r);
+  }
+
+  /**
+   * 화면 회전을 r로 바꾸고 이 맵의 그림을 새 자리·새 그림으로 다시 놓는다. 그림을 새로 만들지 않고 자리·프레임·깊이만 바꾼다(놓인 것은 dressBlock 그대로).
+   * 바닥 그림이 아직 없으면(들어오자마자 누름) 이 프레임에 굽는다. 바꾸는 순간은 짧은 어둡기에서 밝히기로 덮는다.
+   */
+  private applyTurn(r: number) {
+    const t0 = performance.now();
+    const size = this.world.map.size;
+    setView(r, size);
+    let bakeMs = 0;
+    const id = this.mapId;
+    if (this.interiorFloor && isVillaRoom(id)) {
+      const key = villaRoomKey(r);
+      if (!this.textures.exists(key)) {
+        this.textures.addCanvas(key, paintInterior(id, r, size));
+        bakeMs = performance.now() - t0;
+      }
+      const view = interiorView(VILLA_ROOM, r, size).view;
+      const { left, top } = interiorOrigin(id, projectView(view[0], view[1]), r, size);
+      this.interiorFloor.setTexture(key).setPosition(left, top);
+    }
+    this.placeVillaDoor();
+    // 놓인 것: 그림·자리·깊이, 빛 자리
+    for (const [key, image] of this.blockImages) {
+      const [x, y, z] = key.split(',').map(Number);
+      const placed = this.world.blockAtLevel(x, y, z);
+      if (!placed) continue;
+      this.dressBlock(image, placed, x, y, z);
+      this.glows.removeBlock(x, y, z);
+      this.glows.addBlock(placed, x, y, z, image.depth, z === CEIL_Z ? 0 : this.world.supportOf(x, y, z).lift);
+    }
+    this.blockChunks.rebound();
+    this.drops.relayout();
+    // 사람·펫: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고르고, 앉은 사람은 자세를 다시 입힌다(앉는 자리는 보이는 그림의 자리).
+    this.me.refaceView();
+    for (const avatar of this.others.values()) avatar.refaceView();
+    if (this.seated) this.applyPose(this.me, this.seated.kind);
+    for (const [who, pose] of this.otherPoses) {
+      const avatar = this.others.get(who);
+      if (avatar) this.applyPose(avatar, pose);
+    }
+    this.drawRange();
+    this.drawRouteMarker();
+    this.updateHover();
+    this.minimapEpoch++;
+    this.nextMinimapAt = 0;
+    this.cameras.main.fadeIn(TURN_FADE_MS, 0, 0, 0);
+    const swapMs = performance.now() - t0 - bakeMs;
+    this.turnTimes.push({ r, bakeMs, swapMs });
+    if (import.meta.env.DEV) console.info(`[turn] r=${r} bake ${bakeMs.toFixed(1)}ms swap ${swapMs.toFixed(1)}ms blocks ${this.blockImages.size}`);
   }
 
   /**
@@ -1925,7 +2113,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const root = document.getElementById('hud');
     if (!root) return;
     this.villaAsking = portal;
-    const modal = new Modal(root, 'villa-claim', `${room}호`);
+    const modal = new Modal(root, 'villa-claim', `${room}호`).help('villa');
     this.villaModal = modal;
     const note = element('modal-note', modal.box);
     note.hidden = true;
@@ -2483,7 +2671,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.pointAt(wx, wy);
     const stack = this.inventory.selectedStack;
     let used = this.farmClick();
-    if (!used && stack && isBlockItem(stack.id) && this.placementSpot(stack.id)) {
+    if (!used && stack && isBlockItem(stack.id) && this.placementSpot(placedBlock(stack.id))) {
       this.placeBlock();
       used = true;
     }
@@ -2507,14 +2695,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     // 블록은 뒤쪽 칸을 가리므로 화면 앞쪽 칸부터 확인한다. 높이 쌓은 블록은 몇 칸 뒤까지 가린다.
     // 큰 가구가 덮은 칸도 그 가구 윗면 높이로 본다(덮은 칸에 소품을 올리거나 가구를 회수).
+    // 화면 앞쪽은 보기 칸 +x·+y 쪽이다(화면 회전, 회전 0이면 월드 칸 그대로).
     let hit: Tile | null = null;
+    const v = viewCell(x, y);
     for (let k = MAX_STACK; k >= 0 && !hit; k--) {
-      for (const [cx, cy] of [
-        [x + k + 1, y + k + 1],
-        [x + k + 1, y + k],
-        [x + k, y + k + 1],
-        [x + k, y + k],
+      for (const [px, py] of [
+        [v.x + k + 1, v.y + k + 1],
+        [v.x + k + 1, v.y + k],
+        [v.x + k, v.y + k + 1],
+        [v.x + k, v.y + k],
       ]) {
+        const { x: cx, y: cy } = worldCell(px, py);
         if (this.world.isOccupied(cx, cy) && !wallCellAt(this.mapId, cx, cy) && this.hitsCube(cx, cy, wx, wy)) {
           hit = { x: cx, y: cy };
           break;
@@ -3915,8 +4106,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const avatar = id === this.session.profile.id ? this.me : this.others.get(id);
     if (!avatar) return;
     if (avatar !== this.me) sound.play('hit_other', { at: avatar.tile });
-    const screenX = (dx - dy) * (TILE_W / 2);
-    const screenY = (dx + dy) * (TILE_H / 2);
+    const v = viewDir(dx, dy);
+    const screenX = (v.dx - v.dy) * (TILE_W / 2);
+    const screenY = (v.dx + v.dy) * (TILE_H / 2);
     const length = Math.hypot(screenX, screenY);
     if (length > 0) avatar.hitBack(screenX / length, screenY / length);
   }
@@ -4301,7 +4493,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.ghost.setVisible(false);
 
     const stack = this.inventory.selectedStack;
-    const held = stack && isBlockItem(stack.id) ? stack.id : undefined;
+    // 든 것은 화면 방향 그림이고, 놓는 것은 지금 화면 회전에서 그 쪽을 보는 월드 방향 id다(facing.ts placedBlock, 회전 0이면 그대로).
+    const held = stack && isBlockItem(stack.id) ? placedBlock(stack.id) : undefined;
     // 매다는 것을 들었으면 가리킨 칸의 천장 자리를 보인다.
     if (held && isCeil(held)) {
       const tile = this.hoveredBlock ?? this.hoveredGround;
@@ -4321,7 +4514,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const { x, y } = this.hoveredCeil;
       const id = this.world.blockAtLevel(x, y, CEIL_Z);
       const area = id ? footprintOf(id, x, y) : { x0: x, y0: y, a: 1, b: 1 };
-      keepDepth(this.marker, depthOf(area.x0 + area.a - 1, area.y0 + area.b - 1) + 2);
+      keepDepth(this.marker, areaDepth(area.x0, area.y0, area.a, area.b) + 2);
       this.strokeTile(area.x0, area.y0, this.reachesBlock({ x, y, z: CEIL_Z }) ? 0xffffff : 0xff6b5e, -(id ? dropOf(id) : 52), area.a, area.b);
       return;
     }
@@ -4350,7 +4543,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (held && spot) {
         const lift = this.world.supportOf(x, y, spot.z, isFlat(held) || isRug(held)).lift;
         const area = footprintOf(held, x, y);
-        keepDepth(this.marker, depthOf(area.x0 + area.a - 1, area.y0 + area.b - 1) + 2);
+        keepDepth(this.marker, areaDepth(area.x0, area.y0, area.a, area.b) + 2);
         this.strokeTile(area.x0, area.y0, 0xffffff, -lift, area.a, area.b);
         this.dressBlock(this.ghost, held, x, y, spot.z).setAlpha(0.7).setTint(0xffffff).setVisible(true);
         return;
@@ -4361,13 +4554,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const area = id ? footprintOf(id, shown.x, shown.y) : { x0: x, y0: y, a: 1, b: 1 };
       const lift = id ? this.world.supportOf(shown.x, shown.y, shown.z + 1).lift : 0;
       const ok = target !== null && this.reachesBlock(target);
-      keepDepth(this.marker, depthOf(area.x0 + area.a - 1, area.y0 + area.b - 1) + 2);
+      keepDepth(this.marker, areaDepth(area.x0, area.y0, area.a, area.b) + 2);
       this.strokeTile(area.x0, area.y0, ok ? 0xffffff : 0xff6b5e, -lift, area.a, area.b);
       return;
     }
 
     if (!this.hoveredGround) return;
-    const id = stack && isBlockItem(stack.id) ? stack.id : undefined;
+    const id = held;
     if (stack && !id) return;
     const { x, y } = this.hoveredGround;
     const ok = id !== undefined && this.canPlaceAt(this.hoveredGround, id);
@@ -4559,7 +4752,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private placeBlock() {
     const stack = this.inventory.selectedStack;
     if (!stack || !isBlockItem(stack.id)) return;
-    const id = stack.id;
+    const id = placedBlock(stack.id);
     const spot = this.placementSpot(id);
     if (!spot) {
       const ground = this.hoveredGround;
@@ -4728,7 +4921,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       target.setVisible(true).setTexture(layerSheet(name), name).setOrigin(f[4] / f[2], f[5] / f[3]).setPosition(c.x, c.y - lift);
       return keepDepth(target, at);
     };
-    put(image, `${art.kind === 'door' ? 'slot' : 'winslot'}:${style}:${art.axis}`, depth);
+    // 화면 회전 90·270도에서는 x·y 축 그림이 바뀐다(재질·높이는 월드 축으로 찾음).
+    const axis = viewAxis(art.axis);
+    put(image, `${art.kind === 'door' ? 'slot' : 'winslot'}:${style}:${axis}`, depth);
     if (image === this.ghost) return image;
     const key = `${x},${y},${z}`;
     let extra = this.blockExtras.get(key);
@@ -4740,8 +4935,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const door = this.doors.get(`${x},${y}`);
     const name =
       art.kind === 'door'
-        ? `door:${art.door}:${height}:${art.axis}:${door?.half ? 'half' : door?.open ? 'open' : 'shut'}`
-        : `window:${art.win}:${height}:${art.axis}:${this.dayPhase}`;
+        ? `door:${art.door}:${height}:${axis}:${door?.half ? 'half' : door?.open ? 'open' : 'shut'}`
+        : `window:${art.win}:${height}:${axis}:${this.dayPhase}`;
     put(extra, name, depth + SUPPORT_DEPTH / 4);
     extra.setAlpha(image.alpha);
     return image;
@@ -4754,7 +4949,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (art.kind !== 'curtain' || !below || !isWindow(below)) return image.setVisible(false);
     ensureRoomTextures(this);
     const { height } = this.openingWall(x, y, art.axis);
-    const name = `curtain:${art.cur}:${height}:${art.axis}:${art.open ? 'open' : 'shut'}`;
+    const name = `curtain:${art.cur}:${height}:${viewAxis(art.axis)}:${art.open ? 'open' : 'shut'}`;
     const f = layerFrame(name);
     if (!f) return image.setVisible(false);
     const { lift, on } = this.world.supportOf(x, y, z - 1);
@@ -4775,10 +4970,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!wall || !ext || hang === null || wall.z >= z) return image.setVisible(false);
     ensureWallDecorTexture(this);
     const lift = this.world.supportOf(x, y, wall.z).lift + hang - ext.low;
-    const base = wall.axis === 'x' ? gridToWorld(x, y + WALL_FACE) : gridToWorld(x + WALL_FACE, y);
-    if (!placeWallDecorAt(image, id, wall.axis === 'x' ? 'right' : 'left', { x: base.x, y: base.y - lift })) return image.setVisible(false);
+    // 화면 회전: 늘 지금 보이는 면에 건다(제가 정한 것). 그림 기준 칸은 뻗은 칸 중 화면에서 벽을 따라 가장 뒤 칸이다. 회전 0이면 (x, y)다.
+    const end = wall.axis === 'x' ? { x: x + ext.span - 1, y } : { x, y: y + ext.span - 1 };
+    const axis = viewAxis(wall.axis);
+    const p = viewCell(x, y);
+    const q = viewCell(end.x, end.y);
+    const at = axis === 'x' ? (q.x < p.x ? q : p) : q.y < p.y ? q : p;
+    const base = axis === 'x' ? projectView(at.x, at.y + WALL_FACE) : projectView(at.x + WALL_FACE, at.y);
+    if (!placeWallDecorAt(image, id, axis === 'x' ? 'right' : 'left', { x: base.x, y: base.y - lift })) return image.setVisible(false);
     image.setVisible(true);
-    const last = wall.axis === 'x' ? depthOf(x + ext.span - 1, y) : depthOf(x, y + ext.span - 1);
+    const last = Math.max(depthOf(x, y), depthOf(end.x, end.y));
     return keepDepth(image, last + wall.z * STACK_DEPTH + SUPPORT_DEPTH * 0.6 + z * 0.00001);
   }
 
@@ -5217,7 +5418,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       });
       return;
     }
-    const seat = id ? USE_SEATS[id] : undefined;
+    // 화면 회전: 앉는 자리는 지금 보이는 방향 그림의 자리 자료다. 평면 깔개를 180도 돌려 그렸으면 자리도 180도 돌린다.
+    const shown = id ? shownBlock(id) : null;
+    const seat = shown ? turnSeat(USE_SEATS[shown.id], shown.turned) : undefined;
     const furnitureDepth = this.blockImages.get(`${owner.x},${owner.y},${owner.z}`)?.depth ?? depthOf(x, y);
     let pose = kind === 'lie' ? 'lieHeadDown' : 'sit';
     let flip = false;
@@ -5391,7 +5594,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const art = wall ? blockArt(wall) : null;
     if (!wall || art?.kind !== 'pwall') return image.setVisible(false);
     ensureRoomTextures(this);
-    const mask = this.wallMask(x, y, art.axis);
+    const mask = viewMask(this.wallMask(x, y, art.axis));
     const key = paperedWallTexture(this, art.style, mask, id, topOf(wall) ?? wallStyleHeight(art.style));
     const [, , w, h, ax, ay] = wallFrame(art.style, mask);
     const { lift, on } = this.world.supportOf(x, y, z - 1);
@@ -5453,7 +5656,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 그 밖에는 차지한 칸 중 가장 앞 칸 깊이에 같은 칸 쌓은 높이만큼 더한다.
    */
   private depthFor(id: BlockId, x: number, y: number, z: number, lift: number, on: { x: number; y: number; z: number } | null): number {
-    if (isFloorTile(id)) return DEPTH_FLOOR_TILE + (x + y) * 0.00001;
+    if (isFloorTile(id)) return DEPTH_FLOOR_TILE + viewOrder(x, y) * 0.00001;
     const art = blockArt(id);
     const decal = isRug(id) || ((art.kind === 'outdoor' || art.kind === 'tile') && !BLOCKS[id].solid);
     if (decal && lift === 0) return DEPTH_DECAL + z * SUPPORT_DEPTH;
@@ -5461,10 +5664,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (on && under && (on.x !== x || on.y !== y || !isCube(under))) {
       const support = this.world.supportOf(on.x, on.y, on.z, isFlat(under) || isRug(under));
       const base = this.depthFor(under, on.x, on.y, on.z, support.lift, support.on);
-      if (base >= 100) return base + SUPPORT_DEPTH + (x + y) * 0.00002 + z * 0.000001;
+      if (base >= 100) return base + SUPPORT_DEPTH + viewOrder(x, y) * 0.00002 + z * 0.000001;
     }
     const { x0, y0, a, b } = footprintOf(id, x, y);
-    return depthOf(x0 + a - 1, y0 + b - 1) + z * STACK_DEPTH;
+    return areaDepth(x0, y0, a, b) + z * STACK_DEPTH;
   }
 
   /**
@@ -5473,6 +5676,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private dressBlock(image: Phaser.GameObjects.Image, id: BlockId, x: number, y: number, z = 0) {
     const art = blockArt(id);
+    // 화면 회전으로 돌리거나 뒤집은 그림(평면 깔개 180도, 바닥 타일)을 다른 블록에 다시 쓸 때(미리보기) 되돌린다.
+    if (image.angle) image.setAngle(0);
+    if (image.flipX) image.setFlipX(false);
     if (art.kind === 'paper' || art.kind === 'hang') {
       const cell = wallCellAt(this.mapId, x, y);
       if (!cell && art.kind === 'paper') return this.dressPaperedWall(image, id, x, y, z);
@@ -5480,8 +5686,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       ensureWallDecorTexture(this);
       const low = art.kind === 'hang' ? backWallHang(this.mapId, id, cell) : null;
       placeWallDecor(image, id, cell, low === null || art.kind !== 'hang' ? 0 : low - art.hang);
-      // 벽지는 늘 맨 뒤, 벽걸이는 나중에 건 것(z 큰 것)이 앞이고 z가 같으면 벽을 따라 뒤 칸이 앞이다(room-rules.md 13.1).
-      const along = cell.side === 'right' ? cell.x : cell.y;
+      // 벽지는 늘 맨 뒤, 벽걸이는 나중에 건 것(z 큰 것)이 앞이고 z가 같으면 벽을 따라 뒤 칸이 앞이다(room-rules.md 13.1). 화면 회전이면 보기 기준으로 잰다.
+      const along = wallAlong(cell);
       return keepDepth(image, art.kind === 'paper' ? DEPTH_WALLPAPER : DEPTH_WALL_HANG + z * 0.0005 + along * 0.000002);
     }
     if (art.kind === 'curtain') return this.dressCurtain(image, id, x, y, z);
@@ -5489,7 +5695,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const ceil = isCeil(id);
     const { lift, on } = ceil ? { lift: 0, on: null } : this.world.supportOf(x, y, z, isFlat(id) || isRug(id));
     const area = footprintOf(id, x, y);
-    const depth = ceil ? depthOf(area.x0 + area.a - 1, area.y0 + area.b - 1) + 1.5 : this.depthFor(id, x, y, z, lift, on);
+    const depth = ceil ? areaDepth(area.x0, area.y0, area.a, area.b) + 1.5 : this.depthFor(id, x, y, z, lift, on);
     if (art.kind === 'door' || art.kind === 'window') return this.dressOpening(image, id, x, y, z, lift, depth);
     if (art.kind === 'room' || art.kind === 'outdoor' || art.kind === 'pwall' || art.kind === 'ftile') {
       ensureRoomTextures(this);
@@ -5497,10 +5703,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       let frameName: string;
       let frame: readonly number[];
       let c = tileCenter(x, y);
+      // 화면 회전: 방향 있는 장식품은 지금 화면에서 보이는 방향 그림을 쓴다(facing.ts). 평면 깔개 반대 방향은 그림을 180도 돌린다. 차지한 칸은 놓은 id 그대로다.
+      let angle = 0;
+      let flip = false;
       if (art.kind === 'room') {
-        key = art.sheet;
-        frameName = id;
-        frame = art.frame;
+        const shown = shownBlock(id);
+        const look = blockArt(shown.id);
+        const shownArt = look.kind === 'room' ? look : art;
+        key = shownArt.sheet;
+        frameName = shown.id;
+        frame = shownArt.frame;
+        if (shown.turned) angle = 180;
         const { x0, y0, a, b } = footprintOf(id, x, y);
         c = gridToWorld(x0 + a / 2, y0 + b / 2);
       } else if (art.kind === 'outdoor') {
@@ -5513,7 +5726,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           frameName = '__BASE';
         }
       } else if (art.kind === 'pwall') {
-        const mask = this.wallMask(x, y, art.axis);
+        // 이음 비트는 월드 기준이라 화면 기준으로 돌린다(그림 단면이 가운데 대칭이라 비트만 돌리면 된다).
+        const mask = viewMask(this.wallMask(x, y, art.axis));
         key = wallSheet(art.style);
         frameName = `${art.style}:${mask}`;
         frame = wallFrame(art.style, mask);
@@ -5527,9 +5741,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           frameName = field.name;
           frame = field.frame;
         }
+        // 바닥 타일 무늬는 90·270도에서 x·y 결이 바뀐다: 좌우로 뒤집어 결 방향을 맞춘다(제가 정한 것, 대칭 무늬는 같아 보임).
+        flip = viewTurn() % 2 === 1;
       }
       const [, , w, h, ax, ay] = frame;
-      return keepDepth(image.setTexture(key, frameName).setOrigin(ax / w, ay / h).setPosition(c.x, c.y - lift), depth);
+      return keepDepth(image.setTexture(key, frameName).setOrigin(ax / w, ay / h).setPosition(c.x, c.y - lift).setAngle(angle).setFlipX(flip), depth);
     }
     if (art.kind === 'cube') {
       const c = tileCenter(x, y);
@@ -5537,16 +5753,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (art.kind === 'furniture') {
       this.furnitureTexture();
-      const [, , w, h, ax, ay] = art.frame;
+      // 화면 회전: 지금 화면에서 보이는 방향 그림(facing.ts). 평면 깔개 반대 방향은 그림을 180도 돌린다.
+      const shown = shownBlock(id);
+      const look = blockArt(shown.id);
+      const drawn = look.kind === 'furniture' ? look : art;
+      const [, , w, h, ax, ay] = drawn.frame;
       // 그림의 바닥 가운데를 차지하는 칸들의 가운데에 맞추고, 가장 앞 칸의 깊이로 그린다.
       const { x0, y0, a, b } = footprintOf(id, x, y);
       const c = gridToWorld(x0 + a / 2, y0 + b / 2);
       // 카펫, 담요처럼 지나갈 수 있는 가구는 바닥에 깔려 캐릭터가 위로 지나간다(depthFor).
       return keepDepth(
         image
-          .setTexture('furniture', id)
+          .setTexture(drawn.sheet ?? 'furniture', drawn === look ? shown.id : id)
           .setOrigin(ax / w, ay / h)
-          .setPosition(c.x, c.y - lift),
+          .setPosition(c.x, c.y - lift)
+          .setAngle(shown.turned ? 180 : 0),
         depth,
       );
     }

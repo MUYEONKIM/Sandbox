@@ -122,7 +122,7 @@ export class Mail {
 
   async openMailbox() {
     if (this.box || !this.host.canOpen()) return;
-    const box = new Modal(this.root, 'mail-box', '우편함', 'paper');
+    const box = new Modal(this.root, 'mail-box', '우편함', 'paper').help('mail');
     this.box = box;
     box.whenClosed(() => {
       this.box = null;
@@ -242,7 +242,7 @@ export class Mail {
 
   openCard(person: Person) {
     if (!this.host.canOpen()) return;
-    const modal = new Modal(this.root, 'mail-card', person.nickname);
+    const modal = new Modal(this.root, 'mail-card', person.nickname).help('friend');
     const title = person.title ? this.host.titleName(person.title) : null;
     if (title) element('mail-card-title', modal.box).textContent = title;
     if (person.seenAt !== null) element('mail-card-seen', modal.box).textContent = `마지막 접속 ${ago(person.seenAt)}`;

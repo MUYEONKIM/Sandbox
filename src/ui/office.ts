@@ -4,6 +4,7 @@ import { spriteUrl } from '../art/sprites';
 import { element } from './dom';
 import { byInput } from './touch';
 import { sound } from '../sound/engine';
+import { helpButton } from './help';
 
 /** 작업장 버튼에 붙이는 그림 */
 export const PLACE_ICONS: Record<WorkId, string> = {
@@ -37,6 +38,7 @@ export class OfficeWindow {
     this.root.hidden = true;
 
     element('office-title', this.root).textContent = '노동청';
+    helpButton(this.root, 'labor');
     element('office-subtitle', this.root).textContent = '근로계약서는 없습니다. 오늘은 어디로 끌려가시겠습니까?';
 
     const places = element('office-places', this.root);
