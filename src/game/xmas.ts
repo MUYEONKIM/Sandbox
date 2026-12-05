@@ -17,13 +17,13 @@ export { XMAS } from './xmasFlag';
 // ───────── 광장: 모닥불 대신 1.5배 트리와 둘레 통나무(안 1) ─────────
 
 /**
- * 트리(8판 안 B 바닥 4×4칸 (25~28, 18~21), 가운데 (27, 20), 그림 192×310, 땅 줄 = 높이 − 1). 6판 광장 정가운데 (22~25, 22~25)에서
- * 2026-12-04 사용자 "트리랑 통나무 등을 오른쪽으로 4칸 옮긴다"로 (+3, −4)(화면 오른쪽 3.5칸·위 8px, 디자인 권함 안 B를 사용자가 고름). 장식을 구운 캔버스 텍스처가 이 이름을 쓴다.
+ * 트리(10판 안 A 바닥 4×4칸 (21~24, 20~23), 가운데 (23, 22), 그림 192×310, 땅 줄 = 높이 − 1). 8판 (25~28, 18~21)에서 2026-12-05 사용자
+ * "트리등을 왼쪽으로 한칸만 옮겨라", "트리 왼쪽 한칸더랑 위쪽으로 한칸 더 움직여줘"로 옮겼다(안 A를 사용자가 고름). 그림은 9판(아래 층 넓힘, 크기 그대로). 장식을 구운 캔버스 텍스처가 이 이름을 쓴다.
  */
 export const XMAS_TREE = {
   sprite: 'xmas/tree-15' as SpriteName,
-  x: 25,
-  y: 18,
+  x: 21,
+  y: 20,
   w: 4,
   d: 4,
   width: 192,
@@ -31,28 +31,29 @@ export const XMAS_TREE = {
   /** 꼭대기 별 매다는 점(그림 px) */
   topStar: { x: 96, y: 2 },
   /** 밤 전구 빛 자리(그림 px, 앞면 나선) */
+  /** 9판 아래 층 넓힌 그림에 맞춘 자리(json center4.xmas.treeArt.lights) */
   lights: [
-    [128, 244], [66, 229], [123, 213], [71, 198], [118, 182], [76, 167], [114, 151],
-    [81, 135], [109, 120], [85, 104], [105, 88], [89, 72], [101, 56], [92, 40],
+    [136, 249], [60, 233], [128, 216], [68, 200], [121, 184], [74, 168], [115, 152],
+    [80, 136], [110, 120], [85, 104], [105, 88], [89, 72], [101, 56], [92, 40],
   ] as const,
 };
-/** 트리 앞에 서는 칸(8판 안 B stand, 트리 앞 두 변 가운데, 누르면 가까운 쪽으로 걸어가 꾸미기 창) */
+/** 트리 앞에 서는 칸(10판 안 A stand, 트리 앞 두 변 가운데, 누르면 가까운 쪽으로 걸어가 꾸미기 창) */
 export const XMAS_STAND = [
-  { x: 27, y: 22 },
-  { x: 29, y: 20 },
+  { x: 23, y: 24 },
+  { x: 25, y: 22 },
 ];
 /**
  * 6판 트리와 둘레 통나무·그루터기 다섯(7자리, campfire.ts XMAS_PLAINS_SEATS), 눈사람 (30, 29)·(13, 34), 선물 (28, 29)·(12, 35). 건물처럼 칸을 막는다.
- * 통나무 고리는 7판(2026-12-04 사용자 "마을 중앙에 모여있는 사람들이 너무 가깝게 트리랑 붙어있다. 조금 띄워 둔다")에서 반지름 약 4.5칸으로 넓혔고, 8판 안 B에서 트리와 함께 (+3, −4) 옮겼다.
+ * 통나무 고리는 7판(2026-12-04 사용자 "마을 중앙에 모여있는 사람들이 너무 가깝게 트리랑 붙어있다. 조금 띄워 둔다")에서 반지름 약 4.5칸으로 넓혔고, 트리와 함께 옮겼다(10판 안 A).
  * 우편함은 크리스마스와 상관없이 늘 있다(campfire.ts VILLAGE_MAILBOX).
  */
 export const XMAS_PLAZA: Building[] = [
   { sprite: XMAS_TREE.sprite, x: XMAS_TREE.x, y: XMAS_TREE.y, w: XMAS_TREE.w, d: XMAS_TREE.d },
-  { sprite: 'campfire/vstump', x: 23, y: 22, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-sw', x: 26, y: 24, w: 2, d: 1 },
-  { sprite: 'campfire/vstump', x: 30, y: 23, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-nw', x: 31, y: 20, w: 1, d: 2 },
-  { sprite: 'campfire/vstump', x: 29, y: 16, w: 1, d: 1 },
+  { sprite: 'campfire/vstump', x: 19, y: 25, w: 1, d: 1 },
+  { sprite: 'campfire/vlog-sw', x: 22, y: 26, w: 2, d: 1 },
+  { sprite: 'campfire/vstump', x: 26, y: 25, w: 1, d: 1 },
+  { sprite: 'campfire/vlog-nw', x: 27, y: 22, w: 1, d: 2 },
+  { sprite: 'campfire/vstump', x: 26, y: 18, w: 1, d: 1 },
   { sprite: 'xmas/snowman' as SpriteName, x: 30, y: 29, w: 1, d: 1 },
   { sprite: 'xmas/gifts' as SpriteName, x: 28, y: 29, w: 1, d: 1 },
   { sprite: 'xmas/snowman' as SpriteName, x: 13, y: 34, w: 1, d: 1 },
@@ -222,7 +223,7 @@ export function bakeTree(canvas: HTMLCanvasElement, list: readonly Ornament[], s
 function paintMound(g: CanvasRenderingContext2D, scale: number) {
   const cx = 96;
   const cy = 279;
-  const rx = 64;
+  const rx = 80;
   const ry = 7;
   for (let dy = -ry; dy <= ry; dy++) {
     const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2));
@@ -232,11 +233,11 @@ function paintMound(g: CanvasRenderingContext2D, scale: number) {
 }
 
 /**
- * 꾸미기 창에 그리는 트리 그림 부분(그림 px): 트리 불투명한 곳 (31~165, 2~281)과 꼭대기 별 (88~105, 0~17)에 가장자리 장식이 걸칠 여유(옆 8px, 아래 4px).
- * 높이 286은 창 높이 800px 화면(아래 HUD 막대를 피한 높이)에서 2배(572px)가 들어가는 값이다.
+ * 꾸미기 창에 그리는 트리 그림 부분(그림 px): 9판 트리(불투명한 곳 (15~170, 2~287), 아래 층 넓힘)에 여백 8px(오른쪽은 그림 끝까지), 아래는 눈 둔덕 끝(286)까지.
+ * 높이 288은 창 높이 800px 화면(아래 HUD 막대를 피한 높이)에서 2배(576px)가 들어가는 값이다(디자인 값 294면 1배로 줄어 제가 정함).
  * 그림 아래 29px·왼쪽 31px의 빈 땅 자리(4×4 바닥)를 잘라 트리가 판에 꽉 차게 한다(2026-12-04 사용자 "트리사진 왼쪽, 밑으로 빈공간이 너무 많다. 사진을 더 크게 해라.").
  */
-export const TREE_CROP = { x: 23, y: 0, w: 150, h: 286 };
+export const TREE_CROP = { x: 7, y: 0, w: 185, h: 288 };
 
 /** 트리 그림의 불투명 칸(장식을 달 수 있는 곳). 처음 쓸 때 한 번 읽는다. */
 let treeMask: Uint8ClampedArray | null = null;
