@@ -120,6 +120,8 @@ const DECOR: Readonly<Record<string, MapDecor>> = {
   mart: { walls: garlands(15, 15, 7), floor: [F('tree-small', 28, 16), F('gifts', 28, 17)] },
   smithy: { walls: [...garlands(15, 15, 7), L('wreath-l', 15, 22.5, 60)], floor: [F('tree-small', 24, 15), F('gifts', 23, 15)] },
   farmcoop: { walls: [...garlands(15, 15, 7), L('wreath-l', 15, 22, 60)], floor: [F('tree-small', 24, 15), F('poinsettia', 19, 15)] },
+  // 성형외과(2026-12-06, 노동청과 같은 꼴, 자리는 제가 정한 것: 소품·의사·문 앞을 비킨 뒤 벽 쪽)
+  clinic: { walls: garlands(15, 15, 7), floor: [F('tree-small', 24, 15), F('poinsettia', 15, 22)] },
   exchange: { walls: garlands(13, 13, 9), floor: [F('tree-small', 14, 13), F('poinsettia', 30, 14)] },
   casino: { walls: garlands(13, 13, 9), floor: [F('tree-small', 27, 13), F('gifts', 15, 13)] },
   annex: { walls: garlands(16, 16, 12, 10), floor: [F('tree-small', 16, 16)] },

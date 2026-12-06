@@ -10,6 +10,8 @@ export const XMAS_BUILDING_ART: Readonly<Record<string, { overlay: { file: strin
   'thatched': { overlay: { file: 'xmas/b-thatched', ox: 11, oy: 3, w: 112, h: 58 }, glow: { file: 'xmas/b-thatched-glow', ox: 12, oy: 26, w: 111, h: 39 } },
   'castle': { overlay: { file: 'xmas/b-castle', ox: 16, oy: 33, w: 321, h: 288 }, glow: { file: 'xmas/b-castle-glow', ox: 16, oy: 238, w: 323, h: 87 } },
   'cave-x': { overlay: { file: 'xmas/b-cave-x', ox: 4, oy: 3, w: 119, h: 59 }, glow: null },
+  // 성형외과(2026-12-06, 코드 세션): 위 값과 같은 방식으로 art-source/clinic/make-xmas.cjs가 만든 값
+  'clinic': { overlay: { file: 'xmas/b-clinic', ox: 14, oy: 4, w: 100, h: 54 }, glow: { file: 'xmas/b-clinic-glow', ox: 14, oy: 32, w: 101, h: 29 } },
 };
 /**
  * 트리 장식 시트 xmas/ornaments.png(256 × 124, 11판 ChatGPT 그림) 칸(2026-12-05 사용자 "지금 장식품 디자인이 너무 구리다", 디자인 세션 16 ChatGPT 그림): [id, x, y, w, h, 매단 점 x, y]. 72종 + 꼭대기 별 top_star.

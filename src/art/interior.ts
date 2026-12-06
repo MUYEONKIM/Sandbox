@@ -469,6 +469,22 @@ function plainFloor(): FloorShader {
   };
 }
 
+const CLINIC_TILES = [0xeef4f2, 0xe6efec, 0xf3f7f5];
+
+/** 성형외과 안 바닥(2026-12-06, 제가 정한 것): 반 칸 크기 흰 유약 타일과 옅은 민트 줄눈, 타일마다 아주 옅은 빛줄. */
+function clinicFloor(): FloorShader {
+  return (gx, gy, sx, sy) => {
+    if (frac(gx * 2) < 0.05 || frac(gy * 2) < 0.05) return 0xc6d8d3;
+    const tx = Math.floor(gx * 2);
+    const ty = Math.floor(gy * 2);
+    let c = CLINIC_TILES[Math.floor(hash2(tx, ty) * CLINIC_TILES.length)];
+    // 천장 조명이 비친 빛줄(화면 대각선)
+    const glare = frac((gx - gy) * 0.22 + hash2(tx, ty) * 0.04);
+    if (glare < 0.05) c = shade(c, 1.03);
+    return hash2(sx, sy) > 0.992 ? 0xd2e2de : c;
+  };
+}
+
 const TERRAZZO = [0xeeece6, 0xe8e6df, 0xf2f0eb];
 const COLD_LIGHT = 0xdcf2ff;
 
@@ -588,6 +604,7 @@ const FLOOR_SHADERS: Record<string, (painter: Painter, plan: FloorPlan) => Floor
   smithy: smithyFloor,
   labor: laborFloor,
   farmcoop: farmcoopFloor,
+  clinic: clinicFloor,
 };
 
 /** 건물 바깥 유리벽. 바깥 계단 뒤에 보인다. */
@@ -1248,6 +1265,66 @@ function paintFarmcoopWalls(painter: Painter) {
   });
 }
 
+/**
+ * 성형외과 안 벽(2026-12-06, 제가 정한 것): 아래 민트 걸레받이와 흰 유약 타일, 민트 띠, 위 밝은 벽, 둥근 등 넷과 번지는 빛.
+ * 오른쪽 벽 가운데 민트 판에 흰 십자, 왼쪽 벽에 액자 둘(글자 없음).
+ */
+function paintClinicWalls(painter: Painter) {
+  const WALL = 0xf4f7f5;
+  const MINT = 0x7fcfbf;
+  const MINT_DARK = 0x3f8f80;
+  const GLOW = 0xffffff;
+  for (const wall of painter.backWalls) {
+    const length = painter.length(wall);
+    const lamps: number[] = [];
+    for (let u = 40; u < length - 20; u += 72) lamps.push(u);
+    painter.wallRect(wall, 0, length, 0, WALL_H, (u, v) => {
+      if (v < 5) return v === 4 ? MINT : MINT_DARK;
+      if (v < 25) {
+        const row = (v - 5) >> 2;
+        const k = u + (row & 1) * 4;
+        if ((v - 5) % 4 === 3 || k % 8 === 7) return 0xd3e2de;
+        if ((v - 5) % 4 === 2) return 0xffffff;
+        return hash2(k >> 3, row + (wall === 'left' ? 50 : 0)) > 0.85 ? 0xedf4f2 : 0xf7faf9;
+      }
+      if (v < 29) return v === 25 || v === 28 ? MINT_DARK : MINT;
+      if (v >= WALL_H - 3) return TRIM;
+      if (v >= 70) return 0xd7e3e0;
+      let c: Color = (u * 3 + v * 7) % 41 === 0 ? 0xe9efed : WALL;
+      for (const at of lamps) {
+        const r = Math.hypot((u - at) * 0.7, v - 63);
+        if (r < 14) c = mix(c, GLOW, Math.round((1 - r / 14) * 3) * 0.2);
+      }
+      return c;
+    });
+    // 둥근 벽등: 민트 받침과 흰 갓
+    for (const at of lamps) {
+      painter.wallRect(wall, at - 1, at + 1, 66, 69, () => MINT_DARK);
+      painter.wallRect(wall, at - 4, at + 4, 61, 66, (_u, v) => (v === 61 ? 0xffffff : 0xf2f6f5));
+    }
+  }
+
+  // 오른쪽 벽 가운데: 민트 판에 흰 십자
+  const c0 = Math.round(painter.length('right') / 2);
+  painter.wallRect('right', c0 - 14, c0 + 14, 36, 58, (u, v) => {
+    if (u === c0 - 14 || u === c0 + 13 || v === 36 || v === 57) return MINT_DARK;
+    if ((Math.abs(u - c0 + 0.5) <= 3 && v >= 40 && v <= 53) || (v >= 44 && v <= 49 && Math.abs(u - c0 + 0.5) <= 8)) return 0xffffff;
+    return MINT;
+  });
+
+  // 왼쪽 벽: 옅은 풍경 액자 둘
+  const left = painter.length('left');
+  for (const center of [Math.round(left * 0.3), Math.round(left * 0.7)]) {
+    painter.wallRect('left', center - 13, center + 13, 38, 58, (u, v) => {
+      if (u === center - 13 || u === center + 12 || v === 38 || v === 57) return 0xb8a27a;
+      if (u === center - 12 || u === center + 11 || v === 39 || v === 56) return 0xfafafa;
+      if (v > 50) return 0x9fd3a8;
+      if (v > 47 && Math.abs(u - center - 2) < 7 - (50 - v)) return 0x7fb98a;
+      return 0xcfe8f4;
+    });
+  }
+}
+
 /** 빈방 벽(이름 없는 방, 2026-11-24 에이전트가 정함): 걸레받이, 무늬 없는 칠한 벽, 천장 아래 가는 테만 둔다. */
 function paintPlainWalls(painter: Painter) {
   for (const wall of painter.backWalls) {
@@ -1268,6 +1345,7 @@ const SHOP_WALLS: Partial<Record<string, (painter: Painter) => void>> = {
   farmcoop: paintFarmcoopWalls,
   plain: paintPlainWalls,
   hideout: paintHideoutWalls,
+  clinic: paintClinicWalls,
 };
 
 /** 가장 먼저 그리는 벽면: 사무실 벽, 1층 로비 벽, 옥상 난간 */
@@ -1528,6 +1606,7 @@ const EDGE_COLORS: Record<string, number[]> = {
   smithy: [0x3e3a35, 0x2f2c28],
   labor: [0x5a3a20, 0x4a3018],
   farmcoop: [0x4a3220, 0x3a2614],
+  clinic: [0x8fa8a2, 0x7a928c],
 };
 
 /** 앞 변이 된 벽의 걸어 지나가는 문 자리: 앞-왼쪽 변(보기 +y)의 안쪽 x 칸, 앞-오른쪽 변(보기 +x)의 안쪽 y 칸 */

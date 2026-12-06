@@ -196,7 +196,7 @@ const BOSS_YARDS = new Set<string>(['adv_1c', 'adv_2b', 'adv_3', 'adv_4', 'adv_5
 /** 비밀 방 곡을 트는 맵: 이름 없는 방, 그 발코니, 4층 숨은 방(2026-11-27부터 따로 된 맵) */
 const SECRET_MAPS = new Set<string>(['annex', 'balcony', 'hideout']);
 /** 건물 안 곡(sound-plan.md 1절 4번). 4층 발코니(balcony4)는 옥상·바깥 계단처럼 4층에 딸려 건물 안 곡(에이전트가 정함) */
-const INDOOR_MAPS = new Set<string>(['mart', 'labor', 'farmcoop', 'smithy', 'exchange', 'tower1', 'tower4', 'tower7', 'tower8', 'rooftop', 'elevator', 'stairs', 'balcony4']);
+const INDOOR_MAPS = new Set<string>(['mart', 'labor', 'farmcoop', 'clinic', 'smithy', 'exchange', 'tower1', 'tower4', 'tower7', 'tower8', 'rooftop', 'elevator', 'stairs', 'balcony4']);
 
 export const isBossYard = (id: MapId) => BOSS_YARDS.has(id);
 

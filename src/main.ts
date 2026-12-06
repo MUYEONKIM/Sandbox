@@ -434,10 +434,6 @@ function enterGame(
     },
     onHideUi: () => setUiHidden(!root.classList.contains('ui-hidden')),
     onTurn: (step) => scene.turnView(step),
-    onLook: () => {
-      showUi();
-      scene.openLook();
-    },
     onEscape: () => {
       if (soundPanel.isOpen) {
         soundPanel.close();
@@ -483,7 +479,6 @@ function enterGame(
   hud.setMemoRenderer((pane) => groundUi.renderBag(pane));
   groundUi.onChange(() => hud.refreshMemos());
   hud.onDropGold = () => groundUi.openGoldDrop(economy.gold, (amount) => scene.dropGold(amount));
-  info.onLook = () => scene.openLook();
   info.dropStuff = (stuff, grade, name, have) => groundUi.openStuffDrop(name, have, (count) => scene.dropStuff(stuff, grade, count, name));
   void session.myMemos().then((memos) => groundUi.setHeld(memos));
 

@@ -19,7 +19,7 @@ import type { Tile } from './world';
  */
 
 /** NPC가 여는 창(예전 창구 포탈의 to) */
-export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | GameId;
+export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | GameId;
 
 export interface NpcSpec {
   id: string;
@@ -70,6 +70,10 @@ export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   ],
   farmcoop: [
     { id: 'coop', name: '농협 직원', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
+  ],
+  // 성형외과 의사(2026-12-06 사용자 "거기서 의사선생님한테 말걸면 창이 뜨는거로"): 진료 책상 뒤에서 캐릭터 꾸미기 창을 연다. 자리는 노동청 직원과 같은 꼴(제가 정한 것).
+  clinic: [
+    { id: 'doctor', name: '의사', x: 22, y: 16, face: '+y', opens: 'look', stand: { x: 22, y: 18 }, row: 10, action: { frames: [2, 3, 4, 3], frameMs: 200 } },
   ],
   exchange: [
     { id: 'clerk', name: '거래소 직원', x: 22, y: 14, face: '+y', opens: 'trade', stand: { x: 22, y: 15 }, row: 5, action: { frames: [2, 3, 2, 4], frameMs: 240 } },

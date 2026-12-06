@@ -45,8 +45,6 @@ export class InfoView {
 
   /** 펫 줄(2026-11-28, pets.md 4절·9-5): 펫 종류와 보이는 이름(없으면 null). 펫 서버 함수가 없으면 undefined라 줄을 그리지 않는다. */
   pet: (() => { kind: PetKind; name: string } | null | undefined) | null = null;
-  /** 캐릭터 꾸미기 창(2026-12-06 캐릭터 꾸미기 3단계). 없으면 [캐릭터] 단추를 그리지 않는다. */
-  onLook: (() => void) | null = null;
   /** 거둔 작물·붕어·풀의 '버리기'(2026-11-30 ②): 무엇을(작물이면 등급), 보이는 이름, 가진 수 */
   dropStuff: ((stuff: string, grade: Grade | null, name: string, have: number) => void) | null = null;
 
@@ -115,14 +113,8 @@ export class InfoView {
     const head = element('info-head', this.root);
     element('info-name', head, 'span').textContent = this.nickname();
     element('info-level', head, 'span').textContent = `Lv. ${formatNumber(level)}`;
-    // 이름 줄 오른쪽 단추 묶음: [캐릭터](2026-12-06 캐릭터 꾸미기 창), [킬/데스 순위](휴대폰만)
+    // 이름 줄 오른쪽 단추 묶음: [킬/데스 순위](휴대폰만). 캐릭터 꾸미기 [캐릭터]는 2026-12-06 성형외과 의사로 옮겨 뺐다.
     const buttons = element('info-head-buttons', head, 'span');
-    if (this.onLook) {
-      const look = element('info-look', buttons, 'button') as HTMLButtonElement;
-      look.type = 'button';
-      look.textContent = '캐릭터';
-      look.addEventListener('click', () => this.onLook?.());
-    }
     const killBoard = element('info-killboard', buttons, 'button') as HTMLButtonElement;
     killBoard.type = 'button';
     killBoard.textContent = '킬/데스 순위';

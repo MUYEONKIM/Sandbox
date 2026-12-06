@@ -2,7 +2,7 @@ import { hash2, Rng } from '../art/pixels';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE } from '../config';
 import type { Building } from './map';
-import { BOARD, CASTLE, CAVE, COOP, EXCHANGE, PORTAL_MARGIN, FAME, isInside, OFFICE, portalsOf, SHOP, SMITHY, TAVERN, VILLA, VILLAGE_DOORS, type Area } from './maps';
+import { BOARD, CASTLE, CAVE, CLINIC, COOP, EXCHANGE, PORTAL_MARGIN, FAME, isInside, OFFICE, portalsOf, SHOP, SMITHY, TAVERN, VILLA, VILLAGE_DOORS, type Area } from './maps';
 import type { Tile } from './world';
 import { CAMP_RESERVED, PLAZA_LAMPS, TRAIL_DIRT, TRAIL_TILES, TRAIL_TREES, VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
 import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
@@ -78,7 +78,7 @@ const STONE_ROADS: Area[] = [
   [34, 43, 44, 44],
 ];
 
-/** 아이티공간, 상점, 노동청 말고 세운 건물: 도박장이 된 주점, 농협, 증권거래소, 대장간, 동굴(기존 던전 입구) */
+/** 아이티공간, 상점, 노동청 말고 세운 건물: 도박장이 된 주점, 농협, 증권거래소, 대장간, 동굴(기존 던전 입구), 빌라, 성형외과 */
 const BUILDINGS: Building[] = [
   { sprite: TAVERN.sprite, x: TAVERN.x, y: TAVERN.y, w: TAVERN.w, d: TAVERN.d },
   { sprite: COOP.sprite, x: COOP.x, y: COOP.y, w: COOP.w, d: COOP.d },
@@ -86,6 +86,8 @@ const BUILDINGS: Building[] = [
   { sprite: SMITHY.sprite, x: SMITHY.x, y: SMITHY.y, w: SMITHY.w, d: SMITHY.d },
   { sprite: CAVE.sprite, x: CAVE.x, y: CAVE.y, w: CAVE.w, d: CAVE.d },
   { sprite: VILLA.sprite, x: VILLA.x, y: VILLA.y, w: VILLA.w, d: VILLA.d },
+  // 성형외과(2026-12-06, 농협 오른쪽)
+  { sprite: CLINIC.sprite, x: CLINIC.x, y: CLINIC.y, w: CLINIC.w, d: CLINIC.d },
   // 가운데 2×2칸 캠프파이어와 서쪽 숲 산길 아치(2026-11-28, 2026-12-04 옮김, campfire.ts). 크리스마스 동안은 모닥불 대신 큰 트리·둘레 통나무·눈사람·선물(2026-12-04, xmas.ts)
   ...(XMAS ? [...VILLAGE_CAMP_PROPS.filter((p) => !XMAS_REMOVED.has(p.sprite)), ...XMAS_PLAZA] : VILLAGE_CAMP_PROPS),
   // 넓은 중앙 광장 등 둘과 우편함(2026-12-04, 늘)

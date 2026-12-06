@@ -26,6 +26,7 @@ export type TowerId =
   | 'smithy'
   | 'labor'
   | 'farmcoop'
+  | 'clinic'
   | 'villa1'
   | 'villa_lift'
   | 'villa2'
@@ -103,7 +104,7 @@ export interface Partition {
 export interface FloorPlan {
   /** 층 번호. 옥상, 바깥 계단, 엘리베이터 안은 null */
   number: number | null;
-  style: 'lobby' | 'office' | 'roof' | 'stairs' | 'cabin' | 'casino' | 'exchange' | 'plain' | 'mart' | 'smithy' | 'labor' | 'farmcoop' | 'hideout';
+  style: 'lobby' | 'office' | 'roof' | 'stairs' | 'cabin' | 'casino' | 'exchange' | 'plain' | 'mart' | 'smithy' | 'labor' | 'farmcoop' | 'clinic' | 'hideout';
   /** 바닥이 있는 칸 */
   area: Area;
   doorways: Doorway[];
@@ -422,6 +423,8 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   exchange: { u: -160, v: 151, row: 405 },
   tower1: { u: 128, v: 175, row: 486 },
   villa1: { u: 48, v: 55, row: 567 },
+  // 성형외과(2026-12-06): 그림은 아이티공간 1층의 흰 유리문 줄을 같이 쓴다(제가 정한 것). 방이 노동청·농협과 같아 자리도 같다.
+  clinic: { u: 80, v: 103, row: 486 },
 };
 
 /** 나가는 문 포탈 셋: 앞 오른쪽 변(x 끝, 'x') 또는 앞 왼쪽 변(y 끝, 'y')의 발판 가운데 칸 at부터 가운데 → 앞 → 뒤 차례. 문 칸은 바닥 밖 한 칸이다. */
@@ -436,6 +439,18 @@ function exitDoorPortals(area: Area, side: 'x' | 'y', at: number): Portal[] {
 
 type Prop = { sprite: SpriteName; x: number; y: number; w: number; d: number };
 const props = (sprite: SpriteName, w: number, d: number, ...cells: [number, number][]): Prop[] => cells.map(([x, y]) => ({ sprite, x, y, w, d }));
+
+/**
+ * 성형외과 안 소품(2026-12-06, 자리는 제가 정한 것): 의사 앞 진료 책상(노동청 창구 자리), 오른쪽 벽 약장과 시술 의자,
+ * 왼쪽 벽 거울 둘과 대기 의자 둘(노동청 대기 의자 그림). 나가는 문(앞 오른쪽 변 y 21~23)과 의사 앞 칸은 비운다.
+ */
+const CLINIC_PROPS: Prop[] = [
+  ...props('clinic-desk', 3, 1, [21, 17]),
+  ...props('clinic-cabinet', 2, 1, [16, 15]),
+  ...props('clinic-chair', 2, 1, [26, 15]),
+  ...props('clinic-mirror-x', 1, 1, [15, 18], [15, 20]),
+  ...props('labor-bench-x', 1, 2, [15, 24], [15, 26]),
+];
 
 /**
  * 건물 안 소품(2026-11-16 사용자 "대장간 내부의 분위기가 매우 마음에 들었다. 해당 느낌으로 다른 건물들도", 디자인 세션 interior-restyle.md).
@@ -478,6 +493,7 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
     ...props('labor-ticket', 1, 1, [27, 20]),
     ...props('office-cooler-x', 1, 1, [15, 17]),
   ],
+  clinic: CLINIC_PROPS,
   farmcoop: [
     ...props('coop-counter', 3, 1, [21, 17]),
     ...props('coop-seeds', 2, 1, [15, 15]),
@@ -717,6 +733,8 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   },
   labor: { ...plain, number: null, style: 'labor', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   farmcoop: { ...plain, number: null, style: 'farmcoop', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
+  // 성형외과 안(2026-12-06): 노동청·농협과 같은 14×14칸, 나가는 문도 같은 자리
+  clinic: { ...plain, number: null, style: 'clinic', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   annex: {
     ...plain,
     number: null,

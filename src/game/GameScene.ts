@@ -164,6 +164,7 @@ import {
   respawnTile,
   SHOP,
   SMITHY,
+  CLINIC,
   COOP,
   isAdventure,
   isDungeon,
@@ -421,6 +422,8 @@ const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number }
   'cave-x': { name: '던전', x: 64, y: 4 },
   // 빌라 옥탑 위(디자인 세션 11 villa.json sign)
   'villa/house': { name: '빌라', x: 92, y: 5 },
+  // 성형외과(2026-12-06): 지붕 위 가운데
+  clinic: { name: CLINIC.name, x: 64, y: 8 },
 };
 /** 증권거래소: 옥상 가운데 */
 const EXCHANGE_SIGN = { x: 99, y: 55 };
@@ -5434,9 +5437,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /**
    * 예전 창구 포탈이 열던 창(상점, 대장간 두 탭, 노동청, 농협, 매매, 카페 카운터, 도박장 게임)을 연다. 그런 창이면 true.
-   * 2026-11-28부터는 NPC에게 말을 걸어 연다(npcs.ts).
+   * 2026-11-28부터는 NPC에게 말을 걸어 연다(npcs.ts). 성형외과 의사는 캐릭터 꾸미기 창을 연다(2026-12-06, 이 창을 여는 곳은 의사뿐).
    */
-  private openNpcWindow(to: Portal['to']): to is NpcWindow {
+  private openNpcWindow(to: Portal['to'] | NpcWindow): to is NpcWindow {
     if (to === 'office') this.office.open();
     else if (to === 'coop') this.coop.open();
     else if (to === 'shop') this.shop.open();
@@ -5444,6 +5447,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (to === 'forge-anvil') this.forge.openAt('anvil');
     else if (to === 'counter') this.castle.open();
     else if (to === 'trade') this.exchange.open();
+    else if (to === 'look') this.openLook();
     else if (isGame(to)) this.casino.open(to);
     else return false;
     return true;
@@ -6451,10 +6455,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private lookOpen = false;
 
   /**
-   * 캐릭터 꾸미기 창(2026-12-06 캐릭터 꾸미기 3단계): 정보창 [캐릭터]·C. I 창은 닫고 연다. 다른 창·이동 중·쓰러짐·모험 전투 중에는 열지 않는다.
+   * 캐릭터 꾸미기 창(2026-12-06 캐릭터 꾸미기 3단계): 성형외과 의사에게 말을 걸면 연다(같은 날 정보창 [캐릭터]·C 키를 뺌). I 창은 닫고 연다. 다른 창·이동 중·쓰러짐·모험 전투 중에는 열지 않는다.
    * 창이 열린 동안 게임 루프를 재운다(모험 전투 창과 같은 방식). 저장하면 내 그림·모험 전투 그림을 바꾸고 이동 알림에 새 버전을 싣는다.
    */
-  openLook() {
+  private openLook() {
     if (this.lookOpen) return;
     if (this.hud.isOpen) this.hud.close();
     const root = document.getElementById('hud');

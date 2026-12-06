@@ -11,7 +11,7 @@ import type { TowerId } from './tower';
  * Q/E 화면 회전 1.5단계(2026-12-06, 공유 노트 plan-rotate-1205.md): 건물 안 층 가운데 돌릴 수 있는 곳.
  * 엘리베이터 안, 바깥 계단, 숨은 방, 발코니, 옥상, 캠프파이어, 빌라 로비·복도·옥상은 돌리지 않는다(PM 결정).
  */
-export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'casino', 'exchange']);
+export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'clinic', 'casino', 'exchange']);
 
 /**
  * 큰 층(7·8층, 바닥 그림 2272 × 1250px 안팎, 한 장 약 11MB): 들어와서 미리 굽지 않고 Q/E를 누를 때 굽는다.

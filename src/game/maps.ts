@@ -310,6 +310,16 @@ export const MAPS: Record<MapId, MapInfo> = {
     links: {},
     safe: true,
   },
+  // 성형외과 안(2026-12-06 사용자 "마을에 성형외과를 하나 지어서, 거기서 의사선생님한테 말걸면 창이 뜨는거로"). 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 'clinic'을 막음).
+  clinic: {
+    name: '성형외과',
+    floor: [],
+    floorTop: BLOCK_TOP,
+    color: 0xd6e6e2,
+    accent: 0x7fd6c4,
+    links: {},
+    safe: true,
+  },
   // 대장간 안(2026-11-16). 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 'smithy'를 막음).
   smithy: {
     name: '대장간',
@@ -531,6 +541,7 @@ export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
   smithy: true,
   labor: true,
   farmcoop: true,
+  clinic: true,
   annex: true,
   hideout: true,
   villa1: true,
@@ -741,6 +752,26 @@ export const COOP = {
   accent: 0xf2d16b,
 };
 
+/**
+ * 성형외과(2026-12-06 사용자 "꾸미기창은 마을에 성형외과를 하나 지어서, 거기서 의사선생님한테 말걸면 창이 뜨는거로", PM 전달).
+ * 농협 오른쪽 잔디밭에 농협과 나란히 선다. 문은 앞 왼쪽 면 둘째 칸이라 문 칸은 (42, 8), 문 앞 칸은 (42, 9)이고 농협 길 끝 (40, 10)과 가깝다.
+ * 자리는 코드 세션이 정했다: 운영 DB에 놓인 블록이 없는 칸, 포탈·문(농협 문 x - y 29~30, 농장 포탈 x - y 45)이 이 건물에 가리지 않는 자리.
+ * landing은 예전 도착 칸이 없어 문 앞 칸을 그대로 둔다(VillageDoor.old, 나무·꽃 흩는 자리만 비움).
+ */
+export const CLINIC = {
+  sprite: 'clinic' as const,
+  x: 41,
+  y: 5,
+  w: 4,
+  d: 4,
+  door: { x: 42, y: 9 },
+  landing: { x: 42, y: 9 },
+  name: '성형외과',
+};
+/** 성형외과 문 그림 한 장 크기와 건물 그림 안 자리(doors/village-doors 맨 아래 줄, 두 짝 유리 미닫이, art-source/clinic/make-door.py) */
+const CLINIC_DOOR_FRAME = { w: 14, h: 20 };
+const CLINIC_DOOR_ART = { x: 24, y: 53 };
+
 /** 거래소 안 종목 창구 포탈. 이름은 포탈마다 종목 이름(label)을 쓴다. */
 const TRADE_INFO = { name: '매매 창구', accent: 0xffd84d };
 
@@ -784,6 +815,7 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 15, h: 22 }, { x: 42, y: 168 }, 124),
   villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 20, h: 25 }, { x: 250, y: 283 }, 146),
   villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 16, h: 21 }, { x: 50, y: 133 }, 171),
+  villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, CLINIC_DOOR_FRAME, CLINIC_DOOR_ART, 192),
 ];
 
 /** 마을 건물 문 포탈: 문 칸이 x·y, 문 앞 칸이 landing */
@@ -857,7 +889,7 @@ export function portalsOf(id: MapId): Portal[] {
   if (isAdventure(id)) return adventurePortals(id);
   const portals = (Object.entries(MAPS[id].links) as [Corner, MapId][]).map(([corner, to]) => portalAt(corner, to));
   if (id === 'plains') {
-    // 건물 여덟 곳은 걸어서 지나가는 출입문이다(2026-11-28, VILLAGE_DOORS). 창을 여는 간판·동굴·모험하기는 그대로 포탈이다.
+    // 건물 아홉 곳은 걸어서 지나가는 출입문이다(2026-11-28, VILLAGE_DOORS, 2026-12-06 성형외과를 더함). 창을 여는 간판·동굴·모험하기는 그대로 포탈이다.
     for (const door of VILLAGE_DOORS) portals.push(villageDoorPortal(door));
     portals.push({ ...FAME.door, to: 'fame', landing: FAME.landing });
     portals.push({ ...BOARD.door, to: 'board', landing: BOARD.landing });
