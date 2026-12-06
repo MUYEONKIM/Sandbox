@@ -3,6 +3,7 @@ import { paintJumpShadow, paintSmoke } from '../art/effects';
 import { DECOR_LIFT, groundPieces, paintGround, TILE_CELL, trimGroundSides, worldRect } from '../art/ground';
 import { BackdropFloorJob, hasBackdropFloor, paintBackdropPlaceholder, paintWorkGround, paintWorkGroundSteps } from '../art/workGround';
 import type { BackdropSource } from '../art/backdropFloor';
+import { buildTurnSource, TURN_RING, turnFrame, type TurnFrame, warpTurnFloor } from '../art/backdropTurn';
 import {
   interiorOrigin,
   interiorPieces,
@@ -145,7 +146,7 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
-import { BIG_FLOORS, FloorBaker, floorKey, interiorKey, LOBBY_ART, propArt, propStrips, removeFloorTexture, TURN_FLOORS, TURN_WORKS, workGroundKey } from './interiorTurn';
+import { backdropTurnKey, BIG_FLOORS, FloorBaker, floorKey, interiorKey, LOBBY_ART, propArt, propStrips, removeFloorTexture, TURN_FLOORS, TURN_WORKS, workGroundKey } from './interiorTurn';
 import { paintLobby, paintLobbyJob } from '../art/villaLobby';
 import type { Economy, ShopTool } from './economy';
 import { HOTBAR_SIZE, type Arm, type Inventory } from './inventory';
@@ -903,6 +904,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private floorJob: { id: MapId; job: BackdropFloorJob; started: number; upload?: ImageBitmap | HTMLCanvasElement | null } | null = null;
   /** 확인용: 배경 위 바닥을 마지막으로 구운 시간(ms): 시작부터 바꿔 낄 때까지, 무늬 읽기, 칠하기(합), 텍스처 올리기, 걸린 프레임 수 */
   floorStats: { wallMs: number; readMs: number; paintMs: number; uploadMs: number; frames: number; maxStepMs: number } | null = null;
+  /**
+   * 낚시터 배경 B(2026-12-06, 사용자 "B로 해", art/backdropTurn.ts): 회전 0 모습(배경 그림 + -bd 바닥)을 배경 그림 격자로 합친 픽셀.
+   * 돌린 방향 바닥은 여기서 떠 굽는다(누를 때 FloorBaker가 나눠 굽기). data가 null이면 합치는 중이다. 맵에 있는 동안만 둔다.
+   * 확인용: 합치기에 든 시간 합·한 번에 가장 긴 것(ms), 걸린 프레임 수, 시작부터 끝까지(ms).
+   */
+  turnSource: {
+    id: MapId;
+    frame: TurnFrame;
+    data: Uint8ClampedArray | null;
+    /** 가장자리 띠를 채울 맨 풀밭 조각(회전 0 칸, art/backdropTurn.ts pickPatch) */
+    patch: { u: number; v: number };
+    buildMs: number;
+    maxStepMs: number;
+    frames: number;
+    wallMs: number;
+  } | null = null;
+  /** 배경 B 합치기가 끝날 때까지 열어 두는 배경 그림 원본(다 합치면 닫음, workBackdrop.releaseSource) */
+  private backdropSource: { id: MapId; source: BackdropSource; grid: { left: number; top: number; scale: number } } | null = null;
   /** 지금 맵의 모닥불 불꽃(시작마을 2×2칸, 캠프파이어 맵 큰 불): 90ms마다 다음 장이고, 장작을 넣으면 1.6초 큰 불꽃 */
   private campFlame: { image: Phaser.GameObjects.Image; base: FlameArt; art: FlameArt; frame: number; at: { x: number; y: number } } | null = null;
   /** 캠프파이어 맵 큰 불 위로 늘 오르는 불티(불꽃과 같은 타이머로 넘김) */
@@ -958,7 +977,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   readonly floorBaker = new FloorBaker(
     this,
     (id, r) => this.floorBaked(id, r),
-    (id, r) => (TURN_WORKS.has(id) ? this.workGroundJob(id, r) : id === 'villa1' ? paintLobbyJob(r, this.world.map.size) : null),
+    (id, r) =>
+      this.backdropTurnOn(id)
+        ? this.backdropTurnJob(r)
+        : TURN_WORKS.has(id)
+          ? this.workGroundJob(id, r)
+          : id === 'villa1'
+            ? paintLobbyJob(r, this.world.map.size)
+            : null,
+    (id, r) => (this.backdropTurnOn(id) ? backdropTurnKey(id, r) : floorKey(id, r)),
   );
   private turnPending: { r: number; step: 1 | -1 } | null = null;
   private viewRelayout: (() => void)[] = [];
@@ -1227,6 +1254,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 돌린 작업장(2026-12-06 Q/E 2부): 그 방향 바닥 그림. 돌린 채 처음 들어오면 이 프레임에 굽는다(나머지 방향은 쉬는 프레임에, enterTurnMap).
     const r = viewTurn();
     if (TURN_WORKS.has(id) && r) {
+      // 낚시터 배경 B: 지난번에 남긴 이 방향 바닥(배경 그림이 비침)이 있으면 그것을 쓴다(showMap이 배경 그림도 보임).
+      if (hasBackdropFloor(id) && this.textures.exists(backdropTurnKey(id, r))) return backdropTurnKey(id, r);
       const turned = workGroundKey(id, r);
       if (!this.textures.exists(turned)) this.textures.addCanvas(turned, drain(this.workGroundJob(id, r)));
       return turned;
@@ -1291,18 +1320,111 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private backdropFloor(id: MapId, source: BackdropSource, grid: { left: number; top: number; scale: number }) {
     if (this.mapId !== id || !hasBackdropFloor(id)) return false;
+    // 배경 B(돌린 방향에서도 배경 그림이 보임)를 합칠 때까지 원본을 열어 둔다(startBackdropTurn이 다 합친 뒤 닫음).
+    this.backdropSource = { id, source, grid };
     if (this.textures.exists(`ground-${id}-bd`)) {
-      // 돌린 화면(작업장 Q/E)에서는 칠한 바닥 그대로 두고 회전 0으로 돌아올 때 바꿔 낀다(applyWorkGround).
+      // 돌린 화면(작업장 Q/E)에서는 지금 바닥 그대로 두고 회전 0으로 돌아올 때 바꿔 낀다(applyWorkGround).
       if (viewTurn() === 0) {
         this.swapGround(`ground-${id}-bd`);
         this.applyBackdropFilter();
       }
-      return false;
+      this.startBackdropTurn(id);
+      return true;
     }
-    // 굽는 동안 배경 그림 원본을 읽는다. 다 읽으면 stepFloorJob이 원본을 닫는다(workBackdrop.releaseSource).
-    if (this.floorJob?.id === id) return !this.floorJob.job.sourceDone;
+    // 굽는 동안 배경 그림 원본을 읽는다. 다 구우면 stepFloorJob이 배경 B 합치기를 시작한다.
+    if (this.floorJob?.id === id) return true;
     this.floorJob = { id, job: new BackdropFloorJob(this.world.map, id as WorkId, source, grid), started: performance.now() };
     return true;
+  }
+
+  /** 낚시터 배경 B를 쓸 수 있는지: 회전 0 모습을 다 합쳤다(그 전에는 돌린 방향은 칠한 바닥이고 배경 그림을 숨김). */
+  private backdropTurnOn(id: MapId) {
+    return this.mapId === id && this.turnSource?.id === id && this.turnSource.data !== null;
+  }
+
+  /** 배경 B: 방향 r 바닥을 굽는 일(FloorBaker). 회전 0은 도는 동안 쓰는 불투명 사본이라 가장자리를 바꾸지 않는다. */
+  private backdropTurnJob(r: number) {
+    const turn = this.turnSource!;
+    return warpTurnFloor(turn.data!, turn.frame, this.world.map.size, r, turn.patch, r ? TURN_RING : 0);
+  }
+
+  /**
+   * 배경 B: 배경 그림과 -bd 바닥이 다 있으면 회전 0 모습을 합친다(쉬는 프레임에 띠마다 나눠, FloorBaker 작은 일).
+   * 다 합치면 배경 그림 원본을 닫고 backdropTurnReady를 부른다. 원본을 읽지 못하면(문맥을 되찾아 닫힘 등) 돌린 방향은 칠한 바닥 그대로다.
+   */
+  private startBackdropTurn(id: MapId) {
+    const held = this.backdropSource;
+    const key = `ground-${id}-bd`;
+    const at = this.groundOffsets.get(key);
+    if (!held || held.id !== id || this.mapId !== id || !at || !this.textures.exists(key)) return;
+    if (this.turnSource?.id === id) {
+      // 이미 합쳤으면(그림을 다시 읽은 경우) 원본은 더 쓰지 않는다. 합치는 중이면 그 일이 끝나며 정한다.
+      if (this.turnSource.data) this.releaseBackdropSource();
+      return;
+    }
+    const n = this.world.map.size;
+    const frame = turnFrame(held.grid, n);
+    const image = this.textures.get(key).getSourceImage() as ImageBitmap | HTMLCanvasElement;
+    const turn: NonNullable<GameScene['turnSource']> = { id, frame, data: null, patch: { u: 0, v: 0 }, buildMs: 0, maxStepMs: 0, frames: 0, wallMs: 0 };
+    this.turnSource = turn;
+    const steps = buildTurnSource(held.source, { image, x: at.x, y: at.y }, frame, n);
+    const started = performance.now();
+    this.floorBaker.addTask(
+      function* (this: GameScene) {
+        try {
+          for (;;) {
+            const t0 = performance.now();
+            const next = steps.next();
+            const spent = performance.now() - t0;
+            turn.buildMs += spent;
+            turn.maxStepMs = Math.max(turn.maxStepMs, spent);
+            turn.frames++;
+            if (next.done) {
+              turn.data = next.value.data;
+              turn.patch = next.value.patch;
+              break;
+            }
+            yield;
+          }
+        } catch {
+          // 원본이 닫혔으면 배경 B 없이 그대로 둔다.
+        }
+        turn.wallMs = performance.now() - started;
+        if (this.turnSource !== turn) return;
+        if (!turn.data) {
+          // 합치지 못했다: 그 사이 그림을 다시 읽었으면 새 원본으로 다시 하고, 아니면 원본을 닫는다.
+          this.turnSource = null;
+          if (this.backdropSource && this.backdropSource.source !== held.source) this.startBackdropTurn(id);
+          else this.releaseBackdropSource();
+          return;
+        }
+        this.releaseBackdropSource();
+        this.backdropTurnReady(id);
+      }.call(this),
+    );
+  }
+
+  /** 배경 B 합치기에 쓰던 배경 그림 원본을 닫는다(띠 텍스처는 이미 GPU에 있음). */
+  private releaseBackdropSource() {
+    this.backdropSource = null;
+    this.workBackdrop.releaseSource();
+  }
+
+  /**
+   * 배경 B를 다 합쳤을 때: 돌린 바닥은 모두 같은 격자 자리에 놓는다. 회전 0이면 도는 동안 쓸 불투명 사본을 미리 굽고,
+   * 돌린 채면 지금 방향 바닥을 먼저 굽고 다 되면 바꿔 낀다(floorBaked). 기다리는 회전이 있으면 그 방향부터 굽는다.
+   */
+  private backdropTurnReady(id: MapId) {
+    if (this.mapId !== id || this.traveling) return;
+    const { frame } = this.turnSource!;
+    for (let k = 0; k < 4; k++) this.groundOffsets.set(backdropTurnKey(id, k), { x: frame.left, y: frame.top, scale: frame.scale });
+    const pending = this.turnPending;
+    if (pending) {
+      this.floorBaked(id, pending.r);
+      return;
+    }
+    const r = viewTurn();
+    if (this.floorBaker.want(id, r, this.world.map.size, r !== 0)) this.floorBaked(id, r);
   }
 
   /** 배경 그림과 그 그림 격자로 구운 바닥의 거르기를 화면 배율에 맞춘다(mapBackdrop.ts setBackdropFilter). 배율을 바꿀 때와 그림·바닥을 깔 때. */
@@ -1323,8 +1445,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const { job } = work;
     if (!job.canvas) {
+      // 배경 그림 원본은 다 읽어도 열어 둔다: 다 구운 뒤 배경 B 합치기가 읽고 닫는다(startBackdropTurn).
       job.step(FLOOR_JOB_BUDGET_MS);
-      if (job.sourceDone) this.workBackdrop.releaseSource();
       return;
     }
     // 다 구운 바닥은 ImageBitmap(위아래를 뒤집어, adventureBackdrop.ts decodeBackdrop과 같은 규칙)으로 바꿔 다음 프레임에 올린다:
@@ -1362,6 +1484,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       maxStepMs: job.maxStepMs,
     };
     this.floorJob = null;
+    this.startBackdropTurn(work.id);
   }
 
   /** 지금 바닥 그림을 key로 바꾸고 예전 것은 지운다(배경 위 바닥으로 바꿀 때). */
@@ -1805,8 +1928,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.advBackdrop.show(isAdventure(id) && advMap(id)?.zone ? backdropRegion(id) : undefined);
     // 맵 바깥 풍경 그림(낚시터 등, mapBackdrop.ts): 맵과 함께 움직이게 월드에 고정하고 카메라가 갈 수 있는 범위를 덮는다. 없는 맵이면 내려놓는다.
     this.workBackdrop.show(id, { x: rect.left - CAMERA_PAD_X, y: -CAMERA_PAD_Y, width: rect.width + CAMERA_PAD_X * 2, height: rect.height + CAMERA_PAD_Y * 2 });
-    // 배경 그림은 회전 0에서 본 한 장이라 돌린 화면에서는 숨긴다(작업장 Q/E 2부, 제가 정한 것).
-    this.workBackdrop.setShown(viewTurn() === 0);
+    // 배경 그림은 회전 0에서 본 한 장이라 돌린 화면에서는 숨긴다(작업장 Q/E 2부, 제가 정한 것). 낚시터 배경 B 바닥을 깔았으면 보인다.
+    this.workBackdrop.setShown(viewTurn() === 0 || groundKey === backdropTurnKey(id, viewTurn()));
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);
@@ -2268,7 +2391,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const id = this.mapId;
     // 건물 안 층(2026-12-06 1.5단계): 그 방향 층 그림이 아직 없으면 맨 앞으로 굽게 하고, 다 구워지면 돈다(floorBaked).
     // 작업장(2026-12-06 Q/E 2부)도 그 방향 바닥 그림을 같은 줄에서 굽는다.
-    if (turnMap(id) && !this.turnFloorReady(id, r, true)) {
+    if (turnMap(id) && !this.turnFloorsReady(id, viewTurn(), r)) {
       this.turnPending = { r, step };
       return;
     }
@@ -2279,12 +2402,31 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.startTurn(r, step);
   }
 
-  /** 층 그림 하나를 다 구웠을 때(FloorBaker): 그 방향을 기다리던 회전이면 지금 돌기 시작한다. */
+  /**
+   * 층 그림 하나를 다 구웠을 때(FloorBaker): 기다리던 회전이 쓸 그림이 다 있으면 지금 돌기 시작한다.
+   * 낚시터 배경 B: 돌린 채 있던 방향의 바닥(배경 그림이 비침)을 다 구웠으면 칠한 바닥과 바꿔 낀다.
+   */
   private floorBaked(id: MapId, r: number) {
+    if (id !== this.mapId || this.traveling) return;
     const pending = this.turnPending;
-    if (id !== this.mapId || pending?.r !== r || this.traveling) return;
-    this.turnPending = null;
-    this.startTurn(r, pending.step);
+    if (pending) {
+      if (!this.turnFloorsReady(id, viewTurn(), pending.r)) return;
+      this.turnPending = null;
+      this.startTurn(pending.r, pending.step);
+      return;
+    }
+    const key = backdropTurnKey(id, r);
+    if (r && r === viewTurn() && hasBackdropFloor(id) && !this.turnMotion.busy && this.ground.texture.key !== key && this.textures.exists(key)) this.applyWorkGround(r);
+  }
+
+  /**
+   * 회전 from → to에 쓸 바닥 그림이 다 있으면 true. 없으면 맨 앞으로 굽게 한다.
+   * 낚시터 배경 B는 도는 동안 배경 그림은 그대로 두고 바닥만 돌리므로, 지금 방향도 배경이 비치지 않는 바닥이 있어야 한다(회전 0이면 불투명 사본).
+   */
+  private turnFloorsReady(id: MapId, from: number, to: number) {
+    const ready = this.turnFloorReady(id, to, true);
+    if (!this.backdropTurnOn(id)) return ready;
+    return this.turnFloorReady(id, from, true) && ready;
   }
 
   /**
@@ -2303,6 +2445,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     cam.startFollow(this.turnFocus, true);
     cam.useBounds = false;
     this.blockChunks.hold(true);
+    // 낚시터 배경 B: 도는 동안 바닥은 배경이 비치지 않는 한 장으로 돌린다(회전 0이면 -bd 대신 보이는 것이 같은 불투명 사본). 배경 그림은 돌지 않는다(collectTurn).
+    if (this.backdropTurnOn(this.mapId)) {
+      const key = backdropTurnKey(this.mapId, viewTurn());
+      if (this.ground.texture.key !== key && this.textures.exists(key)) {
+        this.placeGround(key);
+        this.workBackdrop.setShown(true);
+      }
+    }
     this.turnMotion.start(mid, step, TURN_MS);
   }
 
@@ -2323,6 +2473,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 다 돌았을 때: 카메라는 축 자리에 그대로 둔다(easeTurnCamera). 도는 동안 또 눌렀으면 이어서 돈다. */
   private endTurn() {
     this.blockChunks.hold(false);
+    // 낚시터: 회전 0으로 돌아왔으면 불투명 사본을 배경 그림이 비치는 -bd 바닥으로 바꿔 끼고(보이는 것은 같음), 도는 사이 다 구운 배경 B 바닥이 있으면 그것으로 바꾼다.
+    if (hasBackdropFloor(this.mapId)) this.applyWorkGround(viewTurn());
     this.turnHold = { x: this.me.anchor.x, y: this.me.anchor.y, moved: false };
     if (this.turnWanted && !this.me.moving) this.runTurn();
   }
@@ -2413,7 +2565,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       seen.add(ground);
       if (this.groundOffsets.has(ground.texture.key)) movers.push({ kind: 'flat', obj: ground });
       else movers.push({ kind: 'pieces', obj: ground, pieces: groundPieces(this.world.map.size, worldRect(this.world.map.size).left) });
-      for (const image of this.workBackdrop.images) if (image.visible) movers.push({ kind: 'flat', obj: image });
+      // 낚시터 배경 B(2026-12-06): 배경 그림은 돌리지 않고 맵 가운데 땅 점을 따라 옮기기만 한다(그 점은 어느 방향에서나 같은 월드 자리라 바꾸는 순간 튀지 않음).
+      // 배경 B 바닥이 아니면 예전처럼 바닥과 함께 비튼다.
+      const n = this.world.map.size;
+      const still = hasBackdropFloor(this.mapId) && [0, 1, 2, 3].some((k) => backdropTurnKey(this.mapId, k) === ground.texture.key);
+      const mid = gridToWorld(n / 2, n / 2);
+      for (const image of this.workBackdrop.images) {
+        if (!image.visible) continue;
+        if (still) stand(image as TurnThing, mid);
+        else movers.push({ kind: 'flat', obj: image });
+      }
       for (const { image, at } of this.glows.turnParts()) stand(image as TurnThing, at);
     }
     for (const obj of this.children.list) {
@@ -2489,7 +2650,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 배경 그림 위 바닥(낚시터)의 회전 0은 다시 구운 바닥(-bd)이 있으면 그것을 쓴다.
    */
   private turnFloorReady(id: MapId, r: number, urgent = false) {
-    if (r === 0 && hasBackdropFloor(id) && this.textures.exists(`ground-${id}-bd`)) return true;
+    if (r === 0 && hasBackdropFloor(id) && !this.backdropTurnOn(id) && this.textures.exists(`ground-${id}-bd`)) return true;
     return this.floorBaker.want(id, r, this.world.map.size, urgent);
   }
 
@@ -2499,7 +2660,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
-    if (!BIG_FLOORS.has(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
+    // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
+    if (!BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
@@ -2616,21 +2778,45 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const id = this.mapId;
     const t0 = performance.now();
     const backdrop = `ground-${id}-bd`;
-    const key = r === 0 && hasBackdropFloor(id) && this.textures.exists(backdrop) ? backdrop : workGroundKey(id, r);
+    // 낚시터 배경 B(2026-12-06): 돌린 방향은 배경 그림이 비치는 바닥(다 구웠으면). 회전 0은 도는 동안만 불투명 사본이고 다 돌면 -bd다.
+    const turned = hasBackdropFloor(id) ? backdropTurnKey(id, r) : null;
+    const key =
+      turned && this.textures.exists(turned) && (r !== 0 || this.turnMotion.busy)
+        ? turned
+        : r === 0 && hasBackdropFloor(id) && this.textures.exists(backdrop)
+          ? backdrop
+          : workGroundKey(id, r);
     let bakeMs = 0;
     if (!this.textures.exists(key)) {
       this.textures.addCanvas(key, drain(this.workGroundJob(id, r)));
       bakeMs = performance.now() - t0;
     }
+    const before = this.ground.texture.key;
+    this.placeGround(key);
+    // 그림을 읽기 전 바닥은 더 쓰지 않는다(swapGround와 같음).
+    if (key === backdrop) removeFloorTexture(this.textures, workGroundKey(id, 0));
+    // 배경 그림은 회전 0에서 본 한 장이다: 회전 0이거나 배경 B 바닥일 때만 보인다.
+    this.workBackdrop.setShown(r === 0 || key === turned);
+    if (turned) {
+      // 배경 B 바닥을 깔았으면 같은 방향의 칠한 바닥은 더 쓰지 않는다.
+      if (key === turned && r) removeFloorTexture(this.textures, workGroundKey(id, r));
+      // 도는 중(반쯤 바꿀 때)이면 돌린 바닥은 새 방향과 바로 전 방향 두 장만 둔다(PM 결정, 7·8층과 같음). 굽는 중인 것은 둔다.
+      if (this.turnMotion.busy) {
+        for (let k = 0; k < 4; k++) {
+          for (const other of [backdropTurnKey(id, k), k ? workGroundKey(id, k) : null]) {
+            if (other && other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
+          }
+        }
+      }
+    }
+    return bakeMs;
+  }
+
+  /** 바닥 그림을 key로 바꾸고 그 그림의 자리·배율(groundOffsets)에 놓는다. 배경 그림 격자 바닥이면 거르기도 맞춘다. */
+  private placeGround(key: string) {
     const at = this.groundOffsets.get(key);
     this.ground.setTexture(key).setPosition(at ? at.x : worldRect(this.world.map.size).left, at ? at.y : 0).setScale(at?.scale ?? 1);
-    if (key === backdrop) {
-      this.applyBackdropFilter();
-      // 그림을 읽기 전 바닥은 더 쓰지 않는다(swapGround와 같음).
-      removeFloorTexture(this.textures, workGroundKey(id, 0));
-    }
-    this.workBackdrop.setShown(r === 0);
-    return bakeMs;
+    if (at && at.scale !== 1) this.applyBackdropFilter();
   }
 
   /**
@@ -3129,6 +3315,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 작업장(2026-12-06 Q/E 2부)도 돌린 바닥 그림은 지금 방향 것만 남긴다. 회전 0 바닥은 예전처럼 둔다.
     if (TURN_WORKS.has(this.mapId)) {
       for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, workGroundKey(this.mapId, k));
+      // 낚시터 배경 B: 합친 픽셀과 도는 동안 쓰던 불투명 사본은 버리고, 돌린 바닥은 지금 방향 것만 남긴다(그 방향 칠한 바닥은 지움).
+      if (hasBackdropFloor(this.mapId)) {
+        const id = this.mapId;
+        const r = viewTurn();
+        const drop = [0, 1, 2, 3].filter((k) => k === 0 || k !== r).map((k) => backdropTurnKey(id, k));
+        if (r && this.textures.exists(backdropTurnKey(id, r))) drop.push(workGroundKey(id, r));
+        // 도는 중에 떠나 지금 바닥이 지울 그림이면 비워 둔다(다음 맵 그림은 showMap이 낌).
+        if (drop.includes(this.ground.texture.key)) this.ground.setTexture('__DEFAULT');
+        for (const key of drop) removeFloorTexture(this.textures, key);
+        this.turnSource = null;
+        this.backdropSource = null;
+      }
       // 돌린 채 배경 그림 그림체 바닥을 다 구웠으면 그림을 읽기 전 바닥은 더 쓰지 않는다(회전 0에서는 swapGround가 지움).
       if (hasBackdropFloor(this.mapId) && this.textures.exists(`ground-${this.mapId}-bd`) && this.ground.texture.key !== workGroundKey(this.mapId, 0)) {
         removeFloorTexture(this.textures, workGroundKey(this.mapId, 0));

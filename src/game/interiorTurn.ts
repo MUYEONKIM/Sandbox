@@ -39,9 +39,17 @@ export const workGroundKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}`
 /** 돌리는 맵의 방향별 바닥 그림 텍스처 이름(건물 안 층이면 층 그림, 작업장이면 바닥 그림) */
 export const floorKey = (id: MapId, r: number) => (TURN_WORKS.has(id) ? workGroundKey(id, r) : id === 'villa1' && !r ? LOBBY_ART : interiorKey(id, r));
 
+/**
+ * 낚시터 배경 B(2026-12-06, art/backdropTurn.ts): 배경 그림이 돌지 않고 비치는 돌린 바닥 텍스처 이름.
+ * 회전 0은 도는 동안만 쓰는 불투명 사본이다(멈춰 있을 때는 배경 그림 위 -bd 바닥).
+ */
+export const backdropTurnKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}-bd` : `ground-${id}-r0c`);
+
 interface BakeJob {
   id: MapId;
   r: number;
+  /** 올릴 텍스처 이름(줄에 넣을 때 정함) */
+  key: string;
   steps: Generator<void, HTMLCanvasElement, void>;
   /** 다 구운 캔버스. ImageBitmap으로 바꾸는 중이면 upload가 채워질 때까지 기다린다. */
   canvas?: HTMLCanvasElement;
@@ -55,6 +63,8 @@ interface BakeJob {
 export interface BakeStat {
   id: MapId;
   r: number;
+  /** 올린 텍스처 이름 */
+  key: string;
   /** 시작부터 올리기까지 걸린 시간(ms) */
   wallMs: number;
   /** 그리기만 더한 시간(ms) */
@@ -81,6 +91,8 @@ export class FloorBaker {
     private readonly ready: (id: MapId, r: number) => void,
     /** 코드로 칠하는 건물 안 층 말고 다른 맵(작업장·농장 바닥, 빌라 로비)의 방향별 바닥 그림을 굽는 일. 그 밖의 맵이면 null */
     private readonly other?: (id: MapId, r: number) => Generator<void, HTMLCanvasElement, void> | null,
+    /** 그 방향 그림의 텍스처 이름(낚시터 배경 B는 배경 그림을 다 합친 뒤 이름이 바뀜). 없으면 floorKey */
+    private readonly keyOf: (id: MapId, r: number) => string = floorKey,
   ) {}
 
   private get textures() {
@@ -89,14 +101,15 @@ export class FloorBaker {
 
   /** 이 방향 그림이 있으면 true. 없으면 굽기 줄에 넣고(urgent면 맨 앞) false. */
   want(id: MapId, r: number, n: number, urgent = false) {
-    if (this.textures.exists(floorKey(id, r))) return true;
-    const at = this.queue.findIndex((job) => job.id === id && job.r === r);
+    const key = this.keyOf(id, r);
+    if (this.textures.exists(key)) return true;
+    const at = this.queue.findIndex((job) => job.key === key);
     if (at >= 0) {
       if (urgent && at > 0) this.queue.unshift(...this.queue.splice(at, 1));
       return false;
     }
     const steps = this.other?.(id, r) ?? paintInteriorJob(id as TowerId, r, n);
-    const job: BakeJob = { id, r, steps, started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
+    const job: BakeJob = { id, r, key, steps, started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
     if (urgent) this.queue.unshift(job);
     else this.queue.push(job);
     return false;
@@ -104,7 +117,12 @@ export class FloorBaker {
 
   /** 굽는 중이거나 기다리는 것 */
   pending(id: MapId, r: number) {
-    return this.queue.some((job) => job.id === id && job.r === r);
+    return this.pendingKey(this.keyOf(id, r));
+  }
+
+  /** 이 텍스처를 굽는 중이거나 기다리는지 */
+  pendingKey(key: string) {
+    return this.queue.some((job) => job.key === key);
   }
 
   /** 작은 일을 줄에 넣는다(맵을 떠나면 drop이 버림). */
@@ -161,7 +179,7 @@ export class FloorBaker {
 
   private finish(job: BakeJob, image: HTMLCanvasElement | ImageBitmap) {
     this.queue.shift();
-    const key = floorKey(job.id, job.r);
+    const key = job.key;
     const t0 = performance.now();
     if (!this.textures.exists(key)) {
       if (image instanceof HTMLCanvasElement) this.textures.addCanvas(key, image);
@@ -170,6 +188,7 @@ export class FloorBaker {
     const stat: BakeStat = {
       id: job.id,
       r: job.r,
+      key,
       wallMs: performance.now() - job.started,
       paintMs: job.paintMs,
       maxStepMs: job.maxStepMs,
@@ -180,7 +199,7 @@ export class FloorBaker {
     if (this.stats.length > 40) this.stats.shift();
     if (import.meta.env.DEV) {
       console.info(
-        `[turn] bake ${job.id} r=${job.r} paint ${stat.paintMs.toFixed(1)}ms (max step ${stat.maxStepMs.toFixed(1)}ms, ${stat.frames} frames) upload ${stat.uploadMs.toFixed(1)}ms`,
+        `[turn] bake ${key} paint ${stat.paintMs.toFixed(1)}ms (max step ${stat.maxStepMs.toFixed(1)}ms, ${stat.frames} frames) upload ${stat.uploadMs.toFixed(1)}ms`,
       );
     }
     this.ready(job.id, job.r);

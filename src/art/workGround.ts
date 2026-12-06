@@ -914,7 +914,8 @@ export class BackdropFloorJob {
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, x1 - x0);
       canvas.height = Math.max(1, y1 - y0);
-      if (x1 > x0) canvas.getContext('2d')!.putImageData(this.painter.image, -x0, -y0, x0, y0, x1 - x0, y1 - y0);
+      // CPU 쪽 캔버스로 둔다: 여기서 만든 ImageBitmap을 낚시터 배경 B(art/backdropTurn.ts)가 다시 읽을 때 GPU에서 되읽느라 한 프레임 20~30ms 멈추지 않게(2026-12-06 잰 값).
+      if (x1 > x0) canvas.getContext('2d', { willReadFrequently: true })!.putImageData(this.painter.image, -x0, -y0, x0, y0, x1 - x0, y1 - y0);
       this.canvas = canvas;
       this.x = this.frame.left + (x1 > x0 ? x0 : 0) * this.frame.scale;
       this.y = this.frame.top + (y1 > y0 ? y0 : 0) * this.frame.scale;
