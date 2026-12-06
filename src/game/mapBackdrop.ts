@@ -144,6 +144,8 @@ export class MapBackdrop {
   /** 원본을 닫았는지(문맥을 되찾으면 다시 읽어야 함) */
   private released = false;
   private epoch = 0;
+  /** 화면을 돌린 작업장(Q/E, 2026-12-06): 그림은 회전 0에서 본 한 장이라 그때만 보인다(setShown). */
+  private turnShown = true;
   /** 성능 확인용: 그림을 받기 시작한 횟수, 받고 풀기(비동기, ms), 띠 하나 올리기 가운데 가장 긴 것(ms), 띠 수, 읽은 그림 주소 */
   loads = 0;
   loadMs = 0;
@@ -246,13 +248,20 @@ export class MapBackdrop {
         .image(left, top + strip.y0 * scale, keyOf(id, i))
         .setOrigin(0, 0)
         .setScale(scale)
-        .setDepth(this.depth),
+        .setDepth(this.depth)
+        .setVisible(this.turnShown),
     );
     this.grid = { left, top, scale, width: source.width, height: source.height };
     this.applyFilter();
     this.scene.cameras.main.setBackgroundColor(MAP_BACKDROPS[id]!.edge);
     const keep = this.onReady?.(id, source, this.grid) ?? false;
     if (!keep) this.releaseSource();
+  }
+
+  /** 그림을 보일지(화면 회전 0일 때만). 숨겨도 텍스처는 그대로 둔다. */
+  setShown(on: boolean) {
+    this.turnShown = on;
+    for (const image of this.images) image.setVisible(on);
   }
 
   /** 화면 배율이 바뀌었을 때와 그림을 깔 때: 거르기를 맞춘다(setBackdropFilter). */

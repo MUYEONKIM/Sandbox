@@ -186,6 +186,14 @@ export class WorkFx {
     job.line.destroy();
   }
 
+  /** 화면을 돌린 뒤(작업장 Q/E, 2026-12-06): 일하는 칸 가운데와 흔드는 자원 그림의 제자리를 새 보기로 다시 잰다. 자원 그림은 GameScene이 먼저 옮긴다. */
+  relayout() {
+    for (const job of this.jobs.values()) {
+      job.center = tileCenter(job.spot.x, job.spot.y);
+      if (job.target) job.base = { x: job.target.x, y: job.target.y };
+    }
+  }
+
   /** 맵을 떠날 때 부른다. */
   clear() {
     for (const id of [...this.jobs.keys()]) this.stop(id);

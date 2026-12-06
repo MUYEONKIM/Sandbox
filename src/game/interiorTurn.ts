@@ -22,8 +22,20 @@ export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8'
 /** 층 그림 텍스처 이름. 회전 0은 예전 이름 그대로다. */
 export const interiorKey = (id: MapId, r: number) => (r ? `interior-${id}-r${r}` : `interior-${id}`);
 
+/**
+ * Q/E 화면 회전 2단계 2부(2026-12-06, 사용자 "작업장에서도 화면이 돌아가도록 한다"): 작업장 넷. 시작마을과 농장은 돌리지 않는다(PM 결정).
+ * 바닥은 코드로 칠한 그림이라 방향마다 다시 굽는다(workGround.ts paintWorkGroundSteps, FloorBaker가 여러 프레임에 나눔).
+ */
+export const TURN_WORKS: ReadonlySet<MapId> = new Set<MapId>(['quarry', 'logging', 'gathering', 'fishing']);
+
+/** 작업장 바닥 텍스처 이름. 회전 0은 예전 이름(ground-맵) 그대로다. */
+export const workGroundKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}` : `ground-${id}`);
+
+/** 돌리는 맵의 방향별 바닥 그림 텍스처 이름(건물 안 층이면 층 그림, 작업장이면 바닥 그림) */
+export const floorKey = (id: MapId, r: number) => (TURN_WORKS.has(id) ? workGroundKey(id, r) : interiorKey(id, r));
+
 interface BakeJob {
-  id: TowerId;
+  id: MapId;
   r: number;
   steps: Generator<void, HTMLCanvasElement, void>;
   /** 다 구운 캔버스. ImageBitmap으로 바꾸는 중이면 upload가 채워질 때까지 기다린다. */
@@ -36,7 +48,7 @@ interface BakeJob {
 }
 
 export interface BakeStat {
-  id: TowerId;
+  id: MapId;
   r: number;
   /** 시작부터 올리기까지 걸린 시간(ms) */
   wallMs: number;
@@ -61,7 +73,9 @@ export class FloorBaker {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly ready: (id: TowerId, r: number) => void,
+    private readonly ready: (id: MapId, r: number) => void,
+    /** 건물 안 층 말고 다른 맵(작업장)의 방향별 바닥 그림을 굽는 일 */
+    private readonly other?: (id: MapId, r: number) => Generator<void, HTMLCanvasElement, void>,
   ) {}
 
   private get textures() {
@@ -69,21 +83,22 @@ export class FloorBaker {
   }
 
   /** 이 방향 그림이 있으면 true. 없으면 굽기 줄에 넣고(urgent면 맨 앞) false. */
-  want(id: TowerId, r: number, n: number, urgent = false) {
-    if (this.textures.exists(interiorKey(id, r))) return true;
+  want(id: MapId, r: number, n: number, urgent = false) {
+    if (this.textures.exists(floorKey(id, r))) return true;
     const at = this.queue.findIndex((job) => job.id === id && job.r === r);
     if (at >= 0) {
       if (urgent && at > 0) this.queue.unshift(...this.queue.splice(at, 1));
       return false;
     }
-    const job: BakeJob = { id, r, steps: paintInteriorJob(id, r, n), started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
+    const steps = TURN_WORKS.has(id) && this.other ? this.other(id, r) : paintInteriorJob(id as TowerId, r, n);
+    const job: BakeJob = { id, r, steps, started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
     if (urgent) this.queue.unshift(job);
     else this.queue.push(job);
     return false;
   }
 
   /** 굽는 중이거나 기다리는 것 */
-  pending(id: TowerId, r: number) {
+  pending(id: MapId, r: number) {
     return this.queue.some((job) => job.id === id && job.r === r);
   }
 
@@ -141,7 +156,7 @@ export class FloorBaker {
 
   private finish(job: BakeJob, image: HTMLCanvasElement | ImageBitmap) {
     this.queue.shift();
-    const key = interiorKey(job.id, job.r);
+    const key = floorKey(job.id, job.r);
     const t0 = performance.now();
     if (!this.textures.exists(key)) {
       if (image instanceof HTMLCanvasElement) this.textures.addCanvas(key, image);

@@ -1,6 +1,6 @@
 import { TILE_H, TILE_W } from '../config';
 import { Terrain, type GameMap } from '../game/map';
-import { gridToWorld, ORIGIN_X, ORIGIN_Y } from '../iso';
+import { gridToWorld, ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
 import { hash2 } from './pixels';
 import { sprite } from './sprites';
 
@@ -69,8 +69,11 @@ function pick(tiles: number[], x: number, y: number) {
 export function paintGround(
   map: GameMap,
   deco?: { image: CanvasImageSource; tiles: { x: number; y: number }[]; water?: CanvasImageSource },
+  r = 0,
 ): HTMLCanvasElement {
   const { size } = map;
+  // r: 이 보기 회전으로 그린다(2026-12-06 작업장 Q/E). 보기 칸을 뒤에서 앞으로 돌며 그 칸의 월드 칸을 그린다. 회전 0이면 예전과 같은 차례·자리다.
+  const back = (4 - r) % 4;
   const rect = worldRect(size);
   const canvas = document.createElement('canvas');
   canvas.width = rect.width;
@@ -85,12 +88,13 @@ export function paintGround(
     context.drawImage(from, sx, sy, TILE_CELL, TILE_CELL, left, top, TILE_CELL, TILE_CELL);
   };
 
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
+  for (let vy = 0; vy < size; vy++) {
+    for (let vx = 0; vx < size; vx++) {
+      const { x, y } = r ? turnPoint(vx, vy, back, size - 1) : { x: vx, y: vy };
       const index = x + y * size;
       if (map.terrain[index] === Terrain.Void) continue;
       const water = map.terrain[index] === Terrain.Water;
-      const corner = gridToWorld(x, y);
+      const corner = projectView(vx, vy);
       const left = corner.x - TILE_CELL / 2 - rect.left;
       const top = corner.y - map.floorTop;
       const dt = deco && !water ? map.decoTiles.get(index) : undefined;
@@ -107,4 +111,30 @@ export function paintGround(
     }
   }
   return canvas;
+}
+
+/** 바닥 그림 앞 두 옆면의 두께로 잡는 값(px, 그림은 8~10px. 도는 애니메이션에서 조금 넉넉하게) */
+const GROUND_EDGE = 16;
+
+type Corner = { x: number; y: number };
+
+/**
+ * 도는 애니메이션(turnMotion.ts 'pieces', 2026-12-06 작업장 Q/E): paintGround 그림(원점 0,0, 왼쪽 끝이 left)을 윗면 마름모와 앞 두 옆면으로 나눈다.
+ * 돌린 방향 그림도 보기 좌표로 칠해 같은 조각이다.
+ */
+export function groundPieces(size: number, left: number): { corners: readonly [Corner, Corner, Corner, Corner]; rig: 'flat' | readonly [Corner, Corner] }[] {
+  const at = (vx: number, vy: number) => {
+    const p = projectView(vx, vy);
+    return { x: p.x - left, y: p.y };
+  };
+  const top = at(0, 0);
+  const l = at(0, size);
+  const r = at(size, 0);
+  const b = at(size, size);
+  const down = (p: Corner) => ({ x: p.x, y: p.y + GROUND_EDGE });
+  return [
+    { corners: [top, l, r, b], rig: 'flat' },
+    { corners: [l, down(l), b, down(b)], rig: [l, b] },
+    { corners: [b, down(b), r, down(r)], rig: [b, r] },
+  ];
 }

@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import { BLOCK_HEIGHT, TILE_W } from '../config';
 import { groundPoint, sprite } from '../art/sprites';
 import { BLOCKS } from '../blocks';
-import { ensureGlowTexture, ensureLookTexture, FIXED_LIGHTS, GLOW_LOOKS, GLOW_TEXTURE, LIGHT_BLOCKS, type GlowLook, type GlowLookId } from '../art/glow';
-import { gridToWorld, keepDepth, projectView, tileCenter } from '../iso';
+import { ensureGlowTexture, ensureLookTexture, FIXED_LIGHTS, GLOW_LOOKS, GLOW_TEXTURE, LIGHT_BLOCKS, type FixedLight, type GlowLook, type GlowLookId } from '../art/glow';
+import { keepDepth, projectView, tileCenter, viewRect } from '../iso';
 import { CEIL_Z } from '../config';
 import { ROOM_LIGHTS } from '../roomDecor';
 import { LIGHT_TONES, USE_LIGHTS } from '../roomUse';
@@ -116,6 +116,12 @@ interface Slot extends Lit {
   poolOn: boolean;
 }
 
+/** 고정 등 빛의 땅 점: 소품 칸 사각형(x, y, w, d)의 보기 사각형 왼쪽 위에서 그림 안 빛 자리만큼. 회전 0이면 gridToWorld(x + gx, y + gy)다. */
+function fixedGround(x: number, y: number, w: number, d: number, spot: FixedLight) {
+  const v = viewRect(x, y, w, d);
+  return projectView(v.x0 + spot.gx, v.y0 + spot.gy);
+}
+
 const phaseOf = (x: number, y: number, z: number) => ((x * 73 + y * 151 + z * 37) % 100) / 100;
 
 export class Lights {
@@ -128,6 +134,10 @@ export class Lights {
   private drawnStrength = -1;
   private fade: Phaser.Tweens.Tween | null = null;
   private readonly fixed: Lit[] = [];
+  /** 고정 등마다 놓인 소품 칸 사각형과 그림 안 빛 자리(화면을 돌리면 다시 셈) */
+  private readonly fixedAt: { x: number; y: number; w: number; d: number; spot: FixedLight }[] = [];
+  /** 지난번에 고른 플레이어 조명(구멍을 다시 만들 때) */
+  private chosen: readonly PlayerLight[] = [];
   /**
    * 밤 덮개에 구멍을 낼 등(2026-12-02 사용자 "횃불보다는 덜 밝게. 횃불의 0.7정도로는 빛나는 장식품들은 빛이 나야 한다"): 고정 등과 고른 플레이어 조명.
    * 등을 고를 때만 다시 만들고 holesVersion을 올린다(Daylight가 바뀐 때만 다시 그림).
@@ -165,21 +175,22 @@ export class Lights {
    * 맵에 들어올 때. enabled가 아니면(전쟁터, 분위기 맵) 아무것도 놓지 않는다. props는 그 맵의 건물·소품 목록이다.
    * indoor면 건물 안이다: 플레이어가 놓은 등만 늘 같은 진하기(INDOOR_STRENGTH)로 켠다.
    */
-  enter(enabled: boolean, props: readonly { sprite: string; x: number; y: number }[], indoor = false) {
+  enter(enabled: boolean, props: readonly { sprite: string; x: number; y: number; w?: number; d?: number }[], indoor = false) {
     this.clear();
     this.enabled = enabled;
     this.indoor = indoor;
     if (!enabled) return;
-    for (const { sprite, x, y } of props) {
+    for (const { sprite, x, y, w = 1, d = 1 } of props) {
       const spots = FIXED_LIGHTS[sprite];
       if (!spots) continue;
       ensureGlowTexture(this.scene);
       spots.forEach((spot, i) => {
         const look = GLOW_LOOKS[spot.look];
-        const ground = gridToWorld(x + spot.gx, y + spot.gy);
+        const ground = fixedGround(x, y, w, d, spot);
         const pool = this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL);
         const halo = this.image(`halo:${spot.look}`, ground.x, ground.y - look.head, this.haloDepth);
         this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: 1, level: -1 });
+        this.fixedAt.push({ x, y, w, d, spot });
         this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
       });
     }
@@ -235,6 +246,28 @@ export class Lights {
     };
   }
 
+  /**
+   * 화면을 돌린 뒤(작업장 Q/E, 2026-12-06): 고정 등(길가 등 기둥, 모닥불)의 빛 자리를 지금 보기로 다시 놓는다.
+   * 소품 그림은 방향마다 같은 그림이라 빛도 보기 칸에서 같은 자리다(fixedGround).
+   */
+  relayout() {
+    if (!this.fixedAt.length) return;
+    this.fixedHoles.length = 0;
+    this.fixedAt.forEach(({ x, y, w, d, spot }, i) => {
+      const lit = this.fixed[i];
+      const ground = fixedGround(x, y, w, d, spot);
+      lit.pool?.setPosition(ground.x, ground.y);
+      lit.halo.setPosition(ground.x, ground.y - lit.look.head);
+      this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
+    });
+    this.setHoles(this.chosen);
+  }
+
+  /** 도는 애니메이션(turnMotion.ts): 고정 등 빛무리와 그 땅 점. 빛무리는 밤 덮개 위 깊이라 따로 옮긴다(웅덩이는 바닥과 같이 비틂). */
+  turnParts(): { image: Phaser.GameObjects.Image; at: { x: number; y: number } }[] {
+    return this.fixed.map((lit) => ({ image: lit.halo, at: { x: lit.halo.x, y: lit.halo.y + lit.look.head } }));
+  }
+
   /** 맵을 떠날 때. 고정 등 이미지는 지우고 플레이어 조명 이미지는 숨겨 두었다가 다시 쓴다. */
   clear() {
     // 맵을 옮기면 옮기던 진하기(불을 켠 방의 건물 안으로 가기 등)를 끝 값으로 끝낸다(다음 맵에서 건물 안이 되지 않게).
@@ -242,6 +275,7 @@ export class Lights {
     this.fade = null;
     this.strength = this.target;
     this.fixedHoles.length = 0;
+    this.fixedAt.length = 0;
     this.setHoles([]);
     for (const lit of [...this.fixed, ...this.adventure]) {
       lit.pool?.destroy();
@@ -429,6 +463,7 @@ export class Lights {
   }
 
   private setHoles(chosen: readonly PlayerLight[]) {
+    this.chosen = chosen;
     this.holes.length = 0;
     this.holes.push(...this.fixedHoles);
     for (const light of chosen) this.holes.push({ x: light.px, y: light.py, sixths: holeSixths(GLOW_LOOKS[light.look]) });

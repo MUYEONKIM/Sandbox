@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { sprite, type SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, projectView, tileCenter, tileCorner, toView, viewTurn } from '../iso';
 import { interiorView } from '../art/interior';
-import { TURN_FLOORS } from './interiorTurn';
+import { TURN_FLOORS, TURN_WORKS } from './interiorTurn';
 import type { Area, MapId } from './maps';
 import { FLOORS, isVillaRoom, VILLA_HALL, VILLA_HALL_DOORS, VILLA_ROOM, VILLA_ROOM_DOOR, type TowerId } from './tower';
 import { viewSide, wallAlong, type WallCell } from './roomArt';
@@ -291,6 +291,20 @@ export class XmasDecor {
    */
   *warmTurns(): Generator<void, void, void> {
     const id = this.mapId;
+    // 작업장(2026-12-06 Q/E 2부): 벽 장식은 회전 0에서만 건다. 돌린 채 들어왔으면 회전 0의 줄 그림을 미리 굽는다(처음 돌아올 때 90ms 멈추던 것).
+    if (id && TURN_WORKS.has(id as MapId)) {
+      for (const run of DECOR[id]?.walls ?? []) {
+        const total = run.n ?? 1;
+        for (let k0 = 0; k0 < total; k0 += RUN_CHUNK) {
+          if (this.mapId !== id) return;
+          const n = Math.min(RUN_CHUNK, total - k0);
+          if (this.scene.textures.exists(`xmas-run-${run.a}-${n}`)) continue;
+          runTexture(this.scene, run.a, run.side, n);
+          yield;
+        }
+      }
+      return;
+    }
     if (!id || (!isVillaRoom(id) && !TURN_FLOORS.has(id as MapId))) return;
     const area = isVillaRoom(id) ? VILLA_ROOM : FLOORS[id as TowerId].area;
     for (let r = 0; r < 4; r++) {

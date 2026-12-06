@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sprite, type SpriteName } from '../art/sprites';
-import { gridToWorld } from '../iso';
+import { projectView, turnPoint } from '../iso';
 import { TILE_H, TILE_W } from '../config';
 import type { Building } from './map';
 import type { DayPhase } from './daylight';
@@ -404,7 +404,7 @@ export class SnowFall {
 
 // ───────── 쌓인 눈 ─────────
 
-const hash = (x: number, y: number, k: number) => {
+const worldHash = (x: number, y: number, k: number) => {
   let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
@@ -414,14 +414,25 @@ const hash = (x: number, y: number, k: number) => {
  * 바닥 그림을 만들 때 한 번 칠한다: 땅 칸마다 옅은 서리(흰빛 알파 0.2), 그리고 고른 칸에 눈 얼룩(snow-patches.png, 한 칸 넷·2×2칸 둘).
  * kind(x, y): 'grass' 풀 칸(약 30%), 'path' 길·흙·돌(약 12%), null 물·빈 땅·막힌 칸(건너뜀). 칸은 고정 hash로 골라 늘 같다.
  */
-export function paintSnowGround(ctx: CanvasRenderingContext2D, left: number, size: number, kind: (x: number, y: number) => 'grass' | 'path' | null) {
+export function paintSnowGround(ctx: CanvasRenderingContext2D, left: number, size: number, worldKind: (x: number, y: number) => 'grass' | 'path' | null, r = 0) {
   const patches = sprite('xmas/snow-patches');
+  // r: 이 보기 회전으로 그린다(2026-12-06 작업장 Q/E). 칸은 보기 칸으로 돌고, 무늬 고르기(hash)는 그 칸의 월드 칸으로 한다. 회전 0이면 예전과 같다.
+  const back = (4 - r) % 4;
+  const cell = (vx: number, vy: number) => (back ? turnPoint(vx, vy, back, size - 1) : { x: vx, y: vy });
+  const kind = (vx: number, vy: number) => {
+    const w = cell(vx, vy);
+    return worldKind(w.x, w.y);
+  };
+  const hash = (vx: number, vy: number, k: number) => {
+    const w = cell(vx, vy);
+    return worldHash(w.x, w.y, k);
+  };
   ctx.save();
   ctx.fillStyle = 'rgba(238,246,255,0.2)';
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (!kind(x, y)) continue;
-      const top = gridToWorld(x, y);
+      const top = projectView(x, y);
       ctx.beginPath();
       ctx.moveTo(top.x - left, top.y);
       ctx.lineTo(top.x - left + TILE_W / 2, top.y + TILE_H / 2);
@@ -435,7 +446,7 @@ export function paintSnowGround(ctx: CanvasRenderingContext2D, left: number, siz
     for (let x = 0; x < size; x++) {
       const k = kind(x, y);
       if (!k || hash(x, y, 1) >= (k === 'grass' ? 0.3 : 0.12)) continue;
-      const top = gridToWorld(x, y);
+      const top = projectView(x, y);
       const big = k === 'grass' && hash(x, y, 2) < 0.2 && kind(x + 1, y) === 'grass' && kind(x, y + 1) === 'grass' && kind(x + 1, y + 1) === 'grass';
       if (big) {
         const f = 4 + Math.floor(hash(x, y, 3) * 2);

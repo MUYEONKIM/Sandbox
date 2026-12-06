@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { depthOf, gridToWorld } from '../iso';
+import { depthOf, gridToWorld, viewDir, viewTurn } from '../iso';
 import type { MonsterMessage } from '../net/session';
 import type { BulletTarget } from './bullets';
 import type { MonsterKind } from './dungeon';
@@ -55,6 +55,10 @@ interface Monster {
   hp: number;
   state: State;
   face: 1 | -1;
+  /** 마지막으로 본 월드 방향(돌린 화면 1·3에서 좌우를 고를 때, 2026-12-06 작업장 Q/E)과 그때 고른 화면 좌우 */
+  dirX: number;
+  dirY: number;
+  viewFace: 1 | -1;
   // 호스트가 쓰는 값
   target: string | null;
   nextAttackAt: number;
@@ -331,6 +335,24 @@ export class MonsterField {
     // 화면 가로 방향은 격자 (dx - dy) 쪽이다. 그림은 오른쪽을 본다.
     const screen = dx - dy;
     if (Math.abs(screen) > 0.05) m.face = screen > 0 ? 1 : -1;
+    if (Math.abs(dx) + Math.abs(dy) > 0.05) {
+      m.dirX = dx;
+      m.dirY = dy;
+    }
+  }
+
+  /**
+   * 화면 좌우(그림은 오른쪽을 봄): 회전 0이면 face 그대로, 2면 반대다. 1·3이면 마지막으로 본 월드 방향을 지금 보기로 돌려 고르고,
+   * 화면에서 똑바로 위아래라 고를 수 없으면 지난번 것을 둔다(2026-12-06 작업장 Q/E, 제가 정한 것).
+   */
+  private flipOf(m: Monster) {
+    const r = viewTurn();
+    if (r === 0) return m.face < 0;
+    if (r === 2) return m.face > 0;
+    const v = viewDir(m.dirX, m.dirY);
+    const screen = v.dx - v.dy;
+    if (Math.abs(screen) > 0.05) m.viewFace = screen > 0 ? 1 : -1;
+    return m.viewFace < 0;
   }
 
   /** (tx, ty) 쪽으로 걷는다. 막히면 가로, 세로로 나눠 미끄러진다. 움직였으면 true */
@@ -686,6 +708,11 @@ export class MonsterField {
       m.fromX = jump ? x : this.shownX(m);
       m.fromY = jump ? y : this.shownY(m);
       m.lerp = jump ? 1 : 0;
+      // 호스트가 보내는 것은 화면 좌우(face)뿐이라, 돌린 화면에서 쓸 월드 방향은 받은 자리가 옮겨 간 쪽으로 잰다.
+      if (Math.abs(x - m.x) + Math.abs(y - m.y) > 0.05) {
+        m.dirX = x - m.x;
+        m.dirY = y - m.y;
+      }
       m.x = x;
       m.y = y;
       m.hp = hp;
@@ -707,6 +734,9 @@ export class MonsterField {
       hp,
       state,
       face,
+      dirX: face,
+      dirY: 0,
+      viewFace: face,
       target: null,
       nextAttackAt: 0,
       stateUntil: 0,
@@ -761,7 +791,7 @@ export class MonsterField {
     const x = this.shownX(m);
     const y = this.shownY(m);
     const p = gridToWorld(x + 0.5, y + 0.5);
-    m.sprite.setPosition(p.x, p.y).setDepth(depthOf(x, y) + 1).setFlipX(m.face < 0);
+    m.sprite.setPosition(p.x, p.y).setDepth(depthOf(x, y) + 1).setFlipX(this.flipOf(m));
     if (m.shown !== m.state) {
       m.shown = m.state;
       m.sprite.play(`${m.kind.id}-${ANIM_OF[m.state]}`);

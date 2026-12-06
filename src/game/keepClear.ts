@@ -34,6 +34,30 @@ export class KeepClear {
     return this.guarded.some((kept) => image.depth >= kept.depth && this.overlaps(image, kept, heads.has(kept) ? rows : undefined));
   }
 
+  /**
+   * 이 그림의 보이는 픽셀이 월드 사각형 box를 하나라도 덮는지(2026-12-06 작업장 Q/E: 돌린 화면에서 소품이 자원 칸을 덮는지).
+   * 자원 그림 전체(밀밭처럼 넓음)가 아니라 그 칸 자리만 본다.
+   */
+  coversBox(image: Phaser.GameObjects.Image, box: { x: number; y: number; w: number; h: number }) {
+    const ax = Math.round(image.x - image.displayOriginX);
+    const ay = Math.round(image.y - image.displayOriginY);
+    if (ax >= box.x + box.w || box.x >= ax + image.width || ay >= box.y + box.h || box.y >= ay + image.height) return false;
+    const mask = alphaMask(image.frame);
+    if (!mask) return false;
+    const left = Math.max(ax, box.x);
+    const top = Math.max(ay, box.y);
+    const right = Math.min(ax + mask.width, box.x + box.w);
+    const bottom = Math.min(ay + mask.height, box.y + box.h);
+    for (let y = top; y < bottom; y++) {
+      const row = (y - ay) * mask.width;
+      for (let x = left; x < right; x++) {
+        const column = image.flipX ? ax + mask.width - 1 - x : x - ax;
+        if (mask.alpha[row + column]) return true;
+      }
+    }
+    return false;
+  }
+
   /** rows가 있으면 b의 위 rows줄만 본다. */
   private overlaps(a: Phaser.GameObjects.Image, b: Phaser.GameObjects.Image, rows?: number) {
     const ax = Math.round(a.x - a.displayOriginX);

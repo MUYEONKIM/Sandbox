@@ -1,7 +1,7 @@
 import { Terrain, type GameMap } from '../game/map';
 import type { WorkId } from '../game/maps';
 import { isPlot } from '../game/farm';
-import { ORIGIN_X, ORIGIN_Y } from '../iso';
+import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
 import { clamp01, frac, hash2, shade, type Color } from './pixels';
@@ -694,11 +694,16 @@ class FloorPainter {
   private row: number;
   private readonly bottom: number;
 
+  /** 보기 좌표를 월드로 되돌리는 회전 수(보기 회전 r이면 4 − r). 0이면 화면 그대로가 월드다. */
+  private readonly back: number;
+
   constructor(
     private readonly map: GameMap,
     private readonly shaders: FloorShaders,
     private readonly frame: FloorFrame,
+    r = 0,
   ) {
+    this.back = (4 - r) % 4;
     this.image = new ImageData(frame.width, frame.height);
     this.row = Math.max(0, Math.floor((ORIGIN_Y - frame.top) / frame.scale));
     this.bottom = Math.min(frame.height, Math.ceil((ORIGIN_Y + map.size * 16 + WATER_DROP - frame.top) / frame.scale));
@@ -714,6 +719,7 @@ class FloorPainter {
     const kindAt = (gx: number, gy: number) => (gx < 0 || gy < 0 || gx >= size || gy >= size ? -1 : terrain[(gx | 0) + (gy | 0) * size]);
     const end = Math.min(this.bottom, this.row + rows);
     const box = this.painted;
+    const back = this.back;
     for (let sy = this.row; sy < end; sy++) {
       const v = (frameTop + (sy + 0.5) * scale - ORIGIN_Y) / 8;
       const w = v - WATER_DROP / 8;
@@ -723,13 +729,16 @@ class FloorPainter {
       const x1 = Math.min(width, Math.ceil((ORIGIN_X - left + half + 16) / scale));
       for (let sx = x0; sx < x1; sx++) {
         const u = (left + (sx + 0.5) * scale - ORIGIN_X) / 16;
+        // 화면 픽셀 → 보기 좌표 → 월드 좌표(돌린 보기로 구울 때, 2026-12-06 작업장 Q/E). 지형과 무늬는 월드 좌표로 고른다.
         let gx = (u + v) / 2;
         let gy = (v - u) / 2;
+        if (back) ({ x: gx, y: gy } = turnPoint(gx, gy, back, size));
         const top = kindAt(gx, gy);
         let paint: Shader | null | undefined = top === Terrain.Ground ? ground : null;
         if (top !== Terrain.Ground && water) {
           gx = (u + w) / 2;
           gy = (w - u) / 2;
+          if (back) ({ x: gx, y: gy } = turnPoint(gx, gy, back, size));
           const low = kindAt(gx, gy);
           if (low === Terrain.Water) paint = water;
           else if (top === Terrain.Water && low === Terrain.Ground) paint = bank;
@@ -753,27 +762,58 @@ class FloorPainter {
   }
 }
 
-function shadeFloor(map: GameMap, shaders: FloorShaders, width: number, height: number) {
-  const painter = new FloorPainter(map, shaders, { left: worldRect(map.size).left, top: 0, scale: 1, width, height });
-  painter.paint(Infinity);
-  return painter.image;
+/** 맵마다 만든 바닥 무늬 함수. 월드 칸 좌표만 보므로 보기 방향마다 같이 쓴다(만들기 20~130ms라 한 번만, 2026-12-06 작업장 Q/E). */
+const SHADERS = new Map<string, FloorShaders>();
+
+function workShaders(id: WorkId | 'farm', size: number): FloorShaders {
+  const key = `${id}:${size}`;
+  let shaders = SHADERS.get(key);
+  if (!shaders) {
+    shaders = id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farm(size) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+    SHADERS.set(key, shaders);
+  }
+  return shaders;
 }
 
-/** 작업장(과 농장) 바닥 한 장. paintGround와 같은 크기와 자리(왼쪽 위 = worldRect(size).left, 0)다. */
-export function paintWorkGround(map: GameMap, id: WorkId | 'farm'): HTMLCanvasElement {
-  const canvas = paintGround(map);
+/** 한 번에 칠하는 줄 수와, 한 번 멈출 때까지 쓰는 시간(ms). 물 줄은 한 줄 0.3ms 가까이 들어 줄 수로 끊으면 13ms까지 갔다(2026-12-06 낚시터). */
+const PAINT_ROWS = 6;
+const PAINT_STEP_MS = 2.5;
+
+/**
+ * 작업장(과 농장) 바닥 한 장을 조금씩 굽는다(yield마다 몇 ms). paintGround와 같은 크기와 자리(왼쪽 위 = worldRect(size).left, 0)다.
+ * r은 보기 회전이다(2026-12-06 작업장 Q/E: 돌린 보기 그림은 들어온 뒤 쉬는 프레임에 굽는다, interiorTurn.ts FloorBaker).
+ */
+export function* paintWorkGroundSteps(map: GameMap, id: WorkId | 'farm', r = 0): Generator<void, HTMLCanvasElement, void> {
+  const canvas = paintGround(map, undefined, r);
+  yield;
   // 칠한 픽셀만 불투명한 덧그림을 따로 만들어 위에 얹는다(바닥 그림을 읽어 오는 getImageData는 느리다).
   const { size } = map;
-  let shaders: FloorShaders;
-  if (id === 'fishing') shaders = fishing(size);
-  else shaders = { ground: id === 'farm' ? farm(size) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
-  const image = shadeFloor(map, shaders, canvas.width, canvas.height);
+  const shaders = workShaders(id, size);
+  yield;
+  const painter = new FloorPainter(map, shaders, { left: worldRect(size).left, top: 0, scale: 1, width: canvas.width, height: canvas.height }, r);
+  for (;;) {
+    const t0 = performance.now();
+    let done = painter.paint(PAINT_ROWS);
+    while (!done && performance.now() - t0 < PAINT_STEP_MS) done = painter.paint(PAINT_ROWS);
+    if (done) break;
+    yield;
+  }
   const overlay = document.createElement('canvas');
   overlay.width = canvas.width;
   overlay.height = canvas.height;
-  overlay.getContext('2d')!.putImageData(image, 0, 0);
+  overlay.getContext('2d')!.putImageData(painter.image, 0, 0);
+  yield;
   canvas.getContext('2d')!.drawImage(overlay, 0, 0);
   return canvas;
+}
+
+/** 작업장(과 농장) 바닥 한 장을 한 번에 굽는다(맵에 들어올 때). */
+export function paintWorkGround(map: GameMap, id: WorkId | 'farm', r = 0): HTMLCanvasElement {
+  const steps = paintWorkGroundSteps(map, id, r);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
 }
 
 /**
