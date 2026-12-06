@@ -94,7 +94,7 @@ import {
   TILE_W,
   ZOOM,
 } from '../config';
-import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
+import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, toView, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
 import { cropOfSeed, isBlockItem, isGearRef, isPotion, isSeed, itemName, WEAPON_IDS, WEAPONS, type ItemId, type PotionId, type WeaponId } from '../items';
 import type {
@@ -145,7 +145,8 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
-import { BIG_FLOORS, FloorBaker, interiorKey, propArt, propStrips, removeFloorTexture, TURN_FLOORS, TURN_WORKS, workGroundKey } from './interiorTurn';
+import { BIG_FLOORS, FloorBaker, floorKey, interiorKey, LOBBY_ART, propArt, propStrips, removeFloorTexture, TURN_FLOORS, TURN_WORKS, workGroundKey } from './interiorTurn';
+import { paintLobby, paintLobbyJob } from '../art/villaLobby';
 import type { Economy, ShopTool } from './economy';
 import { HOTBAR_SIZE, type Arm, type Inventory } from './inventory';
 import type { Dir, Keys } from './keys';
@@ -229,7 +230,7 @@ import { inWorkSafeZone, workOpenArea, workSpawnCandidates } from './workMonster
 import { Chatter, CHATTER_CHECK_MS, type ChatterSpeaker } from './chatter';
 import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
-import { isGate } from './farmLayout';
+import { isGate, type FenceEdge } from './farmLayout';
 import { Lights, type SteadyLight } from './lights';
 import {
   CAMP_AREA,
@@ -306,7 +307,7 @@ function nearestZoom(zoom: number) {
 /**
  * Q/E 화면 회전(2026-12-05, 공유 노트 plan-rotate-1205.md 1단계): 돌릴 수 있는 맵은 빌라 방 201~210이고,
  * 2026-12-06 1.5단계부터 건물 안 층(아이티공간 1·4·7·8층, 상점, 대장간, 노동청, 농협, 도박장, 증권거래소, interiorTurn.ts TURN_FLOORS)도,
- * 같은 날 2단계 2부부터 작업장 네 곳(채석장, 벌목장, 채집장, 낚시터, TURN_WORKS)도 돈다. 시작마을과 농장은 돌지 않는다.
+ * 같은 날 2단계 2부부터 작업장 네 곳과 농장(TURN_WORKS), 엘리베이터 둘과 빌라 로비(TURN_FLOORS)도 돈다. 시작마을은 돌지 않는다.
  * 다른 맵에서는 Q/E가 아무 일도 하지 않는다(제가 정한 것). 맵마다 마지막 회전을 이 브라우저에 기억한다(서버에는 저장하지 않음, 제가 정한 것).
  */
 const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId) || TURN_WORKS.has(id as MapId);
@@ -953,7 +954,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 화면을 돌릴 때 다시 놓을 맵 그림들(소품 띠, 나무, 사이 벽, 난간, 문, 간판), 돌린 화면에서 포탈·문·NPC를 덮는지 다시 볼 맵 그림,
    * 포탈·문을 덮어 반투명하게 둔 놓인 블록. 맵을 떠나면 비운다.
    */
-  readonly floorBaker = new FloorBaker(this, (id, r) => this.floorBaked(id, r), (id, r) => this.workGroundJob(id, r));
+  readonly floorBaker = new FloorBaker(
+    this,
+    (id, r) => this.floorBaked(id, r),
+    (id, r) => (TURN_WORKS.has(id) ? this.workGroundJob(id, r) : id === 'villa1' ? paintLobbyJob(r, this.world.map.size) : null),
+  );
   private turnPending: { r: number; step: 1 | -1 } | null = null;
   private viewRelayout: (() => void)[] = [];
   private viewCovers: Phaser.GameObjects.Image[] = [];
@@ -2024,16 +2029,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 블록처럼 덩어리(BlockChunks)에 넣어 화면 밖 조각은 표시 목록에서 뺀다.
    */
   private showFences() {
-    for (const { x, y, side } of this.world.map.fences) {
-      const name = side === 'top' ? 'farm-fence' : 'farm-fence-x';
-      this.spriteTexture(name);
-      const image = sprite(name);
-      const left = gridToWorld(x, y + 1).x - Math.floor((image.width - TILE_W) / 2);
-      const top = gridToWorld(x + 1, y + 1).y - image.height;
-      const fence = this.add.image(left, top, name).setOrigin(0, 0).setDepth(depthOf(x, y) - 5);
+    this.spriteTexture('farm-fence');
+    this.spriteTexture('farm-fence-x');
+    const fences = this.world.map.fences.map((edge) => {
+      const fence = this.add.image(0, 0, 'farm-fence').setOrigin(0, 0);
+      this.placeFence(fence, edge);
       this.mapImages.push(fence);
-      this.blockChunks.add(fence, x, y);
-    }
+      this.blockChunks.add(fence, edge.x, edge.y);
+      return { fence, edge };
+    });
+    // 화면을 돌리면(2026-12-06 Q/E 2부) 월드 변을 지금 보기의 변으로 옮겨 그림(뒤-오른쪽 변 / 뒤-왼쪽 변)과 자리를 다시 고른다.
+    this.viewRelayout.push(() => {
+      for (const { fence, edge } of fences) this.placeFence(fence, edge);
+    });
+  }
+
+  /**
+   * 울타리 한 조각: 월드 칸 (x, y)의 위쪽 변(top, 뒤-오른쪽) 또는 왼쪽 변(left, 뒤-왼쪽)을 지금 보기의 칸 변으로 옮겨 놓는다.
+   * 회전 0이면 예전 셈 그대로다(그림 아래 꼭짓점이 칸 앞 꼭짓점, 깊이는 그 칸에 선 사람보다 조금 뒤).
+   */
+  private placeFence(fence: Phaser.GameObjects.Image, { x, y, side }: FenceEdge) {
+    const a = toView(x, y);
+    const b = side === 'top' ? toView(x + 1, y) : toView(x, y + 1);
+    const vx = Math.min(a.x, b.x);
+    const vy = Math.min(a.y, b.y);
+    const name = a.y === b.y ? 'farm-fence' : 'farm-fence-x';
+    if (fence.texture.key !== name) fence.setTexture(name);
+    const left = projectView(vx, vy + 1).x - Math.floor((fence.width - TILE_W) / 2);
+    const top = projectView(vx + 1, vy + 1).y - fence.height;
+    fence.setPosition(left, top).setDepth(100 + (vx + vy) * 10 - 5);
   }
 
   /** 작업장의 장식 벽 */
@@ -2225,7 +2249,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
-   * Q·E(2026-12-05): 돌릴 수 있는 맵(빌라 방, 건물 안 층, 작업장)이면 화면을 90도 돌린다. 다른 맵이나 맵을 옮기는 중에는 아무것도 하지 않는다.
+   * Q·E(2026-12-05): 돌릴 수 있는 맵(빌라 방, 건물 안 층, 엘리베이터, 빌라 로비, 작업장, 농장)이면 화면을 90도 돌린다. 다른 맵이나 맵을 옮기는 중에는 아무것도 하지 않는다.
    * 2026-12-06 회전 2단계: 0.4초 동안 실제로 도는 모습을 보인다(turnMotion.ts). 걷는 중이면 그 걸음이 끝난 뒤, 도는 중이면 다 돈 뒤에
    * 마지막으로 누른 것 하나만 한다(키를 누르고 있어 반복되는 것은 keys.ts가 버림).
    */
@@ -2619,9 +2643,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     let bakeMs = 0;
     const id = this.mapId;
     if (this.interiorFloor && (isVillaRoom(id) || TURN_FLOORS.has(id))) {
-      const key = isVillaRoom(id) ? villaRoomKey(r) : interiorKey(id, r);
+      const key = isVillaRoom(id) ? villaRoomKey(r) : floorKey(id, r);
       if (!this.textures.exists(key)) {
-        this.textures.addCanvas(key, paintInterior(id as TowerId, r, size));
+        this.textures.addCanvas(key, id === 'villa1' ? paintLobby(r, size) : paintInterior(id as TowerId, r, size));
         bakeMs = performance.now() - t0;
       }
       const view = interiorView(FLOORS[id as TowerId].area, r, size).view;
@@ -2645,6 +2669,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 작업장: 길가 등 빛 자리, 일하는 칸의 흔들림 기준점, 소품 띠의 눈 사본(띠 그림을 바꿔 끼우면 원본으로 돌아감)
     this.glows.relayout();
     this.workFx.relayout();
+    this.farm?.relayout();
     if (XMAS && SNOW_MAPS.has(id) && TURN_WORKS.has(id)) this.capSnow(id !== 'fishing');
     // 놓인 것: 그림·자리·깊이, 빛 자리
     for (const [key, image] of this.blockImages) {
@@ -2728,10 +2753,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 복도는 현관문 열 개(여닫힘 그림, 텍스처 하나를 같이 씀)와 명패 이름표, 옥상은 도시 풍경(시간대 한 벌)·빌라 바깥벽 조각·바닥 색 곱하기.
    */
   private showVillaFloor(id: 'villa1' | 'villa2' | 'villa3', corner: { x: number; y: number }, left: number, top: number) {
-    const art = id === 'villa1' ? 'villa/lobby' : id === 'villa2' ? 'villa/hall' : 'villa/roof';
+    const art = id === 'villa1' ? LOBBY_ART : id === 'villa2' ? 'villa/hall' : 'villa/roof';
     this.spriteTexture(art);
-    const floor = this.add.image(left, top, art, '__BASE').setOrigin(0, 0).setDepth(DEPTH_INTERIOR);
+    // 로비는 Q/E로 돈다(2026-12-06 회전 2단계 2부): 돌린 방향 그림은 그림의 픽셀로 만든다(villaLobby.ts). 돌린 채 처음 들어오면 이 프레임에 만든다.
+    const r = viewTurn();
+    const key = id === 'villa1' && r ? interiorKey('villa1', r) : art;
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, paintLobby(r, this.world.map.size));
+    const floor = this.add.image(left, top, key, '__BASE').setOrigin(0, 0).setDepth(DEPTH_INTERIOR);
     this.mapImages.push(floor);
+    if (id === 'villa1') this.interiorFloor = floor;
     if (id === 'villa3') this.showCityView('villa3', corner, floor);
     if (id !== 'villa2') return;
     const name = ensureWalkDoorTexture(this, 'villa/door-hall-frames');

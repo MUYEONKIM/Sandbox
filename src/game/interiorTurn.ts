@@ -9,9 +9,14 @@ import type { TowerId } from './tower';
 
 /**
  * Q/E 화면 회전 1.5단계(2026-12-06, 공유 노트 plan-rotate-1205.md): 건물 안 층 가운데 돌릴 수 있는 곳.
- * 엘리베이터 안, 바깥 계단, 숨은 방, 발코니, 옥상, 캠프파이어, 빌라 로비·복도·옥상은 돌리지 않는다(PM 결정).
+ * 같은 날 2단계 2부에 엘리베이터 둘(아이티공간·빌라)과 빌라 로비를 더했다(사용자 "엘리베이터, 빌라 1층도 마찬가지이다").
+ * 빌라 로비는 바닥·벽이 그림 한 장(villa/lobby)이라 돌린 그림을 그 그림의 픽셀로 만든다(art/villaLobby.ts).
+ * 바깥 계단, 숨은 방, 발코니, 옥상, 캠프파이어, 빌라 복도·옥상은 돌리지 않는다(PM 결정).
  */
-export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'clinic', 'casino', 'exchange']);
+export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'clinic', 'casino', 'exchange', 'elevator', 'villa_lift', 'villa1']);
+
+/** 빌라 로비 그림(회전 0 바닥·벽). 돌린 방향은 interiorKey('villa1', r)다. */
+export const LOBBY_ART = 'villa/lobby';
 
 /**
  * 큰 층(7·8층, 바닥 그림 2272 × 1250px 안팎, 한 장 약 11MB): 들어와서 미리 굽지 않고 Q/E를 누를 때 굽는다.
@@ -23,16 +28,16 @@ export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8'
 export const interiorKey = (id: MapId, r: number) => (r ? `interior-${id}-r${r}` : `interior-${id}`);
 
 /**
- * Q/E 화면 회전 2단계 2부(2026-12-06, 사용자 "작업장에서도 화면이 돌아가도록 한다"): 작업장 넷. 시작마을과 농장은 돌리지 않는다(PM 결정).
+ * Q/E 화면 회전 2단계 2부(2026-12-06, 사용자 "작업장에서도 화면이 돌아가도록 한다", "농장도 같이 돌아가게 해"): 작업장 넷과 농장. 시작마을은 돌리지 않는다(PM 결정).
  * 바닥은 코드로 칠한 그림이라 방향마다 다시 굽는다(workGround.ts paintWorkGroundSteps, FloorBaker가 여러 프레임에 나눔).
  */
-export const TURN_WORKS: ReadonlySet<MapId> = new Set<MapId>(['quarry', 'logging', 'gathering', 'fishing']);
+export const TURN_WORKS: ReadonlySet<MapId> = new Set<MapId>(['quarry', 'logging', 'gathering', 'fishing', 'farm']);
 
 /** 작업장 바닥 텍스처 이름. 회전 0은 예전 이름(ground-맵) 그대로다. */
 export const workGroundKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}` : `ground-${id}`);
 
 /** 돌리는 맵의 방향별 바닥 그림 텍스처 이름(건물 안 층이면 층 그림, 작업장이면 바닥 그림) */
-export const floorKey = (id: MapId, r: number) => (TURN_WORKS.has(id) ? workGroundKey(id, r) : interiorKey(id, r));
+export const floorKey = (id: MapId, r: number) => (TURN_WORKS.has(id) ? workGroundKey(id, r) : id === 'villa1' && !r ? LOBBY_ART : interiorKey(id, r));
 
 interface BakeJob {
   id: MapId;
@@ -74,8 +79,8 @@ export class FloorBaker {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly ready: (id: MapId, r: number) => void,
-    /** 건물 안 층 말고 다른 맵(작업장)의 방향별 바닥 그림을 굽는 일 */
-    private readonly other?: (id: MapId, r: number) => Generator<void, HTMLCanvasElement, void>,
+    /** 코드로 칠하는 건물 안 층 말고 다른 맵(작업장·농장 바닥, 빌라 로비)의 방향별 바닥 그림을 굽는 일. 그 밖의 맵이면 null */
+    private readonly other?: (id: MapId, r: number) => Generator<void, HTMLCanvasElement, void> | null,
   ) {}
 
   private get textures() {
@@ -90,7 +95,7 @@ export class FloorBaker {
       if (urgent && at > 0) this.queue.unshift(...this.queue.splice(at, 1));
       return false;
     }
-    const steps = TURN_WORKS.has(id) && this.other ? this.other(id, r) : paintInteriorJob(id as TowerId, r, n);
+    const steps = this.other?.(id, r) ?? paintInteriorJob(id as TowerId, r, n);
     const job: BakeJob = { id, r, steps, started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
     if (urgent) this.queue.unshift(job);
     else this.queue.push(job);

@@ -24,7 +24,7 @@ import type { Art } from './props';
  */
 export const WALL_H = 76;
 const PARAPET_H = 12;
-const EDGE = 6;
+export const EDGE = 6;
 /** 벽을 따라 한 칸이 차지하는 화면 너비 */
 const U = 16;
 
@@ -1620,7 +1620,7 @@ interface Sills {
  * 벽에 칠한 엘리베이터 문과 8층 바깥 계단 문도 그 벽이 앞 변이 되면(회전 1·2) 문 그림이 닿는 세 칸(at − 1 ~ at + 1)의 앞 턱에
  * 같은 문틀 조각을 칠한다(2026-12-06 사용자 "A 문틀 조각", 시안 door-mock-A, 칸 수는 제가 정한 것).
  */
-function sillCells(plan: FloorPlan, view: Area, r: number, n: number): Sills {
+export function sillCells(plan: FloorPlan, view: Area, r: number, n: number): Sills {
   const sills: Sills = { left: new Set(), right: new Set() };
   const mark = (out: { x: number; y: number }, cell: { x: number; y: number }) => {
     const dir = turnPoint(out.x, out.y, r, 0);
@@ -1676,7 +1676,7 @@ function* paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]
 }
 
 /** 앞 변 바닥 턱에 칠하는 문틀 조각 색(2026-12-05 Q/E 회전, 제가 정한 것): 문짝 나무색, 위 1px 밝은 줄 */
-const DOOR_SILL = [0x6b4a32, 0x8a6446];
+export const DOOR_SILL = [0x6b4a32, 0x8a6446];
 
 /**
  * 화면 회전 r로 본 층의 바닥 사각형(보기 칸 번호, Area 꼴)과 보기 칸 → 월드 칸(이어진 점) 셈. n은 맵 한 변 칸 수다.

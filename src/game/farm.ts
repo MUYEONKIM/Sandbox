@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { sprite } from '../art/sprites';
-import { depthOf, gridToWorld, tileCenter } from '../iso';
+import { depthOf, tileCenter, tileCorner } from '../iso';
 import { CROP_ART, CROP_CELL } from './cropArt';
 
 /**
@@ -354,7 +354,7 @@ export class FarmField {
       this.marks.get(k)?.destroy();
       this.marks.delete(k);
       if (!this.soil.has(k)) {
-        const corner = gridToWorld(x, y);
+        const corner = tileCorner(x, y, 'top');
         const tile = FARMLAND_TILES[(x * 7 + y * 13) % FARMLAND_TILES.length];
         this.soil.set(k, this.scene.add.image(corner.x, corner.y - FLOOR_TOP, 'tiles', tile).setOrigin(0.5, 0).setDepth(0.55));
       }
@@ -386,6 +386,18 @@ export class FarmField {
       mark?.destroy();
       const c = tileCenter(x, y);
       this.marks.set(k, this.scene.add.image(c.x, c.y - 20, markKey).setDepth(depthOf(x, y) + 0.3));
+    }
+  }
+
+  /** 화면을 돌렸다(2026-12-06 Q/E 2부): 밭·작물·표시를 지금 보기의 칸 자리와 깊이로 옮긴다. 그림은 그대로다. */
+  relayout() {
+    for (const plot of this.plots.values()) {
+      const k = key(plot.x, plot.y);
+      const c = tileCenter(plot.x, plot.y);
+      const corner = tileCorner(plot.x, plot.y, 'top');
+      this.soil.get(k)?.setPosition(corner.x, corner.y - FLOOR_TOP);
+      this.crops.get(k)?.setPosition(c.x, c.y).setDepth(depthOf(plot.x, plot.y) + 0.2);
+      this.marks.get(k)?.setPosition(c.x, c.y - 20).setDepth(depthOf(plot.x, plot.y) + 0.3);
     }
   }
 
