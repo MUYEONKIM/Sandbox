@@ -414,7 +414,8 @@ const CASTLE_SIGN = { x: 176, y: 243 };
 /** 상점: 옥상 MART 간판 위 */
 const SHOP_SIGN = { x: 95, y: 32 };
 /** 그 밖의 마을 건물: 지붕(옥상 간판) 위 가운데 */
-const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number }>> = {
+/** phone: 휴대폰(화면 폭 MOBILE_WIDTH 이하)에서 쓰는 글자, hang: 이름표 위 가운데를 그 점에 둔다(아래로 늘어짐, 기본은 아래 가운데) */
+const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number; phone?: string; hang?: boolean }>> = {
   inn: { name: OFFICE.name, x: 64, y: 14 },
   tavern: { name: '인생한방 도박장', x: 64, y: 7 },
   thatched: { name: COOP.name, x: 66, y: 8 },
@@ -427,11 +428,11 @@ const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number }
   clinic: { name: CLINIC.name, x: 64, y: 8 },
   // 우체통(2026-12-06 사용자 "우체통 위에도, 다른 건물들 처럼 '우체통' 이라고 표시하도록 한다", PM 전달): 32 × 46 그림 꼭대기 (17, 1) 바로 위
   [VILLAGE_MAILBOX.sprite]: { name: '우체통', x: 17, y: 0 },
-  // 광장 트리(같은 날 사용자 "중앙의 트리에도 '크리스마스 트리 꾸미기' 라고 표시되도록 한다"): 192 × 310 그림 가운데 줄, 위에서 170px.
-  // 꼭대기 별 위면 기본 배율 2에서 트리 앞 칸·광장 일어나는 칸에 서도 화면 위로 벗어나 보이지 않아서, 아이티공간처럼 트리 앞에서 보이는 높이로 내렸다(제가 정한 것).
-  // 170은 배율 1~3 모두에서 아이티공간 정문·우체통 이름표에 닿지 않는 가장 높은 자리다(160 이하는 배율 1에서 정문 그림에 닿음).
+  // 광장 트리(같은 날 사용자 "중앙의 트리에도 '크리스마스 트리 꾸미기' 라고 표시되도록 한다", 이어서 "트리 안가려지게 트리 제일 아래에 놓고, 멘트를 'F 꾸미기' 로 변경한다"):
+  // 192 × 310 그림에서 잎이 끝나는 줄(y 289) 바로 아래에 이름표 위 끝을 두고 아래로 늘어뜨려(hang), 배율 1~3 어디서도 트리 그림을 가리지 않는다.
+  // 휴대폰은 F 키가 없어 '꾸미기'(PM이 정함). 휴대폰인지는 맵에 들어올 때 화면 폭으로 정한다.
   // 트리는 크리스마스 동안만 건물 목록에 있어(village.ts XMAS_PLAZA) 이름표도 트리와 같이 생기고 없어진다.
-  [XMAS_TREE.sprite]: { name: '크리스마스 트리 꾸미기', x: XMAS_TREE.topStar.x, y: 170 },
+  [XMAS_TREE.sprite]: { name: 'F 꾸미기', phone: '꾸미기', x: XMAS_TREE.topStar.x, y: 290, hang: true },
 };
 /** 증권거래소: 옥상 가운데 */
 const EXCHANGE_SIGN = { x: 99, y: 55 };
@@ -1741,7 +1742,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (building.sprite === EXCHANGE.sprite) this.addSign(EXCHANGE.name, left + EXCHANGE_SIGN.x, top + EXCHANGE_SIGN.y);
       // 모든 건물에 같은 노란 이름표를 단다(2026-11-15 사용자 "어떤 건물은 이름표가 있고 어디는 없다"). 지붕 위 가운데.
       const plain = PLAIN_SIGNS[building.sprite];
-      if (plain && id === DEFAULT_MAP) this.addSign(plain.name, left + plain.x, top + plain.y);
+      if (plain && id === DEFAULT_MAP) {
+        const name = plain.phone && this.cameras.main.width <= MOBILE_WIDTH ? plain.phone : plain.name;
+        this.addSign(name, left + plain.x, top + plain.y);
+        if (plain.hang) this.tags.hang(`sign-${name}`);
+      }
     }
     // 시작마을 가운데 2×2칸 캠프파이어 불꽃과 이름표('캠프파이어'. 길 안내 '산길 ↖'은 2026-11-28 뺌)
     if (xmasVillage) void this.xmasTree?.load();

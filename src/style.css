@@ -1413,6 +1413,11 @@ canvas {
   opacity: 0.45;
 }
 
+/* 자리 점에서 아래로 늘어진 이름표(nametags.ts hang, 광장 트리 밑 'F 꾸미기') */
+.player-tag.hang {
+  transform: translate(-50%, 0);
+}
+
 .player-tag {
   position: absolute;
   display: flex;

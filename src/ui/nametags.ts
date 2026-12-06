@@ -276,6 +276,11 @@ export class NameTags {
     root.classList.toggle('dim', dim);
   }
 
+  /** 이름표 위 가운데를 자리 점에 둔다(아래로 늘어짐, 광장 트리 밑 이름표, 2026-12-06). 기본은 아래 가운데. */
+  hang(id: string) {
+    this.tags.get(id)?.root.classList.add('hang');
+  }
+
   setHidden(id: string, hidden: boolean) {
     const tag = this.tags.get(id);
     if (tag) tag.root.style.visibility = hidden ? 'hidden' : '';
