@@ -1,0 +1,288 @@
+/* 캐릭터 꾸미기 창(2026-12-06 캐릭터 도트 꾸미기 3단계, lookEditor.ts). 크기·색은 코드 세션 19가 정함. */
+
+.modal.look-editor {
+  width: min(840px, 100%);
+  gap: 10px;
+}
+
+.look-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.look-left,
+.look-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.look-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+/* 탭·도구·하의 단추는 게임 단추 그림(#hud button), 고른 것은 #hud button.chosen 모양 */
+.look-tab,
+.look-tool,
+.look-chip {
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.look-tab:disabled,
+.look-tool:disabled,
+.look-chip:disabled {
+  cursor: default;
+}
+
+.look-tool[hidden] {
+  display: none;
+}
+
+.look-work {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+/* 판 상자: 판 캔버스가 이 안에 들어가는 가장 큰 정수 배율로 그려진다(lookEditor.ts layout). */
+.look-board-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 300px;
+  height: 352px;
+  background: var(--panel-edge);
+  border: 2px solid var(--slot-sunken);
+}
+
+.look-board {
+  display: block;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.look-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 78px;
+}
+
+.look-tool {
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.look-copy {
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.look-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.look-bottoms {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.look-preview {
+  flex: none;
+  width: 144px;
+  height: 150px;
+  background: radial-gradient(ellipse at 50% 90%, #4a3a2c 0 30%, var(--panel-edge) 70%);
+  border: 2px solid var(--slot-sunken);
+  image-rendering: pixelated;
+}
+
+.look-label {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.look-palette {
+  max-width: 336px;
+  display: grid;
+  grid-template-columns: repeat(var(--ramps, 16), minmax(0, 1fr));
+  grid-template-rows: repeat(3, auto);
+  gap: 2px;
+}
+
+/* 색 칸과 그림 단추는 게임 단추 그림을 쓰지 않는다(그림이 바탕을 덮음). */
+#hud .look-swatch {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 2px solid var(--panel-edge);
+  border-image: none;
+  cursor: pointer;
+}
+
+#hud .look-swatch.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+.look-heads,
+.look-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+#hud .look-thumb {
+  padding: 1px;
+  line-height: 0;
+  background: var(--panel-edge);
+  border: 2px solid var(--slot-sunken);
+  border-image: none;
+  cursor: pointer;
+}
+
+#hud .look-thumb:hover {
+  border-color: var(--gold);
+}
+
+#hud .look-thumb:active:not(:disabled) {
+  border-width: 2px;
+  border-image: none;
+}
+
+.look-thumb canvas {
+  width: 44px;
+  height: 44px;
+  image-rendering: pixelated;
+}
+
+.look-thumb-tall canvas {
+  width: 40px;
+  height: 78px;
+}
+
+.look-status {
+  min-height: 1.2em;
+  color: #ff9a8a;
+  font-size: 14px;
+  text-align: right;
+}
+
+.look-status:empty {
+  min-height: 0;
+}
+
+.modal.look-discard {
+  width: min(320px, 100%);
+}
+
+/* 좁은 화면(휴대폰): 한 줄로 쌓는다. 판은 화면 너비, 높이는 화면의 36%까지, 도구는 판 아래 가로 줄, 그 아래 색판. */
+@media (max-width: 600px) {
+  .modal.look-editor {
+    padding: 12px 10px 10px;
+  }
+
+  .look-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .look-tabs {
+    justify-content: center;
+  }
+
+  .look-tab {
+    flex: 1;
+    padding: 6px 4px;
+  }
+
+  .look-work {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .look-board-box {
+    width: 100%;
+    height: min(36vh, 300px);
+  }
+
+  /* 색판을 판 바로 아래(오른쪽 칸 맨 위)로: 색을 고르며 그릴 때 창을 굴리지 않게 */
+  .look-palette {
+    order: -1;
+    max-width: none;
+  }
+
+  .look-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: auto;
+  }
+
+  .look-tool {
+    flex: 1 1 auto;
+    padding: 7px 6px;
+  }
+
+  .look-top {
+    justify-content: center;
+  }
+
+  #hud .look-swatch {
+    border-width: 1px;
+  }
+
+  .look-thumb canvas {
+    width: 40px;
+    height: 40px;
+  }
+
+  .look-thumb-tall canvas {
+    width: 36px;
+    height: 70px;
+  }
+}
+
+/* 정보창 이름 줄 오른쪽 단추 묶음 [캐릭터][킬/데스 순위](info.ts). 닉네임 바꾸기 단추와 같은 모양 */
+.info-head-buttons {
+  display: flex;
+  gap: 6px;
+  align-self: center;
+  margin-left: auto;
+}
+
+.info-look {
+  flex: none;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.info-head-buttons .info-killboard {
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+/* 휴대폰은 이름 줄에 [킬/데스 순위]도 있어 좁다. 글자를 꺾지 않고 단추 묶음을 다음 줄 오른쪽으로 내린다. */
+@media (pointer: coarse) {
+  .info-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .info-level {
+    white-space: nowrap;
+  }
+}

@@ -240,12 +240,14 @@ export class Avatar {
     /** 사람 그림 키(look.ts presetKey: 꾸민 적 없으면 skin ?? memberOf(id) → p<번호>) */
     lookKey = 'p0',
     maxHp = BASE_HP,
+    /** 꾸민 사람(3단계, 키 `<id>@<ver>`)의 꾸밈 자료. 기본 캐릭터면 null */
+    look: Look | null = null,
   ) {
     this.from = tile;
     this.hp = hp;
     this.maxHp = maxHp;
     this.key = lookKey;
-    this.texture = lookTextures(scene).acquire(lookKey);
+    this.texture = lookTextures(scene).acquire(lookKey, look);
     this.goldPhase = goldPhaseOf(id);
     this.goldNight = goldNightOf(scene);
     this.image = scene.add.image(0, 0, this.texture, 'f-idle0').setOrigin(0.5, TEAM_FOOT_Y / TEAM_H);

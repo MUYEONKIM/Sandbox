@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { loadSprites } from './art/sprites';
 import { loadLookBody } from './game/look';
+import { loadMyLook, lookCache } from './game/lookCache';
 import { isAdventure, isMapId } from './game/maps';
 import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
@@ -84,6 +85,8 @@ function enterGame(
 ) {
   const root = document.getElementById('hud')!;
   const session = new GameSession(profile);
+  // 내 꾸밈 버전(2026-12-06 캐릭터 꾸미기 3단계): 이동 알림에 실어 남이 내 꾸민 그림을 받게 한다.
+  session.lookVer = lookCache.known(profile.id)?.ver ?? null;
   const inventory = new Inventory(profile.inventory, forgeData.gear);
   inventory.onChange(() => session.saveLater({ inventory: inventory.saved() }));
   // 횃불을 9번 칸에 한 번 넣었거나 처음 가입이면 바로 저장해 둔다(표시가 남아 다음에 다시 넣지 않는다).
@@ -431,6 +434,10 @@ function enterGame(
     },
     onHideUi: () => setUiHidden(!root.classList.contains('ui-hidden')),
     onTurn: (step) => scene.turnView(step),
+    onLook: () => {
+      showUi();
+      scene.openLook();
+    },
     onEscape: () => {
       if (soundPanel.isOpen) {
         soundPanel.close();
@@ -476,6 +483,7 @@ function enterGame(
   hud.setMemoRenderer((pane) => groundUi.renderBag(pane));
   groundUi.onChange(() => hud.refreshMemos());
   hud.onDropGold = () => groundUi.openGoldDrop(economy.gold, (amount) => scene.dropGold(amount));
+  info.onLook = () => scene.openLook();
   info.dropStuff = (stuff, grade, name, have) => groundUi.openStuffDrop(name, have, (count) => scene.dropStuff(stuff, grade, count, name));
   void session.myMemos().then((memos) => groundUi.setHeld(memos));
 
@@ -721,6 +729,7 @@ async function main() {
     profile = await loadProfile((await showLogin(document.body)).id);
   }
   if (profile) {
+    const myId = profile.id;
     const [economy, dungeons, potions, farm, forge] = await Promise.all([
       loadEconomy(profile),
       loadDungeons(),
@@ -728,8 +737,8 @@ async function main() {
       loadFarm(),
       loadForge(),
       loadSprites(),
-      // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)
-      loadLookBody(),
+      // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
+      loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.
       isMapId(profile.map) && isAdventure(profile.map) ? loadAdventureMaps(profile.map).catch(() => null) : null,
     ]);

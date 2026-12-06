@@ -66,6 +66,9 @@ export interface LookBody {
   rows: readonly number[];
   cellsFront: number;
   cellsBack: number;
+  /** 몸 판 칸 i의 서 있는 장(f-idle0·b-idle0) 안 자리. 꾸미기 창이 앞 판을 뒤 판으로 가져올 때 쓴다. */
+  spotsFront: readonly (readonly [number, number])[];
+  spotsBack: readonly (readonly [number, number])[];
   /** 지도 픽셀(RGBA)과 너비 */
   map: Uint8ClampedArray;
   mapW: number;
@@ -112,6 +115,8 @@ interface RawBody {
   cellsBack: unknown[];
 }
 
+const spot = (v: unknown): [number, number] => (Array.isArray(v) ? [Number(v[0]) || 0, Number(v[1]) || 0] : [0, 0]);
+
 function readBody(raw: RawBody, image: HTMLImageElement): LookBody {
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
@@ -131,6 +136,8 @@ function readBody(raw: RawBody, image: HTMLImageElement): LookBody {
     rows: raw.rows,
     cellsFront: raw.cellsFront.length,
     cellsBack: raw.cellsBack.length,
+    spotsFront: raw.cellsFront.map(spot),
+    spotsBack: raw.cellsBack.map(spot),
     map: g.getImageData(0, 0, image.width, image.height).data,
     mapW: image.width,
   };
@@ -197,6 +204,29 @@ export function parseLook(text: string, b: LookBody): Look | null {
   } catch {
     return null;
   }
+}
+
+/** 바이트 판 → base64 */
+function encodeBoard(board: Uint8Array) {
+  let bin = '';
+  for (let i = 0; i < board.length; i++) bin += String.fromCharCode(board[i]);
+  return btoa(bin);
+}
+
+/** 꾸밈 자료를 저장할 글자(JSON 한 줄, 6.0절 형식)로 바꾼다(3단계 꾸미기 창). */
+export function encodeLook(look: Look): string {
+  return JSON.stringify({ v: 1, bottom: look.bottom, hf: encodeBoard(look.hf), hb: encodeBoard(look.hb), bf: encodeBoard(look.bf), bb: encodeBoard(look.bb) });
+}
+
+/** 판을 새로 떠서 고쳐도 원본이 바뀌지 않는 사본 */
+export function copyLook(look: Look): Look {
+  return { v: 1, bottom: look.bottom, hf: look.hf.slice(), hb: look.hb.slice(), bf: look.bf.slice(), bb: look.bb.slice() };
+}
+
+/** 같은 꾸밈인지(꾸미기 창이 바뀐 것이 있는지 볼 때) */
+export function sameLook(a: Look, b: Look) {
+  const same = (x: Uint8Array, y: Uint8Array) => x.length === y.length && x.every((v, i) => v === y[i]);
+  return a.bottom === b.bottom && same(a.hf, b.hf) && same(a.hb, b.hb) && same(a.bf, b.bf) && same(a.bb, b.bb);
 }
 
 const presets: (Look | null)[] = [];
@@ -351,6 +381,28 @@ export function composeLook(look: Look, b: LookBody): HTMLCanvasElement {
   lookStats.composed++;
   lookStats.ms += performance.now() - t0;
   return canvas;
+}
+
+/**
+ * 꾸미기 창의 판(3단계): 장 하나(서기 f-idle0·b-idle0)를 그 크기로 합성하고, 픽셀마다 어느 판 칸에서 왔는지 돌려준다.
+ * cell[i]: 몸 판 칸 번호(종류 1·2 픽셀), 아니면 −1. head[i]: 머리 판을 붙인 픽셀이면 1.
+ */
+export function composeFrameView(look: Look, b: LookBody, name: LookStandFrame) {
+  const f = b.frames[name];
+  const image = new ImageData(f.w, f.h);
+  composeInto(look, b, f, image.data, f.w, 0, 0, mostRamp(look.hf, false, LOOK_LIE_HAIR_DEFAULT), mostRamp(look.hf, true, LOOK_LIE_SKIN_DEFAULT));
+  const head = headAt.slice(0, f.w * f.h);
+  const cell = new Int16Array(f.w * f.h).fill(-1);
+  const y0 = b.rows[look.bottom];
+  for (let y = 0; y < f.h; y++) {
+    for (let x = 0; x < f.w; x++) {
+      const m = ((y0 + f.y + y) * b.mapW + f.x + x) * 4;
+      if (!b.map[m + 3]) continue;
+      const kind = b.map[m] >> 2;
+      if (kind === 1 || kind === 2) cell[y * f.w + x] = (b.map[m + 1] << 8) | b.map[m + 2];
+    }
+  }
+  return { image, cell, head };
 }
 
 /** 모험 전투 5장을 220×46 한 장에 합성한다(칸 k = 44 × k). */

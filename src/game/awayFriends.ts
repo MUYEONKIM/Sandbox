@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { depthOf, gridToWorld, tileCenter } from '../iso';
 import type { AwayFriend } from '../net/mail';
-import { lookBody, presetKey, type LookPose } from './look';
+import { lookBody, type LookPose } from './look';
+import { lookCache } from './lookCache';
 import { lookTextures } from './lookTextures';
 import type { NameTags } from '../ui/nametags';
 import { sprite } from '../art/sprites';
@@ -186,7 +187,7 @@ export class AwayCrew {
       taken.add(key(tile));
       plan.push({ friend, tile, plaza: true });
     }
-    const shown = plan.map((p) => `${p.friend.id}@${key(p.tile)}:${p.friend.skin}:${p.friend.title ?? ''}`).join('|');
+    const shown = plan.map((p) => `${p.friend.id}@${key(p.tile)}:${p.friend.skin}:${p.friend.lookVer ?? ''}:${p.friend.title ?? ''}`).join('|');
     if (shown === this.shownKey) return;
     this.shownKey = shown;
     this.removeSeats();
@@ -212,8 +213,28 @@ export class AwayCrew {
     return best;
   }
 
+  /** 부재 중 친구의 그림: 꾸몄으면(3단계) LookCache로 받은 꾸밈, 받는 동안·꾸미지 않았으면 기본 캐릭터 */
+  private pickTexture(friend: AwayFriend) {
+    const { key, look } = lookCache.pick(friend.id, friend.skin, friend.lookVer);
+    return lookTextures(this.scene).acquire(key, look);
+  }
+
+  /** 꾸밈을 받았다: 앉아 있는 그 친구의 그림만 바꾼다(자리·자세 그대로). */
+  refreshLook(id: string) {
+    const seat = this.seats.find((s) => s.friend.id === id);
+    if (!seat) return;
+    const texture = this.pickTexture(seat.friend);
+    if (texture === seat.texture) {
+      lookTextures(this.scene).release(texture);
+      return;
+    }
+    seat.image.setTexture(texture, seat.image.frame.name);
+    lookTextures(this.scene).release(seat.texture);
+    seat.texture = texture;
+  }
+
   private addSeat(friend: AwayFriend, tile: Tile, plaza: boolean, spot?: PropSeat): Seat {
-    const texture = lookTextures(this.scene).acquire(presetKey(friend.id, friend.skin));
+    const texture = this.pickTexture(friend);
     if (spot) return this.addLogSeat(friend, tile, texture, spot);
     // 광장이면 불을 본다. 앞 그림(sitFloor)은 남서(+y), 뒤 그림(sitFloorBack)은 북서(−x)를 보고, 뒤집으면 남동(+x)·북동(−y)이다.
     let back = false;

@@ -160,6 +160,8 @@ export interface PlayerMove {
   motion: Motion;
   /** 고른 캐릭터. 옛 계정은 null이다. */
   skin: number | null;
+  /** 꾸민 캐릭터의 버전(2026-12-06 캐릭터 꾸미기 3단계, avatar_looks.ver). 꾸미지 않았거나 옛 화면이면 null이고 기본 캐릭터로 그린다. */
+  look: number | null;
   /** 일하고 있는 자원 칸. 일하지 않으면 null이다. 같은 맵 사람들이 작업 동작을 그리는 데 쓴다. */
   work: { x: number; y: number } | null;
   /** 모험 판 레벨(모험 맵에서 판이 있을 때만, 큰 수라 글자). 모험 맵 이름표에 쓴다. */
@@ -499,6 +501,7 @@ export function parseMove(value: unknown): PlayerMove | null {
     level: parseLevel(m.level) ?? 1n,
     motion: m.motion === 'run' || m.motion === 'jump' ? m.motion : 'walk',
     skin: isSkin(m.skin) ? m.skin : null,
+    look: ((v) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : null))((m as { look?: unknown }).look),
     work: work && isTileCoord(work.x) && isTileCoord(work.y) ? { x: work.x, y: work.y } : null,
     run: parseRun(m.run),
     torch: (m as { torch?: unknown }).torch === true,
@@ -1007,6 +1010,7 @@ export class GameSession {
       level: this.events.currentLevel().toString(),
       motion,
       skin,
+      look: this.lookVer,
       work: this.events.currentWork(),
       run: this.events.currentRun(),
       torch: this.events.currentTorch(),
@@ -1018,6 +1022,17 @@ export class GameSession {
       title: this.title,
       rich: this.rich,
     };
+  }
+
+  /** 내 꾸밈 버전(2026-12-06 캐릭터 꾸미기 3단계). 꾸미지 않았으면 null. 이동 알림과 접속 명단에 실린다. */
+  lookVer: number | null = null;
+
+  /** 꾸밈을 저장했다: 접속 명단을 고치고, 같은 맵 사람들에게 바로 한 번 알린다(서 있어도 그림이 바뀌게). */
+  setLookVer(ver: number) {
+    if (ver === this.lookVer) return;
+    this.lookVer = ver;
+    this.refreshPresence();
+    if (this.joined && this.channel && this.others > 0) void this.channel.send({ type: 'broadcast', event: 'move', payload: this.myState(0, 'walk') });
   }
 
   /** 내 단 칭호와 갑부(2026-11-28). 바뀌면 접속 명단을 고친다(15초 제한 안, 칭호는 거의 바뀌지 않음). */

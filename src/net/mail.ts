@@ -13,6 +13,8 @@ export interface AwayFriend {
   id: string;
   nickname: string;
   skin: number;
+  /** 꾸민 캐릭터 버전(2026-12-06 캐릭터 꾸미기 3단계, 서버 look_ver). 꾸미지 않았으면 null */
+  lookVer: number | null;
   title: string | null;
   seenAt: number;
   x: number | null;
@@ -80,7 +82,8 @@ export async function awayFriends(): Promise<AwayFriend[] | null> {
     if (typeof row.id !== 'string' || typeof row.nickname !== 'string' || !Number.isFinite(seenAt)) return [];
     const x = typeof row.x === 'number' ? row.x : null;
     const y = typeof row.y === 'number' ? row.y : null;
-    return [{ id: row.id, nickname: row.nickname, skin: row.skin == null ? memberOf(row.id) : Number(row.skin) || 0, title: typeof row.title === 'string' ? row.title : null, seenAt, x, y: x === null ? null : y }];
+    const lookVer = Number(row.look_ver);
+    return [{ id: row.id, nickname: row.nickname, skin: row.skin == null ? memberOf(row.id) : Number(row.skin) || 0, lookVer: Number.isSafeInteger(lookVer) && lookVer > 0 ? lookVer : null, title: typeof row.title === 'string' ? row.title : null, seenAt, x, y: x === null ? null : y }];
   });
 }
 

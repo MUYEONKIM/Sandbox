@@ -132,7 +132,8 @@ import type { ShopWindow } from '../ui/shop';
 import type { ForgeWindow } from '../ui/forge';
 import { alphaMask, opaqueAt } from './alphaMask';
 import { Avatar, TEAM_H, TEAM_W } from './avatar';
-import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type LookPose } from './look';
+import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type Look, type LookPose } from './look';
+import { lookCache } from './lookCache';
 import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
 import type { PetCare } from './petCare';
 import { petNameOf, type PetKind, type SentMood } from './pets';
@@ -276,6 +277,8 @@ import { onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, sn
 import { XmasTreeView } from './xmasTree';
 import { XmasDecor } from './xmasDecor';
 import { openTreeWindow } from '../ui/treeWindow';
+import { openLookEditor } from '../ui/lookEditor';
+import { saveLook } from '../net/look';
 import { awayFriends, type AwayFriend } from '../net/mail';
 
 /** 창을 내리거나 다른 탭으로 가도 작업을 이어 가도록 확인하는 간격 */
@@ -638,6 +641,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 지금 레벨에서 모은 경험치 */
   private exp: number;
   private readonly others = new Map<string, Avatar>();
+  /** 다른 사람이 보낸 기본 캐릭터 번호와 꾸밈 버전(2026-12-06 캐릭터 꾸미기 3단계). 꾸밈을 받으면 이것으로 그림을 다시 고른다. */
+  private readonly otherLooks = new Map<string, { skin: number | null; ver: number | null }>();
   private bullets!: Bullets;
   private ground!: Phaser.GameObjects.Image;
   private ghost!: Phaser.GameObjects.Image;
@@ -1021,9 +1026,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     const { id, nickname, hp, max_hp: maxHp, skin } = this.session.profile;
     // 사람 그림(2026-12-06 캐릭터 도트 꾸미기 2단계): 꾸민 적 없으면 옛 번호를 닮은 기본 캐릭터 p0~p6(skin ?? memberOf(id)).
-    const myKey = presetKey(id, skin);
-    setMyLook(presetLook(presetIndex(myKey), lookBody()));
-    this.me = new Avatar(this, id, this.startTile(), hp, myKey, maxHp);
+    // 꾸몄으면(3단계) 접속할 때 읽은 내 꾸밈 `<id>@<ver>`.
+    const mine = lookCache.pick(id, skin, this.session.lookVer);
+    setMyLook(mine.look ?? presetLook(presetIndex(presetKey(id, skin)), lookBody()));
+    this.me = new Avatar(this, id, this.startTile(), hp, mine.key, maxHp, mine.look);
+    // 남의 꾸밈을 받으면 그 사람(접속 중, 부재 중 친구)의 그림만 바꾼다.
+    lookCache.onLoad((who) => this.refreshLook(who));
     if (this.mapId === 'campfire') this.me.setNight(CAMP_NIGHT_TINT);
     this.me.floorLift = this.floorLiftAt;
     this.me.canStand = this.petWalkable;
@@ -2609,6 +2617,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.tags.remove(id);
     }
     this.others.clear();
+    this.otherLooks.clear();
     for (const image of this.blockImages.values()) image.destroy();
     this.blockImages.clear();
     for (const image of this.blockExtras.values()) image.destroy();
@@ -6270,8 +6279,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.level;
   }
 
-  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, work, run, torch, arm, pose, title, rich, pet, petMood, petName }: PlayerMove) {
+  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, look, work, run, torch, arm, pose, title, rich, pet, petMood, petName }: PlayerMove) {
     let avatar = this.others.get(id);
+    // 꾸밈 버전이 바뀐 때만 그림을 다시 고른다(받는 동안은 기본 캐릭터).
+    if (avatar) this.syncOtherLook(id, avatar, skin, look);
     this.doorsDirty = true;
     // 남이 든 횃불: 전쟁터에서는 켜지 않는다(사용자 "전쟁터에서는 안 켜짐").
     avatar?.setTorch(torch && MAPS[this.mapId].dark !== true);
@@ -6284,7 +6295,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const runChanged = (this.otherRuns.get(id) ?? null) !== run;
     this.otherRuns.set(id, run);
     if (!avatar) {
-      avatar = new Avatar(this, id, { x, y }, hp, presetKey(id, skin), maxHp);
+      const shownLook = lookCache.pick(id, skin, look);
+      this.otherLooks.set(id, { skin, ver: look });
+      avatar = new Avatar(this, id, { x, y }, hp, shownLook.key, maxHp, shownLook.look);
       if (this.mapId === 'campfire') avatar.setNight(CAMP_NIGHT_TINT);
       avatar.floorLift = this.floorLiftAt;
       avatar.canStand = this.petWalkable;
@@ -6414,6 +6427,65 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.startWorkFx(id, avatar, work);
   }
 
+  /** 다른 사람이 보낸 기본 캐릭터 번호·꾸밈 버전이 바뀌었으면 그림을 다시 고른다(2026-12-06 캐릭터 꾸미기 3단계). */
+  private syncOtherLook(id: string, avatar: Avatar, skin: number | null, ver: number | null) {
+    const last = this.otherLooks.get(id);
+    if (last && last.skin === skin && last.ver === ver) return;
+    this.otherLooks.set(id, { skin, ver });
+    const { key, look } = lookCache.pick(id, skin, ver);
+    avatar.setLook(key, look);
+  }
+
+  /** 꾸밈을 받았다(LookCache): 그 사람이 이 맵에 있거나 부재 중 친구로 앉아 있으면 그림만 바꾼다. */
+  private refreshLook(id: string) {
+    const avatar = this.others.get(id);
+    const want = this.otherLooks.get(id);
+    if (avatar && want) {
+      const { key, look } = lookCache.pick(id, want.skin, want.ver);
+      avatar.setLook(key, look);
+    }
+    this.away?.refreshLook(id);
+  }
+
+  /** 꾸미기 창이 열려 있는지(2026-12-06 캐릭터 꾸미기 3단계) */
+  private lookOpen = false;
+
+  /**
+   * 캐릭터 꾸미기 창(2026-12-06 캐릭터 꾸미기 3단계): 정보창 [캐릭터]·C. I 창은 닫고 연다. 다른 창·이동 중·쓰러짐·모험 전투 중에는 열지 않는다.
+   * 창이 열린 동안 게임 루프를 재운다(모험 전투 창과 같은 방식). 저장하면 내 그림·모험 전투 그림을 바꾸고 이동 알림에 새 버전을 싣는다.
+   */
+  openLook() {
+    if (this.lookOpen) return;
+    if (this.hud.isOpen) this.hud.close();
+    const root = document.getElementById('hud');
+    if (!root || !this.canAct) return;
+    const { id, skin } = this.session.profile;
+    const start = lookCache.known(id)?.look ?? presetLook(presetIndex(presetKey(id, skin)), lookBody());
+    this.lookOpen = true;
+    this.keys.releaseDirections();
+    this.game.loop.sleep();
+    openLookEditor(root, {
+      look: start,
+      save: (text) => saveLook(text),
+      saved: (ver, text, look) => {
+        lookCache.put({ id, ver, look: text });
+        this.showMyLook(`${id}@${ver}`, look);
+        this.session.setLookVer(ver);
+      },
+      closed: () => {
+        this.lookOpen = false;
+        this.game.loop.wake();
+        this.keys.releaseDirections();
+      },
+    });
+  }
+
+  /** 꾸미기 창에서 저장했다: 내 그림과 모험 전투 그림을 새 꾸밈으로 바꾼다. */
+  showMyLook(key: string, look: Look) {
+    setMyLook(look);
+    this.me.setLook(key, look);
+  }
+
   /**
    * 접속 명단으로 아직 안 보이는 사람을 그린다. 이미 보이는 사람은 이동 알림이 더 새로우므로 그대로 두고,
    * 서 있는 채 칭호만 바꾼 것은 명단으로만 오므로 칭호만 맞춘다(2026-11-28).
@@ -6423,6 +6495,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else {
       this.tags.setTitle(move.id, move.title, move.rich);
       const other = this.others.get(move.id);
+      // 서 있는 채 꾸밈만 저장한 것도 명단으로 온다.
+      if (other) this.syncOtherLook(move.id, other, move.skin, move.look);
       other?.setPet(move.pet, move.petMood, move.petMood === 'weak');
       if (other) other.petName = move.pet ? move.petName : null;
     }
@@ -6493,6 +6567,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.workFx.stop(id);
       avatar.destroy();
       this.others.delete(id);
+      this.otherLooks.delete(id);
       this.otherPoses.delete(id);
       this.tags.remove(id);
       this.doorsDirty = true;
