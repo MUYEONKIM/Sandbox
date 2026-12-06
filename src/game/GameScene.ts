@@ -335,10 +335,11 @@ function drain<T>(steps: Generator<void, T, void>): T {
 const villaRoomKey = (r: number) => (r ? `interior-villa-room-r${r}` : 'interior-villa-room');
 const TURN_KEY = 'view-turn:';
 /**
- * 90도 도는 애니메이션 길이(ms, 2026-12-06 회전 2단계, 제가 정한 것). 도는 동안 또 누르면 마지막 것 하나만 기억했다가 다 돈 뒤에 돈다.
+ * 90도 도는 애니메이션 길이(ms). 도는 동안 또 누르면 마지막 것 하나만 기억했다가 다 돈 뒤에 돈다.
  * 예전(1.5단계)의 0.14초 어둡기에서 밝히기와 0.25초 간격은 없앴다(사용자 "깜빡거리는 애니메이션은 이상하다").
+ * 2026-12-06 처음 0.4초(제가 정한 것)에서 같은 날 0.25초로 줄였다(사용자 "너무 부드럽게 돈다. 좀 더 빠르게 돌려라.", 길이는 PM이 정함).
  */
-const TURN_MS = 400;
+const TURN_MS = 250;
 /** 다 돈 뒤 움직이기 시작하면 카메라가 나를 따라가는 자리로 옮겨 가는 빠르기(ms, 지수 감쇠 시간, 제가 정한 것) */
 const TURN_CAMERA_EASE_MS = 120;
 /** 돌린 화면에서 맵 소품이 덮으면 반투명하게 둘 NPC 그림 위쪽 줄 수(머리와 어깨, 그림 22 × 40의 절반, 제가 정한 것) */
@@ -1148,7 +1149,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!this.canAct && !this.chat.isOpen) return;
-      // 화면이 도는 동안(0.4초)에는 누른 자리가 보이는 그림과 맞지 않아 누르기를 받지 않는다(제가 정한 것).
+      // 화면이 도는 동안(0.25초)에는 누른 자리가 보이는 그림과 맞지 않아 누르기를 받지 않는다(제가 정한 것).
       if (this.turnMotion.busy) return;
       if (pointer.wasTouch) {
         this.touchDown(pointer);
@@ -2250,7 +2251,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /**
    * Q·E(2026-12-05): 돌릴 수 있는 맵(빌라 방, 건물 안 층, 엘리베이터, 빌라 로비, 작업장, 농장)이면 화면을 90도 돌린다. 다른 맵이나 맵을 옮기는 중에는 아무것도 하지 않는다.
-   * 2026-12-06 회전 2단계: 0.4초 동안 실제로 도는 모습을 보인다(turnMotion.ts). 걷는 중이면 그 걸음이 끝난 뒤, 도는 중이면 다 돈 뒤에
+   * 2026-12-06 회전 2단계: 0.25초 동안 실제로 도는 모습을 보인다(turnMotion.ts). 걷는 중이면 그 걸음이 끝난 뒤, 도는 중이면 다 돈 뒤에
    * 마지막으로 누른 것 하나만 한다(키를 누르고 있어 반복되는 것은 keys.ts가 버림).
    */
   turnView(step: 1 | -1) {
