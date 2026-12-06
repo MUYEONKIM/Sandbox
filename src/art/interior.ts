@@ -1536,15 +1536,30 @@ interface Sills {
   right: Set<number>;
 }
 
-/** 시작마을로 나가는 문(그림이 앞 변에도 서는 문)은 빼고, 벽에 붙은 걸어 지나가는 문만 앞 턱에 문틀 조각을 칠한다. */
+/**
+ * 시작마을로 나가는 문(그림이 앞 변에도 서는 문)은 빼고, 벽에 붙은 걸어 지나가는 문만 앞 턱에 문틀 조각을 칠한다.
+ * 벽에 칠한 엘리베이터 문과 8층 바깥 계단 문도 그 벽이 앞 변이 되면(회전 1·2) 문 그림이 닿는 세 칸(at − 1 ~ at + 1)의 앞 턱에
+ * 같은 문틀 조각을 칠한다(2026-12-06 사용자 "A 문틀 조각", 시안 door-mock-A, 칸 수는 제가 정한 것).
+ */
 function sillCells(plan: FloorPlan, view: Area, r: number, n: number): Sills {
   const sills: Sills = { left: new Set(), right: new Set() };
-  for (const portal of plan.portals) {
-    if (!portal.door || !portal.landing || portal.to === 'plains') continue;
-    const dir = turnPoint(portal.x - portal.landing.x, portal.y - portal.landing.y, r, 0);
-    const at = turnPoint(portal.landing.x, portal.landing.y, r, n - 1);
+  const mark = (out: { x: number; y: number }, cell: { x: number; y: number }) => {
+    const dir = turnPoint(out.x, out.y, r, 0);
+    const at = turnPoint(cell.x, cell.y, r, n - 1);
     if (dir.x === 0 && dir.y === 1) sills.left.add(at.x - view[0]);
     else if (dir.x === 1 && dir.y === 0) sills.right.add(at.y - view[1]);
+  };
+  for (const portal of plan.portals) {
+    if (!portal.door || !portal.landing || portal.to === 'plains') continue;
+    mark({ x: portal.x - portal.landing.x, y: portal.y - portal.landing.y }, portal.landing);
+  }
+  for (const door of plan.doorways) {
+    if (door.kind !== 'elevator' && door.kind !== 'outside') continue;
+    const [x0, y0] = plan.area;
+    for (let k = -1; k <= 1; k++) {
+      if (door.wall === 'right') mark({ x: 0, y: -1 }, { x: door.at + k, y: y0 });
+      else mark({ x: -1, y: 0 }, { x: x0, y: door.at + k });
+    }
   }
   return sills;
 }
