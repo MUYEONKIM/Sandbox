@@ -307,6 +307,38 @@ const NAMES = [
   'camp/sparks',
   // 출입문과 NPC(2026-11-28, 디자인 세션 13 art-source/doors-npc/final/sprites): 마을 건물 문 여닫힘(건물마다 한 줄, 4장),
   // 건물 안 나가는 문 여닫힘(방마다 한 줄, 48 × 81 4장), NPC(한 줄에 22 × 40 5장). 나가는 문 텍스처는 건물 안에 있을 때만 GPU에 둔다.
+  // 시작마을 건물 네 방향(2026-12-06 시작마을 회전 3단계, ChatGPT 그림, art-source/village-rotate install_buildings.py). 기본 그림이 회전 0이고
+  // -x-back·-back·-x가 회전 1·2·3이다(interiorTurn.ts propArt). 동굴은 cave-x가 회전 0, cave·cave-x-back·cave-back이 1·2·3이다.
+  'inn-x',
+  'inn-back',
+  'inn-x-back',
+  'villa-x',
+  'villa-back',
+  'villa-x-back',
+  'tavern-x',
+  'tavern-back',
+  'tavern-x-back',
+  'castle-x',
+  'castle-back',
+  'castle-x-back',
+  'cave',
+  'cave-back',
+  'cave-x-back',
+  'smithy-x',
+  'smithy-back',
+  'smithy-x-back',
+  'thatched-x',
+  'thatched-back',
+  'thatched-x-back',
+  'exchange-x',
+  'exchange-back',
+  'exchange-x-back',
+  'villa/house-x',
+  'villa/house-back',
+  'villa/house-x-back',
+  'clinic-x',
+  'clinic-back',
+  'clinic-x-back',
   'doors/village-doors',
   'doors/exit-doors',
   // 상점 문 앞 붉은 테 매트(2026-11-28 상점 입구 안 A). 마을 바닥 그림에 한 번 칠한다.
@@ -432,6 +464,14 @@ const NAMES = [
   // 시작마을 들판 바닥 한 장(2026-12-04 디자인 세션 14 5·6판, webp). 평소 판과 크리스마스 판 가운데 쓰는 것 하나만 읽는다(loadSprites).
   'village/ground-field',
   'village/ground-field-snow',
+  // 돌린 시작마을 바닥(2026-12-06 화면 회전 3단계, art-source/village-rotate/turnGround.js가 돌린 맵 자료로 다시 칠함). 처음에는 지금 방향 한 장만 읽고
+  // 나머지는 회전할 때 읽는다(loadSpriteLater).
+  'village/ground-field-r1',
+  'village/ground-field-r2',
+  'village/ground-field-r3',
+  'village/ground-field-snow-r1',
+  'village/ground-field-snow-r2',
+  'village/ground-field-snow-r3',
 ] as const;
 
 export type SpriteName = (typeof NAMES)[number];
@@ -439,7 +479,7 @@ export type SpriteName = (typeof NAMES)[number];
 const images = new Map<string, HTMLImageElement>();
 
 /** png가 아닌 그림(무손실 webp, 2026-12-04 시작마을 들판 바닥 약 145KB, png면 약 500KB) */
-const WEBP = new Set(['village/ground-field', 'village/ground-field-snow']);
+const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field')));
 
 export function spriteUrl(name: string) {
   return assetUrl(`sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`);
@@ -452,10 +492,48 @@ export function spriteUrl(name: string) {
 function skipped(name: string) {
   if (name === 'xmas/mailbox') return false;
   if (name.startsWith('xmas/')) return !XMAS;
-  if (name === 'village/ground-field') return XMAS;
-  if (name === 'village/ground-field-snow') return !XMAS;
+  const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);
+  if (field) return (field[1] !== undefined) !== XMAS || Number(field[2] ?? 0) !== savedVillageTurn();
   return false;
 }
+
+/** 시작마을 바닥은 이 브라우저에 기억한 시작마을 화면 회전(GameScene TURN_KEY 'view-turn:plains') 방향 한 장만 처음에 읽는다. */
+function savedVillageTurn() {
+  try {
+    return (Number(localStorage.getItem('view-turn:plains')) || 0) & 3;
+  } catch {
+    return 0;
+  }
+}
+
+/** 처음에 읽지 않은 그림을 나중에 읽고 풀어 둔다(시작마을의 다른 방향 바닥). 이미 있으면 바로 끝난다. */
+export function loadSpriteLater(name: SpriteName): Promise<void> {
+  if (images.has(name)) return Promise.resolve();
+  let pending = later.get(name);
+  if (!pending) {
+    pending = new Promise<void>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        // 메인 스레드 밖에서 풀어 둔 뒤 쓸 수 있게 한다(캔버스에 처음 그릴 때 멈추지 않게).
+        image
+          .decode()
+          .catch(() => undefined)
+          .then(() => {
+            images.set(name, image);
+            resolve();
+          });
+      };
+      image.onerror = () => {
+        later.delete(name);
+        reject(new Error(`이미지를 읽지 못했습니다: ${name}`));
+      };
+      image.src = spriteUrl(name);
+    });
+    later.set(name, pending);
+  }
+  return pending;
+}
+const later = new Map<string, Promise<void>>();
 
 function loadImage(name: string) {
   return new Promise<void>((resolve, reject) => {

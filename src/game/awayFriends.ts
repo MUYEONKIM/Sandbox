@@ -117,6 +117,13 @@ export class AwayCrew {
     if (performance.now() - this.loadedAt > 60_000) void this.reload();
   }
 
+  /** 화면 회전(2026-12-06 시작마을 3단계): 앉은 사람 그림을 지금 방향 자리로 다시 놓는다. */
+  relayout() {
+    if (this.mapId !== DEFAULT_MAP) return;
+    this.shownKey = '';
+    this.place();
+  }
+
   clear() {
     this.mapId = null;
     window.clearInterval(this.zTimer);
@@ -345,10 +352,11 @@ export class AwayCrew {
 
   mailboxAt(wx: number, wy: number) {
     if (this.mapId !== DEFAULT_MAP) return false;
-    // 건물처럼 선 우편함 그림(32 × 46, 땅 줄 = 높이 − 1): 왼쪽 = 바닥 왼쪽 꼭짓점, 아래 = 바닥 아래 꼭짓점
+    // 건물처럼 선 우편함 그림(32 × 46, 땅 줄 = 높이 − 1): 왼쪽 = 바닥 왼쪽 꼭짓점, 아래 = 바닥 아래 꼭짓점(돌린 화면에서도 칸 가운데에서 잼)
     const { x, y, w, h } = VILLAGE_MAILBOX;
-    const left = gridToWorld(x, y + 1).x;
-    const bottom = gridToWorld(x + 1, y + 1).y;
+    const c = tileCenter(x, y);
+    const left = c.x - 16;
+    const bottom = c.y + 8;
     return wx >= left && wx < left + w && wy >= bottom - h && wy <= bottom;
   }
 

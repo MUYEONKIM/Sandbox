@@ -23,7 +23,7 @@ export class KeepClear {
 
   /** 이 그림이 지킬 그림보다 앞에 그려지면서 그 보이는 픽셀을 하나라도 덮는지 */
   covers(image: Phaser.GameObjects.Image) {
-    return this.guarded.some((kept) => image.depth >= kept.depth && this.overlaps(image, kept));
+    return this.guarded.some((kept) => kept.visible && image.depth >= kept.depth && this.overlaps(image, kept));
   }
 
   /**
@@ -31,7 +31,8 @@ export class KeepClear {
    * 카운터가 NPC 허리 아래를 가리는 것은 회전 0과 같은 모습이라 그대로 둔다(제가 정한 것).
    */
   coversView(image: Phaser.GameObjects.Image, heads: ReadonlySet<Phaser.GameObjects.Image>, rows: number) {
-    return this.guarded.some((kept) => image.depth >= kept.depth && this.overlaps(image, kept, heads.has(kept) ? rows : undefined));
+    // 숨긴 그림(돌린 화면에서 뒤쪽이 된 문 표시 등)은 지키지 않는다.
+    return this.guarded.some((kept) => kept.visible && image.depth >= kept.depth && this.overlaps(image, kept, heads.has(kept) ? rows : undefined));
   }
 
   /**

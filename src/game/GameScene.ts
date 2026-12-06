@@ -12,7 +12,8 @@ import {
   paintRailing,
 } from '../art/interior';
 import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, type Art } from '../art/props';
-import { groundPoint, sprite, type SpriteName } from '../art/sprites';
+import { groundPoint, hasSprite, loadSpriteLater, sprite, type SpriteName } from '../art/sprites';
+import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
 import type { BoxUi } from '../ui/box';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y, cubeOriginY, paintCube } from '../art/cube';
@@ -249,7 +250,6 @@ import {
   propSeatAt,
   SPARKS,
   VILLAGE_CAMP_SIGNS,
-  VILLAGE_FIELD,
   VILLAGE_FIRE,
   VILLAGE_MAILBOX,
   type FlameArt,
@@ -308,12 +308,12 @@ function nearestZoom(zoom: number) {
 /**
  * Q/E 화면 회전(2026-12-05, 공유 노트 plan-rotate-1205.md 1단계): 돌릴 수 있는 맵은 빌라 방 201~210이고,
  * 2026-12-06 1.5단계부터 건물 안 층(아이티공간 1·4·7·8층, 상점, 대장간, 노동청, 농협, 도박장, 증권거래소, interiorTurn.ts TURN_FLOORS)도,
- * 같은 날 2단계 2부부터 작업장 네 곳과 농장(TURN_WORKS), 엘리베이터 둘과 빌라 로비(TURN_FLOORS)도 돈다. 시작마을은 돌지 않는다.
+ * 같은 날 2단계 2부부터 작업장 네 곳과 농장(TURN_WORKS), 엘리베이터 둘과 빌라 로비(TURN_FLOORS)도 돈다. 3단계부터 시작마을도 돈다(새 건물 그림 네 방향, 돌린 바닥 그림).
  * 다른 맵에서는 Q/E가 아무 일도 하지 않는다(제가 정한 것). 맵마다 마지막 회전을 이 브라우저에 기억한다(서버에는 저장하지 않음, 제가 정한 것).
  */
-const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId) || TURN_WORKS.has(id as MapId);
-/** 소품·포탈·자원 그림을 방향마다 다시 놓는 맵(건물 안 층과 작업장, 빌라 방은 따로) */
-const turnMap = (id: MapId) => TURN_FLOORS.has(id) || TURN_WORKS.has(id);
+const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId) || TURN_WORKS.has(id as MapId) || id === DEFAULT_MAP;
+/** 소품·포탈·자원 그림을 방향마다 다시 놓는 맵(건물 안 층과 작업장, 시작마을, 빌라 방은 따로) */
+const turnMap = (id: MapId) => TURN_FLOORS.has(id) || TURN_WORKS.has(id) || id === DEFAULT_MAP;
 
 /** 작업장 바닥 눈 얼룩(xmas.ts paintSnowGround)을 칠할 칸: 막히지 않은 땅만. 채석장은 흙길 눈이다. */
 function snowKindOf(id: MapId, map: GameMap) {
@@ -323,6 +323,24 @@ function snowKindOf(id: MapId, map: GameMap) {
     if (map.terrain[i] !== Terrain.Ground || map.solid[i]) return null;
     return id === 'quarry' ? 'path' : 'grass';
   };
+}
+
+/**
+ * 시작마을 방향 r 바닥(2026-12-06 3단계): 미리 만든 그림을 읽고 풀릴 때까지 프레임마다 기다린 뒤 캔버스에 옮긴다(FloorBaker가 뒤집은 ImageBitmap으로 올림).
+ * 못 읽으면 빈 캔버스다(배경 그림이 비침).
+ */
+function* fieldJob(r: number): Generator<void, HTMLCanvasElement, void> {
+  const name = fieldSprite(r);
+  const state = { now: hasSprite(name) ? 'ok' : 'wait' } as { now: 'wait' | 'ok' | 'fail' };
+  if (state.now === 'wait') loadSpriteLater(name).then(() => (state.now = 'ok'), () => (state.now = 'fail'));
+  while (state.now === 'wait') yield;
+  const canvas = document.createElement('canvas');
+  if (state.now === 'fail') return canvas;
+  const image = sprite(name);
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext('2d')!.drawImage(image, 0, 0);
+  return canvas;
 }
 
 /** 나눠 굽는 일을 이 프레임에 다 한다(들어오자마자 누른 때처럼 기다릴 수 없을 때). */
@@ -984,8 +1002,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           ? this.workGroundJob(id, r)
           : id === 'villa1'
             ? paintLobbyJob(r, this.world.map.size)
-            : null,
-    (id, r) => (this.backdropTurnOn(id) ? backdropTurnKey(id, r) : floorKey(id, r)),
+            : id === DEFAULT_MAP
+              ? fieldJob(r)
+              : null,
+    (id, r) => (this.backdropTurnOn(id) ? backdropTurnKey(id, r) : id === DEFAULT_MAP ? fieldKey(r) : floorKey(id, r)),
   );
   private turnPending: { r: number; step: 1 | -1 } | null = null;
   private viewRelayout: (() => void)[] = [];
@@ -1264,9 +1284,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (hasBackdropFloor(id) && this.textures.exists(`${key}-bd`)) return `${key}-bd`;
     // 시작마을은 디자인 세션 14가 그린 들판 바닥 한 장(2026-12-04 5·6판, paintGround와 같은 크기·자리)을 그대로 쓴다.
     // 들풀 잔디, 모래빛 흙길·넓은 중앙 광장, 산길 흙길, 상점 문 앞 매트(옛 SHOP_MAT), 크리스마스 판의 서리·눈 더미·트리 밑 눈 둔덕이 다 들어 있다.
+    // 2026-12-06 화면 회전 3단계: 돌린 채 들어오면 그 방향 그림(art-source/village-rotate/turnGround.js가 돌린 맵 자료로 다시 칠한 것)이다.
+    // 처음에 읽지 않은 방향이면(다른 창에서 돌림 등) 빈 바닥으로 두고 읽은 뒤 바꿔 낀다(floorBaked).
     if (id === DEFAULT_MAP) {
-      if (!this.textures.exists(key)) this.textures.addImage(key, sprite(VILLAGE_FIELD));
-      return key;
+      const field = fieldKey(r);
+      if (this.textures.exists(field)) return field;
+      if (hasSprite(fieldSprite(r))) {
+        this.textures.addImage(field, sprite(fieldSprite(r)));
+        return field;
+      }
+      // 첫 그리기(create)는 맵 자료를 받기 전이고 화면도 아직 0방향이라, 돌린 채 새로 고치면 읽지 않은 방향이다. showMap이 다시 고른다.
+      if (this.world) this.floorBaker.want(id, r, this.world.map.size, true);
+      return '__DEFAULT';
     }
     if (!this.textures.exists(key)) {
       const map = generateMap(id);
@@ -1633,7 +1662,113 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private addTileProp(tile: number, x: number, y: number) {
     const corner = gridToWorld(x, y);
     const top = corner.y - this.world.map.floorTop - DECOR_LIFT;
-    this.mapImages.push(this.add.image(corner.x, top, 'tiles', tile).setOrigin(0.5, 0).setDepth(depthOf(x, y)));
+    const image = this.add.image(corner.x, top, 'tiles', tile).setOrigin(0.5, 0).setDepth(depthOf(x, y));
+    this.mapImages.push(image);
+    // 돌리는 맵(시작마을 2026-12-06 3단계): 칸 가운데에서 반 칸 위(회전 0의 위 꼭짓점)에 다시 놓고, 도는 동안은 칸 가운데를 따라간다.
+    if (!turnMap(this.mapId)) return;
+    const place = () => {
+      const c = tileCenter(x, y);
+      image.setPosition(c.x, c.y - TILE_H / 2 - this.world.map.floorTop - DECOR_LIFT).setDepth(depthOf(x, y));
+    };
+    if (viewTurn()) place();
+    this.viewRelayout.push(place);
+    this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: tileCenter(x, y) }));
+  }
+
+  /** 땅 칸 (gx, gy)에서 lift 위에 단 이름표: 화면을 돌리면 다시 놓고, 도는 동안은 그 땅 점을 따라간다(시작마을 캠프파이어 이름표). */
+  private anchorGroundTag(tag: string, gx: number, gy: number, lift: number) {
+    const sign = this.signs.find((s) => s.tag === tag);
+    if (!sign) return;
+    const place = () => {
+      const at = gridToWorld(gx, gy);
+      sign.x = at.x;
+      sign.y = at.y - lift;
+    };
+    if (viewTurn()) place();
+    this.viewRelayout.push(place);
+    this.signBases.set(tag, () => gridToWorld(gx, gy));
+  }
+
+  /**
+   * 시작마을 건물·소품 하나(2026-12-06 화면 회전 3단계): 네 방향 그림 띠(showTurnProp)와 방향마다 다시 놓는 이름표·굴뚝 연기·문 표시·트리 빛.
+   * - 이름표: 새 건물 그림은 VILLAGE_ART 자리(지붕 위 가운데, 성은 문 높이쯤), 소품(우체통·트리)은 PLAIN_SIGNS 자리. 어느 방향에서나 보인다.
+   * - 문: 그림에 그려진 문이라 여닫는 그림 없이 문 표시(알파 0)만 둔다. 문 칸 변이 뒤쪽이 되는 방향에서는 문 표시를 숨기고, 건물은 가림 반투명(covers)이다.
+   */
+  private showVillageBuilding(building: Building, xmasVillage: boolean) {
+    const { sprite: name, x, y, w, d } = building;
+    const { art } = this.showBuilding(building);
+    const center = () => gridToWorld(x + w / 2, y + d / 2);
+    const plain = PLAIN_SIGNS[name];
+    const label = name === CASTLE.sprite ? CASTLE.name : name === SHOP.sprite ? SHOP.name : name === EXCHANGE.sprite ? EXCHANGE.name : plain?.name;
+    let sign: Sign | undefined;
+    if (label) {
+      const tag = `sign-${label}`;
+      this.addSign(label, 0, 0);
+      if (plain?.hang) this.tags.hang(tag);
+      sign = this.signs.find((s) => s.tag === tag);
+      this.signBases.set(tag, center);
+    }
+    const smoke = VILLAGE_ART[name]?.chimney ? this.showChimneySmoke(0, 0, { x: 0, y: 0 }) : null;
+    if (smoke) this.turnRigs.set(smoke, () => ({ kind: 'stand', obj: smoke, at: center() }));
+    let glow: Phaser.GameObjects.Image | null = null;
+    if (xmasVillage && name === XMAS_TREE.sprite) {
+      const now = art();
+      this.addXmasGlow(name, now.left, now.top);
+      glow = this.xmasGlows[this.xmasGlows.length - 1] ?? null;
+      const tree = glow;
+      if (tree) this.turnRigs.set(tree, () => ({ kind: 'stand', obj: tree, at: center() }));
+    }
+    const door = VILLAGE_DOORS.find((v) => v.building.sprite === name && v.building.x === x && v.building.y === y);
+    const portals = door ? this.world.portals.filter((p) => p.door && p.to === door.to) : [];
+    let mark: Phaser.GameObjects.Image | null = null;
+    const face = { frame: 'l' };
+    if (portals.length) {
+      if (!this.textures.exists(DOOR_MARK.key)) {
+        const texture = this.textures.addCanvas(DOOR_MARK.key, paintDoorMark())!;
+        texture.add('l', 0, 0, 0, DOOR_MARK.w, DOOR_MARK.h);
+        texture.add('r', 0, DOOR_MARK.w, 0, DOOR_MARK.w, DOOR_MARK.h);
+      }
+      mark = this.add.image(0, 0, DOOR_MARK.key, 'l').setOrigin(0, 0).setAlpha(0);
+      this.mapImages.push(mark);
+      this.walkDoors.push(new WalkDoor([mark], portals, () => face.frame, DOOR_MARK));
+    }
+    const place = () => {
+      const now = art();
+      const spot = VILLAGE_ART[now.name]?.sign ?? plain;
+      if (sign && spot) {
+        sign.x = now.left + spot.x;
+        sign.y = now.top + spot.y;
+      }
+      if (smoke) {
+        const chimney = VILLAGE_ART[now.name]?.chimney;
+        const n = MAP_SIZE;
+        smoke.setVisible(chimney !== undefined);
+        if (chimney) smoke.setPosition(now.left + chimney.x, now.top + chimney.y).setDepth(Math.max(depthOf(0, 0), depthOf(n, 0), depthOf(0, n), depthOf(n, n)));
+      }
+      if (glow) {
+        glow.setPosition(now.left, now.top);
+        this.xmasTreeAt = { x: now.left, y: now.top };
+      }
+      if (mark) {
+        // 문 칸과 문 앞 칸 사이 변(바깥쪽 법선 n). 그 변이 화면 앞쪽이면 보인다.
+        const p = portals[0];
+        const n = { dx: Math.sign(p.landing.x - p.x), dy: Math.sign(p.landing.y - p.y) };
+        const ex = n.dx > 0 ? p.x + 1 : p.x;
+        const ey = n.dy > 0 ? p.y + 1 : p.y;
+        const a = gridToWorld(ex, ey);
+        const b = n.dx ? gridToWorld(ex, ey + 1) : gridToWorld(ex + 1, ey);
+        const v = viewDir(n.dx, n.dy);
+        const [l, r] = a.x < b.x ? [a, b] : [b, a];
+        face.frame = r.y > l.y ? 'l' : 'r';
+        mark
+          .setFrame(face.frame)
+          .setPosition(l.x, Math.min(a.y, b.y) - DOOR_MARK.lift)
+          .setVisible(v.dx > 0 || v.dy > 0)
+          .setDepth(depthOf(p.landing.x, p.landing.y) - 1);
+      }
+    };
+    place();
+    this.viewRelayout.push(place);
   }
 
   private showSpots(id: MapId) {
@@ -1725,7 +1860,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.mapImages.push(...strips, ...doorPieces);
     this.covers.add([...strips, ...doorPieces]);
-    return { left, top, doorPieces };
+    return { left, top, doorPieces, art: () => ({ name, left, top }) };
   }
 
   /**
@@ -1754,8 +1889,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           return v.dx > 0 || v.dy > 0;
         }
       : null;
+    let art = { name: spot.sprite, left: 0, top: 0 };
     const lay = () => {
       const specs = propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
+      // 지금 방향 그림과 그 왼쪽 위 월드 자리(시작마을 이름표·굴뚝 자리, showVillageBuilding)
+      const first = specs[0];
+      if (first) {
+        const visible = first.flip ? sprite(first.name).width - first.sx - first.width : first.sx;
+        art = { name: first.name, left: first.x - visible, top: first.y };
+      }
       specs.forEach((spec, i) => {
         this.spriteTexture(spec.name);
         const texture = this.textures.get(spec.name);
@@ -1785,7 +1927,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     lay();
     this.covers.add(strips);
     this.viewRelayout.push(lay);
-    return { left: 0, top: 0, doorPieces: [] as Phaser.GameObjects.Image[] };
+    return { left: art.left, top: art.top, doorPieces: [] as Phaser.GameObjects.Image[], art: () => art };
   }
 
   /**
@@ -1871,6 +2013,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       .setDepth(depthOf(MAP_SIZE, MAP_SIZE));
     this.chimneySmoke.push(smoke);
     this.mapImages.push(smoke);
+    return smoke;
   }
 
   /** 맵 하나를 화면에 올린다. 블록과 다른 플레이어는 서버에서 받아 채운다. */
@@ -1927,9 +2070,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 그림은 지역 id 번호(adv_2 = 지옥)로 고른다. 맵 자료 zone은 자리 번호라 2026-12-03부터 지옥·유령 늪에서 다르다.
     this.advBackdrop.show(isAdventure(id) && advMap(id)?.zone ? backdropRegion(id) : undefined);
     // 맵 바깥 풍경 그림(낚시터 등, mapBackdrop.ts): 맵과 함께 움직이게 월드에 고정하고 카메라가 갈 수 있는 범위를 덮는다. 없는 맵이면 내려놓는다.
-    this.workBackdrop.show(id, { x: rect.left - CAMERA_PAD_X, y: -CAMERA_PAD_Y, width: rect.width + CAMERA_PAD_X * 2, height: rect.height + CAMERA_PAD_Y * 2 });
+    // 시작마을은 시간대마다 다른 그림이다(2026-12-06, mapBackdrop.ts phases).
+    this.workBackdrop.show(id, { x: rect.left - CAMERA_PAD_X, y: -CAMERA_PAD_Y, width: rect.width + CAMERA_PAD_X * 2, height: rect.height + CAMERA_PAD_Y * 2 }, this.dayPhase);
     // 배경 그림은 회전 0에서 본 한 장이라 돌린 화면에서는 숨긴다(작업장 Q/E 2부, 제가 정한 것). 낚시터 배경 B 바닥을 깔았으면 보인다.
-    this.workBackdrop.setShown(viewTurn() === 0 || groundKey === backdropTurnKey(id, viewTurn()));
+    // 시작마을 배경은 마름모 둘레가 고르게 그려져 어느 방향에서나 보인다(3단계).
+    this.workBackdrop.setShown(viewTurn() === 0 || this.workBackdrop.turnFree(id) || groundKey === backdropTurnKey(id, viewTurn()));
     // 바깥 맵은 KST 시간대 색을 덮고, 전쟁터는 늘 어둡고 손전등 빛만 보인다(2026-11-13 사용자 요청).
     // 모험 맵은 시간대 색을 덮지 않는다(2026-11-22 사용자 "모험에서 전체적으로 너무 안보인다", 밤 덮개 "없앰 (추천)"). 지옥 분위기 색(mood)은 그대로 덮는다.
     this.flashlight.setActive(info.dark === true, this.world.map.size);
@@ -1968,6 +2113,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.xmasTree.ensureTexture();
     }
     for (const building of this.world.map.buildings) {
+      // 시작마을(2026-12-06 화면 회전 3단계): 새 건물 그림 네 방향과 방향마다 다시 놓는 이름표·굴뚝·문 표시
+      if (id === DEFAULT_MAP) {
+        this.showVillageBuilding(building, xmasVillage);
+        continue;
+      }
       // 시작마을 건물 여덟 곳의 출입문(걸어서 지나가는 문, 2026-11-28)
       const door = id === DEFAULT_MAP ? VILLAGE_DOORS.find((v) => v.building.sprite === building.sprite && v.building.x === building.x && v.building.y === building.y) : undefined;
       const { left, top, doorPieces } = this.showBuilding(building, door);
@@ -1993,9 +2143,22 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 크리스마스 동안은 모닥불 대신 트리라 불꽃·이름표를 두지 않는다(xmas.ts).
     if (id === DEFAULT_MAP && !XMAS) {
       this.showCampFlame(VILLAGE_FIRE.art, VILLAGE_FIRE.gx, VILLAGE_FIRE.gy, VILLAGE_FIRE.lift);
+      const flame = this.campFlame;
+      if (flame) {
+        // 화면 회전(3단계): 불 땅 점에 다시 놓는다.
+        const place = () => {
+          const g = gridToWorld(VILLAGE_FIRE.gx, VILLAGE_FIRE.gy);
+          flame.at = { x: g.x, y: g.y - VILLAGE_FIRE.lift };
+          flame.image.setPosition(flame.at.x, flame.at.y).setDepth(depthOf(24, 24) + 0.01);
+        };
+        if (viewTurn()) place();
+        this.viewRelayout.push(place);
+        this.turnRigs.set(flame.image, () => ({ kind: 'stand', obj: flame.image, at: gridToWorld(VILLAGE_FIRE.gx, VILLAGE_FIRE.gy) }));
+      }
       for (const sign of VILLAGE_CAMP_SIGNS) {
         const at = gridToWorld(sign.gx, sign.gy);
         this.addSign(sign.text, at.x, at.y - sign.lift);
+        this.anchorGroundTag(`sign-${sign.text}`, sign.gx, sign.gy, sign.lift);
       }
     }
     if (id === 'farm') this.showFences();
@@ -2416,6 +2579,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const key = backdropTurnKey(id, r);
     if (r && r === viewTurn() && hasBackdropFloor(id) && !this.turnMotion.busy && this.ground.texture.key !== key && this.textures.exists(key)) this.applyWorkGround(r);
+    // 시작마을: 들어올 때 없던 이 방향 바닥을 다 읽었으면 바꿔 낀다.
+    if (id === DEFAULT_MAP && r === viewTurn() && !this.turnMotion.busy && this.ground.texture.key !== fieldKey(r)) this.applyField(r);
   }
 
   /**
@@ -2559,7 +2724,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     // 작업장(2026-12-06 Q/E 2부): 바닥 그림은 윗면 마름모와 앞 두 옆면으로 나눠 비튼다. 배경 그림 그림체 바닥(배율이 있음)과 배경 그림은 통째로 비튼다.
     // 길가 등 빛무리는 밤 덮개 위 깊이라 아래에서 빠지므로 여기서 등 자리로 옮긴다.
-    if (TURN_WORKS.has(this.mapId)) {
+    if (TURN_WORKS.has(this.mapId) || this.mapId === DEFAULT_MAP) {
       const ground = this.ground;
       seen.add(ground);
       if (this.groundOffsets.has(ground.texture.key)) movers.push({ kind: 'flat', obj: ground });
@@ -2567,7 +2732,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 낚시터 배경 B(2026-12-06): 배경 그림은 돌리지 않고 맵 가운데 땅 점을 따라 옮기기만 한다(그 점은 어느 방향에서나 같은 월드 자리라 바꾸는 순간 튀지 않음).
       // 배경 B 바닥이 아니면 예전처럼 바닥과 함께 비튼다.
       const n = this.world.map.size;
-      const still = hasBackdropFloor(this.mapId) && [0, 1, 2, 3].some((k) => backdropTurnKey(this.mapId, k) === ground.texture.key);
+      // 시작마을 배경(2026-12-06 3단계)은 어느 방향에서나 같은 그림이라 늘 돌리지 않는다.
+      const still = this.workBackdrop.turnFree(this.mapId) || (hasBackdropFloor(this.mapId) && [0, 1, 2, 3].some((k) => backdropTurnKey(this.mapId, k) === ground.texture.key));
       const mid = gridToWorld(n / 2, n / 2);
       for (const image of this.workBackdrop.images) {
         if (!image.visible) continue;
@@ -2660,7 +2826,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
-    if (!BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
+    // 시작마을은 바닥 그림을 받아 풀어 두기만 하고(prefetchField) 누를 때 올린다(바닥 한 장 GPU 약 4.9MB, 두 장만 둠).
+    if (id === DEFAULT_MAP) this.prefetchField(r);
+    else if (!BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
@@ -2668,7 +2836,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.floorBaker.addTask(this.warmTurnProps(id));
     // 도는 동안 벽처럼 비틀 그림(칸막이 줄 등)마다 메시가 하나씩 든다. 그만큼(+ 바닥·벽 장식 몫 32)을 쉬는 프레임에 미리 만들어 둔다.
     const walls = [...this.turnRigs.values()].reduce((n, rig) => n + (rig()?.kind === 'wall' ? 1 : 0), 0);
-    const floor = this.interiorFloor ?? (TURN_WORKS.has(id) ? this.ground : null);
+    const floor = this.interiorFloor ?? (TURN_WORKS.has(id) || id === DEFAULT_MAP ? this.ground : null);
     if (floor) this.floorBaker.addTask(this.turnMotion.prewarm(walls + 32, floor.texture));
     // 돌릴 때 덮는지 볼 그림(포탈 장마다, NPC, 문)의 알파를 쉬는 프레임에 읽어 둔다(처음 돌릴 때 한 번에 읽으면 20ms 넘게 멈춤, 제가 정한 것).
     const portals = this.portalSprites.map(({ portal }) => portal);
@@ -2739,6 +2907,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           return { image, box: { x: Math.round(c.x) - TILE_W / 2, y: Math.round(c.y) - TILE_H / 2 - SPOT_GUARD_LIFT, w: TILE_W, h: TILE_H + SPOT_GUARD_LIFT } };
         });
     const spotSet = new Set(this.spotImages.values());
+    const kept = new Set<Phaser.GameObjects.Image>();
     for (const image of this.viewCovers) {
       const front = this.frontEdgeProps.get(image)?.() ?? false;
       const keep =
@@ -2746,8 +2915,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         (front ||
           this.keepClear.coversView(image, heads, NPC_HEAD_ROWS) ||
           (!spotSet.has(image) && cells.some((cell) => image.depth >= cell.image.depth && this.keepClear.coversBox(image, cell.box))));
-      this.covers.keep(image, keep);
+      if (keep) kept.add(image);
     }
+    // 띠 하나라도 덮으면 그 건물·소품의 띠를 모두 같이 반투명하게 둔다. 띠마다 따로 두면 시작마을 1방향 트리처럼 세로 줄무늬가 보였다
+    // (2026-12-06 사용자 "고치고 배포해 줘", 방법은 제가 정한 것: 플레이어를 가릴 때 흐리는 덩어리(CoverFader)와 같은 묶음).
+    const viewSet = new Set(this.viewCovers);
+    for (const image of [...kept]) for (const other of this.covers.groupOf(image)) if (viewSet.has(other)) kept.add(other);
+    for (const image of this.viewCovers) this.covers.keep(image, kept.has(image));
     for (const [key, image] of this.blockImages) {
       const [x, y, z] = key.split(',').map(Number);
       const placed = this.world.blockAtLevel(x, y, z);
@@ -2811,6 +2985,38 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return bakeMs;
   }
 
+  /**
+   * 시작마을 바닥을 방향 r 그림으로 바꿔 낀다(2026-12-06 3단계). 그림이 아직 GPU에 없으면 읽어 둔 그림을 이 프레임에 올리고 그 시간을 돌려준다
+   * (보통은 누를 때 FloorBaker가 미리 올림, turnFloorsReady). 읽지도 않았으면 지금 바닥 그대로 두고 다 읽은 뒤 바꾼다(floorBaked).
+   * 돌린 바닥은 지금 방향과 바로 전 방향 두 장만 GPU에 둔다(PM 결정, 7·8층·낚시터와 같음). 굽는 중인 것은 둔다.
+   */
+  private applyField(r: number) {
+    const t0 = performance.now();
+    const key = fieldKey(r);
+    let bakeMs = 0;
+    if (!this.textures.exists(key)) {
+      if (!hasSprite(fieldSprite(r))) {
+        this.floorBaker.want(DEFAULT_MAP, r, this.world.map.size, true);
+        return 0;
+      }
+      this.textures.addImage(key, sprite(fieldSprite(r)));
+      bakeMs = performance.now() - t0;
+    }
+    const before = this.ground.texture.key;
+    this.placeGround(key);
+    for (let k = 0; k < 4; k++) {
+      const other = fieldKey(k);
+      if (other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
+    }
+    this.prefetchField(r);
+    return bakeMs;
+  }
+
+  /** 시작마을: 지금 방향의 양옆(Q·E로 갈 방향) 바닥 그림을 받아 풀어 둔다(GPU에는 올리지 않음, 누를 때 FloorBaker가 올림). */
+  private prefetchField(r: number) {
+    for (const k of [1, 3]) void loadSpriteLater(fieldSprite((r + k) % 4)).catch(() => undefined);
+  }
+
   /** 바닥 그림을 key로 바꾸고 그 그림의 자리·배율(groundOffsets)에 놓는다. 배경 그림 격자 바닥이면 거르기도 맞춘다. */
   private placeGround(key: string) {
     const at = this.groundOffsets.get(key);
@@ -2847,16 +3053,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     if (TURN_WORKS.has(id)) bakeMs = this.applyWorkGround(r);
+    if (id === DEFAULT_MAP) bakeMs = this.applyField(r);
     this.placeVillaDoor();
     this.xmasDecor.relayout();
     // 건물 안 층의 소품·나무·사이 벽·난간·문·간판·포탈·NPC(2026-12-06 1.5단계), 작업장 소품·자원 그림(2부)
     for (const relayout of this.viewRelayout) relayout();
     this.npcs.relayout();
+    // 시작마을 부재 중 친구(앉은 자리 그림을 지금 방향으로 다시 놓음)
+    this.away.relayout();
     // 작업장: 길가 등 빛 자리, 일하는 칸의 흔들림 기준점, 소품 띠의 눈 사본(띠 그림을 바꿔 끼우면 원본으로 돌아감)
     this.glows.relayout();
     this.workFx.relayout();
     this.farm?.relayout();
-    if (XMAS && SNOW_MAPS.has(id) && TURN_WORKS.has(id)) this.capSnow(id !== 'fishing');
+    if (XMAS && SNOW_MAPS.has(id) && (TURN_WORKS.has(id) || id === DEFAULT_MAP)) this.capSnow(id !== 'fishing' && id !== DEFAULT_MAP);
     // 놓인 것: 그림·자리·깊이, 빛 자리
     for (const [key, image] of this.blockImages) {
       const [x, y, z] = key.split(',').map(Number);
@@ -3310,6 +3519,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keptBlocks.clear();
     if (TURN_FLOORS.has(this.mapId)) {
       for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, interiorKey(this.mapId, k));
+    }
+    // 시작마을(3단계)도 바닥 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀).
+    if (this.mapId === DEFAULT_MAP) {
+      for (let k = 0; k < 4; k++) if (k !== viewTurn() && this.ground.texture.key !== fieldKey(k)) removeFloorTexture(this.textures, fieldKey(k));
     }
     // 작업장(2026-12-06 Q/E 2부)도 돌린 바닥 그림은 지금 방향 것만 남긴다. 회전 0 바닥은 예전처럼 둔다.
     if (TURN_WORKS.has(this.mapId)) {
@@ -6020,6 +6233,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (phase === this.dayPhase) return;
     this.dayPhase = phase;
     this.phaseArt.setPhase(phase);
+    // 시작마을 배경 그림도 시간대 것으로 겹쳐 바꾼다(2026-12-06, 2.5초).
+    this.workBackdrop.setPhase(phase);
     this.tintFloor();
     for (const key of this.windows) {
       const [x, y, z] = key.split(',').map(Number);
@@ -8231,7 +8446,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       return snowy;
     }
-    if (!rule) return null;
+    // 시작마을 새 건물 그림(2026-12-06 3단계)은 눈 덮인 최종 그림이 없어 위 가장자리 규칙으로 눈을 얹는다(제가 정한 것).
+    if (!rule && !(this.mapId === DEFAULT_MAP && isVillageArt(key))) return null;
     const source = this.textures.get(key).getSourceImage() as { width?: number; height?: number };
     if (!source.width || !source.height || source.width > 1024 || source.height > 1024) return null;
     return snowCapTexture(this, key);

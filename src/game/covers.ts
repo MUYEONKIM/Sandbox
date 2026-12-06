@@ -50,6 +50,11 @@ export class CoverFader {
     image.setAlpha(faded ? FADED_ALPHA : 1);
   }
 
+  /** 그 그림이 든 덮개의 그림 모두(건물·소품은 세로 띠 여러 장). 덮개에 없으면 그 그림 하나 */
+  groupOf(image: Phaser.GameObjects.Image): readonly Phaser.GameObjects.Image[] {
+    return this.covers.find((cover) => cover.images.includes(image))?.images ?? [image];
+  }
+
   /** 회수한 블록처럼 지운 그림을 뺀다. */
   remove(image: Phaser.GameObjects.Image) {
     this.kept.delete(image);
