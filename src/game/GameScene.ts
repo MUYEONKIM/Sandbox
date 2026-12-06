@@ -1,9 +1,8 @@
 import Phaser from 'phaser';
 import { paintJumpShadow, paintSmoke } from '../art/effects';
 import { DECOR_LIFT, groundPieces, paintGround, TILE_CELL, trimGroundSides, worldRect } from '../art/ground';
-import { BackdropFloorJob, hasBackdropFloor, paintBackdropPlaceholder, paintWorkGround, paintWorkGroundSteps } from '../art/workGround';
+import { BackdropFloorJob, type FloorFrame, type FloorShaders, hasBackdropFloor, paintBackdropPlaceholder, paintBackdropTurn, paintWorkGround, paintWorkGroundSteps } from '../art/workGround';
 import type { BackdropSource } from '../art/backdropFloor';
-import { buildTurnSource, TURN_RING, turnFrame, type TurnFrame, warpTurnFloor } from '../art/backdropTurn';
 import {
   interiorOrigin,
   interiorPieces,
@@ -12,7 +11,7 @@ import {
   paintRailing,
 } from '../art/interior';
 import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, type Art } from '../art/props';
-import { groundPoint, hasSprite, loadSpriteLater, sprite, type SpriteName } from '../art/sprites';
+import { groundPoint, hasSprite, loadSpriteLater, sprite, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
 import type { BoxUi } from '../ui/box';
@@ -52,6 +51,7 @@ import {
   type BlockId,
 } from '../blocks';
 import { fieldTileFrame } from '../fieldTiles';
+import { parkTileFrame } from '../parkTiles';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
@@ -279,7 +279,7 @@ import { bgmForMap, isBossYard, toggleSfx, weaponSfx, zoneBgm, type SfxKey } fro
 import { BGM_FADE } from '../sound/engine';
 import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
 import { AwayCrew } from './awayFriends';
-import { onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_BUILDING_ART, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
+import { onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
 import { XmasTreeView } from './xmasTree';
 import { XmasDecor } from './xmasDecor';
 import { openTreeWindow } from '../ui/treeWindow';
@@ -923,23 +923,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 확인용: 배경 위 바닥을 마지막으로 구운 시간(ms): 시작부터 바꿔 낄 때까지, 무늬 읽기, 칠하기(합), 텍스처 올리기, 걸린 프레임 수 */
   floorStats: { wallMs: number; readMs: number; paintMs: number; uploadMs: number; frames: number; maxStepMs: number } | null = null;
   /**
-   * 낚시터 배경 B(2026-12-06, 사용자 "B로 해", art/backdropTurn.ts): 회전 0 모습(배경 그림 + -bd 바닥)을 배경 그림 격자로 합친 픽셀.
-   * 돌린 방향 바닥은 여기서 떠 굽는다(누를 때 FloorBaker가 나눠 굽기). data가 null이면 합치는 중이다. 맵에 있는 동안만 둔다.
-   * 확인용: 합치기에 든 시간 합·한 번에 가장 긴 것(ms), 걸린 프레임 수, 시작부터 끝까지(ms).
+   * 낚시터 배경 B(2026-12-06 사용자 "B로 해", 2026-12-07 돌린 바닥을 셰이더로 다시 굽게 고침): 회전 0 바닥(-bd)을 구울 때 배경 그림에서 뗀 무늬로
+   * 만든 방향별 셰이더와 바닥 픽셀 격자. 돌린 방향 바닥은 누를 때 이것으로 굽는다(paintBackdropTurn, FloorBaker). 배경 그림은 어느 방향에서나 그대로다.
+   * 맵을 떠나도 둔다(-bd 바닥처럼 다음에 들어올 때 바로 씀, 4K 그림 무늬 약 5MB).
    */
-  turnSource: {
-    id: MapId;
-    frame: TurnFrame;
-    data: Uint8ClampedArray | null;
-    /** 가장자리 띠를 채울 맨 풀밭 조각(회전 0 칸, art/backdropTurn.ts pickPatch) */
-    patch: { u: number; v: number };
-    buildMs: number;
-    maxStepMs: number;
-    frames: number;
-    wallMs: number;
-  } | null = null;
-  /** 배경 B 합치기가 끝날 때까지 열어 두는 배경 그림 원본(다 합치면 닫음, workBackdrop.releaseSource) */
-  private backdropSource: { id: MapId; source: BackdropSource; grid: { left: number; top: number; scale: number } } | null = null;
+  backdropTurn: { id: MapId; shaders: (r: number) => FloorShaders; frame: FloorFrame } | null = null;
   /** 지금 맵의 모닥불 불꽃(시작마을 2×2칸, 캠프파이어 맵 큰 불): 90ms마다 다음 장이고, 장작을 넣으면 1.6초 큰 불꽃 */
   private campFlame: { image: Phaser.GameObjects.Image; base: FlameArt; art: FlameArt; frame: number; at: { x: number; y: number } } | null = null;
   /** 캠프파이어 맵 큰 불 위로 늘 오르는 불티(불꽃과 같은 타이머로 넘김) */
@@ -1008,6 +996,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     (id, r) => (this.backdropTurnOn(id) ? backdropTurnKey(id, r) : id === DEFAULT_MAP ? fieldKey(r) : floorKey(id, r)),
   );
   private turnPending: { r: number; step: 1 | -1 } | null = null;
+  /** 시작마을 방향별 건물 그림: 받거나 미리 만드는 중(busy), 다 됨(ready). 맵을 떠나면 비운다(villageArtsReady) */
+  private readonly villageArts = new Map<number, 'busy' | 'ready'>();
   private viewRelayout: (() => void)[] = [];
   private viewCovers: Phaser.GameObjects.Image[] = [];
   private readonly keptBlocks = new Set<Phaser.GameObjects.Image>();
@@ -1175,6 +1165,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const cam = this.cameras.main;
     cam.setZoom(savedZoom());
     cam.startFollow(this.me.anchor, true);
+    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.fitMapBounds());
     // startFollow가 따라가는 자리를 0으로 되돌리므로, 캠프파이어 맵에서 접속했으면 다시 올린다.
     if (this.mapId === 'campfire') this.liftCampCamera();
     // 카메라가 이번 프레임의 화면 범위를 정한 직후, 그리기 전에 화면 밖 블록 덩어리를 숨기거나 보인다.
@@ -1347,106 +1338,41 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 풀밭은 투명해 아래의 배경 그림이 비치고, 흙길·연못은 그 그림에서 떼어 낸 무늬다(workGround.ts BackdropFloorJob).
    * 굽기는 update에서 프레임마다 조금씩 한다(stepFloorJob). 구운 바닥은 남겨 두고(다음에 들어올 때 바로 씀), 그림을 읽기 전 바닥은 지운다.
    */
-  private backdropFloor(id: MapId, source: BackdropSource, grid: { left: number; top: number; scale: number }) {
+  private backdropFloor(id: MapId, source: BackdropSource, grid: { left: number; top: number; scale: number; pad: { x: number; y: number } }) {
     if (this.mapId !== id || !hasBackdropFloor(id)) return false;
-    // 배경 B(돌린 방향에서도 배경 그림이 보임)를 합칠 때까지 원본을 열어 둔다(startBackdropTurn이 다 합친 뒤 닫음).
-    this.backdropSource = { id, source, grid };
-    if (this.textures.exists(`ground-${id}-bd`)) {
+    if (this.textures.exists(`ground-${id}-bd`) && this.backdropTurn?.id === id) {
+      // 지난번에 구운 바닥과 무늬가 있다: 그림 원본은 더 읽지 않는다.
       // 돌린 화면(작업장 Q/E)에서는 지금 바닥 그대로 두고 회전 0으로 돌아올 때 바꿔 낀다(applyWorkGround).
       if (viewTurn() === 0) {
         this.swapGround(`ground-${id}-bd`);
         this.applyBackdropFilter();
       }
-      this.startBackdropTurn(id);
-      return true;
+      this.backdropTurnReady(id);
+      return false;
     }
-    // 굽는 동안 배경 그림 원본을 읽는다. 다 구우면 stepFloorJob이 배경 B 합치기를 시작한다.
+    // 무늬를 다 뗄 때까지 배경 그림 원본을 읽는다(stepFloorJob이 다 읽으면 닫음).
     if (this.floorJob?.id === id) return true;
     this.floorJob = { id, job: new BackdropFloorJob(this.world.map, id as WorkId, source, grid), started: performance.now() };
     return true;
   }
 
-  /** 낚시터 배경 B를 쓸 수 있는지: 회전 0 모습을 다 합쳤다(그 전에는 돌린 방향은 칠한 바닥이고 배경 그림을 숨김). */
+  /** 낚시터 배경 B를 쓸 수 있는지: 회전 0 바닥을 구우며 무늬를 다 뗐다(그 전에는 돌린 방향은 칠한 바닥이고 배경 그림을 숨김). */
   private backdropTurnOn(id: MapId) {
-    return this.mapId === id && this.turnSource?.id === id && this.turnSource.data !== null;
+    return this.mapId === id && this.backdropTurn?.id === id;
   }
 
-  /** 배경 B: 방향 r 바닥을 굽는 일(FloorBaker). 회전 0은 도는 동안 쓰는 불투명 사본이라 가장자리를 바꾸지 않는다. */
+  /** 배경 B: 방향 r 바닥을 굽는 일(FloorBaker). 다 구우면 잘라 낸 자리를 groundOffsets에 적는다. */
   private backdropTurnJob(r: number) {
-    const turn = this.turnSource!;
-    return warpTurnFloor(turn.data!, turn.frame, this.world.map.size, r, turn.patch, r ? TURN_RING : 0);
+    const turn = this.backdropTurn!;
+    const key = backdropTurnKey(turn.id, r);
+    return paintBackdropTurn(this.world.map, turn.shaders, turn.frame, r, (x, y, scale) => this.groundOffsets.set(key, { x, y, scale }));
   }
 
   /**
-   * 배경 B: 배경 그림과 -bd 바닥이 다 있으면 회전 0 모습을 합친다(쉬는 프레임에 띠마다 나눠, FloorBaker 작은 일).
-   * 다 합치면 배경 그림 원본을 닫고 backdropTurnReady를 부른다. 원본을 읽지 못하면(문맥을 되찾아 닫힘 등) 돌린 방향은 칠한 바닥 그대로다.
-   */
-  private startBackdropTurn(id: MapId) {
-    const held = this.backdropSource;
-    const key = `ground-${id}-bd`;
-    const at = this.groundOffsets.get(key);
-    if (!held || held.id !== id || this.mapId !== id || !at || !this.textures.exists(key)) return;
-    if (this.turnSource?.id === id) {
-      // 이미 합쳤으면(그림을 다시 읽은 경우) 원본은 더 쓰지 않는다. 합치는 중이면 그 일이 끝나며 정한다.
-      if (this.turnSource.data) this.releaseBackdropSource();
-      return;
-    }
-    const n = this.world.map.size;
-    const frame = turnFrame(held.grid, n);
-    const image = this.textures.get(key).getSourceImage() as ImageBitmap | HTMLCanvasElement;
-    const turn: NonNullable<GameScene['turnSource']> = { id, frame, data: null, patch: { u: 0, v: 0 }, buildMs: 0, maxStepMs: 0, frames: 0, wallMs: 0 };
-    this.turnSource = turn;
-    const steps = buildTurnSource(held.source, { image, x: at.x, y: at.y }, frame, n);
-    const started = performance.now();
-    this.floorBaker.addTask(
-      function* (this: GameScene) {
-        try {
-          for (;;) {
-            const t0 = performance.now();
-            const next = steps.next();
-            const spent = performance.now() - t0;
-            turn.buildMs += spent;
-            turn.maxStepMs = Math.max(turn.maxStepMs, spent);
-            turn.frames++;
-            if (next.done) {
-              turn.data = next.value.data;
-              turn.patch = next.value.patch;
-              break;
-            }
-            yield;
-          }
-        } catch {
-          // 원본이 닫혔으면 배경 B 없이 그대로 둔다.
-        }
-        turn.wallMs = performance.now() - started;
-        if (this.turnSource !== turn) return;
-        if (!turn.data) {
-          // 합치지 못했다: 그 사이 그림을 다시 읽었으면 새 원본으로 다시 하고, 아니면 원본을 닫는다.
-          this.turnSource = null;
-          if (this.backdropSource && this.backdropSource.source !== held.source) this.startBackdropTurn(id);
-          else this.releaseBackdropSource();
-          return;
-        }
-        this.releaseBackdropSource();
-        this.backdropTurnReady(id);
-      }.call(this),
-    );
-  }
-
-  /** 배경 B 합치기에 쓰던 배경 그림 원본을 닫는다(띠 텍스처는 이미 GPU에 있음). */
-  private releaseBackdropSource() {
-    this.backdropSource = null;
-    this.workBackdrop.releaseSource();
-  }
-
-  /**
-   * 배경 B를 다 합쳤을 때: 돌린 바닥은 모두 같은 격자 자리에 놓는다. 회전 0이면 도는 동안 쓸 불투명 사본을 미리 굽고,
-   * 돌린 채면 지금 방향 바닥을 먼저 굽고 다 되면 바꿔 낀다(floorBaked). 기다리는 회전이 있으면 그 방향부터 굽는다.
+   * 배경 B를 쓸 수 있게 됐을 때: 돌린 채면 지금 방향 바닥을 먼저 굽고 다 되면 바꿔 낀다(floorBaked). 기다리는 회전이 있으면 그 방향부터 굽는다.
    */
   private backdropTurnReady(id: MapId) {
     if (this.mapId !== id || this.traveling) return;
-    const { frame } = this.turnSource!;
-    for (let k = 0; k < 4; k++) this.groundOffsets.set(backdropTurnKey(id, k), { x: frame.left, y: frame.top, scale: frame.scale });
     const pending = this.turnPending;
     if (pending) {
       this.floorBaked(id, pending.r);
@@ -1474,8 +1400,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const { job } = work;
     if (!job.canvas) {
-      // 배경 그림 원본은 다 읽어도 열어 둔다: 다 구운 뒤 배경 B 합치기가 읽고 닫는다(startBackdropTurn).
       job.step(FLOOR_JOB_BUDGET_MS);
+      // 무늬를 다 뗐으면 배경 그림 원본은 더 읽지 않는다(띠 텍스처는 이미 GPU에 있음, 4K면 약 33MB를 아낌).
+      if (job.sourceDone) this.workBackdrop.releaseSource();
       return;
     }
     // 다 구운 바닥은 ImageBitmap(위아래를 뒤집어, adventureBackdrop.ts decodeBackdrop과 같은 규칙)으로 바꿔 다음 프레임에 올린다:
@@ -1513,7 +1440,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       maxStepMs: job.maxStepMs,
     };
     this.floorJob = null;
-    this.startBackdropTurn(work.id);
+    if (job.shaders) {
+      this.backdropTurn = { id: work.id, shaders: job.shaders, frame: job.frame };
+      this.backdropTurnReady(work.id);
+    }
   }
 
   /** 지금 바닥 그림을 key로 바꾸고 예전 것은 지운다(배경 위 바닥으로 바꿀 때). */
@@ -1658,6 +1588,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return placed;
   }
 
+  /** 한 칸 소품 그림을 지금 보기 방향의 앞·뒷모습과 좌우로 바꾼다(땅 점은 그 그림의 땅 점, 뒤집으면 거울 자리). 눈 사본은 applyTurn의 capSnow가 다시 입힌다. */
+  private faceTree(image: Phaser.GameObjects.Image, name: SpriteName) {
+    const art = propArt(name, 1, 1);
+    this.spriteTexture(art.name);
+    const { width, height } = sprite(art.name);
+    const foot = groundPoint(art.name);
+    if (image.texture.key !== art.name) image.setTexture(art.name);
+    image.setOrigin((art.flip ? width - foot.x : foot.x) / width, foot.y / height).setFlipX(art.flip);
+  }
+
   /** 덤불이나 바위처럼 칸 위에 서 있는 타일을 놓는다. */
   private addTileProp(tile: number, x: number, y: number) {
     const corner = gridToWorld(x, y);
@@ -1692,12 +1632,27 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 시작마을 건물·소품 하나(2026-12-06 화면 회전 3단계): 네 방향 그림 띠(showTurnProp)와 방향마다 다시 놓는 이름표·굴뚝 연기·문 표시·트리 빛.
    * - 이름표: 새 건물 그림은 VILLAGE_ART 자리(지붕 위 가운데, 성은 문 높이쯤), 소품(우체통·트리)은 PLAIN_SIGNS 자리. 어느 방향에서나 보인다.
-   * - 문: 그림에 그려진 문이라 여닫는 그림 없이 문 표시(알파 0)만 둔다. 문 칸 변이 뒤쪽이 되는 방향에서는 문 표시를 숨기고, 건물은 가림 반투명(covers)이다.
+   * - 문: 문 표시(알파 0, 누르는 자리)와 여닫힘 그림 조각(doors/village-doors, 2026-12-07 시작마을 후속). 문 칸 변이 화면 앞쪽인 두 방향에서만 보이고,
+   *   기본 그림 방향은 그대로, 다른 한 방향(기본 그림의 좌우 거울 그림)은 같은 장을 뒤집어 거울 자리에 얹는다. 조각은 그 방향 건물 띠에 맞춰 잘라
+   *   띠 깊이 + 0.001에 두고 띠와 같은 덮개에 넣는다. 조각 물체는 처음에 세 개 만들어 두고 다시 쓴다(도는 동안 따라 움직이게 turnRigs에 둠).
    */
   private showVillageBuilding(building: Building, xmasVillage: boolean) {
     const { sprite: name, x, y, w, d } = building;
-    const { art } = this.showBuilding(building);
     const center = () => gridToWorld(x + w / 2, y + d / 2);
+    const door = VILLAGE_DOORS.find((v) => v.building.sprite === name && v.building.x === x && v.building.y === y);
+    const sheet = door ? this.spriteTexture('doors/village-doors') : null;
+    // 문 그림 조각(문 폭 31px 이하라 16px 띠 세 개를 넘지 않는다)
+    const pieces: Phaser.GameObjects.Image[] = [];
+    if (sheet) {
+      for (let i = 0; i < 3; i++) {
+        const piece = this.add.image(0, 0, sheet).setOrigin(0, 0).setVisible(false);
+        pieces.push(piece);
+        this.mapImages.push(piece);
+        this.viewCovers.push(piece);
+        this.turnRigs.set(piece, () => ({ kind: 'stand', obj: piece, at: center() }));
+      }
+    }
+    const { art, strips } = this.showTurnProp(building, pieces);
     const plain = PLAIN_SIGNS[name];
     const label = name === CASTLE.sprite ? CASTLE.name : name === SHOP.sprite ? SHOP.name : name === EXCHANGE.sprite ? EXCHANGE.name : plain?.name;
     let sign: Sign | undefined;
@@ -1711,6 +1666,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const smoke = VILLAGE_ART[name]?.chimney ? this.showChimneySmoke(0, 0, { x: 0, y: 0 }) : null;
     if (smoke) this.turnRigs.set(smoke, () => ({ kind: 'stand', obj: smoke, at: center() }));
     let glow: Phaser.GameObjects.Image | null = null;
+    let lights: Phaser.GameObjects.Image | null = null;
     if (xmasVillage && name === XMAS_TREE.sprite) {
       const now = art();
       this.addXmasGlow(name, now.left, now.top);
@@ -1718,10 +1674,22 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const tree = glow;
       if (tree) this.turnRigs.set(tree, () => ({ kind: 'stand', obj: tree, at: center() }));
     }
-    const door = VILLAGE_DOORS.find((v) => v.building.sprite === name && v.building.x === x && v.building.y === y);
     const portals = door ? this.world.portals.filter((p) => p.door && p.to === door.to) : [];
     let mark: Phaser.GameObjects.Image | null = null;
     const face = { frame: 'l' };
+    /** 지금 방향의 문 조각: 문 그림 안 열(cut)과 폭, 뒤집기. 문이 안 보이는 방향이면 빈 배열 */
+    let cuts: { cut: number; width: number }[] = [];
+    let walk: WalkDoor | null = null;
+    const paintDoor = () => {
+      if (!door || !sheet) return;
+      const texture = this.textures.get(sheet);
+      const f = walk?.shown ?? 0;
+      cuts.forEach(({ cut, width }, i) => {
+        const key = `${door.to}:${f}:${cut}:${width}`;
+        if (!texture.has(key)) texture.add(key, 0, f * door.frame.w + cut, door.row, width, door.frame.h);
+        if (pieces[i].frame.name !== key) pieces[i].setFrame(key);
+      });
+    };
     if (portals.length) {
       if (!this.textures.exists(DOOR_MARK.key)) {
         const texture = this.textures.addCanvas(DOOR_MARK.key, paintDoorMark())!;
@@ -1730,7 +1698,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       mark = this.add.image(0, 0, DOOR_MARK.key, 'l').setOrigin(0, 0).setAlpha(0);
       this.mapImages.push(mark);
-      this.walkDoors.push(new WalkDoor([mark], portals, () => face.frame, DOOR_MARK));
+      walk = new WalkDoor([mark], portals, () => face.frame, DOOR_MARK);
+      walk.decor = paintDoor;
+      this.walkDoors.push(walk);
     }
     const place = () => {
       const now = art();
@@ -1749,6 +1719,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         glow.setPosition(now.left, now.top);
         this.xmasTreeAt = { x: now.left, y: now.top };
       }
+      // 크리스마스 건물 처마 전구 밤 빛(2026-12-07): 지금 방향 그림의 빛 그림을 그 그림 자리에 둔다(거울 방향은 뒤집음). 처음 만든 뒤에는 그림만 바꾼다.
+      const cap = xmasVillage ? villageCap(now.name) : null;
+      if (cap && hasSprite(cap.glow)) {
+        if (!lights) {
+          const made = this.addXmasGlow(cap.glow, 0, 0);
+          this.turnRigs.set(made, () => ({ kind: 'stand', obj: made, at: center() }));
+          lights = made;
+        }
+        if (lights.texture.key !== cap.glow) lights.setTexture(this.spriteTexture(cap.glow));
+        lights.setPosition(now.left, now.top).setFlipX(cap.flip !== now.flip).setVisible(true);
+      } else lights?.setVisible(false);
       if (mark) {
         // 문 칸과 문 앞 칸 사이 변(바깥쪽 법선 n). 그 변이 화면 앞쪽이면 보인다.
         const p = portals[0];
@@ -1760,11 +1741,36 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const v = viewDir(n.dx, n.dy);
         const [l, r] = a.x < b.x ? [a, b] : [b, a];
         face.frame = r.y > l.y ? 'l' : 'r';
+        const seen = v.dx > 0 || v.dy > 0;
         mark
           .setFrame(face.frame)
           .setPosition(l.x, Math.min(a.y, b.y) - DOOR_MARK.lift)
-          .setVisible(v.dx > 0 || v.dy > 0)
+          .setVisible(seen)
           .setDepth(depthOf(p.landing.x, p.landing.y) - 1);
+        cuts = [];
+        if (door && seen) {
+          // 기본 그림이 아니면(또는 기본 그림을 뒤집어 쓰면) 거울 그림이라 문 장도 뒤집어 거울 자리에 둔다.
+          const mirrored = (now.name !== name) !== now.flip;
+          const fw = door.frame.w;
+          const dx0 = now.left + (mirrored ? sprite(now.name).width - door.art.x - fw : door.art.x);
+          for (const strip of strips) {
+            const from = Math.max(strip.x, dx0);
+            const to = Math.min(strip.x + strip.width, dx0 + fw);
+            if (to <= from || cuts.length === pieces.length) continue;
+            const width = to - from;
+            const offset = from - dx0;
+            pieces[cuts.length]
+              .setPosition(from, now.top + door.art.y)
+              .setDepth(strip.depth + 0.001)
+              .setFlipX(mirrored)
+              .setVisible(true);
+            cuts.push({ cut: mirrored ? fw - offset - width : offset, width });
+          }
+        }
+        pieces.forEach((piece, i) => {
+          if (i >= cuts.length) piece.setVisible(false);
+        });
+        paintDoor();
       }
     };
     place();
@@ -1832,10 +1838,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     const strips: Phaser.GameObjects.Image[] = [];
     const doorPieces: Phaser.GameObjects.Image[] = [];
-    // 크리스마스 시작마을: 지붕 눈·처마 전구·문 화환 겹침(그림 있는 곳만 자른 것, 건물 그림 왼쪽 위 + ox·oy)을
-    // 건물과 같은 세로 띠로 잘라 띠마다 그 띠 깊이 바로 위에 그린다(디자인 세션 14 최종 4번, xmasArt.ts).
-    const over = XMAS && this.mapId === DEFAULT_MAP ? XMAS_BUILDING_ART[name]?.overlay : undefined;
-    const overTexture = over ? this.textures.get(this.spriteTexture(over.file as SpriteName)) : null;
     for (let edge = (baseLeft % stripW) - stripW; edge < image.width; edge += stripW) {
       const sx = Math.max(edge, 0);
       const width = Math.min(edge + stripW, image.width) - sx;
@@ -1845,14 +1847,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const column = Math.round((edge - baseLeft) / stripW) - d;
       const depth = depthOf(x + frontmost(column), y);
       strips.push(this.add.image(left + sx, top, name, stripName).setOrigin(0, 0).setDepth(depth));
-      if (over && overTexture) {
-        const from = Math.max(sx, over.ox);
-        const to = Math.min(sx + width, over.ox + over.w);
-        if (to > from) {
-          if (!overTexture.has(stripName)) overTexture.add(stripName, 0, from - over.ox, 0, to - from, over.h);
-          strips.push(this.add.image(left + from, top + over.oy, over.file, stripName).setOrigin(0, 0).setDepth(depth + 0.001));
-        }
-      }
       if (door) {
         const piece = this.addDoorPiece(door, left, top, sx, width, depth + 0.001);
         if (piece) doorPieces.push(piece);
@@ -1866,10 +1860,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 돌릴 수 있는 건물 안 층의 소품(2026-12-06 Q/E 1.5단계): showBuilding과 같은 세로 띠를 보기 좌표로 자르고(interiorTurn.ts propStrips),
    * 화면을 돌리면 같은 그림 물체에 그림·프레임·자리·깊이·좌우만 바꿔 끼운다(띠 수가 달라지면 더하거나 지움). 회전 0이면 showBuilding과 같은 그림이다.
+   * extras(시작마을 건물 문 조각, 2026-12-07)는 띠와 같은 덮개에 넣어 함께 흐려지고 함께 반투명하게 남는다. 자리는 부른 쪽이 정한다.
    */
-  private showTurnProp(spot: Building) {
+  private showTurnProp(spot: Building, extras: readonly Phaser.GameObjects.Image[] = []) {
     this.turnProps.push(spot);
     const strips: Phaser.GameObjects.Image[] = [];
+    /** 덮개 한 묶음(띠 + extras). 띠 수가 바뀌면 다시 채운다(CoverFader는 이 배열을 그대로 들고 있다). */
+    const group: Phaser.GameObjects.Image[] = [];
     // 작업장 맵 가장자리 줄에 선 소품(채석장 바위 벽): 그 변의 바깥 방향. 돌려서 앞 변이 되면 반투명하게 둔다(2026-12-06 Q/E 2부).
     const size = this.world.map.size;
     const out = !TURN_WORKS.has(this.mapId)
@@ -1889,14 +1886,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           return v.dx > 0 || v.dy > 0;
         }
       : null;
-    let art = { name: spot.sprite, left: 0, top: 0 };
+    let art = { name: spot.sprite, left: 0, top: 0, flip: false };
     const lay = () => {
       const specs = propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
-      // 지금 방향 그림과 그 왼쪽 위 월드 자리(시작마을 이름표·굴뚝 자리, showVillageBuilding)
+      // 지금 방향 그림과 그 왼쪽 위 월드 자리(시작마을 이름표·굴뚝·문 자리, showVillageBuilding)
       const first = specs[0];
       if (first) {
         const visible = first.flip ? sprite(first.name).width - first.sx - first.width : first.sx;
-        art = { name: first.name, left: first.x - visible, top: first.y };
+        art = { name: first.name, left: first.x - visible, top: first.y, flip: first.flip };
       }
       specs.forEach((spec, i) => {
         this.spriteTexture(spec.name);
@@ -1915,7 +1912,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         } else if (image.texture.key !== spec.name || image.frame.name !== spec.frame) image.setTexture(spec.name, spec.frame);
         image.setPosition(spec.x, spec.y).setDepth(spec.depth).setFlipX(spec.flip);
       });
-      for (const extra of strips.splice(specs.length)) {
+      const removed = strips.splice(specs.length);
+      group.splice(0, group.length, ...strips, ...extras);
+      for (const extra of removed) {
         this.turnRigs.delete(extra);
         this.frontEdgeProps.delete(extra);
         this.covers.remove(extra);
@@ -1925,9 +1924,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     };
     lay();
-    this.covers.add(strips);
+    this.covers.add(group);
     this.viewRelayout.push(lay);
-    return { left: art.left, top: art.top, doorPieces: [] as Phaser.GameObjects.Image[], art: () => art };
+    return { left: art.left, top: art.top, doorPieces: [] as Phaser.GameObjects.Image[], art: () => art, strips: strips as readonly Phaser.GameObjects.Image[] };
   }
 
   /**
@@ -2042,12 +2041,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 발코니만 따라가는 자리가 다르다(updateBalconyCamera). 그 밖의 맵은 캐릭터를 화면 가운데에 둔다.
     this.cameras.main.setFollowOffset(0, 0);
     this.balconyCam = false;
-    this.cameras.main.setBounds(
-      rect.left - CAMERA_PAD_X,
-      -CAMERA_PAD_Y,
-      rect.width + CAMERA_PAD_X * 2,
-      rect.height + CAMERA_PAD_Y * 2,
-    );
+    this.setMapBounds(rect.left - CAMERA_PAD_X, -CAMERA_PAD_Y, rect.width + CAMERA_PAD_X * 2, rect.height + CAMERA_PAD_Y * 2);
     // 모험 맵은 걷는 땅 윤곽을 한 번 굽고, 지역 맵(입구 맵 말고)이면 지역 전체지도 버튼을 보인다(2026-11-25).
     const adventureMap = isAdventure(id);
     const outline = adventureMap ? { cells: this.world.map.terrain, size: this.world.map.size, ground: Terrain.Ground } : undefined;
@@ -2121,7 +2115,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 시작마을 건물 여덟 곳의 출입문(걸어서 지나가는 문, 2026-11-28)
       const door = id === DEFAULT_MAP ? VILLAGE_DOORS.find((v) => v.building.sprite === building.sprite && v.building.x === building.x && v.building.y === building.y) : undefined;
       const { left, top, doorPieces } = this.showBuilding(building, door);
-      if (xmasVillage) this.addXmasGlow(building.sprite, left, top);
       if (door && doorPieces.length) {
         const portals = this.world.portals.filter((p) => p.door && p.to === door.to);
         this.walkDoors.push(new WalkDoor(doorPieces, portals, (f, i) => `${door.to}:${f}:${doorPieces[i].getData('cut')}`, door.frame));
@@ -2193,7 +2186,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const tree = this.addSprite(sprite, x, y);
       if (info.dark) tree.setTint(BURNT_TINT);
       if (sprite === 'board') boards.push(tree);
-      if (turnFloor) this.anchorToCell(tree, x, y);
+      // 뒷모습이 있는 소품(2026-12-07 시작마을 후속: 게시판·명예의 전당 간판, 빌라 앞 벤치)은 방향마다 그림과 좌우를 다시 고른다(propArt).
+      if (turnFloor) this.anchorToCell(tree, x, y, hasSprite(`${sprite}-back`) ? () => this.faceTree(tree, sprite) : undefined);
     }
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
@@ -2588,7 +2582,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 낚시터 배경 B는 도는 동안 배경 그림은 그대로 두고 바닥만 돌리므로, 지금 방향도 배경이 비치지 않는 바닥이 있어야 한다(회전 0이면 불투명 사본).
    */
   private turnFloorsReady(id: MapId, from: number, to: number) {
-    const ready = this.turnFloorReady(id, to, true);
+    // 시작마을: 그 방향 건물 그림도 받아 둔 뒤 돈다(villageArtsReady). 바닥과 같이 받기 시작한다.
+    const arts = id !== DEFAULT_MAP || this.villageArtsReady(to);
+    const ready = this.turnFloorReady(id, to, true) && arts;
     if (!this.backdropTurnOn(id)) return ready;
     return this.turnFloorReady(id, from, true) && ready;
   }
@@ -2656,7 +2652,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const goal = { x: cam.clampX(this.me.anchor.x - hw) + hw, y: cam.clampY(this.me.anchor.y - hh) + hh };
     const far = Math.hypot(goal.x - this.turnFocus.x, goal.y - this.turnFocus.y);
     if (!hold.moved) hold.moved = this.me.moving || this.me.anchor.x !== hold.x || this.me.anchor.y !== hold.y;
-    if (far > 0.5 && !hold.moved) return;
+    // 붙잡은 자리가 맵 범위 밖으로 나가 있으면 기다리지 않고 바로 옮긴다: 그대로 두면 배경 그림 끝 밖이 보인다(2026-12-07 사용자 "배경이 노트북이나 보면 잘리거나").
+    const inside = Math.abs(cam.clampX(this.turnFocus.x - hw) + hw - this.turnFocus.x) < 0.5 && Math.abs(cam.clampY(this.turnFocus.y - hh) + hh - this.turnFocus.y) < 0.5;
+    if (far > 0.5 && !hold.moved && inside) return;
     if (far > 0.5) {
       const k = 1 - Math.exp(-delta / TURN_CAMERA_EASE_MS);
       this.turnFocus.x += (goal.x - this.turnFocus.x) * k;
@@ -2735,7 +2733,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 시작마을 배경(2026-12-06 3단계)은 어느 방향에서나 같은 그림이라 늘 돌리지 않는다.
       const still = this.workBackdrop.turnFree(this.mapId) || (hasBackdropFloor(this.mapId) && [0, 1, 2, 3].some((k) => backdropTurnKey(this.mapId, k) === ground.texture.key));
       const mid = gridToWorld(n / 2, n / 2);
-      for (const image of this.workBackdrop.images) {
+      for (const image of this.workBackdrop.allImages) {
         if (!image.visible) continue;
         if (still) stand(image as TurnThing, mid);
         else movers.push({ kind: 'flat', obj: image });
@@ -2811,6 +2809,49 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
+   * 시작마을 방향 r의 건물 그림 열 장과 크리스마스 겹침·밤 빛(접속 때는 회전 0과 기억한 방향만 받음, sprites.ts villageViewFiles)이 다 있으면 true.
+   * 없으면 받기 시작하고 false다. 다 받으면 그 방향 띠 프레임·눈 사본·알파를 쉬는 프레임에 미리 만든 뒤 기다리던 회전을 잇고(floorBaked),
+   * 처음 받은 방향이면 남은 방향도 이어서 받아 둔다(2026-12-07 시작마을 후속, 제가 정한 것). 받지 못하면 있는 그림을 뒤집어 쓰며 돈다(propArt).
+   * 미리 만들기가 끝날 때까지 false다(바닥 그림이 늦게 와도 반쯤 만든 채 돌지 않게).
+   */
+  private villageArtsReady(r: number) {
+    const state = this.villageArts.get(r);
+    if (state) return state === 'ready';
+    const missing = villageViewFiles(r).filter((name) => !hasSprite(name));
+    if (!missing.length) return true;
+    this.villageArts.set(r, 'busy');
+    void Promise.all(missing.map((name) => loadSpriteLater(name)))
+      .then(
+        () => true,
+        () => false,
+      )
+      .then((loaded) => {
+        if (this.villageArts.get(r) !== 'busy') return;
+        if (this.mapId !== DEFAULT_MAP || this.traveling) {
+          this.villageArts.delete(r);
+          return;
+        }
+        this.floorBaker.addTask(this.warmVillageView(r));
+        if (loaded) for (let k = 1; k < 4; k++) this.villageArtsReady(k);
+      });
+    return false;
+  }
+
+  /** 받은 방향 r의 띠 프레임·눈 사본·알파와 처마 전구 밤 빛 텍스처를 쉬는 프레임에 만들고, 기다리던 회전을 잇는다. */
+  private *warmVillageView(r: number): Generator<void, void, void> {
+    yield* this.warmTurnProps(DEFAULT_MAP, r);
+    for (const name of villageViewFiles(r)) {
+      if (this.mapId !== DEFAULT_MAP) return;
+      if (!name.endsWith('-glow') || !hasSprite(name)) continue;
+      this.spriteTexture(name);
+      yield;
+    }
+    if (this.mapId !== DEFAULT_MAP) return;
+    this.villageArts.set(r, 'ready');
+    this.floorBaked(DEFAULT_MAP, r);
+  }
+
+  /**
    * 그 방향 바닥(층) 그림이 있으면 true. 없으면 굽기 줄에 넣고(urgent면 맨 앞) false(FloorBaker.want).
    * 배경 그림 위 바닥(낚시터)의 회전 0은 다시 구운 바닥(-bd)이 있으면 그것을 쓴다.
    */
@@ -2863,15 +2904,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 처음 도는 애니메이션 반쯤에 keepViewClear가 새 띠의 알파 값을 한꺼번에 읽느라 7층에서 13ms 멈추던 것을 없앤다(2026-12-06, 제가 정한 것).
    * 그 방향의 띠를 셈하는 동안만 보기 회전을 잠깐 바꾸고 바로 되돌린다(같은 프레임 안이라 그리기에 영향 없음).
    */
-  private *warmTurnProps(id: MapId): Generator<void, void, void> {
+  /** only가 있으면 그 방향 하나만 만든다(시작마을에서 나중에 받은 방향 그림, villageArtsReady). */
+  private *warmTurnProps(id: MapId, only?: number): Generator<void, void, void> {
     const size = this.world.map.size;
     const snow = XMAS && SNOW_MAPS.has(id) ? { rule: id !== DEFAULT_MAP && id !== 'fishing' } : null;
-    for (let k = 1; k < 4; k++) {
+    // 만들 방향은 시작할 때 정해 둔다(만드는 사이에 화면이 돌아도 남은 소품을 건너뛰지 않게).
+    const start = viewTurn();
+    const targets = only !== undefined ? [only] : [1, 2, 3].map((k) => (start + k) % 4);
+    for (const target of targets) {
       for (const spot of this.turnProps) {
         if (this.mapId !== id) return;
         const now = viewTurn();
         let specs: ReturnType<typeof propStrips>;
-        setView((now + k) % 4, size);
+        setView(target, size);
         try {
           specs = propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
         } finally {
@@ -2910,8 +2955,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const kept = new Set<Phaser.GameObjects.Image>();
     for (const image of this.viewCovers) {
       const front = this.frontEdgeProps.get(image)?.() ?? false;
+      // 숨긴 그림(문이 안 보이는 방향의 시작마을 문 조각)은 덮개 묶음으로만 따라간다.
       const keep =
         r !== 0 &&
+        image.visible &&
         (front ||
           this.keepClear.coversView(image, heads, NPC_HEAD_ROWS) ||
           (!spotSet.has(image) && cells.some((cell) => image.depth >= cell.image.depth && this.keepClear.coversBox(image, cell.box))));
@@ -2951,14 +2998,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const id = this.mapId;
     const t0 = performance.now();
     const backdrop = `ground-${id}-bd`;
-    // 낚시터 배경 B(2026-12-06): 돌린 방향은 배경 그림이 비치는 바닥(다 구웠으면). 회전 0은 도는 동안만 불투명 사본이고 다 돌면 -bd다.
+    // 낚시터 배경 B(2026-12-06): 배경 그림이 비치는 바닥(다 구웠으면, 회전 0은 -bd). 없으면 배경 없이 칠한 바닥이다.
     const turned = hasBackdropFloor(id) ? backdropTurnKey(id, r) : null;
-    const key =
-      turned && this.textures.exists(turned) && (r !== 0 || this.turnMotion.busy)
-        ? turned
-        : r === 0 && hasBackdropFloor(id) && this.textures.exists(backdrop)
-          ? backdrop
-          : workGroundKey(id, r);
+    const key = turned && this.textures.exists(turned) ? turned : workGroundKey(id, r);
     let bakeMs = 0;
     if (!this.textures.exists(key)) {
       this.textures.addCanvas(key, drain(this.workGroundJob(id, r)));
@@ -2975,8 +3017,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (key === turned && r) removeFloorTexture(this.textures, workGroundKey(id, r));
       // 도는 중(반쯤 바꿀 때)이면 돌린 바닥은 새 방향과 바로 전 방향 두 장만 둔다(PM 결정, 7·8층과 같음). 굽는 중인 것은 둔다.
       if (this.turnMotion.busy) {
-        for (let k = 0; k < 4; k++) {
-          for (const other of [backdropTurnKey(id, k), k ? workGroundKey(id, k) : null]) {
+        // 회전 0 바닥(-bd)은 늘 둔다.
+        for (let k = 1; k < 4; k++) {
+          for (const other of [backdropTurnKey(id, k), workGroundKey(id, k)]) {
             if (other && other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
           }
         }
@@ -3123,7 +3166,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.walkDoors.push(new WalkDoor([door], this.world.portals.filter((p) => p.door)));
     // 카메라: 오른쪽 끝만 건물 오른쪽 끝에 묶는다(왼쪽과 세로는 묶지 않음). 따라가는 자리는 updateBalconyCamera가 화면 크기에 맞춘다.
     const far = 100_000;
-    this.cameras.main.setBounds(corner.x + BALCONY_VIEW.right - far, -far, far, far * 2);
+    this.setMapBounds(corner.x + BALCONY_VIEW.right - far, -far, far, far * 2);
     this.balconyView = '';
     this.balconyCam = true;
     for (const [x, y, kind] of BALCONY_RAILS) {
@@ -3506,6 +3549,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keepClear.clear();
     // 건물 안 층 회전(2026-12-06 1.5단계): 굽던 것을 버리고, 이 층의 돌린 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀). 회전 0 그림은 예전처럼 둔다.
     this.floorBaker.drop();
+    this.villageArts.clear();
     this.turnPending = null;
     this.turnWanted = 0;
     this.turnMotion.abort();
@@ -3527,17 +3571,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 작업장(2026-12-06 Q/E 2부)도 돌린 바닥 그림은 지금 방향 것만 남긴다. 회전 0 바닥은 예전처럼 둔다.
     if (TURN_WORKS.has(this.mapId)) {
       for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, workGroundKey(this.mapId, k));
-      // 낚시터 배경 B: 합친 픽셀과 도는 동안 쓰던 불투명 사본은 버리고, 돌린 바닥은 지금 방향 것만 남긴다(그 방향 칠한 바닥은 지움).
+      // 낚시터 배경 B: 돌린 바닥은 지금 방향 것만 남긴다(그 방향 칠한 바닥은 지움). 회전 0 바닥(-bd)과 무늬(backdropTurn)는 둔다.
       if (hasBackdropFloor(this.mapId)) {
         const id = this.mapId;
         const r = viewTurn();
-        const drop = [0, 1, 2, 3].filter((k) => k === 0 || k !== r).map((k) => backdropTurnKey(id, k));
+        const drop = [1, 2, 3].filter((k) => k !== r).map((k) => backdropTurnKey(id, k));
         if (r && this.textures.exists(backdropTurnKey(id, r))) drop.push(workGroundKey(id, r));
         // 도는 중에 떠나 지금 바닥이 지울 그림이면 비워 둔다(다음 맵 그림은 showMap이 낌).
         if (drop.includes(this.ground.texture.key)) this.ground.setTexture('__DEFAULT');
         for (const key of drop) removeFloorTexture(this.textures, key);
-        this.turnSource = null;
-        this.backdropSource = null;
       }
       // 돌린 채 배경 그림 그림체 바닥을 다 구웠으면 그림을 읽기 전 바닥은 더 쓰지 않는다(회전 0에서는 swapGround가 지움).
       if (hasBackdropFloor(this.mapId) && this.textures.exists(`ground-${this.mapId}-bd`) && this.ground.texture.key !== workGroundKey(this.mapId, 0)) {
@@ -3802,6 +3844,27 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.stepZoom(ratio > 1 ? 1 : -1)) this.pinch = distance;
   }
 
+  /** 이 맵의 카메라 범위(화면이 더 넓으면 fitMapBounds가 가운데를 맞춰 넓힘) */
+  private readonly mapBounds = { x: 0, y: 0, width: 0, height: 0 };
+
+  private setMapBounds(x: number, y: number, width: number, height: number) {
+    Object.assign(this.mapBounds, { x, y, width, height });
+    this.fitMapBounds();
+  }
+
+  /**
+   * 화면이 맵 카메라 범위보다 넓거나 높으면 범위를 화면 크기로 넓히되 가운데는 그대로 둔다(2026-12-07 사용자 "배경이 노트북이나 보면 잘리거나, 어색하다").
+   * Phaser는 화면이 범위보다 넓으면 범위 왼쪽(위쪽)에 붙여서 오른쪽(아래쪽)에만 빈 곳이 몰렸다. 화면 크기나 배율이 바뀔 때마다 다시 맞춘다.
+   */
+  private fitMapBounds() {
+    const cam = this.cameras.main;
+    const b = this.mapBounds;
+    if (!b.width) return;
+    const width = Math.max(b.width, cam.width / cam.zoom);
+    const height = Math.max(b.height, cam.height / cam.zoom);
+    cam.setBounds(b.x + (b.width - width) / 2, b.y + (b.height - height) / 2, width, height);
+  }
+
   /** 화면 배율을 정해 둔 단계(ZOOM_LEVELS)로 한 칸 올리거나(1) 내린다(-1). 도트가 뭉개지지 않게 단계로만 바꾸고 이 브라우저에 기억한다. 바꿀 차례였으면 true */
   private stepZoom(step: 1 | -1) {
     if (performance.now() < this.nextZoomAt) return false;
@@ -3811,6 +3874,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const next = ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, at + step))];
     if (next === cam.zoom) return true;
     cam.setZoom(next);
+    this.fitMapBounds();
     this.applyBackdropFilter();
     try {
       localStorage.setItem(ZOOM_KEY, String(next));
@@ -6975,6 +7039,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
         // 바닥 타일 무늬는 90·270도에서 x·y 결이 바뀐다: 좌우로 뒤집어 결 방향을 맞춘다(제가 정한 것, 대칭 무늬는 같아 보임).
         flip = viewTurn() % 2 === 1;
+        // 공원 바닥 타일은 보기 칸의 화면 자리로 무늬 조각을 고른다(이웃 칸·시작마을 바닥과 이어짐). 무늬가 화면 축이라 뒤집지 않는다(src/parkTiles.ts).
+        const vc = viewCell(x, y);
+        const park = parkTileFrame(id, vc.x, vc.y, XMAS && this.mapId === DEFAULT_MAP);
+        if (park) {
+          frameName = park.name;
+          frame = park.frame;
+          flip = false;
+        }
       }
       const [, , w, h, ax, ay] = frame;
       return keepDepth(image.setTexture(key, frameName).setOrigin(ax / w, ay / h).setPosition(c.x, c.y - lift).setAngle(angle).setFlipX(flip), depth);
@@ -8396,26 +8468,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   // ───────── 크리스마스(2026-12-04, xmas.ts) ─────────
 
-  /** 건물 밤 전구 빛(같은 크기 그림, 가산 혼합, 밤 덮개 위)과 트리 전구 빛. 진하기는 시간대를 따른다. 트리 그림 자리도 둔다. */
+  /**
+   * 밤 전구 빛(가산 혼합, 밤 덮개 위): 트리는 장식을 구운 빛 그림(트리 그림 자리도 둔다), 그 밖(시작마을 건물, 2026-12-07)은 key 그림을 그 자리에 둔다.
+   * 진하기는 시간대를 따른다. 만든 그림을 돌려준다.
+   */
   private addXmasGlow(name: string, left: number, top: number) {
-    const art = XMAS_BUILDING_ART[name]?.glow ?? null;
-    let key: string | null = art?.file ?? null;
-    let at = { x: left + (art?.ox ?? 0), y: top + (art?.oy ?? 0) };
+    let key = name;
     if (name === XMAS_TREE.sprite) {
       this.xmasTreeAt = { x: left, y: top };
       key = 'xmas-tree-glow';
-      at = { x: left, y: top };
       if (!this.textures.exists(key)) this.textures.addCanvas(key, paintTreeGlow(this.xmasTree?.ornaments ?? []));
-    } else if (key) this.spriteTexture(key as SpriteName);
-    if (!key) return;
+    } else this.spriteTexture(key as SpriteName);
     const glow = this.add
-      .image(at.x, at.y, key)
+      .image(left, top, key)
       .setOrigin(0, 0)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(DEPTH_DAYLIGHT + 0.2)
       .setAlpha(XMAS_GLOW_ALPHA[this.dayPhase]);
     this.mapImages.push(glow);
     this.xmasGlows.push(glow);
+    return glow;
   }
 
   /**
@@ -8446,11 +8518,39 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       return snowy;
     }
-    // 시작마을 새 건물 그림(2026-12-06 3단계)은 눈 덮인 최종 그림이 없어 위 가장자리 규칙으로 눈을 얹는다(제가 정한 것).
+    // 시작마을 새 건물 그림(2026-12-07 시작마을 후속): 지붕 눈·처마 전구 겹침(ChatGPT 그림, sprites.ts villageCap)을 얹은 사본. 겹침을 아직 받지 않았으면 그대로 둔다.
+    const cap = this.mapId === DEFAULT_MAP ? villageCap(key) : null;
+    if (cap) return hasSprite(cap.cap) ? this.capTexture(key, cap.cap, cap.flip) : null;
+    // 소품 뒷모습(2026-12-07)은 눈 덮인 최종 그림이 없어 위 가장자리 규칙으로 눈을 얹는다(제가 정한 것).
     if (!rule && !(this.mapId === DEFAULT_MAP && isVillageArt(key))) return null;
     const source = this.textures.get(key).getSourceImage() as { width?: number; height?: number };
     if (!source.width || !source.height || source.width > 1024 || source.height > 1024) return null;
     return snowCapTexture(this, key);
+  }
+
+  /** 그림 key 위에 같은 크기 겹침 그림 cap(flip이면 좌우로 뒤집어)을 얹은 사본 텍스처 key@snow. 프레임도 같은 이름·자리로 옮긴다(snowCapTexture와 같음). */
+  private capTexture(key: string, cap: SpriteName, flip: boolean) {
+    const made = `${key}@snow`;
+    if (this.textures.exists(made)) return made;
+    const from = this.textures.get(key);
+    const source = from.getSourceImage() as CanvasImageSource & { width: number; height: number };
+    const canvas = document.createElement('canvas');
+    canvas.width = source.width;
+    canvas.height = source.height;
+    // CPU 캔버스: GPU 캔버스는 텍스처로 올릴 때 다시 읽어 와 한 장에 5~8ms가 든다(adventureField.ts CPU_CANVAS와 같음).
+    const g = canvas.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(source, 0, 0);
+    if (flip) {
+      g.translate(canvas.width, 0);
+      g.scale(-1, 1);
+    }
+    g.drawImage(sprite(cap), 0, 0);
+    const texture = this.textures.addCanvas(made, canvas)!;
+    for (const frame of from.getFrameNames()) {
+      const f = from.get(frame);
+      texture.add(frame, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
+    }
+    return made;
   }
 
   /** 눈 사본에 원본 프레임 frame이 없으면 같은 자리로 단다(사본을 만든 뒤에 생긴 프레임: 돌린 화면의 소품 띠, 2026-12-06 작업장 Q/E). */

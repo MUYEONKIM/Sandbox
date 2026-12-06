@@ -13,6 +13,8 @@ export const fieldKey = (r: number) => (r ? `ground-plains-r${r}` : 'ground-plai
 /**
  * 새 마을 건물 그림(ChatGPT, 노동청 2판 그림체, 네 방향, art-source/village-rotate). 그림 이름 → 그림 왼쪽 위에서 잰 이름표 자리와 굴뚝 연기 자리.
  * 앞 좌우 뒤집기·뒤 뒤집기 그림은 앞·뒤 그림의 정확한 거울이다(mirror_views.py). 이름표는 지붕 위 가운데이고, 성만 예전처럼 문 높이쯤이다(제가 정한 것).
+ * 성은 2026-12-07 A안(파란 유리 벽, art-source/village-follow/castle_a.py): 탑 층을 하나 빼 높이 359(앞)·350(뒤)px이고,
+ * 앞 거울(castle-x-back)은 ITS 글자를 오른쪽 면 기울기로 다시 붙여 바로 읽힌다. 이름표는 땅에서 같은 높이(그림 아래에서 116px)다.
  */
 export const VILLAGE_ART: Readonly<Record<string, { sign: { x: number; y: number }; chimney?: { x: number; y: number } }>> = {
   'inn': { sign: { x: 64, y: 6 }, chimney: { x: 87, y: 3 } },
@@ -27,10 +29,10 @@ export const VILLAGE_ART: Readonly<Record<string, { sign: { x: number; y: number
   'tavern-x-back': { sign: { x: 64, y: 2 } },
   'tavern-back': { sign: { x: 64, y: 2 } },
   'tavern-x': { sign: { x: 64, y: 2 } },
-  'castle': { sign: { x: 176, y: 254 } },
-  'castle-x-back': { sign: { x: 176, y: 254 } },
-  'castle-back': { sign: { x: 176, y: 253 } },
-  'castle-x': { sign: { x: 176, y: 253 } },
+  'castle': { sign: { x: 176, y: 243 } },
+  'castle-x-back': { sign: { x: 176, y: 243 } },
+  'castle-back': { sign: { x: 176, y: 234 } },
+  'castle-x': { sign: { x: 176, y: 234 } },
   'cave-x': { sign: { x: 64, y: 2 } },
   'cave': { sign: { x: 64, y: 2 } },
   'cave-x-back': { sign: { x: 64, y: 2 } },
@@ -57,12 +59,15 @@ export const VILLAGE_ART: Readonly<Record<string, { sign: { x: number; y: number
   'clinic-x-back': { sign: { x: 64, y: 2 } },
 };
 
-/** 새 건물 그림인지(크리스마스 지붕 눈은 위 가장자리 규칙으로 얹음, GameScene.snowyTexture) */
-export const isVillageArt = (key: string) => Object.hasOwn(VILLAGE_ART, key);
+/** 소품 뒷모습(2026-12-07 시작마을 후속, ChatGPT 그림). 눈 덮인 최종 그림이 없어 새 건물처럼 위 가장자리 규칙으로 눈을 얹는다. 우체통(xmas/)은 눈을 얹지 않는다. */
+const PROP_BACKS = new Set(['board-back', 'villa/bench-out-back', 'camp/arch-y-back']);
+
+/** 새 건물 그림이나 소품 뒷모습인지(크리스마스 지붕 눈은 위 가장자리 규칙으로 얹음, GameScene.snowyTexture) */
+export const isVillageArt = (key: string) => Object.hasOwn(VILLAGE_ART, key) || PROP_BACKS.has(key);
 
 /**
  * 문 표시(그리지 않는 그림, 알파 0): 문 칸과 문 앞 칸 사이 변 위로 24px 선 평행사변형(16 × 32). 휴대폰에서 문을 누를 자리와 블록·소품이 문을 덮는지 볼 자리다.
- * 새 건물 그림의 문은 그림에 그려져 있어 여닫는 그림이 없다(제가 정한 것). 'l'은 오른쪽으로 내려가는 변, 'r'은 오른쪽으로 올라가는 변이다.
+ * 여닫는 그림은 2026-12-07부터 따로 얹는다(maps.ts VILLAGE_DOORS, GameScene.showVillageBuilding). 'l'은 오른쪽으로 내려가는 변, 'r'은 오른쪽으로 올라가는 변이다.
  */
 export const DOOR_MARK = { key: 'village-door-mark', w: 16, h: 32, lift: 24 } as const;
 

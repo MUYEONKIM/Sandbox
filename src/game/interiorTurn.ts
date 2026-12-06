@@ -40,10 +40,10 @@ export const workGroundKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}`
 export const floorKey = (id: MapId, r: number) => (TURN_WORKS.has(id) ? workGroundKey(id, r) : id === 'villa1' && !r ? LOBBY_ART : interiorKey(id, r));
 
 /**
- * 낚시터 배경 B(2026-12-06, art/backdropTurn.ts): 배경 그림이 돌지 않고 비치는 돌린 바닥 텍스처 이름.
- * 회전 0은 도는 동안만 쓰는 불투명 사본이다(멈춰 있을 때는 배경 그림 위 -bd 바닥).
+ * 낚시터 배경 B(2026-12-06, 2026-12-07 고침): 배경 그림이 돌지 않고 비치는 방향별 바닥 텍스처 이름(workGround.ts paintBackdropTurn).
+ * 회전 0은 배경 그림 위 -bd 바닥이다.
  */
-export const backdropTurnKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}-bd` : `ground-${id}-r0c`);
+export const backdropTurnKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}-bd` : `ground-${id}-bd`);
 
 interface BakeJob {
   id: MapId;
@@ -245,6 +245,7 @@ export interface StripSpec {
  * - 그 축 그림이 없으면 다른 축 그림을 좌우로 뒤집는다(뒤집으면 두 축이 바뀐다).
  * - 앞뒤가 없는 소품(-x 짝도 뒷모습도 없고 정사각형인 것, 황소만 뺌)은 늘 기본 그림이다. 짝은 없고 뒷모습만 있는 정사각형 소품
  *   (낚싯대 걸이, 낚시 도구)은 -x 자리에 기본 그림을 뒤집어 쓴다.
+ *   시작마을 건물은 방향마다 따로 받으므로(2026-12-07, sprites.ts villageViewFiles) -x 뒷모습만 받은 때도 앞뒤가 있는 소품으로 본다.
  */
 export function propArt(name: SpriteName, w: number, d: number, loaded: (name: string) => boolean = hasSprite): { name: SpriteName; flip: boolean } {
   const xArt = name.endsWith('-x');
@@ -252,7 +253,7 @@ export function propArt(name: SpriteName, w: number, d: number, loaded: (name: s
   const pair = `${base}-x` as SpriteName;
   const hasBase = loaded(base);
   const hasPair = loaded(pair);
-  if (!hasPair && w === d && name !== 'bull' && !loaded(`${base}-back`)) return { name, flip: false };
+  if (!hasPair && w === d && name !== 'bull' && !loaded(`${base}-back`) && !loaded(`${pair}-back`)) return { name, flip: false };
   const facing = xArt ? viewDir(1, 0) : viewDir(0, 1);
   const wantX = facing.dx !== 0;
   if (facing.dx < 0 || facing.dy < 0) {

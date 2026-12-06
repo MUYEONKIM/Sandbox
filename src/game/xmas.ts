@@ -62,7 +62,7 @@ export const XMAS_PLAZA: Building[] = [
 /** 크리스마스 동안 빼는 모닥불 조각(campfire.ts VILLAGE_CAMP_PROPS 가운데) */
 export const XMAS_REMOVED = new Set(['campfire/pit2', 'campfire/vlog-ne', 'campfire/vlog-nw', 'campfire/vstump', 'campfire/vlog-sw', 'campfire/woodpile']);
 
-export { XMAS_BUILDING_ART, XMAS_SNOWY } from './xmasArt';
+export { XMAS_SNOWY } from './xmasArt';
 
 /** 밤 빛 진하기(디자인: 아침 0, 노을 0.55, 저녁 1, 새벽 0.65) */
 export const XMAS_GLOW_ALPHA: Record<DayPhase, number> = { morning: 0, sunset: 0.55, evening: 1, dawn: 0.65 };

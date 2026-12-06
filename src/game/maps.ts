@@ -774,9 +774,6 @@ export const CLINIC = {
   landing: { x: 28, y: 7 },
   name: '성형외과',
 };
-/** 성형외과 문 그림 한 장 크기와 건물 그림 안 자리(doors/village-doors 맨 아래 줄, 두 짝 유리 미닫이, art-source/clinic/make-door.py) */
-const CLINIC_DOOR_FRAME = { w: 14, h: 20 };
-const CLINIC_DOOR_ART = { x: 24, y: 53 };
 
 /** 거래소 안 종목 창구 포탈. 이름은 포탈마다 종목 이름(label)을 쓴다. */
 const TRADE_INFO = { name: '매매 창구', accent: 0xffd84d };
@@ -785,7 +782,7 @@ const TRADE_INFO = { name: '매매 창구', accent: 0xffd84d };
  * 마을 건물 출입문(2026-11-28 사용자 "모든 맵에서 포탈 대신 출입문으로 들어간다", 그림과 값은 디자인 세션 13 doors-npc.json villageDoors).
  * 걸어서 지나가는 문(Portal.door)이다. 건물 상수의 door(예전 포탈 칸)가 문 앞 칸(front)이고, 거기서 건물 쪽(walkIn)으로 한 칸이 문 칸(건물 바닥 칸)이다.
  * 문 그림은 건물 그림에 그려진 문 자리에 얹는 여닫힘 네 장(0번 = 건물 그림과 같은 픽셀)이고, 건물처럼 16px 띠로 잘라
- * 그 띠의 건물 깊이 + 0.001에 둔다(GameScene.showBuilding). 건물이 반투명해질 때 같이 반투명해진다.
+ * 그 띠의 건물 깊이 + 0.001에 둔다(GameScene.showVillageBuilding). 건물이 반투명해질 때 같이 반투명해진다.
  * old는 예전 도착 칸(건물 상수의 landing)이다. 이제 거기 서지 않지만 나무·꽃을 흩는 자리(village.ts)가 바뀌지 않게 계속 비운다.
  */
 export interface VillageDoor {
@@ -811,17 +808,19 @@ const villageDoor = (
   row: number,
 ): VillageDoor => ({ to, building: { sprite: building.sprite, x: building.x, y: building.y }, front: building.door, walkIn, old: building.landing, frame, art, row });
 
-// 그림 줄(row)은 2026-11-28 상점 문이 19 × 27로 바뀌며 아래 줄들이 2px씩 올라갔다(shop-fix.json rows).
+// 2026-12-07 시작마을 후속: 새 건물 그림(2026-12-06 ChatGPT)에 그려진 문 자리에 맞춰 다시 만든 여닫힘 네 장
+// (art-source/village-follow/make_doors.py: 두 짝 문은 짝마다 안쪽으로 좁아지며 열리고, 유리 문은 옆으로 밀린다. 안쪽 색은 그 건물 창의 불빛 색, 제가 정한 것).
+// art는 기본 그림(회전 0) 왼쪽 위에서 문 그림 왼쪽 위까지다. 문이 보이는 다른 한 방향 그림은 기본 그림의 좌우 거울이라 같은 장을 뒤집어 쓴다(GameScene.showVillageBuilding).
 export const VILLAGE_DOORS: readonly VillageDoor[] = [
-  villageDoor('mart', SHOP, { dx: -1, dy: 0 }, { w: 19, h: 27 }, { x: 167, y: 97 }, 0),
-  villageDoor('smithy', SMITHY, { dx: 0, dy: -1 }, { w: 12, h: 24 }, { x: 30, y: 63 }, 27),
-  villageDoor('labor', OFFICE, { dx: -1, dy: 0 }, { w: 14, h: 24 }, { x: 93, y: 90 }, 51),
-  villageDoor('farmcoop', COOP, { dx: 0, dy: -1 }, { w: 15, h: 23 }, { x: 24, y: 48 }, 75),
-  villageDoor('casino', { ...TAVERN, ...CASINO_DOOR }, { dx: -1, dy: 0 }, { w: 15, h: 26 }, { x: 76, y: 93 }, 98),
-  villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 15, h: 22 }, { x: 42, y: 168 }, 124),
-  villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 20, h: 25 }, { x: 250, y: 283 }, 146),
-  villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 16, h: 21 }, { x: 50, y: 133 }, 171),
-  villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, CLINIC_DOOR_FRAME, CLINIC_DOOR_ART, 192),
+  villageDoor('mart', SHOP, { dx: -1, dy: 0 }, { w: 20, h: 37 }, { x: 171, y: 116 }, 0),
+  villageDoor('smithy', SMITHY, { dx: 0, dy: -1 }, { w: 17, h: 31 }, { x: 29, y: 96 }, 37),
+  villageDoor('labor', OFFICE, { dx: -1, dy: 0 }, { w: 15, h: 23 }, { x: 93, y: 114 }, 68),
+  villageDoor('farmcoop', COOP, { dx: 0, dy: -1 }, { w: 14, h: 28 }, { x: 25, y: 66 }, 91),
+  villageDoor('casino', { ...TAVERN, ...CASINO_DOOR }, { dx: -1, dy: 0 }, { w: 17, h: 30 }, { x: 91, y: 91 }, 119),
+  villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 22, h: 43 }, { x: 39, y: 178 }, 149),
+  villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 31, h: 41 }, { x: 244, y: 277 }, 192),
+  villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233),
+  villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266),
 ];
 
 /** 마을 건물 문 포탈: 문 칸이 x·y, 문 앞 칸이 landing */

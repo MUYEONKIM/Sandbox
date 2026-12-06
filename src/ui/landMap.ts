@@ -2,7 +2,7 @@ import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y } from '../art/cube';
 import { DECOR_LIFT, TILE_CELL, worldRect } from '../art/ground';
 import { paintWorkGround } from '../art/workGround';
 import { groundPoint, sprite, type SpriteName } from '../art/sprites';
-import { blockArt, blockTile, footprintOf, isFloorTile, isRug, outdoorFrame, paintBlock, topOf, wallAxisMask, wallFrame, type BlockId } from '../blocks';
+import { blockArt, blockTile, footprintOf, isFloorTile, isRug, outdoorFrame, paintBlock, tileSheet, topOf, wallAxisMask, wallFrame, type BlockId } from '../blocks';
 import { BLOCK_HEIGHT, MAP_SIZE } from '../config';
 import { CROP_ART, CROP_CELL } from '../game/cropArt';
 import { cropStateText, FARMLAND_TILES, FLOOR_TOP, isPlot, ownerWord, sectorOf, stageOf, votesText, type CropInfo, type CropId, type Plot } from '../game/farm';
@@ -567,7 +567,7 @@ export class LandMap {
         return [art.sheet, art.frame, gridToWorld(x0 + a / 2, y0 + b / 2)];
       }
       if (art.kind === 'outdoor') return ['room/outdoor-decor', outdoorFrame(id, x, y), c];
-      if (art.kind === 'ftile') return ['room/room-tiles', art.frame, c];
+      if (art.kind === 'ftile') return [tileSheet(id), art.frame, c]; // 시트마다(2026-12-07, 예전에는 모두 첫 방 시트로 그려 엉뚱한 그림)
       if (art.kind === 'pwall') return ['room/room-walls', wallFrame(art.style, wallAxisMask(art.axis)), c];
       return null;
     };

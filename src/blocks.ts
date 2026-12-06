@@ -6,6 +6,7 @@ import { FURNITURE_BLOCKS, FURNITURE_NEXT } from './furniture';
 import { OUTDOOR_FRAMES, ROOM_BLOCKS, ROOM_NEXT, ROOM_WALL_FRAMES } from './roomDecor';
 import { USE_BLOCKS, USE_LAYER_FRAMES, USE_NEXT, USE_WALL_FRAMES, USE_WALL_HEIGHT, USE_WALL_SHEET } from './roomUse';
 import { FIELD_BLOCKS } from './fieldTiles';
+import { PARK_BLOCKS } from './parkTiles';
 import { MORE_BLOCKS, MORE_LAYER_FRAMES, MORE_NEXT } from './roomMore';
 
 /** tiles.png는 32×32 칸이 가로 11개씩 놓인 그림이다. */
@@ -67,7 +68,7 @@ export type BlockArt =
   | { kind: 'door'; door: string; axis: 'x' | 'y' }
   | { kind: 'window'; win: string; axis: 'x' | 'y' }
   | { kind: 'curtain'; cur: string; axis: 'x' | 'y'; open: boolean }
-  | { kind: 'ftile'; sheet?: 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field'; frame: Frame }
+  | { kind: 'ftile'; sheet?: 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field' | 'room/room-tiles-park'; frame: Frame }
   | { kind: 'outdoor' };
 
 interface BlockInfo {
@@ -188,6 +189,8 @@ export const BLOCKS = {
   ...MORE_BLOCKS,
   // 2026-12-04 시작마을 들판 바닥 타일(모래빛 흙·자갈 섞인 흙·숲길 흙·들판 잔디, src/fieldTiles.ts)
   ...FIELD_BLOCKS,
+  // 2026-12-07 공원 바닥 타일(땅·풀밭·흙길·돌길, 크리스마스 시작마을은 눈 판, src/parkTiles.ts)
+  ...PARK_BLOCKS,
 } as const satisfies Record<string, BlockInfo>;
 
 export type BlockId = keyof typeof BLOCKS;
@@ -255,7 +258,7 @@ export function isDim(id: BlockId) {
 }
 
 /** 바닥 타일 그림이 든 시트 */
-export function tileSheet(id: BlockId): 'room/room-tiles' | 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field' {
+export function tileSheet(id: BlockId): 'room/room-tiles' | 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field' | 'room/room-tiles-park' {
   const art = BLOCKS[id].art as BlockArt;
   return (art.kind === 'ftile' && art.sheet) || 'room/room-tiles';
 }

@@ -2,6 +2,7 @@ import { BLOCK_IDS, blockArt, isCube, isFurniture, rotatedBlock, type BlockId } 
 import { ROOM_DECOR_TAB, ROOM_FURNITURE_TAB } from '../roomDecor';
 import { USE_TAB_DECOR, USE_TAB_FURNITURE, USE_TAB_PAPER, USE_TAB_TILE, USE_TAB_WALL } from '../roomUse';
 import { FIELD_TILE_TAB } from '../fieldTiles';
+import { PARK_TILE_TAB } from '../parkTiles';
 import { MORE_TAB_DECOR, MORE_TAB_FURNITURE, MORE_TAB_WALL } from '../roomMore';
 import { furnitureKindOf, type FurnitureKind } from './furnitureKinds';
 import {
@@ -248,7 +249,7 @@ export class Inventory {
       ];
     if (tab === 'paper') return [...(ROOM_DECOR_TAB as readonly BlockId[]).filter((id) => tabOf(id) === 'paper'), ...(USE_TAB_PAPER as readonly BlockId[])];
     // 타일: 상자 블록 뒤에 바닥 타일, 맨 뒤에 시작마을 들판 바닥 타일(2026-12-04)
-    if (tab === 'tile') return [...BLOCK_IDS.filter((id) => isCube(id)), ...FLOOR_TILE_IDS, ...(USE_TAB_TILE as readonly BlockId[]), ...(FIELD_TILE_TAB as readonly BlockId[])];
+    if (tab === 'tile') return [...BLOCK_IDS.filter((id) => isCube(id)), ...FLOOR_TILE_IDS, ...(USE_TAB_TILE as readonly BlockId[]), ...(FIELD_TILE_TAB as readonly BlockId[]), ...(PARK_TILE_TAB as readonly BlockId[])];
     return BLOCK_IDS.filter((id) => tabOf(id) === tab);
   }
 

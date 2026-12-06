@@ -1,18 +1,5 @@
 // 디자인 세션 14 최종 그림 값(art-source/xmas/final/xmas-final.json에서 옮김, 2026-12-04). 손으로 고치지 말고 json이 바뀌면 다시 옮긴다.
-/** 건물 그림 → 잘린 겹침(지붕 눈·처마 전구·문 화환)과 밤 빛: 그림 왼쪽 위 = 건물 그림 왼쪽 위 + (ox, oy) */
-export const XMAS_BUILDING_ART: Readonly<Record<string, { overlay: { file: string; ox: number; oy: number; w: number; h: number }; glow: { file: string; ox: number; oy: number; w: number; h: number } | null }>> = {
-  'inn': { overlay: { file: 'xmas/b-inn', ox: 10, oy: 4, w: 109, h: 96 }, glow: { file: 'xmas/b-inn-glow', ox: 10, oy: 34, w: 109, h: 33 } },
-  'tavern': { overlay: { file: 'xmas/b-tavern', ox: 10, oy: 14, w: 109, h: 90 }, glow: { file: 'xmas/b-tavern-glow', ox: 10, oy: 44, w: 109, h: 33 } },
-  'villa': { overlay: { file: 'xmas/b-villa', ox: 12, oy: 4, w: 205, h: 106 }, glow: { file: 'xmas/b-villa-glow', ox: 12, oy: 48, w: 207, h: 65 } },
-  'exchange': { overlay: { file: 'xmas/b-exchange', ox: 14, oy: 28, w: 171, h: 141 }, glow: { file: 'xmas/b-exchange-glow', ox: 14, oy: 64, w: 173, h: 51 } },
-  'smithy': { overlay: { file: 'xmas/b-smithy', ox: 16, oy: 18, w: 103, h: 58 }, glow: { file: 'xmas/b-smithy-glow', ox: 16, oy: 44, w: 104, h: 31 } },
-  'villa/house': { overlay: { file: 'xmas/b-villa-house', ox: 8, oy: 34, w: 209, h: 102 }, glow: { file: 'xmas/b-villa-house-glow', ox: 8, oy: 63, w: 211, h: 66 } },
-  'thatched': { overlay: { file: 'xmas/b-thatched', ox: 11, oy: 3, w: 112, h: 58 }, glow: { file: 'xmas/b-thatched-glow', ox: 12, oy: 26, w: 111, h: 39 } },
-  'castle': { overlay: { file: 'xmas/b-castle', ox: 16, oy: 33, w: 321, h: 288 }, glow: { file: 'xmas/b-castle-glow', ox: 16, oy: 238, w: 323, h: 87 } },
-  'cave-x': { overlay: { file: 'xmas/b-cave-x', ox: 4, oy: 3, w: 119, h: 59 }, glow: null },
-  // 성형외과(2026-12-06, 코드 세션): 위 값과 같은 방식으로 art-source/clinic/make-xmas.cjs가 만든 값
-  'clinic': { overlay: { file: 'xmas/b-clinic', ox: 14, oy: 4, w: 100, h: 54 }, glow: { file: 'xmas/b-clinic-glow', ox: 14, oy: 32, w: 101, h: 29 } },
-};
+// 예전 건물 그림용 지붕 눈·처마 전구·문 화환 겹침(XMAS_BUILDING_ART, xmas/b-*)은 2026-12-07 시작마을 새 건물 그림의 겹침(sprites.ts villageCap)으로 바꾸며 뺐다.
 /**
  * 트리 장식 시트 xmas/ornaments.png(256 × 124, 11판 ChatGPT 그림) 칸(2026-12-05 사용자 "지금 장식품 디자인이 너무 구리다", 디자인 세션 16 ChatGPT 그림): [id, x, y, w, h, 매단 점 x, y]. 72종 + 꼭대기 별 top_star.
  * 서버 ornament_kind_ok(20261204500000_tree_ornaments_more.sql)와 같은 72종이어야 한다.

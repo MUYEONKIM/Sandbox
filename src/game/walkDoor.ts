@@ -70,6 +70,11 @@ export class WalkDoor {
     this.decor?.();
   }
 
+  /** 지금 보이는 장 번호(0 닫힘 ~ 3 열림). decor로 따로 그리는 문 조각(돌린 시작마을 건물 문, GameScene.showVillageBuilding)이 읽는다. */
+  get shown() {
+    return this.frame;
+  }
+
   /** 다 닫혔는지 */
   get closed() {
     return this.frame === 0;

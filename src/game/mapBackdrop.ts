@@ -41,6 +41,16 @@ export interface MapBackdropArt {
   phases?: Record<DayPhase, { file: string; edge: string }>;
   /** 어느 화면 회전에서도 그대로 보이는 그림(마름모 둘레가 고르게 그려진 시작마을 배경). 없으면 회전 0에서만 보인다. */
   turnFree?: boolean;
+  /**
+   * 넓은 화면용 그림(2026-12-07, 그림마다 `<이름>-wide.webp`): 원래 그림을 (x, y)에 그대로 두고 둘레를 이어 그린 더 큰 그림이다.
+   * 손가락 화면이 아닌 PC만 읽는다(useWide, 제가 정한 것). 원래 그림 자리는 같게 깐다.
+   * 큰 그림(large, 낚시터 4K)을 쓰는 PC는 넓은 그림을 큰 그림과 한 층 더 깐다(MapBackdrop frame): 4K 그림까지 넓히면
+   * 가로가 텍스처 한도 4096을 넘고 GPU 메모리가 두 배가 넘어서다.
+   * 그 층은 `<이름>-frame.webp`(넓은 그림에서 원래 그림을 쓴 곳을 투명하게 뺀 것)를 큰 그림 **위에** 깐다(2026-12-07 코드 세션 27):
+   * 아래에 깔면 원래 그림 테두리가 곧은 선으로 이어져 ChatGPT가 조금 다르게 다시 그린 바위·잎이 끊겨 보인다.
+   * 위에 깔면 이음이 넓은 그림과 같은 최소 차이 선이 된다(art-source/village-follow/fish_wide.py).
+   */
+  wide?: { x: number; y: number };
 }
 
 /** 시작마을 배경(제가 정한 것: 크리스마스 동안은 눈 덮인 공원, 평소는 눈 없는 늦가을 공원). edge는 그림 가장자리 평균색(art-source bg_webp.py). */
@@ -53,17 +63,22 @@ const villagePhases = (season: 'snow' | 'autumn') =>
     (Object.keys(VILLAGE_BG[season]) as DayPhase[]).map((phase) => [phase, { file: `sprites/village/bg/park-${season}-${phase}.webp`, edge: VILLAGE_BG[season][phase] }]),
   ) as Record<DayPhase, { file: string; edge: string }>;
 
+/** 낚시터 넓은 그림 안 원래 그림(1672×941) 자리. 2560×1440 화면, 배율 1과 Q/E로 도는 동안 카메라가 범위 밖으로 나가는 만큼까지 덮는다(제가 정한 것). */
+const FISHING_WIDE = { x: 400, y: 200 };
+
 /** 시간대 그림을 겹쳐 바꾸는 시간(ms): 시간대 덮개가 바뀌는 시간(daylight.ts 2.5초)과 같다. */
 const FADE_MS = 2500;
 
 export const MAP_BACKDROPS: Partial<Record<MapId, MapBackdropArt>> = {
   // 크리스마스 동안은 겨울판(디자인 세션 14 최종: 원본에 같은 덮기를 한 뒤 겨울 색, 1672 557KB·4K 1.3MB)으로 바꿔 낀다.
+  // 넓은 화면(2026-12-07): 1672 그림 양옆 400px·위아래 200px을 ChatGPT로 이어 그린 2472×1341 그림(art-source/village-follow/make_fish_wide.py).
   fishing: XMAS
-    ? { file: 'sprites/work/bg/fishing-winter.webp', large: { file: 'sprites/work/bg/fishing-winter-4k.webp', width: 3840, height: 2160 }, edge: '#5e8179' }
-    : { file: 'sprites/work/bg/fishing.webp', large: { file: 'sprites/work/bg/fishing-4k.webp', width: 3840, height: 2160 }, edge: '#4f775a' },
+    ? { file: 'sprites/work/bg/fishing-winter.webp', large: { file: 'sprites/work/bg/fishing-winter-4k.webp', width: 3840, height: 2160 }, edge: '#5e8179', wide: FISHING_WIDE }
+    : { file: 'sprites/work/bg/fishing.webp', large: { file: 'sprites/work/bg/fishing-4k.webp', width: 3840, height: 2160 }, edge: '#4f775a', wide: FISHING_WIDE },
   // 시작마을(2026-12-06): 1536×1024 한 장, 맵 마름모가 그림 (75,538)·(1461,538)·(768,192)·(768,885)에 오게 맞춤(art-source/village-rotate/align_bg.py).
   // 카메라 범위(1632 × 1044)를 덮게 1.0625배로 깐다(show). 휴대폰도 같은 그림이다(약 0.45~0.52MB, GPU 약 6.3MB).
-  plains: { file: '', edge: '#8b8241', phases: villagePhases(XMAS ? 'snow' : 'autumn'), turnFree: true },
+  // 넓은 화면은 양옆 512px·위아래 176px을 ChatGPT로 이어 그린 2560×1376 그림이다(art-source/village-follow/make_wide.py). 2560×1440 화면, 배율 1까지 덮는다.
+  plains: { file: '', edge: '#8b8241', phases: villagePhases(XMAS ? 'snow' : 'autumn'), turnFree: true, wide: { x: 512, y: 176 } },
 };
 
 export const hasMapBackdrop = (id: MapId) => MAP_BACKDROPS[id] !== undefined;
@@ -76,13 +91,14 @@ export interface BackdropArea {
   height: number;
 }
 
-/** 그림 격자: 그림 왼쪽 위 월드 자리, 배율(월드 픽셀 / 그림 픽셀), 그림 크기(픽셀) */
+/** 그림 격자: 그림 왼쪽 위 월드 자리, 배율(월드 픽셀 / 그림 픽셀), 그림 크기(픽셀), 넓은 그림이면 그 안 원래 그림 자리(픽셀) */
 export interface BackdropGrid {
   left: number;
   top: number;
   scale: number;
   width: number;
   height: number;
+  pad: { x: number; y: number };
 }
 
 /** 띠 하나의 픽셀 수(약 4.4MB). 4K 그림은 8띠, 1672 그림은 2띠 */
@@ -90,7 +106,7 @@ const STRIP_PIXELS = 1_100_000;
 /** 띠끼리 겹치는 줄 수(이음매에 틈이 생기지 않게) */
 const STRIP_OVERLAP = 1;
 
-const keyOf = (id: MapId, strip: number, gen = 0) => (gen ? `work-backdrop-${id}-g${gen}-${strip}` : `work-backdrop-${id}-${strip}`);
+const keyOf = (id: string, strip: number, gen = 0) => (gen ? `work-backdrop-${id}-g${gen}-${strip}` : `work-backdrop-${id}-${strip}`);
 
 /**
  * 큰 그림을 쓸지(제가 정한 것): 손가락 화면이 아니고(TOUCH, 휴대폰·태블릿), 텍스처 한도가 그림보다 크고, 기기 메모리를 알 수 있으면 4GB 이상.
@@ -119,6 +135,19 @@ export function setBackdropFilter(texture: Phaser.Textures.Texture, magnificatio
 }
 /** smoothPixelArt로 키우기 시작하는 화면 픽셀 / 그림 픽셀 */
 const SMOOTH_FROM = 1;
+
+/**
+ * 넓은 화면용 그림을 읽을지: 손가락 화면이 아니면(PC). 화면이 맵 범위보다 넓을 때만이 아니라 작은 노트북도 읽는다:
+ * Q/E로 도는 0.25초 동안 카메라가 맵 범위 밖으로 100px 남짓 나가는데, 원래 그림은 범위 가로를 딱 덮어 그 끝이 보인다(2026-12-07 1280×720에서 잼).
+ */
+function useWide() {
+  return !TOUCH;
+}
+
+/** 큰 그림 위 넓은 그림 층이 필요한지: 시간대 그림이 아니고, 넓은 그림이 있고, PC이고, 큰 그림을 쓸 때 */
+function needsFrame(scene: Phaser.Scene, art: MapBackdropArt) {
+  return !art.phases && art.wide !== undefined && art.large !== undefined && useWide() && useLarge(scene, art.large);
+}
 
 /**
  * GPU 거르기를 LINEAR로. Phaser setFilter·setSmoothPixelArt(true)는 텍스처를 원본에서 통째로 다시 올린다(4K 그림이면 한 프레임 40ms 넘게,
@@ -162,7 +191,7 @@ export class MapBackdrop {
   grid: BackdropGrid | null = null;
   private source: BackdropSource | null = null;
   private strips: Strip[] = [];
-  private uploading: { id: MapId; area: BackdropArea; next: number; started: number; gen: number; fade: boolean } | null = null;
+  private uploading: { id: MapId; area: BackdropArea; next: number; started: number; gen: number; fade: boolean; pad: { x: number; y: number } } | null = null;
   private mapId: MapId | null = null;
   /** 시간대 그림(phases)이면 지금 시간대, 텍스처 이름 세대(바꿔 낄 때마다 늘림), 겹쳐 바꾸는 중인 옛 그림 */
   private phase: DayPhase | null = null;
@@ -181,6 +210,9 @@ export class MapBackdrop {
   stripCount = 0;
   file: string | null = null;
 
+  /** 큰 그림 위에 까는 넓은 그림 층(가운데가 투명해 둘레만 보임, 2026-12-07 낚시터 PC). 그 층 자신이면 null */
+  private readonly under: MapBackdrop | null;
+
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly depth: number,
@@ -189,18 +221,38 @@ export class MapBackdrop {
      * 원본 그림을 더 읽을 것이면 true를 돌려주고 다 읽은 뒤 releaseSource를 부른다. 아니면 바로 닫는다.
      */
     private readonly onReady?: (id: MapId, source: BackdropSource, grid: BackdropGrid) => boolean,
+    /** 큰 그림 위 넓은 그림 층인지(큰 그림을 쓰는 PC에서만 깔림, needsFrame) */
+    private readonly frameOnly = false,
   ) {
+    // 넓은 그림 층은 큰 그림 위(가운데가 투명한 -frame 그림, MapBackdropArt.wide). 바닥(DEPTH_GROUND)보다는 아래다.
+    this.under = frameOnly ? null : new MapBackdrop(scene, depth + 0.5, undefined, true);
     const renderer = scene.game.renderer;
-    if (renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+    // 넓은 그림 층은 큰 그림 층이 다시 읽을 때 같이 다시 읽는다(reload → hide·show).
+    if (!frameOnly && renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
       const restore = () => this.reload();
       renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, restore);
       scene.events.once(Phaser.Scenes.Events.DESTROY, () => renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, restore));
     }
   }
 
+  /** 띠 텍스처 이름. 넓은 그림 층은 따로 붙인다(같은 세대 번호라 이름이 겹치면 그 층이 큰 그림 띠를 그대로 써 버림, 2026-12-07 코드 세션 27). */
+  private texKey(id: MapId, strip: number, gen = 0) {
+    return keyOf(this.frameOnly ? `${id}-frame` : id, strip, gen);
+  }
+
   /** 그림이 다 깔려 있는지(확인용) */
   get shown() {
     return this.grid !== null;
+  }
+
+  /** 깔린 그림 전부(위 넓은 그림 층 포함): 화면을 돌리는 동안 함께 옮긴다. */
+  get allImages(): Phaser.GameObjects.Image[] {
+    return [...this.images, ...(this.under?.images ?? [])];
+  }
+
+  /** 확인용: 위 넓은 그림 층(없으면 null) */
+  get frameLayer() {
+    return this.under;
   }
 
   /**
@@ -209,7 +261,7 @@ export class MapBackdrop {
    */
   show(id: MapId, area: BackdropArea, phase: DayPhase = 'morning') {
     const art = MAP_BACKDROPS[id];
-    if (!art) {
+    if (!art || (this.frameOnly && !needsFrame(this.scene, art))) {
       this.hide();
       return;
     }
@@ -219,6 +271,8 @@ export class MapBackdrop {
     this.area = area;
     this.phase = art.phases ? phase : null;
     this.load(id, area, false);
+    // 넓은 그림 층은 이 층을 내려놓은(hide) 뒤에 깐다: 먼저 깔면 이 층 hide가 그 층까지 내려놓아 읽지 않는다(2026-12-07 코드 세션 27).
+    this.under?.show(id, area, phase);
   }
 
   /** 시간대가 바뀌었을 때(GameScene.setDayPhase): 시간대 그림이 있는 맵이면 새 그림을 읽어 겹쳐 바꾼다. 매 프레임 일은 띠 올리기와 겹치기 동안뿐이다. */
@@ -242,7 +296,7 @@ export class MapBackdrop {
     this.epoch++;
     const up = this.uploading;
     if (!up) return;
-    for (let i = 0; i < this.strips.length; i++) if (this.scene.textures.exists(keyOf(up.id, i, up.gen))) this.scene.textures.remove(keyOf(up.id, i, up.gen));
+    for (let i = 0; i < this.strips.length; i++) if (this.scene.textures.exists(this.texKey(up.id, i, up.gen))) this.scene.textures.remove(this.texKey(up.id, i, up.gen));
     // 올리던 띠와 그 원본을 닫고, 겹쳐 바꾸던 중이면 깔아 둔 그림의 띠 목록으로 되돌린다.
     closeAll(this.source, this.strips);
     this.source = null;
@@ -259,7 +313,12 @@ export class MapBackdrop {
     const epoch = ++this.epoch;
     const started = performance.now();
     this.loads++;
-    const file = art.phases && this.phase ? art.phases[this.phase].file : art.large && useLarge(this.scene, art.large) ? art.large.file : art.file;
+    // 큰 그림(4K)은 넓히지 않는다: 넓은 그림은 그 위 층(frameOnly)이 가운데를 비운 -frame 그림으로 따로 깐다.
+    const large = !this.frameOnly && !art.phases && art.large !== undefined && useLarge(this.scene, art.large);
+    const wide = art.wide && useWide() && !large ? art.wide : null;
+    const pad = wide ?? { x: 0, y: 0 };
+    const base = art.phases && this.phase ? art.phases[this.phase].file : art.file;
+    const file = large ? art.large!.file : wide ? base.replace(/\.webp$/, this.frameOnly ? '-frame.webp' : '-wide.webp') : base;
     this.file = file;
     const gen = ++this.gen;
     decodeBackdrop(assetUrl(file))
@@ -278,7 +337,7 @@ export class MapBackdrop {
         this.strips = strips;
         this.stripCount = strips.length;
         this.loadMs = performance.now() - started;
-        this.uploading = { id, area, next: 0, started: performance.now(), gen, fade };
+        this.uploading = { id, area, next: 0, started: performance.now(), gen, fade, pad };
       })
       .catch(() => {
         // 못 읽으면 maps.ts background 단색 그대로(겹쳐 바꿀 때는 옛 그림 그대로). 다시 들어오면 다시 읽는다.
@@ -286,14 +345,20 @@ export class MapBackdrop {
       });
   }
 
-  /** 매 프레임(GameScene update): 올릴 띠가 있으면 하나 올린다. 마지막 띠를 올리면 띠 그림을 만들어 한꺼번에 보인다. */
+  /**
+   * 매 프레임(GameScene update): 올릴 띠가 있으면 하나 올린다. 마지막 띠를 올리면 띠 그림을 만들어 한꺼번에 보인다.
+   * 넓은 그림 층은 이 층 띠를 다 올린 뒤에 올린다(한 프레임에 띠 하나).
+   */
   step() {
     const up = this.uploading;
-    if (!up) return;
+    if (!up) {
+      this.under?.step();
+      return;
+    }
     const started = performance.now();
     const textures = this.scene.textures;
     const strip = this.strips[up.next];
-    const key = keyOf(up.id, up.next, up.gen);
+    const key = this.texKey(up.id, up.next, up.gen);
     if (!textures.exists(key) && strip.bitmap) {
       const texture = textures.addImage(key, strip.bitmap as HTMLImageElement);
       // 띠 원본은 올리자마자 닫는다(ImageBitmap일 때).
@@ -308,19 +373,22 @@ export class MapBackdrop {
     this.buildMs = Math.max(this.buildMs, performance.now() - started);
     if (up.next < this.strips.length) return;
     this.uploading = null;
-    this.build(up.id, up.area, up.gen, up.fade);
+    this.build(up.id, up.area, up.gen, up.fade, up.pad);
   }
 
-  private build(id: MapId, area: BackdropArea, gen: number, fade: boolean) {
+  /** 띠 그림을 깐다. pad는 넓은 그림 안 원래 그림의 자리(원래 그림이면 0): 원래 그림이 area를 덮게 맞추고 둘레는 그 밖으로 나간다. */
+  private build(id: MapId, area: BackdropArea, gen: number, fade: boolean, pad: { x: number; y: number }) {
     const source = this.source!;
-    const scale = Math.max(area.width / source.width, area.height / source.height);
-    const left = area.x + area.width / 2 - (source.width * scale) / 2;
-    const top = area.y + area.height / 2 - (source.height * scale) / 2;
+    const coreW = source.width - pad.x * 2;
+    const coreH = source.height - pad.y * 2;
+    const scale = Math.max(area.width / coreW, area.height / coreH);
+    const left = area.x + area.width / 2 - (coreW * scale) / 2 - pad.x * scale;
+    const top = area.y + area.height / 2 - (coreH * scale) / 2 - pad.y * scale;
     const old = fade ? { images: this.images, gen: this.shownGen, strips: this.liveStrips.length } : null;
     this.finishFade();
     this.images = this.strips.map((strip, i) =>
       this.scene.add
-        .image(left, top + strip.y0 * scale, keyOf(id, i, gen))
+        .image(left, top + strip.y0 * scale, this.texKey(id, i, gen))
         .setOrigin(0, 0)
         .setScale(scale)
         .setDepth(this.depth)
@@ -329,10 +397,10 @@ export class MapBackdrop {
     );
     this.shownGen = gen;
     this.liveStrips = [];
-    this.grid = { left, top, scale, width: source.width, height: source.height };
+    this.grid = { left, top, scale, width: source.width, height: source.height, pad };
     this.applyFilter();
     const art = MAP_BACKDROPS[id]!;
-    this.scene.cameras.main.setBackgroundColor(art.phases && this.phase ? art.phases[this.phase].edge : art.edge);
+    if (!this.frameOnly) this.scene.cameras.main.setBackgroundColor(art.phases && this.phase ? art.phases[this.phase].edge : art.edge);
     if (old) {
       // 새 그림을 옛 그림 위에 투명하게 놓고 FADE_MS 동안 진하게 한 뒤 옛 그림을 지운다(겹치는 동안만 배경을 두 번 그림).
       const tween = this.scene.tweens.add({ targets: this.images, alpha: 1, duration: FADE_MS, onComplete: () => this.finishFade() });
@@ -354,7 +422,7 @@ export class MapBackdrop {
     for (const image of fading.images) image.destroy();
     for (const image of this.images) image.setAlpha(1);
     const id = this.mapId;
-    if (id) for (let i = 0; i < fading.strips; i++) if (this.scene.textures.exists(keyOf(id, i, fading.gen))) this.scene.textures.remove(keyOf(id, i, fading.gen));
+    if (id) for (let i = 0; i < fading.strips; i++) if (this.scene.textures.exists(this.texKey(id, i, fading.gen))) this.scene.textures.remove(this.texKey(id, i, fading.gen));
   }
 
   /** 회전이 바뀌어도 그대로 보이는 그림인지(시작마을) */
@@ -364,6 +432,7 @@ export class MapBackdrop {
 
   /** 그림을 보일지(화면 회전 0일 때만). 숨겨도 텍스처는 그대로 둔다. */
   setShown(on: boolean) {
+    this.under?.setShown(on);
     this.turnShown = on;
     for (const image of this.images) image.setVisible(on);
     for (const image of this.fading?.images ?? []) image.setVisible(on);
@@ -371,6 +440,7 @@ export class MapBackdrop {
 
   /** 화면 배율이 바뀌었을 때와 그림을 깔 때: 거르기를 맞춘다(setBackdropFilter). */
   applyFilter() {
+    this.under?.applyFilter();
     const grid = this.grid;
     if (!grid) return;
     const zoom = this.scene.cameras.main.zoom;
@@ -397,6 +467,7 @@ export class MapBackdrop {
 
   /** 맵을 떠날 때: 그림을 지우고 텍스처를 GPU에서 내려놓는다. 읽거나 올리는 중이면 버린다. */
   hide() {
+    this.under?.hide();
     this.epoch++;
     this.finishFade();
     for (const image of this.images) image.destroy();
@@ -406,7 +477,7 @@ export class MapBackdrop {
       const gens = new Set([this.shownGen, this.uploading?.gen ?? this.shownGen]);
       for (const gen of gens) {
         for (let i = 0; i < Math.max(this.strips.length, this.liveStrips.length); i++) {
-          const key = keyOf(this.mapId, i, gen);
+          const key = this.texKey(this.mapId, i, gen);
           if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
         }
       }

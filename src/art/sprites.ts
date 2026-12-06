@@ -8,6 +8,12 @@ const NAMES = [
   'Smoke0002',
   'block-textures',
   'board',
+  // 게시판·명예의 전당 간판, 빌라 앞 벤치, 산길 아치, 우체통 뒷모습(2026-12-07 시작마을 후속, ChatGPT 그림, art-source/village-follow fit_props.py).
+  // 돌린 시작마을에서 뒤를 보는 방향에 쓴다(interiorTurn.ts propArt).
+  'board-back',
+  'villa/bench-out-back',
+  'camp/arch-y-back',
+  'xmas/mailbox-back',
   'bull',
   'cabin',
   'cafe-table',
@@ -237,6 +243,8 @@ const NAMES = [
   'room/room-tiles-plain',
   // 시작마을 들판 바닥 타일(2026-12-04, art-source/field-tiles/make.py, src/fieldTiles.ts)
   'room/room-tiles-field',
+  // 공원 바닥 타일(2026-12-07, art-source/village-follow/tiles/park_tiles.py, src/parkTiles.ts)
+  'room/room-tiles-park',
   'room/wall-textures-plain',
   'room/new-decor',
   'room/new-rails',
@@ -358,25 +366,47 @@ const NAMES = [
   'xmas/snow-near',
   'xmas/snow-patches',
   'xmas/street-lamp-xmas',
-  'xmas/b-inn',
-  'xmas/b-inn-glow',
-  'xmas/b-tavern',
-  'xmas/b-tavern-glow',
-  'xmas/b-villa',
-  'xmas/b-villa-glow',
-  'xmas/b-exchange',
-  'xmas/b-exchange-glow',
-  'xmas/b-smithy',
-  'xmas/b-smithy-glow',
-  'xmas/b-villa-house',
-  'xmas/b-villa-house-glow',
-  'xmas/b-thatched',
-  'xmas/b-thatched-glow',
-  'xmas/b-castle',
-  'xmas/b-castle-glow',
-  'xmas/b-cave-x',
-  'xmas/b-clinic',
-  'xmas/b-clinic-glow',
+  // 크리스마스 시작마을 건물 지붕 눈·처마 전구 겹침과 밤 빛(2026-12-07 시작마을 후속, villageCap). 예전 건물 그림용 겹침(xmas/b-*)은 뺐다.
+  'xmas/cap/inn',
+  'xmas/cap/inn-glow',
+  'xmas/cap/inn-back',
+  'xmas/cap/inn-back-glow',
+  'xmas/cap/villa',
+  'xmas/cap/villa-glow',
+  'xmas/cap/villa-back',
+  'xmas/cap/villa-back-glow',
+  'xmas/cap/tavern',
+  'xmas/cap/tavern-glow',
+  'xmas/cap/tavern-back',
+  'xmas/cap/tavern-back-glow',
+  'xmas/cap/castle',
+  'xmas/cap/castle-glow',
+  'xmas/cap/castle-back',
+  'xmas/cap/castle-back-glow',
+  'xmas/cap/smithy',
+  'xmas/cap/smithy-glow',
+  'xmas/cap/smithy-back',
+  'xmas/cap/smithy-back-glow',
+  'xmas/cap/thatched',
+  'xmas/cap/thatched-glow',
+  'xmas/cap/thatched-back',
+  'xmas/cap/thatched-back-glow',
+  'xmas/cap/exchange',
+  'xmas/cap/exchange-glow',
+  'xmas/cap/exchange-back',
+  'xmas/cap/exchange-back-glow',
+  'xmas/cap/villa-house',
+  'xmas/cap/villa-house-glow',
+  'xmas/cap/villa-house-back',
+  'xmas/cap/villa-house-back-glow',
+  'xmas/cap/clinic',
+  'xmas/cap/clinic-glow',
+  'xmas/cap/clinic-back',
+  'xmas/cap/clinic-back-glow',
+  'xmas/cap/cave-x',
+  'xmas/cap/cave-x-glow',
+  'xmas/cap/cave-x-back',
+  'xmas/cap/cave-x-back-glow',
   'xmas/ornaments',
   'xmas/snow/watchtower',
   'xmas/snow/work-cliff',
@@ -486,14 +516,79 @@ export function spriteUrl(name: string) {
 }
 
 /**
+ * 시작마을 새 건물 그림(2026-12-06 3단계, 네 방향) 가운데 방향 r에 쓰는 열 장(interiorTurn.ts propArt 규칙: 기본 = 회전 0, -x-back = 1, -back = 2, -x = 3,
+ * 동굴만 cave-x가 회전 0이라 cave = 1, cave-x-back = 2, cave-back = 3). 시작마을에서만 쓰는 그림이다.
+ */
+const VILLAGE_BUILDINGS = ['inn', 'villa', 'tavern', 'castle', 'smithy', 'thatched', 'exchange', 'villa/house', 'clinic'];
+const VILLAGE_VIEW_SUFFIX = ['', '-x-back', '-back', '-x'];
+const CAVE_VIEWS = ['cave-x', 'cave', 'cave-x-back', 'cave-back'];
+export function villageViewArts(r: number): SpriteName[] {
+  return [...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3]] as SpriteName[];
+}
+const VILLAGE_VIEW_OF = new Map<string, number>(
+  [0, 1, 2, 3].flatMap((r) => villageViewArts(r).map((name) => [name, r] as [string, number])),
+);
+
+/**
+ * 크리스마스 시작마을 건물의 지붕 눈·처마 전구 겹침과 밤 빛(xmas/cap/<그림>, -glow, 2026-12-07 시작마을 후속, ChatGPT 그림, art-source/village-follow/make_xmas.py).
+ * 기본 그림(회전 0)과 뒷그림(회전 2) 것만 있고, 그 정확한 거울인 두 방향은 좌우로 뒤집어 쓴다. 문이 x면인 건물(노동청·상점·도박장·성·동굴)은 회전 1이 기본 그림의 거울,
+ * 회전 3이 뒷그림의 거울이고, 문이 y면인 건물은 반대다.
+ */
+const X_FACE = new Set(['inn', 'villa', 'tavern', 'castle', 'cave']);
+const CAPS = new Map<string, { src: string; flip: boolean }>();
+for (const building of [...VILLAGE_BUILDINGS, 'cave']) {
+  const views = building === 'cave' ? CAVE_VIEWS : VILLAGE_VIEW_SUFFIX.map((suffix) => building + suffix);
+  const x = X_FACE.has(building);
+  CAPS.set(views[0], { src: views[0], flip: false });
+  CAPS.set(views[2], { src: views[2], flip: false });
+  CAPS.set(views[x ? 1 : 3], { src: views[0], flip: true });
+  CAPS.set(views[x ? 3 : 1], { src: views[2], flip: true });
+}
+const capFile = (src: string) => `xmas/cap/${src.replace('/', '-')}`;
+
+/** 그림 name(시작마을 건물 한 방향)에 얹을 크리스마스 겹침·밤 빛 그림과 좌우 뒤집기. 크리스마스가 아니거나 건물 그림이 아니면 null */
+export function villageCap(name: string): { cap: SpriteName; glow: SpriteName; flip: boolean } | null {
+  const found = XMAS ? CAPS.get(name) : undefined;
+  if (!found) return null;
+  const file = capFile(found.src);
+  return { cap: file as SpriteName, glow: `${file}-glow` as SpriteName, flip: found.flip };
+}
+
+/** 겹침·밤 빛 그림 → 그것을 쓰는 방향들(처음에 읽을지 고를 때) */
+const CAP_VIEWS = new Map<string, Set<number>>();
+for (const [name, { src }] of CAPS) {
+  const r = VILLAGE_VIEW_OF.get(name)!;
+  for (const file of [capFile(src), `${capFile(src)}-glow`]) {
+    if (!CAP_VIEWS.has(file)) CAP_VIEWS.set(file, new Set());
+    CAP_VIEWS.get(file)!.add(r);
+  }
+}
+
+/** 시작마을 방향 r을 그릴 때 있어야 하는 그림: 건물 그림 열 장과 크리스마스면 그 겹침·밤 빛 */
+export function villageViewFiles(r: number): SpriteName[] {
+  const arts = villageViewArts(r);
+  if (!XMAS) return arts;
+  const caps = arts.flatMap((name) => {
+    const cap = villageCap(name);
+    return cap ? [cap.cap, cap.glow] : [];
+  });
+  return [...arts, ...new Set(caps)];
+}
+
+/**
  * 읽지 않는 그림: 크리스마스(XMAS)가 꺼져 있으면 xmas/ 그림(우편함만 빼고, 늘 쓰는 소품), 들판 바닥은 지금 쓰지 않는 판.
  * 우편함 그림은 쪽지 우편함 소품이라 크리스마스와 상관없이 읽는다(campfire.ts VILLAGE_MAILBOX).
+ * 시작마을 건물 그림은 회전 0과 기억한 방향 것만 읽고, 나머지 방향은 처음 돌릴 때 읽는다(2026-12-07 시작마을 후속, GameScene.villageArtsReady).
  */
 function skipped(name: string) {
-  if (name === 'xmas/mailbox') return false;
+  if (name === 'xmas/mailbox' || name === 'xmas/mailbox-back') return false;
+  const capViews = CAP_VIEWS.get(name);
+  if (capViews) return !XMAS || !(capViews.has(0) || capViews.has(savedVillageTurn()));
   if (name.startsWith('xmas/')) return !XMAS;
   const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);
   if (field) return (field[1] !== undefined) !== XMAS || Number(field[2] ?? 0) !== savedVillageTurn();
+  const view = VILLAGE_VIEW_OF.get(name);
+  if (view) return view !== savedVillageTurn();
   return false;
 }
 
