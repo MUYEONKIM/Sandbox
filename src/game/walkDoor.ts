@@ -48,6 +48,8 @@ export class WalkDoor {
   private nextAt = 0;
   /** 이 시각까지는 열어 둔다(건너편에서 막 넘어왔을 때) */
   private holdUntil = 0;
+  /** 장이 바뀔 때 함께 부르는 것(문 위 크리스마스 리스를 닫혀 있을 때만 보이기, xmasDecor.ts) */
+  decor: (() => void) | null = null;
 
   constructor(
     /** 문 그림. 마을 건물 문은 건물 띠에 맞춰 자른 조각 여럿이고, 그 밖의 문은 한 장이다. */
@@ -65,6 +67,12 @@ export class WalkDoor {
   /** 지금 장을 조각마다 그린다(장이 바뀔 때만 부름). */
   private paint() {
     this.images.forEach((image, i) => image.setFrame(this.frameName(this.frame, i)));
+    this.decor?.();
+  }
+
+  /** 다 닫혔는지 */
+  get closed() {
+    return this.frame === 0;
   }
 
   /** tile이 문 앞 칸이면 그 칸의 문 포탈 */

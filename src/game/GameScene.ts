@@ -165,6 +165,7 @@ import {
   COOP,
   isAdventure,
   isDungeon,
+  isIndoor,
   ADVENTURE_GATE_MAP,
   type AdventureMapId,
   type DungeonId,
@@ -271,6 +272,7 @@ import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
 import { AwayCrew } from './awayFriends';
 import { onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_BUILDING_ART, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
 import { XmasTreeView } from './xmasTree';
+import { XmasDecor } from './xmasDecor';
 import { openTreeWindow } from '../ui/treeWindow';
 import { awayFriends, type AwayFriend } from '../net/mail';
 
@@ -645,6 +647,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 건물과 자원처럼 맵을 옮길 때 지워야 하는 그림 */
   private mapImages: Phaser.GameObjects.Image[] = [];
   private readonly covers = new CoverFader(this);
+  /** 모든 맵 크리스마스 장식(2026-12-06, 모험 맵·시작마을 빼고, xmasDecor.ts) */
+  private readonly xmasDecor = new XmasDecor(this);
   /** 화면 밖 블록 그림을 덩어리째 숨긴다(src/game/blockChunks.ts). */
   private readonly blockChunks = new BlockChunks();
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
@@ -1665,6 +1669,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isAdventure(id)) this.showAdvLamps(id);
     this.showSpots(id);
     this.showWalls();
+    // 크리스마스 장식(모험 맵·시작마을 빼고): 문 위 리스가 문 그림을 따라가서 걸어 지나가는 문을 만든 뒤에 놓는다.
+    const decor = this.xmasDecor.show(id, this.world.map.size, this.walkDoors);
+    for (const image of decor.floor) this.covers.add([image]);
+    if (FLOOR_TINT[id]) {
+      this.floorTinted.push(...decor.all);
+      this.tintFloor();
+    }
+    this.xmasDecor.syncBlocks((x, y) => this.world.isOccupied(x, y));
     const boards: Phaser.GameObjects.Image[] = [];
     for (const { sprite, x, y } of this.world.map.trees) {
       const tree = this.addSprite(sprite, x, y);
@@ -1973,6 +1985,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.interiorFloor.setTexture(key).setPosition(left, top);
     }
     this.placeVillaDoor();
+    this.xmasDecor.relayout();
     // 놓인 것: 그림·자리·깊이, 빛 자리
     for (const [key, image] of this.blockImages) {
       const [x, y, z] = key.split(',').map(Number);
@@ -2351,6 +2364,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const { tag } of this.signs) this.tags.remove(tag);
     this.signs = [];
     this.covers.clear();
+    this.xmasDecor.clear();
     this.workFx.clear();
     this.spotImages.clear();
     for (const image of this.mapImages) image.destroy();
@@ -4832,6 +4846,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 끈 그림이 따로 없는 꺼진 등은 켠 그림을 어둡게 칠한다(임시).
     if (isOff(id) && isDim(id)) image.setTint(OFF_TINT);
     this.redressAround(x, y, z, id);
+    this.xmasDecor.syncBlocks((bx, by) => this.world.isOccupied(bx, by));
     const art = blockArt(id);
     if (art.kind === 'door') {
       this.doors.set(`${x},${y}`, { x, y, z, open: false, half: false, closeAt: 0 });
@@ -5823,6 +5838,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.blockExtras.delete(key);
     }
     this.glows.removeBlock(x, y, z);
+    this.xmasDecor.syncBlocks((bx, by) => this.world.isOccupied(bx, by));
     if (!id) return;
     if (isDoor(id)) this.doors.delete(`${x},${y}`);
     this.windows.delete(key);
@@ -7154,12 +7170,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
-   * 크리스마스 동안 모험 맵이 아니고 설정이 켜져 있으면 눈을 흘린다(2026-12-06 사용자 "모험을 제외한 모든맵에서 지금처럼 눈이 내리고",
-   * 예전에는 시작마을·작업장 넷만). 건물 안·빌라 방·던전·전쟁터도 내린다. 눈은 화면에 붙은 그림 한두 장이라 맵 크기와 상관없다.
-   * 그림에 눈을 얹는 것(SNOW_MAPS, capSnow)과 바닥 눈 얼룩(SNOW_GROUND_MAPS)은 바깥 맵 그대로다.
+   * 크리스마스 동안 바깥 맵이고 설정이 켜져 있으면 눈을 흘린다. 2026-12-06 사용자 "모험을 제외한 모든맵에서 지금처럼 눈이 내리고"로
+   * 시작마을·작업장 넷에서 모든 맵으로 넓혔다가, 같은 날 "건물안은 눈이 안와야한다"로 지붕 있는 맵(maps.ts INDOOR)을 다시 뺐다.
+   * 바깥 계단·옥상·발코니·캠프파이어·던전·전쟁터는 내린다. 눈은 화면에 붙은 그림 한두 장이라 맵 크기와 상관없다.
+   * 그림에 눈을 얹는 것(SNOW_MAPS, capSnow)과 바닥 눈 얼룩(SNOW_GROUND_MAPS)은 시작마을·작업장 그대로다.
    */
   syncSnow() {
-    if (XMAS && !isAdventure(this.mapId) && snowOn()) this.snow.show();
+    if (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId) && snowOn()) this.snow.show();
     else this.snow.hide();
   }
 

@@ -68,7 +68,7 @@ export { XMAS_BUILDING_ART, XMAS_SNOWY } from './xmasArt';
 export const XMAS_GLOW_ALPHA: Record<DayPhase, number> = { morning: 0, sunset: 0.55, evening: 1, dawn: 0.65 };
 
 /**
- * 그림 위쪽에 눈을 얹는 맵: 시작마을과 작업장 넷. 내리는 눈은 2026-12-06부터 모험 맵을 뺀 모든 맵이다(GameScene.syncSnow).
+ * 그림 위쪽에 눈을 얹는 맵: 시작마을과 작업장 넷. 내리는 눈은 2026-12-06부터 모험 맵과 건물 안(maps.ts INDOOR)을 뺀 모든 바깥 맵이다(GameScene.syncSnow).
  */
 export const SNOW_MAPS = new Set(['plains', 'quarry', 'logging', 'gathering', 'fishing']);
 /**

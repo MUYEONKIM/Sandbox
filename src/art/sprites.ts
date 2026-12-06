@@ -332,6 +332,22 @@ const NAMES = [
   'xmas/snow/camp/log-a',
   'xmas/snow/campfire/vlog-nw',
   'xmas/snow/camp/stump',
+  // 모든 맵 크리스마스 장식(2026-12-06, 디자인 세션 18 xmas-all-1206.md 3절, ChatGPT 그림 그대로). 쓰는 곳은 src/game/xmasDecor.ts.
+  // 바닥 소품 일곱, 벽 장식(-r 오른쪽 뒤 벽, -l 왼쪽 뒤 벽) 일곱. 눈사람·선물은 마을 그림(xmas/snowman, xmas/gifts)을 같이 쓴다.
+  'xmas/deco/tree-small',
+  'xmas/deco/tree-snow',
+  'xmas/deco/poinsettia',
+  'xmas/deco/sled',
+  'xmas/deco/candy-canes',
+  'xmas/deco/reindeer',
+  'xmas/deco/lantern',
+  'xmas/deco/garland-r',
+  'xmas/deco/garland-l',
+  'xmas/deco/lights-r',
+  'xmas/deco/lights-l',
+  'xmas/deco/wreath-r',
+  'xmas/deco/wreath-l',
+  'xmas/deco/stockings-r',
   // 시작마을 들판 바닥 한 장(2026-12-04 디자인 세션 14 5·6판, webp). 평소 판과 크리스마스 판 가운데 쓰는 것 하나만 읽는다(loadSprites).
   'village/ground-field',
   'village/ground-field-snow',

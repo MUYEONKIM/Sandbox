@@ -496,6 +496,54 @@ export function isAdventure(id: MapId): id is AdventureMapId {
 }
 
 /**
+ * 지붕이 있는 건물 안이면 true, 하늘이 보이는 바깥이면 false(2026-12-06 사용자 "작업장, 대장간 등... 건물안은 눈이 안와야한다", PM이 맵마다 나눔).
+ * 크리스마스에 내리는 눈(GameScene.syncSnow)은 false인 맵에만 내린다. 모험 맵은 따로 빼서 여기 없다.
+ * 맵을 더하면 여기에도 꼭 적는다(빠지면 타입 검사가 막는다).
+ */
+export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
+  // 바깥: 시작마을, 설원, 농장, 전쟁터, 작업장 넷, 던전 둘, 바깥 계단, 옥상 둘, 발코니 둘, 캠프파이어
+  plains: false,
+  snow: false,
+  farm: false,
+  forest: false,
+  quarry: false,
+  logging: false,
+  gathering: false,
+  fishing: false,
+  meadow: false,
+  inferno: false,
+  stairs: false,
+  rooftop: false,
+  villa3: false,
+  balcony4: false,
+  balcony: false,
+  campfire: false,
+  // 건물 안: 아이티공간 층, 엘리베이터 둘, 시작마을 가게와 관청, 빌라 복도와 방
+  tower1: true,
+  tower4: true,
+  tower7: true,
+  tower8: true,
+  elevator: true,
+  villa_lift: true,
+  casino: true,
+  exchange: true,
+  mart: true,
+  smithy: true,
+  labor: true,
+  farmcoop: true,
+  annex: true,
+  hideout: true,
+  villa1: true,
+  villa2: true,
+  ...(Object.fromEntries(VILLA_ROOMS.map((room): [VillaRoomId, boolean] => [villaRoomId(room), true])) as Record<VillaRoomId, boolean>),
+};
+
+/** 지붕이 있는 건물 안 맵인가(모험 맵은 false) */
+export function isIndoor(id: MapId): boolean {
+  return !isAdventure(id) && INDOOR[id];
+}
+
+/**
  * 시작마을 아래쪽 귀퉁이의 '모험하기' 포탈(2026-11-17, 기획 docs/balance/dungeon-rework.md 14장). 예전에는 던전 입장 포탈이었고,
  * 기존 던전 입구는 동굴(CAVE)로 옮겼다. 밟으면 모험 창이 열리고, 모험 필드에서 돌아오면 이 앞에 선다(배포 2).
  * 포탈 색은 예전 던전 입장 빨강을 그대로 둔다(에이전트가 정함).
