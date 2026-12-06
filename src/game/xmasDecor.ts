@@ -1,8 +1,10 @@
 import type Phaser from 'phaser';
 import { sprite, type SpriteName } from '../art/sprites';
-import { depthOf, gridToWorld, projectView, tileCenter, tileCorner, viewTurn } from '../iso';
+import { depthOf, gridToWorld, projectView, tileCenter, tileCorner, toView, viewTurn } from '../iso';
 import { interiorView } from '../art/interior';
-import { isVillaRoom, VILLA_HALL, VILLA_HALL_DOORS, VILLA_ROOM, VILLA_ROOM_DOOR } from './tower';
+import { TURN_FLOORS } from './interiorTurn';
+import type { Area, MapId } from './maps';
+import { FLOORS, isVillaRoom, VILLA_HALL, VILLA_HALL_DOORS, VILLA_ROOM, VILLA_ROOM_DOOR, type TowerId } from './tower';
 import { viewSide, wallAlong, type WallCell } from './roomArt';
 import { WALK_DOOR_SIZE, type WalkDoor } from './walkDoor';
 import { XMAS } from './xmasFlag';
@@ -75,6 +77,8 @@ interface WallRun {
   z: number;
   n?: number;
   depth?: 'wall' | 'front' | number;
+  /** 그림을 좌우로 뒤집어 건다(돌린 보기에서 짝 그림이 없는 것을 반대쪽 벽에 걸 때) */
+  flip?: boolean;
 }
 interface FloorProp {
   a: ArtId;
@@ -95,7 +99,8 @@ const F = (a: ArtId, x: number, y: number): FloorProp => ({ a, x, y });
 const garlands = (x: number, y: number, nr: number, nl = nr) => [R('garland-r', x, y, 72, nr), L('garland-l', x, y, 72, nl)];
 
 /**
- * 자리 표(디자인 세션 18 xmas-all-1206.md 4절, specs/all.json 그대로). 빌라 방 201~210은 화면 회전을 따라가야 해서 villaRoomWalls가 만든다.
+ * 자리 표(디자인 세션 18 xmas-all-1206.md 4절, specs/all.json 그대로). 빌라 방 201~210은 화면 회전을 따라가야 해서 backGarlands가 만든다.
+ * 1.5단계로 도는 건물 안 층 열 곳은 회전 0이면 이 표 그대로, 돌리면 가랜드는 backGarlands, 양말·리스는 turnedItems가 다시 건다.
  * 빌라 복도와 빌라 방의 문 위 리스는 문 그림을 따라 doorWreaths가 단다.
  */
 const DECOR: Readonly<Record<string, MapDecor>> = {
@@ -170,17 +175,44 @@ function hasXmasDecor(mapId: string) {
 }
 
 /**
- * 빌라 방 벽 가랜드: 지금 화면 회전에서 뒤 벽이 된 두 변(보기 사각형의 위 두 변)을 따라 단다(Q/E로 돌려도 뒤 벽을 따라감, 제가 정한 것).
- * 길이가 짝수 칸인 벽은 모서리부터, 홀수 칸인 벽은 반 칸 띄워 시작한다(회전 0에서 시안 R(16, 16) ×8, L(16, 16.5) ×6과 같다).
+ * 뒤 벽 가랜드(빌라 방, 돌린 건물 안 층): 지금 화면 회전에서 뒤 벽이 된 두 변(보기 사각형의 위 두 변)을 따라 단다(Q/E로 돌려도 뒤 벽을 따라감, 제가 정한 것).
+ * 길이가 짝수 칸인 벽은 모서리부터, 홀수 칸인 벽은 반 칸 띄워 시작한다(빌라 방은 회전 0에서 시안 R(16, 16) ×8, L(16, 16.5) ×6과 같다).
+ * 1.5단계로 도는 건물 안 층 열 곳은 벽 길이가 모두 짝수 칸이라, 회전 0이면 표의 garlands와 같은 자리다.
  */
-function villaRoomWalls(size: number): WallRun[] {
-  const [vx0, vy0, vx1, vy1] = interiorView(VILLA_ROOM, viewTurn(), size).view;
+function backGarlands(area: Area, size: number): WallRun[] {
+  const [vx0, vy0, vx1, vy1] = interiorView(area, viewTurn(), size).view;
   const run = (side: 'R' | 'L', length: number): WallRun => {
     const skip = length % 2 ? 0.5 : 0;
     const n = Math.floor((length - skip) / 2);
     return side === 'R' ? R('garland-r', vx0 + skip, vy0, 72, n) : L('garland-l', vx0, vy0 + skip, 72, n);
   };
   return [run('R', vx1 - vx0 + 1), run('L', vy1 - vy0 + 1)];
+}
+
+/** side 벽에 거는 그림: 이름 끝(-r, -l)이 벽과 다르면 짝 그림을 쓰고, 짝이 없으면(양말) 같은 그림을 좌우로 뒤집는다. */
+function sideArt(a: ArtId, side: 'R' | 'L'): { a: ArtId; flip: boolean } {
+  const own = a.endsWith('-r') ? 'R' : a.endsWith('-l') ? 'L' : side;
+  if (own === side) return { a, flip: false };
+  const pair = `${a.slice(0, -2)}-${side === 'R' ? 'r' : 'l'}`;
+  return pair in ART ? { a: pair as ArtId, flip: false } : { a, flip: true };
+}
+
+/**
+ * 돌린 건물 안 층의 한 점짜리 벽 장식(1층 양말, 대장간·농협 리스): 걸린 월드 벽이 지금 뒤 벽이면 그 벽의 같은 자리에 걸고,
+ * 앞 변이 되면 놓지 않는다(빌라 방 현관문 리스와 같은 셈, 제가 정한 것). 벽 내용(창·엘리베이터 문)도 월드 벽을 따라 돌아서 빈 벽 자리 그대로다.
+ * 여러 칸을 잇는 줄(가랜드)은 backGarlands가 뒤 벽 둘에 다시 건다.
+ */
+function turnedItems(runs: readonly WallRun[]): WallRun[] {
+  const out: WallRun[] = [];
+  for (const run of runs) {
+    if (ART[run.a].span > 1 || (run.n ?? 1) !== 1) continue;
+    const side = viewSide({ x: 0, y: 0, side: run.side === 'R' ? 'right' : 'left' });
+    if (!side) continue;
+    const at = toView(run.x, run.y);
+    const turned = side === 'right' ? 'R' : 'L';
+    out.push({ ...run, ...sideArt(run.a, turned), side: turned, x: at.x, y: at.y });
+  }
+  return out;
 }
 
 /** 벽 장식 줄 n개를 이어 구운 텍스처 이름(처음 쓸 때 한 번 굽고 맵끼리 같이 쓴다). R은 오른쪽 아래로, L은 왼쪽 아래로 이어진다. */
@@ -251,7 +283,7 @@ export class XmasDecor {
     return { all: [...this.walls, ...this.wreaths.map((w) => w.image), ...this.floor.map((f) => f.image)], floor: this.floor.map((f) => f.image) };
   }
 
-  /** 화면 회전이 바뀐 뒤(빌라 방 Q/E): 바닥 소품 자리·깊이, 벽 장식, 문 위 리스를 지금 보기로 다시 놓는다. */
+  /** 화면 회전이 바뀐 뒤(빌라 방·건물 안 층 Q/E): 바닥 소품 자리·깊이, 벽 장식, 문 위 리스를 지금 보기로 다시 놓는다. */
   relayout() {
     if (!this.mapId) return;
     this.placeFloor();
@@ -293,16 +325,22 @@ export class XmasDecor {
   }
 
   /**
-   * 벽 장식을 다시 만든다. 빌라 방이 아닌 맵은 지금 돌릴 수 없어 회전 0의 자리이고, 돌린 보기에서는 놓지 않는다
-   * (건물 안 층 회전 1.5단계가 들어오면 그 맵도 뒤 벽을 따라가게 바꾼다, 제가 정한 것).
+   * 벽 장식을 다시 만든다. 빌라 방과 1.5단계로 도는 건물 안 층 열 곳(TURN_FLOORS)은 지금 보기의 뒤 벽을 따라 다시 걸고
+   * (건물 안 층의 회전 0은 표 그대로), 돌지 않는 맵은 회전 0의 자리이고 돌린 보기에서는 놓지 않는다.
    */
   private placeWalls() {
     for (const image of this.walls) image.destroy();
     this.walls = [];
-    const villaRoom = isVillaRoom(this.mapId);
-    if (!villaRoom && viewTurn()) return;
-    const decor = DECOR[this.mapId];
-    const runs = villaRoom ? villaRoomWalls(this.size) : (decor?.walls ?? []);
+    const id = this.mapId;
+    const turned = viewTurn() !== 0;
+    const villaRoom = isVillaRoom(id);
+    if (turned && !villaRoom && !TURN_FLOORS.has(id as MapId)) return;
+    const decor = DECOR[id];
+    const runs = villaRoom
+      ? backGarlands(VILLA_ROOM, this.size)
+      : turned
+        ? [...backGarlands(FLOORS[id as TowerId].area, this.size), ...turnedItems(decor?.walls ?? [])]
+        : (decor?.walls ?? []);
     for (const run of runs) {
       const depth = run.depth === 'front' ? frontDepth(decor) : typeof run.depth === 'number' ? run.depth : XMAS_WALL_DEPTH;
       const total = run.n ?? 1;
@@ -310,12 +348,15 @@ export class XmasDecor {
         const n = Math.min(RUN_CHUNK, total - k0);
         const a = ART[run.a];
         const along = k0 * a.span;
-        // 빌라 방은 보기 좌표(회전한 뒤 뒤 벽), 다른 맵은 회전 0이라 보기 좌표와 월드 좌표가 같다.
+        // 매다는 점: 뒤집어 걸면 그림 안에서 좌우가 바뀐다(한 점짜리만 뒤집는다).
+        const hx = run.flip ? a.w - 1 - a.hx : a.hx;
+        // 보기 좌표(돌린 맵은 돌린 뒤의 뒤 벽, 회전 0이면 월드 좌표와 같다)
         const p = run.side === 'R' ? projectView(run.x + along, run.y) : projectView(run.x, run.y + along);
-        const left = p.x - a.hx - (run.side === 'L' ? (n - 1) * a.span * 16 : 0);
+        const left = p.x - hx - (run.side === 'L' ? (n - 1) * a.span * 16 : 0);
         const image = this.scene.add
           .image(left, p.y - run.z - a.hy, runTexture(this.scene, run.a, run.side, n))
           .setOrigin(0, 0)
+          .setFlipX(!!run.flip)
           .setDepth(depth);
         this.walls.push(image);
       }
