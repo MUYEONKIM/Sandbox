@@ -1,37 +1,57 @@
-/* 캐릭터 꾸미기 창(2026-12-06 캐릭터 도트 꾸미기 3단계, lookEditor.ts). 크기·색은 코드 세션 19가 정함. */
+/*
+ * 캐릭터 꾸미기 창(2026-12-06 캐릭터 도트 꾸미기 3단계, lookEditor.ts). 처음 크기·색은 코드 세션 19가 정함.
+ * 2026-12-06 배치를 다시 짬(사용자 "팝업창 내부의 정렬이 안 되어 있다", 꾸미기 UI 세션이 정한 것):
+ * - 왼쪽 '그리는 곳': 판 탭 넷이 판과 도구 줄을 합친 폭에 같은 폭으로 놓이고, 그 아래 판(왼쪽)과 도구 줄(오른쪽).
+ *   도구 줄은 그리기 도구 넷 | 선 | 되돌리기·다시 하기, 앞에서 가져오기는 판 아래 끝에 맞춘다.
+ * - 오른쪽: 미리보기와 하의 | 선 | 색 | '시작 머리' 선 | '기본 캐릭터' 선. 왼쪽과는 세로 선으로 나눈다.
+ * - 같은 종류 단추(탭·도구·하의)는 글자 14px, 높이 34px. 도구와 하의 단추는 폭도 같다(가장 긴 '앞에서 가져오기'가 한 줄에 드는 128px).
+ * - 시작 머리와 기본 캐릭터는 같은 7칸 격자라 세로 줄이 맞고, 색 판·미리보기 줄과 오른쪽 끝이 같다.
+ * - PC는 판 상자 높이가 오른쪽 묶음 높이를 따라가 왼쪽·오른쪽 아래 끝이 맞는다(판 캔버스는 상자 크기에 끼지 않게 띄워 둠).
+ */
 
 .modal.look-editor {
-  width: min(840px, 100%);
+  width: min(872px, 100%);
   gap: 10px;
 }
 
 .look-main {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+  column-gap: 10px;
 }
 
 .look-left,
 .look-right {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-width: 0;
 }
 
+.look-left {
+  gap: 6px;
+}
+
+.look-right {
+  padding-left: 12px;
+  border-left: 2px solid var(--slot-sunken);
+}
+
 .look-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
 
-/* 탭·도구·하의 단추는 게임 단추 그림(#hud button), 고른 것은 #hud button.chosen 모양 */
+/* 탭·도구·하의 단추는 게임 단추 그림(#hud button), 고른 것은 #hud button.chosen 모양. 크기를 하나로 맞춘다. */
 .look-tab,
 .look-tool,
 .look-chip {
-  padding: 0 8px;
+  height: 34px;
+  min-width: 0;
+  padding: 0 4px;
   font: inherit;
   font-size: 14px;
+  line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -42,83 +62,104 @@
   cursor: default;
 }
 
-.look-tool[hidden] {
-  display: none;
-}
-
 .look-work {
+  flex: 1 1 auto;
   display: flex;
   gap: 8px;
-  align-items: flex-start;
 }
 
-/* 판 상자: 판 캔버스가 이 안에 들어가는 가장 큰 정수 배율로 그려진다(lookEditor.ts layout). */
+/*
+ * 판 상자: 판 캔버스가 이 안에 들어가는 가장 큰 정수 배율로 가운데에 그려진다(lookEditor.ts layout).
+ * 폭 290px은 머리 판(22칸)이 13배로 꼭 맞는 폭. 바탕은 판의 어둡게 덮인 칸과 같은 색이라 판 둘레 빈 곳이 판 바깥처럼 보인다.
+ */
 .look-board-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 300px;
-  height: 352px;
-  background: var(--panel-edge);
+  position: relative;
+  flex: none;
+  width: 290px;
+  min-height: 204px;
+  background: #2c2223;
   border: 2px solid var(--slot-sunken);
 }
 
 .look-board {
+  position: absolute;
+  inset: 0;
   display: block;
+  margin: auto;
   image-rendering: pixelated;
   cursor: crosshair;
   touch-action: none;
 }
 
 .look-tools {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 78px;
+  width: 128px;
 }
 
-.look-tool {
-  padding: 0 4px;
-  font-size: 13px;
+/* 묶음 사이 선: 창 안의 선은 모두 2px 황토색(칸 테두리 색) */
+.look-tool-sep {
+  flex: none;
+  height: 2px;
+  margin: 4px 0;
+  background: var(--slot-sunken);
 }
 
+/* 앞에서 가져오기는 판 아래 끝에 맞춘다. 앞 판에서는 자리를 둔 채 숨겨 탭을 바꿔도 단추가 움직이지 않는다. */
 .look-copy {
-  white-space: normal;
-  line-height: 1.2;
+  margin-top: auto;
 }
 
+#hud .look-copy[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+/* 미리보기 줄: 무대(미리보기 그림이 가운데)와 하의 단추 셋. 하의 단추는 무대 위·아래 끝에 맞춘다. */
 .look-top {
   display: flex;
-  gap: 12px;
-  align-items: center;
+  gap: 8px;
 }
 
-.look-bottoms {
+.look-stage {
+  flex: 1 1 auto;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 90%, #4a3a2c 0 30%, var(--panel-edge) 70%);
+  border: 2px solid var(--slot-sunken);
 }
 
 .look-preview {
-  flex: none;
+  display: block;
   width: 144px;
-  height: 150px;
-  background: radial-gradient(ellipse at 50% 90%, #4a3a2c 0 30%, var(--panel-edge) 70%);
-  border: 2px solid var(--slot-sunken);
+  max-width: 100%;
+  height: auto;
   image-rendering: pixelated;
 }
 
-.look-label {
-  color: var(--text-dim);
-  font-size: 13px;
+.look-bottoms {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  width: 128px;
 }
 
+/* 색 판: 미리보기 줄 아래 선 다음 */
 .look-palette {
-  max-width: 336px;
   display: grid;
   grid-template-columns: repeat(var(--ramps, 16), minmax(0, 1fr));
   grid-template-rows: repeat(3, auto);
   gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 2px solid var(--slot-sunken);
 }
 
 /* 색 칸과 그림 단추는 게임 단추 그림을 쓰지 않는다(그림이 바탕을 덮음). */
@@ -136,14 +177,41 @@
   box-shadow: 0 0 0 2px var(--gold);
 }
 
+/* 시작 머리·기본 캐릭터 묶음: 이름 뒤로 선이 이어진다(정보창 묶음 이름처럼 굵게). */
+.look-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.look-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.look-label::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: var(--slot-sunken);
+}
+
 .look-heads,
 .look-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
 }
 
 #hud .look-thumb {
+  min-width: 0;
   padding: 1px;
   line-height: 0;
   background: var(--panel-edge);
@@ -163,13 +231,13 @@
 
 .look-thumb canvas {
   width: 44px;
-  height: 44px;
+  max-width: 100%;
+  height: auto;
   image-rendering: pixelated;
 }
 
 .look-thumb-tall canvas {
   width: 40px;
-  height: 78px;
 }
 
 .look-status {
@@ -190,7 +258,8 @@
 /*
  * PC(너비 601px부터): 제목과 [취소][저장] 줄은 창 위·아래에 두고 가운데(.look-main)만 굴린다(2026-12-06 PM "꾸미기 창 맨 아래 [취소][저장] 잘림").
  * 창 높이는 아래 막대 위 공간까지라(.modal max-height, style.css --bottom-bar) 1280×720에서 창 전체가 50px 넘쳐 단추가 굴려야만 보였다.
- * 판 상자는 화면 높이에 맞춰 줄인다(잰 값: 가운데 칸 = 화면 높이 − 아래 막대 − 148px, 판 위 탭 44px, 4px 여유).
+ * 판과 도구 줄은 가운데 칸 맨 위에서 다 보이는 높이까지만 늘인다(잰 값: 가운데 칸 = 화면 높이 − 아래 막대 − 156px, 낮은 화면은 140px.
+ * 판 위 탭 34px과 사이 6px을 더 뺀다). 오른쪽 묶음이 가운데 칸보다 길면(1366×657은 44px) 가운데만 굴린다.
  * 휴대폰(600px 아래)과 높이 500px 아래(휴대폰 가로 등, 가운데 칸이 너무 좁아짐)는 예전처럼 창 전체를 굴린다.
  */
 @media (min-width: 601px) and (min-height: 500px) {
@@ -215,8 +284,8 @@
     display: none;
   }
 
-  .look-board-box {
-    height: clamp(200px, calc(100vh - var(--bottom-bar) - 196px), 352px);
+  .look-work {
+    max-height: calc(100vh - var(--bottom-bar) - 196px);
   }
 }
 
@@ -230,29 +299,16 @@
     line-height: 1.2;
   }
 
-  .look-right {
-    gap: 3px;
+  .look-work {
+    max-height: calc(100vh - var(--bottom-bar) - 180px);
   }
 
   .look-preview {
     width: 96px;
-    height: 100px;
-  }
-
-  .look-bottoms {
-    gap: 2px;
-  }
-
-  .look-chip {
-    line-height: 1.2;
-  }
-
-  .look-label {
-    line-height: 1;
   }
 }
 
-/* 좁은 화면(휴대폰): 한 줄로 쌓는다. 판은 화면 너비, 높이는 화면의 36%까지, 도구는 판 아래 가로 줄, 그 아래 색판. */
+/* 좁은 화면(휴대폰): 한 줄로 쌓는다. 판은 화면 너비, 높이는 화면의 36%까지, 도구는 판 아래 네 칸 격자, 그 아래 색 판. */
 @media (max-width: 600px) {
   .modal.look-editor {
     padding: 12px 10px 10px;
@@ -260,21 +316,17 @@
 
   .look-main {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    row-gap: 10px;
   }
 
-  .look-tabs {
-    justify-content: center;
-  }
-
-  .look-tab {
-    flex: 1;
-    padding: 6px 4px;
+  .look-tab,
+  .look-tool,
+  .look-chip {
+    height: 40px;
   }
 
   .look-work {
     flex-direction: column;
-    align-items: stretch;
   }
 
   .look-board-box {
@@ -282,39 +334,47 @@
     height: min(36vh, 300px);
   }
 
-  /* 색판을 판 바로 아래(오른쪽 칸 맨 위)로: 색을 고르며 그릴 때 창을 굴리지 않게 */
-  .look-palette {
-    order: -1;
-    max-width: none;
-  }
-
+  /* 도구: 첫 줄 그리기 도구 넷, 둘째 줄 되돌리기·다시 하기·앞에서 가져오기(두 칸) */
   .look-tools {
-    flex-direction: row;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: auto;
   }
 
-  .look-tool {
-    flex: 1 1 auto;
-    padding: 7px 6px;
+  .look-tool-sep {
+    display: none;
+  }
+
+  .look-copy {
+    grid-column: span 2;
+    margin-top: 0;
+  }
+
+  .look-right {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* 색 판을 도구 바로 아래(오른쪽 묶음 맨 위)로: 색을 고르며 그릴 때 창을 굴리지 않게. 선은 미리보기 줄 위로 옮긴다. */
+  .look-palette {
+    order: -1;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 
   .look-top {
-    justify-content: center;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 2px solid var(--slot-sunken);
+  }
+
+  .look-bottoms {
+    width: 104px;
   }
 
   #hud .look-swatch {
     border-width: 1px;
-  }
-
-  .look-thumb canvas {
-    width: 40px;
-    height: 40px;
-  }
-
-  .look-thumb-tall canvas {
-    width: 36px;
-    height: 70px;
   }
 }
 

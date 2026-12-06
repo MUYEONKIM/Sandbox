@@ -197,6 +197,8 @@ export function openLookEditor(root: HTMLElement, options: LookEditorOptions) {
     });
     return button;
   });
+  // 그리기 도구와 되돌리기·다시 하기 사이 선(휴대폰은 안 보임)
+  element('look-tool-sep', tools);
   const undoButton = element('look-tool', tools, 'button') as HTMLButtonElement;
   undoButton.type = 'button';
   undoButton.textContent = '되돌리기';
@@ -215,10 +217,11 @@ export function openLookEditor(root: HTMLElement, options: LookEditorOptions) {
     });
   });
 
-  // ── 오른쪽: 미리보기, 팔레트, 하의, 시작 머리, 기본 캐릭터 ──
+  // ── 오른쪽: 미리보기와 하의, 팔레트, 시작 머리, 기본 캐릭터(묶음 사이는 선으로 나눔, lookEditor.css) ──
   const right = element('look-right', main);
   const top = element('look-top', right);
-  const preview = element('look-preview', top, 'canvas') as HTMLCanvasElement;
+  const stage = element('look-stage', top);
+  const preview = element('look-preview', stage, 'canvas') as HTMLCanvasElement;
   preview.width = PREVIEW_W;
   preview.height = PREVIEW_H;
   const pg = preview.getContext('2d')!;
@@ -252,8 +255,9 @@ export function openLookEditor(root: HTMLElement, options: LookEditorOptions) {
   }
   palette.style.setProperty('--ramps', String(LOOK_RAMP_COUNT));
 
-  element('look-label', right).textContent = '시작 머리';
-  const heads = element('look-heads', right);
+  const headSection = element('look-sec', right);
+  element('look-label', headSection).textContent = '시작 머리';
+  const heads = element('look-heads', headSection);
   for (const head of LOOK_HEADS) {
     const button = element('look-thumb', heads, 'button') as HTMLButtonElement;
     button.type = 'button';
@@ -269,8 +273,9 @@ export function openLookEditor(root: HTMLElement, options: LookEditorOptions) {
     );
   }
 
-  element('look-label', right).textContent = '기본 캐릭터';
-  const presets = element('look-presets', right);
+  const presetSection = element('look-sec', right);
+  element('look-label', presetSection).textContent = '기본 캐릭터';
+  const presets = element('look-presets', presetSection);
   LOOK_PRESETS.forEach((preset, i) => {
     const button = element('look-thumb look-thumb-tall', presets, 'button') as HTMLButtonElement;
     button.type = 'button';
