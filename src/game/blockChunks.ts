@@ -29,6 +29,7 @@ export class BlockChunks {
   private readonly chunks = new Map<number, Chunk>();
   private readonly bounds = new Phaser.Geom.Rectangle();
   private viewKey = '';
+  private held = false;
   /** 화면 범위를 다시 볼 때 부른다(등 빛이 켤 플레이어 조명을 다시 고른다, lights.ts). */
   onView: ((view: Phaser.Geom.Rectangle) => void) | null = null;
 
@@ -75,14 +76,36 @@ export class BlockChunks {
     this.viewKey = '';
   }
 
+  /**
+   * 화면 회전 애니메이션(turnMotion.ts) 동안: 화면 밖 덩어리도 돌아 들어올 수 있어 모두 보이고, 화면과 견주기를 멈춘다.
+   * 끝나면(false) 다음 update에서 다시 견준다.
+   */
+  hold(on: boolean) {
+    this.held = on;
+    this.viewKey = '';
+    if (!on) return;
+    let added: Phaser.GameObjects.Image | null = null;
+    for (const chunk of this.chunks.values()) {
+      if (chunk.shown) continue;
+      chunk.shown = true;
+      for (const [image, layer] of chunk.images) {
+        image.addToDisplayList(layer);
+        if (!layer) added = image;
+      }
+    }
+    added?.scene.children.depthSort();
+  }
+
   /** 맵을 떠날 때 부른다(그림은 부르는 쪽이 지운다). */
   clear() {
     this.chunks.clear();
     this.viewKey = '';
+    this.held = false;
   }
 
   /** 카메라가 이번 프레임의 화면 범위를 정한 뒤(FOLLOW_UPDATE) 부른다. 범위가 STEP 안에서만 움직였으면 아무것도 하지 않는다. */
   update(view: Phaser.Geom.Rectangle) {
+    if (this.held) return;
     const key = `${Math.floor(view.x / STEP)},${Math.floor(view.y / STEP)},${Math.round(view.width)},${Math.round(view.height)}`;
     if (key === this.viewKey) return;
     this.viewKey = key;

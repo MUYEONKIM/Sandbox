@@ -278,6 +278,14 @@ export class PetFollower {
     return { x: this.x, y: this.y };
   }
 
+  /** 화면 회전 애니메이션(turnMotion.ts)에서 펫과 같이 옮길 그림들(기준 땅 점은 anchor) */
+  turnParts() {
+    const parts: Phaser.GameObjects.Image[] = [this.image];
+    if (this.badge) parts.push(this.badge);
+    for (const image of Object.values(this.fx)) if (image) parts.push(image);
+    return parts;
+  }
+
   /** 머리 위(말풍선·하트 자리) */
   get head() {
     return { x: this.x, y: this.y - HEAD };

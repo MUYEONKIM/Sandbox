@@ -181,8 +181,8 @@ function hasXmasDecor(mapId: string) {
  * 길이가 짝수 칸인 벽은 모서리부터, 홀수 칸인 벽은 반 칸 띄워 시작한다(빌라 방은 회전 0에서 시안 R(16, 16) ×8, L(16, 16.5) ×6과 같다).
  * 1.5단계로 도는 건물 안 층 열 곳은 벽 길이가 모두 짝수 칸이라, 회전 0이면 표의 garlands와 같은 자리다.
  */
-function backGarlands(area: Area, size: number): WallRun[] {
-  const [vx0, vy0, vx1, vy1] = interiorView(area, viewTurn(), size).view;
+function backGarlands(area: Area, size: number, r = viewTurn()): WallRun[] {
+  const [vx0, vy0, vx1, vy1] = interiorView(area, r, size).view;
   const run = (side: 'R' | 'L', length: number): WallRun => {
     const skip = length % 2 ? 0.5 : 0;
     const n = Math.floor((length - skip) / 2);
@@ -283,6 +283,40 @@ export class XmasDecor {
     this.placeWalls();
     this.hangWreaths(doors);
     return { all: [...this.walls, ...this.wreaths.map((w) => w.image), ...this.floor.map((f) => f.image)], floor: this.floor.map((f) => f.image) };
+  }
+
+  /**
+   * 돌릴 수 있는 맵에 들어왔을 때: 다른 세 방향의 뒤 벽 가랜드 텍스처를 한 장씩 미리 굽는 일(쉬는 프레임에 FloorBaker가 나눠 부름).
+   * 처음 돌 때 새 길이를 굽느라 도는 애니메이션 반쯤에서 11ms쯤 멈추던 것을 없앤다(2026-12-06 회전 2단계, 제가 정한 것).
+   */
+  *warmTurns(): Generator<void, void, void> {
+    const id = this.mapId;
+    if (!id || (!isVillaRoom(id) && !TURN_FLOORS.has(id as MapId))) return;
+    const area = isVillaRoom(id) ? VILLA_ROOM : FLOORS[id as TowerId].area;
+    for (let r = 0; r < 4; r++) {
+      for (const run of backGarlands(area, this.size, r)) {
+        const total = run.n ?? 1;
+        for (let k0 = 0; k0 < total; k0 += RUN_CHUNK) {
+          if (this.mapId !== id) return;
+          const key = `xmas-run-${run.a}-${Math.min(RUN_CHUNK, total - k0)}`;
+          if (this.scene.textures.exists(key)) continue;
+          runTexture(this.scene, run.a, run.side, Math.min(RUN_CHUNK, total - k0));
+          yield;
+        }
+      }
+    }
+    // 돌린 보기에서 다른 벽으로 옮겨 거는 한 점짜리 장식(대장간·농협 리스는 짝 그림으로 바뀜): 처음 돌 때 18ms쯤 멈추던 것
+    if (isVillaRoom(id)) return;
+    for (const run of DECOR[id]?.walls ?? []) {
+      if (ART[run.a].span > 1 || (run.n ?? 1) !== 1) continue;
+      for (const side of ['R', 'L'] as const) {
+        const { a } = sideArt(run.a, side);
+        if (this.mapId !== id) return;
+        if (this.scene.textures.exists(`xmas-run-${a}-1`)) continue;
+        runTexture(this.scene, a, side, 1);
+        yield;
+      }
+    }
   }
 
   /** 화면 회전이 바뀐 뒤(빌라 방·건물 안 층 Q/E): 바닥 소품 자리·깊이, 벽 장식, 문 위 리스를 지금 보기로 다시 놓는다. */

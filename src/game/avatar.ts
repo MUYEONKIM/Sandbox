@@ -262,6 +262,16 @@ export class Avatar {
     return this.image;
   }
 
+  /** 화면 회전 애니메이션(turnMotion.ts)에서 이 사람과 같이 옮길 그림들. 기준 땅 점은 anchor다. */
+  turnParts() {
+    const parts: (Phaser.GameObjects.Image | Phaser.GameObjects.Container)[] = [this.image, this.gun, this.shadow];
+    if (this.torch) parts.push(this.torch);
+    if (this.glow) parts.push(this.glow);
+    if (this.goldSlash) parts.push(this.goldSlash.box);
+    if (this.muzzle) parts.push(this.muzzle);
+    return parts;
+  }
+
   get moving() {
     return this.t < 1;
   }
@@ -404,6 +414,8 @@ export class Avatar {
   /** 화면 회전(Q/E) 뒤: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고른다. 앉은 자세는 부르는 쪽이 다시 입힌다. */
   refaceView() {
     this.face(this.dir.dx, this.dir.dy);
+    // 그림 자리·땅 점도 바로 새 배치로 옮긴다(화면 회전 애니메이션이 반쯤 바꾼 그 프레임에 새 자리로 그리게, 2026-12-06).
+    this.sync();
     this.pet?.relayout();
   }
 

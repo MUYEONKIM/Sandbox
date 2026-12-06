@@ -5,6 +5,7 @@ import { BackdropFloorJob, hasBackdropFloor, paintBackdropPlaceholder, paintWork
 import type { BackdropSource } from '../art/backdropFloor';
 import {
   interiorOrigin,
+  interiorPieces,
   interiorView,
   paintInterior,
   paintRailing,
@@ -93,7 +94,7 @@ import {
   TILE_W,
   ZOOM,
 } from '../config';
-import { areaDepth, depthOf, gridToWorld, keepDepth, projectView, setView, tileCenter, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
+import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
 import { cropOfSeed, isBlockItem, isGearRef, isPotion, isSeed, itemName, WEAPON_IDS, WEAPONS, type ItemId, type PotionId, type WeaponId } from '../items';
 import type {
@@ -141,6 +142,7 @@ import type { PetAct } from '../net/pets';
 import { BULLET_HEIGHT, Bullets, type BulletTarget } from './bullets';
 import { sameArm, setGoldNight, type HeldArm } from './weaponGlow';
 import { BlockChunks } from './blockChunks';
+import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { BIG_FLOORS, FloorBaker, interiorKey, propArt, propStrips, removeFloorTexture, TURN_FLOORS } from './interiorTurn';
@@ -310,10 +312,13 @@ const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId);
 /** 빌라 방 바닥·벽 그림 텍스처 이름(회전마다 한 장, 열 방이 같이 씀). 회전 0은 예전 이름 그대로 */
 const villaRoomKey = (r: number) => (r ? `interior-villa-room-r${r}` : 'interior-villa-room');
 const TURN_KEY = 'view-turn:';
-/** 한 번 돈 뒤 다음 회전까지(ms): 1초에 4번까지(제가 정한 것) */
-const TURN_GAP_MS = 250;
-/** 돌리는 순간을 덮는 짧은 어둡기에서 밝히기(ms, 제가 정한 것) */
-const TURN_FADE_MS = 140;
+/**
+ * 90도 도는 애니메이션 길이(ms, 2026-12-06 회전 2단계, 제가 정한 것). 도는 동안 또 누르면 마지막 것 하나만 기억했다가 다 돈 뒤에 돈다.
+ * 예전(1.5단계)의 0.14초 어둡기에서 밝히기와 0.25초 간격은 없앴다(사용자 "깜빡거리는 애니메이션은 이상하다").
+ */
+const TURN_MS = 400;
+/** 다 돈 뒤 움직이기 시작하면 카메라가 나를 따라가는 자리로 옮겨 가는 빠르기(ms, 지수 감쇠 시간, 제가 정한 것) */
+const TURN_CAMERA_EASE_MS = 120;
 /** 돌린 화면에서 맵 소품이 덮으면 반투명하게 둘 NPC 그림 위쪽 줄 수(머리와 어깨, 그림 22 × 40의 절반, 제가 정한 것) */
 const NPC_HEAD_ROWS = 20;
 
@@ -900,10 +905,22 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 건물 안 층 바닥·벽 그림과 빌라 방 현관문 그림(화면 회전 때 바꿔 끼움). 다른 맵이면 null */
   private interiorFloor: Phaser.GameObjects.Image | null = null;
   private villaDoorImage: Phaser.GameObjects.Image | null = null;
-  /** Q/E: 아직 하지 않은 마지막 회전(±1, 없으면 0), 기다리는 타이머, 마지막으로 돈 시각 */
+  /** Q/E: 아직 하지 않은 마지막 회전(±1, 없으면 0). 걸음이 끝나거나 돌던 것이 끝나면 한다. */
   private turnWanted: 1 | -1 | 0 = 0;
-  private turnTimer: Phaser.Time.TimerEvent | null = null;
-  private turnAt = -Infinity;
+  /**
+   * 회전 애니메이션(2026-12-06 회전 2단계, turnMotion.ts): 움직이는 엔진, 도는 동안·다 돈 뒤 카메라가 가운데에 두는 점(월드 px),
+   * 누른 순간 화면 가운데 땅 점(격자 소수 좌표, 새 배치에서 그 점을 다시 찾음), 돌아갈 방향, 다 돈 뒤 카메라를 붙잡아 둔 동안의 내 자리,
+   * 그림마다 따로 정한 움직이는 법(소품 띠·나가는 문), 벽 간판의 벽 밑 땅 점.
+   */
+  private turnMotion!: TurnMotion;
+  private readonly turnFocus = { x: 0, y: 0 };
+  private turnGround = { gx: 0, gy: 0 };
+  private turnTo = 0;
+  private turnHold: { x: number; y: number; moved: boolean } | null = null;
+  private readonly turnRigs = new Map<Phaser.GameObjects.GameObject, () => Mover | null>();
+  /** 이 층의 소품 자리(showTurnProp): 다른 방향 띠 그림을 미리 만들 때 쓴다(warmTurnProps). */
+  private turnProps: Building[] = [];
+  private readonly signBases = new Map<string, () => Point>();
   /** 회전을 잰 값(개발 확인용): 바닥 굽기와 바꾸는 일 ms */
   readonly turnTimes: { r: number; bakeMs: number; swapMs: number }[] = [];
   /**
@@ -912,7 +929,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 포탈·문을 덮어 반투명하게 둔 놓인 블록. 맵을 떠나면 비운다.
    */
   readonly floorBaker = new FloorBaker(this, (id, r) => this.floorBaked(id, r));
-  private turnPending: number | null = null;
+  private turnPending: { r: number; step: 1 | -1 } | null = null;
   private viewRelayout: (() => void)[] = [];
   private viewCovers: Phaser.GameObjects.Image[] = [];
   private readonly keptBlocks = new Set<Phaser.GameObjects.Image>();
@@ -965,6 +982,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   create() {
     startTicker(WORK_TICK_MS, () => this.updateWork());
+    // 화면 회전 애니메이션(2026-12-06 회전 2단계): 첫 맵을 그리기(showMap) 전에 만든다.
+    this.turnMotion = new TurnMotion(this, {
+      collect: () => this.collectTurn(),
+      swap: () => this.swapTurn(),
+      placed: () => this.placeTurnTags(),
+      done: () => this.endTurn(),
+    });
     this.createTextures();
     this.ground = this.add.image(0, 0, this.groundTexture(this.mapId)).setOrigin(0, 0).setDepth(DEPTH_GROUND);
     this.daylight = new Daylight(this, DEPTH_DAYLIGHT);
@@ -1094,6 +1118,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!this.canAct && !this.chat.isOpen) return;
+      // 화면이 도는 동안(0.4초)에는 누른 자리가 보이는 그림과 맞지 않아 누르기를 받지 않는다(제가 정한 것).
+      if (this.turnMotion.busy) return;
       if (pointer.wasTouch) {
         this.touchDown(pointer);
         return;
@@ -1522,6 +1548,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 화면을 돌리면 같은 그림 물체에 그림·프레임·자리·깊이·좌우만 바꿔 끼운다(띠 수가 달라지면 더하거나 지움). 회전 0이면 showBuilding과 같은 그림이다.
    */
   private showTurnProp(spot: Building) {
+    this.turnProps.push(spot);
     const strips: Phaser.GameObjects.Image[] = [];
     const lay = () => {
       const specs = propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
@@ -1535,10 +1562,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           strips.push(image);
           this.mapImages.push(image);
           this.viewCovers.push(image);
+          // 도는 애니메이션: 띠마다 따로 옮기면 소품이 찢어지므로 모든 띠를 소품 가운데 땅 점으로 같이 옮긴다.
+          const strip = image;
+          this.turnRigs.set(strip, () => ({ kind: 'stand', obj: strip, at: gridToWorld(spot.x + spot.w / 2, spot.y + spot.d / 2) }));
         } else if (image.texture.key !== spec.name || image.frame.name !== spec.frame) image.setTexture(spec.name, spec.frame);
         image.setPosition(spec.x, spec.y).setDepth(spec.depth).setFlipX(spec.flip);
       });
       for (const extra of strips.splice(specs.length)) {
+        this.turnRigs.delete(extra);
         this.covers.remove(extra);
         this.mapImages = this.mapImages.filter((image) => image !== extra);
         this.viewCovers = this.viewCovers.filter((image) => image !== extra);
@@ -1622,6 +1653,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     if (viewTurn()) place();
     this.viewRelayout.push(place);
+    // 도는 애니메이션: 앞 변에 선 문은 문 가운데 땅 점으로 옮긴다(뒤 벽에 붙었으면 벽과 같이 비틂, collectTurn).
+    this.turnRigs.set(image, () => (image.depth >= 100 ? { kind: 'stand', obj: image, at: gridToWorld(mid.x, mid.y) } : null));
   }
 
   /** 노동청과 대장간 굴뚝에서 연기가 피어오른다. */
@@ -2057,6 +2090,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     if (viewTurn()) place();
     this.viewRelayout.push(place);
+    this.signBases.set(tag, () => gridToWorld(gx, gy));
   }
 
   /**
@@ -2106,55 +2140,229 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (import.meta.env.DEV) console.info(`[turn] bake r=${r} ${(performance.now() - t0).toFixed(1)}ms`);
     };
     [1, 2, 3].forEach((k, i) => this.time.delayedCall(150 * (i + 1), () => bake((viewTurn() + k) % 4)));
+    // 다른 방향의 벽 가랜드 그림과 그림 묶음 셰이더도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
+    this.floorBaker.addTask(this.xmasDecor.warmTurns());
+    this.floorBaker.addTask(this.turnMotion.warmShaders());
   }
 
   /**
-   * Q·E(2026-12-05): 돌릴 수 있는 맵(빌라 방)이면 화면을 90도 돌린다. 다른 맵이나 맵을 옮기는 중에는 아무것도 하지 않는다.
-   * 돌린 뒤 0.25초 안에 또 누르면 마지막 것 하나만 기억했다가 그때 돈다(키를 누르고 있어 반복되는 것은 keys.ts가 버림).
+   * Q·E(2026-12-05): 돌릴 수 있는 맵(빌라 방, 건물 안 층)이면 화면을 90도 돌린다. 다른 맵이나 맵을 옮기는 중에는 아무것도 하지 않는다.
+   * 2026-12-06 회전 2단계: 0.4초 동안 실제로 도는 모습을 보인다(turnMotion.ts). 걷는 중이면 그 걸음이 끝난 뒤, 도는 중이면 다 돈 뒤에
+   * 마지막으로 누른 것 하나만 한다(키를 누르고 있어 반복되는 것은 keys.ts가 버림).
    */
   turnView(step: 1 | -1) {
     if (!this.world || !canTurn(this.mapId) || this.traveling) return;
     this.turnWanted = step;
-    if (this.turnTimer) return;
-    const wait = this.turnAt + TURN_GAP_MS - this.time.now;
-    if (wait > 0) {
-      this.turnTimer = this.time.delayedCall(wait, () => {
-        this.turnTimer = null;
-        this.runTurn();
-      });
-      return;
-    }
-    this.runTurn();
+    if (!this.turnMotion.busy && !this.turnPending && !this.me.moving) this.runTurn();
   }
 
   private runTurn() {
     const step = this.turnWanted;
     this.turnWanted = 0;
     if (!step || !canTurn(this.mapId) || this.traveling) return;
-    this.turnAt = this.time.now;
-    const r = ((this.turnPending ?? viewTurn()) + step + 4) % 4;
-    // 건물 안 층(2026-12-06 1.5단계): 그 방향 층 그림이 아직 없으면 맨 앞으로 굽게 하고, 다 구워지면 돈다(floorBaked). 기다리는 동안 또 누르면 그 다음 방향을 기다린다.
-    if (TURN_FLOORS.has(this.mapId)) {
-      if (r === viewTurn()) {
-        this.turnPending = null;
-        return;
-      }
-      if (!this.floorBaker.want(this.mapId as TowerId, r, this.world.map.size, true)) {
-        this.turnPending = r;
-        return;
-      }
+    const r = (viewTurn() + step + 4) % 4;
+    const id = this.mapId;
+    // 건물 안 층(2026-12-06 1.5단계): 그 방향 층 그림이 아직 없으면 맨 앞으로 굽게 하고, 다 구워지면 돈다(floorBaked).
+    if (TURN_FLOORS.has(id) && !this.floorBaker.want(id as TowerId, r, this.world.map.size, true)) {
+      this.turnPending = { r, step };
+      return;
     }
-    this.turnPending = null;
-    saveTurn(this.mapId, r);
-    this.applyTurn(r);
+    // 빌라 방: 들어오자마자 눌러 그 방향 그림이 아직 없으면 도는 중간에 멈추지 않게 지금 굽는다.
+    if (isVillaRoom(id) && this.interiorFloor && !this.textures.exists(villaRoomKey(r))) {
+      this.textures.addCanvas(villaRoomKey(r), paintInterior(id as TowerId, r, this.world.map.size));
+    }
+    this.startTurn(r, step);
   }
 
-  /** 층 그림 하나를 다 구웠을 때(FloorBaker): 그 방향을 기다리던 회전이면 지금 돈다. */
+  /** 층 그림 하나를 다 구웠을 때(FloorBaker): 그 방향을 기다리던 회전이면 지금 돌기 시작한다. */
   private floorBaked(id: TowerId, r: number) {
-    if (id !== this.mapId || this.turnPending !== r || this.traveling) return;
+    const pending = this.turnPending;
+    if (id !== this.mapId || pending?.r !== r || this.traveling) return;
     this.turnPending = null;
-    saveTurn(id, r);
-    this.applyTurn(r);
+    this.startTurn(r, pending.step);
+  }
+
+  /**
+   * 도는 애니메이션을 시작한다. 축은 누른 순간 화면 가운데의 땅 점이다(카메라가 맵 가장자리에서 멈춰 내가 가운데가 아니어도 화면 가운데).
+   * 도는 동안 카메라는 그 점을 따라가고 맵 범위로 막지 않는다. 그래서 그 점이 도는 동안에도, 다 돈 뒤에도 화면 가운데에 그대로 있다.
+   */
+  private startTurn(r: number, step: 1 | -1) {
+    const cam = this.cameras.main;
+    const mid = { x: cam.midPoint.x, y: cam.midPoint.y };
+    const g = worldToGrid(mid.x, mid.y);
+    this.turnGround = g;
+    this.turnTo = r;
+    this.turnFocus.x = mid.x;
+    this.turnFocus.y = mid.y;
+    this.turnHold = null;
+    cam.startFollow(this.turnFocus, true);
+    cam.useBounds = false;
+    this.blockChunks.hold(true);
+    this.turnMotion.start(mid, step, TURN_MS);
+  }
+
+  /** 반쯤 돌았을 때(turnMotion): 실제 새 배치로 바꾸고, 누른 땅 점의 새 자리를 축과 카메라 가운데로 돌려준다. */
+  private swapTurn(): Point {
+    saveTurn(this.mapId, this.turnTo);
+    this.applyTurn(this.turnTo);
+    const at = gridToWorld(this.turnGround.gx, this.turnGround.gy);
+    this.turnFocus.x = at.x;
+    this.turnFocus.y = at.y;
+    return at;
+  }
+
+  /** 다 돌았을 때: 카메라는 축 자리에 그대로 둔다(easeTurnCamera). 도는 동안 또 눌렀으면 이어서 돈다. */
+  private endTurn() {
+    this.blockChunks.hold(false);
+    this.turnHold = { x: this.me.anchor.x, y: this.me.anchor.y, moved: false };
+    if (this.turnWanted && !this.me.moving) this.runTurn();
+  }
+
+  /**
+   * 다 돈 뒤 카메라: 축 자리를 화면 가운데에 그대로 둔다. 내가 움직이기 시작하면 원래 따라가는 자리(나, 맵 가장자리에서는 범위 안)로
+   * 부드럽게 옮긴 뒤 예전처럼 나를 따라간다. 축이 원래 그 자리였으면(보통) 바로 예전처럼 따라간다.
+   */
+  private easeTurnCamera(delta: number) {
+    const hold = this.turnHold;
+    if (!hold || this.turnMotion.busy) return;
+    const cam = this.cameras.main;
+    const hw = cam.width / 2;
+    const hh = cam.height / 2;
+    const goal = { x: cam.clampX(this.me.anchor.x - hw) + hw, y: cam.clampY(this.me.anchor.y - hh) + hh };
+    const far = Math.hypot(goal.x - this.turnFocus.x, goal.y - this.turnFocus.y);
+    if (!hold.moved) hold.moved = this.me.moving || this.me.anchor.x !== hold.x || this.me.anchor.y !== hold.y;
+    if (far > 0.5 && !hold.moved) return;
+    if (far > 0.5) {
+      const k = 1 - Math.exp(-delta / TURN_CAMERA_EASE_MS);
+      this.turnFocus.x += (goal.x - this.turnFocus.x) * k;
+      this.turnFocus.y += (goal.y - this.turnFocus.y) * k;
+      return;
+    }
+    this.releaseTurnCamera();
+  }
+
+  /** 카메라를 예전처럼 나를 따라가고 맵 범위 안에 두게 되돌린다(다 돈 뒤 옮겨 갔을 때, 맵을 떠날 때). */
+  private releaseTurnCamera() {
+    this.turnHold = null;
+    const cam = this.cameras.main;
+    cam.useBounds = true;
+    cam.startFollow(this.me.anchor, true);
+  }
+
+  /**
+   * 화면 회전 애니메이션에서 이번 배치의 그림마다 움직이는 법(turnMotion.ts Mover). 시작할 때와 반쯤 바꾼 뒤 한 번씩 부른다.
+   * - 층 바닥·벽 그림은 조각(바닥 마름모, 뒤 두 벽, 앞 두 턱)마다 비튼다. 벽지·벽걸이·뒤 벽 문·벽 장식(깊이 0.5~0.58)은 그 뒤 벽 밑선으로 비튼다.
+   * - 바닥 타일 층, 깔개, 빛 웅덩이처럼 바닥에 깐 것(깊이 0.58~100)은 바닥과 같이 비튼다.
+   * - 선 것(깊이 100 이상)은 땅 점만 옮긴다. 사람·펫은 발밑(앉았으면 앉은 가구 가운데), 블록은 차지한 칸 가운데,
+   *   소품 띠는 소품 가운데(showTurnProp), 그 밖은 원점이 발밑이면 그 자리, 아니면 그림 가운데 세로줄과 깊이로 잰 땅 줄이다.
+   * - 범위·길·마우스 표시(Graphics)는 숨긴다. 맵 밖 땅 그림과 화면 덮개(낮·밤)는 그대로 둔다.
+   */
+  private collectTurn(): Mover[] {
+    const movers: Mover[] = [];
+    const seen = new Set<Phaser.GameObjects.GameObject>();
+    const stand = (obj: TurnThing | null | undefined, at: Point | (() => Point)) => {
+      if (!obj || seen.has(obj)) return;
+      seen.add(obj);
+      movers.push({ kind: 'stand', obj, at });
+    };
+    for (const avatar of [this.me, ...this.others.values()]) {
+      const foot = () => this.turnFootOf(avatar);
+      for (const part of avatar.turnParts()) stand(part as TurnThing, foot);
+      const pet = avatar.pet;
+      if (pet) for (const part of pet.turnParts()) stand(part, () => pet.anchor);
+    }
+    for (const [key, image] of this.blockImages) {
+      if (image.depth < 100) continue;
+      const [x, y, z] = key.split(',').map(Number);
+      const id = this.world.blockAtLevel(x, y, z);
+      if (!id) continue;
+      const { x0, y0, a, b } = footprintOf(id, x, y);
+      const at = gridToWorld(x0 + a / 2, y0 + b / 2);
+      stand(image, at);
+      stand(this.blockExtras.get(key), at);
+    }
+    for (const [obj, rig] of this.turnRigs) {
+      if (seen.has(obj) || !obj.scene) continue;
+      const mover = rig();
+      if (!mover) continue;
+      seen.add(obj);
+      movers.push(mover);
+    }
+    const floor = this.interiorFloor;
+    let walls: (readonly [Point, Point])[] = [];
+    if (floor?.scene) {
+      const pieces = interiorPieces(this.mapId as TowerId, viewTurn(), this.world.map.size);
+      seen.add(floor);
+      movers.push({ kind: 'pieces', obj: floor, pieces });
+      const at = (p: Point) => ({ x: floor.x + p.x, y: floor.y + p.y });
+      walls = [pieces[1].rig, pieces[2].rig].map((rig) => (rig === 'flat' ? null : ([at(rig[0]), at(rig[1])] as const))).filter((line) => line !== null);
+    }
+    for (const obj of this.children.list) {
+      // 도는 엔진이 대신 그리려고 만든 메시(다음 회전에 다시 쓰려고 숨겨 둔 것 포함)는 움직일 그림이 아니다.
+      if (seen.has(obj) || obj === this.ground || obj instanceof Phaser.GameObjects.Mesh2D) continue;
+      if (obj instanceof Phaser.GameObjects.Graphics) {
+        if (obj.depth < DEPTH_DAYLIGHT) movers.push({ kind: 'hide', obj });
+        continue;
+      }
+      if (obj instanceof Phaser.GameObjects.Layer) {
+        for (const child of obj.getChildren()) if (child instanceof Phaser.GameObjects.Image) movers.push({ kind: 'flat', obj: child, layer: obj });
+        continue;
+      }
+      const thing = obj as TurnThing;
+      const depth = thing.depth;
+      if (typeof depth !== 'number' || depth >= DEPTH_DAYLIGHT || depth <= DEPTH_INTERIOR) continue;
+      if (depth >= 100) {
+        if (typeof thing.x === 'number') stand(thing, () => this.turnFootGuess(thing));
+        continue;
+      }
+      if (!(obj instanceof Phaser.GameObjects.Image)) continue;
+      if (walls.length === 2 && depth < DEPTH_FLOOR_TILE) {
+        const middle = obj.getCenter();
+        movers.push({ kind: 'wall', obj, line: middle.x < walls[0][1].x ? walls[0] : walls[1] });
+      } else movers.push({ kind: 'flat', obj });
+    }
+    return movers;
+  }
+
+  /** 사람이 서 있는 땅 점: 보통 발밑, 가구에 앉았거나 누웠으면 그 가구 그림과 같이 움직이게 가구가 차지한 칸 가운데 */
+  private turnFootOf(avatar: Avatar): Point {
+    if (!avatar.postureKind) return avatar.anchor;
+    const { x, y } = avatar.tile;
+    const covered = this.world.ownerOf(x, y);
+    const owner = covered && this.world.isFlatStack(x, y) ? covered : { x, y, z: this.world.heightAt(x, y) - 1 };
+    const id = this.world.blockAtLevel(owner.x, owner.y, owner.z);
+    if (!id) return avatar.anchor;
+    const { x0, y0, a, b } = footprintOf(id, owner.x, owner.y);
+    return gridToWorld(x0 + a / 2, y0 + b / 2);
+  }
+
+  /** 따로 정하지 않은 선 그림의 땅 점: 원점이 발밑이면 그 자리, 아니면 그림 가운데 세로줄과 깊이(100 + 보기 칸 x + y의 10배)로 잰 칸 가운데 줄 */
+  private turnFootGuess(obj: TurnThing): Point {
+    const image = obj as Partial<Phaser.GameObjects.Image> & TurnThing;
+    if (typeof image.originY === 'number' && image.originY >= 0.9) return { x: obj.x, y: obj.y };
+    const w = image.displayWidth ?? 0;
+    const x = obj.x + (0.5 - (image.originX ?? 0.5)) * w;
+    return { x, y: ORIGIN_Y + ((obj.depth - 100) / 10 + 1) * (TILE_H / 2) };
+  }
+
+  /** 도는 동안 그림 밖 DOM 이름표(사람·포탈·NPC·벽 간판)를 이번 프레임에 그려지는 자리에 둔다. 카메라 가운데는 축이다. */
+  private placeTurnTags() {
+    const cam = this.cameras.main;
+    const view = { x: this.turnFocus.x - cam.width / 2 / cam.zoom, y: this.turnFocus.y - cam.height / 2 / cam.zoom };
+    const moved: { sign: Sign; x: number; y: number }[] = [];
+    for (const sign of this.signs) {
+      const base = this.signBases.get(sign.tag)?.();
+      if (!base) continue;
+      const to = this.turnMotion.move(base);
+      moved.push({ sign, x: sign.x, y: sign.y });
+      sign.x += to.x - base.x;
+      sign.y += to.y - base.y;
+    }
+    this.placeNameTags(view);
+    for (const { sign, x, y } of moved) {
+      sign.x = x;
+      sign.y = y;
+    }
   }
 
   /**
@@ -2165,6 +2373,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const r = viewTurn();
     if (!BIG_FLOORS.has(id)) for (const k of [1, 3, 2]) this.floorBaker.want(id, (r + k) % 4, this.world.map.size);
     if (r) this.keepViewClear();
+    // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
+    this.floorBaker.addTask(this.xmasDecor.warmTurns());
+    this.floorBaker.addTask(this.turnMotion.warmShaders());
+    this.floorBaker.addTask(this.warmTurnProps(id));
+    // 도는 동안 벽처럼 비틀 그림(칸막이 줄 등)마다 메시가 하나씩 든다. 그만큼(+ 바닥·벽 장식 몫 32)을 쉬는 프레임에 미리 만들어 둔다.
+    const walls = [...this.turnRigs.values()].reduce((n, rig) => n + (rig()?.kind === 'wall' ? 1 : 0), 0);
+    if (this.interiorFloor) this.floorBaker.addTask(this.turnMotion.prewarm(walls + 32, this.interiorFloor.texture));
     // 돌릴 때 덮는지 볼 그림(포탈 장마다, NPC, 문)의 알파를 쉬는 프레임에 읽어 둔다(처음 돌릴 때 한 번에 읽으면 20ms 넘게 멈춤, 제가 정한 것).
     const portals = this.portalSprites.map(({ portal }) => portal);
     const guarded = [...this.npcs.all.map(({ image }) => image), ...this.walkDoors.flatMap((door) => door.images)];
@@ -2183,6 +2398,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
       }.call(this),
     );
+  }
+
+  /**
+   * 다른 세 방향에서 쓸 소품 띠 그림 프레임을 만들고 알파 값을 읽어 둔다(소품 하나씩, 쉬는 프레임에 FloorBaker가 나눠 부름).
+   * 처음 도는 애니메이션 반쯤에 keepViewClear가 새 띠의 알파 값을 한꺼번에 읽느라 7층에서 13ms 멈추던 것을 없앤다(2026-12-06, 제가 정한 것).
+   * 그 방향의 띠를 셈하는 동안만 보기 회전을 잠깐 바꾸고 바로 되돌린다(같은 프레임 안이라 그리기에 영향 없음).
+   */
+  private *warmTurnProps(id: TowerId): Generator<void, void, void> {
+    const size = this.world.map.size;
+    for (let k = 1; k < 4; k++) {
+      for (const spot of this.turnProps) {
+        if (this.mapId !== id) return;
+        const now = viewTurn();
+        let specs: ReturnType<typeof propStrips>;
+        setView((now + k) % 4, size);
+        try {
+          specs = propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
+        } finally {
+          setView(now, size);
+        }
+        for (const spec of specs) {
+          this.spriteTexture(spec.name);
+          const texture = this.textures.get(spec.name);
+          if (!texture.has(spec.frame)) texture.add(spec.frame, 0, spec.sx, 0, spec.width, spec.height);
+          alphaMask(texture.get(spec.frame));
+        }
+        yield;
+      }
+    }
   }
 
   /**
@@ -2215,7 +2459,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /**
    * 화면 회전을 r로 바꾸고 이 맵의 그림을 새 자리·새 그림으로 다시 놓는다. 그림을 새로 만들지 않고 자리·프레임·깊이만 바꾼다(놓인 것은 dressBlock 그대로).
-   * 바닥 그림이 아직 없으면(들어오자마자 누름) 이 프레임에 굽는다. 바꾸는 순간은 짧은 어둡기에서 밝히기로 덮는다.
+   * 바닥 그림이 아직 없으면(들어오자마자 누름) 이 프레임에 굽는다. 2026-12-06 회전 2단계부터는 도는 애니메이션이 반쯤(45도) 돌았을 때 부른다(swapTurn).
    */
   private applyTurn(r: number) {
     const t0 = performance.now();
@@ -2271,7 +2515,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateHover();
     this.minimapEpoch++;
     this.nextMinimapAt = 0;
-    this.cameras.main.fadeIn(TURN_FADE_MS, 0, 0, 0);
     const swapMs = performance.now() - t0 - bakeMs;
     this.turnTimes.push({ r, bakeMs, swapMs });
     if (import.meta.env.DEV) console.info(`[turn] r=${r} bake ${bakeMs.toFixed(1)}ms swap ${swapMs.toFixed(1)}ms blocks ${this.blockImages.size}`);
@@ -2590,6 +2833,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     if (!TURN_FLOORS.has(this.mapId)) return;
     this.viewCovers.push(...placed.map(({ image }) => image));
+    // 도는 애니메이션: 한 줄로 이어진 얇은 벽 조각은 칸 가운데를 지나는 그 줄을 밑선으로 벽처럼 비틀어 조각끼리 붙어 있게 한다
+    // (자리만 옮기면 도는 동안 조각 사이가 벌어져 울타리처럼 보였음). 꺾이거나 갈라지는 조각과 콘크리트 덩어리는 자리만 옮긴다(제가 정한 것).
+    for (const { x, y, kind, image } of placed) {
+      if (!THIN_PARTITIONS[kind]) continue;
+      const alongX = thinAt(x - 1, y) || thinAt(x + 1, y);
+      const alongY = thinAt(x, y - 1) || thinAt(x, y + 1);
+      if (alongX === alongY) continue;
+      this.turnRigs.set(image, () => {
+        const at = tileCenter(x, y);
+        return { kind: 'wall', obj: image, line: [at, alongX ? tileCenter(x + 1, y) : tileCenter(x, y + 1)], at };
+      });
+    }
     // 다른 세 방향의 이음 모양 그림을 쉬는 프레임에 하나씩 미리 만든다(처음 돌릴 때 7·8층이 30~70ms 멈췄음, 2026-12-06).
     const start = viewTurn();
     const textures = this.textures;
@@ -2671,6 +2926,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안 층 회전(2026-12-06 1.5단계): 굽던 것을 버리고, 이 층의 돌린 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀). 회전 0 그림은 예전처럼 둔다.
     this.floorBaker.drop();
     this.turnPending = null;
+    this.turnWanted = 0;
+    this.turnMotion.abort();
+    if (this.turnHold || this.cameras.main.useBounds === false) this.releaseTurnCamera();
+    this.turnRigs.clear();
+    this.turnProps = [];
+    this.signBases.clear();
     this.viewRelayout = [];
     this.viewCovers = [];
     this.keptBlocks.clear();
@@ -2716,6 +2977,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
     this.snow.update(time);
     this.advancePlayer(delta);
+    this.easeTurnCamera(delta);
     this.trackPetActivity(delta);
     this.updatePress(time);
     this.checkHush(time);
@@ -2858,6 +3120,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.advPending = null;
       if (this.canAct && Math.max(Math.abs(m.x - this.me.tile.x), Math.abs(m.y - this.me.tile.y)) === 1) this.bumpMonster(m);
     }
+    // 화면 회전(Q/E): 걸음이 끝난 자리에서 돈다. 도는 동안에는 새 걸음을 시작하지 않는다(누르고 있는 방향 키는 다 돈 뒤에 이어 걷는다, 제가 정한 것).
+    if (this.turnWanted && !this.turnMotion.busy && !this.turnPending) this.runTurn();
+    if (this.turnMotion.busy || this.turnPending) return;
     const dir = this.keys.takeDirection();
     if (dir && this.canAct) {
       this.clearRoute();
@@ -3917,10 +4182,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return Math.atan2(dy, dx);
   }
 
-  private placeNameTags() {
+  /** view: 화면 왼쪽 위의 월드 자리(기본은 카메라가 마지막으로 그린 범위, 화면이 도는 동안은 placeTurnTags가 줌) */
+  private placeNameTags(view: { x: number; y: number } = this.cameras.main.worldView) {
     const cam = this.cameras.main;
     const place = (id: string, x: number, y: number) => {
-      this.tags.place(id, (x - cam.worldView.x) * cam.zoom, (y - cam.worldView.y) * cam.zoom);
+      this.tags.place(id, (x - view.x) * cam.zoom, (y - view.y) * cam.zoom);
     };
     const placeAvatar = (id: string, { sprite }: Avatar) => place(id, sprite.x, sprite.y - HEAD_HEIGHT);
 
@@ -3934,8 +4200,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const pet = this.me.pet;
     if (this.petBubble && !this.petBubble.hidden && pet) {
       const head = pet.head;
-      this.petBubble.style.left = `${(head.x - cam.worldView.x) * cam.zoom}px`;
-      this.petBubble.style.top = `${(head.y - 2 - cam.worldView.y) * cam.zoom}px`;
+      this.petBubble.style.left = `${(head.x - view.x) * cam.zoom}px`;
+      this.petBubble.style.top = `${(head.y - 2 - view.y) * cam.zoom}px`;
     }
     this.placeOtherPetTags();
   }

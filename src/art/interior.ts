@@ -1760,6 +1760,31 @@ function originOf([, y0, , y1]: Area, corner: { x: number; y: number }) {
   return { left: corner.x - (y1 - y0 + 1) * 16, top: corner.y - WALL_H };
 }
 
+/**
+ * 층 그림(paintInterior, 회전 r)을 회전 애니메이션에서 따로 비틀 조각으로 나눈다(2026-12-06 회전 2단계 1부, turnMotion.ts).
+ * 그림 px 꼭짓점 넷(TL, BL, TR, BR)이다. 바닥 마름모는 평면, 뒤 두 벽(높이 WALL_H)과 앞 두 턱(두께 EDGE)은 밑선을 따라 선 면이다.
+ */
+export function interiorPieces(id: TowerId, r = 0, n = 0) {
+  const [vx0, vy0, vx1, vy1] = interiorView(FLOORS[id].area, r, n).view;
+  const vw = vx1 - vx0 + 1;
+  const vd = vy1 - vy0 + 1;
+  const cx = vd * 16;
+  const B = { x: cx, y: WALL_H };
+  const R = { x: cx + vw * 16, y: WALL_H + vw * 8 };
+  const F = { x: cx + (vw - vd) * 16, y: WALL_H + (vw + vd) * 8 };
+  const L = { x: 0, y: WALL_H + vd * 8 };
+  const up = (p: { x: number; y: number }, h: number) => ({ x: p.x, y: p.y - h });
+  type P = { x: number; y: number };
+  const piece = (corners: [P, P, P, P], rig: 'flat' | readonly [P, P]) => ({ corners, rig });
+  return [
+    piece([B, L, R, F], 'flat'),
+    piece([up(L, WALL_H), L, up(B, WALL_H), B], [L, B]),
+    piece([up(B, WALL_H), B, up(R, WALL_H), R], [B, R]),
+    piece([L, up(L, -EDGE), F, up(F, -EDGE)], [L, F]),
+    piece([F, up(F, -EDGE), R, up(R, -EDGE)], [F, R]),
+  ];
+}
+
 /** corner는 보기에서 바닥 뒤쪽 모서리의 월드 좌표다. r·n은 paintInterior와 같다(회전 0이면 층 넓이 그대로). */
 export function interiorOrigin(id: TowerId, corner: { x: number; y: number }, r = 0, n = 0) {
   return originOf(interiorView(FLOORS[id].area, r, n).view, corner);
