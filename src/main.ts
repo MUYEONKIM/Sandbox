@@ -24,7 +24,7 @@ import { ChapterMap } from './ui/chapterMap';
 import { NoticeBar, noticeText } from './ui/notice';
 import { Titles } from './game/titles';
 import { watchNewVersion } from './ui/newVersion';
-import { NameTags } from './ui/nametags';
+import { mapTagLayer, NameTags } from './ui/nametags';
 import { CasinoWindows } from './ui/casino';
 import { BoardWindow } from './ui/board';
 import { WantedPanel } from './ui/wanted';
@@ -169,7 +169,8 @@ function enterGame(
   chapterMap.onToggle = (open) => minimap.setMapPressed(open);
   minimap.onMapButton = () => scene.toggleChapterMap();
   const chat = new ChatBox(root, (text, everyone) => void session.sendChat(text, everyone), `chat-log:${profile.id}`, profile.id);
-  const tags = new NameTags(root);
+  // 맵에 붙은 이름표는 화면 판 아래 층에 단다(2026-12-06 PM이 정함, nametags.ts mapTagLayer)
+  const tags = new NameTags(mapTagLayer(root));
   const wanted = new WantedPanel(hud.topLeft, profile.id, () => session.fetchWanted());
   wanted.onChange((karma) => tags.setKarma(karma));
 

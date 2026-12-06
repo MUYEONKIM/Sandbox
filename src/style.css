@@ -1398,6 +1398,16 @@ canvas {
   color: var(--text-dim);
 }
 
+/*
+ * 맵에 붙은 글자 층(nametags.ts mapTagLayer, 2026-12-06 PM이 정함): 이름표·말풍선이 미니맵·창·아래 막대 같은 화면 판보다 아래, 게임 화면 위에 그려진다.
+ * #hud(position: fixed)가 쌓임 맥락이라 -1이어도 #hud 밖 게임 화면 아래로 가지 않는다. 층 안 순서(.pet-say·.pet-tag z-index 2)는 그대로다.
+ */
+.map-tags {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
 /* 전쟁터 손전등 빛 밖의 사람 이름표(2026-11-18, 에이전트가 정함): 캐릭터처럼 어둡게 */
 .player-tag.dim {
   opacity: 0.45;

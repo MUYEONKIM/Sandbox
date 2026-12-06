@@ -118,7 +118,7 @@ import type { Hud, RunStatus, Toast } from '../ui/hud';
 import { COUNT } from '../ui/countUp';
 import type { Minimap } from '../ui/minimap';
 import type { ChapterMap } from '../ui/chapterMap';
-import type { NameTags } from '../ui/nametags';
+import { mapTagLayer, type NameTags } from '../ui/nametags';
 import type { CastleWindow } from '../ui/castle';
 import type { CasinoWindows } from '../ui/casino';
 import { noticeText, type Notice, type NoticeBar } from '../ui/notice';
@@ -247,6 +247,7 @@ import {
   VILLAGE_CAMP_SIGNS,
   VILLAGE_FIELD,
   VILLAGE_FIRE,
+  VILLAGE_MAILBOX,
   type FlameArt,
 } from './campfire';
 import { TorchLight, type TorchSpot } from './torches';
@@ -424,6 +425,13 @@ const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number }
   'villa/house': { name: '빌라', x: 92, y: 5 },
   // 성형외과(2026-12-06): 지붕 위 가운데
   clinic: { name: CLINIC.name, x: 64, y: 8 },
+  // 우체통(2026-12-06 사용자 "우체통 위에도, 다른 건물들 처럼 '우체통' 이라고 표시하도록 한다", PM 전달): 32 × 46 그림 꼭대기 (17, 1) 바로 위
+  [VILLAGE_MAILBOX.sprite]: { name: '우체통', x: 17, y: 0 },
+  // 광장 트리(같은 날 사용자 "중앙의 트리에도 '크리스마스 트리 꾸미기' 라고 표시되도록 한다"): 192 × 310 그림 가운데 줄, 위에서 170px.
+  // 꼭대기 별 위면 기본 배율 2에서 트리 앞 칸·광장 일어나는 칸에 서도 화면 위로 벗어나 보이지 않아서, 아이티공간처럼 트리 앞에서 보이는 높이로 내렸다(제가 정한 것).
+  // 170은 배율 1~3 모두에서 아이티공간 정문·우체통 이름표에 닿지 않는 가장 높은 자리다(160 이하는 배율 1에서 정문 그림에 닿음).
+  // 트리는 크리스마스 동안만 건물 목록에 있어(village.ts XMAS_PLAZA) 이름표도 트리와 같이 생기고 없어진다.
+  [XMAS_TREE.sprite]: { name: '크리스마스 트리 꾸미기', x: XMAS_TREE.topStar.x, y: 170 },
 };
 /** 증권거래소: 옥상 가운데 */
 const EXCHANGE_SIGN = { x: 99, y: 55 };
@@ -3992,7 +4000,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private makeOtherPetTag(id: string): OtherPetTag {
-    const root = document.getElementById('hud') ?? document.body;
+    // 맵에 붙은 글자라 화면 판 아래 층에 단다(2026-12-06, nametags.ts mapTagLayer)
+    const hud = document.getElementById('hud');
+    const root = hud ? mapTagLayer(hud) : document.body;
     const say = document.createElement('div');
     say.className = 'player-tag pet-tag';
     const bubble = document.createElement('div');
@@ -7429,8 +7439,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 채팅 [펫] 탭(2026-11-30 ⑥): 내 펫의 말은 모두 여기를 지난다(답·혼잣말·돌보기 답·기회·작별).
     this.onPetLine?.(petNameOf(this.me.pet.kind, this.petCare?.state?.name), text);
     if (!this.petBubble) {
-      const root = document.getElementById('hud');
-      if (!root) return;
+      const hud = document.getElementById('hud');
+      if (!hud) return;
+      // 내 펫 머리 위 말풍선도 맵에 붙은 글자라 화면 판 아래 층에 단다(2026-12-06, nametags.ts mapTagLayer)
+      const root = mapTagLayer(hud);
       this.petBubble = document.createElement('div');
       this.petBubble.className = 'player-tag pet-say';
       const bubble = document.createElement('div');

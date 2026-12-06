@@ -42,6 +42,22 @@ interface TitleState {
   rich: boolean;
 }
 
+/**
+ * 맵에 붙은 글자(사람·NPC·포탈·건물 이름표, 머리 위 말풍선, 펫 이름표·말풍선)를 담는 층.
+ * 2026-12-06 PM이 정함: 맵 위 이름표는 미니맵·창·아래 막대·단추 같은 화면 판보다 아래에 그린다.
+ * #hud 맨 앞 자식이고 z-index -1(style.css .map-tags)이라 #hud의 다른 모든 것 아래, 게임 화면 위다. 처음 부를 때 만든다.
+ * #hud.ui-hidden(U)은 #hud 바로 아래 자식을 숨기므로 이 층도 예전 이름표처럼 같이 숨는다.
+ */
+export function mapTagLayer(hud: HTMLElement): HTMLElement {
+  let layer = hud.querySelector<HTMLElement>(':scope > .map-tags');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.className = 'map-tags';
+    hud.prepend(layer);
+  }
+  return layer;
+}
+
 /** 캐릭터 머리 위에 뜨는 닉네임과 말풍선, 포탈과 건물의 이름표 */
 export class NameTags {
   private readonly tags = new Map<string, Tag>();

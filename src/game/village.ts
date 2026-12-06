@@ -65,8 +65,10 @@ const STONE_ROADS: Area[] = [
   [23, 41, 31, 42],
   // 도박장: 던전 길에서 위로
   [42, 37, 43, 42],
-  // 빌라: 현관 문에서 성을 두르는 길까지(2026-11-27, 디자인 세션 11)
+  // 빌라: 현관 문에서 성을 두르는 길까지(2026-11-27, 디자인 세션 11). 2026-12-06 빌라와 같이 네 칸 옮김(끝 y 13은 성 둘레 길 y 14 바로 앞)
   [VILLA.door.x, VILLA.door.y, VILLA.door.x + 1, 13],
+  // 성형외과: 문 앞 칸에서 농장 길(x 32)까지 두 칸 폭 돌길(2026-12-06 빌라와 농협 사이로 옮기며, 농협 길처럼 농장 길에 붙임, 제가 정한 것)
+  [CLINIC.door.x, CLINIC.door.y, 31, CLINIC.door.y + 1],
   // 농장(오른쪽 귀퉁이)
   [32, 1, 33, 13],
   [32, 1, 44, 2],
@@ -86,7 +88,7 @@ const BUILDINGS: Building[] = [
   { sprite: SMITHY.sprite, x: SMITHY.x, y: SMITHY.y, w: SMITHY.w, d: SMITHY.d },
   { sprite: CAVE.sprite, x: CAVE.x, y: CAVE.y, w: CAVE.w, d: CAVE.d },
   { sprite: VILLA.sprite, x: VILLA.x, y: VILLA.y, w: VILLA.w, d: VILLA.d },
-  // 성형외과(2026-12-06, 농협 오른쪽)
+  // 성형외과(2026-12-06, 같은 날 농협 오른쪽에서 빌라와 농협 사이로 옮김)
   { sprite: CLINIC.sprite, x: CLINIC.x, y: CLINIC.y, w: CLINIC.w, d: CLINIC.d },
   // 가운데 2×2칸 캠프파이어와 서쪽 숲 산길 아치(2026-11-28, 2026-12-04 옮김, campfire.ts). 크리스마스 동안은 모닥불 대신 큰 트리·둘레 통나무·눈사람·선물(2026-12-04, xmas.ts)
   ...(XMAS ? [...VILLAGE_CAMP_PROPS.filter((p) => !XMAS_REMOVED.has(p.sprite)), ...XMAS_PLAZA] : VILLAGE_CAMP_PROPS),
@@ -108,18 +110,18 @@ const FIXED_TREES: Tree[] = [
   { sprite: 'pinetree', x: 41, y: 33 },
   // 전나무 (6, 13)은 2026-11-28 아이티공간 바닥이라 뺐다.
   { sprite: 'firtree', x: 21, y: 43 },
-  // 빌라 앞뜰 벤치 둘(장식, 칸 하나를 막음, 앉기 없음, 디자인 세션 11)
-  { sprite: 'villa/bench-out', x: 22, y: 11 },
-  { sprite: 'villa/bench-out', x: 27, y: 11 },
+  // 빌라 앞뜰 벤치 둘(장식, 칸 하나를 막음, 앉기 없음, 디자인 세션 11). 2026-12-06 빌라와 같이 옮기려고 빌라 자리에서 셈(옛 (22, 11)·(27, 11))
+  { sprite: 'villa/bench-out', x: VILLA.x + 1, y: 11 },
+  { sprite: 'villa/bench-out', x: VILLA.x + 6, y: 11 },
 ];
 
 /** 울타리처럼 줄지어 심은 덤불: 성 앞 정원. 가운데는 지나다닐 수 있게 비운다. */
 const HEDGE_ROWS: Area[] = [
   [18, 30, 22, 30],
   [24, 30, 28, 30],
-  // 빌라 앞 양쪽(2026-11-27, 현관 돌길은 비움)
-  [21, 8, 22, 8],
-  [27, 8, 28, 8],
+  // 빌라 앞 양쪽(2026-11-27, 현관 돌길은 비움). 2026-12-06 빌라와 같이 옮기려고 빌라 자리에서 셈(옛 [21, 8, 22, 8]·[27, 8, 28, 8])
+  [VILLA.x, VILLA.y + 6, VILLA.x + 1, VILLA.y + 6],
+  [VILLA.x + 6, VILLA.y + 6, VILLA.x + 7, VILLA.y + 6],
 ];
 
 /** 나무를 심지 않는 구역: 건물과 그 앞길 둘레 */
