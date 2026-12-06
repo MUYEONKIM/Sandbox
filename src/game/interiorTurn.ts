@@ -221,9 +221,11 @@ export interface StripSpec {
 /**
  * 지금 보기에서 소품 그림 고르기(계획서 1.6, 1단계 가구와 같은 규칙):
  * - 앞을 보는 소품은 이름에 -x가 붙으면 월드 +x, 아니면 +y를 본다. 그 방향을 보기로 돌려 보기 x축(±x)이면 -x 그림, y축이면 기본 그림을 쓴다.
- * - 뒤를 보게 되면(보기 −x·−y) 뒷모습 그림이 오기 전까지 같은 축의 앞모습을 쓴다.
+ * - 뒤를 보게 되면(보기 −y면 `<기본>-back`, −x면 `<기본>-x-back`) 뒷모습 그림을 쓴다. 그 그림이 없으면 다른 축 뒷모습을 좌우로 뒤집고,
+ *   그것도 없으면 같은 축의 앞모습을 쓴다(뒷모습 그림은 2026-12-06 회전 2단계에서 작업장·농장 소품과 작업장 건물에 ChatGPT 그림으로 더함).
  * - 그 축 그림이 없으면 다른 축 그림을 좌우로 뒤집는다(뒤집으면 두 축이 바뀐다).
- * - 앞뒤가 없는 소품(-x 짝이 없고 정사각형인 것, 황소만 뺌)은 늘 기본 그림이다.
+ * - 앞뒤가 없는 소품(-x 짝도 뒷모습도 없고 정사각형인 것, 황소만 뺌)은 늘 기본 그림이다. 짝은 없고 뒷모습만 있는 정사각형 소품
+ *   (낚싯대 걸이, 낚시 도구)은 -x 자리에 기본 그림을 뒤집어 쓴다.
  */
 export function propArt(name: SpriteName, w: number, d: number, loaded: (name: string) => boolean = hasSprite): { name: SpriteName; flip: boolean } {
   const xArt = name.endsWith('-x');
@@ -231,9 +233,15 @@ export function propArt(name: SpriteName, w: number, d: number, loaded: (name: s
   const pair = `${base}-x` as SpriteName;
   const hasBase = loaded(base);
   const hasPair = loaded(pair);
-  if (!hasPair && w === d && name !== 'bull') return { name, flip: false };
+  if (!hasPair && w === d && name !== 'bull' && !loaded(`${base}-back`)) return { name, flip: false };
   const facing = xArt ? viewDir(1, 0) : viewDir(0, 1);
   const wantX = facing.dx !== 0;
+  if (facing.dx < 0 || facing.dy < 0) {
+    const own = `${wantX ? pair : base}-back` as SpriteName;
+    const other = `${wantX ? base : pair}-back` as SpriteName;
+    if (loaded(own)) return { name: own, flip: false };
+    if (loaded(other)) return { name: other, flip: true };
+  }
   if (wantX) return hasPair ? { name: pair, flip: false } : { name: base, flip: true };
   return hasBase ? { name: base, flip: false } : { name: pair, flip: true };
 }
