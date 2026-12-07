@@ -8,6 +8,8 @@ import { USE_LAYER_FRAMES, USE_WALL_FRAMES } from '../roomUse';
 import { MORE_LAYER_FRAMES } from '../roomMore';
 import { FIELD_TILE_SHEET, fieldTileFrames } from '../fieldTiles';
 import { PARK_TILE_SHEET, parkTileFrames } from '../parkTiles';
+import { TURN_FLOORS } from './interiorTurn';
+import type { MapId } from './maps';
 import { ANNEX, ANNEX_DOOR, BALCONY, BALCONY4, BALCONY_LAMPS, FLOORS, TOWER4_DOOR, UPPER, VILLA_ROOM, VILLA_ROOM_DOOR, VILLA_ROOMS, villaRoomId, type TowerId } from './tower';
 import type { Tile } from './world';
 
@@ -32,16 +34,38 @@ const WALL_SIDES: Readonly<Record<string, WallSide>> = { balcony: 'right', balco
 /** 벽지를 바르지 않는 맵(제가 정한 것: 발코니 건물 외벽은 바탕 그림의 문·벽등을 덮지 않게 벽걸이만, 4층 발코니도 같음) */
 export const WALL_PAPER_OFF: ReadonlySet<string> = new Set(['balcony', 'balcony4']);
 
+/** 화면에서 보이는 뒤 벽 쪽(벽지·벽걸이 그림의 기울기): 오른쪽 뒤 벽 또는 왼쪽 뒤 벽 */
 export type WallSide = 'right' | 'left';
 
-/** 뒤쪽 벽 칸: 바닥 바로 뒤의 허공 칸. 오른쪽 벽은 (x, y0 − 1), 왼쪽 벽은 (x0 − 1, y)이다. */
+/**
+ * 월드 벽 변(src/art/interior.ts Wall과 같은 이름). right는 −y 변, left는 −x 변으로 회전 0의 뒤쪽 두 벽이고,
+ * frontLeft는 +y 변(x를 따라), frontRight는 +x 변(y를 따라)으로 회전 0에서는 앞 변이라 그리지 않는다.
+ */
+export type WallEdge = WallSide | 'frontLeft' | 'frontRight';
+
+/**
+ * 벽 칸: 바닥 바로 바깥의 허공 칸. 오른쪽 벽은 (x, y0 − 1), 왼쪽 벽은 (x0 − 1, y), 앞 왼쪽 변은 (x, y1 + 1), 앞 오른쪽 변은 (x1 + 1, y)이다.
+ * side는 월드 벽 변이고, 화면에서 어느 쪽 뒤 벽으로 보이는지는 viewSide다.
+ */
 export interface WallCell extends Tile {
-  side: WallSide;
+  side: WallEdge;
 }
+
+/** 벽 칸에서 바닥 안쪽으로 한 칸(벽 앞 바닥 칸 쪽) */
+const WALL_IN: Readonly<Record<WallEdge, readonly [number, number]>> = { right: [0, 1], left: [1, 0], frontLeft: [0, -1], frontRight: [-1, 0] };
+/** 벽을 따라 x가 느는 변(나머지는 y가 는다) */
+const runsAlongX = (side: WallEdge) => side === 'right' || side === 'frontLeft';
+
+/**
+ * 앞 두 변에도 벽지·벽걸이를 붙이는 맵(2026-12-07 사용자 "화면 돌아가서 생겨난 벽에도 벽지, 장식품등을 부착할 수 있어야한다"):
+ * Q/E로 도는 맵(GameScene.canTurn: 빌라 방, interiorTurn.ts TURN_FLOORS)이다. 앞 변의 것은 그 변이 뒤 벽으로 보이는 방향에서만 그린다(viewSide).
+ * 돌지 않는 맵(발코니 등)은 예전처럼 뒤 두 벽만이다.
+ */
+const FOUR_WALL_MAPS: ReadonlySet<string> = new Set([...WALL_DECOR_MAPS].filter((id) => VILLA_ROOM_IDS.includes(id) || TURN_FLOORS.has(id as MapId)));
 
 const floorOf = (mapId: string) => (WALL_DECOR_MAPS.has(mapId) ? FLOORS[mapId as TowerId] : null);
 
-/** 칸 (x, y)가 그 맵의 뒤쪽 벽 칸이면 그 벽 칸 */
+/** 칸 (x, y)가 그 맵의 벽 칸이면 그 벽 칸 */
 export function wallCellAt(mapId: string, x: number, y: number): WallCell | null {
   const floor = floorOf(mapId);
   if (!floor) return null;
@@ -49,34 +73,46 @@ export function wallCellAt(mapId: string, x: number, y: number): WallCell | null
   const only = WALL_SIDES[mapId];
   if (y === y0 - 1 && x >= x0 && x <= x1 && only !== 'left') return { x, y, side: 'right' };
   if (x === x0 - 1 && y >= y0 && y <= y1 && only !== 'right') return { x, y, side: 'left' };
+  if (!FOUR_WALL_MAPS.has(mapId)) return null;
+  if (y === y1 + 1 && x >= x0 && x <= x1) return { x, y, side: 'frontLeft' };
+  if (x === x1 + 1 && y >= y0 && y <= y1) return { x, y, side: 'frontRight' };
   return null;
 }
 
 /** 벽 칸 바로 앞 바닥 칸(손이 닿는지 이 칸으로 본다) */
 export function wallFront(cell: WallCell): Tile {
-  return cell.side === 'right' ? { x: cell.x, y: cell.y + 1 } : { x: cell.x + 1, y: cell.y };
+  const [dx, dy] = WALL_IN[cell.side];
+  return { x: cell.x + dx, y: cell.y + dy };
 }
 
 /** 벽을 따라 k칸 옆 벽 칸 */
 export function wallNext(cell: WallCell, k: number): WallCell {
-  return cell.side === 'right' ? { ...cell, x: cell.x + k } : { ...cell, y: cell.y + k };
+  return runsAlongX(cell.side) ? { ...cell, x: cell.x + k } : { ...cell, y: cell.y + k };
 }
 
 /**
  * 월드 벽 칸이 지금 화면 회전에서 어느 쪽 뒤 벽으로 보이는지(2026-12-05 Q/E 회전). 앞 변이 된 벽이면 null이고 그 벽의 것은 그리지 않는다.
- * 월드 오른쪽 벽(−y 변)은 회전 0에서 오른쪽, 회전 3에서 왼쪽이다. 월드 왼쪽 벽(−x 변)은 회전 0에서 왼쪽, 회전 1에서 오른쪽이다.
+ * 벽 바깥쪽(바닥에서 벽으로 가는 쪽)이 화면 −y면 오른쪽, 화면 −x면 왼쪽 뒤 벽이다(interior.ts WALL_VIEWS와 같음):
+ * 월드 오른쪽 벽(−y 변)은 회전 0 오른쪽·회전 3 왼쪽, 왼쪽 벽(−x 변)은 회전 0 왼쪽·회전 1 오른쪽,
+ * 앞 왼쪽 변(+y 변)은 회전 1 왼쪽·회전 2 오른쪽, 앞 오른쪽 변(+x 변)은 회전 2 왼쪽·회전 3 오른쪽이다.
  */
 export function viewSide(cell: WallCell): WallSide | null {
-  const n = cell.side === 'right' ? viewDir(0, -1) : viewDir(-1, 0);
+  const [dx, dy] = WALL_IN[cell.side];
+  const n = viewDir(-dx, -dy);
   if (n.dx === 0 && n.dy === -1) return 'right';
   if (n.dx === -1 && n.dy === 0) return 'left';
   return null;
 }
 
+/** 그림을 맞출 쪽: 보이는 벽은 보이는 쪽, 앞 변이 되어 그리지 않는 벽은 벽을 따르는 축으로 고른다(안 보이는 것의 자리·깊이만 정함). */
+function shownSide(cell: WallCell): WallSide {
+  return viewSide(cell) ?? (runsAlongX(cell.side) ? 'right' : 'left');
+}
+
 /** 벽을 따라 잰 보기 좌표(화면 오른쪽 벽은 보기 x, 왼쪽 벽은 보기 y). 클수록 화면 앞쪽 칸이다. */
 export function wallAlong(cell: WallCell) {
   const c = viewCell(cell.x, cell.y);
-  return (viewSide(cell) ?? cell.side) === 'right' ? c.x : c.y;
+  return shownSide(cell) === 'right' ? c.x : c.y;
 }
 
 /** span칸 벽걸이의 그림 기준 칸: 차지하는 칸 중 화면에서 벽을 따라 가장 뒤 칸(회전 0이면 cell 그대로) */
@@ -87,7 +123,7 @@ function wallAnchor(cell: WallCell, span: number) {
 }
 
 /** 벽 칸의 아래 모서리 기준점(월드 px): 화면 오른쪽 벽은 칸 왼쪽 끝, 왼쪽 벽은 칸 오른쪽 끝이다. */
-function wallBase(cell: WallCell, side = viewSide(cell) ?? cell.side) {
+function wallBase(cell: WallCell, side = shownSide(cell)) {
   const c = viewCell(cell.x, cell.y);
   return side === 'right' ? projectView(c.x, c.y + 1) : projectView(c.x + 1, c.y);
 }
@@ -96,6 +132,7 @@ function wallBase(cell: WallCell, side = viewSide(cell) ?? cell.side) {
  * 벽지·벽걸이를 놓지 못하는 벽 칸: 벽 그림에 그려 넣은 문(엘리베이터 문과 옆 버튼, 8층 비상구) 자리. 맵 배치 규칙: 문은 가려지면 안 된다.
  * 칸 키는 "x,y"다. 벽 앞 바닥 포탈·도착 칸 뒤의 벽 칸은 막지 않는다(2026-11-27 사용자 "포탈이 있는곳에는 벽위의 장식품을 놓지 못한다. 이를 수정한다").
  * 바닥의 포탈·도착 칸에 물건을 놓지 못하는 것은 그대로다(world.ts isPortalArea). 빈방 발코니 문은 따로 그린 그림이라 벽걸이보다 앞에 그려 가리지 않는다.
+ * 앞 두 변(frontLeft·frontRight)은 돌린 방향에서 같은 재질 민 벽으로만 서고(interior.ts) 문·버튼은 늘 원래 벽 변에 그대로 있어 더 막을 칸이 없다.
  */
 export function blockedWallCells(mapId: string): Set<string> {
   const blocked = new Set<string>();
@@ -178,7 +215,7 @@ export function wallAtPoint(mapId: string, wx: number, wy: number): WallCell | n
 
 /** 벽 칸의 테두리 네 점(월드 px, 벽을 따라 span칸): 아래 두 점, 위 두 점 */
 export function wallOutline(cell: WallCell, span = 1) {
-  const side = viewSide(cell) ?? cell.side;
+  const side = shownSide(cell);
   const b = wallBase(wallAnchor(cell, span), side);
   const w = span * 16;
   const far = side === 'right' ? { x: b.x + w, y: b.y + w / 2 } : { x: b.x - w, y: b.y + w / 2 };
