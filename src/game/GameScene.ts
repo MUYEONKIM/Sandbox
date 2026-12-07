@@ -2404,6 +2404,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         .setDepth(DEPTH_FLOOR_TILE - 0.01);
       this.mapImages.push(image);
       this.walkDoors.push(new WalkDoor([image], this.world.portals.filter((p) => p.door)));
+      // 화면을 돌리면(2026-12-07) 4층 발코니 문과 같은 셈으로 붙인다: 회전 3은 왼쪽 뒤 벽에 뒤집어, 회전 1·2는 숨기고 앞 턱에 문틀 조각.
+      const place = () => this.placeBackDoor(image, ANNEX_DOOR, FLOORS.annex.area);
+      if (turn) place();
+      this.viewRelayout.push(place);
     }
     if (isVillaRoom(id)) {
       // 빌라 방 현관문(오른쪽 뒤 벽 x 18·19): 빈방 발코니 문과 같은 셈·깊이, 너머는 밝은 복도(디자인 세션 11). 자리는 화면 회전마다 placeVillaDoor가 정한다.
@@ -6787,6 +6791,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.textures.addCanvas(SWITCH_OFF, art.canvas);
     }
     this.roomSwitch = this.addMapArt(SWITCH_ON, () => paintLightSwitch(true), ANNEX_SWITCH.x, ANNEX_SWITCH.y);
+    // 화면을 돌리면(2026-12-07) 칸 가운데 자리와 깊이를 다시 맞춘다(그림은 앞모습 한 장이라 그대로).
+    this.anchorToCell(this.roomSwitch, ANNEX_SWITCH.x, ANNEX_SWITCH.y);
     this.applyRoomDark(this.roomLightOff, false);
     void this.loadRoomLight(false);
   }

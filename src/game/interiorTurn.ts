@@ -12,8 +12,9 @@ import type { TowerId } from './tower';
  * 같은 날 2단계 2부에 엘리베이터 둘(아이티공간·빌라)과 빌라 로비를 더했다(사용자 "엘리베이터, 빌라 1층도 마찬가지이다").
  * 빌라 로비는 바닥·벽이 그림 한 장(villa/lobby)이라 돌린 그림을 그 그림의 픽셀로 만든다(art/villaLobby.ts).
  * 바깥 계단, 숨은 방, 발코니, 옥상, 캠프파이어, 빌라 복도·옥상은 돌리지 않는다(PM 결정).
+ * 7층 빈방(annex)은 2026-12-07 사용자 요청으로 더했다. 작은 층이라 들어오면 나머지 세 방향을 쉬는 프레임에 굽는다.
  */
-export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'clinic', 'casino', 'exchange', 'elevator', 'villa_lift', 'villa1']);
+export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'clinic', 'casino', 'exchange', 'elevator', 'villa_lift', 'villa1', 'annex']);
 
 /** 빌라 로비 그림(회전 0 바닥·벽). 돌린 방향은 interiorKey('villa1', r)다. */
 export const LOBBY_ART = 'villa/lobby';
