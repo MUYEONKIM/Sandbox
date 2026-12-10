@@ -153,6 +153,11 @@ export class PetCare {
     return this.state?.treatPrice ?? 200n;
   }
 
+  /** 서버 시각 − 이 기기 시각(ms). 서버 상태를 받기 전에는 0(신규 주민 일정이 모두 같은 시각을 쓰게, npcWalker.ts) */
+  get serverSkew() {
+    return this.clockSkew;
+  }
+
   get adoptPrice(): Gold {
     return this.state?.adoptPrice ?? 1_000_000n;
   }

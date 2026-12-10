@@ -279,6 +279,7 @@ import { bgmForMap, isBossYard, toggleSfx, weaponSfx, zoneBgm, type SfxKey } fro
 import { BGM_FADE } from '../sound/engine';
 import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
 import { AwayCrew } from './awayFriends';
+import { ResidentCrew, type ResidentWalker } from './npcWalker';
 import { onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
 import { XmasTreeView } from './xmasTree';
 import { XmasDecor } from './xmasDecor';
@@ -889,6 +890,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private npcs!: NpcCrew;
   /** 부재 중 친구와 마을 우편함(2026-12-04) */
   private away!: AwayCrew;
+  /** 걷는 신규 주민(2026-12-11 NPC 생활 2단계, npcWalker.ts)과 시작마을 행인(2c, passers.ts) */
+  private residents!: ResidentCrew;
+  /** 범위 밖 주민을 눌러 걸어가는 중이면 그 주민(닿았을 때 범위 안이면 인사) */
+  private residentGoal: ResidentWalker | null = null;
   /** 크리스마스(2026-12-04, xmas.ts): 트리 장식, 밤 전구 빛 그림, 내리는 눈, 트리 그림 자리, 트리 앞으로 걸어가는 중 */
   private xmasTree: XmasTreeView | null = null;
   private xmasGlows: Phaser.GameObjects.Image[] = [];
@@ -1096,6 +1101,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     sound.enterGame();
     this.npcs = new NpcCrew(this, this.tags);
     this.away = new AwayCrew(this, this.tags, awayFriends, (x, y) => this.world.isWalkable(x, y), () => this.session.profile.id);
+    this.residents = new ResidentCrew(
+      this,
+      this.tags,
+      () => this.world,
+      () => Date.now() + (this.petCare?.serverSkew ?? 0),
+      (x, y) => this.seatTakenAt(x, y),
+    );
     this.showMap(this.mapId);
     this.market.onChange(() => this.paintTickers());
     // 모험 맵: 보스를 처음 잡아 다음 지역이 열리면 포탈을 세우고, 스텟이 바뀌면 입구 맵 포탈 이름표 색을 다시 칠한다.
@@ -2217,6 +2229,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcs.show(id);
     // 시작마을 부재 중 친구와 우편함(2026-12-04)
     this.away.show(id);
+    // 신규 주민(시작마을과 주민이 가는 맵)과 시작마을 행인(2026-12-11)
+    this.residents.show(id);
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP)).flatMap((door) => door.images);
     this.keepClear.guard([...this.portalSprites.map(({ image }) => image), ...boards, ...entrances, ...this.npcs.all.map(({ image }) => image)]);
@@ -3108,6 +3122,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcs.relayout();
     // 시작마을 부재 중 친구(앉은 자리 그림을 지금 방향으로 다시 놓음)
     this.away.relayout();
+    this.residents.relayout();
     // 작업장: 길가 등 빛 자리, 일하는 칸의 흔들림 기준점, 소품 띠의 눈 사본(띠 그림을 바꿔 끼우면 원본으로 돌아감)
     this.glows.relayout();
     this.workFx.relayout();
@@ -3529,6 +3544,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.walkDoors = [];
     this.npcs.clear();
     this.away.clear();
+    this.residents.clear();
+    this.residentGoal = null;
     this.chatter.clear();
     for (const tag of this.otherPetTags.values()) {
       tag.say.remove();
@@ -3650,6 +3667,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateWalkDoor(time);
     this.npcs.watch(this.me.tile);
     this.npcs.update(time, this.cameras.main.worldView);
+    this.residents.update(time, this.cameras.main.worldView);
     if (this.balconyCam) this.updateBalconyCamera();
     if (this.city.active) this.city.update(delta);
     this.updateReload();
@@ -3712,7 +3730,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // F는 발밑에 주울 것이 있으면 줍고, 없으면 일을 시작하거나 멈춘다.
     // 맞닿은 칸에 쓸 수 있는 가구가 있으면 쓴다(앉기·눕기, 등 켜고 끄기, 커튼, 상자, 2026-11-27).
     // 이야기 범위 안 NPC가 있으면 줍기 다음으로 말을 건다(2026-11-28 doors-npc.json talk.pc).
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -3763,6 +3781,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.npcGoal = null;
       if (this.canAct && this.npcs.all.includes(npc) && inTalkRange(npc.spec, this.me.tile)) {
         this.talkTo(npc);
+        return;
+      }
+    }
+    // 누른 주민 쪽으로 걸어 범위 안에 닿았다: 인사한다(주민이 그사이 멀어졌으면 하지 않음).
+    if (this.residentGoal && !this.route.length) {
+      const resident = this.residentGoal;
+      this.residentGoal = null;
+      if (this.canAct && this.residents.all.includes(resident) && this.residents.inRange(resident, this.me.tile)) {
+        this.greetResident(resident);
         return;
       }
     }
@@ -4870,6 +4897,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const { tag, x, y } of this.signs) place(tag, x, y);
     this.npcs.placeTags(place, HEAD_HEIGHT);
     this.away.placeTags(place);
+    this.residents.placeTags(view, cam.zoom);
     // 내 펫 말풍선(보일 때만 자리를 고침)
     const pet = this.me.pet;
     if (this.petBubble && !this.petBubble.hidden && pet) {
@@ -5495,7 +5523,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     const w = this.pointerWorld();
     // NPC 위에서는 손가락 커서이고 설치 미리보기를 띄우지 않는다(누르면 말을 건다, 2026-11-28). 커서는 바뀔 때만 바꾼다.
-    const overNpc = this.npcs.hit(w.x, w.y) !== undefined;
+    const overNpc = this.npcs.hit(w.x, w.y) !== undefined || this.residents.hit(w.x, w.y) !== undefined;
     if (overNpc !== this.npcHover) {
       this.npcHover = overNpc;
       this.input.setDefaultCursor(overNpc ? 'pointer' : '');
@@ -6359,7 +6387,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return front !== undefined && intoDoor(front, a.gridFacing);
       };
       const mine = this.doorPass ? door.portals.includes(this.doorPass) : facing(this.me) && !this.villaHolds(door.portalInFront(this.me.tile)!);
-      let open = mine || door.held(time);
+      let open = mine || door.held(time) || door.portals.some((p) => this.residents.usesDoor(p.x, p.y));
       if (!open) {
         for (const avatar of this.others.values()) {
           if (facing(avatar)) {
@@ -6424,14 +6452,57 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
+   * F로 신규 주민·행인에게 인사(2026-12-11 2단계): 줍기·NPC·장작·농장·트리·가구가 먼저이고, 그다음 범위 안 주민·행인이 있으면 인사한다(제가 정한 것).
+   */
+  private greetResidentKey() {
+    if (this.seated) return false;
+    const resident = this.residents.pick(this.me.tile, this.me.gridFacing);
+    if (!resident) return false;
+    this.greetResident(resident);
+    return true;
+  }
+
+  private greetResident(resident: ResidentWalker) {
+    this.residentGoal = null;
+    this.residents.greet(resident, this.me.tile, this.time.now);
+  }
+
+  /** 주민 그림을 눌렀다: 범위 안이면 인사, 밖이면 그 주민 칸 쪽으로 걸어가 범위에 들면 인사한다. 눌렀으면 true */
+  private clickResident(at: { x: number; y: number }) {
+    const resident = this.residents.hit(at.x, at.y);
+    if (!resident) return false;
+    if (this.seated) this.standUp();
+    this.clearRoute();
+    this.workGoal = null;
+    this.doorGoal = null;
+    this.advPending = null;
+    this.npcGoal = null;
+    if (this.residents.inRange(resident, this.me.tile)) {
+      this.greetResident(resident);
+      return true;
+    }
+    this.walkTo(this.residents.tileOf(resident));
+    const i = this.route.findIndex((tile) => this.residents.inRange(resident, tile));
+    if (i >= 0 && i < this.route.length - 1) {
+      this.route = this.route.slice(0, i + 1);
+      this.routeGoal = this.route[i];
+      this.drawRouteMarker();
+    }
+    this.residentGoal = resident;
+    return true;
+  }
+
+  /**
    * NPC 그림을 눌렀다(PC 좌클릭, 휴대폰 누르기): 범위 안이면 바로 말을 걸고, 밖이면 범위 안 가장 가까운 칸(예전 창구 칸이 있으면 그 칸)까지 걸어간 뒤 말을 건다.
-   * NPC를 눌렀으면 true. wx·wy가 없으면 지금 마우스 자리다.
+   * NPC를 눌렀으면 true. wx·wy가 없으면 지금 마우스 자리다. 신규 주민·행인도 본다(인사).
    */
   private clickNpc(wx?: number, wy?: number) {
-    if (!this.npcs.all.length || !this.canAct) return false;
+    if (!this.canAct) return false;
+    if (!this.npcs.all.length && !this.residents.all.length) return false;
     const at = wx === undefined || wy === undefined ? this.pointerWorld() : { x: wx, y: wy };
-    const npc = this.npcs.hit(at.x, at.y);
-    if (!npc) return false;
+    // 직업 NPC가 먼저, 아니면 주민(건물 안에는 둘 다 있다, 2단계 2b)
+    const npc = this.npcs.all.length ? this.npcs.hit(at.x, at.y) : undefined;
+    if (!npc) return this.residents.all.length ? this.clickResident(at) : false;
     if (this.seated) this.standUp();
     this.clearRoute();
     this.workGoal = null;
@@ -6767,6 +6838,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 펫이 설 수 있는 바닥 칸(앉은 사람 옆자리 고르기) */
   private readonly petWalkable = (x: number, y: number) => this.world.isWalkable(x, y);
+
+  /** 그 칸 통나무 자리에 나·다른 사람·떠난 친구가 있는지(신규 주민은 그때 옆에 선다, npcWalker.ts) */
+  private seatTakenAt(x: number, y: number) {
+    if (this.seated && this.seated.seat.x === x && this.seated.seat.y === y) return true;
+    for (const other of this.others.values()) if (other.tile.x === x && other.tile.y === y) return true;
+    return this.away.occupies(x, y);
+  }
 
   /** 앉은 칸의 가구가 치워졌으면 일어난다(나와 남 모두 자세를 푼다). */
   private checkSeats() {
