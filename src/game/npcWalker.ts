@@ -2,13 +2,21 @@ import type Phaser from 'phaser';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import { PROP_SEATS, type PropSeat } from './campfire';
+import { kstHour, phaseOf } from './daylight';
 import { composeLook, LOOK_POSES, LOOK_SHEET, LOOK_STAND, lookBody, sheetSpot, type LookPose, type LookStandFrame } from './look';
 import { NPC_TALK_RANGE, npcBubbleMs } from './npcs';
+import { NPC_TUNING } from './npcTuning';
+import { hiddenAt, hiddenCost } from './occlusion';
 import { findPath } from './path';
-import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg } from './passers';
+import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, visitorLanes, warmPasser, type PasserLeg } from './passers';
+import type { CrowdSpeaker, CrowdSay } from './chatter';
+import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentLine, type LineContext } from './residentLines';
 import { RESIDENTS, residentLook, type ResidentSpec } from './residents';
-import { HOME_GATES, isRoomMap, PLACE_DOORS, ROOM_DOORS, residentLeg, residentRoomLeg, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
+import { HOME_GATES, isRoomMap, PLACE_DOORS, ROOM_DOORS, residentLeg, residentRoomLeg, STROLL_WALK_MS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
+import type { SceneActor, SceneRun } from './scenes';
 import type { Tile, World } from './world';
+import { snowOn } from './xmas';
+import { XMAS } from './xmasFlag';
 
 /**
  * 시작마을을 걷는 신규 주민(2026-12-11 NPC 생활 2단계 2-2, 구현 계획 CLAUDE_IMPLEMENTATION_PLAN.md, 피드백 F-06 F-14 F-17).
@@ -18,30 +26,58 @@ import type { Tile, World } from './world';
  * - 렌더링(F-14): 깊이는 걸음마다 한 번, 화면(여유 64px) 밖이면 숨기고 장도 고르지 않는다. 이름표는 자리가 바뀔 때만 쓴다. 길찾기는 한 프레임에 하나.
  *   그림은 13명을 한 장(288 × 80 × 13)에 합쳐 처음 마을에 들어올 때 한 번 올리고 게임 동안 둔다(장마다 따로 올리면 올릴 때마다 멈칫해서).
  *   그림자는 없다(직업 NPC·떠난 친구와 같음). 반투명 처리는 하지 않는다(F-17).
- * - 말 걸기는 인사 한 줄(2단계). 나를 3초 돌아본다.
+ * - 말 걸기(2026-12-11 사용자 "npc들이 전부다 말을 안녕하세요. 밖에 안하는데?"): 맵에 들어와 처음은 그 주민 첫 인사(행인은 '안녕하세요.'), 다음부터 그 사람 대사(residentLines.ts). 나를 3초 돌아본다. 먼저 하는 말은 GameScene의 CrowdChatter가 화면에 보이는 사람 가운데 골라 chatter()로 시킨다.
+ * - 서 있는 주민·행인은 residentTurnMs마다 보는 쪽을 바꾸고, 3칸 안에 선 사람이 있으면 대개 그쪽을 본다(각자 화면에서만, 앉은 사람은 그대로).
+ * - 서 있는 주민 둘이 meetTiles칸 안에서 만나면 그 맵 방문에서 한 번 첫 인사를 주고받는다(chatter, CrowdChatter가 받는 말을 띄움).
  * - 다른 맵(2b): 카페·상점·대장간·농협·성형외과·도박장·노동청·증권거래소·낚시터·캠프파이어 안에서도 같은 규칙으로 그린다(residentRoomLeg).
  *   그 맵 문 칸에서 나타나고 문 칸으로 사라진다. 캠프파이어는 통나무 자리에 앉는다.
- * - 행인(2c, passers.ts): 시작마을에서만 여섯 줄을 같은 코드로 그린다. 이름표가 없고(말을 걸 때만 말풍선 자리를 잠깐 만든다), 겉모습은 나올 때마다 일정이 정한다.
+ * - 행인·방문자(passers.ts): 시작마을은 행인 줄(시마다 목표, 가장 많은 때 줄 수), 다른 맵은 그 맵 익명 방문자 줄을 같은 코드로 그린다.
+ *   이름표가 없고(말할 때만 말풍선 자리를 만든다), 겉모습은 나올 때마다 일정이 정한다. 걸음 빠르기는 사람마다 일정이 준다(leg.stepMs).
+ * - 다인 대화(scenes.ts): 지금 일에 붙은 장면(주민 leg.scene, 무리 앞사람 leg.scenes)을 sceneRuns()로 내주고, SceneStage가 턴마다 sceneActor()로 띄운다.
  */
 
 const STEP_MS = 400;
 const MAX_WALK_MS = 55_000;
+/** 한 프레임에 길 찾기에 쓰는 시간(ms). 적어도 한 토막은 찾는다(제가 정한 것) */
+const PATH_BUDGET_MS = 1.5;
+/** 일정을 이만큼 앞서 미리 셈해 둔다(한 프레임에 한 사람, 줄 차례로). 칸이 바뀌는 때 한꺼번에 셈하느라 멈칫하지 않게(제가 정한 것) */
+const WARM_AHEAD_MS = 90_000;
 const VIEW_MARGIN = 64;
 const IDLE_FRAME_MS = 500;
 const LOOK_BACK_MS = 3000;
+/** 걸음은 일 끝보다 이만큼 먼저 닿게 걷는다(행인 일정은 칸 거리로 잡아서 실제 길이 길면 빨리 걷는다) */
+const ARRIVE_SPARE_MS = 1000;
+/** 바로 앞에 한 줄들(같은 줄을 이어서 쓰지 않게) */
+const RECENT_LINES = 3;
+const PASSER_RECENT = 6;
+/** 막 닿았다고 보는 시간(행인 '광장 도착') */
+const ARRIVED_MS = 30_000;
+/** 시작마을 광장 칸 범위(대사 [광장], PLAZA_SPOTS 둘레, 제가 정한 것) */
+const PLAZA_BOX = { x0: 15, y0: 15, x1: 35, y1: 33 };
+/** 둘레에 선 사람을 볼 때 칸 거리(npcTuning meetTiles와 같게 3칸) */
+const NEAR_TILES = 3;
+/** 행인 '상점 앞' 거리(칸) */
+const SHOP_NEAR = 5;
+/** 둘레 빈 그루터기·통나무를 보는 거리(칸) */
+const SEAT_NEAR = 2;
+/** 보는 쪽을 바꿀 때 고르는 월드 방향 넷(화면에서 앞·뒤, 좌우) */
+const TURN_DIRS = [
+  { dx: 0, dy: 1 },
+  { dx: 1, dy: 0 },
+  { dx: 0, dy: -1 },
+  { dx: -1, dy: 0 },
+] as const;
 const FOOT_Y = 39;
 const BODY_H = 40;
 const BODY_W = 22;
 /** 이름표 높이(GameScene HEAD_HEIGHT와 같음) */
 const HEAD_HEIGHT = 40;
-/** 2단계 인사(01_v2 '2단계 신규 주민은 안전 인사 1줄') */
-export const RESIDENT_GREETING = '안녕하세요.';
 /** 시작마을에서 닿을 수 있는 칸을 셀 때 시작점(리스폰). 다른 맵은 문 앞 칸이다. */
 const PLAINS_HUB = { x: 19, y: 24 };
 
 const IDLE: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-idle0', 'f-idle1'], b: ['b-idle0', 'b-idle1'] };
 const WALK: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-walk0', 'f-walk1', 'f-walk2', 'f-walk3'], b: ['b-walk0', 'b-walk1', 'b-walk2', 'b-walk3'] };
-/** 주민 13명과 행인 겉모습 8가지 그림 한 장(장 이름 `<주민 id 또는 passer_n>:<장 이름>`) */
+/** 주민 13명과 행인 겉모습 16가지 그림 한 장(장 이름 `<주민 id 또는 passer_n>:<장 이름>`) */
 const ATLAS = 'residents-look';
 
 function ensureAtlas(scene: Phaser.Scene) {
@@ -107,13 +143,23 @@ class Walker {
   door = '';
   /** 행인 말풍선이 떠 있는 끝 시각(장면 시각). 행인은 이름표가 없어 말할 때만 자리를 만든다. 0이면 없음 */
   talkUntil = 0;
+  /** 바로 앞에 말한 줄들 */
+  recent: string[] = [];
+  /** 서 있을 때 다음에 보는 쪽을 바꿀 때(장면 시각, 0이면 아직 안 잡음) */
+  turnAt = 0;
+  /** 거쳐 가는 칸이 있는 길을 한 토막씩(한 프레임에 하나) 찾는 중: key, 거칠 칸들, 이어 붙인 길, 찾은 토막 수 */
+  partKey = '';
+  partPts: Tile[] = [];
+  partPath: Tile[] = [];
+  partSeg = 0;
 
-  /** 주민이면 spec, 행인이면 lane(0~5) */
+  /** 주민이면 spec, 행인·방문자면 그 맵(area)의 줄 번호 */
   constructor(
     readonly spec: ResidentSpec | null,
     readonly lane = -1,
+    readonly area = 'plains',
   ) {
-    this.tag = spec ? `res:${spec.id}` : `pas:${lane}`;
+    this.tag = spec ? `res:${spec.id}` : `pas:${area}:${lane}`;
     this.fp = spec ? `${spec.id}:` : `${passerFrameId(0)}:`;
   }
 
@@ -124,9 +170,13 @@ class Walker {
 }
 
 export class ResidentCrew {
-  private readonly walkers = [...RESIDENTS.map((spec) => new Walker(spec)), ...Array.from({ length: PASSER_LANES }, (_, lane) => new Walker(null, lane))];
-  /** 이 맵에 그리는 사람(시작마을은 주민과 행인, 다른 맵은 주민만) */
+  private readonly walkers = RESIDENTS.map((spec) => new Walker(spec));
+  /** 이 맵의 행인(시작마을)·익명 방문자(다른 맵) 줄. 맵을 옮길 때마다 새로 만든다 */
+  private extras: Walker[] = [];
+  /** 이 맵에 그리는 사람(주민과 행인·방문자) */
   private list: Walker[] = [];
+  private readonly byTag = new Map<string, Walker>();
+  private warmIdx = 0;
   private active = false;
   /** 주민을 그리는 맵(plains 또는 다른 맵 RoomMap) */
   private mapId: 'plains' | RoomMap = 'plains';
@@ -135,6 +185,12 @@ export class ResidentCrew {
   private reach: Uint8Array | null = null;
   /** 주민이 드나드는 문 칸 key(x,y). 비어 있으면 문 여닫기 검사를 건너뛴다. */
   readonly doors = new Set<string>();
+  /** 이번 맵 방문에 이미 인사한 주민 */
+  private readonly greeted = new Set<string>();
+  /** 이 맵 방문에서 인사를 주고받은 주민 쌍 */
+  private readonly met = new Set<string>();
+  /** 행인들이 바로 앞에 한 줄들(행인끼리 같은 줄을 잇따라 하지 않게, 제가 정한 6줄) */
+  private passerRecent: string[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -152,7 +208,10 @@ export class ResidentCrew {
     if (mapId !== 'plains' && !isRoomMap(mapId)) return;
     this.mapId = mapId;
     this.hub = mapId === 'plains' ? PLAINS_HUB : ROOM_DOORS[mapId].front;
-    this.list = mapId === 'plains' ? this.walkers : this.walkers.filter((w) => w.spec);
+    const lanes = mapId === 'plains' ? PASSER_LANES : visitorLanes(mapId);
+    this.extras = Array.from({ length: lanes }, (_, lane) => new Walker(null, lane, mapId));
+    this.list = [...this.walkers, ...this.extras];
+    for (const w of this.list) this.byTag.set(w.tag, w);
     this.active = true;
     this.version = -1;
     ensureAtlas(this.scene);
@@ -161,7 +220,11 @@ export class ResidentCrew {
   clear() {
     this.active = false;
     this.doors.clear();
-    for (const w of this.walkers) {
+    this.greeted.clear();
+    this.met.clear();
+    this.byTag.clear();
+    for (const w of [...this.walkers, ...this.extras]) {
+      w.partKey = '';
       if (w.image) w.image.destroy();
       this.tags.remove(w.tag);
       w.image = null;
@@ -179,13 +242,15 @@ export class ResidentCrew {
       w.door = '';
       w.talkUntil = 0;
       w.lookAt = null;
+      w.turnAt = 0;
     }
+    this.extras = [];
     this.list = [];
   }
 
   /** 화면 회전(Q/E) 뒤: 자리·깊이·좌우를 다시 고른다. */
   relayout() {
-    for (const w of this.walkers) {
+    for (const w of this.list) {
       w.x = w.y = NaN;
       w.depthKey = '';
       w.frame = '';
@@ -205,7 +270,10 @@ export class ResidentCrew {
       this.reach = null;
     }
     const now = this.clock();
-    let pathBudget = 1;
+    // 길 찾기는 한 프레임에 PATH_BUDGET_MS까지(적어도 한 토막)
+    const pathStart = performance.now();
+    let pathCount = 0;
+    const pathOk = () => pathCount === 0 || performance.now() - pathStart < PATH_BUDGET_MS;
     this.doors.clear();
     for (const w of this.list) {
       if (!w.leg || now >= w.leg.end || now < w.leg.start) {
@@ -223,8 +291,11 @@ export class ResidentCrew {
       const toIn = to.kind === 'spot' || to.kind === 'seat';
       const fromIn = from !== null && (from.kind === 'spot' || from.kind === 'seat');
       const elapsed = now - leg.start;
+      // 걸음 시간 상한: 거쳐 가는 곳이 있는 걸음은 더 길게 걷는다(residentSchedule.ts 7, 행인은 그 일 길이까지)
+      const walkCap = leg.via ? Math.max(STROLL_WALK_MS, leg.end - leg.start) : MAX_WALK_MS;
+      const baseStep = leg.stepMs ?? STEP_MS;
       // 걸음이 없거나 끝났으면 머무는 자리(마을 밖이면 숨김)
-      if (!from || from.key === to.key || elapsed >= MAX_WALK_MS + STEP_MS || (!toIn && !fromIn)) {
+      if (!from || from.key === to.key || elapsed >= walkCap + baseStep || (!toIn && !fromIn)) {
         if (toIn) this.drawStay(w, to, time, view);
         else this.hide(w);
         continue;
@@ -232,21 +303,31 @@ export class ResidentCrew {
       // 걸음: 길이 없으면 찾는다(한 프레임에 하나). 못 찾은 프레임에는 그대로 둔다.
       const key = `${leg.start}:${from.key}>${to.key}@${this.version}`;
       if (w.pathKey !== key) {
-        if (pathBudget <= 0) {
+        // 거쳐 가는 칸(leg.via)이 있으면 토막마다 길을 찾아 잇는다. 길 찾기는 한 프레임에 한 토막이고, 다 찾기 전에는 그대로 둔다.
+        if (w.partKey !== key) {
+          w.partKey = key;
+          w.partPts = [this.cellOf(from, world), ...(leg.via ?? []).map((v) => this.nearestReachable(v, world)), this.cellOf(to, world)];
+          w.partPath = [w.partPts[0]];
+          w.partSeg = 0;
+        }
+        while (pathOk() && w.partSeg < w.partPts.length - 1) {
+          pathCount++;
+          w.partPath.push(...findPath(world, w.partPath[w.partPath.length - 1], w.partPts[w.partSeg + 1], undefined, this.mapId === 'plains' ? hiddenCost : undefined));
+          w.partSeg++;
+        }
+        if (w.partSeg < w.partPts.length - 1) {
           if (!w.shown) continue;
           if (w.image && w.frame.includes('walk')) this.setFrame(w, IDLE[w.back ? 'b' : 'f'][0]);
           continue;
         }
-        pathBudget--;
-        const a = this.cellOf(from, world);
-        const b = this.cellOf(to, world);
-        w.path = [a, ...findPath(world, a, b)];
+        w.path = w.partPath;
+        const b = w.partPts[w.partPts.length - 1];
         // 문은 벽 칸이라 길이 문 앞 칸에서 끝난다: 마지막 한 걸음은 문 칸으로 걸어 들어가며 흐려진다(나올 때는 문 칸에서 시작).
         const last = w.path[w.path.length - 1];
         if (to.kind === 'door' && (last.x !== b.x || last.y !== b.y)) w.path.push(b);
         w.pathKey = key;
         const steps = w.path.length - 1;
-        w.stepMs = steps > 0 ? Math.min(STEP_MS, MAX_WALK_MS / steps) : STEP_MS;
+        w.stepMs = steps > 0 ? Math.min(baseStep, walkCap / steps, Math.max(50, (leg.end - leg.start - ARRIVE_SPARE_MS) / steps)) : baseStep;
       }
       const path = w.path!;
       const steps = path.length - 1;
@@ -289,17 +370,34 @@ export class ResidentCrew {
         keepDepth(w.image!, stepDepth(p.x, p.y, q.x, q.y) + 1);
       }
     }
+    if (performance.now() - pathStart < PATH_BUDGET_MS) this.warm(now);
+  }
+
+  /** 다음 사람 하나의 WARM_AHEAD_MS 뒤 일정을 미리 셈한다(결과는 일정 쪽 캐시에 남는다). 행인은 한 칸씩(warmPasser) */
+  private warm(now: number) {
+    if (!this.list.length) return;
+    const w = this.list[this.warmIdx % this.list.length];
+    const ahead = now + WARM_AHEAD_MS;
+    if (!w.spec) {
+      // 그 줄이 다 셈해질 때까지 이 줄에 머문다(한 프레임에 한 칸)
+      if (!warmPasser(w.lane, ahead, w.area)) this.warmIdx++;
+      return;
+    }
+    this.warmIdx++;
+    if (this.mapId === 'plains') residentLeg(w.spec.id, ahead);
+    else residentRoomLeg(w.spec.id, this.mapId, ahead);
   }
 
   /** 지금 일: 주민은 그 맵 일정, 행인은 줄 일정(겉모습이 바뀌면 장을 다시 고르게 한다) */
   private legOf(w: Walker, now: number): ResidentLeg | null {
     if (!w.spec) {
-      const leg = passerLeg(w.lane, now);
+      const leg = passerLeg(w.lane, now, w.area);
       const fp = leg.look >= 0 ? `${passerFrameId(leg.look)}:` : w.fp;
       if (fp !== w.fp) {
         w.fp = fp;
         w.frame = '';
         w.lookAt = null;
+        w.recent = [];
       }
       return leg;
     }
@@ -360,8 +458,21 @@ export class ResidentCrew {
     this.stand(w);
     if (w.lookAt && time < w.lookUntil) {
       w.dir = { dx: Math.sign(w.lookAt.x - cell.x), dy: Math.sign(w.lookAt.y - cell.y) };
-    } else if (w.lookAt) {
-      w.lookAt = null;
+    } else {
+      if (w.lookAt) w.lookAt = null;
+      // 가끔 보는 쪽을 바꾼다(각자 화면에서만).
+      const [lo, hi] = NPC_TUNING.residentTurnMs;
+      if (!w.turnAt) w.turnAt = time + lo + Math.random() * (hi - lo);
+      else if (time >= w.turnAt) {
+        w.turnAt = time + lo + Math.random() * (hi - lo);
+        // 둘레(3칸 안)에 선 사람이 있으면 대개 그쪽을 본다(모여 서서 마주 봄).
+        const mate = Math.random() * 100 < NPC_TUNING.residentFacePct ? this.nearest(w, cell) : null;
+        if (mate) w.dir = { dx: Math.sign(mate.tile.x - cell.x), dy: Math.sign(mate.tile.y - cell.y) };
+        else {
+          const options = TURN_DIRS.filter((d) => d.dx !== w.dir.dx || d.dy !== w.dir.dy);
+          w.dir = { ...options[Math.floor(Math.random() * options.length)] };
+        }
+      }
     }
     this.face(w);
     this.setFrame(w, IDLE[w.back ? 'b' : 'f'][Math.floor(time / IDLE_FRAME_MS) % 2]);
@@ -448,11 +559,100 @@ export class ResidentCrew {
     return w.tile;
   }
 
-  /** 인사: 서 있으면 나를 돌아보고, 머리 위에 한 줄(행인은 이때만 이름 없는 말풍선 자리를 만든다) */
-  greet(w: Walker, me: Tile, time: number) {
+  /**
+   * 말을 건다: 서 있으면 나를 돌아보고 머리 위에 한 줄. 주민은 이번 맵 방문에 처음이면 '안녕하세요.', 다음부터 그 주민 대사, 행인은 늘 '안녕하세요.'.
+   * 말풍선 시간(ms)을 돌려준다(CrowdChatter가 셈).
+   */
+  greet(w: Walker, me: Tile, time: number): number {
     w.lookAt = { x: me.x, y: me.y };
     w.lookUntil = time + LOOK_BACK_MS;
-    const ms = npcBubbleMs(RESIDENT_GREETING);
+    // 이 맵 방문에서 처음이면 인사(주민은 그 주민 첫 인사), 그다음부터 그 사람 줄(행인은 나올 때마다 처음부터)
+    const key = w.spec ? w.spec.id : `${w.tag}|${w.fp}`;
+    const first = !this.greeted.has(key);
+    this.greeted.add(key);
+    const hello = w.spec ? (RESIDENT_GREETINGS[w.spec.id] ?? GREETING) : GREETING;
+    let text = hello;
+    if (!first) text = (w.spec ? residentLine(w.spec.id, 'talk', this.context(w), w.recent) : passerLine(this.context(w), this.passerRecent, 'talk')) ?? hello;
+    return this.say(w, text, time);
+  }
+
+  /** 화면에 보이는 주민·행인(먼저 말 걸기 차례) */
+  speakers(): Walker[] {
+    return this.active ? this.list.filter((w) => w.shown && w.image !== null && w.alpha >= 0.5) : [];
+  }
+
+  /**
+   * 먼저 한 줄(혼잣말). 그때 맞는 줄이 없으면 false, 말했으면 말풍선 시간(ms).
+   * 서 있는 주민 곁(meetTiles칸 안)에 이 맵 방문에서 아직 인사하지 않은 주민이 서 있으면 첫 인사를 하고, 그 주민이 받아 인사한다(reply, 제가 정한 것).
+   */
+  chatter(w: Walker): CrowdSay {
+    const time = this.scene.time.now;
+    if (w.spec && NPC_TUNING.meetTiles > 0 && !w.frame.includes('walk')) {
+      const mate = this.meetMate(w);
+      if (mate?.spec) {
+        this.met.add([w.spec.id, mate.spec.id].sort().join('|'));
+        const ms = this.say(w, RESIDENT_GREETINGS[w.spec.id] ?? GREETING, time);
+        this.faceEach(w, mate, time, ms + 5000);
+        const reply: CrowdSpeaker = {
+          key: mate.tag,
+          x: mate.x,
+          y: mate.y,
+          say: () => (mate.shown ? this.say(mate, RESIDENT_GREETINGS[mate.spec!.id] ?? GREETING, this.scene.time.now) : false),
+        };
+        return { ms, reply };
+      }
+    }
+    const c = this.context(w);
+    const text = w.spec ? residentLine(w.spec.id, 'chatter', c, w.recent) : passerLine(c, this.passerRecent);
+    return text ? this.say(w, text, time) : false;
+  }
+
+  /** 곁(meetTiles칸 안)에 서 있고 이 맵 방문에서 아직 인사를 주고받지 않은 주민 */
+  private meetMate(w: Walker): Walker | null {
+    for (const o of this.list) {
+      if (o === w || !o.spec || !o.shown || o.alpha < 0.5 || o.frame.includes('walk')) continue;
+      if (Math.max(Math.abs(o.tile.x - w.tile.x), Math.abs(o.tile.y - w.tile.y)) > NPC_TUNING.meetTiles) continue;
+      if (this.met.has([w.spec!.id, o.spec.id].sort().join('|'))) continue;
+      return o;
+    }
+    return null;
+  }
+
+  /** 둘이 서로 본다(ms 동안) */
+  private faceEach(a: Walker, b: Walker, time: number, ms: number) {
+    a.lookAt = { ...b.tile };
+    a.lookUntil = time + ms;
+    b.lookAt = { ...a.tile };
+    b.lookUntil = time + ms;
+  }
+
+  /** 칸 cell 둘레 3칸 안에 서 있는 가장 가까운 사람(주민·행인) */
+  private nearest(w: Walker, cell: Tile): Walker | null {
+    let best: Walker | null = null;
+    let bestD = NEAR_TILES + 1;
+    for (const o of this.list) {
+      if (o === w || !o.shown || o.alpha < 0.5 || o.frame.includes('walk')) continue;
+      const d = Math.max(Math.abs(o.tile.x - cell.x), Math.abs(o.tile.y - cell.y));
+      if (d > 0 && d < bestD) {
+        bestD = d;
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  /** 머리 위 말풍선(행인은 이때만 이름 없는 말풍선 자리를 만든다) */
+  private say(w: Walker, text: string, time: number) {
+    const ms = npcBubbleMs(text);
+    this.bubble(w, text, ms, time);
+    if (!isGreeting(text)) {
+      if (w.spec) w.recent = [...w.recent, text].slice(-RECENT_LINES);
+      else this.passerRecent = [...this.passerRecent, text].slice(-PASSER_RECENT);
+    }
+    return ms;
+  }
+
+  private bubble(w: Walker, text: string, ms: number, time: number) {
     if (!w.spec) {
       if (!w.talkUntil) {
         this.tags.add(w.tag, '', 'npc');
@@ -460,9 +660,85 @@ export class ResidentCrew {
         w.tagShown = true;
         w.tagX = w.tagY = NaN;
       }
-      w.talkUntil = time + ms;
+      w.talkUntil = Math.max(w.talkUntil, time + ms);
     }
-    this.tags.say(w.tag, RESIDENT_GREETING, ms);
+    this.tags.say(w.tag, text, ms);
+  }
+
+  /** 대사 조건을 볼 그때 상황(말할 때만 만든다) */
+  private context(w: Walker): LineContext {
+    const now = this.clock();
+    const kst = new Date(now + 9 * 3600_000);
+    const hour = kstHour(now);
+    const walking = w.frame.includes('walk');
+    const sitting = w.posture === 'sit';
+    let arrivedPlaza = false;
+    const leg = w.leg;
+    if (!walking && !sitting && leg && leg.to.key.startsWith('plaza:') && leg.from && leg.from.key !== leg.to.key) {
+      const steps = w.path ? w.path.length - 1 : 0;
+      arrivedPlaza = now - (leg.start + steps * w.stepMs) < ARRIVED_MS;
+    }
+    let freeSeatNear = false;
+    for (const seat of PROP_SEATS[this.mapId] ?? []) {
+      if (Math.max(Math.abs(seat.x - w.tile.x), Math.abs(seat.y - w.tile.y)) > SEAT_NEAR) continue;
+      if (sitting && seat.x === w.tile.x && seat.y === w.tile.y) continue;
+      if (this.seatBusy(seat.x, seat.y)) continue;
+      if (this.list.some((o) => o.shown && o.posture === 'sit' && o.tile.x === seat.x && o.tile.y === seat.y)) continue;
+      freeSeatNear = true;
+      break;
+    }
+    const shop = PLACE_DOORS.mart?.front;
+    const nearShop = !!shop && Math.max(Math.abs(shop.x - w.tile.x), Math.abs(shop.y - w.tile.y)) <= SHOP_NEAR;
+    let othersSeen = 0;
+    for (const o of this.list) if (o !== w && o.shown && o.alpha >= 0.5) othersSeen++;
+    return {
+      map: this.mapId,
+      hour,
+      month: kst.getUTCMonth() + 1,
+      day: kst.getUTCDate(),
+      walking,
+      sitting,
+      freeSeatNear,
+      arrivedPlaza,
+      nearShop,
+      lampsOn: phaseOf(hour) !== 'morning',
+      snowing: XMAS && snowOn(),
+      othersSeen,
+      inPlaza: this.mapId === 'plains' && w.tile.x >= PLAZA_BOX.x0 && w.tile.x <= PLAZA_BOX.x1 && w.tile.y >= PLAZA_BOX.y0 && w.tile.y <= PLAZA_BOX.y1,
+    };
+  }
+
+  /** 지금 일에 붙은 다인 대화(주민 장면, 무리 앞사람 장면). 그리지 않는 사람 것도 낸다(턴마다 보일 때만 띄움) */
+  sceneRuns(): SceneRun[] {
+    const out: SceneRun[] = [];
+    if (!this.active) return out;
+    for (const w of this.list) {
+      const leg = w.leg as PasserLeg | null;
+      if (!leg) continue;
+      if (leg.scene) out.push(leg.scene);
+      if (leg.scenes) out.push(...leg.scenes);
+    }
+    return out;
+  }
+
+  /** 장면에서 말할 사람: 그 tag의 주민·행인이 화면에 보이면 */
+  sceneActor(tag: string): SceneActor | null {
+    const w = this.byTag.get(tag);
+    if (!w || !w.shown || !w.image || w.alpha < 0.5) return null;
+    return {
+      key: w.tag,
+      x: w.x,
+      y: w.y,
+      tile: w.tile,
+      say: (text, ms, look) => {
+        const time = this.scene.time.now;
+        if (look) {
+          w.lookAt = { x: look.x, y: look.y };
+          w.lookUntil = time + ms + 1000;
+        }
+        this.bubble(w, text, ms, time);
+      },
+    };
   }
 
   /** 주민이 지금 드나드는 문 칸인지(문 여닫기) */
@@ -515,13 +791,17 @@ export class ResidentCrew {
     return this.nearestReachable({ x: end.x, y: end.y }, world);
   }
 
+  /** 닿는 가장 가까운 칸. 시작마을은 기본 방향에서 가려지지 않는 칸을 먼저 본다(2칸 안, occlusion.ts) */
   private nearestReachable(at: Tile, world: World): Tile {
-    if (this.reachable(at.x, at.y, world)) return at;
-    for (let r = 1; r < 46; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-          if (this.reachable(at.x + dx, at.y + dy, world)) return { x: at.x + dx, y: at.y + dy };
+    const open = (x: number, y: number) => this.mapId !== 'plains' || !hiddenAt(x, y);
+    if (this.reachable(at.x, at.y, world) && open(at.x, at.y)) return at;
+    for (const strict of [true, false]) {
+      for (let r = strict ? 0 : 1; r < (strict ? 3 : 46); r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            if (this.reachable(at.x + dx, at.y + dy, world) && (!strict || open(at.x + dx, at.y + dy))) return { x: at.x + dx, y: at.y + dy };
+          }
         }
       }
     }

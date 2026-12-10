@@ -56,10 +56,11 @@ class Heap {
 /**
  * from에서 to까지 걸어갈 칸들을 찾는다 (from은 빼고 to까지).
  * 대각선은 걸리는 시간만큼 비싸게 친다. 포탈은 도착지일 때만 밟는다.
+ * 남은 거리(대각선 √2) 어림으로 가까운 칸부터 본다(A*, 2026-12-11: 주민·행인이 많아져 길 찾기 한 번이 길게는 6ms였다). 찾는 길의 값은 그대로다.
  * to에 갈 수 없으면 갈 수 있는 칸 중 to에 가장 가까운 칸까지 간다.
- * avoid가 있으면 그 칸은 밟지 않는다(작업장 몬스터: 쉼터).
+ * avoid가 있으면 그 칸은 밟지 않는다(작업장 몬스터: 쉼터). extra가 있으면 그 칸을 밟는 데 그만큼 더 친다(주민·행인: 건물 뒤 가려지는 칸).
  */
-export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean): Tile[] {
+export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean, extra?: (x: number, y: number) => number): Tile[] {
   const { size } = world.map;
   const key = (x: number, y: number) => x + y * size;
   const cost = new Float64Array(size * size).fill(Infinity);
@@ -67,21 +68,28 @@ export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number,
   const start = key(from.x, from.y);
   const goal = key(to.x, to.y);
   cost[start] = 0;
+  /** 남은 거리 어림(대각선 √2): 실제 값보다 크지 않다 */
+  const guess = (x: number, y: number) => {
+    const ax = Math.abs(x - to.x);
+    const ay = Math.abs(y - to.y);
+    return Math.max(ax, ay) + (Math.SQRT2 - 1) * Math.min(ax, ay);
+  };
 
   const heap = new Heap();
-  heap.push(start, 0);
+  heap.push(start, guess(from.x, from.y));
   let best = start;
   let bestGap = Math.hypot(from.x - to.x, from.y - to.y);
 
   while (heap.size) {
-    const { key: here, cost: spent } = heap.pop();
-    if (spent > cost[here]) continue;
+    const { key: here, cost: f } = heap.pop();
+    const x = here % size;
+    const y = Math.floor(here / size);
+    const spent = cost[here];
+    if (f > spent + guess(x, y) + 1e-9) continue;
     if (here === goal) {
       best = goal;
       break;
     }
-    const x = here % size;
-    const y = Math.floor(here / size);
     const gap = Math.hypot(x - to.x, y - to.y);
     if (gap < bestGap) {
       best = here;
@@ -94,11 +102,11 @@ export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number,
       if (!world.canStep({ x, y }, dx, dy)) continue;
       if (next !== goal && world.portalAt(nx, ny)) continue;
       if (avoid?.(nx, ny)) continue;
-      const total = spent + Math.hypot(dx, dy);
+      const total = spent + Math.hypot(dx, dy) + (extra ? extra(nx, ny) : 0);
       if (total >= cost[next]) continue;
       cost[next] = total;
       came[next] = here;
-      heap.push(next, total);
+      heap.push(next, total + guess(nx, ny));
     }
   }
 

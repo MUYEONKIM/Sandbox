@@ -1,4 +1,6 @@
+import { hourOfMinute, NPC_TUNING } from './npcTuning';
 import { RESIDENTS, type ResidentPlace, type ResidentSpec } from './residents';
+import { outdoorGeneralScenes, personCast, sceneLength, sceneLines, sceneRun, type SceneRun } from './scenes';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -8,7 +10,7 @@ import { XMAS } from './xmasFlag';
  * 1. 활동 창(03_v2)을 15~45분 머무름으로 자른다. 자르는 길이와 장소는 (날짜, 주민, 창, 차례)의 해시로 고른다. 좋아하는 장소 차례대로 3 : 2 : 1(제가 정한 것).
  * 2. 지킴이(F-09·01_v2 '00~06시에도 마을 공개 길에 1명 이상'): 시마다 그 시 내내 활동 창 안인 주민 하나를 고르고, 그 시에 걸친 머무름을 마을 장소로 바꾼다.
  *    02~05시 지킴이는 다희·병철 둘 가운데서만 고른다. 시마다 그 시 내내 활동하는 주민이 있어서 마을에는 늘 한 명 이상 있다.
- * 3. 상한(구현 계획 2-1): 마을에 동시에 6명, 밤(19~06시) 3명까지. 머무름마다 '바라는 사람'(위 1·2까지의 계획) 가운데 순위가 상한 안인지 머무는 분 내내 보고,
+ * 3. 상한(구현 계획 2-1): 한 맵에 동시에 낮 residentDayCap명, 밤(19~06시) residentNightCap명까지(npcTuning.ts, 2c까지는 6·3). 머무름마다 '바라는 사람'(위 1·2까지의 계획) 가운데 순위가 상한 안인지 머무는 분 내내 보고,
  *    한 번이라도 밖이면 그 머무름은 다른 맵(좋아하는 다른 맵, 없으면 집)으로 바꾼다. 지킴이 머무름이 언제나 앞 순위다.
  *    판정이 앞선 판정 결과에 기대지 않아서(바라는 사람만 봄) 몇 시를 물어도 바로 같은 답이 나온다.
  * 4. 마을 자리: 광장·길 자리 목록과 그루터기·통나무 자리. 같은 때 같은 자리를 바라는 앞 번호 주민이 있으면 다음 자리로 간다(겹치지 않음).
@@ -16,19 +18,20 @@ import { XMAS } from './xmasFlag';
  * 머무름이 끝나면 다음 장소로 걷는다. 마을을 떠나는 걸음은 머무름 끝 뒤 1분 안에 끝나고(셈에 넣음), 들어오는 걸음은 머무름 안이다.
  * 5. 다른 맵(2026-12-11 2b): 카페(아이티공간 1층)·상점·대장간·농협·성형외과·도박장·노동청·증권거래소·낚시터·캠프파이어는 그 맵 안에서도 보인다(`residentRoomLeg`).
  *    머무름 시작 1분 뒤 그 맵 문 칸에서 나타나 자리로 걷고, 끝나기 1분 전에 문 칸으로 걸어 사라진다(마을 쪽 걸음과 겹치지 않음). 같은 맵이 이어지면 맵 안에서 자리만 옮긴다.
- *    맵마다 상한은 마을과 같다(낮 6, 밤 3). 상한에 밀린 머무름(마을·다른 맵 모두)은 집으로 간다(다른 맵 상한을 넘기지 않게).
+ *    맵마다 상한은 마을과 같다. 상한에 밀린 머무름(마을·다른 맵 모두)은 집으로 간다(다른 맵 상한을 넘기지 않게).
  *    자리는 맵마다 미리 고른 칸이다(아래 ROOM_SPOTS). 캠프파이어는 통나무 자리에 앉는다. 농장은 아직 맵 안에 보이지 않는다.
+ * 6. 자리 옮기기(2026-12-11 사용자 "npc들이 더 움직이도록", "정적인 마을의 정반대"): 마을 광장·길·그루터기와 건물 안(캠프파이어 빼고) 머무름은
+ *    1~2분(앉으면 2~3분, npcTuning)마다 같은 장소 안 다른 자리로 옮긴다(hopsOf). 나누는 길이와 자리도 시각 해시라 모두 같은 자리를 본다.
+ *    자리 고르기는 4·5와 같이 앞 번호 주민의 그때 자리를 빼고, 바로 앞 자리와 다른 자리를 먼저 고르며, 다른 주민이 선 자리 둘레를 먼저 골라 모여 선다.
+ * 7. 걷기(같은 날): 마을에서 자리를 옮길 때 곧장 가지 않고 광장·길 자리 몇 곳을 거쳐 돌아서 걷는다(`ResidentLeg.via`). 거쳐 가는 곳 수는
+ *    그 조각 시간의 residentWalkShare만큼 걷도록 고르고(walkGuess), 남는 시간에 자리에 선다. 거쳐 가는 곳에서는 서지 않아 자리 표와 상관없다.
  */
 
 export const KST_OFFSET_MS = 9 * 3600_000;
 export const MINUTE_MS = 60_000;
 const DAY_MIN = 1440;
-const STAY_MIN = 15;
-const STAY_MAX = 45;
 /** 마을을 떠나는 걸음을 셈에 넣는 시간(분) */
 const LEAVE_MIN = 1;
-const DAY_CAP = 6;
-const NIGHT_CAP = 3;
 
 /** 마을 안 장소(그 밖은 다른 맵이나 집) */
 const VILLAGE: ReadonlySet<ResidentPlace> = new Set(['plaza', 'path', 'seat', 'fire', 'flowers']);
@@ -44,27 +47,62 @@ const EXIT_MIN = 1;
 const LATE_KEEPERS = ['resident_08', 'resident_12'];
 
 /**
- * 광장 자리(울타리 안과 그 둘레). 기본 방향에서 큰 트리·건물·나무·가로등에 몸이 가려지는 칸(그림 픽셀로 잼)과 울타리 틈·울타리 바로 옆 칸은 뺐다(제가 정한 것).
- * 화면을 돌리면(Q/E) 다른 칸이 트리 뒤가 되는 것은 그대로 둔다.
+ * 서는 자리(2026-12-11 PM 결정 "가려지면 안 됨", "무리를 광장 여러 곳으로 흩기"). 게임 화면에서 잰 칸만 골랐다(제가 정한 것):
+ * 네 보기 방향 모두에서 몸이 앞 그림에 가려지지 않고(occlusion.ts), 여덟 방향이 모두 트여 있고(울타리·소품 바로 옆 아님),
+ * 그 칸에 선 사람의 이름표와 말풍선 자리(가로 160px, 이름표 위 40px)가 네 방향 모두에서 건물 이름표·포탈 안내와 겹치지 않는다.
+ * 자리끼리는 2칸 넘게 떨어져 있고(무리 안에서도 사이 1칸), 2칸 안의 자리끼리가 한 무리 자리(2~3곳)이며 무리끼리는 4칸 넘게 떨어져 있다(SPOT_CLUSTER).
+ * 트리 남쪽·서쪽은 화면을 돌리면 트리·건물 뒤가 되어 서는 자리가 없다. 건물·꾸밈이 바뀌면 다시 잰다.
  */
+/** 광장과 그 둘레(트리 동쪽 위·아래, 북쪽 입구, 거래소 옆, 게시판 쪽 잔디 위·아래, 서쪽 울타리 길목) */
 export const PLAZA_SPOTS: readonly { x: number; y: number }[] = [
-  { x: 28, y: 17 }, { x: 30, y: 17 }, { x: 28, y: 19 }, { x: 30, y: 19 }, { x: 26, y: 20 }, { x: 29, y: 21 },
-  { x: 29, y: 23 }, { x: 31, y: 23 }, { x: 33, y: 23 }, { x: 17, y: 24 }, { x: 28, y: 25 }, { x: 30, y: 25 },
-  { x: 32, y: 25 }, { x: 17, y: 26 }, { x: 25, y: 27 }, { x: 27, y: 27 }, { x: 29, y: 27 },
-  { x: 31, y: 27 }, { x: 33, y: 27 },
-  { x: 33, y: 31 },
+  { x: 31, y: 18 }, { x: 33, y: 18 }, { x: 32, y: 20 },
+  { x: 31, y: 24 }, { x: 33, y: 24 }, { x: 32, y: 26 },
+  { x: 20, y: 13 }, { x: 22, y: 13 }, { x: 21, y: 15 },
+  { x: 33, y: 14 }, { x: 35, y: 14 }, { x: 34, y: 12 },
+  { x: 42, y: 27 }, { x: 44, y: 27 }, { x: 43, y: 29 },
+  { x: 42, y: 21 }, { x: 44, y: 21 }, { x: 43, y: 23 },
+  { x: 14, y: 18 }, { x: 16, y: 20 },
 ];
-/** 마을 길 자리. 기본 방향에서 건물·트리·나무·가로등에 몸이 가려지는 칸과 울타리 틈은 뺐다. */
+/** 마을 길목 */
 export const PATH_SPOTS: readonly { x: number; y: number }[] = [
-  { x: 42, y: 5 }, { x: 13, y: 7 }, { x: 31, y: 7 }, { x: 25, y: 9 }, { x: 42, y: 9 },
-  { x: 37, y: 12 }, { x: 41, y: 13 }, { x: 21, y: 14 }, { x: 34, y: 16 }, { x: 41, y: 17 },
-  { x: 41, y: 21 }, { x: 14, y: 22 }, { x: 41, y: 25 }, { x: 32, y: 28 }, { x: 41, y: 29 },
-  { x: 36, y: 30 }, { x: 12, y: 32 }, { x: 10, y: 36 }, { x: 14, y: 36 }, { x: 33, y: 38 },
-  { x: 3, y: 39 }, { x: 7, y: 40 }, { x: 11, y: 40 }, { x: 15, y: 40 }, { x: 37, y: 41 },
-  { x: 41, y: 41 },
+  { x: 15, y: 33 }, { x: 17, y: 33 }, { x: 16, y: 35 },
+  { x: 15, y: 39 }, { x: 14, y: 41 }, { x: 16, y: 41 },
+  { x: 4, y: 43 }, { x: 6, y: 43 }, { x: 5, y: 41 },
+  { x: 28, y: 44 }, { x: 30, y: 44 },
+  { x: 34, y: 1 }, { x: 36, y: 1 },
+  { x: 40, y: 1 }, { x: 42, y: 1 },
+  { x: 44, y: 5 }, { x: 43, y: 7 }, { x: 44, y: 9 },
+  { x: 33, y: 8 }, { x: 39, y: 12 }, { x: 43, y: 16 },
+  { x: 1, y: 5 }, { x: 2, y: 7 },
+  { x: 5, y: 1 }, { x: 7, y: 1 },
 ];
+/** 자리 key(plaza:i, path:i)의 칸 */
+export function villageSpot(key: string): { x: number; y: number } | undefined {
+  const [kind, n] = key.split(':');
+  return kind === 'plaza' ? PLAZA_SPOTS[Number(n)] : kind === 'path' ? PATH_SPOTS[Number(n)] : undefined;
+}
+/** 자리 key → 같은 무리 자리 key들(자기 먼저, 나머지는 목록 차례). 2칸 안에 있는 자리끼리 잇는다. */
+export const SPOT_CLUSTER: ReadonlyMap<string, readonly string[]> = (() => {
+  const keys = [...PLAZA_SPOTS.map((_, i) => `plaza:${i}`), ...PATH_SPOTS.map((_, i) => `path:${i}`)];
+  const at = keys.map((k) => villageSpot(k)!);
+  const root = keys.map((_, i) => i);
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = i + 1; j < keys.length; j++) {
+      if (Math.max(Math.abs(at[i].x - at[j].x), Math.abs(at[i].y - at[j].y)) <= 2) root[find(i)] = find(j);
+    }
+  }
+  const out = new Map<string, string[]>();
+  for (let i = 0; i < keys.length; i++) {
+    const mates = keys.filter((_, j) => j !== i && find(j) === find(i));
+    out.set(keys[i], [keys[i], ...mates]);
+  }
+  return out;
+})();
 /** 그루터기·통나무 자리 수(campfire.ts PROP_SEATS.plains 차례): 크리스마스 7, 평소 8 */
 export const VILLAGE_SEAT_COUNT = XMAS ? 7 : 8;
+/** 기본 방향에서 앞 그림(거래소)에 몸이 반쯤 가려지는 크리스마스 통나무 자리(게임에서 잰 것, occlusion.ts와 같은 기준). 주민이 고르지 않는다 */
+const HIDDEN_SEATS: readonly number[] = XMAS ? [1, 2] : [];
 
 /**
  * 집으로 드나드는 마을 가장자리 칸(제가 정한 것). 캠프파이어로 갈 때도 여기로 나간다.
@@ -139,12 +177,17 @@ export type Endpoint =
 /** 이 맵에 없음(다른 맵 안 일정에서) */
 const AWAY: Endpoint = { kind: 'home', gate: -1, key: 'away' };
 
-/** 지금 하는 일: from에서 to로 start(ms)에 떠나 end(ms)까지 머문다. from이 null이면 처음부터 to에 있다. */
+/** 지금 하는 일: from에서 to로 start(ms)에 떠나 end(ms)까지 머문다. from이 null이면 처음부터 to에 있다. via가 있으면 그 칸들을 차례로 거쳐 간다. */
 export interface ResidentLeg {
   start: number;
   end: number;
   from: Endpoint | null;
   to: Endpoint;
+  via?: readonly { x: number; y: number }[];
+  /** 한 칸 걷는 시간(ms). 없으면 npcWalker STEP_MS */
+  stepMs?: number;
+  /** 이 사람이 시작하는 다인 대화(scenes.ts). 턴마다 말하는 사람 tag가 있다 */
+  scene?: SceneRun;
 }
 
 interface Block {
@@ -190,10 +233,22 @@ function keeperPlace(spec: ResidentSpec): ResidentPlace {
 }
 
 
-const capAt = (m: number) => {
-  const hour = Math.floor((((m % DAY_MIN) + DAY_MIN) % DAY_MIN) / 60);
-  return hour >= 19 || hour < 6 ? NIGHT_CAP : DAY_CAP;
-};
+/** 분 m에 맵 map에 동시에 있을 수 있는 주민 수: 시작마을은 시마다 목표 + 여유(LIVELY 2-1), 다른 맵은 roomResidentCap */
+const capAt = (m: number, map = 'plains') =>
+  map === 'plains' ? NPC_TUNING.villageResidents[hourOfMinute(m)] + NPC_TUNING.villageResidentSlack : NPC_TUNING.roomResidentCap;
+
+/** 시(0~23)마다 활동 창 안인 주민 수 */
+const ACTIVE_BY_HOUR = Array.from({ length: 24 }, (_, h) =>
+  RESIDENTS.filter((r) => r.windows.some(([s, e]) => (s <= h + 0.5 && h + 0.5 < e) || (s <= h + 24.5 && h + 24.5 < e))).length,
+);
+/** 그 시에 방문을 시작마을로 고를 몫(0~1): 마을 목표 ÷ 활동 중인 주민 수(LIVELY 2-1, 제가 정한 고르는 법) */
+const villageShare = (hour: number) => Math.min(1, NPC_TUNING.villageResidents[hour] / Math.max(1, ACTIVE_BY_HOUR[hour]));
+
+/** 주민마다 한 칸 걷는 시간(ms, LIVELY 2-3 '주민 300~400ms/칸') */
+export function residentStepMs(ord: number) {
+  const [lo, hi] = NPC_TUNING.residentStepMs;
+  return lo + (hash(ord, 77, 0, 0) % (hi - lo + 1));
+}
 
 /** 시(절대 시)마다 그 시 내내 활동 창 안인 주민 차례들 */
 function fullHour(ord: number, hour: number) {
@@ -233,15 +288,24 @@ function planOf(ord: number, day: number, win: number): Block[] {
   const blocks: Block[] = [];
   const choices = spec.errand ? [...spec.likes, spec.errand] : spec.likes;
   const weights = choices.map((_, i) => (i < spec.likes.length ? spec.likes.length - i : 1));
-  const total = weights.reduce((a, b) => a + b, 0);
+  // 시작마을 장소와 다른 맵 장소로 나눈다. 방문마다 그 시의 마을 몫(villageShare)으로 마을을 고르고, 아니면 다른 맵을 좋아하는 차례 무게로 고른다.
+  const villageChoices = choices.map(usable).filter(isVillage);
+  const rooms = choices.map((c, i) => ({ place: usable(c), weight: weights[i] })).filter((c) => !isVillage(c.place));
+  const roomTotal = rooms.reduce((a, c) => a + c.weight, 0);
   for (let t = day * DAY_MIN + s * 60, k = 0; t < end; k++) {
     const h = hash(day, ord, win, k);
-    let len = end - t <= STAY_MAX ? end - t : STAY_MIN + (h % (STAY_MAX - STAY_MIN + 1));
-    if (end - t - len > 0 && end - t - len < STAY_MIN) len = end - t - STAY_MIN;
-    let roll = (h >>> 8) % total;
-    let i = 0;
-    while (roll >= weights[i]) roll -= weights[i++];
-    let place = usable(choices[i]);
+    let place: ResidentPlace;
+    if (!rooms.length || (h >>> 8) % 1000 < villageShare(hourOfMinute(t)) * 1000) {
+      place = villageChoices.length ? villageChoices[(h >>> 18) % villageChoices.length] : 'plaza';
+    } else {
+      let roll = (h >>> 18) % roomTotal;
+      let i = 0;
+      while (roll >= rooms[i].weight) roll -= rooms[i++].weight;
+      place = rooms[i].place;
+    }
+    const [lo, hi] = isVillage(place) ? NPC_TUNING.residentStayMin : NPC_TUNING.residentRoomStayMin;
+    let len = lo + (h % (hi - lo + 1));
+    if (end - t - len < lo) len = end - t;
     let forced = false;
     for (let hour = Math.floor(t / 60); hour * 60 < t + len; hour++) {
       if (keeperOf(hour) === ord) forced = true;
@@ -309,7 +373,7 @@ function survives(ord: number, block: Block) {
       const other = wantValue(o, m, map);
       if (other >= 0 && other < value) ahead++;
     }
-    if (ahead >= capAt(m)) ok = false;
+    if (ahead >= capAt(m, map)) ok = false;
   }
   if (survived.size > 20000) survived.clear();
   survived.set(key, ok);
@@ -321,6 +385,49 @@ function placeOf(ord: number, block: Block): ResidentPlace | 'home' {
   return survives(ord, block) ? block.place : 'home';
 }
 
+/** 머무는 동안 자리를 옮기는 장소: 마을 광장·길, 건물 안과 낚시터. 그루터기·통나무(마을 seat, 캠프파이어)는 옮기지 않는다. */
+const hopsHere = (place: ResidentPlace) => place === 'plaza' || place === 'path' || place === 'seat' || (isRoomMap(place) && place !== 'campfire');
+
+interface Hop {
+  start: number;
+  end: number;
+}
+const blockKey = (ord: number, block: Block) => `${ord}:${block.day}:${block.win}:${block.k}`;
+const hopPlans = new Map<string, Hop[]>();
+/** 머무름(상한 전 계획)을 자리 하나에 서 있는 동안으로 나눈 것(분). 옮기지 않는 장소면 하나다. 마지막 조각도 residentHopMin[0]분 이상이다. */
+function hopsOf(ord: number, block: Block): Hop[] {
+  const key = blockKey(ord, block);
+  const cached = hopPlans.get(key);
+  if (cached) return cached;
+  const out: Hop[] = [];
+  if (!hopsHere(block.place)) out.push({ start: block.start, end: block.end });
+  else {
+    const [lo, hi] = block.place === 'seat' ? NPC_TUNING.residentSeatHopMin : NPC_TUNING.residentHopMin;
+    for (let t = block.start, j = 0; t < block.end; j++) {
+      const rest = block.end - t;
+      let len = rest <= hi ? rest : lo + (hash(block.day * 4 + block.win, ord, block.k, 3000 + j) % (hi - lo + 1));
+      if (rest - len > 0 && rest - len < lo) len = rest - lo;
+      out.push({ start: t, end: t + len });
+      t += len;
+    }
+  }
+  if (hopPlans.size > 20000) hopPlans.clear();
+  hopPlans.set(key, out);
+  return out;
+}
+
+const hopAt = (hops: readonly Hop[], m: number) => Math.max(0, hops.findIndex((h) => h.start <= m && m < h.end));
+
+/**
+ * 마을 머무름 안에서 j번째 조각으로 떠나는 실제 때(ms): 조각 시작 분에서 사람마다 0~40초 늦춘다(첫 조각은 늦추지 않음).
+ * 자리 표는 분 단위로 떠나는 1분까지 잡아 두어서(LEAVE_MIN) 늦춰도 다른 주민과 겹치지 않는다. 건물 안은 늦추지 않는다.
+ */
+function hopStartMs(ord: number, block: Block, hops: readonly Hop[], j: number) {
+  if (j <= 0) return msOf(hops[0].start);
+  const [lo, hi] = NPC_TUNING.residentHopDelayS;
+  return msOf(hops[j].start) + (lo + (hash(block.day * 4 + block.win, ord, block.k, 5000 + j) % (hi - lo + 1))) * 1000;
+}
+
 const spots = new Map<string, Endpoint>();
 const gateOf = (ord: number): Endpoint => {
   const gate = ord % HOME_GATES.length;
@@ -329,7 +436,7 @@ const gateOf = (ord: number): Endpoint => {
 
 /** 마을 자리 후보 key 목록 */
 function candidates(place: ResidentPlace): string[] {
-  if (place === 'seat') return Array.from({ length: VILLAGE_SEAT_COUNT }, (_, i) => `seat:${i}`);
+  if (place === 'seat') return Array.from({ length: VILLAGE_SEAT_COUNT }, (_, i) => i).filter((i) => !HIDDEN_SEATS.includes(i)).map((i) => `seat:${i}`);
   const list = place === 'path' ? PATH_SPOTS : PLAZA_SPOTS;
   return list.map((_, i) => `${place === 'path' ? 'path' : 'plaza'}:${i}`);
 }
@@ -342,23 +449,45 @@ function endpointFromKey(key: string): Endpoint {
   return { kind: 'spot', x: p.x, y: p.y, key };
 }
 
-/** 마을 머무름(상한 전 계획)의 자리. 같은 때 같은 자리를 바라는 앞 번호 주민 자리는 건너뛴다. 그루터기 자리가 다 차면 광장, 광장이 다 차면 길(길은 반대). */
-function spotOf(ord: number, block: Block): Endpoint {
-  const key = `${ord}:${block.day}:${block.win}:${block.k}`;
+/**
+ * 마을 머무름(상한 전 계획)의 j번째 조각 자리. 같은 때 마을에 있기를 바라는 앞 번호 주민 자리는 건너뛰고(떠나는 1분까지),
+ * 바로 앞 조각 자리와 다른 자리를 먼저 고른다. 그루터기 자리가 다 차면 광장, 광장이 다 차면 길(길은 반대).
+ */
+function spotOfHop(ord: number, block: Block, j: number): Endpoint {
+  const key = `${blockKey(ord, block)}:${j}`;
   const cached = spots.get(key);
   if (cached) return cached;
+  const hop = hopsOf(ord, block)[j];
   const taken = new Set<string>();
   for (let o = 0; o < ord; o++) {
-    for (const other of blocksBetween(o, block.start, block.end + LEAVE_MIN, isVillage, LEAVE_MIN)) taken.add(spotOf(o, other).key);
+    for (const other of blocksBetween(o, hop.start, hop.end + LEAVE_MIN, isVillage, LEAVE_MIN)) {
+      const hops = hopsOf(o, other);
+      for (let jj = 0; jj < hops.length; jj++) {
+        if (hops[jj].start < hop.end + LEAVE_MIN && hops[jj].end + LEAVE_MIN > hop.start) taken.add(spotOfHop(o, other, jj).key);
+      }
+    }
   }
-  const h = hash(block.day, ord, block.win, block.k + 1000);
-  let chosen: string | null = null;
+  const prev = j > 0 ? spotOfHop(ord, block, j - 1).key : null;
+  const h = hash(block.day, ord, block.win * 64 + j, block.k + 1000);
   const order = block.place === 'seat' ? (['seat', 'plaza', 'path'] as const) : block.place === 'path' ? (['path', 'plaza'] as const) : (['plaza', 'path'] as const);
-  for (const place of order) {
-    const list = candidates(place);
-    for (let i = 0; i < list.length && !chosen; i++) {
-      const c = list[(h + i) % list.length];
-      if (!taken.has(c)) chosen = c;
+  // 모여 서기: 다른 주민이 그때 서 있는 무리 자리의 빈 자리를 먼저 본다(그루터기는 빼고).
+  // 혼자 서는 사람은 아무도 없는 무리 자리를 먼저 봐서 무리끼리 떨어진다(2026-12-11 PM 결정).
+  const busy = (c: string) => (SPOT_CLUSTER.get(c) ?? [c]).some((k) => taken.has(k));
+  const someone = [...taken].some((k) => !k.startsWith('seat'));
+  const group = someone && block.place !== 'seat' && (h >>> 3) % 100 < NPC_TUNING.residentGroupPct;
+  let chosen: string | null = null;
+  for (const want of group ? (['with', 'any'] as const) : (['alone', 'any'] as const)) {
+    for (const avoidPrev of [true, false]) {
+      for (const place of order) {
+        const list = candidates(place);
+        for (let i = 0; i < list.length && !chosen; i++) {
+          const c = list[(h + i) % list.length];
+          const fits = want === 'any' || (want === 'with' ? !c.startsWith('seat') && busy(c) : !busy(c));
+          if (!taken.has(c) && !(avoidPrev && c === prev) && fits) chosen = c;
+        }
+        if (chosen) break;
+      }
+      if (chosen) break;
     }
     if (chosen) break;
   }
@@ -386,28 +515,63 @@ function blocksBetween(o: number, m0: number, m1: number, test: (place: Resident
 }
 
 const roomSpots = new Map<string, Endpoint>();
-/** 다른 맵 머무름(상한 전 계획)의 자리. 같은 때 같은 맵을 바라는 앞 번호 주민 자리는 건너뛴다. 캠프파이어는 통나무 자리다. */
-function roomSpotOf(ord: number, block: Block): Endpoint {
-  const key = `${ord}:${block.day}:${block.win}:${block.k}`;
+const roomVisitorCache = new Map<string, number[]>();
+/** 그 맵을 좋아하거나 들르는 주민 차례들(번호 차례). 맵마다 이 수 이상 자리가 있다(ROOM_SPOTS). */
+function roomVisitors(place: ResidentPlace): number[] {
+  let list = roomVisitorCache.get(place);
+  if (!list) {
+    list = RESIDENTS.map((r, i) => ([...r.likes, ...(r.errand ? [r.errand] : [])].map(usable).includes(place) ? i : -1)).filter((i) => i >= 0);
+    roomVisitorCache.set(place, list);
+  }
+  return list;
+}
+
+/**
+ * 다른 맵 머무름(상한 전 계획)의 j번째 조각 자리. 캠프파이어는 통나무 자리이고 옮기지 않는다.
+ * 건물 안은 그 맵을 찾는 주민마다 제 자리(ROOM_SPOTS 차례 = 찾는 주민 차례)가 하나씩 있고, 남는 자리와 그 조각 동안 오지 않는 주민의 자리를 함께 쓴다.
+ * 같은 때 앞 번호 주민이 쓰는 자리는 건너뛰고 바로 앞 조각 자리와 다른 자리를 먼저 고르며, 갈 곳이 없으면 제 자리에 선다
+ * (제 자리는 그 주민이 있는 동안 아무도 쓰지 않아 겹치지 않는다).
+ */
+function roomSpotOfHop(ord: number, block: Block, j: number): Endpoint {
+  const key = `${blockKey(ord, block)}:${j}`;
   const cached = roomSpots.get(key);
   if (cached) return cached;
   const place = block.place;
+  const hop = hopsOf(ord, block)[j];
   const taken = new Set<string>();
   for (let o = 0; o < ord; o++) {
-    for (const other of blocksBetween(o, block.start, block.end, (p) => p === place, 0)) taken.add(roomSpotOf(o, other).key);
-  }
-  const list =
-    place === 'campfire'
-      ? Array.from({ length: CAMP_SEAT_COUNT }, (_, i) => `seat:${i}`)
-      : (ROOM_SPOTS[place as Exclude<RoomMap, 'campfire'>] ?? []).map((_, i) => `room:${i}`);
-  const h = hash(block.day, ord, block.win, block.k + 2000);
-  let chosen = list[h % Math.max(1, list.length)] ?? 'room:0';
-  for (let i = 0; i < list.length; i++) {
-    const c = list[(h + i) % list.length];
-    if (!taken.has(c)) {
-      chosen = c;
-      break;
+    for (const other of blocksBetween(o, hop.start, hop.end, (p) => p === place, 0)) {
+      const hops = hopsOf(o, other);
+      for (let jj = 0; jj < hops.length; jj++) {
+        if (hops[jj].start < hop.end && hops[jj].end > hop.start) taken.add(roomSpotOfHop(o, other, jj).key);
+      }
     }
+  }
+  const prev = j > 0 ? roomSpotOfHop(ord, block, j - 1).key : null;
+  const h = hash(block.day, ord, block.win * 64 + j, block.k + 2000);
+  let chosen: string | null = null;
+  if (place === 'campfire') {
+    const seats = Array.from({ length: CAMP_SEAT_COUNT }, (_, i) => `seat:${i}`);
+    for (let i = 0; i < seats.length && !chosen; i++) {
+      const key = seats[(h + i) % seats.length];
+      if (!taken.has(key)) chosen = key;
+    }
+    chosen ??= seats[h % seats.length];
+  } else {
+    const count = ROOM_SPOTS[place as Exclude<RoomMap, 'campfire'>]?.length ?? 0;
+    const visitors = roomVisitors(place);
+    const own = `room:${Math.max(0, visitors.indexOf(ord)) % Math.max(1, count)}`;
+    // 이 조각 동안 와 있을 수 있는(상한 전 계획) 다른 주민의 제 자리는 쓰지 않는다.
+    const homes = new Set<string>();
+    visitors.forEach((o, i) => {
+      if (o !== ord && blocksBetween(o, hop.start, hop.end, (p) => p === place, 0).length) homes.add(`room:${i % Math.max(1, count)}`);
+    });
+    const list = Array.from({ length: count }, (_, i) => `room:${i}`).filter((key) => !homes.has(key));
+    for (let i = 0; i < list.length && !chosen; i++) {
+      const key = list[(h + i) % list.length];
+      if (!taken.has(key) && key !== prev) chosen = key;
+    }
+    chosen ??= own;
   }
   const [kind, n] = chosen.split(':');
   const i = Number(n);
@@ -422,11 +586,61 @@ function roomSpotOf(ord: number, block: Block): Endpoint {
   return end;
 }
 
-function endpointOf(ord: number, block: Block): Endpoint {
+/** 마을에서 본 머무름 j번째 조각의 끝점: 마을 자리, 다른 맵 문, 집(캠프파이어도 가장자리로 나감) */
+function endpointOf(ord: number, block: Block, j: number): Endpoint {
   const place = placeOf(ord, block);
   if (place === 'home' || place === 'campfire') return gateOf(ord);
-  if (isVillage(place)) return spotOf(ord, block);
+  if (isVillage(place)) return spotOfHop(ord, block, j);
   return { kind: 'door', place, key: `door:${place}` };
+}
+
+/** 머무름 마지막 조각의 끝점(다음 머무름으로 떠나는 곳) */
+const lastEndpoint = (ord: number, block: Block) => endpointOf(ord, block, villageHops(ord, block).length - 1);
+
+/** 마을에서 본 머무름 조각(마을 머무름만 나누고, 다른 맵·집은 하나) */
+const villageHops = (ord: number, block: Block): readonly Hop[] => (isVillage(placeOf(ord, block)) ? hopsOf(ord, block) : [{ start: block.start, end: block.end }]);
+
+/** 거쳐 가는 칸 후보(광장·길 자리) */
+const VIA_SPOTS = [...PLAZA_SPOTS, ...PATH_SPOTS];
+/** 두 칸 사이 걷는 시간 어림(ms): 광장·길 자리끼리 실제 길 걸음 수는 칸 거리의 0.9배 + 1 정도(게임에서 잰 것), 한 걸음 0.4초 */
+export const walkGuess = (a: { x: number; y: number }, b: { x: number; y: number }, step = 400) => (Math.ceil(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 0.9) + 1) * step;
+/** 거쳐 가는 걷기 어림 상한(ms). npcWalker는 거쳐 가는 곳이 있는 걸음을 STROLL_WALK_MS까지 걷는다(길이 어림보다 길면 조금 빨리) */
+const STROLL_MAX_MS = 70_000;
+export const STROLL_WALK_MS = 80_000;
+const viaPlans = new Map<string, readonly { x: number; y: number }[]>();
+/**
+ * 마을 j번째 조각으로 옮길 때 거쳐 가는 칸(7). 광장·길 자리끼리 옮길 때만이고, 조각 시간의 residentWalkShare(어림 최대 70초)를 채울 때까지
+ * 지금 칸에서 6~24칸 떨어진 자리를 해시 차례로 고른다(가는 곳까지 어림이 목표의 1.25배를 넘지 않는 것).
+ */
+function viasOf(ord: number, block: Block, j: number, from: Endpoint, to: Endpoint, durMs: number) {
+  const step = residentStepMs(ord);
+  if (from.kind !== 'spot' || to.kind !== 'spot') return undefined;
+  const key = `${blockKey(ord, block)}:${j}`;
+  const cached = viaPlans.get(key);
+  if (cached) return cached.length ? cached : undefined;
+  const target = Math.min(STROLL_MAX_MS, durMs * NPC_TUNING.residentWalkShare);
+  const out: { x: number; y: number }[] = [];
+  let cur: { x: number; y: number } = from;
+  let walked = 0;
+  for (let n = 0; n < NPC_TUNING.residentViaMax; n++) {
+    if (walked + walkGuess(cur, to, step) >= target) break;
+    const h = hash(block.day * 4 + block.win, ord, block.k * 64 + j, 9000 + n);
+    let pick: { x: number; y: number } | null = null;
+    for (let i = 0; i < VIA_SPOTS.length && !pick; i++) {
+      const v = VIA_SPOTS[(h + i) % VIA_SPOTS.length];
+      const d = Math.max(Math.abs(v.x - cur.x), Math.abs(v.y - cur.y));
+      if (d < 6 || d > 24 || (v.x === to.x && v.y === to.y)) continue;
+      if (walked + walkGuess(cur, v, step) + walkGuess(v, to, step) > Math.min(target * 1.25, STROLL_MAX_MS)) continue;
+      pick = v;
+    }
+    if (!pick) break;
+    out.push(pick);
+    walked += walkGuess(cur, pick, step);
+    cur = pick;
+  }
+  if (viaPlans.size > 20000) viaPlans.clear();
+  viaPlans.set(key, out);
+  return out.length ? out : undefined;
 }
 
 /** 시각(ms)을 한국 시각 절대 분으로 */
@@ -446,9 +660,15 @@ export function residentLeg(id: string, ms: number): ResidentLeg | null {
     const plan = planOf(ord, at.day, at.win);
     const i = plan.findIndex((b) => b.start <= m && m < b.end);
     const block = plan[i];
-    const to = endpointOf(ord, block);
-    const from = i > 0 ? endpointOf(ord, plan[i - 1]) : gateOf(ord);
-    return { start: msOf(block.start), end: msOf(block.end), from, to };
+    const hops = villageHops(ord, block);
+    let j = hopAt(hops, m);
+    if (j > 0 && ms < hopStartMs(ord, block, hops, j)) j--;
+    const to = endpointOf(ord, block, j);
+    const from = j > 0 ? endpointOf(ord, block, j - 1) : i > 0 ? lastEndpoint(ord, plan[i - 1]) : gateOf(ord);
+    const end = j + 1 < hops.length ? hopStartMs(ord, block, hops, j + 1) : msOf(hops[j].end);
+    const start = hopStartMs(ord, block, hops, j);
+    const scene = isVillage(placeOf(ord, block)) ? (villageScene(ord, block, j)?.run ?? undefined) : undefined;
+    return { start, end, from, to, via: j > 0 ? viasOf(ord, block, j, from, to, end - start) : undefined, stepMs: residentStepMs(ord), scene };
   }
   // 창 밖: 가장 최근에 끝난 창의 마지막 머무름에서 집으로
   const day = Math.floor(m / DAY_MIN);
@@ -470,8 +690,9 @@ export function residentLeg(id: string, ms: number): ResidentLeg | null {
   return {
     start: last ? msOf(last.end) : msOf(m),
     end: Number.isFinite(next) ? msOf(next) : msOf(m + 60),
-    from: last ? endpointOf(ord, last.block) : home,
+    from: last ? lastEndpoint(ord, last.block) : home,
     to: home,
+    stepMs: residentStepMs(ord),
   };
 }
 
@@ -494,12 +715,117 @@ export function residentRoomLeg(id: string, map: RoomMap, ms: number): ResidentL
   const prevSame = prev !== null && placeOf(ord, prev) === map;
   const nextSame = next !== null && placeOf(ord, next) === map;
   const door: Endpoint = { kind: 'door', place: map, key: `door:${map}` };
-  const spot = roomSpotOf(ord, block);
+  const hops = hopsOf(ord, block);
   const enter = prevSame ? block.start : block.start + ENTER_MIN;
   const exit = nextSame ? block.end : block.end - EXIT_MIN;
   if (m < enter) return { start: msOf(block.start), end: msOf(enter), from: null, to: AWAY };
-  if (m < exit) return { start: msOf(enter), end: msOf(exit), from: prevSame ? roomSpotOf(ord, prev!) : door, to: spot };
-  return { start: msOf(exit), end: msOf(block.end), from: spot, to: door };
+  if (m < exit) {
+    const j = hopAt(hops, m);
+    // 들어온 때가 든 조각이 그 맵 첫 걸음이다(문 칸 또는 앞 머무름 자리에서). 그 뒤 조각은 앞 조각 자리에서.
+    const first = hops[j].start <= enter;
+    const from = !first ? roomSpotOfHop(ord, block, j - 1) : prevSame ? roomSpotOfHop(ord, prev!, hopsOf(ord, prev!).length - 1) : door;
+    const start = first ? enter : hops[j].start;
+    const end = msOf(Math.min(hops[j].end, exit));
+    const scene = first && !prevSame ? roomScene(ord, map, plan, i, msOf(start), end) : undefined;
+    return { start: msOf(start), end, from, to: roomSpotOfHop(ord, block, j), stepMs: residentStepMs(ord), scene };
+  }
+  return { start: msOf(exit), end: msOf(block.end), from: roomSpotOfHop(ord, block, hops.length - 1), to: door, stepMs: residentStepMs(ord) };
+}
+
+// ───────── 다인 대화(scenes.ts, LIVELY 2-3·4절) ─────────
+
+/** 주민이 그 맵에 들어가면 그 맵 직업 NPC와 하는 고정 장면(LIVELY 4-1) */
+const ROOM_PERSON_SCENES: Partial<Record<RoomMap, Partial<Record<ResidentSpec['id'], string>>>> = {
+  tower1: { resident_05: 'S02' },
+  farmcoop: { resident_03: 'S04' },
+  smithy: { resident_07: 'S09', resident_12: 'S15' },
+  labor: { resident_07: 'S18' },
+};
+/** 걸어 들어와 자리에 닿기까지 기다리는 시간(ms, 방은 좁아서 몇 걸음, 제가 정한 것) */
+const ROOM_SCENE_AFTER_MS = 10_000;
+/** 같은 짝은 이 분 칸마다 한 번 */
+const SCENE_BUCKET_MIN = NPC_TUNING.sceneRepeatMin;
+/** 조각에서 걷고 난 뒤로 보는 몫(걷는 몫 residentWalkShare에 여유를 더함, 제가 정한 것) */
+const SCENE_AFTER_SHARE = NPC_TUNING.residentWalkShare + 0.05;
+/** 다음 조각으로 떠나기 이만큼 앞에 끝낸다(ms) */
+const SCENE_END_SPARE_MS = 1500;
+
+/** KST 달(1~12) */
+const monthOfMs = (ms: number) => new Date(ms + KST_OFFSET_MS).getUTCMonth() + 1;
+
+/**
+ * 다른 맵 머무름 첫 조각에서 그 맵 직업 NPC와 하는 고정 장면. 같은 맵에 10분 안에 왔다 간 적이 있으면 하지 않는다.
+ * 같은 사람이 다른 장면과 겹치면 npcWalker가 먼저 시작한 장면만 보인다.
+ */
+function roomScene(ord: number, map: RoomMap, plan: readonly Block[], i: number, startMs: number, endMs: number): SceneRun | undefined {
+  const id = ROOM_PERSON_SCENES[map]?.[RESIDENTS[ord].id];
+  if (!id) return undefined;
+  for (let p = i - 1; p >= 0 && plan[p].end > plan[i].start - SCENE_BUCKET_MIN; p--) if (placeOf(ord, plan[p]) === map) return undefined;
+  const at = startMs + ROOM_SCENE_AFTER_MS;
+  if (at + sceneLength(sceneLines(id)) > endMs - SCENE_END_SPARE_MS) return undefined;
+  return sceneRun(id, at, personCast(id));
+}
+
+/** 마을 조각 하나의 ms 범위 */
+function hopMs(ord: number, block: Block, j: number) {
+  const hops = hopsOf(ord, block);
+  const start = hopStartMs(ord, block, hops, j);
+  const end = j + 1 < hops.length ? hopStartMs(ord, block, hops, j + 1) : msOf(hops[j].end);
+  return { start, end };
+}
+
+const villageScenes = new Map<string, { run: SceneRun; mate: number } | null>();
+/**
+ * 마을 j번째 조각에서 3칸 안에 선 앞 차례 주민과 하는 일반형 장면(G02 광장, G07 눈, G08 밤, G09 겨울).
+ * 둘 다 걷는 몫이 끝난 뒤에 시작해 먼저 떠나는 사람보다 1.5초 앞에 끝난다. 같은 짝은 10분 칸마다 한 번(제가 정한 것).
+ * 고정 인물 장면 S08·S10·S12·S16·S19는 쉬기·같이 걷기 일정이 아직 없어서 쓰지 않는다(LIVELY 4-1 끝 규칙).
+ */
+function villageScene(ord: number, block: Block, j: number): { run: SceneRun; mate: number } | null {
+  const key = `${blockKey(ord, block)}:${j}`;
+  const cached = villageScenes.get(key);
+  if (cached !== undefined) return cached;
+  let out: { run: SceneRun; mate: number } | null = null;
+  const me = spotOfHop(ord, block, j);
+  const hop = hopsOf(ord, block)[j];
+  if (me.kind === 'spot') {
+    const mine = hopMs(ord, block, j);
+    const bucket = Math.floor(hop.start / SCENE_BUCKET_MIN);
+    for (let o = 0; o < ord && !out; o++) {
+      for (const other of blocksBetween(o, hop.start, hop.end, isVillage, 0)) {
+        if (out) break;
+        if (!isVillage(placeOf(o, other))) continue;
+        const ohops = hopsOf(o, other);
+        for (let jj = 0; jj < ohops.length && !out; jj++) {
+          if (!(ohops[jj].start < hop.end && ohops[jj].end > hop.start)) continue;
+          const them = spotOfHop(o, other, jj);
+          if (them.kind !== 'spot' || Math.max(Math.abs(them.x - me.x), Math.abs(them.y - me.y)) > 3) continue;
+          const theirs = hopMs(o, other, jj);
+          const from = Math.max(mine.start + (mine.end - mine.start) * SCENE_AFTER_SHARE, theirs.start + (theirs.end - theirs.start) * SCENE_AFTER_SHARE);
+          const until = Math.min(mine.end, theirs.end) - SCENE_END_SPARE_MS;
+          const options = outdoorGeneralScenes(hourOfMinute(hop.start), monthOfMs(mine.start), XMAS, me.key.startsWith('plaza') && them.key.startsWith('plaza'));
+          if (!options.length) continue;
+          const id = options[hash(hop.start, ord, o, 9000) % options.length];
+          const at = Math.round(until - sceneLength(sceneLines(id)));
+          if (at < from) continue;
+          // 같은 10분 칸에 이 짝이 앞 조각에서 이미 이야기했으면 건너뛴다
+          let said = false;
+          for (const prev of blocksBetween(ord, bucket * SCENE_BUCKET_MIN, hop.start, isVillage, 0)) {
+            if (!isVillage(placeOf(ord, prev))) continue;
+            const phops = hopsOf(ord, prev);
+            for (let pj = 0; pj < phops.length && !said; pj++) {
+              if (phops[pj].start < bucket * SCENE_BUCKET_MIN || phops[pj].start >= hop.start) continue;
+              if (villageScene(ord, prev, pj)?.mate === o) said = true;
+            }
+          }
+          if (said) continue;
+          out = { run: sceneRun(id, at, { A: `res:${RESIDENTS[ord].id}`, B: `res:${RESIDENTS[o].id}` }), mate: o };
+        }
+      }
+    }
+  }
+  if (villageScenes.size > 20000) villageScenes.clear();
+  villageScenes.set(key, out);
+  return out;
 }
 
 /** 시험용: 분 m에 맵 map 안에 있는(들어오는 1분 뒤부터 나가는 걸음까지) 주민 차례와 자리 key */
@@ -521,7 +847,7 @@ export function villageAt(m: number): { ord: number; key: string | null }[] {
   for (let o = 0; o < RESIDENTS.length; o++) {
     const now = blockAt(o, m);
     if (now && isVillage(placeOf(o, now))) {
-      out.push({ ord: o, key: endpointOf(o, now).key });
+      out.push({ ord: o, key: endpointOf(o, now, hopAt(hopsOf(o, now), m)).key });
       continue;
     }
     const prev = blockAt(o, m - LEAVE_MIN);
@@ -530,4 +856,4 @@ export function villageAt(m: number): { ord: number; key: string | null }[] {
   return out;
 }
 
-export const scheduleLimits = { DAY_CAP, NIGHT_CAP, capAt, ENTER_MIN, EXIT_MIN };
+export const scheduleLimits = { capAt, ENTER_MIN, EXIT_MIN, villageShare, ACTIVE_BY_HOUR };

@@ -9,6 +9,8 @@
  * - aside(...) = [혼잣말 허용]: 물음표가 있어도 NPC가 먼저 거는 말풍선에 써도 된다.
  * - hold(...) = 보류(2026-12-10 사용자 결정 "'확인하실 수 있습니다' 셋만 빼기"): 할 수 있는 일을 알리는 말이라 어디에도 띄우지 않는다.
  *   대본에서 지우지 않고 기획(ChatGPT)이 다른 말로 바꿀 자리로 둔다(본 checkout docs/balance/ITS_NPC_DESIGN/CLAUDE_REQUEST_STEP1.md).
+ *   2026-12-11 ChatGPT 답 5절(CHATGPT_REPLY_1211.md)로 보류 셋과 최정훈 때 밤·이준호 처음 온 사람 줄을 바꿔 지금은 보류 줄이 없다.
+ * - 짧은 첫 인사(NPC_SHORT_GREET)와 밤 혼잣말(NPC_NIGHT_ASIDES)은 같은 답 1-3·4절이다(맨 아래).
  * - 물음표가 있는 그 밖의 줄은 내가 말을 걸 때만 쓴다(먼저 거는 말풍선에는 안 씀).
  * 처음 온 사람·단골 줄은 친밀도(3단계)로 고른다. 그 전에는 쓰지 않는다(02_v2 채널 규칙). 고르는 법은 npcs.ts NpcCrew.pickLine.
  */
@@ -44,7 +46,6 @@ export const SAFE_GREET = '어서 오세요.';
 
 const dlg = (text: string): TaggedLine => ({ text, dialog: true });
 const aside = (text: string): TaggedLine => ({ text, aside: true });
-const hold = (text: string): TaggedLine => ({ text, hold: true });
 
 export const NPC_LINES: Readonly<Record<string, NpcLines>> = {
   'shopkeeper': {
@@ -131,7 +132,7 @@ export const NPC_LINES: Readonly<Record<string, NpcLines>> = {
       winter: '겨울에는 손이 굳지 않게 조심해야 해요.',
     },
     day: { xmas: '메리 크리스마스예요!', newyear: dlg('올해는 제 이름을 새긴 무기를 만들고 싶어요.') },
-    newcomer: dlg('처음이면 제가 진열된 무기를 안내해 드릴게요.'),
+    newcomer: '아직 배우는 중인 이준호입니다.',
     regular: dlg('또 오셨군요! 제 솜씨도 조금은 늘었겠죠?'),
   },
   'labor': {
@@ -150,7 +151,7 @@ export const NPC_LINES: Readonly<Record<string, NpcLines>> = {
       morning: '이른 시간부터 일자리를 찾으시는군요.',
       noon: '점심 뒤에는 서류부터 다시 살펴봐야겠습니다.',
       sunset: dlg('하루가 금세 지나가는군요. 서류는 그대로인데.'),
-      night: dlg('늦은 시간에도 일자리는 알아보실 수 있습니다.'),
+      night: '밤에도 서류는 쌓이는군요.',
       dawn: '새벽에도 창구는 열려 있어요.',
     },
     season: {
@@ -195,7 +196,7 @@ export const NPC_LINES: Readonly<Record<string, NpcLines>> = {
   'clerk': {
     greet: dlg('어서 오십시오. 시세를 확인하시겠습니까?'),
     always: [
-      hold('현재 시세를 확인하실 수 있습니다.'),
+      '숫자는 차분히 다뤄야 하지요.',
       dlg('숫자를 오래 보면 꿈에서도 나올 것 같습니다.'),
       '천천히 보셔도 돼요.',
       '숫자가 가만히 있는 날은 없군요.',
@@ -208,7 +209,7 @@ export const NPC_LINES: Readonly<Record<string, NpcLines>> = {
       morning: '좋은 아침입니다.',
       noon: dlg('오후가 되면 숫자가 더 많아 보이는 기분입니다.'),
       sunset: '저녁에는 기록부터 정리하고 싶군요.',
-      night: hold('늦은 시간에도 시세를 확인할 수 있습니다.'),
+      night: '밤에는 생각을 정리하기 좋군요.',
       dawn: '새벽에는 한결 조용해서 집중하기 좋군요.',
     },
     season: {
@@ -224,7 +225,7 @@ export const NPC_LINES: Readonly<Record<string, NpcLines>> = {
   'dealer-ladder': {
     greet: dlg('어서 오십시오. 사다리 게임을 보러 오셨나요?'),
     always: [
-      hold('사다리판을 확인하실 수 있습니다.'),
+      '선을 긋는 일도 정성이 필요하지요.',
       '줄은 제가 그어 드릴게요.',
       '천천히 고르세요.',
       '익숙한 얼굴이군요.',
@@ -409,3 +410,32 @@ export function talkId(npcId: string) {
 export function npcLinesOf(npcId: string): NpcLines | undefined {
   return NPC_LINES[talkId(npcId)];
 }
+
+/** 직업 NPC 짧은 첫 인사(ChatGPT 답 1-3): 첫 인사가 대화창 전용인 NPC가 맵에서 처음 말을 걸 때 띄운다. 오현우는 원래 첫 인사 그대로. */
+export const NPC_SHORT_GREET: Readonly<Record<string, string>> = {
+  'shopkeeper': '어서 오세요. 반갑습니다.',
+  'smith': '어서 오십시오.',
+  'apprentice': '어서 오세요!',
+  'labor': '안녕하십니까.',
+  'coop': '어서 와요.',
+  'doctor': '안녕하세요. 어서 오십시오.',
+  'clerk': '반갑습니다. 어서 오십시오.',
+  'dealer-ladder': '어서 오셨군요.',
+  'host-snail': '반갑습니다!',
+  'barista': '어서 오세요! 반가워요.',
+};
+
+/** 직업 NPC 밤(19~04시) 혼잣말(ChatGPT 답 4절, 33줄). 먼저 거는 말풍선에만 쓴다. 농협 두 배치는 같은 줄. */
+export const NPC_NIGHT_ASIDES: Readonly<Record<string, readonly string[]>> = {
+  'shopkeeper': ['밤에는 가게도 한결 조용하네요.', '물건 수를 다시 세어 봐야지.', '빈 선반부터 정리해야겠군요.'],
+  'smith': ['밤에도 손은 움직여야지.', '연장은 늘 가까이 둬야 합니다.', '쇠를 다루는 건 인내가 필요하죠.'],
+  'apprentice': ['밤에는 더 집중이 잘돼요.', '망치질을 더 연습하고 싶어요.', '칼날을 한 번 더 살펴봐야지.'],
+  'labor': ['서류를 다시 정리해야겠군요.', '밤에는 시간이 더디게 가는군요.', '오늘 날짜를 다시 살펴봐야겠군.'],
+  'coop': ['내일 심을 씨앗을 생각 중이네.', '밤에도 작물 생각이 나는군.', '씨앗 봉투를 정리해야겠어.'],
+  'doctor': ['밤에는 한결 차분해지는군요.', '기록을 조금 더 정리해야겠군요.', '잠시 눈을 쉬게 해야겠습니다.'],
+  'clerk': ['늦은 시간엔 더 집중해야겠군.', '기록을 다시 읽어 봐야겠군요.', '작은 숫자도 놓치면 안 되지요.'],
+  'dealer-ladder': ['밤도 제법 깊었군요.', '선을 가지런히 긋고 싶군요.', '잠시 눈을 쉬게 해야겠군.'],
+  'dealer-oddeven': ['그릇을 한 번 더 닦아야지.', '판을 정돈해 두어야겠군.', '밤에는 차분히 일하는 게 좋지요.'],
+  'host-snail': ['달팽이들의 식사가 신경 쓰이네요.', '경주로를 다시 살펴봐야겠어요.', '밤이 되니 저도 조금 졸리네요.'],
+  'barista': ['밤에는 만두가 먹고 싶어요.', '구운 빵에 버터를 곁들이면 좋죠.', '달콤한 디저트가 먹고 싶어요.'],
+};

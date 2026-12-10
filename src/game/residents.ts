@@ -1,11 +1,12 @@
 import { copyLook, lookFromData, presetLook, type Look, type LookBody } from './look';
 import { LOOK_HEADS } from './lookPresets';
+import { NPC_HEADS } from './npcHeads';
 
 /**
  * 신규 고정 주민 13명(2026-12-11 NPC 생활 시스템 2단계, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/03_RESIDENT_PROFILES_DIALOGUE_v2.md,
  * 구현 계획 CLAUDE_IMPLEMENTATION_PLAN.md 2-1). 이름·활동 창·좋아하는 장소는 03_v2 그대로다. 대사는 3단계에서 붙인다(2단계는 인사 한 줄).
- * 외형은 꾸미기 틀(Look, F-11)로 만든다: 03_v2 '겨울 Look 외형' 표의 머리 모양·색, 윗옷, 하의, 특징을 기본 캐릭터 3번 몸 판의 램프를 바꿔 칠한다.
- * 긴 치마 틀이 없어서(치마 틀은 무릎 길이) 치마 두 사람은 표의 규칙대로 남색·카키 바지다. 표에 없는 신발 색과 머리 판 고르기는 제가 정한 것이다.
+ * 외형은 꾸미기 틀(Look, F-11)로 만든다: 기본 캐릭터 3번 몸 판의 램프를 바꿔 칠한다. 머리 판·색, 윗옷·하의·신발, 하의 모양, 강조 부위는
+ * 외형 기획 r2(CHATGPT_LOOKS_1211_r2.md) 표 그대로다. 표의 무늬 가운데 강조 부위로 그릴 수 없는 것(단추·허리띠·지퍼·가로줄·배낭 끈)은 아직 넣지 않았다.
  */
 
 export type ResidentId =
@@ -63,55 +64,88 @@ export interface ResidentSpec {
    */
   errand?: ResidentPlace;
   look: {
-    /** LOOK_HEADS 차례 */
+    /** 머리 판 차례(LOOK_HEADS 11가지 뒤에 NPC_HEADS 6가지, HEAD) */
     head: number;
     /** 머리 색 램프(없으면 그 머리 판 색 그대로) */
     hair?: number;
     top: number;
     bottom: number;
     shoes: number;
+    /** 무릎 치마 틀(없으면 바지). 윗옷과 하의를 같은 색으로 하면 코트·원피스처럼 보인다. */
+    skirt?: true;
     accent?: { part: Accent; ramp: number };
   };
 }
 
-// 램프 번호(lookPalette LOOK_RAMP_NAMES 차례)
-const BLACK = 2;
-const DARK_GRAY = 3;
-const GRAY = 4;
-const WHITE = 5;
-const BROWN = 6;
-const KHAKI = 7;
-const MUSTARD = 9;
-const RED = 10;
-const PINK = 11;
-const GREEN = 12;
-const DENIM = 13;
-const NAVY = 14;
-const PURPLE = 15;
+/** 램프 번호(lookPalette LOOK_RAMP_NAMES 차례). 행인 표(passers.ts)도 쓴다. */
+export const RAMP = {
+  BLACK: 2,
+  DARK_GRAY: 3,
+  GRAY: 4,
+  WHITE: 5,
+  BROWN: 6,
+  KHAKI: 7,
+  BLOND: 8,
+  MUSTARD: 9,
+  RED: 10,
+  PINK: 11,
+  GREEN: 12,
+  DENIM: 13,
+  NAVY: 14,
+  PURPLE: 15,
+} as const;
+const { BLACK, DARK_GRAY, GRAY, WHITE, BROWN, KHAKI, BLOND, MUSTARD, RED, PINK, GREEN, DENIM, NAVY, PURPLE } = RAMP;
 
-// 머리 판(LOOK_HEADS 차례)
-const HEAD_LONG = 0;
-const HEAD_SIDE = 2;
-const HEAD_CURLY = 4;
-const HEAD_MEDIUM = 5;
-const HEAD_BOB = 6;
-const HEAD_PONY = 7;
-const HEAD_SHORT = 9;
+/** 머리 판 차례. 0~10은 LOOK_HEADS(옛 0~6번, 높은 포니테일, 양 갈래, 짧은 머리, 털모자)다. */
+export const HEAD = {
+  OLD0: 0,
+  OLD1: 1,
+  OLD2: 2,
+  OLD3: 3,
+  OLD4: 4,
+  OLD5: 5,
+  OLD6: 6,
+  PONY: 7,
+  TWIN: 8,
+  SHORT: 9,
+  BEANIE: 10,
+} as const;
+
+/**
+ * r2의 새 머리 판 NEW01~06이 쓰는 판. 지금은 npcHeads.ts의 판(LOOK_HEADS 뒤 차례)을 가리킨다.
+ * 판을 다시 받거나 임시 판으로 돌릴 때는 이 표만 고친다.
+ */
+export const NEW_HEAD = {
+  /** 짧은 파마 */
+  NEW01: LOOK_HEADS.length + 0,
+  /** 낮은 쪽진 머리 */
+  NEW02: LOOK_HEADS.length + 1,
+  /** 낚시 버킷햇(주황·겨자) */
+  NEW03: LOOK_HEADS.length + 2,
+  /** 베레모(보라) */
+  NEW04: LOOK_HEADS.length + 3,
+  /** 운동 머리띠(빨강) */
+  NEW05: LOOK_HEADS.length + 4,
+  /** 겨울 귀마개(남색) */
+  NEW06: LOOK_HEADS.length + 5,
+} as const;
+
+const HEADS = [...LOOK_HEADS, ...NPC_HEADS];
 
 export const RESIDENTS: readonly ResidentSpec[] = [
-  { id: 'resident_01', name: '김영수', windows: [[5, 19]], likes: ['plaza', 'fire', 'fishing'], look: { head: HEAD_SHORT, hair: GRAY, top: BROWN, bottom: DARK_GRAY, shoes: BLACK, accent: { part: 'collar', ramp: KHAKI } } },
-  { id: 'resident_02', name: '안미숙', windows: [[6, 20]], likes: ['mart', 'farmcoop', 'plaza'], errand: 'clinic', look: { head: HEAD_CURLY, hair: DARK_GRAY, top: PURPLE, bottom: NAVY, shoes: BROWN, accent: { part: 'collar', ramp: WHITE } } },
-  { id: 'resident_03', name: '최유나', windows: [[7, 21]], likes: ['farm', 'flowers', 'farmcoop'], look: { head: HEAD_PONY, top: GREEN, bottom: DENIM, shoes: BROWN, accent: { part: 'cuffs', ramp: KHAKI } } },
-  { id: 'resident_04', name: '박정우', windows: [[4, 12], [17, 22]], likes: ['fishing', 'plaza', 'mart'], errand: 'casino', look: { head: HEAD_SIDE, top: MUSTARD, bottom: KHAKI, shoes: BROWN, accent: { part: 'sleeves', ramp: NAVY } } },
-  { id: 'resident_05', name: '정소연', windows: [[10, 24]], likes: ['tower1', 'plaza', 'mart'], look: { head: HEAD_BOB, top: PINK, bottom: NAVY, shoes: BLACK, accent: { part: 'collar', ramp: WHITE } } },
-  { id: 'resident_06', name: '이수빈', windows: [[11, 24]], likes: ['plaza', 'seat', 'campfire'], look: { head: HEAD_LONG, hair: BLACK, top: NAVY, bottom: KHAKI, shoes: BROWN, accent: { part: 'collar', ramp: WHITE } } },
-  { id: 'resident_07', name: '오지훈', windows: [[12, 26]], likes: ['smithy', 'mart', 'plaza'], errand: 'labor', look: { head: HEAD_SHORT, top: DENIM, bottom: DARK_GRAY, shoes: BLACK, accent: { part: 'pockets', ramp: KHAKI } } },
-  { id: 'resident_08', name: '윤다희', windows: [[17, 29]], likes: ['plaza', 'campfire', 'path'], look: { head: HEAD_MEDIUM, top: DARK_GRAY, bottom: BLACK, shoes: BLACK, accent: { part: 'collar', ramp: PURPLE } } },
-  { id: 'resident_09', name: '강은채', windows: [[9, 22]], likes: ['plaza', 'flowers', 'fire'], look: { head: HEAD_BOB, hair: MUSTARD, top: RED, bottom: KHAKI, shoes: BROWN } },
-  { id: 'resident_10', name: '임재혁', windows: [[5, 19]], likes: ['plaza', 'path', 'campfire'], errand: 'casino', look: { head: HEAD_SHORT, hair: BLACK, top: RED, bottom: NAVY, shoes: WHITE, accent: { part: 'cuffs', ramp: WHITE } } },
-  { id: 'resident_11', name: '백소희', windows: [[12, 26]], likes: ['tower1', 'plaza', 'mart'], errand: 'exchange', look: { head: HEAD_LONG, hair: BROWN, top: KHAKI, bottom: BROWN, shoes: BLACK, accent: { part: 'collar', ramp: PINK } } },
-  { id: 'resident_12', name: '장병철', windows: [[18, 30]], likes: ['plaza', 'path', 'campfire'], look: { head: HEAD_SIDE, hair: DARK_GRAY, top: DARK_GRAY, bottom: BLACK, shoes: BLACK, accent: { part: 'collar', ramp: NAVY } } },
-  { id: 'resident_13', name: '한지우', windows: [[14, 27]], likes: ['plaza', 'tower1', 'seat'], look: { head: HEAD_CURLY, hair: BROWN, top: GREEN, bottom: GRAY, shoes: KHAKI } },
+  { id: 'resident_01', name: '김영수', windows: [[5, 19]], likes: ['plaza', 'fire', 'fishing'], look: { head: HEAD.SHORT, hair: GRAY, top: BROWN, bottom: DARK_GRAY, shoes: BLACK, accent: { part: 'collar', ramp: KHAKI } } },
+  { id: 'resident_02', name: '안미숙', windows: [[6, 20]], likes: ['mart', 'farmcoop', 'plaza'], errand: 'clinic', look: { head: NEW_HEAD.NEW01, hair: DARK_GRAY, top: PURPLE, bottom: NAVY, shoes: BROWN, skirt: true, accent: { part: 'cuffs', ramp: WHITE } } },
+  { id: 'resident_03', name: '최유나', windows: [[7, 21]], likes: ['farm', 'flowers', 'farmcoop'], look: { head: HEAD.PONY, top: GREEN, bottom: DENIM, shoes: BROWN, accent: { part: 'pockets', ramp: KHAKI } } },
+  { id: 'resident_04', name: '박정우', windows: [[4, 12], [17, 22]], likes: ['fishing', 'plaza', 'mart'], errand: 'casino', look: { head: NEW_HEAD.NEW03, hair: BLACK, top: MUSTARD, bottom: KHAKI, shoes: BROWN, accent: { part: 'sleeves', ramp: NAVY } } },
+  { id: 'resident_05', name: '정소연', windows: [[10, 24]], likes: ['tower1', 'plaza', 'mart'], look: { head: HEAD.OLD6, top: PINK, bottom: NAVY, shoes: WHITE, skirt: true, accent: { part: 'collar', ramp: WHITE } } },
+  { id: 'resident_06', name: '이수빈', windows: [[11, 24]], likes: ['plaza', 'seat', 'campfire'], look: { head: HEAD.OLD0, hair: BLACK, top: NAVY, bottom: KHAKI, shoes: BROWN, accent: { part: 'collar', ramp: WHITE } } },
+  { id: 'resident_07', name: '오지훈', windows: [[12, 26]], likes: ['smithy', 'mart', 'plaza'], errand: 'labor', look: { head: HEAD.OLD3, hair: BROWN, top: DENIM, bottom: DENIM, shoes: DARK_GRAY, accent: { part: 'pockets', ramp: WHITE } } },
+  { id: 'resident_08', name: '윤다희', windows: [[17, 29]], likes: ['plaza', 'campfire', 'path'], look: { head: HEAD.TWIN, top: BLACK, bottom: BLACK, shoes: DARK_GRAY, skirt: true, accent: { part: 'collar', ramp: PURPLE } } },
+  { id: 'resident_09', name: '강은채', windows: [[9, 22]], likes: ['plaza', 'flowers', 'fire'], look: { head: NEW_HEAD.NEW04, hair: MUSTARD, top: BLOND, bottom: KHAKI, shoes: BROWN, skirt: true, accent: { part: 'cuffs', ramp: PURPLE } } },
+  { id: 'resident_10', name: '임재혁', windows: [[5, 19]], likes: ['plaza', 'path', 'campfire'], errand: 'casino', look: { head: NEW_HEAD.NEW05, hair: BLACK, top: RED, bottom: NAVY, shoes: WHITE, accent: { part: 'sleeves', ramp: WHITE } } },
+  { id: 'resident_11', name: '백소희', windows: [[12, 26]], likes: ['tower1', 'plaza', 'mart'], errand: 'exchange', look: { head: NEW_HEAD.NEW02, top: KHAKI, bottom: KHAKI, shoes: BROWN, skirt: true, accent: { part: 'collar', ramp: BROWN } } },
+  { id: 'resident_12', name: '장병철', windows: [[18, 30]], likes: ['plaza', 'path', 'campfire'], look: { head: NEW_HEAD.NEW06, hair: DARK_GRAY, top: DARK_GRAY, bottom: BLACK, shoes: BLACK, accent: { part: 'cuffs', ramp: BLACK } } },
+  { id: 'resident_13', name: '한지우', windows: [[14, 27]], likes: ['plaza', 'tower1', 'seat'], look: { head: HEAD.OLD5, hair: BROWN, top: GRAY, bottom: GREEN, shoes: WHITE, accent: { part: 'collar', ramp: GREEN } } },
 ];
 
 export function residentSpec(id: string): ResidentSpec | undefined {
@@ -144,15 +178,23 @@ function inAccent(part: Accent, x: number, y: number, back: boolean) {
 
 /**
  * 머리 판마다 머리카락에 쓰인 램프와 명암 옮김(머리 색을 바꿀 때 이 램프만 바꾼다). 판마다 그늘·하이라이트 램프가 달라서 손으로 적었다.
- * 옛 2번의 검정 램프에는 얼굴 둘레 선도 섞여 있어 함께 바뀐다(짙은 회색으로만 바꿔 티가 거의 나지 않는다).
+ * 검정 머리 판(옛 2·3·5번, 양 갈래)은 눈과 얼굴 둘레 선도 검정 램프 그림자 단이라, 그 단은 피부에 닿으면 그대로 둔다(residentLook).
+ * 새 머리 판(NEW01~06)은 머리카락이 갈색 한 계열이다.
  */
 const HEAD_HAIR: Record<number, readonly (readonly [number, number])[]> = {
-  [HEAD_LONG]: [[DARK_GRAY, 0]],
-  [HEAD_SIDE]: [[BLACK, 0], [PURPLE, -1]],
-  [HEAD_CURLY]: [[8, 0], [MUSTARD, 1], [1, 1], [BROWN, 2]],
-  [HEAD_BOB]: [[BROWN, 0], [KHAKI, -1]],
-  [HEAD_SHORT]: [[BROWN, 0]],
+  [HEAD.OLD0]: [[DARK_GRAY, 0]],
+  [HEAD.OLD2]: [[BLACK, 0], [PURPLE, -1]],
+  [HEAD.OLD3]: [[BLACK, 0], [DARK_GRAY, -1], [GRAY, -2]],
+  [HEAD.OLD4]: [[8, 0], [MUSTARD, 1], [1, 1], [BROWN, 2]],
+  [HEAD.OLD5]: [[BLACK, 0], [GRAY, -2]],
+  [HEAD.OLD6]: [[BROWN, 0], [KHAKI, -1]],
+  [HEAD.PONY]: [[BROWN, -1], [1, -2], [DARK_GRAY, 0]],
+  [HEAD.TWIN]: [[BLACK, 0], [GRAY, -1]],
+  [HEAD.SHORT]: [[BROWN, 0]],
+  ...Object.fromEntries(Object.values(NEW_HEAD).map((h) => [h, [[BROWN, 0]] as const])),
 };
+
+const isSkin = (v: number) => v > 0 && rampOf(v) < 2;
 
 function decodeBoard(text: string) {
   const bin = atob(text);
@@ -164,18 +206,26 @@ function decodeBoard(text: string) {
 /** 주민(과 행인, passers.ts)의 꾸밈 자료(마을에 처음 들어갈 때 한 번 만들어 그림 한 장에 올린다, npcWalker.ts) */
 export function residentLook(spec: Pick<ResidentSpec, 'look'>, body: LookBody): Look {
   const base = copyLook(presetLook(BASE_PRESET, body));
-  const head = LOOK_HEADS[spec.look.head] ?? LOOK_HEADS[0];
+  const head = HEADS[spec.look.head] ?? HEADS[0];
   const hf = decodeBoard(head.hf);
   const hb = decodeBoard(head.hb);
   const { hair } = spec.look;
   const moves = HEAD_HAIR[spec.look.head];
   if (hair !== undefined && moves) {
     for (const board of [hf, hb]) {
+      const src = board.slice();
+      // 18 × 20 판에서 네 이웃 가운데 피부가 있는지(검정 그림자 단이 눈·얼굴 선인지 볼 때)
+      const byFace = (i: number) => {
+        const x = i % 18;
+        return (x > 0 && isSkin(src[i - 1])) || (x < 17 && isSkin(src[i + 1])) || isSkin(src[i - 18] ?? 0) || isSkin(src[i + 18] ?? 0);
+      };
       for (let i = 0; i < board.length; i++) {
-        const v = board[i];
+        const v = src[i];
         if (!v) continue;
         const move = moves.find(([ramp]) => ramp === rampOf(v));
-        if (move) board[i] = paint(hair, Math.min(2, Math.max(0, shadeOf(v) + move[1])));
+        if (!move) continue;
+        if (move[0] === BLACK && shadeOf(v) === 2 && byFace(i)) continue;
+        board[i] = paint(hair, Math.min(2, Math.max(0, shadeOf(v) + move[1])));
       }
     }
   }
@@ -197,7 +247,7 @@ export function residentLook(spec: Pick<ResidentSpec, 'look'>, body: LookBody): 
   recolor(base.bb, body.spotsBack, true);
   // 검사기(lookFromData)를 한 번 거쳐 판 길이·번호가 틀과 맞는지 본다. 어긋나면 기본 캐릭터 그대로.
   const checked = lookFromData(
-    { v: 1, bottom: 0, hf: encode(hf), hb: encode(hb), bf: encode(base.bf), bb: encode(base.bb) },
+    { v: 1, bottom: spec.look.skirt ? 2 : 0, hf: encode(hf), hb: encode(hb), bf: encode(base.bf), bb: encode(base.bb) },
     body,
   );
   return checked ?? base;

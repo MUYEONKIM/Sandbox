@@ -4,7 +4,8 @@ import { depthOf, tileCenter, viewCell, viewDir } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import type { GameId } from './casino';
 import type { MapId } from './maps';
-import { npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
+import { NPC_NIGHT_ASIDES, NPC_SHORT_GREET, npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
+import { heardWord, noteHeard } from './residentLines';
 import type { Tile } from './world';
 
 /**
@@ -367,18 +368,25 @@ export class NpcCrew {
     return best;
   }
 
-  /** 말을 건다: 나를 돌아보고 머리 위 말풍선(처음이면 첫 인사). */
-  greet(npc: Npc, me: Tile) {
+  /** 말을 건다: 나를 돌아보고 머리 위 말풍선(처음이면 첫 인사). 말풍선 시간(ms)을 돌려준다. */
+  greet(npc: Npc, me: Tile): number {
     this.turn(npc, me);
     const first = !this.greeted.has(npc.spec.id);
     this.greeted.add(npc.spec.id);
     const text = this.pickLine(npc.spec.id, first, 'talk');
-    this.tags.say(npc.tag, text, npcBubbleMs(text));
+    const ms = npcBubbleMs(text);
+    this.tags.say(npc.tag, text, ms);
+    return ms;
   }
 
   /** 화면(+32px) 안에 있는 NPC(먼저 말 걸기, chatter.ts) */
   visible(view: Phaser.Geom.Rectangle): Npc[] {
     return this.list.filter((npc) => this.onScreen(npc, view));
+  }
+
+  /** 다인 대화 한 턴(scenes.ts SceneStage): 정해진 줄을 ms 동안 */
+  sceneSay(npc: Npc, text: string, ms: number) {
+    this.tags.say(npc.tag, text, ms);
   }
 
   /**
@@ -400,15 +408,18 @@ export class NpcCrew {
   private pickLine(npcId: string, first: boolean, mode: TalkMode): string {
     const lines = npcLinesOf(npcId);
     if (!lines) return SAFE_GREET;
-    if (first) return bubbleText(lines.greet, mode) ?? SAFE_GREET;
     const id = talkId(npcId);
+    if (first) return bubbleText(lines.greet, mode) ?? NPC_SHORT_GREET[id] ?? SAFE_GREET;
     const now = kstNow();
     const day = talkDay(now);
     const dayLine = day ? bubbleText(lines.day[day], mode) : null;
     const recent = this.recent.get(id) ?? [];
-    const fresh = (text: string | null): text is string => text !== null && !recent.includes(text);
+    const fresh = (text: string | null): text is string => text !== null && !recent.includes(text) && !heardWord(text);
     let line: string | undefined;
-    if (dayLine && dayUsed(id) !== now.date) {
+    // 밤 혼잣말(ChatGPT 답 4절): 밤에 먼저 거는 말은 2번에 1번 밤 줄(제가 정한 비율)
+    const nights = NPC_NIGHT_ASIDES[id];
+    if (mode === 'chatter' && nights && talkPhase(now.hour) === 'night' && Math.random() < 0.5) line = pickOne(nights.filter(fresh));
+    if (!line && dayLine && dayUsed(id) !== now.date) {
       line = dayLine;
       markDay(id, now.date);
     }
@@ -418,6 +429,7 @@ export class NpcCrew {
     const always = lines.always.map((each) => bubbleText(each, mode)).filter((text): text is string => text !== null);
     line ??= pickOne(always.filter(fresh)) ?? pickOne(always) ?? SAFE_GREET;
     this.recent.set(id, [...recent, line].slice(-RECENT_LINES));
+    noteHeard(line);
     return line;
   }
 

@@ -229,7 +229,8 @@ import { HUSH_HOLD_MS, openHush } from './hush';
 import { inSafeZone, spawnCandidates, type MonsterKind } from './dungeon';
 import { isMonsterTarget, MonsterField, registerMonsterAnims } from './monsters';
 import { inWorkSafeZone, workOpenArea, workSpawnCandidates } from './workMonsters';
-import { Chatter, CHATTER_CHECK_MS, type ChatterSpeaker } from './chatter';
+import { Chatter, CHATTER_CHECK_MS, CrowdChatter, type ChatterSpeaker, type CrowdSpeaker } from './chatter';
+import { npcScenes, SceneStage } from './scenes';
 import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate, type FenceEdge } from './farmLayout';
@@ -287,6 +288,9 @@ import { openTreeWindow } from '../ui/treeWindow';
 import { openLookEditor } from '../ui/lookEditor';
 import { saveLook } from '../net/look';
 import { awayFriends, type AwayFriend } from '../net/mail';
+
+/** 다인 대화 턴을 보는 간격(ms, 제가 정한 것) */
+const SCENE_CHECK_MS = 200;
 
 /** 창을 내리거나 다른 탭으로 가도 작업을 이어 가도록 확인하는 간격 */
 const WORK_TICK_MS = 250;
@@ -751,8 +755,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly otherPetTags = new Map<string, OtherPetTag>();
   /** 남의 펫 이름표 자리를 고친 수(성능 재기용, window.sandbox로 읽음) */
   petTagMoves = 0;
-  /** NPC·펫 먼저 말 걸기(chatter.ts) */
+  /** 펫 먼저 말 걸기(chatter.ts) */
   private readonly chatter = new Chatter();
+  /** 직업 NPC·주민·행인 혼잣말(chatter.ts CrowdChatter, 2026-12-11) */
+  private readonly crowd = new CrowdChatter();
+  /** 다인 대화(scenes.ts, 2026-12-11 LIVELY): 일정에 잡힌 장면의 지금 턴을 SCENE_CHECK_MS마다 띄운다 */
+  private readonly stage = new SceneStage();
+  private nextSceneAt = 0;
   private nextChatterAt = 0;
   /** 전쟁터의 손전등 시야 */
   private flashlight!: Flashlight;
@@ -3547,6 +3556,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.residents.clear();
     this.residentGoal = null;
     this.chatter.clear();
+    this.crowd.clear();
+    this.stage.clear();
     for (const tag of this.otherPetTags.values()) {
       tag.say.remove();
       tag.name.remove();
@@ -3678,9 +3689,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const picking = this.updatePickupHint();
     this.updateFarmPanel(picking);
     this.placeNameTags();
+    if (time >= this.nextSceneAt) {
+      this.nextSceneAt = time + SCENE_CHECK_MS;
+      this.tickScenes(time);
+    }
     if (time >= this.nextChatterAt) {
       this.nextChatterAt = time + CHATTER_CHECK_MS;
       this.chatter.tick(time, this.chatterSpeakers());
+      this.crowd.tick(time, this.crowdSpeakers(), this.cameras.main.zoom);
     }
     this.updateMinimap(time);
     this.updateChapterMap(time);
@@ -4994,15 +5010,44 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return tag;
   }
 
+  /** 다인 대화: 주민·행인 일정에 붙은 장면과 이 맵 직업 NPC 장면의 지금 턴(화면에 보이는 사람만) */
+  private tickScenes(time: number) {
+    const now = Date.now() + (this.petCare?.serverSkew ?? 0);
+    const runs = [...this.residents.sceneRuns(), ...npcScenes(this.mapId, now)];
+    if (!runs.length) return;
+    const view = this.cameras.main.worldView;
+    let npcsSeen: Npc[] | null = null;
+    this.stage.tick(
+      now,
+      time,
+      runs,
+      (who) => {
+        if (!who.startsWith('npc:')) return this.residents.sceneActor(who);
+        npcsSeen ??= this.npcs.visible(view);
+        const npc = npcsSeen.find((n) => `npc:${n.spec.id}` === who);
+        if (!npc) return null;
+        return { key: who, x: npc.image.x, y: npc.image.y, tile: npc.spec.stand ?? { x: npc.spec.x, y: npc.spec.y }, say: (text, ms) => this.npcs.sceneSay(npc, text, ms) };
+      },
+      this.crowd,
+    );
+  }
+
+  /** 혼잣말(CrowdChatter): 화면에 보이는 직업 NPC(npcs.ts 규칙)와 신규 주민·행인(npcWalker.ts) */
+  private crowdSpeakers(): CrowdSpeaker[] {
+    const list: CrowdSpeaker[] = [];
+    for (const npc of this.npcs.visible(this.cameras.main.worldView)) {
+      list.push({ key: `npc:${npc.spec.id}`, x: npc.image.x, y: npc.image.y, say: () => this.npcs.chatter(npc) });
+    }
+    for (const w of this.residents.speakers()) list.push({ key: w.tag, x: w.x, y: w.y, say: () => this.residents.chatter(w) });
+    return list;
+  }
+
   /**
-   * 먼저 말 걸기(chatter.ts): 화면에 보이는 NPC, 내 펫, 남의 펫. 자는 펫은 말하지 않는다.
+   * 펫 먼저 말 걸기(chatter.ts): 내 펫, 남의 펫. 자는 펫은 말하지 않는다. NPC는 crowdSpeakers(2026-12-11부터).
    * 내 펫은 말 걸기 칸을 비우고 보냈을 때와 같은 말(talkLine, 그날 첫 인사는 뺌)을 머리 위에만 띄운다(상태 창 줄은 그대로).
    */
   private chatterSpeakers(): ChatterSpeaker[] {
     const list: ChatterSpeaker[] = [];
-    for (const npc of this.npcs.visible(this.cameras.main.worldView)) {
-      list.push({ key: `npc:${npc.spec.id}`, say: () => this.npcs.chatter(npc) });
-    }
     const mine = this.me?.pet;
     const care = this.petCare;
     if (mine?.visibleNow && !mine.asleep && care?.kind && !this.farewelling) {
@@ -6464,7 +6509,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private greetResident(resident: ResidentWalker) {
     this.residentGoal = null;
-    this.residents.greet(resident, this.me.tile, this.time.now);
+    const ms = this.residents.greet(resident, this.me.tile, this.time.now);
+    this.crowd.bump(resident.tag, this.time.now, ms, resident.x, resident.y);
   }
 
   /** 주민 그림을 눌렀다: 범위 안이면 인사, 밖이면 그 주민 칸 쪽으로 걸어가 범위에 들면 인사한다. 눌렀으면 true */
@@ -6533,8 +6579,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.npcOpenTimer) return;
     this.npcGoal = null;
     this.stopWork();
-    this.npcs.greet(npc, this.me.tile);
-    this.chatter.bump(`npc:${npc.spec.id}`, this.time.now);
+    const ms = this.npcs.greet(npc, this.me.tile);
+    this.crowd.bump(`npc:${npc.spec.id}`, this.time.now, ms, npc.image.x, npc.image.y);
     this.npcOpenTimer = this.time.delayedCall(NPC_OPEN_DELAY_MS, () => {
       this.npcOpenTimer = null;
       if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens);
