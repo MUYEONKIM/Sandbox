@@ -14,12 +14,14 @@ export const CHATTER_CHECK_MS = 1000;
 const GAP_MS = [30_000, 60_000] as const;
 /** 한 줄을 말한 뒤 아무도 말하지 않는 시간(말풍선 2.2~2.5초 + 사이) */
 const QUIET_MS = 4000;
+/** 말풍선 시간을 알려 준 줄(NPC, 2026-12-10 2.2~5초)은 그 시간 + 이만큼 조용하다(짧은 줄은 QUIET_MS 그대로, 제가 정한 것) */
+const QUIET_AFTER_MS = 1800;
 
 export interface ChatterSpeaker {
   /** 말할 이를 가르는 이름(npc:<id>, pet:me, pet:<사람 id>) */
   key: string;
-  /** 한 줄을 말한다. 말하지 못했으면 false(다음 차례에 다시) */
-  say(): boolean;
+  /** 한 줄을 말한다. 말하지 못했으면 false(다음 차례에 다시). 말풍선 시간(ms)을 알면 숫자로 돌려준다. */
+  say(): boolean | number;
 }
 
 export class Chatter {
@@ -61,6 +63,7 @@ export class Chatter {
     for (const key of [...this.due.keys()]) if (!seen.has(key)) this.due.delete(key);
     if (!next || now < this.quietUntil) return;
     this.due.set(next.key, now + this.gap());
-    if (next.say()) this.quietUntil = now + QUIET_MS;
+    const said = next.say();
+    if (said) this.quietUntil = now + (typeof said === 'number' ? Math.max(QUIET_MS, said + QUIET_AFTER_MS) : QUIET_MS);
   }
 }

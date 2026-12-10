@@ -1621,6 +1621,11 @@ canvas {
   color: #ffe9a8;
 }
 
+/* NPC 말풍선은 두 줄이 되면 띄어쓰기에서 나눈다(2026-12-10 NPC 1단계, 제가 정한 것). 사람 말풍선은 그대로. */
+.player-tag:has(> .npc-name) > .bubble {
+  word-break: keep-all;
+}
+
 .sign-name {
   padding: 2px 12px;
   color: var(--gold);

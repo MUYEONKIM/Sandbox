@@ -4,7 +4,7 @@ import { depthOf, tileCenter, viewCell, viewDir } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import type { GameId } from './casino';
 import type { MapId } from './maps';
-import { npcLinesOf, talkId, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
+import { npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
 import type { Tile } from './world';
 
 /**
@@ -12,8 +12,9 @@ import type { Tile } from './world';
  * 그림과 값은 디자인 세션 13 doors-npc.json npcs·talk). 예전 창구 포탈 대신 창구 뒤나 게임판 앞에 서서 같은 창을 연다.
  * - 그림 npcs.png: NPC마다 한 줄, 22 × 40 다섯 장(0·1 서기, 2·3·4 짧은 동작). 발 줄·크기·숨쉬기가 플레이어 캐릭터와 같고 화면 왼쪽(+y)을 본다.
  * - 이야기 범위: NPC 칸에서 가로·세로 TALK_RANGE칸 안(체비셰프, 소품·창구 너머도 됨). 여럿이면 직선 거리가 가까운 쪽, 같으면 내가 바라보는 쪽.
- * - 말 걸기: NPC가 나를 돌아보고(좌우 뒤집기만) 말풍선 2.2초, 0.3초 뒤 예전 창구의 창이 열린다. 맵에 들어와 처음 말 걸면 첫 인사,
- *   다음부터 npcLines.ts의 여러 대사 가운데 하나(pickLine, 2026-11-28 npc-lines-1128.md 2절).
+ * - 말 걸기: NPC가 나를 돌아보고(좌우 뒤집기만) 말풍선(npcBubbleMs), 0.3초 뒤 예전 창구의 창이 열린다. 맵에 들어와 처음 말 걸면 첫 인사,
+ *   다음부터 npcLines.ts의 여러 대사 가운데 하나(pickLine, 2026-11-28 npc-lines-1128.md 2절, 2026-12-10 1단계 조건 표시).
+ * - 이름표는 "직함 이름"(2026-12-10 NPC 생활 시스템 1단계, 기획 01_SYSTEM_v2 이름, 형식은 구현 계획에서 정함). id는 그대로다.
  * - NPC 칸은 지나갈 수 없고 블록을 놓을 수 없다(map.ts가 solid로 막음). 예전 창구 칸은 빈 바닥이다.
  * - 안내 문구는 없다. 범위에 들어오면 나를 돌아보는 것만 한다.
  */
@@ -38,9 +39,13 @@ export interface NpcSpec {
 }
 
 export const NPC_TALK_RANGE = 4;
-/** 말풍선 시간과 창을 여는 때(ms) */
-export const NPC_BUBBLE_MS = 2200;
+/** 말을 건 뒤 창을 여는 때(ms) */
 export const NPC_OPEN_DELAY_MS = 300;
+
+/** 말풍선 시간(ms, 2026-12-10 기획 01_SYSTEM_v2): 1.2초 + 글자당 0.09초, 2.2~5초. 글자 수는 띄어쓰기·문장부호를 넣어 센다(제가 정한 것). */
+export function npcBubbleMs(text: string) {
+  return Math.min(5000, Math.max(2200, Math.round(1200 + 90 * [...text].length)));
+}
 
 const NPC_TEXTURE = 'npcs';
 const NPC_W = 22;
@@ -59,36 +64,36 @@ const COOP_CLERK_ACTION = { frames: [2, 3, 4, 3, 4], frameMs: 180 };
 
 export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   mart: [
-    { id: 'shopkeeper', name: '상점 주인', x: 22, y: 17, face: '+y', opens: 'shop', stand: { x: 22, y: 19 }, row: 0, action: { frames: [2, 3, 3, 4], frameMs: 160 } },
+    { id: 'shopkeeper', name: '상점 주인 박만수', x: 22, y: 17, face: '+y', opens: 'shop', stand: { x: 22, y: 19 }, row: 0, action: { frames: [2, 3, 3, 4], frameMs: 160 } },
   ],
   smithy: [
-    { id: 'smith', name: '대장장이', x: 17, y: 17, face: '+y', opens: 'forge-anvil', stand: { x: 17, y: 19 }, row: 1, action: { frames: [2, 2, 3, 4, 2, 2, 3, 4], frameMs: 130 } },
-    { id: 'apprentice', name: '견습 대장장이', x: 16, y: 23, face: '+x', opens: 'forge-shop', stand: { x: 16, y: 21 }, row: 2, action: { frames: [2, 3, 4, 4], frameMs: 240 } },
+    { id: 'smith', name: '대장장이 강태식', x: 17, y: 17, face: '+y', opens: 'forge-anvil', stand: { x: 17, y: 19 }, row: 1, action: { frames: [2, 2, 3, 4, 2, 2, 3, 4], frameMs: 130 } },
+    { id: 'apprentice', name: '견습 대장장이 이준호', x: 16, y: 23, face: '+x', opens: 'forge-shop', stand: { x: 16, y: 21 }, row: 2, action: { frames: [2, 3, 4, 4], frameMs: 240 } },
   ],
   labor: [
-    { id: 'labor', name: '노동청 직원', x: 21, y: 16, face: '+y', opens: 'office', stand: { x: 22, y: 18 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },
+    { id: 'labor', name: '노동청 직원 최정훈', x: 21, y: 16, face: '+y', opens: 'office', stand: { x: 22, y: 18 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },
   ],
   farmcoop: [
-    { id: 'coop', name: '농협 직원', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
+    { id: 'coop', name: '농협 직원 김덕수', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
   ],
   // 성형외과 의사(2026-12-06 사용자 "거기서 의사선생님한테 말걸면 창이 뜨는거로"): 진료 책상 뒤에서 캐릭터 꾸미기 창을 연다. 자리는 노동청 직원과 같은 꼴(제가 정한 것).
   clinic: [
-    { id: 'doctor', name: '의사', x: 22, y: 16, face: '+y', opens: 'look', stand: { x: 22, y: 18 }, row: 10, action: { frames: [2, 3, 4, 3], frameMs: 200 } },
+    { id: 'doctor', name: '의사 서지현', x: 22, y: 16, face: '+y', opens: 'look', stand: { x: 22, y: 18 }, row: 10, action: { frames: [2, 3, 4, 3], frameMs: 200 } },
   ],
   exchange: [
-    { id: 'clerk', name: '거래소 직원', x: 22, y: 14, face: '+y', opens: 'trade', stand: { x: 22, y: 15 }, row: 5, action: { frames: [2, 3, 2, 4], frameMs: 240 } },
+    { id: 'clerk', name: '거래소 직원 한성민', x: 22, y: 14, face: '+y', opens: 'trade', stand: { x: 22, y: 15 }, row: 5, action: { frames: [2, 3, 2, 4], frameMs: 240 } },
   ],
   casino: [
-    { id: 'dealer-ladder', name: '사다리 딜러', x: 18, y: 14, face: '+y', opens: 'ladder', stand: { x: 18, y: 15 }, row: 6, action: { frames: [2, 3, 2, 4], frameMs: 220 } },
-    { id: 'dealer-oddeven', name: '홀짝 딜러', x: 25, y: 14, face: '+y', opens: 'oddeven', stand: { x: 25, y: 15 }, row: 7, action: { frames: [2, 3, 4, 3, 4, 3], frameMs: 110 } },
-    { id: 'host-snail', name: '경주 진행자', x: 15, y: 22, face: '+x', opens: 'snail', stand: { x: 16, y: 22 }, row: 8, action: { frames: [2, 3, 4, 3, 4], frameMs: 160 } },
+    { id: 'dealer-ladder', name: '사다리 딜러 윤재민', x: 18, y: 14, face: '+y', opens: 'ladder', stand: { x: 18, y: 15 }, row: 6, action: { frames: [2, 3, 2, 4], frameMs: 220 } },
+    { id: 'dealer-oddeven', name: '홀짝 딜러 오현우', x: 25, y: 14, face: '+y', opens: 'oddeven', stand: { x: 25, y: 15 }, row: 7, action: { frames: [2, 3, 4, 3, 4, 3], frameMs: 110 } },
+    { id: 'host-snail', name: '경주 진행자 문동식', x: 15, y: 22, face: '+x', opens: 'snail', stand: { x: 16, y: 22 }, row: 8, action: { frames: [2, 3, 4, 3, 4], frameMs: 160 } },
   ],
   tower1: [
-    { id: 'barista', name: '바리스타', x: 19, y: 14, face: '+y', opens: 'counter', stand: { x: 20, y: 16 }, row: 9, action: { frames: [2, 3, 4, 3, 4], frameMs: 170 } },
+    { id: 'barista', name: '바리스타 김하은', x: 19, y: 14, face: '+y', opens: 'counter', stand: { x: 20, y: 16 }, row: 9, action: { frames: [2, 3, 4, 3, 4], frameMs: 170 } },
   ],
   // 농장 포탈 옆 농협 직원(2026-11-28 PM, 기획 docs/balance/life-1127.md 2.2): 농협 안 직원과 같은 그림·창.
   // 자리는 제가 정한 것: 이야기 범위(y 41~)가 밭(y ~39)과 밭 앞 길(y 40)에 닿지 않고, 포탈 (0, 45) ±2·도착 칸 (3, 44) ±1·소품(등 (7, 43))을 비킨 앞 줄.
-  farm: [{ id: 'farm-coop', name: '농협 직원', x: 6, y: 45, face: '+y', opens: 'coop', row: 4, action: COOP_CLERK_ACTION }],
+  farm: [{ id: 'farm-coop', name: '농협 직원 김덕수', x: 6, y: 45, face: '+y', opens: 'coop', row: 4, action: COOP_CLERK_ACTION }],
 };
 
 export function npcsOf(id: MapId): readonly NpcSpec[] {
@@ -124,13 +129,12 @@ export interface Npc {
 
 const gap = () => ACTION_GAP_MS[0] + Math.random() * (ACTION_GAP_MS[1] - ACTION_GAP_MS[0]);
 
-const DEFAULT_GREET = '어서 오세요.';
-/** 그 NPC에게 이 번째까지 말 걸면 처음 온 사람, 이 수를 넘으면 단골(그 기기에서 셈) */
-const NEWCOMER_TALKS = 10;
-const REGULAR_TALKS = 30;
 /** 다시 고르지 않는 바로 앞 줄 수 */
 const RECENT_LINES = 3;
-/** 그 기기에 NPC마다 적는 이야기 수와 날 줄을 쓴 날: { [talkId]: { n, day } } */
+/**
+ * 그 기기에 NPC마다 적은 이야기 수(n, 2026-11-28~12-10)와 날 줄을 쓴 날(day): { [talkId]: { n, day } }.
+ * 이야기 수는 2026-12-10부터 세지도 쓰지도 않는다(기획 01_SYSTEM_v2: 친밀도는 서버, 예전 기록은 지우지 않음). day만 고친다.
+ */
 const TALK_KEY = 'npc-talk';
 
 type TalkBook = Record<string, { n?: number; day?: string }>;
@@ -154,24 +158,6 @@ function saveTalkBook() {
   } catch {
     // 못 쓰면 이번 화면 동안만 센다.
   }
-}
-
-/** 지금까지 센 이야기 수(세지 않음). NPC가 먼저 말할 때 쓴다. 기기에 적지 못하면 null. */
-function peekTalkCount(id: string): number | null {
-  const book = readTalkBook();
-  if (!book) return null;
-  const n = book[id]?.n;
-  return Number.isFinite(n) ? (n as number) : 0;
-}
-
-/** 이번 이야기를 하나 세고 센 수를 돌려준다. 기기에 적지 못하면 null(처음 온 사람도 단골도 아님). */
-function talkCount(id: string): number | null {
-  const book = readTalkBook();
-  if (!book) return null;
-  const entry = (book[id] ??= {});
-  entry.n = (Number.isFinite(entry.n) ? (entry.n as number) : 0) + 1;
-  saveTalkBook();
-  return entry.n;
 }
 
 /** 날 줄을 쓴 날(한국 시간 'M-D'). 기기에 적지 못하면 이번 화면 동안만 기억한다. */
@@ -221,6 +207,23 @@ function talkDay({ month, day }: { month: number; day: number }): TalkDay | null
 
 function pickOne<T>(list: readonly T[]): T | undefined {
   return list.length ? list[Math.floor(Math.random() * list.length)] : undefined;
+}
+
+/** talk: 내가 말을 걸 때(F·누르기), chatter: NPC가 먼저 말할 때 */
+type TalkMode = 'talk' | 'chatter';
+
+const asks = (text: string) => /[?？]/.test(text);
+
+/**
+ * 말풍선에 띄울 글자. 못 띄우면 null(2026-12-10 1단계, 기획 02_v2 채널 규칙·06_v2 시험 기준):
+ * [대화창 전용]은 대화창이 생길 때까지(3단계), 보류 줄은 바꿀 말이 올 때까지 어디에도 띄우지 않는다. 먼저 말할 때는 물음표 줄도 빼고, [혼잣말 허용]만 쓴다.
+ * 빈 자리는 따로 채우지 않는다: 그때 줄(때·계절·날)이 비면 남은 그때 줄에서, 모두 비면 늘 하는 말에서 고른다(pickLine, 제가 정한 것).
+ */
+function bubbleText(line: NpcLine, mode: TalkMode): string | null {
+  const { text, dialog, aside, hold } = typeof line === 'string' ? { text: line, dialog: false, aside: false, hold: false } : line;
+  if (dialog || hold) return null;
+  if (mode === 'chatter' && !aside && asks(text)) return null;
+  return text;
 }
 
 /**
@@ -369,7 +372,8 @@ export class NpcCrew {
     this.turn(npc, me);
     const first = !this.greeted.has(npc.spec.id);
     this.greeted.add(npc.spec.id);
-    this.tags.say(npc.tag, this.pickLine(npc.spec.id, first), NPC_BUBBLE_MS);
+    const text = this.pickLine(npc.spec.id, first, 'talk');
+    this.tags.say(npc.tag, text, npcBubbleMs(text));
   }
 
   /** 화면(+32px) 안에 있는 NPC(먼저 말 걸기, chatter.ts) */
@@ -379,39 +383,40 @@ export class NpcCrew {
 
   /**
    * 먼저 말 걸기(2026-11-29 ④): 말을 걸 때와 같은 규칙으로 한 줄을 골라 머리 위 말풍선에 띄운다. 돌아보지 않고, 첫 인사는 쓰지 않으며
-   * (내가 말을 걸 때 첫 인사가 그대로 나옴), 그 기기의 이야기 수(처음 온 사람·단골)는 세지 않는다.
+   * (내가 말을 걸 때 첫 인사가 그대로 나옴), 물음표 줄은 [혼잣말 허용]만 쓴다(2026-12-10). 말풍선 시간(ms)을 돌려준다(chatter.ts 조용한 시간).
    */
-  chatter(npc: Npc) {
-    this.tags.say(npc.tag, this.pickLine(npc.spec.id, false, false), NPC_BUBBLE_MS);
+  chatter(npc: Npc): number {
+    const text = this.pickLine(npc.spec.id, false, 'chatter');
+    const ms = npcBubbleMs(text);
+    this.tags.say(npc.tag, text, ms);
+    return ms;
   }
 
   /**
-   * 대사 고르기(npc-lines-1128.md 2절): 맵에 들어와 처음이면 첫 인사. 크리스마스·새해 첫날이면 그날 첫 번 뒤 이야기에 날 줄을 한 번.
-   * 그 밖에는 3번에 1번 그때 줄(때·계절·날·처음 온 사람·단골), 나머지는 늘 하는 말. 바로 앞 3줄은 다시 고르지 않는다.
-   * count가 false면(먼저 말 걸기) 이야기 수를 세지 않고 지금까지 센 수로 고른다.
+   * 대사 고르기(npc-lines-1128.md 2절, 2026-12-10 1단계): 맵에 들어와 처음이면 첫 인사(대화창 전용이면 SAFE_GREET).
+   * 크리스마스·새해 첫날이면 그날 첫 번 뒤 이야기에 날 줄을 한 번. 그 밖에는 3번에 1번 그때 줄(때·계절·날), 나머지는 늘 하는 말.
+   * 바로 앞 3줄은 다시 고르지 않는다. 처음 온 사람·단골 줄은 친밀도가 생길 때(3단계)까지 쓰지 않는다. 띄울 수 없는 줄은 bubbleText가 거른다.
    */
-  private pickLine(npcId: string, first: boolean, count = true): string {
-    const id = talkId(npcId);
+  private pickLine(npcId: string, first: boolean, mode: TalkMode): string {
     const lines = npcLinesOf(npcId);
-    const talks = count ? talkCount(id) : peekTalkCount(id);
-    if (!lines) return DEFAULT_GREET;
-    if (first) return lines.greet;
+    if (!lines) return SAFE_GREET;
+    if (first) return bubbleText(lines.greet, mode) ?? SAFE_GREET;
+    const id = talkId(npcId);
     const now = kstNow();
     const day = talkDay(now);
+    const dayLine = day ? bubbleText(lines.day[day], mode) : null;
     const recent = this.recent.get(id) ?? [];
+    const fresh = (text: string | null): text is string => text !== null && !recent.includes(text);
     let line: string | undefined;
-    if (day && dayUsed(id) !== now.date) {
-      line = lines.day[day];
+    if (dayLine && dayUsed(id) !== now.date) {
+      line = dayLine;
       markDay(id, now.date);
     }
     if (!line && Math.random() < 1 / 3) {
-      const moment = [lines.phase[talkPhase(now.hour)], lines.season[talkSeason(now.month)]];
-      if (day) moment.push(lines.day[day]);
-      if (talks !== null && talks <= NEWCOMER_TALKS) moment.push(lines.newcomer);
-      if (talks !== null && talks > REGULAR_TALKS) moment.push(lines.regular);
-      line = pickOne(moment.filter((text) => !recent.includes(text)));
+      line = pickOne([bubbleText(lines.phase[talkPhase(now.hour)], mode), bubbleText(lines.season[talkSeason(now.month)], mode), dayLine].filter(fresh));
     }
-    line ??= pickOne(lines.always.filter((text) => !recent.includes(text))) ?? pickOne(lines.always) ?? lines.greet;
+    const always = lines.always.map((each) => bubbleText(each, mode)).filter((text): text is string => text !== null);
+    line ??= pickOne(always.filter(fresh)) ?? pickOne(always) ?? SAFE_GREET;
     this.recent.set(id, [...recent, line].slice(-RECENT_LINES));
     return line;
   }

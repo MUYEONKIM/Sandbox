@@ -247,7 +247,7 @@ export class NameTags {
     tag.root.style.top = `${y}px`;
   }
 
-  /** 머리 위 말풍선. ms가 지나면 숨는다(NPC 인사는 2.2초). */
+  /** 머리 위 말풍선. ms가 지나면 숨는다(NPC 말은 npcs.ts npcBubbleMs). */
   say(id: string, text: string, ms = BUBBLE_MS) {
     const tag = this.tags.get(id);
     if (!tag) return;

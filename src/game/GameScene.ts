@@ -4973,7 +4973,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private chatterSpeakers(): ChatterSpeaker[] {
     const list: ChatterSpeaker[] = [];
     for (const npc of this.npcs.visible(this.cameras.main.worldView)) {
-      list.push({ key: `npc:${npc.spec.id}`, say: () => (this.npcs.chatter(npc), true) });
+      list.push({ key: `npc:${npc.spec.id}`, say: () => this.npcs.chatter(npc) });
     }
     const mine = this.me?.pet;
     const care = this.petCare;
