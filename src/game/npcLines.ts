@@ -439,3 +439,97 @@ export const NPC_NIGHT_ASIDES: Readonly<Record<string, readonly string[]>> = {
   'host-snail': ['달팽이들의 식사가 신경 쓰이네요.', '경주로를 다시 살펴봐야겠어요.', '밤이 되니 저도 조금 졸리네요.'],
   'barista': ['밤에는 만두가 먹고 싶어요.', '구운 빵에 버터를 곁들이면 좋죠.', '달콤한 디저트가 먹고 싶어요.'],
 };
+
+/**
+ * 직업 NPC 친밀도 슬롯(2026-12-11 3단계, 기획 07_DIALOGUE_EXPANSION_v2.md 첫 표 안면·친숙·친구·가까운 친구 그대로, 모두 [대화창 전용]).
+ * 대화창에서만 쓴다(npcs.ts NpcCrew.dialogLine). 처음 온 사람(newcomer)·단골(regular)은 위 NPC_LINES 슬롯이다.
+ * 같은 표의 혼잣말 칸은 쓰지 않는다(먼저 거는 말풍선 줄은 NPC_LINES·NPC_NIGHT_ASIDES).
+ */
+export interface NpcBondLines {
+  /** 안면 20~39 */
+  acquaint: string;
+  /** 친숙 40~59 */
+  familiar: string;
+  /** 친구 60~79 */
+  friend: string;
+  /** 가까운 친구 80~100 */
+  close: string;
+}
+
+export const NPC_BOND_LINES: Readonly<Record<string, NpcBondLines>> = {
+  'shopkeeper': {
+    acquaint: '선반을 정리하면 마음이 놓여요.',
+    familiar: '이제 어디에 뭐가 있는지 제법 아시겠군요.',
+    friend: '오늘은 제가 열쇠를 잃어버리지 않았어요. 드문 일이지요.',
+    close: '손님이 없는 시간에는 물건 이름을 다시 적어 둡니다.',
+  },
+  'smith': {
+    acquaint: '무기 손질이 필요하면 말씀하십시오.',
+    familiar: '또 뵙는군요. 무리는 하지 마십시오.',
+    friend: '준호는 서두르는 버릇만 고치면 꽤 잘할 겁니다.',
+    close: '좋은 쇠를 보면 아직도 망치를 들고 싶어집니다.',
+  },
+  'apprentice': {
+    acquaint: '오늘은 칼날이 제법 반짝여요.',
+    familiar: '오늘도 뵙네요! 어제보다 조금 나아졌으면 좋겠어요.',
+    friend: '스승님은 칭찬을 짧게 하세요. 그래도 들으면 기분이 좋아요.',
+    close: '제 손으로 만든 칼을 진열할 날을 기다리고 있어요.',
+  },
+  'labor': {
+    acquaint: '오늘도 서류가 제법 많군요.',
+    familiar: '익숙한 얼굴이군요. 오늘도 일자리를 찾으십니까?',
+    friend: '서류 한 묶음을 끝내면 다음 묶음이 기다리고 있습니다.',
+    close: '일을 마칠 때는 책상 위가 정돈되어 있으면 좋겠군요.',
+  },
+  'coop': {
+    acquaint: '씨앗마다 생김새가 다르지요.',
+    familiar: '또 오셨군요. 밭일은 어떻습니까?',
+    friend: '작물을 보면 성질이 사람마다 다른 것처럼 다 다르답니다.',
+    close: '씨앗 봉투를 정리하는 일도 제법 재미있지요.',
+  },
+  'doctor': {
+    acquaint: '천천히 결정하셔도 됩니다.',
+    familiar: '또 뵙는군요. 편하게 말씀하십시오.',
+    friend: '사람의 습관은 작은 것부터 눈에 들어옵니다.',
+    close: '거울 앞에서 고민하는 시간도 나름 필요한 법이지요.',
+  },
+  'clerk': {
+    acquaint: '숫자는 좀처럼 가만있지 않군요.',
+    familiar: '또 오셨군요. 오늘도 숫자가 바쁘네요.',
+    friend: '커피를 마시면 숫자가 조금 덜 복잡해 보입니다.',
+    close: '계산을 하지 않고 산책하는 것도 연습하고 싶군요.',
+  },
+  'dealer-ladder': {
+    acquaint: '곧은 선을 긋는 것도 재주지요.',
+    familiar: '자주 뵙는군요. 안부나 나눠도 좋지요.',
+    friend: '현우는 그릇을 닦는 데에도 규칙이 있는 모양입니다.',
+    close: '저는 똑바른 선을 그리는 일이 의외로 어렵습니다.',
+  },
+  'dealer-oddeven': {
+    acquaint: '그릇은 반짝일 때까지 닦습니다.',
+    familiar: '오랜만입니다. 잘 지내셨습니까?',
+    friend: '재민 씨는 선을 긋고도 다시 확인하지 않더군요.',
+    close: '그릇은 깨끗하게 닦고 나서야 마음이 놓입니다.',
+  },
+  'host-snail': {
+    acquaint: '달팽이마다 걷는 버릇이 달라요.',
+    familiar: '또 오셨군요. 달팽이들을 구별할 수 있으세요?',
+    friend: '달팽이 이름을 짓는 건 쉽지만 기억하는 게 문제예요.',
+    close: '저 녀석은 느긋한 편인 것 같아요. 사실 모두 그렇지만요.',
+  },
+  'barista': {
+    acquaint: '어서 오세요! 어떤 음식 좋아하세요?',
+    familiar: '요즘 맛있게 먹은 거 있어요?',
+    friend: '갓 구운 빵에 버터라니, 정말 맛있어요!',
+    close: '저녁 메뉴를 정해 놓고도 디저트 생각을 하면 또 고민돼요.',
+  },
+};
+
+/** 친밀도 단계(01_SYSTEM_v2): 0 낯선 0~19, 1 안면 20~39, 2 친숙 40~59, 3 친구 60~79, 4 가까운 친구 80~100 */
+export function bondStage(points: number): 0 | 1 | 2 | 3 | 4 {
+  if (points >= 80) return 4;
+  if (points >= 60) return 3;
+  if (points >= 40) return 2;
+  if (points >= 20) return 1;
+  return 0;
+}

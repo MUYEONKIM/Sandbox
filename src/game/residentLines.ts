@@ -1,3 +1,4 @@
+import { bondStage } from './npcLines';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -424,6 +425,8 @@ const TAG_TESTS: Readonly<Record<string, (c: LineContext) => boolean>> = {
   눈: (c) => outdoors(c) && c.snowing,
   '실제 앉음': (c) => c.sitting,
   '잠깐 멈춤': (c) => !c.walking,
+  // 3단계 첫 만남 슬롯(한지우 '잠깐 쉬고 있었어요.'): 걷지 않을 때(서 있거나 앉음, 제가 정한 것)
+  휴식: (c) => !c.walking,
   상점: (c) => c.map === 'mart',
   농협: (c) => c.map === 'farmcoop',
   낚시터: (c) => c.map === 'fishing',
@@ -456,13 +459,16 @@ const GREETINGS = new Set([GREETING, ...Object.values(RESIDENT_GREETINGS)]);
 export const isGreeting = (text: string) => GREETINGS.has(text);
 const passerParsed = PASSER_LINES.map(parse);
 
-/** talk: 내가 말을 걸 때, chatter: 먼저 말할 때 */
-export type LineMode = 'talk' | 'chatter';
+/** talk: 내가 말을 걸 때(말풍선), chatter: 먼저 말할 때, dialog: 대화창(3단계, [대화창 전용]·물음표 줄도 씀) */
+export type LineMode = 'talk' | 'chatter' | 'dialog';
 
 function usable(line: Line, mode: LineMode, c: LineContext) {
   let aside = false;
   for (const tag of line.tags) {
-    if (tag === DIALOG) return false;
+    if (tag === DIALOG) {
+      if (mode !== 'dialog') return false;
+      continue;
+    }
     if (tag === ASIDE) {
       aside = true;
       continue;
@@ -518,4 +524,127 @@ export function residentLine(id: string, mode: LineMode, c: LineContext, recent:
 /** 행인 한 줄(없으면 null) */
 export function passerLine(c: LineContext, recent: readonly string[], mode: LineMode = 'chatter') {
   return choose(passerParsed, mode, c, recent);
+}
+
+/**
+ * 주민 친밀도 슬롯(2026-12-11 3단계, 기획 03_RESIDENT_PROFILES_DIALOGUE_v2.md 첫 만남·친숙·친구 1~2 그대로, 모두 [대화창 전용]).
+ * 결과를 확인할 수 없는 줄([해당 만남 결과]·[해당 대화 결과]·[S12 완료])은 TAG_TESTS에 없어 쓰지 않는다(03_v2 '장소·조건 및 대체').
+ */
+const RESIDENT_BONDS: Readonly<Record<string, { first: string; familiar: string; friends: readonly string[] }>> = {
+  resident_01: {
+    first: '처음 보는 얼굴이군. 여기 사는가? [대화창 전용]',
+    familiar: '또 만났군. 잠깐 앉았다 가게. [앉음][빈 자리] [대화창 전용]',
+    friends: ['정우 그 친구는 물고기보다 자리를 더 많이 바꾸더군. [해당 만남 결과] [대화창 전용]', '태식이와는 말이 없어도 시간이 잘 간다네. [대화창 전용]'],
+  },
+  resident_02: {
+    first: '처음 보는 분이네. 편하게 지내요. [대화창 전용]',
+    familiar: '또 만났네. 요즘은 잘 지내? [대화창 전용]',
+    friends: ['소희한테 들은 이야기가 하나 있는데, 확인부터 해 봐야겠어. [해당 대화 결과] [대화창 전용]', '바쁠 땐 장보는 것도 나눠서 하면 돼. [대화창 전용]'],
+  },
+  resident_03: {
+    first: '안녕하세요. 꽃을 좋아하세요? [대화창 전용]',
+    familiar: '또 뵙네요. 요즘은 어떤 꽃이 눈에 들어오세요? [대화창 전용]',
+    friends: ['은채 씨가 꽃을 그리는 걸 보면 저도 자세히 보게 돼요. [대화창 전용]', '흙 묻는 건 괜찮은데 신발에 돌이 들어가는 건 싫어요. [대화창 전용]'],
+  },
+  resident_04: {
+    first: '안녕하세요. 낚시 좋아하십니까? [대화창 전용]',
+    familiar: '또 뵙네요. 오늘은 어디에 가실 겁니까? [대화창 전용]',
+    friends: ['영수 어르신은 제 낚시 실력을 아주 잘 아세요. [대화창 전용]', '동식 씨는 달팽이도 빠르다고 주장하더군요. [대화창 전용]'],
+  },
+  resident_05: {
+    first: '안녕하세요! 마을 구경 중이세요? [대화창 전용]',
+    familiar: '또 만났네요! 잠깐 이야기하고 갈래요? [대화창 전용]',
+    friends: ['수빈이와 만나기로 한 날은 책 이야기부터 듣게 돼요. [대화창 전용]', '저는 궁금한 게 생기면 일단 물어봐요. [대화창 전용]'],
+  },
+  resident_06: {
+    first: '안녕하세요. 여기 앉으셔도 돼요. [앉음][빈 자리] [대화창 전용]',
+    familiar: '또 뵙네요. 오늘은 여유가 있으신가요? [대화창 전용]',
+    friends: ['은채 씨가 그림을 그리는 동안 저는 책을 읽곤 해요. [대화창 전용]', '다희와 있으면 굳이 말을 많이 하지 않아도 돼요. [대화창 전용]'],
+  },
+  resident_07: {
+    first: '처음 뵙겠습니다. 이곳엔 볼 게 많군요. [대화창 전용]',
+    familiar: '또 뵙네요. 최근에 재미있는 물건을 보셨나요? [대화창 전용]',
+    friends: ['준호 씨가 만든 물건이라면 과정부터 듣고 싶습니다. [대화창 전용]', '태식 씨에게 너무 많이 물으면 조금 눈치가 보입니다. [대화창 전용]'],
+  },
+  resident_08: {
+    first: '안녕하세요. 산책 중이세요? [대화창 전용]',
+    familiar: '또 만났네요. 오늘은 어디까지 걸으셨어요? [대화창 전용]',
+    friends: ['병철 씨는 늦은 시간에 자주 보이는 분이에요. [대화창 전용]', '수빈이와는 조용한 자리를 찾는 취향이 비슷해요. [대화창 전용]'],
+  },
+  resident_09: {
+    first: '안녕하세요. 혹시 그림 좋아하세요? [대화창 전용]',
+    familiar: '또 뵙네요. 오늘은 어떤 풍경이 좋았어요? [대화창 전용]',
+    friends: ['수빈 씨와 있으면 그림에 집중하기 편해요. [대화창 전용]', '유나 씨는 제가 놓친 작은 꽃도 잘 찾아요. [대화창 전용]'],
+  },
+  resident_10: {
+    first: '안녕하십니까. 산책 나오셨나요? [대화창 전용]',
+    familiar: '또 뵙는군요. 오늘도 한 바퀴 어떠십니까? [대화창 전용]',
+    friends: ['현우 씨와는 사소한 기록도 비교하게 됩니다. [대화창 전용]', '지우 씨에게 아침 산책을 권했더니 오후에 보자더군요. [S12 완료] [대화창 전용]'],
+  },
+  resident_11: {
+    first: '안녕하세요. 이곳에는 자주 오세요? [대화창 전용]',
+    familiar: '또 뵙네요. 오늘은 어떤 하루였어요? [대화창 전용]',
+    friends: ['미숙 아주머니는 상점 물건 사정을 잘 아세요. [대화창 전용]', '확실하지 않은 이야기는 그냥 넘기는 편이 낫겠어요. [대화창 전용]'],
+  },
+  resident_12: {
+    first: '안녕하십니까. [대화창 전용]',
+    familiar: '또 뵙는군요. 잘 지내셨습니까? [대화창 전용]',
+    friends: ['다희 씨도 밤에 자주 걷더군요. [대화창 전용]', '태식 씨와는 말을 많이 하지 않아도 됩니다. [대화창 전용]'],
+  },
+  resident_13: {
+    first: '안녕하세요. 잠깐 쉬고 있었어요. [휴식] [대화창 전용]',
+    familiar: '또 만났네요. 오늘은 어디 가세요? [대화창 전용]',
+    friends: ['재혁 씨의 아침은 제 하루와 좀 다르더라고요. [대화창 전용]', '영수 어르신은 쉬기 좋은 자리를 잘 아세요. [대화창 전용]'],
+  },
+};
+
+/** 친밀도 80 이상 친구 슬롯 뒤 마무리 한 줄(07_v2 '신규 주민 추가 조합'). [이동 예정]은 TAG_TESTS에 없어 쓰지 않는다. */
+const CLOSINGS = ['또 봐요.', '천천히 다녀오세요.', '저는 이만 가 볼게요. [이동 예정]'].map(parse);
+/** 마무리 줄을 붙이는 몫(07_v2 '선택 가능', 제가 정한 것) */
+const CLOSING_PCT = 50;
+
+const bondParsed = new Map(
+  Object.entries(RESIDENT_BONDS).map(([id, b]) => [id, { first: parse(b.first), familiar: parse(b.familiar), friends: b.friends.map(parse) }]),
+);
+/** 줄에 때·곳·행동 조건이 붙었는지(채널 표시 둘은 빼고) */
+const conditioned = (line: Line) => line.tags.some((tag) => tag !== DIALOG && tag !== ASIDE);
+
+/**
+ * 주민 대화창 본문(한 줄, 친밀도 80 이상 친구 줄이면 마무리 한 줄이 더 붙기도 함). 기획 01_SYSTEM_v2 '명시적 대화' 차례와 슬롯 단계표(F-21).
+ * - 계정 첫 만남(first): 첫 만남 줄. 조건이 맞지 않으면 '안녕하세요.'(03_v2, 첫 만남 기록은 서버에 남음).
+ * - 그다음 차례: 지금 단계 슬롯(친구 60~ 친구 1~2, 친숙 40~ 친숙) > 아래 단계 슬롯(친구 60~의 친숙) > 조건이 붙은 일반 줄(때·곳·행동) > 일반 줄 > 혼잣말 줄.
+ *   앞 차례에 쓸 줄이 없으면 다음 차례. 진행 중 사건(4단계)·특별한 날 슬롯은 주민에게 아직 없다. 안면 20~39는 일반만(03_v2 안면 슬롯 없음).
+ * - recent(그 주민 대화창 바로 앞 5줄과 말풍선 바로 앞 줄들)는 빼고 고른다. points가 null(모름)이면 단계 슬롯 없이 고른다.
+ */
+export function residentDialogLine(id: string, points: number | null, first: boolean, c: LineContext, recent: readonly string[]): string[] {
+  const bond = bondParsed.get(id);
+  if (first) return [bond && usable(bond.first, 'dialog', c) ? bond.first.text : GREETING];
+  const stage = points === null ? 0 : bondStage(points);
+  const tiers: (readonly Line[])[] = [];
+  if (bond && stage >= 3) tiers.push(bond.friends, [bond.familiar]);
+  else if (bond && stage === 2) tiers.push([bond.familiar]);
+  const general = residentParsed.get(id) ?? [];
+  tiers.push(general.filter(conditioned), general.filter((line) => !conditioned(line)), asideParsed.get(id) ?? []);
+  const ok = (line: Line) => usable(line, 'dialog', c);
+  let pick: Line | undefined;
+  for (const tier of tiers) {
+    const pool = tier.filter((line) => ok(line) && !recent.includes(line.text) && !heardWord(line.text));
+    if (pool.length) {
+      pick = pool[Math.floor(Math.random() * pool.length)];
+      break;
+    }
+  }
+  if (!pick) {
+    const last = recent[recent.length - 1];
+    const pool = [...general, ...(asideParsed.get(id) ?? [])].filter((line) => ok(line) && line.text !== last);
+    pick = pool[Math.floor(Math.random() * pool.length)];
+  }
+  if (!pick) return [GREETING];
+  noteHeard(pick.text);
+  const out = [pick.text];
+  if (stage === 4 && bond?.friends.includes(pick) && Math.random() * 100 < CLOSING_PCT) {
+    const closings = CLOSINGS.filter(ok);
+    if (closings.length) out.push(closings[Math.floor(Math.random() * closings.length)].text);
+  }
+  return out;
 }

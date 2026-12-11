@@ -5,6 +5,7 @@ import { element } from './dom';
 import { byInput } from './touch';
 import { sound } from '../sound/engine';
 import { helpButton } from './help';
+import { addTalkButton } from './npcTalk';
 
 /** 작업장 버튼에 붙이는 그림 */
 export const PLACE_ICONS: Record<WorkId, string> = {
@@ -65,6 +66,11 @@ export class OfficeWindow {
 
   get isOpen() {
     return !this.root.hidden;
+  }
+
+  /** [이야기] 단추(2026-12-11 NPC 3단계, npcTalk.ts). 숨기고 보이는 것은 부르는 쪽이 정한다. */
+  addTalk(onTalk: () => void) {
+    return addTalkButton(this.root, onTalk);
   }
 
   open() {

@@ -10,7 +10,7 @@ import { hiddenAt, hiddenCost } from './occlusion';
 import { findPath } from './path';
 import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, visitorLanes, warmPasser, type PasserLeg } from './passers';
 import type { CrowdSpeaker, CrowdSay } from './chatter';
-import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentLine, type LineContext } from './residentLines';
+import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentDialogLine, residentLine, type LineContext } from './residentLines';
 import { RESIDENTS, residentLook, type ResidentSpec } from './residents';
 import { HOME_GATES, isRoomMap, PLACE_DOORS, ROOM_DOORS, residentLeg, residentRoomLeg, STROLL_WALK_MS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
 import type { SceneActor, SceneRun } from './scenes';
@@ -34,6 +34,8 @@ import { XMAS } from './xmasFlag';
  * - 행인·방문자(passers.ts): 시작마을은 행인 줄(시마다 목표, 가장 많은 때 줄 수), 다른 맵은 그 맵 익명 방문자 줄을 같은 코드로 그린다.
  *   이름표가 없고(말할 때만 말풍선 자리를 만든다), 겉모습은 나올 때마다 일정이 정한다. 걸음 빠르기는 사람마다 일정이 준다(leg.stepMs).
  * - 다인 대화(scenes.ts): 지금 일에 붙은 장면(주민 leg.scene, 무리 앞사람 leg.scenes)을 sceneRuns()로 내주고, SceneStage가 턴마다 sceneActor()로 띄운다.
+ * - 대화창(2026-12-11 3단계, F-31): 주민과 대화창이 열린 동안 이 화면에서만 그 주민이 그 자리에 멈춰 나를 본다(hold). 혼잣말·장면 말풍선도 그동안 띄우지 않는다.
+ *   닫으면(release) 조금 빠른 걸음(REJOIN_STEP_MS)으로 지금 일의 자리까지 걸어가고, 그 일이 끝나면 다시 일정대로 걷는다.
  */
 
 const STEP_MS = 400;
@@ -45,6 +47,10 @@ const WARM_AHEAD_MS = 90_000;
 const VIEW_MARGIN = 64;
 const IDLE_FRAME_MS = 500;
 const LOOK_BACK_MS = 3000;
+/** 대화창을 닫은 뒤 일정 자리로 돌아가는 한 칸 시간(ms, 주민 보통 300~400보다 조금 빠르게, 제가 정한 것) */
+const REJOIN_STEP_MS = 240;
+/** 대화창에서 다시 고르지 않는 바로 앞 줄 수(기획 01_SYSTEM_v2 '최근 5줄 제외') */
+const DIALOG_RECENT = 5;
 /** 걸음은 일 끝보다 이만큼 먼저 닿게 걷는다(행인 일정은 칸 거리로 잡아서 실제 길이 길면 빨리 걷는다) */
 const ARRIVE_SPARE_MS = 1000;
 /** 바로 앞에 한 줄들(같은 줄을 이어서 쓰지 않게) */
@@ -152,6 +158,10 @@ class Walker {
   partPts: Tile[] = [];
   partPath: Tile[] = [];
   partSeg = 0;
+  /** 대화창이 열린 동안 멈춘 칸(이 화면에서만). null이면 일정대로 */
+  heldAt: Tile | null = null;
+  /** 대화창을 닫은 뒤 돌아가는 걸음: 그 일(leg.start), 길(첫 칸 = 멈췄던 칸), 시작(장면 시각) */
+  rejoin: { legStart: number; path: Tile[]; at: number } | null = null;
 
   /** 주민이면 spec, 행인·방문자면 그 맵(area)의 줄 번호 */
   constructor(
@@ -191,6 +201,8 @@ export class ResidentCrew {
   private readonly met = new Set<string>();
   /** 행인들이 바로 앞에 한 줄들(행인끼리 같은 줄을 잇따라 하지 않게, 제가 정한 6줄) */
   private passerRecent: string[] = [];
+  /** 대화창에서 주민마다 바로 앞에 한 줄들(DIALOG_RECENT줄, 화면을 켜 둔 동안) */
+  private readonly dialogRecent = new Map<string, string[]>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -243,6 +255,8 @@ export class ResidentCrew {
       w.talkUntil = 0;
       w.lookAt = null;
       w.turnAt = 0;
+      w.heldAt = null;
+      w.rejoin = null;
     }
     this.extras = [];
     this.list = [];
@@ -276,14 +290,23 @@ export class ResidentCrew {
     const pathOk = () => pathCount === 0 || performance.now() - pathStart < PATH_BUDGET_MS;
     this.doors.clear();
     for (const w of this.list) {
+      if (w.heldAt) {
+        this.drawHeld(w, time);
+        continue;
+      }
       if (!w.leg || now >= w.leg.end || now < w.leg.start) {
         w.leg = this.legOf(w, now);
         w.path = null;
         w.pathKey = '';
       }
       const leg = w.leg;
+      if (w.rejoin && (!leg || w.rejoin.legStart !== leg.start)) w.rejoin = null;
       if (!leg) {
         this.hide(w);
+        continue;
+      }
+      if (w.rejoin) {
+        this.drawRejoin(w, leg, time, view);
         continue;
       }
       const to = leg.to;
@@ -559,6 +582,108 @@ export class ResidentCrew {
     return w.tile;
   }
 
+  /** 대화창을 연다(3단계): 이 화면에서 그 자리에 멈추고 나를 본다. 앉아 있으면 앉은 채로 둔다. */
+  hold(w: Walker, me: Tile, time: number) {
+    w.heldAt = { ...w.tile };
+    w.rejoin = null;
+    w.lookAt = { x: me.x, y: me.y };
+    w.lookUntil = Infinity;
+    this.drawHeld(w, time);
+  }
+
+  /** 대화창을 닫았다: 멈췄던 칸에서 지금 일의 자리(걸음이면 그 끝)까지 조금 빨리 걸어간다. */
+  release(w: Walker, time: number) {
+    const from = w.heldAt;
+    w.heldAt = null;
+    w.lookAt = null;
+    w.lookUntil = 0;
+    if (!from || !this.active || !this.list.includes(w)) return;
+    // 멈춘 동안 일이 바뀌었으면 지금 일로(그 일의 걸음 대신 멈췄던 칸에서 걷는다)
+    const now = this.clock();
+    if (!w.leg || now >= w.leg.end || now < w.leg.start) {
+      w.leg = this.legOf(w, now);
+      w.path = null;
+      w.pathKey = '';
+    }
+    const leg = w.leg;
+    if (!leg) return;
+    const world = this.world();
+    const goal = this.cellOf(leg.to, world);
+    // 앉아 있던 칸(그루터기·통나무)은 걸을 수 없어 옆 칸에서 걷기 시작한다.
+    const start = this.reachable(from.x, from.y, world) ? from : this.nearestReachable(from, world);
+    const path = [start, ...findPath(world, start, goal, undefined, this.mapId === 'plains' ? hiddenCost : undefined)];
+    const last = path[path.length - 1];
+    if (leg.to.kind === 'door' && (last.x !== goal.x || last.y !== goal.y)) path.push(goal);
+    w.rejoin = { legStart: leg.start, path, at: time };
+    w.depthKey = '';
+  }
+
+  /**
+   * 대화창 본문(3단계, residentLines.ts residentDialogLine). points는 이번 이야기 뒤 친밀도(모르면 null), first는 계정 첫 만남.
+   * 그 주민 대화창 바로 앞 5줄과 말풍선 바로 앞 줄들은 다시 고르지 않는다.
+   */
+  dialog(w: Walker, points: number | null, first: boolean): string[] {
+    if (!w.spec) return [GREETING];
+    const id = w.spec.id;
+    const said = this.dialogRecent.get(id) ?? [];
+    const lines = residentDialogLine(id, points, first, this.context(w), [...said, ...w.recent]);
+    this.dialogRecent.set(id, [...said, lines[0]].slice(-DIALOG_RECENT));
+    if (!isGreeting(lines[0])) w.recent = [...w.recent, lines[0]].slice(-RECENT_LINES);
+    return lines;
+  }
+
+  /** 멈춘 동안: 자리는 그대로, 나를 보고 숨쉬기(앉아 있으면 그대로) */
+  private drawHeld(w: Walker, time: number) {
+    if (!w.image || !w.shown || !w.heldAt) return;
+    this.setAlpha(w, 1);
+    if (w.posture === 'sit') return;
+    this.stand(w);
+    if (w.lookAt) {
+      const dx = Math.sign(w.lookAt.x - w.heldAt.x);
+      const dy = Math.sign(w.lookAt.y - w.heldAt.y);
+      if (dx || dy) w.dir = { dx, dy };
+    }
+    this.face(w);
+    this.setFrame(w, IDLE[w.back ? 'b' : 'f'][Math.floor(time / IDLE_FRAME_MS) % 2]);
+  }
+
+  /** 대화창 뒤 돌아가는 걸음. 다 걸으면 그 일이 끝날 때까지 그 자리(문이면 숨김) */
+  private drawRejoin(w: Walker, leg: ResidentLeg, time: number, view: Phaser.Geom.Rectangle) {
+    const { path, at } = w.rejoin!;
+    const steps = path.length - 1;
+    const elapsed = Math.max(0, time - at);
+    const i = Math.floor(elapsed / REJOIN_STEP_MS);
+    const toIn = leg.to.kind === 'spot' || leg.to.kind === 'seat';
+    if (i >= steps) {
+      if (toIn) this.drawStay(w, leg.to, time, view);
+      else this.hide(w);
+      return;
+    }
+    const t = (elapsed - i * REJOIN_STEP_MS) / REJOIN_STEP_MS;
+    const p = path[i];
+    const q = path[i + 1];
+    w.tile = t < 0.5 ? p : q;
+    w.dir = { dx: Math.sign(q.x - p.x), dy: Math.sign(q.y - p.y) };
+    const at2 = gridToWorld(p.x + (q.x - p.x) * t + 0.5, p.y + (q.y - p.y) * t + 0.5);
+    if (!this.inView(at2.x, at2.y, view)) {
+      this.cull(w);
+      return;
+    }
+    if (!this.ensureImage(w)) return;
+    this.showImage(w);
+    this.stand(w);
+    this.face(w);
+    const side = w.back ? 'b' : 'f';
+    this.setFrame(w, WALK[side][(i % 2) * 2 + (t >= 0.5 ? 1 : 0)]);
+    this.setAlpha(w, !toIn && i === steps - 1 ? 1 - t : 1);
+    this.move(w, Math.round(at2.x), Math.round(at2.y));
+    const depthKey = `re${i}:${p.x},${p.y}`;
+    if (w.depthKey !== depthKey) {
+      w.depthKey = depthKey;
+      keepDepth(w.image!, stepDepth(p.x, p.y, q.x, q.y) + 1);
+    }
+  }
+
   /**
    * 말을 건다: 서 있으면 나를 돌아보고 머리 위에 한 줄. 주민은 이번 맵 방문에 처음이면 '안녕하세요.', 다음부터 그 주민 대사, 행인은 늘 '안녕하세요.'.
    * 말풍선 시간(ms)을 돌려준다(CrowdChatter가 셈).
@@ -578,7 +703,7 @@ export class ResidentCrew {
 
   /** 화면에 보이는 주민·행인(먼저 말 걸기 차례) */
   speakers(): Walker[] {
-    return this.active ? this.list.filter((w) => w.shown && w.image !== null && w.alpha >= 0.5) : [];
+    return this.active ? this.list.filter((w) => w.shown && w.image !== null && w.alpha >= 0.5 && !w.heldAt) : [];
   }
 
   /**
@@ -610,7 +735,7 @@ export class ResidentCrew {
   /** 곁(meetTiles칸 안)에 서 있고 이 맵 방문에서 아직 인사를 주고받지 않은 주민 */
   private meetMate(w: Walker): Walker | null {
     for (const o of this.list) {
-      if (o === w || !o.spec || !o.shown || o.alpha < 0.5 || o.frame.includes('walk')) continue;
+      if (o === w || !o.spec || !o.shown || o.alpha < 0.5 || o.frame.includes('walk') || o.heldAt) continue;
       if (Math.max(Math.abs(o.tile.x - w.tile.x), Math.abs(o.tile.y - w.tile.y)) > NPC_TUNING.meetTiles) continue;
       if (this.met.has([w.spec!.id, o.spec.id].sort().join('|'))) continue;
       return o;
@@ -724,7 +849,7 @@ export class ResidentCrew {
   /** 장면에서 말할 사람: 그 tag의 주민·행인이 화면에 보이면 */
   sceneActor(tag: string): SceneActor | null {
     const w = this.byTag.get(tag);
-    if (!w || !w.shown || !w.image || w.alpha < 0.5) return null;
+    if (!w || !w.shown || !w.image || w.alpha < 0.5 || w.heldAt) return null;
     return {
       key: w.tag,
       x: w.x,

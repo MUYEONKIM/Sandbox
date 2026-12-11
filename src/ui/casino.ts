@@ -23,6 +23,11 @@ export class CasinoWindows {
     return GAME_IDS.some((id) => this.windows[id].isOpen);
   }
 
+  /** 세 게임 창의 [이야기] 단추(npcTalk.ts) */
+  addTalk(onTalk: () => void) {
+    return GAME_IDS.map((id) => this.windows[id].addTalk(onTalk));
+  }
+
   open(game: GameId) {
     this.close();
     this.windows[game].open();

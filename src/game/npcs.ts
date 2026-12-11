@@ -4,7 +4,7 @@ import { depthOf, tileCenter, viewCell, viewDir } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import type { GameId } from './casino';
 import type { MapId } from './maps';
-import { NPC_NIGHT_ASIDES, NPC_SHORT_GREET, npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
+import { bondStage, NPC_BOND_LINES, NPC_NIGHT_ASIDES, NPC_SHORT_GREET, npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
 import { heardWord, noteHeard } from './residentLines';
 import type { Tile } from './world';
 
@@ -227,6 +227,15 @@ function bubbleText(line: NpcLine, mode: TalkMode): string | null {
   return text;
 }
 
+/** 대화창에 띄울 글자: [대화창 전용]·물음표 줄도 쓴다. 보류 줄만 뺀다. */
+function dialogText(line: NpcLine): string | null {
+  if (typeof line === 'string') return line;
+  return line.hold ? null : line.text;
+}
+
+/** 대화창에서 다시 고르지 않는 바로 앞 줄 수(기획 01_SYSTEM_v2 '최근 5줄 제외') */
+const DIALOG_RECENT = 5;
+
 /**
  * 지금 맵의 NPC들. 그림 한 장씩이고 장이 바뀔 때만 setFrame한다. update는 맵에 NPC가 없으면 바로 끝나고,
  * 있으면 NPC마다 시각 비교 한두 번이다(한 맵 최대 3명). 돌아보기는 내 칸이 바뀔 때만 다시 센다(watch).
@@ -239,6 +248,8 @@ export class NpcCrew {
   private readonly greeted = new Set<string>();
   /** NPC(talkId)마다 바로 앞에 한 줄들. 화면을 켜 둔 동안만, 맵을 옮겨도 남는다. */
   private readonly recent = new Map<string, string[]>();
+  /** 대화창에서 NPC(talkId)마다 바로 앞에 한 줄들(DIALOG_RECENT줄) */
+  private readonly dialogRecent = new Map<string, string[]>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -398,6 +409,52 @@ export class NpcCrew {
     const ms = npcBubbleMs(text);
     this.tags.say(npc.tag, text, ms);
     return ms;
+  }
+
+  /**
+   * 대화창 한 줄(2026-12-11 3단계, 기획 01_SYSTEM_v2 '명시적 대화' 차례와 슬롯 단계표, F-21). points는 이번 이야기 뒤 친밀도(모르면 null),
+   * firstToday는 그날(한국 날짜) 이 NPC와 처음 이야기함, now는 서버 시각(ms).
+   * 차례: 특별한 날(그날 처음일 때 한 번) > 지금 단계 슬롯 > 아래 단계 슬롯·단골 > 때·계절 > 늘 하는 말. 앞 차례에 쓸 줄이 없으면 다음 차례.
+   * 진행 중 사건(4단계)과 계정 첫 만남 슬롯은 직업 NPC에 없다. [대화창 전용]·물음표 줄도 쓴다. 바로 앞 DIALOG_RECENT줄과 말풍선 바로 앞 줄들은 빼고 고른다.
+   * 단계별 슬롯: 낯선 처음 온 사람, 안면 안면, 친숙 친숙(+ 단골), 친구 친구(+ 안면·친숙·단골), 가까운 친구 가까운 친구(+ 친구·친숙·안면·단골).
+   */
+  dialogLine(npcId: string, points: number | null, firstToday: boolean, nowMs: number): string {
+    const lines = npcLinesOf(npcId);
+    if (!lines) return SAFE_GREET;
+    const id = talkId(npcId);
+    const now = kstNow(nowMs);
+    const said = this.dialogRecent.get(id) ?? [];
+    const recent = [...said, ...(this.recent.get(id) ?? [])];
+    const fresh = (text: string | null): text is string => text !== null && !recent.includes(text) && !heardWord(text);
+    const tiers: (string | null)[][] = [];
+    const day = talkDay(now);
+    if (day && firstToday) tiers.push([dialogText(lines.day[day])]);
+    if (points !== null) {
+      const stage = bondStage(points);
+      const bond = NPC_BOND_LINES[id];
+      if (stage === 0) tiers.push([dialogText(lines.newcomer)]);
+      else if (bond) {
+        tiers.push([[bond.acquaint, bond.familiar, bond.friend, bond.close][stage - 1]]);
+        const lower: (string | null)[] = [];
+        if (stage >= 2) lower.push(dialogText(lines.regular));
+        if (stage >= 3) lower.push(bond.familiar, bond.acquaint);
+        if (stage >= 4) lower.push(bond.friend);
+        tiers.push(lower);
+      }
+    }
+    tiers.push([dialogText(lines.phase[talkPhase(now.hour)]), dialogText(lines.season[talkSeason(now.month)])]);
+    const always = lines.always.map(dialogText);
+    tiers.push(always);
+    let line: string | undefined;
+    for (const tier of tiers) {
+      line = pickOne(tier.filter(fresh));
+      if (line) break;
+    }
+    line ??= pickOne(always.filter((text): text is string => text !== null && text !== said[said.length - 1])) ?? SAFE_GREET;
+    this.dialogRecent.set(id, [...said, line].slice(-DIALOG_RECENT));
+    this.recent.set(id, [...(this.recent.get(id) ?? []), line].slice(-RECENT_LINES));
+    noteHeard(line);
+    return line;
   }
 
   /**

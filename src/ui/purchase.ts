@@ -4,6 +4,7 @@ import { byInput } from './touch';
 import { goldText } from '../game/gold';
 import { sound } from '../sound/engine';
 import { helpButton, type HelpSource } from './help';
+import { addTalkButton } from './npcTalk';
 
 /** 골드를 내는 창의 공통 틀: 보유 골드 표시, 결제 중 버튼 잠금, 나가기 버튼 */
 export abstract class PurchaseWindow {
@@ -43,6 +44,11 @@ export abstract class PurchaseWindow {
 
   get isOpen() {
     return !this.root.hidden;
+  }
+
+  /** [이야기] 단추(2026-12-11 NPC 3단계, npcTalk.ts). 숨기고 보이는 것은 부르는 쪽이 정한다. */
+  addTalk(onTalk: () => void) {
+    return addTalkButton(this.root, onTalk);
   }
 
   open() {

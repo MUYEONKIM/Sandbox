@@ -1,6 +1,7 @@
 import './lookEditor.css';
 import { element } from './dom';
 import { Modal } from './modal';
+import { addTalkButton } from './npcTalk';
 import { LOOK_COLORS, LOOK_EYE, LOOK_EYE_WHITE, LOOK_RAMP_COUNT, LOOK_RAMP_NAMES, LOOK_SKIN_RAMPS } from '../art/lookPalette';
 import { LOOK_HEADS, LOOK_PRESETS } from '../game/lookPresets';
 import {
@@ -87,6 +88,8 @@ export interface LookEditorOptions {
   saved(ver: number, text: string, look: Look): void;
   /** 창이 닫혔다(저장했든 아니든). */
   closed(): void;
+  /** [이야기](2026-12-11 NPC 3단계): 창을 닫고(꾸민 것이 있으면 묻고) 부른다. 없으면 단추가 없다. */
+  talk?: () => void;
 }
 
 /** 미리보기 차례: 네 방향 걷기, 서기, 앉기·눕기 6자세, 전투 */
@@ -165,6 +168,10 @@ export function openLookEditor(root: HTMLElement, options: LookEditorOptions) {
 
   const modal = new Modal(root, 'look-editor', '캐릭터');
   modal.help('look');
+  if (options.talk) {
+    const talk = options.talk;
+    addTalkButton(modal.box, () => leave(talk));
+  }
   const main = element('look-main', modal.box);
 
   // ── 왼쪽: 판 탭, 판, 도구 ──
@@ -701,15 +708,24 @@ export function openLookEditor(root: HTMLElement, options: LookEditorOptions) {
   }
 
   function cancel() {
+    leave(() => undefined);
+  }
+
+  /** 창을 닫고 then. 꾸민 것이 있으면 먼저 버릴지 묻는다. */
+  function leave(then: () => void) {
     if (busy) return;
     if (sameLook(look, original)) {
       close();
+      then();
       return;
     }
     const ask = new Modal(root, 'look-discard', '꾸민 것을 버릴까요?');
     ask.button('계속 꾸미기', () => undefined);
     ask.button('버리기', () => {
-      queueMicrotask(close);
+      queueMicrotask(() => {
+        close();
+        then();
+      });
     }, true);
   }
 

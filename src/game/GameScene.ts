@@ -14,6 +14,9 @@ import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, ty
 import { groundPoint, hasSprite, loadSpriteLater, sprite, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
+import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
+import { NpcAffinity } from '../net/npcAffinity';
+import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y, cubeOriginY, paintCube } from '../art/cube';
 import { GLASS_RAIL, NEIGHBOR, OFFICE_WALL, paintThinWall, thinWallOriginY, type ThinWallStyle } from '../art/partition';
@@ -743,6 +746,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 내 펫(2026-11-28): 상태는 PetCare(main.ts가 넣음), 마지막으로 알린 '종류:기분'. 횃불·무기와 같은 0.3초 묶음으로 알린다. */
   petCare: PetCare | null = null;
   private petSent = '';
+  /** NPC 친밀도(2026-12-11 NPC 생활 3단계, net/npcAffinity.ts). 서버 시각 차이도 여기서 잰다(F-05). */
+  private readonly affinity = new NpcAffinity();
+  /** 지금 업무 창을 연 직업 NPC. 업무 창의 [이야기]가 이 NPC와 대화창을 연다(F-31). */
+  private workNpc: Npc | null = null;
+  /** 업무 창의 [이야기] 단추들(NPC가 연 창에서만 보임) */
+  private talkButtons: HTMLButtonElement[] = [];
+  /** 열린 NPC 대화창 */
+  private npcTalk: NpcTalkHandle | null = null;
   /** 펫 활동 셈(10분 틱): 마지막으로 본 내 칸 */
   private petLastTile: Tile | null = null;
   /** 맵 위 내 펫 말풍선(내 화면에만, 2.5초) */
@@ -1114,9 +1125,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this,
       this.tags,
       () => this.world,
-      () => Date.now() + (this.petCare?.serverSkew ?? 0),
+      () => this.serverNow(),
       (x, y) => this.seatTakenAt(x, y),
     );
+    // NPC 대화창(3단계): 업무 창 11가지의 [이야기] 단추(꾸미기 창은 openLook), 내 친밀도 받기
+    const talk = () => this.talkFromWork();
+    this.talkButtons = [this.office, this.shop, this.castle, this.exchange, this.coop, this.forge].map((w) => w.addTalk(talk));
+    this.talkButtons.push(...this.casino.addTalk(talk));
+    void this.affinity.load();
     this.showMap(this.mapId);
     this.market.onChange(() => this.paintTickers());
     // 모험 맵: 보스를 처음 잡아 다음 지역이 열리면 포탈을 세우고, 스텟이 바뀌면 입구 맵 포탈 이름표 색을 다시 칠한다.
@@ -3766,7 +3782,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else if (portal.to === 'fame') void this.fame.open();
       else if (portal.to === 'board') this.board.open();
       else if (portal.to === 'panel') this.elevator.open(this.elevatorFloor, this.mapId === 'villa_lift');
-      else if (this.openNpcWindow(portal.to)) return;
+      else if (this.openNpcWindow(portal.to, null)) return;
       else if (isAdventure(portal.to)) void this.goAdventureMap(portal.to);
       else this.travel(portal.to);
       return;
@@ -5012,7 +5028,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 다인 대화: 주민·행인 일정에 붙은 장면과 이 맵 직업 NPC 장면의 지금 턴(화면에 보이는 사람만) */
   private tickScenes(time: number) {
-    const now = Date.now() + (this.petCare?.serverSkew ?? 0);
+    const now = this.serverNow();
     const runs = [...this.residents.sceneRuns(), ...npcScenes(this.mapId, now)];
     if (!runs.length) return;
     const view = this.cameras.main.worldView;
@@ -6469,7 +6485,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 예전 창구 포탈이 열던 창(상점, 대장간 두 탭, 노동청, 농협, 매매, 카페 카운터, 도박장 게임)을 연다. 그런 창이면 true.
    * 2026-11-28부터는 NPC에게 말을 걸어 연다(npcs.ts). 성형외과 의사는 캐릭터 꾸미기 창을 연다(2026-12-06, 이 창을 여는 곳은 의사뿐).
    */
-  private openNpcWindow(to: Portal['to'] | NpcWindow): to is NpcWindow {
+  private openNpcWindow(to: Portal['to'] | NpcWindow, npc: Npc | null): to is NpcWindow {
+    this.workNpc = npc;
+    for (const button of this.talkButtons) button.hidden = !npc;
     if (to === 'office') this.office.open();
     else if (to === 'coop') this.coop.open();
     else if (to === 'shop') this.shop.open();
@@ -6508,6 +6526,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private greetResident(resident: ResidentWalker) {
+    if (resident.spec) {
+      this.talkResident(resident);
+      return;
+    }
     this.residentGoal = null;
     const ms = this.residents.greet(resident, this.me.tile, this.time.now);
     this.crowd.bump(resident.tag, this.time.now, ms, resident.x, resident.y);
@@ -6583,8 +6605,75 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.crowd.bump(`npc:${npc.spec.id}`, this.time.now, ms, npc.image.x, npc.image.y);
     this.npcOpenTimer = this.time.delayedCall(NPC_OPEN_DELAY_MS, () => {
       this.npcOpenTimer = null;
-      if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens);
+      if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens, npc);
     });
+  }
+
+  /** 서버 시각(ms): 친밀도 함수가 잰 차이, 받기 전에는 펫 상태가 잰 차이(F-05) */
+  private serverNow() {
+    return this.affinity.now(this.petCare?.serverSkew ?? 0);
+  }
+
+  /** 업무 창의 [이야기](F-31): 업무 창을 닫고 그 창을 연 직업 NPC와 대화창을 연다. */
+  private talkFromWork() {
+    const npc = this.workNpc;
+    if (!npc || !this.npcs.all.includes(npc) || this.npcTalk) return;
+    this.office.close();
+    this.shop.close();
+    this.coop.close();
+    this.forge.close();
+    this.castle.close();
+    this.exchange.close();
+    this.casino.close();
+    const root = document.getElementById('hud');
+    if (!root || anyModalOpen()) return;
+    let handle: NpcTalkHandle | null = null;
+    const start = this.affinity.talk(talkId(npc.spec.id), (points) => {
+      if (handle?.isOpen) handle.setPoints(points);
+    });
+    const line = this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow());
+    this.keys.releaseDirections();
+    handle = openNpcTalk(root, {
+      title: npc.spec.name,
+      points: start.points,
+      lines: [line],
+      toWork: () => {
+        if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens, npc);
+      },
+      closed: () => {
+        this.npcTalk = null;
+      },
+    });
+    this.npcTalk = handle;
+  }
+
+  /**
+   * 신규 주민과 대화창(3단계, F-31): F·클릭·누르기로 바로 연다. 열린 동안 이 화면에서 그 주민이 멈춰 나를 보고, 닫으면 일정 자리로 돌아간다.
+   * 행인은 대화창 없이 말풍선 인사(greetResident).
+   */
+  private talkResident(resident: ResidentWalker) {
+    const spec = resident.spec;
+    const root = document.getElementById('hud');
+    if (!spec || !root || this.npcTalk || anyModalOpen()) return;
+    this.residentGoal = null;
+    this.stopWork();
+    this.keys.releaseDirections();
+    this.residents.hold(resident, this.me.tile, this.time.now);
+    let handle: NpcTalkHandle | null = null;
+    const start = this.affinity.talk(spec.id, (points) => {
+      if (handle?.isOpen) handle.setPoints(points);
+    });
+    const lines = this.residents.dialog(resident, start.points, start.first);
+    handle = openNpcTalk(root, {
+      title: spec.name,
+      points: start.points,
+      lines,
+      closed: () => {
+        this.npcTalk = null;
+        this.residents.release(resident, this.time.now);
+      },
+    });
+    this.npcTalk = handle;
   }
 
   /** 이 문 포탈이 달린 문 */
@@ -7559,8 +7648,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.lookOpen = true;
     this.keys.releaseDirections();
     this.game.loop.sleep();
+    const doctor = this.workNpc;
     openLookEditor(root, {
       look: start,
+      // [이야기](3단계): 성형외과 의사가 연 창에서만
+      talk: doctor ? () => this.talkFromWork() : undefined,
       save: (text) => saveLook(text),
       saved: (ver, text, look) => {
         lookCache.put({ id, ver, look: text });
