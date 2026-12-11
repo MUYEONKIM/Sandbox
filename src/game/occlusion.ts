@@ -12,9 +12,31 @@ const HIDDEN_BY_VIEW = [
   'AHz4/wEAgB//fwAA8P//H3AA/v//Bx7A////wQf4//8/+AH+/z8HfoD//weAD8D/BwDYAf7/AQAH4P8/AOAA/P8HAB4A/38AwAPA/w8A+MDy/wOAH3j9/wD4Az//HwD/gMf/B+Af4PD/AfwDPPw/gH+AA/8P4B9AwP8B+AMA4A8A/gAY2AEIHwAHcj4AAOAAzg8AADDA+QMAwA84/wAA/APnPwCA/6D8DwDgP4z/AwD+j+P/AMD/cfg/APx/Hv4HgP/vh/8A8P/94R8A/r9/+APA/+cPfADw//gDAAD8H34AAADvAwcAAOAFAAAAAPwAAAAAAB4AAAAAAAMAAAAAgAAAAAAAAAAAAA==',
 ].map((s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)));
 
+/**
+ * 넓힌 땅(2026-12-11 마을 넓히기 5C, x 또는 y가 46~63)에서 가려지는 칸. 위와 같은 기준으로 네 방향마다 게임 화면에서 다시 쟀다
+ * (같은 셈으로 잰 예전 46칸은 방향마다 2116칸 가운데 2104~2108칸이 위 지도와 같아, 예전 칸은 위 지도를 그대로 쓴다).
+ * 새 땅에는 건물이 없어서 예전 땅 건물 뒤가 되는 칸만 있다. 방향마다 [y, x 처음, x 끝] 줄.
+ */
+const TOWN_HIDDEN_RUNS: readonly (readonly [number, number, number])[][] = [
+  [],
+  [[46, 16, 24], [47, 17, 23], [48, 18, 22], [49, 18, 19]],
+  [
+    [37, 46, 46], [38, 46, 47], [39, 46, 47], [40, 48, 48],
+    [46, 22, 24], [46, 33, 40], [47, 23, 23], [47, 25, 25], [47, 34, 40], [48, 24, 24], [48, 35, 39], [49, 38, 39],
+  ],
+  [[26, 48, 48], [27, 46, 47], [28, 46, 47], [29, 46, 46]],
+];
+const TOWN_SIZE = 64;
+const TOWN_HIDDEN = TOWN_HIDDEN_RUNS.map((runs) => {
+  const set = new Set<number>();
+  for (const [y, x0, x1] of runs) for (let x = x0; x <= x1; x++) set.add(y * TOWN_SIZE + x);
+  return set;
+});
+
 /** 보기 방향 view(0이 기본)에서 칸 (x, y)에 선 사람이 가려지는지 */
 export function hiddenAt(x: number, y: number, view = 0) {
-  if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return false;
+  if (x < 0 || y < 0 || x >= TOWN_SIZE || y >= TOWN_SIZE) return false;
+  if (x >= SIZE || y >= SIZE) return TOWN_HIDDEN[view].has(y * TOWN_SIZE + x);
   const i = y * SIZE + x;
   return (HIDDEN_BY_VIEW[view][i >> 3] & (1 << (i & 7))) !== 0;
 }

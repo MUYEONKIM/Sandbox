@@ -4,6 +4,7 @@ import { gridToWorld } from '../iso';
 import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
 import type { Tile } from './world';
+import { TOWN_BENCHES, TOWN_STOOLS } from './townPlan';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -154,6 +155,15 @@ export interface PropSeat {
   dy: number;
   z: number;
   face: 'SE' | 'SW' | 'NW' | 'NE';
+  /** 앞뒤가 있는 소품(벤치)이라 화면을 돌리면 보는 쪽도 같이 돈다. 없으면 face는 화면 방향 그대로(둥근 그루터기·통나무) */
+  turns?: boolean;
+}
+
+const SEAT_FACES = ['SE', 'SW', 'NW', 'NE'] as const;
+/** 지금 보기 방향(viewTurn)에서 앉은 사람이 보는 화면 쪽. 기본 방향의 남동(+x)은 한 번 돌릴 때마다 남서·북서·북동이 된다 */
+export function seatFace(seat: PropSeat, turn: number): PropSeat['face'] {
+  if (!seat.turns || !turn) return seat.face;
+  return SEAT_FACES[(SEAT_FACES.indexOf(seat.face) + turn) % 4];
 }
 
 /** 소품 하나의 자리들(소품 왼쪽 위 칸 x·y, 넓이 w·d, 자리마다 그 소품 안 칸 [i, j]) */
@@ -178,8 +188,17 @@ export const XMAS_PLAINS_SEATS: PropSeat[] = [
   ...seatsOf(26, 18, 1, 1, [[0, 0, 0, 0, 9, 'SW']]),
 ];
 
+/**
+ * 넓힌 땅 벤치(townPlan.ts TOWN_BENCHES, villa/bench-out 한 칸 한 사람) 자리(2026-12-11, 제가 정한 것). 앉는 높이는 그림에서 잰 앉는 판 높이,
+ * 모두 기본 방향에서 남동쪽을 보고 화면을 돌리면 같이 돈다(turns). 시작마을 자리 목록 뒤에 붙어서 예전 자리 차례(주민 일정 seat:i)는 그대로다.
+ */
+const BENCH_Z = 8;
+export const TOWN_BENCH_SEATS: PropSeat[] = TOWN_BENCHES.flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, BENCH_Z, 'SE']]).map((seat) => ({ ...seat, turns: true })));
+/** 넓힌 땅 그루터기(townPlan.ts TOWN_STOOLS) 자리: 마을 가운데 그루터기와 같은 앉는 높이 9, 둥글어서 화면 방향 그대로 남동쪽(공원 모닥불 쪽, 제가 정한 것). 벤치 자리 뒤에 붙는다 */
+export const TOWN_STOOL_SEATS: PropSeat[] = TOWN_STOOLS.flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 9, 'SE']]));
+
 export const PROP_SEATS: Partial<Record<string, PropSeat[]>> = {
-  plains: XMAS ? XMAS_PLAINS_SEATS : [
+  plains: XMAS ? [...XMAS_PLAINS_SEATS, ...TOWN_BENCH_SEATS, ...TOWN_STOOL_SEATS] : [
     ...seatsOf(23, 22, 2, 1, [
       [0, 0, -8.8, -3.4, 7.6, 'SW'],
       [1, 0, 9.1, 3.3, 7.6, 'SW'],
@@ -194,6 +213,8 @@ export const PROP_SEATS: Partial<Record<string, PropSeat[]>> = {
       [0, 0, -6.1, -4.6, 7.6, 'NE'],
       [1, 0, 6.2, 4.6, 7.6, 'NE'],
     ]),
+    ...TOWN_BENCH_SEATS,
+    ...TOWN_STOOL_SEATS,
   ],
   campfire: [
     // camp/log-a (21~23, 20)

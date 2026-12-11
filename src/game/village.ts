@@ -1,11 +1,12 @@
 import { hash2, Rng } from '../art/pixels';
 import type { SpriteName } from '../art/sprites';
-import { MAP_SIZE } from '../config';
+import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import type { Building } from './map';
 import { BOARD, CASTLE, CAVE, CLINIC, COOP, EXCHANGE, PORTAL_MARGIN, FAME, isInside, OFFICE, portalsOf, SHOP, SMITHY, TAVERN, VILLA, VILLAGE_DOORS, type Area } from './maps';
 import type { Tile } from './world';
 import { CAMP_RESERVED, PLAZA_LAMPS, TRAIL_DIRT, TRAIL_TILES, TRAIL_TREES, VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
 import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
+import { TOWN_BENCHES, TOWN_HEDGE_ROWS, TOWN_PROPS } from './townPlan';
 
 /** tiles.png의 타일 번호 */
 const PAVING = [63, 63, 63, 63, 61];
@@ -95,6 +96,8 @@ const BUILDINGS: Building[] = [
   // 넓은 중앙 광장 등 둘과 우편함(2026-12-04, 늘)
   ...PLAZA_LAMPS,
   { sprite: VILLAGE_MAILBOX.sprite, x: VILLAGE_MAILBOX.x, y: VILLAGE_MAILBOX.y, w: 1, d: 1 },
+  // 넓힌 땅 소품(2026-12-11, townPlan.ts TOWN_PROPS). xmas/ 그림은 크리스마스가 꺼지면 읽지 않으므로(sprites.ts) 그 소품도 뺀다.
+  ...TOWN_PROPS.filter(({ sprite }) => XMAS || !sprite.startsWith('xmas/')).map(({ sprite, x, y, w, d }) => ({ sprite: sprite as SpriteName, x, y, w: w ?? 1, d: d ?? 1 })),
 ];
 
 const FIXED_TREES: Tree[] = [
@@ -113,6 +116,8 @@ const FIXED_TREES: Tree[] = [
   // 빌라 앞뜰 벤치 둘(장식, 칸 하나를 막음, 앉기 없음, 디자인 세션 11). 2026-12-06 빌라와 같이 옮기려고 빌라 자리에서 셈(옛 (22, 11)·(27, 11))
   { sprite: 'villa/bench-out', x: VILLA.x + 1, y: 11 },
   { sprite: 'villa/bench-out', x: VILLA.x + 6, y: 11 },
+  // 넓힌 땅 벤치(2026-12-11, townPlan.ts TOWN_BENCHES, 앉는 자리 campfire.ts TOWN_BENCH_SEATS)
+  ...TOWN_BENCHES.map(({ x, y }) => ({ sprite: 'villa/bench-out' as SpriteName, x, y })),
 ];
 
 /** 울타리처럼 줄지어 심은 덤불: 성 앞 정원. 가운데는 지나다닐 수 있게 비운다. */
@@ -122,6 +127,8 @@ const HEDGE_ROWS: Area[] = [
   // 빌라 앞 양쪽(2026-11-27, 현관 돌길은 비움). 2026-12-06 빌라와 같이 옮기려고 빌라 자리에서 셈(옛 [21, 8, 22, 8]·[27, 8, 28, 8])
   [VILLA.x, VILLA.y + 6, VILLA.x + 1, VILLA.y + 6],
   [VILLA.x + 6, VILLA.y + 6, VILLA.x + 7, VILLA.y + 6],
+  // 넓힌 땅 정원 산울타리(2026-12-11, townPlan.ts)
+  ...TOWN_HEDGE_ROWS,
 ];
 
 /** 나무를 심지 않는 구역: 건물과 그 앞길 둘레 */
@@ -143,7 +150,8 @@ export function eachTile([x0, y0, x1, y1]: Area, visit: (x: number, y: number) =
   }
 }
 
-export const tileIndex = (x: number, y: number) => x + y * MAP_SIZE;
+/** 시작마을 칸 번호(맵 한 변 PLAINS_SIZE, 2026-12-11 넓히기로 64) */
+export const tileIndex = (x: number, y: number) => x + y * PLAINS_SIZE;
 
 /** 같은 칸에는 항상 같은 타일이 나오도록 좌표로 고른다. */
 export function pickTile(tiles: number[], x: number, y: number) {
@@ -174,16 +182,20 @@ export interface Village extends Scenery {
   water: Tile[];
 }
 
-/** 칸을 차지해 가며 장식을 흩어 놓는 도구. 시드가 같으면 항상 같은 배치가 나온다. */
+/**
+ * 칸을 차지해 가며 장식을 흩어 놓는 도구. 시드가 같으면 항상 같은 배치가 나온다.
+ * 46칸 범위만 본다: 시작마을을 64칸으로 넓힌 뒤(2026-12-11)에도 꽃 자리가 바뀌지 않게 예전 땅에만 흩는다.
+ */
 export function makePlot(seed: number) {
   const rng = new Rng(seed);
   /** 길, 건물, 물처럼 이미 쓰고 있는 칸 */
   const used = new Uint8Array(MAP_SIZE * MAP_SIZE);
+  const at = (x: number, y: number) => x + y * MAP_SIZE;
 
   const mark = (x: number, y: number) => {
-    if (x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE) used[tileIndex(x, y)] = 1;
+    if (x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE) used[at(x, y)] = 1;
   };
-  const isFree = (x: number, y: number) => used[tileIndex(x, y)] === 0;
+  const isFree = (x: number, y: number) => used[at(x, y)] === 0;
 
   /** 자기와 주변 8칸이 비어 있어야 한다. 그래서 흩어 놓은 장애물끼리 길을 막지 못한다. */
   const hasRoom = (x: number, y: number) => {

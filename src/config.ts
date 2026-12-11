@@ -8,6 +8,12 @@ export const ZOOM = 2;
 /** 기본 맵 한 변의 칸 수. 넓은 층은 바닥에 맞춰 더 크다(`map.ts`의 `mapSize`). */
 export const MAP_SIZE = 46;
 
+/**
+ * 시작마을 한 변의 칸 수(2026-12-11 마을 넓히기 5A, 기획 TOWN_DECISIONS_1211). 예전 46칸 땅(x·y 0~45)은 그대로 두고 x·y 46~63을 더했다.
+ * 다른 바깥 맵은 MAP_SIZE 그대로다. 새 땅의 길·구역·블록 금지 칸은 `src/game/townPlan.ts`.
+ */
+export const PLAINS_SIZE = 64;
+
 /** 서버가 받는 좌표의 칸 수. profiles와 blocks 표의 x, y 검사(0~99)와 같아야 한다. */
 export const MAX_MAP_SIZE = 100;
 

@@ -68,12 +68,15 @@ export class World {
   private readonly fences = new Set<number>();
   /** 모험 맵 몬스터 칸(2026-11-18 부딪히면 싸움): 걸어 들어가거나 점프로 내리거나 넘지 못한다. 길찾기도 피한다. */
   private readonly monsterTiles = new Set<number>();
+  /** 블록을 놓으면 안 되는 칸(map.reserved, 시작마을은 2026-12-11 넓히기로 1,213칸이라 목록을 훑지 않고 칸 번호로 봄) */
+  private readonly reserved = new Set<number>();
 
   constructor(
     readonly map: GameMap,
     readonly portals: Portal[],
   ) {
     for (const { x, y } of map.partitions) this.partitions.add(this.key(x, y));
+    for (const { x, y } of map.reserved) this.reserved.add(this.key(x, y));
     for (const { x, y, side } of map.fences ?? []) this.fences.add(this.fenceKey(x, y, side === 'left'));
   }
 
@@ -395,7 +398,7 @@ export class World {
     if (this.buildFilter && !this.buildFilter(target.x, target.y)) return false;
     if (!this.map.buildZones.some((zone) => isInside(zone, target.x, target.y))) return false;
     if (this.isPortalArea(target.x, target.y, floorTile)) return false;
-    if (this.map.reserved.some(({ x, y }) => x === target.x && y === target.y)) return false;
+    if (this.reserved.has(this.key(target.x, target.y))) return false;
     if (this.covered.has(this.key(target.x, target.y))) return false;
     return this.isOpenGround(target.x, target.y) && this.isFlatStack(target.x, target.y);
   }

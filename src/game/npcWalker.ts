@@ -1,14 +1,14 @@
 import type Phaser from 'phaser';
-import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir } from '../iso';
+import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir, viewTurn } from '../iso';
 import type { NameTags } from '../ui/nametags';
-import { PROP_SEATS, type PropSeat } from './campfire';
+import { PROP_SEATS, seatFace, type PropSeat } from './campfire';
 import { kstHour, phaseOf } from './daylight';
 import { composeLook, LOOK_POSES, LOOK_SHEET, LOOK_STAND, lookBody, sheetSpot, type LookPose, type LookStandFrame } from './look';
 import { NPC_TALK_RANGE, npcBubbleMs } from './npcs';
 import { NPC_TUNING } from './npcTuning';
 import { hiddenAt, hiddenCost } from './occlusion';
 import { findPath } from './path';
-import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, visitorLanes, warmPasser, type PasserLeg } from './passers';
+import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, passerReady, visitorLanes, warmPasser, type PasserLeg } from './passers';
 import type { CrowdSpeaker, CrowdSay } from './chatter';
 import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentDialogLine, residentLine, type LineContext } from './residentLines';
 import { RESIDENTS, residentLook, type ResidentSpec } from './residents';
@@ -42,6 +42,11 @@ const STEP_MS = 400;
 const MAX_WALK_MS = 55_000;
 /** 한 프레임에 길 찾기에 쓰는 시간(ms). 적어도 한 토막은 찾는다(제가 정한 것) */
 const PATH_BUDGET_MS = 1.5;
+/**
+ * 셈해 두지 않은 행인 일정을 한 프레임에 셈하는 시간(ms, 제가 정한 것). 처음 들어올 때 시작마을 66줄을 한꺼번에 셈하면 70~100ms 멈춰서(2026-12-11 5C 잼)
+ * 이 안에서 한 칸씩 셈하고, 다 못 한 행인은 그 프레임에 숨겨 두었다가 다음 프레임에 이어 셈한다.
+ */
+const COLD_BUDGET_MS = 4;
 /** 일정을 이만큼 앞서 미리 셈해 둔다(한 프레임에 한 사람, 줄 차례로). 칸이 바뀌는 때 한꺼번에 셈하느라 멈칫하지 않게(제가 정한 것) */
 const WARM_AHEAD_MS = 90_000;
 const VIEW_MARGIN = 64;
@@ -295,6 +300,10 @@ export class ResidentCrew {
         continue;
       }
       if (!w.leg || now >= w.leg.end || now < w.leg.start) {
+        if (!w.spec && !this.passerWarm(w, now, pathStart)) {
+          this.hide(w);
+          continue;
+        }
         w.leg = this.legOf(w, now);
         w.path = null;
         w.pathKey = '';
@@ -396,6 +405,15 @@ export class ResidentCrew {
     if (performance.now() - pathStart < PATH_BUDGET_MS) this.warm(now);
   }
 
+  /** 행인 w의 지금 칸이 셈해져 있으면 true. 아니면 이 프레임 COLD_BUDGET_MS(t0부터)까지 한 칸씩 셈한다. */
+  private passerWarm(w: Walker, now: number, t0: number) {
+    if (passerReady(w.lane, now, w.area)) return true;
+    while (performance.now() - t0 < COLD_BUDGET_MS) {
+      if (!warmPasser(w.lane, now, w.area)) return true;
+    }
+    return passerReady(w.lane, now, w.area);
+  }
+
   /** 다음 사람 하나의 WARM_AHEAD_MS 뒤 일정을 미리 셈한다(결과는 일정 쪽 캐시에 남는다). 행인은 한 칸씩(warmPasser) */
   private warm(now: number) {
     if (!this.list.length) return;
@@ -460,8 +478,9 @@ export class ResidentCrew {
     this.showImage(w);
     this.setAlpha(w, 1);
     if (sitting && seat) {
-      const back = seat.face === 'NW' || seat.face === 'NE';
-      const flip = seat.face === 'SE' || seat.face === 'NE';
+      const face = seatFace(seat, viewTurn());
+      const back = face === 'NW' || face === 'NE';
+      const flip = face === 'SE' || face === 'NE';
       const pose: LookPose = back ? 'sitBack' : 'sit';
       if (w.posture !== 'sit' || w.frame !== pose || w.flip !== flip) {
         const { w: fw, h, ax, ay } = lookBody().frames[pose];
@@ -921,7 +940,7 @@ export class ResidentCrew {
     const open = (x: number, y: number) => this.mapId !== 'plains' || !hiddenAt(x, y);
     if (this.reachable(at.x, at.y, world) && open(at.x, at.y)) return at;
     for (const strict of [true, false]) {
-      for (let r = strict ? 0 : 1; r < (strict ? 3 : 46); r++) {
+      for (let r = strict ? 0 : 1; r < (strict ? 3 : world.map.size); r++) {
         for (let dy = -r; dy <= r; dy++) {
           for (let dx = -r; dx <= r; dx++) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;

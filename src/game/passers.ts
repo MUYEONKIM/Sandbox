@@ -1,4 +1,5 @@
 import { hourOfMinute, NPC_TUNING } from './npcTuning';
+import { townZoneOf } from './townPlan';
 import { HEAD, NEW_HEAD, RAMP, type ResidentSpec } from './residents';
 import {
   CAMP_SEAT_COUNT,
@@ -12,6 +13,7 @@ import {
   ROOM_SPOTS,
   roomAt,
   SPOT_CLUSTER,
+  TOWN_SPOTS,
   villageSpot,
   villageAt,
   walkGuess,
@@ -29,7 +31,7 @@ import { XMAS } from './xmasFlag';
  * - 줄(lane)마다 칸(시작마을 passerSlotS, 다른 맵 roomVisitorSlotS)마다 한 사람을 낸다. 세 줄씩 묶어 묶음마다 칸 시작을 엇갈린다(laneOffset).
  *   시작마을 줄 수는 시마다 행인 목표(LIVELY 2-1 villagePassers)를 한 사람이 칸 안에 있는 몫(PRESENT_SHARE)으로 나눈 것이고, 다른 맵은 roomVisitorLanes다.
  * - 시작마을 행인: 가장자리 칸(HOME_GATES)에서 나타나 광장·길 자리를 차례로 지나며 돌아다니고(6~18칸씩, 지나가는 자리에서는 서지 않음),
- *   0~2번 광장 자리에서 3~12초 멈췄다가 다른 가장자리 칸으로 사라진다. 칸 끝 3초 전까지 돌아다닌다. 걸음은 사람마다 220~350ms/칸.
+ *   0~2번 광장 자리나 넓힌 땅 자리(TOWN_SPOTS, 2026-12-11 5C)에서 3~12초 멈췄다가 다른 가장자리 칸으로 사라진다. 칸 끝 3초 전까지 돌아다닌다. 걸음은 사람마다 220~350ms/칸.
  * - 다른 맵 방문자: 그 맵 문 칸에서 나타나 자리(ROOM_SPOTS, 캠프파이어는 통나무 자리)를 6~18초씩 둘러보며 옮기다가 문 칸으로 사라진다. 300~400ms/칸.
  * - 무리(LIVELY 2-3 '그룹 보행'): 세 줄 묶음은 칸마다 groupPct로 2~3명 무리가 된다. 뒷사람은 앞사람 길을 0.6초씩 늦게 따라 걷고 멈출 때는 옆 칸에 선다.
  *   무리는 멈추는 자리에서 일반형 장면(scenes.ts)을 하고, 시작마을에서는 나타나며 G01도 한다. 무리 속도는 앞사람 한 값이다.
@@ -74,8 +76,11 @@ const FOLLOW_MS = 600;
 const SLOT_END_SPARE_MS = 3000;
 /** 길 어림에 더하는 여유(ms) */
 const WALK_SPARE_MS = 500;
-/** 한 사람이 칸 안에 보이는 몫(나타나기 0~20초, 끝 여유를 뺀 평균, 7일 검사로 맞춤) */
-const PRESENT_SHARE = 0.86;
+/**
+ * 한 사람이 칸 안에 보이는 몫(나타나기 0~20초, 끝 여유를 뺀 평균, 7일 검사로 맞춤).
+ * 64칸 마을(2026-12-11 5C)에서 새 자리와 새 만남 광장 무게(SQUARE_WEIGHT)를 넣은 뒤 7일 검사로 다시 맞춤(0.86 → 0.88).
+ */
+const PRESENT_SHARE = 0.88;
 /** 캠프파이어 문에서 통나무 자리까지 어림(ms, 자리 좌표가 그림 쪽에 있어 일정에서는 모름) */
 const CAMP_WALK_MS = 7000;
 
@@ -181,6 +186,9 @@ function cachedKeys(get: (m: number) => string[]) {
 
 const spotOf = (key: string, x: number, y: number): AreaSpot => ({ ep: { kind: 'spot', x, y, key }, x, y });
 
+/** 새 만남 광장 자리를 행인 자리 후보에 넣는 번 수 */
+const SQUARE_WEIGHT = 3;
+
 /** 시작마을 행인 줄 수(시마다, 그 시 목표 ÷ PRESENT_SHARE) */
 const VILLAGE_LANES = NPC_TUNING.villagePassers.map((n) => Math.round(n / PRESENT_SHARE));
 
@@ -192,7 +200,16 @@ const VILLAGE: Area = {
   maxLanes: Math.max(...VILLAGE_LANES),
   lanesAt: (m) => VILLAGE_LANES[hourOfMinute(m)],
   gates: HOME_GATES.map((p, g) => ({ ep: { kind: 'home', gate: g, key: `home:${g}` }, x: p.x, y: p.y })),
-  spots: [...PLAZA_SPOTS.map((p, i) => spotOf(`plaza:${i}`, p.x, p.y)), ...PATH_SPOTS.map((p, i) => spotOf(`path:${i}`, p.x, p.y))],
+  spots: [
+    ...PLAZA_SPOTS.map((p, i) => spotOf(`plaza:${i}`, p.x, p.y)),
+    ...PATH_SPOTS.map((p, i) => spotOf(`path:${i}`, p.x, p.y)),
+    ...TOWN_SPOTS.map((p, i) => spotOf(`town:${i}`, p.x, p.y)),
+    // 새 만남 광장은 맵 귀퉁이라 6~18칸씩 옮겨 다니는 행인이 잘 닿지 않아서(7일 검사 18시 4.2명, 자리당 0.26명으로 가장 적음)
+    // 후보에 SQUARE_WEIGHT번 넣는다(2026-12-11 5C, 제가 정한 것). key가 같아 멈춤 겹침 검사는 그대로다.
+    ...Array.from({ length: SQUARE_WEIGHT - 1 }, () =>
+      TOWN_SPOTS.flatMap((p, i) => (townZoneOf(p.x, p.y) === 'square' ? [spotOf(`town:${i}`, p.x, p.y)] : [])),
+    ).flat(),
+  ],
   residentKeys: cachedKeys((m) => villageAt(m).flatMap((r) => (r.key ? [r.key] : []))),
   step: NPC_TUNING.passerStepMs,
 };
@@ -297,6 +314,17 @@ export function warmPasser(lane: number, ms: number, map = 'plains') {
   return miss !== null;
 }
 
+/**
+ * 줄 lane의 ms 때 칸이 더 셈하지 않고 바로 나오는지(그 칸과 기대는 앞 줄 칸이 모두 셈해져 있는지).
+ * 처음 들어올 때처럼 아무것도 셈해 두지 않은 때는 66줄을 한꺼번에 셈하면 70~100ms 걸려서(2026-12-11 5C 잼), npcWalker가 이것으로 보고 나눠 셈한다.
+ */
+export function passerReady(lane: number, ms: number, map = 'plains') {
+  const area = map === 'plains' ? VILLAGE : ROOMS.get(map);
+  if (!area || lane >= area.maxLanes) return true;
+  // 셈한 칸은 기대는 앞 줄 칸을 셈하며 나왔으므로 그 칸만 보면 된다
+  return trips.has(`${area.id}:${lane}:${slotOf(area, lane, ms)}`);
+}
+
 /** 무리 뒷사람: 앞사람 길을 r × 0.6초 늦게, 멈출 때는 옆 칸(오른쪽 또는 아래, 제가 정한 것) */
 function followerOf(leader: Trip, r: number): Trip {
   const d = r * FOLLOW_MS;
@@ -391,7 +419,8 @@ function leadTrip(area: Area, lane: number, k: number, s0: number, s1: number, s
         if (area.village) {
           const d = cheb(at, c);
           if (d < 6 || d > 18) continue;
-          if (pause && !c.ep.key.startsWith('plaza')) continue;
+          // 멈추는 곳은 광장 자리와 넓힌 땅 자리(시장·공원·주택가·정원·새 광장, 2026-12-11 5C)
+          if (pause && !c.ep.key.startsWith('plaza') && !c.ep.key.startsWith('town')) continue;
         }
         // 시작마을 무리는 한 무리 자리의 자리 여럿을 함께 쓴다(뒷사람은 SPOT_CLUSTER 차례 자리)
         const slots = pause && area.village ? (SPOT_CLUSTER.get(c.ep.key) ?? [c.ep.key]).slice(0, size) : [c.ep.key];

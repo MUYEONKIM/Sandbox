@@ -1,6 +1,7 @@
 import { copyLook, lookFromData, presetLook, type Look, type LookBody } from './look';
 import { LOOK_HEADS } from './lookPresets';
 import { NPC_HEADS } from './npcHeads';
+import type { TownZoneId } from './townPlan';
 
 /**
  * 신규 고정 주민 13명(2026-12-11 NPC 생활 시스템 2단계, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/03_RESIDENT_PROFILES_DIALOGUE_v2.md,
@@ -25,7 +26,8 @@ export type ResidentId =
   | 'resident_13';
 
 /**
- * 머무는 장소. 앞 다섯은 시작마을 안(광장, 마을 길, 그루터기·통나무 자리, 마을 모닥불, 화단), 나머지는 다른 맵이다.
+ * 머무는 장소. 앞 여섯은 시작마을 안(광장, 마을 길, 그루터기·통나무 자리, 마을 모닥불, 화단, 넓힌 땅), 나머지는 다른 맵이다.
+ * 넓힌 땅(town)은 주민마다 정한 새 구역(`town`)의 서는 자리다(2026-12-11 마을 넓히기 5C).
  * 마을 모닥불은 크리스마스 동안 치워져 있고 화단은 아직 없어서 둘 다 광장으로 바꿔 쓴다(03_v2 '장소를 사용할 수 없으면 광장').
  * 낚시터는 노동청 창에서 가는 작업장이라 노동청 문으로 드나든다. 농장은 마을 오른쪽 귀퉁이 포탈, 캠프파이어는 마을 가장자리로 나간다.
  * 성형외과·도박장·노동청·증권거래소는 들르는 곳(`errand`)으로만 쓴다(2단계 2b).
@@ -36,6 +38,7 @@ export type ResidentPlace =
   | 'seat'
   | 'fire'
   | 'flowers'
+  | 'town'
   | 'tower1'
   | 'mart'
   | 'smithy'
@@ -63,6 +66,11 @@ export interface ResidentSpec {
    * 지훈 노동청(S18), 재혁 도박장(S13), 소희 증권거래소(마을 소식). 좋아하는 장소 3 : 2 : 1에 1을 더한 무게로 고른다.
    */
   errand?: ResidentPlace;
+  /**
+   * 넓힌 땅에서 머무는 새 구역(2026-12-11 5C, 기획 TOWN 4절 '선호 장소에 새 구역을 추가', 제가 정한 것: 좋아하는 장소와 비슷한 곳).
+   * 마을 머무름은 좋아하는 마을 장소들과 이 구역 가운데 고른다. 좋아하는 장소 표(likes)는 그대로라 다른 맵 무게는 바뀌지 않는다.
+   */
+  town: TownZoneId;
   look: {
     /** 머리 판 차례(LOOK_HEADS 11가지 뒤에 NPC_HEADS 6가지, HEAD) */
     head: number;
@@ -133,19 +141,19 @@ export const NEW_HEAD = {
 const HEADS = [...LOOK_HEADS, ...NPC_HEADS];
 
 export const RESIDENTS: readonly ResidentSpec[] = [
-  { id: 'resident_01', name: '김영수', windows: [[5, 19]], likes: ['plaza', 'fire', 'fishing'], look: { head: HEAD.SHORT, hair: GRAY, top: BROWN, bottom: DARK_GRAY, shoes: BLACK, accent: { part: 'collar', ramp: KHAKI } } },
-  { id: 'resident_02', name: '안미숙', windows: [[6, 20]], likes: ['mart', 'farmcoop', 'plaza'], errand: 'clinic', look: { head: NEW_HEAD.NEW01, hair: DARK_GRAY, top: PURPLE, bottom: NAVY, shoes: BROWN, skirt: true, accent: { part: 'cuffs', ramp: WHITE } } },
-  { id: 'resident_03', name: '최유나', windows: [[7, 21]], likes: ['farm', 'flowers', 'farmcoop'], look: { head: HEAD.PONY, top: GREEN, bottom: DENIM, shoes: BROWN, accent: { part: 'pockets', ramp: KHAKI } } },
-  { id: 'resident_04', name: '박정우', windows: [[4, 12], [17, 22]], likes: ['fishing', 'plaza', 'mart'], errand: 'casino', look: { head: NEW_HEAD.NEW03, hair: BLACK, top: MUSTARD, bottom: KHAKI, shoes: BROWN, accent: { part: 'sleeves', ramp: NAVY } } },
-  { id: 'resident_05', name: '정소연', windows: [[10, 24]], likes: ['tower1', 'plaza', 'mart'], look: { head: HEAD.OLD6, top: PINK, bottom: NAVY, shoes: WHITE, skirt: true, accent: { part: 'collar', ramp: WHITE } } },
-  { id: 'resident_06', name: '이수빈', windows: [[11, 24]], likes: ['plaza', 'seat', 'campfire'], look: { head: HEAD.OLD0, hair: BLACK, top: NAVY, bottom: KHAKI, shoes: BROWN, accent: { part: 'collar', ramp: WHITE } } },
-  { id: 'resident_07', name: '오지훈', windows: [[12, 26]], likes: ['smithy', 'mart', 'plaza'], errand: 'labor', look: { head: HEAD.OLD3, hair: BROWN, top: DENIM, bottom: DENIM, shoes: DARK_GRAY, accent: { part: 'pockets', ramp: WHITE } } },
-  { id: 'resident_08', name: '윤다희', windows: [[17, 29]], likes: ['plaza', 'campfire', 'path'], look: { head: HEAD.TWIN, top: BLACK, bottom: BLACK, shoes: DARK_GRAY, skirt: true, accent: { part: 'collar', ramp: PURPLE } } },
-  { id: 'resident_09', name: '강은채', windows: [[9, 22]], likes: ['plaza', 'flowers', 'fire'], look: { head: NEW_HEAD.NEW04, hair: MUSTARD, top: BLOND, bottom: KHAKI, shoes: BROWN, skirt: true, accent: { part: 'cuffs', ramp: PURPLE } } },
-  { id: 'resident_10', name: '임재혁', windows: [[5, 19]], likes: ['plaza', 'path', 'campfire'], errand: 'casino', look: { head: NEW_HEAD.NEW05, hair: BLACK, top: RED, bottom: NAVY, shoes: WHITE, accent: { part: 'sleeves', ramp: WHITE } } },
-  { id: 'resident_11', name: '백소희', windows: [[12, 26]], likes: ['tower1', 'plaza', 'mart'], errand: 'exchange', look: { head: NEW_HEAD.NEW02, top: KHAKI, bottom: KHAKI, shoes: BROWN, skirt: true, accent: { part: 'collar', ramp: BROWN } } },
-  { id: 'resident_12', name: '장병철', windows: [[18, 30]], likes: ['plaza', 'path', 'campfire'], look: { head: NEW_HEAD.NEW06, hair: DARK_GRAY, top: DARK_GRAY, bottom: BLACK, shoes: BLACK, accent: { part: 'cuffs', ramp: BLACK } } },
-  { id: 'resident_13', name: '한지우', windows: [[14, 27]], likes: ['plaza', 'tower1', 'seat'], look: { head: HEAD.OLD5, hair: BROWN, top: GRAY, bottom: GREEN, shoes: WHITE, accent: { part: 'collar', ramp: GREEN } } },
+  { id: 'resident_01', name: '김영수', windows: [[5, 19]], likes: ['plaza', 'fire', 'fishing'], town: 'park', look: { head: HEAD.SHORT, hair: GRAY, top: BROWN, bottom: DARK_GRAY, shoes: BLACK, accent: { part: 'collar', ramp: KHAKI } } },
+  { id: 'resident_02', name: '안미숙', windows: [[6, 20]], likes: ['mart', 'farmcoop', 'plaza'], errand: 'clinic', town: 'market', look: { head: NEW_HEAD.NEW01, hair: DARK_GRAY, top: PURPLE, bottom: NAVY, shoes: BROWN, skirt: true, accent: { part: 'cuffs', ramp: WHITE } } },
+  { id: 'resident_03', name: '최유나', windows: [[7, 21]], likes: ['farm', 'flowers', 'farmcoop'], town: 'garden', look: { head: HEAD.PONY, top: GREEN, bottom: DENIM, shoes: BROWN, accent: { part: 'pockets', ramp: KHAKI } } },
+  { id: 'resident_04', name: '박정우', windows: [[4, 12], [17, 22]], likes: ['fishing', 'plaza', 'mart'], errand: 'casino', town: 'market', look: { head: NEW_HEAD.NEW03, hair: BLACK, top: MUSTARD, bottom: KHAKI, shoes: BROWN, accent: { part: 'sleeves', ramp: NAVY } } },
+  { id: 'resident_05', name: '정소연', windows: [[10, 24]], likes: ['tower1', 'plaza', 'mart'], town: 'square', look: { head: HEAD.OLD6, top: PINK, bottom: NAVY, shoes: WHITE, skirt: true, accent: { part: 'collar', ramp: WHITE } } },
+  { id: 'resident_06', name: '이수빈', windows: [[11, 24]], likes: ['plaza', 'seat', 'campfire'], town: 'park', look: { head: HEAD.OLD0, hair: BLACK, top: NAVY, bottom: KHAKI, shoes: BROWN, accent: { part: 'collar', ramp: WHITE } } },
+  { id: 'resident_07', name: '오지훈', windows: [[12, 26]], likes: ['smithy', 'mart', 'plaza'], errand: 'labor', town: 'houses', look: { head: HEAD.OLD3, hair: BROWN, top: DENIM, bottom: DENIM, shoes: DARK_GRAY, accent: { part: 'pockets', ramp: WHITE } } },
+  { id: 'resident_08', name: '윤다희', windows: [[17, 29]], likes: ['plaza', 'campfire', 'path'], town: 'square', look: { head: HEAD.TWIN, top: BLACK, bottom: BLACK, shoes: DARK_GRAY, skirt: true, accent: { part: 'collar', ramp: PURPLE } } },
+  { id: 'resident_09', name: '강은채', windows: [[9, 22]], likes: ['plaza', 'flowers', 'fire'], town: 'garden', look: { head: NEW_HEAD.NEW04, hair: MUSTARD, top: BLOND, bottom: KHAKI, shoes: BROWN, skirt: true, accent: { part: 'cuffs', ramp: PURPLE } } },
+  { id: 'resident_10', name: '임재혁', windows: [[5, 19]], likes: ['plaza', 'path', 'campfire'], errand: 'casino', town: 'houses', look: { head: NEW_HEAD.NEW05, hair: BLACK, top: RED, bottom: NAVY, shoes: WHITE, accent: { part: 'sleeves', ramp: WHITE } } },
+  { id: 'resident_11', name: '백소희', windows: [[12, 26]], likes: ['tower1', 'plaza', 'mart'], errand: 'exchange', town: 'square', look: { head: NEW_HEAD.NEW02, top: KHAKI, bottom: KHAKI, shoes: BROWN, skirt: true, accent: { part: 'collar', ramp: BROWN } } },
+  { id: 'resident_12', name: '장병철', windows: [[18, 30]], likes: ['plaza', 'path', 'campfire'], town: 'houses', look: { head: NEW_HEAD.NEW06, hair: DARK_GRAY, top: DARK_GRAY, bottom: BLACK, shoes: BLACK, accent: { part: 'cuffs', ramp: BLACK } } },
+  { id: 'resident_13', name: '한지우', windows: [[14, 27]], likes: ['plaza', 'tower1', 'seat'], town: 'park', look: { head: HEAD.OLD5, hair: BROWN, top: GRAY, bottom: GREEN, shoes: WHITE, accent: { part: 'collar', ramp: GREEN } } },
 ];
 
 export function residentSpec(id: string): ResidentSpec | undefined {

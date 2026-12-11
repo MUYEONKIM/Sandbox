@@ -1,19 +1,24 @@
 import { XMAS } from './xmasFlag';
 import type { Color } from '../art/pixels';
-import { MAP_SIZE } from '../config';
+import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { GAMES, isGame, type GameId } from './casino';
 import { COUNTER_INFO, FLOORS, isTower, PANEL_INFO, VILLA_ROOMS, villaRoomId, type TowerId, type VillaRoomId } from './tower';
 import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMaps';
 
 const END = MAP_SIZE - 1;
+/** 시작마을 맨 끝 칸(2026-12-11 넓히기: 46칸 → 64칸, 귀퉁이 포탈 셋이 새 귀퉁이로 감) */
+const PLAINS_END = PLAINS_SIZE - 1;
 
-/** 맵의 네 귀퉁이 칸과 맵 안쪽으로 향하는 방향 */
-const CORNERS = {
-  top: { x: 0, y: 0, inX: 1, inY: 1 },
-  right: { x: END, y: 0, inX: -1, inY: 1 },
-  bottom: { x: END, y: END, inX: -1, inY: -1 },
-  left: { x: 0, y: END, inX: 1, inY: -1 },
-} as const;
+/** 한 변 끝 칸이 end인 맵의 네 귀퉁이 칸과 맵 안쪽으로 향하는 방향 */
+const cornersOf = (end: number) =>
+  ({
+    top: { x: 0, y: 0, inX: 1, inY: 1 },
+    right: { x: end, y: 0, inX: -1, inY: 1 },
+    bottom: { x: end, y: end, inX: -1, inY: -1 },
+    left: { x: 0, y: end, inX: 1, inY: -1 },
+  }) as const;
+const CORNERS = cornersOf(END);
+const PLAINS_CORNERS = cornersOf(PLAINS_END);
 
 type Corner = keyof typeof CORNERS;
 
@@ -560,8 +565,9 @@ export function isIndoor(id: MapId): boolean {
  * 포탈 색은 예전 던전 입장 빨강을 그대로 둔다(에이전트가 정함).
  */
 export const ADVENTURE_GATE = {
-  door: { x: END, y: END },
-  landing: { x: END - LANDING_ALONG, y: END - LANDING_ACROSS },
+  // 2026-12-11 넓히기 5B: 예전 아래 귀퉁이 (45, 45)에서 새 귀퉁이 (63, 63)으로(기획 3절). 도착 칸도 같은 규칙(귀퉁이에서 3칸·1칸)으로 옮김.
+  door: { x: PLAINS_END, y: PLAINS_END },
+  landing: { x: PLAINS_END - LANDING_ALONG, y: PLAINS_END - LANDING_ACROSS },
   name: '모험하기',
   accent: 0xff5a5a,
 };
@@ -861,8 +867,8 @@ export interface Portal {
   landing: { x: number; y: number };
 }
 
-function portalAt(corner: Corner, to: MapId): Portal {
-  const { x, y, inX, inY } = CORNERS[corner];
+function portalAt(corner: Corner, to: MapId, corners: ReturnType<typeof cornersOf> = CORNERS): Portal {
+  const { x, y, inX, inY } = corners[corner];
   return { x, y, to, landing: { x: x + inX * LANDING_ALONG, y: y + inY * LANDING_ACROSS } };
 }
 
@@ -892,7 +898,9 @@ function adventurePortals(id: AdventureMapId): Portal[] {
 export function portalsOf(id: MapId): Portal[] {
   if (isTower(id)) return FLOORS[id].portals;
   if (isAdventure(id)) return adventurePortals(id);
-  const portals = (Object.entries(MAPS[id].links) as [Corner, MapId][]).map(([corner, to]) => portalAt(corner, to));
+  // 시작마을 귀퉁이 포탈(농장·전쟁터)은 넓힌 맵의 귀퉁이 (63, 0)·(0, 63)이다(2026-12-11 넓히기 5B). 농장·전쟁터 쪽 포탈은 그 맵 귀퉁이 그대로다.
+  const corners = id === 'plains' ? PLAINS_CORNERS : CORNERS;
+  const portals = (Object.entries(MAPS[id].links) as [Corner, MapId][]).map(([corner, to]) => portalAt(corner, to, corners));
   if (id === 'plains') {
     // 건물 아홉 곳은 걸어서 지나가는 출입문이다(2026-11-28, VILLAGE_DOORS, 2026-12-06 성형외과를 더함). 창을 여는 간판·동굴·모험하기는 그대로 포탈이다.
     for (const door of VILLAGE_DOORS) portals.push(villageDoorPortal(door));

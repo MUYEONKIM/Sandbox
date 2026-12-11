@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { paintJumpShadow, paintSmoke } from '../art/effects';
 import { DECOR_LIFT, groundPieces, paintGround, TILE_CELL, trimGroundSides, worldRect } from '../art/ground';
+import { paintVillageField } from '../art/villageField';
 import { BackdropFloorJob, type FloorFrame, type FloorShaders, hasBackdropFloor, paintBackdropPlaceholder, paintBackdropTurn, paintWorkGround, paintWorkGroundSteps } from '../art/workGround';
 import type { BackdropSource } from '../art/backdropFloor';
 import {
@@ -11,7 +12,7 @@ import {
   paintRailing,
 } from '../art/interior';
 import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, type Art } from '../art/props';
-import { groundPoint, hasSprite, loadSpriteLater, sprite, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
+import { groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
@@ -90,7 +91,6 @@ import {
   CEIL_Z,
   JUMP_MS,
   JUMP_TILES,
-  MAP_SIZE,
   MAX_STACK,
   BUILD_RANGE,
   RUN_SPEED,
@@ -252,6 +252,7 @@ import {
   FUEL_GAP_MS,
   isFuelTile,
   propSeatAt,
+  seatFace,
   SPARKS,
   VILLAGE_CAMP_SIGNS,
   VILLAGE_FIRE,
@@ -335,20 +336,33 @@ function snowKindOf(id: MapId, map: GameMap) {
 
 /**
  * 시작마을 방향 r 바닥(2026-12-06 3단계): 미리 만든 그림을 읽고 풀릴 때까지 프레임마다 기다린 뒤 캔버스에 옮긴다(FloorBaker가 뒤집은 ImageBitmap으로 올림).
- * 못 읽으면 빈 캔버스다(배경 그림이 비침).
+ * 2026-12-11 넓히기 5A부터는 예전 46칸 그림으로 64칸 바닥을 나눠 굽는다(art/villageField.ts). 못 읽으면 빈 캔버스다(배경 그림이 비침).
  */
-function* fieldJob(r: number): Generator<void, HTMLCanvasElement, void> {
+function* fieldJob(r: number, map: () => GameMap, decode = false): Generator<void, HTMLCanvasElement, void> {
   const name = fieldSprite(r);
   const state = { now: hasSprite(name) ? 'ok' : 'wait' } as { now: 'wait' | 'ok' | 'fail' };
   if (state.now === 'wait') loadSpriteLater(name).then(() => (state.now = 'ok'), () => (state.now = 'fail'));
   while (state.now === 'wait') yield;
-  const canvas = document.createElement('canvas');
-  if (state.now === 'fail') return canvas;
-  const image = sprite(name);
-  canvas.width = image.width;
-  canvas.height = image.height;
-  canvas.getContext('2d')!.drawImage(image, 0, 0);
-  return canvas;
+  if (state.now === 'fail') return document.createElement('canvas');
+  // 쉬는 프레임에 굽는 때(FloorBaker)는 그림 파일을 다시 받아(브라우저 캐시) 메인 스레드 밖에서 ImageBitmap으로 푼 것으로 그린다.
+  // 그림 요소를 그대로 그리면 방향마다 처음 한 번 그 프레임이 약 17ms 멈췄다(img.decode()·createImageBitmap(그림 요소)도 같음).
+  // ImageBitmap(파일)으로는 0.5ms였다(2026-12-11 잰 값). 받지 못하면 그림 요소로 그린다.
+  let bitmap: ImageBitmap | null = null;
+  if (decode) {
+    const wait = { done: false };
+    fetch(spriteUrl(name))
+      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
+      .then((blob) => createImageBitmap(blob))
+      .then((image) => (bitmap = image))
+      .catch(() => undefined)
+      .finally(() => (wait.done = true));
+    while (!wait.done) yield;
+  }
+  try {
+    return yield* paintVillageField(bitmap ?? sprite(name), r, map());
+  } finally {
+    (bitmap as ImageBitmap | null)?.close();
+  }
 }
 
 /** 나눠 굽는 일을 이 프레임에 다 한다(들어오자마자 누른 때처럼 기다릴 수 없을 때). */
@@ -1016,7 +1030,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           : id === 'villa1'
             ? paintLobbyJob(r, this.world.map.size)
             : id === DEFAULT_MAP
-              ? fieldJob(r)
+              ? fieldJob(r, () => this.plainsMap(), true)
               : null,
     (id, r) => (this.backdropTurnOn(id) ? backdropTurnKey(id, r) : id === DEFAULT_MAP ? fieldKey(r) : floorKey(id, r)),
   );
@@ -1293,6 +1307,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return name;
   }
 
+  /** 시작마을 맵 자료(넓힌 바닥 굽기용): 지금 시작마을이면 그 자료, 아니면 한 번 만들어 둔다. */
+  private plainsMapCache: GameMap | null = null;
+  private plainsMap() {
+    if (this.mapId === DEFAULT_MAP && this.world) return this.world.map;
+    return (this.plainsMapCache ??= generateMap(DEFAULT_MAP));
+  }
+
   /** 맵 바닥 그림은 처음 들어갈 때 한 번만 그린다. 작업장은 길·밭고랑·물가까지 칠한 바닥이다(workGround.ts). */
   private groundTexture(id: MapId) {
     // 모험 맵 자료를 아직 못 읽었으면(읽기 실패) 빈 바닥을 따로 둔다. 읽은 뒤에 들어가면 제대로 그린다.
@@ -1317,11 +1338,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === DEFAULT_MAP) {
       const field = fieldKey(r);
       if (this.textures.exists(field)) return field;
-      if (hasSprite(fieldSprite(r))) {
-        this.textures.addImage(field, sprite(fieldSprite(r)));
-        return field;
-      }
-      // 첫 그리기(create)는 맵 자료를 받기 전이고 화면도 아직 0방향이라, 돌린 채 새로 고치면 읽지 않은 방향이다. showMap이 다시 고른다.
+      // 넓힌 바닥(2026-12-11 5A)은 들어올 때도 FloorBaker 맨 앞으로 굽고 다 구우면 바꿔 낀다(floorBaked).
+      // 한 프레임에 다 구워 올리면 약 70~100ms 멈췄다. 나눠 구우면 화면이 밝아지는 200ms(FADE_MS) 안에 끝난다.
+      // 첫 그리기(create)는 맵 자료를 받기 전이라 굽지 않는다. showMap이 다시 고른다.
       if (this.world) this.floorBaker.want(id, r, this.world.map.size, true);
       return '__DEFAULT';
     }
@@ -1748,7 +1767,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       if (smoke) {
         const chimney = VILLAGE_ART[now.name]?.chimney;
-        const n = MAP_SIZE;
+        const n = this.world.map.size;
         smoke.setVisible(chimney !== undefined);
         if (chimney) smoke.setPosition(now.left + chimney.x, now.top + chimney.y).setDepth(Math.max(depthOf(0, 0), depthOf(n, 0), depthOf(0, n), depthOf(n, n)));
       }
@@ -2046,7 +2065,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const smoke = this.add
       .image(left + at.x, top + at.y, SMOKE_FRAMES[0])
       .setOrigin(0.5, 1)
-      .setDepth(depthOf(MAP_SIZE, MAP_SIZE));
+      .setDepth(depthOf(this.world.map.size, this.world.map.size));
     this.chimneySmoke.push(smoke);
     this.mapImages.push(smoke);
     return smoke;
@@ -3081,11 +3100,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const key = fieldKey(r);
     let bakeMs = 0;
     if (!this.textures.exists(key)) {
-      if (!hasSprite(fieldSprite(r))) {
-        this.floorBaker.want(DEFAULT_MAP, r, this.world.map.size, true);
-        return 0;
-      }
-      this.textures.addImage(key, sprite(fieldSprite(r)));
+      // 넓힌 바닥(2026-12-11 5A)은 이 프레임에 굽지 않고 FloorBaker가 나눠 구운 뒤 바꿔 낀다(floorBaked).
+      if (!this.floorBaker.want(DEFAULT_MAP, r, this.world.map.size, true)) return 0;
       bakeMs = performance.now() - t0;
     }
     const before = this.ground.texture.key;
@@ -6905,9 +6921,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 맵 소품 자리(통나무·캠핑 의자): 소품 바닥 가운데에서 dx·dy, 앉는 면 높이 z. 깊이는 앉은 칸 깊이 ± 0.5(디자인 campfireSmall.common.seatsRule).
     const prop = id ? undefined : propSeatAt(this.mapId, x, y);
     if (prop) {
-      const back = prop.face === 'NW' || prop.face === 'NE';
+      const face = seatFace(prop, viewTurn());
+      const back = face === 'NW' || face === 'NE';
       const propPose = `sit${prop.z <= 5 ? 'Floor' : ''}${back ? 'Back' : ''}` as const;
-      const propFlip = prop.face === 'SE' || prop.face === 'NE';
+      const propFlip = face === 'SE' || face === 'NE';
       const c = gridToWorld(prop.cx, prop.cy);
       const { w: pw, h: ph, ax: pax, ay: pay } = lookBody().frames[propPose];
       const person = { x: Math.round(c.x + prop.dx), y: Math.round(c.y + prop.dy - prop.z), depth: depthOf(x, y) + (back ? -0.5 : 0.5) };

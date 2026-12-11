@@ -1,7 +1,7 @@
 import { Rng } from '../art/pixels';
 import { BLOCKS, type BlockId } from '../blocks';
 import type { SpriteName } from '../art/sprites';
-import { MAP_SIZE } from '../config';
+import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { CAMP_RESERVED, CAMP_TREES } from './campfire';
 import { CASTLE, isAdventure, isDungeon, MAPS, OFFICE, PORTAL_MARGIN, portalsOf, SHOP, type Area, type MapId, type WorkId } from './maps';
 import { layoutDungeon } from './dungeon';
@@ -29,6 +29,7 @@ import type { Tile } from './world';
 import { WORK_LAYOUTS } from './workLayouts';
 import { FARM_PROPS, farmFences, type FenceEdge } from './farmLayout';
 import { npcsOf } from './npcs';
+import { TOWN_RESERVED } from './townPlan';
 
 /** Void는 아무것도 없는 칸이다. 건물 안처럼 맵의 일부만 쓸 때 나머지를 채운다. */
 export const Terrain = { Ground: 0, Water: 1, Void: 2 } as const;
@@ -171,6 +172,8 @@ const FRONT_GAP = 3;
 /** 맵 한 변의 칸 수. 건물 층은 바닥에 맞추고, 모험 맵은 맵 자료 size(v5 64·46), 나머지 맵은 기본 크기다. 4층 숨은 방은 2026-11-27부터 따로 된 맵이라 4층은 바닥 크기로 돌아왔다. */
 export function mapSize(id: MapId) {
   if (isAdventure(id)) return advSize(id);
+  // 시작마을은 2026-12-11 넓히기로 64칸이다(config PLAINS_SIZE). 다른 바깥 맵은 46칸 그대로다.
+  if (id === 'plains') return PLAINS_SIZE;
   if (!isTower(id)) return MAP_SIZE;
   const [, , x1, y1] = FLOORS[id].area;
   return Math.max(MAP_SIZE, x1 + FRONT_GAP + 1, y1 + FRONT_GAP + 1);
@@ -295,7 +298,8 @@ export function generateMap(id: MapId): GameMap {
   // 캠프파이어 맵도 블록을 못 놓는다(2026-11-28 디자인 camp-map.json blocks: false, 서버 정책도 막음).
   const buildZones = isDungeon(id) || isAdventure(id) || id === 'campfire' ? [] : [bounds];
   // 시작마을 캠프파이어 광장 원 32칸과 일어나는 칸은 블록을 못 놓는다(사용자 "광장 원 안에는 블록을 못 놓게", 서버 plains_reserved).
-  const reserved: Tile[] = id === 'plains' ? [...CAMP_RESERVED] : [];
+  // 2026-12-11 넓히기 5B: 새 땅의 보행로·공공 자리·출입 끝·포탈 969칸을 더함(사용자 "ChatGPT 안", 서버 plains_reserved, townPlan.ts).
+  const reserved: Tile[] = id === 'plains' ? [...CAMP_RESERVED, ...TOWN_RESERVED] : [];
   const fences = id === 'farm' ? farmFences() : [];
   return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces };
 }

@@ -2,6 +2,7 @@ import { hourOfMinute, NPC_TUNING } from './npcTuning';
 import { RESIDENTS, type ResidentPlace, type ResidentSpec } from './residents';
 import { outdoorGeneralScenes, personCast, sceneLength, sceneLines, sceneRun, type SceneRun } from './scenes';
 import { XMAS } from './xmasFlag';
+import { TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZoneId } from './townPlan';
 
 /**
  * 신규 주민 하루 일정(2026-12-11 NPC 생활 2단계 2-1, 기획 01_SYSTEM_v2·03_v2, 피드백 F-01 F-07 F-09).
@@ -13,7 +14,7 @@ import { XMAS } from './xmasFlag';
  * 3. 상한(구현 계획 2-1): 한 맵에 동시에 낮 residentDayCap명, 밤(19~06시) residentNightCap명까지(npcTuning.ts, 2c까지는 6·3). 머무름마다 '바라는 사람'(위 1·2까지의 계획) 가운데 순위가 상한 안인지 머무는 분 내내 보고,
  *    한 번이라도 밖이면 그 머무름은 다른 맵(좋아하는 다른 맵, 없으면 집)으로 바꾼다. 지킴이 머무름이 언제나 앞 순위다.
  *    판정이 앞선 판정 결과에 기대지 않아서(바라는 사람만 봄) 몇 시를 물어도 바로 같은 답이 나온다.
- * 4. 마을 자리: 광장·길 자리 목록과 그루터기·통나무 자리. 같은 때 같은 자리를 바라는 앞 번호 주민이 있으면 다음 자리로 간다(겹치지 않음).
+ * 4. 마을 자리: 광장·길 자리 목록과 그루터기·통나무 자리. 넓힌 땅(town) 머무름은 그 주민 구역의 TOWN_SPOTS에서 고른다(2026-12-11 5C). 같은 때 같은 자리를 바라는 앞 번호 주민이 있으면 다음 자리로 간다(겹치지 않음).
  *    자리 목록은 리스폰·포탈·문과 문 앞·우편함·트리 앞·통나무·명예의 전당·게시판 칸에서 광장 자리는 2칸(포탈·문 앞은 3칸), 길 자리는 3칸 이상 떨어진 칸만 골랐다(F-07, 제가 정한 것).
  * 머무름이 끝나면 다음 장소로 걷는다. 마을을 떠나는 걸음은 머무름 끝 뒤 1분 안에 끝나고(셈에 넣음), 들어오는 걸음은 머무름 안이다.
  * 5. 다른 맵(2026-12-11 2b): 카페(아이티공간 1층)·상점·대장간·농협·성형외과·도박장·노동청·증권거래소·낚시터·캠프파이어는 그 맵 안에서도 보인다(`residentRoomLeg`).
@@ -34,7 +35,7 @@ const DAY_MIN = 1440;
 const LEAVE_MIN = 1;
 
 /** 마을 안 장소(그 밖은 다른 맵이나 집) */
-const VILLAGE: ReadonlySet<ResidentPlace> = new Set(['plaza', 'path', 'seat', 'fire', 'flowers']);
+const VILLAGE: ReadonlySet<ResidentPlace> = new Set(['plaza', 'path', 'seat', 'fire', 'flowers', 'town']);
 /** 맵 안에서도 주민이 보이는 다른 맵(장소 이름이 맵 id와 같다) */
 export const ROOM_MAPS = ['tower1', 'mart', 'smithy', 'farmcoop', 'clinic', 'casino', 'labor', 'exchange', 'fishing', 'campfire'] as const;
 export type RoomMap = (typeof ROOM_MAPS)[number];
@@ -76,14 +77,52 @@ export const PATH_SPOTS: readonly { x: number; y: number }[] = [
   { x: 1, y: 5 }, { x: 2, y: 7 },
   { x: 5, y: 1 }, { x: 7, y: 1 },
 ];
-/** 자리 key(plaza:i, path:i)의 칸 */
+/**
+ * 넓힌 땅의 서는 자리(2026-12-11 마을 넓히기 5C, 기획 TOWN_DECISIONS_1211 4절 표: 시장 12·공원 12·주택가 10·정원 10·새 광장 16곳, 무리 5·5·4·4·7곳).
+ * 위와 같은 규칙으로 골랐다(제가 정한 것): 네 방향 모두 가려지지 않고(occlusion.ts, 새 땅도 다시 잼), 이름표·말풍선 자리가 네 방향 모두에서
+ * 건물 이름표·포탈 안내와 겹치지 않고, 포탈·도착 칸·출입 끝에서 3칸 이상, 무리 안 사이 1칸, 무리끼리와 예전 자리에서 4칸 넘게 떨어진 칸.
+ * 공공 자리(townPlan.ts 'm'·'p'·'h'·'w'·'q')와 보행로를 먼저 골랐다. 줄마다 한 무리. 주민 넓힌 땅(town) 머무름과 행인 멈춤이 쓴다.
+ */
+export const TOWN_SPOTS: readonly { x: number; y: number }[] = [
+  // 시장 골목
+  { x: 55, y: 8 }, { x: 57, y: 8 }, { x: 56, y: 10 },
+  { x: 48, y: 16 }, { x: 50, y: 16 }, { x: 49, y: 18 },
+  { x: 57, y: 16 }, { x: 59, y: 16 },
+  { x: 49, y: 2 }, { x: 51, y: 2 },
+  { x: 49, y: 8 }, { x: 49, y: 10 },
+  // 산책 공원
+  { x: 57, y: 30 }, { x: 59, y: 30 }, { x: 58, y: 32 },
+  { x: 48, y: 41 }, { x: 50, y: 41 }, { x: 49, y: 43 },
+  { x: 57, y: 38 }, { x: 59, y: 38 },
+  { x: 50, y: 28 }, { x: 50, y: 30 },
+  { x: 49, y: 35 }, { x: 51, y: 35 },
+  // 주택가 길
+  { x: 11, y: 54 }, { x: 13, y: 54 }, { x: 12, y: 56 },
+  { x: 2, y: 50 }, { x: 4, y: 50 }, { x: 3, y: 48 },
+  { x: 10, y: 48 }, { x: 12, y: 48 },
+  { x: 24, y: 57 }, { x: 24, y: 59 },
+  // 정원 산책길
+  { x: 31, y: 54 }, { x: 33, y: 54 }, { x: 32, y: 56 },
+  { x: 37, y: 59 }, { x: 39, y: 59 }, { x: 38, y: 57 },
+  { x: 28, y: 49 }, { x: 30, y: 49 },
+  { x: 41, y: 49 }, { x: 41, y: 51 },
+  // 새 만남 광장
+  { x: 55, y: 53 }, { x: 57, y: 53 }, { x: 56, y: 55 },
+  { x: 48, y: 49 }, { x: 48, y: 51 }, { x: 46, y: 50 },
+  { x: 53, y: 61 }, { x: 55, y: 61 },
+  { x: 55, y: 48 }, { x: 57, y: 48 },
+  { x: 48, y: 56 }, { x: 50, y: 56 },
+  { x: 62, y: 53 }, { x: 62, y: 55 },
+  { x: 46, y: 61 }, { x: 48, y: 61 },
+];
+/** 자리 key(plaza:i, path:i, town:i)의 칸 */
 export function villageSpot(key: string): { x: number; y: number } | undefined {
   const [kind, n] = key.split(':');
-  return kind === 'plaza' ? PLAZA_SPOTS[Number(n)] : kind === 'path' ? PATH_SPOTS[Number(n)] : undefined;
+  return kind === 'plaza' ? PLAZA_SPOTS[Number(n)] : kind === 'path' ? PATH_SPOTS[Number(n)] : kind === 'town' ? TOWN_SPOTS[Number(n)] : undefined;
 }
 /** 자리 key → 같은 무리 자리 key들(자기 먼저, 나머지는 목록 차례). 2칸 안에 있는 자리끼리 잇는다. */
 export const SPOT_CLUSTER: ReadonlyMap<string, readonly string[]> = (() => {
-  const keys = [...PLAZA_SPOTS.map((_, i) => `plaza:${i}`), ...PATH_SPOTS.map((_, i) => `path:${i}`)];
+  const keys = [...PLAZA_SPOTS.map((_, i) => `plaza:${i}`), ...PATH_SPOTS.map((_, i) => `path:${i}`), ...TOWN_SPOTS.map((_, i) => `town:${i}`)];
   const at = keys.map((k) => villageSpot(k)!);
   const root = keys.map((_, i) => i);
   const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
@@ -99,20 +138,24 @@ export const SPOT_CLUSTER: ReadonlyMap<string, readonly string[]> = (() => {
   }
   return out;
 })();
-/** 그루터기·통나무 자리 수(campfire.ts PROP_SEATS.plains 차례): 크리스마스 7, 평소 8 */
-export const VILLAGE_SEAT_COUNT = XMAS ? 7 : 8;
+/** 그루터기·통나무 자리 수(campfire.ts PROP_SEATS.plains 차례): 크리스마스 7, 평소 8. 뒤에 넓힌 땅 벤치 14자리(2026-12-11, TOWN_BENCHES)와 그루터기(TOWN_STOOLS)가 붙는다 */
+export const VILLAGE_SEAT_COUNT = (XMAS ? 7 : 8) + TOWN_BENCHES.length + TOWN_STOOLS.length;
 /** 기본 방향에서 앞 그림(거래소)에 몸이 반쯤 가려지는 크리스마스 통나무 자리(게임에서 잰 것, occlusion.ts와 같은 기준). 주민이 고르지 않는다 */
 const HIDDEN_SEATS: readonly number[] = XMAS ? [1, 2] : [];
 
 /**
- * 집으로 드나드는 마을 가장자리 칸(제가 정한 것). 캠프파이어로 갈 때도 여기로 나간다.
+ * 집으로 드나드는 마을 가장자리 칸. 캠프파이어로 갈 때도 여기로 나간다. 행인도 여기로 드나든다(passers.ts).
+ * 2026-12-11 넓히기 5C(기획 4절 표): 예전 북쪽·서쪽 (24, 0)·(0, 40)은 그대로, 안쪽이 된 (20, 45)·(38, 45)·(45, 28)을 빼고
+ * 새 오른쪽 (63, 28)·(63, 49)와 새 아래 (10, 63)·(24, 63)·(42, 63)을 더해 일곱 곳(townPlan.ts 'g').
  */
 export const HOME_GATES: readonly { x: number; y: number }[] = [
   { x: 24, y: 0 },
   { x: 0, y: 40 },
-  { x: 20, y: 45 },
-  { x: 38, y: 45 },
-  { x: 45, y: 28 },
+  { x: 63, y: 28 },
+  { x: 63, y: 49 },
+  { x: 10, y: 63 },
+  { x: 24, y: 63 },
+  { x: 42, y: 63 },
 ];
 
 /** 다른 맵으로 드나드는 문(문 칸과 문 앞 칸, maps.ts VILLAGE_DOORS). 낚시터는 노동청 문, 농장은 오른쪽 귀퉁이 포탈이다. */
@@ -122,7 +165,8 @@ export const PLACE_DOORS: Partial<Record<ResidentPlace, { door: { x: number; y: 
   smithy: { door: { x: 23, y: 39 }, front: { x: 23, y: 40 } },
   farmcoop: { door: { x: 38, y: 8 }, front: { x: 38, y: 9 } },
   fishing: { door: { x: 8, y: 6 }, front: { x: 9, y: 6 } },
-  farm: { door: { x: 45, y: 0 }, front: { x: 42, y: 1 } },
+  // 농장 포탈은 2026-12-11 넓히기로 (45, 0)에서 (63, 0)으로 옮김(도착 칸 (60, 1))
+  farm: { door: { x: 63, y: 0 }, front: { x: 60, y: 1 } },
   clinic: { door: { x: 28, y: 6 }, front: { x: 28, y: 7 } },
   casino: { door: { x: 40, y: 38 }, front: { x: 41, y: 38 } },
   labor: { door: { x: 8, y: 6 }, front: { x: 9, y: 6 } },
@@ -289,7 +333,8 @@ function planOf(ord: number, day: number, win: number): Block[] {
   const choices = spec.errand ? [...spec.likes, spec.errand] : spec.likes;
   const weights = choices.map((_, i) => (i < spec.likes.length ? spec.likes.length - i : 1));
   // 시작마을 장소와 다른 맵 장소로 나눈다. 방문마다 그 시의 마을 몫(villageShare)으로 마을을 고르고, 아니면 다른 맵을 좋아하는 차례 무게로 고른다.
-  const villageChoices = choices.map(usable).filter(isVillage);
+  // 마을 장소는 좋아하는 마을 장소들(바꿔 쓴 뒤 같은 것은 하나로)에 그 주민의 새 구역(town, 2026-12-11 5C)을 더해 고르게 고른다.
+  const villageChoices = [...new Set([...choices.map(usable).filter(isVillage), 'town' as const])];
   const rooms = choices.map((c, i) => ({ place: usable(c), weight: weights[i] })).filter((c) => !isVillage(c.place));
   const roomTotal = rooms.reduce((a, c) => a + c.weight, 0);
   for (let t = day * DAY_MIN + s * 60, k = 0; t < end; k++) {
@@ -386,7 +431,7 @@ function placeOf(ord: number, block: Block): ResidentPlace | 'home' {
 }
 
 /** 머무는 동안 자리를 옮기는 장소: 마을 광장·길, 건물 안과 낚시터. 그루터기·통나무(마을 seat, 캠프파이어)는 옮기지 않는다. */
-const hopsHere = (place: ResidentPlace) => place === 'plaza' || place === 'path' || place === 'seat' || (isRoomMap(place) && place !== 'campfire');
+const hopsHere = (place: ResidentPlace) => place === 'plaza' || place === 'path' || place === 'seat' || place === 'town' || (isRoomMap(place) && place !== 'campfire');
 
 interface Hop {
   start: number;
@@ -434,9 +479,17 @@ const gateOf = (ord: number): Endpoint => {
   return { kind: 'home', gate, key: `home:${gate}` };
 };
 
-/** 마을 자리 후보 key 목록 */
-function candidates(place: ResidentPlace): string[] {
+/** 새 구역마다 넓힌 땅 자리 key(TOWN_SPOTS 차례) */
+const TOWN_KEYS = new Map<TownZoneId, string[]>();
+TOWN_SPOTS.forEach((p, i) => {
+  const zone = townZoneOf(p.x, p.y);
+  if (zone) TOWN_KEYS.set(zone, [...(TOWN_KEYS.get(zone) ?? []), `town:${i}`]);
+});
+
+/** 마을 자리 후보 key 목록(넓힌 땅은 주민 ord의 구역) */
+function candidates(place: ResidentPlace, ord: number): string[] {
   if (place === 'seat') return Array.from({ length: VILLAGE_SEAT_COUNT }, (_, i) => i).filter((i) => !HIDDEN_SEATS.includes(i)).map((i) => `seat:${i}`);
+  if (place === 'town') return TOWN_KEYS.get(RESIDENTS[ord].town) ?? [];
   const list = place === 'path' ? PATH_SPOTS : PLAZA_SPOTS;
   return list.map((_, i) => `${place === 'path' ? 'path' : 'plaza'}:${i}`);
 }
@@ -445,7 +498,7 @@ function endpointFromKey(key: string): Endpoint {
   const [kind, n] = key.split(':');
   const i = Number(n);
   if (kind === 'seat') return { kind: 'seat', seat: i, key };
-  const p = (kind === 'path' ? PATH_SPOTS : PLAZA_SPOTS)[i];
+  const p = villageSpot(key) ?? PLAZA_SPOTS[0];
   return { kind: 'spot', x: p.x, y: p.y, key };
 }
 
@@ -469,7 +522,14 @@ function spotOfHop(ord: number, block: Block, j: number): Endpoint {
   }
   const prev = j > 0 ? spotOfHop(ord, block, j - 1).key : null;
   const h = hash(block.day, ord, block.win * 64 + j, block.k + 1000);
-  const order = block.place === 'seat' ? (['seat', 'plaza', 'path'] as const) : block.place === 'path' ? (['path', 'plaza'] as const) : (['plaza', 'path'] as const);
+  const order =
+    block.place === 'seat'
+      ? (['seat', 'plaza', 'path'] as const)
+      : block.place === 'path'
+        ? (['path', 'plaza'] as const)
+        : block.place === 'town'
+          ? (['town', 'path', 'plaza'] as const)
+          : (['plaza', 'path'] as const);
   // 모여 서기: 다른 주민이 그때 서 있는 무리 자리의 빈 자리를 먼저 본다(그루터기는 빼고).
   // 혼자 서는 사람은 아무도 없는 무리 자리를 먼저 봐서 무리끼리 떨어진다(2026-12-11 PM 결정).
   const busy = (c: string) => (SPOT_CLUSTER.get(c) ?? [c]).some((k) => taken.has(k));
@@ -479,7 +539,9 @@ function spotOfHop(ord: number, block: Block, j: number): Endpoint {
   for (const want of group ? (['with', 'any'] as const) : (['alone', 'any'] as const)) {
     for (const avoidPrev of [true, false]) {
       for (const place of order) {
-        const list = candidates(place);
+        // 넓힌 땅 머무름은 같은 구역에서만 무리에 낀다(다른 곳 무리를 찾아 예전 광장으로 가지 않게)
+        if (want === 'with' && block.place === 'town' && place !== 'town') continue;
+        const list = candidates(place, ord);
         for (let i = 0; i < list.length && !chosen; i++) {
           const c = list[(h + i) % list.length];
           const fits = want === 'any' || (want === 'with' ? !c.startsWith('seat') && busy(c) : !busy(c));
@@ -600,8 +662,8 @@ const lastEndpoint = (ord: number, block: Block) => endpointOf(ord, block, villa
 /** 마을에서 본 머무름 조각(마을 머무름만 나누고, 다른 맵·집은 하나) */
 const villageHops = (ord: number, block: Block): readonly Hop[] => (isVillage(placeOf(ord, block)) ? hopsOf(ord, block) : [{ start: block.start, end: block.end }]);
 
-/** 거쳐 가는 칸 후보(광장·길 자리) */
-const VIA_SPOTS = [...PLAZA_SPOTS, ...PATH_SPOTS];
+/** 거쳐 가는 칸 후보(광장·길·넓힌 땅 자리) */
+const VIA_SPOTS = [...PLAZA_SPOTS, ...PATH_SPOTS, ...TOWN_SPOTS];
 /** 두 칸 사이 걷는 시간 어림(ms): 광장·길 자리끼리 실제 길 걸음 수는 칸 거리의 0.9배 + 1 정도(게임에서 잰 것), 한 걸음 0.4초 */
 export const walkGuess = (a: { x: number; y: number }, b: { x: number; y: number }, step = 400) => (Math.ceil(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 0.9) + 1) * step;
 /** 거쳐 가는 걷기 어림 상한(ms). npcWalker는 거쳐 가는 곳이 있는 걸음을 STROLL_WALK_MS까지 걷는다(길이 어림보다 길면 조금 빨리) */
