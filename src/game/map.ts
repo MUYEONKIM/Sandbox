@@ -29,7 +29,7 @@ import type { Tile } from './world';
 import { WORK_LAYOUTS } from './workLayouts';
 import { FARM_PROPS, farmFences, type FenceEdge } from './farmLayout';
 import { npcsOf } from './npcs';
-import { TOWN_RESERVED } from './townPlan';
+import { TOWN_FIXTURE_CELLS, TOWN_RESERVED } from './townPlan';
 
 /** Void는 아무것도 없는 칸이다. 건물 안처럼 맵의 일부만 쓸 때 나머지를 채운다. */
 export const Terrain = { Ground: 0, Water: 1, Void: 2 } as const;
@@ -199,6 +199,8 @@ export function generateMap(id: MapId): GameMap {
     scenery = village;
     buildings.push(...village.buildings);
     for (const { x, y } of village.water) terrain[x + y * size] = Terrain.Water;
+    // 2026-12-12 TZ2 마을 가구(탁자·의자·개집)와 이어지는 난간 칸은 지나갈 수 없다(townPlan.ts TOWN_FIXTURE_CELLS, 그림은 GameScene.showTownFurniture).
+    for (const { x, y } of TOWN_FIXTURE_CELLS) solid[x + y * size] = 1;
   } else if (isTower(id)) {
     terrain.fill(Terrain.Void);
     const [x0, y0, x1, y1] = FLOORS[id].area;
@@ -302,7 +304,8 @@ export function generateMap(id: MapId): GameMap {
   // 캠프파이어 맵도 블록을 못 놓는다(2026-11-28 디자인 camp-map.json blocks: false, 서버 정책도 막음).
   const buildZones = isDungeon(id) || isAdventure(id) || id === 'campfire' ? [] : [bounds];
   // 시작마을 블록 금지 칸(서버 plains_reserved): 2026-12-12 B2 배치로 예전 땅 전부와 새 땅의 자유 건축 칸 아닌 칸 3793칸
-  // (사용자 예전 땅 "금지하기", 필지 "무늬만", townPlan.ts). 이미 놓인 블록은 그대로 두고 지울 수 있다.
+  // (사용자 예전 땅 "금지하기", 필지 "무늬만", townPlan.ts). 같은 날 fix2로 빈터 여덟 곳도 꾸며 64×64 전부(사용자 "굳이 사용자가 꾸미기 위해서
+  // 빈공간으로 놔둘 필요없다"). 이미 놓인 블록은 그대로 두고 지울 수 있다.
   const reserved: Tile[] = id === 'plains' ? [...TOWN_RESERVED] : [];
   const fences = id === 'farm' ? farmFences() : [];
   return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces };

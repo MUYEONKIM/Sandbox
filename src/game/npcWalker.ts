@@ -123,6 +123,8 @@ class Walker {
   /** 그림 한 장 안 이 주민 장 이름 앞머리(행인은 나올 때마다 겉모습에 따라 바뀐다) */
   fp: string;
   leg: ResidentLeg | null = null;
+  /** 시작마을 야외 의자: 지금 일(leg)의 가는 곳을 바꿨으면 바꾸기 전 key. 다음 일은 바꾼 곳에서 떠난다(chairLeg) */
+  chairKey = '';
   /** 지금 걸음의 길(첫 칸 = 떠나는 칸)과 그 길을 찾은 때의 key(일정·맵 버전) */
   path: Tile[] | null = null;
   pathKey = '';
@@ -449,9 +451,53 @@ export class ResidentCrew {
         w.lookAt = null;
         w.recent = [];
       }
-      return leg;
+      return this.chairLeg(w, leg);
     }
-    return this.mapId === 'plains' ? residentLeg(w.spec.id, now) : residentRoomLeg(w.spec.id, this.mapId, now);
+    return this.mapId === 'plains' ? this.chairLeg(w, residentLeg(w.spec.id, now)) : residentRoomLeg(w.spec.id, this.mapId, now);
+  }
+
+  /**
+   * 시작마을 야외 의자(2026-12-12 TZ2, townPlan.ts TOWN_CHAIRS): 일이 바뀔 때 가는 의자에 누가 앉아 있거나 앉으러 가는 칸에 닿지 못하면
+   * 가장 가까운 다른 빈 의자로 바꾸고, 빈 의자가 없으면 그 의자 옆 칸에 선다(drawStay). 1층 카페(cafe.ts)와 같은 차례이되 마을 가운데에서 사라지지 않게
+   * 떠나기 대신 서 있는다(제가 정한 것). 다른 사람이 가는 의자는 고르지 않고, 다음 일은 바꾼 의자에서 떠난다. 벤치·그루터기는 예전 그대로다.
+   */
+  private chairLeg(w: Walker, leg: ResidentLeg | null): ResidentLeg | null {
+    const prev = w.leg;
+    const prevKey = w.chairKey;
+    w.chairKey = '';
+    if (!leg || this.mapId !== 'plains') return leg;
+    let { from, to } = leg;
+    if (from && prev && prevKey && from.key === prevKey) from = prev.to;
+    const seats = PROP_SEATS.plains ?? [];
+    if (to.kind === 'seat' && seats[to.seat]?.from) {
+      const world = this.world();
+      const ok = (i: number) => {
+        const seat = seats[i];
+        if (!seat?.from || this.seatBusy(seat.x, seat.y) || world.isOccupied(seat.x, seat.y)) return false;
+        return this.reachable(seat.from.x, seat.from.y, world);
+      };
+      const target = to.seat;
+      if (!ok(target)) {
+        const used = new Set<string>();
+        for (const o of this.list) if (o !== w && o.leg) used.add(o.leg.to.key);
+        const at = seats[target];
+        let best = -1;
+        let bestD = Infinity;
+        seats.forEach((seat, i) => {
+          if (i === target || used.has(`seat:${i}`) || !ok(i)) return;
+          const d = Math.hypot(seat.x - at.x, seat.y - at.y);
+          if (d < bestD) {
+            bestD = d;
+            best = i;
+          }
+        });
+        if (best >= 0) {
+          w.chairKey = to.key;
+          to = { kind: 'seat', seat: best, key: `seat:${best}` };
+        }
+      }
+    }
+    return from === leg.from && to === leg.to ? leg : { ...leg, from, to };
   }
 
   /** 머무는 자리에 그린다(서기, 그루터기·통나무면 앉기). */

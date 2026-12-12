@@ -105,6 +105,7 @@ import {
 } from '../config';
 import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, toView, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
+import { TOWN_FURNITURE, TOWN_RAILS, townRailMask } from './townPlan';
 import { cropOfSeed, isBlockItem, isGearRef, isPotion, isSeed, itemName, WEAPON_IDS, WEAPONS, type ItemId, type PotionId, type WeaponId } from '../items';
 import type {
   Bounty,
@@ -2221,6 +2222,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     if (id === 'farm') this.showFences();
+    if (id === DEFAULT_MAP) this.showTownFurniture();
     // 옥상 소품(바닥 그림과 같이 시간대 색을 곱함, 디자인 floorTint)
     if (id === 'rooftop' || id === 'villa3') this.floorTinted.push(...this.mapImages.slice(tintFrom));
     this.tintFloor();
@@ -2413,6 +2415,48 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const left = projectView(vx, vy + 1).x - Math.floor((fence.width - TILE_W) / 2);
     const top = projectView(vx + 1, vy + 1).y - fence.height;
     fence.setPosition(left, top).setDepth(100 + (vx + vy) * 10 - 5);
+  }
+
+  /**
+   * 시작마을 TZ2 가구와 이어지는 난간(2026-12-12, townPlan.ts TOWN_FURNITURE·TOWN_RAILS): 방 꾸미기 블록 그림을 블록과 같은 길로 그린다.
+   * 가구는 dressBlock(보기를 돌리면 그 방향 그림), 난간은 이웃 난간·건물 쪽으로 팔을 뻗은 이음 그림(dressTownRail)이다.
+   * 화면 밖 덩어리는 표시 목록에서 빼고(BlockChunks), 돌린 보기에서 포탈·문·NPC를 덮으면 반투명(keepViewClear)이다.
+   * 내 캐릭터 가림 검사(CoverFader)에는 가구만 넣는다. 난간은 14px로 낮아 뒤에 선 몸을 가리지 않는다(제가 정한 것).
+   */
+  private showTownFurniture() {
+    const placed: { image: Phaser.GameObjects.Image; dress: () => void; x: number; y: number }[] = [];
+    for (const { id, x, y } of TOWN_FURNITURE) {
+      const image = this.add.image(0, 0, '__DEFAULT');
+      const dress = () => this.dressBlock(image, id, x, y);
+      dress();
+      this.covers.add([image]);
+      placed.push({ image, dress, x, y });
+    }
+    for (const [style, cells] of TOWN_RAILS) {
+      for (const [x, y] of cells) {
+        const image = this.add.image(0, 0, '__DEFAULT');
+        const dress = () => this.dressTownRail(image, style, x, y);
+        dress();
+        placed.push({ image, dress, x, y });
+      }
+    }
+    for (const { image, x, y } of placed) {
+      this.mapImages.push(image);
+      this.viewCovers.push(image);
+      this.blockChunks.add(image, x, y);
+    }
+    this.viewRelayout.push(() => {
+      for (const { dress } of placed) dress();
+    });
+  }
+
+  /** 마을 난간 한 칸: 이음 비트(월드)를 지금 보기로 돌린 그림을 칸 가운데에 그 칸 깊이로 세운다(놓는 난간 블록과 같은 그림·자리). */
+  private dressTownRail(image: Phaser.GameObjects.Image, style: string, x: number, y: number) {
+    ensureRoomTextures(this);
+    const mask = viewMask(townRailMask(x, y));
+    const [, , w, h, ax, ay] = wallFrame(style, mask);
+    const c = tileCenter(x, y);
+    return keepDepth(image.setTexture(wallSheet(style), `${style}:${mask}`).setOrigin(ax / w, ay / h).setPosition(c.x, c.y), areaDepth(x, y, 1, 1));
   }
 
   /** 작업장의 장식 벽 */

@@ -4,6 +4,8 @@ import { outdoorGeneralScenes, personCast, sceneLength, sceneLines, sceneRun, ty
 import { XMAS } from './xmasFlag';
 import { CAFE_RESIDENT_SEATS } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZoneId } from './townPlan';
+// 2026-12-12 TZ2 야외 의자(1층 카페 B2와 합칠 때 부딪히지 않게 따로 가져옴)
+import { TOWN_CHAIRS } from './townPlan';
 
 /**
  * 신규 주민 하루 일정(2026-12-11 NPC 생활 2단계 2-1, 기획 01_SYSTEM_v2·03_v2, 피드백 F-01 F-07 F-09).
@@ -100,17 +102,21 @@ export const SPOT_CLUSTER: ReadonlyMap<string, readonly string[]> = (() => {
   }
   return out;
 })();
-/** 시작마을 앉는 자리 수(campfire.ts PROP_SEATS.plains 차례): 2026-12-12 B2 벤치 37과 모닥불 둘레 그루터기(크리스마스가 아닐 때 4) */
-export const VILLAGE_SEAT_COUNT = TOWN_BENCHES.length + TOWN_STOOLS.length;
+/**
+ * 시작마을 앉는 자리 수(campfire.ts PROP_SEATS.plains 차례): 벤치(2026-12-12 TZ2 35), 모닥불 둘레 그루터기(크리스마스가 아닐 때 4),
+ * 같은 날 TZ2 야외 의자 10(맨 뒤, townPlan.ts TOWN_CHAIRS)
+ */
+export const VILLAGE_SEAT_COUNT = TOWN_BENCHES.length + TOWN_STOOLS.length + TOWN_CHAIRS.length;
 /**
  * 앞 그림에 몸이 가려지는 자리(게임에서 잰 것, occlusion.ts와 같은 기준). 주민이 고르지 않는다.
- * 2026-12-12 B2: 기본 방향에서 앉은 몸(높이 32, 앉는 높이 8)이 가려지는 벤치 다섯(빌라·증권거래소·성형외과·대장간 뒤, 가로등 뒤)은 꾸밈으로만 둔다(제가 정한 것).
+ * 2026-12-12 B2: 기본 방향에서 앉은 몸(높이 32, 앉는 높이 8)이 가려지는 벤치는 꾸밈으로만 둔다(제가 정한 것). TZ2에서 가로등을 옮겨 (37, 56)이 풀려 넷(빌라·증권거래소·성형외과·대장간 뒤).
  * 돌린 방향에서만 가려지는 자리는 예전처럼 그대로 앉는다. 차례는 철마다 그루터기 수가 달라 벤치 칸으로 찾는다.
  */
-const HIDDEN_BENCHES = new Set(['15,2', '14,7', '26,0', '3,29', '37,56']);
-const HIDDEN_SEATS: readonly number[] = TOWN_BENCHES.flatMap((b, j) =>
-  HIDDEN_BENCHES.has(`${b.x},${b.y}`) ? [j < PLAZA_BENCH_COUNT ? j : j + TOWN_STOOLS.length] : [],
-);
+const HIDDEN_BENCHES = new Set(['15,2', '14,7', '26,0', '3,29']);
+const HIDDEN_SEATS: readonly number[] = [
+  ...TOWN_BENCHES.flatMap((b, j) => (HIDDEN_BENCHES.has(`${b.x},${b.y}`) ? [j < PLAZA_BENCH_COUNT ? j : j + TOWN_STOOLS.length] : [])),
+  ...TOWN_CHAIRS.flatMap(([x, y], k) => (HIDDEN_BENCHES.has(`${x},${y}`) ? [TOWN_BENCHES.length + TOWN_STOOLS.length + k] : [])),
+];
 /** 주민이 고르는 시작마을 앉는 자리 차례(가려지는 자리를 뺀 것). 행인도 이 자리만 쓴다(passers.ts, 2026-12-12 기획 A-4) */
 export const OPEN_SEATS: readonly number[] = Array.from({ length: VILLAGE_SEAT_COUNT }, (_, i) => i).filter((i) => !HIDDEN_SEATS.includes(i));
 /** 가운데 광장 앉는 자리 수(PROP_SEATS.plains 앞쪽): 광장 벤치 다섯과 그루터기(크리스마스가 아닐 때 넷). 그 뒤는 다른 구역 벤치다 */

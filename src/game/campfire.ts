@@ -4,7 +4,7 @@ import { depthOf, gridToWorld } from '../iso';
 import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
-import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS } from './townPlan';
+import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -84,7 +84,7 @@ export interface PropSeat {
   face: 'SE' | 'SW' | 'NW' | 'NE';
   /** 앞뒤가 있는 소품(벤치)이라 화면을 돌리면 보는 쪽도 같이 돈다. 없으면 face는 화면 방향 그대로(둥근 그루터기·통나무) */
   turns?: boolean;
-  /** 주민·행인이 앉으러 가는 칸(1층 카페, cafe.ts). 없으면 둘레에서 닿는 칸 */
+  /** 주민·행인이 앉으러 가는 칸(1층 카페 cafe.ts, 시작마을 야외 의자 TOWN_CHAIR_SEATS). 없으면 둘레에서 닿는 칸 */
   from?: { x: number; y: number };
 }
 
@@ -113,6 +113,11 @@ export const XMAS_PLAINS_SEATS: PropSeat[] = [];
 const BENCH_Z = 8;
 export const TOWN_BENCH_SEATS: PropSeat[] = TOWN_BENCHES.flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, BENCH_Z, 'SE']]).map((seat) => ({ ...seat, turns: true })));
 /**
+ * 2026-12-12 TZ2 야외 의자(townPlan.ts TOWN_CHAIRS, rd_chair_wood 한 칸 한 사람) 자리: 앉는 높이는 블록 윗면 11(roomDecor.ts),
+ * 보는 쪽은 탁자 쪽이고 화면을 돌리면 같이 돈다. 주민·행인은 TZ_seats.csv의 다가가는 칸(from)으로 와서 앉는다.
+ */
+export const TOWN_CHAIR_SEATS: PropSeat[] = TOWN_CHAIRS.map(([x, y, face, fx, fy]) => ({ ...seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 11, face]])[0], turns: true, from: { x: fx, y: fy } }));
+/**
  * 모닥불 둘레 그루터기(townPlan.ts TOWN_STOOLS, 크리스마스가 아닐 때) 자리: 앉는 높이 9. 모두 모닥불(27~28, 22~23)을 보고,
  * 화면을 돌려도 모닥불을 보게 같이 돈다(제가 정한 것: 불이 화면 왼쪽인 (29, 21)은 남서, 위인 (29, 24)는 북서, 오른쪽인 (26, 24)는 남동, 오른쪽 위인 (27, 24)는 북동.
  * 왼쪽·오른쪽은 앞모습이 보이는 쪽을 골랐다).
@@ -125,7 +130,7 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   // 1층 카페 25자리(2026-12-12 안 B2, cafe.ts CAFE_SEATS 차례)
   tower1: CAFE_SEATS,
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
-  plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT)],
+  plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [
     // camp/log-a (21~23, 20)
     ...seatsOf(21, 20, 3, 1, [

@@ -33,7 +33,7 @@ const FIXED_TREES: Tree[] = [
   // 명예의 전당 간판과 게시판(B2 시장 어귀, maps.ts)
   { sprite: FAME.sprite, x: FAME.x, y: FAME.y },
   { sprite: BOARD.sprite, x: BOARD.x, y: BOARD.y },
-  // 벤치 37(townPlan.ts TOWN_BENCHES, 앉는 자리 campfire.ts TOWN_BENCH_SEATS)
+  // 벤치 33(townPlan.ts TOWN_BENCHES, 앉는 자리 campfire.ts TOWN_BENCH_SEATS)
   ...TOWN_BENCHES.map(({ x, y }) => ({ sprite: 'villa/bench-out' as SpriteName, x, y })),
 ];
 
