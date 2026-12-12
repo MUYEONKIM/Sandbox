@@ -2290,13 +2290,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.residents.show(id);
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP)).flatMap((door) => door.images);
-    this.keepClear.guard([
-      ...this.portalSprites.map(({ image }) => image),
-      ...boards,
-      ...entrances,
-      ...this.mailboxStrips,
-      ...this.npcs.all.map(({ image }) => image),
-    ]);
+    this.keepClear.guard(
+      [...this.portalSprites.map(({ image }) => image), ...boards, ...entrances, ...this.mailboxStrips, ...this.npcs.all.map(({ image }) => image)],
+      this.portalFrameSets(),
+    );
     this.clearAdventurePortals();
     if (turnFloor) this.enterTurnMap(id);
     // 크리스마스 작업장: 소품·나무·자원 그림 위쪽 가장자리에 눈을 얹은 사본으로 바꿔 낀다(그림마다 한 번, 그리는 수는 그대로).
@@ -2367,8 +2364,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.portalSprites = this.portalSprites.filter(({ portal }) => next.has(key(portal)));
     for (const portal of want) if (!have.has(key(portal))) this.portalSprites.push(this.addPortalSprite(portal));
     this.world.portals.splice(0, this.world.portals.length, ...want);
-    this.keepClear.guard(this.portalSprites.map(({ image }) => image));
+    this.keepClear.guard(
+      this.portalSprites.map(({ image }) => image),
+      this.portalFrameSets(),
+    );
     this.clearAdventurePortals();
+  }
+
+  /** 포탈 그림마다 돌아가는 그림 8장(keepClear가 덮는지 볼 때 모두 본다, 2026-12-12) */
+  private portalFrameSets() {
+    return new Map(
+      this.portalSprites.map(({ portal, image }) => [image, Array.from({ length: PORTAL_FRAMES }, (_, f) => this.textures.getFrame(this.portalTexture(portal, f)))] as const),
+    );
   }
 
   /** 입구 맵 지역 포탈 이름표 두 줄(디자인 세션 시안): "1 평원" / "Lv. 1 ~ 5,200". 이길 확률 색은 없앴다(2026-11-18 사용자). */

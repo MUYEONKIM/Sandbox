@@ -11,14 +11,21 @@ export const KEEP_CLEAR_ALPHA = 0.5;
  */
 export class KeepClear {
   private guarded: Phaser.GameObjects.Image[] = [];
+  /**
+   * 그림이 돌아가며 바뀌는 지킬 그림(포탈 8장)의 모든 그림. 덮는지 볼 때 지금 그림 하나가 아니라 이 그림 모두를 본다
+   * (2026-12-12: 놓을 때·돌릴 때 마침 좁은 그림이면 덮는 블록·소품이 반투명이 되지 않던 것).
+   */
+  private frames = new Map<Phaser.GameObjects.Image, readonly Phaser.Textures.Frame[]>();
 
-  /** 맵에 들어가 포탈과 안내판을 그린 뒤 부른다. */
-  guard(images: Phaser.GameObjects.Image[]) {
+  /** 맵에 들어가 포탈과 안내판을 그린 뒤 부른다. frames는 그림이 바뀌는 것(포탈)의 모든 그림 */
+  guard(images: Phaser.GameObjects.Image[], frames?: ReadonlyMap<Phaser.GameObjects.Image, readonly Phaser.Textures.Frame[]>) {
     this.guarded = images;
+    this.frames = new Map(frames ?? []);
   }
 
   clear() {
     this.guarded = [];
+    this.frames.clear();
   }
 
   /** 이 그림이 지킬 그림보다 앞에 그려지면서 그 보이는 픽셀을 하나라도 덮는지 */
@@ -62,16 +69,25 @@ export class KeepClear {
     return false;
   }
 
-  /** rows가 있으면 b의 위 rows줄만 본다. */
+  /** rows가 있으면 b의 위 rows줄만 본다. b가 그림이 바뀌는 지킬 그림이면 그 그림 모두 가운데 하나라도 겹치면 덮는 것이다. */
   private overlaps(a: Phaser.GameObjects.Image, b: Phaser.GameObjects.Image, rows?: number) {
+    const all = this.frames.get(b);
+    if (!all) return this.overlapsFrame(a, b, b.frame, rows);
+    return all.some((frame) => this.overlapsFrame(a, b, frame, rows));
+  }
+
+  /** b를 그림 frame으로 그렸을 때(제자리·같은 원점 비율) a와 겹치는지 */
+  private overlapsFrame(a: Phaser.GameObjects.Image, b: Phaser.GameObjects.Image, frame: Phaser.Textures.Frame, rows?: number) {
     const ax = Math.round(a.x - a.displayOriginX);
     const ay = Math.round(a.y - a.displayOriginY);
-    const bx = Math.round(b.x - b.displayOriginX);
-    const by = Math.round(b.y - b.displayOriginY);
+    const bw = frame === b.frame ? b.width : frame.realWidth;
+    const bh = frame === b.frame ? b.height : frame.realHeight;
+    const bx = Math.round(b.x - (frame === b.frame ? b.displayOriginX : b.originX * bw));
+    const by = Math.round(b.y - (frame === b.frame ? b.displayOriginY : b.originY * bh));
     // 테두리 상자부터 본다. 겹치지 않으면 알파 값을 읽지 않는다.
-    if (ax >= bx + b.width || bx >= ax + a.width || ay >= by + b.height || by >= ay + a.height) return false;
+    if (ax >= bx + bw || bx >= ax + a.width || ay >= by + bh || by >= ay + a.height) return false;
     const ma = alphaMask(a.frame);
-    const mb = alphaMask(b.frame);
+    const mb = alphaMask(frame);
     if (!ma || !mb) return false;
     const left = Math.max(ax, bx);
     const top = Math.max(ay, by);

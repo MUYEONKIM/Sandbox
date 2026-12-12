@@ -12,7 +12,7 @@ import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, passerReady, visi
 import type { CrowdSpeaker, CrowdSay } from './chatter';
 import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentDialogLine, residentLine, type LineContext } from './residentLines';
 import { RESIDENTS, residentLook, type ResidentSpec } from './residents';
-import { HOME_GATES, isRoomMap, PLACE_DOORS, ROOM_DOORS, ROOM_SPOTS, residentLeg, residentRoomLeg, STROLL_WALK_MS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
+import { HOME_GATES, isRoomMap, PATH_SPOTS, PLACE_DOORS, PLAZA_SPOTS, ROOM_DOORS, ROOM_SPOTS, residentLeg, residentRoomLeg, STROLL_WALK_MS, TOWN_SPOTS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
 import type { SceneActor, SceneRun } from './scenes';
 import type { Tile, World } from './world';
 import { snowOn } from './xmas';
@@ -189,6 +189,13 @@ class Walker {
   }
 }
 
+/** 시작마을 서는 자리(광장·길·넓힌 땅). 열쇠는 주민 일정·행인과 같다(plaza:i, path:i, town:i) */
+const VILLAGE_STAND_SPOTS: readonly { x: number; y: number; key: string }[] = [
+  ...PLAZA_SPOTS.map((p, i) => ({ x: p.x, y: p.y, key: `plaza:${i}` })),
+  ...PATH_SPOTS.map((p, i) => ({ x: p.x, y: p.y, key: `path:${i}` })),
+  ...TOWN_SPOTS.map((p, i) => ({ x: p.x, y: p.y, key: `town:${i}` })),
+];
+
 export class ResidentCrew {
   private readonly walkers = RESIDENTS.map((spec) => new Walker(spec));
   /** 이 맵의 행인(시작마을)·익명 방문자(다른 맵) 줄. 맵을 옮길 때마다 새로 만든다 */
@@ -309,10 +316,14 @@ export class ResidentCrew {
           this.hide(w);
           continue;
         }
+        // 지난 일의 가는 곳을 바꿔 두었으면(막힌 자리) 다음 일의 떠나는 곳도 같은 자리로 둔다(2026-12-12, 서 있던 곳에서 떠나게)
+        const prevTo = w.leg?.to.key;
+        const carry = prevTo !== undefined && w.subsVersion === this.version ? w.subs.get(prevTo) : undefined;
         w.leg = this.legOf(w, now);
         w.path = null;
         w.pathKey = '';
         w.subs.clear();
+        if (carry && prevTo !== undefined && w.leg?.from?.key === prevTo) w.subs.set(prevTo, carry);
       }
       const leg = w.leg;
       if (w.rejoin && (!leg || w.rejoin.legStart !== leg.start)) w.rejoin = null;
@@ -325,8 +336,9 @@ export class ResidentCrew {
         continue;
       }
       // 1층 카페: 블록에 막힌 자리는 다른 자리 → 서는 자리 → 문(방문 끝) 차례로 바꾼다(2026-12-12 안 B2).
-      const to = this.mapId === 'tower1' ? this.cafeEnd(w, leg.to, world) : leg.to;
-      const from = this.mapId === 'tower1' && leg.from ? this.cafeEnd(w, leg.from, world) : leg.from;
+      // 시작마을: 블록에 막힌 서는 자리는 건너뛰어 가까운 다른 서는 자리로 간다(2026-12-12 블록 놓기 허용).
+      const from = !leg.from ? null : this.mapId === 'tower1' ? this.cafeEnd(w, leg.from, world) : this.mapId === 'plains' ? this.townEnd(w, leg.from, world) : leg.from;
+      const to = this.mapId === 'tower1' ? this.cafeEnd(w, leg.to, world) : this.mapId === 'plains' ? this.townEnd(w, leg.to, world, from?.key) : leg.to;
       if (!to) {
         this.hide(w);
         continue;
@@ -1038,6 +1050,43 @@ export class ResidentCrew {
         if (free) out = { kind: 'spot', x: free.x, y: free.y, key: `room:${free.i}` };
       }
     }
+    w.subs.set(end.key, out);
+    return out;
+  }
+
+  /**
+   * 시작마을 서는 자리 바꾸기(2026-12-12 사용자 "마을에는 … 모두 커스텀으로 블록노고 할 수 있도록한다", 서는 자리에도 블록을 놓는다).
+   * 자리 칸에 바닥 타일·깔개가 아닌 블록이 있거나 닿지 못하면 그 자리를 건너뛰어, 다른 사람이 가지 않는 가장 가까운 빈 서는 자리로 간다.
+   * 바꿀 곳이 없으면 그대로 두고 가장 가까운 닿는 칸에 선다(cellOf). 막히지 않은 자리는 칸 둘을 보는 것뿐이고, 바꾼 것은 블록이 바뀔 때까지 기억한다.
+   * avoid(가는 곳을 바꿀 때 떠나는 자리)는 고르지 않는다: 떠난 자리로 되돌아가 제자리에 서 있지 않게.
+   */
+  private townEnd(w: Walker, end: Endpoint, world: World, avoid?: string): Endpoint {
+    if (end.kind !== 'spot') return end;
+    const free = (x: number, y: number) => world.isFlatStack(x, y) && this.reachable(x, y, world);
+    if (free(end.x, end.y)) return end;
+    if (w.subsVersion !== this.version) {
+      w.subs.clear();
+      w.subsVersion = this.version;
+    }
+    const known = w.subs.get(end.key);
+    if (known) return known;
+    const used = new Set<string>();
+    for (const o of this.list) {
+      if (o === w || !o.leg) continue;
+      used.add(o.leg.to.key);
+      for (const sub of o.subs.values()) if (sub) used.add(sub.key);
+    }
+    let best: (typeof VILLAGE_STAND_SPOTS)[number] | null = null;
+    let bestD = Infinity;
+    for (const p of VILLAGE_STAND_SPOTS) {
+      if (p.key === end.key || p.key === avoid || used.has(p.key) || !free(p.x, p.y)) continue;
+      const d = Math.hypot(p.x - end.x, p.y - end.y);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    const out: Endpoint = best ? { kind: 'spot', x: best.x, y: best.y, key: best.key } : end;
     w.subs.set(end.key, out);
     return out;
   }

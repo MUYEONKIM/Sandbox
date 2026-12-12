@@ -28,26 +28,31 @@ export const NPC_TUNING = {
   /**
    * 시작마을 행인 목표. 2026-12-12 사용자 "마을에 돌아다니는 행인이 너무 많다"로 기획 CHATGPT_REPLY_NPC_DETAIL_1211.md A-1 표 그대로
    * (18시 주민 10 + 행인 36 = 46명). 그 전(5C, 64칸) 값 34 34 28 28 28 33 33 42 42 46 51 51 52 52 53 53 53 58 58 57 57 52 43 43.
+   * 2026-12-12 사용자 "이름 없이 돌아다니는 NPC 들은 1/3 으로 줄인다"(PM 전달)로 시마다 1/3 반올림(그 전 값 18 18 16 16 16 18 18 24 24 26 30 30 32 32 32 32 32 36 36 34 34 30 24 24).
    */
-  villagePassers: [18, 18, 16, 16, 16, 18, 18, 24, 24, 26, 30, 30, 32, 32, 32, 32, 32, 36, 36, 34, 34, 30, 24, 24] as Hourly,
+  villagePassers: [6, 6, 5, 5, 5, 6, 6, 8, 8, 9, 10, 10, 11, 11, 11, 11, 11, 12, 12, 11, 11, 10, 8, 8] as Hourly,
   /** 마을 주민 상한 = 목표 + 이만큼(2-1 '방문 전환 때 ±2명') */
   villageResidentSlack: 2,
   /** 건물 안 등 다른 맵 하나에 동시에 있을 수 있는 고정 주민 수(나머지는 익명 방문자, 제가 정한 것) */
   roomResidentCap: 3,
 
   // ── 다른 맵 익명 방문자(2-2 표의 방문자 목표에서 주민 몫을 뺀 줄 수, 제가 정한 것) ──
-  /** 맵마다 방문자 줄 수: [06~24시, 00~06시]. 한 줄은 칸 시간의 대부분 동안 그 맵에 있다 */
+  /**
+   * 맵마다 방문자 줄 수: [06~24시, 00~06시]. 한 줄은 칸 시간의 대부분 동안 그 맵에 있다.
+   * 2026-12-12 사용자 "이름 없이 돌아다니는 NPC 들은 1/3 으로 줄인다"로 1/3 반올림(제가 정한 것: 낮 2명 맵은 1명, 새벽 1명 맵은 0명).
+   * 그 전 값 tower1 5·3, mart 3·2, farmcoop 3·2, smithy·labor·clinic·exchange 2·1, casino·fishing·campfire 3·2.
+   */
   roomVisitorLanes: {
-    tower1: [5, 3],
-    mart: [3, 2],
-    farmcoop: [3, 2],
-    smithy: [2, 1],
-    labor: [2, 1],
-    clinic: [2, 1],
-    exchange: [2, 1],
-    casino: [3, 2],
-    fishing: [3, 2],
-    campfire: [3, 2],
+    tower1: [2, 1],
+    mart: [1, 1],
+    farmcoop: [1, 1],
+    smithy: [1, 0],
+    labor: [1, 0],
+    clinic: [1, 0],
+    exchange: [1, 0],
+    casino: [1, 1],
+    fishing: [1, 1],
+    campfire: [1, 1],
   } as Readonly<Record<string, readonly [number, number]>>,
   /** 방문자 한 번 칸(초) */
   roomVisitorSlotS: 150,
@@ -98,12 +103,16 @@ export const NPC_TUNING = {
     look: { share: 30, s: [35, 80] },
     chat: { share: 20, s: [20, 45] },
   } as const,
-  /** 행인이 동시에 앉는 사람 상한과 구역별 상한(A-4). 전체 상한이 먼저다 */
-  passerSitMax: 8,
-  passerSitZone: { plaza: 2, market: 1, park: 2, houses: 1, garden: 1, square: 2 } as Readonly<Record<string, number>>,
+  /**
+   * 행인이 동시에 앉는 사람 상한과 구역별 상한(A-4). 전체 상한이 먼저다.
+   * 2026-12-12 행인 1/3로 8 → 3, 구역은 2였던 곳을 1로(제가 정한 것: 그 전 plaza 2·market 1·park 2·houses 1·garden 1·square 2).
+   */
+  passerSitMax: 3,
+  passerSitZone: { plaza: 1, market: 1, park: 1, houses: 1, garden: 1, square: 1 } as Readonly<Record<string, number>>,
   /**
    * 구역 나눔 목표(A-6, 걷는 사람 포함): 18시 46명 기준과 새벽 18명 기준. 행인이 들를 곳을 고를 때 이 무게로 구역을 고른다
    * (시마다 행인 목표로 두 표 사이를 잇는다, 제가 정한 것). path는 예전 길, plaza는 예전 광장.
+   * 무게로만 쓰므로 2026-12-12 행인을 1/3로 줄일 때 그대로 두었다(구역 몫은 전과 같음, 제가 정한 것).
    */
   passerZonePeak: { plaza: 12, path: 8, market: 6, park: 6, houses: 4, garden: 4, square: 6 } as Readonly<Record<string, number>>,
   passerZoneDawn: { plaza: 4, path: 3, market: 2, park: 2, houses: 2, garden: 2, square: 3 } as Readonly<Record<string, number>>,
