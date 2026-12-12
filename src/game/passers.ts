@@ -270,7 +270,8 @@ type LookSpot = AreaSpot & { face: Cell };
 const SEATS: readonly SeatSpot[] = OPEN_SEATS.flatMap((i) => {
   const seat = PROP_SEATS.plains?.[i];
   if (!seat) return [];
-  const zone: PasserZone = i < PLAZA_SEAT_COUNT ? 'plaza' : (townZoneOf(seat.x, seat.y) ?? 'path');
+  // 가운데 광장(C) 야외 의자도 광장 자리로 센다(2026-12-12 TZ2).
+  const zone: PasserZone = i < PLAZA_SEAT_COUNT || townAreaOf(seat.x, seat.y) === 'C' ? 'plaza' : (townZoneOf(seat.x, seat.y) ?? 'path');
   return [{ ep: { kind: 'seat', seat: i, key: `seat:${i}` } as Endpoint, x: seat.x, y: seat.y, zone }];
 });
 
