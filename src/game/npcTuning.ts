@@ -26,10 +26,10 @@ export const NPC_TUNING = {
   /** 시작마을 고정 주민 목표 */
   villageResidents: [4, 4, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7, 8, 8, 8, 9, 10, 8, 8, 7, 5, 5] as Hourly,
   /**
-   * 시작마을 행인 목표. 64칸 마을(2026-12-11 5C, PM 결정 '성능이 버티면 넓이에 맞춰 올림'): 주민+행인 합을 예전 LIVELY 값의 1.9배로 하고
-   * 주민 목표는 그대로라 늘어난 몫은 행인이다(제가 정한 것). 예전 값 16 16 14 14 14 16 16 20 20 22 24 24 24 24 24 24 24 26 26 26 26 24 20 20.
+   * 시작마을 행인 목표. 2026-12-12 사용자 "마을에 돌아다니는 행인이 너무 많다"로 기획 CHATGPT_REPLY_NPC_DETAIL_1211.md A-1 표 그대로
+   * (18시 주민 10 + 행인 36 = 46명). 그 전(5C, 64칸) 값 34 34 28 28 28 33 33 42 42 46 51 51 52 52 53 53 53 58 58 57 57 52 43 43.
    */
-  villagePassers: [34, 34, 28, 28, 28, 33, 33, 42, 42, 46, 51, 51, 52, 52, 53, 53, 53, 58, 58, 57, 57, 52, 43, 43] as Hourly,
+  villagePassers: [18, 18, 16, 16, 16, 18, 18, 24, 24, 26, 30, 30, 32, 32, 32, 32, 32, 36, 36, 34, 34, 30, 24, 24] as Hourly,
   /** 마을 주민 상한 = 목표 + 이만큼(2-1 '방문 전환 때 ±2명') */
   villageResidentSlack: 2,
   /** 건물 안 등 다른 맵 하나에 동시에 있을 수 있는 고정 주민 수(나머지는 익명 방문자, 제가 정한 것) */
@@ -75,22 +75,48 @@ export const NPC_TUNING = {
   /** 보는 쪽을 바꿀 때 3칸 안에 선 사람이 있으면 그쪽을 볼 비율(%) */
   residentFacePct: 70,
 
-  // ── 행인·방문자(passers.ts) ──
-  /** 행인 한 번 칸(초). 줄마다 칸 시작을 엇갈린다 */
-  passerSlotS: 120,
+  // ── 행인·방문자(passers.ts). 시작마을 행인은 2026-12-12 기획 CHATGPT_REPLY_NPC_DETAIL_1211.md A-2~A-6 값 ──
+  /** 행인 한 번 칸(초). 줄마다 칸 시작을 엇갈린다(A-2 '행인 슬롯 300초') */
+  passerSlotS: 300,
   /** 칸 시작부터 나타나기까지(초, 0 ~ 이 값) */
   passerEnterMaxS: 20,
-  /** 한 칸 걷는 시간(ms, 사람마다 이 사이). 2-3 '이동 속도' */
-  passerStepMs: [220, 350] as const,
-  /** 지나가며 멈추는 횟수와 시간(초). 2-3 '행인 중 경유 정지 0~2회, 3~12초' */
-  passerPauses: [0, 2] as const,
-  passerPauseS: [3, 12] as const,
+  /** 한 칸 걷는 시간(ms, 사람마다 이 사이). A-2 '걸음 속도 350~480ms/칸' */
+  passerStepMs: [350, 480] as const,
+  /** 들르는 곳 수(멈추는 곳 + 지나가는 곳). A-2 '방문 지점 3~6곳' */
+  passerVisits: [3, 6] as const,
+  /** 멈추는 횟수. A-2 '정지 횟수 2~4회' */
+  passerPauses: [2, 4] as const,
+  /** 사람마다 걷는 몫 목표(0~1, 이 사이 고르게). A-2 '걷기 비율 35~45%, 중앙값 40%'(무리 평균, 사람마다 억지로 맞추지 않음) */
+  passerWalkShare: [0.32, 0.48] as const,
+  /**
+   * 멈춤 활동(A-3): 행인 전체 멈춘 시간에서 차지하는 목표 몫(%)과 한 번 시간(초). 앉기는 혼자인 사람만, 무리 수다는 무리만 한다(제가 정한 것).
+   * 그래서 고르는 몫은 혼자·무리를 나눠 맞춘다(passers.ts ACT_PICK).
+   */
+  passerActs: {
+    sit: { share: 25, s: [50, 100] },
+    rest: { share: 25, s: [30, 70] },
+    look: { share: 30, s: [35, 80] },
+    chat: { share: 20, s: [20, 45] },
+  } as const,
+  /** 행인이 동시에 앉는 사람 상한과 구역별 상한(A-4). 전체 상한이 먼저다 */
+  passerSitMax: 8,
+  passerSitZone: { plaza: 2, market: 1, park: 2, houses: 1, garden: 1, square: 2 } as Readonly<Record<string, number>>,
+  /**
+   * 구역 나눔 목표(A-6, 걷는 사람 포함): 18시 46명 기준과 새벽 18명 기준. 행인이 들를 곳을 고를 때 이 무게로 구역을 고른다
+   * (시마다 행인 목표로 두 표 사이를 잇는다, 제가 정한 것). path는 예전 길, plaza는 예전 광장.
+   */
+  passerZonePeak: { plaza: 12, path: 8, market: 6, park: 6, houses: 4, garden: 4, square: 6 } as Readonly<Record<string, number>>,
+  passerZoneDawn: { plaza: 4, path: 3, market: 2, park: 2, houses: 2, garden: 2, square: 3 } as Readonly<Record<string, number>>,
+  /** 서 있는 행인이 보는 쪽을 바꾸는 간격(ms). A-2 '정지 중 방향 전환 15~40초' */
+  passerTurnMs: [15_000, 40_000] as const,
   /** 방문자는 자리마다 이만큼(초) 서서 둘러본다(3-1 '상점 둘러보기', 6~18초마다 새 행동) */
   visitorPauseS: [6, 18] as const,
-  /** 세 줄 묶음이 칸마다 같이 걷는 무리(2~3명)가 될 확률(%). 움직이는 사람 가운데 무리 몫 약 25~40%(2-3 '그룹 보행') */
-  groupPct: 40,
-  /** 무리 가운데 셋이 되는 비율(%), 나머지는 둘 */
-  groupThreePct: 35,
+  /** 세 줄 묶음이 칸마다 같이 걷는 무리(2~3명)가 될 확률(%). A-2 '무리 형성 45%' */
+  groupPct: 45,
+  /** 무리 가운데 셋이 되는 비율(%), 나머지는 둘. A-2 '3명 25%' */
+  groupThreePct: 25,
+  /** 무리 뒷사람이 앞사람보다 늦게 걷는 시간(ms, 무리마다 이 사이). A-2 '뒤따르기 0.6~1.0초' */
+  groupFollowMs: [600, 1000] as const,
 
   // ── 다인 대화(scenes.ts) ──
   /** 한 턴 말풍선(ms): 글자 수로 이 사이, 턴 사이 쉼. 2-3 '대화 한 장면' */

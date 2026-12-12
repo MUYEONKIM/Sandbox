@@ -27,7 +27,7 @@ import { XMAS } from './xmasFlag';
  *   그림은 13명을 한 장(288 × 80 × 13)에 합쳐 처음 마을에 들어올 때 한 번 올리고 게임 동안 둔다(장마다 따로 올리면 올릴 때마다 멈칫해서).
  *   그림자는 없다(직업 NPC·떠난 친구와 같음). 반투명 처리는 하지 않는다(F-17).
  * - 말 걸기(2026-12-11 사용자 "npc들이 전부다 말을 안녕하세요. 밖에 안하는데?"): 맵에 들어와 처음은 그 주민 첫 인사(행인은 '안녕하세요.'), 다음부터 그 사람 대사(residentLines.ts). 나를 3초 돌아본다. 먼저 하는 말은 GameScene의 CrowdChatter가 화면에 보이는 사람 가운데 골라 chatter()로 시킨다.
- * - 서 있는 주민·행인은 residentTurnMs마다 보는 쪽을 바꾸고, 3칸 안에 선 사람이 있으면 대개 그쪽을 본다(각자 화면에서만, 앉은 사람은 그대로).
+ * - 서 있는 주민은 residentTurnMs, 행인은 passerTurnMs(15~40초)마다 보는 쪽을 바꾸고(구경하는 행인은 보는 것 쪽을 계속 봄), 3칸 안에 선 사람이 있으면 대개 그쪽을 본다(각자 화면에서만, 앉은 사람은 그대로).
  * - 서 있는 주민 둘이 meetTiles칸 안에서 만나면 그 맵 방문에서 한 번 첫 인사를 주고받는다(chatter, CrowdChatter가 받는 말을 띄움).
  * - 다른 맵(2b): 카페·상점·대장간·농협·성형외과·도박장·노동청·증권거래소·낚시터·캠프파이어 안에서도 같은 규칙으로 그린다(residentRoomLeg).
  *   그 맵 문 칸에서 나타나고 문 칸으로 사라진다. 캠프파이어는 통나무 자리에 앉는다.
@@ -502,9 +502,14 @@ export class ResidentCrew {
       w.dir = { dx: Math.sign(w.lookAt.x - cell.x), dy: Math.sign(w.lookAt.y - cell.y) };
     } else {
       if (w.lookAt) w.lookAt = null;
-      // 가끔 보는 쪽을 바꾼다(각자 화면에서만).
-      const [lo, hi] = NPC_TUNING.residentTurnMs;
-      if (!w.turnAt) w.turnAt = time + lo + Math.random() * (hi - lo);
+      // 구경하는 행인은 보는 것 쪽을 본다(기획 A-3)
+      const faceTo = w.spec ? undefined : (w.leg as PasserLeg | null)?.faceTo;
+      if (faceTo) w.dir = { dx: Math.sign(faceTo.x - cell.x), dy: Math.sign(faceTo.y - cell.y) };
+      // 가끔 보는 쪽을 바꾼다(각자 화면에서만). 행인은 15~40초마다(기획 A-2)
+      const [lo, hi] = w.spec ? NPC_TUNING.residentTurnMs : NPC_TUNING.passerTurnMs;
+      if (faceTo) {
+        // 구경 중에는 돌지 않는다
+      } else if (!w.turnAt) w.turnAt = time + lo + Math.random() * (hi - lo);
       else if (time >= w.turnAt) {
         w.turnAt = time + lo + Math.random() * (hi - lo);
         // 둘레(3칸 안)에 선 사람이 있으면 대개 그쪽을 본다(모여 서서 마주 봄).

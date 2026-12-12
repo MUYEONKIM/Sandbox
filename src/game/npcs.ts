@@ -15,7 +15,7 @@ import type { Tile } from './world';
  * - 이야기 범위: NPC 칸에서 가로·세로 TALK_RANGE칸 안(체비셰프, 소품·창구 너머도 됨). 여럿이면 직선 거리가 가까운 쪽, 같으면 내가 바라보는 쪽.
  * - 말 걸기: NPC가 나를 돌아보고(좌우 뒤집기만) 말풍선(npcBubbleMs), 0.3초 뒤 예전 창구의 창이 열린다. 맵에 들어와 처음 말 걸면 첫 인사,
  *   다음부터 npcLines.ts의 여러 대사 가운데 하나(pickLine, 2026-11-28 npc-lines-1128.md 2절, 2026-12-10 1단계 조건 표시).
- * - 이름표는 "직함 이름"(2026-12-10 NPC 생활 시스템 1단계, 기획 01_SYSTEM_v2 이름, 형식은 구현 계획에서 정함). id는 그대로다.
+ * - 이름표는 직함만이다(2026-12-12 사용자 요청: 업무를 처리해 주는 NPC는 이름을 붙이지 않음. 2026-12-10에 붙였던 "직함 이름"에서 이름을 뺌). id는 그대로다.
  * - NPC 칸은 지나갈 수 없고 블록을 놓을 수 없다(map.ts가 solid로 막음). 예전 창구 칸은 빈 바닥이다.
  * - 안내 문구는 없다. 범위에 들어오면 나를 돌아보는 것만 한다.
  */
@@ -65,36 +65,36 @@ const COOP_CLERK_ACTION = { frames: [2, 3, 4, 3, 4], frameMs: 180 };
 
 export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   mart: [
-    { id: 'shopkeeper', name: '상점 주인 박만수', x: 22, y: 17, face: '+y', opens: 'shop', stand: { x: 22, y: 19 }, row: 0, action: { frames: [2, 3, 3, 4], frameMs: 160 } },
+    { id: 'shopkeeper', name: '상점 주인', x: 22, y: 17, face: '+y', opens: 'shop', stand: { x: 22, y: 19 }, row: 0, action: { frames: [2, 3, 3, 4], frameMs: 160 } },
   ],
   smithy: [
-    { id: 'smith', name: '대장장이 강태식', x: 17, y: 17, face: '+y', opens: 'forge-anvil', stand: { x: 17, y: 19 }, row: 1, action: { frames: [2, 2, 3, 4, 2, 2, 3, 4], frameMs: 130 } },
-    { id: 'apprentice', name: '견습 대장장이 이준호', x: 16, y: 23, face: '+x', opens: 'forge-shop', stand: { x: 16, y: 21 }, row: 2, action: { frames: [2, 3, 4, 4], frameMs: 240 } },
+    { id: 'smith', name: '대장장이', x: 17, y: 17, face: '+y', opens: 'forge-anvil', stand: { x: 17, y: 19 }, row: 1, action: { frames: [2, 2, 3, 4, 2, 2, 3, 4], frameMs: 130 } },
+    { id: 'apprentice', name: '견습 대장장이', x: 16, y: 23, face: '+x', opens: 'forge-shop', stand: { x: 16, y: 21 }, row: 2, action: { frames: [2, 3, 4, 4], frameMs: 240 } },
   ],
   labor: [
-    { id: 'labor', name: '노동청 직원 최정훈', x: 21, y: 16, face: '+y', opens: 'office', stand: { x: 22, y: 18 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },
+    { id: 'labor', name: '노동청 직원', x: 21, y: 16, face: '+y', opens: 'office', stand: { x: 22, y: 18 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },
   ],
   farmcoop: [
-    { id: 'coop', name: '농협 직원 김덕수', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
+    { id: 'coop', name: '농협 직원', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
   ],
   // 성형외과 의사(2026-12-06 사용자 "거기서 의사선생님한테 말걸면 창이 뜨는거로"): 진료 책상 뒤에서 캐릭터 꾸미기 창을 연다. 자리는 노동청 직원과 같은 꼴(제가 정한 것).
   clinic: [
-    { id: 'doctor', name: '의사 서지현', x: 22, y: 16, face: '+y', opens: 'look', stand: { x: 22, y: 18 }, row: 10, action: { frames: [2, 3, 4, 3], frameMs: 200 } },
+    { id: 'doctor', name: '의사', x: 22, y: 16, face: '+y', opens: 'look', stand: { x: 22, y: 18 }, row: 10, action: { frames: [2, 3, 4, 3], frameMs: 200 } },
   ],
   exchange: [
-    { id: 'clerk', name: '거래소 직원 한성민', x: 22, y: 14, face: '+y', opens: 'trade', stand: { x: 22, y: 15 }, row: 5, action: { frames: [2, 3, 2, 4], frameMs: 240 } },
+    { id: 'clerk', name: '거래소 직원', x: 22, y: 14, face: '+y', opens: 'trade', stand: { x: 22, y: 15 }, row: 5, action: { frames: [2, 3, 2, 4], frameMs: 240 } },
   ],
   casino: [
-    { id: 'dealer-ladder', name: '사다리 딜러 윤재민', x: 18, y: 14, face: '+y', opens: 'ladder', stand: { x: 18, y: 15 }, row: 6, action: { frames: [2, 3, 2, 4], frameMs: 220 } },
-    { id: 'dealer-oddeven', name: '홀짝 딜러 오현우', x: 25, y: 14, face: '+y', opens: 'oddeven', stand: { x: 25, y: 15 }, row: 7, action: { frames: [2, 3, 4, 3, 4, 3], frameMs: 110 } },
-    { id: 'host-snail', name: '경주 진행자 문동식', x: 15, y: 22, face: '+x', opens: 'snail', stand: { x: 16, y: 22 }, row: 8, action: { frames: [2, 3, 4, 3, 4], frameMs: 160 } },
+    { id: 'dealer-ladder', name: '사다리 딜러', x: 18, y: 14, face: '+y', opens: 'ladder', stand: { x: 18, y: 15 }, row: 6, action: { frames: [2, 3, 2, 4], frameMs: 220 } },
+    { id: 'dealer-oddeven', name: '홀짝 딜러', x: 25, y: 14, face: '+y', opens: 'oddeven', stand: { x: 25, y: 15 }, row: 7, action: { frames: [2, 3, 4, 3, 4, 3], frameMs: 110 } },
+    { id: 'host-snail', name: '경주 진행자', x: 15, y: 22, face: '+x', opens: 'snail', stand: { x: 16, y: 22 }, row: 8, action: { frames: [2, 3, 4, 3, 4], frameMs: 160 } },
   ],
   tower1: [
-    { id: 'barista', name: '바리스타 김하은', x: 19, y: 14, face: '+y', opens: 'counter', stand: { x: 20, y: 16 }, row: 9, action: { frames: [2, 3, 4, 3, 4], frameMs: 170 } },
+    { id: 'barista', name: '바리스타', x: 19, y: 14, face: '+y', opens: 'counter', stand: { x: 20, y: 16 }, row: 9, action: { frames: [2, 3, 4, 3, 4], frameMs: 170 } },
   ],
   // 농장 포탈 옆 농협 직원(2026-11-28 PM, 기획 docs/balance/life-1127.md 2.2): 농협 안 직원과 같은 그림·창.
   // 자리는 제가 정한 것: 이야기 범위(y 41~)가 밭(y ~39)과 밭 앞 길(y 40)에 닿지 않고, 포탈 (0, 45) ±2·도착 칸 (3, 44) ±1·소품(등 (7, 43))을 비킨 앞 줄.
-  farm: [{ id: 'farm-coop', name: '농협 직원 김덕수', x: 6, y: 45, face: '+y', opens: 'coop', row: 4, action: COOP_CLERK_ACTION }],
+  farm: [{ id: 'farm-coop', name: '농협 직원', x: 6, y: 45, face: '+y', opens: 'coop', row: 4, action: COOP_CLERK_ACTION }],
 };
 
 export function npcsOf(id: MapId): readonly NpcSpec[] {

@@ -7514,31 +7514,297 @@ canvas {
 }
 
 /*
- * NPC 대화창(2026-12-11 NPC 생활 3단계, src/ui/npcTalk.ts). 제목 아래 작은 글씨 "친밀도 23", 본문, 단추 [업무 창으로] [닫기].
+ * NPC 대화창(2026-12-11 NPC 생활 3단계, src/ui/npcTalk.ts). 2026-12-12 사용자 "좌측 얼굴 → 우측 이름, 아래 대사"로 기획
+ * CHATGPT_REPLY_NPC_DETAIL_1211.md B-2(PC)·B-3(휴대폰)·B-4(색) 숫자대로 짰고, 같은 날 사용자 "대화창 행인 사진 더 크게 왼쪽 공간 전체 차지하게"로
+ * 두 칸이 됐다: 왼쪽 세로 한 칸 전체가 얼굴 칸, 오른쪽 칸에 위부터 이름과 그 오른쪽 친밀도 하트, 대사, [업무 창으로](직업 NPC만, 오른쪽 아래). 닫기는 창 오른쪽 위 X.
+ * 얼굴 칸 폭·얼굴 배율·하트 배율은
+ * npcTalk.ts가 정한다. 하트를 이름 옆으로 옮기며(같은 날 사용자) 없앤 '친밀도' 줄 자리는 창 높이를 그대로 두어(얼굴 크기 유지) 대사와 단추 사이 빈자리가 된다.
+ * 아래 상태 막대 위 가운데(자리는 npcTalk.ts가 잼).
+ * 테두리 4px = 바깥 어두운 선 1 + 나무 2 + 안쪽 밝은 선 1(휴대폰 3px = 1 + 1 + 1), 그 안 여백 18(휴대폰 12).
  * 업무 창의 [이야기] 단추는 오른쪽 위 ? 단추 바로 왼쪽(업무 창 제목이 왼쪽 정렬이라, 제가 정한 자리). 휴대폰은 ?처럼 30px.
  */
-.modal.npc-talk {
-  gap: 8px;
-  width: min(360px, 100%);
+.modal-backdrop.npc-talk-backdrop {
+  align-items: flex-end;
 }
 
-.npc-talk-points {
-  min-height: 1.2em;
-  margin-top: -6px;
-  color: var(--text-dim);
-  font-size: 13px;
-  text-align: center;
+.modal-backdrop.npc-talk-backdrop.npc-talk-center {
+  align-items: center;
+}
+
+#hud .modal.npc-talk {
+  position: relative;
+  box-sizing: border-box;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 16px;
+  width: min(560px, 100%);
+  max-height: 100%;
+  padding: 21px;
+  overflow: hidden;
+  color: #3e1f1d;
+  background: #e5d6a1;
+  border: 1px solid #603928;
+  border-image: none;
+  box-shadow: inset 0 0 0 2px #70492a, inset 0 0 0 3px #cda677;
+  image-rendering: auto;
+  font-family: 'Malgun Gothic', sans-serif;
+}
+
+/* 왼쪽 얼굴 칸: 창 안쪽 위에서 아래까지(폭은 npcTalk.ts가 얼굴 배율로 정함, 아래 폭은 정하기 전 값) */
+.npc-talk-face {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 156px;
+  min-height: 174px;
+  background: #d8c38e;
+  border: 1px solid #b58f5f;
+}
+
+.npc-talk-face-art {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* 오른쪽 칸: 이름·하트(PC 28 한두 줄) + 14 + 대사 52~156 (+ 14 + [업무 창으로] 42), 높이는 얼굴 칸(가장 낮을 때 174)을 따르고 대사 칸이 남는 높이를 채운다 */
+.npc-talk-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#hud .npc-talk .modal-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #3e1f1d;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 28px;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* 이름 줄: 이름 오른쪽에 하트(npcTalk.ts가 그림). 한 줄에 안 들면 하트가 이름 아래 줄로 간다(npc-talk-name-wrap) */
+.npc-talk-name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  /* 오른쪽 위 X 자리 */
+  padding-right: 24px;
+}
+
+.npc-talk-name.npc-talk-name-wrap {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.npc-talk-hearts {
+  display: block;
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.npc-talk-hearts[hidden] {
+  display: none;
 }
 
 .npc-talk-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 2px 6px;
+  flex: 1 1 auto;
+  min-height: 52px;
+  max-height: 156px;
+  margin-top: 14px;
+  margin-bottom: 14px;
+  overflow-y: auto;
   font-size: 16px;
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 26px;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  outline: none;
+  /* 넘칠 때만 생기는 스크롤 막대는 창 색(단추 색 막대, 얼굴 칸 색 바탕, 제가 정한 것) */
+  scrollbar-width: thin;
+  scrollbar-color: #a87b49 #d8c38e;
+}
+
+/* 주민은 아래 단추가 없어 대사 칸이 오른쪽 칸 아래 끝까지 */
+.npc-talk-body:last-child {
+  margin-bottom: 0;
+}
+
+/*
+ * 닫기 X(2026-12-12 사용자 "닫기 버튼이 아닌, 창 우측상단에 x 표시 아이콘으로"): 지도 창 닫기(.chapter-map-close)와 같은 모양
+ * (네모 단추 안에 2px 막대 둘로 그린 ×, 14px, 그림 파일 없음)이고 색은 이 창의 단추 색이다(제가 정한 것).
+ * 보이는 네모는 PC 28·휴대폰 26, 누르는 칸은 40×40(제가 정한 것).
+ */
+#hud .npc-talk .npc-talk-close,
+#hud .npc-talk .npc-talk-close:active:not(:disabled) {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.npc-talk-close-x {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  background: #a87b49;
+  border: 1px solid;
+  border-color: #bf9161 #70492a #70492a #bf9161;
+}
+
+.npc-talk-close:active .npc-talk-close-x {
+  border-color: #70492a #bf9161 #bf9161 #70492a;
+}
+
+.npc-talk-close-x::before,
+.npc-talk-close-x::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 6px;
+  width: 14px;
+  height: 2px;
+  background: #fff3d2;
+  transform: rotate(45deg);
+}
+
+.npc-talk-close-x::after {
+  transform: rotate(-45deg);
+}
+
+#hud .npc-talk .npc-talk-close:focus-visible {
+  outline: none;
+}
+
+#hud .npc-talk .npc-talk-close:focus-visible .npc-talk-close-x {
+  outline: 2px solid #603928;
+  outline-offset: 1px;
+}
+
+#hud .npc-talk .modal-buttons {
+  flex: none;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+}
+
+#hud .npc-talk .modal-buttons > .modal-button {
+  flex: none;
+}
+
+#hud .npc-talk .modal-button,
+#hud .npc-talk .modal-button.primary,
+#hud .npc-talk .modal-button:active:not(:disabled) {
+  box-sizing: border-box;
+  height: 42px;
+  min-width: 88px;
+  padding: 0 16px;
+  color: #fff3d2;
+  background: #a87b49;
+  border: 1px solid;
+  border-color: #bf9161 #70492a #70492a #bf9161;
+  border-image: none;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 40px;
+  image-rendering: auto;
+}
+
+#hud .npc-talk .modal-button:active:not(:disabled) {
+  border-color: #70492a #bf9161 #bf9161 #70492a;
+}
+
+#hud .npc-talk .modal-button:focus-visible {
+  outline: 2px solid #603928;
+  outline-offset: 1px;
+}
+
+@media (max-width: 620px) {
+  #hud .modal.npc-talk {
+    gap: 12px;
+    padding: 14px;
+    box-shadow: inset 0 0 0 1px #70492a, inset 0 0 0 2px #cda677;
+  }
+
+  /* 오른쪽 칸: 이름·하트 24 + 12 + 대사 48~144 + 12 이상 + 단추 44, 높이는 얼굴 칸(가장 낮을 때 161)을 따른다 */
+  .npc-talk-face {
+    width: 116px;
+    min-height: 161px;
+  }
+
+  #hud .npc-talk .modal-title {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .npc-talk-name {
+    padding-right: 26px;
+  }
+
+  #hud .npc-talk .npc-talk-close,
+  #hud .npc-talk .npc-talk-close:active:not(:disabled) {
+    top: 0;
+    right: 0;
+  }
+
+  .npc-talk-close-x {
+    top: 7px;
+    left: 7px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .npc-talk-close-x::before,
+  .npc-talk-close-x::after {
+    top: 11px;
+    left: 5px;
+  }
+
+  .npc-talk-body {
+    min-height: 48px;
+    max-height: 144px;
+    margin-top: 12px;
+    margin-bottom: 12px;
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  #hud .npc-talk .modal-button,
+  #hud .npc-talk .modal-button.primary,
+  #hud .npc-talk .modal-button:active:not(:disabled) {
+    height: 44px;
+    min-width: 80px;
+    font-size: 14px;
+    line-height: 42px;
+  }
+
+  #hud .npc-talk .modal-button.npc-talk-work {
+    min-width: 116px;
+  }
 }
 
 .modal:has(> .npc-talk-open) {

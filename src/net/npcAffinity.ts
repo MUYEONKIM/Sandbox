@@ -26,6 +26,17 @@ export interface TalkStart {
 
 const DAY_GAIN = 3;
 const MAX_POINTS = 100;
+
+/**
+ * 대화창 이름 옆 하트(2026-12-12 사용자 "친밀도 xx 숫자를 이름 밑에가 아닌 이름 옆에 '하트' 아이콘단계로 빈하트, 꽉찬하트").
+ * 단계는 PM이 정한 것: 하트 5개, 20점마다 하나씩 꽉 참(할인 단계 20·40·60·80과 맞춤). 나중에 DB 표로 옮길 수 있게 여기 한 곳에 둔다.
+ */
+export const AFFINITY_HEARTS = { count: 5, step: 20 } as const;
+
+/** 꽉 찬 하트 수: floor(점수 / 20), 0~5 */
+export function fullHearts(points: number) {
+  return Math.max(0, Math.min(AFFINITY_HEARTS.count, Math.floor(points / AFFINITY_HEARTS.step)));
+}
 /** 받지 못했을 때 다시 받기까지(ms, 제가 정한 것) */
 const RELOAD_GAP_MS = 30_000;
 

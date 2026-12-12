@@ -9,7 +9,7 @@
  * - aside(...) = [혼잣말 허용]: 물음표가 있어도 NPC가 먼저 거는 말풍선에 써도 된다.
  * - hold(...) = 보류(2026-12-10 사용자 결정 "'확인하실 수 있습니다' 셋만 빼기"): 할 수 있는 일을 알리는 말이라 어디에도 띄우지 않는다.
  *   대본에서 지우지 않고 기획(ChatGPT)이 다른 말로 바꿀 자리로 둔다(본 checkout docs/balance/ITS_NPC_DESIGN/CLAUDE_REQUEST_STEP1.md).
- *   2026-12-11 ChatGPT 답 5절(CHATGPT_REPLY_1211.md)로 보류 셋과 최정훈 때 밤·이준호 처음 온 사람 줄을 바꿔 지금은 보류 줄이 없다.
+ *   2026-12-11 ChatGPT 답 5절(CHATGPT_REPLY_1211.md)로 보류 셋과 노동청 직원 때 밤·견습 대장장이 처음 온 사람 줄을 바꿔 지금은 보류 줄이 없다.
  * - 짧은 첫 인사(NPC_SHORT_GREET)와 밤 혼잣말(NPC_NIGHT_ASIDES)은 같은 답 1-3·4절이다(맨 아래).
  * - 물음표가 있는 그 밖의 줄은 내가 말을 걸 때만 쓴다(먼저 거는 말풍선에는 안 씀).
  * 처음 온 사람·단골 줄은 친밀도(3단계)로 고른다. 그 전에는 쓰지 않는다(02_v2 채널 규칙). 고르는 법은 npcs.ts NpcCrew.pickLine.
@@ -132,7 +132,7 @@ export const NPC_LINES: Readonly<Record<string, NpcLines>> = {
       winter: '겨울에는 손이 굳지 않게 조심해야 해요.',
     },
     day: { xmas: '메리 크리스마스예요!', newyear: dlg('올해는 제 이름을 새긴 무기를 만들고 싶어요.') },
-    newcomer: '아직 배우는 중인 이준호입니다.',
+    newcomer: '아직 배우는 중인 견습생입니다.',
     regular: dlg('또 오셨군요! 제 솜씨도 조금은 늘었겠죠?'),
   },
   'labor': {
@@ -411,7 +411,7 @@ export function npcLinesOf(npcId: string): NpcLines | undefined {
   return NPC_LINES[talkId(npcId)];
 }
 
-/** 직업 NPC 짧은 첫 인사(ChatGPT 답 1-3): 첫 인사가 대화창 전용인 NPC가 맵에서 처음 말을 걸 때 띄운다. 오현우는 원래 첫 인사 그대로. */
+/** 직업 NPC 짧은 첫 인사(ChatGPT 답 1-3): 첫 인사가 대화창 전용인 NPC가 맵에서 처음 말을 걸 때 띄운다. 홀짝 딜러는 원래 첫 인사 그대로. */
 export const NPC_SHORT_GREET: Readonly<Record<string, string>> = {
   'shopkeeper': '어서 오세요. 반갑습니다.',
   'smith': '어서 오십시오.',
@@ -466,7 +466,7 @@ export const NPC_BOND_LINES: Readonly<Record<string, NpcBondLines>> = {
   'smith': {
     acquaint: '무기 손질이 필요하면 말씀하십시오.',
     familiar: '또 뵙는군요. 무리는 하지 마십시오.',
-    friend: '준호는 서두르는 버릇만 고치면 꽤 잘할 겁니다.',
+    friend: '우리 견습생은 서두르는 버릇만 고치면 꽤 잘할 겁니다.',
     close: '좋은 쇠를 보면 아직도 망치를 들고 싶어집니다.',
   },
   'apprentice': {
@@ -502,13 +502,13 @@ export const NPC_BOND_LINES: Readonly<Record<string, NpcBondLines>> = {
   'dealer-ladder': {
     acquaint: '곧은 선을 긋는 것도 재주지요.',
     familiar: '자주 뵙는군요. 안부나 나눠도 좋지요.',
-    friend: '현우는 그릇을 닦는 데에도 규칙이 있는 모양입니다.',
+    friend: '홀짝 딜러는 그릇을 닦는 데에도 규칙이 있는 모양입니다.',
     close: '저는 똑바른 선을 그리는 일이 의외로 어렵습니다.',
   },
   'dealer-oddeven': {
     acquaint: '그릇은 반짝일 때까지 닦습니다.',
     familiar: '오랜만입니다. 잘 지내셨습니까?',
-    friend: '재민 씨는 선을 긋고도 다시 확인하지 않더군요.',
+    friend: '사다리 딜러는 선을 긋고도 다시 확인하지 않더군요.',
     close: '그릇은 깨끗하게 닦고 나서야 마음이 놓입니다.',
   },
   'host-snail': {

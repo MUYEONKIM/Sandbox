@@ -142,6 +142,10 @@ export const SPOT_CLUSTER: ReadonlyMap<string, readonly string[]> = (() => {
 export const VILLAGE_SEAT_COUNT = (XMAS ? 7 : 8) + TOWN_BENCHES.length + TOWN_STOOLS.length;
 /** 기본 방향에서 앞 그림(거래소)에 몸이 반쯤 가려지는 크리스마스 통나무 자리(게임에서 잰 것, occlusion.ts와 같은 기준). 주민이 고르지 않는다 */
 const HIDDEN_SEATS: readonly number[] = XMAS ? [1, 2] : [];
+/** 주민이 고르는 시작마을 앉는 자리 차례(가려지는 자리를 뺀 것). 행인도 이 자리만 쓴다(passers.ts, 2026-12-12 기획 A-4) */
+export const OPEN_SEATS: readonly number[] = Array.from({ length: VILLAGE_SEAT_COUNT }, (_, i) => i).filter((i) => !HIDDEN_SEATS.includes(i));
+/** 광장(트리·모닥불 둘레) 앉는 자리 수. 그 뒤는 넓힌 땅 벤치·그루터기다 */
+export const PLAZA_SEAT_COUNT = XMAS ? 7 : 8;
 
 /**
  * 집으로 드나드는 마을 가장자리 칸. 캠프파이어로 갈 때도 여기로 나간다. 행인도 여기로 드나든다(passers.ts).
@@ -488,7 +492,7 @@ TOWN_SPOTS.forEach((p, i) => {
 
 /** 마을 자리 후보 key 목록(넓힌 땅은 주민 ord의 구역) */
 function candidates(place: ResidentPlace, ord: number): string[] {
-  if (place === 'seat') return Array.from({ length: VILLAGE_SEAT_COUNT }, (_, i) => i).filter((i) => !HIDDEN_SEATS.includes(i)).map((i) => `seat:${i}`);
+  if (place === 'seat') return OPEN_SEATS.map((i) => `seat:${i}`);
   if (place === 'town') return TOWN_KEYS.get(RESIDENTS[ord].town) ?? [];
   const list = place === 'path' ? PATH_SPOTS : PLAZA_SPOTS;
   return list.map((_, i) => `${place === 'path' ? 'path' : 'plaza'}:${i}`);

@@ -16,6 +16,7 @@ import { groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap,
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
+import { jobNpcFace, residentFace } from './npcFace';
 import { NpcAffinity } from '../net/npcAffinity';
 import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
@@ -6653,6 +6654,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       title: npc.spec.name,
       points: start.points,
       lines: [line],
+      face: jobNpcFace(this, npc.spec.row),
       toWork: () => {
         if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens, npc);
       },
@@ -6684,6 +6686,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       title: spec.name,
       points: start.points,
       lines,
+      face: residentFace(this, spec.id),
       closed: () => {
         this.npcTalk = null;
         this.residents.release(resident, this.time.now);
