@@ -35,6 +35,10 @@ export class CastleWindow extends PurchaseWindow {
     this.finish();
   }
 
+  protected override get usesDiscounts() {
+    return true;
+  }
+
   /** 위에서 양을 고르면 아래 모든 사기 버튼의 양과 값이 함께 바뀐다. */
   private addAmountPicker() {
     const row = element('shop-amounts', this.root);
@@ -108,7 +112,8 @@ export class CastleWindow extends PurchaseWindow {
         buy.disabled = true;
         return;
       }
-      const price = this.economy.statPrice(stat, this.amount);
+      // 결제할 값(친밀도 할인을 넣은 값, 2026-12-12)
+      const price = this.economy.statPay(stat, this.amount);
       buy.textContent = `+${this.amount.toLocaleString()} · ${goldText(price)}`;
       buy.disabled = this.busy || this.economy.gold < price;
     });

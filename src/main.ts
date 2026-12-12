@@ -105,6 +105,9 @@ function enterGame(
   hud.setLevel(BigInt(profile.level), profile.exp);
 
   const economy = new Economy(economyData);
+  // 친밀도 할인 견적(2026-12-12): 가게 창을 열 때 받는다. 첫 창에서 값이 바뀌어 보이지 않게 접속할 때도 한 번 받아 둔다(기다리지 않음).
+  economy.discountLoader = () => session.discountQuote();
+  void economy.refreshDiscounts();
   // 펫(2026-11-28): 상태는 서버 pet_state가 기준이다. 읽기는 장면을 만든 뒤 wirePets가 한다.
   const petCare = new PetCare(profile.id);
   economy.setPotions(potionData.catalog, potionData.counts);
@@ -209,6 +212,7 @@ function enterGame(
         return;
       }
       sound.play('buy');
+      economy.spendDiscount('seed', bought.saved);
       economy.setGold(bought.gold);
       economy.setSeedCount(crop, bought.count);
       hud.toast(`${economy.cropInfo(crop)?.name ?? ''} 씨앗 ${amount}개 구매`, `가진 씨앗 ${bought.count.toLocaleString()}개`);
@@ -230,6 +234,7 @@ function enterGame(
       const result = await session.buyPlots(cells);
       if (typeof result === 'string') return farmFailText[result] ?? '사지 못했습니다';
       sound.play('buy');
+      economy.spendDiscount('land', result.saved);
       economy.setGold(result.gold);
       hud.toast(`땅 ${cells.length}칸을 샀습니다 (-${goldText(result.cost)})`, `내 땅 ${result.owned}칸`);
       return null;
@@ -253,6 +258,7 @@ function enterGame(
       const bought = await session.buyGear(kind);
       if (typeof bought === 'string') return bought;
       sound.play('buy');
+      economy.spendDiscount('gear_buy', bought.saved);
       economy.setGold(bought.gold);
       const placed = inventory.addGear(bought.gear);
       hud.toast(`+0 ${WEAPONS[kind].name} 구매 (-${goldText(bought.paid)})`, placed ? '단축키 칸에 넣었습니다' : byInput('인벤토리(I)의 무기 탭에 있습니다', '인벤토리의 무기 탭에 있습니다'));
@@ -275,6 +281,7 @@ function enterGame(
         return result;
       }
       // 강화비는 결과와 상관없이 빠지므로 골드는 바로 맞춘다. 단계와 목록은 연출 뒤 land에서 바꾼다.
+      economy.spendDiscount('forge_fee', result.discount);
       economy.setGold(result.gold);
       return result;
     },
@@ -298,6 +305,7 @@ function enterGame(
         return;
       }
       sound.play('buy');
+      economy.spendDiscount('potion', bought.saved);
       economy.setGold(bought.gold);
       economy.setPotionCount(id, bought.count);
       hud.toast(`${economy.potion(id)?.name ?? '포션'} ${amount}개 구매`, `가진 것 ${bought.count}개 · 인벤토리${byInput('(I)', '')}의 포션 탭에서 단축키 칸에 넣습니다`);
@@ -310,6 +318,7 @@ function enterGame(
         return;
       }
       sound.play('buy');
+      economy.spendDiscount('rename_ticket', bought.saved);
       economy.setRenameTickets(bought.tickets, bought.gold);
       hud.toast('닉네임 변경권을 샀습니다', `가진 변경권 ${bought.tickets.toLocaleString()}장. ${byInput('I 창', '인벤토리의')} 정보창에서 씁니다.`);
     },
@@ -322,6 +331,7 @@ function enterGame(
         return;
       }
       sound.play('buy');
+      economy.spendDiscount('pet_treat', bought.saved);
       economy.setPetTreats(bought.count, bought.gold);
       hud.toast(`펫 간식 ${amount}개 구매`, `가진 것 ${bought.count.toLocaleString()}개`);
     },

@@ -3,6 +3,7 @@ import { CROP_IDS, cropValue, stackAfterTaking, type CropId, type CropInfo, type
 import type { WorkId } from './maps';
 import type { StatId } from './stats';
 import type { Gold } from './gold';
+import { Discounts, type DiscountService } from './discount';
 
 export interface LootItem {
   item: string;
@@ -105,6 +106,11 @@ export class Economy {
   private readonly seeds = new Map<CropId, number>();
   /** 거둔 작물 줄(등급:작물)마다 개수와 스택(서버 farm_stock.stack, 2026-12-01) */
   private readonly harvested = new Map<string, { count: number; stack: number }>();
+  /** 직업 NPC 친밀도 할인 견적(2026-12-12, discount.ts). 가게 창은 결제할 값을 이것으로 셈해 보인다. */
+  readonly discounts = new Discounts();
+  /** 서버 견적을 받는 함수(main.ts가 넣음, session.discountQuote) */
+  discountLoader: (() => Promise<unknown>) | null = null;
+  private discountLoading: Promise<void> | null = null;
 
   constructor(data: EconomyData) {
     this.gold = data.gold;
@@ -374,6 +380,34 @@ export class Economy {
     this.gold = gold;
     this.renameTickets = tickets;
     this.changed();
+  }
+
+  /** 스텟 count포인트를 살 때 결제할 값(친밀도 할인을 넣은 값) */
+  statPay(stat: ShopStat, count = 1): Gold {
+    return this.discounts.stat(this.statPrice(stat, count), stat.basePrice, stat.priceStep, this.myStats[stat.id], count);
+  }
+
+  /**
+   * 친밀도 할인 견적을 다시 받는다(가게 창을 열 때와 접속할 때 한 번). 받는 중이면 그 요청을 같이 기다린다.
+   * 실패하면 앞 견적을 그대로 쓴다(처음이면 정상가).
+   */
+  refreshDiscounts(): Promise<void> {
+    const load = this.discountLoader;
+    if (!load) return Promise.resolve();
+    this.discountLoading ??= load()
+      .then((data) => {
+        if (this.discounts.apply(data)) this.changed();
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        this.discountLoading = null;
+      });
+    return this.discountLoading;
+  }
+
+  /** 결제가 끝나면 서버가 깎은 골드만큼 오늘 남은 한도를 줄여 둔다. 골드를 맞추는 setGold 등보다 먼저 부른다(그때 다시 그림). */
+  spendDiscount(service: DiscountService, saved: Gold) {
+    this.discounts.spend(service, saved);
   }
 
   setStatBought(id: StatId, value: number, gold: Gold) {

@@ -208,10 +208,11 @@ export async function renamePet(name: string): Promise<PetServerState | 'no pet'
 }
 
 /** 펫 간식 사기(1~100개) */
-export async function buyPetTreats(amount: number): Promise<{ gold: Gold; count: number } | 'gold' | 'failed'> {
+export async function buyPetTreats(amount: number): Promise<{ gold: Gold; count: number; saved: Gold } | 'gold' | 'failed'> {
   const { data, error } = await supabase.rpc('buy_pet_treats', { amount });
   if (error) return error.message.includes('not enough gold') ? 'gold' : 'failed';
   const d = data as Record<string, unknown>;
-  return { gold: toGold(d.gold), count: num(d.count) };
+  // saved: 친밀도 할인으로 깎은 골드(2026-12-12). 옛 서버는 보내지 않아 0이다.
+  return { gold: toGold(d.gold), count: num(d.count), saved: toGold(d.saved) };
 }
 

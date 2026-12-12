@@ -62,6 +62,10 @@ export class ShopWindow extends PurchaseWindow {
     this.finish();
   }
 
+  protected override get usesDiscounts() {
+    return true;
+  }
+
   private addTool(tool: ShopTool) {
     const { id, workplace, name, blurb, price } = tool;
     const row = element('shop-stat', this.toolList);
@@ -76,14 +80,17 @@ export class ShopWindow extends PurchaseWindow {
     const buy = this.buyButton(row, () => this.actions.onBuyTool(tool));
     this.refreshers.push(() => {
       const owned = this.economy.ownsTool(id);
-      buy.textContent = owned ? '보유 중' : goldText(price);
-      buy.disabled = this.busy || owned || this.economy.gold < price;
+      // 결제할 값(친밀도 할인을 넣은 값, 2026-12-12)
+      const pay = this.economy.discounts.same('tool', price);
+      buy.textContent = owned ? '보유 중' : goldText(pay);
+      buy.disabled = this.busy || owned || this.economy.gold < pay;
     });
   }
 
   private addPotion(list: HTMLElement, potion: PotionInfo) {
     const { id, name, blurb, price } = potion;
     const row = element('shop-stat', list);
+    row.classList.add('shop-stat-pair');
     const icon = element('shop-tool-icon', row, 'img') as HTMLImageElement;
     icon.src = paintItem(id).toDataURL();
     icon.alt = '';
@@ -95,16 +102,19 @@ export class ShopWindow extends PurchaseWindow {
     const one = this.buyButton(row, () => this.actions.onBuyPotion(id, 1));
     const ten = this.buyButton(row, () => this.actions.onBuyPotion(id, 10));
     this.refreshers.push(() => {
+      const payOne = this.economy.discounts.same('potion', price, 1);
+      const payTen = this.economy.discounts.same('potion', price, 10);
       note.textContent = `${blurb} 가진 것 ${this.economy.potionCount(id).toLocaleString()}개`;
-      one.textContent = `1개 ${goldText(price)}`;
-      ten.textContent = `10개 ${goldText(price * 10)}`;
-      one.disabled = this.busy || this.economy.gold < price;
-      ten.disabled = this.busy || this.economy.gold < price * 10;
+      one.textContent = `1개 ${goldText(payOne)}`;
+      ten.textContent = `10개 ${goldText(payTen)}`;
+      one.disabled = this.busy || this.economy.gold < payOne;
+      ten.disabled = this.busy || this.economy.gold < payTen;
     });
   }
 
   private addPetTreat(list: HTMLElement) {
     const row = element('shop-stat', list);
+    row.classList.add('shop-stat-pair');
     const icon = element('shop-tool-icon', row, 'img') as HTMLImageElement;
     icon.src = spriteUrl('pets/pet-treat-32');
     icon.alt = '';
@@ -116,11 +126,13 @@ export class ShopWindow extends PurchaseWindow {
     const ten = this.buyButton(row, () => this.actions.onBuyPetTreats(10));
     this.refreshers.push(() => {
       const price = this.actions.petTreatPrice();
+      const payOne = this.economy.discounts.same('pet_treat', price, 1);
+      const payTen = this.economy.discounts.same('pet_treat', price, 10);
       note.textContent = `가진 것 ${this.economy.petTreats.toLocaleString()}개`;
-      one.textContent = `1개 ${goldText(price)}`;
-      ten.textContent = `10개 ${goldText(price * 10n)}`;
-      one.disabled = this.busy || this.economy.gold < price;
-      ten.disabled = this.busy || this.economy.gold < price * 10n;
+      one.textContent = `1개 ${goldText(payOne)}`;
+      ten.textContent = `10개 ${goldText(payTen)}`;
+      one.disabled = this.busy || this.economy.gold < payOne;
+      ten.disabled = this.busy || this.economy.gold < payTen;
     });
   }
 
@@ -137,9 +149,10 @@ export class ShopWindow extends PurchaseWindow {
 
     const buy = this.buyButton(row, () => this.actions.onBuyRenameTicket());
     this.refreshers.push(() => {
+      const pay = this.economy.discounts.same('rename_ticket', RENAME_PRICE);
       owned.textContent = `${this.economy.renameTickets.toLocaleString()}장`;
-      buy.textContent = goldText(RENAME_PRICE);
-      buy.disabled = this.busy || this.economy.gold < RENAME_PRICE;
+      buy.textContent = goldText(pay);
+      buy.disabled = this.busy || this.economy.gold < pay;
     });
   }
 

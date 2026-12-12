@@ -149,6 +149,10 @@ export class ForgeWindow extends PurchaseWindow {
     this.finish();
   }
 
+  protected override get usesDiscounts() {
+    return true;
+  }
+
   /** 창구에 따라 탭을 골라 연다. */
   openAt(tab: ForgeTab) {
     this.tab = tab;
@@ -200,7 +204,8 @@ export class ForgeWindow extends PurchaseWindow {
       this.result = fail ? FAIL_TEXT[fail] : '';
     });
     this.refreshers.push(() => {
-      const price = buyPrice(this.basePrice(kind));
+      // 결제할 값(친밀도 할인을 넣은 값, 2026-12-12)
+      const price = this.economy.discounts.same('gear_buy', buyPrice(this.basePrice(kind)));
       buy.textContent = goldText(price);
       buy.disabled = this.busy || this.economy.gold < price || this.inventory.gearList.length >= GEAR_MAX;
     });
@@ -276,7 +281,9 @@ export class ForgeWindow extends PurchaseWindow {
     const top = gear.level >= LEVEL_MAX;
 
     // 이번 망치질 값: 강화비와 고른 두루마리(forge-items.md 3장). 쓸 수 없는 단계의 두루마리는 고른 것에서 뺀다.
-    let cost: Gold = this.table.fee(gear.level, base, luk);
+    // 강화비에만 친밀도 할인이 붙고 두루마리 값은 그대로다(2026-12-12).
+    const fee = this.economy.discounts.same('forge_fee', this.table.fee(gear.level, base, luk));
+    let cost: Gold = fee;
     const prices = new Map<ScrollId, Gold | null>();
     for (const id of SCROLL_IDS) {
       const price = this.table.scroll(id, gear.level, base, luk);
@@ -303,7 +310,7 @@ export class ForgeWindow extends PurchaseWindow {
     sell.disabled = this.busy;
     sell.addEventListener('click', () => void this.sell(gear));
     const note = element('shop-stat-text', actions);
-    element('shop-stat-blurb', note).textContent = `강화비 ${goldText(this.table.fee(gear.level, base, luk))}${this.scrolls.size ? ' + 두루마리' : ''} · ${hammerMs(base) / 1000}초에 한 번`;
+    element('shop-stat-blurb', note).textContent = `강화비 ${goldText(fee)}${this.scrolls.size ? ' + 두루마리' : ''} · ${hammerMs(base) / 1000}초에 한 번`;
 
     if (this.result) element('office-note', this.bench).textContent = this.result;
 

@@ -639,6 +639,17 @@ canvas {
   .shop-weapons {
     grid-template-columns: 1fr;
   }
+
+  /* 상점 포션·펫 간식 줄(단추 둘): 휴대폰에서는 단추 둘이 줄 폭을 거의 다 차지해 이름과 설명이 한 글자씩 세로로 눌렸다.
+     글 칸이 아이콘 옆 남은 폭을 다 쓰고 단추는 아랫줄로 내린다(농협 씨앗 줄과 같은 모양, 2026-12-12 PM 요청). */
+  .shop-stat-pair {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .shop-stat-pair > .shop-stat-text {
+    flex-basis: calc(100% - 42px);
+  }
 }
 
 .popup {

@@ -101,8 +101,10 @@ export class CoopWindow extends PurchaseWindow {
       this.refreshers.push(() => {
         note.textContent = `${formatGrow(crop.growSeconds)}에 다 자람 · 작물 1개 ${goldText(crop.sellPrice)} · 가진 씨앗 ${economy.seedCount(crop.id).toLocaleString()}개`;
         for (const { amount, button } of buttons) {
-          button.textContent = `${amount}개 ${goldText(crop.price * amount)}`;
-          button.disabled = this.busy || economy.gold < crop.price * amount;
+          // 결제할 값(친밀도 할인을 넣은 값, 2026-12-12)
+          const pay = economy.discounts.same('seed', crop.price, amount);
+          button.textContent = `${amount}개 ${goldText(pay)}`;
+          button.disabled = this.busy || economy.gold < pay;
         }
       });
     }
@@ -123,6 +125,10 @@ export class CoopWindow extends PurchaseWindow {
 
   private readonly hostRoot: HTMLElement;
 
+  protected override get usesDiscounts() {
+    return true;
+  }
+
   override open() {
     super.open();
     void this.refreshLand();
@@ -137,7 +143,8 @@ export class CoopWindow extends PurchaseWindow {
   }
 
   private showLand() {
-    this.landLine.textContent = `내 땅 ${this.myPlots.toLocaleString()}칸 · 다음 칸 ${goldText(landPrice(this.myPlots + 1))} · 되팔면 마지막 칸 값의 절반`;
+    const nextPlot = this.economy.discounts.each('land', [landPrice(this.myPlots + 1)]);
+    this.landLine.textContent = `내 땅 ${this.myPlots.toLocaleString()}칸 · 다음 칸 ${goldText(nextPlot)} · 되팔면 마지막 칸 값의 절반`;
     // 창을 열 때와 땅 지도에서 사고판 뒤 읽은 땅으로 센다(열려 있는 동안 시간이 흘러도 다시 읽지 않는다).
     const now = Date.now();
     let ripe = 0;
@@ -208,8 +215,9 @@ export class CoopWindow extends PurchaseWindow {
         summary.textContent = `선택한 내 땅 ${cells.length}칸 · 받는 돈 약 ${goldText(refund)} · 내 땅 ${this.myPlots}칸`;
         action.textContent = '팔기';
       } else {
-        let cost = 0;
-        for (let i = 1; i <= cells.length; i++) cost += landPrice(this.myPlots + i);
+        const prices: number[] = [];
+        for (let i = 1; i <= cells.length; i++) prices.push(landPrice(this.myPlots + i));
+        const cost = this.economy.discounts.each('land', prices);
         summary.textContent = `선택한 칸 ${cells.length}개 · 합계 ${goldText(cost)} · 내 땅 ${this.myPlots}칸 · 보유 ${goldText(this.economy.gold)}`;
         action.textContent = '사기';
       }

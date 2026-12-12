@@ -51,7 +51,13 @@ export abstract class PurchaseWindow {
     return addTalkButton(this.root, onTalk);
   }
 
+  /** 친밀도 할인 값을 보이는 창(상점, 대장간, 농협, 카운터)은 true. 열 때마다 견적을 한 번 받는다(2026-12-12). */
+  protected get usesDiscounts() {
+    return false;
+  }
+
   open() {
+    if (this.usesDiscounts) void this.economy.refreshDiscounts();
     this.render();
     if (this.root.hidden) sound.play('ui_open');
     this.root.hidden = false;

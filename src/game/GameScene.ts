@@ -4656,7 +4656,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 상점에서 작업 도구를 산다. 효과는 서버의 harvest가 적용한다. */
-  async buyTool({ id, name }: ShopTool) {
+  async buyTool({ id, name, price }: ShopTool) {
+    // buy_tool은 남은 골드만 돌려주므로 친밀도 할인으로 깎인 값은 화면 견적으로 센다(2026-12-12).
+    const saved = BigInt(price) - this.economy.discounts.same('tool', price);
     const gold = await this.session.buyTool(id);
     if (gold === null) {
       sound.play('deny');
@@ -4664,6 +4666,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     sound.play('buy');
+    this.economy.spendDiscount('tool', saved);
     this.economy.setToolBought(id, gold);
     this.hud.toast(`${name} 구매 완료`, '가지고 있으면 자동으로 적용됩니다');
   }
@@ -4677,6 +4680,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     sound.play('stat_up');
+    this.economy.spendDiscount('stat', bought.saved);
     this.economy.setStatBought(id, bought.value, bought.gold);
     if (id === 'hp') this.raiseMaxHp(maxHpOf(bought.value));
   }

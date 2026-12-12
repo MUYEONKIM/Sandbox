@@ -85,6 +85,8 @@ export interface BoughtGear {
   gear: Gear;
   gold: Gold;
   paid: Gold;
+  /** 친밀도 할인으로 깎은 골드(2026-12-12). 옛 서버는 보내지 않아 0이다. */
+  saved: Gold;
 }
 
 /** 망치질 한 번의 결과(서버 forge_gear). saved는 두루마리가 결과를 유지로 바꿨을 때다. level은 파괴면 null이다. */
@@ -100,6 +102,8 @@ export interface ForgeResult {
   best: number | null;
   /** 이번 성공으로 처음 얻은 강화 칭호 이름. 없으면 null이다. */
   title: string | null;
+  /** 친밀도 할인으로 강화비에서 깎은 골드(2026-12-12, 서버 'cut'). 옛 서버는 보내지 않아 0이다. */
+  discount: Gold;
 }
 
 /** 대장간 요청이 거절된 까닭 */
@@ -1131,11 +1135,11 @@ export class GameSession {
   }
 
   /** 땅을 여러 칸 한 번에 산다. cells는 [[x, y], ...]. */
-  async buyPlots(cells: [number, number][]): Promise<{ gold: Gold; owned: number; cost: Gold } | string> {
+  async buyPlots(cells: [number, number][]): Promise<{ gold: Gold; owned: number; cost: Gold; saved: Gold } | string> {
     const { data, error } = await supabase.rpc('buy_plots', { cells });
     if (error) return farmFail(error.message);
-    const d = data as { gold: unknown; owned: number; cost: unknown };
-    return { gold: toGold(d.gold), owned: Number(d.owned), cost: toGold(d.cost) };
+    const d = data as { gold: unknown; owned: number; cost: unknown; saved?: unknown };
+    return { gold: toGold(d.gold), owned: Number(d.owned), cost: toGold(d.cost), saved: toGold(d.saved) };
   }
 
   async sellPlots(cells: [number, number][]): Promise<{ gold: Gold; owned: number; refund: Gold } | string> {
@@ -1145,11 +1149,11 @@ export class GameSession {
     return { gold: toGold(d.gold), owned: Number(d.owned), refund: toGold(d.refund) };
   }
 
-  async buySeeds(seed: CropId, amount: number): Promise<{ gold: Gold; count: number } | string> {
+  async buySeeds(seed: CropId, amount: number): Promise<{ gold: Gold; count: number; saved: Gold } | string> {
     const { data, error } = await supabase.rpc('buy_seeds', { seed, amount });
     if (error) return farmFail(error.message);
-    const d = data as { gold: unknown; count: number };
-    return { gold: toGold(d.gold), count: Number(d.count) };
+    const d = data as { gold: unknown; count: number; saved?: unknown };
+    return { gold: toGold(d.gold), count: Number(d.count), saved: toGold(d.saved) };
   }
 
   /** 내 빈 땅에 씨앗 하나를 심고 남은 씨앗 수를 돌려준다. */
@@ -1234,11 +1238,11 @@ export class GameSession {
   }
 
   /** 포션을 amount개 산다. 새 골드와 그 포션 개수를 돌려준다. 실패하면 null이다. */
-  async buyPotion(kind: string, amount: number): Promise<{ gold: Gold; count: number } | null> {
+  async buyPotion(kind: string, amount: number): Promise<{ gold: Gold; count: number; saved: Gold } | null> {
     const { data, error } = await supabase.rpc('buy_potion', { kind, amount });
     if (error) return null;
-    const d = data as { gold: unknown; count: number };
-    return { gold: toGold(d.gold), count: Number(d.count) };
+    const d = data as { gold: unknown; count: number; saved?: unknown };
+    return { gold: toGold(d.gold), count: Number(d.count), saved: toGold(d.saved) };
   }
 
   /** 포션 하나를 마신다. 새 체력과 남은 개수, 또는 거절한 까닭을 돌려준다. */
@@ -1311,8 +1315,8 @@ export class GameSession {
   async buyGear(weapon: WeaponId): Promise<BoughtGear | ForgeFail> {
     const { data, error } = await supabase.rpc('buy_gear', { weapon });
     if (error) return forgeFail(error.message);
-    const d = data as { id: unknown; gold: unknown; paid: unknown };
-    return { gear: { id: Number(d.id), kind: weapon, level: 0 }, gold: toGold(d.gold), paid: toGold(d.paid) };
+    const d = data as { id: unknown; gold: unknown; paid: unknown; saved?: unknown };
+    return { gear: { id: Number(d.id), kind: weapon, level: 0 }, gold: toGold(d.gold), paid: toGold(d.paid), saved: toGold(d.saved) };
   }
 
   /** 자루 하나를 지금 판매가에 판다. */
@@ -1332,7 +1336,7 @@ export class GameSession {
       boost: scrolls.has('boost'),
     });
     if (error) return forgeFail(error.message);
-    const d = data as { result: ForgeOutcome; saved: 'guard' | 'hold' | null; level: number | null; gold: unknown; paid: unknown; price: unknown; best?: unknown; title?: unknown };
+    const d = data as { result: ForgeOutcome; saved: 'guard' | 'hold' | null; level: number | null; gold: unknown; paid: unknown; price: unknown; best?: unknown; title?: unknown; cut?: unknown };
     const best = Number(d.best);
     return {
       result: d.result,
@@ -1343,6 +1347,7 @@ export class GameSession {
       price: toGold(d.price),
       best: d.best !== undefined && d.best !== null && Number.isInteger(best) && best >= 0 ? best : null,
       title: parseTitleName(d.title),
+      discount: toGold(d.cut),
     };
   }
 
@@ -1382,11 +1387,11 @@ export class GameSession {
   }
 
   /** 닉네임 변경권을 한 장 사고 새 골드와 변경권 수를 돌려준다. 실패하면 null이다. */
-  async buyRenameTicket(): Promise<{ gold: Gold; tickets: number } | null> {
+  async buyRenameTicket(): Promise<{ gold: Gold; tickets: number; saved: Gold } | null> {
     const { data, error } = await supabase.rpc('buy_rename_ticket');
     if (error) return null;
-    const d = data as { gold: unknown; tickets: number };
-    return { gold: toGold(d.gold), tickets: Number(d.tickets) };
+    const d = data as { gold: unknown; tickets: number; saved?: unknown };
+    return { gold: toGold(d.gold), tickets: Number(d.tickets), saved: toGold(d.saved) };
   }
 
   /**
@@ -1460,11 +1465,17 @@ export class GameSession {
   }
 
   /** 스텟을 amount만큼 올리고 새 골드와 스텟 값을 돌려준다. 실패하면 null이다. */
-  async buyStat(stat: StatId, amount: number): Promise<{ gold: Gold; value: number } | null> {
+  async buyStat(stat: StatId, amount: number): Promise<{ gold: Gold; value: number; saved: Gold } | null> {
     const { data, error } = await supabase.rpc('buy_stat', { stat, amount });
     if (error) return null;
-    const d = data as { gold: unknown; value: number };
-    return { gold: toGold(d.gold), value: Number(d.value) };
+    const d = data as { gold: unknown; value: number; saved?: unknown };
+    return { gold: toGold(d.gold), value: Number(d.value), saved: toGold(d.saved) };
+  }
+
+  /** 친밀도 할인 견적(2026-12-12, 서버 discount_quote). 가게 창을 열 때 한 번 부른다. 실패하면 null이다(정상가로 보임). */
+  async discountQuote(): Promise<unknown> {
+    const { data, error } = await supabase.rpc('discount_quote');
+    return error ? null : data;
   }
 
   /** 증권거래소 종목과 지금 가격. 실패하면 null이다. */
