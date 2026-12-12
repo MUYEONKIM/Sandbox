@@ -57,6 +57,8 @@ import {
 } from '../blocks';
 import { fieldTileFrame } from '../fieldTiles';
 import { parkTileFrame } from '../parkTiles';
+import { addFrameOnce, townTileFrame } from '../townTiles';
+import { TOWN_SNOW_FRAMES } from '../townDecor';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
@@ -1040,6 +1042,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly villageArts = new Map<number, 'busy' | 'ready'>();
   private viewRelayout: (() => void)[] = [];
   private viewCovers: Phaser.GameObjects.Image[] = [];
+  /** 시작마을 우체통 띠(2026-12-12 B2, PM "우체통이 가려지면 안 됨"): 포탈·게시판처럼 돌린 화면에서 덮는 그림을 반투명하게 둔다(keepClear) */
+  private mailboxStrips: readonly Phaser.GameObjects.Image[] = [];
   private readonly keptBlocks = new Set<Phaser.GameObjects.Image>();
   /** 앉았거나 누운 다른 사람: id → 자세 */
   private readonly otherPoses = new Map<string, Posture>();
@@ -1710,6 +1714,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     const { art, strips } = this.showTurnProp(building, pieces);
+    if (name === VILLAGE_MAILBOX.sprite) this.mailboxStrips = strips;
     const plain = PLAIN_SIGNS[name];
     const label = name === CASTLE.sprite ? CASTLE.name : name === SHOP.sprite ? SHOP.name : name === EXCHANGE.sprite ? EXCHANGE.name : plain?.name;
     let sign: Sign | undefined;
@@ -2199,9 +2204,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const place = () => {
           const g = gridToWorld(VILLAGE_FIRE.gx, VILLAGE_FIRE.gy);
           flame.at = { x: g.x, y: g.y - VILLAGE_FIRE.lift };
-          flame.image.setPosition(flame.at.x, flame.at.y).setDepth(depthOf(24, 24) + 0.01);
+          // 2026-12-12 B2 배치: 화덕 (27~28, 22~23)에서 지금 보기로 가장 앞 칸의 깊이(땅 점 둘레 2×2칸)
+          flame.image.setPosition(flame.at.x, flame.at.y).setDepth(areaDepth(VILLAGE_FIRE.gx - 1, VILLAGE_FIRE.gy - 1, 2, 2) + 0.01);
         };
-        if (viewTurn()) place();
+        place();
         this.viewRelayout.push(place);
         this.turnRigs.set(flame.image, () => ({ kind: 'stand', obj: flame.image, at: gridToWorld(VILLAGE_FIRE.gx, VILLAGE_FIRE.gy) }));
       }
@@ -2278,7 +2284,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.residents.show(id);
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP)).flatMap((door) => door.images);
-    this.keepClear.guard([...this.portalSprites.map(({ image }) => image), ...boards, ...entrances, ...this.npcs.all.map(({ image }) => image)]);
+    this.keepClear.guard([
+      ...this.portalSprites.map(({ image }) => image),
+      ...boards,
+      ...entrances,
+      ...this.mailboxStrips,
+      ...this.npcs.all.map(({ image }) => image),
+    ]);
     this.clearAdventurePortals();
     if (turnFloor) this.enterTurnMap(id);
     // 크리스마스 작업장: 소품·나무·자원 그림 위쪽 가장자리에 눈을 얹은 사본으로 바꿔 낀다(그림마다 한 번, 그리는 수는 그대로).
@@ -3625,6 +3637,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.signBases.clear();
     this.viewRelayout = [];
     this.viewCovers = [];
+    this.mailboxStrips = [];
     this.keptBlocks.clear();
     if (TURN_FLOORS.has(this.mapId)) {
       for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, interiorKey(this.mapId, k));
@@ -7252,6 +7265,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         key = shownArt.sheet;
         frameName = shown.id;
         frame = shownArt.frame;
+        // 시작마을 B2 소품: 크리스마스 시작마을에서는 눈 판 프레임(src/townDecor.ts, 처음 쓸 때 프레임을 닮).
+        const snow = XMAS && this.mapId === DEFAULT_MAP ? TOWN_SNOW_FRAMES[shown.id] : undefined;
+        if (snow) {
+          frameName = `${shown.id}-snow`;
+          frame = snow;
+          addFrameOnce(this.textures.get(key), frameName, frame);
+        }
         if (shown.turned) angle = 180;
         const { x0, y0, a, b } = footprintOf(id, x, y);
         c = gridToWorld(x0 + a / 2, y0 + b / 2);
@@ -7289,6 +7309,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           frameName = park.name;
           frame = park.frame;
           flip = false;
+        }
+        // 시작마을 B2 바닥 타일도 같다. 경계석 길은 그 월드 변이 보이는 화면 변의 그림이다(src/townTiles.ts, 처음 쓸 때 프레임을 닮).
+        const town = townTileFrame(id, vc.x, vc.y, XMAS && this.mapId === DEFAULT_MAP);
+        if (town) {
+          frameName = town.name;
+          frame = town.frame;
+          flip = false;
+          addFrameOnce(this.textures.get(key), frameName, frame);
         }
       }
       const [, , w, h, ax, ay] = frame;

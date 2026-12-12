@@ -32,7 +32,10 @@ export class KeepClear {
    */
   coversView(image: Phaser.GameObjects.Image, heads: ReadonlySet<Phaser.GameObjects.Image>, rows: number) {
     // 숨긴 그림(돌린 화면에서 뒤쪽이 된 문 표시 등)은 지키지 않는다.
-    return this.guarded.some((kept) => kept.visible && image.depth >= kept.depth && this.overlaps(image, kept, heads.has(kept) ? rows : undefined));
+    // 지키는 그림이 돌린 화면의 덮개이기도 하면(시작마을 우체통 띠) 저 자신은 빼고 본다.
+    return this.guarded.some(
+      (kept) => kept !== image && kept.visible && image.depth >= kept.depth && this.overlaps(image, kept, heads.has(kept) ? rows : undefined),
+    );
   }
 
   /**

@@ -2,7 +2,7 @@ import { Rng } from '../art/pixels';
 import { BLOCKS, type BlockId } from '../blocks';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
-import { CAMP_RESERVED, CAMP_TREES } from './campfire';
+import { CAMP_TREES } from './campfire';
 import { CASTLE, isAdventure, isDungeon, MAPS, OFFICE, PORTAL_MARGIN, portalsOf, SHOP, type Area, type MapId, type WorkId } from './maps';
 import { layoutDungeon } from './dungeon';
 import { advLamps, advMap, advSize, infernus, decoArt } from './adventureMaps';
@@ -297,9 +297,9 @@ export function generateMap(id: MapId): GameMap {
   // 4층 숨은 방 입구 칸은 숨은 포탈(Portal.secret)이라 포탈 칸·도착 칸 규칙(World.isPortalArea)으로 비운다.
   // 캠프파이어 맵도 블록을 못 놓는다(2026-11-28 디자인 camp-map.json blocks: false, 서버 정책도 막음).
   const buildZones = isDungeon(id) || isAdventure(id) || id === 'campfire' ? [] : [bounds];
-  // 시작마을 캠프파이어 광장 원 32칸과 일어나는 칸은 블록을 못 놓는다(사용자 "광장 원 안에는 블록을 못 놓게", 서버 plains_reserved).
-  // 2026-12-11 넓히기 5B: 새 땅의 보행로·공공 자리·출입 끝·포탈 969칸을 더함(사용자 "ChatGPT 안", 서버 plains_reserved, townPlan.ts).
-  const reserved: Tile[] = id === 'plains' ? [...CAMP_RESERVED, ...TOWN_RESERVED] : [];
+  // 시작마을 블록 금지 칸(서버 plains_reserved): 2026-12-12 B2 배치로 예전 땅 전부와 새 땅의 자유 건축 칸 아닌 칸 3793칸
+  // (사용자 예전 땅 "금지하기", 필지 "무늬만", townPlan.ts). 이미 놓인 블록은 그대로 두고 지울 수 있다.
+  const reserved: Tile[] = id === 'plains' ? [...TOWN_RESERVED] : [];
   const fences = id === 'farm' ? farmFences() : [];
   return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces };
 }

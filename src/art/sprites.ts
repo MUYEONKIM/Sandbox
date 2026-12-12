@@ -256,6 +256,9 @@ const NAMES = [
   'room/room-decor-xmas',
   // 방 꾸밈 뒷모습 _3·_4(2026-12-05 화면 회전 1단계, 디자인 세션 16)
   'room/room-decor-back',
+  // 시작마을 B2 바닥 타일과 소품을 꾸미기 인벤토리에(2026-12-12, art-source/town-b2/floor/town_tiles.py·props/make_town_props.py, src/townTiles.ts·src/townDecor.ts)
+  'room/room-tiles-town',
+  'room/room-decor-town',
   // 발코니(2026-11-27, 디자인 세션 8): 바탕 그림, 앞 난간 조각, 방 안쪽 문과 발코니 쪽 문의 여닫힘 네 장. 야경 층은 그 맵에 들어갈 때 따로 읽는다.
   'balcony/balcony-base',
   'balcony/rail-x',
@@ -491,6 +494,31 @@ const NAMES = [
   'xmas/deco/wreath-r',
   'xmas/deco/wreath-l',
   'xmas/deco/stockings-r',
+  // 시작마을 B2 소품(2026-12-12, ChatGPT 그림 N1~N3·O1~O9를 art-source/town-b2/props/make_town_props.py가 자르고 줄임).
+  // 그림 맨 아래 줄이 바닥 칸 아래 꼭짓점 줄, 가로 가운데가 바닥 가운데(groundPoint의 town/ 규칙). -snow 짝이 있는 것은 철에 맞는 하나만 읽는다(skipped).
+  'town/planter-fence',
+  'town/planter-fence-snow',
+  'town/planter-stone',
+  'town/planter-stone-snow',
+  'town/garden-rail',
+  'town/garden-rail-snow',
+  'town/bollard',
+  'town/trash-bin',
+  'town/a-board',
+  'town/crate-apple',
+  'town/crate-pear',
+  'town/crate-cabbage',
+  'town/crate-basket',
+  'town/bed-2x1',
+  'town/bed-2x1-snow',
+  'town/bed-2x2',
+  'town/bed-2x2-snow',
+  'town/street-tree',
+  'town/street-tree-snow',
+  'town/bike-rack',
+  'town/bike-rack-back',
+  'town/fruit-stand',
+  'town/fruit-stand-back',
   // 시작마을 들판 바닥 한 장(2026-12-04 디자인 세션 14 5·6판, webp). 평소 판과 크리스마스 판 가운데 쓰는 것 하나만 읽는다(loadSprites).
   'village/ground-field',
   'village/ground-field-snow',
@@ -585,12 +613,17 @@ function skipped(name: string) {
   const capViews = CAP_VIEWS.get(name);
   if (capViews) return !XMAS || !(capViews.has(0) || capViews.has(savedVillageTurn()));
   if (name.startsWith('xmas/')) return !XMAS;
+  // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
+  if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
   const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);
   if (field) return (field[1] !== undefined) !== XMAS || Number(field[2] ?? 0) !== savedVillageTurn();
   const view = VILLAGE_VIEW_OF.get(name);
   if (view) return view !== savedVillageTurn();
   return false;
 }
+
+/** 시작마을 B2 소품 가운데 눈 판(-snow)이 있는 이름들 */
+const TOWN_SNOW = new Set<string>(NAMES.filter((name) => name.startsWith('town/') && name.endsWith('-snow')));
 
 /** 시작마을 바닥은 이 브라우저에 기억한 시작마을 화면 회전(GameScene TURN_KEY 'view-turn:plains') 방향 한 장만 처음에 읽는다. */
 function savedVillageTurn() {
@@ -690,7 +723,9 @@ export function groundPoint(name: SpriteName) {
   let point = groundPoints.get(name);
   if (!point) {
     // 캠프파이어·크리스마스 그림은 바닥 아래 꼭짓점 줄이 비어 있어 그림 맨 아래 줄(높이 − 1)이 땅 줄이다(디자인 세션 14 campfire.json·xmas-art.json groundPointY).
-    const image = name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') ? sprite(name) : null;
+    // 시작마을 B2 소품(town/, 2026-12-12)도 같다: 작은 소품은 받침 가운데가 칸 가운데에 오게 아래에 빈 줄을 두었다(make_town_props.py).
+    const image =
+      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') ? sprite(name) : null;
     point = image ? { x: image.width / 2, y: image.height - 1 } : findGroundPoint(name);
     groundPoints.set(name, point);
   }

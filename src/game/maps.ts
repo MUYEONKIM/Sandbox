@@ -579,12 +579,13 @@ export const ADVENTURE_GATE = {
  */
 export const CAVE = {
   sprite: 'cave-x' as const,
-  x: 9,
-  y: 27,
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (9, 27)에서 서쪽 산길 옆 (1, 25)로. 문 칸·도착 칸은 건물과 같이 옮김
+  x: 1,
+  y: 25,
   w: 4,
   d: 4,
-  door: { x: 13, y: 28 },
-  landing: { x: 15, y: 29 },
+  door: { x: 5, y: 26 },
+  landing: { x: 7, y: 27 },
   name: '던전 입장',
   accent: 0xff5a5a,
 };
@@ -594,12 +595,14 @@ export const DEFAULT_MAP: MapId = 'plains';
 /** 평원 위쪽 귀퉁이의 노동청 건물. 문 앞 칸이 포탈이다. */
 export const OFFICE = {
   sprite: 'inn' as const,
-  x: 5,
-  y: 5,
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (5, 5)에서 옮겼다. B2 자리 (11, 3)은 기본 방향에서 문이 빌라 뒤로 가려
+  // 금융가 위 귀퉁이 (4, 0)으로 했다(제가 정한 것, 네 방향 가림 검사). landing은 문 앞 칸(옛 도착 칸은 이제 쓰지 않음)
+  x: 4,
+  y: 0,
   w: 4,
   d: 4,
-  door: { x: 9, y: 6 },
-  landing: { x: 11, y: 7 },
+  door: { x: 8, y: 1 },
+  landing: { x: 8, y: 1 },
   name: '노동청',
   accent: 0xffd84d,
 };
@@ -629,12 +632,13 @@ export const CASTLE = {
  */
 export const SHOP = {
   sprite: 'villa' as const,
-  x: 3,
-  y: 30,
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (3, 30)에서 시장 어귀 (38, 24)로. 문은 같은 면 같은 자리(문 칸 (43, 26))
+  x: 38,
+  y: 24,
   w: 6,
   d: 8,
-  door: { x: 9, y: 32 },
-  landing: { x: 4, y: 40 },
+  door: { x: 44, y: 26 },
+  landing: { x: 44, y: 26 },
   name: '상점',
   accent: 0xb58cff,
 };
@@ -647,12 +651,14 @@ export const SHOP = {
  */
 export const SMITHY = {
   sprite: 'smithy' as const,
-  x: 22,
-  y: 36,
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (22, 36)에서 공방가로. B2 자리 (5, 29)는 기본 방향에서 동굴 포탈을 가려
+  // 한 칸 왼쪽 아래 (4, 30)으로 했다(제가 정한 것, 네 방향 가림 검사)
+  x: 4,
+  y: 30,
   w: 4,
   d: 4,
-  door: { x: 23, y: 40 },
-  landing: { x: 24, y: 42 },
+  door: { x: 5, y: 34 },
+  landing: { x: 5, y: 34 },
   name: '대장간',
 };
 
@@ -693,10 +699,12 @@ export const TAVERN = { sprite: 'tavern' as const, x: 37, y: 36, w: 4, d: 4, nam
  */
 export const FAME = {
   sprite: 'board' as const,
-  x: 37,
-  y: 20,
-  door: { x: 38, y: 21 },
-  landing: { x: 38, y: 22 },
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (37, 20)에서 상점 앞으로. B2 자리 (35, 25)는 기본 방향에서 상점 건물 뒤라
+  // 상점 문 (44, 26)에서 세 칸 위 (44, 23)으로 했다(제가 정한 것, 네 방향 가림 검사. 게시판과 문 양쪽에 같은 거리)
+  x: 44,
+  y: 23,
+  door: { x: 45, y: 24 },
+  landing: { x: 45, y: 25 },
   name: '명예의 전당',
   accent: 0xfff1b8,
 };
@@ -708,10 +716,12 @@ export const FAME = {
  */
 export const BOARD = {
   sprite: 'board' as const,
-  x: 37,
-  y: 25,
-  door: { x: 38, y: 26 },
-  landing: { x: 38, y: 27 },
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (37, 25)에서 상점 앞으로. B2 자리 (35, 28)은 기본 방향에서 상점 건물 뒤라
+  // 상점 문 (44, 26)에서 세 칸 아래 (44, 29)로 했다(제가 정한 것, 네 방향 가림 검사. (44, 28)은 상점 문을 반쯤 가림)
+  x: 44,
+  y: 29,
+  door: { x: 45, y: 30 },
+  landing: { x: 45, y: 31 },
   name: '게시판',
   accent: 0x9fe0ff,
 };
@@ -723,12 +733,13 @@ export const BOARD = {
  */
 export const EXCHANGE = {
   sprite: 'exchange' as const,
-  x: 26,
-  y: 34,
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (26, 34)에서 금융가 (14, 12)로
+  x: 14,
+  y: 12,
   w: 6,
   d: 6,
-  door: { x: 28, y: 40 },
-  landing: { x: 29, y: 42 },
+  door: { x: 16, y: 18 },
+  landing: { x: 16, y: 18 },
   name: '증권거래소',
 };
 
@@ -738,12 +749,13 @@ export const EXCHANGE = {
  * 아치(1×2칸, 막음) 바로 앞 두 칸이 숨은 포탈이고, 캠프파이어 맵에서 돌아오면 오솔길 위 back에 선다(캠프파이어 맵 쪽 도착 칸 (23, 28)은 그대로).
  */
 export const CAMP_TRAIL = {
-  arch: { x: 0, y: 24 },
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): 아치를 (0, 24)에서 산길 남쪽 (0, 32)로
+  arch: { x: 0, y: 32 },
   triggers: [
-    { x: 1, y: 24 },
-    { x: 1, y: 25 },
+    { x: 1, y: 32 },
+    { x: 1, y: 33 },
   ],
-  back: { x: 3, y: 25 },
+  back: { x: 3, y: 33 },
 };
 
 /**
@@ -772,12 +784,13 @@ export const COOP = {
  */
 export const CLINIC = {
   sprite: 'clinic' as const,
-  x: 27,
-  y: 3,
+  // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (27, 3)에서 한 칸 왼쪽 위 (26, 2)로
+  x: 26,
+  y: 2,
   w: 4,
   d: 4,
-  door: { x: 28, y: 7 },
-  landing: { x: 28, y: 7 },
+  door: { x: 27, y: 6 },
+  landing: { x: 27, y: 6 },
   name: '성형외과',
 };
 
@@ -960,7 +973,8 @@ export function arrivalFor(to: MapId, from: MapId) {
  * 시작마을에서 쓰러진 뒤 일어나는 칸(2026-11-28 캠프파이어 동쪽 길 (30, 23), 2026-12-04 넓은 중앙 광장 서쪽 (19, 24)로 옮김, 디자인 세션 14 4~6판 respawn).
  * 블록을 못 놓는 칸이다(campfire.ts의 CAMP_RESERVED, SQL plains_reserved).
  */
-export const PLAINS_RESPAWN = { x: 19, y: 24 };
+// 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (19, 24)에서 광장 남서쪽 (23, 26)으로
+export const PLAINS_RESPAWN = { x: 23, y: 26 };
 
 /** 쓰러진 뒤 일어나는 칸. 블록을 놓을 수 없는 칸이라 갇힐 일이 없다. 모험 맵은 입구 칸이다(나가는 포탈이 없음). */
 export function respawnTile(id: MapId) {

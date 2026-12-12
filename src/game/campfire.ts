@@ -3,8 +3,7 @@ import { spriteUrl, type SpriteName } from '../art/sprites';
 import { gridToWorld } from '../iso';
 import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
-import type { Tile } from './world';
-import { TOWN_BENCHES, TOWN_STOOLS } from './townPlan';
+import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS } from './townPlan';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -18,101 +17,28 @@ import { XMAS } from './xmasFlag';
 // ───────── 시작마을 2×2칸 캠프파이어 ─────────
 
 /**
- * 화덕·통나무 셋·그루터기 둘·장작더미(2판 v2.logs)와 서쪽 숲 산길 아치·덤불·바위(2026-12-04 디자인 세션 14 6판 center4.always.trail).
- * 건물처럼 바닥 아래 꼭짓점에 맞춰 놓고 칸을 막는다. 크리스마스 동안은 화덕·통나무·장작더미를 빼고 트리를 둔다(xmas.ts XMAS_REMOVED).
+ * 2026-12-12 B2 배치(townPlan.ts): 가운데 광장 모닥불(화덕 2×2, (27~28, 22~23))과 산길 아치((0, 32~33)).
+ * 건물처럼 바닥 아래 꼭짓점에 맞춰 놓고 칸을 막는다. 크리스마스 동안은 화덕을 빼고 같은 자리에 트리를 둔다(xmas.ts XMAS_REMOVED·XMAS_PLAZA).
+ * 둘레 그루터기 넷은 townPlan.ts 소품(크리스마스가 아닐 때만)이다. 예전 통나무 셋·장작더미·산길 덤불·바위·산길 나무 넷·광장 등 둘은 B2에 없어 뺐다.
  */
 export const VILLAGE_CAMP_PROPS: Building[] = [
-  { sprite: 'campfire/pit2', x: 23, y: 23, w: 2, d: 2 },
-  { sprite: 'campfire/vlog-ne', x: 23, y: 22, w: 2, d: 1 },
-  { sprite: 'campfire/vlog-nw', x: 22, y: 23, w: 1, d: 2 },
-  { sprite: 'campfire/vstump', x: 25, y: 23, w: 1, d: 1 },
-  { sprite: 'campfire/vstump', x: 25, y: 24, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-sw', x: 23, y: 25, w: 2, d: 1 },
-  { sprite: 'campfire/woodpile', x: 26, y: 22, w: 1, d: 1 },
-  // 산길 입구: 마을 서쪽 끝 숲(아이티공간과 상점 사이, 맵 가장자리). 옛 자리 (17, 20)에서 옮김(사용자 "캠핑장으로 가는길을 다른곳으로 옮긴다").
-  { sprite: 'camp/arch-y', x: 0, y: 24, w: 1, d: 2 },
-  { sprite: 'camp/bush-a', x: 1, y: 23, w: 1, d: 1 },
-  { sprite: 'camp/bush-b', x: 2, y: 26, w: 1, d: 1 },
-  { sprite: 'camp/rock-m', x: 3, y: 23, w: 1, d: 1 },
-  { sprite: 'camp/rock-s', x: 5, y: 26, w: 1, d: 1 },
-  { sprite: 'camp/bush-b', x: 6, y: 23, w: 1, d: 1 },
-  { sprite: 'camp/bush-a', x: 9, y: 25, w: 1, d: 1 },
-  { sprite: 'camp/rock-s', x: 1, y: 26, w: 1, d: 1 },
-];
-
-/** 산길 숲 어귀 나무 넷(6판 trail.trees). 마을 나무(village.ts FIXED_TREES)에 더한다. 플레이어 전나무 블록 (3, 22)은 (2, 22)·(4, 22) 사이에 그대로 남는다. */
-export const TRAIL_TREES: { sprite: SpriteName; x: number; y: number }[] = [
-  { sprite: 'pinetree', x: 0, y: 22 },
-  { sprite: 'firtree', x: 2, y: 22 },
-  { sprite: 'pinetree', x: 0, y: 29 },
-  { sprite: 'firtree', x: 4, y: 22 },
+  { sprite: 'campfire/pit2', x: 27, y: 22, w: 2, d: 2 },
+  { sprite: 'camp/arch-y', x: 0, y: 32, w: 1, d: 2 },
 ];
 
 /**
- * 광장 등 둘(6판 always.lamps): 서쪽·북쪽 길 어귀 옆. 건물처럼 놓고 FIXED_LIGHTS 'work-lantern' 빛을 쓴다.
- * 8판에서는 크리스마스 동안 북쪽 (24, 16)을 뺐으나(트리에 가림), 10판 트리 자리는 둘 다 가리지 않아 늘 둘이다(json always.lamps.xmasAt).
+ * 우편함(디자인 세션 14 xmas/mailbox, 32 × 46, 1×1 소품). 2026-12-12 B2 배치로 아이티공간 정문 옆 (11, 15)에서 광장 서쪽 (19, 25)로 옮겼다.
+ * 앞 칸은 +x 칸 (20, 25). 그 칸에 서거나 그림을 누르면 우편함 창. 크리스마스와 상관없이 늘 둔다. 우편함 칸과 앞 칸은 블록 못 놓는 칸이다.
  */
-export const PLAZA_LAMPS: Building[] = [
-  { sprite: 'work-lantern', x: 16, y: 24, w: 1, d: 1 },
-  { sprite: 'work-lantern', x: 24, y: 16, w: 1, d: 1 },
-];
+export const VILLAGE_MAILBOX = { sprite: 'xmas/mailbox' as SpriteName, x: 19, y: 25, w: 32, h: 46, front: { x: 20, y: 25 } };
 
 /**
- * 우편함(디자인 세션 14 xmas/mailbox, 32 × 46, 1×1 소품): 아이티공간 정문 앞 칸 (11, 16) 바로 옆 보도 (11, 15)(2026-12-04 사용자 "우체통 위치를 아이티공간 빌딩 출입구 옆으로 옮긴다", 디자인 8판).
- * 앞 칸은 (12, 15)(+y 칸은 정문 앞 칸이라 건물에 들어갈 때 창이 뜨지 않게, 디자인이 정함). 우편함 칸과 앞 칸은 블록 못 놓는 칸이다. 크리스마스와 상관없이 늘 둔다.
- * 그 칸에 서거나 그림을 누르면 우편함 창. 옛 자리 (31, 21)은 광장 안이라 블록 금지 칸 그대로.
- */
-export const VILLAGE_MAILBOX = { sprite: 'xmas/mailbox' as SpriteName, x: 11, y: 15, w: 32, h: 46, front: { x: 12, y: 15 } };
-
-/**
- * 시작마을 바닥 한 장(2026-12-04 디자인 세션 14 5·6판 들판 바닥, 1472 × 824 webp, paintGround와 같은 크기·자리).
- * 들풀 잔디, 마을 길·넓은 광장은 같은 밝은 모래빛 흙, 산길은 숲 흙빛, 상점 문 앞 매트까지 들어 있다. 크리스마스 동안은 서리·눈 더미·트리 밑 눈 둔덕이 있는 판.
+ * 시작마을 바닥 한 장(2026-12-12 B2 바닥으로 다시 구움, art-source/town-b2). 크리스마스 동안은 눈 판.
  */
 export const VILLAGE_FIELD = (XMAS ? 'village/ground-field-snow' : 'village/ground-field') as SpriteName;
 
-/**
- * 산길 흙길 18칸(6판 trail.dirt): 아치 앞에서 성 둘레 길 서쪽 (14, 23)까지. 바닥 그림(VILLAGE_FIELD)에 이미 칠해져 있고, 지도 길 칸(floorTiles)도 그림과 같게 둔다.
- */
-export const TRAIL_DIRT: readonly Tile[] = (
-  [
-    [1, 24], [1, 25], [2, 24], [2, 25], [3, 24], [3, 25], [4, 25], [5, 25], [6, 25],
-    [7, 24], [7, 25], [8, 24], [9, 24], [10, 24], [11, 24], [11, 23], [12, 23], [13, 23],
-  ] as const
-).map(([x, y]) => ({ x, y }));
-export const TRAIL_TILES = [14, 16, 11, 15];
-
-/**
- * 블록 못 놓는 칸(사용자 "캠프파이어 광장 원 안에는 블록을 못 놓게"): 2026-12-04 넓은 중앙 광장(디자인 세션 14 4~6판 안 1 넓게 퍼진 광장,
- * 성 둘레 길 안쪽 (16~31, 16~31)의 둥근 네모) 242칸과 아이티공간 정문 옆 우편함 칸·앞 칸 (11, 15)·(12, 15)(8판) = 244칸. 일어나는 칸 (19, 24)와 트리·통나무·광장 등이 모두 들어 있다.
- * 크리스마스를 켜고 끄는 것과 상관없이 늘 이 칸이다. 서버 SQL plains_reserved(20261204600000_plains_reserved_mailbox.sql)와 같아야 한다.
- */
-const RESERVED_ROWS: readonly (readonly [number, number, number])[] = [
-  // [y, x 처음, x 끝]
-  [16, 17, 30],
-  [17, 17, 30],
-  [18, 16, 30],
-  [19, 16, 30],
-  [20, 16, 31],
-  [21, 16, 31],
-  [22, 16, 31],
-  [23, 16, 31],
-  [24, 16, 31],
-  [25, 16, 31],
-  [26, 16, 31],
-  [27, 16, 31],
-  [28, 16, 31],
-  [29, 16, 31],
-  [30, 17, 30],
-  [31, 19, 28],
-];
-export const CAMP_RESERVED: Tile[] = [
-  ...RESERVED_ROWS.flatMap(([y, x0, x1]) => Array.from({ length: x1 - x0 + 1 }, (_, i) => ({ x: x0 + i, y }))),
-  { x: 11, y: 15 },
-  { x: 12, y: 15 },
-];
-
-/** 노란 이름표: '캠프파이어'는 화덕 가운데 땅 점에서 74px 위. 길 안내 이름표('산길 ↖')는 2026-11-28 뺐다(campfire.json nosign). */
-export const VILLAGE_CAMP_SIGNS = [{ text: '캠프파이어', gx: 24, gy: 24, lift: 74 }];
+/** 노란 이름표: '캠프파이어'는 화덕 가운데 땅 점에서 74px 위 */
+export const VILLAGE_CAMP_SIGNS = [{ text: '캠프파이어', gx: 28, gy: 23, lift: 74 }];
 
 // ───────── 불꽃 ─────────
 
@@ -139,7 +65,7 @@ export const EMBERS: FlameArt = { sprite: 'campfire/embers', w: 64, h: 110, ax: 
 export const SPARKS: FlameArt = { sprite: 'camp/sparks', w: 80, h: 80, ax: 40, ay: 70, frames: 6 };
 
 /** 불이 서는 땅 점(칸 좌표)과 그 점에서 그림 기준점까지 올림(px). 캠프파이어 맵 불티는 같은 땅 점에서 embersLift 위 */
-export const VILLAGE_FIRE = { gx: 24, gy: 24, lift: 3, art: FLAME2 };
+export const VILLAGE_FIRE = { gx: 28, gy: 23, lift: 3, art: FLAME2 };
 export const CAMP_FIRE = { gx: 23.5, gy: 23.5, lift: 3, art: BLAZE, embers: EMBERS, embersLift: 8 };
 
 // ───────── 소품 자리에 앉기(통나무·캠핑 의자) ─────────
@@ -172,50 +98,29 @@ function seatsOf(x: number, y: number, w: number, d: number, list: [number, numb
 }
 
 /**
- * 맵마다 소품 앉는 자리(2판 v2.logs·v2.campLogs, 통나무 축 위 점). 시작마을은 통나무 셋 6자리(앉는 높이 7.6)와 그루터기 둘(9),
- * 캠프파이어 맵은 통나무 넷 10자리(8.2)·그루터기 둘(9)과 캠핑 의자 2자리(10)다.
+ * 맵마다 소품 앉는 자리(2판 v2.logs·v2.campLogs, 통나무 축 위 점). 캠프파이어 맵은 통나무 넷 10자리(8.2)·그루터기 둘(9)과 캠핑 의자 2자리(10)다.
  */
-/**
- * 크리스마스 동안 시작마을 트리 둘레 통나무 7자리(2026-12-05, 디자인 세션 14 10판 안 A center4.xmas.logs): 트리 가운데 (23, 22)에서 반지름 약 4.5칸 앞쪽 반원 고리
- * (7판에서 넓힌 고리를 트리와 함께 옮김).
- * 그루터기 (19, 25)·(26, 25)·(26, 18)(앉는 높이 9), 2칸 통나무 (22~23, 26)·(27, 22~23)(7.6). 모두 트리를 본다. 모두 블록 금지 칸 안. 소품은 xmas.ts XMAS_PLAZA.
- */
-export const XMAS_PLAINS_SEATS: PropSeat[] = [
-  ...seatsOf(19, 25, 1, 1, [[0, 0, 0, 0, 9, 'SE']]),
-  ...seatsOf(22, 26, 2, 1, [[0, 0, -6.1, -4.6, 7.6, 'NE'], [1, 0, 6.2, 4.6, 7.6, 'NE']]),
-  ...seatsOf(26, 25, 1, 1, [[0, 0, 0, 0, 9, 'NW']]),
-  ...seatsOf(27, 22, 1, 2, [[0, 0, 9.1, -3.3, 7.6, 'NW'], [0, 1, -8.7, 3.5, 7.6, 'NW']]),
-  ...seatsOf(26, 18, 1, 1, [[0, 0, 0, 0, 9, 'SW']]),
-];
+/** 크리스마스 동안 시작마을 트리 둘레 통나무 자리: 2026-12-12 B2 배치에는 통나무가 없어 비었다(트리 둘레는 벤치·서는 자리) */
+export const XMAS_PLAINS_SEATS: PropSeat[] = [];
 
 /**
- * 넓힌 땅 벤치(townPlan.ts TOWN_BENCHES, villa/bench-out 한 칸 한 사람) 자리(2026-12-11, 제가 정한 것). 앉는 높이는 그림에서 잰 앉는 판 높이,
- * 모두 기본 방향에서 남동쪽을 보고 화면을 돌리면 같이 돈다(turns). 시작마을 자리 목록 뒤에 붙어서 예전 자리 차례(주민 일정 seat:i)는 그대로다.
+ * 벤치(townPlan.ts TOWN_BENCHES, villa/bench-out 한 칸 한 사람) 자리. 앉는 높이는 그림에서 잰 앉는 판 높이,
+ * 모두 기본 방향에서 남동쪽을 보고 화면을 돌리면 같이 돈다(turns).
  */
 const BENCH_Z = 8;
 export const TOWN_BENCH_SEATS: PropSeat[] = TOWN_BENCHES.flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, BENCH_Z, 'SE']]).map((seat) => ({ ...seat, turns: true })));
-/** 넓힌 땅 그루터기(townPlan.ts TOWN_STOOLS) 자리: 마을 가운데 그루터기와 같은 앉는 높이 9, 둥글어서 화면 방향 그대로 남동쪽(공원 모닥불 쪽, 제가 정한 것). 벤치 자리 뒤에 붙는다 */
-export const TOWN_STOOL_SEATS: PropSeat[] = TOWN_STOOLS.flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 9, 'SE']]));
-
+/**
+ * 모닥불 둘레 그루터기(townPlan.ts TOWN_STOOLS, 크리스마스가 아닐 때) 자리: 앉는 높이 9. 모두 모닥불(27~28, 22~23)을 보고,
+ * 화면을 돌려도 모닥불을 보게 같이 돈다(제가 정한 것: 불이 화면 왼쪽인 (29, 21)은 남서, 위인 (29, 24)는 북서, 오른쪽인 (26, 24)는 남동, 오른쪽 위인 (27, 24)는 북동.
+ * 왼쪽·오른쪽은 앞모습이 보이는 쪽을 골랐다).
+ */
+const STOOL_FACE: Readonly<Record<string, PropSeat['face']>> = { '29,21': 'SW', '29,24': 'NW', '26,24': 'SE', '27,24': 'NE' };
+export const TOWN_STOOL_SEATS: PropSeat[] = TOWN_STOOLS.flatMap(({ x, y }) =>
+  seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 9, STOOL_FACE[`${x},${y}`] ?? 'SE']]).map((seat) => ({ ...seat, turns: true })),
+);
 export const PROP_SEATS: Partial<Record<string, PropSeat[]>> = {
-  plains: XMAS ? [...XMAS_PLAINS_SEATS, ...TOWN_BENCH_SEATS, ...TOWN_STOOL_SEATS] : [
-    ...seatsOf(23, 22, 2, 1, [
-      [0, 0, -8.8, -3.4, 7.6, 'SW'],
-      [1, 0, 9.1, 3.3, 7.6, 'SW'],
-    ]),
-    ...seatsOf(22, 23, 1, 2, [
-      [0, 0, 9.1, -3.3, 7.6, 'SE'],
-      [0, 1, -8.7, 3.5, 7.6, 'SE'],
-    ]),
-    ...seatsOf(25, 23, 1, 1, [[0, 0, 0, 0, 9, 'NW']]),
-    ...seatsOf(25, 24, 1, 1, [[0, 0, 0, 0, 9, 'NW']]),
-    ...seatsOf(23, 25, 2, 1, [
-      [0, 0, -6.1, -4.6, 7.6, 'NE'],
-      [1, 0, 6.2, 4.6, 7.6, 'NE'],
-    ]),
-    ...TOWN_BENCH_SEATS,
-    ...TOWN_STOOL_SEATS,
-  ],
+  // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
+  plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT)],
   campfire: [
     // camp/log-a (21~23, 20)
     ...seatsOf(21, 20, 3, 1, [

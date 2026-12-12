@@ -6,8 +6,8 @@ import { lookCache } from './lookCache';
 import { lookTextures } from './lookTextures';
 import type { NameTags } from '../ui/nametags';
 import { sprite } from '../art/sprites';
-import { CAMP_RESERVED, VILLAGE_MAILBOX, XMAS_PLAINS_SEATS, type PropSeat } from './campfire';
-import { XMAS } from './xmas';
+import { VILLAGE_MAILBOX, XMAS_PLAINS_SEATS, type PropSeat } from './campfire';
+import { XMAS, XMAS_STAND } from './xmas';
 import { DEFAULT_MAP, type MapId } from './maps';
 import type { Tile } from './world';
 
@@ -18,14 +18,16 @@ import type { Tile } from './world';
  *   어느 맵에서 나갔는지는 서버가 주지 않고 화면도 쓰지 않는다.
  * - 앉은 자세 그림(2026-12-06부터 사람 그림 look-<키>의 sitFloor·sitFloorBack, 통나무는 sit·sitBack)과 머리 위 작은 Z(임시 그림, 디자인 세션 그림이 오면 바꿈). 길을 막지 않는다.
  * - 이름표(칭호 포함)는 접속한 사람과 같다. 누르면 GameScene이 카드 창을 연다.
- * - 우편함(디자인 그림 xmas/mailbox, campfire.ts VILLAGE_MAILBOX)은 넓은 중앙 광장 동쪽 가장자리 (31, 21)에 건물처럼 서 있고(칸 막음, 크리스마스와 상관없이 늘),
- *   누르거나 앞 칸 (31, 22)에 서면 우편함 창.
+ * - 우편함(디자인 그림 xmas/mailbox, campfire.ts VILLAGE_MAILBOX)은 광장 서쪽 (19, 25)에 건물처럼 서 있고(칸 막음, 크리스마스와 상관없이 늘, 2026-12-12 B2 배치),
+ *   누르거나 앞 칸 (20, 25)에 서면 우편함 창.
  * 명단이나 접속자가 바뀌어 앉을 사람이 달라질 때만 다시 놓는다. 매 프레임 하는 일은 이름표 자리뿐이다(Z는 트윈 하나씩).
- * 크리스마스(2026-12-04, xmas.ts)에는 광장 자리가 트리 둘레 통나무 7자리(campfire.ts XMAS_PLAINS_SEATS)이고, Z는 디자인 그림 zz.png 두 장을 0.8초마다 바꾼다.
+ * 크리스마스(2026-12-04, xmas.ts)에는 광장 자리가 트리 둘레이고(2026-12-12 B2 배치부터 통나무 없이 바닥), Z는 디자인 그림 zz.png 두 장을 0.8초마다 바꾼다.
  */
 
-/** 캠프파이어 가운데(넓은 중앙 광장 가운데) */
-const FIRE = { x: 24.5, y: 24.5 };
+/** 광장 모닥불·트리 가운데(B2 화덕 (27~28, 22~23)·트리 (26~29, 21~24)의 가운데 꼭짓점) */
+const FIRE = { x: 28, y: 23 };
+/** 둘레 자리 거리(칸 가운데에서): 평소 불에서 2~3.6칸, 크리스마스는 트리 바닥이 4×4라 3~4.6칸(제가 정한 것) */
+const RING = XMAS ? { near: 3, far: 4.6 } : { near: 2, far: 3.6 };
 
 const Z_KEY = 'away-z';
 /** 크리스마스 Z(디자인 그림 zz.png, 16 × 16 두 장) */
@@ -44,19 +46,21 @@ interface Seat {
   texture: string;
 }
 
-/** 모닥불 둘레 자리(크리스마스를 끈 때): 불로 들어가는 두 줄(x 23, y 23)과 불 둘레를 빼고 앞(화면 아래)부터 불을 돌아가며 */
-const PLAZA_SEATS: Tile[] = CAMP_RESERVED.filter((t) => {
-  const d = Math.hypot(t.x + 0.5 - FIRE.x, t.y + 0.5 - FIRE.y);
-  return d >= 2 && d <= 3.6 && t.x !== 23 && t.y !== 23;
-}).sort((a, b) => {
-  // 화면 아래(x + y 큼)가 먼저 보이게: 불에서 본 각도를 앞(남)부터 시계 방향으로
-  const angle = (t: Tile) => {
-    const sx = t.x + 0.5 - FIRE.x - (t.y + 0.5 - FIRE.y);
-    const sy = t.x + 0.5 - FIRE.x + (t.y + 0.5 - FIRE.y);
-    return (Math.atan2(sx, sy) + Math.PI * 2) % (Math.PI * 2);
-  };
-  return angle(a) - angle(b);
-});
+/** 모닥불·트리 둘레 자리: 트리 앞에 서는 칸을 빼고 앞(화면 아래)부터 불을 돌아가며. 막힌 칸(그루터기·벤치)은 앉힐 때 거른다 */
+const PLAZA_SEATS: Tile[] = Array.from({ length: 121 }, (_, i) => ({ x: Math.floor(FIRE.x) - 5 + (i % 11), y: Math.floor(FIRE.y) - 5 + Math.floor(i / 11) }))
+  .filter((t) => {
+    const d = Math.hypot(t.x + 0.5 - FIRE.x, t.y + 0.5 - FIRE.y);
+    return d >= RING.near && d <= RING.far && !XMAS_STAND.some((s) => s.x === t.x && s.y === t.y);
+  })
+  .sort((a, b) => {
+    // 화면 아래(x + y 큼)가 먼저 보이게: 불에서 본 각도를 앞(남)부터 시계 방향으로
+    const angle = (t: Tile) => {
+      const sx = t.x + 0.5 - FIRE.x - (t.y + 0.5 - FIRE.y);
+      const sy = t.x + 0.5 - FIRE.x + (t.y + 0.5 - FIRE.y);
+      return (Math.atan2(sx, sy) + Math.PI * 2) % (Math.PI * 2);
+    };
+    return angle(a) - angle(b);
+  });
 
 /** 임시 Z 그림(머리 위, 9 × 10, 테두리 포함) */
 function paintZ() {
@@ -181,7 +185,7 @@ export class AwayCrew {
     const logs = XMAS ? [...XMAS_PLAINS_SEATS] : [];
     for (const friend of list) {
       if (friend.x !== null && friend.y !== null) continue;
-      if (XMAS) {
+      if (logs.length) {
         const seatAt = logs.findIndex((s) => !taken.has(key(s)));
         if (seatAt < 0) break;
         const spot = logs[seatAt];

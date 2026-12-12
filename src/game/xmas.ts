@@ -22,8 +22,9 @@ export { XMAS } from './xmasFlag';
  */
 export const XMAS_TREE = {
   sprite: 'xmas/tree-15' as SpriteName,
-  x: 21,
-  y: 20,
+  // 2026-12-12 B2 배치(townPlan.ts '*' 칸): (21, 20)에서 (26, 21)로. 바닥 4×4칸 (26~29, 21~24), 가운데 (28, 23)
+  x: 26,
+  y: 21,
   w: 4,
   d: 4,
   width: 192,
@@ -37,28 +38,16 @@ export const XMAS_TREE = {
     [80, 136], [110, 120], [85, 104], [105, 88], [89, 72], [101, 56], [92, 40],
   ] as const,
 };
-/** 트리 앞에 서는 칸(10판 안 A stand, 트리 앞 두 변 가운데, 누르면 가까운 쪽으로 걸어가 꾸미기 창) */
+/** 트리 앞에 서는 칸(10판 안 A stand, 트리 앞 두 변 가운데, 누르면 가까운 쪽으로 걸어가 꾸미기 창). 2026-12-12 트리와 같이 옮김 */
 export const XMAS_STAND = [
-  { x: 23, y: 24 },
-  { x: 25, y: 22 },
+  { x: 28, y: 25 },
+  { x: 30, y: 23 },
 ];
 /**
- * 6판 트리와 둘레 통나무·그루터기 다섯(7자리, campfire.ts XMAS_PLAINS_SEATS), 눈사람 (30, 29)·(13, 34), 선물 (28, 29)·(12, 35). 건물처럼 칸을 막는다.
- * 통나무 고리는 7판(2026-12-04 사용자 "마을 중앙에 모여있는 사람들이 너무 가깝게 트리랑 붙어있다. 조금 띄워 둔다")에서 반지름 약 4.5칸으로 넓혔고, 트리와 함께 옮겼다(10판 안 A).
- * 우편함은 크리스마스와 상관없이 늘 있다(campfire.ts VILLAGE_MAILBOX).
+ * 크리스마스 동안 광장 모닥불 자리에 서는 트리. 2026-12-12 B2 배치에서 둘레 통나무·그루터기는 빼고(트리 둘레는 벤치와 서는 자리),
+ * 눈사람·선물 상자는 다른 B2 소품과 같이 townPlan.ts에 둔다(크리스마스 동안만). 우편함은 크리스마스와 상관없이 늘 있다(campfire.ts VILLAGE_MAILBOX).
  */
-export const XMAS_PLAZA: Building[] = [
-  { sprite: XMAS_TREE.sprite, x: XMAS_TREE.x, y: XMAS_TREE.y, w: XMAS_TREE.w, d: XMAS_TREE.d },
-  { sprite: 'campfire/vstump', x: 19, y: 25, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-sw', x: 22, y: 26, w: 2, d: 1 },
-  { sprite: 'campfire/vstump', x: 26, y: 25, w: 1, d: 1 },
-  { sprite: 'campfire/vlog-nw', x: 27, y: 22, w: 1, d: 2 },
-  { sprite: 'campfire/vstump', x: 26, y: 18, w: 1, d: 1 },
-  { sprite: 'xmas/snowman' as SpriteName, x: 30, y: 29, w: 1, d: 1 },
-  { sprite: 'xmas/gifts' as SpriteName, x: 28, y: 29, w: 1, d: 1 },
-  { sprite: 'xmas/snowman' as SpriteName, x: 13, y: 34, w: 1, d: 1 },
-  { sprite: 'xmas/gifts' as SpriteName, x: 12, y: 35, w: 1, d: 1 },
-];
+export const XMAS_PLAZA: Building[] = [{ sprite: XMAS_TREE.sprite, x: XMAS_TREE.x, y: XMAS_TREE.y, w: XMAS_TREE.w, d: XMAS_TREE.d }];
 /** 크리스마스 동안 빼는 모닥불 조각(campfire.ts VILLAGE_CAMP_PROPS 가운데) */
 export const XMAS_REMOVED = new Set(['campfire/pit2', 'campfire/vlog-ne', 'campfire/vlog-nw', 'campfire/vstump', 'campfire/vlog-sw', 'campfire/woodpile']);
 

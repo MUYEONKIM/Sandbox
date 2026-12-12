@@ -2,7 +2,7 @@ import { hourOfMinute, NPC_TUNING } from './npcTuning';
 import { RESIDENTS, type ResidentPlace, type ResidentSpec } from './residents';
 import { outdoorGeneralScenes, personCast, sceneLength, sceneLines, sceneRun, type SceneRun } from './scenes';
 import { XMAS } from './xmasFlag';
-import { TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZoneId } from './townPlan';
+import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZoneId } from './townPlan';
 
 /**
  * 신규 주민 하루 일정(2026-12-11 NPC 생활 2단계 2-1, 기획 01_SYSTEM_v2·03_v2, 피드백 F-01 F-07 F-09).
@@ -48,72 +48,33 @@ const EXIT_MIN = 1;
 const LATE_KEEPERS = ['resident_08', 'resident_12'];
 
 /**
- * 서는 자리(2026-12-11 PM 결정 "가려지면 안 됨", "무리를 광장 여러 곳으로 흩기"). 게임 화면에서 잰 칸만 골랐다(제가 정한 것):
- * 네 보기 방향 모두에서 몸이 앞 그림에 가려지지 않고(occlusion.ts), 여덟 방향이 모두 트여 있고(울타리·소품 바로 옆 아님),
- * 그 칸에 선 사람의 이름표와 말풍선 자리(가로 160px, 이름표 위 40px)가 네 방향 모두에서 건물 이름표·포탈 안내와 겹치지 않는다.
- * 자리끼리는 2칸 넘게 떨어져 있고(무리 안에서도 사이 1칸), 2칸 안의 자리끼리가 한 무리 자리(2~3곳)이며 무리끼리는 4칸 넘게 떨어져 있다(SPOT_CLUSTER).
- * 트리 남쪽·서쪽은 화면을 돌리면 트리·건물 뒤가 되어 서는 자리가 없다. 건물·꾸밈이 바뀌면 다시 잰다.
+ * 서는 자리(2026-12-12 B2 배치, B2_spots.csv 73곳에서). 2칸 안의 자리끼리가 한 무리다(SPOT_CLUSTER).
+ * 코드 세션이 게임 화면에서 네 방향 가림을 쟀더니(occlusion.ts, 크리스마스 꾸밈) 30곳이 어느 방향에서 건물·트리 뒤였다(제가 정한 것, game.md 'B2 배치'):
+ * 24곳은 가까운 칸으로 옮겼다. 고른 칸은 기본 방향에서 안 가리고(돌린 방향 하나까지만 가림 허용), 여덟 이웃 가운데 일곱 넘게 트였고,
+ * 다른 자리와 2칸 넘게 떨어지고, 문 앞·도착 칸·출입 끝·벤치 앞이 아니다. 아이티공간·빌라 둘레의 길 자리 둘((20, 0)·(14, 9))은
+ * 갈 만한 칸이 없어 뺐다(71곳). 옮긴 뒤에도 돌린 방향 하나에서 가려지는 자리가 10곳 있다. B2 자리는 처음부터 서로 3칸 넘게 떨어져 무리 자리가 없다.
  */
-/** 광장과 그 둘레(트리 동쪽 위·아래, 북쪽 입구, 거래소 옆, 게시판 쪽 잔디 위·아래, 서쪽 울타리 길목) */
+/** 가운데 광장(C) 9곳(하나는 광장 위쪽 끝 주거가 칸) */
 export const PLAZA_SPOTS: readonly { x: number; y: number }[] = [
-  { x: 31, y: 18 }, { x: 33, y: 18 }, { x: 32, y: 20 },
-  { x: 31, y: 24 }, { x: 33, y: 24 }, { x: 32, y: 26 },
-  { x: 20, y: 13 }, { x: 22, y: 13 }, { x: 21, y: 15 },
-  { x: 33, y: 14 }, { x: 35, y: 14 }, { x: 34, y: 12 },
-  { x: 42, y: 27 }, { x: 44, y: 27 }, { x: 43, y: 29 },
-  { x: 42, y: 21 }, { x: 44, y: 21 }, { x: 43, y: 23 },
-  { x: 14, y: 18 }, { x: 16, y: 20 },
+  { x: 27, y: 28 }, { x: 21, y: 25 }, { x: 31, y: 26 }, { x: 20, y: 19 }, { x: 30, y: 29 }, { x: 21, y: 32 }, { x: 18, y: 22 }, { x: 23, y: 14 }, { x: 24, y: 31 },
 ];
-/** 마을 길목 */
+/** 마을 길목 20곳: 주거·진료가(R) 5, 공방가(W) 10, 금융가(F) 2, 산길(T) 3(공방가·산길에 금융가에서 옮긴 자리가 하나씩 있다) */
 export const PATH_SPOTS: readonly { x: number; y: number }[] = [
-  { x: 15, y: 33 }, { x: 17, y: 33 }, { x: 16, y: 35 },
-  { x: 15, y: 39 }, { x: 14, y: 41 }, { x: 16, y: 41 },
-  { x: 4, y: 43 }, { x: 6, y: 43 }, { x: 5, y: 41 },
-  { x: 28, y: 44 }, { x: 30, y: 44 },
-  { x: 34, y: 1 }, { x: 36, y: 1 },
-  { x: 40, y: 1 }, { x: 42, y: 1 },
-  { x: 44, y: 5 }, { x: 43, y: 7 }, { x: 44, y: 9 },
-  { x: 33, y: 8 }, { x: 39, y: 12 }, { x: 43, y: 16 },
-  { x: 1, y: 5 }, { x: 2, y: 7 },
-  { x: 5, y: 1 }, { x: 7, y: 1 },
+  { x: 13, y: 5 }, { x: 27, y: 10 }, { x: 11, y: 1 }, { x: 32, y: 1 }, { x: 28, y: 13 },
+  { x: 7, y: 39 }, { x: 11, y: 34 }, { x: 13, y: 30 }, { x: 3, y: 43 }, { x: 10, y: 31 }, { x: 0, y: 44 }, { x: 4, y: 40 }, { x: 12, y: 26 }, { x: 15, y: 33 },
+  { x: 15, y: 27 }, { x: 5, y: 8 }, { x: 14, y: 23 }, { x: 9, y: 28 },
+  { x: 6, y: 28 }, { x: 1, y: 23 },
 ];
 /**
- * 넓힌 땅의 서는 자리(2026-12-11 마을 넓히기 5C, 기획 TOWN_DECISIONS_1211 4절 표: 시장 12·공원 12·주택가 10·정원 10·새 광장 16곳, 무리 5·5·4·4·7곳).
- * 위와 같은 규칙으로 골랐다(제가 정한 것): 네 방향 모두 가려지지 않고(occlusion.ts, 새 땅도 다시 잼), 이름표·말풍선 자리가 네 방향 모두에서
- * 건물 이름표·포탈 안내와 겹치지 않고, 포탈·도착 칸·출입 끝에서 3칸 이상, 무리 안 사이 1칸, 무리끼리와 예전 자리에서 4칸 넘게 떨어진 칸.
- * 공공 자리(townPlan.ts 'm'·'p'·'h'·'w'·'q')와 보행로를 먼저 골랐다. 줄마다 한 무리. 주민 넓힌 땅(town) 머무름과 행인 멈춤이 쓴다.
+ * 주민 구역 자리(townPlan.ts townZoneOf): 새 만남 광장(Q) 8, 시장(M) 8, 공원(P) 8, 정원(G) 9, 주택가(H) 9.
+ * 주민 넓힌 땅(town) 머무름과 행인 멈춤이 쓴다.
  */
 export const TOWN_SPOTS: readonly { x: number; y: number }[] = [
-  // 시장 골목
-  { x: 55, y: 8 }, { x: 57, y: 8 }, { x: 56, y: 10 },
-  { x: 48, y: 16 }, { x: 50, y: 16 }, { x: 49, y: 18 },
-  { x: 57, y: 16 }, { x: 59, y: 16 },
-  { x: 49, y: 2 }, { x: 51, y: 2 },
-  { x: 49, y: 8 }, { x: 49, y: 10 },
-  // 산책 공원
-  { x: 57, y: 30 }, { x: 59, y: 30 }, { x: 58, y: 32 },
-  { x: 48, y: 41 }, { x: 50, y: 41 }, { x: 49, y: 43 },
-  { x: 57, y: 38 }, { x: 59, y: 38 },
-  { x: 50, y: 28 }, { x: 50, y: 30 },
-  { x: 49, y: 35 }, { x: 51, y: 35 },
-  // 주택가 길
-  { x: 11, y: 54 }, { x: 13, y: 54 }, { x: 12, y: 56 },
-  { x: 2, y: 50 }, { x: 4, y: 50 }, { x: 3, y: 48 },
-  { x: 10, y: 48 }, { x: 12, y: 48 },
-  { x: 24, y: 57 }, { x: 24, y: 59 },
-  // 정원 산책길
-  { x: 31, y: 54 }, { x: 33, y: 54 }, { x: 32, y: 56 },
-  { x: 37, y: 59 }, { x: 39, y: 59 }, { x: 38, y: 57 },
-  { x: 28, y: 49 }, { x: 30, y: 49 },
-  { x: 41, y: 49 }, { x: 41, y: 51 },
-  // 새 만남 광장
-  { x: 55, y: 53 }, { x: 57, y: 53 }, { x: 56, y: 55 },
-  { x: 48, y: 49 }, { x: 48, y: 51 }, { x: 46, y: 50 },
-  { x: 53, y: 61 }, { x: 55, y: 61 },
-  { x: 55, y: 48 }, { x: 57, y: 48 },
-  { x: 48, y: 56 }, { x: 50, y: 56 },
-  { x: 62, y: 53 }, { x: 62, y: 55 },
-  { x: 46, y: 61 }, { x: 48, y: 61 },
+  { x: 54, y: 55 }, { x: 51, y: 62 }, { x: 54, y: 59 }, { x: 56, y: 62 }, { x: 49, y: 53 }, { x: 58, y: 48 }, { x: 48, y: 57 }, { x: 48, y: 62 },
+  { x: 50, y: 25 }, { x: 53, y: 12 }, { x: 48, y: 2 }, { x: 57, y: 10 }, { x: 50, y: 5 }, { x: 45, y: 8 }, { x: 46, y: 17 }, { x: 50, y: 10 },
+  { x: 48, y: 45 }, { x: 49, y: 32 }, { x: 44, y: 39 }, { x: 48, y: 28 }, { x: 57, y: 36 }, { x: 49, y: 36 }, { x: 49, y: 42 }, { x: 54, y: 35 },
+  { x: 37, y: 49 }, { x: 35, y: 58 }, { x: 43, y: 48 }, { x: 35, y: 46 }, { x: 39, y: 43 }, { x: 34, y: 55 }, { x: 30, y: 48 }, { x: 34, y: 50 }, { x: 32, y: 58 },
+  { x: 4, y: 48 }, { x: 16, y: 48 }, { x: 12, y: 52 }, { x: 22, y: 46 }, { x: 25, y: 46 }, { x: 9, y: 49 }, { x: 0, y: 51 }, { x: 1, y: 48 }, { x: 25, y: 50 },
 ];
 /** 자리 key(plaza:i, path:i, town:i)의 칸 */
 export function villageSpot(key: string): { x: number; y: number } | undefined {
@@ -138,14 +99,21 @@ export const SPOT_CLUSTER: ReadonlyMap<string, readonly string[]> = (() => {
   }
   return out;
 })();
-/** 그루터기·통나무 자리 수(campfire.ts PROP_SEATS.plains 차례): 크리스마스 7, 평소 8. 뒤에 넓힌 땅 벤치 14자리(2026-12-11, TOWN_BENCHES)와 그루터기(TOWN_STOOLS)가 붙는다 */
-export const VILLAGE_SEAT_COUNT = (XMAS ? 7 : 8) + TOWN_BENCHES.length + TOWN_STOOLS.length;
-/** 기본 방향에서 앞 그림(거래소)에 몸이 반쯤 가려지는 크리스마스 통나무 자리(게임에서 잰 것, occlusion.ts와 같은 기준). 주민이 고르지 않는다 */
-const HIDDEN_SEATS: readonly number[] = XMAS ? [1, 2] : [];
+/** 시작마을 앉는 자리 수(campfire.ts PROP_SEATS.plains 차례): 2026-12-12 B2 벤치 37과 모닥불 둘레 그루터기(크리스마스가 아닐 때 4) */
+export const VILLAGE_SEAT_COUNT = TOWN_BENCHES.length + TOWN_STOOLS.length;
+/**
+ * 앞 그림에 몸이 가려지는 자리(게임에서 잰 것, occlusion.ts와 같은 기준). 주민이 고르지 않는다.
+ * 2026-12-12 B2: 기본 방향에서 앉은 몸(높이 32, 앉는 높이 8)이 가려지는 벤치 다섯(빌라·증권거래소·성형외과·대장간 뒤, 가로등 뒤)은 꾸밈으로만 둔다(제가 정한 것).
+ * 돌린 방향에서만 가려지는 자리는 예전처럼 그대로 앉는다. 차례는 철마다 그루터기 수가 달라 벤치 칸으로 찾는다.
+ */
+const HIDDEN_BENCHES = new Set(['15,2', '14,7', '26,0', '3,29', '37,56']);
+const HIDDEN_SEATS: readonly number[] = TOWN_BENCHES.flatMap((b, j) =>
+  HIDDEN_BENCHES.has(`${b.x},${b.y}`) ? [j < PLAZA_BENCH_COUNT ? j : j + TOWN_STOOLS.length] : [],
+);
 /** 주민이 고르는 시작마을 앉는 자리 차례(가려지는 자리를 뺀 것). 행인도 이 자리만 쓴다(passers.ts, 2026-12-12 기획 A-4) */
 export const OPEN_SEATS: readonly number[] = Array.from({ length: VILLAGE_SEAT_COUNT }, (_, i) => i).filter((i) => !HIDDEN_SEATS.includes(i));
-/** 광장(트리·모닥불 둘레) 앉는 자리 수. 그 뒤는 넓힌 땅 벤치·그루터기다 */
-export const PLAZA_SEAT_COUNT = XMAS ? 7 : 8;
+/** 가운데 광장 앉는 자리 수(PROP_SEATS.plains 앞쪽): 광장 벤치 다섯과 그루터기(크리스마스가 아닐 때 넷). 그 뒤는 다른 구역 벤치다 */
+export const PLAZA_SEAT_COUNT = PLAZA_BENCH_COUNT + TOWN_STOOLS.length;
 
 /**
  * 집으로 드나드는 마을 가장자리 칸. 캠프파이어로 갈 때도 여기로 나간다. 행인도 여기로 드나든다(passers.ts).
@@ -163,18 +131,19 @@ export const HOME_GATES: readonly { x: number; y: number }[] = [
 ];
 
 /** 다른 맵으로 드나드는 문(문 칸과 문 앞 칸, maps.ts VILLAGE_DOORS). 낚시터는 노동청 문, 농장은 오른쪽 귀퉁이 포탈이다. */
+// 2026-12-12 B2 배치로 상점·대장간·노동청(낚시터)·성형외과·증권거래소 문을 건물과 같이 옮겼다(maps.ts VILLAGE_DOORS와 같음).
 export const PLACE_DOORS: Partial<Record<ResidentPlace, { door: { x: number; y: number }; front: { x: number; y: number } }>> = {
   tower1: { door: { x: 10, y: 16 }, front: { x: 11, y: 16 } },
-  mart: { door: { x: 8, y: 32 }, front: { x: 9, y: 32 } },
-  smithy: { door: { x: 23, y: 39 }, front: { x: 23, y: 40 } },
+  mart: { door: { x: 43, y: 26 }, front: { x: 44, y: 26 } },
+  smithy: { door: { x: 5, y: 33 }, front: { x: 5, y: 34 } },
   farmcoop: { door: { x: 38, y: 8 }, front: { x: 38, y: 9 } },
-  fishing: { door: { x: 8, y: 6 }, front: { x: 9, y: 6 } },
+  fishing: { door: { x: 7, y: 1 }, front: { x: 8, y: 1 } },
   // 농장 포탈은 2026-12-11 넓히기로 (45, 0)에서 (63, 0)으로 옮김(도착 칸 (60, 1))
   farm: { door: { x: 63, y: 0 }, front: { x: 60, y: 1 } },
-  clinic: { door: { x: 28, y: 6 }, front: { x: 28, y: 7 } },
+  clinic: { door: { x: 27, y: 5 }, front: { x: 27, y: 6 } },
   casino: { door: { x: 40, y: 38 }, front: { x: 41, y: 38 } },
-  labor: { door: { x: 8, y: 6 }, front: { x: 9, y: 6 } },
-  exchange: { door: { x: 28, y: 39 }, front: { x: 28, y: 40 } },
+  labor: { door: { x: 7, y: 1 }, front: { x: 8, y: 1 } },
+  exchange: { door: { x: 16, y: 17 }, front: { x: 16, y: 18 } },
 };
 
 /**

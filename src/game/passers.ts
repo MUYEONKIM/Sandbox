@@ -1,5 +1,5 @@
 import { hourOfMinute, NPC_TUNING } from './npcTuning';
-import { TOWN_PROPS, townZoneOf } from './townPlan';
+import { TOWN_PROPS, townAreaOf, townZoneOf } from './townPlan';
 import { HEAD, NEW_HEAD, RAMP, type ResidentSpec } from './residents';
 import { PROP_SEATS } from './campfire';
 import {
@@ -256,11 +256,11 @@ function standZone(key: string, x: number, y: number): PasserZone {
   return 'path';
 }
 
-/** 칸이 든 구역(시험·사진용 잼): 넓힌 땅은 그 구역, 예전 땅은 광장 둘레 상자(12~45, 10~30) 안이면 예전 광장, 아니면 예전 길(제가 정한 상자) */
+/** 칸이 든 구역(시험·사진용 잼): B2 구역 글자로 주민 구역 다섯은 그 구역, 가운데 광장(C)은 광장, 나머지(공방가·주거가·금융가·산길)는 길 */
 export function passerZoneAt(x: number, y: number): PasserZone {
   const z = townZoneOf(x, y);
   if (z) return z;
-  return x >= 12 && x <= 45 && y >= 10 && y <= 30 ? 'plaza' : 'path';
+  return townAreaOf(x, y) === 'C' ? 'plaza' : 'path';
 }
 
 type SeatSpot = AreaSpot & { zone: PasserZone };
@@ -275,18 +275,17 @@ const SEATS: readonly SeatSpot[] = OPEN_SEATS.flatMap((i) => {
 });
 
 /**
- * 구경할 것(제가 정한 것, 기획 A-3 '현재 있는 대상만'): 광장 트리(크리스마스)나 광장 모닥불(평소), 공원 모닥불, 시장 물건(상자·바구니·자루·모종), 정원 화분.
- * 모두 늘 있는 것이다(모닥불 둘은 늘 타고 있음).
+ * 구경할 것(제가 정한 것, 기획 A-3 '현재 있는 대상만'): 광장 트리(크리스마스)나 모닥불(평소, 같은 자리), 시장 물건(상자·자루·과일 진열대),
+ * 공원·정원 화단과 화분. 모두 늘 있는 것이다. 2026-12-12 B2 배치로 공원 모닥불이 없어져 화단으로 바꿨다.
  */
 const LOOK_TARGETS: readonly Cell[] = [
-  XMAS ? { x: 23, y: 22 } : { x: 23.5, y: 23.5 },
+  { x: 27.5, y: 22.5 },
   ...TOWN_PROPS.filter((p) => {
     const zone = townZoneOf(p.x, p.y);
-    if (zone === 'market') return /crates|baskets|sacks|seedlings|work-basket/.test(p.sprite);
-    if (zone === 'park') return p.sprite === 'work-campfire';
-    if (zone === 'garden') return p.sprite === 'plant';
+    if (zone === 'market') return /crates|sacks|town\/crate-|fruit-stand/.test(p.sprite);
+    if (zone === 'park' || zone === 'garden') return /town\/bed-|plant/.test(p.sprite);
     return false;
-  }).map((p) => ({ x: p.x + ((p.w ?? 1) - 1) / 2, y: p.y + ((p.d ?? 1) - 1) / 2 })),
+  }).map((p) => ({ x: p.x + (p.w - 1) / 2, y: p.y + (p.d - 1) / 2 })),
 ];
 /** 구경하는 칸에서 대상까지 칸 거리 상한 */
 const LOOK_NEAR = 4;

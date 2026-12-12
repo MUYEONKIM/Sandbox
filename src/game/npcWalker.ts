@@ -63,8 +63,8 @@ const RECENT_LINES = 3;
 const PASSER_RECENT = 6;
 /** 막 닿았다고 보는 시간(행인 '광장 도착') */
 const ARRIVED_MS = 30_000;
-/** 시작마을 광장 칸 범위(대사 [광장], PLAZA_SPOTS 둘레, 제가 정한 것) */
-const PLAZA_BOX = { x0: 15, y0: 15, x1: 35, y1: 33 };
+/** 시작마을 광장 칸 범위(대사 [광장], 2026-12-12 B2 가운데 광장 구역 C를 두른 상자) */
+const PLAZA_BOX = { x0: 18, y0: 15, x1: 34, y1: 33 };
 /** 둘레에 선 사람을 볼 때 칸 거리(npcTuning meetTiles와 같게 3칸) */
 const NEAR_TILES = 3;
 /** 행인 '상점 앞' 거리(칸) */
@@ -84,7 +84,7 @@ const BODY_W = 22;
 /** 이름표 높이(GameScene HEAD_HEIGHT와 같음) */
 const HEAD_HEIGHT = 40;
 /** 시작마을에서 닿을 수 있는 칸을 셀 때 시작점(리스폰). 다른 맵은 문 앞 칸이다. */
-const PLAINS_HUB = { x: 19, y: 24 };
+const PLAINS_HUB = { x: 23, y: 26 };
 
 const IDLE: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-idle0', 'f-idle1'], b: ['b-idle0', 'b-idle1'] };
 const WALK: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-walk0', 'f-walk1', 'f-walk2', 'f-walk3'], b: ['b-walk0', 'b-walk1', 'b-walk2', 'b-walk3'] };

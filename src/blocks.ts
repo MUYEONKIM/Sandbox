@@ -7,6 +7,8 @@ import { OUTDOOR_FRAMES, ROOM_BLOCKS, ROOM_NEXT, ROOM_WALL_FRAMES } from './room
 import { USE_BLOCKS, USE_LAYER_FRAMES, USE_NEXT, USE_WALL_FRAMES, USE_WALL_HEIGHT, USE_WALL_SHEET } from './roomUse';
 import { FIELD_BLOCKS } from './fieldTiles';
 import { PARK_BLOCKS } from './parkTiles';
+import { TOWN_TILE_BLOCKS, TOWN_TILE_NEXT } from './townTiles';
+import { TOWN_DECOR_BLOCKS, TOWN_DECOR_NEXT } from './townDecor';
 import { MORE_BLOCKS, MORE_LAYER_FRAMES, MORE_NEXT } from './roomMore';
 
 /** tiles.png는 32×32 칸이 가로 11개씩 놓인 그림이다. */
@@ -44,7 +46,8 @@ export type RoomSheet =
   | 'room/room-decor-4'
   | 'room/room-decor-4-sides'
   | 'room/room-decor-xmas'
-  | 'room/room-decor-back';
+  | 'room/room-decor-back'
+  | 'room/room-decor-town';
 export type BlockArt =
   | { kind: 'cube'; texture: number; side?: number }
   | { kind: 'sprite'; sprite: SpriteName }
@@ -68,7 +71,7 @@ export type BlockArt =
   | { kind: 'door'; door: string; axis: 'x' | 'y' }
   | { kind: 'window'; win: string; axis: 'x' | 'y' }
   | { kind: 'curtain'; cur: string; axis: 'x' | 'y'; open: boolean }
-  | { kind: 'ftile'; sheet?: 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field' | 'room/room-tiles-park'; frame: Frame }
+  | { kind: 'ftile'; sheet?: 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field' | 'room/room-tiles-park' | 'room/room-tiles-town'; frame: Frame }
   | { kind: 'outdoor' };
 
 interface BlockInfo {
@@ -191,6 +194,9 @@ export const BLOCKS = {
   ...FIELD_BLOCKS,
   // 2026-12-07 공원 바닥 타일(땅·풀밭·흙길·돌길, 크리스마스 시작마을은 눈 판, src/parkTiles.ts)
   ...PARK_BLOCKS,
+  // 2026-12-12 시작마을 B2 바닥 타일(보도블록·판석·경계석 길·꽃밭, src/townTiles.ts)과 소품(화분·난간·상자·화단·가로수·거치대·진열대 등, src/townDecor.ts)
+  ...TOWN_TILE_BLOCKS,
+  ...TOWN_DECOR_BLOCKS,
 } as const satisfies Record<string, BlockInfo>;
 
 export type BlockId = keyof typeof BLOCKS;
@@ -258,7 +264,7 @@ export function isDim(id: BlockId) {
 }
 
 /** 바닥 타일 그림이 든 시트 */
-export function tileSheet(id: BlockId): 'room/room-tiles' | 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field' | 'room/room-tiles-park' {
+export function tileSheet(id: BlockId): 'room/room-tiles' | 'room/room-tiles-3' | 'room/room-tiles-plain' | 'room/room-tiles-field' | 'room/room-tiles-park' | 'room/room-tiles-town' {
   const art = BLOCKS[id].art as BlockArt;
   return (art.kind === 'ftile' && art.sheet) || 'room/room-tiles';
 }
@@ -401,7 +407,7 @@ export function isLarge(id: BlockId) {
 
 /** 가구를 돌렸을 때(R) 바뀌는 다음 방향. 방향이 하나뿐이거나 가구가 아니면 null */
 export function rotatedBlock(id: BlockId): BlockId | null {
-  return ((FURNITURE_NEXT[id] ?? ROOM_NEXT[id] ?? USE_NEXT[id] ?? MORE_NEXT[id]) as BlockId | undefined) ?? null;
+  return ((FURNITURE_NEXT[id] ?? ROOM_NEXT[id] ?? USE_NEXT[id] ?? MORE_NEXT[id] ?? TOWN_DECOR_NEXT[id] ?? TOWN_TILE_NEXT[id]) as BlockId | undefined) ?? null;
 }
 
 /** tile 블록이 칸 (x, y)에서 쓰는 tiles.png 번호 */
