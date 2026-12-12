@@ -4,6 +4,8 @@ import { SNAIL_COLORS } from '../game/casino';
 import {
   BULL,
   CAFE,
+  CAFE_PANEL_X1,
+  CAFE_RUGS,
   EXCHANGE_TICKERS,
   FLOORS,
   LADDER_BOARD_X,
@@ -257,10 +259,23 @@ const PLANK_GROOVE = 0x6e4a2a;
  * 1층 로비 바닥: 결이 비치는 베이지 대리석 판(한 칸 한 장)과 줄눈. 카페 구역은 못 자국과 나뭇결이 있는 긴 마루다.
  * 2026-11-16 '대장간 느낌'으로 다시 그림(재질이 살아 있는 바닥, 에이전트가 정함).
  */
+/** 카페 러그(2026-12-12 안 B2, tower.ts CAFE_RUGS): 세이지 바탕, 가장자리 띠, 안쪽 밝은 줄 하나(제가 정한 색) */
+const RUG_SAGE = [0x93a88c, 0x8ea386];
+const RUG_EDGE = 0x6f8569;
+const RUG_LINE = 0xb7c6ae;
+
 function lobbyFloor(painter: Painter): FloorShader {
   const [cx0, cy0, cx1, cy1] = CAFE;
   const { x0, y0 } = painter;
+  const rugs = CAFE_RUGS.map(([rx0, ry0, rx1, ry1]) => [rx0 - x0, ry0 - y0, rx1 - x0 + 1, ry1 - y0 + 1] as const);
   return (gx, gy, sx, sy) => {
+    for (const [ru0, rv0, ru1, rv1] of rugs) {
+      if (gx < ru0 || gx >= ru1 || gy < rv0 || gy >= rv1) continue;
+      const edge = Math.min(gx - ru0, ru1 - gx, gy - rv0, rv1 - gy);
+      if (edge < 0.16) return RUG_EDGE;
+      if (edge > 0.34 && edge < 0.4) return RUG_LINE;
+      return RUG_SAGE[(sx + sy * 3) % 7 === 0 ? 1 : 0];
+    }
     const inCafe = gx >= cx0 - x0 && gx < cx1 - x0 + 1 && gy >= cy0 - y0 && gy < cy1 - y0 + 1;
     if (inCafe) {
       const row = Math.floor(gy * 2);
@@ -1391,7 +1406,7 @@ function* paintWalls(painter: Painter, plan: FloorPlan): Generator<void, void, v
   const doorUs = plan.doorways.map((d) => ({ wall: d.wall, u: painter.doorCenter(d) }));
   const nearDoor = (wall: Wall, u0: number, u1: number) =>
     doorUs.some((d) => d.wall === wall && u1 > d.u - 24 && u0 < d.u + 24);
-  const cafeEnd = (CAFE[2] - painter.x0 + 1) * U;
+  const cafeEnd = (CAFE_PANEL_X1 - painter.x0 + 1) * U;
   const lobby = style === 'lobby';
   const PLASTER = lobby ? 0xe7e1d5 : 0xeef1f4;
   const LED = lobby ? 0xfff3d6 : 0xffffff;

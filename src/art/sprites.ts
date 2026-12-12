@@ -21,6 +21,10 @@ const NAMES = [
   'chapel',
   'clock',
   'counter',
+  // 카운터 네 방향(2026-12-12 1층 카페 B2 C01, art-source/cafe/make_cafe_art.py): -x 앞이 +x, -back·-x-back 뒷모습(수납장). interiorTurn.ts propArt
+  'counter-x',
+  'counter-back',
+  'counter-x-back',
   'crops',
   'exchange',
   'firtree',
@@ -259,6 +263,8 @@ const NAMES = [
   // 시작마을 B2 바닥 타일과 소품을 꾸미기 인벤토리에(2026-12-12, art-source/town-b2/floor/town_tiles.py·props/make_town_props.py, src/townTiles.ts·src/townDecor.ts)
   'room/room-tiles-town',
   'room/room-decor-town',
+  // 1층 카페 로비 소품 안내대·잡지꽂이·우산꽂이(2026-12-12 안 B2 C03~C05, art-source/cafe/make_cafe_art.py, src/cafeDecor.ts)
+  'room/room-decor-cafe',
   // 발코니(2026-11-27, 디자인 세션 8): 바탕 그림, 앞 난간 조각, 방 안쪽 문과 발코니 쪽 문의 여닫힘 네 장. 야경 층은 그 맵에 들어갈 때 따로 읽는다.
   'balcony/balcony-base',
   'balcony/rail-x',

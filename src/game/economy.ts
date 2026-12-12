@@ -405,6 +405,15 @@ export class Economy {
     return this.discountLoading;
   }
 
+  /**
+   * 친밀도가 바뀐 뒤(대화창의 npc_talk 답, 2026-12-12): 받는 중인 견적이 있으면 그것이 끝난 뒤 한 번 더, 없으면 바로 받는다.
+   * 받는 중인 견적은 오르기 전 점수로 셈했을 수 있다.
+   */
+  refreshDiscountsAgain(): Promise<void> {
+    const loading = this.discountLoading;
+    return loading ? loading.then(() => this.refreshDiscounts()) : this.refreshDiscounts();
+  }
+
   /** 결제가 끝나면 서버가 깎은 골드만큼 오늘 남은 한도를 줄여 둔다. 골드를 맞추는 setGold 등보다 먼저 부른다(그때 다시 그림). */
   spendDiscount(service: DiscountService, saved: Gold) {
     this.discounts.spend(service, saved);

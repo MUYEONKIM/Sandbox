@@ -110,7 +110,8 @@ const DECOR: Readonly<Record<string, MapDecor>> = {
   elevator: { walls: garlands(21, 21, 2) },
   tower1: {
     walls: [...garlands(13, 13, 10), R('stockings-r', 15.5, 13, 46)],
-    floor: [F('tree-small', 14, 13), F('gifts', 13, 14), F('poinsettia', 31, 14)],
+    // 포인세티아는 2026-12-12 안 B2 자리 (30, 30)
+    floor: [F('tree-small', 14, 13), F('gifts', 13, 14), F('poinsettia', 30, 30)],
   },
   tower4: { walls: garlands(3, 3, 20), floor: [F('tree-small', 25, 3), F('gifts', 24, 3), F('poinsettia', 37, 4)] },
   // 7·8층 왼쪽 벽은 창문 벽 위 띠다.

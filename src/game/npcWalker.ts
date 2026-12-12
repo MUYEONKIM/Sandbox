@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir, viewTurn } from '../iso';
 import type { NameTags } from '../ui/nametags';
-import { PROP_SEATS, seatFace, type PropSeat } from './campfire';
+import { PROP_SEATS, propSeatDepth, seatFace, type PropSeat } from './campfire';
 import { kstHour, phaseOf } from './daylight';
 import { composeLook, LOOK_POSES, LOOK_SHEET, LOOK_STAND, lookBody, sheetSpot, type LookPose, type LookStandFrame } from './look';
 import { NPC_TALK_RANGE, npcBubbleMs } from './npcs';
@@ -12,7 +12,7 @@ import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, passerReady, visi
 import type { CrowdSpeaker, CrowdSay } from './chatter';
 import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentDialogLine, residentLine, type LineContext } from './residentLines';
 import { RESIDENTS, residentLook, type ResidentSpec } from './residents';
-import { HOME_GATES, isRoomMap, PLACE_DOORS, ROOM_DOORS, residentLeg, residentRoomLeg, STROLL_WALK_MS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
+import { HOME_GATES, isRoomMap, PLACE_DOORS, ROOM_DOORS, ROOM_SPOTS, residentLeg, residentRoomLeg, STROLL_WALK_MS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
 import type { SceneActor, SceneRun } from './scenes';
 import type { Tile, World } from './world';
 import { snowOn } from './xmas';
@@ -130,6 +130,9 @@ class Walker {
   /** 머무는 칸(막힘을 피한 칸)과 그 key */
   stay: Tile | null = null;
   stayKey = '';
+  /** 1층 카페: 블록에 막힌 자리·서는 칸 대신 가는 곳(끝점 key → 바꾼 끝점, null이면 방문 끝). 블록이 바뀌면(version) 다시 고른다. */
+  subs = new Map<string, Endpoint | null>();
+  subsVersion = -1;
   // 그린 상태(바뀔 때만 고침)
   shown = false;
   frame = '';
@@ -307,6 +310,7 @@ export class ResidentCrew {
         w.leg = this.legOf(w, now);
         w.path = null;
         w.pathKey = '';
+        w.subs.clear();
       }
       const leg = w.leg;
       if (w.rejoin && (!leg || w.rejoin.legStart !== leg.start)) w.rejoin = null;
@@ -318,8 +322,13 @@ export class ResidentCrew {
         this.drawRejoin(w, leg, time, view);
         continue;
       }
-      const to = leg.to;
-      const from = leg.from;
+      // 1층 카페: 블록에 막힌 자리는 다른 자리 → 서는 자리 → 문(방문 끝) 차례로 바꾼다(2026-12-12 안 B2).
+      const to = this.mapId === 'tower1' ? this.cafeEnd(w, leg.to, world) : leg.to;
+      const from = this.mapId === 'tower1' && leg.from ? this.cafeEnd(w, leg.from, world) : leg.from;
+      if (!to) {
+        this.hide(w);
+        continue;
+      }
       const toIn = to.kind === 'spot' || to.kind === 'seat';
       const fromIn = from !== null && (from.kind === 'spot' || from.kind === 'seat');
       const elapsed = now - leg.start;
@@ -457,7 +466,8 @@ export class ResidentCrew {
     const cell = w.stay!;
     w.tile = cell;
     const seat = to.kind === 'seat' ? this.seatOf(to.seat) : undefined;
-    const sitting = !!seat && !this.seatBusy(seat.x, seat.y);
+    // 자리 칸에 블록이 있거나 자리 옆까지 못 갔으면(닿는 칸이 멀리) 서 있는다.
+    const sitting = !!seat && !this.seatBusy(seat.x, seat.y) && !world.isOccupied(seat.x, seat.y) && Math.max(Math.abs(cell.x - seat.x), Math.abs(cell.y - seat.y)) <= 1;
     let x: number;
     let y: number;
     if (sitting && seat) {
@@ -493,7 +503,7 @@ export class ResidentCrew {
       const depthKey = `sit:${seat.x},${seat.y}`;
       if (w.depthKey !== depthKey) {
         w.depthKey = depthKey;
-        keepDepth(w.image!, depthOf(seat.x, seat.y) + (back ? -0.5 : 0.5));
+        keepDepth(w.image!, propSeatDepth(this.mapId, seat.x, seat.y, back));
       }
       return;
     }
@@ -932,12 +942,58 @@ export class ResidentCrew {
     if (end.kind === 'seat') {
       const seat = this.seatOf(end.seat);
       if (!seat) return this.nearestReachable(this.hub, world);
+      if (seat.from && this.reachable(seat.from.x, seat.from.y, world)) return seat.from;
       for (const [dx, dy] of AROUND) {
         if (this.reachable(seat.x + dx, seat.y + dy, world)) return { x: seat.x + dx, y: seat.y + dy };
       }
       return this.nearestReachable({ x: seat.x, y: seat.y }, world);
     }
     return this.nearestReachable({ x: end.x, y: end.y }, world);
+  }
+
+  /**
+   * 1층 카페 끝점 바꾸기(2026-12-12 안 B2 블록 규칙): 자리 칸에 블록이 있거나 앉으러 가는 칸에 닿지 못하는 자리, 막히거나 닿지 못하는 서는 칸은 쓰지 않는다.
+   * 자리는 가까운 다른 빈 자리 → 서는 자리, 서는 칸은 다른 서는 칸으로 바꾸고, 갈 곳이 없으면 null(문으로 나가 방문을 끝낸 것으로 숨김).
+   * 다른 사람이 가는 곳과 플레이어가 앉은 자리는 고르지 않는다. 블록이 바뀌면 다시 고르고, 길은 지금 블록으로 다시 찾는다(update의 pathKey).
+   */
+  private cafeEnd(w: Walker, end: Endpoint, world: World): Endpoint | null {
+    if (end.kind !== 'seat' && end.kind !== 'spot') return end;
+    if (w.subsVersion !== this.version) {
+      w.subs.clear();
+      w.subsVersion = this.version;
+    }
+    const known = w.subs.get(end.key);
+    if (known !== undefined) return known;
+    const seatOk = (i: number) => {
+      const seat = this.seatOf(i);
+      if (!seat || world.isOccupied(seat.x, seat.y) || this.seatBusy(seat.x, seat.y)) return false;
+      if (seat.from && this.reachable(seat.from.x, seat.from.y, world)) return true;
+      return AROUND.some(([dx, dy]) => this.reachable(seat.x + dx, seat.y + dy, world));
+    };
+    let out: Endpoint | null = null;
+    if (end.kind === 'seat' ? seatOk(end.seat) : this.reachable(end.x, end.y, world)) out = end;
+    else {
+      const used = new Set<string>();
+      for (const o of this.list) {
+        if (o === w || !o.leg) continue;
+        used.add(o.leg.to.key);
+        for (const sub of o.subs.values()) if (sub) used.add(sub.key);
+      }
+      const at = end.kind === 'seat' ? this.seatOf(end.seat)! : end;
+      const near = <T extends { x: number; y: number }>(list: T[]) => list.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y));
+      if (end.kind === 'seat') {
+        const seats = near((PROP_SEATS.tower1 ?? []).map((seat, i) => ({ x: seat.x, y: seat.y, i })));
+        const free = seats.find(({ i }) => i !== end.seat && !used.has(`seat:${i}`) && seatOk(i));
+        if (free) out = { kind: 'seat', seat: free.i, key: `seat:${free.i}` };
+      }
+      if (!out) {
+        const spots = near(ROOM_SPOTS.tower1.map((p, i) => ({ x: p.x, y: p.y, i })));
+        const free = spots.find(({ x, y, i }) => !used.has(`room:${i}`) && `room:${i}` !== end.key && this.reachable(x, y, world));
+        if (free) out = { kind: 'spot', x: free.x, y: free.y, key: `room:${free.i}` };
+      }
+    }
+    w.subs.set(end.key, out);
+    return out;
   }
 
   /** 닿는 가장 가까운 칸. 시작마을은 기본 방향에서 가려지지 않는 칸을 먼저 본다(2칸 안, occlusion.ts) */

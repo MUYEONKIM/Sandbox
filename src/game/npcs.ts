@@ -13,8 +13,8 @@ import type { Tile } from './world';
  * 그림과 값은 디자인 세션 13 doors-npc.json npcs·talk). 예전 창구 포탈 대신 창구 뒤나 게임판 앞에 서서 같은 창을 연다.
  * - 그림 npcs.png: NPC마다 한 줄, 22 × 40 다섯 장(0·1 서기, 2·3·4 짧은 동작). 발 줄·크기·숨쉬기가 플레이어 캐릭터와 같고 화면 왼쪽(+y)을 본다.
  * - 이야기 범위: NPC 칸에서 가로·세로 TALK_RANGE칸 안(체비셰프, 소품·창구 너머도 됨). 여럿이면 직선 거리가 가까운 쪽, 같으면 내가 바라보는 쪽.
- * - 말 걸기: NPC가 나를 돌아보고(좌우 뒤집기만) 말풍선(npcBubbleMs), 0.3초 뒤 예전 창구의 창이 열린다. 맵에 들어와 처음 말 걸면 첫 인사,
- *   다음부터 npcLines.ts의 여러 대사 가운데 하나(pickLine, 2026-11-28 npc-lines-1128.md 2절, 2026-12-10 1단계 조건 표시).
+ * - 말 걸기: NPC가 나를 돌아보고(좌우 뒤집기만) 대화창이 열린다. 업무 창(예전 창구의 창)은 대화창의 [업무 창으로]로 연다
+ *   (2026-12-12 사용자 "업무보는 npc들도 일단 대화창이 먼저 뜨고, 작업창 열기 버튼이 있어야 한다", 대사는 dialogLine). 그 전에는 말풍선을 띄우고 0.3초 뒤 업무 창이 바로 열렸다.
  * - 이름표는 직함만이다(2026-12-12 사용자 요청: 업무를 처리해 주는 NPC는 이름을 붙이지 않음. 2026-12-10에 붙였던 "직함 이름"에서 이름을 뺌). id는 그대로다.
  * - NPC 칸은 지나갈 수 없고 블록을 놓을 수 없다(map.ts가 solid로 막음). 예전 창구 칸은 빈 바닥이다.
  * - 안내 문구는 없다. 범위에 들어오면 나를 돌아보는 것만 한다.
@@ -40,8 +40,6 @@ export interface NpcSpec {
 }
 
 export const NPC_TALK_RANGE = 4;
-/** 말을 건 뒤 창을 여는 때(ms) */
-export const NPC_OPEN_DELAY_MS = 300;
 
 /** 말풍선 시간(ms, 2026-12-10 기획 01_SYSTEM_v2): 1.2초 + 글자당 0.09초, 2.2~5초. 글자 수는 띄어쓰기·문장부호를 넣어 센다(제가 정한 것). */
 export function npcBubbleMs(text: string) {
@@ -379,7 +377,7 @@ export class NpcCrew {
     return best;
   }
 
-  /** 말을 건다: 나를 돌아보고 머리 위 말풍선(처음이면 첫 인사). 말풍선 시간(ms)을 돌려준다. */
+  /** 나를 돌아보고 머리 위 말풍선(처음이면 첫 인사). 말풍선 시간(ms)을 돌려준다. 2026-12-12부터 말을 걸면 대화창이 열려 쓰지 않는다(lookAt). */
   greet(npc: Npc, me: Tile): number {
     this.turn(npc, me);
     const first = !this.greeted.has(npc.spec.id);
@@ -488,6 +486,11 @@ export class NpcCrew {
     this.recent.set(id, [...recent, line].slice(-RECENT_LINES));
     noteHeard(line);
     return line;
+  }
+
+  /** 대화창을 열 때 나를 돌아본다(말풍선 없음, 2026-12-12). */
+  lookAt(npc: Npc, me: Tile) {
+    this.turn(npc, me);
   }
 
   /** 좌우만 돈다. toward가 없으면 처음 보던 쪽이고, 화면에서 바로 위·아래면 지금 쪽을 둔다. */

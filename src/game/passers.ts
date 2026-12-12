@@ -2,6 +2,7 @@ import { hourOfMinute, NPC_TUNING } from './npcTuning';
 import { TOWN_PROPS, townAreaOf, townZoneOf } from './townPlan';
 import { HEAD, NEW_HEAD, RAMP, type ResidentSpec } from './residents';
 import { PROP_SEATS } from './campfire';
+import { CAFE_SEATS, CAFE_VISITOR_SEAT_GROUPS, cafeSeatGroup } from './cafe';
 import {
   CAMP_SEAT_COUNT,
   HOME_GATES,
@@ -368,6 +369,13 @@ function roomArea(map: RoomMap, salt: number): Area {
     map === 'campfire'
       ? Array.from({ length: CAMP_SEAT_COUNT }, (_, i): AreaSpot => ({ ep: { kind: 'seat', seat: i, key: `seat:${i}` }, x: door.x, y: door.y }))
       : (ROOM_SPOTS[map] ?? []).map((p, i) => spotOf(`room:${i}`, p.x, p.y));
+  // 1층 카페(2026-12-12 안 B2): 방문자는 서는 자리와 원탁·대기 소파 자리(cafe.ts CAFE_VISITOR_SEAT_GROUPS)를 함께 들른다.
+  if (map === 'tower1') {
+    for (const i of CAFE_VISITOR_SEAT_GROUPS.flat()) {
+      const seat = CAFE_SEATS[i];
+      spots.push({ ep: { kind: 'seat', seat: i, key: `seat:${i}` }, x: seat.x, y: seat.y });
+    }
+  }
   return {
     id: map,
     salt,
@@ -495,7 +503,12 @@ function followerOf(leader: Trip, r: number): Trip {
   const [dx, dy] = r === 1 ? [1, 0] : [0, 1];
   const shift = (s: Stop): Stop => {
     let at: AreaSpot;
-    if (s.at.ep.kind === 'seat') {
+    const cafe = s.at.ep.kind === 'seat' && leader.from.kind === 'door' && leader.from.place === 'tower1' ? cafeSeatGroup(s.at.ep.seat) : undefined;
+    if (s.at.ep.kind === 'seat' && cafe) {
+      // 1층 카페: 앞사람 자리 묶음의 r번째 다음 자리(cafe.ts)
+      const seat = cafe[(cafe.indexOf(s.at.ep.seat) + r) % cafe.length];
+      at = { ep: { kind: 'seat', seat, key: `seat:${seat}` }, x: CAFE_SEATS[seat].x, y: CAFE_SEATS[seat].y };
+    } else if (s.at.ep.kind === 'seat') {
       const seat = (s.at.ep.seat + r) % CAMP_SEAT_COUNT;
       at = { ep: { kind: 'seat', seat, key: `seat:${seat}` }, x: s.at.x, y: s.at.y };
     } else if (s.pause) {
@@ -523,6 +536,12 @@ function followerOf(leader: Trip, r: number): Trip {
     sitTried: 0,
     sitFailed: 0,
   };
+}
+
+/** 1층 카페 자리 묶음에서 앞사람 자리 seat 다음으로 무리 뒷사람(size − 1명)이 앉는 자리 키 */
+function cafeMates(group: readonly number[], seat: number, size: number): string[] {
+  const at = group.indexOf(seat);
+  return Array.from({ length: size - 1 }, (_, r) => `seat:${group[(at + r + 1) % group.length]}`);
 }
 
 function pick(list: readonly string[], h: number) {
@@ -772,6 +791,7 @@ function roomTrip(area: Area, lane: number, k: number, s0: number, s1: number, s
   const pauseScene = size < 2 ? null : (ROOM_GENERAL_SCENE[area.id] ?? null);
   const sceneHold = pauseScene ? sceneLength(sceneLines(pauseScene)) + 1500 + tail : 0;
   const [pauseLo, pauseHi] = NPC_TUNING.visitorPauseS;
+  const [seatLo, seatHi] = NPC_TUNING.visitorSeatS;
   const stops: Stop[] = [];
   let at = A;
   let t = enterAt;
@@ -785,10 +805,14 @@ function roomTrip(area: Area, lane: number, k: number, s0: number, s1: number, s
       for (let i = 0; i < area.spots.length && !chosen; i++) {
         const c = area.spots[(h(11, n) + i * 7) % area.spots.length];
         if (recent.includes(c.ep.key) || c.ep.key === at.ep.key) continue;
+        // 1층 카페 자리: 무리는 한 묶음(원탁·대기 소파)에 함께 앉고, 앉으면 seatLo~seatHi초 머문다. 잠깐 들르기만 할 때는 앉지 않는다.
+        const group = c.ep.kind === 'seat' && area.id === 'tower1' ? cafeSeatGroup(c.ep.seat) : undefined;
+        if (group && (!hold || group.length < size)) continue;
         const arrive = t + walkMs(area, at, c, step);
-        const end = arrive + hold;
+        const end = arrive + (group ? Math.max(between(seatLo, seatHi, h(13, n)) * 1000, scenePause ? sceneHold : 0) : hold);
         if (end + walkMs(area, c, B, step) > budgetEnd) continue;
         if (taken(c.ep.key, arrive - 1000, end + 1000 + tail)) continue;
+        if (group && cafeMates(group, (c.ep as { seat: number }).seat, size).some((key) => taken(key, arrive - 1000, end + 1000 + tail))) continue;
         chosen = { at: c, start: t, arrive, end, pause: true };
       }
       if (chosen) break;

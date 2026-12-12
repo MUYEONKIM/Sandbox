@@ -2,6 +2,7 @@ import { hourOfMinute, NPC_TUNING } from './npcTuning';
 import { RESIDENTS, type ResidentPlace, type ResidentSpec } from './residents';
 import { outdoorGeneralScenes, personCast, sceneLength, sceneLines, sceneRun, type SceneRun } from './scenes';
 import { XMAS } from './xmasFlag';
+import { CAFE_RESIDENT_SEATS } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZoneId } from './townPlan';
 
 /**
@@ -171,7 +172,10 @@ export const ROOM_DOORS: Record<RoomMap, { door: { x: number; y: number }; front
  * 캠프파이어는 자리 대신 통나무 자리(campfire.ts PROP_SEATS.campfire 14곳)에 앉는다.
  */
 export const ROOM_SPOTS: Record<Exclude<RoomMap, 'campfire'>, readonly { x: number; y: number }[]> = {
-  tower1: [{ x: 22, y: 22 }, { x: 32, y: 16 }, { x: 32, y: 27 }, { x: 16, y: 32 }, { x: 14, y: 16 }, { x: 24, y: 30 }],
+  // 1층은 2026-12-12 안 B2 배치로 다시 골랐다(제가 정한 것: 창가, 카페 가운데, 카페와 로비 사이, 카페 북동 구석, 로비 남쪽, 라운지 남쪽에 하나씩, 서로 5칸 이상).
+  // 같은 규칙(문·엘리베이터·주문 칸 3칸 밖, 바리스타 말 걸기 범위 밖, 가구에서 2칸 밖, 통로와 앉으러 가는 칸 밖)이고 네 방향 모두 그림 픽셀로 재어 몸이 가리지 않는다.
+  // 로비 북쪽 (31, 15)는 돌린 보기 r1에서 자판기에 82px 가려 (24, 15)로 바꿨다. 주민은 cafe.ts 자리에도 앉는다.
+  tower1: [{ x: 13, y: 19 }, { x: 18, y: 23 }, { x: 24, y: 23 }, { x: 24, y: 15 }, { x: 27, y: 30 }, { x: 16, y: 31 }],
   mart: [{ x: 21, y: 24 }, { x: 28, y: 27 }, { x: 19, y: 28 }, { x: 23, y: 28 }, { x: 24, y: 24 }, { x: 19, y: 24 }],
   smithy: [{ x: 22, y: 21 }, { x: 20, y: 28 }, { x: 27, y: 28 }, { x: 26, y: 21 }, { x: 21, y: 24 }, { x: 24, y: 24 }],
   farmcoop: [{ x: 19, y: 23 }, { x: 24, y: 23 }, { x: 19, y: 24 }],
@@ -602,6 +606,8 @@ function roomSpotOfHop(ord: number, block: Block, j: number): Endpoint {
       if (o !== ord && blocksBetween(o, hop.start, hop.end, (p) => p === place, 0).length) homes.add(`room:${i % Math.max(1, count)}`);
     });
     const list = Array.from({ length: count }, (_, i) => `room:${i}`).filter((key) => !homes.has(key));
+    // 1층 카페(2026-12-12 안 B2): 창가·라운지 자리(cafe.ts CAFE_RESIDENT_SEATS)도 함께 고른다. 앉은 주민은 한 조각(1분) 동안 앉아 있다.
+    if (place === 'tower1') list.unshift(...CAFE_RESIDENT_SEATS.map((i) => `seat:${i}`));
     for (let i = 0; i < list.length && !chosen; i++) {
       const key = list[(h + i) % list.length];
       if (!taken.has(key) && key !== prev) chosen = key;

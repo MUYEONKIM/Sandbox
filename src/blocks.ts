@@ -9,6 +9,7 @@ import { FIELD_BLOCKS } from './fieldTiles';
 import { PARK_BLOCKS } from './parkTiles';
 import { TOWN_TILE_BLOCKS, TOWN_TILE_NEXT } from './townTiles';
 import { TOWN_DECOR_BLOCKS, TOWN_DECOR_NEXT } from './townDecor';
+import { CAFE_DECOR_BLOCKS, CAFE_DECOR_NEXT } from './cafeDecor';
 import { MORE_BLOCKS, MORE_LAYER_FRAMES, MORE_NEXT } from './roomMore';
 
 /** tiles.png는 32×32 칸이 가로 11개씩 놓인 그림이다. */
@@ -47,7 +48,8 @@ export type RoomSheet =
   | 'room/room-decor-4-sides'
   | 'room/room-decor-xmas'
   | 'room/room-decor-back'
-  | 'room/room-decor-town';
+  | 'room/room-decor-town'
+  | 'room/room-decor-cafe';
 export type BlockArt =
   | { kind: 'cube'; texture: number; side?: number }
   | { kind: 'sprite'; sprite: SpriteName }
@@ -197,6 +199,8 @@ export const BLOCKS = {
   // 2026-12-12 시작마을 B2 바닥 타일(보도블록·판석·경계석 길·꽃밭, src/townTiles.ts)과 소품(화분·난간·상자·화단·가로수·거치대·진열대 등, src/townDecor.ts)
   ...TOWN_TILE_BLOCKS,
   ...TOWN_DECOR_BLOCKS,
+  // 2026-12-12 1층 카페 로비 소품(안내대·잡지꽂이·우산꽂이, src/cafeDecor.ts)
+  ...CAFE_DECOR_BLOCKS,
 } as const satisfies Record<string, BlockInfo>;
 
 export type BlockId = keyof typeof BLOCKS;
@@ -407,7 +411,7 @@ export function isLarge(id: BlockId) {
 
 /** 가구를 돌렸을 때(R) 바뀌는 다음 방향. 방향이 하나뿐이거나 가구가 아니면 null */
 export function rotatedBlock(id: BlockId): BlockId | null {
-  return ((FURNITURE_NEXT[id] ?? ROOM_NEXT[id] ?? USE_NEXT[id] ?? MORE_NEXT[id] ?? TOWN_DECOR_NEXT[id] ?? TOWN_TILE_NEXT[id]) as BlockId | undefined) ?? null;
+  return ((FURNITURE_NEXT[id] ?? ROOM_NEXT[id] ?? USE_NEXT[id] ?? MORE_NEXT[id] ?? TOWN_DECOR_NEXT[id] ?? TOWN_TILE_NEXT[id] ?? CAFE_DECOR_NEXT[id]) as BlockId | undefined) ?? null;
 }
 
 /** tile 블록이 칸 (x, y)에서 쓰는 tiles.png 번호 */

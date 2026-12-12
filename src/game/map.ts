@@ -1,5 +1,6 @@
 import { Rng } from '../art/pixels';
-import { BLOCKS, type BlockId } from '../blocks';
+import { BLOCKS, footprintOf, type BlockId } from '../blocks';
+import { CAFE_FURNITURE } from './cafe';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { CAMP_TREES } from './campfire';
@@ -14,7 +15,6 @@ import {
   EXCHANGE_FURNITURE,
   FLOORS,
   isTower,
-  LOBBY_FURNITURE,
   MART_PROPS,
   SMITHY_PROPS,
   ROOM_PROPS,
@@ -212,7 +212,11 @@ export function generateMap(id: MapId): GameMap {
     }
     if (id === 'tower1') {
       buildings.push({ ...COUNTER });
-      scenery.trees.push(...LOBBY_FURNITURE);
+      // 카페 가구(2026-12-12 안 B2, cafe.ts): 블록 그림을 쓰는 맵 소품이라 차지한 칸 모두 막는다.
+      for (const { id: block, x, y } of CAFE_FURNITURE) {
+        const { x0, y0, a, b } = footprintOf(block, x, y);
+        for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
+      }
     }
     if (id === 'annex') solid[ANNEX_SWITCH.x + ANNEX_SWITCH.y * size] = 1;
     if (id === 'casino') {

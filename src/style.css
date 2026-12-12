@@ -3623,7 +3623,7 @@ canvas {
   font-weight: 700;
 }
 
-/* 농협 씨앗: 이름 아래 한 줄에 1·10·100개 버튼과 직접 입력 칸 */
+/* 농협 씨앗: 이름 아래 한 줄에 1·10·100개 버튼, 그 아래 줄에 직접 입력 칸 */
 .coop-actions {
   display: flex;
   flex-wrap: wrap;
@@ -3633,11 +3633,28 @@ canvas {
 }
 
 .coop-field {
-  flex: 1 1 140px;
+  flex: 1 1 100%;
+}
+
+/* 입력 칸의 기본 폭(글자 20자 분량)이 줄의 최소 폭이 되어 휴대폰에서 버튼과 입력 칸이 창 오른쪽으로 잘렸다(2026-12-12).
+   입력 칸은 남은 자리만 쓴다. */
+.coop-field .casino-input {
+  width: 0;
 }
 
 .shop-stat:has(.coop-field) {
   flex-wrap: wrap;
+}
+
+@media (max-width: 620px) {
+  /* 휴대폰: 세 버튼을 같은 폭으로 한 줄에 두고, 글이 버튼보다 길면 버튼 안에서 줄을 바꾼다(2026-12-12 제가 정한 것). */
+  .coop-actions .shop-buy {
+    flex: 1 1 0;
+    min-width: 0;
+    align-self: stretch;
+    padding-inline: 4px;
+    white-space: normal;
+  }
 }
 
 /* ───────── 늘 떠 있는 창 접기(2026-11-16 사용자 "기본으로 화면에 뜨는 여러 팝업창들 최소화 버튼", 디자인 세션 ui-minimize.md) ─────────

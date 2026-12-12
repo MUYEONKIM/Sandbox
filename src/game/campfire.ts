@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { spriteUrl, type SpriteName } from '../art/sprites';
-import { gridToWorld } from '../iso';
+import { depthOf, gridToWorld } from '../iso';
 import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
+import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS } from './townPlan';
 import { XMAS } from './xmasFlag';
 
@@ -83,6 +84,8 @@ export interface PropSeat {
   face: 'SE' | 'SW' | 'NW' | 'NE';
   /** 앞뒤가 있는 소품(벤치)이라 화면을 돌리면 보는 쪽도 같이 돈다. 없으면 face는 화면 방향 그대로(둥근 그루터기·통나무) */
   turns?: boolean;
+  /** 주민·행인이 앉으러 가는 칸(1층 카페, cafe.ts). 없으면 둘레에서 닿는 칸 */
+  from?: { x: number; y: number };
 }
 
 const SEAT_FACES = ['SE', 'SW', 'NW', 'NE'] as const;
@@ -118,7 +121,9 @@ const STOOL_FACE: Readonly<Record<string, PropSeat['face']>> = { '29,21': 'SW', 
 export const TOWN_STOOL_SEATS: PropSeat[] = TOWN_STOOLS.flatMap(({ x, y }) =>
   seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 9, STOOL_FACE[`${x},${y}`] ?? 'SE']]).map((seat) => ({ ...seat, turns: true })),
 );
-export const PROP_SEATS: Partial<Record<string, PropSeat[]>> = {
+export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
+  // 1층 카페 25자리(2026-12-12 안 B2, cafe.ts CAFE_SEATS 차례)
+  tower1: CAFE_SEATS,
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT)],
   campfire: [
@@ -156,6 +161,16 @@ export const PROP_SEATS: Partial<Record<string, PropSeat[]>> = {
 /** 그 맵 그 칸의 소품 앉는 자리 */
 export function propSeatAt(map: string, x: number, y: number) {
   return PROP_SEATS[map]?.find((seat) => seat.x === x && seat.y === y);
+}
+
+/** 소품 자리에 앉은 사람의 깊이: 앉은 칸 깊이 ± 0.5(등 돌린 자리는 뒤). 1층 카페는 자리 가구 그림 깊이에 맞춘다(cafe.ts). */
+export function propSeatDepth(map: string, x: number, y: number, back: boolean) {
+  return map === 'tower1' ? cafeSeatDepth(x, y, back) : depthOf(x, y) + (back ? -0.5 : 0.5);
+}
+
+/** 모닥불 곁 쉼으로 치는 소품 자리(펫 말·쉼). 1층 카페 자리는 뺀다(2026-12-12). */
+export function campSeatAt(map: string, x: number, y: number) {
+  return map !== 'tower1' && !!propSeatAt(map, x, y);
 }
 
 // ───────── 캠프파이어 맵 ─────────

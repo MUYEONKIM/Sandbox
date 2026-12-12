@@ -59,11 +59,12 @@ import { fieldTileFrame } from '../fieldTiles';
 import { parkTileFrame } from '../parkTiles';
 import { addFrameOnce, townTileFrame } from '../townTiles';
 import { TOWN_SNOW_FRAMES } from '../townDecor';
+import { CAFE_FURNITURE } from './cafe';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
-import { inTalkRange, NPC_OPEN_DELAY_MS, NpcCrew, type Npc, type NpcWindow } from './npcs';
+import { inTalkRange, NpcCrew, type Npc, type NpcWindow } from './npcs';
 import { BALCONY_RAIL_ART, POSE_FRAMES, USE_SEATS, type SeatInfo } from '../roomUse';
 import type { DayPhase } from './daylight';
 import {
@@ -255,6 +256,8 @@ import {
   FUEL_GAP_MS,
   isFuelTile,
   propSeatAt,
+  propSeatDepth,
+  campSeatAt,
   seatFace,
   SPARKS,
   VILLAGE_CAMP_SIGNS,
@@ -771,6 +774,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkButtons: HTMLButtonElement[] = [];
   /** 열린 NPC 대화창 */
   private npcTalk: NpcTalkHandle | null = null;
+  /** 대화창이 열린 직업 NPC: 열린 동안 먼저 말 걸기 말풍선을 띄우지 않는다(대화창 대사와 겹침, 2026-12-12 제가 정한 것) */
+  private talkingNpc: Npc | null = null;
   /** 펫 활동 셈(10분 틱): 마지막으로 본 내 칸 */
   private petLastTile: Tile | null = null;
   /** 맵 위 내 펫 말풍선(내 화면에만, 2.5초) */
@@ -939,8 +944,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private treeGoal = false;
   /** 범위 밖 NPC를 눌러 범위 안으로 걸어가는 중이면 그 NPC(닿으면 말을 건다) */
   private npcGoal: Npc | null = null;
-  /** 말을 건 뒤 창을 여는 타이머(0.3초) */
-  private npcOpenTimer: Phaser.Time.TimerEvent | null = null;
   /** PC 마우스가 NPC 위인지(손가락 커서를 바뀔 때만 바꿈) */
   private npcHover = false;
   /** 발코니 맵 밖의 밤 도시 야경. 그 맵에서만 그린다. */
@@ -2252,6 +2255,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 뒷모습이 있는 소품(2026-12-07 시작마을 후속: 게시판·명예의 전당 간판, 빌라 앞 벤치)은 방향마다 그림과 좌우를 다시 고른다(propArt).
       if (turnFloor) this.anchorToCell(tree, x, y, hasSprite(`${sprite}-back`) ? () => this.faceTree(tree, sprite) : undefined);
     }
+    if (id === 'tower1') this.showCafeFurniture();
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -2521,6 +2525,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 돌릴 수 있는 층에서 칸 (x, y)에 선 그림(나무·화분·탁자·난간): 화면을 돌리면 칸 가운데 자리와 깊이를 다시 맞춘다. also는 그 뒤에 더 할 일.
    * 돌린 화면에서 포탈·문·NPC를 덮는지 다시 보는 그림에도 넣는다(keepViewClear).
    */
+  /**
+   * 1층 카페 가구(2026-12-12 안 B2, cafe.ts CAFE_FURNITURE): 블록 그림을 블록과 같은 길(dressBlock)로 그린다.
+   * 보기를 돌리면 그 방향 그림과 깊이로 다시 입히고, 내 캐릭터 가림 검사와 돌린 보기 반투명(keepViewClear) 대상이다.
+   */
+  private showCafeFurniture() {
+    for (const { id, x, y } of CAFE_FURNITURE) {
+      const image = this.add.image(0, 0, '__DEFAULT');
+      this.dressBlock(image, id, x, y);
+      this.mapImages.push(image);
+      this.covers.add([image]);
+      this.viewRelayout.push(() => this.dressBlock(image, id, x, y));
+      this.viewCovers.push(image);
+    }
+  }
+
   private anchorToCell(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void) {
     const place = () => {
       also?.();
@@ -3610,8 +3629,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.otherPetTags.clear();
     this.onOtherPetGone?.();
     this.npcGoal = null;
-    this.npcOpenTimer?.remove();
-    this.npcOpenTimer = null;
     // 맵이 바뀌면(쓰러짐·순간이동 등) 복도의 '내 방으로 하기' 창도 닫는다.
     this.villaModal?.close();
     this.villaModal = null;
@@ -5086,6 +5103,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private crowdSpeakers(): CrowdSpeaker[] {
     const list: CrowdSpeaker[] = [];
     for (const npc of this.npcs.visible(this.cameras.main.worldView)) {
+      if (npc === this.talkingNpc) continue;
       list.push({ key: `npc:${npc.spec.id}`, x: npc.image.x, y: npc.image.y, say: () => this.npcs.chatter(npc) });
     }
     for (const w of this.residents.speakers()) list.push({ key: w.tag, x: w.x, y: w.y, say: () => this.residents.chatter(w) });
@@ -6630,17 +6648,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return true;
   }
 
-  /** 말을 건다: NPC가 돌아보고 말풍선을 띄우고, 0.3초 뒤 그 NPC의 창을 연다(같은 맵에 있고 다른 창이 열리지 않았을 때). */
+  /**
+   * 직업 NPC에게 말을 건다(F·클릭·누르기). 2026-12-12 사용자 "직원 npc들 그러니깐 업무보는 npc들도 일단 대화창이 먼저 뜨고, 작업창 열기 버튼이 있어야 한다."(PM 전달)로
+   * 업무 창 대신 대화창을 먼저 열고, 업무 창은 대화창의 [업무 창으로]로 연다. NPC는 나를 돌아보고, 머리 위 말풍선은 띄우지 않는다
+   * (대화창 대사와 겹침, 주민 대화창과 같음, 제가 정한 것).
+   */
   private talkTo(npc: Npc) {
-    if (this.npcOpenTimer) return;
     this.npcGoal = null;
     this.stopWork();
-    const ms = this.npcs.greet(npc, this.me.tile);
-    this.crowd.bump(`npc:${npc.spec.id}`, this.time.now, ms, npc.image.x, npc.image.y);
-    this.npcOpenTimer = this.time.delayedCall(NPC_OPEN_DELAY_MS, () => {
-      this.npcOpenTimer = null;
-      if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens, npc);
-    });
+    this.openJobTalk(npc);
   }
 
   /** 서버 시각(ms): 친밀도 함수가 잰 차이, 받기 전에는 펫 상태가 잰 차이(F-05) */
@@ -6659,11 +6675,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.castle.close();
     this.exchange.close();
     this.casino.close();
+    this.openJobTalk(npc);
+  }
+
+  /** 직업 NPC 대화창: 큰 얼굴·직함·하트·대사 한 줄과 [업무 창으로](그 NPC의 원래 업무 창). 친밀도는 주민과 같은 규칙(그날 처음 열 때 +3). */
+  private openJobTalk(npc: Npc) {
     const root = document.getElementById('hud');
-    if (!root || anyModalOpen()) return;
+    if (!root || this.npcTalk || anyModalOpen() || !this.npcs.all.includes(npc)) return;
+    this.npcs.lookAt(npc, this.me.tile);
     let handle: NpcTalkHandle | null = null;
     const start = this.affinity.talk(talkId(npc.spec.id), (points) => {
       if (handle?.isOpen) handle.setPoints(points);
+      // 친밀도가 올라 할인 단계가 바뀔 수 있다. [업무 창으로]를 바로 눌렀으면 가게 창이 오르기 전 점수로 견적을 받았을 수 있어 한 번 더 받는다.
+      void this.economy.refreshDiscountsAgain();
     });
     const line = this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow());
     this.keys.releaseDirections();
@@ -6677,9 +6701,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       },
       closed: () => {
         this.npcTalk = null;
+        this.talkingNpc = null;
       },
     });
     this.npcTalk = handle;
+    this.talkingNpc = npc;
   }
 
   /**
@@ -6833,6 +6859,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 맵 소품 자리(시작마을 캠프파이어 통나무, 캠프파이어 맵 통나무·의자, 2026-11-28): 블록이 아니라 맵 자료로 앉는다. 남이 앉은 자리는 건너뛴다.
     for (const tile of only ? [only] : tiles) {
       if (!propSeatAt(this.mapId, tile.x, tile.y)) continue;
+      // 자리 칸에 블록이 있으면 앉지 않는다(1층 카페, 2026-12-12 B2 '블록이 올라간 자리에는 못 앉음').
+      if (this.world.isOccupied(tile.x, tile.y)) continue;
       if ([...this.others.values()].some((other) => other.tile.x === tile.x && other.tile.y === tile.y)) continue;
       return this.sitOn(tile, 'sit');
     }
@@ -6904,14 +6932,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private standUp() {
     const seated = this.seated;
     if (!seated) return;
-    this.seated = null;
-    this.me.setPosture(null);
-    let to = seated.from;
+    let to: Tile | null = seated.from;
     if (!this.world.isWalkable(to.x, to.y)) {
+      to = null;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) if (this.world.isWalkable(seated.seat.x + dx, seated.seat.y + dy)) to = { x: seated.seat.x + dx, y: seated.seat.y + dy };
       }
     }
+    // 맵 소품 자리에서 둘레가 모두 막혔으면 앉은 채로 둔다(2026-12-12 1층 카페 B2 블록 규칙). 블록이 치워지면 다시 일어날 수 있다.
+    // 블록 가구 자리는 예전처럼 원래 칸으로 간다(가구가 치워져 일어날 때도 있어서).
+    if (!to && propSeatAt(this.mapId, seated.seat.x, seated.seat.y)) return;
+    to ??= seated.from;
+    this.seated = null;
+    this.me.setPosture(null);
     this.me.teleport(to);
     this.session.sendMove(to.x, to.y, 0);
     this.session.saveLater(to);
@@ -6947,7 +6980,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const propFlip = face === 'SE' || face === 'NE';
       const c = gridToWorld(prop.cx, prop.cy);
       const { w: pw, h: ph, ax: pax, ay: pay } = lookBody().frames[propPose];
-      const person = { x: Math.round(c.x + prop.dx), y: Math.round(c.y + prop.dy - prop.z), depth: depthOf(x, y) + (back ? -0.5 : 0.5) };
+      const person = { x: Math.round(c.x + prop.dx), y: Math.round(c.y + prop.dy - prop.z), depth: propSeatDepth(this.mapId, x, y, back) };
       avatar.setPosture({
         kind,
         frame: propPose,
@@ -8689,7 +8722,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const hour = (new Date().getUTCHours() + 9) % 24;
     const seat = this.seated?.seat;
     if (this.mapId === 'campfire') return { place: 'campfireMap', hour };
-    if (seat && propSeatAt(this.mapId, seat.x, seat.y)) return { place: 'campfire', hour };
+    if (seat && campSeatAt(this.mapId, seat.x, seat.y)) return { place: 'campfire', hour };
     if (isAdventure(this.mapId)) return { place: 'adventure', hour };
     if (this.mapId === 'farm') return { place: 'farm', hour };
     return { place: null, hour };
@@ -8984,7 +9017,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const seat = this.seated;
     care.setResting(!!seat);
-    if (seat) care.addRest(delta, !!propSeatAt(this.mapId, seat.seat.x, seat.seat.y));
+    if (seat) care.addRest(delta, campSeatAt(this.mapId, seat.seat.x, seat.seat.y));
   }
 }
 

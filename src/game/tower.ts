@@ -123,20 +123,22 @@ export interface FloorPlan {
 
 /** 1층 카페 ITS'room의 카운터. 오른쪽 벽을 따라 놓이고 손님은 앞(+y)에 선다. 바리스타 NPC가 뒤(19, 14)에 선다(npcs.ts). */
 export const COUNTER = { sprite: 'counter' as const, x: 17, y: 15, w: 6, d: 1 };
-/** 카페 바닥(나무)이 깔리는 구역 */
-export const CAFE: Area = [13, 13, 24, 28];
+/** 카페 바닥(나무)이 깔리는 구역. 2026-12-12 안 B2로 x 25, y 32까지 넓혔다(B2_floor.csv). */
+export const CAFE: Area = [13, 13, 25, 32];
+/** 뒤 오른쪽 벽(y 13 변)의 나무 벽판이 끝나는 x(이 칸까지). 바닥을 넓혀도 벽판은 예전 자리 그대로다. */
+export const CAFE_PANEL_X1 = 24;
+/**
+ * 카페 바닥에 굽는 러그(안 B2, 세이지색 평면 무늬, 칸 양끝 포함). 나무 위 라운지 둘과 대리석 위 로비 대기 둘이다.
+ * 바닥 그림에 칠하는 무늬라 칸을 막지 않고 블록과 상관없다.
+ */
+export const CAFE_RUGS: readonly Area[] = [
+  [19, 24, 25, 27],
+  [15, 28, 25, 32],
+  [29, 17, 32, 20],
+  [29, 26, 31, 28],
+];
 /** 카페 간판을 다는 벽 위치와 높이 (아트 픽셀) */
 export const CAFE_SIGN = { x: 20, y: LOBBY[1], lift: 66 };
-
-export const LOBBY_FURNITURE: Furniture[] = [
-  { sprite: 'cafe-table', x: 15, y: 20 },
-  { sprite: 'cafe-table', x: 18, y: 22 },
-  { sprite: 'cafe-table', x: 15, y: 25 },
-  { sprite: 'cafe-table', x: 21, y: 25 },
-  { sprite: 'plant', x: 24, y: 13 },
-  { sprite: 'plant', x: 31, y: 13 },
-  { sprite: 'plant', x: 13, y: 31 },
-];
 
 /**
  * 4층 오른쪽 아래 바닥 끝 바깥에 숨은 방. 바닥 끝 칸 trigger를 밟으면 밟은 사람 화면에서만 드러나고,
@@ -466,7 +468,8 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
     ...props('casino-roulette', 2, 2, [21, 25]),
   ],
   exchange: [...props('exchange-desk-x', 1, 2, [13, 15], [13, 18], [13, 21], [13, 24]), ...props('exchange-kiosk', 1, 1, [17, 17], [27, 17])],
-  tower1: [...props('lobby-vending', 1, 1, [25, 13], [26, 13]), ...props('office-cooler', 1, 1, [32, 13])],
+  // 1층(2026-12-12 안 B2): 자판기 둘은 뒤 벽 (31~32, 13)(제가 정한 것, cafe.ts). 정수기와 나머지 가구는 cafe.ts CAFE_FURNITURE다.
+  tower1: props('lobby-vending', 1, 1, [31, 13], [32, 13]),
   tower4: [
     ...props('office-cooler', 1, 1, [26, 3]),
     ...props('lobby-vending', 1, 1, [27, 3]),
