@@ -7,6 +7,7 @@ import type { Tile } from './world';
 import { VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
 import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
 import { TOWN_BENCHES, TOWN_PROPS } from './townPlan';
+import { decorKey, isDecorGone } from './townDecor';
 
 /**
  * 2026-12-12 B2 배치(townPlan.ts): 길·광장 바닥은 미리 구운 한 장 그림에 들어 있어 칸 바닥 타일(floorTiles)을 깔지 않는다.
@@ -28,6 +29,8 @@ const BUILDINGS: Building[] = [
   // B2 소품(townPlan.ts TOWN_PROPS, 철에 맞는 것만)
   ...TOWN_PROPS.map(({ sprite, x, y, w, d }) => ({ sprite, x, y, w, d })),
 ];
+/** BUILDINGS 가운데 B2 소품(지울 수 있는 것, 그루터기는 townDecor가 뺌) */
+const TOWN_PROP_AT: ReadonlySet<Building> = new Set(BUILDINGS.slice(BUILDINGS.length - TOWN_PROPS.length).filter((b) => b.sprite !== 'campfire/vstump'));
 
 const FIXED_TREES: Tree[] = [
   // 명예의 전당 간판과 게시판(B2 시장 어귀, maps.ts)
@@ -119,7 +122,13 @@ export function makePlot(seed: number) {
   return { rng, mark, isFree, hasRoom, scatter };
 }
 
-/** 시작마을: 건물·소품·게시판·벤치(B2). 길과 광장은 바닥 그림에 있다 */
+/**
+ * 시작마을: 건물·소품·게시판·벤치(B2). 길과 광장은 바닥 그림에 있다.
+ * 플레이어가 지운 소품·벤치(2026-12-13, townDecor.ts)는 빼고 놓는다. 맵을 그릴 때마다 부른다(GameScene.showMap이 먼저 beginDecorBuild).
+ */
 export function layoutVillage(): Village {
-  return { floorTiles: new Map(), decals: new Map(), props: [], trees: [...FIXED_TREES], buildings: BUILDINGS, water: [] };
+  const kept = (b: { x: number; y: number }) => !isDecorGone(decorKey(b.x, b.y));
+  const buildings = BUILDINGS.filter((b) => !TOWN_PROP_AT.has(b) || kept(b));
+  const trees = FIXED_TREES.filter((t) => t.sprite !== 'villa/bench-out' || kept(t));
+  return { floorTiles: new Map(), decals: new Map(), props: [], trees, buildings, water: [] };
 }

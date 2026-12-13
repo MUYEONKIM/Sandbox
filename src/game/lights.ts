@@ -263,6 +263,31 @@ export class Lights {
     this.setHoles(this.chosen);
   }
 
+  /**
+   * 고정 등 하나를 끈다(2026-12-13 시작마을 장식 지우기: 지운 가로등). (x, y)는 그 소품의 왼쪽 위 칸이다. 그 소품의 빛 이미지를 지우고 밤 덮개 구멍을 다시 만든다.
+   * 지울 때만 부른다(매 프레임 비용 없음).
+   */
+  removeFixedAt(x: number, y: number) {
+    let removed = false;
+    for (let i = this.fixedAt.length - 1; i >= 0; i--) {
+      if (this.fixedAt[i].x !== x || this.fixedAt[i].y !== y) continue;
+      const lit = this.fixed[i];
+      lit.pool?.destroy();
+      lit.halo.destroy();
+      this.fixed.splice(i, 1);
+      this.fixedAt.splice(i, 1);
+      removed = true;
+    }
+    if (!removed) return;
+    this.fixedHoles.length = 0;
+    this.fixedAt.forEach(({ x: fx, y: fy, w, d, spot }) => {
+      const ground = fixedGround(fx, fy, w, d, spot);
+      this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(GLOW_LOOKS[spot.look]) });
+    });
+    this.setHoles(this.chosen);
+    this.refresh();
+  }
+
   /** 도는 애니메이션(turnMotion.ts): 고정 등 빛무리와 그 땅 점. 빛무리는 밤 덮개 위 깊이라 따로 옮긴다(웅덩이는 바닥과 같이 비틂). */
   turnParts(): { image: Phaser.GameObjects.Image; at: { x: number; y: number } }[] {
     return this.fixed.map((lit) => ({ image: lit.halo, at: { x: lit.halo.x, y: lit.halo.y + lit.look.head } }));

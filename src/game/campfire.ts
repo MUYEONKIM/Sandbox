@@ -5,6 +5,7 @@ import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
+import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -165,6 +166,8 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
 
 /** 그 맵 그 칸의 소품 앉는 자리 */
 export function propSeatAt(map: string, x: number, y: number) {
+  // 플레이어가 지운 시작마을 벤치·의자(2026-12-13, townDecor.ts)는 앉는 자리가 아니다.
+  if (map === 'plains' && decorGoneAt(x, y)) return undefined;
   return PROP_SEATS[map]?.find((seat) => seat.x === x && seat.y === y);
 }
 

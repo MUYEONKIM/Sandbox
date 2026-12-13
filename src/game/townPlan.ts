@@ -249,6 +249,173 @@ export const TOWN_RESERVED: readonly { x: number; y: number }[] = (() => {
   return out;
 })();
 
+/**
+ * 지울 수 있는 장식 칸 판(2026-12-13 PM 전달 사용자 "마을을 꾸민 장식품들도 사람들이 삭제 할 수 있도록한다", townDecor.ts가 씀).
+ * y 0~63 줄마다 x 0~63(64글자). '0'은 지울 수 있는 장식이 아닌 칸, 'a'~'f'는 그 장식을 지우면 블록을 놓을 수 있게 되는 칸,
+ * 'A'~'F'는 지워도 계속 막는 칸(문 앞 통로·포탈과 도착 칸·일어나는 칸 둘레·자리에 다가가는 칸, 또는 블록이 문·포탈·우체통·게시판을 덮는 칸)이다.
+ * 글자 차례 k(a·A = 0)는 dx + 3 × dy로, 그 칸에서 장식 왼쪽 위 칸(지운 기록 town_decor_removed의 x, y)까지 거리다.
+ * '#'은 무엇도 놓거나 지울 수 없는 칸 378개(건물·지울 수 없는 장식·우체통·게시판·명예의 전당·트리·모닥불·그루터기·아치·동굴, 포탈 칸, 두 철 합침).
+ * 바닥 타일 블록과 깔린 바닥 지우기(2026-12-13 PM 덧붙임 사용자 "깔려있는 타일도 자유롭게 했으면 좋겠다")는 '#' 칸과 지우지 않은 장식 칸만 막는다.
+ * 서버 plains_decor_code(SQL 20261213100000_town_decor_removed.sql)와 같은 판이다. 조각 451개(소품 263·벤치 35·야외 가구 18·난간 135칸, 두 철 합침),
+ * 칸 494개 가운데 지우면 풀리는 칸 489, 계속 막는 칸 5. 만드는 법(커밋 안 함): art-source/town-b2/open/decor.js(크리스마스 켬·끔) → decor_gen.py.
+ */
+const DECOR_ROWS = [
+  '000a####000000000000000000a00000000000000000000000000000000000aa', // 0
+  '000a####00000000000000000000000000000000000abc00000000000000000a', // 1
+  '000a####00000aaa0########0####0000000000000a00000000000000000000', // 2
+  '0a0a####000000aaa########0####00000000aaa00000000000000000000000', // 3
+  '000000000ab0000aa########0####0000000aaaa0000aa000000aaa0000aa00', // 4
+  '000000000a00000aa########0####abc0000####00000a000000d000000d000', // 5
+  '0a00000000a0000aa########00000a000000####0a00000000000000000a000', // 6
+  '000000000a00aba0a########000000000000####0aa00000000000000000000', // 7
+  '0a000000ab0a0000000000000000000000000####00000000000000000000000', // 8
+  '00000000000aa00aaaB0000000000ab0000ab000000000000000aa0000000000', // 9
+  '00aaaaaaa0a0aaaaa0000000a0000a0000000000000000000000a00a00000000', // 10
+  '###########000000a00000000000000000a00000000000000000000000000a0', // 11
+  '###########0ab######00000a000000000000000000ab000000000000a000aa', // 12
+  '###########0de######00000aa00000000000000000aa000000000a0a000000', // 13
+  '###########0Aa######00000000000000000000000000000000000000000000', // 14
+  '###########000######0000aaa0aa000ab00000aa0000000000a00000000000', // 15
+  '###########000######00000000a00a0aa00000d00000000aa0000000000aa0', // 16
+  '###########000######00000000000000000000a00000000da0000000000a00', // 17
+  '###########00000000000000aa00000a0000000000000000000000000000000', // 18
+  '###########0000000000000000000000a000000000000000000000000000000', // 19
+  '###########0000000a000000000000000000000000000000000000000000000', // 20
+  '###########000000000a00000####000000aaa00000000000000aa000aaa000', // 21
+  '0000aa00000000000000a00000####00000000000000000000000d0000d00000', // 22
+  '00000a000a00a0000000a00000####000a0000000000#00000000aa0000000ab', // 23
+  '000000000aa000000000000000####00000000######0#00000000a0000000aa', // 24
+  'a####000000000a0000#000000000000000000######0000000000a000000000', // 25
+  'a#####00000000000000000000000000000000######00000000000000000000', // 26
+  'a####000000000000aab000000000000000000######0000000000000000000#', // 27
+  'a####000000000000a000000000000000a0000######00000000000000000000', // 28
+  '000a0000000000000000000000000000000000#######00000000000aaab0A00', // 29
+  '0a00####0000000000000000000aa000a00000######0#000000aaa0aade0a00', // 30
+  '0aa0####0000000000000000000a0000000000######0000000000000aaaaaa0', // 31
+  '##00####000000000000000000aaaaa0000000000000000000000a00aaaaaa00', // 32
+  '##00####a000000000000000000aaaa00000000000000000000a0a00a0000000', // 33
+  'a0000000000000000000000000000aa0000000000000000a00000000a0000000', // 34
+  '000A0000000000ab00000aa0000abaa0000000000000000a00000000000000a0', // 35
+  '0aa0000000aa00a000000000000aba0000000####000000a000000000000000a', // 36
+  '0a0a000000a000a00000000000000a0000000####000000a00000000000000a0', // 37
+  'a0000000000000000000000000aaaa0000000####0000000000a000000000000', // 38
+  '00000000000aba0000000000000aaa0000000####00000000000000000000000', // 39
+  '00000000000a0000000000000000000000000000000000000000000a00a00a00', // 40
+  '0000000ab0000000000000000000000000000000000000000000a00aaaaaaa00', // 41
+  '0000000aa00000aba000000000000000000000000000000000000a0a0ab0aa00', // 42
+  '00000000000000a0000000000000000aaa00000000000000000000aa0de00a00', // 43
+  '000000000000000000000000000aaaaaaa000000000000000000000a0aaa0a00', // 44
+  '000aaa0000abaa0000000000000aaaaaba000000000000000000000000000000', // 45
+  '00000000a000000000000000000a000aba00000000000000000000000a00aa00', // 46
+  '000000000a00000000000000000a00000a0000000000000000000aaa00000000', // 47
+  '0000000000000000000000000000000000000000000000000000000000000000', // 48
+  '0000000000000000000000000000000000000000000000000a0000000000000#', // 49
+  '0000000000000000000000000000000000000000000000000a00000000000000', // 50
+  '0000000000000000000000000000000000000000000000000a00000000000000', // 51
+  '0000000000000000000000000000000000000000000000000a000000000aa000', // 52
+  '0aaaaa000000000a0000000000000000a0000000a0000a0000000000000da000', // 53
+  '0aaaa000000a0aaaa00000000000000000000000aa0aaa00000000000a00aaa0', // 54
+  '0aaaa00000000aaaa0aaaaa00000000000000000aababa000000000000000000', // 55
+  '000aa000000a000aa0aaaaa000000000a0000a00aaaaaaa00000000000000000', // 56
+  '0aaaa000000A0aaaa00aaaa0000000a0000000aba0aa00a00000a00a0a000000', // 57
+  '0aaaa00a000000aaa0aa00000000000000000000000000a00000a0000a000000', // 58
+  '0aaaa00aa00000000aaaaaa000000000000000ab000000000000a0000000000a', // 59
+  '0000000000000000000aaaa000a00aaa00000000000000a0000000000a00aa0a', // 60
+  '0000000000000000000aaaa000000000000000000000000000000aa000000000', // 61
+  '0000000000000000000000000000000000000000000000000000000000000000', // 62
+  '0000000000#00000000000000000000a0a0000000000000000000a0000000000', // 63
+];
+
+/** 칸의 장식 글자(맵 밖이면 '0', 서버 plains_decor_code와 같음) */
+export function townDecorCode(x: number, y: number): string {
+  if (x < 0 || y < 0 || x >= PLAINS_SIZE || y >= PLAINS_SIZE) return '0';
+  return DECOR_ROWS[y][x];
+}
+
+/**
+ * 깔린 바닥 판(2026-12-13 PM 덧붙임 사용자 "깔려있는 타일도 자유롭게 했으면 좋겠다"). 미리 구운 바닥 그림(village/ground-field*)의 재질과 같다.
+ * 'g' 잔디(지울 것 없음), 'T' 보도블록, 'S' 판석, 'P' 광장 돌, 'd' 흙길, 'f' 꽃밭, 'm' 상점 문 앞 매트(바닥에 구운 매트라 지우지 않음, 제가 정한 것).
+ * 지울 수 있는 바닥 칸 2157개(보도블록 513·판석 890·광장 돌 220·흙길 126·꽃밭 408). 서버 plains_floor_code와 같은 판이다.
+ */
+const FLOOR_ROWS = [
+  'ggggggggTTTTTTTTTTTTTTTTTTTgggggggggggggggffffggSSSSSSSSSSSSSSSS', // 0
+  'ggggggggTTTTTTTTTTTTTTTTTTTgggggggggggggggffffgSSSSSSSSSSSSSSSSS', // 1
+  'ggggggggTTTgggggggggggTTgTTgggggggggggggggfffggSSSSSSSSSSSSSSSSS', // 2
+  'ggggggggggggggffggggggTTgTTgggggggggggggggffgggSSSSSgggggggggSSg', // 3
+  'ggggggggggggggffggggggTTgTTgggffffgggggggggggggSSSSSgggggggggggg', // 4
+  'ggggggggggggggffgggggggggTTgggffffgggggggggggggSSSSSSdggggdSgggg', // 5
+  'ggggggggggggggffgggggggggTTTTfffffgggggggggggggSSSSSSdggggdSgggg', // 6
+  'ggggggggggggggfggggggggggTTTTgffggggggggggggggSSSSSSSddddddSSSgg', // 7
+  'ggggggggggggggggffffTTTTgTTTggggggfffgggggSSSSSSSSSSggggSSSSSSSg', // 8
+  'ggggggggggggggggffffTTTTTTTgffffggffffSSSSSSSSSSSSSggggggSSSSSSg', // 9
+  'ggggggggggggggggfffgTTTTgTTgffffggfffSSSSSSSSSSSSSSgggggSSSSSSgg', // 10
+  'gggggggggggggggggffgTTTggffgfgfgggffgSSSSSggggSSSSSSSSSSSSSSSggg', // 11
+  'ggggggggggggggggggggTTTgffffggggggfgggSSSggggggSSSSSSSSSSSSSgggg', // 12
+  'ggggggggggggggggggggggTTffffgfffffgSSSSSSggggggSSSSSSSSSSSSSgggg', // 13
+  'ggggggggggggggggggggggTTffffgffffggSgggggggggggSSSSSSSSSSSSSSSSg', // 14
+  'ggggggggggggTTggggggggPPgggggggggggSgggggggggggSSSSSSSSSSSSSSSSS', // 15
+  'gggggggggggTTTggggggggPPgggggggggggSgggggggggggSSSSSSSSSSSSSSSSS', // 16
+  'gggggggggggTTTgggggggPPPPPPPPPPPPPSSggggggggggSSSSSSSSSSSSSSSSSS', // 17
+  'ggggggggggggTTTTTTPPPPPPPPPPPPPPPPPgggggggggggSSSSSSSSggSSSSggSS', // 18
+  'ggggggggggggTTTTTTPPPPPPPPPPPPPPPPPgggggggggggSSSSSSSggggSSgggSS', // 19
+  'ggggggggggggTTTTTTgggPPPPPPPPPPPPPPggggggggggggSSSSSgggggggggSSS', // 20
+  'ggggggggggggTTTTTggggPPPPPPPPPPPPPPggggggggggggSSSSSgggggggggSSg', // 21
+  'gggggggggggTTTTggggggPPPPPPPPPPPPPPggggggggggggSSSSSSggggggggSgg', // 22
+  'gggggggggggTTTTggggggPPPPPPPPPPPPPPggggggggggggSSSSSSggggggggggg', // 23
+  'gggggggggggTTTTgggggPPPPPPPPPPPPPPPggggggggggSSSSSSSSggggggggggg', // 24
+  'gggggggggggTTTTgggggPPPPPPPPPPPPPPPgggggggggSSSSSSSSSggggggggggg', // 25
+  'gggggTTTTTTTTTggggggPPPPPPPPPPPPPPPgggggggggmSSSSSSSSSSSSSSSSSSg', // 26
+  'gggggTTTTTTTTggggggggPPPPPPPPPPPPPPgggggggggSSSSSSSSSSSSSSSSSSSS', // 27
+  'ggggggTTTTTggggggggggPPPPPPPPPPPPPPgggggggggSSSSSSSSSSSSSSSSSSSS', // 28
+  'ggggggggTTTggggggggggPPPPPPPPPPPPPPggggggggggSSSSSSgggggggfffggg', // 29
+  'ggggggggTTTggggggggggPPPPPPPPPPPPPPggggggggggSSSSSSgggggggfffggg', // 30
+  'ggggggggTTTgggggggggggPPPPPPPPPPPPgfgfggggggSSSSSSSgggggggfffggg', // 31
+  'gTTgTTggTTTggggggggggggTTTggggggggffffggfffgSSSSSSSgggdggggggggg', // 32
+  'gTTTTTgggTTgggggggggggggTTgggggfggffffggfffgSSSSSSSdggdggdgggggg', // 33
+  'TTTTTTTggTTgggggggggggggTTfffggffggfffggfffgggggSSSdddddgdgggggg', // 34
+  'TTTTTTTTTTggggggggggggggTTfffggfffggggggfffgggggSSSdgdddddggffff', // 35
+  'gggTTTTTTgggggggggggggggTTfffggfffggggggggggggggSSSggdddddggffff', // 36
+  'ggggTTTTggggggggggggggggTTfffggfffgggggggggSSSggSSSggdggggggffff', // 37
+  'ggggggggggggggggggggggggTTgggggggggggggggSSSSSSSSSSdgdgggggggfff', // 38
+  'ggggggggggggggggggggggggTTgffffgggggggggggSSSSggSSSddddddddddddd', // 39
+  'TgggggggggggggggggggggggTTgffffgggggggggggggggggSSSdgggggggggggg', // 40
+  'TggggggggggggggggggggfffTTgffffgggggggggggggffffSSSgggggggggggff', // 41
+  'TTgggggggggggggggggggfffTTggfffgggggggggggggffffSSSgggggfffffgff', // 42
+  'TTgggggggggggggggggggfffTTggggggggggggggggggffffSSSgggggfffffgff', // 43
+  'TTggggggggggggggggggggggTTggggggggggggffffggffffSSSdggggffffggff', // 44
+  'TTggggggggggggggggggggggTTggggfffgggggffffggfffgSSSddddddddddddf', // 45
+  'TggggggffffgggffffgggggTTTggggfffgggggffffgggggSSSSdddgggggddddd', // 46
+  'TgggTTgffffgggffffgggggTTTTgggfffgggggfffgggggSSSSSSSSgggggSSSSS', // 47
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 48
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 49
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 50
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 51
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 52
+  'TTTTTgggfffdddggfffggggTTggSggggggddddddgggggggSSSSSSSSSSSSSSSSS', // 53
+  'TgffggggfffgdgggffffgggTTggTggffffddddgggffffggSSSSSSSSSSSSSSSSS', // 54
+  'TgffggggfffgdffgfffggggTTggTggffffdggggggffffggSSSSSSSSSSSSSSSSS', // 55
+  'TgffggggfffgdffgfffgfffTTggTggfffddggfgfgggggggSSSSSSSSSSSSSSSSS', // 56
+  'TgffggfffffgdgggggggfffTTggTggfgdddggffffggggggSSSSSSSSSSSSSSSSS', // 57
+  'TgffggfffffffffgfffggggTTggTggggddddgffffggggggSSSSSSSSSSSSSSSSS', // 58
+  'TgggTTfffffffTTgfffgffTTTggTffffddddgffffgggggSSSSSSSSSSSSSSSSSS', // 59
+  'TTffTTffTTTTTTTgfffgffTTTTggffffdddddddffgggggSSSSSSSSSSSSSSSSSS', // 60
+  'TTffTTgTTTTTTTTTggggggTTTTggffffddddddddgdSgggSSSSSSSSSSSSSSSSSS', // 61
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTgggggggdddddddddSSSSSSSSSSSSSSSSSSSSSS', // 62
+  'TTTTTTTTTTTTTTTTTTTTTTTTTggggggggggggggggdSSSSSSSSSSSSSSSSSSSSSS', // 63
+];
+
+/** 칸의 깔린 바닥 글자(맵 밖이면 'g', 서버 plains_floor_code와 같음) */
+export function townFloorCode(x: number, y: number): string {
+  if (x < 0 || y < 0 || x >= PLAINS_SIZE || y >= PLAINS_SIZE) return 'g';
+  return FLOOR_ROWS[y][x];
+}
+
+/** 플레이어가 지울 수 있는 깔린 바닥 칸인지(보도블록·판석·광장 돌·흙길·꽃밭) */
+export function isTownFloorTile(x: number, y: number): boolean {
+  return 'TSPdf'.includes(townFloorCode(x, y));
+}
+// 장식 칸 판 끝
+
 /** 구역 글자: C 가운데 광장, W 공방가, R 주거·진료가, M 시장, P 공원, H 주택가, G 정원, Q 새 만남 광장, F 금융가, T 산길 */
 export type TownArea = 'C' | 'W' | 'R' | 'M' | 'P' | 'H' | 'G' | 'Q' | 'F' | 'T';
 /** 칸의 구역 글자(맵 밖이면 null) */
@@ -474,13 +641,14 @@ const RAIL_AT: ReadonlySet<number> = new Set(TOWN_RAILS.flatMap(([, cells]) => c
 /**
  * 마을 난간 칸의 이음 비트(월드 기준, art/partition.ts NEIGHBOR와 같은 값: +x 1, −x 2, +y 4, −y 8). 이웃 칸이 난간인 쪽으로 팔을 뻗는다.
  * 이웃 난간이 하나뿐인 끝 칸이 건물('B')에 닿으면 그 건물 쪽으로도 뻗어 벽에 붙인다(제가 정한 것). 혼자 선 칸은 없다(검사: 토막 0).
+ * gone은 플레이어가 지운 난간 칸(2026-12-13 장식 지우기, townDecor.ts decorGoneAt): 그쪽으로는 팔을 뻗지 않는다.
  */
-export function townRailMask(x: number, y: number): number {
+export function townRailMask(x: number, y: number, gone?: (x: number, y: number) => boolean): number {
   const dirs = [[1, 0, 1], [-1, 0, 2], [0, 1, 4], [0, -1, 8]] as const;
   let mask = 0;
   let arms = 0;
   for (const [dx, dy, bit] of dirs) {
-    if (RAIL_AT.has(x + dx + (y + dy) * PLAINS_SIZE)) {
+    if (RAIL_AT.has(x + dx + (y + dy) * PLAINS_SIZE) && !gone?.(x + dx, y + dy)) {
       mask |= bit;
       arms++;
     }

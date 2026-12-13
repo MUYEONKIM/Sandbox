@@ -20,6 +20,7 @@ import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from
 import { isPetAct, type PetAct } from './pets';
 import { XMAS } from '../game/xmasFlag';
 import { supabase } from './supabase';
+import { decorRowKey, readTownDecor, readTownFloor, removeTownDecor, removeTownFloor } from './townDecor';
 
 export type Motion = 'walk' | 'run' | 'jump';
 
@@ -417,6 +418,14 @@ export interface SessionEvents {
   onRoomLight(map: string, off: boolean): void;
   /** 시작마을 큰 트리 장식이 바뀜(INSERT·UPDATE·DELETE, 2026-12-04 크리스마스) */
   onOrnament(event: string, row: unknown, old: unknown): void;
+  /** 시작마을 장식 하나를 누가 지웠다(2026-12-13, town_decor_removed INSERT, 시작마을에서만 받음). key는 장식 왼쪽 위 칸 "x,y" */
+  onDecorRemoved(key: string): void;
+  /** 시작마을에서 지운 장식 모두(시작마을 채널에 들거나 다시 붙을 때) */
+  onDecorLoaded(keys: string[]): void;
+  /** 시작마을 깔린 바닥 한 칸을 누가 지웠다(2026-12-13 PM 덧붙임, town_floor_removed INSERT, 시작마을에서만 받음). key는 칸 "x,y" */
+  onFloorRemoved(key: string): void;
+  /** 시작마을에서 지운 바닥 모두(시작마을 채널에 들거나 다시 붙을 때) */
+  onFloorLoaded(keys: string[]): void;
 }
 
 interface ProfilePatch {
@@ -816,6 +825,18 @@ export class GameSession {
         if (current() && mapId === 'plains') events.onOrnament(change.eventType, change.new, change.old);
       });
     }
+    // 시작마을 장식 지우기(2026-12-13)는 시작마을에서만 받는다. 되살리기(운영 SQL로 줄을 지움)는 받지 않고 다음에 그릴 때 돌아온다(townDecor.ts).
+    if (mapId === 'plains') {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'town_decor_removed', filter: 'map=eq.plains' }, ({ new: row }) => {
+        const key = decorRowKey(row);
+        if (current() && key) events.onDecorRemoved(key);
+      });
+      // 깔린 바닥 지우기(2026-12-13 PM 덧붙임)도 같다.
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'town_floor_removed', filter: 'map=eq.plains' }, ({ new: row }) => {
+        const key = decorRowKey(row);
+        if (current() && key) events.onFloorRemoved(key);
+      });
+    }
     // 농장 땅 바뀜은 농장 맵에서만 받는다(다른 맵에서 받으면 버리기만 하므로, 2026-11-25 Realtime 메시지 줄이기).
     if (mapId === 'farm') {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'farm_plots' }, (change) => {
@@ -909,6 +930,10 @@ export class GameSession {
           this.announce();
           void this.syncBlocks();
           void this.syncGround();
+          if (mapId === 'plains') {
+            void this.syncDecor();
+            void this.syncFloor();
+          }
           return;
         }
         const server = status === 'CLOSED' && this.lastSystem ? ` / 서버: ${this.lastSystem}` : '';
@@ -978,6 +1003,28 @@ export class GameSession {
     const blocks = await this.readBlocks(mapId);
     if (!blocks || mapId !== this.mapId) return;
     this.events.onBlocksLoaded(blocks);
+  }
+
+  /** 시작마을에서 지운 장식을 서버 기준으로 다시 맞춘다(채널에 든 사이 지운 것을 놓치지 않게) */
+  private async syncDecor() {
+    const keys = await readTownDecor();
+    if (keys && this.mapId === 'plains') this.events.onDecorLoaded(keys);
+  }
+
+  /** 시작마을 장식 하나를 지운다(누구나, 가방은 그대로). 이미 지워졌어도 true */
+  async removeDecor(x: number, y: number) {
+    return removeTownDecor(x, y);
+  }
+
+  /** 시작마을에서 지운 바닥을 서버 기준으로 다시 맞춘다(장식과 같음) */
+  private async syncFloor() {
+    const keys = await readTownFloor();
+    if (keys && this.mapId === 'plains') this.events.onFloorLoaded(keys);
+  }
+
+  /** 시작마을 깔린 바닥 한 칸을 지운다(누구나, 가방은 그대로). 이미 지워졌어도 true */
+  async removeFloor(x: number, y: number) {
+    return removeTownFloor(x, y);
   }
 
   /** 한 맵의 블록을 모두 읽는다(1,000줄씩 나눠). 농협 땅 지도는 농장 블록을 이것으로 읽는다. 실패하면 null */

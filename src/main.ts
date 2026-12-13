@@ -60,6 +60,8 @@ import { sound } from './sound/engine';
 import { setSnowOn, snowOn, XMAS } from './game/xmas';
 import { Mail } from './ui/mail';
 import { SoundPanel } from './ui/soundPanel';
+import { readTownDecor, readTownFloor } from './net/townDecor';
+import { setDecorRemoved, setFloorRemoved } from './game/townDecor';
 
 /** 탭·고르기 버튼(누르면 ui_tab): 인벤토리 큰·작은 탭, I 창 보기, 게시판·모험 탭, 고르는 칸(대장간 탭·수량), 도박 걸 곳 */
 const TAB_BUTTONS = '.bag-tab, .panel-view, .board-tab, .adv-tab, .shop-amount, .casino-pick';
@@ -747,6 +749,10 @@ async function main() {
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.
       isMapId(profile.map) && isAdventure(profile.map) ? loadAdventureMaps(profile.map).catch(() => null) : null,
+      // 시작마을에서 지운 장식(2026-12-13): 마을을 처음 그리기 전에 받아 지운 것이 잠깐 보였다 사라지지 않게 한다. 못 읽으면 채널에 든 뒤 다시 읽는다.
+      readTownDecor().then((keys) => setDecorRemoved(keys ?? []), () => undefined),
+      // 시작마을에서 지운 깔린 바닥(2026-12-13 PM 덧붙임)도 같다.
+      readTownFloor().then((keys) => setFloorRemoved(keys ?? []), () => undefined),
     ]);
     enterGame(profile, economy, dungeons, potions, farm, forge);
   }

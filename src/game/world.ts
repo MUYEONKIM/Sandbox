@@ -392,13 +392,19 @@ export class World {
 
   /** 이 맵에서 블록을 놓을 수 있는 칸을 더 좁힌다. 농장은 내 땅의 빈 칸에만 놓는다(서버 정책도 같음). */
   buildFilter: ((x: number, y: number) => boolean) | null = null;
+  /**
+   * 바닥 타일 블록을 금지 칸에도 놓을 수 있는 칸(시작마을: '#' 칸·남은 장식 칸이 아닌 칸, townDecor.ts townCellOpen, 2026-12-13 PM 덧붙임).
+   * 포탈 칸 자체, 큰 가구가 덮은 칸, 단단한 칸은 그대로 막는다. 없으면 금지 칸은 모두 막는다.
+   */
+  floorOpen: ((x: number, y: number) => boolean) | null = null;
 
   private isFreeForBlock(target: Tile, player: Tile, floorTile = false) {
     if (target.x === player.x && target.y === player.y) return false;
     if (this.buildFilter && !this.buildFilter(target.x, target.y)) return false;
     if (!this.map.buildZones.some((zone) => isInside(zone, target.x, target.y))) return false;
     if (this.isPortalArea(target.x, target.y, floorTile)) return false;
-    if (this.reserved.has(this.key(target.x, target.y))) return false;
+    // 바닥 타일은 납작해 길을 막지 않으므로 floorOpen 칸이면 금지 칸에도 놓는다(시작마을, 2026-12-13 PM 덧붙임).
+    if (this.reserved.has(this.key(target.x, target.y)) && !(floorTile && this.floorOpen?.(target.x, target.y))) return false;
     if (this.covered.has(this.key(target.x, target.y))) return false;
     return this.isOpenGround(target.x, target.y) && this.isFlatStack(target.x, target.y);
   }
@@ -430,6 +436,16 @@ export class World {
       for (let x = x0; x <= x1; x++) this.map.terrain[this.key(x, y)] = Terrain.Ground;
     }
     for (const { x, y } of solid) this.map.solid[this.key(x, y)] = 1;
+  }
+
+  /**
+   * 시작마을에서 지운 장식(2026-12-13, townDecor.ts): 장식이 차지했던 칸을 걸을 수 있게 하고, freed 칸(쓰임·가림이 아닌 칸)은 블록을 놓을 수 있게 한다.
+   * 막힌 칸이 바뀌었으니 version을 올린다(주민·행인이 길을 다시 찾음).
+   */
+  openDecor(cells: readonly Tile[], freed: readonly Tile[]) {
+    for (const { x, y } of cells) if (this.inBounds(x, y)) this.map.solid[this.key(x, y)] = 0;
+    for (const { x, y } of freed) this.reserved.delete(this.key(x, y));
+    this.version++;
   }
 
   /** 허공(바닥이 없는 칸)인지. 맵 밖도 허공으로 본다. 닫힌 숨은 방 칸이 여기에 든다. */
