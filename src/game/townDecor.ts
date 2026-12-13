@@ -1,3 +1,4 @@
+import { type BlockId, isFloorTile } from '../blocks';
 import { PLAINS_SIZE } from '../config';
 import type { Tile } from './world';
 import { isTownFloorTile, TOWN_BENCHES, TOWN_FURNITURE, TOWN_PROPS, TOWN_RAILS, townDecorCode } from './townPlan';
@@ -209,4 +210,29 @@ export function pendingFloor(): string[] {
 /** 칸의 깔린 바닥을 지금 지울 수 있는지(손 닿는 범위·블록은 따로 봄): 지울 수 있는 바닥이고, 아직 남았고, '#' 칸·남은 장식 칸이 아님 */
 export function floorRemovableAt(x: number, y: number) {
   return isTownFloorTile(x, y) && !floorGoneAt(x, y) && townCellOpen(x, y);
+}
+
+/**
+ * 잔디·흙처럼 보이는 바닥 타일(2026-12-14 PM이 정한 규칙, 어느 것인지는 제가 정한 것): 들판 모래빛 흙·자갈 섞인 흙·숲길 흙·잔디,
+ * 공원 땅·풀밭·흙길, 인조 잔디, 디딤돌(잔디 위 돌 하나), 꽃밭 바닥. 굽기에서 포장 칸이 흙·꽃밭과 맞닿으면 경계석을 두는 것과 같게 본다.
+ */
+const SOFT_FLOOR_TILES: ReadonlySet<string> = new Set([
+  'rd_tile_field_sand',
+  'rd_tile_field_gravel',
+  'rd_tile_field_trail',
+  'rd_tile_field_grass',
+  'rd_tile_park_ground',
+  'rd_tile_park_grass',
+  'rd_tile_park_dirt',
+  'rd_tile_turf',
+  'rd_tile_stepstone',
+  'rd_tile_town_flowerbed',
+]);
+
+/**
+ * 바닥을 지운 칸에 깔린 이 블록이 이웃 포장 칸의 경계석을 지우는지: 포장처럼 보이는 바닥 타일(돌·보도블록·판석·타일·마루·카펫 등)이면 true,
+ * 잔디·흙처럼 보이는 바닥 타일이나 바닥 타일이 아닌 블록·빈칸이면 false(경계석 그대로).
+ */
+export function tileHidesCurb(id: BlockId | undefined): boolean {
+  return !!id && isFloorTile(id) && !SOFT_FLOOR_TILES.has(id);
 }

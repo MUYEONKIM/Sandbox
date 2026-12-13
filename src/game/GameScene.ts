@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { paintJumpShadow, paintSmoke } from '../art/effects';
 import { DECOR_LIFT, groundPieces, paintGround, TILE_CELL, trimGroundSides, worldRect } from '../art/ground';
 import { paintVillageField } from '../art/villageField';
-import { bareRows, paintBare, warmBare } from '../art/bareGround';
+import { bareBox, type BareRow, bareRows, type CurbBack, curbBackBox, curbNeighbours, curbRows, drawRows, paintBare, paintCurbs, warmBare, warmCurb } from '../art/bareGround';
 import { BackdropFloorJob, type FloorFrame, type FloorShaders, hasBackdropFloor, paintBackdropPlaceholder, paintBackdropTurn, paintWorkGround, paintWorkGroundSteps } from '../art/workGround';
 import type { BackdropSource } from '../art/backdropFloor';
 import {
@@ -118,6 +118,7 @@ import {
   decorFreedCells,
   decorGoneAt,
   decorKey,
+  floorGoneAt,
   floorGoneKeys,
   floorRemovableAt,
   isDecorGone,
@@ -128,6 +129,7 @@ import {
   setDecorRemoved,
   setFloorRemoved,
   TOWN_DECOR,
+  tileHidesCurb,
   townCellOpen,
   type TownDecor,
 } from './townDecor';
@@ -1071,6 +1073,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 구울 때(paintFieldBare) 채우고, 그 뒤 지운 칸은 GPU 텍스처의 그 칸 픽셀 줄만 고친다(patchFieldBare). 지우기를 받은 바닥 요청(floorRemoving)은 한 번만 보낸다.
    */
   private readonly fieldPainted = new Map<number, Set<string>>();
+  /** 방향마다 그 바닥 그림의 경계석을 그릴 때 포장 바닥 타일이 깔려 있던 지운 칸(경계석을 뺀 칸). 블록이 바뀌면 syncFieldBare가 견줘 고친다 */
+  private readonly fieldCover = new Map<number, Set<string>>();
+  /** 방향마다 원래 바닥 그림을 받아 경계석을 되돌릴 지운 칸(받는 동안 모은 칸을 그림 한 번 풀어 한꺼번에) */
+  private readonly curbBackWait = new Map<number, Set<string>>();
+  /** 지운 바닥 칸에 포장처럼 보이는 바닥 타일이 깔렸는지(그 쪽 이웃 경계석을 뺌) */
+  private readonly curbCovered = (x: number, y: number) => tileHidesCurb(this.world?.blockAtLevel(x, y, 0));
   private floorRemoving: string | null = null;
   private readonly signBases = new Map<string, () => Point>();
   /** 회전을 잰 값(개발 확인용): 바닥 굽기와 바꾸는 일 ms */
@@ -2647,22 +2655,41 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
-   * 구운 시작마을 바닥 그림(방향 r)에 지운 바닥 칸을 맨땅으로 칠한다(FloorBaker가 나눠 굽는 단계들: 무늬 되살리기 한 번, 그 뒤 24칸마다 한 번 쉼, 24칸 약 2ms).
+   * 구운 시작마을 바닥 그림(방향 r)에 지운 바닥 칸을 맨땅으로 칠하고, 맞닿은 포장 칸에 경계석을 그린다
+   * (FloorBaker가 나눠 굽는 단계들: 무늬 되살리기 한 번, 맨땅 24칸마다 한 번 쉼, 경계석 무늬 되살리기 한 번, 경계석 24칸마다 한 번 쉼).
    * 칠한 칸을 적어 두고, 굽는 사이에 지운 칸은 다 구운 뒤(floorBaked) GPU 텍스처에 고친다.
    */
   private *paintFieldBare(canvas: HTMLCanvasElement, r: number): Generator<void, void, void> {
     const painted = new Set<string>();
-    if (floorGoneKeys().size) {
-      warmBare(XMAS);
-      yield;
+    if (!floorGoneKeys().size) {
+      this.fieldPainted.set(r, painted);
+      return;
     }
+    warmBare(XMAS);
+    yield;
     const keys = [...floorGoneKeys()];
     for (let i = 0; i < keys.length; i += 24) {
       const part = keys.slice(i, i + 24);
       if (paintBare(canvas, part.map((key) => key.split(',').map(Number) as [number, number]), r, XMAS)) for (const key of part) painted.add(key);
-      if (i + 24 < keys.length) yield;
+      yield;
     }
     this.fieldPainted.set(r, painted);
+    const cover = new Set([...painted].filter((key) => this.curbCovered(...(key.split(',').map(Number) as [number, number]))));
+    this.fieldCover.set(r, cover);
+    const near = new Map<string, [number, number]>();
+    for (const key of painted) {
+      const [x, y] = key.split(',').map(Number);
+      for (const cell of curbNeighbours(x, y)) if (!painted.has(`${cell[0]},${cell[1]}`)) near.set(`${cell[0]},${cell[1]}`, cell);
+    }
+    if (!near.size || !warmCurb(XMAS)) return;
+    yield;
+    const gone = (x: number, y: number) => painted.has(`${x},${y}`);
+    const covered = (x: number, y: number) => cover.has(`${x},${y}`);
+    const cells = [...near.values()];
+    for (let i = 0; i < cells.length; i += 24) {
+      if (i) yield;
+      paintCurbs(canvas, cells.slice(i, i + 24), r, XMAS, gone, covered);
+    }
   }
 
   /** 시작마을을 다시 그리기 전: 바닥 그림에 칠한 맨땅 가운데 지금은 지운 것이 아닌 칸(운영에서 되살림)이 있으면 그 그림을 버린다 */
@@ -2673,37 +2700,137 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!painted || [...painted].every((key) => gone.has(key))) continue;
       removeFloorTexture(this.textures, fieldKey(r));
       this.fieldPainted.delete(r);
+      this.fieldCover.delete(r);
     }
   }
 
-  /** 방향 r 바닥 그림이 올라가 있으면, 아직 맨땅으로 칠하지 않은 지운 바닥 칸을 GPU 텍스처에 고친다 */
+  /**
+   * 방향 r 바닥 그림이 올라가 있으면, 아직 맨땅으로 칠하지 않은 지운 바닥 칸을 GPU 텍스처에 고치고,
+   * 포장 바닥 타일이 깔리거나 치워진 지운 칸(굽는 사이에 바뀐 것 포함) 둘레 경계석을 고친다.
+   */
   private syncFieldBare(r: number) {
     const key = fieldKey(r);
     if (!this.textures.exists(key)) return;
     const painted = this.fieldPainted.get(r) ?? new Set<string>();
-    const todo = [...floorGoneKeys()].filter((cell) => !painted.has(cell));
-    if (!todo.length) return;
-    for (const cell of todo) if (this.patchFieldBare(key, r, cell)) painted.add(cell);
+    const cover = this.fieldCover.get(r) ?? new Set<string>();
+    for (const cell of floorGoneKeys()) {
+      if (painted.has(cell)) continue;
+      painted.add(cell);
+      if (!this.patchFieldBare(key, r, cell, painted)) painted.delete(cell);
+      // 새로 칠한 칸 쪽 경계석은 지금 깔린 타일대로 그렸다
+      else if (this.curbCovered(...(cell.split(',').map(Number) as [number, number]))) cover.add(cell);
+    }
     this.fieldPainted.set(r, painted);
+    for (const cell of painted) {
+      const [x, y] = cell.split(',').map(Number);
+      const now = this.curbCovered(x, y);
+      if (now === cover.has(cell)) continue;
+      // 타일을 치웠으면 그 쪽 경계석을 바로 다시 그리고, 깔았으면 원래 그림 픽셀을 받아 띠를 지운다
+      if (now) {
+        cover.add(cell);
+        this.restoreCurbs(key, r, cell);
+      } else {
+        cover.delete(cell);
+        this.writeField(key, this.curbParts(r, x, y, painted));
+      }
+    }
+    this.fieldCover.set(r, cover);
+  }
+
+  /** 지운 칸 (x, y)의 네 이웃 포장 칸 경계석 픽셀 구간(back이 있으면 포장 타일이 깔린 그 칸 쪽 띠를 원래 그림 픽셀로 되돌림) */
+  private curbParts(r: number, x: number, y: number, painted: ReadonlySet<string>, back?: CurbBack) {
+    const gone = (gx: number, gy: number) => painted.has(`${gx},${gy}`);
+    const parts: { box: ReturnType<typeof bareBox>; rows: BareRow[] }[] = [];
+    for (const [nx, ny] of curbNeighbours(x, y)) {
+      const rows = curbRows(nx, ny, r, XMAS, gone, this.curbCovered, back);
+      if (rows?.length) parts.push({ box: bareBox(nx, ny, r), rows });
+    }
+    return parts;
   }
 
   /**
-   * 올린 바닥 그림 텍스처의 한 칸을 맨땅으로 고친다: 그 칸이 덮는 픽셀 줄(16줄, 줄마다 32px 이하)만 GPU에 다시 올린다(texSubImage2D).
+   * 포장 타일이 깔린 지운 칸 둘레의 그려 둔 경계석을 지운다: 원래 바닥 그림 파일(브라우저 캐시)을 메인 스레드 밖에서 풀어(약 35ms 뒤 도착)
+   * 그 둘레 64 × 32 픽셀을 잘라 와(칸마다 0.1ms 이하) 띠 자리를 원래 픽셀로 고친다. 받는 동안 같은 방향에 생긴 칸은 함께 고친다.
+   * 받는 사이 타일이 다시 치워졌거나 바닥 그림을 새로 구웠으면(구울 때 이미 뺌) 하지 않는다.
+   */
+  private restoreCurbs(key: string, r: number, cell: string) {
+    const waiting = this.curbBackWait.get(r);
+    if (waiting) {
+      waiting.add(cell);
+      return;
+    }
+    const cells = new Set([cell]);
+    this.curbBackWait.set(r, cells);
+    const source = this.textures.get(key).source[0];
+    fetch(spriteUrl(fieldSprite(r)))
+      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
+      .then((blob) => createImageBitmap(blob))
+      .then((bitmap) => {
+        this.curbBackWait.delete(r);
+        try {
+          const cover = this.fieldCover.get(r);
+          const painted = this.fieldPainted.get(r);
+          if (!cover || !painted || !this.textures.exists(key) || this.textures.get(key).source[0] !== source) return;
+          const canvas = document.createElement('canvas');
+          canvas.width = TILE_W * 2;
+          canvas.height = TILE_H * 2;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+          for (const c of cells) {
+            if (!cover.has(c)) continue;
+            const [x, y] = c.split(',').map(Number);
+            const box = curbBackBox(x, y, r);
+            ctx.clearRect(0, 0, box.w, box.h);
+            ctx.drawImage(bitmap, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+            const data = ctx.getImageData(0, 0, box.w, box.h).data;
+            this.writeField(key, this.curbParts(r, x, y, painted, { cell: [x, y], x: box.x, y: box.y, w: box.w, data }));
+          }
+        } finally {
+          bitmap.close();
+        }
+      })
+      .catch(() => this.curbBackWait.delete(r));
+  }
+
+  /**
+   * 올린 바닥 그림 텍스처에 픽셀 구간들을 고쳐 쓴다: 그 구간(칸마다 16줄 이하, 줄마다 32px 이하)만 GPU에 다시 올린다(texSubImage2D).
    * 텍스처는 위아래를 뒤집어 담겨 있다(FloorBaker의 뒤집은 ImageBitmap, 캔버스로 올린 것도 같음). 캔버스로 올린 것은 캔버스에도 칠한다.
    */
-  private patchFieldBare(key: string, r: number, cell: string) {
-    const [x, y] = cell.split(',').map(Number);
-    const rows = bareRows(x, y, r, XMAS);
+  private writeField(key: string, parts: readonly { box: ReturnType<typeof bareBox>; rows: readonly BareRow[] }[]) {
     const source = this.textures.get(key).source[0];
     const renderer = this.renderer;
-    if (!rows || !source || !(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !source.glTexture) return false;
-    if (source.image instanceof HTMLCanvasElement) paintBare(source.image, [[x, y]], r, XMAS);
+    if (!source || !(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !source.glTexture) return false;
+    if (!parts.length) return true;
+    const canvas = source.image instanceof HTMLCanvasElement ? source.image : null;
     const gl = renderer.gl;
-    const texture = source.glTexture;
-    renderer.glTextureUnits.bind(texture, 0);
+    renderer.glTextureUnits.bind(source.glTexture, 0);
     renderer.glWrapper.updateTexturing({ texturing: { flipY: false, premultiplyAlpha: false } });
-    for (const row of rows) gl.texSubImage2D(gl.TEXTURE_2D, 0, row.x, source.height - 1 - row.y, row.data.length / 4, 1, gl.RGBA, gl.UNSIGNED_BYTE, row.data);
+    for (const part of parts) {
+      if (canvas) drawRows(canvas, part.box, part.rows);
+      for (const row of part.rows) gl.texSubImage2D(gl.TEXTURE_2D, 0, row.x, source.height - 1 - row.y, row.data.length / 4, 1, gl.RGBA, gl.UNSIGNED_BYTE, row.data);
+    }
     return true;
+  }
+
+  /** 시작마을 지운 바닥 칸에 바닥 타일이 깔리거나 치워졌다(내가 놓음·Realtime·처음 불러옴): 그 둘레 경계석을 고친다 */
+  private floorTileChanged(x: number, y: number) {
+    if (this.mapId !== DEFAULT_MAP || !floorGoneAt(x, y)) return;
+    // 블록을 한꺼번에 그리는 중이면 다 그린 뒤 한 번만 고친다(onBlocksLoaded)
+    if (this.loadingBlocks) this.curbTilesDirty = true;
+    else for (let r = 0; r < 4; r++) this.syncFieldBare(r);
+  }
+
+  /** onBlocksLoaded 동안 지운 바닥 칸의 바닥 타일이 바뀌었다 */
+  private curbTilesDirty = false;
+
+  /**
+   * 올린 바닥 그림 텍스처의 한 칸을 맨땅으로 고치고, 맞닿은 포장 칸에 그 쪽 경계석을 그린다(writeField: 고친 픽셀 줄만 GPU에 다시 올림).
+   * painted는 이 바닥 그림에서 지운 칸(cell 포함).
+   */
+  private patchFieldBare(key: string, r: number, cell: string, painted: ReadonlySet<string>) {
+    const [x, y] = cell.split(',').map(Number);
+    const rows = bareRows(x, y, r, XMAS);
+    if (!rows) return false;
+    return this.writeField(key, [{ box: bareBox(x, y, r), rows }, ...this.curbParts(r, x, y, painted)]);
   }
 
   /** 시작마을 깔린 바닥 한 칸을 지금 그린 마을에서 맨땅으로 바꾼다(내가 지웠거나 Realtime으로 받음). 지울 때만 돈다 */
@@ -6617,6 +6744,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private spawnBlock({ x, y }: Tile, z: number, id: BlockId) {
     this.world.place(x, y, z, id);
+    if (z === 0 && isFloorTile(id)) this.floorTileChanged(x, y);
     const image = this.dressBlock(this.add.image(0, 0, 'tiles'), id, x, y, z);
     this.blockImages.set(`${x},${y},${z}`, image);
     // 바닥 타일은 따로 묶은 층에 넣는다(걸을 때 장면 정렬에서 빠짐).
@@ -7787,6 +7915,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 큰 가구가 빠지면 덮은 칸의 소품이 바닥으로 내려온다. 빼기 전에 덮은 칸을 알아 둔다.
     const covered = this.world.coveredBy(x, y, z);
     this.world.remove(x, y, z);
+    if (z === 0 && id && isFloorTile(id)) this.floorTileChanged(x, y);
     const key = `${x},${y},${z}`;
     const image = this.blockImages.get(key);
     if (image) {
@@ -8254,6 +8383,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.loadingBlocks = true;
     for (const block of [...blocks].sort((a, b) => a.z - b.z)) this.onBlockPlaced(block);
     this.loadingBlocks = false;
+    if (this.curbTilesDirty) {
+      this.curbTilesDirty = false;
+      for (let r = 0; r < 4; r++) this.syncFieldBare(r);
+    }
     // 블록보다 먼저 온 접속 명단으로 앉혀 둔 사람의 높이를 가구에 다시 맞춘다.
     for (const [id, pose] of this.otherPoses) {
       const avatar = this.others.get(id);
