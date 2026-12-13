@@ -124,6 +124,7 @@ export const PLAZA_SEAT_COUNT = PLAZA_BENCH_COUNT + TOWN_STOOLS.length;
 
 /**
  * 집으로 드나드는 마을 가장자리 칸. 캠프파이어로 갈 때도 여기로 나간다. 행인도 여기로 드나든다(passers.ts).
+ * 2026-12-13부터 (63, 49)·(10, 63)은 모험하기·전쟁터 포탈과 같은 칸이고, (63, 28)은 농장 포탈 (63, 27) 바로 옆이다(maps.ts PLAINS_PORTALS).
  * 2026-12-11 넓히기 5C(기획 4절 표): 예전 북쪽·서쪽 (24, 0)·(0, 40)은 그대로, 안쪽이 된 (20, 45)·(38, 45)·(45, 28)을 빼고
  * 새 오른쪽 (63, 28)·(63, 49)와 새 아래 (10, 63)·(24, 63)·(42, 63)을 더해 일곱 곳(townPlan.ts 'g').
  */
@@ -145,8 +146,8 @@ export const PLACE_DOORS: Partial<Record<ResidentPlace, { door: { x: number; y: 
   smithy: { door: { x: 5, y: 33 }, front: { x: 5, y: 34 } },
   farmcoop: { door: { x: 38, y: 8 }, front: { x: 38, y: 9 } },
   fishing: { door: { x: 7, y: 1 }, front: { x: 8, y: 1 } },
-  // 농장 포탈은 2026-12-11 넓히기로 (45, 0)에서 (63, 0)으로 옮김(도착 칸 (60, 1))
-  farm: { door: { x: 63, y: 0 }, front: { x: 60, y: 1 } },
+  // 농장 포탈은 2026-12-11 넓히기로 (45, 0)에서 (63, 0)으로, 2026-12-13 동쪽 큰길 끝 (63, 27)로 옮김(도착 칸 (60, 26), maps.ts PLAINS_PORTALS)
+  farm: { door: { x: 63, y: 27 }, front: { x: 60, y: 26 } },
   clinic: { door: { x: 27, y: 5 }, front: { x: 27, y: 6 } },
   casino: { door: { x: 40, y: 38 }, front: { x: 41, y: 38 } },
   labor: { door: { x: 7, y: 1 }, front: { x: 8, y: 1 } },

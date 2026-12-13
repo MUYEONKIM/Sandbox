@@ -18,13 +18,26 @@ const cornersOf = (end: number) =>
     left: { x: 0, y: end, inX: 1, inY: -1 },
   }) as const;
 const CORNERS = cornersOf(END);
-const PLAINS_CORNERS = cornersOf(PLAINS_END);
 
 type Corner = keyof typeof CORNERS;
 
 /** 포탈에서 나와 서는 칸. 다시 포탈을 타지 않고 포탈 그림에도 가리지 않도록 비껴 선다. */
 const LANDING_ALONG = 3;
 const LANDING_ACROSS = 1;
+
+/**
+ * 시작마을 포탈 세 곳(2026-12-13 PM 전달 사용자 "전쟁터도 위치를 바꾼다. 아래 맵의 도로끝의 위치로 바꾼다. 이는 다른 곳도 마찬가지이다",
+ * 사용자가 고른 뜻 "마을 길이 끝나는 가장자리"): 귀퉁이 (63, 0)·(0, 63)·(63, 63)에서 가장 가까운 길 끝으로 옮겼다(PM이 정한 것).
+ * 전쟁터 (10, 63)·모험하기 (63, 49)는 행인이 드나드는 끝(townPlan.ts 'g', residentSchedule.ts HOME_GATES)과 같은 칸이라 행인도 포탈로 드나든다.
+ * 농장은 동쪽 큰길 끝 두 칸 (63, 27)·(63, 28) 가운데 (63, 27)이다: (63, 28)은 돌린 한 방향에서 공원 쇠 난간 끝 (61, 29)가 포탈을 덮어서다
+ * (제가 정한 것, 난간은 끊지 않음). 행인은 바로 옆 (63, 28)로 드나든다.
+ * 도착 칸은 맵 안쪽으로 3칸, 마을 가운데 쪽으로 1칸 비껴 선다(귀퉁이 때의 3칸·1칸과 같은 뜻, 제가 정한 것). 농장·전쟁터 맵 쪽 포탈은 그 맵 귀퉁이 그대로다.
+ */
+const PLAINS_PORTALS = {
+  farm: { x: PLAINS_END, y: 27, landing: { x: PLAINS_END - LANDING_ALONG, y: 27 - LANDING_ACROSS } },
+  forest: { x: 10, y: PLAINS_END, landing: { x: 10 + LANDING_ACROSS, y: PLAINS_END - LANDING_ALONG } },
+  adventure: { x: PLAINS_END, y: 49, landing: { x: PLAINS_END - LANDING_ALONG, y: 49 - LANDING_ACROSS } },
+} as const;
 
 /** 포탈 주변은 이만큼 비워 둔다. */
 export const PORTAL_MARGIN = 2;
@@ -560,14 +573,14 @@ export function isIndoor(id: MapId): boolean {
 }
 
 /**
- * 시작마을 아래쪽 귀퉁이의 '모험하기' 포탈(2026-11-17, 기획 docs/balance/dungeon-rework.md 14장). 예전에는 던전 입장 포탈이었고,
+ * 시작마을 '모험하기' 포탈(2026-11-17, 2026-12-13부터 오른쪽 길 끝 (63, 49), 기획 docs/balance/dungeon-rework.md 14장). 예전에는 던전 입장 포탈이었고,
  * 기존 던전 입구는 동굴(CAVE)로 옮겼다. 밟으면 모험 창이 열리고, 모험 필드에서 돌아오면 이 앞에 선다(배포 2).
  * 포탈 색은 예전 던전 입장 빨강을 그대로 둔다(에이전트가 정함).
  */
 export const ADVENTURE_GATE = {
-  // 2026-12-11 넓히기 5B: 예전 아래 귀퉁이 (45, 45)에서 새 귀퉁이 (63, 63)으로(기획 3절). 도착 칸도 같은 규칙(귀퉁이에서 3칸·1칸)으로 옮김.
-  door: { x: PLAINS_END, y: PLAINS_END },
-  landing: { x: PLAINS_END - LANDING_ALONG, y: PLAINS_END - LANDING_ACROSS },
+  // 2026-12-11 넓히기 5B: 예전 아래 귀퉁이 (45, 45)에서 새 귀퉁이 (63, 63)으로(기획 3절). 2026-12-13 오른쪽 길 끝 (63, 49)로(PLAINS_PORTALS).
+  door: { x: PLAINS_PORTALS.adventure.x, y: PLAINS_PORTALS.adventure.y },
+  landing: PLAINS_PORTALS.adventure.landing,
   name: '모험하기',
   accent: 0xff5a5a,
 };
@@ -880,8 +893,8 @@ export interface Portal {
   landing: { x: number; y: number };
 }
 
-function portalAt(corner: Corner, to: MapId, corners: ReturnType<typeof cornersOf> = CORNERS): Portal {
-  const { x, y, inX, inY } = corners[corner];
+function portalAt(corner: Corner, to: MapId): Portal {
+  const { x, y, inX, inY } = CORNERS[corner];
   return { x, y, to, landing: { x: x + inX * LANDING_ALONG, y: y + inY * LANDING_ACROSS } };
 }
 
@@ -911,9 +924,12 @@ function adventurePortals(id: AdventureMapId): Portal[] {
 export function portalsOf(id: MapId): Portal[] {
   if (isTower(id)) return FLOORS[id].portals;
   if (isAdventure(id)) return adventurePortals(id);
-  // 시작마을 귀퉁이 포탈(농장·전쟁터)은 넓힌 맵의 귀퉁이 (63, 0)·(0, 63)이다(2026-12-11 넓히기 5B). 농장·전쟁터 쪽 포탈은 그 맵 귀퉁이 그대로다.
-  const corners = id === 'plains' ? PLAINS_CORNERS : CORNERS;
-  const portals = (Object.entries(MAPS[id].links) as [Corner, MapId][]).map(([corner, to]) => portalAt(corner, to, corners));
+  // 시작마을 농장·전쟁터 포탈은 2026-12-11 넓히기 5B로 귀퉁이 (63, 0)·(0, 63)에 갔다가 2026-12-13 길 끝 (63, 27)·(10, 63)으로 옮겼다(PLAINS_PORTALS).
+  const portals = (Object.entries(MAPS[id].links) as [Corner, MapId][]).map(([corner, to]): Portal => {
+    if (id !== 'plains' || (to !== 'farm' && to !== 'forest')) return portalAt(corner, to);
+    const { x, y, landing } = PLAINS_PORTALS[to];
+    return { x, y, to, landing: { ...landing } };
+  });
   if (id === 'plains') {
     // 건물 아홉 곳은 걸어서 지나가는 출입문이다(2026-11-28, VILLAGE_DOORS, 2026-12-06 성형외과를 더함). 창을 여는 간판·동굴·모험하기는 그대로 포탈이다.
     for (const door of VILLAGE_DOORS) portals.push(villageDoorPortal(door));
