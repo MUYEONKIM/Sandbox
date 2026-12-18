@@ -7676,8 +7676,8 @@ canvas {
  * (네모 단추 안에 2px 막대 둘로 그린 ×, 14px, 그림 파일 없음)이고 색은 이 창의 단추 색이다(제가 정한 것).
  * 보이는 네모는 PC 28·휴대폰 26, 누르는 칸은 40×40(제가 정한 것).
  */
-#hud .npc-talk .npc-talk-close,
-#hud .npc-talk .npc-talk-close:active:not(:disabled) {
+#hud :is(.npc-talk, .npc-gift) .npc-talk-close,
+#hud :is(.npc-talk, .npc-gift) .npc-talk-close:active:not(:disabled) {
   position: absolute;
   top: 2px;
   right: 2px;
@@ -7724,11 +7724,11 @@ canvas {
   transform: rotate(-45deg);
 }
 
-#hud .npc-talk .npc-talk-close:focus-visible {
+#hud :is(.npc-talk, .npc-gift) .npc-talk-close:focus-visible {
   outline: none;
 }
 
-#hud .npc-talk .npc-talk-close:focus-visible .npc-talk-close-x {
+#hud :is(.npc-talk, .npc-gift) .npc-talk-close:focus-visible .npc-talk-close-x {
   outline: 2px solid #603928;
   outline-offset: 1px;
 }
@@ -7771,6 +7771,122 @@ canvas {
   outline-offset: 1px;
 }
 
+/*
+ * [선물하기](2026-12-18): 휴대폰은 두 단추를 글에 맞춰 좁게 해 직업 NPC 얼굴 칸이 단추 하나일 때와 같게 남는다(제가 정한 것).
+ * 누르면 뜨는 내 물건 창(.npc-gift)은 대화창과 같은 테·바탕·글 색이고, 화면 가운데에 대화창 위로 뜬다.
+ */
+#hud .modal.npc-gift {
+  position: relative;
+  box-sizing: border-box;
+  gap: 12px;
+  width: min(380px, 100%);
+  max-height: min(420px, 100%);
+  padding: 16px;
+  overflow: hidden;
+  color: #3e1f1d;
+  background: #e5d6a1;
+  border: 1px solid #603928;
+  border-image: none;
+  box-shadow: inset 0 0 0 2px #70492a, inset 0 0 0 3px #cda677;
+  image-rendering: auto;
+  font-family: 'Malgun Gothic', sans-serif;
+}
+
+#hud .npc-gift .modal-title {
+  color: #3e1f1d;
+  font-size: 18px;
+  line-height: 24px;
+  text-align: left;
+}
+
+.npc-gift-list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: #a87b49 #d8c38e;
+}
+
+.npc-gift-error,
+.npc-gift-empty {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.npc-gift-error {
+  color: #8a2b1d;
+}
+
+#hud .npc-gift .npc-gift-row,
+#hud .npc-gift .npc-gift-row:active:not(:disabled) {
+  display: grid;
+  flex: none;
+  grid-template-columns: 32px 1fr max-content;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 10px;
+  color: #3e1f1d;
+  background: #f1e5bd;
+  border: 1px solid;
+  border-color: #fff6dc #b58f5f #b58f5f #fff6dc;
+  border-image: none;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  word-break: keep-all;
+  image-rendering: auto;
+  cursor: pointer;
+}
+
+#hud .npc-gift .npc-gift-row:active:not(:disabled) {
+  border-color: #b58f5f #fff6dc #fff6dc #b58f5f;
+}
+
+#hud .npc-gift .npc-gift-row:disabled {
+  color: #857250;
+  background: #d8c38e;
+  opacity: 1;
+  cursor: default;
+}
+
+.npc-gift-row:disabled .npc-gift-icon {
+  opacity: 0.5;
+}
+
+#hud .npc-gift .npc-gift-row:focus-visible {
+  outline: 2px solid #603928;
+  outline-offset: -3px;
+}
+
+.npc-gift-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.npc-gift-name {
+  font-weight: 700;
+}
+
+.npc-gift-have {
+  color: #7a5a3a;
+  font-size: 13px;
+}
+
+.npc-gift-row:disabled .npc-gift-have {
+  color: inherit;
+}
+
 @media (max-width: 620px) {
   #hud .modal.npc-talk {
     gap: 12px;
@@ -7793,8 +7909,8 @@ canvas {
     padding-right: 26px;
   }
 
-  #hud .npc-talk .npc-talk-close,
-  #hud .npc-talk .npc-talk-close:active:not(:disabled) {
+  #hud :is(.npc-talk, .npc-gift) .npc-talk-close,
+  #hud :is(.npc-talk, .npc-gift) .npc-talk-close:active:not(:disabled) {
     top: 0;
     right: 0;
   }
@@ -7832,6 +7948,16 @@ canvas {
 
   #hud .npc-talk .modal-button.npc-talk-work {
     min-width: 116px;
+  }
+
+  #hud .npc-talk .modal-button.npc-talk-gift-open {
+    min-width: 0;
+    padding: 0 7px;
+  }
+
+  #hud .npc-talk .npc-talk-gift-open + .npc-talk-work {
+    min-width: 0;
+    padding: 0 9px;
   }
 }
 

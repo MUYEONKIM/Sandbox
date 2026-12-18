@@ -305,6 +305,11 @@ export class Economy {
     return n;
   }
 
+  /** 그 등급의 거둔 작물 수(NPC 선물은 일반 등급만 받음, 2026-12-18) */
+  cropGradeCount(crop: CropId, grade: Grade) {
+    return this.harvested.get(`${grade}:${crop}`)?.count ?? 0;
+  }
+
   /**
    * 그 등급 줄의 남은 수를 서버 값으로 맞춘다(펫 먹이, 떨어뜨리기, 줍기). stack을 서버가 돌려주면 그 값을 쓰고,
    * 아니면(펫 먹이) 서버 트리거와 같은 식으로 뺀 개수만큼 평균 스택을 뺀다.

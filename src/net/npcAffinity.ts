@@ -6,6 +6,7 @@ import { supabase } from './supabase';
  * 서버 규칙과 같은 셈: 처음이면 3점, 한국 날짜가 바뀐 뒤 첫 이야기면 +3(100까지), 같은 날 다시는 그대로.
  * 서버가 바꿀 것이 없으면(같은 날 이미 올랐음) 부르지 않는다. 서버 함수가 없거나 받지 못했으면 점수를 모른다(null, 대화창에 숫자를 띄우지 않음).
  * 예전 기기 대화 횟수(localStorage npc-talk)는 쓰지 않는다(지우지도 않음, npcs.ts).
+ * 선물(2026-12-18, SQL 20261218000000_npc_gift.sql): 접속할 때 npc_gift_menu로 묶음을 받아 두고, 대화창 [선물하기]에서 npc_gift를 부른다.
  */
 export interface AffinityRow {
   points: number;
@@ -51,16 +52,83 @@ export function kstDay(ms: number) {
   return new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
 }
 
+/** 선물 묶음 하나(서버 content_gift_bundles의 켜진 줄, 2026-12-18 SQL 20261218000000_npc_gift.sql) */
+export interface GiftBundle {
+  id: string;
+  kind: 'stash' | 'crop' | 'potion' | 'treat';
+  item: string;
+  count: number;
+}
+
+/** 대화창 [선물하기]에 쓰는 것: 받는 쪽(target)과 묶음. 서버에서 선물이 꺼졌으면 받지 않는다(null). */
+export interface GiftMenu {
+  target: 'resident' | 'job' | 'both';
+  bundles: GiftBundle[];
+}
+
+/** npc_gift가 받아들였을 때 */
+export interface GiftResult {
+  /** 선물 뒤 점수 */
+  points: number;
+  /** 그 NPC가 좋아하는 묶음이었나 */
+  preferred: boolean;
+  /** 고마움 대사 한 줄(켜진 줄이 없으면 null) */
+  line: string | null;
+  /** 가방에서 뺀 것과 남은 수(편지 선물과 같은 꼴) */
+  taken: { kind: GiftBundle['kind']; item: string; grade?: 'normal' | 'praise' | 'blame'; left: number; leftStack?: number };
+}
+
+/** npc_gift가 거절한 까닭(서버 오류 글). 그 밖(끊김 등)은 'failed' */
+export type GiftError = 'limit' | 'not enough' | 'not here' | 'off' | 'failed';
+
+const GIFT_KINDS: readonly GiftBundle['kind'][] = ['stash', 'crop', 'potion', 'treat'];
+
+function parseMenu(data: unknown): GiftMenu | null {
+  if (!data || typeof data !== 'object') return null;
+  const d = data as { target?: unknown; bundles?: unknown };
+  if (d.target !== 'resident' && d.target !== 'job' && d.target !== 'both') return null;
+  const bundles: GiftBundle[] = [];
+  if (Array.isArray(d.bundles)) {
+    for (const b of d.bundles as Record<string, unknown>[]) {
+      const kind = b.kind as GiftBundle['kind'];
+      if (typeof b.id === 'string' && GIFT_KINDS.includes(kind) && typeof b.item === 'string' && typeof b.count === 'number' && b.count > 0) {
+        bundles.push({ id: b.id, kind, item: b.item, count: b.count });
+      }
+    }
+  }
+  return bundles.length ? { target: d.target, bundles } : null;
+}
+
 export class NpcAffinity {
   private readonly rows = new Map<string, AffinityRow>();
   private loaded = false;
   private loading: Promise<void> | null = null;
   private triedAt = -Infinity;
+  /** 대화창이 보낸 npc_talk 가운데 아직 답이 없는 것(선물은 이것이 끝난 뒤 보낸다: 처음 만난 날 줄이 생기기 전에 선물하지 않게) */
+  private readonly pending = new Map<string, Promise<void>>();
+  /** 선물 묶음(접속할 때 한 번 받음, 받지 못했으면 null이라 [선물하기] 단추가 없다) */
+  giftMenu: GiftMenu | null = null;
+  private menuLoading: Promise<void> | null = null;
+  private menuTriedAt = -Infinity;
   /** 서버 시각 − 기기 시각(ms). 받기 전에는 null */
   skew: number | null = null;
 
+  /** 선물 묶음을 받는다(접속할 때 한 번, 실패하면 RELOAD_GAP_MS 뒤 대화창을 열 때 다시). 서버에서 선물을 끄면 다음 접속부터 단추가 없다. */
+  loadGiftMenu(): Promise<void> {
+    if (this.menuLoading) return this.menuLoading;
+    this.menuTriedAt = performance.now();
+    this.menuLoading = (async () => {
+      const { data, error } = await supabase.rpc('npc_gift_menu');
+      if (!error) this.giftMenu = parseMenu(data);
+    })().finally(() => {
+      this.menuLoading = null;
+    });
+    return this.menuLoading;
+  }
+
   /** 내 줄을 모두 받는다(접속할 때 한 번, 실패하면 RELOAD_GAP_MS 뒤 대화창을 열 때 다시). */
   load(): Promise<void> {
+    void this.loadGiftMenu();
     if (this.loading) return this.loading;
     this.triedAt = performance.now();
     this.loading = (async () => {
@@ -89,6 +157,7 @@ export class NpcAffinity {
    * npc는 SQL이 받는 id(직업 NPC는 talkId, 주민은 resident_NN).
    */
   talk(npc: string, saved: (points: number | null) => void): TalkStart {
+    if (!this.giftMenu && !this.menuLoading && performance.now() - this.menuTriedAt > RELOAD_GAP_MS) void this.loadGiftMenu();
     if (!this.loaded) {
       if (performance.now() - this.triedAt > RELOAD_GAP_MS) void this.load();
       return { points: null, first: false, firstToday: false };
@@ -104,7 +173,7 @@ export class NpcAffinity {
     }
     // 같은 날 이미 오른 줄은 서버가 바꿀 것이 없다.
     if (row && !start.firstToday) return start;
-    void (async () => {
+    const call = (async () => {
       const { data, error } = await supabase.rpc('npc_talk', { npc });
       // 실패하면(맵이 바뀜, 서버 함수 없음, 끊김) 오르기 전 점수로 되돌린다.
       if (error || !data || typeof data !== 'object') {
@@ -114,7 +183,40 @@ export class NpcAffinity {
       const r = parseRow(data as Record<string, unknown>);
       this.rows.set(npc, r);
       saved(r.points);
-    })();
+    })().finally(() => {
+      if (this.pending.get(npc) === call) this.pending.delete(npc);
+    });
+    this.pending.set(npc, call);
     return start;
+  }
+
+  /**
+   * 선물(2026-12-18): 묶음 id만 보내고 서버가 가방에서 빼고 점수를 올린다(npc_gift). 받아들이면 내 줄의 점수를 서버 값으로 고친다.
+   * 그날 대화로 오른 점수(dayGain)는 그대로다(선물 점수는 서버 player_affinity_daily에 따로 센다).
+   */
+  async gift(npc: string, bundle: string): Promise<GiftResult | GiftError> {
+    await this.pending.get(npc);
+    const { data, error } = await supabase.rpc('npc_gift', { npc, bundle });
+    if (error) {
+      const m = error.message;
+      if (m === 'limit' || m === 'not enough' || m === 'not here') return m;
+      if (m === 'off' || m === 'unknown bundle') return 'off';
+      return 'failed';
+    }
+    if (!data || typeof data !== 'object') return 'failed';
+    const d = data as Record<string, unknown>;
+    const t = (d.taken ?? {}) as Record<string, unknown>;
+    const kind = t.kind as GiftBundle['kind'];
+    if (typeof d.points !== 'number' || !GIFT_KINDS.includes(kind) || typeof t.item !== 'string' || typeof t.left !== 'number') return 'failed';
+    const row = this.rows.get(npc);
+    if (row) row.points = d.points;
+    else this.rows.set(npc, { points: d.points, day: '', dayGain: 0 });
+    const grade = t.grade === 'normal' || t.grade === 'praise' || t.grade === 'blame' ? t.grade : undefined;
+    return {
+      points: d.points,
+      preferred: d.preferred === true,
+      line: typeof d.line === 'string' && d.line ? d.line : null,
+      taken: { kind, item: t.item, grade, left: t.left, leftStack: typeof t.left_stack === 'number' ? t.left_stack : undefined },
+    };
   }
 }

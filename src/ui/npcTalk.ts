@@ -10,8 +10,9 @@ import { Modal } from './modal';
  * "대화창 행인 사진 더 크게 왼쪽 공간 전체 차지하게"로 두 칸이 됨).
  * 화면 아래 가운데(아래 상태 막대 위). 왼쪽 세로 한 칸 전체가 얼굴 칸, 오른쪽 칸에 위부터 이름(직업 NPC는 직함, 주민은 이름)과 그 오른쪽 친밀도 하트
  * (같은 날 사용자 "이름 옆에 '하트' 아이콘단계로 빈하트, 꽉찬하트", 숫자는 보이지 않음, 점수를 모르면 하트 없음),
- * 대사(2~6줄, 넘치면 대사 칸만 스크롤), 오른쪽 아래 단추 [업무 창으로](직업 NPC만). 닫기는 창 오른쪽 위 X(같은 날 사용자 "닫기 버튼이 아닌, 창 우측상단에 x 표시 아이콘으로").
- * 안내·조건·다음 단계 같은 글은 넣지 않는다.
+ * 대사(2~6줄, 넘치면 대사 칸만 스크롤), 오른쪽 아래 단추 [선물하기](2026-12-18, 서버가 선물을 받을 때, 누르면 내 물건 창이 따로 뜸) [업무 창으로](직업 NPC만).
+ * 닫기는 창 오른쪽 위 X(같은 날 사용자 "닫기 버튼이 아닌, 창 우측상단에 x 표시 아이콘으로").
+ * 안내·조건·다음 단계 같은 글은 넣지 않는다. 내 물건 창도 물건 그림·이름·주는 개수·가진 수만 쓴다.
  */
 export interface NpcTalkFace {
   /** 그림(캔버스·이미지)과 그 안에서 자를 칸 */
@@ -22,6 +23,23 @@ export interface NpcTalkFace {
   sh: number;
 }
 
+/** 내 물건 창의 줄 하나: 그림, 물건 이름, 한 번에 주는 개수, 가진 수(주는 개수보다 적으면 누르지 못하는 모양만) */
+export interface NpcTalkGiftChoice {
+  id: string;
+  icon: string;
+  name: string;
+  count: number;
+  have: number;
+}
+
+/** 대화창 [선물하기](2026-12-18, game/npcGift.ts가 만듦) */
+export interface NpcTalkGift {
+  /** 지금 가방에 있는 것 가운데 줄 수 있는 물건(창을 열 때마다 다시 셈) */
+  choices(): readonly NpcTalkGiftChoice[];
+  /** 준다. 받아들이면 고마움 대사(없으면 null)와 점수, 거절이면 한 줄 글 */
+  give(id: string): Promise<{ line: string | null; points: number } | { error: string }>;
+}
+
 export interface NpcTalkOptions {
   title: string;
   /** 이번 이야기 뒤 친밀도. 모르면 null(하트를 숨김) */
@@ -30,6 +48,8 @@ export interface NpcTalkOptions {
   lines: readonly string[];
   /** 얼굴(캐릭터 그림에서 자른 것). 없으면 빈 얼굴 칸 */
   face?: NpcTalkFace | null;
+  /** [선물하기] 단추(없으면 단추 없음) */
+  gift?: NpcTalkGift;
   /** 직업 NPC: [업무 창으로]를 누르면 */
   toWork?: () => void;
   /** 닫힐 때(어느 단추든, Esc든) */
@@ -185,6 +205,66 @@ function layoutHearts(nameRow: HTMLElement, title: HTMLElement, canvas: HTMLCanv
   for (let i = 0; i < n; i++) g.drawImage(i < full ? art.full : art.empty, i * (hw + HEART_GAP) * kd, 0, hw * kd, hh * kd);
 }
 
+/** 닫기 X: 창 오른쪽 위(보이는 네모보다 넓은 누르는 칸, style.css). Esc 등 다른 닫는 길은 그대로다. */
+function addCloseX(modal: Modal) {
+  const close = element('npc-talk-close', modal.box, 'button') as HTMLButtonElement;
+  close.type = 'button';
+  close.title = '닫기';
+  close.setAttribute('aria-label', '닫기');
+  element('npc-talk-close-x', close);
+  close.addEventListener('click', () => modal.close());
+}
+
+/** 내 물건 창: 가방에 있는 것 가운데 줄 수 있는 물건을 한 줄씩. 누르면 바로 주고, 보내는 동안 모든 줄을 누르지 못한다. */
+function openGiftList(root: HTMLElement, gift: NpcTalkGift, given: (result: { line: string | null; points: number }) => void) {
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const modal = new Modal(root, 'npc-gift', '내 물건');
+  addCloseX(modal);
+  const list = element('npc-gift-list', modal.box);
+  list.tabIndex = -1;
+  const paint = (error?: string) => {
+    list.replaceChildren();
+    if (error) element('npc-gift-error', list).textContent = error;
+    const choices = gift.choices();
+    if (!choices.length) element('npc-gift-empty', list).textContent = '줄 수 있는 물건이 없습니다.';
+    for (const { id, icon, name, count, have } of choices) {
+      const row = element('npc-gift-row', list, 'button') as HTMLButtonElement;
+      row.type = 'button';
+      row.disabled = have < count;
+      const image = element('npc-gift-icon', row, 'img') as HTMLImageElement;
+      image.src = icon;
+      image.alt = '';
+      element('npc-gift-name', row, 'span').textContent = `${name} ${count.toLocaleString()}개`;
+      element('npc-gift-have', row, 'span').textContent = `가진 것 ${have.toLocaleString()}개`;
+      row.addEventListener('click', () => void give(id));
+    }
+  };
+  let giving = false;
+  const give = async (id: string) => {
+    if (giving) return;
+    giving = true;
+    for (const row of list.querySelectorAll('button')) row.disabled = true;
+    const result = await gift.give(id);
+    giving = false;
+    if ('error' in result) {
+      if (modal.isOpen) {
+        paint(result.error);
+        list.focus({ preventScroll: true });
+      }
+      return;
+    }
+    modal.close();
+    given(result);
+  };
+  paint();
+  // 초점이 대화창 단추에 남으면 Esc가 아래 대화창부터 닫는다(Modal은 자기 막 안의 Esc를 받음)
+  list.focus({ preventScroll: true });
+  modal.whenClosed(() => {
+    if (before?.isConnected) before.focus({ preventScroll: true });
+  });
+  return modal;
+}
+
 export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalkHandle {
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const modal = new Modal(root, 'npc-talk', options.title);
@@ -203,7 +283,33 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   let points = options.points;
   const body = element('npc-talk-body', main);
   body.tabIndex = -1;
-  for (const line of options.lines) element('npc-talk-line', body).textContent = line;
+  /** 대사 칸에 보이는 대사(선물을 받아들이면 고마움 대사 한 줄로 바뀜) */
+  let shown = options.lines;
+  const showLines = () => {
+    body.replaceChildren();
+    for (const line of shown) element('npc-talk-line', body).textContent = line;
+  };
+  showLines();
+
+  // [선물하기](2026-12-18 사용자 "선물하기 버튼 누르면 내 아이템 리스트 팝업창으로 나오게"): 내 물건 창(openGiftList)이 대화창 위에 뜬다.
+  // 물건을 누르면 서버에 보내고, 받아들이면 그 창을 닫고 고마움 대사 한 줄과 새 하트, 거절이면 그 창 위쪽에 한 줄 글.
+  const gift = options.gift;
+  let giftList: Modal | null = null;
+  if (gift) {
+    modal.button('선물하기', () => {
+      if (!giftList?.isOpen) {
+        giftList = openGiftList(root, gift, (result) => {
+          if (!modal.isOpen) return;
+          if (result.line) shown = [result.line];
+          showLines();
+          body.scrollTop = 0;
+          setPoints(result.points);
+          place();
+        });
+      }
+      return false;
+    }).classList.add('npc-talk-gift-open');
+  }
   if (options.toWork) {
     const toWork = options.toWork;
     modal.button('업무 창으로', () => {
@@ -211,13 +317,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       window.setTimeout(toWork, 0);
     }).classList.add('npc-talk-work');
   }
-  // 닫기 X: 창 오른쪽 위(보이는 네모보다 넓은 누르는 칸, style.css). Esc·창 밖 누르기 등 다른 닫는 길은 그대로다.
-  const close = element('npc-talk-close', modal.box, 'button') as HTMLButtonElement;
-  close.type = 'button';
-  close.title = '닫기';
-  close.setAttribute('aria-label', '닫기');
-  element('npc-talk-close-x', close);
-  close.addEventListener('click', () => modal.close());
+  addCloseX(modal);
   const row = modal.box.querySelector<HTMLElement>('.modal-buttons');
   if (row) main.append(row);
 
@@ -254,18 +354,20 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   window.addEventListener('resize', onResize);
   modal.whenClosed(() => {
     window.removeEventListener('resize', onResize);
+    giftList?.close();
     if (before?.isConnected) before.focus({ preventScroll: true });
     options.closed();
   });
+  function setPoints(value: number | null) {
+    if (value === points) return;
+    const wasHidden = points === null;
+    points = value;
+    // 하트가 생기거나 사라지면 창 높이가 바뀔 수 있어 자리부터 다시 잰다
+    if (wasHidden !== (value === null)) place();
+    else layoutHearts(nameRow, title, heartRow, points);
+  }
   return {
-    setPoints: (value) => {
-      if (value === points) return;
-      const wasHidden = points === null;
-      points = value;
-      // 하트가 생기거나 사라지면 창 높이가 바뀔 수 있어 자리부터 다시 잰다
-      if (wasHidden !== (value === null)) place();
-      else layoutHearts(nameRow, title, heartRow, points);
-    },
+    setPoints,
     close: () => modal.close(),
     get isOpen() {
       return modal.isOpen;
