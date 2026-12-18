@@ -2,6 +2,7 @@ import type { SpriteName } from '../art/sprites';
 import type { Area, MapId, Portal } from './maps';
 import type { Tile } from './world';
 import { CAMP_AREA, CAMP_ARRIVE, CAMP_EXIT, CAMP_PROPS } from './campfire';
+import { HOME_EXIT_AT, HOME_IDS, HOME_ROOM, type HomeId } from './homes';
 
 /**
  * 아이티공간 건물 안. 9층과 옥상이 있지만 들어갈 수 있는 곳은 1, 4, 7, 8층과 옥상뿐이다.
@@ -32,7 +33,8 @@ export type TowerId =
   | 'villa2'
   | 'villa3'
   | 'campfire'
-  | VillaRoomId;
+  | VillaRoomId
+  | HomeId;
 
 /** 시작마을 빌라 2층 방 열(201~210호, 2026-11-27) */
 export type VillaRoomId = 'villa201' | 'villa202' | 'villa203' | 'villa204' | 'villa205' | 'villa206' | 'villa207' | 'villa208' | 'villa209' | 'villa210';
@@ -427,6 +429,8 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   villa1: { u: 48, v: 55, row: 567 },
   // 성형외과(2026-12-06): 그림은 아이티공간 1층의 흰 유리문 줄을 같이 쓴다(제가 정한 것). 방이 노동청·농협과 같아 자리도 같다.
   clinic: { u: 80, v: 103, row: 486 },
+  // 시작마을 단독주택 안(2026-12-18, homes.ts): 빌라 로비와 같은 방·같은 문 자리라 빌라 로비 나무 문 줄을 같이 쓴다(제가 정한 것).
+  ...(Object.fromEntries(HOME_IDS.map((id) => [id, { u: 48, v: 55, row: 567 }])) as Record<HomeId, { u: number; v: number; row: number }>),
 };
 
 /** 나가는 문 포탈 셋: 앞 오른쪽 변(x 끝, 'x') 또는 앞 왼쪽 변(y 끝, 'y')의 발판 가운데 칸 at부터 가운데 → 앞 → 뒤 차례. 문 칸은 바닥 밖 한 칸이다. */
@@ -834,6 +838,13 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   villa208: villaRoomFloor(),
   villa209: villaRoomFloor(),
   villa210: villaRoomFloor(),
+  // 시작마을 단독주택 안(2026-12-18, homes.ts): 10 × 10칸 방 하나, 나가는 문은 앞 오른쪽 변 가운데(y 20)
+  ...(Object.fromEntries(
+    HOME_IDS.map((id): [HomeId, FloorPlan] => [
+      id,
+      { ...plain, number: null, style: 'plain', area: HOME_ROOM, doorways: [], portals: exitDoorPortals(HOME_ROOM, 'x', HOME_EXIT_AT) },
+    ]),
+  ) as Record<HomeId, FloorPlan>),
   elevator: {
     ...plain,
     number: null,

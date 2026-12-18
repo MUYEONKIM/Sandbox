@@ -1,4 +1,5 @@
 import { isAdventure, MAPS, type MapId } from '../game/maps';
+import { isHomeId } from '../game/homes';
 import { WEAPONS, type WeaponId } from '../items';
 import { isCurtain, isOff, type BlockId } from '../blocks';
 
@@ -216,7 +217,8 @@ export function bgmForMap(id: MapId, night: boolean): BgmKey | null {
   if (id === 'campfire') return 'village_night';
   if (SECRET_MAPS.has(id)) return 'secret';
   // 시작마을 빌라(로비·엘리베이터·2층 복도·방 열·옥상)는 건물 안 곡. 옥상도 아이티공간 옥상처럼 같은 곡(PM이 정함).
-  if (INDOOR_MAPS.has(id) || id.startsWith('villa')) return 'indoor';
+  // 단독주택 안(2026-12-18, game/homes.ts)도 건물 안 곡(제가 정한 것).
+  if (INDOOR_MAPS.has(id) || id.startsWith('villa') || isHomeId(id)) return 'indoor';
   if (id === 'meadow') return 'adv_wild';
   if (id === 'inferno') return 'adv_fire';
   if (id === 'adv_gate') return 'adv_gate';

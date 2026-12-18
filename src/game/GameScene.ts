@@ -61,6 +61,7 @@ import { parkTileFrame } from '../parkTiles';
 import { addFrameOnce, townTileFrame } from '../townTiles';
 import { TOWN_SNOW_FRAMES } from '../townDecor';
 import { CAFE_FURNITURE } from './cafe';
+import { homeFurniture } from './homes';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
@@ -1767,7 +1768,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { sprite: name, x, y, w, d } = building;
     const center = () => gridToWorld(x + w / 2, y + d / 2);
     const door = VILLAGE_DOORS.find((v) => v.building.sprite === name && v.building.x === x && v.building.y === y);
-    const sheet = door ? this.spriteTexture('doors/village-doors') : null;
+    // 여닫힘 그림이 없는 문(단독주택, 2026-12-18)은 문 표시만 두고 그림 조각은 만들지 않는다.
+    const sheet = door?.frame ? this.spriteTexture('doors/village-doors') : null;
     // 문 그림 조각(문 폭 31px 이하라 16px 띠 세 개를 넘지 않는다)
     const pieces: Phaser.GameObjects.Image[] = [];
     if (sheet) {
@@ -1821,12 +1823,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     let cuts: { cut: number; width: number }[] = [];
     let walk: WalkDoor | null = null;
     const paintDoor = () => {
-      if (!door || !sheet) return;
+      const frame = door?.frame;
+      const row = door?.row;
+      if (!door || !frame || row === undefined || !sheet) return;
       const texture = this.textures.get(sheet);
       const f = walk?.shown ?? 0;
       cuts.forEach(({ cut, width }, i) => {
         const key = `${door.to}:${f}:${cut}:${width}`;
-        if (!texture.has(key)) texture.add(key, 0, f * door.frame.w + cut, door.row, width, door.frame.h);
+        if (!texture.has(key)) texture.add(key, 0, f * frame.w + cut, row, width, frame.h);
         if (pieces[i].frame.name !== key) pieces[i].setFrame(key);
       });
     };
@@ -1888,7 +1892,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           .setVisible(seen)
           .setDepth(depthOf(p.landing.x, p.landing.y) - 1);
         cuts = [];
-        if (door && seen) {
+        if (door?.frame && door.art && seen) {
           // 기본 그림이 아니면(또는 기본 그림을 뒤집어 쓰면) 거울 그림이라 문 장도 뒤집어 거울 자리에 둔다.
           const mirrored = (now.name !== name) !== now.flip;
           const fw = door.frame.w;
@@ -2075,6 +2079,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * '문:장:조각 시작' 프레임으로 처음 한 번 단다(그림 doors/village-doors, 건물마다 한 줄).
    */
   private addDoorPiece(door: VillageDoor, left: number, top: number, sx: number, width: number, depth: number) {
+    if (!door.art || !door.frame || door.row === undefined) return null;
     const from = Math.max(sx, door.art.x);
     const to = Math.min(sx + width, door.art.x + door.frame.w);
     if (to <= from) return null;
@@ -2344,7 +2349,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 뒷모습이 있는 소품(2026-12-07 시작마을 후속: 게시판·명예의 전당 간판, 빌라 앞 벤치)은 방향마다 그림과 좌우를 다시 고른다(propArt).
       if (turnFloor) this.anchorToCell(tree, x, y, hasSprite(`${sprite}-back`) ? () => this.faceTree(tree, sprite) : undefined);
     }
-    if (id === 'tower1') this.showCafeFurniture();
+    if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
+    // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
+    else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -3003,8 +3010,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 1층 카페 가구(2026-12-12 안 B2, cafe.ts CAFE_FURNITURE): 블록 그림을 블록과 같은 길(dressBlock)로 그린다.
    * 보기를 돌리면 그 방향 그림과 깊이로 다시 입히고, 내 캐릭터 가림 검사와 돌린 보기 반투명(keepViewClear) 대상이다.
    */
-  private showCafeFurniture() {
-    for (const { id, x, y } of CAFE_FURNITURE) {
+  private showCafeFurniture(pieces: readonly { id: BlockId; x: number; y: number }[]) {
+    for (const { id, x, y } of pieces) {
       const image = this.add.image(0, 0, '__DEFAULT');
       this.dressBlock(image, id, x, y);
       this.mapImages.push(image);

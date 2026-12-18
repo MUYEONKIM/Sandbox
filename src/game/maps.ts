@@ -4,6 +4,7 @@ import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { GAMES, isGame, type GameId } from './casino';
 import { COUNTER_INFO, FLOORS, isTower, PANEL_INFO, VILLA_ROOMS, villaRoomId, type TowerId, type VillaRoomId } from './tower';
 import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMaps';
+import { HOME_IDS, HOMES, type HomeId } from './homes';
 
 const END = MAP_SIZE - 1;
 /** 시작마을 맨 끝 칸(2026-12-11 넓히기: 46칸 → 64칸, 귀퉁이 포탈 셋이 새 귀퉁이로 감) */
@@ -297,6 +298,10 @@ export const MAPS: Record<MapId, MapInfo> = {
       { name: `${room}호`, floor: [], floorTop: BLOCK_TOP, color: 0xd9d4c8, accent: 0xffb37a, links: {}, safe: true },
     ]),
   ) as Record<VillaRoomId, MapInfo>),
+  // 시작마을 단독주택 안(2026-12-18, homes.ts): 집마다 맵 하나. 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 home으로 시작하는 맵을 막음).
+  ...(Object.fromEntries(
+    HOMES.map((h): [HomeId, MapInfo] => [h.id, { name: h.name, floor: [], floorTop: BLOCK_TOP, color: 0xd9d4c8, accent: 0xffb37a, links: {}, safe: true }]),
+  ) as Record<HomeId, MapInfo>),
   // 캠프파이어 맵(2026-11-28, 디자인 세션 14 camp-map.json): 산속 밤하늘 아래 모닥불. 마을 광장 옆 산길 아치로 간다. 공격·블록이 막힌다.
   campfire: { name: '캠프파이어', floor: [], floorTop: BLOCK_TOP, color: 0x3a3226, accent: 0xffb36a, background: '#04061a', links: {}, safe: true },
   // 4층 발코니(2026-11-27, 비밀 아님). 맵 밖은 시간대마다 바뀌는 도시 풍경이다(src/game/cityViews.ts).
@@ -565,6 +570,7 @@ export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
   villa1: true,
   villa2: true,
   ...(Object.fromEntries(VILLA_ROOMS.map((room): [VillaRoomId, boolean] => [villaRoomId(room), true])) as Record<VillaRoomId, boolean>),
+  ...(Object.fromEntries(HOME_IDS.map((id): [HomeId, boolean] => [id, true])) as Record<HomeId, boolean>),
 };
 
 /** 지붕이 있는 건물 안 맵인가(모험 맵은 false) */
@@ -747,12 +753,14 @@ export const BOARD = {
 export const EXCHANGE = {
   sprite: 'exchange' as const,
   // 2026-12-12 B2 배치(townPlan.ts, 사용자 "B2로 만들기"): (26, 34)에서 금융가 (14, 12)로
-  x: 14,
-  y: 12,
+  // 2026-12-18 사용자 "증권거래소가 위의 노동청과 아이티공간 건물을 묘하게 가리는것이 마음에 안드는것이다. 더 내린다": (14, 12)에서 정원 위쪽 (26, 31)로
+  // (네 방향 모두 노동청·아이티공간·빌라를 가리지 않는 가장 가까운 자리, 사용자가 사진을 보고 고름). 옛 자리에는 단독주택 10
+  x: 26,
+  y: 31,
   w: 6,
   d: 6,
-  door: { x: 16, y: 18 },
-  landing: { x: 16, y: 18 },
+  door: { x: 28, y: 37 },
+  landing: { x: 28, y: 37 },
   name: '증권거래소',
 };
 
@@ -823,12 +831,12 @@ export interface VillageDoor {
   front: { x: number; y: number };
   walkIn: { dx: number; dy: number };
   old: { x: number; y: number };
-  /** 문 그림 한 장 크기(px) */
-  frame: { w: number; h: number };
+  /** 문 그림 한 장 크기(px). 여닫힘 그림이 없는 문(단독주택, 2026-12-18)은 셋 모두 없고 건물 그림에 그려진 문 그대로다. */
+  frame?: { w: number; h: number };
   /** 건물 그림 왼쪽 위에서 문 그림 왼쪽 위까지(px) */
-  art: { x: number; y: number };
+  art?: { x: number; y: number };
   /** 그림(doors/village-doors)에서 이 건물 줄의 y(px). 줄 안에 장 네 개가 가로로 있다. */
-  row: number;
+  row?: number;
 }
 
 const villageDoor = (
@@ -853,6 +861,8 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 31, h: 41 }, { x: 244, y: 277 }, 192),
   villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233),
   villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266),
+  // 단독주택 10채(2026-12-18, homes.ts): 여닫힘 그림 없이 걸어서 지나가는 문
+  ...HOMES.map((h): VillageDoor => ({ to: h.id, building: { sprite: h.sprite, x: h.x, y: h.y }, front: h.door, walkIn: h.walkIn, old: h.landing })),
 ];
 
 /** 마을 건물 문 포탈: 문 칸이 x·y, 문 앞 칸이 landing */

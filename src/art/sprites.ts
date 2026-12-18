@@ -1,5 +1,6 @@
 import { XMAS } from '../game/xmasFlag';
 import { assetUrl } from '../assetUrl';
+import { HOMES } from '../game/homes';
 
 /** public/sprites 폴더의 이미지를 게임 시작 전에 한 번에 읽어 둔다. */
 const NAMES = [
@@ -416,6 +417,71 @@ const NAMES = [
   'xmas/cap/cave-x-glow',
   'xmas/cap/cave-x-back',
   'xmas/cap/cave-x-back-glow',
+  // 시작마을 단독주택(2026-12-18, 디자인 세션 19 houses-1218, game/homes.ts): 집 그림 네 방향과 크리스마스 지붕 눈·밤 빛(기본·뒷그림만)
+  'houses/a-red',
+  'houses/a-red-x',
+  'houses/a-red-back',
+  'houses/a-red-x-back',
+  'houses/a-blue',
+  'houses/a-blue-x',
+  'houses/a-blue-back',
+  'houses/a-blue-x-back',
+  'houses/b-mint',
+  'houses/b-mint-x',
+  'houses/b-mint-back',
+  'houses/b-mint-x-back',
+  'houses/b-pink',
+  'houses/b-pink-x',
+  'houses/b-pink-back',
+  'houses/b-pink-x-back',
+  'houses/c-yellow',
+  'houses/c-yellow-x',
+  'houses/c-yellow-back',
+  'houses/c-yellow-x-back',
+  'houses/d-teal',
+  'houses/d-teal-x',
+  'houses/d-teal-back',
+  'houses/d-teal-x-back',
+  'houses/e-coral',
+  'houses/e-coral-x',
+  'houses/e-coral-back',
+  'houses/e-coral-x-back',
+  'houses/f-lilac',
+  'houses/f-lilac-x',
+  'houses/f-lilac-back',
+  'houses/f-lilac-x-back',
+  'xmas/cap/houses-a-red',
+  'xmas/cap/houses-a-red-glow',
+  'xmas/cap/houses-a-red-back',
+  'xmas/cap/houses-a-red-back-glow',
+  'xmas/cap/houses-a-blue',
+  'xmas/cap/houses-a-blue-glow',
+  'xmas/cap/houses-a-blue-back',
+  'xmas/cap/houses-a-blue-back-glow',
+  'xmas/cap/houses-b-mint',
+  'xmas/cap/houses-b-mint-glow',
+  'xmas/cap/houses-b-mint-back',
+  'xmas/cap/houses-b-mint-back-glow',
+  'xmas/cap/houses-b-pink',
+  'xmas/cap/houses-b-pink-glow',
+  'xmas/cap/houses-b-pink-back',
+  'xmas/cap/houses-b-pink-back-glow',
+  'xmas/cap/houses-c-yellow',
+  'xmas/cap/houses-c-yellow-glow',
+  'xmas/cap/houses-c-yellow-back',
+  'xmas/cap/houses-c-yellow-back-glow',
+  'xmas/cap/houses-d-teal',
+  'xmas/cap/houses-d-teal-glow',
+  'xmas/cap/houses-d-teal-back',
+  'xmas/cap/houses-d-teal-back-glow',
+  'xmas/cap/houses-e-coral',
+  'xmas/cap/houses-e-coral-glow',
+  'xmas/cap/houses-e-coral-back',
+  'xmas/cap/houses-e-coral-back-glow',
+  'xmas/cap/houses-f-lilac',
+  'xmas/cap/houses-f-lilac-glow',
+  'xmas/cap/houses-f-lilac-back',
+  'xmas/cap/houses-f-lilac-back-glow',
   'xmas/ornaments',
   'xmas/snow/watchtower',
   'xmas/snow/work-cliff',
@@ -556,12 +622,16 @@ export function spriteUrl(name: string) {
 const VILLAGE_BUILDINGS = ['inn', 'villa', 'tavern', 'castle', 'smithy', 'thatched', 'exchange', 'villa/house', 'clinic'];
 const VILLAGE_VIEW_SUFFIX = ['', '-x-back', '-back', '-x'];
 const CAVE_VIEWS = ['cave-x', 'cave', 'cave-x-back', 'cave-back'];
+/** 문이 x면인 집(거울 그림 -x가 회전 0)의 방향별 끝말. 동굴과 같은 차례다(2026-12-18 단독주택, game/homes.ts). */
+const X_FIRST_SUFFIX = ['-x', '', '-x-back', '-back'];
+/** 단독주택 그림(문 면에 맞춘 방향 차례). 같은 그림을 문 면이 다른 두 집이 쓰면 한 그림이 두 방향에 쓰인다. */
+const HOME_VIEWS = (r: number) => [...new Set(HOMES.map((h) => `${h.art}${(h.face === 'x' ? X_FIRST_SUFFIX : VILLAGE_VIEW_SUFFIX)[r & 3]}`))];
 export function villageViewArts(r: number): SpriteName[] {
-  return [...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3]] as SpriteName[];
+  return [...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3], ...HOME_VIEWS(r)] as SpriteName[];
 }
-const VILLAGE_VIEW_OF = new Map<string, number>(
-  [0, 1, 2, 3].flatMap((r) => villageViewArts(r).map((name) => [name, r] as [string, number])),
-);
+/** 그림 이름 → 그 그림을 쓰는 방향들 */
+const VILLAGE_VIEW_OF = new Map<string, Set<number>>();
+for (const r of [0, 1, 2, 3]) for (const name of villageViewArts(r)) VILLAGE_VIEW_OF.set(name, (VILLAGE_VIEW_OF.get(name) ?? new Set()).add(r));
 
 /**
  * 크리스마스 시작마을 건물의 지붕 눈·처마 전구 겹침과 밤 빛(xmas/cap/<그림>, -glow, 2026-12-07 시작마을 후속, ChatGPT 그림, art-source/village-follow/make_xmas.py).
@@ -578,6 +648,13 @@ for (const building of [...VILLAGE_BUILDINGS, 'cave']) {
   CAPS.set(views[x ? 1 : 3], { src: views[0], flip: true });
   CAPS.set(views[x ? 3 : 1], { src: views[2], flip: true });
 }
+// 단독주택: -x는 기본 그림의 정확한 거울이라 문 면과 상관없이 이름으로 정한다(n → n, n-back → n-back, n-x → n 뒤집기, n-x-back → n-back 뒤집기).
+for (const art of new Set(HOMES.map((h) => h.art))) {
+  CAPS.set(art, { src: art, flip: false });
+  CAPS.set(`${art}-back`, { src: `${art}-back`, flip: false });
+  CAPS.set(`${art}-x`, { src: art, flip: true });
+  CAPS.set(`${art}-x-back`, { src: `${art}-back`, flip: true });
+}
 const capFile = (src: string) => `xmas/cap/${src.replace('/', '-')}`;
 
 /** 그림 name(시작마을 건물 한 방향)에 얹을 크리스마스 겹침·밤 빛 그림과 좌우 뒤집기. 크리스마스가 아니거나 건물 그림이 아니면 null */
@@ -591,10 +668,11 @@ export function villageCap(name: string): { cap: SpriteName; glow: SpriteName; f
 /** 겹침·밤 빛 그림 → 그것을 쓰는 방향들(처음에 읽을지 고를 때) */
 const CAP_VIEWS = new Map<string, Set<number>>();
 for (const [name, { src }] of CAPS) {
-  const r = VILLAGE_VIEW_OF.get(name)!;
-  for (const file of [capFile(src), `${capFile(src)}-glow`]) {
-    if (!CAP_VIEWS.has(file)) CAP_VIEWS.set(file, new Set());
-    CAP_VIEWS.get(file)!.add(r);
+  for (const r of VILLAGE_VIEW_OF.get(name) ?? []) {
+    for (const file of [capFile(src), `${capFile(src)}-glow`]) {
+      if (!CAP_VIEWS.has(file)) CAP_VIEWS.set(file, new Set());
+      CAP_VIEWS.get(file)!.add(r);
+    }
   }
 }
 
@@ -623,8 +701,8 @@ function skipped(name: string) {
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
   const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);
   if (field) return (field[1] !== undefined) !== XMAS || Number(field[2] ?? 0) !== savedVillageTurn();
-  const view = VILLAGE_VIEW_OF.get(name);
-  if (view) return view !== savedVillageTurn();
+  const views = VILLAGE_VIEW_OF.get(name);
+  if (views) return !views.has(savedVillageTurn());
   return false;
 }
 
