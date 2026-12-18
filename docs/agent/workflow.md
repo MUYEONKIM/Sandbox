@@ -57,7 +57,7 @@
 ## 3. SQL이 있는 변경 (끝: 사용자가 실행했다고 말하고, 확인 가능한 것은 확인함)
 
 - 새 파일 `supabase/migrations/<YYYYMMDDHHMMSS>_<이름>.sql`. 함수를 고칠 때는 이전 마이그레이션의 본문을 복사해 필요한 줄만 바꾸고, `diff`로 바뀐 줄만 확인한다.
-- **실제 서버는 2026-11-25부터 이 PC의 자체 운영 Supabase다**(공식 docker compose, 컨테이너 `supabase-db`·`supabase-rest`·`supabase-auth`·`realtime-dev.supabase-realtime` 등, 개발용 로컬 스택 `supabase_*_iso-sandbox`와 따로). 밖에서는 Tailscale Funnel 주소 `https://its-sandbox.tailc69c42.ts.net`로 들어온다(`/auth/v1`, `/rest/v1`, `/realtime/v1`만 열림). 자세한 것은 코드 세션 4의 공유 노트 `self-host-plan.md`. 예전 Supabase 프로젝트 `aodoapomrddwfamvwwzb`는 일시 중지했고 한 달 동안 되돌리기용으로 둔다.
+- **실제 서버는 2026-11-25부터 이 PC의 자체 운영 Supabase다**(공식 docker compose, 컨테이너 `supabase-db`·`supabase-rest`·`supabase-auth`·`realtime-dev.supabase-realtime` 등, 개발용 로컬 스택 `supabase_*_iso-sandbox`와 따로). 밖에서는 Tailscale Funnel 주소 `https://its-sandbox.tailc69c42.ts.net`로 들어온다(`/auth/v1`, `/rest/v1`, `/realtime/v1`, `/functions/v1`만 열림, 함수 길은 2026-12-18부터). 자세한 것은 코드 세션 4의 공유 노트 `self-host-plan.md`. 예전 Supabase 프로젝트 `aodoapomrddwfamvwwzb`는 일시 중지했고 한 달 동안 되돌리기용으로 둔다.
 - 사용자에게 파일 경로를 주고 이 PC의 운영 관리 화면(Studio, `http://127.0.0.1:8100`) SQL Editor에서 실행해 달라고 한다. 되돌릴 수 없는 내용(표 삭제, 플레이어 위치 이동)은 미리 말한다.
 - 실행 여부는 이 PC에서 운영 DB를 직접 읽어 확인한다(읽기만, 바꾸지 않는다). 확인 쿼리는 파일 맨 위 것을 쓴다.
   ```bash
@@ -71,6 +71,15 @@
   ```
   함수는 `curl -s -X POST ".../rest/v1/rpc/<함수>" -H "apikey: <공개 키>" -H "Content-Type: application/json" -d '{<인자>}'`.
   `42501`이면 있음(공개 키에 권한 없음), `42703` 열 없음, `PGRST205` 표 없음, `PGRST202` 함수 없음. 공개 키에 읽기 권한이 있고 행 보안이 걸러 내는 표는 오류 없이 `[]`가 온다.
+- **Edge Function(`supabase/functions/ai-talk/index.ts`, NPC AI 대화)**: 운영 컨테이너는 `supabase-edge-functions`다(2026-12-18부터). 푸시로는 올라가지 않는다. 저장소 파일을 고치면 운영 `prod\volumes\functions\ai-talk\index.ts`에 복사하고 `docker compose restart functions`를 해야 한다. 운영 폴더를 바꾸는 일이라 사용자가 맡길 때만 한다. 두 파일이 같은지는 md5로 본다.
+  - SQL과 함수가 함께 바뀌면 SQL → 함수 → 화면 차례로 넣는다.
+  - Claude 키는 운영 `prod\.env`에만 있고 사용자가 직접 넣는다. 로컬은 `supabase/functions/.env.local`(커밋 안 됨)이다. 두 파일 모두 열어 보거나 출력하지 않는다.
+  - 켜고 끄기: 사용자가 Studio에서 `content_settings`의 `ai.talk_on`(전체), `ai.say_on`(직접 말하기)을 1이나 0으로 바꾼다. 푸시나 함수를 다시 켤 필요가 없다. 새로고침하면 바로 보이고, 접속해 있던 화면은 1분쯤 뒤 대화창을 다시 열면 따라온다.
+  - 바깥 주소 확인(Claude를 부르지 않음). 몸 꼴이 맞으면 401 `not signed in`, 틀리면 로그인 확인 전에 400 `bad request`가 온다.
+    ```bash
+    curl -s -X POST https://its-sandbox.tailc69c42.ts.net/functions/v1/ai-talk -H "Content-Type: application/json" -d '{"npc":"resident_01","shown":[],"first":true,"snow":false,"request":"00000000-0000-4000-8000-000000000001"}'
+    ```
+  - 기록: `docker logs --tail 100 supabase-edge-functions`(턴 번호, 결과, 토큰 수, 시간만 남고 대화 글은 남지 않음).
 
 ## 4. 배포 (끝: 실행이 success이고 실제 사이트 번들에 새 문구가 있음)
 

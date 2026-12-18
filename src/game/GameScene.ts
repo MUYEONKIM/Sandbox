@@ -18,7 +18,9 @@ import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
 import { jobNpcFace, residentFace } from './npcFace';
+import { AiTalk } from '../net/aiTalk';
 import { NpcAffinity } from '../net/npcAffinity';
+import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
 import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
@@ -809,6 +811,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private petSent = '';
   /** NPC 친밀도(2026-12-11 NPC 생활 3단계, net/npcAffinity.ts). 서버 시각 차이도 여기서 잰다(F-05). */
   private readonly affinity = new NpcAffinity();
+  /** NPC AI 대화(2026-12-18, net/aiTalk.ts). 서버 스위치 ai.talk_on을 접속할 때 받고 60초마다 다시 본다. */
+  private readonly aiTalk = new AiTalk();
   /** 지금 업무 창을 연 직업 NPC. 업무 창의 [이야기]가 이 NPC와 대화창을 연다(F-31). */
   private workNpc: Npc | null = null;
   /** 업무 창의 [이야기] 단추들(NPC가 연 창에서만 보임) */
@@ -1220,6 +1224,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.talkButtons = [this.office, this.shop, this.castle, this.exchange, this.coop, this.forge].map((w) => w.addTalk(talk));
     this.talkButtons.push(...this.casino.addTalk(talk));
     void this.affinity.load();
+    void this.aiTalk.refresh();
     this.showMap(this.mapId);
     this.market.onChange(() => this.paintTickers());
     // 모험 맵: 보스를 처음 잡아 다음 지역이 열리면 포탈을 세우고, 스텟이 바뀌면 입구 맵 포탈 이름표 색을 다시 칠한다.
@@ -7210,6 +7215,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       face: jobNpcFace(this, npc.spec.row),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
       gift: npcGift(this.affinity, this.economy, id, 'job', () => void this.economy.refreshDiscountsAgain()),
+      // AI 대화 선택지로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
+      ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), () => void this.economy.refreshDiscountsAgain()),
       toWork: () => {
         if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens, npc);
       },
@@ -7220,6 +7227,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     this.npcTalk = handle;
     this.talkingNpc = npc;
+  }
+
+  /** 지금 맵에 눈이 내리나(AI 대화 프롬프트의 snow, 크리스마스 눈 맵) */
+  private snowing() {
+    return XMAS && SNOW_MAPS.has(this.mapId);
   }
 
   /**
@@ -7245,6 +7257,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       lines,
       face: residentFace(this, spec.id),
       gift: npcGift(this.affinity, this.economy, spec.id, 'resident'),
+      ai: npcAiTalk(this.aiTalk, this.affinity, spec.id, this.snowing()),
       closed: () => {
         this.npcTalk = null;
         this.residents.release(resident, this.time.now);

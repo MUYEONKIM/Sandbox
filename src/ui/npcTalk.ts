@@ -12,7 +12,11 @@ import { Modal } from './modal';
  * (같은 날 사용자 "이름 옆에 '하트' 아이콘단계로 빈하트, 꽉찬하트", 숫자는 보이지 않음, 점수를 모르면 하트 없음),
  * 대사(2~6줄, 넘치면 대사 칸만 스크롤), 오른쪽 아래 단추 [선물하기](2026-12-18, 서버가 선물을 받을 때, 누르면 내 물건 창이 따로 뜸) [업무 창으로](직업 NPC만).
  * 닫기는 창 오른쪽 위 X(같은 날 사용자 "닫기 버튼이 아닌, 창 우측상단에 x 표시 아이콘으로").
- * 안내·조건·다음 단계 같은 글은 넣지 않는다. 내 물건 창도 물건 그림·이름·주는 개수·가진 수만 쓴다.
+ * AI 대화(2026-12-18, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/AI_TALK_DESIGN_1218.md 2절): 고정 대사 아래에 점 세 개, NPC 한 마디와
+ * 선택지 2~3개, 고른 말(다른 색)과 대답, [계속]을 둔다. 실패하면 점을 지우고 [계속]만, 상한이면 talk_tired 한 줄만(오류·안내 글 없음).
+ * 직접 말하기(2026-12-18, 같은 문서 11절): 대사 칸 아래에 한 줄 쓰는 칸과 [말하기]. 선택지를 고르거나 직접 쓰거나 둘 중 하나다.
+ * 쓴 말은 고른 말과 같은 색으로, 글자로만 그린다(textContent). 실패하면 선택지와 쓴 말을 되돌린다.
+ * 안내·조건·다음 단계 같은 글은 넣지 않는다. 내 물건 창도 물건 그림·이름·주는 개수·가진 수만 쓴다. 선택지에 점수·효과 표시는 없다.
  */
 export interface NpcTalkFace {
   /** 그림(캔버스·이미지)과 그 안에서 자를 칸 */
@@ -40,6 +44,28 @@ export interface NpcTalkGift {
   give(id: string): Promise<{ line: string | null; points: number } | { error: string }>;
 }
 
+/** AI 대화 턴 하나(대화창이 받는 꼴) */
+export type NpcTalkAiTurn =
+  | { kind: 'turn'; line: string; choices: readonly { id: number; text: string }[] }
+  | { kind: 'tired'; line: string }
+  | { kind: 'off' }
+  | { kind: 'fail' };
+
+/** 직접 한 말의 답(대화창이 받는 꼴) */
+export type NpcTalkAiSaid = { kind: 'said'; line: string; more: boolean } | { kind: 'tired'; line: string } | { kind: 'off' } | { kind: 'fail' };
+
+/** 대화창 AI 대화(2026-12-18, game/npcAiTalk.ts가 만듦) */
+export interface NpcTalkAi {
+  /** 턴 하나를 받는다. shown: 함께 보낼 고정 대사, first: 이 창에서 받은 턴이 아직 없음, alive: 거짓이 되면 그만 기다림 */
+  ask(shown: readonly string[], first: boolean, alive: () => boolean): Promise<NpcTalkAiTurn>;
+  /** 고른다. 받아들이면 대답·점수·다음 턴이 되는지, 턴이 사라졌으면(날짜가 바뀜) 'gone', 끊김 등은 'failed' */
+  pick(choice: number): Promise<{ reply: string; points: number; more: boolean } | 'gone' | 'failed'>;
+  /** 직접 쓰는 말의 글자 수(0이면 쓰는 칸 없음) */
+  sayChars: number;
+  /** 직접 쓴 말을 보내고 대답을 받는다(점수는 바뀌지 않음) */
+  say(text: string, alive: () => boolean): Promise<NpcTalkAiSaid>;
+}
+
 export interface NpcTalkOptions {
   title: string;
   /** 이번 이야기 뒤 친밀도. 모르면 null(하트를 숨김) */
@@ -50,6 +76,8 @@ export interface NpcTalkOptions {
   face?: NpcTalkFace | null;
   /** [선물하기] 단추(없으면 단추 없음) */
   gift?: NpcTalkGift;
+  /** AI 대화(없으면 고정 대사만) */
+  ai?: NpcTalkAi;
   /** 직업 NPC: [업무 창으로]를 누르면 */
   toWork?: () => void;
   /** 닫힐 때(어느 단추든, Esc든) */
@@ -69,6 +97,10 @@ const PHONE_MAX_W = 620;
 const HUD_GAP = [16, 12] as const;
 /** 위쪽 HUD 칸과 띄우는 거리(제가 정한 것) */
 const TOP_GAP = 8;
+/** 휴대폰 자판이 올라온 것으로 보는 높이 차(CSS px, 제가 정한 것: 주소창이 접히고 펴지는 것보다 큼) */
+const KEYBOARD_MIN = 120;
+/** 자판이 올라왔을 때 대사 칸의 가장 낮은 높이(CSS px, 휴대폰 두 줄, 제가 정한 것) */
+const BODY_MIN = 48;
 /** 잠깐 떠 있는 알림 층은 자리를 정할 때 보지 않는다 */
 const FLOATING = ['announce', 'toasts', 'notices', 'map-tags'];
 
@@ -285,9 +317,17 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   body.tabIndex = -1;
   /** 대사 칸에 보이는 대사(선물을 받아들이면 고마움 대사 한 줄로 바뀜) */
   let shown = options.lines;
+  // AI 대화 칸(대사 아래)
+  const ai = options.ai;
+  const aiBox = ai ? document.createElement('div') : null;
+  if (aiBox) {
+    aiBox.className = 'npc-talk-ai';
+    modal.box.classList.add('npc-talk-ai-on');
+  }
   const showLines = () => {
     body.replaceChildren();
     for (const line of shown) element('npc-talk-line', body).textContent = line;
+    if (aiBox) body.append(aiBox);
   };
   showLines();
 
@@ -295,12 +335,208 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   // 물건을 누르면 서버에 보내고, 받아들이면 그 창을 닫고 고마움 대사 한 줄과 새 하트, 거절이면 그 창 위쪽에 한 줄 글.
   const gift = options.gift;
   let giftList: Modal | null = null;
+  /** 늦게 온 답을 버리는 번호(선물로 AI 칸을 처음으로 돌리면 늘림) */
+  let aiGen = 0;
+  /** 이 창에서 받은 턴이 있음 */
+  let aiGot = false;
+  /** 다음 부탁에 지금 보이는 고정 대사를 함께 보냄(창을 연 때, 선물 고마움 대사가 보인 때) */
+  let aiSendShown = true;
+  /** 더 부탁하지 않음(상한, 서버에서 꺼짐) */
+  let aiDone = false;
+  /** 받은 턴 글이 보임(다음 턴이 오면 고정 대사와 함께 지움) */
+  let aiShowing = false;
+  /** 고른 말이나 쓴 말의 답을 기다림 */
+  let picking = false;
+  /** 다음 턴을 기다림 */
+  let asking = false;
+  // 직접 말하기: 대사 칸 아래 한 줄(대사 칸이 스크롤되어도 늘 보임)
+  const sayRow = ai && ai.sayChars > 0 ? element('npc-talk-say', main, 'form') as HTMLFormElement : null;
+  const sayInput = sayRow ? (element('npc-talk-say-input', sayRow, 'input') as HTMLInputElement) : null;
+  if (sayRow) modal.box.classList.add('npc-talk-say-on');
+  const saySend = sayRow ? (element('npc-talk-say-send', sayRow, 'button') as HTMLButtonElement) : null;
+  /** 보내는 단추: 쓴 말이 있고 답을 기다리는 중이 아닐 때만. 쓰는 칸은 늘 쓸 수 있다(막으면 휴대폰 자판이 내려감). 더 이야기하지 못하면 줄을 지운다. */
+  const sayEnd = () => {
+    sayRow?.remove();
+    modal.box.classList.remove('npc-talk-say-on');
+  };
+  const saySync = () => {
+    if (!sayInput || !saySend) return;
+    if (aiDone) sayEnd();
+    saySend.disabled = picking || asking || !sayInput.value.trim();
+  };
+  const aiLine = (text: string, extra = '') => {
+    const line = element(extra ? `npc-talk-line ${extra}` : 'npc-talk-line', aiBox!);
+    line.textContent = text;
+    return line;
+  };
+  const aiMore = () => {
+    if (aiDone) return;
+    const more = element('npc-talk-more', element('npc-talk-more-row', aiBox!), 'button') as HTMLButtonElement;
+    more.type = 'button';
+    more.textContent = '계속';
+    more.addEventListener('click', () => void askAi());
+  };
+  /** AI 칸이 바뀐 뒤: 창 자리를 다시 재고, 새 글(from)의 첫 줄이 위에 오게 스크롤한다(from이 없으면 맨 아래) */
+  const aiShown = (from?: HTMLElement) => {
+    place();
+    body.scrollTop = from ? from.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop : body.scrollHeight;
+  };
+  const aiDots = () => {
+    const dots = element('npc-talk-dots', aiBox!);
+    dots.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) element('npc-talk-dot', dots);
+    return dots;
+  };
+  const askAi = async () => {
+    if (!ai || !aiBox || aiDone || picking) return;
+    const gen = ++aiGen;
+    asking = true;
+    saySync();
+    // [계속]만 거두고 아래에 점 세 개(CSS 애니메이션 하나, 빨리 온 답에는 보이지 않게 조금 늦게 나타남).
+    // 앞 턴 글은 새 턴이 왔을 때 지운다. 상한이면 그 아래에 talk_tired 한 줄을 붙이고, 실패면 [계속]을 다시 둔다(기획 2-1·2-4·2-5).
+    aiBox.querySelector('.npc-talk-more-row')?.remove();
+    const dots = aiDots();
+    aiShown();
+    const result = await ai.ask(aiSendShown ? shown : [], !aiGot, () => modal.isOpen && gen === aiGen);
+    if (!modal.isOpen || gen !== aiGen) return;
+    asking = false;
+    dots.remove();
+    let from: HTMLElement | undefined;
+    if (result.kind === 'turn') {
+      // 앞 턴 글과 고정 대사를 지우고 새 턴(창의 첫 턴은 고정 대사 아래에 붙음)
+      if (aiShowing) {
+        shown = [];
+        showLines();
+      }
+      aiBox.replaceChildren();
+      aiGot = true;
+      aiSendShown = false;
+      aiShowing = true;
+      from = aiLine(result.line);
+      const list = element('npc-talk-choices', aiBox);
+      for (const choice of result.choices) {
+        const button = element('npc-talk-choice', list, 'button') as HTMLButtonElement;
+        button.type = 'button';
+        button.textContent = choice.text;
+        button.addEventListener('click', () => void pickAi(choice.id, choice.text, list));
+      }
+    } else if (result.kind === 'tired') {
+      aiDone = true;
+      from = aiLine(result.line);
+    } else if (result.kind === 'off') aiDone = true;
+    else aiMore();
+    saySync();
+    aiShown(from);
+  };
+  /** 고르면 나머지 선택지는 바로 사라지고 고른 말이 남는다. 서버 답이 오면 대답과 하트, 다음 턴이 되면 [계속]. */
+  const pickAi = async (id: number, text: string, list: HTMLElement) => {
+    if (!ai || !aiBox || picking) return;
+    picking = true;
+    saySync();
+    const gen = aiGen;
+    const chosen = aiLine(text, 'npc-talk-chosen');
+    list.replaceWith(chosen);
+    aiShown(chosen);
+    const result = await ai.pick(id);
+    if (!modal.isOpen || gen !== aiGen) return;
+    picking = false;
+    saySync();
+    if (result === 'failed') {
+      // 끊김 등: 선택지를 그대로 되돌린다(서버는 한 번만 적용)
+      chosen.replaceWith(list);
+      aiShown(list);
+      return;
+    }
+    if (result === 'gone') chosen.remove();
+    else {
+      aiLine(result.reply);
+      setPoints(result.points);
+      if (!result.more) aiDone = true;
+    }
+    aiMore();
+    saySync();
+    aiShown(result === 'gone' ? undefined : chosen);
+  };
+  /** 직접 쓴 말을 보낸다. 떠 있던 선택지나 [계속]은 거두고 쓴 말과 점을 둔다. 실패하면 거둔 것과 쓴 말을 되돌린다. */
+  const sayAi = async () => {
+    if (!ai || !aiBox || !sayInput || aiDone || picking || asking) return;
+    const text = sayInput.value.replace(/\s+/g, ' ').trim().slice(0, ai.sayChars);
+    if (!text) return;
+    picking = true;
+    const gen = aiGen;
+    sayInput.value = '';
+    saySync();
+    // 앞에서 주고받은 말은 남겨 둔 채 아래에 잇는다. 새 턴이 오면 함께 지운다.
+    const before = aiBox.querySelector<HTMLElement>('.npc-talk-choices, .npc-talk-more-row');
+    before?.remove();
+    const mine = aiLine(text, 'npc-talk-chosen');
+    const dots = aiDots();
+    aiShown(mine);
+    const result = await ai.say(text, () => modal.isOpen && gen === aiGen);
+    if (!modal.isOpen || gen !== aiGen) return;
+    picking = false;
+    dots.remove();
+    if (result.kind === 'fail' || result.kind === 'off') {
+      mine.remove();
+      if (before) aiBox.append(before);
+      if (!sayInput.value) sayInput.value = text;
+      // 직접 말하기만 꺼졌을 수 있으므로 선택지와 [계속]은 그대로 두고 쓰는 줄만 지운다
+      if (result.kind === 'off') sayEnd();
+      saySync();
+      aiShown(before ?? undefined);
+      return;
+    }
+    aiLine(result.line);
+    aiGot = true;
+    aiShowing = true;
+    if (result.kind === 'tired' || !result.more) aiDone = true;
+    aiMore();
+    saySync();
+    aiShown(mine);
+  };
+  /** 선물 고마움 대사가 보이면 AI 칸을 비우고, 다음 턴은 [계속]으로 시작한다(기획 2-1) */
+  const aiAfterGift = () => {
+    if (!aiBox) return;
+    aiGen++;
+    picking = false;
+    asking = false;
+    aiShowing = false;
+    aiSendShown = true;
+    aiBox.replaceChildren();
+    aiMore();
+    saySync();
+  };
+  if (sayRow && sayInput && saySend && ai) {
+    sayInput.type = 'text';
+    sayInput.maxLength = ai.sayChars;
+    sayInput.autocomplete = 'off';
+    sayInput.enterKeyHint = 'send';
+    sayInput.setAttribute('aria-label', '직접 말하기');
+    saySend.type = 'submit';
+    saySend.textContent = '말하기';
+    // 누를 때 쓰는 칸의 초점을 빼앗지 않는다(휴대폰 자판이 내려갔다 올라오지 않게)
+    saySend.addEventListener('pointerdown', (e) => e.preventDefault());
+    sayRow.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void sayAi();
+    });
+    sayInput.addEventListener('input', saySync);
+    // 쓰는 동안 키를 게임에 넘기지 않는다. Esc는 창을 닫고(Modal), 한글을 만드는 중이면 그 글자만 거둔다.
+    sayInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.isComposing) e.stopPropagation();
+      if (e.key === 'Enter' && e.isComposing) e.preventDefault();
+    });
+    saySync();
+  }
   if (gift) {
     modal.button('선물하기', () => {
       if (!giftList?.isOpen) {
         giftList = openGiftList(root, gift, (result) => {
           if (!modal.isOpen) return;
-          if (result.line) shown = [result.line];
+          if (result.line) {
+            shown = [result.line];
+            aiAfterGift();
+          }
           showLines();
           body.scrollTop = 0;
           setPoints(result.points);
@@ -323,7 +559,9 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
 
   // 자리: 아래 상태 막대 위(PC 16, 휴대폰 12). 창 가로 폭에 걸치는 아래쪽 HUD 칸(접은 채팅, 펫 칸)이 있으면 그 위로 올린다.
   // 그러면 위쪽 HUD 칸(접속 정보·맵 이름)과 8 안으로 닿을 때는 상태 막대 바로 위로 내리고(아래쪽 칸을 덮음), 그것도 안 되면 화면 가운데(제가 정한 순서).
+  // 휴대폰 자판이 올라오면(쓰는 칸에 초점이 있고 보이는 높이가 줄어듦) 보이는 칸 맨 아래에 붙이고, 넘치는 만큼 대사 칸을 줄인다.
   const place = () => {
+    body.style.maxHeight = '';
     layoutFace(modal.box, faceBox, canvas, body, row, options.face);
     layoutHearts(nameRow, title, heartRow, points);
     const bar = root.querySelector<HTMLElement>('.bottom');
@@ -345,15 +583,49 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       else ceiling = Math.max(ceiling, r.bottom);
     }
     const gap = HUD_GAP[isPhone() ? 1 : 0];
+    const view = window.visualViewport;
+    if (view && sayInput && document.activeElement === sayInput && window.innerHeight - view.height * view.scale > KEYBOARD_MIN) {
+      const over = height - (view.height - 2 * TOP_GAP);
+      if (over > 0) body.style.maxHeight = `${Math.max(BODY_MIN, body.offsetHeight - over)}px`;
+      backdrop.classList.remove('npc-talk-center');
+      backdrop.style.paddingBottom = `${Math.max(0, rootBox.bottom - (view.offsetTop + view.height)) + TOP_GAP}px`;
+      return;
+    }
     const floor = [low, barTop].find((f) => f - gap - height >= ceiling + TOP_GAP);
     backdrop.classList.toggle('npc-talk-center', floor === undefined);
     backdrop.style.paddingBottom = floor === undefined ? '' : `${Math.max(0, rootBox.bottom - floor) + gap}px`;
   };
   place();
+  if (ai) void askAi();
   const onResize = () => place();
   window.addEventListener('resize', onResize);
+  // 자판이 오르내리는 동안 자리를 다시 잰다(한 화면에 한 번만). 초점이 쓰는 칸에 있을 때만 듣는다.
+  const view = window.visualViewport;
+  let viewFrame = 0;
+  const onView = () => {
+    viewFrame ||= requestAnimationFrame(() => {
+      viewFrame = 0;
+      place();
+      body.scrollTop = body.scrollHeight;
+    });
+  };
+  const stopView = () => {
+    view?.removeEventListener('resize', onView);
+    view?.removeEventListener('scroll', onView);
+    cancelAnimationFrame(viewFrame);
+    viewFrame = 0;
+  };
+  sayInput?.addEventListener('focus', () => {
+    view?.addEventListener('resize', onView);
+    view?.addEventListener('scroll', onView);
+  });
+  sayInput?.addEventListener('blur', () => {
+    stopView();
+    if (modal.isOpen) place();
+  });
   modal.whenClosed(() => {
     window.removeEventListener('resize', onResize);
+    stopView();
     giftList?.close();
     if (before?.isConnected) before.focus({ preventScroll: true });
     options.closed();

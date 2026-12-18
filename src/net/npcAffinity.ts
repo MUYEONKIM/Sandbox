@@ -7,6 +7,7 @@ import { supabase } from './supabase';
  * 서버가 바꿀 것이 없으면(같은 날 이미 올랐음) 부르지 않는다. 서버 함수가 없거나 받지 못했으면 점수를 모른다(null, 대화창에 숫자를 띄우지 않음).
  * 예전 기기 대화 횟수(localStorage npc-talk)는 쓰지 않는다(지우지도 않음, npcs.ts).
  * 선물(2026-12-18, SQL 20261218000000_npc_gift.sql): 접속할 때 npc_gift_menu로 묶음을 받아 두고, 대화창 [선물하기]에서 npc_gift를 부른다.
+ * AI 대화(2026-12-18, SQL 20261218100000_ai_talk.sql, net/aiTalk.ts): 선택지로 바뀐 점수를 setPoints로 내 줄에 적는다.
  */
 export interface AffinityRow {
   points: number;
@@ -188,6 +189,18 @@ export class NpcAffinity {
     });
     this.pending.set(npc, call);
     return start;
+  }
+
+  /** 대화창을 열 때 보낸 npc_talk의 답을 기다린다(AI 대화는 처음 만난 날 줄이 생긴 뒤 부탁한다). */
+  settled(npc: string): Promise<void> {
+    return this.pending.get(npc) ?? Promise.resolve();
+  }
+
+  /** AI 대화 선택지로 바뀐 점수(서버 값)를 내 줄에 적는다. 그날 대화로 오른 점수(dayGain)는 그대로다. */
+  setPoints(npc: string, points: number) {
+    const row = this.rows.get(npc);
+    if (row) row.points = points;
+    else this.rows.set(npc, { points, day: '', dayGain: 0 });
   }
 
   /**
