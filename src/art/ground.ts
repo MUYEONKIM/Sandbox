@@ -70,6 +70,8 @@ export function paintGround(
   map: GameMap,
   deco?: { image: CanvasImageSource; tiles: { x: number; y: number }[]; water?: CanvasImageSource },
   r = 0,
+  /** 칠한 뒤 픽셀을 다시 읽을 그림이면 true(CPU 쪽 캔버스) */
+  readBack = false,
 ): HTMLCanvasElement {
   const { size } = map;
   // r: 이 보기 회전으로 그린다(2026-12-06 작업장 Q/E). 보기 칸을 뒤에서 앞으로 돌며 그 칸의 월드 칸을 그린다. 회전 0이면 예전과 같은 차례·자리다.
@@ -78,7 +80,7 @@ export function paintGround(
   const canvas = document.createElement('canvas');
   canvas.width = rect.width;
   canvas.height = rect.height;
-  const context = canvas.getContext('2d')!;
+  const context = canvas.getContext('2d', readBack ? { willReadFrequently: true } : undefined)!;
   const sheet = sprite('tiles');
   const waterSheet = deco?.water ?? sheet;
 

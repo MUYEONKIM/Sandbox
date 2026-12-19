@@ -1,0 +1,41 @@
+import type { HillExit } from './hillMaps';
+import { exitCells } from './hillMaps';
+import type { MapId, Portal } from './maps';
+
+/**
+ * 걸어서 이어지는 맵 짝(2026-12-19 언덕 1단계의 오픈월드 준비): 길 끝(맵, 변, 첫 칸, 폭)과 상대 맵의 맞은편 길 끝.
+ * 길 끝 칸을 밟으면 상대 맵의 같은 줄 길 끝 바로 안쪽 칸에서 이어 걷는다. 포탈 그림·이름표·미니맵 점은 없다(Portal.secret).
+ * 양쪽 폭은 같게 둔다. 짝을 한 줄 넣으면 두 맵에서 모두 이어진다. 아직 이어진 맵은 없다.
+ */
+export interface LinkEnd extends HillExit {
+  map: MapId;
+}
+
+export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [];
+
+/** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 보이지 않는 포탈 */
+export function edgePortals(id: MapId, links = MAP_LINKS): Portal[] {
+  const portals: Portal[] = [];
+  for (const [a, b] of links) {
+    for (const [here, there] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      if (here.map !== id) continue;
+      const from = exitCells(here);
+      const to = exitCells(there);
+      from.cells.forEach((cell, i) => {
+        const out = to.cells[Math.min(i, to.cells.length - 1)];
+        portals.push({
+          ...cell,
+          to: there.map,
+          secret: true,
+          edge: true,
+          landing: { x: cell.x + from.inward.dx, y: cell.y + from.inward.dy },
+          arrive: { x: out.x + to.inward.dx, y: out.y + to.inward.dy },
+        });
+      });
+    }
+  }
+  return portals;
+}

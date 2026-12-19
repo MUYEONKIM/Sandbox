@@ -168,6 +168,8 @@ export class Avatar {
   static frameSets = 0;
   /** 땅 위의 위치. 카메라가 따라가므로 점프나 밀려남에 흔들리지 않는다. */
   readonly anchor = { x: 0, y: 0 };
+  /** 카메라가 따라가는 점: 발밑(anchor)이고, 언덕 맵에서는 땅 높이만큼 위다. */
+  readonly focus = { x: 0, y: 0 };
   private from: Tile;
   private t = 1;
   private ms = 1;
@@ -193,6 +195,27 @@ export class Avatar {
   private poseLean = 0;
   /** 칸에 선 캐릭터를 올려 그리는 높이(아트 px)를 주는 함수: 단·계단(2026-11-27, 보이기만 높음). 장면이 넣는다. */
   floorLift: ((x: number, y: number) => number) | null = null;
+  /** 걷는 동안(칸 a → b, t 0~1) 올려 그리는 높이(World.walkLift). floorLift와 같이 넣는다. */
+  walkLift: ((ax: number, ay: number, bx: number, by: number, t: number) => number) | null = null;
+  /** 펫이 내 옆에 설 수 있는 칸인지. 언덕 맵은 나와 같은 높이의 칸만(절벽 아래에 서지 않게) */
+  petCanStand(x: number, y: number) {
+    if (this.canStand && !this.canStand(x, y)) return false;
+    return !Avatar.onHills || !this.floorLift || this.floorLift(x, y) === this.floorLift(this.tile.x, this.tile.y);
+  }
+
+  /** 펫이 칸 a → b로 걷는 동안의 깊이. 언덕 맵은 옆걸음에 앞의 절벽 위로 나오지 않게 두 칸 가운데 앞쪽 칸까지만이다. */
+  petDepth(from: Tile, to: Tile) {
+    return Avatar.onHills ? Math.max(depthOf(from.x, from.y), depthOf(to.x, to.y)) : stepDepth(from.x, from.y, to.x, to.y);
+  }
+
+  /** 펫이 칸 a → b로 걷는 동안의 높이: 언덕은 밟는 자리(walkLift), 그 밖은 도착 칸 높이(floorLift) */
+  petLift(ax: number, ay: number, bx: number, by: number, t: number) {
+    if (Avatar.onHills && this.walkLift) return this.walkLift(ax, ay, bx, by, t);
+    return this.floorLift ? this.floorLift(bx, by) : 0;
+  }
+
+  /** 지금 맵에 땅 높낮이가 있는지(언덕, GameScene.showMap). 뛰는 동안의 깊이를 절벽과 맞춘다. */
+  static onHills = false;
   /**
    * 가구에 앉았거나 누운 자세(2026-11-27, 그림은 2026-12-06 새 틀의 6자세). frame은 자세 장 이름, (x, y)는 그 그림 기준점을
    * 둘 월드 자리(앉는 면·눕는 면), origin은 기준점(뒤집었으면 뒤집은 값), depth는 그 가구 바로 앞 깊이다.
@@ -682,6 +705,8 @@ export class Avatar {
       const at = gridToWorld(this.tile.x + 0.5, this.tile.y + 0.5);
       this.anchor.x = at.x;
       this.anchor.y = at.y;
+      this.focus.x = at.x;
+      this.focus.y = at.y - (Avatar.onHills && this.floorLift ? this.floorLift(this.tile.x, this.tile.y) : 0);
       this.showFrame(p.frame);
       this.image.setFlipX(p.flip).setOrigin(p.originX, p.originY).setRotation(0).setPosition(p.x, p.y);
       keepDepth(this.image, p.depth);
@@ -694,17 +719,15 @@ export class Avatar {
     const pos = gridToWorld(x + 0.5, y + 0.5);
     this.anchor.x = pos.x;
     this.anchor.y = pos.y;
+    // 단·계단 위에서는 그 높이만큼 올려 그린다(걷는 동안은 두 칸 높이 사이를 잇고, 언덕은 밟은 자리의 땅 높이). 앉거나 누우면 앉는 면 높이다.
+    const ground = this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
+    this.focus.x = pos.x;
+    this.focus.y = Avatar.onHills ? pos.y - ground : pos.y;
 
     const walking = this.t < 1 && !this.airborne;
     const hop = walking ? STEP_HOP * Math.sin(Math.PI * this.t) : 0;
     const lift = this.airborne ? JUMP_HEIGHT * 4 * this.t * (1 - this.t) : hop;
     const knock = this.knockAmount;
-    // 단·계단 위에서는 그 높이만큼 올려 그린다(걷는 동안은 두 칸 높이 사이를 잇는다). 앉거나 누우면 앉는 면 높이다.
-    let ground = 0;
-    if (this.floorLift) {
-      const to = this.floorLift(this.tile.x, this.tile.y);
-      ground = this.t < 1 ? to + (this.floorLift(Math.round(this.from.x), Math.round(this.from.y)) - to) * (1 - this.t) : to;
-    }
     const drawX = pos.x + this.knockX * KNOCK_DISTANCE * knock + this.poseX;
     const drawY = pos.y + this.knockY * KNOCK_DISTANCE * 0.6 * knock - lift + this.poseY - ground;
     const idleFrame = Math.floor(this.scene.time.now / IDLE_FRAME_MS) % 2;
@@ -713,8 +736,9 @@ export class Avatar {
     const frame = walking ? WALK_FRAMES[side][this.stepFrame * 2 + (this.t >= 0.5 ? 1 : 0)] : IDLE_FRAMES[side][idleFrame];
     const hand = handSpot(frame);
     // 공중에서는 넘어가는 벽보다 앞에 그려져야 벽에 가리지 않는다.
+    // 언덕 맵의 대각선 점프는 두 칸 가운데 앞쪽 칸까지만 앞으로 둔다(앞의 절벽 위로 올라와 그려지지 않게).
     const depth = this.airborne
-      ? stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y) + 1
+      ? (Avatar.onHills ? Math.max(depthOf(this.from.x, this.from.y), depthOf(this.tile.x, this.tile.y)) : stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y)) + 1
       : depthOf(x, y) + 1;
     this.showFrame(frame);
     this.image

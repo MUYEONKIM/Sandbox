@@ -664,6 +664,8 @@ export class GameSession {
   private channel: RealtimeChannel | null = null;
   /** 지금 맵의 채팅. 서버만 보낼 수 있는 chat:<맵> 채널이라 닉네임을 사칭할 수 없다. */
   private mapChat: RealtimeChannel | null = null;
+  /** 맵 채널에 들어가기를 시작한 차례. 겹치면 마지막 것만 채널을 만든다(2026-12-19, 같은 맵에 둘이 들어가면 구독한 채널에 또 붙어 오류가 났다). */
+  private joinTurn = 0;
   private readonly chat;
   private events!: SessionEvents;
   /** 접속자 수 채널과 마지막으로 알린 수(끊겼으면 null) */
@@ -790,10 +792,11 @@ export class GameSession {
   /** 지금 맵의 채널에 들어간다. 위치, 접속자, 채팅은 같은 맵끼리만 주고받는다(채팅은 2026-11-11 사용자 요청). */
   private async joinMap() {
     const { events, mapId } = this;
+    const turn = ++this.joinTurn;
     this.others = 0;
     await dropTopic(`chat:${mapId}`);
     await dropTopic(`world:${mapId}`);
-    if (mapId !== this.mapId) return;
+    if (turn !== this.joinTurn || mapId !== this.mapId) return;
     const mapChat = supabase.channel(`chat:${mapId}`, { config: { private: true } });
     this.mapChat = mapChat;
     const channel = supabase.channel(`world:${mapId}`, {

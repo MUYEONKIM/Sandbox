@@ -74,6 +74,8 @@ export class GroundItems {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly hidden: (x: number, y: number) => boolean = () => false,
+    /** 칸의 땅 높이(px, 언덕 맵) */
+    private readonly lift: (x: number, y: number) => number = () => 0,
   ) {}
 
   /** 숨길 칸이 바뀌었을 때(숨은 방이 열리거나 닫힐 때) 모든 것의 보임을 다시 정한다. */
@@ -119,7 +121,7 @@ export class GroundItems {
     // 한 칸에 여럿 놓이면 조금씩 비켜 보이게 한다.
     const c = tileCenter(item.x, item.y);
     const x = c.x + ((item.id * 7) % 9) - 4;
-    const y = c.y + ((item.id * 5) % 5) - 2;
+    const y = c.y - this.lift(item.x, item.y) + ((item.id * 5) % 5) - 2;
     const depth = depthOf(item.x, item.y) + 0.2;
     const glow = this.scene.add.image(x, y, 'drop-glow').setDepth(depth - 0.05).setAlpha(0.35);
     this.scene.tweens.add({ targets: glow, alpha: 0.9, duration: GLOW_MS, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });

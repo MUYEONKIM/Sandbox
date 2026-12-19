@@ -5,6 +5,8 @@ import { GAMES, isGame, type GameId } from './casino';
 import { COUNTER_INFO, FLOORS, isTower, PANEL_INFO, VILLA_ROOMS, villaRoomId, type TowerId, type VillaRoomId } from './tower';
 import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMaps';
 import { HOME_IDS, HOMES, type HomeId } from './homes';
+import { HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
+import { edgePortals } from './mapLinks';
 
 const END = MAP_SIZE - 1;
 /** 시작마을 맨 끝 칸(2026-12-11 넓히기: 46칸 → 64칸, 귀퉁이 포탈 셋이 새 귀퉁이로 감) */
@@ -33,11 +35,13 @@ const LANDING_ACROSS = 1;
  * 농장은 동쪽 큰길 끝 두 칸 (63, 27)·(63, 28) 가운데 (63, 27)이다: (63, 28)은 돌린 한 방향에서 공원 쇠 난간 끝 (61, 29)가 포탈을 덮어서다
  * (제가 정한 것, 난간은 끊지 않음). 행인은 바로 옆 (63, 28)로 드나든다.
  * 도착 칸은 맵 안쪽으로 3칸, 마을 가운데 쪽으로 1칸 비껴 선다(귀퉁이 때의 3칸·1칸과 같은 뜻, 제가 정한 것). 농장·전쟁터 맵 쪽 포탈은 그 맵 귀퉁이 그대로다.
+ * 뒷산(2026-12-19 언덕 1단계)은 북쪽 시장 길 끝(x 47~53, y 0) 가운데 칸 (50, 0)이고 도착 칸은 (49, 3)이다. 포탈·도착 칸과 그 둘레 2칸은 블록 금지 칸이다(townPlan.ts RESERVED_ROWS).
  */
 const PLAINS_PORTALS = {
   farm: { x: PLAINS_END, y: 27, landing: { x: PLAINS_END - LANDING_ALONG, y: 27 - LANDING_ACROSS } },
   forest: { x: 10, y: PLAINS_END, landing: { x: 10 + LANDING_ACROSS, y: PLAINS_END - LANDING_ALONG } },
   adventure: { x: PLAINS_END, y: 49, landing: { x: PLAINS_END - LANDING_ALONG, y: 49 - LANDING_ACROSS } },
+  backhill: { x: 50, y: 0, landing: { x: 50 - LANDING_ACROSS, y: LANDING_ALONG } },
 } as const;
 
 /** 포탈 주변은 이만큼 비워 둔다. */
@@ -126,7 +130,7 @@ export const ADVENTURE_MAPS: readonly AdventureMapId[] = [
   'adv_12b', 'adv_13a', 'adv_13l', 'adv_13r', 'adv_13b', 'adv_14a', 'adv_14l', 'adv_14r',
   'adv_14b',
 ];
-export type MapId = 'plains' | 'snow' | 'farm' | 'forest' | TowerId | WorkId | DungeonId | AdventureMapId;
+export type MapId = 'plains' | 'snow' | 'farm' | 'forest' | HillMapId | TowerId | WorkId | DungeonId | AdventureMapId;
 
 /** tiles.png의 타일 번호. 왼쪽 위부터 오른쪽으로 센다. 번호를 여러 번 넣으면 더 자주 나온다. */
 const GRASS = [22, 23, 24];
@@ -199,6 +203,10 @@ export const MAPS: Record<MapId, MapInfo> = {
     accent: 0xf2d16b,
     links: { left: 'plains' },
   },
+  // 높낮이가 있는 바깥 맵(2026-12-19 언덕 1단계, hillMaps.ts). 공격은 작업장처럼 된다.
+  ...(Object.fromEntries(
+    HILL_MAP_IDS.map((id): [HillMapId, MapInfo] => [id, { floor: GRASS, floorTop: BLOCK_TOP, ...hillMap(id).info }]),
+  ) as Record<HillMapId, MapInfo>),
   // 아이티공간 건물 안
   tower1: {
     name: '아이티공간 1층',
@@ -534,7 +542,7 @@ export function isAdventure(id: MapId): id is AdventureMapId {
  * 맵을 더하면 여기에도 꼭 적는다(빠지면 타입 검사가 막는다).
  */
 export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
-  // 바깥: 시작마을, 설원, 농장, 전쟁터, 작업장 넷, 던전 둘, 바깥 계단, 옥상 둘, 발코니 둘, 캠프파이어
+  // 바깥: 시작마을, 설원, 농장, 전쟁터, 작업장 넷, 던전 둘, 바깥 계단, 옥상 둘, 발코니 둘, 캠프파이어, 높낮이가 있는 맵(hillMaps.ts)
   plains: false,
   snow: false,
   farm: false,
@@ -551,6 +559,7 @@ export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
   balcony4: false,
   balcony: false,
   campfire: false,
+  ...(Object.fromEntries(HILL_MAP_IDS.map((id): [HillMapId, boolean] => [id, false])) as Record<HillMapId, boolean>),
   // 건물 안: 아이티공간 층, 엘리베이터 둘, 시작마을 가게와 관청, 빌라 복도와 방
   tower1: true,
   tower4: true,
@@ -890,6 +899,9 @@ export interface Portal {
   door?: true;
   /** 숨은 입구(2026-11-27, 4층 숨은 방): 그림·이름표·미니맵 점이 없고, 밟으면 탄다. */
   secret?: true;
+  /** 걸어서 이어지는 맵의 길 끝(2026-12-19, mapLinks.ts): 소리 없이 넘어가고 누르던 방향 그대로 이어 걷는다. arrive는 상대 맵에서 서는 칸이다. */
+  edge?: true;
+  arrive?: { x: number; y: number };
   /** 포탈 색. 없으면 가는 곳의 색이다. */
   color?: Color;
   /**
@@ -934,18 +946,20 @@ function adventurePortals(id: AdventureMapId): Portal[] {
 export function portalsOf(id: MapId): Portal[] {
   if (isTower(id)) return FLOORS[id].portals;
   if (isAdventure(id)) return adventurePortals(id);
-  // 시작마을 농장·전쟁터 포탈은 2026-12-11 넓히기 5B로 귀퉁이 (63, 0)·(0, 63)에 갔다가 2026-12-13 길 끝 (63, 27)·(10, 63)으로 옮겼다(PLAINS_PORTALS).
+  // 시작마을 농장·전쟁터 포탈은 2026-12-11 넓히기 5B로 귀퉁이 (63, 0)·(0, 63)에 갔다가 2026-12-13 길 끝 (63, 27)·(10, 63)으로 옮겼다(PLAINS_PORTALS). 뒷산 포탈은 귀퉁이가 아니라 아래에서 따로 넣는다.
   const portals = (Object.entries(MAPS[id].links) as [Corner, MapId][]).map(([corner, to]): Portal => {
     if (id !== 'plains' || (to !== 'farm' && to !== 'forest')) return portalAt(corner, to);
     const { x, y, landing } = PLAINS_PORTALS[to];
     return { x, y, to, landing: { ...landing } };
   });
+  if (isHillMap(id)) portals.push(...edgePortals(id));
   if (id === 'plains') {
     // 건물 아홉 곳은 걸어서 지나가는 출입문이다(2026-11-28, VILLAGE_DOORS, 2026-12-06 성형외과를 더함). 창을 여는 간판·동굴·모험하기는 그대로 포탈이다.
     for (const door of VILLAGE_DOORS) portals.push(villageDoorPortal(door));
     portals.push({ ...FAME.door, to: 'fame', landing: FAME.landing });
     portals.push({ ...BOARD.door, to: 'board', landing: BOARD.landing });
     portals.push({ ...ADVENTURE_GATE.door, to: 'adventure', landing: ADVENTURE_GATE.landing });
+    portals.push({ ...PLAINS_PORTALS.backhill, to: 'backhill' });
     portals.push({ ...CAVE.door, to: 'dungeon', landing: CAVE.landing });
     // 캠프파이어 맵으로 가는 산길 아치 앞 두 칸(숨은 포탈: 그림·이름표·미니맵 점 없음, 밟으면 넘어감)
     for (const at of CAMP_TRAIL.triggers) portals.push({ ...at, to: 'campfire', secret: true, landing: CAMP_TRAIL.back });
@@ -990,7 +1004,7 @@ export function arrivalFor(to: MapId, from: MapId) {
   const back =
     portals.find((p) => p.to === from) ??
     portals.find((p) => p.to === 'elevator') ??
-    (isTower(to) || MAPS[to].work ? portals[0] : undefined);
+    (isTower(to) || MAPS[to].work || isHillMap(to) ? portals[0] : undefined);
   // 작업장에서 돌아오면 노동청 출입문 앞 칸(2026-11-28 문으로 바꾸며 예전 도착 칸 (11, 7)에서 옮김. 블록을 못 놓는 칸이다)
   return back ? back.landing : OFFICE.door;
 }

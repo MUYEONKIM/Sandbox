@@ -1,9 +1,13 @@
 import { Terrain, type GameMap } from '../game/map';
 import type { WorkId } from '../game/maps';
 import { isPlot } from '../game/farm';
+import { hillMap, isHillMap, type HillMap, type HillMapId } from '../game/hillMaps';
+import { Hill } from '../game/terrain';
+import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
+import { PARK_H, PARK_W, parkPattern } from './parkPattern';
 import { clamp01, frac, hash2, shade, type Color } from './pixels';
 
 /**
@@ -14,7 +18,7 @@ import { clamp01, frac, hash2, shade, type Color } from './pixels';
  */
 
 type Point = readonly [number, number];
-type Shader = (gx: number, gy: number, sx: number, sy: number) => Color;
+export type Shader = (gx: number, gy: number, sx: number, sy: number) => Color;
 
 /** 물 타일 윗면은 땅보다 이만큼 낮다(tiles.png 물 타일이 4픽셀 아래에서 시작한다). */
 const WATER_DROP = 4;
@@ -719,6 +723,143 @@ function farm(size: number): Shader {
   };
 }
 
+// ───────── 높낮이가 있는 맵(2026-12-19 언덕 1단계, hillMaps.ts) ─────────
+// 맵 자료만 보고 칠한다: 흙길, 재질 얼룩(낙엽·흙·돌바닥·마른 풀), 물가와 절벽 밑의 자갈, 개울. 풀은 낮은 골짜기가 푸르고 높은 단일수록 마른 풀이 많다
+// (크리스마스에는 높을수록 눈이 덮인다). 재질은 공원 바닥 타일 무늬(parkPattern.ts)다. 절벽·비탈·계단은 이 그림을 다 칠한 뒤 terrainArt.ts가 얹는다.
+const HILL_MEADOW = [0x68a03e, 0x72aa46, 0x7cb44e];
+const PEBBLES = [0xa8a196, 0x8f887c, 0xc0b9ab];
+
+/** 점에서 칸 조건에 맞는 가장 가까운 칸까지의 거리(칸). reach보다 멀면 reach */
+function cellDistance(size: number, res: number, reach: number, match: (x: number, y: number) => boolean) {
+  const hit = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (match(x, y)) hit[x + y * size] = 1;
+  const span = Math.ceil(reach);
+  const near = (cx: number, cy: number) => {
+    const found: number[] = [];
+    for (let y = Math.max(0, cy - span); y <= Math.min(size - 1, cy + span); y++) {
+      for (let x = Math.max(0, cx - span); x <= Math.min(size - 1, cx + span); x++) if (hit[x + y * size]) found.push(x, y);
+    }
+    return found;
+  };
+  const cells: number[][] = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cells.push(near(x, y));
+  return new Field(size, res, (gx, gy) => {
+    let best = reach;
+    const found = cells[Math.floor(gx) + Math.floor(gy) * size];
+    for (let i = 0; i < found.length; i += 2) {
+      const dx = Math.max(found[i] - gx, 0, gx - found[i] - 1);
+      const dy = Math.max(found[i + 1] - gy, 0, gy - found[i + 1] - 1);
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < best) best = d;
+    }
+    return best;
+  });
+}
+
+/** 처음 한 번 만드는 데 130ms쯤이라 무늬 자료 하나마다 멈춘다(들어가기 전에 나눠 굽는다, GameScene bakeAhead). */
+function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void> {
+  const { paths, pathHalf, soils = [] } = data;
+  const hill = new Hill(size, data.rows);
+  const wet = (x: number, y: number) => hill.isWater(x, y) || hill.crossingAt(x, y) !== undefined;
+  const first = pathFields(size, paths[0], pathHalf + 0.4);
+  for (const path of paths.slice(1)) {
+    yield;
+    const p = pathFields(size, path, pathHalf + 0.4);
+    for (let i = 0; i < first.dist.length; i++) first.dist[i] = Math.min(first.dist[i], p.dist[i]);
+  }
+  yield;
+  const tex = { dry: parkPattern('dry', XMAS), leaf: parkPattern('leaf', XMAS), dirt: parkPattern('dirt', XMAS), stone: parkPattern('stone', XMAS) };
+  const left = worldRect(size).left - ORIGIN_X;
+  const sample = (t: Int32Array, sx: number, sy: number) => t[(((sx + left) % PARK_W) + PARK_W) % PARK_W + ((((sy - ORIGIN_Y) % PARK_H) + PARK_H) % PARK_H) * PARK_W];
+  yield;
+  const meadow = new Field(size, 4, (x, y) => noise(x / 3.2, y / 3.2, 31));
+  const clover = new Field(size, 4, (x, y) => noise(x / 2, y / 2, 32));
+  yield;
+  // 길과 재질 얼룩의 가장자리가 자로 그은 듯 곧지 않게 흔든다.
+  const wave = new Field(size, 4, (x, y) => (noise(x * 1.1, y * 1.1, 34) - 0.5) * 0.5);
+  // 마른 풀이 덮는 정도(0.5 넘으면 덮음)
+  const dryness = new Field(size, 4, (x, y) => {
+    const top = hill.levelAt(Math.floor(x), Math.floor(y)) + (hill.slopeAt(Math.floor(x), Math.floor(y)) ? 0.5 : 0);
+    return top * 0.19 + (noise(x / 4.2, y / 4.2, 35) - 0.5) * 0.62 + 0.08;
+  });
+  yield;
+  const soilAt = (kind: string) => {
+    const spots = soils.filter(([soil]) => soil === kind);
+    if (!spots.length) return null;
+    return new Field(size, 4, (x, y) => Math.max(...spots.map(([, cx, cy, r]) => (r - Math.hypot(x - cx, y - cy)) / Math.min(2, r) + (noise(x * 0.9, y * 0.9, 36) - 0.5) * 0.9)));
+  };
+  const leaf = soilAt('leaf');
+  yield;
+  const dirt = soilAt('dirt');
+  const stone = soilAt('stone');
+  yield;
+  const dry = soilAt('dry');
+  yield;
+  const shore = cellDistance(size, 8, 1, wet);
+  yield;
+  // 절벽 밑: 이 칸보다 높은 칸(비탈의 입구는 빼고)까지의 거리
+  const levelOf = (x: number, y: number) => hill.levelAt(x, y);
+  const foot = new Field(size, 8, (gx, gy) => {
+    const x = Math.floor(gx);
+    const y = Math.floor(gy);
+    if (hill.slopeAt(x, y)) return 1;
+    let best = 1;
+    for (const [dx, dy, d] of [[-1, 0, gx - x], [1, 0, x + 1 - gx], [0, -1, gy - y], [0, 1, y + 1 - gy]] as const) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= size || ny >= size || hill.canCross(x, y, dx, dy)) continue;
+      if (levelOf(nx, ny) > levelOf(x, y)) best = Math.min(best, d);
+    }
+    return best;
+  });
+  const ground: Shader = (gx, gy, sx, sy) => {
+    const h = hash2(sx, sy);
+    const w = wave.at(gx, gy);
+    const blur = (h - 0.5) * 0.16;
+    if (stone && stone.at(gx, gy) > 0.3 + blur) return sample(tex.stone, sx, sy);
+    const near = shore.at(gx, gy) + w * 0.5;
+    if (near < 0.34) return h > 0.9 ? PEBBLES[(hash2(sy, sx) * 3) | 0] : shade(sample(tex.dirt, sx, sy), near < 0.12 ? 0.82 : 0.94);
+    const d = first.d.at(gx, gy) + w;
+    if (d < pathHalf) return d > pathHalf - 0.14 && h > 0.4 ? (XMAS ? 0x9d8f80 : 0x8a6a40) : sample(tex.dirt, sx, sy);
+    const base = foot.at(gx, gy) + w * 0.4;
+    if (base < 0.24 + blur) return h > 0.82 ? PEBBLES[(hash2(sy, sx) * 3) | 0] : shade(sample(tex.dirt, sx, sy), 0.86);
+    if (dirt && dirt.at(gx, gy) > 0.3 + blur) return sample(tex.dirt, sx, sy);
+    if (leaf && leaf.at(gx, gy) > 0.25 + blur * 3) return sample(tex.leaf, sx, sy);
+    if (dryness.at(gx, gy) > 0.5 + blur * 0.6 || (dry && dry.at(gx, gy) > 0.25 + blur * 2)) return sample(tex.dry, sx, sy);
+    if (h > 0.988) return FLOWERS[(hash2(sy, sx) * FLOWERS.length) | 0];
+    if (h < 0.06) return 0x548834;
+    return clover.at(gx, gy) > 0.72 ? 0x5c963a : pick(HILL_MEADOW, meadow.at(gx, gy));
+  };
+  yield;
+  const depth = cellDistance(size, 8, 1.5, (x, y) => !wet(x, y));
+  yield;
+  const swirl = new Field(size, 4, (x, y) => noise(x * 0.8, y * 0.8, 37) * 1.6);
+  // 폭포가 떨어지는 자리까지의 거리
+  const falls = cellDistance(size, 4, 1.6, (x, y) => hill.isWater(x, y) && hill.levelAt(x, y) > 0);
+  yield;
+  const water: Shader = (gx, gy, sx, sy) => {
+    const at = depth.at(gx, gy);
+    const h = hash2(sx, sy);
+    const low = !hill.levelAt(Math.floor(gx), Math.floor(gy));
+    if (low) {
+      const fall = falls.at(gx, gy);
+      if (fall < 0.5 + (h - 0.5) * 0.9) return h > 0.35 ? 0xf4fbff : 0xbfe3f2;
+    }
+    let c = mix(SHALLOW, MID, at * 1.1);
+    if (at > 0.9) c = mix(c, DEEP, (at - 0.9) * 0.9);
+    // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
+    if (at < (XMAS ? 0.2 : 0.07) + wave.at(gx, gy) * 0.2) return XMAS ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : 0xbfe0ea;
+    if (frac(at * 2.2 + swirl.at(gx, gy)) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
+    if ((sx * 7 + sy * 13) % 151 === 0) c = 0xe8f6ff;
+    return c;
+  };
+  const bank: Shader = (_gx, _gy, sx, sy) => {
+    const h = hash2(sx >> 1, sy);
+    return h > 0.8 ? 0x8e8270 : h > 0.4 ? 0x74573a : 0x664b31;
+  };
+  return { ground, water, bank };
+}
+
 /** 바닥 픽셀마다 칠할 셰이더. 땅 칸, 물 칸(땅보다 WATER_DROP 낮음), 물 뒤로 드러나는 땅 옆면(둑) */
 export interface FloorShaders {
   ground: Shader;
@@ -822,11 +963,22 @@ class FloorPainter {
 /** 맵마다 만든 바닥 무늬 함수. 월드 칸 좌표만 보므로 보기 방향마다 같이 쓴다(만들기 20~130ms라 한 번만, 2026-12-06 작업장 Q/E). */
 const SHADERS = new Map<string, FloorShaders>();
 
-function workShaders(id: WorkId | 'farm', size: number): FloorShaders {
+/** 코드로 칠한 바닥이 있는 맵 */
+export type GroundId = WorkId | 'farm' | HillMapId;
+
+export function workShaders(id: GroundId, size: number): FloorShaders {
+  const steps = workShaderSteps(id, size);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
+}
+
+function* workShaderSteps(id: GroundId, size: number): Generator<void, FloorShaders, void> {
   const key = `${id}:${size}`;
   let shaders = SHADERS.get(key);
   if (!shaders) {
-    shaders = id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farm(size) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+    shaders = isHillMap(id) ? yield* hills(hillMap(id), size) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farm(size) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
     SHADERS.set(key, shaders);
   }
   return shaders;
@@ -840,14 +992,23 @@ const PAINT_STEP_MS = 2.5;
  * 작업장(과 농장) 바닥 한 장을 조금씩 굽는다(yield마다 몇 ms). paintGround와 같은 크기와 자리(왼쪽 위 = worldRect(size).left, 0)다.
  * r은 보기 회전이다(2026-12-06 작업장 Q/E: 돌린 보기 그림은 들어온 뒤 쉬는 프레임에 굽는다, interiorTurn.ts FloorBaker).
  */
-export function* paintWorkGroundSteps(map: GameMap, id: WorkId | 'farm', r = 0): Generator<void, HTMLCanvasElement, void> {
-  const canvas = paintGround(map, undefined, r);
+export function* paintWorkGroundSteps(map: GameMap, id: GroundId, r = 0): Generator<void, HTMLCanvasElement, void> {
+  // 언덕 맵은 절벽을 얹을 때 이 그림의 픽셀을 다시 읽으므로 CPU 쪽 캔버스로 만든다(GPU 캔버스를 읽어 오면 한 번 멈춤).
+  const canvas = paintGround(map, undefined, r, isHillMap(id));
   yield;
+  if (isHillMap(id)) {
+    // 밀린 칸 그리기를 여기서 끝내 둔다(나중에 읽을 때 한 프레임에 몰리지 않게).
+    canvas.getContext('2d')!.getImageData(0, 0, 1, 1);
+    yield;
+  }
   // 칠한 픽셀만 불투명한 덧그림을 따로 만들어 위에 얹는다(바닥 그림을 읽어 오는 getImageData는 느리다).
   const { size } = map;
-  const shaders = workShaders(id, size);
+  const shaders = yield* workShaderSteps(id, size);
   yield;
-  const painter = new FloorPainter(map, shaders, { left: worldRect(size).left, top: 0, scale: 1, width: canvas.width, height: canvas.height }, r);
+  // 다리·징검돌 칸은 걷는 땅이지만 바닥에는 물을 칠한다(그 위에 hillFloor.ts가 다리를 놓음).
+  const { hill } = map;
+  const terrain = hill ? map.terrain.map((t, i) => (hill.crossingAt(i % size, Math.floor(i / size)) ? Terrain.Water : t)) : map.terrain;
+  const painter = new FloorPainter(hill ? { ...map, terrain } : map, shaders, { left: worldRect(size).left, top: 0, scale: 1, width: canvas.width, height: canvas.height }, r);
   for (;;) {
     const t0 = performance.now();
     let done = painter.paint(PAINT_ROWS);
@@ -858,14 +1019,14 @@ export function* paintWorkGroundSteps(map: GameMap, id: WorkId | 'farm', r = 0):
   const overlay = document.createElement('canvas');
   overlay.width = canvas.width;
   overlay.height = canvas.height;
-  overlay.getContext('2d')!.putImageData(painter.image, 0, 0);
+  overlay.getContext('2d', isHillMap(id) ? { willReadFrequently: true } : undefined)!.putImageData(painter.image, 0, 0);
   yield;
   canvas.getContext('2d')!.drawImage(overlay, 0, 0);
   return canvas;
 }
 
 /** 작업장(과 농장) 바닥 한 장을 한 번에 굽는다(맵에 들어올 때). */
-export function paintWorkGround(map: GameMap, id: WorkId | 'farm', r = 0): HTMLCanvasElement {
+export function paintWorkGround(map: GameMap, id: GroundId, r = 0): HTMLCanvasElement {
   const steps = paintWorkGroundSteps(map, id, r);
   for (;;) {
     const next = steps.next();

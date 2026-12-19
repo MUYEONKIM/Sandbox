@@ -31,6 +31,8 @@ import { WORK_LAYOUTS } from './workLayouts';
 import { FARM_PROPS, farmFences, type FenceEdge } from './farmLayout';
 import { npcsOf } from './npcs';
 import { TOWN_FIXTURE_CELLS, TOWN_RESERVED } from './townPlan';
+import { exitCells, hillMap, isHillMap, type HillMapId } from './hillMaps';
+import { Hill } from './terrain';
 import { decorFreedCells, decorGoneAt, isDecorGone, offSeasonFreedCells, TOWN_DECOR } from './townDecor';
 
 /** Void는 아무것도 없는 칸이다. 건물 안처럼 맵의 일부만 쓸 때 나머지를 채운다. */
@@ -88,6 +90,10 @@ export interface GameMap extends Scenery {
   decoTiles: Map<number, number>;
   /** 모험 맵 새 서 있는 조각(지역 아틀라스 props). (x, y)가 맨 앞 칸이고 막는 칸은 이미 solid에 넣었다. */
   decoPieces: { id: string; x: number; y: number }[];
+  /** 땅 높낮이(2026-12-19 언덕, terrain.ts). 평평한 맵은 null이다. */
+  hill: Hill | null;
+  /** 블록 금지 칸(reserved) 가운데 바닥 타일은 깔 수 있는 칸(비탈·계단의 두 끝 칸). 높낮이가 있는 맵만 쓴다. */
+  tileOpen: ReadonlySet<number>;
 }
 
 /** 작업장 건물이 들어가는 자리. 도착하는 귀퉁이 근처다. */
@@ -269,6 +275,16 @@ export function generateMap(id: MapId): GameMap {
     scenery.trees.push(...dungeon.trees);
     battleWalls = dungeon.walls;
     for (const { x, y } of battleWalls) solid[x + y * size] = 1;
+  } else if (isHillMap(id)) {
+    const { trees, props = [], pieces: decor = [], rails = [] } = hillMap(id);
+    scenery.trees.push(...trees.map((t) => ({ ...t })));
+    buildings.push(...props.map((p) => ({ ...p })));
+    for (const { id: block, x, y } of decor) {
+      if (!BLOCKS[block].solid) continue;
+      const { x0, y0, a, b } = footprintOf(block, x, y);
+      for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
+    }
+    for (const [, cells] of rails) for (const [x, y] of cells) solid[x + y * size] = 1;
   } else if (id === 'fishing') {
     spots = digPond(terrain);
   } else if (MAPS[id].work) {
@@ -316,9 +332,43 @@ export function generateMap(id: MapId): GameMap {
   // (사용자 예전 땅 "금지하기", 필지 "무늬만", townPlan.ts). 같은 날 fix2로 빈터 여덟 곳도 꾸며 64×64 전부(사용자 "굳이 사용자가 꾸미기 위해서
   // 빈공간으로 놔둘 필요없다"). 이미 놓인 블록은 그대로 두고 지울 수 있다.
   // 2026-12-13: 플레이어가 지운 장식 칸 가운데 쓰임·가림이 아닌 칸은 블록을 놓을 수 있다(서버 plains_decor_freed, townDecor.ts).
-  const reserved: Tile[] = id === 'plains' ? plainsReserved() : [];
+  const hill = isHillMap(id) ? new Hill(size, hillMap(id).rows) : null;
+  if (hill) for (let i = 0; i < terrain.length; i++) if (hill.isWater(i % size, Math.floor(i / size))) terrain[i] = Terrain.Water;
+  const kept = hill ? hillReserved(id as HillMapId, hill) : null;
+  const reserved: Tile[] = id === 'plains' ? plainsReserved() : (kept?.cells ?? []);
+  const tileOpen: ReadonlySet<number> = kept?.tileOpen ?? new Set();
   const fences = id === 'farm' ? farmFences() : [];
-  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces };
+  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen };
+}
+
+/**
+ * 높낮이가 있는 맵의 블록 금지 칸(2026-12-19): 비탈·계단과 그 두 끝 칸(사용자 "그렇게 해"), 다리·징검돌과 그 두 끝 칸, 포탈·도착 칸과 그 둘레 2칸, 길 끝과 그 둘레 2칸,
+ * 지나갈 수 있는 꾸밈(꽃·풀·침낭 등)이 있는 칸(꾸밈은 지울 수 없어 블록과 겹쳐 보임). 나무·막는 꾸밈·물은 solid와 terrain이 막는다.
+ * 비탈·계단·다리의 두 끝 칸은 바닥 타일은 깔 수 있다(다른 까닭으로도 금지인 칸은 빼고). 서버 금지 표(map_closed_rows, 20261219000000_hill_reserved.sql)는
+ * 이 맵에서 World.canPlace가 답하는 값과 칸마다 같다. 맵 자료를 바꾸면 표도 다시 만든다.
+ */
+export function hillReserved(id: HillMapId, hill: Hill): { cells: Tile[]; tileOpen: Set<number> } {
+  const { size } = hill;
+  const closed = new Set<number>();
+  const ends = new Set<number>();
+  for (const { x, y, end } of hill.keepCells()) (end ? ends : closed).add(x + y * size);
+  const around = [
+    ...portalsOf(id).flatMap((p) => [{ x: p.x, y: p.y }, p.landing]),
+    ...hillMap(id).exits.flatMap((exit) => exitCells(exit, size).cells),
+  ];
+  for (const { x, y } of around) {
+    for (let j = Math.max(0, y - PORTAL_MARGIN); j <= Math.min(size - 1, y + PORTAL_MARGIN); j++) {
+      for (let i = Math.max(0, x - PORTAL_MARGIN); i <= Math.min(size - 1, x + PORTAL_MARGIN); i++) closed.add(i + j * size);
+    }
+  }
+  for (const { id: block, x, y } of hillMap(id).pieces ?? []) {
+    if (BLOCKS[block].solid) continue;
+    const { x0, y0, a, b } = footprintOf(block, x, y);
+    for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) closed.add(i + j * size);
+  }
+  const tileOpen = new Set([...ends].filter((key) => !closed.has(key)));
+  const cells = [...new Set([...closed, ...ends])].sort((a, b) => a - b).map((key) => ({ x: key % size, y: Math.floor(key / size) }));
+  return { cells, tileOpen };
 }
 
 /** 시작마을 블록 금지 칸에서 지운 장식이 풀어 준 칸을 뺀다 */

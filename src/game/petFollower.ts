@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { STEP_MS } from '../config';
-import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir, worldToGrid } from '../iso';
+import { depthOf, gridToWorld, keepDepth, viewDir, worldToGrid } from '../iso';
 import { sprite } from '../art/sprites';
 import { NO_BED, NO_LAP, PET_CELL, PET_FX, PET_KINDS, PET_MOODS, petFrameIndex, type PetFrame, type PetFx, type PetKind, type SentMood } from './pets';
 import type { Avatar } from './avatar';
@@ -307,9 +307,10 @@ export class PetFollower {
 
   /** 주인 뒤 칸(막혔으면 둘레에서 설 수 있는 칸, 없으면 주인 칸) */
   private behindOwner(): Tile {
-    const { tile, gridFacing, canStand } = this.owner;
+    const { tile, gridFacing } = this.owner;
+    const canStand = (x: number, y: number) => this.owner.petCanStand(x, y);
     const behind = { x: tile.x - gridFacing.dx, y: tile.y - gridFacing.dy };
-    if (!canStand || canStand(behind.x, behind.y)) return behind;
+    if (canStand(behind.x, behind.y)) return behind;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && canStand(tile.x + dx, tile.y + dy)) return { x: tile.x + dx, y: tile.y + dy };
     return { x: tile.x, y: tile.y };
   }
@@ -360,7 +361,8 @@ export class PetFollower {
       const fx = this.from.x + (this.tile.x - this.from.x) * k;
       const fy = this.from.y + (this.tile.y - this.from.y) * k;
       const p = gridToWorld(fx + 0.5, fy + 0.5);
-      const lift = this.owner.floorLift ? this.owner.floorLift(this.tile.x, this.tile.y) : 0;
+      // 언덕 맵은 밟는 자리의 땅 높이를 따라 오르내린다. 그 밖에는 예전처럼 도착 칸 높이다.
+      const lift = this.owner.petLift(this.from.x, this.from.y, this.tile.x, this.tile.y, k);
       const hop = this.arc ? this.arc * 4 * k * (1 - k) : Math.sin(Math.PI * k);
       this.x = p.x;
       this.y = p.y - lift - hop;
@@ -461,7 +463,7 @@ export class PetFollower {
     this.ms = Math.max(1, ms);
     this.arc = arc;
     this.stepFrame = 1 - this.stepFrame;
-    this.depth = stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y) + 0.95;
+    this.depth = this.owner.petDepth(this.from, this.tile) + 0.95;
     const walk = this.weak ? (this.stepFrame ? 'droopA' : 'droopB') : this.stepFrame ? 'walkA' : 'walkB';
     this.frame = (this.back ? `${walk}Back` : walk) as PetFrame;
   }

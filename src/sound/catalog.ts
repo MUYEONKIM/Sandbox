@@ -1,5 +1,6 @@
 import { isAdventure, MAPS, type MapId } from '../game/maps';
 import { isHomeId } from '../game/homes';
+import { isHillMap } from '../game/hillMaps';
 import { WEAPONS, type WeaponId } from '../items';
 import { isCurtain, isOff, type BlockId } from '../blocks';
 
@@ -223,7 +224,7 @@ export function bgmForMap(id: MapId, night: boolean): BgmKey | null {
   if (id === 'inferno') return 'adv_fire';
   if (id === 'adv_gate') return 'adv_gate';
   if (isAdventure(id)) return isBossYard(id) ? 'boss' : zoneBgm(id);
-  if (id === 'farm' || id === 'snow' || MAPS[id].work) return 'fields';
+  if (id === 'farm' || id === 'snow' || MAPS[id].work || isHillMap(id)) return 'fields';
   if (id === 'casino') return 'casino';
   if (id === 'forest') return 'battlefield';
   return null;

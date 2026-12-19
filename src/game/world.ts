@@ -78,6 +78,12 @@ export class World {
     for (const { x, y } of map.partitions) this.partitions.add(this.key(x, y));
     for (const { x, y } of map.reserved) this.reserved.add(this.key(x, y));
     for (const { x, y, side } of map.fences ?? []) this.fences.add(this.fenceKey(x, y, side === 'left'));
+    if (map.hill) this.floorOpen = (x, y) => map.tileOpen.has(this.key(x, y));
+  }
+
+  /** 칸 (x, y) 가운데의 땅 높이(아트 px, 2026-12-19 언덕 terrain.ts). 평평한 맵은 늘 0이다. */
+  groundLift(x: number, y: number) {
+    return this.map.hill ? this.map.hill.lift(x, y) : 0;
   }
 
   private key(x: number, y: number) {
@@ -115,10 +121,11 @@ export class World {
    * 칸 (x, y)의 높이 z에 놓인(놓일) 것이 서는 높이(아트 px)와 받치는 것.
    * 높이는 아래 것들의 윗면 높이 합이다(상자 18, 탁자 18, 의자 11, 방석 5, 바닥 타일 0 등). 윗면을 모르는 옛 블록은 상자 높이로 센다.
    * 큰 가구가 덮은 칸에서는 납작한 것(바닥 타일·깔개)이 아닌 것이 그 가구 윗면에 선다. flat은 놓이는 것이 납작한지다.
+   * 언덕 맵은 칸의 땅 높이(groundLift)부터 센다. 서버 z는 땅 높이와 상관없이 칸 바닥에서 센 차례다.
    */
   supportOf(x: number, y: number, z: number, flat = false): { lift: number; on: Level | null } {
     const stack = this.blocks.get(this.key(x, y));
-    let lift = 0;
+    let lift = this.groundLift(x, y);
     let on: Level | null = null;
     for (let i = 0; i < z; i++) {
       const id = stack?.[i];
@@ -176,13 +183,24 @@ export class World {
     });
   }
 
-  /** 칸 (x, y)에 선 캐릭터를 올려 그리는 높이(아트 px): 그 칸에 놓인 단의 윗면, 계단은 그 반(room-rules.md 5절, 보이기만 높음) */
+  /** 칸 (x, y)에 선 캐릭터를 올려 그리는 높이(아트 px): 땅 높이와 그 칸에 놓인 단의 윗면, 계단은 그 반(room-rules.md 5절, 보이기만 높음) */
   floorLift(x: number, y: number) {
+    return this.groundLift(x, y) + this.standLiftAt(x, y);
+  }
+
+  private standLiftAt(x: number, y: number) {
     const stack = this.inBounds(x, y) ? this.blocks.get(this.key(x, y)) : undefined;
     if (!stack) return 0;
     let lift = 0;
     for (const id of stack) if (id !== undefined) lift += standLift(id);
     return lift;
+  }
+
+  /** 자리 a(걷다 튼 때는 소수)에서 칸 b로 걷는 동안(t 0~1) 캐릭터를 올려 그리는 높이: 놓인 단은 두 칸 사이를 잇고, 언덕은 지금 밟은 자리의 땅 높이를 그대로 쓴다. */
+  walkLift(ax: number, ay: number, bx: number, by: number, t: number) {
+    const to = this.standLiftAt(bx, by);
+    const stand = t < 1 ? to + (this.standLiftAt(Math.round(ax), Math.round(ay)) - to) * (1 - t) : to;
+    return this.map.hill ? stand + this.map.hill.groundAt(ax + (bx - ax) * t + 0.5, ay + (by - ay) * t + 0.5) : stand;
   }
 
   /** 칸에 놓인 문과 그 높이. 없으면 null */
@@ -294,24 +312,41 @@ export class World {
     return raised >= 2;
   }
 
-  /** 총알과 칼을 막는 칸: 건물이나 자원 같은 고정 장애물과 지나갈 수 없는 블록이다(쌓인 것 중 하나라도). 물과 꽃은 넘어간다. */
-  blocksShots(x: number, y: number) {
+  /**
+   * 총알과 칼을 막는 칸: 건물이나 자원 같은 고정 장애물과 지나갈 수 없는 블록이다(쌓인 것 중 하나라도). 물과 꽃은 넘어간다.
+   * 언덕 맵은 쏜 사람의 단(level, shotLevelAt)보다 높은 칸도 막는다. 낮은 쪽으로는 지나간다.
+   */
+  blocksShots(x: number, y: number, level = Infinity) {
     const key = this.key(x, y);
+    if (this.map.hill && this.map.hill.levelAt(x, y) > level) return true;
     if (this.map.solid[key] === 1 || this.covered.has(key) || this.solidStack(x, y)) return true;
     // 닫혀 보이는 문은 막는다(사람은 늘 지나간다).
     return !this.openDoors.has(key) && this.doorAt(x, y) !== null;
+  }
+
+  /** 이 칸에 선 사람이 쏘거나 휘두르는 단(평평한 맵은 늘 0) */
+  shotLevelAt(x: number, y: number) {
+    return this.map.hill ? this.map.hill.shotLevel(x, y) : 0;
+  }
+
+  /** 점프로 두 칸을 오갈 수 있는 땅인지: 언덕 맵은 같은 단의 평평한 칸끼리만(비탈·계단과 다른 단으로는 뛰지 못함, 사용자 결정). 개울도 뛰어넘지 못한다(다리·징검돌로만 건넘). */
+  sameGround(a: Tile, b: Tile) {
+    const { hill } = this.map;
+    return !hill || (hill.sameFlat(a.x, a.y, b.x, b.y) && !hill.isWater(a.x, a.y) && !hill.isWater(b.x, b.y));
   }
 
   /**
    * from에서 (dx, dy)로 한 칸 갈 수 있는지 본다. 양옆이 모두 막힌 틈은 지나갈 수 없다.
    * 울타리(농장)는 칸 사이 변을 막는다: 가로·세로는 그 변에 울타리가 없어야 가고, 대각선은 꺾는 칸이 걸을 수 있고
    * 두 변 모두 울타리가 없는 꺾인 길이 하나라도 있어야 간다(farm-decor.md 2-3). 울타리 없는 맵은 예전 규칙과 같다.
+   * 언덕 맵은 단이 같아야 가고, 비탈·계단은 오르는 방향으로만 들고 난다(terrain.ts canStep).
    * 내 걸음과 길찾기(path.ts)가 모두 여기를 거친다.
    */
   canStep(from: Tile, dx: number, dy: number) {
     const tx = from.x + dx;
     const ty = from.y + dy;
     if (!this.isWalkable(tx, ty)) return false;
+    if (this.map.hill && !this.map.hill.canStep(from.x, from.y, dx, dy)) return false;
     if (!this.fences.size) {
       if (dx === 0 || dy === 0) return true;
       return this.isWalkable(tx, from.y) || this.isWalkable(from.x, ty);
@@ -363,6 +398,11 @@ export class World {
     if (tiles.length > 1) {
       const lift = this.supportOf(target.x, target.y, this.heightAt(target.x, target.y), true).lift;
       if (tiles.some((t) => this.supportOf(t.x, t.y, this.heightAt(t.x, t.y), true).lift !== lift)) return false;
+    }
+    // 언덕 맵: 여러 칸 깔개도 덮는 칸이 모두 같은 단의 평평한 칸일 때만 깐다(절벽 밖으로 걸치지 않게).
+    if (this.map.hill && !BLOCKS[id].solid) {
+      const { x0, y0, a, b } = footprintOf(id, target.x, target.y);
+      for (let y = y0; y < y0 + b; y++) for (let x = x0; x < x0 + a; x++) if (!this.map.hill.sameFlat(target.x, target.y, x, y)) return false;
     }
     return tiles.every((tile) => this.isFreeForBlock(tile, player, isFloorTile(id)));
   }

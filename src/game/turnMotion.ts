@@ -34,11 +34,25 @@ export interface Piece {
   rig: 'flat' | readonly [Point, Point];
 }
 
+/** 높은 땅의 한 면(hillTurn.ts): 꼭짓점 넷(TL, BL, TR, BR)의 땅 점(월드 px)과 그 위 높이(px), 텍스처 좌표 여덟 */
+export interface ReliefQuad {
+  at: readonly Point[];
+  lift: readonly number[];
+  uv: readonly number[];
+}
+
 export type Mover =
   /** 서 있는 것: 땅 점 at(월드 px, 이번 배치)을 따라 옮긴다. 그림은 비틀지 않는다. */
   | { kind: 'stand'; obj: TurnThing; at: Point | (() => Point) }
   /** 바닥에 깐 것: 그림 전체를 바닥과 같이 비튼다. layer가 있으면 그 층의 그림들을 그림 묶음마다 한 메시로 그리고 층을 숨긴다. */
-  | { kind: 'flat'; obj: Image; layer?: Phaser.GameObjects.Layer }
+  | {
+      kind: 'flat';
+      obj: Image;
+      layer?: Phaser.GameObjects.Layer;
+      /** 언덕 위에 깔린 것: 땅 높이(px)와, 절벽 그림과 앞뒤를 맞출 땅 점 */
+      lift?: number;
+      at?: Point;
+    }
   /**
    * 벽에 붙은 것, 한 줄로 선 얇은 벽: 벽 밑선 line(월드 px 두 점)을 기준으로 비튼다.
    * at이 있으면(깊이 100 이상인 선 것) 그 땅 점이 옮겨진 만큼 깊이도 앞뒤로 맞춘다.
@@ -46,6 +60,8 @@ export type Mover =
   | { kind: 'wall'; obj: Image; line: readonly [Point, Point]; at?: Point }
   /** 바닥·벽을 한 장에 구운 그림(원점 0,0): 조각마다 따로 비튼다. */
   | { kind: 'pieces'; obj: Image; pieces: readonly Piece[] }
+  /** 언덕의 윗면·비탈·절벽(hillTurn.ts): 사각형마다 땅 점을 옮기고 높이는 그대로 둔다. at이 있으면 깊이도 그 땅 점을 따라 맞춘다. keep이면 obj를 숨기지 않는다. */
+  | { kind: 'relief'; obj: Image; quads: readonly ReliefQuad[]; at?: Point; keep?: true }
   /** 도는 동안 숨긴다(범위·길 표시처럼 금방 다시 그리는 것). */
   | { kind: 'hide'; obj: TurnThing };
 
@@ -136,7 +152,7 @@ class QuadMesh {
 }
 
 /** 그림 한 장의 텍스처 좌표(그림 px → u, v) */
-function uvOf(frame: Phaser.Textures.Frame, px: number, py: number, flipX = false, w = frame.width) {
+export function uvOf(frame: Phaser.Textures.Frame, px: number, py: number, flipX = false, w = frame.width) {
   const x = flipX ? w - px : px;
   return [frame.u0 + ((frame.u1 - frame.u0) * x) / frame.width, frame.v0 + ((frame.v1 - frame.v0) * py) / frame.height];
 }
@@ -174,8 +190,10 @@ interface Proxy {
   /** 이 메시가 대신 그리는 그림들(층이면 층의 그림들) */
   mover: Exclude<Mover, { kind: 'stand' } | { kind: 'hide' }>;
   images: Image[];
-  /** 숨길 것(그림 또는 층) */
-  hide: TurnThing;
+  /** 층의 그림마다 땅 높이(언덕 위 바닥 타일). 없으면 0 */
+  lifts?: number[];
+  /** 숨길 것(그림 또는 층). null이면 숨기지 않는다. */
+  hide: TurnThing | null;
 }
 
 export class TurnMotion {
@@ -374,9 +392,20 @@ export class TurnMotion {
       const { mesh, mover } = proxy;
       mesh.begin();
       let shown = false;
-      for (const image of proxy.images) {
-        if (!image.scene || !image.visible) continue;
+      for (let k = 0; k < proxy.images.length; k++) {
+        const image = proxy.images[k];
+        if (!image.scene || (!image.visible && mover.kind !== 'relief')) continue;
         shown = true;
+        if (mover.kind === 'relief') {
+          for (const { at, lift, uv } of mover.quads) {
+            mesh.quad(at.map((c, i) => {
+              const to = flat(c);
+              return { x: to.x, y: to.y - lift[i] };
+            }), uv);
+          }
+          if (mover.at) mesh.mesh.setDepth(image.depth + (flat(mover.at).y - mover.at.y) * 1.25);
+          continue;
+        }
         if (mover.kind === 'pieces') {
           const frame = image.frame;
           for (const piece of mover.pieces) {
@@ -389,9 +418,14 @@ export class TurnMotion {
           }
         } else {
           const corners = cornersOf(image);
-          const moved = mover.kind === 'wall' ? corners.map((c) => wall(c, mover.line)) : corners.map(flat);
+          const lift = proxy.lifts?.[k] ?? (mover.kind === 'flat' ? (mover.lift ?? 0) : 0);
+          const raised = (c: Point) => {
+            const to = flat({ x: c.x, y: c.y + lift });
+            return { x: to.x, y: to.y - lift };
+          };
+          const moved = mover.kind === 'wall' ? corners.map((c) => wall(c, mover.line)) : corners.map(lift ? raised : flat);
           mesh.quad(moved, imageUVs(image));
-          if (mover.kind === 'wall' && mover.at) mesh.mesh.setDepth(image.depth + (flat(mover.at).y - mover.at.y) * 1.25);
+          if (mover.at) mesh.mesh.setDepth(image.depth + (flat(mover.at).y - mover.at.y) * 1.25);
         }
       }
       mesh.end();
@@ -407,7 +441,7 @@ export class TurnMotion {
         if (typeof look.tintMode === 'number') tinted.setTintMode(look.tintMode);
         m2.setBlendMode(head.blendMode);
       }
-      this.hide(proxy.hide);
+      if (proxy.hide) this.hide(proxy.hide);
     }
   }
 
@@ -431,10 +465,12 @@ export class TurnMotion {
           this.proxies.push(proxy);
         }
         proxy.images.push(image);
+        if (mover.lift) (proxy.lifts ??= [])[proxy.images.length - 1] = mover.lift;
         continue;
       }
-      const proxy: Proxy = { mesh: this.takeMesh(image.texture), mover, images: [image], hide: image as unknown as TurnThing };
-      proxy.mesh.mesh.setDepth(image.depth);
+      const keep = mover.kind === 'relief' && mover.keep;
+      const proxy: Proxy = { mesh: this.takeMesh(image.texture), mover, images: [image], hide: keep ? null : (image as unknown as TurnThing) };
+      proxy.mesh.mesh.setDepth(image.depth + (keep ? 0.01 : 0));
       this.proxies.push(proxy);
     }
   }

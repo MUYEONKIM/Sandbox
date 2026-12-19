@@ -26,8 +26,13 @@ export interface BulletLook {
 export interface BulletWorld {
   /** 맵 안의 칸인지. 맵 밖으로 나간 총알은 사라진다. */
   inBounds(x: number, y: number): boolean;
-  isSolid(x: number, y: number): boolean;
+  /** level: 쏜 사람의 단(언덕 맵에서 그보다 높은 칸도 막음) */
+  isSolid(x: number, y: number, level: number): boolean;
   targets(): BulletTarget[];
+  /** 이 자리에서 쏜 총알이 나는 단과 땅 높이(px). 평평한 맵은 둘 다 0이다(언덕, terrain.ts). */
+  shotFrom(x: number, y: number): { level: number; lift: number };
+  /** 이 자리(칸 좌표, 소수)의 땅 높이(px). 평평한 맵은 0이다. */
+  groundAt(gx: number, gy: number): number;
   /** 총알이 사람에게 닿았을 때 불린다. (dx, dy)는 총알이 날아온 방향이다. */
   onImpact(targetId: string, dx: number, dy: number): void;
 }
@@ -43,6 +48,13 @@ interface Bullet {
   /** 맞았든 아니든 총알이 사라질 때 불린다(산탄 알 수를 모아 보낼 때). */
   onDone?: () => void;
   image: Phaser.GameObjects.Image;
+  /** 쏜 사람의 단: 무엇에 막히는지는 끝까지 이 단으로 본다. */
+  level: number;
+  /** 쏜 사람의 땅 높이(px). 조준한 곳이 더 낮으면 그림만 reach칸 가는 동안 fall만큼 내려간다. */
+  lift: number;
+  fall: number;
+  reach: number;
+  flown: number;
   /** 늘 이 깊이에 그린다(밤 덮개 위의 금빛 총알). null이면 칸 깊이 */
   depth: number | null;
 }
@@ -79,17 +91,23 @@ export class Bullets {
     const start = gridToWorld(fromX, fromY);
     const ahead = gridToWorld(fromX + dx, fromY + dy);
     const image = this.scene.add.image(0, 0, look?.texture ?? 'bullet');
-    image.setRotation(Math.atan2(ahead.y - start.y, ahead.x - start.x));
+    const { level, lift } = this.world.shotFrom(Math.floor(fromX), Math.floor(fromY));
+    const fall = Math.max(0, lift - this.world.groundAt(toX, toY));
+    image.setRotation(Math.atan2(ahead.y - start.y + fall / length, ahead.x - start.x));
 
-    const bullet = { x: fromX, y: fromY, dx, dy, left: range, ownerId, onHit, onDone, image, depth: look?.depth ?? null };
+    const bullet = { x: fromX, y: fromY, dx, dy, left: range, ownerId, onHit, onDone, image, level, lift, fall, reach: length, flown: 0, depth: look?.depth ?? null };
     this.bullets.push(bullet);
     this.place(bullet);
   }
 
   private place(bullet: Bullet) {
     const pos = gridToWorld(bullet.x, bullet.y);
+    // 내려가다 아직 높은 땅 위면 그 땅보다 아래로는 그리지 않는다.
+    const lift = bullet.fall
+      ? Math.max(bullet.lift - bullet.fall * Math.min(1, bullet.flown / bullet.reach), Math.min(bullet.lift, this.world.groundAt(bullet.x, bullet.y)))
+      : bullet.lift;
     bullet.image
-      .setPosition(pos.x, pos.y - BULLET_HEIGHT)
+      .setPosition(pos.x, pos.y - BULLET_HEIGHT - lift)
       .setDepth(bullet.depth ?? depthOf(bullet.x - 0.5, bullet.y - 0.5) + 2);
   }
 
@@ -112,10 +130,11 @@ export class Bullets {
       bullet.x += bullet.dx * CHECK_STEP;
       bullet.y += bullet.dy * CHECK_STEP;
       bullet.left -= CHECK_STEP;
+      bullet.flown += CHECK_STEP;
 
       const inside = this.world.inBounds(Math.floor(bullet.x), Math.floor(bullet.y));
       if (!inside || bullet.left <= 0) return false;
-      if (this.world.isSolid(Math.floor(bullet.x), Math.floor(bullet.y))) {
+      if (this.world.isSolid(Math.floor(bullet.x), Math.floor(bullet.y), bullet.level)) {
         sound.play('bullet_wall', { at: { x: bullet.x, y: bullet.y } });
         return false;
       }

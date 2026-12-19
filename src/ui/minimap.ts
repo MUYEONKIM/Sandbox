@@ -1,5 +1,6 @@
 import { MAP_SIZE } from '../config';
-import { toView } from '../iso';
+import { toView, viewTurn } from '../iso';
+import type { Hill } from '../game/terrain';
 import type { Area } from '../game/maps';
 import type { Tile } from '../game/world';
 import { element } from './dom';
@@ -22,6 +23,11 @@ const COLOR_BLOCK = '#d7d9dd';
 const COLOR_BOSS = '#ff3b30';
 const COLOR_MINI = '#ffa53a';
 const COLOR_EDGE = '#1f1510';
+/** 언덕 맵의 비탈·계단 칸, 개울, 다리 칸, 단이 하나 오를 때마다 바닥색을 밝히는 배수 */
+const COLOR_SLOPE = '#c79c66';
+const COLOR_WATER = '#4b8fb8';
+const COLOR_BRIDGE = '#a9764a';
+const RELIEF_LIGHT = 1.13;
 
 /** 미니맵 보스 점: 보스는 큰 빨강 마름모, 중간 보스·수문장은 작은 주황 마름모(네모인 나·유저·포탈과 모양으로 갈림) */
 export interface BossDot extends Tile {
@@ -63,6 +69,8 @@ export class Minimap {
   /** 맵 이름 옆 콘텐츠 설명 ?(2026-12-05): 지금 맵의 글. 글이 없는 맵(숨은 방 등)에서는 숨긴다. */
   private readonly helpBtn: HTMLButtonElement;
   private help: HelpId | null = null;
+  private hill: Hill | null = null;
+  private relief: { turn: number; canvas: HTMLCanvasElement } | null = null;
 
   constructor(parent: HTMLElement) {
     const box = element('minimap', parent);
@@ -124,6 +132,48 @@ export class Minimap {
     this.bossKey.hidden = !adventure;
     this.mapButton.hidden = !chapter;
     this.outline = terrain ? this.bakeOutline(terrain) : null;
+  }
+
+  /** 땅 높낮이가 있는 맵이면 단마다 밝기를 달리해 보인다(2026-12-19 언덕). 평평한 맵은 null */
+  setRelief(hill: Hill | null) {
+    this.hill = hill;
+    this.relief = null;
+  }
+
+  private lighter(by: number) {
+    const c = Number.parseInt(this.ground.slice(1), 16);
+    const ch = (shift: number) => Math.min(255, Math.round(((c >> shift) & 255) * by));
+    return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+  }
+
+  /** 높은 칸을 단마다 밝게, 비탈·계단은 흙빛, 개울은 파랗게 칠한 그림. 보기 방향마다 한 번 굽는다. */
+  private reliefArt(hill: Hill) {
+    const turn = viewTurn();
+    if (this.relief?.turn === turn) return this.relief.canvas;
+    const canvas = document.createElement('canvas');
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const ctx = canvas.getContext('2d')!;
+    for (let y = 0; y < hill.size; y++) {
+      for (let x = 0; x < hill.size; x++) {
+        const cross = hill.crossingAt(x, y);
+        const water = hill.isWater(x, y);
+        if (!cross && !water && !hill.isRaised(x, y)) continue;
+        ctx.fillStyle = cross ? COLOR_BRIDGE : water ? COLOR_WATER : hill.slopeAt(x, y) ? COLOR_SLOPE : this.lighter(RELIEF_LIGHT ** hill.levelAt(x, y));
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+          const p = this.project(x + u, y + v);
+          ctx.lineTo(p.x, p.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    this.relief = { turn, canvas };
+    return canvas;
   }
 
   /** 지역 전체지도가 열려 있으면 지도 버튼을 눌린 모양으로 */
@@ -248,6 +298,7 @@ export class Minimap {
     ctx.closePath();
     ctx.fillStyle = this.ground;
     ctx.fill();
+    if (this.hill) ctx.drawImage(this.reliefArt(this.hill), 0, 0);
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#1f1510';
     ctx.stroke();

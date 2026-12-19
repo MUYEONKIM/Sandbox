@@ -94,11 +94,11 @@ interface PlayerLight {
  * 맵 소품 그림을 블록으로 놓은 것(가로등)은 블록이 그림 발끝을 칸 가운데에 두고(GameScene.dressBlock) 소품은 그림 아래를 칸 앞
  * 꼭짓점에 두어(showBuilding) 자리가 다르므로, 소품으로 놓을 때의 빛 자리와 그림 발끝의 차이를 그대로 써서 등 머리에 맞춘다.
  */
-function lightSpot(id: string, look: GlowLook, x: number, y: number, lift: number) {
+function lightSpot(id: string, look: GlowLook, x: number, y: number, lift: number, land: number) {
   const c = tileCenter(x, y);
   const art = (BLOCKS as Record<string, { art: { kind: string; sprite?: string } }>)[id]?.art;
   const fixed = art?.kind === 'sprite' && art.sprite ? FIXED_LIGHTS[art.sprite]?.[0] : undefined;
-  if (!fixed || !art?.sprite) return { px: c.x, py: c.y, hx: c.x, hy: c.y - lift - look.head };
+  if (!fixed || !art?.sprite) return { px: c.x, py: c.y - land, hx: c.x, hy: c.y - lift - look.head };
   const name = art.sprite as Parameters<typeof sprite>[0];
   const image = sprite(name);
   const foot = groundPoint(name);
@@ -108,7 +108,7 @@ function lightSpot(id: string, look: GlowLook, x: number, y: number, lift: numbe
   const ground = projectView(fixed.gx, fixed.gy);
   const dx = ground.x - footX;
   const dy = ground.y - footY;
-  return { px: c.x + dx, py: c.y + dy, hx: c.x + dx, hy: c.y - lift + dy - look.head };
+  return { px: c.x + dx, py: c.y + dy - land, hx: c.x + dx, hy: c.y - lift + dy - look.head };
 }
 
 interface Slot extends Lit {
@@ -116,10 +116,12 @@ interface Slot extends Lit {
   poolOn: boolean;
 }
 
-/** 고정 등 빛의 땅 점: 소품 칸 사각형(x, y, w, d)의 보기 사각형 왼쪽 위에서 그림 안 빛 자리만큼. 회전 0이면 gridToWorld(x + gx, y + gy)다. */
-function fixedGround(x: number, y: number, w: number, d: number, spot: FixedLight) {
+/** 고정 등 빛의 땅 점: 소품 칸 사각형(x, y, w, d)의 보기 사각형 왼쪽 위에서 그림 안 빛 자리만큼. 회전 0이면 gridToWorld(x + gx, y + gy)다. lift는 그 칸의 땅 높이(언덕 맵) */
+function fixedGround(x: number, y: number, w: number, d: number, spot: FixedLight, lift = 0) {
   const v = viewRect(x, y, w, d);
-  return projectView(v.x0 + spot.gx, v.y0 + spot.gy);
+  const p = projectView(v.x0 + spot.gx, v.y0 + spot.gy);
+  p.y -= lift;
+  return p;
 }
 
 const phaseOf = (x: number, y: number, z: number) => ((x * 73 + y * 151 + z * 37) % 100) / 100;
@@ -135,7 +137,7 @@ export class Lights {
   private fade: Phaser.Tweens.Tween | null = null;
   private readonly fixed: Lit[] = [];
   /** 고정 등마다 놓인 소품 칸 사각형과 그림 안 빛 자리(화면을 돌리면 다시 셈) */
-  private readonly fixedAt: { x: number; y: number; w: number; d: number; spot: FixedLight }[] = [];
+  private readonly fixedAt: { x: number; y: number; w: number; d: number; spot: FixedLight; lift: number }[] = [];
   /** 지난번에 고른 플레이어 조명(구멍을 다시 만들 때) */
   private chosen: readonly PlayerLight[] = [];
   /**
@@ -175,22 +177,22 @@ export class Lights {
    * 맵에 들어올 때. enabled가 아니면(전쟁터, 분위기 맵) 아무것도 놓지 않는다. props는 그 맵의 건물·소품 목록이다.
    * indoor면 건물 안이다: 플레이어가 놓은 등만 늘 같은 진하기(INDOOR_STRENGTH)로 켠다.
    */
-  enter(enabled: boolean, props: readonly { sprite: string; x: number; y: number; w?: number; d?: number }[], indoor = false) {
+  enter(enabled: boolean, props: readonly { sprite: string; x: number; y: number; w?: number; d?: number; lift?: number }[], indoor = false) {
     this.clear();
     this.enabled = enabled;
     this.indoor = indoor;
     if (!enabled) return;
-    for (const { sprite, x, y, w = 1, d = 1 } of props) {
+    for (const { sprite, x, y, w = 1, d = 1, lift = 0 } of props) {
       const spots = FIXED_LIGHTS[sprite];
       if (!spots) continue;
       ensureGlowTexture(this.scene);
       spots.forEach((spot, i) => {
         const look = GLOW_LOOKS[spot.look];
-        const ground = fixedGround(x, y, w, d, spot);
+        const ground = fixedGround(x, y, w, d, spot, lift);
         const pool = this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL);
         const halo = this.image(`halo:${spot.look}`, ground.x, ground.y - look.head, this.haloDepth);
         this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: 1, level: -1 });
-        this.fixedAt.push({ x, y, w, d, spot });
+        this.fixedAt.push({ x, y, w, d, spot, lift });
         this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
       });
     }
@@ -253,9 +255,9 @@ export class Lights {
   relayout() {
     if (!this.fixedAt.length) return;
     this.fixedHoles.length = 0;
-    this.fixedAt.forEach(({ x, y, w, d, spot }, i) => {
+    this.fixedAt.forEach(({ x, y, w, d, spot, lift }, i) => {
       const lit = this.fixed[i];
-      const ground = fixedGround(x, y, w, d, spot);
+      const ground = fixedGround(x, y, w, d, spot, lift);
       lit.pool?.setPosition(ground.x, ground.y);
       lit.halo.setPosition(ground.x, ground.y - lit.look.head);
       this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
@@ -280,8 +282,8 @@ export class Lights {
     }
     if (!removed) return;
     this.fixedHoles.length = 0;
-    this.fixedAt.forEach(({ x: fx, y: fy, w, d, spot }) => {
-      const ground = fixedGround(fx, fy, w, d, spot);
+    this.fixedAt.forEach(({ x: fx, y: fy, w, d, spot, lift }) => {
+      const ground = fixedGround(fx, fy, w, d, spot, lift);
       this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(GLOW_LOOKS[spot.look]) });
     });
     this.setHoles(this.chosen);
@@ -386,8 +388,9 @@ export class Lights {
   /**
    * 빛 블록이 놓였다. 빛 블록이 아니면 아무것도 하지 않는다. depth는 그 블록 그림의 깊이, lift는 그 블록이 선 높이(아트 px,
    * 아래 것들의 윗면 합, 2026-11-24 장식품 위 장식품)다. 방 꾸미기 조명은 그림마다 빛무리 높이가 따로 있다(ROOM_LIGHTS).
+   * ground는 그 칸의 땅 높이(언덕 맵)로, 바닥 웅덩이가 그 위에 놓인다. lift에는 이미 들어 있다.
    */
-  addBlock(id: string, x: number, y: number, z: number, depth: number, lift = z * BLOCK_HEIGHT) {
+  addBlock(id: string, x: number, y: number, z: number, depth: number, lift = z * BLOCK_HEIGHT, ground = 0) {
     const use = USE_LIGHTS[id] ?? MORE_LIGHTS[id];
     const room = ROOM_LIGHTS[id] ?? use;
     const look = (room?.look as GlowLookId | undefined) ?? LIGHT_BLOCKS[id];
@@ -395,7 +398,7 @@ export class Lights {
     const key = `${x},${y},${z}`;
     const shape = room ? { ...GLOW_LOOKS[look], head: room.head } : GLOW_LOOKS[look];
     const tone = use && use.tone !== 'warm' ? (LIGHT_TONES[use.tone] ?? MORE_TONES[use.tone] ?? null) : null;
-    this.blocks.set(key, { key, look, x, y, z, depth, tint: tone, ...lightSpot(id, shape, x, y, lift) });
+    this.blocks.set(key, { key, look, x, y, z, depth, tint: tone, ...lightSpot(id, shape, x, y, lift, ground) });
     this.queueChoose();
   }
 
