@@ -697,6 +697,8 @@ function skipped(name: string) {
   const capViews = CAP_VIEWS.get(name);
   if (capViews) return !XMAS || !(capViews.has(0) || capViews.has(savedVillageTurn()));
   if (name.startsWith('xmas/')) return !XMAS;
+  // 단풍 숲은 크리스마스에도 평소 가로수 그림으로 단풍나무를 만든다(mapleLeaf.ts).
+  if (name === 'town/street-tree') return false;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
   const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);

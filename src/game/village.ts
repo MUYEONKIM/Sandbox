@@ -1,4 +1,5 @@
 import { hash2, Rng } from '../art/pixels';
+import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import type { Building } from './map';
@@ -63,6 +64,8 @@ export interface TileProp extends Tile {
 
 export interface Tree extends Tile {
   sprite: SpriteName;
+  /** 잎을 가을 빛깔로 바꾼 사본으로 세운다(art/mapleLeaf.ts) */
+  leaf?: Leaf;
 }
 
 export interface Scenery {

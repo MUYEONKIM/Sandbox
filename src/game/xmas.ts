@@ -3,7 +3,7 @@ import { sprite, type SpriteName } from '../art/sprites';
 import { projectView, turnPoint } from '../iso';
 import { TILE_H, TILE_W } from '../config';
 import type { Building } from './map';
-import { HILL_MAP_IDS } from './hillMaps';
+import { HILL_MAP_IDS, hillMap } from './hillMaps';
 import type { DayPhase } from './daylight';
 import { XMAS_ORNAMENT_ART, XMAS_ORNAMENT_LIGHT } from './xmasArt';
 
@@ -57,15 +57,18 @@ export { XMAS_SNOWY } from './xmasArt';
 /** 밤 빛 진하기(디자인: 아침 0, 노을 0.55, 저녁 1, 새벽 0.65) */
 export const XMAS_GLOW_ALPHA: Record<DayPhase, number> = { morning: 0, sunset: 0.55, evening: 1, dawn: 0.65 };
 
+/** 눈이 쌓이는 언덕 맵(hillMaps.ts snowless를 적은 맵은 뺌) */
+const SNOWY_HILLS = HILL_MAP_IDS.filter((id) => !hillMap(id).snowless);
+
 /**
  * 그림 위쪽에 눈을 얹는 맵: 시작마을과 작업장 넷, 높낮이가 있는 맵(hillMaps.ts). 내리는 눈은 2026-12-06부터 모험 맵과 건물 안(maps.ts INDOOR)을 뺀 모든 바깥 맵이다(GameScene.syncSnow).
  */
-export const SNOW_MAPS = new Set<string>(['plains', 'quarry', 'logging', 'gathering', 'fishing', ...HILL_MAP_IDS]);
+export const SNOW_MAPS = new Set<string>(['plains', 'quarry', 'logging', 'gathering', 'fishing', ...SNOWY_HILLS]);
 /**
  * 바닥 눈 얼룩·서리를 칠하는 맵. 시작마을은 눈 덮인 들판 바닥 그림(campfire.ts VILLAGE_FIELD -snow 판)에 서리·눈 더미가 이미 있어 빼고,
  * 낚시터는 겨울 배경에서 바닥을 굽으므로 뺀다.
  */
-export const SNOW_GROUND_MAPS = new Set<string>(['quarry', 'logging', 'gathering', ...HILL_MAP_IDS]);
+export const SNOW_GROUND_MAPS = new Set<string>(['quarry', 'logging', 'gathering', ...SNOWY_HILLS]);
 
 // ───────── 트리 장식(이미 있는 꾸미기 장식 72종을 줄인 그림, 7판) ─────────
 

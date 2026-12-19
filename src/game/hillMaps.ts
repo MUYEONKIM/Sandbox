@@ -1,9 +1,11 @@
+import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
 import { MAP_SIZE } from '../config';
 import type { MapInfo } from './maps';
 import { BACKHILL } from './hills/backhill';
 import { LAKESIDE } from './hills/lakeside';
+import { MAPLEWOOD } from './hills/maplewood';
 
 /**
  * 높낮이가 있는 바깥 맵 목록(2026-12-19 언덕 1단계, 사용자 "언덕 뒷산맵은 해당 맵을 통해서 다른맵들도 많이 생성해 오픈월드의 느낌으로 진행할것이다").
@@ -33,8 +35,8 @@ export interface HillMap {
   paths: readonly (readonly (readonly [number, number])[])[];
   pathHalf: number;
   exits: readonly HillExit[];
-  /** 한 칸을 막고 서는 나무·덤불·바위 */
-  trees: readonly { sprite: SpriteName; x: number; y: number }[];
+  /** 한 칸을 막고 서는 나무·덤불·바위. leaf를 적으면 잎을 가을 빛깔로 물들인다(art/mapleLeaf.ts). */
+  trees: readonly { sprite: SpriteName; x: number; y: number; leaf?: Leaf }[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음). (x, y)는 차지하는 칸의 위쪽 귀퉁이, 모든 칸이 같은 단이어야 한다. */
   props?: readonly { sprite: SpriteName; x: number; y: number; w: number; d: number }[];
   /** 블록 그림으로 세우는 꾸밈(놓은 블록이 아니라 맵에 붙은 것). 막는 블록이면 칸도 막는다. */
@@ -45,11 +47,14 @@ export interface HillMap {
   tiles?: readonly (readonly [id: BlockId, areas: readonly (readonly [number, number, number, number])[]])[];
   /** 바닥 재질 얼룩: 가운데(칸 좌표)와 반지름(칸). 가장자리는 저절로 들쭉날쭉하다. */
   soils?: readonly (readonly [soil: HillSoil, x: number, y: number, r: number])[];
+  /** 크리스마스에도 바닥·나무·놓은 것에 눈을 얹지 않는 맵(내리는 눈은 다른 바깥 맵과 같음, xmas.ts SNOW_MAPS) */
+  snowless?: true;
 }
 
 export const HILL_MAPS = {
   backhill: BACKHILL,
   lakeside: LAKESIDE,
+  maplewood: MAPLEWOOD,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;

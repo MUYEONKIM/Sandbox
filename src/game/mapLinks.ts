@@ -13,6 +13,7 @@ export interface LinkEnd extends HillExit {
 
 export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'backhill', side: 'south', from: 11, width: 3 }, { map: 'lakeside', side: 'north', from: 11, width: 3 }],
+  [{ map: 'backhill', side: 'west', from: 24, width: 3 }, { map: 'maplewood', side: 'east', from: 24, width: 3 }],
 ];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 보이지 않는 포탈 */

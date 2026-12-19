@@ -191,6 +191,7 @@ import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL } from './terrain';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
+import { leafArt, leafFoot, leafKey, type Leaf } from '../art/mapleLeaf';
 import { backdropTurnKey, BIG_FLOORS, FloorBaker, floorKey, interiorKey, LOBBY_ART, propArt, propStrips, removeFloorTexture, TURN_FLOORS, TURN_WORKS, workGroundKey } from './interiorTurn';
 import { paintLobby, paintLobbyJob } from '../art/villaLobby';
 import type { Economy, ShopTool } from './economy';
@@ -1489,7 +1490,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const canvas = yield* paintWorkGroundSteps(map, id as WorkId, r);
     if (map.hill && isHillMap(id)) {
-      paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), XMAS);
+      paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), XMAS && SNOW_GROUND_MAPS.has(id));
       yield;
     }
     // 크리스마스: 바닥 눈 얼룩. 낚시터는 회전 0이 겨울 배경 그림이라 돌린 방향 바닥에만 얹는다(제가 정한 것).
@@ -1756,19 +1757,28 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 땅에 닿는 지점을 칸 (x, y)에 맞춰 이미지를 세운다. */
-  private addSprite(name: SpriteName, x: number, y: number) {
-    this.spriteTexture(name);
+  private addSprite(name: SpriteName, x: number, y: number, leaf?: Leaf) {
+    const key = leaf ? this.leafTexture(name, leaf) : this.spriteTexture(name);
     const image = sprite(name);
-    const foot = groundPoint(name);
+    const foot = leaf ? leafFoot(name, leaf) : groundPoint(name);
     const c = this.standPoint(x, y);
     // 프레임을 적지 않으면 Phaser는 시작마을이 먼저 잘라 둔 세로 띠(strip-0)를 집어 그림이 반만 나온다.
     const placed = this.add
-      .image(c.x, c.y, name, '__BASE')
+      .image(c.x, c.y, key, '__BASE')
       .setOrigin(foot.x / image.width, foot.y / image.height)
       .setDepth(depthOf(x, y));
+    // 단풍나무는 같은 그림이 많이 서므로 칸마다 좌우를 섞는다.
+    if (leaf && (x * 7 + y * 11 + x * y) & 1) placed.setFlipX(true).setOrigin(1 - placed.originX, placed.originY);
     this.mapImages.push(placed);
     this.covers.add([placed]);
     return placed;
+  }
+
+  /** 잎을 가을 빛깔로 바꾼 나무 그림(art/mapleLeaf.ts). 그림과 빛깔마다 한 번 만든다. */
+  private leafTexture(name: SpriteName, leaf: Leaf) {
+    const key = leafKey(name, leaf);
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, leafArt(name, leaf));
+    return key;
   }
 
   /** 한 칸 소품 그림을 지금 보기 방향의 앞·뒷모습과 좌우로 바꾼다(땅 점은 그 그림의 땅 점, 뒤집으면 거울 자리). 눈 사본은 applyTurn의 capSnow가 다시 입힌다. */
@@ -2403,8 +2413,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.xmasDecor.syncBlocks((x, y) => this.world.isOccupied(x, y));
     const boards: Phaser.GameObjects.Image[] = [];
     const turnFloor = turnMap(id);
-    for (const { sprite, x, y } of this.world.map.trees) {
-      const tree = this.addSprite(sprite, x, y);
+    for (const { sprite, x, y, leaf } of this.world.map.trees) {
+      const tree = this.addSprite(sprite, x, y, leaf);
       if (info.dark) tree.setTint(BURNT_TINT);
       // 시작마을 벤치는 지울 수 있다(2026-12-13, townDecor.ts).
       const bench = id === DEFAULT_MAP && sprite === 'villa/bench-out' ? TOWN_DECOR.get(decorKey(x, y)) : undefined;
@@ -8101,8 +8111,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       let frameName: string;
       let frame: readonly number[];
       let c = tileCenter(x, y);
-      /** 눈 판 그림을 쓰는 곳: 크리스마스의 시작마을과 높낮이가 있는 맵 */
-      const snowy = XMAS && (this.mapId === DEFAULT_MAP || this.world.map.hill !== null);
+      /** 눈 판 그림을 쓰는 곳: 크리스마스의 시작마을과 높낮이가 있는 맵(눈이 쌓이지 않는 맵은 뺌) */
+      const snowy = XMAS && (this.mapId === DEFAULT_MAP || (this.world.map.hill !== null && SNOW_MAPS.has(this.mapId)));
       // 화면 회전: 방향 있는 장식품은 지금 화면에서 보이는 방향 그림을 쓴다(facing.ts). 평면 깔개 반대 방향은 그림을 180도 돌린다. 차지한 칸은 놓은 id 그대로다.
       let angle = 0;
       let flip = false;

@@ -762,6 +762,7 @@ function cellDistance(size: number, res: number, reach: number, match: (x: numbe
 /** 처음 한 번 만드는 데 130ms쯤이라 무늬 자료 하나마다 멈춘다(들어가기 전에 나눠 굽는다, GameScene bakeAhead). */
 function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void> {
   const { paths, pathHalf, soils = [] } = data;
+  const snow = XMAS && !data.snowless;
   const hill = new Hill(size, data.rows);
   const wet = (x: number, y: number) => hill.isWater(x, y) || hill.crossingAt(x, y) !== undefined;
   const first = pathFields(size, paths[0], pathHalf + 0.4);
@@ -771,7 +772,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     for (let i = 0; i < first.dist.length; i++) first.dist[i] = Math.min(first.dist[i], p.dist[i]);
   }
   yield;
-  const tex = { dry: parkPattern('dry', XMAS), leaf: parkPattern('leaf', XMAS), dirt: parkPattern('dirt', XMAS), stone: parkPattern('stone', XMAS) };
+  const tex = { dry: parkPattern('dry', snow), leaf: parkPattern('leaf', snow), dirt: parkPattern('dirt', snow), stone: parkPattern('stone', snow) };
   const left = worldRect(size).left - ORIGIN_X;
   const sample = (t: Int32Array, sx: number, sy: number) => t[(((sx + left) % PARK_W) + PARK_W) % PARK_W + ((((sy - ORIGIN_Y) % PARK_H) + PARK_H) % PARK_H) * PARK_W];
   yield;
@@ -837,7 +838,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (wash >= 0) return wash;
     if (near < 0.34) return h > 0.9 ? PEBBLES[(hash2(sy, sx) * 3) | 0] : shade(sample(tex.dirt, sx, sy), near < 0.12 ? 0.82 : 0.94);
     const d = first.d.at(gx, gy) + w;
-    if (d < pathHalf) return d > pathHalf - 0.14 && h > 0.4 ? (XMAS ? 0x9d8f80 : 0x8a6a40) : sample(tex.dirt, sx, sy);
+    if (d < pathHalf) return d > pathHalf - 0.14 && h > 0.4 ? (snow ? 0x9d8f80 : 0x8a6a40) : sample(tex.dirt, sx, sy);
     const base = foot.at(gx, gy) + w * 0.4;
     if (base < 0.24 + blur) return h > 0.82 ? PEBBLES[(hash2(sy, sx) * 3) | 0] : shade(sample(tex.dirt, sx, sy), 0.86);
     if (dirt && dirt.at(gx, gy) > 0.3 + blur) return sample(tex.dirt, sx, sy);
@@ -870,7 +871,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const far = broad.at(gx, gy) + (h - 0.5) * 0.5;
     if (far > 2) c = mix(c, DEEP, (far - 2) * 0.28);
     // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
-    if (at < (XMAS ? 0.2 : 0.07) + wave.at(gx, gy) * 0.2) return XMAS ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : 0xbfe0ea;
+    if (at < (snow ? 0.2 : 0.07) + wave.at(gx, gy) * 0.2) return snow ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : 0xbfe0ea;
     if (frac(at * 2.2 + swirl.at(gx, gy)) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
     if ((sx * 7 + sy * 13) % 151 === 0) c = 0xe8f6ff;
     return c;
