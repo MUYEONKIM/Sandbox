@@ -85,7 +85,8 @@ export function reliefQuads(view: HillView, left: number, frame: Phaser.Textures
   };
   for (let vy = 0; vy < n; vy++) {
     for (let vx = 0; vx < n; vx++) {
-      const c = view.at(vx, vy)!;
+      const c = view.at(vx, vy);
+      if (!c) continue;
       const covered = hidden(view, c);
       if (!isFlat(c)) {
         // 보는 사람 쪽으로 오르는 비탈은 거의 옆을 보여 무늬가 납작하다: 둘레 칸 무늬를 쓴다.
@@ -99,8 +100,8 @@ export function reliefQuads(view: HillView, left: number, frame: Phaser.Textures
       if (!c.level) continue;
       let end = vx + 1;
       for (; end < n; end++) {
-        const m = view.at(end, vy)!;
-        if (!isFlat(m) || m.level !== c.level || hidden(view, m)) break;
+        const m = view.at(end, vy);
+        if (!m || !isFlat(m) || m.level !== c.level || hidden(view, m)) break;
       }
       top(c, end, null);
       vx = end - 1;
@@ -112,9 +113,9 @@ export function reliefQuads(view: HillView, left: number, frame: Phaser.Textures
     for (let line = 0; line < n; line++) {
       let run: Face | null = null;
       for (let k = 0; k < n; k++) {
-        const c = view.at(side ? line : k, side ? k : line)!;
-        const f = view.top(c) ? faceOf(view, c, side) : null;
-        const level = f && isFlat(c) && f.low[0] === f.low[1];
+        const c = view.at(side ? line : k, side ? k : line);
+        const f = c && view.top(c) ? faceOf(view, c, side) : null;
+        const level = c && f && isFlat(c) && f.low[0] === f.low[1];
         if (run && level && run.top[0] === f.top[0] && run.low[0] === f.low[0]) {
           // 앞 왼쪽 면은 b가, 앞 오른쪽 면은 a가 앞으로 나온다.
           if (side) run.a = f.a;

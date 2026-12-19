@@ -765,6 +765,16 @@ export async function loadSprites() {
   await Promise.all(NAMES.filter((name) => !skipped(name)).map(loadImage));
 }
 
+/** 처음에 읽지 않은 것이 섞여 있을 수 있는 이름들을 모두 쓸 수 있게 한다(눈이 깊은 맵에 들어갈 때, GameScene bakeAhead). 못 읽은 것은 잠시 뒤 다시 읽는다. */
+export async function ensureSprites(names: readonly SpriteName[]): Promise<void> {
+  for (;;) {
+    const missing = names.filter((name) => !images.has(name));
+    if (!missing.length) return;
+    const tries = await Promise.allSettled(missing.map(loadSpriteLater));
+    if (tries.some((t) => t.status === 'rejected')) await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 /** 읽어 둔 그림인지(이름 목록에 없거나 읽지 않은 그림이면 false) */
 export function hasSprite(name: string) {
   return images.has(name);

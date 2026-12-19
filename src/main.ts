@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { loadSprites } from './art/sprites';
+import { ensureSprites, loadSprites } from './art/sprites';
 import { loadLookBody } from './game/look';
 import { loadMyLook, lookCache } from './game/lookCache';
 import { isAdventure, isMapId } from './game/maps';
@@ -57,7 +57,8 @@ import { showWhatsNew } from './ui/whatsNew';
 import { byInput } from './ui/touch';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
-import { setSnowOn, snowOn, XMAS } from './game/xmas';
+import { hillSprites, isHillMap } from './game/hillMaps';
+import { DEEP_SNOW_MAPS, setSnowOn, snowOn, XMAS } from './game/xmas';
 import { Mail } from './ui/mail';
 import { SoundPanel } from './ui/soundPanel';
 import { readTownDecor, readTownFloor } from './net/townDecor';
@@ -513,8 +514,8 @@ function enterGame(
   scene.onMailbox = () => void mail.openMailbox();
   scene.onPersonCard = (person) => mail.openCard(person);
   void mail.start();
-  // 크리스마스 내리는 눈 끄기(2026-12-04, 이 기기에 저장): 소리 판 맨 아래 버튼
-  if (XMAS) {
+  // 내리는 눈 끄기(2026-12-04, 이 기기에 저장): 소리 판 맨 아래 버튼. 늘 눈이 내리는 맵이 있으면 크리스마스가 아니어도 둔다.
+  if (XMAS || DEEP_SNOW_MAPS.size) {
     const box = side.querySelector<HTMLElement>('.sound-panel');
     if (box) {
       const snowButton = element('sound-mute', box, 'button') as HTMLButtonElement;
@@ -744,7 +745,8 @@ async function main() {
       loadPotions(),
       loadFarm(),
       loadForge(),
-      loadSprites(),
+      // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
+      loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites(hillSprites(profile.map)) : undefined)),
       // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.

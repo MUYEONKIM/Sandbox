@@ -31,7 +31,7 @@ import { WORK_LAYOUTS } from './workLayouts';
 import { FARM_PROPS, farmFences, type FenceEdge } from './farmLayout';
 import { npcsOf } from './npcs';
 import { TOWN_FIXTURE_CELLS, TOWN_RESERVED } from './townPlan';
-import { exitCells, hillMap, isHillMap, type HillMapId } from './hillMaps';
+import { exitCells, hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
 import { Hill } from './terrain';
 import { decorFreedCells, decorGoneAt, isDecorGone, offSeasonFreedCells, TOWN_DECOR } from './townDecor';
 
@@ -182,6 +182,8 @@ export function mapSize(id: MapId) {
   if (isAdventure(id)) return advSize(id);
   // 시작마을은 2026-12-11 넓히기로 64칸이다(config PLAINS_SIZE). 다른 바깥 맵은 46칸 그대로다.
   if (id === 'plains') return PLAINS_SIZE;
+  // 높낮이가 있는 맵은 글자 지도를 담는 틀의 크기다(hillMaps.ts hillSize)
+  if (isHillMap(id)) return hillSize(hillMap(id));
   if (!isTower(id)) return MAP_SIZE;
   const [, , x1, y1] = FLOORS[id].area;
   return Math.max(MAP_SIZE, x1 + FRONT_GAP + 1, y1 + FRONT_GAP + 1);
@@ -322,7 +324,8 @@ export function generateMap(id: MapId): GameMap {
   }
   // 소품으로 바꾼 작업장은 예전 장식 벽(WORK_WALLS)을 세우지 않는다.
   const walls = workLayout && !workLayout.removeWalls ? workWalls(id as WorkId, terrain, solid) : battleWalls;
-  const bounds: Area = isTower(id) ? FLOORS[id].area : [0, 0, size - 1, size - 1];
+  const hill = isHillMap(id) ? new Hill(size, hillMap(id).rows) : null;
+  const bounds: Area = isTower(id) ? FLOORS[id].area : (hill?.bounds ?? [0, 0, size - 1, size - 1]);
   // 블록은 어느 맵이든 바닥 전체에 놓는다. 벽, 물, 포탈 둘레처럼 놓을 수 없는 칸은 World.canPlace가 거른다.
   // 던전에는 놓지 않는다(몬스터 길을 막지 않게, 에이전트가 정함). 모험 필드도 블록이 없다(기획 3장).
   // 4층 숨은 방 입구 칸은 숨은 포탈(Portal.secret)이라 포탈 칸·도착 칸 규칙(World.isPortalArea)으로 비운다.
@@ -332,8 +335,14 @@ export function generateMap(id: MapId): GameMap {
   // (사용자 예전 땅 "금지하기", 필지 "무늬만", townPlan.ts). 같은 날 fix2로 빈터 여덟 곳도 꾸며 64×64 전부(사용자 "굳이 사용자가 꾸미기 위해서
   // 빈공간으로 놔둘 필요없다"). 이미 놓인 블록은 그대로 두고 지울 수 있다.
   // 2026-12-13: 플레이어가 지운 장식 칸 가운데 쓰임·가림이 아닌 칸은 블록을 놓을 수 있다(서버 plains_decor_freed, townDecor.ts).
-  const hill = isHillMap(id) ? new Hill(size, hillMap(id).rows) : null;
-  if (hill) for (let i = 0; i < terrain.length; i++) if (hill.isWater(i % size, Math.floor(i / size))) terrain[i] = Terrain.Water;
+  if (hill) {
+    for (let i = 0; i < terrain.length; i++) {
+      const x = i % size;
+      const y = Math.floor(i / size);
+      if (hill.isOutside(x, y)) terrain[i] = Terrain.Void;
+      else if (hill.isWater(x, y)) terrain[i] = Terrain.Water;
+    }
+  }
   const kept = hill ? hillReserved(id as HillMapId, hill) : null;
   const reserved: Tile[] = id === 'plains' ? plainsReserved() : (kept?.cells ?? []);
   const tileOpen: ReadonlySet<number> = kept?.tileOpen ?? new Set();
@@ -355,7 +364,7 @@ export function hillReserved(id: HillMapId, hill: Hill): { cells: Tile[]; tileOp
   for (const { x, y, end } of hill.keepCells()) (end ? ends : closed).add(x + y * size);
   const around = [
     ...portalsOf(id).flatMap((p) => (p.edge ? [] : [{ x: p.x, y: p.y }, p.landing])),
-    ...hillMap(id).exits.flatMap((exit) => exitCells(exit, size).cells),
+    ...hillMap(id).exits.flatMap((exit) => exitCells(hillMap(id), exit).cells),
   ];
   for (const { x, y } of around) {
     for (let j = Math.max(0, y - PORTAL_MARGIN); j <= Math.min(size - 1, y + PORTAL_MARGIN); j++) {

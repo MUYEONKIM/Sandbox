@@ -108,7 +108,8 @@ export function paintHillFloor(ctx: CanvasRenderingContext2D, left: number, data
   };
   for (let sum = 0; sum <= (hill.size - 1) * 2; sum++) {
     for (let vx = Math.max(0, sum - hill.size + 1); vx <= Math.min(hill.size - 1, sum); vx++) {
-      const c = view.at(vx, sum - vx)!;
+      const c = view.at(vx, sum - vx);
+      if (!c) continue;
       const kind = hill.crossingAt(c.x, c.y);
       if (!kind) continue;
       const p = projectView(c.vx, c.vy);

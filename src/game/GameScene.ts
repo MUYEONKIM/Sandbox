@@ -13,7 +13,7 @@ import {
   paintRailing,
 } from '../art/interior';
 import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, type Art } from '../art/props';
-import { groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
+import { ensureSprites, groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
@@ -186,11 +186,12 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
-import { hillMap, isHillMap, onHillPath, type HillMap } from './hillMaps';
+import { hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL } from './terrain';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
+import { deepSnowArt } from '../art/deepSnow';
 import { leafArt, leafFoot, leafKey, type Leaf } from '../art/mapleLeaf';
 import { backdropTurnKey, BIG_FLOORS, FloorBaker, floorKey, interiorKey, LOBBY_ART, propArt, propStrips, removeFloorTexture, TURN_FLOORS, TURN_WORKS, workGroundKey } from './interiorTurn';
 import { paintLobby, paintLobbyJob } from '../art/villaLobby';
@@ -329,7 +330,7 @@ import { BGM_FADE } from '../sound/engine';
 import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
 import { AwayCrew } from './awayFriends';
 import { ResidentCrew, type ResidentWalker } from './npcWalker';
-import { onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
+import { DEEP_SNOW_FLAKE, DEEP_SNOW_MAPS, onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
 import { XmasTreeView } from './xmasTree';
 import { XmasDecor } from './xmasDecor';
 import { openTreeWindow } from '../ui/treeWindow';
@@ -893,8 +894,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private harvestFails = 0;
   private portalFrame = 0;
   private traveling = false;
-  /** 높낮이가 있는 맵으로 가는 중: 그 바닥의 텍스처 이름과, 화면이 다 어두워진 뒤 바닥이 구워지면 할 일(bakeAhead) */
-  private ahead: { key: string; arrive: (() => void) | null } | null = null;
+  /** 높낮이가 있는 맵으로 가는 중: 그 바닥의 텍스처 이름, 화면이 다 어두워진 뒤 바닥이 구워지면 할 일, 그 맵의 그림을 다 읽었는지, 두꺼운 눈을 얹을 남은 그림(bakeAhead) */
+  private ahead: { key: string; arrive: (() => void) | null; art: boolean; snow: SpriteName[] } | null = null;
   private down = false;
   /** 지금 들고 있는 무기의 단축키 칸 id(기본 권총 'pistol', 자루 'gear:<id>'). 없으면 null */
   private armedWith: ItemId | null = null;
@@ -1471,7 +1472,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const data = isAdventure(id) ? advMap(id) : undefined;
       if (data) paintAdventureGround(canvas, data, map, monstersOf(id));
       // 크리스마스 쌓인 눈(2026-12-04, xmas.ts): 작업장 바닥 그림을 만들 때 한 번 칠한다(서리와 얼룩). 시작마을은 눈 덮인 들판 그림, 낚시터는 겨울 배경에서 바닥을 굽는다.
-      if (XMAS && SNOW_GROUND_MAPS.has(id)) paintSnowGround(canvas.getContext('2d')!, worldRect(map.size).left, map.size, snowKindOf(id, map));
+      if (SNOW_GROUND_MAPS.has(id)) paintSnowGround(canvas.getContext('2d')!, worldRect(map.size).left, map.size, snowKindOf(id, map));
       this.textures.addCanvas(key, canvas);
     }
     return key;
@@ -1490,11 +1491,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const canvas = yield* paintWorkGroundSteps(map, id as WorkId, r);
     if (map.hill && isHillMap(id)) {
-      paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), XMAS && SNOW_GROUND_MAPS.has(id));
+      paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), SNOW_MAPS.has(id));
       yield;
     }
     // 크리스마스: 바닥 눈 얼룩. 낚시터는 회전 0이 겨울 배경 그림이라 돌린 방향 바닥에만 얹는다(제가 정한 것).
-    if (XMAS && (SNOW_GROUND_MAPS.has(id) || hasBackdropFloor(id))) {
+    if (SNOW_GROUND_MAPS.has(id) || (XMAS && hasBackdropFloor(id))) {
       // 언덕 맵은 바닥 픽셀을 다시 읽는다: 밀린 그리기를 눈 얼룩 앞에서 한 번 끝내 두어 한 프레임에 몰리지 않게 한다.
       if (map.hill) canvas.getContext('2d')!.getImageData(0, 0, 1, 1);
       yield;
@@ -1503,8 +1504,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 언덕(2026-12-19): 다 칠한 평평한 바닥 위에 단·절벽·비탈을 얹고, 뒤를 가리는 칸 그림을 따로 담아 둔다.
     if (map.hill && isHillMap(id)) {
       yield;
-      const snow = XMAS && SNOW_GROUND_MAPS.has(id);
-      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size).ground, snow));
+      const snow = SNOW_MAPS.has(id);
+      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size).ground, snow, DEEP_SNOW_MAPS.has(id)));
     }
     return canvas;
   }
@@ -2466,7 +2467,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.clearAdventurePortals();
     if (turnFloor) this.enterTurnMap(id);
     // 크리스마스 작업장: 소품·나무·자원 그림 위쪽 가장자리에 눈을 얹은 사본으로 바꿔 낀다(그림마다 한 번, 그리는 수는 그대로).
-    if (XMAS && SNOW_MAPS.has(id)) this.capSnow(id !== DEFAULT_MAP && id !== 'fishing');
+    if (SNOW_MAPS.has(id)) this.capSnow(id !== DEFAULT_MAP && id !== 'fishing');
   }
 
   /**
@@ -3115,6 +3116,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const lift = this.world.groundLift(x, y);
       const dress = () => {
         this.dressBlock(image, id, x, y);
+        if (!isFlat(id) && !isRug(id)) this.snowOver(image);
         this.glows.removeBlock(x, y, 0);
         this.glows.addBlock(id, x, y, 0, image.depth, lift, lift);
       };
@@ -3135,6 +3137,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           const [, , w, h, ax, ay] = wallFrame(style, shown);
           const c = this.standPoint(x, y);
           keepDepth(image.setTexture(wallSheet(style), `${style}:${shown}`).setOrigin(ax / w, ay / h).setPosition(c.x, c.y), depthOf(x, y));
+          this.snowOver(image);
         };
         add(image, dress, x, y, () => tileCenter(x, y));
         // 절벽 끝의 난간은 아래 길을 걷는 사람을 가리므로 나를 가릴 때 흐려지게 한다.
@@ -3629,7 +3632,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** only가 있으면 그 방향 하나만 만든다(시작마을에서 나중에 받은 방향 그림, villageArtsReady). */
   private *warmTurnProps(id: MapId, only?: number): Generator<void, void, void> {
     const size = this.world.map.size;
-    const snow = XMAS && SNOW_MAPS.has(id) ? { rule: id !== DEFAULT_MAP && id !== 'fishing' } : null;
+    const snow = SNOW_MAPS.has(id) ? { rule: id !== DEFAULT_MAP && id !== 'fishing' } : null;
     // 만들 방향은 시작할 때 정해 둔다(만드는 사이에 화면이 돌아도 남은 소품을 건너뛰지 않게).
     const start = viewTurn();
     const targets = only !== undefined ? [only] : [1, 2, 3].map((k) => (start + k) % 4);
@@ -3829,7 +3832,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.glows.relayout();
     this.workFx.relayout();
     this.farm?.relayout();
-    if (XMAS && SNOW_MAPS.has(id) && (TURN_WORKS.has(id) || id === DEFAULT_MAP)) this.capSnow(id !== 'fishing' && id !== DEFAULT_MAP);
+    if (SNOW_MAPS.has(id) && (TURN_WORKS.has(id) || id === DEFAULT_MAP)) this.capSnow(id !== 'fishing' && id !== DEFAULT_MAP);
     // 놓인 것: 그림·자리·깊이, 빛 자리
     for (const [key, image] of this.blockImages) {
       const [x, y, z] = key.split(',').map(Number);
@@ -5628,17 +5631,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private bakeAhead(to: MapId) {
     const r = savedTurn(to);
     if (!isHillMap(to) || this.textures.exists(workGroundKey(to, r))) return;
+    const art = hillSprites(to);
     // 떠나는 맵의 남은 굽기는 어차피 버린다(clearMap).
     this.floorBaker.drop();
     this.floorBaker.want(to, r, 0, true);
-    this.ahead = { key: workGroundKey(to, r), arrive: null };
+    const ahead = { key: workGroundKey(to, r), arrive: null, art: art.every(hasSprite), snow: art.filter((name) => !name.startsWith('xmas/snow-')) };
+    this.ahead = ahead;
+    // 늘 눈이 깊은 맵의 눈 그림은 크리스마스가 아니면 처음에 읽지 않으므로 이때 읽는다.
+    if (!ahead.art) void ensureSprites(art).then(() => (ahead.art = true));
   }
 
   /** 쉬는 프레임의 바닥 굽기. 높낮이가 있는 맵으로 가는 중이면 더 많이 굽고, 다 구워졌으면 들어간다. */
   private stepFloorBaker() {
     const { ahead } = this;
     this.floorBaker.step(!ahead ? FLOOR_JOB_BUDGET_MS : ahead.arrive ? DARK_BUDGET_MS : AHEAD_BUDGET_MS);
-    if (!ahead || !this.textures.exists(ahead.key)) return;
+    if (!ahead || !ahead.art || !this.textures.exists(ahead.key)) return;
+    // 눈 얹은 사본도 맵을 펼치는 프레임에 몰리지 않게 여기서 나눠 만든다.
+    for (const t0 = performance.now(); ahead.snow.length && performance.now() - t0 < AHEAD_BUDGET_MS; ) this.deepSnowTexture(this.spriteTexture(ahead.snow.pop()!));
+    if (ahead.snow.length) return;
     this.ahead = null;
     ahead.arrive?.();
   }
@@ -7513,7 +7523,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 지금 맵에 눈이 내리나(AI 대화 프롬프트의 snow, 크리스마스 눈 맵) */
   private snowing() {
-    return XMAS && SNOW_MAPS.has(this.mapId);
+    return SNOW_MAPS.has(this.mapId);
   }
 
   /**
@@ -8111,8 +8121,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       let frameName: string;
       let frame: readonly number[];
       let c = tileCenter(x, y);
-      /** 눈 판 그림을 쓰는 곳: 크리스마스의 시작마을과 높낮이가 있는 맵(눈이 쌓이지 않는 맵은 뺌) */
-      const snowy = XMAS && (this.mapId === DEFAULT_MAP || (this.world.map.hill !== null && SNOW_MAPS.has(this.mapId)));
+      /** 눈 판 그림을 쓰는 곳: 크리스마스의 시작마을과 높낮이가 있는 맵 가운데 지금 눈이 쌓인 맵 */
+      const snowy = SNOW_MAPS.has(this.mapId) && (this.mapId === DEFAULT_MAP || this.world.map.hill !== null);
       // 화면 회전: 방향 있는 장식품은 지금 화면에서 보이는 방향 그림을 쓴다(facing.ts). 평면 깔개 반대 방향은 그림을 180도 돌린다. 차지한 칸은 놓은 id 그대로다.
       let angle = 0;
       let flip = false;
@@ -9645,6 +9655,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 그림 key에 눈을 얹은 사본 텍스처(그림이 있으면 그것, rule이면 위쪽 가장자리를 칠한 것). 눈을 얹지 않는 그림이면 null */
   private snowyTexture(key: string, rule: boolean): string | null {
+    if (DEEP_SNOW_MAPS.has(this.mapId)) return this.deepSnowTexture(key);
     if ((XMAS_SNOWY as readonly string[]).includes(key)) {
       const snowy = `${key}@snow`;
       if (!this.textures.exists(snowy)) {
@@ -9665,6 +9676,37 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const source = this.textures.get(key).getSourceImage() as { width?: number; height?: number };
     if (!source.width || !source.height || source.width > 1024 || source.height > 1024) return null;
     return snowCapTexture(this, key);
+  }
+
+  /** 눈이 깊은 맵: 그림 key에 두꺼운 눈을 얹은 사본(art/deepSnow.ts). 크리스마스의 사본(key@snow)과 이름이 다르다. 여러 그림을 모은 큰 시트는 얹지 않는다. */
+  private deepSnowTexture(key: string): string | null {
+    const made = `${key}@deep@snow`;
+    if (this.textures.exists(made)) return made;
+    const from = this.textures.get(key);
+    const source = from.getSourceImage() as CanvasImageSource & { width: number; height: number };
+    if (key.startsWith('room/') || !source.width || source.width > 1024 || source.height > 1024) return null;
+    const to = this.textures.addCanvas(made, deepSnowArt(source, source.width, source.height, key));
+    if (!to) return null;
+    for (const name of from.getFrameNames()) {
+      const f = from.get(name);
+      to.add(name, 0, f.cutX, f.cutY, f.cutWidth, f.cutHeight);
+    }
+    return made;
+  }
+
+  /** 눈이 깊은 맵에 붙은 꾸밈(블록 그림 시트의 한 프레임)을 두꺼운 눈을 얹은 같은 크기 사본으로 바꿔 낀다. */
+  private snowOver(image: Phaser.GameObjects.Image) {
+    if (!DEEP_SNOW_MAPS.has(this.mapId)) return;
+    const { texture, frame } = image;
+    const made = `${texture.key}:${frame.name}@snow`;
+    if (!this.textures.exists(made)) {
+      const cut = document.createElement('canvas');
+      cut.width = frame.cutWidth;
+      cut.height = frame.cutHeight;
+      cut.getContext('2d', { willReadFrequently: true })!.drawImage(texture.getSourceImage() as CanvasImageSource, frame.cutX, frame.cutY, cut.width, cut.height, 0, 0, cut.width, cut.height);
+      this.textures.addCanvas(made, deepSnowArt(cut, cut.width, cut.height, String(frame.name)));
+    }
+    image.setTexture(made);
   }
 
   /** 그림 key 위에 같은 크기 겹침 그림 cap(flip이면 좌우로 뒤집어)을 얹은 사본 텍스처 key@snow. 프레임도 같은 이름·자리로 옮긴다(snowCapTexture와 같음). */
@@ -9709,7 +9751,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 그림에 눈을 얹는 것(SNOW_MAPS, capSnow)과 바닥 눈 얼룩(SNOW_GROUND_MAPS)은 시작마을·작업장 그대로다.
    */
   syncSnow() {
-    if (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId) && snowOn()) this.snow.show();
+    const falling = DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId));
+    if (falling && snowOn()) this.snow.show(DEEP_SNOW_MAPS.has(this.mapId) ? DEEP_SNOW_FLAKE : undefined);
     else this.snow.hide();
   }
 

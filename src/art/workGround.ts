@@ -58,9 +58,20 @@ class Field {
     size: number,
     private readonly res: number,
     fn: (gx: number, gy: number) => number,
+    /** 값이 쓰이는 칸(정사각형이 아닌 맵): 1인 칸만 셈하고 나머지는 0으로 둔다. 없으면 모두 셈한다. */
+    used?: Uint8Array,
   ) {
     this.n = size * res;
     this.data = new Float32Array(this.n * this.n);
+    if (used) {
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (!used[x + y * size]) continue;
+          for (let j = y * res; j < (y + 1) * res; j++) for (let i = x * res; i < (x + 1) * res; i++) this.data[j * this.n + i] = fn((i + 0.5) / res, (j + 0.5) / res);
+        }
+      }
+      return;
+    }
     for (let j = 0; j < this.n; j++) {
       for (let i = 0; i < this.n; i++) this.data[j * this.n + i] = fn((i + 0.5) / res, (j + 0.5) / res);
     }
@@ -726,6 +737,11 @@ function farm(size: number): Shader {
 // ───────── 높낮이가 있는 맵(2026-12-19 언덕 1단계, hillMaps.ts) ─────────
 // 맵 자료만 보고 칠한다: 흙길, 재질 얼룩(낙엽·흙·돌바닥·마른 풀), 물가와 절벽 밑의 자갈, 개울. 풀은 낮은 골짜기가 푸르고 높은 단일수록 마른 풀이 많다
 // (크리스마스에는 높을수록 눈이 덮인다). 재질은 공원 바닥 타일 무늬(parkPattern.ts)다. 절벽·비탈·계단은 이 그림을 다 칠한 뒤 terrainArt.ts가 얹는다.
+/** 눈이 깊은 맵(hillMaps.ts deepSnow): 눈골의 그늘부터 볕 받은 눈마루까지, 밟혀 다져진 눈길, 언 물 */
+const DRIFT = [0xbfcde0, 0xccd8e7, 0xd7e1ed, 0xe1e9f3, 0xebf2f8];
+const TRODDEN = [0xb3b8c3, 0xbcc1cb, 0xabb0bc];
+const CRAG_STONES = [0xa7a6a8, 0x93939a, 0xb9b9bc];
+const ICE = [0x86b4d3, 0x97c2dc, 0xa9cfe4, 0xbcdcec];
 const HILL_MEADOW = [0x68a03e, 0x72aa46, 0x7cb44e];
 const PEBBLES = [0xa8a196, 0x8f887c, 0xc0b9ab];
 /** 모래와 자갈: 들판 바닥 타일(room/room-tiles-field.png)의 모래빛 흙·자갈 섞인 흙과 같은 색 */
@@ -733,7 +749,7 @@ const SAND = [0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedf
 const SAND_STONES = [0xbab3a3, 0xbda170, 0xa39c8d];
 
 /** 점에서 칸 조건에 맞는 가장 가까운 칸까지의 거리(칸). reach보다 멀면 reach */
-function cellDistance(size: number, res: number, reach: number, match: (x: number, y: number) => boolean) {
+function cellDistance(size: number, res: number, reach: number, match: (x: number, y: number) => boolean, used?: Uint8Array) {
   const hit = new Uint8Array(size * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (match(x, y)) hit[x + y * size] = 1;
   const span = Math.ceil(reach);
@@ -745,7 +761,7 @@ function cellDistance(size: number, res: number, reach: number, match: (x: numbe
     return found;
   };
   const cells: number[][] = [];
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cells.push(near(x, y));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cells.push(used && !used[x + y * size] ? [] : near(x, y));
   return new Field(size, res, (gx, gy) => {
     let best = reach;
     const found = cells[Math.floor(gx) + Math.floor(gy) * size];
@@ -756,15 +772,32 @@ function cellDistance(size: number, res: number, reach: number, match: (x: numbe
       if (d < best) best = d;
     }
     return best;
-  });
+  }, used);
+}
+
+/** 땅 칸과 그 둘레 한 칸이면 1(칸 변에 걸친 픽셀이 이웃 칸 값을 읽기도 함) */
+function landCells(hill: Hill) {
+  const { size } = hill;
+  const used = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (hill.isOutside(x, y)) continue;
+      for (let j = Math.max(0, y - 1); j <= Math.min(size - 1, y + 1); j++) used.fill(1, Math.max(0, x - 1) + j * size, Math.min(size - 1, x + 1) + 1 + j * size);
+    }
+  }
+  return used;
 }
 
 /** 처음 한 번 만드는 데 130ms쯤이라 무늬 자료 하나마다 멈춘다(들어가기 전에 나눠 굽는다, GameScene bakeAhead). */
 function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void> {
   const { paths, pathHalf, soils = [] } = data;
-  const snow = XMAS && !data.snowless;
+  const deep = data.deepSnow === true;
+  const snow = deep || (XMAS && !data.snowless);
   const hill = new Hill(size, data.rows);
   const wet = (x: number, y: number) => hill.isWater(x, y) || hill.crossingAt(x, y) !== undefined;
+  const dryLand = (x: number, y: number) => !wet(x, y) && !hill.isOutside(x, y);
+  // 정사각형이 아닌 맵은 땅 칸과 그 둘레 한 칸만 셈한다(맵 밖이 넓어도 굽는 시간이 늘지 않게).
+  const used = hill.ragged ? landCells(hill) : undefined;
   const first = pathFields(size, paths[0], pathHalf + 0.4);
   for (const path of paths.slice(1)) {
     yield;
@@ -776,21 +809,21 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const left = worldRect(size).left - ORIGIN_X;
   const sample = (t: Int32Array, sx: number, sy: number) => t[(((sx + left) % PARK_W) + PARK_W) % PARK_W + ((((sy - ORIGIN_Y) % PARK_H) + PARK_H) % PARK_H) * PARK_W];
   yield;
-  const meadow = new Field(size, 4, (x, y) => noise(x / 3.2, y / 3.2, 31));
-  const clover = new Field(size, 4, (x, y) => noise(x / 2, y / 2, 32));
+  const meadow = new Field(size, 4, (x, y) => noise(x / 3.2, y / 3.2, 31), used);
+  const clover = new Field(size, 4, (x, y) => noise(x / 2, y / 2, 32), used);
   yield;
   // 길과 재질 얼룩의 가장자리가 자로 그은 듯 곧지 않게 흔든다.
-  const wave = new Field(size, 4, (x, y) => (noise(x * 1.1, y * 1.1, 34) - 0.5) * 0.5);
+  const wave = new Field(size, 4, (x, y) => (noise(x * 1.1, y * 1.1, 34) - 0.5) * 0.5, used);
   // 마른 풀이 덮는 정도(0.5 넘으면 덮음)
   const dryness = new Field(size, 4, (x, y) => {
     const top = hill.levelAt(Math.floor(x), Math.floor(y)) + (hill.slopeAt(Math.floor(x), Math.floor(y)) ? 0.5 : 0);
     return top * 0.19 + (noise(x / 4.2, y / 4.2, 35) - 0.5) * 0.62 + 0.08;
-  });
+  }, used);
   yield;
   const soilAt = (kind: string) => {
     const spots = soils.filter(([soil]) => soil === kind);
     if (!spots.length) return null;
-    return new Field(size, 4, (x, y) => Math.max(...spots.map(([, cx, cy, r]) => (r - Math.hypot(x - cx, y - cy)) / Math.min(2, r) + (noise(x * 0.9, y * 0.9, 36) - 0.5) * 0.9)));
+    return new Field(size, 4, (x, y) => Math.max(...spots.map(([, cx, cy, r]) => (r - Math.hypot(x - cx, y - cy)) / Math.min(2, r) + (noise(x * 0.9, y * 0.9, 36) - 0.5) * 0.9)), used);
   };
   const leaf = soilAt('leaf');
   yield;
@@ -811,7 +844,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const c = hash2(sx >> 1, sy + 7) > (stony ? 0.74 : 0.97) ? SAND_STONES[(hash2(sy, sx >> 1) * 3) | 0] : SAND[(h * SAND.length) | 0];
     return near < 0.3 ? shade(c, near < 0.12 ? 0.74 : 0.85) : c;
   };
-  const shore = cellDistance(size, 8, 1, wet);
+  const shore = cellDistance(size, 8, 1, wet, used);
   yield;
   // 절벽 밑: 이 칸보다 높은 칸(비탈의 입구는 빼고)까지의 거리
   const levelOf = (x: number, y: number) => hill.levelAt(x, y);
@@ -827,8 +860,77 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
       if (levelOf(nx, ny) > levelOf(x, y)) best = Math.min(best, d);
     }
     return best;
-  });
-  const ground: Shader = (gx, gy, sx, sy) => {
+  }, used);
+  // 얼음 가장자리는 다른 재질보다 매끈하게 굽이친다.
+  const pond = deep ? soils.filter(([soil]) => soil === 'ice') : [];
+  if (deep) yield;
+  // 못에서 먼 자리(맵의 대부분)는 흔들 것도 없이 얼음이 아니다.
+  const ice = pond.length
+    ? new Field(size, 8, (x, y) => {
+        let best = -99;
+        for (const [, cx, cy, r] of pond) best = Math.max(best, r - Math.hypot(x - cx, y - cy));
+        return best < -0.6 ? -1 : best + (noise(x * 0.7, y * 0.7, 36) - 0.5) * 1.1;
+      }, used)
+    : null;
+  if (deep) yield;
+  const drift = deep ? new Field(size, 4, (x, y) => noise(x / 5.5, y / 5.5, 41) * 0.8 + noise(x / 1.7, y / 1.7, 42) * 0.2, used) : null;
+  if (deep) yield;
+  const lane = deep ? new Field(size, 4, (x, y) => noise(x / 3, y / 3, 43) * 2.4, used) : null;
+  if (deep) yield;
+  /** 언 물의 한 픽셀: 비스듬한 빛줄기와 금, 바람에 쓸려 온 눈 */
+  const frozen = (gx: number, gy: number, sx: number, sy: number, h: number, edge: number): Color => {
+    if (edge < 0.12) return 0xf7fbfe;
+    if (edge < 0.26) return 0x7ba7c6;
+    if (drift!.at(gx, gy) + (h - 0.5) * 0.1 > 0.66) return 0xe1ebf4;
+    const crack = Math.abs(frac(lane!.at(gx, gy) * 1.5 + (gx - gy) * 0.09) - 0.5);
+    if (crack < 0.012 && h > 0.12) return 0xe6f3fa;
+    const streak = frac((sx + sy * 2) / 46 + lane!.at(gx, gy) * 0.2);
+    if (streak < 0.1 && h > 0.25) return 0xd3eaf5;
+    return ICE[Math.min(ICE.length - 1, Math.floor(clamp01(drift!.at(gx, gy) * 1.2 + (h - 0.5) * 0.3) * ICE.length))];
+  };
+  /** 눈이 깊은 맵의 바닥: 바람 결이 진 눈밭, 다져진 눈길, 언 물, 눈이 쓸려 드러난 땅(stone·gravel·dirt·dry). 높은 단일수록 밝다. */
+  const snowfield: Shader = (gx, gy, sx, sy) => {
+    const h = hash2(sx, sy);
+    const w = wave.at(gx, gy);
+    const blur = (h - 0.5) * 0.16;
+    const lit = 0.93 + Math.min(4, hill.levelAt(Math.floor(gx), Math.floor(gy))) * 0.0175;
+    const cold = ice ? ice.at(gx, gy) : -1;
+    if (cold > 0) return shade(frozen(gx, gy, sx, sy, h, cold), lit);
+    const near = shore.at(gx, gy) + w * 0.5;
+    if (near < 0.3) return near < 0.1 ? 0x9dbcd3 : 0xf3f9fd;
+    const bare = Math.max(stone ? stone.at(gx, gy) : -1, gravel ? gravel.at(gx, gy) : -1, dirt ? dirt.at(gx, gy) : -1, dry ? dry.at(gx, gy) : -1) + blur;
+    const d = first.d.at(gx, gy) + w * 0.6;
+    if (d < pathHalf) {
+      if (d > pathHalf - 0.1) return shade(0x929bab, lit);
+      // 다져진 눈: 작은 발자국들이 오목하게 찍혀 있고(위는 그늘, 아래는 볕), 가장자리로 갈수록 덜 밟혔다.
+      const row = Math.floor(sy / 5);
+      const at = sx + hash2(row, 77) * 11;
+      const cell = Math.floor(at / 9);
+      const inX = Math.floor(at - cell * 9 - hash2(cell, row) * 5);
+      const inY = sy - row * 5 - Math.floor(hash2(cell + 9, row) * 3);
+      if (hash2(cell + 31, row) > 0.5 + Math.max(0, d / pathHalf - 0.5) * 0.9 && inX >= 0 && inX < 4 && inY >= 0 && inY < 3) {
+        if (inY === 0) return shade(inX === 0 || inX === 3 ? 0xa3aab8 : 0x939bab, lit);
+        if (inY === 1) return shade(0x9ea5b3, lit);
+        if (inX > 0 && inX < 3) return shade(0xd0d5de, lit);
+      }
+      return shade(h > 0.94 ? 0xcdd2db : TRODDEN[(hash2(sx >> 2, sy >> 1) * TRODDEN.length) | 0], lit);
+    }
+    if (d < pathHalf + 0.16) return shade(0xf8fbfe, lit);
+    if (bare > 0.3) {
+      if (stone && stone.at(gx, gy) + blur > 0.3) return sample(tex.stone, sx, sy);
+      if (gravel && gravel.at(gx, gy) + blur > 0.3) return hash2(sx >> 1, sy + 7) > 0.66 ? CRAG_STONES[(hash2(sy, sx >> 1) * 3) | 0] : h > 0.62 ? 0xd9e2ec : shade(0x8d8a86, 0.94 + h * 0.12);
+      return sample(dirt && dirt.at(gx, gy) + blur > 0.3 ? tex.dirt : tex.dry, sx, sy);
+    }
+    // 드러난 땅 둘레는 눈이 얇아 풀끝이 비친다.
+    if (bare > 0.12 && h > 0.86) return 0xa39a78;
+    const base = foot.at(gx, gy) + w * 0.4;
+    if (base < 0.3 + blur) return shade(DRIFT[0], lit);
+    if (h > 0.9965) return 0xffffff;
+    const ripple = frac(gx * 0.75 - gy * 1.35 + lane!.at(gx, gy));
+    const tone = drift!.at(gx, gy) * 1.5 - 0.25 + (h - 0.5) * 0.14 + (ripple < 0.1 ? -0.2 : ripple < 0.24 ? 0.16 : 0);
+    return shade(DRIFT[Math.max(0, Math.min(DRIFT.length - 1, Math.round(tone * (DRIFT.length - 1))))], lit);
+  };
+  const meadowland: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx, sy);
     const w = wave.at(gx, gy);
     const blur = (h - 0.5) * 0.16;
@@ -848,15 +950,16 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (h < 0.06) return 0x548834;
     return clover.at(gx, gy) > 0.72 ? 0x5c963a : pick(HILL_MEADOW, meadow.at(gx, gy));
   };
+  const ground = deep ? snowfield : meadowland;
   yield;
-  const depth = cellDistance(size, 8, 1.5, (x, y) => !wet(x, y));
+  const depth = cellDistance(size, 8, 1.5, dryLand, used);
   yield;
   // 넓은 호수는 물가에서 멀수록 더 깊은 빛깔이 된다(개울과 작은 못은 여기까지 닿지 않음).
-  const broad = cellDistance(size, 2, 5, (x, y) => !wet(x, y));
+  const broad = cellDistance(size, 2, 5, dryLand, used);
   yield;
-  const swirl = new Field(size, 4, (x, y) => noise(x * 0.8, y * 0.8, 37) * 1.6);
+  const swirl = new Field(size, 4, (x, y) => noise(x * 0.8, y * 0.8, 37) * 1.6, used);
   // 폭포가 떨어지는 자리까지의 거리
-  const falls = cellDistance(size, 4, 1.6, (x, y) => hill.isWater(x, y) && hill.levelAt(x, y) > 0);
+  const falls = cellDistance(size, 4, 1.6, (x, y) => hill.isWater(x, y) && hill.levelAt(x, y) > 0, used);
   yield;
   const water: Shader = (gx, gy, sx, sy) => {
     const at = depth.at(gx, gy);
@@ -878,6 +981,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   };
   const bank: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx >> 1, sy);
+    if (deep) return h > 0.6 ? 0xc3d7e6 : 0xa9c4d9;
     if (beach(gx, gy, sx, sy, 0, 1) >= 0) return h > 0.6 ? 0xb89f6c : 0xa58d5d;
     return h > 0.8 ? 0x8e8270 : h > 0.4 ? 0x74573a : 0x664b31;
   };

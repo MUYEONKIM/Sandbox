@@ -1,11 +1,11 @@
 import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
-import { MAP_SIZE } from '../config';
 import type { MapInfo } from './maps';
 import { BACKHILL } from './hills/backhill';
 import { LAKESIDE } from './hills/lakeside';
 import { MAPLEWOOD } from './hills/maplewood';
+import { SNOWFIELD } from './hills/snowfield';
 
 /**
  * 높낮이가 있는 바깥 맵 목록(2026-12-19 언덕 1단계, 사용자 "언덕 뒷산맵은 해당 맵을 통해서 다른맵들도 많이 생성해 오픈월드의 느낌으로 진행할것이다").
@@ -16,20 +16,20 @@ import { MAPLEWOOD } from './hills/maplewood';
 /** 맵의 변: west x 0, north y 0, east x 끝, south y 끝 */
 export type MapSide = 'west' | 'north' | 'east' | 'south';
 
-/** 길이 맵 가장자리까지 이어진 곳: 변과 그 변을 따라 잰 첫 칸, 폭(칸) */
+/** 길이 맵 가장자리까지 이어진 곳: 변과 그 변을 따라 잰 첫 칸, 폭(칸). 테두리가 들쭉날쭉하면 그 줄에서 처음 만나는 땅 칸이 길 끝이다(exitCells). */
 export interface HillExit {
   side: MapSide;
   from: number;
   width: number;
 }
 
-/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임) */
-export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel';
+/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임) */
+export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice';
 
 export interface HillMap {
   /** MAPS에 넣을 값(바닥 타일은 공통이라 뺌) */
   info: Pick<MapInfo, 'name' | 'color' | 'accent' | 'links' | 'background'>;
-  /** 글자 지도(terrain.ts Hill) */
+  /** 글자 지도(terrain.ts Hill). 맵의 크기와 모양도 여기서 나온다: 빈 칸(공백)은 맵 밖이고, 줄 수와 줄 길이는 100까지(서버 좌표 0~99) 마음대로다. */
   rows: readonly string[];
   /** 흙길: 꺾인 선(이어진 칸 좌표)들과 반폭(칸) */
   paths: readonly (readonly (readonly [number, number])[])[];
@@ -49,12 +49,15 @@ export interface HillMap {
   soils?: readonly (readonly [soil: HillSoil, x: number, y: number, r: number])[];
   /** 크리스마스에도 바닥·나무·놓은 것에 눈을 얹지 않는 맵(내리는 눈은 다른 바깥 맵과 같음, xmas.ts SNOW_MAPS) */
   snowless?: true;
+  /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
+  deepSnow?: true;
 }
 
 export const HILL_MAPS = {
   backhill: BACKHILL,
   lakeside: LAKESIDE,
   maplewood: MAPLEWOOD,
+  snowfield: SNOWFIELD,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
@@ -65,6 +68,16 @@ export function isHillMap(id: string): id is HillMapId {
 }
 
 export const hillMap = (id: HillMapId): HillMap => HILL_MAPS[id];
+
+/** 글자 지도를 담는 정사각형 틀의 한 변(칸): 줄 수와 가장 긴 줄 가운데 큰 쪽 */
+export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
+
+/** 처음에 읽지 않았을 수 있어 이 맵을 그리기 전에 있어야 하는 그림들: 늘 눈이 깊은 맵의 내리는 눈과 세워 둔 것(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음) */
+export function hillSprites(id: HillMapId): SpriteName[] {
+  const { deepSnow, trees, props = [] } = hillMap(id);
+  if (!deepSnow) return [];
+  return [...new Set<SpriteName>(['xmas/snow-far', 'xmas/snow-near', ...trees.map((t) => t.sprite), ...props.map((p) => p.sprite)])];
+}
 
 /** 칸 가운데가 흙길 위인지(눈 얼룩을 길에는 덜 얹음) */
 export function onHillPath({ paths, pathHalf }: HillMap, x: number, y: number) {
@@ -81,12 +94,18 @@ export function onHillPath({ paths, pathHalf }: HillMap, x: number, y: number) {
   );
 }
 
-/** 길 끝의 가장자리 칸들과 거기서 맵 안쪽으로 향하는 방향 */
-export function exitCells({ side, from, width }: HillExit, size = MAP_SIZE) {
-  const end = size - 1;
+/** 길 끝의 가장자리 칸들과 거기서 맵 안쪽으로 향하는 방향. 테두리가 안으로 들어간 줄은 맵 밖 칸을 지나 처음 만나는 땅 칸이 길 끝이다. */
+export function exitCells({ rows }: Pick<HillMap, 'rows'>, { side, from, width }: HillExit) {
+  const end = hillSize({ rows }) - 1;
   const inward = side === 'west' ? { dx: 1, dy: 0 } : side === 'north' ? { dx: 0, dy: 1 } : side === 'east' ? { dx: -1, dy: 0 } : { dx: 0, dy: -1 };
-  const cells = Array.from({ length: width }, (_, i) =>
-    side === 'west' ? { x: 0, y: from + i } : side === 'north' ? { x: from + i, y: 0 } : side === 'east' ? { x: end, y: from + i } : { x: from + i, y: end },
-  );
+  const land = (x: number, y: number) => (rows[y]?.[x] ?? ' ') !== ' ';
+  const cells = Array.from({ length: width }, (_, i) => {
+    let { x, y } = side === 'west' ? { x: 0, y: from + i } : side === 'north' ? { x: from + i, y: 0 } : side === 'east' ? { x: end, y: from + i } : { x: from + i, y: end };
+    for (let step = 0; step < end && !land(x, y); step++) {
+      x += inward.dx;
+      y += inward.dy;
+    }
+    return { x, y };
+  });
   return { cells, inward };
 }

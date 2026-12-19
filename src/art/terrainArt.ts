@@ -44,6 +44,9 @@ const VINE = [0x4c7f2c, 0x3f6f28, 0x62973a];
 const FALL = [0x7fc0d8, 0xa8dced, 0xe9f8ff, 0x93cfe3];
 const TUFT = [0x5d9436, 0x4c7f2c, 0x6ba543];
 const SNOW = [0xf2f7fd, 0xdfe9f5];
+/** 눈이 깊은 맵의 절벽 윗변에 얹힌 눈: 볕 받은 앞면부터 아래 그늘까지, 그 아래로 늘어진 고드름 */
+const DEEP_CAP = [0xf9fcff, 0xe7eff7, 0xc9d7e7];
+const ICICLE = [0xe2f1fa, 0xbcdaeb, 0x9cc4dc];
 const STONE = [0xb7af9d, 0xaca391, 0xc1baa9];
 const FROST = 0xeef6ff;
 const FROST_ALPHA = 0.2;
@@ -155,10 +158,19 @@ function cragAt(x: number, y: number) {
 
 /**
  * 절벽 면의 한 픽셀. along: 면을 따라 잰 px, z: 땅에서 잰 높이 px, down: 윗변에서 내려온 px, up: 아랫변에서 올라온 px, crag: 바위벽인 자리.
- * 위쪽 몇 px은 풀(눈이 쌓인 맵은 눈)이 들쭉날쭉 내려온다.
+ * 위쪽 몇 px은 풀(눈이 쌓인 맵은 눈)이 들쭉날쭉 내려온다. deep(눈이 깊은 맵)이면 두꺼운 눈과 고드름이고 바위 빛깔도 차다.
  */
-function face(art: FaceArt, along: number, z: number, down: number, up: number, side: number, snow: boolean, crag: boolean) {
+function face(art: FaceArt, along: number, z: number, down: number, up: number, side: number, snow: boolean, crag: boolean, deep: boolean) {
   const x = ((along % FACE_W) + FACE_W) % FACE_W;
+  if (deep) {
+    const cap = 4 + Math.round((ripple(x, side + 21) + 1) * 1.6) + (hash2(along >> 1, side * 7 + 3) > 0.6 ? 1 : 0);
+    if (down < cap) return DEEP_CAP[down < cap - 3 ? 0 : down < cap - 1 ? 1 : 2];
+    if (down < cap + art.vine[x] - 4 && up > 3) return ICICLE[Math.floor(hash2(x, down >> 1) * ICICLE.length)];
+    const bare = (crag ? art.crag : art.dirt)[x + Math.max(0, Math.min(FACE_H - 1, z)) * FACE_W];
+    // 발치에 쌓인 눈
+    if (up < 2 + Math.round(ripple(x, side + 33) + 1)) return DEEP_CAP[up ? 1 : 2];
+    return mix(down < cap + 2 ? mul(bare, 0.78) : bare, 0x8ea2bb, 0.22);
+  }
   const tuft = 2 + Math.floor(hash2(along >> 1, side * 7 + 3) * 3);
   if (snow && down < tuft - 1) return SNOW[down ? 1 : 0];
   if (down < tuft) return TUFT[Math.floor(hash2(along, down + side * 13) * TUFT.length)];
@@ -180,7 +192,7 @@ function fall(along: number, z: number, down: number, up: number) {
  * canvas(평평하게 칠한 바닥, 왼쪽 끝 = 월드 left)에 view의 언덕을 칠하고 가리는 칸 그림 모음을 돌려준다. shader는 그 바닥을 칠한 무늬, snow는 눈이 쌓인 맵이다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, shader: Shader, snow: boolean): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, shader: Shader, snow: boolean, deep = false): Generator<void, HillCovers, void> {
   const { size } = view.hill;
   const back = (4 - view.r) % 4;
   const ctx = canvas.getContext('2d')!;
@@ -204,9 +216,9 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   for (let sum = 0; sum <= (size - 1) * 2; sum++) {
     let run: HillCover | null = null;
     for (let vx = Math.max(0, sum - size + 1); vx <= Math.min(size - 1, sum); vx++) {
-      const c = view.at(vx, sum - vx)!;
-      const key = c.x + c.y * size;
-      if (!view.covers.has(key)) {
+      const c = view.at(vx, sum - vx);
+      const key = c ? c.x + c.y * size : -1;
+      if (!c || !view.covers.has(key)) {
         run = null;
         continue;
       }
@@ -267,11 +279,30 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     return true;
   };
 
+  // 눈이 깊은 맵: 바탕 타일 둘레에 남은 풀도 눈이다(맵 가장자리 칸만 훑는다).
+  if (deep) {
+    for (let k = 0; k < size * size; k++) {
+      const vx = k % size;
+      const vy = Math.floor(k / size);
+      if (!view.at(vx, vy) || (view.at(vx - 1, vy) && view.at(vx + 1, vy) && view.at(vx, vy - 1) && view.at(vx, vy + 1))) continue;
+      const p = projectView(vx, vy);
+      for (let Y = Math.max(0, p.y - 10); Y < p.y + TILE_H + 10 && Y < H; Y++) {
+        for (let X = Math.max(0, p.x - left - 18); X < p.x - left + 18 && X < W; X++) {
+          const c = dst[X + Y * W];
+          const g = (c >> 8) & 255;
+          if (c >>> 24 && g > (c & 255) + 16 && g > ((c >> 16) & 255) + 24) dst[X + Y * W] = pack(g > 150 ? DEEP_CAP[0] : DEEP_CAP[1]);
+        }
+      }
+    }
+    yield;
+    t0 = performance.now();
+  }
+
   // 1. 낮은 땅(0단)에 지는 그늘
   for (let vy = 0; vy < size; vy++) {
     for (let vx = 0; vx < size; vx++) {
-      const c = view.at(vx, vy)!;
-      if (view.top(c) > 0) continue;
+      const c = view.at(vx, vy);
+      if (!c || view.top(c) > 0) continue;
       const a = view.at(vx - 1, vy);
       const b = view.at(vx, vy - 1);
       if (!(a && view.top(a)) && !(b && view.top(b))) continue;
@@ -299,9 +330,9 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   // 2. 높은 칸을 뒤에서 앞으로. 칸마다 화면 세로줄 32개를 뒤에서 앞으로 훑어, 윗면이 내려앉는 자리는 세로 면으로 채운다.
   for (let sum = 0; sum <= (size - 1) * 2; sum++) {
     for (let vx = Math.max(0, sum - size + 1); vx <= Math.min(size - 1, sum); vx++) {
-      const c = view.at(vx, sum - vx)!;
-      const top = view.top(c);
-      if (!top) continue;
+      const c = view.at(vx, sum - vx);
+      const top = c ? view.top(c) : 0;
+      if (!c || !top) continue;
       const p = projectView(c.vx, c.vy);
       const X0 = p.x - left - 16;
       let slot = -1;
@@ -319,7 +350,8 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         if (slot >= 0) cut[slot + col + (Y - slotTop) * sheet.width] = value;
       };
       const flat = !c.dx && !c.dy;
-      const light = 1 + c.level * LEVEL_LIGHT;
+      // 눈이 깊은 맵은 흰 바닥이 더 밝아질 자리가 없어, 단마다의 밝기를 바닥 무늬가 이미 담고 있다(workGround.ts snowfield).
+      const light = deep ? 1 : 1 + c.level * LEVEL_LIGHT;
       // 비탈 면이 바라보는 쪽(내려가는 쪽)에 따라 밝기가 조금 다르다.
       const tilt = flat ? 1 : c.dy < 0 ? 0.96 : c.dx < 0 ? 0.82 : 0.95;
       const behindL = view.at(c.vx - 1, c.vy);
@@ -385,7 +417,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
               } else {
                 const w = turnPoint(c.vx + u, c.vy + v, back, size);
                 rgb = shader(w.x, w.y, X0 + col, p.y + y);
-                if (snow) rgb = mix(rgb, FROST, FROST_ALPHA);
+                if (snow && !deep) rgb = mix(rgb, FROST, FROST_ALPHA);
                 rgb = mul(rgb, tilt);
                 // 오르막 결: 네 줄의 옅은 턱(위는 어둡게, 바로 아래는 밝게)
                 const climb = (c.dx ? (c.dx > 0 ? u : 1 - u) : c.dy > 0 ? v : 1 - v) * 4;
@@ -411,7 +443,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         for (let y = start; y < bottom; y++) {
           const z = TILE_H - r0 - y - 1;
           const up = bottom - 1 - y;
-          put(col, p.y + y, c.water ? mul(fall(along, z, y - start, up), leftSide ? 1 : 0.88) : mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag), f));
+          put(col, p.y + y, c.water ? mul(fall(along, z, y - start, up), leftSide ? 1 : 0.88) : mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag, deep), f));
         }
       }
       if (late()) {

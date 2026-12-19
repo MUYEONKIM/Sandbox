@@ -1,19 +1,20 @@
-import type { HillExit } from './hillMaps';
-import { exitCells } from './hillMaps';
+import type { HillExit, HillMapId } from './hillMaps';
+import { exitCells, hillMap } from './hillMaps';
 import type { MapId, Portal } from './maps';
 
 /**
  * 걸어서 이어지는 맵 짝(2026-12-19 언덕 1단계의 오픈월드 준비): 길 끝(맵, 변, 첫 칸, 폭)과 상대 맵의 맞은편 길 끝.
  * 길 끝 칸을 밟으면 상대 맵의 같은 줄 길 끝 바로 안쪽 칸에서 이어 걷는다. 포탈 그림·이름표·미니맵 점은 없다(Portal.secret).
- * 양쪽 폭은 같게 둔다. 짝을 한 줄 넣으면 두 맵에서 모두 이어진다.
+ * 두 맵의 크기와 모양은 달라도 된다(길 끝 칸은 각 맵의 글자 지도에서 찾음, exitCells). 양쪽 폭은 같게 둔다. 짝을 한 줄 넣으면 두 맵에서 모두 이어진다.
  */
 export interface LinkEnd extends HillExit {
-  map: MapId;
+  map: HillMapId;
 }
 
 export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'backhill', side: 'south', from: 11, width: 3 }, { map: 'lakeside', side: 'north', from: 11, width: 3 }],
   [{ map: 'backhill', side: 'west', from: 24, width: 3 }, { map: 'maplewood', side: 'east', from: 24, width: 3 }],
+  [{ map: 'backhill', side: 'north', from: 8, width: 3 }, { map: 'snowfield', side: 'south', from: 16, width: 3 }],
 ];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 보이지 않는 포탈 */
@@ -25,8 +26,8 @@ export function edgePortals(id: MapId, links = MAP_LINKS): Portal[] {
       [b, a],
     ] as const) {
       if (here.map !== id) continue;
-      const from = exitCells(here);
-      const to = exitCells(there);
+      const from = exitCells(hillMap(here.map), here);
+      const to = exitCells(hillMap(there.map), there);
       from.cells.forEach((cell, i) => {
         const out = to.cells[Math.min(i, to.cells.length - 1)];
         portals.push({

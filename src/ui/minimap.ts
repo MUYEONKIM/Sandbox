@@ -156,9 +156,10 @@ export class Minimap {
     const ctx = canvas.getContext('2d')!;
     for (let y = 0; y < hill.size; y++) {
       for (let x = 0; x < hill.size; x++) {
+        if (hill.isOutside(x, y)) continue;
         const cross = hill.crossingAt(x, y);
         const water = hill.isWater(x, y);
-        if (!cross && !water && !hill.isRaised(x, y)) continue;
+        if (!hill.ragged && !cross && !water && !hill.isRaised(x, y)) continue;
         ctx.fillStyle = cross ? COLOR_BRIDGE : water ? COLOR_WATER : hill.slopeAt(x, y) ? COLOR_SLOPE : this.lighter(RELIEF_LIGHT ** hill.levelAt(x, y));
         ctx.strokeStyle = ctx.fillStyle;
         ctx.lineWidth = 0.6;
@@ -172,8 +173,30 @@ export class Minimap {
         ctx.stroke();
       }
     }
+    if (hill.ragged) this.strokeShore(ctx, hill);
     this.relief = { turn, canvas };
     return canvas;
+  }
+
+  /** 정사각형이 아닌 맵의 테두리: 땅 칸과 맵 밖 칸이 맞닿은 변마다 긋는다(굵기와 색은 draw의 마름모와 같음). */
+  private strokeShore(ctx: CanvasRenderingContext2D, hill: Hill) {
+    ctx.beginPath();
+    for (let y = 0; y < hill.size; y++) {
+      for (let x = 0; x < hill.size; x++) {
+        if (hill.isOutside(x, y)) continue;
+        for (const [dx, dy, u0, v0, u1, v1] of [[-1, 0, 0, 0, 0, 1], [1, 0, 1, 0, 1, 1], [0, -1, 0, 0, 1, 0], [0, 1, 0, 1, 1, 1]]) {
+          if (!hill.isOutside(x + dx, y + dy)) continue;
+          const a = this.project(x + u0, y + v0);
+          const b = this.project(x + u1, y + v1);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        }
+      }
+    }
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#1f1510';
+    ctx.stroke();
   }
 
   /** 지역 전체지도가 열려 있으면 지도 버튼을 눌린 모양으로 */
@@ -285,23 +308,28 @@ export class Minimap {
       return;
     }
 
-    const [x0, y0, x1, y1] = this.bounds;
-    const corners = [
-      this.project(x0, y0),
-      this.project(x1 + 1, y0),
-      this.project(x1 + 1, y1 + 1),
-      this.project(x0, y1 + 1),
-    ];
-    ctx.beginPath();
-    ctx.moveTo(corners[0].x, corners[0].y);
-    for (const { x, y } of corners.slice(1)) ctx.lineTo(x, y);
-    ctx.closePath();
-    ctx.fillStyle = this.ground;
-    ctx.fill();
-    if (this.hill) ctx.drawImage(this.reliefArt(this.hill), 0, 0);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#1f1510';
-    ctx.stroke();
+    if (this.hill?.ragged) {
+      // 정사각형이 아닌 맵은 땅 칸과 테두리가 모두 구운 그림에 있다.
+      ctx.drawImage(this.reliefArt(this.hill), 0, 0);
+    } else {
+      const [x0, y0, x1, y1] = this.bounds;
+      const corners = [
+        this.project(x0, y0),
+        this.project(x1 + 1, y0),
+        this.project(x1 + 1, y1 + 1),
+        this.project(x0, y1 + 1),
+      ];
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (const { x, y } of corners.slice(1)) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.fillStyle = this.ground;
+      ctx.fill();
+      if (this.hill) ctx.drawImage(this.reliefArt(this.hill), 0, 0);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1f1510';
+      ctx.stroke();
+    }
 
     ctx.fillStyle = COLOR_BLOCK;
     for (const block of blocks) {

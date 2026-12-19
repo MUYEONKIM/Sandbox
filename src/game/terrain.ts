@@ -36,6 +36,11 @@ const SLOPES: Record<string, readonly [dx: number, dy: number, stairs: boolean]>
  * 0단의 물을 건너는 글자: '=' 나무다리, 'o' 징검돌. 걷는 높이는 둑과 같다.
  */
 const WATER = '~abcd';
+/**
+ * 맵 밖 글자(빈 칸): 땅이 없는 칸이다. 글자 지도는 정사각형 틀로 읽고(회전과 칸 번호 셈이 한 변 하나로 됨), 짧은 줄과 모자란 줄도 맵 밖으로 채운다.
+ * 그래서 가로와 세로가 다른 맵이나 테두리가 들쭉날쭉한 맵도 같은 자료로 적는다(2026-12-20 사용자 "맵 무조건 정사각형 아니어도 되고 더 크거나 작아도된다").
+ */
+const OUTSIDE = ' ';
 const CROSSINGS: Record<string, HillCrossing> = { '=': 'bridge', o: 'stones' };
 
 export type HillCrossing = 'bridge' | 'stones';
@@ -58,8 +63,10 @@ export class Hill {
   private readonly slopes = new Map<number, HillSlope>();
   private readonly water = new Set<number>();
   private readonly crossings = new Map<number, HillCrossing>();
+  /** 틀 안의 맵 밖 칸 */
+  private readonly voids = new Set<number>();
 
-  /** rows: 맵 한 줄(y)마다 글자 size개. '.'은 0단, '1'~'4'는 그 단, 비탈·계단은 SLOPES, 물은 WATER, 다리는 CROSSINGS 글자 */
+  /** rows: 맵 한 줄(y)마다 글자 size개까지. '.'은 0단, '1'~'4'는 그 단, 비탈·계단은 SLOPES, 물은 WATER, 다리는 CROSSINGS 글자, 빈 칸과 모자란 칸은 맵 밖 */
   constructor(
     readonly size: number,
     rows: readonly string[],
@@ -67,7 +74,11 @@ export class Hill {
     this.levels = new Uint8Array(size * size);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        const c = rows[y]?.[x] ?? '.';
+        const c = rows[y]?.[x] ?? OUTSIDE;
+        if (c === OUTSIDE) {
+          this.voids.add(x + y * size);
+          continue;
+        }
         const slope = SLOPES[c];
         const wet = WATER.indexOf(c);
         if (wet >= 0) {
@@ -94,6 +105,31 @@ export class Hill {
 
   private inside(x: number, y: number) {
     return x >= 0 && y >= 0 && x < this.size && y < this.size;
+  }
+
+  /** 땅이 없는 칸(틀 밖도 그렇다) */
+  isOutside(x: number, y: number) {
+    return !this.inside(x, y) || this.voids.has(x + y * this.size);
+  }
+
+  /** 틀 안에 맵 밖 칸이 있는지(정사각형이 아닌 맵) */
+  get ragged() {
+    return this.voids.size > 0;
+  }
+
+  /** 땅이 있는 칸을 모두 담는 가장 작은 사각형 [x0, y0, x1, y1] */
+  get bounds(): [number, number, number, number] {
+    const box: [number, number, number, number] = [this.size, this.size, -1, -1];
+    for (let y = 0; y < this.size; y++) {
+      for (let x = 0; x < this.size; x++) {
+        if (this.voids.has(x + y * this.size)) continue;
+        box[0] = Math.min(box[0], x);
+        box[1] = Math.min(box[1], y);
+        box[2] = Math.max(box[2], x);
+        box[3] = Math.max(box[3], y);
+      }
+    }
+    return box;
   }
 
   /** 칸의 단(비탈·계단은 아래쪽 단). 맵 밖은 0 */
@@ -124,7 +160,7 @@ export class Hill {
         cx += dx;
         cy += dy;
       }
-      return this.inside(cx, cy) && !this.isWater(cx, cy);
+      return !this.isOutside(cx, cy) && !this.isWater(cx, cy);
     };
     return shore(1, 0) && shore(-1, 0) ? 'x' : 'y';
   }
@@ -195,9 +231,9 @@ export class Hill {
     return null;
   }
 
-  /** 두 칸이 같은 단의 평평한 칸인지(점프, 여러 칸 가구) */
+  /** 두 칸이 같은 단의 평평한 칸인지(점프, 여러 칸 가구). 맵 밖 칸은 아니다. */
   sameFlat(ax: number, ay: number, bx: number, by: number) {
-    return !this.slopeAt(ax, ay) && !this.slopeAt(bx, by) && this.levelAt(ax, ay) === this.levelAt(bx, by);
+    return !this.isOutside(ax, ay) && !this.isOutside(bx, by) && !this.slopeAt(ax, ay) && !this.slopeAt(bx, by) && this.levelAt(ax, ay) === this.levelAt(bx, by);
   }
 
   /** 쏘거나 휘두르는 사람의 단: 비탈·계단 위에서는 위쪽 단으로 친다(오르며 위를 겨눌 수 있게). */
@@ -214,7 +250,7 @@ export class Hill {
       cells.set(key, { x, y, end: false });
       for (const [dx, dy] of this.crossingAxis(x, y) === 'x' ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]]) {
         const near = x + dx + (y + dy) * this.size;
-        if (this.inside(x + dx, y + dy) && !this.crossings.has(near) && !this.water.has(near)) cells.set(near, { x: x + dx, y: y + dy, end: true });
+        if (!this.isOutside(x + dx, y + dy) && !this.crossings.has(near) && !this.water.has(near)) cells.set(near, { x: x + dx, y: y + dy, end: true });
       }
     }
     for (const [key, { dx, dy }] of this.slopes) {
@@ -224,7 +260,7 @@ export class Hill {
       for (const side of [-1, 1]) {
         const ex = x + dx * side;
         const ey = y + dy * side;
-        if (this.inside(ex, ey) && !this.slopeAt(ex, ey)) cells.set(ex + ey * this.size, { x: ex, y: ey, end: true });
+        if (!this.isOutside(ex, ey) && !this.slopeAt(ex, ey)) cells.set(ex + ey * this.size, { x: ex, y: ey, end: true });
       }
     }
     return [...cells.values()];
@@ -271,6 +307,7 @@ export class HillView {
     for (let vy = 0; vy < n; vy++) {
       for (let vx = 0; vx < n; vx++) {
         const { x, y } = r ? turnPoint(vx, vy, back, n - 1) : { x: vx, y: vy };
+        if (hill.isOutside(x, y)) continue;
         const slope = hill.slopeAt(x, y);
         const dir = slope ? turnPoint(slope.dx, slope.dy, r, 0) : { x: 0, y: 0 };
         this.cells[vx + vy * n] = { vx, vy, x, y, level: hill.levelAt(x, y), dx: dir.x, dy: dir.y, stairs: slope?.stairs ?? false, water: hill.isWater(x, y) };
@@ -279,6 +316,7 @@ export class HillView {
     for (const c of this.cells) if (c && this.top(c) > 0 && this.hidesBehind(c)) this.covers.add(c.x + c.y * n);
   }
 
+  /** 보기 칸. 맵 밖이면 undefined(그리는 쪽은 높이 0의 빈 곳으로 본다) */
   at(vx: number, vy: number): HillViewCell | undefined {
     const n = this.hill.size;
     return vx < 0 || vy < 0 || vx >= n || vy >= n ? undefined : this.cells[vx + vy * n];

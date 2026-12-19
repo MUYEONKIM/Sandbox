@@ -6,6 +6,7 @@ import type { Building } from './map';
 import { HILL_MAP_IDS, hillMap } from './hillMaps';
 import type { DayPhase } from './daylight';
 import { XMAS_ORNAMENT_ART, XMAS_ORNAMENT_LIGHT } from './xmasArt';
+import { XMAS } from './xmasFlag';
 
 /**
  * 크리스마스 마을(2026-12-04, PM 기획 plan-xmas-friends-1204.md 5·6, 디자인 세션 14 xmas-design-1204.md 2판 안 1).
@@ -57,18 +58,22 @@ export { XMAS_SNOWY } from './xmasArt';
 /** 밤 빛 진하기(디자인: 아침 0, 노을 0.55, 저녁 1, 새벽 0.65) */
 export const XMAS_GLOW_ALPHA: Record<DayPhase, number> = { morning: 0, sunset: 0.55, evening: 1, dawn: 0.65 };
 
-/** 눈이 쌓이는 언덕 맵(hillMaps.ts snowless를 적은 맵은 뺌) */
-const SNOWY_HILLS = HILL_MAP_IDS.filter((id) => !hillMap(id).snowless);
+/** 크리스마스와 상관없이 늘 눈이 깊은 언덕 맵(hillMaps.ts deepSnow) */
+export const DEEP_SNOW_MAPS = new Set<string>(HILL_MAP_IDS.filter((id) => hillMap(id).deepSnow));
+/** 흰 눈밭 위에서 눈송이가 보이는 빛깔 */
+export const DEEP_SNOW_FLAKE = 0xa6c3e2;
+/** 크리스마스에 눈이 쌓이는 언덕 맵(hillMaps.ts snowless를 적은 맵은 뺌) */
+const SNOWY_HILLS = HILL_MAP_IDS.filter((id) => !hillMap(id).snowless && !hillMap(id).deepSnow);
 
 /**
- * 그림 위쪽에 눈을 얹는 맵: 시작마을과 작업장 넷, 높낮이가 있는 맵(hillMaps.ts). 내리는 눈은 2026-12-06부터 모험 맵과 건물 안(maps.ts INDOOR)을 뺀 모든 바깥 맵이다(GameScene.syncSnow).
+ * 지금 그림 위쪽에 눈을 얹는 맵: 크리스마스의 시작마을과 작업장 넷, 높낮이가 있는 맵(hillMaps.ts), 그리고 늘 눈이 깊은 맵. 내리는 눈은 2026-12-06부터 모험 맵과 건물 안(maps.ts INDOOR)을 뺀 모든 바깥 맵이다(GameScene.syncSnow).
  */
-export const SNOW_MAPS = new Set<string>(['plains', 'quarry', 'logging', 'gathering', 'fishing', ...SNOWY_HILLS]);
+export const SNOW_MAPS = new Set<string>([...(XMAS ? ['plains', 'quarry', 'logging', 'gathering', 'fishing', ...SNOWY_HILLS] : []), ...DEEP_SNOW_MAPS]);
 /**
- * 바닥 눈 얼룩·서리를 칠하는 맵. 시작마을은 눈 덮인 들판 바닥 그림(campfire.ts VILLAGE_FIELD -snow 판)에 서리·눈 더미가 이미 있어 빼고,
+ * 지금 바닥 눈 얼룩·서리를 칠하는 맵. 늘 눈이 깊은 맵은 바닥 무늬 자체가 눈이라 들지 않는다. 시작마을은 눈 덮인 들판 바닥 그림(campfire.ts VILLAGE_FIELD -snow 판)에 서리·눈 더미가 이미 있어 빼고,
  * 낚시터는 겨울 배경에서 바닥을 굽으므로 뺀다.
  */
-export const SNOW_GROUND_MAPS = new Set<string>(['quarry', 'logging', 'gathering', ...SNOWY_HILLS]);
+export const SNOW_GROUND_MAPS = new Set<string>(XMAS ? ['quarry', 'logging', 'gathering', ...SNOWY_HILLS] : []);
 
 // ───────── 트리 장식(이미 있는 꾸미기 장식 72종을 줄인 그림, 7판) ─────────
 
@@ -361,13 +366,15 @@ export class SnowFall {
     return this.layers.length > 0;
   }
 
-  show() {
+  /** tint: 흰 눈밭 위에서도 눈송이가 보이게 입히는 빛깔(늘 눈이 깊은 맵) */
+  show(tint = 0xffffff) {
+    for (const l of this.layers) l.sprite.setTint(tint);
     if (this.layers.length) return;
     const cam = this.scene.cameras.main;
     const phone = cam.width <= 620;
     const add = (key: SpriteName, speed: number, sway: number, depth: number) => {
       if (!this.scene.textures.exists(key)) this.scene.textures.addImage(key, sprite(key));
-      const s = this.scene.add.tileSprite(0, 0, cam.width, cam.height, key).setOrigin(0, 0).setScrollFactor(0).setDepth(depth);
+      const s = this.scene.add.tileSprite(0, 0, cam.width, cam.height, key).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setTint(tint);
       this.layers.push({ sprite: s, speed, sway });
     };
     add('xmas/snow-far', 14, 4, this.depth);
