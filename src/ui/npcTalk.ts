@@ -10,21 +10,26 @@ import { Modal } from './modal';
  * "대화창 행인 사진 더 크게 왼쪽 공간 전체 차지하게"로 두 칸이 됨).
  * 화면 아래 가운데(아래 상태 막대 위). 왼쪽 세로 한 칸 전체가 얼굴 칸, 오른쪽 칸에 위부터 이름(직업 NPC는 직함, 주민은 이름)과 그 오른쪽 친밀도 하트
  * (같은 날 사용자 "이름 옆에 '하트' 아이콘단계로 빈하트, 꽉찬하트", 숫자는 보이지 않음, 점수를 모르면 하트 없음),
- * 대사(2~6줄, 넘치면 대사 칸만 스크롤), 오른쪽 아래 단추 [선물하기](2026-12-18, 서버가 선물을 받을 때, 누르면 내 물건 창이 따로 뜸) [업무 창으로](직업 NPC만).
+ * 대사(2~6줄, 넘치면 대사 칸만 스크롤), 오른쪽 아래 단추 [대화하기](2026-12-19, AI 대화가 켜졌을 때, 누르면 사라짐)
+ * [선물하기](2026-12-18, 서버가 선물을 받을 때, 누르면 내 물건 창이 따로 뜸) [업무 창으로](직업 NPC만). 휴대폰에서 단추가 셋이거나 [대화하기]를 누른 뒤면 얼굴 칸 아래에 창 폭 한 줄로 둔다.
  * 닫기는 창 오른쪽 위 X(같은 날 사용자 "닫기 버튼이 아닌, 창 우측상단에 x 표시 아이콘으로").
- * AI 대화(2026-12-18, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/AI_TALK_DESIGN_1218.md 2절): 고정 대사 아래에 점 세 개, NPC 한 마디와
+ * AI 대화(2026-12-18, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/AI_TALK_DESIGN_1218.md 2절): 2026-12-19 사용자 "상호작용을 하면 바로 , 대화하기 로 넘어가는게 아니라,
+ * 아래 선택지에 대화하기 버튼이 따로 있고 이를 누르면 넘어간다"로 [대화하기]를 눌러야 시작한다(그 전에는 서버에 부탁하지 않고 창도 AI가 꺼진 창과 같음). 시작하면 고정 대사 아래에 점 세 개, NPC 한 마디와
  * 선택지 2~3개, 고른 말(다른 색)과 대답, [계속]을 둔다. 실패하면 점을 지우고 [계속]만, 상한이면 talk_tired 한 줄만(오류·안내 글 없음).
  * 직접 말하기(2026-12-18, 같은 문서 11절): 대사 칸 아래에 한 줄 쓰는 칸과 [말하기]. 선택지를 고르거나 직접 쓰거나 둘 중 하나다.
  * 쓴 말은 고른 말과 같은 색으로, 글자로만 그린다(textContent). 실패하면 선택지와 쓴 말을 되돌린다.
  * 안내·조건·다음 단계 같은 글은 넣지 않는다. 내 물건 창도 물건 그림·이름·주는 개수·가진 수만 쓴다. 선택지에 점수·효과 표시는 없다.
  */
 export interface NpcTalkFace {
-  /** 그림(캔버스·이미지)과 그 안에서 자를 칸 */
+  /** 그림(캔버스·이미지)과 그 안에서 자를 칸(머리 맨 위부터 발까지, 그려진 픽셀의 바깥 네모) */
   source: CanvasImageSource;
   sx: number;
   sy: number;
   sw: number;
   sh: number;
+  /** 배율을 정하는 머리 칸: 창이 가장 낮을 때도 이만큼은 보인다 */
+  headW: number;
+  headH: number;
 }
 
 /** 내 물건 창의 줄 하나: 그림, 물건 이름, 한 번에 주는 개수, 가진 수(주는 개수보다 적으면 누르지 못하는 모양만) */
@@ -101,19 +106,26 @@ const TOP_GAP = 8;
 const KEYBOARD_MIN = 120;
 /** 자판이 올라왔을 때 대사 칸의 가장 낮은 높이(CSS px, 휴대폰 두 줄, 제가 정한 것) */
 const BODY_MIN = 48;
+/** [대화하기]를 누른 뒤 쓰는 줄이 누름을 받지 않는 시간(ms, 제가 정한 것: 두 번 누르기 간격) */
+const START_GUARD_MS = 400;
 /** 잠깐 떠 있는 알림 층은 자리를 정할 때 보지 않는다 */
 const FLOATING = ['announce', 'toasts', 'notices', 'map-tags'];
 
 const isPhone = () => window.innerWidth <= PHONE_MAX_W;
 
 /**
- * 얼굴 칸 치수(제가 정한 것). 칸은 얼굴(주민·행인 머리 판 18×20, 직업 NPC 머리 16×16, 얼굴이 없으면 18×20)을 정수 배율 k로 키운 크기에
- * 안쪽 여백(pad)과 테 1을 더한 폭이고, 높이는 창 안쪽 위에서 아래까지다. k는 kMax부터 낮추며 ① 얼굴이 창 가장 낮은 안쪽 높이
+ * 얼굴 칸 치수(제가 정한 것). 칸은 머리(주민 18×20, 직업 NPC 16×16, 모자 챙이 넓은 직업 NPC와 얼굴이 없을 때 18×20)를 정수 배율 k로 키운 크기에
+ * 안쪽 여백(pad)과 테 1을 더한 폭이고, 높이는 창 안쪽 위에서 아래까지다. 몸까지의 폭(sw)이 더 넓으면 그 폭에 테만 더한다(주민 sw 20인 둘: PC 162·휴대폰 122).
+ * 그림은 머리 맨 위부터 발까지를 칸 위쪽에 붙여 한 번 그리고 칸이 아래를 자른다(2026-12-19). 그래서 [대화하기]로 창이 높아지면 같은 자리에서 아래만 더 보인다.
+ * k는 kMax부터 낮추며 ① 얼굴이 창 가장 낮은 안쪽 높이
  * (minH: 이름 한 줄·대사 2줄일 때 오른쪽 칸 높이, style.css와 같은 값)에 들고 ② 오른쪽 칸이 대사 한 줄 TEXT_CHARS자와 단추 줄보다 넓은 가장 큰 값이다.
  * PC 560 창: 주민 k 8(144×160, 칸 156), 직업 NPC 10(160×160, 칸 172). 휴대폰 343 창: 주민 6(108×120, 칸 116), 직업 NPC 7(112×112, 칸 120).
  * (휴대폰 직업 NPC는 [닫기]가 있던 때 단추 둘 204px 때문에 5였다.)
+ * 휴대폰에서 단추가 셋([대화하기]를 누르기 전 직업 NPC)이거나 [대화하기]를 누른 뒤면 단추 줄을 얼굴 칸 아래로 내리고(npc-talk-wide) 폭을 세지 않는다.
  */
 const FACE_SLOT = { w: 18, h: 20 };
+/** 발끝에서 이만큼(그림 px) 위부터 칸 아래 끝까지 바닥 색을 깐다(제가 정한 것): 몸이 다 보이고도 남는 자리가 서 있는 바닥으로 보이게 */
+const FLOOR_ROWS = 6;
 /**
  * 하트(제가 정한 것): 펫 돌보기 하트 그림(pets/pet-fx의 heart 칸 7×6)을 그대로 꽉 찬 하트로, 안을 HEART_EMPTY 색으로 칠한 것을 빈 하트로 쓴다.
  * 배율은 이름 글자 크기 × HEART_EM ÷ 6을 반올림한 정수(PC 21px·휴대폰 18px 모두 3)이고, 화면 픽셀로도 정수배(배율 × DPR 반올림, DPR 1.5에서 5)다. 하트 사이는 그림 1px.
@@ -131,24 +143,30 @@ const TEXT_CHARS = 11;
 const SCROLLBAR = 8;
 
 /**
- * 얼굴 칸 폭과 얼굴 배율을 정해 그린다. 얼굴은 칸에 드는 가장 큰 정수 배율(CSS px)로 키우고, 실제 화면 픽셀로도 정수배가 되게
- * (배율 × DPR을 내림) 그림판을 만들어 가운데에 둔다. 그래서 비정수 DPR에서도 픽셀이 뭉개지지 않는다.
+ * 얼굴 칸 폭과 배율을 정해 그린다. 머리가 칸에 드는 가장 큰 정수 배율(CSS px)로 키우고, 실제 화면 픽셀로도 정수배가 되게
+ * (배율 × DPR을 내림) 그림판을 만들어 칸 위쪽 가운데에 둔다. 그래서 비정수 DPR에서도 픽셀이 뭉개지지 않는다.
+ * 그림판은 배율이 바뀔 때만 다시 그린다(창 높이가 바뀌는 것은 칸이 자르는 자리만 바꿈).
  */
 function layoutFace(box: HTMLElement, faceBox: HTMLElement, canvas: HTMLCanvasElement, body: HTMLElement, row: HTMLElement | null, face: NpcTalkFace | null | undefined) {
   const L = FACE_LAYOUT[isPhone() ? 'phone' : 'pc'];
+  const wide = isPhone() && (box.classList.contains('npc-talk-ai-on') || (!!row && row.childElementCount > 2));
+  box.classList.toggle('npc-talk-wide', wide);
   const cs = getComputedStyle(box);
   const inner = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   let buttons = 0;
-  if (row) {
+  if (row && !wide) {
     const list = [...row.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
     buttons = list.reduce((sum, c) => sum + c.offsetWidth, 0) + Math.max(0, list.length - 1) * parseFloat(getComputedStyle(row).columnGap || '0');
   }
   const minRight = Math.max(parseFloat(getComputedStyle(body).fontSize) * TEXT_CHARS + SCROLLBAR, buttons);
   const edge = 2 * (L.pad + 1);
-  const slot = face ? { w: face.sw, h: face.sh } : FACE_SLOT;
+  const slot = face ? { w: face.headW, h: face.headH } : FACE_SLOT;
   let k = L.kMax;
   while (k > 1 && (slot.h * k + edge > L.minH || inner - (slot.w * k + edge) - L.gap < minRight)) k--;
-  faceBox.style.width = `${slot.w * k + edge}px`;
+  const boxW = Math.max(slot.w * k + edge, (face?.sw ?? 0) * k + 2);
+  faceBox.style.width = `${boxW}px`;
+  // 단추 줄이 아래로 내려간 창은 칸을 머리 높이까지만 둔다
+  faceBox.style.minHeight = wide ? `${slot.h * k + edge}px` : '';
   if (!face) {
     canvas.width = canvas.height = 0;
     return;
@@ -158,6 +176,10 @@ function layoutFace(box: HTMLElement, faceBox: HTMLElement, canvas: HTMLCanvasEl
   const kd = Math.max(1, Math.floor(k * dpr + 1e-6));
   const w = face.sw * kd;
   const h = face.sh * kd;
+  canvas.style.top = `${Math.round(L.pad * dpr) / dpr}px`;
+  canvas.style.left = `${Math.round(((boxW - 2) * dpr - w) / 2) / dpr}px`;
+  faceBox.style.setProperty('--npc-floor', `${Math.round(L.pad * dpr + (face.sh - FLOOR_ROWS) * kd) / dpr}px`);
+  if (canvas.width === w && canvas.height === h) return;
   canvas.width = w;
   canvas.height = h;
   canvas.style.width = `${w / dpr}px`;
@@ -317,13 +339,10 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   body.tabIndex = -1;
   /** 대사 칸에 보이는 대사(선물을 받아들이면 고마움 대사 한 줄로 바뀜) */
   let shown = options.lines;
-  // AI 대화 칸(대사 아래)
+  // AI 대화 칸(대사 아래, [대화하기]를 누르기 전에는 비어 있음)
   const ai = options.ai;
   const aiBox = ai ? document.createElement('div') : null;
-  if (aiBox) {
-    aiBox.className = 'npc-talk-ai';
-    modal.box.classList.add('npc-talk-ai-on');
-  }
+  if (aiBox) aiBox.className = 'npc-talk-ai';
   const showLines = () => {
     body.replaceChildren();
     for (const line of shown) element('npc-talk-line', body).textContent = line;
@@ -335,6 +354,8 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   // 물건을 누르면 서버에 보내고, 받아들이면 그 창을 닫고 고마움 대사 한 줄과 새 하트, 거절이면 그 창 위쪽에 한 줄 글.
   const gift = options.gift;
   let giftList: Modal | null = null;
+  /** [대화하기]를 눌러 AI 대화를 시작했음 */
+  let talking = false;
   /** 늦게 온 답을 버리는 번호(선물로 AI 칸을 처음으로 돌리면 늘림) */
   let aiGen = 0;
   /** 이 창에서 받은 턴이 있음 */
@@ -349,15 +370,14 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   let picking = false;
   /** 다음 턴을 기다림 */
   let asking = false;
-  // 직접 말하기: 대사 칸 아래 한 줄(대사 칸이 스크롤되어도 늘 보임)
-  const sayRow = ai && ai.sayChars > 0 ? element('npc-talk-say', main, 'form') as HTMLFormElement : null;
+  // 직접 말하기: 대사 칸 아래 한 줄(대사 칸이 스크롤되어도 늘 보임). [대화하기]를 누르면 창에 넣는다
+  const sayRow = ai && ai.sayChars > 0 ? document.createElement('form') : null;
+  if (sayRow) sayRow.className = 'npc-talk-say';
   const sayInput = sayRow ? (element('npc-talk-say-input', sayRow, 'input') as HTMLInputElement) : null;
-  if (sayRow) modal.box.classList.add('npc-talk-say-on');
   const saySend = sayRow ? (element('npc-talk-say-send', sayRow, 'button') as HTMLButtonElement) : null;
   /** 보내는 단추: 쓴 말이 있고 답을 기다리는 중이 아닐 때만. 쓰는 칸은 늘 쓸 수 있다(막으면 휴대폰 자판이 내려감). 더 이야기하지 못하면 줄을 지운다. */
   const sayEnd = () => {
     sayRow?.remove();
-    modal.box.classList.remove('npc-talk-say-on');
   };
   const saySync = () => {
     if (!sayInput || !saySend) return;
@@ -494,9 +514,9 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     saySync();
     aiShown(mine);
   };
-  /** 선물 고마움 대사가 보이면 AI 칸을 비우고, 다음 턴은 [계속]으로 시작한다(기획 2-1) */
+  /** 선물 고마움 대사가 보이면 AI 칸을 비우고, 다음 턴은 [계속]으로 시작한다(기획 2-1). 대화를 시작하기 전이면 [대화하기]가 남아 있어 할 일이 없다. */
   const aiAfterGift = () => {
-    if (!aiBox) return;
+    if (!aiBox || !talking) return;
     aiGen++;
     picking = false;
     asking = false;
@@ -527,6 +547,24 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       if (e.key === 'Enter' && e.isComposing) e.preventDefault();
     });
     saySync();
+  }
+  if (ai) {
+    // AI 대화를 시작한다: 이 단추를 거두고, 높은 대사 칸과 쓰는 줄을 두고, 첫 턴을 부탁한다
+    const start = modal.button('대화하기', () => {
+      talking = true;
+      start.remove();
+      if (row && !row.childElementCount) row.remove();
+      modal.box.classList.add('npc-talk-ai-on');
+      if (sayRow) {
+        main.insertBefore(sayRow, row?.isConnected ? row : null);
+        // 휴대폰은 쓰는 줄이 이 단추가 있던 자리에 온다. 두 번 누른 둘째 누름에 자판이 올라오지 않게 잠깐 받지 않는다.
+        sayRow.inert = true;
+        window.setTimeout(() => (sayRow.inert = false), START_GUARD_MS);
+      }
+      void askAi();
+      return false;
+    });
+    start.classList.add('npc-talk-start');
   }
   if (gift) {
     modal.button('선물하기', () => {
@@ -596,7 +634,6 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     backdrop.style.paddingBottom = floor === undefined ? '' : `${Math.max(0, rootBox.bottom - floor) + gap}px`;
   };
   place();
-  if (ai) void askAi();
   const onResize = () => place();
   window.addEventListener('resize', onResize);
   // 자판이 오르내리는 동안 자리를 다시 잰다(한 화면에 한 번만). 초점이 쓰는 칸에 있을 때만 듣는다.
