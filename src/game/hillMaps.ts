@@ -3,6 +3,7 @@ import type { BlockId } from '../blocks';
 import { MAP_SIZE } from '../config';
 import type { MapInfo } from './maps';
 import { BACKHILL } from './hills/backhill';
+import { LAKESIDE } from './hills/lakeside';
 
 /**
  * 높낮이가 있는 바깥 맵 목록(2026-12-19 언덕 1단계, 사용자 "언덕 뒷산맵은 해당 맵을 통해서 다른맵들도 많이 생성해 오픈월드의 느낌으로 진행할것이다").
@@ -20,8 +21,8 @@ export interface HillExit {
   width: number;
 }
 
-/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀 */
-export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry';
+/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임) */
+export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel';
 
 export interface HillMap {
   /** MAPS에 넣을 값(바닥 타일은 공통이라 뺌) */
@@ -48,6 +49,7 @@ export interface HillMap {
 
 export const HILL_MAPS = {
   backhill: BACKHILL,
+  lakeside: LAKESIDE,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;

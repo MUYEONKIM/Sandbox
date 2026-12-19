@@ -728,6 +728,9 @@ function farm(size: number): Shader {
 // (크리스마스에는 높을수록 눈이 덮인다). 재질은 공원 바닥 타일 무늬(parkPattern.ts)다. 절벽·비탈·계단은 이 그림을 다 칠한 뒤 terrainArt.ts가 얹는다.
 const HILL_MEADOW = [0x68a03e, 0x72aa46, 0x7cb44e];
 const PEBBLES = [0xa8a196, 0x8f887c, 0xc0b9ab];
+/** 모래와 자갈: 들판 바닥 타일(room/room-tiles-field.png)의 모래빛 흙·자갈 섞인 흙과 같은 색 */
+const SAND = [0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4];
+const SAND_STONES = [0xbab3a3, 0xbda170, 0xa39c8d];
 
 /** 점에서 칸 조건에 맞는 가장 가까운 칸까지의 거리(칸). reach보다 멀면 reach */
 function cellDistance(size: number, res: number, reach: number, match: (x: number, y: number) => boolean) {
@@ -795,6 +798,18 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   yield;
   const dry = soilAt('dry');
   yield;
+  const sand = soilAt('sand');
+  const gravel = soilAt('gravel');
+  if (sand || gravel) yield;
+  /** 모래밭의 한 픽셀(모래도 자갈도 아니면 −1). 물에 닿는 자리는 젖어 어둡다. */
+  const beach = (gx: number, gy: number, sx: number, sy: number, blur: number, near: number): Color => {
+    const stony = gravel !== null && gravel.at(gx, gy) > 0.3 + blur;
+    if (!stony && !(sand && sand.at(gx, gy) > 0.3 + blur)) return -1;
+    const run = (sx + Math.floor(hash2(sy, 61) * 5)) >> 2;
+    const h = hash2(run, sy);
+    const c = hash2(sx >> 1, sy + 7) > (stony ? 0.74 : 0.97) ? SAND_STONES[(hash2(sy, sx >> 1) * 3) | 0] : SAND[(h * SAND.length) | 0];
+    return near < 0.3 ? shade(c, near < 0.12 ? 0.74 : 0.85) : c;
+  };
   const shore = cellDistance(size, 8, 1, wet);
   yield;
   // 절벽 밑: 이 칸보다 높은 칸(비탈의 입구는 빼고)까지의 거리
@@ -818,6 +833,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const blur = (h - 0.5) * 0.16;
     if (stone && stone.at(gx, gy) > 0.3 + blur) return sample(tex.stone, sx, sy);
     const near = shore.at(gx, gy) + w * 0.5;
+    const wash = beach(gx, gy, sx, sy, blur, near);
+    if (wash >= 0) return wash;
     if (near < 0.34) return h > 0.9 ? PEBBLES[(hash2(sy, sx) * 3) | 0] : shade(sample(tex.dirt, sx, sy), near < 0.12 ? 0.82 : 0.94);
     const d = first.d.at(gx, gy) + w;
     if (d < pathHalf) return d > pathHalf - 0.14 && h > 0.4 ? (XMAS ? 0x9d8f80 : 0x8a6a40) : sample(tex.dirt, sx, sy);
@@ -833,6 +850,9 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   yield;
   const depth = cellDistance(size, 8, 1.5, (x, y) => !wet(x, y));
   yield;
+  // 넓은 호수는 물가에서 멀수록 더 깊은 빛깔이 된다(개울과 작은 못은 여기까지 닿지 않음).
+  const broad = cellDistance(size, 2, 5, (x, y) => !wet(x, y));
+  yield;
   const swirl = new Field(size, 4, (x, y) => noise(x * 0.8, y * 0.8, 37) * 1.6);
   // 폭포가 떨어지는 자리까지의 거리
   const falls = cellDistance(size, 4, 1.6, (x, y) => hill.isWater(x, y) && hill.levelAt(x, y) > 0);
@@ -847,14 +867,17 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     }
     let c = mix(SHALLOW, MID, at * 1.1);
     if (at > 0.9) c = mix(c, DEEP, (at - 0.9) * 0.9);
+    const far = broad.at(gx, gy) + (h - 0.5) * 0.5;
+    if (far > 2) c = mix(c, DEEP, (far - 2) * 0.28);
     // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
     if (at < (XMAS ? 0.2 : 0.07) + wave.at(gx, gy) * 0.2) return XMAS ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : 0xbfe0ea;
     if (frac(at * 2.2 + swirl.at(gx, gy)) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
     if ((sx * 7 + sy * 13) % 151 === 0) c = 0xe8f6ff;
     return c;
   };
-  const bank: Shader = (_gx, _gy, sx, sy) => {
+  const bank: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx >> 1, sy);
+    if (beach(gx, gy, sx, sy, 0, 1) >= 0) return h > 0.6 ? 0xb89f6c : 0xa58d5d;
     return h > 0.8 ? 0x8e8270 : h > 0.4 ? 0x74573a : 0x664b31;
   };
   return { ground, water, bank };

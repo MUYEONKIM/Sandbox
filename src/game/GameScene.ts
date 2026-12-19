@@ -5575,6 +5575,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 포탈을 타면 화면을 어둡게 한 사이에 맵을 바꾼다. arrival을 주면 그 칸에 선다(없으면 arrivalFor).
    * onFoot은 길 끝에서 이어진 맵으로 걸어 넘어간 것(mapLinks.ts): 포탈 소리가 없고 누르고 있던 방향으로 이어 걷는다.
+   * 이때는 화면 방향도 들고 간다. 맵마다 기억한 방향이 다르면 누르던 키가 온 쪽을 가리켜 길 끝에서 두 맵을 오락가락하기 때문이다.
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false) {
     this.clearRoute();
@@ -5588,6 +5589,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const riding = this.mapId === 'elevator' || this.mapId === 'villa_lift';
     if (!riding && !this.doorPass && !onFoot) sound.play(to === 'hideout' ? 'secret' : 'portal');
     const cam = this.cameras.main;
+    if (onFoot && canTurn(to)) saveTurn(to, viewTurn());
     this.bakeAhead(to);
     const arrive = () => {
       if (riding) sound.play('elevator');

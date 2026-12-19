@@ -344,6 +344,7 @@ export function generateMap(id: MapId): GameMap {
 /**
  * 높낮이가 있는 맵의 블록 금지 칸(2026-12-19): 비탈·계단과 그 두 끝 칸(사용자 "그렇게 해"), 다리·징검돌과 그 두 끝 칸, 포탈·도착 칸과 그 둘레 2칸, 길 끝과 그 둘레 2칸,
  * 지나갈 수 있는 꾸밈(꽃·풀·침낭 등)이 있는 칸(꾸밈은 지울 수 없어 블록과 겹쳐 보임). 나무·막는 꾸밈·물은 solid와 terrain이 막는다.
+ * 길 끝은 다른 맵과 이어지기 전이나 뒤나 같은 칸을 막는다(이어진 길의 보이지 않는 포탈은 따로 셈하지 않음). 그래서 새 맵을 이어도 예전 맵의 서버 표는 그대로다.
  * 비탈·계단·다리의 두 끝 칸은 바닥 타일은 깔 수 있다(다른 까닭으로도 금지인 칸은 빼고). 서버 금지 표(map_closed_rows, 20261219000000_hill_reserved.sql)는
  * 이 맵에서 World.canPlace가 답하는 값과 칸마다 같다. 맵 자료를 바꾸면 표도 다시 만든다.
  */
@@ -353,7 +354,7 @@ export function hillReserved(id: HillMapId, hill: Hill): { cells: Tile[]; tileOp
   const ends = new Set<number>();
   for (const { x, y, end } of hill.keepCells()) (end ? ends : closed).add(x + y * size);
   const around = [
-    ...portalsOf(id).flatMap((p) => [{ x: p.x, y: p.y }, p.landing]),
+    ...portalsOf(id).flatMap((p) => (p.edge ? [] : [{ x: p.x, y: p.y }, p.landing])),
     ...hillMap(id).exits.flatMap((exit) => exitCells(exit, size).cells),
   ];
   for (const { x, y } of around) {
