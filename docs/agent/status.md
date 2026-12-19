@@ -2,6 +2,13 @@
 
 배포했거나, 기획이 바뀌었거나, 배포하지 않은 변경을 남긴 채 일을 멈출 때 이 문서를 고친다. 마지막 수정: 2026-12-20.
 
+**이어받는 세션에게(2026-12-20 아흔넷째 배포, NPC AI 대화를 [계속] 없이 이어지게, code37, 워크트리 `C:\Users\its\iso-sandbox-npc-talk` 브랜치 `npc-talk-flow`, 아흔셋째 배포 커밋 `53f0617` 위)**: 사용자 "npc대화하기에서 내가 계속 버튼을 눌러야, ai가 다시 질문하고 선택지 3개 나오는게 뭔가 자연스럽지 않은 느낌인데 추천하는 방법이 있어?" → PM이 다섯 가지를 권하고 "추천대로 바꿔"(PM 전달).
+- **바뀐 것**: 고르면 대답 뒤에 다음 말과 선택지 3개가 저절로 나옴, 고르는 순간 다음 턴을 미리 만듦, 한 이야기를 두세 번 이어 감, 지난 말이 채팅처럼 남음, 직접 말하기에도 같은 방식. 한도와 친밀도 규칙은 그대로. 낮은 화면에서 대화창이 아래 막대까지 덮음. 규칙은 game.md 'AI 대화'의 '이어지는 대화'·'화면'.
+- **고친 파일**: `src/ui/npcTalk.ts`, `src/net/aiTalk.ts`, `src/game/npcAiTalk.ts`, `src/style.css`, `src/updates.ts`(2026-12-20 묶음 셋째 항목), game.md, 이 문서. Edge Function은 바꾸지 않았다.
+- **새 SQL 하나, 2026-12-20에 운영에 들어갔다**(code37이 읽기만으로 확인: 확인 칸 모두 true, 함수 일곱 개와 글 'flow'의 md5가 로컬과 같음): `20261220100000_ai_talk_flow.sql`(설정 두 줄 `ai.thread_min`·`ai.thread_max`, 글 'flow' 한 줄, 함수 일곱 개. 표는 그대로). 다시 실행해도 같다. 이어 가기만 끄려면 두 설정을 1로.
+- **확인하지 못한 것**: 실제 휴대폰의 자판과 스크롤, 실제 사이트에서 로그인해 이야기하기. 마지막으로 다듬은 글(선택지 되풀이 막기)로는 실제 대화 14번만 만들어 봤다.
+- **배포**: 사용자가 code37 창에 직접 "배포해 줘"(2026-12-20).
+
 **이어받는 세션에게(2026-12-20 아흔셋째 배포, 새 맵 '눈 고원', code38, 워크트리 `C:\Users\its\iso-sandbox-lake` 브랜치 `snow-1`, 아흔두째 배포 커밋 `aab16b7` 위)**: PM 전달 사용자 "눈 고원", 배치는 사진을 보고 "이대로 확정"(2026-12-20). 뒷산 북쪽 길 끝에서 걸어서 이어진다. 처음 46×46칸으로 만들었다가 사용자 "맵 무조건 정사각형 아니어도 되고 더 크거나 작아도된다"로 60×53칸 안의 들쭉날쭉한 모양으로 다시 만들었다.
 - **눈 고원 것**: 새 파일 `src/game/hills/snowfield.ts`, `src/art/deepSnow.ts`, `supabase/migrations/20261220000000_snowfield_closed.sql`. 고친 파일은 두 묶음이다. 크기와 모양을 자료에서 읽기: `src/game/hillMaps.ts`·`mapLinks.ts`·`map.ts`·`terrain.ts`·`hillTurn.ts`, `src/art/hillFloor.ts`·`terrainArt.ts`·`workGround.ts`, `src/ui/minimap.ts`, `src/iso.ts`(주석만). 늘 눈이 깊은 맵(`deepSnow`): `src/game/xmas.ts`·`GameScene.ts`, `src/art/workGround.ts`·`terrainArt.ts`·`sprites.ts`, `src/main.ts`. 그 밖에 `src/updates.ts`, game.md, 이 문서. 규칙은 game.md '높낮이가 있는 새 맵'의 '크기와 모양'·`deepSnow`, '눈 고원'.
 - **새 SQL 하나, 운영에서 실행한 뒤 푸시한다. 2026-12-20에 운영에 들어갔다**(code38이 읽기만으로 확인, 7칸 모두 true): `20261220000000_snowfield_closed.sql`(`map_closed_rows`에 눈 고원 53줄만 넣음, 한 줄 60글자. 표·함수·정책·다른 맵의 줄은 그대로). 맨 아래 select가 확인 한 줄이고 7칸 모두 true여야 한다. 지금 배포된 화면과 함께 돌아도 된다. 로컬에는 들어갔고 두 번 더 실행해도 같았다.
@@ -161,6 +168,9 @@
 ## 배포
 
 위가 최근이다. 각 배포의 커밋은 `git log`로 본다.
+
+- **NPC AI 대화를 [계속] 없이 이어지게(2026-12-20 아흔넷째 배포, 사용자가 code37 창에 직접 "배포해 줘", SQL `20261220100000_ai_talk_flow.sql` 운영 실행·확인 먼저, 업데이트 내역 2026-12-20 묶음 셋째 항목)**.
+  - code37이 `npc-talk-flow`에서 한 커밋으로 만들어 `npc-talk-flow:main`으로 푸시했다(`53f0617` 위). Edge Function은 그대로. 자세한 것은 맨 위 문단, game.md 'AI 대화'의 '이어지는 대화'·'화면'. 대화 보기와 사진은 공유 노트 `talk-flow-1220\`.
 
 - **새 맵 '눈 고원'(2026-12-20 아흔셋째 배포, 사용자가 code38 창에 직접 "배포해줘", SQL `20261220000000_snowfield_closed.sql` 운영 실행·확인 먼저, 업데이트 내역 2026-12-20 묶음 둘째 항목)**.
   - code38이 `snow-1`에서 한 커밋으로 만들어 `snow-1:main`으로 푸시했다(`aab16b7` 위). 자세한 것은 맨 위 문단, game.md '눈 고원'. 기록은 공유 노트 `code-snow-1220.md`.

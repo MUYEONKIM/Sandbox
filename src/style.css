@@ -7890,12 +7890,20 @@ canvas {
 
 /*
  * AI 대화(2026-12-18, 기획 AI_TALK_DESIGN_1218.md 2-2): 대사 칸 아래에 점 세 개, NPC 한 마디, 선택지(세로로 쌓음, 왼쪽 정렬, 최대 2줄),
- * 고른 말(색만 다름), 대답, [계속](오른쪽). [대화하기]를 누르면(npc-talk-ai-on, 2026-12-19) 대사 칸을 더 높게 둔다(PC 312·휴대폰 348, 제가 정한 것: 60자까지 오는 NPC 한 마디와
+ * 고른 말(색만 다름), 대답. 나눈 말은 지우지 않고 위로 쌓인다(2026-12-20). [계속](오른쪽)은 두 번 실패했을 때만. [대화하기]를 누르면(npc-talk-ai-on, 2026-12-19) 대사 칸을 더 높게 둔다(PC 312·휴대폰 348, 제가 정한 것: 60자까지 오는 NPC 한 마디와
  * 두 줄 선택지 셋이 스크롤 없이 들게. 화면이 낮으면 창 높이 100% 안에서 대사 칸이 줄고 대사 칸만 스크롤된다).
  * 색: 선택지는 선물 묶음 단추와 같은 밝은 바탕·테, 고른 말 #4a5d70, 점 #73522f(기획 제안 그대로).
  */
 #hud .npc-talk.npc-talk-ai-on .npc-talk-body {
   max-height: 312px;
+  /* 보던 자리는 npcTalk.ts가 지킨다 */
+  overflow-anchor: none;
+}
+
+/* 나눈 말 사이(여러 줄인 말끼리 한 덩어리로 보이지 않게) */
+.npc-talk-ai-on .npc-talk-line + .npc-talk-line,
+.npc-talk-ai .npc-talk-line {
+  margin-top: 6px;
 }
 
 .npc-talk-ai .npc-talk-chosen {
@@ -7911,6 +7919,11 @@ canvas {
   height: 26px;
   opacity: 0;
   animation: npc-talk-dots-in 0s linear 0.15s forwards;
+}
+
+/* 대답 뒤에 이어지는 점: 대답을 읽기 시작할 만큼 늦게 나타난다(자리는 처음부터 비워 두어 글이 움직이지 않음) */
+.npc-talk-dots-next {
+  animation-delay: 0.8s;
 }
 
 .npc-talk-dot {
@@ -7944,11 +7957,19 @@ canvas {
   }
 }
 
+/* 저절로 나타나므로 0.3초 동안 서서히 보이고, 그동안은 누름을 받지 않는다(npcTalk.ts CHOICE_GUARD_MS) */
 .npc-talk-choices {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: 6px;
+  animation: npc-talk-choices-in 0.3s ease-out;
+}
+
+@keyframes npc-talk-choices-in {
+  from {
+    opacity: 0;
+  }
 }
 
 #hud .npc-talk .npc-talk-choice,

@@ -5,6 +5,7 @@ import { supabase } from './supabase';
  * 서버: Edge Function ai-talk(supabase/functions/ai-talk)와 SQL 20261218100000_ai_talk.sql.
  * 켜짐은 DB content_settings의 ai.talk_on(처음 0 = 꺼짐). 꺼져 있으면 대화창은 예전과 같다. 직접 말하기는 ai.say_on도 1일 때만(쓰는 칸이 생김).
  * 화면에 오는 것은 NPC 한 마디와 선택지 글(id는 보이는 차례 1~3)뿐이다. 효과·화제·대답은 고른 뒤에 대답만 온다.
+ * 다시 연 창에 미리 만든 턴이 나오면 닫기 전에 나눈 말(before, 이미 본 글)도 함께 온다(2026-12-20, SQL 20261220100000_ai_talk_flow.sql).
  * 직접 한 말에는 NPC 대답만 온다(친밀도는 서버에서도 바뀌지 않음).
  */
 export interface AiChoice {
@@ -12,15 +13,22 @@ export interface AiChoice {
   text: string;
 }
 
+/** 창을 닫기 전에 마지막으로 나눈 말 */
+export interface AiBefore {
+  line?: string;
+  mine: string;
+  reply: string;
+}
+
 export type AiAsk =
-  | { state: 'turn'; turn: string; line: string; choices: AiChoice[] }
+  | { state: 'turn'; turn: string; line: string; choices: AiChoice[]; before?: AiBefore }
   | { state: 'tired'; line: string }
   | { state: 'off' }
   | { state: 'fail' };
 
 export type AiSay = { state: 'said'; line: string; more: boolean } | { state: 'tired'; line: string } | { state: 'off' } | { state: 'fail' };
 
-export type AiPick = { reply: string; points: number; more: boolean } | 'gone' | 'failed';
+export type AiPick = { reply: string; points: number } | 'gone' | 'failed';
 
 /** ai.talk_on·ai.say_on·ai.say_chars를 다시 받는 간격(ms, 제가 정한 것) */
 const ON_TTL_MS = 60_000;
@@ -43,13 +51,19 @@ function parseRest(d: Record<string, unknown>): { state: 'tired'; line: string }
   return { state: d.state === 'off' ? 'off' : 'fail' };
 }
 
+function parseBefore(b: unknown): AiBefore | undefined {
+  const { line, mine, reply } = (b ?? {}) as Record<string, unknown>;
+  if (typeof mine !== 'string' || typeof reply !== 'string') return undefined;
+  return { line: typeof line === 'string' ? line : undefined, mine, reply };
+}
+
 function parseAsk(d: Record<string, unknown>): AiAsk | Wait {
   if (d.state === 'turn' && typeof d.turn === 'string' && typeof d.line === 'string' && Array.isArray(d.choices)) {
     const choices: AiChoice[] = [];
     for (const c of d.choices as Record<string, unknown>[]) {
       if (c && typeof c.id === 'number' && typeof c.text === 'string') choices.push({ id: c.id, text: c.text });
     }
-    if (choices.length >= 2) return { state: 'turn', turn: d.turn, line: d.line, choices };
+    if (choices.length >= 2) return { state: 'turn', turn: d.turn, line: d.line, choices, before: parseBefore(d.before) };
     return { state: 'fail' };
   }
   return parseRest(d);
@@ -140,6 +154,6 @@ export class AiTalk {
     if (error) return error.message === 'expired' || error.message === 'no turn' || error.message === 'bad choice' ? 'gone' : 'failed';
     const d = (data ?? {}) as Record<string, unknown>;
     if (typeof d.reply !== 'string' || typeof d.points !== 'number') return 'failed';
-    return { reply: d.reply, points: d.points, more: d.more === true };
+    return { reply: d.reply, points: d.points };
   }
 }

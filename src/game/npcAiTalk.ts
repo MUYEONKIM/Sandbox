@@ -10,33 +10,22 @@ import type { NpcTalkAi } from '../ui/npcTalk';
  */
 export function npcAiTalk(ai: AiTalk, affinity: NpcAffinity, npc: string, snow: boolean, picked?: () => void): NpcTalkAi | undefined {
   if (!ai.enabled) return undefined;
-  /** 보이는 턴의 서버 id */
-  let turn: string | null = null;
   return {
     ask: async (shown, first, alive) => {
       // 처음 만난 날은 npc_talk가 줄을 만든 뒤에 부탁한다
       await affinity.settled(npc);
       const result = await ai.ask(npc, shown, first, snow, alive);
-      if (result.state === 'turn') {
-        turn = result.turn;
-        return { kind: 'turn', line: result.line, choices: result.choices };
-      }
-      turn = null;
+      if (result.state === 'turn') return { kind: 'turn', id: result.turn, line: result.line, choices: result.choices, before: result.before };
       return result.state === 'tired' ? { kind: 'tired', line: result.line } : { kind: result.state };
     },
     sayChars: ai.sayChars,
     say: async (text, alive) => {
       await affinity.settled(npc);
       const result = await ai.say(npc, text, snow, alive);
-      // 대답을 받았으면 떠 있던 선택지 턴은 서버에서 넘어갔다
-      if (result.state === 'said') {
-        turn = null;
-        return { kind: 'said', line: result.line, more: result.more };
-      }
+      if (result.state === 'said') return { kind: 'said', line: result.line, more: result.more };
       return result.state === 'tired' ? { kind: 'tired', line: result.line } : { kind: result.state };
     },
-    pick: async (choice) => {
-      if (!turn) return 'gone';
+    pick: async (turn, choice) => {
       const result = await ai.pick(turn, choice);
       if (typeof result === 'object') {
         affinity.setPoints(npc, result.points);
