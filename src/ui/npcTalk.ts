@@ -37,6 +37,12 @@ export interface NpcTalkFace {
   headH: number;
 }
 
+/** 대화창 얼굴 일러스트 한 장(npcPortrait.ts). image가 null이면 아직 읽는 중이고 그동안 도트 그림(NpcTalkFace)을 보인다. 읽지 못하면 load가 null을 준다 */
+export interface NpcTalkPortrait {
+  readonly image: HTMLImageElement | null;
+  readonly load: Promise<HTMLImageElement | null>;
+}
+
 /** 내 물건 창의 줄 하나: 그림, 물건 이름, 한 번에 주는 개수, 가진 수(주는 개수보다 적으면 누르지 못하는 모양만) */
 export interface NpcTalkGiftChoice {
   id: string;
@@ -100,6 +106,8 @@ export interface NpcTalkOptions {
   lines: readonly string[];
   /** 얼굴(캐릭터 그림에서 자른 것). 없으면 빈 얼굴 칸 */
   face?: NpcTalkFace | null;
+  /** 얼굴 칸에 도트 그림 대신 둘 일러스트(없으면 도트 그림) */
+  portrait?: NpcTalkPortrait;
   /** [선물하기] 단추(없으면 단추 없음) */
   gift?: NpcTalkGift;
   /** AI 대화(없으면 고정 대사만) */
@@ -177,6 +185,8 @@ const BUMP_MS = 450;
 const FLOAT_OUT = 6;
 /** 떠오르는 글과 얼굴 칸 아래 테 사이(CSS px) */
 const FLOAT_EDGE = 4;
+/** 일러스트 높이에서 머리 아래 끝(턱)까지의 몫. 24장 모두 같은 자리로 맞춰 자른다 */
+const PORTRAIT_CHIN = 0.27;
 const FACE_LAYOUT = {
   pc: { kMax: 12, pad: 5, gap: 16, minH: 174 },
   phone: { kMax: 12, pad: 3, gap: 12, minH: 161 },
@@ -414,6 +424,17 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   const faceBox = element('npc-talk-face', modal.box);
   modal.box.insertBefore(faceBox, title);
   const canvas = element('npc-talk-face-art', faceBox, 'canvas') as HTMLCanvasElement;
+  /** 일러스트를 얼굴 칸에 넣고 도트 그림을 거둔다. 칸의 폭은 그대로라 창 크기와 글줄이 바뀌지 않는다 */
+  let portrait: HTMLImageElement | null = null;
+  const showPortrait = (image: HTMLImageElement | null) => {
+    if (!image) return;
+    portrait = image;
+    image.className = 'npc-talk-portrait';
+    image.alt = '';
+    image.draggable = false;
+    faceBox.classList.add('npc-talk-face-portrait');
+    canvas.replaceWith(image);
+  };
   const main = element('npc-talk-main', modal.box);
   const nameRow = element('npc-talk-name', main);
   nameRow.append(title);
@@ -807,6 +828,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     // AI 대화는 화면 높이를 다 쓸 수 있을 때의 창 높이를 잰다(앞서 잡은 자리가 창을 누르지 않게)
     backdrop.style.paddingBottom = talking ? `${TOP_GAP}px` : '';
     chin = layoutFace(modal.box, faceBox, canvas, body, row, options.face);
+    if (portrait) chin = portrait.offsetHeight * PORTRAIT_CHIN;
     layoutAffinity(affinity, points);
     const bar = root.querySelector<HTMLElement>('.bottom');
     const rootBox = root.getBoundingClientRect();
@@ -841,7 +863,15 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     backdrop.classList.toggle('npc-talk-center', floor === undefined && !cover);
     backdrop.style.paddingBottom = cover ? `${TOP_GAP}px` : floor === undefined ? '' : `${Math.max(0, rootBox.bottom - floor) + gap}px`;
   };
+  showPortrait(options.portrait?.image ?? null);
   place();
+  if (options.portrait && !portrait) {
+    void options.portrait.load.then((image) => {
+      if (!image || !faceBox.isConnected) return;
+      showPortrait(image);
+      place();
+    });
+  }
   const onResize = () => place();
   window.addEventListener('resize', onResize);
   // 자판이 오르내리는 동안 자리를 다시 잰다(한 화면에 한 번만). 초점이 쓰는 칸에 있을 때만 듣는다.

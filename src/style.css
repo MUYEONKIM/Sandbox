@@ -7597,6 +7597,25 @@ canvas {
   image-rendering: pixelated;
 }
 
+/* 일러스트: 칸 폭에 맞춰 위쪽에 붙이고 아래는 칸이 자른다. 칸이 그림보다 길면(폭이 좁은 휴대폰) 칸 높이까지 키우고 양옆을 자른다 */
+.npc-talk-face-portrait {
+  background: #d8c38e;
+}
+
+.npc-talk-portrait {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  pointer-events: none;
+  user-select: none;
+}
+
 /* 오른쪽 칸: 이름·하트(PC 28 한두 줄) + 14 + 대사 52~156 (+ 14 + [업무 창으로] 42), 높이는 얼굴 칸(가장 낮을 때 174)을 따르고 대사 칸이 남는 높이를 채운다 */
 .npc-talk-main {
   display: flex;

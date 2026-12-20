@@ -18,6 +18,7 @@ import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
 import { jobNpcFace, residentFace } from './npcFace';
+import { npcPortrait } from './npcPortrait';
 import { AiTalk } from '../net/aiTalk';
 import { NpcAffinity } from '../net/npcAffinity';
 import { npcAiTalk } from './npcAiTalk';
@@ -4468,6 +4469,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
 
+    if (wasMoving) this.readyPortrait();
     // 막 도착했을 때만 탄다. 창을 닫은 뒤 그 자리에서 다시 열리지 않게 한다.
     const portal = wasMoving ? this.world.portalAt(this.me.tile.x, this.me.tile.y) : undefined;
     if (portal) {
@@ -7391,6 +7393,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return true;
   }
 
+  /** 걸음을 멈춘 자리에서 F로 말을 걸 NPC의 대화창 일러스트를 미리 읽는다(npcPortrait.ts) */
+  private readyPortrait() {
+    const npc = this.npcs.pick(this.me.tile, this.me.gridFacing);
+    if (npc) npcPortrait(talkId(npc.spec.id));
+    else {
+      const spec = this.residents.pick(this.me.tile, this.me.gridFacing)?.spec;
+      if (spec) npcPortrait(spec.id);
+    }
+  }
+
   /**
    * F로 신규 주민·행인에게 인사(2026-12-11 2단계): 줍기·NPC·장작·농장·트리·가구가 먼저이고, 그다음 범위 안 주민·행인이 있으면 인사한다(제가 정한 것).
    */
@@ -7434,6 +7446,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.drawRouteMarker();
     }
     this.residentGoal = resident;
+    if (resident.spec) npcPortrait(resident.spec.id);
     return true;
   }
 
@@ -7470,6 +7483,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     this.npcGoal = npc;
+    npcPortrait(talkId(npc.spec.id));
     return true;
   }
 
@@ -7522,6 +7536,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       points: start.before,
       lines: [line],
       face: jobNpcFace(this, npc.spec.row),
+      portrait: npcPortrait(id),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
       gift: npcGift(this.affinity, this.economy, id, 'job', () => void this.economy.refreshDiscountsAgain()),
       // AI 대화 선택지로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
@@ -7565,6 +7580,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       points: start.before,
       lines,
       face: residentFace(this, spec.id),
+      portrait: npcPortrait(spec.id),
       gift: npcGift(this.affinity, this.economy, spec.id, 'resident'),
       ai: npcAiTalk(this.aiTalk, this.affinity, spec.id, this.snowing()),
       closed: () => {
