@@ -5,21 +5,18 @@ import { supabase } from './supabase';
  * NPC AI 대화(2026-12-18, 사용자 "4. NPC와 대화하기에서, 현재 Claude api 를 이용해서 대화할 수 있도록 한다.", PM 전달).
  * 서버: Edge Function ai-talk(supabase/functions/ai-talk)와 SQL 20261218100000_ai_talk.sql.
  * 켜짐은 DB content_settings의 ai.talk_on(처음 0 = 꺼짐). 꺼져 있으면 대화창은 예전과 같다. 직접 말하기는 ai.say_on도 1일 때만(쓰는 칸이 생김).
- * 화면에 오는 것은 NPC 한 마디와 선택지 글(id는 보이는 차례 1~3)뿐이다. 효과·화제·대답은 고른 뒤에 대답만 온다.
- * 다시 연 창에 미리 만든 턴이 나오면 닫기 전에 나눈 말(before, 이미 본 글)도 함께 온다(2026-12-20, SQL 20261220100000_ai_talk_flow.sql).
- * 직접 한 말에는 NPC 대답만 온다(친밀도는 서버에서도 바뀌지 않음).
+ * 화면에 오는 것은 선택지 글(id는 보이는 차례 1~3)이다. 효과·화제·대답은 고른 뒤에 대답만 온다.
+ * NPC는 한 번에 한 마디만 한다(2026-12-20 사용자 "상대방은 답변을 한다음, 대화를 한번 더 하면서 나에게 질문을 한다", SQL 20261220950000_ai_talk_one_line.sql): 대답이나 인사말 뒤에는 선택지만 오고 line은 빈 글이다(그 전에 만들어 둔 턴에만 글이 있음).
+ * 다시 연 창에 미리 만든 턴이 나오면 닫기 전에 나눈 말이나 선택지가 대답하는 인사말(before, 이미 본 글)도 함께 온다(2026-12-20, SQL 20261220100000_ai_talk_flow.sql).
+ * 직접 한 말에는 NPC 대답과 바뀐 점수가 온다(2026-12-20 사용자 "반영하기", SQL 20261220950000_ai_talk_one_line.sql). 말의 판단은 서버가 하고 화면에는 오지 않는다.
  */
 export interface AiChoice {
   id: number;
   text: string;
 }
 
-/** 창을 닫기 전에 마지막으로 나눈 말 */
-export interface AiBefore {
-  line?: string;
-  mine: string;
-  reply: string;
-}
+/** 창을 닫기 전에 마지막으로 나눈 말. 아직 나눈 말이 없으면 선택지가 대답하는 인사말(line)만 */
+export type AiBefore = { line?: string; mine: string; reply: string } | { line: string; mine?: undefined };
 
 export type AiAsk =
   | { state: 'turn'; turn: string; line: string; choices: AiChoice[]; before?: AiBefore }
@@ -27,10 +24,11 @@ export type AiAsk =
   | { state: 'off' }
   | { state: 'fail' };
 
-export type AiSay = { state: 'said'; line: string; more: boolean } | { state: 'tired'; line: string } | { state: 'off' } | { state: 'fail' };
+/** points: 지금 점수, gain: 이 말로 실제로 바뀐 점수(상한에 닿으면 0). 둘 다 예전 서버 함수면 없음 */
+export type AiSay = { state: 'said'; line: string; more: boolean; points?: number; gain?: number } | { state: 'tired'; line: string } | { state: 'off' } | { state: 'fail' };
 
-/** gain: 이 선택지로 실제로 바뀐 점수(상한에 닿으면 0, 예전 서버 함수면 없음) */
-export type AiPick = { reply: string; points: number; gain?: number } | 'gone' | 'failed';
+/** gain: 이 선택지로 실제로 바뀐 점수(상한에 닿으면 0, 예전 서버 함수면 없음), more: 더 이야기할 수 있음 */
+export type AiPick = { reply: string; points: number; gain?: number; more: boolean } | 'gone' | 'failed';
 
 /** ai.talk_on·ai.say_on·ai.say_chars를 다시 받는 간격(ms, 제가 정한 것) */
 const ON_TTL_MS = 60_000;
@@ -55,8 +53,9 @@ function parseRest(d: Record<string, unknown>): { state: 'tired'; line: string }
 
 function parseBefore(b: unknown): AiBefore | undefined {
   const { line, mine, reply } = (b ?? {}) as Record<string, unknown>;
-  if (typeof mine !== 'string' || typeof reply !== 'string') return undefined;
-  return { line: typeof line === 'string' ? line : undefined, mine, reply };
+  const heard = typeof line === 'string' && line ? line : undefined;
+  if (typeof mine === 'string' && typeof reply === 'string') return { line: heard, mine, reply };
+  return heard === undefined ? undefined : { line: heard };
 }
 
 function parseAsk(d: Record<string, unknown>): AiAsk | Wait {
@@ -72,7 +71,9 @@ function parseAsk(d: Record<string, unknown>): AiAsk | Wait {
 }
 
 function parseSay(d: Record<string, unknown>): AiSay | Wait {
-  if (d.state === 'said' && typeof d.line === 'string' && d.line) return { state: 'said', line: d.line, more: d.more === true };
+  if (d.state === 'said' && typeof d.line === 'string' && d.line) {
+    return { state: 'said', line: d.line, more: d.more === true, points: typeof d.points === 'number' ? d.points : undefined, gain: parseGain(d.gain) };
+  }
   return parseRest(d);
 }
 
@@ -158,6 +159,6 @@ export class AiTalk {
     if (error) return error.message === 'expired' || error.message === 'no turn' || error.message === 'bad choice' ? 'gone' : 'failed';
     const d = (data ?? {}) as Record<string, unknown>;
     if (typeof d.reply !== 'string' || typeof d.points !== 'number') return 'failed';
-    return { reply: d.reply, points: d.points, gain: parseGain(d.gain) };
+    return { reply: d.reply, points: d.points, gain: parseGain(d.gain), more: d.more !== false };
   }
 }

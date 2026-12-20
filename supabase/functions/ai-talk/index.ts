@@ -1,17 +1,21 @@
 /**
  * NPC AI 대화(2026-12-18, 코드 세션 37, 사용자 "4. NPC와 대화하기에서, 현재 Claude api 를 이용해서 대화할 수 있도록 한다.", PM 전달).
  * 기획: 본 checkout docs/balance/ITS_NPC_DESIGN/AI_TALK_DESIGN_1218.md 5-2(한 턴의 처리 차례), 6절(호출 설정과 프롬프트), 11절(직접 말하기).
- * SQL: supabase/migrations/20261218100000_ai_talk.sql(ai_talk_begin·finish·fail, ai_say_begin·finish·fail, service_role만 부름).
+ * SQL: supabase/migrations/20261218100000_ai_talk.sql(ai_talk_begin·finish·fail, ai_say_begin·finish·fail, service_role만 부름), 20261220950000_ai_talk_one_line.sql(직접 한 말의 점수, 한 번에 한 마디).
  *
  * 화면(대화창)이 POST로 보내는 것(1KB 안팎)
  *   선택지 턴: {npc, shown, first, snow, request}. shown: 방금 보인 고정 대사(세 줄까지, 서버가 아는 글만 씀), first: 이 대화창의 첫 턴,
  *     snow: 그 맵에 눈이 내림, request: 부탁 id(uuid).
- *   직접 말하기: {npc, say, snow, request}. say: 플레이어가 쓴 말(글자 수는 SQL이 ai.say_chars로 본다). 친밀도는 바뀌지 않는다.
+ *   직접 말하기: {npc, say, snow, request}. say: 플레이어가 쓴 말(글자 수는 SQL이 ai.say_chars로 본다).
+ *     Claude가 대답과 함께 고른 판단(like·neutral·dislike)만 SQL에 넘기고, 점수와 하루 한도는 SQL이 셈한다(2026-12-20).
  * 1. 로그인 확인(/auth/v1/user) → 2. ai_talk_begin 또는 ai_say_begin(service_role) → make가 아니면 그대로 돌려줌(off, tired, wait, turn, said, fail)
  * 3. make면 Claude Sonnet 5.5를 한 번 부르고(자동 다시 부르기 없음) 답 모양을 본 뒤 finish, API 오류면 fail.
- *    두 가지 모두 같은 system 글과 같은 출력 스키마를 써서 캐시를 함께 쓴다(직접 말하기는 choices가 빈 배열).
+ *    두 가지 모두 같은 system 글과 같은 출력 스키마를 써서 캐시를 함께 쓴다.
+ *    직접 말하기는 판단 기준 글(system의 셋째, content_ai_texts judge)을 뒤에 하나 더 붙이고, 판단을 choices 한 줄의 text로 받는다.
+ *    판단 칸을 따로 두지 않은 까닭: 공통 글이나 스키마를 바꾸면 선택지 턴까지 달라진다(넣어 보니 NPC 말이 길어져 버리는 턴이 늘었다).
  *    화면이 창을 닫아 연결이 끊겨도 EdgeRuntime.waitUntil로 끝까지 적는다(다시 열면 그 턴이 보임).
- * 화면에 돌려주는 것은 {state, turn, line, choices: [{id, text}]}, {state: 'said', line, more}, {state: 'tired', line} 등뿐이다(효과·화제·대답 없음).
+ * 선택지 턴은 NPC 말 없이 선택지만 만든다(npc_line은 늘 빈 글, 2026-12-20 사용자 "답변을 한다음, 대화를 한번 더 하면서").
+ * 화면에 돌려주는 것은 {state, turn, line(빈 글), choices: [{id, text}]}, {state: 'said', line, points, gain, more}, {state: 'tired', line} 등뿐이다(효과·화제·대답·판단 없음).
  * 기록(console.log)에는 턴 id, 토큰, 까닭만 남긴다. 플레이어가 쓴 말과 NPC 대답은 남기지 않는다.
  *
  * 환경값(운영: prod\.env와 docker-compose.its.yml의 functions 환경, 로컬: supabase/functions/.env.local)
@@ -165,10 +169,10 @@ function shapeOk(v: unknown): v is Turn {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** 로컬 시험용 가짜 답(AI_TALK_FAKE). 계획의 slot과 화제로 정해진 글을 만든다. */
+/** 로컬 시험용 가짜 답(AI_TALK_FAKE). 계획의 slot과 화제로 정해진 글을 만든다. 직접 한 말은 '좋'이 있으면 like, '싫'이 있으면 dislike로 판단한다. */
 async function fakeReply(b: Begin): Promise<Reply> {
-  const user = JSON.parse(b.user ?? '{}') as { player_said?: string; plan?: { slots?: { slot: number; effect: string; topic: string }[] } };
-  const slots = user.plan?.slots ?? [];
+  const user = JSON.parse(b.user ?? '{}') as { player_said?: string; flow?: string; plan?: { slots?: { slot: number; effect: string; topic?: string; reply_style?: string }[] } };
+  const slots = (user.plan?.slots ?? []).map((s) => ({ ...s, topic: s.topic ?? `${s.slot}번 이어서 할 말` }));
   if (FAKE === 'slow') {
     await sleep((b.timeout_ms ?? 15000) + 500);
     throw new Error('fake timeout');
@@ -181,19 +185,22 @@ async function fakeReply(b: Begin): Promise<Reply> {
   const heard = user.player_said;
   const out = {
     npc_line:
-      FAKE === 'ban' ? '하트 이야기를 해 볼까.' : heard === undefined ? `요즘은 ${first.slice(0, 20)} 생각을 해요.` : FAKE === 'bad' ? '긴 글 '.repeat(30) : `${heard.slice(0, 30)} 하는 말, 잘 들었어요.`,
-    choices: slots.map((s) => ({
-      slot: s.slot,
-      text: FAKE === 'bad' ? s.topic.repeat(3).slice(0, 30) : s.topic.slice(0, 18),
-      reply: `${s.effect} 쪽 대답입니다.`,
-    })),
+      FAKE === 'ban' ? '하트 이야기를 해 볼까.' : heard === undefined ? (user.flow ? '' : `요즘은 ${first.slice(0, 20)} 생각을 해요.`) : FAKE === 'bad' ? '긴 글 '.repeat(30) : `${heard.slice(0, 30)} 하는 말, 잘 들었어요.`,
+    choices:
+      heard !== undefined
+        ? [{ slot: 1, text: heard.includes('좋') ? 'like' : heard.includes('싫') ? 'dislike' : 'neutral', reply: '' }]
+        : slots.map((s) => ({
+            slot: s.slot,
+            text: FAKE === 'bad' ? s.topic.repeat(3).slice(0, 30) : s.topic.slice(0, 18),
+            reply: `${s.effect} 쪽 대답입니다.${s.reply_style === '묻기' ? ' 어떠세요?' : ''}`,
+          })),
   };
   return { stop_reason: 'end_turn', model: 'fake', content: [{ type: 'text', text: JSON.stringify(out) }], usage };
 }
 
-async function callClaude(b: Begin): Promise<Reply> {
-  const [common, card] = b.system ?? ['', ''];
-  // 생각 끔(between_tools), effort low, 구조화 출력, system 블록 둘 캐시(정리본 6-3). fallbacks는 cyber·frontier_llm 거절일 때만 Claude Sonnet 5로 다시 돈다.
+async function callClaude(b: Begin, said: boolean): Promise<Reply> {
+  const [common = '', card = '', judge] = b.system ?? [];
+  // 생각 끔(between_tools), effort low, 구조화 출력, system 블록 캐시(정리본 6-3). 앞의 둘은 두 가지 부르기가 같은 글이라 캐시를 함께 쓴다. fallbacks는 cyber·frontier_llm 거절일 때만 Claude Sonnet 5로 다시 돈다.
   const params = {
     model: MODEL,
     max_tokens: MAX_TOKENS,
@@ -201,10 +208,7 @@ async function callClaude(b: Begin): Promise<Reply> {
     fallbacks: 'default',
     thinking: { type: 'between_tools' },
     output_config: { effort: 'low', format: { type: 'json_schema', schema: TURN_SCHEMA } },
-    system: [
-      { type: 'text', text: common, cache_control: { type: 'ephemeral' } },
-      { type: 'text', text: card, cache_control: { type: 'ephemeral' } },
-    ],
+    system: (said && judge ? [common, card, judge] : [common, card]).map((text) => ({ type: 'text', text, cache_control: { type: 'ephemeral' } })),
     messages: [{ role: 'user', content: b.user ?? '{}' }],
   };
   // deno-lint-ignore no-explicit-any
@@ -234,7 +238,7 @@ async function make(b: Begin, said: boolean): Promise<unknown> {
   const started = Date.now();
   let res: Reply;
   try {
-    res = FAKE ? await fakeReply(b) : await callClaude(b);
+    res = FAKE ? await fakeReply(b) : await callClaude(b, said);
   } catch (e) {
     // API 오류, 키 오류, 한도, 시간 넘김: 서버 잇단 실패로 센다
     const reason = reasonOf(e);
@@ -259,8 +263,8 @@ async function make(b: Begin, said: boolean): Promise<unknown> {
     if (!shapeOk(out)) why = 'check json';
   }
   const ok = why === null ? (out as Turn) : null;
-  // 직접 한 말은 대답을 쓸 수 없어도 SQL이 그 NPC의 talk_dodge 한 줄로 대신한다
-  if (said) return await rpc('ai_say_finish', { say: turn, answer: ok?.npc_line ?? null, usage, why });
+  // 판단이 없거나 세 가지 밖이면 SQL이 보통으로 본다. 직접 한 말은 대답을 쓸 수 없어도 SQL이 그 NPC의 talk_dodge 한 줄로 대신한다
+  if (said) return await rpc('ai_say_finish', { say: turn, answer: ok?.npc_line ?? null, usage, why, judge: ok?.choices[0]?.text ?? null });
   if (!ok) return await rpc('ai_talk_fail', { turn, reason: why, usage, api_error: false });
   return await rpc('ai_talk_finish', { turn, said: ok.npc_line, options: ok.choices, usage });
 }

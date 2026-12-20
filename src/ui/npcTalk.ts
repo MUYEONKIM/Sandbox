@@ -15,11 +15,13 @@ import { Modal } from './modal';
  * [선물하기](2026-12-18, 서버가 선물을 받을 때, 누르면 내 물건 창이 따로 뜸) [업무 창으로](직업 NPC만). 휴대폰에서 단추가 셋이거나 [대화하기]를 누른 뒤면 얼굴 칸 아래에 창 폭 한 줄로 둔다.
  * 닫기는 창 오른쪽 위 X(같은 날 사용자 "닫기 버튼이 아닌, 창 우측상단에 x 표시 아이콘으로").
  * AI 대화(2026-12-18, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/AI_TALK_DESIGN_1218.md 2절): 2026-12-19 사용자 "상호작용을 하면 바로 , 대화하기 로 넘어가는게 아니라,
- * 아래 선택지에 대화하기 버튼이 따로 있고 이를 누르면 넘어간다"로 [대화하기]를 눌러야 시작한다(그 전에는 서버에 부탁하지 않고 창도 AI가 꺼진 창과 같음). 시작하면 고정 대사 아래에 점 세 개, NPC 한 마디와 선택지.
+ * 아래 선택지에 대화하기 버튼이 따로 있고 이를 누르면 넘어간다"로 [대화하기]를 눌러야 시작한다(그 전에는 서버에 부탁하지 않고 창도 AI가 꺼진 창과 같음). 시작하면 고정 대사 아래에 점 세 개, 그 대사에 대답하는 선택지.
+ * 한 번에 한 마디(2026-12-20 사용자 "내가 대화를 하면 상대방은 답변을 한다음, 대화를 한번 더 하면서 나에게 질문을 한다"): 내가 한 번 말하면 NPC도 한 번만 말한다. 대답 뒤에는 선택지만 나온다.
+ * 거절 대사도 새 줄로 더하지 않고 NPC의 마지막 말에 이어 붙인다(showRest).
  * 이어지는 대화(2026-12-20 사용자 "내가 계속 버튼을 눌러야, ai가 다시 질문하고 선택지 3개 나오는게 뭔가 자연스럽지 않은 느낌"): 고르면 고른 말(다른 색)과 대답이 붙고, 그때 다음 턴을 미리 부탁해
- * 읽을 틈(readMs)이 지나면 NPC의 이어지는 말과 선택지가 저절로 붙는다. 지난 말은 지우지 않고 위로 올라간다(LOG_MAX줄까지). 실패하면 조용히 한 번 더 부탁하고 또 실패하면 그때만 [계속],
- * 상한이거나 그 NPC에게서 오늘 선택지로 오를 만큼 올랐으면(2026-12-20 사용자 "상한에 도달하면 오늘은 더 이상 피곤해서 대화하고 싶지 않아요 등의 거절멘트") NPC의 거절 대사 한 줄만(오류·안내 글 없음) 붙고,
- * 선택지와 쓰는 줄이 사라지고 [대화하기]가 돌아온다. 다시 누르면 다른 거절 대사(한국 시각 0시가 지났으면 이야기). 창을 닫았다 열어 미리 만든 턴이 나오면 인사 자리에 바로 앞에 나눈 말을 보인다.
+ * 읽을 틈(readMs)이 지나면 다음 선택지가 저절로 붙는다. 지난 말은 지우지 않고 위로 올라간다(LOG_MAX줄까지). 실패하면 조용히 한 번 더 부탁하고 또 실패하면 그때만 [계속],
+ * 상한이거나 그 NPC에게서 오늘 선택지로 오를 만큼 올랐으면(2026-12-20 사용자 "상한에 도달하면 오늘은 더 이상 피곤해서 대화하고 싶지 않아요 등의 거절멘트") NPC의 거절 대사만(오류·안내 글 없음) 붙고,
+ * 선택지와 쓰는 줄이 사라지고 [대화하기]가 돌아온다. 다시 누르면 다른 거절 대사(한국 시각 0시가 지났으면 이야기). 창을 닫았다 열어 미리 만든 턴이 나오면 인사 자리에 바로 앞에 나눈 말(없으면 선택지가 대답하는 인사말)을 보인다.
  * 직접 말하기(2026-12-18, 같은 문서 11절): 대사 칸 아래에 한 줄 쓰는 칸과 [말하기]. 선택지를 고르거나 직접 쓰거나 둘 중 하나다. 다음 턴을 만드는 동안에도 보낼 수 있다(서버가 만들던 턴을 버림).
  * 대답 뒤에는 이어서 쓰는지 잠깐 보고(QUIET_MS), 쓰지 않으면 다음 턴을 부탁한다(글만 쓰는 사람에게 한 마디마다 두 번 부르지 않게).
  * 쓴 말은 고른 말과 같은 색으로, 글자로만 그린다(textContent). 실패하면 선택지와 쓴 말을 되돌린다.
@@ -67,34 +69,30 @@ export interface NpcTalkGift {
   give(id: string): Promise<NpcTalkGiven | { error: string }>;
 }
 
-/** 창을 닫기 전에 마지막으로 나눈 말(다시 연 창에 미리 만든 턴이 나올 때만): NPC 말(없을 수 있음), 내 말, 대답 */
-export interface NpcTalkBefore {
-  line?: string;
-  mine: string;
-  reply: string;
-}
+/** 다시 연 창에 미리 만든 턴이 나올 때 선택지 위에 보일 말: 마지막으로 나눈 NPC 말(없을 수 있음), 내 말, 대답. 아직 나눈 말이 없으면 선택지가 대답하는 인사말만 */
+export type NpcTalkBefore = { line?: string; mine: string; reply: string } | { line: string; mine?: undefined };
 
-/** AI 대화 턴 하나(대화창이 받는 꼴) */
+/** AI 대화 턴 하나(대화창이 받는 꼴). line은 빈 글이고 선택지만 있다(NPC가 먼저 꺼내는 말은 2026-12-20에 없앰, 그 전에 만들어 둔 턴에만 있음) */
 export type NpcTalkAiTurn =
   | { kind: 'turn'; id: string; line: string; choices: readonly { id: number; text: string }[]; before?: NpcTalkBefore }
   | { kind: 'tired'; line: string }
   | { kind: 'off' }
   | { kind: 'fail' };
 
-/** 직접 한 말의 답(대화창이 받는 꼴) */
-export type NpcTalkAiSaid = { kind: 'said'; line: string; more: boolean } | { kind: 'tired'; line: string } | { kind: 'off' } | { kind: 'fail' };
+/** 직접 한 말의 답(대화창이 받는 꼴). points 지금 점수, gain 이 말로 실제로 바뀐 점수 */
+export type NpcTalkAiSaid = { kind: 'said'; line: string; more: boolean; points?: number; gain?: number } | { kind: 'tired'; line: string } | { kind: 'off' } | { kind: 'fail' };
 
 /** 대화창 AI 대화(2026-12-18, game/npcAiTalk.ts가 만듦) */
 export interface NpcTalkAi {
   /** 턴 하나를 받는다. shown: 함께 보낼 고정 대사, first: 이 창에서 주고받은 말이 아직 없음, alive: 거짓이 되면 그만 기다림 */
   ask(shown: readonly string[], first: boolean, alive: () => boolean): Promise<NpcTalkAiTurn>;
-  /** 그 턴(id)의 선택지를 고른다. 받아들이면 대답과 점수, 실제로 바뀐 점수(gain), 턴이 사라졌으면(날짜가 바뀜) 'gone', 끊김 등은 'failed' */
-  pick(turn: string, choice: number): Promise<{ reply: string; points: number; gain?: number } | 'gone' | 'failed'>;
+  /** 그 턴(id)의 선택지를 고른다. 받아들이면 대답과 점수, 실제로 바뀐 점수(gain), 더 이야기할 수 있는지(more), 턴이 사라졌으면(날짜가 바뀜) 'gone', 끊김 등은 'failed' */
+  pick(turn: string, choice: number): Promise<{ reply: string; points: number; gain?: number; more: boolean } | 'gone' | 'failed'>;
   /** 오늘 이 NPC가 대화를 거절한 적이 있음(이때 누르면 답이 올 때까지 창을 바꾸지 않음) */
   rested(): boolean;
   /** 직접 쓰는 말의 글자 수(0이면 쓰는 칸 없음) */
   sayChars: number;
-  /** 직접 쓴 말을 보내고 대답을 받는다(점수는 바뀌지 않음) */
+  /** 직접 쓴 말을 보내고 대답과 바뀐 점수를 받는다 */
   say(text: string, alive: () => boolean): Promise<NpcTalkAiSaid>;
 }
 
@@ -139,7 +137,7 @@ const BODY_MIN = 48;
 const START_GUARD_MS = 400;
 /** 저절로 나타난 선택지가 누름을 받지 않는 시간(ms, style.css의 나타나는 시간과 같음) */
 const CHOICE_GUARD_MS = 300;
-/** 대답을 읽을 틈(ms): 글자 수에 따라 1~2.2초. 다음 말이 먼저 와 있어도 이만큼은 기다렸다 붙인다 */
+/** 대답을 읽을 틈(ms): 글자 수에 따라 1~2.2초. 다음 선택지가 먼저 와 있어도 이만큼은 기다렸다 붙인다 */
 const readMs = (text: string) => Math.min(2200, Math.max(1000, 600 + text.length * 45));
 /** 직접 한 말의 대답을 읽은 뒤 이어서 쓰는지 보는 시간과, 쓰다 만 글이 있을 때 마지막 글자부터 기다리는 시간(ms) */
 const QUIET_MS = 1000;
@@ -365,7 +363,7 @@ function addCloseX(modal: Modal) {
 }
 
 /** 내 물건 창: 가방에 있는 것 가운데 줄 수 있는 물건을 한 줄씩. 누르면 바로 주고, 보내는 동안 모든 줄을 누르지 못한다. */
-function openGiftList(root: HTMLElement, gift: NpcTalkGift, given: (result: NpcTalkGiven) => void) {
+function openGiftList(root: HTMLElement, gift: NpcTalkGift, given: (result: NpcTalkGiven, what: string) => void) {
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const modal = new Modal(root, 'npc-gift', '내 물건');
   addCloseX(modal);
@@ -383,13 +381,14 @@ function openGiftList(root: HTMLElement, gift: NpcTalkGift, given: (result: NpcT
       const image = element('npc-gift-icon', row, 'img') as HTMLImageElement;
       image.src = icon;
       image.alt = '';
-      element('npc-gift-name', row, 'span').textContent = `${name} ${count.toLocaleString()}개`;
+      const what = `${name} ${count.toLocaleString()}개`;
+      element('npc-gift-name', row, 'span').textContent = what;
       element('npc-gift-have', row, 'span').textContent = `가진 것 ${have.toLocaleString()}개`;
-      row.addEventListener('click', () => void give(id));
+      row.addEventListener('click', () => void give(id, what));
     }
   };
   let giving = false;
-  const give = async (id: string) => {
+  const give = async (id: string, what: string) => {
     if (giving) return;
     giving = true;
     for (const row of list.querySelectorAll('button')) row.disabled = true;
@@ -403,7 +402,7 @@ function openGiftList(root: HTMLElement, gift: NpcTalkGift, given: (result: NpcT
       return;
     }
     modal.close();
-    given(result);
+    given(result, what);
   };
   paint();
   // 초점이 대화창 단추에 남으면 Esc가 아래 대화창부터 닫는다(Modal은 자기 막 안의 Esc를 받음)
@@ -528,6 +527,27 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     line.textContent = text;
     return line;
   };
+  /** 거절 대사가 든 글(한 창에 하나). 다시 누르면 이 글만 바뀐다 */
+  let rest: HTMLElement | null = null;
+  /** 인사말을 거둔다(그 자리에 AI 칸의 글이 온다) */
+  const dropGreeting = () => {
+    for (const el of [...body.children]) if (el !== aiBox) el.remove();
+  };
+  /** 거절 대사를 보인다: NPC의 마지막 말에 이어 붙이고(한 번에 한 마디), 나눈 말이 없으면 인사말 자리에 둔다 */
+  const showRest = (text: string) => {
+    const last = aiBox!.lastElementChild;
+    if (!last) {
+      dropGreeting();
+      shown = [];
+    }
+    if (!rest || !last?.contains(rest)) {
+      const line = last?.matches('.npc-talk-line:not(.npc-talk-chosen)') ? last : aiLine('');
+      if (line === last) line.append(' ');
+      rest = element('npc-talk-rest', line as HTMLElement, 'span');
+    }
+    rest.textContent = text;
+    restAi();
+  };
   const aiMore = () => {
     if (aiDone) return;
     const more = element('npc-talk-more', element('npc-talk-more-row', aiBox!), 'button') as HTMLButtonElement;
@@ -586,12 +606,14 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     }
     return list;
   };
-  /** 다음 턴을 부탁해, 바로 앞 NPC 말(after)을 읽을 틈이 지나면 붙인다. 실패하면 조용히 한 번 더 부탁하고, 또 실패하면 [계속]을 둔다. */
-  const nextTurn = async (after?: string) => {
+  /**
+   * 다음 턴을 부탁해, 바로 앞 NPC 말(after)을 읽을 틈이 지나면 붙인다(now면 오는 대로). 실패하면 조용히 한 번 더 부탁하고, 또 실패하면 [계속]을 둔다.
+   */
+  const nextTurn = async (after?: string, now = false) => {
     if (!ai || !aiBox || aiDone || picking) return;
     const my = ++flow;
     const live = () => modal.isOpen && my === flow;
-    const showAt = after === undefined ? 0 : performance.now() + readMs(after);
+    const showAt = after === undefined || now ? 0 : performance.now() + readMs(after);
     ready = null;
     aiClear();
     aiDots(after !== undefined);
@@ -615,22 +637,25 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     if (result.kind !== 'tired') enterAi();
     if (result.kind === 'turn') {
       if (result.before) {
-        // 다시 연 창: 인사 자리에 닫기 전에 나눈 말을 둔다(이어지는 말이 인사에 붙어 보이지 않게)
-        const { line, mine, reply } = result.before;
-        for (const el of [...body.children]) if (el !== aiBox) el.remove();
-        if (line !== undefined) aiLine(line);
-        aiLine(mine, 'npc-talk-chosen');
-        aiLine(reply);
+        // 다시 연 창: 인사 자리에 닫기 전에 나눈 말을 둔다(선택지가 다른 인사말에 붙어 보이지 않게). 선택지가 대답하는 인사말이 그대로 보이면 둔다
+        const { before } = result;
+        if (before.mine !== undefined || before.line !== shown.join(' ')) {
+          dropGreeting();
+          if (before.line !== undefined) aiLine(before.line);
+          if (before.mine !== undefined) {
+            aiLine(before.mine, 'npc-talk-chosen');
+            aiLine(before.reply);
+          }
+        }
       }
-      aiLine(result.line);
+      // 앞 대답이나 인사말이 NPC의 말이라 빈 글이다. SQL 20261220950000 전에 만들어 둔 턴만 글이 있다
+      if (result.line) aiLine(result.line);
       const list = choiceList(result);
       list.inert = true;
       window.setTimeout(() => (list.inert = false), CHOICE_GUARD_MS);
       aiBox.append(list);
-    } else if (result.kind === 'tired') {
-      aiLine(result.line);
-      restAi();
-    } else if (result.kind === 'off') aiDone = true;
+    } else if (result.kind === 'tired') showRest(result.line);
+    else if (result.kind === 'off') aiDone = true;
     else aiMore();
     saySync();
     aiShown();
@@ -677,7 +702,9 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     }
     aiLine(result.reply);
     setPoints(result.points, result.gain);
-    if (writing()) {
+    // 더 이야기할 수 없으면(상한) 바로 부탁해 그만하자는 말을 이 대답에 이어 붙인다(Claude를 부르지 않음)
+    if (!result.more) void nextTurn(result.reply, true);
+    else if (writing()) {
       aiShown();
       void whenQuiet(result.reply);
     } else void nextTurn(result.reply);
@@ -697,8 +724,8 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     let back = aiBox.querySelector<HTMLElement>('.npc-talk-choices, .npc-talk-more-row');
     aiClear();
     if (ready) {
-      // 이미 와 있던 NPC 말은 먼저 보인다(서버는 그 말을 한 것으로 친다)
-      aiLine(ready.line);
+      // 예전에 만들어 둔 턴의 NPC 말은 먼저 보인다(서버는 그 말을 한 것으로 친다)
+      if (ready.line) aiLine(ready.line);
       back = choiceList(ready);
       ready = null;
     }
@@ -722,29 +749,28 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       if (!back) void (waiting ? nextTurn() : whenQuiet(''));
       return;
     }
-    aiLine(result.line);
     aiGot = true;
-    if (result.kind === 'tired') restAi();
+    if (result.kind === 'said') aiLine(result.line);
+    else showRest(result.line);
+    if (result.kind === 'said' && result.points !== undefined) setPoints(result.points, result.gain);
     saySync();
     aiShown();
     if (result.kind !== 'said') return;
-    // 더 이야기할 수 없으면(상한, 거절) 바로 부탁해 그 대사 한 줄을 받는다(Claude를 부르지 않음)
+    // 더 이야기할 수 없으면(상한) 바로 부탁해 그만하자는 말을 이 대답에 이어 붙인다(Claude를 부르지 않음)
     if (result.more) void whenQuiet(result.line);
-    else void nextTurn(result.line);
+    else void nextTurn(result.line, true);
   };
-  /** 대화하는 동안 선물을 주면 고마움 대사를 나눈 말 사이에 붙인다. 떠 있는 NPC 말과 선택지, 점은 그 아래에 그대로 둔다. */
-  const aiThanks = (text: string) => {
-    const line = document.createElement('div');
-    line.className = 'npc-talk-line';
-    line.textContent = text;
+  /** 대화하는 동안 선물을 주면 건넨 물건(내 말처럼)과 고마움 대사를 나눈 말 끝에 붙인다. 떠 있는 선택지와 점은 그 아래에 그대로 둔다. */
+  const aiThanks = (given: string, text: string) => {
     const open = aiBox!.querySelector<HTMLElement>('.npc-talk-choices, .npc-talk-more-row, .npc-talk-dots');
-    const said = open?.classList.contains('npc-talk-choices') ? open.previousElementSibling : null;
-    aiBox!.insertBefore(line, said ?? open);
+    const mine = aiLine(given, 'npc-talk-chosen');
+    const line = aiLine(text);
+    if (open) open.before(mine, line);
     typedAt = Math.max(typedAt, performance.now());
     stick = true;
     aiShown();
-    // 고마움 대사부터 다 보이지 않으면 그 줄이 맨 위에 오게
-    if (body.scrollHeight - (line.offsetTop - body.offsetTop) > body.clientHeight) scrollTo(line.offsetTop - body.offsetTop);
+    // 건넨 물건부터 다 보이지 않으면 그 줄이 맨 위에 오게
+    if (body.scrollHeight - (mine.offsetTop - body.offsetTop) > body.clientHeight) scrollTo(mine.offsetTop - body.offsetTop);
   };
   if (sayRow && sayInput && saySend && ai) {
     sayInput.type = 'text';
@@ -789,11 +815,11 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   if (gift) {
     modal.button('선물하기', () => {
       if (!giftList?.isOpen) {
-        giftList = openGiftList(root, gift, (result) => {
+        giftList = openGiftList(root, gift, (result, what) => {
           if (!modal.isOpen) return;
           setPoints(result.points, result.gain);
           if (talking) {
-            if (result.line) aiThanks(result.line);
+            if (result.line) aiThanks(`(${what} 선물)`, result.line);
             return;
           }
           if (result.line) shown = [result.line];

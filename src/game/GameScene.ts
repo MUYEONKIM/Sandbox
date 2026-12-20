@@ -7568,7 +7568,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       portrait: npcPortrait(id),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
       gift: npcGift(this.affinity, this.economy, id, 'job', () => void this.economy.refreshDiscountsAgain()),
-      // AI 대화 선택지로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
+      // AI 대화(선택지, 직접 쓴 말)로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
       ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), () => void this.economy.refreshDiscountsAgain()),
       toWork: () => {
         if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens, npc);
