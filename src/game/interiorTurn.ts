@@ -106,15 +106,18 @@ export class FloorBaker {
 
   /** 이 방향 그림이 있으면 true. 없으면 굽기 줄에 넣고(urgent면 맨 앞) false. */
   want(id: MapId, r: number, n: number, urgent = false) {
-    const key = this.keyOf(id, r);
+    return this.wantKey(id, r, this.keyOf(id, r), () => this.other?.(id, r) ?? paintInteriorJob(id as TowerId, r, n), urgent);
+  }
+
+  /** want와 같은 줄에 그림 하나를 이름과 굽는 일로 바로 넣는다(맵 바깥 땅처럼 바닥에 딸린 그림). */
+  wantKey(id: MapId, r: number, key: string, work: () => Generator<void, HTMLCanvasElement, void>, urgent = false) {
     if (this.textures.exists(key)) return true;
     const at = this.queue.findIndex((job) => job.key === key);
     if (at >= 0) {
       if (urgent && at > 0) this.queue.unshift(...this.queue.splice(at, 1));
       return false;
     }
-    const steps = this.other?.(id, r) ?? paintInteriorJob(id as TowerId, r, n);
-    const job: BakeJob = { id, r, key, steps, started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
+    const job: BakeJob = { id, r, key, steps: work(), started: performance.now(), paintMs: 0, frames: 0, maxStepMs: 0 };
     if (urgent) this.queue.unshift(job);
     else this.queue.push(job);
     return false;
@@ -135,10 +138,10 @@ export class FloorBaker {
     this.tasks.push(task);
   }
 
-  /** 맵을 떠날 때: 굽던 것을 모두 버린다. */
-  drop() {
-    for (const job of this.queue) if (job.upload instanceof ImageBitmap) job.upload.close();
-    this.queue = [];
+  /** 맵을 떠날 때: 굽던 것을 모두 버린다. keep은 들어갈 맵의 것이라 이어서 굽는 텍스처 이름이다. */
+  drop(keep?: string) {
+    for (const job of this.queue) if (job.key !== keep && job.upload instanceof ImageBitmap) job.upload.close();
+    this.queue = this.queue.filter((job) => job.key === keep);
     this.tasks = [];
   }
 

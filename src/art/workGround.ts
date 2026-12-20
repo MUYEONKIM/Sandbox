@@ -33,7 +33,7 @@ const mix = (a: Color, b: Color, t: number): Color => {
 };
 
 /** 부드러운 값 잡음(0~1) */
-function noise(x: number, y: number, seed: number) {
+export function noise(x: number, y: number, seed: number) {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
   const fx = x - xi;
@@ -320,9 +320,9 @@ const LILIES: readonly Point[] = [
   [21, 12],
   [12.5, 25],
 ];
-const DEEP = 0x1f4e7a;
-const MID = 0x3a7fae;
-const SHALLOW = 0x68b2cc;
+export const DEEP = 0x1f4e7a;
+export const MID = 0x3a7fae;
+export const SHALLOW = 0x68b2cc;
 
 function fishing(size: number): { ground: Shader; water: Shader } {
   const path = pathFields(size, FISHING_PATH, 0.95);
@@ -760,8 +760,8 @@ const DRIFT = [0xbfcde0, 0xccd8e7, 0xd7e1ed, 0xe1e9f3, 0xebf2f8];
 const TRODDEN = [0xb3b8c3, 0xbcc1cb, 0xabb0bc];
 const CRAG_STONES = [0xa7a6a8, 0x93939a, 0xb9b9bc];
 const ICE = [0x86b4d3, 0x97c2dc, 0xa9cfe4, 0xbcdcec];
-const HILL_MEADOW = [0x68a03e, 0x72aa46, 0x7cb44e];
-const PEBBLES = [0xa8a196, 0x8f887c, 0xc0b9ab];
+export const HILL_MEADOW = [0x68a03e, 0x72aa46, 0x7cb44e];
+export const PEBBLES = [0xa8a196, 0x8f887c, 0xc0b9ab];
 /** 모래와 자갈: 들판 바닥 타일(room/room-tiles-field.png)의 모래빛 흙·자갈 섞인 흙과 같은 색 */
 const SAND = [0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4];
 const SAND_STONES = [0xbab3a3, 0xbda170, 0xa39c8d];

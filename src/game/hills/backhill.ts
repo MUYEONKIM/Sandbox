@@ -638,4 +638,13 @@ export const BACKHILL: HillMap = {
     { sprite: 'camp/fir-s', x: 50, y: 50 },
     { sprite: 'camp/fir-s', x: 3, y: 14 },
   ],
+  // 바깥 땅(대륙 지도: 북쪽 눈 고원, 서쪽 단풍 숲, 남쪽 호숫가, 남동쪽 시작마을)
+  outland: {
+    fog: 0xb7cdbd,
+    woods: [['camp/fir-m', 10], ['camp/fir-s', 8], ['firtree', 2.5], ['work-fruittree', 1], ['pinetree', 0.5]],
+    autumnWoods: [['town/street-tree', 2], ['camp/fir-s', 1]],
+    brush: ['camp/rock-m', 'camp/rock-s', 'ruin/rocks-a', 'camp/bush-a', 'camp/bush-b'],
+    sides: { north: { rise: 3, snow: 1 }, west: { rise: 1, autumn: 0.85 }, south: { rise: -0.6 }, east: { rise: 0.8 } },
+    roads: [{ from: [45.5, 71.5], to: [1, 0.8] }],
+  },
 };

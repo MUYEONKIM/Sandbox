@@ -3,6 +3,7 @@ import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
 import type { MapInfo } from './maps';
+import type { Outland } from './outland';
 import { BACKHILL } from './hills/backhill';
 import { HOTSPRING } from './hills/hotspring';
 import { LAKESIDE } from './hills/lakeside';
@@ -65,6 +66,8 @@ export interface HillMap {
   steams?: readonly (readonly [x: number, y: number])[];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
   deepSnow?: true;
+  /** 맵 바깥으로 이어져 보이는 땅(outland.ts). 적지 않으면 예전처럼 맵이 배경색 위에 떠 보인다. */
+  outland?: Outland;
 }
 
 export const HILL_MAPS = {
@@ -96,8 +99,9 @@ export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.lengt
  * 늘 눈이 깊은 맵은 내리는 눈과 세워 둔 것 모두(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음)
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
-  const { deepSnow, trees, props = [] } = hillMap(id);
-  const names = new Set<SpriteName>([...trees, ...props].map(({ sprite }) => sprite).filter((name) => deepSnow || /^(land|ruin)\//.test(name)));
+  const { deepSnow, trees, props = [], outland } = hillMap(id);
+  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
+  const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...beyond].filter((name) => deepSnow || /^(land|ruin)\//.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 

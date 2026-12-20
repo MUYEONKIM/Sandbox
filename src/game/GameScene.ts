@@ -310,6 +310,7 @@ import { TorchLight, type TorchSpot } from './torches';
 import type { Adventure } from './adventure';
 import { AdventureBackdrop, backdropRegion, bitmapFlipWorks } from './adventureBackdrop';
 import { hasMapBackdrop, MapBackdrop, setBackdropFilter } from './mapBackdrop';
+import { OutlandLayer } from './outlandLayer';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -678,6 +679,8 @@ const FLOOR_JOB_BUDGET_MS = 6;
 /** 높낮이가 있는 맵에 처음 들어갈 때 그 바닥을 한 프레임에 굽는 시간: 화면이 어두워지는 동안과 다 어두워진 뒤 */
 const AHEAD_BUDGET_MS = 12;
 const DARK_BUDGET_MS = 40;
+/** 들어갈 준비가 다 된 뒤 맵 바깥 땅 그림을 어두운 화면에서 더 기다리는 시간. 넘으면 맵부터 보여 주고 이어서 굽는다(PC는 이 안에 끝나고 느린 휴대폰은 넘는다). */
+const OUTLAND_WAIT_MS = 600;
 const CAMERA_PAD_X = 80;
 const CAMERA_PAD_Y = 110;
 
@@ -901,7 +904,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private portalFrame = 0;
   private traveling = false;
   /** 높낮이가 있는 맵으로 가는 중: 그 바닥의 텍스처 이름, 화면이 다 어두워진 뒤 바닥이 구워지면 할 일, 그 맵의 그림을 다 읽었는지, 눈을 얹을 남은 그림과 그 맵(bakeAhead) */
-  private ahead: { key: string; arrive: (() => void) | null; art: boolean; snow: SpriteName[]; to: MapId } | null = null;
+  private ahead: { key: string; r: number; arrive: (() => void) | null; art: boolean; snow: SpriteName[]; to: MapId; waitFrom: number } | null = null;
   private down = false;
   /** 지금 들고 있는 무기의 단축키 칸 id(기본 권총 'pistol', 자루 'gear:<id>'). 없으면 null */
   private armedWith: ItemId | null = null;
@@ -1037,6 +1040,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private advBackdrop!: AdventureBackdrop;
   /** 맵 바깥 풍경 그림(월드 고정, 2026-12-03 낚시터부터) */
   private workBackdrop!: MapBackdrop;
+  /** 맵 바깥으로 이어지는 땅(2026-12-21, outland.ts) */
+  private outland!: OutlandLayer;
   /** 바닥 그림을 놓을 월드 자리와 배율(배경 위 바닥: 칠한 곳만 잘라 배경 그림 격자에 놓음). 없으면 worldRect 왼쪽 위, 1배 */
   private groundOffsets = new Map<string, { x: number; y: number; scale: number }>();
   /** 배경 위 바닥(낚시터) 굽기: 여러 프레임에 나눠 하고(update), 다 구우면 ImageBitmap으로 바꿔 다음 프레임에 올려 바꿔 낀다. upload: 올릴 그림(바꾸는 중이면 null) */
@@ -1237,6 +1242,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 모험 지역 배경 그림은 그보다도 뒤(맵 뒤 가장 아래)에 깐다.
     this.advBackdrop = new AdventureBackdrop(this, DEPTH_GROUND - 2);
     // 그림을 다 읽으면 바닥을 배경 그림과 같은 그림체로 다시 굽는 맵(낚시터)은 바닥을 바꿔 낀다(backdropFloor).
+    this.outland = new OutlandLayer(this, DEPTH_GROUND - 1, { x: CAMERA_PAD_X, y: CAMERA_PAD_Y });
     this.workBackdrop = new MapBackdrop(this, DEPTH_GROUND - 2, (id, source, grid) => this.backdropFloor(id, source, grid));
     // 남의 행동 소리는 내 칸과의 거리로 줄인다(소리를 낼 때만 묻는다).
     sound.setListener(() => this.me?.tile ?? null);
@@ -1511,7 +1517,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look));
+      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined));
     }
     return canvas;
   }
@@ -2272,6 +2278,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const groundAt = this.groundOffsets.get(groundKey);
     this.ground.setTexture(groundKey).setPosition(groundAt ? groundAt.x : rect.left, groundAt ? groundAt.y : 0).setScale(groundAt?.scale ?? 1);
     this.hills.enter(id, this.world.map.hill);
+    this.enterOutland(id);
     // 발코니만 따라가는 자리가 다르다(updateBalconyCamera). 그 밖의 맵은 캐릭터를 화면 가운데에 둔다.
     this.cameras.main.setFollowOffset(0, 0);
     this.balconyCam = false;
@@ -2284,8 +2291,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.minimap.setHelp(mapHelp(id));
     this.chapterSeen = '';
     this.minimapEpoch++;
+    const fog = this.outland.fog(id, SNOW_MAPS.has(id));
     this.cameras.main.setBackgroundColor(
-      info.mood
+      fog !== null
+        ? fog
+        : info.mood
         ? info.mood.background
         : info.background
           ? info.background
@@ -3292,6 +3302,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id !== this.mapId || this.traveling) return;
     // 시작마을: 굽는 사이에 지운 바닥 칸을 다 구운 그림에 고친다(2026-12-13).
     if (id === DEFAULT_MAP) this.syncFieldBare(r);
+    if (r === viewTurn() && !this.turnMotion.busy && this.outland.of(id) && this.outland.ready(id, r) && this.outland.showing !== this.outland.key(id, r)) this.outland.show(id, r, true);
     const pending = this.turnPending;
     if (pending) {
       if (!this.turnFloorsReady(id, viewTurn(), pending.r)) return;
@@ -3470,6 +3481,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       seen.add(ground);
       if (this.groundOffsets.has(ground.texture.key)) movers.push({ kind: 'flat', obj: ground });
       else movers.push({ kind: 'pieces', obj: ground, pieces: groundPieces(this.world.map.size, worldRect(this.world.map.size).left) });
+      if (this.outland.turning) {
+        seen.add(this.outland.turning);
+        movers.push({ kind: 'flat', obj: this.outland.turning });
+      }
       for (const obj of this.hills.rugPieces()) movers.push({ kind: 'hide', obj: obj as unknown as TurnThing });
       for (const mover of this.hills.turnMovers(ground, worldRect(this.world.map.size).left)) {
         movers.push(mover);
@@ -3605,7 +3620,20 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private turnFloorReady(id: MapId, r: number, urgent = false) {
     if (r === 0 && hasBackdropFloor(id) && !this.backdropTurnOn(id) && this.textures.exists(`ground-${id}-bd`)) return true;
-    return this.floorBaker.want(id, r, this.world.map.size, urgent);
+    const outland = this.wantOutland(id, r, urgent);
+    return this.floorBaker.want(id, r, this.world.map.size, urgent) && outland;
+  }
+
+  /** 맵 바깥 땅의 그 방향 그림이 있으면(바깥 땅이 없는 맵도) true. 없으면 굽기 줄에 넣고 false */
+  private wantOutland(id: MapId, r: number, urgent = false) {
+    return this.outland.want(this.floorBaker, id, r, SNOW_MAPS.has(id), urgent);
+  }
+
+  /** 바깥 땅을 깐다. 처음 접속한 맵처럼 아직 못 구웠으면 안개색 바탕만 두고 나눠 굽는다. 다 구워지면 floorBaked가 깐다. */
+  private enterOutland(id: MapId) {
+    const r = viewTurn();
+    this.wantOutland(id, r, true);
+    this.outland.show(id, r);
   }
 
   /**
@@ -3841,6 +3869,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     if (TURN_WORKS.has(id)) bakeMs = this.applyWorkGround(r);
+    this.enterOutland(id);
     this.hills.place();
     if (id === DEFAULT_MAP) bakeMs = this.applyField(r);
     this.placeVillaDoor();
@@ -4262,7 +4291,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.signs.push({ tag, x, y });
   }
 
-  private clearMap() {
+  private clearMap(to: MapId) {
     for (const [id, avatar] of this.others) {
       avatar.destroy();
       this.tags.remove(id);
@@ -4306,7 +4335,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.torchLight.hide();
     this.keepClear.clear();
     // 건물 안 층 회전(2026-12-06 1.5단계): 굽던 것을 버리고, 이 층의 돌린 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀). 회전 0 그림은 예전처럼 둔다.
-    this.floorBaker.drop();
+    this.floorBaker.drop(this.outland.key(to, savedTurn(to)));
     this.villageArts.clear();
     this.turnPending = null;
     this.turnWanted = 0;
@@ -4332,6 +4361,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (let k = 0; k < 4; k++) if (k !== viewTurn() && this.ground.texture.key !== fieldKey(k)) removeFloorTexture(this.textures, fieldKey(k));
     }
     this.hills.leave(viewTurn());
+    this.outland.leave(this.mapId, viewTurn());
     // 작업장(2026-12-06 Q/E 2부)도 돌린 바닥 그림은 지금 방향 것만 남긴다. 회전 0 바닥은 예전처럼 둔다.
     if (TURN_WORKS.has(this.mapId)) {
       for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, workGroundKey(this.mapId, k));
@@ -5631,7 +5661,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const arrive = () => {
       if (riding) sound.play('elevator');
       const tile = arrival ?? arrivalFor(to, this.mapId);
-      this.clearMap();
+      this.clearMap(to);
       this.showMap(to);
       this.me.teleport(tile);
       if (!onFoot) this.keys.releaseDirections();
@@ -5654,18 +5684,20 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private bakeAhead(to: MapId) {
     const r = savedTurn(to);
-    if (!isHillMap(to) || this.textures.exists(workGroundKey(to, r))) return;
+    if (!isHillMap(to) || (this.textures.exists(workGroundKey(to, r)) && this.outland.ready(to, r))) return;
     const art = hillSprites(to).flatMap(spriteViews);
     // 떠나는 맵의 남은 굽기는 어차피 버린다(clearMap).
     this.floorBaker.drop();
     this.floorBaker.want(to, r, 0, true);
     const capped = () => (hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
-    const ahead = { key: workGroundKey(to, r), arrive: null, art: art.every(hasSprite), snow: [] as SpriteName[], to };
+    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: art.every(hasSprite), snow: [] as SpriteName[], to, waitFrom: 0 };
     this.ahead = ahead;
     // 대표 장소·유적 그림과 늘 눈이 깊은 맵의 눈 그림은 처음에 읽지 않으므로 이때 읽는다. 눈을 얹을 그림은 다 읽은 뒤에 고른다.
     const ready = () => {
       ahead.snow = capped();
       ahead.art = true;
+      // 바깥 땅에 세우는 나무와 바위도 이때 다 읽혀 있다.
+      if (this.ahead === ahead) this.wantOutland(to, r);
     };
     if (ahead.art) ready();
     else void ensureSprites(art).then(ready);
@@ -5685,11 +5717,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 쉬는 프레임의 바닥 굽기. 높낮이가 있는 맵으로 가는 중이면 더 많이 굽고, 다 구워졌으면 들어간다. */
   private stepFloorBaker() {
     const { ahead } = this;
-    this.floorBaker.step(!ahead ? FLOOR_JOB_BUDGET_MS : ahead.arrive ? DARK_BUDGET_MS : AHEAD_BUDGET_MS);
-    if (!ahead || !ahead.art || !this.textures.exists(ahead.key)) return;
-    // 눈 얹은 사본도 맵을 펼치는 프레임에 몰리지 않게 여기서 나눠 만든다.
-    for (const t0 = performance.now(); ahead.snow.length && performance.now() - t0 < AHEAD_BUDGET_MS; ) this.snowyTexture(this.spriteTexture(ahead.snow.pop()!), true, ahead.to);
-    if (ahead.snow.length) return;
+    // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다.
+    if (!ahead) return this.floorBaker.step(this.outland.ready(this.mapId, viewTurn()) ? FLOOR_JOB_BUDGET_MS : AHEAD_BUDGET_MS);
+    const floorReady = ahead.art && this.textures.exists(ahead.key);
+    if (floorReady && ahead.snow.length) {
+      // 눈 얹은 사본도 맵을 펼치는 프레임에 몰리지 않게 여기서 나눠 만든다.
+      for (const t0 = performance.now(); ahead.snow.length && performance.now() - t0 < AHEAD_BUDGET_MS; ) this.snowyTexture(this.spriteTexture(ahead.snow.pop()!), true, ahead.to);
+      return;
+    }
+    if (floorReady) ahead.waitFrom ||= performance.now();
+    const waited = ahead.arrive !== null && performance.now() - ahead.waitFrom >= OUTLAND_WAIT_MS;
+    // 맵을 펼치는 프레임에는 굽지 않는다(둘이 겹치면 한 프레임이 40ms쯤 더 길어짐).
+    if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) return this.floorBaker.step(ahead.arrive ? DARK_BUDGET_MS : AHEAD_BUDGET_MS);
     this.ahead = null;
     ahead.arrive?.();
   }

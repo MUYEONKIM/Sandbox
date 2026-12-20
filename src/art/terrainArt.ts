@@ -32,10 +32,10 @@ export interface HillCovers {
 }
 
 /** 빛은 왼쪽 위에서 온다: 앞 왼쪽 면과 앞 오른쪽 면의 밝기(cube.ts와 같은 비) */
-const FACE_LEFT = 0.94;
-const FACE_RIGHT = 0.72;
+export const FACE_LEFT = 0.94;
+export const FACE_RIGHT = 0.72;
 /** 단이 하나 오를 때마다 윗면이 밝아지는 만큼 */
-const LEVEL_LIGHT = 0.045;
+export const LEVEL_LIGHT = 0.045;
 
 const DIRT = [0x8d6741, 0x9b734a, 0x7f5b39];
 const ROCK = [0xa39a88, 0x938a79];
@@ -74,14 +74,14 @@ const SHEET_W = TILE_W * 32;
 /** 한 장으로 묶는 칸 수. 많을수록 장면에 세우는 그림이 줄지만, 내 앞을 흐리게 할 때 같이 흐려지는 폭이 넓어진다. */
 const RUN = 4;
 
-function mul(c: number, f: number) {
+export function mul(c: number, f: number) {
   const r = Math.min(255, ((c >> 16) & 255) * f);
   const g = Math.min(255, ((c >> 8) & 255) * f);
   const b = Math.min(255, (c & 255) * f);
   return (r << 16) | (g << 8) | b;
 }
 
-function mix(a: number, b: number, t: number) {
+export function mix(a: number, b: number, t: number) {
   const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s;
   return ch(16) | ch(8) | ch(0);
 }
@@ -310,7 +310,7 @@ class FaceArt {
 /** 겉모습마다 앞 왼쪽 면과 앞 오른쪽 면 */
 const FACES = new Map<HillLookId | '', FaceArt[]>();
 
-function facesOf(look?: HillLookId) {
+export function facesOf(look?: HillLookId) {
   let faces = FACES.get(look ?? '');
   if (!faces) {
     const art = look ? HILL_LOOKS[look] : null;
@@ -320,7 +320,7 @@ function facesOf(look?: HillLookId) {
 }
 
 /** 월드 자리마다 바위벽이 되는 정도(0~1, 몇 칸 크기로 부드럽게 바뀜) */
-function cragAt(x: number, y: number) {
+export function cragAt(x: number, y: number) {
   const gx = x / 5 + 40;
   const gy = y / 5 + 40;
   const x0 = Math.floor(gx);
@@ -336,7 +336,7 @@ function cragAt(x: number, y: number) {
  * 절벽 면의 한 픽셀. along: 면을 따라 잰 px, z: 땅에서 잰 높이 px, down: 윗변에서 내려온 px, up: 아랫변에서 올라온 px, crag: 바위벽인 자리.
  * 위쪽 몇 px은 풀(눈이 쌓인 맵은 눈)이 들쭉날쭉 내려온다. deep(눈이 깊은 맵)이면 두꺼운 눈과 고드름이고 바위 빛깔도 차다.
  */
-function face(art: FaceArt, along: number, z: number, down: number, up: number, side: number, snow: boolean, crag: boolean, deep: boolean, look: HillLook | null, wet = false) {
+export function face(art: FaceArt, along: number, z: number, down: number, up: number, side: number, snow: boolean, crag: boolean, deep: boolean, look: HillLook | null, wet = false) {
   const x = ((along % FACE_W) + FACE_W) % FACE_W;
   if (wet && art.crust) {
     const c = art.crust[x + Math.max(0, Math.min(FACE_H - 1, z)) * FACE_W];
@@ -363,7 +363,7 @@ function face(art: FaceArt, along: number, z: number, down: number, up: number, 
 }
 
 /** 폭포 한 픽셀: 세로로 흐르는 물줄기, 맨 위는 물마루, 맨 아래는 물거품 */
-function fall(along: number, z: number, down: number, up: number, tones: readonly number[] = FALL) {
+export function fall(along: number, z: number, down: number, up: number, tones: readonly number[] = FALL) {
   if (down < 2) return tones[2];
   if (up < 3 + Math.floor(hash2(along, 5) * 4)) return hash2(along, z) > 0.3 ? 0xf4fbff : tones[1];
   const streak = Math.floor(hash2(along, 91 + Math.floor((z + hash2(along, 7) * 12) / 14)) * tones.length);
@@ -455,9 +455,10 @@ function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly nu
 
 /**
  * canvas(평평하게 칠한 바닥, 왼쪽 끝 = 월드 left)에 view의 언덕을 칠하고 가리는 칸 그림 모음을 돌려준다. shaders는 그 바닥을 칠한 무늬, snow는 눈이 쌓인 맵이다.
+ * bare면 맵의 테두리에 바탕 타일의 옆면을 남기지 않는다(바깥 땅이 이어지는 맵, outlandArt.ts가 벼랑을 그림).
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
   const stairStone = look?.stairs ?? STONE;
   const falls = look?.water.fall;
@@ -563,6 +564,29 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const r0 = Math.floor(Math.abs(col - 15.5) / 2 + 0.5);
         const X = p.x - left - 16 + col;
         for (let row = r0; row < TILE_H - r0; row++) dst[X + (p.y + row) * W] = src[X + (p.y + row) * W];
+      }
+    }
+    yield;
+    t0 = performance.now();
+  }
+
+  // 바깥 땅이 이어지는 맵: 0단에 칸이 없는 픽셀(바탕 타일의 옆면과 밖으로 나온 풀)을 지운다. 맵 가장자리 칸만 훑는다.
+  if (bare) {
+    for (let k = 0; k < size * size; k++) {
+      const vx = k % size;
+      const vy = Math.floor(k / size);
+      if (!view.at(vx, vy) || (view.at(vx - 1, vy) && view.at(vx + 1, vy) && view.at(vx, vy - 1) && view.at(vx, vy + 1))) continue;
+      const p = projectView(vx, vy);
+      for (let Y = Math.max(0, p.y - 10); Y < p.y + TILE_H + 18 && Y < H; Y++) {
+        for (let X = Math.max(0, p.x - left - 18); X < p.x - left + 18 && X < W; X++) {
+          const u = (X + left + 0.5 - ORIGIN_X) / 16;
+          const v = (Y + 0.5 - ORIGIN_Y) / 8;
+          if (!view.at(Math.floor((u + v) / 2), Math.floor((v - u) / 2))) dst[X + Y * W] = 0;
+        }
+      }
+      if (late()) {
+        yield;
+        t0 = performance.now();
       }
     }
     yield;
