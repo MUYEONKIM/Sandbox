@@ -1,3 +1,4 @@
+import type { HillLookId } from '../art/hillLook';
 import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
@@ -5,7 +6,9 @@ import type { MapInfo } from './maps';
 import { BACKHILL } from './hills/backhill';
 import { LAKESIDE } from './hills/lakeside';
 import { MAPLEWOOD } from './hills/maplewood';
+import { OLDTEMPLE } from './hills/oldtemple';
 import { SNOWFIELD } from './hills/snowfield';
+import { WRECKBEACH } from './hills/wreckbeach';
 
 /**
  * 높낮이가 있는 바깥 맵 목록(2026-12-19 언덕 1단계, 사용자 "언덕 뒷산맵은 해당 맵을 통해서 다른맵들도 많이 생성해 오픈월드의 느낌으로 진행할것이다").
@@ -24,7 +27,7 @@ export interface HillExit {
 }
 
 /** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임) */
-export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice';
+export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass';
 
 export interface HillMap {
   /** MAPS에 넣을 값(바닥 타일은 공통이라 뺌) */
@@ -49,6 +52,8 @@ export interface HillMap {
   tiles?: readonly (readonly [id: BlockId, areas: readonly (readonly [number, number, number, number])[]])[];
   /** 바닥 재질 얼룩: 가운데(칸 좌표)와 반지름(칸). 가장자리는 저절로 들쭉날쭉하다. */
   soils?: readonly (readonly [soil: HillSoil, x: number, y: number, r: number])[];
+  /** 바닥 무늬·절벽·물빛의 겉모습(art/hillLook.ts). 적지 않으면 풀밭과 흙길이다. 재질은 stone·dirt·grass만 쓴다. */
+  look?: HillLookId;
   /** 크리스마스에도 바닥·나무·놓은 것에 눈을 얹지 않는 맵(내리는 눈은 다른 바깥 맵과 같음, xmas.ts SNOW_MAPS) */
   snowless?: true;
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
@@ -60,6 +65,8 @@ export const HILL_MAPS = {
   lakeside: LAKESIDE,
   maplewood: MAPLEWOOD,
   snowfield: SNOWFIELD,
+  wreckbeach: WRECKBEACH,
+  oldtemple: OLDTEMPLE,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;

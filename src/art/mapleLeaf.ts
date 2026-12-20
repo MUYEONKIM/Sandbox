@@ -5,7 +5,8 @@ import { groundPoint, sprite, type SpriteName } from './sprites';
  * 줄기는 그대로 두고 잎의 밝기 차례만 아래 색 다섯에 옮긴다. 시작마을 가로수(town/street-tree)는 발밑의 철판 받침을 지워 숲에 선 나무로 쓰고,
  * 길가에 세울 어린 나무(young)는 줄기 가운데를 덜어 낮춘다(뒤에 선 사람을 덜 가림).
  */
-export type LeafTone = 'orange' | 'red' | 'gold';
+/** green은 사철 푸른 숲(옛 신전 터). 가로수 그림이 가을 빛깔뿐이라 초록으로 되돌린다. */
+export type LeafTone = 'orange' | 'red' | 'gold' | 'green' | 'moss';
 export interface Leaf {
   tone: LeafTone;
   young?: true;
@@ -16,6 +17,8 @@ const TONES: Record<LeafTone, readonly number[]> = {
   orange: [0x7c2a16, 0xb53d18, 0xe0641a, 0xf68f1e, 0xffc03c],
   red: [0x651a1c, 0x98231f, 0xc23a22, 0xdd5a2a, 0xf28a44],
   gold: [0x86541a, 0xb27c1e, 0xd9a228, 0xf0c03a, 0xffe07a],
+  green: [0x1f4420, 0x2f6328, 0x458231, 0x649f3c, 0x8fc052],
+  moss: [0x2c4119, 0x435f22, 0x5f7d2c, 0x809a38, 0xaaba52],
 };
 
 /** 가로수 그림에서 받침이 시작하는 줄부터 줄기로 남길 가로 범위 [첫 줄, 왼쪽, 오른쪽], 아래 줄부터 */

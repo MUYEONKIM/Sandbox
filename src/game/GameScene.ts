@@ -1506,7 +1506,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size).ground, snow, DEEP_SNOW_MAPS.has(id)));
+      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size).ground, snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look));
     }
     return canvas;
   }

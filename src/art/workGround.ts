@@ -7,6 +7,7 @@ import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
+import { HILL_LOOKS, type LookPoint } from './hillLook';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
 import { clamp01, frac, hash2, shade, type Color } from './pixels';
 
@@ -874,6 +875,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const c = hash2(sx >> 1, sy + 7) > (stony ? 0.74 : 0.97) ? SAND_STONES[(hash2(sy, sx >> 1) * 3) | 0] : SAND[(h * SAND.length) | 0];
     return near < 0.3 ? shade(c, near < 0.12 ? 0.74 : 0.85) : c;
   };
+  const look = data.look ? HILL_LOOKS[data.look] : null;
+  const lawn = look ? soilAt('grass') : null;
   const shore = cellDistance(size, 8, 1, wet, used);
   yield;
   // 절벽 밑: 이 칸보다 높은 칸(비탈의 입구는 빼고)까지의 거리
@@ -992,7 +995,31 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (h < 0.06) return 0x548834;
     return clover.at(gx, gy) > 0.72 ? 0x5c963a : pick(HILL_MEADOW, meadow.at(gx, gy));
   };
-  const ground = deep ? snowfield : meadowland;
+  // 겉모습을 정한 맵: 무늬는 hillLook.ts가 고르고 여기서는 거리와 얼룩만 채운다(픽셀마다 새로 만들지 않게 하나를 돌려쓴다).
+  const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 1, foot: 1, path: -1, wide: 0, fine: 0, stone: false, grass: false, dirt: false };
+  const looked: Shader = (gx, gy, sx, sy) => {
+    const h = hash2(sx, sy);
+    const w = wave.at(gx, gy);
+    const blur = (h - 0.5) * 0.16;
+    point.gx = gx;
+    point.gy = gy;
+    point.sx = sx;
+    point.sy = sy;
+    point.h = h;
+    point.level = hill.levelAt(Math.floor(gx), Math.floor(gy));
+    point.near = shore.at(gx, gy) + w * 0.5;
+    point.foot = foot.at(gx, gy) + w * 0.4;
+    point.path = pathHalf - first.d.at(gx, gy) - w;
+    point.wide = meadow.at(gx, gy);
+    point.fine = clover.at(gx, gy);
+    point.stone = stone !== null && stone.at(gx, gy) > 0.3 + blur;
+    point.grass = lawn !== null && lawn.at(gx, gy) > 0.3 + blur * 2;
+    point.dirt = dirt !== null && dirt.at(gx, gy) > 0.3 + blur;
+    const c = look!.ground(point);
+    // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
+    return snow ? mix(c, 0xe6eef6, 0.16) : c;
+  };
+  const ground = deep ? snowfield : look ? looked : meadowland;
   yield;
   const depth = cellDistance(size, 8, 1.5, dryLand, used);
   yield;
@@ -1004,6 +1031,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   // 폭포가 떨어지는 자리까지의 거리
   const falls = cellDistance(size, 4, 1.6, (x, y) => hill.isWater(x, y) && hill.levelAt(x, y) > 0, used);
   yield;
+  const tint = look?.water ?? { shallow: SHALLOW, mid: MID, deep: DEEP, foam: 0xbfe0ea, foamWide: 0.07 };
   const water: Shader = (gx, gy, sx, sy) => {
     const at = depth.at(gx, gy);
     const h = hash2(sx, sy);
@@ -1012,12 +1040,12 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
       const fall = falls.at(gx, gy);
       if (fall < 0.5 + (h - 0.5) * 0.9) return h > 0.35 ? 0xf4fbff : 0xbfe3f2;
     }
-    let c = mix(SHALLOW, MID, at * 1.1);
-    if (at > 0.9) c = mix(c, DEEP, (at - 0.9) * 0.9);
+    let c = mix(tint.shallow, tint.mid, at * 1.1);
+    if (at > 0.9) c = mix(c, tint.deep, (at - 0.9) * 0.9);
     const far = broad.at(gx, gy) + (h - 0.5) * 0.5;
-    if (far > 2) c = mix(c, DEEP, (far - 2) * 0.28);
+    if (far > 2) c = mix(c, tint.deep, (far - 2) * 0.28);
     // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
-    if (at < (snow ? 0.2 : 0.07) + wave.at(gx, gy) * 0.2) return snow ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : 0xbfe0ea;
+    if (at < (snow ? 0.2 : tint.foamWide) + wave.at(gx, gy) * 0.2) return snow ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : tint.foam;
     if (frac(at * 2.2 + swirl.at(gx, gy)) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
     if ((sx * 7 + sy * 13) % 151 === 0) c = 0xe8f6ff;
     return c;
@@ -1025,6 +1053,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const bank: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx >> 1, sy);
     if (deep) return h > 0.6 ? 0xc3d7e6 : 0xa9c4d9;
+    if (look) return look.bank[h > 0.75 ? 0 : h > 0.35 ? 1 : 2];
     if (beach(gx, gy, sx, sy, 0, 1) >= 0) return h > 0.6 ? 0xb89f6c : 0xa58d5d;
     return h > 0.8 ? 0x8e8270 : h > 0.4 ? 0x74573a : 0x664b31;
   };
