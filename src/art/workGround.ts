@@ -60,13 +60,20 @@ class Field {
     fn: (gx: number, gy: number) => number,
     /** 값이 쓰이는 칸(정사각형이 아닌 맵): 1인 칸만 셈하고 나머지는 0으로 둔다. 없으면 모두 셈한다. */
     used?: Uint8Array,
+    /** 칸 전체가 같은 값이면 그 값(셈하지 않고 채운다), 아니면 undefined */
+    flat?: (x: number, y: number) => number | undefined,
   ) {
     this.n = size * res;
     this.data = new Float32Array(this.n * this.n);
-    if (used) {
+    if (used || flat) {
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-          if (!used[x + y * size]) continue;
+          if (used && !used[x + y * size]) continue;
+          const same = flat?.(x, y);
+          if (same !== undefined) {
+            if (same) for (let j = y * res; j < (y + 1) * res; j++) this.data.fill(same, j * this.n + x * res, j * this.n + (x + 1) * res);
+            continue;
+          }
           for (let j = y * res; j < (y + 1) * res; j++) for (let i = x * res; i < (x + 1) * res; i++) this.data[j * this.n + i] = fn((i + 0.5) / res, (j + 0.5) / res);
         }
       }
@@ -100,29 +107,39 @@ function pathFields(size: number, points: readonly Point[], reach: number) {
   }
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
-  const i0 = Math.max(0, Math.floor((Math.min(...xs) - reach) * res));
-  const i1 = Math.min(n, Math.ceil((Math.max(...xs) + reach) * res));
-  const j0 = Math.max(0, Math.floor((Math.min(...ys) - reach) * res));
-  const j1 = Math.min(n, Math.ceil((Math.max(...ys) + reach) * res));
-  for (let j = j0; j < j1; j++) {
-    const gy = (j + 0.5) / res;
-    for (let i = i0; i < i1; i++) {
-      const gx = (i + 0.5) / res;
-      let best = reach;
-      let at = 0;
-      for (const sg of segs) {
-        const t = Math.max(0, Math.min(1, ((gx - sg.ax) * sg.dx + (gy - sg.ay) * sg.dy) / (sg.len * sg.len)));
-        const ex = gx - sg.ax - t * sg.dx;
-        const ey = gy - sg.ay - t * sg.dy;
-        const d = Math.sqrt(ex * ex + ey * ey);
-        if (d < best) {
-          best = d;
-          at = sg.start + t * sg.len;
+  const x0 = Math.max(0, Math.floor(Math.min(...xs) - reach));
+  const x1 = Math.min(size - 1, Math.floor(Math.max(...xs) + reach));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys) - reach));
+  const y1 = Math.min(size - 1, Math.floor(Math.max(...ys) + reach));
+  // 칸마다 reach 안에 드는 토막만 잰다(긴 길이 굽이치는 큰 맵에서 대부분의 칸은 길에서 멀다).
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const near = segs.filter(
+        ({ ax, ay, dx, dy }) =>
+          Math.min(ax, ax + dx) - reach < x + 1 && Math.max(ax, ax + dx) + reach > x && Math.min(ay, ay + dy) - reach < y + 1 && Math.max(ay, ay + dy) + reach > y,
+      );
+      if (!near.length) continue;
+      for (let j = y * res; j < (y + 1) * res; j++) {
+        const gy = (j + 0.5) / res;
+        for (let i = x * res; i < (x + 1) * res; i++) {
+          const gx = (i + 0.5) / res;
+          let best = reach;
+          let at = 0;
+          for (const sg of near) {
+            const t = Math.max(0, Math.min(1, ((gx - sg.ax) * sg.dx + (gy - sg.ay) * sg.dy) / (sg.len * sg.len)));
+            const ex = gx - sg.ax - t * sg.dx;
+            const ey = gy - sg.ay - t * sg.dy;
+            const d = Math.sqrt(ex * ex + ey * ey);
+            if (d < best) {
+              best = d;
+              at = sg.start + t * sg.len;
+            }
+          }
+          if (best < reach) {
+            dist[j * n + i] = best;
+            along[j * n + i] = at;
+          }
         }
-      }
-      if (best < reach) {
-        dist[j * n + i] = best;
-        along[j * n + i] = at;
       }
     }
   }
@@ -772,7 +789,7 @@ function cellDistance(size: number, res: number, reach: number, match: (x: numbe
       if (d < best) best = d;
     }
     return best;
-  }, used);
+  }, used, (x, y) => (hit[x + y * size] ? 0 : cells[x + y * size].length ? undefined : reach));
 }
 
 /** 땅 칸과 그 둘레 한 칸이면 1(칸 변에 걸친 픽셀이 이웃 칸 값을 읽기도 함) */
@@ -823,7 +840,20 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const soilAt = (kind: string) => {
     const spots = soils.filter(([soil]) => soil === kind);
     if (!spots.length) return null;
-    return new Field(size, 4, (x, y) => Math.max(...spots.map(([, cx, cy, r]) => (r - Math.hypot(x - cx, y - cy)) / Math.min(2, r) + (noise(x * 0.9, y * 0.9, 36) - 0.5) * 0.9)), used);
+    // 칸마다 닿을 수 있는 얼룩만 본다. 한 칸 넘게 떨어진 얼룩은 흔들림(±0.45)을 더해도 칠하는 문턱에 못 미친다.
+    let cell = -1;
+    let near: typeof spots = [];
+    const nearOf = (x: number, y: number) => spots.filter(([, cx, cy, r]) => Math.hypot(Math.max(x - cx, 0, cx - x - 1), Math.max(y - cy, 0, cy - y - 1)) < r + 1);
+    return new Field(size, 4, (x, y) => {
+      const at = Math.floor(x) + Math.floor(y) * size;
+      if (at !== cell) {
+        cell = at;
+        near = nearOf(Math.floor(x), Math.floor(y));
+      }
+      let best = -99;
+      for (const [, cx, cy, r] of near) best = Math.max(best, (r - Math.hypot(x - cx, y - cy)) / Math.min(2, r));
+      return best + (noise(x * 0.9, y * 0.9, 36) - 0.5) * 0.9;
+    }, used, (x, y) => (nearOf(x, y).length ? undefined : -99));
   };
   const leaf = soilAt('leaf');
   yield;
@@ -847,20 +877,32 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const shore = cellDistance(size, 8, 1, wet, used);
   yield;
   // 절벽 밑: 이 칸보다 높은 칸(비탈의 입구는 빼고)까지의 거리
-  const levelOf = (x: number, y: number) => hill.levelAt(x, y);
+  const levelOf = (x: number, y: number) => hill.floorAt(x, y);
+  const sides = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+  // 칸마다 높은 이웃이 있는 변(비트 0~3)을 먼저 찾아 두고, 없는 칸은 셈하지 않는다.
+  const under = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if ((used && !used[x + y * size]) || hill.slopeAt(x, y)) continue;
+      sides.forEach(([dx, dy], k) => {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size || hill.canCross(x, y, dx, dy)) return;
+        if (levelOf(nx, ny) > levelOf(x, y)) under[x + y * size] |= 1 << k;
+      });
+    }
+  }
   const foot = new Field(size, 8, (gx, gy) => {
     const x = Math.floor(gx);
     const y = Math.floor(gy);
-    if (hill.slopeAt(x, y)) return 1;
+    const bits = under[x + y * size];
     let best = 1;
-    for (const [dx, dy, d] of [[-1, 0, gx - x], [1, 0, x + 1 - gx], [0, -1, gy - y], [0, 1, y + 1 - gy]] as const) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= size || ny >= size || hill.canCross(x, y, dx, dy)) continue;
-      if (levelOf(nx, ny) > levelOf(x, y)) best = Math.min(best, d);
-    }
+    if (bits & 1) best = Math.min(best, gx - x);
+    if (bits & 2) best = Math.min(best, x + 1 - gx);
+    if (bits & 4) best = Math.min(best, gy - y);
+    if (bits & 8) best = Math.min(best, y + 1 - gy);
     return best;
-  }, used);
+  }, used, (x, y) => (under[x + y * size] ? undefined : 1));
   // 얼음 가장자리는 다른 재질보다 매끈하게 굽이친다.
   const pond = deep ? soils.filter(([soil]) => soil === 'ice') : [];
   if (deep) yield;
@@ -958,13 +1000,14 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const broad = cellDistance(size, 2, 5, dryLand, used);
   yield;
   const swirl = new Field(size, 4, (x, y) => noise(x * 0.8, y * 0.8, 37) * 1.6, used);
+  yield;
   // 폭포가 떨어지는 자리까지의 거리
   const falls = cellDistance(size, 4, 1.6, (x, y) => hill.isWater(x, y) && hill.levelAt(x, y) > 0, used);
   yield;
   const water: Shader = (gx, gy, sx, sy) => {
     const at = depth.at(gx, gy);
     const h = hash2(sx, sy);
-    const low = !hill.levelAt(Math.floor(gx), Math.floor(gy));
+    const low = !hill.floorAt(Math.floor(gx), Math.floor(gy));
     if (low) {
       const fall = falls.at(gx, gy);
       if (fall < 0.5 + (h - 0.5) * 0.9) return h > 0.35 ? 0xf4fbff : 0xbfe3f2;

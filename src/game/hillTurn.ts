@@ -16,7 +16,7 @@ function lift(c: HillViewCell, u: number, v: number) {
 }
 
 const isFlat = (c: HillViewCell) => !c.dx && !c.dy;
-const floorCell = (vx: number, vy: number): HillViewCell => ({ vx, vy, x: vx, y: vy, level: 0, dx: 0, dy: 0, stairs: false, water: false });
+const floorCell = (vx: number, vy: number): HillViewCell => ({ vx, vy, x: vx, y: vy, level: 0, dx: 0, dy: 0, stairs: false, water: false, deck: 0 });
 
 /** 앞의 더 높은 칸에 조금이라도 가려져 바닥 그림에 제 무늬가 온전히 없는 칸인지 */
 function hidden(view: HillView, c: HillViewCell) {
@@ -31,6 +31,13 @@ function hidden(view: HillView, c: HillViewCell) {
     }
   }
   return false;
+}
+
+/** 흔들다리 칸의 다리 바닥 */
+function deckQuad(c: HillViewCell, uv: (vx: number, vy: number, h: number) => number[]): ReliefQuad {
+  const corners: [number, number][] = [[0, 0], [0, 1], [1, 0], [1, 1]];
+  const h = c.deck * TERRACE;
+  return { at: corners.map(([u, v]) => projectView(c.vx + u, c.vy + v)), lift: corners.map(() => h), uv: corners.flatMap(([u, v]) => uv(c.vx + u, c.vy + v, h)) };
 }
 
 interface Face {
@@ -87,6 +94,8 @@ export function reliefQuads(view: HillView, left: number, frame: Phaser.Textures
     for (let vx = 0; vx < n; vx++) {
       const c = view.at(vx, vy);
       if (!c) continue;
+      // 흔들다리는 얇은 판 하나로 옮긴다(밑은 물 그대로).
+      if (c.deck) group(c.deck * 2).push(deckQuad(c, uv));
       const covered = hidden(view, c);
       if (!isFlat(c)) {
         // 보는 사람 쪽으로 오르는 비탈은 거의 옆을 보여 무늬가 납작하다: 둘레 칸 무늬를 쓴다.
@@ -148,6 +157,7 @@ export function coverQuads(view: HillView, c: HillViewCell, frame: Phaser.Textur
     const q = projectView(vx, vy);
     return uvOf(frame, q.x - left, q.y - h - top);
   };
+  if (c.deck) return [deckQuad(c, uv)];
   const corners: [number, number][] = [[0, 0], [0, 1], [1, 0], [1, 1]];
   const quads: ReliefQuad[] = [
     {

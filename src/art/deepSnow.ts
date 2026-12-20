@@ -3,6 +3,7 @@ import { hash2 } from './pixels';
 /**
  * 눈이 깊은 맵(2026-12-20 눈 고원, hillMaps.ts deepSnow)에 서는 나무·소품에 두꺼운 눈을 얹은 사본. 새 그림 파일은 없고, 그림마다 한 번 만들어 텍스처로 쓴다.
  * 크리스마스의 눈(xmas.ts snowCapTexture, 가장자리 2px)과 달리 잎의 밝은 자리와 오두막 지붕까지 덮는다. 크리스마스와 상관없이 쓴다.
+ * 대표 장소와 유적(land/, ruin/)은 다른 언덕 맵에서도 크리스마스에 이 눈을 얹는다(GameScene snowyTexture).
  */
 
 /** 그늘진 눈부터 볕 받은 눈까지 */
@@ -70,6 +71,21 @@ export function deepSnowArt(source: CanvasImageSource, width: number, height: nu
   if (roof || name === 'work-lantern') {
     for (let i = 0; i < from.length; i += 4) {
       if (from[i + 3] > 40 && from[i] > 150 && from[i] - from[i + 1] < 34 && from[i] - from[i + 2] > 36 && i > from.length * 0.6) put((i / 4) % width, Math.floor(i / 4 / width), 2);
+    }
+  }
+
+  // 큰 돌 수호상: 어두운 돌이라 옷 주름·칼·받침의 밝은 턱마다 눈을 얹는다(두건 안의 얼굴은 빼고).
+  if (name.startsWith('land/guardian')) {
+    const at = (x: number, y: number) => (x >= 0 && x < width && solid(x, y) ? light((y * width + x) * 4) : -1);
+    for (let y = 42; y < height - 2; y++) {
+      for (let x = 0; x < width; x++) {
+        const over = at(x, y - 1);
+        const here = at(x, y);
+        if (over < 0 || over >= 62 || here <= 58 || here - over <= 20) continue;
+        if ([-2, -1, 1, 2].filter((i) => at(x + i, y) - at(x + i, y - 1) > 14).length < 2) continue;
+        put(x, y, 4);
+        if (solid(x, y + 1)) put(x, y + 1, 2);
+      }
     }
   }
 

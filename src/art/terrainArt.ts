@@ -51,6 +51,17 @@ const STONE = [0xb7af9d, 0xaca391, 0xc1baa9];
 const FROST = 0xeef6ff;
 const FROST_ALPHA = 0.2;
 
+/** 흔들다리: 널빤지와 밧줄의 색, 난간 밧줄의 높이(px, 두 끝과 가운데), 말뚝 높이 */
+const PLANK = [0xa9824f, 0x9c7646, 0xb58f5b, 0x8f6b3f];
+const PLANK_END = 0x5f4227;
+const ROPE = [0xd8bd86, 0x8f6f42];
+const POST = [0x7a5532, 0x5b3d24, 0x9a7145];
+const ROPE_HIGH = 12;
+const ROPE_LOW = 7;
+const POST_UP = 15;
+/** 흔들다리 칸 하나에 놓이는 널 수 */
+const DECK_BOARDS = 4;
+
 /** 한 번에 쓰는 시간(ms, workGround.ts와 같음) */
 const STEP_MS = 2.5;
 /** 바닥 그림을 한 번에 읽고 쓰는 줄 수 */
@@ -227,8 +238,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       if (!run || run.cells.length === RUN) runs.push((run = { cells: [], sx: 0, sy: 0, w: 0, h: 0, left: p.x - 16, top: p.y }));
       run.cells.push({ x: c.x, y: c.y });
       run.w += TILE_W;
-      run.h = Math.max(run.h, TILE_H + top);
-      run.top = Math.min(run.top, p.y - top);
+      // 흔들다리는 난간과 말뚝이 바닥 위로 솟는다.
+      const up = c.deck ? top + POST_UP : top;
+      run.h = Math.max(run.h, TILE_H + up);
+      run.top = Math.min(run.top, p.y - up);
       runOf.set(key, run);
     }
   }
@@ -302,10 +315,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   for (let vy = 0; vy < size; vy++) {
     for (let vx = 0; vx < size; vx++) {
       const c = view.at(vx, vy);
-      if (!c || view.top(c) > 0) continue;
+      if (!c || view.floorTop(c) > 0) continue;
       const a = view.at(vx - 1, vy);
       const b = view.at(vx, vy - 1);
-      if (!(a && view.top(a)) && !(b && view.top(b))) continue;
+      if (!(a && view.floorTop(a)) && !(b && view.floorTop(b))) continue;
       const p = projectView(vx, vy);
       for (let col = 0; col < TILE_W; col++) {
         const sx = col - 15.5;
@@ -327,12 +340,68 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     }
   }
 
+  type Put = (col: number, Y: number, rgb: number) => void;
+  /** 흔들다리 한 칸: 물에 지는 그늘, 틈이 벌어진 널, 양쪽으로 늘어진 밧줄 난간, 두 끝의 말뚝. 널 사이로는 밑의 물이 비친다. */
+  const paintDeck = (c: HillViewCell, put: Put) => {
+    const alongU = (view.hill.crossingAxis(c.x, c.y) === 'x') === (view.r % 2 === 0);
+    const high = c.deck * TERRACE;
+    const p = projectView(c.vx, c.vy);
+    const next = (along: number, across: number) => view.at(c.vx + (alongU ? along : across), c.vy + (alongU ? across : along));
+    const same = (along: number, across: number) => next(along, across)?.deck === c.deck;
+    let before = 0;
+    let after = 0;
+    while (same(-before - 1, 0)) before++;
+    while (same(after + 1, 0)) after++;
+    const length = before + after + 1;
+    const far = !same(0, -1);
+    const near = !same(0, 1);
+    for (let col = 0; col < TILE_W; col++) {
+      const sx = col - 15.5;
+      const r0 = Math.floor(Math.abs(sx) / 2 + 0.5);
+      for (let row = r0; row < TILE_H - r0; row++) {
+        const at = p.x - left - 16 + col + (p.y + row - view.floorTop(c)) * W;
+        if (dst[at] >>> 24) dst[at] = pack(mul(unpack(dst[at]), 0.74));
+      }
+      for (let row = r0; row < TILE_H - r0; row++) {
+        const u = (sx / 16 + (row + 0.5) / 8) / 2;
+        const v = ((row + 0.5) / 8 - sx / 16) / 2;
+        const along = (alongU ? u : v) * DECK_BOARDS;
+        const across = alongU ? v : u;
+        const board = Math.floor(along) + (alongU ? c.vx : c.vy) * DECK_BOARDS;
+        // 널 끝은 들쭉날쭉하다.
+        const ragged = hash2(board, 5) * 0.09;
+        if ((far && across < ragged) || (near && across > 1 - ragged)) continue;
+        if (along - Math.floor(along) < 0.2) continue;
+        let rgb = PLANK[Math.floor(hash2(board, 23) * PLANK.length)];
+        if (along - Math.floor(along) > 0.8) rgb = mul(rgb, 1.12);
+        if (hash2(col + c.vx * 32, row + c.vy * 16) > 0.94) rgb = mul(rgb, 0.8);
+        if (snow && hash2(col + c.vx * 32, row + c.vy * 16) > 0.35) rgb = mix(rgb, FROST, 0.5);
+        put(col, p.y + row - high, rgb);
+      }
+      const back = (sx > 0) === alongU;
+      const t = alongU ? (back ? sx / 16 : 1 + sx / 16) : back ? -sx / 16 : 1 - sx / 16;
+      const where = (before + t) / length;
+      const line = back ? r0 : TILE_H - r0 - 1;
+      if (back ? !far : !near) continue;
+      const y = p.y + line - high;
+      // 앞쪽은 널 끝의 두께가 보인다.
+      if (!back) for (let k = 1; k <= 2; k++) put(col, y + k, k === 1 ? PLANK_END : mul(PLANK_END, 0.75));
+      const rise = Math.round(ROPE_HIGH - (ROPE_HIGH - ROPE_LOW) * 4 * where * (1 - where));
+      // 밧줄을 널에 매단 줄: 한 칸에 둘
+      if (Math.floor(t * 16) % 8 === 4) for (let k = 1; k < rise; k++) put(col, y - k, ROPE[1]);
+      put(col, y - rise, snow ? FROST : ROPE[0]);
+      put(col, y - rise + 1, ROPE[1]);
+      const end = Math.min(before + t, after + 1 - t) * 16;
+      if (end < 3) for (let k = 0; k < POST_UP; k++) put(col, y - k, k === POST_UP - 1 ? (snow ? FROST : POST[2]) : POST[end < 1 || end >= 2 ? 1 : 0]);
+    }
+  };
+
   // 2. 높은 칸을 뒤에서 앞으로. 칸마다 화면 세로줄 32개를 뒤에서 앞으로 훑어, 윗면이 내려앉는 자리는 세로 면으로 채운다.
   for (let sum = 0; sum <= (size - 1) * 2; sum++) {
     for (let vx = Math.max(0, sum - size + 1); vx <= Math.min(size - 1, sum); vx++) {
       const c = view.at(vx, sum - vx);
-      const top = c ? view.top(c) : 0;
-      if (!c || !top) continue;
+      const top = c ? view.floorTop(c) : 0;
+      if (!c || (!top && !c.deck)) continue;
       const p = projectView(c.vx, c.vy);
       const X0 = p.x - left - 16;
       let slot = -1;
@@ -349,6 +418,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         dst[X + Y * W] = value;
         if (slot >= 0) cut[slot + col + (Y - slotTop) * sheet.width] = value;
       };
+      if (!top) {
+        paintDeck(c, put);
+        continue;
+      }
       const flat = !c.dx && !c.dy;
       // 눈이 깊은 맵은 흰 바닥이 더 밝아질 자리가 없어, 단마다의 밝기를 바닥 무늬가 이미 담고 있다(workGround.ts snowfield).
       const light = deep ? 1 : 1 + c.level * LEVEL_LIGHT;
@@ -370,7 +443,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const behind = leftSide ? behindL : behindR;
         const bu = leftSide ? 0 : sx / 16;
         const bv = leftSide ? -sx / 16 : 0;
-        const rim = view.height(c, bu, bv) - (behind ? (leftSide ? view.height(behind, 1, bv) : view.height(behind, bu, 1)) : 0) > 4;
+        const rim = !(behind?.deck && behind.deck * TERRACE === top) && view.height(c, bu, bv) - (behind ? (leftSide ? view.height(behind, 1, bv) : view.height(behind, bu, 1)) : 0) > 4;
         // 그 바로 위(절벽 너머 낮은 땅)는 조금 어둡게 눌러 높이 차가 보이게 한다. 바닥 그림에만 칠하고 세우는 그림에는 담지 않는다.
         if (rim) {
           const y0 = p.y + r0 - Math.round(view.height(c, bu, bv));
@@ -446,6 +519,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
           put(col, p.y + y, c.water ? mul(fall(along, z, y - start, up), leftSide ? 1 : 0.88) : mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag, deep), f));
         }
       }
+      if (c.deck) paintDeck(c, put);
       if (late()) {
         yield;
         t0 = performance.now();

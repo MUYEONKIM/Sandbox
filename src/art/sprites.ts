@@ -602,6 +602,38 @@ const NAMES = [
   'village/ground-field-snow-r1',
   'village/ground-field-snow-r2',
   'village/ground-field-snow-r3',
+  // 언덕 맵의 대표 장소와 유적(2026-12-20). 돌 수호상·등대·천년 단풍나무는 ChatGPT 그림(art-source/landmark/process.py), 나머지는 모험 맵 꾸밈 시트에서 잘라 낸 것(pack.py).
+  // 그 맵에 들어갈 때만 읽는다(skipped, hillMaps.ts hillSprites). land/는 여러 칸 소품(땅 점은 town/ 규칙), ruin/은 한 칸(칸 가운데 = 너비 / 2, 높이 - 9).
+  'land/bench',
+  'land/bench-x',
+  'land/guardian',
+  'land/guardian-back',
+  'land/guardian-x',
+  'land/guardian-x-back',
+  'land/lighthouse',
+  'land/lighthouse-back',
+  'land/lighthouse-x',
+  'land/lighthouse-x-back',
+  'land/lily-a',
+  'land/lily-b',
+  'land/old-maple',
+  'land/rope',
+  'land/rope-x',
+  'land/spire-b',
+  'ruin/column',
+  'ruin/obelisk-a',
+  'ruin/obelisk-b',
+  'ruin/reeds-a',
+  'ruin/reeds-b',
+  'ruin/reeds-c',
+  'ruin/rocks-a',
+  'ruin/rocks-b',
+  'ruin/rocks-c',
+  'ruin/stone',
+  'ruin/stump',
+  'ruin/sunk-a',
+  'ruin/sunk-b',
+  'ruin/sunk-c',
 ] as const;
 
 export type SpriteName = (typeof NAMES)[number];
@@ -699,6 +731,7 @@ function skipped(name: string) {
   if (name.startsWith('xmas/')) return !XMAS;
   // 단풍 숲은 크리스마스에도 평소 가로수 그림으로 단풍나무를 만든다(mapleLeaf.ts).
   if (name === 'town/street-tree') return false;
+  if (name.startsWith('land/') || name.startsWith('ruin/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
   const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);
@@ -729,9 +762,8 @@ export function loadSpriteLater(name: SpriteName): Promise<void> {
       const image = new Image();
       image.onload = () => {
         // 메인 스레드 밖에서 풀어 둔 뒤 쓸 수 있게 한다(캔버스에 처음 그릴 때 멈추지 않게).
-        image
-          .decode()
-          .catch(() => undefined)
+        // 화면을 그리지 않는 창에서는 풀기가 끝나지 않아 맵에 들어가지 못하므로 잠깐만 기다린다. 이미 읽은 그림이라 그대로 써도 된다.
+        void Promise.race([image.decode().catch(() => undefined), new Promise((r) => setTimeout(r, 1000))])
           .then(() => {
             images.set(name, image);
             resolve();
@@ -774,6 +806,11 @@ export async function ensureSprites(names: readonly SpriteName[]): Promise<void>
     if (tries.some((t) => t.status === 'rejected')) await new Promise((r) => setTimeout(r, 1000));
   }
 }
+
+/** 맵에 들어갈 때 읽는 대표 장소 그림(land/)과 그 짝(-x, 뒷모습 -back, -x-back) 가운데 목록에 있는 이름들. 다른 그림은 그 이름 하나 */
+export const spriteViews = (name: SpriteName): SpriteName[] =>
+  !name.startsWith('land/') ? [name] : ['', '-x', '-back', '-x-back'].map((view) => `${name.replace(/-x$/, '')}${view}` as SpriteName).filter((view) => ALL.has(view));
+const ALL = new Set<string>(NAMES);
 
 /** 읽어 둔 그림인지(이름 목록에 없거나 읽지 않은 그림이면 false) */
 export function hasSprite(name: string) {
@@ -821,8 +858,8 @@ export function groundPoint(name: SpriteName) {
     // 캠프파이어·크리스마스 그림은 바닥 아래 꼭짓점 줄이 비어 있어 그림 맨 아래 줄(높이 − 1)이 땅 줄이다(디자인 세션 14 campfire.json·xmas-art.json groundPointY).
     // 시작마을 B2 소품(town/, 2026-12-12)도 같다: 작은 소품은 받침 가운데가 칸 가운데에 오게 아래에 빈 줄을 두었다(make_town_props.py).
     const image =
-      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') ? sprite(name) : null;
-    point = image ? { x: image.width / 2, y: image.height - 1 } : findGroundPoint(name);
+      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') || name.startsWith('land/') || name.startsWith('ruin/') ? sprite(name) : null;
+    point = image ? { x: image.width / 2, y: image.height - (name.startsWith('ruin/') ? 9 : 1) } : findGroundPoint(name);
     groundPoints.set(name, point);
   }
   return point;

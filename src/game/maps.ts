@@ -948,6 +948,8 @@ export function portalsOf(id: MapId): Portal[] {
   if (isAdventure(id)) return adventurePortals(id);
   // 시작마을 농장·전쟁터 포탈은 2026-12-11 넓히기 5B로 귀퉁이 (63, 0)·(0, 63)에 갔다가 2026-12-13 길 끝 (63, 27)·(10, 63)으로 옮겼다(PLAINS_PORTALS). 뒷산 포탈은 귀퉁이가 아니라 아래에서 따로 넣는다.
   const portals = (Object.entries(MAPS[id].links) as [Corner, MapId][]).map(([corner, to]): Portal => {
+    const own = isHillMap(id) ? hillMap(id).portal : undefined;
+    if (own) return { ...own, to };
     if (id !== 'plains' || (to !== 'farm' && to !== 'forest')) return portalAt(corner, to);
     const { x, y, landing } = PLAINS_PORTALS[to];
     return { x, y, to, landing: { ...landing } };

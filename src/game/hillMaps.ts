@@ -35,6 +35,8 @@ export interface HillMap {
   paths: readonly (readonly (readonly [number, number])[])[];
   pathHalf: number;
   exits: readonly HillExit[];
+  /** info.links의 포탈 자리와 거기서 나와 서는 칸. 적지 않으면 46칸 맵의 귀퉁이 자리(maps.ts portalAt) */
+  portal?: { x: number; y: number; landing: { x: number; y: number } };
   /** 한 칸을 막고 서는 나무·덤불·바위. leaf를 적으면 잎을 가을 빛깔로 물들인다(art/mapleLeaf.ts). */
   trees: readonly { sprite: SpriteName; x: number; y: number; leaf?: Leaf }[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음). (x, y)는 차지하는 칸의 위쪽 귀퉁이, 모든 칸이 같은 단이어야 한다. */
@@ -72,11 +74,14 @@ export const hillMap = (id: HillMapId): HillMap => HILL_MAPS[id];
 /** 글자 지도를 담는 정사각형 틀의 한 변(칸): 줄 수와 가장 긴 줄 가운데 큰 쪽 */
 export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
 
-/** 처음에 읽지 않았을 수 있어 이 맵을 그리기 전에 있어야 하는 그림들: 늘 눈이 깊은 맵의 내리는 눈과 세워 둔 것(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음) */
+/**
+ * 처음에 읽지 않았을 수 있어 이 맵을 그리기 전에 있어야 하는 그림들: 대표 장소와 유적(land/, ruin/. 다른 방향 그림은 읽는 쪽의 spriteViews가 더함),
+ * 늘 눈이 깊은 맵은 내리는 눈과 세워 둔 것 모두(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음)
+ */
 export function hillSprites(id: HillMapId): SpriteName[] {
   const { deepSnow, trees, props = [] } = hillMap(id);
-  if (!deepSnow) return [];
-  return [...new Set<SpriteName>(['xmas/snow-far', 'xmas/snow-near', ...trees.map((t) => t.sprite), ...props.map((p) => p.sprite)])];
+  const names = new Set<SpriteName>([...trees, ...props].map(({ sprite }) => sprite).filter((name) => deepSnow || /^(land|ruin)\//.test(name)));
+  return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 
 /** 칸 가운데가 흙길 위인지(눈 얼룩을 길에는 덜 얹음) */
