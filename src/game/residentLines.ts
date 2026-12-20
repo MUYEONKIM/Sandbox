@@ -1,4 +1,4 @@
-import { bondStage } from './npcLines';
+import { affinityStage } from './affinityScale';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -598,7 +598,7 @@ const RESIDENT_BONDS: Readonly<Record<string, { first: string; familiar: string;
   },
 };
 
-/** 친밀도 80 이상 친구 슬롯 뒤 마무리 한 줄(07_v2 '신규 주민 추가 조합'). [이동 예정]은 TAG_TESTS에 없어 쓰지 않는다. */
+/** 가까운 친구 단계의 친구 슬롯 뒤 마무리 한 줄(07_v2 '신규 주민 추가 조합'). [이동 예정]은 TAG_TESTS에 없어 쓰지 않는다. */
 const CLOSINGS = ['또 봐요.', '천천히 다녀오세요.', '저는 이만 가 볼게요. [이동 예정]'].map(parse);
 /** 마무리 줄을 붙이는 몫(07_v2 '선택 가능', 제가 정한 것) */
 const CLOSING_PCT = 50;
@@ -610,16 +610,16 @@ const bondParsed = new Map(
 const conditioned = (line: Line) => line.tags.some((tag) => tag !== DIALOG && tag !== ASIDE);
 
 /**
- * 주민 대화창 본문(한 줄, 친밀도 80 이상 친구 줄이면 마무리 한 줄이 더 붙기도 함). 기획 01_SYSTEM_v2 '명시적 대화' 차례와 슬롯 단계표(F-21).
+ * 주민 대화창 본문(한 줄, 가까운 친구 단계의 친구 줄이면 마무리 한 줄이 더 붙기도 함). 기획 01_SYSTEM_v2 '명시적 대화' 차례와 슬롯 단계표(F-21).
  * - 계정 첫 만남(first): 첫 만남 줄. 조건이 맞지 않으면 '안녕하세요.'(03_v2, 첫 만남 기록은 서버에 남음).
- * - 그다음 차례: 지금 단계 슬롯(친구 60~ 친구 1~2, 친숙 40~ 친숙) > 아래 단계 슬롯(친구 60~의 친숙) > 조건이 붙은 일반 줄(때·곳·행동) > 일반 줄 > 혼잣말 줄.
- *   앞 차례에 쓸 줄이 없으면 다음 차례. 진행 중 사건(4단계)·특별한 날 슬롯은 주민에게 아직 없다. 안면 20~39는 일반만(03_v2 안면 슬롯 없음).
+ * - 그다음 차례: 지금 단계 슬롯(친구부터 친구 1~2, 친숙은 친숙) > 아래 단계 슬롯(친구부터의 친숙) > 조건이 붙은 일반 줄(때·곳·행동) > 일반 줄 > 혼잣말 줄.
+ *   앞 차례에 쓸 줄이 없으면 다음 차례. 진행 중 사건(4단계)·특별한 날 슬롯은 주민에게 아직 없다. 안면은 일반만(03_v2 안면 슬롯 없음).
  * - recent(그 주민 대화창 바로 앞 5줄과 말풍선 바로 앞 줄들)는 빼고 고른다. points가 null(모름)이면 단계 슬롯 없이 고른다.
  */
 export function residentDialogLine(id: string, points: number | null, first: boolean, c: LineContext, recent: readonly string[]): string[] {
   const bond = bondParsed.get(id);
   if (first) return [bond && usable(bond.first, 'dialog', c) ? bond.first.text : GREETING];
-  const stage = points === null ? 0 : bondStage(points);
+  const stage = points === null ? 0 : affinityStage(points);
   const tiers: (readonly Line[])[] = [];
   if (bond && stage >= 3) tiers.push(bond.friends, [bond.familiar]);
   else if (bond && stage === 2) tiers.push([bond.familiar]);

@@ -1,6 +1,6 @@
 import { sprite } from '../art/sprites';
+import { fullHearts, HEART_COUNT } from '../game/affinityScale';
 import { PET_FX } from '../game/pets';
-import { AFFINITY_HEARTS, fullHearts } from '../net/npcAffinity';
 import { element } from './dom';
 import { Modal } from './modal';
 
@@ -9,7 +9,8 @@ import { Modal } from './modal';
  * 기획 본 checkout docs/balance/ITS_NPC_DESIGN/CHATGPT_REPLY_NPC_DETAIL_1211.md B절 치수·색으로 다시 짰고, 같은 날 사용자
  * "대화창 행인 사진 더 크게 왼쪽 공간 전체 차지하게"로 두 칸이 됨).
  * 화면 아래 가운데(아래 상태 막대 위). 왼쪽 세로 한 칸 전체가 얼굴 칸, 오른쪽 칸에 위부터 이름(직업 NPC는 직함, 주민은 이름)과 그 오른쪽 친밀도 하트
- * (같은 날 사용자 "이름 옆에 '하트' 아이콘단계로 빈하트, 꽉찬하트", 숫자는 보이지 않음, 점수를 모르면 하트 없음),
+ * (같은 날 사용자 "이름 옆에 '하트' 아이콘단계로 빈하트, 꽉찬하트")와 점수(2026-12-20 사용자 "친밀도가 몇인지 나타나게 해줘", 그 전에는 숫자를 뺐음). 점수를 모르면 둘 다 없음.
+ * 점수가 바뀌면 실제로 적용된 값이 '친밀도 +1', '친밀도 -2'로 얼굴 칸의 캐릭터 옆에 작게 떠오르고(같은 날 사용자 "친밀도 오르내림은 캐릭터 디자인 옆에 뜨도록, 글자는 더 작게"), 새로 차거나 빈 하트가 한 번 커진다(같은 날 사용자 "대화선택하면 친밀도가 어떻게 됐는지 애니메이션 추가"),
  * 대사(2~6줄, 넘치면 대사 칸만 스크롤), 오른쪽 아래 단추 [대화하기](2026-12-19, AI 대화가 켜졌을 때, 누르면 사라짐)
  * [선물하기](2026-12-18, 서버가 선물을 받을 때, 누르면 내 물건 창이 따로 뜸) [업무 창으로](직업 NPC만). 휴대폰에서 단추가 셋이거나 [대화하기]를 누른 뒤면 얼굴 칸 아래에 창 폭 한 줄로 둔다.
  * 닫기는 창 오른쪽 위 X(같은 날 사용자 "닫기 버튼이 아닌, 창 우측상단에 x 표시 아이콘으로").
@@ -17,7 +18,8 @@ import { Modal } from './modal';
  * 아래 선택지에 대화하기 버튼이 따로 있고 이를 누르면 넘어간다"로 [대화하기]를 눌러야 시작한다(그 전에는 서버에 부탁하지 않고 창도 AI가 꺼진 창과 같음). 시작하면 고정 대사 아래에 점 세 개, NPC 한 마디와 선택지.
  * 이어지는 대화(2026-12-20 사용자 "내가 계속 버튼을 눌러야, ai가 다시 질문하고 선택지 3개 나오는게 뭔가 자연스럽지 않은 느낌"): 고르면 고른 말(다른 색)과 대답이 붙고, 그때 다음 턴을 미리 부탁해
  * 읽을 틈(readMs)이 지나면 NPC의 이어지는 말과 선택지가 저절로 붙는다. 지난 말은 지우지 않고 위로 올라간다(LOG_MAX줄까지). 실패하면 조용히 한 번 더 부탁하고 또 실패하면 그때만 [계속],
- * 상한이면 talk_tired 한 줄만(오류·안내 글 없음). 창을 닫았다 열어 미리 만든 턴이 나오면 인사 자리에 바로 앞에 나눈 말을 보인다.
+ * 상한이거나 그 NPC에게서 오늘 선택지로 오를 만큼 올랐으면(2026-12-20 사용자 "상한에 도달하면 오늘은 더 이상 피곤해서 대화하고 싶지 않아요 등의 거절멘트") NPC의 거절 대사 한 줄만(오류·안내 글 없음) 붙고,
+ * 선택지와 쓰는 줄이 사라지고 [대화하기]가 돌아온다. 다시 누르면 다른 거절 대사(한국 시각 0시가 지났으면 이야기). 창을 닫았다 열어 미리 만든 턴이 나오면 인사 자리에 바로 앞에 나눈 말을 보인다.
  * 직접 말하기(2026-12-18, 같은 문서 11절): 대사 칸 아래에 한 줄 쓰는 칸과 [말하기]. 선택지를 고르거나 직접 쓰거나 둘 중 하나다. 다음 턴을 만드는 동안에도 보낼 수 있다(서버가 만들던 턴을 버림).
  * 대답 뒤에는 이어서 쓰는지 잠깐 보고(QUIET_MS), 쓰지 않으면 다음 턴을 부탁한다(글만 쓰는 사람에게 한 마디마다 두 번 부르지 않게).
  * 쓴 말은 고른 말과 같은 색으로, 글자로만 그린다(textContent). 실패하면 선택지와 쓴 말을 되돌린다.
@@ -44,12 +46,19 @@ export interface NpcTalkGiftChoice {
   have: number;
 }
 
+/** 선물을 받아들임: 고마움 대사, 선물 뒤 점수, 이 선물로 오른 점수(모르면 없음) */
+export interface NpcTalkGiven {
+  line: string | null;
+  points: number;
+  gain?: number;
+}
+
 /** 대화창 [선물하기](2026-12-18, game/npcGift.ts가 만듦) */
 export interface NpcTalkGift {
   /** 지금 가방에 있는 것 가운데 줄 수 있는 물건(창을 열 때마다 다시 셈) */
   choices(): readonly NpcTalkGiftChoice[];
-  /** 준다. 받아들이면 고마움 대사(없으면 null)와 점수, 거절이면 한 줄 글 */
-  give(id: string): Promise<{ line: string | null; points: number } | { error: string }>;
+  /** 준다. 거절이면 한 줄 글 */
+  give(id: string): Promise<NpcTalkGiven | { error: string }>;
 }
 
 /** 창을 닫기 전에 마지막으로 나눈 말(다시 연 창에 미리 만든 턴이 나올 때만): NPC 말(없을 수 있음), 내 말, 대답 */
@@ -73,8 +82,10 @@ export type NpcTalkAiSaid = { kind: 'said'; line: string; more: boolean } | { ki
 export interface NpcTalkAi {
   /** 턴 하나를 받는다. shown: 함께 보낼 고정 대사, first: 이 창에서 주고받은 말이 아직 없음, alive: 거짓이 되면 그만 기다림 */
   ask(shown: readonly string[], first: boolean, alive: () => boolean): Promise<NpcTalkAiTurn>;
-  /** 그 턴(id)의 선택지를 고른다. 받아들이면 대답과 점수, 턴이 사라졌으면(날짜가 바뀜) 'gone', 끊김 등은 'failed' */
-  pick(turn: string, choice: number): Promise<{ reply: string; points: number } | 'gone' | 'failed'>;
+  /** 그 턴(id)의 선택지를 고른다. 받아들이면 대답과 점수, 실제로 바뀐 점수(gain), 턴이 사라졌으면(날짜가 바뀜) 'gone', 끊김 등은 'failed' */
+  pick(turn: string, choice: number): Promise<{ reply: string; points: number; gain?: number } | 'gone' | 'failed'>;
+  /** 오늘 이 NPC가 대화를 거절한 적이 있음(이때 누르면 답이 올 때까지 창을 바꾸지 않음) */
+  rested(): boolean;
   /** 직접 쓰는 말의 글자 수(0이면 쓰는 칸 없음) */
   sayChars: number;
   /** 직접 쓴 말을 보내고 대답을 받는다(점수는 바뀌지 않음) */
@@ -83,7 +94,7 @@ export interface NpcTalkAi {
 
 export interface NpcTalkOptions {
   title: string;
-  /** 이번 이야기 뒤 친밀도. 모르면 null(하트를 숨김) */
+  /** 창을 열 때 보이는 친밀도(이번 이야기로 오르기 전). 모르면 null(하트와 점수를 숨김) */
   points: number | null;
   /** 본문 줄들 */
   lines: readonly string[];
@@ -100,8 +111,8 @@ export interface NpcTalkOptions {
 }
 
 export interface NpcTalkHandle {
-  /** 서버 답이 오면 하트를 고친다 */
-  setPoints(points: number | null): void;
+  /** 서버 답이 오면 하트와 점수를 고친다. gain(실제로 적용된 점수)이 있으면 오르내림을 보인다 */
+  setPoints(points: number | null, gain?: number): void;
   close(): void;
   readonly isOpen: boolean;
 }
@@ -154,11 +165,18 @@ const FLOOR_ROWS = 6;
 /**
  * 하트(제가 정한 것): 펫 돌보기 하트 그림(pets/pet-fx의 heart 칸 7×6)을 그대로 꽉 찬 하트로, 안을 HEART_EMPTY 색으로 칠한 것을 빈 하트로 쓴다.
  * 배율은 이름 글자 크기 × HEART_EM ÷ 6을 반올림한 정수(PC 21px·휴대폰 18px 모두 3)이고, 화면 픽셀로도 정수배(배율 × DPR 반올림, DPR 1.5에서 5)다. 하트 사이는 그림 1px.
- * 이름과 한 줄에 들지 않으면 ① 화면 픽셀 한 칸씩 작게(CSS ×2까지, 그래도 화면 픽셀로는 정수배) ② 그래도 안 들면 원래 크기로 이름 아래 줄에 둔다.
+ * 이름·점수와 한 줄에 들지 않으면 ① 화면 픽셀 한 칸씩 작게(CSS ×2까지, 그래도 화면 픽셀로는 정수배) ② 그래도 안 들면 원래 크기로 이름 아래 줄에 둔다.
  */
 const HEART_EM = 0.85;
 const HEART_GAP = 1;
 const HEART_EMPTY = '#cdb27a';
+/** 떠오르는 '친밀도 +1'이 보이는 시간과 하트가 커졌다 돌아오는 시간(ms, style.css와 같음) */
+const FLOAT_MS = 1400;
+const BUMP_MS = 450;
+/** 떠오르는 글이 얼굴 칸 오른쪽 밖으로 나가는 폭(CSS px). 글줄과의 틈(FACE_LAYOUT gap)보다 좁아야 대사와 이어져 보이지 않는다 */
+const FLOAT_OUT = 6;
+/** 떠오르는 글과 얼굴 칸 아래 테 사이(CSS px) */
+const FLOAT_EDGE = 4;
 const FACE_LAYOUT = {
   pc: { kMax: 12, pad: 5, gap: 16, minH: 174 },
   phone: { kMax: 12, pad: 3, gap: 12, minH: 161 },
@@ -171,6 +189,7 @@ const SCROLLBAR = 8;
  * 얼굴 칸 폭과 배율을 정해 그린다. 머리가 칸에 드는 가장 큰 정수 배율(CSS px)로 키우고, 실제 화면 픽셀로도 정수배가 되게
  * (배율 × DPR을 내림) 그림판을 만들어 칸 위쪽 가운데에 둔다. 그래서 비정수 DPR에서도 픽셀이 뭉개지지 않는다.
  * 그림판은 배율이 바뀔 때만 다시 그린다(창 높이가 바뀌는 것은 칸이 자르는 자리만 바꿈).
+ * 칸 위에서 머리 아래 끝까지의 높이(CSS px)를 돌려준다.
  */
 function layoutFace(box: HTMLElement, faceBox: HTMLElement, canvas: HTMLCanvasElement, body: HTMLElement, row: HTMLElement | null, face: NpcTalkFace | null | undefined) {
   const L = FACE_LAYOUT[isPhone() ? 'phone' : 'pc'];
@@ -192,9 +211,10 @@ function layoutFace(box: HTMLElement, faceBox: HTMLElement, canvas: HTMLCanvasEl
   faceBox.style.width = `${boxW}px`;
   // 단추 줄이 아래로 내려간 창은 칸을 머리 높이까지만 둔다
   faceBox.style.minHeight = wide ? `${slot.h * k + edge}px` : '';
+  const chin = 1 + L.pad + slot.h * k;
   if (!face) {
     canvas.width = canvas.height = 0;
-    return;
+    return chin;
   }
   // 화면 픽셀로도 정수배(배율 × DPR 내림)
   const dpr = window.devicePixelRatio || 1;
@@ -204,16 +224,17 @@ function layoutFace(box: HTMLElement, faceBox: HTMLElement, canvas: HTMLCanvasEl
   canvas.style.top = `${Math.round(L.pad * dpr) / dpr}px`;
   canvas.style.left = `${Math.round(((boxW - 2) * dpr - w) / 2) / dpr}px`;
   faceBox.style.setProperty('--npc-floor', `${Math.round(L.pad * dpr + (face.sh - FLOOR_ROWS) * kd) / dpr}px`);
-  if (canvas.width === w && canvas.height === h) return;
+  if (canvas.width === w && canvas.height === h) return chin;
   canvas.width = w;
   canvas.height = h;
   canvas.style.width = `${w / dpr}px`;
   canvas.style.height = `${h / dpr}px`;
   const g = canvas.getContext('2d');
-  if (!g) return;
+  if (!g) return chin;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, w, h);
   g.drawImage(face.source, face.sx, face.sy, face.sw, face.sh, 0, 0, w, h);
+  return chin;
 }
 
 let heartArt: { full: HTMLCanvasElement; empty: HTMLCanvasElement } | null = null;
@@ -242,15 +263,31 @@ function hearts() {
   return heartArt;
 }
 
-/** 이름 옆 하트를 그린다(점수를 모르면 숨김). 자리가 모자라면 한 단계 작게, 그래도 안 되면 이름 아래 줄로. */
-function layoutHearts(nameRow: HTMLElement, title: HTMLElement, canvas: HTMLCanvasElement, points: number | null) {
-  canvas.hidden = points === null;
-  nameRow.classList.remove('npc-talk-name-wrap');
-  if (points === null) return;
+/** 이름 옆 하트와 점수 */
+interface AffinityRow {
+  nameRow: HTMLElement;
+  title: HTMLElement;
+  /** 하트와 점수를 묶은 칸 */
+  group: HTMLElement;
+  hearts: HTMLCanvasElement;
+  score: HTMLElement;
+}
+
+/**
+ * 하트와 점수를 그린다(점수를 모르면 숨김). 자리가 모자라면 하트를 한 단계 작게, 그래도 안 되면 이름 아래 줄로.
+ * 휴대폰은 늘 이름 아래 줄이다(한 줄에 드는지가 점수 자릿수에 따라 바뀌어 줄이 오락가락하지 않게, 제가 정한 것).
+ * 하트 하나의 배율(화면 픽셀)을 돌려준다.
+ */
+function layoutAffinity({ nameRow, title, group, hearts: canvas, score }: AffinityRow, points: number | null) {
+  group.hidden = points === null;
+  const below = isPhone();
+  nameRow.classList.toggle('npc-talk-name-wrap', below);
+  if (points === null) return 0;
   const full = fullHearts(points);
-  canvas.setAttribute('aria-label', `친밀도 하트 ${full}개`);
+  score.textContent = String(points);
+  group.setAttribute('aria-label', `친밀도 ${points}`);
   const [, , hw, hh] = PET_FX.heart;
-  const n = AFFINITY_HEARTS.count;
+  const n = HEART_COUNT;
   const artW = n * hw + (n - 1) * HEART_GAP;
   const dpr = window.devicePixelRatio || 1;
   const style = getComputedStyle(title);
@@ -259,16 +296,17 @@ function layoutHearts(nameRow: HTMLElement, title: HTMLElement, canvas: HTMLCanv
   const nameW = Math.ceil(measure.measureText(title.textContent ?? '').width);
   const rowStyle = getComputedStyle(nameRow);
   const gap = parseFloat(rowStyle.columnGap) || 0;
+  const scoreW = score.offsetWidth + (parseFloat(getComputedStyle(group).columnGap) || 0);
   // 오른쪽 위 X 자리는 이름 줄 오른쪽 여백(style.css)으로 비워 둔다
   const room = nameRow.clientWidth - parseFloat(rowStyle.paddingLeft) - parseFloat(rowStyle.paddingRight);
   // 배율은 화면 픽셀(kd) 단위로 정한다. 자리가 모자라면 화면 픽셀 한 칸씩 줄이고(CSS ×2까지), 그래도 안 되면 원래 크기로 이름 아래 줄.
-  const fits = (kd: number) => nameW + gap + (artW * kd) / dpr <= room;
+  const fits = (kd: number) => (below ? 0 : nameW + gap) + (artW * kd) / dpr + scoreW <= room;
   const k0 = Math.max(1, Math.round((parseFloat(style.fontSize) * HEART_EM) / hh));
   const kd0 = Math.max(1, Math.round(k0 * dpr));
   const kdMin = Math.min(kd0, Math.max(1, Math.round(2 * dpr)));
   let kd = kd0;
   while (kd > kdMin && !fits(kd)) kd--;
-  if (!fits(kd)) {
+  if (!below && !fits(kd)) {
     kd = kd0;
     nameRow.classList.add('npc-talk-name-wrap');
   }
@@ -277,11 +315,33 @@ function layoutHearts(nameRow: HTMLElement, title: HTMLElement, canvas: HTMLCanv
   canvas.style.width = `${canvas.width / dpr}px`;
   canvas.style.height = `${canvas.height / dpr}px`;
   const g = canvas.getContext('2d');
-  if (!g) return;
+  if (!g) return kd;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, canvas.width, canvas.height);
   const art = hearts();
   for (let i = 0; i < n; i++) g.drawImage(i < full ? art.full : art.empty, i * (hw + HEART_GAP) * kd, 0, hw * kd, hh * kd);
+  return kd;
+}
+
+/** 새로 차거나 빈 하트(from번째부터 to번째 앞까지)를 한 번 키웠다 되돌린다: 그 자리에 같은 그림을 얹고 CSS로 움직인 뒤 치운다. */
+function bumpHearts({ group, hearts: canvas }: AffinityRow, kd: number, from: number, to: number) {
+  const [, , hw, hh] = PET_FX.heart;
+  const dpr = window.devicePixelRatio || 1;
+  for (let i = Math.min(from, to); i < Math.max(from, to); i++) {
+    const one = element('npc-talk-heart-bump', group, 'canvas') as HTMLCanvasElement;
+    one.width = hw * kd;
+    one.height = hh * kd;
+    one.style.width = `${one.width / dpr}px`;
+    one.style.height = `${one.height / dpr}px`;
+    one.style.left = `${canvas.offsetLeft + (i * (hw + HEART_GAP) * kd) / dpr}px`;
+    one.style.top = `${canvas.offsetTop}px`;
+    const g = one.getContext('2d');
+    if (g) {
+      g.imageSmoothingEnabled = false;
+      g.drawImage(to > from ? hearts().full : hearts().empty, 0, 0, one.width, one.height);
+    }
+    window.setTimeout(() => one.remove(), BUMP_MS);
+  }
 }
 
 /** 닫기 X: 창 오른쪽 위(보이는 네모보다 넓은 누르는 칸, style.css). Esc 등 다른 닫는 길은 그대로다. */
@@ -295,7 +355,7 @@ function addCloseX(modal: Modal) {
 }
 
 /** 내 물건 창: 가방에 있는 것 가운데 줄 수 있는 물건을 한 줄씩. 누르면 바로 주고, 보내는 동안 모든 줄을 누르지 못한다. */
-function openGiftList(root: HTMLElement, gift: NpcTalkGift, given: (result: { line: string | null; points: number }) => void) {
+function openGiftList(root: HTMLElement, gift: NpcTalkGift, given: (result: NpcTalkGiven) => void) {
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const modal = new Modal(root, 'npc-gift', '내 물건');
   addCloseX(modal);
@@ -357,8 +417,19 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   const main = element('npc-talk-main', modal.box);
   const nameRow = element('npc-talk-name', main);
   nameRow.append(title);
-  const heartRow = element('npc-talk-hearts', nameRow, 'canvas') as HTMLCanvasElement;
-  heartRow.setAttribute('role', 'img');
+  const group = element('npc-talk-affinity', nameRow);
+  group.setAttribute('role', 'img');
+  const affinity: AffinityRow = {
+    nameRow,
+    title,
+    group,
+    hearts: element('npc-talk-hearts', group, 'canvas') as HTMLCanvasElement,
+    score: element('npc-talk-score', group, 'span'),
+  };
+  /** 떠 있는 '친밀도 +1' 글(창이 넘치는 것을 자르므로 창 밖 막에 둔다) */
+  let float: HTMLElement | null = null;
+  /** 얼굴 칸 위에서 머리 아래 끝까지(layoutFace) */
+  let chin = 0;
   let points = options.points;
   const body = element('npc-talk-body', main);
   body.tabIndex = -1;
@@ -385,8 +456,10 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   let flow = 0;
   /** 이 창에서 주고받은 말이 있음 */
   let aiGot = false;
-  /** 더 부탁하지 않음(상한, 서버에서 꺼짐) */
+  /** 더 부탁하지 않음(상한이나 거절, 서버에서 꺼짐) */
   let aiDone = false;
+  /** [대화하기] 단추 */
+  let start: HTMLButtonElement | null = null;
   /** 고른 말이나 쓴 말의 답을 기다림 */
   let picking = false;
   /** 받았지만 읽을 틈이 남아 아직 보이지 않은 다음 턴 */
@@ -406,6 +479,27 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     if (!sayInput || !saySend) return;
     if (aiDone) sayEnd();
     saySend.disabled = picking || !sayInput.value.trim();
+  };
+  /** AI 대화 칸을 편다: [대화하기]를 거두고 높은 대사 칸과 쓰는 줄을 둔다(이미 폈으면 그대로) */
+  const enterAi = () => {
+    if (start?.isConnected) {
+      start.remove();
+      if (row && !row.childElementCount) row.remove();
+    }
+    modal.box.classList.add('npc-talk-ai-on');
+    if (!sayRow || sayRow.isConnected) return;
+    main.insertBefore(sayRow, row?.isConnected ? row : null);
+    // 휴대폰은 쓰는 줄이 이 단추가 있던 자리에 온다. 두 번 누른 둘째 누름에 자판이 올라오지 않게 잠깐 받지 않는다.
+    sayRow.inert = true;
+    window.setTimeout(() => (sayRow.inert = false), START_GUARD_MS);
+  };
+  /** NPC가 더 이야기하지 않겠다고 함: 쓰는 줄을 거두고 [대화하기]를 되돌린다 */
+  const restAi = () => {
+    aiDone = true;
+    modal.box.classList.add('npc-talk-ai-on');
+    if (!start || !row || start.isConnected) return;
+    if (!row.isConnected) main.append(row);
+    row.prepend(start);
   };
   const writing = () => !!sayInput?.isConnected && !!sayInput.value.trim();
   const aiLine = (text: string, extra = '') => {
@@ -497,6 +591,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     if (!live()) return;
     ready = null;
     aiClear();
+    if (result.kind !== 'tired') enterAi();
     if (result.kind === 'turn') {
       if (result.before) {
         // 다시 연 창: 인사 자리에 닫기 전에 나눈 말을 둔다(이어지는 말이 인사에 붙어 보이지 않게)
@@ -512,8 +607,8 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       window.setTimeout(() => (list.inert = false), CHOICE_GUARD_MS);
       aiBox.append(list);
     } else if (result.kind === 'tired') {
-      aiDone = true;
       aiLine(result.line);
+      restAi();
     } else if (result.kind === 'off') aiDone = true;
     else aiMore();
     saySync();
@@ -560,7 +655,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       return;
     }
     aiLine(result.reply);
-    setPoints(result.points);
+    setPoints(result.points, result.gain);
     if (writing()) {
       aiShown();
       void whenQuiet(result.reply);
@@ -608,11 +703,11 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     }
     aiLine(result.line);
     aiGot = true;
-    if (result.kind === 'tired') aiDone = true;
+    if (result.kind === 'tired') restAi();
     saySync();
     aiShown();
     if (result.kind !== 'said') return;
-    // 더 이야기할 수 없으면(상한) 바로 부탁해 talk_tired 한 줄을 받는다(Claude를 부르지 않음)
+    // 더 이야기할 수 없으면(상한, 거절) 바로 부탁해 그 대사 한 줄을 받는다(Claude를 부르지 않음)
     if (result.more) void whenQuiet(result.line);
     else void nextTurn(result.line);
   };
@@ -656,20 +751,16 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     saySync();
   }
   if (ai) {
-    // AI 대화를 시작한다: 이 단추를 거두고, 높은 대사 칸과 쓰는 줄을 두고, 첫 턴을 부탁한다
-    const start = modal.button('대화하기', () => {
+    // AI 대화를 시작한다: 창을 펴고 첫 턴을 부탁한다. 오늘 거절한 NPC면 답이 올 때까지 창과 단추를 그대로 둔다(부탁하는 동안 단추는 눌리지 않음)
+    start = modal.button('대화하기', async () => {
       talking = true;
       stick = true;
-      start.remove();
-      if (row && !row.childElementCount) row.remove();
-      modal.box.classList.add('npc-talk-ai-on');
-      if (sayRow) {
-        main.insertBefore(sayRow, row?.isConnected ? row : null);
-        // 휴대폰은 쓰는 줄이 이 단추가 있던 자리에 온다. 두 번 누른 둘째 누름에 자판이 올라오지 않게 잠깐 받지 않는다.
-        sayRow.inert = true;
-        window.setTimeout(() => (sayRow.inert = false), START_GUARD_MS);
+      aiDone = false;
+      if (ai.rested()) await nextTurn();
+      else {
+        enterAi();
+        void nextTurn();
       }
-      void nextTurn();
       return false;
     });
     start.classList.add('npc-talk-start');
@@ -679,7 +770,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       if (!giftList?.isOpen) {
         giftList = openGiftList(root, gift, (result) => {
           if (!modal.isOpen) return;
-          setPoints(result.points);
+          setPoints(result.points, result.gain);
           if (talking) {
             if (result.line) aiThanks(result.line);
             return;
@@ -708,11 +799,15 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   // 그러면 위쪽 HUD 칸(접속 정보·맵 이름)과 8 안으로 닿을 때는 상태 막대 바로 위로 내리고(아래쪽 칸을 덮음), 그것도 안 되면 화면 가운데(제가 정한 순서).
   // 휴대폰 자판이 올라오면(쓰는 칸에 초점이 있고 보이는 높이가 줄어듦) 보이는 칸 맨 아래에 붙이고, 넘치는 만큼 대사 칸을 줄인다.
   const place = () => {
+    placeWindow();
+    placeFloat();
+  };
+  const placeWindow = () => {
     body.style.maxHeight = '';
     // AI 대화는 화면 높이를 다 쓸 수 있을 때의 창 높이를 잰다(앞서 잡은 자리가 창을 누르지 않게)
     backdrop.style.paddingBottom = talking ? `${TOP_GAP}px` : '';
-    layoutFace(modal.box, faceBox, canvas, body, row, options.face);
-    layoutHearts(nameRow, title, heartRow, points);
+    chin = layoutFace(modal.box, faceBox, canvas, body, row, options.face);
+    layoutAffinity(affinity, points);
     const bar = root.querySelector<HTMLElement>('.bottom');
     const rootBox = root.getBoundingClientRect();
     const barTop = bar && bar.offsetParent ? bar.getBoundingClientRect().top : rootBox.bottom;
@@ -783,13 +878,37 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     if (before?.isConnected) before.focus({ preventScroll: true });
     options.closed();
   });
-  function setPoints(value: number | null) {
-    if (value === points) return;
-    const wasHidden = points === null;
+  /** 뜬 글은 얼굴 칸 오른쪽 테에 걸쳐 캐릭터의 어깨 옆에서 떠오른다(글줄과의 틈까지만 나간다). 칸이 낮으면 칸 아래 끝에서. */
+  function placeFloat() {
+    if (!float) return;
+    const box = modal.box;
+    const bottom = Math.min(chin + float.offsetHeight, faceBox.offsetHeight - FLOAT_EDGE);
+    float.style.left = `${box.offsetLeft + box.clientLeft + faceBox.offsetLeft + faceBox.offsetWidth + FLOAT_OUT - float.offsetWidth}px`;
+    float.style.top = `${box.offsetTop + box.clientTop + faceBox.offsetTop + bottom - float.offsetHeight}px`;
+  }
+  /** 실제로 적용된 점수를 띄운다(0이면 옅게 짧게). 앞의 글이 남아 있으면 바꾼다. */
+  function showGain(gain: number) {
+    float?.remove();
+    const text = element(`npc-talk-gain ${gain > 0 ? 'up' : gain < 0 ? 'down' : 'same'}`, backdrop);
+    text.textContent = `친밀도 ${gain < 0 ? '-' : '+'}${Math.abs(gain)}`;
+    float = text;
+    placeFloat();
+    window.setTimeout(() => {
+      text.remove();
+      if (float === text) float = null;
+    }, FLOAT_MS);
+  }
+  function setPoints(value: number | null, gain?: number) {
+    const old = points;
     points = value;
-    // 하트가 생기거나 사라지면 창 높이가 바뀔 수 있어 자리부터 다시 잰다
-    if (wasHidden !== (value === null)) place();
-    else layoutHearts(nameRow, title, heartRow, points);
+    if (value !== old) {
+      // 하트와 점수가 생기거나 사라지면, 또는 점수 폭이 바뀌어 줄이 달라지면 창 높이가 바뀔 수 있어 자리부터 다시 잰다
+      const wrapped = nameRow.classList.contains('npc-talk-name-wrap');
+      const kd = layoutAffinity(affinity, value);
+      if ((old === null) !== (value === null) || wrapped !== nameRow.classList.contains('npc-talk-name-wrap')) place();
+      if (old !== null && value !== null && gain !== undefined) bumpHearts(affinity, kd, fullHearts(old), fullHearts(value));
+    }
+    if (value !== null && gain !== undefined) showGain(gain);
   }
   return {
     setPoints,

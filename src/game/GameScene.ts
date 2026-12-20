@@ -7493,8 +7493,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcs.lookAt(npc, this.me.tile);
     let handle: NpcTalkHandle | null = null;
     const id = talkId(npc.spec.id);
-    const start = this.affinity.talk(id, (points) => {
-      if (handle?.isOpen) handle.setPoints(points);
+    const start = this.affinity.talk(id, (points, gain) => {
+      if (handle?.isOpen) handle.setPoints(points, gain);
       // 친밀도가 올라 할인 단계가 바뀔 수 있다. [업무 창으로]를 바로 눌렀으면 가게 창이 오르기 전 점수로 견적을 받았을 수 있어 한 번 더 받는다.
       void this.economy.refreshDiscountsAgain();
     });
@@ -7502,7 +7502,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keys.releaseDirections();
     handle = openNpcTalk(root, {
       title: npc.spec.name,
-      points: start.points,
+      points: start.before,
       lines: [line],
       face: jobNpcFace(this, npc.spec.row),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
@@ -7539,13 +7539,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keys.releaseDirections();
     this.residents.hold(resident, this.me.tile, this.time.now);
     let handle: NpcTalkHandle | null = null;
-    const start = this.affinity.talk(spec.id, (points) => {
-      if (handle?.isOpen) handle.setPoints(points);
+    const start = this.affinity.talk(spec.id, (points, gain) => {
+      if (handle?.isOpen) handle.setPoints(points, gain);
     });
     const lines = this.residents.dialog(resident, start.points, start.first);
     handle = openNpcTalk(root, {
       title: spec.name,
-      points: start.points,
+      points: start.before,
       lines,
       face: residentFace(this, spec.id),
       gift: npcGift(this.affinity, this.economy, spec.id, 'resident'),

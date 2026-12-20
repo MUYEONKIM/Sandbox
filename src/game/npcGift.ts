@@ -83,7 +83,7 @@ export function npcGift(affinity: NpcAffinity, economy: Economy, npc: string, ki
       if (typeof result === 'string') return { error: GIFT_ERRORS[result] };
       applyTaken(economy, result.taken);
       given?.();
-      return { line: result.line, points: result.points };
+      return { line: result.line, points: result.points, gain: result.gain };
     },
   };
 }

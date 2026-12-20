@@ -1,10 +1,13 @@
+import { maxAffinity, setAffinityScale } from '../game/affinityScale';
 import { supabase } from './supabase';
 
 /**
  * NPC 친밀도(2026-12-11 NPC 생활 시스템 3단계, SQL 20261211000000_npc_affinity.sql, 결정 F-03·F-05·F-21·F-22·F-23).
  * 접속할 때 npc_affinity_view로 내 줄을 모두 받아 두고, 대화창을 열 때 그 줄로 이번 점수와 첫 만남을 바로 셈해 보인 뒤 npc_talk로 서버에 알린다.
- * 서버 규칙과 같은 셈: 처음이면 3점, 한국 날짜가 바뀐 뒤 첫 이야기면 +3(100까지), 같은 날 다시는 그대로.
+ * 서버 규칙과 같은 셈: 처음이면 3점, 한국 날짜가 바뀐 뒤 첫 이야기면 +3(최대치까지), 같은 날 다시는 그대로.
+ * 최대치(200)와 단계 경계도 npc_affinity_view가 준다(2026-12-20 사용자 "친밀도 200으로 한다.", game/affinityScale.ts).
  * 서버가 바꿀 것이 없으면(같은 날 이미 올랐음) 부르지 않는다. 서버 함수가 없거나 받지 못했으면 점수를 모른다(null, 대화창에 숫자를 띄우지 않음).
+ * 대화창에는 오르기 전 점수(before)를 먼저 보이고, 서버 답이 오면 새 점수와 실제로 적용된 값(gain)을 함께 넘겨 오르내림을 보인다(2026-12-20, SQL 20261220400000_affinity_200.sql).
  * 예전 기기 대화 횟수(localStorage npc-talk)는 쓰지 않는다(지우지도 않음, npcs.ts).
  * 선물(2026-12-18, SQL 20261218000000_npc_gift.sql): 접속할 때 npc_gift_menu로 묶음을 받아 두고, 대화창 [선물하기]에서 npc_gift를 부른다.
  * AI 대화(2026-12-18, SQL 20261218100000_ai_talk.sql, net/aiTalk.ts): 선택지로 바뀐 점수를 setPoints로 내 줄에 적는다.
@@ -18,8 +21,10 @@ export interface AffinityRow {
 }
 
 export interface TalkStart {
-  /** 이번 이야기 뒤 점수(모르면 null) */
+  /** 이번 이야기 뒤 점수(모르면 null). 인사말을 고를 때 쓴다 */
   points: number | null;
+  /** 이번 이야기로 오르기 전 점수(처음이면 0, 모르면 null). 창을 열 때 보인다 */
+  before: number | null;
   /** 이 계정이 이 NPC와 처음 이야기함 */
   first: boolean;
   /** 오늘(한국 날짜) 이 NPC와 처음 이야기함 */
@@ -27,20 +32,11 @@ export interface TalkStart {
 }
 
 const DAY_GAIN = 3;
-const MAX_POINTS = 100;
-
-/**
- * 대화창 이름 옆 하트(2026-12-12 사용자 "친밀도 xx 숫자를 이름 밑에가 아닌 이름 옆에 '하트' 아이콘단계로 빈하트, 꽉찬하트").
- * 단계는 PM이 정한 것: 하트 5개, 20점마다 하나씩 꽉 참(할인 단계 20·40·60·80과 맞춤). 나중에 DB 표로 옮길 수 있게 여기 한 곳에 둔다.
- */
-export const AFFINITY_HEARTS = { count: 5, step: 20 } as const;
-
-/** 꽉 찬 하트 수: floor(점수 / 20), 0~5 */
-export function fullHearts(points: number) {
-  return Math.max(0, Math.min(AFFINITY_HEARTS.count, Math.floor(points / AFFINITY_HEARTS.step)));
-}
 /** 받지 못했을 때 다시 받기까지(ms, 제가 정한 것) */
 const RELOAD_GAP_MS = 30_000;
+
+/** 서버가 실제로 적용한 점수. 예전 서버 함수의 답처럼 없으면 undefined(오르내림을 보이지 않음) */
+export const parseGain = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
 const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
@@ -71,6 +67,8 @@ export interface GiftMenu {
 export interface GiftResult {
   /** 선물 뒤 점수 */
   points: number;
+  /** 이 선물로 오른 점수(최대치에 닿으면 0) */
+  gain?: number;
   /** 그 NPC가 좋아하는 묶음이었나 */
   preferred: boolean;
   /** 고마움 대사 한 줄(켜진 줄이 없으면 null) */
@@ -135,7 +133,8 @@ export class NpcAffinity {
     this.loading = (async () => {
       const { data, error } = await supabase.rpc('npc_affinity_view');
       if (error || !data || typeof data !== 'object') return;
-      const d = data as { now?: unknown; rows?: unknown };
+      const d = data as { now?: unknown; rows?: unknown; max?: unknown; stages?: unknown };
+      setAffinityScale(d.max, d.stages);
       if (typeof d.now === 'number') this.skew = d.now - Date.now();
       this.rows.clear();
       if (Array.isArray(d.rows)) {
@@ -154,23 +153,23 @@ export class NpcAffinity {
   }
 
   /**
-   * 대화창을 연다: 이번 점수·첫 만남을 바로 돌려주고, 바뀔 것이 있으면 서버에 알린다. 서버 답이 오면 saved(서버 점수)를 부른다.
+   * 대화창을 연다: 이번 점수·첫 만남을 바로 돌려주고, 바뀔 것이 있으면 서버에 알린다. 서버 답이 오면 saved(서버 점수, 이번에 오른 점수)를 부른다.
    * npc는 SQL이 받는 id(직업 NPC는 talkId, 주민은 resident_NN).
    */
-  talk(npc: string, saved: (points: number | null) => void): TalkStart {
+  talk(npc: string, saved: (points: number | null, gain?: number) => void): TalkStart {
     if (!this.giftMenu && !this.menuLoading && performance.now() - this.menuTriedAt > RELOAD_GAP_MS) void this.loadGiftMenu();
     if (!this.loaded) {
       if (performance.now() - this.triedAt > RELOAD_GAP_MS) void this.load();
-      return { points: null, first: false, firstToday: false };
+      return { points: null, before: null, first: false, firstToday: false };
     }
     const today = kstDay(this.now());
     const row = this.rows.get(npc);
     let start: TalkStart;
-    if (!row) start = { points: DAY_GAIN, first: true, firstToday: true };
+    if (!row) start = { points: DAY_GAIN, before: 0, first: true, firstToday: true };
     else {
       const used = row.day === today ? row.dayGain : 0;
-      const gain = Math.max(0, Math.min(DAY_GAIN - used, MAX_POINTS - row.points));
-      start = { points: row.points + gain, first: false, firstToday: row.day !== today };
+      const gain = Math.max(0, Math.min(DAY_GAIN - used, maxAffinity() - row.points));
+      start = { points: row.points + gain, before: row.points, first: false, firstToday: row.day !== today };
     }
     // 같은 날 이미 오른 줄은 서버가 바꿀 것이 없다.
     if (row && !start.firstToday) return start;
@@ -183,7 +182,8 @@ export class NpcAffinity {
       }
       const r = parseRow(data as Record<string, unknown>);
       this.rows.set(npc, r);
-      saved(r.points);
+      // 오른 것이 없으면(다른 기기에서 먼저 이야기함) 점수만 맞춘다
+      saved(r.points, parseGain((data as Record<string, unknown>).gain) || undefined);
     })().finally(() => {
       if (this.pending.get(npc) === call) this.pending.delete(npc);
     });
@@ -227,6 +227,7 @@ export class NpcAffinity {
     const grade = t.grade === 'normal' || t.grade === 'praise' || t.grade === 'blame' ? t.grade : undefined;
     return {
       points: d.points,
+      gain: parseGain(d.gain),
       preferred: d.preferred === true,
       line: typeof d.line === 'string' && d.line ? d.line : null,
       taken: { kind, item: t.item, grade, left: t.left, leftStack: typeof t.left_stack === 'number' ? t.left_stack : undefined },

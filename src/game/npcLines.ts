@@ -441,18 +441,18 @@ export const NPC_NIGHT_ASIDES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * 직업 NPC 친밀도 슬롯(2026-12-11 3단계, 기획 07_DIALOGUE_EXPANSION_v2.md 첫 표 안면·친숙·친구·가까운 친구 그대로, 모두 [대화창 전용]).
+ * 직업 NPC 친밀도 슬롯(2026-12-11 3단계, 기획 07_DIALOGUE_EXPANSION_v2.md 첫 표 안면·친숙·친구·가까운 친구 그대로, 모두 [대화창 전용]). 단계 경계는 affinityScale.ts.
  * 대화창에서만 쓴다(npcs.ts NpcCrew.dialogLine). 처음 온 사람(newcomer)·단골(regular)은 위 NPC_LINES 슬롯이다.
  * 같은 표의 혼잣말 칸은 쓰지 않는다(먼저 거는 말풍선 줄은 NPC_LINES·NPC_NIGHT_ASIDES).
  */
 export interface NpcBondLines {
-  /** 안면 20~39 */
+  /** 안면 */
   acquaint: string;
-  /** 친숙 40~59 */
+  /** 친숙 */
   familiar: string;
-  /** 친구 60~79 */
+  /** 친구 */
   friend: string;
-  /** 가까운 친구 80~100 */
+  /** 가까운 친구 */
   close: string;
 }
 
@@ -524,12 +524,3 @@ export const NPC_BOND_LINES: Readonly<Record<string, NpcBondLines>> = {
     close: '저녁 메뉴를 정해 놓고도 디저트 생각을 하면 또 고민돼요.',
   },
 };
-
-/** 친밀도 단계(01_SYSTEM_v2): 0 낯선 0~19, 1 안면 20~39, 2 친숙 40~59, 3 친구 60~79, 4 가까운 친구 80~100 */
-export function bondStage(points: number): 0 | 1 | 2 | 3 | 4 {
-  if (points >= 80) return 4;
-  if (points >= 60) return 3;
-  if (points >= 40) return 2;
-  if (points >= 20) return 1;
-  return 0;
-}

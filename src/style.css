@@ -7622,7 +7622,7 @@ canvas {
   min-width: 0;
 }
 
-/* 이름 줄: 이름 오른쪽에 하트(npcTalk.ts가 그림). 한 줄에 안 들면 하트가 이름 아래 줄로 간다(npc-talk-name-wrap) */
+/* 이름 줄: 이름 오른쪽에 하트(npcTalk.ts가 그림)와 점수. 한 줄에 안 들거나 휴대폰이면 하트와 점수가 이름 아래 줄로 간다(npc-talk-name-wrap) */
 .npc-talk-name {
   display: flex;
   flex: none;
@@ -7645,8 +7645,129 @@ canvas {
   image-rendering: pixelated;
 }
 
-.npc-talk-hearts[hidden] {
+/* 하트와 점수 묶음. 점수를 모르면 숨긴다 */
+.npc-talk-affinity {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.npc-talk-affinity[hidden] {
   display: none;
+}
+
+.npc-talk-score {
+  flex: none;
+  color: #8a3038;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 새로 차거나 빈 하트: 그 자리에 얹은 같은 그림이 한 번 커졌다 돌아온다(npcTalk.ts BUMP_MS 뒤 치움) */
+.npc-talk-heart-bump {
+  position: absolute;
+  pointer-events: none;
+  image-rendering: pixelated;
+  animation: npc-talk-heart-bump 0.45s ease-out forwards;
+}
+
+@keyframes npc-talk-heart-bump {
+  40% {
+    transform: scale(1.7);
+  }
+}
+
+/* 점수가 바뀔 때 얼굴 칸의 캐릭터 옆으로 떠오르는 '친밀도 +1'(2026-12-20). 자리는 npcTalk.ts placeFloat, 치우는 때는 FLOAT_MS */
+.npc-talk-gain {
+  position: absolute;
+  z-index: 1;
+  font-family: 'Malgun Gothic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  /* 그림 위에서도 읽히게 밝은 테를 두른다 */
+  text-shadow: 1.5px 0 #fff6dc, 0 1.5px #fff6dc, -1.5px 0 #fff6dc, 0 -1.5px #fff6dc, 1px 1px #fff6dc, -1px -1px #fff6dc, 1px -1px #fff6dc, -1px 1px #fff6dc;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: npc-talk-gain 1.4s ease-out forwards;
+}
+
+.npc-talk-gain.up {
+  color: #d23a3a;
+}
+
+.npc-talk-gain.down {
+  color: #2b68ad;
+}
+
+.npc-talk-gain.same {
+  color: #8a785a;
+  animation: npc-talk-gain-same 0.9s ease-out forwards;
+}
+
+@keyframes npc-talk-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  12% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  65% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+@keyframes npc-talk-gain-same {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  20%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* 움직임 줄이기: 떠오르지 않고 잠깐 보였다 사라진다. 하트도 커지지 않는다 */
+@keyframes npc-talk-gain-still {
+  0%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npc-talk-gain,
+  .npc-talk-gain.same {
+    animation: npc-talk-gain-still 1.4s linear forwards;
+  }
+
+  .npc-talk-heart-bump {
+    animation: none;
+  }
 }
 
 .npc-talk-body {

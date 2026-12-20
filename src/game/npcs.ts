@@ -4,7 +4,8 @@ import { depthOf, tileCenter, viewCell, viewDir } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import type { GameId } from './casino';
 import type { MapId } from './maps';
-import { bondStage, NPC_BOND_LINES, NPC_NIGHT_ASIDES, NPC_SHORT_GREET, npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
+import { affinityStage } from './affinityScale';
+import { NPC_BOND_LINES, NPC_NIGHT_ASIDES, NPC_SHORT_GREET, npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
 import { heardWord, noteHeard } from './residentLines';
 import type { Tile } from './world';
 
@@ -428,7 +429,7 @@ export class NpcCrew {
     const day = talkDay(now);
     if (day && firstToday) tiers.push([dialogText(lines.day[day])]);
     if (points !== null) {
-      const stage = bondStage(points);
+      const stage = affinityStage(points);
       const bond = NPC_BOND_LINES[id];
       if (stage === 0) tiers.push([dialogText(lines.newcomer)]);
       else if (bond) {
