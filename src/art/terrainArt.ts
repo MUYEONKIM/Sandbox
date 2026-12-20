@@ -3,7 +3,7 @@ import { MAX_LEVEL, STAIR_STEPS, TERRACE, type HillView, type HillViewCell } fro
 import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
 import { HILL_LOOKS, type HillLook, type HillLookId } from './hillLook';
 import { hash2 } from './pixels';
-import type { Shader } from './workGround';
+import type { FloorShaders } from './workGround';
 
 /**
  * 언덕 그리기(2026-12-19 언덕 1단계): 평평하게 다 칠한 바닥 그림(길·풀·눈 얼룩) 위에 높은 칸의 윗면, 절벽, 비탈, 돌계단을 칠한다.
@@ -63,6 +63,9 @@ const POST_UP = 15;
 /** 흔들다리 칸 하나에 놓이는 널 수 */
 const DECK_BOARDS = 4;
 
+/** 천연 돌다리 가운데의 두께(px). 두 끝으로 갈수록 두꺼워져 골 벽에 붙는다. */
+const ARCH_THIN = 19;
+
 /** 한 번에 쓰는 시간(ms, workGround.ts와 같음) */
 const STEP_MS = 2.5;
 /** 바닥 그림을 한 번에 읽고 쓰는 줄 수 */
@@ -98,6 +101,8 @@ const ripple = (x: number, seed: number) =>
 class FaceArt {
   readonly dirt = new Int32Array(FACE_W * FACE_H);
   readonly crag = new Int32Array(FACE_W * FACE_H);
+  /** 물에 닿은 턱의 광물 벽. 겉모습에 없으면 null */
+  readonly crust: Int32Array | null = null;
   /** 윗변에서 늘어진 덩굴의 길이(px). 없으면 0 */
   readonly vine = new Uint8Array(FACE_W);
 
@@ -113,6 +118,9 @@ class FaceArt {
     this.boulder = look?.cliff.crag ?? CRAG;
     this.joint = look?.cliff.joint ?? CRAG_JOINT;
     const masonry = look?.cliff.masonry ?? false;
+    const strata = look?.cliff.strata;
+    const broken = look?.cliff.broken ? this.broken(side) : null;
+    if (look?.cliff.crust) this.crust = this.flow(look.cliff.crust, side);
     for (let x = 0; x < FACE_W; x++) {
       if (hash2(x >> 3, side + 70) > 0.8 && hash2(x, side + 71) > 0.35) this.vine[x] = 5 + Math.floor(hash2(x, side + 72) * 12);
       const sway = Math.round(ripple(x, side) * 2.4);
@@ -124,7 +132,12 @@ class FaceArt {
         const tier = Math.floor((z + sway) / TERRACE);
         const ledge = tier > 0 && band < width;
         this.dirt[at] = masonry ? this.ashlar(x, z, side) : ledge ? this.ledge(x, z, band, width, side, this.rock) : tier > 0 && band === TERRACE - 1 ? mul(this.earth(x, z, side), 0.72) : this.earth(x, z, side);
-        this.crag[at] = ledge ? this.ledge(x, z, band, width, side, [this.boulder[2], this.boulder[0]]) : this.stone(x, z, side);
+        if (strata) {
+          this.dirt[at] = this.layer(x, z + sway * 0.7, strata, 0);
+          this.crag[at] = this.layer(x, z + sway * 0.7, strata, side);
+          continue;
+        }
+        this.crag[at] = broken ? broken[at] : ledge ? this.ledge(x, z, band, width, side, [this.boulder[2], this.boulder[0]]) : this.stone(x, z, side);
       }
     }
   }
@@ -145,6 +158,119 @@ class FaceArt {
       return inZ >= 4 ? mul(this.rock[0], 1.1) : inZ < 1 ? mul(this.rock[1], 0.84) : this.rock[hash2(x, z) > 0.8 ? 1 : 0];
     }
     return this.soil[Math.floor(hash2(x >> 1, Math.floor(z / 2) + side * 5) * this.soil.length)];
+  }
+
+  /** 지층 한 픽셀: 두께가 제각각인 가로 줄. cracks가 있으면 세로로도 깊게 갈라진 바위벽이다. */
+  private layer(x: number, at: number, strata: readonly number[], cracks: number) {
+    const z = at + 24;
+    const pair = Math.floor(z / 9);
+    const cut = pair * 9 + 3 + Math.floor(hash2(pair, 451) * 4);
+    const row = pair * 2 + (z >= cut ? 1 : 0);
+    const from = z >= cut ? cut : pair * 9;
+    const to = z >= cut ? pair * 9 + 9 : cut;
+    let c = strata[Math.floor(hash2(row, 97) * strata.length)];
+    if (cracks) {
+      const inX = (x + Math.floor(hash2(x >> 5, cracks + 60) * 9)) % 16;
+      if (inX === 0) return this.joint;
+      if (inX === 1) c = mul(c, 1.14);
+      else if (inX > 12) c = mul(c, 0.86);
+    }
+    if (z >= to - 1) return mul(c, 1.14);
+    if (z < from + 1) return mul(c, 0.74);
+    return hash2(x >> 1, Math.floor(z) + 7) > 0.9 ? mul(c, 0.88) : c;
+  }
+
+  /**
+   * 깨진 자연 바위: 크기가 제각각인 모난 조각들이 비스듬히 맞물린다. 조각마다 왼쪽 위가 밝고 오른쪽 아래가 어두우며, 금은 어두운 쪽에만 군데군데 있다.
+   * 세로로도 FACE_H마다 되풀이되어, 하늘 섬의 긴 밑동에 이음매가 없다.
+   */
+  private broken(side: number) {
+    const art = new Int32Array(FACE_W * FACE_H);
+    const wide = 16;
+    const tall = 18;
+    const cols = FACE_W / wide;
+    const rows = FACE_H / tall;
+    // 조각마다 [가로 자리, 세로 자리, 기울기]. 픽셀마다 난수를 다시 뽑으면 100ms 넘게 멈춘다.
+    const spots = Array.from({ length: cols * rows }, (_, at) => {
+      const key = at + side * 977;
+      return [(0.1 + hash2(key, 601) * 0.8) * wide, (0.1 + hash2(key, 602) * 0.8) * tall, hash2(key, 603) * 0.9 - 0.2];
+    });
+    for (let z = 0; z < FACE_H; z++) {
+      for (let x = 0; x < FACE_W; x++) {
+        const i0 = Math.floor(x / wide);
+        const j0 = Math.floor(z / tall);
+        let near = Infinity;
+        let next = Infinity;
+        let one = 0;
+        let dx = 0;
+        let dz = 0;
+        for (let j = j0 - 1; j <= j0 + 1; j++) {
+          for (let i = i0 - 2; i <= i0 + 2; i++) {
+            const at = ((i + cols) % cols) + ((j + rows) % rows) * cols;
+            const spot = spots[at];
+            // 조각은 세로로 길고 저마다 다르게 기운다.
+            const ez = z - j * tall - spot[1];
+            const ex = x - i * wide - spot[0] + ez * spot[2];
+            const d = Math.abs(ex) + Math.abs(ez) * 0.55 + Math.max(Math.abs(ex) * 0.5, Math.abs(ez) * 0.4);
+            if (d < near) {
+              next = near;
+              near = d;
+              one = at + side * 977;
+              dx = ex;
+              dz = ez;
+            } else if (d < next) next = d;
+          }
+        }
+        let c = this.boulder[Math.floor(hash2(one, 604) * this.boulder.length)];
+        const lit = dz * 0.9 - dx;
+        c = mul(c, lit > 7 ? 1.1 : lit > 0 ? 1.02 : lit > -7 ? 0.93 : 0.84);
+        if (next - near < 1.5) c = lit > 1 ? mul(c, 1.07) : hash2(one, 605) > 0.3 ? mix(c, this.joint, 0.62) : mul(c, 0.9);
+        // 결을 따라 난 잔금
+        else if (hash2(one, 606) > 0.55 && Math.abs(dx - dz * 0.35 - 2) < 0.5 && dz < 3) c = mul(c, 0.87);
+        art[x + z * FACE_W] = hash2(x, z + side * 3) > 0.94 ? mul(c, 0.93) : c;
+      }
+    }
+    return art;
+  }
+
+  /** 광물이 흘러내려 굳은 벽: 윗변은 둥근 혹이 이어지고, 길이가 제각각인 굵은 줄기가 드리워지며, 줄기 사이와 밑은 누렇게 물들었다. */
+  private flow(tones: readonly number[], side: number) {
+    const art = new Int32Array(FACE_W * FACE_H);
+    // 줄기마다 [왼쪽 끝, 너비]
+    const drips: [number, number][] = [];
+    for (let x = 0; x < FACE_W; ) {
+      const w = Math.min(FACE_W - x, 4 + Math.floor(hash2(x, side + 640) * 5));
+      drips.push([x, w]);
+      x += w;
+    }
+    for (const [from, w] of drips) {
+      for (let z = 0; z < FACE_H; z++) {
+        const tier = Math.floor(z / TERRACE);
+        const down = TERRACE - 1 - (z - tier * TERRACE);
+        const key = from + tier * FACE_W;
+        const long = 7 + Math.floor(hash2(key, side + 641) * 8);
+        for (let k = 0; k < w; k++) {
+          const round = Math.abs((k + 0.5) / w - 0.5) * 2;
+          const tip = long - round * round * 3.5;
+          const x = from + k;
+          let c: number;
+          if (down < tip) {
+            // 줄기: 왼쪽이 밝고 오른쪽 골이 어둡다. 아래로 갈수록 누렇다.
+            const aged = down / TERRACE + hash2(from, side + 642) * 0.35;
+            c = aged < 0.45 ? tones[1] : aged < 0.85 ? mix(tones[1], tones[2], 0.7) : tones[2];
+            if (k === 0) c = mix(c, tones[0], 0.75);
+            else if (k === w - 1) c = mix(c, tones[3], 0.75);
+            if (down > tip - 1.5) c = tones[3];
+          } else {
+            // 줄기 뒤의 벽: 켜켜이 굳은 가로 결
+            c = (down + Math.round(ripple(x, side + 9) * 1.5)) % 4 === 0 ? tones[3] : mix(tones[3], tones[4], 0.6);
+            if (down < tip + 2) c = mul(tones[4], 0.86);
+          }
+          art[x + z * FACE_W] = hash2(x, z + side * 5) > 0.93 ? mul(c, 0.95) : c;
+        }
+      }
+    }
+    return art;
   }
 
   /** 네모난 돌을 어긋나게 쌓은 벽: 한 단(18px)에 두 줄. 군데군데 빠진 돌과 이끼 */
@@ -210,8 +336,12 @@ function cragAt(x: number, y: number) {
  * 절벽 면의 한 픽셀. along: 면을 따라 잰 px, z: 땅에서 잰 높이 px, down: 윗변에서 내려온 px, up: 아랫변에서 올라온 px, crag: 바위벽인 자리.
  * 위쪽 몇 px은 풀(눈이 쌓인 맵은 눈)이 들쭉날쭉 내려온다. deep(눈이 깊은 맵)이면 두꺼운 눈과 고드름이고 바위 빛깔도 차다.
  */
-function face(art: FaceArt, along: number, z: number, down: number, up: number, side: number, snow: boolean, crag: boolean, deep: boolean, look: HillLook | null) {
+function face(art: FaceArt, along: number, z: number, down: number, up: number, side: number, snow: boolean, crag: boolean, deep: boolean, look: HillLook | null, wet = false) {
   const x = ((along % FACE_W) + FACE_W) % FACE_W;
+  if (wet && art.crust) {
+    const c = art.crust[x + Math.max(0, Math.min(FACE_H - 1, z)) * FACE_W];
+    return down < 2 ? mix(c, look!.cliff.crust![0], down ? 0.5 : 0.9) : up < 2 ? mul(c, 0.86) : c;
+  }
   if (deep) {
     const cap = 4 + Math.round((ripple(x, side + 21) + 1) * 1.6) + (hash2(along >> 1, side * 7 + 3) > 0.6 ? 1 : 0);
     if (down < cap) return DEEP_CAP[down < cap - 3 ? 0 : down < cap - 1 ? 1 : 2];
@@ -233,20 +363,104 @@ function face(art: FaceArt, along: number, z: number, down: number, up: number, 
 }
 
 /** 폭포 한 픽셀: 세로로 흐르는 물줄기, 맨 위는 물마루, 맨 아래는 물거품 */
-function fall(along: number, z: number, down: number, up: number) {
-  if (down < 2) return FALL[2];
-  if (up < 3 + Math.floor(hash2(along, 5) * 4)) return hash2(along, z) > 0.3 ? 0xf4fbff : FALL[1];
-  const streak = Math.floor(hash2(along, 91 + Math.floor((z + hash2(along, 7) * 12) / 14)) * FALL.length);
-  return FALL[streak];
+function fall(along: number, z: number, down: number, up: number, tones: readonly number[] = FALL) {
+  if (down < 2) return tones[2];
+  if (up < 3 + Math.floor(hash2(along, 5) * 4)) return hash2(along, z) > 0.3 ? 0xf4fbff : tones[1];
+  const streak = Math.floor(hash2(along, 91 + Math.floor((z + hash2(along, 7) * 12) / 14)) * tones.length);
+  return tones[streak];
+}
+
+/** 하늘에 뜬 섬 하나: 이 보기에서 화면 가로 범위와 밑면 깊이 */
+interface Isle {
+  id: number;
+  mid: number;
+  half: number;
+  /** 가운데 밑면이 내려오는 만큼(px) */
+  drop: number;
+  /** 가장 낮은 단 */
+  low: number;
+}
+
+/** 땅 칸마다 그 칸이 든 섬(다리는 빼고 이어진 칸들). 열쇠는 월드 칸 번호다. */
+function islesOf(view: HillView) {
+  const { size } = view.hill;
+  const found = new Map<number, Isle>();
+  for (let start = 0; start < size * size; start++) {
+    const first = view.at(start % size, Math.floor(start / size));
+    if (!first || first.hollow || found.has(first.x + first.y * size)) continue;
+    const isle: Isle = { id: first.x * 7 + first.y, mid: 0, half: 0, drop: 0, low: MAX_LEVEL };
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let id = Infinity;
+    const todo = [first];
+    found.set(first.x + first.y * size, isle);
+    while (todo.length) {
+      const c = todo.pop()!;
+      const p = projectView(c.vx, c.vy);
+      x0 = Math.min(x0, p.x - 16);
+      x1 = Math.max(x1, p.x + 16);
+      id = Math.min(id, c.x + c.y * size);
+      isle.low = Math.min(isle.low, c.level);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = view.at(c.vx + dx, c.vy + dy);
+        if (!n || n.hollow || found.has(n.x + n.y * size)) continue;
+        found.set(n.x + n.y * size, isle);
+        todo.push(n);
+      }
+    }
+    isle.id = id;
+    isle.mid = (x0 + x1) / 2;
+    isle.half = (x1 - x0) / 2;
+    isle.drop = Math.max(16, Math.min(78, isle.half * 0.62));
+  }
+  return found;
+}
+
+/** 섬 사이 빈 하늘의 뭉게구름: 투명한 픽셀에만 칠해 섬 뒤에 깔린다. 바닥 그림에 같이 구우므로 매 프레임 비용은 없다. */
+function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly number[], pack: (c: number) => number, left: number): Generator<void, void, void> {
+  const GAP_X = 236;
+  const GAP_Y = 118;
+  for (let j = 0; j * GAP_Y < H; j++) {
+    for (let i = 0; i * GAP_X < W; i++) {
+      if (hash2(i + 5, j + 17) < 0.3) continue;
+      const wide = 30 + hash2(i, j + 31) * 40;
+      const cx = Math.round((i + 0.2 + hash2(i + 3, j) * 0.6) * GAP_X + (j & 1) * 90);
+      const cy = Math.round((j + 0.3 + hash2(i, j + 3) * 0.5) * GAP_Y);
+      if (cx - wide - 16 < 0 || cx + wide + 16 > W || cy - 34 < 0 || cy + 8 > H) continue;
+      // 둥근 덩이를 이웃끼리 겹치게 한 줄로 놓고(가운데가 크다) 밑은 납작하다.
+      const count = 4 + Math.floor(wide / 16);
+      const puffs = Array.from({ length: count }, (_, k) => {
+        const at = (k / (count - 1)) * 2 - 1;
+        return { x: cx + at * wide, r: Math.max(wide / (count - 1) + 3, (13 + hash2(i * 9 + k, j) * 11) * (1 - Math.abs(at) * 0.62)) };
+      });
+      for (let y = cy - 34; y <= cy + 4; y++) {
+        for (let x = Math.floor(cx - wide - 14); x <= cx + wide + 14; x++) {
+          if (x < 0 || x >= W || dst[x + y * W] >>> 24) continue;
+          let inside = -1;
+          for (const { x: px, r } of puffs) {
+            const dy = (y - (cy - r * 0.55)) * 1.15;
+            const d = 1 - Math.hypot(x - px, dy) / r;
+            if (d > inside) inside = d;
+          }
+          if (inside < 0 || y > cy + 1) continue;
+          const low = (y - (cy - 24)) / 25;
+          const tone = low > 0.9 ? 2 : low > 0.62 + (hash2((x + left) >> 2, y >> 1) - 0.5) * 0.2 ? 1 : 0;
+          dst[x + y * W] = pack(tones[inside < 0.07 ? Math.min(2, tone + 1) : tone]);
+        }
+      }
+      if (i % 4 === 3) yield;
+    }
+  }
 }
 
 /**
- * canvas(평평하게 칠한 바닥, 왼쪽 끝 = 월드 left)에 view의 언덕을 칠하고 가리는 칸 그림 모음을 돌려준다. shader는 그 바닥을 칠한 무늬, snow는 눈이 쌓인 맵이다.
+ * canvas(평평하게 칠한 바닥, 왼쪽 끝 = 월드 left)에 view의 언덕을 칠하고 가리는 칸 그림 모음을 돌려준다. shaders는 그 바닥을 칠한 무늬, snow는 눈이 쌓인 맵이다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, shader: Shader, snow: boolean, deep = false, lookId?: HillLookId): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
   const stairStone = look?.stairs ?? STONE;
+  const falls = look?.water.fall;
   const { size } = view.hill;
   const back = (4 - view.r) % 4;
   const ctx = canvas.getContext('2d')!;
@@ -304,7 +518,9 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   }
   const sheet = new ImageData(SHEET_W, Math.max(1, sheetY + rowH));
   const cut = new Uint32Array(sheet.data.buffer);
+  yield;
   const faces = facesOf(lookId);
+  yield;
 
   const pack = (c: number) => (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255)) >>> 0;
   const unpack = (p: number) => ((p & 255) << 16) | (p & 0xff00) | ((p >> 16) & 255);
@@ -335,9 +551,27 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     return true;
   };
 
+  // 하늘에 뜬 섬: 평평한 바닥 그림에서 0단의 윗면만 남기고 지운다(높은 칸은 아래에서 다시 칠하고, 섬 둘레는 hang이 밑면을 그린다).
+  const isles = look?.sky ? islesOf(view) : null;
+  if (isles) {
+    dst.fill(0);
+    for (let k = 0; k < size * size; k++) {
+      const c = view.at(k % size, Math.floor(k / size));
+      if (!c || c.hollow || view.floorTop(c) > 0) continue;
+      const p = projectView(c.vx, c.vy);
+      for (let col = 0; col < TILE_W; col++) {
+        const r0 = Math.floor(Math.abs(col - 15.5) / 2 + 0.5);
+        const X = p.x - left - 16 + col;
+        for (let row = r0; row < TILE_H - r0; row++) dst[X + (p.y + row) * W] = src[X + (p.y + row) * W];
+      }
+    }
+    yield;
+    t0 = performance.now();
+  }
+
   // 눈이 깊은 맵과 겉모습을 정한 맵: 바탕 타일 둘레에 남은 풀도 그 맵의 빛깔이다(맵 가장자리 칸만 훑는다).
   const rim = deep ? DEEP_CAP : look?.rim;
-  if (rim) {
+  if (rim && !isles) {
     for (let k = 0; k < size * size; k++) {
       const vx = k % size;
       const vy = Math.floor(k / size);
@@ -379,7 +613,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   for (let vy = 0; vy < size; vy++) {
     for (let vx = 0; vx < size; vx++) {
       const c = view.at(vx, vy);
-      if (!c || view.floorTop(c) > 0) continue;
+      if (!c || c.hollow || view.floorTop(c) > 0) continue;
       const a = view.at(vx - 1, vy);
       const b = view.at(vx, vy - 1);
       if (!(a && view.floorTop(a)) && !(b && view.floorTop(b))) continue;
@@ -405,6 +639,84 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   }
 
   type Put = (col: number, Y: number, rgb: number) => void;
+  /** 천연 돌다리 한 칸: 물에 지는 그늘, 땅과 같은 무늬의 윗면, 앞쪽 옆면의 바위 아치(두 끝으로 갈수록 두꺼움) */
+  const paintArch = (c: HillViewCell, put: Put) => {
+    const alongU = (view.hill.crossingAxis(c.x, c.y) === 'x') === (view.r % 2 === 0);
+    const high = c.deck * TERRACE;
+    const p = projectView(c.vx, c.vy);
+    const same = (along: number, across: number) => {
+      const n = view.at(c.vx + (alongU ? along : across), c.vy + (alongU ? across : along));
+      return n?.arch === true && n.deck === c.deck;
+    };
+    let before = 0;
+    let after = 0;
+    while (same(-before - 1, 0)) before++;
+    while (same(after + 1, 0)) after++;
+    const length = before + after + 1;
+    const far = !same(0, -1);
+    const near = !same(0, 1);
+    const light = 1 + c.deck * LEVEL_LIGHT;
+    for (let col = 0; col < TILE_W; col++) {
+      const sx = col - 15.5;
+      const r0 = Math.floor(Math.abs(sx) / 2 + 0.5);
+      for (let row = r0; row < TILE_H - r0; row++) {
+        const at = p.x - left - 16 + col + (p.y + row - view.floorTop(c)) * W;
+        if (dst[at] >>> 24) dst[at] = pack(mul(unpack(dst[at]), 0.62));
+      }
+      const back2 = (sx > 0) === alongU;
+      for (let row = r0; row < TILE_H - r0; row++) {
+        const u = (sx / 16 + (row + 0.5) / 8) / 2;
+        const v = ((row + 0.5) / 8 - sx / 16) / 2;
+        const w = turnPoint(c.vx + u, c.vy + v, back, size);
+        let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row);
+        if (snow) rgb = mix(rgb, FROST, FROST_ALPHA);
+        if (far && back2 && row <= r0 + 1) rgb = mul(rgb, row === r0 ? 1.3 : 1.12);
+        else if (near && !back2 && row === TILE_H - r0 - 1) rgb = mul(rgb, 1.14);
+        put(col, p.y + row - high, mul(rgb, light));
+      }
+      if (back2 || !near) continue;
+      const t = alongU ? 1 + sx / 16 : 1 - sx / 16;
+      const where = Math.abs(((before + t) / length) * 2 - 1);
+      const along = alongU ? c.vx * 16 + Math.floor(t * 16) : c.vy * 16 + Math.floor(t * 16);
+      const thick = Math.min(high - view.floorTop(c), Math.round(ARCH_THIN + (high - ARCH_THIN) * where ** 2.8 + ripple(along, 3) * 2.6 + (hash2(along >> 2, 9) - 0.5) * 3));
+      const side = alongU ? 1 : 2;
+      for (let k = 0; k < thick; k++) {
+        const up = thick - 1 - k;
+        const rgb = face(faces[side - 1], along, high - k - 1, k, up + 3, side, snow, true, false, look);
+        // 아치 밑동은 그늘져 어둡다.
+        put(col, p.y + TILE_H - r0 - high + k, mul(rgb, (alongU ? FACE_LEFT : FACE_RIGHT) * (up < 2 ? 0.55 : up < 5 ? 0.78 : 1)));
+      }
+    }
+  };
+
+  /** 하늘에 뜬 섬의 앞 변 한 줄: 윗변에서 흙과 바위가 내려오고 아래는 뾰족하게 끝난다. 물 칸이면 물줄기가 더 길게 떨어지다 흩어진다. */
+  const hang = (c: HillViewCell, col: number, Y: number, level: number, along: number, leftSide: boolean, put: Put, slotEnd: number) => {
+    const isle = isles!.get(c.x + c.y * size)!;
+    const X = projectView(c.vx, c.vy).x - 16 + col;
+    const t = (X + 0.5 - isle.mid) / isle.half;
+    const deepAt = Math.sqrt(Math.max(0, 1 - t * t));
+    // 몇 픽셀 너비의 바위 줄기마다 길이가 다르다.
+    const spike = hash2(X >> 3, isle.id + 3) * 0.55 + hash2(X >> 1, isle.id + 7) * 0.2 + hash2(X >> 5, isle.id + 11) * 0.5;
+    const rock = 9 + Math.round(deepAt * isle.drop * (0.42 + spike * 0.62)) + (level - isle.low) * TERRACE;
+    const end = Y + (c.water ? rock + 46 : rock);
+    const side = leftSide ? 1 : 2;
+    const f = leftSide ? FACE_LEFT : FACE_RIGHT;
+    for (let y = Y; y < end && y < H; y++) {
+      const k = y - Y;
+      if (c.water && k > rock * 0.6 && hash2(along, y) < (k - rock * 0.6) / (end - Y - rock * 0.6)) continue;
+      const at = X - left + y * W;
+      if (X - left < 0 || X - left >= W) continue;
+      // 앞쪽에 있는 0단의 땅은 덮지 않는다.
+      const gu = (X + 0.5 - ORIGIN_X) / 16;
+      const gv = (y + 0.5 - ORIGIN_Y) / 8;
+      const over = view.at(Math.floor((gu + gv) / 2), Math.floor((gv - gu) / 2));
+      if (over && !over.hollow && view.floorTop(over) === 0) continue;
+      const rgb = c.water ? mul(fall(along, -k, k, 99, falls), leftSide ? 1 : 0.9) : mul(face(faces[side - 1], along, FACE_H - 1 - (k % FACE_H), k, rock - k + 2, side, snow, k > 10 + ripple(along, 4) * 3, false, look), f * (1 - 0.38 * Math.min(1, k / 70)) * (rock - k < 3 ? 0.72 : 1));
+      if (y < slotEnd) put(col, y, rgb);
+      else dst[at] = pack(rgb);
+    }
+  };
+
   /** 흔들다리 한 칸: 물에 지는 그늘, 틈이 벌어진 널, 양쪽으로 늘어진 밧줄 난간, 두 끝의 말뚝. 널 사이로는 밑의 물이 비친다. */
   const paintDeck = (c: HillViewCell, put: Put) => {
     const alongU = (view.hill.crossingAxis(c.x, c.y) === 'x') === (view.r % 2 === 0);
@@ -465,7 +777,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     for (let vx = Math.max(0, sum - size + 1); vx <= Math.min(size - 1, sum); vx++) {
       const c = view.at(vx, sum - vx);
       const top = c ? view.floorTop(c) : 0;
-      if (!c || (!top && !c.deck)) continue;
+      if (!c || (!top && !c.deck && !isles)) continue;
       const p = projectView(c.vx, c.vy);
       const X0 = p.x - left - 16;
       let slot = -1;
@@ -482,8 +794,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         dst[X + Y * W] = value;
         if (slot >= 0) cut[slot + col + (Y - slotTop) * sheet.width] = value;
       };
-      if (!top) {
-        paintDeck(c, put);
+      const slotEnd = run ? slotTop + run.h : -Infinity;
+      if (c.hollow || (!top && c.deck)) {
+        if (c.arch) paintArch(c, put);
+        else paintDeck(c, put);
         continue;
       }
       const flat = !c.dx && !c.dy;
@@ -499,8 +813,11 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const leftSide = sx < 0;
         const eu = leftSide ? 1 + sx / 16 : 1;
         const ev = leftSide ? 1 : 1 - sx / 16;
-        const front = view.at(c.vx + (leftSide ? 0 : 1), c.vy + (leftSide ? 1 : 0));
+        const ahead = view.at(c.vx + (leftSide ? 0 : 1), c.vy + (leftSide ? 1 : 0));
+        const front = ahead?.hollow ? undefined : ahead;
         const edge = view.height(c, eu, ev);
+        // 같은 높이의 돌다리로 이어지는 변: 절벽은 다리 밑의 어두운 안쪽 벽이다.
+        const onto = front?.arch === true && front.deck * TERRACE === top;
         const next = front ? (leftSide ? view.height(front, eu, 0) : view.height(front, 0, ev)) : 0;
         const along = leftSide ? c.vx * 16 + Math.floor(eu * 16) : c.vy * 16 + Math.floor(ev * 16);
         // 뒤가 낮은 가장자리: 윗면의 첫 줄을 밝게 해 절벽 끝을 알린다.
@@ -509,7 +826,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const bv = leftSide ? -sx / 16 : 0;
         const rim = !(behind?.deck && behind.deck * TERRACE === top) && view.height(c, bu, bv) - (behind ? (leftSide ? view.height(behind, 1, bv) : view.height(behind, bu, 1)) : 0) > 4;
         // 그 바로 위(절벽 너머 낮은 땅)는 조금 어둡게 눌러 높이 차가 보이게 한다. 바닥 그림에만 칠하고 세우는 그림에는 담지 않는다.
-        if (rim) {
+        if (rim && !(isles && c.water)) {
           const y0 = p.y + r0 - Math.round(view.height(c, bu, bv));
           for (let k = 1; k <= 4; k++) {
             const at = X0 + col + (y0 - k) * W;
@@ -517,14 +834,19 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
           }
         }
         let last: number;
-        if (flat) {
+        if (!top) {
+          // 하늘 섬의 0단: 윗면은 이미 있다.
+          if (front) continue;
+          last = TILE_H - r0;
+        } else if (flat) {
           for (let row = r0; row < TILE_H - r0; row++) {
-            const s = src[X0 + col + (p.y + row) * W];
+            // 물 윗면은 땅보다 4픽셀 낮게 칠해져, 뒤가 맵 밖이면 첫 네 줄에 물이 없다.
+            const s = src[X0 + col + (p.y + row + (c.water && !behind && row < r0 + 4 ? 4 : 0)) * W];
             const u = (sx / 16 + (row + 0.5) / 8) / 2;
             const v = ((row + 0.5) / 8 - sx / 16) / 2;
             let f = light * shadow(c, u, v);
             if (rim && row <= r0 + 1) f *= row === r0 ? 1.34 : 1.14;
-            else if (edge - next > 4 && row === TILE_H - r0 - 1) f *= 1.14;
+            else if (!onto && edge - next > 4 && row === TILE_H - r0 - 1) f *= 1.14;
             put(col, p.y + row - top, mul(unpack(s), f));
           }
           last = TILE_H - r0 - top;
@@ -571,24 +893,44 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         // 앞 변 아래로 드러난 절벽
         const bottom = TILE_H - r0 - Math.round(next);
         const start = Math.min(last, bottom);
-        if (start >= bottom) continue;
+        if (start >= bottom && (front || !isles)) continue;
         const f = leftSide ? FACE_LEFT : FACE_RIGHT;
         const side = leftSide ? 1 : 2;
+        if (isles && !front) {
+          hang(c, col, p.y + last, c.level, along, leftSide, put, slotEnd);
+          continue;
+        }
         // 바위벽인 자리는 월드 칸으로 정해 이웃 칸과 이어진다.
         const w = turnPoint(c.vx + eu, c.vy + ev, back, size);
         const crag = cragAt(w.x, w.y) + (hash2(along >> 1, 23) - 0.5) * 0.06 > 0.54;
+        // 물에 닿은 턱. 맵 밖으로 떨어지는 절벽은 아니다.
+        const wet = look?.cliff.crust !== undefined && front !== undefined && front !== null && (front.water || view.hill.isNearWater(c.x, c.y, 1));
         for (let y = start; y < bottom; y++) {
           const z = TILE_H - r0 - y - 1;
           const up = bottom - 1 - y;
-          put(col, p.y + y, c.water ? mul(fall(along, z, y - start, up), leftSide ? 1 : 0.88) : mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag, deep, look), f));
+          if (onto) {
+            // 세우는 그림(covers)에 담으면 다리 윗면 위로 비어져 나와, 바닥 그림에만 칠한다.
+            const X = X0 + col;
+            const Y = p.y + y;
+            if (X >= 0 && X < W && Y >= 0 && Y < H) dst[X + Y * W] = pack(mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag, deep, look), f * 0.5));
+            continue;
+          }
+          put(col, p.y + y, c.water ? mul(fall(along, z, y - start, up, falls), leftSide ? 1 : 0.88) : mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag, deep, look, wet), wet ? f * 1.08 : f));
         }
       }
-      if (c.deck) paintDeck(c, put);
+      if (c.deck) {
+        if (c.arch) paintArch(c, put);
+        else paintDeck(c, put);
+      }
       if (late()) {
         yield;
         t0 = performance.now();
       }
     }
+  }
+  if (isles) {
+    yield* paintClouds(dst, W, H, look!.sky!, pack, left);
+    yield;
   }
   for (let y = 0; y < H; y += STRIP) {
     ctx.putImageData(image, 0, 0, 0, y, W, Math.min(STRIP, H - y));

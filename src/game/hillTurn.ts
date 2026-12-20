@@ -16,7 +16,7 @@ function lift(c: HillViewCell, u: number, v: number) {
 }
 
 const isFlat = (c: HillViewCell) => !c.dx && !c.dy;
-const floorCell = (vx: number, vy: number): HillViewCell => ({ vx, vy, x: vx, y: vy, level: 0, dx: 0, dy: 0, stairs: false, water: false, deck: 0 });
+const floorCell = (vx: number, vy: number): HillViewCell => ({ vx, vy, x: vx, y: vy, level: 0, dx: 0, dy: 0, stairs: false, water: false, deck: 0, arch: false, hollow: false });
 
 /** 앞의 더 높은 칸에 조금이라도 가려져 바닥 그림에 제 무늬가 온전히 없는 칸인지 */
 function hidden(view: HillView, c: HillViewCell) {

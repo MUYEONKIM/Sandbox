@@ -4,9 +4,12 @@ import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
 import type { MapInfo } from './maps';
 import { BACKHILL } from './hills/backhill';
+import { HOTSPRING } from './hills/hotspring';
 import { LAKESIDE } from './hills/lakeside';
 import { MAPLEWOOD } from './hills/maplewood';
 import { OLDTEMPLE } from './hills/oldtemple';
+import { REDCANYON } from './hills/redcanyon';
+import { SKYISLE } from './hills/skyisle';
 import { SNOWFIELD } from './hills/snowfield';
 import { WRECKBEACH } from './hills/wreckbeach';
 
@@ -56,6 +59,10 @@ export interface HillMap {
   look?: HillLookId;
   /** 크리스마스에도 바닥·나무·놓은 것에 눈을 얹지 않는 맵(내리는 눈은 다른 바깥 맵과 같음, xmas.ts SNOW_MAPS) */
   snowless?: true;
+  /** 따뜻한 물: 크리스마스에도 물가에는 눈이 쌓이지 않고 살얼음도 끼지 않는다. */
+  warmWater?: true;
+  /** 김이 피어오르는 칸들(art/steam.ts) */
+  steams?: readonly (readonly [x: number, y: number])[];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
   deepSnow?: true;
 }
@@ -67,6 +74,9 @@ export const HILL_MAPS = {
   snowfield: SNOWFIELD,
   wreckbeach: WRECKBEACH,
   oldtemple: OLDTEMPLE,
+  redcanyon: REDCANYON,
+  hotspring: HOTSPRING,
+  skyisle: SKYISLE,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;

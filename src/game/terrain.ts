@@ -35,6 +35,8 @@ const SLOPES: Record<string, readonly [dx: number, dy: number, stairs: boolean]>
  * 물 글자: '~' 0단의 개울, 'a'~'d' 1~4단의 물(앞이 낮으면 폭포가 된다). 들어갈 수 없다.
  * 0단의 물을 건너는 글자: '=' 나무다리, 'o' 징검돌. 걷는 높이는 둑과 같다.
  * 'A'~'D'는 1~4단에 걸린 흔들다리다(2026-12-20 사용자 "모험, 관광, 탐험의 느낌"). 걷는 높이는 그 단이고, 밑에는 옆 칸의 물이 그대로 보인다. 다리 밑으로는 지나갈 수 없다(물 칸에만 놓는다).
+ * 'E'~'H'는 1~4단에 걸린 천연 돌다리다(붉은 협곡). 규칙은 흔들다리와 같고 바위 아치로 그린다.
+ * 다리 옆으로 물이 없고 맵 밖이면 빈 하늘 위에 걸린 다리다(하늘 섬). 밑에 아무것도 칠하지 않는다.
  */
 const WATER = '~abcd';
 /**
@@ -42,10 +44,14 @@ const WATER = '~abcd';
  * 그래서 가로와 세로가 다른 맵이나 테두리가 들쭉날쭉한 맵도 같은 자료로 적는다(2026-12-20 사용자 "맵 무조건 정사각형 아니어도 되고 더 크거나 작아도된다").
  */
 const OUTSIDE = ' ';
-const CROSSINGS: Record<string, HillCrossing> = { '=': 'bridge', o: 'stones', A: 'rope', B: 'rope', C: 'rope', D: 'rope' };
 const ROPES = ' ABCD';
+const ARCHES = ' EFGH';
+const CROSSINGS: Record<string, HillCrossing> = { '=': 'bridge', o: 'stones', A: 'rope', B: 'rope', C: 'rope', D: 'rope', E: 'arch', F: 'arch', G: 'arch', H: 'arch' };
 
-export type HillCrossing = 'bridge' | 'stones' | 'rope';
+/** 다리 밑이 빈 하늘(맵 밖)일 때의 값 */
+const HOLLOW = -1;
+
+export type HillCrossing = 'bridge' | 'stones' | 'rope' | 'arch';
 
 export interface HillSlope {
   /** 오르는 월드 방향 */
@@ -65,7 +71,7 @@ export class Hill {
   private readonly slopes = new Map<number, HillSlope>();
   private readonly water = new Set<number>();
   private readonly crossings = new Map<number, HillCrossing>();
-  /** 흔들다리 칸 → 그 밑 물의 단 */
+  /** 흔들다리·돌다리 칸 → 그 밑 물의 단. 빈 하늘 위에 걸렸으면 HOLLOW */
   private readonly beneath = new Map<number, number>();
   /** 틀 안의 맵 밖 칸 */
   private readonly voids = new Set<number>();
@@ -90,7 +96,7 @@ export class Hill {
           this.levels[x + y * size] = wet;
         } else if (CROSSINGS[c]) {
           this.crossings.set(x + y * size, CROSSINGS[c]);
-          this.levels[x + y * size] = Math.max(0, ROPES.indexOf(c));
+          this.levels[x + y * size] = Math.max(0, ROPES.indexOf(c), ARCHES.indexOf(c));
         }
         else if (slope) this.slopes.set(x + y * size, { dx: slope[0], dy: slope[1], stairs: slope[2] });
         else this.levels[x + y * size] = c === '.' ? 0 : Math.min(MAX_LEVEL, Number(c) || 0);
@@ -108,15 +114,16 @@ export class Hill {
       }
       this.levels[key] = this.levelAt(x, y) + run;
     }
-    // 흔들다리 밑은 다리 옆으로 처음 만나는 물의 단이다.
+    // 흔들다리·돌다리 밑은 다리 옆으로 처음 만나는 물의 단이다.
     for (const [key, kind] of this.crossings) {
-      if (kind !== 'rope') continue;
+      if (kind !== 'rope' && kind !== 'arch') continue;
       const x = key % size;
       const y = Math.floor(key / size);
       const [dx, dy] = this.crossingAxis(x, y) === 'x' ? [0, 1] : [1, 0];
       for (let k = 1; k < size && !this.beneath.has(key); k++) {
         const side = [k, -k].find((d) => this.isWater(x + dx * d, y + dy * d));
         if (side !== undefined) this.beneath.set(key, this.levelAt(x + dx * side, y + dy * side));
+        else if (this.isOutside(x + dx * k, y + dy * k) || this.isOutside(x - dx * k, y - dy * k)) this.beneath.set(key, HOLLOW);
       }
     }
   }
@@ -155,13 +162,27 @@ export class Hill {
     return this.inside(x, y) ? this.levels[x + y * this.size] : 0;
   }
 
-  /** 그림에서 땅(물)이 깔리는 단: 흔들다리 칸만 다리 밑 물의 단이고, 나머지는 levelAt과 같다. */
+  /** 그림에서 땅(물)이 깔리는 단: 흔들다리·돌다리 칸만 다리 밑 물의 단(빈 하늘이면 0)이고, 나머지는 levelAt과 같다. */
   floorAt(x: number, y: number) {
-    return (this.inside(x, y) ? this.beneath.get(x + y * this.size) : undefined) ?? this.levelAt(x, y);
+    const under = this.inside(x, y) ? this.beneath.get(x + y * this.size) : undefined;
+    return under === undefined ? this.levelAt(x, y) : Math.max(0, under);
+  }
+
+  /** 빈 하늘 위에 걸린 다리 칸: 걷지만 바닥에는 아무것도 깔리지 않는다. */
+  isHollow(x: number, y: number) {
+    return this.inside(x, y) && this.beneath.get(x + y * this.size) === HOLLOW;
   }
 
   slopeAt(x: number, y: number): HillSlope | undefined {
     return this.inside(x, y) ? this.slopes.get(x + y * this.size) : undefined;
+  }
+
+  /** reach칸 안에 물이 있는지(다리 칸도 물로 봄) */
+  isNearWater(x: number, y: number, reach: number) {
+    for (let j = -reach; j <= reach; j++) {
+      for (let i = -reach; i <= reach; i++) if (this.isWater(x + i, y + j) || this.crossingAt(x + i, y + j)) return true;
+    }
+    return false;
   }
 
   /** 물 칸(들어갈 수 없음) */
@@ -304,8 +325,12 @@ export interface HillViewCell {
   dy: number;
   stairs: boolean;
   water: boolean;
-  /** 위에 걸린 흔들다리의 단. 없으면 0(이때 level이 걷는 단이고, 있으면 level은 밑의 물) */
+  /** 위에 걸린 흔들다리·돌다리의 단. 없으면 0(이때 level이 걷는 단이고, 있으면 level은 밑의 물) */
   deck: number;
+  /** 걸린 것이 천연 돌다리인지 */
+  arch: boolean;
+  /** 다리 밑이 빈 하늘인지 */
+  hollow: boolean;
 }
 
 /** 가린다고 치는 사람·물건의 발이 칸 가운데보다 아래로 나오는 픽셀 */
@@ -335,7 +360,9 @@ export class HillView {
         if (hill.isOutside(x, y)) continue;
         const slope = hill.slopeAt(x, y);
         const dir = slope ? turnPoint(slope.dx, slope.dy, r, 0) : { x: 0, y: 0 };
-        this.cells[vx + vy * n] = { vx, vy, x, y, level: hill.floorAt(x, y), dx: dir.x, dy: dir.y, stairs: slope?.stairs ?? false, water: hill.isWater(x, y), deck: hill.crossingAt(x, y) === 'rope' ? hill.levelAt(x, y) : 0 };
+        const over = hill.crossingAt(x, y);
+        const arch = over === 'arch';
+        this.cells[vx + vy * n] = { vx, vy, x, y, level: hill.floorAt(x, y), dx: dir.x, dy: dir.y, stairs: slope?.stairs ?? false, water: hill.isWater(x, y), deck: arch || over === 'rope' ? hill.levelAt(x, y) : 0, arch, hollow: hill.isHollow(x, y) };
       }
     }
     for (const c of this.cells) if (c && this.top(c) > 0 && this.hidesBehind(c)) this.covers.add(c.x + c.y * n);
@@ -353,7 +380,7 @@ export class HillView {
     return this.at(v.x, v.y);
   }
 
-  /** 칸의 가장 높은 자리(px). 흔들다리가 걸렸으면 다리 바닥이다. */
+  /** 칸의 가장 높은 자리(px). 흔들다리·돌다리가 걸렸으면 다리 바닥이다. */
   top(c: HillViewCell) {
     return c.deck ? c.deck * TERRACE : this.floorTop(c);
   }

@@ -811,9 +811,10 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const { paths, pathHalf, soils = [] } = data;
   const deep = data.deepSnow === true;
   const snow = deep || (XMAS && !data.snowless);
+  const warm = data.warmWater === true;
   const hill = new Hill(size, data.rows);
-  const wet = (x: number, y: number) => hill.isWater(x, y) || hill.crossingAt(x, y) !== undefined;
-  const dryLand = (x: number, y: number) => !wet(x, y) && !hill.isOutside(x, y);
+  const wet = (x: number, y: number) => hill.isWater(x, y) || (hill.crossingAt(x, y) !== undefined && !hill.isHollow(x, y));
+  const dryLand = (x: number, y: number) => !wet(x, y) && !hill.isOutside(x, y) && !hill.isHollow(x, y);
   // 정사각형이 아닌 맵은 땅 칸과 그 둘레 한 칸만 셈한다(맵 밖이 넓어도 굽는 시간이 늘지 않게).
   const used = hill.ragged ? landCells(hill) : undefined;
   const first = pathFields(size, paths[0], pathHalf + 0.4);
@@ -997,7 +998,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   };
   // 겉모습을 정한 맵: 무늬는 hillLook.ts가 고르고 여기서는 거리와 얼룩만 채운다(픽셀마다 새로 만들지 않게 하나를 돌려쓴다).
   const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 1, foot: 1, path: -1, wide: 0, fine: 0, stone: false, grass: false, dirt: false };
-  const looked: Shader = (gx, gy, sx, sy) => {
+  const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
     const h = hash2(sx, sy);
     const w = wave.at(gx, gy);
     const blur = (h - 0.5) * 0.16;
@@ -1007,18 +1008,21 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     point.sy = sy;
     point.h = h;
     point.level = hill.levelAt(Math.floor(gx), Math.floor(gy));
-    point.near = shore.at(gx, gy) + w * 0.5;
-    point.foot = foot.at(gx, gy) + w * 0.4;
+    // 돌다리 윗면은 물 위에 높이 걸려 있어 물가로 치지 않는다.
+    point.near = over ? 9 : shore.at(gx, gy) + w * 0.5;
+    point.foot = over ? 1 : foot.at(gx, gy) + w * 0.4;
     point.path = pathHalf - first.d.at(gx, gy) - w;
     point.wide = meadow.at(gx, gy);
     point.fine = clover.at(gx, gy);
-    point.stone = stone !== null && stone.at(gx, gy) > 0.3 + blur;
+    point.stone = over || (stone !== null && stone.at(gx, gy) > 0.3 + blur);
     point.grass = lawn !== null && lawn.at(gx, gy) > 0.3 + blur * 2;
     point.dirt = dirt !== null && dirt.at(gx, gy) > 0.3 + blur;
     const c = look!.ground(point);
+    if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
     return snow ? mix(c, 0xe6eef6, 0.16) : c;
   };
+  const looked: Shader = (gx, gy, sx, sy) => lookedAt(gx, gy, sx, sy, false);
   const ground = deep ? snowfield : look ? looked : meadowland;
   yield;
   const depth = cellDistance(size, 8, 1.5, dryLand, used);
@@ -1045,7 +1049,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const far = broad.at(gx, gy) + (h - 0.5) * 0.5;
     if (far > 2) c = mix(c, tint.deep, (far - 2) * 0.28);
     // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
-    if (at < (snow ? 0.2 : tint.foamWide) + wave.at(gx, gy) * 0.2) return snow ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : tint.foam;
+    const icy = snow && !warm;
+    if (at < (icy ? 0.2 : tint.foamWide) + wave.at(gx, gy) * 0.2) return icy ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : tint.foam;
     if (frac(at * 2.2 + swirl.at(gx, gy)) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
     if ((sx * 7 + sy * 13) % 151 === 0) c = 0xe8f6ff;
     return c;
@@ -1057,7 +1062,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (beach(gx, gy, sx, sy, 0, 1) >= 0) return h > 0.6 ? 0xb89f6c : 0xa58d5d;
     return h > 0.8 ? 0x8e8270 : h > 0.4 ? 0x74573a : 0x664b31;
   };
-  return { ground, water, bank };
+  return { ground, water, bank, over: look ? (gx, gy, sx, sy) => lookedAt(gx, gy, sx, sy, true) : ground };
 }
 
 /** 바닥 픽셀마다 칠할 셰이더. 땅 칸, 물 칸(땅보다 WATER_DROP 낮음), 물 뒤로 드러나는 땅 옆면(둑) */
@@ -1066,6 +1071,8 @@ export interface FloorShaders {
   water?: Shader | null;
   /** 없으면 둑은 칠하지 않는다(바탕 tiles.png 옆면이 보임). */
   bank?: Shader;
+  /** 천연 돌다리의 윗면(밑의 물에 젖지 않은 땅) */
+  over?: Shader;
 }
 
 /**
@@ -1194,7 +1201,10 @@ const PAINT_STEP_MS = 2.5;
  */
 export function* paintWorkGroundSteps(map: GameMap, id: GroundId, r = 0): Generator<void, HTMLCanvasElement, void> {
   // 언덕 맵은 절벽을 얹을 때 이 그림의 픽셀을 다시 읽으므로 CPU 쪽 캔버스로 만든다(GPU 캔버스를 읽어 오면 한 번 멈춤).
-  const canvas = paintGround(map, undefined, r, isHillMap(id));
+  // 빈 하늘 위에 걸린 다리 칸은 바닥을 칠하지 않는다(다리는 terrainArt.ts가 세움).
+  const { hill, size } = map;
+  const bare = hill && hill.ragged ? map.terrain.map((t, i) => (hill.isHollow(i % size, Math.floor(i / size)) ? Terrain.Void : t)) : map.terrain;
+  const canvas = paintGround(hill ? { ...map, terrain: bare } : map, undefined, r, isHillMap(id));
   yield;
   if (isHillMap(id)) {
     // 밀린 칸 그리기를 여기서 끝내 둔다(나중에 읽을 때 한 프레임에 몰리지 않게).
@@ -1202,12 +1212,10 @@ export function* paintWorkGroundSteps(map: GameMap, id: GroundId, r = 0): Genera
     yield;
   }
   // 칠한 픽셀만 불투명한 덧그림을 따로 만들어 위에 얹는다(바닥 그림을 읽어 오는 getImageData는 느리다).
-  const { size } = map;
   const shaders = yield* workShaderSteps(id, size);
   yield;
   // 다리·징검돌 칸은 걷는 땅이지만 바닥에는 물을 칠한다(그 위에 hillFloor.ts가 다리를 놓음).
-  const { hill } = map;
-  const terrain = hill ? map.terrain.map((t, i) => (hill.crossingAt(i % size, Math.floor(i / size)) ? Terrain.Water : t)) : map.terrain;
+  const terrain = hill ? bare.map((t, i) => (t !== Terrain.Void && hill.crossingAt(i % size, Math.floor(i / size)) ? Terrain.Water : t)) : map.terrain;
   const painter = new FloorPainter(hill ? { ...map, terrain } : map, shaders, { left: worldRect(size).left, top: 0, scale: 1, width: canvas.width, height: canvas.height }, r);
   for (;;) {
     const t0 = performance.now();

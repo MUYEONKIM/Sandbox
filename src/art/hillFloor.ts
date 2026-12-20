@@ -117,8 +117,8 @@ export function paintHillFloor(ctx: CanvasRenderingContext2D, left: number, data
       const c = view.at(vx, sum - vx);
       if (!c) continue;
       const kind = hill.crossingAt(c.x, c.y);
-      // 흔들다리는 물 위에 떠 있어 절벽과 함께 세운다(terrainArt.ts paintDeck).
-      if (!kind || kind === 'rope') continue;
+      // 흔들다리·돌다리는 물 위에 떠 있어 절벽과 함께 세운다(terrainArt.ts paintDeck·paintArch).
+      if (!kind || kind === 'rope' || kind === 'arch') continue;
       const p = projectView(c.vx, c.vy);
       if (kind === 'stones') {
         const [fx, fy, w, h, ax, ay] = outdoorFrame('stepping_stone', c.x, c.y);

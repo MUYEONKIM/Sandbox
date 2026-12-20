@@ -190,6 +190,7 @@ import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL } from './terrain';
+import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
 import { deepSnowArt } from '../art/deepSnow';
@@ -379,7 +380,8 @@ function snowKindOf(id: MapId, map: GameMap) {
     const i = x + y * map.size;
     // 언덕 맵은 나무 밑도 같은 서리를 얹는다(칸 모양 풀빛 얼룩이 남지 않게).
     if (map.hill && isHillMap(id)) {
-      if (map.terrain[i] !== Terrain.Ground || map.hill.crossingAt(x, y) === 'stones') return null;
+      if (map.terrain[i] !== Terrain.Ground || map.hill.crossingAt(x, y) === 'stones' || map.hill.isHollow(x, y)) return null;
+      if (hillMap(id).warmWater && map.hill.isNearWater(x, y, 2)) return null;
       return map.hill.crossingAt(x, y) || onHillPath(hillMap(id), x, y) ? 'path' : 'grass';
     }
     if (map.terrain[i] !== Terrain.Ground || map.solid[i]) return null;
@@ -885,6 +887,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 칸별 자원 그림. 작업할 때 흔들린다. */
   private readonly spotImages = new Map<string, Phaser.GameObjects.Image>();
   private chimneySmoke: Phaser.GameObjects.Image[] = [];
+  /** 온천의 김(hillMaps.ts steams)과 지금 보이는 장 */
+  private steams: Phaser.GameObjects.Image[] = [];
+  private steamFrame = -1;
   private readonly paintedArt = new Map<string, Art>();
   /** 작업 중이면 시작 시각, 아니면 null */
   /** 작업을 시작한(또는 마지막으로 자원을 얻은) 시각. performance.now 기준이라 탭이 숨어도 흐른다. */
@@ -1506,7 +1511,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size).ground, snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look));
+      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look));
     }
     return canvas;
   }
@@ -2327,6 +2332,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (info.mood) this.gloom.show(this.world.map.walls.filter((wall) => wall.id === 'lava'), isAdventure(id));
     else this.gloom.clear();
     this.chimneySmoke = [];
+    this.steams = [];
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
     const xmasVillage = XMAS && id === DEFAULT_MAP;
@@ -2425,7 +2431,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 뒷모습이 있는 소품(2026-12-07 시작마을 후속: 게시판·명예의 전당 간판, 빌라 앞 벤치)은 방향마다 그림과 좌우를 다시 고른다(propArt).
       if (turnFloor) this.anchorToCell(tree, x, y, hasSprite(`${sprite}-back`) ? () => this.faceTree(tree, sprite) : undefined);
     }
-    if (isHillMap(id)) this.showHillPieces(hillMap(id));
+    if (isHillMap(id)) {
+      this.showHillPieces(hillMap(id));
+      this.showSteams(hillMap(id));
+    }
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
     else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
@@ -3145,6 +3154,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.covers.add([image]);
       }
     }
+  }
+
+  /** 물과 땅 틈에서 피어오르는 김. 걷는 것도 블록도 막지 않는다. */
+  private showSteams({ steams = [] }: HillMap) {
+    if (!steams.length) return;
+    for (let i = 0; i < STEAM_FRAMES; i++) if (!this.textures.exists(`__steam${i}`)) this.textures.addCanvas(`__steam${i}`, steamArt(i));
+    steams.forEach(([x, y], i) => {
+      const c = this.standPoint(x, y);
+      const image = this.add.image(c.x, c.y, `__steam${i % STEAM_FRAMES}`).setOrigin(0.5, 1).setDepth(depthOf(x, y));
+      this.mapImages.push(image);
+      this.steams.push(image);
+      this.anchorToCell(image, x, y);
+    });
   }
 
   private anchorToCell(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void) {
@@ -5673,6 +5695,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private animatePortals(time: number) {
+    if (this.steams.length) {
+      const steam = Math.floor(time / STEAM_MS) % STEAM_FRAMES;
+      if (steam !== this.steamFrame) {
+        this.steamFrame = steam;
+        this.steams.forEach((image, i) => image.setTexture(`__steam${(steam + i * 3) % STEAM_FRAMES}`));
+      }
+    }
     const smokeFrame = Math.floor(time / SMOKE_FRAME_MS) % SMOKE_FRAMES.length;
     for (const smoke of this.chimneySmoke) smoke.setTexture(SMOKE_FRAMES[smokeFrame]);
 
