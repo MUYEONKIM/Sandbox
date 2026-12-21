@@ -44,7 +44,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Wait = { state: 'wait'; ms: number };
 
-/** 선택지 턴과 직접 한 말이 함께 받는 답: 상한이나 그 NPC에게서 오늘 오를 만큼 올라 거절(tired), 기다림, 꺼짐, 그 밖은 실패 */
+/** 선택지 턴과 직접 한 말이 함께 받는 답: 대화 수 상한이나 서버 스위치(ai.gain_cap_refuse)로 거절(tired), 기다림, 꺼짐, 그 밖은 실패 */
 function parseRest(d: Record<string, unknown>): { state: 'tired'; line: string } | { state: 'off' } | { state: 'fail' } | Wait {
   if (d.state === 'tired') return typeof d.line === 'string' && d.line ? { state: 'tired', line: d.line } : { state: 'off' };
   if (d.state === 'wait') return { state: 'wait', ms: typeof d.ms === 'number' ? d.ms : 1500 };
@@ -80,7 +80,7 @@ function parseSay(d: Record<string, unknown>): AiSay | Wait {
 export class AiTalk {
   private on = false;
   private say1 = 0;
-  /** 대화를 거절한 NPC와 그 한국 날짜. 다시 눌렀을 때 쓰는 줄을 펴지 않고 거절 대사만 보이려고 적어 둔다(npcAiTalk.ts) */
+  /** 대화를 거절한 NPC와 그 한국 날짜(다시 대화가 되면 지움). 다시 눌렀을 때 쓰는 줄을 펴지 않고 거절 대사만 보이려고 적어 둔다(npcAiTalk.ts) */
   readonly rested = new Map<string, string>();
   private checkedAt = -Infinity;
   private checking: Promise<void> | null = null;
