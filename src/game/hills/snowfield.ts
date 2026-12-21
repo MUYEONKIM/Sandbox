@@ -398,4 +398,13 @@ export const SNOWFIELD: HillMap = {
     { sprite: 'camp/fir-s', x: 31, y: 7 },
   ],
   deepSnow: true,
+  // 대륙 안의 자리: 깊은 눈밭이 이어지고 북쪽과 동쪽은 더 높은 설산이다. 남쪽(뒷산)과 서쪽(온천 계곡)으로 갈수록 눈이 얇아진다.
+  outland: {
+    fog: 0xc6d4e2,
+    woods: [['camp/fir-m', 9], ['camp/fir-s', 6], ['firtree', 2], ['pinetree', 1.5]],
+    brush: ['camp/rock-m', 'camp/rock-s', 'ruin/rocks-a'],
+    snow: 1,
+    cover: 0.8,
+    sides: { north: { rise: 3.6 }, east: { rise: 2.6 }, west: { rise: 1, snow: 0.55 }, south: { rise: -0.4, snow: 0.6 } },
+  },
 };

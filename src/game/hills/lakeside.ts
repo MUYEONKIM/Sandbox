@@ -499,4 +499,17 @@ export const LAKESIDE: HillMap = {
     { sprite: 'camp/fir-s', x: 9, y: 6 },
     { sprite: 'camp/fir-s', x: 27, y: 44 },
   ],
+  // 대륙 안의 자리(game.md '맵 설계 기본 원칙'): 북쪽은 뒷산의 언덕, 동쪽은 옛 신전 터 쪽, 남쪽은 바다 쪽으로 낮아진다. 호수는 동쪽 맵 끝 너머로 넓게 이어진다.
+  outland: {
+    fog: 0xb4cdc4,
+    woods: [['camp/fir-m', 8], ['camp/fir-s', 7], ['work-fruittree', 3], ['firtree', 1.5], ['pinetree', 0.5]],
+    autumnWoods: [['town/street-tree', 2], ['camp/fir-s', 1]],
+    brush: ['camp/rock-m', 'camp/rock-s', 'ruin/rocks-a', 'camp/bush-a', 'camp/bush-b'],
+    sides: { north: { rise: 1.6 }, east: { rise: 0.6 }, south: { rise: -0.8 }, west: { rise: 0.8, autumn: 0.45 } },
+    waters: [
+      { lake: [71, 19], r: 7 },
+      { lake: [80, 6], r: 12 },
+      { lake: [70, -8], r: 11 },
+    ],
+  },
 };

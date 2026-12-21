@@ -2,7 +2,7 @@ import { TILE_H, TILE_W } from '../config';
 import { OUT_LOW, OUT_PAD, planOutland, type Outland, type OutlandPlan } from '../game/outland';
 import type { HillMap } from '../game/hillMaps';
 import { MAX_LEVEL, TERRACE, type HillView } from '../game/terrain';
-import { ORIGIN_X, projectView, turnPoint } from '../iso';
+import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
 import { HILL_LOOKS, type HillLook, type LookPoint } from './hillLook';
 import { leafArt, leafFoot, type LeafTone } from './mapleLeaf';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
@@ -30,7 +30,16 @@ const FROST = 0xeef6ff;
 /** 크리스마스 눈 얼룩(xmas.ts paintSnowGround와 같은 그림, 한 칸짜리 넷)이 얹히는 칸의 비율 */
 const PATCHES = 0.3;
 const SNOWY = [0xd6e1ec, 0xe1e9f3, 0xebf2f8, 0xf3f8fc];
+/** 늘 눈이 깊은 맵의 눈밭(workGround.ts DRIFT와 같음) */
+const DRIFT = [0xbfcde0, 0xccd8e7, 0xd7e1ed, 0xe1e9f3, 0xebf2f8];
 const LEAVES: readonly LeafTone[] = ['orange', 'red', 'gold'];
+/** 늘 눈이 깊은 맵의 다져진 눈길(workGround.ts와 같은 색) */
+const TRODDEN = [0xb3b8c3, 0xbcc1cb, 0xabb0bc];
+/** 물 윗면은 땅보다 이만큼 낮다(workGround.ts WATER_DROP). 넓은 물 칸도 맵의 물과 같은 높이로 칠한다. */
+const WATER_DROP = 4;
+/** 물 뒤로 드러나는 둑(workGround.ts 언덕 맵의 bank와 같은 색) */
+const BANK = [0x8e8270, 0x74573a, 0x664b31];
+const DEEP_BANK = [0xc3d7e6, 0xa9c4d9, 0xa9c4d9];
 /** 한 번에 쓰는 시간(ms) */
 const STEP_MS = 2.5;
 /** 안개: 맵 바로 밖의 값(걷는 땅과 구별됨), 멀어지는 칸마다 짙어지는 만큼, 가장 짙은 값, 그림 가장자리에서 완전히 흐려지는 폭(px) */
@@ -50,12 +59,15 @@ const TOP = (() => {
     for (let row = r0; row < TILE_H - r0; row++) {
       const u = (sx / 16 + (row + 0.5) / 8) / 2;
       const v = ((row + 0.5) / 8 - sx / 16) / 2;
-      px.push([col, row, u, v, row - r0, TILE_H - r0 - 1 - row, (1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]);
+      // 네 조각으로 끊은 자리(맵의 물결은 한 칸에 4 × 4 값이다, workGround.ts swirl)
+      const uq = (Math.floor(u * 4) + 0.5) / 4;
+      const vq = (Math.floor(v * 4) + 0.5) / 4;
+      px.push([col, row, u, v, row - r0, TILE_H - r0 - 1 - row, (1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v, (1 - uq) * (1 - vq), uq * (1 - vq), (1 - uq) * vq, uq * vq]);
     }
   }
   const take = (k: number) => Float32Array.from(px, (p) => p[k]);
   const whole = (k: number) => Int32Array.from(px, (p) => p[k]);
-  return { n: px.length, col: whole(0), row: whole(1), u: take(2), v: take(3), down: whole(4), up: whole(5), w00: take(6), w10: take(7), w01: take(8), w11: take(9) };
+  return { n: px.length, col: whole(0), row: whole(1), u: take(2), v: take(3), down: whole(4), up: whole(5), w00: take(6), w10: take(7), w01: take(8), w11: take(9), q00: take(10), q10: take(11), q01: take(12), q11: take(13) };
 })();
 
 /** 픽셀마다 다른 난수와, 가장자리를 흔드는 부드러운 물결(화면 자리로 되풀이) */
@@ -100,10 +112,16 @@ interface Kit {
   look: HillLook | null;
   tint: HillLook['water'];
   pathHalf: number;
+  /** 늘 눈이 깊은 바깥: 길도 다져진 눈 */
+  deep: boolean;
+  /** 크리스마스에 물가에 살얼음이 낀다(따뜻한 물이 아닌 맵) */
+  icy: boolean;
 }
 
 /** 윗면 한 칸: 그림 안의 자리, 무늬의 자리(월드 px), 보기 칸, 둘레보다 높고 낮음, 네 귀퉁이의 얼룩·길·물 값 */
 interface TopCell {
+  /** 눈이 깊은 맵: 칸 귀퉁이의 월드 자리와 보기 축 둘의 월드 방향 */
+  world: readonly number[];
   px: number;
   Y0: number;
   wx: number;
@@ -111,6 +129,8 @@ interface TopCell {
   vx: number;
   vy: number;
   level: number;
+  /** 마른 풀이 더 덮는 만큼 0~1 */
+  parch: number;
   light: number;
   shady: boolean;
   white: number;
@@ -156,7 +176,7 @@ function plainTop(kit: Kit, cell: TopCell) {
   const [wa, wb, wc, wd] = [cell.wide[0], cell.wide[1], cell.wide[2], cell.wide[3]];
   const [fa, fb, fc, fd] = [cell.fine[0], cell.fine[1], cell.fine[2], cell.fine[3]];
   const [aa, ab, ac, ad] = [cell.arid[0], cell.arid[1], cell.arid[2], cell.arid[3]];
-  const arid0 = (cell.level - OUT_LOW) * 0.14 - 0.34;
+  const arid0 = (cell.level - OUT_LOW) * 0.14 - 0.34 + cell.parch;
   const parkX = ((wx % PARK_W) + PARK_W) % PARK_W;
   const parkY = ((wy % PARK_H) + PARK_H) % PARK_H;
   const [M0, M1, M2] = HILL_MEADOW;
@@ -214,7 +234,7 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
   const { dst, W, H, grain, wobble, look, tint, snow, pathHalf } = kit;
   const { px, Y0, wx, wy, level, light, shady, white, riseA, riseB, dropL, dropR, wide, fine, arid, road, river } = cell;
   const { n, w00, w10, w01, w11 } = TOP;
-  const arid0 = (level - OUT_LOW) * 0.14 - 0.34;
+  const arid0 = (level - OUT_LOW) * 0.14 - 0.34 + cell.parch;
   const parkX = ((wx % PARK_W) + PARK_W) % PARK_W;
   const parkY = ((wy % PARK_H) + PARK_H) % PARK_H;
   for (let i = 0; i < n; i++) {
@@ -266,7 +286,7 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
       point.fine = fineHere;
       c = look.ground(point);
     } else if (water < 0.34) c = h > 0.9 ? PEBBLES[Math.floor(h * 997) % 3] : mul(dirt, water < 0.12 ? 0.82 : 0.94);
-    else if (path < pathHalf) c = path > pathHalf - 0.14 && h > 0.4 ? (snow ? 0x9d8f80 : 0x8a6a40) : dirt;
+    else if (path < pathHalf) c = kit.deep ? (path > pathHalf - 0.14 ? 0x929bab : TRODDEN[Math.floor(h * 2.99)]) : path > pathHalf - 0.14 && h > 0.4 ? (snow ? 0x9d8f80 : 0x8a6a40) : dirt;
     else if (base < 0.24 + blur) c = h > 0.82 ? PEBBLES[Math.floor(h * 997) % 3] : mul(dirt, 0.86);
     else if (shady && h < 0.75) c = mul(kit.leaf[park], 0.9);
     else if (arid[0] * ka + arid[1] * kb + arid[2] * kc + arid[3] * kd + arid0 > blur * 0.6) c = kit.dry[park];
@@ -274,7 +294,14 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
     else c = fineHere > 0.72 ? 0x5c963a : HILL_MEADOW[Math.min(2, Math.floor(wideHere * 3))];
     if (snow) c = mix(c, FROST, 0.2);
     // 눈 덮인 이웃 쪽: 성기게 시작해 멀수록 다 덮인다.
-    if (white > 0 && path > pathHalf - 0.2 && white + (wideHere - 0.5) * 0.7 + wob * 0.25 + blur > 0.42) c = SNOWY[Math.min(3, Math.floor((fineHere * 0.8 + h * 0.2) * 4))];
+    if (white > 0 && path > pathHalf - 0.2 && white + (wideHere - 0.5) * 0.7 + wob * 0.25 + blur > 0.42) {
+      if (kit.deep) {
+        const g = cell.world;
+        const ripple = frac((g[0] + u * g[2] + v * g[4]) * 0.75 - (g[1] + u * g[3] + v * g[5]) * 1.35 + fineHere * 2.4);
+        const drift = wideHere * 1.5 - 0.25 + (h - 0.5) * 0.14 + (ripple < 0.1 ? -0.2 : ripple < 0.24 ? 0.16 : 0);
+        c = DRIFT[base < 0.3 + blur ? 0 : Math.max(0, Math.min(4, Math.round(drift * 4)))];
+      } else c = SNOWY[Math.min(3, Math.floor((fineHere * 0.8 + h * 0.2) * 4))];
+    }
     let f = light;
     if (TOP.down[i] < 2 && (col < 16 ? riseA : riseB) < 0) f *= TOP.down[i] ? 1.14 : 1.34;
     else if (!TOP.up[i] && (col < 16 ? dropL : dropR)) f *= 1.14;
@@ -285,6 +312,41 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
       else if (u < reach + 0.08) f *= 0.88;
     }
     dst[X + Y * W] = tone(kit, c, f);
+  }
+}
+
+/** 넓은 물 칸의 윗면: 땅보다 WATER_DROP 낮게, 맵의 물(workGround.ts)과 같은 빛깔로 칠한다. cell.river의 네 귀퉁이 값은 가장 가까운 땅까지(칸), cell.fine은 물결의 결 */
+function waterTop(kit: Kit, cell: TopCell) {
+  const { dst, W, H, grain, wobble, tint, icy } = kit;
+  const { px, wx, wy, river, fine } = cell;
+  const Y0 = cell.Y0 + WATER_DROP;
+  const { n, col: cols, row: rows, w00, w10, w01, w11, q00, q10, q01, q11 } = TOP;
+  const [ra, rb, rc, rd] = [river[0], river[1], river[2], river[3]];
+  const foam = icy ? 0.2 : tint.foamWide;
+  for (let i = 0; i < n; i++) {
+    const col = cols[i];
+    const row = rows[i];
+    const X = px + col;
+    const Y = Y0 + row;
+    if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+    const sx = wx + col;
+    const sy = wy + row;
+    const h = grain[(sx & 255) + (sy & 255) * GRAIN];
+    const wob = wobble[(sx & 127) + (sy & 127) * WOB];
+    const reach = ra * w00[i] + rb * w10[i] + rc * w01[i] + rd * w11[i];
+    // 맵 물과 같은 거리까지만 셈한다(workGround.ts depth 1.5칸, broad 5칸).
+    const at = Math.min(1.5, reach);
+    let c: number;
+    if (at < foam + wob * 0.2) c = icy ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : tint.foam;
+    else {
+      c = mix(tint.shallow, tint.mid, Math.min(1, at * 1.1));
+      if (at > 0.9) c = mix(c, tint.deep, Math.min(1, (at - 0.9) * 0.9));
+      const far = Math.min(5, reach) + (h - 0.5) * 0.5;
+      if (far > 2) c = mix(c, tint.deep, Math.min(1, (far - 2) * 0.28));
+      if (frac(at * 2.2 + fine[0] * q00[i] + fine[1] * q10[i] + fine[2] * q01[i] + fine[3] * q11[i]) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
+    }
+    if ((((sx * 7 + sy * 13) % 151) + 151) % 151 === 0) c = 0xe8f6ff;
+    dst[X + Y * W] = tone(kit, c, 1);
   }
 }
 
@@ -384,7 +446,7 @@ const plans = new WeakMap<HillMap, OutlandPlan>();
 
 /** 넓은 얼룩(칸 귀퉁이 값, 칸 안은 이어서 셈함). 월드 자리로 셈해 네 방향이 같이 쓴다. */
 const stainsOf = new WeakMap<OutlandPlan, { wide: Float32Array; fine: Float32Array; arid: Float32Array }>();
-function* stainSteps(w1: number) {
+function* stainSteps(w1: number, deep: boolean) {
   const wide = new Float32Array(w1 * w1);
   const fine = new Float32Array(w1 * w1);
   const arid = new Float32Array(w1 * w1);
@@ -392,13 +454,274 @@ function* stainSteps(w1: number) {
     for (let i = 0; i < w1; i++) {
       const x = i - OUT_PAD;
       const y = j - OUT_PAD;
-      wide[i + j * w1] = noise(x / 3.2, y / 3.2, 31);
-      fine[i + j * w1] = noise(x / 2, y / 2, 32);
+      // 눈이 깊은 맵은 눈밭의 결(workGround.ts drift, lane)과 같은 자료를 쓴다.
+      wide[i + j * w1] = deep ? noise(x / 5.5, y / 5.5, 41) * 0.8 + noise(x / 1.7, y / 1.7, 42) * 0.2 : noise(x / 3.2, y / 3.2, 31);
+      fine[i + j * w1] = deep ? noise(x / 3, y / 3, 43) : noise(x / 2, y / 2, 32);
       arid[i + j * w1] = (noise(x / 4.2, y / 4.2, 35) - 0.5) * 0.62;
     }
     if (j % 32 === 31) yield;
   }
   return { wide, fine, arid };
+}
+
+/**
+ * 넓은 물 둘레의 칸 귀퉁이 값: 물 칸에서 가장 가까운 땅까지(deep), 땅 칸에서 가장 가까운 물까지에 0.3을 더한 것과 강을 합친 값(near, 물가의 모래·자갈).
+ * 넓은 물이 없는 맵은 null. 월드 자리로 셈해 네 방향이 같이 쓴다.
+ */
+const shoresOf = new WeakMap<OutlandPlan, { deep: Float32Array; near: Float32Array; swirl: Float32Array } | null>();
+function shoreFields(plan: OutlandPlan) {
+  if (shoresOf.has(plan)) return shoresOf.get(plan)!;
+  const { span, wet, land, depth, hill } = plan;
+  let fields: { deep: Float32Array; near: Float32Array; swirl: Float32Array } | null = null;
+  if (wet.includes(1)) {
+    const coast = new Float32Array(span * span);
+    for (let k = 0; k < coast.length; k++) coast[k] = wet[k] || (land[k] && hill.isWater((k % span) - OUT_PAD, Math.floor(k / span) - OUT_PAD)) ? 0 : 99;
+    const pass = (k: number, steps: readonly (readonly [number, number])[]) => {
+      for (const [s, c] of steps) if (coast[k + s] + c < coast[k]) coast[k] = coast[k + s] + c;
+    };
+    for (let y = 1; y < span - 1; y++) for (let x = 1; x < span - 1; x++) pass(x + y * span, [[-1, 1], [-span, 1], [-span - 1, 1.41], [-span + 1, 1.41]]);
+    for (let y = span - 2; y > 0; y--) for (let x = span - 2; x > 0; x--) pass(x + y * span, [[1, 1], [span, 1], [span + 1, 1.41], [span - 1, 1.41]]);
+    const w1 = span + 1;
+    const deep = new Float32Array(w1 * w1);
+    const near = new Float32Array(w1 * w1);
+    // 물결의 결은 맵의 물(workGround.ts swirl)과 같은 무늬가 이어진다.
+    const swirl = new Float32Array(w1 * w1);
+    for (let cj = 0; cj <= span; cj++) {
+      for (let ci = 0; ci <= span; ci++) {
+        let d = 99;
+        let c = 99;
+        for (const [i, j] of [[ci - 1, cj - 1], [ci, cj - 1], [ci - 1, cj], [ci, cj]]) {
+          if (i < 0 || j < 0 || i >= span || j >= span) continue;
+          d = Math.min(d, depth[i + j * span]);
+          c = Math.min(c, coast[i + j * span]);
+        }
+        deep[ci + cj * w1] = d;
+        if (d > 0 || c < 2) swirl[ci + cj * w1] = noise((ci - OUT_PAD) * 0.8, (cj - OUT_PAD) * 0.8, 37) * 1.6;
+        near[ci + cj * w1] = Math.min(plan.river[ci + cj * w1], c + 0.3);
+      }
+    }
+    fields = { deep, near, swirl };
+  }
+  shoresOf.set(plan, fields);
+  return fields;
+}
+
+/** 하늘 섬(Outland.sky): 먼 대륙은 맵 한 칸에 네 칸씩 작게 그려 아주 높이 떠 있어 보이게 한다. 구름 바다와 먼 대륙의 단 */
+const MINI = 4;
+const FAR = -26;
+const CLOUD_LEVEL = -5;
+const FAR_KEEP = 0.4;
+/** 먼 대륙 무늬(512칸 정사각형, 되풀이): 눈 덮인 산, 침엽수 숲, 풀밭, 밭, 호수와 강 */
+let farLand: Uint32Array | null = null;
+function* farLandSteps(): Generator<void, Uint32Array, void> {
+  if (farLand) return farLand;
+  const N = 512;
+  const land = new Uint32Array(N * N);
+  const wrap = (x: number, y: number, s: number, seed: number) => {
+    // 되풀이되는 값 잡음: 512칸마다 이어진다.
+    const p = N / s;
+    const fx = x / s;
+    const fy = y / s;
+    const xi = Math.floor(fx);
+    const yi = Math.floor(fy);
+    const u = fx - xi;
+    const v = fy - yi;
+    const g = (a: number, b: number) => hash2((((a % p) + p) % p) + seed * 977, ((b % p) + p) % p);
+    const a = g(xi, yi);
+    const b = g(xi + 1, yi);
+    const c = g(xi, yi + 1);
+    const d = g(xi + 1, yi + 1);
+    const su = u * u * (3 - 2 * u);
+    const sv = v * v * (3 - 2 * v);
+    return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
+  };
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const high = wrap(x, y, 64, 1) * 0.7 + wrap(x, y, 16, 2) * 0.3;
+      const wet = wrap(x, y, 32, 3) * 0.75 + wrap(x, y, 8, 4) * 0.25;
+      const ridge = Math.abs(wrap(x, y, 128, 5) - 0.5);
+      const h = hash2(x + 7, y + 3);
+      let c: number;
+      if (wet < 0.27 || ridge < 0.012) c = h > 0.85 ? 0x8ec0e6 : 0x6fa6d6;
+      else if (high > 0.62) c = h > 0.5 ? 0xeef3f8 : 0xdde6ef;
+      else if (high > 0.57) c = h > 0.6 ? 0x9a9aa0 : 0xb8bcc4;
+      else if (wrap(x, y, 24, 6) > 0.56) c = h > 0.8 ? 0x5a8c4c : h > 0.3 ? 0x3f6b3a : 0x35603a;
+      else if (wrap(x, y, 12, 7) > 0.62) c = (x + (y >> 1)) % 4 < 2 ? 0xb9c56a : 0xa7b85c;
+      else c = h > 0.7 ? 0x8bb862 : 0x7fae5a;
+      land[x + y * N] = c;
+    }
+    if ((y & 31) === 31) yield;
+  }
+  return (farLand = land);
+}
+
+/** 뭉게구름 한 덩이: 둥근 덩어리들을 이어 붙이고 밑은 평평하다. px는 0 빈 곳, 1~5 밝은 빛깔부터 */
+interface Cloud {
+  w: number;
+  h: number;
+  px: Uint8Array;
+}
+let clouds: Cloud[] | null = null;
+/** 구름 그림: 좁은 것부터 넓은 것까지 여섯 폭에 셋씩 */
+const CLOUD_WIDTHS = [34, 52, 72, 96, 122, 150];
+function* cloudSteps(): Generator<void, Cloud[], void> {
+  if (clouds) return clouds;
+  const made: Cloud[] = [];
+  for (const wide of CLOUD_WIDTHS) {
+    for (let n = 0; n < 3; n++) {
+      const seed = wide * 7 + n * 131;
+      const balls: { x: number; y: number; r: number }[] = [];
+      const count = 4 + Math.round(wide / 22);
+      for (let i = 0; i < count; i++) {
+        const t = ((i + 0.5) / count) * 2 - 1;
+        const r = wide * (0.1 + 0.09 * (1 - t * t) + 0.05 * hash2(i, seed));
+        balls.push({ x: wide / 2 + t * (wide / 2 - r), y: -r * 0.45 - (1 - t * t) * wide * 0.07 * hash2(i + 9, seed), r });
+      }
+      for (let i = 0; i < Math.round(wide / 34); i++) {
+        const t = (hash2(i + 21, seed) - 0.5) * 0.9;
+        const r = wide * (0.1 + 0.05 * hash2(i + 31, seed));
+        balls.push({ x: wide / 2 + t * wide * 0.7, y: -wide * (0.17 + 0.07 * hash2(i + 41, seed)), r });
+      }
+      const high = Math.ceil(Math.max(...balls.map((b) => b.r * 0.86 - b.y)));
+      const h = high + 4;
+      const px = new Uint8Array(wide * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < wide; x++) {
+          const v = y - high;
+          let best = 0;
+          let light = 0;
+          for (const b of balls) {
+            const dx = (x + 0.5 - b.x) / b.r;
+            const dy = (v + 0.5 - b.y) / (b.r * 0.86);
+            const z = 1 - dx * dx - dy * dy;
+            if (z <= 0) continue;
+            const up = z * b.r * b.r;
+            if (up > best) {
+              best = up;
+              light = -dy * 0.9 - dx * 0.35;
+            }
+          }
+          if (!best) continue;
+          // 덩어리마다의 볕과 구름 전체의 위아래 그늘을 섞는다.
+          const shade = light * 0.45 + (0.5 - y / h) * 0.95 + (hash2(x + seed, y) - 0.5) * 0.1;
+          px[x + y * wide] = shade > 0.3 ? 1 : shade > 0.02 ? 2 : shade > -0.26 ? 3 : shade > -0.5 ? 4 : 5;
+        }
+      }
+      made.push({ w: wide, h, px });
+      yield;
+    }
+  }
+  return (clouds = made);
+}
+
+function putCloud({ dst, W, H }: Kit, { w, h, px }: Cloud, x0: number, y0: number, flip: boolean, colors: Uint32Array) {
+  for (let y = Math.max(0, -y0); y < h && y0 + y < H; y++) {
+    const row = (y0 + y) * W + x0;
+    for (let x = Math.max(0, -x0); x < w && x0 + x < W; x++) {
+      const c = px[(flip ? w - 1 - x : x) + y * w];
+      if (c) dst[row + x] = colors[c];
+    }
+  }
+}
+
+function* paintSkySteps(plan: OutlandPlan, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean): Generator<void, HTMLCanvasElement, void> {
+  const { r } = view;
+  const { size, span, away } = plan;
+  const { grain, wobble } = tables();
+  const land = yield* farLandSteps();
+  const { left, top, width: W, height: H } = frame;
+  const image = new ImageData(W, H);
+  const dst = new Uint32Array(image.data.buffer);
+  const fog = outlandFog(out, snow);
+  const [fogR, fogG, fogB] = [(fog >> 16) & 255, (fog >> 8) & 255, fog & 255];
+  const empty = new Int32Array(0);
+  const kit: Kit = { dst, W, H, fogR, fogG, fogB, keep: FAR_KEEP, snow, grain, wobble, dirt: empty, leaf: empty, dry: empty, look: null, tint: { shallow: 0, mid: 0, deep: 0, foam: 0, foamWide: 0 }, pathHalf: 0, deep: false, icy: false };
+  yield;
+  // 먼 대륙: 화면 픽셀에서 그 단의 월드 자리로(한 줄 안에서는 곧게 변한다)
+  const back = (4 - r) % 4;
+  const worldOf = (X: number, Y: number) => {
+    const a = (X + left + 0.5 - ORIGIN_X) / 16;
+    const b = (Y + top + 0.5 + FAR * TERRACE - ORIGIN_Y) / 8;
+    return turnPoint((a + b) / 2, (b - a) / 2, back, size);
+  };
+  const hazed = new Uint32Array(land.length);
+  for (let i = 0; i < land.length; i++) {
+    const c = land[i];
+    hazed[i] = tone(kit, c, 1);
+  }
+  yield;
+  let t0 = performance.now();
+  for (let Y = 0; Y < H; Y++) {
+    const p0 = worldOf(0, Y);
+    const p1 = worldOf(1, Y);
+    let x = p0.x * MINI;
+    let y = p0.y * MINI;
+    const dx = (p1.x - p0.x) * MINI;
+    const dy = (p1.y - p0.y) * MINI;
+    const row = Y * W;
+    for (let X = 0; X < W; X++) {
+      dst[row + X] = hazed[(Math.floor(x) & 511) + (Math.floor(y) & 511) * 512];
+      x += dx;
+      y += dy;
+    }
+    if ((Y & 7) === 0 && performance.now() - t0 > STEP_MS) {
+      yield;
+      t0 = performance.now();
+    }
+  }
+  // 구름 바다: 월드 칸 세 개마다 한 덩이. 섬 가까이는 빈틈없이 깔리고 멀어질수록 성기다. 구름의 가장자리일수록 작은 것이 놓인다.
+  const stock = yield* cloudSteps();
+  const tones = [0xffffff, 0xf3f8fd, 0xe3eef8, 0xd0e1f0, 0xbed3e8];
+  const list: { x: number; y: number; cloud: Cloud; flip: boolean; d: number; dim: number }[] = [];
+  for (let wy = -OUT_PAD; wy < size + OUT_PAD; wy += 3) {
+    for (let wx = -OUT_PAD; wx < size + OUT_PAD; wx += 3) {
+      const x = wx + hash2(wx + 3, wy + 71) * 2.8;
+      const y = wy + hash2(wx + 41, wy + 5) * 2.8;
+      const d = away[Math.min(span - 1, Math.max(0, Math.floor(x) + OUT_PAD)) + Math.min(span - 1, Math.max(0, Math.floor(y) + OUT_PAD)) * span];
+      const thick = noise(x / 11, y / 11, 91) * 0.8 + noise(x / 4, y / 4, 92) * 0.25 + (d < 14 ? 0.3 : d < 24 ? (24 - d) * 0.03 : 0) - Math.max(0, d - 30) * 0.01;
+      if (thick < 0.58) continue;
+      const v = turnPoint(x, y, r, size);
+      const p = projectView(v.x, v.y);
+      const width = Math.min(CLOUD_WIDTHS.length - 1, Math.floor((thick - 0.58) * 17 + hash2(wx, wy + 9) * 1.6));
+      const cloud = stock[width * 3 + Math.floor(hash2(wx + 13, wy + 29) * 3)];
+      const cx = Math.round(p.x - left - cloud.w / 2);
+      const cy = Math.round(p.y - top + 8 - CLOUD_LEVEL * TERRACE) - cloud.h;
+      if (cx + cloud.w < 0 || cx >= W || cy + cloud.h < 0 || cy >= H) continue;
+      list.push({ x: cx, y: cy, cloud, flip: hash2(wx + 5, wy + 83) > 0.5, d, dim: noise(x / 6, y / 6, 93) });
+    }
+  }
+  list.sort((a, b) => a.y + a.cloud.h - b.y - b.cloud.h);
+  yield;
+  t0 = performance.now();
+  const colors = new Uint32Array(6);
+  for (let i = 0; i < list.length; i++) {
+    const { x, y, cloud, flip, d, dim } = list[i];
+    kit.keep = 1 - Math.min(0.32, 0.04 + d * 0.006);
+    // 구름 바다의 너른 굴곡: 군데군데 조금 가라앉아 그늘진다.
+    for (let c = 1; c < 6; c++) colors[c] = tone(kit, tones[c - 1], dim < 0.34 ? 0.965 : 1);
+    putCloud(kit, cloud, x, y, flip, colors);
+    if ((i & 7) === 7 && performance.now() - t0 > STEP_MS) {
+      yield;
+      t0 = performance.now();
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    fadeRow(kit, y);
+    if ((y & 7) === 0 && performance.now() - t0 > STEP_MS) {
+      yield;
+      t0 = performance.now();
+    }
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  yield;
+  for (let y = 0; y < H; y += 160) {
+    ctx.putImageData(image, 0, 0, 0, y, W, Math.min(160, H - y));
+    yield;
+  }
+  return canvas;
 }
 
 /** 안개색. 크리스마스에는 눈빛이 섞인다. 그림 밖의 바탕도 같은 색이어야 한다. */
@@ -410,6 +733,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const { size } = hill;
   let plan = plans.get(data);
   if (!plan) plans.set(data, (plan = yield* planOutland(data, hill, out, tallOf)));
+  if (out.sky) return yield* paintSkySteps(plan, out, view, frame, snow);
   const { span, land, away, levels } = plan;
   const look = data.look ? HILL_LOOKS[data.look] : null;
   const { grain, wobble } = tables();
@@ -422,7 +746,8 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     if (!s) {
       const at = (thing - 1) % 100;
       const name = thing > 200 ? out.autumnWoods![at][0] : thing > 100 ? out.brush[at] : out.woods[at][0];
-      s = thing > 200 ? stampOf(leafArt(name, { tone: LEAVES[tone] }), leafFoot(name, { tone: LEAVES[tone] }), capped) : stampOf(sprite(name), groundPoint(name), capped);
+      const leaf = thing > 200 ? LEAVES[tone] : thing > 100 ? undefined : out.woods[at][2];
+      s = leaf ? stampOf(leafArt(name, { tone: leaf }), leafFoot(name, { tone: leaf }), capped) : stampOf(sprite(name), groundPoint(name), capped);
       stamps.set(key, s);
     }
     return s;
@@ -431,16 +756,18 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   yield;
 
   const w1 = span + 1;
+  const deepSnow = (out.snow ?? 0) >= 1;
   let stains = stainsOf.get(plan);
-  if (!stains) stainsOf.set(plan, (stains = yield* stainSteps(w1)));
+  if (!stains) stainsOf.set(plan, (stains = yield* stainSteps(w1, deepSnow)));
   const { wide, fine, arid } = stains;
+  const shores = shoreFields(plan);
 
   const { left, top, width: W, height: H } = frame;
   const image = new ImageData(W, H);
   const dst = new Uint32Array(image.data.buffer);
   const fog = outlandFog(out, snow);
   const [fogR, fogG, fogB] = [(fog >> 16) & 255, (fog >> 8) & 255, fog & 255];
-  const patches = snow ? spritePixels('xmas/snow-patches') : null;
+  const patches = snow && !deepSnow ? spritePixels('xmas/snow-patches') : null;
   const fogged = (0xff000000 | (fogB << 16) | (fogG << 8) | fogR) >>> 0;
   dst.fill(fogged);
   yield;
@@ -459,9 +786,12 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     look,
     tint: look?.water ?? { shallow: SHALLOW, mid: MID, deep: DEEP, foam: 0xbfe0ea, foamWide: 0.07 },
     pathHalf: data.pathHalf,
+    deep: deepSnow,
+    icy: snow && !data.warmWater,
   };
+  const banks = deepSnow ? DEEP_BANK : (look?.bank ?? BANK);
   const four = () => new Float64Array(4);
-  const cell: TopCell = { px: 0, Y0: 0, wx: 0, wy: 0, vx: 0, vy: 0, level: 0, light: 1, shady: false, white: 0, riseA: 0, riseB: 0, dropL: false, dropR: false, wide: four(), fine: four(), arid: four(), road: four(), river: four() };
+  const cell: TopCell = { world: [], px: 0, Y0: 0, wx: 0, wy: 0, vx: 0, vy: 0, level: 0, parch: 0, light: 1, shady: false, white: 0, riseA: 0, riseB: 0, dropL: false, dropR: false, wide: four(), fine: four(), arid: four(), road: four(), river: four() };
   const { pathHalf } = data;
   const setHaze = (haze: number) => {
     kit.keep = 1 - haze;
@@ -483,8 +813,18 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const cliffs = (vx: number, vy: number, px: number, py: number, from: number, wet: boolean, snowy: boolean) => {
     for (const leftSide of [true, false]) {
       const n = cellAt(vx + (leftSide ? 0 : 1), vy + (leftSide ? 1 : 0));
-      if (n < 0 || land[n] || levels[n] >= from) continue;
-      const drop = (from - levels[n]) * TERRACE;
+      if (n < 0) continue;
+      // 바깥 땅 앞에 맵의 0단 물이 있으면(넓은 물이 있는 맵) 그 사이의 둑을 그린다. 맵의 다른 칸 쪽은 맵이 가린다.
+      let pool = false;
+      if (land[n]) {
+        const c = shores && !land[cellAt(vx, vy)] ? view.at(vx + (leftSide ? 0 : 1), vy + (leftSide ? 1 : 0)) : undefined;
+        if (!c?.water || c.level) continue;
+        pool = true;
+      }
+      // 넓은 물 칸은 윗면이 WATER_DROP 낮아 같은 단의 땅 앞에도 둑이 드러난다. 맵의 물과 넓은 물 사이에는 면이 없다.
+      const sink = pool || plan!.wet[n] ? WATER_DROP : 0;
+      if (levels[n] > from || (levels[n] === from && !sink) || (wet && sink)) continue;
+      const drop = (from - levels[n]) * TERRACE + sink;
       const side = leftSide ? 1 : 2;
       const f = leftSide ? FACE_LEFT : FACE_RIGHT;
       const w = turnPoint(vx + (leftSide ? 0.5 : 1), vy + (leftSide ? 1 : 0.5), back, size);
@@ -501,7 +841,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         for (let down = 0; down < drop; down++) {
           const z = (((from * TERRACE - 1 - down) % (TERRACE * MAX_LEVEL)) + TERRACE * MAX_LEVEL) % (TERRACE * MAX_LEVEL);
           const up = drop - 1 - down;
-          const rgb = wet ? fall(along, z, down, up, look?.water.fall) : mul(face(faces[side - 1], along, z, down, up, side, snowy, crag, false, look), f);
+          const rgb = wet ? fall(along, z, down, up, look?.water.fall) : up < sink ? mul(banks[Math.floor(hash2(along >> 1, down) * 2.99)], f) : mul(face(faces[side - 1], along, z, down, up, side, snowy, crag, deepSnow, look), f);
           const at = Y + down;
           if (at >= 0 && at < H) dst[X + at * W] = tone(kit, rgb, 1);
         }
@@ -565,7 +905,9 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         if (c && !c.hollow) {
           const l = cellAt(vx - 1, vy);
           const b = cellAt(vx, vy - 1);
-          lip(px, py, view.floorTop(c), l >= 0 && !land[l], b >= 0 && !land[b]);
+          // 0단 칸 뒤의 넓은 물은 같은 높이라 누르지 않는다.
+          const flat = view.floorTop(c) <= 0;
+          lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !(flat && plan.wet[l]), b >= 0 && !land[b] && !(flat && plan.wet[b]));
           cliffs(vx, vy, px, py, 0, c.water && !c.level, snow);
         }
         continue;
@@ -574,7 +916,20 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
       const Y0 = py - level * TERRACE;
       const d = away[k];
       setHaze(hazeAt(d));
-      if (Y0 - 160 < H && Y0 + TILE_H + 8 * TERRACE > 0) {
+      if (plan.wet[k]) {
+        if (Y0 < H && Y0 + TILE_H + WATER_DROP > 0) {
+          cell.px = px;
+          cell.Y0 = Y0;
+          cell.wx = px + left - ORIGIN_X;
+          cell.wy = p.y;
+          const at = [cornerAt(vx, vy), cornerAt(vx + 1, vy), cornerAt(vx, vy + 1), cornerAt(vx + 1, vy + 1)] as const;
+          corners(cell.river, shores!.deep, ...at);
+          corners(cell.fine, shores!.swirl, ...at);
+          // 맵의 물과 이어지는 자리에서 빛깔이 끊기지 않게 안개는 0에서 시작한다.
+          setHaze(hazeAt(d) - HAZE_NEAR);
+          waterTop(kit, cell);
+        }
+      } else if (Y0 - 160 < H && Y0 + TILE_H + 8 * TERRACE > 0) {
         const thing = plan.things[k];
         const white = plan.snow[k] / 255;
         const shady = thing > 0 && thing < 100;
@@ -587,7 +942,8 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         const c10 = cornerAt(vx + 1, vy);
         const c01 = cornerAt(vx, vy + 1);
         const c11 = cornerAt(vx + 1, vy + 1);
-        const { road, river } = plan;
+        const { road } = plan;
+        const river = shores?.near ?? plan.river;
         const hasRoad = Math.min(road[c00], road[c10], road[c01], road[c11]) < pathHalf + 0.8;
         const hasRiver = Math.min(river[c00], river[c10], river[c01], river[c11]) < 1;
         const nl = cellAt(vx, vy + 1);
@@ -599,7 +955,14 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         cell.vx = vx;
         cell.vy = vy;
         cell.level = level;
-        cell.light = 1 + level * LEVEL_LIGHT;
+        cell.parch = (plan.dry[k] / 255) * 0.9;
+        cell.light = deepSnow ? 0.93 + level * 0.0175 : 1 + level * LEVEL_LIGHT;
+        if (deepSnow) {
+          const o = turnPoint(vx, vy, back, size);
+          const a1 = turnPoint(vx + 1, vy, back, size);
+          const b1 = turnPoint(vx, vy + 1, back, size);
+          cell.world = [o.x, o.y, a1.x - o.x, a1.y - o.y, b1.x - o.x, b1.y - o.y];
+        }
         cell.shady = shady;
         cell.white = white;
         cell.riseA = riseA;

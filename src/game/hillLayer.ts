@@ -206,4 +206,10 @@ export class HillLayer {
     }
     this.hill = null;
   }
+
+  /** 지금 있지 않은 맵의 그림 모음을 네 방향 모두 내린다(그 맵의 바닥 그림을 내릴 때 함께. 다시 구울 때 register가 새로 올림). */
+  drop(id: string) {
+    if (this.hill && id === this.id) return;
+    for (let k = 0; k < 4; k++) if (this.sheets.delete(coverKey(id, k))) this.scene.textures.remove(coverKey(id, k));
+  }
 }

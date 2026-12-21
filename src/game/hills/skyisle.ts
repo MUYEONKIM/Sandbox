@@ -471,4 +471,6 @@ export const SKYISLE: HillMap = {
     { sprite: 'ruin/s-rubble-b', x: 14, y: 58 },
   ],
   snowless: true,
+  // 대륙 안의 자리(눈 고원 위 하늘): 땅 대신 아래로 구름 바다가 깔리고 그 밑으로 먼 대륙이 흐리게 보인다.
+  outland: { fog: 0x9fcdee, woods: [], brush: [], sky: true },
 };

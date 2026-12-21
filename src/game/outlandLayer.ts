@@ -9,7 +9,7 @@ import { hillView } from './terrain';
 /** 맵을 보여 준 뒤에 다 구워진 바깥 땅이 나타나는 시간(ms) */
 const FOG_LIFT_MS = 700;
 
-/** 맵 바깥의 땅(outland.ts) 그림 한 장을 바닥 밑에 깐다. 방향마다 한 장이고, 떠난 맵의 것은 지금 방향 한 장만 남긴다. */
+/** 맵 바깥의 땅(outland.ts) 그림 한 장을 바닥 밑에 깐다. 방향마다 한 장이고, 맵을 떠나면 그 맵의 것을 모두 내린다(한 번에 지금 맵 하나의 것만 남음). */
 export class OutlandLayer {
   readonly image: Phaser.GameObjects.Image;
   private shown: HillMapId | null = null;
@@ -17,8 +17,6 @@ export class OutlandLayer {
   get showing() {
     return this.shown ? this.image.texture.key : '';
   }
-  /** 그림을 남겨 둔 맵(가장 최근 것부터) */
-  private kept: HillMapId[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -87,15 +85,16 @@ export class OutlandLayer {
     if (late) this.scene.tweens.add({ targets: this.image.setAlpha(0), alpha: 1, duration: FOG_LIFT_MS });
   }
 
-  /** 맵을 떠날 때: 이 맵의 그림은 지금 방향 한 장만 두고, 그 앞 맵의 것은 지운다. */
-  leave(id: string, r: number) {
+  /**
+   * 맵을 떠날 때: 이 맵의 그림을 네 방향 모두 GPU에서 내린다(2026-12-21 PM "한 번에 지금 맵 하나의 바깥 그림만 남게", 휴대폰 메모리).
+   * 다시 들어오면 새로 굽는다. 같은 맵에 다시 서는 것(to가 같음)이면 그대로 둔다.
+   */
+  leave(id: string, to: string) {
     this.scene.tweens.killTweensOf(this.image);
     this.image.setVisible(false).setTexture('__DEFAULT');
     this.shown = null;
-    if (!this.of(id) || !isHillMap(id)) return;
-    for (let k = 0; k < 4; k++) if (k !== r) removeFloorTexture(this.scene.textures, this.key(id, k));
-    this.kept = [id, ...this.kept.filter((other) => other !== id)];
-    for (const old of this.kept.splice(1)) for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(old, k));
+    if (!this.of(id) || !isHillMap(id) || to === id) return;
+    for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(id, k));
   }
 
   /** 도는 애니메이션이 비틀 그림(없으면 null) */

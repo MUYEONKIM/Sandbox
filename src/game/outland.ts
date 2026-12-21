@@ -1,3 +1,4 @@
+import type { LeafTone } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import { hash2 } from '../art/pixels';
 import { exitCells, type HillMap } from './hillMaps';
@@ -21,13 +22,18 @@ export interface OutlandNeighbor {
   snow?: number;
   /** 단풍 든 나무의 비율 0~1 */
   autumn?: number;
+  /** 마른 풀이 덮는 정도 0~1 */
+  dry?: number;
 }
+
+/** 넓은 물: 호수(가운데 칸과 반지름), 바다(그쪽 변 너머 at줄부터 그림 끝까지) */
+export type OutlandWater = { lake: readonly [x: number, y: number]; r: number } | { sea: OutlandSide; at: number };
 
 export interface Outland {
   /** 멀리 흐려지는 안개. 그림 밖(카메라 바탕)도 이 색이다. */
   fog: number;
-  /** 숲을 이루는 나무와 섞이는 비율. 맵에 가까운 자리에는 사람을 가리지 않는 키의 것만 선다. */
-  woods: readonly (readonly [tree: SpriteName, share: number])[];
+  /** 숲을 이루는 나무와 섞이는 비율(가로수는 잎 빛깔도). 맵에 가까운 자리에는 사람을 가리지 않는 키의 것만 선다. */
+  woods: readonly (readonly [tree: SpriteName, share: number, leaf?: LeafTone])[];
   /** 이웃에 단풍이 들었을 때 서는 나무(art/mapleLeaf.ts가 물들이는 그림) */
   autumnWoods?: readonly (readonly [tree: SpriteName, share: number])[];
   /** 벼랑 밑과 빈터에 흩어지는 낮은 것 */
@@ -35,6 +41,21 @@ export interface Outland {
   sides?: Partial<Record<OutlandSide, OutlandNeighbor>>;
   /** 길 끝(exits)의 길은 저절로 이어진다. 포탈처럼 길 끝이 아닌 자리에서 나가는 길: 시작 점과 나가는 쪽 */
   roads?: readonly { from: readonly [number, number]; to: readonly [number, number] }[];
+  /** 어디에나 깔리는 눈 0~1. 1이면 늘 눈이 깊은 맵처럼 길도 다져진 눈이다. 적으면 sides의 snow는 그쪽으로 갈수록 이 값에서 그 값으로 바뀐다. */
+  snow?: number;
+  /** 어디에나 단풍 든 비율 0~1. 적으면 sides의 autumn은 그쪽으로 갈수록 이 값에서 그 값으로 바뀐다. */
+  autumn?: number;
+  /** 숲이 서는 정도 0~1(적지 않으면 1). 마른 땅은 성기게 */
+  cover?: number;
+  /**
+   * 넓은 물. 맵의 0단 물과 같은 높이(물 윗면이 땅보다 4픽셀 낮음)로 이어져 폭포가 지지 않는다.
+   * 0~1단 땅이 맞닿은 맵 바로 밖은 이 물로 채워 걷는 땅의 끝이 물가로 보이고, 길 끝의 길은 물 사이로 이어진다.
+   */
+  waters?: readonly OutlandWater[];
+  /** 길 가까이에서 강바닥이 층지는 옛 셈을 그대로 쓴다(먼저 배포한 뒷산의 모습을 바꾸지 않으려고 남김). */
+  steppedRiver?: true;
+  /** 땅 대신 아래에 구름 바다가 깔리고 그 밑으로 먼 대륙이 흐리게 보인다(떠 있는 섬). 맵의 테두리에 벼랑을 잇지 않는다. */
+  sky?: true;
 }
 
 /** 틀에서 이만큼(칸) 더 나간 데까지 셈한다. 배율 1의 2560 × 1440 화면을 네 방향 모두 덮는다. */
@@ -81,6 +102,12 @@ export class OutlandPlan {
   readonly river: Float32Array;
   /** 칸마다 서는 것: 0 없음, 1~ woods, 101~ brush, 201~ autumnWoods */
   readonly things: Uint8Array;
+  /** 넓은 물 칸이면 1(0단, 물 윗면은 땅보다 4픽셀 낮음) */
+  readonly wet: Uint8Array;
+  /** 물 칸에서 가장 가까운 땅까지(칸, 맵의 물도 물로 침). 물빛의 깊이 */
+  readonly depth: Float32Array;
+  /** 마른 풀이 덮는 정도(0~255) */
+  readonly dry: Uint8Array;
 
   constructor(
     readonly hill: Hill,
@@ -96,6 +123,9 @@ export class OutlandPlan {
     this.road = new Float32Array((span + 1) ** 2).fill(9);
     this.river = new Float32Array((span + 1) ** 2).fill(9);
     this.things = new Uint8Array(n);
+    this.wet = new Uint8Array(n);
+    this.depth = new Float32Array(n);
+    this.dry = new Uint8Array(n);
   }
 
   index(x: number, y: number) {
@@ -110,6 +140,121 @@ export class OutlandPlan {
 /** 맵 칸에 선 사람을 가리지 않는 높이인지: 땅 칸에서 away칸 떨어진 자리의 level 단 위로 tall px까지 솟은 것 */
 export const keepsClear = (away: number, level: number, tall: number) => level * TERRACE + tall <= away * 16 - 20;
 
+/** 넓은 물 셈에 쓰는 자료(OutlandPlan이거나, 맵을 칠할 때 물 자리만 셈하는 작은 틀) */
+interface WaterGrid {
+  readonly span: number;
+  readonly land: Uint8Array;
+  readonly away: Uint8Array;
+  readonly wet: Uint8Array;
+}
+
+/** land와 away를 채운다. */
+function measure({ span, land, away }: WaterGrid, hill: Hill) {
+  const { size } = hill;
+  away.fill(255);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (hill.isOutside(x, y)) continue;
+      const k = x + OUT_PAD + (y + OUT_PAD) * span;
+      land[k] = 1;
+      away[k] = 0;
+    }
+  }
+  const reach = (k: number, steps: readonly number[]) => {
+    for (const s of steps) if (away[k + s] + 1 < away[k]) away[k] = away[k + s] + 1;
+  };
+  for (let y = 1; y < span - 1; y++) for (let x = 1; x < span - 1; x++) reach(x + y * span, [-1, -span, -span - 1, -span + 1]);
+  for (let y = span - 2; y > 0; y--) for (let x = span - 2; x > 0; x--) reach(x + y * span, [1, span, span + 1, span - 1]);
+}
+
+/**
+ * 넓은 물(waters)의 칸을 wet에 채운다. 물가는 들쭉날쭉하다.
+ * 넓은 물에 이어진 맵 바로 밖(두 칸 안)은 0~1단 땅이나 물이 가까우면 물로 채운다. 물 옆에 물보다 낮은 땅이 생기지 않고, 걷는 땅의 끝이 물가가 된다.
+ * 길 끝에서 나가는 길 자리는 비워 둔다(길은 물 사이로 이어짐).
+ */
+function flood({ span, land, away, wet }: WaterGrid, data: HillMap, hill: Hill, out: Outland) {
+  for (let j = 0; j < span; j++) {
+    for (let i = 0; i < span; i++) {
+      const k = i + j * span;
+      if (land[k]) continue;
+      const x = i - OUT_PAD + 0.5;
+      const y = j - OUT_PAD + 0.5;
+      for (const w of out.waters ?? []) {
+        if ('lake' in w) {
+          if (Math.hypot(x - w.lake[0], y - w.lake[1]) < w.r * (0.8 + noise(x / 6, y / 6, 81) * 0.4)) wet[k] = 1;
+        } else {
+          const along = w.sea === 'north' || w.sea === 'south' ? x : y;
+          const past = w.sea === 'south' ? y - w.at : w.sea === 'north' ? w.at - y : w.sea === 'east' ? x - w.at : w.at - x;
+          if (past > (noise(along / 9, 5, 82) - 0.5) * 9 + (noise(x / 3, y / 3, 83) - 0.5) * 2.5) wet[k] = 1;
+        }
+      }
+    }
+  }
+  const lanes = [
+    ...data.exits.map((exit) => {
+      const { cells, inward } = exitCells(data, exit);
+      const mid = cells[Math.floor(cells.length / 2)];
+      return { x: mid.x + 0.5 - inward.dx * 0.5, y: mid.y + 0.5 - inward.dy * 0.5, dx: -inward.dx, dy: -inward.dy };
+    }),
+    ...(out.roads ?? []).map(({ from, to }) => {
+      const far = Math.hypot(to[0], to[1]);
+      return { x: from[0], y: from[1], dx: to[0] / far, dy: to[1] / far };
+    }),
+  ];
+  const reach = data.pathHalf + SHOULDER + 0.6;
+  const onLane = (x: number, y: number) =>
+    lanes.some((s) => {
+      const t = Math.max(0, Math.min(4, (x - s.x) * s.dx + (y - s.y) * s.dy));
+      return Math.hypot(x - s.x - s.dx * t, y - s.y - s.dy * t) < reach;
+    });
+  const low = (i: number, j: number) => {
+    for (let b = -2; b <= 2; b++) {
+      for (let a = -2; a <= 2; a++) {
+        const x = i + a - OUT_PAD;
+        const y = j + b - OUT_PAD;
+        if (land[i + a + (j + b) * span] && (hill.isWater(x, y) || hill.levelAt(x, y) <= 1)) return true;
+      }
+    }
+    return false;
+  };
+  const todo: number[] = [];
+  for (let k = 0; k < span * span; k++) if (wet[k]) todo.push(k);
+  while (todo.length) {
+    const k = todo.pop()!;
+    for (const s of [1, -1, span, -span]) {
+      const m = k + s;
+      const i = m % span;
+      const j = Math.floor(m / span);
+      if (i < 2 || j < 2 || i >= span - 2 || j >= span - 2 || wet[m] || land[m] || away[m] > 2) continue;
+      if (onLane(i - OUT_PAD + 0.5, j - OUT_PAD + 0.5) || !low(i, j)) continue;
+      wet[m] = 1;
+      todo.push(m);
+    }
+  }
+}
+
+const brims = new WeakMap<HillMap, Uint8Array>();
+/**
+ * 맵 칸 (x, y) 둘레 바깥의 넓은 물 칸인지 알려 주는 함수. 바깥에 넓은 물이 없는 맵은 null이다.
+ * 맵을 칠하는 쪽(terrainArt.ts)이 맵의 물과 바깥 물 사이를 비우지 않고 잇는 데 쓴다. 길이 물을 건너는 자리(둑길)는 맵 바로 밖이 아니라서 다르지 않다.
+ */
+export function outlandBrim(data: HillMap, hill: Hill): ((x: number, y: number) => boolean) | null {
+  const out = data.outland;
+  if (!out?.waters?.length) return null;
+  const { size } = hill;
+  const span = size + OUT_PAD * 2;
+  let wet = brims.get(data);
+  if (!wet) {
+    const n = span * span;
+    const grid: WaterGrid = { span, land: new Uint8Array(n), away: new Uint8Array(n), wet: new Uint8Array(n) };
+    measure(grid, hill);
+    flood(grid, data, hill, out);
+    brims.set(data, (wet = grid.wet));
+  }
+  const cells = wet;
+  return (x, y) => x >= -OUT_PAD && y >= -OUT_PAD && x < size + OUT_PAD && y < size + OUT_PAD && cells[x + OUT_PAD + (y + OUT_PAD) * span] === 1;
+}
+
 /** 나무 키(px)를 재는 함수는 그리는 쪽이 준다. yield마다 몇 ms */
 export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (name: SpriteName) => number): Generator<void, OutlandPlan, void> {
   const { size } = hill;
@@ -119,20 +264,18 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && !hill.isOutside(x, y);
 
   // 1. 땅까지의 거리
-  away.fill(255);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if (!inside(x, y)) continue;
-      land[plan.index(x, y)] = 1;
-      away[plan.index(x, y)] = 0;
-    }
-  }
-  const reach = (k: number, steps: readonly number[]) => {
-    for (const s of steps) if (away[k + s] + 1 < away[k]) away[k] = away[k + s] + 1;
-  };
-  for (let y = 1; y < span - 1; y++) for (let x = 1; x < span - 1; x++) reach(x + y * span, [-1, -span, -span - 1, -span + 1]);
-  for (let y = span - 2; y > 0; y--) for (let x = span - 2; x > 0; x--) reach(x + y * span, [1, span, span + 1, span - 1]);
+  measure(plan, hill);
   yield;
+  // 떠 있는 섬은 땅이 없다(구름 바다는 그리는 쪽이 칠함).
+  if (out.sky) return plan;
+
+  // 1-2. 넓은 물: 호수와 바다
+  const { wet } = plan;
+  const waters = out.waters ?? [];
+  if (waters.length) {
+    flood(plan, data, hill, out);
+    yield;
+  }
 
   // 2. 길 끝마다 바깥으로 굽이져 나가는 길, 맵 끝에 닿은 물마다 흘러가는 강
   const roads: Line[] = [];
@@ -147,7 +290,9 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
     const far = Math.hypot(to[0], to[1]);
     starts.push({ x: from[0], y: from[1], dx: to[0] / far, dy: to[1] / far, river: false, half: data.pathHalf });
   }
-  // 물: 맵 밖과 맞닿은 물 칸을 쪽마다 이어진 줄로 묶는다.
+  // 물: 맵 밖과 맞닿은 물 칸을 쪽마다 이어진 줄로 묶고, 두 칸 안에 있는 줄끼리 한 물목으로 모아 강을 하나만 낸다(들쭉날쭉한 물가에서 강이 여럿 생기지 않게).
+  // 반 넘게 넓은 물에 닿은 물목은 그 물로 이어지므로 강을 내지 않는다.
+  const runs: { x: number; y: number; dx: number; dy: number; k: number; into: number }[] = [];
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
     const seen = new Set<number>();
     for (let y = y0; y <= y1; y++) {
@@ -155,13 +300,52 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
         const open = (a: number, b: number) => inside(a, b) && hill.isWater(a, b) && !inside(a + dx, b + dy) && !seen.has(a + b * size);
         if (!open(x, y)) continue;
         let k = 0;
+        let into = 0;
         while (open(x + k * Math.abs(dy), y + k * Math.abs(dx))) {
           seen.add(x + k * Math.abs(dy) + (y + k * Math.abs(dx)) * size);
+          into += wet[plan.index(x + k * Math.abs(dy) + dx, y + k * Math.abs(dx) + dy)];
           k++;
         }
-        starts.push({ x: x + 0.5 + dx * 0.5 + ((k - 1) / 2) * Math.abs(dy), y: y + 0.5 + dy * 0.5 + ((k - 1) / 2) * Math.abs(dx), dx, dy, river: true, half: k / 2 });
+        runs.push({ x, y, dx, dy, k, into });
       }
     }
+  }
+  const cellsOf = (r: (typeof runs)[number]) => Array.from({ length: r.k }, (_, t) => [r.x + t * Math.abs(r.dy), r.y + t * Math.abs(r.dx)] as const);
+  const root = runs.map((_, i) => i);
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+  for (let i = 0; i < runs.length; i++) {
+    for (let j = i + 1; j < runs.length; j++) {
+      if (find(i) === find(j)) continue;
+      const a = cellsOf(runs[i]);
+      if (cellsOf(runs[j]).some(([x, y]) => a.some(([u, v]) => Math.max(Math.abs(u - x), Math.abs(v - y)) <= 2))) root[find(j)] = find(i);
+    }
+  }
+  for (let i = 0; i < runs.length; i++) {
+    if (find(i) !== i) continue;
+    const group = runs.filter((_, j) => find(j) === i);
+    const faces = group.reduce((n, r) => n + r.k, 0);
+    if (group.reduce((n, r) => n + r.into, 0) * 2 > faces) continue;
+    if (group.length === 1) {
+      const { x, y, dx, dy, k } = group[0];
+      starts.push({ x: x + 0.5 + dx * 0.5 + ((k - 1) / 2) * Math.abs(dy), y: y + 0.5 + dy * 0.5 + ((k - 1) / 2) * Math.abs(dx), dx, dy, river: true, half: k / 2 });
+      continue;
+    }
+    // 여러 줄: 바깥으로 향한 쪽들의 평균으로, 물가 칸들의 가운데에서 나간다.
+    let sx = 0;
+    let sy = 0;
+    for (const r of group) {
+      sx += r.dx * r.k;
+      sy += r.dy * r.k;
+    }
+    const big = group.reduce((a, b) => (b.k > a.k ? b : a));
+    const far = Math.hypot(sx, sy);
+    const [dx, dy] = far < 0.3 * faces ? [big.dx, big.dy] : [sx / far, sy / far];
+    const cells = group.flatMap(cellsOf);
+    const cx = cells.reduce((n, [x]) => n + x, 0) / cells.length + 0.5;
+    const cy = cells.reduce((n, [, y]) => n + y, 0) / cells.length + 0.5;
+    const across = cells.map(([x, y]) => (x + 0.5 - cx) * -dy + (y + 0.5 - cy) * dx);
+    const half = Math.max(0.5, Math.min(3, (Math.max(...across) - Math.min(...across) + 1) / 2));
+    starts.push({ x: cx + dx * 0.5, y: cy + dy * 0.5, dx, dy, river: true, half });
   }
   starts.forEach((s, i) => {
     // 나란히 나가는 길과 강은 서로 멀어지게 굽이진다.
@@ -201,12 +385,18 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
   near(plan.river, rivers, true);
   yield;
 
-  // 3. 단
   const w1 = span + 1;
   const mid = (field: Float32Array, k: number, row: number) => {
     const at = k + row;
     return (field[at] + field[at + 1] + field[at + w1] + field[at + w1 + 1]) / 4;
   };
+  if (waters.length) {
+    // 길은 물을 건너는 둑길이 된다.
+    for (let k = 0; k < span * span; k++) if (wet[k] && mid(plan.road, k, Math.floor(k / span)) < SHOULDER + 0.4) wet[k] = 0;
+    yield;
+  }
+
+  // 3. 단
   const sides = out.sides ?? {};
   const beyond = { north: 0, south: 0, east: 0, west: 0 };
   for (let j = 0; j < span; j++) {
@@ -221,16 +411,28 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       beyond.west = clamp01((x0 + 5 - x) / 22);
       beyond.east = clamp01((x - x1 + 5) / 22);
       let rise = 0;
-      let snow = 0;
-      let autumn = 0;
+      let snow = out.snow ?? 0;
+      let autumn = out.autumn ?? 0;
+      let dry = 0;
       for (const side of ['north', 'south', 'east', 'west'] as const) {
         const s = sides[side];
         if (!s) continue;
         rise += (s.rise ?? 0) * beyond[side];
-        snow = Math.max(snow, (s.snow ?? 0) * beyond[side]);
-        autumn = Math.max(autumn, (s.autumn ?? 0) * Math.min(1, beyond[side] * 1.8));
+        // 바탕 값이 있으면 그쪽으로 갈수록 그 쪽 값으로 바뀐다(줄 수도 있음).
+        if (out.snow !== undefined) snow += ((s.snow ?? out.snow) - out.snow) * beyond[side];
+        else snow = Math.max(snow, (s.snow ?? 0) * beyond[side]);
+        if (out.autumn !== undefined) autumn += ((s.autumn ?? out.autumn) - out.autumn) * Math.min(1, beyond[side] * 1.8);
+        else autumn = Math.max(autumn, (s.autumn ?? 0) * Math.min(1, beyond[side] * 1.8));
+        dry = Math.max(dry, (s.dry ?? 0) * Math.min(1, beyond[side] * 1.5));
       }
+      snow = clamp01(snow);
+      autumn = clamp01(autumn);
       plan.autumn[k] = autumn * 255;
+      plan.dry[k] = dry * 255;
+      if (wet[k]) {
+        levels[k] = 0;
+        continue;
+      }
       const rd = mid(plan.road, k, j);
       const vr = mid(plan.river, k, j);
       let level = -2.6 + noise(x / 10, y / 10, 73) * 4.2 + noise(x / 4.5, y / 4.5, 74) * 1.1 + rise;
@@ -243,6 +445,8 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       if (rd < verge && vr > 0.6) level = 0;
       else if (rd < verge + 8 && d > 3) level = Math.max(Math.min(level, Math.floor((rd - verge) / 1.5)), -Math.ceil((rd - verge) / 1.3));
       while (level > OUT_LOW && !keepsClear(d, level, 0) && !(rd < verge)) level--;
+      // 길 둘레를 돋운 자리에서도 강바닥은 고르다(물 위로 단이 드러나지 않게).
+      if (vr < 1 && !out.steppedRiver) level = OUT_LOW;
       levels[k] = level;
       plan.snow[k] = clamp01(snow * 1.25 + (level - 3) * 0.14 * (snow > 0 ? 1 : 0)) * 255;
     }
@@ -253,13 +457,60 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
     for (let j = 1; j < span - 1; j++) {
       for (let i = 1; i < span - 1; i++) {
         const k = i + j * span;
-        if (land[k] || away[k] < 3) continue;
+        if (land[k] || away[k] < 3 || wet[k]) continue;
         const around = [levels[k - 1], levels[k + 1], levels[k - span], levels[k + span]].sort((a, b) => a - b);
         if (levels[k] > around[2] && mid(plan.road, k, j) > 3.5) levels[k] = around[2];
         else if (levels[k] < around[1] && mid(plan.river, k, j) > 1) levels[k] = around[1];
         while (levels[k] > OUT_LOW && mid(plan.road, k, j) > 3.5 && !keepsClear(away[k], levels[k], 0)) levels[k]--;
       }
     }
+    yield;
+  }
+  if (waters.length) {
+    // 물가의 땅은 물보다 낮지 않다.
+    // 넓은 물에서 세 칸 안의 맵 물(0단) 앞도 0단이다(길 옆이라 물로 채우지 않은 자리에서 맵 물이 떨어지지 않게).
+    const lake = (k: number) => land[k] === 1 && hill.isWater((k % span) - OUT_PAD, Math.floor(k / span) - OUT_PAD) && hill.levelAt((k % span) - OUT_PAD, Math.floor(k / span) - OUT_PAD) === 0;
+    const beside = (k: number) => {
+      for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (wet[k + a + b * span]) return true;
+      return false;
+    };
+    const next = [1, -1, span, -span];
+    for (let k = span * 3; k < span * (span - 3); k++) {
+      if (land[k] || wet[k] || levels[k] >= 0) continue;
+      if (next.some((s) => wet[k + s]) || (next.some((s) => lake(k + s)) && beside(k))) levels[k] = 0;
+    }
+    // 물가를 돋우고 나서 몇 칸만 꺼져 남은 구덩이는 메운다.
+    const seen = new Uint8Array(span * span);
+    for (let k = span * 3; k < span * (span - 3); k++) {
+      if (land[k] || seen[k] || levels[k] >= 0 || away[k] > 6 || !beside(k)) continue;
+      const pit = [k];
+      seen[k] = 1;
+      for (let i = 0; i < pit.length && pit.length <= 12; i++) {
+        for (const s of next) {
+          const n = pit[i] + s;
+          if (land[n] || seen[n] || levels[n] >= 0) continue;
+          seen[n] = 1;
+          pit.push(n);
+        }
+      }
+      if (pit.length <= 12) for (const n of pit) levels[n] = 0;
+    }
+    // 물빛의 깊이: 가장 가까운 땅까지(맵의 물도 물로 침)
+    const { depth } = plan;
+    for (let j = 0; j < span; j++) {
+      for (let i = 0; i < span; i++) {
+        const k = i + j * span;
+        depth[k] = wet[k] || (land[k] && hill.isWater(i - OUT_PAD, j - OUT_PAD)) ? 99 : 0;
+      }
+    }
+    const pass = (k: number, steps: readonly (readonly [number, number])[]) => {
+      if (!depth[k]) return;
+      for (const [s, c] of steps) if (depth[k + s] + c < depth[k]) depth[k] = depth[k + s] + c;
+    };
+    const back = [[-1, 1], [-span, 1], [-span - 1, 1.41], [-span + 1, 1.41]] as const;
+    const ahead = [[1, 1], [span, 1], [span + 1, 1.41], [span - 1, 1.41]] as const;
+    for (let y = 1; y < span - 1; y++) for (let x = 1; x < span - 1; x++) pass(x + y * span, back);
+    for (let y = span - 2; y > 0; y--) for (let x = span - 2; x > 0; x--) pass(x + y * span, ahead);
     yield;
   }
 
@@ -277,11 +528,11 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const d = away[k];
       const rd = mid(plan.road, k, j);
       const vr = mid(plan.river, k, j);
-      if (rd < 2.1 || vr < 1) continue;
+      if (rd < 2.1 || vr < 1 || wet[k]) continue;
       const wood = noise(x / 6.5, y / 6.5, 76) + (d >= 2 && d <= 7 ? 0.22 : 0) - (rd < 3.2 ? 0.1 : 0);
       const h = hash2(x * 3 + 11, y * 5 + 7);
       const which = hash2(x + 301, y + 17);
-      if (wood > 0.44 && h < 0.5 + (wood - 0.44) * 1.6) {
+      if (wood > 0.44 && h < (0.5 + (wood - 0.44) * 1.6) * (out.cover ?? 1)) {
         const red = autumnWoods.length > 0 && hash2(x + 77, y + 91) < plan.autumn[k] / 255;
         const list = red ? autumnWoods : woods;
         // 이 자리에 서도 되는 키의 나무 가운데서 비율대로 고른다.

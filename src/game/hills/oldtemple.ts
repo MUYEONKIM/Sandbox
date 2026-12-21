@@ -626,4 +626,11 @@ export const OLDTEMPLE: HillMap = {
     { sprite: 'camp/bush-a', x: 9, y: 19 },
     { sprite: 'camp/bush-a', x: 42, y: 22 },
   ],
+  // 대륙 안의 자리: 서쪽은 호숫가, 동쪽은 아직 가 보지 않은 숲 언덕, 남쪽은 바다 쪽으로 낮아진다. 숲속에 무너진 돌기둥이 군데군데 남아 있다.
+  outland: {
+    fog: 0xb4c4ae,
+    woods: [['town/street-tree', 6, 'green'], ['oaktree', 0.25], ['camp/fir-m', 1.2], ['camp/fir-s', 1], ['camp/bush-a', 0.8], ['work-bush', 0.6]],
+    brush: ['ruin/t-rocks-a', 'ruin/t-rocks-b', 'ruin/t-stump', 'ruin/t-column', 'ruin/t-half-a'],
+    sides: { north: { rise: 1 }, east: { rise: 1.6 }, south: { rise: -0.6 }, west: { rise: 0.3 } },
+  },
 };

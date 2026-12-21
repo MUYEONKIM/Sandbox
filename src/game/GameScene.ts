@@ -187,7 +187,7 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
-import { hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
+import { HILL_MAP_IDS, hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL } from './terrain';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
@@ -310,6 +310,7 @@ import { TorchLight, type TorchSpot } from './torches';
 import type { Adventure } from './adventure';
 import { AdventureBackdrop, backdropRegion, bitmapFlipWorks } from './adventureBackdrop';
 import { hasMapBackdrop, MapBackdrop, setBackdropFilter } from './mapBackdrop';
+import { outlandBrim } from './outland';
 import { OutlandLayer } from './outlandLayer';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
@@ -1517,7 +1518,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined));
+      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill)));
     }
     return canvas;
   }
@@ -4361,7 +4362,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (let k = 0; k < 4; k++) if (k !== viewTurn() && this.ground.texture.key !== fieldKey(k)) removeFloorTexture(this.textures, fieldKey(k));
     }
     this.hills.leave(viewTurn());
-    this.outland.leave(this.mapId, viewTurn());
+    this.outland.leave(this.mapId, to);
+    // 언덕 맵 바닥(한 장 8~20MB)은 방금 떠난 맵 것만 남기고 더 전에 들른 맵 것은 내린다(2026-12-21 PM이 정함, 휴대폰 메모리). 다시 들어갈 때 어두운 화면에서 새로 굽는다(bakeAhead).
+    if (isHillMap(this.mapId) && to !== this.mapId) {
+      for (const id of HILL_MAP_IDS) {
+        if (id === this.mapId || id === to) continue;
+        for (let k = 0; k < 4; k++) removeFloorTexture(this.textures, workGroundKey(id, k));
+        this.hills.drop(id);
+      }
+    }
     // 작업장(2026-12-06 Q/E 2부)도 돌린 바닥 그림은 지금 방향 것만 남긴다. 회전 0 바닥은 예전처럼 둔다.
     if (TURN_WORKS.has(this.mapId)) {
       for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, workGroundKey(this.mapId, k));

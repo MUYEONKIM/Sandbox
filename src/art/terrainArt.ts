@@ -456,9 +456,10 @@ function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly nu
 /**
  * canvas(평평하게 칠한 바닥, 왼쪽 끝 = 월드 left)에 view의 언덕을 칠하고 가리는 칸 그림 모음을 돌려준다. shaders는 그 바닥을 칠한 무늬, snow는 눈이 쌓인 맵이다.
  * bare면 맵의 테두리에 바탕 타일의 옆면을 남기지 않는다(바깥 땅이 이어지는 맵, outlandArt.ts가 벼랑을 그림).
+ * brim은 월드 칸이 바깥의 넓은 물인지(outland.ts outlandBrim). 맵의 물과 바깥 물 사이를 4픽셀 틈 없이 잇는다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
   const stairStone = look?.stairs ?? STONE;
   const falls = look?.water.fall;
@@ -572,6 +573,11 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
 
   // 바깥 땅이 이어지는 맵: 0단에 칸이 없는 픽셀(바탕 타일의 옆면과 밖으로 나온 풀)을 지운다. 맵 가장자리 칸만 훑는다.
   if (bare) {
+    const back = (4 - view.r) % 4;
+    const brimAt = (vx: number, vy: number) => {
+      const { x, y } = turnPoint(vx, vy, back, size - 1);
+      return brim!(x, y);
+    };
     for (let k = 0; k < size * size; k++) {
       const vx = k % size;
       const vy = Math.floor(k / size);
@@ -581,7 +587,22 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         for (let X = Math.max(0, p.x - left - 18); X < p.x - left + 18 && X < W; X++) {
           const u = (X + left + 0.5 - ORIGIN_X) / 16;
           const v = (Y + 0.5 - ORIGIN_Y) / 8;
-          if (!view.at(Math.floor((u + v) / 2), Math.floor((v - u) / 2))) dst[X + Y * W] = 0;
+          const lx = Math.floor((u + v) / 2);
+          const ly = Math.floor((v - u) / 2);
+          const l = view.at(lx, ly);
+          if (!brim) {
+            if (!l) dst[X + Y * W] = 0;
+            continue;
+          }
+          if (l && !l.water) continue;
+          // 물 윗면은 땅보다 4픽셀 낮다. 그 높이에서 본 칸
+          const w = v - 0.5;
+          const ax = Math.floor((u + w) / 2);
+          const ay = Math.floor((w - u) / 2);
+          const a = view.at(ax, ay);
+          // 맵 물의 뒤쪽 띠는 비워 바깥 물이나 바깥 땅의 둑이 보이게 하고, 앞쪽 띠는 바깥 물 위로 남긴다.
+          if (l ? a : a?.water && brimAt(lx, ly)) continue;
+          dst[X + Y * W] = 0;
         }
       }
       if (late()) {

@@ -406,4 +406,13 @@ export const REDCANYON: HillMap = {
     { sprite: 'ruin/c-rocks-c', x: 60, y: 3 },
   ],
   snowless: true,
+  // 대륙 안의 자리(서쪽 끝): 붉은 바위 고원과 메사가 이어지고 선인장과 마른 나무가 성기다. 동쪽(단풍 숲)으로 갈수록 단풍이 섞인다.
+  outland: {
+    fog: 0xd8c0a4,
+    woods: [['ruin/c-cactus-a', 3], ['ruin/c-cactus-b', 3], ['ruin/c-dead-a', 0.4], ['ruin/c-dead-b', 0.4], ['ruin/c-spire-a', 1], ['ruin/c-spire-b', 1]],
+    autumnWoods: [['town/street-tree', 5], ['ruin/c-dead-a', 0.5]],
+    brush: ['ruin/c-rocks-a', 'ruin/c-rocks-b', 'ruin/c-rocks-c'],
+    cover: 0.3,
+    sides: { north: { rise: 2.4 }, south: { rise: 1.8 }, west: { rise: 1.4 }, east: { rise: 0.6, autumn: 0.6 } },
+  },
 };

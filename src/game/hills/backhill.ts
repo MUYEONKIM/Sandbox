@@ -646,5 +646,6 @@ export const BACKHILL: HillMap = {
     brush: ['camp/rock-m', 'camp/rock-s', 'ruin/rocks-a', 'camp/bush-a', 'camp/bush-b'],
     sides: { north: { rise: 3, snow: 1 }, west: { rise: 1, autumn: 0.85 }, south: { rise: -0.6 }, east: { rise: 0.8 } },
     roads: [{ from: [45.5, 71.5], to: [1, 0.8] }],
+    steppedRiver: true,
   },
 };

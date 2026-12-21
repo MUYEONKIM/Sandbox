@@ -620,4 +620,12 @@ export const HOTSPRING: HillMap = {
     { sprite: 'ruin/g-rocks-b', x: 18, y: 64 },
     { sprite: 'ruin/g-rocks-b', x: 39, y: 66 },
   ],
+  // 대륙 안의 자리: 북쪽과 서쪽은 눈 덮인 높은 산, 동쪽(눈 고원)은 눈밭, 남쪽(단풍 숲)은 단풍 숲으로 이어진다. 바깥으로 흘러내린 온천물도 따뜻하다.
+  outland: {
+    fog: 0xc6cbc6,
+    woods: [['camp/fir-m', 7], ['camp/fir-s', 6], ['ruin/g-dead-a', 1]],
+    autumnWoods: [['town/street-tree', 3], ['camp/fir-s', 1]],
+    brush: ['ruin/g-rocks-b', 'ruin/g-rocks-c', 'camp/rock-m', 'camp/rock-s'],
+    sides: { north: { rise: 3, snow: 0.9 }, west: { rise: 2, snow: 0.5 }, east: { rise: 1.6, snow: 0.85 }, south: { rise: 0.3, autumn: 0.8 } },
+  },
 };

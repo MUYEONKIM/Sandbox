@@ -434,4 +434,13 @@ export const WRECKBEACH: HillMap = {
     { sprite: 'work-bush', x: 4, y: 14 },
   ],
   snowless: true,
+  // 대륙 안의 자리(남쪽 바다): 남쪽은 수평선까지 바다이고, 북쪽(호숫가)과 양옆은 모래언덕과 숲으로 이어진다.
+  outland: {
+    fog: 0xc6dce6,
+    woods: [['ruin/palm-a', 3], ['ruin/palm-b', 3], ['camp/bush-a', 4], ['work-bush', 3], ['camp/fir-s', 1.5], ['work-fruittree', 1]],
+    brush: ['ruin/rocks-a', 'camp/rock-s', 'camp/bush-b'],
+    cover: 0.75,
+    sides: { north: { rise: 1.6 }, west: { rise: 0.7 }, east: { rise: 1 } },
+    waters: [{ sea: 'south', at: 31 }],
+  },
 };

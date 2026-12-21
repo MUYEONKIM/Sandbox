@@ -711,4 +711,13 @@ export const MAPLEWOOD: HillMap = {
     { sprite: 'work-bush', x: 57, y: 14, leaf: { tone: 'gold' } },
   ],
   snowless: true,
+  // 대륙 안의 자리: 둘레가 온통 단풍 숲이고, 동쪽(뒷산)은 푸른 숲, 서쪽(붉은 협곡)은 마른 땅, 북쪽(온천 계곡)은 높은 산으로 이어진다.
+  outland: {
+    fog: 0xcbc2ae,
+    woods: [['camp/fir-s', 6], ['camp/fir-m', 4], ['firtree', 1]],
+    autumnWoods: [['town/street-tree', 5], ['camp/fir-s', 1]],
+    brush: ['camp/rock-m', 'camp/rock-s', 'ruin/rocks-a', 'camp/bush-a', 'work-bush'],
+    autumn: 0.8,
+    sides: { north: { rise: 2.2, autumn: 0.55 }, east: { rise: 0.8, autumn: 0.25 }, south: { rise: 0.4, autumn: 0.9 }, west: { rise: 1.2, autumn: 0.3, dry: 0.9 } },
+  },
 };
