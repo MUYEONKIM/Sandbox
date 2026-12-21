@@ -25,6 +25,8 @@ import { Modal } from './modal';
  * 직접 말하기(2026-12-18, 같은 문서 11절): 대사 칸 아래에 한 줄 쓰는 칸과 [말하기]. 선택지를 고르거나 직접 쓰거나 둘 중 하나다. 다음 턴을 만드는 동안에도 보낼 수 있다(서버가 만들던 턴을 버림).
  * 대답 뒤에는 이어서 쓰는지 잠깐 보고(QUIET_MS), 쓰지 않으면 다음 턴을 부탁한다(글만 쓰는 사람에게 한 마디마다 두 번 부르지 않게).
  * 쓴 말은 고른 말과 같은 색으로, 글자로만 그린다(textContent). 실패하면 선택지와 쓴 말을 되돌린다.
+ * 말한 사람 이름(2026-12-21 사용자 "1대1 대화이니깐, 말 거는 사람의 이름도 대화에 같이 나오게 할 수 있어?"): [대화하기]를 누른 뒤에는 말마다 위에 작게 이름을 둔다. 내 말은 닉네임, NPC 말은 창 위 이름과 같다.
+ * 이어 붙인 거절 대사와 여러 줄 인사말은 한 번만, 선택지 단추에는 없다. 누르기 전에는 인사말 바로 위가 창의 이름이라 붙이지 않는다(제가 정한 것). NPC가 말 속에서 내 이름을 부르는 것은 서버가 닉네임으로 바꿔 보낸다(SQL 20261221200000_ai_talk_name.sql).
  * 안내·조건·다음 단계 같은 글은 넣지 않는다. 내 물건 창도 물건 그림·이름·주는 개수·가진 수만 쓴다. 선택지에 점수·효과 표시는 없다.
  */
 export interface NpcTalkFace {
@@ -98,6 +100,8 @@ export interface NpcTalkAi {
 
 export interface NpcTalkOptions {
   title: string;
+  /** 내 닉네임(내가 한 말 위에 적음) */
+  me: string;
   /** 창을 열 때 보이는 친밀도(이번 이야기로 오르기 전). 모르면 null(하트와 점수를 숨김) */
   points: number | null;
   /** 본문 줄들 */
@@ -459,9 +463,16 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   const ai = options.ai;
   const aiBox = ai ? document.createElement('div') : null;
   if (aiBox) aiBox.className = 'npc-talk-ai';
+  /** 말 하나를 붙인다. name: 위에 적을 말한 사람 이름(style.css가 [대화하기]를 누른 뒤에만 보임) */
+  const addLine = (parent: HTMLElement, text: string, name?: string, mine = false) => {
+    const line = element(mine ? 'npc-talk-line npc-talk-chosen' : 'npc-talk-line', parent);
+    if (name !== undefined) element('npc-talk-who', line).textContent = name;
+    line.append(text);
+    return line;
+  };
   const showLines = () => {
     body.replaceChildren();
-    for (const line of shown) element('npc-talk-line', body).textContent = line;
+    shown.forEach((text, i) => addLine(body, text, i ? undefined : options.title));
     if (aiBox) body.append(aiBox);
   };
   showLines();
@@ -522,11 +533,8 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     row.prepend(start);
   };
   const writing = () => !!sayInput?.isConnected && !!sayInput.value.trim();
-  const aiLine = (text: string, extra = '') => {
-    const line = element(extra ? `npc-talk-line ${extra}` : 'npc-talk-line', aiBox!);
-    line.textContent = text;
-    return line;
-  };
+  const npcLine = (text: string) => addLine(aiBox!, text, options.title);
+  const myLine = (text: string) => addLine(aiBox!, text, options.me, true);
   /** 거절 대사가 든 글(한 창에 하나). 다시 누르면 이 글만 바뀐다 */
   let rest: HTMLElement | null = null;
   /** 인사말을 거둔다(그 자리에 AI 칸의 글이 온다) */
@@ -541,7 +549,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       shown = [];
     }
     if (!rest || !last?.contains(rest)) {
-      const line = last?.matches('.npc-talk-line:not(.npc-talk-chosen)') ? last : aiLine('');
+      const line = last?.matches('.npc-talk-line:not(.npc-talk-chosen)') ? last : npcLine('');
       if (line === last) line.append(' ');
       rest = element('npc-talk-rest', line as HTMLElement, 'span');
     }
@@ -641,15 +649,15 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
         const { before } = result;
         if (before.mine !== undefined || before.line !== shown.join(' ')) {
           dropGreeting();
-          if (before.line !== undefined) aiLine(before.line);
+          if (before.line !== undefined) npcLine(before.line);
           if (before.mine !== undefined) {
-            aiLine(before.mine, 'npc-talk-chosen');
-            aiLine(before.reply);
+            myLine(before.mine);
+            npcLine(before.reply);
           }
         }
       }
       // 앞 대답이나 인사말이 NPC의 말이라 빈 글이다. SQL 20261220950000 전에 만들어 둔 턴만 글이 있다
-      if (result.line) aiLine(result.line);
+      if (result.line) npcLine(result.line);
       const list = choiceList(result);
       list.inert = true;
       window.setTimeout(() => (list.inert = false), CHOICE_GUARD_MS);
@@ -682,7 +690,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     picking = true;
     stick = true;
     saySync();
-    const chosen = aiLine(text, 'npc-talk-chosen');
+    const chosen = myLine(text);
     list.replaceWith(chosen);
     aiShown();
     const result = await ai.pick(turn, id);
@@ -700,7 +708,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       void nextTurn();
       return;
     }
-    aiLine(result.reply);
+    npcLine(result.reply);
     setPoints(result.points, result.gain);
     // 더 이야기할 수 없으면(상한) 바로 부탁해 그만하자는 말을 이 대답에 이어 붙인다(Claude를 부르지 않음)
     if (!result.more) void nextTurn(result.reply, true);
@@ -725,12 +733,12 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     aiClear();
     if (ready) {
       // 예전에 만들어 둔 턴의 NPC 말은 먼저 보인다(서버는 그 말을 한 것으로 친다)
-      if (ready.line) aiLine(ready.line);
+      if (ready.line) npcLine(ready.line);
       back = choiceList(ready);
       ready = null;
     }
     back?.remove();
-    const mine = aiLine(text, 'npc-talk-chosen');
+    const mine = myLine(text);
     const dots = aiDots();
     aiShown();
     const result = await ai.say(text, () => modal.isOpen);
@@ -750,7 +758,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       return;
     }
     aiGot = true;
-    if (result.kind === 'said') aiLine(result.line);
+    if (result.kind === 'said') npcLine(result.line);
     else showRest(result.line);
     if (result.kind === 'said' && result.points !== undefined) setPoints(result.points, result.gain);
     saySync();
@@ -763,8 +771,8 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   /** 대화하는 동안 선물을 주면 건넨 물건(내 말처럼)과 고마움 대사를 나눈 말 끝에 붙인다. 떠 있는 선택지와 점은 그 아래에 그대로 둔다. */
   const aiThanks = (given: string, text: string) => {
     const open = aiBox!.querySelector<HTMLElement>('.npc-talk-choices, .npc-talk-more-row, .npc-talk-dots');
-    const mine = aiLine(given, 'npc-talk-chosen');
-    const line = aiLine(text);
+    const mine = myLine(given);
+    const line = npcLine(text);
     if (open) open.before(mine, line);
     typedAt = Math.max(typedAt, performance.now());
     stick = true;

@@ -7610,6 +7610,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keys.releaseDirections();
     handle = openNpcTalk(root, {
       title: npc.spec.name,
+      me: this.session.profile.nickname,
       points: start.before,
       lines: [line],
       face: jobNpcFace(this, npc.spec.row),
@@ -7654,6 +7655,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const lines = this.residents.dialog(resident, start.points, start.first);
     handle = openNpcTalk(root, {
       title: spec.name,
+      me: this.session.profile.nickname,
       points: start.before,
       lines,
       face: residentFace(this, spec.id),

@@ -8030,12 +8030,12 @@ canvas {
 
 /*
  * AI 대화(2026-12-18, 기획 AI_TALK_DESIGN_1218.md 2-2): 대사 칸 아래에 점 세 개, NPC 한 마디, 선택지(세로로 쌓음, 왼쪽 정렬, 최대 2줄),
- * 고른 말(색만 다름), 대답. 나눈 말은 지우지 않고 위로 쌓인다(2026-12-20). [계속](오른쪽)은 두 번 실패했을 때만. [대화하기]를 누르면(npc-talk-ai-on, 2026-12-19) 대사 칸을 더 높게 둔다(PC 312·휴대폰 348, 제가 정한 것: 60자까지 오는 NPC 한 마디와
+ * 고른 말(색만 다름), 대답. 나눈 말은 지우지 않고 위로 쌓인다(2026-12-20). [계속](오른쪽)은 두 번 실패했을 때만. [대화하기]를 누르면(npc-talk-ai-on, 2026-12-19) 대사 칸을 더 높게 둔다(PC 328·휴대폰 364, 제가 정한 것: 이름 한 줄과 60자까지 오는 NPC 한 마디,
  * 두 줄 선택지 셋이 스크롤 없이 들게. 화면이 낮으면 창 높이 100% 안에서 대사 칸이 줄고 대사 칸만 스크롤된다).
  * 색: 선택지는 선물 묶음 단추와 같은 밝은 바탕·테, 고른 말 #4a5d70, 점 #73522f(기획 제안 그대로).
  */
 #hud .npc-talk.npc-talk-ai-on .npc-talk-body {
-  max-height: 312px;
+  max-height: 328px;
   /* 보던 자리는 npcTalk.ts가 지킨다 */
   overflow-anchor: none;
 }
@@ -8049,6 +8049,23 @@ canvas {
 .npc-talk-ai .npc-talk-chosen {
   color: #4a5d70;
   font-weight: 700;
+}
+
+/* 말한 사람 이름: 말 위에 작게. [대화하기]를 누르기 전에는 바로 위에 창의 이름이 있어 두지 않는다 */
+.npc-talk-who {
+  display: none;
+  color: #73522f;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.npc-talk-ai-on .npc-talk-who {
+  display: block;
+}
+
+.npc-talk-chosen .npc-talk-who {
+  color: inherit;
 }
 
 /* 점 세 개: 4px 점, 4px 간격, 1.2초에 왼쪽부터 차례로 밝아짐. 0.15초 늦게 나타나 빨리 온 답에는 보이지 않는다 */
@@ -8384,7 +8401,7 @@ canvas {
 
   /* AI 대화: 휴대폰 선택지·[계속] 높이 44 이상(기획 2-2) */
   #hud .npc-talk.npc-talk-ai-on .npc-talk-body {
-    max-height: 348px;
+    max-height: 364px;
   }
 
   .npc-talk-dots {
