@@ -13,6 +13,7 @@ export class SoundPanel {
   private readonly box: HTMLElement;
   private readonly mute: HTMLButtonElement;
   private readonly rows: { key: 'bgm' | 'sfx'; input: HTMLInputElement; value: HTMLElement }[] = [];
+  private readonly openers: HTMLElement[] = [];
 
   constructor(account: HTMLElement) {
     account.classList.add('sound-host');
@@ -21,6 +22,7 @@ export class SoundPanel {
     this.button.className = 'account-sound';
     account.insertBefore(this.button, account.querySelector('.account-signout'));
     this.button.addEventListener('click', () => this.toggle());
+    this.openers.push(this.button);
 
     this.box = element('sound-panel', account);
     this.box.hidden = true;
@@ -45,11 +47,12 @@ export class SoundPanel {
     this.mute.type = 'button';
     this.mute.addEventListener('click', () => sound.set({ mute: !sound.state.mute }));
 
-    // 판 밖을 누르면 닫는다.
+    // 판 밖을 누르면 닫는다(여는 단추는 빼고: 계정 줄 '소리', 휴대폰 메뉴의 '소리').
     window.addEventListener(
       'pointerdown',
       (e) => {
-        if (!this.box.hidden && e.target instanceof Node && !this.box.contains(e.target) && !this.button.contains(e.target)) this.close();
+        const target = e.target instanceof Node ? e.target : null;
+        if (!this.box.hidden && target && !this.box.contains(target) && !this.openers.some((b) => b.contains(target))) this.close();
       },
       { capture: true },
     );
@@ -59,6 +62,11 @@ export class SoundPanel {
 
   get isOpen() {
     return !this.box.hidden;
+  }
+
+  /** 판을 여닫는 다른 단추(휴대폰 메뉴의 '소리'). 누를 때 판 밖 누름으로 치지 않는다. */
+  addOpener(button: HTMLElement) {
+    this.openers.push(button);
   }
 
   toggle() {

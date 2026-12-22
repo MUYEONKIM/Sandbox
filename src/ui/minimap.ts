@@ -105,6 +105,9 @@ export class Minimap {
     this.bossKey.style.setProperty('--dot', COLOR_BOSS);
     this.bossKey.hidden = true;
     this.fold = new FoldBox('minimap', box, this.title);
+    this.fold.onChange((folded) => {
+      if (!folded && !this.away) for (const fn of this.shownListeners) fn();
+    });
     this.helpBtn = helpButton(box, () => this.help, { place: 'fold' });
     this.helpBtn.hidden = true;
   }
@@ -117,8 +120,26 @@ export class Minimap {
     this.helpBtn.hidden = !id;
   }
 
+  /** 휴대폰 메뉴가 미니맵을 숨겼는지(2026-12-22). 숨긴 동안에도 접힌 것처럼 GameScene이 그리지 않는다. */
+  private away = false;
+  private readonly shownListeners: (() => void)[] = [];
+
+  /** 접혀 있지도 메뉴에서 닫혀 있지도 않게 된 때(펴거나 휴대폰 메뉴에서 열었을 때) 부른다. */
+  onShown(fn: () => void) {
+    this.shownListeners.push(fn);
+  }
+
+  /** 휴대폰 메뉴에서 숨기거나 다시 보인다. 보일 때는 접혀 있으면 편다. */
+  setAway(away: boolean) {
+    if (away === this.away) return;
+    this.away = away;
+    if (away) return;
+    if (this.fold.folded) this.fold.open();
+    else for (const fn of this.shownListeners) fn();
+  }
+
   get folded() {
-    return this.fold.folded;
+    return this.away || this.fold.folded;
   }
 
   /**

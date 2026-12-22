@@ -116,7 +116,11 @@ export class Mail {
     this.unread = Math.max(0, n);
     this.button.hidden = this.unread === 0;
     this.count.textContent = this.unread > 99 ? '99+' : String(this.unread);
+    this.onUnread?.(this.unread);
   }
+
+  /** 안 읽은 편지 수가 바뀌었을 때(휴대폰 메뉴의 우편함 단추와 점) */
+  onUnread: ((count: number) => void) | null = null;
 
   // ───────── 우편함 ─────────
 

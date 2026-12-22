@@ -54,7 +54,8 @@ import { BoxUi } from './ui/box';
 import { anyModalOpen, closeTopModal } from './ui/modal';
 import { openRenameDialog } from './ui/rename';
 import { showWhatsNew } from './ui/whatsNew';
-import { byInput } from './ui/touch';
+import { byInput, TOUCH } from './ui/touch';
+import { PhoneMenu } from './ui/phoneMenu';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
 import { hillSprites, isHillMap } from './game/hillMaps';
@@ -96,11 +97,12 @@ function enterGame(
   if (inventory.needsSave) session.saveLater({ inventory: inventory.saved() });
 
   const side = element('side', root);
-  const hud = new Hud(root, side, inventory, profile.nickname, async () => {
+  const leave = async () => {
     await session.flush();
     await signOut();
     location.reload();
-  });
+  };
+  const hud = new Hud(root, side, inventory, profile.nickname, leave);
   session.onOnline = (count) => hud.setOnline(count);
   // 소리 설정(2026-11-27): 계정 줄의 '소리' 버튼
   const soundPanel = new SoundPanel(side.querySelector<HTMLElement>('.account')!);
@@ -449,6 +451,10 @@ function enterGame(
     onHideUi: () => setUiHidden(!root.classList.contains('ui-hidden')),
     onTurn: (step) => scene.turnView(step),
     onEscape: () => {
+      if (phoneMenu?.listOpen) {
+        phoneMenu.closeList();
+        return;
+      }
       if (soundPanel.isOpen) {
         soundPanel.close();
         return;
@@ -498,7 +504,7 @@ function enterGame(
 
   const scene = new GameScene(inventory, hud, keys, chat, tags, minimap, session, economy, office, shop, castle, fame, elevator, casino, notices, board, wanted, exchange, market, groundUi, dungeon, dungeonData.monsters, coop, forge, adventure, adventureWindow, chapterMap, new BoxUi(root, session, economy, groundUi));
 
-  wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
+  const petPanel = wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 
   // 부재 중 친구와 쪽지·선물 우편함(2026-12-04, PM 기획 plan-xmas-friends-1204.md 1·2)
   const mail = new Mail(root, side.querySelector<HTMLElement>('.account')!, {
@@ -530,6 +536,31 @@ function enterGame(
     }
   }
 
+  // 휴대폰 메뉴(2026-12-22 사용자 "대부분의 창들은 우측 상단의 메뉴를 클릭해서 누르면 나올 수 있도록"): 손가락 화면에서만. PC는 그대로다.
+  if (TOUCH) {
+    const menu = new PhoneMenu(root, {
+      account: side.querySelector<HTMLElement>('.account')!,
+      reveal: {
+        map: () => minimap.setAway(false),
+        chat: () => chat.reveal(),
+        pet: () => petPanel.expand(),
+        wanted: () => wanted.reveal(),
+      },
+      hideMap: () => minimap.setAway(true),
+      toggleBag: () => hud.toggle(),
+      bagOpen: () => hud.isOpen,
+      openMail: () => void mail.openMailbox(),
+      toggleSound: () => soundPanel.toggle(),
+      soundOpen: () => soundPanel.isOpen,
+      soundOpener: (button) => soundPanel.addOpener(button),
+      signOut: () => void leave(),
+    });
+    chat.onPeople = (author, text, everyone) => menu.chatLine(author, text, everyone);
+    mail.onUnread = (count) => menu.setMail(count);
+    wanted.onChange((karma) => menu.setWanted(karma.size));
+    phoneMenu = menu;
+  }
+
   hud.onUsePotion = () => scene.drinkSelectedPotion();
   hud.onReselect = () => scene.reloadOrRotate();
   void session.announceJoin();
@@ -557,6 +588,8 @@ function enterGame(
 
 /** 남의 펫 돌보기 창(wirePets가 만듦, Esc로 닫음) */
 let petGuestPanel: PetGuestPanel | null = null;
+/** 휴대폰 메뉴(2026-12-22). 손가락 화면에서만 만든다. */
+let phoneMenu: PhoneMenu | null = null;
 
 /** 펫 먹이 이름·그림(작물은 씨앗 아이콘과 같은 다 자란 그림, 붕어·풀은 낚시터·채집장 그림, 제가 정한 것) */
 const foodIcons = new Map<PetFood, string>();
@@ -648,7 +681,11 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
   const guest = new PetGuestPanel(root, {
     canCare: () => scene.canCareOtherPet,
     pet: (owner) => scene.otherPet(owner),
-    myPanel: () => panel.visibleElement,
+    // 휴대폰 메뉴에서 펫 창을 닫아 두었으면(그려지지 않음) 없는 것으로 친다.
+    myPanel: () => {
+      const mine = panel.visibleElement;
+      return mine && mine.getClientRects().length ? mine : null;
+    },
     playCare: (owner, kind) => scene.playOtherPetCare(owner, kind),
     say: (owner, line) => scene.otherPetReply(owner, line),
     talkContext: () => scene.petTalkPlace(),
@@ -712,6 +749,7 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
     inRun = now;
   });
   void petCare.load();
+  return panel;
 }
 
 async function main() {

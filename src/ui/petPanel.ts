@@ -323,6 +323,11 @@ export class PetPanel {
     return this.folded;
   }
 
+  /** 휴대폰 메뉴에서 펫 창을 열 때: 펼친 창으로 보인다. */
+  expand() {
+    this.setFolded(false);
+  }
+
   /** 값이 바뀌었을 때 부른다. 바뀐 칸만 고친다. */
   render() {
     const care = this.care;

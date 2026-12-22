@@ -54,6 +54,8 @@ export class ChatBox {
   private unreadCount = 0;
   /** 칭호 이름 → id(칭호 표, main.ts가 넣음). 채팅은 칭호 이름만 받아 이것으로 등급을 정한다. 모르면 null */
   titleId: (name: string) => string | null = () => null;
+  /** 남의 사람 채팅이 왔을 때(내 말·알림 줄·펫 줄은 빼고). 휴대폰 메뉴(phoneMenu.ts)가 채팅 창이 닫혀 있으면 잠깐 띄우고 센다. */
+  onPeople: ((author: string, text: string, everyone: boolean) => void) | null = null;
 
   /** storageKey는 계정마다 다른 이름이라 같은 브라우저에서 다른 계정의 기록이 섞이지 않는다. me는 내 id(내 채팅은 새 메시지로 세지 않음). */
   constructor(
@@ -259,10 +261,18 @@ export class ChatBox {
     this.draw(entry);
     this.remember(entry);
     if (id !== this.me) this.markUnread('all');
+    if (id !== this.me) this.onPeople?.(author, text, everyone);
     if (this.folded && id !== this.me) {
       this.unreadCount++;
       this.unread.textContent = this.unreadCount > UNREAD_MAX ? `${UNREAD_MAX}+` : String(this.unreadCount);
     }
+  }
+
+  /** 휴대폰 메뉴에서 채팅을 열 때: 접혀 있으면 펴고 [전체] 기록을 맨 아래로 내린다. */
+  reveal() {
+    this.setFolded(false);
+    this.setTab('all');
+    this.log.scrollTop = this.log.scrollHeight;
   }
 
   /** 접기·펴기. 펴면 새 메시지 수를 지우고 기록을 맨 아래로 내린다. */

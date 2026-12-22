@@ -317,6 +317,7 @@ import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
 import { adventureBattle, adventureMove, adventureReturn, adventureStart, type AdvResult } from '../net/adventure';
 import { confirmReturn, failText, showAdventureResult, weaponInfoCard, type AdventureWindow } from '../ui/adventure';
+import { confirmHillReturn, HillReturn } from '../ui/hillReturn';
 import { advEntry, advLampFrames, advLamps, advMap, decoArt, infernus, loadAdventureMaps, adventureMapsReady, monsterArt, monstersOf, trimMonsterSheets, type FieldMonster } from './adventureMaps';
 import { paintAdventureGround } from '../art/adventureGround';
 import { FIGHT_GAP_MS } from './adventureRules';
@@ -764,6 +765,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly steps = new Map<string, number>();
   /** 모험 필드에 있을 때의 조우 게이지·띠 표시(2026-11-17) */
   private advField: AdventureField | null = null;
+  /** 언덕 맵의 [귀환하기](2026-12-22). 처음 맵을 펼칠 때 만든다. */
+  private hillReturn: HillReturn | null = null;
   /** 남겨 둔 모험 바닥 그림 키(최근 것이 앞, keepAdventureGround) */
   private advGrounds: string[] = [];
   /** 모험 전투를 서버에 묻거나 전투 화면을 보이는 중 */
@@ -1291,9 +1294,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else this.farmTend(button);
     };
     this.groundUi.farm.onSeed = (crop) => this.holdSeed(crop);
-    // 미니맵을 펴면 바로 한 번 그린다(접혀 있는 동안은 그리지 않았다).
-    this.minimap.fold.onChange((folded) => {
-      if (folded) return;
+    // 미니맵을 펴거나 휴대폰 메뉴에서 열면 바로 한 번 그린다(접혀 있거나 메뉴에서 닫힌 동안은 그리지 않았다).
+    this.minimap.onShown(() => {
       this.minimapEpoch++;
       this.nextMinimapAt = 0;
     });
@@ -2290,6 +2292,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && !!advMap(id)?.zone);
     this.minimap.setRelief(this.world.map.hill);
     this.minimap.setHelp(mapHelp(id));
+    // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
+    this.hillReturn ??= new HillReturn(document.getElementById('hud')!, () => this.askHillReturn());
+    this.hillReturn.show(isHillMap(id));
     this.chapterSeen = '';
     this.minimapEpoch++;
     const fog = this.outland.fog(id, SNOW_MAPS.has(id));
@@ -5241,6 +5246,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private askReturn() {
     if (this.advBusy || anyModalOpen() || !this.adventure.view?.inRun) return;
     confirmReturn(document.getElementById('hud')!, () => void this.adventureLeave());
+  }
+
+  /**
+   * 언덕 맵 [귀환하기](2026-12-22): 확인 창 뒤 시작마을로 간다. 서는 칸은 뒷산에서 걸어 돌아왔을 때와 같은 뒷산 길목 앞(arrivalFor, (49, 3))이다.
+   * 창을 연 사이에 맵을 옮겼거나 쓰러졌으면 가지 않는다.
+   */
+  private askHillReturn() {
+    const ready = () => isHillMap(this.mapId) && !this.traveling && !this.down && !this.advBusy;
+    if (!ready() || anyModalOpen()) return;
+    confirmHillReturn(document.getElementById('hud')!, () => {
+      if (ready()) this.travel(DEFAULT_MAP, undefined, arrivalFor(DEFAULT_MAP, 'backhill'));
+    });
   }
 
   private async adventureLeave() {

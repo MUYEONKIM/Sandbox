@@ -35,6 +35,9 @@ export class GroundUi {
   private readonly hintText: HTMLElement;
   private hintShown: string | null = null;
   private readonly tip: HTMLElement;
+  /** 골드 액수 칸에 마지막으로 쓴 자리(같으면 다시 쓰지 않는다) */
+  private tipX = Number.NaN;
+  private tipY = Number.NaN;
   /** 땅의 메모 위에 서면 캐릭터 위에 뜨는 쓴 사람과 글(2026-11-18 사용자 요청). 지난번 넣은 메모 */
   private readonly peek: HTMLElement;
   private readonly peekAuthor: HTMLElement;
@@ -235,13 +238,23 @@ export class GroundUi {
     if (what !== null) this.hintText.textContent = TOUCH ? `줍기 · ${what}` : `키로 줍기 · ${what}`;
   }
 
-  /** 골드에 마우스를 올리면 커서 옆에 액수를 띄운다. (x, y)는 화면 좌표다. */
+  /**
+   * 골드에 마우스를 올리면 커서 옆에 액수를 띄운다. (x, y)는 화면 좌표다.
+   * 매 프레임 불리므로 바뀐 값만 DOM에 쓴다(2026-12-22, 같은 값을 다시 써도 DOM 변경이 생겨 1초 60번 쓰고 있었다).
+   */
   setTip(text: string | null, x = 0, y = 0) {
-    this.tip.hidden = text === null;
+    const hidden = text === null;
+    if (this.tip.hidden !== hidden) this.tip.hidden = hidden;
     if (text === null) return;
     if (this.tip.textContent !== text) this.tip.textContent = text;
-    this.tip.style.left = `${x}px`;
-    this.tip.style.top = `${y}px`;
+    if (x !== this.tipX) {
+      this.tipX = x;
+      this.tip.style.left = `${x}px`;
+    }
+    if (y !== this.tipY) {
+      this.tipY = y;
+      this.tip.style.top = `${y}px`;
+    }
   }
 
   /** 인벤토리 '메모' 탭: 주운 메모 목록. 누르면 읽는 창이 열린다. */

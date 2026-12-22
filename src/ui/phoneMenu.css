@@ -1,0 +1,337 @@
+/*
+ * 휴대폰 메뉴(2026-12-22, phoneMenu.ts). 손가락 화면에서만 #hud에 .phone-menu가 붙고, PC 화면에는 이 파일의 규칙이 하나도 듣지 않는다
+ * (I 창 ×만 마우스 화면에서 숨기는 규칙이 맨 위에 있다). 크기와 자리는 제가 정한 것이다.
+ */
+
+/* I 창 탭 줄 끝의 ×(hud.ts): 휴대폰 메뉴에서만 보인다. */
+#hud .panel-close {
+  display: none;
+}
+
+/* ── 메뉴로 들어간 것: 메뉴에서 열었을 때만 보인다(남의 펫 돌보기 창 .pet-guest는 맵에서 그 펫을 눌러 열므로 빼 둔다) ── */
+#hud.phone-menu .bag-button,
+#hud.phone-menu:not(.pm-open-map) .minimap,
+#hud.phone-menu:not(.pm-open-chat) .chat,
+#hud.phone-menu:not(.pm-open-pet) .pet-status:not(.pet-guest),
+#hud.phone-menu:not(.pm-open-pet) .pet-chip,
+#hud.phone-menu:not(.pm-open-wanted) .wanted {
+  display: none;
+}
+
+/* 채팅 창을 닫아 두었어도 입력줄을 열면(태블릿 키보드의 Enter) 보인다. */
+#hud.phone-menu:not(.pm-open-chat) .chat:has(> .chat-entry:not([hidden])) {
+  display: block;
+}
+
+/* 입력줄은 열면 화면 폭으로 넓어지므로(touch.css) 그동안은 아래로 내린 펫 창(z-index 3) 위에 둔다. */
+#hud.phone-menu .chat:has(> .chat-entry:not([hidden])) {
+  z-index: 4;
+}
+
+/* ── 오른쪽 위 메뉴 단추: 게임 단추 그림 위에 막대 셋. 안 읽은 편지나 새 채팅이 있으면 빨간 점 ── */
+#hud .pm-button {
+  position: absolute;
+  z-index: 7;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 48px;
+  height: 46px;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#hud .pm-bar {
+  display: block;
+  width: 20px;
+  height: 3px;
+  background: var(--button-text);
+}
+
+#hud .pm-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  background: #e8503c;
+  border: 2px solid #3e1f1d;
+}
+
+/* ── 목록: 계정 줄(닉네임·골드·접속 수) 아래 두 줄 단추 ── */
+#hud .pm-list {
+  position: absolute;
+  z-index: 7;
+  top: 62px;
+  right: 8px;
+  width: min(240px, calc(100vw - 16px));
+  padding: 4px 6px 8px;
+  color: var(--text);
+  background: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 10px;
+  border-image: url('./skin/panel.png') 5 fill / 10px / 0 stretch;
+  image-rendering: pixelated;
+  pointer-events: auto;
+}
+
+#hud .pm-list .account {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 0 2px 8px;
+  background: none;
+  border: 0;
+  border-image: none;
+}
+
+/* 계정 줄의 우편함·소리·로그아웃 단추는 아래 목록 단추가 대신한다. 소리 판은 계정 줄 아래에 펼쳐진다. */
+#hud .pm-list .account-mail,
+#hud .pm-list .account-sound,
+#hud .pm-list .account-signout {
+  display: none;
+}
+
+#hud .pm-list .sound-panel {
+  position: static;
+  flex-basis: 100%;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+#hud .pm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+#hud .pm-item {
+  position: relative;
+  height: 40px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#hud .pm-count {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  color: #fff;
+  background: #e8503c;
+  border: 2px solid #3e1f1d;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* 모험 맵에서는 마을 인벤토리를 쓰지 않는다(touch.css의 인벤토리 단추와 같음). */
+#hud.phone-menu.in-adventure .pm-item-bag {
+  display: none;
+}
+
+/* 목록이 열린 동안 목록 밖 누름을 받는 투명한 막(누름이 게임에 가지 않게) */
+#hud .pm-backdrop {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  pointer-events: auto;
+}
+
+#hud .pm-list[hidden],
+#hud .pm-backdrop[hidden],
+#hud .pm-item[hidden],
+#hud .pm-count[hidden],
+#hud .pm-dot[hidden] {
+  display: none;
+}
+
+/* ── 채팅 창이 닫혀 있을 때 들어온 남의 말: 아래 막대 바로 위 왼쪽에 두 줄까지 5초 ── */
+#hud .pm-flash {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: var(--bottom-bar);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  max-width: min(320px, calc(100% - 16px));
+  pointer-events: none;
+}
+
+#hud .pm-flash-line {
+  max-width: 100%;
+  padding: 2px 8px;
+  overflow: hidden;
+  color: #f7ecd6;
+  background: rgb(31 21 16 / 80%);
+  border: 2px solid var(--panel-edge);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: pm-flash 5s linear forwards;
+}
+
+#hud .pm-flash-tag {
+  margin-right: 4px;
+  color: #7fd4ff;
+  font-weight: 700;
+}
+
+#hud .pm-flash-author {
+  margin-right: 6px;
+  color: #f2cf6a;
+  font-weight: 700;
+}
+
+@keyframes pm-flash {
+  0% {
+    opacity: 0;
+  }
+
+  4%,
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── 메뉴에서 연 창의 자리 ── */
+/* 미니맵은 메뉴 단추 바로 아래 오른쪽, 현상범은 왼쪽 위 */
+#hud.phone-menu .side {
+  top: 64px;
+  right: 8px;
+}
+
+#hud.phone-menu .top-left {
+  top: 64px;
+  left: 8px;
+}
+
+/* 인벤토리 단추 줄이 없어져 펫 창(남의 펫 창이 내 펫 창 없이 뜰 때 포함)은 아래 막대 바로 위로 내린다. */
+#hud.phone-menu .pet-status,
+#hud.phone-menu .pet-chip {
+  bottom: var(--bottom-bar);
+}
+
+/* 모험 맵 줄과 [귀환하기]는 화면 위로(계정 줄과 미니맵이 메뉴로 들어가 위가 비었다) */
+#hud.phone-menu .adv-hud {
+  top: 10px;
+  bottom: auto;
+}
+
+#hud.phone-menu .panel-close {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* × 두 막대(지도 창 닫기와 같은 모양) */
+#hud.phone-menu .panel-close::before,
+#hud.phone-menu .panel-close::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 9px;
+  width: 14px;
+  height: 2px;
+  background: var(--button-text);
+  transform: rotate(45deg);
+}
+
+#hud.phone-menu .panel-close::after {
+  transform: rotate(-45deg);
+}
+
+/* 폭 360~620px: 막대 자리(--bottom-bar 196px)가 실제 막대(155px)보다 41px 높아, 남는 칸과 인벤토리 단추가 있던 자리까지
+ * 펫 창, 채팅, 채팅 띄우기를 내린다(막대와 7px). 621~900px는 막대가 179px, 그보다 넓으면 113px라 막대 자리 그대로 둔다.
+ * 360px보다 좁으면 막대가 세 줄(225px)로 늘어나 내리지 않는다. 잰 값은 2026-12-22 개발 서버. */
+@media (min-width: 360px) and (max-width: 620px) {
+  #hud.phone-menu .pet-status,
+  #hud.phone-menu .pet-chip,
+  #hud.phone-menu .chat,
+  #hud .pm-flash {
+    bottom: calc(var(--bottom-bar) - 34px);
+  }
+}
+
+/* 휴대폰 폭 */
+@media (max-width: 620px) {
+  /* 가운데 창(I 창, 건물·NPC 창)은 화면 폭을 거의 다 써서 오른쪽 위 ×가 메뉴 단추 밑에 깔리므로 메뉴 단추 아래에서 시작한다.
+   * 이보다 넓은 화면에서는 창(최대 480px)이 메뉴 단추까지 닿지 않는다. */
+  #hud.phone-menu {
+    --window-top: 64px;
+  }
+
+  /* 모험 줄은 메뉴 단추 왼쪽까지 쓰고, 넘치면 두 줄로 꺾는다. */
+  #hud.phone-menu .adv-hud:not(.hill-return) {
+    left: 8px;
+    right: 66px;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+
+  #hud.phone-menu .adv-hud:not(.hill-return) .adv-hud-row {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 2px;
+  }
+
+  /* 모험 줄(두 줄, 약 82px) 아래로 */
+  #hud.phone-menu.in-adventure .side,
+  #hud.phone-menu.in-adventure .top-left {
+    top: 100px;
+  }
+
+  /* 미니맵과 현상범을 함께 열면 현상범을 미니맵 아래로 */
+  #hud.phone-menu.pm-open-map .top-left {
+    top: 258px;
+  }
+
+  #hud.phone-menu.pm-open-map.in-adventure .top-left {
+    top: 294px;
+  }
+
+  /* 펫 창을 열어 두면 채팅 띄우기도 채팅 창처럼 펫 창 왼쪽까지만 쓴다(넘치는 말은 …로 줄임). */
+  #hud.phone-menu.pm-open-pet .pm-flash {
+    max-width: min(320px, calc(100% - 256px));
+  }
+
+  /* 그 폭은 좁아(360px 화면에서 104px) 한 줄로는 이름밖에 안 보이므로 말마다 세 줄까지 꺾는다. */
+  #hud.phone-menu.pm-open-pet .pm-flash-line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* 펫 창을 닫아 두면 채팅을 화면 폭만큼 쓴다(펫 창 자리를 비워 두던 폭). */
+  #hud.phone-menu:not(.pm-open-pet) .chat {
+    width: min(300px, calc(100% - 32px));
+  }
+}

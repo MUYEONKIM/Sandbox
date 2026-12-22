@@ -68,6 +68,11 @@ export class WantedPanel {
     for (const fn of this.listeners) fn(this.karma);
   }
 
+  /** 휴대폰 메뉴에서 열 때: 접혀 있으면 편다. */
+  reveal() {
+    this.fold.open();
+  }
+
   private showTitle() {
     const text = this.fold.folded ? `현상범 ${this.count}명` : '현상범';
     if (this.title.textContent !== text) this.title.textContent = text;

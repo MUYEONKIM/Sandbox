@@ -103,6 +103,11 @@ export class FoldBox {
     this.listeners.push(fn);
   }
 
+  /** 접혀 있으면 편다(휴대폰 메뉴에서 창을 열 때). */
+  open() {
+    this.set(false);
+  }
+
   private set(value: boolean) {
     if (value === this.value) return;
     this.value = value;

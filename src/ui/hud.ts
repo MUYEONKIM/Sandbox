@@ -259,6 +259,11 @@ export class Hud {
       place: 'inline',
       anchor: this.panel,
     });
+    // 휴대폰 메뉴(2026-12-22)에서는 '인벤토리' 단추가 메뉴 안으로 들어가 창을 닫는 ×를 탭 줄 끝에 둔다. 마우스 화면에서는 숨긴다(phoneMenu.css).
+    const closeBag = element('panel-close', views, 'button') as HTMLButtonElement;
+    closeBag.type = 'button';
+    closeBag.setAttribute('aria-label', '닫기');
+    closeBag.addEventListener('click', () => this.close());
     this.infoPane = element('panel-pane', this.panel);
     this.bagPane = element('panel-pane', this.panel);
     // 가진 골드와 버리기 버튼(2026-11-13 사용자 요청 "인벤토리에서 나의 골드 옆에 '버리기' 버튼")
