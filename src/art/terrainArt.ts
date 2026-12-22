@@ -416,6 +416,33 @@ function islesOf(view: HillView) {
   return found;
 }
 
+/** 섬 안에 갇힌 빈 칸(바깥 하늘과 이어지지 않은 구멍)의 보기 칸 번호. 그 둘레는 밑면을 짧게 그려 구멍 아래 구름이 보이게 한다(2026-12-22 하늘 폭포의 구름 웅덩이). */
+function holesOf(view: HillView) {
+  const { size } = view.hill;
+  const open = (vx: number, vy: number) => {
+    const c = view.at(vx, vy);
+    return !c || c.hollow;
+  };
+  const sky = new Set<number>();
+  const todo: number[] = [];
+  for (let k = 0; k < size; k++) for (const [vx, vy] of [[k, 0], [k, size - 1], [0, k], [size - 1, k]]) if (open(vx, vy) && !sky.has(vx + vy * size)) sky.add(vx + vy * size), todo.push(vx + vy * size);
+  while (todo.length) {
+    const k = todo.pop()!;
+    const vx = k % size;
+    const vy = (k - vx) / size;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = vx + dx;
+      const y = vy + dy;
+      if (x < 0 || y < 0 || x >= size || y >= size || sky.has(x + y * size) || !open(x, y)) continue;
+      sky.add(x + y * size);
+      todo.push(x + y * size);
+    }
+  }
+  const holes = new Set<number>();
+  for (let k = 0; k < size * size; k++) if (!sky.has(k) && open(k % size, Math.floor(k / size))) holes.add(k);
+  return holes;
+}
+
 /** 섬 사이 빈 하늘의 뭉게구름: 투명한 픽셀에만 칠해 섬 뒤에 깔린다. 바닥 그림에 같이 구우므로 매 프레임 비용은 없다. */
 function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly number[], pack: (c: number) => number, left: number): Generator<void, void, void> {
   const GAP_X = 236;
@@ -555,6 +582,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
 
   // 하늘에 뜬 섬: 평평한 바닥 그림에서 0단의 윗면만 남기고 지운다(높은 칸은 아래에서 다시 칠하고, 섬 둘레는 hang이 밑면을 그린다).
   const isles = look?.sky ? islesOf(view) : null;
+  const holes = isles ? holesOf(view) : null;
   if (isles) {
     dst.fill(0);
     for (let k = 0; k < size * size; k++) {
@@ -735,14 +763,15 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   };
 
   /** 하늘에 뜬 섬의 앞 변 한 줄: 윗변에서 흙과 바위가 내려오고 아래는 뾰족하게 끝난다. 물 칸이면 물줄기가 더 길게 떨어지다 흩어진다. */
-  const hang = (c: HillViewCell, col: number, Y: number, level: number, along: number, leftSide: boolean, put: Put, slotEnd: number) => {
+  const hang = (c: HillViewCell, col: number, Y: number, level: number, along: number, leftSide: boolean, put: Put, slotEnd: number, pit: boolean) => {
     const isle = isles!.get(c.x + c.y * size)!;
     const X = projectView(c.vx, c.vy).x - 16 + col;
     const t = (X + 0.5 - isle.mid) / isle.half;
     const deepAt = Math.sqrt(Math.max(0, 1 - t * t));
     // 몇 픽셀 너비의 바위 줄기마다 길이가 다르다.
     const spike = hash2(X >> 3, isle.id + 3) * 0.55 + hash2(X >> 1, isle.id + 7) * 0.2 + hash2(X >> 5, isle.id + 11) * 0.5;
-    const rock = 9 + Math.round(deepAt * isle.drop * (0.42 + spike * 0.62)) + (level - isle.low) * TERRACE;
+    // 구멍 둘레는 흙과 바위 테두리만 짧게 내려온다.
+    const rock = (pit ? 7 + Math.round(spike * 7) : 9 + Math.round(deepAt * isle.drop * (0.42 + spike * 0.62))) + (level - isle.low) * TERRACE;
     const end = Y + (c.water ? rock + 46 : rock);
     const side = leftSide ? 1 : 2;
     const f = leftSide ? FACE_LEFT : FACE_RIGHT;
@@ -942,7 +971,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const f = leftSide ? FACE_LEFT : FACE_RIGHT;
         const side = leftSide ? 1 : 2;
         if (isles && !front) {
-          hang(c, col, p.y + last, c.level, along, leftSide, put, slotEnd);
+          hang(c, col, p.y + last, c.level, along, leftSide, put, slotEnd, holes!.has(c.vx + (leftSide ? 0 : 1) + (c.vy + (leftSide ? 1 : 0)) * size));
           continue;
         }
         // 바위벽인 자리는 월드 칸으로 정해 이웃 칸과 이어진다.

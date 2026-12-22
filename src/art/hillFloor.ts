@@ -37,7 +37,8 @@ function tileFrame(id: BlockId, c: HillViewCell, snow: boolean) {
 }
 
 /** 다리 칸 하나(32 × (16 + 옆면 + 그림자)). wet은 앞 왼쪽·앞 오른쪽·뒤 왼쪽·뒤 오른쪽 이웃이 물인지 */
-function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: boolean; bl: boolean; br: boolean }, stone?: HillLook['stoneBridge']) {
+function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: boolean; bl: boolean; br: boolean }, stone?: HillLook['stoneBridge'], log?: HillLook['logBridge']) {
+  if (log) return logCell(c, alongU, wet, log);
   const h = TILE_H + DECK + DECK_SHADE;
   // 돌다리는 널 넷 대신 큰 판돌 둘이고, 다리발 대신 두툼한 옆면이다.
   const boards = stone ? 2 : BOARDS;
@@ -76,6 +77,43 @@ function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: bo
       if (leg) put(col, at + k, LEG);
       else put(col, at + k, 0x10222c, 96);
     }
+  }
+  return image;
+}
+
+/** 쓰러진 나무줄기 한 칸(2026-12-22 버섯 숲): 다리 폭 한 칸이 둥근 줄기 하나다. 가운데가 밝고 양옆으로 어두워지며, 길이 방향 껍질 결과 이끼 덩이가 있다. 물 쪽 옆면은 껍질, 다리발은 없다. */
+function logCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: boolean; bl: boolean; br: boolean }, log: NonNullable<HillLook['logBridge']>) {
+  const h = TILE_H + DECK + DECK_SHADE;
+  const image = new ImageData(TILE_W, h);
+  const px = new Uint32Array(image.data.buffer);
+  const put = (x: number, y: number, rgb: number, alpha = 255) => {
+    if (y < h) px[x + y * TILE_W] = ((alpha << 24) | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
+  };
+  const dim = (rgb: number, f: number) => (Math.min(255, ((rgb >> 16) & 255) * f) << 16) | (Math.min(255, ((rgb >> 8) & 255) * f) << 8) | Math.min(255, (rgb & 255) * f);
+  for (let col = 0; col < TILE_W; col++) {
+    const sx = col - 15.5;
+    const r0 = Math.floor(Math.abs(sx) / 2 + 0.5);
+    for (let row = r0; row < TILE_H - r0; row++) {
+      const u = (sx / 16 + (row + 0.5) / 8) / 2;
+      const v = ((row + 0.5) / 8 - sx / 16) / 2;
+      const along = (alongU ? u : v) + (alongU ? c.vx : c.vy);
+      const across = alongU ? v : u;
+      // 둥근 줄기: 가운데(빛이 오는 왼쪽 위로 조금 치우침)가 밝다.
+      const round = Math.sin(Math.PI * Math.min(1, Math.max(0, across * 1.08 - 0.04)));
+      const grain = Math.floor(across * 9);
+      let rgb = log.bark[Math.floor(hash2(grain, Math.floor(along * 3) + 5) * log.bark.length)];
+      if (hash2(grain + 11, Math.floor(along * 6)) > 0.8) rgb = dim(rgb, 0.78);
+      const patch = hash2(Math.floor(along * 2.5), Math.floor(across * 3) + 31);
+      if (patch > 0.72 && round > 0.55) rgb = log.moss[Math.floor(hash2(col + c.vx * 32, row + c.vy * 16) * log.moss.length)];
+      rgb = dim(rgb, 0.48 + 0.66 * round);
+      if (across < 0.07 || across > 0.93) rgb = log.rim;
+      put(col, row, rgb);
+    }
+    const left = sx < 0;
+    if (!(left ? wet.fl : wet.fr)) continue;
+    const at = TILE_H - r0;
+    for (let k = 0; k < DECK; k++) put(col, at + k, k === 0 ? log.rim : dim(log.side[left ? 0 : 1], 1 - k * 0.08));
+    for (let k = DECK; k < DECK + DECK_SHADE; k++) put(col, at + k, 0x10222c, 96);
   }
   return image;
 }
@@ -126,7 +164,7 @@ export function paintHillFloor(ctx: CanvasRenderingContext2D, left: number, data
         continue;
       }
       const alongU = (hill.crossingAxis(c.x, c.y) === 'x') === (view.r % 2 === 0);
-      cg.putImageData(bridgeCell(c, alongU, { fl: wetAt(c.vx, c.vy + 1), fr: wetAt(c.vx + 1, c.vy), bl: wetAt(c.vx - 1, c.vy), br: wetAt(c.vx, c.vy - 1) }, data.look && HILL_LOOKS[data.look].stoneBridge), 0, 0);
+      cg.putImageData(bridgeCell(c, alongU, { fl: wetAt(c.vx, c.vy + 1), fr: wetAt(c.vx + 1, c.vy), bl: wetAt(c.vx - 1, c.vy), br: wetAt(c.vx, c.vy - 1) }, data.look && HILL_LOOKS[data.look].stoneBridge, data.look && HILL_LOOKS[data.look].logBridge), 0, 0);
       ctx.drawImage(cell, p.x - left - TILE_W / 2, p.y);
     }
   }

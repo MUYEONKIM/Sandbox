@@ -5,13 +5,23 @@ import type { BlockId } from '../blocks';
 import type { MapInfo } from './maps';
 import type { Outland } from './outland';
 import { BACKHILL } from './hills/backhill';
+import { BAMBOO } from './hills/bamboo';
+import { CAPE } from './hills/cape';
+import { DESERT } from './hills/desert';
+import { GLACIER } from './hills/glacier';
 import { HOTSPRING } from './hills/hotspring';
+import { LAGOON } from './hills/lagoon';
 import { LAKESIDE } from './hills/lakeside';
 import { MAPLEWOOD } from './hills/maplewood';
+import { MUSHWOOD } from './hills/mushwood';
 import { OLDTEMPLE } from './hills/oldtemple';
 import { REDCANYON } from './hills/redcanyon';
+import { SALTFLAT } from './hills/saltflat';
+import { SKYFALLS } from './hills/skyfalls';
 import { SKYISLE } from './hills/skyisle';
 import { SNOWFIELD } from './hills/snowfield';
+import { VOLCANO } from './hills/volcano';
+import { WINDISLE } from './hills/windisle';
 import { WRECKBEACH } from './hills/wreckbeach';
 
 /**
@@ -80,6 +90,16 @@ export const HILL_MAPS = {
   redcanyon: REDCANYON,
   hotspring: HOTSPRING,
   skyisle: SKYISLE,
+  lagoon: LAGOON,
+  desert: DESERT,
+  bamboo: BAMBOO,
+  volcano: VOLCANO,
+  windisle: WINDISLE,
+  cape: CAPE,
+  saltflat: SALTFLAT,
+  glacier: GLACIER,
+  mushwood: MUSHWOOD,
+  skyfalls: SKYFALLS,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;

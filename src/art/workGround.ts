@@ -1023,7 +1023,15 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     return snow ? mix(c, 0xe6eef6, 0.16) : c;
   };
   const looked: Shader = (gx, gy, sx, sy) => lookedAt(gx, gy, sx, sy, false);
-  const ground = deep ? snowfield : look ? looked : meadowland;
+  // 늘 눈인 맵의 겉모습이 정하면 낮은 단의 눈을 그늘지게 한다(빙하 골짜기: 바닥이 얼음 벽 사이로 낮아 보이게).
+  const shadow = deep ? look?.snowShadow : undefined;
+  const shadowed: Shader | null = shadow
+    ? (gx, gy, sx, sy) => {
+        const t = (4 - Math.min(4, hill.levelAt(Math.floor(gx), Math.floor(gy)))) / 4;
+        return mix(shade(snowfield(gx, gy, sx, sy), 1 - t * shadow[0]), shadow[1], t * shadow[2]);
+      }
+    : null;
+  const ground = deep ? (shadowed ?? snowfield) : look ? looked : meadowland;
   yield;
   const depth = cellDistance(size, 8, 1.5, dryLand, used);
   yield;

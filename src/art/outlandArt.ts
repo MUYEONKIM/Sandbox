@@ -227,7 +227,7 @@ function plainTop(kit: Kit, cell: TopCell) {
   }
 }
 
-const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 9, foot: 1, path: -9, wide: 0, fine: 0, stone: false, grass: false, dirt: false };
+const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 9, foot: 1, path: -9, wide: 0, fine: 0, stone: false, grass: false, dirt: false, out: true };
 
 /** 길·물·벼랑 밑·눈이 걸친 윗면, 겉모습(hillLook.ts)을 정한 맵의 윗면 */
 function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
@@ -624,6 +624,37 @@ function putCloud({ dst, W, H }: Kit, { w, h, px }: Cloud, x0: number, y0: numbe
   }
 }
 
+/** 무지개: 폭포 윗변에서 이만큼 아래가 원의 가운데, 바깥 반지름, 띠 하나의 두께(px), 가장 짙은 곳의 불투명도 */
+const RAINBOW_DROP = 290;
+const RAINBOW_R = 168;
+const RAINBOW_BAND = 5;
+const RAINBOW_ALPHA = 0.62;
+const RAINBOW = [0xe8584a, 0xf2a03e, 0xf6dc5c, 0x7ccc6a, 0x58a8e8, 0x8c74d8];
+
+/** 구름 바다 위에 반투명한 무지개 반원을 섞는다. 두 끝은 구름 속으로 흐려진다. 섬과 폭포는 바닥 그림이 그 위를 덮는다. */
+function paintRainbow({ dst, W, H }: Kit, cx: number, cy: number) {
+  const inner = RAINBOW_R - RAINBOW.length * RAINBOW_BAND;
+  for (let Y = Math.max(0, Math.round(cy - RAINBOW_R)); Y < Math.min(H, Math.round(cy + 4)); Y++) {
+    const dy = Y + 0.5 - cy;
+    for (let X = Math.max(0, Math.round(cx - RAINBOW_R)); X < Math.min(W, Math.round(cx + RAINBOW_R)); X++) {
+      const dx = X + 0.5 - cx;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= RAINBOW_R || d < inner) continue;
+      // 두 끝(원의 가운데 높이 가까이)은 흐려진다.
+      const up = Math.min(1, Math.max(0, -dy / (RAINBOW_R * 0.55)));
+      const a = RAINBOW_ALPHA * up * up * (3 - 2 * up);
+      if (a <= 0.02) continue;
+      const c = RAINBOW[Math.floor((RAINBOW_R - d) / RAINBOW_BAND)];
+      const i = X + Y * W;
+      const o = dst[i];
+      const r = (o & 255) * (1 - a) + ((c >> 16) & 255) * a;
+      const g = ((o >> 8) & 255) * (1 - a) + ((c >> 8) & 255) * a;
+      const b = ((o >> 16) & 255) * (1 - a) + (c & 255) * a;
+      dst[i] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+    }
+  }
+}
+
 function* paintSkySteps(plan: OutlandPlan, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean): Generator<void, HTMLCanvasElement, void> {
   const { r } = view;
   const { size, span, away } = plan;
@@ -705,6 +736,14 @@ function* paintSkySteps(plan: OutlandPlan, out: Outland, view: HillView, frame: 
       t0 = performance.now();
     }
   }
+  if (out.rainbow?.faces.includes(r)) {
+    const { at, level } = out.rainbow;
+    const v = turnPoint(at[0] + 0.5, at[1] + 1, r, size);
+    const p = projectView(v.x, v.y);
+    paintRainbow(kit, p.x - left, p.y - top + 8 - level * TERRACE + RAINBOW_DROP);
+    yield;
+    t0 = performance.now();
+  }
   for (let y = 0; y < H; y++) {
     fadeRow(kit, y);
     if ((y & 7) === 0 && performance.now() - t0 > STEP_MS) {
@@ -767,7 +806,8 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const dst = new Uint32Array(image.data.buffer);
   const fog = outlandFog(out, snow);
   const [fogR, fogG, fogB] = [(fog >> 16) & 255, (fog >> 8) & 255, fog & 255];
-  const patches = snow && !deepSnow ? spritePixels('xmas/snow-patches') : null;
+  // 늘 눈인 맵(data.deepSnow)은 크리스마스를 꺼도 같게 그린다. 끄면 xmas 그림을 읽지 않으므로 눈 얼룩은 크리스마스 눈 맵에만 쓴다.
+  const patches = snow && !deepSnow && !data.deepSnow ? spritePixels('xmas/snow-patches') : null;
   const fogged = (0xff000000 | (fogB << 16) | (fogG << 8) | fogR) >>> 0;
   dst.fill(fogged);
   yield;

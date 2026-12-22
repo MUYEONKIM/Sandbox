@@ -56,6 +56,8 @@ export interface Outland {
   steppedRiver?: true;
   /** 땅 대신 아래에 구름 바다가 깔리고 그 밑으로 먼 대륙이 흐리게 보인다(떠 있는 섬). 맵의 테두리에 벼랑을 잇지 않는다. */
   sky?: true;
+  /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
+  rainbow?: { at: readonly [x: number, y: number]; level: number; faces: readonly number[] };
 }
 
 /** 틀에서 이만큼(칸) 더 나간 데까지 셈한다. 배율 1의 2560 × 1440 화면을 네 방향 모두 덮는다. */
