@@ -16,6 +16,8 @@
  *    화면이 창을 닫아 연결이 끊겨도 EdgeRuntime.waitUntil로 끝까지 적는다(다시 열면 그 턴이 보임).
  * 선택지 턴은 NPC 말 없이 선택지만 만든다(npc_line은 늘 빈 글, 2026-12-20 사용자 "답변을 한다음, 대화를 한번 더 하면서").
  * 화면에 돌려주는 것은 {state, turn, line(빈 글), choices: [{id, text}]}, {state: 'said', line, points, gain, more}, {state: 'tired', line} 등뿐이다(효과·화제·대답·판단 없음).
+ * 기억 메모(2026-12-22, SQL 20261222700000_ai_talk_memory.sql, 스위치 ai.memo_on): begin이 memo: true를 주면 스키마 끝에 memo 칸을 하나 더 받는다. Claude가 새로 기억할 것이 있을 때만 적고,
+ *    대답을 저장한 뒤 화면을 기다리게 하지 않고 ai_memo_note로 넘긴다. 무엇을 넣을지는 SQL이 다시 거른다. 꺼져 있으면 부르기와 스키마가 예전과 같다.
  * 기록(console.log)에는 턴 id, 토큰, 까닭만 남긴다. 플레이어가 쓴 말과 NPC 대답은 남기지 않는다.
  *
  * 환경값(운영: prod\.env와 docker-compose.its.yml의 functions 환경, 로컬: supabase/functions/.env.local)
@@ -65,12 +67,21 @@ const TURN_SCHEMA = {
   },
 } as const;
 
+/** 기억 메모를 켰을 때만 쓰는 모양: 끝에 memo 한 칸(새로 기억할 것, 없으면 빈 글) */
+const MEMO_SCHEMA = {
+  ...TURN_SCHEMA,
+  required: [...TURN_SCHEMA.required, 'memo'],
+  properties: { ...TURN_SCHEMA.properties, memo: { type: 'string' } },
+} as const;
+
 interface Begin {
   state: string;
   turn?: string;
   timeout_ms?: number;
   system?: string[];
   user?: string;
+  /** 기억 메모를 받을 차례인가 */
+  memo?: boolean;
 }
 
 /** Claude 응답에서 쓰는 것만 */
@@ -153,13 +164,15 @@ function parseAsk(text: string): Ask | null {
 interface Turn {
   npc_line: string;
   choices: { slot: number; text: string; reply: string }[];
+  memo?: string;
 }
 
 /** Claude 답이 스키마 모양인가(글 내용은 SQL이 본다) */
-function shapeOk(v: unknown): v is Turn {
+function shapeOk(v: unknown, memo: boolean): v is Turn {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;
-  if (typeof o.npc_line !== 'string' || !Array.isArray(o.choices) || Object.keys(o).length !== 2) return false;
+  if (typeof o.npc_line !== 'string' || !Array.isArray(o.choices) || Object.keys(o).length !== (memo ? 3 : 2)) return false;
+  if (memo && typeof o.memo !== 'string') return false;
   return o.choices.every((c) => {
     if (!c || typeof c !== 'object') return false;
     const x = c as Record<string, unknown>;
@@ -169,9 +182,9 @@ function shapeOk(v: unknown): v is Turn {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** 로컬 시험용 가짜 답(AI_TALK_FAKE). 계획의 slot과 화제로 정해진 글을 만든다. 직접 한 말은 '좋'이 있으면 like, '싫'이 있으면 dislike로 판단한다. */
+/** 로컬 시험용 가짜 답(AI_TALK_FAKE). 계획의 slot과 화제로 정해진 글을 만든다. 직접 한 말은 '좋'이 있으면 like, '싫'이 있으면 dislike로 판단한다. 기억 메모를 켰으면 '좋아'나 '싫어'가 든 말을 그대로 적는다. */
 async function fakeReply(b: Begin): Promise<Reply> {
-  const user = JSON.parse(b.user ?? '{}') as { player_said?: string; flow?: string; plan?: { slots?: { slot: number; effect: string; topic?: string; reply_style?: string }[] } };
+  const user = JSON.parse(b.user ?? '{}') as { player_said?: string; remember_from?: string; flow?: string; plan?: { slots?: { slot: number; effect: string; topic?: string; reply_style?: string }[] } };
   const slots = (user.plan?.slots ?? []).map((s) => ({ ...s, topic: s.topic ?? `${s.slot}번 이어서 할 말` }));
   if (FAKE === 'slow') {
     await sleep((b.timeout_ms ?? 15000) + 500);
@@ -194,6 +207,7 @@ async function fakeReply(b: Begin): Promise<Reply> {
             text: FAKE === 'bad' ? s.topic.repeat(3).slice(0, 30) : s.topic.slice(0, 18),
             reply: `${s.effect} 쪽 대답입니다.${s.reply_style === '묻기' ? ' 어떠세요?' : ''}`,
           })),
+    ...(b.memo ? { memo: /좋아|싫어/.test(heard ?? user.remember_from ?? '') ? (heard ?? user.remember_from ?? '').slice(0, 30) : '' } : {}),
   };
   return { stop_reason: 'end_turn', model: 'fake', content: [{ type: 'text', text: JSON.stringify(out) }], usage };
 }
@@ -207,7 +221,7 @@ async function callClaude(b: Begin, said: boolean): Promise<Reply> {
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     thinking: { type: 'between_tools' },
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: TURN_SCHEMA } },
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: b.memo ? MEMO_SCHEMA : TURN_SCHEMA } },
     system: (said && judge ? [common, card, judge] : [common, card]).map((text) => ({ type: 'text', text, cache_control: { type: 'ephemeral' } })),
     messages: [{ role: 'user', content: b.user ?? '{}' }],
   };
@@ -260,13 +274,30 @@ async function make(b: Begin, said: boolean): Promise<unknown> {
     } catch {
       // 아래에서 모양 탈락
     }
-    if (!shapeOk(out)) why = 'check json';
+    if (!shapeOk(out, b.memo === true)) why = 'check json';
   }
   const ok = why === null ? (out as Turn) : null;
+  if (!ok && !said) return await rpc('ai_talk_fail', { turn, reason: why, usage, api_error: false });
   // 판단이 없거나 세 가지 밖이면 SQL이 보통으로 본다. 직접 한 말은 대답을 쓸 수 없어도 SQL이 그 NPC의 talk_dodge 한 줄로 대신한다
-  if (said) return await rpc('ai_say_finish', { say: turn, answer: ok?.npc_line ?? null, usage, why, judge: ok?.choices[0]?.text ?? null });
-  if (!ok) return await rpc('ai_talk_fail', { turn, reason: why, usage, api_error: false });
-  return await rpc('ai_talk_finish', { turn, said: ok.npc_line, options: ok.choices, usage });
+  const done = said
+    ? await rpc('ai_say_finish', { say: turn, answer: ok?.npc_line ?? null, usage, why, judge: ok?.choices[0]?.text ?? null })
+    : await rpc('ai_talk_finish', { turn, said: ok!.npc_line, options: ok!.choices, usage });
+  if (ok?.memo) later(note(turn, ok.memo));
+  return done;
+}
+
+/** 화면이 연결을 끊거나 답을 먼저 보내도 끝까지 한다 */
+function later(work: Promise<unknown>) {
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
+}
+
+/** 기억 메모를 넘긴다(대답을 저장한 뒤). 실패해도 대화에는 영향이 없다. 기록에는 결과 낱말만 */
+async function note(turn: string, memo: string) {
+  try {
+    console.log(JSON.stringify({ fn: 'ai-talk', turn, memo: await rpc<string>('ai_memo_note', { turn, memo }) }));
+  } catch (e) {
+    console.log(JSON.stringify({ fn: 'ai-talk', turn, memo: 'error', reason: reasonOf(e) }));
+  }
 }
 
 Deno.serve(async (req) => {
@@ -297,7 +328,7 @@ Deno.serve(async (req) => {
       return { state: 'fail' };
     });
     // 화면이 창을 닫아 연결이 끊겨도 끝까지 적는다
-    if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
+    later(work);
     return reply(await work, 200, origin);
   } catch (e) {
     console.log(JSON.stringify({ fn: 'ai-talk', result: 'error', reason: reasonOf(e) }));

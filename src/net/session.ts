@@ -19,6 +19,7 @@ import type { HeldArm } from '../game/weaponGlow';
 import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from '../game/pets';
 import { isPetAct, type PetAct } from './pets';
 import { XMAS } from '../game/xmasFlag';
+import { noteMapVisit } from './mapVisits';
 import { supabase } from './supabase';
 import { decorRowKey, readTownDecor, readTownFloor, removeTownDecor, removeTownFloor } from './townDecor';
 
@@ -712,6 +713,8 @@ export class GameSession {
     await supabase.realtime.setAuth();
     await this.joinMap();
     this.joinOnline();
+    // 언덕 맵에서 껐다가 다시 접속한 때
+    void noteMapVisit(this.mapId);
 
     // 서버만 보낼 수 있는 채널이다. 체력, 회피, 레벨 알림은 맵과 상관없이 모든 플레이어에게 전달된다.
     this.chat
@@ -994,6 +997,7 @@ export class GameSession {
     else if (previous) void dropChannel(previous);
     await this.joinMap();
     await saved;
+    void noteMapVisit(mapId);
   }
 
   /**
