@@ -115,7 +115,7 @@ import {
 } from '../config';
 import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, toView, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
-import { TAILS_SPRITE, TownTails } from './townTails';
+import { TAIL_SCALE, tailsSprite, TownTails } from './townTails';
 import { benchArt, benchTurnAt, isTownDeepSnow, isTownLeafy, isTownSnowBlock, TOWN_FURNITURE, TOWN_RAILS, townRailMask } from './townPlan';
 import {
   addDecorRemoved,
@@ -2477,7 +2477,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === DEFAULT_MAP) this.showTownFurniture();
     // 시작마을 길 꼬리(2026-12-24): 맵 끝의 길을 배경 산책로까지 잇는 조각. 화면을 돌리면 그 방향 조각으로 바꾼다.
     if (id === DEFAULT_MAP) {
-      this.spriteTexture(TAILS_SPRITE);
+      // 배경 그림과 같은 거르기로 키운다(조각이 배경 산책로와 같은 결로 보이게)
+      setBackdropFilter(this.textures.get(this.spriteTexture(tailsSprite(XMAS))), this.cameras.main.zoom * TAIL_SCALE);
       this.mapImages.push(...this.townTails.show(viewTurn(), XMAS, this.dayPhase));
       this.viewRelayout.push(() => this.townTails.relayout(viewTurn()));
     } else this.townTails.clear();

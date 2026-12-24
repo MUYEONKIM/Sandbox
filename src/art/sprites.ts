@@ -631,8 +631,9 @@ const NAMES = [
   'village/ground-field-snow-r1',
   'village/ground-field-snow-r2',
   'village/ground-field-snow-r3',
-  // 시작마을 길 꼬리 조각 묶음(2026-12-24, game/townTails.ts)
-  'village/tails',
+  // 시작마을 길 꼬리 조각 묶음(2026-12-24, game/townTails.ts). 철에 맞는 하나만 읽는다(skipped).
+  'village/tails-autumn',
+  'village/tails-snow',
   // 언덕 맵의 대표 장소와 유적(2026-12-20). 돌 수호상·등대·천년 단풍나무는 ChatGPT 그림(art-source/landmark/process.py), 나머지는 모험 맵 꾸밈 시트에서 잘라 낸 것(pack.py).
   // 그 맵에 들어갈 때만 읽는다(skipped, hillMaps.ts hillSprites). land/는 여러 칸 소품(땅 점은 town/ 규칙), ruin/은 한 칸(칸 가운데 = 너비 / 2, 높이 - 9).
   'land/cg-arch',
@@ -1720,6 +1721,7 @@ function skipped(name: string) {
   if (name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('npc/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
+  if (name.startsWith('village/tails-')) return name.endsWith('-snow') !== XMAS;
   const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);
   if (field) return (field[1] !== undefined) !== XMAS || Number(field[2] ?? 0) !== savedVillageTurn();
   const views = VILLAGE_VIEW_OF.get(name);
