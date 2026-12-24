@@ -158,13 +158,11 @@ export interface MapInfo {
   links: Partial<Record<Corner, MapId>>;
   /** 작업장이면 true. 이 맵에서 자원을 캘 수 있다. */
   work?: boolean;
-  /** true면 공격이 막힌다. 서버도 같은 맵을 막으므로 바꾸면 SQL도 함께 바꾼다. 지금은 시작마을뿐이다(2026-11-11 사용자 요청). */
-  safe?: boolean;
   /** true면 늘 어둡고 내 손전등 시야만 보인다(전쟁터, 2026-11-13 사용자 요청). */
   dark?: boolean;
   /** 던전이면 true. 몬스터가 나오고, 블록을 놓을 수 없고, 사람끼리는 총알이 맞지 않는다. */
   dungeon?: boolean;
-  /** 모험 맵이면 true. 몬스터는 보이지 않고, 걸으면 조우 게이지가 차서 혼자 하는 전투가 열린다. 블록과 공격이 없다. */
+  /** 모험 맵이면 true. 몬스터는 보이지 않고, 걸으면 조우 게이지가 차서 혼자 하는 전투가 열린다. 블록은 없다. */
   adventure?: boolean;
   /** 맵 밖(빈 땅) 배경색. mood가 없을 때 쓴다(모험 맵, 디자인 세션 자료의 background). */
   background?: string;
@@ -184,7 +182,6 @@ export const MAPS: Record<MapId, MapInfo> = {
     color: 0xa5d04f,
     accent: 0x9df08f,
     links: { right: 'farm', left: 'forest' },
-    safe: true,
   },
   snow: {
     name: '설원',
@@ -295,23 +292,23 @@ export const MAPS: Record<MapId, MapInfo> = {
     background: '#05081a',
     links: {},
   },
-  // 시작마을 빌라(2026-11-27, 디자인 세션 11 villa.json): 로비·엘리베이터·2층 복도·옥상·방 열. 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 villa로 시작하는 맵을 막음).
-  villa1: { name: '빌라 1층', floor: [], floorTop: BLOCK_TOP, color: 0xcfc6b4, accent: 0xffb37a, links: {}, safe: true },
-  villa_lift: { name: '엘리베이터', floor: [], floorTop: BLOCK_TOP, color: 0x8a929c, accent: 0xbfe6ff, links: {}, safe: true },
-  villa2: { name: '빌라 2층', floor: [], floorTop: BLOCK_TOP, color: 0xb9ae98, accent: 0xffb37a, links: {}, safe: true },
-  villa3: { name: '빌라 옥상', floor: [], floorTop: BLOCK_TOP, color: 0x5f8a62, accent: 0x8fd0ff, links: {}, safe: true },
+  // 시작마을 빌라(2026-11-27, 디자인 세션 11 villa.json): 로비·엘리베이터·2층 복도·옥상·방 열. 공격은 다른 맵처럼 된다(2026-12-24).
+  villa1: { name: '빌라 1층', floor: [], floorTop: BLOCK_TOP, color: 0xcfc6b4, accent: 0xffb37a, links: {} },
+  villa_lift: { name: '엘리베이터', floor: [], floorTop: BLOCK_TOP, color: 0x8a929c, accent: 0xbfe6ff, links: {} },
+  villa2: { name: '빌라 2층', floor: [], floorTop: BLOCK_TOP, color: 0xb9ae98, accent: 0xffb37a, links: {} },
+  villa3: { name: '빌라 옥상', floor: [], floorTop: BLOCK_TOP, color: 0x5f8a62, accent: 0x8fd0ff, links: {} },
   ...(Object.fromEntries(
     VILLA_ROOMS.map((room): [VillaRoomId, MapInfo] => [
       villaRoomId(room),
-      { name: `${room}호`, floor: [], floorTop: BLOCK_TOP, color: 0xd9d4c8, accent: 0xffb37a, links: {}, safe: true },
+      { name: `${room}호`, floor: [], floorTop: BLOCK_TOP, color: 0xd9d4c8, accent: 0xffb37a, links: {} },
     ]),
   ) as Record<VillaRoomId, MapInfo>),
-  // 시작마을 단독주택 안(2026-12-18, homes.ts): 집마다 맵 하나. 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 home으로 시작하는 맵을 막음).
+  // 시작마을 단독주택 안(2026-12-18, homes.ts): 집마다 맵 하나. 공격은 다른 맵처럼 된다(2026-12-24).
   ...(Object.fromEntries(
-    HOMES.map((h): [HomeId, MapInfo] => [h.id, { name: h.name, floor: [], floorTop: BLOCK_TOP, color: 0xd9d4c8, accent: 0xffb37a, links: {}, safe: true }]),
+    HOMES.map((h): [HomeId, MapInfo] => [h.id, { name: h.name, floor: [], floorTop: BLOCK_TOP, color: 0xd9d4c8, accent: 0xffb37a, links: {} }]),
   ) as Record<HomeId, MapInfo>),
-  // 캠프파이어 맵(2026-11-28, 디자인 세션 14 camp-map.json): 산속 밤하늘 아래 모닥불. 마을 광장 옆 산길 아치로 간다. 공격·블록이 막힌다.
-  campfire: { name: '캠프파이어', floor: [], floorTop: BLOCK_TOP, color: 0x3a3226, accent: 0xffb36a, background: '#04061a', links: {}, safe: true },
+  // 캠프파이어 맵(2026-11-28, 디자인 세션 14 camp-map.json): 산속 밤하늘 아래 모닥불. 마을 광장 옆 산길 아치로 간다. 블록이 막힌다(공격은 2026-12-24부터 된다).
+  campfire: { name: '캠프파이어', floor: [], floorTop: BLOCK_TOP, color: 0x3a3226, accent: 0xffb36a, background: '#04061a', links: {} },
   // 4층 발코니(2026-11-27, 비밀 아님). 맵 밖은 시간대마다 바뀌는 도시 풍경이다(src/game/cityViews.ts).
   balcony4: {
     name: '아이티공간 4층 발코니',
@@ -321,8 +318,8 @@ export const MAPS: Record<MapId, MapInfo> = {
     accent: 0xbfe6ff,
     links: {},
   },
-  // 상점 안(2026-11-15 사용자 요청). 시작마을 가게라 공격이 막힌다(에이전트가 정함, 서버 hit_player에도 있음).
-  // 노동청 안과 농협 안(2026-11-16 사용자 "둘 다 만들어"). 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 막음).
+  // 상점 안(2026-11-15 사용자 요청). 공격은 다른 맵처럼 된다(2026-12-24).
+  // 노동청 안과 농협 안(2026-11-16 사용자 "둘 다 만들어"). 공격은 다른 맵처럼 된다(2026-12-24).
   labor: {
     name: '노동청',
     floor: [],
@@ -330,7 +327,6 @@ export const MAPS: Record<MapId, MapInfo> = {
     color: 0x8a6a48,
     accent: 0xffd84d,
     links: {},
-    safe: true,
   },
   farmcoop: {
     name: '농협',
@@ -339,9 +335,8 @@ export const MAPS: Record<MapId, MapInfo> = {
     color: 0x8a6a40,
     accent: 0xf2d16b,
     links: {},
-    safe: true,
   },
-  // 성형외과 안(2026-12-06 사용자 "마을에 성형외과를 하나 지어서, 거기서 의사선생님한테 말걸면 창이 뜨는거로"). 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 'clinic'을 막음).
+  // 성형외과 안(2026-12-06 사용자 "마을에 성형외과를 하나 지어서, 거기서 의사선생님한테 말걸면 창이 뜨는거로"). 공격은 다른 맵처럼 된다(2026-12-24).
   clinic: {
     name: '성형외과',
     floor: [],
@@ -349,9 +344,8 @@ export const MAPS: Record<MapId, MapInfo> = {
     color: 0xd6e6e2,
     accent: 0x7fd6c4,
     links: {},
-    safe: true,
   },
-  // 대장간 안(2026-11-16). 시작마을 건물 안이라 공격이 막힌다(서버 hit_player도 'smithy'를 막음).
+  // 대장간 안(2026-11-16). 공격은 다른 맵처럼 된다(2026-12-24).
   smithy: {
     name: '대장간',
     floor: [],
@@ -359,7 +353,6 @@ export const MAPS: Record<MapId, MapInfo> = {
     color: 0x6b4a3a,
     accent: 0xff9a3c,
     links: {},
-    safe: true,
   },
   mart: {
     name: '상점',
@@ -368,7 +361,6 @@ export const MAPS: Record<MapId, MapInfo> = {
     color: 0xd9d4c8,
     accent: 0xb58cff,
     links: {},
-    safe: true,
   },
   // 증권거래소 안
   exchange: {
@@ -458,7 +450,7 @@ export const MAPS: Record<MapId, MapInfo> = {
     mood: { color: 0x1a0207, alpha: 0.5, background: '#0b0305' },
   },
   // 모험 맵(2026-11-18). 모양, 바닥, 꾸밈, 포탈 자리는 디자인 세션 자료(adv-maps.json)를 읽는다(map.ts generateMap).
-  // 나가는 포탈은 없다(마을로는 귀환과 BP 0뿐, 기획 3장). 공격은 서버 hit_player도 막는다. accent는 입구 맵 지역 포탈 색(디자인 세션 시안).
+  // 나가는 포탈은 없다(마을로는 귀환과 BP 0뿐, 기획 3장). accent는 입구 맵 지역 포탈 색(디자인 세션 시안).
   // v5(2026-11-21, 디자인 adventure-maps-v5.md): 지역마다 맵 넷(들머리, 왼길, 오른길, 보스 마당). 바탕은 맵 자료 background, 색은 그 지역 지금 색(에이전트가 정함).
   // 이름은 장소 분위기에 맞춘 이름(2026-11-21 사용자 "맵이름도 분위기에 걸맞게 바꿔줘", 이름은 에이전트가 정함). 맵 자료 name('지역 + 번호')은 화면에 쓰지 않는다.
   // 바탕(빈 땅) 색은 2026-11-22 밝기 수정으로 디자인 adventure-brightness.md 4절 새 색이다(구름 정원은 그대로, 지옥 분위기 덮개 50% → 20%). 맵 자료 background는 예전 값이고 게임은 읽지 않는다.
@@ -522,7 +514,7 @@ export const MAPS: Record<MapId, MapInfo> = {
 };
 
 function adventureInfo(name: string, color: Color, accent: Color, background: string): MapInfo {
-  return { name, floor: GRASS, floorTop: BLOCK_TOP, color, accent, links: {}, safe: true, adventure: true, background };
+  return { name, floor: GRASS, floorTop: BLOCK_TOP, color, accent, links: {}, adventure: true, background };
 }
 
 /** 모험 지역 맵 다음 지역 포탈 색(디자인 세션 시안: 빨강) */

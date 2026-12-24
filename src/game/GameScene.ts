@@ -543,6 +543,10 @@ interface OtherPetTag {
 const PORTAL_TAG_HEIGHT = 44;
 const PORTAL_FRAME_MS = 100;
 
+/** 대화창 뒤에 까는 게임 화면의 가로 크기와 흐린 정도(제가 정한 것) */
+const STILL_WIDTH = 560;
+const STILL_BLUR = 1.2;
+
 /** 연기가 나는 굴뚝 꼭대기의 위치 (건물 그림 기준 픽셀): 노동청 옥상 배기통, 대장간 벽돌 굴뚝(forge-art.md) */
 const CHIMNEYS: Partial<Record<string, { x: number; y: number }>> = { inn: { x: 91, y: 3 }, smithy: { x: 93, y: 7 } };
 const SMOKE_FRAMES = ['Smoke0000', 'Smoke0001', 'Smoke0002'] as const;
@@ -4621,15 +4625,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return !windowOpen && !this.traveling && !this.down && !this.advBusy;
   }
 
-  /** 시작마을처럼 공격이 막힌 맵인지 */
-  private get isSafeMap() {
-    return MAPS[this.mapId].safe === true;
-  }
-
-  private get safeName() {
-    return this.mapId === DEFAULT_MAP ? '시작마을' : MAPS[this.mapId].name;
-  }
-
   private advancePlayer(delta: number) {
     const wasMoving = this.me.moving;
     this.me.update(delta);
@@ -4765,7 +4760,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const w = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
     const arm = this.inventory.selectedArm;
-    if (arm && !this.isSafeMap && this.workStartedAt === null && this.tappedTarget(w.x, w.y)) {
+    if (arm && this.workStartedAt === null && this.tappedTarget(w.x, w.y)) {
       this.press = null;
       this.clearRoute();
       this.workGoal = null;
@@ -5652,10 +5647,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.stopWork();
       return;
     }
-    if (!MAPS[this.mapId].work) {
-      this.hud.toast('여기선 할 일이 없습니다', '노동청에 가서 일감을 받으세요');
-      return;
-    }
+    if (!MAPS[this.mapId].work) return;
     const spot = this.world.spotNear(this.me.tile);
     if (!spot) {
       this.hud.toast('손이 안 닿습니다', '자원 바로 옆에 붙어서 F를 누르세요');
@@ -6294,13 +6286,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /**
    * 무기를 들고 있으면 마우스 쪽으로 겨누고 커서를 조준점으로 바꾼다. 고른 칸이 무기면 모든 맵에서 손에 들고(2026-11-28 무기 금빛),
-   * 공격 금지 맵에서는 겨누지 않고 내려 든다. 작업 중에는 들지 않는다(쓰러지면 Avatar가 숨김).
+   * 공격은 어느 맵에서나 된다(2026-12-24 사용자 "공격은 모든 공간 어디에서든 다 할 수 있다"). 작업 중에는 들지 않는다(쓰러지면 Avatar가 숨김).
    */
   private updateAim() {
     const selected = this.inventory.selectedArm;
     this.trackArm(selected);
     this.me.hold(this.workStartedAt === null ? (selected?.kind ?? null) : null, selected?.gear?.level ?? 0);
-    const arm = this.down || this.isSafeMap || this.workStartedAt !== null ? null : selected;
+    const arm = this.down || this.workStartedAt !== null ? null : selected;
     const key = arm?.key ?? null;
     if (key !== this.armedWith) {
       this.armedWith = key;
@@ -6326,7 +6318,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 연사 무기는 누르고 있는 동안 계속 쏜다. */
   private updateAutoFire() {
     const arm = this.inventory.selectedArm;
-    if (!arm || !WEAPONS[arm.kind].auto || !this.canAct || this.isSafeMap) return;
+    if (!arm || !WEAPONS[arm.kind].auto || !this.canAct) return;
     // 휴대폰은 걸으려고 누른 손가락으로 쏘지 않도록 플레이어를 눌렀을 때만 연사한다.
     if (this.input.activePointer.wasTouch && !this.touchFiring) return;
     if (this.input.activePointer.leftButtonDown()) this.attack(arm);
@@ -6344,8 +6336,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (this.farmClick()) return;
     const arm = this.inventory.selectedArm;
-    if (arm && this.isSafeMap) this.notice(`${this.safeName}은 비무장지대입니다`, '이곳에서는 무기를 쓸 수 없습니다.');
-    else if (arm) this.attack(arm);
+    if (arm) this.attack(arm);
     else if (!isGearRef(this.inventory.selectedStack?.id)) this.placeBlock();
   }
 
@@ -6591,9 +6582,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private bulletTargets(): BulletTarget[] {
-    // 던전에서는 몬스터만 맞는다. 같이 사냥하는 사람끼리 총알이 맞지 않게 한다(에이전트가 정함).
-    // 작업장은 사람과 몬스터 둘 다 맞는다(2026-11-29, 작업장은 PK가 되는 곳).
-    if (this.monsters && isDungeon(this.mapId)) return this.monsters.targets();
+    // 어느 맵에서나 사람과 몬스터 둘 다 맞는다(2026-12-24 사용자 "공격은 모든 공간 어디에서든 다 할 수 있다". 그전에는 던전에서 몬스터만 맞았다).
     const targets: BulletTarget[] = [];
     const add = (id: string, avatar: Avatar) => {
       if (avatar.isDown) return;
@@ -7811,6 +7800,36 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const resident of this.residents.all) if (resident.spec) this.tags.setMark(resident.tag, mark(resident.spec.id));
   }
 
+  /**
+   * 대화창 뒤에 깔 게임 화면 한 장(ui/vnScreen.ts still). 다음에 그려진 화면을 STILL_WIDTH로 줄이며 살짝 흐려, 늘려 보일 때 부드럽게 번진다.
+   * 말을 거는 동안 한 번만 만들고, 그 뒤로는 게임 화면을 그리지 않으므로(cover) 흐리게 하는 일이 매 프레임 들지 않는다.
+   */
+  private talkStill() {
+    return new Promise<HTMLCanvasElement | null>((done) => {
+      const cam = this.cameras.main;
+      const { visible } = cam;
+      cam.setVisible(true);
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
+        cam.setVisible(visible);
+        const from = this.game.canvas;
+        const still = document.createElement('canvas');
+        still.width = Math.min(STILL_WIDTH, from.width);
+        still.height = Math.max(1, Math.round((from.height * still.width) / from.width));
+        const g = still.getContext('2d');
+        if (!g) {
+          done(null);
+          return;
+        }
+        g.imageSmoothingQuality = 'high';
+        // 가장자리가 비치지 않게 흐려지는 만큼 넘치게 그린다. filter를 모르는 브라우저(오래된 사파리)에서는 줄인 것만으로 흐려진다.
+        if ('filter' in g) g.filter = `blur(${STILL_BLUR}px)`;
+        const over = STILL_BLUR * 3;
+        g.drawImage(from, -over, -over, still.width + over * 2, still.height + over * 2);
+        done(still);
+      });
+    });
+  }
+
   /** 대화창에 넘기는 하트 이벤트 장면: 머리 위에 하트가 뜬 NPC면 평소 대화보다 먼저 장면을 보이고, 끝까지 보면 서버에 적는다 */
   private heartIntro(id: string): NpcTalkOptions['intro'] {
     if (heartBook.markOf(id, this.affinity.pointsOf(id)) !== 'heart') return undefined;
@@ -7888,6 +7907,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       face: jobNpcFace(this, npc.spec),
       portrait: npcPortrait(id),
       ...talkBackdrop(this.mapId),
+      still: () => this.talkStill(),
       cover: (on) => this.cameras.main.setVisible(!on),
       fond: fondOf(id),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
@@ -7942,6 +7962,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       face: residentFace(this, spec.id),
       portrait: npcPortrait(spec.id),
       ...talkBackdrop(this.mapId),
+      still: () => this.talkStill(),
       cover: (on) => this.cameras.main.setVisible(!on),
       fond: fondOf(spec.id),
       gift: npcGift(this.affinity, this.economy, spec.id, 'resident'),
@@ -10222,8 +10243,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.onPersonCard?.({ id: friend.id, nickname: friend.nickname, title: friend.title, seenAt: friend.seenAt });
       return true;
     }
-    // 접속한 다른 사람은 공격이 없는 맵에서만(싸우는 맵에서는 누르면 쏜다)
-    if (!this.isSafeMap) return false;
+    // 접속한 다른 사람은 무기를 들지 않았을 때만(들고 있으면 누를 때 쏜다)
+    if (this.inventory.selectedArm) return false;
     for (const [id, avatar] of this.others) {
       if (!avatar.sprite.visible || !avatar.sprite.getBounds().contains(at.x, at.y)) continue;
       const nickname = this.tags.nameOf(id);
