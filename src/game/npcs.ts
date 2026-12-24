@@ -21,10 +21,11 @@ import type { Tile } from './world';
  * - NPC 칸은 지나갈 수 없고 블록을 놓을 수 없다(map.ts가 solid로 막음). 예전 창구 칸은 빈 바닥이다.
  * - 안내 문구는 없다. 범위에 들어오면 나를 돌아보는 것만 한다.
  * - 언덕 맵의 NPC(2026-12-24, hillNpcs.ts)는 업무 창이 없고, 그림이 한 명에 한 장이며, 이름과 대사를 DB에서 받은 뒤에 말을 걸 수 있다.
+ *   2026-12-25부터 같은 틀로 건물 안 방에도 서고, 앉은 자리에 올려 그리며(rise), 가게를 여는 사람도 있다(opens와 workLabel).
  */
 
 /** NPC가 여는 창(예전 창구 포탈의 to) */
-export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | GameId;
+export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | 'city-grocery' | 'city-gift' | GameId;
 
 export interface NpcSpec {
   id: string;
@@ -45,6 +46,12 @@ export interface NpcSpec {
   wide?: boolean;
   /** 짧은 동작: 장 차례와 한 장 시간 */
   action: { frames: readonly number[]; frameMs: number };
+  /** 앉은 자리의 높이(px): 그 칸의 가구에 앉은 사람은 그림을 이만큼 올려 그린다 */
+  rise?: number;
+  /** 앉은 가구가 차지한 칸들: 이 칸들 가운데 가장 앞 칸보다 앞에 그린다(등받이 없는 벤치) */
+  over?: readonly Tile[];
+  /** 대화창에서 opens 창을 여는 단추의 이름. 없으면 '업무 창으로' */
+  workLabel?: string;
 }
 
 export const NPC_TALK_RANGE = 4;
@@ -140,6 +147,9 @@ export interface Npc {
 }
 
 const gap = () => ACTION_GAP_MS[0] + Math.random() * (ACTION_GAP_MS[1] - ACTION_GAP_MS[0]);
+
+/** 그림 깊이: 선 칸 바로 앞. 가구에 앉았으면 그 가구의 가장 앞 칸 바로 앞(지금 보기 방향으로 잰다) */
+const npcDepth = ({ x, y, over }: NpcSpec) => (over ? Math.max(...over.map((cell) => depthOf(cell.x, cell.y))) : depthOf(x, y)) + 1;
 
 /** 다시 고르지 않는 바로 앞 줄 수 */
 const RECENT_LINES = 3;
@@ -299,9 +309,9 @@ export class NpcCrew {
       const flip = restFlip(spec);
       if (spec.sheet && !this.scene.textures.exists(spec.sheet)) this.scene.textures.addSpriteSheet(spec.sheet, sprite(spec.sheet), { frameWidth: NPC_W, frameHeight: NPC_H });
       const image = this.scene.add
-        .image(c.x, c.y, spec.sheet ?? NPC_TEXTURE, spec.row * PER_ROW + this.idle)
+        .image(c.x, c.y - (spec.rise ?? 0), spec.sheet ?? NPC_TEXTURE, spec.row * PER_ROW + this.idle)
         .setOrigin(0.5, NPC_FOOT_Y / NPC_H)
-        .setDepth(depthOf(spec.x, spec.y) + 1)
+        .setDepth(npcDepth(spec))
         .setFlipX(flip);
       const tag = `npc-${id}-${spec.id}`;
       const silent = !!spec.sheet;
@@ -351,7 +361,7 @@ export class NpcCrew {
     for (const npc of this.list) {
       const c = this.ground(npc.spec.x, npc.spec.y);
       npc.flip = restFlip(npc.spec);
-      npc.image.setPosition(c.x, c.y).setDepth(depthOf(npc.spec.x, npc.spec.y) + 1).setFlipX(npc.flip);
+      npc.image.setPosition(c.x, c.y - (npc.spec.rise ?? 0)).setDepth(npcDepth(npc.spec)).setFlipX(npc.flip);
     }
     this.seen = { x: Number.NaN, y: Number.NaN };
   }

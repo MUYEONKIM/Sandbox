@@ -28,6 +28,7 @@ import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
 import { cookPlaceAt, cookPlaceTapped } from './cooking';
 import type { CookWindow } from '../ui/cooking';
+import type { CityShopWindow } from '../ui/cityShop';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
 import { heartBook } from '../net/heartScene';
@@ -899,6 +900,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   petCare: PetCare | null = null;
   /** 요리 창(2026-12-27, main.ts가 건다) */
   cookWindow: CookWindow | null = null;
+  /** 사람이 지키는 가게 창(2026-12-25, main.ts가 건다) */
+  cityShop: CityShopWindow | null = null;
   private petSent = '';
   /** NPC 친밀도(2026-12-11 NPC 생활 3단계, net/npcAffinity.ts). 서버 시각 차이도 여기서 잰다(F-05). */
   private readonly affinity = new NpcAffinity();
@@ -4949,6 +4952,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.dungeonWindow.isOpen ||
       this.coop.isOpen ||
       this.shop.isOpen ||
+      this.cityShop?.isOpen ||
       this.forge.isOpen ||
       this.castle.isOpen ||
       this.fame.isOpen ||
@@ -6199,7 +6203,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (onFoot && canTurn(to)) saveTurn(to, viewTurn());
     this.bakeAhead(to);
     // 자료로 더한 방의 소품 그림(city/)은 처음에 읽지 않으므로 어두워지는 동안 읽는다(cityRooms.ts roomSprites).
-    const roomArt = roomSprites(to).flatMap(spriteViews).filter((name) => !hasSprite(name));
+    const roomArt = [...roomSprites(to).flatMap(spriteViews), ...(isCityRoom(to) ? hillNpcSprites(to) : [])].filter((name) => !hasSprite(name));
     const roomReady = roomArt.length ? ensureSprites(roomArt) : null;
     const arrive = () => {
       if (riding) sound.play('elevator');
@@ -8061,6 +8065,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (to === 'counter') this.castle.open();
     else if (to === 'trade') this.exchange.open();
     else if (to === 'look') this.openLook();
+    else if (to === 'city-grocery' || to === 'city-gift') this.cityShop?.openShop(to === 'city-grocery' ? 'grocery' : 'gift', this.session.flush());
     else if (isGame(to)) this.casino.open(to);
     else return false;
     return true;
@@ -8277,12 +8282,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!npc || !this.npcs.all.includes(npc) || this.npcTalk) return;
     this.office.close();
     this.shop.close();
+    this.cityShop?.close();
     this.coop.close();
     this.forge.close();
     this.castle.close();
     this.exchange.close();
     this.casino.close();
     this.openJobTalk(npc);
+  }
+
+  /** 사람이 지키는 가게 창(cityShop)의 [이야기]: main.ts가 단추에 건다 */
+  talkFromCityShop() {
+    this.talkFromWork();
   }
 
   /** 직업 NPC 대화창: 큰 얼굴·직함·하트·대사 한 줄과 [업무 창으로](그 NPC의 원래 업무 창). 친밀도는 주민과 같은 규칙(그날 처음 열 때 +3). */
@@ -8312,7 +8323,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       cover: (on) => this.cameras.main.setVisible(!on),
       fond: fondOf(id),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
-      gift: npcGift(this.affinity, this.economy, id, npc.spec.opens ? 'job' : 'resident', () => void this.economy.refreshDiscountsAgain()),
+      // DB에 글이 있는 NPC(hillNpcs.ts)는 가게를 열어도 이야기만 하는 NPC로 친다(서버 content_npcs.kind 'resident')
+      gift: npcGift(this.affinity, this.economy, id, npc.spec.opens && !npc.spec.sheet ? 'job' : 'resident', () => void this.economy.refreshDiscountsAgain()),
       // AI 대화(선택지, 직접 쓴 말)로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
       ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), () => void this.economy.refreshDiscountsAgain()),
       intro: this.heartIntro(id),
@@ -8324,6 +8336,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       toWork: opens && (() => {
         if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(opens, npc);
       }),
+      workLabel: npc.spec.workLabel,
       closed: () => {
         this.npcTalk = null;
         this.talkingNpc = null;

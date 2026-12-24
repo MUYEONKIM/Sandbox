@@ -137,6 +137,8 @@ export interface NpcTalkOptions {
   favor?: NpcTalkFavor;
   /** 직업 NPC: [업무 창으로]를 누르면 */
   toWork?: () => void;
+  /** 그 단추의 이름(가게를 여는 사람은 '물건 보기'). 없으면 '업무 창으로' */
+  workLabel?: string;
   /** 닫힐 때(어느 단추든, Esc든) */
   closed: () => void;
 }
@@ -671,7 +673,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   }
   if (options.toWork) {
     const toWork = options.toWork;
-    modal.button('업무 창으로', () => {
+    modal.button(options.workLabel ?? '업무 창으로', () => {
       // 대화창을 먼저 닫고(닫힐 때 GameScene이 대화 상태를 비운다) 업무 창을 연다.
       window.setTimeout(toWork, 0);
     });
