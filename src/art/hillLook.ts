@@ -1,10 +1,11 @@
+import { bone, mist } from './hillLook2';
 import { hash2 } from './pixels';
 
 /**
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -93,6 +94,8 @@ export interface HillLook {
   snowShadow?: readonly [dark: number, color: number, amount: number];
   /** 맵 밖이 하늘인 떠 있는 섬들: 섬 밑면을 그리고 빈 하늘에 이 색(밝은 쪽부터)의 구름을 깐다. */
   sky?: readonly number[];
+  /** sky와 함께 쓴다. 섬이 떠 있지 않고 안개 속에서 솟은 돌기둥이다: 밑동이 뾰족하게 끝나지 않고 길게 곧게 내려가 안개빛에 잠긴다(terrainArt.ts hang). */
+  pillars?: true;
   /** 나무다리 대신 돌다리 */
   stoneBridge?: { slab: readonly number[]; gap: number; rim: number; side: readonly number[] };
   /** 나무다리 대신 쓰러진 나무줄기: 다리 한 칸 폭이 둥근 줄기 하나이고, 나무껍질 결과 이끼가 있다(hillFloor.ts) */
@@ -963,4 +966,4 @@ const falls: HillLook = {
   rim: [0x52b06c, 0x48a764],
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls };
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone };

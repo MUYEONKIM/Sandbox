@@ -16,7 +16,7 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'backhill', side: 'west', from: 40, width: 3 }, { map: 'maplewood', side: 'east', from: 31, width: 3 }],
   [{ map: 'backhill', side: 'north', from: 19, width: 3 }, { map: 'snowfield', side: 'south', from: 16, width: 3 }],
   [{ map: 'lakeside', side: 'south', from: 37, width: 3 }, { map: 'wreckbeach', side: 'north', from: 38, width: 3 }],
-  [{ map: 'lakeside', side: 'east', from: 28, width: 3 }, { map: 'oldtemple', side: 'west', from: 27, width: 3 }],
+  [{ map: 'lakeside', side: 'east', from: 28, width: 3 }, { map: 'oldtemple', side: 'west', from: 23, width: 3 }],
   [{ map: 'maplewood', side: 'west', from: 36, width: 3 }, { map: 'redcanyon', side: 'east', from: 23, width: 3 }],
   [{ map: 'maplewood', side: 'north', from: 38, width: 3 }, { map: 'hotspring', side: 'south', from: 30, width: 3 }],
   [{ map: 'snowfield', side: 'west', from: 23, width: 3 }, { map: 'hotspring', side: 'east', from: 43, width: 3 }],
@@ -31,6 +31,8 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'volcano', side: 'north', from: 52, width: 3 }, { map: 'glacier', side: 'south', from: 31, width: 3 }],
   [{ map: 'bamboo', side: 'east', from: 46, width: 3 }, { map: 'mushwood', side: 'west', from: 32, width: 3 }],
   [{ map: 'windisle', side: 'east', from: 36, width: 3 }, { map: 'skyfalls', side: 'west', from: 35, width: 3 }],
+  [{ map: 'mushwood', side: 'east', from: 39, width: 3 }, { map: 'mistpeak', side: 'west', from: 19, width: 3 }],
+  [{ map: 'saltflat', side: 'north', from: 44, width: 3 }, { map: 'bonevale', side: 'south', from: 23, width: 3 }],
 ];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 보이지 않는 포탈 */

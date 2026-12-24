@@ -13,6 +13,8 @@ import { HOTSPRING } from './hills/hotspring';
 import { LAGOON } from './hills/lagoon';
 import { LAKESIDE } from './hills/lakeside';
 import { MAPLEWOOD } from './hills/maplewood';
+import { BONEVALE } from './hills/bonevale';
+import { MISTPEAK } from './hills/mistpeak';
 import { MUSHWOOD } from './hills/mushwood';
 import { OLDTEMPLE } from './hills/oldtemple';
 import { REDCANYON } from './hills/redcanyon';
@@ -100,6 +102,8 @@ export const HILL_MAPS = {
   glacier: GLACIER,
   mushwood: MUSHWOOD,
   skyfalls: SKYFALLS,
+  mistpeak: MISTPEAK,
+  bonevale: BONEVALE,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;

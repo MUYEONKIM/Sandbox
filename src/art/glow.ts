@@ -62,6 +62,8 @@ export const GLOW_LOOKS = {
   ember_lantern: { color: 0xffb45a, pool: 60, halo: 18, head: 34, flicker: 0.08, fire: false },
   hornito_glow: { color: 0xff6a2a, pool: 64, halo: 20, head: 50, flicker: 0.18, fire: true },
   breeze_lantern: { color: 0xffe2a0, pool: 60, halo: 20, head: 33, flicker: 0.05, fire: false },
+  // 안개 봉우리의 돌등: 봉우리가 좁아 빛 웅덩이를 작게 잡는다
+  mist_lantern: { color: 0xffe2a0, pool: 44, halo: 18, head: 36, flicker: 0.05, fire: false },
   harbor_lamp: { color: 0xffd080, pool: 64, halo: 20, head: 44, flicker: 0.05, fire: false },
   // 등대의 등불(그림 꼭대기 유리 방)과 항구 집들의 창
   lighthouse_lamp: { color: 0xffe9a0, pool: 150, halo: 64, head: 212, flicker: 0.03, fire: false },
@@ -120,6 +122,8 @@ export const LIGHT_BLOCKS: Readonly<Record<string, GlowLookId>> = {
   f_heater_rect_on_4: 'heater_rect',
   // 2026-11-16 사용자 "가로등을 플레이어도 설치": 작업장·농장 등 기둥과 같은 그림과 빛
   street_lamp: 'lantern',
+  hd2_mist_lantern: 'mist_lantern',
+  hd2_bone_lamp: 'brass_lantern',
 };
 
 export interface FixedLight {
@@ -154,6 +158,10 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/w-lamp': [{ look: 'breeze_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/n-lamp': [{ look: 'harbor_lamp', gx: 0.5, gy: 0.5 }],
   'land/n-light': [{ look: 'lighthouse_lamp', gx: 1.5, gy: 1.5 }],
+  'ruin/bv-lamp': [{ look: 'brass_lantern', gx: 0.5, gy: 0.5 }],
+  'ruin/mp-lantern': [{ look: 'mist_lantern', gx: 0.5, gy: 0.5 }],
+  'land/mp-hut': [{ look: 'hut_window', gx: 2.6, gy: 1.5 }],
+  'land/mp-hut-x': [{ look: 'hut_window', gx: 1.5, gy: 2.6 }],
   'land/n-house': [{ look: 'cottage_window', gx: 1.8, gy: 2.9 }],
   'land/n-house-x': [{ look: 'cottage_window', gx: 2.9, gy: 1.8 }],
   'ruin/i-lamp': [{ look: 'ice_lamp', gx: 0.5, gy: 0.5 }],

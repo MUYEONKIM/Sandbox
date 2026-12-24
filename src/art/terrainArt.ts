@@ -771,8 +771,11 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     // 몇 픽셀 너비의 바위 줄기마다 길이가 다르다.
     const spike = hash2(X >> 3, isle.id + 3) * 0.55 + hash2(X >> 1, isle.id + 7) * 0.2 + hash2(X >> 5, isle.id + 11) * 0.5;
     // 구멍 둘레는 흙과 바위 테두리만 짧게 내려온다.
-    const rock = (pit ? 7 + Math.round(spike * 7) : 9 + Math.round(deepAt * isle.drop * (0.42 + spike * 0.62))) + (level - isle.low) * TERRACE;
+    // 돌기둥(look.pillars)은 떠 있지 않다: 섬의 너비와 상관없이 길게 내려가고, 아래로 갈수록 안개빛에 잠긴다.
+    const pillar = !pit && look?.pillars === true;
+    const rock = (pit ? 7 + Math.round(spike * 7) : pillar ? 132 + Math.round(spike * 44) : 9 + Math.round(deepAt * isle.drop * (0.42 + spike * 0.62))) + (level - isle.low) * TERRACE;
     const end = Y + (c.water ? rock + 46 : rock);
+    const haze = pillar ? look!.sky![1] : 0;
     const side = leftSide ? 1 : 2;
     const f = leftSide ? FACE_LEFT : FACE_RIGHT;
     for (let y = Y; y < end && y < H; y++) {
@@ -786,6 +789,15 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       const over = view.at(Math.floor((gu + gv) / 2), Math.floor((gv - gu) / 2));
       if (over && !over.hollow && view.floorTop(over) === 0) continue;
       const rgb = c.water ? mul(fall(along, -k, k, 99, falls), leftSide ? 1 : 0.9) : mul(face(faces[side - 1], along, FACE_H - 1 - (k % FACE_H), k, rock - k + 2, side, snow, k > 10 + ripple(along, 4) * 3, false, look), f * (1 - 0.38 * Math.min(1, k / 70)) * (rock - k < 3 ? 0.72 : 1));
+      if (pillar) {
+        // 밑동 3분의 1은 안개에 녹는다: 점점 안개빛이 되고 끝은 성기게 흩어진다.
+        const sunk = (k - (rock - 64)) / 64;
+        if (sunk > 0.55 && hash2(X >> 1, y >> 1) < (sunk - 0.55) * 2.4) continue;
+        const veiled = sunk > 0 ? mix(rgb, haze, Math.min(0.9, sunk * 1.1)) : rgb;
+        if (y < slotEnd) put(col, y, veiled);
+        else dst[at] = pack(veiled);
+        continue;
+      }
       if (y < slotEnd) put(col, y, rgb);
       else dst[at] = pack(rgb);
     }
@@ -870,8 +882,20 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       };
       const slotEnd = run ? slotTop + run.h : -Infinity;
       if (c.hollow || (!top && c.deck)) {
+        // 돌기둥 봉우리(look.pillars): 빈 하늘 위의 다리는 세우는 그림이 없어, 뒤의 높은 벼랑 그림이 다리 바닥을 덮어 그린다. 다리가 놓이는 픽셀은 뒤 그림에서 비운다.
+        const behind = look?.pillars && !c.arch ? runs.filter((b) => b !== run && b.left < p.x + 16 && b.left + b.w > p.x - 16) : null;
+        const lay = behind?.length
+          ? (col: number, Y: number, rgb: number) => {
+              put(col, Y, rgb);
+              for (const b of behind) {
+                const u = p.x - 16 + col - b.left;
+                const v = Y - b.top;
+                if (u >= 0 && u < b.w && v >= 0 && v < b.h) cut[b.sx + u + (b.sy + v) * sheet.width] = 0;
+              }
+            }
+          : put;
         if (c.arch) paintArch(c, put);
-        else paintDeck(c, put);
+        else paintDeck(c, lay);
         continue;
       }
       const flat = !c.dx && !c.dy;

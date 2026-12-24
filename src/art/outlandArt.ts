@@ -655,11 +655,65 @@ function paintRainbow({ dst, W, H }: Kit, cx: number, cy: number) {
   }
 }
 
+/**
+ * 안개 골짜기(Outland.mist): 바탕을 안개빛으로 채우고, 맵에서 떨어진 자리에 먼 돌기둥 봉우리를 흐리게 세운다. 멀수록 안개에 묻힌다.
+ * 밑동은 뒤이어 깔리는 구름 바다가 덮는다. 한 번 굽는 그림이라 매 프레임 비용은 없다.
+ */
+function* paintMistSteps(kit: Kit, plan: OutlandPlan, r: number, left: number, top: number): Generator<void, void, void> {
+  const { dst, W, H, fogR, fogG, fogB } = kit;
+  const { size, span, away } = plan;
+  // 골짜기 바닥 쪽은 조금 어둡고 푸르다: 넓은 얼룩으로만 달라진다.
+  for (let Y = 0; Y < H; Y++) {
+    for (let X = 0; X < W; X++) {
+      const v = noise((X + left) / 190, (Y + top) / 95, 61) * 0.7 + noise((X + left) / 60, (Y + top) / 30, 62) * 0.3;
+      const k = v < 0.42 ? 0.9 : v < 0.6 ? 0.95 : 1;
+      dst[X + Y * W] = (0xff000000 | ((fogB * (k + (1 - k) * 0.4)) << 16) | ((fogG * k) << 8) | (fogR * k)) >>> 0;
+    }
+    if ((Y & 31) === 31) yield;
+  }
+  const peaks: { x: number; y: number; wide: number; tall: number; keep: number; seed: number }[] = [];
+  for (let wy = -OUT_PAD; wy < size + OUT_PAD; wy += 5) {
+    for (let wx = -OUT_PAD; wx < size + OUT_PAD; wx += 5) {
+      if (hash2(wx + 17, wy + 53) < 0.52) continue;
+      const x = wx + hash2(wx + 7, wy + 3) * 4;
+      const y = wy + hash2(wx + 29, wy + 11) * 4;
+      const d = away[Math.min(span - 1, Math.max(0, Math.floor(x) + OUT_PAD)) + Math.min(span - 1, Math.max(0, Math.floor(y) + OUT_PAD)) * span];
+      if (d < 7) continue;
+      const v = turnPoint(x, y, r, size);
+      const p = projectView(v.x, v.y);
+      const seed = wx * 31 + wy * 7;
+      peaks.push({ x: Math.round(p.x - left), y: Math.round(p.y - top), wide: 16 + Math.floor(hash2(seed, 1) * 26), tall: 70 + Math.floor(hash2(seed, 2) * 120), keep: Math.max(0.14, 0.62 - d * 0.012), seed });
+    }
+  }
+  peaks.sort((a, b) => a.y - b.y);
+  yield;
+  for (const { x, y, wide, tall, keep, seed } of peaks) {
+    kit.keep = keep;
+    const rock = [tone(kit, 0x9aa5aa, 1), tone(kit, 0x7f8b92, 1), tone(kit, 0x66727a, 1)];
+    const moss = [tone(kit, 0x5f9a77, 1), tone(kit, 0x477a5d, 1)];
+    for (let i = 0; i < wide; i++) {
+      const X = x - (wide >> 1) + i;
+      if (X < 0 || X >= W) continue;
+      const t = (i + 0.5) / wide;
+      // 꼭대기는 몇 픽셀 너비의 바위 줄기마다 높이가 다르고 가운데가 높다.
+      const crown = Math.round(tall * (0.78 + 0.22 * Math.sin(t * Math.PI)) - hash2((i >> 2) + seed, 5) * 16 - hash2((i >> 1) + seed, 6) * 5);
+      const cap = 3 + Math.floor(hash2((i >> 2) + seed, 7) * 5);
+      for (let k = 0; k < crown + 40; k++) {
+        const Y = y - crown + k;
+        if (Y < 0 || Y >= H) continue;
+        dst[X + Y * W] = k < cap ? moss[t > 0.55 ? 1 : 0] : rock[t < 0.3 ? 0 : t < 0.68 || hash2(i + seed, k >> 3) > 0.8 ? 1 : 2];
+      }
+    }
+  }
+  kit.keep = FAR_KEEP;
+  yield;
+}
+
 function* paintSkySteps(plan: OutlandPlan, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean): Generator<void, HTMLCanvasElement, void> {
   const { r } = view;
   const { size, span, away } = plan;
   const { grain, wobble } = tables();
-  const land = yield* farLandSteps();
+  const land = out.mist ? null : yield* farLandSteps();
   const { left, top, width: W, height: H } = frame;
   const image = new ImageData(W, H);
   const dst = new Uint32Array(image.data.buffer);
@@ -675,14 +729,15 @@ function* paintSkySteps(plan: OutlandPlan, out: Outland, view: HillView, frame: 
     const b = (Y + top + 0.5 + FAR * TERRACE - ORIGIN_Y) / 8;
     return turnPoint((a + b) / 2, (b - a) / 2, back, size);
   };
-  const hazed = new Uint32Array(land.length);
-  for (let i = 0; i < land.length; i++) {
-    const c = land[i];
+  const hazed = new Uint32Array(land ? land.length : 0);
+  for (let i = 0; i < hazed.length; i++) {
+    const c = land![i];
     hazed[i] = tone(kit, c, 1);
   }
   yield;
   let t0 = performance.now();
-  for (let Y = 0; Y < H; Y++) {
+  if (out.mist) yield* paintMistSteps(kit, plan, r, left, top);
+  for (let Y = 0; land && Y < H; Y++) {
     const p0 = worldOf(0, Y);
     const p1 = worldOf(1, Y);
     let x = p0.x * MINI;
@@ -702,18 +757,18 @@ function* paintSkySteps(plan: OutlandPlan, out: Outland, view: HillView, frame: 
   }
   // 구름 바다: 월드 칸 세 개마다 한 덩이. 섬 가까이는 빈틈없이 깔리고 멀어질수록 성기다. 구름의 가장자리일수록 작은 것이 놓인다.
   const stock = yield* cloudSteps();
-  const tones = [0xffffff, 0xf3f8fd, 0xe3eef8, 0xd0e1f0, 0xbed3e8];
+  const tones = out.mist ? [0xf6f8f6, 0xeaf0ed, 0xdce6e2, 0xccd9d4, 0xbdccc7] : [0xffffff, 0xf3f8fd, 0xe3eef8, 0xd0e1f0, 0xbed3e8];
   const list: { x: number; y: number; cloud: Cloud; flip: boolean; d: number; dim: number }[] = [];
   for (let wy = -OUT_PAD; wy < size + OUT_PAD; wy += 3) {
     for (let wx = -OUT_PAD; wx < size + OUT_PAD; wx += 3) {
       const x = wx + hash2(wx + 3, wy + 71) * 2.8;
       const y = wy + hash2(wx + 41, wy + 5) * 2.8;
       const d = away[Math.min(span - 1, Math.max(0, Math.floor(x) + OUT_PAD)) + Math.min(span - 1, Math.max(0, Math.floor(y) + OUT_PAD)) * span];
-      const thick = noise(x / 11, y / 11, 91) * 0.8 + noise(x / 4, y / 4, 92) * 0.25 + (d < 14 ? 0.3 : d < 24 ? (24 - d) * 0.03 : 0) - Math.max(0, d - 30) * 0.01;
-      if (thick < 0.58) continue;
+      const thick = noise(x / 11, y / 11, 91) * 0.8 + noise(x / 4, y / 4, 92) * 0.25 + (d < 14 ? 0.3 : d < 24 ? (24 - d) * 0.03 : 0) * (out.mist ? 0.45 : 1) - Math.max(0, d - 30) * 0.01;
+      if (thick < (out.mist ? 0.6 : 0.58)) continue;
       const v = turnPoint(x, y, r, size);
       const p = projectView(v.x, v.y);
-      const width = Math.min(CLOUD_WIDTHS.length - 1, Math.floor((thick - 0.58) * 17 + hash2(wx, wy + 9) * 1.6));
+      const width = Math.min(CLOUD_WIDTHS.length - 1, Math.max(0, Math.floor((thick - 0.58) * 17 + hash2(wx, wy + 9) * 1.6)));
       const cloud = stock[width * 3 + Math.floor(hash2(wx + 13, wy + 29) * 3)];
       const cx = Math.round(p.x - left - cloud.w / 2);
       const cy = Math.round(p.y - top + 8 - CLOUD_LEVEL * TERRACE) - cloud.h;
