@@ -23,6 +23,7 @@ import { AiTalk } from '../net/aiTalk';
 import { NpcAffinity } from '../net/npcAffinity';
 import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
+import { SouvenirField } from './souvenirs';
 import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y, cubeOriginY, paintCube } from '../art/cube';
@@ -883,6 +884,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     (x, y) => this.world.isVoid(x, y),
     (x, y) => this.world.groundLift(x, y),
   );
+  /** 언덕 맵 바닥의 기념품(2026-12-24) */
+  private readonly souvenirs = new SouvenirField(this, {
+    lift: (x, y) => this.world.groundLift(x, y),
+    walkable: (x, y) => this.world.isWalkable(x, y),
+    here: () => this.me.tile,
+    save: () => this.session.flush(),
+    picked: (name, first) => {
+      sound.play('pickup');
+      this.hud.toast(name, first ? '도감에 새로 남았습니다' : '', first);
+    },
+    failed: () => void this.hud.toast('줍지 못했습니다'),
+  });
   /** 줍기를 서버에 묻는 중이면 true. F를 연달아 눌러도 한 번만 묻는다. */
   private picking = false;
   /** 메모 위에 서면 뜨는 글: 지난번 본 메모 id(없으면 0)와 칸 */
@@ -2306,6 +2319,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
     this.hillReturn ??= new HillReturn(document.getElementById('hud')!, () => this.askHillReturn());
     this.hillReturn.show(isHillMap(id));
+    this.souvenirs.enter(isHillMap(id) ? id : null);
     this.chapterSeen = '';
     this.minimapEpoch++;
     const fog = this.outland.fog(id, SNOW_MAPS.has(id));
@@ -3923,6 +3937,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.blockChunks.rebound();
     this.drops.relayout();
+    this.souvenirs.relayout();
     // 사람·펫: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고르고, 앉은 사람은 자세를 다시 입힌다(앉는 자리는 보이는 그림의 자리).
     this.me.refaceView();
     for (const avatar of this.others.values()) avatar.refaceView();
@@ -4425,6 +4440,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.textures.exists('doors/exit-doors')) this.textures.remove('doors/exit-doors');
     this.bullets.clear();
     this.drops.clear();
+    this.souvenirs.leave();
     this.stopMonsters();
     this.farm?.destroy();
     this.farm = null;
@@ -4562,6 +4578,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else this.travel(portal.to, undefined, portal.arrive, portal.edge === true);
       return;
     }
+    if (wasMoving) this.souvenirs.step(this.me.tile);
     // 트리 앞 칸에 막 섰다(트리를 눌러 걸어온 때만): 꾸미기 창(2026-12-04)
     if (wasMoving && this.treeGoal && XMAS_STAND.some((t) => t.x === this.me.tile.x && t.y === this.me.tile.y)) {
       this.treeGoal = false;

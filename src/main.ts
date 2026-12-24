@@ -57,6 +57,8 @@ import { openRenameDialog } from './ui/rename';
 import { showWhatsNew } from './ui/whatsNew';
 import { byInput, TOUCH } from './ui/touch';
 import { PhoneMenu } from './ui/phoneMenu';
+import { SouvenirWindow } from './ui/souvenirBook';
+import { souvenirBook } from './net/souvenirs';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
 import { hillSprites, isHillMap } from './game/hillMaps';
@@ -452,6 +454,10 @@ function enterGame(
       showUi();
       scene.toggleChapterMap();
     },
+    onBook: () => {
+      showUi();
+      book.toggle();
+    },
     onHideUi: () => setUiHidden(!root.classList.contains('ui-hidden')),
     onTurn: (step) => scene.turnView(step),
     onEscape: () => {
@@ -501,6 +507,12 @@ function enterGame(
       if (!windowOpen) chat.open();
     },
   });
+
+  // 언덕 맵 기념품 도감(2026-12-24): 찾은 것은 인벤토리 장식품 탭에도 나온다.
+  const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account')!, () => !scene.inAdventure);
+  inventory.souvenirFound = (id) => souvenirBook.found(id);
+  souvenirBook.onChange(() => hud.refreshCounts());
+  void souvenirBook.load();
 
   // 땅에 놓는 메모와 골드(2026-11-13 사용자 요청)
   const groundUi = new GroundUi(root);
@@ -558,6 +570,7 @@ function enterGame(
       toggleWorldMap: () => scene.toggleWorldMap(),
       worldMapOpen: () => worldMap.isOpen,
       worldMapHere: () => scene.worldMapHere,
+      toggleBook: () => book.toggle(),
       toggleBag: () => hud.toggle(),
       bagOpen: () => hud.isOpen,
       openMail: () => void mail.openMailbox(),

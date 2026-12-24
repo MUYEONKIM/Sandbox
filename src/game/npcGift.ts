@@ -1,6 +1,8 @@
 import { spriteUrl } from '../art/sprites';
 import { isPotion, paintItem } from '../items';
 import type { GiftBundle, GiftError, GiftResult, NpcAffinity } from '../net/npcAffinity';
+import { souvenirBook } from '../net/souvenirs';
+import { souvenirIcon } from '../ui/souvenirIcon';
 import type { NpcTalkGift } from '../ui/npcTalk';
 import { PLACE_ICONS } from '../ui/office';
 import type { Economy } from './economy';
@@ -28,12 +30,14 @@ function giftName(e: Economy, b: GiftBundle) {
   if (b.kind === 'stash') return e.lootItem(b.item)?.name ?? b.item;
   if (b.kind === 'crop') return (isCropId(b.item) && e.cropInfo(b.item)?.name) || b.item;
   if (b.kind === 'potion') return (isPotion(b.item) && e.potion(b.item)?.name) || b.item;
+  if (b.kind === 'souvenir') return souvenirBook.get(b.item)?.name || b.item;
   return '펫 간식';
 }
 
 const icons = new Map<string, string>();
 /** 물건 그림: 작물은 다 자란 모습, 자원은 상점 도구처럼 일터 그림, 포션·펫 간식은 가방 그림(모두 이미 쓰던 그림) */
 function giftIcon(e: Economy, b: GiftBundle) {
+  if (b.kind === 'souvenir') return souvenirIcon(b.item);
   let url = icons.get(b.item);
   if (url === undefined) {
     if (b.kind === 'crop') url = isCropId(b.item) ? paintItem(`seed_${b.item}`).toDataURL() : '';
@@ -53,6 +57,7 @@ function giftHave(e: Economy, b: GiftBundle) {
   if (b.kind === 'stash') return e.stashCount(b.item);
   if (b.kind === 'crop') return isCropId(b.item) ? e.cropGradeCount(b.item, 'normal') : 0;
   if (b.kind === 'potion') return isPotion(b.item) ? e.potionCount(b.item) : 0;
+  if (b.kind === 'souvenir') return souvenirBook.count(b.item);
   return e.petTreats;
 }
 
@@ -63,6 +68,7 @@ function applyTaken(e: Economy, taken: GiftResult['taken']) {
   else if (kind === 'crop' && isCropId(item)) e.setCropCount(item as CropId, taken.grade ?? 'normal', left, taken.leftStack ?? null);
   else if (kind === 'potion' && isPotion(item)) e.setPotionCount(item, left);
   else if (kind === 'treat') e.setPetTreats(left);
+  else if (kind === 'souvenir') souvenirBook.setCount(item, left);
 }
 
 /**

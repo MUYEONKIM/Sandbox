@@ -44,6 +44,8 @@ export interface PhoneMenuHost {
   toggleWorldMap(): void;
   worldMapOpen(): boolean;
   worldMapHere(): boolean;
+  /** 기념품 도감(2026-12-24) */
+  toggleBook(): void;
   toggleBag(): void;
   bagOpen(): boolean;
   openMail(): void;
@@ -119,6 +121,10 @@ export class PhoneMenu {
     item('bag', '인벤토리', () => {
       host.toggleBag();
       this.setList(false);
+    });
+    item('book', '도감', () => {
+      this.setList(false);
+      host.toggleBook();
     });
     item('pet', '펫', pane('pet'));
     item('mail', '우편함', () => {

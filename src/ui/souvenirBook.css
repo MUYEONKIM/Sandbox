@@ -1,0 +1,131 @@
+/* 기념품 도감(2026-12-24, souvenirBook.ts). 창 틀은 .modal 그대로다. 크기와 색은 제가 정한 것이다. */
+#hud .modal.souvenir-book {
+  width: min(620px, 100%);
+  overflow: hidden;
+}
+
+.sb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.sb-count,
+.sb-empty {
+  font-size: 15px;
+  text-align: center;
+}
+
+.sb-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px 12px;
+  min-height: 0;
+  max-height: 420px;
+  padding: 2px 4px 2px 2px;
+  overflow-y: auto;
+}
+
+.sb-map-name {
+  margin-bottom: 3px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sb-row {
+  display: flex;
+  gap: 4px;
+}
+
+#hud .sb-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  border-image: none;
+  cursor: pointer;
+}
+
+#hud .sb-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+#hud .sb-cell.rare {
+  border-color: #b8923a;
+}
+
+#hud .sb-cell.chosen {
+  border-color: var(--gold);
+}
+
+.sb-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.sb-have {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  text-shadow: 1px 1px 0 #1f1510, -1px 1px 0 #1f1510, 1px -1px 0 #1f1510, -1px -1px 0 #1f1510;
+}
+
+.sb-detail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 58px;
+  padding: 0 8px;
+  background: var(--slot);
+}
+
+.sb-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sb-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sb-note {
+  font-size: 13px;
+  word-break: keep-all;
+}
+
+.sb-left {
+  flex: none;
+  font-size: 15px;
+}
+
+/* 휴대폰: 목록이 남는 높이를 쓴다. */
+@media (max-width: 620px) {
+  .sb-list {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    max-height: calc(100vh - 290px);
+  }
+
+  #hud .sb-cell {
+    width: 50px;
+    height: 50px;
+  }
+
+  .sb-row {
+    gap: 2px;
+  }
+}

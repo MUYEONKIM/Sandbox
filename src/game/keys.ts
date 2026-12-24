@@ -51,6 +51,8 @@ interface KeyActions {
   onChat(): void;
   /** M: 모험 지역 전체지도를 열고 닫는다(2026-11-25, 모험 지역 맵에서만 듣는다). */
   onMap(): void;
+  /** B: 기념품 도감을 열고 닫는다(2026-12-24). */
+  onBook(): void;
   /** U: 화면의 인터페이스를 모두 숨기고 다시 보인다(2026-11-27 사용자 "특정키 누르면 인터페이스들 다 안보이게", 키는 코드 세션 7이 정함). */
   onHideUi(): void;
   /** Q·E: 화면을 90도 돌린다(2026-12-05, Q가 −1, E가 +1). 돌리지 않는 맵에서는 받는 쪽이 아무것도 하지 않는다. */
@@ -132,6 +134,8 @@ export class Keys {
       this.actions.onRotate();
     } else if (e.code === 'KeyM') {
       this.actions.onMap();
+    } else if (e.code === 'KeyB') {
+      this.actions.onBook();
     } else if (e.code === 'KeyU') {
       this.actions.onHideUi();
     } else if (e.code === 'KeyQ' || e.code === 'KeyE') {
