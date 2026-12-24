@@ -6,12 +6,15 @@ import { byInput } from './touch';
 import { PLACE_ICONS } from './office';
 import { PurchaseWindow } from './purchase';
 import { goldText, type Gold } from '../game/gold';
+import { fishBook } from '../net/fishing';
 
 interface ShopActions {
   onBuyTool(tool: ShopTool): Promise<void>;
   onBuyRenameTicket(): Promise<void>;
   onBuyPotion(id: PotionId, amount: number): Promise<void>;
   onSell(): void;
+  /** 낚은 물고기를 모두 판다(2026-12-24 직접 하는 낚시). */
+  onSellFish(): Promise<void>;
   /** 펫 간식(2026-11-28 펫): 사기와 한 개 값(서버 pet_rules.treat_price) */
   onBuyPetTreats(amount: number): Promise<void>;
   petTreatPrice(): Gold;
@@ -40,6 +43,7 @@ export class ShopWindow extends PurchaseWindow {
     element('office-section', this.root).textContent = '가방 속 전리품';
     this.stashList = element('office-stash', this.root);
     this.refreshers.push(() => this.showStash());
+    this.addFish();
 
     element('office-section', this.root).textContent = '작업 도구';
     this.toolList = element('shop-stats', this.root);
@@ -153,6 +157,32 @@ export class ShopWindow extends PurchaseWindow {
       owned.textContent = `${this.economy.renameTickets.toLocaleString()}장`;
       buy.textContent = goldText(pay);
       buy.disabled = this.busy || this.economy.gold < pay;
+    });
+  }
+
+  /** 낚은 물고기(2026-12-24): 전리품과 따로 담기고 따로 판다. 한 마리도 잡은 적이 없으면 보이지 않는다. 값에는 LUK가 들어간다(서버 sell_fish와 같은 셈). */
+  private addFish() {
+    const title = element('office-section', this.root);
+    title.textContent = '낚은 물고기';
+    const list = element('office-stash', this.root);
+    const sell = this.buyButton(this.root, () => this.actions.onSellFish());
+    sell.className = 'office-sell';
+    fishBook.onChange(() => this.isOpen && this.render());
+    this.refreshers.push(() => {
+      const shown = fishBook.everCaught;
+      title.hidden = list.hidden = sell.hidden = !shown;
+      if (!shown) return;
+      list.replaceChildren();
+      const stock = fishBook.stock;
+      if (!stock.length) element('office-empty', list).textContent = '지금은 없습니다.';
+      for (const { name, price, count } of stock) {
+        const row = element('office-stash-row', list);
+        element('office-stash-name', row, 'span').textContent = `${name} x${count}`;
+        element('office-stash-price', row, 'span').textContent = goldText(this.economy.killGold(price * count));
+      }
+      const value = this.economy.killGold(fishBook.stockValue);
+      sell.disabled = this.busy || !stock.length;
+      sell.textContent = stock.length ? `전부 팔기 (+${goldText(value)})` : '팔 것이 없습니다';
     });
   }
 

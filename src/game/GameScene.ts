@@ -25,6 +25,7 @@ import { NpcAffinity } from '../net/npcAffinity';
 import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
+import { Fishing } from './fishing';
 import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y, cubeOriginY, paintCube } from '../art/cube';
@@ -901,6 +902,29 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     failed: () => void this.hud.toast('줍지 못했습니다'),
   });
+  /** 직접 하는 낚시(2026-12-24, game/fishing.ts) */
+  private readonly fishing = new Fishing(this, {
+    me: () => this.me,
+    mapId: () => this.mapId,
+    water: (x, y) => this.world.inBounds(x, y) && this.world.map.terrain[x + y * this.world.map.size] === Terrain.Water && !this.world.map.solid[x + y * this.world.map.size],
+    walkable: (x, y) => this.world.isWalkable(x, y),
+    level: (x, y) => {
+      const { hill } = this.world.map;
+      return hill ? (hill.slopeAt(x, y) ? -1 : hill.levelAt(x, y)) : 0;
+    },
+    lift: (x, y) => this.world.groundLift(x, y),
+    idleNear: (tile) => this.world.spotNear(tile) !== undefined,
+    stopIdle: () => this.stopWork(),
+    save: () => this.session.flush(),
+    held: () => this.keys.workHeldSince !== null || this.input.manager.pointers.some((p) => p.isDown && !p.rightButtonDown()),
+    walkTo: (tile) => {
+      this.workGoal = null;
+      this.walkTo(tile);
+    },
+    toast: (title, detail, rare) => void this.hud.toast(title, detail, rare),
+    announce: () => this.announceWork(),
+    shake: () => void this.cameras.main.shake(110, 0.003),
+  });
   /** 줍기를 서버에 묻는 중이면 true. F를 연달아 눌러도 한 번만 묻는다. */
   private picking = false;
   /** 메모 위에 서면 뜨는 글: 지난번 본 메모 id(없으면 0)와 칸 */
@@ -1393,6 +1417,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!this.canAct && !this.chat.isOpen) return;
       // 화면이 도는 동안(0.25초)에는 누른 자리가 보이는 그림과 맞지 않아 누르기를 받지 않는다(제가 정한 것).
       if (this.turnMotion.busy) return;
+      if (this.fishing.press()) return;
       if (pointer.wasTouch) {
         this.touchDown(pointer);
         return;
@@ -2330,6 +2355,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.hillReturn ??= new HillReturn(document.getElementById('hud')!, () => this.askHillReturn());
     this.hillReturn.show(isHillMap(id));
     this.souvenirs.enter(isHillMap(id) ? id : null);
+    this.fishing.enter(id);
     this.chapterSeen = '';
     this.minimapEpoch++;
     const fog = this.outland.fog(id, SNOW_MAPS.has(id));
@@ -3955,6 +3981,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 사람·펫: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고르고, 앉은 사람은 자세를 다시 입힌다(앉는 자리는 보이는 그림의 자리).
     this.me.refaceView();
     for (const avatar of this.others.values()) avatar.refaceView();
+    this.fishing.relayout();
     if (this.seated) this.applyPose(this.me, this.seated.kind);
     for (const [who, pose] of this.otherPoses) {
       const avatar = this.others.get(who);
@@ -4455,6 +4482,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.bullets.clear();
     this.drops.clear();
     this.souvenirs.leave();
+    this.fishing.leave();
     this.stopMonsters();
     this.farm?.destroy();
     this.farm = null;
@@ -4493,6 +4521,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.me) this.gloom.track(this.me.sprite);
     this.updateWork();
     this.workFx.update(delta);
+    if (this.fishing.active) this.fishing.update(delta);
     this.updateAim();
     this.updateTorches(time);
     this.updateDoors(time);
@@ -4569,7 +4598,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // F는 발밑에 주울 것이 있으면 줍고, 없으면 일을 시작하거나 멈춘다.
     // 맞닿은 칸에 쓸 수 있는 가구가 있으면 쓴다(앉기·눕기, 등 켜고 끄기, 커튼, 상자, 2026-11-27).
     // 이야기 범위 안 NPC가 있으면 줍기 다음으로 말을 건다(2026-11-28 doors-npc.json talk.pc).
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey()) this.toggleWork();
+    // 낚시에서 물었거나 당기는 중에는 걷기와 뛰기를 받지 않고 F는 낚시가 받는다(game/fishing.ts).
+    if (this.fishing.locked) {
+      this.keys.takeDirection();
+      this.keys.takeJump();
+      if (this.keys.takeWork()) this.fishing.key();
+      return;
+    }
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -4596,6 +4632,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     if (wasMoving) this.souvenirs.step(this.me.tile);
+    if (wasMoving) this.fishing.arrived(this.me.tile, this.route.length);
     // 트리 앞 칸에 막 섰다(트리를 눌러 걸어온 때만): 꾸미기 창(2026-12-04)
     if (wasMoving && this.treeGoal && XMAS_STAND.some((t) => t.x === this.me.tile.x && t.y === this.me.tile.y)) {
       this.treeGoal = false;
@@ -4795,6 +4832,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     const spot = this.tappedSpot(wx, wy, goal);
+    // 직접 하는 낚시의 물 칸을 눌렀으면 그쪽이 먼저다(자원 칸 자체를 누른 것은 예전 일, game/fishing.ts).
+    if (!(spot && spot.x === goal.x && spot.y === goal.y) && this.fishing.tap(goal)) return;
     if (spot) {
       this.workAt(spot);
       return;
@@ -5557,6 +5596,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.session.sendMove(x, y, 0);
   }
 
+  /** F: 직접 하는 낚시가 받는지. 서서 하는 일을 하는 중이거나 그 찌가 손 닿는 곳에 있으면 예전 일이 먼저다. */
+  private fishKey() {
+    if (this.workStartedAt !== null) return false;
+    return this.fishing.key();
+  }
+
   /** F로 작업을 시작하거나 멈춘다. 움직이면 멈춘다. */
   private toggleWork() {
     if (this.workStartedAt !== null) {
@@ -5602,6 +5647,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private stopWork() {
+    this.fishing.cancel();
     if (this.workStartedAt === null) return;
     this.workStartedAt = null;
     this.workSpot = null;
@@ -8542,7 +8588,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   currentWork() {
-    return this.workSpot;
+    return this.workSpot ?? this.fishing.castTile;
   }
 
   currentTorch() {
@@ -8768,6 +8814,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 다른 사람의 작업 동작을 알림에 맞춘다: 일하는 칸이 생기면 동작을 시작하고, 없어지면 멈춘다. */
   private showRemoteWork(id: string, avatar: Avatar, work: Tile | null) {
+    // 자원 칸이 아닌 물 칸이면 직접 하는 낚시다: 낚싯대와 찌만 그린다(game/fishing.ts).
+    const at = work;
+    const cast = at && !this.world.map.spots.some((spot) => spot.x === at.x && spot.y === at.y) ? at : null;
+    this.fishing.showOther(id, avatar, cast);
+    if (cast) work = null;
     const current = this.workFx.spotOf(id);
     if (work && current && work.x === current.x && work.y === current.y) return;
     this.workFx.stop(id);
@@ -8917,6 +8968,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (ids.has(id)) continue;
       sound.play('portal', { at: avatar.tile, who: id });
       this.workFx.stop(id);
+      this.fishing.hideOther(id);
       avatar.destroy();
       this.others.delete(id);
       this.otherLooks.delete(id);

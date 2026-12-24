@@ -113,6 +113,37 @@
   font-size: 15px;
 }
 
+/* 물고기 묶음(2026-12-24 직접 하는 낚시): 목록 맨 위 한 줄, 칸은 넘치면 다음 줄로 */
+.sb-fish {
+  grid-column: 1 / -1;
+}
+
+.sb-fish .sb-row {
+  flex-wrap: wrap;
+}
+
+.sb-fish-icon {
+  height: 28px;
+}
+
+/* 놓친 물고기: 어두운 모양을 위로 올리고 아래에 본 곳과 때 */
+#hud .sb-cell:has(.sb-seen) {
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sb-seen {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.sb-seen-icon {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
 /* 휴대폰: 목록이 남는 높이를 쓴다. */
 @media (max-width: 620px) {
   /* 좁은 화면에서는 설명이 두 줄이 된다. */
@@ -132,5 +163,15 @@
 
   .sb-row {
     gap: 2px;
+  }
+
+  #hud .sb-cell .sb-fish-icon {
+    width: 44px;
+    height: 26px;
+  }
+
+  #hud .sb-cell .sb-seen-icon {
+    width: 20px;
+    height: 20px;
   }
 }

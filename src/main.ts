@@ -5,7 +5,7 @@ import { loadMyLook, lookCache } from './game/lookCache';
 import { isAdventure, isMapId } from './game/maps';
 import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
-import { goldText } from './game/gold';
+import { goldText, parseGold } from './game/gold';
 import { GameScene } from './game/GameScene';
 import { Inventory } from './game/inventory';
 import { Keys } from './game/keys';
@@ -59,6 +59,7 @@ import { byInput, TOUCH } from './ui/touch';
 import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
+import { fishBook } from './net/fishing';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
 import { hillSprites, isHillMap } from './game/hillMaps';
@@ -336,6 +337,18 @@ function enterGame(
       hud.toast('닉네임 변경권을 샀습니다', `가진 변경권 ${bought.tickets.toLocaleString()}장. ${byInput('I 창', '인벤토리의')} 정보창에서 씁니다.`);
     },
     onSell: () => void scene.sellEverything(),
+    onSellFish: async () => {
+      const sold = await fishBook.sell();
+      const gold = sold ? parseGold(sold.gold) : null;
+      if (!sold || gold === null) {
+        sound.play('deny');
+        hud.toast('팔지 못했습니다', '잠시 후 다시 시도해 주세요');
+        return;
+      }
+      economy.setGold(gold);
+      sound.play('gold_get');
+      hud.toast(`물고기를 모두 팔았습니다 (+${goldText(parseGold(sold.earned) ?? 0n)})`);
+    },
     onBuyPetTreats: async (amount) => {
       const bought = await petCare.buyTreats(amount);
       if (typeof bought === 'string') {
@@ -515,6 +528,7 @@ function enterGame(
   inventory.souvenirFound = (id) => souvenirBook.found(id);
   souvenirBook.onChange(() => hud.refreshCounts());
   void souvenirBook.load();
+  void fishBook.load();
 
   // 땅에 놓는 메모와 골드(2026-11-13 사용자 요청)
   const groundUi = new GroundUi(root);

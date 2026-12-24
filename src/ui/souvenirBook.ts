@@ -2,6 +2,8 @@ import './souvenirBook.css';
 import { HILL_MAP_IDS, hillMap, type HillMapId } from '../game/hillMaps';
 import { myMapVisits } from '../net/mapVisits';
 import { souvenirBook, type Souvenir } from '../net/souvenirs';
+import { fishBook, type Fish } from '../net/fishing';
+import { fishIcon, fishShade, seenIcon } from '../art/fishArt';
 import { element } from './dom';
 import { anyModalOpen, Modal } from './modal';
 import { souvenirIcon } from './souvenirIcon';
@@ -10,7 +12,20 @@ import { souvenirIcon } from './souvenirIcon';
  * 기념품 도감(2026-12-24, 사용자 "기념품과 도감"). PC는 B와 계정 줄 [도감], 휴대폰은 메뉴 [도감]으로 연다.
  * 다녀온 맵만 이름이 나오고(대륙 지도와 같은 기록) 찾지 않은 것은 모양만 어둡게 보인다. 얻는 법, 조건, 보상 글은 넣지 않는다.
  * 맵 차례와 이름은 HILL_MAPS, 종류는 서버 목록에서 나오므로 새 맵이 늘어도 고칠 것이 없다. 열 때와 도감이 바뀔 때만 그린다.
+ * 물고기 묶음(2026-12-24 직접 하는 낚시): 본 적 없는 것은 빈칸, 놓친 것은 어두운 모양에 본 곳과 때의 작은 그림, 잡은 것은 그림과 잡은 수다.
  */
+const FISH = 'fish:';
+const urls = new Map<HTMLCanvasElement, string>();
+/** 캔버스 그림을 img에 쓸 주소로(한 번만 만든다) */
+function urlOf(canvas: HTMLCanvasElement) {
+  let url = urls.get(canvas);
+  if (!url) {
+    url = canvas.toDataURL();
+    urls.set(canvas, url);
+  }
+  return url;
+}
+
 export class SouvenirWindow {
   private modal: Modal | null = null;
   private body: HTMLElement | null = null;
@@ -31,6 +46,7 @@ export class SouvenirWindow {
     button.addEventListener('click', () => this.toggle());
     account.insertBefore(button, account.querySelector('.account-sound') ?? account.querySelector('.account-signout'));
     souvenirBook.onChange(() => this.paint());
+    fishBook.onChange(() => this.paint());
   }
 
   toggle() {
@@ -49,7 +65,7 @@ export class SouvenirWindow {
       this.picked = null;
     });
     this.paint();
-    void Promise.all([souvenirBook.load(), myMapVisits()]).then(([, visits]) => {
+    void Promise.all([souvenirBook.load(), myMapVisits(), fishBook.load()]).then(([, visits]) => {
       this.visits = visits;
       this.ready = true;
       this.paint();
@@ -69,8 +85,11 @@ export class SouvenirWindow {
     // 이 화면이 모르는 맵이나 종류는 그리지도 세지도 않는다.
     const maps = new Set<string>(HILL_MAP_IDS);
     const all = souvenirBook.all.filter(({ id, map }) => maps.has(map) && souvenirIcon(id));
-    element('sb-count', body).textContent = `모은 기념품 ${all.filter((item) => item.found).length}`;
+    const fish = fishBook.all;
+    const caught = fish.filter((item) => item.caught > 0).length;
+    element('sb-count', body).textContent = `모은 기념품 ${all.filter((item) => item.found).length}${fish.length ? ` · 물고기 ${caught}` : ''}`;
     const list = element('sb-list', body);
+    if (fish.length) this.paintFish(list, fish);
     for (const map of HILL_MAP_IDS) {
       const items = all.filter((item) => item.map === map);
       if (items.length) this.paintMap(list, map, items);
@@ -104,9 +123,64 @@ export class SouvenirWindow {
     }
   }
 
+  /** 물고기 묶음: 목록 맨 위에 한 줄로 둔다. */
+  private paintFish(list: HTMLElement, fish: readonly Fish[]) {
+    const card = element('sb-map sb-fish', list);
+    element('sb-map-name', card).textContent = '물고기';
+    const row = element('sb-row', card);
+    for (const item of fish) {
+      const cell = element('sb-cell', row, 'button') as HTMLButtonElement;
+      cell.type = 'button';
+      cell.disabled = !item.seen;
+      const got = item.caught > 0;
+      cell.classList.toggle('rare', got && (item.rarity === 'rare' || item.rarity === 'epic'));
+      cell.classList.toggle('chosen', FISH + item.id === this.picked);
+      cell.setAttribute('aria-label', got ? item.name : '???');
+      if (!item.seen) continue;
+      const icon = element('sb-icon sb-fish-icon', cell, 'img') as HTMLImageElement;
+      icon.alt = '';
+      icon.draggable = false;
+      icon.src = urlOf(got ? fishIcon(item.id) : fishShade(item.id));
+      if (got) element('sb-have', cell, 'span').textContent = String(item.caught);
+      else this.paintSeen(element('sb-seen', cell), item, false);
+      cell.addEventListener('click', () => {
+        this.picked = FISH + item.id;
+        this.paint();
+      });
+    }
+  }
+
+  /** 본 곳과 때의 작은 그림 */
+  private paintSeen(box: HTMLElement, item: Fish, withSnow: boolean) {
+    const names = [item.map, item.slot, withSnow && item.snow ? 'snow' : ''].filter(Boolean);
+    for (const name of names) {
+      const icon = element('sb-seen-icon', box, 'img') as HTMLImageElement;
+      icon.alt = '';
+      icon.draggable = false;
+      icon.src = urlOf(seenIcon(name));
+    }
+  }
+
+  private paintFishDetail(box: HTMLElement, item: Fish) {
+    const got = item.caught > 0;
+    const icon = element('sb-icon sb-fish-icon', box, 'img') as HTMLImageElement;
+    icon.alt = '';
+    icon.src = urlOf(got ? fishIcon(item.id) : fishShade(item.id));
+    const text = element('sb-text', box);
+    element('sb-name', text).textContent = got ? item.name : '???';
+    if (got) element('sb-note', text).textContent = item.note;
+    this.paintSeen(element('sb-seen', box), item, true);
+    if (got) element('sb-left', box, 'span').textContent = `${item.caught}마리`;
+  }
+
   /** 고른 것의 이름, 설명, 가진 수. 고르기 전에도 자리를 비워 두어 창 높이가 바뀌지 않는다. */
   private paintDetail(body: HTMLElement) {
     const box = element('sb-detail', body);
+    if (this.picked?.startsWith(FISH)) {
+      const fish = fishBook.get(this.picked.slice(FISH.length));
+      if (fish?.seen) this.paintFishDetail(box, fish);
+      return;
+    }
     const item = this.picked ? souvenirBook.get(this.picked) : undefined;
     if (!item?.found) return;
     const icon = element('sb-icon', box, 'img') as HTMLImageElement;
