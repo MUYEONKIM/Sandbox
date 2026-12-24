@@ -19,6 +19,12 @@
   background: rgb(22 16 34 / 70%);
 }
 
+/* 대화하는 동안 다른 HUD는 보이지 않게 한다: 배경 그림이 없는 곳에서는 어두운 게임 화면 위로 조작 안내, 채팅, 펫 창이 비쳤다(2026-12-24).
+   지우지 않고 visibility만 바꾸므로 자리를 다시 재지 않는다. 대화창 위에 뜨는 다른 창(.modal-backdrop)과 알림은 그대로 보인다 */
+#hud:has(> .vn-talk-layer) > :not(.modal-backdrop, .toasts, .notices, .announce, .connection, .down-notice) {
+  visibility: hidden;
+}
+
 #hud .modal.vn-talk {
   position: absolute;
   inset: 0;
