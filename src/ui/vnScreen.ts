@@ -52,6 +52,11 @@ export interface VnScreenOptions {
   backdrop?: string;
   /** 배경 위에 덮을 시간대 색(CSS 색) */
   tint?: string;
+  /**
+   * 말을 건 자리의 게임 화면 한 장(흐리게 줄인 것). 있으면 장소 배경 그림 대신 이것을 깔고, [배경] 단추로 그림을 켜고 끈다
+   * (2026-12-24 사용자 "배경 on/off 버튼을 기록버튼 왼쪽에 만들어줘. 기본값은 배경 off").
+   */
+  still?: () => Promise<HTMLCanvasElement | null>;
   /** 배경이 화면을 다 덮었을 때 true, 닫힐 때 false: 뒤의 게임 화면을 그리지 않아도 되는 동안 */
   cover?: (on: boolean) => void;
   /** 닫기 X를 누르면 */
@@ -91,6 +96,8 @@ export interface VnScreen {
   setPortrait(portrait: VnPortrait | undefined): void;
   /** 장소 배경을 바꾼다(읽고 푼 뒤에 서서히 보임) */
   setBackdrop(url: string, tint?: string): void;
+  /** 말을 건 자리의 배경으로 되돌린다: 켜 두었으면 장소 그림, 꺼 두었으면 흐린 게임 화면 */
+  home(): void;
   /** 답을 기다리는 동안 대사 창 구석에 점 세 개 */
   setWaiting(on: boolean): void;
   readonly waiting: boolean;
@@ -103,6 +110,30 @@ export interface VnScreen {
   /** 닫힐 때: 타이머를 멈추고 게임 화면을 다시 그리게 한다 */
   destroy(): void;
 }
+
+/** 장소 배경 그림을 켰는지(이 기기에 남김, 처음에는 꺼짐) */
+const BACKDROP_KEY = 'talk-backdrop';
+let backdropPick: boolean | null = null;
+function backdropOn() {
+  if (backdropPick === null) {
+    try {
+      backdropPick = localStorage.getItem(BACKDROP_KEY) === '1';
+    } catch {
+      backdropPick = false;
+    }
+  }
+  return backdropPick;
+}
+function setBackdropOn(on: boolean) {
+  backdropPick = on;
+  try {
+    localStorage.setItem(BACKDROP_KEY, on ? '1' : '0');
+  } catch {
+    // 저장하지 못해도 이번에는 그대로 바뀐다
+  }
+}
+/** 흐린 게임 화면 위에 덮는 색: 인물과 글이 또렷하게(제가 정한 것) */
+const STILL_TINT = 'rgb(30 22 40 / 26%)';
 
 /** 기록에 남기는 말 수(제가 정한 것) */
 const LOG_MAX = 60;
@@ -191,8 +222,22 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     });
   };
 
-  // 오른쪽 위: [기록]과 닫기
+  // 오른쪽 위: [배경], [기록]과 닫기
   const tools = element('vn-tools', box);
+  if (options.still && options.backdrop) {
+    const toggle = element('vn-log-open vn-bg-toggle', tools, 'button') as HTMLButtonElement;
+    toggle.type = 'button';
+    const paint = () => {
+      toggle.textContent = backdropOn() ? '배경 ON' : '배경 OFF';
+      toggle.setAttribute('aria-pressed', String(backdropOn()));
+    };
+    toggle.addEventListener('click', () => {
+      setBackdropOn(!backdropOn());
+      paint();
+      home();
+    });
+    paint();
+  }
   const logOpen = element('vn-log-open', tools, 'button') as HTMLButtonElement;
   logOpen.type = 'button';
   logOpen.textContent = '기록';
@@ -414,8 +459,31 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
 
   // 장소 배경: 읽고 푼 뒤에 넣어 서서히 보인다. 다 덮인 뒤에는 뒤의 게임 화면을 그리지 않게 알린다(cover)
   let covered = false;
-  let bg: HTMLImageElement | null = null;
+  let bg: HTMLElement | null = null;
+  /** 마지막으로 부탁한 배경의 번호(늦게 읽힌 앞 배경을 버림) */
+  let bgAsked = 0;
+  let still: HTMLCanvasElement | null = null;
+  const showBackdrop = (layer: HTMLElement, tint?: string) => {
+    if (layer === bg) return;
+    const old = bg;
+    bg = layer;
+    box.style.setProperty('--vn-tint', tint ?? 'transparent');
+    box.classList.add('vn-has-bg');
+    // 새 배경은 앞 배경 위에 서서히 덮이고, 다 덮인 뒤에 앞의 것을 지운다
+    if (old) old.after(layer);
+    else box.prepend(layer);
+    window.setTimeout(
+      () => {
+        if (old !== bg) old?.remove();
+        if (!options.alive() || covered) return;
+        covered = true;
+        options.cover?.(true);
+      },
+      smooth ? BG_FADE_MS : 0,
+    );
+  };
   const setBackdrop = (url: string, tint?: string) => {
+    const asked = ++bgAsked;
     const image = new Image();
     image.className = 'vn-bg';
     image.alt = '';
@@ -423,26 +491,24 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     image.src = url;
     void image.decode().then(
       () => {
-        if (!options.alive()) return;
-        const old = bg;
-        bg = image;
-        box.style.setProperty('--vn-tint', tint ?? 'transparent');
-        box.classList.add('vn-has-bg');
-        // 새 배경은 앞 배경 위에 서서히 덮이고, 다 덮인 뒤에 앞의 것을 지운다
-        if (old) old.after(image);
-        else box.prepend(image);
-        window.setTimeout(
-          () => {
-            old?.remove();
-            if (!options.alive() || covered) return;
-            covered = true;
-            options.cover?.(true);
-          },
-          smooth ? BG_FADE_MS : 0,
-        );
+        if (options.alive() && asked === bgAsked) showBackdrop(image, tint);
       },
       () => undefined,
     );
+  };
+  const home = () => {
+    if (options.backdrop && (backdropOn() || !options.still)) {
+      setBackdrop(options.backdrop, options.tint);
+      return;
+    }
+    if (!options.still) return;
+    const asked = ++bgAsked;
+    void (still ? Promise.resolve(still) : options.still()).then((made) => {
+      if (!made || !options.alive() || asked !== bgAsked) return;
+      still = made;
+      made.className = 'vn-bg vn-still';
+      showBackdrop(made, STILL_TINT);
+    });
   };
 
   // 자리: 인물은 자판과 상관없이 같은 자리에 같은 크기로 서 있고, 대사 창과 선택지만 보이는 칸에 맞춰 올라간다.
@@ -496,7 +562,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
       if (image && figure.isConnected && cast === options.portrait) showPortrait(image);
     });
   }
-  if (options.backdrop) setBackdrop(options.backdrop, options.tint);
+  home();
 
   let floating: HTMLElement | null = null;
   return {
@@ -545,6 +611,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
       }
     },
     setBackdrop,
+    home,
     setWaiting: (on) => panel.classList.toggle('vn-waiting', on),
     get waiting() {
       return panel.classList.contains('vn-waiting');

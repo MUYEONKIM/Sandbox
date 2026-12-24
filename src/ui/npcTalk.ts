@@ -118,6 +118,8 @@ export interface NpcTalkOptions {
   backdrop?: string;
   /** 배경 위에 덮을 시간대 색(CSS 색, 없으면 덮지 않음) */
   tint?: string;
+  /** 말을 건 자리의 게임 화면 한 장(흐리게 줄인 것). 장소 배경을 꺼 두었거나 그림이 없는 곳에 깐다 */
+  still?: () => Promise<HTMLCanvasElement | null>;
   /** 배경이 화면을 다 덮었을 때 true, 닫힐 때 false: 뒤의 게임 화면을 그리지 않아도 되는 동안 */
   cover?: (on: boolean) => void;
   /** 표정 시트의 둘째 칸(설렘이나 흐뭇함)을 써도 되는 NPC인가(없으면 쓰지 않고 웃음으로 대신함) */
@@ -241,6 +243,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     portrait: options.portrait,
     backdrop: options.backdrop,
     tint: options.tint,
+    still: options.still,
     cover: options.cover,
     close: () => modal.close(),
     alive: () => modal.isOpen,
@@ -331,7 +334,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       choices.replaceChildren();
       screen.setMood(null);
       screen.setPortrait(options.portrait);
-      if (options.backdrop) screen.setBackdrop(options.backdrop, options.tint);
+      screen.home();
       showLines();
       showFavor();
       place();

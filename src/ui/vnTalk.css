@@ -64,6 +64,12 @@
   animation: vn-fade 0.3s ease-out;
 }
 
+/* 배경을 꺼 두었을 때: 말을 건 자리의 게임 화면을 줄여 흐리게 한 그림 한 장(GameScene.ts talkStill) */
+.vn-still {
+  object-position: 50% 50%;
+  image-rendering: auto;
+}
+
 .vn-has-bg .vn-stage::before {
   content: '';
   position: absolute;
