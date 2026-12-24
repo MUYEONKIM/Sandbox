@@ -47,10 +47,11 @@
   }
 }
 
-/* 장면이 나오는 동안: 친밀도 하트와 아래 단추 줄을 감춘다(npcTalk.ts가 장면 뒤에 되돌림) */
+/* 장면이 나오는 동안: 친밀도 하트, 아래 단추 줄, [배경](장면은 늘 자기 배경을 쓴다)을 감춘다(npcTalk.ts가 장면 뒤에 되돌림) */
 .vn-talk.hs-on .vn-affinity,
 .vn-talk.hs-on .modal-buttons,
 .vn-talk.hs-on .vn-say,
+#hud .vn-talk.hs-on .vn-bg-toggle,
 .vn-talk.hs-replay .modal-buttons {
   display: none;
 }

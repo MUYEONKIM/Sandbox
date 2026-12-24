@@ -269,6 +269,11 @@
   transform: rotate(-45deg);
 }
 
+/* ON과 OFF의 폭이 달라 옆 단추가 밀리지 않게 */
+#hud .vn-talk .vn-bg-toggle {
+  min-width: 100px;
+}
+
 #hud .vn-talk .vn-log-open:active:not(:disabled),
 #hud :is(.vn-talk, .vn-gift) .vn-close:active:not(:disabled) {
   background: var(--vn-pink-pale);
