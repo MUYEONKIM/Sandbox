@@ -277,8 +277,15 @@ export class CityTransit {
       return Math.abs(wx - at.x) <= SIGN_HALF && wy <= foot + 8 && wy >= foot - SIGN_TALL;
     };
     const stop = this.stops.find((s) => (s.x === cell.x && s.y === cell.y) || onSign(s));
-    // 한 칸짜리 타는 곳 표지도 표지판처럼 그림을 눌러도 받는다.
-    const ride = stop ? undefined : this.rides.find((r) => (cell.x >= r.x && cell.x < r.x + r.w && cell.y >= r.y && cell.y < r.y + r.d) || (r.w === 1 && r.d === 1 && onSign(r)));
+    // 타는 곳 표지도 표지판처럼 그림을 눌러도 받는다. 여러 칸짜리(물에 매어 둔 배)는 발자리 가운데에서 그 폭만큼 넓게 본다.
+    const onRide = (r: HillRide) => {
+      if (r.w === 1 && r.d === 1) return onSign(r);
+      const wide = (r.w + r.d) / 2;
+      const at = gridToWorld(r.x + r.w / 2, r.y + r.d / 2);
+      const foot = at.y - this.host.lift(r.x, r.y);
+      return Math.abs(wx - at.x) <= SIGN_HALF * wide && wy <= foot + 8 * wide && wy >= foot - SIGN_TALL;
+    };
+    const ride = stop ? undefined : this.rides.find((r) => (cell.x >= r.x && cell.x < r.x + r.w && cell.y >= r.y && cell.y < r.y + r.d) || onRide(r));
     const hit = stop ?? ride;
     if (!hit) return false;
     const here = this.host.here();
