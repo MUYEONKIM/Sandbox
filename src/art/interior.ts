@@ -1439,12 +1439,20 @@ function paintKitchenWalls(painter: Painter) {
       if (v < 26) return v === 25 ? 0x4a3020 : v < 4 ? 0x4a3626 : u % 8 === 0 ? 0x6b4a32 : v === 24 ? 0x9a6b3c : 0x855a36;
       return (u * 7 + v * 5) % 37 === 0 ? 0xe6d5b2 : PLASTER;
     });
+    // 선반: 까치발 둘과 널, 그 위에 크기가 다른 단지(밝은 뚜껑과 흰 딱지)
     const shelf = (u0: number, u1: number, v: number, seed: number) => {
-      painter.wallRect(wall, u0, u1, v, v + 2, (_u, vv) => (vv === v ? 0x6a4528 : 0x9a6b3c));
-      for (let u = u0 + 2, i = seed; u < u1 - 5; u += 7, i++) {
+      painter.wallRect(wall, u0 + 2, u0 + 4, v - 3, v, () => 0x6a4528);
+      painter.wallRect(wall, u1 - 4, u1 - 2, v - 3, v, () => 0x6a4528);
+      painter.wallRect(wall, u0, u1, v, v + 2, (_u, vv) => (vv === v ? 0x4a3020 : 0x9a6b3c));
+      for (let u = u0 + 3, i = seed; u < u1 - 6; i++) {
         const jar = JARS[i % JARS.length];
+        const w = 4 + (i % 2);
         const h = 5 + (i % 3);
-        painter.wallRect(wall, u, u + 5, v + 2, v + 2 + h, (uu, vv) => (vv === v + 1 + h ? 0x6a4528 : uu === u ? shade(jar, 1.15) : jar));
+        const from = u;
+        painter.wallRect(wall, u, u + w, v + 2, v + 2 + h, (uu, vv) =>
+          vv === v + 1 + h ? 0xd9c7a0 : vv === v + h ? shade(jar, 0.8) : uu === from ? shade(jar, 1.2) : vv === v + 4 && uu > from && uu < from + w - 1 ? 0xf7f5ef : jar,
+        );
+        u += w + 3;
       }
     };
     const lamp = (at: number) => {
