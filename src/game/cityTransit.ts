@@ -100,8 +100,8 @@ export interface TransitHost {
   free(): boolean;
   lift(x: number, y: number): number;
   isWalkable(x: number, y: number): boolean;
-  /** 맵을 옮겨(같은 맵이면 그 자리로) at에 선다. 화면이 어두워졌다 밝아지고 자리를 서버에 저장한다. */
-  go(map: string, at: Tile): void;
+  /** 맵을 옮겨(같은 맵이면 그 자리로) at에 선다. 화면이 어두워졌다 밝아지고 자리를 서버에 저장한다. then은 그 칸에 선 뒤에 한 번 부른다(옮기지 못했으면 부르지 않는다). */
+  go(map: string, at: Tile, then?: () => void): void;
   /** 같은 맵 안에서 at에 내려선다(화면은 그대로). 자리를 서버에 저장한다. */
   land(at: Tile): void;
   walkTo(tile: Tile): void;
@@ -157,9 +157,8 @@ export class CityTransit {
   private riding: Riding | null = null;
   /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
   private goal: HillStop | HillRide | null = null;
-  /** 방 안의 타는 곳들(방에 있을 때만)과, 거기서 나와 맵에 들어서자마자 탈 탈것 */
+  /** 방 안의 타는 곳들(방에 있을 때만) */
   private boards: ReturnType<typeof roomBoards> = [];
-  private pending: string | null = null;
   private boardGoal: ReturnType<typeof roomBoards>[number] | null = null;
 
   constructor(private readonly host: TransitHost) {}
@@ -173,11 +172,6 @@ export class CityTransit {
     for (const r of this.rides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
     this.boards = roomBoards(map);
     for (const b of this.boards) this.host.sign(b.name, b.x + 0.5, b.y + 0.5, 40);
-    // 방 안의 타는 곳에서 나왔으면 바로 탄다.
-    const wanted = this.pending;
-    this.pending = null;
-    const now = wanted ? this.rides.find((r) => r.id === wanted) : undefined;
-    if (now) this.board(now, true);
     if (import.meta.env.DEV) {
       for (const s of this.stops) if (!this.host.isWalkable(s.stand[0], s.stand[1])) console.error(`[city] ${map} 정류장 '${s.name}'의 서는 칸에 설 수 없습니다.`);
       for (const r of this.rides) {
@@ -203,7 +197,6 @@ export class CityTransit {
 
   /** 타는 동안 쓰러졌다: 탈것을 치우고 캐릭터를 다시 보인다. 자리는 옮기지 않는다(탄 칸 그대로). 탄 것으로 치지 않는다. */
   drop() {
-    this.pending = null;
     if (!this.riding) return;
     this.unseat(this.riding);
     this.riding = null;
@@ -223,13 +216,19 @@ export class CityTransit {
     return this.boards.find((b) => Math.abs(tile.x - b.x) <= 1 && Math.abs(tile.y - b.y) <= 1);
   }
 
-  /** 방 안의 타는 곳에서 탄다: 그 맵의 타는 칸으로 나가고, 들어서자마자 탈것이 떠난다. */
+  /**
+   * 방 안의 타는 곳에서 탄다: 그 맵의 타는 칸으로 나가고, 들어서자마자 탈것이 떠난다.
+   * 탈 것을 들고 있지 않고 닿은 뒤에 한 번만 본다: 그 맵의 그 탈것이고 선 칸이 타는 칸이며 움직일 수 있을 때만 탄다(옮기지 못했거나 그사이 쓰러졌으면 타지 않는다).
+   */
   private leaveToBoard(board: ReturnType<typeof roomBoards>[number]) {
     if (!this.host.free() || !isHillMap(board.map)) return;
-    const ride = (hillMap(board.map).rides ?? []).find((r) => r.id === board.ride);
-    if (!ride) return;
-    this.pending = ride.id;
-    this.host.go(board.map, { x: ride.stand[0], y: ride.stand[1] });
+    const wanted = (hillMap(board.map).rides ?? []).find((r) => r.id === board.ride);
+    if (!wanted) return;
+    this.host.go(board.map, { x: wanted.stand[0], y: wanted.stand[1] }, () => {
+      const ride = this.host.mapId() === board.map ? this.rides.find((r) => r.id === wanted.id) : undefined;
+      const tile = this.host.here();
+      if (ride && tile.x === ride.stand[0] && tile.y === ride.stand[1]) this.board(ride);
+    });
   }
 
   private rideBeside(tile: Tile) {
@@ -318,8 +317,8 @@ export class CityTransit {
   }
 
   /** now: 맵에 들어서는 중이라 아직 조작을 받지 않을 때도 탄다(방 안의 타는 곳에서 나온 경우). */
-  private board(ride: HillRide, now = false) {
-    if (this.riding || (!now && !this.host.free())) return;
+  private board(ride: HillRide) {
+    if (this.riding || !this.host.free()) return;
     const ends: number[] = [];
     let total = 0;
     for (let i = 1; i < ride.path.length; i++) {

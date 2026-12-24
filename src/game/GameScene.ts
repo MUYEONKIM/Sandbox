@@ -938,7 +938,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     free: () => this.canAct && !this.me.moving,
     lift: (x, y) => this.world.groundLift(x, y),
     isWalkable: (x, y) => this.world.isWalkable(x, y),
-    go: (map, at) => this.travel(map as MapId, undefined, at),
+    go: (map, at, then) => this.travel(map as MapId, then, at),
     land: (at) => {
       this.clearRoute();
       this.keys.releaseDirections();
@@ -7722,14 +7722,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return null;
   }
 
-  /** 시간대(새벽·낮·노을·밤)가 바뀌면 놓인 창문의 밖 그림과 도시 풍경(옥상·계단·4층 발코니와 그 문)을 바꿔 끼운다(하루 네 번). */
-  /** 통유리 방(cityRooms.ts VIEW_ROOMS)의 창밖 풍경을 지금 시간대(밤·새벽은 밤 풍경)에 맞춘다. 바뀌었으면 구워 둔 방 그림을 버리고 true */
+  /** 밖이 보이는 방(cityRooms.ts VIEW_ROOMS)의 창밖 풍경을 지금 시간대(밤·새벽은 밤 풍경)에 맞춘다. 바뀌었으면 구워 둔 방 그림을 버리고 true */
   private syncRoomViews() {
     if (!setRoomNight(this.dayPhase === 'evening' || this.dayPhase === 'dawn')) return false;
     for (const room of VIEW_ROOMS) for (let r = 0; r < 4; r++) if (this.textures.exists(interiorKey(room, r))) this.textures.remove(interiorKey(room, r));
     return true;
   }
 
+  /** 시간대(새벽·낮·노을·밤)가 바뀌면 놓인 창문의 밖 그림과 도시 풍경(옥상·계단·4층 발코니와 그 문)을 바꿔 끼운다(하루 네 번). */
   private setDayPhase(phase: DayPhase) {
     if (phase === this.dayPhase) return;
     this.dayPhase = phase;
