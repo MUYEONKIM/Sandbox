@@ -1,7 +1,7 @@
 import { affinityStage, fullHearts, HEART_COUNT } from '../game/affinityScale';
 import { element } from './dom';
 import { Modal } from './modal';
-import { addVnClose, createVnScreen, type VnHow, type VnMood, type VnPortrait } from './vnScreen';
+import { addVnClose, createVnScreen, type VnHow, type VnMood, type VnPortrait, type VnScreen } from './vnScreen';
 
 /**
  * NPC 대화창. 2026-12-24 사용자 "NPC 들과 대화하는것들의 의미는 소위 말하는 미소녀 연애 시뮬레이션 '미연시' 를 하려고 하는것이다 … 대화창도 … '미연시' 게임 처럼 바꿔도 된다"로
@@ -90,6 +90,18 @@ export interface NpcTalkAi {
   say(text: string, alive: () => boolean): Promise<NpcTalkAiSaid>;
 }
 
+/** 오늘 이 NPC의 부탁(2026-12-24, game/npcFavor.ts가 만듦). 인사말 대신 부탁하는 말이 나오고, 건넬 물건이 있으면 [건네기] [다음에]가 뜬다 */
+export interface NpcTalkFavor {
+  /** 부탁하는 말 */
+  ask: string;
+  /** 건넬 물건("당근 4개") */
+  what: string;
+  /** 건넬 만큼 가졌나 */
+  can(): boolean;
+  /** 건넨다. 받아들이면 고마움 말과 점수(말을 해 본 적이 없으면 null), 거절이면 한 줄 글 */
+  give(): Promise<{ line: string | null; points: number | null; gain: number } | { error: string }>;
+}
+
 export interface NpcTalkOptions {
   title: string;
   /** 내 닉네임(내가 한 말 위에 적음) */
@@ -114,6 +126,13 @@ export interface NpcTalkOptions {
   gift?: NpcTalkGift;
   /** AI 대화(없으면 고정 대사만) */
   ai?: NpcTalkAi;
+  /**
+   * 평소 대화보다 먼저 보일 것(하트 이벤트 장면, 2026-12-24 ui/heartScene.ts). 그동안 하트와 단추 줄을 감추고 점수 오름은 끝난 뒤에 보인다.
+   * 끝나면(보일 것이 없었어도) 인물과 배경을 되돌리고 평소 대화가 이어진다. place: 선택지를 붙인 뒤 자리를 다시 잼
+   */
+  intro?: (screen: VnScreen, box: HTMLElement, alive: () => boolean, place: () => void) => Promise<void>;
+  /** 오늘 이 NPC의 부탁(없으면 평소 인사말) */
+  favor?: NpcTalkFavor;
   /** 직업 NPC: [업무 창으로]를 누르면 */
   toWork?: () => void;
   /** 닫힐 때(어느 단추든, Esc든) */
@@ -252,12 +271,82 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   const npcLine = (value: string, how?: VnHow) => screen.put(options.title, value, false, how);
   const myLine = (value: string) => screen.put(options.me, value, true);
   /** 대사 창에 보이는 고정 대사(선물을 받아들이면 고마움 대사 한 줄로 바뀜). 여러 줄이면 한 줄씩 눌러 넘긴다 */
-  let shown = options.lines;
+  const favor = options.favor;
+  let shown = favor ? [favor.ask] : options.lines;
   const showLines = () => {
     screen.clear();
     shown.forEach((value) => npcLine(value));
   };
-  showLines();
+  /** 장면(intro)이 나오는 동안 온 점수 오름. 끝난 뒤에 보인다 */
+  let intro = !!options.intro;
+  let held: { points: number | null; gain?: number } | null = null;
+  /** 부탁: 물건이 있으면 [건네기] [다음에]. 건네면 건넨 물건(내 말처럼)과 고마움 말, 거절이면 선택지 위에 한 줄 */
+  const showFavor = () => {
+    if (!favor || !favor.can()) return;
+    const list = document.createElement('div');
+    list.className = 'vn-choice-list';
+    const error = element('vn-favor-error', list);
+    error.hidden = true;
+    const give = element('vn-choice', list, 'button') as HTMLButtonElement;
+    give.type = 'button';
+    give.textContent = '건네기';
+    const later = element('vn-choice', list, 'button') as HTMLButtonElement;
+    later.type = 'button';
+    later.textContent = '다음에';
+    later.addEventListener('click', () => {
+      list.remove();
+      screen.focus();
+    });
+    give.addEventListener('click', async () => {
+      if (give.disabled) return;
+      give.disabled = later.disabled = true;
+      const result = await favor.give();
+      if (!modal.isOpen) return;
+      if ('error' in result) {
+        give.disabled = later.disabled = false;
+        error.textContent = result.error;
+        error.hidden = false;
+        place();
+        return;
+      }
+      list.remove();
+      screen.focus();
+      myLine(`(${favor.what} 건넴)`);
+      if (result.line) {
+        shown = [result.line];
+        npcLine(result.line);
+      }
+      if (result.points !== null) setPoints(result.points, result.gain > 0 ? result.gain : undefined);
+    });
+    choices.append(list);
+  };
+  if (options.intro) {
+    box.classList.add('hs-on');
+    screen.setWaiting(true);
+    const done = () => {
+      if (!modal.isOpen) return;
+      intro = false;
+      box.classList.remove('hs-on');
+      screen.setWaiting(false);
+      choices.replaceChildren();
+      screen.setMood(null);
+      screen.setPortrait(options.portrait);
+      if (options.backdrop) screen.setBackdrop(options.backdrop, options.tint);
+      showLines();
+      showFavor();
+      place();
+      if (held) setPoints(held.points, held.gain);
+      held = null;
+    };
+    // 아래에서 자리 재는 함수(place)가 만들어진 뒤에 시작한다
+    const play = options.intro;
+    void Promise.resolve()
+      .then(() => play(screen, box, () => modal.isOpen, () => place()))
+      .then(done, done);
+  } else {
+    showLines();
+    showFavor();
+  }
 
   // [선물하기](2026-12-18 사용자 "선물하기 버튼 누르면 내 아이템 리스트 팝업창으로 나오게"): 내 물건 창(openGiftList)이 대화창 위에 뜬다.
   // 물건을 누르면 서버에 보내고, 받아들이면 그 창을 닫고 고마움 대사 한 줄과 새 하트, 거절이면 그 창 위쪽에 한 줄 글.
@@ -630,6 +719,10 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   });
   /** 점수가 바뀌면 하트와 점수를 고치고, 실제로 적용된 값(gain)이 있으면 인물 옆에 띄우고 표정을 바꾼다 */
   function setPoints(value: number | null, gain?: number) {
+    if (intro) {
+      held = { points: value, gain: gain ?? held?.gain };
+      return;
+    }
     const old = points;
     points = value;
     if (value !== old) {

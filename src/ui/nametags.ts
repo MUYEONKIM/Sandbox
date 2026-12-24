@@ -18,6 +18,49 @@ function shineDelay(id: string) {
 /** npc: 건물 안 NPC 이름표(2026-11-28, 플레이어 이름표와 같은 모양에 글자만 연노랑) */
 export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc';
 
+/** NPC 이름표 위 표시: 하트, 흐린 하트(때가 아님), 부탁 꾸러미 */
+export type TagMark = 'heart' | 'wait' | 'favor';
+
+/** 표시 그림(9×8). k 테두리, p 분홍, l 밝은 분홍, w 흰 점, b 갈색, t 밝은 갈색, r 끈 */
+const MARK_COLORS: Record<string, string> = { k: '#1b120d', p: '#e8507e', l: '#ff8fae', w: '#ffffff', b: '#a9713c', t: '#d9a566', r: '#f2cf6a' };
+const HEART_MARK = [
+  '.kk...kk.',
+  'kllk.kppk',
+  'klwlkpppk',
+  'klppppppk',
+  '.kpppppk.',
+  '..kpppk..',
+  '...kpk...',
+  '....k....',
+];
+const FAVOR_MARK = [
+  '..kk.kk..',
+  '.krrkrrk.',
+  'kkkkrkkkk',
+  'kttkrkttk',
+  'kkkkrkkkk',
+  'kbbkrkbbk',
+  'kbbkrkbbk',
+  'kkkkkkkkk',
+];
+
+/** 캔버스에 표시 그림을 그린다(이름표 위, 도감의 오늘 부탁 줄) */
+export function paintTagMark(icon: HTMLCanvasElement, mark: TagMark) {
+  icon.className = mark === 'wait' ? 'npc-mark npc-mark-wait' : 'npc-mark';
+  icon.dataset.mark = mark;
+  icon.width = 9;
+  icon.height = 8;
+  const g = icon.getContext('2d')!;
+  (mark === 'favor' ? FAVOR_MARK : HEART_MARK).forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const color = MARK_COLORS[row[x]];
+      if (!color) continue;
+      g.fillStyle = color;
+      g.fillRect(x, y, 1, 1);
+    }
+  });
+}
+
 interface Tag {
   root: HTMLElement;
   /** 이름 줄 */
@@ -204,6 +247,29 @@ export class NameTags {
       tag.root.prepend(sword);
     }
     if (sword) sword.hidden = !on;
+  }
+
+  /**
+   * NPC 이름표 위의 작은 표시(2026-12-24): 하트(볼 장면이 있음), 흐린 하트(때가 아님), 꾸러미(오늘 부탁한 사람). null이면 지운다.
+   * 9×8 도트를 2배로 보인다. 바뀔 때만 DOM을 고치고, 이름표가 아직 없으면 아무것도 하지 않는다(부르는 쪽이 가끔 다시 부름).
+   */
+  setMark(id: string, mark: TagMark | null) {
+    const tag = this.tags.get(id);
+    if (!tag) return;
+    let icon = tag.root.querySelector<HTMLCanvasElement>('.npc-mark');
+    const now = icon && !icon.hidden ? icon.dataset.mark : undefined;
+    if ((mark ?? undefined) === now) return;
+    if (!mark) {
+      if (icon) icon.hidden = true;
+      return;
+    }
+    if (!icon) {
+      icon = document.createElement('canvas');
+      // 이름 바로 위에 둔다(말풍선은 그 위)
+      tag.root.insertBefore(icon, tag.label);
+    }
+    icon.hidden = false;
+    paintTagMark(icon, mark);
   }
 
   /** 이름 줄 내용을 바꾼다. 거래소 시세판이 가격이 바뀔 때 쓴다. */

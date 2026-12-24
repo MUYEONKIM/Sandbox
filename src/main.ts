@@ -59,6 +59,7 @@ import { byInput, TOUCH } from './ui/touch';
 import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
+import { heartBook } from './net/heartScene';
 import { fishBook } from './net/fishing';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
@@ -524,9 +525,12 @@ function enterGame(
   });
 
   // 언덕 맵 기념품 도감(2026-12-24): 찾은 것은 인벤토리 장식품 탭에도 나온다.
-  const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account')!, () => !scene.inAdventure);
+  const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account')!, () => !scene.inAdventure, (npc, seq) => void scene.replayHeart(npc, seq));
   inventory.souvenirFound = (id) => souvenirBook.found(id);
   souvenirBook.onChange(() => hud.refreshCounts());
+  // 하트 이벤트의 결말로 받은 장식품도 장식품 탭에 나온다(2026-12-24)
+  inventory.heartDecorOwned = (id) => heartBook.hasDecor(id);
+  heartBook.onChange(() => hud.refreshCounts());
   void souvenirBook.load();
   void fishBook.load();
 

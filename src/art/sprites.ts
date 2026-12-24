@@ -273,6 +273,8 @@ const NAMES = [
   'room/room-decor-hills-2',
   // 언덕 맵 기념품: 바닥·도감·선물 창·장식품이 함께 쓰는 시트(2026-12-24, src/souvenirDecor.ts)
   'room/room-decor-souvenir',
+  // 하트 이벤트의 결말로 받는 장식품(2026-12-24, src/heartDecor.ts)
+  'room/room-decor-heart',
   // 발코니(2026-11-27, 디자인 세션 8): 바탕 그림, 앞 난간 조각, 방 안쪽 문과 발코니 쪽 문의 여닫힘 네 장. 야경 층은 그 맵에 들어갈 때 따로 읽는다.
   'balcony/balcony-base',
   'balcony/rail-x',

@@ -1,0 +1,233 @@
+import './heartScene.css';
+import { assetUrl } from '../assetUrl';
+import { XMAS } from '../game/xmasFlag';
+import type { HeartLine, HeartOption, HeartScene, HeartSlot } from '../net/heartScene';
+import { element } from './dom';
+import { Modal } from './modal';
+import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen } from './vnScreen';
+
+/**
+ * 하트 이벤트 장면을 미연시 화면(vnScreen.ts)에 한 줄씩 보인다(2026-12-24). 대본은 서버 표 content_heart_scenes의 script 그대로다(net/heartScene.ts).
+ * 줄의 종류: 말({"글", "표정", "누가"}), 지문({"지문"}), 고르는 말({"고르기": [{"글", "답", "다음", "적기", "조건"}]}), 자리({"여기"}), 건너뛰기({"다음"}), 배경 바꾸기({"배경"}).
+ * "조건"은 서버가 준 flags에 참인 것만, "기억"은 앞 장면에서 적어 둔 고른 말(memory)과 같을 때만 나온다. {이름}은 내 닉네임으로 바뀐다.
+ * 한 줄이 다 나오면 눌러서 넘긴다. 고르면 고른 말이 잠깐 보이고 답이 이어진다. 말하는 사람이 바뀌면 선 인물도 바뀐다(그림이 없는 사람이면 인물을 감춤).
+ * 배경: 그림 이름마다 눈 그림(-snow, 눈이 쌓이는 동안), 그 그림, 대신 쓸 그림의 차례로 있는 것을 쓴다. 아무것도 없으면 바꾸지 않는다(대화창이 깔아 둔 배경이나 어둡게 깐 게임 화면이 남음).
+ * 평소 대화창에서는 npcTalk.ts가 대화보다 먼저 이것을 부르고(intro), 도감 '추억'의 다시 보기는 openHeartReplay가 화면을 따로 연다.
+ */
+
+/**
+ * 지금 public/sprites/talk-bg/에 있는 그림. 새 그림을 그 폴더에 넣으면 여기에 이름을 더한다(없는 그림을 부르면 콘솔에 404가 남아서 목록으로 둠).
+ * 장면 대본이 쓰는 이름: town-night, town-day, lake-night, kitchen, cafe-evening, smithy, cape-morning
+ */
+const HAVE = new Set(['town-day', 'town-day-snow', 'town-night', 'town-night-snow', 'shop', 'hill', 'hill-snow']);
+/** 그 그림이 아직 없을 때 대신 쓰는 그림(제가 정한 것) */
+const INSTEAD: Record<string, string> = {
+  'lake-night': 'hill',
+  'cape-morning': 'hill',
+  kitchen: 'shop',
+  'cafe-evening': 'shop',
+  smithy: 'shop',
+};
+/** 낮 풍경 그림: 장면의 때에 맞춰 색을 덮는다(talkBackdrop.ts와 같은 색) */
+const DAYLIT = new Set(['town-day', 'hill']);
+const TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 106 42 / 20%)', night: 'rgb(10 16 48 / 46%)' };
+const SNOW_TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 122 60 / 13%)', night: 'rgb(10 16 48 / 46%)' };
+
+/** 그 이름의 배경 그림 주소와 덮을 색. 쓸 그림이 없으면 null */
+export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tint?: string } | null {
+  for (const base of [name, INSTEAD[name]]) {
+    if (!base) continue;
+    const snow = XMAS && HAVE.has(`${base}-snow`);
+    const file = snow ? `${base}-snow` : base;
+    if (!HAVE.has(file)) continue;
+    return { url: assetUrl(`sprites/talk-bg/${file}.webp`), tint: DAYLIT.has(base) ? (snow ? SNOW_TINT : TINT)[slot] : undefined };
+  }
+  return null;
+}
+
+const MOODS: Record<string, VnMood> = { 웃음: 'smile', 설렘: 'fond', 시무룩: 'sad' };
+/** 고른 말이 보이는 시간(ms, vnScreen.ts의 내 말 시간보다 조금 길게: 제가 정한 것) */
+const MINE_MS = 750;
+/** 장면 제목이 떠 있는 시간(ms, heartScene.css와 같음) */
+const TITLE_MS = 2200;
+/** 대본이 돌고 도는 것을 막는 걸음 수 */
+const STEP_MAX = 2000;
+
+const sleep = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
+
+export interface HeartPlayOptions {
+  /** 내 닉네임 */
+  me: string;
+  /** 장면의 때(배경 색) */
+  slot: HeartSlot;
+  portraitOf(npc: string): VnPortrait | undefined;
+  /** 그 인물에게 표정 시트의 둘째 칸(설렘이나 흐뭇함)을 써도 되나 */
+  fond(npc: string): boolean;
+  /** 화면이 아직 열려 있나 */
+  alive(): boolean;
+  /** 선택지를 붙이거나 뗀 뒤 자리를 다시 잰다 */
+  place(): void;
+}
+
+/**
+ * 장면 하나를 끝까지 보인다. 끝까지 봤으면 적어 둘 고른 말({열쇠: 값})을, 도중에 화면이 닫혔으면 null을 준다.
+ * 끝난 뒤 인물과 배경을 되돌리는 것은 부른 쪽이 한다.
+ */
+export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: HeartScene, o: HeartPlayOptions): Promise<Record<string, string> | null> {
+  const { script } = scene;
+  const labels = new Map<string, number>();
+  script.forEach((line, at) => {
+    if (typeof line?.여기 === 'string') labels.set(line.여기, at);
+  });
+  const memory: Record<string, string> = { ...scene.memory };
+  const picks: Record<string, string> = {};
+  const text = (value: string) => value.replaceAll('{이름}', o.me);
+  const pair = (value: string) => {
+    const at = value.indexOf('=');
+    return at > 0 ? ([value.slice(0, at), value.slice(at + 1)] as const) : null;
+  };
+  const shown = (line: { 조건?: string; 기억?: string }) => {
+    if (line.조건 && scene.flags[line.조건] !== true) return false;
+    const want = line.기억 ? pair(line.기억) : null;
+    return !want || memory[want[0]] === want[1];
+  };
+  const setBackdrop = (name: string) => {
+    const found = heartBackdrop(name, o.slot);
+    if (found) screen.setBackdrop(found.url, found.tint ?? 'transparent');
+  };
+
+  let speaker = scene.npc;
+  screen.clear();
+  screen.setWaiting(false);
+  screen.setMood(null);
+  screen.setPortrait(o.portraitOf(speaker));
+  if (scene.backdrop) setBackdrop(scene.backdrop);
+  // 장면 제목이 화면 위쪽에 잠깐 떴다 사라진다
+  const title = element('hs-title', box);
+  title.textContent = scene.title;
+  window.setTimeout(() => title.remove(), TITLE_MS);
+
+  /** 말이나 지문 한 줄을 보이고 눌러 넘기기를 기다린다. 닫혔으면 false */
+  const say = async (line: HeartLine) => {
+    const aside = typeof line.지문 === 'string';
+    const value = aside ? line.지문 : line.글;
+    if (typeof value !== 'string' || !value) return true;
+    if (!aside) {
+      const who = line.누가 || scene.npc;
+      if (who !== speaker) {
+        speaker = who;
+        screen.setPortrait(o.portraitOf(who));
+        o.place();
+      }
+      const mood = (line.표정 && MOODS[line.표정]) || null;
+      screen.setMood(mood === 'fond' && !o.fond(speaker) ? 'smile' : mood);
+    }
+    screen.panel.classList.toggle('hs-aside', aside);
+    screen.put(aside ? '' : (scene.cast[speaker] ?? ''), text(value), false, 'replace');
+    await screen.read();
+    if (!o.alive()) return false;
+    await screen.next();
+    return o.alive();
+  };
+  /** 고르는 말을 띄우고 고른 것을 준다. 닫히면 풀리지 않는다 */
+  const choose = (options: HeartOption[]) =>
+    new Promise<HeartOption>((done) => {
+      const list = document.createElement('div');
+      list.className = 'vn-choice-list';
+      for (const option of options) {
+        const button = element('vn-choice', list, 'button') as HTMLButtonElement;
+        button.type = 'button';
+        button.textContent = text(option.글);
+        button.addEventListener('click', () => {
+          list.remove();
+          done(option);
+        });
+      }
+      screen.choices.append(list);
+      o.place();
+    });
+
+  let at = 0;
+  for (let step = 0; at < script.length && step < STEP_MAX; step++) {
+    const line = script[at++];
+    if (!line || typeof line !== 'object' || typeof line.여기 === 'string') continue;
+    if (Array.isArray(line.고르기)) {
+      const options = line.고르기.filter((option) => option && typeof option.글 === 'string' && shown(option));
+      if (!options.length) continue;
+      const picked = await choose(options);
+      if (!o.alive()) return null;
+      const kept = picked.적기 ? pair(picked.적기) : null;
+      if (kept) picks[kept[0]] = memory[kept[0]] = kept[1];
+      screen.panel.classList.remove('hs-aside');
+      screen.setMood(null);
+      screen.put(o.me, text(picked.글), true);
+      screen.focus();
+      o.place();
+      await sleep(MINE_MS);
+      if (!o.alive()) return null;
+      for (const reply of picked.답 ?? []) {
+        if (reply && shown(reply) && !(await say(reply))) return null;
+      }
+      if (picked.다음) at = labels.get(picked.다음) ?? script.length;
+      continue;
+    }
+    if (typeof line.배경 === 'string') {
+      setBackdrop(line.배경);
+      continue;
+    }
+    if (typeof line.다음 === 'string' && line.글 === undefined && line.지문 === undefined) {
+      at = labels.get(line.다음) ?? script.length;
+      continue;
+    }
+    if (shown(line) && !(await say(line))) return null;
+  }
+  screen.panel.classList.remove('hs-aside');
+  return picks;
+}
+
+/** 결과 한 줄(지문 모양)을 보이고 눌러 넘기기를 기다린다 */
+export async function heartNote(screen: VnScreen, value: string, alive: () => boolean) {
+  screen.setMood(null);
+  screen.panel.classList.add('hs-aside');
+  screen.put('', value, false, 'replace');
+  await screen.read();
+  if (alive()) await screen.next();
+  screen.panel.classList.remove('hs-aside');
+}
+
+export interface HeartReplayOptions extends Omit<HeartPlayOptions, 'alive' | 'place' | 'slot'> {
+  slot: HeartSlot;
+  /** 일러스트가 없을 때 세울 도트 그림 */
+  dot?: VnDot | null;
+  cover?: (on: boolean) => void;
+  closed?: () => void;
+}
+
+/** 도감 '추억'의 다시 보기: 화면을 따로 열어 장면을 보이고 끝나면 닫는다. 아무것도 적지 않는다 */
+export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartReplayOptions) {
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const modal = new Modal(root, 'vn-talk hs-replay', scene.title);
+  const box = modal.box;
+  box.parentElement!.classList.add('vn-talk-layer');
+  const screen = createVnScreen(root, box, {
+    dot: o.dot,
+    portrait: o.portraitOf(scene.npc),
+    cover: o.cover,
+    close: () => modal.close(),
+    alive: () => modal.isOpen,
+  });
+  const place = () => screen.place(null);
+  place();
+  window.addEventListener('resize', place);
+  screen.focus();
+  modal.whenClosed(() => {
+    window.removeEventListener('resize', place);
+    screen.destroy();
+    if (before?.isConnected) before.focus({ preventScroll: true });
+    o.closed?.();
+  });
+  void playHeartScene(screen, box, scene, { ...o, alive: () => modal.isOpen, place }).then((picks) => {
+    if (picks && modal.isOpen) modal.close();
+  });
+  return modal;
+}

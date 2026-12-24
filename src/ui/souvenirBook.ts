@@ -4,6 +4,9 @@ import { myMapVisits } from '../net/mapVisits';
 import { souvenirBook, type Souvenir } from '../net/souvenirs';
 import { fishBook, type Fish } from '../net/fishing';
 import { fishIcon, fishShade, seenIcon } from '../art/fishArt';
+import { heartBook, type HeartSeen } from '../net/heartScene';
+import { favorBook } from '../net/favor';
+import { paintTagMark } from './nametags';
 import { element } from './dom';
 import { anyModalOpen, Modal } from './modal';
 import { souvenirIcon } from './souvenirIcon';
@@ -13,6 +16,8 @@ import { souvenirIcon } from './souvenirIcon';
  * 다녀온 맵만 이름이 나오고(대륙 지도와 같은 기록) 찾지 않은 것은 모양만 어둡게 보인다. 얻는 법, 조건, 보상 글은 넣지 않는다.
  * 맵 차례와 이름은 HILL_MAPS, 종류는 서버 목록에서 나오므로 새 맵이 늘어도 고칠 것이 없다. 열 때와 도감이 바뀔 때만 그린다.
  * 물고기 묶음(2026-12-24 직접 하는 낚시): 본 적 없는 것은 빈칸, 놓친 것은 어두운 모양에 본 곳과 때의 작은 그림, 잡은 것은 그림과 잡은 수다.
+ * 추억 묶음(2026-12-24 하트 이벤트): 본 장면의 제목이 사람마다 한 줄로 나오고, 누르면 도감을 닫고 그 장면을 다시 본다(아직 본 장면이 없으면 묶음이 없음).
+ * 오늘의 부탁(2026-12-24): 맨 위 한 줄에 표시, 부탁한 사람 이름, 물건과 수만 쓴다. 건넨 뒤에는 흐리게 보인다.
  */
 const FISH = 'fish:';
 const urls = new Map<HTMLCanvasElement, string>();
@@ -38,6 +43,8 @@ export class SouvenirWindow {
     private readonly root: HTMLElement,
     account: HTMLElement,
     private readonly canOpen: () => boolean,
+    /** 추억의 장면을 다시 본다(도감을 닫은 뒤에 부름) */
+    private readonly replay: (npc: string, seq: number) => void = () => undefined,
   ) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -47,6 +54,8 @@ export class SouvenirWindow {
     account.insertBefore(button, account.querySelector('.account-sound') ?? account.querySelector('.account-signout'));
     souvenirBook.onChange(() => this.paint());
     fishBook.onChange(() => this.paint());
+    heartBook.onChange(() => this.paint());
+    favorBook.onChange(() => this.paint());
   }
 
   toggle() {
@@ -65,6 +74,8 @@ export class SouvenirWindow {
       this.picked = null;
     });
     this.paint();
+    void heartBook.load();
+    void favorBook.load();
     void Promise.all([souvenirBook.load(), myMapVisits(), fishBook.load()]).then(([, visits]) => {
       this.visits = visits;
       this.ready = true;
@@ -87,8 +98,12 @@ export class SouvenirWindow {
     const all = souvenirBook.all.filter(({ id, map }) => maps.has(map) && souvenirIcon(id));
     const fish = fishBook.all;
     const caught = fish.filter((item) => item.caught > 0).length;
-    element('sb-count', body).textContent = `모은 기념품 ${all.filter((item) => item.found).length}${fish.length ? ` · 물고기 ${caught}` : ''}`;
+    const { seen } = heartBook;
+    element('sb-count', body).textContent =
+      `모은 기념품 ${all.filter((item) => item.found).length}${fish.length ? ` · 물고기 ${caught}` : ''}${seen.length ? ` · 추억 ${seen.length}` : ''}`;
+    this.paintFavor(body);
     const list = element('sb-list', body);
+    if (seen.length) this.paintMemories(list, seen);
     if (fish.length) this.paintFish(list, fish);
     for (const map of HILL_MAP_IDS) {
       const items = all.filter((item) => item.map === map);
@@ -120,6 +135,37 @@ export class SouvenirWindow {
         this.picked = item.id;
         this.paint();
       });
+    }
+  }
+
+  /** 오늘의 부탁: 표시, 부탁한 사람, 물건과 수. 부탁이 없으면 줄이 없다 */
+  private paintFavor(body: HTMLElement) {
+    const favor = favorBook.today;
+    if (!favor) return;
+    const line = element(favor.done ? 'sb-favor done' : 'sb-favor', body);
+    paintTagMark(element('', line, 'canvas') as HTMLCanvasElement, 'favor');
+    element('sb-favor-name', line, 'span').textContent = favor.name;
+    element('sb-favor-what', line, 'span').textContent = favor.what;
+  }
+
+  /** 추억 묶음: 본 장면을 사람마다 한 줄씩. 누르면 도감을 닫고 다시 본다 */
+  private paintMemories(list: HTMLElement, seen: readonly HeartSeen[]) {
+    const card = element('sb-map sb-memories', list);
+    element('sb-map-name', card).textContent = '추억';
+    const people = new Map<string, HeartSeen[]>();
+    for (const item of seen) people.set(item.npc, [...(people.get(item.npc) ?? []), item]);
+    for (const [, items] of people) {
+      const row = element('sb-memory-row', card);
+      element('sb-memory-who', row, 'span').textContent = items[0].name;
+      for (const item of items) {
+        const button = element(item.ending ? 'sb-memory ending' : 'sb-memory', row, 'button') as HTMLButtonElement;
+        button.type = 'button';
+        button.textContent = item.title;
+        button.addEventListener('click', () => {
+          this.modal?.close();
+          this.replay(item.npc, item.seq);
+        });
+      }
     }
   }
 

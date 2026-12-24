@@ -1,0 +1,79 @@
+/* 하트 이벤트 장면(ui/heartScene.ts)이 미연시 화면(vnTalk.css) 위에 더하는 것. 움직임은 opacity와 transform만 쓴다. */
+
+/* 지문: 이름표를 감추고 글을 한 톤 옅게 기울인다 */
+#hud .vn-talk .vn-panel.hs-aside .vn-name {
+  visibility: hidden;
+}
+
+.vn-panel.hs-aside .vn-text {
+  color: #7a6a76;
+  font-style: italic;
+}
+
+/* 장면 제목: 화면 위쪽 가운데에 잠깐 떴다 사라진다(heartScene.ts TITLE_MS) */
+.hs-title {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  z-index: 3;
+  padding: 6px 28px;
+  color: #fff;
+  background: rgb(40 24 36 / 62%);
+  border-radius: 999px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: hs-title 2.2s ease-in-out forwards;
+}
+
+@keyframes hs-title {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+
+  18%,
+  75% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* 장면이 나오는 동안: 친밀도 하트와 아래 단추 줄을 감춘다(npcTalk.ts가 장면 뒤에 되돌림) */
+.vn-talk.hs-on .vn-affinity,
+.vn-talk.hs-on .modal-buttons,
+.vn-talk.hs-on .vn-say,
+.vn-talk.hs-replay .modal-buttons {
+  display: none;
+}
+
+/* 부탁을 건네지 못했을 때 선택지 위의 한 줄 */
+.vn-favor-error {
+  padding: 6px 16px;
+  color: #fff;
+  background: rgb(40 24 36 / 72%);
+  border-radius: 14px;
+  font-size: 15px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-title {
+    animation-duration: 2.2s;
+    animation-timing-function: step-end;
+  }
+}
+
+@media (max-width: 640px) {
+  .hs-title {
+    font-size: 18px;
+  }
+}

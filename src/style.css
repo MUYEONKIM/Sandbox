@@ -5582,6 +5582,24 @@ canvas {
   display: none;
 }
 
+/* NPC 이름표 위의 작은 표시(2026-12-24, nametags.ts setMark): 하트(볼 장면), 흐린 하트(때가 아님), 꾸러미(오늘 부탁). 9×8 도트 2배 */
+.npc-mark {
+  display: block;
+  width: 18px;
+  height: 16px;
+  margin: 0 auto 2px;
+  image-rendering: pixelated;
+}
+
+.npc-mark[hidden] {
+  display: none;
+}
+
+.npc-mark-wait {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+
 /* ───────── 2026-11-18 모험 손보기: BP 20칸, 스텟 버튼, 귀환, 들어가기 탭, 일곱 빛 ───────── */
 /* BP 점: 2줄 × 10. 20을 넘은 점(보스 BP)은 금빛으로 오른쪽에 붙는다. */
 .adv-bp-grid {

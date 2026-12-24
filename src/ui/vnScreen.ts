@@ -84,7 +84,11 @@ export interface VnScreen {
   read(): Promise<void>;
   /** 밀린 말을 건너뛰고 마지막 말을 다 보인다 */
   skipToLast(): void;
+  /** 지금 말이 다 나온 뒤 한 번 더 눌러 넘길 때 풀린다(정해 둔 대본을 한 줄씩 넘길 때, ui/heartScene.ts). 기다리는 동안 다음 말 표시가 뜬다 */
+  next(): Promise<void>;
   setMood(mood: VnMood | null): void;
+  /** 선 인물을 바꾼다(대본에서 다른 사람이 말할 때). 일러스트가 없는 사람이면 인물을 감춘다 */
+  setPortrait(portrait: VnPortrait | undefined): void;
   /** 장소 배경을 바꾼다(읽고 푼 뒤에 서서히 보임) */
   setBackdrop(url: string, tint?: string): void;
   /** 답을 기다리는 동안 대사 창 구석에 점 세 개 */
@@ -162,15 +166,20 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   };
   /** 일러스트를 세우고 도트 그림을 거둔다. 표정 조각은 그 뒤에 미리 읽어 둔다 */
   let portrait: HTMLImageElement | null = null;
+  /** 지금 세운 인물(setPortrait가 바꿈) */
+  let cast = options.portrait;
   const showPortrait = (image: HTMLImageElement | null) => {
-    if (!image) return;
-    portrait = image;
+    if (!image || image === portrait) return;
     image.className = 'vn-char-art';
     image.alt = '';
     image.draggable = false;
-    dot.replaceWith(image);
-    void options.portrait?.moods?.().then((sheet) => {
-      if (!sheet || !figure.isConnected || moodBox) return;
+    (portrait ?? dot).replaceWith(image);
+    portrait = image;
+    moodBox?.remove();
+    moodBox = null;
+    const from = cast;
+    void from?.moods?.().then((sheet) => {
+      if (!sheet || !figure.isConnected || moodBox || from !== cast) return;
       const made = element('vn-mood', figure);
       for (const key of ['left', 'top', 'width', 'height'] as const) made.style[key] = `${MOOD_BOX[key] * 100}%`;
       sheet.className = 'vn-mood-art';
@@ -213,6 +222,8 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   let mineTimer = 0;
   let shownAt = 0;
   const waiters: (() => void)[] = [];
+  /** 다 나온 말에서 한 번 더 누르기를 기다리는 것(next) */
+  const nexters: (() => void)[] = [];
   const paintText = () => {
     const full = page?.entry.text ?? '';
     shownText.textContent = full.slice(0, typed);
@@ -221,7 +232,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   const idle = () => !typeTimer && !mineTimer && !queue.length;
   /** 다 나온 뒤: 다음 말 표시를 맞추고 기다리는 것들을 깨운다 */
   const settle = () => {
-    panel.classList.toggle('vn-more', !typeTimer && queue.length > 0 && !page?.entry.mine);
+    panel.classList.toggle('vn-more', !typeTimer && (queue.length > 0 || nexters.length > 0) && !page?.entry.mine);
     if (idle()) for (const wake of waiters.splice(0)) wake();
   };
   const stopTyping = () => {
@@ -289,6 +300,10 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
       text.scrollTop = text.scrollHeight;
       typedOut();
     } else if (queue.length && !mineTimer) nextPage();
+    else if (nexters.length && !mineTimer) {
+      for (const wake of nexters.splice(0)) wake();
+      settle();
+    }
   };
   const put = (who: string, value: string, mine: boolean, how: VnHow = 'after') => {
     const entry: VnEntry = { who, text: value, mine };
@@ -478,7 +493,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   showPortrait(options.portrait?.image ?? null);
   if (options.portrait && !portrait) {
     void options.portrait.load.then((image) => {
-      if (image && figure.isConnected) showPortrait(image);
+      if (image && figure.isConnected && cast === options.portrait) showPortrait(image);
     });
   }
   if (options.backdrop) setBackdrop(options.backdrop, options.tint);
@@ -508,9 +523,26 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     },
     read: () => new Promise<void>((done) => (idle() ? done() : waiters.push(done))),
     skipToLast,
+    next: () =>
+      new Promise<void>((done) => {
+        nexters.push(done);
+        settle();
+      }),
     setMood: (next) => {
       mood = next;
       paintMood();
+    },
+    setPortrait: (next) => {
+      if (next === cast) return;
+      cast = next;
+      figure.style.visibility = next ? '' : 'hidden';
+      if (!next) return;
+      if (next.image) showPortrait(next.image);
+      else {
+        void next.load.then((image) => {
+          if (image && cast === next && figure.isConnected) showPortrait(image);
+        });
+      }
     },
     setBackdrop,
     setWaiting: (on) => panel.classList.toggle('vn-waiting', on),

@@ -16,7 +16,7 @@ import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, ty
 import { ensureSprites, spriteViews, groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
-import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
+import { openNpcTalk, type NpcTalkHandle, type NpcTalkOptions } from '../ui/npcTalk';
 import { jobNpcFace, residentFace } from './npcFace';
 import { npcPortrait } from './npcPortrait';
 import { AiTalk } from '../net/aiTalk';
@@ -28,6 +28,10 @@ import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
+import { heartBook } from '../net/heartScene';
+import { favorBook } from '../net/favor';
+import { heartNote, openHeartReplay, playHeartScene } from '../ui/heartScene';
+import { npcFavor } from './npcFavor';
 import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y, cubeOriginY, paintCube } from '../art/cube';
@@ -721,6 +725,8 @@ const RESPAWN_MS = 3000;
 /** 휴대폰에서 다른 플레이어나 몬스터를 눌렀다고 보는 거리 (칸) */
 const TAP_TARGET_TILES = 1.5;
 /** 휴대폰에서 이만큼 누르고 있으면 길게 누르기(블록 회수)다(에이전트가 정함). */
+/** NPC 머리 위 표시(하트, 부탁)를 다시 맞추는 간격(ms, 제가 정한 것) */
+const NPC_MARK_MS = 2000;
 const LONG_PRESS_MS = 450;
 /** 길게 누르는 동안 손가락이 이만큼(화면 px) 넘게 움직이면 길게 누르기로 보지 않는다. */
 const PRESS_SLOP_PX = 12;
@@ -1326,6 +1332,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.talkButtons = [this.office, this.shop, this.castle, this.exchange, this.coop, this.forge].map((w) => w.addTalk(talk));
     this.talkButtons.push(...this.casino.addTalk(talk));
     void this.affinity.load();
+    // 하트 이벤트와 오늘의 부탁(2026-12-24): 받으면 머리 위 표시를 맞춘다
+    heartBook.onChange(() => this.refreshNpcMarks());
+    favorBook.onChange(() => this.refreshNpcMarks());
+    void heartBook.load();
+    void favorBook.load();
     void this.aiTalk.refresh();
     this.showMap(this.mapId);
     this.market.onChange(() => this.paintTickers());
@@ -4541,6 +4552,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.trackPetActivity(delta);
     this.updatePress(time);
     this.checkHush(time);
+    if (time >= this.npcMarksAt) this.refreshNpcMarks(time);
     for (const avatar of this.others.values()) avatar.update(delta);
     this.updateVision();
     this.bullets.update(delta);
@@ -7782,6 +7794,58 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.openJobTalk(npc);
   }
 
+  /** 머리 위 표시를 다음에 다시 맞출 때(ms). 이름표가 늦게 생기거나 때(아침·낮·저녁·밤)가 바뀌는 것을 이 간격으로 따라간다 */
+  private npcMarksAt = 0;
+
+  /**
+   * NPC 머리 위 표시(2026-12-24): 볼 장면이 있으면 하트, 오늘 부탁한 사람이면 꾸러미, 장면의 때가 아니면 흐린 하트.
+   * 이 맵에 서 있는 NPC만 보고, 바뀐 이름표만 DOM을 고친다(nametags.ts setMark).
+   */
+  private refreshNpcMarks(time = this.time.now) {
+    this.npcMarksAt = time + NPC_MARK_MS;
+    const mark = (id: string) => {
+      const heart = heartBook.markOf(id, this.affinity.pointsOf(id));
+      return heart === 'heart' ? heart : favorBook.open(id) ? 'favor' : heart;
+    };
+    for (const npc of this.npcs.all) this.tags.setMark(npc.tag, mark(talkId(npc.spec.id)));
+    for (const resident of this.residents.all) if (resident.spec) this.tags.setMark(resident.tag, mark(resident.spec.id));
+  }
+
+  /** 대화창에 넘기는 하트 이벤트 장면: 머리 위에 하트가 뜬 NPC면 평소 대화보다 먼저 장면을 보이고, 끝까지 보면 서버에 적는다 */
+  private heartIntro(id: string): NpcTalkOptions['intro'] {
+    if (heartBook.markOf(id, this.affinity.pointsOf(id)) !== 'heart') return undefined;
+    return async (screen, box, alive, place) => {
+      const scene = await heartBook.ready(id);
+      if (!scene || !alive()) return;
+      const me = this.session.profile.nickname;
+      const slot = scene.slot === 'any' ? heartBook.slotNow() : scene.slot;
+      const picks = await playHeartScene(screen, box, scene, { me, slot, portraitOf: npcPortrait, fond: (npc) => fondOf(npc)(), alive, place });
+      if (!picks) return;
+      const decor = await heartBook.done(scene, picks);
+      const name = decor && Object.hasOwn(BLOCKS, decor) ? BLOCKS[decor as BlockId].name : '';
+      // 받침이 있으면 '을', 없으면 '를'
+      const code = name.charCodeAt(name.length - 1) - 0xac00;
+      const particle = code >= 0 && code <= 11171 && code % 28 === 0 ? '를' : '을';
+      if (name && alive()) await heartNote(screen, `'${name}'${particle} 받았습니다.`, alive);
+    };
+  }
+
+  /** 도감 '추억'에서 본 장면을 다시 본다(아무것도 바뀌지 않음) */
+  async replayHeart(npc: string, seq: number) {
+    const root = document.getElementById('hud');
+    if (!root || this.npcTalk || anyModalOpen()) return;
+    const scene = await heartBook.again(npc, seq);
+    if (!scene || this.npcTalk || anyModalOpen()) return;
+    this.keys.releaseDirections();
+    openHeartReplay(root, scene, {
+      me: this.session.profile.nickname,
+      slot: scene.slot === 'any' ? heartBook.slotNow() : scene.slot,
+      portraitOf: npcPortrait,
+      fond: (id) => fondOf(id)(),
+      cover: (on) => this.cameras.main.setVisible(!on),
+    });
+  }
+
   /** 서버 시각(ms): 친밀도 함수가 잰 차이, 받기 전에는 펫 상태가 잰 차이(F-05) */
   private serverNow() {
     return this.affinity.now(this.petCare?.serverSkew ?? 0);
@@ -7830,6 +7894,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       gift: npcGift(this.affinity, this.economy, id, npc.spec.opens ? 'job' : 'resident', () => void this.economy.refreshDiscountsAgain()),
       // AI 대화(선택지, 직접 쓴 말)로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
       ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), () => void this.economy.refreshDiscountsAgain()),
+      intro: this.heartIntro(id),
+      favor: npcFavor(this.affinity, this.economy, id, (earned) => {
+        this.hud.toast(`+${goldText(earned)}`);
+        void this.economy.refreshDiscountsAgain();
+      }),
       // 언덕 맵 NPC(hillNpcs.ts)는 업무 창이 없다
       toWork: opens && (() => {
         if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(opens, npc);
@@ -7877,6 +7946,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       fond: fondOf(spec.id),
       gift: npcGift(this.affinity, this.economy, spec.id, 'resident'),
       ai: npcAiTalk(this.aiTalk, this.affinity, spec.id, this.snowing()),
+      intro: this.heartIntro(spec.id),
+      favor: npcFavor(this.affinity, this.economy, spec.id, (earned) => void this.hud.toast(`+${goldText(earned)}`)),
       closed: () => {
         this.npcTalk = null;
         this.residents.release(resident, this.time.now);

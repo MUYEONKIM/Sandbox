@@ -196,6 +196,11 @@ export class NpcAffinity {
     return this.pending.get(npc) ?? Promise.resolve();
   }
 
+  /** 그 NPC와의 지금 점수. 말을 해 본 적이 없거나 아직 받지 못했으면 null(머리 위 하트를 셈할 때 씀, net/heartScene.ts) */
+  pointsOf(npc: string): number | null {
+    return this.rows.get(npc)?.points ?? null;
+  }
+
   /** AI 대화 선택지로 바뀐 점수(서버 값)를 내 줄에 적는다. 그날 대화로 오른 점수(dayGain)는 그대로다. */
   setPoints(npc: string, points: number) {
     const row = this.rows.get(npc);

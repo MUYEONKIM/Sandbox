@@ -177,6 +177,14 @@ export class FishBook {
     return this.all.some((fish) => fish.caught > 0);
   }
 
+  /** 서버가 돌려준 남은 수로 가방을 맞춘다(NPC의 부탁으로 건넨 뒤, net/favor.ts) */
+  setCount(id: string, count: number) {
+    const fish = this.items.get(id);
+    if (!fish || fish.count === count) return;
+    fish.count = count;
+    this.changed();
+  }
+
   onChange(listener: () => void) {
     this.listeners.push(listener);
   }
