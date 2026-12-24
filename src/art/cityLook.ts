@@ -49,6 +49,8 @@ interface Tones {
   worn: boolean;
   /** 둥근 광장(14)의 가운데(칸)와 고리 돌의 빛깔. 한 맵에 둥근 광장은 하나다. */
   rings?: { at: readonly [number, number]; dark: readonly number[] };
+  /** 맵 밖에서 이 x(칸)보다 동쪽으로 나가는 길은 차도가 아니라 돌 깔린 산책길로 그린다(폭 두 칸). */
+  walkEast?: number;
 }
 
 /** 맵의 pathHalf와 같은 값: 맵 밖에서 차도와 보도를 그리는 폭(칸) */
@@ -70,6 +72,12 @@ function ground(t: Tones, p: LookPoint): number {
     // 맵 밖: 길 끝에서 나가는 길은 아스팔트와 좁은 보도, 그 밖은 풀밭
     // p.path = 길 반폭(OUT_HALF) - 길 가운데에서의 거리(칸)
     const d = OUT_HALF - p.path;
+    if (t.walkEast !== undefined && gx >= t.walkEast) {
+      if (d < 1.0) return pick(t.paver, hash2(sx >> 2, sy >> 1) * 0.999);
+      if (d < 1.14) return pick(t.curb, h);
+      if (p.foot < 0.2) return t.wildDark;
+      return p.fine > 0.74 ? shade(pick(t.wild, h), 0.93) : pick(t.wild, p.wide * 0.7 + h * 0.3);
+    }
     if (d < 1.72) return d < 0.06 && frac(sy / 14) < 0.55 ? t.centre : asphalt();
     if (d < 1.82) return t.gutter;
     if (d < 1.98) return pick(t.curb, h);
@@ -322,6 +330,7 @@ export const towerhill = city(
     wild: [0x6c9440, 0x769d46, 0x638a3a, 0x80a64e],
     wildDark: 0x4f7430,
     worn: true,
+    walkEast: 48,
     rings: { at: [25, 12.5], dark: [0xc9a98a, 0xbf9c7c, 0xd3b596] },
   },
   {
