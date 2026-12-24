@@ -104,6 +104,8 @@ export interface HillLook {
   sky?: readonly number[];
   /** sky와 함께 쓴다. 섬이 떠 있지 않고 안개 속에서 솟은 돌기둥이다: 밑동이 뾰족하게 끝나지 않고 길게 곧게 내려가 안개빛에 잠긴다(terrainArt.ts hang). */
   pillars?: true;
+  /** 돌 아치 다리('E'~'H')를 천연 바위 대신 지은 다리로 그린다: 판석 윗면, 낮은 난간과 끝 기둥, 둥근 아치가 열린 옆면(terrainArt.ts paintArch) */
+  archBridge?: { deck: readonly number[]; stone: readonly number[]; joint: number; cap: number };
   /** 나무다리 대신 돌다리 */
   stoneBridge?: { slab: readonly number[]; gap: number; rim: number; side: readonly number[] };
   /** 나무다리 대신 쓰러진 나무줄기: 다리 한 칸 폭이 둥근 줄기 하나이고, 나무껍질 결과 이끼가 있다(hillFloor.ts) */

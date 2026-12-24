@@ -149,6 +149,7 @@ function ground(p: LookPoint): number {
 export const park: HillLook = {
   ground,
   bank: [0xcfc8b8, 0xbdb6a6, 0xa9a394],
+  archBridge: { deck: [0xe6e1d6, 0xdcd6c9, 0xeeeae1], stone: [0xd9d3c5, 0xcdc6b7, 0xe3ded2], joint: 0x8f8778, cap: 0xf6f3ec },
   water: { shallow: 0x9fdcd2, mid: 0x5fb0c8, deep: 0x3f86b6, foam: 0xeefaf6, foamWide: 0.07 },
   cliff: {
     tuft: [0x7cc35a, 0x6fb650, 0x85ca62],

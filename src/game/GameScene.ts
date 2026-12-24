@@ -978,21 +978,39 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!hill) return { lift: 0, bridged: false };
       const lift = hill.floorAt(x, y) * TERRACE;
       const bridged = hill.floorAt(x, y) !== hill.levelAt(x, y);
-      // 다리 밑과 다리 바로 뒤: 탈것 그림이 걸치는 다리 칸의 상판 그림보다 뒤에 둔다(상판 그림은 여러 칸이 한 깊이라 화면을 돌리면 칸 깊이만으로는 위로 비친다).
-      // 다리 밑에서는 둘레 두 칸의 상판 모두, 다리 밖에서는 화면에서 나보다 앞에 선 세 칸 안의 상판만 본다.
-      const here = depthOf(x, y);
-      let under = Infinity;
-      for (let dy = -3; dy <= 3; dy++) {
-        for (let dx = -3; dx <= 3; dx++) {
+      // 다리 밑과 다리 둘레: 상판 그림은 칸마다 깊이가 달라, 칸 깊이만으로는 배의 일부만 상판 뒤로 가고 탄 사람은 앞에 남는 식으로 어긋난다.
+      // 다리 밑에서는 둘레의 상판 모두보다 뒤에 둔다. 다리 밖에서는 다리 전체의 어느 쪽에 있는지로 정한다: 화면 앞쪽 변 밖이면 상판 모두보다 앞, 뒤쪽 변 밖이면 모두보다 뒤.
+      let low = Infinity;
+      let high = -Infinity;
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
           const nx = x + dx;
           const ny = y + dy;
           if (!this.world.inBounds(nx, ny) || hill.floorAt(nx, ny) === hill.levelAt(nx, ny)) continue;
-          if (!(depthOf(nx, ny) >= here || (bridged && Math.abs(dx) <= 2 && Math.abs(dy) <= 2))) continue;
           const cover = this.hills.coverDepth(nx, ny);
-          if (cover !== null) under = Math.min(under, cover);
+          if (cover === null) continue;
+          low = Math.min(low, cover);
+          high = Math.max(high, cover);
+          x0 = Math.min(x0, nx);
+          x1 = Math.max(x1, nx);
+          y0 = Math.min(y0, ny);
+          y1 = Math.max(y1, ny);
         }
       }
-      return { lift, bridged, under: under === Infinity ? undefined : under - 0.5 };
+      if (low === Infinity) return { lift, bridged };
+      if (bridged) return { lift, bridged, under: low - 0.5 };
+      // 지금 보기에서 x와 y가 커지는 쪽이 화면 앞인지
+      const fx = depthOf(1, 0) > depthOf(0, 0);
+      const fy = depthOf(0, 1) > depthOf(0, 0);
+      const front = (fx ? x > x1 : x < x0) || (fy ? y > y1 : y < y0);
+      const back = (fx ? x < x0 : x > x1) || (fy ? y < y0 : y > y1);
+      // 다리에서 두 칸 넘게 떨어지면 그림이 걸치지 않는다.
+      if (front === back || Math.max(x0 - x, x - x1, y0 - y, y - y1) > 2) return { lift, bridged };
+      return front ? { lift, bridged, over: high + 0.5 } : { lift, bridged, under: low - 0.5 };
     },
     sign: (name, x, y, up) => {
       this.addSign(name, 0, 0);
