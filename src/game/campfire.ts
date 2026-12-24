@@ -8,6 +8,7 @@ import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './tow
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
 import { CITYPARK } from './hills/citypark';
+import { npcSeatedAt } from './hillNpcs';
 
 /**
  * 캠프파이어(2026-11-28, 사용자 결정 "캠프파이어존은 중앙에 자그만하게"(2×2칸 안), 캠프파이어 맵 "산속 캠핑에서 모닥불과 함께
@@ -186,6 +187,8 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
 export function propSeatAt(map: string, x: number, y: number) {
   // 플레이어가 지운 시작마을 벤치·의자(2026-12-13, townDecor.ts)는 앉는 자리가 아니다.
   if (map === 'plains' && decorGoneAt(x, y)) return undefined;
+  // NPC가 앉아 있는 자리(hillNpcs.ts)에는 앉지 못한다.
+  if (npcSeatedAt(map, x, y)) return undefined;
   return PROP_SEATS[map]?.find((seat) => seat.x === x && seat.y === y);
 }
 

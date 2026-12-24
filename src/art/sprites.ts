@@ -275,6 +275,8 @@ const NAMES = [
   'room/room-decor-souvenir',
   // 하트 이벤트의 결말로 받는 장식품(2026-12-24, src/heartDecor.ts)
   'room/room-decor-heart',
+  // 기념품 가게에서 사는 방 장식(2026-12-25, src/towerDecor.ts)
+  'room/room-decor-tower',
   // 발코니(2026-11-27, 디자인 세션 8): 바탕 그림, 앞 난간 조각, 방 안쪽 문과 발코니 쪽 문의 여닫힘 네 장. 야경 층은 그 맵에 들어갈 때 따로 읽는다.
   'balcony/balcony-base',
   'balcony/rail-x',
@@ -434,6 +436,17 @@ const NAMES = [
   'npc/windmiller',
   'npc/herbalist',
   'npc/ferryman',
+  // 건물 안과 공원의 사람 열 명(2026-12-25, hillNpcs.ts. 그 방이나 맵에 들어갈 때 받는다)
+  'npc/cornershop',
+  'npc/giftclerk',
+  'npc/boatclerk',
+  'npc/painter',
+  'npc/deckguide',
+  'npc/kiosk',
+  'npc/elder',
+  'npc/postman',
+  'npc/stationlow',
+  'npc/stationup',
   // 펫(2026-11-28, 디자인 세션 12 art-source/pets/out/final·faces, 공유 노트 pets.md): 게임 안 8종 × 18칸(34 × 32, 2026-11-28 7-2에서 갈색 강아지 줄을 더함), 효과(손·하트·밥그릇·공·반짝이),
   // 다른 사람 펫 머리 위 기분 얼굴(도트 40px 시트를 처음 쓸 때 16px로 줄임). 상태 창 얼굴·방석·발바닥·간식 그림은 CSS가 주소로 읽는다(src/ui/petPanel.ts).
   'pets/pets',
