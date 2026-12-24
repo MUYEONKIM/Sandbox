@@ -332,10 +332,10 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
       if (v === 25) return shade(panel, 0.8);
       return u % 16 === 0 ? shade(panel, 0.9) : panel;
     }
-    // 창은 벽 양끝 한 칸 안쪽에만 낸다(모서리에 걸치지 않게).
+    // 창은 벽 양끝 한 칸 안쪽에만 낸다(모서리에 걸치지 않게). 벽 장식을 적은 방은 장식과 겹치므로 내지 않는다.
     const w = u % WINDOW_EVERY;
     const whole = u - w + WINDOW_EVERY <= length - 8 && u - w >= 8;
-    if (look.windows && whole && w >= WINDOW.u0 && w < WINDOW.u1 && v >= WINDOW.v0 && v < WINDOW.v1) {
+    if (look.windows && !look.decor?.length && whole && w >= WINDOW.u0 && w < WINDOW.u1 && v >= WINDOW.v0 && v < WINDOW.v1) {
       const edge = w === WINDOW.u0 || w === WINDOW.u1 - 1 || v === WINDOW.v0 || v === WINDOW.v1 - 1;
       const bar = w === (WINDOW.u0 + WINDOW.u1) >> 1 || v === (WINDOW.v0 + WINDOW.v1) >> 1;
       if (edge || bar) return FRAME;
