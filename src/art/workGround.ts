@@ -1,7 +1,7 @@
 import { Terrain, type GameMap } from '../game/map';
 import type { WorkId } from '../game/maps';
 import { isPlot } from '../game/farm';
-import { hillMap, isHillMap, type HillMap, type HillMapId } from '../game/hillMaps';
+import { builtCells, hillMap, isHillMap, type HillMap, type HillMapId } from '../game/hillMaps';
 import { Hill } from '../game/terrain';
 import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
@@ -1013,6 +1013,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   };
   // 겉모습을 정한 맵: 무늬는 hillLook.ts가 고르고 여기서는 거리와 얼룩만 채운다(픽셀마다 새로 만들지 않게 하나를 돌려쓴다).
   const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 1, foot: 1, path: -1, wide: 0, fine: 0, stone: false, grass: false, dirt: false };
+  const walled = builtCells(data, size);
   const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
     const h = hash2(sx, sy);
     const w = wave.at(gx, gy);
@@ -1034,6 +1035,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     point.dirt = dirt !== null && dirt.at(gx, gy) > 0.3 + blur;
     point.sand = sand !== null && sand.at(gx, gy) > 0.3 + blur;
     point.gravel = gravel !== null && gravel.at(gx, gy) > 0.3 + blur;
+    if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.

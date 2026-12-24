@@ -48,6 +48,9 @@ export const GLOW_LOOKS = {
   // 다시 디자인 첫 묶음(2026-12-23): 옛 신전 터의 돌 화로, 난파선 해변의 유목 등과 신호 불, 온천 계곡의 종이 등, 하늘 섬의 별 등
   temple_brazier: { color: 0xff9a4a, pool: 60, halo: 20, head: 34, flicker: 0.18, fire: true },
   drift_lantern: { color: 0xffc070, pool: 60, halo: 18, head: 35, flicker: 0.08, fire: false },
+  // 고성 언덕(2026-12-24): 봉화 화로와 성벽 횃불
+  watch_fire: { color: 0xff8a3a, pool: 120, halo: 40, head: 104, flicker: 0.22, fire: true },
+  keep_torch: { color: 0xffa04a, pool: 74, halo: 22, head: 60, flicker: 0.17, fire: true },
   beacon_fire: { color: 0xff8a3a, pool: 104, halo: 34, head: 92, flicker: 0.22, fire: true },
   paper_lantern: { color: 0xffd08a, pool: 60, halo: 20, head: 34, flicker: 0.05, fire: false },
   star_lamp: { color: 0xffe9a0, pool: 56, halo: 20, head: 54, flicker: 0.04, fire: false },
@@ -78,6 +81,11 @@ export const GLOW_LOOKS = {
   glow_cap: { color: 0x62ece0, pool: 40, halo: 14, head: 14, flicker: 0.05, fire: false },
   glow_cap_tall: { color: 0x62ece0, pool: 96, halo: 38, head: 80, flicker: 0.04, fire: false },
   mushroom_window: { color: 0xffd070, pool: 60, halo: 20, head: 32, flicker: 0.03, fire: false },
+  // 세계수 언덕(2026-12-24): 금빛 열매 등, 열매가 달린 큰 가지, 수액, 뿌리 집의 창
+  fruit_lamp: { color: 0xffd070, pool: 48, halo: 16, head: 34, flicker: 0.04, fire: false },
+  fruit_bough: { color: 0xffcc66, pool: 60, halo: 26, head: 56, flicker: 0.04, fire: false },
+  sap_glow: { color: 0xffb648, pool: 34, halo: 14, head: 10, flicker: 0.03, fire: false },
+  root_window: { color: 0xffd890, pool: 34, halo: 14, head: 22, flicker: 0.05, fire: false },
 } satisfies Record<string, GlowLook>;
 export type GlowLookId = keyof typeof GLOW_LOOKS;
 
@@ -170,6 +178,14 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/i-igloo-x': [{ look: 'igloo_door', gx: 2.8, gy: 1.3 }],
   'ruin/u-lamp': [{ look: 'salt_lamp', gx: 0.5, gy: 0.5 }],
   'land/u-tower': [{ look: 'salt_tower', gx: 1, gy: 1 }],
+  'ruin/wt-lamp': [{ look: 'fruit_lamp', gx: 0.5, gy: 0.5 }],
+  'ruin/wt-jar': [{ look: 'sap_glow', gx: 0.5, gy: 0.5 }],
+  'land/wt-fruit': [{ look: 'fruit_bough', gx: 1, gy: 1 }],
+  'land/oc-beacon': [{ look: 'watch_fire', gx: 1, gy: 1 }],
+  'ruin/oc-lamp': [{ look: 'keep_torch', gx: 0.5, gy: 0.5 }],
+  'land/wt-cap': [{ look: 'sap_glow', gx: 1.5, gy: 1.5 }],
+  'land/wt-house': [{ look: 'root_window', gx: 2.9, gy: 1.8 }],
+  'land/wt-house-x': [{ look: 'root_window', gx: 1.8, gy: 2.9 }],
   'ruin/m-lamp': [{ look: 'bell_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/m-blue': [{ look: 'glow_cap', gx: 0.5, gy: 0.5 }],
   'ruin/m-jar': [{ look: 'glow_cap', gx: 0.5, gy: 0.5 }],

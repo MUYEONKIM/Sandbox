@@ -192,7 +192,7 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
-import { HILL_MAP_IDS, hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
+import { builtCells, HILL_MAP_IDS, hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL } from './terrain';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
@@ -1545,7 +1545,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill)));
+      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill), builtCells(hillMap(id), map.size)));
     }
     return canvas;
   }

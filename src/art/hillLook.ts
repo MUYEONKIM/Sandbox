@@ -5,7 +5,7 @@ import { hash2 } from './pixels';
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -32,6 +32,8 @@ export interface LookPoint {
   /** 적은 맵만 채운다(화산 기슭의 유황, 육각 바위 바닥 등) */
   sand?: boolean;
   gravel?: boolean;
+  /** 쌓은 벽 칸의 종류(hillMaps.ts built). 적지 않은 맵은 채우지 않는다. */
+  built?: number;
   /** 맵 바깥 땅(outlandArt.ts)이면 true. 걷는 땅과 빛깔을 달리할 겉모습만 본다. */
   out?: boolean;
 }
@@ -84,6 +86,8 @@ export interface HillLook {
     /** 바위벽 */
     crag: readonly number[];
     joint: number;
+    /** 맵이 적은 쌓은 벽 칸(hillMaps.ts built)의 면. bark는 살아 있는 나무껍질, ashlar는 쌓은 돌. cap은 윗변의 테 */
+    built?: { kind: 'bark' | 'ashlar'; colors: readonly number[]; joint: number; cap: number };
   };
   stairs: readonly number[];
   /** 맵 가장자리에 남는 바탕 타일의 풀을 바꿀 색 */
@@ -966,4 +970,137 @@ const falls: HillLook = {
   rim: [0x52b06c, 0x48a764],
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone };
+// ---- 세계수 언덕(2026-12-24): 볕이 드는 금빛 섞인 밝은 풀, 잎 그늘의 이끼, 나무 부스러기 오솔길, 나무껍질과 널로 된 나무 길. 버섯 숲의 짙은 이끼, 하늘 폭포의 에메랄드와 다르게.
+const SUNLIT = [0x9cc64a, 0x8dbb42, 0xabd156, 0x82b03c];
+const LEAF_SHADE = [0x5f9140, 0x558539, 0x6a9c47];
+const CHIPS = [0xb08a5a, 0xa27d4f, 0xbe9866];
+const DECK_BOARD = [0xb88a56, 0xac7e4c, 0xc49662, 0xa27646];
+const LIVE_BARK = [0x7a5a3c, 0x6d4f34, 0x886646, 0x5f452d];
+const CLOVER = [0xffffff, 0xf6e27a, 0xf2b8d0];
+const grove: HillLook = {
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, dirt, built }) {
+    if (built === 1 || built === 2) {
+      // 나무 길의 널: 걷는 방향을 가로질러 놓인다.
+      const along = (built === 1 ? gx : gy) * 3;
+      const board = Math.floor(along);
+      const t = along - board;
+      const across = Math.floor((built === 1 ? gy : gx) * 0.5 + hash2(board, 31));
+      if (t < 0.14) return 0x6d4a2c;
+      const c = DECK_BOARD[(hash2(board, across + 17) * DECK_BOARD.length) | 0];
+      if (fine > 0.74 && h > 0.45) return pick(LEAF_SHADE, h);
+      return h > 0.93 ? shade(c, 0.86) : t > 0.8 ? shade(c, 0.93) : c;
+    }
+    if (built === 3) {
+      // 뿌리의 등: 길게 이어진 껍질 결과 군데군데 낀 이끼
+      if (wide + fine * 0.4 > 0.86 && h > 0.2) return pick(LEAF_SHADE, h);
+      return pick(LIVE_BARK, hash2(sx >> 2, sy) * 0.6 + fine * 0.4);
+    }
+    if (near < 0.3) return near < 0.12 ? 0x8a7a52 : pick(LEAF_SHADE, fine);
+    if (path > 0) {
+      if (path < 0.1) return h > 0.5 ? 0x8f9a48 : 0x86713f;
+      const row = Math.floor(sy / 3);
+      return hash2((sx + row * 7) >> 2, row) > 0.86 ? 0xd2b184 : pick(CHIPS, hash2(sx >> 1, sy));
+    }
+    if (stone) return fine > 0.66 ? pick(LEAF_SHADE, h) : pick([0xa8a48e, 0x9c9882, 0xb4b09a], fine + (h - 0.5) * 0.25);
+    if (foot < 0.22) return h > 0.8 ? 0x8f8258 : 0x648c3a;
+    // 잎 그늘(grass): 사이사이로 볕이 동그랗게 떨어진다.
+    if (grass) {
+      const sun = haze(gx * 1.5, gy * 1.5, 7);
+      if (sun > 0.78) return pick(SUNLIT, fine + (h - 0.5) * 0.2);
+      return shade(pick(LEAF_SHADE, fine * 0.7 + wide * 0.35 + (h - 0.5) * 0.15), sun > 0.72 ? 1.12 : 1);
+    }
+    // 토끼풀밭(dirt)
+    if (dirt ? hash2(sx >> 1, sy >> 1) > 0.84 : h > 0.996) return CLOVER[(hash2(sy >> 1, sx >> 1) * CLOVER.length) | 0];
+    const c = shade(pick(SUNLIT, fine * 0.65 + wide * 0.35 + (h - 0.5) * 0.15), 0.97 + level * 0.025);
+    return wide > 0.7 ? shade(c, 1.05) : c;
+  },
+  bank: [0x7a6844, 0x6c5b3a, 0x5f5032],
+  water: {
+    shallow: 0x9fe0d6,
+    mid: 0x4fb4bc,
+    deep: 0x2a7f96,
+    foam: 0xf4fff8,
+    foamWide: 0.1,
+    fall: [0xc4eef0, 0x92d8e2, 0xf8ffff, 0xaae4ea],
+    // 수액 못(stone 얼룩): 투명한 호박빛. 가운데로 갈수록 짙고 결이 천천히 굽이친다.
+    bed({ gx, gy, sx, sy, h, at, c, fine, stone }) {
+      if (stone <= 0) return c;
+      const flow = frac(haze(gx * 0.5, gy * 0.5, 3) * 3 + (gx - gy) * 0.06);
+      if (hash2(sx >> 1, sy >> 1) > 0.992) return 0xfff6cc;
+      const amber = mix(0xffdc7e, 0xe09a2c, Math.min(1, at * 0.6) + (fine - 0.5) * 0.25 + (h - 0.5) * 0.06);
+      return at < 0.1 ? 0xffe9a4 : flow < 0.09 ? shade(amber, 1.2) : amber;
+    },
+  },
+  cliff: {
+    tuft: [0x8dbb42, 0x7ca83a, 0x9cc64a],
+    vine: [0x6a9c47, 0x558539, 0x8dbb42],
+    dirt: [0x9a7a52, 0x8c6d47, 0xa8875e],
+    rock: [0xb4a888, 0x9c9072],
+    broken: true,
+    crag: [0xa89c80, 0x9a8e72, 0xb6ab8f, 0x8c8066],
+    joint: 0x5e5540,
+    built: { kind: 'bark', colors: LIVE_BARK, joint: 0x3a2818, cap: 0xc49662 },
+  },
+  stairs: [0xb9b29a, 0xaaa38b, 0xc6c0aa],
+  rim: [0x8dbb42, 0x82b03c],
+};
+
+// ---- 고성 언덕(2026-12-24): 바람에 눕는 올리브빛 풀과 마른 이삭, 볕에 바랜 꿀빛 돌. 옛 신전 터의 이끼 낀 회색 돌, 등대 곶의 보라 히스와 다르게.
+const OLIVE = [0x9aa95a, 0x8c9c4f, 0xa8b566, 0x808f46];
+const STRAW = [0xcdbd78, 0xbfae69, 0xd9ca8a, 0xb09f5c];
+const HONEY = [0xcdbb92, 0xc1ae84, 0xd8c8a2, 0xb5a27a];
+const ROAD = [0xb9a47c, 0xac9770, 0xc6b28a];
+const FIELD = [0xd9493c, 0xf4efe0, 0xe8c84a];
+const keep: HillLook = {
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, dirt, built, out }) {
+    if (built) {
+      // 판돌: 성벽 길은 크고 고르며, 마당은 작고 틈마다 풀이 돋았다.
+      const worn = built === 2 ? fine * 0.6 + wide * 0.5 : fine * 0.8;
+      if (worn > (built === 2 ? 0.62 : 0.72)) return h > 0.94 ? pick(FIELD, hash2(sy, sx)) : pick(OLIVE, h * 0.5 + wide * 0.5);
+      const size = built === 2 ? 2 : 1.25;
+      const row = Math.floor(gy * size);
+      const u = gx * size + (row & 1) * 0.5;
+      const v = gy * size - row;
+      const t = u - Math.floor(u);
+      if (t < 0.07 || v < 0.07) return worn > 0.5 ? 0x7c8648 : 0x8a7a5a;
+      const c = HONEY[(hash2(Math.floor(u) + 7, row) * HONEY.length) | 0];
+      return h > 0.95 ? shade(c, 0.88) : v > 0.86 || t > 0.9 ? shade(c, 0.93) : c;
+    }
+    if (near < 0.2) return h > 0.7 ? 0xb5a27a : 0x7d7a4e;
+    if (path > 0) {
+      if (path < 0.12) return h > 0.5 ? 0x97954f : 0x9a865c;
+      const row = Math.floor(sy / 4);
+      return hash2((sx + row * 5) >> 3, row) > 0.84 && sy % 4 < 1 ? 0xd8c8a2 : pick(ROAD, hash2(sx >> 1, sy));
+    }
+    if (stone) {
+      const c = hash2(sx >> 2, sy >> 1);
+      if (c > 0.62) return pick(HONEY, hash2(sy >> 1, sx >> 2));
+    }
+    if (foot < 0.22) return h > 0.8 ? 0xb5a27a : 0x7f8c48;
+    // 바람결: 누운 이삭이 비스듬한 띠로 밝다.
+    const blow = frac((gx * 0.35 + gy) * 0.3 + Math.sin((gx - gy) * 0.2) * 0.5 + wide * 0.4);
+    if (grass) {
+      const c = pick(STRAW, hash2((sx + sy) >> 1, sy) * 0.5 + fine * 0.4);
+      return blow < 0.12 ? shade(c, 1.1) : blow > 0.85 ? shade(c, 0.9) : h < 0.08 ? 0x9a9a4e : c;
+    }
+    if (dirt ? hash2(sx >> 1, sy >> 1) > 0.82 : !out && h > 0.997) return FIELD[(hash2(sy >> 1, sx >> 1) * FIELD.length) | 0];
+    const c = shade(pick(OLIVE, fine * 0.6 + wide * 0.35 + (h - 0.5) * 0.15), 0.97 + level * 0.02);
+    return blow < 0.1 ? shade(c, 1.045) : blow > 0.9 ? shade(c, 0.97) : c;
+  },
+  bank: [0x8a7a5a, 0x7a6c4e, 0x6b5e44],
+  water: { shallow: 0x7fb0a8, mid: 0x3f7f8c, deep: 0x265a70, foam: 0xe6f0ea, foamWide: 0.07 },
+  cliff: {
+    tuft: [0x8c9c4f, 0x7d8c45, 0xa3b060],
+    vine: null,
+    dirt: [0xa08a62, 0x927d57, 0xae986e],
+    rock: [0xc1ae84, 0xa9966e],
+    broken: true,
+    crag: [0xb3a27e, 0xa59470, 0xc0b08c, 0x988864],
+    joint: 0x5f5440,
+    built: { kind: 'ashlar', colors: [0xcbb98f, 0xbfac82, 0xd6c59e, 0xb3a078, 0xc4b48e], joint: 0x86765a, cap: 0xe0d2ae },
+  },
+  stairs: [0xcdbb92, 0xc1ae84, 0xd8c8a2],
+  rim: [0x9aa95a, 0x8c9c4f],
+};
+
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep };

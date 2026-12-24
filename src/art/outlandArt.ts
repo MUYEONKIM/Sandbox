@@ -1122,6 +1122,48 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     }
   }
 
+  // 한쪽 변 너머를 덮는 구름: 맵 바로 밖은 성기고 멀수록 빈틈없으며 높이 쌓인다.
+  if (out.clouds) {
+    const { side, at: edge } = out.clouds;
+    const stock = yield* cloudSteps();
+    const tones = [0xffffff, 0xf3f8fd, 0xe3eef8, 0xd0e1f0, 0xbed3e8];
+    const list: { x: number; y: number; cloud: Cloud; flip: boolean; d: number; dim: number }[] = [];
+    for (let wy = -OUT_PAD; wy < size + OUT_PAD; wy += 3) {
+      for (let wx = -OUT_PAD; wx < size + OUT_PAD; wx += 3) {
+        const x = wx + hash2(wx + 3, wy + 71) * 2.8;
+        const y = wy + hash2(wx + 41, wy + 5) * 2.8;
+        const past = side === 'north' ? edge - y : side === 'south' ? y - edge : side === 'west' ? edge - x : x - edge;
+        const over = past + (noise(x / 9, y / 9, 94) - 0.5) * 12;
+        const thick = Math.min(1, over / 14) + (noise(x / 5, y / 5, 92) - 0.5) * 0.5;
+        const k = Math.floor(x) + OUT_PAD + (Math.floor(y) + OUT_PAD) * span;
+        if (over < 0 || thick < 0.2 || land[k]) continue;
+        const v = turnPoint(x, y, r, size);
+        const p = projectView(v.x, v.y);
+        // 맵 가까이의 구름은 작다.
+        const width = Math.min(CLOUD_WIDTHS.length - 1, away[k] < 5 ? 1 : Math.floor(thick * 4 + hash2(wx, wy + 9) * 1.6));
+        const cloud = stock[width * 3 + Math.floor(hash2(wx + 13, wy + 29) * 3)];
+        const cx = Math.round(p.x - left - cloud.w / 2);
+        const cy = Math.round(p.y - top + 8 - Math.min(2.4, over / 7) * TERRACE) - cloud.h;
+        if (cx + cloud.w < 0 || cx >= W || cy + cloud.h < 0 || cy >= H) continue;
+        list.push({ x: cx, y: cy, cloud, flip: hash2(wx + 5, wy + 83) > 0.5, d: away[k], dim: noise(x / 6, y / 6, 93) });
+      }
+    }
+    list.sort((a, b) => a.y + a.cloud.h - b.y - b.cloud.h);
+    yield;
+    t0 = performance.now();
+    const colors = new Uint32Array(6);
+    for (let i = 0; i < list.length; i++) {
+      const { x, y, cloud, flip, d, dim } = list[i];
+      kit.keep = 1 - Math.min(0.32, 0.04 + d * 0.006);
+      for (let c = 1; c < 6; c++) colors[c] = tone(kit, tones[c - 1], dim < 0.34 ? 0.965 : 1);
+      putCloud(kit, cloud, x, y, flip, colors);
+      if ((i & 7) === 7 && performance.now() - t0 > STEP_MS) {
+        yield;
+        t0 = performance.now();
+      }
+    }
+  }
+
   // 가장자리 안개
   for (let y = 0; y < H; y++) {
     fadeRow(kit, y);

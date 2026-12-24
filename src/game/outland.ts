@@ -26,8 +26,8 @@ export interface OutlandNeighbor {
   dry?: number;
 }
 
-/** 넓은 물: 호수(가운데 칸과 반지름), 바다(그쪽 변 너머 at줄부터 그림 끝까지) */
-export type OutlandWater = { lake: readonly [x: number, y: number]; r: number } | { sea: OutlandSide; at: number };
+/** 넓은 물: 호수(가운데 칸과 반지름), 바다(그쪽 변 너머 at줄부터 그림 끝까지. reach를 적으면 맵 테두리를 따라 도는 물은 그 줄에서 이만큼 안쪽까지만) */
+export type OutlandWater = { lake: readonly [x: number, y: number]; r: number } | { sea: OutlandSide; at: number; reach?: number };
 
 export interface Outland {
   /** 멀리 흐려지는 안개. 그림 밖(카메라 바탕)도 이 색이다. */
@@ -58,6 +58,8 @@ export interface Outland {
   sky?: true;
   /** sky와 함께 쓴다. 구름 밑에 먼 대륙을 그리지 않고 골짜기를 메운 안개만 깔며, 그 위로 먼 돌기둥 봉우리들이 흐리게 솟는다(2026-12-24 안개 봉우리). */
   mist?: true;
+  /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
+  clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
   rainbow?: { at: readonly [x: number, y: number]; level: number; faces: readonly number[] };
 }
@@ -195,7 +197,7 @@ function flood({ span, land, away, wet }: WaterGrid, data: HillMap, hill: Hill, 
     }
   }
   const lanes = [
-    ...data.exits.map((exit) => {
+    ...data.exits.filter(({ side }) => side !== out.clouds?.side).map((exit) => {
       const { cells, inward } = exitCells(data, exit);
       const mid = cells[Math.floor(cells.length / 2)];
       return { x: mid.x + 0.5 - inward.dx * 0.5, y: mid.y + 0.5 - inward.dy * 0.5, dx: -inward.dx, dy: -inward.dy };
@@ -221,6 +223,9 @@ function flood({ span, land, away, wet }: WaterGrid, data: HillMap, hill: Hill, 
     }
     return false;
   };
+  /** 바다마다 적은 reach보다 안쪽인지(하나라도 적지 않은 물이 있으면 막지 않음) */
+  const beyond = (x: number, y: number) =>
+    (out.waters ?? []).every((w) => 'sea' in w && w.reach !== undefined && (w.sea === 'south' ? y - w.at : w.sea === 'north' ? w.at - y : w.sea === 'east' ? x - w.at : w.at - x) < -w.reach);
   const todo: number[] = [];
   for (let k = 0; k < span * span; k++) if (wet[k]) todo.push(k);
   while (todo.length) {
@@ -230,7 +235,7 @@ function flood({ span, land, away, wet }: WaterGrid, data: HillMap, hill: Hill, 
       const i = m % span;
       const j = Math.floor(m / span);
       if (i < 2 || j < 2 || i >= span - 2 || j >= span - 2 || wet[m] || land[m] || away[m] > 2) continue;
-      if (onLane(i - OUT_PAD + 0.5, j - OUT_PAD + 0.5) || !low(i, j)) continue;
+      if (onLane(i - OUT_PAD + 0.5, j - OUT_PAD + 0.5) || !low(i, j) || beyond(i - OUT_PAD, j - OUT_PAD)) continue;
       wet[m] = 1;
       todo.push(m);
     }
@@ -286,6 +291,7 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
   const rivers: Line[] = [];
   const starts: { x: number; y: number; dx: number; dy: number; river: boolean; half: number }[] = [];
   for (const exit of data.exits) {
+    if (exit.side === out.clouds?.side) continue;
     const { cells, inward } = exitCells(data, exit);
     const mid = cells[Math.floor(cells.length / 2)];
     starts.push({ x: mid.x + 0.5 - inward.dx * 0.5, y: mid.y + 0.5 - inward.dy * 0.5, dx: -inward.dx, dy: -inward.dy, river: false, half: data.pathHalf });

@@ -20,6 +20,8 @@ import { OLDTEMPLE } from './hills/oldtemple';
 import { REDCANYON } from './hills/redcanyon';
 import { SALTFLAT } from './hills/saltflat';
 import { SKYFALLS } from './hills/skyfalls';
+import { WORLDTREE } from './hills/worldtree';
+import { OLDCASTLE } from './hills/oldcastle';
 import { SKYISLE } from './hills/skyisle';
 import { SNOWFIELD } from './hills/snowfield';
 import { VOLCANO } from './hills/volcano';
@@ -68,6 +70,11 @@ export interface HillMap {
   tiles?: readonly (readonly [id: BlockId, areas: readonly (readonly [number, number, number, number])[]])[];
   /** 바닥 재질 얼룩: 가운데(칸 좌표)와 반지름(칸). 가장자리는 저절로 들쭉날쭉하다. */
   soils?: readonly (readonly [soil: HillSoil, x: number, y: number, r: number])[];
+  /**
+   * 쌓거나 깎은 벽이 되는 칸 사각형 [x0, y0, x1, y1, 종류]들(2026-12-24 세계수 언덕의 나무 길과 뿌리, 고성 언덕의 성벽): 그 칸 아래의 면을 흙·바위 대신 겉모습(hillLook.ts cliff.built)의 벽으로 칠하고,
+   * 윗면은 겉모습의 바닥 무늬가 종류(LookPoint.built)를 보고 정한다. 비탈 칸은 옆면만 바뀐다.
+   */
+  built?: readonly (readonly [x0: number, y0: number, x1: number, y1: number, kind: number])[];
   /** 바닥 무늬·절벽·물빛의 겉모습(art/hillLook.ts). 적지 않으면 풀밭과 흙길이다. 재질은 stone·dirt·grass만 쓴다. */
   look?: HillLookId;
   /** 크리스마스에도 바닥·나무·놓은 것에 눈을 얹지 않는 맵(내리는 눈은 다른 바깥 맵과 같음, xmas.ts SNOW_MAPS) */
@@ -104,6 +111,8 @@ export const HILL_MAPS = {
   skyfalls: SKYFALLS,
   mistpeak: MISTPEAK,
   bonevale: BONEVALE,
+  worldtree: WORLDTREE,
+  oldcastle: OLDCASTLE,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
@@ -114,6 +123,14 @@ export function isHillMap(id: string): id is HillMapId {
 }
 
 export const hillMap = (id: HillMapId): HillMap => HILL_MAPS[id];
+
+/** 칸마다 쌓은 벽의 종류(built, 없으면 0). built를 적지 않은 맵은 null */
+export function builtCells({ built }: Pick<HillMap, 'built'>, size: number): Uint8Array | null {
+  if (!built) return null;
+  const cells = new Uint8Array(size * size);
+  for (const [x0, y0, x1, y1, kind] of built) for (let y = y0; y <= y1; y++) cells.fill(kind, x0 + y * size, x1 + 1 + y * size);
+  return cells;
+}
 
 /** 글자 지도를 담는 정사각형 틀의 한 변(칸): 줄 수와 가장 긴 줄 가운데 큰 쪽 */
 export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
