@@ -16,7 +16,7 @@ import { ROOM_SETS } from './rooms';
  */
 
 /** 바깥으로 나가는 문 그림(doors/exit-doors의 줄): 나무 두 짝, 흰 유리, 가게 유리, 쇠, 관청, 헛간 */
-const EXIT_ROWS = { wood: 567, glass: 486, shop: 0, iron: 81, office: 162, barn: 243 } as const;
+const EXIT_ROWS = { wood: 648, glass: 486, shop: 0, iron: 81, office: 162, barn: 243 } as const;
 /** 나가는 문 그림 한 장의 높이(tower.ts EXIT_DOOR_FRAME.h) */
 const EXIT_H = 81;
 
