@@ -1,0 +1,957 @@
+/*
+ * NPC 대화창의 미연시 화면(2026-12-24, src/ui/npcTalk.ts). 화면 전체를 덮는다: 뒤에 장소 배경(없으면 어둡게 깐 게임 화면), 가운데에 크게 선 인물,
+ * 아래에 가로로 긴 대사 창과 그 위에 걸친 이름표, 가운데에 세로로 쌓이는 선택지, 오른쪽 위에 [기록]과 닫기.
+ * 색은 이 창만의 밝은 분홍·흰색이다(제가 정한 것). 다른 창은 게임의 갈색 테마 그대로다.
+ * 렉이 없게: backdrop-filter와 흐린 그림자를 쓰지 않고, 움직임은 transform과 opacity만 쓴다. 계속 도는 움직임은 다음 말 표시와 기다리는 점뿐이다.
+ * 인물의 크기와 자리, 자판이 올라왔을 때의 창 높이는 npcTalk.ts place()가 정한다.
+ */
+.modal-backdrop.vn-talk-layer {
+  --vn-pink: #f0668f;
+  --vn-pink-deep: #d94b78;
+  --vn-pink-soft: #ffd6e2;
+  --vn-pink-pale: #fff1f5;
+  --vn-ink: #4a3644;
+  --vn-ink-dim: #8a7482;
+  --vn-sky: #4f9bd8;
+  --vn-paper: rgb(255 252 250 / 94%);
+  display: block;
+  padding: 0;
+  background: rgb(22 16 34 / 70%);
+}
+
+#hud .modal.vn-talk {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: auto;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  color: var(--vn-ink);
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: auto;
+  font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  animation: vn-fade 0.25s ease-out;
+}
+
+#hud .modal.vn-talk.vn-keyboard {
+  bottom: auto;
+}
+
+@keyframes vn-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 장소 배경: 화면을 채우고 넘치는 쪽을 자른다. 시간대 색(--vn-tint)은 그 위에 한 겹 */
+.vn-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 60%;
+  animation: vn-fade 0.3s ease-out;
+}
+
+.vn-has-bg .vn-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--vn-tint, transparent);
+}
+
+.vn-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 인물: 가운데, 크기와 위쪽 자리는 npcTalk.ts. 처음 한 번 아래에서 올라오며 보인다 */
+.vn-char {
+  position: absolute;
+  left: 50%;
+  margin-left: calc(var(--vn-char-shift, 0px));
+  transform: translateX(-50%);
+  animation: vn-char-in 0.35s ease-out;
+}
+
+@keyframes vn-char-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(14px);
+  }
+}
+
+.vn-char-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.vn-char-dot {
+  position: absolute;
+  left: 50%;
+  display: block;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+}
+
+/* 표정 조각: 얼굴 자리에 겹친다. 시트(웃음·설렘·시무룩이 가로로 셋)를 옆으로 밀어 고르고, 보이고 숨는 것만 서서히 */
+.vn-mood {
+  position: absolute;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.18s linear;
+}
+
+.vn-mood.vn-mood-on {
+  opacity: 1;
+}
+
+.vn-mood-art {
+  display: block;
+  width: 300%;
+  height: 100%;
+  max-width: none;
+  user-select: none;
+}
+
+/* 떠오르는 '친밀도 +1': 인물의 어깨 옆(제가 정한 자리) */
+.vn-gain {
+  position: absolute;
+  top: 24%;
+  left: 78%;
+  padding: 3px 12px;
+  color: #fff;
+  background: var(--vn-pink);
+  border: 2px solid #fff;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  white-space: nowrap;
+  animation: vn-gain 1.4s ease-out forwards;
+}
+
+.vn-gain.down {
+  background: #6f86a8;
+}
+
+.vn-gain.same {
+  background: #b3a3ad;
+  animation-name: vn-gain-same;
+}
+
+@keyframes vn-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08);
+  }
+
+  25% {
+    transform: translateY(-2px) scale(1);
+  }
+
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+@keyframes vn-gain-same {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  20%,
+  60% {
+    opacity: 0.85;
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* 오른쪽 위: [기록]과 닫기 */
+.vn-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+#hud .vn-talk .vn-log-open,
+#hud .vn-talk .vn-log-open:active:not(:disabled) {
+  height: 36px;
+  margin: 0;
+  padding: 0 16px;
+  color: var(--vn-pink-deep);
+  background: var(--vn-paper);
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 999px;
+  border-image: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 32px;
+  image-rendering: auto;
+  cursor: pointer;
+}
+
+#hud :is(.vn-talk, .vn-gift) .vn-close,
+#hud :is(.vn-talk, .vn-gift) .vn-close:active:not(:disabled) {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  background: var(--vn-paper);
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 50%;
+  border-image: none;
+  image-rendering: auto;
+  cursor: pointer;
+}
+
+.vn-close::before,
+.vn-close::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  margin: -1px 0 0 -8px;
+  background: var(--vn-pink-deep);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.vn-close::after {
+  transform: rotate(-45deg);
+}
+
+#hud .vn-talk .vn-log-open:active:not(:disabled),
+#hud :is(.vn-talk, .vn-gift) .vn-close:active:not(:disabled) {
+  background: var(--vn-pink-pale);
+  border-color: var(--vn-pink);
+}
+
+#hud :is(.vn-talk, .vn-gift) button:focus-visible {
+  outline: 2px solid var(--vn-pink-deep);
+  outline-offset: 2px;
+}
+
+/* 대사 칸과 기록은 열면 초점을 받는 곳이라 테를 그리지 않는다 */
+.vn-text,
+.vn-log-list,
+.npc-gift-list {
+  outline: none;
+}
+
+/* 대사 창: 아래 가운데에 가로로 길게 */
+.vn-panel {
+  position: absolute;
+  right: 0;
+  bottom: 22px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(940px, 100% - 48px);
+  margin: 0 auto;
+  padding: 30px 28px 16px;
+  background: var(--vn-paper);
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 rgb(217 75 120 / 22%);
+  cursor: pointer;
+}
+
+/* 이름표와 하트: 대사 창 위쪽 테에 걸친다 */
+.vn-head {
+  position: absolute;
+  top: -22px;
+  left: 22px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: calc(100% - 44px);
+}
+
+#hud .vn-talk .vn-name {
+  flex: 0 1 auto;
+  min-width: 96px;
+  padding: 0 22px;
+  overflow: hidden;
+  color: #fff;
+  background: var(--vn-pink);
+  border: 2px solid #fff;
+  border-radius: 999px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 36px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 내 말이 보이는 동안은 이름표가 내 닉네임과 하늘색 */
+#hud .vn-talk .vn-mine .vn-name {
+  background: var(--vn-sky);
+}
+
+.vn-affinity {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  background: #fff;
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 999px;
+}
+
+.vn-hearts {
+  display: flex;
+  gap: 2px;
+}
+
+.vn-heart {
+  display: block;
+  width: 17px;
+  height: 16px;
+}
+
+.vn-heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #fff;
+  stroke: #f3a9bf;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.vn-heart-full svg {
+  fill: var(--vn-pink);
+  stroke: var(--vn-pink-deep);
+}
+
+.vn-heart-bump {
+  animation: vn-heart-bump 0.45s ease-out;
+}
+
+@keyframes vn-heart-bump {
+  40% {
+    transform: scale(1.55);
+  }
+}
+
+.vn-score {
+  color: var(--vn-pink-deep);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 대사: 세 줄 높이가 기본이고 더 길면 이 칸만 스크롤. 아직 나오지 않은 글자는 자리만 차지해 줄이 바뀌지 않는다 */
+.vn-text {
+  min-height: 102px;
+  max-height: 136px;
+  overflow-y: auto;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 34px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vn-pink-soft) transparent;
+  user-select: none;
+}
+
+.vn-mine .vn-text {
+  color: #2f6fa6;
+}
+
+.vn-text-hidden {
+  visibility: hidden;
+}
+
+/* 대사 창 오른쪽 아래 구석의 표시: 다음 말이 있으면 아래로 뜨는 세모, 답을 기다리는 동안은 점 셋 */
+.vn-mark {
+  position: absolute;
+  right: 22px;
+  bottom: 12px;
+  display: none;
+  gap: 5px;
+  align-items: center;
+  height: 14px;
+  pointer-events: none;
+}
+
+.vn-more .vn-mark {
+  display: flex;
+}
+
+.vn-more .vn-mark::after {
+  content: '';
+  border: 7px solid transparent;
+  border-top: 10px solid var(--vn-pink);
+  border-bottom: 0;
+  animation: vn-bob 0.9s ease-in-out infinite;
+}
+
+.vn-more .vn-dot {
+  display: none;
+}
+
+.vn-waiting:not(.vn-typing, .vn-more) .vn-mark {
+  display: flex;
+}
+
+.vn-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--vn-pink);
+  border-radius: 50%;
+  animation: vn-blink 1.2s ease-in-out infinite;
+}
+
+.vn-dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.vn-dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes vn-bob {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+@keyframes vn-blink {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+/* 아래 줄: 쓰는 칸과 단추. PC는 한 줄(쓰는 칸이 왼쪽, 단추가 오른쪽), 휴대폰은 두 줄 */
+.vn-panel .modal-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  cursor: default;
+}
+
+.vn-say {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  cursor: default;
+}
+
+#hud .vn-talk .vn-say-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 16px;
+  color: var(--vn-ink);
+  background: #fff;
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 999px;
+  outline: none;
+  font: inherit;
+  /* 16px보다 작으면 iOS가 초점을 받을 때 화면을 키운다 */
+  font-size: 16px;
+  user-select: text;
+}
+
+#hud .vn-talk .vn-say-input:focus {
+  border-color: var(--vn-pink);
+}
+
+#hud .vn-talk .modal-button,
+#hud .vn-talk .modal-button:active:not(:disabled),
+#hud .vn-talk .vn-say-send,
+#hud .vn-talk .vn-say-send:active:not(:disabled) {
+  box-sizing: border-box;
+  flex: none;
+  height: 40px;
+  min-width: 92px;
+  margin: 0;
+  padding: 0 18px;
+  color: var(--vn-pink-deep);
+  background: #fff;
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 999px;
+  border-image: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 36px;
+  image-rendering: auto;
+  cursor: pointer;
+}
+
+#hud .vn-talk .modal-button.vn-start,
+#hud .vn-talk .modal-button.vn-start:active:not(:disabled),
+#hud .vn-talk .vn-say-send,
+#hud .vn-talk .vn-say-send:active:not(:disabled) {
+  color: #fff;
+  background: var(--vn-pink);
+  border-color: var(--vn-pink);
+}
+
+#hud .vn-talk .modal-button:active:not(:disabled) {
+  background: var(--vn-pink-pale);
+  border-color: var(--vn-pink);
+}
+
+#hud .vn-talk .modal-button.vn-start:active:not(:disabled),
+#hud .vn-talk .vn-say-send:active:not(:disabled) {
+  background: var(--vn-pink-deep);
+  border-color: var(--vn-pink-deep);
+}
+
+#hud .vn-talk .vn-say-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  #hud .vn-talk .modal-button:not(.vn-start):hover,
+  #hud .vn-talk .vn-log-open:hover,
+  #hud :is(.vn-talk, .vn-gift) .vn-close:hover {
+    background: var(--vn-pink-pale);
+    border-color: var(--vn-pink);
+  }
+}
+
+/* PC: 쓰는 줄과 단추 줄을 한 줄에 */
+@media (min-width: 621px) {
+  .vn-ai-on .vn-panel {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+
+  .vn-ai-on .vn-text {
+    grid-column: 1 / -1;
+  }
+
+  .vn-ai-on .vn-panel .modal-buttons:first-of-type:not(:nth-last-child(1 of .vn-say, .modal-buttons)) {
+    grid-column: auto;
+  }
+
+  /* 쓰는 줄이 없으면(직접 말하기가 꺼졌거나 그만 이야기함) 단추 줄이 창 폭을 쓴다 */
+  .vn-ai-on .vn-panel:not(:has(.vn-say)) .modal-buttons {
+    grid-column: 1 / -1;
+  }
+
+  .vn-ai-on .vn-panel:has(.vn-say):not(:has(.modal-buttons)) .vn-say {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 선택지: 대사 창 위 빈 곳의 가운데에 세로로 */
+.vn-choices {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 240px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 16px 28px;
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.vn-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(600px, 100%);
+  pointer-events: auto;
+}
+
+#hud .vn-talk .vn-choice,
+#hud .vn-talk .vn-choice:active:not(:disabled) {
+  display: block;
+  box-sizing: border-box;
+  width: min(600px, 100%);
+  min-height: 52px;
+  margin: 0;
+  padding: 10px 26px;
+  color: var(--vn-ink);
+  background: var(--vn-paper);
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 26px;
+  border-image: none;
+  box-shadow: 0 3px 0 rgb(217 75 120 / 22%);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 26px;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  image-rendering: auto;
+  pointer-events: auto;
+  cursor: pointer;
+  /* 저절로 나타나므로 0.3초 동안 서서히 보이고, 그동안은 누름을 받지 않는다(npcTalk.ts CHOICE_GUARD_MS) */
+  animation: vn-choice-in 0.3s ease-out backwards;
+}
+
+.vn-choice:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.vn-choice:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+@keyframes vn-choice-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+#hud .vn-talk .vn-choice:active:not(:disabled) {
+  color: #fff;
+  background: var(--vn-pink);
+  border-color: var(--vn-pink);
+}
+
+#hud .vn-talk .vn-choice.vn-more-button {
+  width: auto;
+  min-width: 140px;
+}
+
+@media (hover: hover) {
+  #hud .vn-talk .vn-choice:hover {
+    background: var(--vn-pink-pale);
+    border-color: var(--vn-pink);
+  }
+}
+
+/* 기록: 화면을 덮는 어두운 막 위에 밝은 창 */
+.vn-log {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px 16px;
+  background: rgb(22 16 34 / 72%);
+  animation: vn-fade 0.15s linear;
+}
+
+.vn-log-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  max-height: 100%;
+  padding: 18px 8px 14px 22px;
+  background: #fffaf8;
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 20px;
+}
+
+.vn-log-title {
+  margin-bottom: 10px;
+  color: var(--vn-pink-deep);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+#hud .vn-talk .vn-log-box .vn-close,
+#hud .vn-talk .vn-log-box .vn-close:active:not(:disabled) {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.vn-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 2px 14px 4px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vn-pink-soft) transparent;
+  user-select: text;
+}
+
+.vn-log-who {
+  color: var(--vn-pink-deep);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.vn-log-mine .vn-log-who {
+  color: var(--vn-sky);
+}
+
+.vn-log-text {
+  font-size: 16px;
+  line-height: 26px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.vn-log-mine .vn-log-text {
+  color: #2f6fa6;
+}
+
+/* 내 물건 창([선물하기]): 대화창과 같은 밝은 모양 */
+#hud .modal.npc-gift.vn-gift {
+  --vn-pink: #f0668f;
+  --vn-pink-deep: #d94b78;
+  --vn-pink-soft: #ffd6e2;
+  --vn-pink-pale: #fff1f5;
+  --vn-paper: #fff;
+  gap: 10px;
+  padding: 18px 16px 16px;
+  color: #4a3644;
+  background: #fffaf8;
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 rgb(217 75 120 / 22%);
+}
+
+.modal-backdrop.vn-gift-layer {
+  background: rgb(22 16 34 / 45%);
+}
+
+#hud .vn-gift .modal-title {
+  color: var(--vn-pink-deep);
+  line-height: 36px;
+}
+
+#hud .vn-gift .vn-close,
+#hud .vn-gift .vn-close:active:not(:disabled) {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+}
+
+.vn-gift .npc-gift-list {
+  scrollbar-color: var(--vn-pink-soft) transparent;
+}
+
+.vn-gift .npc-gift-error {
+  color: #c2364f;
+}
+
+#hud .vn-gift .npc-gift-row,
+#hud .vn-gift .npc-gift-row:active:not(:disabled) {
+  color: #4a3644;
+  background: #fff;
+  border: 2px solid var(--vn-pink-soft);
+  border-radius: 14px;
+}
+
+#hud .vn-gift .npc-gift-row:active:not(:disabled) {
+  background: var(--vn-pink-pale);
+  border-color: var(--vn-pink);
+}
+
+#hud .vn-gift .npc-gift-row:disabled {
+  color: #a8959f;
+  background: #f4ecee;
+}
+
+.vn-gift .npc-gift-have {
+  color: #8a7482;
+}
+
+/* 휴대폰 */
+@media (max-width: 620px) {
+  .vn-tools {
+    top: 8px;
+    right: 8px;
+  }
+
+  .vn-panel {
+    bottom: 10px;
+    gap: 8px;
+    width: calc(100% - 16px);
+    padding: 26px 16px 12px;
+    border-radius: 18px;
+  }
+
+  .vn-head {
+    top: -20px;
+    left: 12px;
+    max-width: calc(100% - 24px);
+  }
+
+  #hud .vn-talk .vn-name {
+    min-width: 72px;
+    padding: 0 16px;
+    font-size: 16px;
+    line-height: 32px;
+  }
+
+  .vn-affinity {
+    height: 28px;
+    padding: 0 9px;
+  }
+
+  .vn-heart {
+    width: 15px;
+    height: 14px;
+  }
+
+  .vn-score {
+    font-size: 14px;
+  }
+
+  .vn-text {
+    min-height: 78px;
+    max-height: 104px;
+    font-size: 16px;
+    line-height: 26px;
+  }
+
+  .vn-mark {
+    right: 16px;
+    bottom: 8px;
+  }
+
+  #hud .vn-talk .modal-button,
+  #hud .vn-talk .modal-button:active:not(:disabled),
+  #hud .vn-talk .vn-say-send,
+  #hud .vn-talk .vn-say-send:active:not(:disabled) {
+    min-width: 0;
+    padding: 0 14px;
+  }
+
+  .vn-panel .modal-buttons .modal-button {
+    flex: 1 1 0;
+  }
+
+  .vn-choices {
+    padding: 0 12px 24px;
+  }
+
+  .vn-choice-list {
+    gap: 8px;
+  }
+
+  #hud .vn-talk .vn-choice,
+  #hud .vn-talk .vn-choice:active:not(:disabled) {
+    min-height: 46px;
+    padding: 8px 18px;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .vn-gain {
+    top: 26%;
+    left: 70%;
+    font-size: 13px;
+  }
+
+  /* 자판이 올라오면 대사 칸을 두 줄로 줄이고 선택지를 위에서부터 쌓는다 */
+  .vn-keyboard .vn-text {
+    min-height: 52px;
+    max-height: 52px;
+  }
+
+  .vn-keyboard .vn-choices {
+    justify-content: flex-end;
+    padding-top: 8px;
+    padding-bottom: 26px;
+  }
+
+  .vn-keyboard .vn-tools {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hud .modal.vn-talk,
+  .vn-bg,
+  .vn-char,
+  .vn-log,
+  .vn-heart-bump,
+  #hud .vn-talk .vn-choice,
+  .vn-dot,
+  .vn-more .vn-mark::after {
+    animation: none;
+  }
+
+  .vn-mood {
+    transition: none;
+  }
+
+  .vn-gain {
+    animation: vn-gain-still 1.4s linear forwards;
+  }
+}
+
+@keyframes vn-gain-still {
+  0%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Modal이 만드는 제목 칸은 쓰지 않는다(이름표는 vnScreen.ts가 만든다) */
+.vn-talk > .modal-title {
+  display: none;
+}
