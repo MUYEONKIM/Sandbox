@@ -62,6 +62,9 @@ const NPC_FOOT_Y = 39;
 const PER_ROW = 5;
 /** 서기 두 장을 바꾸는 간격(플레이어와 같음) */
 const IDLE_FRAME_MS = 500;
+/** DB에서 이름과 대사를 읽지 못했을 때 다시 읽기까지(ms). 또 실패하면 두 배씩, 길어도 MAX */
+const NAMES_RETRY_MS = 5000;
+const NAMES_RETRY_MAX_MS = 60_000;
 /** 짧은 동작 사이(ms, 이 사이에서 무작위) */
 const ACTION_GAP_MS = [8000, 14000] as const;
 /** 화면(worldView)에서 이만큼 밖까지는 화면 안으로 친다(px) */
@@ -253,6 +256,8 @@ export class NpcCrew {
   private idle = 0;
   /** show·clear마다 오른다. 늦게 온 그림과 글이 다른 맵에 붙지 않게 한다 */
   private visit = 0;
+  /** 이름과 대사를 다시 읽기까지 기다리는 타이머. 화면이 느리면 게임 시계도 늦어져 실제 시간으로 잰다 */
+  private retry = 0;
   private seen = { x: Number.NaN, y: Number.NaN };
   /** 이번 맵 방문에 이미 인사한 NPC id */
   private readonly greeted = new Set<string>();
@@ -266,8 +271,8 @@ export class NpcCrew {
     private readonly tags: NameTags,
     /** 칸에 선 사람의 발 자리(높낮이가 있는 맵 포함, GameScene standPoint) */
     private readonly ground: (x: number, y: number) => { x: number; y: number },
-    /** DB에 글이 있는 NPC(언덕 맵)의 이름을 받는다. 받지 못한 NPC는 빠진다(net/npcContent.ts) */
-    private readonly namesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>,
+    /** DB에 글이 있는 NPC(언덕 맵)의 이름을 받는다. 꺼진 NPC는 빠지고, 읽지 못했으면 null(net/npcContent.ts) */
+    private readonly namesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string> | null>,
   ) {}
 
   get all(): readonly Npc[] {
@@ -303,10 +308,21 @@ export class NpcCrew {
       if (!silent) this.tags.add(tag, spec.name, 'npc');
       this.list.push({ spec, image, tag, silent, flip, frame: this.idle, step: -1, nextAt: now + gap() });
     }
+    this.nameSilent(visit, NAMES_RETRY_MS);
+  }
+
+  /** 이름과 대사를 DB에서 받는 NPC를 깨운다. 읽지 못했으면 이 맵에 있는 동안 wait 뒤에 다시 읽고, 사이를 두 배씩 늘린다. */
+  private nameSilent(visit: number, wait: number) {
     const silent = this.list.filter((npc) => npc.silent);
     if (!silent.length) return;
     void this.namesOf(silent.map(({ spec }) => spec.id)).then((names) => {
       if (this.visit !== visit) return;
+      if (!names) {
+        this.retry = window.setTimeout(() => {
+          if (this.visit === visit) this.nameSilent(visit, Math.min(wait * 2, NAMES_RETRY_MAX_MS));
+        }, wait);
+        return;
+      }
       for (const npc of silent) {
         const name = names.get(npc.spec.id);
         if (name === undefined) continue;
@@ -320,6 +336,7 @@ export class NpcCrew {
   /** 맵을 떠날 때 */
   clear() {
     this.visit++;
+    window.clearTimeout(this.retry);
     for (const npc of this.list) {
       npc.image.destroy();
       if (!npc.silent) this.tags.remove(npc.tag);
