@@ -287,6 +287,8 @@ import { npcScenes, SceneStage } from './scenes';
 import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate, type FenceEdge } from './farmLayout';
+import { farmGlows, farmSprites } from './farmLand';
+import { farmFenceSheet, FarmSails } from './farmView';
 import { Lights, type SteadyLight } from './lights';
 import {
   CAMP_AREA,
@@ -316,7 +318,7 @@ import type { Adventure } from './adventure';
 import { AdventureBackdrop, backdropRegion, bitmapFlipWorks } from './adventureBackdrop';
 import { hasMapBackdrop, MapBackdrop, setBackdropFilter } from './mapBackdrop';
 import { outlandBrim } from './outland';
-import { OutlandLayer } from './outlandLayer';
+import { FARM_VIEW_PAD, OutlandLayer } from './outlandLayer';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -1068,6 +1070,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private workBackdrop!: MapBackdrop;
   /** 맵 바깥으로 이어지는 땅(2026-12-21, outland.ts) */
   private outland!: OutlandLayer;
+  /** 농장 바깥 언덕의 풍차 날개(2026-12-24, farmView.ts). 농장에 있을 때만 있다. */
+  private farmSails: FarmSails | null = null;
   /** 바닥 그림을 놓을 월드 자리와 배율(배경 위 바닥: 칠한 곳만 잘라 배경 그림 격자에 놓음). 없으면 worldRect 왼쪽 위, 1배 */
   private groundOffsets = new Map<string, { x: number; y: number; scale: number }>();
   /** 배경 위 바닥(낚시터) 굽기: 여러 프레임에 나눠 하고(update), 다 구우면 ImageBitmap으로 바꿔 다음 프레임에 올려 바꿔 낀다. upload: 올릴 그림(바꾸는 중이면 null) */
@@ -1471,7 +1475,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 돌린 작업장(2026-12-06 Q/E 2부): 그 방향 바닥 그림. 돌린 채 처음 들어오면 이 프레임에 굽는다(나머지 방향은 쉬는 프레임에, enterTurnMap).
     const r = viewTurn();
     // 높낮이가 있는 맵은 회전 0도 같은 길로 굽는다(절벽을 바닥 그림과 함께 칠함, art/terrainArt.ts).
-    if (TURN_WORKS.has(id) && (r || isHillMap(id))) {
+    if (TURN_WORKS.has(id) && (r || isHillMap(id) || id === 'farm')) {
       // 낚시터 배경 B: 지난번에 남긴 이 방향 바닥(배경 그림이 비침)이 있으면 그것을 쓴다(showMap이 배경 그림도 보임).
       if (hasBackdropFloor(id) && this.textures.exists(backdropTurnKey(id, r))) return backdropTurnKey(id, r);
       const turned = workGroundKey(id, r);
@@ -1530,6 +1534,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return canvas;
     }
     const canvas = yield* paintWorkGroundSteps(map, id as WorkId, r);
+    // 농장은 바깥 들판이 이어져 앞쪽 블록 옆면을 지운다(2026-12-24, farmLand.ts).
+    if (id === 'farm') trimGroundSides(canvas, map.size);
     if (map.hill && isHillMap(id)) {
       paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), SNOW_MAPS.has(id));
       yield;
@@ -2311,6 +2317,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.cameras.main.setFollowOffset(0, 0);
     this.balconyCam = false;
     this.setMapBounds(rect.left - CAMERA_PAD_X, -CAMERA_PAD_Y, rect.width + CAMERA_PAD_X * 2, rect.height + CAMERA_PAD_Y * 2);
+    if (id === 'farm') this.setMapBounds(rect.left - FARM_VIEW_PAD.x, -FARM_VIEW_PAD.y, rect.width + FARM_VIEW_PAD.x * 2, rect.height + FARM_VIEW_PAD.y * 2);
     // 모험 맵은 걷는 땅 윤곽을 한 번 굽고, 지역 맵(입구 맵 말고)이면 지역 전체지도 버튼을 보인다(2026-11-25).
     const adventureMap = isAdventure(id);
     const outline = adventureMap ? { cells: this.world.map.terrain, size: this.world.map.size, ground: Terrain.Ground } : undefined;
@@ -2435,6 +2442,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     if (id === 'farm') this.showFences();
+    if (id === 'farm') this.farmSails = new FarmSails(this, DEPTH_GROUND - 0.5);
     if (id === DEFAULT_MAP) this.showTownFurniture();
     // 옥상 소품(바닥 그림과 같이 시간대 색을 곱함, 디자인 floorTint)
     if (id === 'rooftop' || id === 'villa3') this.floorTinted.push(...this.mapImages.slice(tintFrom));
@@ -2443,7 +2451,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees].map((b) => ({ ...b, lift: this.world.groundLift(b.x, b.y) })) : buildings, isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees].map((b) => ({ ...b, lift: this.world.groundLift(b.x, b.y) })) : id === 'farm' ? [...buildings, ...farmGlows()] : buildings, isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -2619,6 +2627,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private showFences() {
     this.spriteTexture('farm-fence');
     this.spriteTexture('farm-fence-x');
+    farmFenceSheet(this);
     const fences = this.world.map.fences.map((edge) => {
       const fence = this.add.image(0, 0, 'farm-fence').setOrigin(0, 0);
       this.placeFence(fence, edge);
@@ -2636,13 +2645,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 울타리 한 조각: 월드 칸 (x, y)의 위쪽 변(top, 뒤-오른쪽) 또는 왼쪽 변(left, 뒤-왼쪽)을 지금 보기의 칸 변으로 옮겨 놓는다.
    * 회전 0이면 예전 셈 그대로다(그림 아래 꼭짓점이 칸 앞 꼭짓점, 깊이는 그 칸에 선 사람보다 조금 뒤).
    */
-  private placeFence(fence: Phaser.GameObjects.Image, { x, y, side }: FenceEdge) {
+  private placeFence(fence: Phaser.GameObjects.Image, { x, y, side, look }: FenceEdge) {
     const a = toView(x, y);
     const b = side === 'top' ? toView(x + 1, y) : toView(x, y + 1);
     const vx = Math.min(a.x, b.x);
     const vy = Math.min(a.y, b.y);
     const name = a.y === b.y ? 'farm-fence' : 'farm-fence-x';
-    if (fence.texture.key !== name) fence.setTexture(name);
+    // 구획 울타리(2026-12-24): 종류와 꾸밈이 든 시트의 프레임
+    if (look !== undefined) fence.setTexture(farmFenceSheet(this), `${look}-${a.y === b.y ? 0 : 1}`);
+    else if (fence.texture.key !== name) fence.setTexture(name);
     const left = projectView(vx, vy + 1).x - Math.floor((fence.width - TILE_W) / 2);
     const top = projectView(vx + 1, vy + 1).y - fence.height;
     fence.setPosition(left, top).setDepth(100 + (vx + vy) * 10 - 5);
@@ -3336,7 +3347,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id !== this.mapId || this.traveling) return;
     // 시작마을: 굽는 사이에 지운 바닥 칸을 다 구운 그림에 고친다(2026-12-13).
     if (id === DEFAULT_MAP) this.syncFieldBare(r);
-    if (r === viewTurn() && !this.turnMotion.busy && this.outland.of(id) && this.outland.ready(id, r) && this.outland.showing !== this.outland.key(id, r)) this.outland.show(id, r, true);
+    if (r === viewTurn() && !this.turnMotion.busy && this.outland.has(id) && this.outland.ready(id, r) && this.outland.showing !== this.outland.key(id, r)) this.outland.show(id, r, true);
     const pending = this.turnPending;
     if (pending) {
       if (!this.turnFloorsReady(id, viewTurn(), pending.r)) return;
@@ -4446,6 +4457,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.stopMonsters();
     this.farm?.destroy();
     this.farm = null;
+    this.farmSails?.destroy();
+    this.farmSails = null;
     this.advField?.destroy();
     this.advField = null;
     this.groundUi.setHint(null);
@@ -4471,6 +4484,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateVision();
     this.bullets.update(delta);
     this.monsters?.update(delta);
+    this.farmSails?.update(time, !this.turnMotion.busy && this.outland.showing === this.outland.key('farm', viewTurn()), viewTurn());
     if (this.farm) {
       this.farm.update(time);
       this.checkTendHold();
@@ -5742,14 +5756,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private bakeAhead(to: MapId) {
     const r = savedTurn(to);
-    if (!isHillMap(to) || (this.textures.exists(workGroundKey(to, r)) && this.outland.ready(to, r))) return;
-    const art = hillSprites(to).flatMap(spriteViews);
+    // 농장도 같은 길로 굽는다(2026-12-24: 처음 들어갈 때 바닥을 한 프레임에 굽느라 100~1,700ms 멈췄다).
+    if ((!isHillMap(to) && to !== 'farm') || (this.textures.exists(workGroundKey(to, r)) && this.outland.ready(to, r))) return;
+    const art = (isHillMap(to) ? hillSprites(to) : farmSprites()).flatMap(spriteViews);
     // NPC 그림은 눈을 얹지 않으므로 읽기만 한다.
-    const load = [...art, ...hillNpcSprites(to)];
+    const load = isHillMap(to) ? [...art, ...hillNpcSprites(to)] : art;
     // 떠나는 맵의 남은 굽기는 어차피 버린다(clearMap).
     this.floorBaker.drop();
     this.floorBaker.want(to, r, 0, true);
-    const capped = () => (hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
+    const capped = () => (!isHillMap(to) ? [] : hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
     const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), snow: [] as SpriteName[], to, waitFrom: 0 };
     this.ahead = ahead;
     // 대표 장소·유적 그림과 늘 눈이 깊은 맵의 눈 그림은 처음에 읽지 않으므로 이때 읽는다. 눈을 얹을 그림은 다 읽은 뒤에 고른다.

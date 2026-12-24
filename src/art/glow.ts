@@ -91,6 +91,10 @@ export const GLOW_LOOKS = {
   fruit_bough: { color: 0xffcc66, pool: 60, halo: 26, head: 56, flicker: 0.04, fire: false },
   sap_glow: { color: 0xffb648, pool: 34, halo: 14, head: 10, flicker: 0.03, fire: false },
   root_window: { color: 0xffd890, pool: 34, halo: 14, head: 22, flicker: 0.05, fire: false },
+  // 농장 다시 디자인(2026-12-24): 길가의 등, 온실과 바깥 건물의 창, 울타리 기둥의 작은 등. 높이는 그림에서 잰 값, 색과 크기는 에이전트가 정함.
+  farm_lamp: { color: 0xffc878, pool: 64, halo: 20, head: 44, flicker: 0.06, fire: false },
+  farm_window: { color: 0xffc46a, pool: 56, halo: 18, head: 18, flicker: 0.03, fire: false },
+  farm_post: { color: 0xffd08a, pool: 34, halo: 11, head: 24, flicker: 0.07, fire: false },
 } satisfies Record<string, GlowLook>;
 export type GlowLookId = keyof typeof GLOW_LOOKS;
 
@@ -186,6 +190,13 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/i-igloo': [{ look: 'igloo_door', gx: 1.3, gy: 2.8 }],
   'land/i-igloo-x': [{ look: 'igloo_door', gx: 2.8, gy: 1.3 }],
   'ruin/u-lamp': [{ look: 'salt_lamp', gx: 0.5, gy: 0.5 }],
+  // 농장: 길가 등, 호박 등, 온실. 'fm-window'와 'fm-post'는 그림이 아니라 빛만 놓는 자리다(farmLand.ts farmGlows: 바깥 건물의 창, 울타리의 작은 등).
+  'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
+  'ruin/fm-jack': [{ look: 'jack_lantern', gx: 0.5, gy: 0.5 }],
+  'land/fm-green': [{ look: 'farm_window', gx: 1.5, gy: 1 }],
+  'land/fm-green-x': [{ look: 'farm_window', gx: 1, gy: 1.5 }],
+  'fm-window': [{ look: 'farm_window', gx: 0.5, gy: 0.5 }],
+  'fm-post': [{ look: 'farm_post', gx: 0.5, gy: 0.5 }],
   'land/u-tower': [{ look: 'salt_tower', gx: 1, gy: 1 }],
   'ruin/wt-lamp': [{ look: 'fruit_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/wt-jar': [{ look: 'sap_glow', gx: 0.5, gy: 0.5 }],

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { worldRect } from '../art/ground';
 import { outlandFog, type OutlandFrame, paintOutlandSteps } from '../art/outlandArt';
+import { farmFog, paintFarmOutlandSteps } from '../art/farmOutland';
 import { generateMap } from './map';
 import { hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
 import { type FloorBaker, removeFloorTexture } from './interiorTurn';
@@ -8,11 +9,13 @@ import { hillView } from './terrain';
 
 /** 맵을 보여 준 뒤에 다 구워진 바깥 땅이 나타나는 시간(ms) */
 const FOG_LIFT_MS = 700;
+/** 농장(2026-12-24, farmLand.ts): 맵 틀에서 카메라가 더 나가는 만큼(px). 바깥 들판이 보이게 다른 맵보다 넓다(제가 정한 것). */
+export const FARM_VIEW_PAD = { x: 160, y: 200 };
 
 /** 맵 바깥의 땅(outland.ts) 그림 한 장을 바닥 밑에 깐다. 방향마다 한 장이고, 맵을 떠나면 그 맵의 것을 모두 내린다(한 번에 지금 맵 하나의 것만 남음). */
 export class OutlandLayer {
   readonly image: Phaser.GameObjects.Image;
-  private shown: HillMapId | null = null;
+  private shown: string | null = null;
   /** 지금 깔려 있는 텍스처 이름(없으면 빈 글자) */
   get showing() {
     return this.shown ? this.image.texture.key : '';
@@ -32,8 +35,14 @@ export class OutlandLayer {
     return isHillMap(id) ? (hillMap(id).outland ?? null) : null;
   }
 
+  /** 바깥 땅 그림을 까는 맵인지(언덕 맵 가운데 바깥 땅이 있는 것과 농장) */
+  has(id: string) {
+    return id === 'farm' || this.of(id) !== null;
+  }
+
   /** 카메라 바탕색(그림의 가장자리와 같은 안개색). 바깥 땅이 없는 맵이면 null */
   fog(id: string, snow: boolean) {
+    if (id === 'farm') return farmFog(snow);
     const out = this.of(id);
     return out && outlandFog(out, snow);
   }
@@ -44,11 +53,12 @@ export class OutlandLayer {
 
   /** 그 방향 그림이 있는지. 바깥 땅이 없는 맵이면 늘 true */
   ready(id: string, r: number) {
-    return !this.of(id) || this.scene.textures.exists(this.key(id, r));
+    return !this.has(id) || this.scene.textures.exists(this.key(id, r));
   }
 
   /** 그 방향 그림이 있으면 true. 없으면 굽기 줄에 넣고(urgent면 맨 앞) false */
   want(baker: FloorBaker, id: string, r: number, snow: boolean, urgent: boolean) {
+    if (id === 'farm') return this.ready(id, r) || baker.wantKey(id, r, this.key(id, r), () => paintFarmOutlandSteps(r, this.farmFrame(), snow), urgent);
     if (!isHillMap(id) || this.ready(id, r)) return true;
     return baker.wantKey(id, r, this.key(id, r), () => this.job(id, r, snow), urgent);
   }
@@ -59,6 +69,15 @@ export class OutlandLayer {
     const { width: screenW, height: screenH } = this.scene.scale;
     const width = Math.ceil(Math.max(rect.width + this.pad.x * 2, Math.min(screenW, 2560)) / 2) * 2;
     const height = Math.ceil(Math.max(rect.height + this.pad.y * 2, Math.min(screenH, 1440)) / 2) * 2;
+    return { left: Math.round(rect.left + rect.width / 2 - width / 2), top: Math.round(rect.height / 2 - height / 2), width, height };
+  }
+
+  /** 농장의 그림 범위: 맵 틀 46칸에 FARM_VIEW_PAD, 큰 화면에서는 배율 1에 보이는 만큼 */
+  private farmFrame(): OutlandFrame {
+    const rect = worldRect(46);
+    const { width: screenW, height: screenH } = this.scene.scale;
+    const width = Math.ceil(Math.max(rect.width + FARM_VIEW_PAD.x * 2, Math.min(screenW, 2560)) / 2) * 2;
+    const height = Math.ceil(Math.max(rect.height + FARM_VIEW_PAD.y * 2, Math.min(screenH, 1440)) / 2) * 2;
     return { left: Math.round(rect.left + rect.width / 2 - width / 2), top: Math.round(rect.height / 2 - height / 2), width, height };
   }
 
@@ -73,14 +92,16 @@ export class OutlandLayer {
     this.scene.tweens.killTweensOf(this.image);
     this.image.setAlpha(1);
     const key = this.key(id, r);
-    const on = this.of(id) !== null && isHillMap(id) && this.scene.textures.exists(key);
-    this.shown = on ? (id as HillMapId) : null;
+    const farm = id === 'farm';
+    const on = (farm || (this.of(id) !== null && isHillMap(id))) && this.scene.textures.exists(key);
+    this.shown = on ? id : null;
     this.image.setVisible(on);
-    if (!on || !isHillMap(id)) return;
-    const { left, top } = this.frame(id);
+    if (!on || !(farm || isHillMap(id))) return;
+    const frameOf = () => (isHillMap(id) ? this.frame(id) : this.farmFrame());
+    const { left, top } = frameOf();
     const { width, height } = this.scene.textures.get(key).getSourceImage();
     // 화면 크기가 바뀌기 전에 구운 그림도 가운데가 같다.
-    const now = this.frame(id);
+    const now = frameOf();
     this.image.setTexture(key).setPosition(left + (now.width - width) / 2, top + (now.height - height) / 2);
     if (late) this.scene.tweens.add({ targets: this.image.setAlpha(0), alpha: 1, duration: FOG_LIFT_MS });
   }
@@ -93,6 +114,7 @@ export class OutlandLayer {
     this.scene.tweens.killTweensOf(this.image);
     this.image.setVisible(false).setTexture('__DEFAULT');
     this.shown = null;
+    if (id === 'farm' && to !== id) for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(id, k));
     if (!this.of(id) || !isHillMap(id) || to === id) return;
     for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(id, k));
   }

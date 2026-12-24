@@ -68,7 +68,7 @@ const SNOWY_HILLS = HILL_MAP_IDS.filter((id) => !hillMap(id).snowless && !hillMa
 /**
  * 지금 그림 위쪽에 눈을 얹는 맵: 크리스마스의 시작마을과 작업장 넷, 높낮이가 있는 맵(hillMaps.ts), 그리고 늘 눈이 깊은 맵. 내리는 눈은 2026-12-06부터 모험 맵과 건물 안(maps.ts INDOOR)을 뺀 모든 바깥 맵이다(GameScene.syncSnow).
  */
-export const SNOW_MAPS = new Set<string>([...(XMAS ? ['plains', 'quarry', 'logging', 'gathering', 'fishing', ...SNOWY_HILLS] : []), ...DEEP_SNOW_MAPS]);
+export const SNOW_MAPS = new Set<string>([...(XMAS ? ['plains', 'quarry', 'logging', 'gathering', 'fishing', 'farm', ...SNOWY_HILLS] : []), ...DEEP_SNOW_MAPS]);
 /**
  * 지금 바닥 눈 얼룩·서리를 칠하는 맵. 늘 눈이 깊은 맵은 바닥 무늬 자체가 눈이라 들지 않는다. 시작마을은 눈 덮인 들판 바닥 그림(campfire.ts VILLAGE_FIELD -snow 판)에 서리·눈 더미가 이미 있어 빼고,
  * 낚시터는 겨울 배경에서 바닥을 굽으므로 뺀다.

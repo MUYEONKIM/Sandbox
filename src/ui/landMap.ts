@@ -1,12 +1,12 @@
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y } from '../art/cube';
 import { DECOR_LIFT, TILE_CELL, worldRect } from '../art/ground';
 import { paintWorkGround } from '../art/workGround';
-import { groundPoint, sprite, type SpriteName } from '../art/sprites';
+import { groundPoint, hasSprite, sprite, type SpriteName } from '../art/sprites';
 import { blockArt, blockTile, footprintOf, isFloorTile, isRug, outdoorFrame, paintBlock, tileSheet, topOf, wallAxisMask, wallFrame, type BlockId } from '../blocks';
 import { BLOCK_HEIGHT, MAP_SIZE } from '../config';
 import { CROP_ART, CROP_CELL } from '../game/cropArt';
 import { cropStateText, FARMLAND_TILES, FLOOR_TOP, isPlot, ownerWord, sectorOf, stageOf, votesText, type CropInfo, type CropId, type Plot } from '../game/farm';
-import { farmFences } from '../game/farmLayout';
+import { FARM_FENCE_SHEET, farmFences } from '../game/farmLayout';
 import { TILE_W } from '../config';
 import { generateMap } from '../game/map';
 import { gridToWorld, tileCenter, worldToGrid } from '../iso';
@@ -499,7 +499,16 @@ export class LandMap {
       });
     }
     // 울타리: 게임처럼 그 칸에 선 작물·블록보다 조금 뒤(depthOf − 5 = 칸 깊이 − 0.5)
-    for (const { x, y, side } of FENCES) {
+    for (const { x, y, side, look } of FENCES) {
+      // 구획 울타리(2026-12-24 농장 다시 디자인): 게임과 같은 시트의 프레임. 시트를 아직 읽지 않았으면(농장 밖에서 연 지도) 예전 가로대 그림
+      if (look !== undefined && hasSprite(FARM_FENCE_SHEET)) {
+        const sheet = sprite(FARM_FENCE_SHEET as SpriteName);
+        const fx = ((look % 3) * 2 + (side === 'top' ? 0 : 1)) * 33;
+        const fy = Math.floor(look / 3) * 41;
+        const at = { x: gridToWorld(x, y + 1).x - RECT.left, y: gridToWorld(x + 1, y + 1).y - 40 };
+        items.push({ depth: x + y - 0.5, draw: () => ctx.drawImage(sheet, fx, fy, 32, 40, at.x, at.y, 32, 40) });
+        continue;
+      }
       const name = side === 'top' ? 'farm-fence' : 'farm-fence-x';
       const image = sprite(name);
       const left = gridToWorld(x, y + 1).x - Math.floor((image.width - TILE_W) / 2) - RECT.left;
