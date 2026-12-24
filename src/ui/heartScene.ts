@@ -19,7 +19,10 @@ import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen
  * 지금 public/sprites/talk-bg/에 있는 그림. 새 그림을 그 폴더에 넣으면 여기에 이름을 더한다(없는 그림을 부르면 콘솔에 404가 남아서 목록으로 둠).
  * 장면 대본이 쓰는 이름: town-night, town-day, lake-night, kitchen, cafe-evening, smithy, cape-morning
  */
-const HAVE = new Set(['town-day', 'town-day-snow', 'town-night', 'town-night-snow', 'shop', 'hill', 'hill-snow']);
+const HAVE = new Set([
+  'town-day', 'town-day-snow', 'town-night', 'town-night-snow', 'shop', 'hill', 'hill-snow',
+  'lake-night', 'lake-night-snow', 'kitchen', 'cafe-evening', 'smithy', 'cape-morning',
+]);
 /** 그 그림이 아직 없을 때 대신 쓰는 그림(제가 정한 것) */
 const INSTEAD: Record<string, string> = {
   'lake-night': 'hill',
