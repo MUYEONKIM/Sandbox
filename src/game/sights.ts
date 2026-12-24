@@ -1,6 +1,7 @@
 import { gridToWorld } from '../iso';
 import { openPictures } from '../ui/pictures';
 import { ROOM_AT, isCityRoom } from './cityRooms';
+import { experience } from './experience';
 import { TOWER_SIGHTS } from './sights/tower';
 
 /**
@@ -9,7 +10,7 @@ import { TOWER_SIGHTS } from './sights/tower';
  * 물건 그림은 맵 소품이나 방 소품으로 따로 놓는다. 여기는 누르는 자리와 보여 줄 그림만 안다.
  */
 export interface Sight {
-  /** 맵 안에서 바뀌지 않는 이름(다 보았을 때 부르는 자리에 넘긴다) */
+  /** 바뀌지 않는 짧은 영문 이름. 열어 보았을 때 experience(id)에 넘긴다(game/experience.ts). 모든 맵을 통틀어 하나뿐이어야 한다. */
   id: string;
   /** 칸 위에 뜨는 이름표 */
   name: string;
@@ -19,14 +20,6 @@ export interface Sight {
   pictures: readonly { day: string; night?: string }[];
   /** 처음 보이는 그림 */
   start?: number;
-}
-
-/**
- * 체험 하나를 했을 때 부르는 자리(볼거리를 열어 봄). 지금은 아무것도 하지 않는다: 보상과 기록은 정해진 뒤 여기에 잇는다.
- */
-export function onExperience(map: string, id: string) {
-  void map;
-  void id;
 }
 
 const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS };
@@ -44,8 +37,6 @@ export interface SightHost {
   sign(name: string, x: number, y: number, up: number): void;
   night(): boolean;
   root(): HTMLElement;
-  /** 볼거리를 열어 보았다(체험 하나를 한 것). 보상은 여기서 주지 않는다. */
-  seen(map: string, id: string): void;
 }
 
 /** 물건 그림에서 누르기를 받는 폭의 절반과 높이(px) */
@@ -55,14 +46,12 @@ const TALL = 44;
 const NEXT = [[0, 1], [1, 0], [-1, 0], [0, -1]] as const;
 
 export class Sights {
-  private map = '';
   private list: Sight[] = [];
   private goal: Sight | null = null;
 
   constructor(private readonly host: SightHost) {}
 
   enter(map: string) {
-    this.map = map;
     this.goal = null;
     const shift = isCityRoom(map) ? ROOM_AT : 0;
     this.list = (SIGHTS[map] ?? []).map((s) => ({ ...s, x: s.x + shift, y: s.y + shift }));
@@ -116,6 +105,6 @@ export class Sights {
   private open(sight: Sight) {
     const night = this.host.night();
     openPictures(this.host.root(), sight.name, sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`), sight.start ?? 0);
-    this.host.seen(this.map, sight.id);
+    experience(sight.id);
   }
 }

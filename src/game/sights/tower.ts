@@ -6,16 +6,16 @@ const scope = (id: string, name: string, x: number, y: number, start: number): S
 
 export const TOWER_SIGHTS: Record<string, readonly Sight[]> = {
   citytower: [
-    scope('scope-n', '북쪽 망원경', 25, 4, 0),
-    scope('scope-e', '동쪽 망원경', 32, 9, 1),
-    scope('scope-s', '남쪽 망원경', 31, 17, 2),
-    scope('scope-w', '서쪽 망원경', 19, 16, 3),
-    scope('scope-rest', '전망대 망원경', 41, 30, 1),
+    scope('tower-scope-n', '북쪽 망원경', 25, 4, 0),
+    scope('tower-scope-e', '동쪽 망원경', 32, 9, 1),
+    scope('tower-scope-s', '남쪽 망원경', 31, 17, 2),
+    scope('tower-scope-w', '서쪽 망원경', 19, 16, 3),
+    scope('tower-scope-rest', '전망대 망원경', 41, 30, 1),
   ],
   tw_deck: [
-    scope('deck-n', '북쪽 망원경', 11, 0, 0),
-    scope('deck-e', '동쪽 망원경', 21, 11, 1),
-    scope('deck-s', '남쪽 망원경', 11, 21, 2),
-    scope('deck-w', '서쪽 망원경', 0, 11, 3),
+    scope('tower-deck-n', '북쪽 망원경', 11, 0, 0),
+    scope('tower-deck-e', '동쪽 망원경', 21, 11, 1),
+    scope('tower-deck-s', '남쪽 망원경', 11, 21, 2),
+    scope('tower-deck-w', '서쪽 망원경', 0, 11, 3),
   ],
 };

@@ -308,7 +308,7 @@ import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
 import { hillLightName } from '../art/glow';
 import { CableLines } from './cableLine';
-import { onExperience, Sights } from './sights';
+import { Sights } from './sights';
 import {
   CAMP_AREA,
   CAMP_CAMERA_LIFT,
@@ -1004,7 +1004,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     night: () => this.dayPhase === 'evening' || this.dayPhase === 'dawn',
     root: () => document.getElementById('hud')!,
-    seen: onExperience,
   });
   /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
   private readonly cables = new CableLines({
@@ -6773,6 +6772,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private goDown() {
     if (this.down) return;
     this.down = true;
+    this.transit.drop();
     this.stopWork();
     this.dropSeat();
     this.clearRoute();

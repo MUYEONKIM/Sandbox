@@ -4,6 +4,7 @@ import { depthOf, gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
 import { byInput } from '../ui/touch';
 import type { Tile } from './world';
+import { roomBoards } from './cityRooms';
 import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
@@ -16,6 +17,8 @@ import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
  *   그래서 서버에 저장되는 자리는 늘 걸을 수 있는 칸이다.
  * - 2026-12-25: 가는 쪽에 맞춘 앞뒤 그림과 뒤집기(carBack), 탄 사람을 앉혀 보이기(seat, rim), 물 위 탈것이 다리 밑을 지나기(afloat),
  *   다 타고 내릴 때 부르는 자리(experience, HillRide.id). 넷 다 자료에 적은 탈것만 달라지고 적지 않으면 예전과 같다.
+ * - 2026-12-25: 공중 줄에 매달린 탈것(straight), 방 안의 타는 곳(cityRooms.ts RoomDef.boards: 맵으로 나가자마자 탄다),
+ *   타는 동안 쓰러지면 탈것을 치우는 길(drop). 쓰러지면 서버의 내 자리는 탄 칸 그대로이고, 일어나는 자리는 다른 때와 같다.
  */
 
 export interface BusStop {
@@ -137,8 +140,11 @@ interface Riding {
 const SIGN_HALF = 12;
 const SIGN_TALL = 40;
 
-/** 탈것이 뜬 높이가 이보다 높으면 모든 것 위에 그린다(공중). */
+/** 탈것이 뜬 높이가 이보다 높으면 세워 둔 모든 것 위에 그린다(공중). 밤 덮개(GameScene DEPTH_DAYLIGHT 50_000)보다는 아래여야 밤에 함께 어두워진다. */
 const AIR = 12;
+const AIR_DEPTH = 40_010;
+/** 줄에 매달린 탈것의 깊이를 매기는 자리: 탈것 자리에서 화면 앞으로 이만큼(칸) 나온 곳에 선 것처럼 */
+const HANG_FRONT = 1.5;
 /** 화면에서 이만큼(px)도 움직이지 않는 축으로는 그림의 앞뒤·좌우를 바꾸지 않는다(곧게 위아래나 옆으로 갈 때 떨지 않게). */
 const TURN_MIN = 1;
 /** 물 위 탈것의 깊이: 그 칸에 선 것보다 조금 앞, 다리 칸에서는 다리 상판 조각(hillLayer.ts COVER_DEPTH -8)보다 뒤 */
@@ -151,6 +157,10 @@ export class CityTransit {
   private riding: Riding | null = null;
   /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
   private goal: HillStop | HillRide | null = null;
+  /** 방 안의 타는 곳들(방에 있을 때만)과, 거기서 나와 맵에 들어서자마자 탈 탈것 */
+  private boards: ReturnType<typeof roomBoards> = [];
+  private pending: string | null = null;
+  private boardGoal: ReturnType<typeof roomBoards>[number] | null = null;
 
   constructor(private readonly host: TransitHost) {}
 
@@ -161,6 +171,13 @@ export class CityTransit {
     this.rides = ridesOf(map);
     for (const s of this.stops) this.host.sign(s.name, s.x + 0.5, s.y + 0.5, 34);
     for (const r of this.rides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
+    this.boards = roomBoards(map);
+    for (const b of this.boards) this.host.sign(b.name, b.x + 0.5, b.y + 0.5, 40);
+    // 방 안의 타는 곳에서 나왔으면 바로 탄다.
+    const wanted = this.pending;
+    this.pending = null;
+    const now = wanted ? this.rides.find((r) => r.id === wanted) : undefined;
+    if (now) this.board(now, true);
     if (import.meta.env.DEV) {
       for (const s of this.stops) if (!this.host.isWalkable(s.stand[0], s.stand[1])) console.error(`[city] ${map} 정류장 '${s.name}'의 서는 칸에 설 수 없습니다.`);
       for (const r of this.rides) {
@@ -179,7 +196,18 @@ export class CityTransit {
     }
     this.stops = [];
     this.rides = [];
+    this.boards = [];
     this.goal = null;
+    this.boardGoal = null;
+  }
+
+  /** 타는 동안 쓰러졌다: 탈것을 치우고 캐릭터를 다시 보인다. 자리는 옮기지 않는다(탄 칸 그대로). 탄 것으로 치지 않는다. */
+  drop() {
+    this.pending = null;
+    if (!this.riding) return;
+    this.unseat(this.riding);
+    this.riding = null;
+    this.host.follow(null);
   }
 
   /** 타고 있는 동안은 걷기·뛰기·F를 받지 않는다. */
@@ -189,6 +217,19 @@ export class CityTransit {
 
   private stopBeside(tile: Tile) {
     return this.stops.find((s) => beside(tile, s.x, s.y));
+  }
+
+  private boardBeside(tile: Tile) {
+    return this.boards.find((b) => Math.abs(tile.x - b.x) <= 1 && Math.abs(tile.y - b.y) <= 1);
+  }
+
+  /** 방 안의 타는 곳에서 탄다: 그 맵의 타는 칸으로 나가고, 들어서자마자 탈것이 떠난다. */
+  private leaveToBoard(board: ReturnType<typeof roomBoards>[number]) {
+    if (!this.host.free() || !isHillMap(board.map)) return;
+    const ride = (hillMap(board.map).rides ?? []).find((r) => r.id === board.ride);
+    if (!ride) return;
+    this.pending = ride.id;
+    this.host.go(board.map, { x: ride.stand[0], y: ride.stand[1] });
   }
 
   private rideBeside(tile: Tile) {
@@ -209,12 +250,27 @@ export class CityTransit {
       this.board(ride);
       return true;
     }
+    const board = this.boardBeside(tile);
+    if (board) {
+      this.leaveToBoard(board);
+      return true;
+    }
     return false;
   }
 
   /** 휴대폰에서 칸을 눌렀다: 표지판이나 타는 곳이면 옆에 있을 때 바로, 아니면 서는 칸까지 걸어가서 연다. 받았으면 true */
   tap(cell: Tile, wx: number, wy: number) {
     this.goal = null;
+    this.boardGoal = null;
+    const board = this.boards.find((b) => b.x === cell.x && b.y === cell.y);
+    if (board) {
+      if (this.boardBeside(this.host.here()) === board) this.leaveToBoard(board);
+      else {
+        this.boardGoal = board;
+        this.host.walkTo({ x: board.x, y: board.y });
+      }
+      return true;
+    }
     // 표지판은 한 칸이지만 그림이 칸 위로 솟아 있어, 그림을 눌러도 받는다(그림 둘레 네모).
     const onSign = (s: HillStop) => {
       const at = gridToWorld(s.x + 0.5, s.y + 0.5);
@@ -238,6 +294,9 @@ export class CityTransit {
 
   /** 걷다가 멈춘 칸: 눌러서 걸어온 정류장·탈것의 서는 칸이면 연다. */
   arrived(tile: Tile) {
+    const board = this.boardGoal;
+    this.boardGoal = null;
+    if (board && tile.x === board.x && tile.y === board.y) return this.leaveToBoard(board);
     const goal = this.goal;
     if (!goal) return;
     this.goal = null;
@@ -258,8 +317,9 @@ export class CityTransit {
     );
   }
 
-  private board(ride: HillRide) {
-    if (this.riding || !this.host.free()) return;
+  /** now: 맵에 들어서는 중이라 아직 조작을 받지 않을 때도 탄다(방 안의 타는 곳에서 나온 경우). */
+  private board(ride: HillRide, now = false) {
+    if (this.riding || (!now && !this.host.free())) return;
     const ends: number[] = [];
     let total = 0;
     for (let i = 1; i < ride.path.length; i++) {
@@ -301,6 +361,13 @@ export class CityTransit {
     const cy = Math.floor(y);
     const world = gridToWorld(x + 0.5, y + 0.5);
     const { ride, car, rim } = riding;
+    if (ride.straight) {
+      // 줄에 매달린 탈것: 땅 높이를 두 점에서만 재서 그 사이를 곧게 간다.
+      const high = (p: readonly [number, number, number]) => this.host.lift(Math.floor(p[0]), Math.floor(p[1])) + p[2];
+      const h = high(from) + (high(to) - high(from)) * k;
+      car.setPosition(Math.round(world.x), Math.round(world.y - h)).setDepth(depthOf(x + HANG_FRONT, y + HANG_FRONT));
+      return;
+    }
     // 화면에서 가는 쪽(화면을 돌린 뒤 기준): 위로 가면 뒷모습, 오른쪽으로 가면 뒤집는다.
     if (ride.carBack) {
       const a = gridToWorld(from[0], from[1]);
@@ -322,7 +389,7 @@ export class CityTransit {
     }
     const water = ride.afloat ? this.host.afloat(cx, cy) : null;
     const lift = water ? water.lift : this.host.lift(cx, cy);
-    const depth = up > AIR ? 1e6 : depthOf(cx, cy) + (water ? (water.bridged ? UNDER_DEPTH : AFLOAT_DEPTH) : 5);
+    const depth = up > AIR ? AIR_DEPTH : depthOf(cx, cy) + (water ? (water.bridged ? UNDER_DEPTH : AFLOAT_DEPTH) : 5);
     car.setPosition(Math.round(world.x), Math.round(world.y - lift - up)).setDepth(depth);
     if (!ride.seat) return;
     this.host.seat({ x: car.x + (riding.flip ? -ride.seat[0] : ride.seat[0]), y: car.y + ride.seat[1], back: riding.back, flip: riding.flip, depth: depth + 0.01 });

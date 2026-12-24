@@ -677,8 +677,6 @@ export const CITYTOWER_PARTS = {
     { id: 'rock', x: 36, y: 12 },
   ],
   trees: [
-    { sprite: 'city/tw-gate', x: 18, y: 56 },
-    { sprite: 'city/tw-gate', x: 18, y: 14 },
     { sprite: 'city/tw-scope', x: 25, y: 4 },
     { sprite: 'city/tw-scope', x: 32, y: 9 },
     { sprite: 'city/tw-scope', x: 31, y: 17 },

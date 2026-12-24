@@ -176,6 +176,6 @@ export const TOWER_ROOMS = {
       ['rd_bench_wood_2', 17, 21],
     ],
   },
-  tw_low: { name: '아래 승강장', size: [14, 10], look: 'station', out: { at: 5, to: 'citytower', art: 'glass' }, props: STATION_PROPS, furniture: STATION_FURNITURE },
-  tw_up: { name: '위 승강장', size: [14, 10], look: 'station', out: { at: 5, to: 'citytower', art: 'glass' }, props: STATION_PROPS, furniture: STATION_FURNITURE },
+  tw_low: { name: '아래 승강장', size: [14, 10], look: 'station', out: { at: 5, to: 'citytower', art: 'glass' }, boards: [{ x: 0, y: 4, name: '올라가는 케이블카', map: 'citytower', ride: 'tower-cable-up' }], props: STATION_PROPS, furniture: STATION_FURNITURE },
+  tw_up: { name: '위 승강장', size: [14, 10], look: 'station', out: { at: 5, to: 'citytower', art: 'glass' }, boards: [{ x: 0, y: 4, name: '내려가는 케이블카', map: 'citytower', ride: 'tower-cable-down' }], props: STATION_PROPS, furniture: STATION_FURNITURE },
 } satisfies Record<string, RoomDef>;

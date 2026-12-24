@@ -41,6 +41,11 @@ export interface RoomDef {
   flights?: readonly { area: readonly [number, number, number, number]; up: 'x-' | 'y-' | 'y+' }[];
   /** 엘리베이터 칸: 같은 group을 적은 방들 가운데 골라 간다. floor는 고르는 창에 뜨는 층 이름, stand는 내려서 서는 칸 */
   lift?: { x: number; y: number; group: string; floor: string; stand: readonly [number, number] };
+  /**
+   * 방 안의 타는 곳(2026-12-25): 이 칸 옆에서 F(휴대폰은 누르기)를 하면 map으로 나가 그 맵의 탈것(HillRide.id)을 바로 탄다. name은 칸 위 이름표다.
+   * 칸에는 아무것도 놓지 않는다(소품으로 막지 않음).
+   */
+  boards?: readonly { x: number; y: number; name: string; map: string; ride: string }[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음): 그림, 위쪽 귀퉁이 칸, 칸 수 */
   props?: readonly (readonly [sprite: SpriteName, x: number, y: number, w: number, d: number])[];
   /** 방 꾸미기 블록 그림으로 놓는 가구(치울 수 없음, 납작한 깔개는 밟고 지나감) */
@@ -122,6 +127,11 @@ export function roomProps(id: unknown): { sprite: SpriteName; x: number; y: numb
   return (CITY_ROOMS[id].props ?? []).map(([sprite, x, y, w, d]) => ({ sprite, ...at(x, y), w, d }));
 }
 
+export function roomBoards(id: unknown): { x: number; y: number; name: string; map: string; ride: string }[] {
+  if (!isCityRoom(id)) return [];
+  return (CITY_ROOMS[id].boards ?? []).map((b) => ({ ...b, ...at(b.x, b.y) }));
+}
+
 export function roomFurniture(id: unknown): { id: BlockId; x: number; y: number }[] {
   if (!isCityRoom(id)) return [];
   return (CITY_ROOMS[id].furniture ?? []).map(([block, x, y]) => ({ id: block as BlockId, ...at(x, y) }));
@@ -182,6 +192,10 @@ export function checkCityRooms(isMap: (id: string) => boolean, doorsInto: (map: 
         const [sx, sy] = step.stand;
         if (sx < 0 || sy < 0 || sx >= there.size[0] || sy >= there.size[1]) say(`계단으로 넘어가 서는 칸 (${sx}, ${sy})가 ${step.to} 바닥 밖입니다.`);
       }
+    }
+    for (const board of room.boards ?? []) {
+      open(board.x, board.y, '타는 곳');
+      if (!isMap(board.map)) say(`타는 곳이 가는 맵 ${board.map}가 없습니다.`);
     }
     if (room.lift) {
       open(room.lift.x, room.lift.y, '엘리베이터 칸');

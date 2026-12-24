@@ -126,6 +126,11 @@ export interface HillRide {
   seat?: readonly [dx: number, dy: number];
   /** 물 위를 가는 탈것: 다리 칸에서도 다리 밑 물 높이에 그리고 다리 상판보다 뒤에 둔다. */
   afloat?: true;
+  /**
+   * 공중 줄에 매달린 탈것(2026-12-25): path의 점과 점 사이를 화면에서 곧게 잇는다. 땅 높이는 점에서만 재므로 층진 땅 위를 지나도 칸마다 튀지 않는다.
+   * 깊이는 그 자리에 선 키 큰 것처럼 매겨 앞의 나무와 건물에 가려진다.
+   */
+  straight?: true;
   path: readonly (readonly [number, number, number])[];
   ms: number;
   to: { map?: string; at: readonly [number, number] };
