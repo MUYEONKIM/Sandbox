@@ -16,7 +16,7 @@ function shineDelay(id: string) {
 }
 
 /** npc: 건물 안 NPC 이름표(2026-11-28, 플레이어 이름표와 같은 모양에 글자만 연노랑) */
-export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc' | 'post';
+export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc' | 'post' | 'trail';
 
 /** NPC 이름표 위 표시: 하트, 흐린 하트(때가 아님), 부탁 꾸러미 */
 export type TagMark = 'heart' | 'wait' | 'favor';
@@ -350,6 +350,12 @@ export class NameTags {
   setHidden(id: string, hidden: boolean) {
     const tag = this.tags.get(id);
     if (tag) tag.root.style.visibility = hidden ? 'hidden' : '';
+  }
+
+  /** 이름표의 화면 크기(px). 없으면 0. 배치를 읽으므로 칸이 바뀔 때처럼 드물게만 부른다. */
+  size(id: string) {
+    const root = this.tags.get(id)?.root;
+    return root ? { w: root.offsetWidth, h: root.offsetHeight } : { w: 0, h: 0 };
   }
 
   remove(id: string) {

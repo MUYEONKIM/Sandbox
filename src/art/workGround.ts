@@ -685,7 +685,12 @@ const ICE = [0x86b4d3, 0x97c2dc, 0xa9cfe4, 0xbcdcec];
 export const HILL_MEADOW = [0x68a03e, 0x72aa46, 0x7cb44e];
 export const PEBBLES = [0xa8a196, 0x8f887c, 0xc0b9ab];
 /** 큰길 판석(HillMap.roads) */
-const ROAD_STONES = [0xd6caac, 0xcbbf9f, 0xdfd5b9];
+const ROAD_STONES = [0xb7b1a0, 0xa8a293, 0xc3bdab, 0x9c988c];
+const ROAD_WORN = 0xd6d0bd;
+const ROAD_JOINT = 0x857f6e;
+/** 광장 판석 한 겹의 너비와 가운데 큰 돌의 반지름(칸) */
+const PLAZA_RING = 0.62;
+const PLAZA_HUB = 0.8;
 /** 모래와 자갈: 들판 바닥 타일(room/room-tiles-field.png)의 모래빛 흙·자갈 섞인 흙과 같은 색 */
 const SAND = [0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4];
 const SAND_STONES = [0xbab3a3, 0xbda170, 0xa39c8d];
@@ -921,34 +926,109 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     return shade(DRIFT[Math.max(0, Math.min(DRIFT.length - 1, Math.round(tone * (DRIFT.length - 1))))], lit);
   };
   /**
-   * 큰길의 한 픽셀(길 밖이면 −1): 반 칸짜리 판석을 줄마다 반 장씩 어긋나게 깔았다. 판석 하나는 가운데가 길 안일 때만 놓여 가장자리가 돌 모양대로 들쭉날쭉하고,
-   * 가장자리 돌은 드문드문 빠져 흙이 보인다. 빛깔은 밝은 모래빛 석 장과 줄눈, 가장자리 돌의 이끼뿐이다.
+   * 큰길의 한 픽셀(길 밖이면 −1): 크기가 다른 판석을 섞어 깔고 줄을 살짝 굽혀 격자로 보이지 않게 했다.
+   * 가운데는 닳아 밝고 줄눈에 풀이 자라며, 가장자리 돌은 드문드문 빠져 흙과 풀이 스며든다. 눈 철에는 가운데만 드러나고 가장자리에 눈이 쌓인다.
+   * 광장(HillMap.plazas)은 가운데 큰 돌 둘레로 판석이 둥글게 돈다.
    */
+  const plazas = data.plazas ?? [];
   const paved = (gx: number, gy: number, sx: number, sy: number, h: number): Color => {
-    const here = roadAt(gx, gy);
+    const road = roadAt(gx, gy);
+    let here = road;
+    let plaza = null as (typeof plazas)[number] | null;
+    let reach = 0;
+    for (const p of plazas) {
+      const r = Math.hypot(gx - p.x, gy - p.y);
+      if (p.r - r > -0.03 && p.r - r > here - 0.4) {
+        plaza = p;
+        reach = r;
+        here = Math.max(here, p.r - r);
+      }
+    }
     if (here < -0.45) return -1;
-    const row = Math.floor(gy * 2);
-    const shift = (row & 1) * 0.5;
-    const col = Math.floor(gx * 2 + shift);
-    const depth = roadAt((col + 0.5 - shift) / 2, (row + 0.5) / 2);
-    const k = hash2(col * 3 + 11, row * 5 + 7);
-    if (depth < 0.1 || (depth < 0.5 && k < 0.2)) {
-      // 돌이 없는 자리: 길 바로 밖은 다져진 흙, 그 밖은 풀밭 그대로
+    let edge: number;
+    let depth: number;
+    let k: number;
+    if (plaza) {
+      if (reach < PLAZA_HUB) {
+        edge = PLAZA_HUB - reach;
+        depth = plaza.r;
+        k = 0.5;
+      } else {
+        const ring = Math.floor((reach - PLAZA_HUB) / PLAZA_RING);
+        const mid = PLAZA_HUB + (ring + 0.5) * PLAZA_RING;
+        const n = Math.max(6, Math.round((Math.PI * 2 * mid) / 0.95));
+        const turn = hash2(ring * 7 + 3, 77);
+        const a = (Math.atan2(gy - plaza.y, gx - plaza.x) / (Math.PI * 2) + 1 + turn) * n;
+        const slot = Math.floor(a);
+        const at = ((slot + 0.5) / n - turn) * Math.PI * 2;
+        const across = Math.min(a - slot, slot + 1 - a) * ((Math.PI * 2 * mid) / n);
+        edge = Math.min(reach - PLAZA_HUB - ring * PLAZA_RING, PLAZA_HUB + (ring + 1) * PLAZA_RING - reach, across, plaza.r - reach + (road > 0 ? 0 : 1));
+        depth = Math.max(plaza.r - mid, roadAt(plaza.x + Math.cos(at) * mid, plaza.y + Math.sin(at) * mid));
+        k = hash2((slot % n) * 3 + 11, ring * 5 + 7);
+      }
+    } else {
+      // 줄을 살짝 굽히고 줄마다 어긋나게 놓은 한 칸 틀을 큰 돌 하나, 눕힌 돌 둘, 세운 돌 둘, 눕힌 돌 하나에 작은 돌 둘 가운데 하나로 나눈다.
+      const wy = gy + 0.3 * Math.sin(gx * 0.83 + 0.4);
+      const by = Math.floor(wy);
+      const shift = hash2(by * 17 + 3, 5);
+      const wx = gx + 0.3 * Math.sin(gy * 0.71 + 1.3) + shift;
+      const bx = Math.floor(wx);
+      const u = wx - bx;
+      const v = wy - by;
+      const kind = hash2(bx * 7 + 1, by * 13 + 5);
+      const cut = 0.4 + 0.2 * hash2(bx + 31, by + 57);
+      let x0 = 0;
+      let x1 = 1;
+      let y0 = 0;
+      let y1 = 1;
+      let part = 0;
+      if (kind < 0.2) part = 0;
+      else if (kind >= 0.48 && kind < 0.72) {
+        if (u < cut) x1 = cut;
+        else x0 = cut;
+        part = u < cut ? 1 : 2;
+      } else if (v < cut) {
+        y1 = cut;
+        part = 1;
+      } else {
+        y0 = cut;
+        part = 2;
+        if (kind >= 0.72) {
+          const half = 0.35 + 0.3 * hash2(bx + 5, by + 91);
+          if (u < half) x1 = half;
+          else x0 = half;
+          part = u < half ? 2 : 3;
+        }
+      }
+      const ex = Math.min(u - x0, x1 - u);
+      const ey = Math.min(v - y0, y1 - v);
+      edge = ex + ey < 0.13 ? 0 : Math.min(ex, ey);
+      depth = roadAt(gx + (x0 + x1) / 2 - u, gy + (y0 + y1) / 2 - v);
+      k = hash2(bx * 3 + part * 101 + 11, by * 5 + part * 37 + 7);
+    }
+    if (depth < 0.08 || (depth < 0.7 && k < 0.42 - depth * 0.5)) {
+      // 돌이 빠진 자리: 길 바로 밖은 다져진 흙, 안쪽은 흙에 풀이 섞이고, 그 밖은 풀밭 그대로
       if (here < -0.22 + (h - 0.5) * 0.2) return -1;
+      if (here > 0 && h > 0.72) return -1;
       return here < -0.1 && h > 0.45 ? (snow ? 0x9d8f80 : 0x8a6a40) : sample(tex.dirt, sx, sy);
     }
-    const fx = gx * 2 + shift - col;
-    const fy = gy * 2 - row;
-    let c: Color;
-    if (fx < 0.1 || fy < 0.14) c = 0xa3987c;
-    else {
-      c = ROAD_STONES[(k * 2.999) | 0];
-      if (depth < 0.55 && hash2(row * 7 + 3, col * 13 + 1) > 0.55) c = mix(c, 0x9fb56c, 0.3);
-      if (fx > 0.9 || fy > 0.86) c = shade(c, 0.93);
-      else if (h > 0.965) c = shade(c, 0.9);
-      else if (h < 0.03) c = shade(c, 1.05);
+    const worn = Math.max(0, Math.min(1, (here - 0.45) / 0.8));
+    // 눈: 돌 하나가 통째로 덮이거나 드러난다. 가장자리 돌일수록 덮이고 가운데는 발자국으로 드러난다.
+    const drift = snow ? 1.2 - depth * 0.95 + (plaza && depth > 1.2 ? -0.2 : 0) : 0;
+    const buried = ((k * 7.13 + 0.31) % 1) < drift;
+    if (edge < 0.06) {
+      if (snow) return buried || drift > 0.45 ? 0xccd8e7 : ROAD_JOINT;
+      return h > 0.4 + worn * 0.4 ? MEADOW[(hash2(sy, sx) * 3) | 0] : h > 0.2 ? MOSS[(hash2(sy + 3, sx) * 3) | 0] : ROAD_JOINT;
     }
-    return snow ? mix(c, 0xe6eef6, 0.2) : c;
+    if (buried) return edge < 0.12 ? 0xd7e1ed : h > 0.93 ? 0xffffff : 0xebf2f8;
+    let c = mix(ROAD_STONES[(k * 3.999) | 0], ROAD_WORN, worn * 0.45);
+    if (depth < 0.7 && k > 0.6) c = mix(c, 0x8fa866, 0.28);
+    if (edge < 0.12 && hash2(sx >> 1, sy >> 1) > 0.5) c = shade(c, 0.93);
+    else if (h > 0.97) c = shade(c, 0.9);
+    else if (h < 0.03) c = shade(c, 1.05);
+    else if (!snow && worn < 0.3 && h > 0.955) c = MOSS[2];
+    else if (snow && h > 0.95 - drift * 0.2) c = 0xe1e9f3;
+    return c;
   };
   const meadowland: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx, sy);

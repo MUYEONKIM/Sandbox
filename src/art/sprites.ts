@@ -1418,6 +1418,7 @@ const NAMES = [
   'ruin/c-rocks-b',
   'ruin/c-rocks-c',
   'ruin/c-sign',
+  'ruin/c-trail',
   'ruin/c-spire-a',
   'ruin/c-spire-b',
   'ruin/c-spire-c',

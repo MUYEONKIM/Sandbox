@@ -45,6 +45,13 @@ export interface HillExit {
   width: number;
 }
 
+export interface HillSign {
+  x: number;
+  y: number;
+  ways?: readonly { to: readonly [number, number]; text: string }[];
+  text?: string;
+}
+
 export interface HillRoad {
   points: readonly (readonly [number, number])[];
   half: number;
@@ -66,8 +73,14 @@ export interface HillMap {
    * 미니맵과 대륙 지도에도 따로 보인다. 걷는 규칙은 바꾸지 않으므로 글자 지도에서 이 선을 따라 같은 단의 땅이 이어져 있어야 한다. 적지 않은 맵은 예전과 한 픽셀도 다르지 않다.
    */
   roads?: readonly HillRoad[];
-  /** 이정표의 글: 칸 (x, y)에 세운 이정표 그림(trees에 따로 적음) 위에 가는 곳 이름만 단다. 네 방향 어디서 봐도 그 칸 위에 뜬다. */
-  signs?: readonly { x: number; y: number; text: string }[];
+  /** 큰길이 만나는 광장: 가운데 (x, y)에서 반지름 r칸까지 판석을 둥글게 깐다(바닥 그림만). */
+  plazas?: readonly { x: number; y: number; r: number }[];
+  /**
+   * 이정표의 글. 그림은 trees에 따로 적는다(갈림길 기둥 ruin/c-sign, 샛길 어귀 ruin/c-trail).
+   * ways를 적으면 갈림길 기둥이다: 줄마다 화살표와 가는 곳을 달고, 화살표는 지금 보는 방향에서 to(칸 방향)가 화면에 놓이는 쪽을 가리킨다. 늘 보인다.
+   * text만 적으면 샛길 어귀의 작은 표지다: 가까이 갔을 때만 이름이 보인다.
+   */
+  signs?: readonly HillSign[];
   exits: readonly HillExit[];
   /** info.links의 포탈 자리와 거기서 나와 서는 칸. 적지 않으면 46칸 맵의 귀퉁이 자리(maps.ts portalAt) */
   portal?: { x: number; y: number; landing: { x: number; y: number } };
