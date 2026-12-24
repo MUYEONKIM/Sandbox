@@ -289,9 +289,10 @@
   margin: 0 auto;
   padding: 30px 28px 16px;
   background: var(--vn-paper);
-  border: 2px solid var(--vn-pink-soft);
+  /* 흰 눈 배경 위에서도 창 둘레가 보이게 테를 한 단계 진하게 하고 바깥에 옅은 그림자를 둔다(2026-12-24) */
+  border: 2px solid #f6a9c0;
   border-radius: 20px;
-  box-shadow: 0 4px 0 rgb(217 75 120 / 22%);
+  box-shadow: 0 4px 0 rgb(217 75 120 / 32%), 0 8px 22px rgb(74 54 68 / 20%);
   cursor: pointer;
 }
 
