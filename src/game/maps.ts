@@ -828,7 +828,7 @@ export const CLINIC = {
 
 /**
  * 주방(2026-12-24 요리, 기획 life-plan 4장). 농협 동쪽 텃밭 자리 (43, 5) 4×4이고, 문은 오른쪽 앞 면(+x) 셋째 칸이라 문 칸은 (46, 7), 문 앞 칸은 (47, 7)이다.
- * 문 앞 한 칸(보도블록)에서 장터 큰길(x 48~50)로 나온다. 그림은 art-source/kitchen(디자인 세션 15)의 house-r이고, 돌린 세 방향은 같은 도구로 그렸다.
+ * 문 앞 한 칸(보도블록)에서 장터 큰길(x 48~50)로 나온다. 그림은 ChatGPT가 그린 네 방향(2026-12-24 다시 그림, 공유 노트 kitchen-house-v2)이고 단독주택과 같은 방법으로 줄였다.
  * landing은 예전 도착 칸이 없어 문 앞 칸을 그대로 둔다(성형외과와 같음).
  */
 export const KITCHEN = {
@@ -889,7 +889,7 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233),
   villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266),
   // 주방(2026-12-24): 문 장은 디자인 세션 15의 house-r-door-frames(0장이 건물 그림의 닫힌 문과 같다)
-  villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 13, h: 29 }, { x: 80, y: 74 }, 291),
+  villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 16, h: 29 }, { x: 86, y: 67 }, 291),
   // 단독주택 10채(2026-12-18, homes.ts): 여닫힘 그림 없이 걸어서 지나가는 문
   ...HOMES.map((h): VillageDoor => ({ to: h.id, building: { sprite: h.sprite, x: h.x, y: h.y }, front: h.door, walkIn: h.walkIn, old: h.landing })),
 ];

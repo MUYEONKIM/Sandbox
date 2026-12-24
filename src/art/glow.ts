@@ -234,6 +234,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
     { look: 'shop_lamp', gx: 5.4, gy: 3.6 },
     { look: 'shop_lamp', gx: 5.4, gy: 1.2 },
   ],
+  // 시작마을 주방 문 옆 등불(2026-12-24 다시 그린 건물, 자리는 제가 정한 것)
+  'kitchen/house-x': [{ look: 'shop_lamp', gx: 4.1, gy: 0.8 }],
 };
 
 export const GLOW_TEXTURE = 'glow-atlas';
