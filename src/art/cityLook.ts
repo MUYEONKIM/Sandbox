@@ -51,6 +51,8 @@ interface Tones {
   rings?: { at: readonly [number, number]; dark: readonly number[] };
   /** 맵 밖에서 이 x(칸)보다 동쪽으로 나가는 길은 차도가 아니라 돌 깔린 산책길로 그린다(폭 두 칸). */
   walkEast?: number;
+  /** 맵 밖에서 이 x(칸)보다 동쪽으로 나가는 길은 차도 두 칸과 좁은 보도로 그린다(작은 마을로 가는 길). */
+  slimEast?: number;
 }
 
 /** 맵의 pathHalf와 같은 값: 맵 밖에서 차도와 보도를 그리는 폭(칸) */
@@ -75,6 +77,14 @@ function ground(t: Tones, p: LookPoint): number {
     if (t.walkEast !== undefined && gx >= t.walkEast) {
       if (d < 1.0) return pick(t.paver, hash2(sx >> 2, sy >> 1) * 0.999);
       if (d < 1.14) return pick(t.curb, h);
+      if (p.foot < 0.2) return t.wildDark;
+      return p.fine > 0.74 ? shade(pick(t.wild, h), 0.93) : pick(t.wild, p.wide * 0.7 + h * 0.3);
+    }
+    if (t.slimEast !== undefined && gx >= t.slimEast) {
+      if (d < 0.93) return asphalt();
+      if (d < 1.0) return t.gutter;
+      if (d < 1.16) return pick(t.curb, h);
+      if (d < 2.0) return pick(t.paver, hash2(sx >> 2, sy >> 1) * 0.999);
       if (p.foot < 0.2) return t.wildDark;
       return p.fine > 0.74 ? shade(pick(t.wild, h), 0.93) : pick(t.wild, p.wide * 0.7 + h * 0.3);
     }
@@ -246,6 +256,7 @@ export const homes = city(
     wild: [0x7fa246, 0x89ab4c, 0x769a40, 0x93b455],
     wildDark: 0x5f8236,
     worn: true,
+    slimEast: 50,
   },
   {
     dirt: [0xb9a58a, 0xad997e, 0xc4b196, 0xa38f75],

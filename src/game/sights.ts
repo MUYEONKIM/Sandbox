@@ -2,6 +2,7 @@ import { gridToWorld } from '../iso';
 import { openPictures } from '../ui/pictures';
 import { ROOM_AT, isCityRoom } from './cityRooms';
 import { experience } from './experience';
+import { HOMES_SIGHTS } from './sights/homes';
 import { TOWER_SIGHTS } from './sights/tower';
 
 /**
@@ -22,7 +23,7 @@ export interface Sight {
   start?: number;
 }
 
-const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS };
+const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS };
 
 interface Tile {
   x: number;

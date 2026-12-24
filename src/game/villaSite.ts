@@ -8,12 +8,12 @@
 export interface VillaSite {
   /** 언덕 방식 맵(hillMaps.ts)의 id */
   map: string;
-  /** 건물이 차지하는 8 × 6칸의 위쪽 귀퉁이. 문은 앞 왼쪽 면(+y)의 넷째 칸이고 문 앞 칸은 (x + 3, y + 6)이다. */
+  /** 건물이 차지하는 8 × 6칸의 위쪽 귀퉁이. 문은 앞 왼쪽 면(+y)의 여섯째 칸이고 문 앞 칸은 (x + 5, y + 6)이다. */
   x: number;
   y: number;
 }
 
-export const VILLA_SITE: VillaSite | null = null;
+export const VILLA_SITE: VillaSite | null = { map: 'cityhomes', x: 14, y: 1 };
 
 /** 시험할 때만 쓰는 자리(개발 서버에서 주소에 ?villa=<맵>,<x>,<y>를 붙임). 배포판에서는 늘 VILLA_SITE다. */
 function trial(): VillaSite | null {

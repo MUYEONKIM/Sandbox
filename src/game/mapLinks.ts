@@ -49,13 +49,15 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
  *   (0, 40)은 행인이 드나드는 칸(residentSchedule.ts HOME_GATES)이기도 하다. 행인은 포탈을 타지 않으므로 그대로 둔다. 상대 맵의 길 끝도 폭 2로 맞춘다.
  * - 이 칸들과 그 안쪽 칸은 시작마을에서 이미 블록 금지 칸이라(서버 plains_reserved가 64 × 64 전부) 서버를 고칠 것이 없다.
  * - 대륙 지도(continent.ts)는 뒷산에서 MAP_LINKS로 닿는 맵만 놓는다. 여기 적은 짝으로만 닿는 맵은 hillMaps.ts의 offMap을 켜 두거나 대륙 자리를 따로 정해야 한다.
- * 지금은 비어 있다. 이을 맵이 들어오면 한 줄 넣는다.
  */
 export interface TownEnd extends HillExit {
   map: 'plains';
 }
 
-export const TOWN_LINKS: readonly (readonly [TownEnd, LinkEnd])[] = [];
+export const TOWN_LINKS: readonly (readonly [TownEnd, LinkEnd])[] = [
+  // 시작마을 서쪽 길 끝과 집이 있는 동네의 동쪽 끝(2026-12-25)
+  [{ map: 'plains', side: 'west', from: 39, width: 2 }, { map: 'cityhomes', side: 'east', from: 29, width: 2 }],
+];
 
 /** 개발 서버에서 길 이음을 시험할 때 쓰는 짝(주소에 ?townlink=<맵>,<변>,<첫 칸>). 배포판에서는 늘 빈 배열이다. */
 function trialLinks(): readonly (readonly [TownEnd, LinkEnd])[] {
