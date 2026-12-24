@@ -1,0 +1,48 @@
+import type { HillMap } from '../hillMaps';
+import { CITYTOWER_PARTS } from './citytowerParts';
+
+/**
+ * 전망 탑이 선 산(2026-12-25). 땅, 바닥, 나무와 꾸밈은 citytowerParts.ts(도구가 만듦)에 있고 여기에는 건물, 정류장, 길 끝, 맵 밖을 적는다.
+ * 건물 안은 rooms/tower.ts다.
+ */
+export const CITYTOWER: HillMap = {
+  info: { name: '타워 산', color: 0x6c9440, accent: 0xd9ccb0, links: {} },
+  look: 'towerhill',
+  offMap: true,
+  ...CITYTOWER_PARTS,
+  // 남쪽에서 올라오는 차도의 가운데 줄. 맵 밖의 길도 이 폭으로 그린다(art/cityLook.ts의 OUT_HALF).
+  paths: [[[24.5, 60], [24.5, 68]]],
+  pathHalf: 3.6,
+  exits: [
+    { side: 'east', from: 45, width: 2 },
+    { side: 'south', from: 23, width: 3 },
+  ],
+  buildings: [
+    { sprite: 'city/tw-tower', x: 23, y: 6, w: 4, d: 4, name: '전망 타워', door: { to: 'tw_lobby', face: 'y', at: 1 } },
+    { sprite: 'city/tw-station', x: 14, y: 51, w: 4, d: 5, name: '아래 승강장', door: { to: 'tw_low', face: 'y', at: 2 } },
+    { sprite: 'city/tw-upper', x: 14, y: 9, w: 4, d: 5, name: '위 승강장', door: { to: 'tw_up', face: 'x', at: 2 } },
+  ],
+  stops: [{ name: '타워 산 승강장', x: 20, y: 61, stand: [21, 61], sprite: 'city/tw-stop' }],
+  // 아래 승강장 뒤 아치에서 기둥 셋을 거쳐 위 승강장 앞 아치까지. 높이는 그 칸의 땅에서 잰 값(기둥은 바퀴 높이)
+  cables: [
+    {
+      points: [
+        [16, 51.2, 58],
+        [16, 45.5, 68],
+        [16, 34.5, 80],
+        [16, 23.5, 90],
+        [16, 13.8, 58],
+      ],
+      gap: 1.3,
+      car: 'city/tw-cabin',
+      ms: 50_000,
+    },
+  ],
+  outland: {
+    fog: 0xe4e2d4,
+    flat: true,
+    woods: [['camp/fir-s', 5], ['camp/fir-m', 4], ['town/street-tree', 4, 'orange'], ['town/street-tree', 3, 'gold'], ['town/street-tree', 2, 'red'], ['land/ct-far-a', 2], ['land/ct-far-a-x', 1], ['land/ct-far-b', 2], ['land/ct-far-b-x', 1], ['land/ct-far-c', 2], ['land/ct-far-d', 1], ['land/ct-far-d-x', 1], ['city/tw-far-e', 1], ['city/tw-far-f', 1], ['city/tw-far-f-x', 1], ['city/tw-far-g', 1], ['city/tw-far-g-x', 1]],
+    brush: ['work-bush'],
+    cover: 0.5,
+  },
+};

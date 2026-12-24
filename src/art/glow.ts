@@ -95,6 +95,11 @@ export const GLOW_LOOKS = {
   farm_lamp: { color: 0xffc878, pool: 64, halo: 20, head: 44, flicker: 0.06, fire: false },
   farm_window: { color: 0xffc46a, pool: 56, halo: 18, head: 18, flicker: 0.03, fire: false },
   farm_post: { color: 0xffd08a, pool: 34, halo: 11, head: 24, flicker: 0.07, fire: false },
+  // 전망 탑 산(2026-12-25): 탑 꼭대기 등불(맵에서 가장 밝은 한 점)과 전망층 창, 탑과 승강장의 문, 길가의 등
+  tower_beacon: { color: 0xffedb0, pool: 190, halo: 84, head: 236, flicker: 0.03, fire: false },
+  tower_deck: { color: 0xffd27a, pool: 120, halo: 50, head: 196, flicker: 0.03, fire: false },
+  tower_door: { color: 0xffc46a, pool: 70, halo: 22, head: 22, flicker: 0.03, fire: false },
+  park_lamp: { color: 0xffd080, pool: 66, halo: 20, head: 54, flicker: 0.05, fire: false },
 } satisfies Record<string, GlowLook>;
 export type GlowLookId = keyof typeof GLOW_LOOKS;
 
@@ -171,6 +176,11 @@ function cityLights(): Record<string, FixedLight[]> {
   for (const name of ['land/ct-home', 'land/ct-home-b']) add(name, 3, 3, [0.5]);
   for (const name of ['land/ct-shop', 'land/ct-shop-b']) add(name, 5, 4, [0.3, 0.7]);
   add('hill:villa/house', 7, 7, [0.25, 0.75]);
+  // 전망 탑 산: 승강장 둘의 문과 창, 탑의 문(꼭대기 등불은 아래 towerLights)
+  add('city/tw-station', 4, 5, [0.5], 'tower_door');
+  add('city/tw-upper', 4, 5, [0.5], 'tower_door');
+  add('city/tw-tower', 4, 4, [0.4], 'tower_door');
+  for (const view of ['', '-x', '-back', '-x-back']) out[`city/tw-tower${view}`].push({ look: 'tower_beacon', gx: 2, gy: 2 }, { look: 'tower_deck', gx: 2, gy: 2 });
   return out;
 }
 
@@ -191,6 +201,7 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/l-torch': [{ look: 'tiki_torch', gx: 0.5, gy: 0.5 }],
   'ruin/d-lamp': [{ look: 'brass_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/b-lamp': [{ look: 'bamboo_lamp', gx: 0.5, gy: 0.5 }],
+  'city/tw-lamp': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
   // 산호 석호의 오두막은 데크 쪽으로 난 문, 매점은 앞 창. 대나무 산골의 초가는 툇마루 쪽 창호 문
   'land/hut-x': [{ look: 'hut_window', gx: 2.4, gy: 1.5 }],
   'land/hut-x-back': [{ look: 'hut_window', gx: 0.6, gy: 1.5 }],

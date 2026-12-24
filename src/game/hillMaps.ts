@@ -8,6 +8,7 @@ import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
 import { CITYHOMES, CITYHOMES2 } from './hills/cityhomes';
+import { CITYTOWER } from './hills/citytower';
 import { DESERT } from './hills/desert';
 import { GLACIER } from './hills/glacier';
 import { HOTSPRING } from './hills/hotspring';
@@ -130,6 +131,19 @@ export interface HillRide {
   to: { map?: string; at: readonly [number, number] };
 }
 
+/**
+ * 공중에 걸린 줄(2026-12-25, cableLine.ts): 두 가닥의 줄이 points를 곧게 잇는다. 점은 [칸 x, 칸 y(소수 가능), 그 칸의 땅에서 줄까지 px]이고,
+ * 기둥 그림은 맵의 소품으로 따로 세운다. car를 적으면 빈 객차 한 장이 한쪽 가닥으로 가서 다른 가닥으로 돌아온다(한쪽 가는 데 ms).
+ */
+export interface HillCable {
+  points: readonly (readonly [number, number, number])[];
+  /** 두 가닥 사이(칸) */
+  gap: number;
+  /** 객차 그림. 그림의 맨 위 가운데가 줄에 걸린다. */
+  car?: SpriteName;
+  ms?: number;
+}
+
 export interface HillMap {
   /** MAPS에 넣을 값(바닥 타일은 공통이라 뺌) */
   info: Pick<MapInfo, 'name' | 'color' | 'accent' | 'links' | 'background'>;
@@ -174,6 +188,7 @@ export interface HillMap {
   buildings?: readonly HillBuilding[];
   stops?: readonly HillStop[];
   rides?: readonly HillRide[];
+  cables?: readonly HillCable[];
   /** 대륙 지도에 그리지 않는 맵(길로 이어지지 않은 맵). 적으면 길로 닿지 않는다는 개발 서버 오류도 내지 않는다. */
   offMap?: true;
 }
@@ -205,6 +220,7 @@ export const HILL_MAPS = {
   crystal: CRYSTAL,
   cityhomes: CITYHOMES,
   cityhomes2: CITYHOMES2,
+  citytower: CITYTOWER,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
@@ -232,10 +248,10 @@ export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.lengt
  * 늘 눈이 깊은 맵은 내리는 눈과 세워 둔 것 모두(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음)
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
-  const { deepSnow, trees, props = [], outland, buildings = [], stops = [], rides = [] } = hillMap(id);
+  const { deepSnow, trees, props = [], outland, buildings = [], stops = [], rides = [], cables = [] } = hillMap(id);
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
-  const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)])];
+  const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
   const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

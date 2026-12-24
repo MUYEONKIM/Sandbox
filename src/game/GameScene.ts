@@ -306,6 +306,7 @@ import { farmFenceSheet, FarmSails } from './farmView';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
 import { hillLightName } from '../art/glow';
+import { CableLines } from './cableLine';
 import {
   CAMP_AREA,
   CAMP_CAMERA_LIFT,
@@ -982,6 +983,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     root: () => document.getElementById('hud')!,
     maps: () => HILL_MAP_IDS,
+  });
+  /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
+  private readonly cables = new CableLines({
+    lift: (x, y) => this.world.groundLift(x, y),
+    graphics: () => {
+      const g = this.add.graphics();
+      this.mapImages.push(g as unknown as Phaser.GameObjects.Image);
+      return g;
+    },
+    image: (name) => {
+      const image = this.add.image(0, 0, this.spriteTexture(name));
+      this.mapImages.push(image);
+      return image;
+    },
+    onTurn: (redo) => this.viewRelayout.push(redo),
   });
   /** 직접 하는 낚시(2026-12-24, game/fishing.ts) */
   private readonly fishing = new Fishing(this, {
@@ -2630,6 +2646,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
     else if (roomFurniture(id).length) this.showCafeFurniture(roomFurniture(id));
     this.transit.enter(id);
+    this.cables.enter(id);
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -4627,6 +4644,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.souvenirs.leave();
     this.fishing.leave();
     this.transit.leave();
+    this.cables.leave();
     this.stopMonsters();
     this.farm?.destroy();
     this.farm = null;
@@ -4668,6 +4686,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workFx.update(delta);
     if (this.fishing.active) this.fishing.update(delta);
     if (this.transit.locked) this.transit.update(delta);
+    this.cables.update(delta);
     this.updateAim();
     this.updateTorches(time);
     this.updateDoors(time);

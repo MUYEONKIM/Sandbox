@@ -8,9 +8,10 @@ import { hash2 } from './pixels';
  *   3 교차로(줄 없는 아스팔트)   4 횡단보도(x로 뻗은 차도 위)·5 횡단보도(y로 뻗은 차도 위)
  *   6 보도: 덧값 = 차도와 닿은 변(1 −x, 2 +x, 4 −y, 8 +y)에 경계석   7 골목: 덧값 = 풀밭과 닿은 변(같은 차례)
  *   8 마당: 0 잔디, 1 텃밭, 2 자갈   9 쉼터 바닥   10 정류장 앞 차도(덧값은 차도와 같음)   13 점자 블록
+ *   14 둥근 광장(겉모습의 rings를 가운데로 고리 모양 돌바닥. rings가 없는 겉모습에서는 쉼터 바닥)
  * 값이 0인 칸(적지 않은 칸)은 풀이 자란 빈 땅이다.
  */
-export const CITY = { roadX: 1, roadY: 2, cross: 3, zebraX: 4, zebraY: 5, walk: 6, alley: 7, yard: 8, plaza: 9, bay: 10, tactile: 13 } as const;
+export const CITY = { roadX: 1, roadY: 2, cross: 3, zebraX: 4, zebraY: 5, walk: 6, alley: 7, yard: 8, plaza: 9, bay: 10, tactile: 13, ring: 14 } as const;
 
 const shade = (c: number, f: number) =>
   (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);
@@ -46,6 +47,8 @@ interface Tones {
   wildDark: number;
   /** 오래된 길: 금과 얼룩이 있다 */
   worn: boolean;
+  /** 둥근 광장(14)의 가운데(칸)와 고리 돌의 빛깔. 한 맵에 둥근 광장은 하나다. */
+  rings?: { at: readonly [number, number]; dark: readonly number[] };
 }
 
 /** 맵의 pathHalf와 같은 값: 맵 밖에서 차도와 보도를 그리는 폭(칸) */
@@ -140,7 +143,26 @@ function ground(t: Tones, p: LookPoint): number {
     const band = frac((gx + gy) * 0.5) < 0.5 ? 1 : 0.955;
     return shade(pick(t.lawn, hash2(sx >> 1, sy >> 1) * 0.999), band);
   }
-  if (type === CITY.plaza) {
+  if (type === CITY.ring && t.rings) {
+    // 고리 모양 돌바닥: 한 칸 폭의 고리마다 돌을 돌려 깔고, 가운데 두 칸은 별 무늬
+    const dx = gx - t.rings.at[0];
+    const dy = gy - t.rings.at[1];
+    const r = Math.hypot(dx, dy);
+    const turn = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
+    if (r < 1.9) {
+      const star = Math.abs(frac(turn * 8) - 0.5) * 2;
+      if (r > 1.75) return t.plazaGap;
+      return r < 0.35 ? t.rings.dark[0] : star > r / 1.9 ? pick(t.rings.dark, 0.99) : pick(t.plaza, 0.99);
+    }
+    const band = Math.floor(r);
+    if (frac(r) < 0.09) return t.plazaGap;
+    const n = band * 5;
+    const u = turn * n + (band & 1) * 0.5;
+    if (frac(u) < (0.08 * n) / (Math.PI * 2 * r)) return t.plazaGap;
+    const c = pick(band % 3 === 0 ? t.rings.dark : t.plaza, hash2(Math.floor(u) + 7, band + 3) * 0.999);
+    return h > 0.97 ? shade(c, 0.92) : c;
+  }
+  if (type === CITY.plaza || type === CITY.ring) {
     const u = gx * 2;
     const v = gy * 2;
     if (frac(u) < 0.1 || frac(v) < 0.1) return t.plazaGap;
@@ -270,5 +292,48 @@ export const newtown = city(
     stairs: [0xe0e3e7, 0xd4d8dd, 0xebeef1],
     tuft: [0x63b454, 0x57a64a, 0x78c666],
     vine: null,
+  },
+);
+
+// ---- 전망 탑이 선 산: 크림빛 돌길과 고리 돌 광장, 낙엽이 깔린 짙은 숲 바닥. 벽은 이끼 낀 잿빛 돌
+export const towerhill = city(
+  {
+    asphalt: [0x6b6763, 0x73706b, 0x64605c, 0x797570],
+    patch: [0x5c5956, 0x63605d, 0x565350],
+    line: 0xe9e4d6,
+    centre: 0xe2b33c,
+    gutter: 0x52504c,
+    curb: [0xcfc8b8, 0xc3bcac, 0xd8d2c4],
+    paver: [0xd6c9ae, 0xccbea2, 0xdfd3ba, 0xc4b598, 0xd0bfa6],
+    paverGap: 0xa4967a,
+    paverSize: [0.5, 0.25],
+    alley: [0xd9ccb0, 0xcfc1a4, 0xe2d6bc, 0xc6b79a, 0xd4bfa0],
+    alleyGap: 0x9f9074,
+    alleySize: 2,
+    alleyEdge: [0x6f8a44, 0x7c9650, 0x9a9274],
+    lawn: [0x7fa64a, 0x769d44, 0x88af52],
+    bloom: [0xe0641a, 0xf0c03a, 0xc23a22, 0xffe07a],
+    soil: [0x7b5d40, 0x856648, 0x72553a],
+    sprout: 0x6fae3e,
+    gravel: [0xb9b2a4, 0xaaa396, 0xc6c0b3, 0x9c968a],
+    plaza: [0xe3d7bd, 0xd9ccb0, 0xeadfc8],
+    plazaGap: 0xa89a7c,
+    tactile: [0xe8c244, 0xc99f2c],
+    wild: [0x6c9440, 0x769d46, 0x638a3a, 0x80a64e],
+    wildDark: 0x4f7430,
+    worn: true,
+    rings: { at: [25, 12.5], dark: [0xc9a98a, 0xbf9c7c, 0xd3b596] },
+  },
+  {
+    dirt: [0xa99f8c, 0x9d9380, 0xb5ab98, 0x938976],
+    rock: [0xb5ab98, 0x938976],
+    crag: [0x9c9484, 0x8f8778, 0xa9a191, 0x827a6c],
+    joint: 0x625a4c,
+    built: [0xc6bca6, 0xbbb09a, 0xd0c7b2, 0xb0a58e, 0xc0b5a0],
+    builtJoint: 0x8a7f6a,
+    cap: 0xddd5c2,
+    stairs: [0xd6cdb8, 0xcabfa9, 0xe0d8c5],
+    tuft: [0x6c9440, 0x5d8436, 0x80a64e],
+    vine: [0x5f8a34, 0x537c2e, 0x74a044],
   },
 );
