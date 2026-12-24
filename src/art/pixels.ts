@@ -168,11 +168,12 @@ export class Pixels {
     }
   }
 
-  toCanvas(): HTMLCanvasElement {
+  /** cpu: 게임 중에 Phaser 텍스처로 올릴 그림. GPU 캔버스면 올릴 때 GPU에서 되읽느라 40~120ms 멈출 수 있다(2026-12-24 맵 첫 진입에서 잼). */
+  toCanvas(cpu = false): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
     canvas.width = this.w;
     canvas.height = this.h;
-    canvas.getContext('2d')!.putImageData(this.image, 0, 0);
+    canvas.getContext('2d', cpu ? { willReadFrequently: true } : undefined)!.putImageData(this.image, 0, 0);
     return canvas;
   }
 

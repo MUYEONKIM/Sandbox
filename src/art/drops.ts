@@ -102,7 +102,7 @@ export function paintSparkle(): HTMLCanvasElement {
     p.set(c0 + dx, c0 + dy, 0xfff6c8);
   }
   p.set(c0, c0, 0xffffff);
-  return p.toCanvas();
+  return p.toCanvas(true);
 }
 
 /** 물건 밑에 번지는 은은한 빛. 가운데로 갈수록 진하다. */
@@ -115,7 +115,7 @@ export function paintGlow(): HTMLCanvasElement {
   ]) {
     p.ellipse(16, 8, rx, ry, 0xfff1a8, a);
   }
-  return p.toCanvas();
+  return p.toCanvas(true);
 }
 
 /** 단축키 0번 칸의 메모장: 노란 수첩에 스프링과 줄, 비스듬히 놓인 연필 */

@@ -115,6 +115,11 @@
 
 /* 휴대폰: 목록이 남는 높이를 쓴다. */
 @media (max-width: 620px) {
+  /* 좁은 화면에서는 설명이 두 줄이 된다. */
+  .sb-detail {
+    height: 72px;
+  }
+
   .sb-list {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     max-height: calc(100vh - 290px);
