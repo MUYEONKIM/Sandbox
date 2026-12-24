@@ -21,6 +21,7 @@ import { showLogin } from './ui/login';
 import { KillBoard } from './ui/killboard';
 import { Minimap } from './ui/minimap';
 import { ChapterMap } from './ui/chapterMap';
+import { WorldMap } from './ui/worldMap';
 import { NoticeBar, noticeText } from './ui/notice';
 import { Titles } from './game/titles';
 import { watchNewVersion } from './ui/newVersion';
@@ -175,6 +176,9 @@ function enterGame(
   // 모험 지역 전체지도(2026-11-25): M, 미니맵 왼쪽 위 지도 버튼, Esc, ×
   const chapterMap = new ChapterMap(root);
   chapterMap.onToggle = (open) => minimap.setMapPressed(open);
+  // 대륙 지도(2026-12-22): 언덕 맵과 시작마을에서 같은 M·지도 버튼으로 연다. 휴대폰은 메뉴의 '대륙 지도'.
+  const worldMap = new WorldMap(root);
+  worldMap.onToggle = (open) => minimap.setMapPressed(open);
   minimap.onMapButton = () => scene.toggleChapterMap();
   const chat = new ChatBox(root, (text, everyone) => void session.sendChat(text, everyone), `chat-log:${profile.id}`, profile.id);
   // 맵에 붙은 이름표는 화면 판 아래 층에 단다(2026-12-06 PM이 정함, nametags.ts mapTagLayer)
@@ -471,6 +475,10 @@ function enterGame(
         chapterMap.close();
         return;
       }
+      if (worldMap.isOpen) {
+        worldMap.close();
+        return;
+      }
       hud.close();
       office.close();
       dungeon.close();
@@ -502,7 +510,7 @@ function enterGame(
   info.dropStuff = (stuff, grade, name, have) => groundUi.openStuffDrop(name, have, (count) => scene.dropStuff(stuff, grade, count, name));
   void session.myMemos().then((memos) => groundUi.setHeld(memos));
 
-  const scene = new GameScene(inventory, hud, keys, chat, tags, minimap, session, economy, office, shop, castle, fame, elevator, casino, notices, board, wanted, exchange, market, groundUi, dungeon, dungeonData.monsters, coop, forge, adventure, adventureWindow, chapterMap, new BoxUi(root, session, economy, groundUi));
+  const scene = new GameScene(inventory, hud, keys, chat, tags, minimap, session, economy, office, shop, castle, fame, elevator, casino, notices, board, wanted, exchange, market, groundUi, dungeon, dungeonData.monsters, coop, forge, adventure, adventureWindow, chapterMap, new BoxUi(root, session, economy, groundUi), worldMap);
 
   const petPanel = wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 
@@ -547,6 +555,9 @@ function enterGame(
         wanted: () => wanted.reveal(),
       },
       hideMap: () => minimap.setAway(true),
+      toggleWorldMap: () => scene.toggleWorldMap(),
+      worldMapOpen: () => worldMap.isOpen,
+      worldMapHere: () => scene.worldMapHere,
       toggleBag: () => hud.toggle(),
       bagOpen: () => hud.isOpen,
       openMail: () => void mail.openMailbox(),
@@ -582,7 +593,7 @@ function enterGame(
 
   // 개발 중 브라우저 콘솔에서 상태를 확인하기 위한 통로
   if (import.meta.env.DEV) {
-    Object.assign(window, { sandbox: { sound, weaponTip, scene, inventory, hud, chat, session, economy, office, dungeon, coop, shop, forge, castle, fame, board, exchange, market, elevator, casino, groundUi, adventure, adventureWindow, titles, petCare, petGuest: petGuestPanel } });
+    Object.assign(window, { sandbox: { sound, weaponTip, scene, worldMap, inventory, hud, chat, session, economy, office, dungeon, coop, shop, forge, castle, fame, board, exchange, market, elevator, casino, groundUi, adventure, adventureWindow, titles, petCare, petGuest: petGuestPanel } });
   }
 }
 

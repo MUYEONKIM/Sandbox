@@ -125,19 +125,26 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 
-/** 칸 가운데가 흙길 위인지(눈 얼룩을 길에는 덜 얹음) */
+/** 칸 가운데가 흙길 위인지(눈 얼룩을 길에는 덜 얹음). 칸마다 여러 번 물으므로 먼 토막은 거리를 재지 않는다(길이 긴 맵에서 한 번에 70ms 걸렸다, 2026-12-24). */
 export function onHillPath({ paths, pathHalf }: HillMap, x: number, y: number) {
   const px = x + 0.5;
   const py = y + 0.5;
-  return paths.some((points) =>
-    points.slice(1).some(([bx, by], i) => {
-      const [ax, ay] = points[i];
+  for (const points of paths) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1];
+      const b = points[i];
+      const ax = a[0];
+      const ay = a[1];
+      const bx = b[0];
+      const by = b[1];
+      if (px < Math.min(ax, bx) - pathHalf || px > Math.max(ax, bx) + pathHalf || py < Math.min(ay, by) - pathHalf || py > Math.max(ay, by) + pathHalf) continue;
       const dx = bx - ax;
       const dy = by - ay;
       const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-      return Math.hypot(px - ax - t * dx, py - ay - t * dy) < pathHalf;
-    }),
-  );
+      if (Math.hypot(px - ax - t * dx, py - ay - t * dy) < pathHalf) return true;
+    }
+  }
+  return false;
 }
 
 /** 길 끝의 가장자리 칸들과 거기서 맵 안쪽으로 향하는 방향. 테두리가 안으로 들어간 줄은 맵 밖 칸을 지나 처음 만나는 땅 칸이 길 끝이다. */

@@ -8,8 +8,8 @@ import './phoneMenu.css';
  * 손가락 화면(touch.ts TOUCH, 태블릿 포함)에서만 만든다. PC 화면은 그대로다.
  * - 늘 떠 있던 계정 줄·미니맵·채팅·펫 창·현상범·인벤토리 단추를 오른쪽 위 메뉴 단추 하나로 모은다. 닫혀 있을 때 화면에 남는 것은
  *   메뉴 단추, 아래 막대, 위 가운데 모험 줄과 [귀환하기]뿐이다.
- * - 목록 맨 위는 계정 줄(닉네임·골드·접속 수), 그 아래 단추: 지도, 채팅, 인벤토리(모험 맵에서는 숨김), 펫, 우편함(안 읽은 편지가 있을 때),
- *   현상범(현상범이 있을 때), 소리, 로그아웃.
+ * - 목록 맨 위는 계정 줄(닉네임·골드·접속 수), 그 아래 단추: 지도, 대륙 지도(언덕 맵과 시작마을에서, 2026-12-22), 채팅, 인벤토리(모험 맵에서는 숨김), 펫,
+ *   우편함(안 읽은 편지가 있을 때), 현상범(현상범이 있을 때), 소리, 로그아웃.
  * - 지도·채팅·펫·현상범은 누르면 원래 자리에 열리고, 다시 누르거나 그 창의 접기 단추로 닫는다. 열어 둔 창은 이 기기에 남긴다(처음에는 모두 닫힘).
  * - 채팅 창이 닫혀 있으면 남의 사람 채팅을 아래 막대 위 왼쪽에 두 줄까지 5초 띄우고, 메뉴 단추의 점과 '채팅' 단추의 숫자로 센다(펫 줄은 띄우지 않음).
  * - 목록이 열린 동안 목록 밖을 누르면 목록만 닫히고 그 누름은 게임에 가지 않는다(투명한 막). 게임은 멈추지 않는다.
@@ -40,6 +40,10 @@ export interface PhoneMenuHost {
   reveal: Record<Pane, () => void>;
   /** 미니맵을 숨겼다(숨긴 동안 그리지 않는다). */
   hideMap(): void;
+  /** 대륙 지도(2026-12-22): 열고 닫기, 열려 있는지, 지금 맵에서 여는지(언덕 맵과 시작마을) */
+  toggleWorldMap(): void;
+  worldMapOpen(): boolean;
+  worldMapHere(): boolean;
   toggleBag(): void;
   bagOpen(): boolean;
   openMail(): void;
@@ -106,6 +110,11 @@ export class PhoneMenu {
       this.setList(false);
     };
     item('map', '지도', pane('map'));
+    // 대륙 지도는 지도 바로 옆(언덕 맵과 시작마을에서만 보임)
+    item('world', '대륙 지도', () => {
+      this.setList(false);
+      host.toggleWorldMap();
+    }).hidden = true;
     item('chat', '채팅', pane('chat'));
     item('bag', '인벤토리', () => {
       host.toggleBag();
@@ -218,6 +227,9 @@ export class PhoneMenu {
     for (const id of PANES) this.mark(id, this.open.has(id));
     this.mark('bag', this.host.bagOpen());
     this.mark('sound', this.host.soundOpen());
+    const world = this.items.get('world')!;
+    if (world.hidden === this.host.worldMapHere()) world.hidden = !world.hidden;
+    this.mark('world', this.host.worldMapOpen());
   }
 
   private mark(id: string, on: boolean) {

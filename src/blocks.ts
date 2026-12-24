@@ -8,6 +8,7 @@ import { USE_BLOCKS, USE_LAYER_FRAMES, USE_NEXT, USE_WALL_FRAMES, USE_WALL_HEIGH
 import { FIELD_BLOCKS } from './fieldTiles';
 import { PARK_BLOCKS } from './parkTiles';
 import { TOWN_TILE_BLOCKS, TOWN_TILE_NEXT } from './townTiles';
+import { HILL_DECOR_BLOCKS } from './hillDecor';
 import { TOWN_DECOR_BLOCKS, TOWN_DECOR_NEXT } from './townDecor';
 import { CAFE_DECOR_BLOCKS, CAFE_DECOR_NEXT } from './cafeDecor';
 import { MORE_BLOCKS, MORE_LAYER_FRAMES, MORE_NEXT } from './roomMore';
@@ -49,7 +50,8 @@ export type RoomSheet =
   | 'room/room-decor-xmas'
   | 'room/room-decor-back'
   | 'room/room-decor-town'
-  | 'room/room-decor-cafe';
+  | 'room/room-decor-cafe'
+  | 'room/room-decor-hills';
 export type BlockArt =
   | { kind: 'cube'; texture: number; side?: number }
   | { kind: 'sprite'; sprite: SpriteName }
@@ -201,6 +203,8 @@ export const BLOCKS = {
   ...TOWN_DECOR_BLOCKS,
   // 2026-12-12 1층 카페 로비 소품(안내대·잡지꽂이·우산꽂이, src/cafeDecor.ts)
   ...CAFE_DECOR_BLOCKS,
+  // 2026-12-23 언덕 맵의 한 칸짜리 새 소품(등·선인장·수국 등, src/hillDecor.ts)
+  ...HILL_DECOR_BLOCKS,
 } as const satisfies Record<string, BlockInfo>;
 
 export type BlockId = keyof typeof BLOCKS;

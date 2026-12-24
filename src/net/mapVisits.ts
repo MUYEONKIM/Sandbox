@@ -16,3 +16,25 @@ export async function noteMapVisit(mapId: string) {
   // 다음에 들어갈 때 다시 보낸다
   if (error) noted.delete(mapId);
 }
+
+/** 서버에 적힌 내 방문(맵 id). 접속해 있는 동안 한 번만 묻는다. */
+let fetched: Promise<Set<string>> | null = null;
+
+/**
+ * 내가 다녀온 언덕 맵(2026-12-22 대륙 지도, SQL 20261222950000_my_map_visits.sql): 서버 기록에 이번 접속에서 적은 맵을 더한다.
+ * 서버에는 접속해 있는 동안 한 번만 묻는다(실패하면 다음에 다시 묻고, 그동안은 이번 접속에서 적은 맵만 돌려준다).
+ */
+export async function myMapVisits(): Promise<Set<string>> {
+  fetched ??= Promise.resolve(supabase.rpc('my_map_visits')).then(
+    ({ data, error }) => {
+      if (error) fetched = null;
+      return new Set(((data ?? []) as { map: string }[]).map((row) => row.map).filter(isHillMap));
+    },
+    () => {
+      fetched = null;
+      return new Set<string>();
+    },
+  );
+  const server = await fetched;
+  return new Set([...server, ...noted]);
+}

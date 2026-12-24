@@ -13,7 +13,8 @@ export function steamArt(frame: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
+  // CPU 캔버스: GPU 캔버스는 텍스처로 올릴 때 다시 읽어 와 한 장에 10ms쯤 든다(온천 계곡에 들어가는 한 프레임에 여섯 장을 올린다).
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const image = ctx.createImageData(W, H);
   for (let i = 0; i < PUFFS; i++) {
     const t = (frame / STEAM_FRAMES + i / PUFFS) % 1;

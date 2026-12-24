@@ -915,7 +915,11 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         } else if (flat) {
           for (let row = r0; row < TILE_H - r0; row++) {
             // 물 윗면은 땅보다 4픽셀 낮게 칠해져, 뒤가 맵 밖이면 첫 네 줄에 물이 없다.
-            const s = src[X0 + col + (p.y + row + (c.water && !behind && row < r0 + 4 ? 4 : 0)) * W];
+            const from = X0 + col + (p.y + row + (c.water && !behind && row < r0 + 4 ? 4 : 0)) * W;
+            let s = src[from];
+            // 톱니 모양 섬 끝의 귀퉁이에는 물 그림이 없거나 옆 칸 테두리의 어두운 점이 있다. 그러면 바로 아래 물빛을 쓴다(안 그러면 검은 점이나 남색 줄이 남는다).
+            const corner = isles && c.water && Math.abs(sx) < 4 && row < r0 + 6 && (!behindL || !behindR || !view.at(c.vx - 1, c.vy - 1));
+            if (c.water) for (let d = 1; d <= 8 && (!(s >>> 24) || (corner && (s & 255) + ((s >> 8) & 255) + ((s >> 16) & 255) < 170)); d++) s = src[from + d * W];
             const u = (sx / 16 + (row + 0.5) / 8) / 2;
             const v = ((row + 0.5) / 8 - sx / 16) / 2;
             let f = light * shadow(c, u, v);

@@ -7,7 +7,7 @@ import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
-import { HILL_LOOKS, type LookPoint } from './hillLook';
+import { HILL_LOOKS, type LookPoint, type WaterPoint } from './hillLook';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
 import { clamp01, frac, hash2, shade, type Color } from './pixels';
 
@@ -89,6 +89,11 @@ class Field {
   at(gx: number, gy: number) {
     return this.data[((gy * this.res) | 0) * this.n + ((gx * this.res) | 0)];
   }
+}
+
+/** 재질 얼룩 가운데 칸 (x, y)에서 margin칸 안에 가장자리가 닿는 것 */
+function spotsNear(spots: NonNullable<HillMap['soils']>, x: number, y: number, margin: number) {
+  return spots.filter(([, cx, cy, r]) => Math.hypot(Math.max(x - cx, 0, cx - x - 1), Math.max(y - cy, 0, cy - y - 1)) < r + margin);
 }
 
 /** 꺾인 길까지의 거리(가운데 선)와 길을 따라 잰 위치를 한 칸에 8×8로 미리 계산한다. 먼 곳은 거리 99다. */
@@ -829,10 +834,12 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const sample = (t: Int32Array, sx: number, sy: number) => t[(((sx + left) % PARK_W) + PARK_W) % PARK_W + ((((sy - ORIGIN_Y) % PARK_H) + PARK_H) % PARK_H) * PARK_W];
   yield;
   const meadow = new Field(size, 4, (x, y) => noise(x / 3.2, y / 3.2, 31), used);
+  yield;
   const clover = new Field(size, 4, (x, y) => noise(x / 2, y / 2, 32), used);
   yield;
   // 길과 재질 얼룩의 가장자리가 자로 그은 듯 곧지 않게 흔든다.
   const wave = new Field(size, 4, (x, y) => (noise(x * 1.1, y * 1.1, 34) - 0.5) * 0.5, used);
+  yield;
   // 마른 풀이 덮는 정도(0.5 넘으면 덮음)
   const dryness = new Field(size, 4, (x, y) => {
     const top = hill.levelAt(Math.floor(x), Math.floor(y)) + (hill.slopeAt(Math.floor(x), Math.floor(y)) ? 0.5 : 0);
@@ -845,7 +852,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     // 칸마다 닿을 수 있는 얼룩만 본다. 한 칸 넘게 떨어진 얼룩은 흔들림(±0.45)을 더해도 칠하는 문턱에 못 미친다.
     let cell = -1;
     let near: typeof spots = [];
-    const nearOf = (x: number, y: number) => spots.filter(([, cx, cy, r]) => Math.hypot(Math.max(x - cx, 0, cx - x - 1), Math.max(y - cy, 0, cy - y - 1)) < r + 1);
+    const nearOf = (x: number, y: number) => spotsNear(spots, x, y, 1);
     return new Field(size, 4, (x, y) => {
       const at = Math.floor(x) + Math.floor(y) * size;
       if (at !== cell) {
@@ -860,6 +867,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const leaf = soilAt('leaf');
   yield;
   const dirt = soilAt('dirt');
+  yield;
   const stone = soilAt('stone');
   yield;
   const dry = soilAt('dry');
@@ -910,13 +918,20 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   // 얼음 가장자리는 다른 재질보다 매끈하게 굽이친다.
   const pond = deep ? soils.filter(([soil]) => soil === 'ice') : [];
   if (deep) yield;
-  // 못에서 먼 자리(맵의 대부분)는 흔들 것도 없이 얼음이 아니다.
+  // 못에서 먼 자리(맵의 대부분)는 흔들 것도 없이 얼음이 아니다. 칸마다 가까운 얼룩만 본다(모든 칸에서 얼룩을 다 재면 빙하 골짜기를 처음 구울 때 한 번에 0.5초까지 멈췄다, 2026-12-24).
+  let iceCell = -1;
+  let iceNear: typeof pond = [];
   const ice = pond.length
     ? new Field(size, 8, (x, y) => {
+        const at = Math.floor(x) + Math.floor(y) * size;
+        if (at !== iceCell) {
+          iceCell = at;
+          iceNear = spotsNear(pond, Math.floor(x), Math.floor(y), 0.7);
+        }
         let best = -99;
-        for (const [, cx, cy, r] of pond) best = Math.max(best, r - Math.hypot(x - cx, y - cy));
+        for (const [, cx, cy, r] of iceNear) best = Math.max(best, r - Math.hypot(x - cx, y - cy));
         return best < -0.6 ? -1 : best + (noise(x * 0.7, y * 0.7, 36) - 0.5) * 1.1;
-      }, used)
+      }, used, (x, y) => (spotsNear(pond, x, y, 0.7).length ? undefined : -1))
     : null;
   if (deep) yield;
   const drift = deep ? new Field(size, 4, (x, y) => noise(x / 5.5, y / 5.5, 41) * 0.8 + noise(x / 1.7, y / 1.7, 42) * 0.2, used) : null;
@@ -1017,6 +1032,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     point.stone = over || (stone !== null && stone.at(gx, gy) > 0.3 + blur);
     point.grass = lawn !== null && lawn.at(gx, gy) > 0.3 + blur * 2;
     point.dirt = dirt !== null && dirt.at(gx, gy) > 0.3 + blur;
+    point.sand = sand !== null && sand.at(gx, gy) > 0.3 + blur;
+    point.gravel = gravel !== null && gravel.at(gx, gy) > 0.3 + blur;
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
@@ -1044,6 +1061,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const falls = cellDistance(size, 4, 1.6, (x, y) => hill.isWater(x, y) && hill.levelAt(x, y) > 0, used);
   yield;
   const tint = look?.water ?? { shallow: SHALLOW, mid: MID, deep: DEEP, foam: 0xbfe0ea, foamWide: 0.07 };
+  const bed = look?.water.bed;
+  const wetAt: WaterPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, at: 0, c: 0, wide: 0, fine: 0, sand: -99, stone: -99, grass: -99 };
   const water: Shader = (gx, gy, sx, sy) => {
     const at = depth.at(gx, gy);
     const h = hash2(sx, sy);
@@ -1056,6 +1075,21 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (at > 0.9) c = mix(c, tint.deep, (at - 0.9) * 0.9);
     const far = broad.at(gx, gy) + (h - 0.5) * 0.5;
     if (far > 2) c = mix(c, tint.deep, (far - 2) * 0.28);
+    if (bed) {
+      wetAt.gx = gx;
+      wetAt.gy = gy;
+      wetAt.sx = sx;
+      wetAt.sy = sy;
+      wetAt.h = h;
+      wetAt.at = at;
+      wetAt.c = c;
+      wetAt.wide = meadow.at(gx, gy);
+      wetAt.fine = clover.at(gx, gy);
+      wetAt.sand = sand ? sand.at(gx, gy) : -99;
+      wetAt.stone = stone ? stone.at(gx, gy) : -99;
+      wetAt.grass = lawn ? lawn.at(gx, gy) : -99;
+      c = bed(wetAt);
+    }
     // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
     const icy = snow && !warm;
     if (at < (icy ? 0.2 : tint.foamWide) + wave.at(gx, gy) * 0.2) return icy ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : tint.foam;
@@ -1199,8 +1233,9 @@ function* workShaderSteps(id: GroundId, size: number): Generator<void, FloorShad
   return shaders;
 }
 
-/** 한 번에 칠하는 줄 수와, 한 번 멈출 때까지 쓰는 시간(ms). 물 줄은 한 줄 0.3ms 가까이 들어 줄 수로 끊으면 13ms까지 갔다(2026-12-06 낚시터). */
-const PAINT_ROWS = 6;
+/** 한 번에 칠하는 줄 수와, 한 번 멈출 때까지 쓰는 시간(ms). 물 줄은 한 줄 0.3ms 가까이 들어 줄 수로 끊으면 13ms까지 갔다(2026-12-06 낚시터).
+ * 여섯 줄이던 것을 한 줄로 줄였다: 브라우저가 칠 함수를 다시 최적화하는 동안 한 줄이 20~30ms까지 걸려 여섯 줄에 110ms(버섯 숲), 두 줄에 68ms(바람의 섬)가 났다(2026-12-24). */
+const PAINT_ROWS = 1;
 const PAINT_STEP_MS = 2.5;
 
 /**

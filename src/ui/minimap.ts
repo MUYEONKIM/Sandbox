@@ -62,7 +62,7 @@ export class Minimap {
   private outline: HTMLCanvasElement | null = null;
   /** 마지막으로 윤곽을 구운 시간(ms, 확인용) */
   lastOutlineMs = 0;
-  /** 왼쪽 위 지역 전체지도 버튼(모험 지역 맵에서만 보임) */
+  /** 왼쪽 위 지도 버튼(모험 지역 맵은 지역 전체지도, 언덕 맵과 시작마을은 대륙 지도) */
   private readonly mapButton: HTMLButtonElement;
   /** 지도 버튼을 눌렀을 때 */
   onMapButton: (() => void) | null = null;
@@ -144,14 +144,15 @@ export class Minimap {
 
   /**
    * adventure: 모험 맵이면 범례에 '보스' 칸을 보인다. terrain을 주면(모험 맵) 걷는 땅 윤곽을 한 번 굽는다.
-   * chapter: 모험 지역 맵이면 왼쪽 위 지역 전체지도 버튼을 보인다(입구 맵은 없음).
+   * mapButton: 왼쪽 위 지도 버튼이 여는 지도 이름. 모험 지역 맵(입구 맵 말고)은 '전체지도', 언덕 맵과 시작마을은 '대륙 지도'(2026-12-22), 그 밖은 null(버튼 숨김).
    */
-  setMap(name: string, ground: number, bounds: Area, adventure = false, terrain?: { cells: Uint8Array; size: number; ground: number }, chapter = false) {
+  setMap(name: string, ground: number, bounds: Area, adventure = false, terrain?: { cells: Uint8Array; size: number; ground: number }, mapButton: string | null = null) {
     this.title.textContent = name;
     this.ground = `#${ground.toString(16).padStart(6, '0')}`;
     this.bounds = bounds;
     this.bossKey.hidden = !adventure;
-    this.mapButton.hidden = !chapter;
+    this.mapButton.hidden = !mapButton;
+    if (mapButton) this.mapButton.title = `${mapButton} (M)`;
     this.outline = terrain ? this.bakeOutline(terrain) : null;
   }
 
@@ -220,7 +221,7 @@ export class Minimap {
     ctx.stroke();
   }
 
-  /** 지역 전체지도가 열려 있으면 지도 버튼을 눌린 모양으로 */
+  /** 지역 전체지도나 대륙 지도가 열려 있으면 지도 버튼을 눌린 모양으로 */
   setMapPressed(pressed: boolean) {
     this.mapButton.classList.toggle('pressed', pressed);
   }

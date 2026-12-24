@@ -1,0 +1,79 @@
+/*
+ * 대륙 지도(2026-12-22, worldMap.ts). 창 틀·머리·닫기 단추·자리는 지역 전체지도(.chapter-map, style.css)를 그대로 쓰고
+ * 여기에는 다른 것만 적는다: 머리 왼쪽의 "다녀온 곳 N", 끌어서 옮기는 판, DOM 맵 이름. 크기와 색은 제가 정한 것이다.
+ */
+
+.world-map-count {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  color: #d8c6a8;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.world-map-body {
+  overflow: hidden;
+  background: #e8d5ac;
+}
+
+.world-map-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.world-map-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+
+.world-map-names {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 맵 이름: 종이 빛 테두리를 두른 진한 갈색 글자, 지금 맵은 진한 빨강(목업 C와 같음) */
+.world-map-name {
+  position: absolute;
+  transform: translateX(-50%);
+  color: #3a2414;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    -1px -1px 0 #f6ecd2,
+    1px -1px 0 #f6ecd2,
+    -1px 1px 0 #f6ecd2,
+    1px 1px 0 #f6ecd2,
+    0 -2px 0 #f6ecd2,
+    0 2px 0 #f6ecd2,
+    -2px 0 0 #f6ecd2,
+    2px 0 0 #f6ecd2;
+}
+
+.world-map-name.now {
+  color: #9c2412;
+}
+
+@media (max-width: 620px) {
+  /* 휴대폰: 메뉴 단추 아래부터 아래 막대 위까지. 손가락으로 끌어서 본다. */
+  .chapter-map.world-map {
+    bottom: calc(var(--bottom-bar) + 8px);
+    height: auto;
+  }
+
+  .world-map-count {
+    left: 10px;
+    font-size: 12px;
+  }
+
+  .world-map .world-map-body {
+    flex: 1 1 auto;
+    touch-action: none;
+  }
+}

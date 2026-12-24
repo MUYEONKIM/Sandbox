@@ -28,8 +28,27 @@ export interface LookPoint {
   stone: boolean;
   grass: boolean;
   dirt: boolean;
+  /** 적은 맵만 채운다(화산 기슭의 유황, 육각 바위 바닥 등) */
+  sand?: boolean;
+  gravel?: boolean;
   /** 맵 바깥 땅(outlandArt.ts)이면 true. 걷는 땅과 빛깔을 달리할 겉모습만 본다. */
   out?: boolean;
+}
+
+/** 물 한 픽셀: 원래 물빛 c와 물가까지 거리 at, 그 자리에 적힌 토질의 세기(0을 넘으면 얼룩 안, 없으면 -99) */
+export interface WaterPoint {
+  gx: number;
+  gy: number;
+  sx: number;
+  sy: number;
+  h: number;
+  at: number;
+  c: number;
+  wide: number;
+  fine: number;
+  sand: number;
+  stone: number;
+  grass: number;
 }
 
 export interface HillLook {
@@ -37,7 +56,16 @@ export interface HillLook {
   /** 물 뒤로 드러나는 둑 */
   bank: readonly number[];
   /** 얕은 물, 중간, 깊은 물, 물가의 흰 물결과 그 폭(칸) */
-  water: { shallow: number; mid: number; deep: number; foam: number; foamWide: number; fall?: readonly number[] };
+  water: {
+    shallow: number;
+    mid: number;
+    deep: number;
+    foam: number;
+    foamWide: number;
+    fall?: readonly number[];
+    /** 물 위에 적은 토질(soils)로 물 바닥을 달리 칠한다(석호의 산호 바닥과 깊은 구멍, 논의 모). 없으면 거리로만 칠한다. 바닥을 구울 때 한 번만 부른다. */
+    bed?(p: WaterPoint): number;
+  };
   cliff: {
     /** 윗변에서 내려온 풀(모래) */
     tuft: readonly number[];
@@ -71,10 +99,49 @@ export interface HillLook {
   logBridge?: { bark: readonly number[]; moss: readonly number[]; rim: number; side: readonly number[] };
 }
 
+const mix = (a: number, b: number, t: number) => {
+  const k = Math.max(0, Math.min(1, t));
+  const at = (s: number) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * k) << s;
+  return at(16) | at(8) | at(0);
+};
 const shade = (c: number, f: number) =>
   (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);
 const pick = (colors: readonly number[], at: number) => colors[Math.max(0, Math.min(colors.length - 1, Math.floor(at * colors.length)))];
 const frac = (v: number) => v - Math.floor(v);
+
+/** 이어지는 얼룩(0~1). 물에 비친 구름처럼 겉모습 안에서만 쓰는 무늬 */
+function haze(x: number, y: number, seed: number) {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const u = x - i;
+  const v = y - j;
+  const a = u * u * (3 - 2 * u);
+  const b = v * v * (3 - 2 * v);
+  const at = (m: number, n: number) => hash2(m + seed * 31, n + seed * 17);
+  return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+}
+
+/** 울퉁불퉁한 판들 사이 금까지의 거리(0이면 금 위)와 그 판의 난수. size는 판 하나의 크기(칸) */
+function plates(gx: number, gy: number, size: number): [edge: number, id: number] {
+  const x = gx / size;
+  const y = gy / size;
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  let a = 9;
+  let b = 9;
+  let id = 0;
+  for (let j = cy - 1; j <= cy + 1; j++) {
+    for (let i = cx - 1; i <= cx + 1; i++) {
+      const d = Math.hypot(i + 0.15 + hash2(i, j) * 0.7 - x, j + 0.15 + hash2(j + 57, i) * 0.7 - y);
+      if (d < a) {
+        b = a;
+        a = d;
+        id = hash2(i + 13, j + 5);
+      } else if (d < b) b = d;
+    }
+  }
+  return [b - a, id];
+}
 
 // ---- 바닷가: 밝은 모래, 높은 단은 바닷바람 맞는 풀
 const SAND = [0xf1e2b6, 0xebd9a8, 0xe4cf9b, 0xeedeb0];
@@ -316,6 +383,14 @@ const WHITE_TRODDEN = [0xe7d8b2, 0xddcda4, 0xebdfbd];
 const BEACH_GRASS = [0x92bd55, 0xa1c95f, 0x86b04c, 0xafd16b];
 const CORAL_BITS = [0xffffff, 0xff9d8c, 0xf9c7b8, 0xf7a3c2];
 
+/** 물속 산호밭 한 픽셀: 청록 바탕에 산호 빛깔이 점점이 비친다 */
+const REEF = [0x46bdb2, 0x35a79f, 0x58cbbd];
+const REEF_DOTS = [0xf0906e, 0xf3c56a, 0xa58ad6, 0xf4a9a0];
+const reefDot = (sx: number, sy: number, h: number) => {
+  const d = hash2(sx >> 1, sy);
+  return d > 0.86 ? REEF_DOTS[(hash2(sy, sx >> 2) * REEF_DOTS.length) | 0] : pick(REEF, d * 0.8 + h * 0.2);
+};
+
 const lagoon: HillLook = {
   ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass }) {
     if (near < 0.7) {
@@ -339,7 +414,27 @@ const lagoon: HillLook = {
     return ripple < 0.08 ? shade(c, 0.95) : c;
   },
   bank: [0xe6d8b2, 0xd4c497, 0xc3b285],
-  water: { shallow: 0x9ef1e2, mid: 0x3ccfd0, deep: 0x1a9ac0, foam: 0xffffff, foamWide: 0.16 },
+  water: {
+    shallow: 0x9ef1e2,
+    mid: 0x3ccfd0,
+    deep: 0x1a9ac0,
+    foam: 0xffffff,
+    foamWide: 0.16,
+    // 토질 sand = 모래가 비치는 얕은 석호, stone = 그 가운데의 깊은 구멍(2026-12-23 다시 디자인)
+    bed({ gx, gy, sx, sy, h, at, c, wide, fine, sand, stone }) {
+      if (stone > -0.55) {
+        // 구멍 둘레를 두른 산호 테와 급히 깊어지는 물
+        if (stone < 0.05 + (fine - 0.5) * 0.3) return reefDot(sx, sy, h);
+        return mix(0x2b9cc4, 0x0b3f86, Math.min(1, stone / 1.7) + (h - 0.5) * 0.06);
+      }
+      if (sand <= 0) return c;
+      if (sand < 0.2) return h > 0.5 ? 0xe6fff8 : 0x6fded4;
+      const bottom = mix(0xaef5e8, 0x6fe0d8, Math.min(1, at * 0.7) * 0.8 + wide * 0.35);
+      if (at > 0.7 && fine * 0.6 + wide * 0.55 > 0.74 + (h - 0.5) * 0.1) return reefDot(sx, sy, h);
+      const ripple = frac(gx * 0.7 + gy * 1.5 + wide * 4);
+      return ripple < 0.07 && h > 0.3 ? mix(bottom, 0xffffff, 0.5) : bottom;
+    },
+  },
   cliff: {
     tuft: [0x92bd55, 0xbcc98c, 0x86b04c],
     vine: null,
@@ -431,7 +526,21 @@ const bamboo: HillLook = {
     return level >= 3 ? shade(c, 0.94) : c;
   },
   bank: [0x8a8a6a, 0x707254, 0x5a5c42],
-  water: { shallow: 0x9fd0b0, mid: 0x5ea79c, deep: 0x2f7275, foam: 0xe6f5ea, foamWide: 0.05 },
+  water: {
+    shallow: 0x9fd0b0,
+    mid: 0x5ea79c,
+    deep: 0x2f7275,
+    foam: 0xe6f5ea,
+    foamWide: 0.05,
+    // 토질 grass = 모를 심은 논: 하늘이 비치는 얕은 물에 모가 줄지어 선다(2026-12-23 다시 디자인)
+    bed({ gx, gy, h, at, c, wide, grass }) {
+      if (grass <= 0.1) return c;
+      const u = frac(gx * 3);
+      const v = frac(gy * 3);
+      if (at > 0.12 && u > 0.22 && u < 0.62 && v > 0.26 && v < 0.6) return h > 0.6 ? 0x9ccf58 : h > 0.2 ? 0x74b043 : 0x5a9438;
+      return mix(0xbfe0d2, 0x86bfb0, Math.min(1, at * 0.5) + wide * 0.3);
+    },
+  },
   cliff: {
     tuft: [0x4e8a3a, 0x58953f, 0x3f7a30],
     vine: [0x3f6f28, 0x4c7a34, 0x58953f],
@@ -451,26 +560,41 @@ const SCORIA = [0xcc3a2e, 0xd44436, 0xc2342a, 0xdc4e3e];
 const BASALT = [0x3a2b28, 0x43312d, 0x4d3631, 0x332623];
 const CINDER = [0x8e3a30, 0x983f34, 0x86352c, 0xa04638];
 
+const SULFUR = [0xf0d24a, 0xe6c23c, 0xf6e070, 0xdcb234];
+
 const volcano: HillLook = {
-  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, dirt, out }) {
-    if (near < 0.2) return h > 0.9 ? 0xd2bd58 : near < 0.08 ? 0x34302d : 0x5e5a52;
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, dirt, sand, gravel, out }) {
+    // 유황이 엉긴 물가
+    if (near < 0.34) return near < 0.1 ? 0xb98a24 : h > 0.9 ? 0xfdf0a4 : pick(SULFUR, h * 0.6 + fine * 0.4);
     if (path > 0) {
       const row = Math.floor(sy / 4);
-      return path < 0.1 && h > 0.5 ? 0x4a3a36 : hash2((sx + row * 5) >> 3, row) > 0.84 && sy % 4 < 1 ? 0x9a8e86 : pick([0x7d716b, 0x857971, 0x776b65], hash2(sx >> 1, sy));
+      if (path < 0.1 && h > 0.5) return 0x3a2623;
+      return hash2((sx + row * 5) >> 3, row) > 0.84 && sy % 4 < 1 ? 0x8a6a5e : pick([0x5c423b, 0x654942, 0x553c36], hash2(sx >> 1, sy));
     }
-    // 붉은 틈: 검은 껍질 사이로 주황빛이 넓게 비친다(가운데일수록 밝다). 흐르는 용암은 없다.
+    // 식은 용암 강: 검은 판들 사이로 주황빛이 비친다. 넓은 얼룩을 따라 덜 식은 데가 더 밝다. 흐르는 용암은 없다.
     if (dirt) {
-      const u = gx * 1.25 + Math.sin(gy * 2.1 + gx) * 0.4;
-      const v = gy * 1.25 + Math.sin(gx * 1.9 - gy) * 0.4 + (Math.floor(u) & 1) * 0.5;
-      const e = Math.min(0.5 - Math.abs(frac(u) - 0.5), 0.5 - Math.abs(frac(v) - 0.5)) + (h - 0.5) * 0.02;
-      if (e < 0.035) return h > 0.5 ? 0xffd36a : 0xffbe4f;
-      if (e < 0.075) return h > 0.4 ? 0xff9232 : 0xf77d28;
-      if (e < 0.11) return 0xe0521e;
-      if (e < 0.15) return h > 0.5 ? 0x8a2a18 : 0x6e2216;
-      return h > 0.96 ? 0x7a2a18 : pick([0x2f2422, 0x372926, 0x2a201e], fine);
+      const [e, id] = plates(gx, gy, 1.5);
+      const hot = 0.5 + wide * 0.9 + (h - 0.5) * 0.12;
+      if (e < 0.05 * hot) return h > 0.5 ? 0xffd968 : 0xffc24c;
+      if (e < 0.1 * hot) return h > 0.4 ? 0xff9232 : 0xf77d28;
+      if (e < 0.15 * hot) return 0xd84a1c;
+      if (e < 0.2 * hot) return 0x7a2616;
+      if (e < 0.27) return 0x1c1614;
+      const t = frac(gx * 0.9 + id * 5 + Math.sin(gy * 2.4 + id * 9) * 0.35);
+      return t < 0.12 ? 0x4e3c37 : h > 0.97 ? 0x5a4640 : pick([0x2c2320, 0x352a27, 0x3e322e], id * 0.7 + fine * 0.3);
     }
-    if (grass) return h > 0.985 ? 0xd8d070 : h < 0.1 ? 0x5a2a22 : pick([0x5f7a3a, 0x6b8442, 0x56703a], fine * 0.8 + h * 0.2);
-    if (foot < 0.24) return h > 0.85 ? 0x6a2a22 : 0x3a2623;
+    // 유황 밭
+    if (sand) {
+      const [e] = plates(gx, gy, 0.9);
+      return e < 0.06 ? 0xc08e28 : h > 0.97 ? 0xfff6b8 : pick(SULFUR, fine * 0.7 + (h - 0.5) * 0.3);
+    }
+    // 육각 바위의 윗면: 단마다 같은 결로 이어지는 검은 육각판
+    if (gravel) {
+      const e = hexEdge(gx, gy, 0.62);
+      return e < 0.1 ? 0x171210 : e < 0.2 ? 0x5a4640 : h > 0.97 ? 0x6e5850 : pick([0x362b28, 0x40332f, 0x4a3b36], hash2(Math.round(gx * 1.6), Math.round(gy * 1.6)) * 0.5 + fine * 0.4);
+    }
+    if (grass) return h > 0.985 ? 0xd8d070 : h < 0.1 ? 0x3f6a2e : pick([0x4f8a3a, 0x5c9a42, 0x47803a], fine * 0.8 + h * 0.2);
+    if (foot < 0.24) return h > 0.85 ? 0x6a2a22 : 0x4a1f1a;
     // 굳은 용암: 밧줄처럼 휘어 감긴 결
     if (stone) {
       const t = frac(gx * 0.9 + Math.sin(gy * 1.7 + wide * 6) * 0.55 + fine * 0.3);
@@ -479,17 +603,19 @@ const volcano: HillLook = {
     if (h > 0.995) return 0x2a201e;
     // 바깥: 붉은 재 언덕. 군데군데 검은 용암이 드러난다.
     if (out) {
-      if (wide < 0.24) return pick(BASALT, fine * 0.7 + (h - 0.5) * 0.2);
+      if (wide < 0.2) return pick(BASALT, fine * 0.7 + (h - 0.5) * 0.2);
       return pick(CINDER, fine * 0.7 + wide * 0.3 + (h - 0.5) * 0.15);
     }
-    // 걷는 땅: 밝은 붉은 화산암. 낮은 데에 검은 용암 얼룩, 잔 검은 돌이 흩어진다.
-    if (wide < 0.24 - level * 0.05) return pick(BASALT, fine * 0.7 + wide * 0.4 + (h - 0.5) * 0.15);
-    if (h > 0.975) return 0x3a2b28;
+    // 걷는 땅: 밝은 붉은 화산재. 비탈을 따라 흘러내린 결이 옅게 비친다.
+    if (h > 0.985) return 0x4a2a24;
     const c = pick(SCORIA, fine * 0.7 + wide * 0.3 + (h - 0.5) * 0.15);
-    return level >= 3 ? shade(c, 1.05) : c;
+    const run = frac(gx * 0.31 + gy * 0.27 + wide * 2.4);
+    const lit = run < 0.07 ? 1.08 : run < 0.13 ? 0.93 : 1;
+    return shade(c, lit * (level >= 3 ? 1.05 : 1));
   },
-  bank: [0x5e5a52, 0x4a4541, 0x3a3532],
-  water: { shallow: 0xa6dcd2, mid: 0x62b5b0, deep: 0x2f7f86, foam: 0xeef6ee, foamWide: 0.06 },
+  bank: [0xc89a30, 0x9a7024, 0x6a4a20],
+  // 유황이 녹은 산성 호수: 가장자리는 노란 연두, 깊은 데는 초록
+  water: { shallow: 0xdce65c, mid: 0x6fca72, deep: 0x1f8f74, foam: 0xfdf3a2, foamWide: 0.12 },
   cliff: {
     tuft: [0xc8402e, 0xb83a2a, 0xd44c36],
     vine: null,
@@ -500,19 +626,20 @@ const volcano: HillLook = {
     crag: [0x7e2c24, 0x4a2c27, 0x93342a, 0x3a2622],
     joint: 0x1e1412,
   },
-  stairs: [0x77716a, 0x6a645e, 0x857f77],
+  stairs: [0x7a4a3e, 0x6a3f35, 0x8a584a],
   rim: [0xc8402e, 0xb83a2a],
-  stoneBridge: { slab: [0x6a645e, 0x5e5852, 0x77716a, 0x544e49], gap: 0x2a2624, rim: 0x1f1c1b, side: [0x4a4442, 0x3a3533] },
 };
 
-// ---- 등대 곶(2026-12-22): 바닷바람에 낮게 자란 짙은 초록 풀밭, 회색 해안 절벽과 자갈 바닷가, 짙은 파란 바다와 흰 파도. 산호 석호의 흰 모래·청록 물과 다르게.
-const HEADLAND = [0x2f6a2c, 0x3a7a33, 0x2a6128, 0x44843a];
+// ---- 등대 곶: 짧은 바닷가 풀밭에 보라 히스가 번지고, 둘레는 검은 바위 벼랑이다. 짙은 남색 바다와 넓은 흰 파도. 산호 석호의 흰 모래·옥빛 물, 난파선 해변의 모래톱과 다르게.
+const HEADLAND = [0x6a9444, 0x76a04c, 0x5f893e, 0x82aa56];
+/** 히스: 보라와 분홍 꽃, 사이의 마른 줄기 */
+const HEATHER = [0x9a5fb4, 0xb072c4, 0x864f9e, 0xc58ad0];
 /** 맵 밖: 누렇게 마른 바닷가 황야 */
-const MOOR = [0x76783f, 0x828446, 0x6b6e3a, 0x8c8a4e];
+const MOOR = [0x7e7f48, 0x88884e, 0x737444, 0x919058];
 const PEBBLE = [0x9a9a96, 0x8a8a87, 0xaaa9a4, 0x7b7c7a];
 
 const cape: HillLook = {
-  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, out }) {
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, gravel, out }) {
     if (near < 0.7) {
       // 자갈 바닷가: 물에 가까울수록 젖어 어둡다.
       const c = pick(PEBBLE, hash2(sx >> 1, sy >> 1) * 0.8 + h * 0.2);
@@ -522,33 +649,45 @@ const cape: HillLook = {
       const row = Math.floor(sy / 4);
       return path < 0.1 && h > 0.5 ? 0x8f8568 : hash2((sx + row * 5) >> 3, row) > 0.84 && sy % 4 < 1 ? 0xc9bfa4 : pick([0xb3a888, 0xaa9e7e, 0xbbb192], hash2(sx >> 1, sy));
     }
-    if (foot < 0.26) return h > 0.8 ? 0x6e6f6c : h > 0.55 ? 0x585a58 : 0x3d5f30;
+    if (gravel) {
+      const c = pick(PEBBLE, hash2(sx >> 1, sy >> 1) * 0.8 + h * 0.2);
+      return h > 0.97 ? 0xe9e6de : c;
+    }
+    if (foot < 0.26) return h > 0.8 ? 0x5a5f68 : h > 0.55 ? 0x454a53 : 0x4a6a34;
     if (stone) {
       // 드러난 회색 바위: 비스듬히 갈라진 판
       const u = Math.abs(frac(gx * 0.5 + gy * 0.22 + wide * 1.4) - 0.5);
-      return u < 0.03 ? 0x4e504f : h > 0.92 ? 0x9a9b97 : pick([0x7b7d7a, 0x868884, 0x707270], fine + (h - 0.5) * 0.25);
+      return u < 0.03 ? 0x2c3038 : h > 0.94 ? 0x7c828c : pick([0x4c525c, 0x565c66, 0x434952], fine + (h - 0.5) * 0.25);
     }
     // 바람에 누운 짙은 풀과 하얀 들꽃(바깥 땅은 조금 더 누렇고 흐리다)
     const streak = frac(gx * 0.42 - gy * 0.3 + wide * 2 + Math.sin(gy * 0.8) * 0.2);
-    if (!out && !grass && h > 0.992) return hash2(sy >> 1, sx >> 1) > 0.5 ? 0xf6f3e8 : 0xf2d55c;
+    // 히스: 둥근 포기마다 밝고 어둡다. 가장자리로 갈수록 풀이 비친다.
+    if (grass) {
+      const [e, id] = plates(gx, gy, 0.42);
+      if (e < 0.14 || h < 0.06) return h > 0.5 ? 0x5b5a34 : 0x4c5a30;
+      return h > 0.93 ? 0xe2b6e4 : pick(HEATHER, id * 0.65 + (h - 0.5) * 0.5 + fine * 0.2);
+    }
+    if (!out && h > 0.994) return hash2(sy >> 1, sx >> 1) > 0.5 ? 0xf6f3e8 : 0xf2d55c;
     const d = pick(out ? MOOR : HEADLAND, fine * 0.7 + wide * 0.35 + (h - 0.5) * 0.15);
     return streak < 0.07 ? shade(d, 1.1) : streak < 0.12 ? shade(d, 0.92) : level >= 3 ? shade(d, 1.04) : d;
   },
-  bank: [0x8a8a87, 0x6f706e, 0x5c5d5b],
-  water: { shallow: 0x3f8fc0, mid: 0x1d5f9c, deep: 0x113f75, foam: 0xf7fbff, foamWide: 0.24 },
+  bank: [0x6a6f78, 0x545962, 0x444952],
+  water: { shallow: 0x3f8fc0, mid: 0x1d5f9c, deep: 0x113f75, foam: 0xf7fbff, foamWide: 0.34 },
   cliff: {
-    tuft: [0x3f7a34, 0x4a863a, 0x55913f],
+    tuft: [0x6a9444, 0x76a04c, 0x5f893e],
     vine: null,
-    dirt: [0x77736a, 0x6b675f, 0x827e74],
-    rock: [0x8e8f8b, 0x6d6e6b],
-    strata: [0x7b7c79, 0x8a8b87, 0x6c6d6a, 0x959692, 0x757673, 0x828380],
+    dirt: [0x3f444d, 0x4a505a, 0x363b44],
+    rock: [0x5e6570, 0x2f343c],
+    strata: [0x3d424b, 0x4a505a, 0x343942, 0x555c67, 0x40464f, 0x2f343c],
     broken: true,
-    crag: [0x7f807c, 0x6f706d, 0x8d8e8a, 0x626360],
-    joint: 0x3a3b3a,
+    crag: [0x474d57, 0x3a3f48, 0x545b66, 0x30353d],
+    joint: 0x1c2026,
   },
-  stairs: [0x9a9b97, 0x8a8b87, 0xa8a9a5],
-  rim: [0x4a863a, 0x3f7a34],
+  stairs: [0xa3a6aa, 0x8f9297, 0xb4b7ba],
+  rim: [0x76a04c, 0x6a9444],
   openSea: true,
+  // 항구의 돌 방파제
+  stoneBridge: { slab: [0x9ea2a7, 0x8f9399, 0xacb0b4, 0x858a90], gap: 0x4a4f57, rim: 0xc4c7ca, side: [0x5c626b, 0x4a5059] },
 };
 
 // ---- 소금 평원(2026-12-22): 육각으로 갈라진 흰 소금 바닥, 하늘이 비치는 얕은 호수(물가는 옅은 분홍), 흰·분홍 켜의 소금 둔덕. 맵 밖은 베이지·회색 마른 흙.
@@ -577,13 +716,21 @@ function hexEdge(gx: number, gy: number, size: number) {
 }
 
 const salt: HillLook = {
-  ground({ gx, gy, sx, sy, h, near, foot, path, wide, fine, stone, out }) {
+  ground({ gx, gy, sx, sy, h, near, foot, path, wide, fine, stone, dirt, grass, out }) {
     if (out) {
       // 맵 밖: 마른 흙벌에 소금기가 군데군데 하얗게 남았다
       if (near < 0.4) return near < 0.15 ? 0xa89a86 : 0xd8d2c6;
       if (wide > 0.66 && fine > 0.45) return h > 0.5 ? 0xe9e6de : 0xdedad0;
       const c = pick(PLAYA, fine * 0.7 + wide * 0.3);
       return foot < 0.24 ? shade(c, 0.88) : h > 0.97 ? 0xe2d8c4 : c;
+    }
+    // 소금에 반쯤 묻힌 옛 철길: 네 칸마다 한 줄 자리가 있고, 얼룩(dirt)이 덮은 줄만 드러난다.
+    if (dirt) {
+      const v = Math.abs((((gy + 2) % 4) + 4) % 4 - 2);
+      if (v > 0.38 && v < 0.49) return h > 0.8 ? 0xb06a44 : v < 0.42 ? 0x9a8f88 : 0x6e4f42;
+      const tie = frac(gx * 1.3);
+      if (v < 0.68 && tie < 0.42 && hash2(Math.floor(gx * 1.3), 7) > 0.12) return tie < 0.07 || v > 0.63 ? 0x5c4436 : pick([0x8a6a52, 0x7a5c46, 0x97775c], hash2(sx, sy >> 1));
+      if (v < 0.86 && fine + h * 0.3 > 0.42) return h > 0.7 ? 0xd9cfc6 : 0xe9e2da;
     }
     if (near < 0.7) {
       // 젖은 물가: 소금이 녹아 매끈하고 옅은 분홍이 비친다
@@ -598,13 +745,35 @@ const salt: HillLook = {
       const seam = frac(gy * 2.2) < 0.12 || frac(gx * 1.6 + (row & 1) * 0.5) < 0.08;
       return seam ? 0xd9bcbc : pick([0xf7f2ee, 0xefe6e2, 0xfbf8f5], hash2(col, row) * 0.8 + h * 0.2);
     }
+    // 붉은 염생초 띠: 키 작은 붉은 풀이 소금 위에 점점이 번진다.
+    if (grass && hash2(sx >> 1, sy >> 1) > 0.46) return h > 0.9 ? 0xf0b0a0 : pick([0xb8433c, 0xc9564a, 0xa33a3a, 0xd66c58], fine * 0.5 + h * 0.5);
     const e = hexEdge(gx + wide * 0.3, gy - wide * 0.2, 1.15);
     if (e < 0.05) return h > 0.3 ? 0xffffff : 0xfdfdfb;
     if (e < 0.11) return 0xd3d8da;
     return pick(SALT, fine * 0.6 + h * 0.4);
   },
   bank: [0xe8e4dc, 0xd8d2c8, 0xc8c0b4],
-  water: { shallow: 0xf1cbd3, mid: 0xc3e3f1, deep: 0x9fd0ec, foam: 0xffffff, foamWide: 0.2 },
+  water: {
+    shallow: 0xf1cbd3,
+    mid: 0xc3e3f1,
+    deep: 0x9fd0ec,
+    foam: 0xffffff,
+    foamWide: 0.2,
+    // 하늘이 비치는 얕은 물. 얼룩을 적은 못은 소금물 빛이 다르다: sand 분홍, stone 청록, grass 살구빛
+    bed({ sx, sy, h, at, c, fine, sand, stone, grass }) {
+      const brine = Math.max(sand, stone, grass);
+      if (brine > 0) {
+        const [pale, rich] = sand === brine ? [0xf6c3c4, 0xe98f98] : stone === brine ? [0xb9ece4, 0x6fcfca] : [0xf7d9ae, 0xeeb070];
+        return mix(pale, rich, at * 0.75 + (fine - 0.5) * 0.5 + (h - 0.5) * 0.08);
+      }
+      // 비친 구름: 화면에서 가로로 길게 눕는다. 한 덩이의 아래쪽이 밝다(물에 거꾸로 비친 하늘).
+      const u = haze(sx / 74, sy / 21, 5) * 0.62 + haze(sx / 27, sy / 9, 6) * 0.28 + haze(sx / 11, sy / 4, 7) * 0.1;
+      const sky = mix(c, 0x8fc6ea, 0.45);
+      if (at < 0.25) return mix(c, sky, at * 4);
+      if (u > 0.6) return u > 0.66 ? 0xfdfefe : 0xe9f3f9;
+      return u > 0.565 ? mix(sky, 0xffffff, 0.45) : u < 0.3 ? mix(sky, 0x6fb0e0, 0.35) : sky;
+    },
+  },
   cliff: {
     tuft: [0xffffff, 0xf4f3ee, 0xeae9e2],
     vine: null,
@@ -643,32 +812,45 @@ const glacier: HillLook = {
   snowShadow: [0.12, 0x84a8d2, 0.28],
 };
 
-// ---- 바람의 섬: 하늘 섬과 같은 하늘에, 바람에 눕는 밝은 풀결과 흰 석회암 절벽
-const BREEZE = [0x7cc15a, 0x8acb63, 0x98d46e, 0x6fb551];
+// ---- 바람의 섬: 연둣빛 풀밭에 바람결이 은빛으로 길게 지나가고, 풍차 언덕 층계는 금빛 보리밭이다. 절벽은 흰 석회암(하늘 섬의 초록 풀밭·회색 절벽과 다르게)
+const BREEZE = [0xa4d25c, 0xb0db66, 0xbce474, 0x98c952];
+const BARLEY = [0xe8cf74, 0xdec264, 0xf1dc8c, 0xd2b456];
+const FLAX = [0x7fb4ec, 0x94c4f4, 0x6fa4e0];
+/** 바람이 지나간 결: 온 섬에 같은 방향으로 굽이치는 물결(0~1) */
+const gust = (gx: number, gy: number, wide: number) => frac((gx * 0.5 + gy) * 0.34 + Math.sin((gx - gy * 0.5) * 0.24) * 0.55 + wide * 0.5);
 
 const wind: HillLook = {
   ...sky,
-  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, dirt }) {
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, dirt, grass, sand }) {
     if (stone) {
       const c = slab(gx, gy, 1, h, 0.03, WHITE_SLAB);
       if (c >= 0) return c;
     }
     if (path > 0) {
       const row = Math.floor(sy / 4);
-      return path < 0.1 && h > 0.5 ? 0xb9a57c : hash2((sx + row * 5) >> 3, row) > 0.84 && sy % 4 < 1 ? 0xf0e6cc : pick([0xdccfae, 0xd3c5a2, 0xe4d8b9], hash2(sx >> 1, sy));
+      return path < 0.1 && h > 0.5 ? 0xb9a57c : hash2((sx + row * 5) >> 3, row) > 0.84 && sy % 4 < 1 ? 0xf6eed8 : pick([0xe6dabb, 0xddd0ae, 0xeee4c8], hash2(sx >> 1, sy));
     }
     if (near < 0.2) return h > 0.6 ? 0xf2f5f9 : 0xc3cfdd;
-    if (foot < 0.24) return h > 0.8 ? 0xeef1f4 : 0x5f9a4c;
-    // 짧은 들꽃(흰색과 노란색)
-    if (dirt ? hash2(sx >> 1, sy >> 1) > 0.8 : h > 0.993) return hash2(sy >> 1, sx >> 1) > 0.5 ? 0xffffff : 0xf6dc5a;
-    // 바람에 누운 풀결: 비스듬한 밝은 줄
-    const streak = frac(gx * 0.55 - gy * 0.25 + wide * 2.2 + Math.sin(gy * 0.9) * 0.2);
-    const c = pick(BREEZE, fine * 0.7 + wide * 0.35 + (h - 0.5) * 0.15);
-    return streak < 0.08 ? shade(c, 1.12) : streak < 0.14 ? shade(c, 0.94) : level ? c : shade(c, 0.98);
+    if (foot < 0.24) return h > 0.8 ? 0xeef1f4 : 0x7fae48;
+    const g = gust(gx, gy, wide);
+    // 보리밭: 이삭이 한쪽으로 누워 물결친다.
+    if (grass) {
+      const ear = hash2((sx + sy) >> 1, sy);
+      const c = pick(BARLEY, ear * 0.45 + fine * 0.35 + (g < 0.3 ? 0.3 : 0));
+      return g < 0.12 ? shade(c, 1.12) : g > 0.82 ? shade(c, 0.88) : h < 0.05 ? 0xa8b04c : c;
+    }
+    // 아마꽃 띠: 하늘색 작은 꽃
+    if (sand && hash2(sx >> 1, sy >> 1) > 0.36) return h > 0.94 ? 0xf4fbff : pick(FLAX, fine * 0.6 + h * 0.4);
+    // 흰 들국화
+    if (dirt ? hash2(sx >> 1, sy >> 1) > 0.78 : h > 0.996) return hash2(sy >> 1, sx >> 1) > 0.35 ? 0xffffff : 0xf8df66;
+    const c = pick(BREEZE, fine * 0.6 + wide * 0.35 + (h - 0.5) * 0.15);
+    // 은빛 바람결: 풀이 눕는 자리가 길게 밝다.
+    if (g < 0.05) return h > 0.25 ? 0xe2f2b4 : shade(c, 1.12);
+    return g < 0.11 ? shade(c, 1.1) : g > 0.9 ? shade(c, 0.92) : level ? c : shade(c, 0.98);
   },
   cliff: {
-    tuft: [0x7cc15a, 0x6fb551, 0x98d46e],
-    vine: [0x6fb551, 0x5a9e44, 0x8acb63],
+    tuft: [0xa4d25c, 0x92c04e, 0xbce474],
+    vine: null,
     dirt: [0xf1efe6, 0xe4e1d4, 0xd6d2c2],
     rock: [0xf4f2ea, 0xdcd8ca],
     strata: [0xf3f1e9, 0xe6e3d6, 0xf8f6f0, 0xdcd8ca, 0xeceadf, 0xd2cebf],
@@ -676,18 +858,21 @@ const wind: HillLook = {
     crag: [0xeceadf, 0xe0dccf, 0xf4f2ea, 0xd2cebf],
     joint: 0xa9a796,
   },
-  rim: [0x8acb63, 0x7cc15a],
+  rim: [0xb0db66, 0xa4d25c],
 };
 
-// ---- 버섯 숲(2026-12-22 셋째 차례 둘째 묶음): 푸른빛 도는 짙은 이끼 바닥, 검은 흙 오솔길, 이끼 낀 회색 바위, 뿌리가 드러난 검은 흙 벼랑. 대나무 산골의 밝은 초록·차밭과 다르게.
+// ---- 버섯 숲(2026-12-22 셋째 차례 둘째 묶음): 푸른빛 도는 짙은 이끼 바닥, 검은 흙 오솔길, 이끼 낀 회색 바위, 뿌리가 드러난 검은 흙 벼랑. 대나무 산골의 밝은 초록·차밭과 다르게. 2026-12-24부터 볕 드는 밝은 이끼 방석과 큰 뿌리의 껍질을 더하고 높은 단일수록 조금 밝게 칠한다.
 const MOSS_FLOOR = [0x3f6e3c, 0x467a42, 0x386436, 0x4f8448];
 const MOSS_DEEP = [0x2f5a34, 0x335f38, 0x2b5230];
 const LOAM = [0x5a4632, 0x634e38, 0x52402e];
 const LITTER = [0x6a5236, 0x5e4a30, 0x765c3c];
 const MOSS_ROCK = [0x7a7f78, 0x868b82, 0x6e736c];
-
+/** 볕이 드는 밝은 이끼 방석(grass 얼룩) */
+const MOSS_BRIGHT = [0x5f8f3e, 0x6b9b45, 0x568439, 0x78a84e];
+/** 땅 위로 드러난 큰 뿌리의 껍질(gravel 얼룩) */
+const ROOT_BARK = [0x6b4a30, 0x5e4029, 0x775337, 0x4f3522];
 const moss: HillLook = {
-  ground({ gx, gy, sx, sy, h, near, foot, path, wide, fine, stone, dirt, out }) {
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, gravel, dirt, out }) {
     if (near < 0.45) return near < 0.16 ? 0x2c4a33 : pick(MOSS_DEEP, fine);
     if (path > 0) {
       if (path < 0.12) return h > 0.5 ? 0x4a5a34 : 0x3e4d2e;
@@ -700,15 +885,33 @@ const moss: HillLook = {
       const u = Math.abs(frac(gx * 0.5 + gy * 0.22 + wide * 1.4) - 0.5);
       return u < 0.03 ? 0x4b4f4a : pick(MOSS_ROCK, fine + (h - 0.5) * 0.25);
     }
+    if (gravel && level > 0) {
+      // 굵은 뿌리의 등: 길게 갈라진 껍질 사이로 이끼가 낀다
+      if (wide > 0.62 && h > 0.35) return pick(MOSS_FLOOR, h);
+      return pick(ROOT_BARK, hash2(sx >> 2, sy) * 0.6 + fine * 0.4);
+    }
     if (foot < 0.24) return h > 0.8 ? 0x5a6b4a : 0x2f5333;
     if (dirt) return fine > 0.7 ? pick(MOSS_FLOOR, h) : pick(LITTER, h * 0.4 + fine * 0.6);
     // 이끼 바닥: 넓은 이끼 덩이의 명암과 드문 흰·빨간 작은 버섯 점(바깥 땅에는 없음)
     if (!out && h > 0.994) return hash2(sy >> 1, sx >> 1) > 0.6 ? 0xf2efe6 : 0xd9584a;
-    const c = pick(MOSS_FLOOR, fine * 0.7 + wide * 0.35 + (h - 0.5) * 0.15);
+    // 높은 단일수록 조금 밝아 층이 읽힌다. 바깥 땅은 0단과 같다.
+    const c = shade(pick(grass ? MOSS_BRIGHT : MOSS_FLOOR, fine * 0.7 + wide * 0.35 + (h - 0.5) * 0.15), 1 + level * 0.045);
     return wide < 0.3 ? shade(c, 0.9) : wide > 0.75 ? shade(c, 1.07) : c;
   },
   bank: [0x3a5a3a, 0x2f4d32, 0x26402a],
-  water: { shallow: 0x4f8a78, mid: 0x2f6a62, deep: 0x1f4f4c, foam: 0xd8efe6, foamWide: 0.1 },
+  water: {
+    shallow: 0x4f8a78,
+    mid: 0x2f6a62,
+    deep: 0x1f4f4c,
+    foam: 0xd8efe6,
+    foamWide: 0.1,
+    // 빛나는 못(stone 얼룩): 가운데로 갈수록 밝은 청록이고 떠다니는 포자가 점점이 빛난다.
+    bed({ sx, sy, h, at, c, fine, stone }) {
+      if (stone <= 0) return c;
+      if (hash2(sx >> 1, sy >> 1) > 0.988) return 0xeafff2;
+      return mix(mix(0x2f8f86, 0x54e0c8, stone * 0.9 + (fine - 0.5) * 0.7 + (h - 0.5) * 0.08), c, Math.max(0, 0.16 - at) * 4);
+    },
+  },
   cliff: {
     tuft: [0x467a42, 0x3f6e3c, 0x55894c],
     vine: [0x3f6e3c, 0x2f5a34, 0x55894c],

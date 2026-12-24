@@ -161,6 +161,8 @@ import type { Hud, RunStatus, Toast } from '../ui/hud';
 import { COUNT } from '../ui/countUp';
 import type { Minimap } from '../ui/minimap';
 import type { ChapterMap } from '../ui/chapterMap';
+import { worldMapHere, type WorldMap, type WorldMapState } from '../ui/worldMap';
+import { myMapVisits } from '../net/mapVisits';
 import { mapTagLayer, type NameTags } from '../ui/nametags';
 import type { CastleWindow } from '../ui/castle';
 import type { CasinoWindows } from '../ui/casino';
@@ -925,6 +927,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 지역 전체지도: 다음에 견줄 시각과 마지막으로 그린 상태 */
   private nextChapterAt = 0;
   private chapterSeen = '';
+  /** 대륙 지도(2026-12-22): 다녀온 언덕 맵(서버 기록과 이번 접속에서 들어간 맵)과 그 목록이 바뀐 횟수, 마지막으로 견준 상태 */
+  private readonly visits = new Set<string>();
+  private visitsVersion = 0;
+  private nextWorldAt = 0;
+  private worldSeen = '';
   /** 미니맵에 지난번 그린 값(그림 번호, 블록 판, 숨은 방, 내 칸, 다른 사람 칸들). 모두 같으면 다시 그리지 않는다. */
   private readonly minimapSeen: number[] = [];
   /** 맵을 옮기거나 미니맵을 펴면 올려서 다음 확인 때 꼭 그리게 한다. */
@@ -1199,11 +1206,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     private readonly adventureWindow: AdventureWindow,
     private readonly chapterMap: ChapterMap,
     private readonly boxUi: BoxUi,
+    private readonly worldMap: WorldMap,
   ) {
     super('game');
     this.mapId = isMapId(session.profile.map) ? session.profile.map : DEFAULT_MAP;
     this.level = BigInt(session.profile.level);
     this.exp = session.profile.exp;
+    // 대륙 지도를 처음 열기 전에 서버의 방문 기록을 한 번 받아 둔다(작은 목록 하나).
+    void myMapVisits().then((list) => this.addVisits(list));
   }
 
   create() {
@@ -2289,7 +2299,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 모험 맵은 걷는 땅 윤곽을 한 번 굽고, 지역 맵(입구 맵 말고)이면 지역 전체지도 버튼을 보인다(2026-11-25).
     const adventureMap = isAdventure(id);
     const outline = adventureMap ? { cells: this.world.map.terrain, size: this.world.map.size, ground: Terrain.Ground } : undefined;
-    this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && !!advMap(id)?.zone);
+    this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && advMap(id)?.zone ? '전체지도' : worldMapHere(id) ? '대륙 지도' : null);
+    if (isHillMap(id)) this.addVisits([id]);
     this.minimap.setRelief(this.world.map.hill);
     this.minimap.setHelp(mapHelp(id));
     // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
@@ -2414,8 +2425,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.tintFloor();
     // 등 빛: 시간대 덮개가 있는 바깥 맵만(건물 안, 전쟁터, 분위기 색 맵은 뺀다, lantern-glow.md 7-5)
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
+    // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? buildings.map((b) => ({ ...b, lift: this.world.groundLift(b.x, b.y) })) : buildings, isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees].map((b) => ({ ...b, lift: this.world.groundLift(b.x, b.y) })) : buildings, isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -4477,6 +4489,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.updateMinimap(time);
     this.updateChapterMap(time);
+    this.updateWorldMap(time);
     // 거래소 안에 있으면 시세판을 1분마다 새로 받는다(Market.refresh가 1분 안에는 건너뛴다).
     if (this.mapId === 'exchange') void this.market.refresh();
   }
@@ -6055,15 +6068,68 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return dots;
   }
 
-  /** M·미니맵 지도 버튼: 모험 지역 맵에서만 지역 전체지도를 열고 닫는다. */
+  /** M·미니맵 지도 버튼: 모험 지역 맵에서는 지역 전체지도, 언덕 맵과 시작마을에서는 대륙 지도를 열고 닫는다. */
   toggleChapterMap() {
     if (this.chapterMap.isOpen) {
       this.chapterMap.close();
       return;
     }
-    if (!isAdventure(this.mapId) || !advMap(this.mapId)?.zone) return;
+    if (this.worldMap.isOpen) {
+      this.worldMap.close();
+      return;
+    }
+    if (!isAdventure(this.mapId) || !advMap(this.mapId)?.zone) {
+      this.openWorldMap();
+      return;
+    }
     this.chapterSeen = '';
     void this.chapterMap.show(this.chapterState());
+  }
+
+  /** 휴대폰 메뉴 '대륙 지도' */
+  toggleWorldMap() {
+    if (this.worldMap.isOpen) this.worldMap.close();
+    else this.openWorldMap();
+  }
+
+  /** 이 맵에서 대륙 지도를 여는지(언덕 맵과 시작마을) */
+  get worldMapHere() {
+    return worldMapHere(this.mapId);
+  }
+
+  private openWorldMap() {
+    if (!worldMapHere(this.mapId)) return;
+    this.worldSeen = '';
+    this.worldMap.show(this.worldState());
+    // 처음 받기에 실패했으면 다시 묻는다(받아 둔 목록이 있으면 묻지 않음). 새로 더해지면 0.1초 갱신이 다시 굽는다.
+    void myMapVisits().then((list) => this.addVisits(list));
+  }
+
+  /** 다녀온 맵을 더한다. 새로 더해졌으면 그 맵들의 지도 그림을 쉬는 틈에 미리 굽게 한다. */
+  private addVisits(list: Iterable<string>) {
+    const added: string[] = [];
+    for (const id of list) {
+      if (this.visits.has(id)) continue;
+      this.visits.add(id);
+      added.push(id);
+    }
+    if (!added.length) return;
+    this.visitsVersion++;
+    this.worldMap.prepare([...added, DEFAULT_MAP]);
+  }
+
+  private worldState(): WorldMapState {
+    return { now: this.mapId, me: { ...this.me.tile }, visited: this.visits };
+  }
+
+  /** 대륙 지도가 열려 있으면 0.1초마다 맵·내 칸·다녀온 목록을 견주어 바뀌었을 때만 고친다(밑그림은 목록이나 맵이 바뀔 때만 굽는다). */
+  private updateWorldMap(time: number) {
+    if (!this.worldMap.isOpen || time < this.nextWorldAt) return;
+    this.nextWorldAt = time + MINIMAP_INTERVAL_MS;
+    const seen = `${this.mapId}|${this.me.tile.x},${this.me.tile.y}|${this.visitsVersion}`;
+    if (seen === this.worldSeen) return;
+    this.worldSeen = seen;
+    this.worldMap.update(this.worldState());
   }
 
   private chapterState() {
