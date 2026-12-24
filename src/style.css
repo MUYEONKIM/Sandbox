@@ -5467,7 +5467,7 @@ canvas {
   justify-content: center;
   gap: 2px 8px;
   margin: 0 -2px 6px;
-  padding: 4px 6px;
+  padding: 4px 34px; /* 오른쪽 위 ? 단추에 포인트 수가 가려지지 않게(2026-12-24, 양쪽 같게 해서 가운데 맞춤) */
   color: var(--text);
   font-size: 14px;
   text-align: center;
