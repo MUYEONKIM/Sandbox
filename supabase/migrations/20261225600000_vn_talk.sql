@@ -14,7 +14,7 @@
 --      직업 NPC 여덟의 friend, close 대사는 화면 코드(src/game/npcLines.ts)에 있어 그쪽에서 바꾼다.
 -- 바꾸지 않는 것: 점수, 하루 한도, 쓴 말의 판단 기준(judge), 기억 메모 규칙(memo), 함수.
 --
--- 되돌리기: D:\its-sandbox-notes\open-sql\20261225600000_vn_talk_rollback.sql (이 파일이 바꾼 글만 원래대로, romance 칸은 false로)
+-- 되돌리기: D:\its-sandbox-notes\open-sql\rollback\20261225600000_vn_talk_rollback.sql (이 파일이 바꾼 글만 원래대로, romance 칸은 false로)
 --
 -- 확인(실행한 뒤 한 줄이 나온다. romance_21, jiwoo_off, others_same, card_rules_ok, rules_ok, grant_ok가 t, cards_changed 21, lines_changed 8):
 --   select
