@@ -3,9 +3,9 @@ import { supabase } from './supabase';
 /**
  * 설렘 표정을 쓰는 NPC(2026-12-25). DB의 content_npcs.romance가 true인 NPC만이다(SQL 20261225600000_vn_talk.sql).
  * 한 세션에 한 번 읽고, 읽기 전이거나 읽지 못하면(칸이 아직 없을 때도) 아무도 없는 것으로 쳐서 설렘 대신 웃음을 쓴다.
- * PLEASED는 조연 가운데 그 자리에 흐뭇한 얼굴을 그린 NPC다(표정 시트의 둘째 칸, npcPortrait.ts).
+ * PLEASED는 그 자리에 흐뭇한 얼굴을 그린 조연 열 명이다(표정 시트의 둘째 칸, npcPortrait.ts).
  */
-const PLEASED = new Set(['smith']);
+const PLEASED = new Set(['smith', 'resident_01', 'resident_02', 'resident_12', 'shopkeeper', 'coop', 'lightkeeper', 'herbalist', 'ferryman', 'excavator']);
 
 let romance: ReadonlySet<string> | null = null;
 let pending: Promise<void> | null = null;

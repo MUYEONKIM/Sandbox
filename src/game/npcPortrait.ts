@@ -5,7 +5,7 @@ import { isHillNpc } from './hillNpcs';
 /**
  * 대화창 얼굴 일러스트(2026-12-20 사용자 "마을 npc들 대화 얼굴 일러스트. 고퀄리티 일러스트로 바꿔줘. 잘생기고 예쁜 모습으로",
  * "현재 도트 캐릭터 풍이 아닌, 예쁜 고퀄리티 미소년, 미소녀와 같은 일러스트로 한다"). 마을에 서 있는 캐릭터는 도트 그대로다.
- * - 그림: public/sprites/npc-talk/<서버 id>.webp, 한 사람에 한 장(배경 투명, 머리 위 여유부터 허벅지까지, 5:13, 머리 크기와 자리를 모두 같게 자름: 400×1040, 미연시 화풍 견본은 720×1300). 자리와 크기는 ui/vnScreen.ts.
+ * - 그림: public/sprites/npc-talk/<서버 id>.webp, 한 사람에 한 장(배경 투명, 머리 위 여유부터 허벅지까지, 720×1300, 턱 높이와 머리 크기를 모두 같게 자름). 2026-12-24에 서른두 명 모두 미연시 화풍으로 다시 그렸다. 자리와 크기는 ui/vnScreen.ts.
  * - 게임을 켤 때 읽지 않는다. 말을 걸 만한 거리에 들어왔거나 그 NPC를 눌렀거나 대화창을 열 때 그 사람 것만 읽고, 접속한 동안 둔다.
  * - 읽는 동안이나 읽지 못하면 지금 도트 그림(npcFace.ts)을 보인다. 다음에 열 때 다시 읽는다.
  */
@@ -15,12 +15,10 @@ const PORTRAITS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 표정 조각이 있는 NPC(2026-12-24 미연시 화풍 견본 넷). 조각 시트는 public/sprites/npc-talk/mood/<서버 id>.webp이고 얼굴 자리(vnScreen.ts MOOD_BOX)의
- * 그림 셋(웃음, 설렘, 시무룩)을 가로로 이은 것이다. 연애 상대가 아닌 인물(대장장이)은 설렘 자리에 흐뭇한 표정이 그려져 있다.
- * 일러스트를 세운 뒤에 읽어 두고(대화창이 부름), 여기에 없는 NPC는 일러스트 한 장 그대로다.
+ * 표정 조각(2026-12-24): 그림이 있는 NPC는 모두 조각 시트가 있다. public/sprites/npc-talk/mood/<서버 id>.webp이고 얼굴 자리(vnScreen.ts MOOD_BOX)의
+ * 그림 셋(웃음, 설렘, 시무룩)을 가로로 이은 것이다. 연애 상대가 아닌 인물은 설렘 자리에 흐뭇하거나 편안한 표정이 그려져 있고, 그 칸을 쓸지는 net/npcRomance.ts가 정한다.
+ * 일러스트를 세운 뒤에 읽어 두고(대화창이 부름), 읽지 못하면 일러스트 한 장 그대로다.
  */
-const MOODS: ReadonlySet<string> = new Set(['resident_07', 'resident_08', 'barista', 'smith']);
-
 interface Entry {
   image: HTMLImageElement | null;
   load: Promise<HTMLImageElement | null>;
@@ -63,7 +61,7 @@ export function npcPortrait(id: string): NpcTalkPortrait | undefined {
         return null;
       },
     ),
-    moods: MOODS.has(id) ? () => moodSheet(id) : undefined,
+    moods: () => moodSheet(id),
   };
   entries.set(id, entry);
   return entry;

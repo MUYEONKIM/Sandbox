@@ -9,7 +9,7 @@ import type { NpcSpec } from './npcs';
  *
  * 다음 NPC를 넣을 때:
  *   1. DB: content_npcs 한 줄, content_npc_cards, content_npc_topics, content_lines, content_gift_prefs, 그 칸의 map_closed_rows를 '1'로.
- *   2. 그림: public/sprites/npc/<id>.png(110×40, 22×40 다섯 장: 0·1 서기, 2·3·4 짧은 동작), public/sprites/npc-talk/<id>.webp(400×1040). sprites.ts NAMES에 'npc/<id>'.
+ *   2. 그림: public/sprites/npc/<id>.png(110×40, 22×40 다섯 장: 0·1 서기, 2·3·4 짧은 동작), public/sprites/npc-talk/<id>.webp(720×1300)와 표정 조각 public/sprites/npc-talk/mood/<id>.webp(npcPortrait.ts). sprites.ts NAMES에 'npc/<id>'.
  *   3. 아래에 한 줄.
  * 자리는 네 방향에서 가려지지 않고 길과 계단 앞을 막지 않는 칸으로 고른다.
  */
