@@ -124,6 +124,9 @@ function fixedGround(x: number, y: number, w: number, d: number, spot: FixedLigh
   return p;
 }
 
+/** 지금 방향에서 끄는 빛을 치워 두는 자리(화면 밖) */
+const FAR = { x: -1e6, y: -1e6 };
+
 const phaseOf = (x: number, y: number, z: number) => ((x * 73 + y * 151 + z * 37) % 100) / 100;
 
 export class Lights {
@@ -137,7 +140,7 @@ export class Lights {
   private fade: Phaser.Tweens.Tween | null = null;
   private readonly fixed: Lit[] = [];
   /** 고정 등마다 놓인 소품 칸 사각형과 그림 안 빛 자리(화면을 돌리면 다시 셈) */
-  private readonly fixedAt: { x: number; y: number; w: number; d: number; spot: FixedLight; lift: number }[] = [];
+  private readonly fixedAt: { x: number; y: number; w: number; d: number; spot: FixedLight; lift: number; at?: () => { x: number; y: number } | null }[] = [];
   /** 지난번에 고른 플레이어 조명(구멍을 다시 만들 때) */
   private chosen: readonly PlayerLight[] = [];
   /**
@@ -177,23 +180,28 @@ export class Lights {
    * 맵에 들어올 때. enabled가 아니면(전쟁터, 분위기 맵) 아무것도 놓지 않는다. props는 그 맵의 건물·소품 목록이다.
    * indoor면 건물 안이다: 플레이어가 놓은 등만 늘 같은 진하기(INDOOR_STRENGTH)로 켠다.
    */
-  enter(enabled: boolean, props: readonly { sprite: string; x: number; y: number; w?: number; d?: number; lift?: number }[], indoor = false) {
+  enter(
+    enabled: boolean,
+    /** at이 있으면 빛의 땅 점(월드 픽셀)을 그 함수가 준다: 방향마다 자리가 다른 빛(농장 바깥 건물의 창). null이면 그 방향에서는 끈다. */
+    props: readonly { sprite: string; x: number; y: number; w?: number; d?: number; lift?: number; at?: () => { x: number; y: number } | null }[],
+    indoor = false,
+  ) {
     this.clear();
     this.enabled = enabled;
     this.indoor = indoor;
     if (!enabled) return;
-    for (const { sprite, x, y, w = 1, d = 1, lift = 0 } of props) {
+    for (const { sprite, x, y, w = 1, d = 1, lift = 0, at } of props) {
       const spots = FIXED_LIGHTS[sprite];
       if (!spots) continue;
       ensureGlowTexture(this.scene);
       spots.forEach((spot, i) => {
         const look = GLOW_LOOKS[spot.look];
-        const ground = fixedGround(x, y, w, d, spot, lift);
+        const ground = at ? (at() ?? FAR) : fixedGround(x, y, w, d, spot, lift);
         const pool = this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL);
         const halo = this.image(`halo:${spot.look}`, ground.x, ground.y - look.head, this.haloDepth);
         this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: 1, level: -1 });
-        this.fixedAt.push({ x, y, w, d, spot, lift });
-        this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
+        this.fixedAt.push({ x, y, w, d, spot, lift, at });
+        if (ground !== FAR) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
       });
     }
     this.setHoles([]);
@@ -255,12 +263,12 @@ export class Lights {
   relayout() {
     if (!this.fixedAt.length) return;
     this.fixedHoles.length = 0;
-    this.fixedAt.forEach(({ x, y, w, d, spot, lift }, i) => {
+    this.fixedAt.forEach(({ x, y, w, d, spot, lift, at }, i) => {
       const lit = this.fixed[i];
-      const ground = fixedGround(x, y, w, d, spot, lift);
+      const ground = at ? (at() ?? FAR) : fixedGround(x, y, w, d, spot, lift);
       lit.pool?.setPosition(ground.x, ground.y);
       lit.halo.setPosition(ground.x, ground.y - lit.look.head);
-      this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
+      if (ground !== FAR) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
     });
     this.setHoles(this.chosen);
   }

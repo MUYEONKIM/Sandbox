@@ -96,16 +96,29 @@ export function siteView({ face, side }: FarmSite, r: number): { tail: '' | '-x'
   return dx < 0 ? { tail: '-back', front: false } : { tail: '-x-back', front: false };
 }
 
-/** 밤에 켜는 빛(lights.ts enter에 소품처럼 넘김, glow.ts FIXED_LIGHTS의 'fm-window'·'fm-post'): 바깥 건물의 창과 울타리의 작은 등 */
+/**
+ * 바깥 건물 그림마다 불이 켜지는 창의 가운데(그림 안 픽셀). 그림이 방향마다 따로 그려져 창 자리가 달라 그림에서 잰 값이다.
+ * 적지 않은 그림은 그 방향에서 켜지 않는다: 물레방아 뒷모습은 창이 없고, 바퀴가 오른쪽에 오는 방향은 창이 버드나무에 가린다. 헛간 다락 창은 사일로에 가려 뺐다. 빛은 art/farmOutland.ts farmSiteGlows가 놓는다.
+ */
+export const FARM_WINDOWS: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  'land/fm-mill': [[33, 124], [38, 76]],
+  'land/fm-mill-x': [[67, 124], [61, 76]],
+  'land/fm-mill-back': [[43, 77]],
+  'land/fm-mill-x-back': [[57, 77]],
+  'land/fm-water': [[92, 79]],
+  'land/fm-house': [[20, 75], [40, 82]],
+  'land/fm-house-x': [[79, 75], [60, 82]],
+  'land/fm-house-back': [[29, 74]],
+  'land/fm-house-x-back': [[67, 74]],
+  'land/fm-barn': [[31, 109]],
+  'land/fm-barn-x': [[102, 109]],
+  'land/fm-barn-back': [[100, 103]],
+  'land/fm-barn-x-back': [[34, 103]],
+};
+
+/** 밤에 켜는 빛(lights.ts enter에 소품처럼 넘김, glow.ts FIXED_LIGHTS의 'fm-post'): 울타리의 작은 등 */
 export function farmGlows(): { sprite: string; x: number; y: number; lift?: number }[] {
-  const out: { sprite: string; x: number; y: number; lift?: number }[] = [
-    // 농가의 문 쪽 창 둘, 물레방아 창, 헛간 문 위, 풍차 문(빛 자리는 그 칸의 가운데라 반 칸을 뺀 값)
-    { sprite: 'fm-window', x: -9.7, y: 25.7 },
-    { sprite: 'fm-window', x: -9.7, y: 27.1 },
-    { sprite: 'fm-window', x: 58.1, y: 16.7 },
-    { sprite: 'fm-window', x: 20.7, y: 57 },
-    { sprite: 'fm-window', x: 23, y: -17.3, lift: FARM_MAX_LEVEL * FARM_STEP },
-  ];
+  const out: { sprite: string; x: number; y: number; lift?: number }[] = [];
   for (const { x, y, side, look } of farmFences()) {
     if (look === undefined || look % 3 !== 2) continue;
     // 등은 조각 가운데 기둥에 달렸다: 변의 가운데

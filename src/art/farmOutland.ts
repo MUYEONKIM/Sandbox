@@ -1,5 +1,5 @@
-import { FARM_BRIDGE, FARM_FOG, FARM_FOG_SNOW, FARM_KNOLL, FARM_MAX_LEVEL, FARM_MILL, FARM_PAD, FARM_POND, FARM_ROADS, FARM_SAILS, FARM_SITES, FARM_SPAN, FARM_STEP, FARM_WOODS, siteView, Zone, type FarmSite } from '../game/farmLand';
-import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
+import { FARM_WINDOWS, FARM_BRIDGE, FARM_FOG, FARM_FOG_SNOW, FARM_KNOLL, FARM_MAX_LEVEL, FARM_MILL, FARM_PAD, FARM_POND, FARM_ROADS, FARM_SAILS, FARM_SITES, FARM_SPAN, FARM_STEP, FARM_WOODS, siteView, Zone, type FarmSite } from '../game/farmLand';
+import { ORIGIN_X, ORIGIN_Y, turnPoint, viewTurn } from '../iso';
 import { farmBeyondSteps, type FarmBeyond } from './farmLook';
 import { hash2 } from './pixels';
 import { groundPoint, sprite, type SpriteName } from './sprites';
@@ -440,4 +440,41 @@ export function farmSailsAt(r: number, frame?: FarmFrame) {
   const dy = FARM_SAILS.hubY - (FARM_SAILS.towerH - 1);
   const mirror = tail === '-x' || tail === '-x-back' ? -1 : 1;
   return front ? { x: footX + dx * mirror, y: footY + dy, front } : { x: footX - dx * mirror, y: footY + dy - dx, front };
+}
+
+/** 창 빛(glow.ts farm_window)의 빛무리 높이: 빛 자리는 땅 점으로 받으므로 창 가운데에서 이만큼 내린 점을 준다. */
+const WINDOW_HEAD = 18;
+
+/**
+ * 바깥 건물의 창 빛(lights.ts enter에 넘김). 건물 그림은 방향마다 따로 그려져 창 자리가 달라, 지금 방향에 구운 그림의 창(FARM_WINDOWS)에 맞춘다.
+ * 그 방향 그림에 창이 없으면 null을 돌려 끈다.
+ */
+export function farmSiteGlows(): { sprite: string; x: number; y: number; at: () => { x: number; y: number } | null }[] {
+  const out: { sprite: string; x: number; y: number; at: () => { x: number; y: number } | null }[] = [];
+  for (const st of FARM_SITES) {
+    for (let k = 0; k < 2; k++) {
+      out.push({
+        sprite: 'fm-window',
+        x: st.x + k,
+        y: st.y,
+        at: () => {
+          const r = viewTurn();
+          const name = viewArt(st.sprite, siteView(st, r).tail);
+          const spot = FARM_WINDOWS[name]?.[k];
+          if (!spot) return null;
+          const a = turnPoint(st.x, st.y, r, FARM_SPAN);
+          const b = turnPoint(st.x + st.w, st.y + st.d, r, FARM_SPAN);
+          const fx = Math.max(a.x, b.x);
+          const fy = Math.max(a.y, b.y);
+          const image = sprite(name);
+          const lift = st === FARM_MILL ? FARM_MAX_LEVEL * FARM_STEP : 0;
+          return {
+            x: Math.round(ORIGIN_X + (fx - fy) * 16) + spot[0] - Math.round(image.width / 2),
+            y: Math.round(ORIGIN_Y + (fx + fy) * 8) - lift + spot[1] - (image.height - 1) + WINDOW_HEAD,
+          };
+        },
+      });
+    }
+  }
+  return out;
 }
