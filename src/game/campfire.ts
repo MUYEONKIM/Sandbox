@@ -113,7 +113,7 @@ export const XMAS_PLAINS_SEATS: PropSeat[] = [];
  * 모두 기본 방향에서 남동쪽을 보고 화면을 돌리면 같이 돈다(turns).
  */
 const BENCH_Z = 8;
-export const TOWN_BENCH_SEATS: PropSeat[] = TOWN_BENCHES.flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, BENCH_Z, 'SE']]).map((seat) => ({ ...seat, turns: true })));
+export const TOWN_BENCH_SEATS: PropSeat[] = TOWN_BENCHES.flatMap(({ x, y, f }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, BENCH_Z, SEAT_FACES[f]]]).map((seat) => ({ ...seat, turns: true })));
 /**
  * 2026-12-12 TZ2 야외 의자(townPlan.ts TOWN_CHAIRS, rd_chair_wood 한 칸 한 사람) 자리: 앉는 높이는 블록 윗면 11(roomDecor.ts),
  * 보는 쪽은 탁자 쪽이고 화면을 돌리면 같이 돈다. 주민·행인은 TZ_seats.csv의 다가가는 칸(from)으로 와서 앉는다.

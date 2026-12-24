@@ -7,7 +7,7 @@ import { BOARD, CAVE, CLINIC, COOP, EXCHANGE, FAME, SMITHY, TAVERN, VILLA, type 
 import type { Tile } from './world';
 import { VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
 import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
-import { TOWN_BENCHES, TOWN_PROPS } from './townPlan';
+import { TOWN_BENCHES, TOWN_PROPS, TOWN_WATER } from './townPlan';
 import { decorKey, isDecorGone } from './townDecor';
 import { HOMES } from './homes';
 
@@ -136,5 +136,5 @@ export function layoutVillage(): Village {
   const kept = (b: { x: number; y: number }) => !isDecorGone(decorKey(b.x, b.y));
   const buildings = BUILDINGS.filter((b) => !TOWN_PROP_AT.has(b) || kept(b));
   const trees = FIXED_TREES.filter((t) => t.sprite !== 'villa/bench-out' || kept(t));
-  return { floorTiles: new Map(), decals: new Map(), props: [], trees, buildings, water: [] };
+  return { floorTiles: new Map(), decals: new Map(), props: [], trees, buildings, water: [...TOWN_WATER] };
 }

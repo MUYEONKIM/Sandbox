@@ -392,7 +392,7 @@ function* bakeTown(): Generator<void, Mini, void> {
   const img = new ImageData(span, span);
   const cells = new Int32Array(size * size);
   const landImg = new ImageData(size, size);
-  const floor: Record<string, number> = { g: 0x7cb04e, T: 0xcdb48f, S: 0xc2b8a6, P: 0xd6cdb8, d: PARK.dirt, f: 0x8fbf5a, m: 0xb05a44 };
+  const floor: Record<string, number> = { g: 0x7cb04e, T: 0xcdb48f, S: 0xc2b8a6, P: 0xd6cdb8, d: PARK.dirt, f: 0x8fbf5a, m: 0xb05a44, w: 0x5aa0c8 };
   for (let y = 0; y < size; y++) {
     if (y % 16 === 15) yield;
     for (let x = 0; x < size; x++) {

@@ -115,7 +115,8 @@ import {
 } from '../config';
 import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, toView, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
-import { TOWN_FURNITURE, TOWN_RAILS, townRailMask } from './townPlan';
+import { TAILS_SPRITE, TownTails } from './townTails';
+import { benchArt, benchTurnAt, isTownDeepSnow, isTownLeafy, isTownSnowBlock, TOWN_FURNITURE, TOWN_RAILS, townRailMask } from './townPlan';
 import {
   addDecorRemoved,
   addFloorRemoved,
@@ -827,6 +828,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly covers = new CoverFader(this);
   /** 모든 맵 크리스마스 장식(2026-12-06, 모험 맵·시작마을 빼고, xmasDecor.ts) */
   private readonly xmasDecor = new XmasDecor(this);
+  /** 시작마을 길 꼬리(2026-12-24, townTails.ts): 배경 바로 위, 바닥 아래 */
+  private readonly townTails = new TownTails(this, DEPTH_GROUND - 1.2);
   /** 화면 밖 블록 그림을 덩어리째 숨긴다(src/game/blockChunks.ts). */
   private readonly blockChunks = new BlockChunks();
   /** 언덕 맵의 뒤를 가리는 절벽 그림(hillLayer.ts). 평평한 맵에서는 비어 있다. */
@@ -1855,8 +1858,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 한 칸 소품 그림을 지금 보기 방향의 앞·뒷모습과 좌우로 바꾼다(땅 점은 그 그림의 땅 점, 뒤집으면 거울 자리). 눈 사본은 applyTurn의 capSnow가 다시 입힌다. */
-  private faceTree(image: Phaser.GameObjects.Image, name: SpriteName) {
-    const art = propArt(name, 1, 1);
+  private faceTree(image: Phaser.GameObjects.Image, name: SpriteName, bench = -1) {
+    // 시작마을 벤치는 벤치마다 보는 쪽이 다르다(2026-12-24, townPlan.ts TOWN_BENCHES의 f).
+    const art = bench >= 0 ? benchArt(bench, viewTurn()) : propArt(name, 1, 1);
     this.spriteTexture(art.name);
     const { width, height } = sprite(art.name);
     const foot = groundPoint(art.name);
@@ -2471,6 +2475,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === 'farm') this.showFences();
     if (id === 'farm') this.farmSails = new FarmSails(this, DEPTH_GROUND - 0.5);
     if (id === DEFAULT_MAP) this.showTownFurniture();
+    // 시작마을 길 꼬리(2026-12-24): 맵 끝의 길을 배경 산책로까지 잇는 조각. 화면을 돌리면 그 방향 조각으로 바꾼다.
+    if (id === DEFAULT_MAP) {
+      this.spriteTexture(TAILS_SPRITE);
+      this.mapImages.push(...this.townTails.show(viewTurn(), XMAS, this.dayPhase));
+      this.viewRelayout.push(() => this.townTails.relayout(viewTurn()));
+    } else this.townTails.clear();
     // 옥상 소품(바닥 그림과 같이 시간대 색을 곱함, 디자인 floorTint)
     if (id === 'rooftop' || id === 'villa3') this.floorTinted.push(...this.mapImages.slice(tintFrom));
     this.tintFloor();
@@ -2508,7 +2518,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (bench) this.decorViews.set(bench.key, { images: () => [tree], hide: () => this.hideDecorImage(tree) });
       if (sprite === 'board') boards.push(tree);
       // 뒷모습이 있는 소품(2026-12-07 시작마을 후속: 게시판·명예의 전당 간판, 빌라 앞 벤치)은 방향마다 그림과 좌우를 다시 고른다(propArt).
-      if (turnFloor) this.anchorToCell(tree, x, y, hasSprite(`${sprite}-back`) ? () => this.faceTree(tree, sprite) : undefined);
+      const benchTurn = bench ? benchTurnAt(x, y) : -1;
+      if (turnFloor) this.anchorToCell(tree, x, y, hasSprite(`${sprite}-back`) ? () => this.faceTree(tree, sprite, benchTurn) : undefined);
+      if (benchTurn >= 0 && !viewTurn()) this.faceTree(tree, sprite, benchTurn);
     }
     if (isHillMap(id)) {
       this.showHillPieces(hillMap(id));
@@ -2698,7 +2710,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const { id, x, y } of TOWN_FURNITURE) {
       if (isDecorGone(decorKey(x, y))) continue;
       const image = this.add.image(0, 0, '__DEFAULT');
-      const dress = () => this.dressBlock(image, id, x, y);
+      // 크리스마스 동안 눈 판이 없는 꾸밈 블록(언덕 맵 꽃·나무 등)에는 눈을 얹은 사본을 쓴다(2026-12-24, 프레임마다 한 번 만듦).
+      const snowy = XMAS && isTownSnowBlock(id);
+      const dress = () => {
+        this.dressBlock(image, id, x, y);
+        if (snowy) this.snowOver(image, true);
+      };
       dress();
       this.covers.add([image]);
       placed.push({ image, dress, x, y });
@@ -3573,6 +3590,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (still) stand(image as TurnThing, mid);
         else movers.push({ kind: 'flat', obj: image });
       }
+      // 시작마을 길 꼬리는 방향마다 다른 조각이라 도는 동안 숨긴다.
+      for (const image of this.townTails.images) movers.push({ kind: 'hide', obj: image as unknown as TurnThing });
       for (const { image, at } of this.glows.turnParts()) stand(image as TurnThing, at);
     }
     for (const obj of this.children.list) {
@@ -7522,6 +7541,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.phaseArt.setPhase(phase);
     // 시작마을 배경 그림도 시간대 것으로 겹쳐 바꾼다(2026-12-06, 2.5초).
     this.workBackdrop.setPhase(phase);
+    this.townTails.setPhase(XMAS, phase);
     this.tintFloor();
     for (const key of this.windows) {
       const [x, y, z] = key.split(',').map(Number);
@@ -9950,7 +9970,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 그림 key에 눈을 얹은 사본 텍스처(그림이 있으면 그것, rule이면 위쪽 가장자리를 칠한 것). 눈을 얹지 않는 그림이면 null */
   private snowyTexture(key: string, rule: boolean, map = this.mapId): string | null {
     // 대표 장소와 유적(land/, ruin/)은 어두운 돌이라 얇은 눈 테두리는 보이지 않아 어느 맵에서나 두껍게 얹는다.
-    if (DEEP_SNOW_MAPS.has(map) || /^(land|ruin)\//.test(key)) return this.deepSnowTexture(key);
+    if (DEEP_SNOW_MAPS.has(map) || /^(land|ruin)\//.test(key) || (map === DEFAULT_MAP && isTownDeepSnow(key))) return this.deepSnowTexture(key);
     if ((XMAS_SNOWY as readonly string[]).includes(key)) {
       const snowy = `${key}@snow`;
       if (!this.textures.exists(snowy)) {
@@ -9990,16 +10010,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 눈이 깊은 맵에 붙은 꾸밈(블록 그림 시트의 한 프레임)을 두꺼운 눈을 얹은 같은 크기 사본으로 바꿔 낀다. */
-  private snowOver(image: Phaser.GameObjects.Image) {
-    if (!DEEP_SNOW_MAPS.has(this.mapId)) return;
+  private snowOver(image: Phaser.GameObjects.Image, town = false) {
+    if (!town && !DEEP_SNOW_MAPS.has(this.mapId)) return;
     const { texture, frame } = image;
+    // 시작마을 꾸밈(2026-12-24)은 눈 판 프레임이 따로 있는 블록이면 그대로 둔다.
+    if (town && (texture.key.endsWith('@snow') || String(frame.name).endsWith('_snow'))) return;
     const made = `${texture.key}:${frame.name}@snow`;
     if (!this.textures.exists(made)) {
       const cut = document.createElement('canvas');
       cut.width = frame.cutWidth;
       cut.height = frame.cutHeight;
       cut.getContext('2d', { willReadFrequently: true })!.drawImage(texture.getSourceImage() as CanvasImageSource, frame.cutX, frame.cutY, cut.width, cut.height, 0, 0, cut.width, cut.height);
-      this.textures.addCanvas(made, deepSnowArt(cut, cut.width, cut.height, String(frame.name)));
+      // 시작마을의 꽃과 덤불은 잎의 밝은 자리까지 덮는다(deepSnowArt의 잎 규칙은 이름으로 고른다).
+      this.textures.addCanvas(made, deepSnowArt(cut, cut.width, cut.height, town && isTownLeafy(String(frame.name)) ? `${frame.name} bush` : String(frame.name)));
     }
     image.setTexture(made);
   }
