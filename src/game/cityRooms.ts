@@ -93,7 +93,7 @@ export function roomClosed(id: unknown): { x: number; y: number }[] {
 
 /** 밖이 보이는 방들(통유리 벽이거나 벽 장식에 창·아치가 있음): 밤낮이 바뀌면 방 그림을 다시 굽는다. */
 export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter(
-  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch'),
+  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji'),
 );
 
 /** 엘리베이터 포탈이 여는 창 이름(maps.ts Portal.to) */

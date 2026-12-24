@@ -3432,12 +3432,29 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 보기를 돌리면 그 방향 그림과 깊이로 다시 입히고, 내 캐릭터 가림 검사와 돌린 보기 반투명(keepViewClear) 대상이다.
    */
   private showCafeFurniture(pieces: readonly { id: BlockId; x: number; y: number }[]) {
+    // 탁자 위에 얹는 작은 것(2026-12-25): 같은 목록의 가구가 차지한 칸에 적은 얹는 물건(slot 'top')은 그 가구의 윗면 높이만큼 올리고 그 가구 바로 앞 깊이에 그린다.
+    const isTopItem = (id: BlockId) => {
+      const art = blockArt(id);
+      return art.kind === 'room' && art.slot === 'top';
+    };
+    const tops = new Map<string, { id: BlockId; x: number; y: number; top: number }>();
+    for (const { id, x, y } of pieces) {
+      const top = topOf(id);
+      if (!top || isTopItem(id)) continue;
+      const { x0, y0, a, b } = footprintOf(id, x, y);
+      for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) tops.set(`${i},${j}`, { id, x, y, top });
+    }
     for (const { id, x, y } of pieces) {
       const image = this.add.image(0, 0, '__DEFAULT');
-      this.dressBlock(image, id, x, y);
+      const under = isTopItem(id) ? tops.get(`${x},${y}`) : undefined;
+      const dress = () => {
+        this.dressBlock(image, id, x, y);
+        if (under) image.setY(image.y - under.top).setDepth(this.depthFor(under.id, under.x, under.y, 0, 0, null) + 0.02);
+      };
+      dress();
       this.mapImages.push(image);
       this.covers.add([image]);
-      this.viewRelayout.push(() => this.dressBlock(image, id, x, y));
+      this.viewRelayout.push(dress);
       this.viewCovers.push(image);
     }
   }

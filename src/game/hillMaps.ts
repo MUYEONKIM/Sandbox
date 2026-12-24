@@ -8,6 +8,7 @@ import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
 import { CITYHOMES, CITYHOMES2 } from './hills/cityhomes';
+import { CITYHOME_DOORS, withDoors } from './hills/cityhomesDoors';
 import { CITYTOWER } from './hills/citytower';
 import { CITYPARK } from './hills/citypark';
 import { DESERT } from './hills/desert';
@@ -253,7 +254,7 @@ export const HILL_MAPS = {
   worldtree: WORLDTREE,
   oldcastle: OLDCASTLE,
   crystal: CRYSTAL,
-  cityhomes: CITYHOMES,
+  cityhomes: withDoors(CITYHOMES, CITYHOME_DOORS),
   cityhomes2: CITYHOMES2,
   citytower: CITYTOWER,
   citypark: CITYPARK,

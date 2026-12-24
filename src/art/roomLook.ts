@@ -36,7 +36,7 @@ export interface RoomLook {
 
 /** 구역 바닥의 꼴: 방 바닥 꼴 다섯에 가운데 무늬(medallion), 탈것이 서는 낮은 바닥(pit), 승강장 끝의 노란 선(line)을 더했다. border는 구역 테두리 줄이다. */
 interface FloorStyle {
-  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line';
+  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun';
   tones: readonly Color[];
   grout: Color;
   border?: Color;
@@ -58,6 +58,16 @@ export const ROOM_FLOORS = {
   compass: { floor: 'medallion', tones: [0x8a5e3c, 0x4f6a92, 0xf3ecdb, 0xe6d3a8], grout: 0x6a4826 },
   pit: { floor: 'pit', tones: [0x4a4d58, 0x3a3d47], grout: 0x23252c },
   line: { floor: 'line', tones: [0xf2c53a, 0xc99a1e], grout: 0xfaf5e8 },
+  // 살림집(2026-12-25): 장판, 부엌 체크 둘, 깔개 넷, 돗자리, 창으로 든 볕(아래 바닥을 밝힌다)
+  ondol: { floor: 'stone', tones: [0xe6cb8c, 0xdfc280, 0xead298], grout: 0xc0a05c },
+  mint_check: { floor: 'check', tones: [0xf2efe4, 0xa9cdb8], grout: 0xa9b8a8, border: 0x5f8a72 },
+  blue_check: { floor: 'check', tones: [0xf2efe4, 0x9fb6cf], grout: 0xa3adb8, border: 0x56708c },
+  cream_rug: { floor: 'carpet', tones: [0xe8dcc0, 0xece2c9], grout: 0xc9b98f, border: 0xb08a5a },
+  rose_rug: { floor: 'carpet', tones: [0xc98a86, 0xcf928e], grout: 0xa56a66, border: 0xf2e4c8 },
+  mustard_rug: { floor: 'carpet', tones: [0xd4aa4c, 0xdab256], grout: 0xa67e2c, border: 0x7a5426 },
+  navy_rug: { floor: 'carpet', tones: [0x3f5578, 0x455c80], grout: 0x2f4160, border: 0xe6d3a8 },
+  straw: { floor: 'carpet', tones: [0xcfbd7e, 0xc6b372], grout: 0xa4925a, border: 0x4a6a48 },
+  sun: { floor: 'sun', tones: [0xfff0b4], grout: 0 },
 } as const satisfies Record<string, FloorStyle>;
 
 export type RoomFloorId = keyof typeof ROOM_FLOORS;
@@ -73,8 +83,9 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - wheel 큰 도르래 바퀴(수 = 줄이 뻗는 칸, 음수면 뒤쪽으로) · map 노선 그림판 · menu 차림 그림판 · shelf 벽 선반(수 = 폭 칸)
  * - paint 그 구간만 다른 벽(RoomLook.alt, 수 = 폭 칸)
  * - oars 엇갈려 건 노 두 자루 · ring 구명 튜브 · flags 세모 깃발 줄(수 = 폭 칸) · fish 나무판에 건 물고기 장식
+ * - sash 커튼을 단 네모 창(수 = 폭 칸) · door 닫힌 안쪽 문(수 = 0 나무 문, 1 작은 창이 난 흰 문) · shoji 창호지 미닫이(수 = 폭 칸) · post 짙은 나무 기둥
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 살림집 거실: 따뜻한 참나무 널과 크림색 벽
@@ -95,6 +106,15 @@ export const ROOM_LOOKS = {
   foyer: { floor: 'check', tones: [0xefe7d4, 0x9db09a], grout: 0xa9a48c, wall: 0xf3ecdb, panel: 0x8a5e3c, base: 0x4e3322, trim: 0xfaf5e8, mould: true, edge: [0x7a6a52, 0x665842] },
   // 높은 층 전망실: 꿀빛 나무 널과 통유리
   lookout: { floor: 'plank', tones: [0xd8b47c, 0xcea970, 0xe0bf8a], grout: 0x9c7a48, wall: 0xe9e2d2, base: 0x6b5a48, trim: 0xf6f1e4, view: true, alt: { wall: 0xf3ead6, panel: 0x7a5236 }, edge: [0x7c6440, 0x675334] },
+  // 살림집(2026-12-25, rooms/cityhomes.ts): 창은 방마다 벽 장식으로 적는다. 벽 빛깔 넷, 좌식 집(흰 회벽과 짙은 나무), 작업실(흰 벽과 돌바닥), 다락(나무 판자 벽), 동네 가게
+  house_cream: { floor: 'plank', tones: [0xcfa26a, 0xc5975f, 0xd9ae78], grout: 0x8f673a, wall: 0xf5ecd8, panel: 0xe4d2b0, base: 0x7a5a3c, trim: 0xfbf6ea, mould: true, edge: [0x6e4f33, 0x5c4129] },
+  house_sage: { floor: 'plank', tones: [0xd8b47c, 0xcea970, 0xe0bf8a], grout: 0x9c7a48, wall: 0xf0f1e2, panel: 0xa9bf9c, base: 0x56704e, trim: 0xfbfaf0, mould: true, edge: [0x7c6440, 0x675334] },
+  house_blue: { floor: 'plank', tones: [0xdcc296, 0xd3b889, 0xe4cca3], grout: 0xa58a5c, wall: 0xeef2f4, panel: 0x9fb6cf, base: 0x4e6480, trim: 0xffffff, mould: true, edge: [0x86704c, 0x705c3e] },
+  house_rose: { floor: 'plank', tones: [0xb98458, 0xaf7a4e, 0xc38f63], grout: 0x7a5230, wall: 0xf7eee8, panel: 0xdcb0a6, base: 0x7c4e44, trim: 0xfdf8f2, mould: true, edge: [0x66462c, 0x553a24] },
+  hanok: { floor: 'plank', tones: [0xba8a50, 0xb08048, 0xc4945c], grout: 0x6e4a24, wall: 0xf5f0e2, base: 0x5a3d24, trim: 0x6e4a2c, edge: [0x5e4226, 0x4e361e] },
+  atelier: { floor: 'stone', tones: [0xcfcac0, 0xc6c1b6, 0xd6d2c8], grout: 0xa39e92, wall: 0xf1eee8, panel: 0xd8d2c4, base: 0x5a5f66, trim: 0xfafaf6, edge: [0x77726a, 0x66615a] },
+  attic: { floor: 'plank', tones: [0xa87848, 0x9e6e40, 0xb28252], grout: 0x66441f, wall: 0xdcbb8c, panel: 0xc9a476, base: 0x6a4826, trim: 0x8a6238, edge: [0x5e4226, 0x4e361e] },
+  grocery: { floor: 'tile', tones: [0xeef0ea, 0xe6e9e2, 0xf4f5f0], grout: 0xc4cabf, wall: 0xf7f5ee, panel: 0xb9d3b0, base: 0x4f7a5e, trim: 0xffffff, edge: [0x7f8a86, 0x6c7672] },
   // 창고와 지하: 돌판
   stone: { floor: 'stone', tones: [0xb9b4a8, 0xaea99d, 0xc2beb3], grout: 0x8d887d, wall: 0xd9d4c8, base: 0x6b665c, trim: 0xe9e5db, edge: [0x77726a, 0x66615a] },
 } as const satisfies Record<string, RoomLook>;
@@ -184,6 +204,7 @@ function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: number, sx:
       return Math.hypot(frac(gx * 4) - 0.5, frac(gy * 4) - 0.5) < 0.22 ? tones[1] : tones[0];
     };
   }
+  if (style.floor === 'sun') return () => null;
   const base = pattern(style.floor, tones, grout);
   return (gx, gy, sx, sy) => {
     if (!inside(gx, gy)) return null;
@@ -200,13 +221,27 @@ function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: number, sx:
 export function roomFloor(look: RoomLook): (gx: number, gy: number, sx: number, sy: number) => Color {
   const base = pattern(look.floor, look.tones, look.grout);
   if (!look.zones?.length) return base;
-  const zones = look.zones.map(zoneFloor).reverse();
-  return (gx, gy, sx, sy) => {
+  const zones = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor !== 'sun').map(zoneFloor).reverse();
+  // 창으로 든 볕(sun): 아래 바닥 색을 밝힌다. 창살 그림자 두 줄이 지나고 밤에는 없다.
+  const suns = night ? [] : look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor === 'sun');
+  const under = (gx: number, gy: number, sx: number, sy: number) => {
     for (const zone of zones) {
       const c = zone(gx, gy, sx, sy);
       if (c !== null) return c;
     }
     return base(gx, gy, sx, sy);
+  };
+  if (!suns.length) return under;
+  return (gx, gy, sx, sy) => {
+    const c = under(gx, gy, sx, sy);
+    for (const [x0, y0, x1, y1, id] of suns) {
+      // 볕은 기울어 떨어진다: y가 클수록 x 쪽으로 밀린다.
+      const k = gx - (gy - y0) * 0.35;
+      if (k < x0 || gy < y0 || k >= x1 + 1 || gy >= y1 + 1) continue;
+      const bar = Math.abs(k - (x0 + x1 + 1) / 2) < 0.06 || Math.abs(gy - (y0 + y1 + 1) / 2) < 0.06;
+      return bar ? c : mix(c, ROOM_FLOORS[id].tones[0], 0.34);
+    }
+    return c;
   };
 }
 
@@ -616,6 +651,78 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
         if (k >= 2 && k < 5 && Math.abs(j - 5.5) < (5 - k) * 1.1 + 0.6) return 0x7fa8c0;
         return shade(look.base, 1.75);
       },
+    };
+  }
+  if (kind === 'sash') {
+    // 살림집 창: 흰 틀의 네모 창에 창살, 양옆으로 걷은 커튼(벽과 자리마다 색이 다름), 아래 창턱
+    const w = (n || 2) * 16 - 8;
+    const u0 = c + 4;
+    const v0 = foot + 4;
+    const h = height - 18 - v0;
+    const cloth = [0xc98a86, 0x8fb09a, 0xd9b45c, 0x8fa3c8, 0xe6dcc8][Math.floor(hash2(c + side * 31, 5) * 5)];
+    return {
+      u0: u0 - 4, u1: u0 + w + 4, v0: v0 - 3, v1: v0 + h + 4,
+      color: (u, v) => {
+        const k = u - u0;
+        const j = v - v0;
+        // 커튼 봉
+        if (j >= h + 1) return j === h + 2 && k >= -4 && k < w + 4 ? BRASS[1] : null;
+        if (j < 0) return k < -2 || k >= w + 2 ? null : j === -1 ? look.trim : shade(look.trim, 0.78);
+        // 커튼: 위는 넓고 아래로 갈수록 묶여 좁아진다
+        const drape = 3 + Math.max(0, (j - h * 0.35) / (h * 0.65)) * (w * 0.2);
+        const fold = (q: number) => (q % 3 === 0 ? shade(cloth, 0.86) : cloth);
+        if (k < drape - 4 + 4 && k >= -4 && k < drape) return fold(k + 4);
+        if (k >= w - drape && k < w + 4) return fold(w + 3 - k);
+        if (k < 0 || k >= w) return null;
+        if (k < 2 || k >= w - 2 || j < 2 || j >= h - 2) return 0xfaf7ee;
+        if (Math.abs(k + 0.5 - w / 2) < 1 || j === Math.floor(h / 2)) return 0xf0ece0;
+        if (dark) return hash2(u, v) > 0.985 ? 0xfff3c4 : mix(0x2a3558, 0x141a36, j / h);
+        // 낮: 하늘 아래로 이웃집 지붕과 나무 머리가 조금 보인다
+        const roof = 4 + Math.sin((u + side * 40) / 7) * 2 + (hash2(Math.floor((u + side * 17) / 9), side) > 0.5 ? 3 : 0);
+        if (j < roof) return hash2(Math.floor((u + side * 17) / 9), side + 3) > 0.55 ? 0xb5604a : 0x5c8c4c;
+        const g = mix(0xdff3fb, 0x8fc6ea, j / h);
+        return (u + v) % 23 < 2 ? mix(g, 0xffffff, 0.5) : g;
+      },
+    };
+  }
+  if (kind === 'door') {
+    // 닫힌 안쪽 문: 나무 문(0)이거나 작은 창이 난 흰 문(1)
+    const wood = n === 1 ? 0xf2efe6 : shade(look.base, 1.5);
+    const dim = shade(wood, 0.82);
+    return {
+      u0: c - 2, u1: c + 18, v0: 0, v1: 56,
+      color: (u, v) => {
+        const k = u - c;
+        if (k < 0 || k >= 16 || v >= 54) return shade(look.base, 1.15);
+        if (v < 2) return dim;
+        if (k === 12 && v >= 24 && v < 27) return BRASS[2];
+        if (n === 1 && k >= 4 && k < 12 && v >= 36 && v < 48) return k === 4 || k === 11 || v === 36 || v === 47 ? dim : dark ? 0x2a3558 : 0xbfe0ee;
+        const inPanel = (a: number, b: number) => k >= 3 && k < 13 && v >= a && v < b;
+        if (inPanel(6, 22) || inPanel(30, 50)) return (k === 3 || k === 12 || v === 6 || v === 21 || v === 30 || v === 49) ? dim : shade(wood, 0.94);
+        return wood;
+      },
+    };
+  }
+  if (kind === 'shoji') {
+    // 창호지 미닫이: 짙은 나무 틀에 한지와 가는 살. 아래는 나무 판
+    const w = (n || 2) * 16;
+    const frame = shade(look.base, 0.9);
+    return {
+      u0: c, u1: c + w, v0: 0, v1: 58,
+      color: (u, v) => {
+        const k = u - c;
+        if (v < 5) return frame;
+        if (k < 2 || k >= w - 2 || v >= 56 || Math.abs(k % 16) < 1 && k > 0) return frame;
+        if (v < 16) return v === 15 ? frame : shade(look.base, 1.25);
+        if (k % 4 === 0 || (v - 16) % 8 === 0) return shade(look.base, 1.5);
+        return dark ? 0xf2d79a : 0xf7f1dc;
+      },
+    };
+  }
+  if (kind === 'post') {
+    return {
+      u0: c - 3, u1: c + 3, v0: 0, v1: height - 3,
+      color: (u) => (u - c < -2 ? shade(look.base, 1.3) : u - c > 1 ? shade(look.base, 0.8) : look.base),
     };
   }
   if (kind === 'shelf') {
