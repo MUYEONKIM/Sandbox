@@ -34,7 +34,7 @@ import { TOWN_FIXTURE_CELLS, TOWN_RESERVED } from './townPlan';
 import { exitCells, hillMap, hillSize, isHillMap, STOP_SPRITE, type HillMapId } from './hillMaps';
 import { Hill } from './terrain';
 import { decorFreedCells, decorGoneAt, isDecorGone, offSeasonFreedCells, TOWN_DECOR } from './townDecor';
-import { roomFurniture, roomProps } from './cityRooms';
+import { roomClosed, roomFurniture, roomProps } from './cityRooms';
 import { hillBuildings } from './cityBuildings';
 
 /** Void는 아무것도 없는 칸이다. 건물 안처럼 맵의 일부만 쓸 때 나머지를 채운다. */
@@ -246,6 +246,7 @@ export function generateMap(id: MapId): GameMap {
       for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
     }
     buildings.push(...roomProps(id));
+    for (const { x, y } of roomClosed(id)) solid[x + y * size] = 1;
     if (id === 'annex') solid[ANNEX_SWITCH.x + ANNEX_SWITCH.y * size] = 1;
     if (id === 'casino') {
       scenery.trees.push(...CASINO_FURNITURE);

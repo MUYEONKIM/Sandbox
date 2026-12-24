@@ -18,7 +18,7 @@ import {
   type TowerId,
 } from '../game/tower';
 import { frac, hash2, Pixels, ramp, shade, type Color } from './pixels';
-import { roomFloor, roomWall, type RoomLook } from './roomLook';
+import { roomDecor, roomFloor, roomWall, type RoomLook } from './roomLook';
 import type { Art } from './props';
 
 /**
@@ -1444,6 +1444,12 @@ function* paintWalls(painter: Painter, plan: FloorPlan): Generator<void, void, v
   if (plan.look) {
     const sides: Record<Wall, number> = { right: 0, frontRight: 1, frontLeft: 2, left: 3 };
     for (const wall of painter.backWalls) painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, roomWall(plan.look, WALL_H, painter.length(wall), sides[wall]));
+    // 그 방의 벽 장식: 지금 보이는 벽의 것만 칠한다.
+    for (const piece of plan.look.decor ?? []) {
+      if (!painter.shows(piece[0])) continue;
+      const { u0, u1, v0, v1, color } = roomDecor(plan.look, piece, sides[piece[0]], WALL_H);
+      painter.wallRect(piece[0], u0, u1, v0, v1, color);
+    }
     return;
   }
   const shopWalls = SHOP_WALLS[style];

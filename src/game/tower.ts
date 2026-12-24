@@ -3,9 +3,8 @@ import type { Area, MapId, Portal } from './maps';
 import type { Tile } from './world';
 import { CAMP_AREA, CAMP_ARRIVE, CAMP_EXIT, CAMP_PROPS } from './campfire';
 import { HOME_EXIT_AT, HOME_IDS, HOME_ROOM, type HomeId } from './homes';
-import { CITY_ROOMS, CITY_ROOM_IDS, roomArea, roomExitArt, roomFlights, roomPortals, type CityRoomId } from './cityRooms';
+import { CITY_ROOMS, CITY_ROOM_IDS, roomArea, roomExitArt, roomFlights, roomLook, roomPortals, type CityRoomId } from './cityRooms';
 import type { RoomLook } from '../art/roomLook';
-import { ROOM_LOOKS } from '../art/roomLook';
 import { villaOutMap } from './villaSite';
 
 /**
@@ -877,7 +876,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   ...(Object.fromEntries(
     CITY_ROOM_IDS.map((id): [CityRoomId, FloorPlan] => [
       id,
-      { ...plain, number: null, style: 'plain', area: roomArea(CITY_ROOMS[id]), doorways: [], flights: roomFlights(id), portals: roomPortals(id), look: ROOM_LOOKS[CITY_ROOMS[id].look] },
+      { ...plain, number: null, style: 'plain', area: roomArea(CITY_ROOMS[id]), doorways: [], flights: roomFlights(id), portals: roomPortals(id), look: roomLook(id) },
     ]),
   ) as Record<CityRoomId, FloorPlan>),
   elevator: {

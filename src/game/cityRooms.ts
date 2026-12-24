@@ -1,5 +1,5 @@
 import type { SpriteName } from '../art/sprites';
-import { ROOM_LOOKS, type RoomLook, type RoomLookId } from '../art/roomLook';
+import { ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZone } from '../art/roomLook';
 import type { BlockId } from '../blocks';
 import type { Area, MapId, Portal } from './maps';
 import { ROOM_SETS } from './rooms';
@@ -50,6 +50,12 @@ export interface RoomDef {
   props?: readonly (readonly [sprite: SpriteName, x: number, y: number, w: number, d: number])[];
   /** 방 꾸미기 블록 그림으로 놓는 가구(치울 수 없음, 납작한 깔개는 밟고 지나감) */
   furniture?: readonly (readonly [id: string, x: number, y: number])[];
+  /** 구역마다 다른 바닥(2026-12-25): 칸 사각형과 바닥 이름(art/roomLook.ts ROOM_FLOORS). 뒤에 적은 것이 위에 깔린다. */
+  zones?: readonly RoomZone[];
+  /** 벽에 칠하는 장식(2026-12-25): 기둥, 창, 액자, 시계, 벽등 들(art/roomLook.ts RoomDecor). 그 벽이 앞 변이 되는 방향에서는 함께 사라진다. */
+  walls?: readonly RoomDecor[];
+  /** 그림 없이 막는 칸 사각형(탈것이 서는 낮은 바닥처럼 바닥 무늬만 있고 들어가면 안 되는 곳) */
+  closed?: readonly (readonly [x0: number, y0: number, x1: number, y1: number])[];
 }
 
 /** 방 바닥의 뒤 모서리 칸(맵 안). 단독주택 방(homes.ts HOME_ROOM)과 같은 자리다. */
@@ -69,10 +75,26 @@ export function roomArea({ size: [w, d] }: RoomDef): Area {
   return [ROOM_AT, ROOM_AT, ROOM_AT + w - 1, ROOM_AT + d - 1];
 }
 
-export const roomLook = (id: CityRoomId): RoomLook => ROOM_LOOKS[CITY_ROOMS[id].look];
+/** 방의 겉모습: 겉모습 자료에 그 방의 구역 바닥과 벽 장식을 얹는다. */
+export function roomLook(id: CityRoomId): RoomLook {
+  const { look, zones, walls } = CITY_ROOMS[id];
+  return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls } : ROOM_LOOKS[look];
+}
 
-/** 통유리 벽(RoomLook.view)인 방들: 밤낮이 바뀌면 방 그림을 다시 굽는다. */
-export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter((id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look]);
+/** 그림 없이 막는 칸들(맵 안 좌표) */
+export function roomClosed(id: unknown): { x: number; y: number }[] {
+  if (!isCityRoom(id)) return [];
+  return (CITY_ROOMS[id].closed ?? []).flatMap(([x0, y0, x1, y1]) => {
+    const cells = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells.push(at(x, y));
+    return cells;
+  });
+}
+
+/** 밖이 보이는 방들(통유리 벽이거나 벽 장식에 창·아치가 있음): 밤낮이 바뀌면 방 그림을 다시 굽는다. */
+export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter(
+  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch'),
+);
 
 /** 엘리베이터 포탈이 여는 창 이름(maps.ts Portal.to) */
 export const LIFT = 'lift';
@@ -170,6 +192,7 @@ export function checkCityRooms(isMap: (id: string) => boolean, doorsInto: (map: 
     if (w < 4 || d < 4 || w > 28 || d > 28) say('한 변은 4~28칸입니다.');
     const blocked = new Set<string>();
     for (const [, x, y, pw, pd] of room.props ?? []) for (let j = y; j < y + pd; j++) for (let i = x; i < x + pw; i++) blocked.add(`${i},${j}`);
+    for (const [x0, y0, x1, y1] of room.closed ?? []) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) blocked.add(`${i},${j}`);
     const open = (x: number, y: number, what: string) => {
       if (x < 0 || y < 0 || x >= w || y >= d) say(`${what} (${x}, ${y})가 바닥 밖입니다.`);
       else if (blocked.has(`${x},${y}`)) say(`${what} (${x}, ${y})가 소품에 막힙니다.`);
