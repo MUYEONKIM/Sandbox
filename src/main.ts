@@ -205,7 +205,7 @@ function enterGame(
   // 모험(2026-11-17, 기획 docs/balance/dungeon-rework.md). 시작마을 아래 귀퉁이 '모험하기' 포탈이 이 창을 연다.
   const adventure = new Adventure();
   const adventureWindow = new AdventureWindow(root, adventure, {
-    enter: () => void scene.enterAdventure(),
+    enter: (zone) => void scene.enterAdventure(zone),
     mapId: () => scene.currentMap,
   });
 

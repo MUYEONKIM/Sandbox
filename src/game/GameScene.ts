@@ -323,7 +323,7 @@ import { FARM_VIEW_PAD, OutlandLayer } from './outlandLayer';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
-import { adventureBattle, adventureMove, adventureReturn, adventureStart, type AdvResult } from '../net/adventure';
+import { adventureBattle, adventureMove, adventureReturn, adventureStart, adventureStartAt, type AdvResult } from '../net/adventure';
 import { confirmReturn, failText, showAdventureResult, weaponInfoCard, type AdventureWindow } from '../ui/adventure';
 import { confirmHillReturn, HillReturn } from '../ui/hillReturn';
 import { advEntry, advLampFrames, advLamps, advMap, decoArt, infernus, loadAdventureMaps, adventureMapsReady, monsterArt, monstersOf, trimMonsterSheets, type FieldMonster } from './adventureMaps';
@@ -5176,15 +5176,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.mapId;
   }
 
+  /** 깬 지역에서 막 시작해 나눌 포인트가 남은 판의 레벨(필드에 서면 한 번 쓰고 비움) */
+  private advStartPoints: string | null = null;
+
   /**
    * 모험 창 [들어가기]·[이어 하기](2026-11-18 모험 손보기): 판을 열고(판 중이면 그대로) 그 판이 있는 맵 입구로 간다.
-   * 새 판은 입구 맵(adv_gate)에서 시작한다. 맵 자료와 Infernus 그림을 같이 읽는다(처음 한 번).
+   * 새 판은 입구 맵(adv_gate)에서, zone을 주면 그 깬 지역 첫 맵에서 시작한다(2026-12-24). 맵 자료와 Infernus 그림을 같이 읽는다(처음 한 번).
    */
-  async enterAdventure() {
+  async enterAdventure(zone?: string) {
     if (this.traveling || this.advBusy) return;
     this.advBusy = true;
     try {
-      const [view] = await Promise.all([adventureStart(), loadAdventureMaps().catch(() => null)]);
+      const [view] = await Promise.all([zone ? adventureStartAt(zone) : adventureStart(), loadAdventureMaps().catch(() => null)]);
       if (typeof view === 'string') {
         this.hud.toast('들어가지 못했습니다', failText(view));
         return;
@@ -5198,6 +5201,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return;
       }
       this.adventureWindow.close();
+      // 깬 지역에서 시작해 받은 포인트가 남으면(저절로 나누기를 끈 사람) 필드에 선 뒤 레벨 업 창으로 나누게 한다.
+      this.advStartPoints = zone && view.wins === 0 && view.losses === 0 && Number(view.points) >= 8 ? view.level : null;
       this.travel(map);
     } finally {
       this.advBusy = false;
@@ -5273,6 +5278,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.syncAdventurePortals();
     // 전투 중에 새로고침했다면 그 판의 결과가 여기서 한 번 온다.
     if (pending && typeof pending !== 'string') this.showAdventureResult(pending);
+    const started = this.advStartPoints;
+    this.advStartPoints = null;
+    if (started && started === view.level) this.advField.openLevelUp('1', view.level, view.points);
   }
 
   /** 얽힌 숲 되돌림 칸(기획 11장): 밟으면 미로 입구로 옮긴다(같은 맵 안, 맵을 다시 올리지 않음). */

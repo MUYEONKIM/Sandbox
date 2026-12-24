@@ -236,6 +236,16 @@ export const adventureRanking = () => call<AdvRanking>('adventure_ranking');
 export const adventureBattle = (map: string, x: number, y: number) => call<AdvBattle>('adventure_battle', { map, x, y });
 /** 판을 연다(판 중이면 그대로, 이어 하기) */
 export const adventureStart = () => call<AdvView>('adventure_start');
+/** 바로 시작할 수 있는 지역(보스를 잡은 적이 있는 두 번째 지역부터)과 그때 판 레벨(글자), BP. 값은 서버가 센다(SQL 20261226200000). */
+export interface AdvStartZone {
+  zone: string;
+  name: string;
+  level: string;
+  bp: number;
+}
+export const adventureStartZones = () => call<AdvStartZone[]>('adventure_start_zones');
+/** 깬 지역에서 판을 연다(판 중이면 그대로, 이어 하기) */
+export const adventureStartAt = (zone: string) => call<AdvView>('adventure_start_at', { zone });
 /** 귀환: 판을 끝내고 결과를 바로 받는다 */
 export const adventureReturn = () => call<AdvView & { result?: AdvResult }>('adventure_return');
 /** 포탈로 맵을 옮긴다(앞으로만) */

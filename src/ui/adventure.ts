@@ -5,7 +5,7 @@ import { ADV_STATS, baseLevel, BP_RUN, equipFlat, equipPct, MAX_SLOTS, PER_POINT
 import { formatNumber } from '../game/level';
 import { myBattleSheet } from '../game/look';
 import { goldText } from '../game/gold';
-import { adventureAssign, adventureBuy, adventureBuySlot, adventureEquip, adventureSell, adventureSetAuto, adventureSavePreset, adventureEquipWeapon, type AdvEquipFx, type AdvItem, type AdvPreset, type AdvWeapon, type AdvResult, type AdvView, adventureRanking, type AdvRanking } from '../net/adventure';
+import { adventureAssign, adventureBuy, adventureBuySlot, adventureEquip, adventureSell, adventureSetAuto, adventureSavePreset, adventureEquipWeapon, type AdvEquipFx, type AdvItem, type AdvPreset, type AdvWeapon, type AdvResult, type AdvView, adventureRanking, adventureStartZones, type AdvStartZone, type AdvRanking } from '../net/adventure';
 import { bigOf, COUNT, countUp, type Counter } from './countUp';
 import { element } from './dom';
 import { Modal } from './modal';
@@ -62,6 +62,7 @@ const FAIL: Record<string, string> = {
   'no bp': 'BP가 없습니다.',
   'too fast': '잠시 뒤에 다시 해 주세요.',
   'zone locked': '아직 열리지 않은 지역입니다.',
+  'bad zone': '없는 지역입니다.',
   'not in the field': '이 맵에서는 싸울 수 없습니다.',
   'bad preset name': '이름은 1~8자로 적어 주세요.',
   'bad preset': '스텟마다 0~10, 합 1 이상으로 적어 주세요.',
@@ -412,15 +413,15 @@ export function confirmReturn(root: HTMLElement, onYes: () => void) {
 
 /** [들어가기] 탭 게임 소개 네 줄(문장은 PM 전달 그대로, 디자인 adventure-ui.md 21-2절) */
 const INTRO = [
-  '모험은 판마다 레벨 1에서 다시 시작합니다.',
+  '모험은 판마다 새로 시작합니다.',
   '몬스터와 싸워 레벨을 올리고, 지역 보스를 넘어 더 깊은 곳으로 나아갑니다.',
   'BP를 다 쓰거나 귀환하면 판이 끝나고, 경험치와 금화 일부를 마을로 가져갑니다.',
   '모은 무기는 컬렉션에 남아 다음 판에도 힘이 됩니다.',
 ].join('\n');
 
 export interface AdventureWindowActions {
-  /** 판을 열고(판 중이면 이어 하기) 그 판이 있는 모험 맵 입구로 간다. */
-  enter(): void;
+  /** 판을 열고(판 중이면 이어 하기) 그 판이 있는 모험 맵 입구로 간다. zone은 바로 시작할 깬 지역(없으면 첫 지역부터) */
+  enter(zone?: string): void;
   /** 지금 맵 id(상점이 되는지, 필드인지 보려고) */
   mapId(): string;
 }
@@ -435,6 +436,9 @@ export class AdventureWindow {
   /** 들어가기 탭의 최고 레벨 순위(탭을 열 때 한 번 읽음, 실시간 구독 없음) */
   private ranking: AdvRanking | null = null;
   private rankingVersion = 0;
+  /** 바로 시작할 수 있는 깬 지역(들어가기 탭을 열 때 한 번 읽음)과 고른 지역(null이면 첫 지역부터) */
+  private startZones: AdvStartZone[] = [];
+  private startZone: string | null = null;
   /** 컬렉션 탭에서 누른 무기 */
   private chosenWeapon: string | null = null;
   private shownKey = '';
@@ -475,7 +479,8 @@ export class AdventureWindow {
   /** 창을 연다. 서버에서 다시 읽고, 끝난 판의 결과가 있으면 결과 화면을 먼저 띄운다. */
   async open(tab: Tab = this.inField ? 'stats' : 'enter') {
     this.tab = tab;
-    if (tab === 'enter') void this.loadRanking();
+    this.startZone = null;
+    if (tab === 'enter') this.loadEnter();
     this.message.textContent = '';
     if (this.root.hidden) sound.play('ui_open');
     this.root.hidden = false;
@@ -493,9 +498,24 @@ export class AdventureWindow {
   }
 
   private show(tab: Tab) {
-    if (tab === 'enter' && this.tab !== 'enter') void this.loadRanking();
+    if (tab === 'enter' && this.tab !== 'enter') this.loadEnter();
     this.tab = tab;
     this.message.textContent = '';
+    this.rerender();
+  }
+
+  private loadEnter() {
+    void this.loadRanking();
+    void this.loadStartZones();
+  }
+
+  /** 바로 시작할 수 있는 지역을 읽는다. 못 읽으면 줄 없이 첫 지역부터만 된다. */
+  private async loadStartZones() {
+    const zones = await adventureStartZones();
+    const next = typeof zones === 'string' ? [] : zones;
+    if (JSON.stringify(next) === JSON.stringify(this.startZones)) return;
+    this.startZones = next;
+    if (!next.some((z) => z.zone === this.startZone)) this.startZone = null;
     this.rerender();
   }
 
@@ -565,11 +585,45 @@ export class AdventureWindow {
 
   private renderEnter(view: AdvView) {
     const label = this.inField ? '모험 중입니다' : view.inRun ? `이어 하기 (BP ${view.bp})` : '들어가기';
-    button('adv-go', this.body, label, () => this.actions.enter(), this.inField);
+    if (!this.inField && !view.inRun) this.renderStartZones(view);
+    button('adv-go', this.body, label, () => this.actions.enter(view.inRun ? undefined : (this.startZone ?? undefined)), this.inField);
     // 게임 소개(2026-11-18 사용자 "모험하기에서 첫번째 패널에 들어가기 인 곳에 게임에 대한 간단한 설명이 있으면 좋겠다.",
     // "처음 열었을때, 게임 소개도 네모난 칸 안에 들어가도록 한다." 사용자가 직접 원한 안내라 안내 문구 규칙의 예외, 이 탭에만).
     element('adv-intro', this.body).textContent = INTRO;
     this.renderRanking();
+  }
+
+  /**
+   * 시작 지역 고르기(2026-12-24 사용자 "깬 지역부터 시작"): 첫 지역과 깬 지역의 이름, 판 레벨, BP만 보인다. 깬 지역이 없으면 줄이 없다.
+   * 고르면 표시만 바꾼다(창을 다시 그리지 않아 스크롤이 남는다).
+   */
+  private renderStartZones(view: AdvView) {
+    const first = view.zones[0];
+    if (!this.startZones.length || !first) return;
+    const list = element('adv-start', this.body);
+    list.setAttribute('role', 'radiogroup');
+    list.setAttribute('aria-label', '시작 지역');
+    const rows: [string | null, HTMLButtonElement][] = [];
+    const paint = () => {
+      for (const [zone, b] of rows) {
+        b.classList.toggle('chosen', zone === this.startZone);
+        b.setAttribute('aria-checked', String(zone === this.startZone));
+      }
+    };
+    const add = (zone: string | null, name: string, level: string, bp: number) => {
+      const b = button('adv-start-row', list, '', () => {
+        this.startZone = zone;
+        paint();
+      });
+      b.setAttribute('role', 'radio');
+      element('adv-start-name', b, 'span').textContent = name;
+      element('adv-start-lv', b, 'span').textContent = `Lv. ${bigText(level)}`;
+      element('adv-start-bp', b, 'span').textContent = `BP ${bp}`;
+      rows.push([zone, b]);
+    };
+    add(null, first.name, '1', BP_RUN);
+    for (const z of this.startZones) add(z.zone, z.name, z.level, z.bp);
+    paint();
   }
 
   /**
