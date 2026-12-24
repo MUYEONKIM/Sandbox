@@ -880,6 +880,8 @@ export interface VillageDoor {
   row?: number;
   /** 여닫힘 그림 묶음. 적지 않으면 doors/village-doors(언덕 방식 맵의 건물이 제 그림을 쓸 때, hillMaps.ts HillDoor.swing) */
   sheet?: string;
+  /** 누르는 자리를 변을 따라 옮기는 만큼(px, hillMaps.ts HillDoor.nudge) */
+  nudge?: number;
 }
 
 const villageDoor = (

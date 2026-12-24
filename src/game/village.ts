@@ -7,7 +7,7 @@ import { BOARD, CAVE, CLINIC, COOP, EXCHANGE, FAME, KITCHEN, SMITHY, TAVERN, VIL
 import type { Tile } from './world';
 import { VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
 import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
-import { TOWN_BENCHES, TOWN_PROPS, TOWN_WATER } from './townPlan';
+import { TOWN_BENCHES, TOWN_PROPS, TOWN_STOPS, TOWN_WATER } from './townPlan';
 import { decorKey, isDecorGone } from './townDecor';
 import { HOMES } from './homes';
 import { villaSite } from './villaSite';
@@ -45,6 +45,8 @@ const FIXED_TREES: Tree[] = [
   { sprite: BOARD.sprite, x: BOARD.x, y: BOARD.y },
   // 벤치 33(townPlan.ts TOWN_BENCHES, 앉는 자리 campfire.ts TOWN_BENCH_SEATS)
   ...TOWN_BENCHES.map(({ x, y }) => ({ sprite: 'villa/bench-out' as SpriteName, x, y })),
+  // 정류장 표지판(townPlan.ts TOWN_STOPS, cityTransit.ts)
+  ...TOWN_STOPS.map(({ sprite, x, y }) => ({ sprite, x, y })),
 ];
 
 export function eachTile([x0, y0, x1, y1]: Area, visit: (x: number, y: number) => void) {

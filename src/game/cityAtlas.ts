@@ -7,6 +7,7 @@ import { hillMap, hillSize, isHillMap, type HillExit, type HillMapId, type MapSi
 import { MAP_LINKS, TOWN_ENDS } from './mapLinks';
 import { isMapId, portalsOf } from './maps';
 import { isVilla } from './tower';
+import { TOWN_STOPS } from './townPlan';
 import type { Tile } from './world';
 
 /**
@@ -116,7 +117,7 @@ export function citySights(id: ContinentId): { sprite: SpriteName; x: number; y:
 
 /** 이 구역의 정류장 표지판 칸 가운데(맵 칸 좌표) */
 export function cityStops(id: ContinentId): Point[] {
-  return id === TOWN ? [] : (hillMap(id).stops ?? []).map(({ x, y }) => ({ x: x + 0.5, y: y + 0.5 }));
+  return (id === TOWN ? TOWN_STOPS : (hillMap(id).stops ?? [])).map(({ x, y }) => ({ x: x + 0.5, y: y + 0.5 }));
 }
 
 let inside: Map<string, { map: HillMapId; x: number; y: number }> | null = null;

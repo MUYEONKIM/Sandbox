@@ -8,6 +8,7 @@ import { roomBoards } from './cityRooms';
 import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
+import { TOWN_STOPS } from './townPlan';
 
 /**
  * 정류장과 탈것(2026-12-24 건물 틀). 자료는 맵 자료(hillMaps.ts HillStop·HillRide)에 있고 여기는 맵 id를 모른다.
@@ -22,7 +23,7 @@ import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
  */
 
 export interface BusStop {
-  map: HillMapId;
+  map: string;
   name: string;
   stand: Tile;
 }
@@ -53,12 +54,14 @@ function walkGroup(map: string) {
 /** 두 맵이 걸어서 이어지는지. 같은 맵이면 늘 참이다. */
 export const walkable = (a: string, b: string) => a === b || (walkGroup(a) !== undefined && walkGroup(a) === walkGroup(b));
 
-const stopsOf = (map: string): readonly HillStop[] => (isHillMap(map) ? (hillMap(map).stops ?? []) : []);
+/** 시작마을(옛 방식 맵)의 정류장은 townPlan.ts TOWN_STOPS다. 표지판 그림은 그쪽 소품으로 선다. */
+const TOWN = 'plains';
+const stopsOf = (map: string): readonly HillStop[] => (isHillMap(map) ? (hillMap(map).stops ?? []) : map === TOWN ? TOWN_STOPS : []);
 const ridesOf = (map: string): readonly HillRide[] => (isHillMap(map) ? (hillMap(map).rides ?? []) : []);
 
-/** from 맵의 정류장 here에서 갈 수 있는 정류장들: 걸어서도 닿는 맵의 것만, 맵 자료에 적은 차례로 */
-export function busStopsFrom(from: HillMapId, here: HillStop, maps: readonly HillMapId[]): BusStop[] {
-  return maps.flatMap((map) =>
+/** from 맵의 정류장 here에서 갈 수 있는 정류장들: 걸어서도 닿는 맵의 것만, 시작마을을 앞에 두고 맵 자료에 적은 차례로 */
+export function busStopsFrom(from: string, here: HillStop, maps: readonly HillMapId[]): BusStop[] {
+  return [TOWN, ...maps].flatMap((map) =>
     walkable(from, map)
       ? stopsOf(map)
           .filter((s) => s !== here)
@@ -314,7 +317,6 @@ export class CityTransit {
 
   private openStops(stop: HillStop) {
     const from = this.host.mapId();
-    if (!isHillMap(from)) return;
     const stops = busStopsFrom(from, stop, this.host.maps());
     openPickList(
       this.host.root(),

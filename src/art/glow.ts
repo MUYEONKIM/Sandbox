@@ -183,9 +183,9 @@ function cityLights(): Record<string, FixedLight[]> {
     out[`${name}-x-back`] = at.map((t) => ({ look, gx: 0.1, gy: t * w }));
   };
   for (const tone of ['a-red', 'a-blue', 'b-mint', 'b-pink', 'c-yellow', 'd-teal', 'e-coral', 'f-lilac']) add(`hill:houses/${tone}`, 3, 3, [0.5]);
-  for (const name of ['land/ct-home', 'land/ct-home-b']) add(name, 3, 3, [0.5]);
-  for (const name of ['land/ct-shop', 'land/ct-shop-b']) add(name, 5, 4, [0.3, 0.7]);
-  add('hill:villa/house', 7, 7, [0.25, 0.75]);
+  for (const name of ['land/ct-home', 'city/hm-a-warm', 'city/hm-b-warm', 'city/hm-d-brick']) add(name, 3, 3, [0.5]);
+  add('land/ct-shop', 5, 4, [0.3, 0.7]);
+  add('hill:villa/house', 8, 6, [0.25, 0.75]);
   // 전망 탑 산: 승강장 둘의 문과 창, 탑의 문(꼭대기 등불은 아래 towerLights)
   add('city/tw-station', 4, 5, [0.5], 'tower_door');
   add('city/tw-upper', 4, 5, [0.5], 'tower_door');

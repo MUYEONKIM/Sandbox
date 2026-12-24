@@ -9,7 +9,10 @@ import { villaSite } from './villaSite';
  * 같은 문 포탈(걸어서 지나가는 문, maps.ts Portal.door)로 바꿔 준다. 맵 id를 아는 코드는 없다.
  */
 
-/** 빌라 건물(시작마을 것과 같은 그림·같은 문 그림 줄, maps.ts VILLA·VILLAGE_DOORS). 옮겼을 때 그 맵의 건물 목록에 낀다(villaSite.ts). */
+/**
+ * 빌라 건물(시작마을 것과 같은 그림·같은 문 그림 줄, maps.ts VILLA·VILLAGE_DOORS). 옮겼을 때 그 맵의 건물 목록에 낀다(villaSite.ts).
+ * 문 칸은 그려진 문 바로 아래인 여섯째 칸이다(2026-12-25, 시작마을에서는 넷째 칸이라 그림의 문보다 두 칸 왼쪽이었다).
+ */
 const VILLA_AWAY = (x: number, y: number): HillBuilding => ({
   sprite: 'villa/house',
   x,
@@ -17,7 +20,7 @@ const VILLA_AWAY = (x: number, y: number): HillBuilding => ({
   w: 8,
   d: 6,
   name: '빌라',
-  door: { to: 'villa1', face: 'y', at: 3, swing: { w: 17, h: 33, x: 82, y: 157, row: 233 } },
+  door: { to: 'villa1', face: 'y', at: 5, nudge: 2, swing: { w: 17, h: 33, x: 82, y: 157, row: 233 } },
 });
 
 /** 이 맵에 서는 건물들: 맵 자료에 적은 것과, 이 맵으로 옮긴 빌라 */
@@ -67,6 +70,7 @@ export function buildingSpec(id: MapId, at: { sprite: string; x: number; y: numb
           front: spot.front,
           walkIn: spot.walkIn,
           old: spot.front,
+          ...(b.door.nudge ? { nudge: b.door.nudge } : {}),
           ...(swing ? { frame: { w: swing.w, h: swing.h }, art: { x: swing.x, y: swing.y }, row: swing.row, sheet: swing.sheet } : {}),
         }
       : undefined;

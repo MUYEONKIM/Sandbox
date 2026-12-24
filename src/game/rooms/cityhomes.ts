@@ -17,22 +17,32 @@ type Floor = Zone[4];
 type Look = RoomDef['look'];
 
 export type HouseKind = 'two' | 'floor' | 'studio';
-type Style = 0 | 1 | 2 | 3;
+type Style = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
-/** 동네의 집들: 맵 id, 견본, 꾸밈 번호. 견본마다 네 채씩이고 차례는 바깥 맵의 집 차례(hills/cityhomesDoors.ts)에 맞췄다. */
+/**
+ * 동네의 집들: 맵 id, 견본, 꾸밈 번호. 차례는 바깥 맵의 집 차례(hills/cityhomes.ts의 buildings)다.
+ * 견본은 바깥 그림에 맞춘다: 두 층으로 그려진 집은 두 층 집, 낮은 집은 좌식 집, 지붕창이 있는 집은 작업실 집.
+ * 꾸밈 번호 4부터는 벽 빛깔은 0~3을 다시 쓰고 가구와 깔개는 한 칸씩 밀려, 같은 견본의 다른 집과 겹치지 않는다(pick).
+ */
 export const CITY_HOUSES = [
   { id: 'ch_h01', kind: 'floor', style: 0 },
   { id: 'ch_h02', kind: 'two', style: 0 },
   { id: 'ch_h03', kind: 'floor', style: 1 },
   { id: 'ch_h04', kind: 'two', style: 1 },
-  { id: 'ch_h05', kind: 'floor', style: 2 },
-  { id: 'ch_h06', kind: 'studio', style: 0 },
+  { id: 'ch_h05', kind: 'studio', style: 0 },
+  { id: 'ch_h06', kind: 'two', style: 2 },
   { id: 'ch_h07', kind: 'studio', style: 1 },
-  { id: 'ch_h08', kind: 'two', style: 2 },
-  { id: 'ch_h09', kind: 'studio', style: 2 },
-  { id: 'ch_h10', kind: 'two', style: 3 },
+  { id: 'ch_h08', kind: 'two', style: 3 },
+  { id: 'ch_h09', kind: 'floor', style: 2 },
+  { id: 'ch_h10', kind: 'two', style: 4 },
   { id: 'ch_h11', kind: 'floor', style: 3 },
-  { id: 'ch_h12', kind: 'studio', style: 3 },
+  { id: 'ch_h12', kind: 'studio', style: 2 },
+  { id: 'ch_h13', kind: 'floor', style: 4 },
+  { id: 'ch_h14', kind: 'two', style: 5 },
+  { id: 'ch_h15', kind: 'floor', style: 5 },
+  { id: 'ch_h16', kind: 'two', style: 6 },
+  { id: 'ch_h17', kind: 'studio', style: 3 },
+  { id: 'ch_h18', kind: 'floor', style: 6 },
 ] as const satisfies readonly { id: string; kind: HouseKind; style: Style }[];
 
 type House = (typeof CITY_HOUSES)[number];
@@ -47,7 +57,8 @@ export const CITY_SHOP_SPOT: readonly [number, number] = [13, 1];
 /** 집들이 나가는 바깥 맵 */
 const OUT = 'cityhomes';
 
-const pick = <T>(list: readonly T[], style: number): T => list[style % list.length];
+/** 꾸밈 번호로 고른다. 벽 빛깔(wall)은 번호를 넷으로 나눈 나머지로, 그 밖은 4부터 한 칸씩 밀어 고른다. */
+const pick = <T>(list: readonly T[], style: number, wall = false): T => list[(wall ? style & 3 : style + (style >> 2)) % list.length];
 
 // ───────── 가. 두 층 집 ─────────
 // 1층 14 × 12: 뒤 오른쪽 벽을 따라 계단, 부엌, 냉장고와 창 아래 조리대. 부엌 앞에 식탁, 왼쪽 벽난로 둘레가 거실, 문 앞이 현관이다.
@@ -67,7 +78,7 @@ function twoDown(id: string, s: Style): RoomDef {
   return {
     name: '집 1층',
     size: [14, 12],
-    look: pick(TWO_LOOK, s),
+    look: pick(TWO_LOOK, s, true),
     out: { at: 8, to: OUT, art: 'wood' },
     steps: [{ x: 4, y: 0, to: `${id}_up`, label: '2층', stand: [0, 1] }],
     zones: [
@@ -154,7 +165,7 @@ function twoUp(id: string, s: Style): RoomDef {
   return {
     name: '집 2층',
     size: [12, 10],
-    look: pick(TWO_LOOK, s),
+    look: pick(TWO_LOOK, s, true),
     steps: [{ x: 0, y: 0, to: id, label: '1층', stand: [4, 1] }],
     zones: [
       [6, 0, 11, 4, pick(TWO_RUG, s + 1)],

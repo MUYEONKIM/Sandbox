@@ -2224,9 +2224,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const [l, r] = a.x < b.x ? [a, b] : [b, a];
         face.frame = r.y > l.y ? 'l' : 'r';
         const seen = v.dx > 0 || v.dy > 0;
+        // 그려진 문이 칸 가운데에서 벗어난 건물(door.nudge): 변을 따라 그만큼 옮긴다(변은 가로 16px에 세로 8px).
+        const slide = door?.nudge ?? 0;
         mark
           .setFrame(face.frame)
-          .setPosition(l.x, Math.min(a.y, b.y) - DOOR_MARK.lift - (spec ? this.world.groundLift(p.landing.x, p.landing.y) : 0))
+          .setPosition(l.x + Math.sign(b.x - a.x) * slide, Math.min(a.y, b.y) + (slide * Math.sign(b.y - a.y)) / 2 - DOOR_MARK.lift - (spec ? this.world.groundLift(p.landing.x, p.landing.y) : 0))
           .setVisible(seen)
           .setDepth(depthOf(p.landing.x, p.landing.y) - 1);
         cuts = [];

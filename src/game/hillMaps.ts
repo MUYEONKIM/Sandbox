@@ -7,8 +7,7 @@ import type { Outland } from './outland';
 import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
-import { CITYHOMES, CITYHOMES2 } from './hills/cityhomes';
-import { CITYHOME_DOORS, withDoors } from './hills/cityhomesDoors';
+import { CITYHOMES } from './hills/cityhomes';
 import { CITYTOWER } from './hills/citytower';
 import { CITYPARK } from './hills/citypark';
 import { DESERT } from './hills/desert';
@@ -93,6 +92,8 @@ export interface HillDoor {
   to: string;
   face: 'x' | 'y';
   at: number;
+  /** 그려진 문이 문 칸의 가운데에서 벗어난 만큼(px, 기본 그림에서 면을 따라 at이 커지는 쪽이 +). 눌러서 들어가는 자리를 그림의 문에 맞춘다. */
+  nudge?: number;
   /** 여닫힘 네 장(가로로 0 닫힘 → 3 열림): 그림 묶음, 한 장 크기, 건물 기본 그림 왼쪽 위에서 문 왼쪽 위까지, 묶음 안 줄의 y. sheet를 적지 않으면 doors/village-doors */
   swing?: { sheet?: SpriteName; w: number; h: number; x: number; y: number; row: number };
 }
@@ -254,8 +255,7 @@ export const HILL_MAPS = {
   worldtree: WORLDTREE,
   oldcastle: OLDCASTLE,
   crystal: CRYSTAL,
-  cityhomes: withDoors(CITYHOMES, CITYHOME_DOORS),
-  cityhomes2: CITYHOMES2,
+  cityhomes: CITYHOMES,
   citytower: CITYTOWER,
   citypark: CITYPARK,
 } as const satisfies Record<string, HillMap>;
