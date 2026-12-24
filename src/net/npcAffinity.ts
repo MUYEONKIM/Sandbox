@@ -52,7 +52,7 @@ export function kstDay(ms: number) {
 /** 선물 묶음 하나(서버 content_gift_bundles의 켜진 줄, 2026-12-18 SQL 20261218000000_npc_gift.sql) */
 export interface GiftBundle {
   id: string;
-  kind: 'stash' | 'crop' | 'potion' | 'treat' | 'souvenir';
+  kind: 'stash' | 'crop' | 'potion' | 'treat' | 'souvenir' | 'food';
   item: string;
   count: number;
 }
@@ -80,7 +80,7 @@ export interface GiftResult {
 /** npc_gift가 거절한 까닭(서버 오류 글). 그 밖(끊김 등)은 'failed' */
 export type GiftError = 'limit' | 'not enough' | 'not here' | 'off' | 'failed';
 
-const GIFT_KINDS: readonly GiftBundle['kind'][] = ['stash', 'crop', 'potion', 'treat', 'souvenir'];
+const GIFT_KINDS: readonly GiftBundle['kind'][] = ['stash', 'crop', 'potion', 'treat', 'souvenir', 'food'];
 
 function parseMenu(data: unknown): GiftMenu | null {
   if (!data || typeof data !== 'object') return null;

@@ -1,0 +1,104 @@
+import { spriteUrl } from '../art/sprites';
+import type { CookPlace, FoodStat } from '../net/cooking';
+
+/**
+ * 요리 설비 칸과 음식 그림(2026-12-27). 주방 안 설비(tower.ts ROOM_PROPS.kitchen)와 캠프파이어 석쇠(campfire.ts CAMP_PROPS) 자리에 맞춘다.
+ * 설비를 옮기면 여기 칸도 함께 옮긴다.
+ */
+type Box = [x0: number, y0: number, x1: number, y1: number];
+
+/** 설비가 놓인 칸(끝 칸 포함). 맞닿은 칸에 서서 F(휴대폰은 설비를 누름)로 요리 창을 연다. */
+const STATIONS: Record<CookPlace, Box[]> = {
+  kitchen: [
+    [18, 15, 19, 15], // 화구
+    [15, 18, 16, 19], // 오븐
+    [19, 19, 21, 19], // 조리대
+  ],
+  campfire: [[28, 23, 29, 23]], // 석쇠
+};
+
+const inBox = (x: number, y: number, [x0, y0, x1, y1]: Box) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+/** 설비와 변이 맞닿은 칸인지 */
+const besideBox = (x: number, y: number, [x0, y0, x1, y1]: Box) => (x >= x0 && x <= x1 && (y === y0 - 1 || y === y1 + 1)) || (y >= y0 && y <= y1 && (x === x0 - 1 || x === x1 + 1));
+
+const placeOf = (map: string): CookPlace | null => (map === 'kitchen' || map === 'campfire' ? map : null);
+
+/** 이 칸에 서면 쓸 수 있는 요리 자리. 없으면 null */
+export function cookPlaceAt(map: string, x: number, y: number): CookPlace | null {
+  const place = placeOf(map);
+  return place && STATIONS[place].some((box) => besideBox(x, y, box)) ? place : null;
+}
+
+/** 선 칸에서 누른 칸이 맞닿은 설비인지(휴대폰) */
+export function cookPlaceTapped(map: string, me: { x: number; y: number }, goal: { x: number; y: number }): CookPlace | null {
+  const place = placeOf(map);
+  return place && STATIONS[place].some((box) => inBox(goal.x, goal.y, box) && besideBox(me.x, me.y, box)) ? place : null;
+}
+
+/** 음식 그림 한 장(kitchen/foods.png, 16×16씩 가로로)에서의 차례. 서버 foods.sort와 같다. */
+const FOOD_ORDER = [
+  'baked_potato',
+  'grilled_crucian',
+  'mushroom_skewer',
+  'grilled_corn',
+  'fish_skewer',
+  'veggie_salad',
+  'carrot_stirfry',
+  'fish_chips',
+  'potato_soup',
+  'braised_crucian',
+  'eggplant_stirfry',
+  'corn_soup',
+  'clear_fish_soup',
+  'tomato_stew',
+  'veggie_gratin',
+  'set_meal',
+  'tomato_fish_stew',
+  'sweetfish_plate',
+  'octopus_salad',
+  'sea_stew',
+  'fisher_table',
+];
+const ICON = 16;
+
+/** 음식 그림을 보이는 칸(배경 한 장에서 자리만 옮긴다). 모르는 음식이면 빈 칸 */
+export function foodIcon(parent: HTMLElement, id: string) {
+  const icon = document.createElement('i');
+  icon.className = 'food-icon';
+  const at = FOOD_ORDER.indexOf(id);
+  if (at >= 0) {
+    icon.style.backgroundImage = `url(${spriteUrl('kitchen/foods')})`;
+    icon.style.backgroundPosition = `${(at * 100) / (FOOD_ORDER.length - 1)}% 0`;
+  }
+  parent.append(icon);
+  return icon;
+}
+
+const urls = new Map<string, string>();
+let sheet: HTMLImageElement | null = null;
+/** 음식 그림을 읽어 둔다(선물 창이 img 주소를 쓴다). */
+export function loadFoodIcons() {
+  if (sheet) return;
+  sheet = new Image();
+  sheet.src = spriteUrl('kitchen/foods');
+}
+
+/** 음식 그림 한 칸을 img 주소로(선물 창). 그림을 아직 읽지 못했으면 빈 글 */
+export function foodIconUrl(id: string) {
+  const at = FOOD_ORDER.indexOf(id);
+  if (at < 0) return '';
+  const known = urls.get(id);
+  if (known) return known;
+  loadFoodIcons();
+  if (!sheet?.complete || !sheet.naturalWidth) return '';
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = ICON;
+  canvas.getContext('2d')!.drawImage(sheet, at * ICON, 0, ICON, ICON, 0, 0, ICON, ICON);
+  const url = canvas.toDataURL();
+  urls.set(id, url);
+  return url;
+}
+
+const STAT_NAMES: Record<FoodStat, string> = { hp: 'HP', atk: 'ATK', def: 'DEF', agi: 'AGI', luc: 'LUC', all: '모든 스텟' };
+/** 버프 글: 스텟 이름과 +%만 */
+export const buffText = (stat: FoodStat, pct: number) => `${STAT_NAMES[stat]} +${pct}%`;

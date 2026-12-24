@@ -153,6 +153,13 @@ export class FishBook {
     return this.loading;
   }
 
+  /** 가방의 수를 서버 값으로 다시 맞춘다(요리에 물고기를 쓴 뒤, 2026-12-27). */
+  reload(): Promise<void> {
+    this.loaded = false;
+    this.triedAt = -Infinity;
+    return this.load();
+  }
+
   /** 서버 차례(도감 차례) */
   get all(): readonly Fish[] {
     return [...this.items.values()];

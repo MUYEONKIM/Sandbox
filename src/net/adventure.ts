@@ -91,6 +91,8 @@ export interface AdvPowerView extends AdvStats {
   fx: AdvFx;
   /** 장착 무기 효과(서버가 셈). 장착이 없으면 null. flat은 장착 몫 고정 포인트 */
   equip: { weapon: string; stat: AdvStat; pct: number; flat: number; fx: AdvEquipFx | null; value: number } | null;
+  /** 이번 판에 붙은 음식(2026-12-27 요리). 없으면 null, 예전 서버는 없음 */
+  food?: { id: string; name: string; stat: 'hp' | 'atk' | 'def' | 'agi' | 'luc' | 'all'; pct: number } | null;
 }
 
 /** 나누기 1~3 한 칸(서버 adventure_players.presets, 2026-11-28). 비율은 스텟마다 0~10, 합 1 이상. */

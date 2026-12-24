@@ -60,6 +60,7 @@ import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
 import { heartBook } from './net/heartScene';
+import { setupCooking } from './ui/foodBag';
 import { fishBook } from './net/fishing';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
@@ -543,6 +544,9 @@ function enterGame(
   void session.myMemos().then((memos) => groundUi.setHeld(memos));
 
   const scene = new GameScene(inventory, hud, keys, chat, tags, minimap, session, economy, office, shop, castle, fame, elevator, casino, notices, board, wanted, exchange, market, groundUi, dungeon, dungeonData.monsters, coop, forge, adventure, adventureWindow, chapterMap, new BoxUi(root, session, economy, groundUi), worldMap);
+
+  // 요리(2026-12-27): 요리 창, 인벤토리 '음식' 탭
+  scene.cookWindow = setupCooking(root, hud, economy, adventure);
 
   const petPanel = wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 

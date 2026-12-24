@@ -1,3 +1,5 @@
+import { buffText } from '../game/cooking';
+import { cookBook } from '../net/cooking';
 import { adventureArt, HERO_ART, itemIcon, loadAdventureArt, weaponIcon } from '../art/adventureArt';
 import { bigText, type Adventure } from '../game/adventure';
 import { bpDots } from '../game/adventureBattle';
@@ -581,6 +583,9 @@ export class AdventureWindow {
     else element('adv-status-dim', s).textContent = baseText;
     line('adv-status-right', s, [[goldText(BigInt(view.townGold)), 'adv-gold']]);
     if (view.inRun) element('adv-status-dim', s).textContent = baseText;
+    // 음식(2026-12-27 요리): 판 중에는 이 판에 붙은 것, 아니면 먹어 둔 것. 이름과 +%만
+    const meal = view.inRun ? view.power.food : cookBook.meal;
+    if (meal) element('adv-status-dim adv-food', s).textContent = `${meal.name} ${buffText(meal.stat, meal.pct)}`;
   }
 
   private renderEnter(view: AdvView) {

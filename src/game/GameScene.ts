@@ -26,6 +26,8 @@ import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
+import { cookPlaceAt, cookPlaceTapped } from './cooking';
+import type { CookWindow } from '../ui/cooking';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
 import { heartBook } from '../net/heartScene';
@@ -864,6 +866,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private armSent: HeldArm | null = null;
   /** 내 펫(2026-11-28): 상태는 PetCare(main.ts가 넣음), 마지막으로 알린 '종류:기분'. 횃불·무기와 같은 0.3초 묶음으로 알린다. */
   petCare: PetCare | null = null;
+  /** 요리 창(2026-12-27, main.ts가 건다) */
+  cookWindow: CookWindow | null = null;
   private petSent = '';
   /** NPC 친밀도(2026-12-11 NPC 생활 3단계, net/npcAffinity.ts). 서버 시각 차이도 여기서 잰다(F-05). */
   private readonly affinity = new NpcAffinity();
@@ -4647,7 +4651,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.keys.takeWork()) this.fishing.key();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -4889,6 +4893,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (inReach(this.me.tile, goal) && this.useFurniture(goal)) return;
     // 캠프파이어 맵: 고리 칸에 서서 불(화덕)을 누르면 장작 넣기(기획 4 "휴대폰은 불을 누름")
     if (this.mapId === 'campfire' && goal.x >= 22 && goal.x <= 24 && goal.y >= 22 && goal.y <= 24 && this.campFuelKey()) return;
+    // 요리 설비(주방 화구·오븐·조리대, 캠프파이어 석쇠): 맞닿은 칸에 서서 설비를 누르면 요리 창
+    if (this.cookKey(goal)) return;
     this.workGoal = null;
     if (this.tapWalkDoor(wx, wy)) return;
     if (!this.tapJump(goal)) this.walkTo(goal);
@@ -9787,6 +9793,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!this.campArtUsed) return;
     this.campArtUsed = false;
     for (const name of CAMP_ONLY_TEXTURES) if (this.textures.exists(name)) this.textures.remove(name);
+  }
+
+  /** 요리 설비에 맞닿은 칸에서 F(휴대폰은 그 설비를 누름): 요리 창을 연다. 그런 칸이면 true */
+  private cookKey(tapped?: Tile) {
+    if (!this.cookWindow || !this.canAct) return false;
+    const { x, y } = this.me.tile;
+    const place = tapped ? cookPlaceTapped(this.mapId, this.me.tile, tapped) : cookPlaceAt(this.mapId, x, y);
+    if (!place) return false;
+    // 서버가 내가 있는 맵을 본다: 자리 저장이 닿은 뒤에 연다.
+    void this.session.flush();
+    this.cookWindow.open(place);
+    return true;
   }
 
   /**

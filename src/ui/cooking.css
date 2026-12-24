@@ -1,0 +1,217 @@
+/* 요리 창과 인벤토리 '음식' 탭(2026-12-27, cooking.ts). 창 틀은 .modal 그대로다. 크기와 색은 제가 정한 것이다. */
+#hud .modal.cook-window {
+  width: min(520px, 100%);
+  overflow: hidden;
+}
+
+.cook-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.food-icon {
+  flex: none;
+  display: block;
+  width: 32px;
+  height: 32px;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+  image-rendering: pixelated;
+}
+
+.cook-pot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  font-size: 15px;
+}
+
+.cook-pot-name {
+  flex: 1;
+  font-weight: 700;
+}
+
+.cook-pot-empty {
+  flex: 1;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.cook-pot-left {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  max-height: min(340px, calc(100vh - 330px));
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.cook-station {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+#hud .cook-food {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  color: var(--text);
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  border-image: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#hud .cook-food.chosen {
+  border-color: var(--gold);
+}
+
+#hud .cook-food.short .food-icon {
+  opacity: 0.55;
+}
+
+.cook-food-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.cook-food-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.cook-food-name {
+  font-weight: 700;
+}
+
+.cook-food-buff {
+  flex: 1;
+  font-size: 13px;
+}
+
+.cook-food-time {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.cook-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cook-need.short {
+  color: #b3402e;
+  font-weight: 700;
+}
+
+.cook-order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cook-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#hud .cook-order .modal-button,
+#hud .cook-pot .modal-button {
+  white-space: nowrap;
+}
+
+.cook-amount {
+  min-width: 48px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.cook-message {
+  font-size: 14px;
+  text-align: center;
+}
+
+/* 인벤토리 '음식' 탭: 폭과 높이는 '먹이' 탭(.pet-bag)과 같다. */
+.food-bag {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: calc(var(--slot-size) * 9 + 32px);
+  max-width: calc(100vw - 56px);
+  overflow-y: auto;
+  height: calc(var(--slot-size) * 4 + 12px);
+  max-height: calc(100vh - var(--bottom-bar) - 230px);
+}
+
+.food-bag-meal {
+  padding: 2px 6px;
+  font-size: 14px;
+}
+
+.food-bag-row {
+  display: grid;
+  grid-template-columns: 32px 1fr max-content max-content max-content;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px;
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  font-size: 14px;
+}
+
+.food-bag-row .count {
+  font-weight: 700;
+}
+
+#hud .food-bag-row .modal-button {
+  padding: 2px 10px;
+  font-size: 14px;
+}
+
+/* 모험 창 상태 칸의 음식 줄: 두 칸을 다 쓴다. */
+.adv-food {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .cook-list {
+    max-height: calc(100vh - 300px);
+  }
+
+  #hud .cook-order .modal-button {
+    padding: 5px 10px;
+  }
+
+  .cook-amount {
+    min-width: 36px;
+  }
+
+  .cook-food-head {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+}
