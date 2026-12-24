@@ -54,16 +54,21 @@
 6. 정리: `await sandbox.session.flush(); localStorage.clear(); location.reload()`, 그다음 `docker exec supabase_db_iso-sandbox psql -U postgres -tAc "delete from auth.users where email like 'look-%@example.test'"`. 로컬 프로필이 사용자의 `test` 하나만 남았는지 본다. 창 크기를 desktop으로 되돌린다.
 7. `npm run build`
 
-## 3. SQL이 있는 변경 (끝: 사용자가 실행했다고 말하고, 확인 가능한 것은 확인함)
+## 3. SQL이 있는 변경 (끝: 총괄이 운영에 넣고, 확인 칸이 모두 true)
 
 - 새 파일 `supabase/migrations/<YYYYMMDDHHMMSS>_<이름>.sql`. 함수를 고칠 때는 이전 마이그레이션의 본문을 복사해 필요한 줄만 바꾸고, `diff`로 바뀐 줄만 확인한다.
 - **실제 서버는 2026-11-25부터 이 PC의 자체 운영 Supabase다**(공식 docker compose, 컨테이너 `supabase-db`·`supabase-rest`·`supabase-auth`·`realtime-dev.supabase-realtime` 등, 개발용 로컬 스택 `supabase_*_iso-sandbox`와 따로). 밖에서는 Tailscale Funnel 주소 `https://its-sandbox.tailc69c42.ts.net`로 들어온다(`/auth/v1`, `/rest/v1`, `/realtime/v1`, `/functions/v1`만 열림, 함수 길은 2026-12-18부터). 자세한 것은 코드 세션 4의 공유 노트 `self-host-plan.md`. 예전 Supabase 프로젝트 `aodoapomrddwfamvwwzb`는 일시 중지했고 한 달 동안 되돌리기용으로 둔다.
-- 사용자에게 파일 경로를 주고 이 PC의 운영 관리 화면(Studio, `http://127.0.0.1:8100`) SQL Editor에서 실행해 달라고 한다. 되돌릴 수 없는 내용(표 삭제, 플레이어 위치 이동)은 미리 말한다.
-- 실행 여부는 이 PC에서 운영 DB를 직접 읽어 확인한다(읽기만, 바꾸지 않는다). 확인 쿼리는 파일 맨 위 것을 쓴다.
+- 운영 SQL은 **총괄 세션이 직접 실행한다**(2026-12-24 사용자 "앞으로도 계속". 그 전에는 사용자가 Studio에서 실행했다). 차례:
+  1. 화면(사진)이 확정됐고 나머지 배포 조건이 모두 통과한 뒤, 푸시 바로 앞에 한다.
+  2. 백업: `powershell -ExecutionPolicy Bypass -File C:\Users\its\its-sandbox-server\backup\backup-prod.ps1`. 새 폴더에 `full.dump`가 있고 `D:\its-sandbox-backup\daily\FAILED.txt`가 없어야 한다. 실패하면 멈춘다.
+  3. 로컬 DB에서 두 번 실행해 통과한 **그 파일 그대로**, 한 트랜잭션으로 넣는다: `docker exec -i supabase-db psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 < <파일>`(Git Bash). 역할은 Studio와 같은 `postgres`다.
+  4. 아래 읽기 전용 확인을 돌린다. 모두 true면 푸시하고, 하나라도 아니면 푸시하지 않고 사용자에게 바로 알린다.
+- 플레이어의 재화, 물건, 기록을 지우거나 줄이는 SQL(표 삭제, 위치 이동 포함)은 실행하기 전에 사용자에게 묻는다. 작업 세션은 운영 DB에 쓰지 않는다.
+- 확인은 읽기 전용으로 한다. 확인 쿼리는 파일 맨 위 것을 쓴다.
   ```bash
   docker exec supabase-db psql -U postgres -c "begin read only;" -c "<확인 쿼리>" -c "rollback;"
   ```
-  운영 DB에 쓰는 일(SQL 실행, 값 고치기)은 사용자가 관리 화면에서 한다. 개발용 로컬 DB는 지금처럼 `npx supabase migration up`으로만 바꾼다(컨테이너 이름이 다르니 헷갈리지 않는다).
+  개발용 로컬 DB는 지금처럼 `npx supabase migration up`으로만 바꾼다(컨테이너 이름이 다르니 헷갈리지 않는다).
 - SQL이 있는 배포마다 확인 쿼리에 권한 다섯 칸을 붙인다(`20261128410000_profiles_grants.sql` 머리말에서 복사: profiles 고칠 칸 네 개, 그 밖엔 읽기만, anon 권한 없음, RLS 꺼진 표·뷰에 쓰기 권한 없음, 쓰기 정책 셋, 2026-12-13 장식·바닥 지우기 SQL부터 다섯: `blocks:DELETE,blocks:INSERT,profiles:UPDATE,town_decor_removed:INSERT,town_floor_removed:INSERT`, 그 뒤 SQL은 `20261213100000_town_decor_removed.sql` 머리말의 다섯 칸을 복사). 2026-11-28에 운영 profiles가 표 전체 권한으로 열려 있던 것을 펫 확인 쿼리가 찾았다(자체 운영으로 옮기며 기본 권한이 다시 붙음). 새 표는 Supabase 기본값 때문에 anon·authenticated에 모든 권한이 붙으니 마이그레이션에서 `revoke all`부터 한다. 화면 쓰기 정책을 새로 더하면 다섯째 칸의 값도 고친다.
 - 바깥 주소로 확인할 때의 공개 키는 운영 `prod\.env`의 `ANON_KEY`(= `gh variable list`의 `VITE_SUPABASE_KEY`)다. 문서와 노트에는 키 값을 적지 않는다.
   ```bash
