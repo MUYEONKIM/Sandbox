@@ -2,6 +2,7 @@ import { Rng } from '../art/pixels';
 import { BLOCKS, footprintOf, isFlat, type BlockId } from '../blocks';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
+import { KITCHEN_FURNITURE } from './kitchenRoom';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { CAMP_TREES } from './campfire';
@@ -232,7 +233,8 @@ export function generateMap(id: MapId): GameMap {
       }
     }
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구처럼 막되 깔개(납작한 것)는 밟고 지나간다.
-    for (const { id: block, x, y } of homeFurniture(id)) {
+    // 주방 안 가구(2026-12-24, kitchenRoom.ts)도 같은 길이다.
+    for (const { id: block, x, y } of id === 'kitchen' ? KITCHEN_FURNITURE : homeFurniture(id)) {
       if (isFlat(block)) continue;
       const { x0, y0, a, b } = footprintOf(block, x, y);
       for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;

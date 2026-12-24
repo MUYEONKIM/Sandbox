@@ -13,7 +13,7 @@ import {
   paintRailing,
 } from '../art/interior';
 import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, type Art } from '../art/props';
-import { ensureSprites, spriteViews, groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
+import { ensureSprites, kitchenRoomSprites, spriteViews, groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle, type NpcTalkOptions } from '../ui/npcTalk';
@@ -77,6 +77,7 @@ import { addFrameOnce, townTileFrame } from '../townTiles';
 import { TOWN_SNOW_FRAMES } from '../townDecor';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
+import { KITCHEN_FURNITURE } from './kitchenRoom';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
@@ -2554,6 +2555,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
     else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
+    // 주방 안 가구(2026-12-24, kitchenRoom.ts): 같은 길
+    else if (id === 'kitchen') this.showCafeFurniture(KITCHEN_FURNITURE);
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -5843,8 +5846,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.traveling = false;
       onArrive?.();
     };
+    // 주방 안 소품 그림은 처음 들어갈 때 읽는다(2026-12-24). 화면이 어두워지는 동안 읽고, 덜 읽혔으면 다 읽은 뒤에 들어간다.
+    if (to === 'kitchen') void ensureSprites(kitchenRoomSprites());
     cam.once('camerafadeoutcomplete', () => {
       if (this.ahead) this.ahead.arrive = arrive;
+      else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
       else arrive();
     });
     cam.fadeOut(FADE_MS);

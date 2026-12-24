@@ -1,19 +1,16 @@
 import { spriteUrl } from '../art/sprites';
 import type { CookPlace, FoodStat } from '../net/cooking';
+import { KITCHEN_STATIONS } from './kitchenRoom';
 
 /**
- * 요리 설비 칸과 음식 그림(2026-12-27). 주방 안 설비(tower.ts ROOM_PROPS.kitchen)와 캠프파이어 석쇠(campfire.ts CAMP_PROPS) 자리에 맞춘다.
+ * 요리 설비 칸과 음식 그림(2026-12-27). 주방 안 설비(kitchenRoom.ts KITCHEN_PROPS·KITCHEN_STATIONS)와 캠프파이어 석쇠(campfire.ts CAMP_PROPS) 자리에 맞춘다.
  * 설비를 옮기면 여기 칸도 함께 옮긴다.
  */
 type Box = [x0: number, y0: number, x1: number, y1: number];
 
 /** 설비가 놓인 칸(끝 칸 포함). 맞닿은 칸에 서서 F(휴대폰은 설비를 누름)로 요리 창을 연다. */
 const STATIONS: Record<CookPlace, Box[]> = {
-  kitchen: [
-    [18, 15, 19, 15], // 화구
-    [15, 18, 16, 19], // 오븐
-    [19, 19, 21, 19], // 조리대
-  ],
+  kitchen: KITCHEN_STATIONS, // 화구, 오븐, 조리대(kitchenRoom.ts)
   campfire: [[28, 23, 29, 23]], // 석쇠
 };
 

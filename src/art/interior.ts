@@ -1,6 +1,8 @@
 import type { Area } from '../game/maps';
 import { turnPoint } from '../iso';
 import { SNAIL_COLORS } from '../game/casino';
+import { KITCHEN_ZONES } from '../game/kitchenRoom';
+import { XMAS } from '../game/xmasFlag';
 import {
   BULL,
   CAFE,
@@ -484,16 +486,46 @@ function plainFloor(): FloorShader {
   };
 }
 
-const KITCHEN_TERRA = [0xb8673f, 0xc0714a, 0xae5f3a, 0xc77b52];
+const KITCHEN_TILE = [0xeadfc8, 0xe3d6bb, 0xf0e7d3];
+const KITCHEN_TERRA = [0xb8673f, 0xc0714a, 0xae5f3a];
+const KITCHEN_PLANK = [0xb07a47, 0xa8733f, 0xb98450, 0x9f6b3a];
+const KITCHEN_STONE = [0x9c9486, 0x8f8779, 0xa8a092, 0x968d7d];
+const KITCHEN_SILL = 0x5e3d24;
 
-/** 주방 안 바닥(2026-12-24 요리, 색은 디자인 세션 15 make-kitchen-room): 반 칸 크기 테라코타 타일과 어두운 줄눈. 문 발판은 방마다 그리는 것을 그대로 쓴다. */
+/**
+ * 주방 안 바닥(2026-12-24 다시 꾸미기, 색과 무늬는 제가 정한 것). 구역마다 다르다(kitchenRoom.ts KITCHEN_ZONES).
+ * 열린 주방은 반 칸 크기 크림·테라코타 체크 타일, 저장고는 판석, 홀은 x 방향으로 긴 나무 마루. 구역 사이에는 어두운 나무 문지방 줄을 둔다.
+ */
 function kitchenFloor(): FloorShader {
+  const { tileX, tileY, storeX, storeY } = KITCHEN_ZONES;
   return (gx, gy, sx, sy) => {
-    if (frac(gx * 2) < 0.06 || frac(gy * 2) < 0.06) return 0x8a5a44;
-    const tx = Math.floor(gx * 2);
-    const ty = Math.floor(gy * 2);
-    const c = KITCHEN_TERRA[Math.floor(hash2(tx, ty) * KITCHEN_TERRA.length)];
-    return hash2(sx, sy) > 0.99 ? shade(c, 0.93) : c;
+    const tile = gx < tileX && gy < tileY;
+    const store = gx < storeX && gy >= storeY;
+    if (tile) {
+      if (tileY - gy < 0.1 || tileX - gx < 0.1) return KITCHEN_SILL;
+      if (frac(gx * 2) < 0.06 || frac(gy * 2) < 0.06) return 0xa39178;
+      const tx = Math.floor(gx * 2);
+      const ty = Math.floor(gy * 2);
+      const c = (tx + ty) & 1 ? KITCHEN_TERRA[Math.floor(hash2(tx, ty) * KITCHEN_TERRA.length)] : KITCHEN_TILE[Math.floor(hash2(tx, ty) * KITCHEN_TILE.length)];
+      return hash2(sx, sy) > 0.992 ? shade(c, 0.94) : c;
+    }
+    if (store) {
+      if (gy - storeY < 0.1 || storeX - gx < 0.1) return KITCHEN_SILL;
+      // 판석: 줄마다 반 칸씩 어긋난 크고 작은 돌
+      const row = Math.floor(gy);
+      const off = hash2(row, 7) * 0.6;
+      const col = Math.floor(gx * 0.75 + off);
+      if (frac(gy) < 0.07 || frac(gx * 0.75 + off) < 0.05) return 0x6e675c;
+      const c = KITCHEN_STONE[Math.floor(hash2(col, row) * KITCHEN_STONE.length)];
+      return hash2(sx, sy) > 0.985 ? shade(c, 0.92) : c;
+    }
+    // 홀 마루: 폭 반 칸, 길이 세 칸 널
+    const row = Math.floor(gy * 2);
+    const along = gx / 3 + hash2(row, 3);
+    if (frac(gy * 2) < 0.07) return 0x7d5430;
+    if (frac(along) < 0.012) return 0x7d5430;
+    const c = KITCHEN_PLANK[Math.floor(hash2(Math.floor(along), row) * KITCHEN_PLANK.length)];
+    return hash2(sx, sy) > 0.988 ? shade(c, 0.93) : c;
   };
 }
 
@@ -1356,47 +1388,162 @@ function paintClinicWalls(painter: Painter) {
 
 /** 빈방 벽(이름 없는 방, 2026-11-24 에이전트가 정함): 걸레받이, 무늬 없는 칠한 벽, 천장 아래 가는 테만 둔다. */
 /**
- * 주방 안 벽(2026-12-24 요리, 색은 디자인 세션 15 make-kitchen-room, 모양은 제가 정한 것): 아래는 흰 타일, 위는 회반죽, 맨 위는 들보.
- * 벽마다 나무 선반과 단지, 놋쇠 벽등 둘. 설비 그림(화구 덮개, 오븐 굴뚝)이 벽 가운데를 가리므로 장식은 벽 끝 쪽에 둔다.
+ * 주방 안 벽(2026-12-24 다시 꾸미기, 모양과 색은 제가 정한 것). 벽을 따라 구역이 바뀐다(u는 뒤 모서리에서 잰 px, 칸마다 16).
+ * - 뒤 오른쪽 벽(y 15): 주방 쪽(x 15~30)은 아래 흰 타일·위 회반죽, 화구 뒤는 벽돌, 선반과 단지·걸어 둔 구리 팬. 홀 쪽(x 31~36)은 나무 징두리와 창, 메뉴 칠판.
+ * - 뒤 왼쪽 벽(x 15): 주방 쪽(y 15~20)은 타일과 화덕 굴뚝 벽돌, 가운데(y 21~23)는 시계, 저장고 쪽(y 24~32)은 거친 돌벽과 선반·마늘 타래·작은 창.
+ * 벽에 그린 것이라 이 벽이 앞 변이 되는 방향에서는 함께 사라진다. 크리스마스(XMAS)에는 들보 아래 전구 줄과 창 옆 리스를 더한다.
  */
 function paintKitchenWalls(painter: Painter) {
   const TILES = [0xf4f1ea, 0xeeeae1, 0xf7f5ef];
   const PLASTER = 0xf1e3c6;
   const BEAM = 0x5e3d24;
+  const BRICK = [0xb8553a, 0xa94a33, 0xc06044];
+  const STONE = [0xb9b0a0, 0xaaa191, 0xc4bcad];
   const JARS = [0xc8413b, 0xd8a845, 0x6fae5a, 0xefe6cf, 0x8a5a3c];
+  const COPPER = [0xd98a4e, 0xb96a36, 0xf0b27a];
+  const BULBS = [0xe5484d, 0xf2c14e, 0x5fb760, 0x4f8fe0];
+  const { tileX, tileY, storeY } = KITCHEN_ZONES;
+  const brick = (u: number, v: number, k: number) => {
+    const row = Math.floor(v / 4);
+    const uu = u + (row & 1) * 4;
+    return v % 4 === 3 || uu % 8 === 7 ? 0x7c3a2a : BRICK[Math.floor(hash2(uu >> 3, row + k) * BRICK.length)];
+  };
   for (const wall of painter.backWalls) {
     const length = painter.length(wall);
-    const lamps = [Math.round(length * 0.36), Math.round(length * 0.86)];
+    const right = wall === 'right';
+    // 주방 구역 끝(px), 저장고 시작(px, 왼쪽 벽만)
+    const kitchenEnd = (right ? tileX : tileY) * 16;
+    const storeFrom = right ? length : storeY * 16;
     painter.wallRect(wall, 0, length, 0, WALL_H, (u, v) => {
-      if (v < 6) return v === 5 ? 0x7a5a40 : 0x4a3626;
-      if (v < 34) {
-        const row = Math.floor((v - 6) / 7);
-        const k = u + (row & 1) * 4;
-        if ((v - 6) % 7 === 6 || k % 8 === 7) return 0xc9c3b6;
-        return TILES[Math.floor(hash2(k >> 3, row + (wall === 'left' ? 40 : 0)) * TILES.length)];
-      }
-      if (v < 37) return v === 34 ? 0x8f1f1c : 0xc8413b;
       if (v >= WALL_H - 6) return v === WALL_H - 6 ? 0x4a3020 : u % 32 === 0 ? 0x4a3020 : v === WALL_H - 1 ? 0x7a5636 : BEAM;
-      let c: Color = (u * 5 + v * 3) % 31 === 0 ? 0xe6d5b2 : PLASTER;
-      for (const at of lamps) {
-        const r = Math.hypot((u - at) * 0.8, v - 58);
-        if (r < 14) c = mix(c, 0xffe2a0, Math.round((1 - r / 14) * 3) * 0.16);
+      if (u < kitchenEnd) {
+        // 타일 벽
+        if (v < 5) return v === 4 ? 0x7a5a40 : 0x4a3626;
+        if (v < 40) {
+          const row = Math.floor((v - 5) / 7);
+          const k = u + (row & 1) * 4;
+          if ((v - 5) % 7 === 6 || k % 8 === 7) return 0xc9c3b6;
+          return TILES[Math.floor(hash2(k >> 3, row + (right ? 0 : 40)) * TILES.length)];
+        }
+        if (v < 43) return v === 40 ? 0x8f1f1c : 0xc8413b;
+        return (u * 5 + v * 3) % 31 === 0 ? 0xe6d5b2 : PLASTER;
       }
-      return c;
+      if (u >= storeFrom) {
+        // 저장고 돌벽
+        const row = Math.floor(v / 9);
+        const uu = u + (row & 1) * 7;
+        if (v % 9 === 8 || uu % 14 === 13) return 0x8d8576;
+        return STONE[Math.floor(hash2(Math.floor(uu / 14), row) * STONE.length)];
+      }
+      // 홀: 나무 징두리와 회반죽
+      if (v < 26) return v === 25 ? 0x4a3020 : v < 4 ? 0x4a3626 : u % 8 === 0 ? 0x6b4a32 : v === 24 ? 0x9a6b3c : 0x855a36;
+      return (u * 7 + v * 5) % 37 === 0 ? 0xe6d5b2 : PLASTER;
     });
-    // 놋쇠 벽등
-    for (const at of lamps) {
+    const shelf = (u0: number, u1: number, v: number, seed: number) => {
+      painter.wallRect(wall, u0, u1, v, v + 2, (_u, vv) => (vv === v ? 0x6a4528 : 0x9a6b3c));
+      for (let u = u0 + 2, i = seed; u < u1 - 5; u += 7, i++) {
+        const jar = JARS[i % JARS.length];
+        const h = 5 + (i % 3);
+        painter.wallRect(wall, u, u + 5, v + 2, v + 2 + h, (uu, vv) => (vv === v + 1 + h ? 0x6a4528 : uu === u ? shade(jar, 1.15) : jar));
+      }
+    };
+    const lamp = (at: number) => {
+      painter.wallRect(wall, at - 9, at + 9, 48, 66, (u, v) => {
+        const r = Math.hypot((u - at) * 0.9, v - 58);
+        return r < 9 ? mix(PLASTER, 0xffe2a0, Math.round((1 - r / 9) * 3) * 0.2) : null;
+      });
       painter.wallRect(wall, at - 1, at + 1, 60, 64, () => 0x8a6a2a);
       painter.wallRect(wall, at - 3, at + 3, 55, 60, (_u, v) => (v === 59 ? 0xd8a845 : 0xffe2a0));
+    };
+    // 걸어 둔 구리 팬(레일 하나에 크기가 다른 팬 셋)
+    const pans = (u0: number, v: number) => {
+      painter.wallRect(wall, u0, u0 + 30, v, v + 1, () => 0x4a3626);
+      [5, 9, 7].forEach((size, i) => {
+        const cu = u0 + 5 + i * 10;
+        const cv = v - 4 - size / 2;
+        painter.wallRect(wall, cu, cu + 1, v - 4, v, () => 0x4a3626);
+        painter.wallRect(wall, cu - 5, cu + 6, cv - 5, cv + 6, (u, vv) => {
+          const r = Math.hypot(u - cu, vv - cv);
+          return r > size / 2 + 0.6 ? null : r > size / 2 - 0.6 ? COPPER[1] : u < cu ? COPPER[2] : COPPER[0];
+        });
+      });
+    };
+    if (right) {
+      // 화구 뒤 벽돌(x 22~24)과 양옆 선반·팬
+      painter.wallRect(wall, 108, 164, 5, WALL_H - 6, (u, v) => brick(u, v, 0));
+      shelf(8, 60, 50, 0);
+      shelf(66, 104, 56, 3);
+      pans(170, 62);
+      shelf(206, 250, 50, 1);
+      // 홀 쪽: 메뉴 칠판, 창, 벽등
+      const b0 = kitchenEnd + 8;
+      painter.wallRect(wall, b0, b0 + 22, 32, 62, (u, v) => {
+        if (u === b0 || u === b0 + 21 || v === 32 || v === 61) return 0x6a4528;
+        const line = (v - 36) % 5 === 0 && v < 58 && u > b0 + 3 && u < b0 + 18 - ((v * 7) % 6);
+        return line ? 0xdad6c8 : 0x2f3b36;
+      });
+      const w0 = kitchenEnd + 40;
+      painter.wallRect(wall, w0, w0 + 34, 30, 64, (u, v) => {
+        const x = u - w0;
+        const y = v - 30;
+        if (x === 0 || x === 33 || y === 0 || y === 33) return 0x4a3020;
+        if (x === 1 || x === 32 || y === 1 || y === 32 || x === 16 || x === 17 || y === 16) return 0x855a36;
+        // 창밖: 저녁 하늘빛과 먼 지붕 불빛
+        if (y < 10) return (x * 3 + y) % 11 === 0 ? 0xf2c14e : 0x3b4a6b;
+        return mix(0x3b4a6b, 0x8fa3c8, (y - 10) / 26);
+      });
+      // 창턱 화분
+      painter.wallRect(wall, w0 + 3, w0 + 31, 26, 30, (_u, v) => (v >= 28 ? 0xf7f5ef : 0x9a6b3c));
+      painter.wallRect(wall, w0 + 6, w0 + 12, 30, 35, (u, v) => (v < 32 ? 0xb8673f : (u + v) % 2 ? 0x5fa052 : 0x3f7f3d));
+      painter.wallRect(wall, w0 + 22, w0 + 28, 30, 36, (u, v) => (v < 32 ? 0xb8673f : (u + v) % 3 === 0 ? 0xe5484d : 0x3f7f3d));
+      lamp(kitchenEnd + 34);
+      lamp(length - 8);
+      if (XMAS) {
+        // 창 옆 리스
+        const cu = w0 - 14;
+        painter.wallRect(wall, cu - 7, cu + 8, 44, 59, (u, v) => {
+          const r = Math.hypot(u - cu, v - 51);
+          if (r > 6.5 || r < 3) return null;
+          return (u * 5 + v * 3) % 7 === 0 ? 0xe5484d : (u + v) % 2 ? 0x2f7a3a : 0x3f8f48;
+        });
+        painter.wallRect(wall, cu - 2, cu + 3, 43, 46, (u) => (u === cu ? 0x9c1f24 : 0xe5484d));
+      }
+    } else {
+      // 화덕 굴뚝 벽돌(y 16~17), 개수대 위 레일, 가운데 시계
+      painter.wallRect(wall, 14, 50, 5, WALL_H - 6, (u, v) => brick(u, v, 9));
+      pans(60, 62);
+      lamp(104);
+      const cu = 122;
+      painter.wallRect(wall, cu - 8, cu + 9, 46, 63, (u, v) => {
+        const r = Math.hypot(u - cu, v - 54);
+        if (r > 7.6) return null;
+        if (r > 6) return 0x6a4528;
+        if ((u === cu && v >= 54 && v < 59) || (v === 54 && u >= cu && u < cu + 4)) return 0x2a2c31;
+        return 0xf7f5ef;
+      });
+      // 저장고: 선반 둘, 마늘·허브 타래, 높은 작은 창
+      shelf(storeFrom + 6, storeFrom + 60, 44, 2);
+      shelf(storeFrom + 6, storeFrom + 60, 58, 4);
+      for (let k = 0; k < 4; k++) {
+        const u = storeFrom + 70 + k * 7;
+        painter.wallRect(wall, u, u + 4, 46 - (k % 2) * 3, 62, (uu, v) => (v > 59 ? 0x6a4528 : k % 2 ? ((uu + v) % 2 ? 0xefe6cf : 0xd9cdb0) : (uu + v) % 2 ? 0x6f8f4a : 0x587a3c));
+      }
+      const w0 = storeFrom + 104;
+      painter.wallRect(wall, w0, w0 + 22, 44, 62, (u, v) => {
+        const x = u - w0;
+        const y = v - 44;
+        if (x === 0 || x === 21 || y === 0 || y === 17 || x === 10 || x === 11) return 0x4a3020;
+        return mix(0x3b4a6b, 0x8fa3c8, y / 18);
+      });
     }
-    // 벽 끝 쪽 나무 선반과 단지
-    const s0 = Math.round(length * 0.58);
-    const s1 = Math.round(length * 0.8);
-    painter.wallRect(wall, s0, s1, 44, 46, (_u, v) => (v === 44 ? 0x6a4528 : 0x9a6b3c));
-    for (let u = s0 + 3, i = wall === 'left' ? 2 : 0; u < s1 - 5; u += 7, i++) {
-      const jar = JARS[i % JARS.length];
-      const h = 5 + (i % 3);
-      painter.wallRect(wall, u, u + 5, 46, 46 + h, (uu, v) => (v === 46 + h - 1 ? 0x6a4528 : uu === u ? shade(jar, 1.15) : jar));
+    if (XMAS) {
+      // 들보 아래 전구 줄(늘어진 줄에 색 전구)
+      for (let u = 4; u < length - 2; u += 6) {
+        const sag = Math.round(Math.sin((u / 48) * Math.PI) ** 2 * 3);
+        const v = WALL_H - 9 - sag;
+        painter.wallRect(wall, u - 3, u + 3, v + 1, v + 2, () => 0x3a2a1e);
+        painter.wallRect(wall, u, u + 2, v - 1, v + 1, () => BULBS[(u / 6) & 3]);
+      }
     }
   }
 }

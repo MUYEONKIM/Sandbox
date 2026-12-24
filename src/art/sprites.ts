@@ -371,27 +371,47 @@ const NAMES = [
   'kitchen/house',
   'kitchen/house-x-back',
   'kitchen/house-back',
-  'kitchen/fridge',
-  'kitchen/fridge-x',
-  'kitchen/prep',
-  'kitchen/prep-x',
-  'kitchen/stove',
-  'kitchen/stove-x',
-  // 화구 뒷모습(벽이 그려지지 않는 방향): 벽에 붙은 환풍기 후드를 뺀 그림
-  'kitchen/stove-back',
-  'kitchen/stove-x-back',
-  'kitchen/sink',
-  'kitchen/sink-x',
-  'kitchen/crocks',
-  'kitchen/pantry',
-  'kitchen/pantry-x',
-  'kitchen/oven',
-  'kitchen/oven-x',
-  'kitchen/dishes',
-  'kitchen/dishes-x',
-  'kitchen/island',
-  'kitchen/island-x',
-  'kitchen/table',
+  // 주방 안 소품(2026-12-24 다시 꾸미기, ChatGPT 네 방향 그림, 공유 노트 kitchen-house-v2). 주방에 들어갈 때만 읽는다(skipped, kitchenRoomSprites).
+  'kroom/range',
+  'kroom/range-x',
+  'kroom/range-back',
+  'kroom/range-x-back',
+  'kroom/brickoven',
+  'kroom/brickoven-x',
+  'kroom/brickoven-back',
+  'kroom/brickoven-x-back',
+  'kroom/prep',
+  'kroom/prep-x',
+  'kroom/prep-back',
+  'kroom/prep-x-back',
+  'kroom/pass',
+  'kroom/pass-x',
+  'kroom/pass-back',
+  'kroom/pass-x-back',
+  'kroom/sink',
+  'kroom/sink-x',
+  'kroom/sink-back',
+  'kroom/sink-x-back',
+  'kroom/counter',
+  'kroom/counter-x',
+  'kroom/counter-back',
+  'kroom/counter-x-back',
+  'kroom/shelf',
+  'kroom/shelf-x',
+  'kroom/shelf-back',
+  'kroom/shelf-x-back',
+  'kroom/halfwall',
+  'kroom/halfwall-x',
+  'kroom/halfwall-back',
+  'kroom/halfwall-x-back',
+  'kroom/table-a',
+  'kroom/table-b',
+  'kroom/table-c',
+  'kroom/table-d',
+  'kroom/barrel',
+  'kroom/crates',
+  'kroom/hams',
+  'kroom/bread',
   'kitchen/foods',
   'doors/village-doors',
   'doors/exit-doors',
@@ -1759,6 +1779,8 @@ function skipped(name: string) {
   // 단풍 숲은 크리스마스에도 평소 가로수 그림으로 단풍나무를 만든다(mapleLeaf.ts).
   if (name === 'town/street-tree') return false;
   if (name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('npc/')) return true;
+  // 주방 안 소품은 주방에 들어갈 때 읽는다(2026-12-24, kitchenRoomSprites).
+  if (name.startsWith('kroom/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
   if (name.startsWith('village/tails-')) return name.endsWith('-snow') !== XMAS;
@@ -1840,6 +1862,9 @@ export const spriteViews = (name: SpriteName): SpriteName[] =>
   !name.startsWith('land/') ? [name] : ['', '-x', '-back', '-x-back'].map((view) => `${name.replace(/-x$/, '')}${view}` as SpriteName).filter((view) => ALL.has(view));
 const ALL = new Set<string>(NAMES);
 
+/** 주방 안 소품 그림 이름들(2026-12-24): 주방에 들어가기 전에 ensureSprites로 읽는다(main.ts 처음 맵, GameScene.travel). */
+export const kitchenRoomSprites = (): SpriteName[] => NAMES.filter((name) => name.startsWith('kroom/')) as SpriteName[];
+
 /** 읽어 둔 그림인지(이름 목록에 없거나 읽지 않은 그림이면 false) */
 export function hasSprite(name: string) {
   return images.has(name);
@@ -1886,7 +1911,7 @@ export function groundPoint(name: SpriteName) {
     // 캠프파이어·크리스마스 그림은 바닥 아래 꼭짓점 줄이 비어 있어 그림 맨 아래 줄(높이 − 1)이 땅 줄이다(디자인 세션 14 campfire.json·xmas-art.json groundPointY).
     // 시작마을 B2 소품(town/, 2026-12-12)도 같다: 작은 소품은 받침 가운데가 칸 가운데에 오게 아래에 빈 줄을 두었다(make_town_props.py).
     const image =
-      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') || name.startsWith('land/') || name.startsWith('ruin/') ? sprite(name) : null;
+      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') || name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('kroom/') ? sprite(name) : null;
     point = image ? { x: image.width / 2, y: image.height - (name.startsWith('ruin/') ? 9 : 1) } : findGroundPoint(name);
     groundPoints.set(name, point);
   }

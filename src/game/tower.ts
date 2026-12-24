@@ -3,6 +3,7 @@ import type { Area, MapId, Portal } from './maps';
 import type { Tile } from './world';
 import { CAMP_AREA, CAMP_ARRIVE, CAMP_EXIT, CAMP_PROPS } from './campfire';
 import { HOME_EXIT_AT, HOME_IDS, HOME_ROOM, type HomeId } from './homes';
+import { KITCHEN_PROPS } from './kitchenRoom';
 
 /**
  * 아이티공간 건물 안. 9층과 옥상이 있지만 들어갈 수 있는 곳은 1, 4, 7, 8층과 옥상뿐이다.
@@ -412,6 +413,11 @@ export const SMITHY_PROPS = [
 export const SHOP_ROOM: Area = [15, 15, 28, 28];
 
 /**
+ * 주방 안(2026-12-24 다시 꾸미기, 사용자 "좀 넓고 실사처럼 제대로 꾸며져있으면 좋겠다"): 22 × 18칸. 구역과 가구는 kitchenRoom.ts에 있다(제가 정한 것).
+ */
+export const KITCHEN_ROOM: Area = [15, 15, 36, 32];
+
+/**
  * 건물 안 나가는 문(2026-11-28 사용자 "모든 맵에서 포탈 대신 출입문으로 들어간다", 그림과 값은 디자인 세션 13 doors-npc.json exitDoors).
  * 예전 나가는 포탈 자리(앞쪽 변 가운데 어두운 발판 3칸) 앞 변에 세운 두 짝 문이고 걸어서 지나간다(Portal.door). 발판 세 칸이 모두 문 앞 칸이다.
  * 포탈 차례는 가운데 먼저라 마을 문으로 들어오면 가운데 문에 나타나 한 걸음 들어오고, 쓰러지면 가운데 문 앞 칸에서 일어난다(그 방의 첫 포탈일 때).
@@ -430,8 +436,8 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   villa1: { u: 48, v: 55, row: 567 },
   // 성형외과(2026-12-06): 그림은 아이티공간 1층의 흰 유리문 줄을 같이 쓴다(제가 정한 것). 방이 노동청·농협과 같아 자리도 같다.
   clinic: { u: 80, v: 103, row: 486 },
-  // 주방(2026-12-24): 디자인 세션 15의 나무 문 줄. 방이 상점 안과 같아 자리도 같다.
-  kitchen: { u: 80, v: 103, row: 648 },
+  // 주방(2026-12-24): 디자인 세션 15의 나무 문 줄. 22 × 18칸 방의 앞 오른쪽 변 y 23~25에 맞춘 자리다(u = (22 − 11) × 16, v = (22 + 11) × 8 − 81).
+  kitchen: { u: 176, v: 183, row: 648 },
   // 시작마을 단독주택 안(2026-12-18, homes.ts): 빌라 로비와 같은 방·같은 문 자리라 빌라 로비 나무 문 줄을 같이 쓴다(제가 정한 것).
   ...(Object.fromEntries(HOME_IDS.map((id) => [id, { u: 48, v: 55, row: 567 }])) as Record<HomeId, { u: number; v: number; row: number }>),
 };
@@ -504,19 +510,8 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
     ...props('office-cooler-x', 1, 1, [15, 17]),
   ],
   clinic: CLINIC_PROPS,
-  // 주방(2026-12-24, 디자인 세션 15 kitchen.json props): 뒤 오른쪽 벽에 냉장고·손질대·화구·개수대·항아리, 뒤 왼쪽 벽에 찬장·오븐·그릇장·항아리, 가운데 조리대와 식탁 둘
-  kitchen: [
-    ...props('kitchen/fridge', 1, 1, [15, 15]),
-    ...props('kitchen/prep', 2, 1, [16, 15]),
-    ...props('kitchen/stove', 2, 1, [18, 15]),
-    ...props('kitchen/sink', 2, 1, [20, 15]),
-    ...props('kitchen/crocks', 1, 1, [23, 15], [15, 24]),
-    ...props('kitchen/pantry-x', 1, 2, [15, 16]),
-    ...props('kitchen/oven-x', 2, 2, [15, 18]),
-    ...props('kitchen/dishes-x', 1, 2, [15, 21]),
-    ...props('kitchen/island', 3, 1, [19, 19]),
-    ...props('kitchen/table', 2, 2, [19, 23], [24, 23]),
-  ],
+  // 주방(2026-12-24 다시 꾸미기): 설비와 식탁 자리는 kitchenRoom.ts
+  kitchen: KITCHEN_PROPS,
   farmcoop: [
     ...props('coop-counter', 3, 1, [21, 17]),
     ...props('coop-seeds', 2, 1, [15, 15]),
@@ -758,8 +753,8 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   farmcoop: { ...plain, number: null, style: 'farmcoop', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   // 성형외과 안(2026-12-06): 노동청·농협과 같은 14×14칸, 나가는 문도 같은 자리
   clinic: { ...plain, number: null, style: 'clinic', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
-  // 주방 안(2026-12-24): 상점 안과 같은 14×14칸, 나가는 문도 같은 자리
-  kitchen: { ...plain, number: null, style: 'kitchen', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
+  // 주방 안(2026-12-24 다시 꾸미기): 22 × 18칸, 나가는 문은 앞 오른쪽 변 y 23~25(홀 쪽)
+  kitchen: { ...plain, number: null, style: 'kitchen', area: KITCHEN_ROOM, doorways: [], portals: exitDoorPortals(KITCHEN_ROOM, 'x', 24) },
   annex: {
     ...plain,
     number: null,
