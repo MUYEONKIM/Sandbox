@@ -27,6 +27,7 @@ import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
 import { talkBackdrop } from './talkBackdrop';
+import { fondOf } from '../net/npcRomance';
 import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y, cubeOriginY, paintCube } from '../art/cube';
@@ -7824,6 +7825,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       portrait: npcPortrait(id),
       ...talkBackdrop(this.mapId),
       cover: (on) => this.cameras.main.setVisible(!on),
+      fond: fondOf(id),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
       gift: npcGift(this.affinity, this.economy, id, npc.spec.opens ? 'job' : 'resident', () => void this.economy.refreshDiscountsAgain()),
       // AI 대화(선택지, 직접 쓴 말)로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
@@ -7872,6 +7874,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       portrait: npcPortrait(spec.id),
       ...talkBackdrop(this.mapId),
       cover: (on) => this.cameras.main.setVisible(!on),
+      fond: fondOf(spec.id),
       gift: npcGift(this.affinity, this.economy, spec.id, 'resident'),
       ai: npcAiTalk(this.aiTalk, this.affinity, spec.id, this.snowing()),
       closed: () => {

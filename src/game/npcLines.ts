@@ -459,6 +459,7 @@ export const NPC_NIGHT_ASIDES: Readonly<Record<string, readonly string[]>> = {
 /**
  * 직업 NPC 친밀도 슬롯(2026-12-11 3단계, 기획 07_DIALOGUE_EXPANSION_v2.md 첫 표 안면·친숙·친구·가까운 친구 그대로, 모두 [대화창 전용]). 단계 경계는 affinityScale.ts.
  * 대화창에서만 쓴다(npcs.ts NpcCrew.dialogLine). 처음 온 사람(newcomer)·단골(regular)은 위 NPC_LINES 슬롯이다.
+ * 호감과 설렘을 드러내는 직업 NPC 여덟(DB content_npcs.romance, SQL 20261225600000_vn_talk.sql)의 friend, close는 2026-12-25에 그 말투로 바꿨다(제가 정한 것).
  * 같은 표의 혼잣말 칸은 쓰지 않는다(먼저 거는 말풍선 줄은 NPC_LINES·NPC_NIGHT_ASIDES).
  */
 export interface NpcBondLines {
@@ -488,14 +489,14 @@ export const NPC_BOND_LINES: Readonly<Record<string, NpcBondLines>> = {
   'apprentice': {
     acquaint: '오늘은 칼날이 제법 반짝여요.',
     familiar: '오늘도 뵙네요! 어제보다 조금 나아졌으면 좋겠어요.',
-    friend: '스승님은 칭찬을 짧게 하세요. 그래도 들으면 기분이 좋아요.',
-    close: '제 손으로 만든 칼을 진열할 날을 기다리고 있어요.',
+    friend: '손님이 들르는 날은 망치질이 더 잘돼요.',
+    close: '제 칼을 완성하면 손님께 가장 먼저 보여 드리고 싶어요.',
   },
   'labor': {
     acquaint: '오늘도 서류가 제법 많군요.',
     familiar: '익숙한 얼굴이군요. 오늘도 일자리를 찾으십니까?',
-    friend: '서류 한 묶음을 끝내면 다음 묶음이 기다리고 있습니다.',
-    close: '일을 마칠 때는 책상 위가 정돈되어 있으면 좋겠군요.',
+    friend: '찾아오시면 바쁜 가운데도 반갑습니다.',
+    close: '정리가 잘 안 되는 마음도 있다는 걸 요즘 알았습니다.',
   },
   'coop': {
     acquaint: '씨앗마다 생김새가 다르지요.',
@@ -506,37 +507,37 @@ export const NPC_BOND_LINES: Readonly<Record<string, NpcBondLines>> = {
   'doctor': {
     acquaint: '천천히 결정하셔도 됩니다.',
     familiar: '또 뵙는군요. 편하게 말씀하십시오.',
-    friend: '사람의 습관은 작은 것부터 눈에 들어옵니다.',
-    close: '거울 앞에서 고민하는 시간도 나름 필요한 법이지요.',
+    friend: '작은 습관까지 눈에 들어오는 분은 드뭅니다.',
+    close: '이야기를 나누고 나면 하루가 조금 가벼워집니다.',
   },
   'clerk': {
     acquaint: '숫자는 좀처럼 가만있지 않군요.',
     familiar: '또 오셨군요. 오늘도 숫자가 바쁘네요.',
-    friend: '커피를 마시면 숫자가 조금 덜 복잡해 보입니다.',
-    close: '계산을 하지 않고 산책하는 것도 연습하고 싶군요.',
+    friend: '손님과 이야기할 때는 숫자 생각이 덜 납니다.',
+    close: '계산으로는 알 수 없는 마음도 있더군요.',
   },
   'dealer-ladder': {
     acquaint: '곧은 선을 긋는 것도 재주지요.',
     familiar: '자주 뵙는군요. 안부나 나눠도 좋지요.',
-    friend: '홀짝 딜러는 그릇을 닦는 데에도 규칙이 있는 모양입니다.',
-    close: '저는 똑바른 선을 그리는 일이 의외로 어렵습니다.',
+    friend: '손님이 오시면 반듯하던 마음이 조금 느슨해집니다.',
+    close: '손님 앞에서는 선이 조금 비뚤어져도 괜찮습니다.',
   },
   'dealer-oddeven': {
     acquaint: '그릇은 반짝일 때까지 닦습니다.',
     familiar: '오랜만입니다. 잘 지내셨습니까?',
-    friend: '사다리 딜러는 선을 긋고도 다시 확인하지 않더군요.',
-    close: '그릇은 깨끗하게 닦고 나서야 마음이 놓입니다.',
+    friend: '손님이 오시는 날은 그릇을 더 공들여 닦습니다.',
+    close: '손님 앞에서는 말이 조금 흐트러지더군요.',
   },
   'host-snail': {
     acquaint: '달팽이마다 걷는 버릇이 달라요.',
     familiar: '또 오셨군요. 달팽이들을 구별할 수 있으세요?',
-    friend: '달팽이 이름을 짓는 건 쉽지만 기억하는 게 문제예요.',
-    close: '저 녀석은 느긋한 편인 것 같아요. 사실 모두 그렇지만요.',
+    friend: '사람 얼굴은 잘 못 외우는데 손님은 금방 알아봐요.',
+    close: '달팽이를 보다가도 손님이 오시나 자꾸 살피게 돼요.',
   },
   'barista': {
     acquaint: '어서 오세요! 어떤 음식 좋아하세요?',
     familiar: '요즘 맛있게 먹은 거 있어요?',
-    friend: '갓 구운 빵에 버터라니, 정말 맛있어요!',
-    close: '저녁 메뉴를 정해 놓고도 디저트 생각을 하면 또 고민돼요.',
+    friend: '맛있는 걸 보면 손님 입맛에 맞을지 먼저 생각하게 돼요.',
+    close: '맛있는 이야기는 손님이랑 제일 먼저 나누고 싶어요.',
   },
 };

@@ -108,6 +108,8 @@ export interface NpcTalkOptions {
   tint?: string;
   /** 배경이 화면을 다 덮었을 때 true, 닫힐 때 false: 뒤의 게임 화면을 그리지 않아도 되는 동안 */
   cover?: (on: boolean) => void;
+  /** 표정 시트의 둘째 칸(설렘이나 흐뭇함)을 써도 되는 NPC인가(없으면 쓰지 않고 웃음으로 대신함) */
+  fond?: () => boolean;
   /** [선물하기] 단추(없으면 단추 없음) */
   gift?: NpcTalkGift;
   /** AI 대화(없으면 고정 대사만) */
@@ -644,7 +646,8 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     }
     if (value !== null && gain !== undefined) {
       screen.float(`친밀도 ${gain < 0 ? '-' : '+'}${Math.abs(gain)}`, gain > 0 ? 'up' : gain < 0 ? 'down' : 'same');
-      screen.setMood(moodOf(gain, value));
+      const mood = moodOf(gain, value);
+      screen.setMood(mood === 'fond' && !options.fond?.() ? 'smile' : mood);
     }
   }
   return {
