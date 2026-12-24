@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { worldRect } from '../art/ground';
-import { outlandFog, type OutlandFrame, paintOutlandSteps } from '../art/outlandArt';
+import { type FarLit, outlandFog, outlandLit, type OutlandFrame, paintOutlandSteps } from '../art/outlandArt';
+import { ensureFarLit, FAR_LIT_TEXTURE, farLitFrame } from '../art/farWindows';
 import { farmFog, paintFarmOutlandSteps } from '../art/farmOutland';
 import { generateMap } from './map';
 import { hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
@@ -9,6 +10,8 @@ import { hillView } from './terrain';
 
 /** 맵을 보여 준 뒤에 다 구워진 바깥 땅이 나타나는 시간(ms) */
 const FOG_LIFT_MS = 700;
+/** 밤이 되고 걷힐 때 먼 건물의 창 불빛이 바뀌는 시간(ms, 밤 덮개와 같음) */
+const LIT_FADE_MS = 2500;
 /** 농장(2026-12-24, farmLand.ts): 맵 틀에서 카메라가 더 나가는 만큼(px). 바깥 들판이 보이게 다른 맵보다 넓다(제가 정한 것). */
 export const FARM_VIEW_PAD = { x: 160, y: 200 };
 
@@ -16,6 +19,13 @@ export const FARM_VIEW_PAD = { x: 160, y: 200 };
 export class OutlandLayer {
   readonly image: Phaser.GameObjects.Image;
   private shown: string | null = null;
+  /**
+   * 밤에 먼 건물의 창에 켜는 불(2026-12-25, art/farWindows.ts): 켜진 창만 찍은 작은 그림을 건물 자리에 겹친다(밤 덮개 위, 한 맵에 80장까지).
+   * 굽는 때 자리를 적어 두고(outlandLit) 그림을 깔 때와 시간대가 바뀔 때만 놓는다. 매 프레임 하는 일은 없다.
+   */
+  private readonly lit = new Map<string, readonly FarLit[]>();
+  private readonly litBox: Phaser.GameObjects.Container;
+  private night = false;
   /** 지금 깔려 있는 텍스처 이름(없으면 빈 글자) */
   get showing() {
     return this.shown ? this.image.texture.key : '';
@@ -26,7 +36,10 @@ export class OutlandLayer {
     depth: number,
     /** 맵 틀에서 카메라가 더 나가는 만큼(px) */
     private readonly pad: { x: number; y: number },
+    /** 창 불빛의 깊이(밤 덮개 위) */
+    litDepth: number,
   ) {
+    this.litBox = scene.add.container(0, 0).setDepth(litDepth).setVisible(false);
     this.image = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(depth).setVisible(false);
   }
 
@@ -84,7 +97,10 @@ export class OutlandLayer {
   /** 그 방향 그림을 나눠 굽는 일(FloorBaker). 맵에 들어가는 프레임에 네 방향을 줄에 넣으므로 셈은 굽기 시작할 때 한다. */
   *job(id: HillMapId, r: number, snow: boolean): Generator<void, HTMLCanvasElement, void> {
     const data = hillMap(id);
-    return yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow);
+    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow);
+    const lit = outlandLit(canvas);
+    if (lit.length) this.lit.set(this.key(id, r), lit);
+    return canvas;
   }
 
   /** 맵에 들어왔거나 방향이 바뀌었거나 그림이 다 구워졌을 때: 있으면 깔고, 없으면 숨긴다(안개색 바탕이 보임). late면 안개가 걷히듯 나타난다. */
@@ -96,6 +112,7 @@ export class OutlandLayer {
     const on = (farm || (this.of(id) !== null && isHillMap(id))) && this.scene.textures.exists(key);
     this.shown = on ? id : null;
     this.image.setVisible(on);
+    this.dressLit(late ? FOG_LIFT_MS : 0);
     if (!on || !(farm || isHillMap(id))) return;
     const frameOf = () => (isHillMap(id) ? this.frame(id) : this.farmFrame());
     const { left, top } = frameOf();
@@ -114,9 +131,51 @@ export class OutlandLayer {
     this.scene.tweens.killTweensOf(this.image);
     this.image.setVisible(false).setTexture('__DEFAULT');
     this.shown = null;
+    this.dressLit(0);
+    if (to !== id) for (let k = 0; k < 4; k++) this.lit.delete(this.key(id, k));
     if (id === 'farm' && to !== id) for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(id, k));
     if (!this.of(id) || !isHillMap(id) || to === id) return;
     for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(id, k));
+  }
+
+  /** 밤(저녁 시간대)인지 알린다. 바뀌면 창 불빛을 켜거나 끈다(fade면 천천히). */
+  setNight(night: boolean, fade: boolean) {
+    if (night === this.night) return;
+    this.night = night;
+    if (night || !fade || !this.litBox.visible) return this.dressLit(fade ? LIT_FADE_MS : 0);
+    this.scene.tweens.killTweensOf(this.litBox);
+    this.scene.tweens.add({ targets: this.litBox, alpha: 0, duration: LIT_FADE_MS, onComplete: () => this.dressLit(0) });
+  }
+
+  /** 화면을 돌리는 동안에는 창 불빛을 내린다. 다 돌고 그림을 다시 깔 때(show) 새 방향 자리에 놓는다. */
+  hideLit() {
+    this.scene.tweens.killTweensOf(this.litBox);
+    this.litBox.setVisible(false);
+  }
+
+  /** 다 돌았을 때: 내려 둔 창 불빛을 지금 깔린 그림의 자리에 다시 놓는다. */
+  showLit() {
+    if (!this.litBox.visible) this.dressLit(FOG_LIFT_MS);
+  }
+
+  /** 지금 깔린 그림의 창 불빛을 다시 놓는다(밤이 아니거나 그림이 없으면 치운다). fadeMs가 있으면 그 시간 동안 나타난다. */
+  private dressLit(fadeMs: number) {
+    this.scene.tweens.killTweensOf(this.litBox);
+    this.litBox.removeAll(true);
+    const spots = this.night && this.shown ? this.lit.get(this.image.texture.key) : undefined;
+    this.litBox.setVisible(!!spots);
+    if (!spots) return;
+    ensureFarLit(this.scene);
+    for (const { base, kind, x, y, flip, alpha } of spots) {
+      this.litBox.add(this.scene.add.image(x, y, FAR_LIT_TEXTURE, farLitFrame(base, kind)).setOrigin(0, 0).setFlipX(flip).setAlpha(alpha));
+    }
+    this.litBox.setAlpha(fadeMs ? 0 : 1);
+    if (fadeMs) this.scene.tweens.add({ targets: this.litBox, alpha: 1, duration: fadeMs });
+  }
+
+  /** 켜 놓은 창 불빛 그림 수(확인용) */
+  get litCount() {
+    return this.litBox.visible ? this.litBox.length : 0;
   }
 
   /** 도는 애니메이션이 비틀 그림(없으면 null) */

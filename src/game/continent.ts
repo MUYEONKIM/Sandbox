@@ -148,7 +148,7 @@ export function continent(): Continent {
     }
   }
   for (const [a, b] of MAP_LINKS) if (spots.has(a.map) && spots.has(b.map)) roadOf(a, b);
-  for (const id of HILL_MAP_IDS) if (!spots.has(id)) problem(`${id}는 뒷산에서 길로 닿지 않아 지도에 없습니다.`);
+  for (const id of HILL_MAP_IDS) if (!spots.has(id) && !hillMap(id).offMap) problem(`${id}는 뒷산에서 길로 닿지 않아 지도에 없습니다.`);
 
   // 시작마을: 뒷산의 동쪽 칸. 마을의 뒷산 포탈('4')이 뒷산 포탈 쪽을 보게 칸 안에서 비킨다.
   const hill = spots.get(ROOT)!;

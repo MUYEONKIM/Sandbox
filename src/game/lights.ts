@@ -195,13 +195,15 @@ export class Lights {
       if (!spots) continue;
       ensureGlowTexture(this.scene);
       spots.forEach((spot, i) => {
-        const look = GLOW_LOOKS[spot.look];
+        const look: GlowLook = GLOW_LOOKS[spot.look];
         const ground = at ? (at() ?? FAR) : fixedGround(x, y, w, d, spot, lift);
-        const pool = this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL);
+        // 웅덩이 진하기(GlowLook.soft)가 0이면 웅덩이를 두지 않고, hole이 false면 밤 덮개에 구멍도 내지 않는다.
+        const soft: number = look.soft ?? 1;
+        const pool = soft > 0 ? this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL) : null;
         const halo = this.image(`halo:${spot.look}`, ground.x, ground.y - look.head, this.haloDepth);
-        this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: 1, level: -1 });
+        this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: soft, level: -1 });
         this.fixedAt.push({ x, y, w, d, spot, lift, at });
-        if (ground !== FAR) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
+        if (ground !== FAR && look.hole !== false) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
       });
     }
     this.setHoles([]);
@@ -268,7 +270,7 @@ export class Lights {
       const ground = at ? (at() ?? FAR) : fixedGround(x, y, w, d, spot, lift);
       lit.pool?.setPosition(ground.x, ground.y);
       lit.halo.setPosition(ground.x, ground.y - lit.look.head);
-      if (ground !== FAR) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
+      if (ground !== FAR && lit.look.hole !== false) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
     });
     this.setHoles(this.chosen);
   }
@@ -292,7 +294,7 @@ export class Lights {
     this.fixedHoles.length = 0;
     this.fixedAt.forEach(({ x: fx, y: fy, w, d, spot, lift }) => {
       const ground = fixedGround(fx, fy, w, d, spot, lift);
-      this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(GLOW_LOOKS[spot.look]) });
+      if ((GLOW_LOOKS[spot.look] as GlowLook).hole !== false) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(GLOW_LOOKS[spot.look]) });
     });
     this.setHoles(this.chosen);
     this.refresh();

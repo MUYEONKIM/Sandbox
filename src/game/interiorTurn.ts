@@ -8,6 +8,7 @@ import type { MapId } from './maps';
 import type { TowerId } from './tower';
 import { HOME_IDS } from './homes';
 import { HILL_MAP_IDS } from './hillMaps';
+import { CITY_ROOM_IDS } from './cityRooms';
 
 /**
  * Q/E 화면 회전 1.5단계(2026-12-06, 공유 노트 plan-rotate-1205.md): 건물 안 층 가운데 돌릴 수 있는 곳.
@@ -17,7 +18,7 @@ import { HILL_MAP_IDS } from './hillMaps';
  * 7층 빈방(annex)은 2026-12-07 사용자 요청으로 더했다. 작은 층이라 들어오면 나머지 세 방향을 쉬는 프레임에 굽는다.
  * 시작마을 단독주택 안(2026-12-18, homes.ts)도 다른 가게 안처럼 돌린다.
  */
-export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'clinic', 'kitchen', 'casino', 'exchange', 'elevator', 'villa_lift', 'villa1', 'annex', ...HOME_IDS]);
+export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4', 'tower7', 'tower8', 'mart', 'smithy', 'labor', 'farmcoop', 'clinic', 'kitchen', 'casino', 'exchange', 'elevator', 'villa_lift', 'villa1', 'annex', ...HOME_IDS, ...CITY_ROOM_IDS]);
 
 /** 빌라 로비 그림(회전 0 바닥·벽). 돌린 방향은 interiorKey('villa1', r)다. */
 export const LOBBY_ART = 'villa/lobby';
