@@ -317,7 +317,7 @@ export class CityTransit {
     );
   }
 
-  /** now: 맵에 들어서는 중이라 아직 조작을 받지 않을 때도 탄다(방 안의 타는 곳에서 나온 경우). */
+  /** 탈것에 탄다. 이미 타고 있거나 조작을 받지 않을 때는 타지 않는다. */
   private board(ride: HillRide) {
     if (this.riding || !this.host.free()) return;
     const ends: number[] = [];

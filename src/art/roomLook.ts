@@ -72,8 +72,9 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - frame 액자(수 = 그림 번호, 3부터는 큰 액자) · clock 시계 · lamp 벽등 · banner 드림천(수 = 색 번호)
  * - wheel 큰 도르래 바퀴(수 = 줄이 뻗는 칸, 음수면 뒤쪽으로) · map 노선 그림판 · menu 차림 그림판 · shelf 벽 선반(수 = 폭 칸)
  * - paint 그 구간만 다른 벽(RoomLook.alt, 수 = 폭 칸)
+ * - oars 엇갈려 건 노 두 자루 · ring 구명 튜브 · flags 세모 깃발 줄(수 = 폭 칸) · fish 나무판에 건 물고기 장식
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 살림집 거실: 따뜻한 참나무 널과 크림색 벽
@@ -537,6 +538,83 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
           if (j === 4 && a >= 1 && a < 5 && a % 2 === 1) return 0xf2c26a;
         }
         return 0x2f3b36;
+      },
+    };
+  }
+  if (kind === 'oars') {
+    // 엇갈려 건 노 두 자루: 자루는 나무, 넓적한 날은 흰색에 붉은 띠
+    const cv = 47;
+    return {
+      u0: c - 14, u1: c + 14, v0: cv - 12, v1: cv + 12,
+      color: (u, v) => {
+        const du = u + 0.5 - c;
+        const dv = v + 0.5 - cv;
+        for (const s of [1, -1]) {
+          // 노 하나는 (-13, -9)에서 (13, 9)로, 다른 하나는 거울
+          const along = (du * 13 * s + dv * 9) / Math.hypot(13, 9);
+          const off = Math.abs((du * 9 * s - dv * 13) / Math.hypot(13, 9));
+          if (Math.abs(along) > 15.5) continue;
+          if (along > 7) {
+            if (off < 2.6) return along > 12 && along < 14 ? 0xb4452f : off > 1.8 ? 0xd8d2c4 : 0xf6f1e3;
+          } else if (off < 0.9) return along < -13 ? BRASS[1] : 0x9a6a42;
+        }
+        return null;
+      },
+    };
+  }
+  if (kind === 'ring') {
+    // 구명 튜브: 붉은 띠 넷
+    const cv = 48;
+    return {
+      u0: c - 8, u1: c + 8, v0: cv - 8, v1: cv + 8,
+      color: (u, v) => {
+        const du = u + 0.5 - c;
+        const dv = v + 0.5 - cv;
+        const r = Math.hypot(du, dv);
+        if (r > 7.6 || r < 3.2) return null;
+        if (r > 6.8 || r < 3.9) return 0x8a8478;
+        return Math.abs(Math.abs(du) - Math.abs(dv)) < 2.2 ? 0xc8483a : dv > 0 ? 0xffffff : 0xece6da;
+      },
+    };
+  }
+  if (kind === 'flags') {
+    // 늘어진 줄에 매단 세모 깃발
+    const w = (n || 3) * 16;
+    const top = height - 14;
+    return {
+      u0: c, u1: c + w, v0: top - 12, v1: top + 1,
+      color: (u, v) => {
+        const k = u - c;
+        const line = top - Math.round(Math.sin((k / w) * Math.PI) * 4);
+        if (v === line) return 0x6b5a48;
+        const a = k % 8;
+        const j = line - 1 - v;
+        if (j < 0 || j > 5 || Math.abs(a - 3.5) > 3.5 - j * 0.6) return null;
+        const cloth = [0xc8483a, 0xf2c53a, 0x4f8fb8, 0xf6f1e3][Math.floor(k / 8) % 4];
+        return a < 3.5 ? cloth : shade(cloth, 0.88);
+      },
+    };
+  }
+  if (kind === 'fish') {
+    // 나무판에 건 물고기
+    const w = 22;
+    const h = 12;
+    const v0 = 42;
+    return {
+      u0: c - w / 2, u1: c + w / 2, v0, v1: v0 + h,
+      color: (u, v) => {
+        const k = u - (c - w / 2);
+        const j = v - v0;
+        const du = (k + 0.5 - w / 2) / (w / 2);
+        const dv = (j + 0.5 - h / 2) / (h / 2);
+        if (du * du + dv * dv > 1) return null;
+        if (du * du + dv * dv > 0.8) return shade(look.base, 1.2);
+        // 몸통(타원)과 꼬리(세모)
+        const bx = (k - 9.5) / 6;
+        const by = (j - 5.5) / 2.6;
+        if (bx * bx + by * by < 1) return k === 13 && j === 6 ? 0x2a2a30 : j > 5 ? 0x7fa8c0 : 0xdfe8ea;
+        if (k >= 2 && k < 5 && Math.abs(j - 5.5) < (5 - k) * 1.1 + 0.6) return 0x7fa8c0;
+        return shade(look.base, 1.75);
       },
     };
   }

@@ -83,7 +83,7 @@ export const GLOW_LOOKS = {
   // 호수 공원(2026-12-25): 옛 가로등, 물에 뜬 등, 문기둥 위의 등. 높이는 그림에서 잰 값
   lake_lamp: { color: 0xffd890, pool: 56, halo: 18, head: 50, flicker: 0.04, fire: false },
   lake_float: { color: 0xffc870, pool: 46, halo: 14, head: 8, flicker: 0.1, fire: false },
-  lake_gate: { color: 0xffe2a0, pool: 60, halo: 18, head: 66, flicker: 0.03, fire: false },
+  lake_gate: { color: 0xffe2a0, pool: 60, halo: 18, head: 45, flicker: 0.03, fire: false },
   // 다시 디자인 넷째 묶음(2026-12-23): 빙하 골짜기의 얼음 등과 난로와 이글루, 소금 평원의 소금 등과 소금 탑, 버섯 숲의 종 등과 빛나는 버섯
   ice_lamp: { color: 0xffe0b0, pool: 56, halo: 18, head: 16, flicker: 0.06, fire: false },
   camp_stove: { color: 0xff8a3a, pool: 44, halo: 14, head: 8, flicker: 0.18, fire: true },
