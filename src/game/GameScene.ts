@@ -2547,7 +2547,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 모험 맵은 걷는 땅 윤곽을 한 번 굽고, 지역 맵(입구 맵 말고)이면 지역 전체지도 버튼을 보인다(2026-11-25).
     const adventureMap = isAdventure(id);
     const outline = adventureMap ? { cells: this.world.map.terrain, size: this.world.map.size, ground: Terrain.Ground } : undefined;
-    this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && advMap(id)?.zone ? '전체지도' : worldMapHere(id) ? '대륙 지도' : null);
+    this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && advMap(id)?.zone ? '전체지도' : worldMapHere(id));
     if (isHillMap(id)) this.addVisits([id]);
     this.minimap.setRelief(this.world.map.hill, isHillMap(id) ? (hillMap(id).roads ?? null) : null);
     this.minimap.setHelp(mapHelp(id));
@@ -6567,7 +6567,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return dots;
   }
 
-  /** M·미니맵 지도 버튼: 모험 지역 맵에서는 지역 전체지도, 언덕 맵과 시작마을에서는 대륙 지도를 열고 닫는다. */
+  /** M·미니맵 지도 버튼: 모험 지역 맵에서는 지역 전체지도, 언덕 맵과 시작마을에서는 대륙 지도, 도시 구역과 그 건물 안에서는 도시 지도를 열고 닫는다. */
   toggleChapterMap() {
     if (this.chapterMap.isOpen) {
       this.chapterMap.close();
@@ -6585,13 +6585,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     void this.chapterMap.show(this.chapterState());
   }
 
-  /** 휴대폰 메뉴 '대륙 지도' */
+  /** 휴대폰 메뉴 '대륙 지도'(도시 구역에서는 '도시 지도') */
   toggleWorldMap() {
     if (this.worldMap.isOpen) this.worldMap.close();
     else this.openWorldMap();
   }
 
-  /** 이 맵에서 대륙 지도를 여는지(언덕 맵과 시작마을) */
+  /** 이 맵에서 여는 지도의 이름(대륙 지도나 도시 지도). 지도를 열지 않는 맵이면 null */
   get worldMapHere() {
     return worldMapHere(this.mapId);
   }

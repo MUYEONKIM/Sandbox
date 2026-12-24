@@ -43,7 +43,8 @@ export interface PhoneMenuHost {
   /** 대륙 지도(2026-12-22): 열고 닫기, 열려 있는지, 지금 맵에서 여는지(언덕 맵과 시작마을) */
   toggleWorldMap(): void;
   worldMapOpen(): boolean;
-  worldMapHere(): boolean;
+  /** 이 맵에서 여는 지도의 이름(대륙 지도나 도시 지도). 없으면 null */
+  worldMapHere(): string | null;
   /** 기념품 도감(2026-12-24) */
   toggleBook(): void;
   toggleBag(): void;
@@ -112,7 +113,7 @@ export class PhoneMenu {
       this.setList(false);
     };
     item('map', '지도', pane('map'));
-    // 대륙 지도는 지도 바로 옆(언덕 맵과 시작마을에서만 보임)
+    // 대륙 지도는 지도 바로 옆(언덕 맵과 시작마을에서만 보임). 도시 구역과 그 건물 안에서는 이름이 '도시 지도'로 바뀐다.
     item('world', '대륙 지도', () => {
       this.setList(false);
       host.toggleWorldMap();
@@ -234,7 +235,10 @@ export class PhoneMenu {
     this.mark('bag', this.host.bagOpen());
     this.mark('sound', this.host.soundOpen());
     const world = this.items.get('world')!;
-    if (world.hidden === this.host.worldMapHere()) world.hidden = !world.hidden;
+    const chart = this.host.worldMapHere();
+    if (world.hidden === (chart !== null)) world.hidden = !world.hidden;
+    // 단추 이름은 그 맵에서 여는 지도 이름(글자는 첫 자식, 뒤는 숫자 표시)
+    if (chart && world.firstChild && world.firstChild.nodeValue !== chart) world.firstChild.nodeValue = chart;
     this.mark('world', this.host.worldMapOpen());
   }
 

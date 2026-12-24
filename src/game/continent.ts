@@ -58,7 +58,7 @@ interface Point {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 땅 칸이 있는 범위 */
-function landBounds(rows: readonly string[]) {
+export function landBounds(rows: readonly string[]) {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -1;

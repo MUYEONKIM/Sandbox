@@ -64,7 +64,8 @@ function trialLinks(): readonly (readonly [TownEnd, LinkEnd])[] {
   return found ? [[{ map: 'plains', side: 'west', from: 39, width: 2 }, { map: found[1] as HillMapId, side: found[2] as HillExit['side'], from: Number(found[3]), width: 2 }]] : [];
 }
 
-const TOWN_ENDS = [...TOWN_LINKS, ...trialLinks()];
+/** 시작마을의 길 끝 짝(시험용 짝 포함). 도시 지도(cityAtlas.ts)도 이것으로 길을 잇는다. */
+export const TOWN_ENDS = [...TOWN_LINKS, ...trialLinks()];
 
 /** 길 끝의 가장자리 칸들과 맵 안쪽 방향. 시작마을은 네모라 그 줄의 끝 칸이다. */
 function endCells(end: LinkEnd | TownEnd) {
