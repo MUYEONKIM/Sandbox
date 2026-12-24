@@ -271,13 +271,14 @@ export class CityTransit {
       return true;
     }
     // 표지판은 한 칸이지만 그림이 칸 위로 솟아 있어, 그림을 눌러도 받는다(그림 둘레 네모).
-    const onSign = (s: HillStop) => {
+    const onSign = (s: { x: number; y: number }) => {
       const at = gridToWorld(s.x + 0.5, s.y + 0.5);
       const foot = at.y - this.host.lift(s.x, s.y);
       return Math.abs(wx - at.x) <= SIGN_HALF && wy <= foot + 8 && wy >= foot - SIGN_TALL;
     };
     const stop = this.stops.find((s) => (s.x === cell.x && s.y === cell.y) || onSign(s));
-    const ride = stop ? undefined : this.rides.find((r) => cell.x >= r.x && cell.x < r.x + r.w && cell.y >= r.y && cell.y < r.y + r.d);
+    // 한 칸짜리 타는 곳 표지도 표지판처럼 그림을 눌러도 받는다.
+    const ride = stop ? undefined : this.rides.find((r) => (cell.x >= r.x && cell.x < r.x + r.w && cell.y >= r.y && cell.y < r.y + r.d) || (r.w === 1 && r.d === 1 && onSign(r)));
     const hit = stop ?? ride;
     if (!hit) return false;
     const here = this.host.here();
