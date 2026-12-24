@@ -19,10 +19,13 @@ const CABIN_TALL = 56;
 /** 타고 가는 길: 올라갈 때는 오른쪽 가닥(side 1), 내려올 때는 왼쪽 가닥(side −1). 빈 객차(cableLine.ts)가 다니는 가닥과 같다. */
 const strand = (side: 1 | -1) => ROPE.map(([x, y, up]): [number, number, number] => [x - 0.5 + (ROPE_GAP / 2) * side, y - 0.5, up - CABIN_TALL]);
 
-/** 맵 밖 먼 불빛: 남쪽 기슭 아래로 세 줄, 동서로 두 줄. 줄마다 조금씩 어긋나게 놓는다. */
+/**
+ * 맵 밖 먼 불빛: 남쪽 기슭 아래로 두 줄, 동서로 한 줄씩. 줄마다 조금씩 어긋나게 놓는다.
+ * 바깥 풍경이 또렷이 그려지는 안쪽(맵 끝에서 여섯 칸 안)에만 둔다. 안개 속에 놓으면 불빛만 떠서 흰 구름처럼 보인다.
+ */
 const FAR_LIGHTS: (readonly [number, number])[] = [];
-for (let row = 0; row < 3; row++) for (let x = -8 + row * 2; x < 58; x += 5) FAR_LIGHTS.push([x + ((x * 7 + row * 3) % 3), 71 + row * 4 + ((x * 5) % 2)]);
-for (let row = 0; row < 2; row++) for (let y = 40; y < 70; y += 6) FAR_LIGHTS.push([52 + row * 5 + (y % 2), y + row * 3], [-5 - row * 5 - (y % 2), y + row * 3]);
+for (let row = 0; row < 2; row++) for (let x = -3 + row * 3; x < 52; x += 6) FAR_LIGHTS.push([x + ((x * 7 + row * 3) % 3), 69 + row * 3 + ((x * 5) % 2)]);
+for (let y = 42; y < 68; y += 5) FAR_LIGHTS.push([50 + (y % 3), y], [-3 - (y % 3), y + 2]);
 
 export const CITYTOWER: HillMap = {
   info: { name: '타워 산', color: 0x6c9440, accent: 0xd9ccb0, links: {} },

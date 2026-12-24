@@ -19,6 +19,10 @@ export interface GlowLook {
   flicker: number;
   /** 불(모닥불, 벽난로, 호박등, 난로, 용암)은 1초에 1.5번, 등과 전기 조명은 0.5번 깜빡인다. */
   fire: boolean;
+  /** 맵에 박힌 등(FIXED_LIGHTS)의 바닥 웅덩이 진하기(0~1, 적지 않으면 1). 0이면 웅덩이를 두지 않는다. 밝은 돌바닥이 하얗게 날아가지 않게 낮춘다. */
+  soft?: number;
+  /** false면 밤 덮개에 구멍을 내지 않는다(높이 달린 불빛이나 먼 불빛처럼 바닥을 밝히지 않는 것). */
+  hole?: false;
 }
 
 /** 빛 모양. 같은 모양을 쓰는 블록은 하나로 묶는다. */
@@ -96,12 +100,12 @@ export const GLOW_LOOKS = {
   farm_window: { color: 0xffc46a, pool: 56, halo: 18, head: 18, flicker: 0.03, fire: false },
   farm_post: { color: 0xffd08a, pool: 34, halo: 11, head: 24, flicker: 0.07, fire: false },
   // 전망 탑 산(2026-12-25): 탑 꼭대기 등불(맵에서 가장 밝은 한 점)과 전망층 창, 탑과 승강장의 문, 길가의 등
-  tower_beacon: { color: 0xffedb0, pool: 190, halo: 84, head: 236, flicker: 0.03, fire: false },
-  tower_deck: { color: 0xffd27a, pool: 120, halo: 50, head: 196, flicker: 0.03, fire: false },
-  tower_door: { color: 0xffc46a, pool: 70, halo: 22, head: 22, flicker: 0.03, fire: false },
+  tower_beacon: { color: 0xffedb0, pool: 190, halo: 84, head: 236, flicker: 0.03, fire: false, soft: 0, hole: false },
+  tower_deck: { color: 0xffd27a, pool: 120, halo: 50, head: 196, flicker: 0.03, fire: false, soft: 0, hole: false },
+  tower_door: { color: 0xffc46a, pool: 56, halo: 20, head: 22, flicker: 0.03, fire: false, soft: 0.45 },
   // 맵 밖 먼 마을의 불빛 한 점(작고 낮다)
-  far_town: { color: 0xffc870, pool: 34, halo: 12, head: 16, flicker: 0.08, fire: false },
-  park_lamp: { color: 0xffd080, pool: 66, halo: 20, head: 54, flicker: 0.05, fire: false },
+  far_town: { color: 0xffc870, pool: 34, halo: 7, head: 14, flicker: 0.08, fire: false, soft: 0, hole: false },
+  park_lamp: { color: 0xffd080, pool: 60, halo: 20, head: 54, flicker: 0.05, fire: false, soft: 0.5 },
 } satisfies Record<string, GlowLook>;
 export type GlowLookId = keyof typeof GLOW_LOOKS;
 
