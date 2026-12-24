@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
-import { sprite } from '../art/sprites';
-import { depthOf, tileCenter, viewCell, viewDir } from '../iso';
+import { ensureSprites, hasSprite, sprite, type SpriteName } from '../art/sprites';
+import { depthOf, viewCell, viewDir } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import type { GameId } from './casino';
 import type { MapId } from './maps';
 import { affinityStage } from './affinityScale';
-import { NPC_BOND_LINES, NPC_NIGHT_ASIDES, NPC_SHORT_GREET, npcLinesOf, SAFE_GREET, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
+import { HILL_NPCS } from './hillNpcs';
+import { bondLinesOf, nightAsidesOf, npcLinesOf, SAFE_GREET, shortGreetOf, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
 import { heardWord, noteHeard } from './residentLines';
 import type { Tile } from './world';
 
@@ -19,6 +20,7 @@ import type { Tile } from './world';
  * - 이름표는 직함만이다(2026-12-12 사용자 요청: 업무를 처리해 주는 NPC는 이름을 붙이지 않음. 2026-12-10에 붙였던 "직함 이름"에서 이름을 뺌). id는 그대로다.
  * - NPC 칸은 지나갈 수 없고 블록을 놓을 수 없다(map.ts가 solid로 막음). 예전 창구 칸은 빈 바닥이다.
  * - 안내 문구는 없다. 범위에 들어오면 나를 돌아보는 것만 한다.
+ * - 언덕 맵의 NPC(2026-12-24, hillNpcs.ts)는 업무 창이 없고, 그림이 한 명에 한 장이며, 이름과 대사를 DB에서 받은 뒤에 말을 걸 수 있다.
  */
 
 /** NPC가 여는 창(예전 창구 포탈의 to) */
@@ -31,11 +33,16 @@ export interface NpcSpec {
   y: number;
   /** 처음 보는 쪽. 그림은 +y(화면 왼쪽)를 보고, +x는 좌우를 뒤집는다(플레이어 face와 같은 규칙). */
   face: '+x' | '+y';
-  opens: NpcWindow;
+  /** 없으면 이야기만 하는 NPC(언덕 맵) */
+  opens?: NpcWindow;
   /** 예전 창구 칸: 범위 밖에서 NPC를 누르면 먼저 이 칸으로 걸어간다. 없으면 NPC 칸에 가장 가까운 칸으로 간다. */
   stand?: Tile;
   /** 그림 줄 */
   row: number;
+  /** 자기 그림 한 장(언덕 맵, 그 맵에 들어갈 때 읽음). 없으면 npcs.png */
+  sheet?: SpriteName;
+  /** 모자 챙이 넓어 대화창 얼굴 칸을 넓게 쓴다(sheet가 있는 NPC만) */
+  wide?: boolean;
   /** 짧은 동작: 장 차례와 한 장 시간 */
   action: { frames: readonly number[]; frameMs: number };
 }
@@ -97,7 +104,7 @@ export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
 };
 
 export function npcsOf(id: MapId): readonly NpcSpec[] {
-  return NPCS[id] ?? [];
+  return NPCS[id] ?? HILL_NPCS[id] ?? [];
 }
 
 /** tile이 이 NPC의 이야기 범위 안인지 */
@@ -118,6 +125,8 @@ export interface Npc {
   spec: NpcSpec;
   image: Phaser.GameObjects.Image;
   tag: string;
+  /** 이름과 대사를 아직 받지 못했거나 꺼진 NPC(언덕 맵): 서 있기만 한다 */
+  silent: boolean;
   flip: boolean;
   /** 지금 장(줄 안 0~4) */
   frame: number;
@@ -242,6 +251,8 @@ const DIALOG_RECENT = 5;
 export class NpcCrew {
   private list: Npc[] = [];
   private idle = 0;
+  /** show·clear마다 오른다. 늦게 온 그림과 글이 다른 맵에 붙지 않게 한다 */
+  private visit = 0;
   private seen = { x: Number.NaN, y: Number.NaN };
   /** 이번 맵 방문에 이미 인사한 NPC id */
   private readonly greeted = new Set<string>();
@@ -253,6 +264,10 @@ export class NpcCrew {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly tags: NameTags,
+    /** 칸에 선 사람의 발 자리(높낮이가 있는 맵 포함, GameScene standPoint) */
+    private readonly ground: (x: number, y: number) => { x: number; y: number },
+    /** DB에 글이 있는 NPC(언덕 맵)의 이름을 받는다. 받지 못한 NPC는 빠진다(net/npcContent.ts) */
+    private readonly namesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>,
   ) {}
 
   get all(): readonly Npc[] {
@@ -263,28 +278,51 @@ export class NpcCrew {
   show(id: MapId) {
     const specs = npcsOf(id);
     if (!specs.length) return;
-    if (!this.scene.textures.exists(NPC_TEXTURE)) this.scene.textures.addSpriteSheet(NPC_TEXTURE, sprite('npcs'), { frameWidth: NPC_W, frameHeight: NPC_H });
+    const visit = ++this.visit;
+    const late = specs.flatMap(({ sheet }) => (sheet && !hasSprite(sheet) ? [sheet] : []));
+    if (late.length) {
+      void ensureSprites(late).then(() => {
+        if (this.visit === visit) this.show(id);
+      });
+      return;
+    }
+    if (specs.some(({ sheet }) => !sheet) && !this.scene.textures.exists(NPC_TEXTURE)) this.scene.textures.addSpriteSheet(NPC_TEXTURE, sprite('npcs'), { frameWidth: NPC_W, frameHeight: NPC_H });
     const now = this.scene.time.now;
     this.idle = Math.floor(now / IDLE_FRAME_MS) % 2;
     for (const spec of specs) {
-      const c = tileCenter(spec.x, spec.y);
+      const c = this.ground(spec.x, spec.y);
       const flip = restFlip(spec);
+      if (spec.sheet && !this.scene.textures.exists(spec.sheet)) this.scene.textures.addSpriteSheet(spec.sheet, sprite(spec.sheet), { frameWidth: NPC_W, frameHeight: NPC_H });
       const image = this.scene.add
-        .image(c.x, c.y, NPC_TEXTURE, spec.row * PER_ROW + this.idle)
+        .image(c.x, c.y, spec.sheet ?? NPC_TEXTURE, spec.row * PER_ROW + this.idle)
         .setOrigin(0.5, NPC_FOOT_Y / NPC_H)
         .setDepth(depthOf(spec.x, spec.y) + 1)
         .setFlipX(flip);
       const tag = `npc-${id}-${spec.id}`;
-      this.tags.add(tag, spec.name, 'npc');
-      this.list.push({ spec, image, tag, flip, frame: this.idle, step: -1, nextAt: now + gap() });
+      const silent = !!spec.sheet;
+      if (!silent) this.tags.add(tag, spec.name, 'npc');
+      this.list.push({ spec, image, tag, silent, flip, frame: this.idle, step: -1, nextAt: now + gap() });
     }
+    const silent = this.list.filter((npc) => npc.silent);
+    if (!silent.length) return;
+    void this.namesOf(silent.map(({ spec }) => spec.id)).then((names) => {
+      if (this.visit !== visit) return;
+      for (const npc of silent) {
+        const name = names.get(npc.spec.id);
+        if (name === undefined) continue;
+        npc.spec = { ...npc.spec, name };
+        npc.silent = false;
+        this.tags.add(npc.tag, name, 'npc');
+      }
+    });
   }
 
   /** 맵을 떠날 때 */
   clear() {
+    this.visit++;
     for (const npc of this.list) {
       npc.image.destroy();
-      this.tags.remove(npc.tag);
+      if (!npc.silent) this.tags.remove(npc.tag);
     }
     this.list = [];
     this.greeted.clear();
@@ -294,7 +332,7 @@ export class NpcCrew {
   /** 화면을 돌린 뒤(Q/E, 2026-12-06 1.5단계): 자리·깊이·좌우를 지금 보기로 다시 맞춘다. 나를 돌아보던 NPC는 다음 watch에서 다시 돌아본다. */
   relayout() {
     for (const npc of this.list) {
-      const c = tileCenter(npc.spec.x, npc.spec.y);
+      const c = this.ground(npc.spec.x, npc.spec.y);
       npc.flip = restFlip(npc.spec);
       npc.image.setPosition(c.x, c.y).setDepth(depthOf(npc.spec.x, npc.spec.y) + 1).setFlipX(npc.flip);
     }
@@ -303,7 +341,7 @@ export class NpcCrew {
 
   /** 이름표 자리: 발 − lift(px) */
   placeTags(place: (tag: string, x: number, y: number) => void, lift: number) {
-    for (const { image, tag } of this.list) place(tag, image.x, image.y - lift);
+    for (const { image, tag, silent } of this.list) if (!silent) place(tag, image.x, image.y - lift);
   }
 
   /** 서기 두 장 바꾸기와 짧은 동작. 동작은 화면(+32px) 안에서만 시작하고, 동작 중 화면 밖으로 나가면 서기로 돌아간다. */
@@ -353,7 +391,7 @@ export class NpcCrew {
     let bestDist = Infinity;
     let bestAim = -Infinity;
     for (const npc of this.list) {
-      if (!inTalkRange(npc.spec, me)) continue;
+      if (npc.silent || !inTalkRange(npc.spec, me)) continue;
       const dx = npc.spec.x - me.x;
       const dy = npc.spec.y - me.y;
       const dist = Math.hypot(dx, dy);
@@ -371,6 +409,7 @@ export class NpcCrew {
   hit(wx: number, wy: number): Npc | undefined {
     let best: Npc | undefined;
     for (const npc of this.list) {
+      if (npc.silent) continue;
       const { x, y, depth } = npc.image;
       if (wx < x - NPC_W / 2 || wx >= x + NPC_W / 2 || wy < y - NPC_FOOT_Y || wy > y + NPC_H - NPC_FOOT_Y) continue;
       if (!best || depth > best.image.depth) best = npc;
@@ -391,7 +430,7 @@ export class NpcCrew {
 
   /** 화면(+32px) 안에 있는 NPC(먼저 말 걸기, chatter.ts) */
   visible(view: Phaser.Geom.Rectangle): Npc[] {
-    return this.list.filter((npc) => this.onScreen(npc, view));
+    return this.list.filter((npc) => !npc.silent && this.onScreen(npc, view));
   }
 
   /** 다인 대화 한 턴(scenes.ts SceneStage): 정해진 줄을 ms 동안 */
@@ -430,7 +469,7 @@ export class NpcCrew {
     if (day && firstToday) tiers.push([dialogText(lines.day[day])]);
     if (points !== null) {
       const stage = affinityStage(points);
-      const bond = NPC_BOND_LINES[id];
+      const bond = bondLinesOf(id);
       if (stage === 0) tiers.push([dialogText(lines.newcomer)]);
       else if (bond) {
         tiers.push([[bond.acquaint, bond.familiar, bond.friend, bond.close][stage - 1]]);
@@ -465,7 +504,7 @@ export class NpcCrew {
     const lines = npcLinesOf(npcId);
     if (!lines) return SAFE_GREET;
     const id = talkId(npcId);
-    if (first) return bubbleText(lines.greet, mode) ?? NPC_SHORT_GREET[id] ?? SAFE_GREET;
+    if (first) return bubbleText(lines.greet, mode) ?? shortGreetOf(id) ?? SAFE_GREET;
     const now = kstNow();
     const day = talkDay(now);
     const dayLine = day ? bubbleText(lines.day[day], mode) : null;
@@ -473,7 +512,7 @@ export class NpcCrew {
     const fresh = (text: string | null): text is string => text !== null && !recent.includes(text) && !heardWord(text);
     let line: string | undefined;
     // 밤 혼잣말(ChatGPT 답 4절): 밤에 먼저 거는 말은 2번에 1번 밤 줄(제가 정한 비율)
-    const nights = NPC_NIGHT_ASIDES[id];
+    const nights = nightAsidesOf(id);
     if (mode === 'chatter' && nights && talkPhase(now.hour) === 'night' && Math.random() < 0.5) line = pickOne(nights.filter(fresh));
     if (!line && dayLine && dayUsed(id) !== now.date) {
       line = dayLine;

@@ -45,7 +45,8 @@ const ORIGINS = (Deno.env.get('AI_TALK_ORIGINS') || 'https://muyeonkim.github.io
 /** 출력 상한(답은 300~500토큰. 실제로 쓴 토큰만 값이 붙음, 정리본 6-3) */
 const MAX_TOKENS = 2000;
 const BODY_MAX = 2048;
-const NPC_RE = /^(resident_(0[1-9]|1[0-3])|shopkeeper|smith|apprentice|labor|coop|doctor|clerk|dealer-ladder|dealer-oddeven|host-snail|barista)$/;
+/** NPC id의 꼴만 본다. 아는 NPC인지, 그 맵에 있는지는 DB가 본다(content_npc_cards, content_npcs, ai_talk_gate). 모르는 id면 DB가 'off'로 답한다 */
+const NPC_RE = /^[a-z][a-z0-9_-]{1,31}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 정리본 6-4 ③. 길이와 개수는 API가 지키지 않으므로 SQL ai_talk_check가 본다. */

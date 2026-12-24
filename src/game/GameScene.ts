@@ -20,6 +20,7 @@ import { openNpcTalk, type NpcTalkHandle } from '../ui/npcTalk';
 import { jobNpcFace, residentFace } from './npcFace';
 import { npcPortrait } from './npcPortrait';
 import { AiTalk } from '../net/aiTalk';
+import { loadNpcContent } from '../net/npcContent';
 import { NpcAffinity } from '../net/npcAffinity';
 import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
@@ -71,6 +72,7 @@ import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
+import { hillNpcSprites } from './hillNpcs';
 import { inTalkRange, NpcCrew, type Npc, type NpcWindow } from './npcs';
 import { BALCONY_RAIL_ART, POSE_FRAMES, USE_SEATS, type SeatInfo } from '../roomUse';
 import type { DayPhase } from './daylight';
@@ -1276,7 +1278,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workFx.myId = this.session.profile.id;
     // 게임에 들어왔으니 효과음 묶음을 뒤에서 받는다(소리가 켜져 있으면 바로, 아니면 첫 입력 때).
     sound.enterGame();
-    this.npcs = new NpcCrew(this, this.tags);
+    this.npcs = new NpcCrew(this, this.tags, (x, y) => this.standPoint(x, y), loadNpcContent);
     this.away = new AwayCrew(this, this.tags, awayFriends, (x, y) => this.world.isWalkable(x, y), () => this.session.profile.id);
     this.residents = new ResidentCrew(
       this,
@@ -5742,11 +5744,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const r = savedTurn(to);
     if (!isHillMap(to) || (this.textures.exists(workGroundKey(to, r)) && this.outland.ready(to, r))) return;
     const art = hillSprites(to).flatMap(spriteViews);
+    // NPC 그림은 눈을 얹지 않으므로 읽기만 한다.
+    const load = [...art, ...hillNpcSprites(to)];
     // 떠나는 맵의 남은 굽기는 어차피 버린다(clearMap).
     this.floorBaker.drop();
     this.floorBaker.want(to, r, 0, true);
     const capped = () => (hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
-    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: art.every(hasSprite), snow: [] as SpriteName[], to, waitFrom: 0 };
+    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), snow: [] as SpriteName[], to, waitFrom: 0 };
     this.ahead = ahead;
     // 대표 장소·유적 그림과 늘 눈이 깊은 맵의 눈 그림은 처음에 읽지 않으므로 이때 읽는다. 눈을 얹을 그림은 다 읽은 뒤에 고른다.
     const ready = () => {
@@ -5756,7 +5760,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.ahead === ahead) this.wantOutland(to, r);
     };
     if (ahead.art) ready();
-    else void ensureSprites(art).then(ready);
+    else void ensureSprites(load).then(ready);
   }
 
   /** 크리스마스에 눈을 얹는 언덕 맵에 세워 둔 나무·소품과 꾸밈 시트(가구 시트 한 장은 8ms쯤 걸려 여럿이 겹치면 들어가는 프레임이 길어짐) */
@@ -7701,6 +7705,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcs.lookAt(npc, this.me.tile);
     let handle: NpcTalkHandle | null = null;
     const id = talkId(npc.spec.id);
+    const { opens } = npc.spec;
     const start = this.affinity.talk(id, (points, gain) => {
       if (handle?.isOpen) handle.setPoints(points, gain);
       // 친밀도가 올라 할인 단계가 바뀔 수 있다. [업무 창으로]를 바로 눌렀으면 가게 창이 오르기 전 점수로 견적을 받았을 수 있어 한 번 더 받는다.
@@ -7713,15 +7718,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       me: this.session.profile.nickname,
       points: start.before,
       lines: [line],
-      face: jobNpcFace(this, npc.spec.row),
+      face: jobNpcFace(this, npc.spec),
       portrait: npcPortrait(id),
       // 선물로 오른 친밀도도 할인 단계를 바꿀 수 있다
-      gift: npcGift(this.affinity, this.economy, id, 'job', () => void this.economy.refreshDiscountsAgain()),
+      gift: npcGift(this.affinity, this.economy, id, npc.spec.opens ? 'job' : 'resident', () => void this.economy.refreshDiscountsAgain()),
       // AI 대화(선택지, 직접 쓴 말)로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
       ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), () => void this.economy.refreshDiscountsAgain()),
-      toWork: () => {
-        if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(npc.spec.opens, npc);
-      },
+      // 언덕 맵 NPC(hillNpcs.ts)는 업무 창이 없다
+      toWork: opens && (() => {
+        if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(opens, npc);
+      }),
       closed: () => {
         this.npcTalk = null;
         this.talkingNpc = null;

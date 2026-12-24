@@ -408,8 +408,24 @@ export function talkId(npcId: string) {
 }
 
 export function npcLinesOf(npcId: string): NpcLines | undefined {
-  return NPC_LINES[talkId(npcId)];
+  return NPC_LINES[talkId(npcId)] ?? dbWords.get(npcId)?.lines;
 }
+
+/** DB에서 받은 NPC(언덕 맵, net/npcContent.ts)의 대사 한 벌 */
+export interface NpcWords {
+  lines: NpcLines;
+  shortGreet: string;
+  nights: readonly string[];
+  bond: NpcBondLines;
+}
+const dbWords = new Map<string, NpcWords>();
+export function addNpcWords(npcId: string, words: NpcWords) {
+  dbWords.set(npcId, words);
+}
+/** 짧은 첫 인사, 밤 혼잣말, 단계 대사: 화면 코드에 있는 것이 먼저, 없으면 DB에서 받은 것(id는 talkId) */
+export const shortGreetOf = (id: string): string | undefined => NPC_SHORT_GREET[id] ?? dbWords.get(id)?.shortGreet;
+export const nightAsidesOf = (id: string): readonly string[] | undefined => NPC_NIGHT_ASIDES[id] ?? dbWords.get(id)?.nights;
+export const bondLinesOf = (id: string): NpcBondLines | undefined => NPC_BOND_LINES[id] ?? dbWords.get(id)?.bond;
 
 /** 직업 NPC 짧은 첫 인사(ChatGPT 답 1-3): 첫 인사가 대화창 전용인 NPC가 맵에서 처음 말을 걸 때 띄운다. 홀짝 딜러는 원래 첫 인사 그대로. */
 export const NPC_SHORT_GREET: Readonly<Record<string, string>> = {

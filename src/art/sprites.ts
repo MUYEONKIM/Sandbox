@@ -365,6 +365,15 @@ const NAMES = [
   'doors/exit-doors',
   // 상점 문 앞 붉은 테 매트(2026-11-28 상점 입구 안 A). 마을 바닥 그림에 한 번 칠한다.
   'npcs',
+  // 언덕 맵의 NPC(2026-12-24, 22×40 다섯 장). 그 맵에 들어갈 때만 읽는다(skipped, game/hillNpcs.ts).
+  'npc/lightkeeper',
+  'npc/teahouse',
+  'npc/explorer',
+  'npc/stargazer',
+  'npc/excavator',
+  'npc/windmiller',
+  'npc/herbalist',
+  'npc/ferryman',
   // 펫(2026-11-28, 디자인 세션 12 art-source/pets/out/final·faces, 공유 노트 pets.md): 게임 안 8종 × 18칸(34 × 32, 2026-11-28 7-2에서 갈색 강아지 줄을 더함), 효과(손·하트·밥그릇·공·반짝이),
   // 다른 사람 펫 머리 위 기분 얼굴(도트 40px 시트를 처음 쓸 때 16px로 줄임). 상태 창 얼굴·방석·발바닥·간식 그림은 CSS가 주소로 읽는다(src/ui/petPanel.ts).
   'pets/pets',
@@ -1439,7 +1448,7 @@ function skipped(name: string) {
   if (name.startsWith('xmas/')) return !XMAS;
   // 단풍 숲은 크리스마스에도 평소 가로수 그림으로 단풍나무를 만든다(mapleLeaf.ts).
   if (name === 'town/street-tree') return false;
-  if (name.startsWith('land/') || name.startsWith('ruin/')) return true;
+  if (name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('npc/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
   const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);

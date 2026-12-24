@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { NpcSpec } from './npcs';
 import type { NpcTalkFace } from '../ui/npcTalk';
 
 /**
@@ -7,6 +8,7 @@ import type { NpcTalkFace } from '../ui/npcTalk';
  * 머리 맨 위부터 발까지 넘긴다. 칸 높이만큼 보이는 것은 대화창이 정한다(npcTalk.ts layoutFace, 칸이 아래를 자름).
  * - 주민: 합성한 앞모습 서기 장(residents-look `<id>:f-idle0`). 직업 NPC: npcs.png 그 줄 0번 장.
  * - 자르는 칸은 그려진 픽셀의 바깥 네모다(drawnBox). 머리 판 18×20으로 자르던 때는 긴 머리·모자가 옆에서 1px씩 잘렸다(주민 대부분의 오른쪽, 안미숙·박정우의 왼쪽).
+ *   언덕 맵 NPC(hillNpcs.ts)는 자기 그림 한 장의 0번 장이고 모자 챙이 넓으면 spec.wide다.
  * - headW·headH: 배율을 정하는 머리 칸. 주민과 모자 챙이 넓은 직업 NPC 셋(농협 직원 밀짚모자 4번 줄, 경주 진행자 8번 줄, 바리스타 9번 줄) 18×20, 그 밖의 직업 NPC 16×16.
  */
 const JOB_SHEET = 'npcs';
@@ -45,11 +47,11 @@ function drawnBox(key: string, source: CanvasImageSource, x: number, y: number, 
   return box;
 }
 
-export function jobNpcFace(scene: Phaser.Scene, row: number): NpcTalkFace | null {
-  if (!scene.textures.exists(JOB_SHEET)) return null;
-  const source = scene.textures.get(JOB_SHEET).getSourceImage() as CanvasImageSource;
-  const box = drawnBox(`${JOB_SHEET}:${row}`, source, 0, row * JOB_H, JOB_W, JOB_H);
-  return box && { source, ...box, ...(JOB_WIDE_ROWS.includes(row) ? WIDE : SMALL) };
+export function jobNpcFace(scene: Phaser.Scene, { row, sheet = JOB_SHEET, wide }: Pick<NpcSpec, 'row' | 'sheet' | 'wide'>): NpcTalkFace | null {
+  if (!scene.textures.exists(sheet)) return null;
+  const source = scene.textures.get(sheet).getSourceImage() as CanvasImageSource;
+  const box = drawnBox(`${sheet}:${row}`, source, 0, row * JOB_H, JOB_W, JOB_H);
+  return box && { source, ...box, ...((wide ?? (sheet === JOB_SHEET && JOB_WIDE_ROWS.includes(row))) ? WIDE : SMALL) };
 }
 
 /** 주민(그림 한 장 residents-look이 아직 없으면 null) */
