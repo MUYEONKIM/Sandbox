@@ -2706,17 +2706,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private showTownFurniture() {
     const placed: { image: Phaser.GameObjects.Image; dress: () => void; x: number; y: number }[] = [];
+    const snowLater: (() => void)[] = [];
     // 플레이어가 지운 가구·난간 칸(2026-12-13, townDecor.ts)은 그리지 않는다. 남은 것은 지울 수 있게 decorViews에 둔다.
     for (const { id, x, y } of TOWN_FURNITURE) {
       if (isDecorGone(decorKey(x, y))) continue;
       const image = this.add.image(0, 0, '__DEFAULT');
       // 크리스마스 동안 눈 판이 없는 꾸밈 블록(언덕 맵 꽃·나무 등)에는 눈을 얹은 사본을 쓴다(2026-12-24, 프레임마다 한 번 만듦).
       const snowy = XMAS && isTownSnowBlock(id);
+      // 눈 사본을 만드는 일은 맵에 들어오는 프레임을 길게 하지 않게 다음 프레임으로 미룬다(snowLater).
+      let snowReady = false;
       const dress = () => {
         this.dressBlock(image, id, x, y);
-        if (snowy) this.snowOver(image, true);
+        if (snowy && snowReady) this.snowOver(image, true);
       };
       dress();
+      if (snowy) {
+        snowLater.push(() => {
+          snowReady = true;
+          if (image.active) this.snowOver(image, true);
+        });
+      }
       this.covers.add([image]);
       placed.push({ image, dress, x, y });
     }
@@ -2739,6 +2748,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.viewRelayout.push(() => {
       for (const { dress } of placed) dress();
     });
+    if (snowLater.length) this.time.delayedCall(0, () => snowLater.forEach((run) => run()));
   }
 
   /**
