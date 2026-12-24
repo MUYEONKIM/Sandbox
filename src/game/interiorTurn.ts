@@ -261,7 +261,9 @@ export function propArt(name: SpriteName, w: number, d: number, loaded: (name: s
   const pair = `${base}-x` as SpriteName;
   const hasBase = loaded(base);
   const hasPair = loaded(pair);
-  if (!hasPair && w === d && name !== 'bull' && !loaded(`${base}-back`) && !loaded(`${pair}-back`)) return { name, flip: false };
+  // 한 장뿐인 그림(돌린 판이 없는 정사각 소품)은 그대로 쓴다. 단, 이름이 -x인데 읽은 것이 짝(기본 그림)뿐이면 아래에서 그 짝을 고른다:
+  // 시작마을 건물은 기억한 방향 그림만 먼저 읽어서(sprites.ts skipped), 동굴(cave-x)은 방향 1로 새로 열면 cave만 읽혀 있다.
+  if (!hasPair && !(xArt && hasBase) && w === d && name !== 'bull' && !loaded(`${base}-back`) && !loaded(`${pair}-back`)) return { name, flip: false };
   const facing = xArt ? viewDir(1, 0) : viewDir(0, 1);
   const wantX = facing.dx !== 0;
   if (facing.dx < 0 || facing.dy < 0) {
@@ -270,8 +272,11 @@ export function propArt(name: SpriteName, w: number, d: number, loaded: (name: s
     if (loaded(own)) return { name: own, flip: false };
     if (loaded(other)) return { name: other, flip: true };
   }
-  if (wantX) return hasPair ? { name: pair, flip: false } : { name: base, flip: true };
-  return hasBase ? { name: base, flip: false } : { name: pair, flip: true };
+  const pick = wantX ? (hasPair ? { name: pair, flip: false } : { name: base, flip: true }) : hasBase ? { name: base, flip: false } : { name: pair, flip: true };
+  if (loaded(pick.name)) return pick;
+  // 고른 그림을 아직 못 읽었을 때(시작마을은 기억한 방향 건물 그림만 먼저 읽는다): 읽어 둔 판으로 대신한다. 그 방향 그림을 받으면 다시 고른다(GameScene.villageArtsReady).
+  for (const other of [`${base}-back`, `${pair}-back`, base, pair] as SpriteName[]) if (loaded(other)) return { name: other, flip: false };
+  return pick;
 }
 
 /**

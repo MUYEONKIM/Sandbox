@@ -113,7 +113,8 @@ export class AwayCrew {
     if (XMAS && !this.zTimer) {
       this.zTimer = window.setInterval(() => {
         this.zFrame = 1 - this.zFrame;
-        for (const seat of this.seats) seat.z.setFrame(String(this.zFrame));
+        // 바닥에 앉은 사람의 Z는 그린 그림(away-z) 한 장이라 바꿀 프레임이 없다: 통나무 자리의 zz 그림만 바꾼다
+        for (const seat of this.seats) if (seat.z.texture.key === Z_KEY_XMAS) seat.z.setFrame(String(this.zFrame));
       }, 800);
     }
     this.shownKey = '';
