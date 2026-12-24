@@ -1233,6 +1233,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private treeGoal = false;
   /** 범위 밖 NPC를 눌러 범위 안으로 걸어가는 중이면 그 NPC(닿으면 말을 건다) */
   private npcGoal: Npc | null = null;
+  /** 휴대폰에서 누른 앉을 자리(손이 닿지 않아 걸어가는 중). 옆 칸에 닿으면 앉는다. */
+  private seatGoal: Tile | null = null;
   /** PC 마우스가 NPC 위인지(손가락 커서를 바뀔 때만 바꿈) */
   private npcHover = false;
   /** 발코니 맵 밖의 밤 도시 야경. 그 맵에서만 그린다. */
@@ -4910,6 +4912,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return;
       }
     }
+    // 누른 자리 옆 칸에 닿았다: 앉는다(길이 막혀 손이 닿지 않는 데서 멈췄으면 하지 않음).
+    if (this.seatGoal && !this.route.length && !this.me.moving) {
+      const seat = this.seatGoal;
+      this.seatGoal = null;
+      if (this.canAct && inReach(this.me.tile, seat) && this.useFurniture(seat)) return;
+    }
     // 누른 주민 쪽으로 걸어 범위 안에 닿았다: 인사한다(주민이 그사이 멀어졌으면 하지 않음).
     if (this.residentGoal && !this.route.length) {
       const resident = this.residentGoal;
@@ -4935,6 +4943,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.workGoal = null;
       this.doorGoal = null;
       this.npcGoal = null;
+      this.seatGoal = null;
       // 앉았거나 누웠으면 먼저 일어나 들어온 칸에 선다.
       if (this.seated) {
         this.standUp();
@@ -5063,6 +5072,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private tap(wx: number, wy: number) {
     this.doorGoal = null;
     this.npcGoal = null;
+    this.seatGoal = null;
     this.treeGoal = false;
     // 모험 맵: 몬스터를 누르면 그 옆 칸까지 걸어가 싸운다(기획 19장 3번). 누른 자리로 본다.
     if (this.clickMonster(wx, wy)) return;
@@ -5101,7 +5111,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.cookKey(goal)) return;
     this.workGoal = null;
     if (this.tapWalkDoor(wx, wy)) return;
-    if (!this.tapJump(goal)) this.walkTo(goal);
+    if (this.tapJump(goal)) return;
+    // 손이 닿지 않는 앉을 자리를 눌렀으면 옆 칸까지 걸어가서 앉는다.
+    if (propSeatAt(this.mapId, goal.x, goal.y) || (isTower(this.mapId) && this.usableAt(goal)?.kind === 'seat')) this.seatGoal = goal;
+    this.walkTo(goal);
   }
 
   /** 누른 칸에 든 것을 쓴다: 농장 칸이면 심기·거두기(좌클릭과 같음), 블록을 들었으면 손 닿는 칸에 놓기. 한 일이 있으면 true */
