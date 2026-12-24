@@ -19,6 +19,10 @@ const REST_MS = 900;
 /** 날짜가 바뀐 뒤 이만큼 지나 다시 묻는다(ms, 모두 같은 순간에 묻지 않게 흩음) */
 const DAY_SLACK_MS = 3000;
 const DAY_SPREAD_MS = 20_000;
+/** 오늘 자리를 받지 못했을 때 다시 묻기까지(ms) */
+const RETRY_MS = 30_000;
+/** 서버에 저장된 내 자리가 아직 옛것이라 거절됐을 때 다시 줍기까지(ms) */
+const LATE_SAVE_MS = 300;
 
 export interface SouvenirHost {
   /** 칸의 땅 높이(px) */
@@ -68,7 +72,12 @@ export class SouvenirField {
     window.clearTimeout(this.timer);
     const day = await souvenirBook.today(map);
     if (this.map !== map) return;
-    if (!day) return;
+    if (!day) {
+      window.clearTimeout(this.timer);
+      this.timer = window.setTimeout(() => void this.refresh(map), RETRY_MS);
+      return;
+    }
+    window.clearTimeout(this.timer);
     this.clear();
     for (const spot of day.spots) this.add(spot);
     // 이 맵에 머무는 동안 한국 날짜가 바뀌면 새 자리를 받는다.
@@ -149,7 +158,13 @@ export class SouvenirField {
     this.busy = true;
     try {
       await this.host.save();
-      const result = await souvenirBook.pick(spot.x, spot.y);
+      let result = await souvenirBook.pick(spot.x, spot.y);
+      if (!result.ok && result.reason === 'not here' && this.map === map) {
+        // 먼저 떠난 자리 저장이 아직 닿지 않았을 수 있다(save는 가는 중인 저장을 기다리지 않는다). 한 번만 더 한다.
+        await new Promise((done) => window.setTimeout(done, LATE_SAVE_MS));
+        if (this.map !== map) return;
+        result = await souvenirBook.pick(spot.x, spot.y);
+      }
       if (this.map !== map) return;
       if (result.ok) {
         this.remove(at);

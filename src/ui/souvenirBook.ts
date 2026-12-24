@@ -16,6 +16,8 @@ export class SouvenirWindow {
   private body: HTMLElement | null = null;
   private visits: ReadonlySet<string> = new Set();
   private picked: string | null = null;
+  /** 도감과 다녀온 맵을 한 번 읽어 봤는지. 그전에는 비워 둔다. */
+  private ready = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -49,6 +51,7 @@ export class SouvenirWindow {
     this.paint();
     void Promise.all([souvenirBook.load(), myMapVisits()]).then(([, visits]) => {
       this.visits = visits;
+      this.ready = true;
       this.paint();
     });
   }
@@ -58,11 +61,14 @@ export class SouvenirWindow {
     if (!body) return;
     const kept = body.querySelector('.sb-list')?.scrollTop ?? 0;
     body.replaceChildren();
+    if (!this.ready) return;
     if (!souvenirBook.loaded) {
       element('sb-empty', body).textContent = '불러오지 못했습니다.';
       return;
     }
-    const all = souvenirBook.all.filter(({ id }) => souvenirIcon(id));
+    // 이 화면이 모르는 맵이나 종류는 그리지도 세지도 않는다.
+    const maps = new Set<string>(HILL_MAP_IDS);
+    const all = souvenirBook.all.filter(({ id, map }) => maps.has(map) && souvenirIcon(id));
     element('sb-count', body).textContent = `모은 기념품 ${all.filter((item) => item.found).length}`;
     const list = element('sb-list', body);
     for (const map of HILL_MAP_IDS) {

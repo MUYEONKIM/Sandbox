@@ -31,7 +31,7 @@ export interface SouvenirDay {
   left: number;
 }
 
-export type SouvenirPick = { ok: true; item: Souvenir; first: boolean } | { ok: false; reason: 'gone' | 'failed' };
+export type SouvenirPick = { ok: true; item: Souvenir; first: boolean } | { ok: false; reason: 'gone' | 'not here' | 'failed' };
 
 /** 받지 못했을 때 다시 받기까지(ms) */
 const RELOAD_GAP_MS = 30_000;
@@ -122,7 +122,10 @@ export class SouvenirBook {
   /** 줍는다. 내 자리가 서버에 저장된 뒤에 부른다(서버가 맵과 거리를 본다). */
   async pick(x: number, y: number): Promise<SouvenirPick> {
     const { data, error } = await supabase.rpc('souvenir_pick', { x, y });
-    if (error) return { ok: false, reason: error.message === 'gone' || error.message === 'already' ? 'gone' : 'failed' };
+    if (error) {
+      const { message } = error;
+      return { ok: false, reason: message === 'gone' || message === 'already' ? 'gone' : message === 'not here' ? 'not here' : 'failed' };
+    }
     const d = (data ?? {}) as Record<string, unknown>;
     const item = parseItem(d);
     if (!item) return { ok: false, reason: 'failed' };
