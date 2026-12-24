@@ -62,6 +62,9 @@ import { souvenirBook } from './net/souvenirs';
 import { heartBook } from './net/heartScene';
 import { setupCooking } from './ui/foodBag';
 import { fishBook } from './net/fishing';
+import { stampBook } from './net/stamps';
+import { startStamps } from './game/stamps';
+import { showStamp } from './ui/stampScene';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
 import { isCityRoom, roomSprites } from './game/cityRooms';
@@ -535,6 +538,9 @@ function enterGame(
   heartBook.onChange(() => hud.refreshCounts());
   void souvenirBook.load();
   void fishBook.load();
+  // 도시 도장(2026-12-25): 체험을 끝까지 하면 처음 한 번 찍힌다.
+  startStamps({ save: () => session.flush(), show: (stamp) => showStamp(root, stamp) });
+  void stampBook.load();
 
   // 땅에 놓는 메모와 골드(2026-11-13 사용자 요청)
   const groundUi = new GroundUi(root);
