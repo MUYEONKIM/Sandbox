@@ -2310,7 +2310,7 @@ export const UPDATES: Update[] = [
     ],
   },
   {
-    date: '2026-12-24',
+    date: '2026-12-25',
     items: [
       {
         text: '하트 이벤트가 생겼습니다.',
