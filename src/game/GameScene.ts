@@ -81,7 +81,8 @@ import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
 import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from './cityBuildings';
-import { checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites } from './cityRooms';
+import { checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
+import { setRoomNight } from '../art/roomLook';
 import { CityTransit, openPickList } from './cityTransit';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
@@ -205,7 +206,7 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
-import { builtCells, HILL_MAP_IDS, hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
+import { builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE } from './terrain';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
@@ -307,6 +308,7 @@ import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
 import { hillLightName } from '../art/glow';
 import { CableLines } from './cableLine';
+import { onExperience, Sights } from './sights';
 import {
   CAMP_AREA,
   CAMP_CAMERA_LIFT,
@@ -983,6 +985,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     root: () => document.getElementById('hud')!,
     maps: () => HILL_MAP_IDS,
+  });
+  /** 볼거리: 망원경처럼 옆에서 F를 하면 그림 넘기는 화면이 뜨는 물건(2026-12-25, game/sights.ts) */
+  private readonly sights = new Sights({
+    here: () => this.me.tile,
+    lift: (x, y) => this.world.groundLift(x, y),
+    isWalkable: (x, y) => this.world.isWalkable(x, y),
+    walkTo: (tile) => {
+      this.workGoal = null;
+      this.walkTo(tile);
+    },
+    sign: (name, x, y, up) => {
+      this.addSign(name, 0, 0);
+      const sign = this.signs.find((s) => s.tag === `sign-${name}`);
+      const lift = this.world.groundLift(Math.floor(x), Math.floor(y)) + up;
+      if (sign) Object.assign(sign, { x: gridToWorld(x, y).x, y: gridToWorld(x, y).y - lift });
+      this.anchorGroundTag(`sign-${name}`, x, y, lift);
+    },
+    night: () => this.dayPhase === 'evening' || this.dayPhase === 'dawn',
+    root: () => document.getElementById('hud')!,
+    seen: onExperience,
   });
   /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
   private readonly cables = new CableLines({
@@ -2603,7 +2625,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees].map((b) => ({ ...b, sprite: hillLightName(b.sprite), lift: this.world.groundLift(b.x, b.y) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : buildings, isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite), lift: this.world.groundLift(b.x, b.y) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : buildings, isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -2647,6 +2669,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (roomFurniture(id).length) this.showCafeFurniture(roomFurniture(id));
     this.transit.enter(id);
     this.cables.enter(id);
+    this.sights.enter(id);
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -3240,6 +3263,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     // 빌라 방 열은 넓이가 같아 빈방 그림 한 장을 같이 쓴다. 돌린 방향마다 한 장씩이다(Q/E, 처음 쓸 때 또는 들어온 뒤 쉬는 프레임에 굽는다).
     const key = isVillaRoom(id) ? villaRoomKey(turn) : interiorKey(id, turn);
+    this.syncRoomViews();
     if (!this.textures.exists(key)) this.textures.addCanvas(key, paintInterior(id, turn, size));
     const floor = this.add.image(left, top, key).setOrigin(0, 0).setDepth(DEPTH_INTERIOR);
     this.mapImages.push(floor);
@@ -4645,6 +4669,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.fishing.leave();
     this.transit.leave();
     this.cables.leave();
+    this.sights.leave();
     this.stopMonsters();
     this.farm?.destroy();
     this.farm = null;
@@ -4768,7 +4793,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key() && !this.sights.key()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -4797,6 +4822,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (wasMoving) this.souvenirs.step(this.me.tile);
     if (wasMoving && !this.route.length) this.transit.arrived(this.me.tile);
+    if (wasMoving && !this.route.length) this.sights.arrived(this.me.tile);
     if (wasMoving) this.fishing.arrived(this.me.tile, this.route.length);
     // 트리 앞 칸에 막 섰다(트리를 눌러 걸어온 때만): 꾸미기 창(2026-12-04)
     if (wasMoving && this.treeGoal && XMAS_STAND.some((t) => t.x === this.me.tile.x && t.y === this.me.tile.y)) {
@@ -5004,6 +5030,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     if (this.transit.tap(goal, wx, wy)) return;
+    if (this.sights.tap(goal, wx, wy)) return;
     if (this.tapUse(wx, wy)) return;
     // 맞닿은 칸의 쓸 수 있는 가구를 누르면 쓴다(room-rules.md 2절 휴대폰).
     if (this.seated) {
@@ -7696,10 +7723,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 시간대(새벽·낮·노을·밤)가 바뀌면 놓인 창문의 밖 그림과 도시 풍경(옥상·계단·4층 발코니와 그 문)을 바꿔 끼운다(하루 네 번). */
+  /** 통유리 방(cityRooms.ts VIEW_ROOMS)의 창밖 풍경을 지금 시간대(밤·새벽은 밤 풍경)에 맞춘다. 바뀌었으면 구워 둔 방 그림을 버리고 true */
+  private syncRoomViews() {
+    if (!setRoomNight(this.dayPhase === 'evening' || this.dayPhase === 'dawn')) return false;
+    for (const room of VIEW_ROOMS) for (let r = 0; r < 4; r++) if (this.textures.exists(interiorKey(room, r))) this.textures.remove(interiorKey(room, r));
+    return true;
+  }
+
   private setDayPhase(phase: DayPhase) {
     if (phase === this.dayPhase) return;
     this.dayPhase = phase;
     this.phaseArt.setPhase(phase);
+    // 통유리 방 안에 있으면 창밖 풍경을 새 시간대 것으로 다시 굽는다.
+    if (this.syncRoomViews() && (VIEW_ROOMS as readonly string[]).includes(this.mapId)) this.applyTurn(viewTurn());
     // 시작마을 배경 그림도 시간대 것으로 겹쳐 바꾼다(2026-12-06, 2.5초).
     this.workBackdrop.setPhase(phase);
     this.townTails.setPhase(XMAS, phase);

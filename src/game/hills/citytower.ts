@@ -5,6 +5,11 @@ import { CITYTOWER_PARTS } from './citytowerParts';
  * 전망 탑이 선 산(2026-12-25). 땅, 바닥, 나무와 꾸밈은 citytowerParts.ts(도구가 만듦)에 있고 여기에는 건물, 정류장, 길 끝, 맵 밖을 적는다.
  * 건물 안은 rooms/tower.ts다.
  */
+/** 맵 밖 먼 불빛: 남쪽 기슭 아래로 세 줄, 동서로 두 줄. 줄마다 조금씩 어긋나게 놓는다. */
+const FAR_LIGHTS: (readonly [number, number])[] = [];
+for (let row = 0; row < 3; row++) for (let x = -8 + row * 2; x < 58; x += 5) FAR_LIGHTS.push([x + ((x * 7 + row * 3) % 3), 71 + row * 4 + ((x * 5) % 2)]);
+for (let row = 0; row < 2; row++) for (let y = 40; y < 70; y += 6) FAR_LIGHTS.push([52 + row * 5 + (y % 2), y + row * 3], [-5 - row * 5 - (y % 2), y + row * 3]);
+
 export const CITYTOWER: HillMap = {
   info: { name: '타워 산', color: 0x6c9440, accent: 0xd9ccb0, links: {} },
   look: 'towerhill',
@@ -38,6 +43,8 @@ export const CITYTOWER: HillMap = {
       ms: 50_000,
     },
   ],
+  // 기슭 아래와 양옆 먼 마을의 불빛 띠
+  farLights: FAR_LIGHTS,
   outland: {
     fog: 0xe4e2d4,
     flat: true,

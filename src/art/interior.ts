@@ -1442,7 +1442,8 @@ function* paintWalls(painter: Painter, plan: FloorPlan): Generator<void, void, v
   const { style } = plan;
   // 자료로 더한 방(game/cityRooms.ts): 겉모습 자료로 뒤 두 벽을 칠한다.
   if (plan.look) {
-    for (const wall of painter.backWalls) painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, roomWall(plan.look, WALL_H, painter.length(wall)));
+    const sides: Record<Wall, number> = { right: 0, frontRight: 1, frontLeft: 2, left: 3 };
+    for (const wall of painter.backWalls) painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, roomWall(plan.look, WALL_H, painter.length(wall), sides[wall]));
     return;
   }
   const shopWalls = SHOP_WALLS[style];

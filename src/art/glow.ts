@@ -99,6 +99,8 @@ export const GLOW_LOOKS = {
   tower_beacon: { color: 0xffedb0, pool: 190, halo: 84, head: 236, flicker: 0.03, fire: false },
   tower_deck: { color: 0xffd27a, pool: 120, halo: 50, head: 196, flicker: 0.03, fire: false },
   tower_door: { color: 0xffc46a, pool: 70, halo: 22, head: 22, flicker: 0.03, fire: false },
+  // 맵 밖 먼 마을의 불빛 한 점(작고 낮다)
+  far_town: { color: 0xffc870, pool: 34, halo: 12, head: 16, flicker: 0.08, fire: false },
   park_lamp: { color: 0xffd080, pool: 66, halo: 20, head: 54, flicker: 0.05, fire: false },
 } satisfies Record<string, GlowLook>;
 export type GlowLookId = keyof typeof GLOW_LOOKS;
@@ -202,6 +204,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/d-lamp': [{ look: 'brass_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/b-lamp': [{ look: 'bamboo_lamp', gx: 0.5, gy: 0.5 }],
   'city/tw-lamp': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
+  // 그림 없이 자리만 있는 먼 불빛(hillMaps.ts HillMap.farLights)
+  'glow/far': [{ look: 'far_town', gx: 0.5, gy: 0.5 }],
   // 산호 석호의 오두막은 데크 쪽으로 난 문, 매점은 앞 창. 대나무 산골의 초가는 툇마루 쪽 창호 문
   'land/hut-x': [{ look: 'hut_window', gx: 2.4, gy: 1.5 }],
   'land/hut-x-back': [{ look: 'hut_window', gx: 0.6, gy: 1.5 }],

@@ -189,6 +189,8 @@ export interface HillMap {
   stops?: readonly HillStop[];
   rides?: readonly HillRide[];
   cables?: readonly HillCable[];
+  /** 맵 밖 먼 마을의 밤 불빛 자리(칸, 맵 밖이어도 됨). 그림은 없고 밤에 작은 빛만 켜진다(glow.ts 'glow/far'). */
+  farLights?: readonly (readonly [x: number, y: number])[];
   /** 대륙 지도에 그리지 않는 맵(길로 이어지지 않은 맵). 적으면 길로 닿지 않는다는 개발 서버 오류도 내지 않는다. */
   offMap?: true;
 }
@@ -292,4 +294,9 @@ export function exitCells({ rows }: Pick<HillMap, 'rows'>, { side, from, width }
     return { x, y };
   });
   return { cells, inward };
+}
+
+/** 이 맵의 먼 불빛을 등 빛 목록(lights.ts enter)에 넣을 꼴로 준다. */
+export function hillGlows(id: string): { sprite: string; x: number; y: number }[] {
+  return isHillMap(id) ? (hillMap(id).farLights ?? []).map(([x, y]) => ({ sprite: 'glow/far', x, y })) : [];
 }

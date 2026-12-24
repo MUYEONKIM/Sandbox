@@ -66,6 +66,9 @@ export function roomArea({ size: [w, d] }: RoomDef): Area {
 
 export const roomLook = (id: CityRoomId): RoomLook => ROOM_LOOKS[CITY_ROOMS[id].look];
 
+/** 통유리 벽(RoomLook.view)인 방들: 밤낮이 바뀌면 방 그림을 다시 굽는다. */
+export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter((id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look]);
+
 /** 엘리베이터 포탈이 여는 창 이름(maps.ts Portal.to) */
 export const LIFT = 'lift';
 
