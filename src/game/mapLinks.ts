@@ -16,7 +16,7 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'backhill', side: 'west', from: 40, width: 3 }, { map: 'maplewood', side: 'east', from: 31, width: 3 }],
   [{ map: 'backhill', side: 'north', from: 19, width: 3 }, { map: 'snowfield', side: 'south', from: 16, width: 3 }],
   [{ map: 'lakeside', side: 'south', from: 37, width: 3 }, { map: 'wreckbeach', side: 'north', from: 38, width: 3 }],
-  [{ map: 'lakeside', side: 'east', from: 28, width: 3 }, { map: 'oldtemple', side: 'west', from: 23, width: 3 }],
+  [{ map: 'lakeside', side: 'east', from: 28, width: 3 }, { map: 'oldtemple', side: 'west', from: 27, width: 3 }],
   [{ map: 'maplewood', side: 'west', from: 36, width: 3 }, { map: 'redcanyon', side: 'east', from: 23, width: 3 }],
   [{ map: 'maplewood', side: 'north', from: 38, width: 3 }, { map: 'hotspring', side: 'south', from: 30, width: 3 }],
   [{ map: 'snowfield', side: 'west', from: 23, width: 3 }, { map: 'hotspring', side: 'east', from: 43, width: 3 }],
