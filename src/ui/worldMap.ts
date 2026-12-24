@@ -43,6 +43,8 @@ const C = {
 /** 공원 바닥 재질 무늬(room/room-tiles-park)의 평균 빛깔. 풀밭 맵의 재질 얼룩을 한 빛으로 칠한다. */
 const PARK = { dry: 0xb29835, leaf: 0xb68531, dirt: 0xddab7c, stone: 0xaa9474 };
 const SAND = 0xe0cd9c;
+/** 큰길(HillMap.roads) */
+const ROAD = 0xe6dab8;
 const GRAVEL = 0xbab3a3;
 const WOOD = 0x9a6a3a;
 /** 눈이 깊은 맵의 눈(workGround.ts DRIFT와 같은 빛), 다져진 눈길, 얼음 */
@@ -205,6 +207,30 @@ function* bakeHill(id: HillMapId): Generator<void, Mini, void> {
       }
     }
   }
+  // 큰길(HillMap.roads): 작은 그림 픽셀마다 길 안쪽으로 들어온 깊이(칸). 없는 맵은 셈하지 않는다.
+  let roadIn: Float32Array | null = null;
+  for (const { points, half } of data.roads ?? []) {
+    roadIn ??= new Float32Array(subs).fill(-9);
+    for (let s = 1; s < points.length; s++) {
+      const [ax, ay] = points[s - 1];
+      const dx = points[s][0] - ax;
+      const dy = points[s][1] - ay;
+      const len = dx * dx + dy * dy || 1;
+      const x0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - half) * SUB));
+      const x1 = Math.min(span - 1, Math.ceil((Math.max(ax, ax + dx) + half) * SUB));
+      const y0 = Math.max(0, Math.floor((Math.min(ay, ay + dy) - half) * SUB));
+      const y1 = Math.min(span - 1, Math.ceil((Math.max(ay, ay + dy) + half) * SUB));
+      for (let py = y0; py <= y1; py++) {
+        for (let px = x0; px <= x1; px++) {
+          const gx = (px + 0.5) / SUB;
+          const gy = (py + 0.5) / SUB;
+          const t = clamp(((gx - ax) * dx + (gy - ay) * dy) / len, 0, 1);
+          const k = px + py * span;
+          roadIn[k] = Math.max(roadIn[k], half - Math.hypot(gx - ax - t * dx, gy - ay - t * dy));
+        }
+      }
+    }
+  }
   // 재질 얼룩: 재질마다 픽셀의 값(workGround.ts soilAt과 같은 식, 흔들림을 더해 0.3을 넘으면 덮음)
   const soilOf = new Map<HillSoil, Float32Array>();
   for (const [name, cx, cy, r] of data.soils ?? []) {
@@ -353,7 +379,8 @@ function* bakeHill(id: HillMapId): Generator<void, Mini, void> {
               point.sand = on(F.sand, k, wob);
               point.gravel = on(F.gravel, k, wob);
               c = look.ground(point);
-            } else if (on(F.stone, k, wob)) c = PARK.stone;
+            } else if (roadIn && roadIn[k] > 0) c = ROAD;
+            else if (on(F.stone, k, wob)) c = PARK.stone;
             // 풀밭(겉모습을 적지 않은 맵): workGround.ts meadowland를 재질마다 한 빛으로 줄인 것
             else if (on(F.gravel, k, wob)) c = GRAVEL;
             else if (on(F.sand, k, wob)) c = SAND;

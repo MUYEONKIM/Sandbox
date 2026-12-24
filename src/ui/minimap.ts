@@ -1,5 +1,6 @@
 import { MAP_SIZE } from '../config';
 import { toView, viewTurn } from '../iso';
+import { onHillRoad, type HillRoad } from '../game/hillMaps';
 import type { Hill } from '../game/terrain';
 import type { Area } from '../game/maps';
 import type { Tile } from '../game/world';
@@ -28,6 +29,8 @@ const COLOR_SLOPE = '#c79c66';
 const COLOR_WATER = '#4b8fb8';
 const COLOR_BRIDGE = '#a9764a';
 const RELIEF_LIGHT = 1.13;
+/** 언덕 맵의 큰길 칸(HillMap.roads) */
+const COLOR_ROAD = '#e6dab8';
 
 /** 미니맵 보스 점: 보스는 큰 빨강 마름모, 중간 보스·수문장은 작은 주황 마름모(네모인 나·유저·포탈과 모양으로 갈림) */
 export interface BossDot extends Tile {
@@ -70,6 +73,7 @@ export class Minimap {
   private readonly helpBtn: HTMLButtonElement;
   private help: HelpId | null = null;
   private hill: Hill | null = null;
+  private roads: readonly HillRoad[] | null = null;
   private relief: { turn: number; canvas: HTMLCanvasElement } | null = null;
 
   constructor(parent: HTMLElement) {
@@ -157,8 +161,9 @@ export class Minimap {
   }
 
   /** 땅 높낮이가 있는 맵이면 단마다 밝기를 달리해 보인다(2026-12-19 언덕). 평평한 맵은 null */
-  setRelief(hill: Hill | null) {
+  setRelief(hill: Hill | null, roads: readonly HillRoad[] | null = null) {
     this.hill = hill;
+    this.roads = roads;
     this.relief = null;
   }
 
@@ -181,8 +186,9 @@ export class Minimap {
         if (hill.isOutside(x, y)) continue;
         const cross = hill.crossingAt(x, y);
         const water = hill.isWater(x, y);
-        if (!hill.ragged && !cross && !water && !hill.isRaised(x, y)) continue;
-        ctx.fillStyle = cross ? COLOR_BRIDGE : water ? COLOR_WATER : hill.slopeAt(x, y) ? COLOR_SLOPE : this.lighter(RELIEF_LIGHT ** hill.levelAt(x, y));
+        const road = this.roads !== null && !cross && !water && onHillRoad(this.roads, x + 0.5, y + 0.5);
+        if (!hill.ragged && !cross && !water && !road && !hill.isRaised(x, y)) continue;
+        ctx.fillStyle = cross ? COLOR_BRIDGE : water ? COLOR_WATER : road ? COLOR_ROAD : hill.slopeAt(x, y) ? COLOR_SLOPE : this.lighter(RELIEF_LIGHT ** hill.levelAt(x, y));
         ctx.strokeStyle = ctx.fillStyle;
         ctx.lineWidth = 0.6;
         ctx.beginPath();

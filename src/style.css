@@ -1650,6 +1650,16 @@ canvas {
   font-size: 18px;
 }
 
+/* 언덕 맵 이정표의 가는 곳 이름(2026-12-24, 나무 팻말 빛. 제가 정한 것) */
+.post-name {
+  padding: 0 7px;
+  color: #f6efd9;
+  background: rgb(74 52 34 / 90%);
+  border: 1px solid #c9a24e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 /* 빌라 복도 명패 위 '닉네임네 집'(2026-11-27, 디자인 세션 11 villa.json plates.style) */
 .plate-name {
   padding: 0 6px;

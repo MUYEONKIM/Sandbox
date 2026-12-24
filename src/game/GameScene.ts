@@ -2378,7 +2378,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const outline = adventureMap ? { cells: this.world.map.terrain, size: this.world.map.size, ground: Terrain.Ground } : undefined;
     this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && advMap(id)?.zone ? '전체지도' : worldMapHere(id) ? '대륙 지도' : null);
     if (isHillMap(id)) this.addVisits([id]);
-    this.minimap.setRelief(this.world.map.hill);
+    this.minimap.setRelief(this.world.map.hill, isHillMap(id) ? (hillMap(id).roads ?? null) : null);
     this.minimap.setHelp(mapHelp(id));
     // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
     this.hillReturn ??= new HillReturn(document.getElementById('hud')!, () => this.askHillReturn());
@@ -2551,6 +2551,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isHillMap(id)) {
       this.showHillPieces(hillMap(id));
       this.showSteams(hillMap(id));
+      this.showHillSigns(hillMap(id));
     }
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
@@ -4415,6 +4416,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
+
+  /** 언덕 맵 이정표의 글(HillMap.signs): 이정표 그림 머리 위에 가는 곳 이름을 단다. 화면을 돌려도 그 칸을 따라간다. */
+  private showHillSigns({ signs = [] }: HillMap) {
+    signs.forEach(({ x, y, text }, i) => {
+      const tag = `post-${i}`;
+      // 이정표 그림 높이 58px 위(제가 정한 것)
+      const lift = 62 + (this.world.map.hill?.lift(x, y) ?? 0);
+      const at = gridToWorld(x + 0.5, y + 0.5);
+      this.tags.add(tag, text, 'post');
+      this.signs.push({ tag, x: at.x, y: at.y - lift });
+      this.anchorGroundTag(tag, x + 0.5, y + 0.5, lift);
+    });
+  }
 
   private addSign(name: string, x: number, y: number) {
     const tag = `sign-${name}`;

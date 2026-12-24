@@ -16,7 +16,7 @@ function shineDelay(id: string) {
 }
 
 /** npc: 건물 안 NPC 이름표(2026-11-28, 플레이어 이름표와 같은 모양에 글자만 연노랑) */
-export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc';
+export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc' | 'post';
 
 /** NPC 이름표 위 표시: 하트, 흐린 하트(때가 아님), 부탁 꾸러미 */
 export type TagMark = 'heart' | 'wait' | 'favor';

@@ -684,6 +684,8 @@ const CRAG_STONES = [0xa7a6a8, 0x93939a, 0xb9b9bc];
 const ICE = [0x86b4d3, 0x97c2dc, 0xa9cfe4, 0xbcdcec];
 export const HILL_MEADOW = [0x68a03e, 0x72aa46, 0x7cb44e];
 export const PEBBLES = [0xa8a196, 0x8f887c, 0xc0b9ab];
+/** 큰길 판석(HillMap.roads) */
+const ROAD_STONES = [0xd6caac, 0xcbbf9f, 0xdfd5b9];
 /** 모래와 자갈: 들판 바닥 타일(room/room-tiles-field.png)의 모래빛 흙·자갈 섞인 흙과 같은 색 */
 const SAND = [0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4, 0xd2bb86, 0xe0cd9c, 0xeedfb4];
 const SAND_STONES = [0xbab3a3, 0xbda170, 0xa39c8d];
@@ -745,6 +747,16 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const p = pathFields(size, path, pathHalf + 0.4);
     for (let i = 0; i < first.dist.length; i++) first.dist[i] = Math.min(first.dist[i], p.dist[i]);
   }
+  // 큰길(HillMap.roads): 길 가장자리에서 안쪽으로 들어온 깊이(칸, 한 칸에 8×8). 적지 않은 맵은 셈하지 않는다.
+  let roadIn: Float32Array | null = null;
+  for (const { points, half } of data.roads ?? []) {
+    yield;
+    const p = pathFields(size, points, half + 0.5);
+    roadIn ??= new Float32Array(p.dist.length).fill(-9);
+    for (let i = 0; i < roadIn.length; i++) if (p.dist[i] < 99 && half - p.dist[i] > roadIn[i]) roadIn[i] = half - p.dist[i];
+  }
+  const roadSpan = size * 8;
+  const roadAt = (gx: number, gy: number) => (gx < 0 || gy < 0 || gx >= size || gy >= size ? -9 : roadIn![((gy * 8) | 0) * roadSpan + ((gx * 8) | 0)]);
   yield;
   const tex = { dry: parkPattern('dry', snow), leaf: parkPattern('leaf', snow), dirt: parkPattern('dirt', snow), stone: parkPattern('stone', snow) };
   const left = worldRect(size).left - ORIGIN_X;
@@ -908,6 +920,36 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const tone = drift!.at(gx, gy) * 1.5 - 0.25 + (h - 0.5) * 0.14 + (ripple < 0.1 ? -0.2 : ripple < 0.24 ? 0.16 : 0);
     return shade(DRIFT[Math.max(0, Math.min(DRIFT.length - 1, Math.round(tone * (DRIFT.length - 1))))], lit);
   };
+  /**
+   * 큰길의 한 픽셀(길 밖이면 −1): 반 칸짜리 판석을 줄마다 반 장씩 어긋나게 깔았다. 판석 하나는 가운데가 길 안일 때만 놓여 가장자리가 돌 모양대로 들쭉날쭉하고,
+   * 가장자리 돌은 드문드문 빠져 흙이 보인다. 빛깔은 밝은 모래빛 석 장과 줄눈, 가장자리 돌의 이끼뿐이다.
+   */
+  const paved = (gx: number, gy: number, sx: number, sy: number, h: number): Color => {
+    const here = roadAt(gx, gy);
+    if (here < -0.45) return -1;
+    const row = Math.floor(gy * 2);
+    const shift = (row & 1) * 0.5;
+    const col = Math.floor(gx * 2 + shift);
+    const depth = roadAt((col + 0.5 - shift) / 2, (row + 0.5) / 2);
+    const k = hash2(col * 3 + 11, row * 5 + 7);
+    if (depth < 0.1 || (depth < 0.5 && k < 0.2)) {
+      // 돌이 없는 자리: 길 바로 밖은 다져진 흙, 그 밖은 풀밭 그대로
+      if (here < -0.22 + (h - 0.5) * 0.2) return -1;
+      return here < -0.1 && h > 0.45 ? (snow ? 0x9d8f80 : 0x8a6a40) : sample(tex.dirt, sx, sy);
+    }
+    const fx = gx * 2 + shift - col;
+    const fy = gy * 2 - row;
+    let c: Color;
+    if (fx < 0.1 || fy < 0.14) c = 0xa3987c;
+    else {
+      c = ROAD_STONES[(k * 2.999) | 0];
+      if (depth < 0.55 && hash2(row * 7 + 3, col * 13 + 1) > 0.55) c = mix(c, 0x9fb56c, 0.3);
+      if (fx > 0.9 || fy > 0.86) c = shade(c, 0.93);
+      else if (h > 0.965) c = shade(c, 0.9);
+      else if (h < 0.03) c = shade(c, 1.05);
+    }
+    return snow ? mix(c, 0xe6eef6, 0.2) : c;
+  };
   const meadowland: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx, sy);
     const w = wave.at(gx, gy);
@@ -917,6 +959,10 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const wash = beach(gx, gy, sx, sy, blur, near);
     if (wash >= 0) return wash;
     if (near < 0.34) return h > 0.9 ? PEBBLES[(hash2(sy, sx) * 3) | 0] : shade(sample(tex.dirt, sx, sy), near < 0.12 ? 0.82 : 0.94);
+    if (roadIn) {
+      const c = paved(gx, gy, sx, sy, h);
+      if (c >= 0) return c;
+    }
     const d = first.d.at(gx, gy) + w;
     if (d < pathHalf) return d > pathHalf - 0.14 && h > 0.4 ? (snow ? 0x9d8f80 : 0x8a6a40) : sample(tex.dirt, sx, sy);
     const base = foot.at(gx, gy) + w * 0.4;

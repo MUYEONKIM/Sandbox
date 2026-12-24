@@ -45,6 +45,11 @@ export interface HillExit {
   width: number;
 }
 
+export interface HillRoad {
+  points: readonly (readonly [number, number])[];
+  half: number;
+}
+
 /** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임) */
 export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass';
 
@@ -56,6 +61,13 @@ export interface HillMap {
   /** 흙길: 꺾인 선(이어진 칸 좌표)들과 반폭(칸) */
   paths: readonly (readonly (readonly [number, number])[])[];
   pathHalf: number;
+  /**
+   * 큰길(2026-12-24 사용자 "뒷산 첫 맵이 길이 가는방법이 너무 어렵다"): 들머리에서 길 끝으로 가는 넓은 길. 꺾인 선과 반폭(칸)을 적으면 흙길 위에 밝은 돌 깔린 길로 칠하고,
+   * 미니맵과 대륙 지도에도 따로 보인다. 걷는 규칙은 바꾸지 않으므로 글자 지도에서 이 선을 따라 같은 단의 땅이 이어져 있어야 한다. 적지 않은 맵은 예전과 한 픽셀도 다르지 않다.
+   */
+  roads?: readonly HillRoad[];
+  /** 이정표의 글: 칸 (x, y)에 세운 이정표 그림(trees에 따로 적음) 위에 가는 곳 이름만 단다. 네 방향 어디서 봐도 그 칸 위에 뜬다. */
+  signs?: readonly { x: number; y: number; text: string }[];
   exits: readonly HillExit[];
   /** info.links의 포탈 자리와 거기서 나와 서는 칸. 적지 않으면 46칸 맵의 귀퉁이 자리(maps.ts portalAt) */
   portal?: { x: number; y: number; landing: { x: number; y: number } };
@@ -149,9 +161,10 @@ export function hillSprites(id: HillMapId): SpriteName[] {
 }
 
 /** 칸 가운데가 흙길 위인지(눈 얼룩을 길에는 덜 얹음). 칸마다 여러 번 물으므로 먼 토막은 거리를 재지 않는다(길이 긴 맵에서 한 번에 70ms 걸렸다, 2026-12-24). */
-export function onHillPath({ paths, pathHalf }: HillMap, x: number, y: number) {
+export function onHillPath({ paths, pathHalf, roads }: HillMap, x: number, y: number) {
   const px = x + 0.5;
   const py = y + 0.5;
+  if (roads && onHillRoad(roads, px, py)) return true;
   for (const points of paths) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1];
@@ -165,6 +178,22 @@ export function onHillPath({ paths, pathHalf }: HillMap, x: number, y: number) {
       const dy = by - ay;
       const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
       if (Math.hypot(px - ax - t * dx, py - ay - t * dy) < pathHalf) return true;
+    }
+  }
+  return false;
+}
+
+/** 점 (px, py)(칸 모서리 기준)가 큰길 위인지 */
+export function onHillRoad(roads: readonly HillRoad[], px: number, py: number) {
+  for (const { points, half } of roads) {
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1];
+      const [bx, by] = points[i];
+      if (px < Math.min(ax, bx) - half || px > Math.max(ax, bx) + half || py < Math.min(ay, by) - half || py > Math.max(ay, by) + half) continue;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+      if (Math.hypot(px - ax - t * dx, py - ay - t * dy) < half) return true;
     }
   }
   return false;
