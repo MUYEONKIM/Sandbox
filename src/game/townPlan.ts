@@ -31,10 +31,10 @@ const MAP_ROWS = [
   'FFFFBBBBFRRR===RRBBBBBBBB=BBBBRRRoRRRRRRRRRRRMMM===MMMMMMMMMMMoM', // 2
   'FoFFBBBBFFRR===RRBBBBBBBB=BBBBRRRRRRoRRRRRRRMMMM===MMMMMoBBBMMMM', // 3
   'FFFFFFFFFFFR===RRBBBBBBBB=BBBBRRoRoRRRRRRRRMMMMM===MMMMMMBBBMMMM', // 4
-  'FFFFFFFFFFFF===RRBBBBBBBB=BBBBRRRRRRRBBBBRMMMMMM===MMMMooMMMoooM', // 5
-  'FoFFFFFFFFFF===RRBBBBBBBB====ooRRRRRoBBBBMMooooM===MMMMMMMMMMMMM', // 6
-  'FFFFFFFFFFFF===RRBBBBBBBB====RRRRRRRoBBBBMMMMMMM===MMMMMMMMMMMMM', // 7
-  'FFFFFFFFFFFF===RRRo===oR========RRoooBBBBMMooooM===MMMMMMMMMMMMM', // 8
+  'FFFFFFFFFFFF===RRBBBBBBBB=BBBBRRRRRRRBBBBRMBBBBM===MMMMooMMMoooM', // 5
+  'FoFFFFFFFFFF===RRBBBBBBBB====ooRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 6
+  'FFFFFFFFFFFF===RRBBBBBBBB====RRRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 7
+  'FFFFFFFFFFFF===RRRo===oR========RRoooBBBBMMBBBBM===MMMMMMMMMMMMM', // 8
   'FoFFFFFFFFFF=======================================MBBBMMMMMMMMM', // 9
   'FFFFFFFFFFFF=======================================MBBBoMMMMMMMM', // 10
   'BBBBBBBBBBBF===FRRRRRRRR==ooooooooRRM==MMMMMMM=o===========MMMMM', // 11
@@ -173,6 +173,7 @@ export function townCell(x: number, y: number): string | null {
  * 일어나는 칸 둘레 3×3, 벤치가 보는 쪽 앞 칸·의자에 다가가는 칸·그루터기 바깥 칸), 1칸 돌 블록을 놓으면 네 방향 가운데 하나라도
  * 문·포탈·우체통·게시판을 덮는 칸 78칸(크리스마스 켬·끔 합침). 나머지 2681칸(길·광장 포장·잔디·흙길·꽃밭·서는 자리)에 블록을 놓는다.
  * 만드는 법(커밋 안 함): art-source/town-look/open/reserve.js(게임 안, 크리스마스 켬·끔 두 번) → 공유 노트 boards.py → gen_sql.py. 소품·건물을 옮기면 다시 만든다.
+ * 2026-12-27 주방(43..46, 5..8): 텃밭 넷을 걷고 건물 16칸과 문 앞 통로 (47..49, 6..8)를 금지 칸으로 더했다(손으로 고침, 금지 1430칸). 서버 판은 SQL 20261227110000_kitchen_boards.sql.
  */
 const RESERVED_ROWS = [
   '0000111111110000000000011100000000000000000000001111100000000100', // 0
@@ -180,10 +181,10 @@ const RESERVED_ROWS = [
   '0000111111110000011111111111110001000000000000011111100000000010', // 2
   '0100111101000000011111111111110000001000000000011111000011110000', // 3
   '0000000000000000011111111011110010100000000000011111000001110000', // 4
-  '0000000000000000011111111011110000000111100000011111000111111110', // 5
-  '0100000000000000011111111011111000001111100111101110000011111000', // 6
-  '0000000000000000011111111111110000001111100000000000000001110000', // 7
-  '0000000000000000001111100011100000111111100111100000000001110000', // 8
+  '0000000000000000011111111011110000000111100111111111000111111110', // 5
+  '0100000000000000011111111011111000001111100111111110000011111000', // 6
+  '0000000000000000011111111111110000001111100111111100000001110000', // 7
+  '0000000000000000001111100011100000111111100111111100000001110000', // 8
   '0100000000000000001111100011100000000111100000000000111000000000', // 9
   '0000000000000000000011100000000000001111100000000000111100000000', // 10
   '1111111111100000000011100011111111000011100000010000111000000000', // 11
@@ -263,6 +264,7 @@ export const TOWN_RESERVED: readonly { x: number; y: number }[] = (() => {
  * 바닥 타일 블록과 깔린 바닥 지우기(2026-12-13 PM 덧붙임 사용자 "깔려있는 타일도 자유롭게 했으면 좋겠다")는 '#' 칸과 지우지 않은 장식 칸만 막는다.
  * 서버 plains_decor_code(SQL 20261225800000_town_look_boards.sql)와 같은 판이다. 2026-12-25 다시 배치: 조각 310개(소품 135·벤치 22·야외 가구 45·난간 108칸, 두 철 합침),
  * 칸 340개 가운데 지우면 풀리는 칸 327, 계속 막는 칸 13. 만드는 법(커밋 안 함): art-source/town-look/open/decor.js(크리스마스 켬·끔) → 공유 노트 boards.py.
+ * 2026-12-27 주방: 텃밭 조각 넷(8칸)을 빼고 건물 16칸을 '#'으로 했다(조각 306개, 칸 332개, '#' 530개).
  */
 const DECOR_ROWS = [
   '0000####000000000000000000000000000000000000000000#0000000000a00', // 0
@@ -270,10 +272,10 @@ const DECOR_ROWS = [
   '0000####000000000########0####000a0000000000000000000000000000a0', // 2
   '0a00####000000000########0####000000a0000000000000000000a###0000', // 3
   '00000000000000000########0####00a0a0000000000000000000000###0000', // 4
-  '00000000000000000########0####0000000####00000000000000ab000abc0', // 5
-  '0a000000000000000########0000aa00000a####00abab00000000000000000', // 6
-  '00000000000000000########00000000000a####00000000000000000000000', // 7
-  '000000000000000000a000A00000000000aba####00abab00000000000000000', // 8
+  '00000000000000000########0####0000000####00####00000000ab000abc0', // 5
+  '0a000000000000000########0000aa00000a####00####00000000000000000', // 6
+  '00000000000000000########00000000000a####00####00000000000000000', // 7
+  '000000000000000000a000A00000000000aba####00####00000000000000000', // 8
   '0a00000000000000000000000000000000000000000000000000###000000000', // 9
   '0000000000000000000000000000000000000000000000000000###a00000000', // 10
   '###########000000000000000aaaaaAaa0000000000000a0000000000000000', // 11
@@ -341,6 +343,7 @@ export function townDecorCode(x: number, y: number): string {
  * 깔린 바닥 판(2026-12-13 PM 덧붙임 사용자 "깔려있는 타일도 자유롭게 했으면 좋겠다"). 미리 구운 바닥 그림(village/ground-field*)의 재질과 같다.
  * 'g' 잔디(지울 것 없음), 'T' 보도블록, 'S' 판석, 'P' 광장 돌, 'd' 흙길(디딤돌 놓인 칸도 'd'), 'f' 꽃밭, 'm' 상점 문 앞 매트(바닥에 구운 매트라 지우지 않음, 제가 정한 것),
  * 'w' 연못 물(2026-12-25, 지울 수 없음). 지울 수 있는 바닥 칸 1782개(보도블록 488·판석 495·광장 돌 206·흙길 428·꽃밭 165). 서버 plains_floor_code와 같은 판이다.
+ * 2026-12-27 주방: 텃밭 흙길 16칸을 잔디로, 문 앞 (47, 7)을 보도블록으로 했다(지울 수 있는 칸 1767개: 보도블록 489·흙길 412).
  */
 const FLOOR_ROWS = [
   'ggggggggTTTTTTTTTTTTTTTTTTTgggggggggggggggggggggSSSggggggggggggg', // 0
@@ -348,10 +351,10 @@ const FLOOR_ROWS = [
   'ggggggggggggTTTggggggggggTggggggggggggggggggggggSSSggggggggggggg', // 2
   'ggggggggggggTTTggggggggggTggggggggggggggggggggggSSSggggggggggggg', // 3
   'ggggggggggggTTTggggggggggTggggggggggggggggggggggSSSggggggggggggg', // 4
-  'ggggggggggggTTTggggggggggTgggggggggggggggggddddgSSSgggggggdggggg', // 5
-  'ggggggggggggTTTggggggggggTTTTggggggggggggggddddgSSSgggggggdggggg', // 6
-  'ggggggggggggTTTggggggggggTTTTggggggggggggggddddgSSSgggggggdggggg', // 7
-  'ggggggggggggTTTggffTTTffTTTTTTTTgggggggggggddddgSSSgggggggdggggg', // 8
+  'ggggggggggggTTTggggggggggTggggggggggggggggggggggSSSgggggggdggggg', // 5
+  'ggggggggggggTTTggggggggggTTTTgggggggggggggggggggSSSgggggggdggggg', // 6
+  'ggggggggggggTTTggggggggggTTTTggggggggggggggggggTSSSgggggggdggggg', // 7
+  'ggggggggggggTTTggffTTTffTTTTTTTTggggggggggggggggSSSgggggggdggggg', // 8
   'ggggggggggggTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSggggffgdggggg', // 9
   'ggggggggggggTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTSSSggggffgdggggg', // 10
   'ggggggggggggTTTgggggggggTTgggggggggggTTgggggggSSSSSSSTTTTTTggggg', // 11
@@ -452,7 +455,7 @@ const RAW_PROPS: readonly RawProp[] = [
   ['N2', 18, 8, 1, 1], ['N2', 22, 8, 1, 1], ['N2', 30, 6, 1, 1], ['P4', 27, 15, 1, 1], ['N2', 16, 17, 1, 1], ['N2', 11, 18, 1, 1],
   ['N2', 11, 20, 1, 1], ['O7', 1, 3, 1, 1], ['O7', 1, 6, 1, 1], ['O7', 1, 9, 1, 1], ['P6', 33, 2, 1, 1], ['O7', 35, 1, 1, 1],
   ['O7', 34, 4, 1, 1], ['15', 36, 3, 1, 1], ['62', 36, 7, 1, 1], ['61', 36, 8, 1, 1], ['RC', 34, 8, 2, 1], ['R7', 36, 6, 1, 1],
-  ['O5', 43, 6, 2, 1], ['O5', 45, 6, 2, 1], ['O5', 43, 8, 2, 1], ['O5', 45, 8, 2, 1], ['P6', 0, 22, 1, 1], ['15', 1, 22, 1, 1],
+  ['P6', 0, 22, 1, 1], ['15', 1, 22, 1, 1],
   ['15', 2, 23, 1, 1], ['P6', 4, 22, 1, 1], ['15', 5, 22, 1, 1], ['P6', 5, 23, 1, 1], ['15', 1, 30, 1, 1], ['P6', 1, 31, 1, 1],
   ['15', 2, 31, 1, 1], ['R5', 1, 37, 2, 1], ['R5', 3, 37, 2, 1], ['P3', 5, 37, 1, 1], ['P3', 6, 37, 1, 1], ['R1', 10, 35, 1, 1],
   ['R2', 10, 36, 1, 1], ['64', 10, 37, 1, 1], ['64', 7, 37, 1, 1], ['R4', 1, 35, 2, 1], ['1', 10, 34, 1, 1], ['R8', 4, 42, 3, 1],

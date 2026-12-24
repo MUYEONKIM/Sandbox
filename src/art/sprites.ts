@@ -366,6 +366,30 @@ const NAMES = [
   'clinic-x',
   'clinic-back',
   'clinic-x-back',
+  // 주방 건물 네 방향과 안 소품, 음식 아이콘 한 줄(2026-12-24 요리, art-source/kitchen과 공유 노트 cooking-art-1224). 문이 x면이라 house-x가 회전 0이다.
+  'kitchen/house-x',
+  'kitchen/house',
+  'kitchen/house-x-back',
+  'kitchen/house-back',
+  'kitchen/fridge',
+  'kitchen/fridge-x',
+  'kitchen/prep',
+  'kitchen/prep-x',
+  'kitchen/stove',
+  'kitchen/stove-x',
+  'kitchen/sink',
+  'kitchen/sink-x',
+  'kitchen/crocks',
+  'kitchen/pantry',
+  'kitchen/pantry-x',
+  'kitchen/oven',
+  'kitchen/oven-x',
+  'kitchen/dishes',
+  'kitchen/dishes-x',
+  'kitchen/island',
+  'kitchen/island-x',
+  'kitchen/table',
+  'kitchen/foods',
   'doors/village-doors',
   'doors/exit-doors',
   // 상점 문 앞 붉은 테 매트(2026-11-28 상점 입구 안 A). 마을 바닥 그림에 한 번 칠한다.
@@ -431,6 +455,14 @@ const NAMES = [
   'xmas/cap/clinic-glow',
   'xmas/cap/clinic-back',
   'xmas/cap/clinic-back-glow',
+  'xmas/cap/kitchen-house-x',
+  'xmas/cap/kitchen-house-x-glow',
+  'xmas/cap/kitchen-house',
+  'xmas/cap/kitchen-house-glow',
+  'xmas/cap/kitchen-house-x-back',
+  'xmas/cap/kitchen-house-x-back-glow',
+  'xmas/cap/kitchen-house-back',
+  'xmas/cap/kitchen-house-back-glow',
   'xmas/cap/cave-x',
   'xmas/cap/cave-x-glow',
   'xmas/cap/cave-x-back',
@@ -1647,8 +1679,10 @@ const CAVE_VIEWS = ['cave-x', 'cave', 'cave-x-back', 'cave-back'];
 const X_FIRST_SUFFIX = ['-x', '', '-x-back', '-back'];
 /** 단독주택 그림(문 면에 맞춘 방향 차례). 같은 그림을 문 면이 다른 두 집이 쓰면 한 그림이 두 방향에 쓰인다. */
 const HOME_VIEWS = (r: number) => [...new Set(HOMES.map((h) => `${h.art}${(h.face === 'x' ? X_FIRST_SUFFIX : VILLAGE_VIEW_SUFFIX)[r & 3]}`))];
+/** 주방(2026-12-24): 문이 x면이고 네 방향을 모두 따로 그렸다(거울이 아니라 눈 겹침도 방향마다 따로다). */
+const KITCHEN_VIEWS = ['kitchen/house-x', 'kitchen/house', 'kitchen/house-x-back', 'kitchen/house-back'];
 export function villageViewArts(r: number): SpriteName[] {
-  return [...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3], ...HOME_VIEWS(r)] as SpriteName[];
+  return [...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3], ...HOME_VIEWS(r), KITCHEN_VIEWS[r & 3]] as SpriteName[];
 }
 /** 그림 이름 → 그 그림을 쓰는 방향들 */
 const VILLAGE_VIEW_OF = new Map<string, Set<number>>();
@@ -1676,6 +1710,7 @@ for (const art of new Set(HOMES.map((h) => h.art))) {
   CAPS.set(`${art}-x`, { src: art, flip: true });
   CAPS.set(`${art}-x-back`, { src: `${art}-back`, flip: true });
 }
+for (const view of KITCHEN_VIEWS) CAPS.set(view, { src: view, flip: false });
 const capFile = (src: string) => `xmas/cap/${src.replace('/', '-')}`;
 
 /** 그림 name(시작마을 건물 한 방향)에 얹을 크리스마스 겹침·밤 빛 그림과 좌우 뒤집기. 크리스마스가 아니거나 건물 그림이 아니면 null */

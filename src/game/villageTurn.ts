@@ -57,6 +57,11 @@ export const VILLAGE_ART: Readonly<Record<string, { sign: { x: number; y: number
   'clinic-x': { sign: { x: 64, y: 2 } },
   'clinic-back': { sign: { x: 64, y: 2 } },
   'clinic-x-back': { sign: { x: 64, y: 2 } },
+  // 주방(2026-12-24, 공유 노트 cooking-art-1224 make-house-views.cjs가 낸 굴뚝 자리). 문이 x면이라 -x가 회전 0이다. 이름표는 용마루 위(제가 정한 것).
+  'kitchen/house-x': { sign: { x: 60, y: 16 }, chimney: { x: 96, y: 7 } },
+  'kitchen/house': { sign: { x: 68, y: 12 }, chimney: { x: 63, y: 19 } },
+  'kitchen/house-x-back': { sign: { x: 68, y: 16 }, chimney: { x: 32, y: 7 } },
+  'kitchen/house-back': { sign: { x: 60, y: 28 }, chimney: { x: 63, y: 7 } },
 };
 
 /** 소품 뒷모습(2026-12-07 시작마을 후속, ChatGPT 그림). 눈 덮인 최종 그림이 없어 새 건물처럼 위 가장자리 규칙으로 눈을 얹는다. 우체통(xmas/)은 눈을 얹지 않는다. */

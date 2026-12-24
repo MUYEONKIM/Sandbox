@@ -345,6 +345,15 @@ export const MAPS: Record<MapId, MapInfo> = {
     accent: 0x7fd6c4,
     links: {},
   },
+  // 주방 안(2026-12-24 요리). 함께 쓰는 방이고 요리는 사람마다 따로 건다.
+  kitchen: {
+    name: '주방',
+    floor: [],
+    floorTop: BLOCK_TOP,
+    color: 0xb8673f,
+    accent: 0xffd27a,
+    links: {},
+  },
   // 대장간 안(2026-11-16). 공격은 다른 맵처럼 된다(2026-12-24).
   smithy: {
     name: '대장간',
@@ -566,6 +575,7 @@ export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
   labor: true,
   farmcoop: true,
   clinic: true,
+  kitchen: true,
   annex: true,
   hideout: true,
   villa1: true,
@@ -816,6 +826,22 @@ export const CLINIC = {
   name: '성형외과',
 };
 
+/**
+ * 주방(2026-12-24 요리, 기획 life-plan 4장). 농협 동쪽 텃밭 자리 (43, 5) 4×4이고, 문은 오른쪽 앞 면(+x) 셋째 칸이라 문 칸은 (46, 7), 문 앞 칸은 (47, 7)이다.
+ * 문 앞 한 칸(보도블록)에서 장터 큰길(x 48~50)로 나온다. 그림은 art-source/kitchen(디자인 세션 15)의 house-r이고, 돌린 세 방향은 같은 도구로 그렸다.
+ * landing은 예전 도착 칸이 없어 문 앞 칸을 그대로 둔다(성형외과와 같음).
+ */
+export const KITCHEN = {
+  sprite: 'kitchen/house-x' as const,
+  x: 43,
+  y: 5,
+  w: 4,
+  d: 4,
+  door: { x: 47, y: 7 },
+  landing: { x: 47, y: 7 },
+  name: '주방',
+};
+
 /** 거래소 안 종목 창구 포탈. 이름은 포탈마다 종목 이름(label)을 쓴다. */
 const TRADE_INFO = { name: '매매 창구', accent: 0xffd84d };
 
@@ -862,6 +888,8 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 31, h: 41 }, { x: 244, y: 277 }, 192),
   villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233),
   villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266),
+  // 주방(2026-12-24): 문 장은 디자인 세션 15의 house-r-door-frames(0장이 건물 그림의 닫힌 문과 같다)
+  villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 13, h: 29 }, { x: 80, y: 74 }, 291),
   // 단독주택 10채(2026-12-18, homes.ts): 여닫힘 그림 없이 걸어서 지나가는 문
   ...HOMES.map((h): VillageDoor => ({ to: h.id, building: { sprite: h.sprite, x: h.x, y: h.y }, front: h.door, walkIn: h.walkIn, old: h.landing })),
 ];

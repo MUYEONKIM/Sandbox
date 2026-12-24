@@ -28,6 +28,7 @@ export type TowerId =
   | 'labor'
   | 'farmcoop'
   | 'clinic'
+  | 'kitchen'
   | 'villa1'
   | 'villa_lift'
   | 'villa2'
@@ -106,7 +107,7 @@ export interface Partition {
 export interface FloorPlan {
   /** 층 번호. 옥상, 바깥 계단, 엘리베이터 안은 null */
   number: number | null;
-  style: 'lobby' | 'office' | 'roof' | 'stairs' | 'cabin' | 'casino' | 'exchange' | 'plain' | 'mart' | 'smithy' | 'labor' | 'farmcoop' | 'clinic' | 'hideout';
+  style: 'lobby' | 'office' | 'roof' | 'stairs' | 'cabin' | 'casino' | 'exchange' | 'plain' | 'mart' | 'smithy' | 'labor' | 'farmcoop' | 'clinic' | 'hideout' | 'kitchen';
   /** 바닥이 있는 칸 */
   area: Area;
   doorways: Doorway[];
@@ -429,6 +430,8 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   villa1: { u: 48, v: 55, row: 567 },
   // 성형외과(2026-12-06): 그림은 아이티공간 1층의 흰 유리문 줄을 같이 쓴다(제가 정한 것). 방이 노동청·농협과 같아 자리도 같다.
   clinic: { u: 80, v: 103, row: 486 },
+  // 주방(2026-12-24): 디자인 세션 15의 나무 문 줄. 방이 상점 안과 같아 자리도 같다.
+  kitchen: { u: 80, v: 103, row: 648 },
   // 시작마을 단독주택 안(2026-12-18, homes.ts): 빌라 로비와 같은 방·같은 문 자리라 빌라 로비 나무 문 줄을 같이 쓴다(제가 정한 것).
   ...(Object.fromEntries(HOME_IDS.map((id) => [id, { u: 48, v: 55, row: 567 }])) as Record<HomeId, { u: number; v: number; row: number }>),
 };
@@ -501,6 +504,19 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
     ...props('office-cooler-x', 1, 1, [15, 17]),
   ],
   clinic: CLINIC_PROPS,
+  // 주방(2026-12-24, 디자인 세션 15 kitchen.json props): 뒤 오른쪽 벽에 냉장고·손질대·화구·개수대·항아리, 뒤 왼쪽 벽에 찬장·오븐·그릇장·항아리, 가운데 조리대와 식탁 둘
+  kitchen: [
+    ...props('kitchen/fridge', 1, 1, [15, 15]),
+    ...props('kitchen/prep', 2, 1, [16, 15]),
+    ...props('kitchen/stove', 2, 1, [18, 15]),
+    ...props('kitchen/sink', 2, 1, [20, 15]),
+    ...props('kitchen/crocks', 1, 1, [23, 15], [15, 24]),
+    ...props('kitchen/pantry-x', 1, 2, [15, 16]),
+    ...props('kitchen/oven-x', 2, 2, [15, 18]),
+    ...props('kitchen/dishes-x', 1, 2, [15, 21]),
+    ...props('kitchen/island', 3, 1, [19, 19]),
+    ...props('kitchen/table', 2, 2, [19, 23], [24, 23]),
+  ],
   farmcoop: [
     ...props('coop-counter', 3, 1, [21, 17]),
     ...props('coop-seeds', 2, 1, [15, 15]),
@@ -742,6 +758,8 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   farmcoop: { ...plain, number: null, style: 'farmcoop', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   // 성형외과 안(2026-12-06): 노동청·농협과 같은 14×14칸, 나가는 문도 같은 자리
   clinic: { ...plain, number: null, style: 'clinic', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
+  // 주방 안(2026-12-24): 상점 안과 같은 14×14칸, 나가는 문도 같은 자리
+  kitchen: { ...plain, number: null, style: 'kitchen', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   annex: {
     ...plain,
     number: null,

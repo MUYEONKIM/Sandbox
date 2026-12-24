@@ -484,6 +484,19 @@ function plainFloor(): FloorShader {
   };
 }
 
+const KITCHEN_TERRA = [0xb8673f, 0xc0714a, 0xae5f3a, 0xc77b52];
+
+/** 주방 안 바닥(2026-12-24 요리, 색은 디자인 세션 15 make-kitchen-room): 반 칸 크기 테라코타 타일과 어두운 줄눈. 문 발판은 방마다 그리는 것을 그대로 쓴다. */
+function kitchenFloor(): FloorShader {
+  return (gx, gy, sx, sy) => {
+    if (frac(gx * 2) < 0.06 || frac(gy * 2) < 0.06) return 0x8a5a44;
+    const tx = Math.floor(gx * 2);
+    const ty = Math.floor(gy * 2);
+    const c = KITCHEN_TERRA[Math.floor(hash2(tx, ty) * KITCHEN_TERRA.length)];
+    return hash2(sx, sy) > 0.99 ? shade(c, 0.93) : c;
+  };
+}
+
 const CLINIC_TILES = [0xeef4f2, 0xe6efec, 0xf3f7f5];
 
 /** 성형외과 안 바닥(2026-12-06, 제가 정한 것): 반 칸 크기 흰 유약 타일과 옅은 민트 줄눈, 타일마다 아주 옅은 빛줄. */
@@ -620,6 +633,7 @@ const FLOOR_SHADERS: Record<string, (painter: Painter, plan: FloorPlan) => Floor
   labor: laborFloor,
   farmcoop: farmcoopFloor,
   clinic: clinicFloor,
+  kitchen: kitchenFloor,
 };
 
 /** 건물 바깥 유리벽. 바깥 계단 뒤에 보인다. */
@@ -1341,6 +1355,52 @@ function paintClinicWalls(painter: Painter) {
 }
 
 /** 빈방 벽(이름 없는 방, 2026-11-24 에이전트가 정함): 걸레받이, 무늬 없는 칠한 벽, 천장 아래 가는 테만 둔다. */
+/**
+ * 주방 안 벽(2026-12-24 요리, 색은 디자인 세션 15 make-kitchen-room, 모양은 제가 정한 것): 아래는 흰 타일, 위는 회반죽, 맨 위는 들보.
+ * 벽마다 나무 선반과 단지, 놋쇠 벽등 둘. 설비 그림(화구 덮개, 오븐 굴뚝)이 벽 가운데를 가리므로 장식은 벽 끝 쪽에 둔다.
+ */
+function paintKitchenWalls(painter: Painter) {
+  const TILES = [0xf4f1ea, 0xeeeae1, 0xf7f5ef];
+  const PLASTER = 0xf1e3c6;
+  const BEAM = 0x5e3d24;
+  const JARS = [0xc8413b, 0xd8a845, 0x6fae5a, 0xefe6cf, 0x8a5a3c];
+  for (const wall of painter.backWalls) {
+    const length = painter.length(wall);
+    const lamps = [Math.round(length * 0.36), Math.round(length * 0.86)];
+    painter.wallRect(wall, 0, length, 0, WALL_H, (u, v) => {
+      if (v < 6) return v === 5 ? 0x7a5a40 : 0x4a3626;
+      if (v < 34) {
+        const row = Math.floor((v - 6) / 7);
+        const k = u + (row & 1) * 4;
+        if ((v - 6) % 7 === 6 || k % 8 === 7) return 0xc9c3b6;
+        return TILES[Math.floor(hash2(k >> 3, row + (wall === 'left' ? 40 : 0)) * TILES.length)];
+      }
+      if (v < 37) return v === 34 ? 0x8f1f1c : 0xc8413b;
+      if (v >= WALL_H - 6) return v === WALL_H - 6 ? 0x4a3020 : u % 32 === 0 ? 0x4a3020 : v === WALL_H - 1 ? 0x7a5636 : BEAM;
+      let c: Color = (u * 5 + v * 3) % 31 === 0 ? 0xe6d5b2 : PLASTER;
+      for (const at of lamps) {
+        const r = Math.hypot((u - at) * 0.8, v - 58);
+        if (r < 14) c = mix(c, 0xffe2a0, Math.round((1 - r / 14) * 3) * 0.16);
+      }
+      return c;
+    });
+    // 놋쇠 벽등
+    for (const at of lamps) {
+      painter.wallRect(wall, at - 1, at + 1, 60, 64, () => 0x8a6a2a);
+      painter.wallRect(wall, at - 3, at + 3, 55, 60, (_u, v) => (v === 59 ? 0xd8a845 : 0xffe2a0));
+    }
+    // 벽 끝 쪽 나무 선반과 단지
+    const s0 = Math.round(length * 0.58);
+    const s1 = Math.round(length * 0.8);
+    painter.wallRect(wall, s0, s1, 44, 46, (_u, v) => (v === 44 ? 0x6a4528 : 0x9a6b3c));
+    for (let u = s0 + 3, i = wall === 'left' ? 2 : 0; u < s1 - 5; u += 7, i++) {
+      const jar = JARS[i % JARS.length];
+      const h = 5 + (i % 3);
+      painter.wallRect(wall, u, u + 5, 46, 46 + h, (uu, v) => (v === 46 + h - 1 ? 0x6a4528 : uu === u ? shade(jar, 1.15) : jar));
+    }
+  }
+}
+
 function paintPlainWalls(painter: Painter) {
   for (const wall of painter.backWalls) {
     painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, (_u, v) => {
@@ -1361,6 +1421,7 @@ const SHOP_WALLS: Partial<Record<string, (painter: Painter) => void>> = {
   plain: paintPlainWalls,
   hideout: paintHideoutWalls,
   clinic: paintClinicWalls,
+  kitchen: paintKitchenWalls,
 };
 
 /** 가장 먼저 그리는 벽면: 사무실 벽, 1층 로비 벽, 옥상 난간 */
@@ -1622,6 +1683,7 @@ const EDGE_COLORS: Record<string, number[]> = {
   labor: [0x5a3a20, 0x4a3018],
   farmcoop: [0x4a3220, 0x3a2614],
   clinic: [0x8fa8a2, 0x7a928c],
+  kitchen: [0x6b4632, 0x573a29],
 };
 
 /** 앞 변이 된 벽의 걸어 지나가는 문 자리: 앞-왼쪽 변(보기 +y)의 안쪽 x 칸, 앞-오른쪽 변(보기 +x)의 안쪽 y 칸 */

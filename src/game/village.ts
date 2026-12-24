@@ -3,7 +3,7 @@ import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import type { Building } from './map';
-import { BOARD, CAVE, CLINIC, COOP, EXCHANGE, FAME, SMITHY, TAVERN, VILLA, type Area } from './maps';
+import { BOARD, CAVE, CLINIC, COOP, EXCHANGE, FAME, KITCHEN, SMITHY, TAVERN, VILLA, type Area } from './maps';
 import type { Tile } from './world';
 import { VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
 import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
@@ -25,6 +25,7 @@ const BUILDINGS: Building[] = [
   { sprite: CAVE.sprite, x: CAVE.x, y: CAVE.y, w: CAVE.w, d: CAVE.d },
   { sprite: VILLA.sprite, x: VILLA.x, y: VILLA.y, w: VILLA.w, d: VILLA.d },
   { sprite: CLINIC.sprite, x: CLINIC.x, y: CLINIC.y, w: CLINIC.w, d: CLINIC.d },
+  { sprite: KITCHEN.sprite, x: KITCHEN.x, y: KITCHEN.y, w: KITCHEN.w, d: KITCHEN.d },
   // 단독주택 10채(2026-12-18, homes.ts)
   ...HOMES.map(({ sprite, x, y, w, d }) => ({ sprite, x, y, w, d })),
   // 가운데 광장 모닥불과 산길 아치(campfire.ts). 크리스마스 동안은 모닥불 대신 큰 트리(xmas.ts XMAS_PLAZA)

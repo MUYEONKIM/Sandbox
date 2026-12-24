@@ -231,6 +231,7 @@ import {
   SHOP,
   SMITHY,
   CLINIC,
+  KITCHEN,
   COOP,
   isAdventure,
   isDungeon,
@@ -582,6 +583,8 @@ const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number; 
   'villa/house': { name: '빌라', x: 92, y: 5 },
   // 성형외과(2026-12-06): 지붕 위 가운데
   clinic: { name: CLINIC.name, x: 64, y: 8 },
+  // 주방(2026-12-24): 방향마다 자리는 villageTurn.ts VILLAGE_ART
+  [KITCHEN.sprite]: { name: KITCHEN.name, x: 60, y: 16 },
   // 우체통(2026-12-06 사용자 "우체통 위에도, 다른 건물들 처럼 '우체통' 이라고 표시하도록 한다", PM 전달): 32 × 46 그림 꼭대기 (17, 1) 바로 위
   [VILLAGE_MAILBOX.sprite]: { name: '우체통', x: 17, y: 0 },
   // 광장 트리(같은 날 사용자 "중앙의 트리에도 '크리스마스 트리 꾸미기' 라고 표시되도록 한다", 이어서 "트리 안가려지게 트리 제일 아래에 놓고, 멘트를 'F 꾸미기' 로 변경한다"):
