@@ -5,7 +5,7 @@ import { hash2 } from './pixels';
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -1103,4 +1103,59 @@ const keep: HillLook = {
   rim: [0x9aa95a, 0x8c9c4f],
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep };
+// ---- 수정 골짜기(2026-12-24): 푸른빛 도는 어두운 바위, 틈으로 비치는 보랏빛 광맥, 잔 수정이 깔린 밝은 길. 눈과 얼음뿐인 빙하 골짜기, 검붉은 화산 기슭과 다르게.
+const SLATE = [0x565e7c, 0x4d5571, 0x616989, 0x474e69];
+const AMETHYST = [0xa45cf0, 0x8a3fe0, 0xc184fb, 0x7430c4];
+const GEMSAND = [0xb7acd6, 0xa99dca, 0xc6bce2];
+const PALE_MOSS = [0x86b4cc, 0x78a6c0, 0x98c4d8];
+const geode: HillLook = {
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, dirt, sand, out }) {
+    if (near < 0.26) return near < 0.1 ? 0x7c5cc0 : h > 0.9 ? 0xf0e2ff : pick(GEMSAND, fine);
+    if (path > 0) {
+      if (path < 0.1) return h > 0.5 ? 0x6d6a8c : 0x3f4560;
+      const row = Math.floor(sy / 3);
+      return h > 0.985 ? 0xf0dcff : hash2((sx + row * 7) >> 2, row) > 0.86 ? 0xc6bce2 : pick([0x938daf, 0x8883a5, 0x9f99ba], hash2(sx >> 1, sy));
+    }
+    // 광맥(dirt): 갈라진 판 사이로 보랏빛이 비친다.
+    if (dirt) {
+      const [e, id] = plates(gx, gy, 1.7);
+      const lit = 0.7 + wide * 0.9;
+      if (e < 0.05 * lit) return h > 0.4 ? 0xf0d8ff : 0xdcb0ff;
+      if (e < 0.11 * lit) return h > 0.4 ? 0xb972ff : 0xa45cf0;
+      if (e < 0.17 * lit) return 0x6a35b0;
+      if (e < 0.23) return 0x343a56;
+      return pick(SLATE, id * 0.6 + fine * 0.4);
+    }
+    // 수정 바닥(stone): 넓은 보랏빛 면이 각도마다 다르게 빛난다.
+    if (stone) {
+      const [e, id] = plates(gx, gy, 1.15);
+      if (e < 0.05) return 0xe6ccff;
+      if (e < 0.09) return 0x6a35b0;
+      const c = pick(AMETHYST, id);
+      return frac(gx * 0.8 - gy * 0.5 + id * 7) < 0.13 ? shade(c, 1.16) : h > 0.985 ? 0xf6eaff : c;
+    }
+    if (sand) return h > 0.965 ? 0xf6eaff : h < 0.03 ? 0x8a3fe0 : pick(GEMSAND, fine * 0.7 + h * 0.3);
+    if (grass) return h > 0.985 ? 0xe4f6ff : h < 0.1 ? 0x5d86a4 : pick(PALE_MOSS, fine * 0.8 + h * 0.2);
+    if (foot < 0.22) return h > 0.85 ? 0x6d7596 : 0x3a4159;
+    if (!out && h > 0.997) return 0xc184fb;
+    const c = shade(pick(SLATE, fine * 0.6 + wide * 0.35 + (h - 0.5) * 0.15), 0.96 + level * 0.035);
+    const run = frac(gx * 0.23 - gy * 0.31 + wide * 1.8);
+    return run < 0.05 ? shade(c, 1.1) : run < 0.09 ? shade(c, 0.92) : c;
+  },
+  bank: [0x7c5cc0, 0x4a4470, 0x343a56],
+  water: { shallow: 0xc4a0f4, mid: 0x8257cc, deep: 0x4c3394, foam: 0xf2e6ff, foamWide: 0.1, fall: [0xdcc4fc, 0xb48af0, 0xf8f0ff, 0xc8a6f6] },
+  cliff: {
+    tuft: [0x6d7596, 0x5f6786, 0x7b83a4],
+    vine: null,
+    dirt: [0x3f4662, 0x384058, 0x47506e],
+    rock: [0x9a5cf0, 0x59618a],
+    broken: true,
+    crag: [0x47506e, 0x3f4662, 0x525b7c, 0x363d55],
+    joint: 0x20263a,
+  },
+  stairs: [0x8f95b2, 0x8187a5, 0x9ea4c0],
+  rim: [0x565e7c, 0x4d5571],
+  stoneBridge: { slab: [0x9aa0bc, 0x8b91ae, 0xa8aecb, 0x8086a4], gap: 0x4a4470, rim: 0xc8b4ee, side: [0x59618a, 0x474e69] },
+};
+
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode };

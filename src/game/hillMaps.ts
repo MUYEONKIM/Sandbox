@@ -22,6 +22,7 @@ import { SALTFLAT } from './hills/saltflat';
 import { SKYFALLS } from './hills/skyfalls';
 import { WORLDTREE } from './hills/worldtree';
 import { OLDCASTLE } from './hills/oldcastle';
+import { CRYSTAL } from './hills/crystal';
 import { SKYISLE } from './hills/skyisle';
 import { SNOWFIELD } from './hills/snowfield';
 import { VOLCANO } from './hills/volcano';
@@ -113,6 +114,7 @@ export const HILL_MAPS = {
   bonevale: BONEVALE,
   worldtree: WORLDTREE,
   oldcastle: OLDCASTLE,
+  crystal: CRYSTAL,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;

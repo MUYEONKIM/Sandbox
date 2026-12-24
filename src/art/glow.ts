@@ -48,6 +48,11 @@ export const GLOW_LOOKS = {
   // 다시 디자인 첫 묶음(2026-12-23): 옛 신전 터의 돌 화로, 난파선 해변의 유목 등과 신호 불, 온천 계곡의 종이 등, 하늘 섬의 별 등
   temple_brazier: { color: 0xff9a4a, pool: 60, halo: 20, head: 34, flicker: 0.18, fire: true },
   drift_lantern: { color: 0xffc070, pool: 60, halo: 18, head: 35, flicker: 0.08, fire: false },
+  // 수정 골짜기(2026-12-24): 수정이 은은하게 낸 빛. 깜빡임이 거의 없다.
+  gem_great: { color: 0xb070ff, pool: 150, halo: 62, head: 96, flicker: 0.04, fire: false },
+  gem_tall: { color: 0xb070ff, pool: 104, halo: 40, head: 70, flicker: 0.04, fire: false },
+  gem_low: { color: 0xc48aff, pool: 78, halo: 28, head: 34, flicker: 0.04, fire: false },
+  gem_lamp: { color: 0xd0a4ff, pool: 66, halo: 20, head: 54, flicker: 0.05, fire: false },
   // 고성 언덕(2026-12-24): 봉화 화로와 성벽 횃불
   watch_fire: { color: 0xff8a3a, pool: 120, halo: 40, head: 104, flicker: 0.22, fire: true },
   keep_torch: { color: 0xffa04a, pool: 74, halo: 22, head: 60, flicker: 0.17, fire: true },
@@ -110,6 +115,10 @@ export const LIGHT_BLOCKS: Readonly<Record<string, GlowLookId>> = {
   hd_bellflower_lamp: 'bell_lamp',
   hd_glow_mushrooms: 'glow_cap',
   hd_glow_jar: 'glow_cap',
+  // 새 언덕 맵 세 곳(2026-12-24, src/hillDecorB.ts)
+  hd_fruit_lamp: 'fruit_lamp',
+  hd_castle_torch: 'keep_torch',
+  hd_violet_lamp: 'gem_lamp',
   jack_lantern: 'jack_lantern',
   fireplace: 'fireplace',
   lava: 'lava',
@@ -181,6 +190,13 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/wt-lamp': [{ look: 'fruit_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/wt-jar': [{ look: 'sap_glow', gx: 0.5, gy: 0.5 }],
   'land/wt-fruit': [{ look: 'fruit_bough', gx: 1, gy: 1 }],
+  'land/cg-heart': [{ look: 'gem_great', gx: 3, gy: 3 }],
+  'land/cg-spire': [{ look: 'gem_tall', gx: 2, gy: 2 }],
+  'land/cg-twin': [{ look: 'gem_low', gx: 1.5, gy: 1.5 }],
+  'land/cg-wide': [{ look: 'gem_low', gx: 2.5, gy: 1.5 }],
+  'land/cg-arch': [{ look: 'gem_low', gx: 2.5, gy: 1 }],
+  'land/cg-geode': [{ look: 'gem_low', gx: 1.5, gy: 1.5 }],
+  'ruin/cg-lamp': [{ look: 'gem_lamp', gx: 0.5, gy: 0.5 }],
   'land/oc-beacon': [{ look: 'watch_fire', gx: 1, gy: 1 }],
   'ruin/oc-lamp': [{ look: 'keep_torch', gx: 0.5, gy: 0.5 }],
   'land/wt-cap': [{ look: 'sap_glow', gx: 1.5, gy: 1.5 }],

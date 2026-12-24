@@ -5,6 +5,7 @@ import { FIELD_TILE_TAB } from '../fieldTiles';
 import { PARK_TILE_TAB } from '../parkTiles';
 import { TOWN_TILE_TAB } from '../townTiles';
 import { HILL_DECOR_TAB } from '../hillDecor';
+import { HILL_DECOR_B_TAB } from '../hillDecorB';
 import { HILL_DECOR2_TAB } from '../hillDecor2';
 import { SOUVENIR_TAB, souvenirOf } from '../souvenirDecor';
 import { TOWN_DECOR_TAB } from '../townDecor';
@@ -261,6 +262,8 @@ export class Inventory {
         ...(CAFE_DECOR_TAB as readonly BlockId[]),
         // 2026-12-23 언덕 맵의 한 칸짜리 새 소품(맨 뒤, src/hillDecor.ts)
         ...HILL_DECOR_TAB,
+        // 2026-12-24 새 언덕 맵 세 곳의 한 칸 소품(src/hillDecorB.ts)
+        ...HILL_DECOR_B_TAB,
         ...HILL_DECOR2_TAB,
         // 2026-12-24 언덕 맵 기념품: 한 번이라도 찾은 것만(src/souvenirDecor.ts)
         ...SOUVENIR_TAB.filter((id) => this.souvenirFound(souvenirOf(id))),

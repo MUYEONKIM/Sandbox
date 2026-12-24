@@ -35,6 +35,7 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'saltflat', side: 'north', from: 44, width: 3 }, { map: 'bonevale', side: 'south', from: 23, width: 3 }],
   [{ map: 'skyfalls', side: 'south', from: 57, width: 3 }, { map: 'worldtree', side: 'north', from: 41, width: 3 }],
   [{ map: 'cape', side: 'north', from: 54, width: 3 }, { map: 'oldcastle', side: 'south', from: 43, width: 3 }],
+  [{ map: 'glacier', side: 'west', from: 40, width: 3 }, { map: 'crystal', side: 'east', from: 34, width: 3 }],
 ];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 보이지 않는 포탈 */

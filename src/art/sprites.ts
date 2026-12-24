@@ -268,6 +268,8 @@ const NAMES = [
   'room/room-decor-cafe',
   // 언덕 맵 한 칸짜리 새 소품을 꾸미기 인벤토리에(2026-12-23, src/hillDecor.ts)
   'room/room-decor-hills',
+  // 새 언덕 맵 세 곳의 한 칸 소품(2026-12-24, src/hillDecorB.ts)
+  'room/room-decor-hills-b',
   'room/room-decor-hills-2',
   // 언덕 맵 기념품: 바닥·도감·선물 창·장식품이 함께 쓰는 시트(2026-12-24, src/souvenirDecor.ts)
   'room/room-decor-souvenir',
