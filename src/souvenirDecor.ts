@@ -79,6 +79,12 @@ export const SOUVENIR_BLOCKS = {
   sv_jade_teapot: prop('옥빛 찻주전자', [44, 225, 24, 23, 12, 20, 1, 1]),
   sv_knot_tassel: prop('보라 매듭', [69, 225, 17, 24, 8, 21, 1, 1]),
   sv_peak_scroll: prop('산수 두루마리', [87, 225, 24, 24, 12, 21, 1, 1]),
+  sv_half_geode: prop('반쪽 자수정 돌', [112, 225, 24, 23, 12, 20, 1, 1]),
+  sv_miner_lamp: prop('광부의 등', [137, 225, 15, 24, 7, 21, 1, 1]),
+  sv_crystal_fork: prop('수정 소리굽쇠', [0, 250, 12, 23, 6, 20, 1, 1]),
+  sv_fern_fossil: prop('고사리 화석', [13, 250, 24, 23, 12, 20, 1, 1]),
+  sv_dig_brush: prop('발굴 솔', [38, 250, 24, 22, 12, 19, 1, 1]),
+  sv_fang_charm: prop('송곳니 목걸이', [63, 250, 20, 24, 10, 21, 1, 1]),
 };
 
 export type SouvenirBlockId = keyof typeof SOUVENIR_BLOCKS;
