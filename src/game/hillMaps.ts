@@ -48,6 +48,73 @@ export interface HillExit {
 /** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임) */
 export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass';
 
+/**
+ * 문으로 드나드는 건물(2026-12-24 건물 틀). 시작마을 건물과 같은 방식으로 선다: 네 방향 그림, 이름표, 굴뚝 연기, 문 앞에서 걸어 들어가는 문.
+ * (x, y)는 차지하는 칸의 위쪽 귀퉁이이고 모든 칸이 같은 단이어야 한다. 밤 불빛은 그림 이름으로 art/glow.ts FIXED_LIGHTS에 적는다.
+ */
+export interface HillBuilding {
+  sprite: SpriteName;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  /** 지붕 위 이름표. 한 맵 안에서 겹치지 않게 짓는다. */
+  name?: string;
+  door?: HillDoor;
+  /**
+   * 방향 그림마다(그림 이름) 그림 왼쪽 위에서 잰 이름표 자리와 굴뚝 연기 자리(px). 적지 않은 그림의 이름표는 그림 위 가운데에 달고 연기는 없다.
+   * 시작마을 건물 그림(inn, clinic 등)을 쓰면 villageTurn.ts VILLAGE_ART의 값이 그대로 쓰인다.
+   */
+  art?: Readonly<Record<string, { sign?: { x: number; y: number }; chimney?: { x: number; y: number } }>>;
+}
+
+/**
+ * 건물 문: 문이 난 면(y = 앞 왼쪽 면, x = 앞 오른쪽 면)과 그 면을 따라 센 칸(0부터), 들어가는 맵.
+ * 문 칸은 건물 바닥의 그 칸이고 문 앞 칸은 한 칸 바깥이다. 들어가는 맵에는 이 맵으로 나오는 문이 있어야 한다(cityRooms.ts RoomDef.out).
+ * 여닫힘 그림을 적지 않으면 건물 그림에 그려진 문 그대로다(단독주택과 같음).
+ */
+export interface HillDoor {
+  to: string;
+  face: 'x' | 'y';
+  at: number;
+  /** 여닫힘 네 장(가로로 0 닫힘 → 3 열림): 그림 묶음, 한 장 크기, 건물 기본 그림 왼쪽 위에서 문 왼쪽 위까지, 묶음 안 줄의 y. sheet를 적지 않으면 doors/village-doors */
+  swing?: { sheet?: SpriteName; w: number; h: number; x: number; y: number; row: number };
+}
+
+/** 정류장 표지판 그림을 적지 않았을 때 세우는 임시 표지판 */
+export const STOP_SPRITE: SpriteName = 'ruin/fm-sign';
+
+/** 정류장: 표지판이 서는 칸(막힘)과 이름, 타고 내려 서는 칸. 이름은 고르는 창에 그대로 뜬다. */
+export interface HillStop {
+  name: string;
+  x: number;
+  y: number;
+  stand: readonly [number, number];
+  /** 표지판 그림(한 칸). 적지 않으면 임시 표지판 */
+  sprite?: SpriteName;
+}
+
+/**
+ * 탈것(타면 화면이 정해진 길을 따라 움직이는 것).
+ * 타는 곳 소품(칸을 막음) 옆 stand 칸에서 타고, path를 ms 동안 지나 to에 내린다. path의 점은 [칸 x, 칸 y, 땅에서 뜬 높이 px]이고 첫 점은 타는 자리 둘레, 끝 점은 내리는 자리 둘레로 둔다.
+ * to.map을 적으면 길 끝에서 그 맵으로 넘어가 to.at에 선다(그 맵도 걸어서 닿는 곳이어야 한다). 내리는 칸은 걸을 수 있는 칸이어야 한다.
+ */
+export interface HillRide {
+  name: string;
+  /** 타는 곳 소품 */
+  sprite: SpriteName;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  stand: readonly [number, number];
+  /** 타고 가는 것의 그림(가운데 아래가 path 점에 온다) */
+  car: SpriteName;
+  path: readonly (readonly [number, number, number])[];
+  ms: number;
+  to: { map?: string; at: readonly [number, number] };
+}
+
 export interface HillMap {
   /** MAPS에 넣을 값(바닥 타일은 공통이라 뺌) */
   info: Pick<MapInfo, 'name' | 'color' | 'accent' | 'links' | 'background'>;
@@ -88,6 +155,12 @@ export interface HillMap {
   deepSnow?: true;
   /** 맵 바깥으로 이어져 보이는 땅(outland.ts). 적지 않으면 예전처럼 맵이 배경색 위에 떠 보인다. */
   outland?: Outland;
+  /** 문으로 드나드는 건물, 정류장, 탈것(2026-12-24 건물 틀, cityBuildings.ts·cityTransit.ts) */
+  buildings?: readonly HillBuilding[];
+  stops?: readonly HillStop[];
+  rides?: readonly HillRide[];
+  /** 대륙 지도에 그리지 않는 맵(길로 이어지지 않은 맵). 적으면 길로 닿지 않는다는 개발 서버 오류도 내지 않는다. */
+  offMap?: true;
 }
 
 export const HILL_MAPS = {
@@ -142,9 +215,11 @@ export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.lengt
  * 늘 눈이 깊은 맵은 내리는 눈과 세워 둔 것 모두(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음)
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
-  const { deepSnow, trees, props = [], outland } = hillMap(id);
+  const { deepSnow, trees, props = [], outland, buildings = [], stops = [], rides = [] } = hillMap(id);
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
-  const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...beyond].filter((name) => deepSnow || /^(land|ruin)\//.test(name)));
+  // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
+  const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car])];
+  const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city)\//.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 

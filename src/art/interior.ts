@@ -18,6 +18,7 @@ import {
   type TowerId,
 } from '../game/tower';
 import { frac, hash2, Pixels, ramp, shade, type Color } from './pixels';
+import { roomFloor, roomWall, type RoomLook } from './roomLook';
 import type { Art } from './props';
 
 /**
@@ -243,6 +244,17 @@ function flightAt(painter: Painter, plan: FloorPlan, gx: number, gy: number) {
   const x = painter.x0 + Math.floor(gx);
   const y = painter.y0 + Math.floor(gy);
   return plan.flights.find(({ area: [x0, y0, x1, y1] }) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+}
+
+/** 자료로 더한 방(game/cityRooms.ts)의 바닥: 겉모습의 무늬를 깔고, 계단 칸에는 그 방 벽 아래 판 색의 계단 무늬를 칠한다. */
+function roomShader(painter: Painter, plan: FloorPlan, look: RoomLook): FloorShader {
+  const floor = roomFloor(look);
+  if (!plan.flights.length) return floor;
+  const tread = look.panel ?? look.tones[0];
+  return (gx, gy, sx, sy) => {
+    const flight = flightAt(painter, plan, gx, gy);
+    return flight ? stepColor(painter, flight, gx, gy, sx, sy, tread, look.base, shade(look.base, 1.3)) : floor(gx, gy, sx, sy);
+  };
 }
 
 /** 아래층이 보이게 뚫린 바닥 칸인지 본다. */
@@ -1428,6 +1440,11 @@ const SHOP_WALLS: Partial<Record<string, (painter: Painter) => void>> = {
 /** 벽을 칠한다. 사무실·로비 벽은 큰 칠하기마다 멈춘다(7·8층 벽 한 번에 15ms가 넘어 여러 프레임에 나눔, 2026-12-06). 끝까지 돌리면 예전과 같은 그림이다. */
 function* paintWalls(painter: Painter, plan: FloorPlan): Generator<void, void, void> {
   const { style } = plan;
+  // 자료로 더한 방(game/cityRooms.ts): 겉모습 자료로 뒤 두 벽을 칠한다.
+  if (plan.look) {
+    for (const wall of painter.backWalls) painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, roomWall(plan.look, WALL_H, painter.length(wall)));
+    return;
+  }
   const shopWalls = SHOP_WALLS[style];
   if (shopWalls) {
     shopWalls(painter);
@@ -1706,7 +1723,7 @@ export function sillCells(plan: FloorPlan, view: Area, r: number, n: number): Si
     else if (dir.x === 1 && dir.y === 0) sills.right.add(at.y - view[1]);
   };
   for (const portal of plan.portals) {
-    if (!portal.door || !portal.landing || portal.to === 'plains') continue;
+    if (!portal.door || !portal.landing || portal.front) continue;
     mark({ x: portal.x - portal.landing.x, y: portal.y - portal.landing.y }, portal.landing);
   }
   for (const door of plan.doorways) {
@@ -1781,8 +1798,9 @@ export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HT
   const plan = FLOORS[id];
   const painter = new Painter(plan.area, r, n);
   const { p } = painter;
-  const shader = FLOOR_SHADERS[plan.style](painter, plan);
-  if (!r) yield* paintSlab(painter, shader, EDGE_COLORS[plan.style]);
+  const shader = plan.look ? roomShader(painter, plan, plan.look) : FLOOR_SHADERS[plan.style](painter, plan);
+  const edge = plan.look ? [...plan.look.edge] : EDGE_COLORS[plan.style];
+  if (!r) yield* paintSlab(painter, shader, edge);
   else {
     // 바닥 무늬 셈에는 월드 칸 기준 안쪽 좌표를 넘긴다(보기 칸 → 월드 칸, interiorView의 toWorld를 풀어 씀).
     const [ax, ay] = plan.area;
@@ -1793,12 +1811,12 @@ export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HT
         : r === 2
           ? (gx, gy, sx, sy) => shader(n - vx0 - gx - ax, n - vy0 - gy - ay, sx, sy)
           : (gx, gy, sx, sy) => shader(n - vy0 - gy - ax, vx0 + gx - ay, sx, sy);
-    yield* paintSlab(painter, turned, EDGE_COLORS[plan.style], sillCells(plan, interiorView(plan.area, r, n).view, r, n));
+    yield* paintSlab(painter, turned, edge, sillCells(plan, interiorView(plan.area, r, n).view, r, n));
   }
 
   // 시작마을로 나가는 문 앞 발판. 앞-오른쪽 변(x 끝)의 문이면 y로 길고, 앞-왼쪽 변(y 끝)의 문이면 x로 길다.
   // 나가는 문(2026-11-28, 걸어서 지나가는 문)은 발판 가운데 칸이 첫 문 포탈의 문 앞 칸이다. 문 그림은 발판 앞 변에 선다(GameScene).
-  const door = plan.portals.find((portal) => portal.to === 'plains');
+  const door = plan.portals.find((portal) => portal.front || portal.to === 'plains');
   const exit = door?.door ? door.landing : door;
   if (exit) {
     const ex = exit.x - painter.x0;

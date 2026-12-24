@@ -3,6 +3,10 @@ import type { Area, MapId, Portal } from './maps';
 import type { Tile } from './world';
 import { CAMP_AREA, CAMP_ARRIVE, CAMP_EXIT, CAMP_PROPS } from './campfire';
 import { HOME_EXIT_AT, HOME_IDS, HOME_ROOM, type HomeId } from './homes';
+import { CITY_ROOMS, CITY_ROOM_IDS, roomArea, roomExitArt, roomFlights, roomPortals, type CityRoomId } from './cityRooms';
+import type { RoomLook } from '../art/roomLook';
+import { ROOM_LOOKS } from '../art/roomLook';
+import { villaOutMap } from './villaSite';
 
 /**
  * 아이티공간 건물 안. 9층과 옥상이 있지만 들어갈 수 있는 곳은 1, 4, 7, 8층과 옥상뿐이다.
@@ -35,7 +39,8 @@ export type TowerId =
   | 'villa3'
   | 'campfire'
   | VillaRoomId
-  | HomeId;
+  | HomeId
+  | CityRoomId;
 
 /** 시작마을 빌라 2층 방 열(201~210호, 2026-11-27) */
 export type VillaRoomId = 'villa201' | 'villa202' | 'villa203' | 'villa204' | 'villa205' | 'villa206' | 'villa207' | 'villa208' | 'villa209' | 'villa210';
@@ -122,6 +127,8 @@ export interface FloorPlan {
   signs: { at: number; text: string }[];
   /** 첫 포탈 앞이 쓰러진 뒤 일어나는 칸이다. */
   portals: Portal[];
+  /** 자료로 더한 방(cityRooms.ts)의 겉모습. 있으면 바닥·벽·앞 턱을 이것으로 칠한다(style은 'plain'으로 둠). */
+  look?: RoomLook;
 }
 
 /** 1층 카페 ITS'room의 카운터. 오른쪽 벽을 따라 놓이고 손님은 앞(+y)에 선다. 바리스타 NPC가 뒤(19, 14)에 선다(npcs.ts). */
@@ -434,15 +441,17 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   kitchen: { u: 80, v: 103, row: 648 },
   // 시작마을 단독주택 안(2026-12-18, homes.ts): 빌라 로비와 같은 방·같은 문 자리라 빌라 로비 나무 문 줄을 같이 쓴다(제가 정한 것).
   ...(Object.fromEntries(HOME_IDS.map((id) => [id, { u: 48, v: 55, row: 567 }])) as Record<HomeId, { u: number; v: number; row: number }>),
+  // 자료로 더한 방(cityRooms.ts): 나가는 문이 있는 방만, 자리는 방 크기와 문 칸에서 셈한다.
+  ...Object.fromEntries(CITY_ROOM_IDS.flatMap((id) => (roomExitArt(id) ? [[id, roomExitArt(id)!]] : []))),
 };
 
 /** 나가는 문 포탈 셋: 앞 오른쪽 변(x 끝, 'x') 또는 앞 왼쪽 변(y 끝, 'y')의 발판 가운데 칸 at부터 가운데 → 앞 → 뒤 차례. 문 칸은 바닥 밖 한 칸이다. */
-function exitDoorPortals(area: Area, side: 'x' | 'y', at: number): Portal[] {
+function exitDoorPortals(area: Area, side: 'x' | 'y', at: number, to: MapId = 'plains'): Portal[] {
   return [at, at - 1, at + 1].map(
     (k): Portal =>
       side === 'x'
-        ? { x: area[2] + 1, y: k, to: 'plains', door: true, landing: { x: area[2], y: k } }
-        : { x: k, y: area[3] + 1, to: 'plains', door: true, landing: { x: k, y: area[3] } },
+        ? { x: area[2] + 1, y: k, to, door: true, front: true, landing: { x: area[2], y: k } }
+        : { x: k, y: area[3] + 1, to, door: true, front: true, landing: { x: k, y: area[3] } },
   );
 }
 
@@ -815,7 +824,8 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     area: VILLA_LOBBY,
     doorways: [],
     portals: [
-      ...exitDoorPortals(VILLA_LOBBY, 'x', 20),
+      // 빌라 건물을 다른 맵으로 옮기면(villaSite.ts) 로비 문도 그 맵으로 나간다.
+      ...exitDoorPortals(VILLA_LOBBY, 'x', 20, villaOutMap() as MapId),
       { x: 21, y: VILLA_LOBBY[1], to: 'villa_lift', label: '엘리베이터', landing: { x: 21, y: VILLA_LOBBY[1] + 2 } },
     ],
   },
@@ -863,6 +873,13 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
       { ...plain, number: null, style: 'plain', area: HOME_ROOM, doorways: [], portals: exitDoorPortals(HOME_ROOM, 'x', HOME_EXIT_AT) },
     ]),
   ) as Record<HomeId, FloorPlan>),
+  // 자료로 더한 방(cityRooms.ts)
+  ...(Object.fromEntries(
+    CITY_ROOM_IDS.map((id): [CityRoomId, FloorPlan] => [
+      id,
+      { ...plain, number: null, style: 'plain', area: roomArea(CITY_ROOMS[id]), doorways: [], flights: roomFlights(id), portals: roomPortals(id), look: ROOM_LOOKS[CITY_ROOMS[id].look] },
+    ]),
+  ) as Record<CityRoomId, FloorPlan>),
   elevator: {
     ...plain,
     number: null,

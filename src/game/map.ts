@@ -31,9 +31,11 @@ import { WORK_LAYOUTS } from './workLayouts';
 import { FARM_PROPS, farmFences, type FenceEdge } from './farmLayout';
 import { npcsOf } from './npcs';
 import { TOWN_FIXTURE_CELLS, TOWN_RESERVED } from './townPlan';
-import { exitCells, hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
+import { exitCells, hillMap, hillSize, isHillMap, STOP_SPRITE, type HillMapId } from './hillMaps';
 import { Hill } from './terrain';
 import { decorFreedCells, decorGoneAt, isDecorGone, offSeasonFreedCells, TOWN_DECOR } from './townDecor';
+import { roomFurniture, roomProps } from './cityRooms';
+import { hillBuildings } from './cityBuildings';
 
 /** Void는 아무것도 없는 칸이다. 건물 안처럼 맵의 일부만 쓸 때 나머지를 채운다. */
 export const Terrain = { Ground: 0, Water: 1, Void: 2 } as const;
@@ -237,6 +239,13 @@ export function generateMap(id: MapId): GameMap {
       const { x0, y0, a, b } = footprintOf(block, x, y);
       for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
     }
+    // 자료로 더한 방(cityRooms.ts)의 가구와 소품: 단독주택 가구, 건물 안 소품과 같은 길
+    for (const { id: block, x, y } of roomFurniture(id)) {
+      if (isFlat(block)) continue;
+      const { x0, y0, a, b } = footprintOf(block, x, y);
+      for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
+    }
+    buildings.push(...roomProps(id));
     if (id === 'annex') solid[ANNEX_SWITCH.x + ANNEX_SWITCH.y * size] = 1;
     if (id === 'casino') {
       scenery.trees.push(...CASINO_FURNITURE);
@@ -278,9 +287,13 @@ export function generateMap(id: MapId): GameMap {
     battleWalls = dungeon.walls;
     for (const { x, y } of battleWalls) solid[x + y * size] = 1;
   } else if (isHillMap(id)) {
-    const { trees, props = [], pieces: decor = [], rails = [] } = hillMap(id);
+    const { trees, props = [], pieces: decor = [], rails = [], stops = [], rides = [] } = hillMap(id);
     scenery.trees.push(...trees.map((t) => ({ ...t })));
     buildings.push(...props.map((p) => ({ ...p })));
+    // 문으로 드나드는 건물, 정류장 표지판(한 칸), 탈것 타는 곳(2026-12-24 건물 틀). 모두 칸을 막는다.
+    buildings.push(...hillBuildings(id).map(({ sprite, x, y, w, d }) => ({ sprite, x, y, w, d })));
+    scenery.trees.push(...stops.map((s) => ({ sprite: s.sprite ?? STOP_SPRITE, x: s.x, y: s.y })));
+    buildings.push(...rides.map(({ sprite, x, y, w, d }) => ({ sprite, x, y, w, d })));
     for (const { id: block, x, y } of decor) {
       if (!BLOCKS[block].solid) continue;
       const { x0, y0, a, b } = footprintOf(block, x, y);
@@ -365,6 +378,9 @@ export function hillReserved(id: HillMapId, hill: Hill): { cells: Tile[]; tileOp
   const around = [
     ...portalsOf(id).flatMap((p) => (p.edge ? [] : [{ x: p.x, y: p.y }, p.landing])),
     ...hillMap(id).exits.flatMap((exit) => exitCells(hillMap(id), exit).cells),
+    // 정류장에서 서는 칸, 탈것을 타는 칸과 내리는 칸(2026-12-24 건물 틀). 건물 문 칸과 문 앞 칸은 위 포탈에 들어 있다.
+    ...(hillMap(id).stops ?? []).map((s) => ({ x: s.stand[0], y: s.stand[1] })),
+    ...(hillMap(id).rides ?? []).flatMap((r) => [{ x: r.stand[0], y: r.stand[1] }, ...(r.to.map ? [] : [{ x: r.to.at[0], y: r.to.at[1] }])]),
   ];
   for (const { x, y } of around) {
     for (let j = Math.max(0, y - PORTAL_MARGIN); j <= Math.min(size - 1, y + PORTAL_MARGIN); j++) {

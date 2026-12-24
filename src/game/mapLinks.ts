@@ -1,3 +1,4 @@
+import { PLAINS_SIZE } from '../config';
 import type { HillExit, HillMapId } from './hillMaps';
 import { exitCells, hillMap } from './hillMaps';
 import type { MapId, Portal } from './maps';
@@ -38,8 +39,39 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'glacier', side: 'west', from: 40, width: 3 }, { map: 'crystal', side: 'east', from: 34, width: 3 }],
 ];
 
+/**
+ * 시작마을(64 × 64칸 옛 방식 맵)의 길 끝과 언덕 방식 맵의 길 끝을 잇는 짝(2026-12-24 건물 틀). 넘어가는 방식은 MAP_LINKS와 같다.
+ * 시작마을 쪽 끝은 변과 그 변을 따라 잰 첫 칸, 폭이다. 맵이 네모라 그 줄의 가장자리 칸이 그대로 길 끝이다.
+ * - 서쪽 길 끝은 { map: 'plains', side: 'west', from: 39, width: 2 }다: 서쪽으로 나가는 길은 y 39·40 두 칸 폭이고(townPlan.ts MAP_ROWS의 '='와 'g'),
+ *   (0, 40)은 행인이 드나드는 칸(residentSchedule.ts HOME_GATES)이기도 하다. 행인은 포탈을 타지 않으므로 그대로 둔다. 상대 맵의 길 끝도 폭 2로 맞춘다.
+ * - 이 칸들과 그 안쪽 칸은 시작마을에서 이미 블록 금지 칸이라(서버 plains_reserved가 64 × 64 전부) 서버를 고칠 것이 없다.
+ * - 대륙 지도(continent.ts)는 뒷산에서 MAP_LINKS로 닿는 맵만 놓는다. 여기 적은 짝으로만 닿는 맵은 hillMaps.ts의 offMap을 켜 두거나 대륙 자리를 따로 정해야 한다.
+ * 지금은 비어 있다. 이을 맵이 들어오면 한 줄 넣는다.
+ */
+export interface TownEnd extends HillExit {
+  map: 'plains';
+}
+
+export const TOWN_LINKS: readonly (readonly [TownEnd, LinkEnd])[] = [];
+
+/** 개발 서버에서 길 이음을 시험할 때 쓰는 짝(주소에 ?townlink=<맵>,<변>,<첫 칸>). 배포판에서는 늘 빈 배열이다. */
+function trialLinks(): readonly (readonly [TownEnd, LinkEnd])[] {
+  if (!import.meta.env.DEV || typeof location === 'undefined') return [];
+  const found = /[?&]townlink=([a-z0-9_]+),(west|north|east|south),(\d+)/.exec(location.search);
+  return found ? [[{ map: 'plains', side: 'west', from: 39, width: 2 }, { map: found[1] as HillMapId, side: found[2] as HillExit['side'], from: Number(found[3]), width: 2 }]] : [];
+}
+
+const TOWN_ENDS = [...TOWN_LINKS, ...trialLinks()];
+
+/** 길 끝의 가장자리 칸들과 맵 안쪽 방향. 시작마을은 네모라 그 줄의 끝 칸이다. */
+function endCells(end: LinkEnd | TownEnd) {
+  if (end.map !== 'plains') return exitCells(hillMap(end.map), end);
+  // 글자 지도 대신 64 × 64칸이 모두 땅인 틀로 같은 셈을 한다.
+  return exitCells({ rows: Array.from({ length: PLAINS_SIZE }, () => '.'.repeat(PLAINS_SIZE)) }, end);
+}
+
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 보이지 않는 포탈 */
-export function edgePortals(id: MapId, links = MAP_LINKS): Portal[] {
+export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | TownEnd, LinkEnd])[] = [...MAP_LINKS, ...TOWN_ENDS]): Portal[] {
   const portals: Portal[] = [];
   for (const [a, b] of links) {
     for (const [here, there] of [
@@ -47,8 +79,8 @@ export function edgePortals(id: MapId, links = MAP_LINKS): Portal[] {
       [b, a],
     ] as const) {
       if (here.map !== id) continue;
-      const from = exitCells(hillMap(here.map), here);
-      const to = exitCells(hillMap(there.map), there);
+      const from = endCells(here);
+      const to = endCells(there);
       from.cells.forEach((cell, i) => {
         const out = to.cells[Math.min(i, to.cells.length - 1)];
         portals.push({

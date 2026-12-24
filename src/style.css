@@ -7733,3 +7733,20 @@ canvas {
     line-height: 14px;
   }
 }
+
+/* 고르는 창(정류장, 건물 엘리베이터, game/cityTransit.ts openPickList): 이름 단추를 세로로 쌓는다. */
+.modal.pick-list {
+  width: min(300px, 100%);
+}
+
+.pick-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.pick-item {
+  width: 100%;
+}

@@ -1,0 +1,296 @@
+import Phaser from 'phaser';
+import type { SpriteName } from '../art/sprites';
+import { depthOf, gridToWorld } from '../iso';
+import { Modal } from '../ui/modal';
+import { byInput } from '../ui/touch';
+import type { Tile } from './world';
+import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
+import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
+
+/**
+ * 정류장과 탈것(2026-12-24 건물 틀). 자료는 맵 자료(hillMaps.ts HillStop·HillRide)에 있고 여기는 맵 id를 모른다.
+ * - 정류장: 정류장 표지판 옆에서 F(휴대폰은 표지판을 누름) → 걸어서도 닿는 맵들의 다른 정류장 이름이 뜨고, 고르면 그 정류장 앞 칸으로 넘어간다.
+ * - 탈것: 타는 곳 옆 칸에서 F(휴대폰은 타는 곳을 누름) → 탈것 그림이 정해진 길을 따라가고 화면이 그것을 따라간다. 끝나면 내리는 칸에 선다.
+ *   타고 있는 동안 서버의 내 자리는 탄 칸 그대로다. 도중에 끊기거나 새로고침하면 탄 칸에서 다시 시작하고, 내릴 때 내리는 칸이 저장된다.
+ *   그래서 서버에 저장되는 자리는 늘 걸을 수 있는 칸이다.
+ */
+
+export interface BusStop {
+  map: HillMapId;
+  name: string;
+  stand: Tile;
+}
+
+/** 걸어서 이어진 맵 묶음(길 끝 이음 MAP_LINKS와 시작마을 이음 TOWN_LINKS). 처음 물을 때 한 번 셈한다. */
+let groups: Map<string, number> | null = null;
+
+function walkGroup(map: string) {
+  if (!groups) {
+    groups = new Map();
+    const next = new Map<string, string[]>();
+    for (const [a, b] of [...MAP_LINKS, ...TOWN_LINKS]) {
+      next.set(a.map, [...(next.get(a.map) ?? []), b.map]);
+      next.set(b.map, [...(next.get(b.map) ?? []), a.map]);
+    }
+    let n = 0;
+    for (const start of next.keys()) {
+      if (groups.has(start)) continue;
+      const queue = [start];
+      groups.set(start, n);
+      while (queue.length) for (const to of next.get(queue.pop()!) ?? []) if (!groups.has(to)) groups.set(to, n), queue.push(to);
+      n++;
+    }
+  }
+  return groups.get(map);
+}
+
+/** 두 맵이 걸어서 이어지는지. 같은 맵이면 늘 참이다. */
+export const walkable = (a: string, b: string) => a === b || (walkGroup(a) !== undefined && walkGroup(a) === walkGroup(b));
+
+const stopsOf = (map: string): readonly HillStop[] => (isHillMap(map) ? (hillMap(map).stops ?? []) : []);
+const ridesOf = (map: string): readonly HillRide[] => (isHillMap(map) ? (hillMap(map).rides ?? []) : []);
+
+/** from 맵의 정류장 here에서 갈 수 있는 정류장들: 걸어서도 닿는 맵의 것만, 맵 자료에 적은 차례로 */
+export function busStopsFrom(from: HillMapId, here: HillStop, maps: readonly HillMapId[]): BusStop[] {
+  return maps.flatMap((map) =>
+    walkable(from, map)
+      ? stopsOf(map)
+          .filter((s) => s !== here)
+          .map((s) => ({ map, name: s.name, stand: { x: s.stand[0], y: s.stand[1] } }))
+      : [],
+  );
+}
+
+const beside = (tile: Tile, x: number, y: number, w = 1, d = 1) => tile.x >= x - 1 && tile.x <= x + w && tile.y >= y - 1 && tile.y <= y + d;
+
+/**
+ * 고르는 창(정류장, 건물 엘리베이터): 제목과 이름 단추만 있다. 고르면 닫히고 onPick이 불린다.
+ */
+export function openPickList(root: HTMLElement, title: string, items: readonly { label: string; here?: boolean }[], onPick: (index: number) => void) {
+  const modal = new Modal(root, 'pick-list', title);
+  const list = document.createElement('div');
+  list.className = 'pick-list-items';
+  modal.box.append(list);
+  items.forEach((item, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = item.here ? 'modal-button pick-item here' : 'modal-button pick-item';
+    button.textContent = item.label;
+    button.disabled = item.here === true;
+    button.addEventListener('click', () => {
+      modal.close();
+      onPick(i);
+    });
+    list.append(button);
+  });
+  modal.button(byInput('닫기 (Esc)', '닫기'), () => undefined);
+  return modal;
+}
+
+export interface TransitHost {
+  mapId(): string;
+  here(): Tile;
+  /** 걷는 중이 아니고 창이 열려 있지 않아 새 일을 받을 수 있는지 */
+  free(): boolean;
+  lift(x: number, y: number): number;
+  isWalkable(x: number, y: number): boolean;
+  /** 맵을 옮겨(같은 맵이면 그 자리로) at에 선다. 화면이 어두워졌다 밝아지고 자리를 서버에 저장한다. */
+  go(map: string, at: Tile): void;
+  /** 같은 맵 안에서 at에 내려선다(화면은 그대로). 자리를 서버에 저장한다. */
+  land(at: Tile): void;
+  walkTo(tile: Tile): void;
+  /** 내 캐릭터를 숨기거나 다시 보인다(탈것에 탄 동안). */
+  hide(hidden: boolean): void;
+  /** 화면이 따라갈 것. null이면 다시 나를 따라간다. */
+  follow(target: Phaser.GameObjects.Image | null): void;
+  /** 탈것 그림 한 장(가운데 아래가 자리) */
+  image(sprite: SpriteName): Phaser.GameObjects.Image;
+  /** 칸 위에 뜨는 이름표 */
+  sign(name: string, x: number, y: number, up: number): void;
+  root(): HTMLElement;
+  maps(): readonly HillMapId[];
+}
+
+interface Riding {
+  ride: HillRide;
+  car: Phaser.GameObjects.Image;
+  /** 길 마디마다 그 마디 끝까지의 길이(칸) */
+  ends: number[];
+  t: number;
+}
+
+/** 정류장 표지판 그림에서 누르기를 받는 폭의 절반과 높이(px) */
+const SIGN_HALF = 12;
+const SIGN_TALL = 40;
+
+/** 탈것이 뜬 높이가 이보다 높으면 모든 것 위에 그린다(공중). */
+const AIR = 12;
+
+export class CityTransit {
+  private stops: readonly HillStop[] = [];
+  private rides: readonly HillRide[] = [];
+  private riding: Riding | null = null;
+  /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
+  private goal: HillStop | HillRide | null = null;
+
+  constructor(private readonly host: TransitHost) {}
+
+  /** 맵을 올릴 때: 이 맵의 정류장과 탈것 이름표를 단다. */
+  enter(map: string) {
+    this.leave();
+    this.stops = stopsOf(map);
+    this.rides = ridesOf(map);
+    for (const s of this.stops) this.host.sign(s.name, s.x + 0.5, s.y + 0.5, 34);
+    for (const r of this.rides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
+    if (import.meta.env.DEV) {
+      for (const s of this.stops) if (!this.host.isWalkable(s.stand[0], s.stand[1])) console.error(`[city] ${map} 정류장 '${s.name}'의 서는 칸에 설 수 없습니다.`);
+      for (const r of this.rides) {
+        if (!this.host.isWalkable(r.stand[0], r.stand[1])) console.error(`[city] ${map} 탈것 '${r.name}'의 타는 칸에 설 수 없습니다.`);
+        if (!r.to.map && !this.host.isWalkable(r.to.at[0], r.to.at[1])) console.error(`[city] ${map} 탈것 '${r.name}'의 내리는 칸에 설 수 없습니다.`);
+        if (r.to.map && !walkable(map, r.to.map)) console.error(`[city] ${map} 탈것 '${r.name}'이 가는 ${r.to.map}는 걸어서 이어지지 않은 맵입니다.`);
+      }
+    }
+  }
+
+  leave() {
+    if (this.riding) {
+      this.riding.car.destroy();
+      this.riding = null;
+      this.host.hide(false);
+      this.host.follow(null);
+    }
+    this.stops = [];
+    this.rides = [];
+    this.goal = null;
+  }
+
+  /** 타고 있는 동안은 걷기·뛰기·F를 받지 않는다. */
+  get locked() {
+    return this.riding !== null;
+  }
+
+  private stopBeside(tile: Tile) {
+    return this.stops.find((s) => beside(tile, s.x, s.y));
+  }
+
+  private rideBeside(tile: Tile) {
+    return this.rides.find((r) => (tile.x === r.stand[0] && tile.y === r.stand[1]) || beside(tile, r.x, r.y, r.w, r.d));
+  }
+
+  /** F: 정류장 옆이면 고르는 창, 타는 곳 옆이면 탄다. 한 일이 있으면 true */
+  key() {
+    if (this.riding) return true;
+    const tile = this.host.here();
+    const stop = this.stopBeside(tile);
+    if (stop) {
+      this.openStops(stop);
+      return true;
+    }
+    const ride = this.rideBeside(tile);
+    if (ride) {
+      this.board(ride);
+      return true;
+    }
+    return false;
+  }
+
+  /** 휴대폰에서 칸을 눌렀다: 표지판이나 타는 곳이면 옆에 있을 때 바로, 아니면 서는 칸까지 걸어가서 연다. 받았으면 true */
+  tap(cell: Tile, wx: number, wy: number) {
+    this.goal = null;
+    // 표지판은 한 칸이지만 그림이 칸 위로 솟아 있어, 그림을 눌러도 받는다(그림 둘레 네모).
+    const onSign = (s: HillStop) => {
+      const at = gridToWorld(s.x + 0.5, s.y + 0.5);
+      const foot = at.y - this.host.lift(s.x, s.y);
+      return Math.abs(wx - at.x) <= SIGN_HALF && wy <= foot + 8 && wy >= foot - SIGN_TALL;
+    };
+    const stop = this.stops.find((s) => (s.x === cell.x && s.y === cell.y) || onSign(s));
+    const ride = stop ? undefined : this.rides.find((r) => cell.x >= r.x && cell.x < r.x + r.w && cell.y >= r.y && cell.y < r.y + r.d);
+    const hit = stop ?? ride;
+    if (!hit) return false;
+    const here = this.host.here();
+    if (stop ? this.stopBeside(here) === stop : this.rideBeside(here) === ride) {
+      if (stop) this.openStops(stop);
+      else this.board(ride!);
+      return true;
+    }
+    this.goal = hit;
+    this.host.walkTo({ x: hit.stand[0], y: hit.stand[1] });
+    return true;
+  }
+
+  /** 걷다가 멈춘 칸: 눌러서 걸어온 정류장·탈것의 서는 칸이면 연다. */
+  arrived(tile: Tile) {
+    const goal = this.goal;
+    if (!goal) return;
+    this.goal = null;
+    if (tile.x !== goal.stand[0] || tile.y !== goal.stand[1]) return;
+    if ('path' in goal) this.board(goal);
+    else this.openStops(goal);
+  }
+
+  private openStops(stop: HillStop) {
+    const from = this.host.mapId();
+    if (!isHillMap(from)) return;
+    const stops = busStopsFrom(from, stop, this.host.maps());
+    openPickList(
+      this.host.root(),
+      stop.name,
+      stops.map((s) => ({ label: s.name })),
+      (i) => this.host.go(stops[i].map, stops[i].stand),
+    );
+  }
+
+  private board(ride: HillRide) {
+    if (this.riding || !this.host.free()) return;
+    const ends: number[] = [];
+    let total = 0;
+    for (let i = 1; i < ride.path.length; i++) {
+      total += Math.hypot(ride.path[i][0] - ride.path[i - 1][0], ride.path[i][1] - ride.path[i - 1][1]) || 0.001;
+      ends.push(total);
+    }
+    const car = this.host.image(ride.car).setOrigin(0.5, 1);
+    this.riding = { ride, car, ends, t: 0 };
+    this.place();
+    this.host.hide(true);
+    this.host.follow(car);
+  }
+
+  /** 지금 t의 탈것 자리와 깊이 */
+  private place() {
+    const riding = this.riding!;
+    const { path } = riding.ride;
+    const total = riding.ends[riding.ends.length - 1] ?? 0;
+    const at = riding.t * total;
+    let i = riding.ends.findIndex((end) => at <= end);
+    if (i < 0) i = riding.ends.length - 1;
+    const from = path[i];
+    const to = path[i + 1] ?? from;
+    const start = i ? riding.ends[i - 1] : 0;
+    const k = Phaser.Math.Clamp((at - start) / ((riding.ends[i] ?? 1) - start || 1), 0, 1);
+    const x = from[0] + (to[0] - from[0]) * k;
+    const y = from[1] + (to[1] - from[1]) * k;
+    const up = from[2] + (to[2] - from[2]) * k;
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    const world = gridToWorld(x + 0.5, y + 0.5);
+    riding.car.setPosition(Math.round(world.x), Math.round(world.y - this.host.lift(cx, cy) - up)).setDepth(up > AIR ? 1e6 : depthOf(cx, cy) + 5);
+  }
+
+  /** 매 프레임: 타고 있을 때만 일한다. */
+  update(delta: number) {
+    const riding = this.riding;
+    if (!riding) return;
+    riding.t = Math.min(1, riding.t + delta / riding.ride.ms);
+    this.place();
+    this.host.follow(riding.car);
+    if (riding.t < 1) return;
+    const { to } = riding.ride;
+    this.riding = null;
+    riding.car.destroy();
+    this.host.hide(false);
+    this.host.follow(null);
+    const at = { x: to.at[0], y: to.at[1] };
+    if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
+    else this.host.land(at);
+  }
+}
