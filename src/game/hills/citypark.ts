@@ -679,5 +679,5 @@ export const CITYPARK: HillMap = {
     },
   ],
   fountains: [[31, 46]],
-  outland: { fog: 0xdfeee4, flat: true, woods: [['city/pk-bigtree', 2], ['work-fruittree', 5], ['ruin/fm-birch', 2], ['town/street-tree', 1], ['pinetree', 1], ['land/ct-far-a', 1], ['land/ct-far-b', 1], ['land/ct-far-c-x', 1], ['land/ct-far-d', 1]], brush: ['work-bush'], cover: 0.5 },
+  outland: { fog: 0xdfeee4, flat: true, lit: true, woods: [['city/pk-bigtree', 2], ['work-fruittree', 5], ['ruin/fm-birch', 2], ['town/street-tree', 1], ['pinetree', 1], ['land/ct-far-a', 1], ['land/ct-far-b', 1], ['land/ct-far-c-x', 1], ['land/ct-far-d', 1]], brush: ['work-bush'], cover: 0.5 },
 };

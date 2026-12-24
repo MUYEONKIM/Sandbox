@@ -67,6 +67,8 @@ export interface Outland {
    * 길 끝에서 나가는 길은 굽이지지 않고 곧게 간다. 맵의 끝에는 벼랑이 없으므로 담장이나 울타리로 막아 보인다.
    */
   flat?: true;
+  /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
+  lit?: true;
 }
 
 /** 틀에서 이만큼(칸) 더 나간 데까지 셈한다. 배율 1의 2560 × 1440 화면을 네 방향 모두 덮는다. */

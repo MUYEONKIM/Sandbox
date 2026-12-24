@@ -1440,6 +1440,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.daylight.onPhase = (phase, fade) => {
       this.glows.setPhase(phase, fade);
       this.setDayPhase(phase);
+      // 밤에는 맵 밖 먼 건물의 창에 불을 켠다(outlandLayer.ts).
+      this.outland?.setNight(phase === 'evening', fade);
       for (const glow of this.xmasGlows) glow.setAlpha(XMAS_GLOW_ALPHA[phase]);
       // 무기 금빛의 밤 빛 그림 진하기와 +30 효과 깊이(맵에 들어갈 때도 불림, weaponGlow.ts)
       setGoldNight(this, this.mapId, phase, DEPTH_DAYLIGHT, this.roomDark);
@@ -1459,7 +1461,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 모험 지역 배경 그림은 그보다도 뒤(맵 뒤 가장 아래)에 깐다.
     this.advBackdrop = new AdventureBackdrop(this, DEPTH_GROUND - 2);
     // 그림을 다 읽으면 바닥을 배경 그림과 같은 그림체로 다시 굽는 맵(낚시터)은 바닥을 바꿔 낀다(backdropFloor).
-    this.outland = new OutlandLayer(this, DEPTH_GROUND - 1, { x: CAMERA_PAD_X, y: CAMERA_PAD_Y });
+    this.outland = new OutlandLayer(this, DEPTH_GROUND - 1, { x: CAMERA_PAD_X, y: CAMERA_PAD_Y }, DEPTH_DAYLIGHT + 0.1);
+    this.outland.setNight(this.daylight.current === 'evening', false);
     this.workBackdrop = new MapBackdrop(this, DEPTH_GROUND - 2, (id, source, grid) => this.backdropFloor(id, source, grid));
     // 남의 행동 소리는 내 칸과의 거리로 줄인다(소리를 낼 때만 묻는다).
     sound.setListener(() => this.me?.tile ?? null);
@@ -3687,6 +3690,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 다 돌았을 때: 카메라는 축 자리에 그대로 둔다(easeTurnCamera). 도는 동안 또 눌렀으면 이어서 돈다. */
   private endTurn() {
     this.blockChunks.hold(false);
+    // 도는 동안 내려 둔 먼 건물의 창 불빛을 새 방향 자리에 다시 놓는다.
+    this.outland.showLit();
     // 낚시터: 회전 0으로 돌아왔으면 불투명 사본을 배경 그림이 비치는 -bd 바닥으로 바꿔 끼고(보이는 것은 같음), 도는 사이 다 구운 배경 B 바닥이 있으면 그것으로 바꾼다.
     if (hasBackdropFloor(this.mapId)) this.applyWorkGround(viewTurn());
     this.turnHold = { x: this.me.focus.x, y: this.me.focus.y, moved: false };
@@ -3796,6 +3801,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else movers.push({ kind: 'pieces', obj: ground, pieces: groundPieces(this.world.map.size, worldRect(this.world.map.size).left) });
       if (this.outland.turning) {
         seen.add(this.outland.turning);
+        this.outland.hideLit();
         movers.push({ kind: 'flat', obj: this.outland.turning });
       }
       for (const obj of this.hills.rugPieces()) movers.push({ kind: 'hide', obj: obj as unknown as TurnThing });

@@ -55,6 +55,7 @@ export const CITYTOWER: HillMap = {
   outland: {
     fog: 0xe4e2d4,
     flat: true,
+    lit: true,
     woods: [['camp/fir-s', 5], ['camp/fir-m', 4], ['town/street-tree', 4, 'orange'], ['town/street-tree', 3, 'gold'], ['town/street-tree', 2, 'red'], ['land/ct-far-a', 2], ['land/ct-far-a-x', 1], ['land/ct-far-b', 2], ['land/ct-far-b-x', 1], ['land/ct-far-c', 2], ['land/ct-far-d', 1], ['land/ct-far-d-x', 1], ['city/tw-far-e', 1], ['city/tw-far-f', 1], ['city/tw-far-f-x', 1], ['city/tw-far-g', 1], ['city/tw-far-g-x', 1]],
     brush: ['work-bush'],
     cover: 0.5,

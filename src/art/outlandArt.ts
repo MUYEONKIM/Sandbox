@@ -8,6 +8,7 @@ import { leafArt, leafFoot, type LeafTone } from './mapleLeaf';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
 import { frac, hash2 } from './pixels';
 import { groundPoint, sprite, spritePixels, type SpriteName } from './sprites';
+import { FAR_LIT_KINDS, farLitBase, farLitWindows, farWindowCount, farWindowPixels } from './farWindows';
 import { cragAt, face, facesOf, fall, FACE_LEFT, FACE_RIGHT, LEVEL_LIGHT, mix, mul } from './terrainArt';
 import { DEEP, HILL_MEADOW, MID, noise, PEBBLES, SHALLOW } from './workGround';
 
@@ -823,6 +824,23 @@ function* paintSkySteps(plan: OutlandPlan, out: Outland, view: HillView, frame: 
 /** 안개색. 크리스마스에는 눈빛이 섞인다. 그림 밖의 바탕도 같은 색이어야 한다. */
 export const outlandFog = (out: Outland, snow: boolean) => (snow ? mix(out.fog, 0xe6eef5, 0.6) : out.fog);
 
+/** 밤에 창에 불을 켜는 먼 건물 하나: 그림 이름과 모습, 왼쪽 위 자리(월드 px), 뒤집혔는지, 진하기(안개에 묻히는 만큼 옅다) */
+export interface FarLit {
+  base: string;
+  kind: number;
+  x: number;
+  y: number;
+  flip: boolean;
+  alpha: number;
+}
+/** 한 맵에 켜는 건물 수의 위 끝. 맵에 가까운 것부터 고른다(걸으며 보이는 곳이 먼저, 조금 섞음). */
+const FAR_LIT_MAX = 80;
+/** 맵 뒤쪽의 건물은 맵의 땅과 나무가 가릴 수 있어, 맵 위 끝에서 이만큼(px) 더 위에 선 것만 켠다(네 단과 나무 키). */
+const FAR_LIT_CLEAR = MAX_LEVEL * TERRACE + 120;
+const litOf = new WeakMap<HTMLCanvasElement, FarLit[]>();
+/** 그 바깥 땅 그림에서 밤에 창을 켤 건물들(Outland.lit을 적은 맵만, 없으면 빈 목록) */
+export const outlandLit = (canvas: HTMLCanvasElement): readonly FarLit[] => litOf.get(canvas) ?? [];
+
 /** data.outland의 땅을 view가 보는 방향으로 frame 크기에 칠한다. snow: 크리스마스 눈이 쌓인 맵 */
 export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean): Generator<void, HTMLCanvasElement, void> {
   const { hill, r } = view;
@@ -978,6 +996,9 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     return (list[slot] = { at, rgb });
   };
 
+  // 밤에 창을 켤 건물: 찍은 바로 뒤의 창 픽셀을 적어 두고, 다 찍은 뒤에 그대로 남은 것(앞의 나무·건물에 가리지 않은 것)만 고른다.
+  const litSeen: { lit: FarLit; at: Int32Array[]; was: Uint32Array[]; order: number }[] = [];
+  const litPixels = new Map<string, number[][]>();
   // 뒤에서 앞으로: 칸마다 윗면, 앞 두 면, 서 있는 것
   const tallest = (6 * TERRACE + 160) / 8;
   const from = Math.floor((top - projectView(0, 0).y) / 8) - 2;
@@ -1114,6 +1135,35 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
               if (X >= 0 && Y >= 0 && X < W && Y < H) dst[X + Y * W] = rgb[i];
             }
           }
+          const far = out.lit && thing < 100 ? farLitBase(out.woods[(thing - 1) % 100][0]) : null;
+          if (far && fx - s.reach >= 0 && fx + s.reach < W && fy - s.tall > 0 && fy + s.low < H) {
+            const name = out.woods[(thing - 1) % 100][0];
+            const kind = Math.floor(hash2(x + 77, y + 19) * FAR_LIT_KINDS);
+            let cells = litPixels.get(far.base);
+            if (!cells) litPixels.set(far.base, (cells = Array.from({ length: farWindowCount(far.base) }, (_, i) => farWindowPixels(far.base, i))));
+            const wide = sprite(name).width;
+            const foot = groundPoint(name);
+            const footX = Math.round(foot.x);
+            const footY = Math.round(foot.y);
+            const at = cells.map((list) => Int32Array.from({ length: list.length / 2 }, (_, i) => spot + ((far.mirror ? wide - 1 - list[i * 2] : list[i * 2]) - footX) * flip + (list[i * 2 + 1] - footY) * W));
+            const was = at.map((list) => Uint32Array.from(list, (i) => dst[i]));
+            // 안개: 멀수록, 그림 가장자리일수록 옅다.
+            const mid = fy - (s.tall >> 1);
+            const edge = Math.min(fx, W - 1 - fx, mid, H - 1 - mid);
+            const fade = Math.max(0, Math.min(1, 1 - edge / FADE));
+            const alpha = (1 - fade * fade) * (1 - Math.min(HAZE_MAX, HAZE_NEAR + Math.min(d, HAZE_FAR) * HAZE));
+            // 맵의 땅과 나무가 가릴 수 있는 자리(맵 마름모의 뒤쪽 바로 너머)와 맵 앞쪽 변에 걸치는 것은 뺀다.
+            const peak = projectView(0, 0);
+            const low = projectView(size, size);
+            const half = projectView(size, 0).x - peak.x;
+            const u = Math.abs(fx + left - peak.x) / half;
+            const span2 = ((low.y - peak.y) / 2) * u;
+            const clear = u >= 1 + 48 / half || fy + top - s.tall >= low.y - span2 || fy + top <= peak.y + span2 - FAR_LIT_CLEAR;
+            if (clear && alpha > 0.12) {
+              const mirrored = far.mirror !== flip < 0;
+              litSeen.push({ lit: { base: far.base, kind, x: left + (flip > 0 ? fx - footX : fx + footX - wide + 1), y: top + fy - footY, flip: mirrored, alpha }, at, was, order: d + hash2(x + 3, y + 91) * 8 });
+            }
+          }
         }
       }
       // 시각을 읽는 것도 칸마다 하면 굽는 시간의 십분의 일이 넘는다.
@@ -1166,6 +1216,17 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     }
   }
 
+  // 창마다 그대로 남았는지 보고, 남은 창만으로 되는 모습을 고른다(섞은 모습이 먼저, 안 되면 창 하나).
+  const lit: FarLit[] = [];
+  for (const { lit: one, at, was } of litSeen.sort((a, b) => a.order - b.order)) {
+    if (lit.length >= FAR_LIT_MAX) break;
+    const open = at.map((list, w) => list.every((i, n) => dst[i] === was[w][n]));
+    const kinds = [one.kind, (one.kind + 1) % FAR_LIT_KINDS, (one.kind + 2) % FAR_LIT_KINDS];
+    for (let w = 0; w < open.length; w++) kinds.push(FAR_LIT_KINDS + ((w + one.kind * 5) % open.length));
+    const kind = kinds.find((k) => farLitWindows(one.base, k).every((w) => open[w]));
+    if (kind !== undefined) lit.push({ ...one, kind });
+  }
+
   // 가장자리 안개
   for (let y = 0; y < H; y++) {
     fadeRow(kit, y);
@@ -1183,6 +1244,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     ctx.putImageData(image, 0, 0, 0, y, W, Math.min(160, H - y));
     yield;
   }
+  if (lit.length) litOf.set(canvas, lit);
   return canvas;
 }
 
