@@ -4,6 +4,7 @@ import { depthOf, gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
 import { byInput } from '../ui/touch';
 import type { Tile } from './world';
+import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
 
@@ -13,6 +14,8 @@ import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
  * - 탈것: 타는 곳 옆 칸에서 F(휴대폰은 타는 곳을 누름) → 탈것 그림이 정해진 길을 따라가고 화면이 그것을 따라간다. 끝나면 내리는 칸에 선다.
  *   타고 있는 동안 서버의 내 자리는 탄 칸 그대로다. 도중에 끊기거나 새로고침하면 탄 칸에서 다시 시작하고, 내릴 때 내리는 칸이 저장된다.
  *   그래서 서버에 저장되는 자리는 늘 걸을 수 있는 칸이다.
+ * - 2026-12-25: 가는 쪽에 맞춘 앞뒤 그림과 뒤집기(carBack), 탄 사람을 앉혀 보이기(seat, rim), 물 위 탈것이 다리 밑을 지나기(afloat),
+ *   다 타고 내릴 때 부르는 자리(experience, HillRide.id). 넷 다 자료에 적은 탈것만 달라지고 적지 않으면 예전과 같다.
  */
 
 export interface BusStop {
@@ -101,10 +104,16 @@ export interface TransitHost {
   walkTo(tile: Tile): void;
   /** 내 캐릭터를 숨기거나 다시 보인다(탈것에 탄 동안). */
   hide(hidden: boolean): void;
+  /** 내 캐릭터를 탈것의 앉는 자리(월드 px)에 앉은 모습으로 둔다. back이면 뒷모습, flip이면 뒤집은 모습. null이면 일어난다. */
+  seat(at: { x: number; y: number; back: boolean; flip: boolean; depth: number } | null): void;
+  /** 물 위 탈것이 지나는 칸: 물 높이(px)와, 그 칸 위에 높은 다리가 걸려 있는지 */
+  afloat(x: number, y: number): { lift: number; bridged: boolean };
   /** 화면이 따라갈 것. null이면 다시 나를 따라간다. */
   follow(target: Phaser.GameObjects.Image | null): void;
   /** 탈것 그림 한 장(가운데 아래가 자리) */
   image(sprite: SpriteName): Phaser.GameObjects.Image;
+  /** 그림을 쓸 수 있게 올리고 그 텍스처 이름을 준다(가는 쪽이 바뀌어 그림을 바꿀 때). */
+  texture(sprite: SpriteName): string;
   /** 칸 위에 뜨는 이름표 */
   sign(name: string, x: number, y: number, up: number): void;
   root(): HTMLElement;
@@ -114,6 +123,11 @@ export interface TransitHost {
 interface Riding {
   ride: HillRide;
   car: Phaser.GameObjects.Image;
+  /** 탄 사람 위에 덧그리는 앞 테두리(없으면 null) */
+  rim: Phaser.GameObjects.Image | null;
+  /** 지금 그림: 뒷모습인지, 뒤집었는지. 화면에서 가는 쪽이 바뀔 때만 바꾼다. */
+  back: boolean;
+  flip: boolean;
   /** 길 마디마다 그 마디 끝까지의 길이(칸) */
   ends: number[];
   t: number;
@@ -125,6 +139,11 @@ const SIGN_TALL = 40;
 
 /** 탈것이 뜬 높이가 이보다 높으면 모든 것 위에 그린다(공중). */
 const AIR = 12;
+/** 화면에서 이만큼(px)도 움직이지 않는 축으로는 그림의 앞뒤·좌우를 바꾸지 않는다(곧게 위아래나 옆으로 갈 때 떨지 않게). */
+const TURN_MIN = 1;
+/** 물 위 탈것의 깊이: 그 칸에 선 것보다 조금 앞, 다리 칸에서는 다리 상판 조각(hillLayer.ts COVER_DEPTH -8)보다 뒤 */
+const AFLOAT_DEPTH = 1;
+const UNDER_DEPTH = -8.5;
 
 export class CityTransit {
   private stops: readonly HillStop[] = [];
@@ -154,9 +173,8 @@ export class CityTransit {
 
   leave() {
     if (this.riding) {
-      this.riding.car.destroy();
+      this.unseat(this.riding);
       this.riding = null;
-      this.host.hide(false);
       this.host.follow(null);
     }
     this.stops = [];
@@ -249,10 +267,19 @@ export class CityTransit {
       ends.push(total);
     }
     const car = this.host.image(ride.car).setOrigin(0.5, 1);
-    this.riding = { ride, car, ends, t: 0 };
+    const rim = ride.seat && ride.rim ? this.host.image(ride.rim).setOrigin(0.5, 1) : null;
+    this.riding = { ride, car, rim, back: false, flip: false, ends, t: 0 };
+    if (!ride.seat) this.host.hide(true);
     this.place();
-    this.host.hide(true);
     this.host.follow(car);
+  }
+
+  /** 탈것 그림을 치우고 캐릭터를 다시 세운다. */
+  private unseat(riding: Riding) {
+    riding.car.destroy();
+    riding.rim?.destroy();
+    if (riding.ride.seat) this.host.seat(null);
+    else this.host.hide(false);
   }
 
   /** 지금 t의 탈것 자리와 깊이 */
@@ -273,7 +300,33 @@ export class CityTransit {
     const cx = Math.floor(x);
     const cy = Math.floor(y);
     const world = gridToWorld(x + 0.5, y + 0.5);
-    riding.car.setPosition(Math.round(world.x), Math.round(world.y - this.host.lift(cx, cy) - up)).setDepth(up > AIR ? 1e6 : depthOf(cx, cy) + 5);
+    const { ride, car, rim } = riding;
+    // 화면에서 가는 쪽(화면을 돌린 뒤 기준): 위로 가면 뒷모습, 오른쪽으로 가면 뒤집는다.
+    if (ride.carBack) {
+      const a = gridToWorld(from[0], from[1]);
+      const b = gridToWorld(to[0], to[1]);
+      const back = Math.abs(b.y - a.y) < TURN_MIN ? riding.back : b.y < a.y;
+      const flip = Math.abs(b.x - a.x) < TURN_MIN ? riding.flip : b.x > a.x;
+      if (back !== riding.back) {
+        car.setTexture(this.host.texture(back ? ride.carBack : ride.car));
+        const front = back ? ride.rimBack : ride.rim;
+        if (rim && front) rim.setTexture(this.host.texture(front));
+        rim?.setVisible(front !== undefined);
+      }
+      if (flip !== riding.flip) {
+        car.setFlipX(flip);
+        rim?.setFlipX(flip);
+      }
+      riding.back = back;
+      riding.flip = flip;
+    }
+    const water = ride.afloat ? this.host.afloat(cx, cy) : null;
+    const lift = water ? water.lift : this.host.lift(cx, cy);
+    const depth = up > AIR ? 1e6 : depthOf(cx, cy) + (water ? (water.bridged ? UNDER_DEPTH : AFLOAT_DEPTH) : 5);
+    car.setPosition(Math.round(world.x), Math.round(world.y - lift - up)).setDepth(depth);
+    if (!ride.seat) return;
+    this.host.seat({ x: car.x + (riding.flip ? -ride.seat[0] : ride.seat[0]), y: car.y + ride.seat[1], back: riding.back, flip: riding.flip, depth: depth + 0.01 });
+    rim?.setPosition(car.x, car.y).setDepth(depth + 0.02);
   }
 
   /** 매 프레임: 타고 있을 때만 일한다. */
@@ -286,9 +339,9 @@ export class CityTransit {
     if (riding.t < 1) return;
     const { to } = riding.ride;
     this.riding = null;
-    riding.car.destroy();
-    this.host.hide(false);
+    this.unseat(riding);
     this.host.follow(null);
+    experience(riding.ride.id);
     const at = { x: to.at[0], y: to.at[1] };
     if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
     else this.host.land(at);

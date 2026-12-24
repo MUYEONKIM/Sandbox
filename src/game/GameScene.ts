@@ -207,7 +207,7 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { builtCells, HILL_MAP_IDS, hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
-import { hillView, MAX_LEVEL } from './terrain';
+import { hillView, MAX_LEVEL, TERRACE } from './terrain';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
@@ -961,6 +961,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const image = this.add.image(0, 0, this.spriteTexture(name));
       this.mapImages.push(image);
       return image;
+    },
+    texture: (name) => this.spriteTexture(name),
+    seat: (at) => {
+      if (!at) return this.me.setPosture(null);
+      const frame = at.back ? 'sitBack' : 'sit';
+      const { w, h, ax, ay } = lookBody().frames[frame];
+      this.me.setPosture({ kind: 'sit', frame, x: Math.round(at.x), y: Math.round(at.y), originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
+    },
+    afloat: (x, y) => {
+      const { hill } = this.world.map;
+      return hill ? { lift: hill.floorAt(x, y) * TERRACE, bridged: hill.floorAt(x, y) !== hill.levelAt(x, y) } : { lift: 0, bridged: false };
     },
     sign: (name, x, y, up) => {
       this.addSign(name, 0, 0);

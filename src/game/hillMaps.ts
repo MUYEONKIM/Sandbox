@@ -101,6 +101,8 @@ export interface HillStop {
  * to.map을 적으면 길 끝에서 그 맵으로 넘어가 to.at에 선다(그 맵도 걸어서 닿는 곳이어야 한다). 내리는 칸은 걸을 수 있는 칸이어야 한다.
  */
 export interface HillRide {
+  /** 바뀌지 않는 짧은 영문 이름. 다 타고 내릴 때 experience(id)에 넘긴다(game/experience.ts). 화면 이름(name)은 바뀔 수 있어 열쇠로 쓰지 않는다. */
+  id: string;
   name: string;
   /** 타는 곳 소품 */
   sprite: SpriteName;
@@ -109,8 +111,20 @@ export interface HillRide {
   w: number;
   d: number;
   stand: readonly [number, number];
-  /** 타고 가는 것의 그림(가운데 아래가 path 점에 온다) */
+  /** 타고 가는 것의 그림(가운데 아래가 path 점에 온다). carBack을 적으면 화면에서 왼쪽 아래를 보는 앞모습이다. */
   car: SpriteName;
+  /**
+   * 화면 위쪽으로 갈 때 쓰는 뒷모습(왼쪽 위를 봄). 적으면 화면에서 가는 쪽(화면을 돌린 뒤 기준)에 맞춰 앞모습과 뒷모습을 바꾸고 오른쪽으로 갈 때는 뒤집는다.
+   * 적지 않으면 car 한 장을 그대로 쓴다.
+   */
+  carBack?: SpriteName;
+  /** 탄 사람 위에 덧그리는 앞 테두리(car·carBack과 크기가 같은 그림). seat을 적었을 때만 쓴다. */
+  rim?: SpriteName;
+  rimBack?: SpriteName;
+  /** 적으면 캐릭터를 숨기지 않고 앉은 모습으로 태운다: car 그림 가운데 아래에서 잰 앉는 자리(px). 뒤집힌 그림에서는 dx도 뒤집힌다. */
+  seat?: readonly [dx: number, dy: number];
+  /** 물 위를 가는 탈것: 다리 칸에서도 다리 밑 물 높이에 그리고 다리 상판보다 뒤에 둔다. */
+  afloat?: true;
   path: readonly (readonly [number, number, number])[];
   ms: number;
   to: { map?: string; at: readonly [number, number] };
@@ -221,7 +235,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   const { deepSnow, trees, props = [], outland, buildings = [], stops = [], rides = [] } = hillMap(id);
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
-  const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car])];
+  const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)])];
   const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
