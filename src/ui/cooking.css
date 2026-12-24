@@ -215,3 +215,9 @@
     gap: 2px 8px;
   }
 }
+
+/* 도감 창 '오늘의 부탁' 줄의 음식 그림 */
+.sb-favor .food-icon {
+  width: 24px;
+  height: 24px;
+}

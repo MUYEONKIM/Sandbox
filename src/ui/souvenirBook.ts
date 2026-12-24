@@ -6,6 +6,7 @@ import { fishBook, type Fish } from '../net/fishing';
 import { fishIcon, fishShade, seenIcon } from '../art/fishArt';
 import { heartBook, type HeartSeen } from '../net/heartScene';
 import { favorBook } from '../net/favor';
+import { foodIcon } from '../game/cooking';
 import { paintTagMark } from './nametags';
 import { element } from './dom';
 import { anyModalOpen, Modal } from './modal';
@@ -145,6 +146,8 @@ export class SouvenirWindow {
     const line = element(favor.done ? 'sb-favor done' : 'sb-favor', body);
     paintTagMark(element('', line, 'canvas') as HTMLCanvasElement, 'favor');
     element('sb-favor-name', line, 'span').textContent = favor.name;
+    // 음식 부탁은 음식 그림을 함께 보인다(2026-12-27 요리)
+    if (favor.kind === 'food') foodIcon(line, favor.item);
     element('sb-favor-what', line, 'span').textContent = favor.what;
   }
 

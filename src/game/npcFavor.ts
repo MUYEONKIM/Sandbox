@@ -1,4 +1,5 @@
 import { favorBook, type Favor, type FavorError } from '../net/favor';
+import { cookBook } from '../net/cooking';
 import { fishBook } from '../net/fishing';
 import type { NpcAffinity } from '../net/npcAffinity';
 import type { NpcTalkFavor } from '../ui/npcTalk';
@@ -24,6 +25,7 @@ const ERRORS: Record<FavorError, string> = {
 export function favorHave(e: Economy, favor: Favor) {
   if (favor.kind === 'stash') return e.stashCount(favor.item);
   if (favor.kind === 'crop') return isCropId(favor.item) ? e.cropGradeCount(favor.item, 'normal') : 0;
+  if (favor.kind === 'food') return cookBook.count(favor.item);
   return fishBook.get(favor.item)?.count ?? 0;
 }
 
@@ -44,6 +46,7 @@ export function npcFavor(affinity: NpcAffinity, economy: Economy, npc: string, g
       if (kind === 'stash') economy.setStashCount(item, left);
       else if (kind === 'crop' && isCropId(item)) economy.setCropCount(item as CropId, 'normal', left, leftStack ?? null);
       else if (kind === 'fish') fishBook.setCount(item, left);
+      else if (kind === 'food') cookBook.setCount(item, left);
       const gold = parseGold(result.gold);
       if (gold !== null) economy.setGold(gold);
       if (result.points !== null) affinity.setPoints(npc, result.points);

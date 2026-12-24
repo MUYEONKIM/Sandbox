@@ -377,6 +377,9 @@ const NAMES = [
   'kitchen/prep-x',
   'kitchen/stove',
   'kitchen/stove-x',
+  // 화구 뒷모습(벽이 그려지지 않는 방향): 벽에 붙은 환풍기 후드를 뺀 그림
+  'kitchen/stove-back',
+  'kitchen/stove-x-back',
   'kitchen/sink',
   'kitchen/sink-x',
   'kitchen/crocks',
