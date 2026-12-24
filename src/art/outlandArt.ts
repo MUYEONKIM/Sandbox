@@ -234,6 +234,8 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
   const { dst, W, H, grain, wobble, look, tint, snow, pathHalf } = kit;
   const { px, Y0, wx, wy, level, light, shady, white, riseA, riseB, dropL, dropR, wide, fine, arid, road, river } = cell;
   const { n, w00, w10, w01, w11 } = TOP;
+  // 포장한 차도는 가장자리가 곧다.
+  const roadWob = look?.straightRoads ? 0 : 0.5;
   const arid0 = (level - OUT_LOW) * 0.14 - 0.34 + cell.parch;
   const parkX = ((wx % PARK_W) + PARK_W) % PARK_W;
   const parkY = ((wy % PARK_H) + PARK_H) % PARK_H;
@@ -265,7 +267,7 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
       dst[X + Y * W] = tone(kit, c, 1);
       continue;
     }
-    const path = hasRoad ? road[0] * ka + road[1] * kb + road[2] * kc + road[3] * kd + wob * 0.5 : 9;
+    const path = hasRoad ? road[0] * ka + road[1] * kb + road[2] * kc + road[3] * kd + wob * roadWob : 9;
     const u = TOP.u[i];
     const v = TOP.v[i];
     const wideHere = wide[0] * ka + wide[1] * kb + wide[2] * kc + wide[3] * kd;

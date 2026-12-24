@@ -5,7 +5,7 @@ import { GAMES, isGame, type GameId } from './casino';
 import { COUNTER_INFO, FLOORS, isTower, PANEL_INFO, VILLA_ROOMS, villaRoomId, type TowerId, type VillaRoomId } from './tower';
 import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMaps';
 import { HOME_IDS, HOMES, type HomeId } from './homes';
-import { HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
+import { exitCells, HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
 import { edgePortals } from './mapLinks';
 import { CITY_ROOMS, CITY_ROOM_IDS, LIFT, type CityRoomId } from './cityRooms';
 import { ROOM_LOOKS } from '../art/roomLook';
@@ -1064,5 +1064,7 @@ export const PLAINS_RESPAWN = { x: 23, y: 26 };
 /** 쓰러진 뒤 일어나는 칸. 블록을 놓을 수 없는 칸이라 갇힐 일이 없다. 모험 맵은 입구 칸이다(나가는 포탈이 없음). */
 export function respawnTile(id: MapId) {
   if (isAdventure(id)) return advEntry(id);
-  return id === DEFAULT_MAP ? PLAINS_RESPAWN : portalsOf(id)[0].landing;
+  if (id === DEFAULT_MAP) return PLAINS_RESPAWN;
+  // 아직 길로 잇지 않은 언덕 맵(시안)은 포탈이 없다: 첫 길 끝에 선다.
+  return portalsOf(id)[0]?.landing ?? (isHillMap(id) ? exitCells(hillMap(id), hillMap(id).exits[0]).cells[0] : PLAINS_RESPAWN);
 }

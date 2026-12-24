@@ -1,0 +1,274 @@
+import type { HillLook, LookPoint } from './hillLook';
+import { hash2 } from './pixels';
+
+/**
+ * 포장한 거리의 겉모습(2026-12-24 시안): 차도, 보도, 횡단보도, 골목, 마당. hillLook.ts에서는 타입만 가져온다.
+ * 바닥의 종류는 맵 자료의 built 칸 값으로 받는다(hillMaps.ts built, 값 = 종류 × 16 + 덧값). 맵 이름은 모른다.
+ *   1 차도(x로 뻗음)·2 차도(y로 뻗음): 덧값 = (폭 − 1) × 4 + 길을 가로질러 몇째 칸인지. 폭 4는 가운데 노란 두 줄, 양 끝 칸에는 흰 가장자리 줄
+ *   3 교차로(줄 없는 아스팔트)   4 횡단보도(x로 뻗은 차도 위)·5 횡단보도(y로 뻗은 차도 위)
+ *   6 보도: 덧값 = 차도와 닿은 변(1 −x, 2 +x, 4 −y, 8 +y)에 경계석   7 골목: 덧값 = 풀밭과 닿은 변(같은 차례)
+ *   8 마당: 0 잔디, 1 텃밭, 2 자갈   9 쉼터 바닥   10 정류장 앞 차도(덧값은 차도와 같음)   13 점자 블록
+ * 값이 0인 칸(적지 않은 칸)은 풀이 자란 빈 땅이다.
+ */
+export const CITY = { roadX: 1, roadY: 2, cross: 3, zebraX: 4, zebraY: 5, walk: 6, alley: 7, yard: 8, plaza: 9, bay: 10, tactile: 13 } as const;
+
+const shade = (c: number, f: number) =>
+  (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);
+const pick = (colors: readonly number[], at: number) => colors[Math.max(0, Math.min(colors.length - 1, Math.floor(at * colors.length)))];
+const frac = (v: number) => v - Math.floor(v);
+
+interface Tones {
+  asphalt: readonly number[];
+  /** 덧씌운 자리(조금 다른 빛) */
+  patch: readonly number[];
+  line: number;
+  centre: number;
+  gutter: number;
+  curb: readonly number[];
+  /** 보도 블록의 빛깔들과 줄눈, 한 장의 크기(칸: 길이, 너비) */
+  paver: readonly number[];
+  paverGap: number;
+  paverSize: readonly [number, number];
+  alley: readonly number[];
+  alleyGap: number;
+  alleySize: number;
+  /** 골목 가장자리에 낀 이끼(없으면 깨끗한 가장자리 돌) */
+  alleyEdge: readonly number[];
+  lawn: readonly number[];
+  bloom: readonly number[];
+  soil: readonly number[];
+  sprout: number;
+  gravel: readonly number[];
+  plaza: readonly number[];
+  plazaGap: number;
+  tactile: readonly [number, number];
+  wild: readonly number[];
+  wildDark: number;
+  /** 오래된 길: 금과 얼룩이 있다 */
+  worn: boolean;
+}
+
+/** 맵의 pathHalf와 같은 값: 맵 밖에서 차도와 보도를 그리는 폭(칸) */
+export const OUT_HALF = 3.6;
+
+function ground(t: Tones, p: LookPoint): number {
+  const { gx, gy, sx, sy, h } = p;
+  const kind = p.built ?? 0;
+  const type = kind >> 4;
+  const sub = kind & 15;
+  const fx = frac(gx);
+  const fy = frac(gy);
+  const asphalt = () => {
+    const c = pick(p.wide > 0.63 && t.worn ? t.patch : t.asphalt, hash2(sx >> 1, sy) * 0.999);
+    if (t.worn && h > 0.975) return shade(c, 0.86);
+    return h > 0.992 ? shade(c, 1.18) : c;
+  };
+  if (p.out) {
+    // 맵 밖: 길 끝에서 나가는 길은 아스팔트와 좁은 보도, 그 밖은 풀밭
+    // p.path = 길 반폭(OUT_HALF) - 길 가운데에서의 거리(칸)
+    const d = OUT_HALF - p.path;
+    if (d < 1.72) return d < 0.06 && frac(sy / 14) < 0.55 ? t.centre : asphalt();
+    if (d < 1.82) return t.gutter;
+    if (d < 1.98) return pick(t.curb, h);
+    if (d < 3.2) return pick(t.paver, hash2(sx >> 2, sy >> 1) * 0.999);
+    if (p.foot < 0.2) return t.wildDark;
+    return p.fine > 0.74 ? shade(pick(t.wild, h), 0.93) : pick(t.wild, p.wide * 0.7 + h * 0.3);
+  }
+  if (type === CITY.roadX || type === CITY.roadY || type === CITY.bay) {
+    const wide = (sub >> 2) + 1;
+    const a = (sub & 3) + (type === CITY.roadY ? fx : fy);
+    const along = type === CITY.roadY ? gy : gx;
+    if (a < 0.07 || a > wide - 0.07) return t.gutter;
+    if (wide >= 3 && ((a > 0.2 && a < 0.3) || (a > wide - 0.3 && a < wide - 0.2))) return t.worn && h > 0.8 ? asphalt() : t.line;
+    if (wide === 4) {
+      const off = Math.abs(a - 2);
+      if (off > 0.05 && off < 0.14) return t.worn && h > 0.86 ? asphalt() : t.centre;
+    }
+    if (type === CITY.bay) {
+      // 정류장 앞: 보도 쪽 한 칸에 노란 빗금
+      const side = a < 1 ? a : a > wide - 1 ? wide - a : 9;
+      if (side > 0.36 && side < 0.94 && frac((along + (a < 1 ? a : -a)) * 0.9) < 0.2) return t.centre;
+    }
+    return asphalt();
+  }
+  if (type === CITY.cross) return asphalt();
+  if (type === CITY.zebraX || type === CITY.zebraY) {
+    const across = type === CITY.zebraX ? gy : gx;
+    const along = type === CITY.zebraX ? fx : fy;
+    const ends = (sub & 1 && along < 0.14) || (sub & 2 && along > 0.86);
+    if (!ends && frac(across * 2 + 0.2) < 0.56) return t.worn && h > 0.9 ? asphalt() : h > 0.6 ? t.line : shade(t.line, 0.95);
+    return asphalt();
+  }
+  if (type === CITY.walk || type === CITY.tactile) {
+    const edge = Math.min(sub & 1 ? fx : 9, sub & 2 ? 1 - fx : 9, sub & 4 ? fy : 9, sub & 8 ? 1 - fy : 9);
+    if (type === CITY.walk) {
+      if (edge < 0.15) return pick(t.curb, hash2(Math.floor(gx * 2), Math.floor(gy * 2)) * 0.999);
+      if (edge < 0.2) return t.paverGap;
+    }
+    if (type === CITY.tactile) {
+      const dot = Math.hypot(frac(gx * 4) - 0.5, frac(gy * 4) - 0.5);
+      return dot < 0.3 ? t.tactile[1] : t.tactile[0];
+    }
+    return paver(t, gx, gy, h);
+  }
+  if (type === CITY.alley) {
+    const edge = Math.min(sub & 1 ? fx : 9, sub & 2 ? 1 - fx : 9, sub & 4 ? fy : 9, sub & 8 ? 1 - fy : 9);
+    if (edge < 0.1 + (t.worn ? p.fine * 0.16 : 0)) return pick(t.alleyEdge, h);
+    const n = t.alleySize;
+    const row = Math.floor(gy * n);
+    const u = gx * n + (row & 1) * 0.5;
+    const one = hash2(Math.floor(u) + 91, row + 13);
+    if (frac(u) < 0.06 * n || frac(gy * n) < 0.06 * n) return t.alleyGap;
+    if (t.worn) {
+      // 맨홀 뚜껑과 덧바른 자리
+      const lid = hash2(Math.floor(gx) + 5, Math.floor(gy) + 71) > 0.93 ? Math.hypot(fx - 0.5, fy - 0.5) : 9;
+      if (lid < 0.3) return lid > 0.24 ? 0x4c4a48 : frac(fx * 5) < 0.3 || frac(fy * 5) < 0.3 ? 0x5e5c58 : 0x6f6c66;
+      if (h > 0.97) return shade(pick(t.alley, one), 0.86);
+    }
+    return pick(t.alley, (one * 0.8 + p.wide * 0.2) * 0.999);
+  }
+  if (type === CITY.yard) {
+    if (sub === 1) {
+      // 텃밭: 이랑과 고랑, 줄지어 난 싹
+      const furrow = frac(gy * 3);
+      if (furrow > 0.38 && furrow < 0.62 && hash2(Math.floor(gx * 5), Math.floor(gy * 3)) > 0.45 && frac(gx * 5) > 0.3 && frac(gx * 5) < 0.7) return t.sprout;
+      return furrow < 0.22 ? shade(pick(t.soil, h), 0.84) : pick(t.soil, hash2(sx >> 1, sy));
+    }
+    if (sub === 2) return h > 0.93 ? shade(pick(t.gravel, h), 0.8) : pick(t.gravel, hash2(sx >> 1, sy) * 0.999);
+    // 깎은 잔디: 넓은 줄무늬가 엇갈린다.
+    if (h > 0.994) return pick(t.bloom, hash2(sy, sx));
+    const band = frac((gx + gy) * 0.5) < 0.5 ? 1 : 0.955;
+    return shade(pick(t.lawn, hash2(sx >> 1, sy >> 1) * 0.999), band);
+  }
+  if (type === CITY.plaza) {
+    const u = gx * 2;
+    const v = gy * 2;
+    if (frac(u) < 0.1 || frac(v) < 0.1) return t.plazaGap;
+    const c = pick(t.plaza, hash2(Math.floor(u) + 3, Math.floor(v) + 9) * 0.999);
+    return (Math.floor(u) + Math.floor(v)) & 1 ? c : shade(c, 0.95);
+  }
+  // 빈 땅: 풀과 들꽃, 벼랑 밑은 짙다. 길(paths)은 밟아 난 흙길
+  if (p.foot < 0.22) return h > 0.82 ? pick(t.curb, h) : t.wildDark;
+  if (p.stone) return hash2(sx >> 2, sy >> 1) > 0.6 ? pick(t.curb, hash2(sy >> 1, sx >> 2)) : pick(t.wild, h);
+  if (p.dirt && hash2(sx >> 1, sy >> 1) > 0.8) return pick(t.bloom, hash2(sy >> 1, sx >> 1));
+  if (h > 0.996) return pick(t.bloom, hash2(sy, sx));
+  if (h < 0.07) return t.wildDark;
+  return shade(pick(t.wild, p.fine * 0.6 + p.wide * 0.3 + h * 0.1), 0.98 + p.level * 0.012);
+}
+
+/** 보도 블록: 긴 쪽이 x인 블록을 어긋나게 깐다. */
+function paver(t: Tones, gx: number, gy: number, h: number) {
+  const [long, short] = t.paverSize;
+  const v = gy / short;
+  const row = Math.floor(v);
+  const u = gx / long + (row & 1) * 0.5;
+  const one = hash2(Math.floor(u) + 37, row + 5);
+  if (frac(u) < 0.07 / long || frac(v) < 0.07 / short) return t.paverGap;
+  const c = pick(t.paver, one * 0.999);
+  return h > 0.96 ? shade(c, 0.9) : frac(v) > 0.82 ? shade(c, 0.95) : c;
+}
+
+function city(t: Tones, wall: { dirt: readonly number[]; rock: readonly number[]; crag: readonly number[]; joint: number; built: readonly number[]; builtJoint: number; cap: number; stairs: readonly number[]; tuft: readonly number[]; vine: readonly number[] | null }): HillLook {
+  return {
+    ground: (p) => ground(t, p),
+    straightRoads: true,
+    bank: [wall.built[0], wall.built[1], wall.rock[0]],
+    water: { shallow: 0x8fc7c4, mid: 0x4f97a4, deep: 0x2f6a84, foam: 0xe6f4f0, foamWide: 0.06 },
+    cliff: {
+      tuft: wall.tuft,
+      vine: wall.vine,
+      dirt: wall.dirt,
+      rock: wall.rock,
+      masonry: true,
+      crag: wall.crag,
+      joint: wall.joint,
+      built: { kind: 'ashlar', colors: wall.built, joint: wall.builtJoint, cap: wall.cap },
+    },
+    stairs: wall.stairs,
+    rim: [t.wild[0], t.wild[1]],
+  };
+}
+
+// ---- 가 안, 따뜻한 옛 동네: 볕에 바랜 아스팔트와 덧바른 자리, 붉은 보도 블록, 금 간 콘크리트 골목과 이끼, 노란빛 도는 잔디
+export const homes = city(
+  {
+    asphalt: [0x6f6a66, 0x77726d, 0x68635f, 0x7d7873],
+    patch: [0x5f5b58, 0x666260, 0x595553],
+    line: 0xe9e4d6,
+    centre: 0xe2b33c,
+    gutter: 0x55514e,
+    curb: [0xc9c2b4, 0xbdb6a8, 0xd3cdc0],
+    paver: [0xc98a6a, 0xbf7f60, 0xd29676, 0xb5795c, 0xc4a089],
+    paverGap: 0x9a6a52,
+    paverSize: [0.5, 0.25],
+    alley: [0xb5ad9e, 0xaba393, 0xbfb7a8, 0xa39b8c],
+    alleyGap: 0x857d70,
+    alleySize: 1,
+    alleyEdge: [0x6f8a44, 0x7c9650, 0x8a8468],
+    lawn: [0x8fb250, 0x86a94a, 0x98ba58],
+    bloom: [0xffffff, 0xf6d86a, 0xf2a9c0],
+    soil: [0x7b5d40, 0x856648, 0x72553a],
+    sprout: 0x6fae3e,
+    gravel: [0xb9b2a4, 0xaaa396, 0xc6c0b3, 0x9c968a],
+    plaza: [0xd8c6a4, 0xcdb996, 0xe0d0b0],
+    plazaGap: 0xa8946f,
+    tactile: [0xe8c244, 0xc99f2c],
+    wild: [0x7fa246, 0x89ab4c, 0x769a40, 0x93b455],
+    wildDark: 0x5f8236,
+    worn: true,
+  },
+  {
+    dirt: [0xb9a58a, 0xad997e, 0xc4b196, 0xa38f75],
+    rock: [0xc4b196, 0xa38f75],
+    crag: [0xa99a84, 0x9c8d78, 0xb6a791, 0x8f816d],
+    joint: 0x6d5f4c,
+    built: [0xc6b7a0, 0xbbab93, 0xd0c2ac, 0xb09f87, 0xc0b29c],
+    builtJoint: 0x8a7b66,
+    cap: 0xddd2bf,
+    stairs: [0xcfc4b0, 0xc3b8a3, 0xdad0bd],
+    tuft: [0x7fa246, 0x6f9240, 0x93b455],
+    vine: [0x5f8a34, 0x537c2e, 0x74a044],
+  },
+);
+
+// ---- 나 안, 산뜻한 새 동네: 짙고 고른 아스팔트와 또렷한 흰 줄, 밝은 화강석 보도, 무늬 블록 골목, 선명한 잔디
+export const newtown = city(
+  {
+    asphalt: [0x4e545c, 0x535961, 0x494f57, 0x575d66],
+    patch: [0x4e545c, 0x535961, 0x494f57],
+    line: 0xf4f6f8,
+    centre: 0xf2c94a,
+    gutter: 0x3b4047,
+    curb: [0xe3e6ea, 0xd8dce1, 0xeceff2],
+    paver: [0xcfd4da, 0xc5cbd2, 0xd8dde2, 0xbcc3cb],
+    paverGap: 0x9aa3ad,
+    paverSize: [1, 0.5],
+    alley: [0xe4d9c4, 0xdccfb8, 0xeadfcc, 0xd2c4ac, 0xc9a48c],
+    alleyGap: 0xb3a58c,
+    alleySize: 2,
+    alleyEdge: [0xb9c0c8, 0xaab2bb],
+    lawn: [0x6fc25a, 0x66b852, 0x7acb64],
+    bloom: [0xffffff, 0xffe27a, 0xff9fb8, 0x9fd0ff],
+    soil: [0x6e5a48, 0x786350, 0x655241],
+    sprout: 0x58b648,
+    gravel: [0xdfe2e6, 0xd2d6db, 0xeaedf0, 0xc4c9cf],
+    plaza: [0xf0e6d2, 0xe6dac4, 0xf6eede],
+    plazaGap: 0xbfb199,
+    tactile: [0xf4d04e, 0xd9ae30],
+    wild: [0x63b454, 0x6dbd5c, 0x5aaa4c, 0x78c666],
+    wildDark: 0x47913e,
+    worn: false,
+  },
+  {
+    dirt: [0xcfd4da, 0xc3c9d0, 0xdadfe4, 0xb8bfc7],
+    rock: [0xdadfe4, 0xb8bfc7],
+    crag: [0xbfc6ce, 0xb2bac3, 0xcbd1d8, 0xa6aeb8],
+    joint: 0x7e8791,
+    built: [0xd9dde2, 0xcfd4da, 0xe3e6ea, 0xc5cbd2, 0xd4d9de],
+    builtJoint: 0x98a1ab,
+    cap: 0xf1f3f5,
+    stairs: [0xe0e3e7, 0xd4d8dd, 0xebeef1],
+    tuft: [0x63b454, 0x57a64a, 0x78c666],
+    vine: null,
+  },
+);

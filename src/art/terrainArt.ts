@@ -539,10 +539,11 @@ function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly nu
 /**
  * canvas(평평하게 칠한 바닥, 왼쪽 끝 = 월드 left)에 view의 언덕을 칠하고 가리는 칸 그림 모음을 돌려준다. shaders는 그 바닥을 칠한 무늬, snow는 눈이 쌓인 맵이다.
  * bare면 맵의 테두리에 바탕 타일의 옆면을 남기지 않는다(바깥 땅이 이어지는 맵, outlandArt.ts가 벼랑을 그림).
+ * flush면 맵 밖이 맵의 끝과 같은 높이로 이어진다(outland.ts flat): 맵 끝의 앞 변에 절벽을 그리지 않고, 뒤 변을 벼랑 끝처럼 밝히지 않는다.
  * brim은 월드 칸이 바깥의 넓은 물인지(outland.ts outlandBrim). 맵의 물과 바깥 물 사이를 4픽셀 틈 없이 잇는다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
   const stairStone = look?.stairs ?? STONE;
   const falls = look?.water.fall;
@@ -972,13 +973,13 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const edge = view.height(c, eu, ev);
         // 같은 높이의 돌다리로 이어지는 변: 절벽은 다리 밑의 어두운 안쪽 벽이다.
         const onto = front?.arch === true && front.deck * TERRACE === top;
-        const next = front ? (leftSide ? view.height(front, eu, 0) : view.height(front, 0, ev)) : 0;
+        const next = front ? (leftSide ? view.height(front, eu, 0) : view.height(front, 0, ev)) : flush && !ahead ? edge : 0;
         const along = leftSide ? c.vx * 16 + Math.floor(eu * 16) : c.vy * 16 + Math.floor(ev * 16);
         // 뒤가 낮은 가장자리: 윗면의 첫 줄을 밝게 해 절벽 끝을 알린다.
         const behind = leftSide ? behindL : behindR;
         const bu = leftSide ? 0 : sx / 16;
         const bv = leftSide ? -sx / 16 : 0;
-        const rim = !(behind?.deck && behind.deck * TERRACE === top) && view.height(c, bu, bv) - (behind ? (leftSide ? view.height(behind, 1, bv) : view.height(behind, bu, 1)) : 0) > 4;
+        const rim = !(behind?.deck && behind.deck * TERRACE === top) && view.height(c, bu, bv) - (behind ? (leftSide ? view.height(behind, 1, bv) : view.height(behind, bu, 1)) : flush ? 99 : 0) > 4;
         // 그 바로 위(절벽 너머 낮은 땅)는 조금 어둡게 눌러 높이 차가 보이게 한다. 바닥 그림에만 칠하고 세우는 그림에는 담지 않는다.
         if (rim && !(isles && c.water)) {
           const y0 = p.y + r0 - Math.round(view.height(c, bu, bv));

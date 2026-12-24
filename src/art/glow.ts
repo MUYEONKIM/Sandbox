@@ -154,6 +154,29 @@ export interface FixedLight {
   gy: number;
 }
 
+/**
+ * 거리 시안의 건물 창 불빛. 그림 이름은 보는 방향마다 다르고(-x, -back, -x-back) 빛은 그때 보이는 벽에 둔다.
+ * w, d는 건물이 덮는 칸, at은 문이 있는 벽을 따라 놓는 자리(0~1)들이다.
+ * 시작마을과 같은 그림(houses/*, villa/house)은 'hill:'을 붙인 이름으로 적어 언덕 방식 맵에서만 켠다(hillLightName).
+ */
+function cityLights(): Record<string, FixedLight[]> {
+  const out: Record<string, FixedLight[]> = {};
+  const add = (name: string, w: number, d: number, at: readonly number[], look: GlowLookId = 'cottage_window') => {
+    out[name] = at.map((t) => ({ look, gx: t * w, gy: d - 0.1 }));
+    out[`${name}-x`] = at.map((t) => ({ look, gx: d - 0.1, gy: t * w }));
+    out[`${name}-back`] = at.map((t) => ({ look, gx: t * w, gy: 0.1 }));
+    out[`${name}-x-back`] = at.map((t) => ({ look, gx: 0.1, gy: t * w }));
+  };
+  for (const tone of ['a-red', 'a-blue', 'b-mint', 'b-pink', 'c-yellow', 'd-teal', 'e-coral', 'f-lilac']) add(`hill:houses/${tone}`, 3, 3, [0.5]);
+  for (const name of ['land/ct-home', 'land/ct-home-b']) add(name, 3, 3, [0.5]);
+  for (const name of ['land/ct-shop', 'land/ct-shop-b']) add(name, 5, 4, [0.3, 0.7]);
+  add('hill:villa/house', 7, 7, [0.25, 0.75]);
+  return out;
+}
+
+/** 언덕 방식 맵의 건물 그림 이름 → 빛 자리표의 이름 */
+export const hillLightName = (sprite: string) => (/^(houses\/|villa\/house)/.test(sprite) ? `hill:${sprite}` : sprite);
+
 /** 맵 소품·건물 그림 → 빛 자리들. 높이는 모양의 head다. 그림 하나에 빛이 여럿일 수 있다(동굴 횃불 둘). */
 export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'work-lantern': [{ look: 'lantern', gx: 0.78, gy: 0.51 }],
@@ -234,6 +257,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
     { look: 'shop_lamp', gx: 5.4, gy: 3.6 },
     { look: 'shop_lamp', gx: 5.4, gy: 1.2 },
   ],
+  // 거리 시안(2026-12-24): 집과 가게, 공동 주택의 창. 아래 cityLights가 네 방향 이름으로 편다.
+  ...cityLights(),
 };
 
 export const GLOW_TEXTURE = 'glow-atlas';

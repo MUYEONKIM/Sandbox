@@ -7,6 +7,7 @@ import type { Outland } from './outland';
 import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
+import { CITYHOMES, CITYHOMES2 } from './hills/cityhomes';
 import { DESERT } from './hills/desert';
 import { GLACIER } from './hills/glacier';
 import { HOTSPRING } from './hills/hotspring';
@@ -188,6 +189,8 @@ export const HILL_MAPS = {
   worldtree: WORLDTREE,
   oldcastle: OLDCASTLE,
   crystal: CRYSTAL,
+  cityhomes: CITYHOMES,
+  cityhomes2: CITYHOMES2,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
@@ -217,9 +220,9 @@ export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.lengt
 export function hillSprites(id: HillMapId): SpriteName[] {
   const { deepSnow, trees, props = [], outland, buildings = [], stops = [], rides = [] } = hillMap(id);
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
-  // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
+  // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car])];
-  const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city)\//.test(name)));
+  const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 
