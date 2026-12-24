@@ -13,6 +13,7 @@ import {
 } from '../art/fishArt';
 import { depthOf, gridToWorld, tileCenter, viewDir } from '../iso';
 import { fishBook, type FishCast, type FishLanded } from '../net/fishing';
+import { experience } from './experience';
 import { sound } from '../sound/engine';
 import { TOUCH } from '../ui/touch';
 import type { Avatar } from './avatar';
@@ -549,6 +550,7 @@ export class Fishing {
     this.landed = result;
     this.shownAt = this.elapsed;
     const { fish, landed, tier, first } = result;
+    if (landed) experience(`fish:${fish.map}`);
     if (!landed) {
       this.host.toast('놓쳤습니다', first ? '도감에 그림자가 남았습니다' : '');
       return;
