@@ -37,6 +37,8 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'skyfalls', side: 'south', from: 57, width: 3 }, { map: 'worldtree', side: 'north', from: 41, width: 3 }],
   [{ map: 'cape', side: 'north', from: 54, width: 3 }, { map: 'oldcastle', side: 'south', from: 43, width: 3 }],
   [{ map: 'glacier', side: 'west', from: 40, width: 3 }, { map: 'crystal', side: 'east', from: 34, width: 3 }],
+  // 도시 구역(대륙 지도 밖, offMap): 공원 남문과 주택 동네의 북쪽 끝. 동네 겉모습이 다른 안으로 정해지면 맵 이름만 바꾼다.
+  [{ map: 'citypark', side: 'south', from: 31, width: 3 }, { map: 'cityhomes', side: 'north', from: 28, width: 3 }],
 ];
 
 /**

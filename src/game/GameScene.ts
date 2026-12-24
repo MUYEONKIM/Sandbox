@@ -209,6 +209,7 @@ import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE } from './terrain';
+import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
@@ -974,7 +975,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     afloat: (x, y) => {
       const { hill } = this.world.map;
-      return hill ? { lift: hill.floorAt(x, y) * TERRACE, bridged: hill.floorAt(x, y) !== hill.levelAt(x, y) } : { lift: 0, bridged: false };
+      if (!hill) return { lift: 0, bridged: false };
+      const lift = hill.floorAt(x, y) * TERRACE;
+      const bridged = hill.floorAt(x, y) !== hill.levelAt(x, y);
+      // 다리 밑과 다리 바로 뒤: 탈것 그림이 걸치는 다리 칸의 상판 그림보다 뒤에 둔다(상판 그림은 여러 칸이 한 깊이라 화면을 돌리면 칸 깊이만으로는 위로 비친다).
+      // 다리 밑에서는 둘레 두 칸의 상판 모두, 다리 밖에서는 화면에서 나보다 앞에 선 세 칸 안의 상판만 본다.
+      const here = depthOf(x, y);
+      let under = Infinity;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!this.world.inBounds(nx, ny) || hill.floorAt(nx, ny) === hill.levelAt(nx, ny)) continue;
+          if (!(depthOf(nx, ny) >= here || (bridged && Math.abs(dx) <= 2 && Math.abs(dy) <= 2))) continue;
+          const cover = this.hills.coverDepth(nx, ny);
+          if (cover !== null) under = Math.min(under, cover);
+        }
+      }
+      return { lift, bridged, under: under === Infinity ? undefined : under - 0.5 };
     },
     sign: (name, x, y, up) => {
       this.addSign(name, 0, 0);
@@ -1059,6 +1077,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 온천의 김(hillMaps.ts steams)과 지금 보이는 장 */
   private steams: Phaser.GameObjects.Image[] = [];
   private steamFrame = -1;
+  /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
+  private sprays: Phaser.GameObjects.Image[] = [];
+  private sprayFrame = -1;
   private readonly paintedArt = new Map<string, Art>();
   /** 작업 중이면 시작 시각, 아니면 null */
   /** 작업을 시작한(또는 마지막으로 자원을 얻은) 시각. performance.now 기준이라 탭이 숨어도 흐른다. */
@@ -2543,6 +2564,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else this.gloom.clear();
     this.chimneySmoke = [];
     this.steams = [];
+    this.sprays = [];
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
     const xmasVillage = XMAS && id === DEFAULT_MAP;
@@ -2661,6 +2683,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isHillMap(id)) {
       this.showHillPieces(hillMap(id));
       this.showSteams(hillMap(id));
+      this.showFountains(hillMap(id));
     }
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
@@ -3430,6 +3453,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.steams.push(image);
       this.anchorToCell(image, x, y);
     });
+  }
+
+  /** 3 × 3칸 분수 소품 위에 겹치는 움직이는 물줄기(art/spray.ts). 깊이는 소품의 가장 앞 칸 바로 위다. */
+  private showFountains({ fountains = [] }: HillMap) {
+    if (!fountains.length) return;
+    for (let i = 0; i < SPRAY_FRAMES; i++) if (!this.textures.exists(`__spray${i}`)) this.textures.addCanvas(`__spray${i}`, sprayArt(i));
+    for (const [x, y] of fountains) {
+      const c = this.standPoint(x + 1, y + 1);
+      const image = this.add.image(c.x, c.y, '__spray0').setOrigin(SPRAY_FOOT.x / SPRAY_W, SPRAY_FOOT.y / SPRAY_H);
+      // anchorToCell은 가운데 칸의 깊이로 되돌리므로, 놓을 때마다 소품의 가장 앞 칸 위로 다시 올린다.
+      const front = () => image.setDepth(Math.max(depthOf(x, y), depthOf(x + 2, y), depthOf(x, y + 2), depthOf(x + 2, y + 2)) + 0.5);
+      this.mapImages.push(image);
+      this.sprays.push(image);
+      this.anchorToCell(image, x + 1, y + 1);
+      front();
+      this.viewRelayout.push(front);
+    }
   }
 
   private anchorToCell(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void) {
@@ -6078,6 +6118,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (steam !== this.steamFrame) {
         this.steamFrame = steam;
         this.steams.forEach((image, i) => image.setTexture(`__steam${(steam + i * 3) % STEAM_FRAMES}`));
+      }
+    }
+    if (this.sprays.length) {
+      const spray = Math.floor(time / SPRAY_MS) % SPRAY_FRAMES;
+      if (spray !== this.sprayFrame) {
+        this.sprayFrame = spray;
+        for (const image of this.sprays) image.setTexture(`__spray${spray}`);
       }
     }
     const smokeFrame = Math.floor(time / SMOKE_FRAME_MS) % SMOKE_FRAMES.length;
@@ -10265,7 +10312,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private capSnow(rule: boolean) {
     for (const image of this.mapImages) {
-      if (!(image instanceof Phaser.GameObjects.Image)) continue;
+      // 탈것 그림처럼 맵을 떠나기 전에 치운 그림은 건너뛴다.
+      if (!(image instanceof Phaser.GameObjects.Image) || !image.active) continue;
       const key = image.texture.key;
       if (key.endsWith('@snow') || key.startsWith('ground') || key.startsWith('xmas') || key.startsWith('__')) continue;
       // 건물 문 여닫힘 그림(언덕 방식 맵의 건물, 2026-12-24)은 장마다 프레임을 나중에 달므로 눈 사본으로 바꾸지 않는다.

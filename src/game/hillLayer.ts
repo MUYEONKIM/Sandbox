@@ -89,6 +89,11 @@ export class HillLayer {
     this.images.clear();
   }
 
+  /** 지금 보기에서 그 칸을 가리는 그림의 깊이. 없으면 null(다리 밑을 지나는 탈것이 상판 뒤로 가는 데 쓴다) */
+  coverDepth(x: number, y: number): number | null {
+    return (this.hill && this.images.get(x + y * this.hill.size)?.depth) ?? null;
+  }
+
   /** 지금 보기에서 뒤를 가리는 그림이 선 칸인지 */
   isCover(x: number, y: number) {
     return this.hill !== null && hillView(this.hill, viewTurn()).covers.has(x + y * this.hill.size);

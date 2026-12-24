@@ -1,8 +1,9 @@
 import type { RoomDef } from '../cityRooms';
 import { TOWER_ROOMS } from './tower';
+import { PARK_ROOMS } from './park';
 
 /**
  * 건물 안 방 묶음(cityRooms.ts). 건물 한 채의 방들을 rooms/<건물>.ts에 적고 여기에 펼쳐 넣는다.
  * 방 이름(맵 id)은 건물 앞머리를 붙여 겹치지 않게 짓는다(예: hall_1f, hall_2a). 32자까지다.
  */
-export const ROOM_SETS = { ...TOWER_ROOMS } satisfies Record<string, RoomDef>;
+export const ROOM_SETS = { ...TOWER_ROOMS, ...PARK_ROOMS } satisfies Record<string, RoomDef>;

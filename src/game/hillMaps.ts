@@ -9,6 +9,7 @@ import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
 import { CITYHOMES, CITYHOMES2 } from './hills/cityhomes';
 import { CITYTOWER } from './hills/citytower';
+import { CITYPARK } from './hills/citypark';
 import { DESERT } from './hills/desert';
 import { GLACIER } from './hills/glacier';
 import { HOTSPRING } from './hills/hotspring';
@@ -185,6 +186,8 @@ export interface HillMap {
   warmWater?: true;
   /** 김이 피어오르는 칸들(art/steam.ts) */
   steams?: readonly (readonly [x: number, y: number])[];
+  /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
+  fountains?: readonly (readonly [x: number, y: number])[];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
   deepSnow?: true;
   /** 맵 바깥으로 이어져 보이는 땅(outland.ts). 적지 않으면 예전처럼 맵이 배경색 위에 떠 보인다. */
@@ -228,6 +231,7 @@ export const HILL_MAPS = {
   cityhomes: CITYHOMES,
   cityhomes2: CITYHOMES2,
   citytower: CITYTOWER,
+  citypark: CITYPARK,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
