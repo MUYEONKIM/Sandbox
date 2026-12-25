@@ -131,6 +131,16 @@ export const ARTSWAY: HillMap = {
     { id: 'rd_bench_wood_2', x: 24, y: 10 },
   ],
   trees: [
+    { sprite: 'city/pk-topiary', x: 10, y: 4 },
+    { sprite: 'city/pk-roses', x: 11, y: 4 },
+    { sprite: 'work-bush', x: 10, y: 5 },
+    { sprite: 'city/pk-tulips', x: 11, y: 5 },
+    { sprite: 'city/pk-topiary', x: 10, y: 6 },
+    { sprite: 'city/pk-daisies', x: 11, y: 6 },
+    { sprite: 'work-bush', x: 10, y: 7 },
+    { sprite: 'city/pk-hydrangea', x: 11, y: 7 },
+    { sprite: 'city/pk-topiary', x: 10, y: 8 },
+    { sprite: 'city/pk-marigold', x: 11, y: 8 },
     { sprite: 'city/ar-banner', x: 10, y: 9 },
     { sprite: 'city/ar-banner', x: 17, y: 9 },
     { sprite: 'city/ar-uplight', x: 12, y: 9 },
@@ -210,7 +220,7 @@ export const ARTSWAY: HillMap = {
     ['rd_rail_iron', [[1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 7], [1, 8], [1, 9], [1, 10], [1, 11], [1, 15], [1, 16], [1, 17], [1, 19], [1, 20], [1, 21], [1, 22], [1, 23], [1, 24], [2, 1], [2, 24], [3, 1], [3, 24], [4, 1], [4, 24], [5, 1], [5, 24], [6, 1], [6, 24], [7, 1], [7, 24], [8, 1], [8, 24], [9, 1], [9, 24], [10, 1], [10, 24], [11, 1], [11, 24], [12, 1], [12, 24], [13, 1], [13, 24], [14, 1], [14, 24], [15, 1], [15, 24], [16, 1], [16, 24], [17, 1], [17, 24], [18, 1], [18, 24], [19, 1], [19, 24], [20, 1], [20, 24], [21, 1], [21, 24], [22, 1], [22, 24], [23, 1], [23, 24], [24, 1], [24, 24], [25, 1], [25, 24], [26, 1], [26, 24], [27, 1], [27, 24], [28, 1], [28, 2], [28, 3], [28, 4], [28, 5], [28, 6], [28, 7], [28, 8], [28, 9], [28, 10], [28, 11], [28, 12], [28, 13], [28, 14], [28, 15], [28, 16], [28, 17], [28, 18], [28, 19], [28, 20], [28, 21], [28, 22], [28, 23], [28, 24]]],
   ],
   buildings: [
-    { sprite: 'city/ar-theater', x: 10, y: 4, w: 8, d: 5, name: '작은 극장', door: { to: 'arts_lobby', face: 'y', at: 4 } },
+    { sprite: 'city/ar-theater', x: 12, y: 4, w: 6, d: 5, name: '작은 극장', door: { to: 'arts_lobby', face: 'y', at: 2 } },
   ],
   outland: { fog: 0xe6e6da, flat: true, square: true, woods: [['town/street-tree', 5], ['work-fruittree', 3], ['oaktree', 2], ['ruin/fm-poplar', 2], ['land/ct-far-a', 1], ['land/ct-far-b-x', 1], ['land/ct-far-c', 1], ['land/ct-far-d-x', 1]], brush: ['work-bush'], cover: 0.42 },
 };

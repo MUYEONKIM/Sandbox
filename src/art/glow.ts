@@ -244,7 +244,7 @@ function cityLights(): Record<string, FixedLight[]> {
   // 문화 거리(2026-12-25): 도서관과 미술관의 창, 극장 차양의 알전구
   add('city/ar-library', 11, 5, [0.14, 0.86]);
   add('city/ar-gallery', 7, 5, [0.5]);
-  add('city/ar-theater', 8, 5, [0.3, 0.7], 'paper_lantern');
+  add('city/ar-theater', 6, 5, [0.4, 0.95], 'paper_lantern');
   return out;
 }
 

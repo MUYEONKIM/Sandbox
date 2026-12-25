@@ -8,7 +8,7 @@ import type { RoomDef } from '../cityRooms';
  */
 export const ARTS_ROOMS = {
   // ───────── 도서관 열람실 24 × 18 ─────────
-  // 문으로 들어서면 오른쪽 안쪽이 대출대, 가운데가 긴 열람 탁자 여섯(초록 등), 뒤 벽과 왼쪽 벽이 높은 서가와 아치 창, 앞 오른쪽이 낮은 서가 줄, 앞 왼쪽이 신문 걸이와 안락의자다.
+  // 문으로 들어서면 오른쪽 안쪽이 대출대, 가운데가 긴 열람 탁자 여섯(초록 등, 앞쪽 의자는 탁자 그림에 들어 있고 뒤쪽 의자에 앉는다), 뒤 벽과 왼쪽 벽이 높은 서가와 아치 창, 앞 오른쪽이 낮은 서가 줄, 앞 왼쪽이 신문 걸이와 안락의자다.
   arts_library: {
     name: '도서관',
     size: [24, 18],
@@ -51,12 +51,12 @@ export const ARTS_ROOMS = {
       ['city/ln-r-bookwall-x', 0, 2, 1, 3],
       ['city/ln-r-bookwall-x', 0, 11, 1, 3],
       ['city/ar-r-loan-x', 19, 3, 1, 3],
-      ['city/ar-r-readtable', 5, 4, 3, 1],
-      ['city/ar-r-readtable', 11, 4, 3, 1],
-      ['city/ar-r-readtable', 5, 8, 3, 1],
-      ['city/ar-r-readtable', 11, 8, 3, 1],
-      ['city/ar-r-readtable', 5, 12, 3, 1],
-      ['city/ar-r-readtable', 11, 12, 3, 1],
+      ['city/ar-r-readtable', 5, 4, 3, 2],
+      ['city/ar-r-readtable', 11, 4, 3, 2],
+      ['city/ar-r-readtable', 5, 8, 3, 2],
+      ['city/ar-r-readtable', 11, 8, 3, 2],
+      ['city/ar-r-readtable', 5, 12, 3, 2],
+      ['city/ar-r-readtable', 11, 12, 3, 2],
       ['city/ar-r-lowshelf', 17, 12, 2, 1],
       ['city/ar-r-lowshelf', 20, 12, 2, 1],
       ['city/ar-r-lowshelf', 17, 14, 2, 1],
@@ -70,12 +70,12 @@ export const ARTS_ROOMS = {
       ['city/sc-r-globe', 17, 0, 1, 1],
     ],
     furniture: [
-      ['rd_chair_wood_1', 5, 3], ['rd_chair_wood_1', 7, 3], ['rd_chair_wood_3', 5, 5], ['rd_chair_wood_3', 7, 5],
-      ['rd_chair_wood_1', 11, 3], ['rd_chair_wood_1', 13, 3], ['rd_chair_wood_3', 11, 5], ['rd_chair_wood_3', 13, 5],
-      ['rd_chair_wood_1', 5, 7], ['rd_chair_wood_1', 7, 7], ['rd_chair_wood_3', 5, 9], ['rd_chair_wood_3', 7, 9],
-      ['rd_chair_wood_1', 11, 7], ['rd_chair_wood_1', 13, 7], ['rd_chair_wood_3', 11, 9], ['rd_chair_wood_3', 13, 9],
-      ['rd_chair_wood_1', 5, 11], ['rd_chair_wood_1', 7, 11], ['rd_chair_wood_3', 5, 13], ['rd_chair_wood_3', 7, 13],
-      ['rd_chair_wood_1', 11, 11], ['rd_chair_wood_1', 13, 11], ['rd_chair_wood_3', 11, 13], ['rd_chair_wood_3', 13, 13],
+      ['rd_chair_wood_1', 5, 3], ['rd_chair_wood_1', 7, 3],
+      ['rd_chair_wood_1', 11, 3], ['rd_chair_wood_1', 13, 3],
+      ['rd_chair_wood_1', 5, 7], ['rd_chair_wood_1', 7, 7],
+      ['rd_chair_wood_1', 11, 7], ['rd_chair_wood_1', 13, 7],
+      ['rd_chair_wood_1', 5, 11], ['rd_chair_wood_1', 7, 11],
+      ['rd_chair_wood_1', 11, 11], ['rd_chair_wood_1', 13, 11],
       ['rd_plant_tall', 0, 0], ['rd_plant_palm', 4, 0], ['rd_plant_monstera', 10, 0], ['rd_plant_rubber', 16, 0],
       ['rd_bookcase_small_1', 21, 0], ['rd_typewriter_1', 21, 0], ['rd_chair_office_2', 18, 4], ['rd_books_stack_1', 18, 2], ['rd_trolley_1', 20, 1],
       ['rd_armchair_2', 1, 16], ['rd_armchair_4', 4, 16], ['rd_table_coffee_1', 2, 16], ['rd_books_stack_2', 2, 16], ['rd_armchair_3', 2, 17] ,
