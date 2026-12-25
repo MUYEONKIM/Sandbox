@@ -242,6 +242,8 @@ export const SCHOOLYARD: HillMap = {
     { sprite: 'city/pk-daisies', x: 31, y: 9 },
     { sprite: 'city/sc-flag', x: 13, y: 10 },
     { sprite: 'city/sc-flag', x: 32, y: 10 },
+    { sprite: 'city/sc-board', x: 19, y: 36 },
+    { sprite: 'city/sc-board', x: 27, y: 12 },
     { sprite: 'city/pk-bigtree', x: 7, y: 6 },
     { sprite: 'city/pk-hydrangea', x: 6, y: 6 },
     { sprite: 'city/pk-roses', x: 8, y: 6 },
