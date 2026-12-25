@@ -2,7 +2,7 @@ import type { HillMap } from '../hillMaps';
 
 /**
  * 시장 골목(2026-12-25). 공유 노트의 도구(city-market-tools-1225/gen_market.py)가 만든다. 손으로 고치지 않는다.
- * 북쪽 어귀(x 30~31)에서 들어와 서쪽으로 꺾이고(y 7~9), 다시 남쪽으로 내려가(x 8~10) 아래 골목(y 17~19)에 닿는 굽은 길이다. 길의 북쪽과 서쪽에 천막 좌판이 줄지어 서고 남쪽과 동쪽은 낮은 것만 둔다. 두 골목 사이 동쪽이 짐 부리는 마당, 아래 골목의 동쪽 끝이 포장마차 자리다. 서쪽 끝은 가림막으로 막혀 있고 남쪽 샛길(x 26~27)이 안뜰로 간다.
+ * 북쪽 어귀(x 30~31)에서 들어와 서쪽으로 꺾이고(y 7~9), 다시 남쪽으로 내려가(x 8~10) 아래 골목(y 17~19)에 닿는 굽은 길이다. 길의 북쪽과 서쪽에 천막 좌판이 줄지어 서고 남쪽과 동쪽은 낮은 것만 둔다. 두 골목 사이 동쪽이 짐 부리는 마당, 아래 골목의 동쪽 끝이 포장마차 자리다. 서쪽 끝(y 17~19)은 역 앞 광장으로, 남쪽 샛길(x 26~27)은 안뜰로 간다.
  * 바닥의 종류는 built 값으로 적고 겉모습(art/marketLook.ts)이 그린다.
  * 비워 둔 사람 자리: veg_seller (11, 6), fish_seller (24, 6).
  */
@@ -151,7 +151,7 @@ export const CITYMARKET: HillMap = {
   look: 'market',
   offMap: true,
   rows: ROWS,
-  paths: [[[30.5, 3], [30.5, -6]], [[26.5, 22], [26.5, 32]]],
+  paths: [[[30.5, 3], [30.5, -6]], [[26.5, 22], [26.5, 32]], [[3, 18.5], [-7, 18.5]]],
   pathHalf: 3.6,
   exits: [
     { side: 'north', from: 30, width: 2 },
@@ -180,9 +180,6 @@ export const CITYMARKET: HillMap = {
     { sprite: 'city/mk-pojang', x: 29, y: 16, w: 2, d: 1 },
     { sprite: 'city/mk-pojang', x: 32, y: 16, w: 2, d: 1 },
     { sprite: 'city/dn-cart', x: 6, y: 20, w: 2, d: 1 },
-    { sprite: 'city/hm-barrier-x', x: 0, y: 17, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier-x', x: 0, y: 18, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier-x', x: 0, y: 19, w: 1, d: 1 },
     { sprite: 'city/dn-block-c', x: 1, y: 0, w: 5, d: 4 },
     { sprite: 'city/dn-block-b', x: 7, y: 1, w: 3, d: 3 },
     { sprite: 'city/dn-block-a', x: 19, y: 0, w: 4, d: 4 },

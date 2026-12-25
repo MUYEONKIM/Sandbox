@@ -8,7 +8,7 @@ import { ARTS_SPOTS } from './rooms/arts';
  * 끝까지 하면 experience(id)를 부른다. 보상은 도장뿐이다.
  * 자리는 맵 칸이다(방은 뒤 모서리가 (15, 15)). 물건 그림은 방과 맵이 따로 놓는다.
  */
-export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay';
+export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay' | 'stamps';
 
 export interface PlaySpot {
   /** 바뀌지 않는 짧은 영문 이름(experience에 넘긴다) */
@@ -47,6 +47,8 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   mk_pottery: [wheel(21), wheel(18), wheel(24)],
   // 작은 극장 객석: 의자(rooms/arts.ts ARTS_SPOTS)에 앉아 F를 하거나 무대를 누르면 본 장면 목록이 열린다.
   arts_stage: [{ id: 'arts-theater', kind: 'replay', name: '무대', cells: ARTS_SPOTS.arts_stage.seats.map(([x, y]) => [x + 15, y + 15] as const), stand: [22, 18], touch: line(16, 15, 13, 3) }],
+  // 역 대합실의 관광 안내소 창구(2026-12-25, rooms/gate.ts): 도감의 도시 도장 쪽을 본다. 도장은 없다.
+  gate_station: [{ id: 'gate-info', kind: 'stamps', name: '관광 안내소', cells: line(25, 16, 3, 1), stand: [26, 17] }],
 };
 
 interface Tile {
@@ -247,5 +249,7 @@ async function load(kind: PlayKind): Promise<(ctx: PlayContext) => PlayWindow> {
       return (await import('../play/pottery')).open;
     case 'replay':
       return (await import('../play/replay')).openReplay;
+    case 'stamps':
+      return (await import('../play/stamps')).openStamps;
   }
 }
