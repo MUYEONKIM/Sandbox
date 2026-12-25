@@ -1,7 +1,7 @@
 import { ROOM_LOOKS, type RoomLook } from '../art/roomLook';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
-import { DOWN_ROOMS, OLD_ROOM_DRESS, type RoomDress } from './rooms/down';
+import { DOWN_ROOMS, DOWN_SEATS, OLD_ROOM_DRESS, type RoomDress } from './rooms/down';
 
 /**
  * 예전부터 있던 건물 안(tower.ts FLOORS의 방)에 얹는 꾸밈(2026-12-25 다시 꾸미기). 맵 이름과 제 바닥·벽 그림(interior.ts의 style)은 그대로 두고,
@@ -44,3 +44,8 @@ export const DRESS_VIEW_ROOMS: readonly string[] = Object.keys(OLD_ROOM_DRESS).f
 
 /** 방 그림(바닥과 벽)을 들어가기 전, 화면이 어두워지는 동안 나눠 굽는 방: 얹어 꾸민 옛 방과 같은 파일의 새 방 */
 export const bakesAhead = (id: unknown): boolean => typeof id === 'string' && (Object.hasOwn(OLD_ROOM_DRESS, id) || Object.hasOwn(DOWN_ROOMS, id));
+
+/** 그 방의 소품 앉는 자리(campfire.ts PROP_SEATS가 쓴다) */
+export function dressSeats(id: keyof typeof DOWN_SEATS) {
+  return (DOWN_SEATS[id] ?? []).map(([x, y, face, z, fx, fy]) => ({ x, y, cx: x + 0.5, cy: y + 0.5, dx: 0, dy: 0, z, face, turns: true, from: { x: fx, y: fy } }));
+}

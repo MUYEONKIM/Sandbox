@@ -575,3 +575,19 @@ export const DOWN_SPOTS = {
   down_cafe: { staff: [12, 1] },
   down_wear: { staff: [12, 9] },
 } as const;
+
+/**
+ * 소품 그림에 든 앉는 자리(맵 칸): 칸, 보는 쪽(+x 남동, +y 남서), 앉는 면 높이, 앉으러 가는 칸. 화면을 돌리면 보는 쪽도 같이 돈다.
+ * 거래소 신문 자리의 날개 의자 둘, 모퉁이 카페 창가 긴 의자 세 칸. 탁자와 한 그림인 의자(회의 탁자, 카드 탁자, 두 사람 탁자)는 앉지 않는다.
+ */
+export const DOWN_SEATS: Record<string, readonly (readonly [x: number, y: number, face: 'SE' | 'SW', z: number, fx: number, fy: number])[]> = {
+  exchange: [
+    [15, 29, 'SW', 11, 15, 30],
+    [18, 29, 'SW', 11, 18, 30],
+  ],
+  down_cafe: [
+    [15, 21, 'SE', 11, 16, 22],
+    [15, 22, 'SE', 11, 16, 22],
+    [15, 23, 'SE', 11, 16, 22],
+  ],
+};
