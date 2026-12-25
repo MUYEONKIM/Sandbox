@@ -317,6 +317,7 @@ import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName } from '../art/glow';
 import { CableLines } from './cableLine';
 import { Sights } from './sights';
+import { Plays } from './plays';
 import {
   CAMP_AREA,
   CAMP_CAMERA_LIFT,
@@ -1079,6 +1080,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     night: () => this.dayPhase === 'evening' || this.dayPhase === 'dawn',
     root: () => document.getElementById('hud')!,
+  });
+  /** 해 보는 것: 놀이 기계, 사진기, 피아노, 서가, 출발선 옆에서 F를 하면 그 화면이 열린다(2026-12-25, game/plays.ts) */
+  private readonly plays = new Plays({
+    here: () => this.me.tile,
+    lift: (x, y) => this.world.groundLift(x, y),
+    isWalkable: (x, y) => this.world.isWalkable(x, y),
+    walkTo: (tile) => {
+      this.workGoal = null;
+      this.walkTo(tile);
+    },
+    sign: (name, x, y, up) => {
+      this.addSign(name, 0, 0);
+      const sign = this.signs.find((s) => s.tag === `sign-${name}`);
+      const lift = this.world.groundLift(Math.floor(x), Math.floor(y)) + up;
+      if (sign) Object.assign(sign, { x: gridToWorld(x, y).x, y: gridToWorld(x, y).y - lift });
+      this.anchorGroundTag(`sign-${name}`, x, y, lift);
+    },
+    root: () => document.getElementById('hud')!,
+    portrait: (opts) => this.playPortrait(opts),
+    riding: () => this.transit.locked,
   });
   /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
   private readonly cables = new CableLines({
@@ -2779,6 +2800,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.transit.enter(id);
     this.cables.enter(id);
     this.sights.enter(id);
+    this.plays.enter(id);
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -4925,6 +4947,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.transit.leave();
     this.cables.leave();
     this.sights.leave();
+    this.plays.leave();
     this.stopMonsters();
     this.farm?.destroy();
     this.farm = null;
@@ -5050,7 +5073,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key() && !this.sights.key()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -5080,6 +5103,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (wasMoving) this.souvenirs.step(this.me.tile);
     if (wasMoving && !this.route.length) this.transit.arrived(this.me.tile);
     if (wasMoving && !this.route.length) this.sights.arrived(this.me.tile);
+    if (wasMoving && !this.route.length) this.plays.arrived(this.me.tile);
+    if (this.plays.running) this.plays.tick(this.me.tile);
     if (wasMoving) this.fishing.arrived(this.me.tile, this.route.length);
     // 트리 앞 칸에 막 섰다(트리를 눌러 걸어온 때만): 꾸미기 창(2026-12-04)
     if (wasMoving && this.treeGoal && XMAS_STAND.some((t) => t.x === this.me.tile.x && t.y === this.me.tile.y)) {
@@ -5296,6 +5321,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (this.transit.tap(goal, wx, wy)) return;
     if (this.sights.tap(goal, wx, wy)) return;
+    if (this.plays.tap(goal, wx, wy)) return;
     if (this.tapUse(wx, wy)) return;
     // 맞닿은 칸의 쓸 수 있는 가구를 누르면 쓴다(room-rules.md 2절 휴대폰).
     if (this.seated) {
@@ -7063,11 +7089,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return targets;
   }
 
+  /** 사진관(play/photo.ts)에 넘길 내 캐릭터 그림 */
+  private async playPortrait(_opts: { pose: string; face: number; pet: boolean }): Promise<HTMLCanvasElement | null> {
+    return null;
+  }
+
   /** 체력이 0이 되면 잠시 뒤 포탈 앞에서 다시 시작한다. */
   private goDown() {
     if (this.down) return;
     this.down = true;
     this.transit.drop();
+    this.plays.shut();
     this.stopWork();
     this.dropSeat();
     this.clearRoute();
@@ -8169,7 +8201,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!npc.spec.sheet) return false;
     const me = this.me.tile;
     const limit = this.reachRank(npc.spec);
-    const things = [this.transit.near(me), this.sights.near(me)];
+    const things = [this.transit.near(me), this.sights.near(me), this.plays.near(me)];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tile = { x: me.x + dx, y: me.y + dy };

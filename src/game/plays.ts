@@ -1,0 +1,207 @@
+import { gridToWorld } from '../iso';
+import { experience } from './experience';
+
+/**
+ * 해 보는 것(2026-12-25): 방이나 맵의 물건(놀이 기계, 사진기, 피아노, 서가, 출발선) 옆에서 F(휴대폰은 물건 누르기)를 하면 그 화면이 열린다.
+ * 화면과 소리는 src/play/ 아래에 있고 열 때 처음 읽는다(import()). 여기는 누르는 자리와 어느 화면인지만 안다.
+ * 끝까지 하면 experience(id)를 부른다. 보상은 도장뿐이다.
+ * 자리는 맵 칸이다(방은 뒤 모서리가 (15, 15)). 물건 그림은 방과 맵이 따로 놓는다.
+ */
+export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track';
+
+export interface PlaySpot {
+  /** 바뀌지 않는 짧은 영문 이름(experience에 넘긴다) */
+  id: string;
+  kind: PlayKind;
+  /** 물건 위에 뜨는 이름표 */
+  name: string;
+  /** 물건의 칸들(맞닿으면 F로 열린다) */
+  cells: readonly (readonly [number, number])[];
+  /** 그 앞에 서는 칸(휴대폰에서 물건을 누르면 여기로 걸어간다) */
+  stand: readonly [number, number];
+  /** 서가 번호처럼 화면에 넘기는 값 */
+  arg?: number;
+}
+
+const line = (x: number, y: number, w: number, d: number) => {
+  const cells: [number, number][] = [];
+  for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) cells.push([x + i, y + j]);
+  return cells;
+};
+
+const shelf = (n: number, x: number, y: number): PlaySpot => ({ id: 'school-book', kind: 'book', name: '서가', cells: line(x, y, 1, 3), stand: [x + 1, y + 1], arg: n });
+
+export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
+  down_arcade: [{ id: 'down-arcade', kind: 'beat', name: '박자 놀이', cells: [[15, 17]], stand: [16, 17] }],
+  // 사진기와 서는 칸이 세 칸 떨어져 마주 본다: 배경지 위 서는 칸에서도 열린다.
+  down_photo: [{ id: 'down-photo', kind: 'photo', name: '사진기', cells: [[17, 20], [17, 17]], stand: [17, 17] }],
+  school_music: [{ id: 'school-piano', kind: 'piano', name: '피아노', cells: line(17, 17, 3, 2), stand: [18, 19] }],
+  school_lib: [shelf(0, 18, 18), shelf(1, 22, 18), shelf(2, 18, 23), shelf(3, 22, 23)],
+  schoolyard: [{ id: 'school-track', kind: 'track', name: '출발선', cells: [[22, 30]], stand: [22, 30] }],
+};
+
+interface Tile {
+  x: number;
+  y: number;
+}
+
+/** 열린 화면: 맵을 옮기거나 쓰러지면 닫는다. */
+export interface PlayWindow {
+  close(): void;
+  readonly isOpen: boolean;
+  /** 열려 있는 동안 매 프레임(운동장 한 바퀴만 쓴다) */
+  tick?(tile: Tile): void;
+}
+
+export interface PlayHost {
+  here(): Tile;
+  lift(x: number, y: number): number;
+  isWalkable(x: number, y: number): boolean;
+  walkTo(tile: Tile): void;
+  sign(name: string, x: number, y: number, up: number): void;
+  root(): HTMLElement;
+  /** 사진관이 쓰는 것: 내 캐릭터와 펫을 그린 그림 */
+  portrait(opts: { pose: string; face: number; pet: boolean }): Promise<HTMLCanvasElement | null>;
+  /** 탈것을 타고 있는지(운동장은 타고 시작하지 않는다) */
+  riding(): boolean;
+}
+
+export interface PlayContext {
+  root: HTMLElement;
+  spot: PlaySpot;
+  host: PlayHost;
+  /** 끝까지 했다 */
+  done(): void;
+}
+
+const HALF = 14;
+const TALL = 46;
+
+export class Plays {
+  private list: PlaySpot[] = [];
+  private goal: PlaySpot | null = null;
+  private current: PlayWindow | null = null;
+  private opening = false;
+
+  constructor(private readonly host: PlayHost) {}
+
+  enter(map: string) {
+    this.shut();
+    this.goal = null;
+    this.list = [...(PLAY_SPOTS[map] ?? [])];
+    const named = new Set<string>();
+    for (const s of this.list) {
+      // 같은 이름표(서가 넷)는 하나만 세운다(이름표는 이름으로 찾는다).
+      if (named.has(s.name) || s.kind === 'track') continue;
+      named.add(s.name);
+      const xs = s.cells.map((c) => c[0]);
+      const ys = s.cells.map((c) => c[1]);
+      const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+      this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : 50);
+    }
+  }
+
+  leave() {
+    this.shut();
+    this.list = [];
+    this.goal = null;
+  }
+
+  /** 열린 화면을 닫는다(맵 이동, 쓰러짐). */
+  shut() {
+    const open = this.current;
+    this.current = null;
+    if (open?.isOpen) open.close();
+  }
+
+  get isOpen() {
+    return this.current?.isOpen === true;
+  }
+
+  /** 운동장 한 바퀴처럼 걷는 동안 이어지는 것이 있는지 */
+  get running() {
+    return this.current?.isOpen === true && this.current.tick !== undefined;
+  }
+
+  tick(tile: Tile) {
+    this.current?.tick?.(tile);
+  }
+
+  private beside(tile: Tile) {
+    return this.list.find(
+      (s) => (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1),
+    );
+  }
+
+  near(tile: Tile): Tile | undefined {
+    const spot = this.beside(tile);
+    return spot && { x: spot.cells[0][0], y: spot.cells[0][1] };
+  }
+
+  /** F: 물건 옆이면 연다. 받았으면 true */
+  key() {
+    if (this.running) return true;
+    const spot = this.beside(this.host.here());
+    if (spot) this.open(spot);
+    return spot !== undefined;
+  }
+
+  /** 휴대폰에서 칸이나 물건 그림을 눌렀다: 옆에 있으면 바로, 아니면 서는 칸까지 걸어가서 연다. 받았으면 true */
+  tap(cell: Tile, wx: number, wy: number) {
+    this.goal = null;
+    if (this.running) return false;
+    const onArt = (s: PlaySpot) =>
+      s.kind !== 'track' &&
+      s.cells.some(([x, y]) => {
+        const at = gridToWorld(x + 0.5, y + 0.5);
+        const foot = at.y - this.host.lift(x, y);
+        return Math.abs(wx - at.x) <= HALF && wy <= foot + 8 && wy >= foot - TALL;
+      });
+    const spot = this.list.find((s) => s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s));
+    if (!spot) return false;
+    if (this.beside(this.host.here()) === spot) {
+      this.open(spot);
+      return true;
+    }
+    if (!this.host.isWalkable(spot.stand[0], spot.stand[1])) return false;
+    this.goal = spot;
+    this.host.walkTo({ x: spot.stand[0], y: spot.stand[1] });
+    return true;
+  }
+
+  /** 걷다가 멈춘 칸: 눌러서 걸어온 물건 옆이면 연다. */
+  arrived(tile: Tile) {
+    const goal = this.goal;
+    this.goal = null;
+    if (goal && this.beside(tile) === goal) this.open(goal);
+  }
+
+  private open(spot: PlaySpot) {
+    if (this.opening || this.isOpen) return;
+    this.opening = true;
+    const ctx: PlayContext = { root: this.host.root(), spot, host: this.host, done: () => experience(spot.id) };
+    const here = this.list;
+    void load(spot.kind)
+      .then((start) => {
+        // 읽는 사이에 맵을 옮겼으면 열지 않는다.
+        if (this.list === here) this.current = start(ctx);
+      })
+      .catch(() => undefined)
+      .finally(() => (this.opening = false));
+  }
+}
+
+async function load(kind: PlayKind): Promise<(ctx: PlayContext) => PlayWindow> {
+  switch (kind) {
+    case 'beat':
+      return (await import('../play/beat')).openBeat;
+    case 'photo':
+      return (await import('../play/photo')).openPhoto;
+    case 'piano':
+      return (await import('../play/piano')).openPiano;
+    case 'book':
+      return (await import('../play/book')).openBook;
+    case 'track':
+      return (await import('../play/track')).openTrack;
+  }
+}

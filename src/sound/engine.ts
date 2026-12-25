@@ -115,6 +115,8 @@ export class SoundEngine {
   private bgmHeld: BgmKey[] = [];
 
   private wanted: BgmKey | null = null;
+  /** 해 보는 것이 제 곡을 트는 동안 맵 BGM을 멈춰 둔다(hush) */
+  private hushed = false;
   /** 다음 곡 바꾸기에 쓸 겹침 시간(초) */
   private fade = BGM_FADE;
   private deck: Deck | null = null;
@@ -383,6 +385,23 @@ export class SoundEngine {
     this.syncBgm();
   }
 
+  /**
+   * 브라우저에서 만들어 내는 소리(해 보는 것의 곡과 건반, 2026-12-25)가 쓸 출구. music은 BGM 크기, tone은 효과음 크기를 따른다.
+   * 소리를 껐거나 아직 켜지지 않았으면 null이다(부르는 쪽은 소리 없이 이어 간다).
+   */
+  synth(): { ctx: AudioContext; music: GainNode; tone: GainNode } | null {
+    if (!this.ctx || !this.bgmBus || !this.sfxBus || !this.running) return null;
+    return { ctx: this.ctx, music: this.bgmBus, tone: this.sfxBus };
+  }
+
+  /** 맵 BGM을 멈춰 두거나(true) 다시 튼다(false). 멈춘 자리에서 이어진다. */
+  hush(on: boolean) {
+    if (this.hushed === on) return;
+    this.hushed = on;
+    this.fade = BGM_FADE;
+    this.syncBgm();
+  }
+
   private syncBgm() {
     const ctx = this.ctx;
     if (!ctx || !this.bgmBus || !this.running) return;
@@ -390,7 +409,7 @@ export class SoundEngine {
       if (this.wanted) this.loadBgmInfo();
       return;
     }
-    const key = this.wanted && this.bgmInfo[this.wanted]?.file ? this.wanted : null;
+    const key = !this.hushed && this.wanted && this.bgmInfo[this.wanted]?.file ? this.wanted : null;
     if (this.deck?.key === key) return;
     const fade = this.fade;
     if (this.deck) this.fadeOut(this.deck, fade);

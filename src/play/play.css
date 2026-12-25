@@ -1,0 +1,312 @@
+/* 해 보는 것의 창(2026-12-25, play/shell.ts). 게임의 가운데 창 틀에 안쪽만 물건답게 꾸민다. 열 때 처음 읽는다. */
+.modal.play {
+  position: relative;
+  gap: 8px;
+  width: min(430px, 100%);
+  padding: 10px 14px 12px;
+  overflow: hidden auto;
+}
+
+.play .modal-title {
+  padding: 0 30px;
+}
+
+.play-shut {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--text);
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.play-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---- 박자 놀이 ---- */
+.modal.play-beat {
+  width: min(392px, 100%);
+}
+
+.beat-stage {
+  position: relative;
+  width: 100%;
+  max-width: calc((100dvh - var(--bottom-bar, 0px) - 120px) * 2 / 3);
+  margin: 0 auto;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  color: #f4ead2;
+  background: #12122b;
+  border: 3px solid #0b0b1c;
+  box-shadow: 0 0 0 2px #5b4a8a, inset 0 0 24px rgb(0 0 0 / 60%);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.beat-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.beat-top {
+  position: absolute;
+  top: 6px;
+  right: 12%;
+  left: 12%;
+  display: none;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: 0 2px 0 #0b0b1c;
+  pointer-events: none;
+}
+
+.beat-stage.playing .beat-top {
+  display: flex;
+}
+
+.beat-score {
+  font-variant-numeric: tabular-nums;
+  color: #ffe9a3;
+}
+
+.beat-judge,
+.beat-combo {
+  position: absolute;
+  right: 0;
+  left: 0;
+  text-align: center;
+  font-weight: 700;
+  text-shadow: 0 2px 0 #0b0b1c, 0 0 12px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
+.beat-judge {
+  top: 52%;
+  font-size: 26px;
+}
+
+.beat-judge.pop {
+  animation: beat-pop 0.45s ease-out both;
+}
+
+.beat-combo {
+  top: 38%;
+  font-size: 44px;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  opacity: 0.92;
+}
+
+@keyframes beat-pop {
+  0% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+
+  30% {
+    transform: scale(1);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.beat-pads {
+  position: absolute;
+  right: 10%;
+  bottom: 3.5%;
+  left: 10%;
+  display: none;
+  pointer-events: none;
+}
+
+.beat-stage.playing .beat-pads {
+  display: flex;
+}
+
+.beat-key {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 55%);
+}
+
+.beat-pick,
+.beat-result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  padding: 8% 13%;
+}
+
+.beat-pick[hidden],
+.beat-result[hidden] {
+  display: none;
+}
+
+#hud button.beat-card {
+  position: relative;
+  border-image: none;
+  image-rendering: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 12px 14px;
+  color: #f4ead2;
+  text-align: left;
+  background: linear-gradient(180deg, #2b2752, #1c1a3a);
+  border: 2px solid var(--tint);
+  box-shadow: 0 4px 0 #0b0b1c, inset 0 0 0 2px rgb(255 255 255 / 6%);
+  font: inherit;
+  cursor: pointer;
+}
+
+#hud button.beat-card:hover,
+#hud button.beat-card:focus-visible {
+  background: linear-gradient(180deg, #38336a, #25224c);
+  outline: none;
+}
+
+#hud button.beat-card:active:not(:disabled) {
+  border: 2px solid var(--tint);
+  border-image: none;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0b0b1c;
+}
+
+.beat-card-name {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--tint);
+}
+
+.beat-card-stars {
+  font-size: 15px;
+  color: var(--tint);
+  letter-spacing: 1px;
+}
+
+.beat-card-bpm,
+.beat-card-best {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.beat-card-best {
+  text-align: right;
+  color: #ffe9a3;
+}
+
+.beat-result {
+  gap: 4px;
+  align-items: center;
+  background: rgb(11 11 28 / 78%);
+}
+
+.beat-result-song {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--tint);
+}
+
+.beat-rank {
+  font-size: 68px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffe9a3;
+  text-shadow: 0 4px 0 #0b0b1c, 0 0 22px rgb(255 220 120 / 45%);
+  animation: beat-rank-in 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.beat-rank.rank-S {
+  color: #fff3b8;
+}
+
+.beat-rank.rank-B,
+.beat-rank.rank-C {
+  color: #bfe3ff;
+}
+
+.beat-rank.rank-D {
+  color: #c9c3d8;
+}
+
+@keyframes beat-rank-in {
+  from {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.beat-result-score {
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.beat-result-best {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.beat-result-best.new {
+  color: #ffe9a3;
+  opacity: 1;
+  animation: beat-new 0.9s ease-in-out 3;
+}
+
+@keyframes beat-new {
+  50% {
+    text-shadow: 0 0 10px #ffd166;
+  }
+}
+
+.beat-result-rows {
+  width: 100%;
+  max-width: 190px;
+  margin: 6px 0 10px;
+}
+
+.beat-result-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.beat-result-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.beat-result-buttons {
+  display: flex;
+  gap: 8px;
+}
