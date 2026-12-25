@@ -2,6 +2,7 @@ import type { Area } from '../game/maps';
 import { turnPoint } from '../iso';
 import { SNAIL_COLORS } from '../game/casino';
 import { KITCHEN_ZONES } from '../game/kitchenRoom';
+import { dressLook } from '../game/roomDress';
 import { XMAS } from '../game/xmasFlag';
 import {
   BULL,
@@ -1614,18 +1615,23 @@ const SHOP_WALLS: Partial<Record<string, (painter: Painter) => void>> = {
 
 /** 가장 먼저 그리는 벽면: 사무실 벽, 1층 로비 벽, 옥상 난간 */
 /** 벽을 칠한다. 사무실·로비 벽은 큰 칠하기마다 멈춘다(7·8층 벽 한 번에 15ms가 넘어 여러 프레임에 나눔, 2026-12-06). 끝까지 돌리면 예전과 같은 그림이다. */
+const WALL_SIDES: Record<Wall, number> = { right: 0, frontRight: 1, frontLeft: 2, left: 3 };
+
+/** 겉모습에 적은 벽 장식: 지금 보이는 벽의 것만 칠한다. */
+function paintDecor(painter: Painter, look: RoomLook) {
+  for (const piece of look.decor ?? []) {
+    if (!painter.shows(piece[0])) continue;
+    const { u0, u1, v0, v1, color } = roomDecor(look, piece, WALL_SIDES[piece[0]], WALL_H);
+    painter.wallRect(piece[0], u0, u1, v0, v1, color);
+  }
+}
+
 function* paintWalls(painter: Painter, plan: FloorPlan): Generator<void, void, void> {
   const { style } = plan;
   // 자료로 더한 방(game/cityRooms.ts): 겉모습 자료로 뒤 두 벽을 칠한다.
   if (plan.look) {
-    const sides: Record<Wall, number> = { right: 0, frontRight: 1, frontLeft: 2, left: 3 };
-    for (const wall of painter.backWalls) painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, roomWall(plan.look, WALL_H, painter.length(wall), sides[wall]));
-    // 그 방의 벽 장식: 지금 보이는 벽의 것만 칠한다.
-    for (const piece of plan.look.decor ?? []) {
-      if (!painter.shows(piece[0])) continue;
-      const { u0, u1, v0, v1, color } = roomDecor(plan.look, piece, sides[piece[0]], WALL_H);
-      painter.wallRect(piece[0], u0, u1, v0, v1, color);
-    }
+    for (const wall of painter.backWalls) painter.wallRect(wall, 0, painter.length(wall), 0, WALL_H, roomWall(plan.look, WALL_H, painter.length(wall), WALL_SIDES[wall]));
+    paintDecor(painter, plan.look);
     return;
   }
   const shopWalls = SHOP_WALLS[style];
@@ -1988,7 +1994,9 @@ export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HT
   const plan = FLOORS[id];
   const painter = new Painter(plan.area, r, n);
   const { p } = painter;
-  const shader = plan.look ? roomShader(painter, plan, plan.look) : zoned(FLOOR_SHADERS[plan.style](painter, plan), plan.zones);
+  // 예전부터 있던 방에 얹는 꾸밈(game/roomDress.ts): 제 바닥 무늬 위에 구역 바닥을 깐다.
+  const dress = plan.look ? undefined : dressLook(id);
+  const shader = plan.look ? roomShader(painter, plan, plan.look) : dress ? roomFloor(dress, FLOOR_SHADERS[plan.style](painter, plan)) : zoned(FLOOR_SHADERS[plan.style](painter, plan), plan.zones);
   const edge = plan.look ? [...plan.look.edge] : EDGE_COLORS[plan.style];
   if (!r) yield* paintSlab(painter, shader, edge);
   else {
@@ -2023,6 +2031,7 @@ export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HT
   yield;
 
   yield* paintWalls(painter, plan);
+  if (dress) paintDecor(painter, dress);
   yield;
   for (const door of plan.doorways) paintDoor(painter, door, plan.number);
   if (plan.style === 'casino') paintSnailTrack(painter);

@@ -10,6 +10,10 @@ import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYTOWER } from './hills/citytower';
+import { CITYDOWN } from './hills/citydown';
+import { DOWNSHOPS } from './hills/downshops';
+import { DOWNPLAZA } from './hills/downplaza';
+import { DOWNALLEY } from './hills/downalley';
 import { CITYPARK } from './hills/citypark';
 import { DESERT } from './hills/desert';
 import { GLACIER } from './hills/glacier';
@@ -259,6 +263,11 @@ export const HILL_MAPS = {
   crystal: CRYSTAL,
   cityhomes: CITYHOMES,
   citytower: CITYTOWER,
+  // 번화가의 작은 맵 넷(2026-12-25): 사거리, 가게 거리, 작은 광장, 뒷골목
+  citydown: CITYDOWN,
+  downshops: DOWNSHOPS,
+  downplaza: DOWNPLAZA,
+  downalley: DOWNALLEY,
   citypark: CITYPARK,
 } as const satisfies Record<string, HillMap>;
 

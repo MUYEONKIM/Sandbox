@@ -11,6 +11,7 @@ import { TOWN_BENCHES, TOWN_PROPS, TOWN_STOPS, TOWN_WATER } from './townPlan';
 import { decorKey, isDecorGone } from './townDecor';
 import { HOMES } from './homes';
 import { villaSite } from './villaSite';
+import { downMoved } from './downSite';
 
 /**
  * 2026-12-12 B2 배치(townPlan.ts): 길·광장 바닥은 미리 구운 한 장 그림에 들어 있어 칸 바닥 타일(floorTiles)을 깔지 않는다.
@@ -21,12 +22,13 @@ import { villaSite } from './villaSite';
 const BUILDINGS: Building[] = [
   { sprite: TAVERN.sprite, x: TAVERN.x, y: TAVERN.y, w: TAVERN.w, d: TAVERN.d },
   { sprite: COOP.sprite, x: COOP.x, y: COOP.y, w: COOP.w, d: COOP.d },
-  { sprite: EXCHANGE.sprite, x: EXCHANGE.x, y: EXCHANGE.y, w: EXCHANGE.w, d: EXCHANGE.d },
+  // 거래소와 성형외과를 번화가로 옮기면(downSite.ts) 시작마을에는 세우지 않는다. 빈자리 꾸밈은 townPlan.ts
+  ...(downMoved() ? [] : [{ sprite: EXCHANGE.sprite, x: EXCHANGE.x, y: EXCHANGE.y, w: EXCHANGE.w, d: EXCHANGE.d }]),
   { sprite: SMITHY.sprite, x: SMITHY.x, y: SMITHY.y, w: SMITHY.w, d: SMITHY.d },
   { sprite: CAVE.sprite, x: CAVE.x, y: CAVE.y, w: CAVE.w, d: CAVE.d },
   // 빌라를 다른 맵으로 옮기면(villaSite.ts) 시작마을에는 세우지 않는다. 빈자리는 그대로 둔다.
   ...(villaSite() ? [] : [{ sprite: VILLA.sprite, x: VILLA.x, y: VILLA.y, w: VILLA.w, d: VILLA.d }]),
-  { sprite: CLINIC.sprite, x: CLINIC.x, y: CLINIC.y, w: CLINIC.w, d: CLINIC.d },
+  ...(downMoved() ? [] : [{ sprite: CLINIC.sprite, x: CLINIC.x, y: CLINIC.y, w: CLINIC.w, d: CLINIC.d }]),
   { sprite: KITCHEN.sprite, x: KITCHEN.x, y: KITCHEN.y, w: KITCHEN.w, d: KITCHEN.d },
   // 단독주택 10채(2026-12-18, homes.ts)
   ...HOMES.map(({ sprite, x, y, w, d }) => ({ sprite, x, y, w, d })),

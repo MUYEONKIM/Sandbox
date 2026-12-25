@@ -11,6 +11,7 @@ import { CITY_ROOMS, CITY_ROOM_IDS, LIFT, type CityRoomId } from './cityRooms';
 import { ROOM_LOOKS } from '../art/roomLook';
 import { hillDoorPortals } from './cityBuildings';
 import { villaSite } from './villaSite';
+import { downMoved } from './downSite';
 
 const END = MAP_SIZE - 1;
 /** 시작마을 맨 끝 칸(2026-12-11 넓히기: 46칸 → 64칸, 귀퉁이 포탈 셋이 새 귀퉁이로 감) */
@@ -730,7 +731,7 @@ const FORGE_INFO = { name: '대장간', accent: 0xff9a3c };
 export const CASINO_DOOR = { door: { x: 41, y: 38 }, landing: { x: 43, y: 38 } };
 
 /** 주점(도박장) 건물 자리. 오른쪽 벽에 그려진 문이 CASINO_DOOR다. */
-export const TAVERN = { sprite: 'tavern' as const, x: 37, y: 36, w: 4, d: 4, name: '인생한방 도박장' };
+export const TAVERN = { sprite: 'tavern' as const, x: 37, y: 36, w: 4, d: 4, name: downMoved() ? '주점' : '인생한방 도박장' };
 
 // 귀퉁이 포탈 길 안내판 셋(GUIDEPOSTS: '농장 가는 길 ↗', '↙ 전쟁터 가는 길', '모험하기 ↘', 2026-11-15)은
 // 2026-11-28 뺐다(사용자 "모험하기, 농장가는 길 과같은 표지판은 이제 없앤다"). 그 칸 (31, 11)·(16, 36)·(31, 40)은 빈 땅이다.
@@ -901,12 +902,13 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   villageDoor('smithy', SMITHY, { dx: 0, dy: -1 }, { w: 17, h: 31 }, { x: 29, y: 96 }, 37),
   villageDoor('labor', OFFICE, { dx: -1, dy: 0 }, { w: 15, h: 23 }, { x: 93, y: 114 }, 68),
   villageDoor('farmcoop', COOP, { dx: 0, dy: -1 }, { w: 14, h: 28 }, { x: 25, y: 66 }, 91),
-  villageDoor('casino', { ...TAVERN, ...CASINO_DOOR }, { dx: -1, dy: 0 }, { w: 17, h: 30 }, { x: 91, y: 91 }, 119),
-  villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 22, h: 43 }, { x: 39, y: 178 }, 149),
+  // 거래소, 도박장, 성형외과를 번화가로 옮기면(downSite.ts) 시작마을의 문은 없다. 주점 건물은 남고 문만 닫힌다.
+  ...(downMoved() ? [] : [villageDoor('casino', { ...TAVERN, ...CASINO_DOOR }, { dx: -1, dy: 0 }, { w: 17, h: 30 }, { x: 91, y: 91 }, 119)]),
+  ...(downMoved() ? [] : [villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 22, h: 43 }, { x: 39, y: 178 }, 149)]),
   villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 31, h: 41 }, { x: 244, y: 277 }, 192),
   // 빌라를 다른 맵으로 옮기면(villaSite.ts) 시작마을의 문은 없다.
   ...(villaSite() ? [] : [villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233)]),
-  villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266),
+  ...(downMoved() ? [] : [villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266)]),
   // 주방(2026-12-24): 문 장은 디자인 세션 15의 house-r-door-frames(0장이 건물 그림의 닫힌 문과 같다)
   villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 16, h: 29 }, { x: 86, y: 67 }, 291),
   // 단독주택 10채(2026-12-18, homes.ts): 여닫힘 그림 없이 걸어서 지나가는 문

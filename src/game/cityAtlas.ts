@@ -33,6 +33,11 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'citypark', col: 1, row: 0, sights: ['city/pk-pavilion'] },
   { map: HOMES, col: 1, row: 1, sights: ['villa/house'] },
   { map: TOWN, col: 2, row: 1 },
+  // 한 구역의 작은 맵들은 구역 칸 (번화가는 0, 1) 둘레에 소수 칸으로 놓는다. 이웃과 겹치지 않게 맵 크기의 반과 틈을 본다.
+  { map: 'citydown', col: 0, row: 1.1, sights: ['city/dn-clock'] },
+  { map: 'downshops', col: 0, row: 0.72 },
+  { map: 'downplaza', col: 0.52, row: 0.72 },
+  { map: 'downalley', col: -0.2, row: 1.62 },
 ];
 
 /** 칸과 칸 사이에 남기는 틈(맵 칸, 제가 정한 것) */

@@ -71,6 +71,7 @@ import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
 import { isCityRoom, roomSprites } from './game/cityRooms';
 import { shopRoomSprites } from './game/shopRooms';
+import { dressSprites } from './game/roomDress';
 import { hillSprites, isHillMap } from './game/hillMaps';
 import { hillNpcSprites } from './game/hillNpcs';
 import { farmSprites } from './game/farmLand';
@@ -849,7 +850,7 @@ async function main() {
       loadFarm(),
       loadForge(),
       // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
-      loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : undefined)),
+      loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
       // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.

@@ -8,6 +8,7 @@ import { CITY_ROOMS, CITY_ROOM_IDS, roomArea, roomExitArt, roomFlights, roomLook
 import type { RoomDecor, RoomLook, RoomZone } from '../art/roomLook';
 import { SHOP_ROOMS, shopArea, shopExitArt, shopExitAt, shopExtraProps, shopProps } from './shopRooms';
 import { villaOutMap } from './villaSite';
+import { downOutMap } from './downSite';
 
 /**
  * 아이티공간 건물 안. 9층과 옥상이 있지만 들어갈 수 있는 곳은 1, 4, 7, 8층과 옥상뿐이다.
@@ -309,7 +310,8 @@ const FLOOR8: Pick<FloorPlan, 'partitions' | 'flights' | 'voids' | 'railings' | 
 };
 
 /** 도박장 바닥. 앞-오른쪽 변 가운데로 시작마을에 나간다. */
-export const CASINO_HALL: Area = [13, 13, 30, 30];
+// 2026-12-25 다시 꾸미기: 18×18 → 26×22칸. 뒤 모서리는 그대로 두고 앞으로 늘렸다(게임판, 경주로, 진행하는 사람 자리는 그대로). 꾸밈은 rooms/down.ts
+export const CASINO_HALL: Area = [13, 13, 38, 34];
 /** 달팽이 경주로: 왼쪽 벽을 따라 놓인 낮은 경주로. 지나갈 수 없고, 뒤쪽(y가 작은 쪽) 끝이 결승선이다. */
 export const SNAIL_TRACK: Area = [13, 17, 14, 27];
 /** 오른쪽 벽에 건 게임판의 가운데 칸(x). 판 앞 두 칸에 포탈이 있다. */
@@ -320,18 +322,15 @@ export const CASINO_SIGN = { x: 21.5, y: CASINO_HALL[1], lift: 70 };
 
 export const CASINO_FURNITURE: Furniture[] = [
   { sprite: 'plant', x: 13, y: 13 },
-  { sprite: 'plant', x: 30, y: 13 },
-  { sprite: 'plant', x: 13, y: 30 },
-  // 2026-11-16 룰렛 탁자 자리를 비우려고 (22, 24)에서 옮김(디자인 세션 다시 꾸미기)
-  { sprite: 'cafe-table', x: 18, y: 27 },
-  { sprite: 'cafe-table', x: 25, y: 27 },
+  { sprite: 'plant', x: 13, y: 34 },
 ];
 
 /**
  * 증권거래소 안(2026-11-12 사용자 요청 "도박장처럼 증권거래소 안에 들어가서 거래"). 바닥은 도박장과 같은 18×18칸이다.
  * 마을 건물의 정문이 왼쪽 면이라 앞-왼쪽 변 가운데로 시작마을에 나간다.
  */
-export const EXCHANGE_HALL: Area = [13, 13, 30, 30];
+// 2026-12-25 다시 꾸미기: 18×18 → 26×22칸. 뒤 모서리는 그대로 두고 앞으로 늘렸다(전광판과 직원 자리는 그대로). 꾸밈은 rooms/down.ts
+export const EXCHANGE_HALL: Area = [13, 13, 38, 34];
 /**
  * 오른쪽 벽에 건 큰 시세 전광판 하나(2026-11-13 사용자 요청 "전광판이 하나 띄워져 있고, 들어가면 모달창이 뜨면서 거래").
  * 전광판은 종목마다 한 칸씩 나뉘고 x는 그 칸의 가운데다. 숫자는 그림이 아니라 화면 위 글씨라서 가격이 바뀌면 바로 바뀐다.
@@ -346,16 +345,13 @@ export const EXCHANGE_TICKERS: { stock: string; name: string; x: number; color: 
 /** 시세판 글씨를 띄우는 높이 (아트 픽셀, 바닥에서) */
 export const TICKER_LIFT = 32;
 /** 홀 가운데 황소 동상. 나가는 문에서 들어오면 바로 보인다. */
-export const BULL = { sprite: 'bull' as const, x: 21, y: 21, w: 2, d: 2 };
+export const BULL = { sprite: 'bull' as const, x: 25, y: 23, w: 2, d: 2 };
 /** 거래소 간판을 다는 벽 위치와 높이 (아트 픽셀) */
 export const EXCHANGE_HALL_SIGN = { x: 22, y: EXCHANGE_HALL[1], lift: 70 };
 
 export const EXCHANGE_FURNITURE: Furniture[] = [
   { sprite: 'plant', x: 13, y: 13 },
-  { sprite: 'plant', x: 13, y: 30 },
-  { sprite: 'plant', x: 30, y: 30 },
-  { sprite: 'cafe-table', x: 16, y: 25 },
-  { sprite: 'cafe-table', x: 27, y: 25 },
+  { sprite: 'plant', x: 38, y: 13 },
 ];
 
 /**
@@ -382,6 +378,9 @@ export const SHOP_ROOM: Area = [15, 15, 28, 28];
  */
 export const KITCHEN_ROOM: Area = [15, 15, 36, 32];
 
+/** 성형외과 안(2026-12-25 다시 꾸미기): 14×14 → 20×18칸. 뒤 모서리는 그대로다. 꾸밈은 rooms/down.ts */
+export const CLINIC_ROOM: Area = [15, 15, 34, 32];
+
 /**
  * 건물 안 나가는 문(2026-11-28 사용자 "모든 맵에서 포탈 대신 출입문으로 들어간다", 그림과 값은 디자인 세션 13 doors-npc.json exitDoors).
  * 예전 나가는 포탈 자리(앞쪽 변 가운데 어두운 발판 3칸) 앞 변에 세운 두 짝 문이고 걸어서 지나간다(Portal.door). 발판 세 칸이 모두 문 앞 칸이다.
@@ -396,12 +395,13 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   smithy: shopExitArt('smithy', 81),
   labor: shopExitArt('labor', 162),
   farmcoop: shopExitArt('farmcoop', 243),
-  casino: { u: 112, v: 151, row: 324 },
-  exchange: { u: -160, v: 151, row: 405 },
+  // 2026-12-25 넓힌 방: 도박장은 앞 오른쪽 변 y 23~25, 거래소는 앞 왼쪽 변 x 25~27
+  casino: { u: 208, v: 231, row: 324 },
+  exchange: { u: -160, v: 215, row: 405 },
   tower1: { u: 128, v: 175, row: 486 },
   villa1: { u: 48, v: 55, row: 567 },
   // 성형외과(2026-12-06): 그림은 아이티공간 1층의 흰 유리문 줄을 같이 쓴다(제가 정한 것). 방이 노동청·농협과 같아 자리도 같다.
-  clinic: { u: 80, v: 103, row: 486 },
+  clinic: { u: 160, v: 159, row: 486 },
   // 주방(2026-12-24): 디자인 세션 15의 나무 문 줄. 22 × 18칸 방의 앞 오른쪽 변 y 23~25에 맞춘 자리다(u = (22 − 11) × 16, v = (22 + 11) × 8 − 81).
   kitchen: { u: 176, v: 183, row: 648 },
   // 시작마을 단독주택 안(2026-12-18, homes.ts): 빌라 로비와 같은 방·같은 문 자리라 빌라 로비 나무 문 줄을 같이 쓴다(제가 정한 것).
@@ -671,7 +671,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     area: CASINO_HALL,
     doorways: [],
     // 게임판 앞 창구 셋은 딜러 둘과 경주 진행자 NPC로 바꿨다(2026-11-28, npcs.ts).
-    portals: exitDoorPortals(CASINO_HALL, 'x', 22),
+    portals: exitDoorPortals(CASINO_HALL, 'x', 24, downOutMap('casino') as MapId),
   },
   exchange: {
     ...plain,
@@ -680,7 +680,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     area: EXCHANGE_HALL,
     doorways: [],
     // 전광판 앞 매매 창구는 거래소 직원 NPC로 바꿨다(2026-11-28, npcs.ts). 나가는 문은 앞-왼쪽 변(y 끝)이다.
-    portals: exitDoorPortals(EXCHANGE_HALL, 'y', 22),
+    portals: exitDoorPortals(EXCHANGE_HALL, 'y', 26, downOutMap('exchange') as MapId),
   },
   mart: {
     ...plain,
@@ -708,7 +708,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   labor: { ...plain, number: null, style: 'labor', area: shopArea('labor'), doorways: [], portals: exitDoorPortals(shopArea('labor'), 'x', shopExitAt('labor')), zones: SHOP_ROOMS.labor.zones, decor: SHOP_ROOMS.labor.walls },
   farmcoop: { ...plain, number: null, style: 'farmcoop', area: shopArea('farmcoop'), doorways: [], portals: exitDoorPortals(shopArea('farmcoop'), 'x', shopExitAt('farmcoop')), zones: SHOP_ROOMS.farmcoop.zones, decor: SHOP_ROOMS.farmcoop.walls },
   // 성형외과 안(2026-12-06): 노동청·농협과 같은 14×14칸, 나가는 문도 같은 자리
-  clinic: { ...plain, number: null, style: 'clinic', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
+  clinic: { ...plain, number: null, style: 'clinic', area: CLINIC_ROOM, doorways: [], portals: exitDoorPortals(CLINIC_ROOM, 'x', 23, downOutMap('clinic') as MapId) },
   // 주방 안(2026-12-24 다시 꾸미기): 22 × 18칸, 나가는 문은 앞 오른쪽 변 y 23~25(홀 쪽)
   kitchen: { ...plain, number: null, style: 'kitchen', area: KITCHEN_ROOM, doorways: [], portals: exitDoorPortals(KITCHEN_ROOM, 'x', 24) },
   annex: {

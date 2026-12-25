@@ -5,6 +5,7 @@ import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { shopSeats } from './shopRooms';
+import { dressSeats } from './roomDress';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
@@ -158,6 +159,9 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   smithy: shopSeats('smithy'),
   labor: shopSeats('labor'),
   farmcoop: shopSeats('farmcoop'),
+  // 넓힌 거래소의 날개 의자와 새 카페의 창가 긴 의자(2026-12-25, rooms/down.ts DOWN_SEATS)
+  exchange: dressSeats('exchange'),
+  down_cafe: dressSeats('down_cafe'),
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [

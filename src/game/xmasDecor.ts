@@ -122,9 +122,10 @@ const DECOR: Readonly<Record<string, MapDecor>> = {
   smithy: { walls: [...garlands(15, 15, 10, 9), L('wreath-l', 15, 22.5, 60)], floor: [F('tree-small', 33, 15), F('gifts', 32, 15)] },
   farmcoop: { walls: [...garlands(15, 15, 11, 9), L('wreath-l', 15, 22, 60)], floor: [F('tree-small', 28, 15), F('poinsettia', 35, 15)] },
   // 성형외과(2026-12-06, 노동청과 같은 꼴, 자리는 제가 정한 것: 소품·의사·문 앞을 비킨 뒤 벽 쪽)
-  clinic: { walls: garlands(15, 15, 7), floor: [F('tree-small', 24, 15), F('poinsettia', 15, 22)] },
-  exchange: { walls: garlands(13, 13, 9), floor: [F('tree-small', 14, 13), F('poinsettia', 30, 14)] },
-  casino: { walls: garlands(13, 13, 9), floor: [F('tree-small', 27, 13), F('gifts', 15, 13)] },
+  // 2026-12-25 넓힌 방 셋(가랜드 수를 벽 길이에 맞춤, 포인세티아는 새 소품을 비킨 자리)
+  clinic: { walls: garlands(15, 15, 10, 9), floor: [F('tree-small', 24, 15), F('poinsettia', 15, 22)] },
+  exchange: { walls: garlands(13, 13, 13, 11), floor: [F('tree-small', 14, 13), F('poinsettia', 37, 13)] },
+  casino: { walls: garlands(13, 13, 13, 11), floor: [F('tree-small', 27, 13), F('gifts', 15, 13)] },
   annex: { walls: garlands(16, 16, 12, 10), floor: [F('tree-small', 16, 16)] },
   hideout: { walls: garlands(44, 15, 5, 7), floor: [F('tree-small', 44, 15), F('lantern', 45, 15)] },
   // 바깥 높은 곳: 난간을 따라 줄전구. 앞 난간(계단·발코니)은 난간 앞, 사람보다 앞.
