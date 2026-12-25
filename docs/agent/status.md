@@ -2,8 +2,8 @@
 
 배포했거나, 기획이 바뀌었거나, 배포하지 않은 변경을 남긴 채 일을 멈출 때 이 문서를 고친다. 마지막 수정: 2026-12-25.
 
-**이어받는 세션에게(백열여덟째 배포 준비, 도시 1단계: 주택가, 중앙공원, 타워 산, 도시 지도, 건물 안, 도시 도장, 사람 열 명과 가게 둘, 총괄 세션, 가지 `MUYEONKIM/총괄세션`, 백열일곱째 배포 커밋 `ded5bca` 위)**: Orca 작업 공간 `city-park`, `city-tower`, `city-map`, `city-homes`, `city-homes-in`, `city-stamps`, `city-people`의 가지를 `MUYEONKIM/city-next`(끝 `4cdb898`)에 모으고 이 가지에 병합했다. 총괄이 F 키 우선순위(`GameScene.handier`)를 더했다. 보고는 공유 노트 `city-engine-report-1224.md`, `city-{park,tower,map,homes-out,homes-in,stamps,people}-report-1225.md`. 규칙은 game.md의 '도시 (2026-12-25)'.
-- **아직 배포하지 않았다. 순서: ① 사용자의 사진 확정(주택가, 시작마을 쉼터, 사람과 가게) → ② 총괄이 백업하고 운영 SQL 아홉 실행과 확인 → ③ 화면 푸시.**
+**이어받는 세션에게(2026-12-25 백열여덟째 배포, 도시 1단계: 주택가, 중앙공원, 타워 산, 도시 지도, 건물 안, 도시 도장, 사람 열 명과 가게 둘, 총괄 세션, 가지 `MUYEONKIM/총괄세션`, 백열일곱째 배포 커밋 `ded5bca` 위)**: Orca 작업 공간 `city-park`, `city-tower`, `city-map`, `city-homes`, `city-homes-in`, `city-stamps`, `city-people`의 가지를 `MUYEONKIM/city-next`(끝 `4cdb898`)에 모으고 이 가지에 병합했다. 총괄이 F 키 우선순위(`GameScene.handier`)를 더했다. 보고는 공유 노트 `city-engine-report-1224.md`, `city-{park,tower,map,homes-out,homes-in,stamps,people}-report-1225.md`. 규칙은 game.md의 '도시 (2026-12-25)'.
+- **2026-12-25 오전에 배포했다.** 사용자가 사진을 보고 "배포해"로 확정했다. 그 바로 앞에 총괄이 백업(`daily\20261225-101208`)하고 SQL 아홉을 실행했고, 확인이 모두 통과했다.
 - **운영 SQL**(공유 노트 `release-1225a\`, 파일 이름 앞 번호 차례, 확인은 `check\`, 되돌리기는 `rollback\`을 거꾸로): 1 공원 낚시(3칸), 2 공원 금지 칸(6), 3 빙하·화산 다리 금지 칸(6), 4 타워 산 금지 칸(7), 5 주택가와 시작마을 판(9), 6 주택가와 시작마을 판 다듬기(9), 7 도시 도장(13), 8 도시 사람(15), 9 가게(18). `20261229100000`, `120000`, `200000`, `210000`은 뒤 파일이 다시 넣으므로 건너뛴다. 5와 6은 시작마을 판을 바꾸므로 푸시 바로 앞에 실행한다. 새로 막는 칸에 블록이 있으면 스스로 멈춘다.
 - **되돌리기**: 7(도장)은 플레이어가 찍은 도장을 지우므로 먼저 사용자에게 묻는다. 8과 9는 기록이 있으면 지우지 않고 꺼 두기만 한다.
 - **값을 고치는 곳**(관리 화면): 도장 `city_stamps`, 사람 `content_npcs`·`content_lines`, 가게 `content_shops`·`content_shop_items`(값, 하루 수), 공원 물고기 `fish_places`.
