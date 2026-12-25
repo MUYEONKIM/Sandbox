@@ -84,7 +84,7 @@ import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
 import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from './cityBuildings';
-import { dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
+import { bakesAhead, dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
 import { checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
 import { CityTransit, openPickList } from './cityTransit';
@@ -6234,7 +6234,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const shopArt = shopRoomSprites(to).flatMap(spriteViews);
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
-    if (isShopRoom(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
+    if (isShopRoom(to) || bakesAhead(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
     cam.once('camerafadeoutcomplete', () => {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
