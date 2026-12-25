@@ -601,6 +601,23 @@ canvas {
   font-size: 14px;
 }
 
+/* 사람이 지키는 가게 줄(2026-12-25, ui/cityShop.ts): 긴 이름은 낱말 사이에서만 꺾고, 휴대폰에서는 재료 그림을 그린 크기 그대로(24px) 보인다 */
+.city-shop-row .shop-stat-name {
+  word-break: keep-all;
+}
+
+@media (max-width: 620px) {
+  .city-shop-row {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .city-shop-row .shop-ingredient-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
 .shop-buy {
   padding: 6px 10px;
   color: #2a1d16;

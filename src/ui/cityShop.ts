@@ -1,3 +1,4 @@
+import { ingredientIconUrl } from '../art/ingredientIcon';
 import { BLOCKS, paintBlockIcon, type BlockId } from '../blocks';
 import type { Economy } from '../game/economy';
 import { goldText, parseGold } from '../game/gold';
@@ -113,7 +114,7 @@ export class CityShopWindow extends PurchaseWindow {
   private show() {
     this.list.replaceChildren();
     for (const item of this.view?.items ?? []) {
-      const row = element('shop-stat', this.list);
+      const row = element('shop-stat city-shop-row', this.list);
       if (item.kind === 'decor') {
         if (item.item in BLOCKS) {
           const icon = element('shop-tool-icon', row, 'img') as HTMLImageElement;
@@ -121,6 +122,13 @@ export class CityShopWindow extends PurchaseWindow {
           icon.alt = '';
         }
       } else {
+        const url = ingredientIconUrl(item.item);
+        if (url) {
+          const icon = element('shop-tool-icon', row, 'img') as HTMLImageElement;
+          icon.classList.add('shop-ingredient-icon');
+          icon.src = url;
+          icon.alt = '';
+        }
         const badge = element('shop-stat-badge', row);
         element('shop-stat-id', badge).textContent = '보유';
         element('shop-stat-value', badge).textContent = `${item.owned.toLocaleString()}개`;

@@ -277,6 +277,8 @@ const NAMES = [
   'room/room-decor-heart',
   // 기념품 가게에서 사는 방 장식(2026-12-25, src/towerDecor.ts)
   'room/room-decor-tower',
+  // 재료 가게 줄의 재료 그림 여덟 칸(2026-12-25, art/ingredientIcon.ts)
+  'shop/ingredients',
   // 발코니(2026-11-27, 디자인 세션 8): 바탕 그림, 앞 난간 조각, 방 안쪽 문과 발코니 쪽 문의 여닫힘 네 장. 야경 층은 그 맵에 들어갈 때 따로 읽는다.
   'balcony/balcony-base',
   'balcony/rail-x',

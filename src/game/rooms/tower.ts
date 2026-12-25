@@ -104,11 +104,11 @@ export const TOWER_ROOMS = {
       ['city/tw-rope-x', 4, 1, 1, 2],
       ['city/tw-rope-x', 8, 1, 1, 2],
       ['city/tw-rope-x', 11, 1, 1, 2],
-      // 기념품 가게: 계산대, 엽서 걸이, 가게 앞 화단
+      // 기념품 가게: 계산대, 엽서 걸이, 가게 앞 화단. 점원이 계산대 오른쪽 끝 옆 (18, 3)에 서므로 그 둘레 (19, 2)와 (19, 4)는 비워 둔다
       ['city/tw-counter', 15, 3, 3, 1],
       ['city/tw-rack', 14, 2, 1, 1],
-      ['city/tw-rack', 19, 2, 1, 1],
-      ['city/tw-rack', 19, 4, 1, 1],
+      ['city/tw-rack', 14, 5, 1, 1],
+      ['city/tw-rack', 19, 5, 1, 1],
       ['city/tw-planter', 14, 6, 2, 1],
       ['city/tw-planter', 18, 6, 2, 1],
       // 가운데: 탑 모형과 안내대
