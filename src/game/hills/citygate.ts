@@ -473,6 +473,7 @@ export const CITYGATE: HillMap = {
     { sprite: 'land/ct-bus', x: 10, y: 25, w: 4, d: 2 },
     { sprite: 'city/mk-tent', x: 16, y: 23, w: 3, d: 1 },
     { sprite: 'land/ct-bus', x: 16, y: 25, w: 4, d: 2 },
+    { sprite: 'city/ln-car-a', x: 30, y: 27, w: 3, d: 2 },
     { sprite: 'city/mk-handcart', x: 12, y: 7, w: 2, d: 1 },
     { sprite: 'city/dn-block-a', x: 23, y: 1, w: 4, d: 4 },
     { sprite: 'city/dn-block-d', x: 28, y: 2, w: 3, d: 3 },
