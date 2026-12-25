@@ -290,7 +290,7 @@ export const SCHOOLYARD: HillMap = {
   ],
   buildings: [
     { sprite: 'city/sc-main', x: 16, y: 4, w: 16, d: 5, name: '본관', door: { to: 'school_hall', face: 'y', at: 6 } },
-    { sprite: 'city/sc-gym-x', x: 1, y: 15, w: 7, d: 8, name: '체육관', door: { to: 'school_gym', face: 'x', at: 3 } },
+    { sprite: 'city/sc-gym-x', x: 1, y: 15, w: 7, d: 8, name: '체육관', door: { to: 'school_gym', face: 'x', at: 4 } },
   ],
   outland: { fog: 0xe2e8dc, flat: true, square: true, woods: [['ruin/y-cherry', 5], ['work-fruittree', 5], ['oaktree', 2], ['town/street-tree', 2], ['pinetree', 1], ['land/ct-far-a', 1], ['land/ct-far-c-x', 1]], brush: ['work-bush'], cover: 0.5, sides: { north: { rise: -6 }, west: { rise: -6 }, south: { rise: -6 }, east: { rise: -6 } } },
 };
