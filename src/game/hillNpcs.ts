@@ -2,6 +2,7 @@ import type { SpriteName } from '../art/sprites';
 import { ROOM_AT } from './cityRooms';
 import type { MapId } from './maps';
 import type { NpcSpec } from './npcs';
+import { TAVERN_KEEPER, TAVERN_STAND } from './rooms/town';
 
 /**
  * 자료로 세우는 NPC(2026-12-24 언덕 맵, 2026-12-25 건물 안 방과 한 맵에 여럿). 자기 일터 가까이에 서서 말을 걸면 돌아본다.
@@ -57,6 +58,28 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   ],
   tw_low: [room('stationlow', 4, 3, '+x', [2, 3, 4, 3], 260)],
   tw_up: [room('stationup', 4, 3, '+x', [2, 3, 4, 3], 260)],
+  // 2026-12-25 도시 2단계의 사람들. 방 안 자리는 방을 만든 쪽이 비워 둔 칸이다(rooms/down.ts DOWN_SPOTS, rooms/school.ts, rooms/river.ts, rooms/town.ts).
+  // 바깥 자리는 맵을 만든 쪽이 비워 두고 서버 금지 칸으로도 막아 둔 칸이라, 옮기면 그 칸을 막는 SQL이 따로 필요하다.
+  down_cafe: [room('cafeclerk', 16, 2, '+y', [2, 3, 4, 3], 240, { stand: { x: 16, y: 3 } })],
+  down_arcade: [room('arcadeowner', 14, 0, '+y', [2, 3, 4, 3], 260, { stand: { x: 14, y: 2 } })],
+  down_photo: [room('photographer', 10, 0, '+y', [2, 3, 2, 4], 300, { stand: { x: 10, y: 2 } })],
+  down_wear: [room('wearclerk', 11, 9, '+y', [2, 3, 4, 3], 240, { stand: { x: 11, y: 11 } })],
+  school_music: [room('musicteacher', 6, 6, '+y', [2, 3, 2, 3, 4], 220)],
+  school_lib: [room('librarian', 15, 1, '+y', [2, 3, 4, 3], 280, { stand: { x: 15, y: 3 } })],
+  school_shop: [room('stationer', 8, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 8, y: 3 } })],
+  school_snack: [room('snackowner', 10, 2, '+y', [2, 3, 4, 3], 220, { stand: { x: 10, y: 3 } })],
+  tavern: [room('tavernkeeper', TAVERN_KEEPER[0], TAVERN_KEEPER[1], '+y', [2, 3, 4, 3], 260, { stand: { x: TAVERN_STAND[0], y: TAVERN_STAND[1] } })],
+  schoolyard: [spot('runner', 26, 15, '+y', [2, 3, 4, 3], 240)],
+  river_ticket: [room('ticketclerk', 7, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 2 } })],
+  river_cafe: [room('rivercafe', 11, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 11, y: 2 } })],
+  riverbridge: [spot('angler', 22, 13, '+x', [2, 3, 4, 3], 320)],
+  cityriver: [spot('walker', 16, 23, '+y', [2, 3, 4, 3], 260)],
+  citydown: [
+    spot('shoeshiner', 22, 13, '+y', [2, 3, 4, 3], 220),
+    spot('florist', 32, 11, '+y', [2, 3, 4, 3], 260),
+  ],
+  downshops: [spot('busker', 28, 20, '+y', [2, 3, 4, 3], 240)],
+  downplaza: [spot('balloonseller', 20, 19, '+y', [2, 3, 4, 3], 300)],
 };
 
 const IDS: ReadonlySet<string> = new Set(Object.values(HILL_NPCS).flatMap((list) => list.map(({ id }) => id)));
