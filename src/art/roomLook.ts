@@ -1,3 +1,4 @@
+import { GALLERY_ART } from './galleryArt';
 import { frac, hash2, shade, type Color } from './pixels';
 
 /**
@@ -38,7 +39,7 @@ export interface RoomLook {
 
 /** 구역 바닥의 꼴: 방 바닥 꼴 다섯에 가운데 무늬(medallion), 탈것이 서는 낮은 바닥(pit), 승강장 끝의 노란 선(line)을 더했다. border는 구역 테두리 줄이다. */
 interface FloorStyle {
-  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun';
+  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun' | 'glow';
   tones: readonly Color[];
   grout: Color;
   border?: Color;
@@ -87,6 +88,8 @@ export const ROOM_FLOORS = {
   stage: { floor: 'plank', tones: [0x8a5a36, 0x80522f, 0x95643e], grout: 0x4e3018, border: 0x3f2714 },
   moss_rug: { floor: 'carpet', tones: [0x6f9460, 0x759b66], grout: 0x587a4c, border: 0xe8dcc0 },
   runner: { floor: 'carpet', tones: [0x9c4a3e, 0xa35044], grout: 0x7a3229, border: 0xd9b866 },
+  // 극장 스크린 빛이 앞줄 바닥에 번진 것(2026-12-25): 아래 바닥 색을 밝힌다. y0 쪽이 가장 밝고 멀수록, 양옆 끝으로 갈수록 옅다.
+  screen_glow: { floor: 'glow', tones: [0xdfe8ff], grout: 0 },
   steel_tile: { floor: 'tile', tones: [0xd9dde0, 0xcfd4d8, 0xe2e6e8], grout: 0xa9b0b6, border: 0x7d868e },
 } as const satisfies Record<string, FloorStyle>;
 
@@ -108,7 +111,7 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - chalk 칠판(수 = 폭 칸, 글자 없이 분필 선과 도형) · cork 알림판(수 = 폭 칸, 빈 색종이들) · hoop 농구 골대 · bars 벽에 붙은 사다리 틀(수 = 폭 칸) · curtain 무대 막(수 = 폭 칸)
  * - dart 다트판(주점, 2026-12-25)
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'dart', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 살림집 거실: 따뜻한 참나무 널과 크림색 벽
@@ -254,7 +257,7 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
       return Math.hypot(frac(gx * 4) - 0.5, frac(gy * 4) - 0.5) < 0.22 ? tones[1] : tones[0];
     };
   }
-  if (style.floor === 'sun') return () => null;
+  if (style.floor === 'sun' || style.floor === 'glow') return () => null;
   const base = pattern(style.floor, tones, grout);
   return (gx, gy, sx, sy) => {
     if (!inside(gx, gy)) return null;
@@ -272,7 +275,8 @@ export function roomFloor(look: RoomLook, under0?: (gx: number, gy: number, sx: 
   // under0: 예전부터 있던 방의 제 바닥 무늬(game/roomDress.ts). 있으면 겉모습의 바닥 대신 그것을 밑에 깐다.
   const base = under0 ?? pattern(look.floor, look.tones, look.grout);
   if (!look.zones?.length) return base;
-  const zones = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor !== 'sun').map(zoneFloor).reverse();
+  const zones = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor !== 'sun' && ROOM_FLOORS[zone[4]].floor !== 'glow').map(zoneFloor).reverse();
+  const glows = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor === 'glow');
   // 창으로 든 볕(sun): 아래 바닥 색을 밝힌다. 창살 그림자 두 줄이 지나고 밤에는 없다.
   const suns = night ? [] : look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor === 'sun');
   const under = (gx: number, gy: number, sx: number, sy: number) => {
@@ -282,9 +286,16 @@ export function roomFloor(look: RoomLook, under0?: (gx: number, gy: number, sx: 
     }
     return base(gx, gy, sx, sy);
   };
-  if (!suns.length) return under;
+  if (!suns.length && !glows.length) return under;
   return (gx, gy, sx, sy) => {
-    const c = under(gx, gy, sx, sy);
+    let c = under(gx, gy, sx, sy);
+    for (const [x0, y0, x1, y1, id] of glows) {
+      if (gx < x0 || gy < y0 || gx >= x1 + 1 || gy >= y1 + 1) continue;
+      const far = (gy - y0) / (y1 + 1 - y0);
+      const edge = Math.min(1, Math.min(gx - x0, x1 + 1 - gx) / 1.5);
+      // 세 계단으로 끊어 도트 결을 지킨다
+      c = mix(c, ROOM_FLOORS[id].tones[0], Math.round((1 - far) * edge * 4) / 4 * 0.42);
+    }
     for (const [x0, y0, x1, y1, id] of suns) {
       // 볕은 기울어 떨어진다: y가 클수록 x 쪽으로 밀린다.
       const k = gx - (gy - y0) * 0.35;
@@ -953,6 +964,77 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
         const k = u - u0;
         if (k % 15 < 2) return k % 15 === 0 ? 0xc79a64 : 0x9a6a42;
         return (v - 6) % 5 === 0 ? 0xd8b47c : (v - 6) % 5 === 4 ? 0x9a7a4c : null;
+      },
+    };
+  }
+  if (kind === 'canvas') {
+    // 미술관의 큰 액자(2026-12-25): n번째 그림(galleryArt.ts, 1부터)을 넣는다. 위에 놋쇠 그림 등, 아래에 글자 없는 이름판. 등 빛은 액자 위 벽에만 옅게 둔다.
+    const art = GALLERY_ART[Math.max(1, n) - 1];
+    const cells = Array.from(art.cells, (ch) => art.colors[parseInt(ch, 36)]);
+    const big = art.w > 40;
+    const w = art.w + 6;
+    const h = art.h + 6;
+    const u0 = c - w / 2;
+    const v0 = big ? 30 : 33;
+    const rim = big ? BRASS : [0x4a3526, 0x2f2018, 0x6b4c36];
+    const reach = Math.round(w * 0.3);
+    return {
+      u0: u0 - 1, u1: u0 + w + 1, v0: v0 - 6, v1: v0 + h + 6,
+      color: (u, v) => {
+        const k = u - u0;
+        const j = v - v0;
+        const mid = Math.abs(k + 0.5 - w / 2);
+        if (k >= 0 && k < w && j >= 0 && j < h) {
+          if (k < 2 || j < 2 || k >= w - 2 || j >= h - 2) return k === 0 || j === h - 1 ? rim[2] : k === w - 1 || j === 0 ? rim[1] : rim[0];
+          // 그림 둘레의 흰 속지 한 줄
+          if (k < 3 || j < 3 || k >= w - 3 || j >= h - 3) return 0xfdfcf8;
+          return cells[(art.h - 1 - (j - 3)) * art.w + (k - 3)];
+        }
+        if (j === -1 && k >= 1 && k < w) return shade(look.wall, 0.9);
+        if (j >= -6 && j < -3 && mid < 4) return j === -4 ? BRASS[2] : BRASS[0];
+        if (j === h + 3 || j === h + 4) return mid < reach ? (j === h + 4 ? BRASS[2] : BRASS[1]) : null;
+        if (j >= h && j < h + 3) return mid < 1 ? BRASS[1] : mid < reach ? mix(look.wall, 0xffe2a0, 0.45) : null;
+        return null;
+      },
+    };
+  }
+  if (kind === 'screen') {
+    // 극장 스크린(2026-12-25): 어두운 틀 안의 밝은 막. 가운데가 가장 밝고 가장자리로 갈수록 푸르스름하다(구운 그림이라 매 프레임 그리지 않는다).
+    const w = (n || 8) * 16;
+    const v0 = 12;
+    const v1 = height - 16;
+    return {
+      u0: c, u1: c + w, v0: v0 - 6, v1,
+      color: (u, v) => {
+        const k = u - c;
+        const j = v - v0;
+        // 막 아래 벽에 번진 빛
+        if (j < 0) return k > 6 && k < w - 6 ? mix(look.panel ?? look.wall, 0xdfe8ff, (6 + j) * 0.035) : null;
+        if (k < 2 || k >= w - 2 || j < 2 || v >= v1 - 2) return 0x17121c;
+        const r = Math.hypot((k + 0.5 - w / 2) / (w / 2), (j - (v1 - v0) / 2) / ((v1 - v0) / 2) * 0.8);
+        return mix(0xffffff, 0xcfdcf6, Math.min(1, Math.round(r * 4) / 4));
+      },
+    };
+  }
+  if (kind === 'tallwin') {
+    // 전시실의 높은 창(2026-12-25): 커튼 없이 흰 틀과 가는 창살, 위쪽 삼분의 일은 흰 블라인드
+    const w = (n || 2) * 16 - 8;
+    const u0 = c + 4;
+    const v0 = foot + 2;
+    const h = height - 9 - v0;
+    return {
+      u0: u0 - 2, u1: u0 + w + 2, v0: v0 - 2, v1: v0 + h,
+      color: (u, v) => {
+        const k = u - u0;
+        const j = v - v0;
+        if (j < 0) return j === -1 ? look.trim : shade(look.trim, 0.8);
+        if (k < 0 || k >= w) return null;
+        if (k < 2 || k >= w - 2 || j < 2 || j >= h - 2) return 0xffffff;
+        if (j >= h * 0.68) return (h - j) % 3 === 0 ? 0xdedbd2 : 0xf6f4ee;
+        if ((k - 1) % 13 === 0) return 0xf0eee8;
+        if (dark) return hash2(u, v) > 0.985 ? 0xfff3c4 : mix(0x2a3558, 0x141a36, j / h);
+        const g = mix(0xe6f5fb, 0x9fcfee, j / h);
+        return (u + v) % 23 < 2 ? mix(g, 0xffffff, 0.5) : g;
       },
     };
   }

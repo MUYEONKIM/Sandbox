@@ -235,6 +235,13 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   cityarts: benchSeats(CITYARTS.pieces ?? []),
   artsway: benchSeats(ARTSWAY.pieces ?? []),
   ...Object.fromEntries(Object.entries(ARTS_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
+  // 작은 극장 객석의 붉은 의자(2026-12-25): 다섯 자리 한 줄 그림(city/ar-r-seats)의 칸마다 한 사람, 무대 쪽(−y)을 본다. 앉는 판 높이는 그림에서 잰 값.
+  arts_stage: [
+    ...roomSeats(ARTS_ROOMS.arts_stage),
+    ...(ARTS_ROOMS.arts_stage.props ?? [])
+      .filter(([sprite]) => sprite === 'city/ar-r-seats')
+      .flatMap(([, x, y]) => seatsOf(x + 15, y + 15, 5, 1, [0, 1, 2, 3, 4].map((i) => [i, 0, 0, 0, 10, 'NE'] as [number, number, number, number, number, PropSeat['face']])).map((seat) => ({ ...seat, turns: true }))),
+  ],
   // 역 앞 광장(2026-12-25): 광장의 벤치, 두 대합실의 줄 의자(소품)와 가구 의자
   citygate: benchSeats(CITYGATE.pieces ?? []),
   gate_station: [...gateSeats('gate_station'), ...roomSeats(GATE_ROOMS.gate_station)],
