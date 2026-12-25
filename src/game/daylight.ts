@@ -89,7 +89,7 @@ export class Daylight {
     if (this.holeArtMs < 0) {
       const started = performance.now();
       ensureTorchHole(this.scene);
-      for (let sixths = 3; sixths <= 7; sixths++) ensureLightHole(this.scene, sixths);
+      for (let sixths = 2; sixths <= 7; sixths++) ensureLightHole(this.scene, sixths);
       this.holeArtMs = performance.now() - started;
     }
     this.outdoor = outdoor;

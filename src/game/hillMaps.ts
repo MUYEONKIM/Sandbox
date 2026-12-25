@@ -1,3 +1,4 @@
+import type { GlowLookId } from '../art/glow';
 import type { HillLookId } from '../art/hillLook';
 import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
@@ -193,7 +194,8 @@ export interface HillMap {
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음). (x, y)는 차지하는 칸의 위쪽 귀퉁이, 모든 칸이 같은 단이어야 한다. */
   props?: readonly { sprite: SpriteName; x: number; y: number; w: number; d: number }[];
   /** 블록 그림으로 세우는 꾸밈(놓은 블록이 아니라 맵에 붙은 것). 막는 블록이면 칸도 막는다. */
-  pieces?: readonly { id: BlockId; x: number; y: number }[];
+  /** look을 적으면 그 꾸밈의 빛만 그 모양으로 바꾼다(등이 모여 선 자리). */
+  pieces?: readonly { id: BlockId; x: number; y: number; look?: GlowLookId }[];
   /** 이어지는 난간(난간 블록의 모양 이름, 칸들). 이웃 칸끼리 저절로 이어진다. */
   rails?: readonly (readonly [style: string, cells: readonly (readonly [number, number])[]])[];
   /** 바닥에 구워 넣는 바닥 타일: 칸 사각형 [x0, y0, x1, y1]들 */
