@@ -88,6 +88,10 @@ export const GLOW_LOOKS = {
   // 호수 공원(2026-12-25): 옛 가로등, 물에 뜬 등, 문기둥 위의 등. 높이는 그림에서 잰 값
   lake_lamp: { color: 0xffd890, pool: 56, halo: 18, head: 50, flicker: 0.04, fire: false },
   river_light: { color: 0xffe2a0, pool: 84, halo: 30, head: 52, flicker: 0.03, fire: false },
+  // 놀이동산(2026-12-25): 밤이 어두워야 놀이 기구의 전구가 살아서 등은 작고 구멍도 작다
+  fair_light: { color: 0xffd08a, pool: 44, halo: 18, head: 68, flicker: 0.03, fire: false, holeSize: 2 },
+  fair_ride: { color: 0xffd9a0, pool: 120, halo: 44, head: 46, flicker: 0.02, fire: false, holeSize: 6 },
+  fair_wheel: { color: 0xffe2b0, pool: 96, halo: 22, head: 100, flicker: 0.02, fire: false, holeSize: 5 },
   lake_float: { color: 0xffc870, pool: 46, halo: 14, head: 8, flicker: 0.1, fire: false },
   lake_gate: { color: 0xffe2a0, pool: 60, halo: 18, head: 45, flicker: 0.03, fire: false },
   // 다시 디자인 넷째 묶음(2026-12-23): 빙하 골짜기의 얼음 등과 난로와 이글루, 소금 평원의 소금 등과 소금 탑, 버섯 숲의 종 등과 빛나는 버섯
@@ -232,6 +236,9 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/mk-pantry', 4, 3, [0.45]);
   add('city/mk-pottery', 5, 4, [0.45]);
   add('city/mk-pojang', 2, 1, [0.5], 'paper_lantern');
+  // 놀이동산(2026-12-25)
+  add('city/fr-ticket', 4, 3, [0.25, 0.6]);
+  add('city/fr-snack', 5, 4, [0.3, 0.7]);
   return out;
 }
 
@@ -294,6 +301,16 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/mk-lantern': [{ look: 'homes_lantern', gx: 0.5, gy: 0.5 }],
   'city/mk-pot': [{ look: 'camp_stove', gx: 0.5, gy: 0.5 }],
   'city/mk-kilnout': [{ look: 'fireplace', gx: 1, gy: 1.9 }],
+  // 놀이동산(2026-12-25): 등 기둥, 놀이 천막, 수레, 승강장
+  'city/fr-lamp': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
+  'city/fr-stall': [{ look: 'homes_lantern', gx: 1, gy: 1.6 }],
+  'city/fr-cotton': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],
+  'city/fr-popcorn': [{ look: 'paper_lantern', gx: 0.5, gy: 0.5 }],
+  'city/fr-wheelbase': [{ look: 'homes_lantern', gx: 3.2, gy: 0.6 }, { look: 'fair_wheel', gx: 2, gy: -0.5 }],
+  // 회전목마 자리(빈 그림 6 × 6칸)의 가운데
+  'city/fr-spot': [{ look: 'fair_ride', gx: 3, gy: 3 }],
+  // 아치 문의 기둥 자리(빈 그림 한 칸)
+  'city/fr-post': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
   'city/pk-gate': [{ look: 'lake_gate', gx: 0.5, gy: 0.5 }],
   'city/pk-pavilion': [
     { look: 'paper_lantern', gx: 0.4, gy: 2.7 },
