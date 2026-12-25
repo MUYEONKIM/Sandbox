@@ -126,6 +126,11 @@ const DECOR: Readonly<Record<string, MapDecor>> = {
   clinic: { walls: garlands(15, 15, 10, 9), floor: [F('tree-small', 24, 15), F('poinsettia', 15, 22)] },
   exchange: { walls: garlands(13, 13, 13, 11), floor: [F('tree-small', 14, 13), F('poinsettia', 37, 13)] },
   casino: { walls: garlands(13, 13, 13, 11), floor: [F('tree-small', 27, 13), F('gifts', 15, 13)] },
+  // 2026-12-25 새 가게 방 넷(자리는 제가 정한 것: 가구와 일하는 사람 자리를 비킨 뒤 벽 쪽 빈칸). 오락실은 가랜드 대신 전구 줄이다.
+  down_arcade: { walls: [R('lights-r', 15, 15, 76, 9), L('lights-l', 15, 15, 76, 7)], floor: [F('tree-small', 20, 15), F('gifts', 15, 15)] },
+  down_photo: { walls: garlands(15, 15, 7, 6), floor: [F('tree-small', 15, 15), F('poinsettia', 22, 15)] },
+  down_cafe: { walls: garlands(15, 15, 9, 7), floor: [F('tree-small', 20, 15), F('poinsettia', 23, 15)] },
+  down_wear: { walls: garlands(15, 15, 8, 6), floor: [F('tree-small', 19, 15), F('gifts', 22, 15)] },
   annex: { walls: garlands(16, 16, 12, 10), floor: [F('tree-small', 16, 16)] },
   hideout: { walls: garlands(44, 15, 5, 7), floor: [F('tree-small', 44, 15), F('lantern', 45, 15)] },
   // 바깥 높은 곳: 난간을 따라 줄전구. 앞 난간(계단·발코니)은 난간 앞, 사람보다 앞.
@@ -217,6 +222,12 @@ function turnedItems(runs: readonly WallRun[]): WallRun[] {
     out.push({ ...run, ...sideArt(run.a, turned), side: turned, x: at.x, y: at.y });
   }
   return out;
+}
+
+/** 가랜드 대신 전구 줄을 건 방(오락실)은 돌린 보기의 뒤 벽에도 같은 높이로 전구 줄을 건다. */
+function lightsFor(decor: MapDecor | undefined, run: WallRun): WallRun {
+  const lights = decor?.walls?.find((w) => w.a === 'lights-r' && w.depth === undefined);
+  return lights ? { ...run, a: run.side === 'R' ? 'lights-r' : 'lights-l', z: lights.z } : run;
 }
 
 /** 벽 장식 줄 n개를 이어 구운 텍스처 이름(처음 쓸 때 한 번 굽고 맵끼리 같이 쓴다). R은 오른쪽 아래로, L은 왼쪽 아래로 이어진다. */
@@ -391,7 +402,7 @@ export class XmasDecor {
     const runs = villaRoom
       ? backGarlands(VILLA_ROOM, this.size)
       : turned
-        ? [...backGarlands(FLOORS[id as TowerId].area, this.size), ...turnedItems(decor?.walls ?? [])]
+        ? [...backGarlands(FLOORS[id as TowerId].area, this.size).map((run) => lightsFor(decor, run)), ...turnedItems(decor?.walls ?? [])]
         : (decor?.walls ?? []);
     for (const run of runs) {
       const depth = run.depth === 'front' ? frontDepth(decor) : typeof run.depth === 'number' ? run.depth : XMAS_WALL_DEPTH;
