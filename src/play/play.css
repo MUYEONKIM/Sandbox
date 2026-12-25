@@ -310,3 +310,123 @@
   display: flex;
   gap: 8px;
 }
+
+/* ---- 사진관 ---- */
+.modal.play-photo {
+  width: min(470px, 100%);
+}
+
+.photo-view {
+  position: relative;
+  align-self: center;
+  width: min(100%, calc((100dvh - var(--bottom-bar, 0px) - 440px) * 4 / 3));
+  min-width: 220px;
+  padding: 6px;
+  background: #2b2622;
+  border: 2px solid #17130f;
+  box-shadow: inset 0 0 0 2px #4b4138;
+}
+
+.photo-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  background: #111;
+}
+
+.photo-view.taken {
+  background: #f4efe4;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 40%);
+  transform: rotate(-1.2deg);
+  transition: transform 0.35s ease-out;
+}
+
+.photo-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.photo-flash.on {
+  animation: photo-flash 0.55s ease-out;
+}
+
+@keyframes photo-flash {
+  0% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.photo-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.photo-tools[hidden],
+.photo-after[hidden] {
+  display: none;
+}
+
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.photo-row-name {
+  flex: 0 0 52px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.photo-row-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#hud button.photo-chip.chosen {
+  outline: 2px solid var(--gold);
+  outline-offset: -1px;
+  filter: brightness(1.18);
+}
+
+#hud button.photo-chip {
+  min-width: 36px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.photo-swatch {
+  display: block;
+  width: 22px;
+  height: 18px;
+  background-position: center 70%;
+  background-size: cover;
+  border: 1px solid rgb(0 0 0 / 45%);
+}
+
+.photo-snap {
+  align-self: center;
+  min-width: 120px;
+  margin-top: 4px;
+}
+
+.photo-after {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}

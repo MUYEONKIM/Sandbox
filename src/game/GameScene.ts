@@ -318,6 +318,7 @@ import { GLOW_LOOKS, hillLightName } from '../art/glow';
 import { CableLines } from './cableLine';
 import { Sights } from './sights';
 import { Plays } from './plays';
+import { worldDir } from '../iso';
 import {
   CAMP_AREA,
   CAMP_CAMERA_LIFT,
@@ -7089,9 +7090,59 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return targets;
   }
 
-  /** 사진관(play/photo.ts)에 넘길 내 캐릭터 그림 */
-  private async playPortrait(_opts: { pose: string; face: number; pet: boolean }): Promise<HTMLCanvasElement | null> {
-    return null;
+  /**
+   * 사진관(play/photo.ts)에 넘길 내 캐릭터 그림(2026-12-25): 지금 꾸밈(사람 그림)과 든 것, 펫을 작은 그림 한 장에 그린다(발이 (48, 76)).
+   * 보는 쪽은 화면 기준 네 쪽(0 왼쪽 앞, 1 오른쪽 앞, 2 왼쪽 뒤, 3 오른쪽 뒤)이고 방 안의 내 캐릭터도 같이 돈다.
+   * 그림은 텍스처의 원본에서 바로 옮긴다(게임 화면을 찍지 않으므로 방의 밤 색이나 가구가 섞이지 않는다).
+   */
+  private async playPortrait(opts: { pose: string; face: number; pet: boolean }): Promise<HTMLCanvasElement | null> {
+    const view = ([[0, 1], [1, 0], [-1, 0], [0, -1]] as const)[opts.face] ?? [0, 1];
+    const dir = worldDir(view[0], view[1]);
+    const me = this.me;
+    if (this.seated || me.moving) return null;
+    me.face(dir.dx, dir.dy);
+    me.update(0);
+    this.session.sendMove(me.tile.x, me.tile.y, 0);
+    const body = me.sprite;
+    const back = opts.face >= 2;
+    const sit = opts.pose === 'sit';
+    const frame = sit ? (back ? 'sitFloorBack' : 'sitFloor') : `${back ? 'b' : 'f'}-${opts.pose === 'walk' ? 'walk1' : 'idle0'}`;
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 88;
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    g.imageSmoothingEnabled = false;
+    const FOOT = { x: 48, y: 76 };
+    const put = (key: string, name: string | number, x: number, y: number, ox: number, oy: number, flipX: boolean, flipY = false, rot = 0, scale = 1) => {
+      const f = this.textures.getFrame(key, name);
+      const src = f?.source.image as CanvasImageSource | undefined;
+      if (!f || !src || !(src instanceof HTMLImageElement || src instanceof HTMLCanvasElement || (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap))) return false;
+      g.save();
+      g.translate(Math.round(x), Math.round(y));
+      g.rotate(rot);
+      g.scale((flipX ? -1 : 1) * scale, (flipY ? -1 : 1) * scale);
+      g.drawImage(src, f.cutX, f.cutY, f.cutWidth, f.cutHeight, -ox * f.cutWidth, -oy * f.cutHeight, f.cutWidth, f.cutHeight);
+      g.restore();
+      return true;
+    };
+    g.fillStyle = 'rgb(0 0 0 / 22%)';
+    g.beginPath();
+    g.ellipse(FOOT.x, FOOT.y, sit ? 12 : 9, sit ? 4 : 3, 0, 0, Math.PI * 2);
+    g.fill();
+    // 든 것(무기, 횃불 등)은 서 있는 지금 모습에서 몸과의 거리 그대로 옮긴다. 앉으면 게임처럼 들지 않는다.
+    const parts = sit
+      ? []
+      : me.turnParts().filter((part): part is Phaser.GameObjects.Image => part instanceof Phaser.GameObjects.Image && part !== body && part.visible && part.alpha > 0 && part.texture.key !== 'jump-shadow');
+    const drawPart = (part: Phaser.GameObjects.Image) =>
+      put(part.texture.key, part.frame.name, FOOT.x + part.x - body.x, FOOT.y + part.y - body.y, part.originX, part.originY, part.flipX, part.flipY, part.rotation, part.scaleX);
+    for (const part of parts) if (part.depth < body.depth) drawPart(part);
+    const ok = sit ? put(body.texture.key, frame, FOOT.x, FOOT.y, 0.5, 0.85, body.flipX) : put(body.texture.key, frame, FOOT.x, FOOT.y, body.originX, body.originY, body.flipX);
+    if (!ok) return null;
+    for (const part of parts) if (part.depth >= body.depth) drawPart(part);
+    const pet = opts.pet ? me.pet?.image : null;
+    if (pet) put(pet.texture.key, pet.frame.name, FOOT.x + (body.flipX ? -22 : 22), FOOT.y + 2, pet.originX, pet.originY, body.flipX);
+    return canvas;
   }
 
   /** 체력이 0이 되면 잠시 뒤 포탈 앞에서 다시 시작한다. */
