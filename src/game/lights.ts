@@ -69,7 +69,7 @@ export interface LightHole {
 
 /** 등 빛 크기(웅덩이)로 정한 구멍 크기: 횃불(웅덩이 72)과 같으면 6, 작은 등은 3(제가 정한 것, 3~7) */
 function holeSixths(look: GlowLook) {
-  return Math.min(7, Math.max(3, Math.round((look.pool / GLOW_LOOKS.torch.pool) * 6)));
+  return look.holeSize ?? Math.min(7, Math.max(3, Math.round((look.pool / GLOW_LOOKS.torch.pool) * 6)));
 }
 
 interface PlayerLight {
@@ -400,10 +400,12 @@ export class Lights {
    * 아래 것들의 윗면 합, 2026-11-24 장식품 위 장식품)다. 방 꾸미기 조명은 그림마다 빛무리 높이가 따로 있다(ROOM_LIGHTS).
    * ground는 그 칸의 땅 높이(언덕 맵)로, 바닥 웅덩이가 그 위에 놓인다. lift에는 이미 들어 있다.
    */
-  addBlock(id: string, x: number, y: number, z: number, depth: number, lift = z * BLOCK_HEIGHT, ground = 0) {
+  addBlock(id: string, x: number, y: number, z: number, depth: number, lift = z * BLOCK_HEIGHT, ground = 0, as?: GlowLookId) {
     const use = USE_LIGHTS[id] ?? MORE_LIGHTS[id];
     const room = ROOM_LIGHTS[id] ?? use;
-    const look = (room?.look as GlowLookId | undefined) ?? LIGHT_BLOCKS[id];
+    const own = (room?.look as GlowLookId | undefined) ?? LIGHT_BLOCKS[id];
+    // as: 맵이 그 자리의 빛 모양만 바꿀 때(언덕 맵의 꾸밈). 빛 블록이 아니면 as가 있어도 켜지 않는다.
+    const look = own && as ? as : own;
     if (!look || !this.enabled) return;
     const key = `${x},${y},${z}`;
     const shape = room ? { ...GLOW_LOOKS[look], head: room.head } : GLOW_LOOKS[look];

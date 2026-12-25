@@ -3477,7 +3477,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: at() }));
       this.blockChunks.add(image, x, y);
     };
-    for (const { id, x, y } of pieces) {
+    for (const { id, x, y, look } of pieces) {
       const image = this.add.image(0, 0, '__DEFAULT');
       const { x0, y0, a, b } = footprintOf(id, x, y);
       const lift = this.world.groundLift(x, y);
@@ -3485,7 +3485,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.dressBlock(image, id, x, y);
         if (!isFlat(id) && !isRug(id)) this.snowOver(image);
         this.glows.removeBlock(x, y, 0);
-        this.glows.addBlock(id, x, y, 0, image.depth, lift, lift);
+        this.glows.addBlock(id, x, y, 0, image.depth, lift, lift, look);
       };
       add(image, dress, x, y, () => gridToWorld(x0 + a / 2, y0 + b / 2));
       if (BLOCKS[id].solid) this.covers.add([image]);
