@@ -4,9 +4,9 @@ import { hash2 } from './pixels';
 /**
  * 학교 구역의 바닥 가운데 거리 겉모습(cityLook.ts)에 없는 것(2026-12-25): 운동장의 모래와 달리기 트랙, 꽃밭, 맵 밖으로 나가는 돌 깔린 길.
  * cityLook.ts의 빛깔표에 extra로 끼운다. 값을 돌려주지 않으면 거리 겉모습이 그대로 칠한다. 맵 이름은 모른다.
- *   built 종류 11 운동장(모래. 트랙을 적은 겉모습에서는 그 자리에 트랙과 잔디)   12 꽃밭: 덧값 = 꽃밭이 아닌 칸과 닿은 변(1 −x, 2 +x, 4 −y, 8 +y)에 돌 테
+ *   built 종류 15 운동장(모래. 트랙을 적은 겉모습에서는 그 자리에 트랙과 잔디)   12 꽃밭: 덧값 = 꽃밭이 아닌 칸과 닿은 변(1 −x, 2 +x, 4 −y, 8 +y)에 돌 테
  */
-export const SCHOOL = { field: 11, bed: 12 } as const;
+export const SCHOOL = { field: 15, bed: 12 } as const;
 
 /** 트랙: 곧은 두 줄을 잇는 가운데 선의 두 끝(칸)과 안쪽·바깥쪽 반지름. 맵 자료(hills/schoolyard.ts)의 출발선 칸과 같은 값이다. */
 export const TRACK = { a: [16.5, 24.5], b: [28.5, 24.5], inner: 3.5, outer: 6.5 } as const;

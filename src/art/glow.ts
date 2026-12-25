@@ -211,6 +211,10 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/pk-boathouse', 5, 4, [0.15, 0.6]);
   add('city/pk-kiosk', 4, 3, [0.25, 0.7]);
   add('city/pk-stage', 5, 3, [0.15, 0.85], 'paper_lantern');
+  // 학교: 밤에는 본관 창 몇 칸과 정문 앞 가게의 창만 켠다(체육관, 온실은 꺼 둔다)
+  add('city/sc-main', 16, 5, [0.16, 0.47, 0.84]);
+  add('city/sc-snack', 5, 4, [0.3, 0.75]);
+  add('city/sc-shop', 4, 3, [0.7]);
   return out;
 }
 
@@ -232,6 +236,7 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/d-lamp': [{ look: 'brass_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/b-lamp': [{ look: 'bamboo_lamp', gx: 0.5, gy: 0.5 }],
   'city/tw-lamp': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
+  'city/sc-gate': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
   // 그림 없이 자리만 있는 먼 불빛(hillMaps.ts HillMap.farLights)
   'glow/far': [{ look: 'far_town', gx: 0.5, gy: 0.5 }],
   // 산호 석호의 오두막은 데크 쪽으로 난 문, 매점은 앞 창. 대나무 산골의 초가는 툇마루 쪽 창호 문
