@@ -15,6 +15,7 @@ import { CITYSCHOOL } from './hills/cityschool';
 import { SCHOOLBACK } from './hills/schoolback';
 import { SCHOOLYARD } from './hills/schoolyard';
 import { npcSeatedAt } from './hillNpcs';
+import { SCHOOL_ROOMS } from './rooms/school';
 
 /**
  * 캠프파이어(2026-11-28, 사용자 결정 "캠프파이어존은 중앙에 자그만하게"(2×2칸 안), 캠프파이어 맵 "산속 캠핑에서 모닥불과 함께
@@ -151,7 +152,24 @@ function benchSeats(pieces: readonly { id: string; x: number; y: number }[]): Pr
   });
 }
 
+/**
+ * 학교 안 방의 앉는 자리: 가구 목록의 긴 의자(rd_bench_wood_*)와 분식집 바 의자(그림 city/sc-r-stool, 조리대 쪽 −y를 본다).
+ * 방 칸은 맵 (15, 15)부터다(cityRooms.ts ROOM_AT).
+ */
+function schoolSeats(): Record<string, PropSeat[]> {
+  const out: Record<string, PropSeat[]> = {};
+  for (const [id, room] of Object.entries(SCHOOL_ROOMS)) {
+    const benches = benchSeats((room.furniture ?? []).map(([piece, x, y]) => ({ id: piece, x: x + 15, y: y + 15 })));
+    const stools = (room.props ?? [])
+      .filter(([sprite]) => sprite === 'city/sc-r-stool')
+      .flatMap(([, x, y]) => seatsOf(x + 15, y + 15, 1, 1, [[0, 0, 0, 0, 13, 'NE']]).map((seat) => ({ ...seat, turns: true, over: [{ x: seat.x, y: seat.y }] })));
+    if (benches.length || stools.length) out[id] = [...benches, ...stools];
+  }
+  return out;
+}
+
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
+  ...schoolSeats(),
   citypark: benchSeats(CITYPARK.pieces ?? []),
   cityschool: benchSeats(CITYSCHOOL.pieces ?? []),
   schoolyard: benchSeats(SCHOOLYARD.pieces ?? []),
