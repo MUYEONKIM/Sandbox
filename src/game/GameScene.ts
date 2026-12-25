@@ -79,6 +79,7 @@ import { TOWN_SNOW_FRAMES } from '../townDecor';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
 import { KITCHEN_FURNITURE } from './kitchenRoom';
+import { isShopRoom, shopFurniture, shopRoomSprites, SHOP_VIEW_ROOMS } from './shopRooms';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
@@ -2742,6 +2743,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
     // 주방 안 가구(2026-12-24, kitchenRoom.ts): 같은 길
     else if (id === 'kitchen') this.showCafeFurniture(KITCHEN_FURNITURE);
+    // 시작마을 가게 안 가구(2026-12-25, shopRooms.ts): 같은 길
+    else if (isShopRoom(id)) this.showCafeFurniture(shopFurniture(id));
     else if (roomFurniture(id).length) this.showCafeFurniture(roomFurniture(id));
     this.transit.enter(id);
     this.cables.enter(id);
@@ -6220,9 +6223,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     // 주방 안 소품 그림은 처음 들어갈 때 읽는다(2026-12-24). 화면이 어두워지는 동안 읽고, 덜 읽혔으면 다 읽은 뒤에 들어간다.
     if (to === 'kitchen') void ensureSprites(kitchenRoomSprites());
+    // 시작마을 가게 안 소품 그림도 같은 길이다(2026-12-25, shopRooms.ts).
+    const shopArt = shopRoomSprites(to).flatMap(spriteViews);
+    if (shopArt.length) void ensureSprites(shopArt);
     cam.once('camerafadeoutcomplete', () => {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
+      else if (shopArt.length && !shopArt.every(hasSprite)) void ensureSprites(shopArt).then(arrive);
       else if (roomReady) void roomReady.then(arrive);
       else arrive();
     });
@@ -7948,6 +7955,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private syncRoomViews() {
     if (!setRoomNight(this.dayPhase === 'evening' || this.dayPhase === 'dawn')) return false;
     for (const room of VIEW_ROOMS) for (let r = 0; r < 4; r++) if (this.textures.exists(interiorKey(room, r))) this.textures.remove(interiorKey(room, r));
+    for (const room of SHOP_VIEW_ROOMS) for (let r = 0; r < 4; r++) if (this.textures.exists(interiorKey(room, r))) this.textures.remove(interiorKey(room, r));
     return true;
   }
 
@@ -7957,7 +7965,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.dayPhase = phase;
     this.phaseArt.setPhase(phase);
     // 통유리 방 안에 있으면 창밖 풍경을 새 시간대 것으로 다시 굽는다.
-    if (this.syncRoomViews() && (VIEW_ROOMS as readonly string[]).includes(this.mapId)) this.applyTurn(viewTurn());
+    if (this.syncRoomViews() && ((VIEW_ROOMS as readonly string[]).includes(this.mapId) || (SHOP_VIEW_ROOMS as readonly string[]).includes(this.mapId))) this.applyTurn(viewTurn());
     // 시작마을 배경 그림도 시간대 것으로 겹쳐 바꾼다(2026-12-06, 2.5초).
     this.workBackdrop.setPhase(phase);
     this.townTails.setPhase(XMAS, phase);

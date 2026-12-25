@@ -5,7 +5,8 @@ import { CAMP_AREA, CAMP_ARRIVE, CAMP_EXIT, CAMP_PROPS } from './campfire';
 import { HOME_EXIT_AT, HOME_IDS, HOME_ROOM, type HomeId } from './homes';
 import { KITCHEN_PROPS } from './kitchenRoom';
 import { CITY_ROOMS, CITY_ROOM_IDS, roomArea, roomExitArt, roomFlights, roomLook, roomPortals, type CityRoomId } from './cityRooms';
-import type { RoomLook } from '../art/roomLook';
+import type { RoomDecor, RoomLook, RoomZone } from '../art/roomLook';
+import { SHOP_ROOMS, shopArea, shopExitArt, shopExitAt, shopProps } from './shopRooms';
 import { villaOutMap } from './villaSite';
 
 /**
@@ -129,6 +130,9 @@ export interface FloorPlan {
   portals: Portal[];
   /** 자료로 더한 방(cityRooms.ts)의 겉모습. 있으면 바닥·벽·앞 턱을 이것으로 칠한다(style은 'plain'으로 둠). */
   look?: RoomLook;
+  /** 스타일 바닥 위에 얹는 구역 바닥과 스타일 벽 위에 얹는 벽 장식(2026-12-25 가게 안 다시 꾸미기, shopRooms.ts) */
+  zones?: readonly RoomZone[];
+  decor?: readonly RoomDecor[];
 }
 
 /** 1층 카페 ITS'room의 카운터. 오른쪽 벽을 따라 놓이고 손님은 앞(+y)에 선다. 바리스타 NPC가 뒤(19, 14)에 선다(npcs.ts). */
@@ -355,37 +359,10 @@ export const EXCHANGE_FURNITURE: Furniture[] = [
 ];
 
 /**
- * 상점 안(2026-11-15 사용자 요청 "상점도 건물 내부로 들어가서 팔거나 살 수 있도록"). 바닥 14×14칸(에이전트가 정함).
- * 바닥과 벽은 src/art/interior.ts의 'mart' 스타일, 소품은 디자인 세션이 그린 public/sprites/mart-*.png다.
- * 소품 자리는 디자인 세션이 그림으로 맞춰 본 배치를 그대로 썼다. 오른쪽 벽 가운데는 벽의 MART 판이 보이게 비운다.
+ * 상점 안(2026-11-15 사용자 요청 "상점도 건물 내부로 들어가서 팔거나 살 수 있도록"). 2026-12-25에 22 × 18칸으로 넓혀 다시 꾸몄다.
+ * 바닥과 벽의 바탕은 src/art/interior.ts의 'mart' 스타일이고, 구역 바닥·벽 장식·소품·가구는 shopRooms.ts에 있다.
  */
-export const MART_HALL: Area = [15, 15, 28, 28];
-const mart = (x: number, y: number) => ({ x: MART_HALL[0] + x, y: MART_HALL[1] + y });
-/** 계산대(땅 3×1, 앞면 +y). 상점 주인 NPC가 가운데 뒤에 선다(npcs.ts). */
-export const MART_COUNTER = { sprite: 'mart-counter' as const, ...mart(6, 3), w: 3, d: 1 };
-/** 진열대와 냉장고(장식, 지나갈 수 없음). -x가 없는 것은 오른쪽 벽(y 처음)에, -x는 왼쪽 벽(x 처음)에 붙는다. */
-export const MART_PROPS = [
-  MART_COUNTER,
-  { sprite: 'mart-shelf-fruit' as const, ...mart(1, 0), w: 2, d: 1 },
-  { sprite: 'mart-shelf-goods' as const, ...mart(3, 0), w: 2, d: 1 },
-  { sprite: 'mart-shelf-drinks' as const, ...mart(9, 0), w: 2, d: 1 },
-  { sprite: 'mart-fridge' as const, ...mart(11, 0), w: 1, d: 1 },
-  { sprite: 'mart-fridge' as const, ...mart(12, 0), w: 1, d: 1 },
-  { sprite: 'mart-shelf-fruit-x' as const, ...mart(0, 3), w: 1, d: 2 },
-  { sprite: 'mart-shelf-drinks-x' as const, ...mart(0, 6), w: 1, d: 2 },
-  { sprite: 'mart-shelf-goods-x' as const, ...mart(0, 9), w: 1, d: 2 },
-  { sprite: 'mart-fridge-x' as const, ...mart(0, 12), w: 1, d: 1 },
-  // 2026-11-16 다시 꾸미기(디자인 세션, interior-restyle.md). 냉동고·냉장고 둘레에는 interior.ts가 바닥에 찬 불빛을 그린다.
-  { sprite: 'mart-pallet' as const, x: 15, y: 15, w: 1, d: 1 },
-  { sprite: 'mart-freezer-x' as const, x: 15, y: 16, w: 1, d: 2 },
-  { sprite: 'mart-pallet' as const, x: 15, y: 20, w: 1, d: 1 },
-  { sprite: 'mart-freezer' as const, x: 20, y: 15, w: 2, d: 1 },
-  { sprite: 'mart-freezer' as const, x: 22, y: 15, w: 2, d: 1 },
-  { sprite: 'mart-coffee' as const, x: 28, y: 15, w: 1, d: 1 },
-  { sprite: 'mart-fridge-x' as const, x: 15, y: 26, w: 1, d: 1 },
-  { sprite: 'mart-baskets' as const, x: 28, y: 20, w: 1, d: 1 },
-  { sprite: 'mart-baskets' as const, x: 28, y: 24, w: 1, d: 1 },
-];
+export const MART_HALL: Area = shopArea('mart');
 
 /**
  * 대장간 안(2026-11-16, 사용자 "대장간도 안으로"). 상점 안과 같은 14×14칸이고 바닥과 벽은 src/art/interior.ts의 'smithy' 스타일,
@@ -432,7 +409,8 @@ export const KITCHEN_ROOM: Area = [15, 15, 36, 32];
  */
 export const EXIT_DOOR_FRAME = { w: 48, h: 81 } as const;
 export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: number }>> = {
-  mart: { u: 80, v: 103, row: 0 },
+  // 상점(2026-12-25 다시 꾸미기): 자리는 방 크기와 문 칸에서 셈한다(shopRooms.ts).
+  mart: shopExitArt('mart', 0),
   smithy: { u: 80, v: 103, row: 81 },
   labor: { u: 80, v: 103, row: 162 },
   farmcoop: { u: 80, v: 103, row: 243 },
@@ -477,7 +455,7 @@ const CLINIC_PROPS: Prop[] = [
 
 /**
  * 건물 안 소품(2026-11-16 사용자 "대장간 내부의 분위기가 매우 마음에 들었다. 해당 느낌으로 다른 건물들도", 디자인 세션 interior-restyle.md).
- * 건물처럼 바닥 아래 꼭짓점에 맞춰 놓고 지나갈 수 없다. 상점(MART_PROPS)과 대장간(SMITHY_PROPS)은 따로 있다. 7, 8층에는 두지 않았다.
+ * 건물처럼 바닥 아래 꼭짓점에 맞춰 놓고 지나갈 수 없다. 대장간(SMITHY_PROPS)은 따로 있다. 7, 8층에는 두지 않았다.
  */
 export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
   // 캠프파이어 맵(2026-11-28, campfire.ts): 화덕·통나무·의자·텐트·랜턴·장작더미·석쇠·나가는 아치
@@ -520,6 +498,7 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
   clinic: CLINIC_PROPS,
   // 주방(2026-12-24 다시 꾸미기): 설비와 식탁 자리는 kitchenRoom.ts
   kitchen: KITCHEN_PROPS,
+  mart: shopProps('mart'),
   farmcoop: [
     ...props('coop-counter', 3, 1, [21, 17]),
     ...props('coop-seeds', 2, 1, [15, 15]),
@@ -746,7 +725,9 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     area: MART_HALL,
     doorways: [],
     // 계산대 앞 창구는 상점 주인 NPC로 바꿨다(2026-11-28, npcs.ts).
-    portals: exitDoorPortals(MART_HALL, 'x', 22),
+    portals: exitDoorPortals(MART_HALL, 'x', shopExitAt('mart')),
+    zones: SHOP_ROOMS.mart.zones,
+    decor: SHOP_ROOMS.mart.walls,
   },
   smithy: {
     ...plain,

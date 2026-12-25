@@ -3,6 +3,7 @@ import { BLOCKS, footprintOf, isFlat, type BlockId } from '../blocks';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
 import { KITCHEN_FURNITURE } from './kitchenRoom';
+import { isShopRoom, shopFurniture } from './shopRooms';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { CAMP_TREES } from './campfire';
@@ -17,7 +18,6 @@ import {
   EXCHANGE_FURNITURE,
   FLOORS,
   isTower,
-  MART_PROPS,
   SMITHY_PROPS,
   ROOM_PROPS,
   LABOR_FURNITURE,
@@ -236,7 +236,8 @@ export function generateMap(id: MapId): GameMap {
     }
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구처럼 막되 깔개(납작한 것)는 밟고 지나간다.
     // 주방 안 가구(2026-12-24, kitchenRoom.ts)도 같은 길이다.
-    for (const { id: block, x, y } of id === 'kitchen' ? KITCHEN_FURNITURE : homeFurniture(id)) {
+    // 시작마을 가게 안 가구(2026-12-25, shopRooms.ts)도 같은 길이다.
+    for (const { id: block, x, y } of id === 'kitchen' ? KITCHEN_FURNITURE : isShopRoom(id) ? shopFurniture(id) : homeFurniture(id)) {
       if (isFlat(block)) continue;
       const { x0, y0, a, b } = footprintOf(block, x, y);
       for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
@@ -257,7 +258,6 @@ export function generateMap(id: MapId): GameMap {
         for (let x = tx0; x <= tx1; x++) solid[x + y * size] = 1;
       }
     }
-    if (id === 'mart') buildings.push(...MART_PROPS);
     if (id === 'smithy') buildings.push(...SMITHY_PROPS);
     // 건물 안 소품(2026-11-16 다시 꾸미기, 노동청·농협 안)
     buildings.push(...(ROOM_PROPS[id] ?? []));

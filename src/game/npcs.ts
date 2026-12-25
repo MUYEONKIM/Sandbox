@@ -81,7 +81,7 @@ const COOP_CLERK_ACTION = { frames: [2, 3, 4, 3, 4], frameMs: 180 };
 
 export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   mart: [
-    { id: 'shopkeeper', name: '상점 주인', x: 22, y: 17, face: '+y', opens: 'shop', stand: { x: 22, y: 19 }, row: 0, action: { frames: [2, 3, 3, 4], frameMs: 160 } },
+    { id: 'shopkeeper', name: '상점 주인', x: 31, y: 20, face: '+y', opens: 'shop', stand: { x: 31, y: 22 }, row: 0, action: { frames: [2, 3, 3, 4], frameMs: 160 } },
   ],
   smithy: [
     { id: 'smith', name: '대장장이', x: 17, y: 17, face: '+y', opens: 'forge-anvil', stand: { x: 17, y: 19 }, row: 1, action: { frames: [2, 2, 3, 4, 2, 2, 3, 4], frameMs: 130 } },

@@ -158,7 +158,7 @@ function pattern(kind: RoomLook['floor'], tones: readonly Color[], grout: Color)
 }
 
 /** 구역 바닥 한 점의 색. 구역 밖이거나 둥근 무늬의 바깥이면 null(아래 바닥이 보인다). */
-function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: number, sx: number, sy: number) => Color | null {
+export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: number, sx: number, sy: number) => Color | null {
   const style: FloorStyle = ROOM_FLOORS[id];
   const { tones, grout, border } = style;
   const inside = (gx: number, gy: number) => gx >= x0 && gy >= y0 && gx < x1 + 1 && gy < y1 + 1;

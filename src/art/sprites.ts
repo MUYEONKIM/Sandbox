@@ -424,6 +424,11 @@ const NAMES = [
   'kroom/crates',
   'kroom/hams',
   'kroom/bread',
+  // 시작마을 가게 안 소품(2026-12-25 다시 꾸미기, ChatGPT 그림, 공유 노트 round7-1225/shops-work). 그 가게에 들어갈 때만 읽는다(skipped, shopRooms.ts).
+  'shoproom/carts',
+  'shoproom/bakery',
+  'shoproom/toolstand',
+  'shoproom/potions',
   'kitchen/foods',
   'doors/village-doors',
   'doors/exit-doors',
@@ -2166,6 +2171,8 @@ function skipped(name: string) {
   if (name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('npc/')) return true;
   // 주방 안 소품은 주방에 들어갈 때 읽는다(2026-12-24, kitchenRoomSprites).
   if (name.startsWith('kroom/')) return true;
+  // 시작마을 가게 안 소품(2026-12-25, shoproom/)은 그 가게에 들어갈 때 읽는다(game/shopRooms.ts shopRoomSprites).
+  if (name.startsWith('shoproom/')) return true;
   // 자료로 더하는 건물과 건물 안 소품(2026-12-24, city/): 그 맵에 들어갈 때만 읽는다(hillMaps.ts hillSprites, cityRooms.ts roomSprites).
   if (name.startsWith('city/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
@@ -2246,7 +2253,7 @@ export async function ensureSprites(names: readonly SpriteName[]): Promise<void>
 
 /** 맵에 들어갈 때 읽는 대표 장소 그림(land/)과 그 짝(-x, 뒷모습 -back, -x-back) 가운데 목록에 있는 이름들. 다른 그림은 그 이름 하나 */
 export const spriteViews = (name: SpriteName): SpriteName[] =>
-  !/^(land|city|houses)\/|^villa\/house/.test(name) ? [name] : ['', '-x', '-back', '-x-back'].map((view) => `${name.replace(/-x$/, '')}${view}` as SpriteName).filter((view) => ALL.has(view));
+  !/^(land|city|houses|kroom|shoproom)\/|^villa\/house/.test(name) ? [name] : ['', '-x', '-back', '-x-back'].map((view) => `${name.replace(/-x$/, '')}${view}` as SpriteName).filter((view) => ALL.has(view));
 const ALL = new Set<string>(NAMES);
 
 /** 주방 안 소품 그림 이름들(2026-12-24): 주방에 들어가기 전에 ensureSprites로 읽는다(main.ts 처음 맵, GameScene.travel). */
@@ -2298,7 +2305,7 @@ export function groundPoint(name: SpriteName) {
     // 캠프파이어·크리스마스 그림은 바닥 아래 꼭짓점 줄이 비어 있어 그림 맨 아래 줄(높이 − 1)이 땅 줄이다(디자인 세션 14 campfire.json·xmas-art.json groundPointY).
     // 시작마을 B2 소품(town/, 2026-12-12)도 같다: 작은 소품은 받침 가운데가 칸 가운데에 오게 아래에 빈 줄을 두었다(make_town_props.py).
     const image =
-      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') || name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('kroom/') || name.startsWith('city/') ? sprite(name) : null;
+      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') || name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('kroom/') || name.startsWith('shoproom/') || name.startsWith('city/') ? sprite(name) : null;
     point = image ? { x: image.width / 2, y: image.height - (name.startsWith('ruin/') || name.startsWith('city/pk-') ? 9 : 1) } : findGroundPoint(name);
     groundPoints.set(name, point);
   }

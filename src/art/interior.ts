@@ -11,7 +11,6 @@ import {
   EXCHANGE_TICKERS,
   FLOORS,
   LADDER_BOARD_X,
-  MART_PROPS,
   ODDEVEN_BOARD_X,
   SNAIL_TRACK,
   type Doorway,
@@ -20,7 +19,8 @@ import {
   type TowerId,
 } from '../game/tower';
 import { frac, hash2, Pixels, ramp, shade, type Color } from './pixels';
-import { roomDecor, roomFloor, roomWall, type RoomLook } from './roomLook';
+import { ROOM_LOOKS, roomDecor, roomFloor, roomWall, zoneFloor, type RoomLook, type RoomZone } from './roomLook';
+import { shopProps } from '../game/shopRooms';
 import type { Art } from './props';
 
 /**
@@ -562,10 +562,10 @@ const COLD_LIGHT = 0xdcf2ff;
 
 /**
  * 상점 안 바닥: 반 칸 크기 테라초 타일(돌 조각이 박힌 흰 바닥)과 줄눈, 군데군데 끌린 자국.
- * 냉장고·냉동고 앞에는 찬 불빛이 번진다(MART_PROPS에서 자리를 읽는다).
+ * 냉장고·냉동고 앞에는 찬 불빛이 번진다(shopRooms.ts의 소품에서 자리를 읽는다).
  */
 function martFloor(painter: Painter): FloorShader {
-  const lights = MART_PROPS.filter((p) => /fridge|freezer/.test(p.sprite)).map((p) => ({
+  const lights = shopProps('mart').filter((p) => /chiller|drinks|freezer/.test(p.sprite)).map((p) => ({
     gx: p.x - painter.x0 + p.w / 2,
     gy: p.y - painter.y0 + p.d / 2,
   }));
@@ -660,6 +660,27 @@ function farmcoopFloor(): FloorShader {
     return c;
   };
 }
+
+/** 스타일 바닥 위에 구역 바닥(art/roomLook.ts ROOM_FLOORS)을 얹는다. 뒤에 적은 구역이 위다. 볕(sun)은 쓰지 않는다. */
+function zoned(base: FloorShader, zones?: readonly RoomZone[]): FloorShader {
+  if (!zones?.length) return base;
+  const over = zones.map(zoneFloor).reverse();
+  return (gx, gy, sx, sy) => {
+    for (const zone of over) {
+      const c = zone(gx, gy, sx, sy);
+      if (c !== null) return c;
+    }
+    return base(gx, gy, sx, sy);
+  };
+}
+
+/** 가게 안 벽 장식이 쓰는 색(창틀, 선반, 문). 스타일 벽과 어울리는 겉모습을 고른다. */
+const DECOR_LOOKS: Partial<Record<string, RoomLook>> = {
+  mart: ROOM_LOOKS.shop,
+  smithy: ROOM_LOOKS.attic,
+  labor: ROOM_LOOKS.study,
+  farmcoop: ROOM_LOOKS.house_cream,
+};
 
 /** 스타일마다 바닥. 상점(mart)과 대장간(smithy)은 tower.ts의 FloorPlan.style에 더해지면 쓰인다. */
 const FLOOR_SHADERS: Record<string, (painter: Painter, plan: FloorPlan) => FloorShader> = {
@@ -1610,6 +1631,13 @@ function* paintWalls(painter: Painter, plan: FloorPlan): Generator<void, void, v
   const shopWalls = SHOP_WALLS[style];
   if (shopWalls) {
     shopWalls(painter);
+    // 가게 안 벽 장식(2026-12-25, shopRooms.ts): 지금 보이는 벽의 것만 스타일 벽 위에 칠한다.
+    const sides: Record<Wall, number> = { right: 0, frontRight: 1, frontLeft: 2, left: 3 };
+    for (const piece of plan.decor ?? []) {
+      if (!painter.shows(piece[0])) continue;
+      const { u0, u1, v0, v1, color } = roomDecor(DECOR_LOOKS[style] ?? ROOM_LOOKS.shop, piece, sides[piece[0]], WALL_H);
+      painter.wallRect(piece[0], u0, u1, v0, v1, color);
+    }
     return;
   }
   if (style === 'casino') {
@@ -1960,7 +1988,7 @@ export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HT
   const plan = FLOORS[id];
   const painter = new Painter(plan.area, r, n);
   const { p } = painter;
-  const shader = plan.look ? roomShader(painter, plan, plan.look) : FLOOR_SHADERS[plan.style](painter, plan);
+  const shader = plan.look ? roomShader(painter, plan, plan.look) : zoned(FLOOR_SHADERS[plan.style](painter, plan), plan.zones);
   const edge = plan.look ? [...plan.look.edge] : EDGE_COLORS[plan.style];
   if (!r) yield* paintSlab(painter, shader, edge);
   else {

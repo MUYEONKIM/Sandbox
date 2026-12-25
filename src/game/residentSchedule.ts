@@ -173,7 +173,7 @@ export const PLACE_DOORS: Partial<Record<ResidentPlace, { door: { x: number; y: 
  */
 export const ROOM_DOORS: Record<RoomMap, { door: { x: number; y: number }; front: { x: number; y: number } }> = {
   tower1: { door: { x: 33, y: 23 }, front: { x: 32, y: 23 } },
-  mart: { door: { x: 29, y: 22 }, front: { x: 28, y: 22 } },
+  mart: { door: { x: 37, y: 24 }, front: { x: 36, y: 24 } },
   smithy: { door: { x: 29, y: 22 }, front: { x: 28, y: 22 } },
   farmcoop: { door: { x: 29, y: 22 }, front: { x: 28, y: 22 } },
   clinic: { door: { x: 29, y: 22 }, front: { x: 28, y: 22 } },
@@ -196,7 +196,7 @@ export const ROOM_SPOTS: Record<Exclude<RoomMap, 'campfire'>, readonly { x: numb
   // 같은 규칙(문·엘리베이터·주문 칸 3칸 밖, 바리스타 말 걸기 범위 밖, 가구에서 2칸 밖, 통로와 앉으러 가는 칸 밖)이고 네 방향 모두 그림 픽셀로 재어 몸이 가리지 않는다.
   // 로비 북쪽 (31, 15)는 돌린 보기 r1에서 자판기에 82px 가려 (24, 15)로 바꿨다. 주민은 cafe.ts 자리에도 앉는다.
   tower1: [{ x: 13, y: 19 }, { x: 18, y: 23 }, { x: 24, y: 23 }, { x: 24, y: 15 }, { x: 27, y: 30 }, { x: 16, y: 31 }],
-  mart: [{ x: 21, y: 24 }, { x: 28, y: 27 }, { x: 19, y: 28 }, { x: 23, y: 28 }, { x: 24, y: 24 }, { x: 19, y: 24 }],
+  mart: [{ x: 18, y: 20 }, { x: 21, y: 23 }, { x: 19, y: 29 }, { x: 25, y: 17 }, { x: 33, y: 17 }, { x: 28, y: 26 }],
   smithy: [{ x: 22, y: 21 }, { x: 20, y: 28 }, { x: 27, y: 28 }, { x: 26, y: 21 }, { x: 21, y: 24 }, { x: 24, y: 24 }],
   farmcoop: [{ x: 19, y: 23 }, { x: 24, y: 23 }, { x: 19, y: 24 }],
   clinic: [{ x: 20, y: 23 }, { x: 27, y: 18 }, { x: 19, y: 28 }, { x: 19, y: 25 }, { x: 21, y: 27 }],
