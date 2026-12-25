@@ -228,7 +228,8 @@ export function paintMineGround(run: MineRun, at: { x: number; y: number }, size
   const canvas = document.createElement('canvas');
   canvas.width = rect.width;
   canvas.height = rect.height;
-  const ctx = canvas.getContext('2d')!;
+  // CPU 쪽 캔버스로 칠한다: 텍스처로 올릴 때 GPU에서 되읽느라 50ms 넘게 멈추던 것이 없어진다.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const tiles = Array.from({ length: VARIANTS }, (_, i) => paintFloorTile(tone.floor, i));
   const { w, h } = run.layout;
   const dark = paintFloorTile(shade(tone.floor, 0.3), 0);

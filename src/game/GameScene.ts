@@ -1153,15 +1153,28 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     me: () => this.me,
     mapId: () => this.mapId,
     travel: (to, arrival) => this.travel(to, undefined, arrival),
-    dropGround: () => {
-      for (const k of [0, 1, 2, 3, 'none']) {
-        const key = `ground-mine-${k}`;
-        if (!this.textures.exists(key)) continue;
-        if (this.ground.texture.key === key) this.ground.setTexture('__DEFAULT');
-        this.textures.remove(key);
+    dropGround: (key) => {
+      if (!this.textures.exists(key)) return;
+      if (this.ground.texture.key === key) this.ground.setTexture('__DEFAULT');
+      this.textures.remove(key);
+    },
+    inMineView: (work) => {
+      const now = viewTurn();
+      const size = this.world.map.size;
+      setView(savedTurn('mine'), mapSize('mine'));
+      try {
+        work(mapSize('mine'));
+      } finally {
+        setView(now, size);
       }
     },
     art: (key, paint, x, y) => this.addMapArt(key, paint, x, y),
+    warm: (key, paint) => {
+      if (this.paintedArt.has(key)) return;
+      const art = paint();
+      this.paintedArt.set(key, art);
+      this.textures.addCanvas(key, art.canvas);
+    },
     setSolid: (x, y, on) => {
       this.world.map.solid[x + y * this.world.map.size] = on ? 1 : 0;
     },

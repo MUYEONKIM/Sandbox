@@ -121,14 +121,19 @@ export async function resumeMine() {
   current = state?.run ?? null;
 }
 
-/** generateMap('mine'): 벽은 허공, 바닥은 땅, 남은 바위·광맥과 모닥불·승강기는 막힌 칸 */
+/** generateMap('mine'): 벽은 막힌 허공, 바닥은 땅, 남은 바위·광맥과 모닥불·승강기는 막힌 칸 */
 export function fillMineMap(terrain: Uint8Array, solid: Uint8Array, size: number) {
   terrain.fill(Terrain.Void);
   const run = current;
   if (!run) return;
   const { rows } = run.layout;
   rows.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) if (row[x] === '.') terrain[x + MINE_AT.x + (y + MINE_AT.y) * size] = Terrain.Ground;
+    for (let x = 0; x < row.length; x++) {
+      const at = x + MINE_AT.x + (y + MINE_AT.y) * size;
+      if (row[x] === '.') terrain[at] = Terrain.Ground;
+      // 바위 벽은 총알도 막는다(허공이기만 하면 벽 너머로 쏠 수 있었다).
+      else solid[at] = 1;
+    }
   });
   const block = (p: readonly [number, number] | null) => {
     if (p) solid[p[0] + MINE_AT.x + (p[1] + MINE_AT.y) * size] = 1;
@@ -235,11 +240,15 @@ export interface MineHooks {
   mapId(): string;
   /** 화면을 어둡게 하고 맵을 옮긴다(광산 층을 넘을 때도 같은 길) */
   travel(to: 'mine' | 'quarry', arrival: { x: number; y: number }): void;
-  /** 구워 둔 광산 바닥 그림을 버린다(층마다 다시 굽는다) */
-  dropGround(): void;
+  /** 구워 둔 바닥 그림 하나를 버린다 */
+  dropGround(key: string): void;
+  /** 화면 방향을 잠깐 광산의 것으로 두고 부른다(들어가기 전에 바닥을 굽는다). 같은 프레임 안에 되돌린다 */
+  inMineView(work: (size: number) => void): void;
   /** 화면을 돌릴 때마다 부를 일(그림의 자리와 깊이를 다시 놓는다). 맵을 떠나면 잊는다 */
   onTurn(place: () => void): void;
   art(key: string, paint: () => Art, x: number, y: number): Phaser.GameObjects.Image;
+  /** art가 쓸 그림을 미리 만들어 올려 둔다 */
+  warm(key: string, paint: () => Art): void;
   setSolid(x: number, y: number, on: boolean): void;
   walkable(x: number, y: number): boolean;
   toast(title: string, detail?: string): void;
@@ -318,6 +327,16 @@ export class Mine {
         this.pin(arch, MINE_DOOR[1].x, MINE_DOOR[1].y, () => {
           const turn = viewTurn();
           arch.setVisible(turn === 0 || turn === 3).setFlipX(turn === 3);
+        });
+        // 처음 들어갈 때 한 프레임에 몰리지 않게 채석장에 서 있는 동안 그림을 하나씩 올려 둔다.
+        const names = Object.keys(FRAMES) as Frame[];
+        this.scene.time.addEvent({
+          delay: 50,
+          repeat: names.length - 1,
+          callback: () => {
+            const name = names.pop();
+            if (name) this.hooks.warm(`mine-s-${name}`, () => paintFrame(name));
+          },
         });
       });
     }
@@ -531,13 +550,20 @@ export class Mine {
     if (at && this.carried && (this.carried.x !== at.x || this.carried.y !== at.y - 6)) this.carried.setPosition(at.x, at.y - 6);
   }
 
-  /** 지금 층 바닥 그림의 이름(없으면 굽는다). 화면 방향마다 따로 굽고 층을 떠날 때 버린다(dropGround) */
-  ground(size: number) {
+  /** 구워 둔 바닥 그림(이름 → 그 층) */
+  private readonly grounds = new Map<string, MineRun>();
+  /** 판마다 다른 번호(바닥 그림 이름에 쓴다) */
+  private runSeq = 0;
+
+  /** 지금 층 바닥 그림의 이름(없으면 굽는다). 화면 방향마다 따로 굽고 층을 떠날 때 버린다. canvas는 미리 칠해 둔 것 */
+  ground(size: number, canvas?: HTMLCanvasElement) {
     const run = current;
-    const key = `ground-mine-${run ? viewTurn() : 'none'}`;
+    const key = run ? `ground-mine-${this.runSeq}-${viewTurn()}` : 'ground-mine-none';
     if (!this.scene.textures.exists(key)) {
-      if (run) this.scene.textures.addCanvas(key, paintMineGround(run, MINE_AT, size));
-      else {
+      if (run) {
+        this.scene.textures.addCanvas(key, canvas ?? paintMineGround(run, MINE_AT, size));
+        this.grounds.set(key, run);
+      } else {
         const blank = document.createElement('canvas');
         blank.width = blank.height = 2;
         this.scene.textures.addCanvas(key, blank);
@@ -558,7 +584,12 @@ export class Mine {
     this.carried = null;
     this.images.clear();
     this.target = null;
-    this.hooks.dropGround();
+    // 이미 다음 층 바닥을 구워 두었을 수 있으니 지금 판의 것이 아닌 것만 버린다.
+    for (const [key, run] of this.grounds) {
+      if (run === current) continue;
+      this.hooks.dropGround(key);
+      this.grounds.delete(key);
+    }
   }
 
   /** 금이 간 정도: 남은 체력이 줄수록 금이 많은 그림으로 바꾼다. 무른 바위는 부서진 더미로 */
@@ -585,7 +616,8 @@ export class Mine {
   /** 내 둘레 여덟 칸에서 칠 것을 고른다. want가 있으면 그 칸의 것만 */
   private near(want?: { x: number; y: number }) {
     const run = current;
-    if (!run) return null;
+    // 층을 넘는 동안에는 새 층의 자료와 옛 화면이 겹치므로 치지 않는다.
+    if (!run || this.moving) return null;
     const me = this.hooks.me().tile;
     let best: MineNode | null = null;
     for (const node of run.nodes) {
@@ -806,18 +838,26 @@ export class Mine {
       return;
     }
     this.state ??= await mineState();
-    this.show(result.run);
+    await this.show(result.run);
   }
 
-  private show(run: MineRun) {
+  private async show(run: MineRun) {
+    // 바닥 칠하기, 올리기, 맵 바꾸기를 서로 다른 프레임에 한다(한 번에 하면 처음 들어갈 때 100ms쯤 멈췄다).
+    const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 16));
+    let canvas: HTMLCanvasElement | undefined;
+    this.hooks.inMineView((size) => (canvas = paintMineGround(run, MINE_AT, size)));
+    await pause();
+    this.runSeq++;
     current = run;
+    this.hooks.inMineView((size) => this.ground(size, canvas));
+    await pause();
     this.hooks.travel('mine', { x: run.layout.start[0] + MINE_AT.x, y: run.layout.start[1] + MINE_AT.y });
   }
 
   private async recover() {
     if (this.moving) return;
     await resumeMine();
-    if (current) this.show(current);
+    if (current) await this.show(current);
     else void this.out();
   }
 
@@ -830,7 +870,7 @@ export class Mine {
       this.hooks.toast(...(FAILS[result.reason] ?? ['내려갈 수 없습니다', '잠시 후 다시 시도해 주세요']));
       return;
     }
-    this.show(result.run);
+    await this.show(result.run);
   }
 
   private async fire() {
