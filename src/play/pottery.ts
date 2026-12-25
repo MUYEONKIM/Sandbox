@@ -362,7 +362,11 @@ export function open(ctx: PlayContext): PlayWindow {
     if (phase !== 'shape' || finger !== null) return;
     e.preventDefault();
     finger = e.pointerId;
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // 이미 떨어진 손가락이면 잡지 못한다. 그대로 이어 간다.
+    }
     at(e);
     press(true);
   });

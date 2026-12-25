@@ -48,9 +48,9 @@ export const MARKET_ROOMS = {
       ['city/mk-r-pull', 8, 0, 2, 1],
       ['kroom/prep', 11, 0, 2, 1],
       ['city/ch-sacks', 13, 0, 1, 1],
-      ['kroom/counter', 3, 2, 3, 1],
+      ['kroom/pass', 3, 2, 2, 1],
       ['kroom/pass', 7, 2, 2, 1],
-      ['kroom/counter', 10, 2, 3, 1],
+      ['kroom/bar', 10, 2, 2, 1],
       ['city/ch-jars', 0, 2, 1, 1],
       ['city/mk-baskets', 0, 11, 1, 1],
     ],
@@ -175,6 +175,9 @@ export const MARKET_ROOMS = {
       ['city/mk-r-wheel', 3, 5, 2, 1],
       ['city/mk-r-wheel', 6, 5, 2, 1],
       ['city/mk-r-wheel', 9, 5, 2, 1],
+      // 물레 곁의 흙과 물
+      ['city/mk-tub', 2, 5, 1, 1],
+      ['city/mk-clay', 11, 5, 1, 1],
       // 다 구운 그릇
       ['city/hm-potshelf', 3, 10, 1, 1],
       ['city/mk-bowls', 4, 10, 1, 1],
@@ -185,7 +188,7 @@ export const MARKET_ROOMS = {
       ['city/hm-potshelf', 11, 10, 1, 1],
     ],
     furniture: [
-      ['rd_lamp_floor', 12, 4],
+      ['rd_lamp_floor', 2, 11],
       ['rd_bench_wood_1', 13, 9],
       ['rd_plant_olive', 15, 11],
       ['rd_plant_tall', 15, 3],
