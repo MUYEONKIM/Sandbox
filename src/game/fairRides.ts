@@ -84,7 +84,7 @@ const HUB = [0x4f9f9a, 0x2f6965, 0xe7c35a] as const;
 const BULB_DAY = 0xfff3c4;
 /** 한 칸의 화면 길이(px, 2:1 보기에서 칸 변) */
 const CELL = 17.9;
-const RIM_BULBS = 24;
+const RIM_BULBS = 36;
 
 interface Corner {
   left: number;
@@ -283,7 +283,7 @@ export class FairRides {
           const p = this.carAt(wh, i, turn);
           image.setPosition(p.x, p.y).setDepth(wh.depth + 0.02);
         });
-        if (blink !== this.blink && wh.bulbs.visible) this.paintRim(wh, blink);
+        if (wh.bulbs.visible) this.paintRim(wh, blink, turn);
       }
     }
     this.blink = blink;
@@ -387,8 +387,8 @@ export class FairRides {
     canvas.refresh();
   }
 
-  /** 밤의 테 불빛: 전구가 하나 걸러 번갈아 밝다. */
-  private paintRim(wh: Wheel, blink = 0) {
+  /** 밤의 불빛: 테의 전구는 하나 걸러 번갈아 밝고, 곤돌라마다 창에 불이 켜져 함께 돈다. */
+  private paintRim(wh: Wheel, blink = 0, turn = 0) {
     const tex = this.host.scene.textures.get('__fairrim') as Phaser.Textures.CanvasTexture;
     const ctx = tex.context;
     ctx.clearRect(0, 0, tex.width, tex.height);
@@ -400,6 +400,15 @@ export class FairRides {
       bulb(ctx, x, y, (i & 1) === blink);
     }
     bulb(ctx, Math.round(wh.hx), Math.round(wh.hy), true);
+    for (let i = 0; i < wh.def.cars; i++) {
+      const p = this.carAt(wh, i, turn);
+      const x = p.x - wh.wx + wh.hx;
+      const y = p.y - wh.wy + wh.hy;
+      ctx.fillStyle = 'rgba(255, 196, 110, 0.14)';
+      ctx.fillRect(x - 13, y + 4, 26, 30);
+      ctx.fillStyle = 'rgba(255, 214, 140, 0.4)';
+      ctx.fillRect(x - 9, y + 9, 18, 14);
+    }
     tex.refresh();
   }
 
