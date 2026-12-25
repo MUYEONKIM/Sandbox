@@ -68,6 +68,11 @@ export class Sights {
     return this.list.find((s) => Math.abs(tile.x - s.x) <= 1 && Math.abs(tile.y - s.y) <= 1);
   }
 
+  /** 이 칸에서 F로 열 볼거리의 칸(없으면 undefined). GameScene이 사람과의 거리와 견준다. */
+  near(tile: Tile): Tile | undefined {
+    return this.beside(tile);
+  }
+
   /** F: 볼거리 옆이면 연다. 열었으면 true */
   key() {
     const sight = this.beside(this.host.here());

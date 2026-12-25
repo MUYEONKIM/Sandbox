@@ -8079,9 +8079,36 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!this.npcs.all.length || this.seated) return false;
     if (this.farm && this.farmTarget()) return false;
     const npc = this.npcs.pick(this.me.tile, this.me.gridFacing);
-    if (!npc) return false;
+    if (!npc || this.handier(npc)) return false;
     this.talkTo(npc);
     return true;
+  }
+
+  /**
+   * 그 사람보다 손에 가까운 것이 있는지(2026-12-25): 망원경, 정류장, 타는 곳, 앉을 자리가 맞닿아 있고 사람보다 가까우면 F는 그것이 먼저다.
+   * 이야기 범위가 네 칸이라, 이것이 없으면 사람 가까이의 망원경과 타는 곳을 F로 쓸 수 없다. 같으면 사람이 먼저다.
+   * 언덕과 도시의 사람(DB에 글이 있는 NPC)에게만 본다. 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다(제가 정한 것).
+   */
+  private handier(npc: Npc) {
+    if (!npc.spec.sheet) return false;
+    const me = this.me.tile;
+    const limit = this.reachRank(npc.spec);
+    const things = [this.transit.near(me), this.sights.near(me)];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const tile = { x: me.x + dx, y: me.y + dy };
+        if (propSeatAt(this.mapId, tile.x, tile.y) && !this.world.isOccupied(tile.x, tile.y)) things.push(tile);
+      }
+    }
+    return things.some((thing) => thing !== undefined && this.reachRank(thing) < limit);
+  }
+
+  /** F로 고르는 차례(작을수록 먼저): 바라보는 칸 0, 그다음은 가로와 세로로 센 칸 수 + 1 */
+  private reachRank({ x, y }: Tile) {
+    const dx = x - this.me.tile.x;
+    const dy = y - this.me.tile.y;
+    const face = this.me.gridFacing;
+    return dx === face.dx && dy === face.dy ? 0 : 1 + Math.abs(dx) + Math.abs(dy);
   }
 
   /** 걸음을 멈춘 자리에서 F로 말을 걸 NPC의 대화창 일러스트를 미리 읽는다(npcPortrait.ts) */
@@ -8499,16 +8526,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (this.me.moving) return false;
     const me = this.me.tile;
-    const face = this.me.gridFacing;
     const tiles: Tile[] = [];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) tiles.push({ x: me.x + dx, y: me.y + dy });
-    const rank = ({ x, y }: Tile) => {
-      const dx = x - me.x;
-      const dy = y - me.y;
-      if (dx === face.dx && dy === face.dy) return 0;
-      return 1 + Math.abs(dx) + Math.abs(dy);
-    };
-    tiles.sort((a, b) => rank(a) - rank(b));
+    tiles.sort((a, b) => this.reachRank(a) - this.reachRank(b));
     // 맵 소품 자리(시작마을 캠프파이어 통나무, 캠프파이어 맵 통나무·의자, 2026-11-28): 블록이 아니라 맵 자료로 앉는다. 남이 앉은 자리는 건너뛴다.
     for (const tile of only ? [only] : tiles) {
       if (!propSeatAt(this.mapId, tile.x, tile.y)) continue;

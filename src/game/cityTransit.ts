@@ -211,6 +211,17 @@ export class CityTransit {
     return this.riding !== null;
   }
 
+  /** 이 칸에서 F로 쓸 정류장이나 타는 곳에서 가장 가까운 칸(없으면 undefined). GameScene이 사람과의 거리와 견준다. */
+  near(tile: Tile): Tile | undefined {
+    const spot = this.stopBeside(tile) ?? this.boardBeside(tile);
+    if (spot) return { x: spot.x, y: spot.y };
+    const ride = this.rideBeside(tile);
+    if (!ride) return undefined;
+    if (tile.x === ride.stand[0] && tile.y === ride.stand[1]) return tile;
+    const clamp = (v: number, from: number, size: number) => Math.min(Math.max(v, from), from + size - 1);
+    return { x: clamp(tile.x, ride.x, ride.w), y: clamp(tile.y, ride.y, ride.d) };
+  }
+
   private stopBeside(tile: Tile) {
     return this.stops.find((s) => beside(tile, s.x, s.y));
   }
