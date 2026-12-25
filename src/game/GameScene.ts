@@ -7559,12 +7559,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.groundUi.showMemo(result.memo, true);
   }
 
+  // 광산은 사람마다 따로이고 층마다 땅이 바뀌므로 바닥에 아무것도 놓지 않는다(아래 넷의 mine.inside).
   /** 0번 메모장: 쪽지를 써서 지금 선 칸에 놓는다(2026-11-13 사용자 요청). */
   private writeMemo() {
     if (!this.canAct) return;
     this.clearRoute();
     this.groundUi.openWriter(async (body) => {
-      if (this.traveling || this.down) return '지금은 놓을 수 없습니다.';
+      if (this.traveling || this.down || this.mine.inside) return '지금은 놓을 수 없습니다.';
       const { x, y } = this.me.tile;
       const result = await this.session.dropMemo(body, x, y);
       if (!result.ok) return dropFailText(result.reason);
@@ -7576,7 +7577,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 인벤토리의 '버리기': 골드를 지금 선 칸에 떨어뜨린다. 실패하면 까닭 문구 */
   async dropGold(amount: number): Promise<string | null> {
-    if (this.traveling || this.down) return '지금은 버릴 수 없습니다.';
+    if (this.traveling || this.down || this.mine.inside) return '지금은 버릴 수 없습니다.';
     const { x, y } = this.me.tile;
     const result = await this.session.dropGold(amount, x, y);
     if (!result.ok) return dropFailText(result.reason);
@@ -7589,7 +7590,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 거둔 작물·붕어·풀을 지금 선 칸에 버린다(2026-11-30 ②, 사용자 "땅에 떨어뜨려 주고받기"). 실패하면 까닭 문구 */
   async dropStuff(stuff: string, grade: Grade | null, count: number, name: string): Promise<string | null> {
-    if (this.traveling || this.down) return '지금은 버릴 수 없습니다.';
+    if (this.traveling || this.down || this.mine.inside) return '지금은 버릴 수 없습니다.';
     const { x, y } = this.me.tile;
     const result = await this.session.dropStuff(stuff, grade, count, x, y);
     if (!result.ok) return dropFailText(result.reason);
@@ -7609,7 +7610,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 주운 메모를 지금 선 칸에 다시 놓는다. 실패하면 까닭 문구 */
   private async placeHeldMemo(memo: HeldMemo): Promise<string | null> {
-    if (this.traveling || this.down) return '지금은 놓을 수 없습니다.';
+    if (this.traveling || this.down || this.mine.inside) return '지금은 놓을 수 없습니다.';
     const { x, y } = this.me.tile;
     const result = await this.session.placeMemo(memo.id, x, y);
     if (!result.ok) return dropFailText(result.reason);

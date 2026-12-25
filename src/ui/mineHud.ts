@@ -85,7 +85,7 @@ export class MineHud {
   /** 입구에서 승강기가 열려 있을 때: 내릴 층을 고른다 */
   pickFloor(floors: number[]) {
     this.modal?.close();
-    const modal = new Modal(this.root, 'adv-confirm', '몇 층으로 갈까요?');
+    const modal = new Modal(this.root, 'adv-confirm mine-lift', '몇 층으로 갈까요?');
     modal.button('취소', () => undefined);
     for (const floor of floors) modal.button(`${floor}층`, () => this.on.enter(floor), floor === floors[floors.length - 1]);
     this.modal = modal;

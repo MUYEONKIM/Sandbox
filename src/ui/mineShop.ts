@@ -61,7 +61,7 @@ export function openMineShop(root: HTMLElement, first: MineState, actions: MineS
     for (const craft of state.crafts) {
       // 곡괭이는 다음 단계 하나만 보인다. 가진 것은 '있음'으로 남긴다.
       if (craft.kind === 'pick' && !craft.have && craft.level !== state.pick + 1) continue;
-      const row = element('office-stash-row', list);
+      const row = element('office-stash-row mine-craft-row', list);
       element('office-stash-name', row, 'span').textContent = craft.name;
       const ore = names.get(craft.ore);
       element('office-stash-price', row, 'span').textContent = `${ore?.name ?? craft.ore} ${craft.count} · ${craft.gold.toLocaleString()}G`;

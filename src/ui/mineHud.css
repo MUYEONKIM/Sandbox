@@ -31,3 +31,14 @@
 .mine-hud .mine-food {
   white-space: nowrap;
 }
+/* 위쪽 가운데의 '서버에 연결하는 중' 띠가 광산 줄과 겹치지 않게 줄 아래로 내린다. */
+#hud:has(> .mine-hud:not([hidden])) > .connection {
+  top: 88px;
+}
+/* 층 고르기: 층이 넷이어도 '5층'이 두 줄로 꺾이지 않게 단추를 다음 줄로 넘긴다. */
+.modal.mine-lift .modal-buttons {
+  flex-wrap: wrap;
+}
+.modal.mine-lift .modal-button {
+  white-space: nowrap;
+}
