@@ -29,11 +29,11 @@ const MAP_ROWS = [
   'FFFFBBBB================g==RRRRRRRRRRRRRRRRRRRMM==4MMMMMMMMMMoMM', // 0
   'FFFFBBBB===================RRRRRRRRoRRRRRRRRRRMM===MMMMMMMMMMMMo', // 1
   'FFFFBBBBFRRR===RRRoRRRRoR=BBBBRRRoRRRRRRRRRRRMMM===MMMMMMMMMMMoM', // 2
-  'FoFFBBBBFFRR===RRoRRRRRRR=BBBBRRRRRRoRRRRRRRMMMM===MMMMMoBBBMMMM', // 3
-  'FFFFFFFFFFFR===RRRRRooRRR=BBBBRRoRoRRRRRRRRMMMMM===MMMMMMBBBMMMM', // 4
-  'FFFFFFFFFFFF===RRooRooRoo=BBBBRRRRRRRBBBBRMBBBBM===MMMMooMMMoooM', // 5
-  'FoFFFFFFFFFF===RRRRoRRoRR====ooRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 6
-  'FFFFFFFFFFFF===RRoRRRRRRo====RRRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 7
+  'FoFFBBBBFFRR===RRRRRRRRRR=BBBBRRRRRRoRRRRRRRMMMM===MMMMMoBBBMMMM', // 3
+  'FFFFFFFFFFFR===RRoRRooRRo=BBBBRRoRoRRRRRRRRMMMMM===MMMMMMBBBMMMM', // 4
+  'FFFFFFFFFFFF===oRooRooRoo=BBBBRRRRRRRBBBBRMBBBBM===MMMMooMMMoooM', // 5
+  'FoFFFFFFFFFF===RRRRRooRRR====ooRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 6
+  'FFFFFFFFFFFF===RRooRooRRo====RRRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 7
   'FFFFFFFFFFFF===RRRo===oR========RRoooBBBBMMBBBBM===MMMMMMMMMMMMM', // 8
   'FoFFFFFFFFFF=======================================MBBBMMMMMMMMM', // 9
   'FFFFFFFFFFFF=======================================MBBBoMMMMMMMM', // 10
@@ -176,16 +176,18 @@ export function townCell(x: number, y: number): string | null {
  * 2026-12-27 주방(43..46, 5..8): 텃밭 넷을 걷고 건물 16칸과 문 앞 통로 (47..49, 6..8)를 금지 칸으로 더했다(손으로 고침, 금지 1430칸). 서버 판은 SQL 20261227110000_kitchen_boards.sql.
  * 2026-12-25 빌라가 옮겨 간 빈터 (17..24, 2..7): 건물 48칸을 풀고 쉼터 장식 15칸만 금지 칸으로 두었다. 서쪽 길의 정류장 표지판 (5, 38)과 서는 칸 (5, 39)을 더했다(손으로 고침, 금지 1399칸).
  * 예전 빌라 문 앞 통로였던 칸은 그대로 금지 칸이다(판을 도구로 다시 만들 때 푼다). 서버 판은 이 묶음의 SQL(plains 판 셋)이다.
+ * 2026-12-25 쉼터 다듬기: 우물을 (15, 5)로, 다듬은 나무 둘을 (17, 4), (24, 4)로 옮기고 등 (18, 7), 디딤 바닥 넷 (20..21, 6..7), 벤치 둘의 앞 칸 (18, 6), (23, 6)을 더했다(손으로 고침, 금지 1406칸).
+ * 서버 판은 SQL 20261229410000_new_map_h_polish.sql.
  */
 const RESERVED_ROWS = [
   '0000111111110000000000011100000000000000000000001111100000000100', // 0
   '0000111111110000000000011100000000010000000000011111100000000001', // 1
   '0000111111110000001000010111110001000000000000011111100000000010', // 2
-  '0100111101000000010000000111110000001000000000011111000011110000', // 3
-  '0000000000000000000011000011110010100000000000011111000001110000', // 4
-  '0000000000000000011011011011110000000111100111111111000111111110', // 5
-  '0100000000000000000100100011111000001111100111111110000011111000', // 6
-  '0000000000000000010000001111110000001111100111111100000001110000', // 7
+  '0100111101000000000000000111110000001000000000011111000011110000', // 3
+  '0000000000000000010011001011110010100000000000011111000001110000', // 4
+  '0000000000000001011011011011110000000111100111111111000111111110', // 5
+  '0100000000000000001011010011111000001111100111111110000011111000', // 6
+  '0000000000000000011011001111110000001111100111111100000001110000', // 7
   '0000000000000000001111100011100000111111100111111100000001110000', // 8
   '0100000000000000001111100011100000000111100000000000111000000000', // 9
   '0000000000000000000011100000000000001111100000000000111100000000', // 10
@@ -268,16 +270,17 @@ export const TOWN_RESERVED: readonly { x: number; y: number }[] = (() => {
  * 칸 340개 가운데 지우면 풀리는 칸 327, 계속 막는 칸 13. 만드는 법(커밋 안 함): art-source/town-look/open/decor.js(크리스마스 켬·끔) → 공유 노트 boards.py.
  * 2026-12-27 주방: 텃밭 조각 넷(8칸)을 빼고 건물 16칸을 '#'으로 했다(조각 306개, 칸 332개, '#' 530개).
  * 2026-12-25 빌라 빈터: 건물 48칸의 '#'을 풀고 쉼터 조각 12개(15칸)를 더했다. 정류장 표지판 (5, 38)은 지울 수 없는 '#'이다(조각 318개, 칸 347개, '#' 483개).
+ * 2026-12-25 쉼터 다듬기: 우물과 다듬은 나무 둘을 옮기고 등 하나와 디딤 바닥 넷을 더했다(조각 323개, 칸 352개).
  */
 const DECOR_ROWS = [
   '0000####000000000000000000000000000000000000000000#0000000000a00', // 0
   '0000####000000000000000000000000000a000000000000000000000000000a', // 1
   '0000####0000000000a0000a00####000a0000000000000000000000000000a0', // 2
-  '0a00####000000000a00000000####000000a0000000000000000000a###0000', // 3
-  '00000000000000000000ab0000####00a0a0000000000000000000000###0000', // 4
-  '00000000000000000aa0de0aa0####0000000####00####00000000ab000abc0', // 5
-  '0a00000000000000000a00a000000aa00000a####00####00000000000000000', // 6
-  '00000000000000000a000000a00000000000a####00####00000000000000000', // 7
+  '0a00####000000000000000000####000000a0000000000000000000a###0000', // 3
+  '00000000000000000a00ab00a0####00a0a0000000000000000000000###0000', // 4
+  '000000000000000a0aa0de0aa0####0000000####00####00000000ab000abc0', // 5
+  '0a000000000000000000aa0000000aa00000a####00####00000000000000000', // 6
+  '00000000000000000aa0aa00a00000000000a####00####00000000000000000', // 7
   '000000000000000000a000A00000000000aba####00####00000000000000000', // 8
   '0a00000000000000000000000000000000000000000000000000###000000000', // 9
   '0000000000000000000000000000000000000000000000000000###a00000000', // 10
@@ -454,8 +457,8 @@ export function townZoneOf(x: number, y: number): TownZoneId | null {
  */
 type RawProp = readonly [id: string, x: number, y: number, w: number, d: number, season?: 's' | 'a'];
 const RAW_PROPS: readonly RawProp[] = [
-  // 빌라가 옮겨 간 빈터의 쉼터(2026-12-25): 덩굴 정자, 우물, 가로수 둘
-  ['HA', 20, 4, 2, 2], ['HW', 17, 3, 1, 1], ['O7', 18, 2, 1, 1], ['O7', 23, 2, 1, 1],
+  // 빌라가 옮겨 간 빈터의 쉼터(2026-12-25): 덩굴 정자, 우물, 가로수 둘, 디딤돌 옆 등
+  ['HA', 20, 4, 2, 2], ['HW', 15, 5, 1, 1], ['O7', 18, 2, 1, 1], ['O7', 23, 2, 1, 1], ['1', 18, 7, 1, 1],
   ['N2', 21, 17, 1, 1], ['N2', 34, 17, 1, 1], ['N2', 34, 30, 1, 1], ['1', 33, 18, 1, 1], ['1', 33, 29, 1, 1], ['O2', 34, 24, 1, 1],
   ['N2', 18, 8, 1, 1], ['N2', 22, 8, 1, 1], ['N2', 30, 6, 1, 1], ['P4', 27, 15, 1, 1], ['N2', 16, 17, 1, 1], ['N2', 11, 18, 1, 1],
   ['N2', 11, 20, 1, 1], ['O7', 1, 3, 1, 1], ['O7', 1, 6, 1, 1], ['O7', 1, 9, 1, 1], ['P6', 33, 2, 1, 1], ['O7', 35, 1, 1, 1],
@@ -494,8 +497,8 @@ const PROP_ART: Readonly<Record<string, { sprite: string; snow?: string }>> = {
   '64': { sprite: 'smithy-barrel' },
   '69': { sprite: 'xmas/snowman' },
   '70': { sprite: 'xmas/gifts' },
-  HA: { sprite: 'town/rest-arbor' },
-  HW: { sprite: 'town/rest-well' },
+  HA: { sprite: 'town/rest-arbor', snow: 'town/rest-arbor-snow' },
+  HW: { sprite: 'town/rest-well', snow: 'town/rest-well-snow' },
   N2: { sprite: 'town/planter-stone', snow: 'town/planter-stone-snow' },
   O1: { sprite: 'town/bollard' },
   O2: { sprite: 'town/trash-bin' },
@@ -552,6 +555,8 @@ export const TOWN_BENCHES: readonly { x: number; y: number; f: 0 | 1 | 2 | 3 }[]
     [32, 24, 2], [32, 25, 2], [32, 21, 2], [32, 22, 2], [28, 27, 3], [29, 27, 3], [29, 6, 2], [31, 53, 1], [36, 53, 1],
     [30, 41, 1], [39, 41, 1], [54, 37, 0], [59, 38, 2], [57, 35, 1], [56, 40, 3], [48, 57, 0], [48, 59, 0], [53, 53, 1],
     [58, 53, 1], [63, 58, 2], [54, 63, 3], [57, 63, 3],
+    // 쉼터 정자 양옆(2026-12-25, 앉는 자리 차례가 밀리지 않게 맨 뒤)
+    [18, 5, 1], [23, 5, 1],
   ] as const
 ).map(([x, y, f]) => ({ x, y, f }));
 /** 칸 (x, y)에 선 벤치의 f(없으면 -1) */
@@ -583,11 +588,13 @@ export const TOWN_STOOLS: readonly { x: number; y: number }[] = TOWN_PROPS.filte
  * 그림은 블록과 같은 길(GameScene.showTownFurniture → dressBlock)로 그려 Q/E로 돌리면 그 방향 그림이 된다. 의자 번호 _1 앞이 +y, _2 +x, _3 −y, _4 −x(탁자 쪽).
  */
 export const TOWN_FURNITURE: readonly { id: BlockId; x: number; y: number }[] = [
-  // 빌라가 옮겨 간 빈터의 쉼터(2026-12-25): 정자 양옆 벤치와 꽃
-  { id: 'rd_bench_wood_1', x: 18, y: 5 },
-  { id: 'rd_bench_wood_1', x: 23, y: 5 },
-  { id: 'hd_topiary', x: 19, y: 6 },
-  { id: 'hd_topiary', x: 22, y: 6 },
+  // 빌라가 옮겨 간 빈터의 쉼터(2026-12-25): 길에서 정자까지 디딤돌 넷(걸을 수 있음), 다듬은 나무와 꽃. 벤치는 TOWN_BENCHES
+  { id: 'rd_tile_town_slab', x: 20, y: 6 },
+  { id: 'rd_tile_town_slab', x: 21, y: 6 },
+  { id: 'rd_tile_town_slab', x: 20, y: 7 },
+  { id: 'rd_tile_town_slab', x: 21, y: 7 },
+  { id: 'hd_topiary', x: 17, y: 4 },
+  { id: 'hd_topiary', x: 24, y: 4 },
   { id: 'hd_hydrangea_1', x: 17, y: 7 },
   { id: 'hd_hydrangea_3', x: 24, y: 7 },
   { id: 'hd_tulip', x: 17, y: 5 },
@@ -681,9 +688,9 @@ export const TOWN_WATER: readonly { x: number; y: number }[] = (
 export const TOWN_STOPS: readonly { name: string; x: number; y: number; stand: readonly [number, number]; sprite: SpriteName }[] = [
   { name: '시작마을', x: 5, y: 38, stand: [5, 39], sprite: 'town/bus-sign' },
 ];
-/** 가구·난간이 막는 칸(map.ts가 solid로) */
+/** 가구·난간이 막는 칸(map.ts가 solid로). 바닥 타일(디딤돌)은 막지 않는다 */
 export const TOWN_FIXTURE_CELLS: readonly { x: number; y: number }[] = [
-  ...TOWN_FURNITURE.map(({ x, y }) => ({ x, y })),
+  ...TOWN_FURNITURE.filter(({ id }) => !id.startsWith('rd_tile_')).map(({ x, y }) => ({ x, y })),
   ...TOWN_RAILS.flatMap(([, cells]) => cells.map(([x, y]) => ({ x, y }))),
 ];
 const RAIL_AT: ReadonlySet<number> = new Set(TOWN_RAILS.flatMap(([, cells]) => cells.map(([x, y]) => x + y * PLAINS_SIZE)));

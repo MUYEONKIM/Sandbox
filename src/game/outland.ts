@@ -67,6 +67,8 @@ export interface Outland {
    * 길 끝에서 나가는 길은 굽이지지 않고 곧게 간다. 맵의 끝에는 벼랑이 없으므로 담장이나 울타리로 막아 보인다.
    */
   flat?: true;
+  /** flat과 함께 쓴다. 맵 끝에서 단이 바뀌는 자리의 경계를 맵 밖으로 곧게 잇는다(적지 않으면 낮은 단이 대각으로 번져 경계가 톱니로 보인다, 2026-12-25). */
+  square?: true;
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
 }
@@ -293,7 +295,9 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       if (!ring) continue;
       for (const k of ring) {
         let low = 99;
-        for (const s of [-1, 1, -span, span, -span - 1, -span + 1, span - 1, span + 1]) if (away[k + s] < away[k] && base[k + s] < low) low = base[k + s];
+        // square: 변을 맞댄 안쪽 칸의 단을 먼저 잇는다(단이 바뀌는 경계가 맵의 변에 수직으로 곧게 나감). 그런 칸이 없는 귀퉁이만 대각 이웃을 본다.
+        if (out.square) for (const s of [-1, 1, -span, span]) if (away[k + s] < away[k] && base[k + s] < low) low = base[k + s];
+        if (low === 99) for (const s of [-1, 1, -span, span, -span - 1, -span + 1, span - 1, span + 1]) if (away[k + s] < away[k] && base[k + s] < low) low = base[k + s];
         base[k] = low === 99 ? 0 : low;
       }
     }
