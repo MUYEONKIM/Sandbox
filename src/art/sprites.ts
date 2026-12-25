@@ -1325,6 +1325,7 @@ const NAMES = [
   'city/fr-ticket-x-back',
   'city/fr-blank',
   'city/fr-spot',
+  'city/fr-post',
   'city/fr-gondola',
   'city/fr-gondola-b',
   'city/fr-gondola-c',

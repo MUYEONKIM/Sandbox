@@ -309,6 +309,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/fr-wheelbase': [{ look: 'homes_lantern', gx: 3.2, gy: 0.6 }, { look: 'fair_wheel', gx: 2, gy: -0.5 }],
   // 회전목마 자리(빈 그림 6 × 6칸)의 가운데
   'city/fr-spot': [{ look: 'fair_ride', gx: 3, gy: 3 }],
+  // 아치 문의 기둥 자리(빈 그림 한 칸)
+  'city/fr-post': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
   'city/pk-gate': [{ look: 'lake_gate', gx: 0.5, gy: 0.5 }],
   'city/pk-pavilion': [
     { look: 'paper_lantern', gx: 0.4, gy: 2.7 },

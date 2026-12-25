@@ -43,8 +43,8 @@ insert into public.map_closed_rows (map, y, cells) values
   ('fairgate', 10, '1010111110000000000000010100'),
   ('fairgate', 11, '1110000000000000000110000111'),
   ('fairgate', 12, '1110010001010000100011111110'),
-  ('fairgate', 13, '1110001000000000000011111010'),
-  ('fairgate', 14, '1100000000100000011111111101'),
+  ('fairgate', 13, '1110001001000000001011111010'),
+  ('fairgate', 14, '1100000000000000001111111101'),
   ('fairgate', 15, '1010000000000000010011111110'),
   ('fairgate', 16, '111011011001tttt100111111011'),
   ('fairgate', 17, '0111110011001111001001001111'),
@@ -156,7 +156,7 @@ end $$;
 commit;
 
 select
-  (select count(*) = 28 and min(r.y) = 0 and max(r.y) = 27 and min(char_length(r.cells)) = 28 and max(char_length(r.cells)) = 28 and md5(string_agg(r.cells, '' order by r.y)) = '70bf108f3a02052076eaaad19450cdb2'
+  (select count(*) = 28 and min(r.y) = 0 and max(r.y) = 27 and min(char_length(r.cells)) = 28 and max(char_length(r.cells)) = 28 and md5(string_agg(r.cells, '' order by r.y)) = 'bd683b4e9a9d575a2d840cc2ac8c4465'
     from public.map_closed_rows r where r.map = 'fairgate')
     and (select count(*) = 28 and min(r.y) = 0 and max(r.y) = 27 and min(char_length(r.cells)) = 28 and max(char_length(r.cells)) = 28 and md5(string_agg(r.cells, '' order by r.y)) = '62908574dee5a035a59e4a6e32a5001e'
     from public.map_closed_rows r where r.map = 'fairround')
@@ -164,7 +164,7 @@ select
     from public.map_closed_rows r where r.map = 'fairwheel')
     and (select count(*) = 28 and min(r.y) = 0 and max(r.y) = 27 and min(char_length(r.cells)) = 28 and max(char_length(r.cells)) = 28 and md5(string_agg(r.cells, '' order by r.y)) = '6017517c82dcc0c2f233bb346bf4c8b2'
     from public.map_closed_rows r where r.map = 'riverbridge') as board_match,
-  public.map_block_open('fairgate', 9, 14, 0, 'stone') and public.map_block_open('fairgate', 9, 14, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 10, 14, 0, 'stone') and not public.map_block_open('fairgate', 10, 14, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 28, 1, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 1, 28, 0, 'rd_tile_birch') and public.map_block_open('fairgate', 12, 16, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 12, 16, 0, 'stone') and not public.map_block_open('fairgate', 12, 16, 1, 'rd_tile_birch') and not public.map_block_open('fairgate', 21, 12, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 22, 14, 0, 'rd_tile_birch')
+  public.map_block_open('fairgate', 9, 14, 0, 'stone') and public.map_block_open('fairgate', 9, 14, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 18, 14, 0, 'stone') and not public.map_block_open('fairgate', 18, 14, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 28, 1, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 1, 28, 0, 'rd_tile_birch') and public.map_block_open('fairgate', 12, 16, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 12, 16, 0, 'stone') and not public.map_block_open('fairgate', 12, 16, 1, 'rd_tile_birch') and not public.map_block_open('fairgate', 21, 12, 0, 'rd_tile_birch') and not public.map_block_open('fairgate', 22, 14, 0, 'rd_tile_birch')
     and public.map_block_open('fairround', 9, 14, 0, 'stone') and public.map_block_open('fairround', 9, 14, 0, 'rd_tile_birch') and not public.map_block_open('fairround', 11, 14, 0, 'stone') and not public.map_block_open('fairround', 11, 14, 0, 'rd_tile_birch') and not public.map_block_open('fairround', 28, 1, 0, 'rd_tile_birch') and not public.map_block_open('fairround', 1, 28, 0, 'rd_tile_birch') and not public.map_block_open('fairround', 15, 18, 0, 'rd_tile_birch') and not public.map_block_open('fairround', 13, 17, 0, 'rd_tile_birch')
     and public.map_block_open('fairwheel', 10, 15, 0, 'stone') and public.map_block_open('fairwheel', 10, 15, 0, 'rd_tile_birch') and not public.map_block_open('fairwheel', 13, 15, 0, 'stone') and not public.map_block_open('fairwheel', 13, 15, 0, 'rd_tile_birch') and not public.map_block_open('fairwheel', 30, 1, 0, 'rd_tile_birch') and not public.map_block_open('fairwheel', 1, 30, 0, 'rd_tile_birch') and public.map_block_open('fairwheel', 13, 16, 0, 'rd_tile_birch') and not public.map_block_open('fairwheel', 13, 16, 0, 'stone') and not public.map_block_open('fairwheel', 13, 16, 1, 'rd_tile_birch') and not public.map_block_open('fairwheel', 17, 9, 0, 'rd_tile_birch') and not public.map_block_open('fairwheel', 14, 9, 0, 'rd_tile_birch')
     and public.map_block_open('riverbridge', 9, 14, 0, 'stone') and public.map_block_open('riverbridge', 9, 14, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 18, 14, 0, 'stone') and not public.map_block_open('riverbridge', 18, 14, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 28, 1, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 1, 28, 0, 'rd_tile_birch') and public.map_block_open('riverbridge', 12, 15, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 12, 15, 0, 'stone') and not public.map_block_open('riverbridge', 12, 15, 1, 'rd_tile_birch') as rule_ok,
