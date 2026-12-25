@@ -28,10 +28,10 @@ import { XMAS } from './xmasFlag';
 const MAP_ROWS = [
   'FFFFBBBB================g==RRRRRRRRRRRRRRRRRRRMM==4MMMMMMMMMMoMM', // 0
   'FFFFBBBB===================RRRRRRRRoRRRRRRRRRRMM===MMMMMMMMMMMMo', // 1
-  'FFFFBBBBFRRR===RRRoRRRRoR=BBBBRRRoRRRRRRRRRRRMMM===MMMMMMMMMMMoM', // 2
-  'FoFFBBBBFFRR===RRRRRRRRRR=BBBBRRRRRRoRRRRRRRMMMM===MMMMMoBBBMMMM', // 3
-  'FFFFFFFFFFFR===RRoRRooRRo=BBBBRRoRoRRRRRRRRMMMMM===MMMMMMBBBMMMM', // 4
-  'FFFFFFFFFFFF===oRooRooRoo=BBBBRRRRRRRBBBBRMBBBBM===MMMMooMMMoooM', // 5
+  'FFFFBBBBFRRR===RRRoRRRRoR=ooooRRRoRRRRRRRRRRRMMM===MMMMMMMMMMMoM', // 2
+  'FoFFBBBBFFRR===RRRRRRRRRR=ooooRRRRRRoRRRRRRRMMMM===MMMMMoBBBMMMM', // 3
+  'FFFFFFFFFFFR===RRoRRooRRo=ooooRRoRoRRRRRRRRMMMMM===MMMMMMBBBMMMM', // 4
+  'FFFFFFFFFFFF===oRooRooRoo=ooooRRRRRRRBBBBRMBBBBM===MMMMooMMMoooM', // 5
   'FoFFFFFFFFFF===RRRRRooRRR====ooRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 6
   'FFFFFFFFFFFF===RRooRooRRo====RRRRRRRoBBBBMMBBBBM===MMMMMMMMMMMMM', // 7
   'FFFFFFFFFFFF===RRRo===oR========RRoooBBBBMMBBBBM===MMMMMMMMMMMMM', // 8
@@ -57,15 +57,15 @@ const MAP_ROWS = [
   'TBBBB==========WWWWCC==============PoMBBBBBB===================g', // 28
   'TTTTTTTT==WWWWWWWWWCC============o=PPPBBBBBB=======PPPPPPPPPPPPP', // 29
   'ToTTBBBB==WWWWWWoWWCC============ooPPPBBBBBB=======PPPPPPPPPPPPP', // 30
-  'TooTBBBB==WWWWWWWWWCCCCC==BBBBBBooCPPPBBBBBB=======PPPPPPPPPPPPo', // 31
-  'TTTTBBBB==WWWWWWWWWCCCCG==BBBBBBPoPPPPPooPoPPPPP===PPPoPPoPPoPPP', // 32
-  'TTTWBBBB==WWWWWWoWWWCCGG==BBBBBBPPoPPPPPPPPPPPPP===PPPPPPPPPPPPP', // 33
-  'TTWWWWWWWWoWWWWWWWWWWGGG==BBBBBBGPPPPPPPPPPPPPPP===PPPPPPPPPPPPP', // 34
-  'TooWWWWWWWoWWWWWWWWWWGGG==BBBBBBGGPoPPPPPPPPPPPP===PPPPPPoPPPPPo', // 35
-  'WWWWWWWWWWoWWWWWWWWBBBGG==BBBBBBGGGPPBBBBPPPPPPP===PPPPPPPPPPPPP', // 36
-  'WoooooooWWoWWWWWWWoBBBGG=======GGGGGPBBBBPPPPPPP===PPPoPooPPPPPP', // 37
+  'TooTBBBB==WWWWWWWWWCCCCC==ooooooooCPPPBBBBBB=======PPPPPPPPPPPPo', // 31
+  'TTTTBBBB==WWWWWWWWWCCCCG==ooooooPoPPPPPooPoPPPPP===PPPoPPoPPoPPP', // 32
+  'TTTWBBBB==WWWWWWoWWWCCGG==ooooooPPoPPPPPPPPPPPPP===PPPPPPPPPPPPP', // 33
+  'TTWWWWWWWWoWWWWWWWWWWGGG==ooooooGPPPPPPPPPPPPPPP===PPPPPPPPPPPPP', // 34
+  'TooWWWWWWWoWWWWWWWWWWGGG==ooooooGGPoPPPPPPPPPPPP===PPPPPPoPPPPPo', // 35
+  'WWWWWWWWWWoWWWWWWWWBBBGG==ooooooGGGPPBBBBPPPPPPP===PPPPPPPPPPPPP', // 36
+  'WoooooooWWoWWWWWWWoBBBGG=======GGGGGPBBBBooPPPPP===PPPoPooPPPPPP', // 37
   'WWWWWoWW==WWWWWWWWWBBBGG=======GGGGGGBBBB==========PPPPPooPoPPPP', // 38
-  '==========================GGGGGGGGGGGBBBB==========oPPPPPPPPPPPo', // 39
+  '==========================GGGGGGGGGGGBBBBo=========oPPPPPPPPPPPo', // 39
   'g=========================GGGGGGGGGGGGGPPPPPPPPP===PPPPPoPPPPPPP', // 40
   'WWWoooooooWWWWWWWWWWWGGG==GGGGoGGGGGGGGoPPPPPPPP===PPPPPPPPPPPPP', // 41
   'WWWooooWooWWWWWWWooWoooG==GGGGGGGGGGGGGGGPPPPPPP===PPPPPPPPPPPPP', // 42
@@ -271,14 +271,15 @@ export const TOWN_RESERVED: readonly { x: number; y: number }[] = (() => {
  * 2026-12-27 주방: 텃밭 조각 넷(8칸)을 빼고 건물 16칸을 '#'으로 했다(조각 306개, 칸 332개, '#' 530개).
  * 2026-12-25 빌라 빈터: 건물 48칸의 '#'을 풀고 쉼터 조각 12개(15칸)를 더했다. 정류장 표지판 (5, 38)은 지울 수 없는 '#'이다(조각 318개, 칸 347개, '#' 483개).
  * 2026-12-25 쉼터 다듬기: 우물과 다듬은 나무 둘을 옮기고 등 하나와 디딤 바닥 넷을 더했다(조각 323개, 칸 352개).
+ * 2026-12-25 번화가로 옮기기: 거래소 36칸과 성형외과 16칸의 '#'을 풀고 분수 마당(분수 9칸은 '#'), 화원 뜰, 주점 앞 조각을 더했다(SQL 20261230100000).
  */
 const DECOR_ROWS = [
   '0000####000000000000000000000000000000000000000000#0000000000a00', // 0
   '0000####000000000000000000000000000a000000000000000000000000000a', // 1
-  '0000####0000000000a0000a00####000a0000000000000000000000000000a0', // 2
-  '0a00####000000000000000000####000000a0000000000000000000a###0000', // 3
-  '00000000000000000a00ab00a0####00a0a0000000000000000000000###0000', // 4
-  '000000000000000a0aa0de0aa0####0000000####00####00000000ab000abc0', // 5
+  '0000####0000000000a0000a00aaba000a0000000000000000000000000000a0', // 2
+  '0a00####000000000000000000adea000000a0000000000000000000a###0000', // 3
+  '00000000000000000a00ab00a0aaaa00a0a0000000000000000000000###0000', // 4
+  '000000000000000a0aa0de0aa0aaaa0000000####00####00000000ab000abc0', // 5
   '0a000000000000000000aa0000000aa00000a####00####00000000000000000', // 6
   '00000000000000000aa0aa00a00000000000a####00####00000000000000000', // 7
   '000000000000000000a000A00000000000aba####00####00000000000000000', // 8
@@ -304,15 +305,15 @@ const DECOR_ROWS = [
   '0####0000000000000000000000000000000a0######00000000000000000000', // 28
   '000000000000000000000000000000000a0000#######0000000000000000000', // 29
   '0a00####00000000a0000000000000000aa000######0#000000000000000000', // 30
-  '0aa0####000000000000000000######aa0000######0000000000000000000a', // 31
-  '##00####000000000000000000######0a00000ab0a00000000000a00a00a000', // 32
-  '##00####00000000a000000000######00a00000000000000000000000000000', // 33
-  '0000000000a000000000000000######00000000000000000000000000000000', // 34
-  '0ab0000000a000000000000000######000a000000000000000000000a00000a', // 35
-  '0000000000a00000000###0000######00000####00000000000000000000000', // 36
-  '0abaBAAa00a0000000a###000000000000000####0000000000000a0ab000000', // 37
+  '0aa0####000000000000000000aaaaaaaa0000######0000000000000000000a', // 31
+  '##00####000000000000000000a###aa0a00000ab0a00000000000a00a00a000', // 32
+  '##00####00000000a000000000a###Aa00a00000000000000000000000000000', // 33
+  '0000000000a000000000000000a###aa00000000000000000000000000000000', // 34
+  '0ab0000000a000000000000000aaAaaa000a000000000000000000000a00000a', // 35
+  '0000000000a00000000###0000aaaaaa00000####00000000000000000000000', // 36
+  '0abaBAAa00a0000000a###000000000000000####aa00000000000a0ab000000', // 37
   '00000#0000000000000###000000000000000####000000000000000de0a0000', // 38
-  '0000000000000000000000000000000000000####0000000000a00000000000a', // 39
+  '0000000000000000000000000000000000000####a000000000a00000000000a', // 39
   '00000000000000000000000000000000000000000000000000000000a0000000', // 40
   '000Aaaaaaa00000000000000000000a00000000a000000000000000000000000', // 41
   '000aabc0aa0000000aa0aaa00000000000000000000000000000000000000000', // 42
@@ -457,6 +458,8 @@ export function townZoneOf(x: number, y: number): TownZoneId | null {
  */
 type RawProp = readonly [id: string, x: number, y: number, w: number, d: number, season?: 's' | 'a'];
 const RAW_PROPS: readonly RawProp[] = [
+  // 거래소와 성형외과가 번화가로 옮겨 간 두 자리(2026-12-25): 분수 마당(분수, 등 둘), 화원 뜰(작은 온실, 연장, 화분 선반, 물뿌리개), 문이 닫힌 주점 앞(통, 입간판)
+  ['FT', 27, 32, 3, 3], ['1', 31, 31, 1, 1], ['1', 26, 36, 1, 1], ['GH', 27, 2, 2, 2], ['GT', 26, 2, 1, 1], ['GS', 29, 3, 1, 1], ['GC', 26, 4, 1, 1], ['64', 41, 37, 1, 1], ['O3', 41, 39, 1, 1],
   // 빌라가 옮겨 간 빈터의 쉼터(2026-12-25): 덩굴 정자, 우물, 가로수 둘, 디딤돌 옆 등
   ['HA', 20, 4, 2, 2], ['HW', 15, 5, 1, 1], ['O7', 18, 2, 1, 1], ['O7', 23, 2, 1, 1], ['1', 18, 7, 1, 1],
   ['N2', 21, 17, 1, 1], ['N2', 34, 17, 1, 1], ['N2', 34, 30, 1, 1], ['1', 33, 18, 1, 1], ['1', 33, 29, 1, 1], ['O2', 34, 24, 1, 1],
@@ -497,6 +500,11 @@ const PROP_ART: Readonly<Record<string, { sprite: string; snow?: string }>> = {
   '64': { sprite: 'smithy-barrel' },
   '69': { sprite: 'xmas/snowman' },
   '70': { sprite: 'xmas/gifts' },
+  FT: { sprite: 'town/court-fountain' },
+  GH: { sprite: 'town/nursery-house' },
+  GT: { sprite: 'town/nursery-tools' },
+  GS: { sprite: 'town/nursery-shelf' },
+  GC: { sprite: 'town/nursery-can' },
   HA: { sprite: 'town/rest-arbor', snow: 'town/rest-arbor-snow' },
   HW: { sprite: 'town/rest-well', snow: 'town/rest-well-snow' },
   N2: { sprite: 'town/planter-stone', snow: 'town/planter-stone-snow' },
@@ -557,6 +565,8 @@ export const TOWN_BENCHES: readonly { x: number; y: number; f: 0 | 1 | 2 | 3 }[]
     [58, 53, 1], [63, 58, 2], [54, 63, 3], [57, 63, 3],
     // 쉼터 정자 양옆(2026-12-25, 앉는 자리 차례가 밀리지 않게 맨 뒤)
     [18, 5, 1], [23, 5, 1],
+    // 분수 마당 둘과 주점 앞 하나(2026-12-25, 맨 뒤)
+    [31, 33, 2], [28, 36, 3], [42, 37, 1],
   ] as const
 ).map(([x, y, f]) => ({ x, y, f }));
 /** 칸 (x, y)에 선 벤치의 f(없으면 -1) */
@@ -588,6 +598,39 @@ export const TOWN_STOOLS: readonly { x: number; y: number }[] = TOWN_PROPS.filte
  * 그림은 블록과 같은 길(GameScene.showTownFurniture → dressBlock)로 그려 Q/E로 돌리면 그 방향 그림이 된다. 의자 번호 _1 앞이 +y, _2 +x, _3 −y, _4 −x(탁자 쪽).
  */
 export const TOWN_FURNITURE: readonly { id: BlockId; x: number; y: number }[] = [
+  // 분수 마당의 디딤돌과 꽃, 화원 뜰의 디딤돌과 꽃(2026-12-25)
+  { id: 'rd_tile_town_slab', x: 26, y: 31 },
+  { id: 'rd_tile_town_slab', x: 27, y: 31 },
+  { id: 'rd_tile_town_slab', x: 28, y: 31 },
+  { id: 'rd_tile_town_slab', x: 29, y: 31 },
+  { id: 'rd_tile_town_slab', x: 30, y: 31 },
+  { id: 'rd_tile_town_slab', x: 26, y: 32 },
+  { id: 'rd_tile_town_slab', x: 30, y: 32 },
+  { id: 'rd_tile_town_slab', x: 26, y: 33 },
+  { id: 'rd_tile_town_slab', x: 30, y: 33 },
+  { id: 'rd_tile_town_slab', x: 26, y: 34 },
+  { id: 'rd_tile_town_slab', x: 30, y: 34 },
+  { id: 'rd_tile_town_slab', x: 26, y: 35 },
+  { id: 'rd_tile_town_slab', x: 27, y: 35 },
+  { id: 'rd_tile_town_slab', x: 28, y: 35 },
+  { id: 'rd_tile_town_slab', x: 29, y: 35 },
+  { id: 'rd_tile_town_slab', x: 30, y: 35 },
+  { id: 'hd_hydrangea_1', x: 31, y: 32 },
+  { id: 'hd_tulip', x: 31, y: 34 },
+  { id: 'hd_hydrangea_3', x: 31, y: 35 },
+  { id: 'hd_lily', x: 27, y: 36 },
+  { id: 'hd_hydrangea_2', x: 29, y: 36 },
+  { id: 'hd_tulip', x: 30, y: 36 },
+  { id: 'hd_topiary', x: 31, y: 36 },
+  { id: 'rd_tile_town_slab', x: 27, y: 4 },
+  { id: 'rd_tile_town_slab', x: 28, y: 4 },
+  { id: 'rd_tile_town_slab', x: 27, y: 5 },
+  { id: 'rd_tile_town_slab', x: 28, y: 5 },
+  { id: 'hd_tulip', x: 26, y: 3 },
+  { id: 'hd_hydrangea_2', x: 26, y: 5 },
+  { id: 'hd_lily', x: 29, y: 2 },
+  { id: 'hd_hydrangea_1', x: 29, y: 4 },
+  { id: 'hd_camellia', x: 29, y: 5 },
   // 빌라가 옮겨 간 빈터의 쉼터(2026-12-25): 길에서 정자까지 디딤돌 넷(걸을 수 있음), 다듬은 나무와 꽃. 벤치는 TOWN_BENCHES
   { id: 'rd_tile_town_slab', x: 20, y: 6 },
   { id: 'rd_tile_town_slab', x: 21, y: 6 },

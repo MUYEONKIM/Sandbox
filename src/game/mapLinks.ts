@@ -40,6 +40,12 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   // 도시 구역(대륙 지도 밖, offMap): 공원 남문과 주택 동네의 북쪽 끝. 동네 겉모습이 다른 안으로 정해지면 맵 이름만 바꾼다.
   [{ map: 'citypark', side: 'south', from: 31, width: 3 }, { map: 'cityhomes', side: 'north', from: 28, width: 3 }],
   [{ map: 'citypark', side: 'west', from: 27, width: 2 }, { map: 'citytower', side: 'east', from: 45, width: 2 }],
+  // 번화가(2026-12-25): 사거리가 가운데이고 주택가 서쪽, 가게 거리, 뒷골목과 닿는다. 가게 거리는 전망 탑 산 남쪽, 작은 광장과 닿는다.
+  [{ map: 'citydown', side: 'east', from: 15, width: 4 }, { map: 'cityhomes', side: 'west', from: 28, width: 4 }],
+  [{ map: 'citydown', side: 'north', from: 16, width: 4 }, { map: 'downshops', side: 'south', from: 18, width: 4 }],
+  [{ map: 'citydown', side: 'south', from: 6, width: 2 }, { map: 'downalley', side: 'north', from: 6, width: 2 }],
+  [{ map: 'downshops', side: 'north', from: 18, width: 3 }, { map: 'citytower', side: 'south', from: 23, width: 3 }],
+  [{ map: 'downshops', side: 'east', from: 12, width: 4 }, { map: 'downplaza', side: 'west', from: 12, width: 4 }],
 ];
 
 /**

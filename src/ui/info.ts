@@ -200,7 +200,7 @@ export class InfoView {
     const stockTitle = element('info-section', this.root);
     stockTitle.textContent = owned.length ? `보유 주식 · 지금 팔면 ${goldText(this.market.value)}` : '보유 주식';
     const stockList = element('info-list', this.root);
-    if (!owned.length) element('info-empty', stockList).textContent = '가진 주식이 없습니다. 증권거래소는 게시판 아래쪽에 있습니다.';
+    if (!owned.length) element('info-empty', stockList).textContent = '가진 주식이 없습니다. 증권거래소는 번화가 사거리에 있습니다.';
     for (const { quote, shares, cost } of owned) {
       const row = element('info-row info-stock', stockList);
       const icon = element('info-stock-icon', row, 'img') as HTMLImageElement;
