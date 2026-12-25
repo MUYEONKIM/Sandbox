@@ -32,6 +32,7 @@ const EXCHANGE: RoomDress = {
   zones: [
     [15, 4, 24, 9, 'navy_rug'],
     [20, 15, 25, 21, 'walnut'],
+    [5, 6, 11, 8, 'navy_rug'],
     [1, 15, 7, 20, 'red_rug'],
   ],
   walls: [
@@ -82,6 +83,9 @@ const EXCHANGE: RoomDress = {
     ['city/dr-news', 0, 17, 1, 1],
     ['city/dr-wing', 2, 16, 1, 1],
     ['city/dr-wing', 5, 16, 1, 1],
+    // 전광판을 보는 대기 자리와 문 옆 서류 선반
+    ['city/dr-files', 8, 16, 2, 1],
+    ['city/dr-files-back', 8, 17, 2, 1],
   ],
   furniture: [
     ['rd_bookshelf_tall_2', 0, 18],
@@ -98,6 +102,10 @@ const EXCHANGE: RoomDress = {
     ['rd_plant_tall', 16, 21],
     ['rd_bench_wood_2', 5, 5],
     ['rd_bench_wood_2', 11, 5],
+    ['rd_bench_wood_2', 6, 7],
+    ['rd_bench_wood_2', 9, 7],
+    ['rd_plant_snake', 8, 7],
+    ['rd_lamp_floor', 10, 16],
     ['rd_plant_snake', 15, 10],
     ['rd_plant_snake', 24, 10],
     ['rd_lamp_floor', 25, 13],
@@ -121,6 +129,7 @@ const CASINO: RoomDress = {
     [10, 15, 14, 18, 'blue_rug'],
     [0, 16, 5, 21, 'walnut'],
     [16, 14, 24, 20, 'mustard_rug'],
+    [4, 9, 7, 12, 'green_rug'],
   ],
   walls: [
     ['frontRight', 'lamp', 2],
@@ -154,6 +163,7 @@ const CASINO: RoomDress = {
     ['city/dr-cards', 13, 7, 2, 2],
     ['city/dr-wheel', 16, 3, 1, 1],
     ['city/dr-dice', 11, 16, 3, 2],
+    ['city/dr-cards', 5, 10, 2, 2],
     // 바
     ['city/dr-backbar-x', 0, 17, 1, 3],
     ['city/dr-bar-x', 2, 17, 1, 4],
