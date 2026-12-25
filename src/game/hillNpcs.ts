@@ -67,7 +67,7 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   school_music: [room('musicteacher', 6, 6, '+y', [2, 3, 2, 3, 4], 220)],
   school_lib: [room('librarian', 15, 1, '+y', [2, 3, 4, 3], 280, { stand: { x: 15, y: 3 } })],
   school_shop: [room('stationer', 8, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 8, y: 3 } })],
-  school_snack: [room('snackowner', 5, 1, '+y', [2, 3, 4, 3], 220, { stand: { x: 5, y: 3 } })],
+  school_snack: [room('snackowner', 10, 2, '+y', [2, 3, 4, 3], 220, { stand: { x: 10, y: 3 } })],
   tavern: [room('tavernkeeper', TAVERN_KEEPER[0], TAVERN_KEEPER[1], '+y', [2, 3, 4, 3], 260, { stand: { x: TAVERN_STAND[0], y: TAVERN_STAND[1] } })],
   schoolyard: [spot('runner', 26, 15, '+y', [2, 3, 4, 3], 240)],
   river_ticket: [room('ticketclerk', 7, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 2 } })],
