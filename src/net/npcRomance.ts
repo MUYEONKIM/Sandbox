@@ -7,7 +7,7 @@ import { supabase } from './supabase';
  */
 const PLEASED = new Set(['smith', 'resident_01', 'resident_02', 'resident_12', 'shopkeeper', 'coop', 'lightkeeper', 'herbalist', 'ferryman', 'excavator', 'cornershop', 'giftclerk', 'boatclerk', 'painter', 'deckguide', 'kiosk', 'elder', 'postman', 'stationlow', 'stationup',
   'cafeclerk', 'arcadeowner', 'photographer', 'wearclerk', 'musicteacher', 'librarian', 'stationer', 'snackowner', 'tavernkeeper', 'runner', 'ticketclerk', 'rivercafe', 'angler', 'walker', 'shoeshiner', 'florist', 'busker', 'balloonseller',
-  'greengrocer', 'fishmonger', 'noodlecook', 'pantrykeeper', 'potter', 'carouselkeeper', 'wheelkeeper', 'fairsnack', 'fairticket', 'citylibrarian', 'galleryguide', 'violinist', 'bookcart']);
+  'greengrocer', 'fishmonger', 'noodlecook', 'pantrykeeper', 'potter', 'carouselkeeper', 'wheelkeeper', 'fairsnack', 'fairticket', 'citylibrarian', 'galleryguide', 'violinist', 'bookcart', 'laundrykeeper', 'bookshopkeeper', 'villakeeper']);
 
 let romance: ReadonlySet<string> | null = null;
 let pending: Promise<void> | null = null;
