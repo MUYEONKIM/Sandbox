@@ -332,7 +332,7 @@ export const CITYARTS: HillMap = {
     { sprite: 'city/pk-lamp', x: 19, y: 28 },
     { sprite: 'city/pk-lamp', x: 31, y: 18 },
     { sprite: 'city/pk-lamp', x: 31, y: 22 },
-    { sprite: 'city/dn-bulbpost', x: 26, y: 24 },
+    { sprite: 'city/ar-buskspot', x: 26, y: 24 },
     { sprite: 'city/dn-bulbpost', x: 27, y: 27 },
     { sprite: 'work-fruittree', x: 32, y: 13 },
     { sprite: 'work-fruittree', x: 33, y: 15 },

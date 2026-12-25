@@ -117,6 +117,7 @@ export const ARTS_ROOMS = {
       ['city/dr-rope', 6, 3, 2, 1],
       ['city/dr-rope', 14, 3, 2, 1],
       ['city/sc-r-bust', 4, 12, 1, 1],
+      ['city/ar-r-cardrack', 21, 12, 1, 1],
       ['city/dr-rope', 9, 13, 2, 1],
     ],
     furniture: [
@@ -124,7 +125,7 @@ export const ARTS_ROOMS = {
       ['rd_bench_wood_2', 9, 3], ['rd_bench_wood_2', 11, 11], ['rd_bench_wood_1', 4, 7], ['rd_bench_wood_2', 5, 13],
       ['rd_plant_tall', 0, 0], ['rd_plant_olive', 21, 0], ['rd_plant_palm', 0, 15], ['rd_plant_rubber', 21, 15],
       ['rd_easel_1', 16, 13], ['rd_stool_round', 17, 13], ['rd_photo_stand_1', 20, 2], ['rd_chair_office_4', 20, 4], ['rd_plant_round', 17, 2],
-      ['rd_shelf_cube_1', 21, 12], ['rd_vase_flowers', 21, 12], ['rd_umbrella_stand_1', 21, 6], ['rd_plant_snake', 12, 15], ['rd_lamp_floor', 2, 14], ['rd_doormat_2', 20, 8],
+      ['rd_umbrella_stand_1', 21, 6], ['rd_plant_snake', 12, 15], ['rd_lamp_floor', 2, 14], ['rd_doormat_2', 20, 8],
     ],
   },
   // ───────── 작은 극장 로비 14 × 10 ─────────
