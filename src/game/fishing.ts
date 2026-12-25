@@ -246,6 +246,13 @@ export class Fishing {
     return true;
   }
 
+  /** 이 칸에서 F로 던질 때 바로 앞의 물 칸(바라보는 쪽 먼저, 던질 수 없는 칸이면 undefined). GameScene이 곁에 있는 사람과의 거리와 견준다. */
+  near(tile: Tile, facing: { dx: number; dy: number }): Tile | undefined {
+    const here = this.throws.filter((t) => t.stand.x === tile.x && t.stand.y === tile.y);
+    const to = here.find((t) => t.dx === facing.dx && t.dy === facing.dy) ?? here[0];
+    return to && { x: tile.x + to.dx, y: tile.y + to.dy };
+  }
+
   /** 마우스나 손가락을 댔다. 낚시가 받았으면 true(물었을 때와 당길 때) */
   press(): boolean {
     if (this.phase === 'bite') this.hook();
