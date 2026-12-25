@@ -17,11 +17,13 @@ import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen
 
 /**
  * 지금 public/sprites/talk-bg/에 있는 그림. 새 그림을 그 폴더에 넣으면 여기에 이름을 더한다(없는 그림을 부르면 콘솔에 404가 남아서 목록으로 둠).
- * 장면 대본이 쓰는 이름: town-night, town-day, lake-night, kitchen, cafe-evening, smithy, cape-morning
+ * 장면 대본이 쓰는 이름: town-night, town-day, lake-night, kitchen, cafe-evening, smithy, cape-morning,
+ * 2026-12-25 여섯 명: farm, fishing, labor, cafe, campfire, hill, market-lane, river-dusk, fair-night
  */
 const HAVE = new Set([
   'town-day', 'town-day-snow', 'town-night', 'town-night-snow', 'shop', 'hill', 'hill-snow',
   'lake-night', 'lake-night-snow', 'kitchen', 'cafe-evening', 'smithy', 'cape-morning',
+  'farm', 'farm-snow', 'fishing', 'fishing-snow', 'labor', 'cafe', 'campfire', 'market-lane', 'river-dusk', 'fair-night',
 ]);
 /** 그 그림이 아직 없을 때 대신 쓰는 그림(제가 정한 것) */
 const INSTEAD: Record<string, string> = {
@@ -32,7 +34,7 @@ const INSTEAD: Record<string, string> = {
   smithy: 'shop',
 };
 /** 낮 풍경 그림: 장면의 때에 맞춰 색을 덮는다(talkBackdrop.ts와 같은 색) */
-const DAYLIT = new Set(['town-day', 'hill']);
+const DAYLIT = new Set(['town-day', 'hill', 'farm', 'fishing', 'labor', 'market-lane']);
 const TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 106 42 / 20%)', night: 'rgb(10 16 48 / 46%)' };
 const SNOW_TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 122 60 / 13%)', night: 'rgb(10 16 48 / 46%)' };
 

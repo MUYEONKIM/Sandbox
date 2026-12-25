@@ -14,6 +14,13 @@ const prop = (name: string, frame: Frame) => ({ name, solid: false, onTop: true,
 export const HEART_BLOCKS = {
   he_dahee_lantern: prop('다희의 손등', [0, 0, 13, 24, 6, 21, 1, 1]),
   he_table_for_one: prop('한 사람 자리', [14, 0, 32, 25, 16, 22, 1, 1]),
+  // 2026-12-25 여섯 명(공유 노트 heart-six-art-1225/cut.py)
+  he_yuna_tomato: prop('유나의 토마토 화분', [47, 0, 25, 30, 12, 27, 1, 1]),
+  he_jungwoo_float: prop('정우가 깎은 찌', [73, 0, 17, 26, 8, 23, 1, 1]),
+  he_soyeon_photo: prop('소연의 사진 액자', [91, 0, 24, 26, 12, 23, 1, 1]),
+  he_jaehyuk_watch: prop('재혁의 초시계', [116, 0, 23, 26, 11, 23, 1, 1]),
+  he_sohee_notes: prop('소희의 쪽지함', [140, 0, 25, 26, 12, 23, 1, 1]),
+  he_labor_drawer: prop('이름 없는 서랍', [166, 0, 26, 22, 13, 19, 1, 1]),
 };
 
 export type HeartBlockId = keyof typeof HEART_BLOCKS;

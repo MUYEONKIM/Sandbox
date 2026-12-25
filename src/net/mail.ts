@@ -50,6 +50,8 @@ export interface Letter {
   readAt: number | null;
   claimedAt: number | null;
   createdAt: number;
+  /** 인물이 보낸 편지(하트 이벤트 결말 뒤, 2026-12-25)면 그 인물의 서버 id, 플레이어가 보낸 편지면 null */
+  npc: string | null;
 }
 
 export const MAIL_BODY_MAX = 200;
@@ -115,6 +117,7 @@ export async function myLetters(): Promise<Letter[] | null> {
         readAt: Number.isFinite(read) ? read : null,
         claimedAt: Number.isFinite(claimed) ? claimed : null,
         createdAt,
+        npc: typeof row.npc === 'string' ? row.npc : null,
       },
     ];
   });
@@ -123,6 +126,14 @@ export async function myLetters(): Promise<Letter[] | null> {
 export async function unreadLetters(): Promise<number | null> {
   const { data, error } = await supabase.rpc('unread_letters');
   return error ? null : Number(data) || 0;
+}
+
+/**
+ * 하트 이벤트의 결말을 본 인물의 편지가 올 때가 됐으면 서버가 한 통을 우편함에 넣는다(SQL 20270103100000_heart_letters.sql).
+ * 접속할 때 한 번 부른다. 때와 차례는 서버가 정하고, 하루에 한 통까지이며 같은 편지는 다시 오지 않는다. 함수가 없거나 끊겨도 그냥 넘어간다.
+ */
+export async function heartLetterArrive() {
+  await supabase.rpc('heart_letter_arrive');
 }
 
 export async function readLetter(id: number) {
