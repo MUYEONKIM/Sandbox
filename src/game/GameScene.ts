@@ -79,7 +79,7 @@ import { TOWN_SNOW_FRAMES } from '../townDecor';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
 import { KITCHEN_FURNITURE } from './kitchenRoom';
-import { isShopRoom, shopFurniture, shopRoomSprites, SHOP_VIEW_ROOMS } from './shopRooms';
+import { FORGE_GLOW, FORGE_GLOW_AT, isShopRoom, shopFurniture, shopRoomSprites, SHOP_VIEW_ROOMS } from './shopRooms';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
@@ -225,7 +225,7 @@ import { HOTBAR_SIZE, type Arm, type Inventory } from './inventory';
 import type { Dir, Keys } from './keys';
 import { formatNumber, levelNeed } from './level';
 import { goldText, toGold } from './gold';
-import { generateMap, Terrain, type Building, type GameMap } from './map';
+import { generateMap, mapSize, Terrain, type Building, type GameMap } from './map';
 import {
   arrivalFor,
   CASTLE,
@@ -2706,6 +2706,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const handle = this.glows.addSteady(light.key, light.look, gridToWorld(light.gx, light.gy));
         if (light.fire) this.campFireLight = handle;
       }
+    }
+    // 대장간 화로 불빛(2026-12-25): 방은 밤에도 밝아 늘 켠 빛으로 둔다. 화면을 돌리면 화로 앞 칸을 따라간다.
+    if (id === 'smithy') {
+      const light = this.glows.addSteady('glow-smithy-forge', FORGE_GLOW, this.standPoint(FORGE_GLOW_AT.x, FORGE_GLOW_AT.y));
+      this.viewRelayout.push(() => light.moveTo(this.standPoint(FORGE_GLOW_AT.x, FORGE_GLOW_AT.y)));
     }
     if (isAdventure(id)) this.showAdvLamps(id);
     this.showSpots(id);
@@ -6226,6 +6231,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 시작마을 가게 안 소품 그림도 같은 길이다(2026-12-25, shopRooms.ts).
     const shopArt = shopRoomSprites(to).flatMap(spriteViews);
     if (shopArt.length) void ensureSprites(shopArt);
+    // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
+    if (isShopRoom(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
     cam.once('camerafadeoutcomplete', () => {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);

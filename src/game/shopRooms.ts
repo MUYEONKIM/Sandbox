@@ -1,3 +1,4 @@
+import type { GlowLook } from '../art/glow';
 import type { RoomDecor, RoomZone } from '../art/roomLook';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
@@ -365,3 +366,7 @@ export function shopRoomSprites(id: unknown): SpriteName[] {
 export const SHOP_VIEW_ROOMS: readonly ShopRoomId[] = (Object.keys(SHOP_ROOMS) as ShopRoomId[]).filter((id) =>
   (SHOP_ROOMS[id].walls as readonly RoomDecor[]).some(([, kind]) => kind === 'window' || kind === 'sash' || kind === 'view'),
 );
+
+/** 대장간 화로 불빛(늘 켬): 화로 입 앞 칸(맵 좌표)과 빛 모양. 크기와 색은 제가 정한 것 */
+export const FORGE_GLOW_AT = { x: SHOP_AT + 5, y: SHOP_AT + 2 };
+export const FORGE_GLOW: GlowLook = { color: 0xff8a3a, pool: 84, halo: 30, head: 16, flicker: 0.2, fire: true };

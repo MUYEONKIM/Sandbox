@@ -372,8 +372,8 @@ export const MART_HALL: Area = shopArea('mart');
 export const SMITHY_HALL: Area = shopArea('smithy');
 
 /**
- * 노동청 안(labor)과 농협 안(farmcoop)(2026-11-16 사용자 "둘 다 만들어", 디자인 세션 labor-coop-rooms.md). 상점 안과 같은 14×14칸이고
- * 창구 뒤 직원 NPC가 지금의 노동청 창, 농협 창을 연다(2026-11-28 창구 포탈에서 바꿈, npcs.ts). 맵 id는 창 이름(office, coop)과 헷갈리지 않게 따로 지었다(에이전트가 정함).
+ * 예전 가게 안 크기(14×14칸). 지금은 병원(clinic)만 쓴다. 노동청(labor)과 농협(farmcoop)은 2026-12-25에 22×18칸으로 넓혔다(shopRooms.ts).
+ * 노동청과 농협의 맵 id는 창 이름(office, coop)과 헷갈리지 않게 따로 지었다(에이전트가 정함).
  */
 export const SHOP_ROOM: Area = [15, 15, 28, 28];
 
@@ -437,7 +437,7 @@ const CLINIC_PROPS: Prop[] = [
 
 /**
  * 건물 안 소품(2026-11-16 사용자 "대장간 내부의 분위기가 매우 마음에 들었다. 해당 느낌으로 다른 건물들도", 디자인 세션 interior-restyle.md).
- * 건물처럼 바닥 아래 꼭짓점에 맞춰 놓고 지나갈 수 없다. 대장간(SMITHY_PROPS)은 따로 있다. 7, 8층에는 두지 않았다.
+ * 건물처럼 바닥 아래 꼭짓점에 맞춰 놓고 지나갈 수 없다. 가게 넷의 소품은 shopRooms.ts에 있다. 7, 8층에는 두지 않았다.
  */
 export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
   // 캠프파이어 맵(2026-11-28, campfire.ts): 화덕·통나무·의자·텐트·랜턴·장작더미·석쇠·나가는 아치
@@ -477,9 +477,6 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
   smithy: shopProps('smithy'),
   farmcoop: shopProps('farmcoop'),
 };
-
-/** 노동청 안의 화분(나무처럼 칸 가운데에 섬) */
-export const LABOR_FURNITURE: Furniture[] = [{ sprite: 'plant', x: 15, y: 28 }];
 
 /**
  * 어디와도 이어지지 않은 빈방. 들어오는 길은 src/game/hush.ts의 암호문에만 있다.

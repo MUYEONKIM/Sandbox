@@ -21,7 +21,7 @@ import { ForgeFx } from './forgeFx';
 import { josa, josaRo } from './notice';
 import { PurchaseWindow } from './purchase';
 
-/** 대장간 창의 탭: 무기 걸이 앞 창구는 사기, 모루 앞 창구는 강화·팔기(src/game/tower.ts의 SMITHY_PROPS) */
+/** 대장간 창의 탭: 견습 대장장이는 사기, 대장장이는 강화·팔기(src/game/npcs.ts) */
 export type ForgeTab = 'buy' | 'anvil';
 
 interface ForgeActions {

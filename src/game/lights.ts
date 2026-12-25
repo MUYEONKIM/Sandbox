@@ -58,6 +58,8 @@ interface Lit {
 export interface SteadyLight {
   /** 진하기를 바꾼다. 다음 깜빡임 타이머(0.1초)에 반영된다. */
   setStrength(value: number): void;
+  /** 빛 자리를 옮긴다(화면을 돌린 뒤 같은 칸을 따라가게, 2026-12-25 대장간 화로). */
+  moveTo(at: { x: number; y: number }): void;
 }
 
 /** 밤 덮개에 구멍을 낼 등 자리: 바닥 점과 크기(횃불 구멍의 6분의 몇) */
@@ -254,6 +256,10 @@ export class Lights {
         if (lit.fixedStrength === value) return;
         lit.fixedStrength = value;
         lit.level = -1;
+      },
+      moveTo: (to: { x: number; y: number }) => {
+        pool.setPosition(to.x, to.y);
+        halo.setPosition(to.x, to.y - look.head);
       },
     };
   }
