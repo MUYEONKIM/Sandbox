@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { sprite, type SpriteName } from './sprites';
+import { hasSprite, sprite, type SpriteName } from './sprites';
 import { hash2 } from './pixels';
 
 /**
@@ -155,10 +155,22 @@ export function farWindowPixels(base: string, window: number) {
 
 export const farLitFrame = (base: string, kind: number) => `${base}:${kind}`;
 
-/** 켜진 창만 찍은 그림(나머지는 투명)을 한 장에 모아 둔다. 처음 쓸 때 한 번 만든다. */
+/** 지금 장에 모아 둔 그림 이름들 */
+let farLitMade = '';
+
+/**
+ * 켜진 창만 찍은 그림(나머지는 투명)을 한 장에 모아 둔다. 처음 쓸 때 한 번 만든다.
+ * city/ 그림은 그 맵에 들어갈 때 읽으므로 읽어 둔 그림만 모으고, 읽은 그림이 늘었으면 다시 만든다(2026-12-25).
+ * 부르는 쪽(outlandLayer.dressLit)이 이 장을 쓰던 그림을 먼저 모두 치운 뒤에 부른다.
+ */
 export function ensureFarLit(scene: Phaser.Scene) {
-  if (scene.textures.exists(FAR_LIT_TEXTURE)) return;
-  const names = Object.keys(FAR_WINDOWS);
+  const names = Object.keys(FAR_WINDOWS).filter(hasSprite);
+  const made = names.join();
+  if (scene.textures.exists(FAR_LIT_TEXTURE)) {
+    if (farLitMade === made) return;
+    scene.textures.remove(FAR_LIT_TEXTURE);
+  }
+  farLitMade = made;
   const sizes = names.map((name) => sprite(name as SpriteName));
   const kinds = FAR_LIT_KINDS + Math.max(...names.map(farWindowCount));
   const width = sizes.reduce((sum, s) => sum + s.width + 1, 0);
