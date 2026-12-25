@@ -1,4 +1,5 @@
 import type { GlowLook } from '../art/glow';
+import type { PropSeat } from './campfire';
 import type { RoomDecor, RoomZone } from '../art/roomLook';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
@@ -370,3 +371,43 @@ export const SHOP_VIEW_ROOMS: readonly ShopRoomId[] = (Object.keys(SHOP_ROOMS) a
 /** 대장간 화로 불빛(늘 켬): 화로 입 앞 칸(맵 좌표)과 빛 모양. 크기와 색은 제가 정한 것 */
 export const FORGE_GLOW_AT = { x: SHOP_AT + 5, y: SHOP_AT + 2 };
 export const FORGE_GLOW: GlowLook = { color: 0xff8a3a, pool: 84, halo: 30, head: 16, flicker: 0.2, fire: true };
+
+/** 앉는 자리 하나(방 안쪽 좌표): 칸, 보는 쪽(+x 남동, +y 남서, -x 북서, -y 북동), 앉는 면 높이, 앉으러 가는 칸 */
+type SeatSpec = readonly [x: number, y: number, face: PropSeat['face'], z: number, fx: number, fy: number];
+/** 의자·소파·벤치 11, 대기 의자 10, 바 의자 18, 둥근 의자 9(roomDecor.ts 앉는 높이와 같음, 대기 의자는 제가 정한 것) */
+const row = (xs: readonly number[], y: number, face: PropSeat['face'], z: number, dy: number): SeatSpec[] => xs.map((x) => [x, y, face, z, x, y + dy]);
+const col = (x: number, ys: readonly number[], face: PropSeat['face'], z: number, dx: number): SeatSpec[] => ys.map((y) => [x, y, face, z, x + dx, y]);
+const SEAT_SPECS: Record<ShopRoomId, SeatSpec[]> = {
+  // 먹고 가는 자리의 바 의자 둘
+  mart: row([18, 21], 2, 'NE', 18, 1),
+  // 기다리는 자리의 벤치 둘, 연장 탁자 앞 둥근 의자
+  smithy: [...col(15, [1, 2], 'SE', 11, 1), ...row([14, 15], 3, 'SW', 11, 1), [9, 8, 'SW', 9, 9, 9]],
+  // 왼쪽 벽 대기 의자 여섯, 가운데 대기 의자 여섯, 안전 교육 의자 일곱, 쉬는 자리 소파와 안락의자
+  labor: [
+    ...col(0, [4, 5, 6, 8, 9, 10], 'SE', 10, 1),
+    ...row([9, 10, 11], 13, 'SW', 10, 1),
+    ...row([9, 10, 11], 15, 'SW', 10, 1),
+    ...row([1, 2, 3, 4], 14, 'NE', 11, 1),
+    ...row([2, 3, 5], 16, 'NE', 11, 1),
+    ...row([16, 17], 13, 'SW', 11, 1),
+    [19, 15, 'NW', 11, 19, 16],
+  ],
+  // 마당 옆 벤치, 상담 책상 앞 의자
+  farmcoop: [...col(10, [16, 17], 'SE', 11, 1), [19, 3, 'NE', 11, 19, 4]],
+};
+
+/** 그 방의 앉는 자리(맵 좌표, campfire.ts PROP_SEATS가 쓴다). 화면을 돌리면 보는 쪽도 같이 돈다. */
+export function shopSeats(id: ShopRoomId): PropSeat[] {
+  return SEAT_SPECS[id].map(([x, y, face, z, fx, fy]) => ({
+    x: x + SHOP_AT,
+    y: y + SHOP_AT,
+    cx: x + SHOP_AT + 0.5,
+    cy: y + SHOP_AT + 0.5,
+    dx: 0,
+    dy: 0,
+    z,
+    face,
+    turns: true,
+    from: { x: fx + SHOP_AT, y: fy + SHOP_AT },
+  }));
+}

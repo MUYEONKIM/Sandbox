@@ -4,6 +4,7 @@ import { depthOf, gridToWorld } from '../iso';
 import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
+import { shopSeats } from './shopRooms';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
@@ -152,6 +153,11 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   cityhomes: benchSeats((CITYHOMES.pieces ?? []).filter(({ x, y }) => !(x === 7 && y === 9))),
   // 1층 카페 25자리(2026-12-12 안 B2, cafe.ts CAFE_SEATS 차례)
   tower1: CAFE_SEATS,
+  // 시작마을 가게 안의 의자·벤치·대기 의자(2026-12-25, shopRooms.ts)
+  mart: shopSeats('mart'),
+  smithy: shopSeats('smithy'),
+  labor: shopSeats('labor'),
+  farmcoop: shopSeats('farmcoop'),
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [
