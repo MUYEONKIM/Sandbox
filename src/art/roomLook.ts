@@ -162,6 +162,11 @@ export const ROOM_LOOKS = {
   laundry: { floor: 'tile', tones: [0xf3f5f6, 0xe9eef1, 0xf8fafb], grout: 0xc3ced6, wall: 0xf6f8f8, panel: 0xa9cfe2, base: 0x4f7f9c, trim: 0xffffff, edge: [0x7f8a90, 0x6c767c] },
   bookshop: { floor: 'plank', tones: [0xa9794c, 0x9f6f43, 0xb38456], grout: 0x664420, wall: 0xf3ead6, panel: 0x3f7474, base: 0x274c4c, trim: 0xf8f0dc, mould: true, edge: [0x5e4226, 0x4e361e] },
   papershop: { floor: 'plank', tones: [0xe0c69a, 0xd8bc8d, 0xe8d0a8], grout: 0xa88c5e, wall: 0xf7f3e6, panel: 0xe8c860, base: 0x8a6a2c, trim: 0xffffff, edge: [0x86704c, 0x705c3e] },
+  // 문화 거리(2026-12-25, rooms/arts.ts): 도서관(크림과 모래빛 돌 체크, 짙은 초록 판), 미술관(밝은 단풍 널과 흰 벽), 극장 로비(붉은 카펫과 크림 벽), 객석(짙은 붉은 카펫과 어두운 벽)
+  athenaeum: { floor: 'check', tones: [0xf0e7d0, 0xd3c19a], grout: 0xae9c76, wall: 0xf4edd9, panel: 0x4f6e58, base: 0x2f4638, trim: 0xfaf5e6, mould: true, edge: [0x7a6a52, 0x665842] },
+  gallery: { floor: 'plank', tones: [0xe9d4ac, 0xe1caa0, 0xefdcb8], grout: 0xb39a6c, wall: 0xfbfaf6, panel: 0xf1efe9, base: 0xb3afa6, trim: 0xffffff, edge: [0x8a744e, 0x73603f] },
+  playhouse: { floor: 'carpet', tones: [0x9c3a3c, 0xa34042], grout: 0x7a2a2e, wall: 0xf1e4cc, panel: 0x6e2f2a, base: 0x3f1a18, trim: 0xd9b866, mould: true, edge: [0x5a2022, 0x48181a] },
+  auditorium: { floor: 'carpet', tones: [0x6e2a32, 0x742f37], grout: 0x561e26, wall: 0x3a2a36, panel: 0x2a1d28, base: 0x18101a, trim: 0xd9b866, edge: [0x3a161c, 0x2c1016] },
 } as const satisfies Record<string, RoomLook>;
 
 export type RoomLookId = keyof typeof ROOM_LOOKS;
