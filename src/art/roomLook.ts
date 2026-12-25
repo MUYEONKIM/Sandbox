@@ -68,6 +68,9 @@ export const ROOM_FLOORS = {
   navy_rug: { floor: 'carpet', tones: [0x3f5578, 0x455c80], grout: 0x2f4160, border: 0xe6d3a8 },
   straw: { floor: 'carpet', tones: [0xcfbd7e, 0xc6b372], grout: 0xa4925a, border: 0x4a6a48 },
   sun: { floor: 'sun', tones: [0xfff0b4], grout: 0 },
+  // 시작마을 가게 안(2026-12-25, game/shopRooms.ts): 대장간의 그을린 돌바닥과 불빛이 비친 돌바닥
+  soot: { floor: 'stone', tones: [0x57534d, 0x4f4b46, 0x5f5b55], grout: 0x34312d, border: 0x2a2724 },
+  ember: { floor: 'stone', tones: [0x8c6c54, 0x82634d, 0x96755c], grout: 0x4a3628 },
 } as const satisfies Record<string, FloorStyle>;
 
 export type RoomFloorId = keyof typeof ROOM_FLOORS;

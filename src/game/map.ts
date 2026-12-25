@@ -18,7 +18,6 @@ import {
   EXCHANGE_FURNITURE,
   FLOORS,
   isTower,
-  SMITHY_PROPS,
   ROOM_PROPS,
   LABOR_FURNITURE,
   SNAIL_TRACK,
@@ -258,7 +257,6 @@ export function generateMap(id: MapId): GameMap {
         for (let x = tx0; x <= tx1; x++) solid[x + y * size] = 1;
       }
     }
-    if (id === 'smithy') buildings.push(...SMITHY_PROPS);
     // 건물 안 소품(2026-11-16 다시 꾸미기, 노동청·농협 안)
     buildings.push(...(ROOM_PROPS[id] ?? []));
     if (id === 'labor') scenery.trees.push(...LABOR_FURNITURE);

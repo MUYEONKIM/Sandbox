@@ -66,6 +66,18 @@ export const CAFE_FURNITURE: readonly { id: BlockId; x: number; y: number }[] = 
   { id: 'cafe_umbrella_stand', x: 32, y: 31 },
   { id: 'rd_lantern_paper', x: 29, y: 30 },
   { id: 'rd_water_cooler_4', x: 32, y: 28 },
+  // 2026-12-25 밀도 올리기(제가 정한 것): 카운터 옆 2인 자리, 창가 책장 구석, 로비 깔개와 화분
+  { id: 'rd_table_cafe', x: 24, y: 19 },
+  { id: 'rd_chair_wood_navy_2', x: 23, y: 19 },
+  { id: 'rd_chair_wood_navy_4', x: 25, y: 19 },
+  { id: 'rd_bookshelf_tall_2', x: 13, y: 20 },
+  { id: 'rd_bookcase_small_2', x: 13, y: 21 },
+  { id: 'rd_bookshelf_tall_2', x: 13, y: 26 },
+  { id: 'rd_plant_olive', x: 16, y: 13 },
+  { id: 'rd_plant_rubber', x: 24, y: 23 },
+  { id: 'rd4_rug_persian_sage', x: 28, y: 22 },
+  { id: 'rd_plant_palm', x: 27, y: 13 },
+  { id: 'rd_plant_tall', x: 32, y: 25 },
 ];
 
 /** 앉는 자리 하나: 칸, 보는 쪽(기본 보기), 앉는 면 높이, 앉으러 가는 칸(B2_seats.csv) */
@@ -117,6 +129,9 @@ export const CAFE_SEATS: readonly PropSeat[] = [
   seat(31, 18, 'SW', SIT_Z, 31, 19),
   seat(29, 27, 'SW', SIT_Z, 29, 28),
   seat(30, 27, 'SW', SIT_Z, 30, 28),
+  // 2026-12-25 카운터 옆 2인 자리(뒤에 더해 앞 번호는 그대로다)
+  seat(23, 19, 'SE', SIT_Z, 23, 20),
+  seat(25, 19, 'NW', SIT_Z, 25, 20),
 ];
 
 /** 주민이 앉는 자리: 창가 바 의자와 라운지(S13~S21). 주민은 한 번에 셋까지라 행인 자리와 겹치지 않는다(B2 '주민은 라운지/창가'). */

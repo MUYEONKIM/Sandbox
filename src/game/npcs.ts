@@ -84,8 +84,8 @@ export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
     { id: 'shopkeeper', name: '상점 주인', x: 31, y: 20, face: '+y', opens: 'shop', stand: { x: 31, y: 22 }, row: 0, action: { frames: [2, 3, 3, 4], frameMs: 160 } },
   ],
   smithy: [
-    { id: 'smith', name: '대장장이', x: 17, y: 17, face: '+y', opens: 'forge-anvil', stand: { x: 17, y: 19 }, row: 1, action: { frames: [2, 2, 3, 4, 2, 2, 3, 4], frameMs: 130 } },
-    { id: 'apprentice', name: '견습 대장장이', x: 16, y: 23, face: '+x', opens: 'forge-shop', stand: { x: 16, y: 21 }, row: 2, action: { frames: [2, 3, 4, 4], frameMs: 240 } },
+    { id: 'smith', name: '대장장이', x: 20, y: 17, face: '+y', opens: 'forge-anvil', stand: { x: 20, y: 19 }, row: 1, action: { frames: [2, 2, 3, 4, 2, 2, 3, 4], frameMs: 130 } },
+    { id: 'apprentice', name: '견습 대장장이', x: 28, y: 27, face: '+y', opens: 'forge-shop', stand: { x: 28, y: 29 }, row: 2, action: { frames: [2, 3, 4, 4], frameMs: 240 } },
   ],
   labor: [
     { id: 'labor', name: '노동청 직원', x: 21, y: 16, face: '+y', opens: 'office', stand: { x: 22, y: 18 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },

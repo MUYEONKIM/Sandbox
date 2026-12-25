@@ -40,6 +40,7 @@ const MART: ShopRoom = {
   ],
   walls: [
     ['left', 'door', 15, 1],
+    ['left', 'sash', 1, 2],
     ['right', 'lamp', 13.5],
   ],
   props: [
@@ -100,7 +101,72 @@ const MART: ShopRoom = {
   ],
 };
 
-export const SHOP_ROOMS = { mart: MART } as const satisfies Record<string, ShopRoom>;
+/**
+ * 대장간(20 × 18칸): 불이 주인공이다. 뒤 오른쪽 벽 가운데 큰 화로, 그 앞에 모루 둘과 담금질 통, 왼쪽 벽을 따라 숫돌과 연장대,
+ * 앞 왼쪽은 쇳덩이와 목재를 쌓은 창고 칸(콘크리트 바닥), 앞 오른쪽은 견습의 판매대(나무 바닥), 문 옆 뒤쪽은 손님이 기다리는 자리(깔개).
+ */
+const SMITHY: ShopRoom = {
+  size: [20, 18],
+  out: 9,
+  zones: [
+    [1, 2, 9, 5, 'ember'],
+    [0, 11, 6, 17, 'soot'],
+    [10, 11, 19, 17, 'walnut'],
+    [14, 1, 18, 5, 'red_rug'],
+  ],
+  walls: [
+    ['right', 'sash', 15, 2],
+    ['left', 'sash', 13, 2],
+  ],
+  props: [
+    // 뒤 오른쪽 벽: 숯, 화로, 담금질 통, 연장대, 무기 걸이
+    ['shoproom/coal', 2, 0, 1, 1],
+    ['shoproom/coal', 3, 0, 1, 1],
+    ['shoproom/forge', 4, 0, 3, 2],
+    ['shoproom/quench', 7, 1, 1, 1],
+    ['shoproom/wrack', 9, 0, 2, 1],
+    ['shoproom/wrack', 11, 0, 2, 1],
+    ['shoproom/armor', 19, 0, 1, 1],
+    // 화로 앞 일터: 모루 둘, 가운데 연장대
+    ['shoproom/anvil', 3, 3, 1, 1],
+    ['shoproom/anvil', 7, 4, 1, 1],
+    ['city/ch-bench', 8, 7, 3, 1],
+    ['shoproom/quench', 11, 7, 1, 1],
+    // 뒤 왼쪽 벽: 숫돌, 작업대, 무기 걸이
+    ['shoproom/grind', 0, 2, 1, 1],
+    ['city/pk-r-work-x', 0, 4, 1, 3],
+    ['shoproom/wrack-x', 0, 8, 1, 2],
+    // 창고 칸: 쇳덩이, 목재, 통과 상자
+    ['shoproom/ingots', 0, 11, 2, 1],
+    ['shoproom/ingots', 3, 12, 2, 1],
+    ['shoproom/lumber', 0, 15, 2, 1],
+    ['shoproom/lumber', 3, 16, 2, 1],
+    ['kroom/barrel', 0, 17, 1, 1],
+    ['shoproom/coal', 6, 17, 1, 1],
+    ['kroom/barrel', 6, 12, 1, 1],
+    // 견습의 판매대와 갑옷 세움대, 도면 책상
+    ['shoproom/scount', 12, 13, 3, 1],
+    ['shoproom/armor', 16, 12, 1, 1],
+    ['shoproom/armor', 10, 12, 1, 1],
+    ['shoproom/draft', 16, 16, 2, 1],
+    ['shoproom/wrack', 11, 17, 2, 1],
+    ['shoproom/wrack', 17, 13, 2, 1],
+    ['shoproom/ingots', 3, 8, 2, 1],
+    ['shoproom/wrack', 13, 0, 2, 1],
+  ],
+  furniture: [
+    // 기다리는 자리
+    ['rd_bench_wood_1', 15, 1],
+    ['rd_bench_wood_2', 14, 3],
+    ['rd_table_low', 16, 3],
+    ['rd_firewood_1', 1, 0],
+    ['rd_stool_round', 9, 8],
+    ['rd_plant_tall', 19, 6],
+    ['rd_coat_rack', 19, 12],
+  ],
+};
+
+export const SHOP_ROOMS = { mart: MART, smithy: SMITHY } as const satisfies Record<string, ShopRoom>;
 export type ShopRoomId = keyof typeof SHOP_ROOMS;
 
 export const isShopRoom = (id: unknown): id is ShopRoomId => typeof id === 'string' && Object.hasOwn(SHOP_ROOMS, id);
@@ -121,6 +187,24 @@ export function shopExitArt(id: ShopRoomId, row: number): { u: number; v: number
   return { u: (w - far) * 16, v: (w + far) * 8 - 81, row };
 }
 
+/**
+ * 아이티공간 1층 카페에 더한 소품(2026-12-25, 맵 안 좌표): 자리와 크기는 그대로 두고 밀도만 올렸다. 가구는 cafe.ts CAFE_FURNITURE에 있다.
+ * 카운터 끝의 케이크 진열장, 카운터 뒤 벽의 잔과 원두 선반, 로비의 엽서 걸이.
+ */
+const EXTRA_PROPS: Readonly<Record<string, readonly PropRow[]>> = {
+  tower1: [
+    ['city/pk-r-case', 23, 15, 2, 1],
+    ['city/tw-shelf', 21, 13, 2, 1],
+    ['city/tw-shelf', 23, 13, 2, 1],
+    ['city/tw-rack', 32, 21, 1, 1],
+  ],
+};
+
+/** 방 자료 밖에서 더한 소품(맵 안 좌표 그대로) */
+export function shopExtraProps(id: string): { sprite: SpriteName; x: number; y: number; w: number; d: number }[] {
+  return (EXTRA_PROPS[id] ?? []).map(([sprite, x, y, w, d]) => ({ sprite, x, y, w, d }));
+}
+
 export function shopProps(id: unknown): { sprite: SpriteName; x: number; y: number; w: number; d: number }[] {
   if (!isShopRoom(id)) return [];
   return (SHOP_ROOMS[id].props as readonly PropRow[]).map(([sprite, x, y, w, d]) => ({ sprite, x: SHOP_AT + x, y: SHOP_AT + y, w, d }));
@@ -133,7 +217,7 @@ export function shopFurniture(id: unknown): { id: BlockId; x: number; y: number 
 
 /** 처음에 읽지 않아 이 방에 들어가기 전에 읽어야 하는 소품 그림(방향 그림은 부르는 쪽이 spriteViews로 펼친다) */
 export function shopRoomSprites(id: unknown): SpriteName[] {
-  return [...new Set(shopProps(id).map((p) => p.sprite))].filter((name) => /^(city|kroom|shoproom)\//.test(name));
+  return [...new Set([...shopProps(id), ...shopExtraProps(String(id))].map((p) => p.sprite))].filter((name) => /^(city|kroom|shoproom)\//.test(name));
 }
 
 /** 창이 있어 밤낮이 바뀌면 방 그림을 다시 굽는 방 */

@@ -6,7 +6,7 @@ import { HOME_EXIT_AT, HOME_IDS, HOME_ROOM, type HomeId } from './homes';
 import { KITCHEN_PROPS } from './kitchenRoom';
 import { CITY_ROOMS, CITY_ROOM_IDS, roomArea, roomExitArt, roomFlights, roomLook, roomPortals, type CityRoomId } from './cityRooms';
 import type { RoomDecor, RoomLook, RoomZone } from '../art/roomLook';
-import { SHOP_ROOMS, shopArea, shopExitArt, shopExitAt, shopProps } from './shopRooms';
+import { SHOP_ROOMS, shopArea, shopExitArt, shopExitAt, shopExtraProps, shopProps } from './shopRooms';
 import { villaOutMap } from './villaSite';
 
 /**
@@ -369,25 +369,7 @@ export const MART_HALL: Area = shopArea('mart');
  * 소품은 디자인 세션이 그린 public/sprites/smithy-*.png다. 소품 자리는 디자인 세션이 그림으로 맞춰 본 배치(interior-art.md)를 그대로 썼다.
  * 창구는 둘이다: 왼쪽 벽 무기 걸이 앞(사기 탭)과 모루 앞(강화·팔기 탭). 장신구 진열장 앞 창구는 장신구 배포(D)에서 더한다.
  */
-export const SMITHY_HALL: Area = [15, 15, 28, 28];
-const smithy = (x: number, y: number) => ({ x: SMITHY_HALL[0] + x, y: SMITHY_HALL[1] + y });
-/** 모루(땅 1×1, 앞면 +y). 대장장이 NPC가 뒤에 선다(npcs.ts). */
-const SMITHY_ANVIL = { sprite: 'smithy-anvil' as const, ...smithy(2, 3), w: 1, d: 1 };
-/** 왼쪽 벽 무기 걸이(땅 1×2, 앞면 +x). 견습 대장장이 NPC는 둘째 걸이 앞에 선다(npcs.ts). */
-const SMITHY_RACK = { sprite: 'smithy-weapon-rack-x' as const, ...smithy(0, 5), w: 1, d: 2 };
-/** 화로, 숯, 모루, 물통, 무기 걸이, 방어구 받침대, 장신구 진열장(지나갈 수 없음). -x가 붙은 것은 왼쪽 벽(x 처음)에 붙는다. */
-export const SMITHY_PROPS = [
-  { sprite: 'smithy-forge' as const, ...smithy(1, 0), w: 2, d: 2 },
-  { sprite: 'smithy-coal' as const, ...smithy(3, 0), w: 1, d: 1 },
-  SMITHY_ANVIL,
-  { sprite: 'smithy-barrel' as const, ...smithy(4, 2), w: 1, d: 1 },
-  SMITHY_RACK,
-  { sprite: 'smithy-weapon-rack-x' as const, ...smithy(0, 8), w: 1, d: 2 },
-  { sprite: 'smithy-forge-x' as const, ...smithy(0, 11), w: 2, d: 2 },
-  { sprite: 'smithy-armor-stand' as const, ...smithy(10, 0), w: 1, d: 1 },
-  { sprite: 'smithy-armor-stand' as const, ...smithy(11, 0), w: 1, d: 1 },
-  { sprite: 'smithy-case' as const, ...smithy(12, 1), w: 2, d: 1 },
-];
+export const SMITHY_HALL: Area = shopArea('smithy');
 
 /**
  * 노동청 안(labor)과 농협 안(farmcoop)(2026-11-16 사용자 "둘 다 만들어", 디자인 세션 labor-coop-rooms.md). 상점 안과 같은 14×14칸이고
@@ -411,7 +393,7 @@ export const EXIT_DOOR_FRAME = { w: 48, h: 81 } as const;
 export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: number }>> = {
   // 상점(2026-12-25 다시 꾸미기): 자리는 방 크기와 문 칸에서 셈한다(shopRooms.ts).
   mart: shopExitArt('mart', 0),
-  smithy: { u: 80, v: 103, row: 81 },
+  smithy: shopExitArt('smithy', 81),
   labor: { u: 80, v: 103, row: 162 },
   farmcoop: { u: 80, v: 103, row: 243 },
   casino: { u: 112, v: 151, row: 324 },
@@ -468,7 +450,7 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
   ],
   exchange: [...props('exchange-desk-x', 1, 2, [13, 15], [13, 18], [13, 21], [13, 24]), ...props('exchange-kiosk', 1, 1, [17, 17], [27, 17])],
   // 1층(2026-12-12 안 B2): 자판기 둘은 뒤 벽 (31~32, 13)(제가 정한 것, cafe.ts). 정수기와 나머지 가구는 cafe.ts CAFE_FURNITURE다.
-  tower1: props('lobby-vending', 1, 1, [31, 13], [32, 13]),
+  tower1: [...props('lobby-vending', 1, 1, [31, 13], [32, 13]), ...shopExtraProps('tower1')],
   tower4: [
     ...props('office-cooler', 1, 1, [26, 3]),
     ...props('lobby-vending', 1, 1, [27, 3]),
@@ -499,6 +481,7 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
   // 주방(2026-12-24 다시 꾸미기): 설비와 식탁 자리는 kitchenRoom.ts
   kitchen: KITCHEN_PROPS,
   mart: shopProps('mart'),
+  smithy: shopProps('smithy'),
   farmcoop: [
     ...props('coop-counter', 3, 1, [21, 17]),
     ...props('coop-seeds', 2, 1, [15, 15]),
@@ -736,7 +719,9 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     area: SMITHY_HALL,
     doorways: [],
     // 창구 둘은 대장장이·견습 대장장이 NPC로 바꿨다(2026-11-28, npcs.ts). 같은 대장간 창을 다른 탭으로 연다(src/ui/forge.ts).
-    portals: exitDoorPortals(SMITHY_HALL, 'x', 22),
+    portals: exitDoorPortals(SMITHY_HALL, 'x', shopExitAt('smithy')),
+    zones: SHOP_ROOMS.smithy.zones,
+    decor: SHOP_ROOMS.smithy.walls,
   },
   labor: { ...plain, number: null, style: 'labor', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   farmcoop: { ...plain, number: null, style: 'farmcoop', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
