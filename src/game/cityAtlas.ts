@@ -40,7 +40,7 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'downalley', col: -0.2, row: 1.62 },
   { map: 'cityschool', col: 1.05, row: 1.62, sights: ['city/sc-shop'] },
   { map: 'schoolyard', col: 0.42, row: 1.9, sights: ['city/sc-main'] },
-  { map: 'schoolback', col: 0.42, row: 1.42, sights: ['city/sc-greenhouse'] },
+  { map: 'schoolback', col: 0.42, row: 1.38, sights: ['city/sc-greenhouse'] },
 ];
 
 /** 칸과 칸 사이에 남기는 틈(맵 칸, 제가 정한 것) */
