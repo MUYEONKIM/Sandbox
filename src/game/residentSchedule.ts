@@ -185,10 +185,10 @@ export const ROOM_DOORS: Record<RoomMap, { door: { x: number; y: number }; front
   mart: { door: { x: 37, y: 24 }, front: { x: 36, y: 24 } },
   smithy: { door: { x: 35, y: 24 }, front: { x: 34, y: 24 } },
   farmcoop: { door: { x: 37, y: 24 }, front: { x: 36, y: 24 } },
-  clinic: { door: { x: 29, y: 22 }, front: { x: 28, y: 22 } },
-  casino: { door: { x: 31, y: 22 }, front: { x: 30, y: 22 } },
+  clinic: { door: { x: 35, y: 23 }, front: { x: 34, y: 23 } },
+  casino: { door: { x: 39, y: 24 }, front: { x: 38, y: 24 } },
   labor: { door: { x: 37, y: 24 }, front: { x: 36, y: 24 } },
-  exchange: { door: { x: 22, y: 31 }, front: { x: 22, y: 30 } },
+  exchange: { door: { x: 26, y: 35 }, front: { x: 26, y: 34 } },
   fishing: { door: { x: 45, y: 45 }, front: { x: 42, y: 44 } },
   campfire: { door: { x: 23, y: 36 }, front: { x: 23, y: 28 } },
 };
@@ -208,10 +208,11 @@ export const ROOM_SPOTS: Record<Exclude<RoomMap, 'campfire'>, readonly { x: numb
   mart: [{ x: 18, y: 20 }, { x: 21, y: 23 }, { x: 19, y: 29 }, { x: 25, y: 17 }, { x: 34, y: 18 }, { x: 29, y: 25 }],
   smithy: [{ x: 25, y: 19 }, { x: 28, y: 24 }, { x: 23, y: 25 }, { x: 30, y: 23 }, { x: 27, y: 30 }, { x: 32, y: 25 }],
   farmcoop: [{ x: 25, y: 19 }, { x: 32, y: 23 }, { x: 27, y: 23 }],
-  clinic: [{ x: 20, y: 23 }, { x: 27, y: 18 }, { x: 19, y: 28 }, { x: 19, y: 25 }, { x: 21, y: 27 }],
-  casino: [{ x: 22, y: 21 }, { x: 18, y: 30 }, { x: 29, y: 30 }, { x: 30, y: 17 }, { x: 28, y: 23 }, { x: 24, y: 30 }],
+  // 2026-12-25 넓힌 방 셋: 새 가구와 플레이어 블록 칸을 비킨 열린 칸으로 다시 골랐다(제가 정한 것, 문과 직원 말 걸기 범위 밖).
+  clinic: [{ x: 19, y: 21 }, { x: 27, y: 18 }, { x: 20, y: 23 }, { x: 28, y: 20 }, { x: 23, y: 31 }, { x: 18, y: 26 }],
+  casino: [{ x: 18, y: 20 }, { x: 29, y: 24 }, { x: 19, y: 28 }, { x: 28, y: 26 }, { x: 33, y: 23 }, { x: 25, y: 24 }],
   labor: [{ x: 24, y: 20 }, { x: 29, y: 22 }, { x: 27, y: 27 }, { x: 32, y: 21 }, { x: 24, y: 29 }, { x: 31, y: 26 }],
-  exchange: [{ x: 25, y: 21 }, { x: 16, y: 29 }, { x: 26, y: 30 }, { x: 17, y: 13 }, { x: 27, y: 13 }, { x: 30, y: 18 }],
+  exchange: [{ x: 19, y: 17 }, { x: 25, y: 17 }, { x: 20, y: 23 }, { x: 22, y: 28 }, { x: 29, y: 25 }, { x: 30, y: 31 }],
   fishing: [{ x: 39, y: 29 }, { x: 38, y: 22 }, { x: 37, y: 25 }, { x: 39, y: 24 }],
 };
 /** 캠프파이어 통나무 자리 수(campfire.ts PROP_SEATS.campfire) */

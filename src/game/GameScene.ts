@@ -84,6 +84,7 @@ import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
 import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from './cityBuildings';
+import { bakesAhead, dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
 import { checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
 import { CityTransit, openPickList } from './cityTransit';
@@ -2751,6 +2752,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 시작마을 가게 안 가구(2026-12-25, shopRooms.ts): 같은 길
     else if (isShopRoom(id)) this.showCafeFurniture(shopFurniture(id));
     else if (roomFurniture(id).length) this.showCafeFurniture(roomFurniture(id));
+    else if (dressFurniture(id).length) this.showCafeFurniture(dressFurniture(id));
     this.transit.enter(id);
     this.cables.enter(id);
     this.sights.enter(id);
@@ -6211,7 +6213,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (onFoot && canTurn(to)) saveTurn(to, viewTurn());
     this.bakeAhead(to);
     // 자료로 더한 방의 소품 그림(city/)은 처음에 읽지 않으므로 어두워지는 동안 읽는다(cityRooms.ts roomSprites).
-    const roomArt = [...roomSprites(to).flatMap(spriteViews), ...(isCityRoom(to) ? hillNpcSprites(to) : [])].filter((name) => !hasSprite(name));
+    const roomArt = [...roomSprites(to).flatMap(spriteViews), ...dressSprites(to).flatMap(spriteViews), ...(isCityRoom(to) ? hillNpcSprites(to) : [])].filter((name) => !hasSprite(name));
     const roomReady = roomArt.length ? ensureSprites(roomArt) : null;
     const arrive = () => {
       if (riding) sound.play('elevator');
@@ -6232,7 +6234,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const shopArt = shopRoomSprites(to).flatMap(spriteViews);
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
-    if (isShopRoom(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
+    if (isShopRoom(to) || bakesAhead(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
     cam.once('camerafadeoutcomplete', () => {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
@@ -7963,6 +7965,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!setRoomNight(this.dayPhase === 'evening' || this.dayPhase === 'dawn')) return false;
     for (const room of VIEW_ROOMS) for (let r = 0; r < 4; r++) if (this.textures.exists(interiorKey(room, r))) this.textures.remove(interiorKey(room, r));
     for (const room of SHOP_VIEW_ROOMS) for (let r = 0; r < 4; r++) if (this.textures.exists(interiorKey(room, r))) this.textures.remove(interiorKey(room, r));
+    for (const room of DRESS_VIEW_ROOMS) for (let r = 0; r < 4; r++) if (this.textures.exists(interiorKey(room as MapId, r))) this.textures.remove(interiorKey(room as MapId, r));
     return true;
   }
 
@@ -7972,7 +7975,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.dayPhase = phase;
     this.phaseArt.setPhase(phase);
     // 통유리 방 안에 있으면 창밖 풍경을 새 시간대 것으로 다시 굽는다.
-    if (this.syncRoomViews() && ((VIEW_ROOMS as readonly string[]).includes(this.mapId) || (SHOP_VIEW_ROOMS as readonly string[]).includes(this.mapId))) this.applyTurn(viewTurn());
+    if (this.syncRoomViews() && ((VIEW_ROOMS as readonly string[]).includes(this.mapId) || (SHOP_VIEW_ROOMS as readonly string[]).includes(this.mapId) || DRESS_VIEW_ROOMS.includes(this.mapId))) this.applyTurn(viewTurn());
     // 시작마을 배경 그림도 시간대 것으로 겹쳐 바꾼다(2026-12-06, 2.5초).
     this.workBackdrop.setPhase(phase);
     this.townTails.setPhase(XMAS, phase);
