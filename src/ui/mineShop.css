@@ -1,0 +1,29 @@
+/* 대장간의 광석 창(ui/mineShop.ts). 줄마다 이름, 값, 버튼이 한 줄에 놓인다. */
+.modal.mine-shop {
+  width: min(540px, 94vw);
+}
+.mine-shop-body {
+  max-height: 62vh;
+  overflow-y: auto;
+}
+.mine-shop .office-stash {
+  max-height: none;
+  overflow: visible;
+}
+.mine-shop .office-stash-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.mine-shop .office-stash-name {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.mine-shop .shop-amount {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 4px 10px;
+  font-size: 13px;
+}

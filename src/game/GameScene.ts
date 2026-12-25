@@ -231,7 +231,7 @@ import type { Economy, ShopTool } from './economy';
 import { HOTBAR_SIZE, type Arm, type Inventory } from './inventory';
 import type { Dir, Keys } from './keys';
 import { formatNumber, levelNeed } from './level';
-import { goldText, toGold } from './gold';
+import { goldText, toGold, parseGold } from './gold';
 import { generateMap, mapSize, Terrain, type Building, type GameMap } from './map';
 import {
   arrivalFor,
@@ -1170,6 +1170,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     float: (text, x, y) => this.floatGold(text, x, y),
     shake: () => void this.cameras.main.shake(90, 0.002),
     root: () => document.getElementById('hud')!,
+    gold: (value) => {
+      const gold = parseGold(value);
+      if (gold !== null) this.economy.setGold(gold);
+    },
+    myGold: () => this.economy.gold,
+    price: (base) => goldText(this.economy.killGold(base)),
   });
   /** 줍기를 서버에 묻는 중이면 true. F를 연달아 눌러도 한 번만 묻는다. */
   private picking = false;
@@ -1684,6 +1690,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     // 휴대폰은 두 손가락을 벌리거나 모아 같은 단계로 바꾼다(2026-11-18 휴대폰 고치기, 에이전트가 정함). 두 번째 손가락을 받으려고 터치 하나를 더 둔다.
     this.input.addPointer(1);
+    this.forge.onOre = () => void this.mine.openShop();
     this.input.on('pointermove', () => this.updatePinch());
 
     this.input.mouse?.disableContextMenu();
@@ -7057,7 +7064,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 산탄은 한 번 쏜 것에서 같은 사람에게 맞은 알 수를 한 번에 보낸다(서버가 사격 번호로 한 발로 센다).
     const hit = (target: string, pellets = 1) => {
       if (isMonsterTarget(target)) {
-        for (let i = 0; i < pellets; i++) this.monsters?.damage(target, this.economy.monsterDamage(weapon, level));
+        for (let i = 0; i < pellets; i++) this.monsters?.damage(target, this.mine.atk(this.economy.monsterDamage(weapon, level)));
       } else void this.session.hitPlayer(target, weapon, gearId, shot, pellets);
     };
     if (melee) {

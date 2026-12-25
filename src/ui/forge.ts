@@ -106,6 +106,8 @@ export class ForgeWindow extends PurchaseWindow {
   /** 망치질 버튼. 대기 시간은 이 글자만 고친다. */
   private hammerButton: HTMLButtonElement | null = null;
   private sellArmedUntil = 0;
+  /** [광석]을 눌렀을 때(GameScene이 단다) */
+  onOre: (() => void) | null = null;
   /** 망치질 번개 연출(src/ui/forgeFx.ts) */
   readonly fx = new ForgeFx();
 
@@ -129,6 +131,14 @@ export class ForgeWindow extends PurchaseWindow {
       button.addEventListener('click', () => this.show(id));
       this.tabButtons.set(id, button);
     }
+    // 광석 창(2026-12-25, ui/mineShop.ts)은 따로 뜨는 창이다. 이 창을 닫고 연다.
+    const ore = element('shop-amount', tabs, 'button') as HTMLButtonElement;
+    ore.type = 'button';
+    ore.textContent = '광석';
+    ore.addEventListener('click', () => {
+      this.close();
+      this.onOre?.();
+    });
 
     this.buyPane = element('forge-pane', this.root);
     this.countLine = element('office-note', this.buyPane);

@@ -3,8 +3,9 @@ import { paintRock, type Art } from '../art/props';
 import { Pixels, type Color } from '../art/pixels';
 import { TILE_H, TILE_W } from '../config';
 import { tileCenter } from '../iso';
-import { mineDescend, mineEnter, mineFire, mineHit, mineLeave, mineMobHit, mineMobKill, mineState, type MineNode, type MineRun, type MineState } from '../net/mine';
+import { mineCraft, mineDescend, mineEnter, mineFire, mineHit, mineLeave, mineMobHit, mineMobKill, mineState, sellOre, type MineNode, type MineRun, type MineState } from '../net/mine';
 import { MineHud } from '../ui/mineHud';
+import { openMineShop } from '../ui/mineShop';
 import type { MonsterKind } from './dungeon';
 import { MonsterField } from './monsters';
 import { Terrain } from './map';
@@ -133,6 +134,11 @@ export interface MineHooks {
   float(text: string, x: number, y: number): void;
   shake(): void;
   root(): HTMLElement;
+  /** 서버가 알려 준 내 골드(글) */
+  gold(value: string): void;
+  myGold(): bigint;
+  /** LUK를 넣은 값의 글 */
+  price(base: number): string;
 }
 
 export class Mine {
@@ -162,6 +168,12 @@ export class Mine {
     return current;
   }
 
+  /** 몬스터에게 주는 피해: 이 판에 붙은 음식이 ATK면 그만큼 늘린다(기획 4.3). 광산 밖에서는 그대로 */
+  atk(damage: number) {
+    const meal = this.inside ? current?.meal : null;
+    return meal && (meal.stat === 'atk' || meal.stat === 'all') ? Math.round(damage * (1 + meal.pct / 100)) : damage;
+  }
+
   get inside() {
     return this.hooks.mapId() === 'mine';
   }
@@ -172,7 +184,8 @@ export class Mine {
     this.target = null;
     this.moving = false;
     if (id === 'quarry') {
-      for (const door of MINE_DOOR) this.hooks.art('mine-door', () => paintMark(0x0c0a08, 0x5e452f, 22), door.x, door.y - 1);
+      // 임시: 문 앞 칸 바닥에 어두운 자국만 둔다. 굴 입구 그림(절벽 조각을 바꿈, 네 방향)은 그림 단계에서 세운다.
+      for (const door of MINE_DOOR) this.hooks.art('mine-door', () => paintMark(0x0c0a08, 0x5e452f), door.x, door.y).setDepth(0.5);
     }
     if (id !== 'mine') {
       this.hudBox?.hide();
@@ -400,6 +413,41 @@ export class Mine {
     current = null;
     this.hudBox?.hide();
     this.hooks.travel('quarry', MINE_OUT);
+  }
+
+  /** 대장간 [광석]: 팔기와 만들기 */
+  async openShop() {
+    this.state = (await mineState()) ?? this.state;
+    if (!this.state) {
+      this.hooks.toast('열 수 없습니다', '잠시 후 다시 시도해 주세요');
+      return;
+    }
+    const failed: Record<string, [string, string]> = {
+      'not enough': ['광석이 모자랍니다', ''],
+      'not enough gold': ['골드가 모자랍니다', ''],
+    };
+    openMineShop(this.hooks.root(), this.state, {
+      price: (base) => this.hooks.price(base),
+      gold: () => this.hooks.myGold(),
+      sell: async (ore, amount) => {
+        const sold = await sellOre(ore, amount);
+        if ('ok' in sold) {
+          this.hooks.toast(...(failed[sold.reason] ?? ['팔 수 없습니다', '잠시 후 다시 시도해 주세요']));
+          return null;
+        }
+        this.hooks.gold(sold.gold);
+        return (this.state = sold.state);
+      },
+      craft: async (id) => {
+        const made = await mineCraft(id);
+        if ('ok' in made) {
+          this.hooks.toast(...(failed[made.reason] ?? ['만들 수 없습니다', '잠시 후 다시 시도해 주세요']));
+          return null;
+        }
+        this.hooks.gold(made.gold);
+        return (this.state = made.state);
+      },
+    });
   }
 
   /**
