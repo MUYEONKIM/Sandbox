@@ -34,6 +34,7 @@ import { exitCells, hillMap, hillSize, isHillMap, STOP_SPRITE, type HillMapId } 
 import { Hill } from './terrain';
 import { decorFreedCells, decorGoneAt, isDecorGone, offSeasonFreedCells, TOWN_DECOR } from './townDecor';
 import { roomClosed, roomFurniture, roomProps } from './cityRooms';
+import { dressFurniture, dressProps } from './roomDress';
 import { hillBuildings } from './cityBuildings';
 
 /** Void는 아무것도 없는 칸이다. 건물 안처럼 맵의 일부만 쓸 때 나머지를 채운다. */
@@ -241,12 +242,14 @@ export function generateMap(id: MapId): GameMap {
       for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
     }
     // 자료로 더한 방(cityRooms.ts)의 가구와 소품: 단독주택 가구, 건물 안 소품과 같은 길
-    for (const { id: block, x, y } of roomFurniture(id)) {
+    for (const { id: block, x, y } of [...roomFurniture(id), ...dressFurniture(id)]) {
       if (isFlat(block)) continue;
       const { x0, y0, a, b } = footprintOf(block, x, y);
       for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
     }
     buildings.push(...roomProps(id));
+    // 예전부터 있던 방에 얹은 소품(roomDress.ts)
+    buildings.push(...dressProps(id));
     for (const { x, y } of roomClosed(id)) solid[x + y * size] = 1;
     if (id === 'annex') solid[ANNEX_SWITCH.x + ANNEX_SWITCH.y * size] = 1;
     if (id === 'casino') {
