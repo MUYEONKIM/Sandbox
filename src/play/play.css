@@ -805,3 +805,117 @@
 .track-dot.on {
   background: #6be3a2;
 }
+
+/* ---- 그릇 빚기 ---- */
+.modal.play-pottery {
+  width: min(380px, 100%);
+}
+
+.pottery-view {
+  position: relative;
+  align-self: center;
+  width: min(100%, calc((100dvh - var(--bottom-bar, 0px) - 330px) * 8 / 9));
+  min-width: 200px;
+  padding: 6px;
+  background: #4a3a2a;
+  border: 2px solid #17130f;
+  box-shadow: inset 0 0 0 2px #6b5740;
+}
+
+.pottery-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.pottery-canvas:active {
+  cursor: grabbing;
+}
+
+.pottery-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffd9a0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pottery-flash.on {
+  animation: photo-flash 0.7s ease-out;
+}
+
+.pottery-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pottery-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pottery-row-name,
+.pottery-shelf-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#hud button.pottery-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+#hud button.pottery-chip.chosen {
+  outline: 2px solid var(--gold);
+  outline-offset: -1px;
+  filter: brightness(1.18);
+}
+
+.pottery-swatch {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgb(0 0 0 / 45%);
+  border-radius: 50%;
+}
+
+.pottery-shelf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgb(0 0 0 / 18%);
+}
+
+.pottery-shelf[hidden] {
+  display: none;
+}
+
+.pottery-shelf-row {
+  display: flex;
+  gap: 6px;
+}
+
+.pottery-mini {
+  width: 56px;
+  height: 60px;
+  image-rendering: pixelated;
+  background: #efe6d4;
+  border: 1px solid rgb(0 0 0 / 30%);
+}

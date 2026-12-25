@@ -7,7 +7,7 @@ import { experience } from './experience';
  * 끝까지 하면 experience(id)를 부른다. 보상은 도장뿐이다.
  * 자리는 맵 칸이다(방은 뒤 모서리가 (15, 15)). 물건 그림은 방과 맵이 따로 놓는다.
  */
-export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track';
+export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery';
 
 export interface PlaySpot {
   /** 바뀌지 않는 짧은 영문 이름(experience에 넘긴다) */
@@ -31,6 +31,8 @@ const line = (x: number, y: number, w: number, d: number) => {
 
 const shelf = (n: number, x: number, y: number): PlaySpot => ({ id: 'school-book', kind: 'book', name: '서가', cells: line(x, y, 1, 3), stand: [x + 1, y + 1], arg: n });
 
+const wheel = (x: number): PlaySpot => ({ id: 'market-pottery', kind: 'pottery', name: '물레', cells: line(x, 20, 2, 1), stand: [x, 21] });
+
 export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   down_arcade: [{ id: 'down-arcade', kind: 'beat', name: '박자 놀이', cells: [[15, 17]], stand: [16, 17] }],
   // 사진기와 서는 칸이 세 칸 떨어져 마주 본다: 배경지 위 서는 칸에서도 열린다.
@@ -38,6 +40,8 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   school_music: [{ id: 'school-piano', kind: 'piano', name: '피아노', cells: line(17, 17, 3, 2), stand: [18, 19] }],
   school_lib: [shelf(0, 18, 18), shelf(1, 22, 18), shelf(2, 18, 23), shelf(3, 22, 23)],
   schoolyard: [{ id: 'school-track', kind: 'track', name: '출발선', cells: [[22, 30]], stand: [22, 30] }],
+  // 그릇 공방의 물레 셋(2026-12-25, rooms/market.ts): 가운데 것이 먼저라 이름표는 가운데 물레 위에 뜬다.
+  mk_pottery: [wheel(21), wheel(18), wheel(24)],
 };
 
 interface Tile {
@@ -97,7 +101,7 @@ export class Plays {
       const xs = s.cells.map((c) => c[0]);
       const ys = s.cells.map((c) => c[1]);
       const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-      this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : s.kind === 'track' ? 40 : 50);
+      this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50);
     }
   }
 
@@ -207,5 +211,7 @@ async function load(kind: PlayKind): Promise<(ctx: PlayContext) => PlayWindow> {
       return (await import('../play/book')).openBook;
     case 'track':
       return (await import('../play/track')).openTrack;
+    case 'pottery':
+      return (await import('../play/pottery')).open;
   }
 }

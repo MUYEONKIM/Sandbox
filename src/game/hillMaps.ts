@@ -17,6 +17,8 @@ import { DOWNALLEY } from './hills/downalley';
 import { CITYRIVER } from './hills/cityriver';
 import { RIVERDOCK } from './hills/riverdock';
 import { RIVERBRIDGE } from './hills/riverbridge';
+import { CITYMARKET } from './hills/citymarket';
+import { MARKETYARD } from './hills/marketyard';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
 import { HOMEALLEY } from './hills/homealley';
@@ -284,6 +286,9 @@ export const HILL_MAPS = {
   cityriver: CITYRIVER,
   riverdock: RIVERDOCK,
   riverbridge: RIVERBRIDGE,
+  // 시장 골목의 작은 맵 둘(2026-12-25): 골목, 안뜰
+  citymarket: CITYMARKET,
+  marketyard: MARKETYARD,
   citypark: CITYPARK,
   cityschool: CITYSCHOOL,
   schoolyard: SCHOOLYARD,
