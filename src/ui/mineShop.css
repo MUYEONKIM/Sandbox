@@ -1,0 +1,43 @@
+/* 대장간의 광석 창(ui/mineShop.ts). 줄마다 이름, 값, 버튼이 한 줄에 놓인다. */
+.modal.mine-shop {
+  width: min(540px, 94vw);
+}
+.mine-shop-body {
+  max-height: 62vh;
+  overflow-y: auto;
+}
+.mine-shop .office-stash {
+  max-height: none;
+  overflow: visible;
+}
+.mine-shop .office-stash-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.mine-shop .office-stash-name {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.mine-shop .shop-amount {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+/* 좁은 화면: 만들기 줄은 이름을 윗줄에 통째로 두고, 재료와 단추를 아랫줄에 둔다(이름이 글자 가운데서 꺾이지 않게). */
+@media (max-width: 480px) {
+  .mine-shop .mine-craft-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-bottom: 6px;
+  }
+  .mine-shop .mine-craft-row .office-stash-name {
+    flex: 1 0 100%;
+  }
+  .mine-shop .mine-craft-row .office-stash-name + .office-stash-price {
+    flex: 1;
+  }
+}

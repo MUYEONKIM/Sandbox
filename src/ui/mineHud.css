@@ -1,0 +1,44 @@
+/* 광산 줄의 '가끔 다른 층' 표식(ui/mineHud.ts). 글 없이 작은 그림 하나: 광맥이 많은 층은 노란 마름모, 어두운 층은 꺼진 등, 바위가 많은 층은 회색 돌. */
+.mine-odd {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 2px 0 -4px;
+  align-self: center;
+  box-sizing: border-box;
+}
+.mine-odd[hidden] {
+  display: none;
+}
+.mine-odd[data-kind='rich'] {
+  background: #ffd86a;
+  border: 2px solid #b07a1c;
+  transform: rotate(45deg) scale(0.85);
+}
+.mine-odd[data-kind='dark'] {
+  background: #16120e;
+  border: 2px solid #6a5a48;
+  border-radius: 50%;
+}
+.mine-odd[data-kind='rocky'] {
+  background: #9a9aa4;
+  border: 2px solid #55555e;
+  border-radius: 3px 4px 2px 4px;
+}
+.mine-hud .mine-food[hidden] {
+  display: none;
+}
+.mine-hud .mine-food {
+  white-space: nowrap;
+}
+/* 위쪽 가운데의 '서버에 연결하는 중' 띠가 광산 줄과 겹치지 않게 줄 아래로 내린다. */
+#hud:has(> .mine-hud:not([hidden])) > .connection {
+  top: 88px;
+}
+/* 층 고르기: 층이 넷이어도 '5층'이 두 줄로 꺾이지 않게 단추를 다음 줄로 넘긴다. */
+.modal.mine-lift .modal-buttons {
+  flex-wrap: wrap;
+}
+.modal.mine-lift .modal-button {
+  white-space: nowrap;
+}

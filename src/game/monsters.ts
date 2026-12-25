@@ -560,6 +560,15 @@ export class MonsterField {
     }
   }
 
+  /** 정해진 칸에 한 마리를 바로 세운다(광산, game/mine.ts). */
+  place(kindId: string, x: number, y: number) {
+    const kind = this.kinds.find((k) => k.id === kindId);
+    if (!kind) return;
+    let id = Math.floor(Math.random() * 2 ** 31);
+    while (this.monsters.has(id)) id = Math.floor(Math.random() * 2 ** 31);
+    this.add(id, kind, x, y, kind.hp, 'idle', 1);
+  }
+
   private spawn(kind: MonsterKind, players = this.hooks.players()) {
     if (this.hooks.mayRespawn && !this.hooks.mayRespawn(kind)) return false;
     // 작업장은 블록으로 둘러싸인 곳에 생기지 않게 넓은 땅 안에만 생긴다.
@@ -797,7 +806,7 @@ export class MonsterField {
       m.sprite.play(`${m.kind.id}-${ANIM_OF[m.state]}`);
     }
     // 맞으면 사람이 맞았을 때처럼 잠깐 붉어진다.
-    const tint = now < m.flashUntil ? 0xff6b5e : 0xffffff;
+    const tint = now < m.flashUntil ? 0xff6b5e : (m.kind.tint ?? 0xffffff);
     if (m.sprite.tintTopLeft !== tint) m.sprite.setTint(tint);
     if (m.state === 'dead') {
       m.sprite.setAlpha(Math.max(0, 1 - Math.max(0, now - m.deadAt - DEATH_MS * 0.5) / (DEATH_MS * 0.5)));

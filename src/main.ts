@@ -7,6 +7,7 @@ import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
 import { goldText, parseGold } from './game/gold';
 import { GameScene } from './game/GameScene';
+import { resumeMine } from './game/mine';
 import { Inventory } from './game/inventory';
 import { Keys } from './game/keys';
 import { Market } from './game/market';
@@ -850,6 +851,7 @@ async function main() {
       loadFarm(),
       loadForge(),
       // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
+      profile.map === 'mine' ? resumeMine() : undefined,
       loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
       // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),

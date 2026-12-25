@@ -26,6 +26,7 @@ import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
+import { Mine } from './mine';
 import { cookPlaceAt, cookPlaceTapped } from './cooking';
 import type { CookWindow } from '../ui/cooking';
 import type { CityShopWindow } from '../ui/cityShop';
@@ -230,7 +231,7 @@ import type { Economy, ShopTool } from './economy';
 import { HOTBAR_SIZE, type Arm, type Inventory } from './inventory';
 import type { Dir, Keys } from './keys';
 import { formatNumber, levelNeed } from './level';
-import { goldText, toGold } from './gold';
+import { goldText, toGold, parseGold } from './gold';
 import { generateMap, mapSize, Terrain, type Building, type GameMap } from './map';
 import {
   arrivalFor,
@@ -410,7 +411,7 @@ function nearestZoom(zoom: number) {
  * 같은 날 2단계 2부부터 작업장 네 곳과 농장(TURN_WORKS), 엘리베이터 둘과 빌라 로비(TURN_FLOORS)도 돈다. 3단계부터 시작마을도 돈다(새 건물 그림 네 방향, 돌린 바닥 그림).
  * 다른 맵에서는 Q/E가 아무 일도 하지 않는다(제가 정한 것). 맵마다 마지막 회전을 이 브라우저에 기억한다(서버에는 저장하지 않음, 제가 정한 것).
  */
-const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId) || TURN_WORKS.has(id as MapId) || id === DEFAULT_MAP;
+const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId) || TURN_WORKS.has(id as MapId) || id === DEFAULT_MAP || id === 'mine';
 /** 소품·포탈·자원 그림을 방향마다 다시 놓는 맵(건물 안 층과 작업장, 시작마을, 빌라 방은 따로) */
 const turnMap = (id: MapId) => TURN_FLOORS.has(id) || TURN_WORKS.has(id) || id === DEFAULT_MAP;
 
@@ -1147,6 +1148,63 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     announce: () => this.announceWork(),
     shake: () => void this.cameras.main.shake(110, 0.003),
   });
+  /** 광산(2026-12-25, game/mine.ts) */
+  private readonly mine = new Mine(this, {
+    me: () => this.me,
+    mapId: () => this.mapId,
+    travel: (to, arrival) => this.travel(to, undefined, arrival),
+    dropGround: (key) => {
+      if (!this.textures.exists(key)) return;
+      if (this.ground.texture.key === key) this.ground.setTexture('__DEFAULT');
+      this.textures.remove(key);
+    },
+    inMineView: (work) => {
+      const now = viewTurn();
+      const size = this.world.map.size;
+      setView(savedTurn('mine'), mapSize('mine'));
+      try {
+        work(mapSize('mine'));
+      } finally {
+        setView(now, size);
+      }
+    },
+    art: (key, paint, x, y) => this.addMapArt(key, paint, x, y),
+    warm: (key, paint) => {
+      if (this.paintedArt.has(key)) return;
+      const art = paint();
+      this.paintedArt.set(key, art);
+      this.textures.addCanvas(key, art.canvas);
+    },
+    guard: (image) => {
+      this.keepClear.add(image);
+      if (viewTurn()) this.keepViewClear();
+    },
+    setSolid: (x, y, on) => {
+      this.world.map.solid[x + y * this.world.map.size] = on ? 1 : 0;
+    },
+    walkable: (x, y) => this.world.isWalkable(x, y),
+    toast: (title, detail) => void this.hud.toast(title, detail ?? ''),
+    held: () => this.keys.workHeldSince !== null || this.input.manager.pointers.some((p) => p.isDown && !p.rightButtonDown()),
+    hp: (hp) => this.onHp(this.session.profile.id, hp, null),
+    exp: (level, exp) => this.gainExp(level, exp),
+    float: (text, x, y) => this.floatGold(text, x, y),
+    shake: () => void this.cameras.main.shake(90, 0.002),
+    root: () => document.getElementById('hud')!,
+    gold: (value) => {
+      const gold = parseGold(value);
+      if (gold !== null) this.economy.setGold(gold);
+    },
+    myGold: () => this.economy.gold,
+    price: (base) => goldText(this.economy.killGold(base)),
+    lightDepth: DEPTH_DAYLIGHT + 0.5,
+    onTurn: (place) => void this.viewRelayout.push(place),
+    // 새로고침해 바로 들어올 때는 맵을 올린 뒤에 내 그림이 생긴다.
+    mySpot: () => this.me?.anchor ?? null,
+    toWorld: (x, y) => {
+      const at = this.game.canvas.getBoundingClientRect();
+      return this.cameras.main.getWorldPoint(((x - at.left) * this.scale.width) / at.width, ((y - at.top) * this.scale.height) / at.height);
+    },
+  });
   /** 줍기를 서버에 묻는 중이면 true. F를 연달아 눌러도 한 번만 묻는다. */
   private picking = false;
   /** 메모 위에 서면 뜨는 글: 지난번 본 메모 id(없으면 0)와 칸 */
@@ -1660,6 +1718,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     // 휴대폰은 두 손가락을 벌리거나 모아 같은 단계로 바꾼다(2026-11-18 휴대폰 고치기, 에이전트가 정함). 두 번째 손가락을 받으려고 터치 하나를 더 둔다.
     this.input.addPointer(1);
+    this.forge.onOre = () => void this.mine.openShop();
     this.input.on('pointermove', () => this.updatePinch());
 
     this.input.mouse?.disableContextMenu();
@@ -1748,6 +1807,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 그 맵 몬스터 그림(새 지역의 두 번째 그림)을 못 읽었을 때도 따로 둔다(몬스터 그림자가 빠진 바닥).
     const key = isAdventure(id) && !adventureMapsReady(id) ? `ground-${id}-empty` : `ground-${id}`;
     if (isAdventure(id)) this.keepAdventureGround(key);
+    // 광산은 층과 화면 방향마다 따로 굽는다(game/mine.ts).
+    if (id === 'mine') return this.mine.ground(mapSize(id));
     // 돌린 작업장(2026-12-06 Q/E 2부): 그 방향 바닥 그림. 돌린 채 처음 들어오면 이 프레임에 굽는다(나머지 방향은 쉬는 프레임에, enterTurnMap).
     const r = viewTurn();
     // 높낮이가 있는 맵은 회전 0도 같은 길로 굽는다(절벽을 바닥 그림과 함께 칠함, art/terrainArt.ts).
@@ -2612,6 +2673,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.hillReturn.show(isHillMap(id));
     this.souvenirs.enter(isHillMap(id) ? id : null);
     this.fishing.enter(id);
+    this.mine.enter(id);
     this.chapterSeen = '';
     this.minimapEpoch++;
     const fog = this.outland.fog(id, SNOW_MAPS.has(id));
@@ -2652,6 +2714,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       info.mood ?? null,
     );
     if (isTower(id)) this.showInterior(id);
+    if (id === 'mine') this.startMineMobs();
     if (isDungeon(id)) this.startMonsters(id);
     else if (info.work) void this.startWorkMonster(id as WorkId);
     if (id === 'farm') this.startFarm();
@@ -3985,6 +4048,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (const image of this.townTails.images) movers.push({ kind: 'hide', obj: image as unknown as TurnThing });
       for (const { image, at } of this.glows.turnParts()) stand(image as TurnThing, at);
     }
+    // 광산(game/mine.ts): 바닥은 통째로 비틀고, 어둠 덮개 위의 빛은 그 땅 점을 따라간다.
+    if (this.mapId === 'mine') {
+      seen.add(this.ground);
+      movers.push({ kind: 'flat', obj: this.ground });
+      for (const image of this.mine.turnLights()) stand(image as TurnThing, { x: image.x, y: image.y });
+    }
     for (const obj of this.children.list) {
       // 도는 엔진이 대신 그리려고 만든 메시(다음 회전에 다시 쓰려고 숨겨 둔 것 포함)는 움직일 그림이 아니다.
       if (seen.has(obj) || obj === this.ground || obj instanceof Phaser.GameObjects.Mesh2D) continue;
@@ -4354,6 +4423,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.enterOutland(id);
     this.hills.place();
     if (id === DEFAULT_MAP) bakeMs = this.applyField(r);
+    if (id === 'mine') this.placeGround(this.mine.ground(size));
     this.placeVillaDoor();
     this.xmasDecor.relayout();
     // 건물 안 층의 소품·나무·사이 벽·난간·문·간판·포탈·NPC(2026-12-06 1.5단계), 작업장 소품·자원 그림(2부)
@@ -4978,6 +5048,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.drops.clear();
     this.souvenirs.leave();
     this.fishing.leave();
+    this.mine.leave();
     this.transit.leave();
     this.cables.leave();
     this.sights.leave();
@@ -5022,6 +5093,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateWork();
     this.workFx.update(delta);
     if (this.fishing.active) this.fishing.update(delta);
+    if (this.mine.inside) this.mine.update(delta);
     if (this.transit.locked) this.transit.update(delta);
     this.cables.update(delta);
     this.updateAim();
@@ -5107,7 +5179,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -5234,6 +5306,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     const w = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    // 광산: 맞닿은 바위나 광맥을 누르면 누르고 있는 동안 캔다(걷기로 넘기지 않음, game/mine.ts).
+    if (this.mine.press(w.x, w.y, (x, y) => this.groundAtPoint(x, y))) {
+      this.press = null;
+      this.clearRoute();
+      return;
+    }
     const arm = this.inventory.selectedArm;
     if (arm && this.workStartedAt === null && this.tappedTarget(w.x, w.y)) {
       this.press = null;
@@ -5348,6 +5426,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const spot = this.tappedSpot(wx, wy, goal);
     // 직접 하는 낚시의 물 칸을 눌렀으면 그쪽이 먼저다(자원 칸 자체를 누른 것은 예전 일, game/fishing.ts).
+    if (this.mine.tap(goal)) return;
     if (!(spot && spot.x === goal.x && spot.y === goal.y) && this.fishing.tap(goal)) return;
     if (spot) {
       this.workAt(spot);
@@ -5698,6 +5777,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private jumpLanding(from: Tile, { dx, dy }: Dir): Tile {
     const near = { x: from.x + dx, y: from.y + dy };
     const far = { x: from.x + dx * JUMP_TILES, y: from.y + dy * JUMP_TILES };
+    // 광산에서는 바위와 벽을 뛰어넘지 못한다(길을 파며 가는 곳, game/mine.ts).
+    if (this.mapId === 'mine' && !this.world.isWalkable(near.x, near.y)) return from;
     const toNear = !this.world.crossesFence(from, near) && this.world.sameGround(from, near);
     if (toNear && this.world.sameGround(near, far) && !this.world.crossesFence(near, far) && !this.world.blocksJump(near.x, near.y) && this.world.isWalkable(far.x, far.y)) return far;
     return toNear && this.world.isWalkable(near.x, near.y) ? near : from;
@@ -7028,7 +7109,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 산탄은 한 번 쏜 것에서 같은 사람에게 맞은 알 수를 한 번에 보낸다(서버가 사격 번호로 한 발로 센다).
     const hit = (target: string, pellets = 1) => {
       if (isMonsterTarget(target)) {
-        for (let i = 0; i < pellets; i++) this.monsters?.damage(target, this.economy.monsterDamage(weapon, level));
+        for (let i = 0; i < pellets; i++) this.monsters?.damage(target, this.mine.atk(this.economy.monsterDamage(weapon, level)));
       } else void this.session.hitPlayer(target, weapon, gearId, shot, pellets);
     };
     if (melee) {
@@ -7196,6 +7277,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private async respawn() {
     if (!(await this.session.respawn())) {
       this.time.delayedCall(RESPAWN_RETRY_MS, () => void this.respawn());
+      return;
+    }
+    // 광산에서 쓰러졌으면 채석장 입구에서 일어난다(game/mine.ts).
+    if (this.mapId === 'mine') {
+      this.setMyHp(this.me.maxHp);
+      this.down = false;
+      sound.play('respawn');
+      this.hud.showDown(false);
+      void this.mine.out();
       return;
     }
     const tile = respawnTile(this.mapId);
@@ -7473,12 +7563,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.groundUi.showMemo(result.memo, true);
   }
 
+  // 광산은 사람마다 따로이고 층마다 땅이 바뀌므로 바닥에 아무것도 놓지 않는다(아래 넷의 mine.inside).
   /** 0번 메모장: 쪽지를 써서 지금 선 칸에 놓는다(2026-11-13 사용자 요청). */
   private writeMemo() {
     if (!this.canAct) return;
     this.clearRoute();
     this.groundUi.openWriter(async (body) => {
-      if (this.traveling || this.down) return '지금은 놓을 수 없습니다.';
+      if (this.traveling || this.down || this.mine.inside) return '지금은 놓을 수 없습니다.';
       const { x, y } = this.me.tile;
       const result = await this.session.dropMemo(body, x, y);
       if (!result.ok) return dropFailText(result.reason);
@@ -7490,7 +7581,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 인벤토리의 '버리기': 골드를 지금 선 칸에 떨어뜨린다. 실패하면 까닭 문구 */
   async dropGold(amount: number): Promise<string | null> {
-    if (this.traveling || this.down) return '지금은 버릴 수 없습니다.';
+    if (this.traveling || this.down || this.mine.inside) return '지금은 버릴 수 없습니다.';
     const { x, y } = this.me.tile;
     const result = await this.session.dropGold(amount, x, y);
     if (!result.ok) return dropFailText(result.reason);
@@ -7503,7 +7594,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 거둔 작물·붕어·풀을 지금 선 칸에 버린다(2026-11-30 ②, 사용자 "땅에 떨어뜨려 주고받기"). 실패하면 까닭 문구 */
   async dropStuff(stuff: string, grade: Grade | null, count: number, name: string): Promise<string | null> {
-    if (this.traveling || this.down) return '지금은 버릴 수 없습니다.';
+    if (this.traveling || this.down || this.mine.inside) return '지금은 버릴 수 없습니다.';
     const { x, y } = this.me.tile;
     const result = await this.session.dropStuff(stuff, grade, count, x, y);
     if (!result.ok) return dropFailText(result.reason);
@@ -7523,7 +7614,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 주운 메모를 지금 선 칸에 다시 놓는다. 실패하면 까닭 문구 */
   private async placeHeldMemo(memo: HeldMemo): Promise<string | null> {
-    if (this.traveling || this.down) return '지금은 놓을 수 없습니다.';
+    if (this.traveling || this.down || this.mine.inside) return '지금은 놓을 수 없습니다.';
     const { x, y } = this.me.tile;
     const result = await this.session.placeMemo(memo.id, x, y);
     if (!result.ok) return dropFailText(result.reason);
@@ -9842,6 +9933,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       DEPTH_OVERLAY + 0.5,
     );
     this.stopMonsterTicker = startTicker(MONSTER_TICK_MS, () => this.monsters?.tick());
+  }
+
+  /** 광산 층의 몬스터(game/mine.ts): 던전과 같은 MonsterField를 혼자 쓴다. */
+  private startMineMobs() {
+    const myId = this.session.profile.id;
+    this.monsters = this.mine.monsters(myId, () => this.monsterPlayers(myId), DEPTH_OVERLAY + 0.5);
+    if (this.monsters) this.stopMonsterTicker = startTicker(MONSTER_TICK_MS, () => this.monsters?.tick());
   }
 
   private stopMonsters() {

@@ -794,13 +794,16 @@ export class GameSession {
 
   /** 지금 맵의 채널에 들어간다. 위치, 접속자, 채팅은 같은 맵끼리만 주고받는다(채팅은 2026-11-11 사용자 요청). */
   private async joinMap() {
-    const { events, mapId } = this;
+    const { events } = this;
+    // 광산은 혼자 들어가는 곳이라 사람마다 다른 채널을 쓴다(서로 보이지 않음, game/mine.ts). 채팅은 서버가 맵 이름(chat:mine)으로 보내므로 그대로 듣는다.
+    const home = this.mapId;
+    const mapId = home === 'mine' ? `mine:${this.profile.id}` : home;
     const turn = ++this.joinTurn;
     this.others = 0;
-    await dropTopic(`chat:${mapId}`);
+    await dropTopic(`chat:${home}`);
     await dropTopic(`world:${mapId}`);
-    if (turn !== this.joinTurn || mapId !== this.mapId) return;
-    const mapChat = supabase.channel(`chat:${mapId}`, { config: { private: true } });
+    if (turn !== this.joinTurn || home !== this.mapId) return;
+    const mapChat = supabase.channel(`chat:${home}`, { config: { private: true } });
     this.mapChat = mapChat;
     const channel = supabase.channel(`world:${mapId}`, {
       config: { private: true, presence: { key: this.profile.id } },
