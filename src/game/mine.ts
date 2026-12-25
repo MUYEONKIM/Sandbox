@@ -1,6 +1,7 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { paintRock, type Art } from '../art/props';
-import { Pixels, type Color } from '../art/pixels';
+import { Pixels, shade, type Color } from '../art/pixels';
+import { assetUrl } from '../assetUrl';
 import { TILE_H, TILE_W } from '../config';
 import { tileCenter } from '../iso';
 import { mineCraft, mineDescend, mineEnter, mineFire, mineHit, mineLeave, mineMobHit, mineMobKill, mineState, sellOre, type MineNode, type MineRun, type MineState } from '../net/mine';
@@ -14,7 +15,8 @@ import { Terrain } from './map';
  * 광산(2026-12-25 첫 판, 기획 life-plan 2장). 혼자 들어가는 맵 'mine' 하나를 층마다 다시 그린다.
  * 층 모양, 바위와 광맥, 몬스터, 광석 개수는 모두 서버(net/mine.ts)가 정하고 여기서는 받은 대로 그리고 치기를 보낸다.
  * 맵 자료(map.ts generateMap)는 fillMineMap으로 지금 층을 읽는다. 층은 46칸 맵의 (MINE_AT)부터 놓인다.
- * ⚠ 그림은 임시다(채석장 바위 그림에 색을 얹은 것, 칸마다 세운 벽 덩이). 3단계에서 바꾼다.
+ * 그림: 바위·광맥·수직갱·모닥불·승강기는 시트(public/sprites/mine/sheet.png, 64칸 4×4)에서 자른다. 시트를 못 읽었으면 임시 그림으로 선다.
+ * ⚠ 벽(칸마다 세운 덩이)과 채석장 굴 입구는 아직 임시다.
  */
 export const MINE_AT = { x: 11, y: 11 } as const;
 /** 채석장의 굴 입구 앞 칸(기획 2.1, 제가 정한 것)과 나와서 서는 칸 */
@@ -28,12 +30,51 @@ const HIT_MS = 450;
 
 let current: MineRun | null = null;
 
+/** 시트의 칸 번호와 땅에 닿는 높이(칸 아래에서 몇 px 위가 칸 가운데인지) */
+const CELL = 64;
+const FRAMES = {
+  shaft: [2, 12],
+  lift: [3, 12],
+  fire: [4, 14],
+  soft: [5, 7],
+  hard: [7, 9],
+  coal: [8, 8],
+  tin: [9, 8],
+  copper: [10, 8],
+  iron: [11, 8],
+} as const satisfies Record<string, readonly [number, number]>;
+type Frame = keyof typeof FRAMES;
+let sheet: HTMLImageElement | null = null;
+let sheetAsked: Promise<void> | null = null;
+
+/** 시트를 한 번 읽는다. 못 읽어도 넘어간다(임시 그림으로 선다). */
+function loadSheet() {
+  return (sheetAsked ??= new Promise<void>((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      sheet = image;
+      resolve();
+    };
+    image.onerror = () => resolve();
+    image.src = assetUrl('sprites/mine/sheet.png');
+  }));
+}
+
+function paintFrame(name: Frame): Art {
+  const [cell, foot] = FRAMES[name];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = CELL;
+  canvas.getContext('2d')!.drawImage(sheet!, (cell % 4) * CELL, Math.floor(cell / 4) * CELL, CELL, CELL, 0, 0, CELL, CELL);
+  return { canvas, ax: CELL / 2, ay: CELL - foot };
+}
+
 /** 지금 층(없으면 null) */
 export const mineRun = () => current;
 
 /** 새로고침했을 때: 남은 판이 있으면 맵을 올리기 전에 받아 둔다(main.ts). */
 export async function resumeMine() {
-  current = (await mineState())?.run ?? null;
+  const [state] = await Promise.all([mineState(), loadSheet()]);
+  current = state?.run ?? null;
 }
 
 /** generateMap('mine'): 벽은 허공, 바닥은 땅, 남은 바위·광맥과 모닥불·승강기는 막힌 칸 */
@@ -60,20 +101,50 @@ const TONES: Record<string, { wall: [Color, Color, Color]; rock: number }> = {
 };
 const ORE_COLOR: Record<string, Color> = { coal: 0x2a2a30, tin: 0xd8dde4, copper: 0xe08a4a, iron: 0x9aa4c8 };
 
-/** 벽 한 칸: 윗면이 높이 20만큼 올라온 덩이(임시 그림) */
-function paintWall(tone: string): Art {
+const WALL_LIFT = 20;
+
+/**
+ * 벽 한 칸: 윗면이 WALL_LIFT만큼 올라온 바위 덩이. 윗면은 빛이 닿지 않아 어둡고, 옆면은 결이 있고 아래로 갈수록 어둡다.
+ * deep(둘레에 바닥이 없는 속 칸)은 더 어두운 윗면만 그려 한 덩어리로 보이게 한다.
+ */
+function paintWall(tone: string, deep: boolean): Art {
   const [top, left, right] = (TONES[tone] ?? TONES.brown).wall;
-  const lift = 20;
+  const lift = WALL_LIFT;
+  const roof = shade(top, deep ? 0.34 : 0.5);
   const p = new Pixels(TILE_W, TILE_H + lift);
   for (let y = 0; y < TILE_H + lift; y++) {
     for (let x = 0; x < TILE_W; x++) {
       const dx = Math.abs(x + 0.5 - TILE_W / 2) / (TILE_W / 2);
-      const inTop = dx + Math.abs(y + 0.5 - TILE_H / 2) / (TILE_H / 2) <= 1;
-      if (inTop) p.set(x, y, (x * 7 + y * 13) % 11 === 0 ? left : top);
-      else if (y >= TILE_H / 2 && y - lift < TILE_H / 2 + (1 - dx) * (TILE_H / 2)) p.set(x, y, x < TILE_W / 2 ? left : right);
+      const dy = Math.abs(y + 0.5 - TILE_H / 2) / (TILE_H / 2);
+      const speck = (x * 7 + y * 13) % 11 === 0;
+      if (dx + dy <= 1) {
+        // 앞쪽 두 모서리(옆면과 만나는 곳)는 한 줄 밝게
+        const lip = !deep && y >= TILE_H / 2 && dx + dy > 0.86;
+        p.set(x, y, lip ? shade(top, 0.92) : speck ? shade(roof, 0.8) : roof);
+      } else if (!deep && y >= TILE_H / 2 && y - lift < TILE_H / 2 + (1 - dx) * (TILE_H / 2)) {
+        const side = x < TILE_W / 2 ? left : right;
+        const depth = (y - TILE_H / 2 - (1 - dx) * (TILE_H / 2) + lift) / lift;
+        const seam = (y + (x < TILE_W / 2 ? x : TILE_W - x) / 2) % 7 < 1;
+        p.set(x, y, shade(side, (seam ? 0.78 : speck ? 1.12 : 1) * (1.08 - depth * 0.3)));
+      }
     }
   }
   return { canvas: p.toCanvas(), ax: TILE_W / 2, ay: lift + TILE_H / 2 };
+}
+
+/** 벽에 거는 등불(작은 그림) */
+function paintLamp(): Art {
+  const p = new Pixels(5, 8);
+  const frame: Color = 0x2a2018;
+  const rows = ['..#..', '.###.', '#ooo#', '#oOo#', '#oOo#', '#ooo#', '.###.', '..#..'];
+  rows.forEach((row, y) => {
+    for (let x = 0; x < 5; x++) {
+      if (row[x] === '#') p.set(x, y, frame);
+      else if (row[x] === 'o') p.set(x, y, 0xffb84a);
+      else if (row[x] === 'O') p.set(x, y, 0xfff0b0);
+    }
+  });
+  return { canvas: p.toCanvas(), ax: 2.5, ay: 4 };
 }
 
 /** 바위와 광맥: 채석장 바위 그림에 광석 빛깔 점을 얹는다(임시 그림) */
@@ -139,6 +210,8 @@ export interface MineHooks {
   myGold(): bigint;
   /** LUK를 넣은 값의 글 */
   price(base: number): string;
+  /** 어둠 덮개 바로 위 깊이(빛을 놓는 곳) */
+  lightDepth: number;
 }
 
 export class Mine {
@@ -185,6 +258,7 @@ export class Mine {
     this.moving = false;
     if (id === 'quarry') {
       // 임시: 문 앞 칸 바닥에 어두운 자국만 둔다. 굴 입구 그림(절벽 조각을 바꿈, 네 방향)은 그림 단계에서 세운다.
+      void loadSheet();
       for (const door of MINE_DOOR) this.hooks.art('mine-door', () => paintMark(0x0c0a08, 0x5e452f), door.x, door.y).setDepth(0.5);
     }
     if (id !== 'mine') {
@@ -202,26 +276,60 @@ export class Mine {
     const open = (x: number, y: number) => layout.rows[y]?.[x] === '.';
     for (let y = 0; y < layout.h; y++) {
       for (let x = 0; x < layout.w; x++) {
-        if (!open(x, y)) this.hooks.art(wall, () => paintWall(layout.tone), x + MINE_AT.x, y + MINE_AT.y);
+        if (open(x, y)) continue;
+        let deep = true;
+        for (let j = -1; j <= 1 && deep; j++) for (let i = -1; i <= 1; i++) if (open(x + i, y + j)) deep = false;
+        this.hooks.art(deep ? `${wall}-deep` : wall, () => paintWall(layout.tone, deep), x + MINE_AT.x, y + MINE_AT.y);
+        // 등불: 바닥을 마주 본 벽 앞면(화면 왼쪽 아래를 보는 면) 가운데 몇 칸마다 하나
+        if (!open(x, y + 1) || (x * 7 + y * 13 + run.floor * 5) % 5 !== 0) continue;
+        const lamp = this.hooks.art('mine-lamp', paintLamp, x + MINE_AT.x, y + MINE_AT.y);
+        lamp.setPosition(lamp.x - TILE_W / 4, lamp.y - 9);
+        this.light(lamp.x, lamp.y + 6, 0.8);
       }
     }
+    const tone = (TONES[layout.tone] ?? TONES.brown).rock;
+    const stand = (name: Frame, x: number, y: number) => this.hooks.art(`mine-s-${name}`, () => paintFrame(name), x + MINE_AT.x, y + MINE_AT.y);
     for (const node of run.nodes) {
       if (node.hp <= 0) continue;
-      const seed = node.n % 3;
-      const image = this.hooks.art(`mine-${node.k}-${node.ore ?? ''}-${seed}`, () => paintNode(node.k, node.ore, seed), node.x + MINE_AT.x, node.y + MINE_AT.y);
-      if (node.k === 'hard') image.setTint(0x8a8a96);
-      else if (node.k === 'soft') image.setTint((TONES[layout.tone] ?? TONES.brown).rock);
+      let image: Phaser.GameObjects.Image;
+      if (sheet) {
+        const name: Frame = node.k === 'vein' ? (node.ore && node.ore in FRAMES ? (node.ore as Frame) : 'tin') : node.k;
+        image = stand(name, node.x, node.y);
+        if (node.k === 'soft') image.setTint(tone);
+        else if (node.k === 'vein' && (node.n & 1)) image.setFlipX(true);
+      } else {
+        const seed = node.n % 3;
+        image = this.hooks.art(`mine-${node.k}-${node.ore ?? ''}-${seed}`, () => paintNode(node.k, node.ore, seed), node.x + MINE_AT.x, node.y + MINE_AT.y);
+        if (node.k === 'hard') image.setTint(0x8a8a96);
+        else if (node.k === 'soft') image.setTint(tone);
+      }
       this.images.set(node.n, image);
       this.crack(node);
     }
-    if (layout.shaft) this.hooks.art('mine-shaft', () => paintMark(0x050505, 0x3a2c20), layout.shaft[0] + MINE_AT.x, layout.shaft[1] + MINE_AT.y).setDepth(0.5);
-    if (layout.fire) this.hooks.art('mine-fire', () => paintMark(0xffb040, 0xd0401a, 10), layout.fire[0] + MINE_AT.x, layout.fire[1] + MINE_AT.y);
-    if (layout.lift) this.hooks.art('mine-lift', () => paintMark(0x6a5a48, 0x2c241c, 26), layout.lift[0] + MINE_AT.x, layout.lift[1] + MINE_AT.y);
+    const mark = (p: readonly [number, number] | null, name: Frame, fill: Color, rim: Color, tall = 0) => {
+      if (!p) return null;
+      return sheet ? stand(name, p[0], p[1]) : this.hooks.art(`mine-${name}`, () => paintMark(fill, rim, tall), p[0] + MINE_AT.x, p[1] + MINE_AT.y);
+    };
+    mark(layout.shaft, 'shaft', 0x050505, 0x3a2c20)?.setDepth(0.5);
+    const fire = mark(layout.fire, 'fire', 0xffb040, 0xd0401a, 10);
+    if (fire) this.light(fire.x, fire.y - 4, 1.5);
+    mark(layout.lift, 'lift', 0x6a5a48, 0x2c241c, 26);
+    if (this.lights.length) this.scene.tweens.add({ targets: this.lights, alpha: 0.5, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.hud.show(run);
   }
 
-  /** 맵을 떠난다(GameScene.clearMap). 그림은 장면이 지운다. */
+  /** 등불과 모닥불의 빛(더하기 섞기 그림 하나씩, 모두 한 트윈으로 일렁인다). 어둠 덮개 위에 그린다. */
+  private light(x: number, y: number, scale: number) {
+    if (!this.scene.textures.exists('gloom-glow')) return;
+    this.lights.push(this.scene.add.image(x, y, 'gloom-glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd9a0).setScale(scale).setAlpha(0.32).setDepth(this.hooks.lightDepth));
+  }
+  private lights: Phaser.GameObjects.Image[] = [];
+
+  /** 맵을 떠난다(GameScene.clearMap). 그림은 장면이 지운다(빛은 여기서 지운다). */
   leave() {
+    this.scene.tweens.killTweensOf(this.lights);
+    for (const light of this.lights) light.destroy();
+    this.lights = [];
     this.images.clear();
     this.target = null;
     this.hooks.dropGround();
@@ -385,7 +493,7 @@ export class Mine {
   private async go(floor: number) {
     if (this.moving) return;
     this.moving = true;
-    const result = await mineEnter(floor);
+    const [result] = await Promise.all([mineEnter(floor), loadSheet()]);
     if (!result.ok) {
       this.moving = false;
       this.hooks.toast(...(FAILS[result.reason] ?? ['들어갈 수 없습니다', '잠시 후 다시 시도해 주세요']));
