@@ -89,6 +89,10 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   fairwheel: [spot('wheelkeeper', 17, 9, '+y', [2, 3, 4, 3], 280)],
   fair_snack: [room('fairsnack', 7, 0, '+y', [2, 3, 4, 3], 240, { stand: { x: 7, y: 2 } })],
   fair_ticket: [room('fairticket', 8, 1, '+y', [2, 3, 4, 3], 280, { stand: { x: 8, y: 2 } })],
+  arts_library: [room('citylibrarian', 18, 3, '+x', [2, 3, 4, 3], 300, { stand: { x: 20, y: 4 } })],
+  arts_gallery: [room('galleryguide', 20, 3, '+y', [2, 3, 4, 3], 280, { stand: { x: 18, y: 4 } })],
+  cityarts: [spot('violinist', 25, 25, '+y', [2, 3, 4, 3], 280)],
+  artsway: [spot('bookcart', 15, 17, '+y', [2, 3, 4, 3], 300)],
 };
 
 const IDS: ReadonlySet<string> = new Set(Object.values(HILL_NPCS).flatMap((list) => list.map(({ id }) => id)));
