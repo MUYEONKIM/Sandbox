@@ -431,6 +431,34 @@
   margin-top: 12px;
 }
 
+/* 넓은 화면(노트북, PC)은 사진과 고르는 칸을 나란히 놓는다: 세로로 쌓으면 낮은 화면에서 [찍기]가 넘쳤다. */
+@media (width >= 800px) {
+  .modal.play-photo {
+    width: min(840px, 100%);
+  }
+
+  .play-photo .play-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: 4px 16px;
+    align-items: center;
+  }
+
+  .photo-view {
+    grid-row: 1 / span 2;
+    justify-self: center;
+    width: min(100%, calc((100dvh - var(--bottom-bar, 0px) - 130px) * 4 / 3));
+  }
+
+  .photo-tools,
+  .photo-after {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    gap: 8px;
+    margin-top: 0;
+  }
+}
+
 /* ---- 피아노 ---- */
 .modal.play-piano {
   width: min(620px, 100%);
