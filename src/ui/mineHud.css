@@ -1,0 +1,27 @@
+/* 광산 줄의 '가끔 다른 층' 표식(ui/mineHud.ts). 글 없이 작은 그림 하나: 광맥이 많은 층은 노란 마름모, 어두운 층은 꺼진 등, 바위가 많은 층은 회색 돌. */
+.mine-odd {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 2px 0 -4px;
+  align-self: center;
+  box-sizing: border-box;
+}
+.mine-odd[hidden] {
+  display: none;
+}
+.mine-odd[data-kind='rich'] {
+  background: #ffd86a;
+  border: 2px solid #b07a1c;
+  transform: rotate(45deg) scale(0.85);
+}
+.mine-odd[data-kind='dark'] {
+  background: #16120e;
+  border: 2px solid #6a5a48;
+  border-radius: 50%;
+}
+.mine-odd[data-kind='rocky'] {
+  background: #9a9aa4;
+  border: 2px solid #55555e;
+  border-radius: 3px 4px 2px 4px;
+}

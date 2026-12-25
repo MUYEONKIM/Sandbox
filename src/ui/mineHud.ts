@@ -1,6 +1,7 @@
 import type { MineRun } from '../net/mine';
 import { element } from './dom';
 import { Modal } from './modal';
+import './mineHud.css';
 
 /**
  * 광산 안의 작은 줄(2026-12-25): 층 번호, 가방에 든 광석 수, [나가기]. 모험 맵의 [귀환] 줄과 같은 틀(.adv-hud)이다.
@@ -9,6 +10,8 @@ import { Modal } from './modal';
 export class MineHud {
   private readonly box: HTMLElement;
   private readonly floor: HTMLElement;
+  /** 가끔 다른 층의 작은 표식(글 없음) */
+  private readonly odd: HTMLElement;
   private readonly bag: HTMLElement;
   private shown = false;
   private modal: Modal | null = null;
@@ -21,6 +24,8 @@ export class MineHud {
     this.box.hidden = true;
     const row = element('adv-hud-row', this.box);
     this.floor = element('adv-hud-gold mine-floor', row, 'span');
+    this.odd = element('mine-odd', row, 'span');
+    this.odd.hidden = true;
     this.bag = element('adv-hud-gold mine-bag', row, 'span');
     const button = element('adv-hud-button adv-return', row, 'button') as HTMLButtonElement;
     button.type = 'button';
@@ -30,6 +35,9 @@ export class MineHud {
 
   show(run: MineRun) {
     this.floor.textContent = `${run.floor}층`;
+    const odd = run.layout.variant;
+    this.odd.hidden = !odd;
+    this.odd.dataset.kind = odd;
     this.setBag(run.bag);
     if (this.shown) return;
     this.shown = true;

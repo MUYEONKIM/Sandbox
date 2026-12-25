@@ -5,6 +5,7 @@ import { assetUrl } from '../assetUrl';
 import { TILE_H, TILE_W } from '../config';
 import { tileCenter } from '../iso';
 import { mineCraft, mineDescend, mineEnter, mineFire, mineHit, mineLeave, mineMobHit, mineMobKill, mineState, sellOre, type MineNode, type MineRun, type MineState } from '../net/mine';
+import { sound } from '../sound/engine';
 import { MineHud } from '../ui/mineHud';
 import { openMineShop } from '../ui/mineShop';
 import type { MonsterKind } from './dungeon';
@@ -27,6 +28,25 @@ export const MINE_DOOR: readonly { x: number; y: number }[] = [
 export const MINE_OUT = { x: 10, y: 2 } as const;
 /** 화면이 치는 간격(ms). 서버는 이보다 조금 짧은 간격까지 받는다. */
 const HIT_MS = 450;
+/** 광맥 위를 지나는 빛 한 줄: 한 번 지나는 시간(ms), 가운데로 치는 폭(전체의 비율), 지나는 너비(px) */
+const BEAM_MS = 900;
+const BEAM_OK = 0.15;
+const BEAM_W = 26;
+
+function paintBeam() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 3;
+  canvas.height = 18;
+  const ctx = canvas.getContext('2d')!;
+  const fade = ctx.createLinearGradient(0, 0, 0, 18);
+  fade.addColorStop(0, 'rgba(255, 250, 220, 0)');
+  fade.addColorStop(0.5, 'rgba(255, 250, 220, 0.95)');
+  fade.addColorStop(1, 'rgba(255, 250, 220, 0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 3, 18);
+  return canvas;
+}
+
 
 let current: MineRun | null = null;
 
@@ -94,10 +114,11 @@ export function fillMineMap(terrain: Uint8Array, solid: Uint8Array, size: number
   block(run.layout.lift);
 }
 
-const TONES: Record<string, { wall: [Color, Color, Color]; rock: number }> = {
-  brown: { wall: [0x8a6a4a, 0x5e452f, 0x3f2d1f], rock: 0xd9b48a },
-  red: { wall: [0x9a5a44, 0x6b3526, 0x47211a], rock: 0xe0a08a },
-  blue: { wall: [0x5f7896, 0x3c4f6b, 0x27344a], rock: 0xa8c0e0 },
+/** 구간 빛깔: 벽(윗면, 왼쪽 면, 오른쪽 면), 무른 바위에 얹는 색, 바닥에 얹는 색 */
+const TONES: Record<string, { wall: [Color, Color, Color]; rock: number; floor: number }> = {
+  brown: { wall: [0x8a6a4a, 0x5e452f, 0x3f2d1f], rock: 0xd9b48a, floor: 0xf0d8b8 },
+  red: { wall: [0x9a5a44, 0x6b3526, 0x47211a], rock: 0xe0a08a, floor: 0xf0c0b0 },
+  blue: { wall: [0x5f7896, 0x3c4f6b, 0x27344a], rock: 0xa8c0e0, floor: 0xb8ccf4 },
 };
 const ORE_COLOR: Record<string, Color> = { coal: 0x2a2a30, tin: 0xd8dde4, copper: 0xe08a4a, iron: 0x9aa4c8 };
 
@@ -193,6 +214,8 @@ export interface MineHooks {
   travel(to: 'mine' | 'quarry', arrival: { x: number; y: number }): void;
   /** 구워 둔 광산 바닥 그림을 버린다(층마다 다시 굽는다) */
   dropGround(): void;
+  /** 바닥 그림에 구간 빛깔을 얹는다(0xffffff면 그대로) */
+  groundTint(color: number): void;
   art(key: string, paint: () => Art, x: number, y: number): Phaser.GameObjects.Image;
   setSolid(x: number, y: number, on: boolean): void;
   walkable(x: number, y: number): boolean;
@@ -272,6 +295,7 @@ export class Mine {
       return;
     }
     const { layout } = run;
+    this.hooks.groundTint((TONES[layout.tone] ?? TONES.brown).floor);
     const wall = `mine-wall-${layout.tone}`;
     const open = (x: number, y: number) => layout.rows[y]?.[x] === '.';
     for (let y = 0; y < layout.h; y++) {
@@ -281,7 +305,7 @@ export class Mine {
         for (let j = -1; j <= 1 && deep; j++) for (let i = -1; i <= 1; i++) if (open(x + i, y + j)) deep = false;
         this.hooks.art(deep ? `${wall}-deep` : wall, () => paintWall(layout.tone, deep), x + MINE_AT.x, y + MINE_AT.y);
         // 등불: 바닥을 마주 본 벽 앞면(화면 왼쪽 아래를 보는 면) 가운데 몇 칸마다 하나
-        if (!open(x, y + 1) || (x * 7 + y * 13 + run.floor * 5) % 5 !== 0) continue;
+        if (layout.variant === 'dark' || !open(x, y + 1) || (x * 7 + y * 13 + run.floor * 5) % 5 !== 0) continue;
         const lamp = this.hooks.art('mine-lamp', paintLamp, x + MINE_AT.x, y + MINE_AT.y);
         lamp.setPosition(lamp.x - TILE_W / 4, lamp.y - 9);
         this.light(lamp.x, lamp.y + 6, 0.8);
@@ -327,11 +351,14 @@ export class Mine {
 
   /** 맵을 떠난다(GameScene.clearMap). 그림은 장면이 지운다(빛은 여기서 지운다). */
   leave() {
+    this.beam?.destroy();
+    this.beam = null;
     this.scene.tweens.killTweensOf(this.lights);
     for (const light of this.lights) light.destroy();
     this.lights = [];
     this.images.clear();
     this.target = null;
+    this.hooks.groundTint(0xffffff);
     this.hooks.dropGround();
   }
 
@@ -430,6 +457,7 @@ export class Mine {
   /** 누르고 있는 동안 HIT_MS마다 한 번 친다. 첫 번은 눌렀을 때 바로 치고, 손을 떼거나 멀어지면 멈춘다. */
   update(delta: number) {
     const node = this.target;
+    this.sweep(node);
     if (!node) return;
     if (this.busy || performance.now() - this.hitAt < HIT_MS) return;
     const me = this.hooks.me().tile;
@@ -443,6 +471,46 @@ export class Mine {
     this.struck = true;
     void this.hit(node);
   }
+  /** 치고 있는 광맥 위로 빛 한 줄을 지나가게 한다. 치는 것이 없으면(또는 바위면) 감춘다. */
+  private sweep(node: MineNode | null) {
+    const image = node && node.k === 'vein' ? this.images.get(node.n) : null;
+    if (!image) {
+      if (this.beam?.visible) this.beam.setVisible(false);
+      return;
+    }
+    if (!this.beam) {
+      if (!this.scene.textures.exists('mine-beam')) this.scene.textures.addCanvas('mine-beam', paintBeam());
+      this.beam = this.scene.add.image(0, 0, 'mine-beam').setBlendMode(Phaser.BlendModes.ADD);
+    }
+    const phase = this.phase();
+    this.beam
+      .setVisible(true)
+      .setPosition(Math.round(image.x + (phase - 0.5) * BEAM_W), image.y - 10)
+      .setAlpha(Math.abs(phase - 0.5) < BEAM_OK ? 1 : 0.45)
+      .setDepth(image.depth + 0.01);
+  }
+  private beam: Phaser.GameObjects.Image | null = null;
+  /** 빛이 지나는 자리(0~1, 0.5가 가운데) */
+  private phase() {
+    return (performance.now() % BEAM_MS) / BEAM_MS;
+  }
+
+  /** 돌 조각 셋이 튄다 */
+  private chips(x: number, y: number, color: number, depth: number) {
+    for (let i = 0; i < 3; i++) {
+      const chip = this.scene.add.rectangle(x, y - 8, 2, 2, color).setDepth(depth + 0.02);
+      this.scene.tweens.add({
+        targets: chip,
+        x: x + (i - 1) * 9 + (Math.random() - 0.5) * 6,
+        y: y - 14 - Math.random() * 8,
+        alpha: 0,
+        duration: 260,
+        ease: 'Quad.easeOut',
+        onComplete: () => chip.destroy(),
+      });
+    }
+  }
+
   /** 이번에 누른 뒤로 한 번이라도 쳤는지 */
   private struck = false;
   /** 마지막으로 친 때 */
@@ -451,8 +519,14 @@ export class Mine {
   private async hit(node: MineNode) {
     this.busy = true;
     const image = this.images.get(node.n);
-    if (image) this.scene.tweens.add({ targets: image, x: image.x + 2, duration: 40, yoyo: true, repeat: 1 });
-    const result = await mineHit(node.n, false);
+    const timed = node.k === 'vein' && Math.abs(this.phase() - 0.5) < BEAM_OK;
+    if (image) {
+      this.scene.tweens.add({ targets: image, x: image.x + (timed ? 3 : 2), duration: 40, yoyo: true, repeat: 1 });
+      this.chips(image.x, image.y, timed ? 0xfff0b0 : 0xb8a890, image.depth);
+    }
+    // 금이 갈수록 소리가 조금씩 높아진다.
+    sound.play('strike_stone', { rate: 1 + 0.45 * (1 - node.hp / node.max) + (timed ? 0.15 : 0) });
+    const result = await mineHit(node.n, timed);
     this.busy = false;
     if (!result.ok) {
       // 너무 빨랐으면 다음 차례에 다시 친다. 없는 것이면 그만둔다.
@@ -466,6 +540,7 @@ export class Mine {
     this.crack(node);
     if (node.hp > 0) return;
     this.hooks.shake();
+    if (Object.keys(result.hit.got).length) sound.play('resource_get');
     this.hooks.setSolid(node.x + MINE_AT.x, node.y + MINE_AT.y, false);
     this.images.get(node.n)?.destroy();
     this.images.delete(node.n);
@@ -533,6 +608,7 @@ export class Mine {
     const healed = await mineFire();
     if (!healed) return;
     run.fireUsed = true;
+    sound.play('adv_heal');
     this.hooks.hp(healed.hp);
   }
 
@@ -566,6 +642,7 @@ export class Mine {
           this.hooks.toast(...(failed[sold.reason] ?? ['팔 수 없습니다', '잠시 후 다시 시도해 주세요']));
           return null;
         }
+        sound.play('gold_get');
         this.hooks.gold(sold.gold);
         return (this.state = sold.state);
       },
@@ -575,6 +652,7 @@ export class Mine {
           this.hooks.toast(...(failed[made.reason] ?? ['만들 수 없습니다', '잠시 후 다시 시도해 주세요']));
           return null;
         }
+        sound.play('forge_success');
         this.hooks.gold(made.gold);
         return (this.state = made.state);
       },
