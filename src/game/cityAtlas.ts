@@ -57,6 +57,8 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'fairgate', col: -0.72, row: 0.08, sights: ['city/fr-ticket'] },
   { map: 'fairround', col: -0.72, row: -0.48, sights: ['city/fr-snack'] },
   { map: 'fairwheel', col: -0.72, row: -1.05 },
+  // 역 앞 광장은 시장 골목 서쪽
+  { map: 'citygate', col: -0.86, row: 2.02, sights: ['city/gt-clock'] },
 ];
 
 /** 칸과 칸 사이에 남기는 틈(맵 칸, 제가 정한 것) */

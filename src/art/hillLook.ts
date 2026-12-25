@@ -3,6 +3,7 @@ import { park } from './parkLook';
 import { river } from './riverLook';
 import { market } from './marketLook';
 import { fair } from './fairLook';
+import { gate } from './gateLook';
 import { bone, mist } from './hillLook2';
 import { hash2 } from './pixels';
 
@@ -10,7 +11,7 @@ import { hash2 } from './pixels';
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -1167,4 +1168,4 @@ const geode: HillLook = {
   stoneBridge: { slab: [0x9aa0bc, 0x8b91ae, 0xa8aecb, 0x8086a4], gap: 0x4a4470, rim: 0xc8b4ee, side: [0x59618a, 0x474e69] },
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway };
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate };

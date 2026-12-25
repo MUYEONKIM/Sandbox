@@ -23,6 +23,7 @@ import { FAIRGATE } from './hills/fairgate';
 import { FAIRROUND } from './hills/fairround';
 import { FAIRWHEEL } from './hills/fairwheel';
 import { fairSprites, type FairSet } from './fairRides';
+import { CITYGATE } from './hills/citygate';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
 import { HOMEALLEY } from './hills/homealley';
@@ -302,6 +303,8 @@ export const HILL_MAPS = {
   fairgate: FAIRGATE,
   fairround: FAIRROUND,
   fairwheel: FAIRWHEEL,
+  // 역 앞 광장(2026-12-25)
+  citygate: CITYGATE,
   citypark: CITYPARK,
   cityschool: CITYSCHOOL,
   schoolyard: SCHOOLYARD,
