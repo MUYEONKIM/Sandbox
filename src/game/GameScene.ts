@@ -215,6 +215,7 @@ import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
+import { GLINT_FRAMES, GLINT_MS, GLINT_TONES, glintArt } from '../art/glint';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
 import { deepSnowArt } from '../art/deepSnow';
@@ -311,7 +312,7 @@ import { farmGlows, farmSprites } from './farmLand';
 import { farmFenceSheet, FarmSails } from './farmView';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
-import { hillLightName } from '../art/glow';
+import { GLOW_LOOKS, hillLightName } from '../art/glow';
 import { CableLines } from './cableLine';
 import { Sights } from './sights';
 import {
@@ -984,6 +985,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.me.setHidden(hidden);
       this.tags.setHidden(this.session.profile.id, hidden);
     },
+    lamp: (at) => {
+      // 유람선의 밤 불빛: 맵에 들어와 처음 탈 때 빛 하나를 만들고 그 뒤로는 옮기기만 한다. 낮에는 진하기 0.
+      const night = this.dayPhase === 'evening' || this.dayPhase === 'dawn';
+      if (!at || !night) return void this.rideLamp?.light.setStrength(0);
+      if (this.rideLamp?.map !== this.mapId) this.rideLamp = { map: this.mapId, light: this.glows.addSteady('glow-ride-lamp', GLOW_LOOKS.river_light, at) };
+      this.rideLamp.light.setStrength(1);
+      this.rideLamp.light.moveTo(at);
+    },
     follow: (target) => {
       const cam = this.cameras.main;
       const to = target ?? this.me.focus;
@@ -1123,6 +1132,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 온천의 김(hillMaps.ts steams)과 지금 보이는 장 */
   private steams: Phaser.GameObjects.Image[] = [];
   private steamFrame = -1;
+  /** 강물의 윤슬(hillMaps.ts glints)과 지금 보이는 장 */
+  private glints: Phaser.GameObjects.Image[] = [];
+  private glintFrame = -1;
+  /** 밤에 탈것을 따라가는 빛과 그 빛을 만든 맵(맵을 옮기면 빛이 지워지므로 다시 만든다) */
+  private rideLamp: { map: string; light: SteadyLight } | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
   private sprays: Phaser.GameObjects.Image[] = [];
   private sprayFrame = -1;
@@ -2617,6 +2631,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else this.gloom.clear();
     this.chimneySmoke = [];
     this.steams = [];
+    this.glints = [];
+    this.rideLamp = null;
     this.sprays = [];
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
@@ -2741,6 +2757,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isHillMap(id)) {
       this.showHillPieces(hillMap(id));
       this.showSteams(hillMap(id));
+      this.showGlints(hillMap(id));
       this.showHillSigns(hillMap(id));
       this.showFountains(hillMap(id));
     }
@@ -3551,6 +3568,30 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       front();
       this.viewRelayout.push(front);
     }
+  }
+
+  /** 강물의 윤슬: 물 칸 위에 반짝임 한 장씩. 장은 animatePortals가 돌리고 빛깔은 시간대를 따른다(tintGlints). */
+  private showGlints({ glints = [] }: HillMap) {
+    if (!glints.length) return;
+    for (let i = 0; i < GLINT_FRAMES; i++) if (!this.textures.exists(`__glint${i}`)) this.textures.addCanvas(`__glint${i}`, glintArt(i));
+    for (let i = 0; i < STEAM_FRAMES; i++) if (!this.textures.exists(`__steam${i}`)) this.textures.addCanvas(`__steam${i}`, steamArt(i));
+    glints.forEach(([x, y], i) => {
+      const c = this.standPoint(x, y);
+      const image = this.add.image(c.x, c.y, `__glint${i % GLINT_FRAMES}`).setDepth(depthOf(x, y));
+      this.mapImages.push(image);
+      this.glints.push(image);
+      this.anchorToCell(image, x, y);
+    });
+    this.tintGlints();
+  }
+
+  private tintGlints() {
+    const tone = GLINT_TONES[this.dayPhase];
+    this.glints.forEach((image, i) => {
+      const mist = tone.mist && i % 4 === 0;
+      image.setTint(tone.tint).setAlpha(mist ? 0.34 : tone.alpha).setOrigin(0.5, mist ? 0.8 : 0.5).setScale(mist ? 1.5 : 1);
+    });
+    this.glintFrame = -1;
   }
 
   private anchorToCell(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void) {
@@ -6304,6 +6345,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private animatePortals(time: number) {
+    if (this.glints.length) {
+      const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
+      if (glint !== this.glintFrame) {
+        this.glintFrame = glint;
+        const mist = GLINT_TONES[this.dayPhase].mist;
+        this.glints.forEach((image, i) => image.setTexture(mist && i % 4 === 0 ? `__steam${(glint + i) % STEAM_FRAMES}` : `__glint${(glint + i * 5) % GLINT_FRAMES}`));
+      }
+    }
     if (this.steams.length) {
       const steam = Math.floor(time / STEAM_MS) % STEAM_FRAMES;
       if (steam !== this.steamFrame) {
@@ -7979,6 +8028,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 시작마을 배경 그림도 시간대 것으로 겹쳐 바꾼다(2026-12-06, 2.5초).
     this.workBackdrop.setPhase(phase);
     this.townTails.setPhase(XMAS, phase);
+    this.tintGlints();
     this.tintFloor();
     for (const key of this.windows) {
       const [x, y, z] = key.split(',').map(Number);

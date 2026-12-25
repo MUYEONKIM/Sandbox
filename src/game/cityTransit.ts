@@ -114,6 +114,8 @@ export interface TransitHost {
   seat(at: { x: number; y: number; back: boolean; flip: boolean; depth: number } | null): void;
   /** 물 위 탈것이 지나는 칸: 물 높이(px)와, 그 칸 위에 높은 다리가 걸려 있는지. under는 다리 밑에서 쓸 깊이(둘레 상판 그림보다 뒤) */
   afloat(x: number, y: number): { lift: number; bridged: boolean; under?: number; over?: number };
+  /** 밤에 탈것을 따라가는 빛(HillRide.lit). at은 탈것의 바닥 점(월드 px), null이면 끈다. */
+  lamp?(at: { x: number; y: number } | null): void;
   /** 화면이 따라갈 것. null이면 다시 나를 따라간다. */
   follow(target: Phaser.GameObjects.Image | null): void;
   /** 탈것 그림 한 장(가운데 아래가 자리) */
@@ -358,6 +360,7 @@ export class CityTransit {
   private unseat(riding: Riding) {
     riding.car.destroy();
     riding.rim?.destroy();
+    if (riding.ride.lit) this.host.lamp?.(null);
     if (riding.ride.seat) this.host.seat(null);
     else this.host.hide(false);
   }
@@ -412,6 +415,7 @@ export class CityTransit {
     const own = depthOf(cx, cy) + (water ? (water.bridged ? UNDER_DEPTH : AFLOAT_DEPTH) : 5);
     const depth = up > AIR ? AIR_DEPTH : water?.under !== undefined ? Math.min(own, water.under) : water?.over !== undefined ? Math.max(own, water.over) : own;
     car.setPosition(Math.round(world.x), Math.round(world.y - lift - up)).setDepth(depth);
+    if (ride.lit) this.host.lamp?.(car);
     if (!ride.seat) return;
     this.host.seat({ x: car.x + (riding.flip ? -ride.seat[0] : ride.seat[0]), y: car.y + ride.seat[1], back: riding.back, flip: riding.flip, depth: depth + 0.01 });
     rim?.setPosition(car.x, car.y).setDepth(depth + 0.02);

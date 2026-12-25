@@ -14,6 +14,9 @@ import { CITYDOWN } from './hills/citydown';
 import { DOWNSHOPS } from './hills/downshops';
 import { DOWNPLAZA } from './hills/downplaza';
 import { DOWNALLEY } from './hills/downalley';
+import { CITYRIVER } from './hills/cityriver';
+import { RIVERDOCK } from './hills/riverdock';
+import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
 import { SCHOOLBACK } from './hills/schoolback';
@@ -147,6 +150,8 @@ export interface HillRide {
   rimBack?: SpriteName;
   /** 적으면 캐릭터를 숨기지 않고 앉은 모습으로 태운다: car 그림 가운데 아래에서 잰 앉는 자리(px). 뒤집힌 그림에서는 dx도 뒤집힌다. */
   seat?: readonly [dx: number, dy: number];
+  /** 밤에 불을 켜고 가는 탈것(2026-12-25 유람선): 탈것을 따라가는 빛 하나 */
+  lit?: true;
   /** 물 위를 가는 탈것: 다리 칸에서도 다리 밑 물 높이에 그리고 다리 상판보다 뒤에 둔다. */
   afloat?: true;
   /**
@@ -222,6 +227,8 @@ export interface HillMap {
   warmWater?: true;
   /** 김이 피어오르는 칸들(art/steam.ts) */
   steams?: readonly (readonly [x: number, y: number])[];
+  /** 윤슬이 반짝이는 물 칸들(art/glint.ts). 빛깔은 시간대를 따른다. */
+  glints?: readonly (readonly [x: number, y: number])[];
   /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
   fountains?: readonly (readonly [x: number, y: number])[];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
@@ -271,6 +278,10 @@ export const HILL_MAPS = {
   downshops: DOWNSHOPS,
   downplaza: DOWNPLAZA,
   downalley: DOWNALLEY,
+  // 강변의 작은 맵 셋(2026-12-25): 산책로, 선착장, 다리 밑
+  cityriver: CITYRIVER,
+  riverdock: RIVERDOCK,
+  riverbridge: RIVERBRIDGE,
   citypark: CITYPARK,
   cityschool: CITYSCHOOL,
   schoolyard: SCHOOLYARD,

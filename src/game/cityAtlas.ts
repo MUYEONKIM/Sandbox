@@ -41,6 +41,10 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'cityschool', col: 1.05, row: 1.62, sights: ['city/sc-shop'] },
   { map: 'schoolyard', col: 0.42, row: 1.9, sights: ['city/sc-main'] },
   { map: 'schoolback', col: 0.42, row: 1.38, sights: ['city/sc-greenhouse'] },
+  // 강변은 (-1, 1) 둘레
+  { map: 'cityriver', col: -0.72, row: 1.12, sights: ['city/rv-cafe'] },
+  { map: 'riverdock', col: -1.3, row: 1.05, sights: ['city/rv-ticket'] },
+  { map: 'riverbridge', col: -0.72, row: 0.62 },
 ];
 
 /** 칸과 칸 사이에 남기는 틈(맵 칸, 제가 정한 것) */
