@@ -79,6 +79,7 @@ import { TOWN_SNOW_FRAMES } from '../townDecor';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
 import { villaFurniture } from './villaRooms';
+import { TOWN_ROOMS } from './rooms/town';
 import { KITCHEN_FURNITURE } from './kitchenRoom';
 import { FORGE_GLOW, FORGE_GLOW_AT, isShopRoom, shopFurniture, shopRoomSprites, SHOP_VIEW_ROOMS } from './shopRooms';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
@@ -1593,8 +1594,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (import.meta.env.DEV) {
       const isMap = (m: string) => Object.hasOwn(MAPS, m);
       const exitsTo = (room: string) => portalsOf(room as MapId).find((p) => p.front)?.to;
-      // 시작마을에서 들어가는 방(rooms/town.ts)은 마을 문(maps.ts VILLAGE_DOORS)을 센다.
-      const townDoors = (map: string, room: string) => (map === 'plains' ? VILLAGE_DOORS.filter((d) => d.to === room).length : doorsInto(map, room));
+      // 시작마을에서 들어가는 방(rooms/town.ts)은 마을 문(maps.ts VILLAGE_DOORS)을 센다. 주점은 도박장을 옮기지 않은 시험 모드(?down=0)에서 문이 없어도 틀린 것이 아니다.
+      const townDoors = (map: string, room: string) => (map === 'plains' ? VILLAGE_DOORS.filter((d) => d.to === room).length || Number(room === 'tavern') : doorsInto(map, room));
       for (const problem of [...checkCityRooms(isMap, townDoors), ...checkCityBuildings(HILL_MAP_IDS, isMap, exitsTo)]) console.error(`[city] ${problem}`);
     }
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.fitMapBounds());
@@ -6240,6 +6241,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
     if (isShopRoom(to) || bakesAhead(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
+    // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts)도 같은 길이다.
+    else if (Object.hasOwn(TOWN_ROOMS, to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
     cam.once('camerafadeoutcomplete', () => {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
