@@ -430,3 +430,85 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+/* ---- 피아노 ---- */
+.modal.play-piano {
+  width: min(620px, 100%);
+}
+
+.piano-lid {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 44px;
+  padding: 0 14px;
+  color: #e9d7a8;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #2a1b14, #17100c 70%, #0d0907);
+  border: 2px solid #0a0705;
+  border-bottom: 0;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 10%), inset 0 -6px 0 #6b1f1f;
+}
+
+.piano-board {
+  position: relative;
+  height: min(190px, 34dvh);
+  background: #0d0907;
+  border: 2px solid #0a0705;
+  border-top: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.piano-key {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.piano-key.white {
+  height: 100%;
+  padding-bottom: 8px;
+  color: #6b5a44;
+  background: linear-gradient(180deg, #e9e1cf, #fbf7ec 12%, #f3ecdc);
+  border: 1px solid #8a7b63;
+  border-top: 0;
+  border-bottom: 6px solid #c9bda3;
+  border-radius: 0 0 4px 4px;
+}
+
+.piano-key.white.down {
+  background: linear-gradient(180deg, #d9cfb6, #efe6cf);
+  border-bottom-width: 2px;
+  box-shadow: inset 0 0 0 2px #e2b85a;
+}
+
+.piano-key.black {
+  z-index: 1;
+  height: 60%;
+  padding-bottom: 6px;
+  color: #cfc3a8;
+  background: linear-gradient(180deg, #2b2622, #14110f);
+  border: 1px solid #000;
+  border-bottom: 7px solid #3a332d;
+  border-radius: 0 0 3px 3px;
+  transform: translateX(-50%);
+}
+
+.piano-key.black.down {
+  border-bottom-width: 3px;
+  box-shadow: inset 0 0 0 2px #e2b85a;
+}
+
+.piano-label {
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
