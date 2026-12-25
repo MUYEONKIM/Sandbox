@@ -164,9 +164,13 @@ export class Plays {
     return true;
   }
 
+  /** 옆에 있는 물건에서 내게 가장 가까운 칸(사람과 어느 쪽이 가까운지 견줄 때 쓴다, GameScene.handier) */
   near(tile: Tile): Tile | undefined {
     const spot = this.beside(tile);
-    return spot && { x: spot.cells[0][0], y: spot.cells[0][1] };
+    if (!spot) return undefined;
+    const far = ([x, y]: readonly [number, number]) => Math.abs(x - tile.x) + Math.abs(y - tile.y);
+    const [x, y] = spot.cells.reduce((best, cell) => (far(cell) < far(best) ? cell : best));
+    return { x, y };
   }
 
   /** F: 물건 옆이면 연다. 받았으면 true */
