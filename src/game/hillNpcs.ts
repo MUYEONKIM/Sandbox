@@ -42,20 +42,21 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   mushwood: [spot('herbalist', 14, 53, '+x', [2, 3, 4, 3, 4], 220)],
   lakeside: [spot('ferryman', 11, 21, '+x', [2, 3, 4, 3, 4], 260, WIDE)],
   // 2026-12-25 건물 안과 공원의 사람들. 계산대와 창구 뒤 칸은 방 자료가 비워 둔 직원 자리다(rooms/*.ts).
+  // 기념품 점원과 매점 주인은 계산대 위 물건에 가리지 않게 계산대 끝 옆에 서고, 승강장 직원은 개찰구에 가리지 않게 줄 울타리 뒤(4, 3)에 선다(네 방향 사진으로 확인).
   ch_shop: [room('cornershop', 15, 1, '+y', [2, 3, 4, 3], 220, { stand: { x: 15, y: 3 }, opens: 'city-grocery', workLabel: '물건 보기' })],
-  tw_lobby: [room('giftclerk', 16, 2, '+y', [2, 3, 4, 3, 4], 200, { stand: { x: 16, y: 4 }, opens: 'city-gift', workLabel: '물건 보기' })],
+  tw_lobby: [room('giftclerk', 18, 3, '+y', [2, 3, 4, 3, 4], 200, { stand: { x: 18, y: 5 }, opens: 'city-gift', workLabel: '물건 보기' })],
   park_boat: [room('boatclerk', 9, 1, '+y', [2, 3, 4, 3], 240, { stand: { x: 9, y: 2 } })],
   // 벤치(32~33, 8)의 왼쪽 자리에 앉아 이젤(34, 8)의 그림을 본다. 오른쪽 자리는 이젤에 몸이 가려 쓰지 않는다
   citypark: [spot('painter', 32, 8, '+y', [2, 3, 4, 3, 4, 3], 260, { rise: 11, over: [{ x: 32, y: 8 }, { x: 33, y: 8 }] })],
   tw_deck: [room('deckguide', 11, 16, '+y', [2, 3, 4, 3], 240)],
-  park_shop: [room('kiosk', 2, 0, '+y', [2, 3, 4, 3], 240, { stand: { x: 2, y: 2 } })],
+  park_shop: [room('kiosk', 4, 1, '+y', [2, 3, 4, 3], 240, { stand: { x: 4, y: 3 } })],
   // 주택가의 두 사람: 자리는 이 두 줄만 고치면 바뀐다(맵, 칸, 보는 쪽, 앉으면 rise와 over). 어르신은 꼭대기 쉼터의 난간 앞 벤치(7, 9~10)에 앉고 집배원은 윗길의 우체통 옆에 선다
   cityhomes: [
     spot('elder', 7, 9, '+y', [2, 3, 4, 3], 280, { rise: 11, over: [{ x: 7, y: 9 }, { x: 7, y: 10 }] }),
     spot('postman', 25, 19, '+y', [2, 3, 4, 3], 220),
   ],
-  tw_low: [room('stationlow', 4, 5, '+x', [2, 3, 4, 3], 260)],
-  tw_up: [room('stationup', 4, 5, '+x', [2, 3, 4, 3], 260)],
+  tw_low: [room('stationlow', 4, 3, '+x', [2, 3, 4, 3], 260)],
+  tw_up: [room('stationup', 4, 3, '+x', [2, 3, 4, 3], 260)],
 };
 
 const IDS: ReadonlySet<string> = new Set(Object.values(HILL_NPCS).flatMap((list) => list.map(({ id }) => id)));
