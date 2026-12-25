@@ -91,7 +91,7 @@ export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
     { id: 'labor', name: '노동청 직원', x: 21, y: 16, face: '+y', opens: 'office', stand: { x: 22, y: 18 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },
   ],
   farmcoop: [
-    { id: 'coop', name: '농협 직원', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
+    { id: 'coop', name: '농부아저씨', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
   ],
   // 성형외과 의사(2026-12-06 사용자 "거기서 의사선생님한테 말걸면 창이 뜨는거로"): 진료 책상 뒤에서 캐릭터 꾸미기 창을 연다. 자리는 노동청 직원과 같은 꼴(제가 정한 것).
   clinic: [
@@ -106,11 +106,11 @@ export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
     { id: 'host-snail', name: '경주 진행자', x: 15, y: 22, face: '+x', opens: 'snail', stand: { x: 16, y: 22 }, row: 8, action: { frames: [2, 3, 4, 3, 4], frameMs: 160 } },
   ],
   tower1: [
-    { id: 'barista', name: '바리스타', x: 19, y: 14, face: '+y', opens: 'counter', stand: { x: 20, y: 16 }, row: 9, action: { frames: [2, 3, 4, 3, 4], frameMs: 170 } },
+    { id: 'barista', name: '매니저님', x: 19, y: 14, face: '+y', opens: 'counter', stand: { x: 20, y: 16 }, row: 9, action: { frames: [2, 3, 4, 3, 4], frameMs: 170 } },
   ],
   // 농장 포탈 옆 농협 직원(2026-11-28 PM, 기획 docs/balance/life-1127.md 2.2): 농협 안 직원과 같은 그림·창.
   // 자리는 제가 정한 것: 이야기 범위(y 41~)가 밭(y ~39)과 밭 앞 길(y 40)에 닿지 않고, 포탈 (0, 45) ±2·도착 칸 (3, 44) ±1·소품(등 (7, 43))을 비킨 앞 줄.
-  farm: [{ id: 'farm-coop', name: '농협 직원', x: 6, y: 45, face: '+y', opens: 'coop', row: 4, action: COOP_CLERK_ACTION }],
+  farm: [{ id: 'farm-coop', name: '농부아저씨', x: 6, y: 45, face: '+y', opens: 'coop', row: 4, action: COOP_CLERK_ACTION }],
 };
 
 export function npcsOf(id: MapId): readonly NpcSpec[] {
