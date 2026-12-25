@@ -2,7 +2,7 @@
 -- 20261231100000_fair_closed.sql과 20261231200000_market_closed.sql 다음에 실행한다.
 --   표 map_closed_rows에 새 맵(citygate)의 줄을 넣고, 서쪽 끝을 연 시장 골목(citymarket)과 남쪽 끝을 연 다리 밑(riverbridge)의 줄을 새 화면에 맞춘다. 표, 함수, 정책, 다른 맵의 줄은 바꾸지 않는다.
 --   칸 글자: '0' 블록을 놓을 수 있는 칸, '1' 아무것도 놓을 수 없는 칸, 't' 바닥 타일만(맨 아래 z = 0) 놓을 수 있는 칸.
---      citygate: 가로 40칸 × 세로 32칸, '0' 901, '1' 379, 't' 0, 사람이 서는 칸과 정류장에 서는 칸 (8, 24), (11, 7), (22, 24)
+--      citygate: 가로 40칸 × 세로 32칸, '0' 902, '1' 378, 't' 0, 사람이 서는 칸과 정류장에 서는 칸 (8, 24), (11, 7), (22, 24)
 --      citymarket: 가로 40칸 × 세로 26칸, '0' 583, '1' 457, 't' 0, 앞 파일(20261231200000_market_closed.sql)에서 바뀐 칸 0
 --      riverbridge: 가로 28칸 × 세로 28칸, '0' 236, '1' 530, 't' 18, 앞 파일(20261231100000_fair_closed.sql)에서 바뀐 칸 0
 --   화면의 World.canPlace가 답하는 값을 칸마다 옮겼다. 사람이 서는 칸과 정류장에 서는 칸은 화면에 사람이 아직 없어도 막아 둔다.
@@ -39,7 +39,7 @@ insert into public.map_closed_rows (map, y, cells) values
   ('citygate', 5, '0000011111111110000000000001000100000000'),
   ('citygate', 6, '1000011111111110010000100000000000000001'),
   ('citygate', 7, '0000101111111100000000101101011110100000'),
-  ('citygate', 8, '0001000111110100000000000000011110000000'),
+  ('citygate', 8, '0001000111110001000000000000011110000000'),
   ('citygate', 9, '1000010111110000000000000000011110011001'),
   ('citygate', 10, '0001100000001100000000000110000000011000'),
   ('citygate', 11, '0001100000000000000000000000000000011000'),
@@ -52,7 +52,7 @@ insert into public.map_closed_rows (map, y, cells) values
   ('citygate', 18, '1001100000000000000000000000000000011111'),
   ('citygate', 19, '0001100000001100000000000001111110011001'),
   ('citygate', 20, '0001100000000000000000011001111110011000'),
-  ('citygate', 21, '1000011000000011000000000001111110111000'),
+  ('citygate', 21, '1000011000000000000110000001111110111000'),
   ('citygate', 22, '0010000000000000000011111011111111000001'),
   ('citygate', 23, '0000111000111000111011111101111100000000'),
   ('citygate', 24, '0000000010000000000011111001111100000000'),
@@ -60,8 +60,8 @@ insert into public.map_closed_rows (map, y, cells) values
   ('citygate', 26, '0000111100111100111111111000000000000000'),
   ('citygate', 27, '0000000000000000000000000000001110000000'),
   ('citygate', 28, '0000000000000000000000000000001110000000'),
-  ('citygate', 29, '0010001000100010000000001000001000001000'),
-  ('citygate', 30, '0100010001000100010001000100010001000100'),
+  ('citygate', 29, '0010001000100010000000001000100000001000'),
+  ('citygate', 30, '0100010001000100010001000100010000000100'),
   ('citygate', 31, '0000000000000000000000000000000000000000'),
   ('citymarket', 0, '0111110111000010100111111101111111000000'),
   ('citymarket', 1, '0111110111000000001111101111111111011100'),
@@ -129,7 +129,7 @@ end $$;
 commit;
 
 select
-  (select count(*) = 32 and min(r.y) = 0 and max(r.y) = 31 and min(char_length(r.cells)) = 40 and max(char_length(r.cells)) = 40 and md5(string_agg(r.cells, '' order by r.y)) = 'cb119973f38b4a2e1c054733c23ae75a'
+  (select count(*) = 32 and min(r.y) = 0 and max(r.y) = 31 and min(char_length(r.cells)) = 40 and max(char_length(r.cells)) = 40 and md5(string_agg(r.cells, '' order by r.y)) = '8a6a5eab4749457adf39fafeaa7d894d'
     from public.map_closed_rows r where r.map = 'citygate')
     and (select count(*) = 26 and min(r.y) = 0 and max(r.y) = 25 and min(char_length(r.cells)) = 40 and max(char_length(r.cells)) = 40 and md5(string_agg(r.cells, '' order by r.y)) = '5563cff59cc6673cf9ef408c022a7f80'
     from public.map_closed_rows r where r.map = 'citymarket')
