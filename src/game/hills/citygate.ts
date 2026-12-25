@@ -481,10 +481,6 @@ export const CITYGATE: HillMap = {
     { sprite: 'city/pk-kiosk', x: 29, y: 7, w: 4, d: 3 },
     { sprite: 'city/dn-cart', x: 14, y: 21, w: 2, d: 1 },
     { sprite: 'city/dn-flowerstall', x: 34, y: 12, w: 2, d: 1 },
-    { sprite: 'city/hm-barrier', x: 18, y: 0, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier', x: 19, y: 0, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier', x: 20, y: 0, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier', x: 21, y: 0, w: 1, d: 1 },
   ],
   buildings: [
     { sprite: 'city/mk-noodle', x: 5, y: 2, w: 10, d: 5, name: '역', door: { to: 'gate_station', face: 'y', at: 4 } },

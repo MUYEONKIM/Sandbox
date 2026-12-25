@@ -67,8 +67,9 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'riverbridge', side: 'north', from: 12, width: 4 }, { map: 'fairgate', side: 'south', from: 12, width: 4 }],
   [{ map: 'fairgate', side: 'north', from: 12, width: 4 }, { map: 'fairround', side: 'south', from: 12, width: 4 }],
   [{ map: 'fairround', side: 'north', from: 12, width: 4 }, { map: 'fairwheel', side: 'south', from: 13, width: 4 }],
-  // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과 닿는다.
+  // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 다리 밑의 남쪽 끝이 광장 북쪽 길과 닿는다.
   [{ map: 'citymarket', side: 'west', from: 17, width: 3 }, { map: 'citygate', side: 'east', from: 14, width: 3 }],
+  [{ map: 'riverbridge', side: 'south', from: 12, width: 4 }, { map: 'citygate', side: 'north', from: 18, width: 4 }],
 ];
 
 /**
