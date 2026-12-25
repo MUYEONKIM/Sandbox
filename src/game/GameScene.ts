@@ -5269,6 +5269,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     const w = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    // 광산: 맞닿은 바위나 광맥을 누르면 누르고 있는 동안 캔다(걷기로 넘기지 않음, game/mine.ts).
+    if (this.mine.press(w.x, w.y, (x, y) => this.groundAtPoint(x, y))) {
+      this.press = null;
+      this.clearRoute();
+      return;
+    }
     const arm = this.inventory.selectedArm;
     if (arm && this.workStartedAt === null && this.tappedTarget(w.x, w.y)) {
       this.press = null;

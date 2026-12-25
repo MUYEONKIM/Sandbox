@@ -295,6 +295,22 @@ export class Mine {
     return true;
   }
 
+  /**
+   * 휴대폰: 손가락이 닿는 순간. 맞닿은 바위나 광맥(그림이 칸 위로 솟아 있어 누른 점과 그 조금 아래를 함께 봄)이면 치기 시작하고 true.
+   * 손을 떼면 update가 멈춘다. 맞닿지 않은 것은 false라 전처럼 그쪽으로 걷는다.
+   */
+  press(wx: number, wy: number, ground: (wx: number, wy: number) => { gx: number; gy: number }) {
+    if (!this.inside || !current) return false;
+    for (const lift of [0, 8, 16]) {
+      const g = ground(wx, wy + lift);
+      const node = this.near({ x: Math.floor(g.gx), y: Math.floor(g.gy) });
+      if (!node) continue;
+      this.start(node);
+      return true;
+    }
+    return false;
+  }
+
   private start(node: MineNode) {
     const me = this.hooks.me();
     me.face(Math.sign(node.x + MINE_AT.x - me.tile.x), Math.sign(node.y + MINE_AT.y - me.tile.y));
