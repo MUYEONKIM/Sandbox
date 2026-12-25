@@ -12,6 +12,7 @@ import type { BlockId } from '../blocks';
  * - 자리·그림·문 방향은 제가 정한 것: 운영 DB 플레이어 블록·지운 장식·지운 바닥 칸과 겹치지 않고, 포탈·문·카운터·우체통·게시판을 네 보기에서 가리지 않으며,
  *   문 앞 통로(문 앞 칸부터 바깥 3칸, 폭 3칸)가 비는 칸. 마을 판(townPlan.ts)에는 건물 'B'와 문 앞 길로 들어가 있다.
  * - 문은 걸어서 지나가는 문(maps.ts VILLAGE_DOORS)이고 여닫힘 그림이 없어 그림에 그려진 문 그대로 둔다(제가 정한 것).
+ * - (2026-12-25) 집 안은 집마다 다른 방으로 바뀌었다(rooms/town.ts). 아래 집 안 설명은 예전 것이다.
  * - 집 안(homeN)은 집마다 맵 하나다(문마다 나오는 곳이 달라야 해서). 방은 빌라 로비와 같은 10 × 10칸(HOME_ROOM)이고,
  *   나가는 문은 앞 오른쪽 변 가운데(빌라 로비 문 그림 줄을 같이 씀). 가구는 방 꾸미기 블록 그림을 쓰는 맵 소품(1층 카페와 같은 길, 치울 수 없음)이고,
  *   방 모양 셋(거실·부엌·침실)을 집 번호 차례로 돌려 쓴다. 다른 가게 안처럼 플레이어 블록은 놓을 수 있다(제가 정한 것).
@@ -83,61 +84,12 @@ export const HOME_ROOM: [number, number, number, number] = [15, 15, 24, 24];
 export const HOME_EXIT_AT = 20;
 
 type Piece = { id: BlockId; x: number; y: number };
-const at = (id: string, ...cells: [number, number][]): Piece[] => cells.map(([x, y]) => ({ id: id as BlockId, x, y }));
 
 /**
- * 방 모양 셋(제가 정한 것). 뒤 두 벽(y 15 줄, x 15 줄)에 붙는 가구는 방 안을 보게 돌리고(_1 = +y, _2 = +x), 나가는 문 앞(x 21~24, y 18~22)은 비운다.
- * 깔개(납작한 것)는 밟고 지나간다.
+ * 집 안 가구: 2026-12-25부터 집 열 채가 저마다 다른 방이고, 방 크기·가구·벽은 rooms/town.ts(home1~home10)에 있다(자료로 더하는 방 틀, cityRooms.ts).
+ * 예전의 10 × 10칸 방 모양 셋은 지웠다. 위의 HOME_ROOM과 HOME_EXIT_AT는 tower.ts의 옛 줄이 쓰지만, 그 줄은 뒤에 펼치는 방 자료에 덮인다.
+ * 이 함수는 예전에 부르던 곳(map.ts, GameScene.ts)을 위해 남겨 두었고 늘 빈 배열을 준다.
  */
-export const HOME_LAYOUTS: readonly (readonly Piece[])[] = [
-  // 거실: 벽난로와 소파, 책장 둘, 안락의자, 피아노, 화분
-  [
-    ...at('rd_fireplace_1', [18, 15]),
-    ...at('rd_bookshelf_tall_1', [16, 15], [21, 15]),
-    ...at('rd_lamp_floor', [22, 15]),
-    ...at('rd_plant_monstera', [15, 15], [24, 15]),
-    ...at('rd4_table_oak_low', [18, 17], [19, 17]),
-    ...at('rd_sofa_two_3', [18, 19]),
-    ...at('rd_armchair_2', [16, 17]),
-    ...at('rd_piano_upright_2', [15, 20]),
-    ...at('rd_rug_jute', [16, 23]),
-    ...at('rd_plant_tall', [15, 24]),
-    ...at('rd_cat_sleep_1', [20, 23]),
-  ],
-  // 부엌과 식탁: 냉장고·싱크대·가스레인지·찬장, 긴 식탁과 의자 넷, 그릇장
-  [
-    ...at('rd_fridge_1', [15, 15]),
-    ...at('rd_kitchen_counter_1', [16, 15], [18, 15]),
-    ...at('rd_kitchen_sink_1', [17, 15]),
-    ...at('rd_kitchen_stove_1', [19, 15]),
-    ...at('rd_cupboard_kitchen_1', [21, 15]),
-    ...at('rd_plant_monstera', [24, 15]),
-    ...at('rd_table_long_1', [18, 18]),
-    ...at('rd_chair_wood_2', [17, 18], [17, 19]),
-    ...at('rd_chair_wood_4', [19, 18], [19, 19]),
-    ...at('rd_cabinet_dish_2', [15, 18], [15, 19]),
-    ...at('rd_rug_round', [16, 22]),
-    ...at('rd_plant_tall', [15, 24]),
-    ...at('rd_dog_sleep_1', [20, 23]),
-  ],
-  // 침실: 두 사람 침대와 협탁 둘, 옷장 둘, 서랍장, 책상과 의자, 깔개
-  [
-    ...at('rd_bed_double_oak_1', [17, 15]),
-    ...at('rd_nightstand_1', [16, 15], [19, 15]),
-    ...at('rd_wardrobe_oak_1', [21, 15], [22, 15]),
-    ...at('rd_lamp_floor', [15, 15]),
-    ...at('rd_plant_monstera', [24, 15]),
-    ...at('rd_dresser_white_2', [15, 18]),
-    ...at('rd_desk_drawer_2', [15, 21]),
-    ...at('rd_chair_office_4', [16, 21]),
-    ...at('rd_rug_round', [17, 18]),
-    ...at('rd_plant_tall', [15, 24]),
-  ],
-];
-
-/** 집 맵 id의 가구(없으면 빈 배열) */
-export function homeFurniture(id: unknown): readonly Piece[] {
-  if (!isHomeId(id)) return [];
-  const found = HOMES.find((h) => h.id === id);
-  return found ? HOME_LAYOUTS[found.layout] : [];
+export function homeFurniture(_id: unknown): readonly Piece[] {
+  return [];
 }
