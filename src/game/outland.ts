@@ -62,6 +62,15 @@ export interface Outland {
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
   rainbow?: { at: readonly [x: number, y: number]; level: number; faces: readonly number[] };
+  /**
+   * 포장한 거리처럼 맵 밖이 맵의 끝과 같은 높이로 이어진다(2026-12-24 시안): 맵 둘레를 낮추지 않고 가장 가까운 맵 칸의 단을 그대로 잇고, 멀어지면 그 위로 조금씩만 높아진다.
+   * 길 끝에서 나가는 길은 굽이지지 않고 곧게 간다. 맵의 끝에는 벼랑이 없으므로 담장이나 울타리로 막아 보인다.
+   */
+  flat?: true;
+  /** flat과 함께 쓴다. 맵 끝에서 단이 바뀌는 자리의 경계를 맵 밖으로 곧게 잇는다(적지 않으면 낮은 단이 대각으로 번져 경계가 톱니로 보인다, 2026-12-25). */
+  square?: true;
+  /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
+  lit?: true;
 }
 
 /** 틀에서 이만큼(칸) 더 나간 데까지 셈한다. 배율 1의 2560 × 1440 화면을 네 방향 모두 덮는다. */
@@ -270,10 +279,29 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
   const plan = new OutlandPlan(hill, size);
   const { span, land, away, levels } = plan;
   const [x0, y0, x1, y1] = hill.bounds;
+  // flat: 칸마다 가장 가까운 맵 칸들의 가장 낮은 단(맵에서 한 칸씩 바깥으로 번짐)
+  const base = out.flat ? new Int8Array(span * span) : null;
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && !hill.isOutside(x, y);
 
   // 1. 땅까지의 거리
   measure(plan, hill);
+  if (base) {
+    const rings: number[][] = [];
+    for (let k = 0; k < span * span; k++) {
+      if (land[k]) base[k] = hill.levelAt((k % span) - OUT_PAD, Math.floor(k / span) - OUT_PAD);
+      else if (away[k] < 255 && k % span > 0 && k % span < span - 1 && k >= span && k < span * (span - 1)) (rings[away[k]] ??= []).push(k);
+    }
+    for (const ring of rings) {
+      if (!ring) continue;
+      for (const k of ring) {
+        let low = 99;
+        // square: 변을 맞댄 안쪽 칸의 단을 먼저 잇는다(단이 바뀌는 경계가 맵의 변에 수직으로 곧게 나감). 그런 칸이 없는 귀퉁이만 대각 이웃을 본다.
+        if (out.square) for (const s of [-1, 1, -span, span]) if (away[k + s] < away[k] && base[k + s] < low) low = base[k + s];
+        if (low === 99) for (const s of [-1, 1, -span, span, -span - 1, -span + 1, span - 1, span + 1]) if (away[k + s] < away[k] && base[k + s] < low) low = base[k + s];
+        base[k] = low === 99 ? 0 : low;
+      }
+    }
+  }
   yield;
   // 떠 있는 섬은 땅이 없다(구름 바다는 그리는 쪽이 칠함).
   if (out.sky) return plan;
@@ -368,7 +396,7 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
     }
     const line: Line = { points: [], half: s.half };
     for (let t = 0; t < OUT_PAD * 1.5; t += 0.5) {
-      const bend = lean * (push * t * Math.min(1, t / 6) * (t < 14 ? 1 : 14 / t) + 0) + (noise(t / 9, i * 7 + 3, 71) - 0.5) * Math.min(t, 16) * 0.75;
+      const bend = out.flat ? 0 : lean * (push * t * Math.min(1, t / 6) * (t < 14 ? 1 : 14 / t) + 0) + (noise(t / 9, i * 7 + 3, 71) - 0.5) * Math.min(t, 16) * 0.75;
       // 강은 흘러갈수록 넓어진다.
       line.points.push([s.x + s.dx * t - s.dy * bend, s.y + s.dy * t + s.dx * bend, s.river ? s.half + Math.min(2.6, t * 0.07) + (noise(t / 4, i + 9, 72) - 0.5) * Math.min(1, t / 6) : s.half]);
     }
@@ -445,6 +473,14 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       }
       const rd = mid(plan.road, k, j);
       const vr = mid(plan.river, k, j);
+      if (base) {
+        // 맵 가까이는 맵과 같은 단, 여섯 칸 밖부터 사람을 가리지 않는 만큼만 높아진다.
+        let up = d <= 5 || rd < SHOULDER + 1 ? 0 : Math.round(Math.max(0, noise(x / 11, y / 11, 73) * 3.6 - 1.1 + rise) * Math.min(1, (d - 5) / 8));
+        while (up > 0 && !keepsClear(d, up, 0)) up--;
+        levels[k] = Math.min(OUT_HIGH, base[k] + up);
+        plan.snow[k] = clamp01(snow * 1.25) * 255;
+        continue;
+      }
       let level = -2.6 + noise(x / 10, y / 10, 73) * 4.2 + noise(x / 4.5, y / 4.5, 74) * 1.1 + rise;
       // 맵 둘레를 따라 나란한 단이 지지 않게 거리도 흔든다.
       level = d <= 3 ? OUT_LOW : Math.min(level, OUT_LOW + (d - 2 + (noise(x / 5, y / 5, 78) - 0.5) * 7) / 1.6);
@@ -467,7 +503,7 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
     for (let j = 1; j < span - 1; j++) {
       for (let i = 1; i < span - 1; i++) {
         const k = i + j * span;
-        if (land[k] || away[k] < 3 || wet[k]) continue;
+        if (land[k] || away[k] < 3 || wet[k] || base) continue;
         const around = [levels[k - 1], levels[k + 1], levels[k - span], levels[k + span]].sort((a, b) => a - b);
         if (levels[k] > around[2] && mid(plan.road, k, j) > 3.5) levels[k] = around[2];
         else if (levels[k] < around[1] && mid(plan.river, k, j) > 1) levels[k] = around[1];
@@ -538,7 +574,9 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const d = away[k];
       const rd = mid(plan.road, k, j);
       const vr = mid(plan.river, k, j);
-      if (rd < 2.1 || vr < 1 || wet[k]) continue;
+      if (rd < (out.flat ? 3.9 : 2.1) || vr < 1 || wet[k]) continue;
+      // flat: 높이는 맵의 끝에서 더 올라간 만큼만 따진다.
+      const over = base ? levels[k] - base[k] : levels[k];
       const wood = noise(x / 6.5, y / 6.5, 76) + (d >= 2 && d <= 7 ? 0.22 : 0) - (rd < 3.2 ? 0.1 : 0);
       const h = hash2(x * 3 + 11, y * 5 + 7);
       const which = hash2(x + 301, y + 17);
@@ -547,10 +585,10 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
         const list = red ? autumnWoods : woods;
         // 이 자리에 서도 되는 키의 나무 가운데서 비율대로 고른다.
         let sum = 0;
-        for (const { tall, share } of list) if (keepsClear(d, levels[k], tall)) sum += share;
+        for (const { tall, share } of list) if (keepsClear(d, over, tall)) sum += share;
         let at = which * sum;
         for (let c = 0; c < list.length && sum; c++) {
-          if (!keepsClear(d, levels[k], list[c].tall)) continue;
+          if (!keepsClear(d, over, list[c].tall)) continue;
           at -= list[c].share;
           if (at >= 0) continue;
           plan.things[k] = (red ? 201 : 1) + c;
@@ -560,7 +598,7 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       }
       if (brush.length && h > 0.955) {
         const c = Math.floor(which * brush.length);
-        if (keepsClear(d, levels[k], brush[c])) plan.things[k] = 101 + c;
+        if (keepsClear(d, over, brush[c])) plan.things[k] = 101 + c;
       }
     }
     if (j % 48 === 47) yield;

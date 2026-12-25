@@ -601,6 +601,23 @@ canvas {
   font-size: 14px;
 }
 
+/* 사람이 지키는 가게 줄(2026-12-25, ui/cityShop.ts): 긴 이름은 낱말 사이에서만 꺾고, 휴대폰에서는 재료 그림을 그린 크기 그대로(24px) 보인다 */
+.city-shop-row .shop-stat-name {
+  word-break: keep-all;
+}
+
+@media (max-width: 620px) {
+  .city-shop-row {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .city-shop-row .shop-ingredient-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
 .shop-buy {
   padding: 6px 10px;
   color: #2a1d16;
@@ -7752,4 +7769,77 @@ canvas {
     font-size: 14px;
     line-height: 14px;
   }
+}
+
+/* 고르는 창(정류장, 건물 엘리베이터, game/cityTransit.ts openPickList): 이름 단추를 세로로 쌓는다. */
+.modal.pick-list {
+  width: min(300px, 100%);
+}
+
+.pick-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.pick-item {
+  width: 100%;
+}
+
+/* 그림 넘기는 화면(2026-12-25, ui/pictures.ts): 큰 그림 한 장과 좌우 단추 */
+.modal.pictures {
+  width: min(820px, 100%);
+}
+
+.pictures-frame {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  background: #10131c;
+  border-radius: 6px;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.pictures-image {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  image-rendering: pixelated;
+  user-select: none;
+}
+
+.pictures-turn {
+  position: absolute;
+  top: 50%;
+  width: 40px;
+  height: 56px;
+  margin-top: -28px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(16 19 28 / 55%);
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pictures-turn.prev {
+  left: 6px;
+}
+
+.pictures-turn.next {
+  right: 6px;
+}
+
+.pictures-count {
+  min-height: 18px;
+  margin-top: 6px;
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.75;
 }

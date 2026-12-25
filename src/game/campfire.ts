@@ -7,6 +7,9 @@ import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
+import { CITYHOMES } from './hills/cityhomes';
+import { CITYPARK } from './hills/citypark';
+import { npcSeatedAt } from './hillNpcs';
 
 /**
  * 캠프파이어(2026-11-28, 사용자 결정 "캠프파이어존은 중앙에 자그만하게"(2×2칸 안), 캠프파이어 맵 "산속 캠핑에서 모닥불과 함께
@@ -88,6 +91,8 @@ export interface PropSeat {
   turns?: boolean;
   /** 주민·행인이 앉으러 가는 칸(1층 카페 cafe.ts, 시작마을 야외 의자 TOWN_CHAIR_SEATS). 없으면 둘레에서 닿는 칸 */
   from?: { x: number; y: number };
+  /** 여러 칸 소품의 칸들: 앉은 사람을 이 칸들 가운데 가장 앞 칸보다 앞에 그린다(등받이 없는 벤치) */
+  over?: readonly { x: number; y: number }[];
 }
 
 const SEAT_FACES = ['SE', 'SW', 'NW', 'NE'] as const;
@@ -128,7 +133,23 @@ const STOOL_FACE: Readonly<Record<string, PropSeat['face']>> = { '29,21': 'SW', 
 export const TOWN_STOOL_SEATS: PropSeat[] = TOWN_STOOLS.flatMap(({ x, y }) =>
   seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 9, STOOL_FACE[`${x},${y}`] ?? 'SE']]).map((seat) => ({ ...seat, turns: true })),
 );
+/**
+ * 언덕 방식 맵에 놓은 나무 벤치(pieces의 rd_bench_wood_1 1×2칸, _2 2×1칸)의 두 자리. 자리와 높이는 roomUse.ts USE_SEATS와 같고,
+ * _1은 +x를, _2는 +y를 보며 화면을 돌리면 같이 돈다.
+ */
+function benchSeats(pieces: readonly { id: string; x: number; y: number }[]): PropSeat[] {
+  return pieces.flatMap(({ id, x, y }) => {
+    // 자리마다 제 칸 가운데에 앉는다(화면을 돌려도 칸을 따라간다).
+    const cells = id === 'rd_bench_wood_1' ? [[x, y], [x, y + 1]] : id === 'rd_bench_wood_2' ? [[x, y], [x + 1, y]] : [];
+    const seats = cells.flatMap(([cx, cy]) => seatsOf(cx, cy, 1, 1, [[0, 0, 0, 0, 11, id === 'rd_bench_wood_1' ? 'SE' : 'SW']]));
+    return seats.map((seat) => ({ ...seat, turns: true, over: seats.map(({ x, y }) => ({ x, y })) }));
+  });
+}
+
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
+  citypark: benchSeats(CITYPARK.pieces ?? []),
+  // 전망 쉼터와 공터의 나무 벤치. 어르신이 앉은 벤치 (7, 9)는 뺀다(hillNpcs.ts)
+  cityhomes: benchSeats((CITYHOMES.pieces ?? []).filter(({ x, y }) => !(x === 7 && y === 9))),
   // 1층 카페 25자리(2026-12-12 안 B2, cafe.ts CAFE_SEATS 차례)
   tower1: CAFE_SEATS,
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
@@ -169,12 +190,17 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
 export function propSeatAt(map: string, x: number, y: number) {
   // 플레이어가 지운 시작마을 벤치·의자(2026-12-13, townDecor.ts)는 앉는 자리가 아니다.
   if (map === 'plains' && decorGoneAt(x, y)) return undefined;
+  // NPC가 앉아 있는 자리(hillNpcs.ts)에는 앉지 못한다.
+  if (npcSeatedAt(map, x, y)) return undefined;
   return PROP_SEATS[map]?.find((seat) => seat.x === x && seat.y === y);
 }
 
 /** 소품 자리에 앉은 사람의 깊이: 앉은 칸 깊이 ± 0.5(등 돌린 자리는 뒤). 1층 카페는 자리 가구 그림 깊이에 맞춘다(cafe.ts). */
 export function propSeatDepth(map: string, x: number, y: number, back: boolean) {
-  return map === 'tower1' ? cafeSeatDepth(x, y, back) : depthOf(x, y) + (back ? -0.5 : 0.5);
+  if (map === 'tower1') return cafeSeatDepth(x, y, back);
+  const over = propSeatAt(map, x, y)?.over;
+  if (over) return Math.max(...over.map((cell) => depthOf(cell.x, cell.y))) + 0.5;
+  return depthOf(x, y) + (back ? -0.5 : 0.5);
 }
 
 /** 모닥불 곁 쉼으로 치는 소품 자리(펫 말·쉼). 1층 카페 자리는 뺀다(2026-12-12). */

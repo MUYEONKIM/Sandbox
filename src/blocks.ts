@@ -13,6 +13,7 @@ import { HILL_DECOR_B_BLOCKS } from './hillDecorB';
 import { HILL_DECOR2_BLOCKS } from './hillDecor2';
 import { SOUVENIR_BLOCKS } from './souvenirDecor';
 import { HEART_BLOCKS } from './heartDecor';
+import { TOWER_BLOCKS } from './towerDecor';
 import { TOWN_DECOR_BLOCKS, TOWN_DECOR_NEXT } from './townDecor';
 import { CAFE_DECOR_BLOCKS, CAFE_DECOR_NEXT } from './cafeDecor';
 import { MORE_BLOCKS, MORE_LAYER_FRAMES, MORE_NEXT } from './roomMore';
@@ -59,7 +60,8 @@ export type RoomSheet =
   | 'room/room-decor-hills-b'
   | 'room/room-decor-hills-2'
   | 'room/room-decor-souvenir'
-  | 'room/room-decor-heart';
+  | 'room/room-decor-heart'
+  | 'room/room-decor-tower';
 export type BlockArt =
   | { kind: 'cube'; texture: number; side?: number }
   | { kind: 'sprite'; sprite: SpriteName }
@@ -220,6 +222,8 @@ export const BLOCKS = {
   ...SOUVENIR_BLOCKS,
   // 2026-12-24 하트 이벤트의 결말로 받는 장식품(결말을 본 사람의 인벤토리에만 보임, src/heartDecor.ts)
   ...HEART_BLOCKS,
+  // 2026-12-25 기념품 가게에서 사는 방 장식(산 사람의 인벤토리에만 보임, src/towerDecor.ts)
+  ...TOWER_BLOCKS,
 } as const satisfies Record<string, BlockInfo>;
 
 export type BlockId = keyof typeof BLOCKS;

@@ -19,6 +19,10 @@ export interface GlowLook {
   flicker: number;
   /** 불(모닥불, 벽난로, 호박등, 난로, 용암)은 1초에 1.5번, 등과 전기 조명은 0.5번 깜빡인다. */
   fire: boolean;
+  /** 맵에 박힌 등(FIXED_LIGHTS)의 바닥 웅덩이 진하기(0~1, 적지 않으면 1). 0이면 웅덩이를 두지 않는다. 밝은 돌바닥이 하얗게 날아가지 않게 낮춘다. */
+  soft?: number;
+  /** false면 밤 덮개에 구멍을 내지 않는다(높이 달린 불빛이나 먼 불빛처럼 바닥을 밝히지 않는 것). */
+  hole?: false;
 }
 
 /** 빛 모양. 같은 모양을 쓰는 블록은 하나로 묶는다. */
@@ -76,6 +80,10 @@ export const GLOW_LOOKS = {
   // 등대의 등불(그림 꼭대기 유리 방)과 항구 집들의 창
   lighthouse_lamp: { color: 0xffe9a0, pool: 150, halo: 64, head: 212, flicker: 0.03, fire: false },
   cottage_window: { color: 0xffc46a, pool: 60, halo: 18, head: 18, flicker: 0.03, fire: false },
+  // 호수 공원(2026-12-25): 옛 가로등, 물에 뜬 등, 문기둥 위의 등. 높이는 그림에서 잰 값
+  lake_lamp: { color: 0xffd890, pool: 56, halo: 18, head: 50, flicker: 0.04, fire: false },
+  lake_float: { color: 0xffc870, pool: 46, halo: 14, head: 8, flicker: 0.1, fire: false },
+  lake_gate: { color: 0xffe2a0, pool: 60, halo: 18, head: 45, flicker: 0.03, fire: false },
   // 다시 디자인 넷째 묶음(2026-12-23): 빙하 골짜기의 얼음 등과 난로와 이글루, 소금 평원의 소금 등과 소금 탑, 버섯 숲의 종 등과 빛나는 버섯
   ice_lamp: { color: 0xffe0b0, pool: 56, halo: 18, head: 16, flicker: 0.06, fire: false },
   camp_stove: { color: 0xff8a3a, pool: 44, halo: 14, head: 8, flicker: 0.18, fire: true },
@@ -95,6 +103,13 @@ export const GLOW_LOOKS = {
   farm_lamp: { color: 0xffc878, pool: 64, halo: 20, head: 44, flicker: 0.06, fire: false },
   farm_window: { color: 0xffc46a, pool: 56, halo: 18, head: 18, flicker: 0.03, fire: false },
   farm_post: { color: 0xffd08a, pool: 34, halo: 11, head: 24, flicker: 0.07, fire: false },
+  // 전망 탑 산(2026-12-25): 탑 꼭대기 등불(맵에서 가장 밝은 한 점)과 전망층 창, 탑과 승강장의 문, 길가의 등
+  tower_beacon: { color: 0xffedb0, pool: 190, halo: 84, head: 236, flicker: 0.03, fire: false, soft: 0, hole: false },
+  tower_deck: { color: 0xffd27a, pool: 120, halo: 50, head: 196, flicker: 0.03, fire: false, soft: 0, hole: false },
+  tower_door: { color: 0xffc46a, pool: 56, halo: 20, head: 22, flicker: 0.03, fire: false, soft: 0.45 },
+  // 맵 밖 먼 마을의 불빛 한 점(작고 낮다)
+  far_town: { color: 0xffc870, pool: 34, halo: 7, head: 14, flicker: 0.08, fire: false, soft: 0, hole: false },
+  park_lamp: { color: 0xffd080, pool: 60, halo: 20, head: 54, flicker: 0.05, fire: false, soft: 0.5 },
 } satisfies Record<string, GlowLook>;
 export type GlowLookId = keyof typeof GLOW_LOOKS;
 
@@ -154,6 +169,37 @@ export interface FixedLight {
   gy: number;
 }
 
+/**
+ * 거리 시안의 건물 창 불빛. 그림 이름은 보는 방향마다 다르고(-x, -back, -x-back) 빛은 그때 보이는 벽에 둔다.
+ * w, d는 건물이 덮는 칸, at은 문이 있는 벽을 따라 놓는 자리(0~1)들이다.
+ * 시작마을과 같은 그림(houses/*, villa/house)은 'hill:'을 붙인 이름으로 적어 언덕 방식 맵에서만 켠다(hillLightName).
+ */
+function cityLights(): Record<string, FixedLight[]> {
+  const out: Record<string, FixedLight[]> = {};
+  const add = (name: string, w: number, d: number, at: readonly number[], look: GlowLookId = 'cottage_window') => {
+    out[name] = at.map((t) => ({ look, gx: t * w, gy: d - 0.1 }));
+    out[`${name}-x`] = at.map((t) => ({ look, gx: d - 0.1, gy: t * w }));
+    out[`${name}-back`] = at.map((t) => ({ look, gx: t * w, gy: 0.1 }));
+    out[`${name}-x-back`] = at.map((t) => ({ look, gx: 0.1, gy: t * w }));
+  };
+  for (const tone of ['a-red', 'a-blue', 'b-mint', 'b-pink', 'c-yellow', 'd-teal', 'e-coral', 'f-lilac']) add(`hill:houses/${tone}`, 3, 3, [0.5]);
+  for (const name of ['land/ct-home', 'city/hm-a-warm', 'city/hm-b-warm', 'city/hm-d-brick']) add(name, 3, 3, [0.5]);
+  add('land/ct-shop', 5, 4, [0.3, 0.7]);
+  add('hill:villa/house', 8, 6, [0.25, 0.75]);
+  // 전망 탑 산: 승강장 둘의 문과 창, 탑의 문(꼭대기 등불은 아래 towerLights)
+  add('city/tw-station', 4, 5, [0.5], 'tower_door');
+  add('city/tw-upper', 4, 5, [0.5], 'tower_door');
+  add('city/tw-tower', 4, 4, [0.4], 'tower_door');
+  for (const view of ['', '-x', '-back', '-x-back']) out[`city/tw-tower${view}`].push({ look: 'tower_beacon', gx: 2, gy: 2 }, { look: 'tower_deck', gx: 2, gy: 2 });
+  add('city/pk-boathouse', 5, 4, [0.15, 0.6]);
+  add('city/pk-kiosk', 4, 3, [0.25, 0.7]);
+  add('city/pk-stage', 5, 3, [0.15, 0.85], 'paper_lantern');
+  return out;
+}
+
+/** 언덕 방식 맵의 건물 그림 이름 → 빛 자리표의 이름 */
+export const hillLightName = (sprite: string) => (/^(houses\/|villa\/house)/.test(sprite) ? `hill:${sprite}` : sprite);
+
 /** 맵 소품·건물 그림 → 빛 자리들. 높이는 모양의 head다. 그림 하나에 빛이 여럿일 수 있다(동굴 횃불 둘). */
 export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'work-lantern': [{ look: 'lantern', gx: 0.78, gy: 0.51 }],
@@ -168,6 +214,9 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/l-torch': [{ look: 'tiki_torch', gx: 0.5, gy: 0.5 }],
   'ruin/d-lamp': [{ look: 'brass_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/b-lamp': [{ look: 'bamboo_lamp', gx: 0.5, gy: 0.5 }],
+  'city/tw-lamp': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
+  // 그림 없이 자리만 있는 먼 불빛(hillMaps.ts HillMap.farLights)
+  'glow/far': [{ look: 'far_town', gx: 0.5, gy: 0.5 }],
   // 산호 석호의 오두막은 데크 쪽으로 난 문, 매점은 앞 창. 대나무 산골의 초가는 툇마루 쪽 창호 문
   'land/hut-x': [{ look: 'hut_window', gx: 2.4, gy: 1.5 }],
   'land/hut-x-back': [{ look: 'hut_window', gx: 0.6, gy: 1.5 }],
@@ -192,6 +241,14 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/u-lamp': [{ look: 'salt_lamp', gx: 0.5, gy: 0.5 }],
   // 농장: 길가 등, 호박 등, 온실. 'fm-window'와 'fm-post'는 그림이 아니라 빛만 놓는 자리다(farmLand.ts farmGlows: 바깥 건물의 창, 울타리의 작은 등).
   'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
+  'city/pk-lamp': [{ look: 'lake_lamp', gx: 0.5, gy: 0.5 }],
+  'city/pk-float': [{ look: 'lake_float', gx: 0.5, gy: 0.5 }],
+  'city/pk-gate': [{ look: 'lake_gate', gx: 0.5, gy: 0.5 }],
+  'city/pk-pavilion': [
+    { look: 'paper_lantern', gx: 0.4, gy: 2.7 },
+    { look: 'paper_lantern', gx: 2.7, gy: 2.7 },
+    { look: 'paper_lantern', gx: 2.7, gy: 0.4 },
+  ],
   'ruin/fm-jack': [{ look: 'jack_lantern', gx: 0.5, gy: 0.5 }],
   'land/fm-green': [{ look: 'farm_window', gx: 1.5, gy: 1 }],
   'land/fm-green-x': [{ look: 'farm_window', gx: 1, gy: 1.5 }],
@@ -236,6 +293,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   ],
   // 시작마을 주방 문 옆 등불(2026-12-24 다시 그린 건물, 자리는 제가 정한 것)
   'kitchen/house-x': [{ look: 'shop_lamp', gx: 4.1, gy: 0.8 }],
+  // 거리 시안(2026-12-24): 집과 가게, 공동 주택의 창. 아래 cityLights가 네 방향 이름으로 편다.
+  ...cityLights(),
 };
 
 export const GLOW_TEXTURE = 'glow-atlas';

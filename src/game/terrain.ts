@@ -197,16 +197,23 @@ export class Hill {
 
   /** 다리 칸에서 건너는 축: 그 축으로 다리를 끝까지 따라가면 두 끝이 모두 땅이다. */
   crossingAxis(x: number, y: number): 'x' | 'y' {
+    // 그 쪽으로 다리 칸을 따라가 닿는 곳이 땅인지와 거기까지의 칸 수
     const shore = (dx: number, dy: number) => {
       let cx = x;
       let cy = y;
+      let run = 0;
       while (this.crossingAt(cx, cy)) {
         cx += dx;
         cy += dy;
+        run++;
       }
-      return !this.isOutside(cx, cy) && !this.isWater(cx, cy);
+      return { land: !this.isOutside(cx, cy) && !this.isWater(cx, cy), run };
     };
-    return shore(1, 0) && shore(-1, 0) ? 'x' : 'y';
+    const [e, w] = [shore(1, 0), shore(-1, 0)];
+    if (!(e.land && w.land)) return 'y';
+    // 여러 칸 너비 다리의 끝 줄은 양옆도 땅일 수 있다(물가에 걸친 끝). 양쪽 다 땅에 닿으면 더 길게 이어진 쪽이 다리의 방향이다.
+    const [s, n] = [shore(0, 1), shore(0, -1)];
+    return s.land && n.land && s.run + n.run > e.run + w.run ? 'y' : 'x';
   }
 
   /** 높은 땅(1단 이상)이거나 비탈·계단인 칸 */

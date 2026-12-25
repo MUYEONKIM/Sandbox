@@ -5,8 +5,12 @@ import { GAMES, isGame, type GameId } from './casino';
 import { COUNTER_INFO, FLOORS, isTower, PANEL_INFO, VILLA_ROOMS, villaRoomId, type TowerId, type VillaRoomId } from './tower';
 import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMaps';
 import { HOME_IDS, HOMES, type HomeId } from './homes';
-import { HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
+import { exitCells, HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
 import { edgePortals } from './mapLinks';
+import { CITY_ROOMS, CITY_ROOM_IDS, LIFT, type CityRoomId } from './cityRooms';
+import { ROOM_LOOKS } from '../art/roomLook';
+import { hillDoorPortals } from './cityBuildings';
+import { villaSite } from './villaSite';
 
 const END = MAP_SIZE - 1;
 /** 시작마을 맨 끝 칸(2026-12-11 넓히기: 46칸 → 64칸, 귀퉁이 포탈 셋이 새 귀퉁이로 감) */
@@ -307,6 +311,13 @@ export const MAPS: Record<MapId, MapInfo> = {
   ...(Object.fromEntries(
     HOMES.map((h): [HomeId, MapInfo] => [h.id, { name: h.name, floor: [], floorTop: BLOCK_TOP, color: 0xd9d4c8, accent: 0xffb37a, links: {} }]),
   ) as Record<HomeId, MapInfo>),
+  // 자료로 더한 건물 안 방(2026-12-24 건물 틀, cityRooms.ts). 공격 금지 맵이 아니다.
+  ...(Object.fromEntries(
+    CITY_ROOM_IDS.map((id): [CityRoomId, MapInfo] => {
+      const room = CITY_ROOMS[id];
+      return [id, { name: room.name, floor: [], floorTop: BLOCK_TOP, color: room.color ?? ROOM_LOOKS[room.look].tones[0], accent: 0xffb37a, links: {} }];
+    }),
+  ) as Record<CityRoomId, MapInfo>),
   // 캠프파이어 맵(2026-11-28, 디자인 세션 14 camp-map.json): 산속 밤하늘 아래 모닥불. 마을 광장 옆 산길 아치로 간다. 블록이 막힌다(공격은 2026-12-24부터 된다).
   campfire: { name: '캠프파이어', floor: [], floorTop: BLOCK_TOP, color: 0x3a3226, accent: 0xffb36a, background: '#04061a', links: {} },
   // 4층 발코니(2026-11-27, 비밀 아님). 맵 밖은 시간대마다 바뀌는 도시 풍경이다(src/game/cityViews.ts).
@@ -582,6 +593,7 @@ export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
   villa2: true,
   ...(Object.fromEntries(VILLA_ROOMS.map((room): [VillaRoomId, boolean] => [villaRoomId(room), true])) as Record<VillaRoomId, boolean>),
   ...(Object.fromEntries(HOME_IDS.map((id): [HomeId, boolean] => [id, true])) as Record<HomeId, boolean>),
+  ...(Object.fromEntries(CITY_ROOM_IDS.map((id): [CityRoomId, boolean] => [id, true])) as Record<CityRoomId, boolean>),
 };
 
 /** 지붕이 있는 건물 안 맵인가(모험 맵은 false) */
@@ -841,6 +853,8 @@ export const KITCHEN = {
   landing: { x: 47, y: 7 },
   name: '주방',
 };
+/** 자료로 더한 건물의 엘리베이터 칸(cityRooms.ts RoomDef.lift) */
+const LIFT_INFO = { name: '엘리베이터', accent: 0xbfe6ff };
 
 /** 거래소 안 종목 창구 포탈. 이름은 포탈마다 종목 이름(label)을 쓴다. */
 const TRADE_INFO = { name: '매매 창구', accent: 0xffd84d };
@@ -864,6 +878,10 @@ export interface VillageDoor {
   art?: { x: number; y: number };
   /** 그림(doors/village-doors)에서 이 건물 줄의 y(px). 줄 안에 장 네 개가 가로로 있다. */
   row?: number;
+  /** 여닫힘 그림 묶음. 적지 않으면 doors/village-doors(언덕 방식 맵의 건물이 제 그림을 쓸 때, hillMaps.ts HillDoor.swing) */
+  sheet?: string;
+  /** 누르는 자리를 변을 따라 옮기는 만큼(px, hillMaps.ts HillDoor.nudge) */
+  nudge?: number;
 }
 
 const villageDoor = (
@@ -886,7 +904,8 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   villageDoor('casino', { ...TAVERN, ...CASINO_DOOR }, { dx: -1, dy: 0 }, { w: 17, h: 30 }, { x: 91, y: 91 }, 119),
   villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 22, h: 43 }, { x: 39, y: 178 }, 149),
   villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 31, h: 41 }, { x: 244, y: 277 }, 192),
-  villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233),
+  // 빌라를 다른 맵으로 옮기면(villaSite.ts) 시작마을의 문은 없다.
+  ...(villaSite() ? [] : [villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233)]),
   villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266),
   // 주방(2026-12-24): 문 장은 디자인 세션 15의 house-r-door-frames(0장이 건물 그림의 닫힌 문과 같다)
   villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 16, h: 29 }, { x: 86, y: 67 }, 291),
@@ -907,7 +926,7 @@ export interface Portal {
   x: number;
   y: number;
   /** 'office', 'dungeon', 'adventure', 'coop', 'shop', 'forge-shop', 'forge-anvil', 'counter', 'fame', 'board', 'trade', 'panel'과 도박장 게임은 맵을 옮기지 않고 창을 연다. */
-  to: MapId | 'office' | 'dungeon' | 'adventure' | 'coop' | 'shop' | 'forge-shop' | 'forge-anvil' | 'counter' | 'fame' | 'board' | 'trade' | 'panel' | GameId;
+  to: MapId | 'office' | 'dungeon' | 'adventure' | 'coop' | 'shop' | 'forge-shop' | 'forge-anvil' | 'counter' | 'fame' | 'board' | 'trade' | 'panel' | typeof LIFT | GameId;
   /** 포탈 위에 띄울 이름. 없으면 가는 곳의 이름이다. */
   label?: string;
   /** 이름표를 달지 않는다(두 칸짜리 문의 둘째 칸). */
@@ -917,6 +936,8 @@ export interface Portal {
    * 문 앞 칸에서 문 쪽으로 걸으면 문이 열리고 한 걸음 들어가며 맵이 바뀐다(GameScene.startDoorPass, src/game/walkDoor.ts).
    */
   door?: true;
+  /** 건물 안에서 바깥으로 나가는 문(앞 변 발판 앞에 선 두 짝 문, tower.ts exitDoorPortals·cityRooms.ts). 시작마을이 아닌 맵으로 나가는 문도 같은 그림과 발판을 쓴다. */
+  front?: true;
   /** 숨은 입구(2026-11-27, 4층 숨은 방): 그림·이름표·미니맵 점이 없고, 밟으면 탄다. */
   secret?: true;
   /** 걸어서 이어지는 맵의 길 끝(2026-12-19, mapLinks.ts): 소리 없이 넘어가고 누르던 방향 그대로 이어 걷는다. arrive는 상대 맵에서 서는 칸이다. */
@@ -974,8 +995,11 @@ export function portalsOf(id: MapId): Portal[] {
     const { x, y, landing } = PLAINS_PORTALS[to];
     return { x, y, to, landing: { ...landing } };
   });
-  if (isHillMap(id)) portals.push(...edgePortals(id));
+  // 언덕 방식 맵의 건물 문(2026-12-24, cityBuildings.ts)은 길 끝 포탈 뒤에 둔다(첫 포탈이 일어나는 칸이라 차례를 바꾸지 않음).
+  if (isHillMap(id)) portals.push(...edgePortals(id), ...hillDoorPortals(id));
   if (id === 'plains') {
+    // 걸어서 이어지는 길 끝(mapLinks.ts TOWN_LINKS). 지금은 비어 있다.
+    portals.push(...edgePortals(id));
     // 건물 아홉 곳은 걸어서 지나가는 출입문이다(2026-11-28, VILLAGE_DOORS, 2026-12-06 성형외과를 더함). 창을 여는 간판·동굴·모험하기는 그대로 포탈이다.
     for (const door of VILLAGE_DOORS) portals.push(villageDoorPortal(door));
     portals.push({ ...FAME.door, to: 'fame', landing: FAME.landing });
@@ -996,6 +1020,7 @@ function portalInfo({ to }: Portal) {
   if (to === 'coop') return COOP;
   if (to === 'counter') return COUNTER_INFO;
   if (to === 'panel') return PANEL_INFO;
+  if (to === LIFT) return LIFT_INFO;
   if (to === 'fame') return FAME;
   if (to === 'board') return BOARD;
   if (to === 'trade') return TRADE_INFO;
@@ -1041,5 +1066,7 @@ export const PLAINS_RESPAWN = { x: 23, y: 26 };
 /** 쓰러진 뒤 일어나는 칸. 블록을 놓을 수 없는 칸이라 갇힐 일이 없다. 모험 맵은 입구 칸이다(나가는 포탈이 없음). */
 export function respawnTile(id: MapId) {
   if (isAdventure(id)) return advEntry(id);
-  return id === DEFAULT_MAP ? PLAINS_RESPAWN : portalsOf(id)[0].landing;
+  if (id === DEFAULT_MAP) return PLAINS_RESPAWN;
+  // 아직 길로 잇지 않은 언덕 맵(시안)은 포탈이 없다: 첫 길 끝에 선다.
+  return portalsOf(id)[0]?.landing ?? (isHillMap(id) ? exitCells(hillMap(id), hillMap(id).exits[0]).cells[0] : PLAINS_RESPAWN);
 }

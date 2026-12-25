@@ -65,6 +65,11 @@ const DECK_BOARDS = 4;
 
 /** 천연 돌다리 가운데의 두께(px). 두 끝으로 갈수록 두꺼워져 골 벽에 붙는다. */
 const ARCH_THIN = 19;
+/** 지은 돌다리(look.archBridge): 난간과 끝 기둥의 높이, 아치 꼭대기 위에 남는 두께, 교각이 시작되는 자리(가운데 0, 끝 1) */
+const ARCH_RAIL = 5;
+const ARCH_POST = 10;
+const ARCH_CROWN = 9;
+const ARCH_PIER = 0.84;
 
 /** 한 번에 쓰는 시간(ms, workGround.ts와 같음) */
 const STEP_MS = 2.5;
@@ -539,10 +544,11 @@ function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly nu
 /**
  * canvas(평평하게 칠한 바닥, 왼쪽 끝 = 월드 left)에 view의 언덕을 칠하고 가리는 칸 그림 모음을 돌려준다. shaders는 그 바닥을 칠한 무늬, snow는 눈이 쌓인 맵이다.
  * bare면 맵의 테두리에 바탕 타일의 옆면을 남기지 않는다(바깥 땅이 이어지는 맵, outlandArt.ts가 벼랑을 그림).
+ * flush면 맵 밖이 맵의 끝과 같은 높이로 이어진다(outland.ts flat): 맵 끝의 앞 변에 절벽을 그리지 않고, 뒤 변을 벼랑 끝처럼 밝히지 않는다.
  * brim은 월드 칸이 바깥의 넓은 물인지(outland.ts outlandBrim). 맵의 물과 바깥 물 사이를 4픽셀 틈 없이 잇는다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
   const stairStone = look?.stairs ?? STONE;
   const falls = look?.water.fall;
@@ -785,6 +791,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     const far = !same(0, -1);
     const near = !same(0, 1);
     const light = 1 + c.deck * LEVEL_LIGHT;
+    const made = look?.archBridge;
     for (let col = 0; col < TILE_W; col++) {
       const sx = col - 15.5;
       const r0 = Math.floor(Math.abs(sx) / 2 + 0.5);
@@ -798,15 +805,55 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const v = ((row + 0.5) / 8 - sx / 16) / 2;
         const w = turnPoint(c.vx + u, c.vy + v, back, size);
         let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row);
+        if (made) {
+          // 지은 다리의 윗면: 반 칸짜리 판석
+          const fx = w.x * 2 - Math.floor(w.x * 2);
+          const fy = w.y * 2 - Math.floor(w.y * 2);
+          rgb = made.deck[Math.floor(hash2(Math.floor(w.x * 2), Math.floor(w.y * 2) + 5) * made.deck.length)];
+          if (fx < 0.09 || fy < 0.09) rgb = mul(rgb, 0.87);
+        }
         if (snow) rgb = mix(rgb, FROST, FROST_ALPHA);
         if (far && back2 && row <= r0 + 1) rgb = mul(rgb, row === r0 ? 1.3 : 1.12);
         else if (near && !back2 && row === TILE_H - r0 - 1) rgb = mul(rgb, 1.14);
         put(col, p.y + row - high, mul(rgb, light));
       }
+      if (made && (back2 ? far : near)) {
+        // 낮은 돌난간: 앞 변과 뒤 변에서 조금 솟고, 다리 두 끝에는 기둥이 선다. 바닥 그림이라 다리 위 사람을 가리지 않는다.
+        const tt = back2 ? (alongU ? sx / 16 : -sx / 16) : alongU ? 1 + sx / 16 : 1 - sx / 16;
+        const px = Math.floor(tt * 16);
+        const end = Math.min(before * 16 + px, after * 16 + 15 - px);
+        const post = end < 3 || (before * 16 + px) % 16 < 2;
+        const up = end < 3 ? ARCH_POST : post ? ARCH_RAIL + 1 : ARCH_RAIL;
+        const base = back2 ? p.y + r0 - high : p.y + TILE_H - r0 - 1 - high;
+        const shade = alongU ? FACE_LEFT : FACE_RIGHT;
+        for (let k = 1; k <= up; k++) {
+          const cap = k === up || (end < 3 && k === up - 1);
+          const rgb = cap ? (snow ? FROST : made.cap) : mul(made.stone[(before * 16 + px) >> 3 & 1], shade * (!post && k > 1 && k < up - 1 && px % 4 < 2 ? 0.74 : 1));
+          put(col, base - k, rgb);
+        }
+      }
       if (back2 || !near) continue;
       const t = alongU ? 1 + sx / 16 : 1 - sx / 16;
       const where = Math.abs(((before + t) / length) * 2 - 1);
       const along = alongU ? c.vx * 16 + Math.floor(t * 16) : c.vy * 16 + Math.floor(t * 16);
+      if (made) {
+        // 지은 다리의 옆면: 두 끝의 교각 사이에 둥근 아치가 열리고, 아치 둘레에 밝은 홍예석이 돈다.
+        const full = high - view.floorTop(c);
+        const open = where < ARCH_PIER ? Math.round((high - ARCH_CROWN) * Math.sqrt(1 - (where / ARCH_PIER) ** 2)) : 0;
+        const thick = Math.min(full, open ? high - open : full);
+        const shade = alongU ? FACE_LEFT : FACE_RIGHT;
+        for (let k = 0; k < thick; k++) {
+          const up = thick - 1 - k;
+          const course = Math.floor(k / 5);
+          const brick = along + (course % 2) * 5;
+          let rgb = made.stone[Math.floor(hash2(Math.floor(brick / 10), course + 3) * made.stone.length)];
+          if (k % 5 === 4 || brick % 10 === 0) rgb = mix(rgb, made.joint, 0.45);
+          if (k < 2) rgb = k ? mul(made.cap, 0.9) : made.cap;
+          else if (open && up < 5) rgb = up === 0 ? mul(made.joint, 0.8) : along % 5 === 0 ? mix(made.cap, made.joint, 0.4) : made.cap;
+          put(col, p.y + TILE_H - r0 - high + k, mul(rgb, shade));
+        }
+        continue;
+      }
       const thick = Math.min(high - view.floorTop(c), Math.round(ARCH_THIN + (high - ARCH_THIN) * where ** 2.8 + ripple(along, 3) * 2.6 + (hash2(along >> 2, 9) - 0.5) * 3));
       const side = alongU ? 1 : 2;
       for (let k = 0; k < thick; k++) {
@@ -972,13 +1019,13 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const edge = view.height(c, eu, ev);
         // 같은 높이의 돌다리로 이어지는 변: 절벽은 다리 밑의 어두운 안쪽 벽이다.
         const onto = front?.arch === true && front.deck * TERRACE === top;
-        const next = front ? (leftSide ? view.height(front, eu, 0) : view.height(front, 0, ev)) : 0;
+        const next = front ? (leftSide ? view.height(front, eu, 0) : view.height(front, 0, ev)) : flush && !ahead ? edge : 0;
         const along = leftSide ? c.vx * 16 + Math.floor(eu * 16) : c.vy * 16 + Math.floor(ev * 16);
         // 뒤가 낮은 가장자리: 윗면의 첫 줄을 밝게 해 절벽 끝을 알린다.
         const behind = leftSide ? behindL : behindR;
         const bu = leftSide ? 0 : sx / 16;
         const bv = leftSide ? -sx / 16 : 0;
-        const rim = !(behind?.deck && behind.deck * TERRACE === top) && view.height(c, bu, bv) - (behind ? (leftSide ? view.height(behind, 1, bv) : view.height(behind, bu, 1)) : 0) > 4;
+        const rim = !(behind?.deck && behind.deck * TERRACE === top) && view.height(c, bu, bv) - (behind ? (leftSide ? view.height(behind, 1, bv) : view.height(behind, bu, 1)) : flush ? 99 : 0) > 4;
         // 그 바로 위(절벽 너머 낮은 땅)는 조금 어둡게 눌러 높이 차가 보이게 한다. 바닥 그림에만 칠하고 세우는 그림에는 담지 않는다.
         if (rim && !(isles && c.water)) {
           const y0 = p.y + r0 - Math.round(view.height(c, bu, bv));

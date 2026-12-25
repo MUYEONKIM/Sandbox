@@ -7,9 +7,10 @@ import { BOARD, CAVE, CLINIC, COOP, EXCHANGE, FAME, KITCHEN, SMITHY, TAVERN, VIL
 import type { Tile } from './world';
 import { VILLAGE_CAMP_PROPS, VILLAGE_MAILBOX } from './campfire';
 import { XMAS, XMAS_PLAZA, XMAS_REMOVED } from './xmas';
-import { TOWN_BENCHES, TOWN_PROPS, TOWN_WATER } from './townPlan';
+import { TOWN_BENCHES, TOWN_PROPS, TOWN_STOPS, TOWN_WATER } from './townPlan';
 import { decorKey, isDecorGone } from './townDecor';
 import { HOMES } from './homes';
+import { villaSite } from './villaSite';
 
 /**
  * 2026-12-12 B2 배치(townPlan.ts): 길·광장 바닥은 미리 구운 한 장 그림에 들어 있어 칸 바닥 타일(floorTiles)을 깔지 않는다.
@@ -23,7 +24,8 @@ const BUILDINGS: Building[] = [
   { sprite: EXCHANGE.sprite, x: EXCHANGE.x, y: EXCHANGE.y, w: EXCHANGE.w, d: EXCHANGE.d },
   { sprite: SMITHY.sprite, x: SMITHY.x, y: SMITHY.y, w: SMITHY.w, d: SMITHY.d },
   { sprite: CAVE.sprite, x: CAVE.x, y: CAVE.y, w: CAVE.w, d: CAVE.d },
-  { sprite: VILLA.sprite, x: VILLA.x, y: VILLA.y, w: VILLA.w, d: VILLA.d },
+  // 빌라를 다른 맵으로 옮기면(villaSite.ts) 시작마을에는 세우지 않는다. 빈자리는 그대로 둔다.
+  ...(villaSite() ? [] : [{ sprite: VILLA.sprite, x: VILLA.x, y: VILLA.y, w: VILLA.w, d: VILLA.d }]),
   { sprite: CLINIC.sprite, x: CLINIC.x, y: CLINIC.y, w: CLINIC.w, d: CLINIC.d },
   { sprite: KITCHEN.sprite, x: KITCHEN.x, y: KITCHEN.y, w: KITCHEN.w, d: KITCHEN.d },
   // 단독주택 10채(2026-12-18, homes.ts)
@@ -43,6 +45,8 @@ const FIXED_TREES: Tree[] = [
   { sprite: BOARD.sprite, x: BOARD.x, y: BOARD.y },
   // 벤치 33(townPlan.ts TOWN_BENCHES, 앉는 자리 campfire.ts TOWN_BENCH_SEATS)
   ...TOWN_BENCHES.map(({ x, y }) => ({ sprite: 'villa/bench-out' as SpriteName, x, y })),
+  // 정류장 표지판(townPlan.ts TOWN_STOPS, cityTransit.ts)
+  ...TOWN_STOPS.map(({ sprite, x, y }) => ({ sprite, x, y })),
 ];
 
 export function eachTile([x0, y0, x1, y1]: Area, visit: (x: number, y: number) => void) {

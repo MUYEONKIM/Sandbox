@@ -60,10 +60,16 @@ import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
 import { heartBook } from './net/heartScene';
+import { cityDecor } from './net/cityShop';
+import { CityShopWindow } from './ui/cityShop';
 import { setupCooking } from './ui/foodBag';
 import { fishBook } from './net/fishing';
+import { stampBook } from './net/stamps';
+import { startStamps } from './game/stamps';
+import { showStamp } from './ui/stampScene';
 import { WeaponTip } from './ui/weaponTip';
 import { sound } from './sound/engine';
+import { isCityRoom, roomSprites } from './game/cityRooms';
 import { hillSprites, isHillMap } from './game/hillMaps';
 import { hillNpcSprites } from './game/hillNpcs';
 import { farmSprites } from './game/farmLand';
@@ -531,9 +537,16 @@ function enterGame(
   souvenirBook.onChange(() => hud.refreshCounts());
   // 하트 이벤트의 결말로 받은 장식품도 장식품 탭에 나온다(2026-12-24)
   inventory.heartDecorOwned = (id) => heartBook.hasDecor(id);
+  // 기념품 가게에서 산 방 장식(2026-12-25, net/cityShop.ts)
+  inventory.towerDecorOwned = (id) => cityDecor.has(id);
+  cityDecor.onChange(() => hud.refreshCounts());
+  void cityDecor.load();
   heartBook.onChange(() => hud.refreshCounts());
   void souvenirBook.load();
   void fishBook.load();
+  // 도시 도장(2026-12-25): 체험을 끝까지 하면 처음 한 번 찍힌다.
+  startStamps({ save: () => session.flush(), show: (stamp) => showStamp(root, stamp) });
+  void stampBook.load();
 
   // 땅에 놓는 메모와 골드(2026-11-13 사용자 요청)
   const groundUi = new GroundUi(root);
@@ -547,6 +560,9 @@ function enterGame(
 
   // 요리(2026-12-27): 요리 창, 인벤토리 '음식' 탭
   scene.cookWindow = setupCooking(root, hud, economy, adventure);
+  // 사람이 지키는 가게 둘(2026-12-25): 재료 가게, 기념품 가게
+  scene.cityShop = new CityShopWindow(root, economy, (title, detail) => void hud.toast(title, detail));
+  scene.cityShop.addTalk(() => scene.talkFromCityShop()).hidden = false;
 
   const petPanel = wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 
@@ -832,7 +848,7 @@ async function main() {
       loadFarm(),
       loadForge(),
       // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
-      loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : undefined)),
+      loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : undefined)),
       // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.

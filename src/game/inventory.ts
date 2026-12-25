@@ -9,6 +9,7 @@ import { HILL_DECOR_B_TAB } from '../hillDecorB';
 import { HILL_DECOR2_TAB } from '../hillDecor2';
 import { SOUVENIR_TAB, souvenirOf } from '../souvenirDecor';
 import { HEART_TAB } from '../heartDecor';
+import { TOWER_TAB } from '../towerDecor';
 import { TOWN_DECOR_TAB } from '../townDecor';
 import { CAFE_DECOR_TAB } from '../cafeDecor';
 import { MORE_TAB_DECOR, MORE_TAB_FURNITURE, MORE_TAB_WALL } from '../roomMore';
@@ -241,6 +242,9 @@ export class Inventory {
   /** 하트 이벤트의 결말로 받은 장식품인지(main.ts가 net/heartScene.ts와 잇는다) */
   heartDecorOwned: (id: string) => boolean = () => false;
 
+  /** 기념품 가게에서 산 방 장식인지(main.ts가 net/cityShop.ts와 잇는다) */
+  towerDecorOwned: (id: string) => boolean = () => false;
+
   /** 탭에 보여 줄 것: 블록은 전부, 무기는 기본 권총과 가진 자루. 순서는 blocks.ts, items.ts의 순서다. */
   catalog(tab: TabId): ItemId[] {
     if (tab === 'weapon') return ['pistol', TORCH, ...this.gearList.map((g) => gearRef(g.id))];
@@ -273,6 +277,8 @@ export class Inventory {
         ...SOUVENIR_TAB.filter((id) => this.souvenirFound(souvenirOf(id))),
         // 2026-12-24 하트 이벤트의 결말로 받은 장식품(src/heartDecor.ts)
         ...HEART_TAB.filter((id) => this.heartDecorOwned(id)),
+        // 2026-12-25 기념품 가게에서 산 방 장식(src/towerDecor.ts)
+        ...TOWER_TAB.filter((id) => this.towerDecorOwned(id)),
       ];
     if (tab === 'paper') return [...(ROOM_DECOR_TAB as readonly BlockId[]).filter((id) => tabOf(id) === 'paper'), ...(USE_TAB_PAPER as readonly BlockId[])];
     // 타일: 상자 블록 뒤에 바닥 타일, 맨 뒤에 시작마을 들판 바닥 타일(2026-12-04)·공원 타일(2026-12-07)·시작마을 B2 바닥 타일(2026-12-12, 경계석 길은 ↗·↘ 두 개만 내고 R로 네 변)

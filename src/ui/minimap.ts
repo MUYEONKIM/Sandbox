@@ -148,7 +148,7 @@ export class Minimap {
 
   /**
    * adventure: 모험 맵이면 범례에 '보스' 칸을 보인다. terrain을 주면(모험 맵) 걷는 땅 윤곽을 한 번 굽는다.
-   * mapButton: 왼쪽 위 지도 버튼이 여는 지도 이름. 모험 지역 맵(입구 맵 말고)은 '전체지도', 언덕 맵과 시작마을은 '대륙 지도'(2026-12-22), 그 밖은 null(버튼 숨김).
+   * mapButton: 왼쪽 위 지도 버튼이 여는 지도 이름. 모험 지역 맵(입구 맵 말고)은 '전체지도', 언덕 맵과 시작마을은 '대륙 지도'(2026-12-22), 도시 구역과 그 건물 안은 '도시 지도'(2026-12-25), 그 밖은 null(버튼 숨김).
    */
   setMap(name: string, ground: number, bounds: Area, adventure = false, terrain?: { cells: Uint8Array; size: number; ground: number }, mapButton: string | null = null) {
     this.title.textContent = name;
