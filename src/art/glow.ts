@@ -227,6 +227,11 @@ function cityLights(): Record<string, FixedLight[]> {
   // 강변: 카페와 매표소의 창
   add('city/rv-cafe', 5, 4, [0.2, 0.5, 0.8]);
   add('city/rv-ticket', 4, 3, [0.3, 0.7]);
+  // 시장 골목: 가게 셋의 창과 포장마차의 알전구
+  add('city/mk-noodle', 5, 4, [0.3, 0.7]);
+  add('city/mk-pantry', 4, 3, [0.45]);
+  add('city/mk-pottery', 5, 4, [0.45]);
+  add('city/mk-pojang', 2, 1, [0.5], 'paper_lantern');
   return out;
 }
 
@@ -285,6 +290,10 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/rv-gate': [{ look: 'homes_lantern', gx: 1, gy: 0.5 }],
   'city/rv-fishboat': [{ look: 'lake_float', gx: 1, gy: 0.5 }],
   'city/rv-ferry': [{ look: 'cottage_window', gx: 2.5, gy: 1 }],
+  // 시장 골목: 좌판 사이의 등, 김 나는 솥의 불, 안뜰의 바깥 가마
+  'city/mk-lantern': [{ look: 'homes_lantern', gx: 0.5, gy: 0.5 }],
+  'city/mk-pot': [{ look: 'camp_stove', gx: 0.5, gy: 0.5 }],
+  'city/mk-kilnout': [{ look: 'fireplace', gx: 1, gy: 1.9 }],
   'city/pk-gate': [{ look: 'lake_gate', gx: 0.5, gy: 0.5 }],
   'city/pk-pavilion': [
     { look: 'paper_lantern', gx: 0.4, gy: 2.7 },

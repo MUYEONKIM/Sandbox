@@ -58,6 +58,9 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'citydown', side: 'west', from: 15, width: 4 }, { map: 'cityriver', side: 'east', from: 22, width: 4 }],
   [{ map: 'cityriver', side: 'west', from: 13, width: 2 }, { map: 'riverdock', side: 'east', from: 17, width: 2 }],
   [{ map: 'cityriver', side: 'east', from: 13, width: 2 }, { map: 'riverbridge', side: 'west', from: 14, width: 2 }],
+  // 시장 골목(2026-12-25): 뒷골목의 남쪽 끝이 시장 골목 북쪽 어귀와, 골목 남쪽 샛길이 안뜰과 닿는다.
+  [{ map: 'downalley', side: 'south', from: 4, width: 2 }, { map: 'citymarket', side: 'north', from: 30, width: 2 }],
+  [{ map: 'citymarket', side: 'south', from: 26, width: 2 }, { map: 'marketyard', side: 'north', from: 12, width: 2 }],
 ];
 
 /**

@@ -47,6 +47,9 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'cityriver', col: -0.72, row: 1.12, sights: ['city/rv-cafe'] },
   { map: 'riverdock', col: -1.3, row: 1.05, sights: ['city/rv-ticket'] },
   { map: 'riverbridge', col: -0.72, row: 0.62 },
+  // 시장 골목은 뒷골목 아래 (-0.2, 2) 둘레
+  { map: 'citymarket', col: -0.2, row: 2.0, sights: ['city/mk-noodle'] },
+  { map: 'marketyard', col: -0.12, row: 2.39, sights: ['city/mk-pottery'] },
 ];
 
 /** 칸과 칸 사이에 남기는 틈(맵 칸, 제가 정한 것) */
