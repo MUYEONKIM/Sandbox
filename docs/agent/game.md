@@ -950,6 +950,26 @@
   - 층 구조를 바꾸면 그 자리에 있던 옛 블록은 서버에 남지만 벽 칸이나 바닥 밖이면 그리지 않는다(`onBlockPlaced`). 저장된 자리가 벽이면 첫 포탈 앞에서 시작한다.
   - 계단은 높이 없이 바닥에 계단 무늬로 그렸다. 진짜 높이를 넣으려면 캐릭터, 총알, 블록의 높이 처리가 함께 바뀐다.
 
+### 도시 (2026-12-25)
+
+사용자 결정: 도시는 시작마을과 걸어서 이어진 여러 구역이다. 1단계는 주택가(`cityhomes`), 중앙공원(`citypark`), 타워 산(`citytower`). 건물은 들어갈 수 있어야 하고, 건물 안은 "좀 넓고 실사처럼 제대로 꾸며져있으면 좋겠다". 도시에서 해 보는 것의 보상은 도시 도장 하나뿐이다(골드, 경험치, 물건 없음). 거래소, 도박장, 성형외과는 번화가가 열리는 날 옮긴다. 구역 자료는 공유 노트의 도구가 만들므로 손으로 고치지 않는다(주택가 `city-homes-out-tools-1225/gen.py`, 공원 `city-park-tools-1225/gen_park.py`, 타워 산 `city-tower-tools-1225/gen.py`). 칸이 바뀌면 `closed-any.mjs`로 금지 칸을 다시 뽑아 새 SQL로 `map_closed_rows`를 맞춘다.
+
+- **건물 더하기**: 맵 자료의 `buildings`에 `{ sprite, x, y, w, d, name, door: { to, face, at, swing?, nudge? } }`. (x, y)는 위쪽 귀퉁이이고 모든 칸이 같은 단이어야 한다. `face`는 `'y'`(앞 왼쪽 면)나 `'x'`, `at`은 그 면을 따라 센 칸. `nudge`는 그려진 문이 문 칸 가운데에서 벗어난 만큼(px)이고 누르는 자리만 옮긴다. 그림은 네 방향을 `city/` 아래에 두고 `sprites.ts`에 올린다(그 맵에 들어갈 때 읽음). 밤 불빛은 `glow.ts FIXED_LIGHTS`. 들어가는 방에 이 맵으로 나오는 `out`이 없으면 개발 서버 콘솔에 `[city]` 오류가 뜬다.
+- **방 더하기**: `rooms/<건물>.ts`에 적고 `rooms/index.ts ROOM_SETS`에 펼친다. 칸은 방 안쪽 (0, 0)부터 센다(`ROOM_AT`). `out`(나가는 문, 앞 오른쪽 변), `doors`(방 문), `steps`와 `flights`(계단), `lift`(엘리베이터), `props`(여러 칸 소품), `furniture`(블록 그림 가구), `zones`(구역 바닥), `walls`(벽 꾸밈), `closed`(들어갈 수 없는 칸), `boards`(방 안의 타는 곳). 방에는 `map_closed_rows` 줄이 필요 없다. 회전, 실내 음악, 나가는 문은 저절로 들어간다. 벽 장식을 적은 방은 자동 창을 내지 않는다. 창이나 먼 풍경이 있는 방은 낮밤이 바뀔 때 다시 굽는다(`syncRoomViews`). 방의 밤 사진은 `setDayPhase`로 찍는다(`daylight.force`는 방 안까지 어둡게 함).
+- **집 안**: `rooms/cityhomes.ts`. 견본 셋(두 층, 좌식, 작업실)에서 만들고 `CITY_HOUSES` 한 줄이 한 채다. 방 id는 `ch_`로 시작하고 위층은 `_up`이 붙는다.
+- **정류장**: 맵 자료의 `stops`(`stand`가 타고 내려 서는 칸), 시작마을은 `townPlan.ts TOWN_STOPS`. 걸어서 닿는 맵의 정류장만 창에 뜬다. **탈것**: `rides`(`game/cityTransit.ts`). 타는 동안 서버의 자리는 탄 칸 그대로이고 남에게는 그 칸에 서 있는 것으로 보인다. 타다가 쓰러지면 `transit.drop()`이 탈것을 치운다. `straight`는 줄에 매달린 것, `afloat`은 물 위의 것(다리 밑 깊이를 따로 셈).
+- **볼거리**: `game/sights.ts`와 `sights/<곳>.ts`. 한 칸에서 F나 누르기로 그림 넘기는 창(`ui/pictures.ts`)을 연다. 그림은 `public/sights/`에 두고 열 때 읽는다.
+- **길 이음**: `mapLinks.ts TOWN_LINKS`(시작마을 서쪽 y 39~40 ↔ 주택가 동쪽 y 29~30)와 `MAP_LINKS`. 대륙 지도에 넣지 않는 맵은 `offMap: true`.
+- **도시 지도**: `cityAtlas.ts CITY_SPOTS`에 구역 한 줄(칸, 대표 건물 그림). 없으면 그 맵에서 지도 단추가 보이지 않는다. 그리는 것은 `ui/cityMapArt.ts`, 창은 `ui/worldMap.ts CHARTS`, 작은 그림 굽기 `ui/mapMini.ts`는 대륙 지도와 함께 쓰므로 고치면 두 지도를 다 본다. 안 가 본 구역은 이름도 자리도 그리지 않는다. 다녀온 기록은 `map_closed_rows`에 줄이 있는 맵만 서버가 받는다.
+- **빌라**: `villaSite.ts VILLA_SITE = { map: 'cityhomes', x: 14, y: 1 }`. 문 앞 칸은 (x + 5, y + 6). 빌라 안의 맵 이름, 방 주인, 블록은 그대로다. `null`이면 시작마을로 돌아가지만 시작마을 쉼터와 판(`plains_reserved`, `plains_decor_code`)도 함께 되돌려야 한다.
+- **도시 도장**: 체험을 끝까지 하면 `experience(id)` → `game/stamps.ts`가 서버 목록 `city_stamps.acts`에서 도장을 찾아 `city_stamp`를 부른다. 탈것은 `HillRide.id`, 볼거리는 `Sight.id`, 낚시는 `fish:<맵>`이고 이 이름은 바꾸지 않는다. 서버는 저장된 내 맵이 `maps`에 있을 때만 찍는다. 낚시 도장은 `fish_book`의 트리거 `city_fish_caught`가 적은 기록을 본다(`fish_book`을 다시 만들면 트리거도 다시 단다). 구역을 더하면 `city_stamps` 한 줄과 시트 `public/stamps/city-stamps.png`의 다음 칸. 찍히는 장면(`ui/stampScene.ts`)은 창이 닫힐 때까지 기다린다.
+- **사람**: `hillNpcs.ts`에 언덕 여덟 명과 도시 열 명. 방 안은 `room()`, 앉은 사람은 `rise`와 `over`, 계산대 뒤는 `stand`, 가게를 여는 사람은 `opens`와 `workLabel`. 더하면 함께 바꿀 곳: `sprites.ts`의 `npc/<id>`, `public/sprites/npc`·`npc-talk`·`npc-talk/mood` 그림, `net/npcRomance.ts PLEASED`, 서버 `content_npcs`·`content_npc_cards`·`content_npc_topics`·`content_lines`·`content_gift_prefs`. 자리는 Q/E로 네 방향을 찍어 보고 정한다.
+- **F 키**: 이야기 범위는 네 칸이다. 도시와 언덕의 사람은 맞닿은 망원경, 정류장, 타는 곳, 앉을 자리가 사람보다 가까우면 그것이 먼저다(`GameScene.handier`). 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다.
+- **가게 둘**: `ui/cityShop.ts`, `net/cityShop.ts`, 서버 `content_shops`·`content_shop_items`(값과 하루 수는 관리 화면에서 고침), `city_shop_state`·`city_shop_buy`. 재료 값은 적힌 값과 파는 값의 2배 가운데 큰 쪽이다(되팔기, 부탁, 요리로 골드가 늘지 않게). 재료 그림은 `art/ingredientIcon.ts`, 기념품 장식은 `towerDecor.ts`(산 사람의 장식품 탭에만). 가게를 더하려면 서버에 줄을 넣고 `npcs.ts NpcWindow`와 `GameScene.openNpcWindow`에 이름을 더한다.
+- **맵 밖**: `outland.square`는 단이 바뀌는 경계를 맵 변에서 곧게 잇는다(톱니 없음, 주택가만 씀). `outland.lit`은 밤에 먼 건물 창을 켠다(타워 산과 공원, 80채까지, `outlandArt.ts FAR_LIT_MAX`).
+- 주택가 벤치 자리는 `campfire.ts PROP_SEATS.cityhomes`, 시작마을 `TOWN_FURNITURE`의 `rd_tile_*`은 걷는 칸이다. 앉는 자리는 주민 일정이 차례로 세므로 새 벤치는 `TOWN_BENCHES` 맨 뒤에 더한다.
+- **밤 등불 겹침**: 언덕 맵 꾸밈(`pieces`)에 `look`을 적으면 그 자리 등의 빛 모양만 바뀐다. 등이 여럿 모인 좁은 자리는 밤 덮개가 거의 지워져 낮처럼 밝아지므로 `homes_lantern`(구멍 2/6)이나 `homes_lamp`(3/6)를 쓴다. 구멍 크기는 `src/art/glow.ts`의 `holeSize`다.
+
 ## 이동과 조작
 
 - 마우스 휠(휴대폰은 두 손가락): 화면 배율을 1, 1.5, 2(기본), 2.5, 3배 중에서 바꾼다(2026-11-15 사용자 요청, `ZOOM_LEVELS`). 이름표 자리는 카메라 배율을 따라 셈하므로 따로 고칠 것이 없다.
