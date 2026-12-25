@@ -397,7 +397,7 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   farmcoop: shopExitArt('farmcoop', 243),
   // 2026-12-25 넓힌 방: 도박장은 앞 오른쪽 변 y 23~25, 거래소는 앞 왼쪽 변 x 25~27
   casino: { u: 208, v: 231, row: 324 },
-  exchange: { u: -224, v: 215, row: 405 },
+  exchange: { u: -160, v: 215, row: 405 },
   tower1: { u: 128, v: 175, row: 486 },
   villa1: { u: 48, v: 55, row: 567 },
   // 성형외과(2026-12-06): 그림은 아이티공간 1층의 흰 유리문 줄을 같이 쓴다(제가 정한 것). 방이 노동청·농협과 같아 자리도 같다.
