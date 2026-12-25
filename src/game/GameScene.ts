@@ -8279,15 +8279,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
-   * 그 사람보다 손에 가까운 것이 있는지(2026-12-25): 망원경, 정류장, 타는 곳, 앉을 자리가 맞닿아 있고 사람보다 가까우면 F는 그것이 먼저다.
-   * 이야기 범위가 네 칸이라, 이것이 없으면 사람 가까이의 망원경과 타는 곳을 F로 쓸 수 없다. 같으면 사람이 먼저다.
+   * 그 사람보다 손에 가까운 것이 있는지(2026-12-25): 망원경, 정류장, 타는 곳, 낚시할 물, 앉을 자리가 맞닿아 있고 사람보다 가까우면 F는 그것이 먼저다.
+   * 이야기 범위가 네 칸이라, 이것이 없으면 사람 가까이의 망원경과 타는 곳, 낚시 자리를 F로 쓸 수 없다. 같으면 사람이 먼저다.
    * 언덕과 도시의 사람(DB에 글이 있는 NPC)에게만 본다. 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다(제가 정한 것).
    */
   private handier(npc: Npc) {
     if (!npc.spec.sheet) return false;
     const me = this.me.tile;
     const limit = this.reachRank(npc.spec);
-    const things = [this.transit.near(me), this.sights.near(me), this.plays.near(me)];
+    const things = [this.transit.near(me), this.sights.near(me), this.plays.near(me), this.fishing.near(me, this.me.gridFacing)];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tile = { x: me.x + dx, y: me.y + dy };
