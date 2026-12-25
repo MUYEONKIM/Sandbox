@@ -41,6 +41,8 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'cityschool', col: 1.05, row: 1.62, sights: ['city/sc-shop'] },
   { map: 'schoolyard', col: 0.42, row: 1.9, sights: ['city/sc-main'] },
   { map: 'schoolback', col: 0.42, row: 1.38, sights: ['city/sc-greenhouse'] },
+  { map: 'homealley', col: 0.72, row: 2.42, sights: ['city/ln-books'] },
+  { map: 'homevilla', col: 1.2, row: 2.3, sights: ['city/ln-villa-a'] },
   // 강변은 (-1, 1) 둘레
   { map: 'cityriver', col: -0.72, row: 1.12, sights: ['city/rv-cafe'] },
   { map: 'riverdock', col: -1.3, row: 1.05, sights: ['city/rv-ticket'] },

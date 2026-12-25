@@ -10,6 +10,9 @@ import { furnitureSeats, roomSeats } from './roomSeats';
 import { villaFurniture } from './villaRooms';
 import { TOWN_ROOMS } from './rooms/town';
 import { riverSeats } from './rooms/river';
+import { LANE_ROOMS } from './rooms/lanes';
+import { HOMEALLEY } from './hills/homealley';
+import { HOMEVILLA } from './hills/homevilla';
 import { CITYRIVER } from './hills/cityriver';
 import { RIVERDOCK } from './hills/riverdock';
 import { RIVERBRIDGE } from './hills/riverbridge';
@@ -204,6 +207,10 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
   river_ticket: riverSeats('river_ticket'),
   river_cafe: riverSeats('river_cafe'),
+  // 골목길과 빌라촌의 벤치, 그 건물 안의 의자·소파·긴 의자(2026-12-25, rooms/lanes.ts): 가구 이름에서 뽑는다(roomSeats.ts)
+  homealley: benchSeats(HOMEALLEY.pieces ?? []),
+  homevilla: benchSeats(HOMEVILLA.pieces ?? []),
+  ...Object.fromEntries(Object.entries(LANE_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [

@@ -158,6 +158,9 @@ export const ROOM_LOOKS = {
   library: { floor: 'plank', tones: [0xa8774a, 0x9e6d41, 0xb28254], grout: 0x66441f, wall: 0xf1ead6, panel: 0x7a5236, base: 0x4e3322, trim: 0xf8f2e0, mould: true, edge: [0x5e4226, 0x4e361e] },
   musicroom: { floor: 'plank', tones: [0xb9805a, 0xaf764f, 0xc48c66], grout: 0x7a4e30, wall: 0xf5ede0, panel: 0xc9b48c, base: 0x6a4a30, trim: 0xfcf7ec, mould: true, edge: [0x66462c, 0x553a24] },
   diner: { floor: 'tile', tones: [0xf2ecdc, 0xeae3d0, 0xf7f3e6], grout: 0xc8bc9e, wall: 0xf6f0e0, panel: 0xb4503e, base: 0x6e2f24, trim: 0xfdf9ee, edge: [0x8a7a62, 0x74664f] },
+  // 골목길(2026-12-25, rooms/lanes.ts): 빨래방(흰 타일과 하늘빛 아래 판), 작은 책방(짙은 널과 청록 판)
+  laundry: { floor: 'tile', tones: [0xf3f5f6, 0xe9eef1, 0xf8fafb], grout: 0xc3ced6, wall: 0xf6f8f8, panel: 0xa9cfe2, base: 0x4f7f9c, trim: 0xffffff, edge: [0x7f8a90, 0x6c767c] },
+  bookshop: { floor: 'plank', tones: [0xa9794c, 0x9f6f43, 0xb38456], grout: 0x664420, wall: 0xf3ead6, panel: 0x3f7474, base: 0x274c4c, trim: 0xf8f0dc, mould: true, edge: [0x5e4226, 0x4e361e] },
   papershop: { floor: 'plank', tones: [0xe0c69a, 0xd8bc8d, 0xe8d0a8], grout: 0xa88c5e, wall: 0xf7f3e6, panel: 0xe8c860, base: 0x8a6a2c, trim: 0xffffff, edge: [0x86704c, 0x705c3e] },
 } as const satisfies Record<string, RoomLook>;
 

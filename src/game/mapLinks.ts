@@ -50,6 +50,10 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'cityhomes', side: 'south', from: 28, width: 3 }, { map: 'cityschool', side: 'north', from: 26, width: 3 }],
   [{ map: 'cityschool', side: 'north', from: 6, width: 4 }, { map: 'schoolyard', side: 'south', from: 21, width: 4 }],
   [{ map: 'schoolyard', side: 'north', from: 34, width: 2 }, { map: 'schoolback', side: 'south', from: 12, width: 2 }],
+  // 골목길과 빌라촌(2026-12-25): 정문 앞 거리 서쪽 끝 ~ 골목길 ~ 빌라촌 ~ 정문 앞 거리 남쪽 끝으로 한 바퀴 돈다.
+  [{ map: 'cityschool', side: 'west', from: 10, width: 4 }, { map: 'homealley', side: 'east', from: 6, width: 4 }],
+  [{ map: 'homealley', side: 'east', from: 24, width: 2 }, { map: 'homevilla', side: 'west', from: 14, width: 2 }],
+  [{ map: 'homevilla', side: 'north', from: 14, width: 2 }, { map: 'cityschool', side: 'south', from: 15, width: 2 }],
   // 강변(2026-12-25): 산책로의 둑 위 길이 사거리 서쪽과, 물가 자전거길의 두 끝이 선착장, 다리 밑과 닿는다.
   [{ map: 'citydown', side: 'west', from: 15, width: 4 }, { map: 'cityriver', side: 'east', from: 22, width: 4 }],
   [{ map: 'cityriver', side: 'west', from: 13, width: 2 }, { map: 'riverdock', side: 'east', from: 17, width: 2 }],

@@ -19,6 +19,8 @@ import { RIVERDOCK } from './hills/riverdock';
 import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
+import { HOMEALLEY } from './hills/homealley';
+import { HOMEVILLA } from './hills/homevilla';
 import { SCHOOLBACK } from './hills/schoolback';
 import { SCHOOLYARD } from './hills/schoolyard';
 import { DESERT } from './hills/desert';
@@ -285,6 +287,8 @@ export const HILL_MAPS = {
   citypark: CITYPARK,
   cityschool: CITYSCHOOL,
   schoolyard: SCHOOLYARD,
+  homealley: HOMEALLEY,
+  homevilla: HOMEVILLA,
   schoolback: SCHOOLBACK,
 } as const satisfies Record<string, HillMap>;
 

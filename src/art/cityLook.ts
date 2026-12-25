@@ -471,8 +471,36 @@ const SCHOOL_WALL = {
   vine: [0x5f8a34, 0x537c2e, 0x74a044],
 };
 /** 정문 앞 거리: 맵 밖 북쪽의 x 14 서쪽은 학교로 들어가는 돌길 */
-export const school = city({ ...SCHOOL_TONES, extra: streetExtra(14, OUT_HALF) }, SCHOOL_WALL);
+export const school = city({ ...SCHOOL_TONES, extra: streetExtra(14, OUT_HALF, 21.5) }, SCHOOL_WALL);
 /** 운동장: 트랙이 있다 */
 export const schoolyard = city({ ...SCHOOL_TONES, extra: groundsExtra(true, OUT_HALF, 2) }, SCHOOL_WALL);
 /** 뒤뜰 */
 export const schoolback = city({ ...SCHOOL_TONES, extra: groundsExtra(false, OUT_HALF, 1) }, SCHOOL_WALL);
+// ---- 골목길과 빌라촌(2026-12-25): 학교 구역의 빛깔을 바탕으로, 골목은 잔돌 바닥과 흰 회벽 축대, 빌라촌은 살구빛 보도다. 맵 밖으로 나가는 길은 돌길이다.
+const LANE_WALL = {
+  ...SCHOOL_WALL,
+  built: [0xe6e1d6, 0xdcd6c9, 0xeeeae0, 0xd1cabb, 0xe2dccf],
+  builtJoint: 0xa39c8c,
+  cap: 0x55657a,
+  stairs: [0xd9d4c8, 0xcbc5b7, 0xe6e2d8],
+};
+/** 골목길: 잔돌 골목과 이끼 낀 가장자리, 집 앞은 회색 보도 돌 */
+export const lanes = city(
+  {
+    ...SCHOOL_TONES,
+    alley: [0xb9aa8e, 0xad9e82, 0xc5b79b, 0xa39476, 0xb5a08a],
+    alleyGap: 0x7d7260,
+    alleySize: 1,
+    alleyEdge: [0x7f9a58, 0x8ea766, 0xa9a08d],
+    paver: [0xd7d2c6, 0xccc6b9, 0xe0dcd1, 0xc2bbad],
+    paverGap: 0x9d9686,
+    plaza: [0xdcd3c0, 0xd1c7b2, 0xe6decd],
+    extra: groundsExtra(false, OUT_HALF, 1.5),
+  },
+  LANE_WALL,
+);
+/** 빌라촌: 살구빛 보도와 밝은 잔디 마당, 놀이터 모래 */
+export const villas = city(
+  { ...SCHOOL_TONES, paver: [0xe6c9ae, 0xdcbda1, 0xeed5bd, 0xd3b396, 0xe2c4b0], paverGap: 0xad8f76, extra: groundsExtra(false, OUT_HALF, 1) },
+  SCHOOL_WALL,
+);

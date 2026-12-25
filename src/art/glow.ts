@@ -216,6 +216,14 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/sc-main', 16, 5, [0.16, 0.47, 0.84]);
   add('city/sc-snack', 5, 4, [0.3, 0.75]);
   add('city/sc-shop', 4, 3, [0.7]);
+  // 골목길과 빌라촌: 가게와 담장 집의 창, 빌라의 창 몇 칸
+  add('city/ln-books', 4, 3, [0.3, 0.75]);
+  add('city/ln-wash', 4, 3, [0.35, 0.75]);
+  add('city/ln-house-a', 4, 3, [0.5]);
+  add('city/ln-house-b', 3, 3, [0.5]);
+  add('city/ln-villa-a', 6, 4, [0.2, 0.5, 0.8]);
+  add('city/ln-villa-b', 6, 4, [0.3, 0.7]);
+  add('city/ln-villa-c', 5, 4, [0.5]);
   // 강변: 카페와 매표소의 창
   add('city/rv-cafe', 5, 4, [0.2, 0.5, 0.8]);
   add('city/rv-ticket', 4, 3, [0.3, 0.7]);
@@ -241,6 +249,7 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/b-lamp': [{ look: 'bamboo_lamp', gx: 0.5, gy: 0.5 }],
   'city/tw-lamp': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
   'city/sc-gate': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
+  'city/ln-lamp': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
   // 그림 없이 자리만 있는 먼 불빛(hillMaps.ts HillMap.farLights)
   'glow/far': [{ look: 'far_town', gx: 0.5, gy: 0.5 }],
   // 산호 석호의 오두막은 데크 쪽으로 난 문, 매점은 앞 창. 대나무 산골의 초가는 툇마루 쪽 창호 문
