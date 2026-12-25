@@ -137,7 +137,7 @@ export class CookWindow {
     const row = element('cook-food', list, 'button') as HTMLButtonElement;
     row.type = 'button';
     row.classList.toggle('chosen', food.id === this.picked);
-    row.classList.toggle('short', food.needs.some((need) => need.have < need.n));
+    row.classList.toggle('short', food.tool?.have === false || food.needs.some((need) => need.have < need.n));
     foodIcon(row, food.id);
     const text = element('cook-food-text', row);
     const head = element('cook-food-head', text);
@@ -149,6 +149,11 @@ export class CookWindow {
       const el = element('cook-need', needs, 'span');
       el.classList.toggle('short', need.have < need.n);
       el.textContent = `${need.name} ${need.have}/${need.n}`;
+    }
+    if (food.tool) {
+      const el = element('cook-need', needs, 'span');
+      el.classList.toggle('short', !food.tool.have);
+      el.textContent = `${food.tool.name} ${food.tool.have ? 1 : 0}/1`;
     }
     row.addEventListener('click', () => {
       if (this.picked !== food.id) this.amount = 1;
@@ -180,7 +185,7 @@ export class CookWindow {
     const start = element('modal-button primary', order, 'button') as HTMLButtonElement;
     start.type = 'button';
     start.textContent = '걸기';
-    start.disabled = !food || this.busy || most < this.amount || !!cookBook.at(this.place);
+    start.disabled = !food || this.busy || food.tool?.have === false || most < this.amount || !!cookBook.at(this.place);
     start.addEventListener('click', () => {
       if (food) void this.run(() => cookBook.start(food.id, this.amount));
     });

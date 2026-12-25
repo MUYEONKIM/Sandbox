@@ -25,6 +25,8 @@ export interface Food {
   stat: FoodStat;
   pct: number;
   needs: FoodNeed[];
+  /** 있어야 하는 설비(광석으로 만드는 팬과 솥, 써도 줄지 않음). 드는 것이 없으면 null */
+  tool: { name: string; have: boolean } | null;
 }
 
 /** 가방의 음식, 먹은 음식 */
@@ -47,6 +49,8 @@ export type CookError = 'not here' | 'busy' | 'not ready' | 'not enough' | 'in r
 
 const STATIONS: readonly string[] = ['campfire', 'counter', 'stove', 'oven'];
 const STATS: readonly string[] = ['hp', 'atk', 'def', 'agi', 'luc', 'all'];
+/** 설비 이름(서버 mine_crafts의 이름과 같게) */
+const TOOLS: Record<string, string> = { copper_pan: '구리 팬', iron_pot: '무쇠 솥', silver_ware: '은 식기' };
 const ERRORS: readonly string[] = ['not here', 'busy', 'not ready', 'not enough', 'in run'];
 /** 받지 못했을 때 다시 받기까지(ms) */
 const RELOAD_GAP_MS = 30_000;
@@ -157,6 +161,7 @@ export class CookBook {
     if (!data || typeof data !== 'object') return;
     const d = data as Record<string, unknown>;
     if (Number(d.now) > 0) this.skew = Number(d.now) - Date.now();
+    const gear = Array.isArray(d.gear) ? (d.gear as unknown[]) : [];
     this.foods = (Array.isArray(d.foods) ? (d.foods as Record<string, unknown>[]) : []).flatMap((f) => {
       if (typeof f.id !== 'string' || typeof f.name !== 'string' || !STATIONS.includes(f.station as string) || !STATS.includes(f.stat as string)) return [];
       const needs = (Array.isArray(f.needs) ? (f.needs as Record<string, unknown>[]) : []).map((n) => ({
@@ -164,7 +169,7 @@ export class CookBook {
         n: int(n.n),
         have: int(n.have),
       }));
-      return [{ id: f.id, name: f.name, station: f.station as CookStation, seconds: int(f.seconds), stat: f.stat as FoodStat, pct: Number(f.pct) || 0, needs }];
+      return [{ id: f.id, name: f.name, station: f.station as CookStation, seconds: int(f.seconds), stat: f.stat as FoodStat, pct: Number(f.pct) || 0, needs, tool: typeof f.gear === 'string' ? { name: TOOLS[f.gear] ?? f.gear, have: gear.includes(f.gear) } : null }];
     });
     this.stock = (Array.isArray(d.stock) ? (d.stock as Record<string, unknown>[]) : []).flatMap((s) => {
       const meal = parseMeal(s);
