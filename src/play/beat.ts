@@ -64,6 +64,8 @@ interface Run {
   judgeAt: number;
   judge: number;
   length: number;
+  /** 제때보다 늦게 건 소리 수(개발 확인용) */
+  late: number;
 }
 
 /** 곡 하나의 소리를 때 차례로 늘어놓는다. */
@@ -325,6 +327,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
       const ev = r.events[r.next++];
       // 늦게 깨어났으면(탭이 가려졌다 돌아옴) 지난 소리는 버린다.
       if (ev.at > t - 0.05) ev.play(r.out.ctx, r.bus, r.startAt + Math.max(ev.at, t));
+      if (ev.at < t) r.late++;
     }
   };
   const loop = () => {
@@ -332,6 +335,8 @@ export function openBeat(ctx: PlayContext): PlayWindow {
     frame = 0;
     const r = run;
     if (!r || closed) return;
+    // 소리 걸기는 따로 도는 시계가 맡지만, 그 시계가 밀릴 때를 대비해 그릴 때도 한 번 본다.
+    schedule(r);
     const t = now(r);
     sweep(r, t);
     draw(t);
@@ -380,6 +385,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
       judgeAt: -9,
       judge: 0,
       length: lengthOf(song),
+      late: 0,
     };
     const r = run;
     pick.hidden = true;
@@ -491,7 +497,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
       start: (id: string) => start(SONGS.find((s) => s.id === id)!),
       press,
       time: () => (run ? now(run) : null),
-      state: () => (run ? { score: run.score, combo: run.combo, counts: run.counts, notes: run.notes.length, length: run.length, audio: !!run.out, next: run.next } : null),
+      state: () => (run ? { score: run.score, combo: run.combo, counts: run.counts, notes: run.notes.length, length: run.length, audio: !!run.out, next: run.next, late: run.late, held: [...run.held], drift: run.out ? run.clock.at() - run.out.ctx.currentTime : 0 } : null),
       chart: () => run?.notes.map((n) => [n.at, n.lane, n.hit]),
       frame: () => loop(),
       /** 시험에서 곡을 빨리 끝내려고 시작 때를 당긴다. */

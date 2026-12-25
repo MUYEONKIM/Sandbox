@@ -92,12 +92,12 @@ export class Plays {
     const named = new Set<string>();
     for (const s of this.list) {
       // 같은 이름표(서가 넷)는 하나만 세운다(이름표는 이름으로 찾는다).
-      if (named.has(s.name) || s.kind === 'track') continue;
+      if (named.has(s.name)) continue;
       named.add(s.name);
       const xs = s.cells.map((c) => c[0]);
       const ys = s.cells.map((c) => c[1]);
       const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-      this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : 50);
+      this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : s.kind === 'track' ? 40 : 50);
     }
   }
 
