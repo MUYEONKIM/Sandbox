@@ -43,6 +43,44 @@
   justify-content: flex-end;
 }
 
+/* 쪽지(플레이어)와 편지(인물)를 가르는 단추(2026-12-25). 인물의 편지가 없으면 비어 있다 */
+.mail-tabs {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.mail-tab {
+  position: relative;
+  min-width: 64px;
+  min-height: 34px;
+  padding: 4px 14px;
+  color: var(--text);
+  background: var(--slot);
+  border: 2px solid var(--slot-sunken);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mail-tab.on {
+  font-weight: 700;
+  border-color: var(--gold);
+}
+
+.mail-tab:not(.on) {
+  opacity: 0.6;
+}
+
+.mail-tab-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  background: #c0392b;
+  border-radius: 50%;
+}
+
 .mail-list {
   display: flex;
   flex-direction: column;
