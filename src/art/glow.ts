@@ -196,6 +196,12 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/tw-upper', 4, 5, [0.5], 'tower_door');
   add('city/tw-tower', 4, 4, [0.4], 'tower_door');
   for (const view of ['', '-x', '-back', '-x-back']) out[`city/tw-tower${view}`].push({ look: 'tower_beacon', gx: 2, gy: 2 }, { look: 'tower_deck', gx: 2, gy: 2 });
+  // 번화가: 쇼윈도와 문 등
+  add('city/dn-clock', 5, 5, [0.2, 0.5, 0.8]);
+  add('city/dn-arcade', 5, 4, [0.25, 0.75]);
+  add('city/dn-wear', 5, 4, [0.25, 0.75]);
+  add('city/dn-photo', 4, 4, [0.3, 0.7]);
+  add('city/dn-casino', 4, 4, [0.35], 'keep_torch');
   add('city/pk-boathouse', 5, 4, [0.15, 0.6]);
   add('city/pk-kiosk', 4, 3, [0.25, 0.7]);
   add('city/pk-stage', 5, 3, [0.15, 0.85], 'paper_lantern');

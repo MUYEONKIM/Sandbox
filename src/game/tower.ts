@@ -7,6 +7,7 @@ import { KITCHEN_PROPS } from './kitchenRoom';
 import { CITY_ROOMS, CITY_ROOM_IDS, roomArea, roomExitArt, roomFlights, roomLook, roomPortals, type CityRoomId } from './cityRooms';
 import type { RoomLook } from '../art/roomLook';
 import { villaOutMap } from './villaSite';
+import { downOutMap } from './downSite';
 
 /**
  * 아이티공간 건물 안. 9층과 옥상이 있지만 들어갈 수 있는 곳은 1, 4, 7, 8층과 옥상뿐이다.
@@ -728,7 +729,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     area: CASINO_HALL,
     doorways: [],
     // 게임판 앞 창구 셋은 딜러 둘과 경주 진행자 NPC로 바꿨다(2026-11-28, npcs.ts).
-    portals: exitDoorPortals(CASINO_HALL, 'x', 22),
+    portals: exitDoorPortals(CASINO_HALL, 'x', 22, downOutMap('casino') as MapId),
   },
   exchange: {
     ...plain,
@@ -737,7 +738,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     area: EXCHANGE_HALL,
     doorways: [],
     // 전광판 앞 매매 창구는 거래소 직원 NPC로 바꿨다(2026-11-28, npcs.ts). 나가는 문은 앞-왼쪽 변(y 끝)이다.
-    portals: exitDoorPortals(EXCHANGE_HALL, 'y', 22),
+    portals: exitDoorPortals(EXCHANGE_HALL, 'y', 22, downOutMap('exchange') as MapId),
   },
   mart: {
     ...plain,
@@ -760,7 +761,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   labor: { ...plain, number: null, style: 'labor', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   farmcoop: { ...plain, number: null, style: 'farmcoop', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   // 성형외과 안(2026-12-06): 노동청·농협과 같은 14×14칸, 나가는 문도 같은 자리
-  clinic: { ...plain, number: null, style: 'clinic', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
+  clinic: { ...plain, number: null, style: 'clinic', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22, downOutMap('clinic') as MapId) },
   // 주방 안(2026-12-24 다시 꾸미기): 22 × 18칸, 나가는 문은 앞 오른쪽 변 y 23~25(홀 쪽)
   kitchen: { ...plain, number: null, style: 'kitchen', area: KITCHEN_ROOM, doorways: [], portals: exitDoorPortals(KITCHEN_ROOM, 'x', 24) },
   annex: {

@@ -9,9 +9,10 @@ import { hash2 } from './pixels';
  *   6 보도: 덧값 = 차도와 닿은 변(1 −x, 2 +x, 4 −y, 8 +y)에 경계석   7 골목: 덧값 = 풀밭과 닿은 변(같은 차례)
  *   8 마당: 0 잔디, 1 텃밭, 2 자갈   9 쉼터 바닥   10 정류장 앞 차도(덧값은 차도와 같음)   13 점자 블록
  *   14 둥근 광장(겉모습의 rings를 가운데로 고리 모양 돌바닥. rings가 없는 겉모습에서는 쉼터 바닥)
+ *   11 대각선 횡단보도가 있는 사거리(겉모습의 scramble을 가운데로 X 꼴 흰 줄. scramble이 없으면 줄 없는 아스팔트)
  * 값이 0인 칸(적지 않은 칸)은 풀이 자란 빈 땅이다.
  */
-export const CITY = { roadX: 1, roadY: 2, cross: 3, zebraX: 4, zebraY: 5, walk: 6, alley: 7, yard: 8, plaza: 9, bay: 10, tactile: 13, ring: 14 } as const;
+export const CITY = { roadX: 1, roadY: 2, cross: 3, zebraX: 4, zebraY: 5, walk: 6, alley: 7, yard: 8, plaza: 9, bay: 10, tactile: 13, ring: 14, scramble: 11 } as const;
 
 const shade = (c: number, f: number) =>
   (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);
@@ -53,6 +54,10 @@ interface Tones {
   walkEast?: number;
   /** 맵 밖에서 이 x(칸)보다 동쪽으로 나가는 길은 차도 두 칸과 좁은 보도로 그린다(작은 마을로 가는 길). */
   slimEast?: number;
+  /** 대각선 횡단보도(11)가 있는 사거리의 가운데(칸) */
+  scramble?: readonly [number, number];
+  /** 맵 밖으로 나가는 길을 차도가 아니라 보도 돌로 그린다(차가 다니지 않는 거리) */
+  walkOut?: true;
 }
 
 /** 맵의 pathHalf와 같은 값: 맵 밖에서 차도와 보도를 그리는 폭(칸) */
@@ -74,6 +79,11 @@ function ground(t: Tones, p: LookPoint): number {
     // 맵 밖: 길 끝에서 나가는 길은 아스팔트와 좁은 보도, 그 밖은 풀밭
     // p.path = 길 반폭(OUT_HALF) - 길 가운데에서의 거리(칸)
     const d = OUT_HALF - p.path;
+    if (t.walkOut) {
+      if (d < 1.5) return pick(t.plaza, hash2(sx >> 2, sy >> 1) * 0.999);
+      if (d < 1.64) return pick(t.curb, h);
+      return pick(t.paver, hash2(sx >> 2, sy >> 1) * 0.999);
+    }
     if (t.walkEast !== undefined && gx >= t.walkEast) {
       if (d < 1.0) return pick(t.paver, hash2(sx >> 2, sy >> 1) * 0.999);
       if (d < 1.14) return pick(t.curb, h);
@@ -112,7 +122,15 @@ function ground(t: Tones, p: LookPoint): number {
     }
     return asphalt();
   }
-  if (type === CITY.cross) return asphalt();
+  if (type === CITY.scramble && t.scramble) {
+    // 사거리 가운데에서 네 귀퉁이로 가는 띠 둘. 띠를 가로지르는 흰 줄을 긋는다.
+    const dx = gx - t.scramble[0];
+    const dy = gy - t.scramble[1];
+    const off = Math.abs(Math.abs(dx) - Math.abs(dy));
+    if (off < 0.62 && frac((Math.abs(dx) + Math.abs(dy)) * 1.4 + 0.15) < 0.56) return h > 0.6 ? t.line : shade(t.line, 0.95);
+    return asphalt();
+  }
+  if (type === CITY.cross || type === CITY.scramble) return asphalt();
   if (type === CITY.zebraX || type === CITY.zebraY) {
     const across = type === CITY.zebraX ? gy : gx;
     const along = type === CITY.zebraX ? fx : fy;
@@ -356,4 +374,55 @@ export const towerhill = city(
     tuft: [0x6c9440, 0x5d8436, 0x80a64e],
     vine: [0x5f8a34, 0x537c2e, 0x74a044],
   },
+);
+
+// ---- 번화가(2026-12-25): 짙고 고른 아스팔트와 또렷한 줄, 밝은 화강석 보도, 크림빛 광장 돌. 풀은 화단에만 있다.
+const DOWN_TONES: Tones = {
+  asphalt: [0x50555c, 0x555a61, 0x4b5057, 0x595e66],
+  patch: [0x50555c, 0x555a61, 0x4b5057],
+  line: 0xf2f3f0,
+  centre: 0xf0c64a,
+  gutter: 0x3d4148,
+  curb: [0xe0e2e4, 0xd5d8db, 0xe9ebed],
+  paver: [0xcdd0d2, 0xc4c8cb, 0xd6d9db, 0xbcc0c4, 0xc9c6bf],
+  paverGap: 0x9da2a8,
+  paverSize: [1, 0.5],
+  alley: [0xd9cfbd, 0xd0c5b1, 0xe1d8c8, 0xc7bba6, 0xc2a591],
+  alleyGap: 0xa99c86,
+  alleySize: 2,
+  alleyEdge: [0xb9bec4, 0xaab0b7],
+  lawn: [0x74b85a, 0x6bae52, 0x7fc264],
+  bloom: [0xffffff, 0xffe27a, 0xff9fb8, 0x9fd0ff],
+  soil: [0x6e5a48, 0x786350, 0x655241],
+  sprout: 0x58b648,
+  gravel: [0xd3d0c8, 0xc6c3bb, 0xdedbd4, 0xb9b6ae],
+  plaza: [0xeadfc9, 0xe1d4bb, 0xf1e8d6],
+  plazaGap: 0xb9aa8f,
+  tactile: [0xf2cc4a, 0xd6aa2e],
+  wild: [0x74b85a, 0x6bae52, 0x7fc264, 0x67a84e],
+  wildDark: 0x4b8f40,
+  worn: false,
+};
+const DOWN_WALL = {
+  dirt: [0xcdd0d2, 0xc1c5c8, 0xd8dbdd, 0xb6babe],
+  rock: [0xd8dbdd, 0xb6babe],
+  crag: [0xbdc1c5, 0xb0b5ba, 0xc9cdd0, 0xa4a9af],
+  joint: 0x7c838a,
+  built: [0xd7dadc, 0xcdd0d3, 0xe1e3e5, 0xc3c7ca, 0xd2d5d8],
+  builtJoint: 0x969ca3,
+  cap: 0xeff0f1,
+  stairs: [0xdee0e2, 0xd2d5d8, 0xe9ebec],
+  tuft: [0x74b85a, 0x5fa24a, 0x7fc264],
+  vine: null,
+};
+/** 사거리: 대각선 횡단보도의 가운데는 맵 자료(hills/citydown.ts)의 사거리 한가운데다 */
+export const downtown = city({ ...DOWN_TONES, scramble: [18, 17] }, DOWN_WALL);
+/** 가게 거리: 차가 다니지 않아 맵 밖의 길도 돌바닥이다 */
+export const downwalk = city({ ...DOWN_TONES, walkOut: true }, DOWN_WALL);
+/** 작은 광장: 고리 돌바닥의 가운데는 분수다 */
+export const downplaza = city({ ...DOWN_TONES, walkOut: true, rings: { at: [13.5, 13.5], dark: [0xcdb79a, 0xc3ab8c, 0xd7c3a8] } }, DOWN_WALL);
+/** 뒷골목: 젖어 어두운 돌바닥과 이끼 */
+export const downalley = city(
+  { ...DOWN_TONES, walkOut: true, alley: [0x8e8a86, 0x86827e, 0x97938e, 0x7d7975, 0x8a8078], alleyGap: 0x5f5c59, alleySize: 1, alleyEdge: [0x5f7a4a, 0x6b8654, 0x7a7668], plaza: [0xa9a39a, 0x9f998f, 0xb3ada4], plazaGap: 0x716c65, paver: [0x9a9792, 0x928f8a, 0xa3a09b, 0x8a8782], paverGap: 0x6a6763, gravel: [0x8f8b84, 0x858179, 0x99958e, 0x7b776f] },
+  DOWN_WALL,
 );
