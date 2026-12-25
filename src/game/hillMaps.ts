@@ -19,6 +19,10 @@ import { RIVERDOCK } from './hills/riverdock';
 import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
+import { FAIRGATE } from './hills/fairgate';
+import { FAIRROUND } from './hills/fairround';
+import { FAIRWHEEL } from './hills/fairwheel';
+import { fairSprites, type FairSet } from './fairRides';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
 import { HOMEALLEY } from './hills/homealley';
@@ -156,6 +160,8 @@ export interface HillRide {
   seat?: readonly [dx: number, dy: number];
   /** 밤에 불을 켜고 가는 탈것(2026-12-25 유람선): 탈것을 따라가는 빛 하나 */
   lit?: true;
+  /** 제자리에서 도는 놀이 기구(2026-12-25 놀이동산): 탈것 자리는 game/fairRides.ts가 준다. path에는 타는 칸을 두 번 적는다. */
+  spin?: true;
   /** 물 위를 가는 탈것: 다리 칸에서도 다리 밑 물 높이에 그리고 다리 상판보다 뒤에 둔다. */
   afloat?: true;
   /**
@@ -233,6 +239,8 @@ export interface HillMap {
   steams?: readonly (readonly [x: number, y: number])[];
   /** 윤슬이 반짝이는 물 칸들(art/glint.ts). 빛깔은 시간대를 따른다. */
   glints?: readonly (readonly [x: number, y: number])[];
+  /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문). game/fairRides.ts가 그린다. */
+  fair?: FairSet;
   /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
   fountains?: readonly (readonly [x: number, y: number])[];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
@@ -289,6 +297,9 @@ export const HILL_MAPS = {
   // 시장 골목의 작은 맵 둘(2026-12-25): 골목, 안뜰
   citymarket: CITYMARKET,
   marketyard: MARKETYARD,
+  fairgate: FAIRGATE,
+  fairround: FAIRROUND,
+  fairwheel: FAIRWHEEL,
   citypark: CITYPARK,
   cityschool: CITYSCHOOL,
   schoolyard: SCHOOLYARD,
@@ -326,6 +337,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
+  city.push(...fairSprites(hillMap(id).fair));
   const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

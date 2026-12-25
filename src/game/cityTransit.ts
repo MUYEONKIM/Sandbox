@@ -116,6 +116,8 @@ export interface TransitHost {
   afloat(x: number, y: number): { lift: number; bridged: boolean; under?: number; over?: number };
   /** 밤에 탈것을 따라가는 빛(HillRide.lit). at은 탈것의 바닥 점(월드 px), null이면 끈다. */
   lamp?(at: { x: number; y: number } | null): void;
+  /** 제자리에서 도는 놀이 기구(HillRide.spin)의 지금 탈것 자리(월드 px, 탈것 그림의 가운데 아래). ride가 null이면 다 탔다. */
+  spin?(ride: HillRide | null): { x: number; y: number; depth: number; flip: boolean } | null;
   /** 화면이 따라갈 것. null이면 다시 나를 따라간다. */
   follow(target: Phaser.GameObjects.Image | null): void;
   /** 탈것 그림 한 장(가운데 아래가 자리) */
@@ -361,6 +363,7 @@ export class CityTransit {
     riding.car.destroy();
     riding.rim?.destroy();
     if (riding.ride.lit) this.host.lamp?.(null);
+    if (riding.ride.spin) this.host.spin?.(null);
     if (riding.ride.seat) this.host.seat(null);
     else this.host.hide(false);
   }
@@ -384,6 +387,16 @@ export class CityTransit {
     const cy = Math.floor(y);
     const world = gridToWorld(x + 0.5, y + 0.5);
     const { ride, car, rim } = riding;
+    if (ride.spin) {
+      // 도는 놀이 기구: 자리와 깊이, 좌우를 그쪽에서 받는다.
+      const s = this.host.spin?.(ride);
+      if (!s) return;
+      car.setPosition(s.x, s.y).setDepth(s.depth).setFlipX(s.flip);
+      riding.flip = s.flip;
+      if (ride.seat) this.host.seat({ x: s.x + (s.flip ? -ride.seat[0] : ride.seat[0]), y: s.y + ride.seat[1], back: false, flip: s.flip, depth: s.depth + 0.001 });
+      rim?.setPosition(s.x, s.y).setDepth(s.depth + 0.002).setFlipX(s.flip);
+      return;
+    }
     if (ride.straight) {
       // 줄에 매달린 탈것: 땅 높이를 두 점에서만 재서 그 사이를 곧게 간다.
       const high = (p: readonly [number, number, number]) => this.host.lift(Math.floor(p[0]), Math.floor(p[1])) + p[2];

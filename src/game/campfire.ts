@@ -19,6 +19,10 @@ import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
 import { MARKET_ROOMS } from './rooms/market';
+import { fairSeats } from './rooms/fair';
+import { FAIRGATE } from './hills/fairgate';
+import { FAIRROUND } from './hills/fairround';
+import { FAIRWHEEL } from './hills/fairwheel';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
@@ -208,6 +212,9 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   cityriver: benchSeats(CITYRIVER.pieces ?? []),
   riverdock: benchSeats(RIVERDOCK.pieces ?? []),
   riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
+  fairgate: benchSeats(FAIRGATE.pieces ?? []),
+  fairround: benchSeats(FAIRROUND.pieces ?? []),
+  fairwheel: benchSeats(FAIRWHEEL.pieces ?? []),
   river_ticket: riverSeats('river_ticket'),
   river_cafe: riverSeats('river_cafe'),
   // 골목길과 빌라촌의 벤치, 그 건물 안의 의자·소파·긴 의자(2026-12-25, rooms/lanes.ts): 가구 이름에서 뽑는다(roomSeats.ts)
@@ -218,6 +225,8 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   citymarket: benchSeats(CITYMARKET.pieces ?? []),
   marketyard: benchSeats(MARKETYARD.pieces ?? []),
   ...Object.fromEntries(Object.entries(MARKET_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
+  fair_ticket: fairSeats('fair_ticket'),
+  fair_snack: fairSeats('fair_snack'),
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [

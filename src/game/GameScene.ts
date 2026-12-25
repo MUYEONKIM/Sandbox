@@ -90,6 +90,8 @@ import { bakesAhead, dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './ro
 import { checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
 import { CityTransit, openPickList } from './cityTransit';
+import { FairRides } from './fairRides';
+import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
 import { inTalkRange, NpcCrew, type Npc, type NpcWindow } from './npcs';
@@ -652,6 +654,8 @@ const CAMP_ONLY_TEXTURES = [
 const DEPTH_DECAL = 0.6;
 /** 시간대 색과 전쟁터 어둠은 모든 월드 그림 위에 덮는다(이름표, 창 같은 화면 UI는 그 위의 HTML이라 덮이지 않는다). */
 const DEPTH_DAYLIGHT = 50_000;
+/** 관람차 꼭대기에서 풍경을 보여 주는 시간(ms) */
+const FAIR_VIEW_MS = 9000;
 /**
  * 모험 맵 바닥 그림은 최근 들어간 셋만 남긴다(2026-11-21 맵 v5 56장, 에이전트가 정함). 64칸 한 장이 GPU 8.7MB에 CPU도 같은 만큼이라,
  * 들어간 맵을 모두 남기면 56장에 수백 MB가 된다. 처음 그리기는 화면이 어두운 맵 전환 때 약 0.13초(이 PC), 남아 있으면 바로 쓴다.
@@ -997,6 +1001,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.rideLamp.light.setStrength(1);
       this.rideLamp.light.moveTo(at);
     },
+    spin: (ride) => (ride ? (this.fair?.spot(ride.id, ride.stand) ?? null) : (this.fair?.release(), null)),
     follow: (target) => {
       const cam = this.cameras.main;
       const to = target ?? this.me.focus;
@@ -1161,6 +1166,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private glintFrame = -1;
   /** 밤에 탈것을 따라가는 빛과 그 빛을 만든 맵(맵을 옮기면 빛이 지워지므로 다시 만든다) */
   private rideLamp: { map: string; light: SteadyLight } | null = null;
+  /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문. game/fairRides.ts) */
+  private fair: FairRides | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
   private sprays: Phaser.GameObjects.Image[] = [];
   private sprayFrame = -1;
@@ -2659,6 +2666,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.steams = [];
     this.glints = [];
     this.rideLamp = null;
+    this.fair?.leave();
     this.sprays = [];
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
@@ -2784,6 +2792,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showHillPieces(hillMap(id));
       this.showSteams(hillMap(id));
       this.showGlints(hillMap(id));
+      this.showFair(hillMap(id));
       this.showHillSigns(hillMap(id));
       this.showFountains(hillMap(id));
     }
@@ -3612,6 +3621,28 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.anchorToCell(image, x, y);
     });
     this.tintGlints();
+  }
+
+  /** 놀이동산의 도는 그림들을 세운다. 그 맵에 처음 들어갈 때 만든다. */
+  private showFair({ fair }: HillMap) {
+    if (!fair) return;
+    this.fair ??= new FairRides({
+      scene: this,
+      texture: (name) => this.spriteTexture(name),
+      lift: (x, y) => this.world.groundLift(x, y),
+      keep: (image) => this.mapImages.push(image),
+      night: () => this.dayPhase === 'evening' || this.dayPhase === 'dawn',
+      above: DEPTH_DAYLIGHT + 0.25,
+      top: () => {
+        // 관람차 꼭대기: 도시 풍경을 잠깐 보여 주고 스스로 닫는다.
+        const night = this.dayPhase === 'evening' || this.dayPhase === 'dawn';
+        const views = ['s', 'w', 'n', 'e'].map((side) => `${import.meta.env.BASE_URL}sights/tw-${side}-${night ? 'night' : 'day'}.png`);
+        const modal = openPictures(document.getElementById('hud')!, '관람차 꼭대기', views);
+        this.time.delayedCall(FAIR_VIEW_MS, () => modal.close());
+      },
+    });
+    this.fair.enter(fair);
+    this.viewRelayout.push(() => this.fair?.relayout());
   }
 
   private tintGlints() {
@@ -6380,6 +6411,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private animatePortals(time: number) {
+    this.fair?.update(time);
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
       if (glint !== this.glintFrame) {
@@ -8120,6 +8152,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workBackdrop.setPhase(phase);
     this.townTails.setPhase(XMAS, phase);
     this.tintGlints();
+    this.fair?.phase();
     this.tintFloor();
     for (const key of this.windows) {
       const [x, y, z] = key.split(',').map(Number);

@@ -2,7 +2,7 @@ import type { HillMap } from '../hillMaps';
 
 /**
  * 다리 밑(2026-12-25). 공유 노트의 도구(city-river-tools-1225/gen_river.py)가 만든다. 손으로 고치지 않는다.
- * 강을 건너는 큰 돌다리(x 12~15, 4단)가 가운데에 서고 물가 길은 다릿목을 남쪽으로 돌아간다. 다리 동쪽의 돌 둔치가 낚시 자리다. 다릿목 돌계단을 오르면 첫 교각(y 8)까지 걸어 나갈 수 있고 그 너머(놀이공원)와 남쪽 길(역)은 꽃 울타리로 막혀 있다. 서쪽 길이 산책로의 자전거길로 이어진다.
+ * 강을 건너는 큰 돌다리(x 12~15, 4단)가 가운데에 서고 물가 길은 다릿목을 남쪽으로 돌아간다. 다리 동쪽의 돌 둔치가 낚시 자리다. 다릿목 돌계단을 오르면 다리를 건너면 놀이동산 입구다. 남쪽 길(역)은 꽃 울타리로 막혀 있다. 서쪽 길이 산책로의 자전거길로 이어진다.
  * 바닥의 종류는 built 값으로 적고 겉모습(art/riverLook.ts)이 그린다. 강은 걸을 수 없는 물이고 물가는 도시보다 한 단 낮다.
  * 비워 둔 사람 자리: fisher (22, 13).
  */
@@ -111,11 +111,10 @@ export const RIVERBRIDGE: HillMap = {
   exits: [
     { side: 'west', from: 14, width: 2 },
     { side: 'south', from: 12, width: 4 },
+    { side: 'north', from: 12, width: 4 },
   ],
   built: BUILT,
   props: [
-    { sprite: 'city/rv-barrier', x: 12, y: 8, w: 2, d: 1 },
-    { sprite: 'city/rv-barrier', x: 14, y: 8, w: 2, d: 1 },
     { sprite: 'city/rv-barrier', x: 12, y: 27, w: 2, d: 1 },
     { sprite: 'city/rv-barrier', x: 14, y: 27, w: 2, d: 1 },
     { sprite: 'city/rv-rowboat', x: 26, y: 9, w: 2, d: 1 },
@@ -156,10 +155,6 @@ export const RIVERBRIDGE: HillMap = {
     { id: 'bush', x: 27, y: 27 },
   ],
   trees: [
-    { sprite: 'city/dn-planter', x: 12, y: 4 },
-    { sprite: 'city/dn-planter', x: 13, y: 4 },
-    { sprite: 'city/dn-planter', x: 14, y: 4 },
-    { sprite: 'city/dn-planter', x: 15, y: 4 },
     { sprite: 'city/rv-rod', x: 21, y: 14 },
     { sprite: 'city/rv-rod', x: 18, y: 14 },
     { sprite: 'city/rv-rod', x: 24, y: 14 },
