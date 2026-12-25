@@ -92,6 +92,8 @@ export const GLOW_LOOKS = {
   fair_light: { color: 0xffd08a, pool: 44, halo: 18, head: 68, flicker: 0.03, fire: false, holeSize: 2 },
   fair_ride: { color: 0xffd9a0, pool: 120, halo: 44, head: 46, flicker: 0.02, fire: false, holeSize: 6 },
   fair_wheel: { color: 0xffe2b0, pool: 96, halo: 22, head: 100, flicker: 0.02, fire: false, holeSize: 5 },
+  // 문화 거리(2026-12-25): 건물 정면과 조각상을 아래에서 비추는 바닥 등. 바닥 웅덩이는 옅고 빛무리가 벽 높이에 뜬다(색, 크기는 제가 정한 것)
+  arts_uplight: { color: 0xffe2a8, pool: 34, halo: 30, head: 30, flicker: 0.02, fire: false, soft: 0.5, holeSize: 3 },
   lake_float: { color: 0xffc870, pool: 46, halo: 14, head: 8, flicker: 0.1, fire: false },
   lake_gate: { color: 0xffe2a0, pool: 60, halo: 18, head: 45, flicker: 0.03, fire: false },
   // 다시 디자인 넷째 묶음(2026-12-23): 빙하 골짜기의 얼음 등과 난로와 이글루, 소금 평원의 소금 등과 소금 탑, 버섯 숲의 종 등과 빛나는 버섯
@@ -239,6 +241,10 @@ function cityLights(): Record<string, FixedLight[]> {
   // 놀이동산(2026-12-25)
   add('city/fr-ticket', 4, 3, [0.25, 0.6]);
   add('city/fr-snack', 5, 4, [0.3, 0.7]);
+  // 문화 거리(2026-12-25): 도서관과 미술관의 창, 극장 차양의 알전구
+  add('city/ar-library', 11, 5, [0.14, 0.86]);
+  add('city/ar-gallery', 7, 5, [0.5]);
+  add('city/ar-theater', 6, 5, [0.4, 0.95], 'paper_lantern');
   return out;
 }
 
@@ -311,6 +317,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/fr-spot': [{ look: 'fair_ride', gx: 3, gy: 3 }],
   // 아치 문의 기둥 자리(빈 그림 한 칸)
   'city/fr-post': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
+  'city/ar-uplight': [{ look: 'arts_uplight', gx: 0.5, gy: 0.5 }],
+  'city/ar-poster': [{ look: 'homes_lantern', gx: 1, gy: 0.5 }],
   'city/pk-gate': [{ look: 'lake_gate', gx: 0.5, gy: 0.5 }],
   'city/pk-pavilion': [
     { look: 'paper_lantern', gx: 0.4, gy: 2.7 },

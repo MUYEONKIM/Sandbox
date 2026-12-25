@@ -7,7 +7,7 @@ import { byInput } from './touch';
  * 그림은 열 때 읽는다(public/ 아래 주소). 보이는 글은 제목과 쪽 번호뿐이다.
  * 넘기기: 양옆 단추, 방향키와 A·D, 휴대폰은 좌우로 밀기. 닫기: 단추와 Esc.
  */
-export function openPictures(root: HTMLElement, title: string, urls: readonly string[], start = 0): Modal {
+export function openPictures(root: HTMLElement, title: string, urls: readonly string[], start = 0, titles?: readonly string[]): Modal {
   const modal = new Modal(root, 'pictures', title);
   const frame = element('pictures-frame', modal.box);
   const image = element('pictures-image', frame, 'img') as HTMLImageElement;
@@ -26,6 +26,9 @@ export function openPictures(root: HTMLElement, title: string, urls: readonly st
   const show = (index: number) => {
     at = (index + urls.length) % urls.length;
     image.src = urls[at];
+    // 그림마다 제목이 있으면(미술관) 넘길 때 창 제목도 바꾼다.
+    const head = titles?.[at] === undefined ? null : modal.box.querySelector('.modal-title');
+    if (head) head.textContent = titles![at];
     count.textContent = urls.length > 1 ? `${at + 1} / ${urls.length}` : '';
     // 다음 장을 미리 읽어 넘길 때 비어 보이지 않게 한다.
     if (urls.length > 1) new Image().src = urls[(at + 1) % urls.length];

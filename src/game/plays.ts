@@ -1,5 +1,6 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
+import { ARTS_SPOTS } from './rooms/arts';
 
 /**
  * 해 보는 것(2026-12-25): 방이나 맵의 물건(놀이 기계, 사진기, 피아노, 서가, 출발선) 옆에서 F(휴대폰은 물건 누르기)를 하면 그 화면이 열린다.
@@ -7,7 +8,7 @@ import { experience } from './experience';
  * 끝까지 하면 experience(id)를 부른다. 보상은 도장뿐이다.
  * 자리는 맵 칸이다(방은 뒤 모서리가 (15, 15)). 물건 그림은 방과 맵이 따로 놓는다.
  */
-export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery';
+export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay';
 
 export interface PlaySpot {
   /** 바뀌지 않는 짧은 영문 이름(experience에 넘긴다) */
@@ -21,6 +22,8 @@ export interface PlaySpot {
   stand: readonly [number, number];
   /** 서가 번호처럼 화면에 넘기는 값 */
   arg?: number;
+  /** 극장(replay): 앉은 채로 누르면 열리는 칸들(무대). cells는 의자 칸이고, 그 의자에 앉아 있을 때만 열린다. */
+  touch?: readonly (readonly [number, number])[];
 }
 
 const line = (x: number, y: number, w: number, d: number) => {
@@ -42,6 +45,8 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   schoolyard: [{ id: 'school-track', kind: 'track', name: '출발선', cells: [[22, 30]], stand: [22, 30] }],
   // 그릇 공방의 물레 셋(2026-12-25, rooms/market.ts): 가운데 것이 먼저라 이름표는 가운데 물레 위에 뜬다.
   mk_pottery: [wheel(21), wheel(18), wheel(24)],
+  // 작은 극장 객석: 의자(rooms/arts.ts ARTS_SPOTS)에 앉아 F를 하거나 무대를 누르면 본 장면 목록이 열린다.
+  arts_stage: [{ id: 'arts-theater', kind: 'replay', name: '무대', cells: ARTS_SPOTS.arts_stage.seats.map(([x, y]) => [x + 15, y + 15] as const), stand: [22, 18], touch: line(16, 15, 13, 3) }],
 };
 
 interface Tile {
@@ -68,6 +73,9 @@ export interface PlayHost {
   portrait(opts: { pose: string; face: number; pet: boolean }): Promise<HTMLCanvasElement | null>;
   /** 탈것을 타고 있는지(운동장은 타고 시작하지 않는다) */
   riding(): boolean;
+  /** 극장이 쓰는 것: 앉아 있는지, 본 하트 장면 다시 보기(아무것도 바꾸지 않는다) */
+  seated(): boolean;
+  replay(npc: string, seq: number): void;
 }
 
 export interface PlayContext {
@@ -100,6 +108,13 @@ export class Plays {
       named.add(s.name);
       const xs = s.cells.map((c) => c[0]);
       const ys = s.cells.map((c) => c[1]);
+      if (s.kind === 'replay' && s.touch) {
+        // 극장의 이름표는 무대 위에 세운다.
+        const tx = s.touch.map((c) => c[0]);
+        const ty = s.touch.map((c) => c[1]);
+        this.host.sign(s.name, (Math.min(...tx) + Math.max(...tx)) / 2 + 0.5, (Math.min(...ty) + Math.max(...ty)) / 2 + 0.5, 30);
+        continue;
+      }
       const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
       this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50);
     }
@@ -132,9 +147,19 @@ export class Plays {
   }
 
   private beside(tile: Tile) {
-    return this.list.find(
-      (s) => (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1),
+    return this.list.find((s) =>
+      s.kind === 'replay'
+        ? this.host.seated() && s.cells.some(([x, y]) => tile.x === x && tile.y === y)
+        : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1),
     );
+  }
+
+  /** 앉은 채로 누른 F: 극장 의자에 앉아 있으면 연다(일어나기보다 먼저 본다). 받았으면 true */
+  seatKey() {
+    const spot = this.host.seated() ? this.beside(this.host.here()) : undefined;
+    if (spot?.kind !== 'replay') return false;
+    this.open(spot);
+    return true;
   }
 
   near(tile: Tile): Tile | undefined {
@@ -165,6 +190,13 @@ export class Plays {
         const foot = at.y - this.host.lift(x, y);
         return Math.abs(wx - at.x) <= HALF && wy <= foot + 8 && wy >= foot - TALL;
       });
+    // 극장: 의자에 앉은 채 무대를 누르면 연다. 앉지 않았으면 받지 않는다(의자 누르기는 앉기가 받는다).
+    const show = this.list.find((s) => s.kind === 'replay');
+    if (show) {
+      if (this.beside(this.host.here()) !== show || !show.touch?.some(([x, y]) => x === cell.x && y === cell.y)) return false;
+      this.open(show);
+      return true;
+    }
     const spot = this.list.find((s) => s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s));
     if (!spot) return false;
     if (this.beside(this.host.here()) === spot) {
@@ -213,5 +245,7 @@ async function load(kind: PlayKind): Promise<(ctx: PlayContext) => PlayWindow> {
       return (await import('../play/track')).openTrack;
     case 'pottery':
       return (await import('../play/pottery')).open;
+    case 'replay':
+      return (await import('../play/replay')).openReplay;
   }
 }

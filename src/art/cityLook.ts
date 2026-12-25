@@ -504,3 +504,22 @@ export const villas = city(
   { ...SCHOOL_TONES, paver: [0xe6c9ae, 0xdcbda1, 0xeed5bd, 0xd3b396, 0xe2c4b0], paverGap: 0xad8f76, extra: groundsExtra(false, OUT_HALF, 1) },
   SCHOOL_WALL,
 );
+// ---- 문화 거리(2026-12-25): 따뜻한 돌빛 광장과 기단. 조각상 둘레는 고리 돌바닥이다.
+const ARTS_WALL = {
+  ...SCHOOL_WALL,
+  built: [0xe4d6b8, 0xdacba9, 0xecdfc4, 0xd0c09d, 0xe0d1b1],
+  builtJoint: 0xa8946c,
+  cap: 0xf0e6d0,
+  stairs: [0xeadfc8, 0xddd0b4, 0xf3ead8],
+};
+const ARTS_TONES: Tones = {
+  ...SCHOOL_TONES,
+  plaza: [0xe6dac2, 0xdccfb4, 0xeee4d0, 0xd5c7aa],
+  plazaGap: 0xb3a384,
+  paver: [0xd9c4a8, 0xcfb898, 0xe3d0b6, 0xc7ae8c, 0xd5bea4],
+  paverGap: 0xa58c6c,
+};
+/** 계단 광장: 가운데 조각상을 도는 고리 돌바닥 */
+export const arts = city({ ...ARTS_TONES, rings: { at: [17.5, 20.5], dark: [0xcfb08c, 0xc4a37e, 0xd9bd9c] }, extra: groundsExtra(false, OUT_HALF, 1.5) }, ARTS_WALL);
+/** 극장 앞 길: 막다른 끝의 작은 둥근 쉼터 */
+export const artsway = city({ ...ARTS_TONES, rings: { at: [24.5, 13.5], dark: [0xcfb08c, 0xc4a37e, 0xd9bd9c] }, extra: groundsExtra(false, OUT_HALF, 1.5) }, ARTS_WALL);
