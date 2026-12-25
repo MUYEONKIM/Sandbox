@@ -164,22 +164,26 @@ function paintGlow() {
   return canvas;
 }
 
-/** 어두운 층의 덮개: 가운데만 뚫린 어둠(8배로 늘려 쓴다) */
+/** 어두운 층의 덮개: 가운데만 뚫린 어둠. 크게 늘리면 가장자리가 네모지게 끊겨서 2배로만 늘려 쓴다(DARK_SCALE) */
+const DARK_SIZE = 1024;
+const DARK_SCALE = 2;
 function paintDark() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  canvas.width = canvas.height = DARK_SIZE;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = 'rgb(5, 4, 6)';
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, DARK_SIZE, DARK_SIZE);
   ctx.globalCompositeOperation = 'destination-out';
-  ctx.translate(128, 128);
+  ctx.translate(DARK_SIZE / 2, DARK_SIZE / 2);
   ctx.scale(1, 0.62);
-  const hole = ctx.createRadialGradient(0, 0, 3, 0, 0, 17);
-  hole.addColorStop(0, 'rgba(0, 0, 0, 1)');
-  hole.addColorStop(0.45, 'rgba(0, 0, 0, 0.9)');
-  hole.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  // 가운데는 훤하고 바깥은 천천히 스며들게 어두워진다(양 끝의 기울기가 0이라 테두리가 보이지 않음).
+  const hole = ctx.createRadialGradient(0, 0, 0, 0, 0, 84);
+  for (let i = 0; i <= 16; i++) {
+    const t = Math.max(0, i / 16 - 0.2) / 0.8;
+    hole.addColorStop(i / 16, `rgba(0, 0, 0, ${(1 - t * t * (3 - 2 * t)).toFixed(3)})`);
+  }
   ctx.fillStyle = hole;
-  ctx.fillRect(-40, -40, 80, 80);
+  ctx.fillRect(-84, -84, 168, 168);
   return canvas;
 }
 
@@ -249,6 +253,8 @@ export interface MineHooks {
   art(key: string, paint: () => Art, x: number, y: number): Phaser.GameObjects.Image;
   /** art가 쓸 그림을 미리 만들어 올려 둔다 */
   warm(key: string, paint: () => Art): void;
+  /** 돌린 화면에서 이 그림을 덮는 소품을 반투명하게 둔다(포탈·안내판과 같은 규칙, keepClear.ts) */
+  guard(image: Phaser.GameObjects.Image): void;
   setSolid(x: number, y: number, on: boolean): void;
   walkable(x: number, y: number): boolean;
   toast(title: string, detail?: string): void;
@@ -326,8 +332,11 @@ export class Mine {
         const arch = this.hooks.art('mine-s-doorX', () => paintFrame('doorX'), MINE_DOOR[1].x, MINE_DOOR[1].y);
         this.pin(arch, MINE_DOOR[1].x, MINE_DOOR[1].y, () => {
           const turn = viewTurn();
-          arch.setVisible(turn === 0 || turn === 3).setFlipX(turn === 3);
+          // 뒤 바위 벽 조각과 깊이가 같아지는 방향이 있어 조금 앞에 둔다(같으면 벽이 입구를 덮는 것으로 보고 벽까지 반투명해짐).
+          arch.setVisible(turn === 0 || turn === 3).setFlipX(turn === 3).setDepth(arch.depth + 0.01);
         });
+        // 회전 3에서 기중기가 굴 입구를 반쯤 덮는다. 채석장 칸은 그대로 두고 덮는 소품만 반투명하게 한다.
+        this.hooks.guard(arch);
         // 처음 들어갈 때 한 프레임에 몰리지 않게 채석장에 서 있는 동안 그림을 하나씩 올려 둔다.
         const names = Object.keys(FRAMES) as Frame[];
         this.scene.time.addEvent({
@@ -540,7 +549,7 @@ export class Mine {
     if (dark && !this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintDark())?.setFilter(Phaser.Textures.FilterMode.LINEAR);
     if (!this.scene.textures.exists('mine-glow')) this.scene.textures.addCanvas('mine-glow', paintGlow());
     this.carried = this.scene.add.image(0, 0, key).setDepth(this.hooks.lightDepth + (dark ? 0.2 : 0));
-    if (dark) this.carried.setScale(8).setAlpha(0.94);
+    if (dark) this.carried.setScale(DARK_SCALE).setAlpha(0.94);
     else this.carried.setBlendMode(Phaser.BlendModes.ADD).setTint(0xffdcb0).setScale(2.6).setAlpha(0.2);
     this.follow();
   }

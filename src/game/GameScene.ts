@@ -1175,6 +1175,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.paintedArt.set(key, art);
       this.textures.addCanvas(key, art.canvas);
     },
+    guard: (image) => {
+      this.keepClear.add(image);
+      if (viewTurn()) this.keepViewClear();
+    },
     setSolid: (x, y, on) => {
       this.world.map.solid[x + y * this.world.map.size] = on ? 1 : 0;
     },

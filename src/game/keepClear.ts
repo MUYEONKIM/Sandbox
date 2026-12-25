@@ -23,6 +23,11 @@ export class KeepClear {
     this.frames = new Map(frames ?? []);
   }
 
+  /** 나중에 온 그림을 더 지킨다(채석장의 굴 입구 그림, game/mine.ts) */
+  add(image: Phaser.GameObjects.Image) {
+    this.guarded.push(image);
+  }
+
   clear() {
     this.guarded = [];
     this.frames.clear();
