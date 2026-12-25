@@ -140,7 +140,11 @@ export class Plays {
 
   /** F: 물건 옆이면 연다. 받았으면 true */
   key() {
-    if (this.running) return true;
+    // 운동장 한 바퀴를 도는 동안의 F는 그만두기다.
+    if (this.running) {
+      this.shut();
+      return true;
+    }
     const spot = this.beside(this.host.here());
     if (spot) this.open(spot);
     return spot !== undefined;

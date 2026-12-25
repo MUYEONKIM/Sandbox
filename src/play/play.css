@@ -706,3 +706,74 @@
     font-size: 19px;
   }
 }
+
+/* ---- 운동장 한 바퀴: 화면 위쪽의 작은 시계 ---- */
+.track-hud {
+  position: absolute;
+  top: calc(var(--window-top, 12px) + 64px);
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 132px;
+  padding: 6px 16px 8px;
+  color: #fff7e0;
+  background: rgb(38 26 18 / 86%);
+  border: 2px solid #e2b85a;
+  box-shadow: 0 0 0 2px #2c1d12, 0 6px 14px rgb(0 0 0 / 40%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.track-time {
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  text-shadow: 0 2px 0 #2c1d12;
+}
+
+.track-hud.pop .track-time {
+  animation: beat-pop 0.9s ease-out both;
+}
+
+.track-hud.go .track-time {
+  animation: none;
+}
+
+.track-hud.done .track-time {
+  color: #ffe9a3;
+}
+
+.track-best {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.track-best:empty {
+  display: none;
+}
+
+.track-hud.record .track-best {
+  color: #ffe9a3;
+  opacity: 1;
+}
+
+.track-dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.track-dot {
+  width: 9px;
+  height: 9px;
+  background: #5b4330;
+  border: 1px solid #2c1d12;
+}
+
+.track-dot.on {
+  background: #6be3a2;
+}
