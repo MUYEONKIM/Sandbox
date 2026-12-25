@@ -6,6 +6,8 @@ import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { shopSeats } from './shopRooms';
 import { dressSeats } from './roomDress';
+import { roomSeats } from './roomSeats';
+import { TOWN_ROOMS } from './rooms/town';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
@@ -186,6 +188,8 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   // 넓힌 거래소의 날개 의자와 새 카페의 창가 긴 의자(2026-12-25, rooms/down.ts DOWN_SEATS)
   exchange: dressSeats('exchange'),
   down_cafe: dressSeats('down_cafe'),
+  // 시작마을 주점과 단독주택 안의 의자·소파·벤치(2026-12-25, rooms/town.ts): 가구 이름에서 뽑는다(roomSeats.ts)
+  ...Object.fromEntries(Object.entries(TOWN_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [

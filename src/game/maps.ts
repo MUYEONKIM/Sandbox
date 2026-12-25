@@ -903,7 +903,8 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   villageDoor('labor', OFFICE, { dx: -1, dy: 0 }, { w: 15, h: 23 }, { x: 93, y: 114 }, 68),
   villageDoor('farmcoop', COOP, { dx: 0, dy: -1 }, { w: 14, h: 28 }, { x: 25, y: 66 }, 91),
   // 거래소, 도박장, 성형외과를 번화가로 옮기면(downSite.ts) 시작마을의 문은 없다. 주점 건물은 남고 문만 닫힌다.
-  ...(downMoved() ? [] : [villageDoor('casino', { ...TAVERN, ...CASINO_DOOR }, { dx: -1, dy: 0 }, { w: 17, h: 30 }, { x: 91, y: 91 }, 119)]),
+  // 주점 건물의 문(2026-12-25): 도박장을 옮겼으면 주점 안(rooms/town.ts tavern)으로, 아니면 예전처럼 도박장으로 들어간다. 문 자리와 그림은 같다.
+  villageDoor(downMoved() ? 'tavern' : 'casino', { ...TAVERN, ...CASINO_DOOR }, { dx: -1, dy: 0 }, { w: 17, h: 30 }, { x: 91, y: 91 }, 119),
   ...(downMoved() ? [] : [villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 22, h: 43 }, { x: 39, y: 178 }, 149)]),
   villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 31, h: 41 }, { x: 244, y: 277 }, 192),
   // 빌라를 다른 맵으로 옮기면(villaSite.ts) 시작마을의 문은 없다.

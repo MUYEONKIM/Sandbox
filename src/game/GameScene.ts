@@ -1592,7 +1592,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (import.meta.env.DEV) {
       const isMap = (m: string) => Object.hasOwn(MAPS, m);
       const exitsTo = (room: string) => portalsOf(room as MapId).find((p) => p.front)?.to;
-      for (const problem of [...checkCityRooms(isMap, doorsInto), ...checkCityBuildings(HILL_MAP_IDS, isMap, exitsTo)]) console.error(`[city] ${problem}`);
+      // 시작마을에서 들어가는 방(rooms/town.ts)은 마을 문(maps.ts VILLAGE_DOORS)을 센다.
+      const townDoors = (map: string, room: string) => (map === 'plains' ? VILLAGE_DOORS.filter((d) => d.to === room).length : doorsInto(map, room));
+      for (const problem of [...checkCityRooms(isMap, townDoors), ...checkCityBuildings(HILL_MAP_IDS, isMap, exitsTo)]) console.error(`[city] ${problem}`);
     }
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.fitMapBounds());
     // startFollow가 따라가는 자리를 0으로 되돌리므로, 캠프파이어 맵에서 접속했으면 다시 올린다.

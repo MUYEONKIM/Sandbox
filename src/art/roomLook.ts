@@ -106,8 +106,9 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - neon 네온 그림(수 = 모양과 빛깔 번호: 별, 번개, 동그라미, 세모, 하트, 물결) · drape 묶어 둔 긴 커튼(수 = 폭 칸, 빛깔은 겉모습 아래 판)
  * - sash 커튼을 단 네모 창(수 = 폭 칸) · door 닫힌 안쪽 문(수 = 0 나무 문, 1 작은 창이 난 흰 문) · shoji 창호지 미닫이(수 = 폭 칸) · post 짙은 나무 기둥
  * - chalk 칠판(수 = 폭 칸, 글자 없이 분필 선과 도형) · cork 알림판(수 = 폭 칸, 빈 색종이들) · hoop 농구 골대 · bars 벽에 붙은 사다리 틀(수 = 폭 칸) · curtain 무대 막(수 = 폭 칸)
+ * - dart 다트판(주점, 2026-12-25)
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'dart', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 살림집 거실: 따뜻한 참나무 널과 크림색 벽
@@ -142,6 +143,12 @@ export const ROOM_LOOKS = {
   studio: { floor: 'plank', tones: [0xdcc7a0, 0xd3bd94, 0xe4d1ae], grout: 0xa8926a, wall: 0xf4f2ee, panel: 0xdad6ce, base: 0x4a4a52, trim: 0xffffff, edge: [0x86704c, 0x705c3e] },
   brick_cafe: { floor: 'plank', tones: [0x8f6238, 0x855a32, 0x9a6c40], grout: 0x553720, wall: 0xb5654a, brick: 0x7c4332, panel: 0x2f5f5f, base: 0x1f4040, trim: 0xe8d6b0, edge: [0x553720, 0x452c18] },
   boutique: { floor: 'plank', tones: [0xe2c79a, 0xd9bd8e, 0xe9d1a8], grout: 0xab9060, wall: 0xfaf0ea, panel: 0xedd5cb, base: 0x8a6a5c, trim: 0xfffaf4, mould: true, edge: [0x86704c, 0x705c3e] },
+  // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts): 주점은 짙은 널과 그을린 회벽, 집은 바깥 그림의 빛깔(붉은, 산호, 연보라, 청록)을 아래 판에 쓴다. 창은 방마다 벽 장식으로 적는다.
+  tavern: { floor: 'plank', tones: [0x7a5234, 0x70492d, 0x845b3b], grout: 0x3f2916, wall: 0xd9bf94, panel: 0x6a4428, base: 0x3f2716, trim: 0x8a6238, mould: true, edge: [0x4a3020, 0x3c2618] },
+  house_red: { floor: 'plank', tones: [0xc79a64, 0xbd8f5a, 0xd2a670], grout: 0x8a6238, wall: 0xf6ecdc, panel: 0xc9786a, base: 0x7c3f36, trim: 0xfdf8f0, mould: true, edge: [0x6e4f33, 0x5c4129] },
+  house_coral: { floor: 'plank', tones: [0xd8b47c, 0xcea970, 0xe0bf8a], grout: 0x9c7a48, wall: 0xf9efe2, panel: 0xeeaa8e, base: 0x9a5c46, trim: 0xfffaf2, mould: true, edge: [0x7c6440, 0x675334] },
+  house_lilac: { floor: 'plank', tones: [0xcbb08c, 0xc2a680, 0xd4ba98], grout: 0x94785a, wall: 0xf3eef6, panel: 0xc2b0dc, base: 0x66568a, trim: 0xfdfbff, mould: true, edge: [0x7c6440, 0x675334] },
+  house_teal: { floor: 'plank', tones: [0xc4a070, 0xba9566, 0xcdab7c], grout: 0x8c6c40, wall: 0xedf3f0, panel: 0x7fb8b0, base: 0x356a66, trim: 0xfbfffd, mould: true, edge: [0x6e5a3a, 0x5c4a2e] },
   // 창고와 지하: 돌판
   stone: { floor: 'stone', tones: [0xb9b4a8, 0xaea99d, 0xc2beb3], grout: 0x8d887d, wall: 0xd9d4c8, base: 0x6b665c, trim: 0xe9e5db, edge: [0x77726a, 0x66615a] },
   // 학교(2026-12-25, rooms/school.ts): 교실(꿀빛 널과 연두 아래 판), 복도(크림 돌 체크와 나무 아래 판), 체육관(밝은 단풍 마루와 흰 벽), 도서실(짙은 널과 호두나무 판), 음악실(붉은 널과 방음 판), 분식집(크림 타일과 붉은 아래 판), 문구점(밝은 널과 노란 아래 판)
@@ -820,6 +827,24 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
         if (v < 16) return v === 15 ? frame : shade(look.base, 1.25);
         if (k % 4 === 0 || (v - 16) % 8 === 0) return shade(look.base, 1.5);
         return dark ? 0xf2d79a : 0xf7f1dc;
+      },
+    };
+  }
+  if (kind === 'dart') {
+    // 다트판: 검은 테, 크림색과 검은 칸, 붉고 푸른 띠, 가운데 붉은 점
+    const cv = 50;
+    return {
+      u0: c - 9, u1: c + 9, v0: cv - 9, v1: cv + 9,
+      color: (u, v) => {
+        const du = u + 0.5 - c;
+        const dv = v + 0.5 - cv;
+        const r = Math.hypot(du, dv);
+        if (r > 8.6) return null;
+        if (r > 7.4) return 0x3a2a1e;
+        if (r < 1.3) return 0xc8483a;
+        const wedge = Math.floor(((Math.atan2(dv, du) + Math.PI) / (Math.PI * 2)) * 8 + 0.5) % 2 === 0;
+        if (r > 6.2 || (r > 3.2 && r < 4.2)) return wedge ? 0xc8483a : 0x4f8a5e;
+        return wedge ? 0xf2e6c4 : 0x3a3a3a;
       },
     };
   }
