@@ -6,7 +6,8 @@ import { supabase } from './supabase';
  * PLEASED는 그 자리에 흐뭇한 얼굴을 그린 조연 열 명이다(표정 시트의 둘째 칸, npcPortrait.ts).
  */
 const PLEASED = new Set(['smith', 'resident_01', 'resident_02', 'resident_12', 'shopkeeper', 'coop', 'lightkeeper', 'herbalist', 'ferryman', 'excavator', 'cornershop', 'giftclerk', 'boatclerk', 'painter', 'deckguide', 'kiosk', 'elder', 'postman', 'stationlow', 'stationup',
-  'cafeclerk', 'arcadeowner', 'photographer', 'wearclerk', 'musicteacher', 'librarian', 'stationer', 'snackowner', 'tavernkeeper', 'runner', 'ticketclerk', 'rivercafe', 'angler', 'walker', 'shoeshiner', 'florist', 'busker', 'balloonseller']);
+  'cafeclerk', 'arcadeowner', 'photographer', 'wearclerk', 'musicteacher', 'librarian', 'stationer', 'snackowner', 'tavernkeeper', 'runner', 'ticketclerk', 'rivercafe', 'angler', 'walker', 'shoeshiner', 'florist', 'busker', 'balloonseller',
+  'greengrocer', 'fishmonger', 'noodlecook', 'pantrykeeper', 'potter', 'carouselkeeper', 'wheelkeeper', 'fairsnack', 'fairticket', 'citylibrarian', 'galleryguide', 'violinist', 'bookcart', 'laundrykeeper', 'bookshopkeeper', 'villakeeper', 'busdriver', 'porter', 'infoclerk', 'stationkiosk']);
 
 let romance: ReadonlySet<string> | null = null;
 let pending: Promise<void> | null = null;
