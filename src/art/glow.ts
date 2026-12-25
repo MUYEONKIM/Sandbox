@@ -238,6 +238,9 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/mk-pantry', 4, 3, [0.45]);
   add('city/mk-pottery', 5, 4, [0.45]);
   add('city/mk-pojang', 2, 1, [0.5], 'paper_lantern');
+  // 광장: 큰 건물과 작은 대합실의 창
+  add('city/gt-station', 10, 5, [0.45, 0.8]);
+  add('city/gt-depot', 6, 4, [0.5]);
   // 놀이동산(2026-12-25)
   add('city/fr-ticket', 4, 3, [0.25, 0.6]);
   add('city/fr-snack', 5, 4, [0.3, 0.7]);
@@ -307,6 +310,9 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/mk-lantern': [{ look: 'homes_lantern', gx: 0.5, gy: 0.5 }],
   'city/mk-pot': [{ look: 'camp_stove', gx: 0.5, gy: 0.5 }],
   'city/mk-kilnout': [{ look: 'fireplace', gx: 1, gy: 1.9 }],
+  // 광장: 시계탑 발치의 등, 승차장 지붕 밑의 등
+  'city/gt-clock': [{ look: 'homes_lantern', gx: 1.5, gy: 2.8 }],
+  'city/gt-shelter': [{ look: 'homes_lantern', gx: 1.5, gy: 0.8 }],
   // 놀이동산(2026-12-25): 등 기둥, 놀이 천막, 수레, 승강장
   'city/fr-lamp': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
   'city/fr-stall': [{ look: 'homes_lantern', gx: 1, gy: 1.6 }],
