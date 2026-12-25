@@ -1178,6 +1178,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     price: (base) => goldText(this.economy.killGold(base)),
     lightDepth: DEPTH_DAYLIGHT + 0.5,
     groundTint: (color) => void this.ground?.setTint(color),
+    anchor: (image, x, y, also) => this.anchorToCell(image, x, y, also),
   });
   /** 줍기를 서버에 묻는 중이면 true. F를 연달아 눌러도 한 번만 묻는다. */
   private picking = false;

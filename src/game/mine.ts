@@ -3,7 +3,7 @@ import { paintRock, type Art } from '../art/props';
 import { Pixels, shade, type Color } from '../art/pixels';
 import { assetUrl } from '../assetUrl';
 import { TILE_H, TILE_W } from '../config';
-import { tileCenter } from '../iso';
+import { tileCenter, viewTurn } from '../iso';
 import { mineCraft, mineDescend, mineEnter, mineFire, mineHit, mineLeave, mineMobHit, mineMobKill, mineState, sellOre, type MineNode, type MineRun, type MineState } from '../net/mine';
 import { sound } from '../sound/engine';
 import { MineHud } from '../ui/mineHud';
@@ -53,6 +53,7 @@ let current: MineRun | null = null;
 /** 시트의 칸 번호와 땅에 닿는 높이(칸 아래에서 몇 px 위가 칸 가운데인지) */
 const CELL = 64;
 const FRAMES = {
+  doorX: [1, 14],
   shaft: [2, 12],
   lift: [3, 12],
   fire: [4, 14],
@@ -216,6 +217,8 @@ export interface MineHooks {
   dropGround(): void;
   /** 바닥 그림에 구간 빛깔을 얹는다(0xffffff면 그대로) */
   groundTint(color: number): void;
+  /** 화면을 돌릴 때 그림이 칸을 따라가게 한다. also는 자리를 다시 잡은 뒤에 부른다 */
+  anchor(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void): void;
   art(key: string, paint: () => Art, x: number, y: number): Phaser.GameObjects.Image;
   setSolid(x: number, y: number, on: boolean): void;
   walkable(x: number, y: number): boolean;
@@ -282,7 +285,23 @@ export class Mine {
     if (id === 'quarry') {
       // 임시: 문 앞 칸 바닥에 어두운 자국만 둔다. 굴 입구 그림(절벽 조각을 바꿈, 네 방향)은 그림 단계에서 세운다.
       void loadSheet();
-      for (const door of MINE_DOOR) this.hooks.art('mine-door', () => paintMark(0x0c0a08, 0x5e452f), door.x, door.y).setDepth(0.5);
+      for (const door of MINE_DOOR) {
+        const mark = this.hooks.art('mine-door', () => paintMark(0x0c0a08, 0x5e452f), door.x, door.y);
+        // 바닥 자국은 늘 바닥 바로 위에 둔다(장면이 자리를 다시 잡으면 칸 깊이로 돌아가므로 그 뒤에 다시 낮춘다).
+        this.hooks.anchor(mark, door.x, door.y, () => queueMicrotask(() => mark.active && mark.setDepth(0.5)));
+        mark.setDepth(0.5);
+      }
+      // 굴 입구 그림: 뒤 벽(y0 변)이 보이는 방향(회전 0과 3)에서만 선다. 그 밖의 방향에서는 바닥 자국이 문을 알린다.
+      void loadSheet().then(() => {
+        if (!sheet || this.hooks.mapId() !== 'quarry') return;
+        const arch = this.hooks.art('mine-s-doorX', () => paintFrame('doorX'), MINE_DOOR[1].x, MINE_DOOR[1].y);
+        const place = () => {
+          const turn = viewTurn();
+          arch.setVisible(turn === 0 || turn === 3).setFlipX(turn === 3);
+        };
+        this.hooks.anchor(arch, MINE_DOOR[1].x, MINE_DOOR[1].y, place);
+        place();
+      });
     }
     if (id !== 'mine') {
       this.hudBox?.hide();
