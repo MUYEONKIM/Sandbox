@@ -797,7 +797,7 @@ export class MonsterField {
       m.sprite.play(`${m.kind.id}-${ANIM_OF[m.state]}`);
     }
     // 맞으면 사람이 맞았을 때처럼 잠깐 붉어진다.
-    const tint = now < m.flashUntil ? 0xff6b5e : 0xffffff;
+    const tint = now < m.flashUntil ? 0xff6b5e : (m.kind.tint ?? 0xffffff);
     if (m.sprite.tintTopLeft !== tint) m.sprite.setTint(tint);
     if (m.state === 'dead') {
       m.sprite.setAlpha(Math.max(0, 1 - Math.max(0, now - m.deadAt - DEATH_MS * 0.5) / (DEATH_MS * 0.5)));

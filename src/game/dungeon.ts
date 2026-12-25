@@ -177,4 +177,6 @@ export interface MonsterKind {
   exp: number;
   /** 던전에 한 번에 있는 수 */
   count: number;
+  /** 그림에 덧칠하는 색(광산 몬스터, game/mine.ts). 없으면 그대로 */
+  tint?: number;
 }

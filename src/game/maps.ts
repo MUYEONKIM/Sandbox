@@ -135,7 +135,7 @@ export const ADVENTURE_MAPS: readonly AdventureMapId[] = [
   'adv_12b', 'adv_13a', 'adv_13l', 'adv_13r', 'adv_13b', 'adv_14a', 'adv_14l', 'adv_14r',
   'adv_14b',
 ];
-export type MapId = 'plains' | 'snow' | 'farm' | 'forest' | HillMapId | TowerId | WorkId | DungeonId | AdventureMapId;
+export type MapId = 'plains' | 'snow' | 'farm' | 'forest' | HillMapId | TowerId | WorkId | DungeonId | AdventureMapId | 'mine';
 
 /** tiles.png의 타일 번호. 왼쪽 위부터 오른쪽으로 센다. 번호를 여러 번 넣으면 더 자주 나온다. */
 const GRASS = [22, 23, 24];
@@ -420,6 +420,16 @@ export const MAPS: Record<MapId, MapInfo> = {
     links: { bottom: 'plains' },
     work: true,
   },
+  // 광산(2026-12-25, game/mine.ts): 혼자 들어가는 곳이고 층마다 서버가 짠 모양으로 다시 그린다. 채석장 굴 입구로 드나든다.
+  mine: {
+    name: '광산',
+    floor: STONE,
+    floorTop: BLOCK_TOP,
+    color: 0x5e452f,
+    accent: 0xffc46b,
+    links: {},
+    mood: { color: 0x120c06, alpha: 0.32, background: '#0b0806' },
+  },
   logging: {
     name: '벌목장',
     floor: CRACKED_DIRT,
@@ -561,6 +571,7 @@ export const INDOOR: Record<Exclude<MapId, AdventureMapId>, boolean> = {
   farm: false,
   forest: false,
   quarry: false,
+  mine: true,
   logging: false,
   gathering: false,
   fishing: false,

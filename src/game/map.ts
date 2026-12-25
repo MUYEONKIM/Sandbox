@@ -3,6 +3,7 @@ import { BLOCKS, footprintOf, isFlat, type BlockId } from '../blocks';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
 import { KITCHEN_FURNITURE } from './kitchenRoom';
+import { fillMineMap } from './mine';
 import { isShopRoom, shopFurniture } from './shopRooms';
 import { villaFurniture } from './villaRooms';
 import type { SpriteName } from '../art/sprites';
@@ -290,6 +291,8 @@ export function generateMap(id: MapId): GameMap {
     buildings.push(...FARM_PROPS);
   } else if (isAdventure(id)) {
     battleWalls = layoutAdventure(id, size, terrain, solid, scenery, pieces, decoTiles, decoPieces);
+  } else if (id === 'mine') {
+    fillMineMap(terrain, solid, size);
   } else if (isDungeon(id)) {
     const dungeon = layoutDungeon(id);
     scenery.trees.push(...dungeon.trees);
@@ -352,7 +355,7 @@ export function generateMap(id: MapId): GameMap {
   // 던전에는 놓지 않는다(몬스터 길을 막지 않게, 에이전트가 정함). 모험 필드도 블록이 없다(기획 3장).
   // 4층 숨은 방 입구 칸은 숨은 포탈(Portal.secret)이라 포탈 칸·도착 칸 규칙(World.isPortalArea)으로 비운다.
   // 캠프파이어 맵도 블록을 못 놓는다(2026-11-28 디자인 camp-map.json blocks: false, 서버 정책도 막음).
-  const buildZones = isDungeon(id) || isAdventure(id) || id === 'campfire' ? [] : [bounds];
+  const buildZones = isDungeon(id) || isAdventure(id) || id === 'campfire' || id === 'mine' ? [] : [bounds];
   // 시작마을 블록 금지 칸(서버 plains_reserved): 2026-12-12 B2 배치로 예전 땅 전부와 새 땅의 자유 건축 칸 아닌 칸 3793칸
   // (사용자 예전 땅 "금지하기", 필지 "무늬만", townPlan.ts). 같은 날 fix2로 빈터 여덟 곳도 꾸며 64×64 전부(사용자 "굳이 사용자가 꾸미기 위해서
   // 빈공간으로 놔둘 필요없다"). 이미 놓인 블록은 그대로 두고 지울 수 있다.

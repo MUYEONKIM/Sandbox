@@ -26,6 +26,7 @@ import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
+import { Mine } from './mine';
 import { cookPlaceAt, cookPlaceTapped } from './cooking';
 import type { CookWindow } from '../ui/cooking';
 import type { CityShopWindow } from '../ui/cityShop';
@@ -1146,6 +1147,29 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     toast: (title, detail, rare) => void this.hud.toast(title, detail, rare),
     announce: () => this.announceWork(),
     shake: () => void this.cameras.main.shake(110, 0.003),
+  });
+  /** 광산(2026-12-25, game/mine.ts) */
+  private readonly mine = new Mine(this, {
+    me: () => this.me,
+    mapId: () => this.mapId,
+    travel: (to, arrival) => this.travel(to, undefined, arrival),
+    dropGround: () => {
+      if (!this.textures.exists('ground-mine')) return;
+      this.ground.setTexture('__DEFAULT');
+      this.textures.remove('ground-mine');
+    },
+    art: (key, paint, x, y) => this.addMapArt(key, paint, x, y),
+    setSolid: (x, y, on) => {
+      this.world.map.solid[x + y * this.world.map.size] = on ? 1 : 0;
+    },
+    walkable: (x, y) => this.world.isWalkable(x, y),
+    toast: (title, detail) => void this.hud.toast(title, detail ?? ''),
+    held: () => this.keys.workHeldSince !== null || this.input.manager.pointers.some((p) => p.isDown && !p.rightButtonDown()),
+    hp: (hp) => this.onHp(this.session.profile.id, hp, null),
+    exp: (level, exp) => this.gainExp(level, exp),
+    float: (text, x, y) => this.floatGold(text, x, y),
+    shake: () => void this.cameras.main.shake(90, 0.002),
+    root: () => document.getElementById('hud')!,
   });
   /** 줍기를 서버에 묻는 중이면 true. F를 연달아 눌러도 한 번만 묻는다. */
   private picking = false;
@@ -2612,6 +2636,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.hillReturn.show(isHillMap(id));
     this.souvenirs.enter(isHillMap(id) ? id : null);
     this.fishing.enter(id);
+    this.mine.enter(id);
     this.chapterSeen = '';
     this.minimapEpoch++;
     const fog = this.outland.fog(id, SNOW_MAPS.has(id));
@@ -2652,6 +2677,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       info.mood ?? null,
     );
     if (isTower(id)) this.showInterior(id);
+    if (id === 'mine') this.startMineMobs();
     if (isDungeon(id)) this.startMonsters(id);
     else if (info.work) void this.startWorkMonster(id as WorkId);
     if (id === 'farm') this.startFarm();
@@ -4978,6 +5004,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.drops.clear();
     this.souvenirs.leave();
     this.fishing.leave();
+    this.mine.leave();
     this.transit.leave();
     this.cables.leave();
     this.sights.leave();
@@ -5022,6 +5049,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateWork();
     this.workFx.update(delta);
     if (this.fishing.active) this.fishing.update(delta);
+    if (this.mine.inside) this.mine.update(delta);
     if (this.transit.locked) this.transit.update(delta);
     this.cables.update(delta);
     this.updateAim();
@@ -5107,7 +5135,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -5348,6 +5376,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const spot = this.tappedSpot(wx, wy, goal);
     // 직접 하는 낚시의 물 칸을 눌렀으면 그쪽이 먼저다(자원 칸 자체를 누른 것은 예전 일, game/fishing.ts).
+    if (this.mine.tap(goal)) return;
     if (!(spot && spot.x === goal.x && spot.y === goal.y) && this.fishing.tap(goal)) return;
     if (spot) {
       this.workAt(spot);
@@ -7196,6 +7225,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private async respawn() {
     if (!(await this.session.respawn())) {
       this.time.delayedCall(RESPAWN_RETRY_MS, () => void this.respawn());
+      return;
+    }
+    // 광산에서 쓰러졌으면 채석장 입구에서 일어난다(game/mine.ts).
+    if (this.mapId === 'mine') {
+      this.setMyHp(this.me.maxHp);
+      this.down = false;
+      sound.play('respawn');
+      this.hud.showDown(false);
+      void this.mine.out();
       return;
     }
     const tile = respawnTile(this.mapId);
@@ -9842,6 +9880,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       DEPTH_OVERLAY + 0.5,
     );
     this.stopMonsterTicker = startTicker(MONSTER_TICK_MS, () => this.monsters?.tick());
+  }
+
+  /** 광산 층의 몬스터(game/mine.ts): 던전과 같은 MonsterField를 혼자 쓴다. */
+  private startMineMobs() {
+    const myId = this.session.profile.id;
+    this.monsters = this.mine.monsters(myId, () => this.monsterPlayers(myId), DEPTH_OVERLAY + 0.5);
+    if (this.monsters) this.stopMonsterTicker = startTicker(MONSTER_TICK_MS, () => this.monsters?.tick());
   }
 
   private stopMonsters() {
