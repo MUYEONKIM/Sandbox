@@ -7,6 +7,7 @@ import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
+import { CITYHOMES } from './hills/cityhomes';
 import { CITYPARK } from './hills/citypark';
 import { npcSeatedAt } from './hillNpcs';
 
@@ -147,6 +148,8 @@ function benchSeats(pieces: readonly { id: string; x: number; y: number }[]): Pr
 
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   citypark: benchSeats(CITYPARK.pieces ?? []),
+  // 전망 쉼터와 공터의 나무 벤치. 어르신이 앉은 벤치 (7, 9)는 뺀다(hillNpcs.ts)
+  cityhomes: benchSeats((CITYHOMES.pieces ?? []).filter(({ x, y }) => !(x === 7 && y === 9))),
   // 1층 카페 25자리(2026-12-12 안 B2, cafe.ts CAFE_SEATS 차례)
   tower1: CAFE_SEATS,
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)

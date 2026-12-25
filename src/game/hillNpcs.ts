@@ -53,7 +53,7 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   // 주택가의 두 사람: 자리는 이 두 줄만 고치면 바뀐다(맵, 칸, 보는 쪽, 앉으면 rise와 over). 어르신은 꼭대기 쉼터의 난간 앞 벤치(7, 9~10)에 앉고 집배원은 윗길의 우체통 옆에 선다
   cityhomes: [
     spot('elder', 7, 9, '+y', [2, 3, 4, 3], 280, { rise: 11, over: [{ x: 7, y: 9 }, { x: 7, y: 10 }] }),
-    spot('postman', 25, 19, '+y', [2, 3, 4, 3], 220),
+    spot('postman', 25, 18, '+y', [2, 3, 4, 3], 220),
   ],
   tw_low: [room('stationlow', 4, 3, '+x', [2, 3, 4, 3], 260)],
   tw_up: [room('stationup', 4, 3, '+x', [2, 3, 4, 3], 260)],
