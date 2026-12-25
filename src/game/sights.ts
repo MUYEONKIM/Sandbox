@@ -2,6 +2,7 @@ import { gridToWorld } from '../iso';
 import { openPictures } from '../ui/pictures';
 import { ROOM_AT, isCityRoom } from './cityRooms';
 import { experience } from './experience';
+import { ARTS_SIGHTS } from './sights/arts';
 import { HOMES_SIGHTS } from './sights/homes';
 import { TOWER_SIGHTS } from './sights/tower';
 
@@ -21,9 +22,11 @@ export interface Sight {
   pictures: readonly { day: string; night?: string }[];
   /** 처음 보이는 그림 */
   start?: number;
+  /** 그림마다의 제목(미술관). 없으면 창 제목은 name 그대로다 */
+  titles?: readonly string[];
 }
 
-const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS };
+const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS, ...ARTS_SIGHTS };
 
 interface Tile {
   x: number;
@@ -49,6 +52,8 @@ const NEXT = [[0, 1], [1, 0], [-1, 0], [0, -1]] as const;
 export class Sights {
   private list: Sight[] = [];
   private goal: Sight | null = null;
+  /** 열어 둔 그림 화면: 맵을 떠나면 닫는다 */
+  private shown: { close(): void; readonly isOpen: boolean } | null = null;
 
   constructor(private readonly host: SightHost) {}
 
@@ -60,6 +65,8 @@ export class Sights {
   }
 
   leave() {
+    if (this.shown?.isOpen) this.shown.close();
+    this.shown = null;
     this.list = [];
     this.goal = null;
   }
@@ -110,7 +117,7 @@ export class Sights {
 
   private open(sight: Sight) {
     const night = this.host.night();
-    openPictures(this.host.root(), sight.name, sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`), sight.start ?? 0);
+    this.shown = openPictures(this.host.root(), sight.name, sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`), sight.start ?? 0, sight.titles);
     experience(sight.id);
   }
 }

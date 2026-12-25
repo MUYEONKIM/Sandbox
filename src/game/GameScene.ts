@@ -1106,6 +1106,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     root: () => document.getElementById('hud')!,
     portrait: (opts) => this.playPortrait(opts),
     riding: () => this.transit.locked,
+    seated: () => this.seated !== null,
+    replay: (npc, seq) => void this.replayHeart(npc, seq),
   });
   /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
   private readonly cables = new CableLines({
@@ -5105,7 +5107,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
