@@ -25,6 +25,7 @@ export const RIVER_ROOMS = {
       [3, 3, 8, 6, 'compass'],
       [0, 7, 6, 11, 'blue_rug'],
       [0, 0, 5, 1, 'slate'],
+      [9, 2, 12, 7, 'navy_rug'],
     ],
     walls: [
       // 뒤 오른쪽 벽: 판들 위로 깃발 줄, 시계, 창구 뒤의 창
@@ -73,7 +74,9 @@ export const RIVER_ROOMS = {
       ['rd_coat_rack', 13, 3],
       ['rd_plant_monstera', 7, 11],
       ['rd_heater_round_on', 6, 8],
-      ['rd_stool_round', 10, 11],
+      ['rd_table_cafe', 11, 10],
+      ['rd_stool_round', 10, 10],
+      ['rd_stool_round', 12, 10],
     ],
   },
   river_cafe: {
@@ -87,6 +90,7 @@ export const RIVER_ROOMS = {
       [0, 0, 2, 13, 'honey'],
       [6, 5, 9, 8, 'cream_rug'],
       [10, 9, 14, 12, 'navy_rug'],
+      [3, 9, 9, 12, 'terra'],
     ],
     walls: [
       // 뒤 오른쪽 벽: 차림 그림판, 선반, 벽난로 위 액자
@@ -161,8 +165,15 @@ export const RIVER_ROOMS = {
       ['rd_coat_rack', 17, 4],
       ['rd_plant_round', 4, 0],
       ['rd_plant_tall', 4, 13],
-      ['rd_stool_round', 5, 3],
-      ['rd_stool_round', 7, 3],
+      ['rd_stool_round', 6, 2],
+      ['rd_stool_round', 7, 2],
+      // 앞쪽 작은 탁자 둘
+      ['rd_table_cafe', 5, 10],
+      ['rd_chair_wood_navy_2', 4, 10],
+      ['rd_chair_wood_navy_4', 6, 10],
+      ['rd_table_cafe', 8, 12],
+      ['rd_chair_wood_navy_2', 7, 12],
+      ['rd_chair_wood_navy_4', 9, 12],
     ],
   },
 } satisfies Record<string, RoomDef>;
@@ -170,14 +181,15 @@ export const RIVER_ROOMS = {
 /** 앉는 자리 하나(방 안쪽 좌표): 칸, 보는 쪽(+x 남동, +y 남서, -x 북서, -y 북동), 앉는 면 높이, 앉으러 가는 칸 */
 type SeatSpec = readonly [x: number, y: number, face: PropSeat['face'], z: number, fx: number, fy: number];
 const SEATS: Record<keyof typeof RIVER_ROOMS, SeatSpec[]> = {
-  // 대기 의자 두 줄(10), 벤치(11), 둥근 의자(9)
+  // 대기 의자 두 줄(10), 벤치(11), 작은 탁자의 둥근 의자 둘(9)
   river_ticket: [
     ...[2, 3, 4].flatMap((x): SeatSpec[] => [[x, 8, 'SW', 10, x, 9], [x, 10, 'SW', 10, x, 11]]),
     [8, 9, 'SE', 11, 9, 9],
     [8, 10, 'SE', 11, 9, 10],
-    [10, 11, 'NE', 9, 10, 10],
+    [10, 10, 'SE', 9, 10, 9],
+    [12, 10, 'NW', 9, 12, 9],
   ],
-  // 창가 의자 여섯, 큰 탁자 의자 넷, 안락의자 둘, 소파 셋, 라탄 의자, 둥근 의자 둘
+  // 창가 의자 여섯, 큰 탁자 의자 넷, 안락의자 둘, 소파 셋, 라탄 의자, 진열장 앞 둥근 의자 둘, 앞쪽 작은 탁자 의자 넷
   river_cafe: [
     ...[1, 5, 9].flatMap((y): SeatSpec[] => [[1, y, 'SW', 11, 2, y], [1, y + 2, 'NE', 11, 2, y + 2]]),
     [7, 5, 'SW', 11, 6, 5],
@@ -190,8 +202,12 @@ const SEATS: Record<keyof typeof RIVER_ROOMS, SeatSpec[]> = {
     [12, 10, 'SW', 11, 12, 11],
     [13, 10, 'SW', 11, 13, 11],
     [14, 12, 'NW', 11, 14, 11],
-    [5, 3, 'NE', 9, 5, 4],
-    [7, 3, 'NE', 9, 7, 4],
+    [6, 2, 'NE', 9, 6, 3],
+    [7, 2, 'NE', 9, 7, 3],
+    [4, 10, 'SE', 11, 4, 11],
+    [6, 10, 'NW', 11, 6, 11],
+    [7, 12, 'SE', 11, 7, 11],
+    [9, 12, 'NW', 11, 9, 11],
   ],
 };
 
