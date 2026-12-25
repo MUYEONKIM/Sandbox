@@ -193,8 +193,8 @@ export class Mine {
     }
     const run = current;
     if (!run) {
-      // 판이 없는데 광산에 서 있다(오래 끊겼다가 돌아옴): 입구로 나간다.
-      void this.out();
+      // 판을 모르는 채 광산에 서 있다: 서버에 한 번 물어 남은 판이 있으면 그 층을 그리고, 없으면(오래 끊겼다가 돌아옴) 입구로 나간다.
+      void this.recover();
       return;
     }
     const { layout } = run;
@@ -398,6 +398,13 @@ export class Mine {
   private show(run: MineRun) {
     current = run;
     this.hooks.travel('mine', { x: run.layout.start[0] + MINE_AT.x, y: run.layout.start[1] + MINE_AT.y });
+  }
+
+  private async recover() {
+    if (this.moving) return;
+    await resumeMine();
+    if (current) this.show(current);
+    else void this.out();
   }
 
   private async descend() {
