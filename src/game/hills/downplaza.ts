@@ -230,5 +230,5 @@ export const DOWNPLAZA: HillMap = {
   rails: [
     ['rd_rail_iron', [[12, 0], [18, 0], [19, 0], [20, 0], [21, 1], [22, 2], [4, 3], [23, 3], [3, 4], [24, 4], [25, 5], [26, 6], [27, 7], [27, 8], [27, 9], [0, 10], [27, 10], [0, 11], [27, 12], [0, 16], [27, 16], [0, 17], [27, 17], [0, 18], [27, 18], [0, 19], [27, 19], [0, 20], [27, 20], [1, 21], [26, 21], [2, 22], [25, 22], [3, 23], [24, 23], [4, 24], [23, 24], [5, 25], [22, 25], [6, 26], [21, 26], [7, 27], [8, 27], [9, 27], [10, 27], [13, 27], [18, 27], [19, 27], [20, 27]]],
   ],
-  outland: { fog: 0xdfe3e8, flat: true, square: true, lit: true, woods: [['city/tw-far-e', 2], ['city/tw-far-f', 2], ['city/tw-far-g', 2], ['land/ct-far-a', 1], ['land/ct-far-b-x', 1], ['land/ct-far-c', 1], ['land/ct-far-d-x', 1], ['town/street-tree', 2]], brush: ['work-bush'], cover: 0.5, sides: { north: { rise: -6 }, west: { rise: -6 }, south: { rise: -6 }, east: { rise: -6 } } },
+  outland: { fog: 0xdfe3e8, flat: true, square: true, lit: true, woods: [['city/dn-far-a', 3], ['city/dn-far-b', 2], ['city/dn-far-c', 3], ['city/dn-far-d', 1], ['city/dn-far-e', 2], ['city/tw-far-e', 1], ['city/tw-far-g', 1], ['land/ct-far-b-x', 1], ['town/street-tree', 2]], brush: ['work-bush'], cover: 0.5, sides: { north: { rise: -6 }, west: { rise: -6 }, south: { rise: -6 }, east: { rise: -6 } } },
 };

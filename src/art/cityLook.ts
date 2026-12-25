@@ -127,7 +127,7 @@ function ground(t: Tones, p: LookPoint): number {
     const dx = gx - t.scramble[0];
     const dy = gy - t.scramble[1];
     const off = Math.abs(Math.abs(dx) - Math.abs(dy));
-    if (off < 0.62 && frac((Math.abs(dx) + Math.abs(dy)) * 1.4 + 0.15) < 0.56) return h > 0.6 ? t.line : shade(t.line, 0.95);
+    if (off < 0.8 && frac((Math.abs(dx) + Math.abs(dy)) * 1.1 + 0.1) < 0.56) return h > 0.6 ? t.line : shade(t.line, 0.95);
     return asphalt();
   }
   if (type === CITY.cross || type === CITY.scramble) return asphalt();
@@ -399,8 +399,8 @@ const DOWN_TONES: Tones = {
   plaza: [0xeadfc9, 0xe1d4bb, 0xf1e8d6],
   plazaGap: 0xb9aa8f,
   tactile: [0xf2cc4a, 0xd6aa2e],
-  wild: [0x74b85a, 0x6bae52, 0x7fc264, 0x67a84e],
-  wildDark: 0x4b8f40,
+  wild: [0xc9ccce, 0xc1c5c8, 0xd1d4d6, 0xbdc0c3],
+  wildDark: 0xa3a8ad,
   worn: false,
 };
 const DOWN_WALL = {

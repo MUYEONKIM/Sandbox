@@ -731,7 +731,7 @@ const FORGE_INFO = { name: '대장간', accent: 0xff9a3c };
 export const CASINO_DOOR = { door: { x: 41, y: 38 }, landing: { x: 43, y: 38 } };
 
 /** 주점(도박장) 건물 자리. 오른쪽 벽에 그려진 문이 CASINO_DOOR다. */
-export const TAVERN = { sprite: 'tavern' as const, x: 37, y: 36, w: 4, d: 4, name: '인생한방 도박장' };
+export const TAVERN = { sprite: 'tavern' as const, x: 37, y: 36, w: 4, d: 4, name: downMoved() ? '주점' : '인생한방 도박장' };
 
 // 귀퉁이 포탈 길 안내판 셋(GUIDEPOSTS: '농장 가는 길 ↗', '↙ 전쟁터 가는 길', '모험하기 ↘', 2026-11-15)은
 // 2026-11-28 뺐다(사용자 "모험하기, 농장가는 길 과같은 표지판은 이제 없앤다"). 그 칸 (31, 11)·(16, 36)·(31, 40)은 빈 땅이다.

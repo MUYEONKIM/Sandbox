@@ -202,6 +202,10 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/dn-wear', 5, 4, [0.25, 0.75]);
   add('city/dn-photo', 4, 4, [0.3, 0.7]);
   add('city/dn-casino', 4, 4, [0.35], 'keep_torch');
+  add('city/dn-block-a', 4, 4, [0.3, 0.7]);
+  add('city/dn-block-b', 3, 3, [0.5]);
+  add('city/dn-block-c', 5, 4, [0.5]);
+  add('city/dn-block-d', 3, 3, [0.5]);
   add('city/pk-boathouse', 5, 4, [0.15, 0.6]);
   add('city/pk-kiosk', 4, 3, [0.25, 0.7]);
   add('city/pk-stage', 5, 3, [0.15, 0.85], 'paper_lantern');

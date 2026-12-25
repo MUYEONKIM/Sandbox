@@ -6,6 +6,8 @@ import { CAFE_RESIDENT_SEATS } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZoneId } from './townPlan';
 // 2026-12-12 TZ2 야외 의자(1층 카페 B2와 합칠 때 부딪히지 않게 따로 가져옴)
 import { TOWN_CHAIRS } from './townPlan';
+import { TOWN_STOPS } from './townPlan';
+import { downMoved } from './downSite';
 
 /**
  * 신규 주민 하루 일정(2026-12-11 NPC 생활 2단계 2-1, 기획 01_SYSTEM_v2·03_v2, 피드백 F-01 F-07 F-09).
@@ -150,6 +152,12 @@ export const HOME_GATES: readonly { x: number; y: number }[] = [
   { x: 42, y: 63 },
 ];
 
+/**
+ * 번화가로 옮긴 거래소, 성형외과, 도박장에 들르는 주민이 타고 내리는 곳(2026-12-25): 시작마을 정류장(townPlan.ts TOWN_STOPS)의 서는 칸.
+ * 정류장까지 걸어가 사라지고 그 방에 나타난다. 돌아올 때도 여기서 나타난다.
+ */
+const BUS_STOP = { door: { x: TOWN_STOPS[0].stand[0], y: TOWN_STOPS[0].stand[1] }, front: { x: TOWN_STOPS[0].stand[0] + 1, y: TOWN_STOPS[0].stand[1] } };
+
 /** 다른 맵으로 드나드는 문(문 칸과 문 앞 칸, maps.ts VILLAGE_DOORS). 낚시터는 노동청 문, 농장은 오른쪽 귀퉁이 포탈이다. */
 // 2026-12-12 B2 배치로 상점·대장간·노동청(낚시터)·성형외과·증권거래소 문을 건물과 같이 옮겼다(maps.ts VILLAGE_DOORS와 같음).
 export const PLACE_DOORS: Partial<Record<ResidentPlace, { door: { x: number; y: number }; front: { x: number; y: number } }>> = {
@@ -160,11 +168,12 @@ export const PLACE_DOORS: Partial<Record<ResidentPlace, { door: { x: number; y: 
   fishing: { door: { x: 7, y: 1 }, front: { x: 8, y: 1 } },
   // 농장 포탈은 2026-12-11 넓히기로 (45, 0)에서 (63, 0)으로, 2026-12-13 동쪽 큰길 끝 (63, 27)로 옮김(도착 칸 (60, 26), maps.ts PLAINS_PORTALS)
   farm: { door: { x: 63, y: 27 }, front: { x: 60, y: 26 } },
-  clinic: { door: { x: 27, y: 5 }, front: { x: 27, y: 6 } },
-  casino: { door: { x: 40, y: 38 }, front: { x: 41, y: 38 } },
+  // 번화가로 옮긴 세 곳(downSite.ts)은 아래 BUS_STOP에서 드나든다.
+  clinic: downMoved() ? BUS_STOP : { door: { x: 27, y: 5 }, front: { x: 27, y: 6 } },
+  casino: downMoved() ? BUS_STOP : { door: { x: 40, y: 38 }, front: { x: 41, y: 38 } },
   labor: { door: { x: 7, y: 1 }, front: { x: 8, y: 1 } },
   // 2026-12-18 증권거래소를 (14, 12)에서 정원 위쪽 (26, 31)로 옮김(maps.ts EXCHANGE)
-  exchange: { door: { x: 28, y: 36 }, front: { x: 28, y: 37 } },
+  exchange: downMoved() ? BUS_STOP : { door: { x: 28, y: 36 }, front: { x: 28, y: 37 } },
 };
 
 /**

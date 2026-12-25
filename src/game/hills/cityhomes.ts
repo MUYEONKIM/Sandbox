@@ -6,7 +6,7 @@ import type { HillMap } from '../hillMaps';
  * 바닥의 종류(차도, 보도, 횡단보도, 골목, 마당)는 built 값으로 적고 겉모습(art/cityLook.ts)이 그린다.
  * 집 열여덟 채와 가게는 건물(buildings)이고 문마다 제 방(rooms/cityhomes.ts)으로 들어간다. 문의 nudge는 그려진 문에 누르는 자리를 맞추는 값이다.
  * 3단 가운데 (14, 1)부터 8×6칸은 빌라 자리로 비워 둔다(villaSite.ts). 동쪽 끝은 차도 두 칸으로 좁아져 작은 마을로 이어진다.
- * 서쪽 끝과 남쪽 끝은 아직 열리지 않은 길이라 가림막으로 막았다. 사람 자리: 쉼터 벤치 (7, 9), 텃밭 문 옆 (25, 18).
+ * 서쪽 끝은 번화가 사거리로, 남쪽 끝은 학교 거리로 이어진다(막음은 도구의 OPEN_WEST, OPEN_SOUTH). 사람 자리: 쉼터 벤치 (7, 9), 텃밭 문 옆 (25, 18).
  * 맵 밖의 땅은 높아지지 않고(outland sides의 rise가 음수) 단의 경계가 곧게 나간다(square): 톱니 경계가 보이지 않는다.
  */
 const ROWS = [
@@ -687,19 +687,6 @@ export const CITYHOMES: HillMap = {
     ['dirt', 24, 5, 2],
   ],
   props: [
-    { sprite: 'city/hm-hoard-x', x: 0, y: 26, w: 1, d: 1 },
-    { sprite: 'city/hm-hoard-x', x: 0, y: 27, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier-x', x: 0, y: 28, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier-x', x: 0, y: 29, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier-x', x: 0, y: 30, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier-x', x: 0, y: 31, w: 1, d: 1 },
-    { sprite: 'city/hm-hoard-x', x: 0, y: 32, w: 1, d: 1 },
-    { sprite: 'city/hm-hoard-x', x: 0, y: 33, w: 1, d: 1 },
-    { sprite: 'city/hm-hoard', x: 27, y: 46, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier', x: 28, y: 46, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier', x: 29, y: 46, w: 1, d: 1 },
-    { sprite: 'city/hm-barrier', x: 30, y: 46, w: 1, d: 1 },
-    { sprite: 'city/hm-hoard', x: 31, y: 46, w: 1, d: 1 },
     { sprite: 'land/ct-bus', x: 38, y: 26, w: 3, d: 1 },
     { sprite: 'town/bike-rack', x: 39, y: 24, w: 2, d: 1 },
     { sprite: 'land/ct-stall', x: 38, y: 21, w: 2, d: 1 },
@@ -877,10 +864,6 @@ export const CITYHOMES: HillMap = {
     { sprite: 'work-bush', x: 37, y: 45 },
     { sprite: 'work-bush', x: 38, y: 45 },
     { sprite: 'work-bush', x: 39, y: 45 },
-    { sprite: 'city/hm-cones', x: 1, y: 29 },
-    { sprite: 'city/hm-pile', x: 1, y: 33 },
-    { sprite: 'city/hm-cones', x: 29, y: 45 },
-    { sprite: 'city/hm-pile', x: 27, y: 45 },
     { sprite: 'city/hm-tree-b', x: 4, y: 33 },
     { sprite: 'city/hm-tree-a', x: 14, y: 33 },
     { sprite: 'city/hm-tree-a', x: 18, y: 33 },

@@ -179,12 +179,12 @@ export const DOWNSHOPS: HillMap = {
   ],
   built: BUILT,
   props: [
-    { sprite: 'city/hm-b-warm', x: 14, y: 9, w: 3, d: 3 },
-    { sprite: 'houses/e-coral', x: 36, y: 9, w: 3, d: 3 },
-    { sprite: 'houses/c-yellow', x: 4, y: 2, w: 3, d: 3 },
-    { sprite: 'city/hm-d-brick', x: 11, y: 3, w: 3, d: 3 },
-    { sprite: 'houses/a-red', x: 24, y: 3, w: 3, d: 3 },
-    { sprite: 'city/hm-a-warm', x: 31, y: 2, w: 3, d: 3 },
+    { sprite: 'city/dn-block-b', x: 14, y: 9, w: 3, d: 3 },
+    { sprite: 'city/dn-block-d', x: 36, y: 9, w: 3, d: 3 },
+    { sprite: 'city/dn-block-d', x: 4, y: 2, w: 3, d: 3 },
+    { sprite: 'city/dn-block-c', x: 9, y: 2, w: 5, d: 4 },
+    { sprite: 'city/dn-block-a', x: 24, y: 2, w: 4, d: 4 },
+    { sprite: 'city/dn-block-b', x: 31, y: 3, w: 3, d: 3 },
     { sprite: 'city/dn-cart', x: 5, y: 19, w: 2, d: 1 },
     { sprite: 'city/dn-flowerstall', x: 11, y: 19, w: 2, d: 1 },
     { sprite: 'city/dn-newsstand', x: 24, y: 18, w: 2, d: 1 },
@@ -362,5 +362,5 @@ export const DOWNSHOPS: HillMap = {
   rails: [
     ['rd_rail_iron', [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [10, 0], [11, 0], [12, 0], [13, 0], [14, 0], [15, 0], [16, 0], [17, 0], [21, 0], [22, 0], [23, 0], [24, 0], [25, 0], [26, 0], [27, 0], [28, 0], [29, 0], [30, 0], [31, 0], [32, 0], [33, 0], [34, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 10], [39, 10], [0, 11], [39, 11], [39, 16], [0, 17], [39, 17], [0, 18], [39, 18], [0, 19], [39, 19], [0, 20], [39, 20], [0, 21], [39, 21], [0, 22], [39, 22], [0, 23], [39, 23], [0, 24], [39, 24], [0, 25], [1, 25], [2, 25], [3, 25], [4, 25], [5, 25], [6, 25], [7, 25], [8, 25], [9, 25], [10, 25], [11, 25], [12, 25], [13, 25], [14, 25], [15, 25], [16, 25], [17, 25], [22, 25], [23, 25], [24, 25], [30, 25], [31, 25], [32, 25], [33, 25], [34, 25], [35, 25], [36, 25], [37, 25], [38, 25], [39, 25]]],
   ],
-  outland: { fog: 0xdfe3e8, flat: true, square: true, lit: true, woods: [['city/tw-far-e', 2], ['city/tw-far-f', 2], ['city/tw-far-g', 2], ['land/ct-far-a', 1], ['land/ct-far-b-x', 1], ['land/ct-far-c', 1], ['land/ct-far-d-x', 1], ['town/street-tree', 2]], brush: ['work-bush'], cover: 0.5, sides: { north: { rise: -6 }, west: { rise: -6 }, south: { rise: -6 }, east: { rise: -6 } } },
+  outland: { fog: 0xdfe3e8, flat: true, square: true, lit: true, woods: [['city/dn-far-a', 3], ['city/dn-far-b', 2], ['city/dn-far-c', 3], ['city/dn-far-d', 1], ['city/dn-far-e', 2], ['city/tw-far-e', 1], ['city/tw-far-g', 1], ['land/ct-far-b-x', 1], ['town/street-tree', 2]], brush: ['work-bush'], cover: 0.5, sides: { north: { rise: -6 }, west: { rise: -6 }, south: { rise: -6 }, east: { rise: -6 } } },
 };
