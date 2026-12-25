@@ -9,6 +9,10 @@ import { dressSeats } from './roomDress';
 import { furnitureSeats, roomSeats } from './roomSeats';
 import { villaFurniture } from './villaRooms';
 import { TOWN_ROOMS } from './rooms/town';
+import { riverSeats } from './rooms/river';
+import { CITYRIVER } from './hills/cityriver';
+import { RIVERDOCK } from './hills/riverdock';
+import { RIVERBRIDGE } from './hills/riverbridge';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { XMAS } from './xmasFlag';
@@ -194,6 +198,12 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   // 빌라 로비와 2층 복도의 소파·의자·벤치(2026-12-25, villaRooms.ts)
   villa1: furnitureSeats(villaFurniture('villa1'), [15, 15, 24, 24], [{ x: 21, y: 24 }, { x: 22, y: 24 }]),
   villa2: furnitureSeats(villaFurniture('villa2'), [3, 20, 35, 23]),
+  // 강변(2026-12-25): 세 맵의 나무 벤치, 매표소와 카페의 의자
+  cityriver: benchSeats(CITYRIVER.pieces ?? []),
+  riverdock: benchSeats(RIVERDOCK.pieces ?? []),
+  riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
+  river_ticket: riverSeats('river_ticket'),
+  river_cafe: riverSeats('river_cafe'),
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [

@@ -87,6 +87,7 @@ export const GLOW_LOOKS = {
   cottage_window: { color: 0xffc46a, pool: 60, halo: 18, head: 18, flicker: 0.03, fire: false },
   // 호수 공원(2026-12-25): 옛 가로등, 물에 뜬 등, 문기둥 위의 등. 높이는 그림에서 잰 값
   lake_lamp: { color: 0xffd890, pool: 56, halo: 18, head: 50, flicker: 0.04, fire: false },
+  river_light: { color: 0xffe2a0, pool: 84, halo: 30, head: 52, flicker: 0.03, fire: false },
   lake_float: { color: 0xffc870, pool: 46, halo: 14, head: 8, flicker: 0.1, fire: false },
   lake_gate: { color: 0xffe2a0, pool: 60, halo: 18, head: 45, flicker: 0.03, fire: false },
   // 다시 디자인 넷째 묶음(2026-12-23): 빙하 골짜기의 얼음 등과 난로와 이글루, 소금 평원의 소금 등과 소금 탑, 버섯 숲의 종 등과 빛나는 버섯
@@ -215,6 +216,9 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/sc-main', 16, 5, [0.16, 0.47, 0.84]);
   add('city/sc-snack', 5, 4, [0.3, 0.75]);
   add('city/sc-shop', 4, 3, [0.7]);
+  // 강변: 카페와 매표소의 창
+  add('city/rv-cafe', 5, 4, [0.2, 0.5, 0.8]);
+  add('city/rv-ticket', 4, 3, [0.3, 0.7]);
   return out;
 }
 
@@ -265,6 +269,13 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-lamp': [{ look: 'lake_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-float': [{ look: 'lake_float', gx: 0.5, gy: 0.5 }],
+  // 강변: 등대 모양 등, 물 위의 부표, 강 건너 대관람차, 부두의 타는 문
+  'city/rv-lamp': [{ look: 'river_light', gx: 0.5, gy: 0.5 }],
+  'city/rv-buoy': [{ look: 'lake_float', gx: 0.5, gy: 0.5 }],
+  'city/rv-wheel': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],
+  'city/rv-gate': [{ look: 'homes_lantern', gx: 1, gy: 0.5 }],
+  'city/rv-fishboat': [{ look: 'lake_float', gx: 1, gy: 0.5 }],
+  'city/rv-ferry': [{ look: 'cottage_window', gx: 2.5, gy: 1 }],
   'city/pk-gate': [{ look: 'lake_gate', gx: 0.5, gy: 0.5 }],
   'city/pk-pavilion': [
     { look: 'paper_lantern', gx: 0.4, gy: 2.7 },

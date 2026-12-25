@@ -50,6 +50,10 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'cityhomes', side: 'south', from: 28, width: 3 }, { map: 'cityschool', side: 'north', from: 26, width: 3 }],
   [{ map: 'cityschool', side: 'north', from: 6, width: 4 }, { map: 'schoolyard', side: 'south', from: 21, width: 4 }],
   [{ map: 'schoolyard', side: 'north', from: 34, width: 2 }, { map: 'schoolback', side: 'south', from: 12, width: 2 }],
+  // 강변(2026-12-25): 산책로의 둑 위 길이 사거리 서쪽과, 물가 자전거길의 두 끝이 선착장, 다리 밑과 닿는다.
+  [{ map: 'citydown', side: 'west', from: 15, width: 4 }, { map: 'cityriver', side: 'east', from: 22, width: 4 }],
+  [{ map: 'cityriver', side: 'west', from: 13, width: 2 }, { map: 'riverdock', side: 'east', from: 17, width: 2 }],
+  [{ map: 'cityriver', side: 'east', from: 13, width: 2 }, { map: 'riverbridge', side: 'west', from: 14, width: 2 }],
 ];
 
 /**
