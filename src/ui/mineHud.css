@@ -25,3 +25,9 @@
   border: 2px solid #55555e;
   border-radius: 3px 4px 2px 4px;
 }
+.mine-hud .mine-food[hidden] {
+  display: none;
+}
+.mine-hud .mine-food {
+  white-space: nowrap;
+}

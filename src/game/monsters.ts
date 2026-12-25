@@ -560,6 +560,15 @@ export class MonsterField {
     }
   }
 
+  /** 정해진 칸에 한 마리를 바로 세운다(광산, game/mine.ts). */
+  place(kindId: string, x: number, y: number) {
+    const kind = this.kinds.find((k) => k.id === kindId);
+    if (!kind) return;
+    let id = Math.floor(Math.random() * 2 ** 31);
+    while (this.monsters.has(id)) id = Math.floor(Math.random() * 2 ** 31);
+    this.add(id, kind, x, y, kind.hp, 'idle', 1);
+  }
+
   private spawn(kind: MonsterKind, players = this.hooks.players()) {
     if (this.hooks.mayRespawn && !this.hooks.mayRespawn(kind)) return false;
     // 작업장은 블록으로 둘러싸인 곳에 생기지 않게 넓은 땅 안에만 생긴다.

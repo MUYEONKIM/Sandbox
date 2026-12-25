@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
 import { paintRock, type Art } from '../art/props';
-import { Pixels, shade, type Color } from '../art/pixels';
+import { hash2, Pixels, shade, type Color } from '../art/pixels';
 import { assetUrl } from '../assetUrl';
 import { TILE_H, TILE_W } from '../config';
-import { tileCenter, viewTurn } from '../iso';
+import { depthOf, tileCenter, viewTurn, worldDir } from '../iso';
 import { mineCraft, mineDescend, mineEnter, mineFire, mineHit, mineLeave, mineMobHit, mineMobKill, mineState, sellOre, type MineNode, type MineRun, type MineState } from '../net/mine';
 import { sound } from '../sound/engine';
 import { MineHud } from '../ui/mineHud';
 import { openMineShop } from '../ui/mineShop';
 import type { MonsterKind } from './dungeon';
+import { dressing, paintCracks, paintDeep, paintMineGround, toneOf, wallKind, type PropKind } from './mineLook';
 import { MonsterField } from './monsters';
 import { Terrain } from './map';
 
@@ -16,8 +17,8 @@ import { Terrain } from './map';
  * 광산(2026-12-25 첫 판, 기획 life-plan 2장). 혼자 들어가는 맵 'mine' 하나를 층마다 다시 그린다.
  * 층 모양, 바위와 광맥, 몬스터, 광석 개수는 모두 서버(net/mine.ts)가 정하고 여기서는 받은 대로 그리고 치기를 보낸다.
  * 맵 자료(map.ts generateMap)는 fillMineMap으로 지금 층을 읽는다. 층은 46칸 맵의 (MINE_AT)부터 놓인다.
- * 그림: 바위·광맥·수직갱·모닥불·승강기는 시트(public/sprites/mine/sheet.png, 64칸 4×4)에서 자른다. 시트를 못 읽었으면 임시 그림으로 선다.
- * ⚠ 벽(칸마다 세운 덩이)과 채석장 굴 입구는 아직 임시다.
+ * 그림: 시트 둘(public/sprites/mine/sheet.png, sheet2.png, 64칸 4×4)에서 자른다. 시트를 못 읽었으면 바위와 드나드는 칸만 임시 그림으로 선다.
+ * 바닥, 꾸밈 자리, 벽 칸 나누기는 mineLook.ts다. Q/E로 화면을 돌리면 자리와 그림을 다시 고른다(relayout).
  */
 export const MINE_AT = { x: 11, y: 11 } as const;
 /** 채석장의 굴 입구 앞 칸(기획 2.1, 제가 정한 것)과 나와서 서는 칸 */
@@ -63,29 +64,51 @@ const FRAMES = {
   tin: [9, 8],
   copper: [10, 8],
   iron: [11, 8],
+  softBroken: [6, 7],
+  crystal: [12, 8],
+  frame: [13, 0],
+  cart: [14, 8],
+  post: [15, 6],
+  wall0: [16, 10],
+  wall1: [17, 10],
+  wall2: [18, 10],
+  wall3: [19, 10],
+  stalag: [20, 8],
+  stalagS: [21, 7],
+  barrel: [22, 9],
+  sacks: [23, 8],
+  bed: [26, 14],
+  table: [27, 9],
+  lantern: [28, 0],
+  mush: [29, 7],
+  sign: [31, 7],
 } as const satisfies Record<string, readonly [number, number]>;
 type Frame = keyof typeof FRAMES;
-let sheet: HTMLImageElement | null = null;
+let sheets: HTMLImageElement[] | null = null;
 let sheetAsked: Promise<void> | null = null;
 
 /** 시트를 한 번 읽는다. 못 읽어도 넘어간다(임시 그림으로 선다). */
 function loadSheet() {
-  return (sheetAsked ??= new Promise<void>((resolve) => {
-    const image = new Image();
-    image.onload = () => {
-      sheet = image;
-      resolve();
-    };
-    image.onerror = () => resolve();
-    image.src = assetUrl('sprites/mine/sheet.png');
-  }));
+  const read = (name: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = assetUrl(`sprites/mine/${name}.png`);
+    });
+  return (sheetAsked ??= Promise.all([read('sheet'), read('sheet2')]).then(
+    (list) => void (sheets = list),
+    // 못 읽었으면 다음에 들어갈 때 다시 읽는다.
+    () => void (sheetAsked = null),
+  ));
 }
 
 function paintFrame(name: Frame): Art {
   const [cell, foot] = FRAMES[name];
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = CELL;
-  canvas.getContext('2d')!.drawImage(sheet!, (cell % 4) * CELL, Math.floor(cell / 4) * CELL, CELL, CELL, 0, 0, CELL, CELL);
+  const at = cell % 16;
+  canvas.getContext('2d')!.drawImage(sheets![cell >> 4], (at % 4) * CELL, Math.floor(at / 4) * CELL, CELL, CELL, 0, 0, CELL, CELL);
   return { canvas, ax: CELL / 2, ay: CELL - foot };
 }
 
@@ -113,60 +136,59 @@ export function fillMineMap(terrain: Uint8Array, solid: Uint8Array, size: number
   for (const node of run.nodes) if (node.hp > 0) block([node.x, node.y]);
   block(run.layout.fire);
   block(run.layout.lift);
+  if (sheets) for (const prop of dressing(run).props) if (prop.solid) block([prop.x, prop.y]);
 }
 
-/** 구간 빛깔: 벽(윗면, 왼쪽 면, 오른쪽 면), 무른 바위에 얹는 색, 바닥에 얹는 색 */
-const TONES: Record<string, { wall: [Color, Color, Color]; rock: number; floor: number }> = {
-  brown: { wall: [0x8a6a4a, 0x5e452f, 0x3f2d1f], rock: 0xd9b48a, floor: 0xf0d8b8 },
-  red: { wall: [0x9a5a44, 0x6b3526, 0x47211a], rock: 0xe0a08a, floor: 0xf0c0b0 },
-  blue: { wall: [0x5f7896, 0x3c4f6b, 0x27344a], rock: 0xa8c0e0, floor: 0xb8ccf4 },
-};
 const ORE_COLOR: Record<string, Color> = { coal: 0x2a2a30, tin: 0xd8dde4, copper: 0xe08a4a, iron: 0x9aa4c8 };
 
-const WALL_LIFT = 20;
-
-/**
- * 벽 한 칸: 윗면이 WALL_LIFT만큼 올라온 바위 덩이. 윗면은 빛이 닿지 않아 어둡고, 옆면은 결이 있고 아래로 갈수록 어둡다.
- * deep(둘레에 바닥이 없는 속 칸)은 더 어두운 윗면만 그려 한 덩어리로 보이게 한다.
- */
-function paintWall(tone: string, deep: boolean): Art {
-  const [top, left, right] = (TONES[tone] ?? TONES.brown).wall;
-  const lift = WALL_LIFT;
-  const roof = shade(top, deep ? 0.34 : 0.5);
-  const p = new Pixels(TILE_W, TILE_H + lift);
-  for (let y = 0; y < TILE_H + lift; y++) {
-    for (let x = 0; x < TILE_W; x++) {
-      const dx = Math.abs(x + 0.5 - TILE_W / 2) / (TILE_W / 2);
-      const dy = Math.abs(y + 0.5 - TILE_H / 2) / (TILE_H / 2);
-      const speck = (x * 7 + y * 13) % 11 === 0;
-      if (dx + dy <= 1) {
-        // 앞쪽 두 모서리(옆면과 만나는 곳)는 한 줄 밝게
-        const lip = !deep && y >= TILE_H / 2 && dx + dy > 0.86;
-        p.set(x, y, lip ? shade(top, 0.92) : speck ? shade(roof, 0.8) : roof);
-      } else if (!deep && y >= TILE_H / 2 && y - lift < TILE_H / 2 + (1 - dx) * (TILE_H / 2)) {
-        const side = x < TILE_W / 2 ? left : right;
-        const depth = (y - TILE_H / 2 - (1 - dx) * (TILE_H / 2) + lift) / lift;
-        const seam = (y + (x < TILE_W / 2 ? x : TILE_W - x) / 2) % 7 < 1;
-        p.set(x, y, shade(side, (seam ? 0.78 : speck ? 1.12 : 1) * (1.08 - depth * 0.3)));
-      }
-    }
-  }
-  return { canvas: p.toCanvas(), ax: TILE_W / 2, ay: lift + TILE_H / 2 };
+/** 빛 한 덩이(흰색, 놓을 때 물들인다). 바닥에 퍼진 것처럼 납작하다 */
+function paintGlow() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 56;
+  const ctx = canvas.getContext('2d')!;
+  ctx.translate(48, 28);
+  ctx.scale(1, 0.58);
+  const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, 48);
+  fade.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  fade.addColorStop(0.35, 'rgba(255, 255, 255, 0.42)');
+  fade.addColorStop(0.7, 'rgba(255, 255, 255, 0.12)');
+  fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(-48, -48, 96, 96);
+  return canvas;
 }
 
-/** 벽에 거는 등불(작은 그림) */
-function paintLamp(): Art {
-  const p = new Pixels(5, 8);
-  const frame: Color = 0x2a2018;
-  const rows = ['..#..', '.###.', '#ooo#', '#oOo#', '#oOo#', '#ooo#', '.###.', '..#..'];
-  rows.forEach((row, y) => {
-    for (let x = 0; x < 5; x++) {
-      if (row[x] === '#') p.set(x, y, frame);
-      else if (row[x] === 'o') p.set(x, y, 0xffb84a);
-      else if (row[x] === 'O') p.set(x, y, 0xfff0b0);
+/** 어두운 층의 덮개: 가운데만 뚫린 어둠(8배로 늘려 쓴다) */
+function paintDark() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = 'rgb(5, 4, 6)';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.translate(128, 128);
+  ctx.scale(1, 0.62);
+  const hole = ctx.createRadialGradient(0, 0, 3, 0, 0, 17);
+  hole.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  hole.addColorStop(0.45, 'rgba(0, 0, 0, 0.9)');
+  hole.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = hole;
+  ctx.fillRect(-40, -40, 80, 80);
+  return canvas;
+}
+
+/** 날아가는 광석 한 알 */
+function paintLump(color: Color) {
+  const p = new Pixels(7, 6);
+  ['..###..', '.#oo##.', '#ooxxx#', '#oxxxx#', '.#xxx#.', '..###..'].forEach((row, y) => {
+    for (let x = 0; x < 7; x++) {
+      if (row[x] === '#') p.set(x, y, shade(color, 0.45));
+      else if (row[x] === 'o') p.set(x, y, shade(color, 1.35));
+      else if (row[x] === 'x') p.set(x, y, color);
     }
   });
-  return { canvas: p.toCanvas(), ax: 2.5, ay: 4 };
+  return p.toCanvas();
 }
 
 /** 바위와 광맥: 채석장 바위 그림에 광석 빛깔 점을 얹는다(임시 그림) */
@@ -215,10 +237,8 @@ export interface MineHooks {
   travel(to: 'mine' | 'quarry', arrival: { x: number; y: number }): void;
   /** 구워 둔 광산 바닥 그림을 버린다(층마다 다시 굽는다) */
   dropGround(): void;
-  /** 바닥 그림에 구간 빛깔을 얹는다(0xffffff면 그대로) */
-  groundTint(color: number): void;
-  /** 화면을 돌릴 때 그림이 칸을 따라가게 한다. also는 자리를 다시 잡은 뒤에 부른다 */
-  anchor(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void): void;
+  /** 화면을 돌릴 때마다 부를 일(그림의 자리와 깊이를 다시 놓는다). 맵을 떠나면 잊는다 */
+  onTurn(place: () => void): void;
   art(key: string, paint: () => Art, x: number, y: number): Phaser.GameObjects.Image;
   setSolid(x: number, y: number, on: boolean): void;
   walkable(x: number, y: number): boolean;
@@ -238,6 +258,10 @@ export interface MineHooks {
   price(base: number): string;
   /** 어둠 덮개 바로 위 깊이(빛을 놓는 곳) */
   lightDepth: number;
+  /** 내 그림 자리(불빛이 따라감) */
+  mySpot(): { x: number; y: number } | null;
+  /** 화면(CSS 픽셀)의 자리를 월드 자리로 */
+  toWorld(x: number, y: number): { x: number; y: number };
 }
 
 export class Mine {
@@ -283,24 +307,18 @@ export class Mine {
     this.target = null;
     this.moving = false;
     if (id === 'quarry') {
-      // 임시: 문 앞 칸 바닥에 어두운 자국만 둔다. 굴 입구 그림(절벽 조각을 바꿈, 네 방향)은 그림 단계에서 세운다.
-      void loadSheet();
       for (const door of MINE_DOOR) {
         const mark = this.hooks.art('mine-door', () => paintMark(0x0c0a08, 0x5e452f), door.x, door.y);
-        // 바닥 자국은 늘 바닥 바로 위에 둔다(장면이 자리를 다시 잡으면 칸 깊이로 돌아가므로 그 뒤에 다시 낮춘다).
-        this.hooks.anchor(mark, door.x, door.y, () => queueMicrotask(() => mark.active && mark.setDepth(0.5)));
-        mark.setDepth(0.5);
+        this.pin(mark, door.x, door.y, () => mark.setDepth(0.5));
       }
       // 굴 입구 그림: 뒤 벽(y0 변)이 보이는 방향(회전 0과 3)에서만 선다. 그 밖의 방향에서는 바닥 자국이 문을 알린다.
       void loadSheet().then(() => {
-        if (!sheet || this.hooks.mapId() !== 'quarry') return;
+        if (!sheets || this.hooks.mapId() !== 'quarry') return;
         const arch = this.hooks.art('mine-s-doorX', () => paintFrame('doorX'), MINE_DOOR[1].x, MINE_DOOR[1].y);
-        const place = () => {
+        this.pin(arch, MINE_DOOR[1].x, MINE_DOOR[1].y, () => {
           const turn = viewTurn();
           arch.setVisible(turn === 0 || turn === 3).setFlipX(turn === 3);
-        };
-        this.hooks.anchor(arch, MINE_DOOR[1].x, MINE_DOOR[1].y, place);
-        place();
+        });
       });
     }
     if (id !== 'mine') {
@@ -314,77 +332,254 @@ export class Mine {
       return;
     }
     const { layout } = run;
-    this.hooks.groundTint((TONES[layout.tone] ?? TONES.brown).floor);
-    const wall = `mine-wall-${layout.tone}`;
-    const open = (x: number, y: number) => layout.rows[y]?.[x] === '.';
-    for (let y = 0; y < layout.h; y++) {
-      for (let x = 0; x < layout.w; x++) {
-        if (open(x, y)) continue;
-        let deep = true;
-        for (let j = -1; j <= 1 && deep; j++) for (let i = -1; i <= 1; i++) if (open(x + i, y + j)) deep = false;
-        this.hooks.art(deep ? `${wall}-deep` : wall, () => paintWall(layout.tone, deep), x + MINE_AT.x, y + MINE_AT.y);
-        // 등불: 바닥을 마주 본 벽 앞면(화면 왼쪽 아래를 보는 면) 가운데 몇 칸마다 하나
-        if (layout.variant === 'dark' || !open(x, y + 1) || (x * 7 + y * 13 + run.floor * 5) % 5 !== 0) continue;
-        const lamp = this.hooks.art('mine-lamp', paintLamp, x + MINE_AT.x, y + MINE_AT.y);
-        lamp.setPosition(lamp.x - TILE_W / 4, lamp.y - 9);
-        this.light(lamp.x, lamp.y + 6, 0.8);
-      }
-    }
-    const tone = (TONES[layout.tone] ?? TONES.brown).rock;
-    const stand = (name: Frame, x: number, y: number) => this.hooks.art(`mine-s-${name}`, () => paintFrame(name), x + MINE_AT.x, y + MINE_AT.y);
+    this.walls(run);
+    const rock = toneOf(layout.tone).rock;
     for (const node of run.nodes) {
       if (node.hp <= 0) continue;
       let image: Phaser.GameObjects.Image;
-      if (sheet) {
+      if (sheets) {
         const name: Frame = node.k === 'vein' ? (node.ore && node.ore in FRAMES ? (node.ore as Frame) : 'tin') : node.k;
-        image = stand(name, node.x, node.y);
-        if (node.k === 'soft') image.setTint(tone);
-        else if (node.k === 'vein' && (node.n & 1)) image.setFlipX(true);
+        image = this.stand(name, node.x, node.y);
+        if (node.k !== 'hard' && node.n & 1) image.setFlipX(true);
       } else {
         const seed = node.n % 3;
         image = this.hooks.art(`mine-${node.k}-${node.ore ?? ''}-${seed}`, () => paintNode(node.k, node.ore, seed), node.x + MINE_AT.x, node.y + MINE_AT.y);
+        this.pin(image, node.x + MINE_AT.x, node.y + MINE_AT.y);
         if (node.k === 'hard') image.setTint(0x8a8a96);
-        else if (node.k === 'soft') image.setTint(tone);
       }
+      if (node.k === 'soft') image.setTint(rock);
       this.images.set(node.n, image);
       this.crack(node);
     }
     const mark = (p: readonly [number, number] | null, name: Frame, fill: Color, rim: Color, tall = 0) => {
       if (!p) return null;
-      return sheet ? stand(name, p[0], p[1]) : this.hooks.art(`mine-${name}`, () => paintMark(fill, rim, tall), p[0] + MINE_AT.x, p[1] + MINE_AT.y);
+      if (sheets) return this.stand(name, p[0], p[1]);
+      const image = this.hooks.art(`mine-${name}`, () => paintMark(fill, rim, tall), p[0] + MINE_AT.x, p[1] + MINE_AT.y);
+      this.pin(image, p[0] + MINE_AT.x, p[1] + MINE_AT.y);
+      return image;
     };
-    mark(layout.shaft, 'shaft', 0x050505, 0x3a2c20)?.setDepth(0.5);
-    const fire = mark(layout.fire, 'fire', 0xffb040, 0xd0401a, 10);
-    if (fire) this.light(fire.x, fire.y - 4, 1.5);
-    mark(layout.lift, 'lift', 0x6a5a48, 0x2c241c, 26);
-    if (this.lights.length) this.scene.tweens.add({ targets: this.lights, alpha: 0.5, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const shaft = mark(layout.shaft, 'shaft', 0x050505, 0x3a2c20);
+    if (shaft && layout.shaft) {
+      this.pin(shaft, layout.shaft[0] + MINE_AT.x, layout.shaft[1] + MINE_AT.y, () => shaft.setDepth(0.5));
+      this.light(layout.shaft[0], layout.shaft[1], 2, 0.7);
+    }
+    if (mark(layout.fire, 'fire', 0xffb040, 0xd0401a, 10)) this.light(layout.fire![0], layout.fire![1], 4, 2.6);
+    if (mark(layout.lift, 'lift', 0x6a5a48, 0x2c241c, 26)) this.light(layout.lift![0], layout.lift![1], 16, 0.9);
+    if (sheets) this.dress(run);
+    this.lamps(run);
+    this.hooks.onTurn(() => this.lamps(run));
+    this.carry(layout.variant === 'dark');
     this.hud.show(run);
   }
 
-  /** 등불과 모닥불의 빛(더하기 섞기 그림 하나씩, 모두 한 트윈으로 일렁인다). 어둠 덮개 위에 그린다. */
-  private light(x: number, y: number, scale: number) {
-    if (!this.scene.textures.exists('gloom-glow')) return;
-    this.lights.push(this.scene.add.image(x, y, 'gloom-glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd9a0).setScale(scale).setAlpha(0.32).setDepth(this.hooks.lightDepth));
+  /** 그림을 맵 칸에 붙인다: 지금 놓고, 화면을 돌릴 때마다 다시 놓는다. also는 자리를 잡은 뒤에 부른다 */
+  private pin(image: Phaser.GameObjects.Image, x: number, y: number, also?: () => void) {
+    const place = () => {
+      if (!image.active) return;
+      const c = tileCenter(x, y);
+      image.setPosition(c.x, c.y).setDepth(depthOf(x, y));
+      also?.();
+    };
+    place();
+    this.hooks.onTurn(place);
   }
-  private lights: Phaser.GameObjects.Image[] = [];
+
+  /** 시트 그림을 층 안의 칸 (x, y)에 세운다 */
+  private stand(name: Frame, x: number, y: number, also?: (image: Phaser.GameObjects.Image) => void) {
+    const image = this.hooks.art(`mine-s-${name}`, () => paintFrame(name), x + MINE_AT.x, y + MINE_AT.y);
+    this.pin(image, x + MINE_AT.x, y + MINE_AT.y, also && (() => also(image)));
+    return image;
+  }
+
+  /** 벽: 바닥과 맞닿은 칸은 바위 덩이, 속이 찬 칸은 어두운 바위. 화면 앞쪽을 막는 벽은 낮게 눌러 그 뒤가 보이게 한다 */
+  private walls(run: MineRun) {
+    const { layout } = run;
+    const tone = toneOf(layout.tone);
+    const open = (x: number, y: number) => layout.rows[y]?.[x] === '.';
+    const keep = [layout.shaft, layout.lift, layout.fire];
+    for (let y = 0; y < layout.h; y++) {
+      for (let x = 0; x < layout.w; x++) {
+        const kind = wallKind(run, x, y);
+        if (!kind) continue;
+        if (!sheets) {
+          this.pin(this.hooks.art(`mine-deep-${layout.tone}`, () => paintDeep(layout.tone), x + MINE_AT.x, y + MINE_AT.y), x + MINE_AT.x, y + MINE_AT.y);
+          continue;
+        }
+        const roll = hash2(x * 5 + run.floor * 3, y * 7 + run.floor);
+        // 바깥 테두리는 속이 찬 칸이라도 벽과 비슷한 밝기로 이어지게 한다.
+        const edge = x === 0 || y === 0 || x === layout.w - 1 || y === layout.h - 1;
+        const light = (kind === 2 ? 0.9 : edge ? 0.66 : 0.3) + hash2(x + run.floor, y * 3) * (kind === 2 ? 0.16 : 0.08);
+        this.stand(`wall${Math.floor(roll * 4)}` as Frame, x, y, (image) => {
+          const ahead = [worldDir(1, 0), worldDir(0, 1), worldDir(1, 1)].some((d) => open(x + d.dx, y + d.dy));
+          const behind = [worldDir(-1, 0), worldDir(0, -1), worldDir(-1, -1)].some((d) => open(x + d.dx, y + d.dy));
+          // 수직갱·승강기·모닥불 바로 앞을 막는 벽은 더 낮춘다(네 방향 어디서도 보이게).
+          const guard = [worldDir(-1, 0), worldDir(0, -1), worldDir(-1, -1)].some((d) => keep.some((p) => p && p[0] === x + d.dx && p[1] === y + d.dy));
+          image.setScale(1, kind === 1 ? (edge ? 0.7 : 0.95) : guard ? 0.42 : ahead ? (behind ? 0.74 : 1.12) : 0.62);
+        })
+          .setFlipX((roll * 40) % 1 < 0.5)
+          .setTint(shade(tone.wall, light));
+      }
+    }
+  }
+
+  /** 꾸밈(mineLook.ts dressing): 종유석, 통, 자루, 광차, 버섯, 받침틀 */
+  private dress(run: MineRun) {
+    const tone = toneOf(run.layout.tone);
+    const { props, frames } = dressing(run);
+    const glow: Partial<Record<PropKind, readonly [number, number]>> = { mush: [4, 0.6], post: [22, 1.2], sign: [18, 0.9], crystal: [8, 0.7] };
+    for (const prop of props) {
+      const image = this.stand(prop.kind, prop.x, prop.y, (it) => {
+        // 광차는 레일 방향을 따르므로 화면을 옆으로 돌리면 뒤집는다.
+        it.setFlipX(prop.kind === 'cart' ? prop.flip === (viewTurn() % 2 === 1) : prop.flip);
+        if (prop.kind === 'mush' || prop.kind === 'bed') it.setDepth(prop.kind === 'mush' ? it.depth - 4 : it.depth);
+      });
+      if (prop.kind === 'stalag' || prop.kind === 'stalagS') image.setTint(tone.wall);
+      const lit = glow[prop.kind];
+      // 어두운 층에는 등을 켜지 않는다(버섯과 수정의 옅은 빛만).
+      if (lit && !(run.layout.variant === 'dark' && prop.kind === 'post')) this.light(prop.x, prop.y, lit[0], lit[1], prop.kind === 'crystal' ? 0x9cc8ff : prop.kind === 'mush' ? 0xffe6a0 : tone.lamp);
+    }
+    for (const frame of frames) {
+      // 두 기둥이 앞뒤로 떨어져 있어 반씩 나눠 세운다(사람이 그 사이로 지나감).
+      for (const half of [0, 1]) {
+        const cx = frame.x + MINE_AT.x - 0.5;
+        const cy = frame.y + MINE_AT.y - 0.5;
+        const image = this.hooks.art('mine-s-frame', () => paintFrame('frame'), cx, cy);
+        this.pin(image, cx, cy, () => {
+          const flip = frame.alongY === (viewTurn() % 2 === 1);
+          // 왼쪽 기둥은 화면 앞(아래), 오른쪽 기둥은 뒤다. 뒤집으면 반대다.
+          image.setFlipX(flip).setCrop(half ? CELL / 2 : 0, 0, CELL / 2, CELL);
+          image.setPosition(image.x, image.y + 4).setDepth(image.depth + (half ? -10 : 10) - 0.5);
+        });
+      }
+    }
+  }
+
+  /** 벽 등불: 화면에서 뒤쪽 벽을 등진 바닥 칸 몇 곳의 벽에 건다. 화면을 돌리면 보이는 벽이 달라져 다시 건다 */
+  private lamps(run: MineRun) {
+    for (const lamp of this.hung) lamp.destroy();
+    this.hung = [];
+    this.lights = this.lights.filter((light) => {
+      if (light.fixed) light.place();
+      else light.image.destroy();
+      return light.fixed;
+    });
+    const { layout } = run;
+    if (sheets && layout.variant !== 'dark') {
+      const wall = (x: number, y: number) => layout.rows[y]?.[x] !== '.';
+      const back = [worldDir(0, -1), worldDir(-1, 0)];
+      const hung: { x: number; y: number }[] = [];
+      for (let y = 0; y < layout.h; y++) {
+        for (let x = 0; x < layout.w; x++) {
+          if (wall(x, y) || hash2(x * 11 + run.floor, y * 7) > 0.4 || hung.some((p) => Math.abs(p.x - x) + Math.abs(p.y - y) < 5)) continue;
+          const side = back.findIndex((d) => wall(x + d.dx, y + d.dy));
+          if (side < 0) continue;
+          hung.push({ x, y });
+          const c = tileCenter(x + MINE_AT.x, y + MINE_AT.y);
+          const lamp = this.hooks.art('mine-s-lantern', () => paintFrame('lantern'), x + MINE_AT.x, y + MINE_AT.y);
+          // 오른쪽 뒤 벽(side 0)이면 그대로, 왼쪽 뒤 벽이면 뒤집는다.
+          lamp.setPosition(c.x + (side ? -9 : 9), c.y - 12).setFlipX(side === 1).setDepth(depthOf(x + MINE_AT.x, y + MINE_AT.y) - 4);
+          this.hung.push(lamp);
+          this.glow(lamp.x + (side ? 3 : -3), lamp.y - 4, 0.95, toneOf(layout.tone).lamp);
+        }
+      }
+    }
+    const images = this.lights.map((l) => l.image);
+    this.scene.tweens.killTweensOf(images);
+    if (images.length) this.scene.tweens.add({ targets: images, alpha: 0.46, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+  private hung: Phaser.GameObjects.Image[] = [];
+
+  /** 칸 (x, y)의 빛(lift만큼 위). 화면을 돌려도 칸을 따라간다 */
+  private light(x: number, y: number, lift: number, scale: number, color = 0xffd9a0) {
+    const at = () => {
+      const c = tileCenter(x + MINE_AT.x, y + MINE_AT.y);
+      return { x: c.x, y: c.y - lift };
+    };
+    const image = this.glow(at().x, at().y, scale, color);
+    const light = this.lights[this.lights.length - 1];
+    light.fixed = true;
+    light.place = () => image.setPosition(at().x, at().y);
+  }
+
+  /** 등불 빛 하나(더하기 섞기 그림, 모두 한 트윈으로 일렁인다). 어둠 덮개 위에 그린다. */
+  private glow(x: number, y: number, scale: number, color: number) {
+    if (!this.scene.textures.exists('mine-glow')) this.scene.textures.addCanvas('mine-glow', paintGlow());
+    const image = this.scene.add.image(x, y, 'mine-glow').setBlendMode(Phaser.BlendModes.ADD).setTint(color).setScale(scale).setAlpha(0.32).setDepth(this.hooks.lightDepth);
+    this.lights.push({ image, fixed: false, place: () => undefined });
+    return image;
+  }
+  private lights: { image: Phaser.GameObjects.Image; fixed: boolean; place: () => void }[] = [];
+
+  /** 화면을 돌리는 동안 함께 옮길 빛(GameScene.collectTurn) */
+  turnLights() {
+    return this.inside ? this.lights.map((l) => l.image) : [];
+  }
+
+  /** 내가 든 불빛: 보통 층은 내 둘레를 옅게 밝히고, 어두운 층은 내 둘레만 남기고 어둡게 덮는다. 그림 한 장이 나를 따라갈 뿐 다시 그리지 않는다 */
+  private carry(dark: boolean) {
+    const key = dark ? 'mine-dark' : 'mine-glow';
+    if (dark && !this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintDark())?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    if (!this.scene.textures.exists('mine-glow')) this.scene.textures.addCanvas('mine-glow', paintGlow());
+    this.carried = this.scene.add.image(0, 0, key).setDepth(this.hooks.lightDepth + (dark ? 0.2 : 0));
+    if (dark) this.carried.setScale(8).setAlpha(0.94);
+    else this.carried.setBlendMode(Phaser.BlendModes.ADD).setTint(0xffdcb0).setScale(2.6).setAlpha(0.2);
+    this.follow();
+  }
+  private carried: Phaser.GameObjects.Image | null = null;
+  private follow() {
+    const at = this.hooks.mySpot();
+    if (at && this.carried && (this.carried.x !== at.x || this.carried.y !== at.y - 6)) this.carried.setPosition(at.x, at.y - 6);
+  }
+
+  /** 지금 층 바닥 그림의 이름(없으면 굽는다). 화면 방향마다 따로 굽고 층을 떠날 때 버린다(dropGround) */
+  ground(size: number) {
+    const run = current;
+    const key = `ground-mine-${run ? viewTurn() : 'none'}`;
+    if (!this.scene.textures.exists(key)) {
+      if (run) this.scene.textures.addCanvas(key, paintMineGround(run, MINE_AT, size));
+      else {
+        const blank = document.createElement('canvas');
+        blank.width = blank.height = 2;
+        this.scene.textures.addCanvas(key, blank);
+      }
+    }
+    return key;
+  }
 
   /** 맵을 떠난다(GameScene.clearMap). 그림은 장면이 지운다(빛은 여기서 지운다). */
   leave() {
     this.beam?.destroy();
     this.beam = null;
-    this.scene.tweens.killTweensOf(this.lights);
-    for (const light of this.lights) light.destroy();
+    this.scene.tweens.killTweensOf(this.lights.map((l) => l.image));
+    for (const light of this.lights) light.image.destroy();
     this.lights = [];
+    this.hung = [];
+    this.carried?.destroy();
+    this.carried = null;
     this.images.clear();
     this.target = null;
-    this.hooks.groundTint(0xffffff);
     this.hooks.dropGround();
   }
 
-  /** 금이 간 정도를 어둡기로 보인다(임시) */
+  /** 금이 간 정도: 남은 체력이 줄수록 금이 많은 그림으로 바꾼다. 무른 바위는 부서진 더미로 */
   private crack(node: MineNode) {
     const image = this.images.get(node.n);
-    if (image && node.hp < node.max) image.setAlpha(0.55 + 0.45 * (node.hp / node.max));
+    if (!image || node.hp >= node.max) return;
+    if (!sheets) {
+      image.setAlpha(0.55 + 0.45 * (node.hp / node.max));
+      return;
+    }
+    if (node.k === 'soft') {
+      const key = 'mine-s-softBroken';
+      if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintFrame('softBroken').canvas);
+      image.setTexture(key);
+      return;
+    }
+    const level = node.hp / node.max > 0.5 ? 1 : 2;
+    const name = (node.k === 'vein' ? (node.ore && node.ore in FRAMES ? node.ore : 'tin') : 'hard') as Frame;
+    const key = `mine-s-${name}-c${level}`;
+    if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintCracks(paintFrame(name).canvas, level));
+    image.setTexture(key);
   }
 
   /** 내 둘레 여덟 칸에서 칠 것을 고른다. want가 있으면 그 칸의 것만 */
@@ -475,6 +670,7 @@ export class Mine {
 
   /** 누르고 있는 동안 HIT_MS마다 한 번 친다. 첫 번은 눌렀을 때 바로 치고, 손을 떼거나 멀어지면 멈춘다. */
   update(delta: number) {
+    this.follow();
     const node = this.target;
     this.sweep(node);
     if (!node) return;
@@ -566,8 +762,24 @@ export class Mine {
     this.target = null;
     const c = tileCenter(node.x + MINE_AT.x, node.y + MINE_AT.y);
     const names = new Map((this.state?.ores ?? []).map((o) => [o.id, o.name]));
-    Object.entries(result.hit.got).forEach(([ore, count], i) => this.hooks.float(`${names.get(ore) ?? ore} +${count}`, c.x, c.y - i * 10));
-    this.hud.setBag(run.bag);
+    const got = Object.entries(result.hit.got);
+    got.forEach(([ore, count], i) => this.hooks.float(`${names.get(ore) ?? ore} +${count}`, c.x, c.y - i * 10));
+    if (got.length) this.fly(got, c, () => current === run && this.hud.setBag(run.bag));
+  }
+
+  /** 캔 광석이 가방 쪽으로 날아간다. 닿으면 가방 수를 바꾼다 */
+  private fly(got: [string, number][], from: { x: number; y: number }, done: () => void) {
+    const bag = this.hud.bagSpot();
+    const to = this.hooks.toWorld(bag.x, bag.y);
+    const lumps = got.flatMap(([ore, count]) => Array.from({ length: Math.min(count, 4) }, () => ORE_COLOR[ore] ?? 0xe8f0ff));
+    lumps.forEach((color, i) => {
+      const key = `mine-lump-${color.toString(16)}`;
+      if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintLump(color));
+      const lump = this.scene.add.image(from.x + (i - (lumps.length - 1) / 2) * 7, from.y - 8, key).setDepth(this.hooks.lightDepth + 1);
+      this.scene.tweens.add({ targets: lump, y: lump.y - 12, duration: 140, ease: 'Quad.easeOut' });
+      this.scene.tweens.add({ targets: lump, x: to.x, y: to.y, scale: 0.6, delay: 170 + i * 50, duration: 320, ease: 'Quad.easeIn', onComplete: () => lump.destroy() });
+    });
+    this.scene.time.delayedCall(490 + (lumps.length - 1) * 50, done);
   }
 
   /** 입구 앞에서 F: 남은 판이 있거나 승강기가 없으면 바로 들어가고, 승강기가 열려 있으면 층을 고른다 */
@@ -680,20 +892,19 @@ export class Mine {
 
   /**
    * 이 층의 몬스터 마당(던전과 같은 MonsterField를 혼자 쓴다). 그림은 지금 넷이고 색만 덧칠한다.
-   * 몬스터는 서버가 준 수만큼만 생기고 다시 생기지 않는다. 잡으면 경험치만 받는다(골드 없음).
+   * 몬스터는 서버가 준 칸에 처음부터 서 있고 다시 생기지 않는다. 잡으면 경험치만 받는다(골드 없음).
    */
   monsters(myId: string, players: () => { id: string; x: number; y: number }[], barDepth: number) {
     const run = current;
     const alive = run?.mobs.filter((m) => !m.dead) ?? [];
     if (!run || !alive.length) return null;
-    const kinds = new Map<string, MonsterKind & { left: number }>();
+    const kinds = new Map<string, MonsterKind>();
     for (const mob of alive) {
       const kind = kinds.get(mob.art);
       if (kind) {
         kind.count += 1;
-        kind.left += 1;
       } else {
-        kinds.set(mob.art, { id: mob.art, dungeon: 'meadow', name: mob.name, hp: mob.hp, damage: mob.damage, speed: mob.speed, attackMs: mob.attackMs, reach: mob.reach, sight: mob.sight, gold: 0, exp: 0, count: 1, tint: mob.tint, left: 1 });
+        kinds.set(mob.art, { id: mob.art, dungeon: 'meadow', name: mob.name, hp: mob.hp, damage: mob.damage, speed: mob.speed, attackMs: mob.attackMs, reach: mob.reach, sight: mob.sight, gold: 0, exp: 0, count: 1, tint: mob.tint });
       }
     }
     const next = (art: string) => run.mobs.find((m) => !m.dead && m.art === art);
@@ -722,21 +933,19 @@ export class Mine {
           void mineMobHit(mob.n).then((hit) => {
             if (!hit || current !== run) return;
             run.shield = hit.shield;
+            this.hud.setFood(run);
             // 쓰러지면 서버가 판을 지웠다. 장면이 일어날 때 out()으로 입구에 선다.
             this.hooks.hp(hit.hp);
           });
         },
-        mayRespawn: (kind) => {
-          const mine = kinds.get(kind.id);
-          if (!mine || mine.left <= 0) return false;
-          mine.left -= 1;
-          return true;
-        },
+        // 층에 들어올 때 서버가 준 칸에 한 번만 세운다(아래 place). 다시 생기지 않는다.
+        mayRespawn: () => false,
       },
       barDepth,
     );
     // 혼자 들어가는 곳이라 늘 내가 몬스터를 움직인다.
     field.setRoster(new Set([myId]));
+    for (const mob of alive) field.place(mob.art, mob.x + MINE_AT.x, mob.y + MINE_AT.y);
     return field;
   }
 }

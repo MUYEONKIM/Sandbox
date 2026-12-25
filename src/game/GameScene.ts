@@ -411,7 +411,7 @@ function nearestZoom(zoom: number) {
  * 같은 날 2단계 2부부터 작업장 네 곳과 농장(TURN_WORKS), 엘리베이터 둘과 빌라 로비(TURN_FLOORS)도 돈다. 3단계부터 시작마을도 돈다(새 건물 그림 네 방향, 돌린 바닥 그림).
  * 다른 맵에서는 Q/E가 아무 일도 하지 않는다(제가 정한 것). 맵마다 마지막 회전을 이 브라우저에 기억한다(서버에는 저장하지 않음, 제가 정한 것).
  */
-const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId) || TURN_WORKS.has(id as MapId) || id === DEFAULT_MAP;
+const canTurn = (id: string) => isVillaRoom(id) || TURN_FLOORS.has(id as MapId) || TURN_WORKS.has(id as MapId) || id === DEFAULT_MAP || id === 'mine';
 /** 소품·포탈·자원 그림을 방향마다 다시 놓는 맵(건물 안 층과 작업장, 시작마을, 빌라 방은 따로) */
 const turnMap = (id: MapId) => TURN_FLOORS.has(id) || TURN_WORKS.has(id) || id === DEFAULT_MAP;
 
@@ -1154,9 +1154,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     mapId: () => this.mapId,
     travel: (to, arrival) => this.travel(to, undefined, arrival),
     dropGround: () => {
-      if (!this.textures.exists('ground-mine')) return;
-      this.ground.setTexture('__DEFAULT');
-      this.textures.remove('ground-mine');
+      for (const k of [0, 1, 2, 3, 'none']) {
+        const key = `ground-mine-${k}`;
+        if (!this.textures.exists(key)) continue;
+        if (this.ground.texture.key === key) this.ground.setTexture('__DEFAULT');
+        this.textures.remove(key);
+      }
     },
     art: (key, paint, x, y) => this.addMapArt(key, paint, x, y),
     setSolid: (x, y, on) => {
@@ -1177,8 +1180,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     myGold: () => this.economy.gold,
     price: (base) => goldText(this.economy.killGold(base)),
     lightDepth: DEPTH_DAYLIGHT + 0.5,
-    groundTint: (color) => void this.ground?.setTint(color),
-    anchor: (image, x, y, also) => this.anchorToCell(image, x, y, also),
+    onTurn: (place) => void this.viewRelayout.push(place),
+    // 새로고침해 바로 들어올 때는 맵을 올린 뒤에 내 그림이 생긴다.
+    mySpot: () => this.me?.anchor ?? null,
+    toWorld: (x, y) => {
+      const at = this.game.canvas.getBoundingClientRect();
+      return this.cameras.main.getWorldPoint(((x - at.left) * this.scale.width) / at.width, ((y - at.top) * this.scale.height) / at.height);
+    },
   });
   /** 줍기를 서버에 묻는 중이면 true. F를 연달아 눌러도 한 번만 묻는다. */
   private picking = false;
@@ -1782,6 +1790,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 그 맵 몬스터 그림(새 지역의 두 번째 그림)을 못 읽었을 때도 따로 둔다(몬스터 그림자가 빠진 바닥).
     const key = isAdventure(id) && !adventureMapsReady(id) ? `ground-${id}-empty` : `ground-${id}`;
     if (isAdventure(id)) this.keepAdventureGround(key);
+    // 광산은 층과 화면 방향마다 따로 굽는다(game/mine.ts).
+    if (id === 'mine') return this.mine.ground(mapSize(id));
     // 돌린 작업장(2026-12-06 Q/E 2부): 그 방향 바닥 그림. 돌린 채 처음 들어오면 이 프레임에 굽는다(나머지 방향은 쉬는 프레임에, enterTurnMap).
     const r = viewTurn();
     // 높낮이가 있는 맵은 회전 0도 같은 길로 굽는다(절벽을 바닥 그림과 함께 칠함, art/terrainArt.ts).
@@ -4021,6 +4031,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (const image of this.townTails.images) movers.push({ kind: 'hide', obj: image as unknown as TurnThing });
       for (const { image, at } of this.glows.turnParts()) stand(image as TurnThing, at);
     }
+    // 광산(game/mine.ts): 바닥은 통째로 비틀고, 어둠 덮개 위의 빛은 그 땅 점을 따라간다.
+    if (this.mapId === 'mine') {
+      seen.add(this.ground);
+      movers.push({ kind: 'flat', obj: this.ground });
+      for (const image of this.mine.turnLights()) stand(image as TurnThing, { x: image.x, y: image.y });
+    }
     for (const obj of this.children.list) {
       // 도는 엔진이 대신 그리려고 만든 메시(다음 회전에 다시 쓰려고 숨겨 둔 것 포함)는 움직일 그림이 아니다.
       if (seen.has(obj) || obj === this.ground || obj instanceof Phaser.GameObjects.Mesh2D) continue;
@@ -4390,6 +4406,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.enterOutland(id);
     this.hills.place();
     if (id === DEFAULT_MAP) bakeMs = this.applyField(r);
+    if (id === 'mine') this.placeGround(this.mine.ground(size));
     this.placeVillaDoor();
     this.xmasDecor.relayout();
     // 건물 안 층의 소품·나무·사이 벽·난간·문·간판·포탈·NPC(2026-12-06 1.5단계), 작업장 소품·자원 그림(2부)
@@ -5743,6 +5760,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private jumpLanding(from: Tile, { dx, dy }: Dir): Tile {
     const near = { x: from.x + dx, y: from.y + dy };
     const far = { x: from.x + dx * JUMP_TILES, y: from.y + dy * JUMP_TILES };
+    // 광산에서는 바위와 벽을 뛰어넘지 못한다(길을 파며 가는 곳, game/mine.ts).
+    if (this.mapId === 'mine' && !this.world.isWalkable(near.x, near.y)) return from;
     const toNear = !this.world.crossesFence(from, near) && this.world.sameGround(from, near);
     if (toNear && this.world.sameGround(near, far) && !this.world.crossesFence(near, far) && !this.world.blocksJump(near.x, near.y) && this.world.isWalkable(far.x, far.y)) return far;
     return toNear && this.world.isWalkable(near.x, near.y) ? near : from;
