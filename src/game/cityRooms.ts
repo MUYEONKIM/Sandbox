@@ -163,9 +163,9 @@ export function roomFlights(id: CityRoomId): { area: Area; up: 'x-' | 'y-' | 'y+
   return (CITY_ROOMS[id].flights ?? []).map(({ area: [x0, y0, x1, y1], up }) => ({ area: [ROOM_AT + x0, ROOM_AT + y0, ROOM_AT + x1, ROOM_AT + y1], up }));
 }
 
-/** 처음에 읽지 않아(sprites.ts skipped의 city/) 이 방에 들어가기 전에 읽어야 하는 그림 */
+/** 처음에 읽지 않아(sprites.ts skipped의 city/와 주방 설비 kroom/) 이 방에 들어가기 전에 읽어야 하는 그림 */
 export function roomSprites(id: unknown): SpriteName[] {
-  return [...new Set(roomProps(id).map((p) => p.sprite))].filter((name) => name.startsWith('city/'));
+  return [...new Set(roomProps(id).map((p) => p.sprite))].filter((name) => name.startsWith('city/') || name.startsWith('kroom/'));
 }
 
 /** 이 방 엘리베이터가 서는 방들(자료에 적은 차례)과 그 방에서 내려 서는 칸. 엘리베이터가 없는 방이면 빈 배열 */

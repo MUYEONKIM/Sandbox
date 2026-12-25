@@ -80,6 +80,14 @@ export const ROOM_FLOORS = {
   black_check: { floor: 'check', tones: [0x2c2f3c, 0x3b3f50], grout: 0x1c1e28, border: 0x5ff0ff },
   paper: { floor: 'stone', tones: [0xf4f6f8, 0xeef1f4], grout: 0xeef1f4, border: 0xc9ced6 },
   brick_floor: { floor: 'tile', tones: [0xb86a4c, 0xa85e42, 0xc47656], grout: 0x7a4a36 },
+  // 학교(2026-12-25): 체육관 마루와 칠한 구역, 무대, 교실 뒤 초록 깔개, 복도 가운데 띠, 분식집 주방 타일
+  maple: { floor: 'plank', tones: [0xe6c48c, 0xdfbb82, 0xecce9a], grout: 0xb8935a, border: 0xf6f1e3 },
+  court_key: { floor: 'carpet', tones: [0xc8694e, 0xcd6f54], grout: 0xb85c42, border: 0xf6f1e3 },
+  court_mid: { floor: 'carpet', tones: [0x5f8fb0, 0x6496b6], grout: 0x4f7c9c, border: 0xf6f1e3 },
+  stage: { floor: 'plank', tones: [0x8a5a36, 0x80522f, 0x95643e], grout: 0x4e3018, border: 0x3f2714 },
+  moss_rug: { floor: 'carpet', tones: [0x6f9460, 0x759b66], grout: 0x587a4c, border: 0xe8dcc0 },
+  runner: { floor: 'carpet', tones: [0x9c4a3e, 0xa35044], grout: 0x7a3229, border: 0xd9b866 },
+  steel_tile: { floor: 'tile', tones: [0xd9dde0, 0xcfd4d8, 0xe2e6e8], grout: 0xa9b0b6, border: 0x7d868e },
 } as const satisfies Record<string, FloorStyle>;
 
 export type RoomFloorId = keyof typeof ROOM_FLOORS;
@@ -97,8 +105,9 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - oars 엇갈려 건 노 두 자루 · ring 구명 튜브 · flags 세모 깃발 줄(수 = 폭 칸) · fish 나무판에 건 물고기 장식
  * - neon 네온 그림(수 = 모양과 빛깔 번호: 별, 번개, 동그라미, 세모, 하트, 물결) · drape 묶어 둔 긴 커튼(수 = 폭 칸, 빛깔은 겉모습 아래 판)
  * - sash 커튼을 단 네모 창(수 = 폭 칸) · door 닫힌 안쪽 문(수 = 0 나무 문, 1 작은 창이 난 흰 문) · shoji 창호지 미닫이(수 = 폭 칸) · post 짙은 나무 기둥
+ * - chalk 칠판(수 = 폭 칸, 글자 없이 분필 선과 도형) · cork 알림판(수 = 폭 칸, 빈 색종이들) · hoop 농구 골대 · bars 벽에 붙은 사다리 틀(수 = 폭 칸) · curtain 무대 막(수 = 폭 칸)
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 살림집 거실: 따뜻한 참나무 널과 크림색 벽
@@ -135,6 +144,14 @@ export const ROOM_LOOKS = {
   boutique: { floor: 'plank', tones: [0xe2c79a, 0xd9bd8e, 0xe9d1a8], grout: 0xab9060, wall: 0xfaf0ea, panel: 0xedd5cb, base: 0x8a6a5c, trim: 0xfffaf4, mould: true, edge: [0x86704c, 0x705c3e] },
   // 창고와 지하: 돌판
   stone: { floor: 'stone', tones: [0xb9b4a8, 0xaea99d, 0xc2beb3], grout: 0x8d887d, wall: 0xd9d4c8, base: 0x6b665c, trim: 0xe9e5db, edge: [0x77726a, 0x66615a] },
+  // 학교(2026-12-25, rooms/school.ts): 교실(꿀빛 널과 연두 아래 판), 복도(크림 돌 체크와 나무 아래 판), 체육관(밝은 단풍 마루와 흰 벽), 도서실(짙은 널과 호두나무 판), 음악실(붉은 널과 방음 판), 분식집(크림 타일과 붉은 아래 판), 문구점(밝은 널과 노란 아래 판)
+  classroom: { floor: 'plank', tones: [0xd6b27c, 0xcca770, 0xdfbd8a], grout: 0x9a7848, wall: 0xf4f0e2, panel: 0xb7cfa6, base: 0x5a7350, trim: 0xfbf9f0, mould: true, edge: [0x7c6440, 0x675334] },
+  corridor: { floor: 'check', tones: [0xefe8d6, 0xd9cdb4], grout: 0xb8ac94, wall: 0xf3eedf, panel: 0xa9805a, base: 0x5e4630, trim: 0xfaf6ea, mould: true, edge: [0x857b68, 0x716856] },
+  gymhall: { floor: 'plank', tones: [0xe6c48c, 0xdfbb82, 0xecce9a], grout: 0xb8935a, wall: 0xf2efe6, panel: 0x7c9cb4, base: 0x4c6478, trim: 0xffffff, edge: [0x8a744e, 0x73603f] },
+  library: { floor: 'plank', tones: [0xa8774a, 0x9e6d41, 0xb28254], grout: 0x66441f, wall: 0xf1ead6, panel: 0x7a5236, base: 0x4e3322, trim: 0xf8f2e0, mould: true, edge: [0x5e4226, 0x4e361e] },
+  musicroom: { floor: 'plank', tones: [0xb9805a, 0xaf764f, 0xc48c66], grout: 0x7a4e30, wall: 0xf5ede0, panel: 0xc9b48c, base: 0x6a4a30, trim: 0xfcf7ec, mould: true, edge: [0x66462c, 0x553a24] },
+  diner: { floor: 'tile', tones: [0xf2ecdc, 0xeae3d0, 0xf7f3e6], grout: 0xc8bc9e, wall: 0xf6f0e0, panel: 0xb4503e, base: 0x6e2f24, trim: 0xfdf9ee, edge: [0x8a7a62, 0x74664f] },
+  papershop: { floor: 'plank', tones: [0xe0c69a, 0xd8bc8d, 0xe8d0a8], grout: 0xa88c5e, wall: 0xf7f3e6, panel: 0xe8c860, base: 0x8a6a2c, trim: 0xffffff, edge: [0x86704c, 0x705c3e] },
 } as const satisfies Record<string, RoomLook>;
 
 export type RoomLookId = keyof typeof ROOM_LOOKS;
@@ -829,6 +846,97 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
         if (a === 0 || j < 0 || j >= tall || hash2(slot, row + side) < 0.12) return null;
         const jar = [0xe9dfc8, 0xc98e6c, 0x9db09a, 0xf2c26a, 0x8fa3b8, 0xf6f1e3][Math.floor(hash2(slot * 7 + side, row * 3) * 6)];
         return j === tall - 1 ? shade(jar, 0.7) : a === 1 ? shade(jar, 1.1) : jar;
+      },
+    };
+  }
+  if (kind === 'chalk' || kind === 'cork') {
+    // 칠판과 알림판: 나무 틀, 아래에 받침. 칠판은 분필 선과 도형, 알림판은 색종이
+    const w = (n || 4) * 16 - 4;
+    const u0 = c + 2;
+    const v0 = 28;
+    const h = 30;
+    const wood = shade(look.base, 1.45);
+    return {
+      u0, u1: u0 + w, v0: v0 - 2, v1: v0 + h,
+      color: (u, v) => {
+        const k = u - u0;
+        const j = v - v0;
+        if (j < 0) return kind === 'chalk' ? (j === -1 ? wood : shade(wood, 0.75)) : null;
+        if (k < 2 || k >= w - 2 || j < 2 || j >= h - 2) return k === 0 || j === h - 1 ? shade(wood, 1.15) : wood;
+        if (kind === 'cork') {
+          const slot = Math.floor((k - 3) / 9);
+          const a = (k - 3) % 9;
+          const row = j < 14 ? 0 : 1;
+          const b = j - (row ? 15 : 4);
+          const pick = hash2(slot * 5 + side * 7 + c, row * 11);
+          if (k >= 3 && a >= 1 && a < 7 && b >= 0 && b < 9 - Math.floor(pick * 3)) {
+            const paper = [0xfaf5e8, 0xf6d86a, 0xf2a9a0, 0xa9d3c0, 0xa9c4e6, 0xfaf5e8][Math.floor(pick * 6)];
+            if (b === 8 - Math.floor(pick * 3) - 0 && a === 3) return 0xc8483a;
+            return b % 3 === 1 && a > 1 && a < 6 ? shade(paper, 0.86) : paper;
+          }
+          return hash2(u, v) > 0.8 ? 0xc79a64 : 0xbd8f5a;
+        }
+        const board = hash2(u >> 1, v >> 1) > 0.9 ? 0x3f6a52 : 0x376149;
+        // 분필 선: 물결 줄 셋, 세모, 동그라미(글자 없음)
+        if (k > 5 && k < w * 0.55 && (j === 22 || j === 17 || j === 12) && hash2(k, j) > 0.25 && k % 7 !== 0) return CHALK;
+        const tx = k - w * 0.72;
+        const ty = j - 8;
+        if (ty >= 0 && ty < 9 && (ty === 0 || Math.abs(Math.abs(tx) - (9 - ty) * 0.6) < 0.6)) return Math.abs(tx) <= 5.6 ? 0xf6d86a : board;
+        const r = Math.hypot(k - w * 0.72, j - 22);
+        if (Math.abs(r - 3.5) < 0.6) return 0xf2a9a0;
+        return board;
+      },
+    };
+  }
+  if (kind === 'hoop') {
+    // 농구 골대: 흰 판과 붉은 네모, 주황 테, 흰 그물
+    return {
+      u0: c - 11, u1: c + 11, v0: 30, v1: 64,
+      color: (u, v) => {
+        const k = u - (c - 11);
+        const j = v - 30;
+        if (j >= 16) {
+          const b = j - 16;
+          if (k < 0 || k >= 22 || b >= 18) return null;
+          if (b === 0 || b === 17 || k === 0 || k === 21) return 0x8a8f96;
+          if (k >= 7 && k < 15 && b >= 2 && b < 9 && (k === 7 || k === 14 || b === 2 || b === 8)) return 0xc8483a;
+          return 0xf7f5ee;
+        }
+        // 테와 그물
+        if (j >= 13 && k >= 5 && k < 17) return 0xe07a30;
+        const inset = (13 - j) * 0.28;
+        if (j >= 3 && k >= 5 + inset && k < 17 - inset) return (k + j) % 3 === 0 || (k - j + 30) % 3 === 0 ? 0xf2efe6 : null;
+        return null;
+      },
+    };
+  }
+  if (kind === 'bars') {
+    // 벽에 붙은 나무 사다리 틀
+    const w = (n || 2) * 16 - 2;
+    const u0 = c + 1;
+    return {
+      u0, u1: u0 + w, v0: 6, v1: 60,
+      color: (u, v) => {
+        const k = u - u0;
+        if (k % 15 < 2) return k % 15 === 0 ? 0xc79a64 : 0x9a6a42;
+        return (v - 6) % 5 === 0 ? 0xd8b47c : (v - 6) % 5 === 4 ? 0x9a7a4c : null;
+      },
+    };
+  }
+  if (kind === 'curtain') {
+    // 무대 막: 위는 금빛 술이 달린 가로 막, 양옆은 묶은 붉은 막
+    const w = (n || 4) * 16;
+    const cloth = 0xa8372e;
+    return {
+      u0: c, u1: c + w, v0: 6, v1: height - 3,
+      color: (u, v) => {
+        const k = u - c;
+        const top = height - 3 - v;
+        if (top < 12) return top === 11 ? BRASS[0] : (k + Math.floor(top / 3)) % 6 < 3 ? cloth : shade(cloth, 0.84);
+        const side_ = Math.min(k, w - 1 - k);
+        const wide = 12 - Math.min(6, Math.abs(v - 30) * 0.25);
+        if (side_ < wide) return v > 28 && v < 32 ? BRASS[0] : side_ % 4 === 0 ? shade(cloth, 0.78) : cloth;
+        return null;
       },
     };
   }

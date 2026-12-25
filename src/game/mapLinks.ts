@@ -46,6 +46,10 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'citydown', side: 'south', from: 6, width: 2 }, { map: 'downalley', side: 'north', from: 6, width: 2 }],
   [{ map: 'downshops', side: 'north', from: 18, width: 3 }, { map: 'citytower', side: 'south', from: 23, width: 3 }],
   [{ map: 'downshops', side: 'east', from: 12, width: 4 }, { map: 'downplaza', side: 'west', from: 12, width: 4 }],
+  // 학교 구역(작은 맵 셋): 주택 동네의 남쪽 끝 ~ 정문 앞 거리 ~ 운동장 ~ 뒤뜰
+  [{ map: 'cityhomes', side: 'south', from: 28, width: 3 }, { map: 'cityschool', side: 'north', from: 26, width: 3 }],
+  [{ map: 'cityschool', side: 'north', from: 6, width: 4 }, { map: 'schoolyard', side: 'south', from: 21, width: 4 }],
+  [{ map: 'schoolyard', side: 'north', from: 34, width: 2 }, { map: 'schoolback', side: 'south', from: 12, width: 2 }],
 ];
 
 /**

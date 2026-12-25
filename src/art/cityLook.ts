@@ -1,5 +1,6 @@
 import type { HillLook, LookPoint } from './hillLook';
 import { hash2 } from './pixels';
+import { groundsExtra, streetExtra } from './schoolLook';
 
 /**
  * 포장한 거리의 겉모습(2026-12-24 시안): 차도, 보도, 횡단보도, 골목, 마당. hillLook.ts에서는 타입만 가져온다.
@@ -58,6 +59,8 @@ interface Tones {
   scramble?: readonly [number, number];
   /** 맵 밖으로 나가는 길을 차도가 아니라 보도 돌로 그린다(차가 다니지 않는 거리) */
   walkOut?: true;
+  /** 이 빛깔표만의 바닥(학교 운동장처럼 한 구역에만 있는 것). 값을 돌려주면 그 빛깔로 칠하고 아니면 아래 셈으로 간다. */
+  extra?: (p: LookPoint) => number | undefined;
 }
 
 /** 맵의 pathHalf와 같은 값: 맵 밖에서 차도와 보도를 그리는 폭(칸) */
@@ -65,6 +68,8 @@ export const OUT_HALF = 3.6;
 
 function ground(t: Tones, p: LookPoint): number {
   const { gx, gy, sx, sy, h } = p;
+  const more = t.extra?.(p);
+  if (more !== undefined) return more;
   const kind = p.built ?? 0;
   const type = kind >> 4;
   const sub = kind & 15;
@@ -426,3 +431,48 @@ export const downalley = city(
   { ...DOWN_TONES, walkOut: true, alley: [0x8e8a86, 0x86827e, 0x97938e, 0x7d7975, 0x8a8078], alleyGap: 0x5f5c59, alleySize: 1, alleyEdge: [0x5f7a4a, 0x6b8654, 0x7a7668], plaza: [0xa9a39a, 0x9f998f, 0xb3ada4], plazaGap: 0x716c65, paver: [0x9a9792, 0x928f8a, 0xa3a09b, 0x8a8782], paverGap: 0x6a6763, gravel: [0x8f8b84, 0x858179, 0x99958e, 0x7b776f] },
   DOWN_WALL,
 );
+// ---- 학교 구역(정문 앞 거리, 운동장, 뒤뜰이 함께 쓴다): 밝은 모래빛 보도와 잿빛 차도, 상아빛 돌담, 맑은 풀빛. 운동장과 꽃밭은 art/schoolLook.ts가 칠한다.
+const SCHOOL_TONES: Tones = {
+  asphalt: [0x6a6c70, 0x727478, 0x636569, 0x787a7e],
+  patch: [0x5d5f63, 0x646669, 0x57595d],
+  line: 0xf0ece0,
+  centre: 0xe8bb40,
+  gutter: 0x505256,
+  curb: [0xd6d0c2, 0xcac4b5, 0xe0dbce],
+  paver: [0xe0d2b4, 0xd6c7a8, 0xe8dcc1, 0xccbc9c, 0xdcc7ae],
+  paverGap: 0xab9c80,
+  paverSize: [0.5, 0.5],
+  alley: [0xcfc6b4, 0xc4bba8, 0xd9d1c0, 0xbab09c],
+  alleyGap: 0x988e7a,
+  alleySize: 3,
+  alleyEdge: [0xb5ad9b, 0xa9a08d],
+  lawn: [0x80b65a, 0x77ad52, 0x89bf63],
+  bloom: [0xffffff, 0xf6d86a, 0xf7b6cc],
+  soil: [0x6f5540, 0x7a5e47, 0x664d3a],
+  sprout: 0x6cb048,
+  gravel: [0xd2cab8, 0xc5bda9, 0xddd6c6, 0xb8af9b],
+  plaza: [0xe3d5b8, 0xd9caab, 0xebdfc6],
+  plazaGap: 0xad9d80,
+  tactile: [0xeec648, 0xcfa430],
+  wild: [0x78a850, 0x82b158, 0x6f9f49, 0x8cba60],
+  wildDark: 0x5a883c,
+  worn: false,
+};
+const SCHOOL_WALL = {
+  dirt: [0xcabfa8, 0xbeb39b, 0xd5cbb5, 0xb3a78f],
+  rock: [0xd5cbb5, 0xb3a78f],
+  crag: [0xb4a994, 0xa79c87, 0xc0b6a2, 0x9a8f7b],
+  joint: 0x776b58,
+  built: [0xd9cfba, 0xcec3ad, 0xe3dac7, 0xc3b8a1, 0xd3c9b4],
+  builtJoint: 0x94886f,
+  cap: 0xeee7d6,
+  stairs: [0xe2dac8, 0xd6cdb9, 0xece5d5],
+  tuft: [0x78a850, 0x6a9a44, 0x8cba60],
+  vine: [0x5f8a34, 0x537c2e, 0x74a044],
+};
+/** 정문 앞 거리: 맵 밖 북쪽의 x 14 서쪽은 학교로 들어가는 돌길 */
+export const school = city({ ...SCHOOL_TONES, extra: streetExtra(14, OUT_HALF) }, SCHOOL_WALL);
+/** 운동장: 트랙이 있다 */
+export const schoolyard = city({ ...SCHOOL_TONES, extra: groundsExtra(true, OUT_HALF, 2) }, SCHOOL_WALL);
+/** 뒤뜰 */
+export const schoolback = city({ ...SCHOOL_TONES, extra: groundsExtra(false, OUT_HALF, 1) }, SCHOOL_WALL);

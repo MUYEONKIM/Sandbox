@@ -15,6 +15,9 @@ import { DOWNSHOPS } from './hills/downshops';
 import { DOWNPLAZA } from './hills/downplaza';
 import { DOWNALLEY } from './hills/downalley';
 import { CITYPARK } from './hills/citypark';
+import { CITYSCHOOL } from './hills/cityschool';
+import { SCHOOLBACK } from './hills/schoolback';
+import { SCHOOLYARD } from './hills/schoolyard';
 import { DESERT } from './hills/desert';
 import { GLACIER } from './hills/glacier';
 import { HOTSPRING } from './hills/hotspring';
@@ -269,6 +272,9 @@ export const HILL_MAPS = {
   downplaza: DOWNPLAZA,
   downalley: DOWNALLEY,
   citypark: CITYPARK,
+  cityschool: CITYSCHOOL,
+  schoolyard: SCHOOLYARD,
+  schoolback: SCHOOLBACK,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
