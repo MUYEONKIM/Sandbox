@@ -522,6 +522,8 @@
     - 대본은 DB `content_heart_scenes`(쓰는 법은 SQL `20261227200000_heart_scenes.sql` 머리말). 연애 장면(`kind = 'romance'`)은 `content_npcs.romance`가 true인 인물만 넣을 수 있게 표의 트리거가 막는다. 단계, 때, 앞 장면, 있는 맵은 서버가 본다.
     - 함께 바꿔야 하는 곳: 새 결말 장식품 = `heartDecor.ts` 한 줄 + 시트 그림 + 장면 줄의 `decor`. 새 배경 = `talk-bg/` 그림 + `ui/heartScene.ts`의 `HAVE`. 새 조건(해 본 일이 있을 때만 보이는 말) = SQL `heart_flags`(대본 검사가 이 함수에 있는 이름만 받는다).
     - 장면은 점수를 올리지 않는다(되풀이해 볼 까닭이 생기지 않게). 결말 뒤 말투는 `ai_talk_scene`의 태도 글 뒤에 붙는다. 소식(`ai_talk_facts`)은 한 번 말하면 다시 나오지 않아 말투를 이어 갈 수 없다.
+    - 결말 뒤 편지(2026-12-25, SQL `20270103100000_heart_letters.sql`): 글은 `content_heart_letters`, 받은 기록은 `player_heart_letters`, 간격은 `content_settings`의 `heart.letter_days`(7). 접속할 때 `ui/mail.ts` `start`가 서버 함수 `heart_letter_arrive`를 한 번 부른다. 하루에 한 통이고 앞 편지를 읽지 않았으면 오지 않는다. `letters.npc`가 있으면 인물의 편지라 우편함의 [편지] 묶음에 나온다. 새 인물의 결말을 만들면 편지도 이 표에 넣는다.
+    - 낮 그림뿐인 배경(`farm`, `fishing`, `labor`, `market-lane`)은 저녁 장면에서 노을 색을 덮는다(`ui/heartScene.ts` `DAYLIT`). 낮 그림만 있는 새 배경을 저녁에 쓰면 이 목록에 넣는다.
   - 하루 부탁(2026-12-24): 한국 날짜로 하루에 한 명이 물건 하나를 부탁한다(`net/favor.ts`, `game/npcFavor.ts`, SQL `20261227210000_favors.sql`). 서버가 정하고 그날은 바뀌지 않는다. 받는 골드는 파는 값의 1.5배를 표에 적어 둔 것이라 파는 값을 바꾸면 `content_favor_items.gold`도 고친다. 친밀도 +2는 선물과 같은 하루 상한(한 사람 2점)을 나눠 쓴다.
   - 요리(2026-12-24, 기획은 공유 노트 `life-plan-1224.md` 4장, SQL `20261227100000_cooking.sql`, `20261227110000_kitchen_boards.sql`, `20261227300000_food_links.sql`):
     - 파일: `src/net/cooking.ts`(`cookBook`: 서버 상태 그대로, 함수 넷이 같은 꼴을 돌려줌), `src/game/cooking.ts`(설비 칸, 음식 그림 차례, 버프 글), `src/ui/cooking.ts`·`cooking.css`(요리 창), `src/ui/foodBag.ts`(음식 탭, 가방 맞추기, `setupCooking`).
