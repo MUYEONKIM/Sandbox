@@ -54,8 +54,9 @@ export interface FairSpot {
 /** 자리를 옮기는 간격(ms): 회전목마는 1px쯤, 관람차는 0.5도쯤 움직일 때마다 */
 const HORSE_MS = 50;
 const WHEEL_MS = 160;
-/** 불빛이 번갈아 켜지는 간격 */
-const BLINK_MS = 420;
+/** 밤 전구가 한 칸 흐르는 간격과, 흐름 한 바퀴의 장 수(미리 구워 둔 장을 돌려 쓴다) */
+const FLOW_MS = 320;
+const FLOW = 3;
 
 // 회전목마 몸통 그림에서 잰 값(px, 그림 왼쪽 위에서). 그림을 바꾸면 다시 잰다.
 /** 지붕 조각: 이 줄 위는 모든 말 위에 덧그린다(지붕 앞 끝의 가장 낮은 줄) */
@@ -74,7 +75,7 @@ const TRACK_RY = 20;
 const EAVE_UP = 122;
 const EAVE_RX = 90;
 const EAVE_RY = 24;
-const EAVE_BULBS = 22;
+const EAVE_BULBS = 40;
 
 // 관람차 빛깔
 const RIM = [0xc9503f, 0x8a3329] as const;
@@ -85,6 +86,13 @@ const BULB_DAY = 0xfff3c4;
 /** 한 칸의 화면 길이(px, 2:1 보기에서 칸 변) */
 const CELL = 17.9;
 const RIM_BULBS = 36;
+/** 밤 전구: 테에 촘촘히 두르고(두 빛깔이 번갈아), 살마다 둘씩 */
+const NIGHT_BULBS = 72;
+const SPOKE_AT = [0.4, 0.66] as const;
+type Rgb = readonly [number, number, number];
+const GOLD: Rgb = [255, 204, 104];
+const MINT: Rgb = [104, 232, 212];
+const LIGHTS = '__fairlights';
 
 interface Corner {
   left: number;
@@ -106,6 +114,7 @@ interface Carousel {
   posts: Phaser.GameObjects.Image[];
   horses: Phaser.GameObjects.Image[];
   bulbs: Phaser.GameObjects.Image;
+  flow: number;
   step: number;
   ridden: number;
 }
@@ -118,7 +127,11 @@ interface Wheel {
   px: Uint32Array;
   image: Phaser.GameObjects.Image;
   cars: Phaser.GameObjects.Image[];
+  /** 밤: 테의 전구 장(bulbs), 살을 따라 도는 전구들, 곤돌라 창의 불빛들 */
   bulbs: Phaser.GameObjects.Image;
+  sparks: Phaser.GameObjects.Image[];
+  glows: Phaser.GameObjects.Image[];
+  flow: number;
   step: number;
   ridden: number;
   topped: boolean;
@@ -141,7 +154,6 @@ export class FairRides {
   private carousel: Carousel | null = null;
   private wheel: Wheel | null = null;
   private now = 0;
-  private blink = -1;
 
   constructor(private readonly host: FairHost) {}
 
@@ -165,9 +177,9 @@ export class FairRides {
       const roof = add(key).setOrigin(0.5, 1).setCrop(0, 0, width, ROOF_Y);
       const posts = POSTS.map(([x0, x1]) => add(key).setOrigin(0.5, 1).setCrop(x0, ROOF_Y, x1 - x0, POST_FOOT - ROOF_Y));
       const horses = Array.from({ length: def.horses }, (_, i) => add(this.host.texture(HORSES[i % HORSES.length])).setOrigin(0.5, 1));
-      for (let f = 0; f < 2; f++) if (!scene.textures.exists(`__faireave${f}`)) scene.textures.addCanvas(`__faireave${f}`, eaveBulbs(f));
+      for (let f = 0; f < FLOW; f++) if (!scene.textures.exists(`__faireave${f}`)) scene.textures.addCanvas(`__faireave${f}`, eaveBulbs(f));
       const bulbs = add('__faireave0').setOrigin(0.5, 0.5).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.host.above);
-      this.carousel = { def, body, pole, roof, posts, horses, bulbs, step: -1, ridden: -1 };
+      this.carousel = { def, body, pole, roof, posts, horses, bulbs, flow: -1, step: -1, ridden: -1 };
     }
     if (set.wheel) {
       const def = set.wheel;
@@ -179,11 +191,21 @@ export class FairRides {
       const canvas = scene.textures.createCanvas('__fairwheel', w, h)!;
       const image = add('__fairwheel').setOrigin(0.5, up / h);
       const cars = Array.from({ length: def.cars }, (_, i) => add(this.host.texture(CARS[i % CARS.length])).setOrigin(0.5, 0));
-      if (scene.textures.exists('__fairrim')) scene.textures.remove('__fairrim');
-      scene.textures.createCanvas('__fairrim', w, h);
-      const bulbs = add('__fairrim').setOrigin(0.5, up / h).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.host.above);
+      for (let f = 0; f < FLOW; f++) {
+        if (scene.textures.exists(`__fairrim${f}`)) scene.textures.remove(`__fairrim${f}`);
+        scene.textures.createCanvas(`__fairrim${f}`, w, h);
+      }
+      lightSheet(scene);
+      const lit = (frame: string) => {
+        const light = scene.add.image(0, 0, LIGHTS, frame).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.host.above);
+        this.host.keep(light);
+        return light;
+      };
+      const bulbs = add('__fairrim0').setOrigin(0.5, up / h).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.host.above);
+      const sparks = Array.from({ length: def.cars * SPOKE_AT.length }, (_, i) => lit((Math.floor(i / SPOKE_AT.length) + (i % SPOKE_AT.length)) & 1 ? 'mint' : 'gold'));
+      const glows = Array.from({ length: def.cars }, () => lit('glow'));
       const data = canvas.context.createImageData(w, h);
-      this.wheel = { def, canvas, data, px: new Uint32Array(data.data.buffer), image, cars, bulbs, step: -1, ridden: -1, topped: false, hx: w / 2, hy: up, ux: 16, uy: 8, vx: -16, vy: 8, wx: 0, wy: 0, depth: 0 };
+      this.wheel = { def, canvas, data, px: new Uint32Array(data.data.buffer), image, cars, bulbs, sparks, glows, flow: -1, step: -1, ridden: -1, topped: false, hx: w / 2, hy: up, ux: 16, uy: 8, vx: -16, vy: 8, wx: 0, wy: 0, depth: 0 };
     }
     this.relayout();
     this.phase();
@@ -193,7 +215,6 @@ export class FairRides {
     this.arches = [];
     this.carousel = null;
     this.wheel = null;
-    this.blink = -1;
   }
 
   /** 화면을 돌린 뒤(와 처음 세울 때): 자리를 다시 셈한다. */
@@ -235,7 +256,7 @@ export class FairRides {
       wh.image.setPosition(wh.wx, wh.wy).setDepth(wh.depth);
       wh.bulbs.setPosition(wh.wx, wh.wy);
       wh.step = -1;
-      this.paintRim(wh);
+      this.bakeRim(wh);
     }
     this.update(this.now, true);
   }
@@ -244,8 +265,12 @@ export class FairRides {
   phase() {
     const night = this.host.night();
     this.carousel?.bulbs.setVisible(night);
-    this.wheel?.bulbs.setVisible(night);
-    if (this.wheel) this.wheel.step = -1;
+    const wh = this.wheel;
+    if (!wh) return;
+    wh.bulbs.setVisible(night);
+    for (const light of wh.sparks) light.setVisible(night);
+    for (const light of wh.glows) light.setVisible(night);
+    wh.step = -1;
   }
 
   private seen(x: number, y: number, half: number, up: number) {
@@ -259,7 +284,7 @@ export class FairRides {
     const ca = this.carousel;
     const wh = this.wheel;
     if (!ca && !wh) return;
-    const blink = Math.floor(time / BLINK_MS) & 1;
+    const flow = Math.floor(time / FLOW_MS) % FLOW;
     if (ca) {
       const step = Math.floor(time / HORSE_MS);
       if ((step !== ca.step || force) && (force || ca.ridden >= 0 || this.seen(ca.body.x, ca.body.y, 130, 200))) {
@@ -269,7 +294,7 @@ export class FairRides {
           const s = this.horseAt(ca, i, step * HORSE_MS);
           image.setPosition(s.x, s.y).setDepth(s.depth).setFlipX(s.flip);
         });
-        if (blink !== this.blink && ca.bulbs.visible) ca.bulbs.setTexture(`__faireave${blink}`);
+        if (flow !== ca.flow && ca.bulbs.visible) ca.bulbs.setTexture(`__faireave${(ca.flow = flow)}`);
       }
     }
     if (wh) {
@@ -283,10 +308,9 @@ export class FairRides {
           const p = this.carAt(wh, i, turn);
           image.setPosition(p.x, p.y).setDepth(wh.depth + 0.02);
         });
-        if (wh.bulbs.visible) this.paintRim(wh, blink, turn);
+        if (wh.bulbs.visible) this.moveLights(wh, flow, turn);
       }
     }
-    this.blink = blink;
   }
 
   private horseAt(ca: Carousel, i: number, time: number): FairSpot {
@@ -387,29 +411,55 @@ export class FairRides {
     canvas.refresh();
   }
 
-  /** 밤의 불빛: 테의 전구는 하나 걸러 번갈아 밝고, 곤돌라마다 창에 불이 켜져 함께 돈다. */
-  private paintRim(wh: Wheel, blink = 0, turn = 0) {
-    const tex = this.host.scene.textures.get('__fairrim') as Phaser.Textures.CanvasTexture;
-    const ctx = tex.context;
-    ctx.clearRect(0, 0, tex.width, tex.height);
-    const rpx = wh.def.r * CELL;
-    for (let i = 0; i < RIM_BULBS; i++) {
-      const a = (i / RIM_BULBS) * Math.PI * 2;
-      const x = Math.round(wh.hx + wh.ux * Math.cos(a) * wh.def.r * 0.93);
-      const y = Math.round(wh.hy + wh.uy * Math.cos(a) * wh.def.r * 0.93 - Math.sin(a) * rpx * 0.93);
-      bulb(ctx, x, y, (i & 1) === blink);
+  /**
+   * 밤의 테 전구를 장 FLOW개에 구워 둔다(화면을 돌렸을 때만 다시 굽는다). 전구는 테에 붙어 돌지 않고, 장을 돌려 쓰면 밝은 전구가 테를 따라 흐른다.
+   * 전구 사이가 6px쯤이라 빛이 이어져 고리로 보인다. 그 밑에 옅은 빛 띠를 한 줄 깐다.
+   */
+  private bakeRim(wh: Wheel) {
+    const { r } = wh.def;
+    const rpx = r * CELL;
+    const at = (a: number, k: number) => [wh.hx + wh.ux * Math.cos(a) * r * k, wh.hy + wh.uy * Math.cos(a) * r * k - Math.sin(a) * rpx * k] as const;
+    for (let f = 0; f < FLOW; f++) {
+      const tex = this.host.scene.textures.get(`__fairrim${f}`) as Phaser.Textures.CanvasTexture;
+      const ctx = tex.context;
+      ctx.clearRect(0, 0, tex.width, tex.height);
+      ctx.beginPath();
+      for (let s = 0; s <= 96; s++) {
+        const [x, y] = at((s / 96) * Math.PI * 2, 0.93);
+        if (s) ctx.lineTo(x + 1, y + 1);
+        else ctx.moveTo(x + 1, y + 1);
+      }
+      ctx.strokeStyle = 'rgba(255, 176, 96, 0.1)';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 206, 130, 0.2)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      for (let i = 0; i < NIGHT_BULBS; i++) {
+        const [x, y] = at((i / NIGHT_BULBS) * Math.PI * 2, 0.93);
+        bulb(ctx, Math.round(x), Math.round(y), i & 1 ? MINT : GOLD, flowLevel(i, f));
+      }
+      // 굴대의 큰 불
+      ctx.fillStyle = 'rgba(255, 190, 100, 0.16)';
+      ctx.fillRect(Math.round(wh.hx) - 7, Math.round(wh.hy) - 7, 16, 16);
+      bulb(ctx, Math.round(wh.hx), Math.round(wh.hy), GOLD, 2);
+      tex.refresh();
     }
-    bulb(ctx, Math.round(wh.hx), Math.round(wh.hy), true);
-    for (let i = 0; i < wh.def.cars; i++) {
-      const p = this.carAt(wh, i, turn);
-      const x = p.x - wh.wx + wh.hx;
-      const y = p.y - wh.wy + wh.hy;
-      ctx.fillStyle = 'rgba(255, 196, 110, 0.14)';
-      ctx.fillRect(x - 13, y + 4, 26, 30);
-      ctx.fillStyle = 'rgba(255, 214, 140, 0.4)';
-      ctx.fillRect(x - 9, y + 9, 18, 14);
+    wh.flow = -1;
+  }
+
+  /** 밤의 불빛을 한 걸음 옮긴다: 테는 구워 둔 장을 바꿔 끼우고, 살의 전구와 곤돌라 창의 불빛은 바퀴를 따라 돈다. 새로 그리는 것은 없다. */
+  private moveLights(wh: Wheel, flow: number, turn: number) {
+    if (flow !== wh.flow) wh.bulbs.setTexture(`__fairrim${(wh.flow = flow)}`);
+    const { r, cars } = wh.def;
+    const rpx = r * CELL;
+    for (let i = 0; i < cars; i++) {
+      const a = turn + (i / cars) * Math.PI * 2;
+      const run = Math.cos(a) * r;
+      const rise = Math.sin(a) * rpx;
+      SPOKE_AT.forEach((k, j) => wh.sparks[i * SPOKE_AT.length + j].setPosition(Math.round(wh.wx + wh.ux * run * k) + 1, Math.round(wh.wy + wh.uy * run * k - rise * k) + 1));
+      wh.glows[i].setPosition(Math.round(wh.wx + wh.ux * run), Math.round(wh.wy + wh.uy * run - rise) + 19);
     }
-    tex.refresh();
   }
 
   /**
@@ -463,26 +513,47 @@ export class FairRides {
   }
 }
 
-/** 전구 하나: 밝은 것은 흰 심과 둘레의 누런 빛, 어두운 것은 작은 주황 점 */
-function bulb(ctx: CanvasRenderingContext2D, x: number, y: number, bright: boolean) {
-  if (!bright) {
-    ctx.fillStyle = 'rgba(255, 150, 70, 0.3)';
-    ctx.fillRect(x - 1, y - 1, 4, 4);
-    ctx.fillStyle = 'rgba(255, 190, 100, 0.85)';
-    ctx.fillRect(x, y, 2, 2);
-    return;
+/** 흐름 장 f에서 전구 i의 밝기: 셋에 하나가 가장 밝고, 그 뒤가 중간, 나머지는 작게 켜져 있다 */
+function flowLevel(i: number, f: number): 0 | 1 | 2 {
+  const k = (i + f) % FLOW;
+  return k === 0 ? 2 : k === 1 ? 1 : 0;
+}
+
+/** 전구 하나(심은 (x, y)부터 2 × 2): 밝기 2는 흰 심과 넓은 빛, 1은 조금 작게, 0은 빛깔 점과 옅은 둘레 */
+function bulb(ctx: CanvasRenderingContext2D, x: number, y: number, [r, g, b]: Rgb, level: 0 | 1 | 2) {
+  const c = (a: number) => `rgba(${r}, ${g}, ${b}, ${a})`;
+  if (level === 2) {
+    ctx.fillStyle = c(0.2);
+    ctx.fillRect(x - 4, y - 4, 10, 10);
   }
-  ctx.fillStyle = 'rgba(255, 180, 80, 0.22)';
-  ctx.fillRect(x - 4, y - 4, 10, 10);
-  ctx.fillStyle = 'rgba(255, 200, 100, 0.4)';
-  ctx.fillRect(x - 2, y - 2, 6, 6);
-  ctx.fillStyle = 'rgba(255, 226, 150, 0.9)';
+  if (level >= 1) {
+    ctx.fillStyle = c(level === 2 ? 0.42 : 0.26);
+    ctx.fillRect(x - 2, y - 2, 6, 6);
+  }
+  ctx.fillStyle = c(level === 0 ? 0.36 : 0.9);
   ctx.fillRect(x - 1, y - 1, 4, 4);
-  ctx.fillStyle = '#fffbe8';
+  ctx.fillStyle = level === 0 ? c(0.95) : level === 1 ? `rgba(${(r + 255) >> 1}, ${(g + 255) >> 1}, ${(b + 255) >> 1}, 1)` : '#fffbe8';
   ctx.fillRect(x, y, 2, 2);
 }
 
-/** 회전목마 지붕 끝의 밤 불빛 한 장(장 0과 1은 켜진 전구가 엇갈린다) */
+/** 살의 전구 둘과 곤돌라 창의 불빛을 한 장에 구워 둔다(조각 이름 gold, mint, glow). 한 번만 만든다. */
+function lightSheet(scene: Phaser.Scene) {
+  if (scene.textures.exists(LIGHTS)) return;
+  const tex = scene.textures.createCanvas(LIGHTS, 56, 32)!;
+  const ctx = tex.context;
+  bulb(ctx, 5, 5, GOLD, 1);
+  bulb(ctx, 19, 5, MINT, 1);
+  ctx.fillStyle = 'rgba(255, 196, 110, 0.14)';
+  ctx.fillRect(28, 0, 26, 30);
+  ctx.fillStyle = 'rgba(255, 214, 140, 0.4)';
+  ctx.fillRect(32, 5, 18, 14);
+  tex.add('gold', 0, 0, 0, 12, 12);
+  tex.add('mint', 0, 14, 0, 12, 12);
+  tex.add('glow', 0, 28, 0, 26, 30);
+  tex.refresh();
+}
+
+/** 회전목마 지붕 끝의 밤 불빛 한 장(관람차 테와 같은 두 빛깔, 같은 흐름) */
 function eaveBulbs(frame: number) {
   const canvas = document.createElement('canvas');
   canvas.width = EAVE_RX * 2 + 12;
@@ -492,7 +563,7 @@ function eaveBulbs(frame: number) {
     const a = (i / EAVE_BULBS) * Math.PI * 2;
     // 뒤쪽 반은 지붕에 가려 보이지 않는다
     if (Math.sin(a) < -0.25) continue;
-    bulb(ctx, Math.round(canvas.width / 2 + Math.cos(a) * EAVE_RX), Math.round(canvas.height / 2 + Math.sin(a) * EAVE_RY), (i & 1) === frame);
+    bulb(ctx, Math.round(canvas.width / 2 + Math.cos(a) * EAVE_RX), Math.round(canvas.height / 2 + Math.sin(a) * EAVE_RY), i & 1 ? MINT : GOLD, flowLevel(i, frame));
   }
   return canvas;
 }
