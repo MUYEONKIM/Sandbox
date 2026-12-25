@@ -137,12 +137,12 @@ export const SCHOOL_ROOMS = {
       ['city/sc-r-globe', 0, 12, 1, 1],
       ['city/sc-r-plant', 0, 1, 1, 1],
       ['city/sc-r-water', 17, 2, 1, 1],
+      ['city/sc-r-cart', 17, 8, 1, 1],
     ],
     furniture: [
       ['rd_plant_tall', 0, 13],
       ['rd_tv_big_2', 0, 0],
-      ['rd_bookcase_small_3', 17, 8],
-      ['rd_bookcase_small_3', 17, 9],
+      ['rd_cushion_check', 16, 9],
       ['rd_beanbag', 15, 10],
       ['rd_cushion_check', 14, 11],
       ['rd_cushion_rose', 16, 12],
@@ -245,6 +245,7 @@ export const SCHOOL_ROOMS = {
       [11, 2, 16, 12, 'dais'],
       [13, 2, 16, 12, 'stage'],
       [0, 6, 3, 13, 'honey'],
+      [4, 9, 8, 11, 'moss_rug'],
     ],
     walls: [
       ['left', 'chalk', 1.5, 4],
@@ -282,6 +283,9 @@ export const SCHOOL_ROOMS = {
       ['city/sc-r-mstand', 11, 8, 1, 1],
       ['city/sc-r-mstand', 6, 3, 1, 1],
       ['city/sc-r-plant', 17, 13, 1, 1],
+      // 앞쪽 깔개: 둘이 맞춰 보는 자리
+      ['city/sc-r-mstand', 6, 10, 1, 1],
+      ['city/sc-r-cello', 8, 9, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_2', 12, 3],
@@ -302,6 +306,8 @@ export const SCHOOL_ROOMS = {
       ['rd_bench_wood_2', 8, 13],
       ['rd_plant_monstera', 12, 13],
       ['rd_stool_round', 2, 11],
+      ['rd_chair_wood_2', 5, 9],
+      ['rd_chair_wood_2', 5, 11],
     ],
   },
   // ───────── 도서실 22 × 16 ─────────
@@ -488,8 +494,9 @@ export const SCHOOL_ROOMS = {
       ['city/sc-r-notes-x', 0, 2, 1, 2],
       ['city/sc-r-toys-x', 0, 5, 1, 2],
       ['city/sc-r-hoops', 0, 8, 1, 1],
-      ['city/ch-gondola-a', 3, 5, 3, 1],
-      ['city/ch-gondola-c', 3, 7, 3, 1],
+      ['city/sc-r-newbooks', 3, 5, 2, 1],
+      ['city/sc-r-newbooks', 3, 7, 2, 1],
+      ['city/sc-r-cart', 5, 7, 1, 1],
       ['city/sc-r-capsule', 11, 1, 1, 1],
       ['city/sc-r-capsule', 11, 8, 1, 1],
       ['city/sc-balls', 10, 9, 1, 1],
