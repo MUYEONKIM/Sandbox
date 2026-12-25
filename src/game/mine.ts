@@ -257,6 +257,8 @@ export interface MineHooks {
   guard(image: Phaser.GameObjects.Image): void;
   setSolid(x: number, y: number, on: boolean): void;
   walkable(x: number, y: number): boolean;
+  /** 휴대폰: 누른 것까지 걸어간다 */
+  walkTo(tile: { x: number; y: number }): void;
   toast(title: string, detail?: string): void;
   /** F나 화면을 누르고 있는지 */
   held(): boolean;
@@ -286,6 +288,8 @@ export class Mine {
   private target: MineNode | null = null;
   private busy = false;
   private moving = false;
+  /** 휴대폰: 눌러서 걸어가는 중인 것. 서면 F와 같은 일을 할 수 있는 칸들 */
+  private goal: { x: number; y: number }[] | null = null;
   state: MineState | null = null;
 
   constructor(
@@ -320,6 +324,7 @@ export class Mine {
   enter(id: string) {
     this.images.clear();
     this.target = null;
+    this.goal = null;
     this.moving = false;
     if (id === 'quarry') {
       for (const door of MINE_DOOR) {
@@ -611,7 +616,8 @@ export class Mine {
     }
     if (node.k === 'soft') {
       const key = 'mine-s-softBroken';
-      if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, paintFrame('softBroken').canvas);
+      // 채석장에서 미리 올리는 길(warm)과 같은 길로 올린다(따로 올리면 같은 이름을 두 번 올리려다 콘솔 오류가 난다).
+      this.hooks.warm(key, () => paintFrame('softBroken'));
       image.setTexture(key);
       return;
     }
@@ -676,13 +682,67 @@ export class Mine {
     return true;
   }
 
-  /** 휴대폰: 맞닿은 바위나 광맥을 눌렀으면 친다(누르고 있는 동안 이어 침). 받았으면 true라 그쪽으로 걷지 않는다 */
-  tap(goal: { x: number; y: number }) {
-    if (!this.inside || !current) return false;
-    const node = this.near(goal);
-    if (!node) return false;
-    this.start(node);
+  /**
+   * 휴대폰: 누른 칸이나 그림(wx, wy). 맞닿은 바위나 광맥이면 치고(누르고 있는 동안 이어 침), 굴 입구·수직갱·모닥불·승강기면 F와 같은 일을 한다.
+   * 멀면 그 앞까지 걸어가서 한다. 받았으면 true
+   */
+  tap(goal: { x: number; y: number }, wx: number, wy: number) {
+    this.goal = null;
+    if (this.inside && current) {
+      const node = this.near(goal);
+      if (node) {
+        this.start(node);
+        return true;
+      }
+    }
+    const stands = this.standsFor(goal, wx, wy);
+    if (!stands?.length) return false;
+    const me = this.hooks.me().tile;
+    if (stands.some((t) => t.x === me.x && t.y === me.y)) return this.key();
+    const far = (t: { x: number; y: number }) => Math.max(Math.abs(t.x - me.x), Math.abs(t.y - me.y));
+    this.goal = stands;
+    this.hooks.walkTo(stands.reduce((a, b) => (far(b) < far(a) ? b : a)));
     return true;
+  }
+
+  /** 걷다가 멈춘 칸: 눌러서 걸어온 것 앞이면 쓴다. */
+  arrived(tile: { x: number; y: number }) {
+    const goal = this.goal;
+    this.goal = null;
+    if (goal?.some((t) => t.x === tile.x && t.y === tile.y)) this.key();
+  }
+
+  private isShaft(cell: { x: number; y: number }) {
+    const shaft = current?.layout.shaft;
+    return !!shaft && cell.x === shaft[0] + MINE_AT.x && cell.y === shaft[1] + MINE_AT.y;
+  }
+
+  /** 누른 것이 굴 입구·수직갱·모닥불·승강기면 그것을 쓸 때 서는 칸들(key와 같은 범위) */
+  private standsFor(cell: { x: number; y: number }, wx: number, wy: number) {
+    // 그림은 칸 위로 솟아 있으므로 누른 점이 그림 위인지도 본다.
+    const on = (x: number, y: number, half: number, tall: number) => {
+      if (cell.x === x && cell.y === y) return true;
+      const at = tileCenter(x, y);
+      return Math.abs(wx - at.x) <= half && wy <= at.y + 8 && wy >= at.y - tall;
+    };
+    if (this.hooks.mapId() === 'quarry') {
+      const [a, b] = MINE_DOOR;
+      const arch = viewTurn() === 0 || viewTurn() === 3;
+      return on(a.x, a.y, 0, 0) || on(b.x, b.y, arch ? 26 : 0, arch ? 48 : 0) ? [...MINE_DOOR] : null;
+    }
+    if (!this.inside || !current) return null;
+    const { shaft, fire, lift } = current.layout;
+    if (shaft && on(shaft[0] + MINE_AT.x, shaft[1] + MINE_AT.y, 0, 0)) return [{ x: shaft[0] + MINE_AT.x, y: shaft[1] + MINE_AT.y }];
+    for (const [thing, tall] of [[fire, 24], [lift, 48]] as const) {
+      if (!thing) continue;
+      const x = thing[0] + MINE_AT.x;
+      const y = thing[1] + MINE_AT.y;
+      if (!on(x, y, 18, tall)) continue;
+      const stands: { x: number; y: number }[] = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.hooks.walkable(x + dx, y + dy)) stands.push({ x: x + dx, y: y + dy });
+      return stands;
+    }
+    return null;
   }
 
   /**
@@ -693,7 +753,10 @@ export class Mine {
     if (!this.inside || !current) return false;
     for (const lift of [0, 8, 16]) {
       const g = ground(wx, wy + lift);
-      const node = this.near({ x: Math.floor(g.gx), y: Math.floor(g.gy) });
+      const cell = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
+      // 수직갱 칸을 눌렀으면 그 아래쪽 바위로 넘기지 않는다(tap이 내려가기로 받음).
+      if (!lift && this.isShaft(cell)) return false;
+      const node = this.near(cell);
       if (!node) continue;
       this.start(node);
       return true;

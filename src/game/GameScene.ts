@@ -1183,6 +1183,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.world.map.solid[x + y * this.world.map.size] = on ? 1 : 0;
     },
     walkable: (x, y) => this.world.isWalkable(x, y),
+    walkTo: (tile) => {
+      this.workGoal = null;
+      this.walkTo(tile);
+    },
     toast: (title, detail) => void this.hud.toast(title, detail ?? ''),
     held: () => this.keys.workHeldSince !== null || this.input.manager.pointers.some((p) => p.isDown && !p.rightButtonDown()),
     hp: (hp) => this.onHp(this.session.profile.id, hp, null),
@@ -5210,6 +5214,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (wasMoving && !this.route.length) this.transit.arrived(this.me.tile);
     if (wasMoving && !this.route.length) this.sights.arrived(this.me.tile);
     if (wasMoving && !this.route.length) this.plays.arrived(this.me.tile);
+    if (wasMoving && !this.route.length) this.mine.arrived(this.me.tile);
     if (this.plays.running) this.plays.tick(this.me.tile);
     if (wasMoving) this.fishing.arrived(this.me.tile, this.route.length);
     // 트리 앞 칸에 막 섰다(트리를 눌러 걸어온 때만): 꾸미기 창(2026-12-04)
@@ -5426,7 +5431,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const spot = this.tappedSpot(wx, wy, goal);
     // 직접 하는 낚시의 물 칸을 눌렀으면 그쪽이 먼저다(자원 칸 자체를 누른 것은 예전 일, game/fishing.ts).
-    if (this.mine.tap(goal)) return;
+    if (this.mine.tap(goal, wx, wy)) return;
     if (!(spot && spot.x === goal.x && spot.y === goal.y) && this.fishing.tap(goal)) return;
     if (spot) {
       this.workAt(spot);
