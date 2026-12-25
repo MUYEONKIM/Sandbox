@@ -88,10 +88,10 @@ export const NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
     { id: 'apprentice', name: '견습 대장장이', x: 28, y: 27, face: '+y', opens: 'forge-shop', stand: { x: 28, y: 29 }, row: 2, action: { frames: [2, 3, 4, 4], frameMs: 240 } },
   ],
   labor: [
-    { id: 'labor', name: '노동청 직원', x: 21, y: 16, face: '+y', opens: 'office', stand: { x: 22, y: 18 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },
+    { id: 'labor', name: '노동청 직원', x: 22, y: 17, face: '+y', opens: 'office', stand: { x: 22, y: 19 }, row: 3, action: { frames: [2, 3, 4, 4], frameMs: 150 } },
   ],
   farmcoop: [
-    { id: 'coop', name: '농부아저씨', x: 22, y: 16, face: '+y', opens: 'coop', stand: { x: 22, y: 18 }, row: 4, action: COOP_CLERK_ACTION },
+    { id: 'coop', name: '농부아저씨', x: 32, y: 18, face: '+y', opens: 'coop', stand: { x: 32, y: 20 }, row: 4, action: COOP_CLERK_ACTION },
   ],
   // 성형외과 의사(2026-12-06 사용자 "거기서 의사선생님한테 말걸면 창이 뜨는거로"): 진료 책상 뒤에서 캐릭터 꾸미기 창을 연다. 자리는 노동청 직원과 같은 꼴(제가 정한 것).
   clinic: [

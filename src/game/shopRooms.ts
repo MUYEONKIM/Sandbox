@@ -166,7 +166,149 @@ const SMITHY: ShopRoom = {
   ],
 };
 
-export const SHOP_ROOMS = { mart: MART, smithy: SMITHY } as const satisfies Record<string, ShopRoom>;
+/**
+ * 노동청(22 × 18칸): 일자리 센터. 뒤 오른쪽 벽 앞에 창구 셋(뒤는 서류장과 복사기), 그 옆 벽에 일자리 벽보판과 작업복 보관함,
+ * 왼쪽 벽을 따라 대기 의자, 가운데 상담 칸막이 책상 셋(깔개), 앞 왼쪽은 안전 교육 자리(화이트보드와 의자), 앞 오른쪽은 쉬는 자리.
+ */
+const LABOR: ShopRoom = {
+  size: [22, 18],
+  out: 9,
+  zones: [
+    [1, 0, 13, 2, 'cream_tile'],
+    [4, 7, 13, 10, 'navy_rug'],
+    [0, 12, 7, 17, 'honey'],
+    [15, 12, 20, 16, 'green_rug'],
+  ],
+  walls: [
+    ['left', 'sash', 15, 2],
+    ['right', 'sash', 19.5, 2],
+  ],
+  props: [
+    // 창구 셋과 그 뒤
+    ['shoproom/lcount', 2, 3, 3, 1],
+    ['shoproom/lcount', 6, 3, 3, 1],
+    ['shoproom/lcount', 10, 3, 3, 1],
+    ['shoproom/files', 1, 0, 2, 1],
+    ['shoproom/copier', 3, 0, 2, 1],
+    ['shoproom/files', 9, 0, 2, 1],
+    ['shoproom/kiosk', 14, 4, 1, 1],
+    // 일자리 벽보판, 작업복과 안전모
+    ['shoproom/jobboard', 14, 0, 2, 1],
+    ['shoproom/jobboard', 16, 0, 2, 1],
+    ['city/pk-r-vests', 18, 0, 2, 1],
+    ['shoproom/helmets', 20, 0, 2, 1],
+    // 대기 의자(왼쪽 벽)
+    ['city/tw-seats-x', 0, 4, 1, 3],
+    ['shoproom/leaflets', 0, 7, 1, 1],
+    ['city/tw-seats-x', 0, 8, 1, 3],
+    // 상담 칸막이 책상
+    ['shoproom/cubicle', 5, 8, 2, 1],
+    ['shoproom/cubicle', 8, 8, 2, 1],
+    ['shoproom/cubicle', 11, 8, 2, 1],
+    // 안전 교육 자리
+    ['shoproom/whiteboard', 2, 12, 2, 1],
+    ['shoproom/worktools', 5, 12, 2, 1],
+    // 쉬는 자리
+    ['shoproom/sidetable', 15, 13, 1, 1],
+    ['city/tw-rope', 15, 5, 2, 1],
+    // 벽보판 앞 서서 적는 탁자, 가운데 대기 의자
+    ['city/pk-r-standtable', 17, 4, 2, 1],
+    ['city/tw-seats', 9, 13, 3, 1],
+    ['city/tw-seats', 9, 15, 3, 1],
+  ],
+  furniture: [
+    ['rd_chair_office_1', 3, 1],
+    ['rd_chair_office_1', 11, 1],
+    ['rd_bookshelf_tall_1', 5, 0],
+    ['rd_bookshelf_tall_1', 6, 0],
+    ['rd_plant_monstera', 12, 0],
+    ['rd_water_cooler_1', 13, 0],
+    ['rd_chair_wood_3', 1, 14],
+    ['rd_chair_wood_3', 2, 14],
+    ['rd_chair_wood_3', 3, 14],
+    ['rd_chair_wood_3', 4, 14],
+    ['rd_chair_wood_3', 2, 16],
+    ['rd_chair_wood_3', 3, 16],
+    ['rd_chair_wood_3', 5, 16],
+    ['rd_plant_tall', 0, 17],
+    ['rd_plant_palm', 0, 11],
+    ['rd_sofa_two_1', 16, 13],
+    ['rd4_table_oak_low', 17, 15],
+    ['rd_armchair_4', 19, 15],
+    ['rd_plant_rubber', 20, 12],
+    ['rd_plant_monstera', 21, 17],
+    ['rd_umbrella_stand_1', 21, 12],
+    ['rd_coat_rack', 21, 6],
+    ['rd_recycle_bins_4', 13, 17],
+  ],
+};
+
+/**
+ * 농협(22 × 18칸): 농부아저씨의 가게. 뒤 오른쪽 벽에 씨앗 서랍장과 농기구, 달걀과 꿀, 계산대는 문에서 곧게 보이는 뒤쪽,
+ * 왼쪽 벽에 모종 온실과 모종 탁자, 앞 왼쪽에 짚단·저울·경운기, 앞 오른쪽에 수확물 매대.
+ * 가운데 마당(x 6~14, y 10~14)과 (0, 4), (4, 12), (5, 2)에는 플레이어가 놓은 블록이 있어 아무것도 놓지 않는다(round7 links.md).
+ */
+const FARMCOOP: ShopRoom = {
+  size: [22, 18],
+  out: 9,
+  zones: [
+    [6, 10, 14, 14, 'straw'],
+    [0, 6, 4, 10, 'cream_tile'],
+    [13, 1, 18, 5, 'green_rug'],
+    [15, 11, 21, 17, 'honey'],
+  ],
+  walls: [
+    ['left', 'sash', 1.5, 2],
+    ['right', 'sash', 19.5, 2],
+  ],
+  props: [
+    // 뒤 오른쪽 벽
+    ['shoproom/seeds', 1, 0, 2, 1],
+    ['shoproom/seeds', 3, 0, 2, 1],
+    ['shoproom/farmtools', 6, 0, 2, 1],
+    ['city/hm-potshelf', 8, 0, 1, 1],
+    ['shoproom/eggs', 10, 0, 2, 1],
+    ['shoproom/seeds', 14, 0, 2, 1],
+    ['shoproom/churns', 17, 0, 2, 1],
+    ['shoproom/ccount', 14, 3, 3, 1],
+    // 왼쪽 벽: 온실과 모종
+    ['city/hm-greenhouse', 0, 6, 2, 2],
+    ['shoproom/potting', 0, 9, 2, 1],
+    ['shoproom/barrow', 3, 8, 2, 1],
+    // 앞 왼쪽: 짚단, 저울, 경운기
+    ['shoproom/scale', 1, 12, 2, 1],
+    ['shoproom/hay', 0, 14, 2, 1],
+    ['shoproom/hay', 0, 16, 2, 1],
+    ['shoproom/tiller', 3, 15, 2, 1],
+    ['kroom/barrel', 3, 17, 1, 1],
+    ['city/pk-r-crates', 5, 17, 1, 1],
+    // 가운데 뒤: 과일과 자루
+    ['city/ch-fruit', 8, 6, 2, 1],
+    ['city/ch-sacks', 10, 6, 1, 1],
+    ['city/ch-sacks', 7, 3, 1, 1],
+    ['kroom/crates', 8, 3, 1, 1],
+    // 앞 오른쪽: 수확물 매대
+    ['city/ch-produce', 16, 12, 3, 1],
+    ['city/ch-fruit', 16, 15, 2, 1],
+    ['city/ch-fruit', 19, 15, 2, 1],
+    ['city/pk-r-crates', 20, 12, 1, 1],
+    ['city/ch-jars', 15, 17, 1, 1],
+    ['city/ch-produce-x', 21, 4, 1, 3],
+    ['shoproom/hay', 3, 13, 2, 1],
+    ['city/ch-sacks', 6, 16, 1, 1],
+  ],
+  furniture: [
+    ['rd_desk_drawer_1', 19, 2],
+    ['rd_chair_office_1', 19, 1],
+    ['rd_chair_wood_3', 19, 3],
+    ['rd_plant_tall', 21, 0],
+    ['rd_plant_monstera', 12, 0],
+    ['rd_plant_palm', 21, 17],
+    ['rd_bench_wood_1', 10, 16],
+  ],
+};
+
+export const SHOP_ROOMS = { mart: MART, smithy: SMITHY, labor: LABOR, farmcoop: FARMCOOP } as const satisfies Record<string, ShopRoom>;
 export type ShopRoomId = keyof typeof SHOP_ROOMS;
 
 export const isShopRoom = (id: unknown): id is ShopRoomId => typeof id === 'string' && Object.hasOwn(SHOP_ROOMS, id);
@@ -195,8 +337,7 @@ const EXTRA_PROPS: Readonly<Record<string, readonly PropRow[]>> = {
   tower1: [
     ['city/pk-r-case', 23, 15, 2, 1],
     ['city/tw-shelf', 21, 13, 2, 1],
-    ['city/tw-shelf', 23, 13, 2, 1],
-    ['city/tw-rack', 32, 21, 1, 1],
+    ['city/tw-rack', 26, 31, 1, 1],
   ],
 };
 

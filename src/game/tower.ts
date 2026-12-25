@@ -394,8 +394,8 @@ export const EXIT_DOORS: Partial<Record<TowerId, { u: number; v: number; row: nu
   // 상점(2026-12-25 다시 꾸미기): 자리는 방 크기와 문 칸에서 셈한다(shopRooms.ts).
   mart: shopExitArt('mart', 0),
   smithy: shopExitArt('smithy', 81),
-  labor: { u: 80, v: 103, row: 162 },
-  farmcoop: { u: 80, v: 103, row: 243 },
+  labor: shopExitArt('labor', 162),
+  farmcoop: shopExitArt('farmcoop', 243),
   casino: { u: 112, v: 151, row: 324 },
   exchange: { u: -160, v: 151, row: 405 },
   tower1: { u: 128, v: 175, row: 486 },
@@ -469,29 +469,13 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
     ...props('villa/tub-blue', 1, 1, [4, 14]),
     ...props('villa/bench', 2, 2, [12, 10]),
   ],
-  labor: [
-    ...props('labor-counter', 3, 1, [21, 17]),
-    ...props('labor-lockers', 2, 1, [15, 15], [27, 15]),
-    ...props('labor-toolrack', 2, 1, [25, 15]),
-    ...props('labor-bench-x', 1, 2, [15, 19], [15, 22], [15, 25]),
-    ...props('labor-ticket', 1, 1, [27, 20]),
-    ...props('office-cooler-x', 1, 1, [15, 17]),
-  ],
+  labor: shopProps('labor'),
   clinic: CLINIC_PROPS,
   // 주방(2026-12-24 다시 꾸미기): 설비와 식탁 자리는 kitchenRoom.ts
   kitchen: KITCHEN_PROPS,
   mart: shopProps('mart'),
   smithy: shopProps('smithy'),
-  farmcoop: [
-    ...props('coop-counter', 3, 1, [21, 17]),
-    ...props('coop-seeds', 2, 1, [15, 15]),
-    ...props('coop-seedlings', 2, 1, [17, 15]),
-    ...props('coop-sacks', 1, 1, [25, 15], [27, 15], [15, 20], [15, 27], [28, 19]),
-    ...props('coop-crates', 1, 1, [26, 15], [28, 15], [15, 21], [28, 25]),
-    ...props('coop-seeds-x', 1, 2, [15, 17]),
-    ...props('coop-seedlings-x', 1, 2, [15, 23]),
-    ...props('coop-scale-x', 1, 1, [15, 26]),
-  ],
+  farmcoop: shopProps('farmcoop'),
 };
 
 /** 노동청 안의 화분(나무처럼 칸 가운데에 섬) */
@@ -723,8 +707,9 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     zones: SHOP_ROOMS.smithy.zones,
     decor: SHOP_ROOMS.smithy.walls,
   },
-  labor: { ...plain, number: null, style: 'labor', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
-  farmcoop: { ...plain, number: null, style: 'farmcoop', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
+  // 노동청과 농협 안(2026-12-25 다시 꾸미기): 22 × 18칸, 구역과 소품은 shopRooms.ts
+  labor: { ...plain, number: null, style: 'labor', area: shopArea('labor'), doorways: [], portals: exitDoorPortals(shopArea('labor'), 'x', shopExitAt('labor')), zones: SHOP_ROOMS.labor.zones, decor: SHOP_ROOMS.labor.walls },
+  farmcoop: { ...plain, number: null, style: 'farmcoop', area: shopArea('farmcoop'), doorways: [], portals: exitDoorPortals(shopArea('farmcoop'), 'x', shopExitAt('farmcoop')), zones: SHOP_ROOMS.farmcoop.zones, decor: SHOP_ROOMS.farmcoop.walls },
   // 성형외과 안(2026-12-06): 노동청·농협과 같은 14×14칸, 나가는 문도 같은 자리
   clinic: { ...plain, number: null, style: 'clinic', area: SHOP_ROOM, doorways: [], portals: exitDoorPortals(SHOP_ROOM, 'x', 22) },
   // 주방 안(2026-12-24 다시 꾸미기): 22 × 18칸, 나가는 문은 앞 오른쪽 변 y 23~25(홀 쪽)

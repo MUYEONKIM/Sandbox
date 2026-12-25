@@ -117,10 +117,10 @@ const DECOR: Readonly<Record<string, MapDecor>> = {
   // 7·8층 왼쪽 벽은 창문 벽 위 띠다.
   tower7: { walls: garlands(3, 3, 31, 40), floor: [F('tree-small', 61, 57), F('gifts', 62, 57), F('poinsettia', 54, 57)] },
   tower8: { walls: garlands(3, 3, 31, 40), floor: [F('tree-small', 39, 3), F('gifts', 40, 3)] },
-  labor: { walls: garlands(15, 15, 7), floor: [F('tree-small', 24, 15), F('poinsettia', 15, 24)] },
+  labor: { walls: garlands(15, 15, 11, 9), floor: [F('tree-small', 29, 20), F('poinsettia', 15, 28)] },
   mart: { walls: garlands(15, 15, 11, 9), floor: [F('tree-small', 35, 30), F('gifts', 35, 31)] },
   smithy: { walls: [...garlands(15, 15, 10, 9), L('wreath-l', 15, 22.5, 60)], floor: [F('tree-small', 33, 15), F('gifts', 32, 15)] },
-  farmcoop: { walls: [...garlands(15, 15, 7), L('wreath-l', 15, 22, 60)], floor: [F('tree-small', 24, 15), F('poinsettia', 19, 15)] },
+  farmcoop: { walls: [...garlands(15, 15, 11, 9), L('wreath-l', 15, 22, 60)], floor: [F('tree-small', 28, 15), F('poinsettia', 35, 15)] },
   // 성형외과(2026-12-06, 노동청과 같은 꼴, 자리는 제가 정한 것: 소품·의사·문 앞을 비킨 뒤 벽 쪽)
   clinic: { walls: garlands(15, 15, 7), floor: [F('tree-small', 24, 15), F('poinsettia', 15, 22)] },
   exchange: { walls: garlands(13, 13, 9), floor: [F('tree-small', 14, 13), F('poinsettia', 30, 14)] },
