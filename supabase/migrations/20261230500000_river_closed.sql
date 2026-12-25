@@ -100,8 +100,8 @@ insert into public.map_closed_rows (map, y, cells) values
   ('riverbridge', 10, '1111111111111111111111111111'),
   ('riverbridge', 11, '1111111111111111111111111111'),
   ('riverbridge', 12, '1111111111111111111111111111'),
-  ('riverbridge', 13, '1110111001101tt1011001101100'),
-  ('riverbridge', 14, '1110000000000000000000000010'),
+  ('riverbridge', 13, '1110111001101tt1010000101000'),
+  ('riverbridge', 14, '1110000000000000001001001010'),
   ('riverbridge', 15, '111000000100tttt001000001010'),
   ('riverbridge', 16, '1110101100001111011001000000'),
   ('riverbridge', 17, '1110110101101111000000100100'),
@@ -131,11 +131,11 @@ select
     from public.map_closed_rows r where r.map = 'cityriver')
     and (select count(*) = 30 and min(r.y) = 0 and max(r.y) = 29 and min(char_length(r.cells)) = 30 and max(char_length(r.cells)) = 30 and md5(string_agg(r.cells, '' order by r.y)) = '982f76303218790da3768ad71508d7ff'
     from public.map_closed_rows r where r.map = 'riverdock')
-    and (select count(*) = 28 and min(r.y) = 0 and max(r.y) = 27 and min(char_length(r.cells)) = 28 and max(char_length(r.cells)) = 28 and md5(string_agg(r.cells, '' order by r.y)) = 'c6b05f2a7a4a4869ccbc2089b56a0f57'
+    and (select count(*) = 28 and min(r.y) = 0 and max(r.y) = 27 and min(char_length(r.cells)) = 28 and max(char_length(r.cells)) = 28 and md5(string_agg(r.cells, '' order by r.y)) = '49efe77da3b40c1f5f65456041fcc16a'
     from public.map_closed_rows r where r.map = 'riverbridge') as board_match,
   public.map_block_open('cityriver', 14, 14, 0, 'stone') and public.map_block_open('cityriver', 14, 14, 0, 'rd_tile_birch') and not public.map_block_open('cityriver', 41, 14, 0, 'stone') and not public.map_block_open('cityriver', 41, 14, 0, 'rd_tile_birch') and not public.map_block_open('cityriver', 44, 1, 0, 'rd_tile_birch') and not public.map_block_open('cityriver', 1, 28, 0, 'rd_tile_birch') and public.map_block_open('cityriver', 14, 15, 0, 'rd_tile_birch') and not public.map_block_open('cityriver', 14, 15, 0, 'stone') and not public.map_block_open('cityriver', 14, 15, 1, 'rd_tile_birch') and not public.map_block_open('cityriver', 16, 23, 0, 'rd_tile_birch')
     and public.map_block_open('riverdock', 10, 16, 0, 'stone') and public.map_block_open('riverdock', 10, 16, 0, 'rd_tile_birch') and not public.map_block_open('riverdock', 10, 15, 0, 'stone') and not public.map_block_open('riverdock', 10, 15, 0, 'rd_tile_birch') and not public.map_block_open('riverdock', 30, 1, 0, 'rd_tile_birch') and not public.map_block_open('riverdock', 1, 30, 0, 'rd_tile_birch') and public.map_block_open('riverdock', 12, 16, 0, 'rd_tile_birch') and not public.map_block_open('riverdock', 12, 16, 0, 'stone') and not public.map_block_open('riverdock', 12, 16, 1, 'rd_tile_birch') and not public.map_block_open('riverdock', 22, 16, 0, 'rd_tile_birch')
-    and public.map_block_open('riverbridge', 9, 14, 0, 'stone') and public.map_block_open('riverbridge', 9, 14, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 26, 14, 0, 'stone') and not public.map_block_open('riverbridge', 26, 14, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 28, 1, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 1, 28, 0, 'rd_tile_birch') and public.map_block_open('riverbridge', 12, 15, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 12, 15, 0, 'stone') and not public.map_block_open('riverbridge', 12, 15, 1, 'rd_tile_birch') and not public.map_block_open('riverbridge', 22, 13, 0, 'rd_tile_birch') as rule_ok,
+    and public.map_block_open('riverbridge', 9, 14, 0, 'stone') and public.map_block_open('riverbridge', 9, 14, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 18, 14, 0, 'stone') and not public.map_block_open('riverbridge', 18, 14, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 28, 1, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 1, 28, 0, 'rd_tile_birch') and public.map_block_open('riverbridge', 12, 15, 0, 'rd_tile_birch') and not public.map_block_open('riverbridge', 12, 15, 0, 'stone') and not public.map_block_open('riverbridge', 12, 15, 1, 'rd_tile_birch') and not public.map_block_open('riverbridge', 22, 13, 0, 'rd_tile_birch') as rule_ok,
   (select count(*) = 47 and md5(string_agg(r.cells, '' order by r.y)) = '5ccac333249a683f0db1a919bbad9187' from public.map_closed_rows r where r.map = 'cityhomes') as homes_same,
   (select count(*) = 34 and md5(string_agg(r.cells, '' order by r.y)) = 'e44ef091a9de1603f5828ffa1ed56b91' from public.map_closed_rows r where r.map = 'citydown') as crossing_same,
   coalesce(nullif(current_setting('river_out.other_maps', true), ''), (select md5(coalesce(string_agg(r.map || ':' || r.y || ':' || r.cells, ',' order by r.map, r.y), '')) from public.map_closed_rows r where r.map not in ('cityriver', 'riverdock', 'riverbridge')))

@@ -69,6 +69,8 @@ export interface Outland {
   flat?: true;
   /** flat과 함께 쓴다. 맵 끝에서 단이 바뀌는 자리의 경계를 맵 밖으로 곧게 잇는다(적지 않으면 낮은 단이 대각으로 번져 경계가 톱니로 보인다, 2026-12-25). */
   square?: true;
+  /** 넓은 물이 맵 테두리를 따라 번지지 않게 한다(2026-12-25 강변: 강이 맵 옆으로만 이어지고 둑을 돌아 도랑처럼 감기지 않게). */
+  stillWaters?: true;
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
 }
@@ -236,7 +238,7 @@ function flood({ span, land, away, wet }: WaterGrid, data: HillMap, hill: Hill, 
   const beyond = (x: number, y: number) =>
     (out.waters ?? []).every((w) => 'sea' in w && w.reach !== undefined && (w.sea === 'south' ? y - w.at : w.sea === 'north' ? w.at - y : w.sea === 'east' ? x - w.at : w.at - x) < -w.reach);
   const todo: number[] = [];
-  for (let k = 0; k < span * span; k++) if (wet[k]) todo.push(k);
+  if (!out.stillWaters) for (let k = 0; k < span * span; k++) if (wet[k]) todo.push(k);
   while (todo.length) {
     const k = todo.pop()!;
     for (const s of [1, -1, span, -span]) {
