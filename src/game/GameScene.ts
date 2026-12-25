@@ -78,6 +78,7 @@ import { addFrameOnce, townTileFrame } from '../townTiles';
 import { TOWN_SNOW_FRAMES } from '../townDecor';
 import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
+import { villaFurniture } from './villaRooms';
 import { KITCHEN_FURNITURE } from './kitchenRoom';
 import { FORGE_GLOW, FORGE_GLOW_AT, isShopRoom, shopFurniture, shopRoomSprites, SHOP_VIEW_ROOMS } from './shopRooms';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
@@ -2753,6 +2754,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (id === 'kitchen') this.showCafeFurniture(KITCHEN_FURNITURE);
     // 시작마을 가게 안 가구(2026-12-25, shopRooms.ts): 같은 길
     else if (isShopRoom(id)) this.showCafeFurniture(shopFurniture(id));
+    // 빌라 로비와 2층 복도의 가구(2026-12-25, villaRooms.ts): 같은 길
+    else if (villaFurniture(id).length) this.showCafeFurniture(villaFurniture(id));
     else if (roomFurniture(id).length) this.showCafeFurniture(roomFurniture(id));
     else if (dressFurniture(id).length) this.showCafeFurniture(dressFurniture(id));
     this.transit.enter(id);

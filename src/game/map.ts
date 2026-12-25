@@ -4,6 +4,7 @@ import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
 import { KITCHEN_FURNITURE } from './kitchenRoom';
 import { isShopRoom, shopFurniture } from './shopRooms';
+import { villaFurniture } from './villaRooms';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { CAMP_TREES } from './campfire';
@@ -237,6 +238,12 @@ export function generateMap(id: MapId): GameMap {
     // 주방 안 가구(2026-12-24, kitchenRoom.ts)도 같은 길이다.
     // 시작마을 가게 안 가구(2026-12-25, shopRooms.ts)도 같은 길이다.
     for (const { id: block, x, y } of id === 'kitchen' ? KITCHEN_FURNITURE : isShopRoom(id) ? shopFurniture(id) : homeFurniture(id)) {
+      if (isFlat(block)) continue;
+      const { x0, y0, a, b } = footprintOf(block, x, y);
+      for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;
+    }
+    // 빌라 로비와 2층 복도의 가구(2026-12-25, villaRooms.ts): 같은 길
+    for (const { id: block, x, y } of villaFurniture(id)) {
       if (isFlat(block)) continue;
       const { x0, y0, a, b } = footprintOf(block, x, y);
       for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) solid[i + j * size] = 1;

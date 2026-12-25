@@ -461,7 +461,8 @@ export const ROOM_PROPS: Partial<Record<TowerId, Prop[]>> = {
   ],
   rooftop: [...props('roof-hvac', 2, 2, [6, 5], [9, 5]), ...props('roof-solar', 2, 1, [16, 3], [19, 3], [22, 3], [25, 3])],
   // 시작마을 빌라 로비 화분 둘과 옥상 소품(디자인 세션 11 villa.json lobbyProps·roofProps)
-  villa1: props('plant', 1, 1, [24, 15], [15, 24]),
+  // 2026-12-25: 앞쪽 벽의 자전거 거치대(가구는 villaRooms.ts)
+  villa1: [...props('plant', 1, 1, [24, 15], [15, 24]), ...props('town/bike-rack', 2, 1, [21, 24])],
   villa3: [
     ...props('villa/tank', 3, 2, [13, 3]),
     ...props('villa/laundry', 3, 1, [8, 8]),

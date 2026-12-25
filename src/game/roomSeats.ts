@@ -27,21 +27,32 @@ function seatOf(id: string): { z: number; face: Face; loose: boolean } | null {
   return { z, face, loose: kind === 'bar_stool' || kind === 'stool_round' || kind === 'ottoman' || kind === 'bench_wood' };
 }
 
+/** 방 자료 하나의 앉는 자리(맵 좌표) */
 export function roomSeats(room: RoomDef): PropSeat[] {
   const [w, d] = room.size;
+  const solid: { x: number; y: number }[] = [];
+  for (const [, x, y, pw, pd] of room.props ?? []) for (let j = y; j < y + pd; j++) for (let i = x; i < x + pw; i++) solid.push({ x: i + ROOM_AT, y: j + ROOM_AT });
+  return furnitureSeats(
+    (room.furniture ?? []).map(([id, x, y]) => ({ id, x: x + ROOM_AT, y: y + ROOM_AT })),
+    [ROOM_AT, ROOM_AT, ROOM_AT + w - 1, ROOM_AT + d - 1],
+    solid,
+  );
+}
+
+/** 가구 목록(맵 좌표)의 앉는 자리. area는 바닥 사각형(x0, y0, x1, y1), solid는 가구 말고 막힌 칸(소품)이다. */
+export function furnitureSeats(list: readonly { id: string; x: number; y: number }[], [ax0, ay0, ax1, ay1]: readonly [number, number, number, number], props: readonly { x: number; y: number }[] = []): PropSeat[] {
   // 막힌 칸: 소품과 납작하지 않은 가구. 앉는 가구의 칸은 따로 적어 탁자와 가른다.
-  const solid = new Set<string>();
+  const solid = new Set<string>(props.map(({ x, y }) => `${x},${y}`));
   const seats = new Set<string>();
-  for (const [, x, y, pw, pd] of room.props ?? []) for (let j = y; j < y + pd; j++) for (let i = x; i < x + pw; i++) solid.add(`${i},${j}`);
-  const pieces = (room.furniture ?? []).filter(([id]) => !isFlat(id as BlockId));
-  for (const [id, x, y] of pieces) {
+  const pieces = list.filter(({ id }) => !isFlat(id as BlockId));
+  for (const { id, x, y } of pieces) {
     const { x0, y0, a, b } = footprintOf(id as BlockId, x, y);
     for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) (seatOf(id) ? seats : solid).add(`${i},${j}`);
   }
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < d;
+  const inside = (x: number, y: number) => x >= ax0 && y >= ay0 && x <= ax1 && y <= ay1;
   const free = (x: number, y: number) => inside(x, y) && !solid.has(`${x},${y}`) && !seats.has(`${x},${y}`);
   const out: PropSeat[] = [];
-  for (const [id, x, y] of pieces) {
+  for (const { id, x, y } of pieces) {
     const seat = seatOf(id);
     if (!seat) continue;
     const { x0, y0, a, b } = footprintOf(id as BlockId, x, y);
@@ -54,18 +65,7 @@ export function roomSeats(room: RoomDef): PropSeat[] {
           face = sides.find((side) => solid.has(`${i + STEP[side][0]},${j + STEP[side][1]}`)) ?? face;
         }
         const from = [face, BACK[face], ...BY_TURN].map((side) => [i + STEP[side][0], j + STEP[side][1]] as const).find(([fx, fy]) => free(fx, fy));
-        out.push({
-          x: i + ROOM_AT,
-          y: j + ROOM_AT,
-          cx: i + ROOM_AT + 0.5,
-          cy: j + ROOM_AT + 0.5,
-          dx: 0,
-          dy: 0,
-          z: seat.z,
-          face,
-          turns: true,
-          ...(from ? { from: { x: from[0] + ROOM_AT, y: from[1] + ROOM_AT } } : {}),
-        });
+        out.push({ x: i, y: j, cx: i + 0.5, cy: j + 0.5, dx: 0, dy: 0, z: seat.z, face, turns: true, ...(from ? { from: { x: from[0], y: from[1] } } : {}) });
       }
     }
   }

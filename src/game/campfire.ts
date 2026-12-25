@@ -6,7 +6,8 @@ import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { shopSeats } from './shopRooms';
 import { dressSeats } from './roomDress';
-import { roomSeats } from './roomSeats';
+import { furnitureSeats, roomSeats } from './roomSeats';
+import { villaFurniture } from './villaRooms';
 import { TOWN_ROOMS } from './rooms/town';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
@@ -190,6 +191,9 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   down_cafe: dressSeats('down_cafe'),
   // 시작마을 주점과 단독주택 안의 의자·소파·벤치(2026-12-25, rooms/town.ts): 가구 이름에서 뽑는다(roomSeats.ts)
   ...Object.fromEntries(Object.entries(TOWN_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
+  // 빌라 로비와 2층 복도의 소파·의자·벤치(2026-12-25, villaRooms.ts)
+  villa1: furnitureSeats(villaFurniture('villa1'), [15, 15, 24, 24], [{ x: 21, y: 24 }, { x: 22, y: 24 }]),
+  villa2: furnitureSeats(villaFurniture('villa2'), [3, 20, 35, 23]),
   // 광장 벤치 다섯, 그루터기, 나머지 벤치 차례(주민 일정 seat:i가 이 차례를 쓴다)
   plains: [...TOWN_BENCH_SEATS.slice(0, PLAZA_BENCH_COUNT), ...TOWN_STOOL_SEATS, ...TOWN_BENCH_SEATS.slice(PLAZA_BENCH_COUNT), ...TOWN_CHAIR_SEATS],
   campfire: [
