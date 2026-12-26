@@ -937,15 +937,21 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
       if (n < 0) continue;
       // 바깥 땅 앞에 맵의 0단 물이 있으면(넓은 물이 있는 맵) 그 사이의 둑을 그린다. 맵의 다른 칸 쪽은 맵이 가린다.
       let pool = false;
-      if (land[n]) {
+      // 둑으로 둘러싼 맵(bank): 바깥 둑 앞에 더 낮은 맵 칸이 있으면 둑의 앞면이 드러난다.
+      let foot = levels[n];
+      const under = out.bank && land[n] && !land[cellAt(vx, vy)] ? view.at(vx + (leftSide ? 0 : 1), vy + (leftSide ? 1 : 0)) : undefined;
+      if (under && !under.hollow && under.level < from) {
+        foot = under.level;
+        pool = under.water;
+      } else if (land[n]) {
         const c = shores && !land[cellAt(vx, vy)] ? view.at(vx + (leftSide ? 0 : 1), vy + (leftSide ? 1 : 0)) : undefined;
         if (!c?.water || c.level) continue;
         pool = true;
       }
       // 넓은 물 칸은 윗면이 WATER_DROP 낮아 같은 단의 땅 앞에도 둑이 드러난다. 맵의 물과 넓은 물 사이에는 면이 없다.
       const sink = pool || plan!.wet[n] ? WATER_DROP : 0;
-      if (levels[n] > from || (levels[n] === from && !sink) || (wet && sink)) continue;
-      const drop = (from - levels[n]) * TERRACE + sink;
+      if (foot > from || (foot === from && !sink) || (wet && sink)) continue;
+      const drop = (from - foot) * TERRACE + sink;
       const side = leftSide ? 1 : 2;
       const f = leftSide ? FACE_LEFT : FACE_RIGHT;
       const w = turnPoint(vx + (leftSide ? 0.5 : 1), vy + (leftSide ? 1 : 0.5), back, size);
@@ -1031,8 +1037,20 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           const b = cellAt(vx, vy - 1);
           // 0단 칸 뒤의 넓은 물은 같은 높이라 누르지 않는다.
           const flat = view.floorTop(c) <= 0;
-          lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !(flat && plan.wet[l]), b >= 0 && !land[b] && !(flat && plan.wet[b]));
-          cliffs(vx, vy, px, py, 0, c.water && !c.level, snow);
+          // 맵의 물이 같은 높이의 바깥 강으로 이어지는 자리도 마찬가지다.
+          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0));
+          lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !same(l), b >= 0 && !land[b] && !same(b));
+          // 맵의 물 윗면은 4픽셀 낮아 뒤쪽 네 줄이 빈다. 이어지는 바깥 강의 물빛으로 채운다.
+          if (out.bank && c.water && flat) {
+            for (let col = l >= 0 && !land[l] && same(l) ? 0 : 16; col < (b >= 0 && !land[b] && same(b) ? TILE_W : 16); col++) {
+              const X = px + col;
+              const y0 = py + Math.floor(Math.abs(col - 15.5) / 2 + 0.5);
+              if (X < 0 || X >= W || y0 < 5 || y0 + 5 >= H) continue;
+              for (let k = 0; k <= 5; k++) dst[X + (y0 + k) * W] = dst[X + (y0 - 1 - (k % 4)) * W];
+            }
+          }
+          // bank: 맵의 둑이 바깥의 길·냇물 자리(0단)와 만나면 둑 높이부터 앞면을 그린다(맵 쪽은 바깥이 같은 높이인 줄 알고 그리지 않음).
+          cliffs(vx, vy, px, py, out.bank ? c.level : 0, c.water && !c.level, snow);
         }
         continue;
       }

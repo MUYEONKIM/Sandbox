@@ -10,7 +10,7 @@ import type { StallId } from '../net/stalls';
  * 끝까지 하면 experience(id)를 부른다. 보상은 도장뿐이다.
  * 자리는 맵 칸이다(방은 뒤 모서리가 (15, 15)). 물건 그림은 방과 맵이 따로 놓는다.
  */
-export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay' | 'stamps' | 'stall' | 'trip';
+export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay' | 'stamps' | 'stall' | 'trip' | 'camp' | 'nook';
 
 export interface PlaySpot {
   /** 바뀌지 않는 짧은 영문 이름(experience에 넘긴다) */
@@ -29,6 +29,10 @@ export interface PlaySpot {
   /** 음식을 사 먹는 가게(stall): 어느 가게인지, 앉은 채로도 열리는 거리(칸) */
   stall?: StallId;
   seats?: number;
+  /** 있으면 화면을 읽지 않고 이것을 부른다(깃발, 평원의 쉼터와 낯선 곳) */
+  run?: () => void;
+  /** 지금 쓸 수 있는지. 없으면 늘 쓸 수 있다 */
+  live?: () => boolean;
 }
 
 const line = (x: number, y: number, w: number, d: number) => {
@@ -76,6 +80,8 @@ const PLAY_HINTS: Readonly<Record<PlayKind, string>> = {
   stamps: '도장 보기',
   stall: '음식 보기',
   trip: '동료 원정 떠나기',
+  camp: '쉬기',
+  nook: '살펴보기',
 };
 
 /** 동료 원정 입구: 시작마을 모험하기 길가의 붉은 깃발. 서버 설정이 켜져 있을 때만 GameScene이 세운다(그래서 PLAY_SPOTS에 없다). */
@@ -206,7 +212,9 @@ export class Plays {
 
   private beside(tile: Tile) {
     return this.list.find((s) =>
-      s.kind === 'replay'
+      s.live && !s.live()
+        ? false
+        : s.kind === 'replay'
         ? this.host.seated() && s.cells.some(([x, y]) => tile.x === x && tile.y === y)
         : s.kind === 'stall' && this.host.seated()
         ? s.cells.some(([x, y]) => Math.max(Math.abs(tile.x - x), Math.abs(tile.y - y)) <= (s.seats ?? 1))
@@ -283,7 +291,7 @@ export class Plays {
       this.open(show);
       return true;
     }
-    const spot = this.list.find((s) => s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s));
+    const spot = this.list.find((s) => (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s)));
     if (!spot) return false;
     const near = this.beside(this.host.here());
     // 나란한 포장마차 둘처럼 같은 가게의 다른 칸을 눌러도 바로 연다.
@@ -323,11 +331,20 @@ export class Plays {
       this.host.stall(spot.stall);
       return;
     }
+    if (spot.run) {
+      spot.run();
+      return;
+    }
     if (this.opening || this.isOpen) return;
+    this.show(spot);
+  }
+
+  /** 화면을 읽어 연다 */
+  show(spot: PlaySpot) {
     this.opening = true;
     const ctx: PlayContext = { root: this.host.root(), spot, host: this.host, done: () => experience(spot.id) };
     const here = this.list;
-    void load(spot.kind as Exclude<PlayKind, 'stall'>)
+    void load(spot.kind as Exclude<PlayKind, 'stall' | 'camp' | 'nook'>)
       .then((start) => {
         // 읽는 사이에 맵을 옮겼으면 열지 않는다.
         if (this.list === here) this.current = start(ctx);
@@ -337,7 +354,7 @@ export class Plays {
   }
 }
 
-async function load(kind: Exclude<PlayKind, 'stall'>): Promise<(ctx: PlayContext) => PlayWindow> {
+async function load(kind: Exclude<PlayKind, 'stall' | 'camp' | 'nook'>): Promise<(ctx: PlayContext) => PlayWindow> {
   switch (kind) {
     case 'beat':
       return (await import('../play/beat')).openBeat;

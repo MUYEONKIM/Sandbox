@@ -1,0 +1,85 @@
+import { supabase } from './supabase';
+import type { TripRules } from '../game/tripRules';
+import { TripError, type TripRunRow, type TripWords } from './trip';
+
+/**
+ * 평원 여정의 서버 쪽(2026-12-27, SQL 20270111100000_plain_trip.sql). 걷는 자리는 화면이 정하고, 이겼는지, 다시 나오는 때, 체력, 챙긴 것은 서버가 정한다.
+ * 전투의 셈은 원정과 같은 game/tripRules.ts이고, rules에는 내 힘(마을 스텟)이 이미 곱해져 있다. 전투 하나는 TripRun.plain(play/trip/run.ts)으로 연다.
+ */
+export type PlainMapId = 'duskfield' | 'goldpath' | 'bramble' | 'beasthill';
+/** '<맵>:<종류>:<번호>'. 번호는 HillMap.spots[종류]의 차례(0부터) */
+export type SpotKey = `${PlainMapId}:${'field' | 'pass' | 'court' | 'nook'}:${number}`;
+
+export interface PlainMe {
+  /** 데리고 간 둘. 비어 있으면 아직 떠나지 않았다 */
+  party: string[];
+  /** 'me'와 둘 */
+  hp: Record<string, { hp: number; max: number }>;
+  /** 지금 듣는 물건(rules.gifts의 id) */
+  bag: string[];
+  /** 마지막에 쉰 쉼터. 없으면 지고 나서 들판 입구에서 일어난다 */
+  rest: 'goldpath' | 'bramble' | null;
+  /** 쉼터에서 고를 물건 셋. 골랐거나 쉼터가 아니면 [] */
+  offer: string[];
+  /** 오늘 이야기한 사람 */
+  talked: string[];
+  /** 데리고 간 둘이 다음에 할 이야기: words.tales[사람]의 번호. 오늘 이미 했거나 할 것이 없으면 null */
+  tale: Record<string, number | null>;
+  /** 길목을 한 번이라도 이겼는지. 아니면 군주에게 닿아도 서버가 'no pass'로 거절한다 */
+  passed: boolean;
+  /** 군주를 이겼는지 */
+  opened: boolean;
+  /** 비어 있는 자리와 다시 나오는 때(서버 ms). 낯선 곳은 다음에 쉴 때까지라 아주 먼 때가 온다 */
+  gone: Partial<Record<SpotKey, number>>;
+  /** 끝나지 않은 전투 */
+  fight: { spot: SpotKey; run: TripRunRow } | null;
+}
+/** 자리마다 서 있는 무리. lead가 맵 위에 보이는 몬스터 */
+export interface PlainPack {
+  spot: SpotKey;
+  lead: string;
+  foes: string[];
+  power: number;
+  weak: boolean;
+}
+export interface PlainBook {
+  rules: TripRules;
+  words: TripWords;
+  me: PlainMe;
+  packs: PlainPack[];
+  /** 낯선 곳마다 어느 이야기인지(words.events의 id). 쓴 곳은 me.gone에 있고 쉬면 없어진다 */
+  nooks: Partial<Record<SpotKey, string>>;
+  now: number;
+}
+/** 닿은 결과. rules는 이 전투에 쓰는 값이다(힘은 전투를 시작할 때 정해져 끝날 때까지 바뀌지 않는다) */
+export type PlainMet = { won: true; me: PlainMe } | { won: false; run: TripRunRow; rules: TripRules };
+
+const REFUSED = ['bad move', 'out of step', 'run over', 'no run', 'too long', 'off', 'bad party', 'not signed in', 'no profile', 'player is down',
+  'not here', 'not out', 'in fight', 'gone', 'no pass', 'no spot', 'no gift', 'bad reply'];
+
+/** 거절은 TripError의 message로 온다: not here 그 맵이 아님, not out 떠나지 않음, in fight 하던 전투가 있음, gone 비어 있는 자리, no pass 길목을 지나지 않음 */
+async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new TripError(REFUSED.find((text) => error.message === text) ?? 'failed');
+  return data as T;
+}
+
+/** 내용과 이어 할 여정을 받는다. 꺼져 있으면 null */
+export const plainOpen = () => call<PlainBook | null>('plain_open');
+/** 떠나기(시작마을이나 들판에서). 동료를 바꿔 다시 부를 수 있다 */
+export const plainLeave = (companions: readonly string[]) => call<PlainMe>('plain_leave', { companions });
+/** 자리에 닿음. 훨씬 약한 무리면 바로 이긴다. 그 자리에서 하던 전투가 있으면 그것을 돌려준다 */
+export const plainMeet = (spot: SpotKey) => call<PlainMet>('plain_meet', { spot });
+/** 전투에서 고른 것들. 끝나면 me가 온다(졌으면 체력이 차 있고, 일어날 곳은 me.rest) */
+export const plainMoves = (run: string, after: number, picks: readonly string[]) => call<{ row: TripRunRow; me: PlainMe | null }>('plain_moves', { run, after, picks });
+/** 쉬기: 체력을 채우고 bag을 비우고 offer를 준다. 쉬고 나서 아무 일도 없었으면 그대로 돌려준다 */
+export const plainRest = (map: 'goldpath' | 'bramble') => call<PlainMe>('plain_rest', { map });
+export const plainTake = (gift: string) => call<PlainMe>('plain_take', { gift });
+/** 쉰 쉼터에서 이야기를 듣고 대답함(0이나 1). 오늘 이미 이야기한 사람이면 gain 0 */
+export const plainTalk = (who: string, reply: number) => call<{ me: PlainMe; gain: number }>('plain_talk', { who, reply });
+/** 쉰 쉼터에서만 */
+export const plainSwap = (companions: readonly string[]) => call<PlainMe>('plain_swap', { companions });
+/** a면 who가 n만큼 다치고(음수) 물건을 얻는다. b면 모두 n만큼 찬다 */
+export const plainNook = (spot: SpotKey, pick: 'a' | 'b') => call<{ me: PlainMe; who: string | null; n: number; gift: string | null }>('plain_nook', { spot, pick });
+/** 입구로 나감 */
+export const plainHome = () => call<PlainMe>('plain_home');

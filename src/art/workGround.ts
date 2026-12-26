@@ -821,6 +821,22 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const look = data.look ? HILL_LOOKS[data.look] : null;
   const lawn = look ? soilAt('grass') : null;
   const shore = cellDistance(size, 8, 1, wet, used);
+  // 둘레의 땅 비율: 반지름 1.2칸 안의 스물네 점에서 잰다(맵 밖은 세지 않음).
+  const landShare = look?.softShore
+    ? new Field(size, 4, (gx, gy) => {
+        let dryAt = 0;
+        let all = 0;
+        for (let k = 0; k < 24; k++) {
+          const r = 1.2 * Math.sqrt((k + 0.5) / 24);
+          const x = Math.floor(gx + Math.cos(k * 2.39996) * r);
+          const y = Math.floor(gy + Math.sin(k * 2.39996) * r);
+          if (x < 0 || y < 0 || x >= size || y >= size || hill.isOutside(x, y)) continue;
+          all++;
+          if (!hill.isWater(x, y)) dryAt++;
+        }
+        return all ? dryAt / all : 1;
+      }, used)
+    : null;
   yield;
   // 절벽 밑: 이 칸보다 높은 칸(비탈의 입구는 빼고)까지의 거리
   const levelOf = (x: number, y: number) => hill.floorAt(x, y);
@@ -1078,6 +1094,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     point.dirt = dirt !== null && dirt.at(gx, gy) > 0.3 + blur;
     point.sand = sand !== null && sand.at(gx, gy) > 0.3 + blur;
     point.gravel = gravel !== null && gravel.at(gx, gy) > 0.3 + blur;
+    if (landShare) point.land = over ? 1 : landShare.at(gx, gy);
+    if (plazas.length) point.court = plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
     if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
@@ -1133,7 +1151,10 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
       wetAt.sand = sand ? sand.at(gx, gy) : -99;
       wetAt.stone = stone ? stone.at(gx, gy) : -99;
       wetAt.grass = lawn ? lawn.at(gx, gy) : -99;
+      wetAt.dry = false;
+      if (landShare) wetAt.land = landShare.at(gx, gy);
       c = bed(wetAt);
+      if (wetAt.dry) return c;
     }
     // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
     const icy = snow && !warm;

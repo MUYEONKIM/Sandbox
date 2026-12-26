@@ -39,6 +39,10 @@ import { LAGOON } from './hills/lagoon';
 import { LAKESIDE } from './hills/lakeside';
 import { MAPLEWOOD } from './hills/maplewood';
 import { BONEVALE } from './hills/bonevale';
+import { DUSKFIELD } from './hills/duskfield';
+import { GOLDPATH } from './hills/goldpath';
+import { BRAMBLE } from './hills/bramble';
+import { BEASTHILL } from './hills/beasthill';
 import { MISTPEAK } from './hills/mistpeak';
 import { MUSHWOOD } from './hills/mushwood';
 import { OLDTEMPLE } from './hills/oldtemple';
@@ -53,6 +57,7 @@ import { SNOWFIELD } from './hills/snowfield';
 import { VOLCANO } from './hills/volcano';
 import { WINDISLE } from './hills/windisle';
 import { WRECKBEACH } from './hills/wreckbeach';
+import { waySprites } from './waySigns';
 
 /**
  * 높낮이가 있는 바깥 맵 목록(2026-12-19 언덕 1단계, 사용자 "언덕 뒷산맵은 해당 맵을 통해서 다른맵들도 많이 생성해 오픈월드의 느낌으로 진행할것이다").
@@ -197,6 +202,15 @@ export interface HillCable {
   ms?: number;
 }
 
+/** 맵의 이름 붙인 자리(칸): field 비워 둔 터(가운데와 반지름), pass 길목, rest 쉬는 곳, nook 외딴 곳, court 돌마당 가운데 */
+export interface HillSpots {
+  field?: readonly (readonly [x: number, y: number, r: number])[];
+  pass?: readonly (readonly [x: number, y: number])[];
+  rest?: readonly (readonly [x: number, y: number])[];
+  nook?: readonly (readonly [x: number, y: number])[];
+  court?: readonly (readonly [x: number, y: number])[];
+}
+
 export interface HillMap {
   /** MAPS에 넣을 값(바닥 타일은 공통이라 뺌) */
   info: Pick<MapInfo, 'name' | 'color' | 'accent' | 'links' | 'background'>;
@@ -255,6 +269,8 @@ export interface HillMap {
   fountains?: readonly (readonly [x: number, y: number])[];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
   deepSnow?: true;
+  /** 이름 붙인 자리(hillSpots.ts). 그림과 걷는 규칙에는 쓰지 않는다. */
+  spots?: HillSpots;
   /** 맵 바깥으로 이어져 보이는 땅(outland.ts). 적지 않으면 예전처럼 맵이 배경색 위에 떠 보인다. */
   outland?: Outland;
   /** 문으로 드나드는 건물, 정류장, 탈것(2026-12-24 건물 틀, cityBuildings.ts·cityTransit.ts) */
@@ -320,6 +336,11 @@ export const HILL_MAPS = {
   cityarts: CITYARTS,
   artsway: ARTSWAY,
   schoolback: SCHOOLBACK,
+  // 평원 맵 넷(2026-12-27)
+  duskfield: DUSKFIELD,
+  goldpath: GOLDPATH,
+  bramble: BRAMBLE,
+  beasthill: BEASTHILL,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
@@ -352,6 +373,8 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
   city.push(...fairSprites(hillMap(id).fair));
+  // 이정표와 길 끝 표지(waySigns.ts)
+  city.push(...waySprites(id).map(({ sprite }) => sprite));
   const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

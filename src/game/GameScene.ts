@@ -219,6 +219,8 @@ import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook,
 import { lookCache } from './lookCache';
 import { Mates, mateTag } from './mates';
 import { MyMate } from './myMate';
+import { isPlainMap, PLAIN_CAMPS, PLAIN_FLAG } from './plainMaps';
+import type { PlainTrip } from './plainTrip';
 import { npcBodySheet, readyNpcBody } from './npcBody';
 import { residentLook, residentName, residentSpec } from './residents';
 import { lookTextures } from './lookTextures';
@@ -233,6 +235,7 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
+import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
 import { type HillMapId, builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillSign } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
@@ -317,7 +320,7 @@ import {
 import { maxHpOf, type StatId } from './stats';
 import { startTicker } from './ticker';
 import { WorkFx } from './workFx';
-import { Daylight, type Point } from './daylight';
+import { Daylight, daylightShade, type Point } from './daylight';
 import { paintLightSwitch } from '../art/lightSwitch';
 import { Flashlight } from './vision';
 import { Gloom } from './gloom';
@@ -615,6 +618,9 @@ const TEND_HOLD_MS = 500;
 const TEND_NONE: Record<TendAct | 'all', string> = { harvest: '거둔 작물 0', plant: '심은 칸 0', praise: '칭찬한 칸 0', all: '돌본 칸 0' };
 /** 한 작물에 칭찬·비난하는 간격(서버 vote_crop의 30분, 2026-12-02 사용자 "칭찬및 비난의 쿨타임을 30분으로 늘린다.") */
 const VOTE_GAP_MS = 30 * 60_000;
+
+/** 눌러서 걷는 길이 몬스터 곁 칸을 밟는 데 더 치는 값(칸) */
+const MOB_DETOUR = 6;
 
 /**
  * 건물 이름표를 다는 위치 (건물 그림 기준 픽셀, 이름표 아래 가운데). 2026-11-15 건물을 현대 도시풍으로 다시 그리며
@@ -2773,7 +2779,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isHillMap(id)) this.addVisits([id]);
     this.minimap.setRelief(this.world.map.hill, isHillMap(id) ? (hillMap(id).roads ?? null) : null);
     this.minimap.setWays(
-      wayEnds(id).map(({ name, at }) => ({ name, x: at[0], y: at[1] })),
+      [...wayEnds(id).map(({ name, at }) => ({ name, x: at[0], y: at[1] })), ...(PLAIN_CAMPS[id]?.cells ?? []).map(([x, y]) => ({ name: '쉼터', x: x + 0.5, y: y + 0.5 }))],
       id === DEFAULT_MAP ? isTownRoad : null,
     );
     this.minimap.setHelp(mapHelp(id));
@@ -2975,6 +2981,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.viewRelayout.push(() => steam.relayout());
     }
     this.showWaySigns(id);
+    if (import.meta.env.DEV) this.showSpotMarks(spotsWanted());
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
     else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
@@ -2991,6 +2998,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.sights.enter(id);
     this.plays.enter(id);
     if (id === 'plains') void this.raiseTripGate();
+    if (isPlainMap(id)) void this.readyPlain().then((plain) => plain.enter(), () => undefined);
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -5002,6 +5010,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
 
+  private spotMarks?: Phaser.GameObjects.Graphics;
+  /** 맵 자료의 이름 붙인 자리(hillSpots.ts). 개발 서버에서만 켜고 끈다. */
+  showSpotMarks(on: boolean) {
+    if (!import.meta.env.DEV) return;
+    this.spotMarks?.clear();
+    const id = this.mapId;
+    if (!on || !isHillMap(id) || !hillMap(id).spots) return;
+    const marks = (this.spotMarks ??= this.add.graphics().setDepth(DEPTH_GROUND + 0.5));
+    const draw = () => drawSpots(marks, hillMap(id), (x, y) => this.world.groundLift(x, y));
+    draw();
+    this.viewRelayout.push(draw);
+  }
+
   /** 이정표의 글(HillMap.signs, waySigns.ts): 이정표 그림에 가는 곳 이름을 단다. 화면을 돌려도 그 칸을 따라간다. */
   private showWaySigns(id: MapId) {
     this.showWayEnds(id);
@@ -5169,6 +5190,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private clearMap(to: MapId) {
     this.otherRides.clear();
+    this.plain?.leave(to);
+    this.mobGoal = null;
     this.mates.clear();
     for (const [id, avatar] of this.others) {
       avatar.destroy();
@@ -5339,6 +5362,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (time >= this.npcMarksAt) this.refreshNpcMarks(time);
     for (const avatar of this.others.values()) avatar.update(delta);
     if (this.mates.all.size) this.mates.update(delta);
+    if (this.plain && isPlainMap(this.mapId) && !this.traveling && !this.turnMotion.busy) this.plain.update();
     this.myMate.watch(this.me.tile);
     this.updateVision();
     this.bullets.update(delta);
@@ -5510,7 +5534,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.chat.isOpen ||
       this.advField?.levelUpOpen === true ||
       anyModalOpen();
-    return !windowOpen && !this.traveling && !this.down && !this.advBusy;
+    return !windowOpen && !this.traveling && !this.down && !this.advBusy && !this.plain?.busy;
   }
 
   private advancePlayer(delta: number) {
@@ -5630,6 +5654,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const dir = this.keys.takeDirection();
     if (dir && this.canAct) {
       this.clearRoute();
+      this.mobGoal = null;
       this.advPending = null;
       this.workGoal = null;
       this.doorGoal = null;
@@ -5808,10 +5833,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcGoal = null;
     this.seatGoal = null;
     this.treeGoal = false;
+    this.mobGoal = null;
     // 모험 맵: 몬스터를 누르면 그 옆 칸까지 걸어가 싸운다(기획 19장 3번). 누른 자리로 본다.
     if (this.clickMonster(wx, wy)) return;
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
     if (this.clickNpc(wx, wy)) return;
+    if (this.tapMob(wx, wy)) return;
     if (this.clickPet(wx, wy)) return;
     if (this.clickFriend(wx, wy)) return;
     if (this.tapRoomSwitch(wx, wy)) return;
@@ -6078,7 +6105,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private walkTo(goal: Tile) {
-    const path = findPath(this.world, this.me.tile, goal);
+    // 평원에서는 몬스터 곁을 되도록 돌아간다(그 몬스터를 눌렀으면 그대로 간다).
+    const { plain } = this;
+    const path = plain && isPlainMap(this.mapId) ? findPath(this.world, this.me.tile, goal, undefined, (x, y) => (plain.crowded(x, y) ? MOB_DETOUR : 0)) : findPath(this.world, this.me.tile, goal);
     this.route = path;
     this.routeGoal = path.length ? path[path.length - 1] : null;
     this.drawRouteMarker();
@@ -6086,6 +6115,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 정한 길로 한 칸 걷는다. 그사이 블록이나 다른 사람이 길을 막았으면 다시 찾는다. */
   private followRoute() {
+    if (this.plain && isPlainMap(this.mapId)) this.dodgeMobs(this.plain);
+    if (!this.route.length) return;
     const from = this.me.tile;
     const next = this.route[0];
     const dx = next.x - from.x;
@@ -6105,6 +6136,36 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.me.face(dx, dy);
     this.walk = { from, dir: { dx, dy } };
     if (!this.route.length) this.clearRoute();
+  }
+
+  /** 눌러서 따라가는 몬스터가 지금 있는 칸 */
+  private mobGoal: (() => Tile | undefined) | null = null;
+
+  /** 평원의 몬스터를 눌렀다: 그 몬스터에게 걸어간다(당기기에서도 같다) */
+  private tapMob(wx: number, wy: number) {
+    const goal = isPlainMap(this.mapId) ? this.plain?.mobAt(wx, wy) : null;
+    const at = goal?.();
+    if (!goal || !at) return false;
+    this.advPending = null;
+    this.workGoal = null;
+    this.mobGoal = goal;
+    this.walkTo(at);
+    return true;
+  }
+
+  /** 걸어가는 동안 몬스터가 움직였다: 따라가는 몬스터면 그 칸으로, 아니면 앞이 막힐 때 길을 다시 찾는다. 한 걸음에 한 번만 본다. */
+  private dodgeMobs(plain: PlainTrip) {
+    const goal = this.routeGoal;
+    if (!goal) return;
+    if (this.mobGoal) {
+      const at = this.mobGoal();
+      if (!at) {
+        this.mobGoal = null;
+        this.clearRoute();
+      } else if (at.x !== goal.x || at.y !== goal.y) this.walkTo(at);
+      return;
+    }
+    if (this.route.slice(0, 3).some(({ x, y }) => plain.crowded(x, y))) this.walkTo(goal);
   }
 
   private clearRoute() {
@@ -6365,7 +6426,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const ready = () => isHillMap(this.mapId) && !this.traveling && !this.down && !this.advBusy;
     if (!ready() || anyModalOpen()) return;
     confirmHillReturn(document.getElementById('hud')!, () => {
-      if (ready()) this.travel(DEFAULT_MAP, undefined, arrivalFor(DEFAULT_MAP, 'backhill'));
+      if (ready()) this.travel(DEFAULT_MAP, undefined, isPlainMap(this.mapId) ? PLAIN_FLAG : arrivalFor(DEFAULT_MAP, 'backhill'));
     });
   }
 
@@ -7015,7 +7076,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const mate of this.mates.all.values()) {
       // 케이블카나 유람선 안에 나와 함께 있으면 탈것 위에 둔다(내 이름표는 숨어 있다). 남의 것은 주인 이름표만 남긴다.
       const car = mate.avatar.isHidden && mate.ownerId === this.session.profile.id ? this.transit.view?.car : undefined;
-      mate.showTag(!mate.avatar.isHidden || !!car);
+      mate.showTag(!mate.paired && (!mate.avatar.isHidden || !!car));
       if (car) place(mate.tag, car.x, car.y - car.height - 2);
       else {
         // 나란히 서면 이름이 겹치므로 주인 이름표 바로 위에 쌓는다.
@@ -7248,6 +7309,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private minimapPortals(): Tile[] {
     const dots: Tile[] = this.world.portals.filter(showsPortal);
+    for (const [x, y] of PLAIN_CAMPS[this.mapId]?.cells ?? []) dots.push({ x, y });
     for (const door of this.walkDoors) {
       const first = door.portals[0];
       if (first && (this.mapId === DEFAULT_MAP || first.to === DEFAULT_MAP || first.front || isHillMap(this.mapId))) dots.push(first.landing);
@@ -7729,7 +7791,62 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const at = this.standPoint(x, y);
       flag.setPosition(at.x, at.y).setDepth(depthOf(x, y));
     });
-    this.plays.add(TRIP_GATE.spot);
+    this.plays.add({
+      ...TRIP_GATE.spot,
+      run: () =>
+        void this.readyPlain().then(async (plain) => {
+          // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
+          if (!(await plain.gate()) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
+        }),
+    });
+  }
+
+  // ───────── 평원 여정(2026-12-27, plainTrip.ts) ─────────
+
+  /** 평원에 들어가거나 깃발을 쓸 때 처음 읽는다 */
+  private plain: PlainTrip | null = null;
+  private plainReady: Promise<PlainTrip> | null = null;
+
+  private readyPlain(): Promise<PlainTrip> {
+    this.plainReady ??= import('./plainTrip').then(
+      ({ PlainTrip }) =>
+        (this.plain = new PlainTrip({
+          scene: this,
+          root: () => document.getElementById('hud')!,
+          world: () => this.world,
+          map: () => this.mapId,
+          tile: () => this.me.tile,
+          at: () => this.me.position(),
+          free: () => this.canAct && !document.hidden,
+          cover: (on) => this.cameras.main.setVisible(!on),
+          shade: () => daylightShade(this.dayPhase),
+          halt: () => {
+            this.clearRoute();
+            this.mobGoal = null;
+            this.stick?.drop();
+            this.keys.releaseDirections();
+          },
+          travel: (to, arrival) => this.travel(to, undefined, arrival),
+          saved: () => this.session.flush(),
+          addUse: (spot) => this.plays.add(spot),
+          turning: (obj, at) => void this.turnRigs.set(obj, () => ({ kind: 'stand', obj, at })),
+          still: (obj) => void this.turnRigs.delete(obj),
+          onTurn: (redo) => void this.viewRelayout.push(redo),
+          partyChanged: () => {
+            this.showMyMate();
+            this.refreshOuts();
+            this.session.tellState();
+          },
+          affinityChanged: () => void this.affinity.load(),
+          fighting: (on) => this.session.sendFight(on),
+          toast: (text) => void this.hud.toast(text),
+        })),
+      (e: unknown) => {
+        this.plainReady = null;
+        throw e;
+      },
+    );
+    return this.plainReady;
   }
 
   /** 체력이 0이 되면 잠시 뒤 포탈 앞에서 다시 시작한다. */
@@ -7809,6 +7926,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.marker.setVisible(!hidden);
     if (hidden) this.ghost.setVisible(false);
     for (const { image } of this.portalSprites) image.setVisible(!hidden);
+    this.plain?.showTags(!hidden);
   }
 
   private updateHover() {
@@ -7827,7 +7945,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     const w = this.pointerWorld();
     // NPC 위에서는 손가락 커서이고 설치 미리보기를 띄우지 않는다(누르면 말을 건다, 2026-11-28). 커서는 바뀔 때만 바꾼다.
-    const overNpc = this.npcs.hit(w.x, w.y) !== undefined || this.residents.hit(w.x, w.y) !== undefined || (this.myMate.note !== null && this.mates.hit(this.session.profile.id, w.x, w.y) !== null);
+    const overNpc = this.npcs.hit(w.x, w.y) !== undefined || this.residents.hit(w.x, w.y) !== undefined || (this.myMate.note !== null && !this.plain?.mate && this.mates.hit(this.session.profile.id, w.x, w.y) !== null);
     if (overNpc !== this.npcHover) {
       this.npcHover = overNpc;
       this.input.setDefaultCursor(overNpc ? 'pointer' : '');
@@ -10065,7 +10183,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 데리고 다니는 사람(이동 알림·접속 명단, 2026-12-26). 없으면 null */
   currentMate(): MateNote | null {
-    return this.myMate.note;
+    return this.plain?.mate ?? this.myMate.note;
   }
 
   currentTile() {
@@ -10486,7 +10604,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private showMyMate() {
     const { id } = this.session.profile;
     this.mates.drop(id);
-    if (this.myMate.note && this.matesHere) this.mates.sync(id, this.me, this.myMate.note);
+    const note = this.currentMate();
+    if (note && this.matesHere) this.mates.sync(id, this.me, note);
   }
 
   /** 누군가 데려간 사람이 같은 맵에 접속해 있으면 원래 모습을 숨긴다. */
@@ -10541,7 +10660,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 남이 데리고 다니는 사람을 누름: 사람은 이름 창, 이 맵의 NPC는 가까우면 대화창이고 멀면 그쪽으로 걸어간다. */
   private clickOtherMate(at: { x: number; y: number }) {
-    if (this.mates.all.size === 0) return false;
+    // 평원에서는 남의 원정 동료도 눌러 말하지 않는다.
+    if (this.mates.all.size === 0 || isPlainMap(this.mapId)) return false;
     const mate = this.mates.hitOther(this.session.profile.id, at.x, at.y);
     if (!mate) return false;
     const { note } = mate;
@@ -10572,7 +10692,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.openingMate = true;
     const line = await this.myMate.talkLine();
     this.openingMate = false;
-    if (this.myMate.note !== note || !this.canAct) return;
+    // 받는 사이에 헤어졌거나 평원으로 들어갔으면 열지 않는다.
+    if (this.myMate.note !== note || !this.canAct || this.plain?.mate) return;
     if (line === null) this.openMateCard();
     else this.openMateTalk(note, line);
   }
@@ -11914,10 +12035,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return true;
     }
     // 걷는 동안 곁을 따라오는 사람 위를 누른 것은 길을 누른 것으로 본다(휴대폰에서 걸음이 막히지 않게)
-    if (this.myMate.note && !(wx !== undefined && this.me.moving) && this.mates.hit(this.session.profile.id, at.x, at.y)) {
+    if (this.myMate.note && !this.plain?.mate && !(wx !== undefined && this.me.moving) && this.mates.hit(this.session.profile.id, at.x, at.y)) {
       void this.openMate();
       return true;
     }
+    // 평원의 동료 둘은 눌러도 아무 일이 없다(뒤에 선 동료를 눌렀다가 길 끝으로 걸어 나가지 않게).
+    if (this.plain?.mate && !(wx !== undefined && this.me.moving) && this.mates.hitMine(this.session.profile.id, at.x, at.y)) return true;
     if (this.clickOtherMate(at)) return true;
     const friend: AwayFriend | null = this.away.friendAt(at.x, at.y);
     if (friend) {

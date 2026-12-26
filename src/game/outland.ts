@@ -69,6 +69,8 @@ export interface Outland {
   flat?: true;
   /** flat과 함께 쓴다. 맵 끝에서 단이 바뀌는 자리의 경계를 맵 밖으로 곧게 잇는다(적지 않으면 낮은 단이 대각으로 번져 경계가 톱니로 보인다, 2026-12-25). */
   square?: true;
+  /** flat과 함께 쓴다. 둑으로 둘러싼 맵(2026-12-27 평원 맵): 맵 밖은 한 단 높은 땅으로 고르게 이어지고, 길과 냇물이 나가는 자리만 0단으로 비운다. */
+  bank?: true;
   /** 넓은 물이 맵 테두리를 따라 번지지 않게 한다(2026-12-25 강변: 강이 맵 옆으로만 이어지고 둑을 돌아 도랑처럼 감기지 않게). */
   stillWaters?: true;
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
@@ -476,8 +478,10 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const rd = mid(plan.road, k, j);
       const vr = mid(plan.river, k, j);
       if (base) {
+        // bank: 맵 끝의 높은 단은 바깥으로 네 칸마다 한 단씩 낮아져 둑 높이가 된다.
+        if (out.bank) base[k] = rd < 3.1 + noise(x / 4, y / 4, 76) || vr < 2.4 + noise(x / 4, y / 4, 77) * 0.8 ? 0 : Math.max(1, base[k] - (d >> 2));
         // 맵 가까이는 맵과 같은 단, 여섯 칸 밖부터 사람을 가리지 않는 만큼만 높아진다.
-        let up = d <= 5 || rd < SHOULDER + 1 ? 0 : Math.round(Math.max(0, noise(x / 11, y / 11, 73) * 3.6 - 1.1 + rise) * Math.min(1, (d - 5) / 8));
+        let up = d <= 5 || rd < SHOULDER + 1 || (out.bank && vr < 4) ? 0 : Math.round(Math.max(0, noise(x / 11, y / 11, 73) * 3.6 - 1.1 + rise) * Math.min(1, (d - 5) / 8));
         while (up > 0 && !keepsClear(d, up, 0)) up--;
         levels[k] = Math.min(OUT_HIGH, base[k] + up);
         plan.snow[k] = clamp01(snow * 1.25) * 255;

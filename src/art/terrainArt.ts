@@ -1134,6 +1134,22 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       }
     }
   }
+  if (look?.openSea === 'river') {
+    // 바깥 강으로 이어지는 물 칸의 뒤쪽 귀퉁이에 남은 검은 점을 물빛으로 바꾼다(맵 끝의 물 칸만 훑는다).
+    const mid = pack(look.water.mid);
+    for (let k = 0; k < size * size; k++) {
+      const vx = k % size;
+      const vy = Math.floor(k / size);
+      if (!view.at(vx, vy)?.water || (view.at(vx - 1, vy) && view.at(vx, vy - 1))) continue;
+      const p = projectView(vx, vy);
+      for (let Y = Math.max(0, p.y - 8); Y < p.y + TILE_H && Y < H; Y++) {
+        for (let X = Math.max(0, p.x - left - 20); X < p.x - left + 20 && X < W; X++) {
+          const c = dst[X + Y * W];
+          if (c >>> 24 && ((c >> 16) & 255) >= (c & 255) && (c & 255) + ((c >> 8) & 255) + ((c >> 16) & 255) < 110) dst[X + Y * W] = mid;
+        }
+      }
+    }
+  }
   if (isles) {
     yield* paintClouds(dst, W, H, look!.sky!, pack, left);
     yield;

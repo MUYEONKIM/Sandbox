@@ -2,6 +2,7 @@ import { PLAINS_SIZE } from '../config';
 import type { HillExit, HillMapId } from './hillMaps';
 import { exitCells, hillMap } from './hillMaps';
 import type { MapId, Portal } from './maps';
+import { PLAIN_FLAG } from './plainMaps';
 
 /**
  * 걸어서 이어지는 맵 짝(2026-12-19 언덕 1단계의 오픈월드 준비): 길 끝(맵, 변, 첫 칸, 폭)과 상대 맵의 맞은편 길 끝.
@@ -70,6 +71,12 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 다리 밑의 남쪽 끝이 광장 북쪽 길과 닿는다.
   [{ map: 'citymarket', side: 'west', from: 17, width: 3 }, { map: 'citygate', side: 'east', from: 14, width: 3 }],
   [{ map: 'riverbridge', side: 'south', from: 12, width: 4 }, { map: 'citygate', side: 'north', from: 18, width: 4 }],
+  // 평원 맵 넷(2026-12-27)
+  [{ map: 'duskfield', side: 'east', from: 26, width: 4 }, { map: 'goldpath', side: 'west', from: 26, width: 4 }],
+  [{ map: 'duskfield', side: 'north', from: 34, width: 4 }, { map: 'bramble', side: 'south', from: 20, width: 4 }],
+  [{ map: 'goldpath', side: 'north', from: 10, width: 3 }, { map: 'bramble', side: 'south', from: 46, width: 3 }],
+  [{ map: 'goldpath', side: 'north', from: 40, width: 4 }, { map: 'beasthill', side: 'south', from: 28, width: 4 }],
+  [{ map: 'bramble', side: 'east', from: 18, width: 3 }, { map: 'beasthill', side: 'west', from: 31, width: 3 }],
 ];
 
 /**
@@ -106,6 +113,9 @@ function endCells(end: LinkEnd | TownEnd) {
   return exitCells({ rows: Array.from({ length: PLAINS_SIZE }, () => '.'.repeat(PLAINS_SIZE)) }, end);
 }
 
+/** 한쪽으로만 나가는 길 끝: 들판의 북서쪽 끝은 시작마을의 깃발 앞으로 나온다(들어갈 때는 깃발에서 떠난다, plainTrip.ts) */
+const ONE_WAY: readonly (LinkEnd & { to: MapId; arrive: { x: number; y: number } })[] = [{ map: 'duskfield', side: 'west', from: 11, width: 4, to: 'plains', arrive: PLAIN_FLAG }];
+
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 포탈. 빛기둥은 길 폭의 가운데 칸 하나에만 선다(Portal.light). */
 export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | TownEnd, LinkEnd])[] = [...MAP_LINKS, ...TOWN_ENDS]): Portal[] {
   const portals: Portal[] = [];
@@ -130,6 +140,13 @@ export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | Town
         });
       });
     }
+  }
+  for (const { to, arrive, ...end } of ONE_WAY) {
+    if (end.map !== id) continue;
+    const { cells, inward } = endCells(end);
+    cells.forEach((cell, i) => {
+      portals.push({ ...cell, to, secret: true, edge: true, ...(i === (cells.length - 1) >> 1 && { light: true as const }), landing: { x: cell.x + inward.dx, y: cell.y + inward.dy }, arrive: { ...arrive } });
+    });
   }
   return portals;
 }

@@ -3,8 +3,12 @@
  * 이름과 값은 서버의 표에서 받고(TripRules) 여기에는 셈만 있다. 모두 정수로 센다.
  * 고치면 SQL도 함께 고치고 `node scripts/trip-parity.mjs`로 둘이 같은지 본다.
  *
+ * 평원의 전투(SQL 20270111100000_plain_trip.sql의 plain_rules)도 같은 셈을 쓴다. 내 힘은 서버가 기술과 체력에 미리 곱해 보내고 cfg.plain이 1이다:
+ * 이기면 챙기기 없이 바로 끝나고, 무리의 힘(steps[step].early)이 적의 방패와 힘 모으기에도 든다.
+ *
  * 고른 것(move)은 짧은 글자로 적는다:
  *   w:<갈 곳>  a:<기술>[:<적 번호나 사람>]  t(차례 마치기)  g:<챙길 것>  e:a|b(낯선 곳)  c:<사람>:<0|1>(쉼터)
+ *   i:<아이템>[:<사람>](평원의 전투에서만, 한 차례에 하나, 기력과 움직임을 쓰지 않음)
  */
 export interface TripSkill {
   id: string;
@@ -44,6 +48,14 @@ export interface TripGift {
   skill: string | null;
   patch: Record<string, number | string>;
 }
+/** 전투에서 쓰면 줄어드는 것(평원에만 있다). heal은 최대 체력의 백분율 */
+export interface TripItem {
+  id: string;
+  name: string;
+  n: number;
+  heal: number;
+  energy: number;
+}
 export interface TripRules {
   heroes: Record<string, { name: string; hp: number; skills: string[] }>;
   /** 데려갈 수 있는 사람(차례대로) */
@@ -55,7 +67,8 @@ export interface TripRules {
   gifts: TripGift[];
   steps: { always: string[]; one_of: string[]; early: number }[];
   events: { id: string; hurt: number; heal: number }[];
-  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number };
+  items?: TripItem[];
+  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number };
 }
 export interface TripHero {
   id: string;
@@ -91,10 +104,12 @@ export interface TripState {
   kinds: string[];
   party: TripHero[];
   gifts: string[];
-  fight: { kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[] } | null;
+  fight: { kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[]; /** 이번 차례에 아이템을 썼다 */ used?: true } | null;
   offer: string[];
   left: number;
   event: { id: string; who: string } | null;
+  /** 남은 아이템의 수(평원) */
+  items?: Record<string, number>;
   /** 동료마다 지금까지 들은 이야기 수(판을 시작할 때의 값) */
   tales: Record<string, number>;
   told: string[];
@@ -115,6 +130,7 @@ export type TripEvent =
   | { e: 'hurt'; who: string; n: number; block: number; hp: number }
   | { e: 'down' | 'cover'; who: string }
   | { e: 'shield' | 'heal' | 'boost'; who: string; n: number }
+  | { e: 'item'; id: string; n: number }
   | { e: 'say'; who: string }
   | { e: 'event'; who: string | null; n: number; gift: string | null }
   | { e: 'win' | 'lose' | 'turn' };
@@ -155,6 +171,14 @@ export function tripCanUse(r: TripRules, s: TripState, id: string) {
   const h = k && s.party.find((p) => p.id === k.who);
   return !!h && s.phase === 'fight' && !!s.fight && h.hp > 0 && !h.acted && tripSkill(r, s, id).cost <= s.fight.energy;
 }
+/** 이 아이템을 지금 쓸 수 있는지. 회복은 쓰러지지 않고 다친 사람에게만 */
+export function tripCanItem(r: TripRules, s: TripState, id: string, at?: string) {
+  const it = r.items?.find((x) => x.id === id);
+  if (!it || s.phase !== 'fight' || !s.fight || s.fight.used || !((s.items?.[id] ?? 0) > 0)) return false;
+  return it.heal ? s.party.some((p) => p.id === at && p.hp > 0 && p.hp < p.max) : at === undefined;
+}
+/** 막기와 힘 모으기의 크기. 원정은 표의 값 그대로이고, 평원은 무리의 힘을 곱한다 */
+export const tripGrow = (r: TripRules, s: TripState, n: number) => (r.cfg.plain ? pct(n, r.steps[s.step].early) : n);
 /** 적의 다음 공격 한 번의 세기 */
 export const tripPower = (r: TripRules, f: TripFoe) => Math.max(1, f.weak > 0 ? pct(f.dmg + f.up, r.cfg.weak) : f.dmg + f.up);
 
@@ -226,6 +250,7 @@ function beginTurn(r: TripRules, s: TripState) {
   s.turns += 1;
   f.energy = r.cfg.energy + (f.turn === 1 ? tripPerk(r, s, 'first_energy') : 0);
   f.cover = null;
+  delete f.used;
   for (const h of s.party) {
     h.acted = false;
     if (f.turn > 1) h.shield = 0;
@@ -281,7 +306,7 @@ function win(r: TripRules, s: TripState, ev: TripEvent[]) {
   }
   ev.push({ e: 'win' });
   const kind = s.fight!.kind;
-  if (kind === 'boss') {
+  if (kind === 'boss' || r.cfg.plain) {
     s.phase = 'end';
     s.won = true;
     return;
@@ -409,6 +434,20 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   if (!tripFoes(s).length) win(r, s, ev);
 }
 
+function useItem(r: TripRules, s: TripState, id: string, at: string | undefined, ev: TripEvent[]) {
+  if (!tripCanItem(r, s, id, at)) return bad();
+  const it = r.items!.find((x) => x.id === id)!;
+  s.items = { ...s.items, [id]: s.items![id] - 1 };
+  s.fight!.used = true;
+  s.fight!.energy += it.energy;
+  ev.push({ e: 'item', id, n: it.energy });
+  const p = it.heal ? s.party.find((q) => q.id === at)! : null;
+  if (!p) return;
+  const n = Math.min(p.max - p.hp, pct(p.max, it.heal));
+  p.hp += n;
+  ev.push({ e: 'heal', who: p.id, n });
+}
+
 /** 우리 차례를 마친다: 적이 예고한 대로 움직이고, 불이 타고, 새 차례가 온다 */
 function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
   const f = s.fight!;
@@ -416,10 +455,11 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     const m = r.foes[foe.kind].moves[foe.move];
     if (foe.broken) ev.push({ e: 'stun', i });
     else if (m.t === 'guard') {
-      foe.shield += m.shield ?? 0;
-      ev.push({ e: 'foeShield', i, n: m.shield ?? 0 });
+      const n = tripGrow(r, s, m.shield ?? 0);
+      foe.shield += n;
+      ev.push({ e: 'foeShield', i, n });
     } else if (m.t === 'up') {
-      foe.up += m.n ?? 0;
+      foe.up += tripGrow(r, s, m.n ?? 0);
       ev.push({ e: 'foeUp', i, n: foe.up });
     } else {
       ev.push({ e: 'swing', i, big: m.t === 'big', all: m.t === 'all' });
@@ -483,6 +523,7 @@ export function tripPlay(r: TripRules, s: TripState, move: string): TripEvent[] 
       startFight(r, s, a);
     }
   } else if (head === 'a' && s.phase === 'fight') act(r, s, a, b, ev);
+  else if (head === 'i') useItem(r, s, a, b, ev);
   else if (move === 't' && s.phase === 'fight') endTurn(r, s, ev);
   else if (head === 'g' && s.phase === 'gift' && b === undefined && s.offer.includes(a)) {
     take(r, s, a);

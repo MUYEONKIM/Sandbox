@@ -1,11 +1,13 @@
-import { tripCanUse, tripFoes, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripCanItem, tripCanUse, tripFoes, tripGrow, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
+import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
 /**
  * 동료 원정의 판 하나: 화면은 여기에만 묻고 고른 것을 여기에 말한다.
  * 고른 것은 화면 규칙(tripRules.ts)으로 바로 적용해 기다림 없이 보이고, 순서대로 모아 서버에 보낸다. 서버는 같은 규칙으로 다시 세어 저장한다.
  * - 한 차례 안의 기술은 조금 모아 보내고(ACT_WAIT_MS), 차례 마치기와 길, 챙기기는 바로 보낸다. 한 번에 한 묶음만 간다.
  * - 끊기면 모아 두었다가 다시 보낸다. 같은 묶음을 두 번 보내도 서버가 한 번만 적용한다.
+ * - 평원의 전투 하나도 같은 길로 보낸다(TripRun.plain). 이기거나 지면 바로 끝나고, 그 뒤의 여정은 settled가 준다.
  * - 서버의 모습과 다르거나 서버가 거절하면(다른 기기에서 이어 했거나, 값이 바뀌었거나) 서버의 것으로 다시 연다(onReset).
  */
 const ACT_WAIT_MS = 1500;
@@ -46,6 +48,9 @@ export class TripRun {
   private fails = 0;
   private closed = false;
   private row: TripRunRow | null = null;
+  /** 평원의 전투면 true. after는 전투가 끝난 뒤 서버가 준 여정 */
+  private plain = false;
+  private after: PlainMe | null = null;
 
   constructor(book: TripBook) {
     this.rules = book.rules;
@@ -58,6 +63,23 @@ export class TripRun {
     await leaving;
     const book = await openTrip();
     return book && new TripRun(book);
+  }
+
+  /** 평원에서 하고 있는 전투(book.me.fight). 막 닿은 전투면 plainMeet이 준 run과 rules를 book에 넣어 부른다 */
+  static plain(book: PlainBook) {
+    if (!book.me.fight) throw new Error('전투가 없습니다');
+    const run = new TripRun({ rules: book.rules, words: book.words, run: book.me.fight.run, teams: [] });
+    run.plain = true;
+    return run;
+  }
+  /** 평원의 전투가 끝난 뒤의 여정(오른 친밀도는 gains). 아직 받지 못했으면 null */
+  async settled(): Promise<PlainMe | null> {
+    await this.flush();
+    return this.after;
+  }
+  /** 평원에서 군주를 이긴 때 사람마다 오른 친밀도 */
+  get gains(): Record<string, number> {
+    return this.row?.gains ?? {};
   }
 
   private adopt(row: TripRunRow) {
@@ -83,6 +105,16 @@ export class TripRun {
   canUse(id: string) {
     return !this.over && tripCanUse(this.rules, this.s, id);
   }
+  /** 전투에서 쓰는 아이템(평원에만 있다)과 남은 수 */
+  items() {
+    return this.state?.items ? (this.rules.items ?? []) : [];
+  }
+  left(id: string) {
+    return this.state?.items?.[id] ?? 0;
+  }
+  canItem(id: string, at?: string) {
+    return !this.over && tripCanItem(this.rules, this.s, id, at);
+  }
   gift(id: string) {
     return this.rules.gifts.find((g) => g.id === id)!;
   }
@@ -94,7 +126,9 @@ export class TripRun {
     return tripFoes(this.s).map((x) => x.i);
   }
   moveOf(foe: TripFoe): TripMove {
-    return this.rules.foes[foe.kind].moves[foe.move];
+    const m = this.rules.foes[foe.kind].moves[foe.move];
+    if (!this.plain || !this.state || (m.t !== 'guard' && m.t !== 'up')) return m;
+    return m.t === 'guard' ? { ...m, shield: tripGrow(this.rules, this.state, m.shield ?? 0) } : { ...m, n: tripGrow(this.rules, this.state, m.n ?? 0) };
   }
   /** 이 적이 한 번에 주는 피해(공격이 아니면 0) */
   power(foe: TripFoe) {
@@ -128,7 +162,7 @@ export class TripRun {
     if (this.s.fight) this.fight = this.s.fight;
     if (move.startsWith('w:')) this.over = null;
     for (const e of ev) if (e.e === 'win' || e.e === 'lose') this.over = e.e;
-    this.later(move.startsWith('a:') && !this.over ? ACT_WAIT_MS : 0);
+    this.later(/^[ai]:/.test(move) && !this.over ? ACT_WAIT_MS : 0);
     return ev;
   }
 
@@ -156,8 +190,9 @@ export class TripRun {
     const mine = whole ? structuredClone(this.state) : null;
     const id = this.id;
     try {
-      const row = await sendTrip(id, this.count, batch);
+      const { row, me } = this.plain ? await plainMoves(id, this.count, batch) : { row: await sendTrip(id, this.count, batch), me: null };
       if (id !== this.id) return;
+      this.after = me;
       this.queue.splice(0, batch.length);
       this.count = row.count;
       this.row = row;
@@ -180,8 +215,10 @@ export class TripRun {
   async reopen() {
     if (this.closed) return;
     try {
-      const book = await openTrip();
+      const plain = this.plain ? await plainOpen() : null;
+      const book = this.plain ? plain && { rules: plain.rules, words: plain.words, run: plain.me.fight?.run ?? null, teams: [] } : await openTrip();
       if (this.closed) return;
+      this.after = plain && !plain.me.fight ? plain.me : null;
       this.queue = [];
       this.state = null;
       if (book) {

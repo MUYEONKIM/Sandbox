@@ -13,6 +13,8 @@ export interface MateNote {
   name: string;
   skin?: number | null;
   look?: number | null;
+  /** 둘째 사람(평원에서만 둘이 함께 걷는다, 2026-12-27). 첫째 뒤를 따른다 */
+  with?: MateNote;
 }
 
 /** 한마디가 나오는 장소. rides가 있으면 그 탈것에 함께 탔을 때 나온다. */
@@ -41,12 +43,15 @@ const MAX_NAME = 20;
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
 
 /** 다른 화면이 보낸 값은 꼴만 보고, 아는 NPC인지는 그리는 쪽이 본다. */
-export function parseMate(value: unknown): MateNote | null {
+export function parseMate(value: unknown, deep = true): MateNote | null {
   const m = value as { kind?: unknown; id?: unknown; name?: unknown; skin?: unknown; look?: unknown } | null | undefined;
   if (!m || typeof m !== 'object' || (m.kind !== 'npc' && m.kind !== 'player')) return null;
   if (typeof m.id !== 'string' || !/^[a-z0-9_-]{1,40}$/.test(m.id) || typeof m.name !== 'string' || !m.name.trim()) return null;
   const note: MateNote = { kind: m.kind, id: m.id, name: m.name.slice(0, MAX_NAME) };
-  if (m.kind === 'npc') return note;
+  if (m.kind === 'npc') {
+    const second = deep ? parseMate((value as { with?: unknown }).with, false) : null;
+    return second ? { ...note, with: second } : note;
+  }
   const whole = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
   return { ...note, skin: whole(m.skin), look: whole(m.look) || null };
 }

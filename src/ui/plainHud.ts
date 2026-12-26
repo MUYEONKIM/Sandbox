@@ -1,0 +1,80 @@
+import { assetUrl } from '../assetUrl';
+import type { TripRules } from '../game/tripRules';
+import type { PlainMe } from '../net/plains';
+import { TRIP_ART as Art } from '../play/trip/art';
+import { myFace } from '../play/trip/shell';
+import { element } from './dom';
+import './plainHud.css';
+
+/**
+ * 평원을 걷는 동안의 체력과 챙긴 물건(2026-12-27): 얼굴 셋과 막대, 물건 그림. PC는 아래 막대 위 한 줄, 휴대폰은 왼쪽 위에 세로로 선다. 누르는 것이 없고 바뀔 때만 고친다.
+ * #hud의 바로 아래라 화면 표시 끄기(.ui-hidden)로 같이 숨는다.
+ */
+export class PlainHud {
+  private readonly box: HTMLElement;
+  private readonly bag: HTMLElement;
+  private readonly rows = new Map<string, { bar: HTMLElement; text: HTMLElement }>();
+  private party = '';
+  private bagged = '';
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly rules: TripRules,
+  ) {
+    this.box = element('plain-hud', root);
+    root.classList.add('in-plain');
+    const url = (n: string) => `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`;
+    this.box.style.setProperty('--plain-faces', url('faces'));
+    this.box.style.setProperty('--plain-icons', url('icons'));
+    this.box.style.setProperty('--plain-me', myFace());
+    this.bag = element('plain-bag', this.box);
+  }
+
+  private draw(ids: readonly string[]) {
+    this.rows.clear();
+    this.box.replaceChildren();
+    for (const id of ids) {
+      const row = element('plain-row', this.box);
+      const face = element(id === 'me' ? 'plain-face me' : 'plain-face', row);
+      if (id !== 'me') face.style.backgroundPosition = `${(this.rules.crew.indexOf(id) / 5) * 100}% 0`;
+      const line = element('plain-line', row);
+      const text = element('plain-hp', line);
+      this.rows.set(id, { text, bar: element('', element('plain-bar', line), 'i') });
+      row.setAttribute('aria-label', this.rules.heroes[id]?.name ?? '');
+    }
+    this.box.append(this.bag);
+  }
+
+  show(me: PlainMe) {
+    const ids = ['me', ...me.party];
+    if (this.party !== ids.join()) {
+      this.party = ids.join();
+      this.draw(ids);
+    }
+    for (const [id, { bar, text }] of this.rows) {
+      const { hp, max } = me.hp[id] ?? { hp: 0, max: 1 };
+      const next = `${hp}/${max}`;
+      if (text.textContent === next) continue;
+      text.textContent = next;
+      bar.style.transform = `scaleX(${Math.max(0, Math.min(1, hp / max))})`;
+      bar.classList.toggle('low', hp / max < 0.35);
+    }
+    if (this.bagged === me.bag.join()) return;
+    this.bagged = me.bag.join();
+    this.bag.replaceChildren(
+      ...me.bag.map((id) => {
+        const gift = this.rules.gifts.find((g) => g.id === id);
+        const n = Art.icons[gift?.skill ?? id] ?? 0;
+        const icon = element('plain-gift', this.bag, 'i');
+        icon.title = gift?.name ?? '';
+        icon.style.backgroundPosition = `${((n % Art.iconCols) / (Art.iconCols - 1)) * 100}% ${(Math.floor(n / Art.iconCols) / (Art.iconRows - 1)) * 100}%`;
+        return icon;
+      }),
+    );
+  }
+
+  destroy() {
+    this.box.remove();
+    this.root.classList.remove('in-plain');
+  }
+}

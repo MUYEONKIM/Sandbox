@@ -1,0 +1,303 @@
+import type { PlainBook, PlainMapId, PlainMe, SpotKey } from '../../net/plains';
+import { TripError } from '../../net/trip';
+import { sound } from '../../sound/engine';
+import { GLYPH, load, src, tripKit } from './kit';
+import { TripRun } from './run';
+import { tripShell, type TripShell } from './shell';
+import { tripScreen, type TripScreen } from './ui';
+
+/**
+ * 평원에서 여는 창들(2026-12-27): 동료 고르기, 전투 하나, 쉼터, 낯선 곳. 그림과 모양은 동료 원정(ui.ts, style.css)과 같고 규칙과 값은 서버가 준다.
+ * 창은 고른 것을 부르는 쪽(game/plainTrip.ts)에 넘기기만 한다.
+ */
+export interface PlainWindow {
+  readonly isOpen: boolean;
+  close(): void;
+}
+export interface PlainWindowHost {
+  parent: HTMLElement;
+  cover(on: boolean): void;
+  /** 전투의 배경에 얹을 밤 색(CSS) */
+  shade?(): string;
+}
+
+const windowOf = (shell: TripShell): PlainWindow => ({
+  close: () => shell.modal.close(),
+  get isOpen() {
+    return shell.modal.isOpen;
+  },
+});
+const viewOf = (book: PlainBook) => new TripRun({ rules: book.rules, words: book.words, run: null, teams: [] });
+const nothing = () => undefined;
+
+/** 전투로 넘어가는 동안 비어 보이지 않게 그림을 미리 읽는다 */
+export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
+  return Promise.all([...(map ? [BACKS[map]] : []), 'fx', 'icons', 'faces', 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
+}
+/** 맵마다 다른 전투 배경 */
+const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };
+/** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
+export function warmCamp(party: readonly string[]) {
+  for (const n of ['bg-camp', 'sit-me', ...party.map((id) => `sit-${id}`)]) void load(n);
+}
+const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
+
+/** 동료 둘 고르기. go가 끝나면 닫힌다(거절은 TripError) */
+export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[]) => Promise<void>): PlainWindow {
+  const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
+  const screen = tripScreen(shell.root, viewOf(book), {
+    onPlace: nothing,
+    onGains: nothing,
+    two: book.me.party,
+    leave: async (two) => {
+      await go(two);
+      shell.modal.close();
+    },
+  });
+  shell.whenClosed(() => screen.destroy());
+  screen.open();
+  return windowOf(shell);
+}
+
+/** 전투 하나. 끝나면 서버가 준 여정과 함께 닫힌다. 창만 닫으면 전투는 서버에 남고 end는 불리지 않는다 */
+export function openPlainFight(host: PlainWindowHost, book: PlainBook, end: (me: PlainMe, won: boolean, gains: Record<string, number>) => void): PlainWindow {
+  const spot = book.me.fight!.spot;
+  const run = TripRun.plain(book);
+  const back = BACKS[spot.split(':')[0] as PlainMapId];
+  /** 막 닿은 전투면 들어오는 소리와 군주의 등장을 보인다 */
+  let fresh = book.me.fight!.run.count === 0;
+  const shell = tripShell(host.parent, '전투', { help: 'plains', cover: host.cover });
+  const { modal, say } = shell;
+  let screen: TripScreen | null = null;
+  let done = false;
+  /** 결과는 서버가 정한다. 끊겨 있으면 닿을 때까지 기다린다(전투는 서버에 남아 있어 창을 닫아도 잃지 않는다) */
+  const settle = async () => {
+    if (done) return;
+    done = true;
+    let me = await run.settled();
+    while (!me && modal.isOpen) {
+      await new Promise((r) => setTimeout(r, 1200));
+      // 다시 여는 사이에 전투가 이어져 있으면(화면과 서버가 달랐으면) 그 전투로 돌아간다.
+      if (run.state && !run.over) {
+        done = false;
+        return;
+      }
+      me = await run.settled();
+    }
+    if (!me) return;
+    const won = (me.gone[spot] ?? 0) > 0;
+    end(me, won, won ? run.gains : {});
+    modal.close();
+  };
+  const draw = () => {
+    screen?.destroy();
+    screen = null;
+    if (!run.state) return void settle();
+    done = false;
+    screen = tripScreen(shell.root, run, { onPlace: nothing, onGains: nothing, over: () => void settle(), back, fresh, shade: host.shade?.() });
+    fresh = false;
+    screen.open();
+  };
+  run.onReset = draw;
+  run.onLink = (down) => say(down ? '다시 잇는 중' : '');
+  const onHide = () => void (document.hidden && run.flush());
+  document.addEventListener('visibilitychange', onHide);
+  shell.whenClosed(() => {
+    document.removeEventListener('visibilitychange', onHide);
+    screen?.destroy();
+    run.close();
+  });
+  draw();
+  return windowOf(shell);
+}
+
+export interface CampActions {
+  me(): PlainMe;
+  talk(who: string, reply: number): Promise<number>;
+  swap(two: readonly string[]): Promise<void>;
+  take(gift: string): Promise<void>;
+}
+
+/** 쉼터: 셋이 모닥불에 둘러앉은 장면과 할 일 셋. healed는 쉬면서 찬 체력 */
+export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampActions, healed: Record<string, number>): PlainWindow {
+  const R = viewOf(book);
+  const kit = tripKit(R);
+  const { name, face, giftIcon, box, stand } = kit;
+  const shell = tripShell(host.parent, '쉼터', { help: 'plains', cover: host.cover });
+  const { modal, root, say } = shell;
+  let picking: TripScreen | null = null;
+  const app = document.createElement('div');
+  app.id = 'app';
+  app.dataset.at = 'camp';
+  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src('bg-camp')}" alt=""></div><main id="screen"></main>`;
+  root.append(app);
+  const screen = app.querySelector<HTMLElement>('#screen')!;
+  const back = shell.button('돌아가기', '쉼터로 돌아가기', () => scene());
+  const seat = (id: string, at: string) => `<div class="sit ${at}" data-id="${id}"><img src="${src(`sit-${id}`)}" alt="" draggable="false"></div>`;
+  /** 앉은 그림은 다 읽힌 뒤에만 보인다. 못 읽으면 자리를 비운다 */
+  const seated = () => {
+    for (const img of screen.querySelectorAll<HTMLImageElement>('.sit img')) {
+      const show = () => img.classList.add('seen');
+      if (img.complete && img.naturalWidth) show();
+      else img.onload = show;
+    }
+  };
+  const on = (q: string, run: (v: string) => void) => {
+    for (const b of screen.querySelectorAll<HTMLButtonElement>(q))
+      b.addEventListener('click', () => {
+        sound.play('ui_click');
+        run(b.dataset.v ?? '');
+      });
+  };
+  /** 서버에 부탁하는 동안 단추를 막는다. 안 되면 알리고 false */
+  const ask = async (work: () => Promise<void>) => {
+    for (const b of screen.querySelectorAll('button')) b.disabled = true;
+    say('');
+    try {
+      await work();
+      return modal.isOpen;
+    } catch (e) {
+      if (modal.isOpen) {
+        say(e instanceof TripError && e.message !== 'failed' ? '지금은 할 수 없습니다.' : FAILED);
+        sound.play('deny');
+        for (const b of screen.querySelectorAll('button')) b.disabled = false;
+      }
+      return false;
+    }
+  };
+
+  function scene(note = '') {
+    picking?.destroy();
+    picking = null;
+    app.hidden = false;
+    back.hidden = true;
+    say('');
+    const { party, offer, bag } = act.me();
+    screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}${seat('me', 'near')}<i class="glow"></i></div>
+      ${note ? `<div class="mend">${note}</div>` : ''}${bag.length ? `<div class="bag">${bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>` : ''}
+      <div class="ways"><button class="way" data-v="talk"><b>이야기</b></button><button class="way" data-v="swap"><b>동료 바꾸기</b></button><button class="way" data-v="gift" ${offer.length ? '' : 'disabled'}><b>물건 챙기기</b></button></div></section>`;
+    seated();
+    on('.way', (v) => (v === 'talk' ? who() : v === 'swap' ? swap() : gifts()));
+  }
+
+  function who() {
+    back.hidden = false;
+    const { party } = act.me();
+    screen.innerHTML = `<section class="camp asking"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}<i class="glow"></i></div>
+      <div class="ways">${party.map((id) => `<button class="way" data-v="${id}">${face(id)}<b>${name(id)}</b></button>`).join('')}</div></section>`;
+    seated();
+    on('.way', (id) => void talk(id));
+  }
+
+  async function talk(id: string) {
+    await load(id);
+    if (!modal.isOpen) return;
+    const n = act.me().tale[id];
+    const tale = n === null || n === undefined ? null : R.words.tales[id]?.[n];
+    const show = (say: string, opts: string[], mood = '', extra = '') =>
+      (screen.innerHTML = `<section class="talk one"><div class="cast">${stand(id, mood)}</div>${box(id, say, opts)}${extra}</section>`);
+    if (!tale) return void show(R.line(id, 'again'), []);
+    show(tale.say, tale.replies.map((r) => r.t));
+    on('.opts button', (v) => {
+      let gain = 0;
+      void ask(async () => void (gain = await act.talk(id, +v))).then((ok) => {
+        if (!ok) return;
+        const reply = tale.replies[+v];
+        show(reply.a, [], reply.mood, gain > 0 ? `<div class="mend"><span>${face(id, 1)}<b>♥ +${gain}</b></span></div>` : '');
+      });
+    });
+  }
+
+  function gifts() {
+    back.hidden = false;
+    screen.innerHTML = `<section class="camp taking"><div class="shelf"><h2>물건 챙기기</h2><div class="gifts">${act
+      .me()
+      .offer.map((id) => {
+        const g = R.gift(id);
+        return `<button class="card" data-v="${id}" ${g.who ? `data-tone="${g.who}"` : ''}><span class="pic">${giftIcon(id)}</span><span class="t"><b>${g.name}</b><span>${g.text}</span></span>${g.who ? face(g.who) : ''}</button>`;
+      })
+      .join('')}</div></div></section>`;
+    on('.card', (id) =>
+      void ask(() => act.take(id)).then((ok) => {
+        if (!ok) return;
+        sound.play('item_drop');
+        scene();
+      }),
+    );
+  }
+
+  function swap() {
+    back.hidden = false;
+    app.hidden = true;
+    picking = tripScreen(root, R, {
+      onPlace: nothing,
+      onGains: nothing,
+      two: act.me().party,
+      label: '바꾸기',
+      leave: async (two) => {
+        const old = act.me().party;
+        if (!old.every((id) => two.includes(id))) await act.swap(two);
+        if (modal.isOpen) scene();
+      },
+    });
+    picking.open();
+  }
+
+  shell.whenClosed(() => {
+    picking?.destroy();
+    app.remove();
+  });
+  const mended = Object.entries(healed).filter(([, n]) => n > 0);
+  if (mended.length) sound.play('adv_heal');
+  scene(mended.map(([id, n]) => `<span>${face(id)}<b class="good">+${n}</b></span>`).join(''));
+  return windowOf(shell);
+}
+
+/** 낯선 곳: 맵 위에 뜨는 작은 창. 한 사람이 말을 걸고 둘 가운데 하나를 고른다 */
+export function openPlainNook(
+  host: PlainWindowHost,
+  book: PlainBook,
+  spot: SpotKey,
+  pick: (what: 'a' | 'b') => Promise<{ who: string | null; n: number; gift: string | null }>,
+): PlainWindow | null {
+  const event = book.words.events[book.nooks[spot] ?? ''];
+  if (!event) return null;
+  const R = viewOf(book);
+  const { stand, box, face, giftIcon } = tripKit(R);
+  const { party } = book.me;
+  const who = party[Math.floor(Math.random() * party.length)];
+  const shell = tripShell(host.parent, '낯선 곳', { help: 'plains', small: true });
+  const app = document.createElement('div');
+  app.id = 'app';
+  app.dataset.at = 'nook';
+  shell.root.append(app);
+  const show = (text: string, opts: string[], extra = '') => {
+    app.innerHTML = `<section class="nook"><div class="cast">${stand(who)}</div>${box(who, text, opts)}${extra}</section>`;
+    const list = [...app.querySelectorAll<HTMLButtonElement>('.opts button')];
+    for (const b of list)
+      b.onclick = async () => {
+        const what = b.dataset.v === '0' ? 'a' : 'b';
+        for (const o of list) o.disabled = true;
+        sound.play('ui_click');
+        shell.say('');
+        try {
+          const got = await pick(what);
+          if (!shell.modal.isOpen) return;
+          if (got.gift) sound.play('item_drop');
+          else if (got.n > 0) sound.play('adv_heal');
+          show(
+            what === 'a' ? event.got : event.passed,
+            [],
+            `<div class="gain">${got.n < 0 && got.who ? `<span>${face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.gift ? `<span>${giftIcon(got.gift)}<b>${R.gift(got.gift).name}</b></span>` : ''}${got.n > 0 ? `<span>${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
+          );
+        } catch (e) {
+          if (!shell.modal.isOpen) return;
+          if (e instanceof TripError && e.message === 'gone') return shell.modal.close();
+          shell.say(FAILED);
+          for (const o of list) o.disabled = false;
+        }
+      };
+  };
+  show(event[book.words.tones[who] ?? 'yo'], [event.a, event.b]);
+  return windowOf(shell);
+}

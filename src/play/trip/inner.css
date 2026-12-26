@@ -14,3 +14,32 @@
 .fin .sum, .trail span { min-width: 0; }
 /* 기력이 여섯일 때도 차례 수가 한 줄에 들어가게 */
 @media (max-width: 699px) { .energy { gap: 6px; } .energy span { gap: 1px; font-size: 17px; } .bar { gap: 8px; } }
+
+/* ── 평원(2026-12-27, plain.ts) ── */
+/* 쉼터: 셋이 모닥불에 둘러앉은 한 장면. 불빛은 밝기만 천천히 바뀐다 */
+.camp { position: absolute; inset: 0; overflow: hidden; }
+#app[data-at=camp] #back img { object-position: 51% 100%; }
+.ring { position: absolute; inset: 0; --h: min(66vh, 62vw); }
+.sit { position: absolute; bottom: 92px; width: calc(var(--h) * .667); height: var(--h); } .sit img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; visibility: hidden; } .sit img.seen { visibility: visible; }
+.sit.left { right: calc(50% + var(--h) * .13); } .sit.right { left: calc(50% + var(--h) * .13); } .sit.right img { transform: scaleX(-1); }
+.sit.near { left: 50%; margin-left: calc(var(--h) * -.04); bottom: calc(var(--h) * -.5); }
+.glow { position: absolute; left: 50%; bottom: 60px; width: 120vh; height: 70vh; margin-left: -60vh; background: radial-gradient(ellipse at 50% 70%, rgb(255 168 72 / 34%), transparent 62%); mix-blend-mode: screen; pointer-events: none; animation: ember 2.6s ease-in-out infinite alternate; }
+#app[data-at=fight] #back::after { content: ''; position: absolute; inset: 0; background: var(--shade, none); }
+@keyframes ember { from { opacity: .62; } to { opacity: 1; } }
+.camp .ways { position: absolute; left: 0; right: 0; bottom: 20px; justify-content: center; margin: 0; padding: 0 24px; z-index: 3; }
+.camp .way { flex: 0 1 230px; min-height: 60px; } .camp .way:disabled { color: rgb(228 241 239 / 60%); } .camp .way:disabled::before { background: var(--ink2); }
+.camp > .bag { position: absolute; left: 16px; top: 16px; padding: 5px 8px; background: var(--ink); z-index: 3; }
+.camp.taking { display: grid; place-items: center; background: rgb(14 36 51 / 62%); } .camp.taking .shelf { width: min(760px, 100%); padding: 70px 34px 30px; }
+#app[data-at=camp] .talk { position: absolute; inset: 0; }
+#app[hidden] { display: none; }
+@media (max-width: 699px) {
+  .ring { --h: min(54vh, 104vw); } .sit { bottom: 148px; } .sit.left { right: calc(50% - var(--h) * .05); } .sit.right { left: calc(50% - var(--h) * .05); } .sit.near { margin-left: calc(var(--h) * -.12); bottom: calc(148px - var(--h) * .66); }
+  .camp .ways { gap: 6px; padding: 0 12px; bottom: 16px; } .camp .way { flex: 1 1 0; min-width: 0; padding: 4px 6px; } .camp .way b { font-size: 16px; letter-spacing: -.04em; } .camp.asking .way { --s: 36px; }
+  .camp > .bag { top: 64px; left: 10px; } .camp.taking .shelf { padding: 64px 16px 20px; }
+}
+/* 낯선 곳: 작은 창 하나에 사람과 말 칸 */
+#app[data-at=nook] { position: absolute; }
+.nook { position: absolute; inset: 0; background: linear-gradient(180deg, var(--ink2), var(--ink)); overflow: hidden; }
+.nook .cast { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; } .nook .pt { --w: 270px; position: absolute; left: 50%; top: 14px; margin-left: -135px; }
+.nook .box { bottom: 16px; width: calc(100% - 28px); } .nook .box p { min-height: 84px; padding: 14px 20px; font-size: 17px; } .nook .opts button { min-height: 48px; font-size: 16px; }
+.nook .gain { position: absolute; left: 14px; right: 104px; top: 14px; display: flex; flex-wrap: wrap; gap: 8px; z-index: 3; --s: 32px; } .gain span { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; background: var(--ink); font-size: 17px; }

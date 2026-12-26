@@ -34,6 +34,12 @@ const LOOK: Record<DayPhase, { color: number; alpha: number }> = {
   dawn: { color: 0x2e4a8c, alpha: 0.25 },
 };
 
+/** 창의 배경에 얹을 색(CSS). 바깥 맵에 덮는 것과 같다. 아침이면 빈 글 */
+export function daylightShade(phase: DayPhase) {
+  const { color, alpha } = LOOK[phase];
+  return alpha ? `rgb(${color >> 16} ${(color >> 8) & 255} ${color & 255} / ${alpha * 100}%)` : '';
+}
+
 export function kstHour(now = Date.now()) {
   return Math.floor(now / 3_600_000 + 9) % 24;
 }

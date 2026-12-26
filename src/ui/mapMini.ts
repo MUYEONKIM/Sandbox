@@ -371,6 +371,7 @@ function* bakeHill(id: HillMapId, sub: number, useBuilt: boolean, fade: boolean)
               point.dirt = on(F.dirt, k, wob);
               point.sand = on(F.sand, k, wob);
               point.gravel = on(F.gravel, k, wob);
+              if (data.plazas) point.court = data.plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
               if (kinds) point.built = kinds[i];
               c = look.ground(point);
             } else if (roadIn && roadIn[k] > 0) c = ROAD;
