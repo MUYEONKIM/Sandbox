@@ -1,7 +1,7 @@
 /* 평원을 걷는 동안의 체력과 챙긴 물건(plainHud.ts). 누르지 않는 표시라 손가락과 마우스를 막지 않는다. */
 .plain-hud {
   position: absolute;
-  top: 60px;
+  bottom: calc(var(--bottom-bar) + 4px);
   left: 50%;
   display: flex;
   flex-wrap: wrap;
@@ -75,9 +75,19 @@
   background: var(--plain-icons) 0 0 / 600% 600% no-repeat;
 }
 
-@media (max-width: 699px) {
+/* 알림은 체력 줄 위로 */
+#hud.in-plain .toasts {
+  bottom: calc(var(--bottom-bar) + 56px);
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  #hud.in-plain .toasts {
+    bottom: var(--bottom-bar);
+  }
+
   .plain-hud {
     top: 54px;
+    bottom: auto;
     left: 8px;
     display: grid;
     transform: none;

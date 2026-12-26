@@ -29,6 +29,11 @@ export interface TripScreenOptions {
   label?: string;
   /** 평원: 전투 하나가 끝났다. 챙기기, 길, 끝 화면은 나오지 않는다 */
   over?(won: boolean): void;
+  /** 평원: 전투의 배경과, 막 닿은 전투인지(들어오는 소리와 군주의 등장) */
+  back?: string;
+  fresh?: boolean;
+  /** 평원: 전투의 배경에만 얹는 밤 색(CSS) */
+  shade?: string;
 }
 
 const FX: Record<string, string> = { cut: 'slash', flurry: 'slash', pour: 'fire', hammer: 'thud', forge: 'thud', point: 'star', dose: 'ice', meteor: 'star', ray: 'star', pick: 'ice', gale: 'ice', rope: 'thud', pan: 'thud', flame: 'fire' };
@@ -128,7 +133,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   function pick() {
     go('pick', 'bg-day');
     let on = options.two?.length === 2 ? [...options.two] : savedTwo();
-    screen.innerHTML = `<section class="pick"><h1>동료 원정</h1><div class="lineup">${CREW.map((id) => `<button class="who" data-id="${id}" data-tone="${id}" aria-pressed="false"><span class="plate">${stand(id)}</span><b class="nm">${name(id)}</b></button>`).join('')}</div>
+    screen.innerHTML = `<section class="pick"><h1>${options.label ? '동료 바꾸기' : '동료 원정'}</h1><div class="lineup">${CREW.map((id) => `<button class="who" data-id="${id}" data-tone="${id}" aria-pressed="false"><span class="plate">${stand(id)}</span><b class="nm">${name(id)}</b></button>`).join('')}</div>
       <div class="kit">${[0, 1].map(() => '<div class="set"></div>').join('')}<div class="leave"><p class="rec" role="status"></p><button class="go">${options.label ?? '떠나기'}</button></div></div></section>`;
     const sets = $$('.set', screen);
     const leave = $<HTMLButtonElement>('.go', screen);
@@ -339,7 +344,8 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     const s = R.s;
     const f = R.fight!;
     const boss = f.kind === 'boss';
-    go('fight', placeBack(s.step));
+    go('fight', options.back ?? placeBack(s.step));
+    if (options.shade) app.style.setProperty('--shade', options.shade);
     aim = pal = chain = queued = null;
     busy = false;
     screen.innerHTML = `<section class="fight n${f.foes.length} ${boss ? 'boss' : ''}"><div class="field">${f.foes.map((e, i) => `<div class="foe" data-foe="${i}" role="button" tabindex="0" aria-label="${R.rules.foes[e.kind].name}"><div class="plan"></div><div class="art"><img src="${src(`foe-${e.kind}`)}" alt="" draggable="false"><div class="spot"></div></div><div class="base"><b>${R.rules.foes[e.kind].name}</b><div class="hp"><i></i><em></em></div><div class="tags"></div></div></div>`).join('')}</div>
@@ -869,7 +875,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
       if (!R.state) return pick();
       switch (R.s.phase) {
         case 'fight':
-          void fightReady().then(() => !dead && fight(null, false));
+          void fightReady().then(() => !dead && fight(options.fresh ? (R.s.party.find((h) => h.id !== 'me')?.id ?? null) : null, !!options.fresh));
           return;
         case 'gift':
           return void gift();

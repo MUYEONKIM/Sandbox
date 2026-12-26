@@ -318,7 +318,7 @@ import {
 import { maxHpOf, type StatId } from './stats';
 import { startTicker } from './ticker';
 import { WorkFx } from './workFx';
-import { Daylight, type Point } from './daylight';
+import { Daylight, daylightShade, type Point } from './daylight';
 import { paintLightSwitch } from '../art/lightSwitch';
 import { Flashlight } from './vision';
 import { Gloom } from './gloom';
@@ -7797,6 +7797,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           at: () => this.me.position(),
           free: () => this.canAct && !document.hidden,
           cover: (on) => this.cameras.main.setVisible(!on),
+          shade: () => daylightShade(this.dayPhase),
           halt: () => {
             this.clearRoute();
             this.mobGoal = null;

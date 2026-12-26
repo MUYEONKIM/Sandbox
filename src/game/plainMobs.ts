@@ -147,7 +147,10 @@ export class PlainMobs {
     const clear = ({ x, y }: Tile, r: number) => {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.keepOut.add(keyOf(x + dx, y + dy));
     };
-    for (const portal of world.portals) clear(portal, 3);
+    for (const portal of world.portals) {
+      clear(portal, 3);
+      clear(portal.landing, 3);
+    }
     for (const [x, y] of spots.rest ?? []) clear({ x, y }, 5);
   }
 

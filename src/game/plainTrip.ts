@@ -24,8 +24,8 @@ const WINDOW_CALM_MS = 1200;
 /** 화면이 이보다 오래 쉬었으면(탭이 숨었으면) 잠깐 싸우지 않는다 */
 const PAUSE_MS = 1000;
 const REFILL_MS = 1000;
-/** 길목을 막는 줄의 가장 긴 반폭 */
-const BAR_REACH = 9;
+/** 이만큼 조작이 없으면 몬스터가 다가와 닿아도 싸우지 않는다. 조작하면 바로 풀린다 */
+const IDLE_MS = 60_000;
 
 export interface PlainHost {
   scene: Phaser.Scene;
@@ -38,6 +38,8 @@ export interface PlainHost {
   /** 창이 없고, 맵을 옮기는 중이 아니고, 쓰러지지 않았다(내 busy는 빼고 본다) */
   free(): boolean;
   cover(on: boolean): void;
+  /** 지금 시간의 밤 색(CSS) */
+  shade(): string;
   /** 걷던 것과 누르던 것을 멈춘다 */
   halt(): void;
   travel(to: MapId, arrival: Tile): void;
@@ -68,10 +70,22 @@ export class PlainTrip {
   private refillAt = 0;
   private lastClosedAt = -Infinity;
   /** 길목을 아직 이기지 않은 동안 강적이 막아서는 칸들 */
-  private bar: { spot: SpotKey; cells: Set<number> } | null = null;
+  private bar: { spot: SpotKey; cells: Set<number>; at: number } | null = null;
   private tagsShown = true;
 
+  private touchedAt = 0;
+  private readonly touched = () => void (this.touchedAt = performance.now());
+
   constructor(private readonly host: PlainHost) {}
+
+  /** 평원에 있는 동안만 조작을 듣는다 */
+  private listen(on: boolean) {
+    this.touched();
+    for (const type of ['keydown', 'pointerdown', 'pointermove'] as const) {
+      if (on) window.addEventListener(type, this.touched, { capture: true, passive: true });
+      else window.removeEventListener(type, this.touched, { capture: true });
+    }
+  }
 
   private get now() {
     return performance.now() + this.skew;
@@ -105,7 +119,7 @@ export class PlainTrip {
     return import('../play/trip/plain');
   }
   private get frame(): PlainWindowHost {
-    return { parent: this.host.root(), cover: (on) => this.host.cover(on) };
+    return { parent: this.host.root(), cover: (on) => this.host.cover(on), shade: () => this.host.shade() };
   }
 
   /** 맵을 옮긴 바로 뒤에는 서버가 아직 예전 맵으로 안다: 자리를 보내고 다시 부탁한다 */
@@ -174,6 +188,7 @@ export class PlainTrip {
 
   private raise(map: PlainMapId, world: World, book: PlainBook) {
     const { spots = {} } = hillMap(map);
+    this.listen(true);
     this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, book.packs);
     this.mobs.showTags(this.tagsShown);
     this.mobs.fill(book.me.gone, this.now, this.host.tile(), true);
@@ -187,30 +202,40 @@ export class PlainTrip {
     this.hud.show(book.me);
     this.host.partyChanged();
     this.calmUntil = performance.now() + ENTER_CALM_MS;
-    void this.windows().then((w) => w.warmFight(book.me.party, []));
+    void this.windows().then((w) => {
+      w.warmFight(map, book.me.party, []);
+      if (camp) w.warmCamp(book.me.party);
+    });
     if (book.me.fight?.spot.startsWith(`${map}:`)) void this.resume();
   }
 
-  /** 길목을 가로지르는 줄: 강적의 칸에서 길과 직각으로 걸을 수 있는 데까지, 안쪽으로 두 줄(뛰어넘지 못하게) */
+  /**
+   * 길목을 막는 칸들: 언덕으로 나가는 길 끝에서 걸어서 잰 거리가 강적과 같은 칸과 한 칸 더 안쪽 칸.
+   * 한 걸음에 거리는 하나만 바뀌므로 길 옆 풀밭으로 돌아도 반드시 이 칸을 밟는다.
+   */
   private barOf(world: World, pass: readonly [number, number] | undefined, spot: SpotKey) {
     if (!pass) return null;
-    const [px, py] = pass;
-    const out = world.portals.filter((p) => p.to === 'beasthill').sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
-    if (!out) return null;
-    const upright = Math.abs(out.y - py) >= Math.abs(out.x - px);
-    const inward = upright ? Math.sign(py - out.y) : Math.sign(px - out.x);
-    const cells = new Set<number>();
-    for (const row of [0, inward]) {
-      for (const way of [1, -1]) {
-        for (let i = way > 0 ? 0 : 1; i <= BAR_REACH; i++) {
-          const x = upright ? px + way * i : px + row;
-          const y = upright ? py + row : py + way * i;
-          if (!world.isWalkable(x, y)) break;
-          cells.add(x * 1000 + y);
+    const keyOf = (t: Tile) => t.x * 1000 + t.y;
+    const goal = pass[0] * 1000 + pass[1];
+    const far = new Map<number, number>();
+    const line: Tile[] = world.portals.filter((p) => p.to === 'beasthill').map(({ x, y }) => ({ x, y }));
+    for (const t of line) far.set(keyOf(t), 0);
+    let stop = Infinity;
+    for (let i = 0; i < line.length; i++) {
+      const d = far.get(keyOf(line[i]))!;
+      if (keyOf(line[i]) === goal) stop = d + 1;
+      if (d >= stop) break;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const to = { x: line[i].x + dx, y: line[i].y + dy };
+          if (far.has(keyOf(to)) || !world.isWalkable(to.x, to.y) || !world.canStep(to, -dx, -dy)) continue;
+          far.set(keyOf(to), d + 1);
+          line.push(to);
         }
       }
     }
-    return { spot, cells };
+    if (stop === Infinity) return null;
+    return { spot, cells: new Set([...far].filter(([, d]) => d === stop - 1 || d === stop).map(([k]) => k)), at: -1 };
   }
 
   /** 맵을 떠난다. 평원 밖으로 나가면 여정을 닫는다 */
@@ -220,6 +245,7 @@ export class PlainTrip {
     this.mobs?.destroy();
     this.mobs = null;
     this.bar = null;
+    this.listen(false);
     if (isPlainMap(to)) return;
     this.hud?.destroy();
     this.hud = null;
@@ -238,7 +264,7 @@ export class PlainTrip {
     if (now - this.seenAt > PAUSE_MS) this.calmUntil = Math.max(this.calmUntil, now + WINDOW_CALM_MS);
     this.seenAt = now;
     if (!free) this.calmUntil = Math.max(this.calmUntil, now + WINDOW_CALM_MS);
-    const calm = now < this.calmUntil;
+    const calm = now < this.calmUntil || now - this.touchedAt > IDLE_MS;
     mobs.update(host.tile(), calm);
     if (now >= this.refillAt) {
       this.refillAt = now + REFILL_MS;
@@ -247,7 +273,10 @@ export class PlainTrip {
     if (!free) return;
     if (this.bar && !book.me.passed) {
       const { x, y } = host.tile();
-      if (this.bar.cells.has(x * 1000 + y) && mobs.list.some((m) => m.spot === this.bar!.spot)) return this.block(this.bar.spot);
+      const cell = x * 1000 + y;
+      // 막아선 자리에 그대로 서 있는 동안(전투 창을 닫았을 때)은 다시 막지 않는다. 물러나면 풀리고 더 나가면 또 막는다.
+      if (!this.bar.cells.has(cell)) this.bar.at = -1;
+      else if (this.bar.at !== cell && mobs.list.some((m) => m.spot === this.bar!.spot)) return this.block(this.bar.spot);
     }
     if (calm) return;
     const { x, y } = host.at();
@@ -264,6 +293,7 @@ export class PlainTrip {
     this.busy = true;
     host.halt();
     const me = host.tile();
+    if (this.bar) this.bar.at = me.x * 1000 + me.y;
     const to = { x: me.x + Math.sign(mob.tile.x - me.x), y: me.y + Math.sign(mob.tile.y - me.y) };
     if (host.world().isWalkable(to.x, to.y)) mobs.bar(spot, to);
     window.setTimeout(() => {
@@ -300,7 +330,7 @@ export class PlainTrip {
     const body = mobs.bodyOf(spot);
     const at = body ? { x: (body.x - cam.x) / cam.width, y: (body.y - cam.y) / cam.height } : { x: 0.5, y: 0.5 };
     const intro = new BattleIntro(host.scene.game, swirlKind(spot.includes(':field:') ? 'normal' : 'boss', this.lastClosedAt), at);
-    void this.windows().then((w) => w.warmFight(this.book?.me.party ?? [], pack.foes));
+    void this.windows().then((w) => w.warmFight(spot.split(':')[0] as PlainMapId, this.book?.me.party ?? [], pack.foes));
     try {
       const [met] = await Promise.all([this.here(() => plainMeet(spot)), intro.done]);
       if (met.won) {
@@ -363,7 +393,7 @@ export class PlainTrip {
         }
       };
       this.open = openPlainFight(
-        { parent: host.root(), cover: (on) => (host.cover(on), on || shut()) },
+        { ...this.frame, cover: (on) => (host.cover(on), on || shut()) },
         { ...book, rules: met.rules },
         (me, won, gains) => {
           over = { me, won };
