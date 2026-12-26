@@ -1,4 +1,6 @@
 import { addNpcWords, type NpcLine, type NpcWords } from '../game/npcLines';
+import { addResidentWords } from '../game/residentLines';
+import { RESIDENTS, setResidentNames } from '../game/residents';
 import { supabase } from './supabase';
 
 /**
@@ -53,6 +55,7 @@ async function read(ids: readonly string[]) {
       const words = wordsOf((lines.data as Row[]).filter((r) => r.speaker === id));
       if (!words) continue;
       addNpcWords(id, words);
+      addResidentWords(id, words);
       loaded.set(id, name);
     }
     return true;
@@ -71,4 +74,17 @@ export async function loadNpcContent(ids: readonly string[]): Promise<ReadonlyMa
     if (!(await request)) return null;
   }
   return new Map(ids.flatMap((id) => (loaded.has(id) ? [[id, loaded.get(id)!] as const] : [])));
+}
+
+let residentsLoaded = false;
+/**
+ * 이름이 화면 코드에 없는 주민(residents.ts)의 이름과 대사를 받는다. 맵을 올릴 때마다 부르고, 한 번 받으면 다시 묻지 않는다.
+ * 받기 전에는 그 주민들이 맵에 나오지 않는다(npcWalker.ts).
+ */
+export async function loadResidentNames() {
+  if (residentsLoaded) return;
+  const names = await loadNpcContent(RESIDENTS.filter((r) => r.name === undefined).map((r) => r.id));
+  if (!names) return;
+  residentsLoaded = true;
+  setResidentNames(names);
 }

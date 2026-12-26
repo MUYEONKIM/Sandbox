@@ -10,7 +10,7 @@ import { isHillNpc } from './hillNpcs';
  * - 읽는 동안이나 읽지 못하면 지금 도트 그림(npcFace.ts)을 보인다. 다음에 열 때 다시 읽는다.
  */
 const PORTRAITS: ReadonlySet<string> = new Set([
-  ...Array.from({ length: 13 }, (_, i) => `resident_${String(i + 1).padStart(2, '0')}`),
+  ...Array.from({ length: 21 }, (_, i) => `resident_${String(i + 1).padStart(2, '0')}`),
   'shopkeeper', 'smith', 'apprentice', 'labor', 'coop', 'clerk', 'dealer-ladder', 'dealer-oddeven', 'host-snail', 'barista', 'doctor',
 ]);
 

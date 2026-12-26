@@ -13,8 +13,8 @@ import { hiddenAt, hiddenCost } from './occlusion';
 import { findPath, pathSteps } from './path';
 import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, passerReady, visitorLanes, warmPasser, type PasserLeg } from './passers';
 import type { CrowdSpeaker, CrowdSay } from './chatter';
-import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentDialogLine, residentLine, type LineContext } from './residentLines';
-import { RESIDENTS, residentLook, type ResidentSpec } from './residents';
+import { GREETING, isGreeting, passerLine, residentDialogLine, residentGreeting, residentLine, type LineContext } from './residentLines';
+import { RESIDENTS, residentLook, residentName, type ResidentSpec } from './residents';
 import { HOME_GATES, isRoomMap, PATH_SPOTS, PLACE_DOORS, PLAZA_SPOTS, ROOM_DOORS, ROOM_SPOTS, residentCityLeg, residentLeg, residentRoomLeg, STROLL_WALK_MS, TOWN_SPOTS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
 import type { SceneActor, SceneRun } from './scenes';
 import type { Tile, World } from './world';
@@ -28,7 +28,7 @@ import { XMAS } from './xmasFlag';
  * - 걷는 주민은 칸을 막지 않는다(F-06). 블록은 피해서 걷고, 블록을 길에 놓으면 그 걸음을 다시 찾는다. 서는 자리가 막히면 가장 가까운 빈칸에 선다.
  * - 한 칸 0.4초, 칸마다 걷기 두 장. 마을을 떠나는 걸음이 길면 55초 안에 끝나게 빨리 걷는다(일정의 1분 셈).
  * - 렌더링(F-14): 깊이는 걸음마다 한 번, 화면(여유 64px) 밖이면 숨기고 장도 고르지 않는다. 이름표는 자리가 바뀔 때만 쓴다. 길찾기는 한 프레임에 하나.
- *   그림은 13명을 한 장(288 × 80 × 13)에 합쳐 처음 마을에 들어올 때 한 번 올리고 게임 동안 둔다(장마다 따로 올리면 올릴 때마다 멈칫해서).
+ *   그림은 주민과 행인을 한 장(288 × 80 × 사람 수)에 합쳐 처음 마을에 들어올 때 한 번 올리고 게임 동안 둔다(장마다 따로 올리면 올릴 때마다 멈칫해서).
  *   그림자는 없다(직업 NPC·떠난 친구와 같음). 반투명 처리는 하지 않는다(F-17).
  * - 말 걸기(2026-12-11 사용자 "npc들이 전부다 말을 안녕하세요. 밖에 안하는데?"): 맵에 들어와 처음은 그 주민 첫 인사(행인은 '안녕하세요.'), 다음부터 그 사람 대사(residentLines.ts). 나를 3초 돌아본다. 먼저 하는 말은 GameScene의 CrowdChatter가 화면에 보이는 사람 가운데 골라 chatter()로 시킨다.
  * - 서 있는 주민은 residentTurnMs, 행인은 passerTurnMs(15~40초)마다 보는 쪽을 바꾸고(구경하는 행인은 보는 것 쪽을 계속 봄), 3칸 안에 선 사람이 있으면 대개 그쪽을 본다(각자 화면에서만, 앉은 사람은 그대로).
@@ -92,7 +92,7 @@ const PLAINS_HUB = { x: 23, y: 26 };
 
 const IDLE: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-idle0', 'f-idle1'], b: ['b-idle0', 'b-idle1'] };
 const WALK: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-walk0', 'f-walk1', 'f-walk2', 'f-walk3'], b: ['b-walk0', 'b-walk1', 'b-walk2', 'b-walk3'] };
-/** 주민 13명과 행인 겉모습 16가지 그림 한 장(장 이름 `<주민 id 또는 passer_n>:<장 이름>`) */
+/** 주민과 행인 겉모습 16가지 그림 한 장(장 이름 `<주민 id 또는 passer_n>:<장 이름>`) */
 /** 멈추지 않고 지나가는 맵에서 가장 천천히 걷는 한 칸 시간(ms) */
 const STRETCH_STEP_MS = 520;
 
@@ -199,7 +199,7 @@ class Walker {
 
   /** 이름표 이름(행인은 없음) */
   get name() {
-    return this.spec?.name ?? null;
+    return this.spec ? residentName(this.spec) : null;
   }
 }
 
@@ -335,7 +335,8 @@ export class ResidentCrew {
     this.doors.clear();
     if (isCityMap(this.mapId)) this.stepReach(world, pathStart);
     for (const w of this.list) {
-      if (this.out !== null && w.spec?.id === this.out) {
+      // 같이 다니러 나간 주민, 이름을 아직 받지 못했거나 쉬는 주민(DB)
+      if (w.spec && (w.spec.id === this.out || w.name === null)) {
         this.hide(w);
         continue;
       }
@@ -853,7 +854,7 @@ export class ResidentCrew {
     const key = w.spec ? w.spec.id : `${w.tag}|${w.fp}`;
     const first = !this.greeted.has(key);
     this.greeted.add(key);
-    const hello = w.spec ? (RESIDENT_GREETINGS[w.spec.id] ?? GREETING) : GREETING;
+    const hello = w.spec ? residentGreeting(w.spec.id) : GREETING;
     let text = hello;
     if (!first) text = (w.spec ? residentLine(w.spec.id, 'talk', this.context(w), w.recent) : passerLine(this.context(w), this.passerRecent, 'talk')) ?? hello;
     return this.say(w, text, time);
@@ -874,13 +875,13 @@ export class ResidentCrew {
       const mate = this.meetMate(w);
       if (mate?.spec) {
         this.met.add([w.spec.id, mate.spec.id].sort().join('|'));
-        const ms = this.say(w, RESIDENT_GREETINGS[w.spec.id] ?? GREETING, time);
+        const ms = this.say(w, residentGreeting(w.spec.id), time);
         this.faceEach(w, mate, time, ms + 5000);
         const reply: CrowdSpeaker = {
           key: mate.tag,
           x: mate.x,
           y: mate.y,
-          say: () => (mate.shown ? this.say(mate, RESIDENT_GREETINGS[mate.spec!.id] ?? GREETING, this.scene.time.now) : false),
+          say: () => (mate.shown ? this.say(mate, residentGreeting(mate.spec!.id), this.scene.time.now) : false),
         };
         return { ms, reply };
       }

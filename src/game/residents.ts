@@ -5,7 +5,7 @@ import type { CityTour } from './cityRoam';
 import type { TownZoneId } from './townPlan';
 
 /**
- * 신규 고정 주민 13명(2026-12-11 NPC 생활 시스템 2단계, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/03_RESIDENT_PROFILES_DIALOGUE_v2.md,
+ * 고정 주민 스물한 명(처음 13명, 2026-12-26에 8명을 더함. 처음 13명은 2026-12-11 NPC 생활 시스템 2단계, 기획 본 checkout docs/balance/ITS_NPC_DESIGN/03_RESIDENT_PROFILES_DIALOGUE_v2.md,
  * 구현 계획 CLAUDE_IMPLEMENTATION_PLAN.md 2-1). 이름·활동 창·좋아하는 장소는 03_v2 그대로다. 대사는 3단계에서 붙인다(2단계는 인사 한 줄).
  * 외형은 꾸미기 틀(Look, F-11)로 만든다: 기본 캐릭터 3번 몸 판의 램프를 바꿔 칠한다. 머리 판·색, 윗옷·하의·신발, 하의 모양, 강조 부위는
  * 외형 기획 r2(CHATGPT_LOOKS_1211_r2.md) 표 그대로다. 표의 무늬 가운데 강조 부위로 그릴 수 없는 것(단추·허리띠·지퍼·가로줄·배낭 끈)은 아직 넣지 않았다.
@@ -24,7 +24,15 @@ export type ResidentId =
   | 'resident_10'
   | 'resident_11'
   | 'resident_12'
-  | 'resident_13';
+  | 'resident_13'
+  | 'resident_14'
+  | 'resident_15'
+  | 'resident_16'
+  | 'resident_17'
+  | 'resident_18'
+  | 'resident_19'
+  | 'resident_20'
+  | 'resident_21';
 
 /**
  * 머무는 장소. 앞 여섯은 시작마을 안(광장, 마을 길, 그루터기·통나무 자리, 마을 모닥불, 화단, 넓힌 땅), 나머지는 다른 맵이다.
@@ -54,12 +62,21 @@ export type ResidentPlace =
   | 'exchange'
   | 'city';
 
+/** 이름과 대사를 DB에서 받는 주민(2026-12-26, net/npcContent.ts). 받기 전이거나 쉬는 주민은 맵에 나오지 않는다. */
+const dbNames = new Map<string, string>();
+export function setResidentNames(names: ReadonlyMap<string, string>) {
+  for (const [id, name] of names) dbNames.set(id, name);
+}
+/** 주민 이름. 아직 모르면 null */
+export const residentName = (spec: Pick<ResidentSpec, 'id' | 'name'>): string | null => spec.name ?? dbNames.get(spec.id) ?? null;
+
 /** 바꾼 칸 묶음(몸 판 칸 자리로 정함, residentLook) */
 type Accent = 'collar' | 'sleeves' | 'cuffs' | 'pockets';
 
 export interface ResidentSpec {
   id: ResidentId;
-  name: string;
+  /** 없으면 이름과 대사가 DB에 있다(content_npcs, content_lines) */
+  name?: string;
   /** 활동 창(한국 시각, 시). 끝이 24를 넘으면 다음 날 새벽이다. */
   windows: readonly (readonly [number, number])[];
   /** 좋아하는 장소(03_v2 차례) */
@@ -159,6 +176,15 @@ export const RESIDENTS: readonly ResidentSpec[] = [
   { id: 'resident_11', name: '백소희', windows: [[12, 26]], likes: ['tower1', 'plaza', 'mart'], errand: 'exchange', town: 'square', city: ['shops', 'plaza'], look: { head: NEW_HEAD.NEW02, top: KHAKI, bottom: KHAKI, shoes: BROWN, skirt: true, accent: { part: 'collar', ramp: BROWN } } },
   { id: 'resident_12', name: '장병철', windows: [[18, 30]], likes: ['plaza', 'path', 'campfire'], town: 'houses', city: ['homes', 'market'], look: { head: NEW_HEAD.NEW06, hair: DARK_GRAY, top: NAVY, bottom: BLACK, shoes: BLACK, accent: { part: 'cuffs', ramp: BLACK } } },
   { id: 'resident_13', name: '한지우', windows: [[14, 27]], likes: ['plaza', 'tower1', 'seat'], town: 'park', city: ['school', 'park'], look: { head: HEAD.OLD5, hair: BROWN, top: GRAY, bottom: GREEN, shoes: WHITE, accent: { part: 'collar', ramp: GREEN } } },
+  // 2026-12-26에 늘린 여덟(사용자 "Npc수가 부족하면 더 늘려도 된다"). 이름과 글은 SQL 20270108110000_new_residents.sql, 시간과 자리는 제가 정한 것.
+  { id: 'resident_14', windows: [[5, 18]], likes: ['plaza', 'smithy', 'seat'], town: 'garden', city: ['park', 'market'], look: { head: HEAD.OLD2, hair: WHITE, top: GREEN, bottom: DARK_GRAY, shoes: BLACK, accent: { part: 'sleeves', ramp: WHITE } } },
+  { id: 'resident_15', windows: [[5, 17]], likes: ['plaza', 'mart', 'seat'], town: 'park', city: ['homes', 'market'], look: { head: HEAD.OLD6, hair: WHITE, top: PINK, bottom: PURPLE, shoes: BROWN, accent: { part: 'collar', ramp: WHITE } } },
+  { id: 'resident_16', windows: [[3, 16]], likes: ['farmcoop', 'plaza', 'path'], town: 'market', city: ['homes', 'down'], look: { head: HEAD.OLD4, hair: KHAKI, top: WHITE, bottom: BROWN, shoes: BROWN } },
+  { id: 'resident_17', windows: [[20, 31]], likes: ['campfire', 'plaza', 'path'], town: 'square', city: ['down', 'plaza'], look: { head: HEAD.OLD0, hair: RED, top: WHITE, bottom: BLACK, shoes: BLACK, accent: { part: 'collar', ramp: BLACK } } },
+  { id: 'resident_18', windows: [[8, 20]], likes: ['smithy', 'seat', 'plaza'], errand: 'labor', town: 'houses', city: ['homes', 'shops'], look: { head: NEW_HEAD.NEW02, hair: BLACK, top: MUSTARD, bottom: DENIM, shoes: BROWN, accent: { part: 'collar', ramp: DARK_GRAY } } },
+  { id: 'resident_19', windows: [[10, 23]], likes: ['plaza', 'tower1', 'seat'], town: 'square', city: ['plaza', 'down'], look: { head: HEAD.PONY, hair: BLACK, top: PURPLE, bottom: BLACK, shoes: WHITE, accent: { part: 'sleeves', ramp: WHITE } } },
+  { id: 'resident_20', windows: [[13, 27]], likes: ['tower1', 'path', 'seat'], town: 'garden', city: ['school', 'park'], look: { head: HEAD.OLD1, top: RED, bottom: DARK_GRAY, shoes: BROWN, accent: { part: 'collar', ramp: BLACK } } },
+  { id: 'resident_21', windows: [[22, 33]], likes: ['path', 'plaza', 'campfire'], town: 'houses', city: ['homes', 'down'], look: { head: HEAD.BEANIE, top: DENIM, bottom: BLACK, shoes: DARK_GRAY, accent: { part: 'collar', ramp: WHITE } } },
 ];
 
 export function residentSpec(id: string): ResidentSpec | undefined {

@@ -20,7 +20,7 @@ import { openNpcTalk, type NpcTalkHandle, type NpcTalkOptions } from '../ui/npcT
 import { jobNpcFace, residentFace } from './npcFace';
 import { npcPortrait } from './npcPortrait';
 import { AiTalk } from '../net/aiTalk';
-import { loadNpcContent } from '../net/npcContent';
+import { loadNpcContent, loadResidentNames } from '../net/npcContent';
 import { NpcAffinity } from '../net/npcAffinity';
 import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
@@ -216,7 +216,7 @@ import { lookCache } from './lookCache';
 import { Mates, mateTag } from './mates';
 import { MyMate } from './myMate';
 import { npcBodySheet, readyNpcBody } from './npcBody';
-import { residentLook, residentSpec } from './residents';
+import { residentLook, residentName, residentSpec } from './residents';
 import { lookTextures } from './lookTextures';
 import type { MateNote } from '../net/mates';
 import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
@@ -2967,6 +2967,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 시작마을 부재 중 친구와 우편함(2026-12-04)
     this.away.show(id);
     // 신규 주민(시작마을과 주민이 가는 맵)과 시작마을 행인(2026-12-11)
+    void loadResidentNames();
     this.residents.show(id);
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP || p.front || isHillMap(id))).flatMap((door) => door.images);
@@ -9014,7 +9015,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkResident(resident: ResidentWalker) {
     const spec = resident.spec;
     const root = document.getElementById('hud');
-    if (!spec || !root || this.npcTalk || anyModalOpen()) return;
+    const name = spec && residentName(spec);
+    if (!spec || !name || !root || this.npcTalk || anyModalOpen()) return;
     this.residentGoal = null;
     this.stopWork();
     this.keys.releaseDirections();
@@ -9025,7 +9027,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     const lines = this.residents.dialog(resident, start.points, start.first);
     handle = openNpcTalk(root, {
-      title: spec.name,
+      title: name,
       me: this.session.profile.nickname,
       points: start.before,
       lines,

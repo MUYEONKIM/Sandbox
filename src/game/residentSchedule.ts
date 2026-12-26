@@ -51,7 +51,7 @@ const ENTER_MIN = 1;
 /** 맵을 나서는 걸음(분): 머무름 끝 1분 전에 문으로 걷기 시작한다 */
 const EXIT_MIN = 1;
 /** 02~05시 지킴이 후보(F-09) */
-const LATE_KEEPERS = ['resident_08', 'resident_12'];
+const LATE_KEEPERS = ['resident_08', 'resident_12', 'resident_17', 'resident_21'];
 
 /**
  * 서는 자리(2026-12-12 B2 배치, B2_spots.csv 73곳에서). 2칸 안의 자리끼리가 한 무리다(SPOT_CLUSTER).

@@ -38,7 +38,7 @@ export const NPC_TUNING = {
 
   // ── 도시(주택가, 번화가, 가게 거리, 시장 골목, 공원, 학교 거리, 2026-12-26) ──
   /** 도시에 나가 있는 주민 목표(도시 맵 모두 합쳐)와 상한 = 목표 + 여유 */
-  cityResidents: [1, 1, 0, 0, 0, 1, 2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 3, 2] as Hourly,
+  cityResidents: [2, 2, 1, 1, 1, 2, 3, 4, 5, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 4, 3] as Hourly,
   cityResidentSlack: 1,
   /** 나들이 한 번(분, 시작마을 길 끝까지 걷는 1분 포함) */
   residentCityStayMin: [13, 19] as const,
