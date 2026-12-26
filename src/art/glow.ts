@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { addLight } from './lightTexture';
 
 /**
  * 등과 조명의 빛 그림(2026-11-16 사용자 "가로등 장식품은 많이 있는데 빛이 나지 않는다", 설계는 디자인 세션 lantern-glow.md).
@@ -421,50 +422,52 @@ export function ensureLookTexture(scene: Phaser.Scene, key: string, look: { colo
   const rx = look.pool;
   const ry = Math.round(rx / 2);
   const r = look.halo;
-  const canvas = document.createElement('canvas');
-  canvas.width = rx * 2 + 2 + r * 2;
-  canvas.height = Math.max(ry * 2, r * 2);
-  const ctx = canvas.getContext('2d')!;
-  const data = ctx.createImageData(canvas.width, canvas.height);
+  const data = new ImageData(rx * 2 + 2 + r * 2, Math.max(ry * 2, r * 2));
   paint(data, 0, 0, rx * 2, ry * 2, look.color, 1.4, (x, y) => Math.hypot((x - rx) / rx, (y - ry) / ry));
   paint(data, rx * 2 + 2, 0, r * 2, r * 2, look.color, 1.8, (x, y) => Math.hypot(x - r, y - r) / r);
-  ctx.putImageData(data, 0, 0);
-  const texture = scene.textures.addCanvas(key, canvas)!;
+  const texture = addLight(scene, key, data);
   texture.add('pool', 0, 0, 0, rx * 2, ry * 2);
   texture.add('halo', 0, rx * 2 + 2, 0, r * 2, r * 2);
 }
 
+/**
+ * 빛 아틀라스의 너비. 휴대폰은 그림 한 변이 4096이나 8192를 넘으면 올리지 못한다(2026-12-26: 빛이 늘어 한 줄이 9,550점이 되면서
+ * 휴대폰에서 이 그림이 올라가지 않았다). 빛을 늘려도 줄이 늘어날 뿐 너비는 그대로다.
+ */
+const ATLAS_W = 2048;
+
 /** 빛 아틀라스를 한 번 만들어 등록한다. 프레임 이름은 `pool:<모양>`, `halo:<모양>`이다. */
 export function ensureGlowTexture(scene: Phaser.Scene) {
   if (scene.textures.exists(GLOW_TEXTURE)) return;
-  const looks = Object.entries(GLOW_LOOKS) as [GlowLookId, GlowLook][];
   const GAP = 2;
-  const poolRowH = Math.max(...looks.map(([, l]) => l.pool)) + GAP;
-  const width = Math.max(
-    looks.reduce((sum, [, l]) => sum + l.pool * 2 + GAP, 0),
-    looks.reduce((sum, [, l]) => sum + l.halo * 2 + GAP, 0),
-  );
-  const height = poolRowH + Math.max(...looks.map(([, l]) => l.halo * 2));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d')!;
-  const data = ctx.createImageData(width, height);
-  const frames: [string, number, number, number, number][] = [];
-  let px = 0;
-  let hx = 0;
-  for (const [id, look] of looks) {
-    const rx = look.pool;
-    const ry = Math.round(rx / 2);
-    paint(data, px, 0, rx * 2, ry * 2, look.color, 1.4, (x, y) => Math.hypot((x - rx) / rx, (y - ry) / ry));
-    frames.push([`pool:${id}`, px, 0, rx * 2, ry * 2]);
-    px += rx * 2 + GAP;
-    const r = look.halo;
-    paint(data, hx, poolRowH, r * 2, r * 2, look.color, 1.8, (x, y) => Math.hypot(x - r, y - r) / r);
-    frames.push([`halo:${id}`, hx, poolRowH, r * 2, r * 2]);
-    hx += r * 2 + GAP;
+  const parts: { name: string; w: number; h: number; look: GlowLook; pool: boolean }[] = [];
+  for (const [id, look] of Object.entries(GLOW_LOOKS) as [GlowLookId, GlowLook][]) {
+    parts.push({ name: `pool:${id}`, w: look.pool * 2, h: Math.round(look.pool / 2) * 2, look, pool: true });
+    parts.push({ name: `halo:${id}`, w: look.halo * 2, h: look.halo * 2, look, pool: false });
   }
-  ctx.putImageData(data, 0, 0);
-  const texture = scene.textures.addCanvas(GLOW_TEXTURE, canvas)!;
-  for (const [name, x, y, w, h] of frames) texture.add(name, 0, x, y, w, h);
+  // 키가 비슷한 것끼리 한 줄에 놓아 빈 곳을 줄인다.
+  parts.sort((a, b) => b.h - a.h);
+  const frames: { part: (typeof parts)[number]; x: number; y: number }[] = [];
+  let x = 0;
+  let y = 0;
+  let rowH = 0;
+  for (const part of parts) {
+    if (x + part.w > ATLAS_W) {
+      x = 0;
+      y += rowH + GAP;
+      rowH = 0;
+    }
+    frames.push({ part, x, y });
+    x += part.w + GAP;
+    rowH = Math.max(rowH, part.h);
+  }
+  const data = new ImageData(ATLAS_W, y + rowH);
+  for (const { part, x: left, y: top } of frames) {
+    const { w, h, look } = part;
+    if (!w || !h) continue;
+    if (part.pool) paint(data, left, top, w, h, look.color, 1.4, (px, py) => Math.hypot((px - w / 2) / (w / 2), (py - h / 2) / (h / 2)));
+    else paint(data, left, top, w, h, look.color, 1.8, (px, py) => Math.hypot(px - w / 2, py - h / 2) / (w / 2));
+  }
+  const texture = addLight(scene, GLOW_TEXTURE, data);
+  for (const { part, x: left, y: top } of frames) texture.add(part.name, 0, left, top, part.w, part.h);
 }

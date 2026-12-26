@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { addLight } from './lightTexture';
 import { sprite } from './sprites';
 
 /**
@@ -103,11 +104,7 @@ export function ensureTorchWarm(scene: Phaser.Scene) {
   if (scene.textures.exists(TORCH_WARM)) return;
   const w = Math.ceil(TILE_RX * WARM_TILES) * 2;
   const h = Math.ceil(TILE_RY * WARM_TILES) * 2;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
-  const data = ctx.createImageData(w, h);
+  const data = new ImageData(w, h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const d = tilesFrom(x + 0.5, y + 0.5, w / 2, h / 2) / WARM_TILES;
@@ -122,6 +119,5 @@ export function ensureTorchWarm(scene: Phaser.Scene) {
       data.data[k + 3] = Math.round(a * WARM_ALPHA * 255);
     }
   }
-  ctx.putImageData(data, 0, 0);
-  scene.textures.addCanvas(TORCH_WARM, canvas);
+  addLight(scene, TORCH_WARM, data);
 }

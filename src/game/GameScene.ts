@@ -1539,6 +1539,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private turnPending: { r: number; step: 1 | -1 } | null = null;
   /** 시작마을 방향별 건물 그림: 받거나 미리 만드는 중(busy), 다 됨(ready). 맵을 떠나면 비운다(villageArtsReady) */
   private readonly villageArts = new Map<number, 'busy' | 'ready'>();
+  /** 아직 소품 띠 그림을 다 만들지 못한 방향과 그 일(warmPropsFor) */
+  private readonly propsWarm = new Map<number, Generator<void, void, void>>();
   private viewRelayout: (() => void)[] = [];
   private viewCovers: Phaser.GameObjects.Image[] = [];
   /** 시작마을 우체통 띠(2026-12-12 B2, PM "우체통이 가려지면 안 됨"): 포탈·게시판처럼 돌린 화면에서 덮는 그림을 반투명하게 둔다(keepClear) */
@@ -3928,7 +3930,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private turnFloorsReady(id: MapId, from: number, to: number) {
     // 시작마을: 그 방향 건물 그림도 받아 둔 뒤 돈다(villageArtsReady). 바닥과 같이 받기 시작한다.
     const arts = id !== DEFAULT_MAP || this.villageArtsReady(to);
-    const ready = this.turnFloorReady(id, to, true) && arts;
+    const props = this.turnPropsReady(to);
+    const ready = this.turnFloorReady(id, to, true) && arts && props;
     if (!this.backdropTurnOn(id)) return ready;
     return this.turnFloorReady(id, from, true) && ready;
   }
@@ -3951,6 +3954,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     cam.startFollow(this.turnFocus, true);
     cam.useBounds = false;
     this.blockChunks.hold(true);
+    this.glows.skipFixed(true);
     // 낚시터 배경 B: 도는 동안 바닥은 배경이 비치지 않는 한 장으로 돌린다(회전 0이면 -bd 대신 보이는 것이 같은 불투명 사본). 배경 그림은 돌지 않는다(collectTurn).
     if (this.backdropTurnOn(this.mapId)) {
       const key = backdropTurnKey(this.mapId, viewTurn());
@@ -4271,7 +4275,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
     this.floorBaker.addTask(this.turnMotion.warmShaders());
-    this.floorBaker.addTask(this.warmTurnProps(id));
+    this.propsWarm.clear();
+    if (id === DEFAULT_MAP) this.floorBaker.addTask(this.warmTurnProps(id));
+    else {
+      for (const k of [1, 3, 2]) {
+        const task = this.warmPropsFor(id, (r + k) % 4);
+        this.propsWarm.set((r + k) % 4, task);
+        this.floorBaker.addTask(task);
+      }
+    }
     // 도는 동안 벽처럼 비틀 그림(칸막이 줄 등)마다 메시가 하나씩 든다. 그만큼(+ 바닥·벽 장식 몫 32)을 쉬는 프레임에 미리 만들어 둔다.
     const walls = [...this.turnRigs.values()].reduce((n, rig) => n + (rig()?.kind === 'wall' ? 1 : 0), 0);
     const floor = this.interiorFloor ?? (TURN_WORKS.has(id) || id === DEFAULT_MAP ? this.ground : null);
@@ -4294,6 +4306,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
       }.call(this),
     );
+  }
+
+  /** 방향 r의 소품 띠 그림을 다 만들면 기다리던 회전을 잇는다. */
+  private *warmPropsFor(id: MapId, r: number): Generator<void, void, void> {
+    yield* this.warmTurnProps(id, r);
+    if (this.mapId !== id) return;
+    this.propsWarm.delete(r);
+    this.floorBaked(id, r);
+  }
+
+  /** 방향 r의 소품 띠 그림을 다 만들었으면 true. 아직이면 맨 앞으로 옮기고 false(걷는 동안은 만들지 않아 돌리기를 누를 때 남아 있을 수 있다) */
+  private turnPropsReady(r: number) {
+    const task = this.propsWarm.get(r);
+    if (task) this.floorBaker.hurryTask(task);
+    return !task;
   }
 
   /**
@@ -5127,6 +5154,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안 층 회전(2026-12-06 1.5단계): 굽던 것을 버리고, 이 층의 돌린 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀). 회전 0 그림은 예전처럼 둔다.
     this.floorBaker.drop(this.outland.key(to, savedTurn(to)));
     this.villageArts.clear();
+    this.propsWarm.clear();
     this.turnPending = null;
     this.turnWanted = 0;
     this.turnMotion.abort();
@@ -6759,8 +6787,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.me?.moving) this.bakeRestFrom = performance.now();
       // 돌리기를 누르고 기다리는 동안: 느린 기기는 한 번에 더 많이 구워 기다리는 시간을 줄인다.
       if (this.turnPending) return this.floorBaker.step(this.floorBaker.slow ? DARK_BUDGET_MS * 2 : TURN_BUDGET_MS);
-      // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다.
-      if (!this.outland.ready(this.mapId, viewTurn())) return this.floorBaker.step(AHEAD_BUDGET_MS);
+      // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다. 돌릴 때만 쓰는 그림 준비는 그 뒤 서 있을 때 한다(2026-12-26: 휴대폰에서 주택가에 접속하면
+      // 이 준비가 걷는 중에 먼저 돌아 6초 동안 초당 4~16장이었다).
+      if (!this.outland.ready(this.mapId, viewTurn())) return this.floorBaker.step(AHEAD_BUDGET_MS, false);
       // 지금 보이는 방향이 아니면 걷는 동안은 굽지 않는다.
       if (!this.floorBaker.needed(viewTurn()) && performance.now() - this.bakeRestFrom < (this.floorBaker.slow ? BAKE_STILL_SLOW_MS : BAKE_STILL_MS)) return;
       return this.floorBaker.step(FLOOR_JOB_BUDGET_MS);

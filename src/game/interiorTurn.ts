@@ -150,6 +150,12 @@ export class FloorBaker {
     this.tasks.push(task);
   }
 
+  /** 줄에 있는 작은 일 하나를 맨 앞으로 옮긴다. */
+  hurryTask(task: Generator<void, void, void>) {
+    const at = this.tasks.indexOf(task);
+    if (at > 0) this.tasks.unshift(...this.tasks.splice(at, 1));
+  }
+
   /** 맵을 떠날 때: 굽던 것을 모두 버린다. keep은 들어갈 맵의 것이라 이어서 굽는 텍스처 이름이다. */
   drop(keep?: string) {
     for (const job of this.queue) if (job.key !== keep && job.upload instanceof ImageBitmap) job.upload.close();
@@ -157,10 +163,10 @@ export class FloorBaker {
     this.tasks = [];
   }
 
-  /** 이번 프레임에 budget ms까지 굽는다. 할 일이 없으면 바로 돌아온다. */
-  step(budget: number) {
+  /** 이번 프레임에 budget ms까지 굽는다. 할 일이 없으면 바로 돌아온다. tasks가 false면 작은 일은 두고 그림만 굽는다. */
+  step(budget: number, tasks = true) {
     const t0 = performance.now();
-    while (this.tasks.length && performance.now() - t0 < budget / 2) {
+    while (tasks && this.tasks.length && performance.now() - t0 < budget / 2) {
       if (this.tasks[0].next().done) this.tasks.shift();
     }
     const job = this.queue[0];

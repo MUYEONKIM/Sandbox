@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { BLOCK_HEIGHT, TILE_W } from '../config';
+import { asLight } from '../art/lightTexture';
 import { groundPoint, sprite } from '../art/sprites';
+import { skipOutside } from './blockChunks';
 import { BLOCKS } from '../blocks';
 import { ensureGlowTexture, ensureLookTexture, FIXED_LIGHTS, GLOW_LOOKS, GLOW_TEXTURE, LIGHT_BLOCKS, type FixedLight, type GlowLook, type GlowLookId } from '../art/glow';
 import { keepDepth, projectView, tileCenter, viewRect } from '../iso';
@@ -230,8 +232,8 @@ export class Lights {
     for (const [x, y, flip] of spots) {
       const c = tileCenter(x, y);
       const sign = flip ? -1 : 1;
-      const pool = this.scene.add.image(c.x + sign * at.px, c.y + at.py, key, 'pool').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH_POOL);
-      const halo = this.scene.add.image(c.x + sign * at.hx, c.y + at.hy, key, 'halo').setBlendMode(Phaser.BlendModes.ADD).setDepth(haloDepth);
+      const pool = asLight(this.scene.add.image(c.x + sign * at.px, c.y + at.py, key, 'pool')).setDepth(DEPTH_POOL);
+      const halo = asLight(this.scene.add.image(c.x + sign * at.hx, c.y + at.hy, key, 'halo')).setDepth(haloDepth);
       this.adventure.push({ look: glow, phase: phaseOf(x, y, 0), pool, halo, poolAlpha: 1, level: -1, fixedStrength: look.strength });
       made.push({ image: pool, x, y }, { image: halo, x, y });
     }
@@ -246,8 +248,8 @@ export class Lights {
    */
   addSteady(key: string, look: GlowLook, at: { x: number; y: number }, strength = 1): SteadyLight {
     ensureLookTexture(this.scene, key, look);
-    const pool = this.scene.add.image(at.x, at.y, key, 'pool').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH_POOL);
-    const halo = this.scene.add.image(at.x, at.y - look.head, key, 'halo').setBlendMode(Phaser.BlendModes.ADD).setDepth(this.haloDepth);
+    const pool = asLight(this.scene.add.image(at.x, at.y, key, 'pool')).setDepth(DEPTH_POOL);
+    const halo = asLight(this.scene.add.image(at.x, at.y - look.head, key, 'halo')).setDepth(this.haloDepth);
     const lit: Lit = { look, phase: phaseOf(Math.round(at.x), Math.round(at.y), 0), pool, halo, poolAlpha: 1, level: -1, fixedStrength: strength };
     this.adventure.push(lit);
     this.refresh();
@@ -278,6 +280,8 @@ export class Lights {
       lit.halo.setPosition(ground.x, ground.y - lit.look.head);
       if (ground !== FAR && lit.look.hole !== false) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
     });
+    // 새 자리는 다음에 화면을 다시 볼 때(setView) 가린다.
+    this.skipFixed(true);
     this.setHoles(this.chosen);
   }
 
@@ -428,7 +432,17 @@ export class Lights {
   setView(view: Phaser.Geom.Rectangle) {
     this.view.setTo(view.x, view.y, view.width, view.height);
     this.hasView = true;
+    this.skipFixed();
     if (this.blocks.size || this.slots.some((slot) => slot.key)) this.choose();
+  }
+
+  /** 화면 밖 고정 등의 빛은 그리지 않는다(2026-12-26: 맵의 등 모두를 그려 주택가는 66장 가운데 50장이 화면 밖이었다). all이면 모두 그린다(화면을 돌리는 동안). */
+  skipFixed(all = false) {
+    const view = all ? null : this.view;
+    for (const { halo, pool } of this.fixed) {
+      skipOutside(halo, view);
+      if (pool) skipOutside(pool, view);
+    }
   }
 
   /** 지금 등 빛 진하기(켜지 않는 맵이면 0). 횃불 빛(torches.ts)이 같은 진하기를 쓴다. */
@@ -447,7 +461,7 @@ export class Lights {
   }
 
   private image(frame: string, x: number, y: number, depth: number) {
-    return this.scene.add.image(x, y, GLOW_TEXTURE, frame).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setVisible(false);
+    return asLight(this.scene.add.image(x, y, GLOW_TEXTURE, frame)).setDepth(depth).setVisible(false);
   }
 
   /** 빛 블록을 한꺼번에 많이 받을 때(맵에 들어와 블록을 읽을 때) 한 번만 고르게 다음 프레임으로 미룬다. */

@@ -1,5 +1,6 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { ensureGlowTexture, GLOW_LOOKS, GLOW_TEXTURE } from '../art/glow';
+import { asLight } from '../art/lightTexture';
 import { ensureTorchWarm, TORCH_WARM } from '../art/torch';
 import { keepDepth } from '../iso';
 
@@ -83,8 +84,8 @@ export class TorchLight {
   private newPair(): Pair {
     ensureTorchWarm(this.scene);
     ensureGlowTexture(this.scene);
-    const pool = this.scene.add.image(0, 0, TORCH_WARM).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH_POOL).setVisible(false);
-    const halo = this.scene.add.image(0, 0, GLOW_TEXTURE, 'halo:torch').setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    const pool = asLight(this.scene.add.image(0, 0, TORCH_WARM)).setDepth(DEPTH_POOL).setVisible(false);
+    const halo = asLight(this.scene.add.image(0, 0, GLOW_TEXTURE, 'halo:torch')).setVisible(false);
     return { pool, halo, level: -1 };
   }
 }
