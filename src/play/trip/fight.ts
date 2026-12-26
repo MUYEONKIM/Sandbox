@@ -50,11 +50,11 @@ interface Pick {
   at?: number | string;
 }
 
-/** 무리의 자리: 가로 자리와 바닥에서 들린 높이(둘 다 들판의 비율), 한 몸이 쓸 수 있는 너비와 높이 */
-const TALL_SPOTS: [number, number][][] = [[[0.5, 0.12]], [[0.29, 0.3], [0.7, 0.06]], [[0.22, 0.47], [0.78, 0.38], [0.32, 0]]];
-const WIDE_SPOTS: [number, number][][] = [[[0.48, 0.04]], [[0.27, 0.1], [0.72, 0.03]], [[0.17, 0.05], [0.5, 0.13], [0.83, 0.03]]];
-const TALL_ROOM = [[0.84, 0.6], [0.58, 0.42], [0.48, 0.29]];
-const WIDE_ROOM = [[0.6, 0.62], [0.46, 0.56], [0.33, 0.5]];
+/** 무리의 자리(키 큰 적부터): 가로 자리와 바닥에서 들린 높이(둘 다 들판의 비율). 서로 겹쳐 서고, 작은 적이 앞에 선다. ROOM은 한 몸이 쓸 수 있는 너비와 높이 */
+const TALL_SPOTS: [number, number][][] = [[[0.5, 0.12]], [[0.34, 0.27], [0.68, 0.04]], [[0.24, 0.36], [0.77, 0.3], [0.48, 0]]];
+const WIDE_SPOTS: [number, number][][] = [[[0.48, 0.04]], [[0.34, 0.12], [0.68, 0.02]], [[0.5, 0.17], [0.21, 0.08], [0.79, 0.02]]];
+const TALL_ROOM = [[0.84, 0.6], [0.76, 0.5], [0.62, 0.4]];
+const WIDE_ROOM = [[0.6, 0.62], [0.62, 0.64], [0.46, 0.6]];
 
 /** line: 군주를 보고 한마디 하는 사람. fresh: 막 들어왔는지(이어 하기면 아니다) */
 export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over }: FightHost, line: string | null, fresh: boolean): FightScreen {
@@ -331,20 +331,21 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const n = elite ? 2 : f0.foes.length;
     const [mw, mh] = (tall ? TALL_ROOM : WIDE_ROOM)[n - 1];
     const fits = (i: number, a = mw, b = mh) => Math.min((a * W * art[i][1]) / art[i][0], b * H, art[i][1]);
-    const u = Math.min(460, ...art.map((a, i) => fits(i) / a[2]));
+    const u = Math.min(520, ...art.map((a, i) => fits(i) / a[2]));
+    // 넓은 화면에서도 무리가 흩어지지 않게 가운데로 모은다
+    const near = Math.min(1, (u * 2.7) / W);
+    const order = elite ? [0, 1] : f0.foes.map((_, i) => i).sort((a, b) => art[b][2] - art[a][2]);
     const spots = elite ? (f0.foes.length > 1 ? (tall ? [[0.45, 0.3], [0.79, 0.01]] : [[0.4, 0.02], [0.82, 0.1]]) : [[tall ? 0.5 : 0.48, 0.04]]) : (tall ? TALL_SPOTS : WIDE_SPOTS)[n - 1];
     f0.foes.forEach((_, i) => {
       const h = u * art[i][2];
-      const [x, lift] = spots[i];
+      const at = order.indexOf(i);
+      const x = 0.5 + (spots[at][0] - 0.5) * near;
+      const lift = spots[at][1];
       const big = elite && !i ? Math.min(h * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), H - 96) : h;
       // 할 일 표시가 오른쪽 위 단추와 겹치지 않게
       place(i, big, x, Math.max(60, Math.min(lift * H + 60, H - big - (x > 0.55 ? (tall ? 168 : 112) : tall ? 112 : 104))));
-      foes[i].style.zIndex = String(10 - Math.round(lift * 10));
-      // 좁은 화면의 셋째 적은 할 일을 머리 위가 아니라 오른쪽 발치에 둔다: 위 두 적의 이름을 덮지 않는다
-      const p = planOf(i);
-      const beside = tall && n === 3 && i === 2;
-      p.style.left = beside ? `${Math.round(W * 0.79 - foes[i].offsetLeft)}px` : '';
-      p.style.bottom = beside ? '-24px' : '';
+      // 겹쳐도 이름과 할 일은 모든 몸 위에 보인다(.plan, .base의 z-index): 앞뒤는 몸에만 준다
+      $('.art', foes[i]).style.zIndex = String(10 - Math.round(lift * 10));
     });
   }
 
@@ -405,7 +406,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       skipped = theirs || !!cut.className;
       if (skipped) skip();
       const at = e.target as Element;
-      const foe = at.closest<HTMLElement>('.foe');
+      let foe = at.closest<HTMLElement>('.foe');
+      // 몸이 겹친 자리에서는 누른 곳에서 몸 가운데가 가장 가까운 적을 고른다
+      if (foe && at.closest('.art')) {
+        const far = (f: HTMLElement) => {
+          const r = $('.art', f).getBoundingClientRect();
+          return Math.hypot((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
+        };
+        foe = foes.filter((f) => alive(+f.dataset.foe!)).reduce((a, b) => (far(b) < far(a) ? b : a), foe);
+      }
       if (foe && alive(+foe.dataset.foe!)) aim = +foe.dataset.foe!;
       if (foe && !busy) bodies();
       if (!at.closest('.hud') && (pending || list)) {
