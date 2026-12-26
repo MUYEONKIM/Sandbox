@@ -262,7 +262,7 @@ export const HOMEALLEY: HillMap = {
     ['rd_rail_oak', [[1, 3], [1, 5], [1, 9], [1, 11], [1, 13], [1, 14], [1, 18], [1, 20], [1, 22], [1, 23], [1, 27], [3, 27], [4, 1], [4, 27], [5, 27], [6, 1], [7, 1], [7, 27], [8, 1], [8, 27], [9, 1], [10, 27], [11, 1], [11, 27], [12, 1], [12, 27], [13, 1], [13, 27], [14, 1], [15, 1], [15, 27], [16, 1], [16, 27], [17, 1], [17, 27], [18, 1], [19, 27], [20, 1], [20, 27], [21, 1], [21, 27], [22, 1], [23, 1], [23, 27], [24, 1], [24, 3], [24, 10], [24, 11], [24, 12], [24, 13], [24, 15], [24, 17], [24, 20], [24, 21], [24, 22], [24, 27]]],
   ],
   buildings: [
-    { sprite: 'city/ln-books', x: 15, y: 3, w: 4, d: 3, name: '작은 책방', door: { to: 'lane_books', face: 'y', at: 1 } },
+    { sprite: 'city/ln-books', x: 15, y: 3, w: 4, d: 3, name: '작은 책방', door: { to: 'lane_books', face: 'y', at: 1, nudge: 5 } },
     { sprite: 'city/ln-wash', x: 14, y: 12, w: 4, d: 3, name: '빨래방', door: { to: 'lane_wash', face: 'y', at: 1 } },
   ],
   outland: { fog: 0xe2e8dc, flat: true, square: true, woods: [['work-fruittree', 6], ['ruin/b-persim', 2], ['oaktree', 2], ['town/street-tree', 2], ['land/ct-far-a', 1], ['land/ct-far-b-x', 1], ['land/ct-far-c', 1], ['land/ct-far-d-x', 1]], brush: ['work-bush'], cover: 0.42, sides: { north: { rise: -6 }, west: { rise: -6 }, south: { rise: -6 }, east: { rise: -6 } } },

@@ -135,7 +135,7 @@ export const FAIRROUND: HillMap = {
     { sprite: 'city/fr-hoop', x: 5, y: 21, w: 2, d: 1 },
   ],
   buildings: [
-    { sprite: 'city/fr-snack', x: 19, y: 4, w: 5, d: 4, name: '간식 가게', door: { to: 'fair_snack', face: 'y', at: 1 } },
+    { sprite: 'city/fr-snack', x: 19, y: 4, w: 5, d: 4, name: '간식 가게', door: { to: 'fair_snack', face: 'y', at: 1, nudge: 54 } },
   ],
   rides: [
     {

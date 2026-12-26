@@ -102,7 +102,7 @@ export const RIVERDOCK: HillMap = {
     { sprite: 'city/dn-bikes', x: 5, y: 19, w: 2, d: 1 },
   ],
   buildings: [
-    { sprite: 'city/rv-ticket', x: 18, y: 19, w: 4, d: 3, name: '매표소', door: { to: 'river_ticket', face: 'y', at: 2 } },
+    { sprite: 'city/rv-ticket', x: 18, y: 19, w: 4, d: 3, name: '매표소', door: { to: 'river_ticket', face: 'y', at: 2, nudge: 9 } },
   ],
   stops: [{ name: '강변 선착장', x: 8, y: 20, stand: [8, 21], sprite: 'city/tw-stop' }],
   rides: [

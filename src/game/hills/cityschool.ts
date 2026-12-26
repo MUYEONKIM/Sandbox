@@ -289,7 +289,7 @@ export const CITYSCHOOL: HillMap = {
     ['rd_rail_iron', [[1, 1], [1, 2], [1, 3], [1, 5], [1, 6], [2, 1], [3, 1], [12, 1], [13, 1]]],
   ],
   buildings: [
-    { sprite: 'city/sc-snack', x: 15, y: 4, w: 5, d: 4, name: '분식집', door: { to: 'school_snack', face: 'y', at: 1 } },
+    { sprite: 'city/sc-snack', x: 15, y: 4, w: 5, d: 4, name: '분식집', door: { to: 'school_snack', face: 'y', at: 1, nudge: 8 } },
     { sprite: 'city/sc-shop', x: 21, y: 5, w: 4, d: 3, name: '문구점', door: { to: 'school_shop', face: 'y', at: 1 } },
   ],
   stops: [{ name: '학교 정문', x: 13, y: 8, stand: [13, 9], sprite: 'city/tw-stop' }],

@@ -145,7 +145,7 @@ export const FAIRGATE: HillMap = {
     { sprite: 'city/fr-fence', x: 26, y: 21, w: 2, d: 1 },
   ],
   buildings: [
-    { sprite: 'city/fr-ticket', x: 5, y: 5, w: 4, d: 3, name: '매표소', door: { to: 'fair_ticket', face: 'y', at: 1 } },
+    { sprite: 'city/fr-ticket', x: 5, y: 5, w: 4, d: 3, name: '매표소', door: { to: 'fair_ticket', face: 'y', at: 1, nudge: 38 } },
   ],
   stops: [{ name: '놀이동산', x: 22, y: 13, stand: [22, 14], sprite: 'city/tw-stop' }],
   pieces: [
