@@ -35,6 +35,7 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   cityhomes: [{ to: 'plains', name: '시작마을', at: [49.5, 30], lift: 66, marks: [['town/way-town', 49, 28], ['town/way-town', 49, 31]] }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
   duskfield: [
+    { to: 'plains', name: '시작마을', at: [0.5, 13], lift: 60, marks: [['ruin/pl-post', 1, 10], ['ruin/pl-post', 1, 15]] },
     { to: 'bramble', name: '덤불 샛길', at: [36, 0.5], lift: 60, marks: [['ruin/pl-post', 33, 1], ['ruin/pl-post', 38, 1]] },
     { to: 'goldpath', name: '금빛 풀길', at: [59.5, 28], lift: 60, marks: [['ruin/pl-post', 58, 25], ['ruin/pl-post', 58, 30]] },
   ],

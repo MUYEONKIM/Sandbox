@@ -68,3 +68,15 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
+
+/* 낯선 곳(plain.ts): 맵 위에 뜨는 작은 창 */
+.modal-backdrop:has(> .trip-small) {
+  padding: 12px;
+  background: rgb(14 36 51 / 45%);
+}
+
+.modal.trip-small {
+  width: min(560px, 100%);
+  height: min(440px, 100%);
+  border: 2px solid #0e2433;
+}

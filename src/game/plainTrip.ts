@@ -1,0 +1,460 @@
+import type Phaser from 'phaser';
+import type { MateNote } from '../net/mates';
+import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
+import { TripError } from '../net/trip';
+import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
+import { PlainHud } from '../ui/plainHud';
+import { BattleIntro, swirlKind } from './battleIntro';
+import { hillMap } from './hillMaps';
+import type { MapId } from './maps';
+import { isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS } from './plainMaps';
+import { PlainMobs, readyFoeArt, type MobsHost } from './plainMobs';
+import type { PlaySpot } from './plays';
+import type { Tile, World } from './world';
+
+/**
+ * 평원 여정의 조종(2026-12-27): 깃발에서 떠나기, 몬스터에게 닿아 전투로 넘어갔다 돌아오기, 쉼터와 낯선 곳, 체력 표시.
+ * 값과 결과는 모두 서버가 정하고(net/plains.ts), 여기서는 어디에 서 있는지와 무엇을 열지만 정한다. 평원에 들어가거나 깃발을 쓸 때 처음 읽는다.
+ */
+
+/** 맵에 들어온 뒤, 전투에서 돌아온 뒤, 창을 닫은 뒤 이만큼은 닿아도 싸우지 않는다 */
+const ENTER_CALM_MS = 2600;
+const BACK_CALM_MS = 2600;
+const WINDOW_CALM_MS = 1200;
+/** 화면이 이보다 오래 쉬었으면(탭이 숨었으면) 잠깐 싸우지 않는다 */
+const PAUSE_MS = 1000;
+const REFILL_MS = 1000;
+/** 길목을 막는 줄의 가장 긴 반폭 */
+const BAR_REACH = 9;
+
+export interface PlainHost {
+  scene: Phaser.Scene;
+  root(): HTMLElement;
+  world(): World;
+  map(): MapId;
+  tile(): Tile;
+  /** 내 그림의 칸 자리(소수) */
+  at(): Tile;
+  /** 창이 없고, 맵을 옮기는 중이 아니고, 쓰러지지 않았다(내 busy는 빼고 본다) */
+  free(): boolean;
+  cover(on: boolean): void;
+  /** 걷던 것과 누르던 것을 멈춘다 */
+  halt(): void;
+  travel(to: MapId, arrival: Tile): void;
+  /** 밀린 자리 저장을 지금 보낸다 */
+  saved(): Promise<void>;
+  addUse(spot: PlaySpot): void;
+  turning: MobsHost['turning'];
+  still: MobsHost['still'];
+  onTurn(redo: () => void): void;
+  /** 함께 걷는 둘이 바뀌었다 */
+  partyChanged(): void;
+  affinityChanged(): void;
+  fighting(on: boolean): void;
+  toast(text: string): void;
+}
+
+export class PlainTrip {
+  private book: PlainBook | null = null;
+  /** 서버 시각 - performance.now() */
+  private skew = 0;
+  private mobs: PlainMobs | null = null;
+  private hud: PlainHud | null = null;
+  private open: PlainWindow | null = null;
+  /** 전투로 넘어가는 중이거나 서버의 답을 기다리는 중 */
+  busy = false;
+  private calmUntil = 0;
+  private seenAt = 0;
+  private refillAt = 0;
+  private lastClosedAt = -Infinity;
+  /** 길목을 아직 이기지 않은 동안 강적이 막아서는 칸들 */
+  private bar: { spot: SpotKey; cells: Set<number> } | null = null;
+  private tagsShown = true;
+
+  constructor(private readonly host: PlainHost) {}
+
+  private get now() {
+    return performance.now() + this.skew;
+  }
+
+  /** 함께 걷는 둘(이동 알림에 싣는 꼴). 평원 맵이 아니거나 떠나지 않았으면 null */
+  get mate(): MateNote | null {
+    const { book } = this;
+    if (!book || !isPlainMap(this.host.map()) || book.me.party.length < 2) return null;
+    const [first, second] = book.me.party.map((id): MateNote => ({ kind: 'npc', id, name: book.rules.heroes[id].name }));
+    return { ...first, with: second };
+  }
+
+  private set(me: PlainMe) {
+    if (!this.book) return;
+    const before = this.book.me.party.join();
+    this.book.me = me;
+    this.hud?.show(me);
+    if (before !== me.party.join()) this.host.partyChanged();
+  }
+
+  private async load(): Promise<PlainBook | null> {
+    const book = await plainOpen();
+    if (book) this.skew = book.now - performance.now();
+    this.book = book;
+    return book;
+  }
+
+  /** 창 화면들은 처음 쓸 때 읽는다 */
+  private windows() {
+    return import('../play/trip/plain');
+  }
+  private get frame(): PlainWindowHost {
+    return { parent: this.host.root(), cover: (on) => this.host.cover(on) };
+  }
+
+  /** 맵을 옮긴 바로 뒤에는 서버가 아직 예전 맵으로 안다: 자리를 보내고 다시 부탁한다 */
+  private async here<T>(call: () => Promise<T>): Promise<T> {
+    for (let i = 0; ; i++) {
+      try {
+        return await call();
+      } catch (e) {
+        if (i >= 3 || !(e instanceof TripError) || e.message !== 'not here') throw e;
+        await this.host.saved();
+        await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+      }
+    }
+  }
+
+  // ── 깃발 ──
+  /** 깃발에서 F. 설정이 꺼져 있으면 false(예전 원정 창을 연다) */
+  async gate(): Promise<boolean> {
+    if (this.busy || this.open?.isOpen) return true;
+    this.busy = true;
+    try {
+      const [book, w] = await Promise.all([this.load(), this.windows()]);
+      if (!book) return false;
+      if (this.host.map() !== 'plains') return true;
+      // 전투를 남겨 두고 나왔으면 그 맵으로 가서 잇는다.
+      const { fight } = book.me;
+      if (fight) {
+        const map = fight.spot.split(':')[0] as PlainMapId;
+        this.host.travel(map, this.wake(map));
+        return true;
+      }
+      this.open = w.openPlainPick(this.frame, book, async (two) => {
+        this.set(await this.here(() => plainLeave(two)));
+        this.host.travel('duskfield', PLAIN_ENTRY);
+      });
+    } catch {
+      this.host.toast('서버에 닿지 못했습니다');
+    } finally {
+      this.busy = false;
+    }
+    return true;
+  }
+
+  private wake(map: PlainMapId): Tile {
+    const camp = PLAIN_CAMPS[map];
+    if (camp) return { x: camp.stand[0], y: camp.stand[1] };
+    const [way] = this.host.world().portals;
+    return map === 'duskfield' || !way ? PLAIN_ENTRY : way.landing;
+  }
+
+  // ── 맵 ──
+  async enter() {
+    const map = this.host.map();
+    if (!isPlainMap(map)) return;
+    const world = this.host.world();
+    const here = () => this.host.world() === world;
+    try {
+      const [book] = await Promise.all([this.book ?? this.load(), readyFoeArt(this.host.scene)]);
+      if (!here() || !book || book.me.party.length < 2) return;
+      this.raise(map, world, book);
+    } catch {
+      // 받지 못했으면 잠시 뒤 다시 한다(그동안 맵은 그냥 걷는다).
+      window.setTimeout(() => here() && void this.enter(), 4000);
+    }
+  }
+
+  private raise(map: PlainMapId, world: World, book: PlainBook) {
+    const { spots = {} } = hillMap(map);
+    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, book.packs);
+    this.mobs.showTags(this.tagsShown);
+    this.mobs.fill(book.me.gone, this.now, this.host.tile(), true);
+    this.host.onTurn(() => this.mobs?.redraw());
+    this.bar = this.barOf(world, spots.pass?.[0], `${map}:pass:0`);
+    const camp = PLAIN_CAMPS[map];
+    if (camp) this.host.addUse({ id: 'plain-camp', kind: 'camp', name: '쉼터', ...camp, run: () => void this.rest() });
+    for (const { spot, ...at } of PLAIN_NOOKS[map] ?? [])
+      this.host.addUse({ id: spot, kind: 'nook', name: '', ...at, live: () => !!this.book?.nooks[spot] && !this.book.me.gone[spot], run: () => void this.nook(spot) });
+    this.hud ??= new PlainHud(this.host.root(), book.rules);
+    this.hud.show(book.me);
+    this.host.partyChanged();
+    this.calmUntil = performance.now() + ENTER_CALM_MS;
+    void this.windows().then((w) => w.warmFight(book.me.party, []));
+    if (book.me.fight?.spot.startsWith(`${map}:`)) void this.resume();
+  }
+
+  /** 길목을 가로지르는 줄: 강적의 칸에서 길과 직각으로 걸을 수 있는 데까지, 안쪽으로 두 줄(뛰어넘지 못하게) */
+  private barOf(world: World, pass: readonly [number, number] | undefined, spot: SpotKey) {
+    if (!pass) return null;
+    const [px, py] = pass;
+    const out = world.portals.filter((p) => p.to === 'beasthill').sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+    if (!out) return null;
+    const upright = Math.abs(out.y - py) >= Math.abs(out.x - px);
+    const inward = upright ? Math.sign(py - out.y) : Math.sign(px - out.x);
+    const cells = new Set<number>();
+    for (const row of [0, inward]) {
+      for (const way of [1, -1]) {
+        for (let i = way > 0 ? 0 : 1; i <= BAR_REACH; i++) {
+          const x = upright ? px + way * i : px + row;
+          const y = upright ? py + row : py + way * i;
+          if (!world.isWalkable(x, y)) break;
+          cells.add(x * 1000 + y);
+        }
+      }
+    }
+    return { spot, cells };
+  }
+
+  /** 맵을 떠난다. 평원 밖으로 나가면 여정을 닫는다 */
+  leave(to: MapId) {
+    this.open?.close();
+    this.open = null;
+    this.mobs?.destroy();
+    this.mobs = null;
+    this.bar = null;
+    if (isPlainMap(to)) return;
+    this.hud?.destroy();
+    this.hud = null;
+    if (!this.book) return;
+    this.book = null;
+    // 서버는 시작마을에서만 받는다. 받지 못해도 다음에 떠날 때 새로 시작한다.
+    if (to === 'plains') void this.here(plainHome).catch(() => undefined);
+  }
+
+  /** 매 프레임. 닿았는지는 가까운 몬스터의 칸만 견준다 */
+  update() {
+    const { mobs, book, host } = this;
+    if (!mobs || !book) return;
+    const now = performance.now();
+    const free = !this.busy && host.free();
+    if (now - this.seenAt > PAUSE_MS) this.calmUntil = Math.max(this.calmUntil, now + WINDOW_CALM_MS);
+    this.seenAt = now;
+    if (!free) this.calmUntil = Math.max(this.calmUntil, now + WINDOW_CALM_MS);
+    const calm = now < this.calmUntil;
+    mobs.update(host.tile(), calm);
+    if (now >= this.refillAt) {
+      this.refillAt = now + REFILL_MS;
+      mobs.fill(book.me.gone, this.now, host.tile());
+    }
+    if (!free) return;
+    if (this.bar && !book.me.passed) {
+      const { x, y } = host.tile();
+      if (this.bar.cells.has(x * 1000 + y) && mobs.list.some((m) => m.spot === this.bar!.spot)) return this.block(this.bar.spot);
+    }
+    if (calm) return;
+    const { x, y } = host.at();
+    const hit = mobs.touching(x, y);
+    // 길목을 지나지 않았으면 군주와는 싸우지 못한다(서버도 거절한다).
+    if (hit && !(hit.spot.includes(':court:') && !book.me.passed)) void this.meet(hit.pack);
+  }
+
+  /** 길목의 강적이 앞으로 나와 막아선다 */
+  private block(spot: SpotKey) {
+    const { mobs, host } = this;
+    const mob = mobs?.list.find((m) => m.spot === spot);
+    if (!mobs || !mob) return;
+    this.busy = true;
+    host.halt();
+    const me = host.tile();
+    const to = { x: me.x + Math.sign(mob.tile.x - me.x), y: me.y + Math.sign(mob.tile.y - me.y) };
+    if (host.world().isWalkable(to.x, to.y)) mobs.bar(spot, to);
+    window.setTimeout(() => {
+      this.busy = false;
+      if (this.mobs === mobs) void this.meet(mob.pack);
+    }, 420);
+  }
+
+  // ── 전투 ──
+  private async meet(pack: PlainPack) {
+    const { mobs, host } = this;
+    if (!mobs || !this.book || this.busy) return;
+    const { spot } = pack;
+    // 하다 만 전투가 있으면 그것부터 잇는다.
+    if (this.book.me.fight) return void this.resume();
+    if (pack.weak) {
+      // 훨씬 약하면 걸음을 멈추지 않는다: 바로 쓰러뜨리고 서버에 알린다.
+      mobs.fall(spot);
+      this.book.me.gone[spot] = this.now + 60_000;
+      try {
+        const met = await this.here(() => plainMeet(spot));
+        if (met.won) this.set(met.me);
+        else await this.fight(spot, met, null);
+      } catch (e) {
+        if (this.book) delete this.book.me.gone[spot];
+        this.refused(e);
+      }
+      return;
+    }
+    this.busy = true;
+    mobs.hold(spot, true);
+    host.halt();
+    const cam = host.scene.cameras.main.worldView;
+    const body = mobs.bodyOf(spot);
+    const at = body ? { x: (body.x - cam.x) / cam.width, y: (body.y - cam.y) / cam.height } : { x: 0.5, y: 0.5 };
+    const intro = new BattleIntro(host.scene.game, swirlKind(spot.includes(':field:') ? 'normal' : 'boss', this.lastClosedAt), at);
+    void this.windows().then((w) => w.warmFight(this.book?.me.party ?? [], pack.foes));
+    try {
+      const [met] = await Promise.all([this.here(() => plainMeet(spot)), intro.done]);
+      if (met.won) {
+        this.set(met.me);
+        mobs.fall(spot);
+      } else await this.fight(spot, met, intro);
+    } catch (e) {
+      await intro.done;
+      mobs.hold(spot, false);
+      this.refused(e);
+    } finally {
+      host.scene.game.loop.wake();
+      intro.leave();
+      this.busy = false;
+      this.calmUntil = performance.now() + BACK_CALM_MS;
+    }
+  }
+
+  /** 하다 만 전투를 다시 연다(새로 고침, 끊김, 창을 닫은 뒤) */
+  private async resume() {
+    const { book } = this;
+    if (!book?.me.fight || this.busy) return;
+    this.busy = true;
+    this.host.halt();
+    try {
+      // 전투의 값은 전투를 시작할 때 정해진 것이라 서버에 다시 묻는다.
+      const { spot } = book.me.fight;
+      const met = await this.here(() => plainMeet(spot));
+      if (met.won) this.set(met.me);
+      else await this.fight(spot, met, null);
+    } catch (e) {
+      if (e instanceof TripError && e.message !== 'failed') await this.load().catch(() => null);
+      this.refused(e);
+    } finally {
+      this.busy = false;
+      this.calmUntil = performance.now() + BACK_CALM_MS;
+    }
+  }
+
+  private async fight(spot: SpotKey, met: { run: NonNullable<PlainMe['fight']>['run']; rules: PlainBook['rules'] }, intro: BattleIntro | null) {
+    const { book, host, mobs } = this;
+    if (!book) return;
+    const { openPlainFight } = await this.windows();
+    book.me = { ...book.me, fight: { spot, run: met.run } };
+    host.fighting(true);
+    host.halt();
+    await new Promise<void>((resolve) => {
+      let over: { me: PlainMe; won: boolean } | null = null;
+      const shut = () => {
+        host.fighting(false);
+        this.lastClosedAt = performance.now();
+        mobs?.hold(spot, false);
+        resolve();
+        if (!over) return;
+        this.set(over.me);
+        if (over.won) this.mobs?.fall(spot);
+        else {
+          const to = over.me.rest ?? 'duskfield';
+          host.travel(to, this.wake(to));
+        }
+      };
+      this.open = openPlainFight(
+        { parent: host.root(), cover: (on) => (host.cover(on), on || shut()) },
+        { ...book, rules: met.rules },
+        (me, won, gains) => {
+          over = { me, won };
+          if (Object.values(gains).some((n) => n > 0)) host.affinityChanged();
+        },
+      );
+      host.scene.game.loop.wake();
+      intro?.leave();
+    });
+  }
+
+  private refused(e: unknown) {
+    const why = e instanceof TripError ? e.message : 'failed';
+    if (why === 'in fight') {
+      void this.load().then(() => {
+        this.busy = false;
+        void this.resume();
+      }, () => undefined);
+      return;
+    }
+    // 이미 비어 있는 자리였으면(다른 기기에서 이겼으면) 서버의 것으로 맞춘다.
+    if (why === 'gone' || why === 'not out') void this.load().then((book) => book && this.set(book.me), () => undefined);
+    else this.host.toast('서버에 닿지 못했습니다');
+  }
+
+  // ── 쉼터와 낯선 곳 ──
+  private async rest() {
+    const map = this.host.map();
+    if (this.busy || !this.book || (map !== 'goldpath' && map !== 'bramble')) return;
+    this.busy = true;
+    this.host.halt();
+    try {
+      const before = this.book.me.hp;
+      const [me, w] = await Promise.all([this.here(() => plainRest(map)), this.windows()]);
+      this.set(me);
+      const healed = Object.fromEntries(Object.entries(me.hp).map(([id, { hp }]) => [id, hp - (before[id]?.hp ?? hp)]));
+      this.open = w.openPlainCamp(this.frame, this.book, {
+        me: () => this.book!.me,
+        talk: async (who, reply) => {
+          const got = await plainTalk(who, reply);
+          this.set(got.me);
+          if (got.gain > 0) this.host.affinityChanged();
+          return got.gain;
+        },
+        swap: async (two) => this.set(await plainSwap(two)),
+        take: async (gift) => this.set(await plainTake(gift)),
+      }, healed);
+    } catch (e) {
+      this.refused(e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async nook(spot: SpotKey) {
+    if (this.busy || !this.book) return;
+    this.busy = true;
+    this.host.halt();
+    try {
+      const { openPlainNook } = await this.windows();
+      this.open = openPlainNook(this.frame, this.book, spot, async (what) => {
+        const got = await this.here(() => plainNook(spot, what));
+        this.set(got.me);
+        return got;
+      });
+    } catch (e) {
+      this.refused(e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // ── 걷기와 누르기 ──
+  /** 저절로 걷는 길이 피할 칸 */
+  crowded(x: number, y: number) {
+    return this.mobs?.crowded(x, y) === true;
+  }
+
+  /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다(사라지면 undefined) */
+  mobAt(wx: number, wy: number): (() => Tile | undefined) | null {
+    const spot = this.mobs?.hit(wx, wy);
+    return spot ? () => this.mobs?.list.find((m) => m.spot === spot)?.tile : null;
+  }
+
+  showTags(on: boolean) {
+    this.tagsShown = on;
+    this.mobs?.showTags(on);
+  }
+
+  /** 개발 서버에서 재 볼 때 */
+  get debug() {
+    return { mobs: this.mobs, book: this.book, bar: this.bar };
+  }
+}

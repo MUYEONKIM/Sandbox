@@ -36,6 +36,8 @@ export interface MatesHost {
 
 const cheb = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 export const mateTag = (owner: string) => `mate:${owner}`;
+/** 둘째 사람은 첫째를 주인처럼 따르고, 목록에는 이 이름으로 든다 */
+const secondOf = (owner: string) => `${owner}+2`;
 
 export class Mate {
   readonly tag: string;
@@ -59,6 +61,8 @@ export class Mate {
     readonly owner: Avatar,
     readonly note: MateNote,
     readonly avatar: Avatar,
+    /** 둘째 사람이면 맨 앞의 주인: 그 칸에는 서지 않는다 */
+    private readonly head: Avatar | null = null,
   ) {
     this.tag = mateTag(ownerId);
     this.ox = owner.tile.x;
@@ -81,6 +85,7 @@ export class Mate {
       const to = { x: tile.x + dx, y: tile.y + dy };
       if (from && cheb(from, to) > 1) continue;
       if (pet && pet.x === to.x && pet.y === to.y) continue;
+      if (this.head && this.head.tile.x === to.x && this.head.tile.y === to.y) continue;
       if (!this.owner.petCanStand(to.x, to.y)) continue;
       const along = (dx * d.dx + dy * d.dy) / (len * Math.hypot(dx, dy));
       // 옆이 0, 뒤가 1, 앞이 1.5 가까이. 지금 선 칸은 조금 낫게 쳐서 같은 값끼리 오가지 않는다.
@@ -108,6 +113,11 @@ export class Mate {
     this.ox = tile.x;
     this.oy = tile.y;
     this.settled = false;
+  }
+
+  /** 평원에서 둘이 함께 걷는 사람인지. 이름표는 달지 않는다(셋의 이름이 겹친다) */
+  get paired() {
+    return this.head !== null || this.note.with !== undefined;
   }
 
   private tagShown = true;
@@ -230,14 +240,23 @@ export class Mates {
     return this.all.get(owner);
   }
 
+  /** 첫째가 서면 둘째도 맞춘다(note.with) */
+  private syncSecond(ownerId: string, note: MateNote | null) {
+    if (ownerId.endsWith('+2')) return;
+    const first = this.all.get(ownerId);
+    if (first && note?.with) this.sync(secondOf(ownerId), first.avatar, note.with);
+    else if (this.all.has(secondOf(ownerId)) || this.waiting.has(secondOf(ownerId))) this.drop(secondOf(ownerId));
+  }
+
   /** 주인에게 실려 온 것에 맞춘다. live는 바로 온 알림, 아니면 접속 명단 */
   sync(ownerId: string, owner: Avatar, note: MateNote | null, live = true) {
     const now = performance.now();
     if (live) this.liveAt.set(ownerId, now);
     else if (now - (this.liveAt.get(ownerId) ?? -Infinity) < 20_000) return;
     const old = this.all.get(ownerId);
-    if (old && note && old.note.id === note.id && old.note.look === note.look && old.note.skin === note.skin) {
+    if (old && note && old.note.id === note.id && !old.note.with === !note.with && old.note.look === note.look && old.note.skin === note.skin) {
       if (old.note.name !== note.name) this.host.tags().setName(old.tag, note.name);
+      this.syncSecond(ownerId, note);
       return;
     }
     this.drop(ownerId);
@@ -247,16 +266,18 @@ export class Mates {
       this.waiting.set(ownerId, { owner, note });
       return;
     }
-    const mate = new Mate(this.host, ownerId, owner, note, avatar);
+    const mate = new Mate(this.host, ownerId, owner, note, avatar, ownerId.endsWith('+2') ? (this.all.get(ownerId.slice(0, -2))?.owner ?? null) : null);
     this.all.set(ownerId, mate);
     // 사람은 접속한 사람과 같은 이름표에서 체력 막대만 뺀다(부재 중 친구와 같음).
     this.host.tags().add(mate.tag, note.name, note.kind === 'npc' ? 'npc' : 'player');
     if (note.kind === 'player') this.host.tags().hideHp(mate.tag);
+    this.syncSecond(ownerId, note);
     this.host.changed();
   }
 
   drop(ownerId: string) {
     this.waiting.delete(ownerId);
+    if (!ownerId.endsWith('+2')) this.drop(secondOf(ownerId));
     const mate = this.all.get(ownerId);
     if (!mate) return;
     mate.destroy();
@@ -282,7 +303,7 @@ export class Mates {
   /** 화면 점이 남이 데리고 다니는 사람 위면 그 사람 */
   hitOther(me: string, x: number, y: number) {
     for (const owner of this.all.keys()) {
-      const mate = owner === me ? null : this.hit(owner, x, y);
+      const mate = owner === me || owner === secondOf(me) ? null : this.hit(owner, x, y);
       if (mate) return mate;
     }
     return null;

@@ -1,0 +1,113 @@
+/* 평원을 걷는 동안의 체력과 챙긴 물건(plainHud.ts). 누르지 않는 표시라 손가락과 마우스를 막지 않는다. */
+.plain-hud {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  width: max-content;
+  padding: 6px 8px;
+  color: #f7ecd6;
+  background: rgb(31 21 16 / 72%);
+  border: 2px solid #1f1510;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.plain-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.plain-face {
+  width: 28px;
+  height: 28px;
+  background: #2c1e16 var(--plain-faces) 0 0 / 600% 300% no-repeat;
+}
+
+.plain-face.me {
+  background: #2c1e16 var(--plain-me) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.plain-line {
+  width: 74px;
+}
+
+.plain-hp {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.plain-bar {
+  height: 6px;
+  overflow: hidden;
+  background: #2c1e16;
+}
+
+.plain-bar i {
+  display: block;
+  height: 100%;
+  background: #58c48d;
+  transform-origin: 0 50%;
+}
+
+.plain-bar i.low {
+  background: #f0523c;
+}
+
+.plain-bag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.plain-bag:empty {
+  display: none;
+}
+
+.plain-gift {
+  width: 26px;
+  height: 26px;
+  background: var(--plain-icons) 0 0 / 600% 600% no-repeat;
+}
+
+@media (max-width: 699px) {
+  .plain-hud {
+    top: 54px;
+    left: 8px;
+    display: grid;
+    transform: none;
+    gap: 3px;
+    padding: 4px 6px;
+  }
+
+  .plain-face {
+    width: 22px;
+    height: 22px;
+  }
+
+  .plain-line {
+    width: 56px;
+  }
+
+  .plain-hp {
+    font-size: 11px;
+  }
+
+  .plain-bar {
+    height: 5px;
+  }
+
+  .plain-bag {
+    max-width: 86px;
+  }
+
+  .plain-gift {
+    width: 22px;
+    height: 22px;
+  }
+}
