@@ -125,6 +125,8 @@ export class PlainTrip {
 
   /** 맵을 옮긴 바로 뒤에는 서버가 아직 예전 맵으로 안다: 자리를 보내고 다시 부탁한다 */
   private async here<T>(call: () => Promise<T>): Promise<T> {
+    // 밀린 자리가 있으면 먼저 보낸다(없으면 바로 지나간다).
+    await this.host.saved();
     for (let i = 0; ; i++) {
       try {
         return await call();
