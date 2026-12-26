@@ -78,6 +78,8 @@ export interface PlayWindow {
 
 export interface PlayHost {
   here(): Tile;
+  /** 내가 바라보는 쪽(칸) */
+  facing(): { dx: number; dy: number };
   lift(x: number, y: number): number;
   isWalkable(x: number, y: number): boolean;
   walkTo(tile: Tile): void;
@@ -177,12 +179,18 @@ export class Plays {
     );
   }
 
-  /** 앉은 채로 누른 F: 극장 의자나 음식 가게 가까이의 자리에 앉아 있으면 연다(일어나기보다 먼저 본다). 받았으면 true */
+  /** 앉은 채로 누른 F: 극장 의자나 음식 가게 가까이의 자리에 앉아 있으면 연다(일어나기보다 먼저 본다). 서 있어도 음식 가게를 바라보면 옆 벤치보다 먼저다. 받았으면 true */
   seatKey() {
-    const spot = this.host.seated() ? this.beside(this.host.here()) : undefined;
+    const spot = this.host.seated() ? this.beside(this.host.here()) : this.facedStall();
     if (spot?.kind !== 'replay' && spot?.kind !== 'stall') return false;
     this.open(spot);
     return true;
+  }
+
+  private facedStall() {
+    const { x, y } = this.host.here();
+    const { dx, dy } = this.host.facing();
+    return this.list.find((s) => s.stall && s.cells.some(([cx, cy]) => cx === x + dx && cy === y + dy));
   }
 
   /** 옆에 있는 물건에서 내게 가장 가까운 칸(사람과 어느 쪽이 가까운지 견줄 때 쓴다, GameScene.handier) */

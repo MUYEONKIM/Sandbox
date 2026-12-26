@@ -1097,6 +1097,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 해 보는 것: 놀이 기계, 사진기, 피아노, 서가, 출발선 옆에서 F를 하면 그 화면이 열린다(2026-12-25, game/plays.ts) */
   private readonly plays = new Plays({
     here: () => this.me.tile,
+    facing: () => this.me.gridFacing,
     lift: (x, y) => this.world.groundLift(x, y),
     isWalkable: (x, y) => this.world.isWalkable(x, y),
     walkTo: (tile) => {
