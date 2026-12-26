@@ -16,6 +16,7 @@ import { TOWN_STOPS } from './townPlan';
  * - 탈것: 타는 곳 옆 칸에서 F(휴대폰은 타는 곳을 누름) → 탈것 그림이 정해진 길을 따라가고 화면이 그것을 따라간다. 끝나면 내리는 칸에 선다.
  *   타고 있는 동안 서버의 내 자리는 탄 칸 그대로다. 도중에 끊기거나 새로고침하면 탄 칸에서 다시 시작하고, 내릴 때 내리는 칸이 저장된다.
  *   그래서 서버에 저장되는 자리는 늘 걸을 수 있는 칸이다.
+ * - 내리기(2026-12-27 사용자 "놀이기구, 탈것등 타다가 중간에 다시 내릴수 있도록"): 타는 동안 F(휴대폰은 뜬 글)로 내려 탄 칸에 선다. 도장은 끝까지 타야 찍힌다.
  * - 2026-12-25: 가는 쪽에 맞춘 앞뒤 그림과 뒤집기(carBack), 탄 사람을 앉혀 보이기(seat, rim), 물 위 탈것이 다리 밑을 지나기(afloat),
  *   다 타고 내릴 때 부르는 자리(experience, HillRide.id). 넷 다 자료에 적은 탈것만 달라지고 적지 않으면 예전과 같다.
  * - 2026-12-25: 공중 줄에 매달린 탈것(straight), 방 안의 타는 곳(cityRooms.ts RoomDef.boards: 맵으로 나가자마자 탄다),
@@ -107,6 +108,8 @@ export interface TransitHost extends RideHost {
   go(map: string, at: Tile, then?: () => void): void;
   /** 같은 맵 안에서 at에 내려선다(화면은 그대로). 자리를 서버에 저장한다. */
   land(at: Tile): void;
+  /** 타다가 내린다: 화면이 어두워진 사이에 drop을 부르고 at에 세운다. */
+  getOff(at: Tile): void;
   walkTo(tile: Tile): void;
   /** 타기 직전: 앉아 있었으면 자세를 푼다. */
   boarding(): void;
@@ -133,6 +136,10 @@ interface Riding {
   since: number;
 }
 
+/** 타고 이만큼(ms) 지나야 내릴 수 있다. 타려고 누른 F가 이어져 바로 내리지 않게 한다. */
+const OFF_AFTER_MS = 800;
+/** 내린 뒤 이만큼(ms)은 다시 타지 않는다. 내리려고 두 번 누른 F가 다시 태우지 않게 한다. */
+const AGAIN_AFTER_MS = 600;
 /** 정류장 표지판 그림에서 누르기를 받는 폭의 절반과 높이(px) */
 const SIGN_HALF = 12;
 const SIGN_TALL = 40;
@@ -141,6 +148,8 @@ export class CityTransit {
   private stops: readonly HillStop[] = [];
   private rides: readonly HillRide[] = [];
   private riding: Riding | null = null;
+  /** 마지막으로 내린 때(performance.now) */
+  private offAt = -AGAIN_AFTER_MS;
   /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
   private goal: HillStop | HillRide | null = null;
   /** 방 안의 타는 곳들(방에 있을 때만) */
@@ -186,12 +195,25 @@ export class CityTransit {
     if (!this.riding) return;
     this.unseat(this.riding);
     this.riding = null;
+    this.offAt = performance.now();
     this.host.follow(null);
   }
 
-  /** 타고 있는 동안은 걷기·뛰기·F를 받지 않는다. */
+  /** 타고 있는 동안은 걷기와 뛰기를 받지 않고 F는 내리기다. */
   get locked() {
     return this.riding !== null;
+  }
+
+  /** 지금 내릴 수 있는지 */
+  get canGetOff() {
+    return this.riding !== null && performance.now() - this.riding.since >= OFF_AFTER_MS;
+  }
+
+  /** 타다가 내린다. 탄 칸으로 돌아온다(서버의 내 자리가 그 칸이다). */
+  getOff() {
+    if (!this.riding || !this.canGetOff) return;
+    const [x, y] = this.riding.ride.stand;
+    this.host.getOff({ x, y });
   }
 
   /** 이 칸에서 F로 쓸 정류장이나 타는 곳에서 가장 가까운 칸(없으면 undefined). GameScene이 사람과의 거리와 견준다. */
@@ -331,7 +353,7 @@ export class CityTransit {
 
   /** 탈것에 탄다. 이미 타고 있거나 조작을 받지 않을 때는 타지 않는다. */
   private board(ride: HillRide) {
-    if (this.riding || !this.host.free()) return;
+    if (this.riding || !this.host.free() || performance.now() - this.offAt < AGAIN_AFTER_MS) return;
     this.host.boarding();
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
     this.riding = { ride, view, since: performance.now() };
@@ -368,6 +390,7 @@ export class CityTransit {
     if (t < 1) return;
     const { to } = riding.ride;
     this.riding = null;
+    this.offAt = performance.now();
     this.unseat(riding);
     this.host.follow(null);
     experience(riding.ride.id);

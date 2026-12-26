@@ -1089,6 +1089,25 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.session.sendMove(at.x, at.y, 0);
       this.session.saveLater(at);
     },
+    getOff: (at) => {
+      const cam = this.cameras.main;
+      this.traveling = true;
+      cam.once('camerafadeoutcomplete', () => {
+        // 어두워지는 사이에 다 타고 내렸거나 쓰러졌으면 그대로 둔다.
+        if (this.transit.locked) {
+          this.transit.drop();
+          this.clearRoute();
+          this.keys.releaseDirections();
+          this.me.teleport(at);
+          this.drawRange();
+          this.session.sendMove(at.x, at.y, 0);
+          this.myMate.arrived();
+        }
+        this.traveling = false;
+        cam.fadeIn(FADE_MS);
+      });
+      cam.fadeOut(FADE_MS);
+    },
     walkTo: (tile) => {
       this.workGoal = null;
       this.walkTo(tile);
@@ -5511,11 +5530,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.keys.takeWork()) this.fishing.key();
       return;
     }
-    // 탈것에 탄 동안(game/cityTransit.ts)은 걷기·뛰기·F를 받지 않는다.
+    // 탈것에 탄 동안(game/cityTransit.ts)은 걷기와 뛰기를 받지 않고 F는 내리기다.
     if (this.transit.locked) {
       this.keys.takeDirection();
       this.keys.takeJump();
-      this.keys.takeWork();
+      if (this.keys.takeWork() && this.canAct) this.transit.getOff();
       return;
     }
     if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
@@ -7840,7 +7859,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 그것이 먼저이고, 여럿이면 맨 나중에 놓인 것부터 줍는다. 주울 것을 띄웠으면 true
    */
   private updateUseHint(time: number) {
-    const items = this.traveling || this.down || this.me.moving ? [] : this.drops.at(this.me.tile.x, this.me.tile.y);
+    const items = this.traveling || this.down || this.me.moving || this.transit.locked ? [] : this.drops.at(this.me.tile.x, this.me.tile.y);
     this.updateMemoPeek(items);
     const [top] = items;
     if (!top) {
@@ -7867,7 +7886,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * (작물 곁은 안내 창이 따로 있고, 하던 일을 멈추는 F는 알리지 않는다). 도우미는 할 일이 없으면 undefined, F를 받지만 보일 말이 없으면 ''를 준다.
    */
   private nextUse(): string | null {
-    if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked || this.transit.locked) return null;
+    if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
+    if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
     const npc = this.npcToTalk();
     if (npc) return `말걸기 · ${npc.spec.name}`;
     const { x, y } = this.me.tile;
