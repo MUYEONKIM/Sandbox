@@ -9,6 +9,7 @@ import { villaFurniture } from './villaRooms';
 import type { SpriteName } from '../art/sprites';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { CAMP_TREES } from './campfire';
+import { waySprites } from './waySigns';
 import { CASTLE, isAdventure, isDungeon, MAPS, OFFICE, PORTAL_MARGIN, portalsOf, SHOP, type Area, type MapId, type WorkId } from './maps';
 import { layoutDungeon } from './dungeon';
 import { advLamps, advMap, advSize, infernus, decoArt } from './adventureMaps';
@@ -329,6 +330,8 @@ export function generateMap(id: MapId): GameMap {
       for (let i = x; i < x + w; i++) solid[i + j * size] = 1;
     }
   }
+  // 이정표와 길 끝 표지(2026-12-26, waySigns.ts)
+  scenery.trees.push(...waySprites(id));
   for (const { x, y } of [...scenery.props, ...scenery.trees]) solid[x + y * size] = 1;
   // NPC 칸은 지나갈 수 없고 블록을 놓을 수 없다(2026-11-28 건물 안 창구를 NPC로 바꿈, npcs.ts).
   for (const { x, y } of npcsOf(id)) solid[x + y * size] = 1;

@@ -1,5 +1,5 @@
 import { PLAINS_SIZE, TILE_H, TILE_W } from '../config';
-import { townCell, townFloorCode } from '../game/townPlan';
+import { isRoadEnd, townCell, townFloorCode } from '../game/townPlan';
 import { ORIGIN_Y } from '../iso';
 import { hasSprite, sprite } from './sprites';
 
@@ -347,9 +347,11 @@ export function curbRows(
     const nx = x + dx;
     const ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= N || ny >= N || townCell(nx, ny) === 'B') return;
-    const original = !PAVED.has(townFloorCode(nx, ny));
+    // 끝을 줄인 길 칸은 바닥 그림에 포장이 구워져 있어, 지운 칸처럼 경계석을 새로 두른다.
+    const cut = isRoadEnd(nx, ny);
+    const original = !cut && !PAVED.has(townFloorCode(nx, ny));
     if (original) lines.push(edgeLine(x, y, e, r, false));
-    else if (gone(nx, ny)) {
+    else if (cut || gone(nx, ny)) {
       if (!covered?.(nx, ny)) lines.push(edgeLine(x, y, e, r, true));
       else if (back && back.cell[0] === nx && back.cell[1] === ny) {
         lines.push({ ...edgeLine(x, y, e, r, false), cover: true });

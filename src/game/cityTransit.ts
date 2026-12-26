@@ -154,7 +154,7 @@ export class CityTransit {
     this.leave();
     this.stops = stopsOf(map);
     this.rides = ridesOf(map);
-    for (const s of this.stops) this.host.sign(s.name, s.x + 0.5, s.y + 0.5, 34);
+    for (const s of this.stops) this.host.sign(s.sign ?? s.name, s.x + 0.5, s.y + 0.5, 34);
     for (const r of this.rides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
     this.boards = roomBoards(map);
     for (const b of this.boards) this.host.sign(b.name, b.x + 0.5, b.y + 0.5, 40);

@@ -1,0 +1,80 @@
+import type { SpriteName } from '../art/sprites';
+import type { HillSign } from './hillMaps';
+import type { MapId } from './maps';
+import { townFloorCode } from './townPlan';
+
+/**
+ * 길 안내(2026-12-26 사용자 "시작마을에서 길이 어디로 안내되는지 모호하다"): 갈림길 이정표와 길 끝 표지.
+ * 맵마다 아래 두 표에 한 줄씩 더하면 그림, 이름표, 미니맵과 지도의 이름이 함께 생긴다(어느 맵이든 됨).
+ * 표지 그림이 서는 칸은 저절로 막힌다(map.ts). 그 칸은 서버의 블록 금지 칸이어야 한다: 시작마을은 townPlan.ts RESERVED_ROWS·DECOR_ROWS와 plains_reserved·plains_decor_code,
+ * 언덕 방식 맵은 map_closed_rows. 칸을 바꾸면 SQL도 맞춘다.
+ */
+
+/** 길 끝 하나 */
+export interface WayEnd {
+  /** 이어지는 맵(이 맵으로 가는 포탈의 '→ 이름'은 달지 않는다) */
+  to: MapId | 'adventure';
+  name: string;
+  /** 이름표가 서는 땅 점(칸 좌표, 소수 가능)과 땅에서 올린 높이(px) */
+  at: readonly [gx: number, gy: number];
+  lift: number;
+  /** 길 양옆에 서는 표지(한 칸씩 막음). 이미 문이 그려진 곳은 비운다. */
+  marks?: readonly (readonly [sprite: SpriteName, x: number, y: number])[];
+}
+
+const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
+  plains: [
+    { to: 'backhill', name: '뒷산', at: [49.5, 0.5], lift: 66, marks: [['town/way-hill', 47, 0], ['town/way-hill', 52, 0]] },
+    { to: 'farm', name: '농장', at: [63.5, 27.5], lift: 66, marks: [['town/way-farm', 63, 25], ['town/way-farm', 63, 29]] },
+    { to: 'adventure', name: '모험하기', at: [63.5, 49.5], lift: 66, marks: [['town/way-adv', 63, 47], ['town/way-adv', 63, 52]] },
+    { to: 'forest', name: '전쟁터', at: [10.5, 63.5], lift: 66, marks: [['town/way-war', 8, 63], ['town/way-war', 12, 63]] },
+    { to: 'cityhomes', name: '주택가', at: [0.5, 40], lift: 60, marks: [['town/way-homes', 0, 38], ['town/way-homes', 0, 41]] },
+    { to: 'campfire', name: '캠프파이어', at: [0.5, 33], lift: 76, marks: [['campfire/woodpile', 0, 31], ['work-lantern', 0, 34]] },
+  ],
+  backhill: [{ to: 'plains', name: '시작마을', at: [46.5, 72.5], lift: 66, marks: [['town/way-town', 48, 71]] }],
+  cityhomes: [{ to: 'plains', name: '시작마을', at: [49.5, 30], lift: 66, marks: [['town/way-town', 49, 28], ['town/way-town', 49, 31]] }],
+  campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
+};
+
+/** 갈림길 이정표. 판마다 화살표와 이름이 있고 화살표는 to(칸 방향)가 화면에 놓이는 쪽을 가리킨다. */
+const POSTS: Partial<Record<MapId, readonly HillSign[]>> = {
+  plains: [
+    // 광장 남서쪽(접속해서 서는 칸 (21, 27) 곁)
+    post(23, 30, [[1, -1], '뒷산 · 농장'], [[0, 1], '모험하기 · 전쟁터'], [[-1, 1], '주택가 · 캠프파이어']),
+    // 광장 동쪽 길과 장터 큰길이 만나는 곳
+    post(51, 22, [[0, -1], '뒷산'], [[0, 1], '농장 · 모험하기'], [[-1, 0], '광장']),
+    // 광장 남쪽 길과 서쪽 길이 만나는 곳
+    post(23, 41, [[-1, 0], '주택가 · 캠프파이어'], [[0, 1], '모험하기 · 전쟁터'], [[0, -1], '광장']),
+    // 광장 남쪽 길과 남쪽 큰길이 만나는 곳
+    post(26, 48, [[1, 0], '모험하기'], [[-1, 0], '전쟁터'], [[0, -1], '광장']),
+    // 서쪽 길에서 캠프파이어로 꺾는 곳
+    post(10, 38, [[-1, 0], '주택가'], [[-1, -1], '캠프파이어'], [[1, 0], '광장']),
+  ],
+};
+
+const POST_SPRITE: SpriteName = 'town/way-post';
+
+function post(x: number, y: number, ...ways: (readonly [readonly [number, number], string])[]): HillSign {
+  // 판의 아래 끝이 기둥 가운데쯤에 온다(그림 높이 66px)
+  return { x, y, lift: 20, ways: ways.map(([to, text]) => ({ to, text })) };
+}
+
+export const wayEnds = (id: MapId): readonly WayEnd[] => ENDS[id] ?? [];
+export const wayPosts = (id: MapId): readonly HillSign[] => POSTS[id] ?? [];
+
+/** 이정표와 길 끝 표지의 그림(map.ts가 한 칸 소품으로 세우고 칸을 막음) */
+export function waySprites(id: MapId): { sprite: SpriteName; x: number; y: number }[] {
+  return [
+    ...wayPosts(id).map(({ x, y }) => ({ sprite: POST_SPRITE, x, y })),
+    ...wayEnds(id).flatMap(({ marks = [] }) => marks.map(([sprite, x, y]) => ({ sprite, x, y }))),
+  ];
+}
+
+/**
+ * 시작마을 흙바닥에 까는 디딤돌(서쪽 길에서 캠프파이어 문까지). 바닥 그림을 옮길 때 한 번 얹는다(art/villageField.ts).
+ * 걷는 바닥 그대로라 칸을 막지 않고 서버 판(plains_floor_code)도 그대로다. 그 칸의 바닥을 지우면 돌도 같이 지워진다.
+ */
+export const TOWN_STEPS: readonly (readonly [x: number, y: number])[] = [[8, 37], [7, 36], [6, 36], [5, 35], [4, 35], [3, 34], [2, 34], [1, 33]];
+
+/** 시작마을의 포장한 길과 광장 칸인지(미니맵이 길을 칠함) */
+export const isTownRoad = (x: number, y: number) => 'TSP'.includes(townFloorCode(x, y));

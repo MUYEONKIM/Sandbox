@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { DayPhase } from './daylight';
 
 /**
- * 시작마을 길 꼬리(2026-12-24): 맵 끝에서 끝나는 길 여덟 곳을 배경 그림의 산책로까지 잇는 샛길 조각이다.
+ * 시작마을 길 꼬리(2026-12-24): 맵 끝에서 끝나는 길을 배경 그림의 산책로까지 잇는 샛길 조각이다(여덟 곳을 만들었고 지금은 여섯 곳을 그린다).
  * 배경 그림은 화면을 돌려도 그대로라(mapBackdrop.ts turnFree) 배경에 그려 넣을 수 없고, 보기 방향마다 조각이 따로 있다.
  * 평소와 눈 철은 배경 그림이 달라 산책로 자리도 다르다. 그래서 조각 묶음도 철마다 따로다(village/tails-autumn.png, tails-snow.png, 지금 철 것만 읽는다).
  * 조각은 그 철 낮 배경의 산책로 띠(잔돌 무늬와 가장자리)를 샛길 모양으로 옮긴 것이고, 배경의 나무, 덤불, 벤치, 등, 집을 피해 가장 가까운 산책로로 간다.
@@ -14,6 +14,9 @@ import type { DayPhase } from './daylight';
 type Season = 'autumn' | 'snow';
 /** 조각 [묶음 안 x, y, 너비, 높이(묶음 픽셀), 월드 x, y] */
 type Tail = readonly [number, number, number, number, number, number];
+
+/** 그리는 조각의 차례. 끝을 줄인 길(townPlan.ts TOWN_ROAD_ENDS)의 0 북쪽 (25, 0)과 7 남쪽 (42, 63)은 뺀다(2026-12-26). */
+const SHOWN: readonly number[] = [1, 2, 3, 4, 5, 6];
 
 /** 철마다, 방향마다 조각 여덟 개 */
 const TAILS: Readonly<Record<Season, readonly (readonly Tail[])[]>> = {
@@ -62,8 +65,7 @@ export class TownTails {
         if (!texture.has(`${r}:${i}`)) texture.add(`${r}:${i}`, 0, x, y, w, h);
       }),
     );
-    const count = Math.max(...tails.map((list) => list.length));
-    this.images = Array.from({ length: count }, () => this.scene.add.image(0, 0, key).setOrigin(0, 0).setScale(TAIL_SCALE).setDepth(this.depth));
+    this.images = SHOWN.map(() => this.scene.add.image(0, 0, key).setOrigin(0, 0).setScale(TAIL_SCALE).setDepth(this.depth));
     this.relayout(turn);
     this.setPhase(snow, phase);
     return this.images;
@@ -72,9 +74,9 @@ export class TownTails {
   /** 보기 방향이 바뀌었을 때: 그 방향 조각과 자리로 바꾼다. */
   relayout(turn: number) {
     const list = TAILS[this.season][turn & 3];
-    this.images.forEach((image, i) => {
+    this.images.forEach((image, n) => {
+      const i = SHOWN[n];
       const tail = list[i];
-      if (!tail) return void image.setVisible(false);
       image.setFrame(`${turn & 3}:${i}`).setPosition(tail[4], tail[5]).setVisible(true);
     });
   }

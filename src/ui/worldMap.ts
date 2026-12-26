@@ -2,6 +2,7 @@ import { noise } from '../art/workGround';
 import { chartHere, CHART_NAMES, cityAtlas, cityPlace, citySights } from '../game/cityAtlas';
 import { continent, TOWN, type Continent, type ContinentId, type ContinentSpot } from '../game/continent';
 import { hillMap, isHillMap } from '../game/hillMaps';
+import { wayEnds } from '../game/waySigns';
 import type { Tile } from '../game/world';
 import { spriteUrl } from '../art/sprites';
 import { sound } from '../sound/engine';
@@ -13,7 +14,7 @@ import './worldMap.css';
 /**
  * 대륙 지도(2026-12-22, 공유 노트 world-map-1222.md, 사용자 "추천대로"): 언덕 맵과 시작마을에서 M·미니맵 지도 단추·휴대폰 메뉴 '대륙 지도'로 연다.
  * 양피지 위에 다녀온 맵만 대륙 위 제자리(continent.ts)에 그 맵의 실제 땅 모양과 색으로 그리고, 나머지 대륙은 고른 안개로 덮는다.
- * 안 가 본 맵은 이름·윤곽·자리 가운데 어느 것도 그리지 않는다. 길은 두 맵을 모두 다녀왔을 때만 잇는다. 숫자는 "다녀온 곳 N"(시작마을은 세지 않음)뿐이다.
+ * 안 가 본 맵은 이름·윤곽·자리 가운데 어느 것도 그리지 않는다. 시작마을의 길 끝에는 그 길이 닿는 곳의 이름만 작게 적는다(2026-12-26, 마을 표지에 적힌 이름이다. waySigns.ts). 길은 두 맵을 모두 다녀왔을 때만 잇는다. 숫자는 "다녀온 곳 N"(시작마을은 세지 않음)뿐이다.
  *
  * 성능(렌더링 우선): 맵 작은 그림과 둘레 색 번짐은 맵마다 처음 한 번만 굽고 둔다. 밑그림은 다녀온 목록·지금 맵·창 크기가 바뀔 때만 다시 굽고,
  * 닫아도 버리지 않아 다시 열 때는 굽지 않는다. 노란 네모(나)는 GameScene이 0.1초마다 견주어 칸이 바뀌었을 때만 덧그림에 다시 그린다. 닫혀 있으면 아무것도 돌지 않는다.
@@ -666,7 +667,61 @@ export class WorldMap {
       label.style.top = `${Math.round(base - size)}px`;
       label.style.fontSize = `${size}px`;
     }
+    this.placeWays(spots, f, g, hit, taken, list);
     this.names.replaceChildren(...list.childNodes);
+  }
+
+  /** 시작마을의 길 끝마다 점과 곳 이름. 그곳이 이 지도에 이미 그려져 있으면(길 점선과 이름이 있음) 적지 않는다. */
+  private placeWays(spots: ContinentSpot[], f: Frame, g: CanvasRenderingContext2D, hit: (b: [number, number, number, number]) => boolean, taken: [number, number, number, number][], list: HTMLElement) {
+    const town = spots.find((s) => s.id === TOWN);
+    if (!town) return;
+    const size = 11;
+    g.font = `bold ${size}px ${FONT}`;
+    // 이웃한 맵 그림도 덮지 않는다.
+    for (const s of spots) {
+      if (s === town) continue;
+      taken.push([(s.ox + s.x0 - f.u0) * f.k, (s.oy + s.y0 - f.v0) * f.k, (s.ox + s.x1 + 1 - f.u0) * f.k, (s.oy + s.y1 + 1 - f.v0) * f.k]);
+    }
+    for (const { to, name, at } of wayEnds(TOWN)) {
+      if (spots.some((s) => s.id === to)) continue;
+      const x = (town.ox + at[0] - f.u0) * f.k;
+      const y = (town.oy + at[1] - f.v0) * f.k;
+      // 길이 나가는 쪽
+      const out = at[0] < 1 ? [-1, 0] : at[0] > town.size - 1 ? [1, 0] : at[1] < 1 ? [0, -1] : [0, 1];
+      const tw = g.measureText(name).width;
+      let cx = clamp(x + (out[0] ? out[0] * (tw / 2 + 7) : tw / 2 - 6), tw / 2 + 4, f.w - tw / 2 - 4);
+      const mid = y + out[1] * (size / 2 + 6);
+      const box = (cy: number): [number, number, number, number] => [cx - tw / 2 - 2, cy - size / 2 - 1, cx + tw / 2 + 2, cy + size / 2 + 1];
+      let cy = mid;
+      // 위아래 끝의 이름은 옆으로 비킨다(시작마을 이름과 나란히 선다).
+      if (out[1]) for (let d = 0; d <= 40 && hit(box(mid)); d += 4) cx += 4;
+      for (let d = 0; d <= 72; d += 4) {
+        const free = [mid + d, mid - d].find((v) => !hit(box(v)));
+        if (free === undefined) continue;
+        cy = free;
+        break;
+      }
+      // 이름이 길 끝에서 멀어졌으면 가는 선으로 잇는다.
+      if (out[0] && Math.abs(cy - y) > 14) {
+        g.strokeStyle = C.ink;
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + out[0] * 6, y);
+        g.lineTo(x + out[0] * 6, cy);
+        g.stroke();
+      }
+      g.fillStyle = C.edge;
+      g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
+      g.fillStyle = C.paper;
+      g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+      taken.push(box(cy));
+      const label = element('world-map-name way', list, 'span');
+      label.textContent = name;
+      label.style.left = `${Math.round(cx)}px`;
+      label.style.top = `${Math.round(cy - size / 2)}px`;
+      label.style.fontSize = `${size}px`;
+    }
   }
 
   /** 노란 네모(나): 예전 자리만 지우고 새 자리에 그린다. */

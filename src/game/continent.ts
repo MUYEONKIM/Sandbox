@@ -8,13 +8,19 @@ import { townCell } from './townPlan';
  * 지도용 자료를 따로 적지 않는다: 뒷산을 대륙 칸 (0, 0)에 두고 MAP_LINKS의 길 끝 방향으로 한 칸씩 자리를 정한다.
  * 한 칸은 가로 PITCH_X × 세로 PITCH_Y 맵 칸이고, 맵은 칸 안에서 앞 맵의 길 끝과 줄이 맞게 조금 비켜 선다.
  * 그래서 새 맵은 HILL_MAPS와 MAP_LINKS에 한 줄씩 더하면 지도에 저절로 들어간다. 두 맵이 같은 칸에 오거나 길로 닿지 않는 맵이 있으면
- * 개발 서버 콘솔에 오류를 낸다(그 맵은 지도에 그리지 않음). 시작마을은 뒷산의 동쪽 칸이다(대륙 표, docs/agent/game.md).
+ * 개발 서버 콘솔에 오류를 낸다(그 맵은 지도에 그리지 않음). 시작마을은 뒷산 남쪽의 마을 줄(TOWN_ROW)에 선다.
  * 언덕 맵(HILL_MAPS)과 시작마을만 셈한다.
  */
 
 /** 대륙 한 칸의 크기(맵 칸). 가장 큰 언덕 맵(100칸)이 옆 칸과 겹치지 않을 만큼(제가 정한 것) */
 const PITCH_X = 104;
 const PITCH_Y = 100;
+/**
+ * 시작마을이 서는 줄의 높이(맵 칸, 2026-12-26). 뒷산 줄과 그 아래 줄 사이에 끼운다: 마을의 뒷산 길은 북쪽 끝이라 마을이 뒷산 남쪽에 있어야 방향이 맞는다.
+ * 아래 줄들(row 1부터)은 통째로 이만큼 내려간다. 마을은 이 줄에서 가운데보다 조금 위에 선다(아래쪽 길 끝 이름 자리).
+ */
+const TOWN_ROW = 100;
+const TOWN_UP = 14;
 /** 맵을 칸 가운데에서 비킬 때 칸 끝에서 남기는 틈(맵 칸) */
 const KEEP = 4;
 const ROOT: HillMapId = 'backhill';
@@ -106,7 +112,7 @@ export function continent(): Continent {
     const b = rows ? landBounds(rows) : { x0: 0, y0: 0, x1: PLAINS_SIZE - 1, y1: PLAINS_SIZE - 1 };
     const w = b.x1 - b.x0 + 1;
     const h = b.y1 - b.y0 + 1;
-    const spot: ContinentSpot = { id, col, row, ox: col * PITCH_X - (b.x0 + w / 2), oy: row * PITCH_Y - (b.y0 + h / 2), size, ...b };
+    const spot: ContinentSpot = { id, col, row, ox: col * PITCH_X - (b.x0 + w / 2), oy: row * PITCH_Y + (row >= 1 ? TOWN_ROW : 0) - (b.y0 + h / 2), size, ...b };
     if (align) {
       // 칸 안에서만 비켜 앞 맵의 길 끝(포탈)과 줄을 맞춘다.
       const want = align(spot);
@@ -150,19 +156,21 @@ export function continent(): Continent {
   for (const [a, b] of MAP_LINKS) if (spots.has(a.map) && spots.has(b.map)) roadOf(a, b);
   for (const id of HILL_MAP_IDS) if (!spots.has(id) && !hillMap(id).offMap) problem(`${id}는 뒷산에서 길로 닿지 않아 지도에 없습니다.`);
 
-  // 시작마을: 뒷산의 동쪽 칸. 마을의 뒷산 포탈('4')이 뒷산 포탈 쪽을 보게 칸 안에서 비킨다.
+  // 시작마을: 뒷산 남동쪽의 마을 줄. 가로로는 마을의 뒷산 포탈('4')이 뒷산 포탈 쪽을 보게 비킨다(뒷산에서 호숫가로 내려가는 길을 가리지 않는 만큼만).
   const hill = spots.get(ROOT)!;
   const gate = hillMap(ROOT).portal;
   let mark: Point | null = null;
   for (let y = 0; y < PLAINS_SIZE && !mark; y++) for (let x = 0; x < PLAINS_SIZE && !mark; x++) if (townCell(x, y) === '4') mark = { x: x + 0.5, y };
-  const town = place(TOWN, hill.col + 1, hill.row, null, (s) => (gate && mark ? { x: hill.ox + gate.x - mark.x, y: hill.oy + gate.y + 1 - mark.y } : { x: s.ox, y: s.oy }));
+  const town = place(TOWN, hill.col + 1, hill.row + 0.5, null, (s) => ({ x: gate && mark ? hill.ox + gate.x - mark.x : s.ox, y: s.oy }));
+  // 줄 0과 1 사이(0.5줄)에서 끼운 줄의 가운데로 내린다.
+  if (town) town.oy += TOWN_ROW / 2 - TOWN_UP;
   if (town && gate && mark) {
     roads.push({
       a: ROOT,
       b: TOWN,
-      from: { x: hill.ox + gate.x + 1, y: hill.oy + gate.y + 0.5 },
+      from: { x: hill.ox + gate.x + 0.5, y: hill.oy + gate.y + 1 },
       to: { x: town.ox + mark.x, y: town.oy + mark.y },
-      out: [1, 0],
+      out: [0, 1],
       into: [0, -1],
     });
   }

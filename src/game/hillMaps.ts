@@ -75,6 +75,8 @@ export interface HillSign {
   y: number;
   ways?: readonly { to: readonly [number, number]; text: string }[];
   text?: string;
+  /** 판을 기둥 그림에 붙이는 높이(px, waySigns.ts). 적으면 사람 이름표를 비켜 올라가지 않는다. */
+  lift?: number;
 }
 
 export interface HillRoad {
@@ -125,7 +127,10 @@ export const STOP_SPRITE: SpriteName = 'ruin/fm-sign';
 
 /** 정류장: 표지판이 서는 칸(막힘)과 이름, 타고 내려 서는 칸. 이름은 고르는 창에 그대로 뜬다. */
 export interface HillStop {
+  /** 정류장을 고르는 목록의 이름 */
   name: string;
+  /** 표지판 이름표에 다르게 적을 이름(시작마을). 적지 않으면 name */
+  sign?: string;
   x: number;
   y: number;
   stand: readonly [number, number];
