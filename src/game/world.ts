@@ -516,6 +516,12 @@ export class World {
     this.version++;
   }
 
+  /** 맵을 만든 뒤에 선 물건의 칸을 막는다. 주민과 행인이 길을 다시 찾는다. */
+  block(x: number, y: number) {
+    this.map.solid[this.key(x, y)] = 1;
+    this.version++;
+  }
+
   /** 허공(바닥이 없는 칸)인지. 맵 밖도 허공으로 본다. 닫힌 숨은 방 칸이 여기에 든다. */
   isVoid(x: number, y: number) {
     return !this.inBounds(x, y) || this.map.terrain[this.key(x, y)] === Terrain.Void;

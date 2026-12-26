@@ -34,6 +34,7 @@ import type { CityShopWindow } from '../ui/cityShop';
 import type { StallWindow } from '../ui/stall';
 import type { KitchenGearWindow } from '../ui/kitchenGear';
 import type { Eaten, StallId } from '../net/stalls';
+import { tripOn } from '../net/trip';
 import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
@@ -336,7 +337,7 @@ import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName } from '../art/glow';
 import { CableLines } from './cableLine';
 import { Sights } from './sights';
-import { Plays } from './plays';
+import { Plays, TRIP_GATE } from './plays';
 import { worldDir } from '../iso';
 import {
   CAMP_AREA,
@@ -1150,6 +1151,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     seated: () => this.seated !== null,
     replay: (npc, seq) => void this.replayHeart(npc, seq),
     stall: (id) => this.openNpcWindow(`stall-${id}`, this.stallKeeper(id)),
+    cover: (on) => this.cameras.main.setVisible(!on),
+    affinityChanged: () => void this.affinity.load(),
   });
   /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
   private readonly cables = new CableLines({
@@ -2958,6 +2961,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.cables.enter(id);
     this.sights.enter(id);
     this.plays.enter(id);
+    if (id === 'plains') void this.raiseTripGate();
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
     if (id === 'campfire') {
       this.floorTinted.push(...this.mapImages.slice(tintFrom).filter((image) => image !== this.campFlame?.image && image !== this.campEmbers?.image));
@@ -7680,6 +7684,22 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return canvas;
   }
 
+  /** 동료 원정 입구(2026-12-26): 서버 설정이 켜져 있을 때만 모험하기 길가에 깃발을 세운다. 설정과 그림은 맵에 들어온 뒤에 받아 첫 접속을 늦추지 않는다. */
+  private async raiseTripGate() {
+    const world = this.world;
+    if (!(await tripOn())) return;
+    await ensureSprites([TRIP_GATE.sprite]);
+    if (this.world !== world) return;
+    const [x, y] = TRIP_GATE.spot.cells[0];
+    world.block(x, y);
+    const flag = this.addSprite(TRIP_GATE.sprite, x, y);
+    this.viewRelayout.push(() => {
+      const at = this.standPoint(x, y);
+      flag.setPosition(at.x, at.y).setDepth(depthOf(x, y));
+    });
+    this.plays.add(TRIP_GATE.spot);
+  }
+
   /** 체력이 0이 되면 잠시 뒤 포탈 앞에서 다시 시작한다. */
   private goDown() {
     if (this.down) return;
@@ -8862,6 +8882,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.seated) return false;
     const resident = this.residents.pick(this.me.tile, this.me.gridFacing);
     if (!resident) return false;
+    // 인사 범위가 네 칸이라 원정 깃발 옆에서는 깃발이 먼저다. 주민을 바라보고 붙어 있을 때만 인사한다(제가 정한 것).
+    const flag = this.plays.nearTrip(this.me.tile);
+    if (flag && this.reachRank(flag) <= this.reachRank(this.residents.tileOf(resident))) return false;
     this.greetResident(resident);
     return true;
   }

@@ -1,5 +1,6 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
+import type { SpriteName } from '../art/sprites';
 import { ARTS_SPOTS } from './rooms/arts';
 import type { StallId } from '../net/stalls';
 
@@ -9,7 +10,7 @@ import type { StallId } from '../net/stalls';
  * 끝까지 하면 experience(id)를 부른다. 보상은 도장뿐이다.
  * 자리는 맵 칸이다(방은 뒤 모서리가 (15, 15)). 물건 그림은 방과 맵이 따로 놓는다.
  */
-export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay' | 'stamps' | 'stall';
+export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay' | 'stamps' | 'stall' | 'trip';
 
 export interface PlaySpot {
   /** 바뀌지 않는 짧은 영문 이름(experience에 넘긴다) */
@@ -63,6 +64,12 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   gate_station: [{ id: 'gate-info', kind: 'stamps', name: '관광 안내소', cells: line(25, 16, 3, 1), stand: [26, 17] }],
 };
 
+/** 동료 원정 입구: 시작마을 모험하기 길가의 붉은 깃발. 서버 설정이 켜져 있을 때만 GameScene이 세운다(그래서 PLAY_SPOTS에 없다). */
+export const TRIP_GATE = {
+  sprite: 'ruin/bv-flag',
+  spot: { id: 'trip', kind: 'trip', name: '동료 원정', cells: [[57, 48]], stand: [57, 49] },
+} as const satisfies { sprite: SpriteName; spot: PlaySpot };
+
 interface Tile {
   x: number;
   y: number;
@@ -94,6 +101,10 @@ export interface PlayHost {
   replay(npc: string, seq: number): void;
   /** 음식을 사 먹는 가게의 차림표를 연다 */
   stall(id: StallId): void;
+  /** 화면을 다 덮는 창(동료 원정)이 열려 있는 동안 뒤의 게임 화면을 그리지 않는다 */
+  cover(on: boolean): void;
+  /** 서버에서 친밀도가 바뀌었다 */
+  affinityChanged(): void;
 }
 
 export interface PlayContext {
@@ -119,8 +130,18 @@ export class Plays {
     this.shut();
     this.goal = null;
     this.list = [...(PLAY_SPOTS[map] ?? [])];
+    this.signUp(this.list);
+  }
+
+  /** 맵에 들어온 뒤에 서는 것(서버 설정을 받고 나서 세우는 동료 원정 입구) */
+  add(spot: PlaySpot) {
+    this.list.push(spot);
+    this.signUp([spot]);
+  }
+
+  private signUp(spots: readonly PlaySpot[]) {
     const named = new Set<string>();
-    for (const s of this.list) {
+    for (const s of spots) {
       // 같은 이름표(서가 넷)는 하나만 세운다(이름표는 이름으로 찾는다).
       if (!s.name || named.has(s.name)) continue;
       named.add(s.name);
@@ -200,6 +221,11 @@ export class Plays {
     const far = ([x, y]: readonly [number, number]) => Math.abs(x - tile.x) + Math.abs(y - tile.y);
     const [x, y] = spot.cells.reduce((best, cell) => (far(cell) < far(best) ? cell : best));
     return { x, y };
+  }
+
+  /** 옆이 원정 깃발이면 그 칸(지나가는 주민의 인사가 F를 가져가지 않게 견줄 때 쓴다, GameScene.greetResidentKey) */
+  nearTrip(tile: Tile): Tile | undefined {
+    return this.beside(tile)?.kind === 'trip' ? this.near(tile) : undefined;
   }
 
   /** F: 물건 옆이면 연다. 받았으면 true */
@@ -304,5 +330,7 @@ async function load(kind: Exclude<PlayKind, 'stall'>): Promise<(ctx: PlayContext
       return (await import('../play/replay')).openReplay;
     case 'stamps':
       return (await import('../play/stamps')).openStamps;
+    case 'trip':
+      return (await import('../play/trip/open')).openTripWindow;
   }
 }
