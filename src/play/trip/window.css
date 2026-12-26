@@ -1,0 +1,70 @@
+/* 동료 원정 창의 바깥(2026-12-26): 가운데 창(.modal)을 화면 가득 펼친다. 안쪽 모양은 Shadow DOM 안의 style.css와 inner.css다. */
+.modal-backdrop:has(> .trip) {
+  padding: 0;
+  background: #0e2433;
+}
+
+.modal.trip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  background: #0e2433;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.trip > .modal-title {
+  display: none;
+}
+
+.trip-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.trip-corner {
+  position: absolute;
+  z-index: 2;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex;
+  gap: 6px;
+}
+
+#hud .trip-corner button {
+  position: static;
+  width: auto;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  color: #e4f1ef;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  background: #17384a;
+  border: 2px solid #0e2433;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+#hud .trip-corner button:hover {
+  background: #235268;
+}
+
+.trip-link {
+  position: absolute;
+  z-index: 2;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  padding: 5px 14px;
+  color: #0e2433;
+  font-size: 14px;
+  background: #ffd04d;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
