@@ -63,6 +63,8 @@ import { souvenirBook } from './net/souvenirs';
 import { heartBook } from './net/heartScene';
 import { cityDecor } from './net/cityShop';
 import { CityShopWindow } from './ui/cityShop';
+import { StallWindow } from './ui/stall';
+import { buffText } from './game/cooking';
 import { setupCooking } from './ui/foodBag';
 import { fishBook } from './net/fishing';
 import { stampBook } from './net/stamps';
@@ -566,6 +568,17 @@ function enterGame(
   // 사람이 지키는 가게 둘(2026-12-25): 재료 가게, 기념품 가게
   scene.cityShop = new CityShopWindow(root, economy, (title, detail) => void hud.toast(title, detail));
   scene.cityShop.addTalk(() => scene.talkFromCityShop()).hidden = false;
+  // 음식을 사 먹는 가게(2026-12-26, ui/stall.ts)
+  scene.stallWindow = new StallWindow(
+    root,
+    economy,
+    (title, detail) => void hud.toast(title, detail),
+    (eaten) => {
+      hud.toast(eaten.food.name, eaten.fed ? buffText(eaten.food.stat, eaten.food.pct) : undefined);
+      scene.eatSnack(eaten);
+    },
+    () => scene.talkFromCityShop(),
+  );
 
   const petPanel = wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 

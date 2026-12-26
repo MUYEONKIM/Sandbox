@@ -1,6 +1,7 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
 import { ARTS_SPOTS } from './rooms/arts';
+import type { StallId } from '../net/stalls';
 
 /**
  * 해 보는 것(2026-12-25): 방이나 맵의 물건(놀이 기계, 사진기, 피아노, 서가, 출발선) 옆에서 F(휴대폰은 물건 누르기)를 하면 그 화면이 열린다.
@@ -8,7 +9,7 @@ import { ARTS_SPOTS } from './rooms/arts';
  * 끝까지 하면 experience(id)를 부른다. 보상은 도장뿐이다.
  * 자리는 맵 칸이다(방은 뒤 모서리가 (15, 15)). 물건 그림은 방과 맵이 따로 놓는다.
  */
-export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay' | 'stamps';
+export type PlayKind = 'beat' | 'photo' | 'piano' | 'book' | 'track' | 'pottery' | 'replay' | 'stamps' | 'stall';
 
 export interface PlaySpot {
   /** 바뀌지 않는 짧은 영문 이름(experience에 넘긴다) */
@@ -24,6 +25,9 @@ export interface PlaySpot {
   arg?: number;
   /** 극장(replay): 앉은 채로 누르면 열리는 칸들(무대). cells는 의자 칸이고, 그 의자에 앉아 있을 때만 열린다. */
   touch?: readonly (readonly [number, number])[];
+  /** 음식을 사 먹는 가게(stall): 어느 가게인지, 앉은 채로도 열리는 거리(칸) */
+  stall?: StallId;
+  seats?: number;
 }
 
 const line = (x: number, y: number, w: number, d: number) => {
@@ -33,6 +37,9 @@ const line = (x: number, y: number, w: number, d: number) => {
 };
 
 const shelf = (n: number, x: number, y: number): PlaySpot => ({ id: 'school-book', kind: 'book', name: '서가', cells: line(x, y, 1, 3), stand: [x + 1, y + 1], arg: n });
+
+/** 음식을 사 먹는 자리(2026-12-26, stalls.ts). 방의 계산대는 사람이 지키므로 이름표를 세우지 않는다. */
+const stall = (id: StallId, x: number, y: number, w: number, stand: readonly [number, number], seats: number, name = ''): PlaySpot => ({ id: `stall-${id}`, kind: 'stall', name, cells: line(x, y, w, 1), stand, stall: id, seats });
 
 const wheel = (x: number): PlaySpot => ({ id: 'market-pottery', kind: 'pottery', name: '물레', cells: line(x, 20, 2, 1), stand: [x, 21] });
 
@@ -48,6 +55,11 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   // 작은 극장 객석: 의자(rooms/arts.ts ARTS_SPOTS)에 앉아 F를 하거나 무대를 누르면 본 장면 목록이 열린다.
   arts_stage: [{ id: 'arts-theater', kind: 'replay', name: '무대', cells: ARTS_SPOTS.arts_stage.seats.map(([x, y]) => [x + 15, y + 15] as const), stand: [22, 18], touch: line(16, 15, 13, 3) }],
   // 역 대합실의 관광 안내소 창구(2026-12-25, rooms/gate.ts): 도감의 도시 도장 쪽을 본다. 도장은 없다.
+  // 음식을 사 먹는 곳(2026-12-26). 방 안에서는 어느 의자에 앉아 있어도 열린다.
+  citymarket: [stall('pojang', 29, 16, 2, [29, 17], 5, '포장마차'), stall('pojang', 32, 16, 2, [32, 17], 5, '포장마차')],
+  fairround: [stall('cotton', 5, 9, 2, [5, 10], 4, '솜사탕')],
+  mk_noodle: [stall('noodle', 18, 17, 2, [18, 18], 20), stall('noodle', 22, 17, 2, [22, 18], 20)],
+  fair_snack: [stall('snack', 21, 16, 3, [21, 17], 20)],
   gate_station: [{ id: 'gate-info', kind: 'stamps', name: '관광 안내소', cells: line(25, 16, 3, 1), stand: [26, 17] }],
 };
 
@@ -78,6 +90,8 @@ export interface PlayHost {
   /** 극장이 쓰는 것: 앉아 있는지, 본 하트 장면 다시 보기(아무것도 바꾸지 않는다) */
   seated(): boolean;
   replay(npc: string, seq: number): void;
+  /** 음식을 사 먹는 가게의 차림표를 연다 */
+  stall(id: StallId): void;
 }
 
 export interface PlayContext {
@@ -106,7 +120,7 @@ export class Plays {
     const named = new Set<string>();
     for (const s of this.list) {
       // 같은 이름표(서가 넷)는 하나만 세운다(이름표는 이름으로 찾는다).
-      if (named.has(s.name)) continue;
+      if (!s.name || named.has(s.name)) continue;
       named.add(s.name);
       const xs = s.cells.map((c) => c[0]);
       const ys = s.cells.map((c) => c[1]);
@@ -135,6 +149,11 @@ export class Plays {
     if (open?.isOpen) open.close();
   }
 
+  /** 이 맵 음식 가게의 이름표(지키는 사람이 없을 때 말풍선이 뜨는 곳) */
+  get stallSign() {
+    return this.list.find((s) => s.stall && s.name)?.name;
+  }
+
   get isOpen() {
     return this.current?.isOpen === true;
   }
@@ -152,14 +171,16 @@ export class Plays {
     return this.list.find((s) =>
       s.kind === 'replay'
         ? this.host.seated() && s.cells.some(([x, y]) => tile.x === x && tile.y === y)
+        : s.kind === 'stall' && this.host.seated()
+        ? s.cells.some(([x, y]) => Math.max(Math.abs(tile.x - x), Math.abs(tile.y - y)) <= (s.seats ?? 1))
         : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1),
     );
   }
 
-  /** 앉은 채로 누른 F: 극장 의자에 앉아 있으면 연다(일어나기보다 먼저 본다). 받았으면 true */
+  /** 앉은 채로 누른 F: 극장 의자나 음식 가게 가까이의 자리에 앉아 있으면 연다(일어나기보다 먼저 본다). 받았으면 true */
   seatKey() {
     const spot = this.host.seated() ? this.beside(this.host.here()) : undefined;
-    if (spot?.kind !== 'replay') return false;
+    if (spot?.kind !== 'replay' && spot?.kind !== 'stall') return false;
     this.open(spot);
     return true;
   }
@@ -205,14 +226,30 @@ export class Plays {
     }
     const spot = this.list.find((s) => s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s));
     if (!spot) return false;
-    if (this.beside(this.host.here()) === spot) {
+    const near = this.beside(this.host.here());
+    // 나란한 포장마차 둘처럼 같은 가게의 다른 칸을 눌러도 바로 연다.
+    if (near === spot || (spot.stall && near?.stall === spot.stall)) {
       this.open(spot);
       return true;
     }
-    if (!this.host.isWalkable(spot.stand[0], spot.stand[1])) return false;
+    const stand = this.standFor(spot);
+    if (!stand) return false;
     this.goal = spot;
-    this.host.walkTo({ x: spot.stand[0], y: spot.stand[1] });
+    this.host.walkTo(stand);
     return true;
+  }
+
+  /** 걸어갈 칸: 정해 둔 칸, 음식 가게는 그 칸이 막혔으면 맞닿은 빈 칸 가운데 내게 가까운 곳 */
+  private standFor(spot: PlaySpot): Tile | undefined {
+    const [x, y] = spot.stand;
+    if (this.host.isWalkable(x, y)) return { x, y };
+    if (!spot.stall) return undefined;
+    const me = this.host.here();
+    const far = (t: Tile) => Math.abs(t.x - me.x) + Math.abs(t.y - me.y);
+    return spot.cells
+      .flatMap(([cx, cy]) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: cx + dx, y: cy + dy }))))
+      .filter((t) => this.host.isWalkable(t.x, t.y))
+      .sort((p, q) => far(p) - far(q))[0];
   }
 
   /** 걷다가 멈춘 칸: 눌러서 걸어온 물건 옆이면 연다. */
@@ -223,11 +260,15 @@ export class Plays {
   }
 
   private open(spot: PlaySpot) {
+    if (spot.stall) {
+      this.host.stall(spot.stall);
+      return;
+    }
     if (this.opening || this.isOpen) return;
     this.opening = true;
     const ctx: PlayContext = { root: this.host.root(), spot, host: this.host, done: () => experience(spot.id) };
     const here = this.list;
-    void load(spot.kind)
+    void load(spot.kind as Exclude<PlayKind, 'stall'>)
       .then((start) => {
         // 읽는 사이에 맵을 옮겼으면 열지 않는다.
         if (this.list === here) this.current = start(ctx);
@@ -237,7 +278,7 @@ export class Plays {
   }
 }
 
-async function load(kind: PlayKind): Promise<(ctx: PlayContext) => PlayWindow> {
+async function load(kind: Exclude<PlayKind, 'stall'>): Promise<(ctx: PlayContext) => PlayWindow> {
   switch (kind) {
     case 'beat':
       return (await import('../play/beat')).openBeat;

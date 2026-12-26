@@ -1,3 +1,4 @@
+import type { StallId } from '../net/stalls';
 import type Phaser from 'phaser';
 import { ensureSprites, hasSprite, sprite, type SpriteName } from '../art/sprites';
 import { depthOf, viewCell, viewDir } from '../iso';
@@ -25,7 +26,7 @@ import type { Tile } from './world';
  */
 
 /** NPC가 여는 창(예전 창구 포탈의 to) */
-export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | 'city-grocery' | 'city-gift' | GameId;
+export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | 'city-grocery' | 'city-gift' | `stall-${StallId}` | GameId;
 
 export interface NpcSpec {
   id: string;

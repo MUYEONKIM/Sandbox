@@ -22,6 +22,7 @@ import type { Tile } from './world';
 import type { SfxKey } from '../sound/catalog';
 import { PetFollower, type PetSeat } from './petFollower';
 import type { PetKind, SentMood } from './pets';
+import { Eating } from './eating';
 import { lookBody, type Look, type LookFrame, type LookPose, type LookStandFrame } from './look';
 import { lookTextures } from './lookTextures';
 
@@ -245,6 +246,9 @@ export class Avatar {
   private muzzleFrame = -1;
   /** 성능 확인용: 모든 사람의 금빛 그림(손에 든 것, 빛, 칼자국, 총구) 칸을 바꾼 횟수 */
   static goldFrameSets = 0;
+  /** 가게에서 산 음식을 먹는 모습(2026-12-26, eating.ts). 먹지 않으면 null */
+  private eating: Eating | null = null;
+  private onAte: (() => void) | null = null;
   hp: number;
   /** 최대 체력. HP 스텟에 따라 사람마다 다르다. */
   maxHp: number;
@@ -292,6 +296,7 @@ export class Avatar {
     if (this.glow) parts.push(this.glow);
     if (this.goldSlash) parts.push(this.goldSlash.box);
     if (this.muzzle) parts.push(this.muzzle);
+    if (this.eating) parts.push(...this.eating.parts);
     return parts;
   }
 
@@ -351,6 +356,8 @@ export class Avatar {
 
   /** 가구에 앉히거나 눕힌다. null이면 일어난다. */
   setPosture(posture: Pose | null) {
+    // 앉거나 일어나면 먹는 모습이 끝난다(화면을 돌려 같은 자세를 다시 입히는 것은 아님)
+    if (!posture !== !this.posture) this.stopEating();
     this.posture = posture;
     if (!posture) this.image.setOrigin(0.5, TEAM_FOOT_Y / TEAM_H);
     this.shadow.setVisible(!posture && !this.hidden);
@@ -412,6 +419,7 @@ export class Avatar {
 
   /** 작업 동작을 위해 몸을 옮기고 기울인다. 0을 주면 제자리로 돌아온다. */
   pose(x: number, y: number, lean: number) {
+    if (x || y || lean) this.stopEating();
     this.poseX = x;
     this.poseY = y;
     this.poseLean = lean;
@@ -444,6 +452,7 @@ export class Avatar {
 
   /** 지금 위치에서 to까지 걸어간다. 이동 중에 불러도 끊기지 않고 이어진다. */
   stepTo(to: Tile, ms: number) {
+    if (to.x !== this.tile.x || to.y !== this.tile.y) this.stopEating();
     this.face(to.x - this.tile.x, to.y - this.tile.y);
     this.from = this.position();
     this.tile = to;
@@ -455,6 +464,7 @@ export class Avatar {
 
   /** to까지 포물선을 그리며 뛴다. 제자리 점프도 된다. */
   jumpTo(to: Tile, ms: number) {
+    this.stopEating();
     this.stepTo(to, ms);
     this.airborne = true;
   }
@@ -496,6 +506,7 @@ export class Avatar {
 
   /** 걷지 않고 바로 옮긴다. */
   teleport(to: Tile) {
+    if (to.x !== this.tile.x || to.y !== this.tile.y) this.stopEating();
     this.from = to;
     this.tile = to;
     this.t = 1;
@@ -635,6 +646,7 @@ export class Avatar {
 
   /** 총을 화면 각도 angle로 겨눈다. holdMs를 주면 그 시간이 지나 내린다. */
   aim(angle: number, holdMs?: number) {
+    this.stopEating();
     this.aimAngle = angle;
     this.lowerGunAt = holdMs === undefined ? Infinity : this.scene.time.now + holdMs;
   }
@@ -650,6 +662,41 @@ export class Avatar {
     if (hp < this.hp) this.flash();
     this.hp = hp;
     this.image.setAlpha(this.isDown ? DOWN_ALPHA : 1);
+    if (this.isDown) this.stopEating();
+  }
+
+  /**
+   * 음식을 먹는 모습을 시작한다(eating.ts, 5초). 움직이거나 때리거나 쓰러지면 그 자리에서 끝나고, 끝까지 먹었을 때만 done을 부른다.
+   * 서서 등을 보이고 있으면 얼굴이 보이게 돌아선다(그림만, 바라보는 칸은 그대로). onBite는 한 입마다(내 것의 소리).
+   */
+  eat(food: string, onBite: Parameters<typeof Eating.start>[3] = null, done: (() => void) | null = null) {
+    this.stopEating();
+    if (this.isDown) return;
+    this.eating = Eating.start(this.scene, food, this.skinTone(), onBite);
+    if (!this.eating) return;
+    this.onAte = done;
+    this.eating.setTint(this.night);
+    if (!this.posture) this.back = false;
+    this.sync();
+  }
+
+  stopEating() {
+    this.eating?.destroy();
+    this.eating = null;
+    this.onAte = null;
+  }
+
+  /** 손 자리의 살빛(서기 첫 장의 손 칸) */
+  private skinTone() {
+    const { hand } = lookBody().frames['f-idle0'];
+    const frame = this.scene.textures.getFrame(this.texture, 'f-idle0');
+    const color = hand && frame ? this.scene.textures.getPixel(hand.x, hand.y, this.texture, 'f-idle0') : null;
+    return color && color.alpha > 200 ? color.color : 0xf0c4a0;
+  }
+
+  /** 먹는 음식을 사람 그림에 맞춰 옮긴다. (x, y)는 음식 아래 가운데 */
+  private syncEating(x: number, y: number, depth: number, back: boolean, flip: boolean) {
+    this.eating?.place({ x, y, depth, back, flip }, !this.hidden && this.onScreen(x, y));
   }
 
   private flash() {
@@ -668,6 +715,7 @@ export class Avatar {
     this.night = next;
     this.image.setTint(next);
     this.gun.setTint(next);
+    this.eating?.setTint(next);
     this.pet?.setTint(tint);
   }
 
@@ -681,6 +729,11 @@ export class Avatar {
     if (this.swingT < 1) this.swingT = Math.min(1, this.swingT + delta / SWING_MS);
     if (this.scene.time.now >= this.lowerGunAt) this.lowerGun();
     if (this.slashFrame >= 0) this.stepGoldSlash();
+    if (this.eating?.step()) {
+      const done = this.onAte;
+      this.stopEating();
+      done?.();
+    }
     this.sync();
     this.pet?.update(delta);
   }
@@ -713,6 +766,12 @@ export class Avatar {
       this.gun.setVisible(false);
       this.hideGoldLights();
       this.torch?.setVisible(false);
+      if (this.eating) {
+        // 자세 그림의 가운데 아래(손 높이)에 든다
+        const { w, ay, head } = lookBody().frames[p.frame];
+        const mid = (0.5 - p.originX) * w;
+        this.syncEating(p.x + mid, p.y - ay + (head && typeof head === 'object' ? head.y : 0) + 31, p.depth, p.frame.endsWith('Back'), p.flip);
+      }
       return;
     }
     const { x, y } = this.position();
@@ -748,6 +807,8 @@ export class Avatar {
     keepDepth(this.image, depth);
     keepDepth(this.shadow.setPosition(pos.x, pos.y - ground), depthOf(x, y));
 
+    if (this.eating) this.syncEating(drawX, drawY - 8, depth, this.back, this.flip);
+
     if (this.torch) {
       const lit = this.torchLit;
       this.torch.setVisible(lit);
@@ -767,7 +828,7 @@ export class Avatar {
 
     // 겨누는 중이면 겨눈 쪽, 아니면 고른 무기를 내려 든 자세(모든 맵, 2026-11-28 weapon-glow.md 14-1). 쓰러지면 숨긴다.
     const aiming = this.aimAngle !== null;
-    const armed = (aiming || this.carryKind !== null) && !this.isDown && !this.hidden;
+    const armed = (aiming || this.carryKind !== null) && !this.isDown && !this.hidden && !this.eating;
     this.gun.setVisible(armed);
     if (armed) {
       let angle: number;
@@ -846,6 +907,7 @@ export class Avatar {
   }
 
   destroy() {
+    this.stopEating();
     this.pet?.destroy();
     this.pet = null;
     this.image.destroy();

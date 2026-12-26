@@ -2,6 +2,7 @@ import type { SpriteName } from '../art/sprites';
 import { ROOM_AT } from './cityRooms';
 import type { MapId } from './maps';
 import type { NpcSpec } from './npcs';
+import { KEEPERS } from './stalls';
 import { TAVERN_KEEPER, TAVERN_STAND } from './rooms/town';
 
 /**
@@ -19,12 +20,15 @@ import { TAVERN_KEEPER, TAVERN_STAND } from './rooms/town';
  *   - stand: 계산대나 창구 뒤에 선 사람은 손님이 서는 칸을 적는다. 멀리서 누르면 그 칸으로 걸어가 말을 건다. 말은 계산대 너머 네 칸 안이면 걸린다.
  *   - rise·over: 벤치에 앉은 사람. 그림(앉은 모습)을 앉는 면 높이만큼 올리고, 벤치가 차지한 칸들보다 앞에 그린다.
  *   - opens·workLabel: 가게를 여는 사람. 대화창에 그 이름의 단추가 생긴다(GameScene.openNpcWindow).
+ *     음식을 파는 가게의 주인은 stalls.ts KEEPERS에 적으면 저절로 붙는다.
  * 자리는 네 방향에서 가려지지 않고 길과 계단 앞을 막지 않는 칸으로 고른다. NPC 칸은 지나갈 수 없다(map.ts).
  */
 type More = Pick<NpcSpec, 'stand' | 'rise' | 'over' | 'opens' | 'workLabel' | 'wide'>;
 
 const spot = (id: string, x: number, y: number, face: NpcSpec['face'], frames: readonly number[], frameMs: number, more: More = {}): NpcSpec => ({
-  id, name: '', x, y, face, row: 0, sheet: `npc/${id}` as SpriteName, action: { frames, frameMs }, ...more,
+  id, name: '', x, y, face, row: 0, sheet: `npc/${id}` as SpriteName, action: { frames, frameMs },
+  ...(KEEPERS[id] && { opens: `stall-${KEEPERS[id]}` as const, workLabel: '차림표' }),
+  ...more,
 });
 
 /** 방 안: 칸을 방 안쪽 (0, 0)부터 센다(cityRooms.ts ROOM_AT) */
