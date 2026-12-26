@@ -1,6 +1,7 @@
 import type { PlainBook, PlainMapId, PlainMe, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
+import { INK_ART } from './ink';
 import { GLYPH, load, src, tripKit } from './kit';
 import { TripRun } from './run';
 import { tripShell, type TripShell } from './shell';
@@ -32,7 +33,7 @@ const nothing = () => undefined;
 
 /** 전투로 넘어가는 동안 비어 보이지 않게 그림을 미리 읽는다 */
 export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
-  return Promise.all([...(map ? [BACKS[map]] : []), 'fx', 'icons', 'faces', 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
+  return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };

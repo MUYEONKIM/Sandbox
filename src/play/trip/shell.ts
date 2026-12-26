@@ -58,7 +58,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover }: {
   const style = document.createElement('style');
   style.textContent = `${skin}\n${extra}\n${inkSkin}`;
   root.append(style);
-  for (const n of ['icons', 'items', 'faces', 'fx', ...INK_ART]) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
+  for (const n of ['marks', 'states', 'ink-fx', 'faces', ...INK_ART]) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   stage.style.setProperty('--me', myFace());
 
   const link = element('trip-link', modal.box);
