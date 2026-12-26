@@ -119,11 +119,13 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 
 
 /** 이만큼(칸) 가까우면 이름이 보이고, 멀면 마름모만 보인다 */
 const NAME_NEAR = 8;
+/** 이름은 나무와 밤 색보다 앞에 그린다(GameScene의 DEPTH_DARKNESS 위) */
+const TAG_DEPTH = 50_002;
 /** 큰 것 뒤에 내가 있을 때의 진하기 */
 const FADED = 0.45;
 const TAG_FONT = "700 13px 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
 /** 세기마다의 색. 판이 있는 둘은 테두리 색 */
-const COLORS = { weak: 'rgba(176,190,192,.72)', calm: '#f4efe2', hard: '#ffb04a', danger: '#ff6f58', elite: '#ffb27a', lord: '#ff7a5c' } as const;
+const COLORS = { weak: '#a9b5b6', calm: '#f4efe2', hard: '#ffb04a', danger: '#ff6f58', elite: '#ffb27a', lord: '#ff7a5c' } as const;
 type Look = keyof typeof COLORS;
 
 const lookOf = (pack: PlainPack): Look => (pack.spot.includes(':court:') ? 'lord' : pack.spot.includes(':pass:') ? 'elite' : pack.weak ? 'weak' : (pack.grade ?? 'calm'));
@@ -262,7 +264,7 @@ export class PlainMobs {
     const image = scene.add.image(0, 0, TEXTURE, pack.lead).setOrigin(0.5, 1);
     const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (h >= BIG_H ? 0.7 : 0.8)) / 18));
     const big = h >= BIG_H;
-    const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom);
+    const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set(ground.map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity,
       late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, image, shadow, tag,
@@ -422,7 +424,6 @@ export class PlainMobs {
     const depth = Math.round((t < 1 ? depthOf(m.x, m.y) : depthOf(m.tile.x, m.tile.y)) / 2.5) * 2.5;
     keepDepth(m.shadow, depth);
     keepDepth(m.image, depth + 0.8);
-    keepDepth(m.tag, depth + 0.9);
   }
 
   /** 화면을 돌린 뒤 모두 다시 놓는다 */
