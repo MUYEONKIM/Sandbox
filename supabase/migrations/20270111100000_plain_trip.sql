@@ -1,11 +1,12 @@
 -- 평원 여정(2026-12-27, 사용자 "추천대로한다"): 원정의 전투를 맵 위의 무리와 잇는다. 내 힘, 자리마다의 무리, 이어지는 여정, 쉼터, 낯선 곳, 이야기.
 -- 하는 일
---   1. 내용 표 둘: content_plain_spots(자리마다 선 무리, 힘, 다시 나오는 시간), content_plain_nooks(낯선 곳마다 어느 이야기인지)
+--   1. 내용 표 셋: content_plain_spots(자리마다 선 무리, 힘, 다시 나오는 시간), content_plain_nooks(낯선 곳마다 어느 이야기인지), content_plain_items(전투에서 쓰는 것의 이름, 개수, 값)
 --      있는 표에 칸 더하기: content_trip_tales.hearts, after_lord(들을 수 있는 조건), content_trip_gifts.grow_text(힘이 곱해진 값으로 보일 글)
 --   2. 플레이어 표 둘: player_plains(한 사람 한 줄, 여정과 하던 전투), player_plain_tales(들은 이야기와 그날)
 --   3. 화면이 부르는 함수: plain_open, plain_leave, plain_meet, plain_moves, plain_rest, plain_take, plain_talk, plain_swap, plain_nook, plain_home
---   4. trip_play: rules의 cfg.plain이 1일 때만 이기면 바로 끝나고 무리의 힘이 막기와 힘 모으기에도 든다. trip_words: 조건이 붙은 이야기를 뺀다.
+--   4. trip_play: rules의 cfg.plain이 1일 때만 이기면 바로 끝나고 무리의 힘이 막기와 힘 모으기에도 들며, 수 'i:<아이템>[:<사람>]'을 받는다. trip_words: 조건이 붙은 이야기를 뺀다.
 --      그래서 지금 배포된 화면이 부르는 trip_* 함수의 답은 전과 같다(src/game/tripRules.ts와 같은 셈, scripts/trip-parity.mjs).
+--      plain_open의 packs에는 세기 갈래 grade(weak, calm, hard, danger)가 있다(plain_grade).
 --   5. 설정 plain.*, 이야기 열둘
 -- 규칙
 --   - 내 힘은 profiles의 str, def, agi, luk, max_hp와 가진 무기의 가장 높은 강화 단계에서 나온다(마을 전투 hit_player가 보는 값에 행운을 더함). 마을 전투와 같이 음식은 들지 않는다.
@@ -40,6 +41,18 @@ create table if not exists public.content_plain_nooks (
   updated_at timestamptz not null default now()
 );
 comment on table public.content_plain_nooks is '평원의 낯선 곳마다 어느 이야기인지(content_trip_events)';
+create table if not exists public.content_plain_items (
+  id text primary key check (id ~ '^[a-z_]{1,20}$'),
+  name text not null check (char_length(name) between 1 and 12),
+  n integer not null check (n between 0 and 9),
+  heal integer not null default 0 check (heal between 0 and 100),
+  energy integer not null default 0 check (energy between 0 and 9),
+  sort integer not null unique,
+  enabled boolean not null default true,
+  updated_at timestamptz not null default now(),
+  check ((heal > 0) <> (energy > 0))
+);
+comment on table public.content_plain_items is '평원의 전투에서 쓰는 것. n 떠날 때와 쉴 때 채워지는 수, heal 고른 한 사람의 최대 체력에서 차는 몫(백분율), energy 더하는 기력. 가방의 물건과는 상관없다';
 alter table public.content_trip_tales add column if not exists hearts integer not null default 0 check (hearts between 0 and 4);
 alter table public.content_trip_tales add column if not exists after_lord boolean not null default false;
 comment on column public.content_trip_tales.hearts is '이 친밀도 단계부터 들을 수 있다(평원). 0보다 크면 전의 원정 창에는 나오지 않는다';
@@ -53,6 +66,7 @@ create table if not exists public.player_plains (
   hp jsonb not null default '{}',
   pow jsonb not null default '{}',
   bag text[] not null default '{}',
+  items jsonb not null default '{}',
   rest text check (rest in ('goldpath', 'bramble')),
   fresh boolean not null default false,
   offer text[] not null default '{}',
@@ -73,7 +87,8 @@ create table if not exists public.player_plains (
   updated_at timestamptz not null default now(),
   constraint player_plains_run check ((run is null) = (run_status is null) and (run is null) = (run_state is null) and (run is null) = (run_spot is null))
 );
-comment on table public.player_plains is '평원 여정. pow 전투에 쓰는 힘(백분율, 전투를 시작할 때 값으로 끝까지 간다), fresh 쉰 뒤 아직 아무 일도 없었는지, run_* 하는 전투나 막 끝난 전투';
+alter table public.player_plains add column if not exists items jsonb not null default '{}';
+comment on table public.player_plains is '평원 여정. items 남은 아이템의 수, pow 전투에 쓰는 힘(백분율, 전투를 시작할 때 값으로 끝까지 간다), fresh 쉰 뒤 아직 아무 일도 없었는지, run_* 하는 전투나 막 끝난 전투';
 create table if not exists public.player_plain_tales (
   player uuid not null references public.profiles (id) on delete cascade,
   tale text not null references public.content_trip_tales (id),
@@ -88,7 +103,7 @@ create index if not exists player_plain_tales_day on public.player_plain_tales (
 do $do$
 declare t text;
 begin
-  foreach t in array array['content_plain_spots', 'content_plain_nooks', 'player_plains', 'player_plain_tales'] loop
+  foreach t in array array['content_plain_spots', 'content_plain_nooks', 'content_plain_items', 'player_plains', 'player_plain_tales'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on table public.%I from public, anon, authenticated', t);
     if t like 'content%' then
@@ -107,7 +122,13 @@ insert into public.content_settings (key, value, min_value, max_value, enabled, 
   ('plain.gear', 3, 0, 100, true, '가진 무기의 가장 높은 강화 한 단계가 피해에 주는 점수'),
   ('plain.share', 60, 0, 100, true, '동료가 받는 내 늘어난 힘의 몫(백분율)'),
   ('plain.heart', 5, 0, 100, true, '하트 한 단계마다 동료의 힘에 더하는 값(백분율)'),
-  ('plain.weak', 210, 100, 1000, true, '내 힘이 무리의 힘의 이 백분율을 넘으면 싸우지 않고 이긴다(들판의 무리만)')
+  ('plain.weak', 210, 100, 1000, true, '내 힘이 무리의 힘의 이 백분율을 넘으면 싸우지 않고 이긴다(들판의 무리만)'),
+  ('plain.calm_field', 110, 1, 10000, true, '들판: 내 힘이 무리의 힘의 이 백분율부터 calm(대충 두어도 이김)'),
+  ('plain.hard_field', 90, 1, 10000, true, '들판: 이 백분율부터 hard(잘 두면 이김), 아래는 danger'),
+  ('plain.calm_pass', 100, 1, 10000, true, '길목의 강적: calm의 경계'),
+  ('plain.hard_pass', 70, 1, 10000, true, '길목의 강적: hard의 경계'),
+  ('plain.calm_court', 190, 1, 10000, true, '군주: calm의 경계'),
+  ('plain.hard_court', 140, 1, 10000, true, '군주: hard의 경계')
 on conflict (key) do nothing;
 
 -- 3. 내용
@@ -155,7 +176,11 @@ insert into public.content_plain_spots (id, kind, foes, power, back_s, sort) val
   ('beasthill:field:7', 'hard', '{spear,archer,dog}', 110, 300, 41),
   ('beasthill:field:8', 'hard', '{scarecrow,boar}', 115, 300, 42),
   ('beasthill:field:9', 'hard', '{bandit,boar,rat}', 110, 300, 43),
-  ('beasthill:court:0', 'boss', '{minotaur}', 103, 10800, 44)
+  ('beasthill:court:0', 'boss', '{minotaur}', 112, 10800, 44)
+on conflict (id) do nothing;
+
+insert into public.content_plain_items (id, name, n, heal, energy, sort) values
+  ('salve', '상처약', 2, 40, 0, 1), ('candy', '기운 사탕', 1, 0, 2, 2)
 on conflict (id) do nothing;
 
 insert into public.content_plain_nooks (id, event) values
@@ -234,6 +259,9 @@ declare
   c_bond integer := (r -> 'cfg' ->> 'bond')::integer;
   -- 평원의 전투(plain_rules): 이기면 바로 끝나고, 무리의 힘이 막기와 힘 모으기에도 든다
   c_plain integer := coalesce((r -> 'cfg' ->> 'plain')::integer, 0);
+  -- 평원의 아이템: 남은 수와, 이번 차례에 썼는지
+  items jsonb := s -> 'items';
+  f_used boolean := coalesce((s -> 'fight' ->> 'used')::boolean, false);
   perks jsonb;
   pick text; w text[]; head text; a text; b text;
   k jsonb; m jsonb; me integer; early integer;
@@ -395,6 +423,24 @@ begin
           if h_hp[p] > 0 then h_sh[p] := h_sh[p] + coalesce((perks ->> 'all_shield')::integer, 0); end if;
         end loop;
       end if;
+
+    elsif head = 'i' and phase = 'fight' and a is not null then
+      select g.v into k from jsonb_array_elements(r -> 'items') as g (v) where g.v ->> 'id' = a;
+      if k is null or f_used or coalesce((items ->> a)::integer, 0) <= 0 then
+        raise exception 'bad move';
+      end if;
+      if (k ->> 'heal')::integer > 0 then
+        p := array_position(h_id, b);
+        if p is null or h_hp[p] <= 0 or h_hp[p] >= h_max[p] then
+          raise exception 'bad move';
+        end if;
+        h_hp[p] := least(h_max[p], h_hp[p] + (h_max[p] * (k ->> 'heal')::integer + 50) / 100);
+      elsif b is not null then
+        raise exception 'bad move';
+      end if;
+      energy := energy + (k ->> 'energy')::integer;
+      items := items || jsonb_build_object(a, (items ->> a)::integer - 1);
+      f_used := true;
 
     elsif pick = 't' and phase = 'fight' then
       early := (r -> 'steps' -> step ->> 'early')::integer;
@@ -564,6 +610,7 @@ begin
       turns := turns + 1;
       energy := (r -> 'cfg' ->> 'energy')::integer + case when f_turn = 1 then coalesce((perks ->> 'first_energy')::integer, 0) else 0 end;
       cover := null;
+      f_used := false;
       h_act := array[false, false, false];
       if f_turn > 1 then h_sh := array[0, 0, 0]; end if;
       live := array(select g.i from generate_series(1, 3) as g (i) where h_hp[g.i] > 0 order by g.i);
@@ -598,7 +645,8 @@ begin
     'fight', case when f_kind is null then null else jsonb_build_object('kind', f_kind, 'turn', f_turn, 'energy', energy, 'cover', cover,
       'foes', (select jsonb_agg(jsonb_build_object('kind', e_kind[g.i], 'hp', e_hp[g.i], 'max', e_max[g.i], 'shield', e_sh[g.i], 'burn', e_burn[g.i], 'mark', e_mark[g.i],
           'weak', e_weak[g.i], 'up', e_up[g.i], 'turn', e_turn[g.i], 'move', e_move[g.i], 'dmg', e_dmg[g.i], 'at', e_at[g.i], 'brk', e_brk[g.i], 'broken', e_broken[g.i]) order by g.i)
-        from generate_subscripts(e_hp, 1) as g (i))) end);
+        from generate_subscripts(e_hp, 1) as g (i))) || case when f_used then '{"used": true}'::jsonb else '{}'::jsonb end end)
+    || case when items is null then '{}'::jsonb else jsonb_build_object('items', items) end;
 end;
 $$;
 
@@ -680,6 +728,7 @@ begin
   return r || jsonb_build_object('skills', skills, 'gifts', gifts,
     'heroes', (select jsonb_object_agg(x.key, x.value || jsonb_build_object('hp', ((x.value ->> 'hp')::integer * (pow -> x.key ->> 'hp')::integer + 50) / 100)) from jsonb_each(r -> 'heroes') x),
     'cfg', (r -> 'cfg') || jsonb_build_object('plain', 1, 'bond', ((r -> 'cfg' ->> 'bond')::integer * (pow -> 'me' ->> 'hp')::integer + 50) / 100),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'name', i.name, 'n', i.n, 'heal', i.heal, 'energy', i.energy) order by i.sort) from public.content_plain_items i where i.enabled), '[]'),
     -- 전투의 step은 이 차례(0부터)이고 early가 무리의 힘이다
     'steps', (select jsonb_agg(jsonb_build_object('always', jsonb_build_array(s.kind), 'one_of', '[]'::jsonb, 'early', s.power) order by s.sort) from public.content_plain_spots s));
 end;
@@ -704,6 +753,23 @@ begin
   return public.trip_play(one, s, array['w:' || c.kind])
     || jsonb_build_object('road', '[]'::jsonb, 'step', (select count(*) from public.content_plain_spots x where x.sort < c.sort));
 end;
+$$;
+
+-- 떠날 때와 쉴 때 채워지는 아이템의 수
+create or replace function public.plain_items()
+returns jsonb language sql stable set search_path = ''
+as $$ select coalesce(jsonb_object_agg(i.id, i.n), '{}') from public.content_plain_items i where i.enabled; $$;
+
+-- 내 힘(might)으로 본 무리의 세기. weak는 바로 이기는 무리(들판만), calm은 대충 두어도, hard는 잘 두면 열에 아홉은 이기는 무리
+create or replace function public.plain_grade(might integer, spot text, power integer)
+returns text language sql stable set search_path = ''
+as $$
+  select case
+      when q.at = 'field' and might * 100 >= power * public.plain_setting('weak', 210) then 'weak'
+      when might * 100 >= power * public.plain_setting('calm_' || q.at, 110) then 'calm'
+      when might * 100 >= power * public.plain_setting('hard_' || q.at, 90) then 'hard'
+      else 'danger' end
+    from (select split_part(spot, ':', 2) as at) q;
 $$;
 
 create or replace function public.plain_ms()
@@ -848,7 +914,7 @@ begin
   p := public.plain_fit(p);
   -- 지난 자리는 적어 둘 까닭이 없다
   p.gone := coalesce((select jsonb_object_agg(g.key, g.value) from jsonb_each(p.gone) g where (g.value #>> '{}')::bigint > public.plain_ms()), '{}');
-  update public.player_plains x set party = p.party, hp = p.hp, pow = p.pow, bag = p.bag, rest = p.rest, fresh = p.fresh, offer = p.offer, nooks = p.nooks, gone = p.gone,
+  update public.player_plains x set party = p.party, hp = p.hp, pow = p.pow, bag = p.bag, items = p.items, rest = p.rest, fresh = p.fresh, offer = p.offer, nooks = p.nooks, gone = p.gone,
     passed = p.passed, opened_at = p.opened_at, wins = p.wins, losses = p.losses, lords = p.lords,
     run = p.run, run_spot = p.run_spot, run_status = p.run_status, run_state = p.run_state, run_moves = p.run_moves, run_gains = p.run_gains, updated_at = now()
     where x.player = p.player;
@@ -899,6 +965,7 @@ begin
       from public.content_trip_tales x group by x.who) t)),
     'me', public.plain_view(p),
     'packs', (select jsonb_agg(jsonb_build_object('spot', s.id, 'lead', s.foes[1], 'foes', to_jsonb(s.foes), 'power', s.power,
+      'grade', public.plain_grade((p.pow ->> 'might')::integer, s.id, s.power),
       'weak', s.id like '%:field:%' and (p.pow ->> 'might')::integer * 100 >= s.power * public.plain_setting('weak', 210)) order by s.sort) from public.content_plain_spots s where s.enabled),
     'nooks', coalesce((select jsonb_object_agg(n.id, n.event) from public.content_plain_nooks n where n.enabled), '{}'),
     'now', public.plain_ms());
@@ -912,6 +979,7 @@ declare
   p public.player_plains := public.plain_enter(array['plains', 'duskfield'], true);
 begin
   p.party := public.plain_two(companions);
+  p.items := public.plain_items();
   p.hp := '{}'; p.bag := '{}'; p.offer := '{}'; p.nooks := '{}'; p.rest := null; p.fresh := false;
   return public.plain_save(p);
 end;
@@ -923,7 +991,7 @@ as $$
 declare
   p public.player_plains := public.plain_enter(array['plains', 'duskfield'], true);
 begin
-  p.party := '{}'; p.hp := '{}'; p.bag := '{}'; p.offer := '{}'; p.nooks := '{}'; p.rest := null; p.fresh := false;
+  p.party := '{}'; p.hp := '{}'; p.items := '{}'; p.bag := '{}'; p.offer := '{}'; p.nooks := '{}'; p.rest := null; p.fresh := false;
   return public.plain_save(p);
 end;
 $$;
@@ -972,7 +1040,7 @@ begin
   p.run := gen_random_uuid(); p.run_spot := c.id; p.run_status := 'on'; p.run_moves := '{}'; p.run_gains := '{}';
   -- 오늘 이야기한 사람은 원정의 쉼터에서처럼 방패를 얻고 시작한다
   p.run_state := public.plain_fight(r, c.id, p.party, 1 + floor(random() * 2147483645)::bigint,
-    (select jsonb_object_agg(h.key, h.value || jsonb_build_object('bond', case when h.key = any (talked) then 1 else 0 end)) from jsonb_each(p.hp) h), p.bag);
+    (select jsonb_object_agg(h.key, h.value || jsonb_build_object('bond', case when h.key = any (talked) then 1 else 0 end)) from jsonb_each(p.hp) h), p.bag) || jsonb_build_object('items', p.items);
   perform public.plain_save(p);
   return jsonb_build_object('won', false, 'run', public.plain_run_view(p), 'rules', r);
 end;
@@ -1031,6 +1099,7 @@ begin
     p.run_status := 'won';
     p.wins := p.wins + 1;
     p.gone := p.gone || jsonb_build_object(c.id, public.plain_ms() + c.back_s * 1000::bigint);
+    p.items := coalesce(s -> 'items', p.items);
     p.passed := p.passed or c.id like '%:pass:%';
     p.hp := (select jsonb_object_agg(h ->> 'id', jsonb_build_object('hp', h -> 'hp', 'max', h -> 'max')) from jsonb_array_elements(s -> 'party') h);
     if c.kind = 'boss' then
@@ -1041,7 +1110,8 @@ begin
       end loop;
     end if;
   else
-    -- 마지막에 쉰 곳에서 체력이 찬 채 일어난다. 챙긴 것은 그대로다
+    -- 마지막에 쉰 곳에서 체력과 아이템이 찬 채 일어난다. 챙긴 것은 그대로다
+    p.items := public.plain_items();
     p.run_status := 'lost';
     p.losses := p.losses + 1;
     p.hp := '{}';
@@ -1065,7 +1135,7 @@ begin
   end if;
   -- 쉬고 나서 아무 일도 없었으면 그대로다(물건을 골라 둔 뒤 다시 불러도 잃지 않고, 셋을 다시 뽑지도 못한다)
   if p.rest is distinct from plain_rest.map or not p.fresh then
-    p.rest := plain_rest.map; p.fresh := true; p.hp := '{}'; p.bag := '{}'; p.nooks := '{}';
+    p.rest := plain_rest.map; p.fresh := true; p.hp := '{}'; p.items := public.plain_items(); p.bag := '{}'; p.nooks := '{}';
     p.offer := public.plain_offer(p, '{}', 3);
   end if;
   return public.plain_save(p);
@@ -1204,16 +1274,20 @@ select
   (select count(*) = 44 and count(*) filter (where s.id like '%:field:%') = 41 and count(*) filter (where s.kind = 'elite' and s.id like '%:pass:%') = 2 and count(*) filter (where s.kind = 'boss' and s.id = 'beasthill:court:0') = 1 from public.content_plain_spots s) as "자리_마흔넷",
   (select bool_and(f.id is not null) from public.content_plain_spots s cross join lateral unnest(s.foes) as x (id) left join public.content_trip_foes f on f.id = x.id) as "무리의_적이_모두_있음",
   (select count(*) = 3 from public.content_plain_nooks) as "낯선_곳_셋",
+  (select count(*) = 2 and bool_and(public.plain_items() ? i.id) from public.content_plain_items i) as "아이템_둘",
+  (select not public.trip_rules() ? 'items') as "전의_창에는_아이템_없음",
+  (select array_agg(public.plain_grade(x.might, x.spot, 100) order by x.n) = array['weak', 'calm', 'hard', 'danger', 'calm', 'danger'] from (values (1, 400, 'duskfield:field:0'), (2, 150, 'duskfield:field:0'),
+    (3, 95, 'duskfield:field:0'), (4, 50, 'duskfield:field:0'), (5, 400, 'beasthill:court:0'), (6, 100, 'beasthill:court:0')) as x (n, might, spot)) as "세기_갈래",
   (select count(*) = 6 and bool_and(q.n = 6 and q.top = 6) from (select count(*) as n, max(t.seq) as top from public.content_trip_tales t group by t.who) q) as "이야기_여섯씩",
   (select count(*) = 12 and count(*) filter (where t.after_lord) = 6 from public.content_trip_tales t where t.hearts > 0 or t.after_lord) as "조건_붙은_이야기_열둘",
   (select bool_and(jsonb_array_length(e.value) = 4) and count(*) = 6 from jsonb_each(public.trip_words() -> 'tales') e) as "전의_창에는_이야기_넷씩",
   (select count(*) = 0 from jsonb_array_elements(public.plain_rules('{"me":{"atk":200,"hp":200},"barista":{"atk":200,"hp":200},"smith":{"atk":200,"hp":200},"doctor":{"atk":200,"hp":200},"stargazer":{"atk":200,"hp":200},"explorer":{"atk":200,"hp":200},"chef":{"atk":200,"hp":200}}') -> 'gifts') g where g ->> 'text' ~ '[{}]') as "물건_글에_빈칸_없음",
   (select public.plain_grow(0, 0, 0, 0, 100, 0) = '{"atk":100,"hp":100}') as "처음_힘_백",
   (select public.plain_grow(9007199254740991, 9007199254740991, 9007199254740991, 9007199254740991, 9007199254740991, 99) is not null) as "아주_높은_스텟도_셈",
-  (select count(*) = 8 from public.content_settings s where s.key like 'plain.%') as "설정_여덟",
+  (select count(*) = 14 from public.content_settings s where s.key like 'plain.%') as "설정_열넷",
   (select p.prosrc like '%c_plain%' from pg_proc p where p.oid = 'public.trip_play(jsonb,jsonb,text[])'::regprocedure) as "전투_셈_바뀜",
-  (select bool_and(c.relrowsecurity and not has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE') and not has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE')) and count(*) = 4
-    from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname in ('content_plain_spots', 'content_plain_nooks', 'player_plains', 'player_plain_tales')) as "새_표_닫힘",
+  (select bool_and(c.relrowsecurity and not has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE') and not has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE')) and count(*) = 5
+    from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname in ('content_plain_spots', 'content_plain_nooks', 'content_plain_items', 'player_plains', 'player_plain_tales')) as "새_표_닫힘",
   (select count(*) = 10 from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'plain\_%' or p.proname in ('trip_play', 'trip_words')) and has_function_privilege('authenticated', p.oid, 'execute')) as "부르는_함수_열",
   (select bool_and(has_function_privilege('authenticated', f, 'execute')) from unnest(array['public.plain_open()', 'public.plain_leave(text[])', 'public.plain_meet(text)', 'public.plain_moves(uuid,integer,text[])', 'public.plain_rest(text)',
     'public.plain_take(text)', 'public.plain_talk(text,integer)', 'public.plain_swap(text[])', 'public.plain_nook(text,text)', 'public.plain_home()', 'public.trip_open()', 'public.trip_start(text[])', 'public.trip_moves(uuid,integer,text[])', 'public.trip_quit(uuid)']) f) as "로그인하면_부름",

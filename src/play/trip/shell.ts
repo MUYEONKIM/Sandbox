@@ -56,7 +56,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, sma
   const style = document.createElement('style');
   style.textContent = `${skin}\n${extra}`;
   root.append(style);
-  for (const n of ['icons', 'faces', 'fx']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
+  for (const n of ['icons', 'items', 'faces', 'fx']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   stage.style.setProperty('--me', myFace());
 
   const link = element('trip-link', modal.box);
@@ -93,6 +93,8 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, sma
   // 창이 열려 있는 동안 자판은 이 창만 받는다(가방이나 지도가 뒤에서 열리지 않는다). Esc와 브라우저 단축키는 그대로 둔다.
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
+    // 전투의 자판(fight.ts). 어디에 초점이 있든 받는다
+    if (!shell.above()) root.dispatchEvent(new CustomEvent('trip-key', { detail: e }));
     if (!modal.box.parentElement!.contains(e.target as Node) && !shell.above()) e.stopImmediatePropagation();
   };
   const inside = (e: Event) => (e as KeyboardEvent).key !== 'Escape' && e.stopPropagation();

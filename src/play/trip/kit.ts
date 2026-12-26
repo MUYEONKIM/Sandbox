@@ -21,6 +21,35 @@ export const GLYPH: Record<string, string> = {
   energy: FLAME,
 };
 
+/** 전투의 명령 넷. 사람마다 기술 셋이 앞의 셋에 하나씩 맞는다 */
+export const COMMANDS = ['공격', '스킬', '방어', '아이템'];
+const SKILLS: Record<string, string[]> = {
+  me: ['cut', 'flurry', 'stand'],
+  barista: ['pour', 'shot', 'cup'],
+  smith: ['hammer', 'forge', 'anvil'],
+  doctor: ['point', 'dose', 'aid'],
+  stargazer: ['ray', 'meteor', 'chart'],
+  explorer: ['pick', 'rope', 'gale'],
+  chef: ['pan', 'flame', 'meal'],
+};
+/** 공격, 스킬, 방어 차례의 기술. 표에 없는 사람은 규칙의 차례대로 */
+export const commandsOf = (R: TripRun, who: string) => {
+  const all = R.rules.heroes[who].skills;
+  const mine = SKILLS[who];
+  return mine?.every((id) => all.includes(id)) ? mine : all;
+};
+
+/** 서 있는 그림에서 얼굴의 자리: 가운데, 머리 위, 턱(그림 너비와 높이의 비율) */
+const HEADS: Record<string, [number, number, number]> = {
+  me: [0.47, 0.03, 0.27],
+  barista: [0.52, 0.012, 0.285],
+  smith: [0.5, 0.045, 0.285],
+  doctor: [0.48, 0.02, 0.28],
+  stargazer: [0.53, 0.05, 0.295],
+  explorer: [0.54, 0.02, 0.285],
+  chef: [0.52, 0, 0.28],
+};
+
 export type Hp = { hp: number; max: number };
 
 export const src = (name: string) => assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${name}.webp`);
@@ -47,6 +76,7 @@ export const load = (n: string) => {
 /** 그림 묶음에서 한 칸을 고르는 CSS */
 export const cell = (i: number, cols: number, rows: number) => `background-position:${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%`;
 
+export type TripKit = ReturnType<typeof tripKit>;
 export function tripKit(R: TripRun) {
   const CREW = R.rules.crew;
   const name = (id: string) => R.rules.heroes[id].name;
@@ -55,9 +85,16 @@ export function tripKit(R: TripRun) {
     const g = R.gift(id);
     return g.skill ? `<span class="plus">${icon(g.skill)}${GLYPH.boost}</span>` : icon(id);
   };
+  const itemIcon = (id: string) => `<i class="ic item" style="${cell(Art.items[id] ?? 0, 2, 1)}"></i>`;
   /** mood: 0 보통, 1 웃음, 2 힘듦 */
   const face = (id: string, mood = 0) => (id === 'me' ? '<i class="face me" data-tone="me"></i>' : `<i class="face" data-tone="${id}" style="${cell(CREW.indexOf(id) + mood * 6, 6, 3)}"></i>`);
   const stand = (id: string, mood = '') => `<div class="pt" data-id="${id}"><img src="${src(id)}" alt="" draggable="false">${id === 'me' ? '' : `<i class="mood" ${mood ? `data-mood="${mood}" style="background-image:url(${src(`mood-${id}`)})"` : ''}></i>`}</div>`;
+  /** 얼굴이 크게 보이는 칸의 그림. 머리 높이는 CSS의 --hh */
+  const bust = (id: string) => {
+    const [x, top, chin] = HEADS[id] ?? HEADS.doctor;
+    const k = 1 / ((chin - top) * 1.5);
+    return `<span class="bust" style="--w:calc(var(--hh) * ${k.toFixed(3)});--x:${(x * 100).toFixed(1)}%;--y:${((top / (chin - top)) * -1).toFixed(3)}">${stand(id)}</span>`;
+  };
   const setMood = (pt: HTMLElement | null, mood: string) => {
     const m = pt?.querySelector<HTMLElement>('.mood');
     if (!m || (m.dataset.mood ?? '') === mood) return;
@@ -93,5 +130,5 @@ export function tripKit(R: TripRun) {
 
   const box = (id: string, text: string, opts: readonly string[]) => `<div class="box" data-tone="${id}"><b class="nm">${name(id)}</b><p>${text}</p>${opts.length ? `<div class="opts">${opts.map((t, i) => `<button data-v="${i}">${t}</button>`).join('')}</div>` : ''}</div>`;
 
-  return { name, icon, giftIcon, face, stand, setMood, low, bar, words, box };
+  return { name, icon, giftIcon, itemIcon, face, stand, bust, setMood, low, bar, words, box };
 }

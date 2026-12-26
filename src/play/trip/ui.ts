@@ -1,10 +1,8 @@
 import { sound } from '../../sound/engine';
 import type { SfxKey } from '../../sound/catalog';
-import type { TripEvent, TripFoe } from '../../game/tripRules';
 import { TripError } from '../../net/trip';
-import { aimAlly, aimFoe, lastSkill } from './aim';
-import { TRIP_ART as Art } from './art';
-import { cell, GLYPH, load, src, tripKit } from './kit';
+import { fightScreen, LORD, type FightScreen } from './fight';
+import { COMMANDS, commandsOf, GLYPH, load, src, tripKit } from './kit';
 import type { TripRun } from './run';
 
 /**
@@ -36,38 +34,30 @@ export interface TripScreenOptions {
   shade?: string;
 }
 
-const FX: Record<string, string> = { cut: 'slash', flurry: 'slash', pour: 'fire', hammer: 'thud', forge: 'thud', point: 'star', dose: 'ice', meteor: 'star', ray: 'star', pick: 'ice', gale: 'ice', rope: 'thud', pan: 'thud', flame: 'fire' };
 const KIND: Record<string, string> = { easy: '싸움', mid: '싸움', hard: '큰 무리', elite: '강적', event: '낯선 곳', rest: '쉼터', boss: '군주' };
-const LORD = 'minotaur';
 const ERRORS: Record<string, string> = { limit: '오늘은 더 떠날 수 없습니다.', off: '지금은 떠날 수 없습니다.', failed: '서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.' };
 const TWO_KEY = 'trip-two';
 
 const TALL = [[24, 92], [58, 83.5], [32, 75], [68, 63], [36, 54], [66, 45], [34, 32], [58, 20]];
 const WIDE = [[6, 72], [16, 50], [27, 68], [39, 46], [50, 66], [61, 46], [72, 66], [87, 84]];
 
-interface Pick {
-  id: string;
-  /** 적 번호나 사람. 없으면 저절로 고른 상대 */
-  at?: number | string;
-}
-
 export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOptions): TripScreen {
   const app = document.createElement('div');
   app.id = 'app';
-  app.innerHTML = '<div id="back" aria-hidden="true"><img alt=""><img alt=""></div><div id="veil" aria-hidden="true"></div><main id="screen"></main><svg id="thread" aria-hidden="true"><path/><path/></svg><div id="cut" aria-hidden="true"></div>';
+  app.innerHTML = '<div id="back" aria-hidden="true"><img alt=""><img alt=""></div><div id="veil" aria-hidden="true"></div><main id="screen"></main><div id="cut" aria-hidden="true"></div>';
   root.append(app);
   const $ = <T extends Element = HTMLElement>(q: string, at: Element = app) => at.querySelector<T>(q)!;
   const $$ = <T extends Element = HTMLElement>(q: string, at: Element = app) => [...at.querySelectorAll<T>(q)];
   const screen = $('#screen');
   const cut = $('#cut');
-  const thread = $<SVGElement>('#thread');
   const backs = $$<HTMLImageElement>('#back img');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const CREW = R.rules.crew;
   const off = new AbortController();
   let dead = false;
   const play1 = (key: SfxKey) => sound.play(key);
-  const { name, icon, giftIcon, face, stand, setMood, low, bar, words, box } = tripKit(R);
+  const kit = tripKit(R);
+  const { name, icon, giftIcon, face, stand, setMood, low, bar, words, box } = kit;
 
   // ── 시간: 기다리는 것은 모두 여기로. 누르면 남은 움직임을 건너뛴다. 닫힌 뒤에는 이어지지 않는다 ──
   let hurry = false;
@@ -117,7 +107,6 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
           { once: true },
         );
     });
-  let busy = false;
   let notes = '';
 
   // ── 동료 고르기 ──
@@ -150,7 +139,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
         if (d.dataset.id === (id ?? '')) return;
         d.dataset.id = id ?? '';
         d.dataset.tone = id ?? '';
-        d.innerHTML = id ? `<b class="nm">${name(id)}</b><ul>${R.rules.heroes[id].skills.map((k) => `<li>${icon(k)}<b>${R.skill(k).name}</b><span class="ws">${words(k)}</span></li>`).join('')}</ul>` : '';
+        d.innerHTML = id ? `<b class="nm">${name(id)}</b><ul>${commandsOf(R, id).map((k, n) => `<li>${icon(k)}<small>${COMMANDS[n]}</small><b>${R.skill(k).name}</b><span class="ws">${words(k)}</span></li>`).join('')}</ul>` : '';
       });
       const team = on.length === 2 ? teamOf(on) : undefined;
       rec.innerHTML = team ? `<span>끝까지 <b>${team.clears}</b>번</span><span>가장 빨리 <b>${team.best}</b>차례</span>` : '';
@@ -280,509 +269,25 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     void map();
   }
 
-  // ── 싸움 ──
-  interface View {
-    foes: HTMLElement[];
-    heroes: HTMLElement[];
-    skills: HTMLElement[];
-    energy: HTMLElement;
-    turn: HTMLElement;
-  }
-  let view: View;
-  let aim: number | null = null;
-  let pal: string | null = null;
-  let chain: Pick[] | null = null;
-  let queued: 'end' | Pick[] | null = null;
-  const hero = (id: string) => R.s.party.find((p) => p.id === id)!;
-  const aimAt = (foe: TripFoe) => {
-    const c = R.fight!.cover;
-    if (c && hero(c).hp > 0) return c;
-    return foe.at && hero(foe.at).hp > 0 ? foe.at : R.up()[0]?.id;
-  };
-  const alive = (i: number) => R.fight!.foes[i]?.hp > 0;
-  const foeNow = () => (aim !== null && alive(aim) ? aim : aimFoe(R));
-  const palNow = (id: string) => (pal && hero(pal).hp > 0 ? pal : aimAlly(R, id));
-  const costOf = (id: string) => R.skill(id).cost - R.skill(id).energy;
-  function plan(foe: TripFoe): [string, string] {
-    const m = R.moveOf(foe);
-    const n = R.power(foe);
-    if (foe.hp <= 0) return ['', ''];
-    if (foe.broken) return ['off', '<b>휘청</b>'];
-    if (m.t === 'big') return ['big', `${GLYPH.big}<b>${n}</b>${face(aimAt(foe))}<span class="pips">${Array.from({ length: m.brk ?? 0 }, (_, i) => `<i class="${i < foe.brk ? '' : 'off'}"></i>`).join('')}</span>`];
-    if (m.t === 'hit') return ['', `${GLYPH.hit}<b>${n}${(m.hits ?? 1) > 1 ? `×${m.hits}` : ''}</b>${face(aimAt(foe))}`];
-    if (m.t === 'all') return ['', `${GLYPH.all}<b>${n}</b><span class="all">${R.up().map((p) => face(p.id)).join('')}</span>`];
-    return ['soft', `${GLYPH[m.t]}<b>${m.t === 'guard' ? m.shield : `+${m.n}`}</b>`];
-  }
-  /** 이 사람이 이번에 맞을 피해(방패를 뺀 값) */
-  function coming(id: string) {
-    let n = 0;
-    for (const i of R.foes()) {
-      const e = R.fight!.foes[i];
-      if (e.broken || !e.dmg) continue;
-      const m = R.moveOf(e);
-      if (m.t === 'all' || aimAt(e) === id) n += R.power(e) * (m.hits ?? 1);
-    }
-    return Math.max(0, n - hero(id).shield);
-  }
-  const drawn = new WeakMap<Element, string>();
-  const set = (el: Element, html: string) => {
-    if (drawn.get(el) === html) return;
-    drawn.set(el, html);
-    el.innerHTML = html;
-  };
-  const flag = (el: Element, cls: string, on: unknown) => {
-    if (el.classList.contains(cls) !== !!on) el.classList.toggle(cls, !!on);
-  };
-  const tags = (list: [string, number | string][]) =>
-    list
-      .filter(([, n]) => n !== 0)
-      .map(([g, n]) => `<span class="w-${g}">${GLYPH[g]}${n}</span>`)
-      .join('');
-
-  /** line: 군주를 보고 한마디 하는 사람. fresh: 막 들어왔는지(이어 하기면 아니다) */
+  // ── 싸움(fight.ts) ──
+  let battle: FightScreen | null = null;
   function fight(line: string | null, fresh: boolean) {
-    const s = R.s;
-    const f = R.fight!;
-    const boss = f.kind === 'boss';
-    go('fight', options.back ?? placeBack(s.step));
+    go('fight', options.back ?? placeBack(R.s.step));
     if (options.shade) app.style.setProperty('--shade', options.shade);
-    aim = pal = chain = queued = null;
-    busy = false;
-    screen.innerHTML = `<section class="fight n${f.foes.length} ${boss ? 'boss' : ''}"><div class="field">${f.foes.map((e, i) => `<div class="foe" data-foe="${i}" role="button" tabindex="0" aria-label="${R.rules.foes[e.kind].name}"><div class="plan"></div><div class="art"><img src="${src(`foe-${e.kind}`)}" alt="" draggable="false"><div class="spot"></div></div><div class="base"><b>${R.rules.foes[e.kind].name}</b><div class="hp"><i></i><em></em></div><div class="tags"></div></div></div>`).join('')}</div>
-      <div class="hand">${s.party.map((h) => `<div class="hero" data-hero="${h.id}" data-tone="${h.id}"><div class="plate"><div class="bust">${stand(h.id)}</div></div><div class="info" role="button" tabindex="0" aria-label="${name(h.id)}"><div class="top">${h.id === 'me' ? face('me') : ''}<b class="nm">${name(h.id)}</b><span class="in"></span></div><div class="hp"><i></i><em></em></div><div class="tags"></div></div><div class="spot"></div>
-        <div class="skills">${R.rules.heroes[h.id].skills.map((id) => `<button class="skill" data-skill="${id}">${icon(id)}<b class="cost"></b><span class="t"><b>${R.skill(id).name}</b><span class="ws"></span></span><span class="to"></span></button>`).join('')}</div></div>`).join('')}</div>
-      <div class="bar"><div class="energy" role="status"></div><div class="turn"></div><button class="go end">차례 마치기</button></div></section>`;
-    view = { foes: $$('.foe', screen), heroes: $$('.hero', screen), skills: $$('.skill', screen), energy: $('.energy', screen), turn: $('.turn', screen) };
-    $('.end', screen).onclick = () => submit('end');
-    for (const b of view.foes)
-      b.onkeydown = (e) => {
-        if (e.key !== 'Enter') return;
-        aim = +b.dataset.foe!;
-        sync();
-      };
-    // 자판으로 누른 것만. 손가락과 마우스는 아래 긋기가 맡는다
-    for (const b of view.skills)
-      b.onclick = (e) => {
-        if (e.detail === 0) submit([{ id: b.dataset.skill! }]);
-      };
-    size();
-    sync();
-    if (fresh) play1(boss ? 'battle_boss' : 'battle_start');
-    if (fresh && boss) void arrive(line);
+    battle?.close();
+    battle = fightScreen({ R, app, screen, cut, kit, calm, signal: off.signal, root, over: won }, line, fresh);
   }
-  async function arrive(line: string | null) {
-    busy = true;
-    hurry = false;
-    cut.innerHTML = `<div class="band boss"></div><img class="big" src="${src(`foe-${LORD}`)}" alt=""><div class="txt"><b>${R.rules.foes[LORD].name}</b>${line ? `<div class="said">${face(line)}${R.line(line, 'boss')}</div>` : ''}</div>`;
-    cut.className = 'on lord';
-    await wait(1700);
-    cut.className = '';
-    cut.innerHTML = '';
-    busy = false;
-    flush();
-  }
-  function size() {
-    const field = screen.querySelector<HTMLElement>('.field');
-    if (!field) return;
-    const foes = R.fight!.foes;
-    const phone = app.clientWidth < 700;
-    const W = field.clientWidth - (phone ? 12 : 60);
-    const H = field.clientHeight - (phone ? 116 : 124);
-    const gap = phone ? 4 : 26;
-    const sz = foes.map((e) => Art.foes[e.kind] ?? [1, 1, 1]);
-    const wide = () => sz.reduce((a, [w, h, k]) => a + Math.max(phone ? 108 : 170, (u * k * w) / h), 0) + gap * (foes.length - 1);
-    let u = Math.min(H / Math.max(...sz.map((a) => a[2])), phone ? 330 : 380 * (foes[0].kind === LORD ? 1.2 : 1));
-    while (u > 70 && wide() > W) u -= 4;
-    view.foes.forEach((b, i) => {
-      const [w, h, k] = sz[i];
-      const a = $('.art', b);
-      a.style.height = `${Math.round(u * k)}px`;
-      a.style.width = `${Math.round((u * k * w) / h)}px`;
-    });
-  }
-  /** 상태를 화면에 맞춘다. 바뀐 것만 고친다 */
-  function sync() {
-    const s = R.s;
-    const f = R.fight!;
-    const spent = chain ? chain.reduce((a, c) => a + costOf(c.id), 0) : 0;
-    const target = R.over ? null : foeNow();
-    const many = R.foes().length > 1;
-    view.foes.forEach((b, i) => {
-      const e = f.foes[i];
-      const [cls, html] = plan(e);
-      const p = b.children[0] as HTMLElement;
-      if (p.dataset.c !== cls) {
-        p.dataset.c = cls;
-        p.className = `plan ${cls}`;
-      }
-      set(p, html);
-      flag(b, 'down', e.hp <= 0);
-      flag(b, 'stun', e.broken && e.hp > 0);
-      flag(b, 'aim', many && target === i);
-      $('.hp i', b).style.transform = `scaleX(${e.hp / e.max})`;
-      $('.hp em', b).textContent = String(e.hp);
-      set($('.tags', b), tags([['guard', e.shield], ['mark', e.mark ? '' : 0], ['burn', e.burn], ['weak', e.weak], ['up', e.up]]));
-    });
-    view.heroes.forEach((b, i) => {
-      const h = s.party[i];
-      const hit = R.over ? 0 : coming(h.id);
-      flag(b, 'acted', h.acted);
-      flag(b, 'dead', h.hp <= 0);
-      flag(b, 'pal', pal === h.id);
-      $('.hp i', b).style.transform = `scaleX(${h.hp / h.max})`;
-      flag($('.hp', b), 'low', low(h));
-      $('.hp em', b).textContent = `${h.hp}/${h.max}`;
-      const inn = $('.in', b);
-      set(inn, hit && h.hp > 0 ? `−${hit}` : '');
-      flag(inn, 'fatal', hit >= h.hp);
-      set($('.tags', b), tags([['guard', h.shield], ['boost', h.boost ? `+${h.boost}` : 0], ['cover', f.cover === h.id ? '' : 0]]));
-      setMood($('.pt', b), low(h) ? 'sad' : '');
-    });
-    for (const b of view.skills) {
-      const id = b.dataset.skill!;
-      const k = R.skill(id);
-      const can = R.canUse(id);
-      const inChain = chain?.some((c) => c.id === id);
-      flag(b, 'no', !can && !inChain);
-      b.setAttribute('aria-disabled', String(!can));
-      flag(b, 'dim', chain && !inChain && (chain.some((c) => R.skill(c.id).who === k.who) || k.cost > f.energy - spent));
-      flag(b, 'on', inChain);
-      $('.cost', b).textContent = String(k.cost);
-      set($('.ws', b), words(id));
-      flag(b, 'many', $$('.w', b).length > 2);
-      set($('.to', b), k.to === 'ally' && can ? face(palNow(id)) : '');
+  async function won() {
+    battle?.close();
+    battle = null;
+    if (options.over) {
+      play1(R.over === 'win' ? 'battle_win' : 'battle_lose');
+      await wait(R.over === 'win' ? 420 : 900);
+      return options.over(R.over === 'win');
     }
-    const left = f.energy - spent;
-    set(view.energy, `<b>${left}</b><span>${Array.from({ length: Math.max(R.rules.cfg.energy, f.energy) }, (_, i) => `<i class="${i < left ? '' : 'off'}">${GLYPH.energy}</i>`).join('')}</span>`);
-    view.energy.setAttribute('aria-label', `기력 ${left}`);
-    set(view.turn, `<b>${f.turn}</b>차례`);
-  }
-
-  // 긋기: 기술을 누르고 옆 사람 기술로 이어 가거나, 적이나 동료 위에서 뗀다. 그냥 누르고 떼면 저절로 고른 상대에게 쓴다
-  const under = (x: number, y: number) => root.elementFromPoint(x, y);
-  const mid = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    return [r.left + r.width / 2, r.bottom - 5];
-  };
-  let tip = [0, 0];
-  let drawTick = 0;
-  function ink() {
-    drawTick = 0;
-    if (!chain || dead) {
-      thread.classList.remove('on');
-      return;
-    }
-    // 아직 마지막 기술 위에 있으면 줄을 손끝까지 긋지 않는다
-    const rest = near(under(tip[0], tip[1]), '.skill')?.dataset.skill === chain[chain.length - 1].id;
-    const pts = chain.map((c) => mid($(`[data-skill="${c.id}"]`, screen)));
-    if (!rest) pts.push(tip);
-    const d = `M${pts.map((p) => p.map(Math.round).join(' ')).join('L')}`;
-    for (const p of thread.children) p.setAttribute('d', d);
-    thread.classList.toggle('on', chain.length > 1 || !rest);
-  }
-  const over = (el: Element | null) => {
-    for (const b of $$('.drop', screen)) if (b !== el) b.classList.remove('drop');
-    el?.classList.add('drop');
-  };
-  const near = (e: Element | null, q: string) => e?.closest<HTMLElement>(q) ?? null;
-  screen.addEventListener('pointerdown', (e) => {
-    if (app.dataset.at !== 'fight' || (e.pointerType === 'mouse' && e.button)) return;
-    if (busy) skip();
-    const at = e.target as Element;
-    const sk = near(at, '.skill');
-    const foe = near(at, '.foe');
-    const who = near(at, '.info');
-    if (sk) {
-      if (!R.canUse(sk.dataset.skill!)) return;
-      tip = [e.clientX, e.clientY];
-      chain = [{ id: sk.dataset.skill! }];
-      if (at.hasPointerCapture(e.pointerId)) at.releasePointerCapture(e.pointerId);
-      sync();
-      return;
-    }
-    if (foe && alive(+foe.dataset.foe!)) {
-      aim = +foe.dataset.foe!;
-      sync();
-    }
-    if (who) {
-      const id = near(who, '.hero')!.dataset.hero!;
-      pal = pal === id ? null : id;
-      sync();
-    }
-  });
-  window.addEventListener(
-    'pointermove',
-    (e) => {
-      if (!chain) return;
-      tip = [e.clientX, e.clientY];
-      drawTick ||= requestAnimationFrame(ink);
-      const el = under(e.clientX, e.clientY);
-      const sk = near(el, '.skill');
-      const last = chain[chain.length - 1];
-      over(null);
-      if (sk) {
-        const id = sk.dataset.skill!;
-        if (id === last.id) return;
-        const who = R.skill(id).who;
-        const i = chain.findIndex((c) => R.skill(c.id).who === who);
-        if (i >= 0 && i < chain.length - 1) {
-          chain = chain.slice(0, i + 1); // 되돌아오면 뒤의 것을 놓는다
-          if (chain[i].id === id) return sync();
-        }
-        const keep = i >= 0 ? chain.slice(0, i) : chain;
-        const energy = R.fight!.energy - keep.reduce((a, c) => a + costOf(c.id), 0);
-        if (R.skill(id).cost > energy || hero(who).acted || hero(who).hp <= 0) return;
-        chain = [...keep, { id }];
-        sync();
-        return;
-      }
-      const to = R.skill(last.id).to;
-      const foe = to === 'foe' ? near(el, '.foe') : null;
-      const h = to === 'ally' ? near(el, '.hero') : null;
-      if (foe && alive(+foe.dataset.foe!)) over(foe);
-      else if (h && !h.classList.contains('dead')) over(h);
-    },
-    { signal: off.signal },
-  );
-  window.addEventListener(
-    'pointerup',
-    (e) => {
-      if (!chain) return;
-      const c = chain;
-      chain = null;
-      over(null);
-      ink();
-      if (app.dataset.at !== 'fight') return;
-      const el = under(e.clientX, e.clientY);
-      const last = c[c.length - 1];
-      const to = R.skill(last.id).to;
-      const foe = near(el, '.foe');
-      const h = near(el, '.hero');
-      if (!near(el, '.skill, .field, .hand, #back')) return sync(); // 아래 줄이나 화면 밖에서 떼면 그만둔다
-      if (!near(el, '.skill')) {
-        if (foe && to === 'foe' && alive(+foe.dataset.foe!)) last.at = +foe.dataset.foe!;
-        else if (h && to === 'ally') last.at = h.dataset.hero!;
-        else if (h) return sync();
-      }
-      submit(c);
-    },
-    { signal: off.signal },
-  );
-  window.addEventListener(
-    'pointercancel',
-    () => {
-      if (!chain) return;
-      chain = null;
-      over(null);
-      ink();
-      if (app.dataset.at === 'fight') sync();
-    },
-    { signal: off.signal },
-  );
-
-  /** 고른 것을 낸다. 움직이는 중이면 남은 움직임을 건너뛰고 이어서 한다 */
-  function submit(what: 'end' | Pick[]) {
-    if (R.over) return;
-    if (busy) {
-      queued = what;
-      skip();
-      return;
-    }
-    void (what === 'end' ? finish() : use(what));
-  }
-  const flush = () => {
-    const q = queued;
-    queued = null;
-    if (q && app.dataset.at === 'fight') submit(q);
-  };
-  async function cast(c: Pick) {
-    const to = R.skill(c.id).to;
-    let at: number | string | null = null;
-    if (to === 'foe') at = typeof c.at === 'number' && alive(c.at) ? c.at : foeNow();
-    else if (to === 'ally') at = typeof c.at === 'string' && hero(c.at).hp > 0 ? c.at : palNow(c.id);
-    await play(R.play(at === null ? `a:${c.id}` : `a:${c.id}:${at}`));
-    sync();
-  }
-  async function use(list: Pick[]) {
-    busy = true;
-    hurry = false;
-    screen.dataset.busy = '1';
-    for (const c of list) if (R.canUse(c.id)) await cast(c);
-    const l = queued ? null : lastSkill(R); // 하나 남은 기술은 저절로 쓴다
-    if (l) {
-      await wait(160);
-      await cast({ id: l });
-    }
-    if (!R.over && !R.s.party.some((h) => R.rules.heroes[h.id].skills.some((id) => R.canUse(id)))) return finish();
-    return done();
-  }
-  async function finish() {
-    busy = true;
-    hurry = false;
-    screen.dataset.busy = '1';
-    queued = null;
-    await wait(140);
-    const ev = R.play('t');
-    aim = pal = null;
-    await play(ev);
-    return done();
-  }
-  async function done() {
-    if (R.over) await wait(360);
-    busy = false;
-    delete screen.dataset.busy;
-    if (R.over) {
-      queued = null;
-      if (options.over) {
-        play1(R.over === 'win' ? 'battle_win' : 'battle_lose');
-        await wait(R.over === 'win' ? 420 : 900);
-        return options.over(R.over === 'win');
-      }
-      if (R.s.phase === 'end') return end(R.over === 'win');
-      play1('battle_win');
-      return R.s.phase === 'gift' ? gift() : map();
-    }
-    sync();
-    flush();
-  }
-
-  // ── 움직임: transform과 opacity만. 끝나면 스스로 치운다 ──
-  const anim = (el: Element | null, frames: Keyframe[], ms: number) => {
-    if (!el || hurry) return;
-    if (calm.matches) frames = frames.map(({ opacity = 1 }) => ({ opacity }));
-    return el.animate(frames, { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)' });
-  };
-  const fleeting = (e: Element, a: Animation | undefined) => {
-    if (a) a.onfinish = a.oncancel = () => e.remove();
-    else e.remove();
-  };
-  function pop(at: Element | null, text: string | number, cls = '') {
-    if (!at || hurry) return;
-    const e = document.createElement('b');
-    e.className = `pop ${cls}`;
-    e.textContent = String(text);
-    e.style.left = `${38 + Math.random() * 24}%`;
-    at.append(e);
-    fleeting(e, anim(e, [{ transform: 'translate(-50%,30%) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-10%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-30%) scale(1)', opacity: 1, offset: 0.7 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 0 }], 620));
-  }
-  function fx(at: Element | null, kind: string, turn = 0) {
-    if (!at || hurry) return;
-    const e = document.createElement('i');
-    e.className = 'fx';
-    e.style.cssText = cell(Art.fx[kind], 3, 3);
-    at.append(e);
-    const r = `rotate(${turn}deg)`;
-    const o = kind === 'guard' ? 0.72 : 1;
-    fleeting(e, anim(e, [{ transform: `${r} scale(.45)`, opacity: 0 }, { transform: `${r} scale(1)`, opacity: o, offset: 0.25 }, { transform: `${r} scale(1.08)`, opacity: o, offset: 0.6 }, { transform: `${r} scale(1.2)`, opacity: 0 }], 340));
-  }
-  async function great(who: string, id: string) {
-    if (hurry) return;
-    await load(`${who}-great`);
-    if (hurry) return;
-    cut.dataset.tone = who;
-    cut.innerHTML = `<div class="band"></div><img class="big" src="${src(`${who}-great`)}" alt=""><div class="txt"><b>${R.skill(id).name}</b><p>${R.line(who, 'cry')}</p></div>`;
-    cut.className = 'on';
-    await wait(680);
-    cut.className = '';
-    cut.innerHTML = '';
-  }
-  const STILL = { transform: 'none' };
-  async function play(ev: TripEvent[]) {
-    let how: string | null = 'thud';
-    let hits = 0;
-    const hpOf = (el: HTMLElement, v: number, max: number) => {
-      $('.hp i', el).style.transform = `scaleX(${v / max})`;
-      $('.hp em', el).textContent = el.dataset.hero ? `${v}/${max}` : String(v);
-    };
-    for (const e of ev) {
-      const foe = 'i' in e ? view.foes[e.i] : null;
-      const who = 'who' in e && e.who ? (view.heroes.find((h) => h.dataset.hero === e.who) ?? null) : null;
-      const art = foe && $('.art', foe);
-      const spot = foe ? $('.spot', foe) : who && $(':scope > .spot', who);
-      const bust = who && $('.bust', who);
-      switch (e.e) {
-        case 'use':
-          hits = 0;
-          how = FX[e.id] ?? null;
-          if (R.skill(e.id).big) await great(e.who, e.id);
-          else {
-            anim(bust, [STILL, { transform: 'translateY(-14px) scale(1.04)' }, STILL], 260);
-            await wait(70);
-          }
-          break;
-        case 'foeHit':
-          fx(spot, how ?? 'thud', how === 'slash' ? [0, 64, -38, 90, 20][hits % 5] : 0);
-          hits++;
-          if (!hurry) play1('adv_hit');
-          anim(art, [STILL, { transform: 'translateX(9px) skewX(-3deg)' }, { transform: 'translateX(-5px)' }, STILL], 220);
-          pop(spot, e.n || '막힘', e.n ? '' : 'word');
-          hpOf(foe!, e.hp, R.fight!.foes[e.i].max);
-          await wait(hits > 1 ? 85 : 130);
-          break;
-        case 'break':
-          fx(spot, 'shatter');
-          pop(spot, '끊었다', 'word gold');
-          play1('adv_crit');
-          foe!.classList.add('stun');
-          await wait(320);
-          break;
-        case 'foeDown':
-          foe!.classList.add('down');
-          await wait(180);
-          break;
-        case 'burned':
-          fx(spot, 'fire');
-          pop(spot, e.n, 'fire');
-          hpOf(foe!, e.hp, R.fight!.foes[e.i].max);
-          await wait(180);
-          break;
-        case 'swing':
-          anim(art, [STILL, { transform: 'translateY(-10px) scale(1.03)', offset: 0.35 }, { transform: 'translateY(26px) scale(1.1)', offset: 0.6 }, STILL], e.big ? 420 : 300);
-          await wait(e.big ? 250 : 170);
-          break;
-        case 'hurt':
-          fx(spot, e.n ? 'claw' : 'guard');
-          if (e.n) {
-            anim(bust, [STILL, { transform: 'translateX(-8px)' }, { transform: 'translateX(6px)' }, STILL], 200);
-            if (!hurry) play1('adv_hurt');
-          }
-          pop(spot, e.n ? `−${e.n}` : '막음', e.n ? 'bad' : 'word');
-          hpOf(who!, e.hp, hero(e.who).max);
-          await wait(130);
-          break;
-        case 'heal':
-          fx(spot, 'heal');
-          if (e.n) pop(spot, `+${e.n}`, 'good');
-          if (!hurry) play1('adv_heal');
-          await wait(130);
-          break;
-        case 'shield':
-          fx(spot, 'guard');
-          await wait(80);
-          break;
-        case 'boost':
-          fx(spot, 'star');
-          pop(spot, `+${e.n}`, 'gold');
-          await wait(130);
-          break;
-        case 'foeShield':
-          fx(spot, 'guard');
-          await wait(170);
-          break;
-        case 'foeUp':
-          pop(spot, `힘 +${e.n}`, 'word');
-          await wait(180);
-          break;
-        case 'stun':
-          pop(spot, '휘청', 'word');
-          await wait(180);
-          break;
-        case 'down':
-          who!.classList.add('dead');
-          await wait(200);
-          break;
-      }
-    }
+    if (R.s.phase === 'end') return end(R.over === 'win');
+    play1('battle_win');
+    return R.s.phase === 'gift' ? gift() : map();
   }
 
   // ── 챙기기 ──
@@ -843,7 +348,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
       clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (dead) return;
-        if (app.dataset.at === 'fight') size();
+        if (app.dataset.at === 'fight') battle?.size();
         // 길 그림은 세로와 가로가 다른 그림이다. 모양 이름만 바꾸면 자리도 바뀐다
         else if (app.dataset.at === 'road') turnRoad();
       }, 120);
@@ -867,7 +372,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     passed.setAttribute('points', pts.slice(0, R.s.step + 1).join(' '));
   }
 
-  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, get busy() { return busy; }, get at() { return app.dataset.at; } } });
+  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, get at() { return app.dataset.at; } } });
 
   return {
     open() {

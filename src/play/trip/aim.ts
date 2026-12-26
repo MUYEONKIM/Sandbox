@@ -28,12 +28,5 @@ export function aimAlly(R: TripRun, id: string): string {
   return worth(best) > 0 ? best.id : k.who;
 }
 
-/**
- * 이번 차례에 쓸 수 있는 기술이 하나만 남았으면 그 기술(기력은 다음 차례로 넘어가지 않는다).
- * 대신 맞기는 위험할 수 있어 저절로 쓰지 않는다.
- */
-export function lastSkill(R: TripRun): string | null {
-  if (R.over || !R.s.party.some((h) => h.acted)) return null;
-  const can = R.s.party.flatMap((h) => R.rules.heroes[h.id].skills).filter((id) => R.canUse(id));
-  return can.length === 1 && !R.skill(can[0]).cover ? can[0] : null;
-}
+/** 회복 아이템을 쓸 사람: 체력이 가장 낮은 비율로 남은 사람 */
+export const aimHurt = (R: TripRun) => tripUp(R.s).reduce((a, b) => (b.hp / b.max < a.hp / a.max ? b : a)).id;

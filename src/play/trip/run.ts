@@ -1,4 +1,4 @@
-import { tripCanUse, tripFoes, tripGrow, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripCanItem, tripCanUse, tripFoes, tripGrow, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -105,6 +105,16 @@ export class TripRun {
   canUse(id: string) {
     return !this.over && tripCanUse(this.rules, this.s, id);
   }
+  /** 전투에서 쓰는 아이템(평원에만 있다)과 남은 수 */
+  items() {
+    return this.state?.items ? (this.rules.items ?? []) : [];
+  }
+  left(id: string) {
+    return this.state?.items?.[id] ?? 0;
+  }
+  canItem(id: string, at?: string) {
+    return !this.over && tripCanItem(this.rules, this.s, id, at);
+  }
   gift(id: string) {
     return this.rules.gifts.find((g) => g.id === id)!;
   }
@@ -152,7 +162,7 @@ export class TripRun {
     if (this.s.fight) this.fight = this.s.fight;
     if (move.startsWith('w:')) this.over = null;
     for (const e of ev) if (e.e === 'win' || e.e === 'lose') this.over = e.e;
-    this.later(move.startsWith('a:') && !this.over ? ACT_WAIT_MS : 0);
+    this.later(/^[ai]:/.test(move) && !this.over ? ACT_WAIT_MS : 0);
     return ev;
   }
 
