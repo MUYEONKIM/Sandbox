@@ -41,7 +41,7 @@ export function warmFight(map: PlainMapId | null, party: readonly string[], foes
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };
 /** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'bg-day', well: 'bg-day', thorn: 'bg-day' };
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(party: readonly string[]) {
   for (const n of ['bg-camp', ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
