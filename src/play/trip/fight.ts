@@ -51,9 +51,9 @@ interface Pick {
 }
 
 /** 무리의 자리: 가로 자리와 바닥에서 들린 높이(둘 다 들판의 비율), 한 몸이 쓸 수 있는 너비와 높이 */
-const TALL_SPOTS: [number, number][][] = [[[0.5, 0.12]], [[0.29, 0.3], [0.7, 0.06]], [[0.22, 0.47], [0.78, 0.38], [0.5, 0.01]]];
+const TALL_SPOTS: [number, number][][] = [[[0.5, 0.12]], [[0.29, 0.3], [0.7, 0.06]], [[0.22, 0.47], [0.78, 0.38], [0.32, 0]]];
 const WIDE_SPOTS: [number, number][][] = [[[0.48, 0.04]], [[0.27, 0.1], [0.72, 0.03]], [[0.17, 0.05], [0.5, 0.13], [0.83, 0.03]]];
-const TALL_ROOM = [[0.84, 0.6], [0.58, 0.42], [0.48, 0.32]];
+const TALL_ROOM = [[0.84, 0.6], [0.58, 0.42], [0.48, 0.29]];
 const WIDE_ROOM = [[0.6, 0.62], [0.46, 0.56], [0.33, 0.5]];
 
 /** line: 군주를 보고 한마디 하는 사람. fresh: 막 들어왔는지(이어 하기면 아니다) */
@@ -131,14 +131,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   // ── 그리기 ──
   const pips = (left: number, all: number) => `<span class="pips">${GLYPH.brk}${Array.from({ length: all }, (_, i) => `<span class="${i < left ? '' : 'off'}">${ink('tick')}</span>`).join('')}</span>`;
   /** 적의 할 일: 먹 얼룩 위의 표식과 숫자 */
+  // 겨눠진 얼굴. 나는 도트 대신 아래 칸과 같은 그림에서 머리만 보인다
+  const aimed = (id: string) => (id === 'me' ? `<i class="face mine" style="background-image:url(${src('me')})"></i>` : face(id));
   function plan(foe: TripFoe): [string, string] {
     if (foe.hp <= 0) return ['', ''];
     const blot = (n: number, c = 'var(--ink)') => ink('splat', n, `--c:${c}`, 'blot');
     if (foe.broken) return ['off', `${blot(2)}<b>휘청</b>`];
     const m = R.moveOf(foe);
     const n = R.power(foe);
-    if (m.t === 'big') return ['big', `${blot(2, 'var(--clot)')}${blot(0)}<span class="blow">${GLYPH.big}<b>${n}</b>${face(aimAt(foe))}</span>${pips(foe.brk, m.brk ?? 0)}`];
-    if (m.t === 'hit') return ['', `${blot(0)}${GLYPH.hit}<b>${n}${(m.hits ?? 1) > 1 ? `×${m.hits}` : ''}</b>${face(aimAt(foe))}`];
+    if (m.t === 'big') return ['big', `${blot(2, 'var(--clot)')}${blot(0)}<span class="blow">${GLYPH.big}<b>${n}</b>${aimed(aimAt(foe))}</span>${pips(foe.brk, m.brk ?? 0)}`];
+    if (m.t === 'hit') return ['', `${blot(0)}${GLYPH.hit}<b>${n}${(m.hits ?? 1) > 1 ? `×${m.hits}` : ''}</b>${aimed(aimAt(foe))}`];
     if (m.t === 'all') return ['', `${blot(2)}${GLYPH.all}<b>${n}</b>`];
     return ['soft', `${blot(2)}${GLYPH[m.t]}<b>${m.t === 'guard' ? m.shield : `+${m.n}`}</b>`];
   }
@@ -340,6 +342,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       // 할 일 표시가 오른쪽 위 단추와 겹치지 않게
       place(i, big, x, Math.max(60, Math.min(lift * H + 60, H - big - (x > 0.55 ? (tall ? 168 : 112) : tall ? 112 : 104))));
       foes[i].style.zIndex = String(10 - Math.round(lift * 10));
+      // 좁은 화면의 셋째 적은 할 일을 머리 위가 아니라 오른쪽 발치에 둔다: 위 두 적의 이름을 덮지 않는다
+      const p = planOf(i);
+      const beside = tall && n === 3 && i === 2;
+      p.style.left = beside ? `${Math.round(W * 0.79 - foes[i].offsetLeft)}px` : '';
+      p.style.bottom = beside ? '-24px' : '';
     });
   }
 
