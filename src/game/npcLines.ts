@@ -455,7 +455,7 @@ export const NPC_BOND_LINES: Readonly<Record<string, NpcBondLines>> = {
     acquaint: '무기 손질이 필요하면 말씀하십시오.',
     familiar: '또 뵙는군요. 무리는 하지 마십시오.',
     friend: '우리 견습생은 서두르는 버릇만 고치면 꽤 잘할 겁니다.',
-    close: '좋은 쇠를 보면 아직도 망치를 들고 싶어집니다.',
+    close: '좋은 쇠를 보면 쉬는 날에도 망치를 들고 싶어집니다.',
   },
   'apprentice': {
     acquaint: '오늘은 칼날이 제법 반짝여요.',

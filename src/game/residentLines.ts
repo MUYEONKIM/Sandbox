@@ -61,7 +61,7 @@ export const RESIDENT_ASIDES: Readonly<Record<string, readonly string[]>> = {
     '저녁 반찬을 생각해 둬야겠어.',
     '살 게 뭐였더라. [상점]',
     '씨앗도 종류가 참 많네. [농협]',
-    '이제 해가 저무는구나. [광장] [노을]',
+    '이제 해가 저무네. [광장] [노을]',
     '따뜻한 국을 끓여야겠어. [겨울]',
   ],
   resident_03: [
@@ -194,7 +194,7 @@ export const RESIDENT_LINES: Readonly<Record<string, readonly string[]>> = {
     '밥은 제때 챙겨 먹고 다니는 거지? [대화창 전용]',
     '장바구니가 가벼우면 괜히 허전하더라고.',
     '오늘은 천천히 둘러볼 참이야.',
-    '허리를 펴고 걷는 게 좋아.',
+    '장바구니는 두 손에 나눠 들어야 편해.',
     '농부아저씨는 풀 이야기만 시작하면 끝이 없어.',
     '이 시간엔 따뜻한 차가 좋지.',
   ],
@@ -590,7 +590,7 @@ const RESIDENT_BONDS: Readonly<Record<string, { first: string; familiar: string;
   resident_11: {
     first: '안녕하세요. 이곳에는 자주 오세요? [대화창 전용]',
     familiar: '또 뵙네요. 오늘은 어떤 하루였어요? [대화창 전용]',
-    friends: ['미숙 아주머니는 상점 물건 사정을 잘 아세요. [대화창 전용]', '확실하지 않은 이야기는 그냥 넘기는 편이 낫겠어요. [대화창 전용]'],
+    friends: ['미숙 언니는 상점 물건 사정을 잘 알아요. [대화창 전용]', '확실하지 않은 이야기는 그냥 넘기는 편이 낫겠어요. [대화창 전용]'],
   },
   resident_12: {
     first: '안녕하십니까. [대화창 전용]',

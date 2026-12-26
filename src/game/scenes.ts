@@ -16,13 +16,13 @@ type Line = readonly [role: string, text: string];
  * 주민 차례: 01 영수, 03 유나, 05 소연, 06 수빈, 07 지훈, 08 다희, 10 재혁, 12 병철, 13 지우.
  */
 export const PERSON_SCENES: Readonly<Record<string, readonly Line[]>> = {
-  S01: [['apprentice', '스승님, 오늘은 무얼 연습할까요?'], ['smith', '손잡이부터 살펴보게.'], ['apprentice', '네, 알겠습니다.']],
+  S01: [['apprentice', '스승님, 오늘은 무얼 연습할까요?'], ['smith', '손잡이부터 봅시다.'], ['apprentice', '네, 알겠습니다.']],
   S02: [['barista', '요즘은 잔치국수가 좋아요.'], ['resident_05', '저도 국수가 먹고 싶네요.'], ['barista', '쫄깃한 면이면 더 좋죠.']],
   S04: [['resident_03', '어떤 꽃을 심을지 고민이에요.'], ['coop', '키우기 편한 것부터 골라 보게.'], ['resident_03', '차근차근 생각해 볼게요.']],
   S09: [['resident_07', '칼마다 손잡이 모양이 다르군요.'], ['apprentice', '저도 그 차이를 배우고 있어요.'], ['resident_07', '흥미롭네요.']],
   S10: [['resident_08', '조금 더 걸으실 건가요?'], ['resident_12', '예, 같은 방향입니다.'], ['resident_08', '그럼 같이 걸어요.']],
   S12: [['resident_10', '광장을 한 바퀴 돌까요?'], ['resident_13', '천천히 걸으면 좋겠어요.'], ['resident_10', '그렇게 하지요.']],
-  S15: [['resident_12', '잘 지내나?'], ['smith', '그럭저럭 지내고 있네.'], ['resident_12', '얼굴 보니 반갑군.']],
+  S15: [['resident_12', '잘 지내십니까?'], ['smith', '그럭저럭 지냅니다.'], ['resident_12', '얼굴 보니 반갑습니다.']],
   S16: [['resident_13', '여기 볕이 좋네요.'], ['resident_01', '잠시 쉬기 좋은 곳이지.'], ['resident_13', '조금 더 있고 싶어요.']],
   S18: [['resident_07', '공구에 관심이 많습니다.'], ['labor', '종류가 제법 많지요.'], ['resident_07', '하나씩 알아보고 싶군요.']],
   S19: [['resident_01', '아침 산책 중인가?'], ['resident_10', '네, 조금 더 걸으려고요.'], ['resident_01', '나도 천천히 걸어야겠군.']],
