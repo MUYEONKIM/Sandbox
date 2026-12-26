@@ -197,6 +197,11 @@ export class Keys {
     return this.shiftHeld || this.stick?.running === true;
   }
 
+  /** 화면의 안내를 눌러 F를 누른 것처럼 한다(ui/ground.ts, 휴대폰에는 F 키가 없다). */
+  pressWork() {
+    this.workPressed = true;
+  }
+
   /** F를 눌렀으면 true를 돌려주고 입력을 지운다. */
   takeWork() {
     const pressed = this.workPressed;

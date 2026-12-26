@@ -655,6 +655,19 @@ export class Mine {
     return Math.max(Math.abs(p[0] + MINE_AT.x - me.x), Math.abs(p[1] + MINE_AT.y - me.y)) <= reach;
   }
 
+  /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse). key()와 같은 차례로 본다. 광산 안에서 할 일이 없으면 '', 광산 일이 아니면 undefined */
+  hint(): string | undefined {
+    if (this.hooks.mapId() === 'quarry') {
+      const me = this.hooks.me().tile;
+      return MINE_DOOR.some((d) => d.x === me.x && d.y === me.y) ? '광산 들어가기' : undefined;
+    }
+    if (!this.inside || !current) return undefined;
+    if (this.onTile(current.layout.shaft)) return '아래층으로 내려가기';
+    if (this.onTile(current.layout.fire, 1)) return '모닥불 쓰기';
+    if (this.onTile(current.layout.lift, 1)) return '승강기로 나가기';
+    return this.near() ? '캐기' : '';
+  }
+
   /** F: 채석장 입구 앞이면 들어가고, 광산 안이면 수직갱·모닥불·바위 차례로 받는다. 받았으면 true */
   key() {
     if (this.hooks.mapId() === 'quarry') {

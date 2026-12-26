@@ -138,12 +138,13 @@
   top: 112px;
 }
 
-/* ── '채팅' 단추(2026-12-27): 아래 막대 바로 위 왼쪽. 채팅 창이나 입력줄이 열리면 그 자리를 내준다 ── */
+/* ── '채팅' 단추(2026-12-27): 화면 맨 왼쪽 아래(사용자 "제일 좌측하단으로 위치를 변경해라. 살짝띄워서"). 막대를 접든 펴든, 채팅 창을
+ * 열든 닫든 같은 자리다. 채팅 창이 열리면 입력줄을 여는 .chat-open이 그 자리에 선다. ── */
 #hud .pm-chat {
   position: absolute;
   z-index: 2;
-  left: 8px;
-  bottom: var(--bar-top);
+  left: 12px;
+  bottom: 14px;
   width: 56px;
   height: 40px;
   padding: 0;
@@ -153,6 +154,23 @@
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
+}
+
+#hud.phone-menu .chat {
+  left: 8px;
+  bottom: var(--bar-top);
+}
+
+#hud.phone-menu .chat-open {
+  position: fixed;
+  left: 12px;
+  bottom: 14px;
+  margin: 0;
+  width: 56px;
+  height: 40px;
+  padding: 0;
+  font-size: 15px;
+  white-space: nowrap;
 }
 
 #hud.pm-open-chat .pm-chat,
@@ -167,8 +185,19 @@
 
 /* ── 아래 막대 접기(2026-12-27, phoneBar.ts): 접으면 레벨, 경험치 막대, HP만 한 칸으로 ── */
 #hud.phone-menu {
-  /* 아래 막대 위로 올라오는 것(채팅, 펫 창, 말 띄우기)의 자리 */
+  /* 아래 막대 위로 올라오는 것(펫 창, 채팅 창, F 안내)의 자리 */
   --bar-top: var(--bottom-bar);
+}
+
+/* 막대는 '채팅' 단추 오른쪽에서 가운데에 선다. */
+#hud.phone-menu .bottom {
+  left: 76px;
+  right: 8px;
+  width: fit-content;
+  /* 두 줄로 꺾이는 폭에서 단축칸 줄보다 넓어지지 않게(화면을 덜 가린다) */
+  max-width: min(100% - 84px, 640px);
+  margin-inline: auto;
+  transform: none;
 }
 
 #hud .bar-fold {
@@ -192,8 +221,6 @@
 #hud.bar-folded .bottom {
   flex-wrap: nowrap;
   gap: 0;
-  /* 양옆에 '채팅' 단추가 설 자리를 남긴다. */
-  max-width: calc(100% - 144px);
   padding: 0 32px 0 2px;
   cursor: pointer;
 }
@@ -238,11 +265,6 @@
   top: 50%;
   right: -4px;
   transform: translateY(-50%);
-}
-
-/* 접으면 '채팅' 단추는 막대와 같은 줄에 선다. */
-#hud.bar-folded .pm-chat {
-  bottom: 14px;
 }
 
 /* ── 목록: 계정 줄(닉네임·골드·접속 수) 아래 두 줄 단추 ── */
@@ -369,17 +391,26 @@
   display: none;
 }
 
-/* ── 채팅 창이 닫혀 있을 때 들어온 남의 말: '채팅' 단추 오른쪽에 두 줄까지 5초 ── */
+/* ── F 안내(ground.ts): 휴대폰은 캐릭터 둘레를 눌러 걷으므로 발밑 대신 아래 막대 바로 위 가운데에 띄운다 ── */
+#hud.phone-menu .pickup-hint {
+  top: auto;
+  bottom: calc(var(--bar-top) + 6px);
+  max-width: calc(100% - 16px);
+  padding: 2px 12px;
+  font-size: 15px;
+}
+
+/* ── 채팅 창이 닫혀 있을 때 들어온 남의 말: 아래 막대 바로 위 왼쪽에 두 줄까지 5초 ── */
 #hud .pm-flash {
   position: absolute;
   z-index: 2;
-  left: 70px;
+  left: 8px;
   bottom: var(--bar-top);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-  max-width: min(320px, calc(100% - 78px));
+  max-width: min(300px, calc(100% - 16px));
   pointer-events: none;
 }
 
@@ -438,15 +469,8 @@
 
 /* 인벤토리 단추 줄이 없어져 펫 창(남의 펫 창이 내 펫 창 없이 뜰 때 포함)은 아래 막대 바로 위로 내린다. */
 #hud.phone-menu .pet-status,
-#hud.phone-menu .pet-chip,
-#hud.phone-menu .chat {
+#hud.phone-menu .pet-chip {
   bottom: var(--bar-top);
-}
-
-/* 막대를 접으면 '채팅' 단추가 막대 줄로 내려가므로 말은 화면 왼쪽부터 쓴다. */
-#hud.bar-folded .pm-flash {
-  left: 8px;
-  max-width: min(320px, calc(100% - 16px));
 }
 
 /* 모험 맵 줄과 [귀환하기]는 화면 위로(계정 줄과 미니맵이 메뉴로 들어가 위가 비었다) */
@@ -482,7 +506,20 @@
   transform: rotate(-45deg);
 }
 
-/* 폭 360~620px: 막대 자리(--bottom-bar 196px)가 실제 막대(155px)보다 41px 높아, 남는 칸과 인벤토리 단추가 있던 자리까지
+/* 폭 700px까지: 펴진 막대가 화면 폭을 거의 다 써서, 막대를 '채팅' 단추 한 줄(46px)만큼 올린다. 접으면 단추 옆 맨 아래로 돌아온다. */
+@media (max-width: 700px) {
+  #hud.phone-menu:not(.bar-folded) {
+    --bottom-bar: 242px;
+  }
+
+  #hud.phone-menu:not(.bar-folded) .bottom {
+    left: 8px;
+    bottom: 58px;
+    max-width: calc(100% - 16px);
+  }
+}
+
+/* 폭 360~620px: 막대 자리(--bottom-bar)가 실제 막대(155px)보다 41px 높아, 남는 칸과 인벤토리 단추가 있던 자리까지
  * 펫 창, 채팅, 채팅 띄우기를 내린다(막대와 7px). 621~900px는 막대가 179px, 그보다 넓으면 113px라 막대 자리 그대로 둔다.
  * 360px보다 좁으면 막대가 세 줄(225px)로 늘어나 내리지 않는다. 잰 값은 2026-12-22 개발 서버. */
 @media (min-width: 360px) and (max-width: 620px) {
@@ -499,9 +536,9 @@
     --window-top: 64px;
   }
 
-  /* 모험 줄은 메뉴 단추 왼쪽까지 쓰고, 넘치면 두 줄로 꺾는다. */
+  /* 모험 줄은 화면 표시 단추와 메뉴 단추 사이를 쓰고, 넘치면 두 줄로 꺾는다. */
   #hud.phone-menu .adv-hud:not(.hill-return) {
-    left: 8px;
+    left: 56px;
     right: 66px;
     width: auto;
     max-width: none;
@@ -529,14 +566,21 @@
     top: 294px;
   }
 
-  /* 펫 창을 열어 두면 채팅 띄우기도 채팅 창처럼 펫 창 왼쪽까지만 쓴다(넘치는 말은 …로 줄임). '채팅' 단추 위에 선다. */
-  #hud.phone-menu.pm-open-pet .pm-flash {
-    left: 8px;
-    max-width: min(320px, calc(100% - 256px));
+  /* 채팅 창과 채팅 띄우기는 F 안내 한 줄 위로 */
+  #hud.phone-menu .chat,
+  #hud.phone-menu .pm-flash {
+    bottom: calc(var(--bar-top) + 50px);
   }
 
-  #hud.phone-menu.pm-open-pet:not(.bar-folded) .pm-flash {
-    bottom: calc(var(--bar-top) + 44px);
+  /* 펫 창을 열어 두면 F 안내는 왼쪽으로 비키고, 채팅 띄우기도 채팅 창처럼 펫 창 왼쪽까지만 쓴다(넘치는 말은 …로 줄임). */
+  #hud.phone-menu.pm-open-pet .pickup-hint {
+    left: 8px;
+    max-width: calc(100% - 250px);
+    transform: none;
+  }
+
+  #hud.phone-menu.pm-open-pet .pm-flash {
+    max-width: min(320px, calc(100% - 256px));
   }
 
   /* 그 폭은 좁아(360px 화면에서 104px) 한 줄로는 이름밖에 안 보이므로 말마다 세 줄까지 꺾는다. */

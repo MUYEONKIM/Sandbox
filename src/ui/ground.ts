@@ -3,7 +3,7 @@ import type { DropFail, HeldMemo } from '../net/session';
 import { element } from './dom';
 import { FarmPanel } from './farmPanel';
 import { Modal } from './modal';
-import { byInput, TOUCH } from './touch';
+import { byInput } from './touch';
 import './tips.css';
 import { goldText, type Gold } from '../game/gold';
 
@@ -23,7 +23,7 @@ export function dropFailText(reason: DropFail) {
 
 /**
  * 메모와 골드를 땅에 놓고 줍는 화면(2026-11-13 사용자 요청): 메모 쓰기와 읽기 창, 골드 버리기 창,
- * 발밑에 주울 것이 있을 때 뜨는 "F키로 줍기" 안내, 골드에 마우스를 올리면 뜨는 액수, 인벤토리의 주운 메모 목록.
+ * 지금 F로 할 수 있는 일을 알리는 안내(줍기, 말걸기, 타기 등, GameScene.nextUse), 골드에 마우스를 올리면 뜨는 액수, 인벤토리의 주운 메모 목록.
  * 땅의 그림과 서버 호출은 GameScene이 하고, 여기는 화면만 맡는다.
  */
 export class GroundUi {
@@ -45,7 +45,7 @@ export class GroundUi {
   private peekShown: { author: string; body: string } | null = null;
   /** 들고 있는 메모를 지금 선 자리에 놓는다. 실패하면 까닭 문구. GameScene이 정한다. */
   placeHeld: ((memo: HeldMemo) => Promise<string | null>) | null = null;
-  /** 안내를 누르면 줍는다(휴대폰에는 F 키가 없다). GameScene이 정한다. */
+  /** 안내를 누르면 F를 누른 것과 같다(휴대폰에는 F 키가 없다). GameScene이 정한다. */
   onHintClick: (() => void) | null = null;
   /** 농장에서 작물 곁에 서면 뜨는 안내 창. 줍기 안내와 같은 자리다. */
   readonly farm: FarmPanel;
@@ -56,7 +56,11 @@ export class GroundUi {
     element('pickup-key', this.hint, 'span').textContent = 'F';
     this.hintText = element('pickup-text', this.hint, 'span');
     this.hint.hidden = true;
-    this.hint.addEventListener('click', () => this.onHintClick?.());
+    this.hint.addEventListener('click', () => {
+      // 눌린 채로 두면 Space(점프)가 이 단추를 다시 누른다.
+      this.hint.blur();
+      this.onHintClick?.();
+    });
     this.tip = element('ground-tip', root);
     this.tip.hidden = true;
     this.farm = new FarmPanel(root);
@@ -230,12 +234,12 @@ export class GroundUi {
     window.setTimeout(() => input.focus(), 0);
   }
 
-  /** 발밑에 주울 것이 있으면 "F키로 줍기" 안내를 띄운다. what은 '메모', '120G' 같은 말이고, null이면 숨긴다. */
+  /** 지금 F로 할 수 있는 일('말걸기 · 요리사', '줍기 · 120G' 같은 말)을 띄운다. null이면 숨긴다. */
   setHint(what: string | null) {
     if (what === this.hintShown) return;
     this.hintShown = what;
     this.hint.hidden = what === null;
-    if (what !== null) this.hintText.textContent = TOUCH ? `줍기 · ${what}` : `키로 줍기 · ${what}`;
+    if (what !== null) this.hintText.textContent = what;
   }
 
   /**

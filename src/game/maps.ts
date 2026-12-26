@@ -966,6 +966,8 @@ export interface Portal {
   front?: true;
   /** 숨은 입구(2026-11-27, 4층 숨은 방): 그림·이름표·미니맵 점이 없고, 밟으면 탄다. */
   secret?: true;
+  /** 길 끝의 빛기둥(2026-12-27 사용자 "전부다 포탈있도록"): 그림이 없는 길 끝 칸들 가운데 이것을 켠 한 칸에만 포탈 그림, 이름표, 미니맵 점이 있다. */
+  light?: true;
   /** 걸어서 이어지는 맵의 길 끝(2026-12-19, mapLinks.ts): 소리 없이 넘어가고 누르던 방향 그대로 이어 걷는다. arrive는 상대 맵에서 서는 칸이다. */
   edge?: true;
   arrive?: { x: number; y: number };
@@ -1035,8 +1037,8 @@ export function portalsOf(id: MapId): Portal[] {
     portals.push({ ...ADVENTURE_GATE.door, to: 'adventure', landing: ADVENTURE_GATE.landing, gate: PLAINS_GATES.adventure });
     portals.push({ ...PLAINS_PORTALS.backhill, to: 'backhill', gate: PLAINS_GATES.backhill });
     portals.push({ ...CAVE.door, to: 'dungeon', landing: CAVE.landing });
-    // 캠프파이어 맵으로 가는 산길 아치 앞 두 칸(숨은 포탈: 그림·이름표·미니맵 점 없음, 밟으면 넘어감)
-    for (const at of CAMP_TRAIL.triggers) portals.push({ ...at, to: 'campfire', secret: true, landing: CAMP_TRAIL.back });
+    // 캠프파이어 맵으로 가는 산길 아치 앞 두 칸(밟으면 넘어감). 빛기둥은 첫 칸에만 선다.
+    CAMP_TRAIL.triggers.forEach((at, i) => portals.push({ ...at, to: 'campfire', secret: true, ...(i === 0 && { light: true as const }), landing: CAMP_TRAIL.back }));
   }
   return portals;
 }

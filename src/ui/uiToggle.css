@@ -1,0 +1,64 @@
+/* 화면 표시를 끄고 켜는 왼쪽 위 단추(uiToggle.ts). 조작 안내와 현상범(.top-left)은 그 오른쪽에 선다. */
+#hud .ui-toggle {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.top-left {
+  left: 60px;
+}
+
+/* 좁은 PC 창에서는 조작 안내가 위 가운데의 [귀환하기]에 닿으므로 단추 아래로 */
+@media (min-width: 621px) and (max-width: 1100px) {
+  #hud:not(.phone-menu) .top-left {
+    top: 56px;
+    left: 16px;
+  }
+}
+
+#hud.ui-hidden .ui-toggle {
+  opacity: 0.4;
+}
+
+/* 손가락 화면은 누른 뒤에도 :hover가 남으므로 마우스에서만 */
+@media (hover: hover) {
+  #hud.ui-hidden .ui-toggle:hover {
+    opacity: 1;
+  }
+}
+
+/* 폭 620px 이하: 위에는 계정 줄이 있어 그 아래로 */
+@media (max-width: 620px) {
+  #hud:not(.phone-menu) .ui-toggle {
+    top: 94px;
+    left: 8px;
+  }
+
+  #hud:not(.phone-menu) .top-left {
+    left: 52px;
+  }
+}
+
+/* 휴대폰: 화면 돌리기, 메뉴 단추와 같은 줄. 누르는 자리는 보이는 것보다 넓다. */
+#hud.phone-menu .ui-toggle {
+  top: 8px;
+  left: 8px;
+  width: 40px;
+  height: 38px;
+}
+
+#hud.phone-menu .ui-toggle::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}

@@ -1,0 +1,235 @@
+import { tripCanUse, tripFoes, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
+
+/**
+ * 동료 원정의 판 하나: 화면은 여기에만 묻고 고른 것을 여기에 말한다.
+ * 고른 것은 화면 규칙(tripRules.ts)으로 바로 적용해 기다림 없이 보이고, 순서대로 모아 서버에 보낸다. 서버는 같은 규칙으로 다시 세어 저장한다.
+ * - 한 차례 안의 기술은 조금 모아 보내고(ACT_WAIT_MS), 차례 마치기와 길, 챙기기는 바로 보낸다. 한 번에 한 묶음만 간다.
+ * - 끊기면 모아 두었다가 다시 보낸다. 같은 묶음을 두 번 보내도 서버가 한 번만 적용한다.
+ * - 서버의 모습과 다르거나 서버가 거절하면(다른 기기에서 이어 했거나, 값이 바뀌었거나) 서버의 것으로 다시 연다(onReset).
+ */
+const ACT_WAIT_MS = 1500;
+const RETRY_MS = [1000, 2000, 4000, 8000];
+const MAX_BATCH = 60;
+/** 방금 닫은 창이 마저 보내는 것. 다시 열 때 이것이 끝난 뒤의 판을 받는다 */
+let leaving: Promise<void> = Promise.resolve();
+
+/** 열쇠 차례와 상관없이 같은지 */
+export function sameState(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => sameState((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+export type TripResult = { gains: Record<string, number>; team: TripTeam | null; fresh: boolean } | null;
+
+export class TripRun {
+  rules: TripRules;
+  words: TripWords;
+  teams: TripTeam[];
+  state: TripState | null = null;
+  /** 지금 싸움, 또는 막 끝난 싸움(움직임을 다 보일 때까지 남겨 둠) */
+  fight: TripState['fight'] = null;
+  over: 'win' | 'lose' | null = null;
+  /** 서버의 것으로 다시 열었다: 화면을 처음부터 그린다 */
+  onReset: () => void = () => undefined;
+  /** 보내지 못하고 있는지가 바뀌었다 */
+  onLink: (down: boolean) => void = () => undefined;
+
+  private id = '';
+  /** 서버가 받은 수 */
+  private count = 0;
+  private queue: string[] = [];
+  private timer = 0;
+  private sending: Promise<void> | null = null;
+  private fails = 0;
+  private closed = false;
+  private row: TripRunRow | null = null;
+
+  constructor(book: TripBook) {
+    this.rules = book.rules;
+    this.words = book.words;
+    this.teams = book.teams;
+    if (book.run) this.adopt(book.run);
+  }
+
+  static async open() {
+    await leaving;
+    const book = await openTrip();
+    return book && new TripRun(book);
+  }
+
+  private adopt(row: TripRunRow) {
+    this.row = row;
+    this.id = row.id;
+    this.count = row.count;
+    this.queue = [];
+    this.state = row.status === 'on' ? structuredClone(row.state) : null;
+    this.fight = this.state?.fight ?? null;
+    this.over = null;
+  }
+
+  /** 하고 있는 판 */
+  get s(): TripState {
+    if (!this.state) throw new Error('판이 없습니다');
+    return this.state;
+  }
+
+  // ── 묻기 ──
+  skill(id: string) {
+    return tripSkill(this.rules, this.state, id);
+  }
+  canUse(id: string) {
+    return !this.over && tripCanUse(this.rules, this.s, id);
+  }
+  gift(id: string) {
+    return this.rules.gifts.find((g) => g.id === id)!;
+  }
+  up() {
+    return tripUp(this.s);
+  }
+  /** 서 있는 적들의 번호 */
+  foes() {
+    return tripFoes(this.s).map((x) => x.i);
+  }
+  moveOf(foe: TripFoe): TripMove {
+    return this.rules.foes[foe.kind].moves[foe.move];
+  }
+  /** 이 적이 한 번에 주는 피해(공격이 아니면 0) */
+  power(foe: TripFoe) {
+    return foe.dmg ? tripPower(this.rules, foe) : 0;
+  }
+  line(who: string, slot: 'cry' | 'boss' | 'won' | 'lost' | 'again') {
+    const list = this.words.lines[who]?.[slot] ?? [];
+    return list[Math.floor(Math.random() * list.length)] ?? '';
+  }
+  meeting() {
+    const { id, who } = this.s.event!;
+    const w = this.words.events[id];
+    return { who, say: w[this.words.tones[who] ?? 'yo'], a: w.a, b: w.b, got: w.got, passed: w.passed };
+  }
+  /** 쉼터에서 그 사람이 할 이야기. 한 판에 한 사람마다 하나씩 이어지고, 다 들은 뒤에는 처음부터 다시 듣는다 */
+  tale(who: string) {
+    const list = this.words.tales[who] ?? [];
+    if (this.s.told.includes(who) || !list.length) return { say: this.line(who, 'again'), replies: [] };
+    return list[this.s.tales[who] % list.length];
+  }
+
+  // ── 하기 ──
+  async start(companions: readonly string[]) {
+    this.adopt(await startTrip(companions));
+  }
+
+  /** 고른 것 하나. 화면이 차례로 보여 줄 일을 돌려준다 */
+  play(move: string): TripEvent[] {
+    const ev = tripPlay(this.rules, this.s, move);
+    this.queue.push(move);
+    if (this.s.fight) this.fight = this.s.fight;
+    if (move.startsWith('w:')) this.over = null;
+    for (const e of ev) if (e.e === 'win' || e.e === 'lose') this.over = e.e;
+    this.later(move.startsWith('a:') && !this.over ? ACT_WAIT_MS : 0);
+    return ev;
+  }
+
+  private later(ms: number) {
+    if (this.sending) return;
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.flush(), ms);
+  }
+
+  /** 모아 둔 것을 보낸다(이미 보내는 중이면 그것을 기다린다) */
+  flush(): Promise<void> {
+    if (this.sending) return this.sending;
+    clearTimeout(this.timer);
+    if (!this.queue.length || !this.state) return Promise.resolve();
+    this.sending = this.send().finally(() => {
+      this.sending = null;
+      if (this.queue.length && !(this.closed && this.fails)) this.later(this.fails ? RETRY_MS[Math.min(this.fails, RETRY_MS.length) - 1] : 0);
+    });
+    return this.sending;
+  }
+
+  private async send() {
+    const batch = this.queue.slice(0, MAX_BATCH);
+    const whole = batch.length === this.queue.length;
+    const mine = whole ? structuredClone(this.state) : null;
+    const id = this.id;
+    try {
+      const row = await sendTrip(id, this.count, batch);
+      if (id !== this.id) return;
+      this.queue.splice(0, batch.length);
+      this.count = row.count;
+      this.row = row;
+      this.link(0);
+      if (mine && !sameState(mine, row.state)) await this.reopen();
+    } catch (e) {
+      if (id !== this.id) return;
+      if (e instanceof TripError && e.message !== 'failed') await this.reopen();
+      else this.link(this.fails + 1);
+    }
+  }
+
+  private link(fails: number) {
+    const was = this.fails > 0;
+    this.fails = fails;
+    if (was !== fails > 0 && !this.closed) this.onLink(fails > 0);
+  }
+
+  /** 서버의 판과 값으로 다시 시작한다 */
+  async reopen() {
+    if (this.closed) return;
+    try {
+      const book = await openTrip();
+      if (this.closed) return;
+      this.queue = [];
+      this.state = null;
+      if (book) {
+        this.rules = book.rules;
+        this.words = book.words;
+        this.teams = book.teams;
+        if (book.run) this.adopt(book.run);
+      }
+      this.onReset();
+    } catch {
+      this.link(this.fails + 1);
+    }
+  }
+
+  /** 끝난 판의 결과를 서버에서 받는다. 아직 받지 못했으면(끊김) null */
+  async result(): Promise<TripResult> {
+    await this.flush();
+    if (this.queue.length || !this.row || this.row.status === 'on') return null;
+    const [, a, b] = this.s.party.map((p) => p.id);
+    const turns = this.s.turns;
+    let team = this.teams.find((t) => t.a === a && t.b === b) ?? null;
+    const fresh = this.row.status === 'won' && (!team || turns < team.best);
+    if (this.row.status === 'won') {
+      const next = { a, b, clears: (team?.clears ?? 0) + 1, best: team ? Math.min(team.best, turns) : turns };
+      this.teams = [...this.teams.filter((t) => t !== team), next];
+      team = next;
+    }
+    return { gains: this.row.gains, team, fresh };
+  }
+
+  /** 하던 판을 그만둔다 */
+  async quit() {
+    await this.sending;
+    this.queue = [];
+    await quitTrip(this.id);
+    this.state = null;
+  }
+
+  /** 끝난 판을 치우고 다시 고를 수 있게 한다 */
+  clear() {
+    this.state = null;
+    this.fight = null;
+  }
+
+  /** 창을 닫는다: 남은 것을 마저 보낸다 */
+  close() {
+    this.closed = true;
+    // 보내는 중인 묶음이 있으면 그 뒤에 남은 것까지
+    leaving = this.flush().then(() => (this.fails ? undefined : this.flush()));
+  }
+}

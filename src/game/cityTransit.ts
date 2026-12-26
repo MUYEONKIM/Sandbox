@@ -232,6 +232,15 @@ export class CityTransit {
     return this.rides.find((r) => (tile.x === r.stand[0] && tile.y === r.stand[1]) || beside(tile, r.x, r.y, r.w, r.d));
   }
 
+  /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse). key()와 같은 차례로 본다. 할 일이 없으면 undefined, F를 받지만 보일 말이 없으면 '' */
+  hint(): string | undefined {
+    if (this.riding) return '';
+    const tile = this.host.here();
+    if (this.stopBeside(tile)) return '정류장 이용';
+    const ride = this.rideBeside(tile) ?? this.boardBeside(tile);
+    return ride && `타기 · ${ride.name}`;
+  }
+
   /** F: 정류장 옆이면 고르는 창, 타는 곳 옆이면 탄다. 한 일이 있으면 true */
   key() {
     if (this.riding) return true;
