@@ -138,12 +138,18 @@
   top: 112px;
 }
 
-/* ── '채팅' 단추(2026-12-27): 아래 막대 바로 위 왼쪽. 채팅 창이나 입력줄이 열리면 그 자리를 내준다 ── */
+/* ── '채팅' 단추(2026-12-27): 펴진 아래 막대 바로 위 왼쪽. 막대를 접거나 채팅 창을 열어도 같은 자리다
+ * (사용자 "채팅버튼 위치가 최소화때 켰을때의 위치와 다르다"). 채팅 창이 열리면 창 맨 아래의 .chat-open이 그 자리에 선다. ── */
+:root {
+  /* 막대를 접어도 바뀌지 않는, 펴진 막대의 자리(#hud.bar-folded는 --bottom-bar를 줄인다) */
+  --bar-full: var(--bottom-bar);
+}
+
 #hud .pm-chat {
   position: absolute;
   z-index: 2;
   left: 8px;
-  bottom: var(--bar-top);
+  bottom: var(--chat-at);
   width: 56px;
   height: 40px;
   padding: 0;
@@ -153,6 +159,19 @@
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
+}
+
+#hud.phone-menu .chat {
+  left: 8px;
+  bottom: var(--chat-at);
+}
+
+#hud.phone-menu .chat-open {
+  width: 56px;
+  height: 40px;
+  padding: 0;
+  font-size: 15px;
+  white-space: nowrap;
 }
 
 #hud.pm-open-chat .pm-chat,
@@ -167,8 +186,9 @@
 
 /* ── 아래 막대 접기(2026-12-27, phoneBar.ts): 접으면 레벨, 경험치 막대, HP만 한 칸으로 ── */
 #hud.phone-menu {
-  /* 아래 막대 위로 올라오는 것(채팅, 펫 창, 말 띄우기)의 자리 */
+  /* 아래 막대 위로 올라오는 것(펫 창)의 자리와, 막대를 접어도 그대로인 채팅의 자리 */
   --bar-top: var(--bottom-bar);
+  --chat-at: var(--bar-full);
 }
 
 #hud .bar-fold {
@@ -192,8 +212,7 @@
 #hud.bar-folded .bottom {
   flex-wrap: nowrap;
   gap: 0;
-  /* 양옆에 '채팅' 단추가 설 자리를 남긴다. */
-  max-width: calc(100% - 144px);
+  max-width: calc(100% - 16px);
   padding: 0 32px 0 2px;
   cursor: pointer;
 }
@@ -238,11 +257,6 @@
   top: 50%;
   right: -4px;
   transform: translateY(-50%);
-}
-
-/* 접으면 '채팅' 단추는 막대와 같은 줄에 선다. */
-#hud.bar-folded .pm-chat {
-  bottom: 14px;
 }
 
 /* ── 목록: 계정 줄(닉네임·골드·접속 수) 아래 두 줄 단추 ── */
@@ -374,7 +388,7 @@
   position: absolute;
   z-index: 2;
   left: 70px;
-  bottom: var(--bar-top);
+  bottom: var(--chat-at);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -438,15 +452,8 @@
 
 /* 인벤토리 단추 줄이 없어져 펫 창(남의 펫 창이 내 펫 창 없이 뜰 때 포함)은 아래 막대 바로 위로 내린다. */
 #hud.phone-menu .pet-status,
-#hud.phone-menu .pet-chip,
-#hud.phone-menu .chat {
+#hud.phone-menu .pet-chip {
   bottom: var(--bar-top);
-}
-
-/* 막대를 접으면 '채팅' 단추가 막대 줄로 내려가므로 말은 화면 왼쪽부터 쓴다. */
-#hud.bar-folded .pm-flash {
-  left: 8px;
-  max-width: min(320px, calc(100% - 16px));
 }
 
 /* 모험 맵 줄과 [귀환하기]는 화면 위로(계정 줄과 미니맵이 메뉴로 들어가 위가 비었다) */
@@ -486,6 +493,10 @@
  * 펫 창, 채팅, 채팅 띄우기를 내린다(막대와 7px). 621~900px는 막대가 179px, 그보다 넓으면 113px라 막대 자리 그대로 둔다.
  * 360px보다 좁으면 막대가 세 줄(225px)로 늘어나 내리지 않는다. 잰 값은 2026-12-22 개발 서버. */
 @media (min-width: 360px) and (max-width: 620px) {
+  #hud.phone-menu {
+    --chat-at: calc(var(--bar-full) - 34px);
+  }
+
   #hud.phone-menu:not(.bar-folded) {
     --bar-top: calc(var(--bottom-bar) - 34px);
   }
@@ -532,11 +543,8 @@
   /* 펫 창을 열어 두면 채팅 띄우기도 채팅 창처럼 펫 창 왼쪽까지만 쓴다(넘치는 말은 …로 줄임). '채팅' 단추 위에 선다. */
   #hud.phone-menu.pm-open-pet .pm-flash {
     left: 8px;
+    bottom: calc(var(--chat-at) + 44px);
     max-width: min(320px, calc(100% - 256px));
-  }
-
-  #hud.phone-menu.pm-open-pet:not(.bar-folded) .pm-flash {
-    bottom: calc(var(--bar-top) + 44px);
   }
 
   /* 그 폭은 좁아(360px 화면에서 104px) 한 줄로는 이름밖에 안 보이므로 말마다 세 줄까지 꺾는다. */
