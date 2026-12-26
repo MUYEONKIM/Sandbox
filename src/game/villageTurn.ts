@@ -49,19 +49,19 @@ export const VILLAGE_ART: Readonly<Record<string, { sign: { x: number; y: number
   'exchange-x': { sign: { x: 96, y: 5 } },
   'exchange-back': { sign: { x: 96, y: 9 } },
   'exchange-x-back': { sign: { x: 96, y: 9 } },
-  'villa/house': { sign: { x: 112, y: 6 } },
-  'villa/house-x': { sign: { x: 112, y: 5 } },
-  'villa/house-back': { sign: { x: 112, y: 10 } },
-  'villa/house-x-back': { sign: { x: 112, y: 10 } },
+  'villa/house': { sign: { x: 112, y: 7 } },
+  'villa/house-x': { sign: { x: 112, y: 6 } },
+  'villa/house-back': { sign: { x: 113, y: 12 } },
+  'villa/house-x-back': { sign: { x: 111, y: 12 } },
   'clinic': { sign: { x: 64, y: 2 } },
   'clinic-x': { sign: { x: 64, y: 2 } },
   'clinic-back': { sign: { x: 64, y: 2 } },
   'clinic-x-back': { sign: { x: 64, y: 2 } },
   // 주방(2026-12-24 다시 그림, ChatGPT 네 방향 그림에서 잰 굴뚝 끝). 문이 x면이라 -x가 회전 0이다. 이름표는 용마루 위(제가 정한 것).
-  'kitchen/house-x': { sign: { x: 68, y: 8 }, chimney: { x: 25, y: 9 } },
-  'kitchen/house': { sign: { x: 60, y: 8 }, chimney: { x: 41, y: 6 } },
-  'kitchen/house-x-back': { sign: { x: 60, y: 8 }, chimney: { x: 86, y: 7 } },
-  'kitchen/house-back': { sign: { x: 68, y: 8 }, chimney: { x: 96, y: 9 } },
+  'kitchen/house-x': { sign: { x: 68, y: 7 }, chimney: { x: 25, y: 6 } },
+  'kitchen/house': { sign: { x: 61, y: 10 }, chimney: { x: 42, y: 10 } },
+  'kitchen/house-x-back': { sign: { x: 60, y: 6 }, chimney: { x: 86, y: 7 } },
+  'kitchen/house-back': { sign: { x: 68, y: 7 }, chimney: { x: 96, y: 9 } },
 };
 
 /** 소품 뒷모습(2026-12-07 시작마을 후속, ChatGPT 그림). 눈 덮인 최종 그림이 없어 새 건물처럼 위 가장자리 규칙으로 눈을 얹는다. 우체통(xmas/)은 눈을 얹지 않는다. */

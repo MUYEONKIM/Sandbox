@@ -20,7 +20,7 @@ const VILLA_AWAY = (x: number, y: number): HillBuilding => ({
   w: 8,
   d: 6,
   name: '빌라',
-  door: { to: 'villa1', face: 'y', at: 5, nudge: 2, swing: { w: 17, h: 33, x: 82, y: 157, row: 233 } },
+  door: { to: 'villa1', face: 'y', at: 5, nudge: 2, swing: { w: 17, h: 34, x: 82, y: 163, row: 291 } },
 });
 
 /** 이 맵에 서는 건물들: 맵 자료에 적은 것과, 이 맵으로 옮긴 빌라 */

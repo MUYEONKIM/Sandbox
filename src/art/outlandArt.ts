@@ -438,10 +438,16 @@ function stampOf(image: CanvasImageSource & { width: number; height: number }, f
 }
 
 const talls = new Map<string, number>();
+/** 벽을 타일 줄에 맞추며 앞 모서리가 내려온 먼 집들(px). 세울 자리를 고를 때는 빼서 배치가 그대로다. */
+const LOWERED: Record<string, number> = {
+  'land/ct-far-b': 2, 'land/ct-far-c': 4, 'land/ct-far-d': 4,
+  'city/tw-far-e': 3, 'city/tw-far-f': 4, 'city/tw-far-g': 4,
+  'city/dn-far-a': 1, 'city/dn-far-b': 3, 'city/dn-far-c': 3, 'city/dn-far-d': 1,
+};
 /** 땅에서 그림 꼭대기까지(px) */
 function tallOf(name: SpriteName) {
   let tall = talls.get(name);
-  if (tall === undefined) talls.set(name, (tall = stampOf(sprite(name), groundPoint(name), false).tall));
+  if (tall === undefined) talls.set(name, (tall = stampOf(sprite(name), groundPoint(name), false).tall - (LOWERED[name.replace(/-x$/, '')] ?? 0)));
   return tall;
 }
 
