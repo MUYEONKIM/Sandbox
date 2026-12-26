@@ -1,5 +1,7 @@
 import { element } from './dom';
 import { sound } from '../sound/engine';
+import { helpButton } from './help';
+import { setTouchMode, touchMode, type TouchMode } from './touch';
 import './phoneMenu.css';
 
 /**
@@ -9,7 +11,7 @@ import './phoneMenu.css';
  * - 늘 떠 있던 계정 줄·미니맵·채팅·펫 창·현상범·인벤토리 단추를 오른쪽 위 메뉴 단추 하나로 모은다. 닫혀 있을 때 화면에 남는 것은
  *   메뉴 단추, 아래 막대, 위 가운데 모험 줄과 [귀환하기]뿐이다.
  * - 목록 맨 위는 계정 줄(닉네임·골드·접속 수), 그 아래 단추: 지도, 대륙 지도(언덕 맵과 시작마을에서, 2026-12-22), 채팅, 인벤토리(모험 맵에서는 숨김), 펫,
- *   우편함(안 읽은 편지가 있을 때), 현상범(현상범이 있을 때), 소리, 로그아웃.
+ *   우편함(안 읽은 편지가 있을 때), 현상범(현상범이 있을 때), 소리, 로그아웃. 맨 아래 줄은 조작 방식(2026-12-26, 누르기·당기기).
  * - 지도·채팅·펫·현상범은 누르면 원래 자리에 열리고, 다시 누르거나 그 창의 접기 단추로 닫는다. 열어 둔 창은 이 기기에 남긴다(처음에는 모두 닫힘).
  * - 채팅 창이 닫혀 있으면 남의 사람 채팅을 아래 막대 위 왼쪽에 두 줄까지 5초 띄우고, 메뉴 단추의 점과 '채팅' 단추의 숫자로 센다(펫 줄은 띄우지 않음).
  * - 목록이 열린 동안 목록 밖을 누르면 목록만 닫히고 그 누름은 게임에 가지 않는다(투명한 막). 게임은 멈추지 않는다.
@@ -141,6 +143,7 @@ export class PhoneMenu {
       }),
     );
     item('signout', '로그아웃', () => host.signOut());
+    this.controlRow();
 
     // 창의 접기 단추(−/+)는 휴대폰 메뉴에서는 그 창을 닫는다. 창 자신의 단추 처리보다 먼저 받는다.
     root.addEventListener(
@@ -169,6 +172,35 @@ export class PhoneMenu {
 
   closeList() {
     this.setList(false);
+  }
+
+  /** 조작 방식: 고른 단추를 눌린 모양으로 보인다. */
+  private controlRow() {
+    const row = element('pm-control', this.list);
+    element('pm-control-label', row, 'span').textContent = '조작 방식';
+    const options: readonly (readonly [TouchMode, string])[] = [
+      ['tap', '누르기'],
+      ['pull', '당기기'],
+    ];
+    const buttons = options.map(([mode, label]) => {
+      const button = element(`pm-mode pm-mode-${mode}`, row, 'button') as HTMLButtonElement;
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        setTouchMode(mode);
+        paint();
+      });
+      return { mode, button };
+    });
+    const paint = () => {
+      for (const { mode, button } of buttons) {
+        const on = mode === touchMode();
+        button.classList.toggle('chosen', on);
+        button.setAttribute('aria-pressed', String(on));
+      }
+    };
+    paint();
+    helpButton(row, 'control', { place: 'inline', anchor: this.list });
   }
 
   /** 남의 사람 채팅 한 줄(ChatBox.onPeople). 채팅 창이 닫혀 있으면 띄우고 센다. */

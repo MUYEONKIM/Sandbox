@@ -7,6 +7,7 @@ import type { MapId } from '../game/maps';
  * 안내 문구를 넣지 않는 규칙(2026-11-18)에서 '?'를 누른 설명만 사용자가 예외로 두었다. 건물 자리나 버튼 이름이 바뀌면 이 글도 같이 본다.
  */
 export type HelpId =
+  | 'control'
   | 'mine'
   | 'stall'
   | 'cooking'
@@ -61,6 +62,16 @@ export interface HelpText {
 
 export const HELP_TEXT: Record<HelpId, HelpText> = {
   // ── 처음 길잡이와 내 정보 ──
+  control: {
+    title: '조작 방식',
+    lines: [
+      '누르기: 누른 곳까지 달려갑니다.',
+      '당기기: 화면에 손가락을 대고 당기면 그쪽으로 걷고, 멀리 당기면 달립니다. 손을 떼면 멈춥니다.',
+      '사람, 문, 물건, 자원은 두 방식 모두 짧게 누릅니다. 블록은 오래 누르면 회수합니다.',
+      '당기기에서는 걷는 동안 다른 손가락으로 누를 수 있고, 바로 앞의 낮은 벽을 누르면 넘어갑니다.',
+      '고른 방식은 이 기기에 남습니다.',
+    ],
+  },
   town: {
     title: '시작마을',
     lines: [

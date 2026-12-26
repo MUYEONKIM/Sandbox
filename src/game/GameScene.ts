@@ -383,7 +383,8 @@ import type { CoopWindow } from '../ui/coop';
 import { Modal } from '../ui/modal';
 import { mapHelp } from '../ui/helpText';
 import { element } from '../ui/dom';
-import { byInput, TOUCH } from '../ui/touch';
+import { byInput, TOUCH, touchMode } from '../ui/touch';
+import { PULL_PX, Stick } from './stick';
 import { sound } from '../sound/engine';
 import { bgmForMap, isBossYard, toggleSfx, weaponSfx, zoneBgm, type SfxKey } from '../sound/catalog';
 import { BGM_FADE } from '../sound/engine';
@@ -1226,7 +1227,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.walkTo(tile);
     },
     toast: (title, detail) => void this.hud.toast(title, detail ?? ''),
-    held: () => this.keys.workHeldSince !== null || this.input.manager.pointers.some((p) => p.isDown && !p.rightButtonDown()),
+    held: () => this.keys.workHeldSince !== null || this.input.manager.pointers.some((p) => p.isDown && !p.rightButtonDown() && !this.stick?.pulls(p)),
     hp: (hp) => this.onHp(this.session.profile.id, hp, null),
     exp: (level, exp) => this.gainExp(level, exp),
     float: (text, x, y) => this.floatGold(text, x, y),
@@ -1320,13 +1321,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private route: Tile[] = [];
   private routeGoal: Tile | null = null;
   private routeMarker!: Phaser.GameObjects.Graphics;
-  /** 휴대폰에서 다른 플레이어나 몬스터를 눌러 공격을 시작했으면 손을 뗄 때까지 연사한다. */
-  private touchFiring = false;
+  /** 휴대폰에서 다른 플레이어나 몬스터를 눌러 공격을 시작한 손가락. 뗄 때까지 연사한다. */
+  private firing: Phaser.Input.Pointer | null = null;
+  /** 휴대폰 당기기(2026-12-26, stick.ts). 손가락 화면에서만 만들고, 조작 방식이 '당기기'일 때만 손가락을 맡긴다. */
+  private stick: Stick | null = null;
+  /** 당기기에서 무기를 겨눈 각도: 공격하는 손가락이나 걷는 쪽이고, 둘 다 없으면 마지막 것이다. */
+  private aimed = 0;
+  /** 지금 맵을 옮기는 것이 길 끝에서 걸어 넘어가는 것인지(travel의 onFoot) */
+  private crossing = false;
   /**
    * 휴대폰에서 누르고 있는 손가락: 누른 화면 자리, 그 자리의 맵 좌표, 누른 시각, 길게 누르기를 이미 봤는지.
    * 손을 떼면 누르기(걷기, 놓기, 일하기), 오래 누르면 블록 회수다. 맵 좌표는 누를 때 정한다(걷는 동안 화면이 따라 움직여서).
    */
-  private press: { x: number; y: number; wx: number; wy: number; at: number; checked: boolean } | null = null;
+  private press: { pointer: Phaser.Input.Pointer; x: number; y: number; wx: number; wy: number; at: number; checked: boolean } | null = null;
   /** 휴대폰에서 자원을 눌러 걸어가는 중이면 그 자원 칸. 닿으면 일을 시작한다. */
   private workGoal: Tile | null = null;
   /** 두 손가락으로 화면을 확대·축소하는 중이면 기준 거리(화면 px), 아니면 null */
@@ -1774,10 +1781,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 휴대폰은 두 손가락을 벌리거나 모아 같은 단계로 바꾼다(2026-11-18 휴대폰 고치기, 에이전트가 정함). 두 번째 손가락을 받으려고 터치 하나를 더 둔다.
     this.input.addPointer(1);
     this.forge.onOre = () => void this.mine.openShop();
-    this.input.on('pointermove', () => this.updatePinch());
+    if (TOUCH) this.keys.stick = this.stick = new Stick(document.getElementById('hud')!);
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      this.updatePinch();
+      if (this.pulling && pointer.wasTouch) this.touchMove(pointer);
+    });
 
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      // 맵을 옮기거나 화면이 도는 동안 댄 손가락도 끝난 뒤에 당길 수 있게 맡아 둔다.
+      if (this.pulling && pointer.wasTouch && (this.traveling || this.turnMotion.busy)) this.stick?.arm(pointer);
       if (!this.canAct && !this.chat.isOpen) return;
       // 화면이 도는 동안(0.25초)에는 누른 자리가 보이는 그림과 맞지 않아 누르기를 받지 않는다(제가 정한 것).
       if (this.turnMotion.busy) return;
@@ -1791,12 +1804,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc() && !this.clickPet() && !this.clickFriend()) this.useSelectedItem();
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      this.touchFiring = false;
-      if (pointer.wasTouch) this.touchUp();
+      if (this.firing === pointer) this.firing = null;
+      this.stick?.up(pointer);
+      if (pointer.wasTouch) this.touchUp(pointer);
     });
     // 손가락이 화면 밖(창이나 버튼 위)에서 떨어지면 누르기로 치지 않는다.
-    this.input.on('pointerupoutside', () => {
-      this.touchFiring = false;
+    this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
+      this.firing = null;
+      this.stick?.up(pointer);
       this.press = null;
     });
 
@@ -5268,6 +5283,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.stepFloorJob();
     this.stepFloorBaker();
     this.snow.update(time);
+    if (this.stick?.live) this.watchStick(this.stick);
     this.advancePlayer(delta);
     this.easeTurnCamera(delta);
     this.trackPetActivity(delta);
@@ -5596,10 +5612,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private touchDown(pointer: Phaser.Input.Pointer) {
     const { pointer1, pointer2 } = this.input;
-    if (pointer1.isDown && pointer2.isDown) {
+    const stick = this.pulling ? this.stick : null;
+    // 당기기: 먼저 댄 손가락이 당기거나 공격하거나 캐는 중이면 둘째 손가락은 따로 일하고, 가만히 있으면 확대·축소다.
+    const first = this.press?.pointer;
+    if (pointer1.isDown && pointer2.isDown && (!stick || (first && first !== pointer && stick.rests(first)))) {
       // 두 손가락: 화면 확대·축소만 한다. 누르기와 연사는 멈춘다.
       this.press = null;
-      this.touchFiring = false;
+      this.firing = null;
+      stick?.drop();
       this.pinch = Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y);
       return;
     }
@@ -5608,6 +5628,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.mine.press(w.x, w.y, (x, y) => this.groundAtPoint(x, y))) {
       this.press = null;
       this.clearRoute();
+      // 바위 위에 댄 손가락도 당기면 걷는다(캐기는 mine의 held가 멈춘다).
+      stick?.arm(pointer);
       return;
     }
     const arm = this.inventory.selectedArm;
@@ -5615,18 +5637,49 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.press = null;
       this.clearRoute();
       this.workGoal = null;
-      this.touchFiring = true;
+      this.firing = pointer;
       this.attack(arm);
       return;
     }
-    this.press = { x: pointer.x, y: pointer.y, wx: w.x, wy: w.y, at: this.time.now, checked: false };
+    stick?.arm(pointer);
+    this.press = { pointer, x: pointer.x, y: pointer.y, wx: w.x, wy: w.y, at: this.time.now, checked: false };
   }
 
-  private touchUp() {
-    const press = this.press;
-    this.press = null;
+  private touchUp(pointer: Phaser.Input.Pointer) {
     this.pinch = null;
-    if (press && this.canAct) this.tap(press.wx, press.wy);
+    const press = this.press;
+    if (press?.pointer !== pointer) return;
+    this.press = null;
+    // 전화처럼 화면이 손가락을 빼앗은 것(touchcancel)은 누르기로 치지 않는다.
+    if (pointer.wasCanceled || !this.canAct) return;
+    this.tap(press.wx, press.wy);
+    // 당겨 걷는 중에 멀리 있는 사람이나 물건을 눌렀으면 당기기를 놓고 그쪽으로 간다(그대로 두면 다음 걸음이 길을 지운다).
+    if (this.route.length && this.stick?.live) this.stick.drop();
+  }
+
+  /** 조작 방식이 '당기기'인지(손가락 화면에서만) */
+  private get pulling() {
+    return this.stick !== null && touchMode() === 'pull';
+  }
+
+  /** 당기기를 시작해도 되는지: 창, 탈것, 물고기를 당기는 중에는 안 된다. */
+  private get canPull() {
+    return this.canAct && !this.transit.locked && !this.fishing.locked;
+  }
+
+  /** 당기기: 손가락이 움직였다. PULL_PX를 넘으면 짧게 누르기가 아니고, 맡은 손가락이면 그쪽으로 걷는다. */
+  private touchMove(pointer: Phaser.Input.Pointer) {
+    const press = this.press;
+    if (press?.pointer === pointer && Math.hypot(pointer.x - press.x, pointer.y - press.y) > PULL_PX) this.press = null;
+    const stick = this.stick!;
+    if (stick.pulls(pointer)) stick.move(pointer, true);
+    else if (stick.rests(pointer)) stick.move(pointer, this.canPull);
+  }
+
+  /** 당기는 동안 매 프레임: 창이 열리거나 맵을 옮기거나 탈것에 타면 멈춘다. 길 끝에서 이어진 맵으로 걸어 넘어갈 때는 그대로 둔다. */
+  private watchStick(stick: Stick) {
+    if (this.canPull || (this.traveling && this.crossing)) stick.paint();
+    else stick.drop();
   }
 
   /** 두 손가락 사이가 처음보다 PINCH_STEP배 넘게 벌어지거나 좁아지면 배율을 한 단계 바꾸고 그 거리를 새 기준으로 삼는다. */
@@ -5688,7 +5741,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const press = this.press;
     if (!press || press.checked || time - press.at < LONG_PRESS_MS) return;
     press.checked = true;
-    const pointer = this.input.activePointer;
+    const { pointer } = press;
     if (!pointer.isDown || Math.hypot(pointer.x - press.x, pointer.y - press.y) > PRESS_SLOP_PX || !this.canAct) return;
     this.pointAt(press.wx, press.wy);
     const target = this.hoveredCollect() ?? this.reachableDecor() ?? this.reachableFloor();
@@ -5749,7 +5802,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.tapJump(goal)) return;
     // 손이 닿지 않는 앉을 자리를 눌렀으면 옆 칸까지 걸어가서 앉는다.
     if (propSeatAt(this.mapId, goal.x, goal.y) || (isTower(this.mapId) && this.usableAt(goal)?.kind === 'seat')) this.seatGoal = goal;
+    if (this.pulling && !this.seatGoal && !this.walksTo(goal)) return;
     this.walkTo(goal);
+  }
+
+  /** 당기기에서 짧게 눌러 걸어가는 칸: 문과 포탈, 우편함, 떨어진 물건. 빈 땅과 길 끝은 당겨서 간다. */
+  private walksTo({ x, y }: Tile) {
+    const portal = this.world.portalAt(x, y);
+    return (portal !== undefined && !portal.edge) || this.away.isMailbox({ x, y }) || this.drops.at(x, y).length > 0;
   }
 
   /** 누른 칸에 든 것을 쓴다: 농장 칸이면 심기·거두기(좌클릭과 같음), 블록을 들었으면 손 닿는 칸에 놓기. 한 일이 있으면 true */
@@ -5905,6 +5965,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private tapJump(goal: Tile) {
     if (this.me.moving || this.me.jumping) return false;
     const from = this.me.tile;
+    // 당기기에서는 짧게 눌러 걷지 않으므로 바로 앞의 벽을 눌러도 넘고, 돌아가는 길이 있는지 보지 않는다.
+    const pulling = this.pulling;
+    if (pulling && Math.max(Math.abs(goal.x - from.x), Math.abs(goal.y - from.y)) === 1) goal = { x: 2 * goal.x - from.x, y: 2 * goal.y - from.y };
     const dx = goal.x - from.x;
     const dy = goal.y - from.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== JUMP_TILES || (dx % JUMP_TILES) || (dy % JUMP_TILES)) return false;
@@ -5912,9 +5975,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.world.isWalkable(from.x + dir.dx, from.y + dir.dy)) return false;
     const landing = this.jumpLanding(from, dir);
     if (landing.x !== goal.x || landing.y !== goal.y) return false;
-    const path = findPath(this.world, from, goal);
-    const last = path[path.length - 1];
-    if (last && last.x === goal.x && last.y === goal.y) return false;
+    if (!pulling) {
+      const path = findPath(this.world, from, goal);
+      const last = path[path.length - 1];
+      if (last && last.x === goal.x && last.y === goal.y) return false;
+    }
     this.jump(dir);
     return true;
   }
@@ -6283,6 +6348,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private async adventureFight(zone: string, monster: FieldMonster) {
     if (this.advBusy) return;
     this.advBusy = true;
+    // 전투 화면에서는 게임 루프가 쉬어 watchStick이 돌지 않으므로 당기던 손가락을 여기서 놓는다.
+    this.stick?.drop();
     // 정보 칸 레벨 업 막대(마을 레벨 등)나 위 HUD 금화 오르기가 돌고 있으면 끝 모습으로 가고 싸운다. 장신구 바꾸기 목록은 닫는다.
     this.hud.finishLevel();
     this.advField?.finishGold();
@@ -6685,6 +6752,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 이때는 화면 방향도 들고 간다. 맵마다 기억한 방향이 다르면 누르던 키가 온 쪽을 가리켜 길 끝에서 두 맵을 오락가락하기 때문이다.
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false) {
+    this.crossing = onFoot;
     this.clearRoute();
     this.workGoal = null;
     this.press = null;
@@ -7224,7 +7292,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private pointerWorld() {
-    const pointer = this.input.activePointer;
+    const pointer = this.firing ?? this.input.activePointer;
     return this.cameras.main.getWorldPoint(pointer.x, pointer.y);
   }
 
@@ -7245,9 +7313,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showAmmo();
     }
     if (!arm) return;
+    // 당기기: 걷는 손가락 쪽이 아니라 걷는 쪽을 겨눈다. 공격하는 손가락이 있으면 그쪽이다.
+    if (this.pulling && !this.firing) {
+      this.me.aim((this.aimed = this.stick?.angle ?? this.aimed));
+      return;
+    }
     const w = this.pointerWorld();
     const { x, y } = this.me.sprite;
-    this.me.aim(Math.atan2(w.y - (y - BULLET_HEIGHT), w.x - x));
+    this.me.aim((this.aimed = Math.atan2(w.y - (y - BULLET_HEIGHT), w.x - x)));
   }
 
   /** 고른 무기나 그 단계가 바뀌면(칸 넘기기, 강화, 팔기·파괴) 횃불과 같은 묶음(TORCH_ANNOUNCE_MS)으로 같은 맵에 알린다(weapon-glow.md 14-3). */
@@ -7264,8 +7337,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const arm = this.inventory.selectedArm;
     if (!arm || !WEAPONS[arm.kind].auto || !this.canAct) return;
     // 휴대폰은 걸으려고 누른 손가락으로 쏘지 않도록 플레이어를 눌렀을 때만 연사한다.
-    if (this.input.activePointer.wasTouch && !this.touchFiring) return;
-    if (this.input.activePointer.leftButtonDown()) this.attack(arm);
+    const pointer = this.firing ?? this.input.activePointer;
+    if (pointer.wasTouch && !this.firing) return;
+    if (pointer.leftButtonDown()) this.attack(arm);
   }
 
   private useSelectedItem() {
