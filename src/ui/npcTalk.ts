@@ -135,6 +135,8 @@ export interface NpcTalkOptions {
   intro?: (screen: VnScreen, box: HTMLElement, alive: () => boolean, place: () => void) => Promise<void>;
   /** 오늘 이 NPC의 부탁(없으면 평소 인사말) */
   favor?: NpcTalkFavor;
+  /** 친해진 NPC: [같이 다니기]를 누르면(없으면 단추 없음) */
+  together?: () => void;
   /** 직업 NPC: [업무 창으로]를 누르면 */
   toWork?: () => void;
   /** 그 단추의 이름(가게를 여는 사람은 '물건 보기'). 없으면 '업무 창으로' */
@@ -669,6 +671,13 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
         });
       }
       return false;
+    });
+  }
+  if (options.together) {
+    const { together } = options;
+    modal.button('같이 다니기', () => {
+      // 창이 닫힌 뒤에 시작한다(닫힐 때 GameScene이 대화 상태를 비운다).
+      window.setTimeout(together, 0);
     });
   }
   if (options.toWork) {

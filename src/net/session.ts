@@ -16,6 +16,7 @@ import type { TendAct } from '../ui/farmPanel';
 import type { Quote } from '../game/market';
 import { isTitleId, type MyTitles, type TitleKind } from '../game/titles';
 import type { RideNote } from '../game/otherRides';
+import { parseMate, type MateNote } from './mates';
 import type { HeldArm } from '../game/weaponGlow';
 import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from '../game/pets';
 import { isPetAct, type PetAct } from './pets';
@@ -191,6 +192,8 @@ export interface PlayerMove {
   petName: string | null;
   /** 탄 탈것(2026-12-26). 타지 않았거나 옛 화면이면 null이다. 모르는 탈것이면 그리지 않는다. */
   ride: RideNote | null;
+  /** 데리고 다니는 사람(2026-12-26). 없거나 옛 화면이면 null이다. */
+  mate: MateNote | null;
 }
 
 /** 가구를 쓰는 자세 */
@@ -378,6 +381,10 @@ export interface SessionEvents {
   currentPet(): { kind: PetKind; mood: SentMood; name: string | null } | null;
   /** 지금 탄 탈것(이동 알림과 접속 명단에 싣는다). 타지 않았으면 null */
   currentRide(): RideNote | null;
+  /** 데리고 다니는 사람(이동 알림과 접속 명단에 싣는다). 없으면 null */
+  currentMate(): MateNote | null;
+  /** 이 사람(id)이 쉬다가 돌아왔거나 막았다: 그 사람을 데리고 다니던 모습은 모두 끝난다. */
+  onMateEnd(id: string): void;
   /** 같은 맵 사람(id)이 남의 펫(owner의 펫)을 돌봤다(2026-11-30 ③). 그 펫의 돌보기 동작과, 내 펫이면 값 다시 읽기에 쓴다. */
   onPetCare(id: string, owner: string, act: PetAct): void;
   onMove(move: PlayerMove): void;
@@ -532,6 +539,7 @@ export function parseMove(value: unknown): PlayerMove | null {
     arm: parseArm((m as { arm?: unknown }).arm),
     ...parsePet((m as { pet?: unknown }).pet, (m as { petMood?: unknown }).petMood, (m as { petName?: unknown }).petName),
     ride: parseRide((m as { ride?: unknown }).ride),
+    mate: parseMate((m as { mate?: unknown }).mate),
   };
 }
 
@@ -747,6 +755,9 @@ export class GameSession {
       .on('broadcast', { event: 'chat' }, ({ payload }) => {
         const message = parseChat(payload, true);
         if (message) events.onChat(message);
+      })
+      .on('broadcast', { event: 'mate-end' }, ({ payload }) => {
+        if (typeof payload?.id === 'string') events.onMateEnd(payload.id);
       })
       .on('broadcast', { event: 'bounty' }, ({ payload }) => {
         const bounty = parseBounty(payload);
@@ -1103,6 +1114,7 @@ export class GameSession {
       rich: this.rich,
       // 타지 않았으면 싣지 않는다(알림 크기를 늘리지 않게).
       ride: this.events.currentRide() ?? undefined,
+      mate: this.events.currentMate() ?? undefined,
     };
   }
 
@@ -1113,6 +1125,11 @@ export class GameSession {
   setLookVer(ver: number) {
     if (ver === this.lookVer) return;
     this.lookVer = ver;
+    this.tellState();
+  }
+
+  /** 서 있는 채 바뀐 것(꾸밈, 데리고 다니는 사람)을 같은 맵 사람들에게 바로 한 번 알리고 접속 명단을 고친다. */
+  tellState() {
     this.refreshPresence();
     if (this.joined && this.channel && this.others > 0) void this.channel.send({ type: 'broadcast', event: 'move', payload: this.myState(0, 'walk') });
   }

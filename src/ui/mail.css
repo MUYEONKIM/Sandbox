@@ -284,6 +284,15 @@
   text-align: center;
 }
 
+.mail-card .modal-buttons {
+  flex-wrap: wrap;
+}
+
+.mail-card .modal-button {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
 @media (max-width: 600px) {
   .mail-count {
     min-width: 16px;

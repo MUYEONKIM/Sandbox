@@ -290,6 +290,30 @@ export class NpcCrew {
     return this.list;
   }
 
+  /** 나와 다니는 NPC(talkId): 내 화면의 원래 자리에서는 그림과 이름표를 숨긴다. 가게를 지키는 사람이면 그 자리를 F나 누르기로 쓰는 것은 그대로다. */
+  private outId: string | null = null;
+
+  setOut(id: string | null) {
+    if (id === this.outId) return;
+    this.outId = id;
+    for (const npc of this.list) this.dressOut(npc);
+  }
+
+  isOut(npc: Npc) {
+    return this.outId !== null && talkId(npc.spec.id) === this.outId;
+  }
+
+  private dressOut(npc: Npc) {
+    const out = this.isOut(npc);
+    npc.image.setVisible(!out);
+    if (!npc.silent) this.tags.setHidden(npc.tag, out);
+  }
+
+  /** 말을 걸거나 누를 수 없는 사람: 이름을 아직 모르거나, 나와 다니는 중이고 맡은 창이 없음 */
+  private skips(npc: Npc) {
+    return npc.silent || (this.isOut(npc) && !npc.spec.opens);
+  }
+
   /** 맵에 들어올 때 NPC를 세우고 이름표를 단다. */
   show(id: MapId) {
     const specs = npcsOf(id);
@@ -317,7 +341,9 @@ export class NpcCrew {
       const tag = `npc-${id}-${spec.id}`;
       const silent = !!spec.sheet;
       if (!silent) this.tags.add(tag, spec.name, 'npc');
-      this.list.push({ spec, image, tag, silent, flip, frame: this.idle, step: -1, nextAt: now + gap() });
+      const npc: Npc = { spec, image, tag, silent, flip, frame: this.idle, step: -1, nextAt: now + gap() };
+      this.list.push(npc);
+      if (this.outId) this.dressOut(npc);
     }
     this.nameSilent(visit, NAMES_RETRY_MS);
   }
@@ -340,6 +366,7 @@ export class NpcCrew {
         npc.spec = { ...npc.spec, name };
         npc.silent = false;
         this.tags.add(npc.tag, name, 'npc');
+        if (this.outId) this.dressOut(npc);
       }
     });
   }
@@ -419,7 +446,7 @@ export class NpcCrew {
     let bestDist = Infinity;
     let bestAim = -Infinity;
     for (const npc of this.list) {
-      if (npc.silent || !inTalkRange(npc.spec, me)) continue;
+      if (this.skips(npc) || !inTalkRange(npc.spec, me)) continue;
       const dx = npc.spec.x - me.x;
       const dy = npc.spec.y - me.y;
       const dist = Math.hypot(dx, dy);
@@ -437,7 +464,7 @@ export class NpcCrew {
   hit(wx: number, wy: number): Npc | undefined {
     let best: Npc | undefined;
     for (const npc of this.list) {
-      if (npc.silent) continue;
+      if (this.skips(npc)) continue;
       const { x, y, depth } = npc.image;
       if (wx < x - NPC_W / 2 || wx >= x + NPC_W / 2 || wy < y - NPC_FOOT_Y || wy > y + NPC_H - NPC_FOOT_Y) continue;
       if (!best || depth > best.image.depth) best = npc;
@@ -458,7 +485,7 @@ export class NpcCrew {
 
   /** 화면(+32px) 안에 있는 NPC(먼저 말 걸기, chatter.ts) */
   visible(view: Phaser.Geom.Rectangle): Npc[] {
-    return this.list.filter((npc) => !npc.silent && this.onScreen(npc, view));
+    return this.list.filter((npc) => !npc.silent && !this.isOut(npc) && this.onScreen(npc, view));
   }
 
   /** 다인 대화 한 턴(scenes.ts SceneStage): 정해진 줄을 ms 동안 */

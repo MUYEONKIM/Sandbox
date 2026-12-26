@@ -211,6 +211,12 @@ import { alphaMask, opaqueAt } from './alphaMask';
 import { Avatar, TEAM_H, TEAM_W } from './avatar';
 import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type Look, type LookPose } from './look';
 import { lookCache } from './lookCache';
+import { Mates, mateTag } from './mates';
+import { MyMate } from './myMate';
+import { npcBodySheet, readyNpcBody } from './npcBody';
+import { residentLook, residentSpec } from './residents';
+import { lookTextures } from './lookTextures';
+import type { MateNote } from '../net/mates';
 import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
 import type { PetCare } from './petCare';
 import { petNameOf, type PetKind, type SentMood } from './pets';
@@ -570,6 +576,8 @@ interface OtherPetTag {
   talking: boolean;
 }
 const PORTAL_TAG_HEIGHT = 44;
+/** 데리고 다니는 사람의 이름표를 주인 이름표 위에 쌓는 거리(맵 px) */
+const MATE_TAG_NEAR = { x: 48, y: 32 };
 const PORTAL_FRAME_MS = 100;
 
 /** 대화창 뒤에 까는 게임 화면의 가로 크기와 흐린 정도(제가 정한 것) */
@@ -1029,6 +1037,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.rideStart = Math.round(this.serverNow());
       // 탈것 id, 탄 때, 자리 번호를 이동 알림 하나에 실어 한 번 보낸다. 타는 동안에는 더 보내지 않는다.
       this.session.sendMove(this.me.tile.x, this.me.tile.y, 0);
+      this.myMate.arrived(this.transit.now?.id ?? null);
     },
     riders: () => this.ridersOf(this.session.profile.id, this.me),
     pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
@@ -3959,7 +3968,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const view of [this.transit.view, ...[...this.others.keys()].map((id) => this.otherRides.of(id))]) {
       if (view) for (const part of view.parts) stand(part, () => ({ x: view.car.x, y: view.car.y }));
     }
-    for (const avatar of [this.me, ...this.others.values()]) {
+    for (const avatar of [this.me, ...this.others.values(), ...[...this.mates.all.values()].map((mate) => mate.avatar)]) {
       const foot = () => this.turnFootOf(avatar);
       for (const part of avatar.turnParts()) stand(part as TurnThing, foot);
       const pet = avatar.pet;
@@ -4451,6 +4460,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 사람·펫: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고르고, 앉은 사람은 자세를 다시 입힌다(앉는 자리는 보이는 그림의 자리).
     this.me.refaceView();
     for (const avatar of this.others.values()) avatar.refaceView();
+    for (const mate of this.mates.all.values()) mate.avatar.refaceView();
     this.fishing.relayout();
     if (this.seated) this.applyPose(this.me, this.seated.kind);
     for (const [who, pose] of this.otherPoses) {
@@ -4924,6 +4934,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private clearMap(to: MapId) {
     this.otherRides.clear();
+    this.mates.clear();
     for (const [id, avatar] of this.others) {
       avatar.destroy();
       this.tags.remove(id);
@@ -5075,6 +5086,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.checkHush(time);
     if (time >= this.npcMarksAt) this.refreshNpcMarks(time);
     for (const avatar of this.others.values()) avatar.update(delta);
+    if (this.mates.all.size) this.mates.update(delta);
+    this.myMate.watch(this.me.tile);
     this.updateVision();
     this.bullets.update(delta);
     this.monsters?.update(delta);
@@ -5130,12 +5143,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private passenger(avatar: Avatar, tag: string | null): Passenger {
     return {
       seat: (at) => {
+        // 타고 있는 동안 치운 사람(헤어짐, 맵을 떠남)은 건드리지 않는다.
+        if (!avatar.sprite.scene) return;
         if (!at) return avatar.setPosture(null);
         const frame = at.back ? 'sitBack' : 'sit';
         const { w, h, ax, ay } = lookBody().frames[frame];
         avatar.setPosture({ kind: 'sit', frame, x: Math.round(at.x), y: Math.round(at.y), originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
       },
       hide: (hidden) => {
+        if (!avatar.sprite.scene) return;
         avatar.setHidden(hidden);
         if (tag) this.tags.setHidden(tag, hidden);
       },
@@ -5144,7 +5160,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 탈것에 함께 타는 사람들: 그 사람이 첫째 */
   private ridersOf(id: string, avatar: Avatar): Passenger[] {
-    return [this.passenger(avatar, id === this.session.profile.id ? id : null)];
+    const mine = id === this.session.profile.id;
+    const riders = [this.passenger(avatar, mine ? id : null)];
+    const mate = this.mates.of(id);
+    if (mate) {
+      mate.aboard = true;
+      riders.push(this.passenger(mate.avatar, null));
+    }
+    return riders;
   }
 
   /** 밤에 탈것을 따라가는 빛(HillRide.lit): 타는 사람마다 하나. 맵에 들어와 처음 쓸 때 만들고 그 뒤로는 옮기기만 하며, 내린 사람의 것은 다음 사람이 쓴다. */
@@ -6494,6 +6517,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.clearMap(to);
       this.showMap(to);
       this.me.teleport(tile);
+      this.showMyMate();
+      this.myMate.arrived();
       if (!onFoot) this.keys.releaseDirections();
       this.drawRange();
       void this.session.changeMap(to, tile.x, tile.y);
@@ -6665,6 +6690,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 케이블카나 유람선 안에 있어 보이지 않는 사람의 이름표는 탈것 위에 둔다.
       if (ride && !ride.ride.seat) place(id, ride.car.x, ride.car.y - ride.car.height - 2);
       else placeAvatar(id, avatar);
+    }
+    for (const mate of this.mates.all.values()) {
+      // 케이블카나 유람선 안에 나와 함께 있으면 탈것 위에 둔다(내 이름표는 숨어 있다). 남의 것은 주인 이름표만 남긴다.
+      const car = mate.avatar.isHidden && mate.ownerId === this.session.profile.id ? this.transit.view?.car : undefined;
+      mate.showTag(!mate.avatar.isHidden || !!car);
+      if (car) place(mate.tag, car.x, car.y - car.height - 2);
+      else {
+        // 나란히 서면 이름이 겹치므로 주인 이름표 바로 위에 쌓는다.
+        const { sprite: body } = mate.avatar;
+        const { sprite: lead } = mate.owner;
+        const close = Math.abs(body.x - lead.x) < MATE_TAG_NEAR.x && Math.abs(body.y - lead.y) < MATE_TAG_NEAR.y;
+        place(mate.tag, body.x, (close ? Math.min(body.y, lead.y - mate.overOwner / cam.zoom) : body.y) - HEAD_HEIGHT);
+      }
     }
     for (const { image, tag } of this.portalSprites) place(tag, image.x, image.y - PORTAL_TAG_HEIGHT);
     for (const { tag, x, y } of this.signs) place(tag, x, y);
@@ -7444,7 +7482,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     const w = this.pointerWorld();
     // NPC 위에서는 손가락 커서이고 설치 미리보기를 띄우지 않는다(누르면 말을 건다, 2026-11-28). 커서는 바뀔 때만 바꾼다.
-    const overNpc = this.npcs.hit(w.x, w.y) !== undefined || this.residents.hit(w.x, w.y) !== undefined;
+    const overNpc = this.npcs.hit(w.x, w.y) !== undefined || this.residents.hit(w.x, w.y) !== undefined || (this.myMate.note !== null && this.mates.hit(this.session.profile.id, w.x, w.y) !== null);
     if (overNpc !== this.npcHover) {
       this.npcHover = overNpc;
       this.input.setDefaultCursor(overNpc ? 'pointer' : '');
@@ -8456,7 +8494,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   eatSnack({ food, npc, line }: Eaten) {
     const map = this.mapId;
     this.me.eat(food.id, eatSound, () => {
-      const keeper = this.npcs.all.find(({ spec }) => spec.id === npc);
+      const keeper = this.npcs.all.find((each) => each.spec.id === npc && !this.npcs.isOut(each));
       if (!line || this.mapId !== map) return;
       if (keeper) this.npcs.sceneSay(keeper, line, npcBubbleMs(line));
       else {
@@ -8464,12 +8502,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (sign) this.tags.say(`sign-${sign}`, line, npcBubbleMs(line));
       }
     });
+    this.mates.of(this.session.profile.id)?.avatar.eat(food.id);
     this.session.sendSnack(food.id);
   }
 
   /** 다른 사람이 가게에서 음식을 사 먹는다 */
   onSnack(id: string, food: string) {
     this.others.get(id)?.eat(food);
+    this.mates.of(id)?.avatar.eat(food);
   }
 
   /**
@@ -8614,6 +8654,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkTo(npc: Npc) {
     this.npcGoal = null;
     this.stopWork();
+    // 나와 다니는 사람이 맡은 자리: 이야기 없이 그 창을 바로 연다.
+    if (this.npcs.isOut(npc)) {
+      if (npc.spec.opens) this.openNpcWindow(npc.spec.opens, null);
+      return;
+    }
     this.openJobTalk(npc);
   }
 
@@ -8766,6 +8811,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(opens, npc);
       }),
       workLabel: npc.spec.workLabel,
+      together: this.togetherWith(id, start.points),
       closed: () => {
         this.npcTalk = null;
         this.talkingNpc = null;
@@ -8812,6 +8858,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       ai: npcAiTalk(this.aiTalk, this.affinity, spec.id, this.snowing()),
       intro: this.heartIntro(spec.id),
       favor: npcFavor(this.affinity, this.economy, spec.id, (earned) => void this.hud.toast(`+${goldText(earned)}`)),
+      together: this.togetherWith(spec.id, start.points),
       closed: () => {
         this.npcTalk = null;
         this.residents.release(resident, this.time.now);
@@ -8868,6 +8915,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       () => {
         this.doorPass = null;
         this.me.teleport({ x: other.x, y: other.y });
+        this.mates.of(this.session.profile.id)?.from({ x: other.x, y: other.y });
         this.doorOf(other)?.showOpen(this.time.now + WALK_DOOR_STEP_MS + WALK_DOOR_HOLD_MS);
         this.moveTo(other.landing, WALK_DOOR_STEP_MS, 'walk');
         this.me.face(other.landing.x - other.x, other.landing.y - other.y);
@@ -9125,6 +9173,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.mapId === DEFAULT_MAP && decorGoneAt(x, y)) return true;
     if (this.seated && this.seated.seat.x === x && this.seated.seat.y === y) return true;
     for (const other of this.others.values()) if (other.tile.x === x && other.tile.y === y) return true;
+    for (const mate of this.mates.all.values()) if (mate.seated && mate.avatar.tile.x === x && mate.avatar.tile.y === y) return true;
     return this.away.occupies(x, y);
   }
 
@@ -9548,6 +9597,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return now && { ...now, start: this.rideStart };
   }
 
+  /** 데리고 다니는 사람(이동 알림·접속 명단, 2026-12-26). 없으면 null */
+  currentMate(): MateNote | null {
+    return this.myMate.note;
+  }
+
   currentTile() {
     return this.me.tile;
   }
@@ -9646,8 +9700,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.level;
   }
 
-  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, look, work, run, torch, arm, pose, title, rich, pet, petMood, petName, ride }: PlayerMove, live = true) {
+  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, look, work, run, torch, arm, pose, title, rich, pet, petMood, petName, ride, mate }: PlayerMove, live = true) {
     let avatar = this.others.get(id);
+    // 내가 데리고 다니던 사람이 돌아와 움직였다: 헤어진다.
+    if (live && avatar && this.myMate.note?.id === id && (avatar.tile.x !== x || avatar.tile.y !== y)) this.myMate.stop(true);
     // 꾸밈 버전이 바뀐 때만 그림을 다시 고른다(받는 동안은 기본 캐릭터).
     if (avatar) this.syncOtherLook(id, avatar, skin, look);
     this.doorsDirty = true;
@@ -9687,9 +9743,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.tags.setHp(id, hp, maxHp);
       this.showLevel(id, level);
       this.showRemoteWork(id, avatar, work);
+      if (this.myMate.note?.id === id) this.hideOriginal(id, true);
+      this.syncMate(id, avatar, mate, live);
       this.syncRide(id, avatar, ride, live);
       return;
     }
+    this.syncMate(id, avatar, mate, live);
     this.syncRide(id, avatar, ride, live);
     if (avatar.maxHp !== maxHp) {
       avatar.maxHp = maxHp;
@@ -9821,6 +9880,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       avatar.setLook(key, look);
     }
     this.away?.refreshLook(id);
+    for (const { note, avatar: shown } of this.mates.all.values()) {
+      if (note.id !== id) continue;
+      const { key, look } = lookCache.pick(id, note.skin, note.look);
+      shown.setLook(key, look);
+    }
   }
 
   /** 꾸미기 창이 열려 있는지(2026-12-06 캐릭터 꾸미기 3단계) */
@@ -9878,9 +9942,133 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (other) this.syncOtherLook(move.id, other, move.skin, move.look);
       other?.setPet(move.pet, move.petMood, move.petMood === 'weak');
       if (other) other.petName = move.pet ? move.petName : null;
+      if (other) this.syncMate(move.id, other, move.mate, false);
       // 탔다는 알림을 놓친 사람(여럿이 한꺼번에 들어온 때)은 명단으로 중간부터 본다. 내린 것은 이동 알림으로만 안다.
       if (other && move.ride) this.syncRide(move.id, other, move.ride, false);
     }
+  }
+
+  // ───────── 같이 다니기(2026-12-26, mates.ts·myMate.ts) ─────────
+
+  private readonly mates = new Mates({
+    tags: () => this.tags,
+    now: () => this.time.now,
+    make: (note, tile) => this.makeMate(note, tile),
+    riding: (owner) => (owner === this.session.profile.id ? this.transit.locked : this.otherRides.size > 0 && this.otherRides.of(owner) !== undefined),
+    seatBeside: (tile) => this.seatBeside(tile),
+    sit: (avatar) => this.applyPose(avatar, 'sit'),
+  });
+
+  /** 내가 데리고 다니는 사람(main.ts가 접속한 뒤 enter를 부른다) */
+  readonly myMate = new MyMate({
+    map: () => this.mapId,
+    now: () => this.serverNow(),
+    changed: (note) => {
+      this.npcs.setOut(note?.kind === 'npc' ? note.id : null);
+      this.residents.out = note?.kind === 'npc' ? note.id : null;
+      const player = note?.kind === 'player' ? note.id : null;
+      this.away.setOut(player);
+      for (const id of this.others.keys()) this.hideOriginal(id, id === player);
+      this.showMyMate();
+      this.session.tellState();
+    },
+    say: (line, gain) => {
+      const tag = mateTag(this.session.profile.id);
+      this.tags.say(tag, line, npcBubbleMs(line));
+      if (gain > 0) this.tags.float(tag, `친밀도 +${gain}`, 'heal');
+    },
+    points: (npc) => this.affinity.pointsOf(npc),
+    setPoints: (npc, points) => this.affinity.setPoints(npc, points),
+    walked: (names) => {
+      const text = `${names.slice(0, 3).join(', ')} 님과 함께 다녔습니다`;
+      this.hud.toast(text);
+      this.chat.system(text);
+    },
+    failed: () => void this.hud.toast('지금은 함께 다닐 수 없습니다'),
+  });
+
+  /** 데리고 다니는 사람이 보이지 않는 맵: 모험, 던전, 광산, 어두운 전쟁터. 나오면 다시 곁에 선다. */
+  private get matesHere() {
+    return !isAdventure(this.mapId) && !isDungeon(this.mapId) && this.mapId !== 'mine' && MAPS[this.mapId].dark !== true;
+  }
+
+  private syncMate(id: string, avatar: Avatar, note: MateNote | null, live: boolean) {
+    if (!note && !this.mates.of(id)) return;
+    // 내 모습이 남을 따라다니는 것은 내 화면에 그리지 않는다. 나는 원래 자리에 있다.
+    const shown = note && this.matesHere && note.id !== this.session.profile.id ? note : null;
+    this.mates.sync(id, avatar, shown, live);
+  }
+
+  private showMyMate() {
+    const { id } = this.session.profile;
+    this.mates.drop(id);
+    if (this.myMate.note && this.matesHere) this.mates.sync(id, this.me, this.myMate.note);
+  }
+
+  /** 데려간 사람이 같은 맵에 접속해 있으면 내 화면에서만 원래 모습을 숨긴다. */
+  private hideOriginal(id: string, hidden: boolean) {
+    const avatar = this.others.get(id);
+    if (avatar?.setHidden(hidden)) this.tags.setHidden(id, hidden);
+  }
+
+  private makeMate(note: MateNote, tile: Tile): Avatar | null {
+    let key: string;
+    let look: Look | null = null;
+    if (note.kind === 'player') ({ key, look } = lookCache.pick(note.id, note.skin, note.look));
+    else {
+      key = `npc-${note.id}`;
+      const resident = residentSpec(note.id);
+      if (resident) look = residentLook(resident, lookBody());
+      else if (!lookTextures(this).adopt(key, () => npcBodySheet(note.id))) {
+        // 그 NPC의 맵에 가 본 적이 없으면 원본 그림을 읽은 뒤에 세운다.
+        void readyNpcBody(note.id).then((ok) => ok && this.mates.retry(note.id));
+        return null;
+      }
+    }
+    const avatar = new Avatar(this, `mate-${note.id}`, tile, undefined, key, undefined, look);
+    if (this.mapId === 'campfire') avatar.setNight(CAMP_NIGHT_TINT);
+    avatar.floorLift = this.floorLiftAt;
+    avatar.walkLift = this.walkLiftAt;
+    avatar.canStand = this.petWalkable;
+    return avatar;
+  }
+
+  /** 앉은 칸에 맞닿은 빈자리: 가로·세로 이웃이 먼저 */
+  private seatBeside({ x, y }: Tile): Tile | null {
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const tile = { x: x + dx, y: y + dy };
+      if (!this.world.inBounds(tile.x, tile.y)) continue;
+      const prop = propSeatAt(this.mapId, tile.x, tile.y) && !this.world.isOccupied(tile.x, tile.y);
+      if (!prop) {
+        const use = this.usableAt(tile);
+        if (use?.kind !== 'seat' || use.pose !== 'sit') continue;
+      }
+      if (tile.x === this.me.tile.x && tile.y === this.me.tile.y) continue;
+      if (this.seatTakenAt(tile.x, tile.y) || this.residents.all.some((w) => w.tile.x === tile.x && w.tile.y === tile.y)) continue;
+      return tile;
+    }
+    return null;
+  }
+
+  private togetherWith(npc: string, points: number | null) {
+    if (!this.myMate.npcOk(npc, points) || !this.matesHere) return undefined;
+    return () => void this.myMate.start('npc', npc);
+  }
+
+  /** 따라오는 사람을 누름: 이름과 [헤어지기] */
+  private openMateCard() {
+    const root = document.getElementById('hud');
+    const { note } = this.myMate;
+    if (!root || !note || anyModalOpen()) return;
+    this.keys.releaseDirections();
+    const modal = new Modal(root, 'mail-card', note.name).help('mate');
+    modal.button('헤어지기', () => this.myMate.stop(), true);
+    modal.button('닫기', () => undefined);
+  }
+
+  onMateEnd(id: string) {
+    if (this.myMate.note?.id === id) this.myMate.stop(true);
+    for (const [owner, mate] of this.mates.all) if (mate.note.id === id) this.mates.drop(owner);
   }
 
   /** 남이 탄 탈것을 알림에 맞춘다(otherRides.ts) */
@@ -9955,6 +10143,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.workFx.stop(id);
       this.fishing.hideOther(id);
       this.otherRides.drop(id);
+      this.mates.drop(id);
       avatar.destroy();
       this.others.delete(id);
       this.otherLooks.delete(id);
@@ -11113,6 +11302,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (this.away.mailboxAt(at.x, at.y)) {
       this.onMailbox?.();
+      return true;
+    }
+    if (this.myMate.note && this.mates.hit(this.session.profile.id, at.x, at.y)) {
+      this.openMateCard();
       return true;
     }
     const friend: AwayFriend | null = this.away.friendAt(at.x, at.y);

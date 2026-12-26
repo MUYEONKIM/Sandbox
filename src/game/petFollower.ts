@@ -286,6 +286,11 @@ export class PetFollower {
     return parts;
   }
 
+  /** 지금 있거나 가고 있는 칸 */
+  get cell(): Tile {
+    return this.tile;
+  }
+
   /** 머리 위(말풍선·하트 자리) */
   get head() {
     return { x: this.x, y: this.y - HEAD };
@@ -308,11 +313,17 @@ export class PetFollower {
   /** 주인 뒤 칸(막혔으면 둘레에서 설 수 있는 칸, 없으면 주인 칸) */
   private behindOwner(): Tile {
     const { tile, gridFacing } = this.owner;
-    const canStand = (x: number, y: number) => this.owner.petCanStand(x, y);
+    const canStand = (x: number, y: number) => this.owner.petCanStand(x, y) && !this.mateAt(x, y);
     const behind = { x: tile.x - gridFacing.dx, y: tile.y - gridFacing.dy };
     if (canStand(behind.x, behind.y)) return behind;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && canStand(tile.x + dx, tile.y + dy)) return { x: tile.x + dx, y: tile.y + dy };
     return { x: tile.x, y: tile.y };
+  }
+
+  /** 주인이 데리고 다니는 사람이 선 칸인지 */
+  private mateAt(x: number, y: number) {
+    const at = this.owner.mate?.tile;
+    return !!at && at.x === x && at.y === y;
   }
 
   private placeOnGrid() {
@@ -417,7 +428,10 @@ export class PetFollower {
   }
 
   private pickStep(now: number) {
-    const gap = this.owner.moving || now - this.ownerMovedAt < STOP_MS ? 2 : 1;
+    let gap = this.owner.moving || now - this.ownerMovedAt < STOP_MS ? 2 : 1;
+    // 데리고 다니는 사람이 옆으로 비키지 못하고 바로 뒤 칸에 있으면 펫은 그 뒤에 머문다.
+    const last = this.trail[this.trail.length - 1];
+    if (gap === 1 && last && this.mateAt(last.x, last.y)) gap = 2;
     const ox = this.ox;
     const oy = this.oy;
     const d = Math.max(Math.abs(this.tile.x - ox), Math.abs(this.tile.y - oy));
@@ -446,6 +460,7 @@ export class PetFollower {
       // 발자취가 없으면(옮긴 직후) 주인 쪽으로 한 칸
       to = { x: this.tile.x + Math.sign(ox - this.tile.x), y: this.tile.y + Math.sign(oy - this.tile.y), jump: false };
     }
+    if (this.mateAt(to.x, to.y) && !this.owner.moving && !this.owner.mate!.moving) return this.idle(now);
     const dist = Math.max(1, Math.max(Math.abs(to.x - this.tile.x), Math.abs(to.y - this.tile.y)));
     const base = this.owner.stepMs || STEP_MS;
     this.stepTo(to, base * dist * (d > 3 ? 0.6 : 1) * (this.weak ? 2 : 1), to.jump || dist >= 2 ? JUMP_HOP : 0);
