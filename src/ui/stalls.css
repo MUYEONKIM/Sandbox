@@ -1,0 +1,51 @@
+/* 사 먹는 음식(2026-12-26, stall.ts와 tastePage.ts). 그림 한 칸은 28×28이고 두 배로 보인다. */
+.snack-icon {
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+  image-rendering: pixelated;
+}
+
+.stall-row .shop-stat-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.stall-price {
+  flex: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stall-row .shop-buy {
+  flex: none;
+  min-width: 64px;
+}
+
+.taste-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 80px;
+  min-height: 87px;
+}
+
+/* 아직인 것: 이름 없이 흐린 윤곽 */
+.taste-slot:not(.got) .snack-icon {
+  filter: brightness(0) sepia(1);
+  opacity: 0.16;
+}
+
+@media (max-width: 620px) {
+  .stall-row .snack-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .taste-slot {
+    width: 66px;
+  }
+}

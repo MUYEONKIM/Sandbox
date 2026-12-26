@@ -393,6 +393,8 @@ export interface SessionEvents {
   onFight(id: string, on: boolean, run: string | null): void;
   /** 같은 맵 사람이 캠프파이어에 장작을 넣었다(2026-11-28). 그 사람 자리에서 던지기와 큰 불꽃을 보인다. */
   onFuel(id: string): void;
+  /** 같은 맵 사람이 가게에서 음식을 사 먹기 시작했다(2026-12-26). 모르는 음식이면 아무것도 그리지 않는다. */
+  onSnack(id: string, food: string): void;
   /** 서버가 알려 주는 레벨과 경험치 변화 */
   onLevel(id: string, level: bigint, exp: number): void;
   /** 지금 같은 맵에 접속 중인 플레이어 id 목록 */
@@ -898,6 +900,9 @@ export class GameSession {
       .on('broadcast', { event: 'fuel' }, ({ payload }) => {
         if (current() && typeof payload?.id === 'string' && payload.id !== this.profile.id) events.onFuel(payload.id);
       })
+      .on('broadcast', { event: 'snack' }, ({ payload }) => {
+        if (current() && typeof payload?.id === 'string' && payload.id !== this.profile.id && typeof payload.food === 'string') events.onSnack(payload.id, payload.food);
+      })
       .on('broadcast', { event: 'petcare' }, ({ payload }) => {
         const act = payload?.act;
         if (current() && typeof payload?.id === 'string' && payload.id !== this.profile.id && typeof payload.owner === 'string' && payload.owner !== payload.id && isPetAct(act))
@@ -1138,6 +1143,12 @@ export class GameSession {
   sendFuel() {
     if (!this.joined || !this.channel || this.others === 0) return;
     void this.channel.send({ type: 'broadcast', event: 'fuel', payload: { id: this.profile.id } });
+  }
+
+  /** 음식을 먹기 시작했다고 같은 맵 사람에게 한 번 알린다(2026-12-26). 끝나는 때는 보내지 않는다(받는 쪽이 같은 시간 동안 보이고, 움직이면 끝난다). */
+  sendSnack(food: string) {
+    if (!this.joined || !this.channel || this.others === 0) return;
+    void this.channel.send({ type: 'broadcast', event: 'snack', payload: { id: this.profile.id, food } });
   }
 
   /**

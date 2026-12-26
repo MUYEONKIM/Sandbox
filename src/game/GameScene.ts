@@ -30,6 +30,10 @@ import { Mine } from './mine';
 import { cookPlaceAt, cookPlaceTapped } from './cooking';
 import type { CookWindow } from '../ui/cooking';
 import type { CityShopWindow } from '../ui/cityShop';
+import type { StallWindow } from '../ui/stall';
+import type { Eaten, StallId } from '../net/stalls';
+import { KEEPERS } from './stalls';
+import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
 import { heartBook } from '../net/heartScene';
@@ -95,7 +99,7 @@ import { FairRides } from './fairRides';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
-import { inTalkRange, NpcCrew, type Npc, type NpcWindow } from './npcs';
+import { inTalkRange, npcBubbleMs, NpcCrew, type Npc, type NpcWindow } from './npcs';
 import { BALCONY_RAIL_ART, POSE_FRAMES, USE_SEATS, type SeatInfo } from '../roomUse';
 import type { DayPhase } from './daylight';
 import {
@@ -914,6 +918,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   cookWindow: CookWindow | null = null;
   /** 사람이 지키는 가게 창(2026-12-25, main.ts가 건다) */
   cityShop: CityShopWindow | null = null;
+  /** 음식을 사 먹는 가게 창(2026-12-26, main.ts가 넣는다) */
+  stallWindow: StallWindow | null = null;
   private petSent = '';
   /** NPC 친밀도(2026-12-11 NPC 생활 3단계, net/npcAffinity.ts). 서버 시각 차이도 여기서 잰다(F-05). */
   private readonly affinity = new NpcAffinity();
@@ -1091,6 +1097,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 해 보는 것: 놀이 기계, 사진기, 피아노, 서가, 출발선 옆에서 F를 하면 그 화면이 열린다(2026-12-25, game/plays.ts) */
   private readonly plays = new Plays({
     here: () => this.me.tile,
+    facing: () => this.me.gridFacing,
     lift: (x, y) => this.world.groundLift(x, y),
     isWalkable: (x, y) => this.world.isWalkable(x, y),
     walkTo: (tile) => {
@@ -1109,6 +1116,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     riding: () => this.transit.locked,
     seated: () => this.seated !== null,
     replay: (npc, seq) => void this.replayHeart(npc, seq),
+    stall: (id) => this.openNpcWindow(`stall-${id}`, this.stallKeeper(id)),
   });
   /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
   private readonly cables = new CableLines({
@@ -5143,6 +5151,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.coop.isOpen ||
       this.shop.isOpen ||
       this.cityShop?.isOpen ||
+      this.stallWindow?.isOpen ||
       this.forge.isOpen ||
       this.castle.isOpen ||
       this.fame.isOpen ||
@@ -8356,9 +8365,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (to === 'trade') this.exchange.open();
     else if (to === 'look') this.openLook();
     else if (to === 'city-grocery' || to === 'city-gift') this.cityShop?.openShop(to === 'city-grocery' ? 'grocery' : 'gift', this.session.flush());
+    else if (typeof to === 'string' && to.startsWith('stall-')) this.stallWindow?.openStall(to.slice(6) as StallId, this.session.flush(), npc !== null);
     else if (isGame(to)) this.casino.open(to);
     else return false;
     return true;
+  }
+
+  /** 그 가게를 지키는 사람. 서 있지 않거나 말을 걸 수 없으면 null */
+  private stallKeeper(stall: StallId) {
+    return this.npcs.all.find((npc) => KEEPERS[npc.spec.id] === stall && npc.spec.name !== '') ?? null;
+  }
+
+  /** 가게에서 음식을 샀다: 내 캐릭터가 먹고, 같은 맵 사람에게 한 번 알리고, 다 먹으면 주인이 한마디 한다. */
+  eatSnack({ food, npc, line }: Eaten) {
+    const map = this.mapId;
+    this.me.eat(food.id, eatSound, () => {
+      const keeper = this.npcs.all.find(({ spec }) => spec.id === npc);
+      if (!line || this.mapId !== map) return;
+      if (keeper) this.npcs.sceneSay(keeper, line, npcBubbleMs(line));
+      else {
+        const sign = this.plays.stallSign;
+        if (sign) this.tags.say(`sign-${sign}`, line, npcBubbleMs(line));
+      }
+    });
+    this.session.sendSnack(food.id);
+  }
+
+  /** 다른 사람이 가게에서 음식을 사 먹는다 */
+  onSnack(id: string, food: string) {
+    this.others.get(id)?.eat(food);
   }
 
   /**
@@ -8600,6 +8635,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.office.close();
     this.shop.close();
     this.cityShop?.close();
+    this.stallWindow?.close();
     this.coop.close();
     this.forge.close();
     this.castle.close();

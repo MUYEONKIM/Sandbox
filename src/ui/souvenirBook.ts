@@ -8,6 +8,8 @@ import { heartBook, type HeartSeen } from '../net/heartScene';
 import { favorBook } from '../net/favor';
 import { stampBook } from '../net/stamps';
 import { paintStampPage } from './stampPage';
+import { tasteBook } from '../net/stalls';
+import { paintTastePage } from './tastePage';
 import { foodIcon } from '../game/cooking';
 import { paintTagMark } from './nametags';
 import { element } from './dom';
@@ -21,6 +23,7 @@ import { souvenirIcon } from './souvenirIcon';
  * 물고기 묶음(2026-12-24 직접 하는 낚시): 본 적 없는 것은 빈칸, 놓친 것은 어두운 모양에 본 곳과 때의 작은 그림, 잡은 것은 그림과 잡은 수다.
  * 추억 묶음(2026-12-24 하트 이벤트): 본 장면의 제목이 사람마다 한 줄로 나오고, 누르면 도감을 닫고 그 장면을 다시 본다(아직 본 장면이 없으면 묶음이 없음).
  * 오늘의 부탁(2026-12-24): 맨 위 한 줄에 표시, 부탁한 사람 이름, 물건과 수만 쓴다. 건넨 뒤에는 흐리게 보인다.
+ * 맛본 음식 묶음(2026-12-26): 도시 다음에 같은 수첩 모양 한 쪽(ui/tastePage.ts).
  * 도시 묶음(2026-12-25 도시 도장): 추억 다음에 여행 수첩 한 쪽(ui/stampPage.ts). 서버에 도장 표가 없으면 묶음이 없다.
  */
 const FISH = 'fish:';
@@ -61,6 +64,7 @@ export class SouvenirWindow {
     heartBook.onChange(() => this.paint());
     favorBook.onChange(() => this.paint());
     stampBook.onChange(() => this.paint());
+    tasteBook.onChange(() => this.paint());
   }
 
   toggle() {
@@ -82,6 +86,7 @@ export class SouvenirWindow {
     void heartBook.load();
     void favorBook.load();
     void stampBook.load();
+    void tasteBook.load();
     void Promise.all([souvenirBook.load(), myMapVisits(), fishBook.load()]).then(([, visits]) => {
       this.visits = visits;
       this.ready = true;
@@ -106,12 +111,14 @@ export class SouvenirWindow {
     const caught = fish.filter((item) => item.caught > 0).length;
     const { seen } = heartBook;
     const stamped = stampBook.all.filter((stamp) => stamp.got).length;
+    const tasted = tasteBook.all.filter((taste) => taste.count > 0).length;
     element('sb-count', body).textContent =
-      `모은 기념품 ${all.filter((item) => item.found).length}${fish.length ? ` · 물고기 ${caught}` : ''}${seen.length ? ` · 추억 ${seen.length}` : ''}${stamped ? ` · 도장 ${stamped}` : ''}`;
+      `모은 기념품 ${all.filter((item) => item.found).length}${fish.length ? ` · 물고기 ${caught}` : ''}${seen.length ? ` · 추억 ${seen.length}` : ''}${stamped ? ` · 도장 ${stamped}` : ''}${tasted ? ` · 음식 ${tasted}` : ''}`;
     this.paintFavor(body);
     const list = element('sb-list', body);
     if (seen.length) this.paintMemories(list, seen);
     paintStampPage(list, stampBook.all);
+    paintTastePage(list, tasteBook.all);
     if (fish.length) this.paintFish(list, fish);
     for (const map of HILL_MAP_IDS) {
       const items = all.filter((item) => item.map === map);

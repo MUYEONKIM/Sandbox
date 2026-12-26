@@ -466,6 +466,9 @@ const NAMES = [
   'shoproom/hm-yarn',
   'shoproom/hm-bread',
   'kitchen/foods',
+  // 가게에서 사 먹는 음식(2026-12-26, game/stalls.ts): 창과 도감용 28×28, 손에 드는 16×16 네 단계
+  'snack/foods',
+  'snack/held',
   'doors/village-doors',
   'doors/exit-doors',
   // 상점 문 앞 붉은 테 매트(2026-11-28 상점 입구 안 A). 마을 바닥 그림에 한 번 칠한다.

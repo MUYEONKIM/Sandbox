@@ -57,7 +57,7 @@ const RELOAD_GAP_MS = 30_000;
 
 const int = (v: unknown) => (Number.isSafeInteger(Number(v)) ? Number(v) : 0);
 
-function parseMeal(v: unknown): Meal | null {
+export function parseMeal(v: unknown): Meal | null {
   if (!v || typeof v !== 'object') return null;
   const d = v as Record<string, unknown>;
   if (typeof d.id !== 'string' || typeof d.name !== 'string' || !STATS.includes(d.stat as string)) return null;
@@ -122,6 +122,12 @@ export class CookBook {
     if (at < 0 || this.stock[at].count === count) return;
     if (count > 0) this.stock[at].count = count;
     else this.stock.splice(at, 1);
+    this.changed();
+  }
+
+  /** 가게에서 사 먹은 뒤 서버가 돌려준 먹어 둔 음식으로 맞춘다(net/stalls.ts). */
+  setMeal(meal: Meal | null) {
+    this.meal = meal;
     this.changed();
   }
 
