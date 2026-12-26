@@ -3,6 +3,9 @@
  * 이름과 값은 서버의 표에서 받고(TripRules) 여기에는 셈만 있다. 모두 정수로 센다.
  * 고치면 SQL도 함께 고치고 `node scripts/trip-parity.mjs`로 둘이 같은지 본다.
  *
+ * 평원의 전투(SQL 20270111100000_plain_trip.sql의 plain_rules)도 같은 셈을 쓴다. 내 힘은 서버가 기술과 체력에 미리 곱해 보내고 cfg.plain이 1이다:
+ * 이기면 챙기기 없이 바로 끝나고, 무리의 힘(steps[step].early)이 적의 방패와 힘 모으기에도 든다.
+ *
  * 고른 것(move)은 짧은 글자로 적는다:
  *   w:<갈 곳>  a:<기술>[:<적 번호나 사람>]  t(차례 마치기)  g:<챙길 것>  e:a|b(낯선 곳)  c:<사람>:<0|1>(쉼터)
  */
@@ -55,7 +58,7 @@ export interface TripRules {
   gifts: TripGift[];
   steps: { always: string[]; one_of: string[]; early: number }[];
   events: { id: string; hurt: number; heal: number }[];
-  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number };
+  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number };
 }
 export interface TripHero {
   id: string;
@@ -155,6 +158,8 @@ export function tripCanUse(r: TripRules, s: TripState, id: string) {
   const h = k && s.party.find((p) => p.id === k.who);
   return !!h && s.phase === 'fight' && !!s.fight && h.hp > 0 && !h.acted && tripSkill(r, s, id).cost <= s.fight.energy;
 }
+/** 막기와 힘 모으기의 크기. 원정은 표의 값 그대로이고, 평원은 무리의 힘을 곱한다 */
+export const tripGrow = (r: TripRules, s: TripState, n: number) => (r.cfg.plain ? pct(n, r.steps[s.step].early) : n);
 /** 적의 다음 공격 한 번의 세기 */
 export const tripPower = (r: TripRules, f: TripFoe) => Math.max(1, f.weak > 0 ? pct(f.dmg + f.up, r.cfg.weak) : f.dmg + f.up);
 
@@ -281,7 +286,7 @@ function win(r: TripRules, s: TripState, ev: TripEvent[]) {
   }
   ev.push({ e: 'win' });
   const kind = s.fight!.kind;
-  if (kind === 'boss') {
+  if (kind === 'boss' || r.cfg.plain) {
     s.phase = 'end';
     s.won = true;
     return;
@@ -416,10 +421,11 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     const m = r.foes[foe.kind].moves[foe.move];
     if (foe.broken) ev.push({ e: 'stun', i });
     else if (m.t === 'guard') {
-      foe.shield += m.shield ?? 0;
-      ev.push({ e: 'foeShield', i, n: m.shield ?? 0 });
+      const n = tripGrow(r, s, m.shield ?? 0);
+      foe.shield += n;
+      ev.push({ e: 'foeShield', i, n });
     } else if (m.t === 'up') {
-      foe.up += m.n ?? 0;
+      foe.up += tripGrow(r, s, m.n ?? 0);
       ev.push({ e: 'foeUp', i, n: foe.up });
     } else {
       ev.push({ e: 'swing', i, big: m.t === 'big', all: m.t === 'all' });
