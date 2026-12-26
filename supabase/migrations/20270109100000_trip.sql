@@ -5,7 +5,8 @@
 --   3. 함수: trip_open() 열기, trip_start(두 사람), trip_moves(판, 몇 번째부터, 고른 것들), trip_quit(판)
 --      속 함수: trip_setting, trip_rules, trip_words, trip_new, trip_play(규칙. src/game/tripRules.ts와 같은 셈), trip_view
 --   4. 설정: trip.on(켜기), trip.daily_max(하루에 새로 떠나는 판 수), trip.energy 등 셈에 쓰는 값
---   5. 친밀도 행동 'trip'(+1, 한 NPC에게 하루 한 번). npc_add_points를 그대로 쓰므로 대화 밖 하루 상한(affinity.extra_*)에 함께 들어간다.
+--   5. 친밀도 행동 'trip'(+1, 한 NPC에게 하루 한 번). 선물과 부탁의 하루 합 한도(affinity.extra_*)는 쓰지도 막히지도 않는다.
+--      그래서 npc_add_points에서 'walk'처럼 'trip'도 합에서 뺀다(운영의 2026-12-27 정의에서 그 세 곳만 다르다).
 -- 규칙
 --   - 판의 시작값은 서버가 정한다. 화면은 고른 순서만 보내고, 이겼는지와 기록은 서버가 같은 규칙으로 다시 세어 정한다.
 --   - 한 사람의 하고 있는 판은 하나(player_trips_one). 다른 기기에서도 이어 한다.
@@ -196,8 +197,76 @@ alter table public.content_affinity_actions add constraint content_affinity_acti
 alter table public.player_affinity_daily drop constraint if exists player_affinity_daily_action_check;
 alter table public.player_affinity_daily add constraint player_affinity_daily_action_check check (action in ('sit', 'gift', 'favor', 'walk', 'trip'));
 insert into public.content_affinity_actions (action, target, points, preferred_points, npc_daily_times, npc_daily_points, account_daily_times, account_daily_points, enabled, note) values
-  ('trip', 'both', 1, null, 1, 1, null, null, true, '동료 원정: 끝까지 다녀오면 함께 간 두 사람에게 +1. 한 NPC에게 하루 한 번, 대화 밖 하루 상한 안에서만 오른다.')
+  ('trip', 'both', 1, null, 1, 1, null, null, true, '동료 원정: 끝까지 다녀오면 함께 간 두 사람에게 +1. 한 NPC에게 하루 한 번. 선물과 부탁의 하루 합 한도와 따로 센다.')
 on conflict (action) do nothing;
+
+CREATE OR REPLACE FUNCTION public.npc_add_points(who uuid, target_npc text, act text, pts integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  today date := (now() at time zone 'Asia/Seoul')::date;
+  a public.content_affinity_actions%rowtype;
+  npc_kind text := coalesce((select n.kind from public.content_npcs n where n.id = target_npc), 'job');
+  extra_npc_max integer := coalesce((select floor(s.value) from public.content_settings s
+    where s.key = 'affinity.extra_npc_daily_max' and s.enabled), 2);
+  extra_account_max integer := coalesce((select floor(s.value) from public.content_settings s
+    where s.key = 'affinity.extra_account_daily_max' and s.enabled), 6);
+  cur integer;
+  npc_times integer;
+  npc_points integer;
+  account_times integer;
+  account_points integer;
+  extra_npc integer;
+  extra_account integer;
+  gain integer;
+begin
+  select * into a from public.content_affinity_actions c where c.action = act and c.enabled;
+  if not found or (a.target <> 'both' and a.target <> npc_kind) then
+    raise exception 'off';
+  end if;
+  if pts is null or pts < 0 then
+    raise exception 'bad points';
+  end if;
+  -- 이미 이야기한 NPC만(그 줄을 잠근다)
+  select f.points into cur from public.npc_affinity f where f.player = who and f.npc = target_npc for update;
+  if not found then
+    raise exception 'not met';
+  end if;
+  select
+    coalesce(sum(d.times) filter (where d.npc = target_npc and d.action = act), 0),
+    coalesce(sum(d.points) filter (where d.npc = target_npc and d.action = act), 0),
+    coalesce(sum(d.times) filter (where d.action = act), 0),
+    coalesce(sum(d.points) filter (where d.action = act), 0),
+    coalesce(sum(d.points) filter (where d.npc = target_npc and d.action not in ('walk', 'trip')), 0),
+    coalesce(sum(d.points) filter (where d.action not in ('walk', 'trip')), 0)
+  into npc_times, npc_points, account_times, account_points, extra_npc, extra_account
+  from public.player_affinity_daily d
+  where d.player = who and d.day = today;
+  -- 모자라면 줄여 주지 않고 거절한다(설계서 3-9: 재고를 빼지 않고 거절)
+  if npc_times + 1 > a.npc_daily_times or npc_points + pts > a.npc_daily_points
+    or (a.account_daily_times is not null and account_times + 1 > a.account_daily_times)
+    or (a.account_daily_points is not null and account_points + pts > a.account_daily_points)
+    -- 같이 다니기와 동료 원정으로 오른 점수는 제 한도(content_affinity_actions 'walk', 'trip')만 본다. 합 한도에 넣으면 그날 선물과 부탁이 거절된다.
+    or (act not in ('walk', 'trip') and (extra_npc + pts > extra_npc_max or extra_account + pts > extra_account_max)) then
+    raise exception 'limit';
+  end if;
+  gain := greatest(0, least(pts, public.npc_max_points() - cur));
+  if gain > 0 then
+    update public.npc_affinity f set points = cur + gain where f.player = who and f.npc = target_npc;
+  end if;
+  insert into public.player_affinity_daily as d (player, day, npc, action, times, points)
+  values (who, today, target_npc, act, 1, gain)
+  on conflict on constraint player_affinity_daily_pkey do update set times = d.times + 1, points = d.points + excluded.points;
+  -- 30일 지난 기록은 가끔 지운다(제가 정한 것: 스무 번에 한 번, 그 계정 줄만)
+  if random() < 0.05 then
+    delete from public.player_affinity_daily d where d.player = who and d.day < today - 30;
+  end if;
+  return gain;
+end;
+$function$;
 
 -- 3. 내용
 insert into public.content_trip_heroes (id, npc, name, tone, hp, sort) values
@@ -992,6 +1061,9 @@ select
   (select count(*) = 6 and bool_and(q.n = 5) from (select count(distinct l.slot) as n from public.content_trip_lines l where l.who <> 'me' group by l.who) q) as "한마디_다섯_자리",
   (select count(*) = 8 from public.content_settings s where s.key like 'trip.%') as "설정_여덟",
   (select count(*) = 1 from public.content_affinity_actions c where c.action = 'trip' and c.points = 1 and c.npc_daily_times = 1 and c.npc_daily_points = 1) as "친밀도_행동",
+  (select p.prosrc like '%d.npc = target_npc and d.action not in (''walk'', ''trip'')%' and p.prosrc like '%filter (where d.action not in (''walk'', ''trip'')%' from pg_proc p where p.oid = 'public.npc_add_points(uuid,text,text,integer)'::regprocedure) as "원정_받은_날에도_2점_선물",
+  (select p.prosrc like '%(act not in (''walk'', ''trip'') and (extra_npc + pts > extra_npc_max or extra_account + pts > extra_account_max))%' from pg_proc p where p.oid = 'public.npc_add_points(uuid,text,text,integer)'::regprocedure) as "선물_상한_찬_날에도_원정",
+  (select not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.npc_add_points(uuid,text,text,integer)'::text as f) q) as "점수_함수_닫힘",
   (select bool_and(c.relrowsecurity and not has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE') and not has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE')) and count(*) = 12
     from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and (c.relname like 'content\_trip\_%' or c.relname in ('player_trips', 'player_trip_teams', 'player_trip_tales'))) as "새_표_닫힘",
   (select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'))
