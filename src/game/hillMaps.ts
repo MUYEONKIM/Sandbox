@@ -161,6 +161,8 @@ export interface HillRide {
   rimBack?: SpriteName;
   /** 적으면 캐릭터를 숨기지 않고 앉은 모습으로 태운다: car 그림 가운데 아래에서 잰 앉는 자리(px). 뒤집힌 그림에서는 dx도 뒤집힌다. */
   seat?: readonly [dx: number, dy: number];
+  /** 둘이 탈 때의 두 자리(2026-12-26, seat과 같은 셈). 첫째가 탄 사람이다. 적지 않은 도는 놀이 기구는 둘째가 옆자리(다음 번호)에 앉는다. */
+  pair?: readonly [readonly [dx: number, dy: number], readonly [dx: number, dy: number]];
   /** 밤에 불을 켜고 가는 탈것(2026-12-25 유람선): 탈것을 따라가는 빛 하나 */
   lit?: true;
   /** 제자리에서 도는 놀이 기구(2026-12-25 놀이동산): 탈것 자리는 game/fairRides.ts가 준다. path에는 타는 칸을 두 번 적는다. */

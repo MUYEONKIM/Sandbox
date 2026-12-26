@@ -192,6 +192,7 @@ export const FAIRWHEEL: HillMap = {
       car: 'city/fr-gondola',
       rim: 'city/fr-gondola-rim',
       seat: [0, -9],
+      pair: [[-6, -9], [6, -9]],
       spin: true,
       path: [[14, 9, 0], [14, 9, 0]],
       ms: 120000,

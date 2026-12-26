@@ -94,6 +94,8 @@ import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from '
 import { bakesAhead, dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
 import { checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
+import { OtherRides, type RideNote } from './otherRides';
+import type { Passenger, RideHost } from './rideView';
 import { CityTransit, openPickList } from './cityTransit';
 import { FairRides } from './fairRides';
 import { openPictures } from '../ui/pictures';
@@ -744,6 +746,8 @@ const MINIMAP_INTERVAL_MS = 100;
 
 /** 프레임이 오래 끊겼을 때 캐릭터가 순간이동하지 않도록 한 프레임의 시간을 제한한다. */
 const MAX_FRAME_MS = 100;
+/** 탈것이 화면 밖 이만큼(월드 px)까지는 화면에 걸친 것으로 본다(유람선 그림이 100 × 88) */
+const RIDE_MARGIN = 120;
 
 /** 칸 이동의 이 지점까지는 방향을 바꿀 수 있다. */
 const TURN_WINDOW = 0.5;
@@ -976,12 +980,36 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     failed: () => void this.hud.toast('줍지 못했습니다'),
   });
+  /** 탈것 그림(game/rideView.ts)이 쓰는 것. 내가 탄 것과 남이 탄 것이 함께 쓴다. */
+  private readonly rideHost: RideHost = {
+    lift: (x, y) => this.world.groundLift(x, y),
+    afloat: (x, y) => this.waterUnder(x, y),
+    spin: (ride, n) => this.fair?.spot(ride.id, n) ?? null,
+    hold: (ride, n, on) => this.fair?.hold(ride.id, n, on),
+    // 치우는 것은 탈것이 스스로 한다(맵을 떠날 때도 transit.leave와 otherRides.clear가 부름).
+    image: (name) => this.add.image(0, 0, this.spriteTexture(name)),
+    texture: (name) => this.spriteTexture(name),
+    seen: (x, y) => {
+      const view = this.cameras.main.worldView;
+      return x > view.x - RIDE_MARGIN && x < view.right + RIDE_MARGIN && y > view.y - RIDE_MARGIN && y < view.bottom + RIDE_MARGIN;
+    },
+  };
+  /** 다른 사람이 탄 탈것(2026-12-26, game/otherRides.ts) */
+  private readonly otherRides = new OtherRides(
+    this.rideHost,
+    (id) => (isHillMap(this.mapId) ? hillMap(this.mapId).rides?.find((ride) => ride.id === id) : undefined),
+    () => this.serverNow(),
+    (id, at) => this.rideLight(id, at),
+  );
+  /** 내가 탈것에 탄 때(서버 시각). 남에게 알리는 값이라 타는 동안 바뀌지 않는다. */
+  private rideStart = 0;
   /** 정류장과 탈것(2026-12-24 건물 틀, game/cityTransit.ts) */
   private readonly transit = new CityTransit({
     mapId: () => this.mapId,
     here: () => this.me.tile,
+    ...this.rideHost,
+    hold: (ride, n, on) => this.fair?.hold(ride.id, n, on, true),
     free: () => this.canAct && !this.me.moving,
-    lift: (x, y) => this.world.groundLift(x, y),
     isWalkable: (x, y) => this.world.isWalkable(x, y),
     go: (map, at, then) => this.travel(map as MapId, then, at),
     land: (at) => {
@@ -996,74 +1024,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.workGoal = null;
       this.walkTo(tile);
     },
-    hide: (hidden) => {
-      this.me.setHidden(hidden);
-      this.tags.setHidden(this.session.profile.id, hidden);
+    boarding: () => this.dropSeat(),
+    boarded: () => {
+      this.rideStart = Math.round(this.serverNow());
+      // 탈것 id, 탄 때, 자리 번호를 이동 알림 하나에 실어 한 번 보낸다. 타는 동안에는 더 보내지 않는다.
+      this.session.sendMove(this.me.tile.x, this.me.tile.y, 0);
     },
-    lamp: (at) => {
-      // 유람선의 밤 불빛: 맵에 들어와 처음 탈 때 빛 하나를 만들고 그 뒤로는 옮기기만 한다. 낮에는 진하기 0.
-      const night = this.dayPhase === 'evening' || this.dayPhase === 'dawn';
-      if (!at || !night) return void this.rideLamp?.light.setStrength(0);
-      if (this.rideLamp?.map !== this.mapId) this.rideLamp = { map: this.mapId, light: this.glows.addSteady('glow-ride-lamp', GLOW_LOOKS.river_light, at) };
-      this.rideLamp.light.setStrength(1);
-      this.rideLamp.light.moveTo(at);
-    },
-    spin: (ride) => (ride ? (this.fair?.spot(ride.id, ride.stand) ?? null) : (this.fair?.release(), null)),
+    riders: () => this.ridersOf(this.session.profile.id, this.me),
+    pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
+    lamp: (at) => this.rideLight(this.session.profile.id, at),
     follow: (target) => {
       const cam = this.cameras.main;
       const to = target ?? this.me.focus;
       if ((cam as unknown as { _follow: unknown })._follow !== to && !this.turnMotion.busy) cam.startFollow(to, true, 1, 1, 0, target ? target.height / 2 : 0);
-    },
-    image: (name) => {
-      const image = this.add.image(0, 0, this.spriteTexture(name));
-      this.mapImages.push(image);
-      return image;
-    },
-    texture: (name) => this.spriteTexture(name),
-    seat: (at) => {
-      if (!at) return this.me.setPosture(null);
-      const frame = at.back ? 'sitBack' : 'sit';
-      const { w, h, ax, ay } = lookBody().frames[frame];
-      this.me.setPosture({ kind: 'sit', frame, x: Math.round(at.x), y: Math.round(at.y), originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
-    },
-    afloat: (x, y) => {
-      const { hill } = this.world.map;
-      if (!hill) return { lift: 0, bridged: false };
-      const lift = hill.floorAt(x, y) * TERRACE;
-      const bridged = hill.floorAt(x, y) !== hill.levelAt(x, y);
-      // 다리 밑과 다리 둘레: 상판 그림은 칸마다 깊이가 달라, 칸 깊이만으로는 배의 일부만 상판 뒤로 가고 탄 사람은 앞에 남는 식으로 어긋난다.
-      // 다리 밑에서는 둘레의 상판 모두보다 뒤에 둔다. 다리 밖에서는 다리 전체의 어느 쪽에 있는지로 정한다: 화면 앞쪽 변 밖이면 상판 모두보다 앞, 뒤쪽 변 밖이면 모두보다 뒤.
-      let low = Infinity;
-      let high = -Infinity;
-      let x0 = Infinity;
-      let x1 = -Infinity;
-      let y0 = Infinity;
-      let y1 = -Infinity;
-      for (let dy = -4; dy <= 4; dy++) {
-        for (let dx = -4; dx <= 4; dx++) {
-          const nx = x + dx;
-          const ny = y + dy;
-          if (!this.world.inBounds(nx, ny) || hill.floorAt(nx, ny) === hill.levelAt(nx, ny)) continue;
-          const cover = this.hills.coverDepth(nx, ny);
-          if (cover === null) continue;
-          low = Math.min(low, cover);
-          high = Math.max(high, cover);
-          x0 = Math.min(x0, nx);
-          x1 = Math.max(x1, nx);
-          y0 = Math.min(y0, ny);
-          y1 = Math.max(y1, ny);
-        }
-      }
-      if (low === Infinity) return { lift, bridged };
-      if (bridged) return { lift, bridged, under: low - 0.5 };
-      // 지금 보기에서 x와 y가 커지는 쪽이 화면 앞인지
-      const fx = depthOf(1, 0) > depthOf(0, 0);
-      const fy = depthOf(0, 1) > depthOf(0, 0);
-      const front = (fx ? x > x1 : x < x0) || (fy ? y > y1 : y < y0);
-      const back = (fx ? x < x0 : x > x1) || (fy ? y < y0 : y > y1);
-      // 다리에서 두 칸 넘게 떨어지면 그림이 걸치지 않는다.
-      if (front === back || Math.max(x0 - x, x - x1, y0 - y, y - y1) > 2) return { lift, bridged };
-      return front ? { lift, bridged, over: high + 0.5 } : { lift, bridged, under: low - 0.5 };
     },
     sign: (name, x, y, up) => {
       this.addSign(name, 0, 0);
@@ -1236,8 +1209,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 강물의 윤슬(hillMaps.ts glints)과 지금 보이는 장 */
   private glints: Phaser.GameObjects.Image[] = [];
   private glintFrame = -1;
-  /** 밤에 탈것을 따라가는 빛과 그 빛을 만든 맵(맵을 옮기면 빛이 지워지므로 다시 만든다) */
-  private rideLamp: { map: string; light: SteadyLight } | null = null;
+  /** 밤에 탈것을 따라가는 빛들과 그 빛을 만든 맵(맵을 옮기면 빛이 지워지므로 다시 만든다). id는 지금 쓰는 사람 */
+  private rideLamps: { map: string; all: { id: string | null; light: SteadyLight }[] } = { map: '', all: [] };
   /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문. game/fairRides.ts) */
   private fair: FairRides | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
@@ -2742,7 +2715,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.chimneySmoke = [];
     this.steams = [];
     this.glints = [];
-    this.rideLamp = null;
+    this.rideLamps = { map: '', all: [] };
     this.fair?.leave();
     this.sprays = [];
     const tintFrom = this.mapImages.length;
@@ -3983,6 +3956,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       seen.add(obj);
       movers.push({ kind: 'stand', obj, at });
     };
+    for (const view of [this.transit.view, ...[...this.others.keys()].map((id) => this.otherRides.of(id))]) {
+      if (view) for (const part of view.parts) stand(part, () => ({ x: view.car.x, y: view.car.y }));
+    }
     for (const avatar of [this.me, ...this.others.values()]) {
       const foot = () => this.turnFootOf(avatar);
       for (const part of avatar.turnParts()) stand(part as TurnThing, foot);
@@ -4095,6 +4071,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 사람이 서 있는 땅 점: 보통 발밑, 가구에 앉았거나 누웠으면 그 가구 그림과 같이 움직이게 가구가 차지한 칸 가운데 */
   private turnFootOf(avatar: Avatar): Point {
+    const ride = this.rideViewOf(avatar);
+    if (ride) return { x: ride.car.x, y: ride.car.y };
     if (!avatar.postureKind) return avatar.anchor;
     const { x, y } = avatar.tile;
     const covered = this.world.ownerOf(x, y);
@@ -4479,6 +4457,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const avatar = this.others.get(who);
       if (avatar) this.applyPose(avatar, pose);
     }
+    // 탈것은 새 방향의 자리로 바로 옮긴다.
+    if (this.transit.locked) this.transit.update();
+    if (this.otherRides.size) this.otherRides.update();
     if (turnMap(id)) this.keepViewClear();
     this.drawRange();
     this.drawRouteMarker();
@@ -4942,6 +4923,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private clearMap(to: MapId) {
+    this.otherRides.clear();
     for (const [id, avatar] of this.others) {
       avatar.destroy();
       this.tags.remove(id);
@@ -5106,7 +5088,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workFx.update(delta);
     if (this.fishing.active) this.fishing.update(delta);
     if (this.mine.inside) this.mine.update(delta);
-    if (this.transit.locked) this.transit.update(delta);
+    if (this.transit.locked) this.transit.update();
+    if (this.otherRides.size) this.otherRides.update();
     this.cables.update(delta);
     this.updateAim();
     this.updateTorches(time);
@@ -5141,6 +5124,94 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateWorldMap(time);
     // 거래소 안에 있으면 시세판을 1분마다 새로 받는다(Market.refresh가 1분 안에는 건너뛴다).
     if (this.mapId === 'exchange') void this.market.refresh();
+  }
+
+  /** 탈것에 탄 사람(rideView.ts Passenger): 앉히거나 숨긴다. 숨은 남의 이름표는 탈것 위에 둔다(placeNameTags). */
+  private passenger(avatar: Avatar, tag: string | null): Passenger {
+    return {
+      seat: (at) => {
+        if (!at) return avatar.setPosture(null);
+        const frame = at.back ? 'sitBack' : 'sit';
+        const { w, h, ax, ay } = lookBody().frames[frame];
+        avatar.setPosture({ kind: 'sit', frame, x: Math.round(at.x), y: Math.round(at.y), originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
+      },
+      hide: (hidden) => {
+        avatar.setHidden(hidden);
+        if (tag) this.tags.setHidden(tag, hidden);
+      },
+    };
+  }
+
+  /** 탈것에 함께 타는 사람들: 그 사람이 첫째 */
+  private ridersOf(id: string, avatar: Avatar): Passenger[] {
+    return [this.passenger(avatar, id === this.session.profile.id ? id : null)];
+  }
+
+  /** 밤에 탈것을 따라가는 빛(HillRide.lit): 타는 사람마다 하나. 맵에 들어와 처음 쓸 때 만들고 그 뒤로는 옮기기만 하며, 내린 사람의 것은 다음 사람이 쓴다. */
+  private rideLight(id: string, at: { x: number; y: number } | null) {
+    if (this.rideLamps.map !== this.mapId) this.rideLamps = { map: this.mapId, all: [] };
+    const { all } = this.rideLamps;
+    let lamp = all.find((each) => each.id === id);
+    const night = this.dayPhase === 'evening' || this.dayPhase === 'dawn';
+    if (!at || !night) {
+      lamp?.light.setStrength(0);
+      if (lamp) lamp.id = null;
+      return;
+    }
+    lamp ??= all.find((each) => each.id === null);
+    if (!lamp) all.push((lamp = { id, light: this.glows.addSteady('glow-ride-lamp', GLOW_LOOKS.river_light, at) }));
+    lamp.id = id;
+    lamp.light.setStrength(1);
+    lamp.light.moveTo(at);
+  }
+
+  /** 물 위 탈것이 지나는 칸의 물 높이와 다리(rideView.ts RideHost.afloat) */
+  private waterUnder(x: number, y: number): ReturnType<RideHost['afloat']> {
+    const { hill } = this.world.map;
+    if (!hill) return { lift: 0, bridged: false };
+    const lift = hill.floorAt(x, y) * TERRACE;
+    const bridged = hill.floorAt(x, y) !== hill.levelAt(x, y);
+    // 다리 밑과 다리 둘레: 상판 그림은 칸마다 깊이가 달라, 칸 깊이만으로는 배의 일부만 상판 뒤로 가고 탄 사람은 앞에 남는 식으로 어긋난다.
+    // 다리 밑에서는 둘레의 상판 모두보다 뒤에 둔다. 다리 밖에서는 다리 전체의 어느 쪽에 있는지로 정한다: 화면 앞쪽 변 밖이면 상판 모두보다 앞, 뒤쪽 변 밖이면 모두보다 뒤.
+    let low = Infinity;
+    let high = -Infinity;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!this.world.inBounds(nx, ny) || hill.floorAt(nx, ny) === hill.levelAt(nx, ny)) continue;
+        const cover = this.hills.coverDepth(nx, ny);
+        if (cover === null) continue;
+        low = Math.min(low, cover);
+        high = Math.max(high, cover);
+        x0 = Math.min(x0, nx);
+        x1 = Math.max(x1, nx);
+        y0 = Math.min(y0, ny);
+        y1 = Math.max(y1, ny);
+      }
+    }
+    if (low === Infinity) return { lift, bridged };
+    if (bridged) return { lift, bridged, under: low - 0.5 };
+    // 지금 보기에서 x와 y가 커지는 쪽이 화면 앞인지
+    const fx = depthOf(1, 0) > depthOf(0, 0);
+    const fy = depthOf(0, 1) > depthOf(0, 0);
+    const front = (fx ? x > x1 : x < x0) || (fy ? y > y1 : y < y0);
+    const back = (fx ? x < x0 : x > x1) || (fy ? y < y0 : y > y1);
+    // 다리에서 두 칸 넘게 떨어지면 그림이 걸치지 않는다.
+    if (front === back || Math.max(x0 - x, x - x1, y0 - y, y - y1) > 2) return { lift, bridged };
+    return front ? { lift, bridged, over: high + 0.5 } : { lift, bridged, under: low - 0.5 };
+  }
+
+  /** 탈것에 탄 사람이 있는 화면 자리(없으면 undefined) */
+  private rideViewOf(avatar: Avatar) {
+    if (avatar === this.me) return this.transit.view;
+    if (!this.otherRides.size) return undefined;
+    for (const [id, other] of this.others) if (other === avatar) return this.otherRides.of(id);
+    return undefined;
   }
 
   private get canAct() {
@@ -6508,7 +6579,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private animatePortals(time: number) {
-    this.fair?.update(time);
+    if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
       if (glint !== this.glintFrame) {
@@ -6589,7 +6660,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const placeAvatar = (id: string, { sprite }: Avatar) => place(id, sprite.x, sprite.y - HEAD_HEIGHT);
 
     placeAvatar(this.session.profile.id, this.me);
-    for (const [id, avatar] of this.others) placeAvatar(id, avatar);
+    for (const [id, avatar] of this.others) {
+      const ride = this.otherRides.size ? this.otherRides.of(id) : undefined;
+      // 케이블카나 유람선 안에 있어 보이지 않는 사람의 이름표는 탈것 위에 둔다.
+      if (ride && !ride.ride.seat) place(id, ride.car.x, ride.car.y - ride.car.height - 2);
+      else placeAvatar(id, avatar);
+    }
     for (const { image, tag } of this.portalSprites) place(tag, image.x, image.y - PORTAL_TAG_HEIGHT);
     for (const { tag, x, y } of this.signs) place(tag, x, y);
     this.npcs.placeTags(place, HEAD_HEIGHT);
@@ -9466,6 +9542,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return kind ? { kind, mood: this.petCare!.sentMood(), name: this.petCare!.state?.name ?? null } : null;
   }
 
+  /** 지금 탄 탈것(이동 알림·접속 명단, 2026-12-26). 타지 않았으면 null */
+  currentRide(): RideNote | null {
+    const now = this.transit.now;
+    return now && { ...now, start: this.rideStart };
+  }
+
   currentTile() {
     return this.me.tile;
   }
@@ -9564,7 +9646,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.level;
   }
 
-  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, look, work, run, torch, arm, pose, title, rich, pet, petMood, petName }: PlayerMove) {
+  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, look, work, run, torch, arm, pose, title, rich, pet, petMood, petName, ride }: PlayerMove, live = true) {
     let avatar = this.others.get(id);
     // 꾸밈 버전이 바뀐 때만 그림을 다시 고른다(받는 동안은 기본 캐릭터).
     if (avatar) this.syncOtherLook(id, avatar, skin, look);
@@ -9605,8 +9687,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.tags.setHp(id, hp, maxHp);
       this.showLevel(id, level);
       this.showRemoteWork(id, avatar, work);
+      this.syncRide(id, avatar, ride, live);
       return;
     }
+    this.syncRide(id, avatar, ride, live);
     if (avatar.maxHp !== maxHp) {
       avatar.maxHp = maxHp;
       this.tags.setHp(id, avatar.hp, maxHp);
@@ -9700,6 +9784,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     avatar.setHp(hp);
+    if (hp <= 0) this.otherRides.drop(id);
     this.tags.setHp(id, hp, avatar.maxHp);
   }
 
@@ -9785,7 +9870,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 서 있는 채 칭호만 바꾼 것은 명단으로만 오므로 칭호만 맞춘다(2026-11-28).
    */
   onPresence(move: PlayerMove) {
-    if (!this.others.has(move.id)) this.onMove(move);
+    if (!this.others.has(move.id)) this.onMove(move, false);
     else {
       this.tags.setTitle(move.id, move.title, move.rich);
       const other = this.others.get(move.id);
@@ -9793,7 +9878,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (other) this.syncOtherLook(move.id, other, move.skin, move.look);
       other?.setPet(move.pet, move.petMood, move.petMood === 'weak');
       if (other) other.petName = move.pet ? move.petName : null;
+      // 탔다는 알림을 놓친 사람(여럿이 한꺼번에 들어온 때)은 명단으로 중간부터 본다. 내린 것은 이동 알림으로만 안다.
+      if (other && move.ride) this.syncRide(move.id, other, move.ride, false);
     }
+  }
+
+  /** 남이 탄 탈것을 알림에 맞춘다(otherRides.ts) */
+  private syncRide(id: string, avatar: Avatar, ride: RideNote | null, live: boolean) {
+    if (!ride && !this.otherRides.size) return;
+    if (avatar.isDown) return this.otherRides.drop(id);
+    this.otherRides.sync(id, ride, live, () => this.ridersOf(id, avatar));
   }
 
   onHarvest(id: string, rare: boolean) {
@@ -9860,6 +9954,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       sound.play('portal', { at: avatar.tile, who: id });
       this.workFx.stop(id);
       this.fishing.hideOther(id);
+      this.otherRides.drop(id);
       avatar.destroy();
       this.others.delete(id);
       this.otherLooks.delete(id);
