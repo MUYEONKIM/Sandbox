@@ -1,0 +1,207 @@
+// 동료 원정의 규칙 둘(화면 src/game/tripRules.ts, 서버 trip_new·trip_play)이 같은지 보는 시험과 이긴 비율 세기. 로컬 DB만 쓰고 아무것도 남기지 않는다.
+//   node scripts/trip-parity.mjs [판 수=300] [조각 번호=1]   같은 시작값과 같은 고른 순서로 둘 다 돌려 중간 모습까지 견준다. 할 수 없는 것을 둘 다 거절하는지도 본다
+//   node scripts/trip-parity.mjs rates [짝마다 판 수=10] [조각 번호=1]   생각하는 사람, 적당히 고르는 사람, 아무거나 누르는 사람의 이긴 비율
+// 조각 번호가 다르면 다른 판을 돌린다. 1,000판 이상은 나눠 함께 돌린다: for i in 1 2 3 4; do node scripts/trip-parity.mjs 300 $i & done; wait
+// 내용 표(content_trip_*)나 규칙을 고치면 둘 다 다시 돌린다.
+import { spawnSync } from 'node:child_process';
+import { tripCanUse, tripFoes, tripNew, tripPlay, tripSkill, tripUp } from '../src/game/tripRules.ts';
+
+const psql = (input) => {
+  const out = spawnSync('docker', ['exec', '-i', 'supabase_db_iso-sandbox', 'psql', '-U', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'], { input, encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (out.status !== 0) throw new Error(out.stderr || out.error?.message);
+  return out.stdout.trim();
+};
+const R = JSON.parse(psql('select public.trip_rules();'));
+const rates = process.argv[2] === 'rates';
+let r0 = 20261226 + 7919 * +(process.argv[rates ? 4 : 3] ?? 1);
+const rand = () => (r0 = (r0 * 16807) % 2147483647) / 2147483647;
+const int = (n) => Math.floor(rand() * n);
+const one = (list) => list[int(list.length)];
+const copy = (s) => structuredClone(s);
+const pairs = R.crew.flatMap((a, i) => R.crew.slice(i + 1).map((b) => [a, b]));
+
+const acts = (s) =>
+  s.party.flatMap((h) => R.heroes[h.id].skills).filter((id) => tripCanUse(R, s, id)).flatMap((id) => {
+    const to = tripSkill(R, s, id).to;
+    return to === 'foe' ? tripFoes(s).map((x) => `a:${id}:${x.i}`) : to === 'ally' ? tripUp(s).map((p) => `a:${id}:${p.id}`) : [`a:${id}`];
+  });
+const score = (s) => {
+  if (s.won === false) return -1e4;
+  let v = s.phase === 'fight' ? 0 : 300;
+  for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 : 0);
+  for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0);
+  return v;
+};
+/** 한 차례 안의 순서를 여러 번 떠올려 보고 가장 나은 것(앞으로 나올 난수는 모른다) */
+function think(s, tries) {
+  let best = [];
+  let top = -Infinity;
+  for (let i = 0; i < tries; i++) {
+    const c = copy(s);
+    c.seed = 1 + int(2147483645);
+    const seq = [];
+    while (c.phase === 'fight') {
+      const list = acts(c);
+      if (!list.length) break;
+      const m = one(list);
+      seq.push(m);
+      tripPlay(R, c, m);
+    }
+    if (c.phase === 'fight') tripPlay(R, c, 't');
+    const v = score(c);
+    if (v > top) [top, best] = [v, seq];
+  }
+  return best;
+}
+/** 다음에 고를 것들. how: 떠올려 보는 횟수, 0이면 아무거나 */
+function choose(s, how) {
+  if (s.phase === 'fight') {
+    if (how) return [...think(s, how), 't'];
+    const list = acts(s);
+    return [list.length && rand() < 0.93 ? one(list) : 't'];
+  }
+  if (s.phase === 'gift') return [`g:${one(s.offer)}`];
+  if (s.phase === 'event') return [`e:${how || rand() < 0.5 ? 'a' : 'b'}`];
+  if (s.phase === 'rest') return [`c:${s.party[1 + int(2)].id}:${int(2)}`];
+  const opts = s.road[s.step];
+  if (!how || opts.length < 2) return [`w:${one(opts)}`];
+  const well = s.party.reduce((sum, p) => sum + p.hp / p.max, 0) / 3 > 0.75;
+  if (opts.includes('rest')) return [`w:${well ? 'event' : 'rest'}`];
+  if (opts.includes('elite')) return [`w:${well ? 'elite' : opts.find((o) => o !== 'elite')}`];
+  return [`w:${opts[1]}`];
+}
+function run(party, seed, how, each) {
+  const s = tripNew(R, party, seed, Object.fromEntries(party.map((p) => [p, int(6)])));
+  each?.(s, null);
+  while (s.phase !== 'end') {
+    for (let m of choose(s, how)) {
+      if (s.phase === 'end') break;
+      const [head, id, at] = m.split(':');
+      if (head === 'a' && s.phase !== 'fight') break;
+      if (m === 't' && s.phase !== 'fight') break;
+      // 별똥별처럼 어디로 갈지 모르는 기술 때문에 노리던 적이 먼저 쓰러졌으면 남은 적으로
+      if (head === 'a' && !tripCanUse(R, s, id)) continue;
+      if (head === 'a' && tripSkill(R, s, id).to === 'foe' && s.fight.foes[+at].hp <= 0) m = `a:${id}:${tripFoes(s)[0].i}`;
+      tripPlay(R, s, m);
+      each?.(s, m);
+    }
+  }
+  return s;
+}
+
+if (rates) {
+  const N = +(process.argv[3] ?? 10);
+  for (const [name, how, times] of [['생각', 70, N], ['적당히', 20, N * 2], ['아무거나', 0, N * 4]]) {
+    let won = 0;
+    let all = 0;
+    const stop = {};
+    const team = {};
+    const pressed = [];
+    const turns = [];
+    for (const p of pairs) {
+      let w = 0;
+      for (let i = 0; i < times; i++) {
+        let n = 0;
+        const s = run(p, 1 + int(2147483645), how, (_, m) => (n += m && m !== 't' ? 1 : 0));
+        all += 1;
+        if (s.won) {
+          w += 1;
+          pressed.push(n);
+          turns.push(s.turns);
+        } else stop[s.step + 1] = (stop[s.step + 1] ?? 0) + 1;
+      }
+      won += w;
+      team[p.join('+')] = Math.round((w / times) * 100);
+    }
+    const avg = (a) => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '-');
+    console.log(`${name}: ${((won / all) * 100).toFixed(1)}% (${all}판) 이긴 판의 고른 수 ${avg(pressed)}, 차례 ${avg(turns)}, 가장 빠른 차례 ${Math.min(...turns)}, 멈춘 칸 ${JSON.stringify(stop)}`);
+    if (how) console.log('  ', JSON.stringify(team));
+  }
+} else {
+  const N = +(process.argv[2] ?? 300);
+  const cases = [];
+  const tries = [];
+  const ends = { true: 0, false: 0 };
+  let moves = 0;
+  const things = [...Object.keys(R.skills).map((k) => `a:${k}`), ...R.gifts.map((g) => `g:${g.id}`), 't', 'e:a', 'e:b', 'e:c', 'e', 'a', 'w', '', ':', 't:', 'w:boss', 'w:rest', 'w:mid', 'w:easy', 'w:event', 'w:hard', 'a:none', 'c:me:0', 'g'];
+  for (let i = 0; i < N; i++) {
+    const party = pairs[i % pairs.length];
+    const seed = i < 3 ? [1, 2, 2147483646][i] : 1 + int(2147483645);
+    const c = { party, seed, tales: null, parts: [], states: [] };
+    let part = [];
+    let size = 0;
+    const done = run(party, seed, [0, 6, 20, 30][i % 4], (s, m) => {
+      if (m === null) {
+        c.tales = copy(s.tales);
+        c.states.push(copy(s));
+      } else {
+        part.push(m);
+        moves += 1;
+        if (part.length >= size || s.phase === 'end') {
+          c.parts.push(part);
+          c.states.push(copy(s));
+          part = [];
+          size = 1 + int(i % 5 ? 12 : 1);
+        }
+      }
+      if (rand() < 0.06) {
+        const at = one(['', '', ':0', ':1', ':2', ':9', ':me', `:${party[0]}`, `:${party[1]}`, ':01', ':1:1']);
+        const m2 = rand() < 0.15 ? `c:${one([...R.crew, 'me'])}:${int(3)}` : one(things) + at;
+        const after = copy(s);
+        let ok = true;
+        try {
+          tripPlay(R, after, m2);
+        } catch {
+          ok = false;
+          if (JSON.stringify(after) !== JSON.stringify(s)) throw new Error(`거절했는데 모습이 바뀜: ${m2}`);
+        }
+        tries.push({ s: copy(s), m: m2, ok, after: ok ? after : null });
+      }
+    });
+    ends[done.won] += 1;
+    cases.push(c);
+  }
+  const line = (v) => JSON.stringify(v).replaceAll('\\', '\\\\');
+  const t0 = Date.now();
+  const out = psql(`begin;
+create temp table cases (id serial, c jsonb) on commit drop;
+create temp table tries (id serial, c jsonb) on commit drop;
+copy cases (c) from stdin;
+${cases.map(line).join('\n')}
+\\.
+copy tries (c) from stdin;
+${tries.map(line).join('\n')}
+\\.
+create temp table bad (id integer, what text) on commit drop;
+do $$
+declare x record; r jsonb := public.trip_rules(); s jsonb; i integer; ok boolean;
+begin
+  for x in select * from cases order by id loop
+    s := public.trip_new(r, array(select jsonb_array_elements_text(x.c -> 'party')), (x.c ->> 'seed')::bigint, x.c -> 'tales');
+    for i in 0..jsonb_array_length(x.c -> 'parts') loop
+      if i > 0 then s := public.trip_play(r, s, array(select jsonb_array_elements_text(x.c -> 'parts' -> (i - 1)))); end if;
+      if s <> x.c -> 'states' -> i then
+        insert into bad values (x.id, 'part ' || i || ' ' || (x.c -> 'parts' -> (i - 1))::text || ' ' || (select string_agg(e.key || ' ' || e.value || ' / ' || (x.c -> 'states' -> i -> e.key), E'\\n   ') from jsonb_each(s) e where e.value <> x.c -> 'states' -> i -> e.key));
+        exit;
+      end if;
+    end loop;
+  end loop;
+  for x in select * from tries order by id loop
+    begin
+      s := public.trip_play(r, x.c -> 's', array[x.c ->> 'm']);
+      ok := true;
+    exception when others then
+      ok := false;
+      if sqlerrm <> 'bad move' then insert into bad values (-x.id, (x.c ->> 'm') || ' ' || sqlerrm); end if;
+    end;
+    if ok <> (x.c ->> 'ok')::boolean or (ok and s <> x.c -> 'after') then insert into bad values (-x.id, 'try ' || (x.c ->> 'm')); end if;
+  end loop;
+end $$;
+select count(*) from bad;
+select id || ': ' || what from bad order by abs(id) limit 5;
+rollback;`);
+  const [n, ...rest] = out.split('\n');
+  console.log(`${N}판(끝까지 ${ends.true}, 진 판 ${ends.false}), 고른 것 ${moves}개, 견준 모습 ${cases.reduce((a, c) => a + c.states.length, 0)}개, 아무거나 보내 본 것 ${tries.length}개(받은 것 ${tries.filter((t) => t.ok).length}), ${Date.now() - t0}ms`);
+  console.log(n === '0' ? '모두 같음' : `다른 것 ${n}개\n${rest.join('\n')}`);
+  process.exitCode = n === '0' ? 0 : 1;
+}
