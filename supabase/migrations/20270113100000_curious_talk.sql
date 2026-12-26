@@ -217,7 +217,7 @@ select v.id, v.npc, v.st, v.t, v.a::jsonb, v.o from (values
   ('resident_19.6', 'resident_19', 4, $q$저 원래 무대에서도 안 떠는데, 당신 앞에서는 떨려요. 티 나요?$q$, $q$[{"t": "조금 티 나요", "r": "들켰네요! 그래도 당신한테 들킨 거라 괜찮아요!"}, {"t": "저도 떨려요", "r": "둘 다 떨리는 거면 박자는 딱 맞는 거죠!"}]$q$, 6),
   ('resident_20.1', 'resident_20', 0, $q$좋아하는 낱말이 있나요?$q$, $q$[{"t": "산책이요", "r": "산책. 소리도 느긋하고 좋은 낱말인 셈이죠."}, {"t": "생각해 본 적 없어요", "r": "그럼 언젠가 떠오르면 알려 주세요. 기다려 볼까 해요."}]$q$, 1),
   ('resident_20.2', 'resident_20', 0, $q$글로 쓰는 게 편해요, 말로 하는 게 편해요?$q$, $q$[{"t": "글이 편해요", "r": "저도 그래요. 고칠 틈이 있어서 마음이 놓인달까요."}, {"t": "말이 편해요", "r": "부럽네요. 바로 꺼내는 말에는 힘이 있죠."}]$q$, 2),
-  ('resident_20.3', 'resident_20', 1, $q$하루를 낱말 하나로 줄이면 오늘은 뭘까요?$q$, $q$[{"t": "느긋함이요", "r": "좋은 낱말을 골랐네요. 저까지 느긋해지는 셈이죠."}, {"t": "정신없음이요", "r": "고생했네요. 여기서는 천천히 숨을 골라도 되달까요."}]$q$, 3),
+  ('resident_20.3', 'resident_20', 1, $q$하루를 낱말 하나로 줄이면 오늘은 뭘까요?$q$, $q$[{"t": "느긋함이요", "r": "좋은 낱말을 골랐네요. 저까지 느긋해지는 셈이죠."}, {"t": "정신없음이요", "r": "고생했네요. 여기서는 천천히 숨을 골라도 되는 셈이죠."}]$q$, 3),
   ('resident_20.4', 'resident_20', 2, $q$농담을 잘하는 편인가요? 저는 하고 나서 후회하거든요.$q$, $q$[{"t": "잘해요", "r": "그럼 저 좀 도와주세요. 제 농담은 늘 저만 웃달까요."}, {"t": "저도 후회해요", "r": "동지를 만난 셈이죠. 어쩐지 마음이 놓이네요."}]$q$, 4),
   ('resident_20.5', 'resident_20', 3, $q$당신이 한 말을 집에 가서 자꾸 옮겨 적게 돼요. 제가 좀 이상한가요?$q$, $q$[{"t": "어떤 말이었어요?", "r": "별말 아니었어요. 그런데 당신이 해서 특별했달까요."}, {"t": "저는 기뻐요", "r": "기쁘다는 낱말을 오늘 제일 위에 적어 둘게요."}]$q$, 5),
   ('resident_20.6', 'resident_20', 4, $q$당신을 부를 알맞은 낱말을 아직 못 골랐어요. 조금 더 고민해도 될까요?$q$, $q$[{"t": "기다릴게요", "r": "기다려 준다는 말이 벌써 제가 찾던 낱말인 셈이죠."}, {"t": "이름이면 충분해요", "r": "이름이 제일 아름다운 낱말이라는 걸 잊고 있었네요."}]$q$, 6),
@@ -532,7 +532,7 @@ select v.id, v.npc, v.st, v.t, v.a::jsonb, v.o from (values
   ('resident_21.3', 'resident_21', 1, $q$웃긴 영화랑 슬픈 영화 중에 뭐가 좋아요?$q$, $q$[{"t": "웃긴 거요", "r": "같이 웃는 소리 듣는 거 좋던데요. 알 것 같아요."}, {"t": "슬픈 거요", "r": "불 켜질 때 천천히 일어나는 분이겠네요. 그런 분 좋던데요."}]$q$, 3),
   ('resident_21.4', 'resident_21', 2, $q$퇴근길 같은 시간에는 뭐 해요?$q$, $q$[{"t": "먹을 걸 사요", "r": "저도요. 그 봉지 소리에 하루가 끝나거든요."}, {"t": "멍하니 걸어요", "r": "그 시간이 제일 좋던데요. 아무도 안 부르거든요."}]$q$, 4),
   ('resident_21.5', 'resident_21', 3, $q$불 켜지고 나오는데 당신은 뭐 하고 있을까 싶던데요. 어제 밤엔 뭐 했어요?$q$, $q$[{"t": "일찍 잤어요", "r": "잘했네요. 제 몫까지 자 준 거거든요."}, {"t": "늦게까지 놀았어요", "r": "재미있었겠던데요. 다음 얘기도 들려줘요."}]$q$, 5),
-  ('resident_21.6', 'resident_21', 4, $q$밤길에 아는 얼굴 하나 있으면 든든하던데요. 저 보면 어때요?$q$, $q$[{"t": "저도 든든해요", "r": "그럼 됐네요. 오늘 밤은 짧겠거든요."}, {"t": "반가워요", "r": "저도 그래요. 티가 안 나서 그렇지, 꽤 반갑거든요."}]$q$, 6),
+  ('resident_21.6', 'resident_21', 4, $q$밤길에 아는 얼굴 하나 있으면 든든하던데요. 저 보면 어때요?$q$, $q$[{"t": "저도 든든해요", "r": "그럼 됐네요. 오늘 밤은 짧겠어요."}, {"t": "반가워요", "r": "저도 그래요. 티가 안 나서 그렇지, 꽤 반갑거든요."}]$q$, 6),
   ('rivercafe.1', 'rivercafe', 0, $q$강 쪽과 불 쪽, 어느 자리에 앉으시겠습니까?$q$, $q$[{"t": "강 쪽이요", "r": "물을 보시는 분이군요. 저도 자주 거기 앉곤 합니다."}, {"t": "불 쪽이요", "r": "몸이 먼저 고르는 자리죠. 좋은 선택입니다."}]$q$, 1),
   ('rivercafe.2', 'rivercafe', 0, $q$커피는 천천히 드십니까?$q$, $q$[{"t": "식을 때까지요", "r": "식은 커피의 맛도 있죠. 저도 그렇게 마시곤 합니다."}, {"t": "금방 마셔요", "r": "따뜻할 때를 아끼시는군요. 그것도 좋죠."}]$q$, 2),
   ('rivercafe.3', 'rivercafe', 1, $q$강가를 걸으면 무슨 생각을 하십니까?$q$, $q$[{"t": "아무 생각 안 해요", "r": "그게 제일이죠. 물이 대신 흘러가곤 합니다."}, {"t": "이런저런 생각이요", "r": "하나씩 흘려보내도 좋죠. 강은 넉넉합니다."}]$q$, 3),
@@ -637,6 +637,10 @@ select v.id, v.npc, v.st, v.t, v.a::jsonb, v.o from (values
   ('wheelkeeper.6', 'wheelkeeper', 4, $q$늘 같은 자리를 도는 일도 아는 얼굴이 오면 다릅니다. 요즘 하루는 잘 돌아갑니까?$q$, $q$[{"t": "잘 돌아가요", "r": "좋습니다. 그 말씀에 저도 마음이 놓이네요."}, {"t": "가끔 덜컹거려요", "r": "그럴 때는 잠깐 멈춰도 됩니다. 제가 옆에서 보겠습니다."}]$q$, 6)
 ) v(id, npc, st, t, a, o)
 on conflict (id) do update set npc_id = excluded.npc_id, min_stage = excluded.min_stage, text = excluded.text, answers = excluded.answers, sort = excluded.sort, updated_at = now();
+
+-- 아래 여섯은 20270112100000_younger_people.sql에서 말투가 바뀐다. 아직 예전 말투면 그 파일이 들어갈 때까지 첫마디로 묻지 않는다(그 파일이 다시 켠다)
+update public.content_npc_asks k set enabled = false from public.content_mate_people p
+where p.npc = k.npc_id and (p.npc, p.tone) in (('angler', 'hage'), ('bookcart', 'hage'), ('ferryman', 'hage'), ('greengrocer', 'hao'), ('villakeeper', 'hao'), ('walker', 'plain'));
 
 insert into public.content_ask_about (id, min_stage, romance, walking, text) values
   ('taste', 0, false, false, $q$플레이어가 좋아하는 맛이나 음식$q$),
@@ -1133,7 +1137,7 @@ insert into public.content_mate_lines (id, place, slot, kind, tone, romance, min
   ('talk.school.yo.4', 'talk-school', 'talk', null, 'yo', false, 0, $q$둘러보니까 다시 앉아서 배우고 싶어져요. 하루만요.$q$),
   ('talk.school.yo.5', 'talk-school', 'talk', null, 'yo', false, 0, $q$여기는 뛰고 싶게 생겼어요. 살짝 뛰어 볼까요?$q$),
   ('talk.school.yo.6', 'talk-school', 'talk', null, 'yo', false, 0, $q$여기 걸으면 옛날 노래가 생각나요.$q$),
-  ('talk.school.yo.love.1', 'talk-school', 'talk', null, 'yo', true, 3, $q$같은 때에 학교를 다녔으면 어땠을까요? 옆자리에 앉고 싶었을 것 같아요.$q$),
+  ('talk.school.yo.love.1', 'talk-school', 'talk', null, 'yo', true, 3, $q$늘 조용한 데를 좋아했는데, 오늘은 당신 목소리가 있어서 더 좋아요.$q$),
   ('talk.school.yo.love.2', 'talk-school', 'talk', null, 'yo', true, 3, $q$쪽지 하나 써 주고 싶어지는 날이에요. 내용은 비밀이고요.$q$),
   ('talk.school.yo.love.3', 'talk-school', 'talk', null, 'yo', true, 3, $q$이렇게 나란히 걸으니까 괜히 수줍어져요.$q$),
   ('talk.school.sida.1', 'talk-school', 'talk', null, 'sida', false, 0, $q$학교는 오랜만입니다. 걸음이 조심스러워지는군요.$q$),
@@ -1142,8 +1146,8 @@ insert into public.content_mate_lines (id, place, slot, kind, tone, romance, min
   ('talk.school.sida.4', 'talk-school', 'talk', null, 'sida', false, 0, $q$이곳에 오면 배우던 때의 마음이 떠오릅니다.$q$),
   ('talk.school.sida.5', 'talk-school', 'talk', null, 'sida', false, 0, $q$천천히 둘러보시지요. 볼 때마다 정겹습니다.$q$),
   ('talk.school.sida.6', 'talk-school', 'talk', null, 'sida', false, 0, $q$뛰어다니던 기억이 나는군요. 지금은 걷겠습니다.$q$),
-  ('talk.school.sida.love.1', 'talk-school', 'talk', null, 'sida', true, 3, $q$학교에서 만났다면 말도 못 걸었을 것 같습니다. 지금이라 다행입니다.$q$),
-  ('talk.school.sida.love.2', 'talk-school', 'talk', null, 'sida', true, 3, $q$옆자리라는 말이 새삼 좋게 들립니다.$q$),
+  ('talk.school.sida.love.1', 'talk-school', 'talk', null, 'sida', true, 3, $q$조용한 곳에 둘이 있으니 목소리를 낮추게 됩니다. 그것도 좋군요.$q$),
+  ('talk.school.sida.love.2', 'talk-school', 'talk', null, 'sida', true, 3, $q$벤치에 잠깐 앉으시겠습니까? 옆자리에는 제가 앉고 싶습니다.$q$),
   ('talk.school.sida.love.3', 'talk-school', 'talk', null, 'sida', true, 3, $q$함께 걷기만 하는데 시험 앞둔 날처럼 떨리는군요.$q$),
   ('talk.school.plain.1', 'talk-school', 'talk', null, 'plain', false, 0, $q$학교 오니까 옛날 생각난다.$q$),
   ('talk.school.plain.2', 'talk-school', 'talk', null, 'plain', false, 0, $q$너는 어떤 시간이 제일 좋았어? 난 밥 시간.$q$),
@@ -2312,7 +2316,7 @@ revoke all on function public.ai_talk_curious(jsonb, uuid, text, integer, date, 
 
 select
   (select count(*) = 546 from public.content_npc_asks) as "물음_546",
-  (select bool_and(c.n >= 6) and count(*) = 91 from (select k.npc_id, count(*) as n from public.content_npc_asks k where k.enabled group by 1) c) as "사람마다_여섯",
+  (select bool_and(c.n >= 6) and count(*) = 91 from (select k.npc_id, count(*) as n from public.content_npc_asks k group by 1) c) as "사람마다_여섯",
   (select count(*) = 33 from public.content_ask_about) as "물을_것_33",
   (select count(*) = 570 from public.content_mate_lines l where l.slot <> 'place') as "같이_걷는_대사_570",
   (select count(*) = 51 from public.content_mate_wishes) as "하고_싶은_것_51",
