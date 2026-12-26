@@ -8,7 +8,7 @@ import { snackAt, SNACKS } from './stalls';
  * 음식(네 단계), 두 손, 뜨거운 음식의 김까지 그림 셋이다. 칸은 바뀔 때만 바꾸고 화면 밖이면 숨기고 아무것도 하지 않는다.
  */
 const HELD = 'snack/held';
-const FX = '__snack-fx';
+export const FX = '__snack-fx';
 const CELL = 16;
 /** 한 입 먹는 때(ms)마다 음식이 한 단계 줄고, 다 먹은 뒤 잠깐 빈 손을 보인다 */
 const BITES = [1000, 2300, 3600] as const;
@@ -16,16 +16,16 @@ const EAT_MS = 5000;
 /** 한 입 앞뒤로 입가에 들고 있는 시간 */
 const LIFT_MS = 420;
 const LOWER_MS = 260;
-const STEAM_MS = 220;
-const STEAM_FRAMES = 4;
+export const STEAM_MS = 220;
+export const STEAM_FRAMES = 4;
 const STEAM_W = 10;
 const STEAM_H = 12;
 /** 김이 피어오르는 높이(음식 아래에서, 먹는 법마다 음식 키가 다르다)와 얼굴을 비켜 옆으로 나가는 폭 */
 const STEAM_UP = { bite: 9, pick: 8, bowl: 8 } as const;
 const STEAM_SIDE = 7;
 
-/** 김 네 장(음식 그림의 김과 같은 꺾인 두 줄기)과 두 손을 한 장에 한 번만 그린다 */
-function ensureFx(scene: Phaser.Scene) {
+/** 김 네 장(음식 그림의 김과 같은 꺾인 두 줄기)과 두 손을 한 장에 한 번만 그린다. 요리하는 김(cookSteam.ts)도 쓴다 */
+export function ensureFx(scene: Phaser.Scene) {
   if (scene.textures.exists(FX)) return;
   const canvas = document.createElement('canvas');
   canvas.width = STEAM_W * STEAM_FRAMES;

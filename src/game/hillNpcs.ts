@@ -60,6 +60,8 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
     spot('elder', 7, 9, '+y', [2, 3, 4, 3], 280, { rise: 11, over: [{ x: 7, y: 9 }, { x: 7, y: 10 }] }),
     spot('postman', 25, 18, '+y', [2, 3, 4, 3], 220),
   ],
+  // 주방의 요리사(2026-12-26): 음료대 뒤 빈 칸에 서서 홀을 본다. 손님은 바 의자 사이(10, 7)에 선다. 주방 설비를 판다(ui/kitchenGear.ts)
+  kitchen: [room('chef', 10, 5, '+y', [2, 3, 2, 3, 4], 260, { stand: { x: 10, y: 7 }, opens: 'kitchen-gear', workLabel: '설비 보기' })],
   tw_low: [room('stationlow', 4, 3, '+x', [2, 3, 4, 3], 260)],
   tw_up: [room('stationup', 4, 3, '+x', [2, 3, 4, 3], 260)],
   // 2026-12-25 도시 2단계의 사람들. 방 안 자리는 방을 만든 쪽이 비워 둔 칸이다(rooms/down.ts DOWN_SPOTS, rooms/school.ts, rooms/river.ts, rooms/town.ts).

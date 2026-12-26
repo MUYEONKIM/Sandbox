@@ -12,7 +12,7 @@ interface FishLook {
   /** 몸 길이(꼬리 빼고)와 몸 높이의 절반(px) */
   len: number;
   tall: number;
-  shape: 'oval' | 'deep' | 'ribbon';
+  shape: 'oval' | 'deep' | 'ribbon' | 'octopus';
   back: Color;
   side: Color;
   belly: Color;
@@ -28,10 +28,12 @@ const LOOKS: Record<string, FishLook> = {
   catfish: { len: 14, tall: 3, shape: 'oval', back: 0x3c4038, side: 0x5e6353, belly: 0xc9c7a8, fin: 0x34372f, whisker: true },
   mandarin_fish: { len: 12, tall: 4, shape: 'deep', back: 0x6b5a1f, side: 0xd2b84a, belly: 0xf0e6b0, fin: 0x8f7a28, mark: 'spots', markColor: 0x3d3413 },
   moon_carp: { len: 13, tall: 4, shape: 'oval', back: 0xc7b46a, side: 0xf6ecb8, belly: 0xffffff, fin: 0x9fc4e8, mark: 'shine', markColor: 0xffffff, whisker: true },
+  sweetfish: { len: 13, tall: 2.6, shape: 'oval', back: 0x5f7a3c, side: 0xc4cf9a, belly: 0xf6f5e4, fin: 0xe0b04a, mark: 'line', markColor: 0xe8c84e },
   horse_mackerel: { len: 11, tall: 3, shape: 'oval', back: 0x4f7f8f, side: 0xbfd0d4, belly: 0xf2f5f5, fin: 0xd9c24a, mark: 'line', markColor: 0xe2cf5a },
   mackerel: { len: 13, tall: 3, shape: 'oval', back: 0x2f6f9a, side: 0xa9c6d6, belly: 0xf2f5f5, fin: 0x3f5f78, mark: 'stripes', markColor: 0x1d3f5c },
   hairtail: { len: 18, tall: 2, shape: 'ribbon', back: 0x9fb2c2, side: 0xdfe8ee, belly: 0xffffff, fin: 0x7f95a8, mark: 'shine', markColor: 0xffffff },
   black_porgy: { len: 12, tall: 5, shape: 'deep', back: 0x3a3f47, side: 0x7b848e, belly: 0xc9ced3, fin: 0x2c3037, mark: 'bands', markColor: 0x4a5059 },
+  octopus: { len: 12, tall: 5, shape: 'octopus', back: 0x8a3428, side: 0xc65a44, belly: 0xf0b49a, fin: 0xa84434 },
   snow_trout: { len: 13, tall: 3, shape: 'oval', back: 0x8fb4cf, side: 0xe6f1f7, belly: 0xffffff, fin: 0xd98fa0, mark: 'spots', markColor: 0x6f93b3 },
 };
 const PLAIN: FishLook = { len: 11, tall: 3, shape: 'oval', back: 0x5a9dbd, side: 0x9fcfe2, belly: 0xdff2f8, fin: 0x5a9dbd };
@@ -39,7 +41,26 @@ const PLAIN: FishLook = { len: 11, tall: 3, shape: 'oval', back: 0x5a9dbd, side:
 export const FISH_W = 24;
 export const FISH_H = 14;
 
+/** 문어: 둥근 머리 아래로 다리가 갈라져 끝이 말린다 */
+function paintOctopus({ back, side, belly, fin }: FishLook) {
+  const p = new Pixels(FISH_W, FISH_H);
+  // 다리 여섯: [시작 x, 끝 x, 끝 y, 끝이 말리는 쪽]
+  for (const [x0, x1, y1, curl] of [[9, 3, 10, -1], [10, 6, 12, -1], [11, 10, 12, 1], [13, 13, 12, -1], [14, 17, 12, 1], [15, 20, 10, 1]]) {
+    for (let i = 0; i <= 6; i++) p.rect(Math.round(x0 + ((x1 - x0) * i) / 6), Math.round(7 + ((y1 - 7) * i) / 6), 2, 1, i % 3 === 2 ? belly : i > 3 ? side : fin);
+    p.set(x1 + (curl > 0 ? 2 : -1), y1 - 1, fin);
+  }
+  p.ellipse(12, 4.6, 5, 3.9, side);
+  p.ellipse(10.8, 3.4, 2.6, 1.6, belly);
+  p.rect(15, 4, 2, 3, back);
+  p.rect(8, 7, 8, 1, fin);
+  p.set(9, 6, OUTLINE);
+  p.set(13, 6, OUTLINE);
+  p.outlineOuter(OUTLINE);
+  return p;
+}
+
 function paintFishPixels(look: FishLook, id: string) {
+  if (look.shape === 'octopus') return paintOctopus(look);
   const p = new Pixels(FISH_W, FISH_H);
   const { len, tall, shape } = look;
   const tail = shape === 'ribbon' ? 0 : 3;

@@ -158,10 +158,10 @@
     - 시트 `room/room-decor-souvenir` 한 장을 바닥, 도감, 선물 창, 장식품이 함께 쓴다. 하루 자리 수와 드문 것의 주기는 `content_settings`의 `souvenir.daily_spots`, `souvenir.rare_days`.
     - 새 맵: `content_souvenirs` 셋, `content_souvenir_spots` 12곳, `content_gift_bundles`의 `sv_<id>`, 필요하면 `content_gift_prefs`. 그림은 시트와 `SOUVENIR_BLOCKS` 맨 뒤에 더한다. 종류 이름을 바꾸면 장식품 이름도 함께 바꾼다.
     - 자리는 네 방향에서 가림을 잰 뒤 고른다. 화면 밖 그림은 장면 목록에서 빠져 있으므로(`blockChunks.ts`) 덩어리까지 읽어야 한다. 도구: 공유 노트 `souvenir-1224/`의 `measure.js`, `pick_spots.py`, `verify.js`. 언덕 맵의 지형이나 나무를 바꾸면 그 맵의 자리를 다시 잰다.
-  - **직접 하는 낚시**(2026-12-24, 보고 공유 노트 `fishing-report-1224.md`): 낚시터·호숫가·등대 곶, 물고기 열 종.
+  - **직접 하는 낚시**(2026-12-24, 보고 공유 노트 `fishing-report-1224.md`): 낚시터·호숫가·등대 곶, 물고기 열 종. 2026-12-26에 은어(큰 다리 밑, 아침과 낮)와 문어(등대 곶, 노을과 밤)를 더해 열두 종.
     - 서버 표: `fish_kinds`(값, 무는 비율, 당기는 시간), `fish_places`(곳과 때), `fish_spots`(찌를 던질 수 있는 물 칸), `fish_rods`(낚싯대), `fish_players`·`fish_stock`·`fish_book`(사람마다). 간격과 배율은 `content_settings`의 `fish.*`. 화면은 함수 `fish_state`, `fish_cast`, `fish_land`, `fish_stop`, `sell_fish`만 부른다. 무엇이 언제 무는지는 서버가 정하고, 이름은 올린 뒤에 온다.
     - 가방은 `stash`와 따로라서 전부 팔기(`sell_all`), 편지, 땅에 놓기에 들어가지 않는다.
-    - 물고기를 더하면 `fish_kinds` + `fish_places` + `fishArt.ts` `LOOKS` 한 줄. 맵을 더하면 `fish_spots` + `fishArt.ts` `SEEN`(없으면 물 그림).
+    - 물고기를 더하면 `fish_kinds` + `fish_places` + `fishArt.ts` `LOOKS` 한 줄. 같은 등급끼리 무는 비율을 나누므로 그 곳에 같은 등급이 이미 있으면 `weight`를 함께 맞춘다. 맵을 더하면 `fish_spots` + `fishArt.ts` `SEEN`(없으면 물 그림).
     - F 차례는 줍기 → NPC → … → 직접 낚시 → 서서 하는 일. 자원 칸(찌)이 손 닿는 칸은 직접 낚시 자리에서 뺐다. 던지면 서버가 `profiles.last_harvest_at`을 미뤄 `harvest`를 막는다(`harvest`는 고치지 않음).
     - 다른 사람에게는 이동 알림의 일하는 칸(`currentWork`)만 간다. 받는 쪽은 그 칸이 `map.spots`에 없으면 낚시로 그린다.
     - 당기는 빠르기(`fishReel.ts` `PACE`)는 서버의 '올릴 수 있는 가장 이른 때'(가장 짧은 당기는 시간 × `fish.land_slack`)보다 늦게 올라오도록 맞췄다. 고치면 `simulate`로 다시 잰다(누르고만 있을 때 0.85배 이상).
@@ -529,6 +529,9 @@
     - 파일: `src/net/cooking.ts`(`cookBook`: 서버 상태 그대로, 함수 넷이 같은 꼴을 돌려줌), `src/game/cooking.ts`(설비 칸, 음식 그림 차례, 버프 글), `src/ui/cooking.ts`·`cooking.css`(요리 창), `src/ui/foodBag.ts`(음식 탭, 가방 맞추기, `setupCooking`).
     - 함께 바꿀 곳: 주방 설비와 가구를 옮기면 `kitchenRoom.ts`만, 석쇠를 옮기면 `campfire.ts` `CAMP_PROPS`와 `STATIONS.campfire`를 같이. 음식을 더하면 서버 `foods`(sort)와 `foods.png` 칸, `FOOD_ORDER`를 같은 차례로, 선물 묶음 `fd_<id>`도 한 줄.
     - 규칙: 재료·시간·다 됐는지는 서버가 정한다. 화면은 재료를 스스로 빼지 않고, 걸고 난 뒤 `stash`·`farm_stock`·물고기 가방을 다시 읽어 맞춘다. 서버는 내가 있는 맵(`profiles.map`)만 본다(주방 음식은 `kitchen`, 석쇠 음식은 `campfire`). 남은 시간은 요리 창이 열려 있을 때만 1초에 한 번 센다. 먹어 둔 음식(`player_meals.meal`)은 `adventure_start`가 `run_meal`로 옮기고 `adventure_settle`이 지운다. 버프는 `adventure_power`에서 컬렉션 %와 같은 괄호에 더한다.
+    - 설비 셋과 요리사(2026-12-26, SQL `20270105100000_cook_gear.sql`, `20270105110000_cook_npc.sql`): 구리 팬, 무쇠 솥, 은식기가 드는 음식은 `kitchen_gear`에 그 설비가 있어야 서버가 받는다(`no gear`). 얻는 길은 둘이다: 요리사에게서 골드로 사기(`kitchen_gear_state`·`kitchen_gear_buy`, 이름과 값은 서버 표 `content_kitchen_gear`)와 대장간에서 광석으로 만들기(`mine_crafts`, 은식기는 없음). 두 표의 이름은 같아야 하고, 만드는 쪽이 조금 싸야 한다(확인 SQL이 본다). 화면은 `ui/kitchenGear.ts`·`net/kitchenGear.ts`, 그림은 `art/kitchenGearArt.ts`. 설비를 더하려면 표 두 곳의 check 제약, `PAINT` 한 칸, `helpText.ts`.
+    - 요리사(`chef`)는 `hillNpcs.ts` `kitchen` 한 줄이고 글은 모두 DB에 있다. 그림은 `kitchenRoomSprites`가 주방 소품과 함께 읽는다. 이야기 범위가 네 칸이라 화구 앞 F를 요리사가 가로채지 않게 `GameScene.handier`가 맞닿은 설비 칸(`cookTileNear`)을 먼저 본다.
+    - 익는 동안의 김은 `game/cookSteam.ts`다: 내 요리만, 그림 한 장, 220ms에 한 번 칸만 바꾸고 화면 밖이면 멈춘다. 화구나 화덕을 옮기면 `KITCHEN_STATIONS`의 차례(화구, 화덕, 조리대)를 지킨다(`cookSpot`).
     - 주방 안(2026-12-25 다시 꾸미기, 22×18칸 `tower.ts` `KITCHEN_ROOM`)의 배치는 `src/game/kitchenRoom.ts` 한 곳에 있다: `KITCHEN_ZONES`(바닥 구역 경계, `interior.ts`가 씀), `KITCHEN_STATIONS`(화구·오븐·조리대 칸, `cooking.ts`가 씀), `KITCHEN_PROPS`(`kroom/` 그림), `KITCHEN_FURNITURE`(방 꾸미기 블록, 치울 수 없음). 벽 장식은 `interior.ts` `paintKitchenWalls`가 벽에 칠해 그 벽이 안 보이는 방향에서 함께 사라진다. 트리·전구·리스는 `XMAS`를 따른다. 서버는 주방 칸을 모르므로 안을 바꿔도 SQL이 없다.
     - `kroom/` 그림은 주방에 들어갈 때만 읽는다(`sprites.ts` `skipped`, `kitchenRoomSprites`). 새 그림은 `sprites.ts` 이름 목록에만 더한다.
     - 주방 건물 그림은 네 방향 128×121px, 문 여닫힘은 `doors/village-doors.png` 줄 291(16×29 네 장). 건물 그림을 바꾸면 `villageTurn.ts`의 이름표·굴뚝 자리, `maps.ts` `villageDoor` 자리, `occlusion.ts`(도구 `notes\town-look-art-1224\b2tools`, `write_occlusion.py`는 저장할 경로가 예전 폴더로 박혀 있으니 먼저 고친다)를 다시 잰다.

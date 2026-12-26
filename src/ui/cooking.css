@@ -87,6 +87,26 @@
   opacity: 0.55;
 }
 
+/* 설비가 없는 음식: 그림을 빛바래게 하고 오른쪽 아래에 자물쇠를 겹친다 */
+#hud .cook-food.locked .food-icon {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+#hud .cook-food.locked .cook-food-name {
+  color: var(--text-dim);
+}
+
+.cook-lock {
+  flex: none;
+  align-self: center;
+  width: 22px;
+  height: 24px;
+  margin: 12px -4px 0 -24px;
+  image-rendering: pixelated;
+  position: relative;
+}
+
 .cook-food-text {
   flex: 1;
   min-width: 0;
