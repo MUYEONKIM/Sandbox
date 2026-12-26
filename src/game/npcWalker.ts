@@ -1,24 +1,28 @@
 import type Phaser from 'phaser';
+import { TOUCH } from '../ui/touch';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir, viewTurn } from '../iso';
 import type { NameTags } from '../ui/nametags';
 import { PROP_SEATS, propSeatDepth, seatFace, type PropSeat } from './campfire';
+import { cityLanes, cityPasserLeg } from './cityPassers';
+import { cityCost, cityPlaces, isCityMap, type CityMap } from './cityRoam';
 import { kstHour, phaseOf } from './daylight';
 import { composeLook, LOOK_POSES, LOOK_SHEET, LOOK_STAND, lookBody, sheetSpot, type LookPose, type LookStandFrame } from './look';
 import { NPC_TALK_RANGE, npcBubbleMs } from './npcs';
 import { NPC_TUNING } from './npcTuning';
 import { hiddenAt, hiddenCost } from './occlusion';
-import { findPath } from './path';
+import { findPath, pathSteps } from './path';
 import { PASSER_LANES, PASSER_LOOKS, passerFrameId, passerLeg, passerReady, visitorLanes, warmPasser, type PasserLeg } from './passers';
 import type { CrowdSpeaker, CrowdSay } from './chatter';
 import { GREETING, isGreeting, passerLine, RESIDENT_GREETINGS, residentDialogLine, residentLine, type LineContext } from './residentLines';
 import { RESIDENTS, residentLook, type ResidentSpec } from './residents';
-import { HOME_GATES, isRoomMap, PATH_SPOTS, PLACE_DOORS, PLAZA_SPOTS, ROOM_DOORS, ROOM_SPOTS, residentLeg, residentRoomLeg, STROLL_WALK_MS, TOWN_SPOTS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
+import { HOME_GATES, isRoomMap, PATH_SPOTS, PLACE_DOORS, PLAZA_SPOTS, ROOM_DOORS, ROOM_SPOTS, residentCityLeg, residentLeg, residentRoomLeg, STROLL_WALK_MS, TOWN_SPOTS, type Endpoint, type ResidentLeg, type RoomMap } from './residentSchedule';
 import type { SceneActor, SceneRun } from './scenes';
 import type { Tile, World } from './world';
 import { snowOn } from './xmas';
 import { XMAS } from './xmasFlag';
 
 /**
+ * 도시 맵(cityRoam.ts, 2026-12-26)도 같은 방식으로 그린다: 땅 높이만큼 올려 그리고, 깊이는 플레이어(avatar.ts)처럼 두 칸 가운데 앞쪽을 따른다.
  * 시작마을을 걷는 신규 주민(2026-12-11 NPC 생활 2단계 2-2, 구현 계획 CLAUDE_IMPLEMENTATION_PLAN.md, 피드백 F-06 F-14 F-17).
  * 자리와 걸음은 residentSchedule.ts가 시각으로 정한다(누구 화면에서나 같은 때 같은 칸). 여기서는 그 일정을 그림으로 옮긴다.
  * - 걷는 주민은 칸을 막지 않는다(F-06). 블록은 피해서 걷고, 블록을 길에 놓으면 그 걸음을 다시 찾는다. 서는 자리가 막히면 가장 가까운 빈칸에 선다.
@@ -89,6 +93,12 @@ const PLAINS_HUB = { x: 23, y: 26 };
 const IDLE: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-idle0', 'f-idle1'], b: ['b-idle0', 'b-idle1'] };
 const WALK: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-walk0', 'f-walk1', 'f-walk2', 'f-walk3'], b: ['b-walk0', 'b-walk1', 'b-walk2', 'b-walk3'] };
 /** 주민 13명과 행인 겉모습 16가지 그림 한 장(장 이름 `<주민 id 또는 passer_n>:<장 이름>`) */
+/** 멈추지 않고 지나가는 맵에서 가장 천천히 걷는 한 칸 시간(ms) */
+const STRETCH_STEP_MS = 520;
+
+/** 문으로 드나드는 끝점인지(걸어 들어가며 흐려지고 문이 열린다) */
+const isDoor = (end: Endpoint): end is Extract<Endpoint, { kind: 'door' | 'gate' }> => end.kind === 'door' || (end.kind === 'gate' && end.door);
+
 const ATLAS = 'residents-look';
 
 function ensureAtlas(scene: Phaser.Scene) {
@@ -129,6 +139,8 @@ class Walker {
   path: Tile[] | null = null;
   pathKey = '';
   stepMs = STEP_MS;
+  /** 일이 시작되고 걷기 시작하기까지(ms, 때를 맞춰 닿는 걸음) */
+  delay = 0;
   /** 머무는 칸(막힘을 피한 칸)과 그 key */
   stay: Tile | null = null;
   stayKey = '';
@@ -168,6 +180,8 @@ class Walker {
   partPts: Tile[] = [];
   partPath: Tile[] = [];
   partSeg = 0;
+  /** 지금 토막을 나눠 찾는 중 */
+  finder: Generator<undefined, Tile[], void> | null = null;
   /** 대화창이 열린 동안 멈춘 칸(이 화면에서만). null이면 일정대로 */
   heldAt: Tile | null = null;
   /** 대화창을 닫은 뒤 돌아가는 걸음: 그 일(leg.start), 길(첫 칸 = 멈췄던 칸), 시작(장면 시각) */
@@ -206,10 +220,14 @@ export class ResidentCrew {
   private warmIdx = 0;
   private active = false;
   /** 주민을 그리는 맵(plains 또는 다른 맵 RoomMap) */
-  private mapId: 'plains' | RoomMap = 'plains';
+  private mapId: 'plains' | RoomMap | CityMap = 'plains';
+  /** 길 찾기에 덧붙는 값(시작마을과 도시 맵: 가려지는 칸을 돌아간다) */
+  private extraCost: ((x: number, y: number) => number) | undefined = hiddenCost;
   private hub: Tile = PLAINS_HUB;
   private version = -1;
   private reach: Uint8Array | null = null;
+  /** 도시 맵: 닿는 칸을 여러 프레임에 나눠 세는 중 */
+  private reaching: Generator<undefined, Uint8Array, void> | null = null;
   /** 주민이 드나드는 문 칸 key(x,y). 비어 있으면 문 여닫기 검사를 건너뛴다. */
   readonly doors = new Set<string>();
   /** 이번 맵 방문에 이미 인사한 주민 */
@@ -234,10 +252,12 @@ export class ResidentCrew {
   /** 맵을 올린 뒤: 시작마을이나 주민이 가는 다른 맵이면 주민을 둔다(그림은 화면에 들 때 만든다). */
   show(mapId: string) {
     this.clear();
-    if (mapId !== 'plains' && !isRoomMap(mapId)) return;
+    const city = isCityMap(mapId);
+    if (mapId !== 'plains' && !isRoomMap(mapId) && !city) return;
     this.mapId = mapId;
-    this.hub = mapId === 'plains' ? PLAINS_HUB : ROOM_DOORS[mapId].front;
-    const lanes = mapId === 'plains' ? PASSER_LANES : visitorLanes(mapId);
+    this.hub = mapId === 'plains' ? PLAINS_HUB : city ? cityPlaces(mapId).hub : ROOM_DOORS[mapId].front;
+    this.extraCost = mapId === 'plains' ? hiddenCost : city ? cityCost(mapId) : undefined;
+    const lanes = mapId === 'plains' ? PASSER_LANES : city ? cityLanes(mapId, TOUCH) : visitorLanes(mapId);
     this.extras = Array.from({ length: lanes }, (_, lane) => new Walker(null, lane, mapId));
     this.list = [...this.walkers, ...this.extras];
     for (const w of this.list) this.byTag.set(w.tag, w);
@@ -248,12 +268,15 @@ export class ResidentCrew {
 
   clear() {
     this.active = false;
+    this.reach = null;
+    this.reaching = null;
     this.doors.clear();
     this.greeted.clear();
     this.met.clear();
     this.byTag.clear();
     for (const w of [...this.walkers, ...this.extras]) {
       w.partKey = '';
+      w.finder = null;
       if (w.image) w.image.destroy();
       this.tags.remove(w.tag);
       w.image = null;
@@ -302,6 +325,7 @@ export class ResidentCrew {
     if (world.version !== this.version) {
       this.version = world.version;
       this.reach = null;
+      this.reaching = null;
     }
     const now = this.clock();
     // 길 찾기는 한 프레임에 PATH_BUDGET_MS까지(적어도 한 토막)
@@ -309,6 +333,7 @@ export class ResidentCrew {
     let pathCount = 0;
     const pathOk = () => pathCount === 0 || performance.now() - pathStart < PATH_BUDGET_MS;
     this.doors.clear();
+    if (isCityMap(this.mapId)) this.stepReach(world, pathStart);
     for (const w of this.list) {
       if (this.out !== null && w.spec?.id === this.out) {
         this.hide(w);
@@ -319,6 +344,8 @@ export class ResidentCrew {
         continue;
       }
       if (!w.leg || now >= w.leg.end || now < w.leg.start) {
+        // 도시 맵에 막 들어오면 아직 아무것도 셈하지 않았다. 한 프레임에 몰리지 않게 나머지는 다음 프레임에 셈한다.
+        if (!w.leg && isCityMap(this.mapId) && performance.now() - pathStart > COLD_BUDGET_MS) continue;
         if (!w.spec && !this.passerWarm(w, now, pathStart)) {
           this.hide(w);
           continue;
@@ -352,12 +379,13 @@ export class ResidentCrew {
       }
       const toIn = to.kind === 'spot' || to.kind === 'seat';
       const fromIn = from !== null && (from.kind === 'spot' || from.kind === 'seat');
-      const elapsed = now - leg.start;
+      let elapsed = now - leg.start;
       // 걸음 시간 상한: 거쳐 가는 곳이 있는 걸음은 더 길게 걷는다(residentSchedule.ts 7, 행인은 그 일 길이까지)
       const walkCap = leg.via ? Math.max(STROLL_WALK_MS, leg.end - leg.start) : MAX_WALK_MS;
       const baseStep = leg.stepMs ?? STEP_MS;
       // 걸음이 없거나 끝났으면 머무는 자리(마을 밖이면 숨김)
-      if (!from || from.key === to.key || elapsed >= walkCap + baseStep || (!toIn && !fromIn)) {
+      const done = leg.arriveAt !== undefined ? now >= leg.arriveAt : elapsed >= walkCap + baseStep;
+      if (!from || from.key === to.key || done || (!toIn && !fromIn && !leg.through)) {
         if (toIn) this.drawStay(w, to, time, view);
         else this.hide(w);
         continue;
@@ -371,10 +399,15 @@ export class ResidentCrew {
           w.partPts = [this.cellOf(from, world), ...(leg.via ?? []).map((v) => this.nearestReachable(v, world)), this.cellOf(to, world)];
           w.partPath = [w.partPts[0]];
           w.partSeg = 0;
+          w.finder = null;
         }
         while (pathOk() && w.partSeg < w.partPts.length - 1) {
           pathCount++;
-          w.partPath.push(...findPath(world, w.partPath[w.partPath.length - 1], w.partPts[w.partSeg + 1], undefined, this.mapId === 'plains' ? hiddenCost : undefined));
+          w.finder ??= pathSteps(world, w.partPath[w.partPath.length - 1], w.partPts[w.partSeg + 1], undefined, this.extraCost);
+          const { done, value } = w.finder.next();
+          if (!done) continue;
+          w.finder = null;
+          w.partPath.push(...value);
           w.partSeg++;
         }
         if (w.partSeg < w.partPts.length - 1) {
@@ -386,10 +419,23 @@ export class ResidentCrew {
         const b = w.partPts[w.partPts.length - 1];
         // 문은 벽 칸이라 길이 문 앞 칸에서 끝난다: 마지막 한 걸음은 문 칸으로 걸어 들어가며 흐려진다(나올 때는 문 칸에서 시작).
         const last = w.path[w.path.length - 1];
-        if (to.kind === 'door' && (last.x !== b.x || last.y !== b.y)) w.path.push(b);
+        if (isDoor(to) && (last.x !== b.x || last.y !== b.y)) w.path.push(b);
         w.pathKey = key;
         const steps = w.path.length - 1;
         w.stepMs = steps > 0 ? Math.min(baseStep, walkCap / steps, Math.max(50, (leg.end - leg.start - ARRIVE_SPARE_MS) / steps)) : baseStep;
+        w.delay = 0;
+        // 때를 맞춰 닿아야 하는 걸음: 그만큼 늦게 떠나거나(그동안 있던 자리에), 지나가기만 하는 맵이면 천천히 걷는다.
+        if (leg.arriveAt !== undefined && steps > 0) {
+          const span = leg.arriveAt - leg.start;
+          w.stepMs = Math.min(leg.stretch ? STRETCH_STEP_MS : baseStep, span / steps);
+          w.delay = Math.max(0, span - steps * w.stepMs);
+        }
+      }
+      elapsed -= w.delay;
+      if (elapsed < 0) {
+        if (fromIn) this.drawStay(w, from, time, view);
+        else this.hide(w);
+        continue;
       }
       const path = w.path!;
       const steps = path.length - 1;
@@ -405,8 +451,8 @@ export class ResidentCrew {
       let alpha = 1;
       if (!fromIn && i === 0) alpha = t;
       if (!toIn && i === steps - 1) alpha = 1 - t;
-      if ((!fromIn && i <= 1 && from.kind === 'door') || (!toIn && i >= steps - 2 && to.kind === 'door')) {
-        const d = from.kind === 'door' && i <= 1 ? this.doorCell(from) : to.kind === 'door' ? this.doorCell(to) : undefined;
+      if ((i <= 1 && isDoor(from)) || (i >= steps - 2 && isDoor(to))) {
+        const d = isDoor(from) && i <= 1 ? this.doorCell(from) : isDoor(to) ? this.doorCell(to) : undefined;
         if (d) this.doors.add(`${d.x},${d.y}`);
       }
       w.tile = t < 0.5 ? p : q;
@@ -414,6 +460,7 @@ export class ResidentCrew {
       const gx = p.x + (q.x - p.x) * t;
       const gy = p.y + (q.y - p.y) * t;
       const at = gridToWorld(gx + 0.5, gy + 0.5);
+      if (world.map.hill) at.y -= world.walkLift(p.x, p.y, q.x, q.y, t);
       if (!this.inView(at.x, at.y, view)) {
         this.cull(w);
         continue;
@@ -429,7 +476,7 @@ export class ResidentCrew {
       const depthKey = `${i}:${p.x},${p.y}`;
       if (w.depthKey !== depthKey) {
         w.depthKey = depthKey;
-        keepDepth(w.image!, stepDepth(p.x, p.y, q.x, q.y) + 1);
+        keepDepth(w.image!, this.walkDepth(p, q));
       }
     }
     if (performance.now() - pathStart < PATH_BUDGET_MS) this.warm(now);
@@ -451,18 +498,18 @@ export class ResidentCrew {
     const ahead = now + WARM_AHEAD_MS;
     if (!w.spec) {
       // 그 줄이 다 셈해질 때까지 이 줄에 머문다(한 프레임에 한 칸)
+      if (isCityMap(w.area)) cityPasserLeg(w.area, w.lane, ahead);
       if (!warmPasser(w.lane, ahead, w.area)) this.warmIdx++;
       return;
     }
     this.warmIdx++;
-    if (this.mapId === 'plains') residentLeg(w.spec.id, ahead);
-    else residentRoomLeg(w.spec.id, this.mapId, ahead);
+    this.residentLegOf(w.spec.id, ahead);
   }
 
   /** 지금 일: 주민은 그 맵 일정, 행인은 줄 일정(겉모습이 바뀌면 장을 다시 고르게 한다) */
   private legOf(w: Walker, now: number): ResidentLeg | null {
     if (!w.spec) {
-      const leg = passerLeg(w.lane, now, w.area);
+      const leg = isCityMap(w.area) ? cityPasserLeg(w.area, w.lane, now) : passerLeg(w.lane, now, w.area);
       const fp = leg.look >= 0 ? `${passerFrameId(leg.look)}:` : w.fp;
       if (fp !== w.fp) {
         w.fp = fp;
@@ -472,7 +519,17 @@ export class ResidentCrew {
       }
       return this.chairLeg(w, leg);
     }
-    return this.mapId === 'plains' ? this.chairLeg(w, residentLeg(w.spec.id, now)) : residentRoomLeg(w.spec.id, this.mapId, now);
+    return this.chairLeg(w, this.residentLegOf(w.spec.id, now));
+  }
+
+  private residentLegOf(id: string, ms: number): ResidentLeg | null {
+    if (this.mapId === 'plains') return residentLeg(id, ms);
+    return isCityMap(this.mapId) ? residentCityLeg(id, this.mapId, ms) : residentRoomLeg(id, this.mapId, ms);
+  }
+
+  /** 칸 p → q로 걷는 동안의 깊이. 높낮이가 있는 맵은 플레이어와 같은 셈(avatar.ts)이다 */
+  private walkDepth(p: Tile, q: Tile) {
+    return (this.world().map.hill ? Math.max(depthOf(p.x, p.y), depthOf(q.x, q.y)) : stepDepth(p.x, p.y, q.x, q.y)) + 1;
   }
 
   /**
@@ -538,12 +595,12 @@ export class ResidentCrew {
     if (sitting && seat) {
       const c = gridToWorld(seat.cx, seat.cy);
       x = Math.round(c.x + seat.dx);
-      y = Math.round(c.y + seat.dy - seat.z);
+      y = Math.round(c.y + seat.dy - seat.z - (world.map.hill ? world.groundLift(seat.x, seat.y) : 0));
       w.tile = { x: seat.x, y: seat.y };
     } else {
       const at = gridToWorld(cell.x + 0.5, cell.y + 0.5);
       x = Math.round(at.x);
-      y = Math.round(at.y);
+      y = Math.round(at.y - (world.map.hill ? world.walkLift(cell.x, cell.y, cell.x, cell.y, 1) : 0));
     }
     if (!this.inView(x, y, view)) {
       this.cull(w);
@@ -710,9 +767,9 @@ export class ResidentCrew {
     const goal = this.cellOf(leg.to, world);
     // 앉아 있던 칸(그루터기·통나무)은 걸을 수 없어 옆 칸에서 걷기 시작한다.
     const start = this.reachable(from.x, from.y, world) ? from : this.nearestReachable(from, world);
-    const path = [start, ...findPath(world, start, goal, undefined, this.mapId === 'plains' ? hiddenCost : undefined)];
+    const path = [start, ...findPath(world, start, goal, undefined, this.extraCost)];
     const last = path[path.length - 1];
-    if (leg.to.kind === 'door' && (last.x !== goal.x || last.y !== goal.y)) path.push(goal);
+    if (isDoor(leg.to) && (last.x !== goal.x || last.y !== goal.y)) path.push(goal);
     w.rejoin = { legStart: leg.start, path, at: time };
     w.depthKey = '';
   }
@@ -764,6 +821,8 @@ export class ResidentCrew {
     w.tile = t < 0.5 ? p : q;
     w.dir = { dx: Math.sign(q.x - p.x), dy: Math.sign(q.y - p.y) };
     const at2 = gridToWorld(p.x + (q.x - p.x) * t + 0.5, p.y + (q.y - p.y) * t + 0.5);
+    const world = this.world();
+    if (world.map.hill) at2.y -= world.walkLift(p.x, p.y, q.x, q.y, t);
     if (!this.inView(at2.x, at2.y, view)) {
       this.cull(w);
       return;
@@ -779,7 +838,7 @@ export class ResidentCrew {
     const depthKey = `re${i}:${p.x},${p.y}`;
     if (w.depthKey !== depthKey) {
       w.depthKey = depthKey;
-      keepDepth(w.image!, stepDepth(p.x, p.y, q.x, q.y) + 1);
+      keepDepth(w.image!, this.walkDepth(p, q));
     }
   }
 
@@ -995,14 +1054,15 @@ export class ResidentCrew {
     return PROP_SEATS[this.mapId]?.[i];
   }
 
-  /** 문 칸: 시작마을은 그 건물 문, 다른 맵은 시작마을로 나가는 문(포탈) */
-  private doorCell(end: Extract<Endpoint, { kind: 'door' }>): Tile | undefined {
-    return this.mapId === 'plains' ? PLACE_DOORS[end.place]?.door : ROOM_DOORS[this.mapId].door;
+  /** 문 칸: 시작마을은 그 건물 문, 도시 맵은 그 문, 다른 맵은 시작마을로 나가는 문(포탈) */
+  private doorCell(end: Extract<Endpoint, { kind: 'door' | 'gate' }>): Tile | undefined {
+    if (end.kind === 'gate') return { x: end.x, y: end.y };
+    return this.mapId === 'plains' ? PLACE_DOORS[end.place]?.door : isCityMap(this.mapId) ? undefined : ROOM_DOORS[this.mapId].door;
   }
 
   /** 가는 곳의 칸. 자리가 막혔거나 닿을 수 없으면 가장 가까운 닿는 칸, 통나무 자리는 그 옆 칸, 문은 문 칸, 집은 가장자리 칸 */
   private cellOf(end: Endpoint, world: World): Tile {
-    if (end.kind === 'door') return this.doorCell(end) ?? this.hub;
+    if (end.kind === 'door' || end.kind === 'gate') return this.doorCell(end) ?? this.hub;
     if (end.kind === 'home') return HOME_GATES[end.gate] ?? this.hub;
     if (end.kind === 'seat') {
       const seat = this.seatOf(end.seat);
@@ -1119,27 +1179,51 @@ export class ResidentCrew {
   private reachable(x: number, y: number, world: World) {
     const size = world.map.size;
     if (x < 0 || y < 0 || x >= size || y >= size) return false;
+    // 도시 맵은 다 셀 때까지 걸을 수 있는 칸이면 닿는 칸으로 친다(서는 자리는 모두 닿는 칸에서 골랐다).
+    if (!this.reach && isCityMap(this.mapId)) return world.isWalkable(x, y);
     if (!this.reach) {
-      const reach = new Uint8Array(size * size);
-      const queue = [this.hub.y * size + this.hub.x];
-      reach[queue[0]] = 1;
-      for (let qi = 0; qi < queue.length; qi++) {
-        const k = queue[qi];
-        const cx = k % size;
-        const cy = (k - cx) / size;
-        for (const [dx, dy] of AROUND) {
-          const nx = cx + dx;
-          const ny = cy + dy;
-          if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
-          const nk = ny * size + nx;
-          if (reach[nk] || world.portalAt(nx, ny) || !world.canStep({ x: cx, y: cy }, dx, dy)) continue;
-          reach[nk] = 1;
-          queue.push(nk);
-        }
-      }
-      this.reach = reach;
+      const steps = this.reachSteps(world);
+      let step = steps.next();
+      while (!step.done) step = steps.next();
+      this.reach = step.value;
     }
     return this.reach[y * size + x] === 1;
+  }
+
+  /** 도시 맵의 닿는 칸 세기를 이 프레임 몫만큼 나아간다 */
+  private stepReach(world: World, t0: number) {
+    if (this.reach) return;
+    this.reaching ??= this.reachSteps(world);
+    do {
+      const { done, value } = this.reaching.next();
+      if (!done) continue;
+      this.reach = value;
+      this.reaching = null;
+      return;
+    } while (performance.now() - t0 < PATH_BUDGET_MS / 2);
+  }
+
+  private *reachSteps(world: World): Generator<undefined, Uint8Array, void> {
+    const { size } = world.map;
+    const reach = new Uint8Array(size * size);
+    const queue = [this.hub.y * size + this.hub.x];
+    reach[queue[0]] = 1;
+    for (let qi = 0; qi < queue.length; qi++) {
+      if (qi % 32 === 31) yield;
+      const k = queue[qi];
+      const cx = k % size;
+      const cy = (k - cx) / size;
+      for (const [dx, dy] of AROUND) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+        const nk = ny * size + nx;
+        if (reach[nk] || world.portalAt(nx, ny) || !world.canStep({ x: cx, y: cy }, dx, dy)) continue;
+        reach[nk] = 1;
+        queue.push(nk);
+      }
+    }
+    return reach;
   }
 
   private inView(x: number, y: number, view: Phaser.Geom.Rectangle) {

@@ -1655,7 +1655,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workFx.myId = this.session.profile.id;
     // 게임에 들어왔으니 효과음 묶음을 뒤에서 받는다(소리가 켜져 있으면 바로, 아니면 첫 입력 때).
     sound.enterGame();
-    this.npcs = new NpcCrew(this, this.tags, (x, y) => this.standPoint(x, y), loadNpcContent);
+    this.npcs = new NpcCrew(this, this.tags, (x, y) => this.standPoint(x, y), loadNpcContent, () => this.world, () => this.serverNow());
     this.away = new AwayCrew(this, this.tags, awayFriends, (x, y) => this.world.isWalkable(x, y), () => this.session.profile.id);
     this.residents = new ResidentCrew(
       this,
@@ -8953,6 +8953,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private openJobTalk(npc: Npc) {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen() || !this.npcs.all.includes(npc)) return;
+    this.npcs.hold(npc, true);
     this.npcs.lookAt(npc, this.me.tile);
     let handle: NpcTalkHandle | null = null;
     const id = talkId(npc.spec.id);
@@ -8992,6 +8993,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       workLabel: npc.spec.workLabel,
       together: this.togetherWith(id, start.points),
       closed: () => {
+        this.npcs.hold(npc, false);
         this.npcTalk = null;
         this.talkingNpc = null;
       },

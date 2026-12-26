@@ -2,6 +2,9 @@ import type { StallId } from '../net/stalls';
 import type Phaser from 'phaser';
 import { ensureSprites, hasSprite, sprite, type SpriteName } from '../art/sprites';
 import { depthOf, viewCell, viewDir } from '../iso';
+import { LOOK_SHEET, LOOK_STAND, lookBody, sheetSpot, type LookStandFrame } from './look';
+import { npcBodySheet } from './npcBody';
+import { findPath } from './path';
 import type { NameTags } from '../ui/nametags';
 import type { GameId } from './casino';
 import type { MapId } from './maps';
@@ -9,7 +12,7 @@ import { affinityStage } from './affinityScale';
 import { HILL_NPCS } from './hillNpcs';
 import { bondLinesOf, nightAsidesOf, npcLinesOf, SAFE_GREET, shortGreetOf, talkId, type NpcLine, type TalkDay, type TalkPhase, type TalkSeason } from './npcLines';
 import { heardWord, noteHeard } from './residentLines';
-import type { Tile } from './world';
+import type { Tile, World } from './world';
 
 /**
  * 건물 안 NPC(2026-11-28 사용자 "들어가서도 포탈(창구)을 밟는 대신 NPC와 이야기한다. NPC와 이야기할 수 있는 범위는 넓게",
@@ -53,7 +56,14 @@ export interface NpcSpec {
   over?: readonly Tile[];
   /** 대화창에서 opens 창을 여는 단추의 이름. 없으면 '업무 창으로' */
   workLabel?: string;
+  /** 가끔 걸어가 머무는 근처 칸(언덕 맵) */
+  roam?: readonly (readonly [number, number])[];
+  /** 가끔 다녀오기만 하는 근처 칸(언덕 맵) */
+  pace?: readonly (readonly [number, number])[];
 }
+
+/** 근처를 오가는 사람인지 */
+export const wanders = (spec: NpcSpec) => !!(spec.roam || spec.pace);
 
 export const NPC_TALK_RANGE = 4;
 
@@ -75,6 +85,11 @@ const NAMES_RETRY_MS = 5000;
 const NAMES_RETRY_MAX_MS = 60_000;
 /** 짧은 동작 사이(ms, 이 사이에서 무작위) */
 const ACTION_GAP_MS = [8000, 14000] as const;
+/** 근처를 오가는 사람: 이 시간(ms)마다 한 번 갈 곳을 고르고(서버 시각의 칸이라 누구 화면에서나 같음), 한 칸을 이 시간에 걷는다 */
+const ROAM_SLOT_MS = 36_000;
+const ROAM_STEP_MS = 420;
+/** 걷는 그림 한 장(맵마다 오가는 사람을 모아 그림) */
+const WALK_TEXTURE = 'npc-walk';
 /** 화면(worldView)에서 이만큼 밖까지는 화면 안으로 친다(px) */
 const VIEW_PAD = 32;
 
@@ -145,6 +160,8 @@ export interface Npc {
   step: number;
   /** 서 있으면 다음 동작을 시작할 때, 동작 중이면 다음 장으로 넘길 때(scene.time.now) */
   nextAt: number;
+  /** 근처를 오가는 사람(roam·pace)만. slot은 마지막으로 갈 곳을 고른 칸(−1 막 들어옴, −2 대화가 막 끝남), row는 걷는 그림의 줄 */
+  walk?: { home: Tile; salt: number; slot: number; path: Tile[] | null; at: number; held: boolean; row: number; frame?: string; leg?: number };
 }
 
 const gap = () => ACTION_GAP_MS[0] + Math.random() * (ACTION_GAP_MS[1] - ACTION_GAP_MS[0]);
@@ -284,6 +301,9 @@ export class NpcCrew {
     private readonly ground: (x: number, y: number) => { x: number; y: number },
     /** DB에 글이 있는 NPC(언덕 맵)의 이름을 받는다. 꺼진 NPC는 빠지고, 읽지 못했으면 null(net/npcContent.ts) */
     private readonly namesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string> | null>,
+    private readonly world: () => World,
+    /** 서버 시각(ms) */
+    private readonly clock: () => number,
   ) {}
 
   get all(): readonly Npc[] {
@@ -342,6 +362,7 @@ export class NpcCrew {
       const silent = !!spec.sheet;
       if (!silent) this.tags.add(tag, spec.name, 'npc');
       const npc: Npc = { spec, image, tag, silent, flip, frame: this.idle, step: -1, nextAt: now + gap() };
+      if (wanders(spec)) npc.walk = { home: { x: spec.x, y: spec.y }, salt: [...spec.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7), slot: -1, path: null, at: 0, held: false, row: -1 };
       this.list.push(npc);
       if (this.outId) this.dressOut(npc);
     }
@@ -371,6 +392,126 @@ export class NpcCrew {
     });
   }
 
+  /** 대화창이 열린 동안 걷지 않는다. 걷던 중이면 딛던 칸까지만 간다. */
+  hold(npc: Npc, on: boolean) {
+    const walk = npc.walk;
+    if (!walk) return;
+    walk.held = on;
+    if (on && walk.path) walk.path = walk.path.slice(0, Math.floor((this.scene.time.now - walk.at) / ROAM_STEP_MS) + 2);
+    if (!on) walk.slot = -2;
+  }
+
+  /** 그 시각 칸에 가는 곳: 셋에 한 번은 제자리 */
+  private roamGoal(npc: Npc, slot: number): { goal: Tile; back: boolean } {
+    const { roam, pace } = npc.spec;
+    const { home, salt } = npc.walk!;
+    let h = Math.imul(slot ^ salt, 0x9e3779b1);
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca77);
+    h = (h ^ (h >>> 13)) >>> 0;
+    const cells = roam ?? pace!;
+    if (h % 3 === 0) return { goal: home, back: false };
+    const [x, y] = cells[(h >>> 4) % cells.length];
+    return { goal: { x, y }, back: !roam };
+  }
+
+  /** 오가는 사람 한 명: 때가 되면 길을 잡고, 걷는 중이면 그 자리로 옮긴다. 걷는 중이면 true */
+  private wander(npc: Npc, time: number, view: Phaser.Geom.Rectangle): boolean {
+    const walk = npc.walk!;
+    if (!walk.path) {
+      if (walk.held || this.isOut(npc)) return false;
+      const slot = Math.floor((this.clock() + (walk.salt >>> 8) % ROAM_SLOT_MS) / ROAM_SLOT_MS);
+      if (slot === walk.slot) return false;
+      const first = walk.slot === -1;
+      walk.slot = slot;
+      const from = { x: npc.spec.x, y: npc.spec.y };
+      const { goal, back } = this.roamGoal(npc, slot);
+      if (!back && goal.x === from.x && goal.y === from.y) return false;
+      const world = this.world();
+      const there = [from, ...findPath(world, from, goal)];
+      const path = back ? [...there, ...there.slice(0, -1).reverse()] : there;
+      if (path.length < 2) return false;
+      const end = path[path.length - 1];
+      // 맵에 막 들어왔거나 화면 밖이면 걷는 모습 없이 그 자리에 둔다.
+      if (first || !this.onScreen(npc, view)) {
+        this.settle(npc, end);
+        return false;
+      }
+      walk.path = path;
+      walk.at = time;
+      npc.step = -1;
+      npc.nextAt = time + gap();
+    }
+    const path = walk.path;
+    const i = Math.floor((time - walk.at) / ROAM_STEP_MS);
+    if (i >= path.length - 1) {
+      walk.path = null;
+      this.settle(npc, path[path.length - 1]);
+      return false;
+    }
+    const p = path[i];
+    const q = path[i + 1];
+    const t = (time - walk.at) / ROAM_STEP_MS - i;
+    const at = t < 0.5 ? p : q;
+    if (npc.spec.x !== at.x || npc.spec.y !== at.y) npc.spec = { ...npc.spec, x: at.x, y: at.y };
+    const a = this.ground(p.x, p.y);
+    const b = this.ground(q.x, q.y);
+    npc.image.setPosition(Math.round(a.x + (b.x - a.x) * t), Math.round(a.y + (b.y - a.y) * t));
+    if (!this.onScreen(npc, view)) return true;
+    const v = viewDir(q.x - p.x, q.y - p.y);
+    const side = v.dx + v.dy < 0 ? 'b' : 'f';
+    const frame = `${side}-walk${(i % 2) * 2 + (t >= 0.5 ? 1 : 0)}` as LookStandFrame;
+    if (walk.frame !== frame || walk.leg !== i) {
+      if (!this.walkRow(npc)) return true;
+      if (walk.leg !== i) {
+        if (v.dx !== v.dy) npc.flip = v.dx > v.dy;
+        npc.image.setFlipX(npc.flip).setDepth(Math.max(depthOf(p.x, p.y), depthOf(q.x, q.y)) + 1);
+      }
+      walk.frame = frame;
+      walk.leg = i;
+      npc.frame = -1;
+      npc.image.setTexture(WALK_TEXTURE, `${walk.row}:${frame}`);
+    }
+    return true;
+  }
+
+  /** 칸 at에 선다(서 있는 그림으로) */
+  private settle(npc: Npc, at: Tile) {
+    npc.spec = { ...npc.spec, x: at.x, y: at.y };
+    const c = this.ground(at.x, at.y);
+    npc.flip = restFlip(npc.spec);
+    npc.frame = this.idle;
+    npc.image
+      .setTexture(npc.spec.sheet ?? NPC_TEXTURE, npc.spec.row * PER_ROW + this.idle)
+      .setPosition(c.x, c.y - (npc.spec.rise ?? 0))
+      .setDepth(npcDepth(npc.spec))
+      .setFlipX(npc.flip);
+    if (npc.walk) npc.walk.leg = undefined;
+    // 내가 곁에 있으면 다음 watch에서 돌아본다
+    this.seen = { x: Number.NaN, y: Number.NaN };
+  }
+
+  /** 걷는 그림을 이 맵의 한 장에 한 줄 더한다(처음 걸을 때 한 번) */
+  private walkRow(npc: Npc): boolean {
+    const walk = npc.walk!;
+    if (walk.row >= 0) return true;
+    const sheet = npcBodySheet(talkId(npc.spec.id));
+    if (!sheet) return false;
+    const crew = this.list.filter((each) => each.walk);
+    let texture = this.scene.textures.exists(WALK_TEXTURE) ? (this.scene.textures.get(WALK_TEXTURE) as Phaser.Textures.CanvasTexture) : null;
+    texture ??= this.scene.textures.createCanvas(WALK_TEXTURE, LOOK_SHEET.w, LOOK_SHEET.h * crew.length);
+    if (!texture) return false;
+    walk.row = crew.indexOf(npc);
+    texture.context.drawImage(sheet, 0, walk.row * LOOK_SHEET.h);
+    texture.refresh();
+    const body = lookBody();
+    for (const frame of LOOK_STAND) {
+      const at = sheetSpot(frame);
+      const f = body.frames[frame];
+      texture.add(`${walk.row}:${frame}`, 0, at.x, walk.row * LOOK_SHEET.h + at.y, f.w, f.h);
+    }
+    return true;
+  }
+
   /** 맵을 떠날 때 */
   clear() {
     this.visit++;
@@ -380,6 +521,7 @@ export class NpcCrew {
       if (!npc.silent) this.tags.remove(npc.tag);
     }
     this.list = [];
+    if (this.scene.textures.exists(WALK_TEXTURE)) this.scene.textures.remove(WALK_TEXTURE);
     this.greeted.clear();
     this.seen = { x: Number.NaN, y: Number.NaN };
   }
@@ -387,6 +529,13 @@ export class NpcCrew {
   /** 화면을 돌린 뒤(Q/E, 2026-12-06 1.5단계): 자리·깊이·좌우를 지금 보기로 다시 맞춘다. 나를 돌아보던 NPC는 다음 watch에서 다시 돌아본다. */
   relayout() {
     for (const npc of this.list) {
+      if (npc.walk?.path) {
+        // 걷던 사람은 가던 곳에 바로 선다
+        const { path } = npc.walk;
+        npc.walk.path = null;
+        this.settle(npc, path[path.length - 1]);
+        continue;
+      }
       const c = this.ground(npc.spec.x, npc.spec.y);
       npc.flip = restFlip(npc.spec);
       npc.image.setPosition(c.x, c.y - (npc.spec.rise ?? 0)).setDepth(npcDepth(npc.spec)).setFlipX(npc.flip);
@@ -406,6 +555,7 @@ export class NpcCrew {
     const breathe = idle !== this.idle;
     this.idle = idle;
     for (const npc of this.list) {
+      if (npc.walk && this.wander(npc, time, view)) continue;
       const { frames, frameMs } = npc.spec.action;
       if (npc.step >= 0) {
         if (time < npc.nextAt) continue;
@@ -437,7 +587,7 @@ export class NpcCrew {
   watch(me: Tile) {
     if (!this.list.length || (me.x === this.seen.x && me.y === this.seen.y)) return;
     this.seen = { x: me.x, y: me.y };
-    for (const npc of this.list) this.turn(npc, inTalkRange(npc.spec, me) ? me : null);
+    for (const npc of this.list) if (!npc.walk?.path) this.turn(npc, inTalkRange(npc.spec, me) ? me : null);
   }
 
   /** 범위 안에서 말 걸 NPC: 직선 거리가 가까운 쪽, 같으면 facing 쪽에 더 가까운 쪽 */

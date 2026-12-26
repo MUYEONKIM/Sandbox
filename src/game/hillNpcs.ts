@@ -21,9 +21,11 @@ import { TAVERN_KEEPER, TAVERN_STAND } from './rooms/town';
  *   - rise·over: 벤치에 앉은 사람. 그림(앉은 모습)을 앉는 면 높이만큼 올리고, 벤치가 차지한 칸들보다 앞에 그린다.
  *   - opens·workLabel: 가게를 여는 사람. 대화창에 그 이름의 단추가 생긴다(GameScene.openNpcWindow).
  *     음식을 파는 가게의 주인은 stalls.ts KEEPERS에 적으면 저절로 붙는다.
+ *   - roam·pace: 가끔 걸어가는 근처 칸(2026-12-26). roam은 가서 머무는 칸(네 방향에서 가려지지 않는 칸만), pace는 다녀오기만 하는 칸이다.
+ *     이것이 있는 사람의 자리는 지나갈 수 있고 블록만 놓지 못한다(map.ts). 가게를 지키는 사람은 한두 칸만 적는다.
  * 자리는 네 방향에서 가려지지 않고 길과 계단 앞을 막지 않는 칸으로 고른다. NPC 칸은 지나갈 수 없다(map.ts).
  */
-type More = Pick<NpcSpec, 'stand' | 'rise' | 'over' | 'opens' | 'workLabel' | 'wide'>;
+type More = Pick<NpcSpec, 'stand' | 'rise' | 'over' | 'opens' | 'workLabel' | 'wide' | 'roam' | 'pace'>;
 
 const spot = (id: string, x: number, y: number, face: NpcSpec['face'], frames: readonly number[], frameMs: number, more: More = {}): NpcSpec => ({
   id, name: '', x, y, face, row: 0, sheet: `npc/${id}` as SpriteName, action: { frames, frameMs },
@@ -58,7 +60,7 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   // 주택가의 두 사람: 자리는 이 두 줄만 고치면 바뀐다(맵, 칸, 보는 쪽, 앉으면 rise와 over). 어르신은 꼭대기 쉼터의 난간 앞 벤치(7, 9~10)에 앉고 집배원은 윗길의 우체통 옆에 선다
   cityhomes: [
     spot('elder', 7, 9, '+y', [2, 3, 4, 3], 280, { rise: 11, over: [{ x: 7, y: 9 }, { x: 7, y: 10 }] }),
-    spot('postman', 25, 18, '+y', [2, 3, 4, 3], 220),
+    spot('postman', 25, 18, '+y', [2, 3, 4, 3], 220, { roam: [[21, 18], [24, 18], [27, 16], [28, 20]] }),
   ],
   // 주방의 요리사(2026-12-26): 음료대 뒤 빈 칸에 서서 홀을 본다. 손님은 바 의자 사이(10, 7)에 선다. 주방 설비를 판다(ui/kitchenGear.ts)
   kitchen: [room('chef', 10, 5, '+y', [2, 3, 2, 3, 4], 260, { stand: { x: 10, y: 7 }, opens: 'kitchen-gear', workLabel: '설비 보기' })],
@@ -75,40 +77,40 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   school_shop: [room('stationer', 8, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 8, y: 3 } })],
   school_snack: [room('snackowner', 10, 2, '+y', [2, 3, 4, 3], 220, { stand: { x: 10, y: 3 } })],
   tavern: [room('tavernkeeper', TAVERN_KEEPER[0], TAVERN_KEEPER[1], '+y', [2, 3, 4, 3], 260, { stand: { x: TAVERN_STAND[0], y: TAVERN_STAND[1] } })],
-  schoolyard: [spot('runner', 26, 15, '+y', [2, 3, 4, 3], 240)],
+  schoolyard: [spot('runner', 26, 15, '+y', [2, 3, 4, 3], 240, { roam: [[30, 17], [26, 19], [22, 17]] })],
   river_ticket: [room('ticketclerk', 7, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 2 } })],
   river_cafe: [room('rivercafe', 11, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 11, y: 2 } })],
-  riverbridge: [spot('angler', 22, 13, '+x', [2, 3, 4, 3], 320)],
-  cityriver: [spot('walker', 16, 23, '+y', [2, 3, 4, 3], 260)],
+  riverbridge: [spot('angler', 22, 13, '+x', [2, 3, 4, 3], 320, { roam: [[21, 13], [23, 13]] })],
+  cityriver: [spot('walker', 16, 23, '+y', [2, 3, 4, 3], 260, { roam: [[20, 22], [12, 22], [14, 20], [16, 19]] })],
   citydown: [
-    spot('shoeshiner', 22, 13, '+y', [2, 3, 4, 3], 220),
-    spot('florist', 32, 11, '+y', [2, 3, 4, 3], 260),
+    spot('shoeshiner', 22, 13, '+y', [2, 3, 4, 3], 220, { pace: [[23, 12], [23, 14]] }),
+    spot('florist', 32, 11, '+y', [2, 3, 4, 3], 260, { roam: [[33, 10]] }),
   ],
-  downshops: [spot('busker', 28, 20, '+y', [2, 3, 4, 3], 240)],
-  downplaza: [spot('balloonseller', 20, 19, '+y', [2, 3, 4, 3], 300)],
+  downshops: [spot('busker', 28, 20, '+y', [2, 3, 4, 3], 240, { roam: [[27, 20], [27, 21]] })],
+  downplaza: [spot('balloonseller', 20, 19, '+y', [2, 3, 4, 3], 300, { roam: [[20, 17], [21, 19], [22, 19]] })],
   // 2026-12-25 도시 3단계의 사람들. 바깥 자리는 2단계처럼 서버 금지 칸으로 막아 둔 칸이다.
   // 포장마차 주인은 두 채 사이(31, 16)에 서서 둘을 함께 본다(2026-12-26)
   citymarket: [
-    spot('greengrocer', 11, 7, '+y', [2, 3, 4, 3], 260),
-    spot('fishmonger', 24, 6, '+y', [2, 3, 4, 3], 240),
-    spot('pojangkeeper', 31, 16, '+y', [2, 3, 2, 3, 4], 280),
+    spot('greengrocer', 11, 7, '+y', [2, 3, 4, 3], 260, { pace: [[10, 8], [12, 8]] }),
+    spot('fishmonger', 24, 6, '+y', [2, 3, 4, 3], 240, { pace: [[25, 7], [23, 7]] }),
+    spot('pojangkeeper', 31, 16, '+y', [2, 3, 2, 3, 4], 280, { pace: [[30, 17], [31, 15]] }),
   ],
   mk_noodle: [room('noodlecook', 6, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 6, y: 3 } })],
   mk_pantry: [room('pantrykeeper', 7, 2, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 3 } })],
   mk_pottery: [room('potter', 7, 3, '+y', [2, 3, 4, 3], 280, { stand: { x: 7, y: 4 } })],
   // 솜사탕 장수는 솜사탕 수레(5~6, 9)의 앞 왼쪽에 선다. 수레 바로 앞 칸은 비워 둔다(2026-12-26)
-  fairround: [spot('carouselkeeper', 15, 18, '+y', [2, 3, 4, 3], 260), spot('cottoncandy', 3, 10, '+y', [2, 3, 4, 3], 300)],
-  fairwheel: [spot('wheelkeeper', 17, 9, '+y', [2, 3, 4, 3], 280)],
+  fairround: [spot('carouselkeeper', 15, 18, '+y', [2, 3, 4, 3], 260, { pace: [[16, 18], [16, 19]] }), spot('cottoncandy', 3, 10, '+y', [2, 3, 4, 3], 300, { pace: [[3, 9], [4, 12]] })],
+  fairwheel: [spot('wheelkeeper', 17, 9, '+y', [2, 3, 4, 3], 280, { roam: [[17, 11]] })],
   fair_snack: [room('fairsnack', 7, 0, '+y', [2, 3, 4, 3], 240, { stand: { x: 7, y: 2 } })],
   fair_ticket: [room('fairticket', 8, 1, '+y', [2, 3, 4, 3], 280, { stand: { x: 8, y: 2 } })],
   arts_library: [room('citylibrarian', 18, 3, '+x', [2, 3, 4, 3], 300, { stand: { x: 20, y: 4 } })],
   arts_gallery: [room('galleryguide', 20, 3, '+y', [2, 3, 4, 3], 280, { stand: { x: 18, y: 4 } })],
-  cityarts: [spot('violinist', 25, 25, '+y', [2, 3, 4, 3], 280)],
-  artsway: [spot('bookcart', 15, 17, '+y', [2, 3, 4, 3], 300)],
+  cityarts: [spot('violinist', 25, 25, '+y', [2, 3, 4, 3], 280, { roam: [[24, 24], [24, 27]] })],
+  artsway: [spot('bookcart', 15, 17, '+y', [2, 3, 4, 3], 300, { roam: [[15, 16], [16, 17]] })],
   lane_wash: [room('laundrykeeper', 10, 3, '+y', [2, 3, 4, 3], 240, { stand: { x: 10, y: 4 } })],
   lane_books: [room('bookshopkeeper', 10, 1, '+y', [2, 3, 4, 3], 300, { stand: { x: 10, y: 3 } })],
   lane_lobby: [room('villakeeper', 0, 4, '+x', [2, 3, 4, 3], 280, { stand: { x: 2, y: 4 } })],
-  citygate: [spot('busdriver', 8, 24, '+y', [2, 3, 4, 3], 280), spot('porter', 7, 8, '+y', [2, 3, 4, 3], 240)],
+  citygate: [spot('busdriver', 8, 24, '+y', [2, 3, 4, 3], 280, { roam: [[9, 24], [8, 25], [8, 22]] }), spot('porter', 7, 8, '+y', [2, 3, 4, 3], 240, { roam: [[6, 9], [7, 10]] })],
   gate_station: [
     room('infoclerk', 11, 0, '+y', [2, 3, 4, 3], 260, { stand: { x: 11, y: 2 } }),
     room('stationkiosk', 19, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 19, y: 3 } }),

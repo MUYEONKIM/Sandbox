@@ -1,4 +1,5 @@
 import { affinityStage } from './affinityScale';
+import { CITY_MAPS } from './cityRoam';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -384,7 +385,7 @@ export interface LineContext {
   inPlaza: boolean;
 }
 
-const OUTDOOR = new Set(['plains', 'fishing', 'campfire']);
+const OUTDOOR = new Set<string>(['plains', 'fishing', 'campfire', ...CITY_MAPS]);
 const outdoors = (c: LineContext) => OUTDOOR.has(c.map);
 
 /** 조건 태그 → 맞는지(03_v2 '장소·조건 및 대체', 07_v2 표). 여기 없는 태그가 붙은 줄은 쓰지 않는다. */

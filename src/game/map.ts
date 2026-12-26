@@ -31,7 +31,7 @@ import { layoutVillage, type Scenery } from './village';
 import type { Tile } from './world';
 import { WORK_LAYOUTS } from './workLayouts';
 import { FARM_PROPS, farmFences, type FenceEdge } from './farmLayout';
-import { npcsOf } from './npcs';
+import { npcsOf, wanders } from './npcs';
 import { TOWN_FIXTURE_CELLS, TOWN_RESERVED } from './townPlan';
 import { exitCells, hillMap, hillSize, isHillMap, STOP_SPRITE, type HillMapId } from './hillMaps';
 import { Hill } from './terrain';
@@ -334,7 +334,9 @@ export function generateMap(id: MapId): GameMap {
   scenery.trees.push(...waySprites(id));
   for (const { x, y } of [...scenery.props, ...scenery.trees]) solid[x + y * size] = 1;
   // NPC 칸은 지나갈 수 없고 블록을 놓을 수 없다(2026-11-28 건물 안 창구를 NPC로 바꿈, npcs.ts).
-  for (const { x, y } of npcsOf(id)) solid[x + y * size] = 1;
+  // 근처를 오가는 사람(roam·pace)의 자리는 비어 있을 때가 있어 지나갈 수 있고, 블록만 놓지 못한다(서버 금지 칸은 그대로).
+  const roamers = npcsOf(id).filter(wanders);
+  for (const npc of npcsOf(id)) if (!wanders(npc)) solid[npc.x + npc.y * size] = 1;
 
   const { floor, floorTop } = MAPS[id];
   const railings = isTower(id) ? FLOORS[id].railings : [];
@@ -372,7 +374,7 @@ export function generateMap(id: MapId): GameMap {
     }
   }
   const kept = hill ? hillReserved(id as HillMapId, hill) : null;
-  const reserved: Tile[] = id === 'plains' ? plainsReserved() : (kept?.cells ?? []);
+  const reserved: Tile[] = id === 'plains' ? plainsReserved() : [...(kept?.cells ?? []), ...roamers.map(({ x, y }) => ({ x, y }))];
   const tileOpen: ReadonlySet<number> = kept?.tileOpen ?? new Set();
   const fences = id === 'farm' ? farmFences() : [];
   return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen };
