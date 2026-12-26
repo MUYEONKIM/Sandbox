@@ -60,6 +60,7 @@ import {
   isDoor,
   isFlat,
   isFloorTile,
+  isCurtain,
   isOff,
   isPaper,
   isRug,
@@ -399,6 +400,14 @@ import { openTreeWindow } from '../ui/treeWindow';
 import { openLookEditor } from '../ui/lookEditor';
 import { saveLook } from '../net/look';
 import { awayFriends, type AwayFriend } from '../net/mail';
+
+/** F 안내를 다시 보는 간격(ms). 칸이나 방향이 바뀌면 바로 본다. */
+const USE_HINT_MS = 150;
+/** 작업장에서 F로 하는 일의 이름(nextUse) */
+const WORK_HINTS: Partial<Record<MapId, string>> = { quarry: '돌 캐기', logging: '나무 베기', gathering: '채집하기', fishing: '낚시하기' };
+
+/** 포탈 그림, 이름표, 미니맵 점이 있는 포탈인지 */
+const showsPortal = (portal: Portal) => !portal.door && (!portal.secret || portal.light === true);
 
 /** 다인 대화 턴을 보는 간격(ms, 제가 정한 것) */
 const SCENE_CHECK_MS = 200;
@@ -1704,9 +1713,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 레벨 업 막대가 도는 동안 내 이름표 레벨 숫자도 정보 칸과 같은 때에 바뀌고 튄다(다른 사람 이름표는 끝 레벨만, 디자인 adventure-ui.md 15절).
     this.hud.bar.onLevel = (level, pop) => this.showAnimatedLevel(level, pop);
     this.groundUi.placeHeld = (memo) => this.placeHeldMemo(memo);
-    this.groundUi.onHintClick = () => {
-      if (this.canAct) this.tryPickUp();
-    };
+    this.groundUi.onHintClick = () => this.keys.pressWork();
     this.groundUi.farm.onAction = (button) => {
       if (!this.canAct) return;
       if (button === 'action') this.farmKey();
@@ -2976,8 +2983,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (kind === 'crater') image.setDepth(DEPTH_DECAL);
     }
 
-    // 걸어서 지나가는 문(Portal.door)과 숨은 입구(Portal.secret)는 포탈 그림·이름표가 없다.
-    this.portalSprites = this.world.portals.filter((portal) => !portal.door && !portal.secret).map((portal) => this.addPortalSprite(portal));
+    // 걸어서 지나가는 문(Portal.door)과 그림 없는 칸(Portal.secret)은 포탈 그림·이름표가 없다. 길 끝은 가운데 칸 하나에 빛기둥이 선다(Portal.light).
+    this.portalSprites = this.world.portals.filter(showsPortal).map((portal) => this.addPortalSprite(portal));
     if (turnFloor) {
       this.viewRelayout.push(() => {
         for (const { portal, image } of this.portalSprites) {
@@ -2995,8 +3002,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.residents.show(id);
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP || p.front || isHillMap(id))).flatMap((door) => door.images);
+    // 길 끝 빛기둥은 지키지 않는다: 돌린 화면에서 그 앞에 선 건물이 통째로 비쳐 보이고, 이름표는 건물 위에도 보인다(2026-12-27 에이전트가 정함).
     this.keepClear.guard(
-      [...this.portalSprites.map(({ image }) => image), ...boards, ...entrances, ...this.mailboxStrips, ...this.npcs.all.map(({ image }) => image)],
+      [...this.portalSprites.flatMap(({ portal, image }) => (portal.light ? [] : [image])), ...boards, ...entrances, ...this.mailboxStrips, ...this.npcs.all.map(({ image }) => image)],
       this.portalFrameSets(),
     );
     this.clearAdventurePortals();
@@ -3025,7 +3033,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const image = this.add
       .image(c.x, c.y, this.portalTexture(portal, 0))
       .setOrigin(0.5, PORTAL_ORIGIN_Y)
-      .setDepth(depthOf(portal.x, portal.y));
+      .setDepth(depthOf(portal.x, portal.y))
+      .setVisible(!this.uiHidden);
     const tag = `portal-${portal.to}-${portal.x}-${portal.y}`;
     // 길 끝 표지가 있는 포탈은 그 이름표가 대신한다(waySigns.ts).
     const signed = wayEnds(this.mapId).some((end) => end.to === portal.to);
@@ -4320,7 +4329,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const floor = this.interiorFloor ?? (TURN_WORKS.has(id) || id === DEFAULT_MAP ? this.ground : null);
     if (floor) this.floorBaker.addTask(this.turnMotion.prewarm(walls + 32 + this.hills.count, floor.texture));
     // 돌릴 때 덮는지 볼 그림(포탈 장마다, NPC, 문)의 알파를 쉬는 프레임에 읽어 둔다(처음 돌릴 때 한 번에 읽으면 20ms 넘게 멈춤, 제가 정한 것).
-    const portals = this.portalSprites.map(({ portal }) => portal);
+    const portals = this.portalSprites.flatMap(({ portal }) => (portal.light ? [] : [portal]));
     const guarded = [...this.npcs.all.map(({ image }) => image), ...this.walkDoors.flatMap((door) => door.images), ...this.spotImages.values()];
     this.floorBaker.addTask(
       function* (this: GameScene) {
@@ -5340,7 +5349,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.covers.update(time, this.me.sprite);
     this.hills.fadeFor(this.me.tile.x, this.me.tile.y);
     this.updateHover();
-    const picking = this.updatePickupHint();
+    const picking = this.updateUseHint(time);
     this.updateFarmPanel(picking);
     this.tickHillPosts(time);
     this.placeNameTags();
@@ -5494,6 +5503,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // F는 발밑에 주울 것이 있으면 줍고, 없으면 일을 시작하거나 멈춘다.
     // 맞닿은 칸에 쓸 수 있는 가구가 있으면 쓴다(앉기·눕기, 등 켜고 끄기, 커튼, 상자, 2026-11-27).
     // 이야기 범위 안 NPC가 있으면 줍기 다음으로 말을 건다(2026-11-28 doors-npc.json talk.pc).
+    // F가 하는 일의 차례를 바꾸면 화면 안내(nextUse)도 같은 차례로 바꾼다.
     // 낚시에서 물었거나 당기는 중에는 걷기와 뛰기를 받지 않고 F는 낚시가 받는다(game/fishing.ts).
     if (this.fishing.locked) {
       this.keys.takeDirection();
@@ -5508,7 +5518,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key()) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -7215,7 +7225,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 빌라 복도·발코니 문처럼 방 사이 문과 숨은 입구는 그리지 않는다(예전과 같음).
    */
   private minimapPortals(): Tile[] {
-    const dots: Tile[] = this.world.portals.filter((portal) => !portal.door && !portal.secret);
+    const dots: Tile[] = this.world.portals.filter(showsPortal);
     for (const door of this.walkDoors) {
       const first = door.portals[0];
       if (first && (this.mapId === DEFAULT_MAP || first.to === DEFAULT_MAP || first.front || isHillMap(this.mapId))) dots.push(first.landing);
@@ -7769,13 +7779,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 인터페이스를 숨겼는지(U, main.ts). 숨긴 동안은 설치 미리보기·손 닿는 범위 테두리도 그리지 않는다. */
   private uiHidden = false;
 
-  /** 인터페이스 숨기기(U): 게임 위에 그리는 손 닿는 범위·설치 미리보기도 숨기고, 다시 보일 때 되살린다. */
+  /** 인터페이스 숨기기(U, 왼쪽 위 단추): 게임 위에 그리는 손 닿는 범위·설치 미리보기와 포탈 빛기둥(2026-12-27 사용자)도 숨기고, 다시 보일 때 되살린다. */
   setUiHidden(hidden: boolean) {
     this.uiHidden = hidden;
     this.range.setVisible(!hidden);
     if (this.world.map.hill) this.drawRange();
     this.marker.setVisible(!hidden);
     if (hidden) this.ghost.setVisible(false);
+    for (const { image } of this.portalSprites) image.setVisible(!hidden);
   }
 
   private updateHover() {
@@ -7820,22 +7831,64 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.groundUi.setTip(text, pointer.x, pointer.y);
   }
 
-  /** 발밑에 주울 것이 있으면 "F키로 줍기" 안내를 띄운다. 여럿이면 맨 나중에 놓인 것부터 줍는다. 띄웠으면 true */
-  private updatePickupHint() {
+  /** 다음에 안내를 다시 볼 때와, 마지막으로 본 칸·방향(움직이는 사람이 있어 자리가 그대로여도 USE_HINT_MS마다 본다) */
+  private useHintAt = 0;
+  private useHintSpot = -1;
+
+  /**
+   * 지금 F로 할 수 있는 일을 화면에 띄운다(2026-12-27 사용자 "상호작용이 가능한 사람이 되면 말걸기 이런식으로 상호작용키가 뜨도록"). 발밑에 주울 것이 있으면
+   * 그것이 먼저이고, 여럿이면 맨 나중에 놓인 것부터 줍는다. 주울 것을 띄웠으면 true
+   */
+  private updateUseHint(time: number) {
     const items = this.traveling || this.down || this.me.moving ? [] : this.drops.at(this.me.tile.x, this.me.tile.y);
     this.updateMemoPeek(items);
     const [top] = items;
     if (!top) {
-      this.groundUi.setHint(null);
+      const { tile, gridFacing } = this.me;
+      const spot = (tile.x * 1000 + tile.y) * 9 + (gridFacing.dx + 1) * 3 + gridFacing.dy + 1;
+      if (time < this.useHintAt && spot === this.useHintSpot) return false;
+      this.useHintAt = time + USE_HINT_MS;
+      this.useHintSpot = spot;
+      this.groundUi.setHint(this.nextUse());
       return false;
     }
+    this.useHintAt = 0;
     const what = top.stuff
       ? `${this.stuffName(top.stuff.id, top.stuff.grade)} ${top.stuff.count.toLocaleString()}개`
       : top.amount === null
         ? '메모'
         : goldText(top.amount);
-    this.groundUi.setHint(items.length > 1 ? `${what} 외 ${items.length - 1}개` : what);
+    this.groundUi.setHint(`줍기 · ${items.length > 1 ? `${what} 외 ${items.length - 1}개` : what}`);
     return true;
+  }
+
+  /**
+   * 지금 F를 누르면 할 일의 이름. advancePlayer의 F 줄과 같은 차례로 보되 아무것도 바꾸지 않는다. 할 일이 없거나 보일 말이 없으면 null
+   * (작물 곁은 안내 창이 따로 있고, 하던 일을 멈추는 F는 알리지 않는다). 도우미는 할 일이 없으면 undefined, F를 받지만 보일 말이 없으면 ''를 준다.
+   */
+  private nextUse(): string | null {
+    if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked || this.transit.locked) return null;
+    const npc = this.npcToTalk();
+    if (npc) return `말걸기 · ${npc.spec.name}`;
+    const { x, y } = this.me.tile;
+    if (this.mapId === 'campfire' && isFuelTile(x, y)) return this.fuelBusy || this.time.now - this.lastFuelAt < FUEL_GAP_MS ? null : '장작 넣기';
+    if (this.cookWindow && cookPlaceAt(this.mapId, x, y)) return '요리하기';
+    if (this.farm && this.farmTarget()) return null;
+    return (
+      this.personNear(true)?.hint ??
+      (this.treeNear() ? '트리 꾸미기' : undefined) ??
+      this.plays.seatHint() ??
+      this.furnitureHint() ??
+      this.greetHint() ??
+      this.mine.hint() ??
+      (this.workStartedAt === null ? this.fishing.hint() : undefined) ??
+      this.transit.hint() ??
+      this.sights.hint() ??
+      this.plays.hint() ??
+      this.personNear(false)?.hint ??
+      this.workHint() ??
+      ''
+    ) || null;
   }
 
   /**
@@ -8830,12 +8883,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 농장에서 가리키거나 발밑·앞에 내 일거리 칸이 있으면 농장 일이 먼저다(제가 정한 것). 말을 걸었으면 true
    */
   private talkNpcKey() {
-    if (!this.npcs.all.length || this.seated) return false;
-    if (this.farm && this.farmTarget()) return false;
+    const npc = this.npcToTalk();
+    if (npc) this.talkTo(npc);
+    return npc !== null;
+  }
+
+  private npcToTalk(): Npc | null {
+    if (!this.npcs.all.length || this.seated) return null;
+    if (this.farm && this.farmTarget()) return null;
     const npc = this.npcs.pick(this.me.tile, this.me.gridFacing);
-    if (!npc || this.handier(npc)) return false;
-    this.talkTo(npc);
-    return true;
+    return npc && !this.handier(npc) ? npc : null;
   }
 
   /**
@@ -8847,7 +8904,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!npc.spec.sheet) return false;
     const me = this.me.tile;
     const limit = this.reachRank(npc.spec);
-    const things = [this.transit.near(me), this.sights.near(me), this.plays.near(me), this.fishing.near(me, this.me.gridFacing), cookTileNear(this.mapId, me)];
+    const things = [...this.thingsBeside(), cookTileNear(this.mapId, me)];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tile = { x: me.x + dx, y: me.y + dy };
@@ -8855,6 +8912,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     return things.some((thing) => thing !== undefined && this.reachRank(thing) < limit);
+  }
+
+  /** 맞닿은 정류장·타는 곳, 망원경, 해 보는 것(원정 깃발 포함), 낚시할 물 */
+  private thingsBeside(): (Tile | undefined)[] {
+    const me = this.me.tile;
+    return [this.transit.near(me), this.sights.near(me), this.plays.near(me), this.fishing.near(me, this.me.gridFacing)];
   }
 
   /** F로 고르는 차례(작을수록 먼저): 바라보는 칸 0, 그다음은 가로와 세로로 센 칸 수 + 1 */
@@ -8879,14 +8942,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * F로 신규 주민·행인에게 인사(2026-12-11 2단계): 줍기·NPC·장작·농장·트리·가구가 먼저이고, 그다음 범위 안 주민·행인이 있으면 인사한다(제가 정한 것).
    */
   private greetResidentKey() {
-    if (this.seated) return false;
+    const resident = this.residentToGreet();
+    if (resident) this.greetResident(resident);
+    return resident !== null;
+  }
+
+  private residentToGreet(): ResidentWalker | null {
+    if (this.seated) return null;
     const resident = this.residents.pick(this.me.tile, this.me.gridFacing);
-    if (!resident) return false;
-    // 인사 범위가 네 칸이라 원정 깃발 옆에서는 깃발이 먼저다. 주민을 바라보고 붙어 있을 때만 인사한다(제가 정한 것).
-    const flag = this.plays.nearTrip(this.me.tile);
-    if (flag && this.reachRank(flag) <= this.reachRank(this.residents.tileOf(resident))) return false;
-    this.greetResident(resident);
-    return true;
+    if (!resident) return null;
+    // 인사 범위가 네 칸이라 정류장, 타는 곳, 망원경, 원정 깃발, 낚시할 물에 붙어 있으면 그것이 먼저다. 주민이 더 가까울 때만 인사한다(제가 정한 것).
+    const limit = this.reachRank(this.residents.tileOf(resident));
+    return this.thingsBeside().some((thing) => thing !== undefined && this.reachRank(thing) <= limit) ? null : resident;
+  }
+
+  private greetHint() {
+    const resident = this.residentToGreet();
+    if (!resident) return undefined;
+    return resident.spec ? `말걸기 · ${residentName(resident.spec)}` : '인사하기';
   }
 
   private greetResident(resident: ResidentWalker) {
@@ -9295,18 +9368,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return true;
     }
     if (this.me.moving) return false;
-    const me = this.me.tile;
-    const tiles: Tile[] = [];
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) tiles.push({ x: me.x + dx, y: me.y + dy });
-    tiles.sort((a, b) => this.reachRank(a) - this.reachRank(b));
-    // 맵 소품 자리(시작마을 캠프파이어 통나무, 캠프파이어 맵 통나무·의자, 2026-11-28): 블록이 아니라 맵 자료로 앉는다. 남이 앉은 자리는 건너뛴다.
-    for (const tile of only ? [only] : tiles) {
-      if (!propSeatAt(this.mapId, tile.x, tile.y)) continue;
-      // 자리 칸에 블록이 있으면 앉지 않는다(1층 카페, 2026-12-12 B2 '블록이 올라간 자리에는 못 앉음').
-      if (this.world.isOccupied(tile.x, tile.y)) continue;
-      if ([...this.others.values()].some((other) => other.tile.x === tile.x && other.tile.y === tile.y)) continue;
-      return this.sitOn(tile, 'sit');
-    }
+    const tiles = this.tilesInReach();
+    for (const tile of only ? [only] : tiles) if (this.freePropSeat(tile)) return this.sitOn(tile, 'sit');
     if (!isTower(this.mapId)) return false;
     for (const tile of only ? [only] : tiles) {
       if (this.mapId === 'annex' && tile.x === ANNEX_SWITCH.x && tile.y === ANNEX_SWITCH.y) return this.flipRoomLight();
@@ -9318,6 +9381,42 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return true;
     }
     return false;
+  }
+
+  /** 내 칸과 맞닿은 여덟 칸을 F가 고르는 차례로 */
+  private tilesInReach() {
+    const me = this.me.tile;
+    const tiles: Tile[] = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) tiles.push({ x: me.x + dx, y: me.y + dy });
+    return tiles.sort((a, b) => this.reachRank(a) - this.reachRank(b));
+  }
+
+  /** 맵 소품 자리(시작마을 캠프파이어 통나무, 캠프파이어 맵 통나무·의자, 2026-11-28): 블록이 아니라 맵 자료로 앉는다. 남이 앉은 자리는 건너뛴다. */
+  private freePropSeat({ x, y }: Tile) {
+    // 자리 칸에 블록이 있으면 앉지 않는다(1층 카페, 2026-12-12 B2 '블록이 올라간 자리에는 못 앉음').
+    if (!propSeatAt(this.mapId, x, y) || this.world.isOccupied(x, y)) return false;
+    for (const { tile } of this.others.values()) if (tile.x === x && tile.y === y) return false;
+    return true;
+  }
+
+  /** F 안내(nextUse): useFurniture가 할 일의 이름 */
+  private furnitureHint(): string | undefined {
+    if (this.seated) return '일어나기';
+    if (this.me.moving) return undefined;
+    const tiles = this.tilesInReach();
+    if (tiles.some((tile) => this.freePropSeat(tile))) return '앉기';
+    if (!isTower(this.mapId)) return undefined;
+    for (const tile of tiles) {
+      const use = this.usableAt(tile);
+      if (!use) continue;
+      if (use.kind === 'seat') return use.pose === 'lie' ? '눕기' : '앉기';
+      if (use.kind === 'store') {
+        const id = this.world.blockAtLevel(use.x, use.y, use.z);
+        return id ? `열기 · ${BLOCKS[id].name}` : '열기';
+      }
+      return isCurtain(use.next) ? '커튼 여닫기' : isOff(use.next) ? '끄기' : '켜기';
+    }
+    return undefined;
   }
 
   /** 칸 (x, y)에서 쓸 수 있는 것: 앉는·눕는 가구(그 칸이나 그 칸을 덮은 큰 가구), 등·커튼(쌓인 것과 천장 것), 상자 */
@@ -11618,20 +11717,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * (트리를 보고 있거나 꾸미기 칸에 있으면 바로 창, 아니면 가까운 꾸미기 칸으로 걸어가 창). 통나무 옆이면서 트리를 보고 있지 않으면 앉기에 넘긴다.
    */
   private treeKey() {
-    if (!XMAS || this.mapId !== DEFAULT_MAP || !this.xmasTree || this.seated || this.me.moving) return false;
+    const near = this.treeNear();
+    if (near === 'facing') this.openTree();
+    else if (near) this.goTree();
+    return near !== null;
+  }
+
+  /** F가 트리에 닿는지: 트리를 보고 붙어 있으면 'facing', 3칸 안이면 'near' */
+  private treeNear(): 'facing' | 'near' | null {
+    if (!XMAS || this.mapId !== DEFAULT_MAP || !this.xmasTree || this.seated || this.me.moving) return null;
     const { x, y } = this.me.tile;
     const { x: tx, y: ty, w, d } = XMAS_TREE;
     const inTree = (gx: number, gy: number) => gx >= tx && gx < tx + w && gy >= ty && gy < ty + d;
     const far = Math.max(tx - x, x - (tx + w - 1), 0, ty - y, y - (ty + d - 1));
-    if (far > 3) return false;
+    if (far > 3) return null;
     const face = this.me.gridFacing;
     const facingTree = far <= 1 && inTree(x + face.dx, y + face.dy);
     if (!facingTree && !XMAS_STAND.some((t) => t.x === x && t.y === y)) {
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && propSeatAt(this.mapId, x + dx, y + dy)) return false;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && propSeatAt(this.mapId, x + dx, y + dy)) return null;
     }
-    if (facingTree) this.openTree();
-    else this.goTree();
-    return true;
+    return facingTree ? 'facing' : 'near';
   }
 
   /** 트리를 누름: 트리 앞 칸에 있으면 바로, 아니면 가까운 앞 칸까지 걸어가서 꾸미기 창 */
@@ -11652,6 +11757,47 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const root = document.getElementById('hud');
     if (!root || !this.xmasTree) return;
     openTreeWindow(root, this.xmasTree);
+  }
+
+  /** F로 우편함, 부재 중 친구, 다른 사람의 창을 연다(누를 때와 같은 창, 2026-12-27). 열었으면 true */
+  private personKey(facing: boolean) {
+    const near = this.personNear(facing);
+    near?.open();
+    return near !== undefined;
+  }
+
+  /**
+   * F가 닿는 우편함, 부재 중 친구, 다른 사람(맞닿은 칸). facing이면 바라보는 칸만 보고 트리보다 먼저다(광장 자리가 모두 트리 둘레라 그러지 않으면 F가 닿지 않는다).
+   * 아니면 맨 뒤 차례이고, 작업장에서 손 닿는 자원이 있거나 일하는 중이면 일이 먼저다. 내 펫과 데리고 다니는 사람은 늘 곁에 있어 보지 않는다(제가 정한 것).
+   */
+  private personNear(facing: boolean): { hint: string; open: () => void } | undefined {
+    if (this.seated || this.me.moving || isAdventure(this.mapId)) return undefined;
+    if (!facing && (this.workStartedAt !== null || (MAPS[this.mapId].work && this.world.spotNear(this.me.tile)))) return undefined;
+    const me = this.me.tile;
+    const face = this.me.gridFacing;
+    const tiles = facing ? [{ x: me.x + face.dx, y: me.y + face.dy }] : this.tilesInReach();
+    for (const tile of tiles) {
+      if (this.mapId === DEFAULT_MAP && tile.x === VILLAGE_MAILBOX.x && tile.y === VILLAGE_MAILBOX.y) return { hint: '우편함 열기', open: () => this.onMailbox?.() };
+      const friend = this.away.friendOn(tile);
+      if (friend) {
+        const { id, nickname, title, seenAt } = friend;
+        return { hint: `보기 · ${nickname}`, open: () => this.onPersonCard?.({ id, nickname, title, seenAt }) };
+      }
+      // 접속한 다른 사람은 무기를 들지 않았을 때만(clickFriend와 같다)
+      if (this.inventory.selectedArm) continue;
+      for (const [id, avatar] of this.others) {
+        if (avatar.tile.x !== tile.x || avatar.tile.y !== tile.y || !avatar.sprite.visible) continue;
+        const nickname = this.tags.nameOf(id);
+        if (nickname) return { hint: `보기 · ${nickname}`, open: () => this.onPersonCard?.({ id, nickname, title: null, seenAt: null }) };
+      }
+    }
+    return undefined;
+  }
+
+  /** F 안내(nextUse): 손 닿는 자원에서 할 일의 이름. 일하는 중에는 알리지 않는다. */
+  private workHint(): string | undefined {
+    if (!MAPS[this.mapId].work || this.workStartedAt !== null || !this.world.spotNear(this.me.tile)) return undefined;
+    return WORK_HINTS[this.mapId] ?? '채집하기';
   }
 
   /** 우편함, 부재 중 친구, 다른 사람을 누름. 펫·NPC 다음, 블록 놓기 전이다. */

@@ -64,6 +64,20 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   gate_station: [{ id: 'gate-info', kind: 'stamps', name: '관광 안내소', cells: line(25, 16, 3, 1), stand: [26, 17] }],
 };
 
+/** F 안내에 쓰는 말(GameScene.nextUse) */
+const PLAY_HINTS: Readonly<Record<PlayKind, string>> = {
+  beat: '박자 놀이 하기',
+  photo: '사진 찍기',
+  piano: '피아노 치기',
+  book: '책 보기',
+  track: '달리기',
+  pottery: '그릇 빚기',
+  replay: '장면 보기',
+  stamps: '도장 보기',
+  stall: '음식 보기',
+  trip: '동료 원정 떠나기',
+};
+
 /** 동료 원정 입구: 시작마을 모험하기 길가의 붉은 깃발. 서버 설정이 켜져 있을 때만 GameScene이 세운다(그래서 PLAY_SPOTS에 없다). */
 export const TRIP_GATE = {
   sprite: 'ruin/bv-flag',
@@ -202,10 +216,26 @@ export class Plays {
 
   /** 앉은 채로 누른 F: 극장 의자나 음식 가게 가까이의 자리에 앉아 있으면 연다(일어나기보다 먼저 본다). 서 있어도 음식 가게를 바라보면 옆 벤치보다 먼저다. 받았으면 true */
   seatKey() {
+    const spot = this.seatSpot();
+    if (spot) this.open(spot);
+    return spot !== undefined;
+  }
+
+  private seatSpot() {
     const spot = this.host.seated() ? this.beside(this.host.here()) : this.facedStall();
-    if (spot?.kind !== 'replay' && spot?.kind !== 'stall') return false;
-    this.open(spot);
-    return true;
+    return spot?.kind === 'replay' || spot?.kind === 'stall' ? spot : undefined;
+  }
+
+  /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse): seatKey가 받는 것과 key가 받는 것 */
+  seatHint(): string | undefined {
+    const spot = this.seatSpot();
+    return spot && PLAY_HINTS[spot.kind];
+  }
+
+  hint(): string | undefined {
+    if (this.running) return '그만두기';
+    const spot = this.beside(this.host.here());
+    return spot && PLAY_HINTS[spot.kind];
   }
 
   private facedStall() {
@@ -221,11 +251,6 @@ export class Plays {
     const far = ([x, y]: readonly [number, number]) => Math.abs(x - tile.x) + Math.abs(y - tile.y);
     const [x, y] = spot.cells.reduce((best, cell) => (far(cell) < far(best) ? cell : best));
     return { x, y };
-  }
-
-  /** 옆이 원정 깃발이면 그 칸(지나가는 주민의 인사가 F를 가져가지 않게 견줄 때 쓴다, GameScene.greetResidentKey) */
-  nearTrip(tile: Tile): Tile | undefined {
-    return this.beside(tile)?.kind === 'trip' ? this.near(tile) : undefined;
   }
 
   /** F: 물건 옆이면 연다. 받았으면 true */

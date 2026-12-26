@@ -1,6 +1,7 @@
 import { element } from './dom';
 import { sound } from '../sound/engine';
 import { helpButton } from './help';
+import { pixelIcon } from './pixelIcon';
 import { setTouchMode, touchMode, type TouchMode } from './touch';
 import './phoneMenu.css';
 
@@ -9,9 +10,10 @@ import './phoneMenu.css';
  * 시안과 정한 것은 공유 노트 code-hud-menu-1222.md, PM 전달 사용자 "추천대로").
  * 손가락 화면(touch.ts TOUCH, 태블릿 포함)에서만 만든다. PC 화면은 그대로다.
  * - 늘 떠 있던 계정 줄·미니맵·채팅·펫 창·현상범·인벤토리 단추를 오른쪽 위 메뉴 단추 하나로 모은다. 닫혀 있을 때 화면에 남는 것은
- *   메뉴 단추, 아래 막대, 위 가운데의 화면 돌리기 단추와 모험 줄·[귀환하기], 왼쪽 아래 '채팅' 단추다.
+ *   메뉴 단추, 왼쪽 위 화면 표시 단추(uiToggle.ts), 아래 막대, 위 가운데의 화면 돌리기 단추와 모험 줄·[귀환하기], 왼쪽 아래 '채팅' 단추다.
  * - 화면 돌리기 단추(2026-12-27 사용자 "젤 윗부분 중앙에 회전 아이콘 조그만하게"): 돌릴 수 있는 맵에서만 보이고, 누를 때마다 E처럼 90도 돈다.
- * - '채팅' 단추(2026-12-27 사용자 "채팅은 기본으로 인터페이스 좌하단에 버튼이 빠져있도록"): 메뉴 목록에서 뺐다. 채팅 창을 열면 그 자리에 창이 온다.
+ * - '채팅' 단추(2026-12-27 사용자 "채팅은 기본으로 인터페이스 좌하단에 버튼이 빠져있도록"): 메뉴 목록에서 뺐다. 화면 맨 왼쪽 아래이고
+ *   (같은 날 사용자 "제일 좌측하단으로"), 채팅 창은 아래 막대 위에 열린다.
  * - 목록 맨 위는 계정 줄(닉네임·골드·접속 수), 그 아래 단추: 지도, 대륙 지도(언덕 맵과 시작마을에서, 2026-12-22), 인벤토리(모험 맵에서는 숨김), 펫,
  *   우편함(안 읽은 편지가 있을 때), 현상범(현상범이 있을 때), 소리, 로그아웃. 맨 아래 줄은 조작 방식(2026-12-26, 누르기·당기기).
  * - 지도·펫·현상범은 누르면 원래 자리에 열리고, 다시 누르거나 그 창의 접기 단추로 닫는다. 열어 둔 창은 이 기기에 남긴다(처음에는 모두 닫힘).
@@ -214,9 +216,7 @@ export class PhoneMenu {
     button.type = 'button';
     button.hidden = true;
     button.setAttribute('aria-label', '화면 돌리기');
-    const w = TURN_ICON[0].length;
-    const cells = TURN_ICON.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [`M${x} ${y}h1v1h-1z`] : [])));
-    button.innerHTML = `<svg viewBox="0 0 ${w} ${TURN_ICON.length}" width="${w * 2}" height="${TURN_ICON.length * 2}" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${cells.join('')}"/></svg>`;
+    button.innerHTML = pixelIcon(TURN_ICON);
     button.addEventListener('click', () => {
       this.host.turn();
       // 처음 가 보는 방향은 그림을 준비하느라 바로 돌지 않을 수 있다. 다 돌 때까지 아이콘을 돌려 눌린 것을 보인다.

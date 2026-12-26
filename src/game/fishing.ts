@@ -246,6 +246,14 @@ export class Fishing {
     return true;
   }
 
+  /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse). 낚시하는 동안에는 찌와 막대가 보이므로 '', 던질 자리가 아니면 undefined */
+  hint(): string | undefined {
+    if (this.phase !== 'idle') return '';
+    const me = this.host.me();
+    if (me.moving || me.jumping) return undefined;
+    return this.near(me.tile, me.gridFacing) ? '낚시하기' : undefined;
+  }
+
   /** 이 칸에서 F로 던질 때 바로 앞의 물 칸(바라보는 쪽 먼저, 던질 수 없는 칸이면 undefined). GameScene이 곁에 있는 사람과의 거리와 견준다. */
   near(tile: Tile, facing: { dx: number; dy: number }): Tile | undefined {
     const here = this.throws.filter((t) => t.stand.x === tile.x && t.stand.y === tile.y);

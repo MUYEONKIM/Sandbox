@@ -80,6 +80,12 @@ export class Sights {
     return this.beside(tile);
   }
 
+  /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse) */
+  hint(): string | undefined {
+    const sight = this.beside(this.host.here());
+    return sight && `보기 · ${sight.name}`;
+  }
+
   /** F: 볼거리 옆이면 연다. 열었으면 true */
   key() {
     const sight = this.beside(this.host.here());

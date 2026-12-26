@@ -749,7 +749,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
     style: 'plain',
     area: [...CAMP_AREA],
     doorways: [],
-    portals: CAMP_EXIT.map((at): Portal => ({ ...at, to: 'plains', secret: true, landing: CAMP_ARRIVE })),
+    portals: CAMP_EXIT.map((at, i): Portal => ({ ...at, to: 'plains', secret: true, ...(i === (CAMP_EXIT.length - 1) >> 1 && { light: true as const }), landing: CAMP_ARRIVE })),
   },
   balcony4: {
     ...plain,

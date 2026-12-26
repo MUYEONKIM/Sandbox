@@ -5,7 +5,7 @@ import type { MapId, Portal } from './maps';
 
 /**
  * 걸어서 이어지는 맵 짝(2026-12-19 언덕 1단계의 오픈월드 준비): 길 끝(맵, 변, 첫 칸, 폭)과 상대 맵의 맞은편 길 끝.
- * 길 끝 칸을 밟으면 상대 맵의 같은 줄 길 끝 바로 안쪽 칸에서 이어 걷는다. 포탈 그림·이름표·미니맵 점은 없다(Portal.secret).
+ * 길 끝 칸을 밟으면 상대 맵의 같은 줄 길 끝 바로 안쪽 칸에서 이어 걷는다. 포탈 그림·이름표·미니맵 점은 가운데 칸 하나에만 있다(Portal.light, 2026-12-27).
  * 두 맵의 크기와 모양은 달라도 된다(길 끝 칸은 각 맵의 글자 지도에서 찾음, exitCells). 양쪽 폭은 같게 둔다. 짝을 한 줄 넣으면 두 맵에서 모두 이어진다.
  */
 export interface LinkEnd extends HillExit {
@@ -106,7 +106,7 @@ function endCells(end: LinkEnd | TownEnd) {
   return exitCells({ rows: Array.from({ length: PLAINS_SIZE }, () => '.'.repeat(PLAINS_SIZE)) }, end);
 }
 
-/** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 보이지 않는 포탈 */
+/** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 포탈. 빛기둥은 길 폭의 가운데 칸 하나에만 선다(Portal.light). */
 export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | TownEnd, LinkEnd])[] = [...MAP_LINKS, ...TOWN_ENDS]): Portal[] {
   const portals: Portal[] = [];
   for (const [a, b] of links) {
@@ -124,6 +124,7 @@ export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | Town
           to: there.map,
           secret: true,
           edge: true,
+          ...(i === (from.cells.length - 1) >> 1 && { light: true as const }),
           landing: { x: cell.x + from.inward.dx, y: cell.y + from.inward.dy },
           arrive: { x: out.x + to.inward.dx, y: out.y + to.inward.dy },
         });

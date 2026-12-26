@@ -74,6 +74,7 @@ import { stampBook } from './net/stamps';
 import { startStamps } from './game/stamps';
 import { showStamp } from './ui/stampScene';
 import { WeaponTip } from './ui/weaponTip';
+import { uiToggle } from './ui/uiToggle';
 import { sound } from './sound/engine';
 import { isCityRoom, roomSprites } from './game/cityRooms';
 import { shopRoomSprites } from './game/shopRooms';
@@ -459,13 +460,15 @@ function enterGame(
 
   /**
    * 인터페이스 숨기기(U, 2026-11-27 사용자 "특정키 누르면 인터페이스들 다 안보이게"): #hud에 class 하나를 붙여 CSS로 숨긴다(display 바꾸기만).
-   * 포탈·가구로 여는 창(.office)과 확인 창은 그대로 보인다. 인벤토리·채팅·안내·지도 키를 누르면 먼저 다시 보인다. 휴대폰은 키가 없어 쓰지 않는다.
+   * 포탈·가구로 여는 창(.office)과 확인 창은 그대로 보인다. 인벤토리·채팅·안내·지도 키를 누르면 먼저 다시 보인다. PC와 휴대폰 모두 왼쪽 위 단추(uiToggle.ts)로도 한다.
    */
   const setUiHidden = (hidden: boolean) => {
     if (root.classList.contains('ui-hidden') === hidden) return;
     root.classList.toggle('ui-hidden', hidden);
     scene.setUiHidden(hidden);
+    showToggle(hidden);
   };
+  const showToggle = uiToggle(root, () => setUiHidden(!root.classList.contains('ui-hidden')));
   const showUi = () => setUiHidden(false);
   const keys = new Keys({
     onScoreboard: (open) => (open ? void killBoard.show() : killBoard.hide()),

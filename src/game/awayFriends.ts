@@ -375,6 +375,11 @@ export class AwayCrew {
     return wx >= left && wx < left + w && wy >= bottom - h && wy <= bottom;
   }
 
+  /** 그 칸에 앉거나 선 떠난 친구(F, GameScene.personNear) */
+  friendOn({ x, y }: Tile): AwayFriend | undefined {
+    return this.seats.find((seat) => seat.tile.x === x && seat.tile.y === y)?.friend;
+  }
+
   /** 떠난 친구가 앉거나 선 칸인지(신규 주민이 그 통나무 자리에 앉지 않고 옆에 선다, npcWalker.ts) */
   occupies(x: number, y: number) {
     return this.seats.some((seat) => seat.tile.x === x && seat.tile.y === y);
