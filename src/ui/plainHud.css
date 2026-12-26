@@ -148,6 +148,18 @@
   }
 }
 
+/* 좁은 PC 창에는 왼쪽 위에 조작 안내가 있다. 접었으면 그 아래, 폈으면 그 오른쪽에 둔다 */
+@media (min-width: 621px) and (max-width: 999px) and (pointer: fine) {
+  .plain-hud {
+    top: 142px;
+  }
+
+  #hud:has(.help:not(.help-closed, [hidden])) .plain-hud {
+    top: 98px;
+    left: 436px;
+  }
+}
+
 /* 평원에 있는 동안의 [귀환하기], 알림, 귀환 확인 창도 붓 자국으로 */
 #hud.in-plain .hill-return .adv-hud-row {
   padding: 0;
