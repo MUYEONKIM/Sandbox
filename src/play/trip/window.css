@@ -58,16 +58,17 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -12px;
+  inset: -16px;
   background: #14100e;
-  opacity: 0.72;
-  -webkit-mask: var(--img-ink-splat) 0 0 / 100% 200% no-repeat;
-  mask: var(--img-ink-splat) 0 0 / 100% 200% no-repeat;
+  opacity: 0.86;
+  -webkit-mask: var(--img-ink-splat) 0 100% / 100% 400% no-repeat;
+  mask: var(--img-ink-splat) 0 100% / 100% 400% no-repeat;
 }
 
 #hud .trip-corner .trip-close::before {
-  -webkit-mask-position: 0 100%;
-  mask-position: 0 100%;
+  inset: -12px;
+  -webkit-mask-position: 0 66.667%;
+  mask-position: 0 66.667%;
 }
 
 #hud .trip-corner .trip-wide {
@@ -135,4 +136,30 @@
   background: #14100e;
   -webkit-mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
   mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
+}
+
+/* 쉼터의 창(calm): 획 없이 글만. 가리키면 등불 빛이 번진다 */
+#hud .trip.calm .trip-corner button,
+.trip.calm .trip-link {
+  text-shadow: 0 0 8px #2b1d18, 0 1px 3px #2b1d18, 0 0 2px #2b1d18;
+}
+
+#hud .trip.calm .trip-corner button::before {
+  inset: -10px;
+  background: radial-gradient(closest-side, rgb(255 176 92 / 0.6), rgb(255 170 86 / 0.26) 55%, transparent);
+  opacity: 0;
+  -webkit-mask: none;
+  mask: none;
+  transition: opacity 0.4s ease-in-out;
+}
+
+#hud .trip.calm .trip-corner button:hover::before,
+#hud .trip.calm .trip-corner button:active::before {
+  opacity: 1;
+}
+
+.trip.calm .trip-link::before {
+  background: radial-gradient(closest-side, rgb(43 29 24 / 0.85), transparent);
+  -webkit-mask: none;
+  mask: none;
 }

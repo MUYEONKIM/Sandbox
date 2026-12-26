@@ -1,6 +1,7 @@
 import './window.css';
 import skin from './style.css?inline';
 import extra from './inner.css?inline';
+import camp from './camp.css?inline';
 import inkSkin from './ink.css?inline';
 import { brushy } from './brush';
 import { ink, inkVars } from './ink';
@@ -39,13 +40,15 @@ export interface TripShell {
   whenClosed(callback: () => void): void;
 }
 
-export function tripShell(parent: HTMLElement, title: string, { help, cover }: { help: HelpId; cover?: (on: boolean) => void }): TripShell {
+export function tripShell(parent: HTMLElement, title: string, { help, cover, calm }: { help: HelpId; cover?: (on: boolean) => void; calm?: boolean }): TripShell {
   void inkFont();
   const modal = new Modal(parent, 'trip', title);
   const stage = element('trip-stage', modal.box);
   const root = stage.attachShadow({ mode: 'open' });
+  // 쉼터의 창은 붓 대신 불빛으로 그린다(camp.css, window.css).
+  if (calm) for (const el of [modal.box, stage]) el.classList.add('calm');
   const style = document.createElement('style');
-  style.textContent = `${skin}\n${extra}\n${inkSkin}`;
+  style.textContent = `${skin}\n${extra}\n${inkSkin}\n${camp}`;
   root.append(style);
   for (const n of ['icons', 'items', 'faces', 'fx']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   stage.style.setProperty('--me', myFace());

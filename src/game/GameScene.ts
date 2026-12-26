@@ -7826,7 +7826,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
             this.stick?.drop();
             this.keys.releaseDirections();
           },
-          travel: (to, arrival) => this.travel(to, undefined, arrival),
+          travel: (to, arrival, done) => this.travel(to, done, arrival),
           saved: () => this.session.flush(),
           addUse: (spot) => this.plays.add(spot),
           turning: (obj, at) => void this.turnRigs.set(obj, () => ({ kind: 'stand', obj, at })),

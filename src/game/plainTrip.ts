@@ -38,14 +38,15 @@ export interface PlainHost {
   tile(): Tile;
   /** 내 그림의 칸 자리(소수) */
   at(): Tile;
-  /** 창이 없고, 맵을 옮기는 중이 아니고, 쓰러지지 않았다(내 busy는 빼고 본다) */
+  /** 창이 없고, 맵을 옮기는 중이 아니고, 쓰러지지 않았고, 평원의 일(busy)도 없다 */
   free(): boolean;
   cover(on: boolean): void;
   /** 지금 시간의 밤 색(CSS) */
   shade(): string;
   /** 걷던 것과 누르던 것을 멈춘다 */
   halt(): void;
-  travel(to: MapId, arrival: Tile): void;
+  /** done은 옮긴 맵에 닿았을 때 */
+  travel(to: MapId, arrival: Tile, done?: () => void): void;
   /** 밀린 자리 저장을 지금 보낸다 */
   saved(): Promise<void>;
   addUse(spot: PlaySpot): void;
@@ -383,6 +384,8 @@ export class PlainTrip {
     host.halt();
     /** 맵으로 돌아올 때의 장막 */
     let back: Veil | null = null;
+    /** 졌으면 쉼터에 닿을 때까지 */
+    let woke: Promise<void> | null = null;
     await new Promise<void>((resolve) => {
       let over: { me: PlainMe; won: boolean } | null = null;
       const shut = () => {
@@ -394,7 +397,7 @@ export class PlainTrip {
         if (over.won) this.mobs?.fall(spot);
         else {
           const to = over.me.rest ?? 'duskfield';
-          host.travel(to, this.wake(to));
+          woke = new Promise((r) => host.travel(to, this.wake(to), r));
         }
       };
       this.open = openPlainFight(
@@ -408,10 +411,7 @@ export class PlainTrip {
       void veil?.lift();
     });
     if (!back) return;
-    // 졌으면 쉼터로 옮긴 뒤에 걷는다.
-    const until = performance.now() + WAKE_WAIT_MS;
-    const wake = book.me.gone[spot] ? null : (book.me.rest ?? 'duskfield');
-    while (wake && performance.now() < until && (host.map() !== wake || !host.free())) await new Promise((r) => setTimeout(r, 80));
+    if (woke) await Promise.race([woke, new Promise((r) => setTimeout(r, WAKE_WAIT_MS))]);
     void (back as Veil).lift();
   }
 
