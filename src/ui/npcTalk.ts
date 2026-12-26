@@ -21,6 +21,7 @@ import { addVnClose, createVnScreen, type VnHow, type VnMood, type VnPortrait, t
  * 직접 말하기(2026-12-18, 같은 문서 11절): 대사 아래에 한 줄 쓰는 칸과 [말하기]. 선택지를 고르거나 직접 쓰거나 둘 중 하나다. 다음 턴을 만드는 동안에도 보낼 수 있다(서버가 만들던 턴을 버림).
  * 대답 뒤에는 이어서 쓰는지 잠깐 보고(QUIET_MS), 쓰지 않으면 다음 턴을 부탁한다. 쓴 말은 글자로만 그린다(textContent). 실패하면 선택지와 쓴 말을 되돌린다.
  * NPC가 말 속에서 내 이름을 부르는 것은 서버가 닉네임으로 바꿔 보낸다(SQL 20261221200000_ai_talk_name.sql).
+ * 첫마디가 나에게 묻는 말이면(2026-12-27, asked) 고를 답이 바로 뜨고, 고르면 그 답에 맞는 말을 한다. 답하지 않고 [대화하기]를 누르면 AI 선택지가 그 물음에 대답한다.
  * 안내·조건·다음 단계 같은 글은 넣지 않는다. 내 물건 창도 물건 그림·이름·주는 개수·가진 수만 쓴다. 선택지에 점수·효과 표시는 없다.
  * 배경이 화면을 다 덮으면 뒤의 게임 화면을 그리지 않게 알린다(cover).
  */
@@ -102,6 +103,13 @@ export interface NpcTalkFavor {
   give(): Promise<{ line: string | null; points: number | null; gain: number } | { error: string }>;
 }
 
+/** NPC가 나에게 묻는 첫마디(2026-12-27, net/npcAsks.ts). 물음은 lines에 있고, 여기에는 고를 답과 그 답을 들은 NPC의 말만 있다 */
+export interface NpcTalkAsk {
+  answers: readonly { text: string; reply: string }[];
+  /** 몇째 답(1부터)을 골랐다 */
+  chosen(answer: number): void;
+}
+
 export interface NpcTalkOptions {
   title: string;
   /** 내 닉네임(내가 한 말 위에 적음) */
@@ -135,8 +143,12 @@ export interface NpcTalkOptions {
   intro?: (screen: VnScreen, box: HTMLElement, alive: () => boolean, place: () => void) => Promise<void>;
   /** 오늘 이 NPC의 부탁(없으면 평소 인사말) */
   favor?: NpcTalkFavor;
+  /** 첫마디가 나에게 묻는 말이면 고를 답(부탁이 있으면 쓰지 않음) */
+  asked?: NpcTalkAsk;
   /** 친해진 NPC: [같이 다니기]를 누르면(없으면 단추 없음) */
   together?: () => void;
+  /** 같이 다니는 NPC: 그 자리에 [헤어지기]를 두고 누르면 */
+  part?: () => void;
   /** 직업 NPC: [업무 창으로]를 누르면 */
   toWork?: () => void;
   /** 그 단추의 이름(가게를 여는 사람은 '물건 보기'). 없으면 '업무 창으로' */
@@ -327,6 +339,32 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     });
     choices.append(list);
   };
+  /** 첫마디로 물은 것에 아직 답하지 않음 */
+  let unanswered = !favor && !!options.asked;
+  /** 물음의 답: 고르면 고른 말과 그 답을 들은 NPC의 말이 나온다. [대화하기]를 누르면 그 말에 이어진다 */
+  const showAnswers = () => {
+    if (!unanswered || !options.asked) return;
+    const { answers, chosen } = options.asked;
+    const list = document.createElement('div');
+    list.className = 'vn-choice-list';
+    answers.forEach(({ text, reply }, i) => {
+      const button = element('vn-choice', list, 'button') as HTMLButtonElement;
+      button.type = 'button';
+      button.textContent = text;
+      button.addEventListener('click', () => {
+        if (!unanswered) return;
+        unanswered = false;
+        choices.replaceChildren();
+        screen.focus();
+        myLine(text);
+        shown = [reply];
+        npcLine(reply);
+        screen.setMood('smile');
+        chosen(i + 1);
+      });
+    });
+    choices.append(list);
+  };
   if (options.intro) {
     box.classList.add('hs-on');
     screen.setWaiting(true);
@@ -341,6 +379,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       screen.home();
       showLines();
       showFavor();
+      showAnswers();
       place();
       if (held) setPoints(held.points, held.gain);
       held = null;
@@ -353,6 +392,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
   } else {
     showLines();
     showFavor();
+    showAnswers();
   }
 
   // [선물하기](2026-12-18 사용자 "선물하기 버튼 누르면 내 아이템 리스트 팝업창으로 나오게"): 내 물건 창(openGiftList)이 대화창 위에 뜬다.
@@ -475,6 +515,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     if (!live()) return;
     if (result.kind === 'turn') {
       aiGot = true;
+      unanswered = false;
       ready = result;
     }
     const left = showAt - performance.now();
@@ -509,8 +550,12 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       window.setTimeout(() => (list.inert = false), CHOICE_GUARD_MS);
       choices.append(list);
     } else if (result.kind === 'tired') showRest(result.line);
-    else if (result.kind === 'off') aiDone = true;
-    else aiMore();
+    else {
+      // AI가 쉬면 물음에 답할 말을 되돌린다
+      showAnswers();
+      if (result.kind === 'off') aiDone = true;
+      else aiMore();
+    }
     saySync();
     place();
   };
@@ -601,6 +646,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
       return;
     }
     aiGot = true;
+    unanswered = false;
     if (result.kind === 'said') aiNpcLine(result.line);
     else showRest(result.line);
     if (result.kind === 'said' && result.points !== undefined) setPoints(result.points, result.gain);
@@ -678,6 +724,12 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     modal.button('같이 다니기', () => {
       // 창이 닫힌 뒤에 시작한다(닫힐 때 GameScene이 대화 상태를 비운다).
       window.setTimeout(together, 0);
+    });
+  }
+  if (options.part) {
+    const { part } = options;
+    modal.button('헤어지기', () => {
+      window.setTimeout(part, 0);
     });
   }
   if (options.toWork) {
