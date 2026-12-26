@@ -1023,6 +1023,10 @@
 - **평원 여정의 규칙(2026-12-27)**: SQL `20270111100000_plain_trip.sql`, 화면 쪽은 `net/plains.ts`와 `TripRun.plain`(`play/trip/run.ts`). 원정의 전투를 맵 위의 무리와 잇는다. 켜고 끄기는 설정 `plain.on`(0이면 전의 원정 창).
   - **셈은 원정과 한 벌**이다. 서버 `plain_rules`가 기술, 물건, 체력에 내 힘을 미리 곱해 보내고 `cfg.plain`이 1이라 이기면 바로 끝난다. `trip_play`나 `tripRules.ts`를 고치면 `node scripts/trip-parity.mjs`와 `… plain`을 둘 다 돌리고, 값이나 무리를 고치면 `… balance`로 균형 표를 다시 센다.
   - **전투 화면**(`play/trip/fight.ts`): 얼굴 칸 셋과 명령 넷(공격, 스킬, 방어, 아이템). 어느 기술이 어느 명령인지는 `kit.ts SKILLS`, 얼굴을 자르는 자리는 `HEADS`라 **동료를 더하면 둘 다 적는다.** 명령 줄은 누르자마자 다음 사람으로 넘어가고 움직임이 뒤따른다. 아래 칸 높이는 `style.css`의 `--hud`이고 적의 크기와 자리(`size`)가 그 위에 맞춘다. 자판은 `shell.ts`가 `trip-key`로 보낸다.
+    - **모양은 먹과 붓**(2026-12-27 사용자 "버튼, div 테두리, 폰트, 아이콘등이 너무 ai스럽다", "조금 더 다크하게"): 상자, 둥근 모서리, 테두리, 유리 판을 쓰지 않는다. 획은 `ink.ts ink()`와 `ink.css`, 움직임은 `motion.ts`와 `fight.ts`. 색의 뜻: blood 고른 것과 적, fire 기력과 지금 사람, moss 우리 체력, steel 방패.
+    - 표식은 한 색 마스크 `marks.webp`(기술과 물건, `Art.icons`), `states.webp`(상태와 할 일, `Art.states`), `ink-fx.webp`(효과, `Art.fx`)이고 색은 글씨 색을 따른다.
+    - **그어지는 것은 단추의 안쪽(`.wet`)이다.** `clip-path`로 자른 자리는 눌리지 않아, 단추 자체를 그으면 빨리 누를 때 놓친다. 감춘 그림(`.sil`)은 `visibility: hidden`으로 둔다: 투명도만 0이면 몬스터가 숨 쉬는 동안 계속 다시 그린다.
+    - 맞는 순간 60ms(큰 기술 120ms) 멈추고, 화면은 큰 기술과 크게 맞았을 때만 흔들린다.
   - **아이템**: `content_plain_items`(이름, 수, 값). 수 `i:<id>[:<사람>]`, 한 차례에 하나. 남은 수는 판의 `items`와 `player_plains.items`에 있고 떠날 때, 쉴 때, 졌을 때 다시 찬다. 원정에는 없다(`trip_rules`에 `items`가 없으면 거절).
   - **세기 갈래**(`plain_grade`): `plain_open`의 packs에 weak, calm, hard, danger. 경계는 설정 `plain.calm_*`, `plain.hard_*`이고 무리나 아이템의 값을 고치면 `trip-parity.mjs grade`로 다시 구한다.
   - **힘**(`plain_grow`): 피해는 힘 + (민첩 + 행운)의 절반 + 무기 최고 강화 × 3, 체력은 체력 스텟 + 방어 + (민첩 + 행운)의 절반. 처음 100%에서 갈수록 덜 늘어 500%를 넘지 않는다. 동료는 늘어난 내 힘의 60%에 하트 단계마다 5%를 더한다. 음식은 들지 않는다. 전투를 시작할 때의 힘이 끝까지 간다(`player_plains.pow`).

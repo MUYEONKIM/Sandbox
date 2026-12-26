@@ -180,7 +180,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       <div class="en" role="status"><b></b><span></span></div>
       <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
       <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>
-      <div class="list" hidden>${ink('face', 1, '', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div><div class="warm" aria-hidden="true">${ink('claw')}${ink('slash')}${ink('splat')}${ink('wide')}<i class="fx"></i></div></div></section>`;
+      <div class="list" hidden>${ink('face', 1, '', 'lay')}${ink('face', 0, 'transform:rotate(180deg)', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div><div class="warm" aria-hidden="true">${ink('claw')}${ink('slash')}${ink('splat')}${ink('wide')}<i class="fx"></i></div></div></section>`;
   const foes = $$('.foe');
   const mates = $$('.mate');
   const cmds = $$('.cmd');
