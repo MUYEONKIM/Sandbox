@@ -176,13 +176,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const mask = (n: string) => `-webkit-mask-image:url(${src(n)});mask-image:url(${src(n)})`;
   const TILT = [-1.1, 0.8, 0.7, -1];
   screen.innerHTML = `<section class="fight ${boss ? 'boss' : elite ? 'elite' : ''}"><div class="field"><div class="dark"></div>${f0.foes
-    .map((e, i) => `<div class="foe" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}<div class="art"><div class="body" style="animation-delay:${i * -0.9}s"><img src="${src(`foe-${e.kind}`)}" alt="" draggable="false"><i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil lit" style="${mask(`foe-${e.kind}`)}"></i></div><div class="spot"></div></div>${boss ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`)
+    .map((e, i) => `<div class="foe" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}<div class="art"><div class="body" style="animation-delay:${i * -0.9}s"><img src="${src(`foe-${e.kind}`)}" alt="" draggable="false"><i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil flare" style="${mask(`foe-${e.kind}`)}"></i></div><div class="spot"></div></div>${boss ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`)
     .join('')}</div>${boss ? LORD_BAR : ''}
     <div class="hud">${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bust(h.id)}<i class="tint"></i></span><span class="nm">${name(h.id)}</span><span class="in"></span>${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}</div>
       <div class="en" role="status"><b></b><span></span></div>
       <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
       <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>
-      <div class="list" hidden>${ink('face', 1, '', 'lay')}${ink('face', 0, 'transform:rotate(180deg)', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div><div class="warm" aria-hidden="true">${ink('claw')}${ink('slash')}${ink('splat')}${ink('wide')}<i class="fx"></i></div></div></section>`;
+      <div class="list" hidden>${ink('face', 1, '', 'lay')}${ink('face', 0, 'transform:rotate(180deg)', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div><div class="preload" aria-hidden="true">${ink('claw')}${ink('slash')}${ink('splat')}${ink('wide')}<i class="fx"></i></div></div></section>`;
   const foes = $$('.foe');
   const mates = $$('.mate');
   const cmds = $$('.cmd');
@@ -236,7 +236,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     set($('b', energy), String(f.energy));
     // 눈금은 수가 바뀔 때만 새로 만들고, 쓰고 찬 것은 클래스로 움직인다
     const ticks = $('span', energy);
-    set(ticks, Array.from({ length: all }, (_, i) => `<span style="--r:${-74 + (i % 4) * 5}deg">${ink('tick')}${ink('tick', 0, '', 'lit')}</span>`).join(''));
+    set(ticks, Array.from({ length: all }, (_, i) => `<span style="--r:${-74 + (i % 4) * 5}deg">${ink('tick')}${ink('tick', 0, '', 'flare')}</span>`).join(''));
     [...ticks.children].forEach((el, i) => flag(el, 'off', i >= f.energy));
     energy.setAttribute('aria-label', `기력 ${f.energy}`);
     drawList();
@@ -683,7 +683,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const who = 'who' in e && e.who ? (mates.find((h) => h.dataset.hero === e.who) ?? null) : null;
       const art = foe && $('.art', foe);
       const spot = foe ? $('.spot', foe) : who && $('.spot', who);
-      const lit = foe && $('.lit', foe);
+      const lit = foe && $('.flare', foe);
       switch (e.e) {
         case 'use':
           hits = 0;

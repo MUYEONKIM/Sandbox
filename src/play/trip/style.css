@@ -96,7 +96,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .foe.aim .ground.k { bottom: -9px; height: 19px; }
 .art { position: relative; transform-origin: 50% 100%; } .body { position: absolute; inset: 0; transform-origin: 50% 100%; animation: breath 1.5s ease-in-out infinite alternate; } .body img { width: 100%; height: 100%; }
 @keyframes breath { to { transform: scale(1.01, 1.016); } }
-.sil { position: absolute; inset: 0; background: #0b0807; opacity: 0; visibility: hidden; pointer-events: none; -webkit-mask: none 0 0 / 100% 100% no-repeat; mask: none 0 0 / 100% 100% no-repeat; } .shards .sil { visibility: visible; } .sil.lit { background: #f6ead6; }
+.sil { position: absolute; inset: 0; background: #0b0807; opacity: 0; visibility: hidden; pointer-events: none; -webkit-mask: none 0 0 / 100% 100% no-repeat; mask: none 0 0 / 100% 100% no-repeat; } .shards .sil { visibility: visible; } .sil.flare { background: #f6ead6; }
 .shards { position: absolute; left: 0; bottom: 0; pointer-events: none; }
 .spot { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 /* 할 일: 먹 얼룩 위의 표식과 숫자 */
@@ -122,7 +122,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .mate .nm { position: absolute; left: 6px; bottom: 17px; font-size: 22px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; text-shadow: var(--shade-text); } .mate .hp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 15px; } .mate .hp.low { --live: var(--fire); }
 .in { position: absolute; z-index: 2; right: 3px; top: 1px; font: 400 30px/1 var(--head); color: var(--bruise); text-shadow: var(--shade-text); } .in:empty { display: none; } .in.fatal { color: #ff5a3c; font-size: 36px; }
 .mate .tags { position: absolute; z-index: 2; left: 3px; top: 3px; flex-direction: column; align-items: flex-start; gap: 3px; }
-.en { grid-area: en; position: relative; display: flex; align-items: center; gap: 4px; } .en > b { min-width: 25px; font-size: 38px; line-height: 1; color: #ffb469; } .en > span { display: flex; } .en > span > span { position: relative; width: 17px; height: 36px; } .en .k { inset: 12px -9px; transform: rotate(var(--r)); --c: #4a3a31; } .en .lit { --c: var(--fire); transition: transform .22s, opacity .22s; } .en .off .lit { opacity: 0; transform: translateY(-20px) rotate(var(--r)) scale(.3); }
+.en { grid-area: en; position: relative; display: flex; align-items: center; gap: 4px; } .en > b { min-width: 25px; font-size: 38px; line-height: 1; color: #ffb469; } .en > span { display: flex; } .en > span > span { position: relative; width: 17px; height: 36px; } .en .k { inset: 12px -9px; transform: rotate(var(--r)); --c: #4a3a31; } .en .flare { --c: var(--fire); transition: transform .22s, opacity .22s; } .en .off .flare { opacity: 0; transform: translateY(-20px) rotate(var(--r)) scale(.3); }
 .cmds { grid-area: cmds; position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
 .cmd { position: relative; min-width: 0; transform: rotate(var(--tilt)); --s: 40px; } .wet { position: absolute; inset: 0; } .ghost { position: absolute; z-index: 2; pointer-events: none; } .ghost .c { opacity: 1; } .ghost .lay.red { opacity: 1; }
 .lay.k { inset: -5px -10px -5px -8px; --c: var(--umber); } .turn .lay { transform: rotate(180deg); } .cmd:hover .lay:not(.red) { --c: #523c30; } .lay.red { --c: var(--blood); opacity: 0; } .cmd.on .lay.red { opacity: 1; }
@@ -138,7 +138,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 
 /* 잠깐 보이는 것들: 획, 효과, 숫자(fight.ts put) */
 .top { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } /* 효과의 그림을 미리 읽어 두는 점 */
-.warm { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: .01; } .bit { position: absolute; display: grid; place-items: center; } .bit > * { grid-area: 1 / 1; } .bit > .k { position: absolute; }
+.preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: .01; } .bit { position: absolute; display: grid; place-items: center; } .bit > * { grid-area: 1 / 1; } .bit > .k { position: absolute; }
 .fx { position: absolute; inset: 0; width: auto; height: auto; background: var(--c, var(--ink)); --sheet: var(--img-ink-fx); --cells: 300% 300%; }
 .num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; }
 .hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 70% at 50% 45%, transparent 40%, rgb(120 14 8 / 85%)); }
