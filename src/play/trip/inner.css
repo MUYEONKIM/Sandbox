@@ -9,8 +9,8 @@
 /* 내 얼굴 칸: 내 도트 모습(open.ts myFace) */
 .face.me { background: var(--tone) var(--me) center / contain no-repeat; }
 /* 좁은 화면: 오른쪽 위 단추 줄(window.css) 아래로 내린다 */
-@media (max-width: 1050px) { .field { margin-top: 46px; } }
-@media (max-width: 699px) { .mend { top: 58px; } }
+@media (max-width: 1050px) { .field { margin-top: 52px; } }
+@media (max-width: 699px) { .mend { top: 62px; } }
 .fin .sum, .trail span { min-width: 0; }
 /* 기력이 여섯일 때도 차례 수가 한 줄에 들어가게 */
 @media (max-width: 699px) { .energy { gap: 6px; } .energy span { gap: 1px; font-size: 17px; } .bar { gap: 8px; } }
