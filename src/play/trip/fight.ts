@@ -801,10 +801,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 어둠 속 그림자 → 드러남 → 이름 → 아래 칸. 기다리게 하지 않고 뒤에서 그어진다 */
   function open(at: number) {
     const add = (a: Animation) => void opening.push(a);
-    // 군주는 큰 그림이 먼저 들어온다. 그동안 뒤의 몸은 감춘다
+    // 군주는 큰 그림이 먼저 들어온다. 그동안 뒤의 몸은 감추고, 이미 드러났으니 그림자는 없다
     if (boss) add(foes[0].animate([{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], at));
     foes.forEach((b, i) => {
-      add($('.sil', b).animate([{ opacity: 1, visibility: 'visible' }, { opacity: 1, visibility: 'visible', offset: 0.45 }, { opacity: 0, visibility: 'visible' }], { duration: 760, delay: at + i * 60, fill: 'backwards' }));
+      if (!boss) add($('.sil', b).animate([{ opacity: 1, visibility: 'visible' }, { opacity: 1, visibility: 'visible', offset: 0.45 }, { opacity: 0, visibility: 'visible' }], { duration: 760, delay: at + i * 60, fill: 'backwards' }));
       if (!calm.matches) add($('.art', b).animate([{ transform: 'scale(1.06)' }, STILL], { duration: 760, delay: at + i * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
       const base = bodyOf(i);
       add(paint($(':scope > b', base), 260, at + 420 + i * 60));
@@ -821,7 +821,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   cur = nextOf(party[0].id);
   size();
   draw();
-  if (fresh) open(boss ? 1480 : 60);
+  if (fresh) open(boss ? (calm.matches ? 880 : 1480) : 60);
   if (fresh) play1(boss ? 'battle_boss' : 'battle_start');
   if (fresh && boss) void arrive();
   if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, get busy() { return busy; }, at: 'fight' } });
