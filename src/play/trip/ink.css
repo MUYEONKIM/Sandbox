@@ -10,7 +10,9 @@
 .k-bar { --m: var(--img-ink-bar); --h: 200%; --y: calc(var(--n) * 100%); }
 .k-wide { --m: var(--img-ink-wide); --h: 200%; --y: calc(var(--n) * 100%); }
 .k-face { --m: var(--img-ink-face); --h: 300%; --y: calc(var(--n) * 50%); }
-.k-splat { --m: var(--img-ink-splat); --h: 200%; --y: calc(var(--n) * 100%); }
-.k-slash { --m: var(--img-ink-slash); --h: 200%; --y: calc(var(--n) * 100%); }
+.k-splat { --m: var(--img-ink-splat); --h: 400%; --y: calc(var(--n) * 33.333%); }
+.k-slash { --m: var(--img-ink-slash); --h: 400%; --y: calc(var(--n) * 33.333%); }
+.k-claw { --m: var(--img-ink-claw); --h: 200%; --y: calc(var(--n) * 100%); }
+.k-dust { --m: var(--img-ink-dust); }
 .k-pool { --m: var(--img-ink-pool); }
 .k-tick { --m: var(--img-ink-tick); }
