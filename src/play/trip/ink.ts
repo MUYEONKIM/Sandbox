@@ -1,5 +1,5 @@
 /** 붓 자국 조각(2026-12-27): public/sprites/trip/ink-*.webp의 줄 수. 모양은 ink.css, 움직임은 motion.ts */
-const ROWS = { stroke: 6, bar: 2, wide: 2, pool: 1, face: 3, splat: 2, slash: 2, tick: 1 } as const;
+const ROWS = { stroke: 6, bar: 2, wide: 2, pool: 1, face: 3, splat: 4, slash: 4, claw: 2, dust: 1, tick: 1 } as const;
 export type InkKind = keyof typeof ROWS;
 export const INK_ART = Object.keys(ROWS).map((k) => `ink-${k}`);
 
