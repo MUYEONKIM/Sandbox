@@ -241,7 +241,7 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
     ...roomSeats(ARTS_ROOMS.arts_stage),
     ...(ARTS_ROOMS.arts_stage.props ?? [])
       .filter(([sprite]) => sprite === 'city/ar-r-seats')
-      .flatMap(([, x, y]) => seatsOf(x + 15, y + 15, 5, 1, [0, 1, 2, 3, 4].map((i) => [i, 0, 0, 0, 10, 'NE'] as [number, number, number, number, number, PropSeat['face']])).map((seat) => ({ ...seat, turns: true }))),
+      .flatMap(([, x, y]) => [0, 1, 2, 3, 4].flatMap((i) => seatsOf(x + 15 + i, y + 15, 1, 1, [[0, 0, 0, 0, 10, 'NE']])).map((seat) => ({ ...seat, turns: true }))),
   ],
   // 역 앞 광장(2026-12-25): 광장의 벤치, 두 대합실의 줄 의자(소품)와 가구 의자
   citygate: benchSeats(CITYGATE.pieces ?? []),
@@ -292,7 +292,8 @@ export function propSeatAt(map: string, x: number, y: number) {
 
 /**
  * 소품 자리에 앉은 사람의 깊이: 앉은 칸 깊이 ± 0.5(등 돌린 자리는 뒤). 1층 카페는 자리 가구 그림 깊이에 맞춘다(cafe.ts).
- * 세 칸이 한 그림인 방 안 긴 의자(역 대합실, 창가 자리)에 앞을 보고 앉으면 그림의 맨 앞 띠보다도 앞이라, 안쪽에 앉아도 의자가 흐려지지 않는다.
+ * 세 칸이 한 그림인 방 안 긴 의자(역 대합실, 창가 자리)에 앞을 보고 앉으면 바로 옆 칸의 띠보다 앞이라, 안쪽에 앉아도 의자가 흐려지지 않는다.
+ * 옆 한 칸(깊이 10)까지만 앞으로 온다. 자리 바로 앞에 선 사람(칸 깊이 + 1)은 앉은 사람을 덮어야 한다.
  * 나란히 앉은 사람끼리는 앉은 칸 차례를 지킨다. 등 돌린 자리는 띠마다 깊이가 달라 앉은 칸 바로 뒤여야 등받이가 사람을 덮는다.
  */
 export function propSeatDepth(map: string, x: number, y: number, back: boolean) {
@@ -302,7 +303,7 @@ export function propSeatDepth(map: string, x: number, y: number, back: boolean) 
   const own = depthOf(x, y);
   if (back) return own - 0.5;
   const long = [...roomProps(map), ...dressProps(map)].find((p) => p.w * p.d > 1 && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.d);
-  const front = long ? areaDepth(long.x, long.y, long.w, long.d) : own;
+  const front = long ? Math.min(areaDepth(long.x, long.y, long.w, long.d), own + 10) : own;
   return front + 0.5 + (own - front) * 0.01;
 }
 
