@@ -17,7 +17,7 @@ import { XMAS } from './xmasFlag';
  *
  * 2026-12-25 꾸밈 다시 배치(2026-12-24 시안 둘 가운데 사용자가 B안을 고름): 건물·문·포탈·게시판·명예의 전당·우체통·트리와 모닥불·구역(ZONE_ROWS)은 그대로 두고
  * 바닥(길 위계: 큰길 판석 3칸, 골목 보도블록 2칸, 집 앞 1칸), 소품, 벤치, 가구, 난간을 모두 새로 놓았다. 남동쪽에 연못(TOWN_WATER), 장터에 차양 가판대 여섯,
- * 맵 끝에서 끝나는 길 여덟 곳에는 배경 산책로까지 잇는 길 꼬리(townTails.ts)가 있다. 플레이어의 블록, 치운 장식·바닥 기록이 있는 칸에는 새 장식을 놓지 않았다.
+ * 맵 끝에서 끝나는 길에는 배경 산책로까지 잇는 길 꼬리(townTails.ts)가 있다. 플레이어의 블록, 치운 장식·바닥 기록이 있는 칸에는 새 장식을 놓지 않았다.
  * 농협 동쪽 (43..46, 5..8)은 부엌 건물 자리로 비워 텃밭으로 두었다. 아래 판과 목록은 공유 노트의 배치 도구가 한꺼번에 만든다(커밋 안 함).
  */
 
@@ -26,8 +26,8 @@ import { XMAS } from './xmasFlag';
  * 2026-12-25 다시 배치: 게임이 읽는 글자는 'B'와 '4'뿐이다. '='는 포장한 칸, '~'는 연못, 'o'는 소품·가구·난간·벤치 칸이다.
  * 2026-12-12 TZ2: 'o'는 지금 소품·가구·난간·벤치 칸이다. 가운데 광장·테라스·시장의 넓은 포장 안에 소품을 둔 20칸은 '='에서 'o'로 바꿨다(바닥은 그대로 포장, 길 그물은 한 덩어리) */
 const MAP_ROWS = [
-  'FFFFBBBB================g==RRRRRRRRRRRRRRRRRRRMM==4MMMMMMMMMMoMM', // 0
-  'FFFFBBBB===================RRRRRRRRoRRRRRRRRRRMM===MMMMMMMMMMMMo', // 1
+  'FFFFBBBBRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRMM=g4MMMMMMMMMMoMM', // 0
+  'FFFFBBBB=======RRRRRRRRRRRRRRRRRRRRoRRRRRRRRRRMM===MMMMMMMMMMMMo', // 1
   'FFFFBBBBFRRR===RRRoRRRRoR=ooooRRRoRRRRRRRRRRRMMM===MMMMMMMMMMMoM', // 2
   'FoFFBBBBFFRR===RRRRRRRRRR=ooooRRRRRRoRRRRRRRMMMM===MMMMMoBBBMMMM', // 3
   'FFFFFFFFFFFR===RRoRRooRRo=ooooRRoRoRRRRRRRRMMMMM===MMMMMMBBBMMMM', // 4
@@ -75,9 +75,9 @@ const MAP_ROWS = [
   'HHHooHHHoooBBBoHHoBBBooH==GGGGGGGGGGGGGGGGGGGGQQ===QQQQQQQQQQQQQ', // 46
   'HHHHHHHHHHoBBBoHHoBBBooH==GGGGGGGGGGGGGGGGGGGGQQ===QQQQQQQQQQQQQ', // 47
   'HHHHHHHHHHoBBBoHHH===HHH==GGGGGGGGGGGGGGGGGGGGQQ===QQQQQQQQ=====', // 48
-  '===============================================================3', // 49
-  '================================================================', // 50
-  '================================================================', // 51
+  'HHHH===========================================================3', // 49
+  'HHHH============================================================', // 50
+  'HHHH============================================================', // 51
   'HHHHHHHHHH==HHHHHHHHHHH===GGGGGGGGGGGGGGG==GGGQQQQQQQQQQQQQQQQQQ', // 52
   'HHHHHHHHHH==HHHHHHHHHHH===GGGGooGGGGoGGGG==GGGQQQQQQQoQQQQoQoQQQ', // 53
   'oHoooHoooH==HHHHHHHHHHH===GGoGGGGGGGGGGoG==GGGQQQQQQoQQQQQQQQoQo', // 54
@@ -86,10 +86,10 @@ const MAP_ROWS = [
   'oHoHHHHHoH==HHHHoHHHHHH===GGGGoGoGGoGoGGG==GGGQQoQ~~~~~~~~~~~QQQ', // 57
   'HHooHoHooH==HHooHHooHHH===GGGGGGGooGGGGGG==GGGQQQQ~~~~~~~~~~~QQo', // 58
   'HHoHHHHHoH==HHHHHoHHHHH===GGGGGGGooGGGGGG==GGGQQoQQ~~~~~~~~~QQQQ', // 59
-  'oHoooooooH==HHHHHHHHHHH===GGGGGGoGGoGGGGG==GGGQQQQQQ~~~~~~~QQQQQ', // 60
-  'H===========HHHHHHHHHHH===GGGoGoGGGGoGoGG==GoGoQQQoQQQQQQQQQQQQQ', // 61
-  'H===========HHoHHoHHoHH===GGoGGGGGGGGGGoG==GGGQQQQQoQQQQQQQQooQo', // 62
-  'HHHHHHHHHH2=HHHHHHHHHHH=g=GGGGGGGGGGGGGGG=gGGGQQQoQQQQoQQoQQQQQQ', // 63
+  'oHoooooooH==HHHHHHHHHHH===GGGGGGoGGoGGGGGGGGGGQQQQQQ~~~~~~~QQQQQ', // 60
+  'H===========HHHHHHHHHHH===GGGoGoGGGGoGoGGGGGoGoQQQoQQQQQQQQQQQQQ', // 61
+  'H===========HHoHHoHHoHH===GGoGGGGGGGGGGoGGGGGGQQQQQoQQQQQQQQooQo', // 62
+  'HHHHHHHHHH2gHHHHHHHHHHH=g=GGGGGGGGGGGGGGGGGGGGQQQoQQQQoQQoQQQQQQ', // 63
 ];
 /** 구역 64줄(B2_zones.txt) */
 const ZONE_ROWS = [
@@ -158,6 +158,26 @@ const ZONE_ROWS = [
   'HHHHHHHHHHHHHHHHHHHHHHHHHHGGGGGGGGGGGGGGGGGGGGQQQQQQQQQQQQQQQQQQ', // 62
   'HHHHHHHHHHHHHHHHHHHHHHHHHHGGGGGGGGGGGGGGGGGGGGQQQQQQQQQQQQQQQQQQ', // 63
 ];
+
+/**
+ * 끝을 줄인 길 칸(2026-12-26): 북쪽 가장자리 길, 서쪽 y 49~51의 x 0~3, 남쪽 x 41~42의 y 60~63. 이어지는 곳이 없는데 맵 밖까지 난 것처럼 보였다.
+ * 바닥 그림에는 아직 포장이 구워져 있어 그 칸을 둘레와 같은 맨땅으로 칠하고 길 끝에 경계석을 두른다(GameScene paintFieldBare, art/bareGround.ts). 바닥 그림을 다시 구우면 비운다.
+ * 남쪽 x 23~25는 플레이어가 새로 포장한 길이라 그대로 둔다.
+ */
+export const TOWN_ROAD_ENDS: readonly (readonly [number, number])[] = [
+  ...span(8, 26, 0, 0),
+  ...span(15, 26, 1, 1),
+  ...span(0, 3, 49, 51),
+  ...span(41, 42, 60, 63),
+];
+function span(x0: number, x1: number, y0: number, y1: number) {
+  const cells: [number, number][] = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells.push([x, y]);
+  return cells;
+}
+const ROAD_END_AT: ReadonlySet<number> = new Set(TOWN_ROAD_ENDS.map(([x, y]) => x + y * PLAINS_SIZE));
+/** 끝을 줄인 길 칸인지(바닥 그림에는 포장이 구워져 있음) */
+export const isRoadEnd = (x: number, y: number) => ROAD_END_AT.has(x + y * PLAINS_SIZE);
 
 /** 지도 칸 글자(맵 밖이면 null) */
 export function townCell(x: number, y: number): string | null {
@@ -353,10 +373,11 @@ export function townDecorCode(x: number, y: number): string {
  * 'g' 잔디(지울 것 없음), 'T' 보도블록, 'S' 판석, 'P' 광장 돌, 'd' 흙길(디딤돌 놓인 칸도 'd'), 'f' 꽃밭, 'm' 상점 문 앞 매트(바닥에 구운 매트라 지우지 않음, 제가 정한 것),
  * 'w' 연못 물(2026-12-25, 지울 수 없음). 지울 수 있는 바닥 칸 1782개(보도블록 488·판석 495·광장 돌 206·흙길 428·꽃밭 165). 서버 plains_floor_code와 같은 판이다.
  * 2026-12-27 주방: 텃밭 흙길 16칸을 잔디로, 문 앞 (47, 7)을 보도블록으로 했다(지울 수 있는 칸 1767개: 보도블록 489·흙길 412).
+ * 2026-12-26 길 안내: 맵 끝까지 가지만 이어지는 곳이 없던 길 셋의 끝을 잔디로 했다(TOWN_ROAD_ENDS 51칸, 지울 수 있는 칸 1716개: 보도블록 450·판석 483. SQL 20270107110000_road_ends.sql).
  */
 const FLOOR_ROWS = [
-  'ggggggggTTTTTTTTTTTTTTTTTTTgggggggggggggggggggggSSSggggggggggggg', // 0
-  'ggggggggTTTTTTTTTTTTTTTTTTTgggggggggggggggggggggSSSggggggggggggg', // 1
+  'ggggggggggggggggggggggggggggggggggggggggggggggggSSSggggggggggggg', // 0
+  'ggggggggTTTTTTTgggggggggggggggggggggggggggggggggSSSggggggggggggg', // 1
   'ggggggggggggTTTggggggggggTggggggggggggggggggggggSSSggggggggggggg', // 2
   'ggggggggggggTTTggggggggggTggggggggggggggggggggggSSSggggggggggggg', // 3
   'ggggggggggggTTTggggggggggTggggggggggggggggggggggSSSggggggggggggg', // 4
@@ -404,9 +425,9 @@ const FLOOR_ROWS = [
   'ggggggdgggggggggggggggggTTgfffffffffffffffffffffSSSgdddddddddddg', // 46
   'ggggggdgggggggggggggggggTTggggggggggggggggggggggSSSggggggddggggg', // 47
   'ggggggdgggggggggggTTTgggTTggggggggggggggggggggggSSSggggggddSSSSS', // 48
-  'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 49
-  'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 50
-  'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 51
+  'ggggSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 49
+  'ggggSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 50
+  'ggggSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS', // 51
   'gggggdggggTTggggddgggggTTTgggggggddggggggTTgggggggggggdddggggggg', // 52
   'gggggdggggTTggggddgggggTTTgggggggddggggggTTggggggggdddddddddgggg', // 53
   'gggggdggggTTggggddgggggTTTggfffffddfffffgTTgggggggdddddddddddggg', // 54
@@ -415,10 +436,10 @@ const FLOOR_ROWS = [
   'ggggggggggTTgddddddddggTTTggffffddddffffgTTgggggddwwwwwwwwwwwddg', // 57
   'ggggggggggTTgddddddddggTTTdddddddddddddddTTdddddddwwwwwwwwwwwddg', // 58
   'ggggggggggTTgddddddddggTTTdddddddddddddddTTddddddddwwwwwwwwwdddg', // 59
-  'ggggggggggTTgddddddddggTTTggffffddddffffgTTggggggdddwwwwwwwdddgg', // 60
-  'gTTTTTTTTTTTgggggggggggTTTggfffffddfffffgTTgggggggdddddddddddggg', // 61
-  'gTTTTTTTTTTTgggggggggggTTTggfffffddfffffgTTggggggggdddddddddgggg', // 62
-  'ggggggggggTTgggggggggggTTTgggggggggggggggTTgggggggggggdddggggggg', // 63
+  'ggggggggggTTgddddddddggTTTggffffddddffffgggggggggdddwwwwwwwdddgg', // 60
+  'gTTTTTTTTTTTgggggggggggTTTggfffffddfffffggggggggggdddddddddddggg', // 61
+  'gTTTTTTTTTTTgggggggggggTTTggfffffddfffffgggggggggggdddddddddgggg', // 62
+  'ggggggggggTTgggggggggggTTTggggggggggggggggggggggggggggdddggggggg', // 63
 ];
 
 /** 칸의 깔린 바닥 글자(맵 밖이면 'g', 서버 plains_floor_code와 같음) */
@@ -728,10 +749,10 @@ export const TOWN_WATER: readonly { x: number; y: number }[] = (
 ).map(([x, y]) => ({ x, y }));
 /**
  * 정류장(2026-12-25, cityTransit.ts): 서쪽 길가의 표지판 칸(막힘, 지울 수 없음)과 이름, 타고 내려 서는 칸. 꼴은 hillMaps.ts HillStop과 같다.
- * 표지판은 village.ts가 세운다. 두 칸 모두 블록 금지 칸이다(RESERVED_ROWS).
+ * name은 정류장을 고르는 목록의 이름, sign은 마을 안 표지판의 이름표다(길 끝 이름과 헷갈리지 않게 2026-12-26 나눔). 표지판은 village.ts가 세운다. 두 칸 모두 블록 금지 칸이다(RESERVED_ROWS).
  */
-export const TOWN_STOPS: readonly { name: string; x: number; y: number; stand: readonly [number, number]; sprite: SpriteName }[] = [
-  { name: '시작마을', x: 5, y: 38, stand: [5, 39], sprite: 'town/bus-sign' },
+export const TOWN_STOPS: readonly { name: string; sign: string; x: number; y: number; stand: readonly [number, number]; sprite: SpriteName }[] = [
+  { name: '시작마을', sign: '정류장', x: 5, y: 38, stand: [5, 39], sprite: 'town/bus-sign' },
 ];
 /** 가구·난간이 막는 칸(map.ts가 solid로). 바닥 타일(디딤돌)은 막지 않는다 */
 export const TOWN_FIXTURE_CELLS: readonly { x: number; y: number }[] = [

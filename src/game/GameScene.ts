@@ -141,7 +141,7 @@ import {
 import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, toView, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
 import { TAIL_SCALE, tailsSprite, TownTails } from './townTails';
-import { benchArt, benchTurnAt, isTownDeepSnow, isTownLeafy, isTownSnowBlock, TOWN_FURNITURE, TOWN_RAILS, townRailMask } from './townPlan';
+import { benchArt, benchTurnAt, isTownDeepSnow, isTownLeafy, isTownSnowBlock, TOWN_FURNITURE, TOWN_RAILS, TOWN_ROAD_ENDS, townRailMask } from './townPlan';
 import {
   addDecorRemoved,
   addFloorRemoved,
@@ -3263,12 +3263,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private *paintFieldBare(canvas: HTMLCanvasElement, r: number): Generator<void, void, void> {
     const painted = new Set<string>();
-    if (!floorGoneKeys().size) {
-      this.fieldPainted.set(r, painted);
-      return;
-    }
     warmBare(XMAS);
     yield;
+    // 끝을 줄인 길(townPlan.ts TOWN_ROAD_ENDS)
+    for (let i = 0; i < TOWN_ROAD_ENDS.length; i += 24) {
+      paintBare(canvas, TOWN_ROAD_ENDS.slice(i, i + 24), r, XMAS);
+      yield;
+    }
     const keys = [...floorGoneKeys()];
     for (let i = 0; i < keys.length; i += 24) {
       const part = keys.slice(i, i + 24);
@@ -3279,8 +3280,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const cover = new Set([...painted].filter((key) => this.curbCovered(...(key.split(',').map(Number) as [number, number]))));
     this.fieldCover.set(r, cover);
     const near = new Map<string, [number, number]>();
-    for (const key of painted) {
-      const [x, y] = key.split(',').map(Number);
+    for (const [x, y] of [...TOWN_ROAD_ENDS, ...[...painted].map((key) => key.split(',').map(Number) as [number, number])]) {
       for (const cell of curbNeighbours(x, y)) if (!painted.has(`${cell[0]},${cell[1]}`)) near.set(`${cell[0]},${cell[1]}`, cell);
     }
     if (!near.size || !warmCurb(XMAS)) return;
