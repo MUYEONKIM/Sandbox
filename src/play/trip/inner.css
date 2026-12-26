@@ -13,5 +13,4 @@
 @media (max-width: 699px) { .mend { top: 58px; } }
 .fin .sum, .trail span { min-width: 0; }
 /* 기력이 여섯일 때도 차례 수가 한 줄에 들어가게 */
-.turn { white-space: nowrap; }
 @media (max-width: 699px) { .energy { gap: 6px; } .energy span { gap: 1px; font-size: 17px; } .bar { gap: 8px; } }

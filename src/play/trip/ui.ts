@@ -34,7 +34,7 @@ const G = (d: string) => `<svg class="g" viewBox="0 0 24 24" aria-hidden="true">
 const FLAME = G('M13 0c1 5 7 7 7 14a8 8 0 0 1-16 0c0-4 3-5 3-9 2 1 3 2.500 3.500 4.500C13 7 13.500 4 13 0z');
 const GLYPH: Record<string, string> = {
   hit: G('M21 3l-1 5L9.500 18.500l-4-4L16 4zM4.500 13.500l6 6-1.800 1.800-1.700-1.700L4.500 22 2 19.500l2.500-2.500-1.700-1.700z'),
-  all: G('M2 7c5-5 15-5 20 0l-2 3C16 6.500 8 6.500 4 10zM5 13c4-3.500 10-3.500 14 0l-2 3c-3-2.300-7-2.300-10 0zM8.500 18.500c2-1.500 5-1.500 7 0L12 23z'),
+  all: G('M3 1h4l1.500 13L5 21 1.500 14zM10 3h4l1.500 13L12 23l-3.500-7zM17 1h4l1.500 13L19 21l-3.500-7z'),
   big: G('M12 0l3 7 7-3-3 7 5 3-6 2 2 7-6-4-4 5-1-6-8 1 5-5-5-5 7 0-2-6z'),
   guard: G('M12 1l9 3.500V12c0 5.500-4 9-9 11-5-2-9-5.500-9-11V4.500z'),
   up: G('M12 1l10 11h-6v11H8V12H2z'),
@@ -48,7 +48,7 @@ const GLYPH: Record<string, string> = {
   energy: FLAME,
 };
 const TALL = [[24, 92], [58, 83.5], [32, 75], [68, 63], [36, 54], [66, 45], [34, 32], [58, 20]];
-const WIDE = [[6, 72], [16, 50], [27, 68], [39, 46], [50, 66], [61, 46], [73, 62], [87, 50]];
+const WIDE = [[6, 72], [16, 50], [27, 68], [39, 46], [50, 66], [61, 46], [72, 66], [87, 84]];
 
 interface Pick {
   id: string;
@@ -189,7 +189,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   // ── 동료 고르기 ──
   const savedTwo = (): string[] => {
     try {
-      const v: unknown = JSON.parse(localStorage.getItem(TWO_KEY) ?? '[]');
+      const v: unknown = JSON.parse(localStorage.getItem(TWO_KEY) ?? '["barista","smith"]');
       return Array.isArray(v) ? v.filter((id): id is string => CREW.includes(id as string)).slice(0, 2) : [];
     } catch {
       return [];
@@ -732,7 +732,8 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     e.style.cssText = cell(Art.fx[kind], 3, 3);
     at.append(e);
     const r = `rotate(${turn}deg)`;
-    fleeting(e, anim(e, [{ transform: `${r} scale(.45)`, opacity: 0 }, { transform: `${r} scale(1)`, opacity: 1, offset: 0.25 }, { transform: `${r} scale(1.08)`, opacity: 1, offset: 0.6 }, { transform: `${r} scale(1.2)`, opacity: 0 }], 340));
+    const o = kind === 'guard' ? 0.72 : 1;
+    fleeting(e, anim(e, [{ transform: `${r} scale(.45)`, opacity: 0 }, { transform: `${r} scale(1)`, opacity: o, offset: 0.25 }, { transform: `${r} scale(1.08)`, opacity: o, offset: 0.6 }, { transform: `${r} scale(1.2)`, opacity: 0 }], 340));
   }
   async function great(who: string, id: string) {
     if (hurry) return;
