@@ -34,6 +34,24 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   backhill: [{ to: 'plains', name: '시작마을', at: [46.5, 72.5], lift: 66, marks: [['town/way-town', 48, 71]] }],
   cityhomes: [{ to: 'plains', name: '시작마을', at: [49.5, 30], lift: 66, marks: [['town/way-town', 49, 28], ['town/way-town', 49, 31]] }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
+  duskfield: [
+    { to: 'bramble', name: '덤불 샛길', at: [36, 0.5], lift: 60, marks: [['ruin/pl-post', 33, 1], ['ruin/pl-post', 38, 1]] },
+    { to: 'goldpath', name: '금빛 풀길', at: [59.5, 28], lift: 60, marks: [['ruin/pl-post', 58, 25], ['ruin/pl-post', 58, 30]] },
+  ],
+  goldpath: [
+    { to: 'duskfield', name: '어스름 들판', at: [0.5, 28], lift: 60, marks: [['ruin/pl-post', 1, 25], ['ruin/pl-post', 1, 30]] },
+    { to: 'bramble', name: '덤불 샛길', at: [11.5, 0.5], lift: 60, marks: [['ruin/pl-post', 9, 1], ['ruin/pl-post', 13, 1]] },
+    { to: 'beasthill', name: '괴수의 언덕', at: [42, 0.5], lift: 60, marks: [['ruin/pl-post', 39, 1], ['ruin/pl-post', 44, 1]] },
+  ],
+  bramble: [
+    { to: 'duskfield', name: '어스름 들판', at: [22, 61.5], lift: 60, marks: [['ruin/pl-post', 19, 60], ['ruin/pl-post', 24, 60]] },
+    { to: 'goldpath', name: '금빛 풀길', at: [47.5, 61.5], lift: 60, marks: [['ruin/pl-post', 45, 60], ['ruin/pl-post', 49, 60]] },
+    { to: 'beasthill', name: '괴수의 언덕', at: [59.5, 19.5], lift: 60, marks: [['ruin/pl-post', 58, 17], ['ruin/pl-post', 58, 21]] },
+  ],
+  beasthill: [
+    { to: 'goldpath', name: '금빛 풀길', at: [30, 59.5], lift: 60, marks: [['ruin/pl-post', 27, 58], ['ruin/pl-post', 32, 58]] },
+    { to: 'bramble', name: '덤불 샛길', at: [0.5, 32.5], lift: 60, marks: [['ruin/pl-post', 1, 30], ['ruin/pl-post', 1, 34]] },
+  ],
 };
 
 /** 갈림길 이정표. 판마다 화살표와 이름이 있고 화살표는 to(칸 방향)가 화면에 놓이는 쪽을 가리킨다. */
@@ -50,6 +68,10 @@ const POSTS: Partial<Record<MapId, readonly HillSign[]>> = {
     // 서쪽 길에서 캠프파이어로 꺾는 곳
     post(10, 38, [[-1, 0], '주택가'], [[-1, -1], '캠프파이어'], [[1, 0], '광장']),
   ],
+  duskfield: [post(31, 29, [[0, -1], '덤불 샛길'], [[1, 0], '금빛 풀길'])],
+  goldpath: [post(16, 25, [[0, -1], '덤불 샛길'], [[1, 0], '괴수의 언덕'], [[-1, 0], '어스름 들판'])],
+  bramble: [post(35, 39, [[0, -1], '괴수의 언덕'], [[1, 1], '금빛 풀길'], [[-1, 1], '어스름 들판'])],
+  beasthill: [post(26, 50, [[0, 1], '금빛 풀길'], [[-1, -0.6], '덤불 샛길'])],
 };
 
 const POST_SPRITE: SpriteName = 'town/way-post';

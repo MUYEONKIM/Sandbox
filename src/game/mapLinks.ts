@@ -70,6 +70,12 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 다리 밑의 남쪽 끝이 광장 북쪽 길과 닿는다.
   [{ map: 'citymarket', side: 'west', from: 17, width: 3 }, { map: 'citygate', side: 'east', from: 14, width: 3 }],
   [{ map: 'riverbridge', side: 'south', from: 12, width: 4 }, { map: 'citygate', side: 'north', from: 18, width: 4 }],
+  // 평원 맵 넷(2026-12-27)
+  [{ map: 'duskfield', side: 'east', from: 26, width: 4 }, { map: 'goldpath', side: 'west', from: 26, width: 4 }],
+  [{ map: 'duskfield', side: 'north', from: 34, width: 4 }, { map: 'bramble', side: 'south', from: 20, width: 4 }],
+  [{ map: 'goldpath', side: 'north', from: 10, width: 3 }, { map: 'bramble', side: 'south', from: 46, width: 3 }],
+  [{ map: 'goldpath', side: 'north', from: 40, width: 4 }, { map: 'beasthill', side: 'south', from: 28, width: 4 }],
+  [{ map: 'bramble', side: 'east', from: 18, width: 3 }, { map: 'beasthill', side: 'west', from: 31, width: 3 }],
 ];
 
 /**

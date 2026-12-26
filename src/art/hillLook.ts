@@ -5,13 +5,14 @@ import { market } from './marketLook';
 import { fair } from './fairLook';
 import { gate } from './gateLook';
 import { bone, mist } from './hillLook2';
+import { plainDusk, plainGold, plainRidge, plainScrub } from './plainLook';
 import { hash2 } from './pixels';
 
 /**
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate' | 'plainDusk' | 'plainGold' | 'plainScrub' | 'plainRidge';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -40,8 +41,12 @@ export interface LookPoint {
   gravel?: boolean;
   /** 쌓은 벽 칸의 종류(hillMaps.ts built). 적지 않은 맵은 채우지 않는다. */
   built?: number;
+  /** 이 칸을 덮는 둥근 돌마당(hillMaps.ts plazas)의 가운데와 반지름(칸). 없으면 null */
+  court?: { readonly x: number; readonly y: number; readonly r: number } | null;
   /** 맵 바깥 땅(outlandArt.ts)이면 true. 걷는 땅과 빛깔을 달리할 겉모습만 본다. */
   out?: boolean;
+  /** 둘레 한 칸 남짓에서 땅이 차지하는 비율 0~1 (softShore를 켠 겉모습만). 칸 모서리를 따라 꺾이지 않는 물가를 그릴 때 쓴다. */
+  land?: number;
 }
 
 /** 물 한 픽셀: 원래 물빛 c와 물가까지 거리 at, 그 자리에 적힌 토질의 세기(0을 넘으면 얼룩 안, 없으면 -99) */
@@ -58,10 +63,16 @@ export interface WaterPoint {
   sand: number;
   stone: number;
   grass: number;
+  /** 둘레의 땅 비율 0~1 (softShore를 켠 겉모습만) */
+  land?: number;
+  /** bed가 물이 아닌 바닥(드러난 자갈)을 칠했으면 true로 적는다. 그 픽셀에는 물결을 얹지 않는다. */
+  dry?: boolean;
 }
 
 export interface HillLook {
   ground(p: LookPoint): number;
+  /** 물가를 칸 모서리 대신 둘레의 땅 비율(LookPoint.land, WaterPoint.land)로 그린다 */
+  softShore?: true;
   /** 맵 밖으로 나가는 길의 가장자리를 흔들지 않는다(포장한 차도) */
   straightRoads?: true;
   /** 물 뒤로 드러나는 둑 */
@@ -100,8 +111,8 @@ export interface HillLook {
   stairs: readonly number[];
   /** 맵 가장자리에 남는 바탕 타일의 풀을 바꿀 색 */
   rim: readonly number[];
-  /** 물이 맵 밖까지 이어져 보이게 가장자리 물 칸의 옆면을 지운다(맵 바탕색을 깊은 물빛으로 둔 맵). */
-  openSea?: true;
+  /** 물이 맵 밖까지 이어져 보이게 가장자리 물 칸의 옆면을 지운다(맵 바탕색을 깊은 물빛으로 둔 맵). 'river': 바깥 강으로 이어지는 물 칸 귀퉁이의 어두운 점도 물빛으로 바꾼다. */
+  openSea?: true | 'river';
   /** 늘 눈인 맵의 바닥: 0단에서 이만큼 어둡게 하고 이 빛깔을 이만큼 섞는다. 4단은 그대로이고 그 사이는 단에 비례한다(골짜기 바닥이 둘레보다 낮아 보이게). */
   snowShadow?: readonly [dark: number, color: number, amount: number];
   /** 맵 밖이 하늘인 떠 있는 섬들: 섬 밑면을 그리고 빈 하늘에 이 색(밝은 쪽부터)의 구름을 깐다. */
@@ -110,8 +121,8 @@ export interface HillLook {
   pillars?: true;
   /** 돌 아치 다리('E'~'H')를 천연 바위 대신 지은 다리로 그린다: 판석 윗면, 낮은 난간과 끝 기둥, 둥근 아치가 열린 옆면(terrainArt.ts paintArch) */
   archBridge?: { deck: readonly number[]; stone: readonly number[]; joint: number; cap: number };
-  /** 나무다리 대신 돌다리 */
-  stoneBridge?: { slab: readonly number[]; gap: number; rim: number; side: readonly number[] };
+  /** 나무다리 대신 돌다리. blocks: 긴 판돌 대신 줄마다 어긋나게 쌓은 네모난 돌 */
+  stoneBridge?: { slab: readonly number[]; gap: number; rim: number; side: readonly number[]; blocks?: true };
   /** 나무다리 대신 쓰러진 나무줄기: 다리 한 칸 폭이 둥근 줄기 하나이고, 나무껍질 결과 이끼가 있다(hillFloor.ts) */
   logBridge?: { bark: readonly number[]; moss: readonly number[]; rim: number; side: readonly number[] };
 }
@@ -1168,4 +1179,4 @@ const geode: HillLook = {
   stoneBridge: { slab: [0x9aa0bc, 0x8b91ae, 0xa8aecb, 0x8086a4], gap: 0x4a4470, rim: 0xc8b4ee, side: [0x59618a, 0x474e69] },
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate };
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate, plainDusk, plainGold, plainScrub, plainRidge };

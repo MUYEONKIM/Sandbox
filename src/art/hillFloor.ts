@@ -61,8 +61,9 @@ function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: bo
       const board = Math.floor(along) + (alongU ? c.vx : c.vy) * boards;
       const near = alongU ? wet.br : wet.bl;
       const far = alongU ? wet.fl : wet.fr;
-      let rgb = plank[Math.floor(hash2(board, 17) * plank.length)];
-      if (along - Math.floor(along) < (stone ? 0.1 : 0.24)) rgb = stone?.gap ?? GAP;
+      const cut = stone?.blocks ? across + (alongU ? c.vy : c.vx) + (board & 1) * 0.5 : 0;
+      let rgb = plank[Math.floor(hash2(board, 17 + Math.floor(cut) * 5) * plank.length)];
+      if (along - Math.floor(along) < (stone ? 0.1 : 0.24) || (stone?.blocks && cut - Math.floor(cut) < 0.07)) rgb = stone?.gap ?? GAP;
       else if (hash2(col + c.vx * 32, row + c.vy * 16) > 0.93) rgb = stone ? 0x76875a : 0x94683c;
       if ((near && across < 0.07) || (far && across > 0.93)) rgb = rim;
       put(col, row, rgb);

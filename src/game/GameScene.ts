@@ -229,6 +229,7 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
+import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
 import { type HillMapId, builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillSign } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
@@ -2943,6 +2944,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.viewRelayout.push(() => steam.relayout());
     }
     this.showWaySigns(id);
+    if (import.meta.env.DEV) this.showSpotMarks(spotsWanted());
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
     else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
@@ -4966,6 +4968,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
+
+  private spotMarks?: Phaser.GameObjects.Graphics;
+  /** 맵 자료의 이름 붙인 자리(hillSpots.ts). 개발 서버에서만 켜고 끈다. */
+  showSpotMarks(on: boolean) {
+    if (!import.meta.env.DEV) return;
+    this.spotMarks?.clear();
+    const id = this.mapId;
+    if (!on || !isHillMap(id) || !hillMap(id).spots) return;
+    const marks = (this.spotMarks ??= this.add.graphics().setDepth(DEPTH_GROUND + 0.5));
+    const draw = () => drawSpots(marks, hillMap(id), (x, y) => this.world.groundLift(x, y));
+    draw();
+    this.viewRelayout.push(draw);
+  }
 
   /** 이정표의 글(HillMap.signs, waySigns.ts): 이정표 그림에 가는 곳 이름을 단다. 화면을 돌려도 그 칸을 따라간다. */
   private showWaySigns(id: MapId) {
