@@ -117,6 +117,7 @@ export const WRAITHFEN: HillMap = {
     { sprite: 'land/ms-arcade', x: 8, y: 27, w: 4, d: 1 },
     { sprite: 'land/ms-arcade-x', x: 50, y: 15, w: 1, d: 4 },
     { sprite: 'land/ms-arcade', x: 40, y: 54, w: 4, d: 1 },
+    { sprite: 'land/ms-columns', x: 36, y: 26, w: 3, d: 3 },
   ],
   trees: [
     { sprite: 'ruin/ms-col-a', x: 23, y: 13 },
@@ -130,7 +131,6 @@ export const WRAITHFEN: HillMap = {
     { sprite: 'ruin/ms-col-b', x: 24, y: 30 },
     { sprite: 'ruin/ms-col-b', x: 35, y: 30 },
     { sprite: 'ruin/ms-half-a', x: 27, y: 9 },
-    { sprite: 'ruin/ms-half-a', x: 37, y: 27 },
     { sprite: 'ruin/ms-half-a', x: 20, y: 25 },
     { sprite: 'ruin/ms-half-b', x: 38, y: 16 },
     { sprite: 'ruin/ms-half-b', x: 18, y: 15 },
