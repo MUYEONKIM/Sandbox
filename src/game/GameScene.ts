@@ -8882,6 +8882,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.seated) return false;
     const resident = this.residents.pick(this.me.tile, this.me.gridFacing);
     if (!resident) return false;
+    // 인사 범위가 네 칸이라 원정 깃발 옆에서는 깃발이 먼저다. 주민을 바라보고 붙어 있을 때만 인사한다(제가 정한 것).
+    const flag = this.plays.nearTrip(this.me.tile);
+    if (flag && this.reachRank(flag) <= this.reachRank(this.residents.tileOf(resident))) return false;
     this.greetResident(resident);
     return true;
   }

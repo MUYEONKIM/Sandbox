@@ -223,6 +223,11 @@ export class Plays {
     return { x, y };
   }
 
+  /** 옆이 원정 깃발이면 그 칸(지나가는 주민의 인사가 F를 가져가지 않게 견줄 때 쓴다, GameScene.greetResidentKey) */
+  nearTrip(tile: Tile): Tile | undefined {
+    return this.beside(tile)?.kind === 'trip' ? this.near(tile) : undefined;
+  }
+
   /** F: 물건 옆이면 연다. 받았으면 true */
   key() {
     // 운동장 한 바퀴를 도는 동안의 F는 그만두기다.
