@@ -262,6 +262,11 @@ export class World {
     return this.portals.find((p) => p.x === x && p.y === y);
   }
 
+  /** 밟으면 타는 포탈: 포탈 칸과, 길 폭만큼 함께 밟히는 칸(Portal.gate). 행인과 NPC의 걸음은 포탈 칸만 피한다(portalAt). */
+  crossingAt(x: number, y: number) {
+    return this.portalAt(x, y) ?? this.portals.find((p) => p.gate?.some((at) => at.x === x && at.y === y));
+  }
+
   /**
    * 포탈과 그 앞 도착 칸은 막으면 안 되므로 블록을 놓지 못한다. floorTile이면 도착 칸(문 앞 칸)은 허용한다:
    * 바닥 타일은 밟고 지나가므로 길을 막지 않는다(2026-11-30 ⑦ 사용자 "방 꾸밀떄 입구 들어오는 문앞의 공간 2개에는 타일 설치를 못한다.

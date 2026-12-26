@@ -5436,7 +5436,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     if (wasMoving) this.readyPortrait();
     // 막 도착했을 때만 탄다. 창을 닫은 뒤 그 자리에서 다시 열리지 않게 한다.
-    const portal = wasMoving ? this.world.portalAt(this.me.tile.x, this.me.tile.y) : undefined;
+    const portal = wasMoving ? this.world.crossingAt(this.me.tile.x, this.me.tile.y) : undefined;
     if (portal) {
       if (portal.to === 'dungeon') this.dungeonWindow.open();
       else if (portal.to === 'adventure') void this.adventureWindow.open();

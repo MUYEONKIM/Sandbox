@@ -100,7 +100,7 @@ export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number,
       const ny = y + dy;
       const next = key(nx, ny);
       if (!world.canStep({ x, y }, dx, dy)) continue;
-      if (next !== goal && world.portalAt(nx, ny)) continue;
+      if (next !== goal && world.crossingAt(nx, ny)) continue;
       if (avoid?.(nx, ny)) continue;
       const total = spent + Math.hypot(dx, dy) + (extra ? extra(nx, ny) : 0);
       if (total >= cost[next]) continue;

@@ -49,6 +49,17 @@ const PLAINS_PORTALS = {
   backhill: { x: 50, y: 0, landing: { x: 50 - LANDING_ACROSS, y: LANDING_ALONG } },
 } as const;
 
+/**
+ * 시작마을 길 끝에서 포탈과 함께 밟히는 칸(2026-12-26, 총괄이 정함): 두 표지(waySigns.ts marks) 사이의 나머지 칸이다. 길은 폭이 세 칸 안팎인데 포탈은 한 칸이라,
+ * 옆줄로 걸어가면 맵 끝에 서기만 했다. 모두 블록 금지 칸이다(townPlan.ts RESERVED_ROWS).
+ */
+const PLAINS_GATES: Partial<Record<Portal['to'], readonly { x: number; y: number }[]>> = {
+  backhill: [48, 49, 51].map((x) => ({ x, y: 0 })),
+  farm: [26, 28].map((y) => ({ x: PLAINS_END, y })),
+  adventure: [48, 50, 51].map((y) => ({ x: PLAINS_END, y })),
+  forest: [9, 11].map((x) => ({ x, y: PLAINS_END })),
+};
+
 /** 포탈 주변은 이만큼 비워 둔다. */
 export const PORTAL_MARGIN = 2;
 
@@ -958,6 +969,8 @@ export interface Portal {
   /** 걸어서 이어지는 맵의 길 끝(2026-12-19, mapLinks.ts): 소리 없이 넘어가고 누르던 방향 그대로 이어 걷는다. arrive는 상대 맵에서 서는 칸이다. */
   edge?: true;
   arrive?: { x: number; y: number };
+  /** 밟으면 이 포탈을 타는 다른 칸(길 폭만큼, world.ts crossingAt). 그림과 이름표는 x·y 한 곳에만 있다. */
+  gate?: readonly { x: number; y: number }[];
   /** 포탈 색. 없으면 가는 곳의 색이다. */
   color?: Color;
   /**
@@ -1008,7 +1021,7 @@ export function portalsOf(id: MapId): Portal[] {
     if (own) return { ...own, to };
     if (id !== 'plains' || (to !== 'farm' && to !== 'forest')) return portalAt(corner, to);
     const { x, y, landing } = PLAINS_PORTALS[to];
-    return { x, y, to, landing: { ...landing } };
+    return { x, y, to, landing: { ...landing }, gate: PLAINS_GATES[to] };
   });
   // 언덕 방식 맵의 건물 문(2026-12-24, cityBuildings.ts)은 길 끝 포탈 뒤에 둔다(첫 포탈이 일어나는 칸이라 차례를 바꾸지 않음).
   if (isHillMap(id)) portals.push(...edgePortals(id), ...hillDoorPortals(id));
@@ -1019,8 +1032,8 @@ export function portalsOf(id: MapId): Portal[] {
     for (const door of VILLAGE_DOORS) portals.push(villageDoorPortal(door));
     portals.push({ ...FAME.door, to: 'fame', landing: FAME.landing });
     portals.push({ ...BOARD.door, to: 'board', landing: BOARD.landing });
-    portals.push({ ...ADVENTURE_GATE.door, to: 'adventure', landing: ADVENTURE_GATE.landing });
-    portals.push({ ...PLAINS_PORTALS.backhill, to: 'backhill' });
+    portals.push({ ...ADVENTURE_GATE.door, to: 'adventure', landing: ADVENTURE_GATE.landing, gate: PLAINS_GATES.adventure });
+    portals.push({ ...PLAINS_PORTALS.backhill, to: 'backhill', gate: PLAINS_GATES.backhill });
     portals.push({ ...CAVE.door, to: 'dungeon', landing: CAVE.landing });
     // 캠프파이어 맵으로 가는 산길 아치 앞 두 칸(숨은 포탈: 그림·이름표·미니맵 점 없음, 밟으면 넘어감)
     for (const at of CAMP_TRAIL.triggers) portals.push({ ...at, to: 'campfire', secret: true, landing: CAMP_TRAIL.back });
