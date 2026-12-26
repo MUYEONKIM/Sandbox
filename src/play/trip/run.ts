@@ -11,6 +11,8 @@ import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type
 const ACT_WAIT_MS = 1500;
 const RETRY_MS = [1000, 2000, 4000, 8000];
 const MAX_BATCH = 60;
+/** 방금 닫은 창이 마저 보내는 것. 다시 열 때 이것이 끝난 뒤의 판을 받는다 */
+let leaving: Promise<void> = Promise.resolve();
 
 /** 열쇠 차례와 상관없이 같은지 */
 export function sameState(a: unknown, b: unknown): boolean {
@@ -53,6 +55,7 @@ export class TripRun {
   }
 
   static async open() {
+    await leaving;
     const book = await openTrip();
     return book && new TripRun(book);
   }
@@ -225,7 +228,8 @@ export class TripRun {
 
   /** 창을 닫는다: 남은 것을 마저 보낸다 */
   close() {
-    void this.flush();
     this.closed = true;
+    // 보내는 중인 묶음이 있으면 그 뒤에 남은 것까지
+    leaving = this.flush().then(() => (this.fails ? undefined : this.flush()));
   }
 }
