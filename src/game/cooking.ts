@@ -1,5 +1,5 @@
 import { spriteUrl } from '../art/sprites';
-import type { CookPlace, FoodStat } from '../net/cooking';
+import type { CookPlace, CookStation, FoodStat } from '../net/cooking';
 import { KITCHEN_STATIONS } from './kitchenRoom';
 
 /**
@@ -24,6 +24,19 @@ const placeOf = (map: string): CookPlace | null => (map === 'kitchen' || map ===
 export function cookPlaceAt(map: string, x: number, y: number): CookPlace | null {
   const place = placeOf(map);
   return place && STATIONS[place].some((box) => besideBox(x, y, box)) ? place : null;
+}
+
+/** 맞닿은 설비 칸 가운데 가장 가까운 것(GameScene.handier: 사람보다 가까우면 F는 설비가 먼저) */
+export function cookTileNear(map: string, { x, y }: { x: number; y: number }) {
+  const place = placeOf(map);
+  const box = place && STATIONS[place].find((b) => besideBox(x, y, b));
+  return box ? { x: Math.min(box[2], Math.max(box[0], x)), y: Math.min(box[3], Math.max(box[1], y)) } : undefined;
+}
+
+/** 불을 쓰는 설비가 놓인 칸(익는 동안 김이 오르는 곳). 조리대처럼 불이 없으면 null */
+export function cookSpot(map: string, station: CookStation | undefined): Box | null {
+  if (map === 'campfire') return station === 'campfire' ? STATIONS.campfire[0] : null;
+  return station === 'stove' ? STATIONS.kitchen[0] : station === 'oven' ? STATIONS.kitchen[1] : null;
 }
 
 /** 선 칸에서 누른 칸이 맞닿은 설비인지(휴대폰) */

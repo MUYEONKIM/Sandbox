@@ -1,4 +1,5 @@
 import './cooking.css';
+import { lockUrl } from '../art/kitchenGearArt';
 import { buffText, foodIcon } from '../game/cooking';
 import { cookBook, type CookError, type CookPlace, type CookStation, type Food } from '../net/cooking';
 import { element } from './dom';
@@ -6,7 +7,7 @@ import { anyModalOpen, Modal } from './modal';
 
 /**
  * 요리 창(2026-12-27). 주방 설비나 캠프파이어 석쇠 옆에서 F(휴대폰은 설비를 누름)로 연다.
- * 음식마다 이름, 버프(이름과 +%), 걸리는 시간, 재료의 가진 수/드는 수만 보인다. 만들 수 없는 음식도 그대로 보이고 [걸기]만 눌리지 않는다.
+ * 음식마다 이름, 버프(이름과 +%), 걸리는 시간, 재료의 가진 수/드는 수만 보인다. 만들 수 없는 음식도 그대로 보이고 [걸기]만 눌리지 않는다. 설비가 없는 음식은 흐린 그림에 자물쇠가 붙는다.
  * 걸어 둔 요리의 남은 시간은 이 창이 열려 있을 때만 1초에 한 번 글자만 바꾼다(게임 화면은 세지 않는다).
  */
 const MAX = 20;
@@ -16,6 +17,7 @@ const ERRORS: Record<CookError, string> = {
   busy: '이미 걸어 둔 요리가 있습니다.',
   'not ready': '아직 다 되지 않았습니다.',
   'not enough': '재료가 모자랍니다.',
+  'no gear': '설비가 없습니다.',
   'in run': '모험 중에는 먹을 수 없습니다.',
   failed: '하지 못했습니다. 잠시 후 다시 해 주세요.',
 };
@@ -56,7 +58,7 @@ export class CookWindow {
     this.picked = null;
     this.amount = 1;
     this.message = '';
-    const modal = new Modal(this.root, 'cook-window', place === 'campfire' ? '굽기' : '요리');
+    const modal = new Modal(this.root, 'cook-window', place === 'campfire' ? '굽기' : '요리').help('cooking');
     this.modal = modal;
     this.body = element('cook-body', modal.box);
     modal.button('닫기', () => undefined);
@@ -138,7 +140,16 @@ export class CookWindow {
     row.type = 'button';
     row.classList.toggle('chosen', food.id === this.picked);
     row.classList.toggle('short', food.tool?.have === false || food.needs.some((need) => need.have < need.n));
-    foodIcon(row, food.id);
+    const locked = food.tool?.have === false;
+    row.classList.toggle('locked', locked);
+    const icon = foodIcon(row, food.id);
+    if (locked) {
+      const lock = document.createElement('img');
+      lock.className = 'cook-lock';
+      lock.alt = '';
+      lock.src = lockUrl();
+      icon.after(lock);
+    }
     const text = element('cook-food-text', row);
     const head = element('cook-food-head', text);
     element('cook-food-name', head, 'span').textContent = food.name;

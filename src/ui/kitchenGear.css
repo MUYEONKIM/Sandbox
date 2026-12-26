@@ -1,0 +1,13 @@
+/* 주방 설비 창(2026-12-26, kitchenGear.ts). 줄 모습은 .shop-stat, .stall-row와 같다. 그림은 24 × 24를 두 배로 보인다. */
+.gear-icon {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.gear-price {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}

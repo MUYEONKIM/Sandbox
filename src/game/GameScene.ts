@@ -27,10 +27,12 @@ import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
 import { Mine } from './mine';
-import { cookPlaceAt, cookPlaceTapped } from './cooking';
+import { cookPlaceAt, cookPlaceTapped, cookTileNear } from './cooking';
+import { CookSteam } from './cookSteam';
 import type { CookWindow } from '../ui/cooking';
 import type { CityShopWindow } from '../ui/cityShop';
 import type { StallWindow } from '../ui/stall';
+import type { KitchenGearWindow } from '../ui/kitchenGear';
 import type { Eaten, StallId } from '../net/stalls';
 import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
@@ -924,6 +926,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   cityShop: CityShopWindow | null = null;
   /** 음식을 사 먹는 가게 창(2026-12-26, main.ts가 넣는다) */
   stallWindow: StallWindow | null = null;
+  /** 요리사가 파는 주방 설비 창(main.ts가 넣는다) */
+  gearWindow: KitchenGearWindow | null = null;
+  /** 걸어 둔 요리의 김. 주방과 캠프파이어에서만 만든다 */
+  private cookSteam: CookSteam | null = null;
   private petSent = '';
   /** NPC 친밀도(2026-12-11 NPC 생활 3단계, net/npcAffinity.ts). 서버 시각 차이도 여기서 잰다(F-05). */
   private readonly affinity = new NpcAffinity();
@@ -2876,6 +2882,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showFair(hillMap(id));
       this.showHillSigns(hillMap(id));
       this.showFountains(hillMap(id));
+    }
+    if (id === 'kitchen' || id === 'campfire') {
+      const steam = (this.cookSteam ??= new CookSteam(this));
+      steam.enter(id);
+      this.viewRelayout.push(() => steam.relayout());
     }
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
@@ -4959,6 +4970,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.city.hide();
     this.skyline.hide();
     this.leaveCamp();
+    this.cookSteam?.leave();
     this.floorTinted = [];
     this.doors.clear();
     this.walkDoors = [];
@@ -5156,6 +5168,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.shop.isOpen ||
       this.cityShop?.isOpen ||
       this.stallWindow?.isOpen ||
+      this.gearWindow?.isOpen ||
       this.forge.isOpen ||
       this.castle.isOpen ||
       this.fame.isOpen ||
@@ -8379,6 +8392,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (to === 'trade') this.exchange.open();
     else if (to === 'look') this.openLook();
     else if (to === 'city-grocery' || to === 'city-gift') this.cityShop?.openShop(to === 'city-grocery' ? 'grocery' : 'gift', this.session.flush());
+    else if (to === 'kitchen-gear') this.gearWindow?.openGear(this.session.flush(), npc !== null);
     else if (typeof to === 'string' && to.startsWith('stall-')) this.stallWindow?.openStall(to.slice(6) as StallId, this.session.flush(), npc !== null);
     else if (isGame(to)) this.casino.open(to);
     else return false;
@@ -8424,7 +8438,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /**
-   * 그 사람보다 손에 가까운 것이 있는지(2026-12-25): 망원경, 정류장, 타는 곳, 낚시할 물, 앉을 자리가 맞닿아 있고 사람보다 가까우면 F는 그것이 먼저다.
+   * 그 사람보다 손에 가까운 것이 있는지(2026-12-25): 망원경, 정류장, 타는 곳, 낚시할 물, 요리 설비, 앉을 자리가 맞닿아 있고 사람보다 가까우면 F는 그것이 먼저다.
    * 이야기 범위가 네 칸이라, 이것이 없으면 사람 가까이의 망원경과 타는 곳, 낚시 자리를 F로 쓸 수 없다. 같으면 사람이 먼저다.
    * 언덕과 도시의 사람(DB에 글이 있는 NPC)에게만 본다. 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다(제가 정한 것).
    */
@@ -8432,7 +8446,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!npc.spec.sheet) return false;
     const me = this.me.tile;
     const limit = this.reachRank(npc.spec);
-    const things = [this.transit.near(me), this.sights.near(me), this.plays.near(me), this.fishing.near(me, this.me.gridFacing)];
+    const things = [this.transit.near(me), this.sights.near(me), this.plays.near(me), this.fishing.near(me, this.me.gridFacing), cookTileNear(this.mapId, me)];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tile = { x: me.x + dx, y: me.y + dy };
@@ -8650,6 +8664,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.shop.close();
     this.cityShop?.close();
     this.stallWindow?.close();
+    this.gearWindow?.close();
     this.coop.close();
     this.forge.close();
     this.castle.close();

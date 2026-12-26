@@ -534,6 +534,7 @@ const NAMES = [
   'npc/stationkiosk',
   'npc/pojangkeeper',
   'npc/cottoncandy',
+  'npc/chef',
   // 펫(2026-11-28, 디자인 세션 12 art-source/pets/out/final·faces, 공유 노트 pets.md): 게임 안 8종 × 18칸(34 × 32, 2026-11-28 7-2에서 갈색 강아지 줄을 더함), 효과(손·하트·밥그릇·공·반짝이),
   // 다른 사람 펫 머리 위 기분 얼굴(도트 40px 시트를 처음 쓸 때 16px로 줄임). 상태 창 얼굴·방석·발바닥·간식 그림은 CSS가 주소로 읽는다(src/ui/petPanel.ts).
   'pets/pets',
@@ -3186,7 +3187,7 @@ export const spriteViews = (name: SpriteName): SpriteName[] =>
 const ALL = new Set<string>(NAMES);
 
 /** 주방 안 소품 그림 이름들(2026-12-24): 주방에 들어가기 전에 ensureSprites로 읽는다(main.ts 처음 맵, GameScene.travel). */
-export const kitchenRoomSprites = (): SpriteName[] => NAMES.filter((name) => name.startsWith('kroom/')) as SpriteName[];
+export const kitchenRoomSprites = (): SpriteName[] => NAMES.filter((name) => name.startsWith('kroom/') || name === 'npc/chef') as SpriteName[];
 
 /** 읽어 둔 그림인지(이름 목록에 없거나 읽지 않은 그림이면 false) */
 export function hasSprite(name: string) {
