@@ -259,12 +259,35 @@ export class World {
   }
 
   portalAt(x: number, y: number) {
-    return this.portals.find((p) => p.x === x && p.y === y);
+    return this.portalIndex().at.get(x + y * 1000);
+  }
+
+  /**
+   * 포탈을 칸으로 바로 찾는 표(2026-12-26): 길 찾기가 칸마다 여덟 번씩 물어서, 문이 많은 맵(주택가)은 목록을 훑는 값이 컸다.
+   * at은 포탈 칸, crossing은 길 폭만큼 함께 밟히는 칸(Portal.gate)까지. 목록이 바뀌면(setPortals) 다시 만든다.
+   */
+  private portalTable: { at: Map<number, Portal>; crossing: Map<number, Portal> } | null = null;
+
+  private portalIndex() {
+    if (this.portalTable) return this.portalTable;
+    const at = new Map<number, Portal>();
+    const crossing = new Map<number, Portal>();
+    // 같은 칸에 둘이 있으면 앞의 것이 이긴다(예전 find와 같음).
+    for (const p of this.portals) if (!at.has(p.x + p.y * 1000)) at.set(p.x + p.y * 1000, p);
+    for (const p of this.portals) for (const g of p.gate ?? []) if (!crossing.has(g.x + g.y * 1000)) crossing.set(g.x + g.y * 1000, p);
+    for (const [key, p] of at) crossing.set(key, p);
+    return (this.portalTable = { at, crossing });
+  }
+
+  /** 포탈 목록을 통째로 바꾼다(모험 맵에서 다음 지역이 열림). */
+  setPortals(list: readonly Portal[]) {
+    this.portals.splice(0, this.portals.length, ...list);
+    this.portalTable = null;
   }
 
   /** 밟으면 타는 포탈: 포탈 칸과, 길 폭만큼 함께 밟히는 칸(Portal.gate). 행인과 NPC의 걸음은 포탈 칸만 피한다(portalAt). */
   crossingAt(x: number, y: number) {
-    return this.portalAt(x, y) ?? this.portals.find((p) => p.gate?.some((at) => at.x === x && at.y === y));
+    return this.portalIndex().crossing.get(x + y * 1000);
   }
 
   /**

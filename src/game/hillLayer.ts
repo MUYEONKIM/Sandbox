@@ -197,8 +197,8 @@ export class HillLayer {
     this.seenAt = -1;
   }
 
-  /** 맵을 떠날 때: 세운 그림을 지우고 그림 모음은 방향 keep 것만 남긴다(바닥 그림과 같음). */
-  leave(keep: number) {
+  /** 맵을 떠날 때: 세운 그림을 지우고 그림 모음은 방향 keep 것만 남긴다(바닥 그림과 같음). all이면 네 방향 모두 둔다(그 맵의 건물 안으로 들어감). */
+  leave(keep: number, all = false) {
     if (!this.hill) return;
     this.unfade();
     this.clear();
@@ -206,7 +206,7 @@ export class HillLayer {
     this.rugs.clear();
     for (let k = 1; k < 4; k++) {
       const key = coverKey(this.id, k);
-      if (k === keep || !this.sheets.delete(key)) continue;
+      if (all || k === keep || !this.sheets.delete(key)) continue;
       this.scene.textures.remove(key);
     }
     this.hill = null;

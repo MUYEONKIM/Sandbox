@@ -51,6 +51,9 @@ export const floorKey = (id: MapId, r: number) => (TURN_WORKS.has(id) ? workGrou
  */
 export const backdropTurnKey = (id: MapId, r: number) => (r ? `ground-${id}-r${r}-bd` : `ground-${id}-bd`);
 
+/** 그림 한 장을 칠하는 데 이보다 오래 걸리면 느린 기기로 본다(ms, 제가 정한 것) */
+const SLOW_BAKE_MS = 800;
+
 interface BakeJob {
   id: MapId;
   r: number;
@@ -123,6 +126,9 @@ export class FloorBaker {
     else this.queue.push(job);
     return false;
   }
+
+  /** 이 기기가 굽는 데 느린지: 바닥이나 바깥 땅 한 장에 SLOW_BAKE_MS 넘게 든 적이 있으면(개발 PC는 0.15~0.35초) */
+  slow = false;
 
   /** 굽는 중이거나 기다리는 것 */
   pending(id: MapId, r: number) {
@@ -210,6 +216,7 @@ export class FloorBaker {
       uploadMs: performance.now() - t0,
     };
     this.stats.push(stat);
+    if (job.paintMs > SLOW_BAKE_MS) this.slow = true;
     if (this.stats.length > 40) this.stats.shift();
     if (import.meta.env.DEV) {
       console.info(

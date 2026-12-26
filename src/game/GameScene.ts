@@ -230,7 +230,7 @@ import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillSign } from './hillMaps';
+import { type HillMapId, builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillSign } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -745,6 +745,10 @@ const CROPS_CENTER = { x: 64, y: 58 };
 const FLOOR_JOB_BUDGET_MS = 6;
 /** 안 보이는 방향의 그림은 이만큼 가만히 서 있은 뒤에만 굽는다(2026-12-26 사용자 "주택가 버벅임이 심하다": 들어간 뒤 9초쯤 걷는 프레임이 끊겼다) */
 const BAKE_STILL_MS = 500;
+/** 느린 기기(FloorBaker.slow)는 이만큼 서 있어야 굽는다: 잠깐씩 설 때마다 느려지지 않게. 그 전에 화면을 돌리면 그때 굽는다(제가 정한 것) */
+const BAKE_STILL_SLOW_MS = 3000;
+/** 휴대폰에서 한 번에 묶어 그리는 그림 수(batchOnPhone, 제가 정한 것) */
+const PHONE_BATCH_TEXTURES = 8;
 /** Q·E를 눌러 그 방향 그림을 기다리는 동안 한 프레임에 굽는 시간 */
 const TURN_BUDGET_MS = 24;
 /** 높낮이가 있는 맵에 처음 들어갈 때 그 바닥을 한 프레임에 굽는 시간: 화면이 어두워지는 동안과 다 어두워진 뒤 */
@@ -1590,6 +1594,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     void myMapVisits().then((list) => this.addVisits(list));
   }
 
+  /**
+   * 휴대폰에서 그림을 한 번에 여덟 장까지 묶어 그린다(2026-12-26). Phaser는 휴대폰이면 한 장마다 따로 그려서(autoMobileTextures),
+   * 서로 다른 집과 소품이 섞인 주택가는 한 프레임에 200번, 시작마을은 390번을 그렸다. 묶으면 30번, 40번이다. PC는 처음부터 묶어 그린다.
+   */
+  private batchOnPhone() {
+    const { renderer } = this.game;
+    if (this.game.device.os.desktop || !(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+    renderer.renderNodes.setMaxParallelTextureUnits(PHONE_BATCH_TEXTURES);
+  }
+
   create() {
     startTicker(WORK_TICK_MS, () => this.updateWork());
     // 화면 회전 애니메이션(2026-12-06 회전 2단계): 첫 맵을 그리기(showMap) 전에 만든다.
@@ -1599,6 +1613,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       placed: () => this.placeTurnTags(),
       done: () => this.endTurn(),
     });
+    this.batchOnPhone();
     this.createTextures();
     this.ground = this.add.image(0, 0, this.groundTexture(this.mapId)).setOrigin(0, 0).setDepth(DEPTH_GROUND);
     this.daylight = new Daylight(this, DEPTH_DAYLIGHT);
@@ -3031,7 +3046,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.portalSprites = this.portalSprites.filter(({ portal }) => next.has(key(portal)));
     for (const portal of want) if (!have.has(key(portal))) this.portalSprites.push(this.addPortalSprite(portal));
-    this.world.portals.splice(0, this.world.portals.length, ...want);
+    this.world.setPortals(want);
     this.keepClear.guard(
       this.portalSprites.map(({ image }) => image),
       this.portalFrameSets(),
@@ -5135,8 +5150,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.mapId === DEFAULT_MAP) {
       for (let k = 0; k < 4; k++) if (k !== viewTurn() && this.ground.texture.key !== fieldKey(k)) removeFloorTexture(this.textures, fieldKey(k));
     }
-    this.hills.leave(viewTurn());
-    this.outland.leave(this.mapId, to);
+    // 언덕·도시 맵에서 건물 안으로 들어가면 그 맵의 그림을 그대로 둔다(2026-12-26 "주택가만 오면 버벅임이 심하다"): 곧 다시 나오는데,
+    // 나올 때마다 바닥과 바깥 땅을 네 방향 새로 구워 휴대폰에서 10초 넘게 느려졌다. 건물에서 다른 곳으로 가면 그때 내린다.
+    const stepIn = isHillMap(this.mapId) && isIndoor(to);
+    if (this.outside && this.outside !== this.mapId && this.outside !== to && !isIndoor(to)) {
+      if ([0, 1, 2, 3].some((k) => this.ground.texture.key === workGroundKey(this.outside!, k))) this.ground.setTexture('__DEFAULT');
+      for (let k = 0; k < 4; k++) removeFloorTexture(this.textures, workGroundKey(this.outside, k));
+      this.hills.drop(this.outside);
+      this.outland.drop(this.outside);
+      this.outside = null;
+    }
+    if (isHillMap(this.mapId)) this.outside = stepIn ? this.mapId : null;
+    this.hills.leave(viewTurn(), stepIn);
+    this.outland.leave(this.mapId, to, stepIn);
     // 언덕 맵 바닥(한 장 8~20MB)은 방금 떠난 맵 것만 남기고 더 전에 들른 맵 것은 내린다(2026-12-21 PM이 정함, 휴대폰 메모리). 다시 들어갈 때 어두운 화면에서 새로 굽는다(bakeAhead).
     if (isHillMap(this.mapId) && to !== this.mapId) {
       for (const id of HILL_MAP_IDS) {
@@ -5146,7 +5172,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     // 작업장(2026-12-06 Q/E 2부)도 돌린 바닥 그림은 지금 방향 것만 남긴다. 회전 0 바닥은 예전처럼 둔다.
-    if (TURN_WORKS.has(this.mapId)) {
+    if (TURN_WORKS.has(this.mapId) && !stepIn) {
       for (let k = 1; k < 4; k++) if (k !== viewTurn()) removeFloorTexture(this.textures, workGroundKey(this.mapId, k));
       // 낚시터 배경 B: 돌린 바닥은 지금 방향 것만 남긴다(그 방향 칠한 바닥은 지움). 회전 0 바닥(-bd)과 무늬(backdropTurn)는 둔다.
       if (hasBackdropFloor(this.mapId)) {
@@ -6720,7 +6746,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return [...names].filter((name): name is SpriteName => name !== null && hasSprite(name as SpriteName));
   }
 
-  /** 마지막으로 걷고 있던 때(performance.now). 여기서부터 BAKE_STILL_MS가 지나야 안 보이는 방향을 굽는다 */
+  /** 건물 안에 있는 동안 그림을 그대로 두는 바깥 맵(clearMap) */
+  private outside: HillMapId | null = null;
+
+  /** 마지막으로 걷고 있던 때(performance.now). 여기서부터 BAKE_STILL_MS(느린 기기는 BAKE_STILL_SLOW_MS)가 지나야 안 보이는 방향을 굽는다 */
   private bakeRestFrom = 0;
 
   /** 쉬는 프레임의 바닥 굽기. 높낮이가 있는 맵으로 가는 중이면 더 많이 굽고, 다 구워졌으면 들어간다. */
@@ -6728,11 +6757,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { ahead } = this;
     if (!ahead) {
       if (this.me?.moving) this.bakeRestFrom = performance.now();
-      if (this.turnPending) return this.floorBaker.step(TURN_BUDGET_MS);
+      // 돌리기를 누르고 기다리는 동안: 느린 기기는 한 번에 더 많이 구워 기다리는 시간을 줄인다.
+      if (this.turnPending) return this.floorBaker.step(this.floorBaker.slow ? DARK_BUDGET_MS * 2 : TURN_BUDGET_MS);
       // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다.
       if (!this.outland.ready(this.mapId, viewTurn())) return this.floorBaker.step(AHEAD_BUDGET_MS);
       // 지금 보이는 방향이 아니면 걷는 동안은 굽지 않는다.
-      if (!this.floorBaker.needed(viewTurn()) && performance.now() - this.bakeRestFrom < BAKE_STILL_MS) return;
+      if (!this.floorBaker.needed(viewTurn()) && performance.now() - this.bakeRestFrom < (this.floorBaker.slow ? BAKE_STILL_SLOW_MS : BAKE_STILL_MS)) return;
       return this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
     }
     const floorReady = ahead.art && this.textures.exists(ahead.key);

@@ -126,16 +126,22 @@ export class OutlandLayer {
   /**
    * 맵을 떠날 때: 이 맵의 그림을 네 방향 모두 GPU에서 내린다(2026-12-21 PM "한 번에 지금 맵 하나의 바깥 그림만 남게", 휴대폰 메모리).
    * 다시 들어오면 새로 굽는다. 같은 맵에 다시 서는 것(to가 같음)이면 그대로 둔다.
+   * keep이면 숨기기만 하고 그림은 둔다: 그 맵의 건물 안으로 들어가는 것이라 곧 돌아온다(2026-12-26, GameScene.outside). 내릴 때는 drop을 부른다.
    */
-  leave(id: string, to: string) {
+  leave(id: string, to: string, keep = false) {
     this.scene.tweens.killTweensOf(this.image);
     this.image.setVisible(false).setTexture('__DEFAULT');
     this.shown = null;
     this.dressLit(0);
-    if (to !== id) for (let k = 0; k < 4; k++) this.lit.delete(this.key(id, k));
-    if (id === 'farm' && to !== id) for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(id, k));
-    if (!this.of(id) || !isHillMap(id) || to === id) return;
-    for (let k = 0; k < 4; k++) removeFloorTexture(this.scene.textures, this.key(id, k));
+    if (!keep && to !== id) this.drop(id);
+  }
+
+  /** 지금 있지 않은 맵의 그림을 네 방향 모두 내린다. */
+  drop(id: string) {
+    for (let k = 0; k < 4; k++) {
+      this.lit.delete(this.key(id, k));
+      if (this.has(id)) removeFloorTexture(this.scene.textures, this.key(id, k));
+    }
   }
 
   /** 밤(저녁 시간대)인지 알린다. 바뀌면 창 불빛을 켜거나 끈다(fade면 천천히). */
