@@ -6,6 +6,12 @@
  * 평원의 전투(SQL 20270111100000_plain_trip.sql의 plain_rules)도 같은 셈을 쓴다. 내 힘은 서버가 기술과 체력에 미리 곱해 보내고 cfg.plain이 1이다:
  * 이기면 챙기기 없이 바로 끝나고, 무리의 힘(steps[step].early)이 적의 방패와 힘 모으기에도 든다.
  *
+ * 지역마다 더해지는 것(SQL 20270115100000_marsh_trip.sql). 이 칸들은 있을 때만 판에 적히므로 평원의 판은 전과 같다:
+ *   독(TripHero.poison): 막지 못한 공격의 poison만큼 쌓이고, 차례가 끝날 때 쌓인 만큼 닳은 뒤 하나 준다. 방패로 막을 수 없다. 회복하면 반이 된다. 싸움이 끝나도 남는다.
+ *   잠기기(TripFoe.under): dive를 한 적은 다음에 움직일 때까지 한 사람을 노리는 기술과 아무나 때리는 기술이 닿지 않는다. 모두 때리는 기술과 불은 닿는다.
+ *   힘 빠지기(TripMove.sap): 막지 못하면 boost에서 빠지고 0 아래로도 간다. 쌓이지는 않는다. 다음 공격 한 번에 쓰인다.
+ *   처지기(TripFoe.droop): heads가 있는 적의 큰 공격을 끊으면 다음 두 차례 동안 여러 번 때리는 것은 한 번 줄고, 한 번 때리는 것은 droop 백분율이 된다.
+ *
  * 고른 것(move)은 짧은 글자로 적는다:
  *   w:<갈 곳>  a:<기술>[:<적 번호나 사람>]  t(차례 마치기)  g:<챙길 것>  e:a|b(낯선 곳)  c:<사람>:<0|1>(쉼터)
  *   i:<아이템>[:<사람>](평원의 전투에서만, 한 차례에 하나, 기력과 움직임을 쓰지 않음)
@@ -32,12 +38,29 @@ export interface TripSkill {
   big: number;
 }
 export interface TripMove {
-  t: 'hit' | 'big' | 'all' | 'guard' | 'up';
+  /** dive 잠기기, cheer 다른 적들의 힘을 올림(혼자면 자기), mend 자기 체력을 채움 */
+  t: 'hit' | 'big' | 'all' | 'guard' | 'up' | 'dive' | 'cheer' | 'mend';
   dmg?: number;
   hits?: number;
   brk?: number;
   shield?: number;
   n?: number;
+  /** 막지 못하면 한 번 맞을 때마다 쌓이는 독, 다음 공격에서 빠지는 힘(TripHero.boost가 0 아래로도 간다) */
+  poison?: number;
+  sap?: number;
+}
+export interface TripFoeKind {
+  name: string;
+  hp: number;
+  start: number;
+  moves: TripMove[];
+  /** 물속에 사는 적(화면만 쓴다) */
+  water?: boolean;
+  /** 쓰러질 때 우리 모두에게 쌓이는 독 */
+  burst?: number;
+  /** 머리의 수와, 하나가 처졌을 때 한 번 때리는 공격의 백분율 */
+  heads?: number;
+  droop?: number;
 }
 export interface TripGift {
   id: string;
@@ -61,7 +84,7 @@ export interface TripRules {
   /** 데려갈 수 있는 사람(차례대로) */
   crew: string[];
   skills: Record<string, TripSkill>;
-  foes: Record<string, { name: string; hp: number; start: number; moves: TripMove[] }>;
+  foes: Record<string, TripFoeKind>;
   packs: Record<string, string[][]>;
   /** 차례가 곧 뽑는 차례다 */
   gifts: TripGift[];
@@ -78,6 +101,7 @@ export interface TripHero {
   boost: number;
   acted: boolean;
   bond: number;
+  poison?: number;
 }
 export interface TripFoe {
   kind: string;
@@ -95,6 +119,10 @@ export interface TripFoe {
   at: string | null;
   brk: number;
   broken: boolean;
+  /** 물속에 있다 */
+  under?: true;
+  /** 머리 하나가 처져 있는 남은 차례 */
+  droop?: number;
 }
 export interface TripState {
   seed: number;
@@ -131,6 +159,12 @@ export type TripEvent =
   | { e: 'down' | 'cover'; who: string }
   | { e: 'shield' | 'heal' | 'boost'; who: string; n: number }
   | { e: 'item'; id: string; n: number }
+  /** poison n은 쌓인 독, poisoned는 닳은 체력 n과 남은 독 left, cure는 회복으로 준 뒤 남은 독 n, sap n은 빠지고 난 힘(TripHero.boost) */
+  | { e: 'poison' | 'cure' | 'sap'; who: string; n: number }
+  | { e: 'poisoned'; who: string; n: number; hp: number; left: number }
+  | { e: 'dive' | 'rise'; i: number }
+  | { e: 'droop'; i: number; n: number }
+  | { e: 'foeHeal'; i: number; n: number; hp: number }
   | { e: 'say'; who: string }
   | { e: 'event'; who: string | null; n: number; gift: string | null }
   | { e: 'win' | 'lose' | 'turn' };
@@ -146,6 +180,8 @@ const pct = (n: number, p: number) => Math.floor((n * p + 50) / 100);
 
 export const tripUp = (s: TripState) => s.party.filter((h) => h.hp > 0);
 export const tripFoes = (s: TripState) => (s.fight?.foes ?? []).map((f, i) => ({ f, i })).filter((x) => x.f.hp > 0);
+/** 고른 하나를 때리는 기술이 닿는 적(물속에 있지 않은 적) */
+export const tripReach = (s: TripState) => tripFoes(s).filter((x) => !x.f.under);
 const giftOf = (r: TripRules, id: string) => r.gifts.find((g) => g.id === id);
 /** 챙긴 것들이 모두에게 주는 힘의 합 */
 export const tripPerk = (r: TripRules, s: TripState, key: string) =>
@@ -169,18 +205,52 @@ export function tripSkill(r: TripRules, s: TripState | null, id: string): TripSk
 export function tripCanUse(r: TripRules, s: TripState, id: string) {
   const k = r.skills[id];
   const h = k && s.party.find((p) => p.id === k.who);
-  return !!h && s.phase === 'fight' && !!s.fight && h.hp > 0 && !h.acted && tripSkill(r, s, id).cost <= s.fight.energy;
+  if (!h || s.phase !== 'fight' || !s.fight || h.hp <= 0 || h.acted) return false;
+  const now = tripSkill(r, s, id);
+  return now.cost <= s.fight.energy && ((now.to !== 'foe' && now.to !== 'random') || tripReach(s).length > 0);
 }
-/** 이 아이템을 지금 쓸 수 있는지. 회복은 쓰러지지 않고 다친 사람에게만 */
+/** 이 아이템을 지금 쓸 수 있는지. 회복은 쓰러지지 않고 다치거나 독이 쌓인 사람에게만 */
 export function tripCanItem(r: TripRules, s: TripState, id: string, at?: string) {
   const it = r.items?.find((x) => x.id === id);
   if (!it || s.phase !== 'fight' || !s.fight || s.fight.used || !((s.items?.[id] ?? 0) > 0)) return false;
-  return it.heal ? s.party.some((p) => p.id === at && p.hp > 0 && p.hp < p.max) : at === undefined;
+  return it.heal ? s.party.some((p) => p.id === at && p.hp > 0 && (p.hp < p.max || !!p.poison)) : at === undefined;
 }
 /** 막기와 힘 모으기의 크기. 원정은 표의 값 그대로이고, 평원은 무리의 힘을 곱한다 */
 export const tripGrow = (r: TripRules, s: TripState, n: number) => (r.cfg.plain ? pct(n, r.steps[s.step].early) : n);
+/** 쌓이는 독의 크기. 여러 차례 닳으므로 무리의 힘이 는 만큼의 절반만 는다(불과 같다) */
+export const tripVenom = (r: TripRules, s: TripState, n: number) => pct(n, Math.floor((100 + r.steps[s.step].early) / 2));
+/** 적이 이번에 때리는 횟수 */
+export const tripHits = (r: TripRules, f: TripFoe) => {
+  const n = r.foes[f.kind].moves[f.move].hits ?? 1;
+  return f.droop && n > 1 ? n - 1 : n;
+};
 /** 적의 다음 공격 한 번의 세기 */
-export const tripPower = (r: TripRules, f: TripFoe) => Math.max(1, f.weak > 0 ? pct(f.dmg + f.up, r.cfg.weak) : f.dmg + f.up);
+export const tripPower = (r: TripRules, f: TripFoe) => {
+  let n = f.dmg + f.up;
+  if (f.weak > 0) n = pct(n, r.cfg.weak);
+  if (f.droop && (r.foes[f.kind].moves[f.move].hits ?? 1) === 1) n = pct(n, r.foes[f.kind].droop ?? 100);
+  return Math.max(1, n);
+};
+function venom(p: TripHero, n: number, ev: TripEvent[]) {
+  if (n <= 0 || p.hp <= 0) return;
+  p.poison = (p.poison ?? 0) + n;
+  ev.push({ e: 'poison', who: p.id, n: p.poison });
+}
+/** 회복한 사람의 독은 반이 된다(버림) */
+function cure(p: TripHero, ev: TripEvent[]) {
+  if (!p.poison) return;
+  p.poison = Math.floor(p.poison / 2);
+  ev.push({ e: 'cure', who: p.id, n: p.poison });
+  if (!p.poison) delete p.poison;
+}
+function foeDown(r: TripRules, s: TripState, i: number, ev: TripEvent[]) {
+  const foe = s.fight!.foes[i];
+  ev.push({ e: 'foeDown', i });
+  delete foe.under;
+  delete foe.droop;
+  const burst = r.foes[foe.kind].burst;
+  if (burst) for (const p of tripUp(s)) venom(p, tripVenom(r, s, burst), ev);
+}
 
 export function tripNew(r: TripRules, party: string[], seed: number, tales: Record<string, number>): TripState {
   const s: TripState = {
@@ -330,16 +400,17 @@ function hitFoe(r: TripRules, s: TripState, i: number, n: number, brk: number, b
     s.by = by;
   }
   ev.push({ e: 'foeHit', i, n: n - block, block, hp: foe.hp, by });
-  if (foe.hp <= 0) {
-    ev.push({ e: 'foeDown', i });
-    return;
-  }
+  if (foe.hp <= 0) return foeDown(r, s, i, ev);
   if (foe.brk <= 0) return;
   foe.brk = Math.max(0, foe.brk - brk);
   if (foe.brk) return;
   foe.broken = true;
   s.breaks += 1;
   ev.push({ e: 'break', i });
+  if (r.foes[foe.kind].droop) {
+    foe.droop = 2;
+    ev.push({ e: 'droop', i, n: 2 });
+  }
   s.fight!.energy += tripPerk(r, s, 'break_energy');
   const shield = tripPerk(r, s, 'break_shield');
   if (shield) for (const p of tripUp(s)) {
@@ -355,7 +426,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   const h = s.party.find((p) => p.id === k.who)!;
   let targets: number[] = [];
   if (k.to === 'foe') {
-    if (!at || !/^\d$/.test(at) || !(f.foes[+at]?.hp > 0)) return bad();
+    if (!at || !/^\d$/.test(at) || !(f.foes[+at]?.hp > 0) || f.foes[+at].under) return bad();
     targets = [+at];
   } else if (k.to === 'ally') {
     if (!s.party.some((p) => p.id === at && p.hp > 0)) return bad();
@@ -365,7 +436,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   h.acted = true;
   ev.push({ e: 'use', who: h.id, id });
   if (k.dmg) {
-    const base = k.dmg + h.boost;
+    const base = Math.max(1, k.dmg + h.boost);
     h.boost = 0;
     const markPct = r.cfg.mark + tripPerk(r, s, 'mark_pct');
     const marked = new Set<TripFoe>();
@@ -373,7 +444,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
     for (let n = 0; n < hits; n++) {
       let i = targets[Math.floor(n / k.hits)];
       if (k.to === 'random') {
-        const live = tripFoes(s);
+        const live = tripReach(s);
         if (!live.length) break;
         i = live[roll(s, live.length)].i;
       }
@@ -414,6 +485,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
       const n = Math.min(k.heal, p.max - p.hp);
       p.hp += n;
       ev.push({ e: 'heal', who: p.id, n });
+      cure(p, ev);
     }
     if (k.boost) {
       p.boost += k.boost;
@@ -446,13 +518,18 @@ function useItem(r: TripRules, s: TripState, id: string, at: string | undefined,
   const n = Math.min(p.max - p.hp, pct(p.max, it.heal));
   p.hp += n;
   ev.push({ e: 'heal', who: p.id, n });
+  cure(p, ev);
 }
 
-/** 우리 차례를 마친다: 적이 예고한 대로 움직이고, 불이 타고, 새 차례가 온다 */
+/** 우리 차례를 마친다: 적이 예고한 대로 움직이고, 불이 타고, 독이 닳고, 새 차례가 온다 */
 function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
   const f = s.fight!;
   for (const { f: foe, i } of tripFoes(s)) {
     const m = r.foes[foe.kind].moves[foe.move];
+    if (foe.under) {
+      delete foe.under;
+      ev.push({ e: 'rise', i });
+    }
     if (foe.broken) ev.push({ e: 'stun', i });
     else if (m.t === 'guard') {
       const n = tripGrow(r, s, m.shield ?? 0);
@@ -461,11 +538,24 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     } else if (m.t === 'up') {
       foe.up += tripGrow(r, s, m.n ?? 0);
       ev.push({ e: 'foeUp', i, n: foe.up });
+    } else if (m.t === 'cheer') {
+      const others = tripFoes(s).filter((x) => x.i !== i);
+      for (const x of others.length ? others : [{ f: foe, i }]) {
+        x.f.up += tripGrow(r, s, m.n ?? 0);
+        ev.push({ e: 'foeUp', i: x.i, n: x.f.up });
+      }
+    } else if (m.t === 'mend') {
+      const n = Math.min(foe.max - foe.hp, tripGrow(r, s, m.n ?? 0));
+      foe.hp += n;
+      ev.push({ e: 'foeHeal', i, n, hp: foe.hp });
+    } else if (m.t === 'dive') {
+      foe.under = true;
+      ev.push({ e: 'dive', i });
     } else {
       ev.push({ e: 'swing', i, big: m.t === 'big', all: m.t === 'all' });
       const cover = s.party.find((p) => p.id === f.cover);
       const one = cover && cover.hp > 0 ? cover.id : foe.at!;
-      const list = m.t === 'all' ? tripUp(s).map((p) => p.id) : Array<string>(m.hits ?? 1).fill(one);
+      const list = m.t === 'all' ? tripUp(s).map((p) => p.id) : Array<string>(tripHits(r, foe)).fill(one);
       for (const who of list) {
         let p = s.party.find((q) => q.id === who)!;
         if (p.hp <= 0) p = tripUp(s)[0];
@@ -475,7 +565,18 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
         p.shield -= block;
         p.hp = Math.max(0, p.hp - (n - block));
         ev.push({ e: 'hurt', who: p.id, n: n - block, block, hp: p.hp });
-        if (!p.hp) ev.push({ e: 'down', who: p.id });
+        if (!p.hp) {
+          delete p.poison;
+          ev.push({ e: 'down', who: p.id });
+        } else if (n > block) {
+          if (m.poison) venom(p, tripVenom(r, s, m.poison), ev);
+          if (m.sap) {
+            const sap = tripGrow(r, s, m.sap);
+            // 여러 번 맞아도 한 번에 빠지는 만큼보다 더 빠지지 않는다
+            p.boost = Math.max(p.boost - sap, Math.min(p.boost, -sap));
+            ev.push({ e: 'sap', who: p.id, n: p.boost });
+          }
+        }
       }
     }
     if (!tripUp(s).length) {
@@ -487,15 +588,31 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
   }
   for (const { f: foe, i } of tripFoes(s)) {
     if (foe.weak) foe.weak -= 1;
+    if (foe.droop && !foe.broken && !(foe.droop -= 1)) delete foe.droop;
     foe.turn += 1;
     if (!foe.burn) continue;
     const n = foe.burn;
     foe.hp = Math.max(0, foe.hp - n);
     foe.burn -= 1;
     ev.push({ e: 'burned', i, n, hp: foe.hp });
-    if (!foe.hp) ev.push({ e: 'foeDown', i });
+    if (!foe.hp) foeDown(r, s, i, ev);
   }
   if (!tripFoes(s).length) return win(r, s, ev);
+  for (const p of tripUp(s)) {
+    if (!p.poison) continue;
+    const n = p.poison;
+    p.hp = Math.max(0, p.hp - n);
+    p.poison = n - 1;
+    ev.push({ e: 'poisoned', who: p.id, n, hp: p.hp, left: p.hp ? n - 1 : 0 });
+    if (!p.hp) ev.push({ e: 'down', who: p.id });
+    if (!p.poison || !p.hp) delete p.poison;
+  }
+  if (!tripUp(s).length) {
+    s.phase = 'end';
+    s.won = false;
+    ev.push({ e: 'lose' });
+    return;
+  }
   beginTurn(r, s);
   ev.push({ e: 'turn' });
 }
