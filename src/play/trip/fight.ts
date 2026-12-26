@@ -134,13 +134,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   function plan(foe: TripFoe): [string, string] {
     if (foe.hp <= 0) return ['', ''];
     const blot = (n: number, c = 'var(--ink)') => ink('splat', n, `--c:${c}`, 'blot');
-    if (foe.broken) return ['off', `${blot(1)}<b>휘청</b>`];
+    if (foe.broken) return ['off', `${blot(2)}<b>휘청</b>`];
     const m = R.moveOf(foe);
     const n = R.power(foe);
-    if (m.t === 'big') return ['big', `${blot(1, 'var(--clot)')}${blot(0)}<span class="blow">${GLYPH.big}<b>${n}</b>${face(aimAt(foe))}</span>${pips(foe.brk, m.brk ?? 0)}`];
+    if (m.t === 'big') return ['big', `${blot(2, 'var(--clot)')}${blot(0)}<span class="blow">${GLYPH.big}<b>${n}</b>${face(aimAt(foe))}</span>${pips(foe.brk, m.brk ?? 0)}`];
     if (m.t === 'hit') return ['', `${blot(0)}${GLYPH.hit}<b>${n}${(m.hits ?? 1) > 1 ? `×${m.hits}` : ''}</b>${face(aimAt(foe))}`];
-    if (m.t === 'all') return ['', `${blot(1)}${GLYPH.all}<b>${n}</b>`];
-    return ['soft', `${blot(1)}${GLYPH[m.t]}<b>${m.t === 'guard' ? m.shield : `+${m.n}`}</b>`];
+    if (m.t === 'all') return ['', `${blot(2)}${GLYPH.all}<b>${n}</b>`];
+    return ['soft', `${blot(2)}${GLYPH[m.t]}<b>${m.t === 'guard' ? m.shield : `+${m.n}`}</b>`];
   }
   /** 이 사람이 이번에 맞을 피해(방패를 뺀 값) */
   function coming(id: string) {
@@ -178,12 +178,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     .join('')}</div>${boss ? LORD_BAR : ''}
     <div class="hud">${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bust(h.id)}<i class="tint"></i></span><span class="nm">${name(h.id)}</span><span class="in"></span>${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}</div>
       <div class="en" role="status"><b></b><span></span></div>
-      <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></button>`).join('')}</div>
-      <button class="go end">차례 마치기</button>
-      <div class="list" hidden>${ink('face', 1, '', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div></div></section>`;
+      <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
+      <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>
+      <div class="list" hidden>${ink('face', 1, '', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div><div class="warm" aria-hidden="true">${ink('claw')}${ink('slash')}${ink('splat')}${ink('wide')}<i class="fx"></i></div></div></section>`;
   const foes = $$('.foe');
   const mates = $$('.mate');
   const cmds = $$('.cmd');
+  /** 단추는 그대로 두고 안쪽만 긋는다: 자른 자리는 눌리지 않기 때문이다 */
+  const wets = $$('.cmd .wet');
   const energy = $('.en');
   const pack = $('.list');
   const rows = $('.rows', pack);
@@ -208,7 +210,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     flag(field, 'theirs', theirs);
     const ids = skillsOf(cur);
     // 다른 사람의 차례가 되면 명령을 새로 긋는다
-    if (shownFor && shownFor !== cur && !hurry) cmds.forEach((b, i) => paint(b, 230, i * 35));
+    if (shownFor && shownFor !== cur && !hurry) wets.forEach((b, i) => paint(b, 230, (performance.now() - marked < 60 ? 190 : 0) + i * 35));
     shownFor = cur;
     cmds.forEach((b, i) => {
       const id = ids[i];
@@ -265,7 +267,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         p.dataset.c = cls;
         p.className = `plan ${cls}`;
       }
-      set(p, html);
+      set(p, html && `<span class="in-plan">${html}</span>`);
       flag(b, 'down', e.hp <= 0);
       flag(b, 'stun', e.broken && e.hp > 0);
       flag(b, 'aim', many && target === i);
@@ -336,7 +338,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const [x, lift] = spots[i];
       const big = elite && !i ? Math.min(h * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), H - 96) : h;
       // 할 일 표시가 오른쪽 위 단추와 겹치지 않게
-      place(i, big, x, Math.max(60, Math.min(lift * H + 60, H - big - (tall ? 122 : 74))));
+      place(i, big, x, Math.max(60, Math.min(lift * H + 60, H - big - (x > 0.55 ? (tall ? 168 : 112) : tall ? 112 : 104))));
       foes[i].style.zIndex = String(10 - Math.round(lift * 10));
     });
   }
@@ -451,18 +453,30 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     { signal: stop },
   );
 
-  /** 누른 명령에 붉은 획이 그어졌다 마른다 */
+  /** 누른 명령에 붉은 획이 그어졌다 마른다. 명령 줄은 바로 다음 사람 것으로 바뀌므로 누른 모습을 베껴 위에 잠깐 남긴다 */
+  let marked = 0;
   function mark(b?: HTMLElement) {
     if (!b || calm.matches) return;
-    dab($('.c', b));
-    $('.red', b).animate([{ opacity: 1, clipPath: 'inset(-10% 100% -10% -5%)' }, { opacity: 1, clipPath: 'inset(-10% -5% -10% -5%)', offset: 0.35 }, { opacity: 1, clipPath: 'inset(-10% -5% -10% -5%)', offset: 0.7 }, { opacity: 0, clipPath: 'inset(-10% -5% -10% -5%)' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    marked = performance.now();
+    const g = b.cloneNode(true) as HTMLElement;
+    g.classList.add('ghost');
+    g.removeAttribute('data-slot');
+    g.style.left = `${b.offsetLeft}px`;
+    g.style.top = `${b.offsetTop}px`;
+    g.style.width = `${b.offsetWidth}px`;
+    g.style.height = `${b.offsetHeight}px`;
+    b.after(g);
+    dab($('.c', g));
+    paint($('.red', g), 150);
+    const a = g.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 330);
+    a.onfinish = a.oncancel = () => g.remove();
   }
   /** 고른 것을 낸다. 움직이는 중이면 남은 움직임을 건너뛰고 이어서 한다 */
   function submit(what: 'end' | Pick) {
     if (R.over) return;
     if (theirs) return skip();
     if (what !== 'end' && !what.item) mark(cmds[skillsOf(cur).indexOf(what.id)]);
-    if (what === 'end') dab($('.end'));
+    if (what === 'end') dab($('.end .wet'));
     pending = null;
     list = false;
     if (busy) {
@@ -552,7 +566,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     return e;
   }
   /** 한 획이 지나가고 끝에서부터 마른다. 먹 획이 뒤에 깔린다 */
-  function sweep(kind: 'slash' | 'stroke', n: number, x: number, y: number, w: number, h: number, turn: number, c: string, delay = 0) {
+  function sweep(kind: 'slash' | 'claw', n: number, x: number, y: number, w: number, h: number, turn: number, c: string, delay = 0) {
     if (hurry || calm.matches) return;
     const e = put(ink(kind, n, 'inset:-6% -2%') + ink(kind, n, `--c:${c}`), x, y, w, h, turn);
     [...e.children].forEach((k, i) => {
@@ -589,14 +603,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const b = boxOf(at);
     const s = Math.min(app.clientWidth * 0.98, Math.max(200, Math.min(b.w * 1.25, b.h * 0.95))) * (big ? 1.25 : 1);
     const turn = [-28, 34, -64, 12, 58][n % 5];
-    sweep('slash', n % 2, b.x, b.y, s, s * 0.36, turn, 'var(--bone)');
+    sweep('slash', big ? 2 : [0, 1, 3][n % 3], b.x, b.y, s, s * (big ? 0.3 : 0.27), turn, 'var(--bone)');
   }
   /** 적의 공격이 화면을 할퀸다 */
   function rake(big: boolean) {
     const W = app.clientWidth;
     const H = app.clientHeight;
     const z = Math.min(H * 0.66, W * 1.2) * (big ? 1.15 : 0.8);
-    for (let i = 0; i < 3; i++) sweep('stroke', i + 1, W / 2 + (i - 1) * z * 0.17, H * 0.44 + (i - 1) * 10, z, z * 0.13, 112 + i * 5, '#c22f20', i * 26);
+    for (let i = 0; i < 3; i++) sweep('claw', i, W / 2 + (i - 1) * z * 0.25, H * 0.44 + (i - 1) * 10, z, z * 0.17, 112 + i * 5, '#c22f20', i * 26);
     anim($('.hurt', top), [{ opacity: 1 }, { opacity: 0 }], big ? 620 : 420);
   }
   const quake = (power: number) => {
@@ -629,6 +643,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (hurry || gone()) return;
     cut.dataset.tone = who;
     cut.innerHTML = `${BANDS}<img class="big" src="${src(`${who}-great`)}" alt=""><div class="txt"><b>${R.skill(id).name}</b><p>${R.line(who, 'cry')}</p></div>`;
+    // 큰 그림은 다 푼 뒤에 보인다: 들어오는 순간에 걸리지 않게
+    await $<HTMLImageElement>('.big', cut).decode().catch(() => undefined);
+    if (hurry || gone()) return clearCut();
     cut.className = 'on';
     await wait(680);
     clearCut();
@@ -649,6 +666,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   async function play(ev: TripEvent[]) {
     let how: string | null = 'thud';
     let hits = 0;
+    let heavy = false;
     let raked = false;
     let bigSwing = false;
     const max = (i: number) => R.fight!.foes[i].max;
@@ -663,9 +681,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         case 'use':
           hits = 0;
           how = FX[e.id] ?? null;
+          heavy = !!R.skill(e.id).big;
           if (R.skill(e.id).big) await great(e.who, e.id);
           else {
-            anim(who, [STILL, { transform: 'translate(12px, -24px) rotate(3deg) scale(1.08)', offset: 0.35 }, STILL], 300);
+            anim(who, [STILL, { transform: 'translate(12px, -24px) rotate(3deg) scale(1.08)', offset: 0.3 }, { transform: 'translate(12px, -24px) rotate(3deg) scale(1.08)', offset: 0.55 }, STILL], 320);
             await wait(60);
           }
           break;
@@ -678,13 +697,19 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           break;
         case 'foeHit':
           if (how === 'slash') {
-            if (!hurry) slash(spot!, hits);
+            if (!hurry) slash(spot!, hits, heavy);
           } else fx(spot, how ?? 'thud');
           hits++;
           if (!hurry) play1('adv_hit');
-          anim(lit, [{ opacity: 0.9 }, { opacity: 0 }], 130);
-          anim(art, [STILL, { transform: `translateX(${hits % 2 ? -10 : 9}px) skewX(${hits % 2 ? 3 : -3}deg)`, offset: 0.25 }, { transform: 'translateX(5px)', offset: 0.55 }, STILL], 240);
-          quake(e.n >= 25 ? 1.6 : 0.7);
+          // 맞는 순간 두 장면 번쩍이고, 밀린 채로 잠깐 멈췄다가 돌아온다
+          anim(lit, [{ opacity: 0.95, visibility: 'visible' }, { opacity: 0.95, visibility: 'visible', offset: 0.99 }, { opacity: 0 }], 36);
+          {
+            const hold = heavy ? 120 : 60;
+            const ms = hold + 200;
+            const push = `translateX(${(hits % 2 ? -10 : 9) * (heavy ? 1.8 : 1)}px) skewX(${hits % 2 ? 3 : -3}deg)`;
+            anim(art, [{ transform: push }, { transform: push, offset: hold / ms }, { transform: 'translateX(4px)', offset: 0.7 }, STILL], ms);
+          }
+          if (heavy) quake(1.6);
           pop(spot, e.n || '막힘', e.n ? '' : 'word', e.n ? Math.min(96, 44 + e.n) : 28);
           hpBar(bodyOf(e.i), e.hp, max(e.i), String(e.hp));
           await wait(hits > 1 ? 85 : 130);
@@ -727,10 +752,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             if (!raked && !hurry) {
               raked = true;
               rake(bigSwing);
-              quake(bigSwing ? 2 : 1.2);
+              if (bigSwing || e.n >= hero(e.who).max * 0.3) quake(bigSwing ? 2 : 1.2);
             }
             setMood($('.pt', who!), 'sad');
-            anim(who, [STILL, { transform: 'translate(-9px, 10px) rotate(-5deg)', offset: 0.2 }, { transform: 'translate(7px, -3px) rotate(3deg)', offset: 0.5 }, STILL], 280);
+            anim(who, [STILL, { transform: 'translate(-9px, 10px) rotate(-5deg)', offset: 0.12 }, { transform: 'translate(-9px, 10px) rotate(-5deg)', offset: 0.32 }, { transform: 'translate(7px, -3px) rotate(3deg)', offset: 0.5 }, STILL], 280);
             anim($('.tint', who!), [{ opacity: 0.85 }, { opacity: 0 }], 460);
             if (!hurry) play1('adv_hurt');
           } else fx(spot, 'guard');
@@ -776,25 +801,27 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 어둠 속 그림자 → 드러남 → 이름 → 아래 칸. 기다리게 하지 않고 뒤에서 그어진다 */
   function open(at: number) {
     const add = (a: Animation) => void opening.push(a);
+    // 군주는 큰 그림이 먼저 들어온다. 그동안 뒤의 몸은 감춘다
+    if (boss) add(foes[0].animate([{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], at));
     foes.forEach((b, i) => {
-      add($('.sil', b).animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 760, delay: at + i * 60, fill: 'backwards' }));
+      add($('.sil', b).animate([{ opacity: 1, visibility: 'visible' }, { opacity: 1, visibility: 'visible', offset: 0.45 }, { opacity: 0, visibility: 'visible' }], { duration: 760, delay: at + i * 60, fill: 'backwards' }));
       if (!calm.matches) add($('.art', b).animate([{ transform: 'scale(1.06)' }, STILL], { duration: 760, delay: at + i * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
       const base = bodyOf(i);
       add(paint($(':scope > b', base), 260, at + 420 + i * 60));
       add(paint($('.hp', base), 300, at + 500 + i * 60));
-      add(stamp(planOf(i), 180, at + 640 + i * 60));
+      add(stamp(planOf(i).firstElementChild ?? planOf(i), 180, at + 640 + i * 60));
     });
     add(rise($('.hud > .k'), 380, at + 40));
-    mates.forEach((b, i) => add(rise(b, 340, at + 140 + i * 60)));
+    if (!calm.matches) mates.forEach((b, i) => add(b.animate([{ transform: 'translateY(270px)' }, STILL], { duration: 360, delay: at + 140 + i * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' })));
     add(stamp(energy, 180, at + 420));
-    cmds.forEach((b, i) => add(paint(b, 260, at + 300 + i * 60)));
-    add(paint($('.end'), 260, at + 540));
+    wets.forEach((b, i) => add(paint(b, 260, at + 300 + i * 60)));
+    add(paint($('.end .wet'), 260, at + 540));
   }
 
   cur = nextOf(party[0].id);
   size();
   draw();
-  if (fresh) open(boss ? 1250 : 60);
+  if (fresh) open(boss ? 1480 : 60);
   if (fresh) play1(boss ? 'battle_boss' : 'battle_start');
   if (fresh && boss) void arrive();
   if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, get busy() { return busy; }, at: 'fight' } });
