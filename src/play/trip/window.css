@@ -1,7 +1,7 @@
 /* 동료 원정 창의 바깥(2026-12-26): 가운데 창(.modal)을 화면 가득 펼친다. 안쪽 모양은 Shadow DOM 안의 style.css와 inner.css다. */
 .modal-backdrop:has(> .trip) {
   padding: 0;
-  background: #0e2433;
+  background: #14100e;
 }
 
 .modal.trip {
@@ -11,7 +11,7 @@
   max-height: none;
   padding: 0;
   overflow: hidden;
-  background: #0e2433;
+  background: #14100e;
   border: 0;
   box-shadow: none;
   animation: none;
@@ -35,32 +35,69 @@
   gap: 2px;
 }
 
-/* 보이는 원은 36px, 누르는 자리는 44px(투명한 테두리 4px) */
+/* 붓으로 그은 단추(2026-12-27): 동그라미와 테두리 없이 글과 획만. 누르는 자리는 44px */
 #hud .trip-corner button {
-  position: static;
+  position: relative;
+  z-index: 0;
   display: grid;
   place-items: center;
   width: auto;
   min-width: 44px;
   height: 44px;
   padding: 0;
-  color: #f3eee2;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-  background: rgb(10 20 28 / 78%) padding-box;
-  border: 4px solid transparent;
-  border-radius: 22px;
-  box-shadow: inset 0 0 0 1px rgb(232 200 130 / 45%);
+  color: #eee4d0;
+  font: 400 32px/1 'Yeon Sung', 'Malgun Gothic', sans-serif;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   cursor: pointer;
 }
 
-#hud .trip-corner .trip-wide {
-  padding: 0 14px;
+#hud .trip-corner button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -12px;
+  background: #14100e;
+  opacity: 0.72;
+  -webkit-mask: var(--img-ink-splat) 0 0 / 100% 200% no-repeat;
+  mask: var(--img-ink-splat) 0 0 / 100% 200% no-repeat;
 }
 
-#hud .trip-corner .trip-close {
-  font-size: 22px;
+#hud .trip-corner .trip-close::before {
+  -webkit-mask-position: 0 100%;
+  mask-position: 0 100%;
+}
+
+#hud .trip-corner .trip-wide {
+  margin-right: 14px;
+  padding: 0 26px 0 14px;
+  font-size: 23px;
+}
+
+#hud .trip-corner .trip-wide::before {
+  inset: -4px -14px -4px -10px;
+  background: #3a2a22;
+  opacity: 1;
+  -webkit-mask: var(--img-ink-stroke) 0 40% / 100% 600% no-repeat;
+  mask: var(--img-ink-stroke) 0 40% / 100% 600% no-repeat;
+}
+
+.trip-close .k {
+  position: absolute;
+  top: 17px;
+  left: 7px;
+  width: 30px;
+  height: 9px;
+  background: #eee4d0;
+  -webkit-mask: var(--img-ink-tick) 0 0 / 100% 100% no-repeat;
+  mask: var(--img-ink-tick) 0 0 / 100% 100% no-repeat;
+  transform: rotate(45deg);
+}
+
+.trip-close .k + .k {
+  transform: rotate(-47deg);
 }
 
 #hud .trip-corner button[hidden] {
@@ -68,9 +105,13 @@
 }
 
 #hud .trip-corner button:hover {
-  color: #ffd98c;
-  background-color: rgb(24 40 48 / 92%);
-  box-shadow: inset 0 0 0 1.5px #e8c882;
+  color: #ffd7a6;
+}
+
+#hud .trip-corner button:hover::before,
+#hud .trip-corner button:active::before {
+  background: #a3261b;
+  opacity: 1;
 }
 
 .trip-link {
@@ -78,13 +119,20 @@
   z-index: 2;
   top: calc(12px + env(safe-area-inset-top));
   left: 50%;
-  padding: 5px 16px;
-  color: #ffd98c;
-  font-size: 14px;
+  padding: 6px 30px 6px 20px;
+  color: #ffd7a6;
+  font: 400 21px/1.3 'Yeon Sung', 'Malgun Gothic', sans-serif;
   white-space: nowrap;
-  background: rgb(10 20 28 / 88%);
-  border-radius: 99px;
-  box-shadow: inset 0 0 0 1px rgb(232 200 130 / 45%);
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.trip-link::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -6px -16px -6px -12px;
+  background: #14100e;
+  -webkit-mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
+  mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
 }

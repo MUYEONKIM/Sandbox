@@ -1,5 +1,6 @@
 import { assetUrl } from '../../assetUrl';
 import { TRIP_ART as Art } from './art';
+import { ink } from './ink';
 import type { TripRun } from './run';
 
 /** 원정 화면들이 같이 쓰는 조각(2026-12-27 ui.ts에서 나눔): 얼굴, 서 있는 그림, 기술과 물건의 그림, 말 칸. 글자(HTML)로 돌려준다. */
@@ -128,7 +129,7 @@ export function tripKit(R: TripRun) {
   }
 
 
-  const box = (id: string, text: string, opts: readonly string[]) => `<div class="box" data-tone="${id}"><b class="nm">${name(id)}</b><p>${text}</p>${opts.length ? `<div class="opts">${opts.map((t, i) => `<button data-v="${i}">${t}</button>`).join('')}</div>` : ''}</div>`;
+  const box = (id: string, text: string, opts: readonly string[]) => `<div class="box">${ink('pool', 0, '', 'floor')}<b class="nm">${ink('stroke', 1)}<span>${name(id)}</span></b><p>${text}</p>${opts.length ? `<div class="opts">${opts.map((t, i) => `<button class="br" data-v="${i}">${ink('stroke', i * 2 + 3)}<span>${t}</span></button>`).join('')}</div>` : ''}</div>`;
 
   return { name, icon, giftIcon, itemIcon, face, stand, bust, setMood, low, bar, words, box };
 }

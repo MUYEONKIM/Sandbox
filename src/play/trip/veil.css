@@ -1,0 +1,36 @@
+/* 먹 장막(veil.ts): 맵과 창 모두의 앞. 덮는 동안에는 아무것도 눌리지 않고, 걷히기 시작하면 눌린다 */
+.ink-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.ink-veil.up {
+  pointer-events: none;
+}
+
+.ink-veil b {
+  position: absolute;
+  inset: 0;
+  background: #14100e;
+  opacity: 0;
+}
+
+/* 네 획: 끝의 거친 털은 화면 밖에 두고 위아래로 반쯤 겹친다 */
+.ink-veil i {
+  position: absolute;
+  left: -22%;
+  width: 150%;
+  height: 48%;
+  background: #14100e;
+  -webkit-mask: var(--img-ink-wide) 0 0 / 100% 200% no-repeat;
+  mask: var(--img-ink-wide) 0 0 / 100% 200% no-repeat;
+  will-change: transform;
+}
+
+.ink-veil i:nth-of-type(1) { top: -12%; }
+.ink-veil i:nth-of-type(2) { top: 14%; -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+.ink-veil i:nth-of-type(3) { top: 40%; }
+.ink-veil i:nth-of-type(4) { top: 66%; -webkit-mask-position: 0 100%; mask-position: 0 100%; }

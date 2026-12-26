@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { assetUrl } from '../assetUrl';
 import { depthOf, gridToWorld, keepDepth } from '../iso';
 import type { PlainPack, SpotKey } from '../net/plains';
+import { inkFont } from '../play/trip/inkFont';
 import type { HillSpots } from './hillMaps';
 import type { Tile, World } from './world';
 
@@ -46,9 +47,6 @@ const FRAMES: Readonly<Record<string, readonly [number, number, number, number]>
   minotaur: [0, 0, 101, 150],
 };
 
-/** 같은 그림에 든 이름판의 표식: 강적의 투구, 군주의 뿔 */
-const BADGES = { elite: [36, 200, 20, 22], lord: [57, 200, 21, 22] } as const;
-
 let reading: Promise<void> | null = null;
 /** 몬스터 그림 한 장을 읽는다(처음 한 번) */
 export function readyFoeArt(scene: Phaser.Scene): Promise<void> {
@@ -88,7 +86,7 @@ interface Mob extends PlainMob {
   readonly room: number;
   /** 내가 뒤에 있어 비쳐 보이는 중 */
   faded: boolean;
-  /** 이름까지 보이는지(아니면 마름모만) */
+  /** 이름까지 보이는지(아니면 붓 점만) */
   named: boolean;
   /** 1이면 화면 오른쪽을 본다 */
   flip: boolean;
@@ -117,64 +115,86 @@ const keyOf = (x: number, y: number) => x * 1000 + y;
 const cheb = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] as const;
 
-/** 이만큼(칸) 가까우면 이름이 보이고, 멀면 마름모만 보인다 */
+/** 이만큼(칸) 가까우면 이름이 보이고, 멀면 붓 점만 보인다 */
 const NAME_NEAR = 8;
 /** 이름은 나무와 밤 색보다 앞에 그린다(GameScene의 DEPTH_DARKNESS 위) */
 const TAG_DEPTH = 50_002;
 /** 큰 것 뒤에 내가 있을 때의 진하기 */
 const FADED = 0.45;
-const TAG_FONT = "700 13px 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
-/** 세기마다의 색. 판이 있는 둘은 테두리 색 */
-const COLORS = { weak: '#a9b5b6', calm: '#f4efe2', hard: '#ffb04a', danger: '#ff6f58', elite: '#ffb27a', lord: '#ff7a5c' } as const;
+/** 세기마다의 글씨 색(ink.css의 재, 뼈, 불, 멍보다 조금 붉은 것) */
+const COLORS = { weak: '#a89c8b', calm: '#eee4d0', hard: '#f59a45', danger: '#ff7257', elite: '#eee4d0', lord: '#eee4d0' } as const;
 type Look = keyof typeof COLORS;
 
 const lookOf = (pack: PlainPack): Look => (pack.spot.includes(':court:') ? 'lord' : pack.spot.includes(':pass:') ? 'elite' : pack.weak ? 'weak' : (pack.grade ?? 'calm'));
 
+/** 이름 밑에 까는 붓 자국(획 여섯 줄, 짧은 점)과 붓 글씨체. 맵에 들어올 때 읽고, 다 읽은 뒤에 이름을 그린다. 못 읽으면 글씨만 그린다 */
+const tagInk: { stroke?: HTMLImageElement; tick?: HTMLImageElement } = {};
+let inking: Promise<unknown> | null = null;
+export function readyTagInk(): Promise<unknown> {
+  const read = (name: 'stroke' | 'tick') =>
+    new Promise<void>((done) => {
+      const image = new Image();
+      image.onload = () => {
+        tagInk[name] = image;
+        done();
+      };
+      image.onerror = () => done();
+      image.src = assetUrl(`${import.meta.env.BASE_URL}sprites/trip/ink-${name}.webp`);
+    });
+  return (inking ??= Promise.all([read('stroke'), read('tick'), inkFont()]));
+}
+
+/** 붓 자국의 한 줄을 한 색으로 */
+function dab(g: CanvasRenderingContext2D, image: HTMLImageElement | undefined, row: number, rows: number, color: string, x: number, y: number, w: number, h: number, alpha = 1) {
+  if (!image) return;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w);
+  c.height = Math.ceil(h);
+  const k = c.getContext('2d')!;
+  const tall = image.height / rows;
+  k.drawImage(image, 0, tall * row, image.width, tall, 0, 0, c.width, c.height);
+  k.globalCompositeOperation = 'source-in';
+  k.fillStyle = color;
+  k.fillRect(0, 0, c.width, c.height);
+  g.globalAlpha = alpha;
+  g.drawImage(c, x, y);
+  g.globalAlpha = 1;
+}
+
 /**
- * 머리 위 표시: 마름모와 이름(외곽선만), 강적과 군주는 표식과 이름을 짙은 판에. 화면 크기 그대로 그려 두고 화면 배율만큼 줄여 놓으므로 어느 배율에서도 같은 크기로 또렷하다.
- * 같은 이름과 색은 한 텍스처를 같이 쓴다. name이 비면 마름모만.
+ * 머리 위 표시: 옅은 먹 자국 위의 붓글씨 이름, 강적과 군주는 붉은 획 위의 이름, 멀면 짧은 붓 점 하나(name이 빈 것).
+ * 화면 크기 그대로 그려 두고 화면 배율만큼 줄여 놓으므로 어느 배율에서도 같은 크기로 또렷하다. 같은 이름과 색은 한 텍스처를 같이 쓴다.
  */
 function tagTexture(scene: Phaser.Scene, look: Look, name: string) {
   const key = `plain-tag-${look}-${name}`;
   if (scene.textures.exists(key)) return key;
   const c = document.createElement('canvas');
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  const badge = look === 'elite' || look === 'lord' ? BADGES[look] : null;
-  g.font = TAG_FONT;
-  const wide = name ? Math.ceil(g.measureText(name).width) : 0;
-  c.width = badge ? wide + 44 : wide + (wide ? 22 : 14);
-  c.height = badge ? 28 : 18;
-  g.font = TAG_FONT;
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  const mid = c.height / 2;
-  if (badge) {
-    g.beginPath();
-    g.roundRect(1, 1, c.width - 2, c.height - 2, 13);
-    g.fillStyle = 'rgba(18,12,10,.8)';
-    g.fill();
-    g.strokeStyle = COLORS[look];
-    g.stroke();
-    const [x, y, w, h] = badge;
-    g.drawImage(scene.textures.get(TEXTURE).getSourceImage() as HTMLImageElement, x, y, w, h, 8, 3, w, h);
-    g.fillStyle = '#ffe9dc';
-    g.fillText(name, 33, mid + 1);
+  if (!name) {
+    c.width = 24;
+    c.height = 12;
+    dab(g, tagInk.tick, 0, 1, '#14100e', 0, 0, 24, 12);
+    dab(g, tagInk.tick, 0, 1, COLORS[look], 3, 3, 18, 6);
   } else {
-    g.fillStyle = COLORS[look];
-    g.strokeStyle = 'rgba(12,16,18,.9)';
+    const size = look === 'lord' ? 27 : look === 'elite' ? 23 : 18;
+    const big = size > 18;
+    const font = `400 ${size}px 'Yeon Sung', 'Malgun Gothic', sans-serif`;
+    g.font = font;
+    const wide = Math.ceil(g.measureText(name).width);
+    // 획의 왼쪽은 둥글고 오른쪽은 털이 길게 남는다.
+    const left = big ? 18 : 10;
+    c.width = wide + left + (big ? 36 : 20);
+    c.height = Math.round(size * (big ? 1.75 : 1.45));
+    const row = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 6;
+    dab(g, tagInk.stroke, row, 6, look === 'lord' ? '#a3261b' : look === 'elite' ? '#7c2118' : '#14100e', 0, 0, c.width, c.height, big ? 1 : 0.72);
+    g.font = font;
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
     g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(7, mid - 5);
-    g.lineTo(12, mid);
-    g.lineTo(7, mid + 5);
-    g.lineTo(2, mid);
-    g.closePath();
-    g.stroke();
-    g.fill();
-    if (name) {
-      g.strokeText(name, 17, mid + 1);
-      g.fillText(name, 17, mid + 1);
-    }
+    g.strokeStyle = big ? 'rgba(20,16,14,.55)' : 'rgba(20,16,14,.85)';
+    g.strokeText(name, left, c.height / 2 + 1);
+    g.fillStyle = COLORS[look];
+    g.fillText(name, left, c.height / 2 + 1);
   }
   scene.textures.addCanvas(key, c);
   return key;

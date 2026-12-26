@@ -2,12 +2,14 @@ import { assetUrl } from '../assetUrl';
 import type { TripRules } from '../game/tripRules';
 import type { PlainMe } from '../net/plains';
 import { TRIP_ART as Art } from '../play/trip/art';
+import { inkVars } from '../play/trip/ink';
+import { inkFont } from '../play/trip/inkFont';
 import { myFace } from '../play/trip/shell';
 import { element } from './dom';
 import './plainHud.css';
 
 /**
- * 평원을 걷는 동안의 체력과 챙긴 물건(2026-12-27): 얼굴 셋과 막대, 물건 그림. PC는 아래 막대 위 한 줄, 휴대폰은 왼쪽 위에 세로로 선다. 누르는 것이 없고 바뀔 때만 고친다.
+ * 평원을 걷는 동안의 체력과 챙긴 물건(2026-12-27): 얼굴 셋과 붓으로 그은 체력 줄, 물건 그림. PC는 아래 막대 위 한 줄, 휴대폰은 왼쪽 위에 세로로 선다. 누르는 것이 없고 바뀔 때만 고친다.
  * #hud의 바로 아래라 화면 표시 끄기(.ui-hidden)로 같이 숨는다.
  */
 export class PlainHud {
@@ -23,6 +25,9 @@ export class PlainHud {
   ) {
     this.box = element('plain-hud', root);
     root.classList.add('in-plain');
+    // [귀환하기]와 알림도 이 붓 자국을 쓴다(plainHud.css).
+    inkVars(root);
+    void inkFont();
     const url = (n: string) => `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`;
     this.box.style.setProperty('--plain-faces', url('faces'));
     this.box.style.setProperty('--plain-icons', url('icons'));

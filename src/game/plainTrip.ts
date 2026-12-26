@@ -3,12 +3,12 @@ import type { MateNote } from '../net/mates';
 import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
 import { TripError } from '../net/trip';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
+import { dropVeil, type Veil } from '../play/trip/veil';
 import { PlainHud } from '../ui/plainHud';
-import { BattleIntro, swirlKind } from './battleIntro';
 import { hillMap } from './hillMaps';
 import type { MapId } from './maps';
 import { isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS } from './plainMaps';
-import { PlainMobs, readyFoeArt, type MobsHost } from './plainMobs';
+import { PlainMobs, readyFoeArt, readyTagInk, type MobsHost } from './plainMobs';
 import type { PlaySpot } from './plays';
 import type { Tile, World } from './world';
 
@@ -25,6 +25,8 @@ const WINDOW_CALM_MS = 1200;
 const PAUSE_MS = 1000;
 const REFILL_MS = 1000;
 const ART_WAIT_MS = 1500;
+/** 져서 쉼터로 옮겨 가는 동안 장막을 덮고 기다리는 가장 긴 때 */
+const WAKE_WAIT_MS = 6000;
 /** 이만큼 조작이 없으면 몬스터가 다가와 닿아도 싸우지 않는다. 조작하면 바로 풀린다 */
 const IDLE_MS = 60_000;
 
@@ -69,7 +71,6 @@ export class PlainTrip {
   private calmUntil = 0;
   private seenAt = 0;
   private refillAt = 0;
-  private lastClosedAt = -Infinity;
   /** 길목을 아직 이기지 않은 동안 강적이 막아서는 칸들 */
   private bar: { spot: SpotKey; cells: Set<number>; at: number } | null = null;
   private tagsShown = true;
@@ -180,7 +181,7 @@ export class PlainTrip {
     const world = this.host.world();
     const here = () => this.host.world() === world;
     try {
-      const [book] = await Promise.all([this.book ?? this.load(), readyFoeArt(this.host.scene)]);
+      const [book] = await Promise.all([this.book ?? this.load(), readyFoeArt(this.host.scene), readyTagInk()]);
       if (!here() || !book || book.me.party.length < 2) return;
       this.raise(map, world, book);
     } catch {
@@ -329,24 +330,19 @@ export class PlainTrip {
     this.busy = true;
     mobs.hold(spot, true);
     host.halt();
-    const cam = host.scene.cameras.main.worldView;
-    const body = mobs.bodyOf(spot);
-    const at = body ? { x: (body.x - cam.x) / cam.width, y: (body.y - cam.y) / cam.height } : { x: 0.5, y: 0.5 };
-    const intro = new BattleIntro(host.scene.game, swirlKind(spot.includes(':field:') ? 'normal' : 'boss', this.lastClosedAt), at);
+    const veil = dropVeil(host.root());
     void this.windows().then((w) => w.warmFight(spot.split(':')[0] as PlainMapId, this.book?.me.party ?? [], pack.foes));
     try {
-      const [met] = await Promise.all([this.here(() => plainMeet(spot)), intro.done]);
+      const [met] = await Promise.all([this.here(() => plainMeet(spot)), veil.down]);
       if (met.won) {
         this.set(met.me);
         mobs.fall(spot);
-      } else await this.fight(spot, met, intro);
+      } else await this.fight(spot, met, veil);
     } catch (e) {
-      await intro.done;
       mobs.hold(spot, false);
       this.refused(e);
     } finally {
-      host.scene.game.loop.wake();
-      intro.leave();
+      void veil.lift();
       this.busy = false;
       this.calmUntil = performance.now() + BACK_CALM_MS;
     }
@@ -358,36 +354,39 @@ export class PlainTrip {
     if (!book?.me.fight || this.busy) return;
     this.busy = true;
     this.host.halt();
+    const veil = dropVeil(this.host.root());
     try {
       // 전투의 값은 전투를 시작할 때 정해진 것이라 서버에 다시 묻는다.
       const { spot } = book.me.fight;
-      const met = await this.here(() => plainMeet(spot));
+      const [met] = await Promise.all([this.here(() => plainMeet(spot)), veil.down]);
       if (met.won) this.set(met.me);
-      else await this.fight(spot, met, null);
+      else await this.fight(spot, met, veil);
     } catch (e) {
       if (e instanceof TripError && e.message !== 'failed') await this.load().catch(() => null);
       this.refused(e);
     } finally {
+      void veil.lift();
       this.busy = false;
       this.calmUntil = performance.now() + BACK_CALM_MS;
     }
   }
 
-  private async fight(spot: SpotKey, met: { run: NonNullable<PlainMe['fight']>['run']; rules: PlainBook['rules'] }, intro: BattleIntro | null) {
+  private async fight(spot: SpotKey, met: { run: NonNullable<PlainMe['fight']>['run']; rules: PlainBook['rules'] }, veil: Veil | null) {
     const { book, host, mobs } = this;
     if (!book) return;
     const { openPlainFight, warmFight } = await this.windows();
-    // 창이 빈 채로 뜨지 않게 그림이 읽힐 때까지 소용돌이에 머문다(길어도 ART_WAIT_MS).
+    // 창이 빈 채로 뜨지 않게 그림이 읽힐 때까지 장막을 덮은 채 기다린다(길어도 ART_WAIT_MS).
     const foes = met.run.state.fight?.foes.map((f) => f.kind) ?? [];
     await Promise.race([warmFight(spot.split(':')[0] as PlainMapId, book.me.party, foes), new Promise((r) => setTimeout(r, ART_WAIT_MS))]);
     book.me = { ...book.me, fight: { spot, run: met.run } };
     host.fighting(true);
     host.halt();
+    /** 맵으로 돌아올 때의 장막 */
+    let back: Veil | null = null;
     await new Promise<void>((resolve) => {
       let over: { me: PlainMe; won: boolean } | null = null;
       const shut = () => {
         host.fighting(false);
-        this.lastClosedAt = performance.now();
         mobs?.hold(spot, false);
         resolve();
         if (!over) return;
@@ -399,16 +398,21 @@ export class PlainTrip {
         }
       };
       this.open = openPlainFight(
-        { ...this.frame, cover: (on) => (host.cover(on), on || shut()) },
+        { ...this.frame, cover: (on) => (host.cover(on), on || shut()), leave: () => (back = dropVeil(host.root())).down },
         { ...book, rules: met.rules },
         (me, won, gains) => {
           over = { me, won };
           if (Object.values(gains).some((n) => n > 0)) host.affinityChanged();
         },
       );
-      host.scene.game.loop.wake();
-      intro?.leave();
+      void veil?.lift();
     });
+    if (!back) return;
+    // 졌으면 쉼터로 옮긴 뒤에 걷는다.
+    const until = performance.now() + WAKE_WAIT_MS;
+    const wake = book.me.gone[spot] ? null : (book.me.rest ?? 'duskfield');
+    while (wake && performance.now() < until && (host.map() !== wake || !host.free())) await new Promise((r) => setTimeout(r, 80));
+    void (back as Veil).lift();
   }
 
   private refused(e: unknown) {

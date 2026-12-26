@@ -2,9 +2,9 @@ import './window.css';
 import skin from './style.css?inline';
 import extra from './inner.css?inline';
 import inkSkin from './ink.css?inline';
-import fontKo from './font/yeon-sung-korean.woff2?url';
-import fontLatin from './font/yeon-sung-latin.woff2?url';
-import { INK_ART } from './ink';
+import { brushy } from './brush';
+import { ink, inkVars } from './ink';
+import { inkFont } from './inkFont';
 import { assetUrl } from '../../assetUrl';
 import { myBattleSheet } from '../../game/look';
 import { element } from '../../ui/dom';
@@ -17,17 +17,6 @@ import { byInput } from '../../ui/touch';
  * 원정 화면들의 창 틀(2026-12-27 open.ts에서 나눔): Shadow DOM, 글꼴, 오른쪽 위 단추 줄, 자판 막기, 뒤로 가기.
  * 화면을 가득 덮으므로 열려 있는 동안 게임 그리기를 쉬게 한다(cover).
  */
-let fonts: Promise<unknown> | null = null;
-/** 글꼴은 Shadow DOM 안에서 선언할 수 없어 문서에 넣는다. 처음 열 때 한 번 */
-function loadFonts() {
-  const face = (url: string, unicodeRange?: string) => {
-    const f = new FontFace('Yeon Sung', `url(${url}) format('woff2')`, { display: 'swap', ...(unicodeRange && { unicodeRange }) });
-    document.fonts.add(f);
-    return f.load();
-  };
-  fonts ??= Promise.all([face(fontKo), face(fontLatin, 'U+20-24F, U+2010-2044, U+2212')]).catch(() => undefined);
-}
-
 /** 내 얼굴 칸: 내 도트 모습의 위쪽 */
 export function myFace(): string {
   const sheet = myBattleSheet();
@@ -51,15 +40,17 @@ export interface TripShell {
 }
 
 export function tripShell(parent: HTMLElement, title: string, { help, cover }: { help: HelpId; cover?: (on: boolean) => void }): TripShell {
-  loadFonts();
+  void inkFont();
   const modal = new Modal(parent, 'trip', title);
   const stage = element('trip-stage', modal.box);
   const root = stage.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = `${skin}\n${extra}\n${inkSkin}`;
   root.append(style);
-  for (const n of ['icons', 'items', 'faces', 'fx', ...INK_ART]) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
+  for (const n of ['icons', 'items', 'faces', 'fx']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   stage.style.setProperty('--me', myFace());
+  inkVars(modal.box);
+  brushy(root);
 
   const link = element('trip-link', modal.box);
   link.hidden = true;
@@ -67,7 +58,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover }: {
   helpButton(corner, help, { place: 'inline', anchor: modal.box });
   const close = element('trip-close', corner, 'button') as HTMLButtonElement;
   close.type = 'button';
-  close.textContent = '×';
+  close.innerHTML = `${ink('tick')}${ink('tick')}`;
   close.setAttribute('aria-label', byInput('닫기 (Esc)', '닫기'));
   close.addEventListener('click', () => modal.close());
 

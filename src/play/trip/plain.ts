@@ -1,7 +1,9 @@
 import type { PlainBook, PlainMapId, PlainMe, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
+import { ink, INK_ART } from './ink';
 import { GLYPH, load, src, tripKit } from './kit';
+import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
 import { tripShell, type TripShell } from './shell';
 import { tripScreen, type TripScreen } from './ui';
@@ -19,6 +21,8 @@ export interface PlainWindowHost {
   cover(on: boolean): void;
   /** 전투의 배경에 얹을 밤 색(CSS) */
   shade?(): string;
+  /** 전투가 끝나 창을 닫기 전에 맵과의 사이를 덮는다(먹 장막). 다 덮이면 끝난다 */
+  leave?(): Promise<void>;
 }
 
 const windowOf = (shell: TripShell): PlainWindow => ({
@@ -32,7 +36,7 @@ const nothing = () => undefined;
 
 /** 전투로 넘어가는 동안 비어 보이지 않게 그림을 미리 읽는다 */
 export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
-  return Promise.all([...(map ? [BACKS[map]] : []), 'fx', 'icons', 'faces', 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
+  return Promise.all([...(map ? [BACKS[map]] : []), ...INK_ART, 'fx', 'icons', 'faces', 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };
@@ -40,9 +44,19 @@ const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-
 const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'bg-day', well: 'bg-day', thorn: 'bg-day' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(party: readonly string[]) {
-  for (const n of ['bg-camp', ...party.map((id) => `sit-${id}`)]) void load(n);
+  for (const n of ['bg-camp', ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
 }
 const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
+
+/** 화면이 바뀔 때 한 번: 바닥의 먹이 올라오고 이름과 획이 차례로 그어지고 얻은 것이 찍힌다. first가 아니면 바닥은 그대로 둔다 */
+function drawIn(screen: HTMLElement, first = true) {
+  const floor = screen.querySelector('.floor');
+  if (floor && first) rise(floor, 300);
+  const name = screen.querySelector('.box > .nm');
+  if (name && first) paint(name, 240, 120);
+  screen.querySelectorAll('.br').forEach((b, n) => paint(b, 240, (first ? 180 : 40) + n * 60, n % 2 === 1));
+  screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
+}
 
 /** 동료 둘 고르기. go가 끝나면 닫힌다(거절은 TripError) */
 export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[]) => Promise<void>): PlainWindow {
@@ -88,6 +102,7 @@ export function openPlainFight(host: PlainWindowHost, book: PlainBook, end: (me:
     }
     if (!me) return;
     const won = (me.gone[spot] ?? 0) > 0;
+    if (modal.isOpen) await host.leave?.();
     end(me, won, won ? run.gains : {});
     modal.close();
   };
@@ -124,7 +139,7 @@ export interface CampActions {
 export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampActions, healed: Record<string, number>): PlainWindow {
   const R = viewOf(book);
   const kit = tripKit(R);
-  const { name, face, icon, giftIcon, box, stand } = kit;
+  const { name, face, giftIcon, box, stand } = kit;
   const shell = tripShell(host.parent, '쉼터', { help: 'plains', cover: host.cover });
   const { modal, root, say } = shell;
   let picking: TripScreen | null = null;
@@ -176,9 +191,10 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
     say('');
     const { party, offer, bag } = act.me();
     screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}<i class="glow"></i></div>
-      ${note ? `<div class="mend">${note}</div>` : ''}${bag.length ? `<div class="bag">${bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>` : ''}
-      <div class="menu"><button data-v="talk">${icon('cup')}<b>이야기</b></button><button data-v="swap">${icon('stand')}<b>동료 바꾸기</b></button><button data-v="gift" ${offer.length ? '' : 'disabled'}>${icon('pack')}<b>물건 챙기기</b></button></div></section>`;
+      ${note ? `<div class="mend">${note}</div>` : ''}${bag.length ? `<div class="bag">${ink('stroke', 4)}${bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>` : ''}
+      <div class="menu">${ink('pool', 0, '', 'floor')}<button class="br" data-v="talk">${ink('stroke', 3)}<span>이야기</span></button><button class="br" data-v="swap">${ink('stroke', 0)}<span>동료 바꾸기</span></button><button class="br" data-v="gift" ${offer.length ? '' : 'disabled'}>${ink('stroke', 5)}<span>물건 챙기기</span></button></div></section>`;
     seated();
+    drawIn(screen);
     on('.menu button', (v) => (v === 'talk' ? who() : v === 'swap' ? swap() : gifts()));
   }
 
@@ -186,8 +202,9 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
     back.hidden = false;
     const { party } = act.me();
     screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}<i class="glow"></i></div>
-      <div class="menu">${party.map((id) => `<button data-v="${id}">${face(id)}<b>${name(id)}</b></button>`).join('')}</div></section>`;
+      <div class="menu">${ink('pool', 0, '', 'floor')}${party.map((id, n) => `<button class="br" data-v="${id}">${ink('stroke', n * 3 + 1)}<span>${name(id)}</span></button>`).join('')}</div></section>`;
     seated();
+    drawIn(screen, false);
     on('.menu button', (id) => void talk(id));
   }
 
@@ -196,8 +213,10 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
     if (!modal.isOpen) return;
     const n = act.me().tale[id];
     const tale = n === null || n === undefined ? null : R.words.tales[id]?.[n];
-    const show = (say: string, opts: string[], mood = '', extra = '') =>
-      (screen.innerHTML = `<section class="talk one"><div class="cast">${stand(id, mood)}</div>${box(id, say, opts)}${extra}</section>`);
+    const show = (say: string, opts: string[], mood = '', extra = '', first = true) => {
+      screen.innerHTML = `<section class="talk one"><div class="cast">${stand(id, mood)}</div>${box(id, say, opts)}${extra}</section>`;
+      drawIn(screen, first);
+    };
     if (!tale) return void show(R.line(id, 'again'), []);
     show(tale.say, tale.replies.map((r) => r.t));
     on('.opts button', (v) => {
@@ -205,7 +224,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
       void ask(async () => void (gain = await act.talk(id, +v))).then((ok) => {
         if (!ok) return;
         const reply = tale.replies[+v];
-        show(reply.a, [], reply.mood, gain > 0 ? `<div class="mend"><span>${face(id, 1)}<b>♥ +${gain}</b></span></div>` : '');
+        show(reply.a, [], reply.mood, gain > 0 ? `<div class="mend"><span>${ink('stroke', 2)}${face(id, 1)}<b>호감 +${gain}</b></span></div>` : '', false);
       });
     });
   }
@@ -214,11 +233,12 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
     back.hidden = false;
     screen.innerHTML = `<section class="camp taking"><div class="shelf"><h2>물건 챙기기</h2><div class="gifts">${act
       .me()
-      .offer.map((id) => {
+      .offer.map((id, n) => {
         const g = R.gift(id);
-        return `<button class="card" data-v="${id}" ${g.who ? `data-tone="${g.who}"` : ''}><span class="pic">${giftIcon(id)}</span><span class="t"><b>${g.name}</b><span>${g.text}</span></span>${g.who ? face(g.who) : ''}</button>`;
+        return `<button class="card br" data-v="${id}" ${g.who ? `data-tone="${g.who}"` : ''}>${ink('wide', n)}<span class="pic">${giftIcon(id)}</span><span class="t"><b>${g.name}</b><span>${g.text}</span></span>${g.who ? face(g.who) : ''}</button>`;
       })
       .join('')}</div></div></section>`;
+    drawIn(screen);
     on('.card', (id) =>
       void ask(() => act.take(id)).then((ok) => {
         if (!ok) return;
@@ -251,7 +271,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
   });
   const mended = Object.entries(healed).filter(([, n]) => n > 0);
   if (mended.length) sound.play('adv_heal');
-  scene(mended.map(([id, n]) => `<span>${face(id)}<b class="good">+${n}</b></span>`).join(''));
+  scene(mended.map(([id, n]) => `<span>${ink('stroke', id.length)}${face(id)}<b class="good">+${n}</b></span>`).join(''));
   return windowOf(shell);
 }
 
@@ -277,6 +297,7 @@ export function openPlainNook(
   const screen = app.querySelector<HTMLElement>('#screen')!;
   const show = (text: string, opts: string[], extra = '') => {
     screen.innerHTML = `<section class="talk one nook"><div class="cast">${stand(who)}</div>${box(who, text, opts)}${extra}</section>`;
+    drawIn(screen, opts.length > 0);
     const list = [...screen.querySelectorAll<HTMLButtonElement>('.opts button')];
     for (const b of list)
       b.onclick = async () => {
@@ -292,7 +313,7 @@ export function openPlainNook(
           show(
             what === 'a' ? event.got : event.passed,
             [],
-            `<div class="mend">${got.n < 0 && got.who ? `<span>${face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.gift ? `<span>${giftIcon(got.gift)}<b>${R.gift(got.gift).name}</b></span>` : ''}${got.n > 0 ? `<span>${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
+            `<div class="mend got">${got.gift ? `<span>${ink('splat', 1)}${giftIcon(got.gift)}<b>${R.gift(got.gift).name}</b></span>` : ''}${got.n < 0 && got.who ? `<span class="hurt">${ink('stroke', 2)}${face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.n > 0 ? `<span class="heal">${ink('stroke', 4)}${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
           );
         } catch (e) {
           if (!shell.modal.isOpen) return;

@@ -5,14 +5,25 @@
   left: 50%;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 18px;
   width: max-content;
-  padding: 6px 8px;
-  color: #f7ecd6;
-  background: rgb(31 21 16 / 72%);
-  border: 2px solid #1f1510;
+  padding: 7px 26px 7px 14px;
+  color: #eee4d0;
+  font-family: 'Yeon Sung', 'Malgun Gothic', sans-serif;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+/* 뒤에 번진 넓은 획 하나 */
+.plain-hud::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -14px -34px -14px -26px;
+  background: #14100e;
+  opacity: 0.86;
+  -webkit-mask: var(--img-ink-wide) 0 0 / 100% 200% no-repeat;
+  mask: var(--img-ink-wide) 0 0 / 100% 200% no-repeat;
 }
 
 .plain-row {
@@ -24,11 +35,11 @@
 .plain-face {
   width: 28px;
   height: 28px;
-  background: #2c1e16 var(--plain-faces) 0 0 / 600% 300% no-repeat;
+  background: var(--plain-faces) 0 0 / 600% 300% no-repeat;
 }
 
 .plain-face.me {
-  background: #2c1e16 var(--plain-me) center / contain no-repeat;
+  background: var(--plain-me) center / contain no-repeat;
   image-rendering: pixelated;
 }
 
@@ -37,26 +48,30 @@
 }
 
 .plain-hp {
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: 17px;
+  line-height: 1;
 }
 
 .plain-bar {
-  height: 6px;
-  overflow: hidden;
-  background: #2c1e16;
+  height: 9px;
+  background: #3a2a22;
+}
+
+.plain-bar,
+.plain-bar i {
+  -webkit-mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat;
+  mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat;
 }
 
 .plain-bar i {
   display: block;
   height: 100%;
-  background: #58c48d;
+  background: #7d9152;
   transform-origin: 0 50%;
 }
 
 .plain-bar i.low {
-  background: #f0523c;
+  background: #a3261b;
 }
 
 .plain-bag {
@@ -91,8 +106,8 @@
     left: 8px;
     display: grid;
     transform: none;
-    gap: 3px;
-    padding: 4px 6px;
+    gap: 4px;
+    padding: 6px 14px 6px 6px;
   }
 
   .plain-face {
@@ -105,11 +120,11 @@
   }
 
   .plain-hp {
-    font-size: 11px;
+    font-size: 16px;
   }
 
   .plain-bar {
-    height: 5px;
+    height: 8px;
   }
 
   .plain-bag {
@@ -120,4 +135,111 @@
     width: 22px;
     height: 22px;
   }
+}
+
+/* 화면 폭이 좁으면 세로로 서므로 획 대신 얼룩진 바닥 */
+@media (max-width: 999px), (pointer: coarse) {
+  .plain-hud::before {
+    inset: -10px -26px -12px -20px;
+    -webkit-mask: var(--img-ink-face) 0 50% / 100% 300% no-repeat;
+    mask: var(--img-ink-face) 0 50% / 100% 300% no-repeat;
+  }
+}
+
+/* 평원에 있는 동안의 [귀환하기], 알림, 귀환 확인 창도 붓 자국으로 */
+#hud.in-plain .hill-return .adv-hud-row {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+#hud.in-plain .hill-return .adv-hud-button,
+#hud.in-plain .adv-confirm .modal-button {
+  position: relative;
+  z-index: 0;
+  min-height: 44px;
+  margin: 0 12px;
+  padding: 0 22px 0 14px;
+  color: #eee4d0;
+  font: 400 23px/1 'Yeon Sung', 'Malgun Gothic', sans-serif;
+  background: none;
+  border: 0;
+  text-shadow: none;
+}
+
+#hud.in-plain .hill-return .adv-hud-button::before,
+#hud.in-plain .adv-confirm .modal-button::before,
+#hud.in-plain .toast::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px -16px -3px -12px;
+  background: #3a2a22;
+  -webkit-mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
+  mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
+}
+
+#hud.in-plain .adv-confirm .modal-button.primary::before {
+  background: #7c2118;
+  -webkit-mask-position: 0 20%;
+  mask-position: 0 20%;
+}
+
+#hud.in-plain .hill-return .adv-hud-button:hover::before,
+#hud.in-plain .hill-return .adv-hud-button:active::before,
+#hud.in-plain .adv-confirm .modal-button:hover::before,
+#hud.in-plain .adv-confirm .modal-button:active::before {
+  background: #a3261b;
+}
+
+#hud.in-plain .toast {
+  position: relative;
+  z-index: 0;
+  padding: 7px 34px 7px 22px;
+  color: #eee4d0;
+  font: 400 21px/1.25 'Yeon Sung', 'Malgun Gothic', sans-serif;
+  background: none;
+  border: 0;
+}
+
+#hud.in-plain .toast::before {
+  background: #14100e;
+  opacity: 0.88;
+  -webkit-mask-position: 0 80%;
+  mask-position: 0 80%;
+}
+
+#hud.in-plain .toast-title {
+  font-weight: 400;
+}
+
+#hud.in-plain .toast-detail {
+  color: #cdbda3;
+  font-size: 18px;
+}
+
+#hud.in-plain .modal.adv-confirm {
+  position: relative;
+  z-index: 0;
+  gap: 20px;
+  padding: 44px 40px 36px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+#hud.in-plain .modal.adv-confirm::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -30px -60px -34px -50px;
+  background: #14100e;
+  opacity: 0.94;
+  -webkit-mask: var(--img-ink-wide) 0 100% / 100% 200% no-repeat;
+  mask: var(--img-ink-wide) 0 100% / 100% 200% no-repeat;
+}
+
+#hud.in-plain .adv-confirm .modal-title {
+  color: #eee4d0;
+  font: 400 28px/1.3 'Yeon Sung', 'Malgun Gothic', sans-serif;
 }
