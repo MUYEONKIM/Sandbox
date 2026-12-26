@@ -398,6 +398,9 @@ function findFlakes(key: SpriteName): Flake[] {
   return flakes;
 }
 
+/** 눈송이를 키우는 배율의 아래 한도. 끝까지 축소하면 점이 작아지는 만큼 개수가 네 배가 되어(812 × 794에서 405 → 1,620개) 여기서 멈춘다. */
+const MIN_FLAKE_SCALE = 1.5;
+
 /**
  * 화면에 붙은 눈 두 겹(뒤 1초 14px·흔들림 ±4, 앞 30px·±8, 주기 6초)을 아래로 흘린다. 폭 620px 이하(휴대폰)는 뒤 한 겹만.
  * 눈송이만 작은 조각으로 그린다(2026-12-26). 예전에는 화면을 덮는 투명한 그림 두 장을 겹쳐서, 1920 × 1080에서 그래픽 카드가 한 프레임에 쓰는 시간의 절반 가까이를 썼다.
@@ -448,13 +451,14 @@ export class SnowFall {
   private lay() {
     const cam = this.scene.cameras.main;
     const { zoom } = cam;
+    const scale = Math.max(zoom, MIN_FLAKE_SCALE);
     for (const l of this.layers) {
-      l.box.setScale(zoom);
+      l.box.setScale(scale);
       l.flakes.clear();
-      // 화면에 붙은 것도 카메라 가운데를 축으로 배율만큼 커지므로, 보이는 폭은 화면 폭 ÷ 배율 ÷ 배율이다.
+      // 화면에 붙은 것도 카메라 가운데를 축으로 배율만큼 커지므로, 보이는 폭은 화면 폭 ÷ 카메라 배율 ÷ 눈송이 배율이다.
       const span = (size: number, tile: number) => {
-        const half = size / zoom / zoom / 2;
-        const mid = size / zoom / 2;
+        const half = size / zoom / scale / 2;
+        const mid = size / scale / 2;
         return { from: Math.floor((mid - half - l.sway) / tile) - 1, to: Math.floor((mid + half + l.sway) / tile) };
       };
       const across = span(cam.width, l.tile.w);

@@ -7,6 +7,7 @@ import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
 import { goldText, parseGold } from './game/gold';
 import { GameScene } from './game/GameScene';
+import { installQuickImages } from './game/quickImage';
 import { resumeMine } from './game/mine';
 import { Inventory } from './game/inventory';
 import { Keys } from './game/keys';
@@ -669,6 +670,7 @@ function enterGame(
   watchNewVersion(root);
   showWhatsNew(root, profile.id);
 
+  installQuickImages();
   new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
