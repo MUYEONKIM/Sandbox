@@ -272,7 +272,7 @@ export function openPlainNook(
   const app = document.createElement('div');
   app.id = 'app';
   app.dataset.at = 'talk';
-  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(NOOK_BACKS[book.nooks[spot] ?? ''] ?? 'bg-day')}" alt=""></div><main id="screen"></main>`;
+  app.innerHTML = `<div id="back" class="found" aria-hidden="true"><img class="on" src="${src(NOOK_BACKS[book.nooks[spot] ?? ''] ?? 'bg-day')}" alt=""></div><main id="screen"></main>`;
   shell.root.append(app);
   const screen = app.querySelector<HTMLElement>('#screen')!;
   const show = (text: string, opts: string[], extra = '') => {

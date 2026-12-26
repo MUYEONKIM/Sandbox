@@ -39,6 +39,9 @@
 .opts button { flex: 1; min-height: 52px; padding: 8px 18px; font-size: 16px; font-weight: 700; text-align: center; color: var(--cream); word-break: keep-all; background: linear-gradient(rgb(38 54 62 / 95%), rgb(16 28 36 / 95%)); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
 .opts button:hover, .opts button:focus-visible, .card:hover, .card:focus-visible { box-shadow: inset 0 0 0 1.5px var(--gold); outline: 0; } .opts button:active, .card:active { background: rgb(52 66 66 / 96%); } .opts button:disabled { opacity: .55; }
 
+/* 낯선 곳: 찾은 것이 그림의 가운데 오른쪽(63%)에 있어 사람은 왼쪽에 선다 */
+#back.found img { object-position: 62% 50%; } .talk.nook .pt { left: 31%; }
+
 /* 물건 고르기 */
 .gift { display: grid; grid-template-columns: 40% 1fr; } .gift .cast { position: relative; } .gift .pt { --w: min(36vw, 56vh); position: absolute; bottom: 0; } .gift .pt:first-child { left: -9%; z-index: 1; } .gift .pt:last-child { left: 36%; }
 .shelf { align-self: center; position: relative; z-index: 2; padding: 0 60px 0 40px; } .shelf h2 { margin-bottom: 16px; font-size: 26px; line-height: 1.2; color: var(--cream); text-shadow: 0 1px 4px #000; } .gifts { display: grid; gap: 12px; }
@@ -68,7 +71,7 @@
 @media (max-width: 1050px) { .gift .pt { --w: 39vw; } .gift .pt:first-child { left: -16%; } .gift .pt:last-child { left: 26%; } .shelf { padding: 0 28px 0 16px; } }
 @media (max-width: 699px) {
   .mend { top: 62px; gap: 5px; --s: 26px; } .mend span { padding: 3px 11px 3px 5px; font-size: 15px; }
-  .talk .pt { --w: min(58vh, 118vw); } .talk.one .pt { bottom: 120px; transform: none; } .talk.two .cast { gap: 0; } .talk.two .cast button { width: 50%; } .talk.two .pt { --w: 330px; margin-left: calc((100% - var(--w)) / 2); } .talk.two button > .nm { padding: 7px 18px; font-size: 17px; bottom: 40px; }
+  .talk .pt { --w: min(58vh, 118vw); } .talk.one .pt { bottom: 120px; transform: none; } .talk.nook .pt { --w: min(41vh, 84vw); left: 25%; } .talk.two .cast { gap: 0; } .talk.two .cast button { width: 50%; } .talk.two .pt { --w: 330px; margin-left: calc((100% - var(--w)) / 2); } .talk.two button > .nm { padding: 7px 18px; font-size: 17px; bottom: 40px; }
   .box { bottom: calc(14px + env(safe-area-inset-bottom)); } .box p { padding: 13px 16px; font-size: 16.5px; } .opts { flex-direction: column; gap: 8px; } .opts button { min-height: 50px; }
   .gift { grid-template: 40% 1fr / 1fr; } .gift .cast { overflow: hidden; } .gift .pt { --w: 58vw; bottom: auto; top: 6%; } .gift .pt:first-child { left: -2%; } .gift .pt:last-child { left: 46%; top: 9%; } .shelf { align-self: start; padding: 12px 14px; } .shelf h2 { margin-bottom: 10px; font-size: 21px; } .gifts { gap: 9px; } .card { gap: 12px; min-height: 96px; padding: 8px 14px; --s: 64px; } .card .pic { width: 66px; } .card .t { font-size: 14.5px; } .card .t b { font-size: 17.5px; } .card > .face { --s: 36px; }
   .ring { --h: min(54vh, 112vw); --low: 150px; } .sit.left { right: calc(50% + var(--h) * .01); } .sit.right { left: calc(50% + var(--h) * .01); }
@@ -77,6 +80,6 @@
 /* 가로로 든 휴대폰: 사람은 왼쪽, 말 칸은 오른쪽 */
 @media (max-height: 520px) and (min-width: 560px) {
   .ring { --h: 72vh; --low: 58px; } .camp { --deep: 120px; } .menu { bottom: 4px; } .menu button { flex-direction: row; justify-content: center; gap: 8px; width: 190px; min-height: 48px; padding: 2px 4px; --s: 40px; } .menu button + button::before { top: 10px; bottom: 10px; } .menu b { font-size: 16px; }
-  .talk.one .pt { left: 20%; bottom: 0; --w: 68vh; } .box { left: auto; right: 14px; bottom: 12px; width: 60%; transform: none; } .box p { min-height: 0; padding: 11px 16px; font-size: 15.5px; line-height: 1.5; } .opts { gap: 8px; padding-top: 8px; } .opts button { min-height: 46px; padding: 4px 12px; font-size: 15px; }
+  .talk.one .pt { left: 20%; bottom: 0; --w: 68vh; } #back.found img { object-position: 62% 25%; } .box { left: auto; right: 14px; bottom: 12px; width: 60%; transform: none; } .box p { min-height: 0; padding: 11px 16px; font-size: 15.5px; line-height: 1.5; } .opts { gap: 8px; padding-top: 8px; } .opts button { min-height: 46px; padding: 4px 12px; font-size: 15px; }
   .camp.taking .shelf { padding: 50px 14px 8px; } .shelf h2 { margin-bottom: 8px; font-size: 19px; } .camp .card { min-height: 0; gap: 4px; padding: 10px 12px; --s: 64px; } .camp .card .pic { width: 66px; } .camp .card .t { font-size: 14px; }
 }
