@@ -3,7 +3,7 @@
 :host {
   --ink: #14100e; --umber: #3a2a22; --bone: #eee4d0; --dun: #cdbda3; --ash: #a89c8b;
   --blood: #a3261b; --clot: #7c2118; --fire: #f08a35; --glow: #ffd7a6; --moss: #7d9152; --steel: #a9c3c9; --bruise: #ff9a7c;
-  --head: 'Yeon Sung', 'Nanum Brush Script', 'Batang', serif; --body: 'Yeon Sung', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --head: 'Do Hyeon', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; --body: 'Do Hyeon', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
 }
 .k { position: absolute; inset: 0; pointer-events: none; background: var(--c, var(--ink)); -webkit-mask: var(--m) 0 var(--y, 0) / 100% var(--h, 100%) no-repeat; mask: var(--m) 0 var(--y, 0) / 100% var(--h, 100%) no-repeat; }
 .k-stroke { --m: var(--img-ink-stroke); --h: 600%; --y: calc(var(--n) * 20%); }

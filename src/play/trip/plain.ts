@@ -41,7 +41,7 @@ export function warmFight(map: PlainMapId | null, party: readonly string[], foes
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };
 /** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'bg-day', well: 'bg-day', thorn: 'bg-day' };
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(party: readonly string[]) {
   for (const n of ['bg-camp', ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
@@ -149,12 +149,12 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
   const app = document.createElement('div');
   app.id = 'app';
   app.dataset.at = 'camp';
-  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src('bg-camp')}" alt=""><i class="warm"></i></div><div class="motes" aria-hidden="true">${MOTES}</div><main id="screen"></main>`;
+  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src('bg-camp')}" alt=""><i class="blaze"></i></div><div class="motes" aria-hidden="true">${MOTES}</div><main id="screen"></main>`;
   root.append(app);
   const screen = app.querySelector<HTMLElement>('#screen')!;
   const back = shell.button('돌아가기', '쉼터로 돌아가기', () => scene());
   /** 고를 것 한 줄: 불씨와 글(camp.css) */
-  const lit = (v: string, text: string, off = false) => `<button class="lit" data-v="${v}" ${off ? 'disabled' : ''}><i class="seed"></i><span>${text}</span></button>`;
+  const lit = (v: string, text: string, off = false) => `<button class="ember" data-v="${v}" ${off ? 'disabled' : ''}><i class="seed"></i><span>${text}</span></button>`;
   const MIST = '<i class="mist"></i>';
   const seat = (id: string, at: string) => `<div class="sit ${at}" data-id="${id}"><img src="${src(`sit-${id}`)}" alt="" draggable="false"></div>`;
   /** 앉은 그림은 다 읽힌 뒤에만 보인다. 못 읽으면 자리를 비운다 */
@@ -242,7 +242,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
       .me()
       .offer.map((id) => {
         const g = R.gift(id);
-        return `<button class="lit thing" data-v="${id}"><span class="pic">${giftIcon(id)}</span><span class="t"><b>${g.name}</b><span>${g.text}</span></span>${g.who ? face(g.who) : ''}</button>`;
+        return `<button class="ember thing" data-v="${id}"><span class="pic">${giftIcon(id)}</span><span class="t"><b>${g.name}</b><span>${g.text}</span></span>${g.who ? face(g.who) : ''}</button>`;
       })
       .join('')}</div></div></section>`;
     on('.thing', (id) =>

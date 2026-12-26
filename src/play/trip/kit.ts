@@ -78,8 +78,8 @@ export function tripKit(R: TripRun) {
     return g.skill ? `<span class="plus">${icon(g.skill)}${GLYPH.boost}</span>` : icon(id);
   };
   const itemIcon = (id: string) => `<i class="ic st" style="${maskAt(Art.states[id] ?? Art.states.salve, 5, 3)}"></i>`;
-  /** mood: 0 보통, 1 웃음, 2 힘듦 */
-  const face = (id: string, mood = 0) => (id === 'me' ? '<i class="face me" data-tone="me"></i>' : `<i class="face" data-tone="${id}" style="${cell(CREW.indexOf(id) + mood * 6, 6, 3)}"></i>`);
+  /** mood: 0 보통, 1 웃음, 2 힘듦. 나는 전투 아래 칸과 같은 그림에서 머리만 보인다 */
+  const face = (id: string, mood = 0) => (id === 'me' ? `<i class="face me" style="background-image:url(${src('me')})"></i>` : `<i class="face" data-tone="${id}" style="${cell(CREW.indexOf(id) + mood * 6, 6, 3)}"></i>`);
   const stand = (id: string, mood = '') => `<div class="pt" data-id="${id}"><img src="${src(id)}" alt="" draggable="false">${id === 'me' ? '' : `<i class="mood" ${mood ? `data-mood="${mood}" style="background-image:url(${src(`mood-${id}`)})"` : ''}></i>`}</div>`;
   /** 얼굴이 크게 보이는 칸의 그림. 머리 높이는 CSS의 --hh */
   const bust = (id: string) => {

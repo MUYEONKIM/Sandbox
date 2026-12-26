@@ -2,7 +2,7 @@
    아래에는 밤색이 물에 풀리듯 번지고, 고를 말은 작은 불씨 하나, 가리키거나 누르면 등불 빛이 천천히 번진다 */
 :host(.calm) { --honey: #f7cf93; --cream: #fdeccb; --bark: #2b1d18; }
 #app[data-at=camp] #back img { object-position: 51% 100%; }
-.warm { position: absolute; inset: 0; background: radial-gradient(70% 46% at 50% 76%, rgb(255 168 84 / .4), transparent 70%); pointer-events: none; animation: breathe 5.2s ease-in-out infinite; }
+.blaze { position: absolute; inset: 0; background: radial-gradient(70% 46% at 50% 76%, rgb(255 168 84 / .4), transparent 70%); pointer-events: none; animation: breathe 5.2s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { opacity: .72; } 22% { opacity: 1; } 45% { opacity: .8; } 68% { opacity: .95; } }
 .motes { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; } .motes i { position: absolute; bottom: 30%; width: 4px; height: 4px; border-radius: 50%; background: #ffc27a; opacity: 0; animation: mote 7.2s linear infinite; }
 @keyframes mote { 0% { opacity: 0; transform: none; } 5% { opacity: .95; transform: translate(6px, -34px); } 24% { opacity: .6; transform: translate(-10px, -170px); } 36%, 100% { opacity: 0; transform: translate(9px, -250px); } }
@@ -11,11 +11,11 @@
 
 .mist { position: absolute; inset: auto -40px -20px; z-index: -1; background: var(--bark); -webkit-mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; pointer-events: none; }
 /* 고를 것 한 줄: 불씨, 글, 뒤로 번지는 빛 */
-.lit { position: relative; z-index: 0; display: flex; align-items: center; gap: 16px; min-height: 62px; padding: 4px 16px 4px 12px; color: var(--cream); line-height: 1.35; text-align: left; word-break: keep-all; animation: appear .7s ease-in-out both; } .lit:nth-of-type(2) { animation-delay: .14s; } .lit:nth-of-type(3) { animation-delay: .28s; }
-.lit::before { content: ''; position: absolute; z-index: -1; left: -50px; right: -30px; top: 50%; height: 118px; margin-top: -59px; background: radial-gradient(closest-side, rgb(255 176 92 / .6), rgb(255 170 86 / .26) 55%, transparent); opacity: 0; transition: opacity .5s ease-in-out; pointer-events: none; }
-.lit.on::before, .lit:focus-visible::before { opacity: 1; } @media (hover: hover) { .lit:hover:not(:disabled)::before { opacity: 1; } } .lit:active:not(:disabled)::before { opacity: 1; }
-.lit:focus-visible { outline: 0; } .lit:disabled:not(.on) { opacity: .55; }
-.seed { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #ffc06a; box-shadow: 0 0 12px 4px rgb(255 160 70 / .65); animation: seed 6s ease-in-out infinite; } .lit:nth-of-type(2) .seed { animation-delay: -2.4s; } .lit:nth-of-type(3) .seed { animation-delay: -4.1s; } .lit:disabled:not(.on) .seed { animation: none; opacity: .4; box-shadow: none; }
+.ember { position: relative; z-index: 0; display: flex; align-items: center; gap: 16px; min-height: 62px; padding: 4px 16px 4px 12px; color: var(--cream); line-height: 1.35; text-align: left; word-break: keep-all; animation: appear .7s ease-in-out both; } .ember:nth-of-type(2) { animation-delay: .14s; } .ember:nth-of-type(3) { animation-delay: .28s; }
+.ember::before { content: ''; position: absolute; z-index: -1; left: -50px; right: -30px; top: 50%; height: 118px; margin-top: -59px; background: radial-gradient(closest-side, rgb(255 176 92 / .6), rgb(255 170 86 / .26) 55%, transparent); opacity: 0; transition: opacity .5s ease-in-out; pointer-events: none; }
+.ember.on::before, .ember:focus-visible::before { opacity: 1; } @media (hover: hover) { .ember:hover:not(:disabled)::before { opacity: 1; } } .ember:active:not(:disabled)::before { opacity: 1; }
+.ember:focus-visible { outline: 0; } .ember:disabled:not(.on) { opacity: .55; }
+.seed { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #ffc06a; box-shadow: 0 0 12px 4px rgb(255 160 70 / .65); animation: seed 6s ease-in-out infinite; } .ember:nth-of-type(2) .seed { animation-delay: -2.4s; } .ember:nth-of-type(3) .seed { animation-delay: -4.1s; } .ember:disabled:not(.on) .seed { animation: none; opacity: .4; box-shadow: none; }
 @keyframes seed { 0%, 100% { opacity: .55; transform: none; } 25% { opacity: .85; transform: translate(2px, -3px); } 50% { opacity: 1; transform: translate(-2px, -1px); } 75% { opacity: .8; transform: translate(1px, 2px); } }
 
 /* 둘러앉은 장면 */
@@ -23,7 +23,7 @@
 .ring { position: absolute; inset: 0; --h: min(66vh, 62vw); --low: 92px; }
 .sit { position: absolute; bottom: var(--low); width: calc(var(--h) * .667); height: var(--h); } .sit img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; visibility: hidden; } .sit img.seen { visibility: visible; }
 .sit.left { right: calc(50% + var(--h) * .13); } .sit.right { left: calc(50% + var(--h) * .13); } .sit.right img { transform: scaleX(-1); }
-.menu { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 26px; padding: 0 30px calc(16px + env(safe-area-inset-bottom)); } .menu .mist { height: 230px; } .menu .lit { min-width: 170px; font-size: 27px; white-space: nowrap; }
+.menu { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 26px; padding: 0 30px calc(16px + env(safe-area-inset-bottom)); } .menu .mist { height: 230px; } .menu .ember { min-width: 170px; font-size: 27px; white-space: nowrap; }
 .camp > .bag { position: absolute; left: 22px; top: 16px; z-index: 3; }
 
 /* 얻은 것과 찬 체력: 바탕 없이 천천히 나타난다 */
@@ -36,7 +36,7 @@
 
 /* 물건 챙기기 */
 .camp.taking { display: grid; place-items: center; background: linear-gradient(rgb(43 29 24 / .35), rgb(43 29 24 / .82) 30%, rgb(43 29 24 / .82) 75%, rgb(43 29 24 / .5)); animation: appear .4s ease-in-out; } .camp.taking .shelf { width: min(560px, 100%); padding: 60px 30px 24px; }
-:host(.calm) .shelf h2 { margin: 0 0 12px 12px; color: var(--honey); text-shadow: none; } :host(.calm) .gifts { gap: 10px; } .lit.thing { gap: 18px; min-height: 100px; --s: 74px; } .thing .pic { flex: none; width: 76px; line-height: 0; } .thing .t { flex: 1; min-width: 0; font-size: 20px; line-height: 1.35; color: #e3cfae; } .thing .t b { display: block; font-size: 28px; line-height: 1.3; color: var(--cream); } .thing > .face { --s: 44px; }
+:host(.calm) .shelf h2 { margin: 0 0 12px 12px; color: var(--honey); text-shadow: none; } :host(.calm) .gifts { gap: 10px; } .ember.thing { gap: 18px; min-height: 100px; --s: 74px; } .thing .pic { flex: none; width: 76px; line-height: 0; } .thing .t { flex: 1; min-width: 0; font-size: 20px; line-height: 1.35; color: #e3cfae; } .thing .t b { display: block; font-size: 28px; line-height: 1.3; color: var(--cream); } .thing > .face { --s: 44px; }
 
 /* 표식은 꿀빛 한 색, 얼굴은 붓으로 오리지 않고 둥글게 */
 :host(.calm) .thing .pic, :host(.calm) .bag { color: var(--honey); } :host(.calm) .face { -webkit-mask: none; mask: none; border-radius: 50%; }
@@ -47,16 +47,16 @@
 :host(.calm) .kit > .k { background: var(--bark); -webkit-mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; }
 :host(.calm) .go::before { background: radial-gradient(closest-side, rgb(255 176 92 / .7), rgb(255 170 86 / .3) 60%, transparent); -webkit-mask: none; mask: none; inset: -14px -20px; transform: none; opacity: .75; transition: opacity .4s ease-in-out; } :host(.calm) .go:hover::before { opacity: 1; } :host(.calm) .go:disabled::before { opacity: 0; }
 
-@media (min-height: 900px) and (min-width: 1200px) { .menu { gap: 60px; padding-bottom: 28px; } .menu .lit { min-width: 210px; font-size: 33px; } .menu .mist { height: 290px; } .ring { --low: 118px; } }
+@media (min-height: 900px) and (min-width: 1200px) { .menu { gap: 60px; padding-bottom: 28px; } .menu .ember { min-width: 210px; font-size: 33px; } .menu .mist { height: 290px; } .ring { --low: 118px; } }
 @media (max-width: 699px) {
   .ring { --h: min(54vh, 112vw); --low: 128px; } .sit.left { right: calc(50% + var(--h) * .01); } .sit.right { left: calc(50% + var(--h) * .01); }
-  .menu { gap: 0; padding: 0 8px calc(20px + env(safe-area-inset-bottom)); justify-content: space-evenly; } .menu .lit { min-width: 0; gap: 9px; padding: 4px 6px; font-size: 22px; } .menu .lit::before { left: -24px; right: -18px; } .menu .seed { width: 9px; height: 9px; }
-  .camp > .bag { top: 60px; left: 14px; --s: 32px; } .camp.taking .shelf { align-self: center; padding: 62px 18px 16px; } .lit.thing { gap: 14px; min-height: 88px; --s: 60px; } .thing .pic { width: 62px; } .thing .t { font-size: 17.5px; } .thing .t b { font-size: 24px; } .thing > .face { --s: 38px; }
+  .menu { gap: 0; padding: 0 8px calc(20px + env(safe-area-inset-bottom)); justify-content: space-evenly; } .menu .ember { min-width: 0; gap: 9px; padding: 4px 6px; font-size: 22px; } .menu .ember::before { left: -24px; right: -18px; } .menu .seed { width: 9px; height: 9px; }
+  .camp > .bag { top: 60px; left: 14px; --s: 32px; } .camp.taking .shelf { align-self: center; padding: 62px 18px 16px; } .ember.thing { gap: 14px; min-height: 88px; --s: 60px; } .thing .pic { width: 62px; } .thing .t { font-size: 17.5px; } .thing .t b { font-size: 24px; } .thing > .face { --s: 38px; }
   :host(.calm) .box .mist { top: -120px; } :host(.calm) .box > .nm { font-size: 29px; } :host(.calm) .opts { gap: 4px; margin-left: -10px; } :host(.calm) .opts button { min-height: 58px; font-size: 23px; }
 }
 @media (max-height: 520px) and (min-width: 560px) {
-  .ring { --h: 72vh; --low: 56px; } .menu { padding-bottom: 6px; } .menu .mist { height: 150px; } .menu .lit { min-height: 50px; font-size: 24px; } .lit::before { height: 90px; margin-top: -45px; }
+  .ring { --h: 72vh; --low: 56px; } .menu { padding-bottom: 6px; } .menu .mist { height: 150px; } .menu .ember { min-height: 50px; font-size: 24px; } .ember::before { height: 90px; margin-top: -45px; }
   :host(.calm) .box .mist { top: -60px; left: -42vw; } :host(.calm) .box > .nm { margin-bottom: 4px; font-size: 26px; } :host(.calm) .opts { gap: 2px 14px; padding-top: 6px; } :host(.calm) .opts button { min-height: 50px; font-size: 21px; }
-  .camp.taking .shelf { padding: 6px 30px; } :host(.calm) .shelf h2 { margin-bottom: 2px; } :host(.calm) .gifts { gap: 2px; } .lit.thing { min-height: 80px; --s: 56px; } .thing .pic { width: 58px; } .thing .t { font-size: 17.5px; } .thing .t b { font-size: 23px; }
+  .camp.taking .shelf { padding: 6px 30px; } :host(.calm) .shelf h2 { margin-bottom: 2px; } :host(.calm) .gifts { gap: 2px; } .ember.thing { min-height: 80px; --s: 56px; } .thing .pic { width: 58px; } .thing .t { font-size: 17.5px; } .thing .t b { font-size: 23px; }
 }
-@media (prefers-reduced-motion: reduce) { .warm, .seed { animation: none; } .motes { display: none; } }
+@media (prefers-reduced-motion: reduce) { .blaze, .seed { animation: none; } .motes { display: none; } }
