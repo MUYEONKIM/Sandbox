@@ -192,8 +192,8 @@ export const CITYMARKET: HillMap = {
     { sprite: 'city/mk-firewood', x: 29, y: 23, w: 2, d: 1 },
   ],
   buildings: [
-    { sprite: 'city/mk-noodle', x: 13, y: 3, w: 5, d: 4, name: '국숫집', door: { to: 'mk_noodle', face: 'y', at: 2 } },
-    { sprite: 'city/mk-pantry', x: 16, y: 14, w: 4, d: 3, name: '식재료 가게', door: { to: 'mk_pantry', face: 'y', at: 2 } },
+    { sprite: 'city/mk-noodle', x: 13, y: 3, w: 5, d: 4, name: '국숫집', door: { to: 'mk_noodle', face: 'y', at: 2, nudge: -7 } },
+    { sprite: 'city/mk-pantry', x: 16, y: 14, w: 4, d: 3, name: '식재료 가게', door: { to: 'mk_pantry', face: 'y', at: 2, nudge: -21 } },
   ],
   stops: [{ name: '시장 입구', x: 28, y: 3, stand: [29, 3], sprite: 'city/tw-stop' }],
   pieces: [

@@ -362,7 +362,7 @@ export const CITYARTS: HillMap = {
   ],
   buildings: [
     { sprite: 'city/ar-library', x: 12, y: 3, w: 11, d: 5, name: '도서관', door: { to: 'arts_library', face: 'y', at: 5 } },
-    { sprite: 'city/ar-gallery-x', x: 3, y: 15, w: 5, d: 7, name: '미술관', door: { to: 'arts_gallery', face: 'x', at: 3 } },
+    { sprite: 'city/ar-gallery-x', x: 3, y: 15, w: 5, d: 7, name: '미술관', door: { to: 'arts_gallery', face: 'x', at: 3, nudge: 4 } },
   ],
   stops: [{ name: '문화 거리', x: 20, y: 30, stand: [19, 30], sprite: 'city/tw-stop' }],
   outland: { fog: 0xe6e6da, flat: true, square: true, woods: [['town/street-tree', 5], ['work-fruittree', 3], ['oaktree', 2], ['ruin/fm-poplar', 2], ['land/ct-far-a', 1], ['land/ct-far-b-x', 1], ['land/ct-far-c', 1], ['land/ct-far-d-x', 1]], brush: ['work-bush'], cover: 0.42 },

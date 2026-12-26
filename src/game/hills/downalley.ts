@@ -175,7 +175,7 @@ export const DOWNALLEY: HillMap = {
     { sprite: 'city/dn-block-b', x: 3, y: 14, w: 3, d: 3 },
   ],
   buildings: [
-    { sprite: 'city/dn-casino', x: 8, y: 16, w: 4, d: 4, name: '인생한방 도박장', door: { to: 'casino', face: 'y', at: 1 } },
+    { sprite: 'city/dn-casino', x: 8, y: 16, w: 4, d: 4, name: '인생한방 도박장', door: { to: 'casino', face: 'y', at: 1, nudge: 10 } },
   ],
   pieces: [
     { id: 'street_lamp', x: 6, y: 5, look: 'homes_lamp' },

@@ -40,7 +40,7 @@ export const CITYTOWER: HillMap = {
     { side: 'south', from: 23, width: 3 },
   ],
   buildings: [
-    { sprite: 'city/tw-tower', x: 23, y: 6, w: 4, d: 4, name: '전망 타워', door: { to: 'tw_lobby', face: 'y', at: 1 } },
+    { sprite: 'city/tw-tower', x: 23, y: 6, w: 4, d: 4, name: '전망 타워', door: { to: 'tw_lobby', face: 'y', at: 1, nudge: 18 } },
     { sprite: 'city/tw-station', x: 14, y: 51, w: 4, d: 5, name: '아래 승강장', door: { to: 'tw_low', face: 'y', at: 2 } },
     { sprite: 'city/tw-upper', x: 14, y: 9, w: 4, d: 5, name: '위 승강장', door: { to: 'tw_up', face: 'x', at: 2 } },
   ],

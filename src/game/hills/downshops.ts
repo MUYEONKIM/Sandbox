@@ -195,9 +195,9 @@ export const DOWNSHOPS: HillMap = {
   ],
   buildings: [
     { sprite: 'clinic', x: 3, y: 8, w: 4, d: 4, name: '성형외과', door: { to: 'clinic', face: 'y', at: 1, swing: { w: 14, h: 25, x: 24, y: 62, row: 266 } } },
-    { sprite: 'city/dn-photo', x: 9, y: 8, w: 4, d: 4, name: '사진관', door: { to: 'down_photo', face: 'y', at: 1 } },
-    { sprite: 'city/dn-wear', x: 23, y: 8, w: 5, d: 4, name: '옷 가게', door: { to: 'down_wear', face: 'y', at: 2 } },
-    { sprite: 'city/dn-arcade', x: 30, y: 8, w: 5, d: 4, name: '오락실', door: { to: 'down_arcade', face: 'y', at: 2 } },
+    { sprite: 'city/dn-photo', x: 9, y: 8, w: 4, d: 4, name: '사진관', door: { to: 'down_photo', face: 'y', at: 1, nudge: 6 } },
+    { sprite: 'city/dn-wear', x: 23, y: 8, w: 5, d: 4, name: '옷 가게', door: { to: 'down_wear', face: 'y', at: 2, nudge: 5 } },
+    { sprite: 'city/dn-arcade', x: 30, y: 8, w: 5, d: 4, name: '오락실', door: { to: 'down_arcade', face: 'y', at: 2, nudge: 7 } },
   ],
   pieces: [
     { id: 'bush', x: 2, y: 22 },

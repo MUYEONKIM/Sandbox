@@ -88,7 +88,7 @@ export const CITYRIVER: HillMap = {
     { sprite: 'city/dn-bikes', x: 34, y: 15, w: 2, d: 1 },
   ],
   buildings: [
-    { sprite: 'city/rv-cafe', x: 28, y: 17, w: 5, d: 4, name: '강변 카페', door: { to: 'river_cafe', face: 'y', at: 2 } },
+    { sprite: 'city/rv-cafe', x: 28, y: 17, w: 5, d: 4, name: '강변 카페', door: { to: 'river_cafe', face: 'y', at: 2, nudge: 20 } },
   ],
   pieces: [
     { id: 'rd_bench_wood_2', x: 26, y: 19 },

@@ -401,7 +401,7 @@ export const CITYDOWN: HillMap = {
     { sprite: 'city/hm-hoard', x: 21, y: 33, w: 1, d: 1 },
   ],
   buildings: [
-    { sprite: 'city/dn-clock', x: 8, y: 7, w: 5, d: 5, name: '모퉁이 카페', door: { to: 'down_cafe', face: 'y', at: 2 } },
+    { sprite: 'city/dn-clock', x: 8, y: 7, w: 5, d: 5, name: '모퉁이 카페', door: { to: 'down_cafe', face: 'y', at: 2, nudge: 5 } },
     { sprite: 'exchange', x: 23, y: 6, w: 6, d: 6, name: '증권거래소', door: { to: 'exchange', face: 'y', at: 2, swing: { w: 22, h: 43, x: 39, y: 178, row: 149 } } },
   ],
   stops: [{ name: '번화가 사거리', x: 31, y: 14, stand: [31, 13], sprite: 'city/tw-stop' }],

@@ -484,8 +484,8 @@ export const CITYGATE: HillMap = {
     { sprite: 'city/dn-flowerstall', x: 34, y: 12, w: 2, d: 1 },
   ],
   buildings: [
-    { sprite: 'city/gt-station', x: 5, y: 2, w: 10, d: 5, name: '역', door: { to: 'gate_station', face: 'y', at: 4 } },
-    { sprite: 'city/gt-depot', x: 27, y: 19, w: 6, d: 4, name: '버스 종점 대합실', door: { to: 'gate_bus', face: 'y', at: 2 } },
+    { sprite: 'city/gt-station', x: 5, y: 2, w: 10, d: 5, name: '역', door: { to: 'gate_station', face: 'y', at: 4, nudge: 8 } },
+    { sprite: 'city/gt-depot', x: 27, y: 19, w: 6, d: 4, name: '버스 종점 대합실', door: { to: 'gate_bus', face: 'y', at: 2, nudge: -14 } },
   ],
   stops: [{ name: '역 앞 종점', x: 22, y: 23, stand: [22, 24], sprite: 'city/tw-stop' }],
   pieces: [
