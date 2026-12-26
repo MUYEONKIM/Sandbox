@@ -8,7 +8,8 @@ import { depthOf, gridToWorld } from '../iso';
  * - 회전목마: 몸통 그림 한 장 위에 말 그림들을 타원으로 돌린다. 뒤쪽 말은 가운데 기둥 조각 뒤로, 모든 말은 지붕 조각 아래로 간다(같은 그림을 잘라 덧그림).
  * - 관람차: 바퀴(테, 살, 다리)는 캔버스 한 장에 다시 그리고 곤돌라는 작은 그림들을 테 위로 옮긴다. 화면을 돌려도 칸 좌표에서 셈하므로 그대로 맞는다.
  * - 성능: 화면 밖이면 아무것도 하지 않는다. 화면 안에서도 정해진 간격(STEP_MS)마다만 자리를 옮기고 바퀴를 다시 그린다.
- * - 탈것(HillRide.spin): 탄 사람의 말이나 곤돌라 자리는 spot()이 준다. 타는 동안 그 자리의 그림은 숨기고 cityTransit의 탈것 그림이 대신 간다.
+ * - 탈것(HillRide.spin): 탄 사람의 말이나 곤돌라 자리는 spot()이 준다. 타는 동안 그 자리의 그림은 숨기고(hold) rideView.ts의 탈것 그림이 대신 간다.
+ * - 도는 각도는 서버 시각으로 셈한다(2026-12-26). 그래서 어느 화면에서나 같은 말과 곤돌라가 같은 자리에 있고, 탄 사람은 자리 번호만 알리면 된다.
  */
 export interface FairSet {
   /** 아치 문: (x, y)부터 x로 w칸. 양 끝 칸은 기둥이라 맵 자료에서 막고 가운데로 지난다. */
@@ -116,7 +117,8 @@ interface Carousel {
   bulbs: Phaser.GameObjects.Image;
   flow: number;
   step: number;
-  ridden: number;
+  /** 사람이 탄 말들: 번호 → 탄 수(원래 그림을 숨긴다) */
+  held: Map<number, number>;
 }
 
 interface Wheel {
@@ -133,7 +135,9 @@ interface Wheel {
   glows: Phaser.GameObjects.Image[];
   flow: number;
   step: number;
-  ridden: number;
+  held: Map<number, number>;
+  /** 내가 탄 곤돌라(타지 않았으면 -1)와, 이번에 꼭대기에 닿았는지 */
+  mine: number;
   topped: boolean;
   /** 캔버스에서 굴대의 자리 */
   hx: number;
@@ -179,7 +183,7 @@ export class FairRides {
       const horses = Array.from({ length: def.horses }, (_, i) => add(this.host.texture(HORSES[i % HORSES.length])).setOrigin(0.5, 1));
       for (let f = 0; f < FLOW; f++) if (!scene.textures.exists(`__faireave${f}`)) scene.textures.addCanvas(`__faireave${f}`, eaveBulbs(f));
       const bulbs = add('__faireave0').setOrigin(0.5, 0.5).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.host.above);
-      this.carousel = { def, body, pole, roof, posts, horses, bulbs, flow: -1, step: -1, ridden: -1 };
+      this.carousel = { def, body, pole, roof, posts, horses, bulbs, flow: -1, step: -1, held: new Map() };
     }
     if (set.wheel) {
       const def = set.wheel;
@@ -205,7 +209,7 @@ export class FairRides {
       const sparks = Array.from({ length: def.cars * SPOKE_AT.length }, (_, i) => lit((Math.floor(i / SPOKE_AT.length) + (i % SPOKE_AT.length)) & 1 ? 'mint' : 'gold'));
       const glows = Array.from({ length: def.cars }, () => lit('glow'));
       const data = canvas.context.createImageData(w, h);
-      this.wheel = { def, canvas, data, px: new Uint32Array(data.data.buffer), image, cars, bulbs, sparks, glows, flow: -1, step: -1, ridden: -1, topped: false, hx: w / 2, hy: up, ux: 16, uy: 8, vx: -16, vy: 8, wx: 0, wy: 0, depth: 0 };
+      this.wheel = { def, canvas, data, px: new Uint32Array(data.data.buffer), image, cars, bulbs, sparks, glows, flow: -1, step: -1, held: new Map(), mine: -1, topped: false, hx: w / 2, hy: up, ux: 16, uy: 8, vx: -16, vy: 8, wx: 0, wy: 0, depth: 0 };
     }
     this.relayout();
     this.phase();
@@ -278,7 +282,7 @@ export class FairRides {
     return x + half > view.x && x - half < view.right && y + 40 > view.y && y - up < view.bottom;
   }
 
-  /** 매 프레임: 화면 안에 있고 다음 걸음 때가 됐을 때만 일한다. */
+  /** 매 프레임: 화면 안에 있고 다음 걸음 때가 됐을 때만 일한다. time은 서버 시각(ms)이다. */
   update(time: number, force = false) {
     this.now = time;
     const ca = this.carousel;
@@ -287,10 +291,10 @@ export class FairRides {
     const flow = Math.floor(time / FLOW_MS) % FLOW;
     if (ca) {
       const step = Math.floor(time / HORSE_MS);
-      if ((step !== ca.step || force) && (force || ca.ridden >= 0 || this.seen(ca.body.x, ca.body.y, 130, 200))) {
+      if ((step !== ca.step || force) && (force || ca.held.size > 0 || this.seen(ca.body.x, ca.body.y, 130, 200))) {
         ca.step = step;
         ca.horses.forEach((image, i) => {
-          if (i === ca.ridden) return;
+          if (ca.held.has(i)) return;
           const s = this.horseAt(ca, i, step * HORSE_MS);
           image.setPosition(s.x, s.y).setDepth(s.depth).setFlipX(s.flip);
         });
@@ -299,16 +303,20 @@ export class FairRides {
     }
     if (wh) {
       const step = Math.floor(time / WHEEL_MS);
-      if ((step !== wh.step || force) && (force || wh.ridden >= 0 || this.seen(wh.wx, wh.wy + wh.def.hub, 110, wh.def.hub + 130))) {
+      if ((step !== wh.step || force) && (force || wh.held.size > 0 || this.seen(wh.wx, wh.wy + wh.def.hub, 110, wh.def.hub + 130))) {
         wh.step = step;
         const turn = this.wheelTurn(wh, step * WHEEL_MS);
         this.paintWheel(wh, turn);
         wh.cars.forEach((image, i) => {
-          if (i === wh.ridden) return;
+          if (wh.held.has(i)) return;
           const p = this.carAt(wh, i, turn);
           image.setPosition(p.x, p.y).setDepth(wh.depth + 0.02);
         });
         if (wh.bulbs.visible) this.moveLights(wh, flow, turn);
+        if (wh.mine >= 0 && !wh.topped && this.carAt(wh, wh.mine, turn).high > 0.995) {
+          wh.topped = true;
+          this.host.top();
+        }
       }
     }
   }
@@ -462,54 +470,57 @@ export class FairRides {
     }
   }
 
-  /**
-   * 탈것 자리(cityTransit, HillRide.spin): 처음 부를 때 타는 칸에서 가장 가까운 말(가장 아래의 곤돌라)을 고르고, 그 뒤로는 그 자리를 준다.
-   * 탈것 그림은 가운데 아래가 이 점에 온다.
-   */
-  spot(ride: string, stand: readonly [number, number]): FairSpot | null {
+  /** 타는 칸에서 가장 가까운 말이나 가장 아래의 곤돌라 가운데 남이 타지 않은 것의 번호. 모두 찼으면 가장 가까운 것 */
+  pick(ride: string, stand: readonly [number, number], taken: readonly number[]): number {
     const ca = this.carousel;
+    const wh = this.wheel;
+    let far: (i: number) => number;
+    let count: number;
     if (ca && ca.def.ride === ride) {
-      if (ca.ridden < 0) {
-        const to = gridToWorld(stand[0] + 0.5, stand[1] + 0.5);
-        let best = Infinity;
-        ca.horses.forEach((_, i) => {
-          const s = this.horseAt(ca, i, this.now);
-          const far = Math.hypot(s.x - to.x, s.y - to.y);
-          if (far < best) (best = far), (ca.ridden = i);
-        });
-        ca.horses[ca.ridden].setVisible(false);
-      }
-      return this.horseAt(ca, ca.ridden, this.now);
-    }
+      const to = gridToWorld(stand[0] + 0.5, stand[1] + 0.5);
+      count = ca.def.horses;
+      far = (i) => {
+        const s = this.horseAt(ca, i, this.now);
+        return Math.hypot(s.x - to.x, s.y - to.y);
+      };
+    } else if (wh && wh.def.ride === ride) {
+      const turn = this.wheelTurn(wh, this.now);
+      count = wh.def.cars;
+      far = (i) => this.carAt(wh, i, turn).high;
+    } else return 0;
+    const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => far(a) - far(b));
+    return order.find((i) => !taken.includes(i)) ?? order[0];
+  }
+
+  /** 자리 n이 지금 있는 곳(rideView.ts). 탈것 그림은 가운데 아래가 이 점에 온다. */
+  spot(ride: string, n: number): FairSpot | null {
+    const ca = this.carousel;
+    if (ca && ca.def.ride === ride) return this.horseAt(ca, n % ca.def.horses, this.now);
     const wh = this.wheel;
     if (wh && wh.def.ride === ride) {
-      const turn = this.wheelTurn(wh, this.now);
-      if (wh.ridden < 0) {
-        let low = Infinity;
-        wh.cars.forEach((_, i) => {
-          const p = this.carAt(wh, i, turn);
-          if (p.high < low) (low = p.high), (wh.ridden = i);
-        });
-        wh.cars[wh.ridden].setVisible(false);
-        wh.topped = false;
-      }
-      const p = this.carAt(wh, wh.ridden, turn);
-      if (!wh.topped && p.high > 0.995) {
-        wh.topped = true;
-        this.host.top();
-      }
-      const tall = wh.cars[wh.ridden].height;
-      return { x: p.x, y: p.y + tall, depth: wh.depth + 0.02, flip: false };
+      const i = n % wh.def.cars;
+      const p = this.carAt(wh, i, this.wheelTurn(wh, this.now));
+      return { x: p.x, y: p.y + wh.cars[i].height, depth: wh.depth + 0.02, flip: false };
     }
     return null;
   }
 
-  /** 다 탔거나 탈것을 치웠다: 숨겼던 그림을 다시 보인다. */
-  release() {
+  /** 자리 n에 사람이 탔거나(on) 내렸다: 원래 그림을 숨기거나 다시 보인다. mine이면 꼭대기에서 풍경을 보인다. */
+  hold(ride: string, n: number, on: boolean, mine = false) {
     const ca = this.carousel;
-    if (ca && ca.ridden >= 0) ca.horses[ca.ridden]?.setVisible(true), (ca.ridden = -1), (ca.step = -1);
     const wh = this.wheel;
-    if (wh && wh.ridden >= 0) wh.cars[wh.ridden]?.setVisible(true), (wh.ridden = -1), (wh.step = -1);
+    const set = ca && ca.def.ride === ride ? ca : wh && wh.def.ride === ride ? wh : null;
+    if (!set) return;
+    const images = set === ca ? ca.horses : wh!.cars;
+    const i = n % images.length;
+    const count = (set.held.get(i) ?? 0) + (on ? 1 : -1);
+    if (count > 0) set.held.set(i, count);
+    else set.held.delete(i);
+    images[i].setVisible(count <= 0);
+    set.step = -1;
+    if (!mine || !wh || set !== wh) return;
+    wh.mine = on ? i : -1;
+    wh.topped = false;
   }
 }
 

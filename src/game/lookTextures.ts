@@ -32,6 +32,15 @@ export class LookTextures {
     return name;
   }
 
+  /** 코드로 만든 사람 그림(npcBody.ts, composeLook과 같은 꼴)을 key의 그림으로 올린다. 이미 있으면 그대로 둔다. */
+  adopt(key: string, draw: () => HTMLCanvasElement | null) {
+    const name = `look-${key}`;
+    if (this.textures.exists(name)) return true;
+    const canvas = draw();
+    if (canvas) this.register(name, canvas);
+    return canvas !== null;
+  }
+
   /** acquire로 받은 텍스처 이름을 다 썼다. */
   release(name: string) {
     const key = name.slice('look-'.length);
@@ -58,8 +67,11 @@ export class LookTextures {
   }
 
   private create(name: string, look: Look) {
+    this.register(name, composeLook(look, lookBody()));
+  }
+
+  private register(name: string, canvas: HTMLCanvasElement) {
     const body = lookBody();
-    const canvas = composeLook(look, body);
     const t0 = performance.now();
     const texture = this.textures.addCanvas(name, canvas)!;
     for (const frame of [...LOOK_STAND, ...LOOK_POSES]) {

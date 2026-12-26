@@ -288,6 +288,9 @@ export class ResidentCrew {
     }
   }
 
+  /** 나와 다니는 주민(resident_NN): 내 화면의 마을에는 없다. */
+  out: string | null = null;
+
   get all() {
     return this.active ? this.list.filter((w) => w.shown) : [];
   }
@@ -307,6 +310,10 @@ export class ResidentCrew {
     const pathOk = () => pathCount === 0 || performance.now() - pathStart < PATH_BUDGET_MS;
     this.doors.clear();
     for (const w of this.list) {
+      if (this.out !== null && w.spec?.id === this.out) {
+        this.hide(w);
+        continue;
+      }
       if (w.heldAt) {
         this.drawHeld(w, time);
         continue;

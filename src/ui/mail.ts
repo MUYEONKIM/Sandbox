@@ -39,6 +39,9 @@ export interface MailHost {
   /** 창을 열 수 있는 때(전투·이동 중이 아님) */
   canOpen(): boolean;
   toast(title: string): void;
+  /** 이 사람과 함께 다닐 수 있는지(쉬고 있고 막지 않음) */
+  canWalk(id: string): Promise<boolean>;
+  walk(id: string): void;
 }
 
 export interface Person {
@@ -295,8 +298,12 @@ export class Mail {
     const title = person.title ? this.host.titleName(person.title) : null;
     if (title) element('mail-card-title', modal.box).textContent = title;
     if (person.seenAt !== null) element('mail-card-seen', modal.box).textContent = `마지막 접속 ${ago(person.seenAt)}`;
-    modal.button('쪽지 쓰기', () => void this.openWrite(person), true);
+    const write = modal.button('쪽지 쓰기', () => void this.openWrite(person), true);
     modal.button('닫기', () => undefined);
+    // 쉬고 있는 사람이면 [같이 다니기]. 되는지는 서버가 정하므로 답이 온 뒤에 단다.
+    void this.host.canWalk(person.id).then((ok) => {
+      if (ok && modal.isOpen) write.before(modal.button('같이 다니기', () => this.host.walk(person.id)));
+    });
   }
 
   // ───────── 쓰기 ─────────

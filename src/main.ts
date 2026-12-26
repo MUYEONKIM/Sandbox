@@ -591,6 +591,8 @@ function enterGame(
     titleName: (id) => titles.nameOf(id),
     canOpen: () => scene.canCareOtherPet,
     toast: (title) => void hud.toast(title),
+    canWalk: (id) => scene.myMate.playerOk(id),
+    walk: (id) => void scene.myMate.start('player', id),
   });
   session.onLetter = () => mail.arrived();
   session.onOnlineIds = (ids) => scene.setOnlineIds(ids);
@@ -614,6 +616,23 @@ function enterGame(
       paintSnow();
     }
   }
+
+  // 나와 다니는 것을 막기(2026-12-26 같이 다니기, 서버에 저장): 같은 판 맨 아래 버튼. 서버가 답한 뒤에 단다.
+  // 휴대폰 메뉴가 소리 판을 옮기므로 판은 먼저 잡아 둔다.
+  const mateBox = side.querySelector<HTMLElement>('.sound-panel');
+  void scene.myMate.enter().then(() => {
+    if (!mateBox || !scene.myMate.ready) return;
+    const button = element('sound-mute', mateBox, 'button') as HTMLButtonElement;
+    button.type = 'button';
+    const paint = () => (button.textContent = scene.myMate.blocked ? '같이 다니기 허용' : '같이 다니기 막기');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      await scene.myMate.setBlocked(!scene.myMate.blocked);
+      button.disabled = false;
+      paint();
+    });
+    paint();
+  });
 
   // 휴대폰 메뉴(2026-12-22 사용자 "대부분의 창들은 우측 상단의 메뉴를 클릭해서 누르면 나올 수 있도록"): 손가락 화면에서만. PC는 그대로다.
   if (TOUCH) {

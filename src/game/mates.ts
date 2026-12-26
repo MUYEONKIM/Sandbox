@@ -1,0 +1,282 @@
+import type Phaser from 'phaser';
+import { STEP_MS } from '../config';
+import type { MateNote } from '../net/mates';
+import type { NameTags } from '../ui/nametags';
+import type { Avatar } from './avatar';
+import type { Tile } from './world';
+
+/**
+ * 데리고 다니는 사람의 모습(2026-12-26 사용자 "Npc든 잠수중인 유저든 데리고 같이 다닐수 있는기능").
+ * 누구를 데리고 다니는지만 이동 알림과 접속 명단에 실려 오고, 걸음은 펫처럼 각 화면이 주인의 걸음을 보고 그린다.
+ * - 걸을 때: 주인이 떠난 칸으로 같은 빠르기로 따라간다(펫은 그 한 칸 뒤). 멈추면 0.18초 뒤 옆 칸에 서서 같은 쪽을 본다. 옆이 막혔으면 뒤 칸에 그대로 있다.
+ * - 주인이 앉으면 이웃한 빈자리에 앉고, 빈자리가 없으면 옆에 선다. 탈것은 rideView.ts가 둘째 자리에 태운다.
+ * - 모습일 뿐이라 체력이 없고 공격이 닿지 않으며 길을 막지 않는다.
+ * 매 프레임 하는 일은 주인의 칸, 자세, 보는 쪽이 바뀌었는지 보는 것과 사람 한 명을 그리는 것이다.
+ */
+
+const STOP_MS = 180;
+/** 이보다 멀어지면 걷지 않고 주인 곁으로 옮긴다(칸) */
+const FAR_TILES = 3;
+const TAG_MS = 1000;
+
+export interface MatesHost {
+  tags(): NameTags;
+  now(): number;
+  /** 사람 그림을 만든다. 아직 그릴 수 없으면 null이고, 그림을 다 읽으면 Mates.retry를 부른다. */
+  make(note: MateNote, tile: Tile): Avatar | null;
+  /** 주인이 탈것에 타고 있는지 */
+  riding(owner: string): boolean;
+  /** 주인이 앉은 칸 옆의 빈자리 */
+  seatBeside(tile: Tile): Tile | null;
+  /** 그 자리에 앉은 모습으로 둔다. */
+  sit(avatar: Avatar): void;
+}
+
+const cheb = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+export const mateTag = (owner: string) => `mate:${owner}`;
+
+export class Mate {
+  readonly tag: string;
+  private ox: number;
+  private oy: number;
+  private movedAt: number;
+  private settled = false;
+  private pose: unknown;
+  /** 주인 옆자리에 앉아 있음 */
+  seated = false;
+  /** 이번 탈것에 함께 탔는지. 타는 중에 그림이 늦게 온 사람은 내릴 때까지 숨긴다. */
+  aboard = false;
+  private wasRiding = false;
+  /** 주인 이름표의 높이(화면 px). 배치를 읽으므로 1초에 한 번만 잰다. */
+  private tagHeight = 0;
+  private tagAt = -Infinity;
+
+  constructor(
+    private readonly host: MatesHost,
+    readonly ownerId: string,
+    readonly owner: Avatar,
+    readonly note: MateNote,
+    readonly avatar: Avatar,
+  ) {
+    this.tag = mateTag(ownerId);
+    this.ox = owner.tile.x;
+    this.oy = owner.tile.y;
+    this.movedAt = -Infinity;
+    this.pose = null;
+    owner.mate = avatar;
+    this.beside();
+  }
+
+  /** 주인 곁의 칸 고르기: 옆, 비스듬한 옆, 뒤, 앞 차례. from이 있으면 거기서 한 걸음에 닿는 칸만 */
+  private spot(from: Tile | null): Tile | null {
+    const { tile, gridFacing: d } = this.owner;
+    const len = Math.hypot(d.dx, d.dy) || 1;
+    const pet = this.owner.pet?.cell;
+    let best: Tile | null = null;
+    let bestAt = Infinity;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const to = { x: tile.x + dx, y: tile.y + dy };
+      if (from && cheb(from, to) > 1) continue;
+      if (pet && pet.x === to.x && pet.y === to.y) continue;
+      if (!this.owner.petCanStand(to.x, to.y)) continue;
+      const along = (dx * d.dx + dy * d.dy) / (len * Math.hypot(dx, dy));
+      // 옆이 0, 뒤가 1, 앞이 1.5 가까이. 지금 선 칸은 조금 낫게 쳐서 같은 값끼리 오가지 않는다.
+      const at = (along > 0 ? along * 1.5 : -along) - (from && from.x === to.x && from.y === to.y ? 0.01 : 0);
+      if (at < bestAt) {
+        bestAt = at;
+        best = to;
+      }
+    }
+    return best;
+  }
+
+  /** 걷지 않고 주인 곁에 둔다(맵을 옮김, 일어남). */
+  beside() {
+    this.avatar.teleport(this.spot(null) ?? { ...this.owner.tile });
+    this.ox = this.owner.tile.x;
+    this.oy = this.owner.tile.y;
+    this.settled = true;
+    this.look();
+  }
+
+  /** 문으로 들어올 때: 그 문 칸에서 따라 나온다. */
+  from(tile: Tile) {
+    this.avatar.teleport(tile);
+    this.ox = tile.x;
+    this.oy = tile.y;
+    this.settled = false;
+  }
+
+  private tagShown = true;
+
+  /** 이름표를 보이거나 숨긴다(매 프레임 불러도 바뀔 때만 고친다). */
+  showTag(on: boolean) {
+    if (on === this.tagShown) return;
+    this.tagShown = on;
+    this.host.tags().setHidden(this.tag, !on);
+  }
+
+  /** 이름표를 주인 이름표 위로 올릴 높이(화면 px) */
+  get overOwner() {
+    const now = this.host.now();
+    if (now - this.tagAt > TAG_MS) {
+      this.tagAt = now;
+      this.tagHeight = this.host.tags().size(this.ownerId).h;
+    }
+    return this.tagHeight;
+  }
+
+  private look() {
+    const { dx, dy } = this.owner.gridFacing;
+    const mine = this.avatar.gridFacing;
+    if (mine.dx !== dx || mine.dy !== dy) this.avatar.face(dx, dy);
+  }
+
+  private stand() {
+    if (!this.seated) return;
+    this.seated = false;
+    this.avatar.setPosture(null);
+  }
+
+  /** 주인이 앉거나 누웠다. 화면을 돌려 자세를 다시 입힐 때도 온다. */
+  private settle() {
+    const seat = this.seated ? this.avatar.tile : this.owner.postureKind === 'sit' ? this.host.seatBeside(this.owner.tile) : null;
+    if (!seat || cheb(seat, this.owner.tile) > 1) {
+      this.stand();
+      this.beside();
+      return;
+    }
+    this.avatar.teleport(seat);
+    this.seated = true;
+    this.host.sit(this.avatar);
+    this.ox = this.owner.tile.x;
+    this.oy = this.owner.tile.y;
+    this.settled = true;
+  }
+
+  update(delta: number) {
+    const { owner, avatar } = this;
+    if (this.host.riding(this.ownerId)) {
+      this.wasRiding = true;
+      if (!this.aboard) avatar.setHidden(true);
+      avatar.update(delta);
+      return;
+    }
+    if (this.wasRiding) {
+      this.wasRiding = this.aboard = this.seated = false;
+      this.pose = owner.posturePose;
+      avatar.setPosture(null);
+      this.beside();
+    }
+    avatar.setHidden(owner.isHidden);
+    const pose = owner.posturePose;
+    if (pose !== this.pose) {
+      this.pose = pose;
+      if (pose) this.settle();
+      else {
+        this.stand();
+        this.beside();
+      }
+    }
+    const { tile } = owner;
+    if (tile.x !== this.ox || tile.y !== this.oy) {
+      const left = { x: this.ox, y: this.oy };
+      const far = cheb(tile, left) > 2 || cheb(avatar.tile, left) > FAR_TILES;
+      this.ox = tile.x;
+      this.oy = tile.y;
+      this.movedAt = this.host.now();
+      if (pose) this.settle();
+      else if (far) this.beside();
+      else {
+        this.settled = false;
+        if (avatar.tile.x !== left.x || avatar.tile.y !== left.y) {
+          const ms = owner.stepMs || STEP_MS;
+          if (owner.jumping || cheb(avatar.tile, left) > 1) avatar.jumpTo(left, ms);
+          else avatar.stepTo(left, ms);
+        }
+      }
+    } else if (!pose && !avatar.moving && !owner.moving) {
+      if (this.settled) this.look();
+      else if (this.host.now() - this.movedAt > STOP_MS) {
+        this.settled = true;
+        const to = this.spot(avatar.tile);
+        if (to && (to.x !== avatar.tile.x || to.y !== avatar.tile.y)) avatar.stepTo(to, STEP_MS);
+      }
+    }
+    avatar.update(delta);
+  }
+
+  destroy() {
+    if (this.owner.mate === this.avatar) this.owner.mate = null;
+    this.avatar.destroy();
+    this.host.tags().remove(this.tag);
+  }
+}
+
+/** 지금 맵에 보이는, 데리고 다니는 사람들(주인마다 하나) */
+export class Mates {
+  readonly all = new Map<string, Mate>();
+  /** 주인마다 마지막으로 바로 온 알림의 때. 늦은 접속 명단이 헤어진 사람을 되살리지 않게 한다. */
+  private readonly liveAt = new Map<string, number>();
+  /** 그림을 기다리는 사람들 */
+  private readonly waiting = new Map<string, { owner: Avatar; note: MateNote }>();
+
+  constructor(private readonly host: MatesHost) {}
+
+  of(owner: string) {
+    return this.all.get(owner);
+  }
+
+  /** 주인에게 실려 온 것에 맞춘다. live는 바로 온 알림, 아니면 접속 명단 */
+  sync(ownerId: string, owner: Avatar, note: MateNote | null, live = true) {
+    const now = performance.now();
+    if (live) this.liveAt.set(ownerId, now);
+    else if (now - (this.liveAt.get(ownerId) ?? -Infinity) < 20_000) return;
+    const old = this.all.get(ownerId);
+    if (old && note && old.note.id === note.id && old.note.look === note.look && old.note.skin === note.skin) {
+      if (old.note.name !== note.name) this.host.tags().setName(old.tag, note.name);
+      return;
+    }
+    this.drop(ownerId);
+    if (!note) return;
+    const avatar = this.host.make(note, { ...owner.tile });
+    if (!avatar) {
+      this.waiting.set(ownerId, { owner, note });
+      return;
+    }
+    const mate = new Mate(this.host, ownerId, owner, note, avatar);
+    this.all.set(ownerId, mate);
+    // 사람은 접속한 사람과 같은 이름표에서 체력 막대만 뺀다(부재 중 친구와 같음).
+    this.host.tags().add(mate.tag, note.name, note.kind === 'npc' ? 'npc' : 'player');
+    if (note.kind === 'player') this.host.tags().hideHp(mate.tag);
+  }
+
+  drop(ownerId: string) {
+    this.all.get(ownerId)?.destroy();
+    this.all.delete(ownerId);
+    this.waiting.delete(ownerId);
+  }
+
+  /** NPC 그림을 다 읽었다: 기다리던 사람들을 세운다. */
+  retry(npc: string) {
+    for (const [id, { owner, note }] of [...this.waiting]) if (note.id === npc) this.sync(id, owner, note);
+  }
+
+  clear() {
+    for (const id of [...this.all.keys()]) this.drop(id);
+    this.waiting.clear();
+    this.liveAt.clear();
+  }
+
+  update(delta: number) {
+    for (const mate of this.all.values()) mate.update(delta);
+  }
+
+  /** 화면 점이 그 사람 그림 위면 그 사람(앞에 그린 쪽) */
+  hit(owner: string, x: number, y: number) {
+    const mate = this.all.get(owner);
+    const image = mate?.avatar.sprite as Phaser.GameObjects.Image | undefined;
+    return mate && image?.visible && image.getBounds().contains(x, y) ? mate : null;
+  }
+}
