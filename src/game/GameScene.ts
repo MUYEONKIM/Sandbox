@@ -23,6 +23,8 @@ import { AiTalk } from '../net/aiTalk';
 import { loadNpcContent, loadResidentNames } from '../net/npcContent';
 import { NpcAffinity } from '../net/npcAffinity';
 import { npcAiTalk } from './npcAiTalk';
+import { npcAsks } from '../net/npcAsks';
+import { onExperience } from './experience';
 import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
@@ -105,7 +107,7 @@ import { FairRides } from './fairRides';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
-import { inTalkRange, npcBubbleMs, NpcCrew, type Npc, type NpcWindow } from './npcs';
+import { inTalkRange, npcBubbleMs, NpcCrew, NPCS, type Npc, type NpcWindow } from './npcs';
 import { BALCONY_RAIL_ART, POSE_FRAMES, USE_SEATS, type SeatInfo } from '../roomUse';
 import type { DayPhase } from './daylight';
 import {
@@ -1095,6 +1097,25 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.session.sendMove(at.x, at.y, 0);
       this.session.saveLater(at);
     },
+    getOff: (at) => {
+      const cam = this.cameras.main;
+      this.traveling = true;
+      cam.once('camerafadeoutcomplete', () => {
+        // 어두워지는 사이에 다 타고 내렸거나 쓰러졌으면 그대로 둔다.
+        if (this.transit.locked) {
+          this.transit.drop();
+          this.clearRoute();
+          this.keys.releaseDirections();
+          this.me.teleport(at);
+          this.drawRange();
+          this.session.sendMove(at.x, at.y, 0);
+          this.myMate.arrived();
+        }
+        this.traveling = false;
+        cam.fadeIn(FADE_MS);
+      });
+      cam.fadeOut(FADE_MS);
+    },
     walkTo: (tile) => {
       this.workGoal = null;
       this.walkTo(tile);
@@ -1634,6 +1655,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   create() {
+    onExperience((id) => this.myMate.did(id));
     startTicker(WORK_TICK_MS, () => this.updateWork());
     // 화면 회전 애니메이션(2026-12-06 회전 2단계): 첫 맵을 그리기(showMap) 전에 만든다.
     this.turnMotion = new TurnMotion(this, {
@@ -5535,11 +5557,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.keys.takeWork()) this.fishing.key();
       return;
     }
-    // 탈것에 탄 동안(game/cityTransit.ts)은 걷기·뛰기·F를 받지 않는다.
+    // 탈것에 탄 동안(game/cityTransit.ts)은 걷기와 뛰기를 받지 않고 F는 내리기다.
     if (this.transit.locked) {
       this.keys.takeDirection();
       this.keys.takeJump();
-      this.keys.takeWork();
+      if (this.keys.takeWork() && this.canAct) this.transit.getOff();
       return;
     }
     if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
@@ -7958,7 +7980,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 그것이 먼저이고, 여럿이면 맨 나중에 놓인 것부터 줍는다. 주울 것을 띄웠으면 true
    */
   private updateUseHint(time: number) {
-    const items = this.traveling || this.down || this.me.moving ? [] : this.drops.at(this.me.tile.x, this.me.tile.y);
+    const items = this.traveling || this.down || this.me.moving || this.transit.locked ? [] : this.drops.at(this.me.tile.x, this.me.tile.y);
     this.updateMemoPeek(items);
     const [top] = items;
     if (!top) {
@@ -7985,7 +8007,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * (작물 곁은 안내 창이 따로 있고, 하던 일을 멈추는 F는 알리지 않는다). 도우미는 할 일이 없으면 undefined, F를 받지만 보일 말이 없으면 ''를 준다.
    */
   private nextUse(): string | null {
-    if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked || this.transit.locked) return null;
+    if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
+    if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
     const npc = this.npcToTalk();
     if (npc) return `말걸기 · ${npc.spec.name}`;
     const { x, y } = this.me.tile;
@@ -8978,6 +9001,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   eatSnack({ food, npc, line }: Eaten) {
     const map = this.mapId;
     this.me.eat(food.id, eatSound, () => {
+      this.myMate.did('eat');
       const keeper = this.npcs.all.find((each) => each.spec.id === npc && !this.npcs.isOut(each));
       if (!line || this.mapId !== map) return;
       if (keeper) this.npcs.sceneSay(keeper, line, npcBubbleMs(line));
@@ -9049,10 +9073,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 걸음을 멈춘 자리에서 F로 말을 걸 NPC의 대화창 일러스트를 미리 읽는다(npcPortrait.ts) */
   private readyPortrait() {
     const npc = this.npcs.pick(this.me.tile, this.me.gridFacing);
-    if (npc) npcPortrait(talkId(npc.spec.id));
-    else {
+    if (npc) {
+      npcPortrait(talkId(npc.spec.id));
+      npcAsks.ready(talkId(npc.spec.id));
+    } else {
       const spec = this.residents.pick(this.me.tile, this.me.gridFacing)?.spec;
-      if (spec) npcPortrait(spec.id);
+      if (spec) {
+        npcPortrait(spec.id);
+        npcAsks.ready(spec.id);
+      }
     }
   }
 
@@ -9112,7 +9141,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.drawRouteMarker();
     }
     this.residentGoal = resident;
-    if (resident.spec) npcPortrait(resident.spec.id);
+    if (resident.spec) {
+      npcPortrait(resident.spec.id);
+      npcAsks.ready(resident.spec.id);
+    }
     return true;
   }
 
@@ -9150,6 +9182,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.npcGoal = npc;
     npcPortrait(talkId(npc.spec.id));
+    npcAsks.ready(talkId(npc.spec.id));
     return true;
   }
 
@@ -9292,13 +9325,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 친밀도가 올라 할인 단계가 바뀔 수 있다. [업무 창으로]를 바로 눌렀으면 가게 창이 오르기 전 점수로 견적을 받았을 수 있어 한 번 더 받는다.
       void this.economy.refreshDiscountsAgain();
     });
-    const line = this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow());
+    const intro = this.heartIntro(id);
+    const favor = npcFavor(this.affinity, this.economy, id, (earned) => {
+      this.hud.toast(`+${goldText(earned)}`);
+      void this.economy.refreshDiscountsAgain();
+    });
+    const { lines, asked } = this.opening(id, !!intro || !!favor, () => [this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow())]);
     this.keys.releaseDirections();
     handle = openNpcTalk(root, {
       title: npc.spec.name,
       me: this.session.profile.nickname,
       points: start.before,
-      lines: [line],
+      lines,
+      asked,
       face: jobNpcFace(this, npc.spec),
       portrait: npcPortrait(id),
       ...talkBackdrop(this.mapId),
@@ -9310,11 +9349,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       gift: npcGift(this.affinity, this.economy, id, npc.spec.opens && !npc.spec.sheet ? 'job' : 'resident', () => void this.economy.refreshDiscountsAgain()),
       // AI 대화(선택지, 직접 쓴 말)로 바뀐 친밀도도 할인 단계를 바꿀 수 있다(내려가면 할인도 내려감, 사용자 결정 12-18)
       ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), () => void this.economy.refreshDiscountsAgain()),
-      intro: this.heartIntro(id),
-      favor: npcFavor(this.affinity, this.economy, id, (earned) => {
-        this.hud.toast(`+${goldText(earned)}`);
-        void this.economy.refreshDiscountsAgain();
-      }),
+      intro,
+      favor,
       // 언덕 맵 NPC(hillNpcs.ts)는 업무 창이 없다
       toWork: opens && (() => {
         if (this.npcs.all.includes(npc) && this.canAct) this.openNpcWindow(opens, npc);
@@ -9329,6 +9365,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     this.npcTalk = handle;
     this.talkingNpc = npc;
+  }
+
+  /** 대화창 첫마디: 미리 받아 둔 물음이 있으면 그것(net/npcAsks.ts), 없거나 장면·부탁이 먼저면 평소 인사말 */
+  private opening(id: string, busy: boolean, usual: () => readonly string[]): Pick<NpcTalkOptions, 'lines' | 'asked'> {
+    const ask = busy ? null : npcAsks.take(id);
+    if (!ask) return { lines: usual() };
+    return { lines: [ask.text], asked: { answers: ask.answers, chosen: (answer) => npcAsks.done(ask.id, answer) } };
   }
 
   /** 지금 맵에 눈이 내리나(AI 대화 프롬프트의 snow, 크리스마스 눈 맵) */
@@ -9353,12 +9396,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const start = this.affinity.talk(spec.id, (points, gain) => {
       if (handle?.isOpen) handle.setPoints(points, gain);
     });
-    const lines = this.residents.dialog(resident, start.points, start.first);
+    const intro = this.heartIntro(spec.id);
+    const favor = npcFavor(this.affinity, this.economy, spec.id, (earned) => void this.hud.toast(`+${goldText(earned)}`));
+    const { lines, asked } = this.opening(spec.id, !!intro || !!favor, () => this.residents.dialog(resident, start.points, start.first));
     handle = openNpcTalk(root, {
       title: name,
       me: this.session.profile.nickname,
       points: start.before,
       lines,
+      asked,
       face: residentFace(this, spec.id),
       portrait: npcPortrait(spec.id),
       ...talkBackdrop(this.mapId),
@@ -9367,8 +9413,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       fond: fondOf(spec.id),
       gift: npcGift(this.affinity, this.economy, spec.id, 'resident'),
       ai: npcAiTalk(this.aiTalk, this.affinity, spec.id, this.snowing()),
-      intro: this.heartIntro(spec.id),
-      favor: npcFavor(this.affinity, this.economy, spec.id, (earned) => void this.hud.toast(`+${goldText(earned)}`)),
+      intro,
+      favor,
       together: this.togetherWith(spec.id, start.points),
       closed: () => {
         this.npcTalk = null;
@@ -9583,6 +9629,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.me.teleport(seat);
     sound.play('sit');
     this.applyPose(this.me, kind);
+    if (kind === 'sit') this.myMate.did('seat');
     this.session.sendMove(seat.x, seat.y, 0);
     this.drawRange();
     return true;
@@ -10521,6 +10568,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   readonly myMate = new MyMate({
     map: () => this.mapId,
     now: () => this.serverNow(),
+    save: () => this.session.flush(),
     changed: () => {
       this.showMyMate();
       this.refreshOuts();
@@ -10612,7 +10660,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 남이 데리고 다니는 사람을 누름: 사람은 이름 창, 이 맵의 NPC는 가까우면 대화창이고 멀면 그쪽으로 걸어간다. */
   private clickOtherMate(at: { x: number; y: number }) {
-    if (this.mates.all.size === 0) return false;
+    // 평원에서는 남의 원정 동료도 눌러 말하지 않는다.
+    if (this.mates.all.size === 0 || isPlainMap(this.mapId)) return false;
     const mate = this.mates.hitOther(this.session.profile.id, at.x, at.y);
     if (!mate) return false;
     const { note } = mate;
@@ -10635,7 +10684,61 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return true;
   }
 
-  /** 따라오는 사람을 누름: 이름과 [헤어지기] */
+  /** 따라오는 사람을 누름: NPC는 대화창, 사람은 이름과 [헤어지기]만 있는 작은 창 */
+  private async openMate() {
+    const { note } = this.myMate;
+    if (note?.kind !== 'npc') return this.openMateCard();
+    if (this.openingMate) return;
+    this.openingMate = true;
+    const line = await this.myMate.talkLine();
+    this.openingMate = false;
+    // 받는 사이에 헤어졌거나 평원으로 들어갔으면 열지 않는다.
+    if (this.myMate.note !== note || !this.canAct || this.plain?.mate) return;
+    if (line === null) this.openMateCard();
+    else this.openMateTalk(note, line);
+  }
+
+  private openingMate = false;
+
+  /**
+   * 같이 다니는 NPC와 대화창(2026-12-27 사용자 "같이 다니기 할때 누르면 캐릭터 대화창뜨도록 업무관련은 없어야된다"). 그 NPC의 맵이 아니어도 열린다.
+   * 첫마디는 지금 맵 이야기나 여기서 하고 싶은 것(서버 mate_talk)이고, 업무 창·부탁·장면은 없다. [같이 다니기] 자리에 [헤어지기]가 있다.
+   */
+  private openMateTalk({ id, name }: MateNote, line: string) {
+    const root = document.getElementById('hud');
+    if (!root || this.npcTalk || anyModalOpen()) return;
+    this.stopWork();
+    this.clearRoute();
+    this.keys.releaseDirections();
+    const discounts = () => void this.economy.refreshDiscountsAgain();
+    const job = Object.values(NPCS).some((list) => list.some((spec) => talkId(spec.id) === id && spec.opens && !spec.sheet));
+    let handle: NpcTalkHandle | null = null;
+    const start = this.affinity.talk(id, (points, gain) => {
+      if (handle?.isOpen) handle.setPoints(points, gain);
+      discounts();
+    });
+    handle = openNpcTalk(root, {
+      title: name,
+      me: this.session.profile.nickname,
+      points: start.before,
+      lines: [line],
+      face: residentFace(this, id),
+      portrait: npcPortrait(id),
+      ...talkBackdrop(this.mapId),
+      still: () => this.talkStill(),
+      cover: (on) => this.cameras.main.setVisible(!on),
+      fond: fondOf(id),
+      gift: npcGift(this.affinity, this.economy, id, job ? 'job' : 'resident', discounts),
+      ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), discounts),
+      part: () => this.myMate.stop(),
+      closed: () => {
+        this.npcTalk = null;
+        this.myMate.talked();
+      },
+    });
+    this.npcTalk = handle;
+  }
+
   private openMateCard() {
     const root = document.getElementById('hud');
     const { note } = this.myMate;
@@ -11931,10 +12034,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.onMailbox?.();
       return true;
     }
-    if (this.myMate.note && !this.plain?.mate && this.mates.hit(this.session.profile.id, at.x, at.y)) {
-      this.openMateCard();
+    // 걷는 동안 곁을 따라오는 사람 위를 누른 것은 길을 누른 것으로 본다(휴대폰에서 걸음이 막히지 않게)
+    if (this.myMate.note && !this.plain?.mate && !(wx !== undefined && this.me.moving) && this.mates.hit(this.session.profile.id, at.x, at.y)) {
+      void this.openMate();
       return true;
     }
+    // 평원의 동료 둘은 눌러도 아무 일이 없다(뒤에 선 동료를 눌렀다가 길 끝으로 걸어 나가지 않게).
+    if (this.plain?.mate && !(wx !== undefined && this.me.moving) && this.mates.hitMine(this.session.profile.id, at.x, at.y)) return true;
     if (this.clickOtherMate(at)) return true;
     const friend: AwayFriend | null = this.away.friendAt(at.x, at.y);
     if (friend) {

@@ -1,4 +1,4 @@
-import { backFromRest, blockMates, canMate, enterMates, matePlaceLine, startMate, stopMate, type MateNote, type MateRules } from '../net/mates';
+import { backFromRest, blockMates, canMate, enterMates, mateDidLine, matePlaceLine, mateTalkLine, startMate, stopMate, type MateNote, type MateRules } from '../net/mates';
 import { affinityStage } from './affinityScale';
 import { kstDay } from '../net/npcAffinity';
 import type { Tile } from './world';
@@ -12,10 +12,16 @@ import type { Tile } from './world';
 const ARRIVE_MS = 3000;
 /** 움직인 자리가 서버에 저장된(session.ts SAVE_DELAY_MS) 뒤에 돌아왔다고 알린다. 먼저 알리면 그 틈에 다시 데려갈 수 있다. */
 const BACK_MS = 2600;
+/** 맵에 들어오고 이만큼 뒤에 첫마디를 미리 받는다(ms). 지나치는 맵에서는 받지 않는다. */
+const TALK_READY_MS = 1200;
+/** 함께 한 일이 끝나고 한마디 하기까지(ms): 화면이 돌아오고 앉는 모습이 보인 뒤 */
+const DID_MS = 1200;
 
 export interface MyMateHost {
   map(): string;
   now(): number;
+  /** 미뤄 둔 내 맵과 자리를 지금 저장한다(서버가 저장된 맵을 본다). */
+  save(): Promise<void>;
   /** 데리고 다니는 사람이 바뀌었다: 그림을 맞추고 남에게 한 번 알린다. */
   changed(note: MateNote | null): void;
   /** 데리고 다니는 사람이 말한다. */
@@ -37,6 +43,11 @@ export class MyMate {
   private movedAt = performance.now();
   private at: Tile | null = null;
   private backTimer = 0;
+  private talkTimer = 0;
+  /** 미리 받은 첫마디 */
+  private opening: { npc: string; map: string; line: string; wish: boolean } | null = null;
+  /** 여기서 하고 싶다고 말한 맵. 함께 하면 한마디 한다. */
+  private wished: string | null = null;
 
   constructor(private readonly host: MyMateHost) {}
 
@@ -76,6 +87,7 @@ export class MyMate {
     this.busy = false;
     if (!note) return this.host.failed();
     this.note = note;
+    this.opening = this.wished = null;
     this.host.changed(note);
     this.arrived();
   }
@@ -84,7 +96,9 @@ export class MyMate {
   stop(told = false) {
     if (!this.note) return;
     this.note = null;
+    this.opening = this.wished = null;
     window.clearTimeout(this.timer);
+    window.clearTimeout(this.talkTimer);
     if (!told) void stopMate();
     this.host.changed(null);
   }
@@ -94,6 +108,7 @@ export class MyMate {
     window.clearTimeout(this.timer);
     if (this.note?.kind !== 'npc' || !this.rules) return;
     const map = this.host.map();
+    if (!ride) this.readyTalk();
     const place = this.rules.places.find((p) => p.maps.includes(map) && (ride ? p.rides.includes(ride) : !p.rides.length));
     const npc = this.note.id;
     if (!place || this.said.has(`${kstDay(this.host.now())} ${place.id}`)) return;
@@ -110,6 +125,50 @@ export class MyMate {
     if (!got) return;
     if (got.points !== null) this.host.setPoints(got.npc, got.points);
     if (this.note?.id === got.npc && this.host.map() === map) this.host.say(got.line, got.gain);
+  }
+
+  /** 첫마디를 조금 뒤에 미리 받아 둔다(누르면 창이 바로 열리게). */
+  private readyTalk() {
+    window.clearTimeout(this.talkTimer);
+    if (this.opening?.map === this.host.map()) return;
+    this.talkTimer = window.setTimeout(() => void this.fetchTalk(), TALK_READY_MS);
+  }
+
+  private async fetchTalk() {
+    const npc = this.note?.id;
+    await this.host.save().catch(() => undefined);
+    const got = await mateTalkLine();
+    if (got && got.npc === npc && this.note?.id === npc && got.map === this.host.map()) this.opening = got;
+    return this.opening;
+  }
+
+  /** 말을 걸 때의 첫마디. 미리 받은 것이 없으면 지금 받고, 받지 못하면 null */
+  async talkLine() {
+    window.clearTimeout(this.talkTimer);
+    const map = this.host.map();
+    const got = this.opening?.map === map ? this.opening : await this.fetchTalk();
+    this.opening = null;
+    if (!got || got.map !== map) return null;
+    if (got.wish) this.wished = map;
+    return got.line;
+  }
+
+  /** 대화창이 닫혔다: 다음 첫마디를 받아 둔다. */
+  talked() {
+    if (this.note?.kind === 'npc') this.readyTalk();
+  }
+
+  /** 함께 무엇을 했다. 여기서 하고 싶다고 말한 뒤일 때만 서버에 묻는다. */
+  did(act: string) {
+    const map = this.wished;
+    if (!map || map !== this.host.map() || this.note?.kind !== 'npc') return;
+    window.setTimeout(async () => {
+      if (this.wished !== map || this.host.map() !== map) return;
+      const got = await mateDidLine(act);
+      if (!got) return;
+      this.wished = null;
+      if (this.note?.id === got.npc) this.host.say(got.line, 0);
+    }, DID_MS);
   }
 
   /** 매 프레임: 내 칸이 바뀌었는지만 본다. 쉬는 사람으로 칠 만큼 오래 있다가 움직였으면 서버에 돌아왔다고 알린다. */

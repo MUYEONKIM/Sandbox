@@ -102,6 +102,21 @@ export async function blockMates(blocked: boolean) {
   return error || typeof data !== 'boolean' ? null : data;
 }
 
+/** 따라오는 NPC에게 말을 걸 때의 첫마디. wish: 여기서 하고 싶은 것을 말했다. 서버에 함수가 없거나 끊겼으면 null */
+export async function mateTalkLine(): Promise<{ npc: string; map: string; line: string; wish: boolean } | null> {
+  const { data, error } = await supabase.rpc('mate_talk');
+  const d = data as { npc?: unknown; map?: unknown; line?: unknown; wish?: unknown } | null;
+  if (error || !d || typeof d.npc !== 'string' || typeof d.map !== 'string' || typeof d.line !== 'string') return null;
+  return { npc: d.npc, map: d.map, line: d.line, wish: d.wish === true };
+}
+
+/** 함께 무엇을 했다(탈것·볼거리 id, 'seat', 'eat', 'fish:<맵>'). 하고 싶다던 것이면 한마디, 아니면 null */
+export async function mateDidLine(act: string): Promise<{ npc: string; line: string } | null> {
+  const { data, error } = await supabase.rpc('mate_did', { act });
+  const d = data as { npc?: unknown; line?: unknown } | null;
+  return error || !d || typeof d.npc !== 'string' || typeof d.line !== 'string' ? null : { npc: d.npc, line: d.line };
+}
+
 /** 함께 온 장소의 한마디. 오늘 이미 나왔으면 null, 읽지 못했으면 undefined */
 export async function matePlaceLine(place: string): Promise<{ npc: string; line: string; gain: number; points: number | null } | null | undefined> {
   const { data, error } = await supabase.rpc('mate_place', { place });

@@ -309,6 +309,11 @@ export class Mates {
     return null;
   }
 
+  /** 화면 점이 나를 따라오는 사람(평원에서는 둘) 위인지 */
+  hitMine(me: string, x: number, y: number) {
+    return this.hit(me, x, y) ?? this.hit(secondOf(me), x, y);
+  }
+
   /** 화면 점이 그 사람 그림 위면 그 사람(앞에 그린 쪽) */
   hit(owner: string, x: number, y: number) {
     const mate = this.all.get(owner);
