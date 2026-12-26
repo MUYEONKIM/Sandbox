@@ -139,12 +139,13 @@ export class AwayCrew {
     this.reloadTimer = 0;
   }
 
-  /** 나와 다니는 친구: 내 화면의 앉은 자리에는 없다. */
-  private out: string | null = null;
+  /** 누군가와 다니는 친구: 앉은 자리에는 없다. */
+  private out: ReadonlySet<string> = new Set();
 
-  setOut(id: string | null) {
-    if (id === this.out) return;
-    this.out = id;
+  setOut(ids: ReadonlySet<string>) {
+    const { out } = this;
+    this.out = ids;
+    if (!this.friends.some((f) => out.has(f.id) !== ids.has(f.id))) return;
     if (this.mapId === DEFAULT_MAP) this.place();
   }
 
@@ -175,7 +176,7 @@ export class AwayCrew {
   /** 앉을 사람과 자리를 정하고, 바뀌었을 때만 다시 놓는다. */
   private place() {
     const me = this.myId();
-    const list = this.friends.filter((f) => f.id !== me && f.id !== this.out && !this.online.has(f.id));
+    const list = this.friends.filter((f) => f.id !== me && !this.out.has(f.id) && !this.online.has(f.id));
     // 우편함 앞 칸은 비운다(그 칸에 서면 우편함 창).
     const taken = new Set<string>([`${VILLAGE_MAILBOX.front.x},${VILLAGE_MAILBOX.front.y}`]);
     const key = (t: Tile) => `${t.x},${t.y}`;

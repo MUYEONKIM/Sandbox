@@ -787,6 +787,8 @@ const TAP_TARGET_TILES = 1.5;
 /** 휴대폰에서 이만큼 누르고 있으면 길게 누르기(블록 회수)다(에이전트가 정함). */
 /** NPC 머리 위 표시(하트, 부탁)를 다시 맞추는 간격(ms, 제가 정한 것) */
 const NPC_MARK_MS = 2000;
+/** 남이 데리고 다니는 NPC를 눌러 바로 이야기하는 거리(칸, 제가 정한 것) */
+const MATE_TALK_TILES = 3;
 const LONG_PRESS_MS = 450;
 /** 길게 누르는 동안 손가락이 이만큼(화면 px) 넘게 움직이면 길게 누르기로 보지 않는다. */
 const PRESS_SLOP_PX = 12;
@@ -8936,7 +8938,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkTo(npc: Npc) {
     this.npcGoal = null;
     this.stopWork();
-    // 나와 다니는 사람이 맡은 자리: 이야기 없이 그 창을 바로 연다.
+    // 누군가와 다니는 사람이 맡은 자리: 이야기 없이 그 창을 바로 연다.
     if (this.npcs.isOut(npc)) {
       if (npc.spec.opens) this.openNpcWindow(npc.spec.opens, null);
       return;
@@ -10029,7 +10031,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.tags.setHp(id, hp, maxHp);
       this.showLevel(id, level);
       this.showRemoteWork(id, avatar, work);
-      if (this.myMate.note?.id === id) this.hideOriginal(id, true);
+      if (this.outs.has(id)) this.hideOriginal(id, true);
       this.syncMate(id, avatar, mate, live);
       this.syncRide(id, avatar, ride, live);
       return;
@@ -10243,19 +10245,36 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     riding: (owner) => (owner === this.session.profile.id ? this.transit.locked : this.otherRides.size > 0 && this.otherRides.of(owner) !== undefined),
     seatBeside: (tile) => this.seatBeside(tile),
     sit: (avatar) => this.applyPose(avatar, 'sit'),
+    changed: () => this.refreshOuts(),
   });
+
+  /** 누군가와 함께 다니는 사람(NPC id, 계정 id). 원래 자리에는 그리지 않는다. */
+  private outs: ReadonlySet<string> = new Set();
+
+  /**
+   * 이 맵에 따라다니는 모습이 보이는 사람은 원래 자리에서 숨긴다(2026-12-26 사용자, 남의 화면에서 두 곳에 보이던 것).
+   * 내가 데리고 다니는 사람은 따라다니는 모습이 안 보이는 맵에서도 숨긴다. 남이 데리고 다른 맵에 갔으면 원래 자리에 그대로 있다.
+   */
+  private refreshOuts() {
+    const { note } = this.myMate;
+    const next = new Set([...this.mates.all.values()].map((mate) => mate.note.id));
+    if (note) next.add(note.id);
+    const old = this.outs;
+    if (old.size === next.size && [...next].every((id) => old.has(id))) return;
+    this.outs = next;
+    this.npcs.setOut(next);
+    this.residents.out = next;
+    this.away.setOut(next);
+    for (const id of this.others.keys()) if (old.has(id) !== next.has(id)) this.hideOriginal(id, next.has(id));
+  }
 
   /** 내가 데리고 다니는 사람(main.ts가 접속한 뒤 enter를 부른다) */
   readonly myMate = new MyMate({
     map: () => this.mapId,
     now: () => this.serverNow(),
-    changed: (note) => {
-      this.npcs.setOut(note?.kind === 'npc' ? note.id : null);
-      this.residents.out = note?.kind === 'npc' ? note.id : null;
-      const player = note?.kind === 'player' ? note.id : null;
-      this.away.setOut(player);
-      for (const id of this.others.keys()) this.hideOriginal(id, id === player);
+    changed: () => {
       this.showMyMate();
+      this.refreshOuts();
       this.session.tellState();
     },
     say: (line, gain) => {
@@ -10291,7 +10310,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.myMate.note && this.matesHere) this.mates.sync(id, this.me, this.myMate.note);
   }
 
-  /** 데려간 사람이 같은 맵에 접속해 있으면 내 화면에서만 원래 모습을 숨긴다. */
+  /** 누군가 데려간 사람이 같은 맵에 접속해 있으면 원래 모습을 숨긴다. */
   private hideOriginal(id: string, hidden: boolean) {
     const avatar = this.others.get(id);
     if (avatar?.setHidden(hidden)) this.tags.setHidden(id, hidden);
@@ -10339,6 +10358,31 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private togetherWith(npc: string, points: number | null) {
     if (!this.myMate.npcOk(npc, points) || !this.matesHere) return undefined;
     return () => void this.myMate.start('npc', npc);
+  }
+
+  /** 남이 데리고 다니는 사람을 누름: 사람은 이름 창, 이 맵의 NPC는 가까우면 대화창이고 멀면 그쪽으로 걸어간다. */
+  private clickOtherMate(at: { x: number; y: number }) {
+    if (this.mates.all.size === 0) return false;
+    const mate = this.mates.hitOther(this.session.profile.id, at.x, at.y);
+    if (!mate) return false;
+    const { note } = mate;
+    if (note.kind === 'player') {
+      if (this.inventory.selectedArm) return false;
+      this.onPersonCard?.({ id: note.id, nickname: note.name, title: null, seenAt: null });
+      return true;
+    }
+    const npc = this.npcs.all.find((each) => talkId(each.spec.id) === note.id && each.spec.name !== '');
+    const resident = npc ? undefined : this.residents.ofId(note.id);
+    if (!npc && !resident) return false;
+    if (this.seated) this.standUp();
+    this.clearRoute();
+    const { tile } = mate.avatar;
+    if (Math.max(Math.abs(tile.x - this.me.tile.x), Math.abs(tile.y - this.me.tile.y)) > MATE_TALK_TILES) this.walkTo(tile);
+    else if (npc) {
+      this.stopWork();
+      this.openJobTalk(npc);
+    } else if (resident) this.talkResident(resident);
+    return true;
   }
 
   /** 따라오는 사람을 누름: 이름과 [헤어지기] */
@@ -11594,6 +11638,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.openMateCard();
       return true;
     }
+    if (this.clickOtherMate(at)) return true;
     const friend: AwayFriend | null = this.away.friendAt(at.x, at.y);
     if (friend) {
       this.onPersonCard?.({ id: friend.id, nickname: friend.nickname, title: friend.title, seenAt: friend.seenAt });
