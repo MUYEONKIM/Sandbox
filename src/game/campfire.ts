@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { spriteUrl, type SpriteName } from '../art/sprites';
-import { depthOf, gridToWorld } from '../iso';
+import { areaDepth, depthOf, gridToWorld } from '../iso';
 import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { shopSeats } from './shopRooms';
-import { dressSeats } from './roomDress';
+import { roomProps } from './cityRooms';
+import { dressProps, dressSeats } from './roomDress';
 import { furnitureSeats, roomSeats } from './roomSeats';
 import { villaFurniture } from './villaRooms';
 import { TOWN_ROOMS } from './rooms/town';
@@ -289,12 +290,20 @@ export function propSeatAt(map: string, x: number, y: number) {
   return PROP_SEATS[map]?.find((seat) => seat.x === x && seat.y === y);
 }
 
-/** 소품 자리에 앉은 사람의 깊이: 앉은 칸 깊이 ± 0.5(등 돌린 자리는 뒤). 1층 카페는 자리 가구 그림 깊이에 맞춘다(cafe.ts). */
+/**
+ * 소품 자리에 앉은 사람의 깊이: 앉은 칸 깊이 ± 0.5(등 돌린 자리는 뒤). 1층 카페는 자리 가구 그림 깊이에 맞춘다(cafe.ts).
+ * 세 칸이 한 그림인 방 안 긴 의자(역 대합실, 창가 자리)에 앞을 보고 앉으면 그림의 맨 앞 띠보다도 앞이라, 안쪽에 앉아도 의자가 흐려지지 않는다.
+ * 나란히 앉은 사람끼리는 앉은 칸 차례를 지킨다. 등 돌린 자리는 띠마다 깊이가 달라 앉은 칸 바로 뒤여야 등받이가 사람을 덮는다.
+ */
 export function propSeatDepth(map: string, x: number, y: number, back: boolean) {
   if (map === 'tower1') return cafeSeatDepth(x, y, back);
   const over = propSeatAt(map, x, y)?.over;
   if (over) return Math.max(...over.map((cell) => depthOf(cell.x, cell.y))) + 0.5;
-  return depthOf(x, y) + (back ? -0.5 : 0.5);
+  const own = depthOf(x, y);
+  if (back) return own - 0.5;
+  const long = [...roomProps(map), ...dressProps(map)].find((p) => p.w * p.d > 1 && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.d);
+  const front = long ? areaDepth(long.x, long.y, long.w, long.d) : own;
+  return front + 0.5 + (own - front) * 0.01;
 }
 
 /** 모닥불 곁 쉼으로 치는 소품 자리(펫 말·쉼). 1층 카페 자리는 뺀다(2026-12-12). */
