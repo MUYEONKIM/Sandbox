@@ -230,7 +230,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   }
   async function fightReady() {
     const s = R.s;
-    await Promise.all([...new Set(R.fight!.foes.map((f) => `foe-${f.kind}`)), placeBack(s.step), 'fx', ...s.party.map((p) => p.id)].map(load));
+    await Promise.all([...new Set(R.fight!.foes.map((f) => `foe-${f.kind}`)), options.back ?? placeBack(s.step), 'fx', ...s.party.map((p) => p.id)].map(load));
     for (const p of s.party) void load(`${p.id}-great`);
   }
 

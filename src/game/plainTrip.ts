@@ -24,6 +24,7 @@ const WINDOW_CALM_MS = 1200;
 /** 화면이 이보다 오래 쉬었으면(탭이 숨었으면) 잠깐 싸우지 않는다 */
 const PAUSE_MS = 1000;
 const REFILL_MS = 1000;
+const ART_WAIT_MS = 1500;
 /** 이만큼 조작이 없으면 몬스터가 다가와 닿아도 싸우지 않는다. 조작하면 바로 풀린다 */
 const IDLE_MS = 60_000;
 
@@ -373,7 +374,10 @@ export class PlainTrip {
   private async fight(spot: SpotKey, met: { run: NonNullable<PlainMe['fight']>['run']; rules: PlainBook['rules'] }, intro: BattleIntro | null) {
     const { book, host, mobs } = this;
     if (!book) return;
-    const { openPlainFight } = await this.windows();
+    const { openPlainFight, warmFight } = await this.windows();
+    // 창이 빈 채로 뜨지 않게 그림이 읽힐 때까지 소용돌이에 머문다(길어도 ART_WAIT_MS).
+    const foes = met.run.state.fight?.foes.map((f) => f.kind) ?? [];
+    await Promise.race([warmFight(spot.split(':')[0] as PlainMapId, book.me.party, foes), new Promise((r) => setTimeout(r, ART_WAIT_MS))]);
     book.me = { ...book.me, fight: { spot, run: met.run } };
     host.fighting(true);
     host.halt();

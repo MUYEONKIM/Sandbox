@@ -32,7 +32,7 @@ const nothing = () => undefined;
 
 /** 전투로 넘어가는 동안 비어 보이지 않게 그림을 미리 읽는다 */
 export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
-  for (const n of [...(map ? [BACKS[map]] : []), 'fx', 'icons', 'faces', 'me', ...party, ...foes.map((f) => `foe-${f}`)]) void load(n);
+  return Promise.all([...(map ? [BACKS[map]] : []), 'fx', 'icons', 'faces', 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };
