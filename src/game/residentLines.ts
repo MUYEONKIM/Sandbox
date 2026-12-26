@@ -1,4 +1,6 @@
 import { affinityStage } from './affinityScale';
+import { CITY_MAPS } from './cityRoam';
+import type { NpcLine, NpcWords } from './npcLines';
 import { XMAS } from './xmasFlag';
 
 /**
@@ -384,7 +386,7 @@ export interface LineContext {
   inPlaza: boolean;
 }
 
-const OUTDOOR = new Set(['plains', 'fishing', 'campfire']);
+const OUTDOOR = new Set<string>(['plains', 'fishing', 'campfire', ...CITY_MAPS]);
 const outdoors = (c: LineContext) => OUTDOOR.has(c.map);
 
 /** 조건 태그 → 맞는지(03_v2 '장소·조건 및 대체', 07_v2 표). 여기 없는 태그가 붙은 줄은 쓰지 않는다. */
@@ -455,6 +457,10 @@ function parse(raw: string): Line {
 const residentParsed = new Map(Object.entries(RESIDENT_LINES).map(([id, lines]) => [id, lines.map(parse)]));
 const asideParsed = new Map(Object.entries(RESIDENT_ASIDES).map(([id, lines]) => [id, lines.map(parse)]));
 const GREETINGS = new Set([GREETING, ...Object.values(RESIDENT_GREETINGS)]);
+/** DB에서 받은 주민의 첫 인사(addResidentWords) */
+const dbGreetings = new Map<string, string>();
+/** 주민 첫 인사 */
+export const residentGreeting = (id: string) => RESIDENT_GREETINGS[id] ?? dbGreetings.get(id) ?? GREETING;
 /** 인사 줄인지(바로 앞 줄 기억에 넣지 않는다) */
 export const isGreeting = (text: string) => GREETINGS.has(text);
 const passerParsed = PASSER_LINES.map(parse);
@@ -603,9 +609,34 @@ const CLOSINGS = ['또 봐요.', '천천히 다녀오세요.', '저는 이만 �
 /** 마무리 줄을 붙이는 몫(07_v2 '선택 가능', 제가 정한 것) */
 const CLOSING_PCT = 50;
 
-const bondParsed = new Map(
+const bondParsed = new Map<string, { first: Line; acquaint?: Line; familiar: Line; friends: Line[] }>(
   Object.entries(RESIDENT_BONDS).map(([id, b]) => [id, { first: parse(b.first), familiar: parse(b.familiar), friends: b.friends.map(parse) }]),
 );
+/**
+ * DB에 글이 있는 주민(2026-12-26에 늘린 여덟, net/npcContent.ts)의 대사를 위 표들과 같은 꼴로 넣는다.
+ * 때·철·날 줄에는 그 조건 태그를 붙인다. newcomer는 첫 만남, familiar는 친숙, friend와 close는 친구 1·2, acquaint는 안면 단계의 줄이다.
+ */
+export function addResidentWords(id: string, words: NpcWords) {
+  if (!/^resident_\d+$/.test(id) || RESIDENT_LINES[id]) return;
+  const line = (raw: NpcLine, ...tags: string[]): Line[] => {
+    const l = typeof raw === 'string' ? { text: raw } : raw;
+    if (!l.text) return [];
+    return [{ text: l.text, tags: [...tags, ...('dialog' in l && l.dialog ? [DIALOG] : []), ...('aside' in l && l.aside ? [ASIDE] : [])] }];
+  };
+  const { greet, always, phase, season, day, newcomer } = words.lines;
+  const hello = line(greet)[0]?.text ?? GREETING;
+  dbGreetings.set(id, hello);
+  GREETINGS.add(hello);
+  residentParsed.set(id, [
+    ...always.flatMap((l) => line(l)),
+    ...line(phase.morning, '아침'), ...line(phase.noon, '낮'), ...line(phase.sunset, '노을'), ...line(phase.night, '밤'), ...line(phase.dawn, '새벽'),
+    ...line(season.spring, '봄'), ...line(season.summer, '여름'), ...line(season.autumn, '가을'), ...line(season.winter, '겨울'),
+    ...line(day.xmas, '크리스마스'), ...line(day.newyear, '새해'),
+  ]);
+  asideParsed.set(id, words.nights.flatMap((text) => line(text)));
+  const [first, acquaint, familiar, friend, close] = [newcomer, words.bond.acquaint, words.bond.familiar, words.bond.friend, words.bond.close].map((l) => line(l, DIALOG)[0] ?? { text: hello, tags: [DIALOG] });
+  bondParsed.set(id, { first, acquaint, familiar, friends: [friend, close] });
+}
 /** 줄에 때·곳·행동 조건이 붙었는지(채널 표시 둘은 빼고) */
 const conditioned = (line: Line) => line.tags.some((tag) => tag !== DIALOG && tag !== ASIDE);
 
@@ -623,6 +654,7 @@ export function residentDialogLine(id: string, points: number | null, first: boo
   const tiers: (readonly Line[])[] = [];
   if (bond && stage >= 3) tiers.push(bond.friends, [bond.familiar]);
   else if (bond && stage === 2) tiers.push([bond.familiar]);
+  else if (bond?.acquaint && stage === 1) tiers.push([bond.acquaint]);
   const general = residentParsed.get(id) ?? [];
   tiers.push(general.filter(conditioned), general.filter((line) => !conditioned(line)), asideParsed.get(id) ?? []);
   const ok = (line: Line) => usable(line, 'dialog', c);

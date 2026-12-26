@@ -61,6 +61,18 @@ class Heap {
  * avoid가 있으면 그 칸은 밟지 않는다(작업장 몬스터: 쉼터). extra가 있으면 그 칸을 밟는 데 그만큼 더 친다(주민·행인: 건물 뒤 가려지는 칸).
  */
 export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean, extra?: (x: number, y: number) => number): Tile[] {
+  const steps = pathSteps(world, from, to, avoid, extra);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+/** 나눠 찾을 때 한 번에 꺼내 보는 칸 수 */
+const SLICE = 24;
+
+/** findPath와 같은 길을 조금씩 찾는다: SLICE칸마다 한 번 쉰다(도시 맵의 긴 길은 휴대폰에서 한 번에 수십 ms가 걸려 여러 프레임에 나눈다, npcWalker.ts). */
+export function* pathSteps(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean, extra?: (x: number, y: number) => number): Generator<undefined, Tile[], void> {
   const { size } = world.map;
   const key = (x: number, y: number) => x + y * size;
   const cost = new Float64Array(size * size).fill(Infinity);
@@ -80,7 +92,8 @@ export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number,
   let best = start;
   let bestGap = Math.hypot(from.x - to.x, from.y - to.y);
 
-  while (heap.size) {
+  for (let n = 1; heap.size; n++) {
+    if (n % SLICE === 0) yield;
     const { key: here, cost: f } = heap.pop();
     const x = here % size;
     const y = Math.floor(here / size);

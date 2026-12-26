@@ -8,6 +8,7 @@ import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZone
 import { TOWN_CHAIRS } from './townPlan';
 import { TOWN_STOPS } from './townPlan';
 import { downMoved } from './downSite';
+import { CITY_TOUR_IDS, CITY_TOURS, cityHash, cityVisit, tourSpans, type CityMap, type CityTour, type CityVisit } from './cityRoam';
 
 /**
  * 신규 주민 하루 일정(2026-12-11 NPC 생활 2단계 2-1, 기획 01_SYSTEM_v2·03_v2, 피드백 F-01 F-07 F-09).
@@ -50,7 +51,7 @@ const ENTER_MIN = 1;
 /** 맵을 나서는 걸음(분): 머무름 끝 1분 전에 문으로 걷기 시작한다 */
 const EXIT_MIN = 1;
 /** 02~05시 지킴이 후보(F-09) */
-const LATE_KEEPERS = ['resident_08', 'resident_12'];
+const LATE_KEEPERS = ['resident_08', 'resident_12', 'resident_17', 'resident_21'];
 
 /**
  * 서는 자리(2026-12-12 B2 배치, B2_spots.csv 73곳에서). 2칸 안의 자리끼리가 한 무리다(SPOT_CLUSTER).
@@ -224,10 +225,12 @@ export type Endpoint =
   | { kind: 'spot'; x: number; y: number; key: string }
   | { kind: 'seat'; seat: number; key: string }
   | { kind: 'door'; place: ResidentPlace; key: string }
-  | { kind: 'home'; gate: number; key: string };
+  | { kind: 'home'; gate: number; key: string }
+  /** 도시 맵의 길 끝, 건물 문(door), 정류장: 그 칸에서 나타나고 그 칸으로 사라진다(cityRoam.ts) */
+  | { kind: 'gate'; x: number; y: number; door: boolean; key: string };
 
 /** 이 맵에 없음(다른 맵 안 일정에서) */
-const AWAY: Endpoint = { kind: 'home', gate: -1, key: 'away' };
+export const AWAY: Endpoint = { kind: 'home', gate: -1, key: 'away' };
 
 /** 지금 하는 일: from에서 to로 start(ms)에 떠나 end(ms)까지 머문다. from이 null이면 처음부터 to에 있다. via가 있으면 그 칸들을 차례로 거쳐 간다. */
 export interface ResidentLeg {
@@ -238,6 +241,12 @@ export interface ResidentLeg {
   via?: readonly { x: number; y: number }[];
   /** 한 칸 걷는 시간(ms). 없으면 npcWalker STEP_MS */
   stepMs?: number;
+  /** 이 때(ms)에 to에 닿도록 떠나는 때를 늦춘다: 길 끝에서 사라지는 때와 다음 맵에 나타나는 때를 맞춘다 */
+  arriveAt?: number;
+  /** 두 끝이 모두 드나드는 곳이어도 걷는 모습을 보인다 */
+  through?: boolean;
+  /** 떠나는 때를 늦추는 대신 천천히 걷는다(멈추지 않고 지나가는 맵) */
+  stretch?: boolean;
   /** 이 사람이 시작하는 다인 대화(scenes.ts). 턴마다 말하는 사람 tag가 있다 */
   scene?: SceneRun;
 }
@@ -287,7 +296,15 @@ function keeperPlace(spec: ResidentSpec): ResidentPlace {
 
 /** 분 m에 맵 map에 동시에 있을 수 있는 주민 수: 시작마을은 시마다 목표 + 여유(LIVELY 2-1), 다른 맵은 roomResidentCap */
 const capAt = (m: number, map = 'plains') =>
-  map === 'plains' ? NPC_TUNING.villageResidents[hourOfMinute(m)] + NPC_TUNING.villageResidentSlack : NPC_TUNING.roomResidentCap;
+  map === 'plains'
+    ? NPC_TUNING.villageResidents[hourOfMinute(m)] + NPC_TUNING.villageResidentSlack
+    : map === 'city'
+      ? NPC_TUNING.cityResidents[hourOfMinute(m)] + NPC_TUNING.cityResidentSlack
+      : NPC_TUNING.roomResidentCap;
+
+/** 도시 나들이로 나가는 시작마을의 길 끝(서쪽, 주택가와 닿음): HOME_GATES의 차례 */
+const CITY_GATE = 1;
+const CITY_EXIT: Endpoint = { kind: 'home', gate: CITY_GATE, key: `home:${CITY_GATE}` };
 
 /** 시(0~23)마다 활동 창 안인 주민 수 */
 const ACTIVE_BY_HOUR = Array.from({ length: 24 }, (_, h) =>
@@ -295,6 +312,17 @@ const ACTIVE_BY_HOUR = Array.from({ length: 24 }, (_, h) =>
 );
 /** 그 시에 방문을 시작마을로 고를 몫(0~1): 마을 목표 ÷ 활동 중인 주민 수(LIVELY 2-1, 제가 정한 고르는 법) */
 const villageShare = (hour: number) => Math.min(1, NPC_TUNING.villageResidents[hour] / Math.max(1, ACTIVE_BY_HOUR[hour]));
+
+/** 그 시에 도시에 나가 있을 몫(0~0.5): 도시 목표 ÷ 활동 중인 주민 수 */
+const cityShare = (hour: number) => Math.min(0.5, NPC_TUNING.cityResidents[hour] / Math.max(1, ACTIVE_BY_HOUR[hour]));
+/** 나들이는 다른 머무름보다 길다. 시간 몫이 cityShare가 되도록 고르는 확률로 바꾼다. */
+function cityOdds(hour: number) {
+  const mid = ([lo, hi]: readonly [number, number]) => (lo + hi) / 2;
+  const long = mid(NPC_TUNING.residentCityStayMin);
+  const short = mid(NPC_TUNING.residentStayMin);
+  const share = cityShare(hour);
+  return (share * short) / (long - share * (long - short));
+}
 
 /** 주민마다 한 칸 걷는 시간(ms, LIVELY 2-3 '주민 300~400ms/칸') */
 export function residentStepMs(ord: number) {
@@ -347,8 +375,22 @@ function planOf(ord: number, day: number, win: number): Block[] {
   const roomTotal = rooms.reduce((a, c) => a + c.weight, 0);
   for (let t = day * DAY_MIN + s * 60, k = 0; t < end; k++) {
     const h = hash(day, ord, win, k);
+    const hourNow = hourOfMinute(t);
+    // 도시 나들이: 잇따라 나가지 않고, 지킴이인 시에 걸치지 않고, 창 안에 다녀올 수 있을 때만
+    const c = hash(day, ord, win, k + 5000);
+    const [clo, chi] = NPC_TUNING.residentCityStayMin;
+    const trip = clo + ((c >>> 12) % (chi - clo + 1));
+    if (blocks[blocks.length - 1]?.place !== 'city' && c % 1000 < cityOdds(hourNow) * 1000 && t + trip <= end) {
+      let kept = false;
+      for (let hour = Math.floor(t / 60); hour * 60 < t + trip; hour++) if (keeperOf(hour) === ord) kept = true;
+      if (!kept) {
+        blocks.push({ start: t, end: t + trip, place: 'city', forced: false, day, win, k });
+        t += trip;
+        continue;
+      }
+    }
     let place: ResidentPlace;
-    if (!rooms.length || (h >>> 8) % 1000 < villageShare(hourOfMinute(t)) * 1000) {
+    if (!rooms.length || (h >>> 8) % 1000 < (villageShare(hourNow) / (1 - cityShare(hourNow))) * 1000) {
       place = villageChoices.length ? villageChoices[(h >>> 18) % villageChoices.length] : 'plaza';
     } else {
       let roll = (h >>> 18) % roomTotal;
@@ -661,6 +703,7 @@ function roomSpotOfHop(ord: number, block: Block, j: number): Endpoint {
 /** 마을에서 본 머무름 j번째 조각의 끝점: 마을 자리, 다른 맵 문, 집(캠프파이어도 가장자리로 나감) */
 function endpointOf(ord: number, block: Block, j: number): Endpoint {
   const place = placeOf(ord, block);
+  if (place === 'city') return CITY_EXIT;
   if (place === 'home' || place === 'campfire') return gateOf(ord);
   if (isVillage(place)) return spotOfHop(ord, block, j);
   return { kind: 'door', place, key: `door:${place}` };
@@ -740,6 +783,9 @@ export function residentLeg(id: string, ms: number): ResidentLeg | null {
     const end = j + 1 < hops.length ? hopStartMs(ord, block, hops, j + 1) : msOf(hops[j].end);
     const start = hopStartMs(ord, block, hops, j);
     const scene = isVillage(placeOf(ord, block)) ? (villageScene(ord, block, j)?.run ?? undefined) : undefined;
+    // 도시로 나갈 때는 주택가에 나타나는 때에 길 끝에 닿게 떠나고, 건물 문에서 길 끝까지 걷는 모습도 보인다.
+    if (to === CITY_EXIT) return { start, end, from, to, stepMs: residentStepMs(ord), arriveAt: start + CITY_WALK_MIN * MINUTE_MS, through: true };
+    if (from === CITY_EXIT && to.kind === 'door') return { start, end, from, to, stepMs: residentStepMs(ord), through: true };
     return { start, end, from, to, via: j > 0 ? viasOf(ord, block, j, from, to, end - start) : undefined, stepMs: residentStepMs(ord), scene };
   }
   // 창 밖: 가장 최근에 끝난 창의 마지막 머무름에서 집으로
@@ -802,6 +848,90 @@ export function residentRoomLeg(id: string, map: RoomMap, ms: number): ResidentL
     return { start: msOf(start), end, from, to: roomSpotOfHop(ord, block, j), stepMs: residentStepMs(ord), scene };
   }
   return { start: msOf(exit), end: msOf(block.end), from: roomSpotOfHop(ord, block, hops.length - 1), to: door, stepMs: residentStepMs(ord) };
+}
+
+// ───────── 도시 나들이(cityRoam.ts, 2026-12-26) ─────────
+
+/** 나들이 머무름이 시작되고 주택가에 나타나기까지(분): 그동안 시작마을 서쪽 길 끝까지 걷는다 */
+const CITY_WALK_MIN = 1;
+
+interface CityTripPlan {
+  tour: CityTour;
+  visits: readonly CityVisit[];
+}
+const cityTrips = new Map<string, CityTripPlan>();
+/**
+ * 나들이 머무름 하나를 맵마다 걸음 일로 나눈 것. 시작마을 서쪽 길 끝에서 사라진 때에 주택가 동쪽 길 끝에서 나타나고, 맵을 넘을 때마다 같은 때에 이어진다.
+ * 가는 곳은 좋아하는 나들이(ResidentSpec city)를 먼저 고르되, 그때 앞 번호 주민이 cityMapCap명 있는 맵은 피한다. 자리도 앞 번호 주민과 겹치지 않게 고른다.
+ */
+function cityTrip(ord: number, block: Block): CityTripPlan {
+  const key = blockKey(ord, block);
+  const cached = cityTrips.get(key);
+  if (cached) return cached;
+  const hash = (n: number) => cityHash(block.start, ord, block.k, n);
+  const t0 = msOf(block.start + CITY_WALK_MIN);
+  const t1 = msOf(block.end);
+  const step = residentStepMs(ord);
+  const others: { ord: number; visit: CityVisit }[] = [];
+  for (let o = 0; o < ord; o++) {
+    for (const b of blocksBetween(o, block.start, block.end, (p) => p === 'city', 0)) {
+      if (survives(o, b)) for (const visit of cityTrip(o, b).visits) others.push({ ord: o, visit });
+    }
+  }
+  const likes = RESIDENTS[ord].city;
+  const first = hash(0) % 100 < NPC_TUNING.residentCityLikePct ? likes[hash(1) % likes.length] : CITY_TOUR_IDS[hash(1) % CITY_TOUR_IDS.length];
+  const turn = hash(2);
+  const tours = [first, ...CITY_TOUR_IDS.map((_, i) => CITY_TOUR_IDS[(turn + i) % CITY_TOUR_IDS.length])];
+  /** 그 나들이가 가는 맵에 그동안 들르는 앞 번호 주민 수 */
+  const crowd = (tour: CityTour) => {
+    const maps: readonly CityMap[] = CITY_TOURS[tour];
+    const goal = maps[maps.length - 1];
+    return new Set(others.filter((v) => v.visit.map === goal).map((v) => v.ord)).size;
+  };
+  const tour = tours.find((id) => crowd(id) < NPC_TUNING.cityMapCap) ?? first;
+  const visits = tourSpans(tour, t0, t1, step, hash(3)).map(({ map, from, to, start, end }, i): CityVisit => {
+    const near = others.filter((v) => v.visit.map === map).flatMap((v) => v.visit.legs);
+    const free = (spot: string, s: number, e: number) => spot.startsWith('door') || !near.some((leg) => leg.to.key === spot && leg.start < e && leg.end > s);
+    return { map, start, end, legs: cityVisit({ map, from, to, t0: start, t1: end, step, hash: (n) => hash(100 + i * 20 + n), free }) };
+  });
+  const plan = { tour, visits };
+  if (cityTrips.size > 4000) cityTrips.clear();
+  cityTrips.set(key, plan);
+  return plan;
+}
+
+/** 주민 id의 지금(ms) 도시 맵 map 안 일. 그 맵에 없으면 to가 '없음'이다. */
+export function residentCityLeg(id: string, map: CityMap, ms: number): ResidentLeg | null {
+  const ord = ORD.get(id as ResidentSpec['id']);
+  if (ord === undefined) return null;
+  const m = kstMinute(ms);
+  const block = blockAt(ord, m);
+  if (!block) return { start: msOf(m), end: msOf(m + 1), from: null, to: AWAY };
+  let start = msOf(block.start);
+  if (placeOf(ord, block) === 'city') {
+    for (const visit of cityTrip(ord, block).visits) {
+      if (visit.map !== map) continue;
+      if (ms < visit.start) return { start, end: visit.start, from: null, to: AWAY };
+      if (ms < visit.end) return visit.legs.find((leg) => ms < leg.end)!;
+      start = visit.end;
+    }
+  }
+  return { start, end: msOf(block.end), from: null, to: AWAY };
+}
+
+/** [s, e) ms에 맵 map에서 주민이 쓰는 자리들(행인이 피한다) */
+export function cityStops(map: CityMap, s: number, e: number): { key: string; start: number; end: number }[] {
+  const out: { key: string; start: number; end: number }[] = [];
+  for (let o = 0; o < RESIDENTS.length; o++) {
+    for (const block of blocksBetween(o, kstMinute(s), kstMinute(e) + 1, (p) => p === 'city', 0)) {
+      if (!survives(o, block)) continue;
+      for (const visit of cityTrip(o, block).visits) {
+        if (visit.map !== map || visit.end <= s || visit.start >= e) continue;
+        for (const leg of visit.legs) out.push({ key: leg.to.key, start: leg.start, end: leg.end });
+      }
+    }
+  }
+  return out;
 }
 
 // ───────── 다인 대화(scenes.ts, LIVELY 2-3·4절) ─────────

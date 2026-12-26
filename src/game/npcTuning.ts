@@ -36,6 +36,23 @@ export const NPC_TUNING = {
   /** 건물 안 등 다른 맵 하나에 동시에 있을 수 있는 고정 주민 수(나머지는 익명 방문자, 제가 정한 것) */
   roomResidentCap: 3,
 
+  // ── 도시(주택가, 번화가, 가게 거리, 시장 골목, 공원, 학교 거리, 2026-12-26) ──
+  /** 도시에 나가 있는 주민 목표(도시 맵 모두 합쳐)와 상한 = 목표 + 여유 */
+  cityResidents: [2, 2, 1, 1, 1, 2, 3, 4, 5, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 4, 3] as Hourly,
+  cityResidentSlack: 1,
+  /** 나들이 한 번(분, 시작마을 길 끝까지 걷는 1분 포함) */
+  residentCityStayMin: [13, 19] as const,
+  /** 좋아하는 나들이를 고르는 비율(%) */
+  residentCityLikePct: 70,
+  /** 같은 때 한 맵을 보러 가는 주민 수 */
+  cityMapCap: 2,
+  /** 맵마다 행인 줄 수(가장 붐빌 때)와 시(0~23)마다 쓰는 몫. 휴대폰은 앞의 몇 줄만 그린다 */
+  cityPassers: { cityhomes: 5, citydown: 5, downshops: 6, downplaza: 5, downalley: 2, citymarket: 5, citypark: 6, cityschool: 4 },
+  cityPasserShare: [0.4, 0.3, 0.2, 0.2, 0.2, 0.3, 0.5, 0.8, 0.8, 0.8, 0.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.8, 0.8, 0.6, 0.5] as Hourly,
+  cityPasserPhoneMax: 3,
+  /** 행인 한 사람이 쓰는 칸(초) */
+  cityPasserSlotS: 200,
+
   // ── 다른 맵 익명 방문자(2-2 표의 방문자 목표에서 주민 몫을 뺀 줄 수, 제가 정한 것) ──
   /**
    * 맵마다 방문자 줄 수: [06~24시, 00~06시]. 한 줄은 칸 시간의 대부분 동안 그 맵에 있다.

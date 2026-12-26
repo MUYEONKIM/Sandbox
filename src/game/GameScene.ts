@@ -20,7 +20,7 @@ import { openNpcTalk, type NpcTalkHandle, type NpcTalkOptions } from '../ui/npcT
 import { jobNpcFace, residentFace } from './npcFace';
 import { npcPortrait } from './npcPortrait';
 import { AiTalk } from '../net/aiTalk';
-import { loadNpcContent } from '../net/npcContent';
+import { loadNpcContent, loadResidentNames } from '../net/npcContent';
 import { NpcAffinity } from '../net/npcAffinity';
 import { npcAiTalk } from './npcAiTalk';
 import { npcGift } from './npcGift';
@@ -216,7 +216,7 @@ import { lookCache } from './lookCache';
 import { Mates, mateTag } from './mates';
 import { MyMate } from './myMate';
 import { npcBodySheet, readyNpcBody } from './npcBody';
-import { residentLook, residentSpec } from './residents';
+import { residentLook, residentName, residentSpec } from './residents';
 import { lookTextures } from './lookTextures';
 import type { MateNote } from '../net/mates';
 import { lieSeat, sitSeat, type PetFollower, type PetSeat } from './petFollower';
@@ -1664,7 +1664,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workFx.myId = this.session.profile.id;
     // 게임에 들어왔으니 효과음 묶음을 뒤에서 받는다(소리가 켜져 있으면 바로, 아니면 첫 입력 때).
     sound.enterGame();
-    this.npcs = new NpcCrew(this, this.tags, (x, y) => this.standPoint(x, y), loadNpcContent);
+    this.npcs = new NpcCrew(this, this.tags, (x, y) => this.standPoint(x, y), loadNpcContent, () => this.world, () => this.serverNow());
     this.away = new AwayCrew(this, this.tags, awayFriends, (x, y) => this.world.isWalkable(x, y), () => this.session.profile.id);
     this.residents = new ResidentCrew(
       this,
@@ -2984,6 +2984,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 시작마을 부재 중 친구와 우편함(2026-12-04)
     this.away.show(id);
     // 신규 주민(시작마을과 주민이 가는 맵)과 시작마을 행인(2026-12-11)
+    void loadResidentNames();
     this.residents.show(id);
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP || p.front || isHillMap(id))).flatMap((door) => door.images);
@@ -9056,6 +9057,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private openJobTalk(npc: Npc) {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen() || !this.npcs.all.includes(npc)) return;
+    this.npcs.hold(npc, true);
     this.npcs.lookAt(npc, this.me.tile);
     let handle: NpcTalkHandle | null = null;
     const id = talkId(npc.spec.id);
@@ -9095,6 +9097,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       workLabel: npc.spec.workLabel,
       together: this.togetherWith(id, start.points),
       closed: () => {
+        this.npcs.hold(npc, false);
         this.npcTalk = null;
         this.talkingNpc = null;
       },
@@ -9115,7 +9118,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkResident(resident: ResidentWalker) {
     const spec = resident.spec;
     const root = document.getElementById('hud');
-    if (!spec || !root || this.npcTalk || anyModalOpen()) return;
+    const name = spec && residentName(spec);
+    if (!spec || !name || !root || this.npcTalk || anyModalOpen()) return;
     this.residentGoal = null;
     this.stopWork();
     this.keys.releaseDirections();
@@ -9126,7 +9130,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     const lines = this.residents.dialog(resident, start.points, start.first);
     handle = openNpcTalk(root, {
-      title: spec.name,
+      title: name,
       me: this.session.profile.nickname,
       points: start.before,
       lines,
