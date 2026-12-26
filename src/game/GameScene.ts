@@ -2716,6 +2716,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === DEFAULT_MAP) this.world.floorOpen = townCellOpen;
     // 화면 회전: 맵에 들어가며 그 맵의 회전을 먼저 정한다(돌리지 않는 맵은 늘 0). 아래 그리기가 모두 이것을 따른다.
     setView(canTurn(id) ? savedTurn(id) : 0, this.world.map.size);
+    this.onTurnable?.(canTurn(id));
     this.turnPending = null;
     Avatar.onHills = this.world.map.hill !== null;
     this.villaDoorImage = null;
@@ -3899,6 +3900,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.turnWanted = step;
     if (!this.turnMotion.busy && !this.turnPending && !this.me.moving) this.runTurn();
   }
+
+  /** 도는 중이거나, 돌리기를 눌렀는데 걸음이나 그 방향 그림을 기다리는 중(휴대폰 돌리기 단추) */
+  get turning() {
+    return this.turnMotion.busy || this.turnPending !== null || this.turnWanted !== 0;
+  }
+
+  /** 맵에 들어갈 때 돌릴 수 있는 맵인지 알린다(휴대폰 돌리기 단추). */
+  onTurnable: ((on: boolean) => void) | null = null;
 
   private runTurn() {
     const step = this.turnWanted;
