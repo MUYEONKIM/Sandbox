@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { assetUrl } from '../assetUrl';
 import { depthOf, gridToWorld, keepDepth } from '../iso';
 import type { PlainPack, SpotKey } from '../net/plains';
-import { inkFont } from '../play/trip/inkFont';
+import { INK_FONT, inkFont } from '../play/trip/inkFont';
 import type { HillSpots } from './hillMaps';
 import type { Tile, World } from './world';
 
@@ -178,7 +178,7 @@ function tagTexture(scene: Phaser.Scene, look: Look, name: string) {
   } else {
     const size = look === 'lord' ? 27 : look === 'elite' ? 23 : 18;
     const big = size > 18;
-    const font = `400 ${size}px 'Yeon Sung', 'Malgun Gothic', sans-serif`;
+    const font = `400 ${size}px ${INK_FONT}`;
     g.font = font;
     const wide = Math.ceil(g.measureText(name).width);
     // 획의 왼쪽은 둥글고 오른쪽은 털이 길게 남는다.

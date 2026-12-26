@@ -30,7 +30,7 @@ export class PlainHud {
     void inkFont();
     const url = (n: string) => `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`;
     this.box.style.setProperty('--plain-faces', url('faces'));
-    this.box.style.setProperty('--plain-icons', url('icons'));
+    this.box.style.setProperty('--plain-marks', url('marks'));
     this.box.style.setProperty('--plain-me', myFace());
     this.bag = element('plain-bag', this.box);
   }
@@ -72,7 +72,8 @@ export class PlainHud {
         const n = Art.icons[gift?.skill ?? id] ?? 0;
         const icon = element('plain-gift', this.bag, 'i');
         icon.title = gift?.name ?? '';
-        icon.style.backgroundPosition = `${((n % Art.iconCols) / (Art.iconCols - 1)) * 100}% ${(Math.floor(n / Art.iconCols) / (Art.iconRows - 1)) * 100}%`;
+        const at = `${((n % Art.iconCols) / (Art.iconCols - 1)) * 100}% ${(Math.floor(n / Art.iconCols) / (Art.iconRows - 1)) * 100}%`;
+        icon.style.setProperty('--at', at);
         return icon;
       }),
     );

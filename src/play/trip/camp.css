@@ -38,8 +38,12 @@
 .camp.taking { display: grid; place-items: center; background: linear-gradient(rgb(43 29 24 / .35), rgb(43 29 24 / .82) 30%, rgb(43 29 24 / .82) 75%, rgb(43 29 24 / .5)); animation: appear .4s ease-in-out; } .camp.taking .shelf { width: min(560px, 100%); padding: 60px 30px 24px; }
 :host(.calm) .shelf h2 { margin: 0 0 12px 12px; color: var(--honey); text-shadow: none; } :host(.calm) .gifts { gap: 10px; } .lit.thing { gap: 18px; min-height: 100px; --s: 74px; } .thing .pic { flex: none; width: 76px; line-height: 0; } .thing .t { flex: 1; min-width: 0; font-size: 20px; line-height: 1.35; color: #e3cfae; } .thing .t b { display: block; font-size: 28px; line-height: 1.3; color: var(--cream); } .thing > .face { --s: 44px; }
 
+/* 표식은 꿀빛 한 색, 얼굴은 붓으로 오리지 않고 둥글게 */
+:host(.calm) .thing .pic, :host(.calm) .bag { color: var(--honey); } :host(.calm) .face { -webkit-mask: none; mask: none; border-radius: 50%; }
+
 /* 동료 바꾸기: 고르기 화면(ui.ts pick)의 붓을 불빛으로 */
-:host(.calm) .who > .nm .k { background: radial-gradient(closest-side, rgb(255 176 92 / .6), rgb(255 170 86 / .26) 55%, transparent); -webkit-mask: none; mask: none; inset: -16px -34px; } :host(.calm) .who.on > .nm, :host(.calm) .kit .set .nm { color: var(--honey); }
+:host(.calm) .who > .nm .k { background: radial-gradient(closest-side, rgb(43 29 24 / .92), rgb(43 29 24 / .7) 55%, transparent); -webkit-mask: none; mask: none; inset: -16px -34px; } :host(.calm) .who.on > .nm, :host(.calm) .kit .set .nm { color: var(--honey); }
+@media (max-width: 699px) { :host(.calm) .who .plate { -webkit-mask: radial-gradient(56% 58% at 50% 50%, #000 78%, transparent); mask: radial-gradient(56% 58% at 50% 50%, #000 78%, transparent); } }
 :host(.calm) .kit > .k { background: var(--bark); -webkit-mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; }
 :host(.calm) .go::before { background: radial-gradient(closest-side, rgb(255 176 92 / .7), rgb(255 170 86 / .3) 60%, transparent); -webkit-mask: none; mask: none; inset: -14px -20px; transform: none; opacity: .75; transition: opacity .4s ease-in-out; } :host(.calm) .go:hover::before { opacity: 1; } :host(.calm) .go:disabled::before { opacity: 0; }
 

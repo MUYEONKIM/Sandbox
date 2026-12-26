@@ -2,6 +2,7 @@ import { sound } from '../../sound/engine';
 import type { SfxKey } from '../../sound/catalog';
 import { TripError } from '../../net/trip';
 import { fightScreen, LORD, type FightScreen } from './fight';
+import { ink, INK_ART } from './ink';
 import { COMMANDS, commandsOf, GLYPH, load, src, tripKit } from './kit';
 import type { TripRun } from './run';
 
@@ -27,7 +28,7 @@ export interface TripScreenOptions {
   label?: string;
   /** 평원: 전투 하나가 끝났다. 챙기기, 길, 끝 화면은 나오지 않는다 */
   over?(won: boolean): void;
-  /** 평원: 전투의 배경과, 막 닿은 전투인지(들어오는 소리와 군주의 등장) */
+  /** 평원: 전투의 배경(쉼터의 바꾸기는 쉼터 배경)과, 막 닿은 전투인지(들어오는 소리와 군주의 등장) */
   back?: string;
   fresh?: boolean;
   /** 평원: 전투의 배경에만 얹는 밤 색(CSS) */
@@ -120,10 +121,10 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   };
   const teamOf = (two: readonly string[]) => R.teams.find((t) => two.includes(t.a) && two.includes(t.b));
   function pick() {
-    go('pick', 'bg-day');
+    go('pick', options.back ?? 'bg-day');
     let on = options.two?.length === 2 ? [...options.two] : savedTwo();
-    screen.innerHTML = `<section class="pick"><h1>${options.label ? '동료 바꾸기' : '동료 원정'}</h1><div class="lineup">${CREW.map((id) => `<button class="who" data-id="${id}" data-tone="${id}" aria-pressed="false"><span class="plate">${stand(id)}</span><b class="nm">${name(id)}</b></button>`).join('')}</div>
-      <div class="kit">${[0, 1].map(() => '<div class="set"></div>').join('')}<div class="leave"><p class="rec" role="status"></p><button class="go">${options.label ?? '떠나기'}</button></div></div></section>`;
+    screen.innerHTML = `<section class="pick"><h1>${options.label ? '동료 바꾸기' : '동료 원정'}</h1><div class="lineup">${CREW.map((id, n) => `<button class="who" data-id="${id}" data-tone="${id}" aria-pressed="false"><span class="plate" style="--n:${n % 3}">${stand(id)}<i class="dusk" style="-webkit-mask-image:url(${src(id)});mask-image:url(${src(id)})"></i></span><b class="nm">${ink('stroke', n, `--c:var(--blood);transform:rotate(${n % 2 ? 1.2 : -1.4}deg)`)}<span>${name(id)}</span></b></button>`).join('')}</div>
+      <div class="kit">${ink('pool')}${[0, 1].map(() => '<div class="set"></div>').join('')}<div class="leave"><p class="rec" role="status"></p><button class="go">${options.label ?? '떠나기'}</button></div></div></section>`;
     const sets = $$('.set', screen);
     const leave = $<HTMLButtonElement>('.go', screen);
     const rec = $('.rec', screen);
@@ -135,11 +136,12 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
         setMood($('.pt', b), y ? 'smile' : '');
       }
       sets.forEach((d, i) => {
+        d.classList.toggle('none', !on[i]);
         const id = on[i];
         if (d.dataset.id === (id ?? '')) return;
         d.dataset.id = id ?? '';
         d.dataset.tone = id ?? '';
-        d.innerHTML = id ? `<b class="nm">${name(id)}</b><ul>${commandsOf(R, id).map((k, n) => `<li>${icon(k)}<small>${COMMANDS[n]}</small><b>${R.skill(k).name}</b><span class="ws">${words(k)}</span></li>`).join('')}</ul>` : '';
+        d.innerHTML = id ? `<b class="nm">${name(id)}</b><ul>${commandsOf(R, id).map((k, n) => `<li>${icon(k)}<small>${COMMANDS[n]}</small><b class="sk">${R.skill(k).name}</b><span class="ws">${words(k)}</span></li>`).join('')}</ul>` : '';
       });
       const team = on.length === 2 ? teamOf(on) : undefined;
       rec.innerHTML = team ? `<span>끝까지 <b>${team.clears}</b>번</span><span>가장 빨리 <b>${team.best}</b>차례</span>` : '';
@@ -219,7 +221,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   }
   async function fightReady() {
     const s = R.s;
-    await Promise.all([...new Set(R.fight!.foes.map((f) => `foe-${f.kind}`)), options.back ?? placeBack(s.step), 'fx', ...s.party.map((p) => p.id)].map(load));
+    await Promise.all([...new Set(R.fight!.foes.map((f) => `foe-${f.kind}`)), options.back ?? placeBack(s.step), 'ink-fx', ...INK_ART, ...s.party.map((p) => p.id)].map(load));
     for (const p of s.party) void load(`${p.id}-great`);
   }
 
@@ -280,13 +282,10 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   async function won() {
     battle?.close();
     battle = null;
-    if (options.over) {
-      play1(R.over === 'win' ? 'battle_win' : 'battle_lose');
-      await wait(R.over === 'win' ? 420 : 900);
-      return options.over(R.over === 'win');
-    }
+    if (options.over) return options.over(R.over === 'win');
+    cut.className = '';
+    cut.innerHTML = '';
     if (R.s.phase === 'end') return end(R.over === 'win');
-    play1('battle_win');
     return R.s.phase === 'gift' ? gift() : map();
   }
 
@@ -313,7 +312,6 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   async function end(won: boolean) {
     const s = R.s;
     go('end', won ? 'bg-night' : placeBack(s.step));
-    play1(won ? 'battle_win' : 'battle_lose');
     const two = s.party.slice(1).map((p) => p.id);
     const id = [...s.party.slice(1)].sort((a, b) => b.bond - a.bond)[0].id;
     screen.innerHTML = `<section class="fin ${won ? '' : 'lost'}"><div class="cast">${two.map((q) => stand(q, won ? 'smile' : 'sad')).join('')}</div><div class="sum"><h2>${won ? '평원을 건넜다' : '여기서 돌아선다'}</h2><p class="said">${face(id, won ? 1 : 2)}${R.line(id, won ? 'won' : 'lost')}</p>
@@ -376,7 +374,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
 
   return {
     open() {
-      for (const p of ['faces', 'icons']) void load(p);
+      for (const p of ['faces', 'marks', 'states']) void load(p);
       if (!R.state) return pick();
       switch (R.s.phase) {
         case 'fight':

@@ -14,6 +14,25 @@ export interface Veil {
   lift(): Promise<void>;
 }
 
+/** 덮인 채 뒤의 화면을 먼저 그려 둔다: 장면이 세 번 이어서 고르게 나올 때까지, 길어도 SETTLE_MS */
+const STEADY_MS = 40;
+const SETTLE_MS = 350;
+function steady() {
+  return new Promise<void>((done) => {
+    const start = performance.now();
+    let last = start;
+    let even = 0;
+    const frame = () => {
+      const now = performance.now();
+      even = now - last <= STEADY_MS ? even + 1 : 0;
+      last = now;
+      if (even >= 3 || now - start > SETTLE_MS) done();
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
 export function dropVeil(parent: HTMLElement): Veil {
   const box = document.createElement('div');
   box.className = 'ink-veil';
@@ -44,8 +63,7 @@ export function dropVeil(parent: HTMLElement): Veil {
     down,
     lift: () =>
       (lifting ??= down.then(async () => {
-        // 뒤의 화면이 한 번 그려진 뒤에 걷는다.
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await steady();
         box.classList.add('up');
         solid.style.opacity = '0';
         await slide(true);

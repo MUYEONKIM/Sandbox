@@ -50,7 +50,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   const style = document.createElement('style');
   style.textContent = `${skin}\n${extra}\n${inkSkin}\n${camp}`;
   root.append(style);
-  for (const n of ['icons', 'items', 'faces', 'fx']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
+  for (const n of ['marks', 'states', 'ink-fx', 'faces']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   stage.style.setProperty('--me', myFace());
   inkVars(modal.box);
   brushy(root);
