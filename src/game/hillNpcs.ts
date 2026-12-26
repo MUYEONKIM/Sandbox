@@ -81,11 +81,17 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   downshops: [spot('busker', 28, 20, '+y', [2, 3, 4, 3], 240)],
   downplaza: [spot('balloonseller', 20, 19, '+y', [2, 3, 4, 3], 300)],
   // 2026-12-25 도시 3단계의 사람들. 바깥 자리는 2단계처럼 서버 금지 칸으로 막아 둔 칸이다.
-  citymarket: [spot('greengrocer', 11, 7, '+y', [2, 3, 4, 3], 260), spot('fishmonger', 24, 6, '+y', [2, 3, 4, 3], 240)],
+  // 포장마차 주인은 두 채 사이(31, 16)에 서서 둘을 함께 본다(2026-12-26)
+  citymarket: [
+    spot('greengrocer', 11, 7, '+y', [2, 3, 4, 3], 260),
+    spot('fishmonger', 24, 6, '+y', [2, 3, 4, 3], 240),
+    spot('pojangkeeper', 31, 16, '+y', [2, 3, 2, 3, 4], 280),
+  ],
   mk_noodle: [room('noodlecook', 6, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 6, y: 3 } })],
   mk_pantry: [room('pantrykeeper', 7, 2, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 3 } })],
   mk_pottery: [room('potter', 7, 3, '+y', [2, 3, 4, 3], 280, { stand: { x: 7, y: 4 } })],
-  fairround: [spot('carouselkeeper', 15, 18, '+y', [2, 3, 4, 3], 260)],
+  // 솜사탕 장수는 솜사탕 수레(5~6, 9)의 앞 왼쪽에 선다. 수레 바로 앞 칸은 비워 둔다(2026-12-26)
+  fairround: [spot('carouselkeeper', 15, 18, '+y', [2, 3, 4, 3], 260), spot('cottoncandy', 3, 10, '+y', [2, 3, 4, 3], 300)],
   fairwheel: [spot('wheelkeeper', 17, 9, '+y', [2, 3, 4, 3], 280)],
   fair_snack: [room('fairsnack', 7, 0, '+y', [2, 3, 4, 3], 240, { stand: { x: 7, y: 2 } })],
   fair_ticket: [room('fairticket', 8, 1, '+y', [2, 3, 4, 3], 280, { stand: { x: 8, y: 2 } })],
