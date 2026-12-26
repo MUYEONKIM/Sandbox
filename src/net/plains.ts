@@ -41,6 +41,8 @@ export interface PlainPack {
   foes: string[];
   power: number;
   weak: boolean;
+  /** 내 힘에 견준 세기. 예전 서버는 주지 않는다(calm으로 본다) */
+  grade?: 'weak' | 'calm' | 'hard' | 'danger';
 }
 export interface PlainBook {
   rules: TripRules;

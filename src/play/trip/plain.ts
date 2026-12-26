@@ -36,9 +36,11 @@ export function warmFight(map: PlainMapId | null, party: readonly string[], foes
 }
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };
+/** 낯선 곳마다의 배경(words.events의 id) */
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'bg-day', well: 'bg-day', thorn: 'bg-day' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(party: readonly string[]) {
-  for (const n of ['bg-camp', 'sit-me', ...party.map((id) => `sit-${id}`)]) void load(n);
+  for (const n of ['bg-camp', ...party.map((id) => `sit-${id}`)]) void load(n);
 }
 const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
 
@@ -118,11 +120,11 @@ export interface CampActions {
   take(gift: string): Promise<void>;
 }
 
-/** 쉼터: 셋이 모닥불에 둘러앉은 장면과 할 일 셋. healed는 쉬면서 찬 체력 */
+/** 쉼터: 데리고 간 둘이 모닥불에 둘러앉은 장면과 할 일 셋. healed는 쉬면서 찬 체력 */
 export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampActions, healed: Record<string, number>): PlainWindow {
   const R = viewOf(book);
   const kit = tripKit(R);
-  const { name, face, giftIcon, box, stand } = kit;
+  const { name, face, icon, giftIcon, box, stand } = kit;
   const shell = tripShell(host.parent, '쉼터', { help: 'plains', cover: host.cover });
   const { modal, root, say } = shell;
   let picking: TripScreen | null = null;
@@ -173,20 +175,20 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
     back.hidden = true;
     say('');
     const { party, offer, bag } = act.me();
-    screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}${seat('me', 'near')}<i class="glow"></i></div>
+    screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}<i class="glow"></i></div>
       ${note ? `<div class="mend">${note}</div>` : ''}${bag.length ? `<div class="bag">${bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>` : ''}
-      <div class="ways"><button class="way" data-v="talk"><b>이야기</b></button><button class="way" data-v="swap"><b>동료 바꾸기</b></button><button class="way" data-v="gift" ${offer.length ? '' : 'disabled'}><b>물건 챙기기</b></button></div></section>`;
+      <div class="menu"><button data-v="talk">${icon('cup')}<b>이야기</b></button><button data-v="swap">${icon('stand')}<b>동료 바꾸기</b></button><button data-v="gift" ${offer.length ? '' : 'disabled'}>${icon('pack')}<b>물건 챙기기</b></button></div></section>`;
     seated();
-    on('.way', (v) => (v === 'talk' ? who() : v === 'swap' ? swap() : gifts()));
+    on('.menu button', (v) => (v === 'talk' ? who() : v === 'swap' ? swap() : gifts()));
   }
 
   function who() {
     back.hidden = false;
     const { party } = act.me();
-    screen.innerHTML = `<section class="camp asking"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}<i class="glow"></i></div>
-      <div class="ways">${party.map((id) => `<button class="way" data-v="${id}">${face(id)}<b>${name(id)}</b></button>`).join('')}</div></section>`;
+    screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}<i class="glow"></i></div>
+      <div class="menu">${party.map((id) => `<button data-v="${id}">${face(id)}<b>${name(id)}</b></button>`).join('')}</div></section>`;
     seated();
-    on('.way', (id) => void talk(id));
+    on('.menu button', (id) => void talk(id));
   }
 
   async function talk(id: string) {
@@ -253,7 +255,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
   return windowOf(shell);
 }
 
-/** 낯선 곳: 맵 위에 뜨는 작은 창. 한 사람이 말을 걸고 둘 가운데 하나를 고른다 */
+/** 낯선 곳: 그 자리의 그림을 배경으로 한 사람이 말을 걸고 둘 가운데 하나를 고른다 */
 export function openPlainNook(
   host: PlainWindowHost,
   book: PlainBook,
@@ -266,14 +268,16 @@ export function openPlainNook(
   const { stand, box, face, giftIcon } = tripKit(R);
   const { party } = book.me;
   const who = party[Math.floor(Math.random() * party.length)];
-  const shell = tripShell(host.parent, '낯선 곳', { help: 'plains', small: true });
+  const shell = tripShell(host.parent, '낯선 곳', { help: 'plains', cover: host.cover });
   const app = document.createElement('div');
   app.id = 'app';
-  app.dataset.at = 'nook';
+  app.dataset.at = 'talk';
+  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(NOOK_BACKS[book.nooks[spot] ?? ''] ?? 'bg-day')}" alt=""></div><main id="screen"></main>`;
   shell.root.append(app);
+  const screen = app.querySelector<HTMLElement>('#screen')!;
   const show = (text: string, opts: string[], extra = '') => {
-    app.innerHTML = `<section class="nook"><div class="cast">${stand(who)}</div>${box(who, text, opts)}${extra}</section>`;
-    const list = [...app.querySelectorAll<HTMLButtonElement>('.opts button')];
+    screen.innerHTML = `<section class="talk one nook"><div class="cast">${stand(who)}</div>${box(who, text, opts)}${extra}</section>`;
+    const list = [...screen.querySelectorAll<HTMLButtonElement>('.opts button')];
     for (const b of list)
       b.onclick = async () => {
         const what = b.dataset.v === '0' ? 'a' : 'b';
@@ -288,7 +292,7 @@ export function openPlainNook(
           show(
             what === 'a' ? event.got : event.passed,
             [],
-            `<div class="gain">${got.n < 0 && got.who ? `<span>${face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.gift ? `<span>${giftIcon(got.gift)}<b>${R.gift(got.gift).name}</b></span>` : ''}${got.n > 0 ? `<span>${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
+            `<div class="mend">${got.n < 0 && got.who ? `<span>${face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.gift ? `<span>${giftIcon(got.gift)}<b>${R.gift(got.gift).name}</b></span>` : ''}${got.n > 0 ? `<span>${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
           );
         } catch (e) {
           if (!shell.modal.isOpen) return;

@@ -13,7 +13,7 @@ import { byInput } from '../../ui/touch';
 
 /**
  * 원정 화면들의 창 틀(2026-12-27 open.ts에서 나눔): Shadow DOM, 글꼴, 오른쪽 위 단추 줄, 자판 막기, 뒤로 가기.
- * 화면을 가득 덮는 창은 열려 있는 동안 게임 그리기를 쉬게 한다(cover). small이면 지도 위에 뜨는 작은 창이고 게임은 그대로 그린다.
+ * 화면을 가득 덮으므로 열려 있는 동안 게임 그리기를 쉬게 한다(cover).
  */
 let fonts: Promise<unknown> | null = null;
 /** 글꼴은 Shadow DOM 안에서 선언할 수 없어 문서에 넣는다. 처음 열 때 한 번 */
@@ -48,9 +48,9 @@ export interface TripShell {
   whenClosed(callback: () => void): void;
 }
 
-export function tripShell(parent: HTMLElement, title: string, { help, cover, small = false }: { help: HelpId; cover?: (on: boolean) => void; small?: boolean }): TripShell {
+export function tripShell(parent: HTMLElement, title: string, { help, cover }: { help: HelpId; cover?: (on: boolean) => void }): TripShell {
   loadFonts();
-  const modal = new Modal(parent, small ? 'trip trip-small' : 'trip', title);
+  const modal = new Modal(parent, 'trip', title);
   const stage = element('trip-stage', modal.box);
   const root = stage.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
@@ -63,7 +63,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, sma
   link.hidden = true;
   const corner = element('trip-corner', modal.box);
   helpButton(corner, help, { place: 'inline', anchor: modal.box });
-  const close = element('', corner, 'button') as HTMLButtonElement;
+  const close = element('trip-close', corner, 'button') as HTMLButtonElement;
   close.type = 'button';
   close.textContent = '×';
   close.setAttribute('aria-label', byInput('닫기 (Esc)', '닫기'));
@@ -75,6 +75,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, sma
     button: (text, label, onClick) => {
       const b = document.createElement('button');
       b.type = 'button';
+      b.className = 'trip-wide';
       b.textContent = text;
       b.setAttribute('aria-label', label);
       b.addEventListener('click', onClick);

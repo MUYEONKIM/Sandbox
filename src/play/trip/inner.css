@@ -9,37 +9,72 @@
 /* 내 얼굴 칸: 내 도트 모습(open.ts myFace) */
 .face.me { background: var(--tone) var(--me) center / contain no-repeat; }
 /* 좁은 화면: 오른쪽 위 단추 줄(window.css) 아래로 내린다 */
-@media (max-width: 1050px) { .field { margin-top: 52px; } }
-@media (max-width: 699px) { .mend { top: 62px; } }
 .fin .sum, .trail span { min-width: 0; }
 /* 기력이 여섯일 때도 차례 수가 한 줄에 들어가게 */
-@media (max-width: 699px) { .energy { gap: 6px; } .energy span { gap: 1px; font-size: 17px; } .bar { gap: 8px; } }
 
-/* ── 평원(2026-12-27, plain.ts) ── */
-/* 쉼터: 셋이 모닥불에 둘러앉은 한 장면. 불빛은 밝기만 천천히 바뀐다 */
-.camp { position: absolute; inset: 0; overflow: hidden; }
-#app[data-at=camp] #back img { object-position: 51% 100%; }
-.ring { position: absolute; inset: 0; --h: min(66vh, 62vw); }
-.sit { position: absolute; bottom: 92px; width: calc(var(--h) * .667); height: var(--h); } .sit img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; visibility: hidden; } .sit img.seen { visibility: visible; }
-.sit.left { right: calc(50% + var(--h) * .13); } .sit.right { left: calc(50% + var(--h) * .13); } .sit.right img { transform: scaleX(-1); }
-.sit.near { left: 50%; margin-left: calc(var(--h) * -.04); bottom: calc(var(--h) * -.5); }
-.glow { position: absolute; left: 50%; bottom: 60px; width: 120vh; height: 70vh; margin-left: -60vh; background: radial-gradient(ellipse at 50% 70%, rgb(255 168 72 / 34%), transparent 62%); mix-blend-mode: screen; pointer-events: none; animation: ember 2.6s ease-in-out infinite alternate; }
+
+/* 전투의 배경에 얹는 밤 색 */
 #app[data-at=fight] #back::after { content: ''; position: absolute; inset: 0; background: var(--shade, none); }
-@keyframes ember { from { opacity: .62; } to { opacity: 1; } }
-.camp .ways { position: absolute; left: 0; right: 0; bottom: 20px; justify-content: center; margin: 0; padding: 0 24px; z-index: 3; }
-.camp .way { flex: 0 1 230px; min-height: 60px; } .camp .way:disabled { color: rgb(228 241 239 / 60%); } .camp .way:disabled::before { background: var(--ink2); }
-.camp > .bag { position: absolute; left: 16px; top: 16px; padding: 5px 8px; background: var(--ink); z-index: 3; }
-.camp.taking { display: grid; place-items: center; background: rgb(14 36 51 / 62%); } .camp.taking .shelf { width: min(760px, 100%); padding: 70px 34px 30px; }
-#app[data-at=camp] .talk { position: absolute; inset: 0; }
 #app[hidden] { display: none; }
+
+/* ── 이야기, 챙기기, 쉼터, 낯선 곳(2026-12-27) ──
+   그림이 끝까지 차고 아래로 어두워진다. 판은 짙은 남색 유리에 금색 가는 줄 하나, 고르는 것은 금빛 줄 */
+#app { --glass: rgb(10 20 28 / 80%); --line: rgb(232 200 130 / 35%); --gold: #e8c882; --cream: #f3eee2; --dim: #c3cfce; }
+.talk::after, .camp::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--deep, 46%); z-index: 1; background: linear-gradient(transparent, rgb(6 14 20 / 86%) 62%); pointer-events: none; }
+
+.mend { position: absolute; top: 18px; left: 0; right: 0; z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; --s: 30px; pointer-events: none; }
+.mend span { display: inline-flex; align-items: center; gap: 7px; padding: 4px 14px 4px 6px; font-size: 17px; background: var(--glass); border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line); } .mend .plus { padding: 0; background: none; box-shadow: none; }
+
+/* 한 사람과 말 칸 */
+.talk .cast { position: absolute; inset: 0; } .talk .pt { --w: min(62vh, 600px); }
+.talk.one .pt { position: absolute; left: 50%; bottom: 0; margin-left: calc(var(--w) / -2); transform: translateY(16%); }
+.talk.two .cast { display: flex; justify-content: center; align-items: flex-end; gap: 9vw; overflow: hidden; } .talk.two .cast button { position: relative; z-index: 2; } .talk.two .pt { margin: 0 -2vw; transition: transform .18s; } .talk.two button:hover .pt { transform: translateY(-8px); }
+.talk.two button > .nm { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); padding: 7px 26px; font-size: 20px; color: var(--cream); white-space: nowrap; background: var(--glass); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); } .talk.two button:hover > .nm { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.box { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 2; width: min(820px, calc(100% - 28px)); transform: translateX(-50%); }
+.box > .nm { display: block; padding: 0 4px 6px; font-size: 21px; line-height: 1.2; color: var(--gold); text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / 70%); }
+.box p { min-height: 88px; padding: 16px 22px; font-size: 18px; line-height: 1.6; color: var(--cream); word-break: keep-all; background: var(--glass); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.opts { display: flex; gap: 10px; padding-top: 10px; }
+.opts button { flex: 1; min-height: 52px; padding: 8px 18px; font-size: 16px; font-weight: 700; text-align: center; color: var(--cream); word-break: keep-all; background: linear-gradient(rgb(38 54 62 / 95%), rgb(16 28 36 / 95%)); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.opts button:hover, .opts button:focus-visible, .card:hover, .card:focus-visible { box-shadow: inset 0 0 0 1.5px var(--gold); outline: 0; } .opts button:active, .card:active { background: rgb(52 66 66 / 96%); } .opts button:disabled { opacity: .55; }
+
+/* 물건 고르기 */
+.gift { display: grid; grid-template-columns: 40% 1fr; } .gift .cast { position: relative; } .gift .pt { --w: min(36vw, 56vh); position: absolute; bottom: 0; } .gift .pt:first-child { left: -9%; z-index: 1; } .gift .pt:last-child { left: 36%; }
+.shelf { align-self: center; position: relative; z-index: 2; padding: 0 60px 0 40px; } .shelf h2 { margin-bottom: 16px; font-size: 26px; line-height: 1.2; color: var(--cream); text-shadow: 0 1px 4px #000; } .gifts { display: grid; gap: 12px; }
+.card { position: relative; display: flex; align-items: center; gap: 16px; min-height: 104px; padding: 10px 18px; color: var(--cream); background: var(--glass); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); --s: 76px; }
+.card .pic { width: 78px; line-height: 0; filter: drop-shadow(0 2px 5px rgb(0 0 0 / 60%)); transition: transform .16s; } .card:hover .pic { transform: translateY(-4px); } .card .t { flex: 1; min-width: 0; font-size: 15px; line-height: 1.5; color: var(--dim); word-break: keep-all; } .card .t b { display: block; font-size: 19px; line-height: 1.35; color: var(--cream); } .card > .face { --s: 40px; } .card:disabled { opacity: .55; }
+
+/* 쉼터: 모닥불에 둘러앉은 한 장면. 불빛은 밝기만 천천히 바뀐다 */
+.camp { position: absolute; inset: 0; overflow: hidden; --deep: 210px; }
+#app[data-at=camp] #back img { object-position: 51% 100%; }
+.ring { position: absolute; inset: 0; --h: min(66vh, 62vw); --low: 96px; }
+.sit { position: absolute; bottom: var(--low); width: calc(var(--h) * .667); height: var(--h); } .sit img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; visibility: hidden; } .sit img.seen { visibility: visible; }
+.sit.left { right: calc(50% + var(--h) * .13); } .sit.right { left: calc(50% + var(--h) * .13); } .sit.right img { transform: scaleX(-1); }
+.glow { position: absolute; left: 50%; bottom: 60px; width: 120vh; height: 70vh; margin-left: -60vh; background: radial-gradient(ellipse at 50% 70%, rgb(255 168 72 / 34%), transparent 62%); mix-blend-mode: screen; pointer-events: none; animation: ember 2.6s ease-in-out infinite alternate; }
+@keyframes ember { from { opacity: .62; } to { opacity: 1; } }
+.camp > .bag { position: absolute; left: 14px; top: 14px; z-index: 3; padding: 4px 10px; background: var(--glass); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+/* 아래 고르기: 그림과 이름만 나란히, 사이에 가는 금색 줄 */
+.menu { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 2; display: flex; justify-content: center; }
+.menu button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 176px; padding: 8px 4px; color: var(--cream); --s: 58px; }
+.menu button + button::before { content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: linear-gradient(transparent, rgb(232 200 130 / 75%), transparent); }
+.menu .ic, .menu .face { filter: drop-shadow(0 2px 5px rgb(0 0 0 / 60%)); transition: transform .16s; } .menu .face { border: 0; box-shadow: 0 0 0 1.5px var(--line); }
+.menu b { font-size: 18px; line-height: 1.3; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 6px rgb(0 0 0 / 80%); transition: color .16s; }
+.menu button:hover .ic, .menu button:hover .face, .menu button:focus-visible .ic, .menu button:focus-visible .face { transform: translateY(-6px); filter: drop-shadow(0 0 9px rgb(255 205 110 / 75%)); } .menu button:hover b, .menu button:focus-visible b { color: #ffd98c; } .menu button:focus-visible { outline: 0; }
+.menu button:active .ic, .menu button:active .face { transform: translateY(-2px) scale(.97); } .menu button:disabled { opacity: .42; } .menu button:disabled .ic { transform: none; filter: grayscale(.8); } .menu button:disabled b { color: inherit; }
+.camp.taking { display: grid; place-items: center; background: rgb(6 14 20 / 52%); } .camp.taking .shelf { width: min(860px, 100%); padding: 64px 24px 24px; } .camp.taking h2 { text-align: center; }
+@media (min-width: 700px) { .camp .gifts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .camp .card { flex-direction: column; gap: 10px; padding: 22px 16px 24px; text-align: center; --s: 96px; } .camp .card .pic { width: 100px; } .camp .card .t { flex: none; } .camp .card .t b { margin-bottom: 4px; } .camp .card > .face { position: absolute; right: 12px; top: 12px; --s: 38px; } }
+@media (min-height: 900px) and (min-width: 1200px) { .menu button { width: 214px; --s: 72px; } .menu b { font-size: 21px; } .ring { --low: 118px; } .camp { --deep: 250px; } }
+@media (max-width: 1050px) { .gift .pt { --w: 39vw; } .gift .pt:first-child { left: -16%; } .gift .pt:last-child { left: 26%; } .shelf { padding: 0 28px 0 16px; } }
 @media (max-width: 699px) {
-  .ring { --h: min(54vh, 104vw); } .sit { bottom: 148px; } .sit.left { right: calc(50% - var(--h) * .05); } .sit.right { left: calc(50% - var(--h) * .05); } .sit.near { margin-left: calc(var(--h) * -.12); bottom: calc(148px - var(--h) * .66); }
-  .camp .ways { gap: 6px; padding: 0 12px; bottom: 16px; } .camp .way { flex: 1 1 0; min-width: 0; padding: 4px 6px; } .camp .way b { font-size: 16px; letter-spacing: -.04em; } .camp.asking .way { --s: 36px; }
-  .camp > .bag { top: 64px; left: 10px; } .camp.taking .shelf { padding: 64px 16px 20px; }
+  .mend { top: 62px; gap: 5px; --s: 26px; } .mend span { padding: 3px 11px 3px 5px; font-size: 15px; }
+  .talk .pt { --w: min(58vh, 118vw); } .talk.one .pt { bottom: 120px; transform: none; } .talk.two .cast { gap: 0; } .talk.two .cast button { width: 50%; } .talk.two .pt { --w: 330px; margin-left: calc((100% - var(--w)) / 2); } .talk.two button > .nm { padding: 7px 18px; font-size: 17px; bottom: 40px; }
+  .box { bottom: calc(14px + env(safe-area-inset-bottom)); } .box p { padding: 13px 16px; font-size: 16.5px; } .opts { flex-direction: column; gap: 8px; } .opts button { min-height: 50px; }
+  .gift { grid-template: 40% 1fr / 1fr; } .gift .cast { overflow: hidden; } .gift .pt { --w: 58vw; bottom: auto; top: 6%; } .gift .pt:first-child { left: -2%; } .gift .pt:last-child { left: 46%; top: 9%; } .shelf { align-self: start; padding: 12px 14px; } .shelf h2 { margin-bottom: 10px; font-size: 21px; } .gifts { gap: 9px; } .card { gap: 12px; min-height: 96px; padding: 8px 14px; --s: 64px; } .card .pic { width: 66px; } .card .t { font-size: 14.5px; } .card .t b { font-size: 17.5px; } .card > .face { --s: 36px; }
+  .ring { --h: min(54vh, 112vw); --low: 150px; } .sit.left { right: calc(50% + var(--h) * .01); } .sit.right { left: calc(50% + var(--h) * .01); }
+  .menu button { flex: 1 1 0; width: auto; min-width: 0; --s: 52px; } .menu b { font-size: 15.5px; letter-spacing: -.03em; } .camp > .bag { top: 62px; left: 10px; --s: 30px; } .camp.taking .shelf { align-self: center; width: 100%; padding: 62px 14px 16px; }
 }
-/* 낯선 곳: 작은 창 하나에 사람과 말 칸 */
-#app[data-at=nook] { position: absolute; }
-.nook { position: absolute; inset: 0; background: linear-gradient(180deg, var(--ink2), var(--ink)); overflow: hidden; }
-.nook .cast { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; } .nook .pt { --w: 270px; position: absolute; left: 50%; top: 14px; margin-left: -135px; }
-.nook .box { bottom: 16px; width: calc(100% - 28px); } .nook .box p { min-height: 84px; padding: 14px 20px; font-size: 17px; } .nook .opts button { min-height: 48px; font-size: 16px; }
-.nook .gain { position: absolute; left: 14px; right: 104px; top: 14px; display: flex; flex-wrap: wrap; gap: 8px; z-index: 3; --s: 32px; } .gain span { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; background: var(--ink); font-size: 17px; }
+/* 가로로 든 휴대폰: 사람은 왼쪽, 말 칸은 오른쪽 */
+@media (max-height: 520px) and (min-width: 560px) {
+  .ring { --h: 72vh; --low: 58px; } .camp { --deep: 120px; } .menu { bottom: 4px; } .menu button { flex-direction: row; justify-content: center; gap: 8px; width: 190px; min-height: 48px; padding: 2px 4px; --s: 40px; } .menu button + button::before { top: 10px; bottom: 10px; } .menu b { font-size: 16px; }
+  .talk.one .pt { left: 20%; bottom: 0; --w: 68vh; } .box { left: auto; right: 14px; bottom: 12px; width: 60%; transform: none; } .box p { min-height: 0; padding: 11px 16px; font-size: 15.5px; line-height: 1.5; } .opts { gap: 8px; padding-top: 8px; } .opts button { min-height: 46px; padding: 4px 12px; font-size: 15px; }
+  .camp.taking .shelf { padding: 50px 14px 8px; } .shelf h2 { margin-bottom: 8px; font-size: 19px; } .camp .card { min-height: 0; gap: 4px; padding: 10px 12px; --s: 64px; } .camp .card .pic { width: 66px; } .camp .card .t { font-size: 14px; }
+}

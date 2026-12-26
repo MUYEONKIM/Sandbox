@@ -18,8 +18,11 @@ const TURN_MS = 1000;
 const REST_CHANCE = 0.22;
 /** 그림이 이만큼 가까워지면 닿은 것(칸) */
 const TOUCH = 0.58;
-/** 움직이지 않는 큰 것은 조금 멀리서도 닿는다 */
-const TOUCH_BIG = 1.45;
+/** 이 높이부터 큰 것(강적, 군주)이고, 몸이 넓은 만큼 멀리서도 닿는다 */
+const BIG_H = 90;
+const TOUCH_BIG = 1.6;
+const LORD_H = 140;
+const TOUCH_LORD = 2.1;
 /** 새로 나오는 자리는 나에게서 이만큼 떨어진 칸(칸) */
 const CLEAR_OF_ME = 4;
 const HOP = 5;
@@ -30,18 +33,21 @@ const VIEW_MARGIN = 70;
 const TEXTURE = 'plain-foes';
 /** public/sprites/trip/field.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<string, readonly [number, number, number, number]>> = {
-  rat: [167, 95, 32, 36],
-  dog: [200, 95, 37, 31],
-  slime: [0, 140, 35, 29],
-  archer: [87, 95, 37, 39],
-  spear: [44, 95, 42, 42],
-  bandit: [0, 95, 43, 44],
-  boar: [125, 95, 41, 39],
-  scarecrow: [171, 0, 48, 48],
-  knight: [126, 0, 44, 62],
-  chief: [64, 0, 61, 64],
-  minotaur: [0, 0, 63, 94],
+  rat: [216, 151, 32, 36],
+  dog: [249, 151, 37, 31],
+  slime: [0, 200, 35, 29],
+  archer: [136, 151, 37, 39],
+  spear: [93, 151, 42, 42],
+  bandit: [49, 151, 43, 44],
+  boar: [174, 151, 41, 39],
+  scarecrow: [0, 151, 48, 48],
+  knight: [102, 0, 67, 95],
+  chief: [170, 0, 91, 95],
+  minotaur: [0, 0, 101, 150],
 };
+
+/** 같은 그림에 든 이름판의 표식: 강적의 투구, 군주의 뿔 */
+const BADGES = { elite: [36, 200, 20, 22], lord: [57, 200, 21, 22] } as const;
 
 let reading: Promise<void> | null = null;
 /** 몬스터 그림 한 장을 읽는다(처음 한 번) */
@@ -77,6 +83,13 @@ interface Mob extends PlainMob {
   stepAt: number;
   readonly late: number;
   readonly big: boolean;
+  /** 닿는 거리와 길찾기가 비켜 갈 칸 */
+  readonly touch: number;
+  readonly room: number;
+  /** 내가 뒤에 있어 비쳐 보이는 중 */
+  faded: boolean;
+  /** 이름까지 보이는지(아니면 마름모만) */
+  named: boolean;
   /** 1이면 화면 오른쪽을 본다 */
   flip: boolean;
   /** 지금 칸 자리(소수) */
@@ -104,25 +117,65 @@ const keyOf = (x: number, y: number) => x * 1000 + y;
 const cheb = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] as const;
 
-const TAG_RES = 3;
-/** 머리 위 숫자. 같은 숫자는 한 텍스처를 같이 쓴다 */
-function tagTexture(scene: Phaser.Scene, pack: PlainPack) {
-  const key = `plain-power-${pack.power}${pack.weak ? '-weak' : ''}`;
+/** 이만큼(칸) 가까우면 이름이 보이고, 멀면 마름모만 보인다 */
+const NAME_NEAR = 8;
+/** 이름은 나무와 밤 색보다 앞에 그린다(GameScene의 DEPTH_DARKNESS 위) */
+const TAG_DEPTH = 50_002;
+/** 큰 것 뒤에 내가 있을 때의 진하기 */
+const FADED = 0.45;
+const TAG_FONT = "700 13px 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+/** 세기마다의 색. 판이 있는 둘은 테두리 색 */
+const COLORS = { weak: '#a9b5b6', calm: '#f4efe2', hard: '#ffb04a', danger: '#ff6f58', elite: '#ffb27a', lord: '#ff7a5c' } as const;
+type Look = keyof typeof COLORS;
+
+const lookOf = (pack: PlainPack): Look => (pack.spot.includes(':court:') ? 'lord' : pack.spot.includes(':pass:') ? 'elite' : pack.weak ? 'weak' : (pack.grade ?? 'calm'));
+
+/**
+ * 머리 위 표시: 마름모와 이름(외곽선만), 강적과 군주는 표식과 이름을 짙은 판에. 화면 크기 그대로 그려 두고 화면 배율만큼 줄여 놓으므로 어느 배율에서도 같은 크기로 또렷하다.
+ * 같은 이름과 색은 한 텍스처를 같이 쓴다. name이 비면 마름모만.
+ */
+function tagTexture(scene: Phaser.Scene, look: Look, name: string) {
+  const key = `plain-tag-${look}-${name}`;
   if (scene.textures.exists(key)) return key;
   const c = document.createElement('canvas');
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  const font = `700 ${8 * TAG_RES}px sans-serif`;
-  g.font = font;
-  const text = String(pack.power);
-  c.width = Math.ceil(g.measureText(text).width) + 5 * TAG_RES;
-  c.height = 11 * TAG_RES;
-  g.font = font;
-  g.textAlign = 'center';
+  const badge = look === 'elite' || look === 'lord' ? BADGES[look] : null;
+  g.font = TAG_FONT;
+  const wide = name ? Math.ceil(g.measureText(name).width) : 0;
+  c.width = badge ? wide + 44 : wide + (wide ? 22 : 14);
+  c.height = badge ? 28 : 18;
+  g.font = TAG_FONT;
   g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(14,36,51,.72)';
-  g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = pack.weak ? '#a9bcc0' : '#ffffff';
-  g.fillText(text, c.width / 2, c.height / 2 + TAG_RES / 2);
+  g.lineJoin = 'round';
+  const mid = c.height / 2;
+  if (badge) {
+    g.beginPath();
+    g.roundRect(1, 1, c.width - 2, c.height - 2, 13);
+    g.fillStyle = 'rgba(18,12,10,.8)';
+    g.fill();
+    g.strokeStyle = COLORS[look];
+    g.stroke();
+    const [x, y, w, h] = badge;
+    g.drawImage(scene.textures.get(TEXTURE).getSourceImage() as HTMLImageElement, x, y, w, h, 8, 3, w, h);
+    g.fillStyle = '#ffe9dc';
+    g.fillText(name, 33, mid + 1);
+  } else {
+    g.fillStyle = COLORS[look];
+    g.strokeStyle = 'rgba(12,16,18,.9)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(7, mid - 5);
+    g.lineTo(12, mid);
+    g.lineTo(7, mid + 5);
+    g.lineTo(2, mid);
+    g.closePath();
+    g.stroke();
+    g.fill();
+    if (name) {
+      g.strokeText(name, 17, mid + 1);
+      g.fillText(name, 17, mid + 1);
+    }
+  }
   scene.textures.addCanvas(key, c);
   return key;
 }
@@ -134,6 +187,9 @@ export class PlainMobs {
   private readonly keepOut = new Set<number>();
   private turnAt = 0;
   private tagsShown = true;
+  /** 이름과 비침을 마지막으로 맞춘 내 칸과 화면 배율 */
+  private lookedAt = -1;
+  private zoom = 0;
   /** 잰 값(성능 확인용) */
   readonly stats = { steps: 0, frames: 0, ms: 0, seen: 0 };
 
@@ -141,6 +197,7 @@ export class PlainMobs {
     private readonly host: MobsHost,
     map: string,
     packs: readonly PlainPack[],
+    private readonly nameOf: (lead: string) => string,
   ) {
     this.packs = packs.filter((p) => p.spot.startsWith(`${map}:`) && FRAMES[p.lead]);
     const { world, spots } = host;
@@ -189,7 +246,7 @@ export class PlainMobs {
     for (const pack of this.packs) {
       if (this.all.has(pack.spot) || (gone[pack.spot] ?? 0) > now) continue;
       const ground = this.groundOf(pack.spot);
-      const free = ground.filter((t) => cheb(t, me) >= CLEAR_OF_ME && !this.at(t));
+      const free = quiet && ground.length === 1 ? ground : ground.filter((t) => cheb(t, me) >= CLEAR_OF_ME && !this.at(t));
       // 내가 그 터에 서 있으면 떠날 때까지 나오지 않는다. 처음 들어올 때 움직이지 않는 것은 바로 선다.
       if (!free.length) continue;
       this.add(pack, ground, free[Math.floor(Math.random() * free.length)], quiet);
@@ -205,16 +262,17 @@ export class PlainMobs {
     const { scene } = this.host;
     const [, , w, h] = FRAMES[pack.lead];
     const image = scene.add.image(0, 0, TEXTURE, pack.lead).setOrigin(0.5, 1);
-    const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * 0.8) / 18));
-    const tag = scene.add.image(0, 0, tagTexture(scene, pack)).setOrigin(0.5, 1).setScale(1 / TAG_RES);
-    const big = h > 55;
+    const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (h >= BIG_H ? 0.7 : 0.8)) / 18));
+    const big = h >= BIG_H;
+    const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set(ground.map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity,
-      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, image, shadow, tag,
+      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, image, shadow, tag,
     };
     this.all.set(pack.spot, m);
     for (const obj of [image, shadow, tag]) this.host.turning(obj, () => gridToWorld(m.x + 0.5, m.y + 0.5));
     tag.setVisible(this.tagsShown);
+    this.lookedAt = -1;
     this.place(m, scene.time.now);
     if (!quiet) {
       for (const obj of [image, shadow, tag]) obj.setAlpha(0);
@@ -227,9 +285,9 @@ export class PlainMobs {
     return [...this.all.values()];
   }
 
-  /** 길찾기가 피할 칸: 몬스터의 칸과 바로 옆 */
+  /** 길찾기가 피할 칸: 몬스터의 칸과 그 둘레(큰 것은 더 넓게) */
   crowded(x: number, y: number) {
-    for (const m of this.all.values()) if (!m.busy && Math.abs(m.tile.x - x) <= (m.big ? 2 : 1) && Math.abs(m.tile.y - y) <= (m.big ? 2 : 1)) return true;
+    for (const m of this.all.values()) if (!m.busy && Math.abs(m.tile.x - x) <= m.room && Math.abs(m.tile.y - y) <= m.room) return true;
     return false;
   }
 
@@ -245,7 +303,7 @@ export class PlainMobs {
     for (const m of this.all.values()) {
       if (m.busy || !m.shown || (best && best.image.depth >= m.image.depth)) continue;
       const { x, y, width, height } = m.image;
-      if (Math.abs(wx - x) <= width / 2 + 3 && wy <= y + 4 && wy >= y - height - 4) best = m;
+      if (Math.abs(wx - x) <= (m.big ? width * 0.4 : width / 2 + 3) && wy <= y + 4 && wy >= y - height - 4) best = m;
     }
     return best?.spot;
   }
@@ -273,6 +331,45 @@ export class PlainMobs {
     this.stats.steps++;
   }
 
+  /** 내가 칸을 옮겼거나 몬스터가 걸음을 정했을 때만: 가까운 것의 이름(서로 겹치면 가까운 쪽만)과, 나를 가린 큰 것의 비침을 맞춘다 */
+  private look(me: Tile, zoom: number) {
+    const cell = keyOf(me.x, me.y);
+    if (cell === this.lookedAt && zoom === this.zoom) return;
+    this.lookedAt = cell;
+    this.zoom = zoom;
+    const { scene, world } = this.host;
+    const mine = gridToWorld(me.x + 0.5, me.y + 0.5);
+    mine.y -= world.walkLift(me.x, me.y, me.x, me.y, 1);
+    const depth = depthOf(me.x, me.y);
+    const used: { x: number; y: number; w: number; h: number }[] = [];
+    const list = [...this.all.values()].sort((a, b) => +b.big - +a.big || cheb(a.tile, me) - cheb(b.tile, me));
+    for (const m of list) {
+      const { width, height } = m.image;
+      if (m.big) {
+        const faded = depth < m.image.depth && Math.abs(mine.x - m.image.x) < width * 0.45 && mine.y < m.image.y - 6 && mine.y > m.image.y - height - 6;
+        if (faded !== m.faded) {
+          m.faded = faded;
+          scene.tweens.add({ targets: m.image, alpha: faded ? FADED : 1, duration: 160 });
+        }
+      }
+      const near = m.big || cheb(m.tile, me) <= NAME_NEAR;
+      const look = lookOf(m.pack);
+      let key = near ? tagTexture(scene, look, this.nameOf(m.pack.lead)) : '';
+      if (near) {
+        // 걸어갈 칸에서의 자리로 견준다.
+        const at = gridToWorld(m.tile.x + 0.5, m.tile.y + 0.5);
+        const { width: w, height: h } = scene.textures.get(key).getSourceImage();
+        const box = { x: at.x, y: at.y - world.walkLift(m.tile.x, m.tile.y, m.tile.x, m.tile.y, 1) - height, w: w / zoom, h: h / zoom };
+        if (!m.big && used.some((u) => Math.abs(u.x - box.x) < (u.w + box.w) / 2 && Math.abs(u.y - box.y) < Math.max(u.h, box.h))) key = '';
+        else used.push(box);
+      }
+      m.named = !!key;
+      key ||= tagTexture(scene, look, '');
+      if (m.tag.texture.key !== key) m.tag.setTexture(key);
+      if (m.tag.scaleX !== 1 / zoom) m.tag.setScale(1 / zoom);
+    }
+  }
+
   update(me: Tile, calm: boolean) {
     const t0 = performance.now();
     const { scene } = this.host;
@@ -280,7 +377,9 @@ export class PlainMobs {
     if (now >= this.turnAt) {
       this.turnAt = now + TURN_MS;
       this.decide(now, me, calm);
+      this.lookedAt = -1;
     }
+    this.look(me, scene.cameras.main.zoom);
     const view = scene.cameras.main.worldView;
     let seen = 0;
     for (const m of this.all.values()) {
@@ -289,7 +388,7 @@ export class PlainMobs {
       m.y = m.from.y + (m.tile.y - m.from.y) * t;
       if (m.busy) continue;
       const at = gridToWorld(m.x + 0.5, m.y + 0.5);
-      const inside = at.x > view.x - VIEW_MARGIN && at.x < view.right + VIEW_MARGIN && at.y > view.y - VIEW_MARGIN && at.y < view.bottom + VIEW_MARGIN * 2;
+      const inside = at.x > view.x - VIEW_MARGIN && at.x < view.right + VIEW_MARGIN && at.y > view.y - VIEW_MARGIN && at.y < view.bottom + VIEW_MARGIN + m.image.height;
       if (inside !== m.shown) {
         m.shown = inside;
         m.still = false;
@@ -317,7 +416,7 @@ export class PlainMobs {
     // 그림이 한 장이라 걸음마다 두 번 가볍게 뛴다.
     const hop = t < 1 ? HOP * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
     const y = at.y - ground;
-    m.image.setPosition(at.x, y + 5 - hop);
+    m.image.setPosition(at.x, y + (m.big ? 8 : 5) - hop);
     if (m.image.flipX !== m.flip) m.image.setFlipX(m.flip);
     m.shadow.setPosition(at.x, y);
     m.tag.setPosition(at.x, y - m.image.height - 1);
@@ -325,7 +424,6 @@ export class PlainMobs {
     const depth = Math.round((t < 1 ? depthOf(m.x, m.y) : depthOf(m.tile.x, m.tile.y)) / 2.5) * 2.5;
     keepDepth(m.shadow, depth);
     keepDepth(m.image, depth + 0.8);
-    keepDepth(m.tag, depth + 0.9);
   }
 
   /** 화면을 돌린 뒤 모두 다시 놓는다 */
@@ -343,7 +441,7 @@ export class PlainMobs {
     for (const m of this.all.values()) {
       if (m.busy) continue;
       const far = Math.hypot(m.x - x, m.y - y);
-      if (far < (m.big ? TOUCH_BIG : TOUCH) && far < near) {
+      if (far < m.touch && far < near) {
         near = far;
         best = m;
       }
@@ -390,7 +488,7 @@ export class PlainMobs {
     }
   }
 
-  /** 인터페이스를 숨기면 머리 위 숫자도 숨긴다 */
+  /** 인터페이스를 숨기면 머리 위 표시도 숨긴다 */
   showTags(on: boolean) {
     this.tagsShown = on;
     for (const m of this.all.values()) m.tag.setVisible(on && m.shown);
