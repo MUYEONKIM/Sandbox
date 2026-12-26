@@ -919,10 +919,10 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   ...(downMoved() ? [] : [villageDoor('exchange', EXCHANGE, { dx: 0, dy: -1 }, { w: 22, h: 43 }, { x: 39, y: 178 }, 149)]),
   villageDoor('tower1', CASTLE, { dx: -1, dy: 0 }, { w: 31, h: 41 }, { x: 244, y: 277 }, 192),
   // 빌라를 다른 맵으로 옮기면(villaSite.ts) 시작마을의 문은 없다.
-  ...(villaSite() ? [] : [villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 33 }, { x: 82, y: 157 }, 233)]),
+  ...(villaSite() ? [] : [villageDoor('villa1', VILLA, { dx: 0, dy: -1 }, { w: 17, h: 34 }, { x: 82, y: 163 }, 291)]),
   ...(downMoved() ? [] : [villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266)]),
   // 주방(2026-12-24): 문 장은 디자인 세션 15의 house-r-door-frames(0장이 건물 그림의 닫힌 문과 같다)
-  villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 16, h: 29 }, { x: 86, y: 67 }, 291),
+  villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 16, h: 31 }, { x: 86, y: 66 }, 233),
   // 단독주택 10채(2026-12-18, homes.ts): 여닫힘 그림 없이 걸어서 지나가는 문
   ...HOMES.map((h): VillageDoor => ({ to: h.id, building: { sprite: h.sprite, x: h.x, y: h.y }, front: h.door, walkIn: h.walkIn, old: h.landing })),
 ];

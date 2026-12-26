@@ -164,7 +164,7 @@ export const MARKETYARD: HillMap = {
     { sprite: 'city/mk-pyeong', x: 8, y: 14, w: 2, d: 2 },
   ],
   buildings: [
-    { sprite: 'city/mk-pottery', x: 16, y: 4, w: 5, d: 4, name: '그릇 공방', door: { to: 'mk_pottery', face: 'y', at: 2, nudge: 9 } },
+    { sprite: 'city/mk-pottery', x: 16, y: 4, w: 5, d: 4, name: '그릇 공방', door: { to: 'mk_pottery', face: 'y', at: 2, nudge: 2 } },
   ],
   pieces: [
     { id: 'rd_bench_wood_2', x: 5, y: 18 },
