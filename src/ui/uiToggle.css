@@ -26,6 +26,34 @@
   }
 }
 
+/* [귀환하기]와 모험, 광산의 줄(.adv-hud)은 가운데에 두면 계정 줄(이름, 골드)을 덮는 폭에서 이 단추 바로 오른쪽에 선다. 조작 안내는 그 아래로 */
+@media (min-width: 621px) and (max-width: 1600px) {
+  #hud:not(.phone-menu) .adv-hud {
+    top: 12px;
+    left: 60px;
+    align-items: flex-start;
+    transform: none;
+  }
+
+  #hud:not(.phone-menu):has(> .adv-hud:not([hidden])) .top-left {
+    top: 68px;
+    left: 16px;
+  }
+}
+
+/* 모험 줄은 길어서 좁은 창에서는 두 줄로 꺾는다 */
+@media (min-width: 621px) and (max-width: 1240px) {
+  #hud:not(.phone-menu) .adv-hud:not(.hill-return) .adv-hud-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    max-width: calc(100vw - 640px);
+  }
+
+  #hud.in-adventure:not(.phone-menu):has(> .adv-hud:not([hidden])) .top-left {
+    top: 124px;
+  }
+}
+
 #hud.ui-hidden .ui-toggle {
   opacity: 0.4;
 }
