@@ -1,0 +1,7 @@
+/** 붓 자국 조각(2026-12-27): public/sprites/trip/ink-*.webp의 줄 수. 모양은 ink.css, 움직임은 motion.ts */
+const ROWS = { stroke: 6, bar: 2, wide: 2, pool: 1, face: 3, splat: 2, slash: 2, tick: 1 } as const;
+export type InkKind = keyof typeof ROWS;
+export const INK_ART = Object.keys(ROWS).map((k) => `ink-${k}`);
+
+/** 한 획을 글자(HTML)로. n은 어느 줄인지(넘치면 돌아온다), css에 자리와 색(--c)을 준다 */
+export const ink = (kind: InkKind, n = 0, css = '', cls = '') => `<i class="k k-${kind}${cls && ` ${cls}`}" style="--n:${n % ROWS[kind]}${css && `;${css}`}" aria-hidden="true"></i>`;

@@ -1,0 +1,16 @@
+/* 붓 자국(2026-12-27): 원정 화면의 단추, 체력 줄, 이름, 바닥은 모두 먹으로 그은 자국이다. 상자, 둥근 모서리, 가는 테두리, 유리 판을 쓰지 않는다.
+   조각은 ink.ts의 ink()로 넣고 색은 --c로 준다. 움직임은 motion.ts */
+:host {
+  --ink: #14100e; --umber: #3a2a22; --bone: #eee4d0; --dun: #cdbda3; --ash: #a89c8b;
+  --blood: #a3261b; --clot: #7c2118; --fire: #f08a35; --glow: #ffd7a6; --moss: #7d9152; --steel: #a9c3c9; --bruise: #ff9a7c;
+  --head: 'Yeon Sung', 'Nanum Brush Script', 'Batang', serif; --body: 'Yeon Sung', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+}
+.k { position: absolute; inset: 0; pointer-events: none; background: var(--c, var(--ink)); -webkit-mask: var(--m) 0 var(--y, 0) / 100% var(--h, 100%) no-repeat; mask: var(--m) 0 var(--y, 0) / 100% var(--h, 100%) no-repeat; }
+.k-stroke { --m: var(--img-ink-stroke); --h: 600%; --y: calc(var(--n) * 20%); }
+.k-bar { --m: var(--img-ink-bar); --h: 200%; --y: calc(var(--n) * 100%); }
+.k-wide { --m: var(--img-ink-wide); --h: 200%; --y: calc(var(--n) * 100%); }
+.k-face { --m: var(--img-ink-face); --h: 300%; --y: calc(var(--n) * 50%); }
+.k-splat { --m: var(--img-ink-splat); --h: 200%; --y: calc(var(--n) * 100%); }
+.k-slash { --m: var(--img-ink-slash); --h: 200%; --y: calc(var(--n) * 100%); }
+.k-pool { --m: var(--img-ink-pool); }
+.k-tick { --m: var(--img-ink-tick); }

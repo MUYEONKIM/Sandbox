@@ -1,8 +1,10 @@
 import './window.css';
 import skin from './style.css?inline';
 import extra from './inner.css?inline';
-import fontKo from './font/hahmlet-korean-700-normal.woff2?url';
-import fontLatin from './font/hahmlet-latin-700-normal.woff2?url';
+import inkSkin from './ink.css?inline';
+import fontKo from './font/yeon-sung-korean.woff2?url';
+import fontLatin from './font/yeon-sung-latin.woff2?url';
+import { INK_ART } from './ink';
 import { assetUrl } from '../../assetUrl';
 import { myBattleSheet } from '../../game/look';
 import { element } from '../../ui/dom';
@@ -19,11 +21,11 @@ let fonts: Promise<unknown> | null = null;
 /** 글꼴은 Shadow DOM 안에서 선언할 수 없어 문서에 넣는다. 처음 열 때 한 번 */
 function loadFonts() {
   const face = (url: string, unicodeRange?: string) => {
-    const f = new FontFace('Hahmlet', `url(${url}) format('woff2')`, { weight: '700', display: 'swap', ...(unicodeRange && { unicodeRange }) });
+    const f = new FontFace('Yeon Sung', `url(${url}) format('woff2')`, { display: 'swap', ...(unicodeRange && { unicodeRange }) });
     document.fonts.add(f);
     return f.load();
   };
-  fonts ??= Promise.all([face(fontKo), face(fontLatin, 'U+20-7E, U+D7, U+2212')]).catch(() => undefined);
+  fonts ??= Promise.all([face(fontKo), face(fontLatin, 'U+20-24F, U+2010-2044, U+2212')]).catch(() => undefined);
 }
 
 /** 내 얼굴 칸: 내 도트 모습의 위쪽 */
@@ -54,9 +56,9 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover }: {
   const stage = element('trip-stage', modal.box);
   const root = stage.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = `${skin}\n${extra}`;
+  style.textContent = `${skin}\n${extra}\n${inkSkin}`;
   root.append(style);
-  for (const n of ['icons', 'items', 'faces', 'fx']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
+  for (const n of ['icons', 'items', 'faces', 'fx', ...INK_ART]) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   stage.style.setProperty('--me', myFace());
 
   const link = element('trip-link', modal.box);
