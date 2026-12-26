@@ -107,7 +107,7 @@ GitHub Pages의 버릇:
 ## 5. 그림
 
 - `public/sprites`의 PNG는 `src/art/sprites.ts`의 `NAMES`에 넣어야 읽힌다. 건물은 칸 세로줄 단위로 잘려 그려지므로 그림 너비와 바닥 칸 수가 맞아야 한다(`GameScene.showBuilding`).
-- 새 건물 그림은 각도를 재서 통과한 것만 넣는다. 타일 선은 26.6도(가로 32에 세로 16)이고, 밑선의 왼쪽과 오른쪽이 모두 3도 안이어야 한다(큰 원본은 2도). 앞과 뒤를 따로 잰다. 재는 도구는 이 PC의 `its-sandbox-notes\tools\iso-angle.py <그림> <w> <d>`이고, 화분처럼 밑선을 가리는 소품이 있으면 `--show`로 눈으로 본다.
+- 새 건물과 방 가구 그림은 각도를 재서 통과한 것만 넣는다. 타일 선은 26.6도(가로 32에 세로 16)이고, 밑선의 왼쪽과 오른쪽이 모두 3도 안이어야 한다(큰 원본은 2도). 앞과 뒤를 따로 잰다. 재는 도구는 이 PC의 `its-sandbox-notes\tools\iso-angle.py <그림> <w> <d>`이고, 화분처럼 밑선을 가리는 소품이 있으면 `--show`로 눈으로 본다.
 - 내가 만든 PNG는 `art-source/` 아래의 Node 스크립트로 만든다(`art-source/tower/make-props.cjs` 등, PNG 쓰기는 같은 폴더의 `png.cjs`). 스크립트는 커밋하지 않는다.
 - 아이티공간 층 그림(바닥, 벽, 문)은 PNG가 아니라 `src/art/interior.ts`가 실행 중에 그린다.
 - 웹에서 그림을 내려받을 때는 파일 이름, 출처, 크기를 말하고 사용자 허락을 받는다.
