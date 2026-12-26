@@ -350,12 +350,64 @@ export function setSnowOn(on: boolean) {
   }
 }
 
+/** 눈 그림 한 장에서 떼어 낸 눈송이 하나: 그림 속 자리와 크기 */
+interface Flake {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 눈 그림에서 이어진 픽셀 덩어리(눈송이)를 찾는다. 그림마다 한 번만 센다(256 × 256, 한 장에 45·18송이). */
+const flakesOf = new Map<SpriteName, Flake[]>();
+function findFlakes(key: SpriteName): Flake[] {
+  const known = flakesOf.get(key);
+  if (known) return known;
+  const art = sprite(key);
+  const { width: w, height: h } = art;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(art, 0, 0);
+  const { data } = g.getImageData(0, 0, w, h);
+  const seen = new Uint8Array(w * h);
+  const flakes: Flake[] = [];
+  for (let from = 0; from < seen.length; from++) {
+    if (seen[from] || !data[from * 4 + 3]) continue;
+    let [x0, y0, x1, y1] = [w, h, 0, 0];
+    const stack = [from];
+    seen[from] = 1;
+    while (stack.length) {
+      const at = stack.pop()!;
+      const x = at % w;
+      const y = (at - x) / w;
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+          const next = ny * w + nx;
+          if (seen[next] || !data[next * 4 + 3]) continue;
+          seen[next] = 1;
+          stack.push(next);
+        }
+      }
+    }
+    flakes.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+  }
+  flakesOf.set(key, flakes);
+  return flakes;
+}
+
 /**
- * 화면에 붙은 눈 그림 두 장(뒤 1초 14px·흔들림 ±4, 앞 30px·±8, 주기 6초)을 아래로 흘린다. 폭 620px 이하(휴대폰)는 뒤 한 장만.
- * 매 프레임 하는 일은 두 장의 tilePosition 바꾸기뿐이다. 카메라 배율만큼 키워 화면과 같은 도트 크기로 보인다.
+ * 화면에 붙은 눈 두 겹(뒤 1초 14px·흔들림 ±4, 앞 30px·±8, 주기 6초)을 아래로 흘린다. 폭 620px 이하(휴대폰)는 뒤 한 겹만.
+ * 눈송이만 작은 조각으로 그린다(2026-12-26). 예전에는 화면을 덮는 투명한 그림 두 장을 겹쳐서, 1920 × 1080에서 그래픽 카드가 한 프레임에 쓰는 시간의 절반 가까이를 썼다.
+ * 눈송이는 화면 크기나 배율이 바뀔 때만 다시 깔고, 매 프레임 하는 일은 겹마다 자리 하나를 옮기는 것뿐이다. 카메라 배율만큼 키워 화면과 같은 도트 크기로 보인다.
  */
 export class SnowFall {
-  private layers: { sprite: Phaser.GameObjects.TileSprite; speed: number; sway: number }[] = [];
+  private layers: { box: Phaser.GameObjects.Container; flakes: Phaser.GameObjects.Blitter; list: Flake[]; tile: { w: number; h: number }; speed: number; sway: number }[] = [];
+  /** 눈송이를 깐 화면 크기와 배율 */
+  private laid = '';
+  private tint = 0xffffff;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -368,37 +420,65 @@ export class SnowFall {
 
   /** tint: 흰 눈밭 위에서도 눈송이가 보이게 입히는 빛깔(늘 눈이 깊은 맵) */
   show(tint = 0xffffff) {
-    for (const l of this.layers) l.sprite.setTint(tint);
+    if (this.tint !== tint) this.laid = '';
+    this.tint = tint;
     if (this.layers.length) return;
-    const cam = this.scene.cameras.main;
-    const phone = cam.width <= 620;
     const add = (key: SpriteName, speed: number, sway: number, depth: number) => {
-      if (!this.scene.textures.exists(key)) this.scene.textures.addImage(key, sprite(key));
-      const s = this.scene.add.tileSprite(0, 0, cam.width, cam.height, key).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setTint(tint);
-      this.layers.push({ sprite: s, speed, sway });
+      const { textures } = this.scene;
+      if (!textures.exists(key)) textures.addImage(key, sprite(key));
+      const texture = textures.get(key);
+      const list = findFlakes(key);
+      list.forEach((f, i) => texture.has(`flake${i}`) || texture.add(`flake${i}`, 0, f.x, f.y, f.w, f.h));
+      const flakes = this.scene.add.blitter(0, 0, key).setScrollFactor(0);
+      const box = this.scene.add.container(0, 0, [flakes]).setScrollFactor(0).setDepth(depth);
+      const { width: w, height: h } = sprite(key);
+      this.layers.push({ box, flakes, list, tile: { w, h }, speed, sway });
     };
     add('xmas/snow-far', 14, 4, this.depth);
-    if (!phone) add('xmas/snow-near', 30, 8, this.depth + 0.01);
+    if (this.scene.cameras.main.width > 620) add('xmas/snow-near', 30, 8, this.depth + 0.01);
+    this.laid = '';
   }
 
   hide() {
-    for (const l of this.layers) l.sprite.destroy();
+    for (const l of this.layers) l.box.destroy();
     this.layers = [];
+  }
+
+  /** 화면에 보이는 자리(그림 한 장 크기의 칸 단위, 한 칸 여유)에 눈송이를 깐다 */
+  private lay() {
+    const cam = this.scene.cameras.main;
+    const { zoom } = cam;
+    for (const l of this.layers) {
+      l.box.setScale(zoom);
+      l.flakes.clear();
+      // 화면에 붙은 것도 카메라 가운데를 축으로 배율만큼 커지므로, 보이는 폭은 화면 폭 ÷ 배율 ÷ 배율이다.
+      const span = (size: number, tile: number) => {
+        const half = size / zoom / zoom / 2;
+        const mid = size / zoom / 2;
+        return { from: Math.floor((mid - half - l.sway) / tile) - 1, to: Math.floor((mid + half + l.sway) / tile) };
+      };
+      const across = span(cam.width, l.tile.w);
+      const down = span(cam.height, l.tile.h);
+      for (let j = down.from; j <= down.to; j++) {
+        for (let i = across.from; i <= across.to; i++) {
+          l.list.forEach((f, k) => {
+            l.flakes.create(i * l.tile.w + f.x, j * l.tile.h + f.y, `flake${k}`).setTint(this.tint);
+          });
+        }
+      }
+    }
   }
 
   update(time: number) {
     if (!this.layers.length) return;
     const cam = this.scene.cameras.main;
-    const zoom = cam.zoom;
-    const t = time / 1000;
-    for (const l of this.layers) {
-      const s = l.sprite;
-      if (s.width !== cam.width / zoom || s.height !== cam.height / zoom) {
-        s.setSize(Math.ceil(cam.width / zoom), Math.ceil(cam.height / zoom)).setScale(zoom);
-      }
-      s.tilePositionY = -t * l.speed;
-      s.tilePositionX = Math.sin((t / 6) * Math.PI * 2) * l.sway;
+    const now = `${cam.width},${cam.height},${cam.zoom}`;
+    if (this.laid !== now) {
+      this.laid = now;
+      this.lay();
     }
+    const t = time / 1000;
+    for (const l of this.layers) l.flakes.setPosition(-Math.sin((t / 6) * Math.PI * 2) * l.sway, (t * l.speed) % l.tile.h);
   }
 }
 

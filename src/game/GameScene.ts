@@ -729,6 +729,10 @@ const CROPS_CENTER = { x: 64, y: 58 };
 /** 맵 가장자리에서도 캐릭터가 화면 UI에 가리지 않도록 카메라에 주는 여백 (아트 픽셀) */
 /** 배경 위 바닥(낚시터)을 구울 때 한 프레임에 쓰는 시간(ms) */
 const FLOOR_JOB_BUDGET_MS = 6;
+/** 안 보이는 방향의 그림은 이만큼 가만히 서 있은 뒤에만 굽는다(2026-12-26 사용자 "주택가 버벅임이 심하다": 들어간 뒤 9초쯤 걷는 프레임이 끊겼다) */
+const BAKE_STILL_MS = 500;
+/** Q·E를 눌러 그 방향 그림을 기다리는 동안 한 프레임에 굽는 시간 */
+const TURN_BUDGET_MS = 24;
 /** 높낮이가 있는 맵에 처음 들어갈 때 그 바닥을 한 프레임에 굽는 시간: 화면이 어두워지는 동안과 다 어두워진 뒤 */
 const AHEAD_BUDGET_MS = 12;
 const DARK_BUDGET_MS = 40;
@@ -6488,11 +6492,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return [...names].filter((name): name is SpriteName => name !== null && hasSprite(name as SpriteName));
   }
 
+  /** 마지막으로 걷고 있던 때(performance.now). 여기서부터 BAKE_STILL_MS가 지나야 안 보이는 방향을 굽는다 */
+  private bakeRestFrom = 0;
+
   /** 쉬는 프레임의 바닥 굽기. 높낮이가 있는 맵으로 가는 중이면 더 많이 굽고, 다 구워졌으면 들어간다. */
   private stepFloorBaker() {
     const { ahead } = this;
-    // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다.
-    if (!ahead) return this.floorBaker.step(this.outland.ready(this.mapId, viewTurn()) ? FLOOR_JOB_BUDGET_MS : AHEAD_BUDGET_MS);
+    if (!ahead) {
+      if (this.me?.moving) this.bakeRestFrom = performance.now();
+      if (this.turnPending) return this.floorBaker.step(TURN_BUDGET_MS);
+      // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다.
+      if (!this.outland.ready(this.mapId, viewTurn())) return this.floorBaker.step(AHEAD_BUDGET_MS);
+      // 지금 보이는 방향이 아니면 걷는 동안은 굽지 않는다.
+      if (!this.floorBaker.needed(viewTurn()) && performance.now() - this.bakeRestFrom < BAKE_STILL_MS) return;
+      return this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
+    }
     const floorReady = ahead.art && this.textures.exists(ahead.key);
     if (floorReady && ahead.snow.length) {
       // 눈 얹은 사본도 맵을 펼치는 프레임에 몰리지 않게 여기서 나눠 만든다.

@@ -134,6 +134,11 @@ export class FloorBaker {
     return this.queue.some((job) => job.key === key);
   }
 
+  /** 줄 맨 앞이 지금 보이는 방향 r의 그림인지(걷는 중에도 바로 구워야 함) */
+  needed(r: number) {
+    return this.queue[0]?.r === r;
+  }
+
   /** 작은 일을 줄에 넣는다(맵을 떠나면 drop이 버림). */
   addTask(task: Generator<void, void, void>) {
     this.tasks.push(task);
