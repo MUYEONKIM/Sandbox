@@ -101,7 +101,7 @@ create trigger content_touch before update on public.content_mate_lines for each
 -- 2. 설정과 친밀도 행동
 insert into public.content_settings (key, value, min_value, max_value, enabled, note) values
   ('mate.on', 1, 0, 1, true, '같이 다니기 켜기(1)와 끄기(0)'),
-  ('mate.npc_stage', 2, 0, 4, true, '함께 다닐 수 있는 친밀도 단계(0 낯선 사이 ~ 4 가까운 친구)'),
+  ('mate.npc_stage', 1, 0, 4, true, '함께 다닐 수 있는 친밀도 단계(0 낯선 사이 ~ 4 가까운 친구)'),
   ('mate.idle_ms', 300000, 60000, 86400000, true, '이 시간(ms) 넘게 움직이지 않은 사람과 함께 다닐 수 있다')
 on conflict (key) do nothing;
 
@@ -555,7 +555,7 @@ begin
   names := public.mate_back();
   return jsonb_build_object(
     'on', public.mate_setting('on', 1) >= 1,
-    'stage', public.mate_setting('npc_stage', 2),
+    'stage', public.mate_setting('npc_stage', 1),
     'idle', public.mate_setting('idle_ms', 300000),
     'blocked', coalesce((select s.blocked from public.player_mate_settings as s where s.player = me), false),
     'walked', names,
@@ -592,7 +592,7 @@ begin
     if exists (select 1 from public.content_mate_people as c where c.npc = who and not c.enabled) then
       raise exception 'off';
     end if;
-    if coalesce((select public.npc_stage(a.points) from public.npc_affinity as a where a.player = me and a.npc = who), -1) < public.mate_setting('npc_stage', 2) then
+    if coalesce((select public.npc_stage(a.points) from public.npc_affinity as a where a.player = me and a.npc = who), -1) < public.mate_setting('npc_stage', 1) then
       raise exception 'not close';
     end if;
     select jsonb_build_object('kind', 'npc', 'id', n.id, 'name', n.name) into got from public.content_npcs as n where n.id = who;

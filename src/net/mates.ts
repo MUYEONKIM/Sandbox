@@ -59,7 +59,7 @@ export async function enterMates(): Promise<MateRules | null> {
   const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
   return {
     on: d.on === true,
-    stage: num(d.stage, 2),
+    stage: num(d.stage, 1),
     idle: num(d.idle, 300_000),
     blocked: d.blocked === true,
     off: strings(d.off),

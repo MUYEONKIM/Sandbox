@@ -994,10 +994,11 @@
 - **같이 다니기(2026-12-26)**: 친해진 NPC나 쉬는 유저 한 명이 곁을 따라다닌다. SQL `20270106100000_mates.sql`, 서버 호출 `net/mates.ts`, 내 쪽 흐름(시작, 헤어지기, 장소 한마디, 돌아온 알림) `game/myMate.ts`, 따라오는 모습(내 것과 남의 것 모두) `game/mates.ts`, NPC의 걷는 그림 `game/npcBody.ts`(NPC 그림 한 장에서 코드로 만들고 `LookTextures.adopt`로 올림).
   - 신호: 이동 알림과 접속 명단의 `mate`에 누구인지만 싣고(없으면 싣지 않음) 바뀔 때 `session.tellState()`로 한 번 보낸다. 걸음은 각 화면이 주인의 걸음을 보고 그리므로 따로 보내지 않는다. 서버가 끝내면 `mate-end`를 모두에게 알린다.
   - 쉬는 유저: 서버의 `profiles.seen_at`이 `mate.idle_ms`(5분)보다 오래됐을 때만 된다. 그 사람의 `profiles` 줄, 자리, 물건은 읽기만 한다. 돌아와 움직이면 `mate_back`이 끝낸다. 막기는 `player_mate_settings`, 단추는 소리 판에 있다. 그 사람 이름으로 말풍선을 띄우지 않는다.
-  - 서버 설정(`content_settings`): `mate.on`, `mate.npc_stage`(친밀도 단계 0~4, 기본 2), `mate.idle_ms`. 장소와 대사는 `content_mate_places`, `content_mate_lines`(말투마다 공통 줄, 인물별 줄), 말투는 `content_mate_people`.
-  - 친밀도: 장소 한마디 때 +1, 한 NPC에 하루 한 번, 계정 하루 4. 기존 `affinity.extra_npc_daily_max` 안에서만 오른다.
+  - 서버 설정(`content_settings`): `mate.on`, `mate.npc_stage`(친밀도 단계 0~4, 기본 1 = 하트 하나. 높이면 닿는 사람이 거의 없다), `mate.idle_ms`. 장소와 대사는 `content_mate_places`, `content_mate_lines`(말투마다 공통 줄, 인물별 줄), 말투는 `content_mate_people`.
+  - 친밀도: 장소 한마디 때 +1, 한 NPC에 하루 한 번, 계정 하루 4.
   - 데리고 있는 NPC는 내 화면의 원래 자리에서만 숨긴다(`NpcCrew`의 `setOut`, 주민은 `npcWalker.ts` `out`, 부재 중 친구는 `awayFriends.ts` `setOut`). 가게는 그 자리에서 F나 누르기로 업무 창이 바로 열린다.
   - 안 보이는 맵은 `GameScene.matesHere`가 정한다(전쟁터, 던전, 모험, 광산). 싸우는 맵을 더하면 여기도 본다. 펫은 짝이 뒤 칸에 서면 두 칸 뒤로 간다(`petFollower.ts` `mateAt`).
+  - 같이 다니며 오른 친밀도(행동 `walk`)는 선물과 부탁의 하루 합 한도(`affinity.extra_*`)와 따로 센다(`20270106110000_mate_points.sql`). `npc_add_points`는 한도를 넘으면 줄여 주지 않고 거절하므로, 새 행동을 더할 때 합 한도에 넣으면 그날 선물과 부탁이 막힐 수 있다.
   - NPC를 더하면 `content_mate_people`에 말투 줄도 넣는다. 새 자세나 탈것을 더하면 `Mate`가 옆자리(`seatBeside`, `HillRide.pair`)를 잡는지 본다.
 - **시작마을 주점과 집 안(2026-12-25)**: `rooms/town.ts`에 주점 `tavern`과 단독주택 `home1`~`home10`. 주점 문은 `maps.ts VILLAGE_DOORS`에서 `downMoved()`이면 `tavern`, 아니면 `casino`다. 주인이 설 칸은 `TAVERN_KEEPER`, 손님 칸은 `TAVERN_STAND`(아직 사람 없음). 빌라 로비(`villa1`)와 2층 복도(`villa2`)의 가구는 `villaRooms.ts`(맵 좌표).
 - **앉는 자리 뽑기**: `game/roomSeats.ts`가 가구 이름과 끝 번호(보는 쪽)에서 앉는 자리를 뽑아 `campfire.ts PROP_SEATS`에 넣는다. 자료로 더한 방의 가구를 옮기면 자리도 따라온다. 언덕 맵의 벤치는 `benchSeats`.
