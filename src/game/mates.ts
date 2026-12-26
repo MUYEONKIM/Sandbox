@@ -30,6 +30,8 @@ export interface MatesHost {
   seatBeside(tile: Tile): Tile | null;
   /** 그 자리에 앉은 모습으로 둔다. */
   sit(avatar: Avatar): void;
+  /** 이 맵에 보이는, 데리고 다니는 사람이 바뀌었다. */
+  changed(): void;
 }
 
 const cheb = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -250,12 +252,16 @@ export class Mates {
     // 사람은 접속한 사람과 같은 이름표에서 체력 막대만 뺀다(부재 중 친구와 같음).
     this.host.tags().add(mate.tag, note.name, note.kind === 'npc' ? 'npc' : 'player');
     if (note.kind === 'player') this.host.tags().hideHp(mate.tag);
+    this.host.changed();
   }
 
   drop(ownerId: string) {
-    this.all.get(ownerId)?.destroy();
-    this.all.delete(ownerId);
     this.waiting.delete(ownerId);
+    const mate = this.all.get(ownerId);
+    if (!mate) return;
+    mate.destroy();
+    this.all.delete(ownerId);
+    this.host.changed();
   }
 
   /** NPC 그림을 다 읽었다: 기다리던 사람들을 세운다. */
@@ -271,6 +277,15 @@ export class Mates {
 
   update(delta: number) {
     for (const mate of this.all.values()) mate.update(delta);
+  }
+
+  /** 화면 점이 남이 데리고 다니는 사람 위면 그 사람 */
+  hitOther(me: string, x: number, y: number) {
+    for (const owner of this.all.keys()) {
+      const mate = owner === me ? null : this.hit(owner, x, y);
+      if (mate) return mate;
+    }
+    return null;
   }
 
   /** 화면 점이 그 사람 그림 위면 그 사람(앞에 그린 쪽) */

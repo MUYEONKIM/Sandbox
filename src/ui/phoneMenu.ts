@@ -9,11 +9,13 @@ import './phoneMenu.css';
  * 시안과 정한 것은 공유 노트 code-hud-menu-1222.md, PM 전달 사용자 "추천대로").
  * 손가락 화면(touch.ts TOUCH, 태블릿 포함)에서만 만든다. PC 화면은 그대로다.
  * - 늘 떠 있던 계정 줄·미니맵·채팅·펫 창·현상범·인벤토리 단추를 오른쪽 위 메뉴 단추 하나로 모은다. 닫혀 있을 때 화면에 남는 것은
- *   메뉴 단추, 아래 막대, 위 가운데 모험 줄과 [귀환하기]뿐이다.
- * - 목록 맨 위는 계정 줄(닉네임·골드·접속 수), 그 아래 단추: 지도, 대륙 지도(언덕 맵과 시작마을에서, 2026-12-22), 채팅, 인벤토리(모험 맵에서는 숨김), 펫,
+ *   메뉴 단추, 아래 막대, 위 가운데의 화면 돌리기 단추와 모험 줄·[귀환하기], 왼쪽 아래 '채팅' 단추다.
+ * - 화면 돌리기 단추(2026-12-27 사용자 "젤 윗부분 중앙에 회전 아이콘 조그만하게"): 돌릴 수 있는 맵에서만 보이고, 누를 때마다 E처럼 90도 돈다.
+ * - '채팅' 단추(2026-12-27 사용자 "채팅은 기본으로 인터페이스 좌하단에 버튼이 빠져있도록"): 메뉴 목록에서 뺐다. 채팅 창을 열면 그 자리에 창이 온다.
+ * - 목록 맨 위는 계정 줄(닉네임·골드·접속 수), 그 아래 단추: 지도, 대륙 지도(언덕 맵과 시작마을에서, 2026-12-22), 인벤토리(모험 맵에서는 숨김), 펫,
  *   우편함(안 읽은 편지가 있을 때), 현상범(현상범이 있을 때), 소리, 로그아웃. 맨 아래 줄은 조작 방식(2026-12-26, 누르기·당기기).
- * - 지도·채팅·펫·현상범은 누르면 원래 자리에 열리고, 다시 누르거나 그 창의 접기 단추로 닫는다. 열어 둔 창은 이 기기에 남긴다(처음에는 모두 닫힘).
- * - 채팅 창이 닫혀 있으면 남의 사람 채팅을 아래 막대 위 왼쪽에 두 줄까지 5초 띄우고, 메뉴 단추의 점과 '채팅' 단추의 숫자로 센다(펫 줄은 띄우지 않음).
+ * - 지도·펫·현상범은 누르면 원래 자리에 열리고, 다시 누르거나 그 창의 접기 단추로 닫는다. 열어 둔 창은 이 기기에 남긴다(처음에는 모두 닫힘).
+ * - 채팅 창이 닫혀 있으면 남의 사람 채팅을 아래 막대 위 왼쪽에 두 줄까지 5초 띄우고, '채팅' 단추의 숫자로 센다(펫 줄은 띄우지 않음).
  * - 목록이 열린 동안 목록 밖을 누르면 목록만 닫히고 그 누름은 게임에 가지 않는다(투명한 막). 게임은 멈추지 않는다.
  * 창을 보이고 숨기는 것은 #hud의 클래스(pm-open-*)와 phoneMenu.css가 한다. 바뀔 때만 DOM을 고친다.
  */
@@ -26,6 +28,22 @@ const STORAGE_KEY = 'phone-menu-open';
 const FLASH_MS = 5000;
 const FLASH_LINES = 2;
 const COUNT_MAX = 99;
+/** 돌리기를 누른 뒤 다 돌았는지 보는 간격(ms) */
+const TURN_CHECK_MS = 150;
+/** 도는 화살표(칸 하나가 2px) */
+const TURN_ICON = [
+  '...#####....',
+  '.##.....##.#',
+  '.#.......###',
+  '#.......####',
+  '#...........',
+  '#...........',
+  '#..........#',
+  '#..........#',
+  '.#........#.',
+  '.##......##.',
+  '...######...',
+];
 
 /** 창 상자. 휴대폰 메뉴에서는 그 안의 접기 단추가 창을 닫는다. */
 const PANE_BOX: Record<Pane, string> = {
@@ -57,6 +75,9 @@ export interface PhoneMenuHost {
   /** 목록의 '소리' 단추를 소리 판이 여는 단추로 알게 한다(누를 때 판 밖 누름으로 닫히지 않게). */
   soundOpener(button: HTMLElement): void;
   signOut(): void;
+  /** 화면을 90도 돌린다. 도는 중이거나 그 방향 그림을 기다리는 동안 turning이 true */
+  turn(): void;
+  turning(): boolean;
 }
 
 export class PhoneMenu {
@@ -67,6 +88,8 @@ export class PhoneMenu {
   private readonly items = new Map<string, HTMLButtonElement>();
   private readonly counts = new Map<string, HTMLElement>();
   private readonly flash: HTMLElement;
+  private readonly turnButton: HTMLButtonElement;
+  private turnTimer = 0;
   private readonly open = new Set<Pane>();
   private chatUnread = 0;
   private mailUnread = 0;
@@ -78,6 +101,8 @@ export class PhoneMenu {
     root.classList.add('phone-menu');
 
     this.flash = element('pm-flash', root);
+    this.chatButton();
+    this.turnButton = this.makeTurnButton();
 
     this.backdrop = element('pm-backdrop', root);
     this.backdrop.hidden = true;
@@ -120,7 +145,6 @@ export class PhoneMenu {
       this.setList(false);
       host.toggleWorldMap();
     }).hidden = true;
-    item('chat', '채팅', pane('chat'));
     item('bag', '인벤토리', () => {
       host.toggleBag();
       this.setList(false);
@@ -172,6 +196,45 @@ export class PhoneMenu {
 
   closeList() {
     this.setList(false);
+  }
+
+  /** 왼쪽 아래 '채팅' 단추. 채팅 창이 열려 있는 동안에는 숨는다(phoneMenu.css). */
+  private chatButton() {
+    const button = element('pm-chat', this.root, 'button') as HTMLButtonElement;
+    button.type = 'button';
+    button.textContent = '채팅';
+    const count = element('pm-count', button, 'span');
+    count.hidden = true;
+    this.counts.set('chat', count);
+    button.addEventListener('click', () => this.show('chat'));
+  }
+
+  private makeTurnButton() {
+    const button = element('pm-turn', this.root, 'button') as HTMLButtonElement;
+    button.type = 'button';
+    button.hidden = true;
+    button.setAttribute('aria-label', '화면 돌리기');
+    const w = TURN_ICON[0].length;
+    const cells = TURN_ICON.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [`M${x} ${y}h1v1h-1z`] : [])));
+    button.innerHTML = `<svg viewBox="0 0 ${w} ${TURN_ICON.length}" width="${w * 2}" height="${TURN_ICON.length * 2}" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${cells.join('')}"/></svg>`;
+    button.addEventListener('click', () => {
+      this.host.turn();
+      // 처음 가 보는 방향은 그림을 준비하느라 바로 돌지 않을 수 있다. 다 돌 때까지 아이콘을 돌려 눌린 것을 보인다.
+      if (this.turnTimer) return;
+      const check = () => {
+        const on = this.host.turning();
+        button.classList.toggle('turning', on);
+        this.turnTimer = on ? window.setTimeout(check, TURN_CHECK_MS) : 0;
+      };
+      check();
+    });
+    return button;
+  }
+
+  /** 맵에 들어갈 때: 돌릴 수 있는 맵에서만 단추를 보인다. */
+  setTurnable(on: boolean) {
+    this.turnButton.hidden = !on;
+    this.root.classList.toggle('can-turn', on);
   }
 
   /** 조작 방식: 고른 단추를 눌린 모양으로 보인다. */
@@ -275,15 +338,15 @@ export class PhoneMenu {
   }
 
   private mark(id: string, on: boolean) {
-    const button = this.items.get(id)!;
-    if (button.classList.contains('chosen') !== on) button.classList.toggle('chosen', on);
+    const button = this.items.get(id);
+    if (button && button.classList.contains('chosen') !== on) button.classList.toggle('chosen', on);
   }
 
-  /** '채팅'·'우편함' 단추의 숫자와 메뉴 단추의 점 */
+  /** '채팅'·'우편함' 단추의 숫자와 메뉴 단추의 점(안 읽은 편지) */
   private paintCounts() {
     this.paintCount('chat', this.chatUnread);
     this.paintCount('mail', this.mailUnread);
-    const dot = this.chatUnread === 0 && this.mailUnread === 0;
+    const dot = this.mailUnread === 0;
     if (this.dot.hidden !== dot) this.dot.hidden = dot;
   }
 

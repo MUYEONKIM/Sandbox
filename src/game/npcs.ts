@@ -310,17 +310,16 @@ export class NpcCrew {
     return this.list;
   }
 
-  /** 나와 다니는 NPC(talkId): 내 화면의 원래 자리에서는 그림과 이름표를 숨긴다. 가게를 지키는 사람이면 그 자리를 F나 누르기로 쓰는 것은 그대로다. */
-  private outId: string | null = null;
+  /** 누군가와 다니는 NPC(talkId): 원래 자리에서는 그림과 이름표를 숨긴다. 가게를 지키는 사람이면 그 자리를 F나 누르기로 쓰는 것은 그대로다. */
+  private outs: ReadonlySet<string> = new Set();
 
-  setOut(id: string | null) {
-    if (id === this.outId) return;
-    this.outId = id;
+  setOut(ids: ReadonlySet<string>) {
+    this.outs = ids;
     for (const npc of this.list) this.dressOut(npc);
   }
 
   isOut(npc: Npc) {
-    return this.outId !== null && talkId(npc.spec.id) === this.outId;
+    return this.outs.size > 0 && this.outs.has(talkId(npc.spec.id));
   }
 
   private dressOut(npc: Npc) {
@@ -329,7 +328,7 @@ export class NpcCrew {
     if (!npc.silent) this.tags.setHidden(npc.tag, out);
   }
 
-  /** 말을 걸거나 누를 수 없는 사람: 이름을 아직 모르거나, 나와 다니는 중이고 맡은 창이 없음 */
+  /** 말을 걸거나 누를 수 없는 사람: 이름을 아직 모르거나, 누군가와 다니는 중이고 맡은 창이 없음 */
   private skips(npc: Npc) {
     return npc.silent || (this.isOut(npc) && !npc.spec.opens);
   }
@@ -364,7 +363,7 @@ export class NpcCrew {
       const npc: Npc = { spec, image, tag, silent, flip, frame: this.idle, step: -1, nextAt: now + gap() };
       if (wanders(spec)) npc.walk = { home: { x: spec.x, y: spec.y }, salt: [...spec.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7), slot: -1, path: null, at: 0, held: false, row: -1 };
       this.list.push(npc);
-      if (this.outId) this.dressOut(npc);
+      if (this.outs.size) this.dressOut(npc);
     }
     this.nameSilent(visit, NAMES_RETRY_MS);
   }
@@ -387,7 +386,7 @@ export class NpcCrew {
         npc.spec = { ...npc.spec, name };
         npc.silent = false;
         this.tags.add(npc.tag, name, 'npc');
-        if (this.outId) this.dressOut(npc);
+        if (this.outs.size) this.dressOut(npc);
       }
     });
   }

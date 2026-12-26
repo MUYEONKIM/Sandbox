@@ -58,6 +58,7 @@ import { anyModalOpen, closeTopModal } from './ui/modal';
 import { openRenameDialog } from './ui/rename';
 import { showWhatsNew } from './ui/whatsNew';
 import { byInput, TOUCH } from './ui/touch';
+import { foldPhoneBar } from './ui/phoneBar';
 import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
@@ -657,7 +658,11 @@ function enterGame(
       soundOpen: () => soundPanel.isOpen,
       soundOpener: (button) => soundPanel.addOpener(button),
       signOut: () => void leave(),
+      turn: () => scene.turnView(1),
+      turning: () => scene.turning,
     });
+    scene.onTurnable = (on) => menu.setTurnable(on);
+    foldPhoneBar(root);
     chat.onPeople = (author, text, everyone) => menu.chatLine(author, text, everyone);
     mail.onUnread = (count) => menu.setMail(count);
     wanted.onChange((karma) => menu.setWanted(karma.size));

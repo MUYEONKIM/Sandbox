@@ -8,9 +8,10 @@
  * 저장소를 못 쓰면 모두 펼친 채로 시작한다. 예전에 저장한 'rank'는 읽을 때 걸러지고 다음 저장 때 빠진다.
  */
 
-export type FoldId = 'minimap' | 'wanted' | 'chat';
+/** bar는 휴대폰의 아래 막대(phoneBar.ts, 2026-12-27) */
+export type FoldId = 'minimap' | 'wanted' | 'chat' | 'bar';
 
-const FOLD_IDS: readonly FoldId[] = ['minimap', 'wanted', 'chat'];
+const FOLD_IDS: readonly FoldId[] = ['minimap', 'wanted', 'chat', 'bar'];
 const STORAGE_KEY = 'ui-folded';
 /** 휴대폰 폭. style.css의 휴대폰 배치(@media (max-width: 620px))와 같다. */
 const PHONE_QUERY = '(max-width: 620px)';

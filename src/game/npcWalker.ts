@@ -311,11 +311,16 @@ export class ResidentCrew {
     }
   }
 
-  /** 나와 다니는 주민(resident_NN): 내 화면의 마을에는 없다. */
-  out: string | null = null;
+  /** 누군가와 다니는 주민(resident_NN): 제 일정 자리에는 그리지 않는다. */
+  out: ReadonlySet<string> = new Set();
 
   get all() {
     return this.active ? this.list.filter((w) => w.shown) : [];
+  }
+
+  /** 누군가와 다니는 중이라 제 자리에 보이지 않아도 찾는다. 이름을 아직 모르면 없다. */
+  ofId(id: string) {
+    return this.active ? this.list.find((w) => w.spec?.id === id && w.name !== null) : undefined;
   }
 
   /** 매 프레임: 일정을 칸으로 옮기고 보이는 주민만 그린다. */
@@ -336,7 +341,7 @@ export class ResidentCrew {
     if (isCityMap(this.mapId)) this.stepReach(world, pathStart);
     for (const w of this.list) {
       // 같이 다니러 나간 주민, 이름을 아직 받지 못했거나 쉬는 주민(DB)
-      if (w.spec && (w.spec.id === this.out || w.name === null)) {
+      if (w.spec && (this.out.has(w.spec.id) || w.name === null)) {
         this.hide(w);
         continue;
       }
@@ -741,6 +746,8 @@ export class ResidentCrew {
 
   /** 대화창을 연다(3단계): 이 화면에서 그 자리에 멈추고 나를 본다. 앉아 있으면 앉은 채로 둔다. */
   hold(w: Walker, me: Tile, time: number) {
+    // 누군가와 다니는 중이면 제 자리에 세울 모습이 없다.
+    if (w.spec && this.out.has(w.spec.id)) return;
     w.heldAt = { ...w.tile };
     w.rejoin = null;
     w.lookAt = { x: me.x, y: me.y };
