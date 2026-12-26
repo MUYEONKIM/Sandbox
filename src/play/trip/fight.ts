@@ -131,16 +131,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   // ── 그리기 ──
   const pips = (left: number, all: number) => `<span class="pips">${GLYPH.brk}${Array.from({ length: all }, (_, i) => `<span class="${i < left ? '' : 'off'}">${ink('tick')}</span>`).join('')}</span>`;
   /** 적의 할 일: 먹 얼룩 위의 표식과 숫자 */
-  // 겨눠진 얼굴. 나는 도트 대신 아래 칸과 같은 그림에서 머리만 보인다
-  const aimed = (id: string) => (id === 'me' ? `<i class="face mine" style="background-image:url(${src('me')})"></i>` : face(id));
   function plan(foe: TripFoe): [string, string] {
     if (foe.hp <= 0) return ['', ''];
     const blot = (n: number, c = 'var(--ink)') => ink('splat', n, `--c:${c}`, 'blot');
     if (foe.broken) return ['off', `${blot(2)}<b>휘청</b>`];
     const m = R.moveOf(foe);
     const n = R.power(foe);
-    if (m.t === 'big') return ['big', `${blot(2, 'var(--clot)')}${blot(0)}<span class="blow">${GLYPH.big}<b>${n}</b>${aimed(aimAt(foe))}</span>${pips(foe.brk, m.brk ?? 0)}`];
-    if (m.t === 'hit') return ['', `${blot(0)}${GLYPH.hit}<b>${n}${(m.hits ?? 1) > 1 ? `×${m.hits}` : ''}</b>${aimed(aimAt(foe))}`];
+    if (m.t === 'big') return ['big', `${blot(2, 'var(--clot)')}${blot(0)}<span class="blow">${GLYPH.big}<b>${n}</b>${face(aimAt(foe))}</span>${pips(foe.brk, m.brk ?? 0)}`];
+    if (m.t === 'hit') return ['', `${blot(0)}${GLYPH.hit}<b>${n}${(m.hits ?? 1) > 1 ? `×${m.hits}` : ''}</b>${face(aimAt(foe))}`];
     if (m.t === 'all') return ['', `${blot(2)}${GLYPH.all}<b>${n}</b>`];
     return ['soft', `${blot(2)}${GLYPH[m.t]}<b>${m.t === 'guard' ? m.shield : `+${m.n}`}</b>`];
   }
