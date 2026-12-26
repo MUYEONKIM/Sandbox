@@ -1,5 +1,6 @@
 import type { SpriteName } from '../art/sprites';
 import type { HillSign } from './hillMaps';
+import { gateOpen, type LinkGate } from './mapLinks';
 import type { MapId } from './maps';
 import { townFloorCode } from './townPlan';
 
@@ -20,6 +21,8 @@ export interface WayEnd {
   lift: number;
   /** 길 양옆에 서는 표지(한 칸씩 막음). 이미 문이 그려진 곳은 비운다. */
   marks?: readonly (readonly [sprite: SpriteName, x: number, y: number])[];
+  /** 이 이음이 닫혀 있으면 이름표를 달지 않는다(mapLinks.ts gateOpen). 표지 그림은 그대로 서서 막는 칸이 바뀌지 않는다. */
+  gate?: LinkGate;
 }
 
 const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
@@ -52,6 +55,26 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   beasthill: [
     { to: 'goldpath', name: '금빛 풀길', at: [30, 59.5], lift: 60, marks: [['ruin/pl-post', 27, 58], ['ruin/pl-post', 32, 58]] },
     { to: 'bramble', name: '덤불 샛길', at: [0.5, 32.5], lift: 60, marks: [['ruin/pl-post', 1, 30], ['ruin/pl-post', 1, 34]] },
+    { to: 'marshgate', name: '안개 늪 어귀', at: [28.5, 0.5], lift: 60, gate: 'marsh', marks: [['ruin/pl-post', 26, 2], ['ruin/pl-post', 30, 2]] },
+  ],
+  marshgate: [
+    { to: 'beasthill', name: '괴수의 언덕', at: [39.5, 59.5], lift: 60, marks: [['ruin/ms-lamp-a', 37, 58], ['ruin/ms-lamp-b', 41, 58]] },
+    { to: 'isleway', name: '외딴 섬길', at: [0.5, 34], lift: 60, marks: [['ruin/ms-lamp-a', 1, 31], ['ruin/ms-lamp-b', 1, 36]] },
+    { to: 'blackpool', name: '검은 웅덩이', at: [43, 0.5], lift: 60, marks: [['ruin/ms-lamp-a', 40, 1], ['ruin/ms-lamp-b', 45, 1]] },
+  ],
+  isleway: [
+    { to: 'marshgate', name: '안개 늪 어귀', at: [61.5, 30], lift: 60, marks: [['ruin/ms-lamp-a', 60, 27], ['ruin/ms-lamp-b', 60, 32]] },
+    { to: 'blackpool', name: '검은 웅덩이', at: [47.5, 0.5], lift: 60, marks: [['ruin/ms-lamp-a', 45, 1], ['ruin/ms-lamp-b', 49, 1]] },
+    { to: 'wraithfen', name: '망령의 늪', at: [11, 0.5], lift: 60, marks: [['ruin/ms-lamp-a', 8, 1], ['ruin/ms-lamp-b', 13, 1]] },
+  ],
+  blackpool: [
+    { to: 'marshgate', name: '안개 늪 어귀', at: [49, 61.5], lift: 60, marks: [['ruin/ms-lamp-a', 46, 60], ['ruin/ms-lamp-b', 51, 60]] },
+    { to: 'isleway', name: '외딴 섬길', at: [0.5, 47.5], lift: 60, marks: [['ruin/ms-lamp-a', 1, 45], ['ruin/ms-lamp-b', 1, 49]] },
+    { to: 'wraithfen', name: '망령의 늪', at: [0.5, 12.5], lift: 60, marks: [['ruin/ms-lamp-a', 1, 10], ['ruin/ms-lamp-b', 1, 14]] },
+  ],
+  wraithfen: [
+    { to: 'isleway', name: '외딴 섬길', at: [15, 61.5], lift: 60, marks: [['ruin/ms-lamp-a', 12, 60], ['ruin/ms-lamp-b', 17, 60]] },
+    { to: 'blackpool', name: '검은 웅덩이', at: [59.5, 34.5], lift: 60, marks: [['ruin/ms-lamp-a', 58, 32], ['ruin/ms-lamp-b', 58, 36]] },
   ],
 };
 
@@ -73,6 +96,13 @@ const POSTS: Partial<Record<MapId, readonly HillSign[]>> = {
   goldpath: [post(16, 25, [[0, -1], '덤불 샛길'], [[1, 0], '괴수의 언덕'], [[-1, 0], '어스름 들판'])],
   bramble: [post(35, 39, [[0, -1], '괴수의 언덕'], [[1, 1], '금빛 풀길'], [[-1, 1], '어스름 들판'])],
   beasthill: [post(26, 50, [[0, 1], '금빛 풀길'], [[-1, -0.6], '덤불 샛길'])],
+  marshgate: [post(36, 39, [[-1, 0], '외딴 섬길'], [[0, -1], '검은 웅덩이'], [[0, 1], '괴수의 언덕'])],
+  isleway: [post(35, 32, [[1, 0], '안개 늪 어귀'], [[0.6, -1], '검은 웅덩이'], [[-1, 0], '망령의 늪'])],
+  blackpool: [
+    post(41, 49, [[1, 1], '안개 늪 어귀'], [[-1, 0], '외딴 섬길'], [[1, -1], '망령의 늪']),
+    post(21, 43, [[-1, 0], '외딴 섬길'], [[-0.4, -1], '망령의 늪'], [[1, 0], '안개 늪 어귀']),
+  ],
+  wraithfen: [post(27, 39, [[-1, 0.6], '외딴 섬길'], [[1, -0.4], '검은 웅덩이'])],
 };
 
 const POST_SPRITE: SpriteName = 'town/way-post';
@@ -82,14 +112,14 @@ function post(x: number, y: number, ...ways: (readonly [readonly [number, number
   return { x, y, lift: 20, ways: ways.map(([to, text]) => ({ to, text })) };
 }
 
-export const wayEnds = (id: MapId): readonly WayEnd[] => ENDS[id] ?? [];
+export const wayEnds = (id: MapId): readonly WayEnd[] => (ENDS[id] ?? []).filter(({ gate }) => !gate || gateOpen(gate));
 export const wayPosts = (id: MapId): readonly HillSign[] => POSTS[id] ?? [];
 
 /** 이정표와 길 끝 표지의 그림(map.ts가 한 칸 소품으로 세우고 칸을 막음) */
 export function waySprites(id: MapId): { sprite: SpriteName; x: number; y: number }[] {
   return [
     ...wayPosts(id).map(({ x, y }) => ({ sprite: POST_SPRITE, x, y })),
-    ...wayEnds(id).flatMap(({ marks = [] }) => marks.map(([sprite, x, y]) => ({ sprite, x, y }))),
+    ...(ENDS[id] ?? []).flatMap(({ marks = [] }) => marks.map(([sprite, x, y]) => ({ sprite, x, y }))),
   ];
 }
 

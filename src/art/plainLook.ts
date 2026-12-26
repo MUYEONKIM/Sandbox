@@ -27,7 +27,7 @@ const SLAB = [0xa9a89a, 0x9d9c90, 0xb4b2a3, 0x929287];
 const SLAB_JOINT = 0x6d6c58;
 
 /** 어긋나게 깐 돌판. 빠진 돌이면 -1 */
-function flag(gx: number, gy: number, h: number, missing: number) {
+export function flag(gx: number, gy: number, h: number, missing: number, slab: readonly number[] = SLAB, joint = SLAB_JOINT) {
   const row = Math.floor(gy);
   const u = gx * 0.75 + (row & 1) * 0.5;
   const at = Math.floor(u);
@@ -35,16 +35,16 @@ function flag(gx: number, gy: number, h: number, missing: number) {
   if (one < missing) return -1;
   const inU = u - at;
   const inV = gy - row;
-  if (inU < 0.05 || inV < 0.07) return SLAB_JOINT;
-  const c = SLAB[(((one * 97.3) % 1) * SLAB.length) | 0];
+  if (inU < 0.05 || inV < 0.07) return joint;
+  const c = slab[(((one * 97.3) % 1) * slab.length) | 0];
   return inV < 0.14 ? shade(c, 1.08) : inV > 0.94 ? shade(c, 0.88) : h > 0.95 ? shade(c, 0.9) : c;
 }
 
 /** 둥근 돌마당: 가운데 큰 돌 둘레로 판석이 고리로 돈다. 가장자리로 갈수록 돌이 빠져 풀이 올라온다. 빠진 자리는 -1 */
-function ring(dx: number, dy: number, r: number, h: number) {
+export function ring(dx: number, dy: number, r: number, h: number, slab: readonly number[] = SLAB, joint = SLAB_JOINT, hub = 0xbdbaa9) {
   const reach = Math.hypot(dx, dy);
   if (reach > r) return -1;
-  if (reach < 0.95) return reach > 0.86 ? SLAB_JOINT : shade(0xbdbaa9, h > 0.94 ? 0.93 : 1);
+  if (reach < 0.95) return reach > 0.86 ? joint : shade(hub, h > 0.94 ? 0.93 : 1);
   const at = (reach - 0.95) / 0.94;
   const band = Math.floor(at);
   const inBand = at - band;
@@ -55,14 +55,14 @@ function ring(dx: number, dy: number, r: number, h: number) {
   const one = hash2((slot % n) * 3 + 11, band * 5 + 7);
   if (one < (reach / r - 0.45) * 0.42) return -1;
   const across = (Math.min(a - slot, slot + 1 - a) * (Math.PI * 2 * mid)) / n;
-  if (across < 0.05 || inBand < 0.08) return SLAB_JOINT;
+  if (across < 0.05 || inBand < 0.08) return joint;
   // 한 줄 걸러 조금 어두운 돌이라 둥근 무늬가 멀리서도 읽힌다.
-  const c = shade(SLAB[(((one * 97.3) % 1) * SLAB.length) | 0], band % 2 ? 0.92 : 1.04);
+  const c = shade(slab[(((one * 97.3) % 1) * slab.length) | 0], band % 2 ? 0.92 : 1.04);
   return inBand < 0.16 ? shade(c, 1.07) : h > 0.95 ? shade(c, 0.9) : c;
 }
 
 /** 매끄러운 얼룩 0~1 (한 덩이가 span칸쯤) */
-function soft(gx: number, gy: number, span: number, seed: number) {
+export function soft(gx: number, gy: number, span: number, seed: number) {
   const x = gx / span + seed;
   const y = gy / span + seed;
   const i = Math.floor(x);

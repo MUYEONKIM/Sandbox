@@ -68,6 +68,8 @@ export const GLOW_LOOKS = {
   // 주택가 전망 쉼터(2026-12-25): 등이 모여 선 자리라 종이 등보다 빛을 작고 옅게 한다
   homes_lantern: { color: 0xd9a868, pool: 34, halo: 14, head: 34, flicker: 0.05, fire: false, holeSize: 2 },
   homes_lamp: { color: 0xffc070, pool: 48, halo: 20, head: 37, flicker: 0.08, fire: false, holeSize: 3 },
+  // 늪 맵(2026-12-27): 낡은 기둥에 매단 등, 배 밑 쉼터의 불빛
+  marsh_lantern: { color: 0xffb860, pool: 78, halo: 24, head: 14, flicker: 0.08, fire: false },
   star_lamp: { color: 0xffe9a0, pool: 56, halo: 20, head: 54, flicker: 0.04, fire: false },
   // 다시 디자인 둘째 묶음(2026-12-23): 산호 석호의 대나무 횃불, 모래 사막의 놋쇠 등, 대나무 산골의 대나무 등
   tiki_torch: { color: 0xffa04a, pool: 60, halo: 18, head: 56, flicker: 0.18, fire: true },
@@ -262,6 +264,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'town/way-town': [{ look: 'homes_lamp', gx: 0.78, gy: 0.4 }],
   'town/way-homes': [{ look: 'lantern', gx: 0.5, gy: 0.5 }],
   'town/way-adv': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],
+  'ruin/ms-lamp-a': [{ look: 'marsh_lantern', gx: 0.875, gy: 0.125 }],
+  'ruin/ms-lamp-b': [{ look: 'marsh_lantern', gx: 0.875, gy: 0.125 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/f-lamp': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],

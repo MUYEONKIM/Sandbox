@@ -13,7 +13,14 @@ export interface LinkEnd extends HillExit {
   map: HillMapId;
 }
 
-export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
+/**
+ * 아무나 지나지 못하는 이음의 이름. 짝의 셋째 자리에 적는다. 닫혀 있으면 길 끝에 포탈도 이름표도 없다(길과 표지 그림은 그대로 서 있다).
+ * 여는 조건은 gateOpen 한 곳에서만 정한다. 지금은 개발 서버에서만 열린다.
+ */
+export type LinkGate = 'marsh';
+export const gateOpen = (_gate: LinkGate): boolean => import.meta.env.DEV;
+
+export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }?])[] = [
   [{ map: 'backhill', side: 'south', from: 12, width: 3 }, { map: 'lakeside', side: 'north', from: 12, width: 3 }],
   [{ map: 'backhill', side: 'west', from: 40, width: 3 }, { map: 'maplewood', side: 'east', from: 31, width: 3 }],
   [{ map: 'backhill', side: 'north', from: 19, width: 3 }, { map: 'snowfield', side: 'south', from: 16, width: 3 }],
@@ -77,6 +84,13 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd])[] = [
   [{ map: 'goldpath', side: 'north', from: 10, width: 3 }, { map: 'bramble', side: 'south', from: 46, width: 3 }],
   [{ map: 'goldpath', side: 'north', from: 40, width: 4 }, { map: 'beasthill', side: 'south', from: 28, width: 4 }],
   [{ map: 'bramble', side: 'east', from: 18, width: 3 }, { map: 'beasthill', side: 'west', from: 31, width: 3 }],
+  // 늪 맵 넷(2026-12-27)
+  [{ map: 'beasthill', side: 'north', from: 27, width: 3 }, { map: 'marshgate', side: 'south', from: 38, width: 3 }, { gate: 'marsh' }],
+  [{ map: 'marshgate', side: 'west', from: 32, width: 4 }, { map: 'isleway', side: 'east', from: 28, width: 4 }],
+  [{ map: 'marshgate', side: 'north', from: 41, width: 4 }, { map: 'blackpool', side: 'south', from: 47, width: 4 }],
+  [{ map: 'isleway', side: 'north', from: 46, width: 3 }, { map: 'blackpool', side: 'west', from: 46, width: 3 }],
+  [{ map: 'isleway', side: 'north', from: 9, width: 4 }, { map: 'wraithfen', side: 'south', from: 13, width: 4 }],
+  [{ map: 'blackpool', side: 'west', from: 11, width: 3 }, { map: 'wraithfen', side: 'east', from: 33, width: 3 }],
 ];
 
 /**
@@ -117,9 +131,10 @@ function endCells(end: LinkEnd | TownEnd) {
 const ONE_WAY: readonly (LinkEnd & { to: MapId; arrive: { x: number; y: number } })[] = [{ map: 'duskfield', side: 'west', from: 11, width: 4, to: 'plains', arrive: PLAIN_FLAG }];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 포탈. 빛기둥은 길 폭의 가운데 칸 하나에만 선다(Portal.light). */
-export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | TownEnd, LinkEnd])[] = [...MAP_LINKS, ...TOWN_ENDS]): Portal[] {
+export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | TownEnd, LinkEnd, { gate: LinkGate }?])[] = [...MAP_LINKS, ...TOWN_ENDS]): Portal[] {
   const portals: Portal[] = [];
-  for (const [a, b] of links) {
+  for (const [a, b, lock] of links) {
+    if (lock && !gateOpen(lock.gate)) continue;
     for (const [here, there] of [
       [a, b],
       [b, a],
