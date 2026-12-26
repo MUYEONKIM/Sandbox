@@ -59,6 +59,14 @@ interface KeyActions {
   onTurn(step: 1 | -1): void;
 }
 
+/** 방향키처럼 읽는 다른 입력(휴대폰 당기기, stick.ts). dir은 화면 방향 */
+export interface HeldDirection {
+  readonly dir: readonly [number, number] | null;
+  readonly running: boolean;
+  /** 누르고 있던 방향을 잊는다(releaseDirections와 함께 불린다). */
+  release(): void;
+}
+
 /** event.code는 물리 키 위치를 뜻해서, 한글 입력 상태에서도 WASD와 I가 동작한다. */
 export class Keys {
   private readonly held = new Set<string>();
@@ -71,6 +79,9 @@ export class Keys {
   private workPressed = false;
   /** F를 누른 시각(뗐으면 null). 농장 구획 돌보기를 F 길게 누르기로도 하려고 잰다(2026-11-28). */
   private workDownAt: number | null = null;
+
+  /** 휴대폰 당기기(GameScene이 손가락 화면에서만 넣는다). 당기는 동안은 방향키 대신 이 방향이다. */
+  stick: HeldDirection | null = null;
 
   constructor(private readonly actions: KeyActions) {
     window.addEventListener('keydown', (e) => {
@@ -88,6 +99,7 @@ export class Keys {
       this.held.clear();
       this.pressedAt.clear();
       this.workDownAt = null;
+      this.stick?.release();
       this.shiftHeld = false;
       this.actions.onScoreboard(false);
     });
@@ -149,6 +161,8 @@ export class Keys {
   }
 
   private currentDir() {
+    const pulled = this.stick?.dir;
+    if (pulled) return toDir(pulled[0], pulled[1]);
     let sx = 0;
     let sy = 0;
     for (const code of new Set([...this.held, ...this.tapped])) {
@@ -163,6 +177,7 @@ export class Keys {
     this.held.clear();
     this.tapped.clear();
     this.pressedAt.clear();
+    this.stick?.release();
   }
 
   /** 이동 키를 딱 하나만 누르고 있으면 그 키의 code. 둘 이상이거나 없으면 null */
@@ -177,9 +192,9 @@ export class Keys {
     return dir;
   }
 
-  /** Shift를 누르고 있으면 달린다. */
+  /** Shift를 누르고 있거나 많이 당겼으면 달린다. */
   get running() {
-    return this.shiftHeld;
+    return this.shiftHeld || this.stick?.running === true;
   }
 
   /** F를 눌렀으면 true를 돌려주고 입력을 지운다. */

@@ -1,0 +1,18 @@
+/* 당기기(stick.ts): 손가락을 댄 자리의 큰 원과 당긴 자리의 작은 원. 자리는 transform으로만 옮긴다. */
+.stick-ring,
+.stick-knob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 104px;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.stick-knob {
+  width: 48px;
+  height: 48px;
+}
