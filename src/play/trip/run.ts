@@ -1,4 +1,4 @@
-import { tripCanUse, tripFoes, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripCanUse, tripFoes, tripGrow, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -116,7 +116,9 @@ export class TripRun {
     return tripFoes(this.s).map((x) => x.i);
   }
   moveOf(foe: TripFoe): TripMove {
-    return this.rules.foes[foe.kind].moves[foe.move];
+    const m = this.rules.foes[foe.kind].moves[foe.move];
+    if (!this.plain || !this.state || (m.t !== 'guard' && m.t !== 'up')) return m;
+    return m.t === 'guard' ? { ...m, shield: tripGrow(this.rules, this.state, m.shield ?? 0) } : { ...m, n: tripGrow(this.rules, this.state, m.n ?? 0) };
   }
   /** 이 적이 한 번에 주는 피해(공격이 아니면 0) */
   power(foe: TripFoe) {

@@ -1,9 +1,13 @@
 // 동료 원정의 규칙 둘(화면 src/game/tripRules.ts, 서버 trip_new·trip_play)이 같은지 보는 시험과 이긴 비율 세기. 로컬 DB만 쓰고 아무것도 남기지 않는다.
 //   node scripts/trip-parity.mjs [판 수=300] [조각 번호=1]   같은 시작값과 같은 고른 순서로 둘 다 돌려 중간 모습까지 견준다. 할 수 없는 것을 둘 다 거절하는지도 본다
 //   node scripts/trip-parity.mjs rates [짝마다 판 수=10] [조각 번호=1]   생각하는 사람, 적당히 고르는 사람, 아무거나 누르는 사람의 이긴 비율
+//   node scripts/trip-parity.mjs plain [판 수=300] [조각 번호=1]   평원의 전투(plain_rules, plain_fight). 힘, 자리, 챙긴 것, 남은 체력을 섞어 같은지 본다
+//   node scripts/trip-parity.mjs balance [맵마다 판 수=40] [조각 번호=1] [사람 번호]   평원의 균형 표. 스텟 합마다 이긴 비율, 차례, 남은 체력. 사람 번호(0~7)를 주면 그 줄만 세므로 나눠 함께 돌린다
+//   아직 넣지 않은 SQL로 보려면 PLAIN_SQL=<파일>(begin·commit 없는 것). 되돌리는 트랜잭션 안에서만 쓴다
 // 조각 번호가 다르면 다른 판을 돌린다. 1,000판 이상은 나눠 함께 돌린다: for i in 1 2 3 4; do node scripts/trip-parity.mjs 300 $i & done; wait
 // 내용 표(content_trip_*)나 규칙을 고치면 둘 다 다시 돌린다.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { tripCanUse, tripFoes, tripNew, tripPlay, tripSkill, tripUp } from '../src/game/tripRules.ts';
 
 const psql = (input) => {
@@ -11,9 +15,13 @@ const psql = (input) => {
   if (out.status !== 0) throw new Error(out.stderr || out.error?.message);
   return out.stdout.trim();
 };
-const R = JSON.parse(psql('select public.trip_rules();'));
-const rates = process.argv[2] === 'rates';
-let r0 = 20261226 + 7919 * +(process.argv[rates ? 4 : 3] ?? 1);
+const mode = ['rates', 'plain', 'balance'].includes(process.argv[2]) ? process.argv[2] : '';
+const setup = process.env.PLAIN_SQL ? readFileSync(process.env.PLAIN_SQL, 'utf8') : '';
+/** 되돌리는 트랜잭션 안에서 묻는다 */
+const ask = (sql) => psql(`begin;\nset client_min_messages = error;\n${setup}\n${sql}\nrollback;`).split('\n').filter((l) => l.startsWith('{') || l.startsWith('['));
+let R = JSON.parse(psql('select public.trip_rules();'));
+const rates = mode === 'rates';
+let r0 = 20261226 + 7919 * +(process.argv[mode ? 4 : 3] ?? 1);
 const rand = () => (r0 = (r0 * 16807) % 2147483647) / 2147483647;
 const int = (n) => Math.floor(rand() * n);
 const one = (list) => list[int(list.length)];
@@ -89,7 +97,160 @@ function run(party, seed, how, each) {
   return s;
 }
 
-if (rates) {
+/** 자리에서 전투를 시작한 모습(plain_fight와 같은 셈) */
+function plainStart(spot, step, party, seed, heroes, bag) {
+  const one = { ...R, steps: [{ always: [spot.kind], one_of: [], early: spot.power }], packs: { [spot.kind]: [spot.foes] } };
+  const s = tripNew(one, party, seed, {});
+  s.gifts = [...bag];
+  for (const p of s.party) Object.assign(p, heroes[p.id]);
+  tripPlay(one, s, `w:${spot.kind}`);
+  return { ...s, road: [], step };
+}
+const spotsSql = `select jsonb_agg(jsonb_build_object('id', s.id, 'kind', s.kind, 'foes', to_jsonb(s.foes), 'power', s.power) order by s.sort) from public.content_plain_spots s;`;
+/** 전투가 끝날 때까지 둔다 */
+function fightOut(s, how, each) {
+  while (s.phase === 'fight') {
+    for (let m of choose(s, how)) {
+      if (s.phase !== 'fight') break;
+      const [head, id, at] = m.split(':');
+      if (head === 'a' && !tripCanUse(R, s, id)) continue;
+      if (head === 'a' && tripSkill(R, s, id).to === 'foe' && s.fight.foes[+at].hp <= 0) m = `a:${id}:${tripFoes(s)[0].i}`;
+      tripPlay(R, s, m);
+      each?.(s, m);
+    }
+  }
+  return s;
+}
+
+if (mode === 'balance') {
+  const N = +(process.argv[3] ?? 40);
+  // 스텟 합을 다섯에 고루 나눈 사람. 뒤의 둘은 하트와 무기 강화까지 있는 사람
+  const people = [[0, 0, 0], [50, 0, 0], [150, 0, 0], [300, 0, 0], [475, 0, 0], [1000, 0, 0], [150, 2, 10], [475, 3, 20]];
+  const out = ask(`${spotsSql}
+${people.map(([sum, hearts, gear]) => `with g as (select public.plain_grow(${sum / 5}, ${sum / 5}, ${sum / 5}, ${sum / 5}, 100 + ${sum / 5}, ${gear}) as v), m as (select (v ->> 'atk')::integer as a, (v ->> 'hp')::integer as h from g),
+  w as (select jsonb_build_object('me', (select v from g), 'might', (m.a + m.h) / 2) || (select jsonb_object_agg(c.id, jsonb_build_object('atk', 100 + (m.a - 100) * q.s / 100 + q.u, 'hp', 100 + (m.h - 100) * q.s / 100 + q.u)) from public.content_trip_heroes c, (select public.plain_setting('share', 60) as s, ${hearts} * public.plain_setting('heart', 5) as u) q where c.id <> 'me') as pow from m)
+  select jsonb_build_object('pow', pow, 'weak', public.plain_setting('weak', 210), 'rules', public.plain_rules(pow)) from w;`).join('\n')}`).map((l) => JSON.parse(l));
+  const spots = out.shift();
+  const groups = {};
+  for (const [step, s] of spots.entries()) (groups[s.id.split(':').slice(0, 2).join(' ')] ??= []).push({ ...s, step });
+  for (const [k, [sum, hearts, gear]] of people.entries()) {
+    if (process.argv[5] !== undefined && k !== +process.argv[5]) continue;
+    const { pow, weak, rules } = out[k];
+    R = rules;
+    console.log(`\n스텟 합 ${sum}${hearts ? `, 하트 ${hearts}, 강화 ${gear}` : ''}: 피해 ${pow.me.atk}%, 체력 ${pow.me.hp}%, 동료 ${pow.smith.atk}%`);
+    for (const [name, list] of Object.entries(groups)) {
+      const field = name.endsWith('field');
+      const line = [];
+      for (const [bot, how, bags] of [['잘', 60, 0], ['대충', 3, 0], ...(field ? [] : [['잘+물건 둘', 60, 2], ['대충+물건 둘', 3, 2]])]) {
+        let won = 0, turns = 0, left = 0;
+        const n = field ? N : N * 2;
+        for (let i = 0; i < n; i++) {
+          const spot = list[i % list.length];
+          const party = one(pairs);
+          const pool = R.gifts.filter((g) => !g.who || g.who === 'me' || party.includes(g.who)).map((g) => g.id);
+          const bag = Array.from({ length: bags }, () => pool.splice(int(pool.length), 1)[0]);
+          const more = bag.reduce((a, id) => a + (R.gifts.find((g) => g.id === id).patch.max_hp ?? 0), 0);
+          const heroes = Object.fromEntries(['me', ...party].map((id) => [id, { hp: R.heroes[id].hp + more, max: R.heroes[id].hp + more, bond: 0 }]));
+          const s = fightOut(plainStart(spot, spot.step, party, 1 + int(2147483645), heroes, bag), how);
+          turns += s.turns;
+          if (s.won) {
+            won += 1;
+            left += s.party.reduce((a, p) => a + p.hp / p.max, 0) / 3;
+          }
+        }
+        line.push(`${bot} ${Math.round((won / n) * 100)}% ${(turns / n).toFixed(1)}차례 ${won ? Math.round((left / won) * 100) : '-'}%`);
+      }
+      const easy = field ? list.filter((s) => pow.might * 100 >= s.power * weak).length : 0;
+      console.log(`  ${name}: ${line.join(' | ')}${field ? ` | 바로 이김 ${easy}/${list.length}` : ''}`);
+    }
+  }
+} else if (mode === 'plain') {
+  const N = +(process.argv[3] ?? 300);
+  const ids = ['me', ...R.crew];
+  const pows = Array.from({ length: 12 }, (_, i) => Object.fromEntries(ids.map((id) => [id, i ? { atk: 100 + int(i * 35), hp: 100 + int(i * 35) } : { atk: 100, hp: 100 }])));
+  const [spots, ...rules] = ask(`${spotsSql}\n${pows.map((p) => `select public.plain_rules('${JSON.stringify(p)}');`).join('\n')}`).map((l) => JSON.parse(l));
+  const cases = [];
+  const tries = [];
+  const ends = { true: 0, false: 0 };
+  for (let i = 0; i < N; i++) {
+    const w = i % pows.length;
+    R = rules[w];
+    const step = i % spots.length;
+    const party = one(pairs);
+    const pool = R.gifts.filter((g) => !g.who || g.who === 'me' || party.includes(g.who)).map((g) => g.id);
+    const bag = Array.from({ length: int(5) }, () => pool.splice(int(pool.length), 1)[0]);
+    const heroes = Object.fromEntries(['me', ...party].map((id) => [id, { hp: 1 + int(R.heroes[id].hp), max: R.heroes[id].hp, bond: int(2) }]));
+    const seed = i < 3 ? [1, 2, 2147483646][i] : 1 + int(2147483645);
+    const s = plainStart(spots[step], step, party, seed, heroes, bag);
+    const c = { w, spot: spots[step].id, party, seed, heroes, bag, parts: [], states: [copy(s)] };
+    let part = [];
+    let size = 1;
+    fightOut(s, [0, 6, 20, 30][i % 4], (st, m) => {
+      part.push(m);
+      if (part.length >= size || st.phase === 'end') {
+        c.parts.push(part);
+        c.states.push(copy(st));
+        part = [];
+        size = 1 + int(10);
+      }
+      if (rand() < 0.1) {
+        const m2 = one([...Object.keys(R.skills).map((k) => `a:${k}${one(['', ':0', ':1', ':me', `:${party[0]}`])}`), 't', 'w:boss', 'g:whet', 'e:a', `c:${party[0]}:0`]);
+        const after = copy(st);
+        let ok = true;
+        try {
+          tripPlay(R, after, m2);
+        } catch {
+          ok = false;
+        }
+        tries.push({ w, s: copy(st), m: m2, ok, after: ok ? after : null });
+      }
+    });
+    ends[s.won] += 1;
+    cases.push(c);
+  }
+  const line = (v) => JSON.stringify(v).replaceAll('\\', '\\\\');
+  const out = ask(`create temp table cases (id serial, c jsonb) on commit drop;
+create temp table tries (id serial, c jsonb) on commit drop;
+create temp table rules (id serial, r jsonb) on commit drop;
+copy cases (c) from stdin;
+${cases.map(line).join('\n')}
+\\.
+copy tries (c) from stdin;
+${tries.map(line).join('\n')}
+\\.
+insert into rules (r) select public.plain_rules(p) from unnest(array[${pows.map((p) => `'${JSON.stringify(p)}'`).join(',')}]::jsonb[]) with ordinality as x (p, n) order by n;
+create temp table bad (id integer, what text) on commit drop;
+do $$
+declare x record; r jsonb; s jsonb; ok boolean;
+begin
+  for x in select * from cases order by id loop
+    select q.r into r from rules q where q.id = (x.c ->> 'w')::integer + 1;
+    s := public.plain_fight(r, x.c ->> 'spot', array(select jsonb_array_elements_text(x.c -> 'party')), (x.c ->> 'seed')::bigint, x.c -> 'heroes', array(select jsonb_array_elements_text(x.c -> 'bag')));
+    for i in 0..jsonb_array_length(x.c -> 'parts') loop
+      if i > 0 then s := public.trip_play(r, s, array(select jsonb_array_elements_text(x.c -> 'parts' -> (i - 1)))); end if;
+      if s <> x.c -> 'states' -> i then
+        insert into bad values (x.id, 'part ' || i || ' ' || (select string_agg(e.key || ' ' || e.value || ' / ' || (x.c -> 'states' -> i -> e.key), ' ; ') from jsonb_each(s) e where e.value <> x.c -> 'states' -> i -> e.key));
+        exit;
+      end if;
+    end loop;
+  end loop;
+  for x in select * from tries order by id loop
+    select q.r into r from rules q where q.id = (x.c ->> 'w')::integer + 1;
+    begin
+      s := public.trip_play(r, x.c -> 's', array[x.c ->> 'm']);
+      ok := true;
+    exception when others then
+      ok := false;
+    end;
+    if ok <> (x.c ->> 'ok')::boolean or (ok and s <> x.c -> 'after') then insert into bad values (-x.id, 'try ' || (x.c ->> 'm')); end if;
+  end loop;
+end $$;
+select jsonb_build_object('bad', count(*), 'first', jsonb_agg(id || ': ' || what)) from bad;`);
+  const { bad, first } = JSON.parse(out[0]);
+  console.log(`평원 전투 ${N}판(이긴 판 ${ends.true}, 진 판 ${ends.false}), 견준 모습 ${cases.reduce((a, c) => a + c.states.length, 0)}개, 아무거나 보내 본 것 ${tries.length}개(받은 것 ${tries.filter((t) => t.ok).length})`);
+  console.log(bad === 0 ? '모두 같음' : `다른 것 ${bad}개\n${first.slice(0, 5).join('\n')}`);
+  process.exitCode = bad === 0 ? 0 : 1;
+} else if (rates) {
   const N = +(process.argv[3] ?? 10);
   for (const [name, how, times] of [['생각', 70, N], ['적당히', 20, N * 2], ['아무거나', 0, N * 4]]) {
     let won = 0;
