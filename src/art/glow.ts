@@ -257,6 +257,10 @@ export const hillLightName = (sprite: string) => (/^(houses\/|villa\/house)/.tes
 /** 맵 소품·건물 그림 → 빛 자리들. 높이는 모양의 head다. 그림 하나에 빛이 여럿일 수 있다(동굴 횃불 둘). */
 export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'work-lantern': [{ look: 'lantern', gx: 0.78, gy: 0.51 }],
+  // 길 끝 표지(2026-12-26, waySigns.ts)
+  'town/way-town': [{ look: 'homes_lamp', gx: 0.78, gy: 0.4 }],
+  'town/way-homes': [{ look: 'lantern', gx: 0.5, gy: 0.5 }],
+  'town/way-adv': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/f-lamp': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],

@@ -75,6 +75,8 @@ export interface HillSign {
   y: number;
   ways?: readonly { to: readonly [number, number]; text: string }[];
   text?: string;
+  /** 판을 기둥 그림에 붙이는 높이(px, waySigns.ts). 적으면 사람 이름표를 비켜 올라가지 않는다. */
+  lift?: number;
 }
 
 export interface HillRoad {

@@ -219,6 +219,7 @@ import { BlockChunks } from './blockChunks';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
+import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
 import { builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillSign } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE } from './terrain';
@@ -251,6 +252,7 @@ import {
   respawnTile,
   SHOP,
   SMITHY,
+  TAVERN,
   CLINIC,
   KITCHEN,
   COOP,
@@ -600,7 +602,7 @@ const SHOP_SIGN = { x: 95, y: 32 };
 /** hang: 이름표 위 가운데를 그 점에 둔다(아래로 늘어짐, 기본은 아래 가운데) */
 const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number; hang?: boolean }>> = {
   inn: { name: OFFICE.name, x: 64, y: 14 },
-  tavern: { name: '인생한방 도박장', x: 64, y: 7 },
+  tavern: { name: TAVERN.name, x: 64, y: 7 },
   thatched: { name: COOP.name, x: 66, y: 8 },
   smithy: { name: SMITHY.name, x: 64, y: 27 },
   // 동굴 언덕 꼭대기(디자인 세션 adventure-cave.md 1장이 권한 자리, 글은 에이전트가 정함)
@@ -788,6 +790,21 @@ interface HillPost {
   shown: boolean;
   dodge: number;
 }
+/**
+ * 길 끝 이름표 하나(waySigns.ts WayEnd). 가까이(WAY_END_NEAR칸) 있으면 길 끝이 화면 밖이어도 화면 안쪽 가장자리에 화살표와 이름이 남는다.
+ * w·h는 이름표의 화면 크기(칸이 바뀔 때만 잼), arrow는 지금 단 화살표(없으면 이름만).
+ */
+interface WayEndTag {
+  sign: Sign;
+  end: WayEnd;
+  near: boolean;
+  arrow: string;
+  w: number;
+  h: number;
+}
+/** 길 끝 이름이 화면 가장자리에 남는 거리(칸)와, 이름표를 가두는 네모의 화면 가장자리 여유(px, 화면 판이 덮는 만큼. 옆은 이름표 끝, 위아래는 이름표 아래 끝). 제가 정한 것 */
+const WAY_END_NEAR = 16;
+const WAY_INSET = { wide: { left: 10, right: 256, top: 122, bottom: 140 }, phone: { left: 6, right: 6, top: 96, bottom: 170 } };
 /** 샛길 표지의 이름이 보이는 거리(칸, 제가 정한 것) */
 const TRAIL_SIGN_NEAR = 6;
 /** 화면에서 오른쪽부터 시계 방향으로 여덟 방향 */
@@ -795,7 +812,21 @@ const WAY_ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 /** 칸 방향 (dx, dy)가 지금 보는 방향에서 화면에 놓이는 쪽의 화살표 */
 function wayArrow(dx: number, dy: number) {
   const v = viewDir(dx, dy);
-  return WAY_ARROWS[((Math.round(Math.atan2(v.dx + v.dy, v.dx - v.dy) / (Math.PI / 4)) % 8) + 8) % 8];
+  return screenArrow(v.dx - v.dy, v.dx + v.dy);
+}
+/** 화면 방향 (x, y)에 가장 가까운 화살표 */
+function screenArrow(x: number, y: number) {
+  return WAY_ARROWS[((Math.round(Math.atan2(y, x) / (Math.PI / 4)) % 8) + 8) % 8];
+}
+/** 이정표의 판 하나: 화살표가 왼쪽을 보면 왼쪽 끝이, 오른쪽을 보면 오른쪽 끝이 뾰족하다 */
+function wayPlank(arrow: string, text: string) {
+  const plank = document.createElement('span');
+  const side = '←↖↙'.includes(arrow) ? 'left' : '→↗↘'.includes(arrow) ? 'right' : 'flat';
+  plank.className = `way-plank ${side}`;
+  const face = document.createElement('span');
+  face.textContent = side === 'right' ? `${text} ${arrow}` : `${arrow} ${text}`;
+  plank.append(face);
+  return plank;
 }
 
 /** 지금 하고 있는 한 칸 걸음. 방향을 바꿀 때 출발 칸으로 돌아가 다시 계산한다. */
@@ -885,6 +916,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly keepClear = new KeepClear();
   private signs: Sign[] = [];
   private hillPosts: HillPost[] = [];
+  private wayEnds: WayEndTag[] = [];
+  /** 길 끝 이름이 비켜 설 이름표와 크기(px). 맵에 들어가 길 끝에 처음 가까워질 때 잰다. */
+  private wayRocks: { sign: Sign; w: number; h: number }[] = [];
   /** 이정표 이름표를 마지막으로 셈한 내 칸과 배율, 다음에 다른 사람 때문에 다시 셈할 때 */
   private hillPostKey = -1;
   private hillPostAt = 0;
@@ -2679,6 +2713,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && advMap(id)?.zone ? '전체지도' : worldMapHere(id));
     if (isHillMap(id)) this.addVisits([id]);
     this.minimap.setRelief(this.world.map.hill, isHillMap(id) ? (hillMap(id).roads ?? null) : null);
+    this.minimap.setWays(
+      wayEnds(id).map(({ name, at }) => ({ name, x: at[0], y: at[1] })),
+      id === DEFAULT_MAP ? isTownRoad : null,
+    );
     this.minimap.setHelp(mapHelp(id));
     // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
     this.hillReturn ??= new HillReturn(document.getElementById('hud')!, () => this.askHillReturn());
@@ -2826,7 +2864,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite), lift: this.world.groundLift(b.x, b.y) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : buildings, isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite), lift: this.world.groundLift(b.x, b.y) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -2870,9 +2908,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showSteams(hillMap(id));
       this.showGlints(hillMap(id));
       this.showFair(hillMap(id));
-      this.showHillSigns(hillMap(id));
       this.showFountains(hillMap(id));
     }
+    this.showWaySigns(id);
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
     // 단독주택 안 가구(2026-12-18, homes.ts): 카페 가구와 같은 길
     else if (homeFurniture(id).length) this.showCafeFurniture(homeFurniture(id));
@@ -2952,7 +2990,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       .setOrigin(0.5, PORTAL_ORIGIN_Y)
       .setDepth(depthOf(portal.x, portal.y));
     const tag = `portal-${portal.to}-${portal.x}-${portal.y}`;
-    this.tags.add(tag, portal.adventure === 'zone' || portal.quiet ? '' : `→ ${portalName(portal)}`, 'portal');
+    // 길 끝 표지가 있는 포탈은 그 이름표가 대신한다(waySigns.ts).
+    const signed = wayEnds(this.mapId).some((end) => end.to === portal.to);
+    this.tags.add(tag, portal.adventure === 'zone' || portal.quiet || signed ? '' : `→ ${portalName(portal)}`, 'portal');
+    if (signed) this.tags.setHidden(tag, true);
     if (portal.adventure === 'zone') this.paintZonePortal(tag, portal);
     return { portal, image, tag };
   }
@@ -4851,12 +4892,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
 
-  /** 언덕 맵 이정표의 글(HillMap.signs): 이정표 그림 머리 위에 가는 곳 이름을 단다. 화면을 돌려도 그 칸을 따라간다. */
-  private showHillSigns({ signs = [] }: HillMap) {
+  /** 이정표의 글(HillMap.signs, waySigns.ts): 이정표 그림에 가는 곳 이름을 단다. 화면을 돌려도 그 칸을 따라간다. */
+  private showWaySigns(id: MapId) {
+    this.showWayEnds(id);
+    const signs = [...(isHillMap(id) ? (hillMap(id).signs ?? []) : []), ...wayPosts(id)];
+    if (!signs.length) return;
     this.hillPosts = signs.map((at, i) => {
       const tag = `post-${i}`;
       // 기둥 그림 높이 58px, 작은 표지 33px 위(제가 정한 것)
-      const lift = (at.ways ? 62 : 36) + (this.world.map.hill?.lift(at.x, at.y) ?? 0);
+      const lift = (at.lift ?? (at.ways ? 62 : 36)) + (this.world.map.hill?.lift(at.x, at.y) ?? 0);
       const sign = { tag, x: 0, y: 0 };
       this.tags.add(tag, at.text ?? '', at.ways ? 'post' : 'trail');
       if (!at.ways) this.tags.setHidden(tag, true);
@@ -4866,13 +4910,83 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     const relay = () => {
       for (const post of this.hillPosts) {
-        if (post.at.ways) this.tags.setLabel(post.sign.tag, post.at.ways.map((way) => `${wayArrow(way.to[0], way.to[1])} ${way.text}`).join('\n'));
+        if (post.at.ways) this.tags.setLabel(post.sign.tag, ...post.at.ways.map((way) => wayPlank(wayArrow(way.to[0], way.to[1]), way.text)));
         this.placeHillPost(post);
       }
       this.hillPostKey = -1;
     };
     relay();
     this.viewRelayout.push(relay);
+  }
+
+  /** 길 끝 이름표(waySigns.ts): 건물 이름표와 같은 꼴이다. */
+  private showWayEnds(id: MapId) {
+    this.wayEnds = wayEnds(id).map((end) => {
+      const [gx, gy] = end.at;
+      const sign: Sign = { tag: `way-${end.to}`, x: 0, y: 0 };
+      this.tags.add(sign.tag, end.name, 'sign');
+      this.signs.push(sign);
+      this.signBases.set(sign.tag, () => gridToWorld(gx, gy));
+      const lift = end.lift + this.world.groundLift(Math.floor(gx), Math.floor(gy));
+      const place = () => {
+        const at = gridToWorld(gx, gy);
+        sign.x = at.x;
+        sign.y = at.y - lift;
+      };
+      place();
+      this.viewRelayout.push(place);
+      return { sign, end, near: false, arrow: '', w: 0, h: 0 };
+    });
+  }
+
+  /** 내 칸이 바뀔 때만: 어느 길 끝이 가까운지, 이름표의 화면 크기 */
+  private measureWayEnds() {
+    const { x, y } = this.me.tile;
+    for (const way of this.wayEnds) {
+      const [gx, gy] = way.end.at;
+      way.near = Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= WAY_END_NEAR;
+      if (way.near && !way.w) ({ w: way.w, h: way.h } = this.tags.size(way.sign.tag));
+    }
+    // 길 끝 이름이 비켜 설 다른 이름표와 이정표(글이 바뀌지 않아 크기는 한 번만 잰다)
+    if (this.wayRocks.length || !this.wayEnds.some((way) => way.near)) return;
+    const ends = new Set(this.wayEnds.map((way) => way.sign));
+    this.wayRocks = this.signs.filter((sign) => !ends.has(sign)).map((sign) => ({ sign, ...this.tags.size(sign.tag) }));
+  }
+
+  /** 가까운 길 끝이 화면 밖이거나 화면 판에 덮이면 이름표를 안쪽 네모에 가둔다. 화살표가 바뀔 때만 글을 고친다. */
+  private placeWayEnds(view: { x: number; y: number }) {
+    const cam = this.cameras.main;
+    const inset = cam.width <= MOBILE_WIDTH ? WAY_INSET.phone : WAY_INSET.wide;
+    const held: { x: number; y: number; w: number; h: number }[] = [];
+    if (this.wayEnds.some((way) => way.near)) {
+      for (const { sign, w, h } of this.wayRocks) held.push({ x: (sign.x - view.x) * cam.zoom, y: (sign.y - view.y) * cam.zoom, w, h });
+    }
+    for (const way of this.wayEnds) {
+      if (!way.near && !way.arrow) continue;
+      const x = (way.sign.x - view.x) * cam.zoom;
+      const y = (way.sign.y - view.y) * cam.zoom;
+      let px = x;
+      let py = y;
+      if (way.near) {
+        const left = inset.left + way.w / 2;
+        px = Phaser.Math.Clamp(x, left, Math.max(left, cam.width - inset.right - way.w / 2));
+        py = Phaser.Math.Clamp(y, inset.top, Math.max(inset.top, cam.height - inset.bottom));
+        // 다른 이름표와 겹치면 위로 비킨다. 위 가장자리에 붙은 것은 아래로 비킨다.
+        const down = py === inset.top;
+        for (let k = 0; k < 4; k++) {
+          const hit = held.find((o) => Math.abs(o.x - px) < (o.w + way.w) / 2 + 4 && py > o.y - o.h - 2 && py - way.h < o.y + 2);
+          if (!hit) break;
+          py = down ? hit.y + way.h + 4 : hit.y - hit.h - 4;
+        }
+        held.push({ x: px, y: py, w: way.w, h: way.h });
+      }
+      const arrow = Math.hypot(x - px, y - py) > 40 ? screenArrow(x - px, y - py) : '';
+      if (arrow !== way.arrow) {
+        way.arrow = arrow;
+        this.tags.setLabel(way.sign.tag, arrow ? `${arrow} ${way.end.name}` : way.end.name);
+      }
+      if (px !== x || py !== y) this.tags.place(way.sign.tag, px, py);
+    }
   }
 
   private placeHillPost(post: HillPost) {
@@ -4886,13 +5000,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 내 칸이나 배율이 바뀔 때만 셈한다(다른 사람이 있으면 0.5초마다 한 번 더). 매 프레임에는 수 두 개만 견준다.
    */
   private tickHillPosts(time: number) {
-    if (!this.hillPosts.length) return;
+    if (!this.hillPosts.length && !this.wayEnds.length) return;
     const { x, y } = this.me.tile;
     const zoom = this.cameras.main.zoom;
     const key = x + y * 1000 + zoom * 1e6;
     if (key === this.hillPostKey && (time < this.hillPostAt || !this.others.size)) return;
     this.hillPostKey = key;
     this.hillPostAt = time + 500;
+    this.measureWayEnds();
+    if (!this.hillPosts.length) return;
     const boxes: { x: number; top: number; bottom: number; half: number }[] = [];
     const box = (id: string, { sprite }: Avatar) => {
       const size = this.tags.size(id);
@@ -4915,7 +5031,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const tall = size.h / zoom;
         const half = size.w / 2 / zoom;
         // 한 칸 걷는 동안에도 닿지 않게 둘레를 넉넉히 본다(가로 20, 세로 12 월드 px. 제가 정한 것). 비켜 선 자리에 또 다른 이름표가 있으면 한 번 더 비킨다.
-        for (let pass = 0; pass < 3; pass++) {
+        for (let pass = 0; pass < 3 && at.lift === undefined; pass++) {
           let next = dodge;
           for (const b of boxes) {
             if (Math.abs(b.x - base.x) > b.half + half + 20) continue;
@@ -5046,6 +5162,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const { tag } of this.signs) this.tags.remove(tag);
     this.signs = [];
     this.hillPosts = [];
+    this.wayEnds = [];
+    this.wayRocks = [];
+    this.hillPostKey = -1;
     this.covers.clear();
     this.xmasDecor.clear();
     this.workFx.clear();
@@ -6592,6 +6711,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const [id, avatar] of this.others) placeAvatar(id, avatar);
     for (const { image, tag } of this.portalSprites) place(tag, image.x, image.y - PORTAL_TAG_HEIGHT);
     for (const { tag, x, y } of this.signs) place(tag, x, y);
+    if (this.wayEnds.length) this.placeWayEnds(view);
     this.npcs.placeTags(place, HEAD_HEIGHT);
     this.away.placeTags(place);
     this.residents.placeTags(view, cam.zoom);

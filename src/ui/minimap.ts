@@ -29,7 +29,16 @@ const COLOR_SLOPE = '#c79c66';
 const COLOR_WATER = '#4b8fb8';
 const COLOR_BRIDGE = '#a9764a';
 const RELIEF_LIGHT = 1.13;
-/** 언덕 맵의 큰길 칸(HillMap.roads) */
+/** 길 끝 이름의 글자 크기와 줄 높이(px, style.css .minimap-ways) */
+const WAY_FONT = 11;
+const WAY_LINE = 13;
+/** 미니맵에 이름을 적는 길 끝(waySigns.ts). x·y는 칸 좌표(소수 가능) */
+export interface MapWay {
+  name: string;
+  x: number;
+  y: number;
+}
+/** 언덕 맵의 큰길 칸(HillMap.roads)과 시작마을의 포장한 길 */
 const COLOR_ROAD = '#e6dab8';
 
 /** 미니맵 보스 점: 보스는 큰 빨강 마름모, 중간 보스·수문장은 작은 주황 마름모(네모인 나·유저·포탈과 모양으로 갈림) */
@@ -74,6 +83,13 @@ export class Minimap {
   private help: HelpId | null = null;
   private hill: Hill | null = null;
   private roads: readonly HillRoad[] | null = null;
+  /** 길 끝 이름(DOM)과 자리, 마지막으로 놓은 보기 방향. 맵이 바뀌거나 화면을 돌릴 때만 다시 놓는다. */
+  private readonly wayNames: HTMLElement;
+  private ways: readonly MapWay[] = [];
+  private wayTurn = -1;
+  /** 평평한 맵의 길 칸(시작마을) */
+  private flatRoad: ((x: number, y: number) => boolean) | null = null;
+  private flatArt: { turn: number; canvas: HTMLCanvasElement } | null = null;
   private relief: { turn: number; canvas: HTMLCanvasElement } | null = null;
 
   constructor(parent: HTMLElement) {
@@ -89,7 +105,9 @@ export class Minimap {
       this.onMapButton?.();
     });
     this.title = element('minimap-title', box);
-    const canvas = element('minimap-canvas', box, 'canvas') as HTMLCanvasElement;
+    const view = element('minimap-view', box);
+    const canvas = element('minimap-canvas', view, 'canvas') as HTMLCanvasElement;
+    this.wayNames = element('minimap-ways', view);
     canvas.width = WIDTH;
     canvas.height = HEIGHT;
     this.ctx = canvas.getContext('2d')!;
@@ -165,6 +183,72 @@ export class Minimap {
     this.hill = hill;
     this.roads = roads;
     this.relief = null;
+  }
+
+  /** 길 끝의 이름과 평평한 맵의 길 칸을 정한다(맵에 들어갈 때). setMap 뒤에 부른다. */
+  setWays(ways: readonly MapWay[], road: ((x: number, y: number) => boolean) | null) {
+    this.ways = ways;
+    this.wayTurn = -1;
+    this.flatRoad = road;
+    this.flatArt = null;
+    this.wayNames.replaceChildren(
+      ...ways.map(({ name }) => {
+        const label = document.createElement('span');
+        label.textContent = name;
+        return label;
+      }),
+    );
+  }
+
+  /** 길 끝 이름을 그 끝의 바깥쪽에 놓는다. 글자끼리 겹치면 위아래로 민다. */
+  private placeWays() {
+    if (this.wayTurn === viewTurn()) return;
+    this.wayTurn = viewTurn();
+    const placed: { x0: number; x1: number; y: number }[] = [];
+    const spots = this.ways.map((way, i) => ({ p: this.project(way.x, way.y), label: this.wayNames.children[i] as HTMLElement }));
+    // 위에 있는 것부터 놓는다. 위쪽 반은 위로, 아래쪽 반은 아래로 민다.
+    spots.sort((a, b) => Math.abs(b.p.y - HEIGHT / 2) - Math.abs(a.p.y - HEIGHT / 2));
+    for (const { p, label } of spots) {
+      const w = (label.textContent ?? '').length * WAY_FONT + 4;
+      const left = p.x < WIDTH / 2;
+      const up = p.y < HEIGHT / 2;
+      const x0 = Math.max(0, Math.min(WIDTH - w, left ? p.x - w - 1 : p.x + 1));
+      let y = p.y + (up ? -7 : 7);
+      const hit = () => placed.some((o) => x0 < o.x1 && o.x0 < x0 + w && Math.abs(o.y - y) < WAY_LINE);
+      for (let k = 0; k < 20 && hit(); k++) y += up ? 1 : -1;
+      y = Math.max(WAY_LINE / 2, Math.min(HEIGHT - WAY_LINE / 2, y));
+      placed.push({ x0, x1: x0 + w, y });
+      label.style.left = `${Math.round(x0)}px`;
+      label.style.top = `${Math.round(y - WAY_LINE / 2)}px`;
+      label.style.width = `${w}px`;
+    }
+  }
+
+  /** 평평한 맵의 길을 칠한 그림. 보기 방향마다 한 번 굽는다. */
+  private roadArt(road: (x: number, y: number) => boolean) {
+    const turn = viewTurn();
+    if (this.flatArt?.turn === turn) return this.flatArt.canvas;
+    const canvas = document.createElement('canvas');
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = COLOR_ROAD;
+    const [x0, y0, x1, y1] = this.bounds;
+    ctx.beginPath();
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!road(x, y)) continue;
+        [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => {
+          const p = this.project(x + u, y + v);
+          if (i) ctx.lineTo(p.x, p.y);
+          else ctx.moveTo(p.x, p.y);
+        });
+        ctx.closePath();
+      }
+    }
+    ctx.fill();
+    this.flatArt = { turn, canvas };
+    return canvas;
   }
 
   private lighter(by: number) {
@@ -328,6 +412,7 @@ export class Minimap {
   draw({ me, others, blocks, portals, bosses }: MinimapState) {
     const { ctx } = this;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    if (this.ways.length) this.placeWays();
 
     if (this.outline) {
       // 모험 맵: 구워 둔 윤곽만 붙이고 막힌 칸 점은 그리지 않는다(윤곽과 겹쳐 지저분함, 디자인 세션 6).
@@ -354,6 +439,7 @@ export class Minimap {
       ctx.fillStyle = this.ground;
       ctx.fill();
       if (this.hill) ctx.drawImage(this.reliefArt(this.hill), 0, 0);
+      if (this.flatRoad) ctx.drawImage(this.roadArt(this.flatRoad), 0, 0);
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#1f1510';
       ctx.stroke();

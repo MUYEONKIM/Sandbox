@@ -181,7 +181,8 @@ export interface MapInfo {
 /** 맵 목록. 평원을 중심으로 귀퉁이가 각 맵으로 이어지고, 작업장은 노동청에서 간다. 블록은 어느 맵이든 바닥 전체에 놓는다(2026-11-11 사용자 요청). */
 export const MAPS: Record<MapId, MapInfo> = {
   plains: {
-    name: '평원',
+    // 2026-12-26 '평원'에서 바꿈: 이정표, 대륙 지도, 정류장과 같은 이름으로(모험 첫 지역의 이름도 평원이라 헷갈림)
+    name: '시작마을',
     floor: GRASS,
     floorTop: BLOCK_TOP,
     color: 0xa5d04f,

@@ -751,6 +751,14 @@ const NAMES = [
   // 그림 맨 아래 줄이 바닥 칸 아래 꼭짓점 줄, 가로 가운데가 바닥 가운데(groundPoint의 town/ 규칙). -snow 짝이 있는 것은 철에 맞는 하나만 읽는다(skipped).
   // 빌라가 옮겨 간 빈터의 쉼터와 정류장 표지판(2026-12-25)
   'town/bus-sign',
+  // 갈림길 이정표 기둥과 길 끝 표지(2026-12-26, waySigns.ts)
+  'town/way-post',
+  'town/way-hill',
+  'town/way-farm',
+  'town/way-war',
+  'town/way-adv',
+  'town/way-homes',
+  'town/way-town',
   'town/rest-arbor',
   'town/rest-well',
   'town/rest-arbor-snow',
