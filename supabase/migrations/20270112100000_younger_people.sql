@@ -488,6 +488,13 @@ insert into public.ai_fixed_lines (hash) values
   ('eb2c78c3891369af87f2f279afc5f918')
 on conflict (hash) do nothing;
 
+-- 말투가 바뀌기 전이라 쉬게 해 둔 여섯 사람의 묻는 말(20270113100000_curious_talk.sql이 먼저 들어갔을 때)을 켠다
+do $do$ begin
+  if to_regclass('public.content_npc_asks') is not null then
+    update public.content_npc_asks set enabled = true where enabled is distinct from true and npc_id in ('angler', 'bookcart', 'ferryman', 'greengrocer', 'villakeeper', 'walker');
+  end if;
+end $do$;
+
 commit;
 
 with want (t, id, f, m) as (values
