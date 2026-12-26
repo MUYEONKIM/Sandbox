@@ -192,7 +192,7 @@ export class PlainTrip {
   private raise(map: PlainMapId, world: World, book: PlainBook) {
     const { spots = {} } = hillMap(map);
     this.listen(true);
-    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, book.packs);
+    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
     this.mobs.showTags(this.tagsShown);
     this.mobs.fill(book.me.gone, this.now, this.host.tile(), true);
     this.host.onTurn(() => this.mobs?.redraw());
