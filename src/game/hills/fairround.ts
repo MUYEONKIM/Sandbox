@@ -4,7 +4,7 @@ import type { HillMap } from '../hillMaps';
  * 회전목마 마당(2026-12-25). 공유 노트의 도구(city-fair-tools-1225/gen_fair.py)가 만든다. 손으로 고치지 않는다.
  * 가운데(x 11~16, y 11~16)에 회전목마가 돌고 둘레에 긴 의자와 솜사탕 수레가 있다. 북동쪽에 간식 가게. 남쪽 길은 입구 광장, 북쪽 길은 관람차 언덕으로 간다.
  * 바닥의 종류는 built 값으로 적고 겉모습(art/fairLook.ts)이 그린다. 도는 놀이 기구 그림은 game/fairRides.ts가 그리고, 그 자리는 빈 그림 소품(city/fr-blank)으로 막는다.
- * 비워 둔 사람 자리: carousel (15, 18).
+ * 비워 둔 사람 자리: carousel (15, 18), cotton_seller (3, 10).
  */
 const ROWS = [
   '............................',
@@ -222,7 +222,7 @@ export const FAIRROUND: HillMap = {
   ],
   trees: [
     { sprite: 'city/fr-popcorn', x: 7, y: 8 },
-    { sprite: 'city/fr-lamp', x: 5, y: 11 },
+    { sprite: 'city/fr-lamp', x: 3, y: 12 },
     { sprite: 'city/fr-lamp', x: 22, y: 16 },
     { sprite: 'city/fr-lamp', x: 11, y: 4 },
     { sprite: 'city/fr-lamp', x: 16, y: 23 },

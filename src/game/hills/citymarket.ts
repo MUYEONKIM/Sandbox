@@ -4,7 +4,7 @@ import type { HillMap } from '../hillMaps';
  * 시장 골목(2026-12-25). 공유 노트의 도구(city-market-tools-1225/gen_market.py)가 만든다. 손으로 고치지 않는다.
  * 북쪽 어귀(x 30~31)에서 들어와 서쪽으로 꺾이고(y 7~9), 다시 남쪽으로 내려가(x 8~10) 아래 골목(y 17~19)에 닿는 굽은 길이다. 길의 북쪽과 서쪽에 천막 좌판이 줄지어 서고 남쪽과 동쪽은 낮은 것만 둔다. 두 골목 사이 동쪽이 짐 부리는 마당, 아래 골목의 동쪽 끝이 포장마차 자리다. 서쪽 끝(y 17~19)은 역 앞 광장으로, 남쪽 샛길(x 26~27)은 안뜰로 간다.
  * 바닥의 종류는 built 값으로 적고 겉모습(art/marketLook.ts)이 그린다.
- * 비워 둔 사람 자리: veg_seller (11, 6), fish_seller (24, 6).
+ * 비워 둔 사람 자리: veg_seller (11, 6), fish_seller (24, 6), pojang_keeper (31, 16).
  */
 const ROWS = [
   '1111111111111111111111111111111111111111',
@@ -241,7 +241,6 @@ export const CITYMARKET: HillMap = {
     { sprite: 'city/mk-baskets', x: 6, y: 16 },
     { sprite: 'city/mk-boxes', x: 14, y: 16 },
     { sprite: 'city/mk-pot', x: 26, y: 16 },
-    { sprite: 'city/mk-pot', x: 31, y: 16 },
     { sprite: 'city/dn-bulbpost', x: 34, y: 16 },
     { sprite: 'city/dn-bulbpost', x: 28, y: 16 },
     { sprite: 'city/dn-bulbpost', x: 35, y: 19 },
