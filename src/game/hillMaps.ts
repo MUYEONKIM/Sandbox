@@ -330,6 +330,10 @@ export interface HillMap {
   glints?: readonly (readonly [x: number, y: number])[];
   /** 맵 위에 얹는 옅은 안개(art/mist.ts). 방향마다 작은 그림 한 장을 들어갈 때 굽고 매 프레임 하는 일은 없다. */
   mist?: HillMist;
+  /** 성기게 내리는 비(game/galeSky.ts, 먹구름 바다 gale이 있는 맵만). dry는 지붕 밑이라 비가 떨어지지 않는 자리 [칸 x, 칸 y, 반지름] */
+  rain?: { dry?: readonly (readonly [x: number, y: number, r: number])[] };
+  /** 바닥이 밝은 돌이다: 모닥불의 바닥 빛을 옅고 붉게 둔다(glow.ts campfire_pale). */
+  pale?: true;
   /** 맵 위에 얹는 그늘과 달빛 줄기(art/shade.ts). mist와 같은 방식으로 굽고, 둘을 함께 쓰지 않는다. */
   shade?: HillShade;
   /** 땅에 고인 빛깔들. 바닥과 맵 밖 땅을 구울 때 함께 칠한다. */
@@ -474,6 +478,10 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 물막이를 연 뒤의 그림과 물이 빠진 자리의 진흙(ruin/ms-mud: 한 칸)
   if (run?.sluice) city.push(run.sluice.turned, 'ruin/ms-mud');
   if (run?.stones) city.push('ruin/ms-step-low');
+  // 일으킨 피뢰침, 구름 발판, 꽃봉오리의 다른 모습
+  if (run?.rod) city.push(run.rod.raised);
+  if (run?.drift) city.push(run.drift.sprite);
+  if (run?.bloom) city.push(run.bloom.big, run.bloom.small, run.bloom.open);
   const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

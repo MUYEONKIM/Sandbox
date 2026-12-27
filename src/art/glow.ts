@@ -73,6 +73,12 @@ export const GLOW_LOOKS = {
   // 어두운 꽃밭(2026-12-27): 돌 등과 낮은 빛기둥
   night_lantern: { color: 0xffc886, pool: 64, halo: 20, head: 36, flicker: 0.06, fire: false },
   night_stub: { color: 0xa8c8ff, pool: 46, halo: 18, head: 18, flicker: 0.03, fire: false },
+  // 먹구름 바다 위의 정원: 등불 기둥, 돌기둥 위의 등, 정자 앞기둥에 매단 등
+  garden_lamp: { color: 0xffc07a, pool: 66, halo: 22, head: 43, flicker: 0.06, fire: false, soft: 0.6 },
+  garden_post: { color: 0xffc07a, pool: 60, halo: 22, head: 33, flicker: 0.06, fire: false, soft: 0.6 },
+  garden_hook: { color: 0xffb46a, pool: 60, halo: 22, head: 50, flicker: 0.07, fire: false, soft: 0.35 },
+  /** 밝은 돌바닥 위의 모닥불(HillMap.pale): 줄눈이 보이게 웅덩이가 옅고 더 붉다 */
+  campfire_pale: { color: 0xff6a1c, pool: 92, halo: 26, head: 16, flicker: 0.2, fire: true, soft: 0.42 },
   // 늪 맵(2026-12-27): 낡은 기둥에 매단 등, 배 밑 쉼터의 불빛
   marsh_lantern: { color: 0xffb860, pool: 78, halo: 24, head: 14, flicker: 0.08, fire: false },
   // 숲의 쉼터(2026-12-27): 속 빈 둥치 안에 매단 등
@@ -268,7 +274,7 @@ function cityLights(): Record<string, FixedLight[]> {
 }
 
 /** 언덕 방식 맵의 건물 그림 이름 → 빛 자리표의 이름 */
-export const hillLightName = (sprite: string) => (/^(houses\/|villa\/house)/.test(sprite) ? `hill:${sprite}` : sprite);
+export const hillLightName = (sprite: string, pale = false) => (pale && sprite === 'work-campfire' ? 'work-campfire:pale' : /^(houses\/|villa\/house)/.test(sprite) ? `hill:${sprite}` : sprite);
 
 /** 맵 소품·건물 그림 → 빛 자리들. 높이는 모양의 head다. 그림 하나에 빛이 여럿일 수 있다(동굴 횃불 둘). */
 export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
@@ -292,7 +298,12 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/pr-lamp-b': [{ look: 'night_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/pr-stub': [{ look: 'night_stub', gx: 0.5, gy: 0.5 }],
   'land/fo-camp': [{ look: 'forest_den', gx: 0.3, gy: 1.8 }],
+  'ruin/gd-lamp': [{ look: 'garden_lamp', gx: 0.5, gy: 0.5 }],
+  'ruin/gd-post-lamp': [{ look: 'garden_post', gx: 0.5, gy: 0.5 }],
+  'land/gd-pavilion': [{ look: 'garden_hook', gx: 0.1, gy: 1.9 }, { look: 'garden_hook', gx: 5, gy: 2 }],
+  'land/gd-pavilion-x': [{ look: 'garden_hook', gx: 1.9, gy: 0.1 }, { look: 'garden_hook', gx: 2, gy: 5 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
+  'work-campfire:pale': [{ look: 'campfire_pale', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/f-lamp': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/o-brazier': [{ look: 'temple_brazier', gx: 0.5, gy: 0.5 }],

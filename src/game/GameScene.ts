@@ -242,6 +242,7 @@ import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
 import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
+import { GaleSky } from './galeSky';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -994,6 +995,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly blockChunks = new BlockChunks();
   /** 언덕 맵의 뒤를 가리는 절벽 그림(hillLayer.ts). 평평한 맵에서는 비어 있다. */
   private readonly hills = new HillLayer(this, this.blockChunks);
+  /** 먹구름 바다 위의 구름, 번개, 비(galeSky.ts). 그 하늘이 있는 맵에서만 움직인다. */
+  readonly gale = new GaleSky(this);
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
   private glows!: Lights;
   /** 바깥 맵의 KST 시간대 밝기 */
@@ -2961,7 +2964,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -3012,6 +3015,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showGlints(hillMap(id));
       this.showMist(hillMap(id));
       this.showGusts(hillMap(id));
+      this.showGale(hillMap(id));
       this.showFair(hillMap(id));
       this.showFountains(hillMap(id));
     }
@@ -3902,6 +3906,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     place();
     this.viewRelayout.push(place);
+  }
+
+  private showGale(data: HillMap) {
+    const { hill, size } = this.world.map;
+    if (!data.outland?.gale || !hill) return;
+    this.gale.enter(data, hill, size, (image) => this.mapImages.push(image));
+    this.viewRelayout.push(() => this.gale.relayout());
   }
 
   /** 솟는 바람 자리의 바닥 무늬(art/gust.ts): 바닥 위, 사람 아래에 깔고 화면을 돌리면 자리만 옮긴다. */
@@ -5466,6 +5477,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.xmasDecor.clear();
     this.workFx.clear();
     this.spotImages.clear();
+    this.gale.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
@@ -7193,6 +7205,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private animatePortals(time: number) {
+    this.gale.update(time, this.game.loop.delta);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
@@ -12250,7 +12263,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 그림에 눈을 얹는 것(SNOW_MAPS, capSnow)과 바닥 눈 얼룩(SNOW_GROUND_MAPS)은 시작마을·작업장 그대로다.
    */
   syncSnow() {
-    const falling = DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId));
+    // 먹구름 바다 위에는 눈 대신 비나 꽃잎이 날린다(galeSky.ts).
+    const wet = isHillMap(this.mapId) && hillMap(this.mapId).outland?.gale !== undefined;
+    const falling = !wet && (DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
     if (falling && snowOn()) this.snow.show(DEEP_SNOW_MAPS.has(this.mapId) ? DEEP_SNOW_FLAKE : undefined);
     else this.snow.hide();
   }

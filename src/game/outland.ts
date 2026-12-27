@@ -62,6 +62,11 @@ export interface Outland {
   mist?: true;
   /** mist와 함께 쓴다. 안개 대신 어두운 폭풍 구름이 깔린다. 먼 봉우리는 먹빛 바위다. glow는 번개로 흐리게 밝은 구름 안쪽 [칸 x, 칸 y, 반지름](맵 밖이어도 됨), walls는 맵 밖으로 이어져 올라가는 벽(cliffWall.ts). */
   storm?: { glow: readonly (readonly [x: number, y: number, r: number])[]; walls: readonly StormWall[] };
+  /**
+   * sky와 함께 쓴다. 밤의 먹구름 바다(2026-12-28 구름 위 정원의 작은 맵): 대륙 대신 먹빛 구름이 깔리고 떠 있는 섬들의 검은 모습이 멀리 보인다.
+   * glow는 구름 안쪽이 흐리게 밝고 번개가 치는 자리 [칸 x, 칸 y, 반지름](맵 밖이어도 됨, game/galeSky.ts), swirl은 구름이 소용돌이치며 도는 가운데 칸이다.
+   */
+  gale?: { glow: readonly (readonly [x: number, y: number, r: number])[]; swirl?: readonly [x: number, y: number] };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
