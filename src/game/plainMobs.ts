@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { galeClump } from '../art/outlandArt';
 import { assetUrl } from '../assetUrl';
 import { depthOf, gridToWorld, keepDepth } from '../iso';
 import type { PlainPack, SpotKey } from '../net/plains';
@@ -215,14 +216,22 @@ const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
 const SHADE: Partial<Record<Sheet, number>> = { 'field-cloud': 0xc6d2ec };
 
-/** 구름에 가린 무리: 닿는 거리(칸), 구름이 걷히고 다시 덮이는 때(ms), 윤곽의 색 */
+/** 구름에 가린 무리: 닿는 거리(칸), 구름이 걷히고 다시 덮이는 때(ms), 그림자의 색 */
 const TOUCH_COVER = 0.8;
 const COVER_OFF_MS = 90;
 const COVER_ON_MS = 260;
-const OUTLINE = 0x1c2744;
+const SHAPE = [16, 23, 42] as const;
 const PUFFS = 'plain-puffs';
 const PUFF_W = 104;
 const PUFF_H = 78;
+/** 구름 아래 끝에서 땅까지(px), 아래쪽이 옅어지는 높이(px) */
+const PUFF_DROP = 14;
+const PUFF_FADE = 16;
+/** 구름 속에서 뒤에서 번지는 빛: 사이, 밝은 동안(ms), 가장 밝을 때와 움직임을 줄인 기기의 진하기 */
+const LAMP_EVERY_MS = 3400;
+const LAMP_MS = 1300;
+const LAMP_ALPHA = 0.5;
+const LAMP_STILL = 0.3;
 
 const reading: Partial<Record<Sheet, Promise<void>>> = {};
 /** 그 지역의 몬스터 그림 한 장을 읽는다(처음 한 번) */
@@ -280,48 +289,59 @@ function rippleTexture(scene: Phaser.Scene) {
   for (let f = 0; f < RIPPLE_FRAMES; f++) texture?.add(`${f}`, 0, f * RIPPLE_W, 0, RIPPLE_W, RIPPLE_H);
 }
 
-/** 무리를 가리는 먹구름 두 장: 몸 뒤의 큰 덩이와 몸 앞 아래쪽을 덮는 낮은 덩이. 왼쪽 위에서 달빛을 받는 여섯 단계 색이다 */
+/** 무리를 가리는 먹구름(바깥 구름과 같은 칠) 석 장: 몸 뒤의 큰 덩이, 몸 앞 아래쪽의 낮은 덩이, 큰 덩이 속에서 번지는 빛 */
 function puffsTexture(scene: Phaser.Scene) {
   if (scene.textures.exists(PUFFS)) return;
   const c = document.createElement('canvas');
-  c.width = PUFF_W * 2;
+  c.width = PUFF_W * 3;
   c.height = PUFF_H;
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  const tones = [0x1a2440, 0x24314f, 0x334465, 0x485c80, 0x6278a0, 0x8399bf];
-  const lumps: readonly (readonly (readonly [x: number, y: number, r: number])[])[] = [
-    [[52, 32, 25], [34, 37, 19], [71, 37, 20], [21, 51, 15], [84, 51, 15], [44, 53, 19], [62, 53, 19], [52, 22, 17], [35, 60, 13], [70, 60, 13]],
-    [[24, 61, 13], [40, 57, 15], [57, 60, 15], [74, 57, 14], [86, 63, 10], [49, 65, 12], [66, 66, 11], [14, 65, 8]],
-  ];
-  const image = g.createImageData(c.width, c.height);
-  lumps.forEach((list, n) => {
-    for (let y = 0; y < PUFF_H; y++) {
-      for (let x = 0; x < PUFF_W; x++) {
-        // 앞에 부푼 덩이의 겉면에서 빛을 받은 만큼
-        let front = -1;
-        let light = 0;
-        for (const [cx, cy, r] of list) {
-          const dx = (x + 0.5 - cx) / r;
-          const dy = (y + 0.5 - cy) / r;
-          const d = dx * dx + dy * dy;
-          if (d >= 1) continue;
-          const z = Math.sqrt(1 - d) * r + cy * 0.35;
-          if (z <= front) continue;
-          front = z;
-          light = 0.42 - dx * 0.24 - dy * 0.5;
-        }
-        if (front < 0) continue;
-        const tone = tones[Math.max(0, Math.min(5, Math.floor(light * 5.4 + ((x + y) % 2) * 0.35)))];
-        const at = (x + n * PUFF_W + y * c.width) * 4;
-        image.data[at] = tone >> 16;
-        image.data[at + 1] = (tone >> 8) & 255;
-        image.data[at + 2] = tone & 255;
-        image.data[at + 3] = 255;
-      }
+  g.drawImage(galeClump(PUFF_W, PUFF_H, [[52, 32, 25], [34, 37, 19], [71, 37, 20], [21, 51, 15], [84, 51, 15], [44, 53, 19], [62, 53, 19], [52, 22, 17], [35, 60, 13], [70, 60, 13]], PUFF_FADE), 0, 0);
+  g.drawImage(galeClump(PUFF_W, PUFF_H, [[24, 61, 13], [40, 57, 15], [57, 60, 15], [74, 57, 14], [86, 63, 10], [49, 65, 12], [66, 66, 11], [14, 65, 8]], PUFF_FADE), PUFF_W, 0);
+  const mask = g.getImageData(0, 0, PUFF_W, PUFF_H).data;
+  const lamp = g.createImageData(PUFF_W, PUFF_H);
+  for (let y = 0; y < PUFF_H; y++) {
+    for (let x = 0; x < PUFF_W; x++) {
+      const at = (x + y * PUFF_W) * 4;
+      const k = Math.ceil(Math.max(0, 1 - Math.hypot((x - 52) / 46, (y - 40) / 36)) * 6) / 6;
+      lamp.data.set([150, 188, 255, Math.round(k * mask[at + 3])], at);
     }
+  }
+  g.putImageData(lamp, PUFF_W * 2, 0);
+  const texture = scene.textures.addCanvas(PUFFS, c);
+  for (let n = 0; n < 3; n++) texture?.add(`${n}`, 0, n * PUFF_W, 0, PUFF_W, PUFF_H);
+}
+
+/** 구름 속에 비치는 그 몬스터의 그림자: 가장자리가 세 단계로 흐려지고 구름 밖으로 나가지 않는다 */
+function shapeTexture(scene: Phaser.Scene, sheet: Sheet, lead: string) {
+  const key = `plain-shape-${lead}`;
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas');
+  c.width = PUFF_W;
+  c.height = PUFF_H;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  const float = FLOAT[lead] ?? 0;
+  const [sx, sy, w, h] = FRAMES[sheet][lead];
+  // place()가 몬스터와 구름을 놓는 차이만큼
+  g.drawImage(scene.textures.get(keyOfSheet(sheet)).getSourceImage() as HTMLImageElement, sx, sy, w, h, Math.round((PUFF_W - w) / 2), PUFF_H - PUFF_DROP + Math.round(float * 0.7) + 5 - float - h, w, h);
+  const image = g.getImageData(0, 0, PUFF_W, PUFF_H);
+  let soft = Float32Array.from({ length: PUFF_W * PUFF_H }, (_, i) => image.data[i * 4 + 3] / 255);
+  for (let pass = 0; pass < 2; pass++) {
+    const was = soft;
+    soft = was.map((_, i) => {
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += was[i + dx + dy * PUFF_W] ?? 0;
+      return sum / 9;
+    });
+  }
+  const mask = (scene.textures.get(PUFFS).getSourceImage() as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, PUFF_W, PUFF_H).data;
+  soft.forEach((v, i) => {
+    const deep = v > 0.8 ? 0.84 : v > 0.5 ? 0.6 : v > 0.24 ? 0.36 : v > 0.06 ? 0.16 : 0;
+    image.data.set([...SHAPE, Math.round(deep * mask[i * 4 + 3])], i * 4);
   });
   g.putImageData(image, 0, 0);
-  const texture = scene.textures.addCanvas(PUFFS, c);
-  for (let n = 0; n < 2; n++) texture?.add(`${n}`, 0, n * PUFF_W, 0, PUFF_W, PUFF_H);
+  scene.textures.addCanvas(key, c);
+  return key;
 }
 
 /** 빛나는 눈 한 쌍과 둘레의 옅은 빛 */
@@ -498,6 +518,13 @@ interface Mob extends PlainMob {
 interface Cover {
   readonly back: Phaser.GameObjects.Image;
   readonly front: Phaser.GameObjects.Image;
+  /** 구름 속에서 번지는 빛과, 그 앞에 비치는 그림자 */
+  readonly lamp: Phaser.GameObjects.Image;
+  readonly shape: Phaser.GameObjects.Image;
+  /** 제 몸이 드러나 있는지. 다시 덮일 때는 구름이 다 덮인 뒤에 그림자로 바뀐다 */
+  open: boolean;
+  /** 치기 전에 속이 밝아진 만큼(0~1) */
+  k: number;
   readonly cells: readonly (readonly [x: number, y: number])[];
   readonly ms: number;
   step: number;
@@ -505,7 +532,8 @@ interface Cover {
   until: number;
 }
 /** 구름이 덮은 진하기: 몸 뒤, 몸 앞 */
-const PUFF_ALPHA = [0.94, 0.7] as const;
+const PUFF_ALPHA = [0.96, 0.2] as const;
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 interface Perch {
   readonly wings: Phaser.GameObjects.Image;
@@ -566,7 +594,7 @@ interface Lurk {
 /** 물 위에 보이는 만큼(그림 높이의 비율) */
 const seenOf = (l: Lurk) => (1 - (1 - l.rise) ** 2) * (1 - SUNK);
 
-const partsOf = (m: Mob) => [m.image, m.shadow, m.tag, ...(m.lurk ? [m.lurk.ripple] : []), ...(m.hunt ? [m.hunt.eyes] : []), ...(m.hunt?.stars ? [m.hunt.stars] : []), ...(m.perch ? [m.perch.wings] : []), ...(m.cover ? [m.cover.back, m.cover.front] : [])];
+const partsOf = (m: Mob) => [m.image, m.shadow, m.tag, ...(m.lurk ? [m.lurk.ripple] : []), ...(m.hunt ? [m.hunt.eyes] : []), ...(m.hunt?.stars ? [m.hunt.stars] : []), ...(m.perch ? [m.perch.wings] : []), ...(m.cover ? [m.cover.back, m.cover.lamp, m.cover.shape, m.cover.front] : [])];
 /** 이름도 없고 누를 수도 없이 숨어 있는지 */
 const hidden = (m: Mob) => (m.cover ? !m.cover.until : m.lurk ? !m.lurk.up : m.perch ? m.perch.mood !== 'sit' : m.hunt?.mood === 'hid');
 
@@ -808,8 +836,11 @@ export class PlainMobs {
     const image = scene.add.image(0, 0, keyOfSheet(this.sheet), pack.lead).setOrigin(0.5, 1);
     this.shade(image);
     const way = flies?.[3]?.cover;
-    const cover: Cover | null = way ? { back: scene.add.image(0, 0, PUFFS, '0').setOrigin(0.5, 1).setAlpha(PUFF_ALPHA[0]), front: scene.add.image(0, 0, PUFFS, '1').setOrigin(0.5, 1).setAlpha(PUFF_ALPHA[1]), ...way, step: Math.max(0, way.cells.findIndex(([x, y]) => x === tile.x && y === tile.y)), until: 0 } : null;
-    if (cover) this.dim(image);
+    const puff = (key: string, frame?: string) => scene.add.image(0, 0, key, frame).setOrigin(0.5, 1);
+    const cover: Cover | null = way ? {
+      back: puff(PUFFS, '0').setAlpha(PUFF_ALPHA[0]), front: puff(PUFFS, '1').setAlpha(PUFF_ALPHA[1]), lamp: puff(PUFFS, '2').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0), shape: puff(shapeTexture(scene, this.sheet, pack.lead)),
+      ...way, step: Math.max(0, way.cells.findIndex(([x, y]) => x === tile.x && y === tile.y)), until: 0, open: false, k: 0,
+    } : null;
     const big = h >= BIG_H;
     const shadow = big && this.host.soft
       ? scene.add.image(0, 0, bigShadow(scene, Math.round(w * 1.05)))
@@ -828,8 +859,10 @@ export class PlainMobs {
       // 그림자만 서서히 나타난다.
       if (!quiet) scene.tweens.add({ targets: perch.wings.setAlpha(0), alpha: WINGS_ALPHA, duration: 900 });
     } else if (!quiet) {
-      for (const obj of partsOf(m)) obj.setAlpha(0);
-      scene.tweens.add({ targets: partsOf(m), alpha: 1, duration: 500 });
+      for (const obj of partsOf(m)) {
+        const alpha = m.cover ? obj.alpha : 1;
+        if (obj !== m.cover?.lamp) scene.tweens.add({ targets: obj.setAlpha(0), alpha, duration: 500 });
+      }
     }
   }
 
@@ -972,12 +1005,14 @@ export class PlainMobs {
     }
     const { shown, lurk, hunt } = m;
     const out = lurk ? lurk.rise > 0 : !hunt || hunt.body;
-    m.image.setVisible(shown && out);
+    m.image.setVisible(shown && out && m.cover?.open !== false);
     m.shadow.setVisible(shown && !lurk && out);
     m.tag.setVisible(shown && this.tagsShown && !hidden(m));
     lurk?.ripple.setVisible(shown);
     m.cover?.back.setVisible(shown);
     m.cover?.front.setVisible(shown);
+    m.cover?.lamp.setVisible(shown && !m.cover.open);
+    m.cover?.shape.setVisible(shown && !m.cover.open);
     hunt?.eyes.setVisible(shown && hunt.mood === 'hid');
     hunt?.stars?.setVisible(shown && hunt.daze > 0);
   }
@@ -989,20 +1024,10 @@ export class PlainMobs {
     if (tone) image.setTint(tone);
     else image.clearTint();
   }
-  /** 구름에 가려 어두운 윤곽만 남긴다 */
-  private dim(image: Phaser.GameObjects.Image) {
-    image.setTintMode(Phaser.TintModes.FILL).setTint(OUTLINE);
-  }
-
-  /** 구름이 속에서 밝아진다(0이면 그대로, 1이면 희다) */
+  /** 구름이 속에서 밝아진다(0이면 그대로) */
   glow(spot: SpotKey, k: number) {
     const { cover } = this.all.get(spot) ?? {};
-    if (!cover || cover.until) return;
-    // 텍스처의 색보다 밝힐 수는 없어 흰빛을 더한다.
-    for (const puff of [cover.back, cover.front]) {
-      if (k) puff.setTintMode(Phaser.TintModes.ADD).setTint(Phaser.Display.Color.GetColor(70 * k, 84 * k, 110 * k));
-      else puff.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
-    }
+    if (cover && !cover.until) cover.k = k;
   }
 
   /** 구름을 ms 동안 걷어 낸다. 그동안 무리는 그 자리에 멈춘다. slow면 천천히 걷힌다. 걷었으면 true */
@@ -1011,10 +1036,11 @@ export class PlainMobs {
     if (!m?.cover || m.busy || m.cover.until) return false;
     const { scene } = this.host;
     const { back, front } = m.cover;
-    this.glow(spot, 1);
+    m.cover.k = 0;
+    m.cover.open = true;
     m.cover.until = scene.time.now + ms;
     // 번개를 받은 동안은 제 색 그대로다.
-    m.image.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
+    m.image.clearTint();
     m.still = false;
     this.lookedAt = -1;
     this.reveal(m);
@@ -1033,12 +1059,23 @@ export class PlainMobs {
     }
     if (cover.until) {
       cover.until = 0;
-      this.glow(m.spot, 0);
       this.lookedAt = -1;
       this.reveal(m);
-      // 구름이 다 덮인 뒤에 윤곽만 남긴다.
+      const settle = () => {
+        if (m.busy || cover.until) return;
+        cover.open = false;
+        this.shade(m.image);
+        this.reveal(m);
+        this.host.scene.tweens.add({ targets: cover.shape.setAlpha(0), alpha: 1, duration: COVER_ON_MS });
+      };
       this.host.scene.tweens.add({ targets: cover.back, alpha: PUFF_ALPHA[0], duration: COVER_ON_MS });
-      this.host.scene.tweens.chain({ targets: cover.front, tweens: [{ alpha: 1, duration: COVER_ON_MS, onComplete: () => m.image.active && !m.busy && this.dim(m.image) }, { alpha: PUFF_ALPHA[1], duration: COVER_ON_MS }] });
+      this.host.scene.tweens.chain({ targets: cover.front, tweens: [{ alpha: 1, duration: COVER_ON_MS, onComplete: settle }, { alpha: PUFF_ALPHA[1], duration: COVER_ON_MS }] });
+    }
+    if (!cover.open && m.shown) {
+      // 이따금 뒤에서 옅은 빛이 번져 그림자가 또렷해진다.
+      const t = ((now + m.late * 7) % LAMP_EVERY_MS) / LAMP_MS;
+      const light = Math.max(cover.k, calm?.matches ? LAMP_STILL : t < 1 ? LAMP_ALPHA * Math.sin(t * Math.PI) : 0);
+      if (Math.abs(light - cover.lamp.alpha) > 0.02 || (!light && cover.lamp.alpha)) cover.lamp.setAlpha(light);
     }
     if (now < m.stepAt + m.pace) return;
     cover.step = (cover.step + 1) % cover.cells.length;
@@ -1469,7 +1506,11 @@ export class PlainMobs {
       tall -= deep;
       m.image.setCrop(0, 0, m.image.width, tall).setY(m.image.y + deep);
     }
-    if (m.cover) for (const puff of [m.cover.back, m.cover.front]) puff.setPosition(at.x, y + 14 - Math.round(float * 0.7));
+    if (m.cover) {
+      const { back, lamp, shape, front } = m.cover;
+      for (const puff of [back, lamp, shape, front]) puff.setPosition(at.x, y + PUFF_DROP - Math.round(float * 0.7));
+      if (shape.flipX !== m.flip) shape.setFlipX(m.flip);
+    }
     if (m.lurk) {
       // 물낯 아래는 잘라 내고, 솟은 만큼만 물 위에 놓는다.
       const { width, height } = m.image;
@@ -1490,6 +1531,8 @@ export class PlainMobs {
     keepDepth(m.image, depth + 0.8);
     if (m.cover) {
       keepDepth(m.cover.back, depth + 0.4);
+      keepDepth(m.cover.lamp, depth + 0.6);
+      keepDepth(m.cover.shape, depth + 0.7);
       keepDepth(m.cover.front, depth + 1.2);
     }
   }
@@ -1597,9 +1640,11 @@ export class PlainMobs {
     m.hunt?.eyes.setVisible(false);
     m.hunt?.stars?.setVisible(false);
     m.perch?.wings.setVisible(false);
-    m.cover?.back.setVisible(false);
-    m.cover?.front.setVisible(false);
-    if (m.cover) this.shade(m.image);
+    if (m.cover) {
+      for (const puff of [m.cover.back, m.cover.lamp, m.cover.shape, m.cover.front]) puff.setVisible(false);
+      this.shade(m.image);
+      m.image.setVisible(m.shown);
+    }
     m.tag.setVisible(false);
     const { lurk } = m;
     if (lurk) {

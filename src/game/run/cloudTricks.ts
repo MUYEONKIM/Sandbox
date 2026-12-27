@@ -27,40 +27,71 @@ const THUNDER_MS = 160;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const nap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** 화면의 두 점(px)을 잇는 번개 한 줄기가 두 번 깜박이고 사라진다 */
+type Pt = { x: number; y: number };
+const BOLT_PAD = 84;
+/** 굵은 것부터: 번짐 셋과 흰 심(px) */
+const BOLT_COATS = [[17, 'rgba(70,120,255,.13)'], [10, 'rgba(92,146,255,.3)'], [5, 'rgba(158,200,255,.85)'], [2.4, '#ffffff']] as const;
 let bolts = 0;
-function bolt(layer: Layer, a: { x: number; y: number }, b: { x: number; y: number }, depth: number) {
+/** 꺾인 줄기의 점들: 가운데를 거듭 밀어 크게 꺾이고 잘게 떤다 */
+function jag(a: Pt, b: Pt, bow: number): Pt[] {
+  let line = [a, b];
+  let push = Math.hypot(b.x - a.x, b.y - a.y) * 0.17;
+  for (let depth = 0; depth < 4; depth++, push *= 0.52) {
+    line = line.flatMap((p, i) => {
+      const q = line[i + 1];
+      if (!q) return [p];
+      const far = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      const off = (0.35 + Math.random() * 0.65) * (Math.random() < 0.5 ? -push : push);
+      return [p, { x: (p.x + q.x) / 2 - ((q.y - p.y) / far) * off, y: (p.y + q.y) / 2 + ((q.x - p.x) / far) * off - (depth ? 0 : bow) }];
+    });
+  }
+  return line;
+}
+/** 화면의 두 점(px)을 잇는 번개: 흰 심과 푸른 번짐, 갈라진 가지. bow는 가운데가 위로 휘는 높이(px), ms는 밝은 동안 */
+function bolt(layer: Layer, a: Pt, b: Pt, depth: number, { forks = 3, bow = 0, ms = 330 } = {}) {
   const { scene } = layer.host;
   const key = `cloud-bolt-${bolts++}`;
-  const PAD = 14;
-  const left = Math.floor(Math.min(a.x, b.x)) - PAD;
-  const top = Math.floor(Math.min(a.y, b.y)) - PAD;
+  const left = Math.floor(Math.min(a.x, b.x)) - BOLT_PAD;
+  const top = Math.floor(Math.min(a.y, b.y) - bow) - BOLT_PAD;
   const c = document.createElement('canvas');
-  c.width = Math.ceil(Math.abs(a.x - b.x)) + PAD * 2;
-  c.height = Math.ceil(Math.abs(a.y - b.y)) + PAD * 2;
+  c.width = Math.ceil(Math.abs(a.x - b.x)) + BOLT_PAD * 2;
+  c.height = Math.ceil(Math.abs(a.y - b.y) + bow) + BOLT_PAD * 2;
   const g = c.getContext('2d')!;
+  g.translate(-left, -top);
+  g.lineJoin = g.lineCap = 'round';
+  const main = jag(a, b, bow);
   const far = Math.hypot(b.x - a.x, b.y - a.y);
-  const n = Math.max(3, Math.round(far / 17));
-  const side = { x: -(b.y - a.y) / far, y: (b.x - a.x) / far };
-  const points = Array.from({ length: n + 1 }, (_, i) => {
-    const off = i && i < n ? (Math.random() - 0.5) * 17 : 0;
-    return [Math.round(a.x + ((b.x - a.x) * i) / n + side.x * off - left), Math.round(a.y + ((b.y - a.y) * i) / n + side.y * off - top)] as const;
-  });
-  for (const [width, color] of [[7, 'rgba(96,142,255,.28)'], [4, 'rgba(150,190,255,.6)'], [2, '#f4f8ff']] as const) {
-    g.strokeStyle = color;
-    g.lineWidth = width;
-    g.lineJoin = 'round';
-    g.beginPath();
-    for (const [x, y] of points) g.lineTo(x, y);
-    g.stroke();
+  const aim = Math.atan2(b.y - a.y, b.x - a.x);
+  const lines: { points: Pt[]; wide: number }[] = [{ points: main, wide: 1 }];
+  for (let i = 0; i < forks; i++) {
+    const from = main[Math.round(main.length * (0.24 + (0.5 * i) / Math.max(1, forks - 1)))];
+    const turn = aim + (i % 2 ? -1 : 1) * (0.5 + Math.random() * 0.45);
+    const long = Math.min(54, far * (0.2 + Math.random() * 0.12));
+    lines.push({ points: jag(from, { x: from.x + Math.cos(turn) * long, y: from.y + Math.sin(turn) * long }, 0), wide: 0.5 });
+  }
+  for (const [coat, [width, color]] of BOLT_COATS.entries()) {
+    for (const { points, wide } of lines) {
+      g.strokeStyle = color;
+      g.lineWidth = Math.max(1, width * wide);
+      g.beginPath();
+      for (const { x, y } of points) g.lineTo(x, y);
+      g.stroke();
+    }
+    // 닿은 자리의 빛
+    if (coat === 1 && forks) {
+      const burst = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, 24);
+      for (const [at, k] of [[0, 0.95], [0.3, 0.5], [1, 0]]) burst.addColorStop(at, `rgba(176,210,255,${k})`);
+      g.fillStyle = burst;
+      g.fillRect(b.x - 24, b.y - 24, 48, 48);
+    }
   }
   scene.textures.addCanvas(key, c);
-  const image = scene.add.image(left, top, key).setOrigin(0, 0).setDepth(depth);
+  const image = scene.add.image(left, top, key).setOrigin(0, 0).setDepth(depth).setBlendMode('ADD');
   const done = () => {
     image.destroy();
     if (scene.textures.exists(key)) scene.textures.remove(key);
   };
-  scene.tweens.chain({ targets: image, tweens: [{ alpha: 1, duration: 70 }, { alpha: 0.35, duration: 40 }, { alpha: 1, duration: 60 }, { alpha: 0, duration: 230 }], onComplete: done, onStop: done });
+  scene.tweens.chain({ targets: image, tweens: [{ alpha: 1, duration: 90 }, { alpha: 0.45, duration: 40 }, { alpha: 1, duration: 60 }, { alpha: 0, delay: ms - 190 > 0 ? ms - 190 : 0, duration: 260 }], onComplete: done, onStop: done });
 }
 
 // ── 번개에 드러나는 무리 ──
@@ -84,7 +115,7 @@ function flashOn(desk: TrickDesk): Trick {
     }
     if (!mobs.bare(spot, still ? FREEZE_CALM_MS : FREEZE_MS, still)) return;
     const body = mobs.bodyOf(spot);
-    if (body && !still) bolt(layer, { x: body.x + 22, y: body.top - 150 }, { x: body.x, y: body.top + 8 }, (mobs.imageOf(spot)?.depth ?? 0) + 1);
+    if (body && !still) bolt(layer, { x: body.x + 40, y: body.top - 290 }, { x: body.x, y: body.top + 8 }, (mobs.imageOf(spot)?.depth ?? 0) + 1);
     later(THUNDER_MS, () => sound.play('run_thunder'));
   };
   gale.bolts.add(tell);
@@ -111,7 +142,7 @@ const CHAIN_MS = 620;
 const RISE_MS = 530;
 const FALL_AT = 1750;
 /** 번개가 피뢰침에서 강적으로 튀기까지(ms), 강적의 몸 가운데 높이(px) */
-const JUMP_MS = 110;
+const JUMP_MS = 210;
 const BODY_UP = 40;
 /** 세운 그림에서 바늘의 자리(왼쪽에서, px) */
 const NEEDLE_X = 11;
@@ -162,16 +193,26 @@ function rodOn(desk: TrickDesk, rod: Spots<'rod'>): Trick {
     const body = layer.ground(fx0 + 0.5, fy0 + 0.5);
     const depth = Math.max(depthOf(x + 1, y), depthOf(fx0, fy0)) + 3;
     sound.play('run_strike');
-    bolt(layer, { x: tip.x + 34, y: tip.y - 210 }, tip, depth);
+    bolt(layer, { x: tip.x + 46, y: tip.y - 300 }, tip, depth, { ms: 560 });
     await nap(JUMP_MS);
     if (!desk.alive()) return;
-    bolt(layer, tip, { x: body.x, y: body.y - BODY_UP }, depth);
-    if (!calm()) host.shake(220, 0.006);
+    bolt(layer, tip, { x: body.x, y: body.y - BODY_UP }, depth, { forks: 2, bow: 26, ms: 520 });
+    if (!calm()) host.shake(150, 0.004);
     const [mobs, spot] = [desk.mobs(), desk.spot()];
     if (mobs && spot) {
       struck = true;
       const at = mobs.bodyOf(spot);
       mobs.stagger(spot);
+      // 나를 가려 비쳐 보이던 강적도 맞는 동안은 또렷하다.
+      const image = mobs.imageOf(spot);
+      if (image && image.alpha < 0.9) host.scene.tweens.add({ targets: image, alpha: 0.9, duration: 80, hold: 520, yoyo: true });
+      // 맞은 몸을 타고 전기가 흐른다.
+      if (at && image) {
+        const [w, h] = [image.width * 0.36, image.height * 0.34];
+        [[-1, -0.2, 0.5, -0.7], [0.2, 0.6, 1, -0.3], [-0.8, 0.7, 0.3, 0.1]].forEach(([x1, y1, x2, y2], i) => {
+          host.scene.time.delayedCall(i * 130, () => layer.dead || bolt(layer, { x: at.x + x1 * w, y: at.y + y1 * h }, { x: at.x + x2 * w, y: at.y + y2 * h }, depth, { forks: 0, ms: 200 }));
+        });
+      }
       if (at) fx.hurt({ x: at.x, y: at.top - 34 }, 1, 0.9);
     }
     fx.dust(fx0 + 0.5, fy0 + 0.5, 5, 1.2);

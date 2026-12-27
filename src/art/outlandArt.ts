@@ -1052,6 +1052,40 @@ export function galePuff(n: number): HTMLCanvasElement {
   return canvas;
 }
 
+/** 맵 안의 작은 먹구름 한 덩이(game/plainMobs.ts): 바깥 구름과 같은 다섯 빛깔과 같은 그늘로 칠하고, 아래쪽 끝은 몇 단계로 옅어진다. fade는 옅어지는 높이(px) */
+export function galeClump(w: number, h: number, lumps: readonly (readonly [x: number, y: number, r: number])[], fade: number): HTMLCanvasElement {
+  const image = new ImageData(w, h);
+  const dst = new Uint32Array(image.data.buffer);
+  const colors = GALE_CLOUD.map((rgb) => mix(rgb, 0x6c84b0, 0.22));
+  const top = Math.min(...lumps.map(([, y, r]) => y - r));
+  for (let x = 0; x < w; x++) {
+    let under = 0;
+    for (let y = h - 1; y >= 0; y--) {
+      let best = 0;
+      let light = 0;
+      for (const [cx, cy, r] of lumps) {
+        const dx = (x + 0.5 - cx) / r;
+        const dy = (y + 0.5 - cy) / r;
+        const z = 1 - dx * dx - dy * dy;
+        if (z * r * r <= best) continue;
+        best = z * r * r;
+        light = -dy * 0.9 - dx * 0.35;
+      }
+      if (!best) continue;
+      under++;
+      const shade = light * 0.45 + (0.5 - (y - top) / (h - top)) * 0.95 + (hash2(x, y) - 0.5) * 0.1;
+      const rgb = colors[shade > 0.3 ? 0 : shade > 0.02 ? 1 : shade > -0.26 ? 2 : shade > -0.5 ? 3 : 4];
+      const alpha = Math.round((255 * Math.min(5, Math.ceil((under / fade) * 5))) / 5);
+      dst[x + y * w] = ((alpha << 24) | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
+    }
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext('2d', { willReadFrequently: true })!.putImageData(image, 0, 0);
+  return canvas;
+}
+
 /** 먹구름의 밝기: 넓은 자리마다 크게 달라 달빛 든 골과 어두운 골이 생기고, 섬 바로 둘레는 어두워 섬이 또렷하다. */
 const galeDim = (x: number, y: number, d: number) => 0.46 + 0.6 * Math.min(1, Math.max(0, noise(x / 12 + 30, y / 12 + 30, 95) * 1.7 - 0.38)) - (d < 7 ? (7 - d) * 0.018 : 0);
 const galeThick = (x: number, y: number, d: number, eye?: readonly [number, number]) => {
