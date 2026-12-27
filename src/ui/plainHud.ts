@@ -54,7 +54,7 @@ export class PlainHud {
     this.box.append(this.bag);
   }
 
-  show(me: PlainMe) {
+  show(me: Pick<PlainMe, 'party' | 'hp' | 'bag'>) {
     const ids = ['me', ...me.party];
     if (this.party !== ids.join()) {
       this.party = ids.join();

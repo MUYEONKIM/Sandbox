@@ -10,7 +10,10 @@ export class HillReturn {
   private readonly box: HTMLElement;
   private shown = false;
 
-  constructor(root: HTMLElement, onPress: () => void) {
+  private readonly map: HTMLButtonElement;
+
+  /** onMap은 갈림길의 작은 맵에서만 보이는 [지도] */
+  constructor(root: HTMLElement, onPress: () => void, onMap: () => void) {
     this.box = element('adv-hud hill-return', root);
     this.box.hidden = true;
     const row = element('adv-hud-row', this.box);
@@ -18,9 +21,18 @@ export class HillReturn {
     button.type = 'button';
     button.textContent = '귀환하기';
     button.addEventListener('click', onPress);
+    this.map = element('adv-hud-button', row, 'button') as HTMLButtonElement;
+    this.map.type = 'button';
+    this.map.textContent = '지도';
+    this.map.hidden = true;
+    this.map.addEventListener('click', () => {
+      this.map.blur();
+      onMap();
+    });
   }
 
-  show(on: boolean) {
+  show(on: boolean, map = false) {
+    if (this.map.hidden === map) this.map.hidden = !map;
     if (on === this.shown) return;
     this.shown = on;
     this.box.hidden = !on;
@@ -28,9 +40,9 @@ export class HillReturn {
 }
 
 /** 귀환하기 확인 창. 모험 귀환 확인 창과 같은 틀(.adv-confirm)이고 설명 글은 넣지 않는다. */
-export function confirmHillReturn(root: HTMLElement, onYes: () => void) {
-  const modal = new Modal(root, 'adv-confirm', '시작마을로 돌아갈까요?');
+export function confirmHillReturn(root: HTMLElement, onYes: () => void, title = '시작마을로 돌아갈까요?', yes = '귀환') {
+  const modal = new Modal(root, 'adv-confirm', title);
   modal.button('취소', () => undefined);
-  modal.button('귀환', () => onYes(), true);
+  modal.button(yes, () => onYes(), true);
   return modal;
 }

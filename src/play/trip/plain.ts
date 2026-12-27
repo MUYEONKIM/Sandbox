@@ -38,6 +38,10 @@ const nothing = () => undefined;
 export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
   return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
+/** 갈림길의 전투(배경 이름을 바로 준다) */
+export function warmRunFight(back: string, party: readonly string[], foes: readonly string[]) {
+  return Promise.all([load(back), warmFight(null, party, foes)]);
+}
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk', marshgate: 'bg-marsh', isleway: 'bg-marsh', blackpool: 'bg-fen', wraithfen: 'bg-fen', rootgate: 'bg-wood', gladeway: 'bg-wood', thornway: 'bg-wood', oldgrove: 'bg-grove', cragfoot: 'bg-crag', ledgepath: 'bg-crag', windgap: 'bg-crag', cragtop: 'bg-cragtop' };
 /** 쉼터의 배경. 적지 않은 맵은 평원의 것이다 */
@@ -117,9 +121,21 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
 export function openPlainFight(host: PlainWindowHost, book: PlainBook, end: (me: PlainMe, won: boolean, gains: Record<string, number>) => void): PlainWindow {
   const spot = book.me.fight!.spot;
   const run = TripRun.plain(book);
-  const back = BACKS[spot.split(':')[0] as PlainMapId];
-  /** 막 닿은 전투면 들어오는 소리와 군주의 등장을 보인다 */
-  let fresh = book.me.fight!.run.count === 0;
+  return fightWindow(host, run, BACKS[spot.split(':')[0] as PlainMapId], book.me.fight!.run.count === 0, async () => {
+    const me = await run.settled();
+    if (!me) return null;
+    const won = (me.gone[spot] ?? 0) > 0;
+    return () => end(me, won, won ? run.gains : {});
+  });
+}
+
+/** 갈림길의 전투 하나(run은 Journey.meet이나 fight가 준 것). 끝나면 settle(Journey.settle)을 부르고 end 뒤에 닫힌다 */
+export function openRunFight(host: PlainWindowHost, run: TripRun, back: string, settle: () => Promise<boolean>, end: () => void): PlainWindow {
+  return fightWindow(host, run, back, !run.moved, async () => ((await settle()) ? end : null));
+}
+
+/** 전투 창. fresh면 막 닿은 전투라 들어오는 소리와 군주의 등장을 보인다. result는 서버의 결과를 받아 닫기 바로 전에 할 일을 준다(아직이면 null) */
+function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: boolean, result: () => Promise<(() => void) | null>): PlainWindow {
   const shell = tripShell(host.parent, '전투', { help: 'plains', cover: host.cover });
   const { modal, say } = shell;
   let screen: TripScreen | null = null;
@@ -128,20 +144,19 @@ export function openPlainFight(host: PlainWindowHost, book: PlainBook, end: (me:
   const settle = async () => {
     if (done) return;
     done = true;
-    let me = await run.settled();
-    while (!me && modal.isOpen) {
+    let end = await result();
+    while (!end && modal.isOpen) {
       await new Promise((r) => setTimeout(r, 1200));
       // 다시 여는 사이에 전투가 이어져 있으면(화면과 서버가 달랐으면) 그 전투로 돌아간다.
       if (run.state && !run.over) {
         done = false;
         return;
       }
-      me = await run.settled();
+      end = await result();
     }
-    if (!me) return;
-    const won = (me.gone[spot] ?? 0) > 0;
+    if (!end) return;
     if (modal.isOpen) await host.leave?.();
-    end(me, won, won ? run.gains : {});
+    end();
     modal.close();
   };
   const draw = () => {

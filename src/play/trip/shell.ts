@@ -40,6 +40,34 @@ export interface TripShell {
   whenClosed(callback: () => void): void;
 }
 
+/**
+ * 뒤로 가기 기록 한 칸. 창이 닫히고 곧 다음 창이 열리면(전투, 챙기기, 지도) 되돌리지 않고 그 칸을 이어 쓴다:
+ * history.back()은 늦게 도착해서, 그사이 열린 다음 창을 닫아 버린다.
+ */
+const KEEP_MS = 400;
+let keeping = 0;
+let returning = false;
+function stackBack() {
+  if (keeping) {
+    clearTimeout(keeping);
+    keeping = 0;
+  } else history.pushState({ trip: 1 }, '');
+}
+function unstackBack() {
+  keeping = window.setTimeout(() => {
+    keeping = 0;
+    returning = true;
+    history.back();
+  }, KEEP_MS);
+}
+window.addEventListener('popstate', () => {
+  // 창보다 먼저 듣는다. 창이 없는 사이에 사람이 뒤로 갔으면 되돌릴 칸이 이미 없다.
+  clearTimeout(keeping);
+  keeping = 0;
+  // 다른 창들이 이 신호를 듣고 난 뒤에 푼다.
+  if (returning) setTimeout(() => (returning = false));
+});
+
 export function tripShell(parent: HTMLElement, title: string, { help, cover, calm }: { help: HelpId; cover?: (on: boolean) => void; calm?: boolean }): TripShell {
   void inkFont();
   const modal = new Modal(parent, 'trip', title);
@@ -100,8 +128,9 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
 
   // 뒤로 가기는 창만 닫는다: 열 때 기록 한 칸을 쌓고, 다른 길로 닫으면 그 칸을 되돌린다.
   let stacked = true;
-  history.pushState({ trip: 1 }, '');
+  stackBack();
   const onBack = () => {
+    if (returning) return;
     stacked = false;
     modal.close();
   };
@@ -110,7 +139,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   modal.whenClosed(() => {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('popstate', onBack);
-    if (stacked) history.back();
+    if (stacked) unstackBack();
     after();
     cover?.(false);
   });

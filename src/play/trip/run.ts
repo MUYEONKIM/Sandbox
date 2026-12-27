@@ -112,6 +112,10 @@ export class TripRun {
     this.over = null;
   }
 
+  /** 서버가 받은 수가 있는지(막 닿은 전투면 false) */
+  get moved() {
+    return this.count > 0;
+  }
   /** 하고 있는 판 */
   get s(): TripState {
     if (!this.state) throw new Error('판이 없습니다');

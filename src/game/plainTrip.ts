@@ -85,6 +85,12 @@ export interface PlainHost {
   toast(text: string): void;
 }
 
+/** 갈림길로 하는 지역들(runTrip.ts). 그 지역을 고르면 걷는 여정 대신 go를 부른다 */
+export interface RoadGate {
+  lands: ReadonlySet<string>;
+  go(two: readonly string[], land: string): Promise<void>;
+}
+
 export class PlainTrip {
   private book: PlainBook | null = null;
   /** 서버 시각 - performance.now() */
@@ -196,13 +202,14 @@ export class PlainTrip {
   }
 
   // ── 깃발 ──
-  /** 깃발에서 F. 설정이 꺼져 있으면 false(예전 원정 창을 연다) */
-  async gate(): Promise<boolean> {
+  /** 깃발에서 F. 설정이 꺼져 있으면 false(예전 원정 창을 연다). road가 true면 하던 갈림길을 잇는 중이라 아무것도 열지 않는다 */
+  async gate(roads: Promise<RoadGate | true | null>): Promise<boolean> {
     if (this.busy || this.open?.isOpen) return true;
     this.busy = true;
     sound.needSprite(TRIP_SPRITE);
     try {
-      const [book, w] = await Promise.all([this.load(), this.windows()]);
+      const [road, book, w] = await Promise.all([roads, this.load(), this.windows()]);
+      if (road === true) return true;
       if (!book) return false;
       if (this.host.map() !== 'plains') return true;
       // 전투를 남겨 두고 나왔으면 그 맵으로 가서 잇는다.
@@ -213,6 +220,8 @@ export class PlainTrip {
         return true;
       }
       this.open = w.openPlainPick(this.frame, book, async (two, region) => {
+        const land = region?.id ?? 'plain';
+        if (road?.lands.has(land)) return road.go(two, land);
         this.set(await this.here(() => (region ? plainSetOut(two, region.id) : plainLeave(two))));
         const to = region?.entry ?? 'duskfield';
         this.host.travel(to, this.wake(to));
