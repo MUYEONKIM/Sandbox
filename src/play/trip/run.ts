@@ -1,4 +1,4 @@
-import { tripCanItem, tripCanUse, tripFoes, tripGrow, tripPlay, tripPower, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripCanItem, tripCanUse, tripFoes, tripGrow, tripHits, tripPlay, tripPower, tripReach, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -51,6 +51,8 @@ export class TripRun {
   /** 평원의 전투면 true. after는 전투가 끝난 뒤 서버가 준 여정 */
   private plain = false;
   private after: PlainMe | null = null;
+  /** 평원의 전투가 있는 지역(하나뿐이면 없다) */
+  private region: string | undefined;
 
   constructor(book: TripBook) {
     this.rules = book.rules;
@@ -70,6 +72,8 @@ export class TripRun {
     if (!book.me.fight) throw new Error('전투가 없습니다');
     const run = new TripRun({ rules: book.rules, words: book.words, run: book.me.fight.run, teams: [] });
     run.plain = true;
+    const map = book.me.fight.spot.split(':')[0];
+    run.region = book.regions?.find((g) => g.maps.includes(map))?.id;
     return run;
   }
   /** 평원의 전투가 끝난 뒤의 여정(오른 친밀도는 gains). 아직 받지 못했으면 null */
@@ -125,9 +129,14 @@ export class TripRun {
   foes() {
     return tripFoes(this.s).map((x) => x.i);
   }
+  /** 고른 하나를 때리는 기술이 닿는 적들의 번호(물속에 있는 적은 빠진다) */
+  reach() {
+    return tripReach(this.s).map((x) => x.i);
+  }
   moveOf(foe: TripFoe): TripMove {
     const m = this.rules.foes[foe.kind].moves[foe.move];
-    if (!this.plain || !this.state || (m.t !== 'guard' && m.t !== 'up')) return m;
+    if (m.hits !== undefined && tripHits(this.rules, foe) !== m.hits) return { ...m, hits: tripHits(this.rules, foe) };
+    if (!this.plain || !this.state || (m.n === undefined && m.t !== 'guard')) return m;
     return m.t === 'guard' ? { ...m, shield: tripGrow(this.rules, this.state, m.shield ?? 0) } : { ...m, n: tripGrow(this.rules, this.state, m.n ?? 0) };
   }
   /** 이 적이 한 번에 주는 피해(공격이 아니면 0) */
@@ -135,7 +144,8 @@ export class TripRun {
     return foe.dmg ? tripPower(this.rules, foe) : 0;
   }
   line(who: string, slot: 'cry' | 'boss' | 'won' | 'lost' | 'again') {
-    const list = this.words.lines[who]?.[slot] ?? [];
+    const lines = this.words.lines[who];
+    const list = (slot === 'boss' && this.region ? lines?.[`boss_${this.region}`] : undefined) ?? lines?.[slot] ?? [];
     return list[Math.floor(Math.random() * list.length)] ?? '';
   }
   meeting() {

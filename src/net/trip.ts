@@ -10,7 +10,8 @@ export interface TripWords {
   tones: Record<string, 'yo' | 'sida'>;
   events: Record<string, { yo: string; sida: string; a: string; b: string; got: string; passed: string }>;
   tales: Record<string, { say: string; replies: { t: string; mood: 'smile' | 'fond'; a: string }[] }[]>;
-  lines: Record<string, Partial<Record<'cry' | 'boss' | 'won' | 'lost' | 'again', string[]>>>;
+  /** 첫 지역 밖의 군주 앞 한마디는 'boss_<지역>' */
+  lines: Record<string, Partial<Record<'cry' | 'boss' | 'won' | 'lost' | 'again' | `boss_${string}`, string[]>>>;
 }
 
 export interface TripRunRow {
