@@ -156,7 +156,7 @@ $do$;
 insert into public.content_settings (key, value, min_value, max_value, enabled, note) values
   ('run.on', 0, 0, 1, true, '갈림길 한 판 켜기(1)와 끄기(0). 지역마다는 content_plain_regions의 run'),
   ('run.rest', 40, 0, 100, true, '갈림길의 쉼터에서 모닥불에 쉬면 차는 체력(최대 체력의 백분율)'),
-  ('run.follow', 0, 0, 100, true, '내 힘이 처음(100)보다 는 만큼의 이 백분율이 갈림길 무리의 힘에도 든다. 0이면 누구에게나 같은 무리')
+  ('run.follow', 60, 0, 100, true, '내 힘이 처음(100)보다 는 만큼의 이 백분율이 갈림길 무리의 힘에도 든다. 0이면 누구에게나 같은 무리')
 on conflict (key) do nothing;
 
 insert into public.content_run_floors (id, region, floor, fight, elite, rest, odd, power, elite_power) values
