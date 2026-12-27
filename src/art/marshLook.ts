@@ -78,8 +78,14 @@ function mud(sx: number, sy: number, wet: number) {
   return shade(hash2(sx >> 1, sy + 3) > 0.7 ? 0x343428 : 0x2c2c23, 1 + wet * 0.35);
 }
 
-const look = (t: Tones, rim: readonly number[], fen = false): HillLook => ({
-  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, dirt, court, land, out }) {
+/** 불빛이 스민 땅: 세 단계로 끊어 가운데로 갈수록 밝고 누렇다 */
+const warmed = (c: number, warm: number, h: number) => {
+  const t = Math.min(3, Math.floor(warm * 3 + h * 0.9)) / 3;
+  return t > 0 ? blend(shade(c, 1 + t * 0.26), 0xe39a48, t * 0.24) : c;
+};
+
+const bare = (t: Tones, rim: readonly number[], fen: boolean): HillLook => ({
+  ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, dirt, gravel, court, land, out }) {
     if (court) {
       const c = ring(gx - court.x, gy - court.y, court.r, h, t.slab, JOINT, 0x959c86);
       if (c >= 0) return soft(gx, gy, 2.4, 91) > 0.7 && h > 0.35 ? blend(c, t.moss[1], 0.55) : c;
@@ -116,8 +122,8 @@ const look = (t: Tones, rim: readonly number[], fen = false): HillLook => ({
       const c = sprig(sx, sy, damp, t);
       if (c >= 0) return shade(c, lit);
     }
-    // 고인 물: 얕게 비치는 웅덩이(걸을 수 있다)
-    const pool = level === 0 && open ? soft(gx, gy, 1.9, 61) : 0;
+    // 고인 물: 얕게 비치는 웅덩이(걸을 수 있다). 토질 gravel을 적은 자리는 비운다
+    const pool = level === 0 && open && !gravel ? soft(gx, gy, 1.9, 61) : 0;
     if (pool > 0.8) return pool < 0.825 ? 0x262a24 : hash2(sx >> 2, sy) > 0.93 ? 0x7f958c : pick(PUDDLE, hash2(sx >> 2, sy >> 1));
     const edge = damp + (h - 0.5) * 0.12;
     if (edge > t.mossy) {
@@ -138,7 +144,8 @@ const look = (t: Tones, rim: readonly number[], fen = false): HillLook => ({
     ripple: blend(t.mid, 0xb7ccc0, 0.42),
     bed: (p) => {
       const share = p.land ?? 0;
-      const strand = share - 0.24 - (soft(p.gx, p.gy, 1.4, 47) - 0.5) * 0.1;
+      // gravel을 적은 못은 진흙이 물을 덜 덮는다.
+      const strand = share - (p.gravel ? 0.43 : 0.24) - (soft(p.gx, p.gy, 1.4, 47) - 0.5) * 0.1;
       if (strand > 0) {
         p.dry = true;
         return mud(p.sx, p.sy, 0);
@@ -159,6 +166,7 @@ const look = (t: Tones, rim: readonly number[], fen = false): HillLook => ({
       }
       // 등불이 비친 자리: 세로로 흔들리는 짧은 줄
       if (p.sand > 0 && hash2(p.sx >> 2, p.sy) < Math.min(0.5, p.sand * 0.34)) return blend(p.c, 0xf0b060, 0.5);
+      if (p.warm && hash2(p.sx >> 2, p.sy) < p.warm * 0.6) return blend(p.c, 0xf0b060, 0.3 + p.warm * 0.35);
       return p.c;
     },
   },
@@ -178,6 +186,11 @@ const look = (t: Tones, rim: readonly number[], fen = false): HillLook => ({
   plank: { boards: [0x8f8168, 0x847660, 0x9a8c72, 0x7b6e59], gap: 0x3b3328, rim: 0x2c261e, side: [0x5d5240, 0x4c4334], leg: 0x2f281f },
   ...(fen && { stoneBridge: { slab: [0x8d937f, 0x80866f, 0x99a08b, 0x757b67], gap: 0x3a4035, rim: 0x2c3029, side: [0x646a5a, 0x535949], blocks: true as const } }),
 });
+
+const look = (t: Tones, rim: readonly number[], fen = false): HillLook => {
+  const plain = bare(t, rim, fen);
+  return { ...plain, ground: (p) => (p.warm ? warmed(plain.ground(p), p.warm, p.h) : plain.ground(p)) };
+};
 
 const SLAB = [0x767d6c, 0x6b7262, 0x828978, 0x626959];
 

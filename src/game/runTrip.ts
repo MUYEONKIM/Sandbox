@@ -54,7 +54,7 @@ const UNVEIL_MS = 160;
 /** 지역마다의 몬스터 그림 장 */
 const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism' };
 /** 전투 맵에만 있는 자리 */
-const FIGHT_SPOTS = ['grass', 'dive', 'mirror'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror'];
 const sheetOf = (land: string): Sheet => SHEETS[land] ?? 'field';
 
 /** 맵 위 몬스터의 자리(plainMobs.ts). 이름표의 크기와 곡도 이 이름으로 갈린다 */
