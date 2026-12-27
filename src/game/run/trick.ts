@@ -5,7 +5,7 @@ import type { PlainMobs } from '../plainMobs';
 import type { RunCell as Cell, RunSpots } from '../runMaps';
 import type { RunFx } from '../runProps';
 import type { RunHost } from '../runTrip';
-import type { Tile } from '../world';
+import type { Tile, World } from '../world';
 
 /**
  * 작은 맵의 기믹을 지역마다 파일 하나로 붙이는 길(2026-12-28). 새 지역은 run/<지역>Tricks.ts를 만들고 아래 LANDS에 한 줄을 더한다.
@@ -27,6 +27,10 @@ export interface Trick {
   choose?(i: number, lid: () => void, quiet: boolean): Promise<void> | void;
   /** 화면이 먼저 함께 담을 자리(칸, 소수). 없으면 평소의 자리(무리, 상자) */
   focus?(): { x: number; y: number } | null;
+  /** 화면의 점이 기믹이 세운 그림 위면 걸어갈 칸. 무리가 눌리지 않았을 때만 묻는다 */
+  hit?(wx: number, wy: number): Tile | null;
+  /** 이 맵의 무리에 이름표를 그리지 않는다 */
+  readonly nameless?: boolean;
   /** 내가 만든 그림은 desk.fx로 만들었으면 저절로 치워진다. 그 밖의 것만 치운다 */
   destroy?(): void;
 }
@@ -60,6 +64,8 @@ export interface LandTricks {
   make(desk: TrickDesk): Trick | null;
   /** 전투 맵의 무리를 다르게 세운다. 없으면 어슬렁거린다 */
   roam?(spots: RunSpots, name: string | null): Roam | undefined;
+  /** 전투 맵의 무리가 가만히 설 칸. 없으면 spots.foe의 터를 쓴다 */
+  seat?(spots: RunSpots, name: string | null, world: World): Cell | undefined;
 }
 
 const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
