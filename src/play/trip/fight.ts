@@ -94,7 +94,7 @@ const WIDE_SPOTS: [number, number][][] = [[[0.48, 0.04]], [[0.34, 0.12], [0.68, 
 const TALL_ROOM = [[0.84, 0.6], [0.76, 0.5], [0.62, 0.4]];
 const WIDE_ROOM = [[0.6, 0.62], [0.62, 0.64], [0.46, 0.6]];
 /** 넷이 설 때(갈라진 뒤에만 있다). 넓으면 앞뒤로 엇갈려 한 줄, 좁으면 둘씩 두 줄이다. 이름과 할 일이 다른 이름과 할 일을 덮지 않는 간격이다 */
-const WIDE_FOUR: [number, number][] = [[0.375, 0.19], [0.865, 0.15], [0.135, 0.04], [0.625, 0]];
+const WIDE_FOUR: [number, number][] = [[0.385, 0.19], [0.865, 0.15], [0.135, 0.04], [0.615, 0]];
 /** 좁은 화면의 넷: 할 일의 높이, 이름과 체력의 높이, 오른쪽 위 단추의 높이(px) */
 const TALL_FOUR = { plan: 58, base: 42, corner: 56 };
 
@@ -702,7 +702,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const order = [...seats].sort((a, b) => art[b][2] - art[a][2] || a - b);
     flag($('.fight'), 'crowd', n === 4);
     const seat = (i: number, h: number, x: number, lift: number) => {
-      place(i, h, x, lift);
+      // 넷이면 끝에 선 몸도 화면 안에 다 든다
+      const edge = n === 4 ? ((h * art[i][0]) / art[i][1] / 2 + 4) / W : 0;
+      place(i, h, edge ? Math.max(edge, Math.min(1 - edge, x)) : x, lift);
       $('.art', foes[i]).style.zIndex = String(10 - Math.round((lift / H) * 10));
     };
     foes.forEach((b, i) => !seats.includes(i) && !b.style.left && place(i, H * 0.3, 0.5, 60));
@@ -723,7 +725,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       return;
     }
     const lone = elite && n === 1;
-    const [mw, mh] = n === 4 ? [0.31, low1 ? 0.46 : 0.45] : (tall ? TALL_ROOM : WIDE_ROOM)[lone ? 1 : n - 1];
+    const [mw, mh] = n === 4 ? [0.29, low1 ? 0.46 : 0.45] : (tall ? TALL_ROOM : WIDE_ROOM)[lone ? 1 : n - 1];
     const u = Math.min(520, ...order.map((i) => fits(i, mw, mh) / art[i][2]));
     const near = Math.min(1, (u * (n === 4 ? (low1 ? 4.6 : 3.9) : 2.7)) / W);
     const spots = n === 4 ? WIDE_FOUR : (tall ? TALL_SPOTS : WIDE_SPOTS)[n - 1];
