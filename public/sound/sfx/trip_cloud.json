@@ -1,0 +1,97 @@
+{
+ "resources": [
+  "trip_cloud.m4a"
+ ],
+ "spritemap": {
+  "trip_gather": {
+   "start": 0.055,
+   "end": 1.03,
+   "loop": false
+  },
+  "trip_bolt": {
+   "start": 1.06,
+   "end": 2.435,
+   "loop": false
+  },
+  "trip_bounce": {
+   "start": 2.465,
+   "end": 4.44,
+   "loop": false
+  },
+  "trip_rain": {
+   "start": 4.47,
+   "end": 5.475,
+   "loop": false
+  },
+  "trip_douse": {
+   "start": 5.505,
+   "end": 6.28,
+   "loop": false
+  },
+  "trip_charge_1": {
+   "start": 6.31,
+   "end": 6.595,
+   "loop": false
+  },
+  "trip_charge_2": {
+   "start": 6.625,
+   "end": 6.93,
+   "loop": false
+  },
+  "trip_charge_3": {
+   "start": 6.96,
+   "end": 7.535,
+   "loop": false
+  },
+  "trip_drum": {
+   "start": 7.565,
+   "end": 8.84,
+   "loop": false
+  },
+  "trip_discharge": {
+   "start": 8.87,
+   "end": 10.845,
+   "loop": false
+  },
+  "trip_ward": {
+   "start": 10.875,
+   "end": 11.9,
+   "loop": false
+  },
+  "run_thunder": {
+   "start": 11.93,
+   "end": 14.355,
+   "loop": false
+  },
+  "run_thunder_2": {
+   "start": 14.385,
+   "end": 17.01,
+   "loop": false
+  },
+  "run_thunder_3": {
+   "start": 17.04,
+   "end": 19.265,
+   "loop": false
+  },
+  "run_rod": {
+   "start": 19.295,
+   "end": 21.27,
+   "loop": false
+  },
+  "run_strike": {
+   "start": 21.3,
+   "end": 23.225,
+   "loop": false
+  },
+  "run_float": {
+   "start": 23.255,
+   "end": 24.13,
+   "loop": false
+  },
+  "run_bud": {
+   "start": 24.16,
+   "end": 25.485,
+   "loop": false
+  }
+ }
+}

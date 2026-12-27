@@ -56,7 +56,7 @@ export const SFX_SPRITES: readonly string[] = ['sfx'];
 /** 원정의 효과음 묶음. 깃발 창을 열거나 원정 맵에 들어올 때 받는다(engine.ts needTrip) */
 export const TRIP_SPRITE = 'trip';
 /** 그 지역에서만 나는 소리의 묶음. 그 지역의 갈림길 지도나 맵이 열릴 때 받는다. 두 지역에서 나는 소리는 TRIP_SPRITE에 둔다 */
-export const LAND_SPRITES: Readonly<Record<string, string>> = { marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism' };
+export const LAND_SPRITES: Readonly<Record<string, string>> = { marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism', cloud: 'trip_cloud' };
 
 const STEP: SfxDef = { group: 'step', perWho: true, range: 6, othersMax: 3, vary: true };
 const GUN: SfxDef = { group: 'gun', mineMax: 2, othersMax: 6, whoGap: 40, range: 16, vary: true };
@@ -200,6 +200,18 @@ const SFX_LIST = {
   trip_veil: { max: 2, gap: 80 },
   trip_unveil: { max: 2, gap: 80 },
   trip_split: { max: 2, gap: 80, duck: 0.5 },
+  // 먹구름이 모이고 번개가 떨어지거나 튕김, 비, 불이 꺼짐, 칸이 참(셋째가 다 찬 소리), 북, 방전. trip_ward는 trip_guard에 얹는다
+  trip_gather: ONE,
+  trip_bolt: { max: 2, gap: 120, duck: 0.5 },
+  trip_bounce: { max: 1, duck: 0.9 },
+  trip_rain: ONE,
+  trip_douse: { max: 2, gap: 80 },
+  trip_charge_1: { max: 3, gap: 50 },
+  trip_charge_2: { max: 3, gap: 50 },
+  trip_charge_3: { max: 2, gap: 80 },
+  trip_drum: { max: 1, duck: 0.4 },
+  trip_discharge: { max: 2, gap: 200, duck: 0.9 },
+  trip_ward: ONE,
   // 원정: 적의 공격(무는, 베는, 내려치는, 쏘는, 모두에게)
   foe_bite: { gap: 60, vary: true, takes: 3 },
   foe_slash: { gap: 60, vary: true },
@@ -232,6 +244,12 @@ const SFX_LIST = {
   run_chest: { max: 1, duck: 0.6 },
   run_chain: { max: 2, gap: 80 },
   run_rustle: { max: 2, gap: 160, vary: true, takes: 3 },
+  // 먼 천둥, 쇠막대가 일어섬, 번개가 막대에 떨어짐, 발판이 와 닿음, 꽃봉오리가 벌어짐
+  run_thunder: { max: 1, gap: 1500, vary: true, takes: 3 },
+  run_rod: ONE,
+  run_strike: { max: 1, duck: 0.6 },
+  run_float: { max: 1, gap: 400, range: 10, otherScale: 1.4 },
+  run_bud: { max: 2, gap: 80 },
   // 돈과 가게
   gold_get: { gap: 150 },
   gold_big: ONE,
@@ -284,12 +302,13 @@ const BGM_LIST = {
   adv_ruin: {},
   boss: {},
   secret: {},
-  // 원정(2026-12-27): 맵 곡 다섯, 전투, 강적, 군주, 쉼터
+  // 원정(2026-12-27): 맵 곡 여섯, 전투, 강적, 군주, 쉼터
   trip_plain: {},
   trip_marsh: {},
   trip_forest: {},
   trip_cliff: {},
   trip_prism: {},
+  trip_cloud: {},
   trip_battle: { fresh: true },
   trip_elite: { fresh: true },
   trip_lord: { fresh: true },
@@ -311,7 +330,7 @@ const TRIP_BGM: Partial<Record<string, BgmKey>> = {
 };
 
 /** 작은 맵(runMaps.ts)의 곡: 지역마다 하나 */
-const RUN_BGM: Record<string, BgmKey> = { plain: 'trip_plain', marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism' };
+const RUN_BGM: Record<string, BgmKey> = { plain: 'trip_plain', marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism', cloud: 'trip_cloud' };
 
 /** 모험 지역 번호 → 지역 곡(sound-plan.md 1절 8~12번) */
 const ZONE_BGM: Record<number, BgmKey> = {
