@@ -1,12 +1,20 @@
-import type { PlainMapId, SpotKey } from '../net/plains';
+import type { PlainBook, PlainMapId, PlainRegion, SpotKey } from '../net/plains';
 import type { MapId } from './maps';
 
 /** 평원 여정의 맵과 자리(2026-12-27). 몬스터 자리는 HillMap.spots가 갖고, 여기에는 드나드는 곳과 F로 쓰는 물건의 칸만 있다. */
-const PLAIN_MAPS: readonly string[] = ['duskfield', 'goldpath', 'bramble', 'beasthill'];
+const FIRST: PlainRegion = { id: 'plain', name: '평원', maps: ['duskfield', 'goldpath', 'bramble', 'beasthill'], entry: 'duskfield', rests: ['goldpath', 'bramble'] };
+const MARSH: readonly PlainMapId[] = ['marshgate', 'isleway', 'blackpool', 'wraithfen'];
+const PLAIN_MAPS: readonly string[] = [...FIRST.maps, ...MARSH];
 export const isPlainMap = (id: string): id is PlainMapId => PLAIN_MAPS.includes(id);
 
-/** 떠나면 서는 칸(들판 북서쪽 길 끝 안쪽)과, 나오면 서는 칸(시작마을 깃발 앞) */
-export const PLAIN_ENTRY = { x: 2, y: 13 } as const;
+/** 이 맵의 지역. 켠 지역이 하나뿐인 서버는 지역을 주지 않는다: 첫 지역으로 본다. 꺼진 지역의 맵이면 undefined */
+export const regionOf = (book: PlainBook, map: string) => (book.regions ?? [FIRST]).find((r) => r.maps.includes(map));
+
+/** 맵 위 몬스터의 그림 장(public/sprites/trip/). 다른 지역의 그림은 그 지역에 들어갈 때 받는다 */
+export const foeSheetOf = (map: PlainMapId) => (MARSH.includes(map) ? 'field-marsh' : 'field');
+
+/** 지역마다 떠나면 서는 칸(입구 맵의 길 끝 안쪽)과, 나오면 서는 칸(시작마을 깃발 앞) */
+export const PLAIN_ENTRY: Partial<Record<MapId, { x: number; y: number }>> = { duskfield: { x: 2, y: 13 }, marshgate: { x: 39, y: 57 } };
 export const PLAIN_FLAG = { x: 57, y: 49 } as const;
 
 interface UseSpot {
@@ -20,6 +28,8 @@ const area = (x: number, y: number, w: number, d: number) => Array.from({ length
 export const PLAIN_CAMPS: Partial<Record<MapId, UseSpot>> = {
   goldpath: { cells: [[13, 40]], stand: [13, 39] },
   bramble: { cells: [[11, 31]], stand: [11, 30] },
+  isleway: { cells: [[24, 47]], stand: [24, 46] },
+  blackpool: { cells: [[47, 14]], stand: [47, 13] },
 };
 /** 낯선 곳의 물건. 번호는 HillMap.spots.nook의 차례다 */
 export const PLAIN_NOOKS: Partial<Record<MapId, readonly (UseSpot & { spot: SpotKey })[]>> = {
@@ -28,4 +38,9 @@ export const PLAIN_NOOKS: Partial<Record<MapId, readonly (UseSpot & { spot: Spot
     { spot: 'bramble:nook:0', cells: area(10, 16, 2, 2), stand: [11, 18] },
     { spot: 'bramble:nook:1', cells: area(48, 6, 2, 2), stand: [48, 8] },
   ],
+  isleway: [
+    { spot: 'isleway:nook:0', cells: area(45, 43, 3, 2), stand: [46, 45] },
+    { spot: 'isleway:nook:1', cells: area(28, 10, 2, 2), stand: [29, 12] },
+  ],
+  blackpool: [{ spot: 'blackpool:nook:0', cells: area(33, 28, 2, 2), stand: [33, 30] }],
 };

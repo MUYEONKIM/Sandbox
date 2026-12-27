@@ -6,7 +6,7 @@ import { TripError, type TripRunRow, type TripWords } from './trip';
  * 평원 여정의 서버 쪽(2026-12-27, SQL 20270111100000_plain_trip.sql). 걷는 자리는 화면이 정하고, 이겼는지, 다시 나오는 때, 체력, 챙긴 것은 서버가 정한다.
  * 전투의 셈은 원정과 같은 game/tripRules.ts이고, rules에는 내 힘(마을 스텟)이 이미 곱해져 있다. 전투 하나는 TripRun.plain(play/trip/run.ts)으로 연다.
  */
-export type PlainMapId = 'duskfield' | 'goldpath' | 'bramble' | 'beasthill';
+export type PlainMapId = 'duskfield' | 'goldpath' | 'bramble' | 'beasthill' | 'marshgate' | 'isleway' | 'blackpool' | 'wraithfen';
 /** '<맵>:<종류>:<번호>'. 번호는 HillMap.spots[종류]의 차례(0부터) */
 export type SpotKey = `${PlainMapId}:${'field' | 'pass' | 'court' | 'nook'}:${number}`;
 
@@ -16,8 +16,8 @@ export interface PlainRegion {
   name: string;
   maps: string[];
   /** 떠나면 서는 맵. 쉰 적이 없으면 지고 나서도 여기서 일어난다 */
-  entry: string;
-  rests: string[];
+  entry: PlainMapId;
+  rests: PlainMapId[];
 }
 
 export interface PlainMe {
@@ -27,8 +27,8 @@ export interface PlainMe {
   hp: Record<string, { hp: number; max: number; /** 싸움 뒤에도 남은 독. 회복하면 반이 되고 쉬면 없어진다 */ poison?: number }>;
   /** 지금 듣는 물건(rules.gifts의 id) */
   bag: string[];
-  /** 마지막에 쉰 쉼터. 없으면 지고 나서 들판 입구에서 일어난다 */
-  rest: 'goldpath' | 'bramble' | null;
+  /** 마지막에 쉰 쉼터(다른 지역의 것일 수 있다). 없으면 지고 나서 지금 지역의 입구에서 일어난다 */
+  rest: PlainMapId | null;
   /** 쉼터에서 고를 물건 셋. 골랐거나 쉼터가 아니면 [] */
   offer: string[];
   /** 오늘 이야기한 사람 */

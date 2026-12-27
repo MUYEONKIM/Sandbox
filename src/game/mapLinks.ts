@@ -15,10 +15,18 @@ export interface LinkEnd extends HillExit {
 
 /**
  * 아무나 지나지 못하는 이음의 이름. 짝의 셋째 자리에 적는다. 닫혀 있으면 길 끝에 포탈도 이름표도 없다(길과 표지 그림은 그대로 서 있다).
- * 여는 조건은 gateOpen 한 곳에서만 정한다. 지금은 개발 서버에서만 열린다.
+ * 여는 것은 서버가 준 갈 수 있는 지역(PlainMe.open)이다. 여정을 받을 때마다 plainTrip.ts가 setGates로 알리고, 받기 전에는 닫혀 있다.
  */
 export type LinkGate = 'marsh';
-export const gateOpen = (_gate: LinkGate): boolean => import.meta.env.DEV;
+const opened = new Set<string>();
+export const gateOpen = (gate: LinkGate): boolean => opened.has(gate);
+/** 열린 이음을 통째로 바꾼다. 달라졌으면 true */
+export function setGates(open: readonly string[]): boolean {
+  if (open.length === opened.size && open.every((id) => opened.has(id))) return false;
+  opened.clear();
+  for (const id of open) opened.add(id);
+  return true;
+}
 
 export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }?])[] = [
   [{ map: 'backhill', side: 'south', from: 12, width: 3 }, { map: 'lakeside', side: 'north', from: 12, width: 3 }],

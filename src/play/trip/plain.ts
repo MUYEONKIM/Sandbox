@@ -1,4 +1,4 @@
-import type { PlainBook, PlainMapId, PlainMe, SpotKey } from '../../net/plains';
+import type { PlainBook, PlainMapId, PlainMe, PlainRegion, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
 import { ink, INK_ART } from './ink';
@@ -39,12 +39,15 @@ export function warmFight(map: PlainMapId | null, party: readonly string[], foes
   return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
 /** 맵마다 다른 전투 배경 */
-const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk' };
+const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk', marshgate: 'bg-marsh', isleway: 'bg-marsh', blackpool: 'bg-fen', wraithfen: 'bg-fen' };
+/** 쉼터의 배경. 적지 않은 맵은 평원의 것이다 */
+const CAMP_BACKS: Partial<Record<PlainMapId, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh' };
+const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp';
 /** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn' };
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
-export function warmCamp(party: readonly string[]) {
-  for (const n of ['bg-camp', ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
+export function warmCamp(map: PlainMapId, party: readonly string[]) {
+  for (const n of [campOf(map), ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
 }
 const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
 
@@ -58,20 +61,55 @@ function drawIn(screen: HTMLElement, first = true) {
   screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
 }
 
-/** 동료 둘 고르기. go가 끝나면 닫힌다(거절은 TripError) */
-export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[]) => Promise<void>): PlainWindow {
+/** 떠나기: 갈 수 있는 지역이 둘 이상이면 먼저 지역을, 이어서 동료 둘을 고른다. 하나뿐이면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError) */
+export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion) => Promise<void>): PlainWindow {
   const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
-  const screen = tripScreen(shell.root, viewOf(book), {
-    onPlace: nothing,
-    onGains: nothing,
-    two: book.me.party,
-    leave: async (two) => {
-      await go(two);
-      shell.modal.close();
-    },
-  });
-  shell.whenClosed(() => screen.destroy());
-  screen.open();
+  const lands = (book.regions ?? []).filter(({ id }) => book.me.open?.includes(id));
+  let screen: TripScreen | null = null;
+  let app: HTMLElement | null = null;
+  const back = shell.button('돌아가기', '떠날 곳 고르기로 돌아가기', () => places());
+  back.hidden = true;
+  const clear = () => {
+    screen?.destroy();
+    screen = null;
+    app?.remove();
+    app = null;
+  };
+  const crew = (region?: PlainRegion) => {
+    clear();
+    back.hidden = !region;
+    screen = tripScreen(shell.root, viewOf(book), {
+      onPlace: nothing,
+      onGains: nothing,
+      two: book.me.party,
+      ...(region && { back: BACKS[region.entry] }),
+      leave: async (two) => {
+        await go(two, region);
+        shell.modal.close();
+      },
+    });
+    screen.open();
+  };
+  const places = () => {
+    clear();
+    back.hidden = true;
+    app = document.createElement('div');
+    app.id = 'app';
+    app.dataset.at = 'lands';
+    app.innerHTML = `<main id="screen"><section class="lands"><h1>동료 원정</h1><div class="views">${lands
+      .map(({ id, name, entry }, n) => `<button class="land" data-v="${id}"><span class="view" style="--n:${n % 2}"><img src="${src(BACKS[entry])}" alt="" draggable="false"></span><b class="nm">${ink('stroke', n + 1)}<span>${name}</span></b></button>`)
+      .join('')}</div></section></main>`;
+    shell.root.append(app);
+    for (const b of app.querySelectorAll<HTMLButtonElement>('.land'))
+      b.onclick = () => {
+        sound.play('ui_click');
+        crew(lands.find(({ id }) => id === b.dataset.v));
+      };
+    app.querySelectorAll('.land .nm').forEach((b, n) => paint(b, 240, 120 + n * 90));
+  };
+  shell.whenClosed(clear);
+  if (lands.length > 1) places();
+  else crew();
   return windowOf(shell);
 }
 
@@ -139,7 +177,7 @@ export interface CampActions {
 }
 
 /** 쉼터: 데리고 간 둘이 모닥불에 둘러앉은 장면과 할 일 셋. healed는 쉬면서 찬 체력 */
-export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampActions, healed: Record<string, number>): PlainWindow {
+export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: PlainMapId, act: CampActions, healed: Record<string, number>): PlainWindow {
   const R = viewOf(book);
   const kit = tripKit(R);
   const { name, face, giftIcon, stand } = kit;
@@ -149,7 +187,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
   const app = document.createElement('div');
   app.id = 'app';
   app.dataset.at = 'camp';
-  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src('bg-camp')}" alt=""><i class="blaze"></i></div><div class="motes" aria-hidden="true">${MOTES}</div><main id="screen"></main>`;
+  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(campOf(map))}" alt=""><i class="blaze"></i></div><div class="motes" aria-hidden="true">${MOTES}</div><main id="screen"></main>`;
   root.append(app);
   const screen = app.querySelector<HTMLElement>('#screen')!;
   const back = shell.button('돌아가기', '쉼터로 돌아가기', () => scene());
@@ -261,7 +299,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, act: CampA
       onPlace: nothing,
       onGains: nothing,
       two: act.me().party,
-      back: 'bg-camp',
+      back: campOf(map),
       label: '바꾸기',
       leave: async (two) => {
         const old = act.me().party;
