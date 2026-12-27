@@ -6,6 +6,7 @@
 //   node scripts/trip-parity.mjs grade [자리마다 판 수=40] [조각 번호=1] [field|pass|court]   세기 갈래(plain_grade)의 경계: 내 힘 ÷ 무리 힘(백분율)마다 대충 둔 봇과 잘 둔 봇이 이긴 비율. 들판은 아이템 없이 센다
 //   plain, balance, grade는 REGION=<content_plain_regions의 id>로 지역을 고른다(없으면 첫 지역). TRIP_RULES=<파일>이면 그 규칙 파일로 견준다(고치기 전의 것과 새 SQL)
 //   balance는 SUMS=160,262처럼 스텟 합을 바로 줄 수 있다
+//   PAIR=smith,chef이면 balance를 그 둘과만 센다(누구를 데려가도 막히지 않는지 본다)
 //   아직 넣지 않은 SQL로 보려면 PLAIN_SQL=<파일>(begin·commit 없는 것). 되돌리는 트랜잭션 안에서만 쓴다
 // 조각 번호가 다르면 다른 판을 돌린다. 1,000판 이상은 나눠 함께 돌린다: for i in 1 2 3 4; do node scripts/trip-parity.mjs 300 $i & done; wait
 // 내용 표(content_trip_*)나 규칙을 고치면 둘 다 다시 돌린다.
@@ -50,7 +51,7 @@ const score = (s) => {
   for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 : 0) - (p.poison ?? 0) * 2 - (p.bound && p.hp > 0 ? 6 : 0) + Math.min(0, p.boost);
   // 아이템은 남길수록 낫다: 회복은 찰 체력의 0.8, 기력은 하나에 한 사람 체력의 0.1
   for (const it of R.items ?? []) v += (s.items?.[it.id] ?? 0) * (it.heal ? (s.party[0].max * it.heal * 0.8) / 100 : s.party[0].max * it.energy * 0.1);
-  for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0);
+  for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0) + (f.air ?? 0) * 3 + (f.crust ?? 0) - (f.fell ? 10 : 0);
   return v;
 };
 /** 한 차례 안의 순서를 여러 번 떠올려 보고 가장 나은 것(앞으로 나올 난수는 모른다) */
@@ -112,7 +113,7 @@ function run(party, seed, how, each) {
 
 /** 자리에서 전투를 시작한 모습(plain_fight와 같은 셈) */
 function plainStart(spot, step, party, seed, heroes, bag, left) {
-  const one = { ...R, steps: [{ always: [spot.kind], one_of: [], early: spot.power }], packs: { [spot.kind]: [spot.foes] } };
+  const one = { ...R, steps: [{ ...(R.steps[step].wind ? { wind: R.steps[step].wind } : {}), always: [spot.kind], one_of: [], early: spot.power }], packs: { [spot.kind]: [spot.foes] } };
   const s = tripNew(one, party, seed, {});
   s.gifts = [...bag];
   for (const p of s.party) Object.assign(p, heroes[p.id]);
@@ -144,7 +145,7 @@ const peopleSql = (people) => people.map(([sum, hearts, gear]) => [Math.floor(su
   select jsonb_build_object('pow', pow, 'weak', public.plain_setting('weak', 210), 'rules', public.plain_rules(pow, '${REGION}')) from w;`).join('\n');
 /** 체력이 찬 채로 아무 둘과 한 번 싸운다. bags: 챙긴 물건의 수, items: 아이템을 가지고 있는지 */
 function oneFight(spot, how, bags, items) {
-  const party = one(pairs);
+  const party = process.env.PAIR ? process.env.PAIR.split(',') : one(pairs);
   const pool = R.gifts.filter((g) => !g.who || g.who === 'me' || party.includes(g.who)).map((g) => g.id);
   const bag = Array.from({ length: bags }, () => pool.splice(int(pool.length), 1)[0]);
   const more = bag.reduce((a, id) => a + (R.gifts.find((g) => g.id === id).patch.max_hp ?? 0), 0);
@@ -155,7 +156,7 @@ function oneFight(spot, how, bags, items) {
 if (mode === 'grade') {
   const N = +(process.argv[3] ?? 40);
   const at = process.argv[5] ?? 'field';
-  const people = (REGION === 'forest' ? [160, 262, 399, 570, 700, 800, 940, 1075, 1375, 1568] : [0, 30, 60, 100, 150, 200, 250, 300, 375, 475, 600, 800, 1000]).map((sum) => [sum, 0, 0]);
+  const people = (REGION === 'cliff' ? [399, 570, 700, 800, 940, 1100, 1375, 1568, 2000, 3000, 5000] : REGION === 'forest' ? [160, 262, 399, 570, 700, 800, 940, 1075, 1375, 1568] : [0, 30, 60, 100, 150, 200, 250, 300, 375, 475, 600, 800, 1000]).map((sum) => [sum, 0, 0]);
   const [spots, ...out] = ask(`${spotsSql}\n${peopleSql(people)}`).map((l) => JSON.parse(l));
   const bins = {};
   for (const { pow, rules } of out) {
@@ -175,7 +176,7 @@ if (mode === 'grade') {
 } else if (mode === 'balance') {
   const N = +(process.argv[3] ?? 40);
   // 스텟 합을 다섯에 고루 나눈 사람. 뒤의 둘은 하트와 무기 강화까지 있는 사람
-  const people = process.env.SUMS ? process.env.SUMS.split(',').map((sum) => [+sum, 0, 0]) : REGION === 'forest' ? [399, 570, 800, 1075, 1375, 1568].map((sum) => [sum, 0, 0]) : REGION !== 'plain' ? [160, 262, 399, 570, 1075, 1271].map((sum) => [sum, 0, 0]) : [[0, 0, 0], [50, 0, 0], [150, 0, 0], [300, 0, 0], [475, 0, 0], [1000, 0, 0], [150, 2, 10], [475, 3, 20]];
+  const people = process.env.SUMS ? process.env.SUMS.split(',').map((sum) => [+sum, 0, 0]) : REGION === 'cliff' ? [570, 800, 1100, 1375].map((sum) => [sum, 0, 0]) : REGION === 'forest' ? [399, 570, 800, 1075, 1375, 1568].map((sum) => [sum, 0, 0]) : REGION !== 'plain' ? [160, 262, 399, 570, 1075, 1271].map((sum) => [sum, 0, 0]) : [[0, 0, 0], [50, 0, 0], [150, 0, 0], [300, 0, 0], [475, 0, 0], [1000, 0, 0], [150, 2, 10], [475, 3, 20]];
   const out = ask(`${spotsSql}\n${peopleSql(people)}`).map((l) => JSON.parse(l));
   const spots = out.shift();
   const groups = {};

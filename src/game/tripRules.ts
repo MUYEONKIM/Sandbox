@@ -13,6 +13,9 @@
  *   처지기(TripFoe.droop): heads가 있는 적의 큰 공격을 끊으면 다음 두 차례 동안 여러 번 때리는 것은 한 번 줄고, 한 번 때리는 것은 droop 백분율이 된다.
  *   묶기(TripHero.bound): 막지 못한 공격에 bind가 있으면 묶인다. 묶인 사람의 기술은 기력을 1 더 쓰고, 기술을 쓰거나 회복하면 풀린다. 쌓이지 않고 싸움이 끝나면 없어진다(SQL 20270118100000_forest_trip.sql, 아래 둘도).
  *   가시(TripFoe.thorn): 다음에 움직일 때까지 한 사람을 노리는 기술과 아무나 때리는 기술로 한 번 때릴 때마다 때린 사람이 되받는다. 방패가 먼저 막고 체력 1은 남는다.
+ *   바람(fight.wind): steps[step].wind가 있는 판에만 분다. 순풍(tail)부터 차례마다 번갈아 불고, 순풍이면 우리의 때림이, 맞바람(head)이면 그 차례 끝의 적의 공격이 wind 백분율만큼 는다. gale은 다음 차례를 맞바람으로 만든다(이미 그렇다면 자기 힘을 up만큼. SQL 20270120100000_cliff_trip.sql, 아래 둘도).
+ *   날기(TripFoe.air): 떠 있으면 우리의 때림이 cfg.fly 백분율만 들어가고, 한 번 맞을 때마다 하나 줄어 0이면 떨어진다(fell). 떨어진 차례에는 할 일을 못 하고, 그 다음 차례의 끝에 다시 떠오를 때까지 cfg.fell 백분율을 받는다. 불은 상관없다.
+ *   껍질(TripFoe.crust): 한 번 맞을 때마다 그만큼 깎인다(적어도 1은 들어간다). 깎기 전의 값이 cfg.crack배를 넘으면 깨지고 깎이지 않는다. harden은 다시 두른다(아직 있으면 자기 힘을 up만큼). fly와 crust가 모두 있으면 껍질이 없을 때만 난다.
  *   깨우기(call): 쓰러진 kin을 모두 최대 체력의 n%로 일으킨다. 없으면 자기 힘을 up만큼 올린다. root가 쓰러지면 남은 kin도 쓰러진다.
  *
  * 고른 것(move)은 짧은 글자로 적는다:
@@ -41,8 +44,8 @@ export interface TripSkill {
   big: number;
 }
 export interface TripMove {
-  /** dive 잠기기, cheer 다른 적들의 힘을 올림(혼자면 자기), mend 자기 체력을 채움, thorn 가시 세우기, call 쓰러진 부하 깨우기 */
-  t: 'hit' | 'big' | 'all' | 'guard' | 'up' | 'dive' | 'cheer' | 'mend' | 'thorn' | 'call';
+  /** dive 잠기기, cheer 다른 적들의 힘을 올림(혼자면 자기), mend 자기 체력을 채움, thorn 가시 세우기, call 쓰러진 부하 깨우기, gale 맞바람 부르기, harden 껍질 다시 두르기 */
+  t: 'hit' | 'big' | 'all' | 'guard' | 'up' | 'dive' | 'cheer' | 'mend' | 'thorn' | 'call' | 'gale' | 'harden';
   dmg?: number;
   hits?: number;
   brk?: number;
@@ -53,7 +56,7 @@ export interface TripMove {
   sap?: number;
   /** 막지 못하면 묶인다 */
   bind?: boolean;
-  /** call: 깨울 부하가 없을 때 오르는 힘 */
+  /** call, gale, harden: 할 것이 없을 때 대신 오르는 힘 */
   up?: number;
 }
 export interface TripFoeKind {
@@ -72,6 +75,9 @@ export interface TripFoeKind {
   kin?: boolean;
   root?: boolean;
   hunt?: boolean;
+  /** 떠 있을 때 이만큼 맞으면 떨어진다, 껍질의 두께(무리의 힘을 곱하기 전) */
+  fly?: number;
+  crust?: number;
 }
 export interface TripGift {
   id: string;
@@ -99,10 +105,10 @@ export interface TripRules {
   packs: Record<string, string[][]>;
   /** 차례가 곧 뽑는 차례다 */
   gifts: TripGift[];
-  steps: { always: string[]; one_of: string[]; early: number }[];
+  steps: { always: string[]; one_of: string[]; early: number; /** 바람이 부는 곳: 늘어나는 백분율 */ wind?: number }[];
   events: { id: string; hurt: number; heal: number }[];
   items?: TripItem[];
-  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number };
+  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number; /** 나는 적과 껍질이 있을 때만 온다 */ fly?: number; fell?: number; crack?: number };
 }
 export interface TripHero {
   id: string;
@@ -138,7 +144,14 @@ export interface TripFoe {
   droop?: number;
   /** 세운 가시: 한 번 때릴 때마다 되받는 피해 */
   thorn?: number;
+  /** 떠 있다: 이만큼 더 맞으면 떨어진다 */
+  air?: number;
+  /** 떨어져 있다. 떨어진 차례에는 broken도 참이다 */
+  fell?: true;
+  /** 껍질의 두께 */
+  crust?: number;
 }
+export type TripWind = 'tail' | 'head';
 export interface TripState {
   seed: number;
   step: number;
@@ -147,7 +160,7 @@ export interface TripState {
   kinds: string[];
   party: TripHero[];
   gifts: string[];
-  fight: { kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[]; /** 이번 차례에 아이템을 썼다 */ used?: true } | null;
+  fight: { kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[]; /** 이번 차례에 아이템을 썼다 */ used?: true; /** 이번 차례의 바람(바람이 부는 곳에만) */ wind?: TripWind } | null;
   offer: string[];
   left: number;
   event: { id: string; who: string } | null;
@@ -165,7 +178,7 @@ export interface TripState {
 /** 화면이 차례로 보여 줄 일 */
 export type TripEvent =
   | { e: 'use'; who: string; id: string }
-  | { e: 'foeHit'; i: number; n: number; block: number; hp: number; by: string }
+  | { e: 'foeHit'; i: number; n: number; block: number; hp: number; by: string; /** 껍질이 깎은 양 */ cut?: number }
   | { e: 'foeDown' | 'break' | 'mark' | 'weak' | 'stun'; i: number }
   | { e: 'burn' | 'foeShield' | 'foeUp'; i: number; n: number }
   | { e: 'burned'; i: number; n: number; hp: number }
@@ -186,6 +199,10 @@ export type TripEvent =
   | { e: 'thornEnd' | 'call'; i: number }
   | { e: 'prick'; who: string; i: number; n: number; block: number; hp: number }
   | { e: 'wake'; i: number; hp: number }
+  /** 껍질이 깨짐, 맞고도 떠 있음(남은 횟수), 떨어짐, 떠오름, 껍질을 두름, 맞바람을 부름, 새 차례의 바람 */
+  | { e: 'crack' | 'fall' | 'gale'; i: number }
+  | { e: 'air' | 'soar' | 'harden'; i: number; n: number }
+  | { e: 'wind'; to: TripWind }
   | { e: 'say'; who: string }
   | { e: 'event'; who: string | null; n: number; gift: string | null }
   | { e: 'win' | 'lose' | 'turn' };
@@ -248,13 +265,60 @@ export const tripHits = (r: TripRules, f: TripFoe) => {
   const n = r.foes[f.kind].moves[f.move].hits ?? 1;
   return f.droop && n > 1 ? n - 1 : n;
 };
+/** 이번 차례의 바람이 이쪽 편이면 늘어난 값, 아니면 그대로 */
+export const tripGust = (r: TripRules, s: TripState, n: number, side: TripWind) => (s.fight?.wind === side ? pct(n, 100 + (r.steps[s.step].wind ?? 0)) : n);
+/** 이 적의 gale이 다음 바람을 바꾸는지: 맞바람 차례이고 먼저 부를 다른 적이 없을 때 */
+export const tripGales = (r: TripRules, s: TripState, foe: TripFoe) =>
+  s.fight?.wind === 'head' && tripFoes(s).find((x) => !x.f.broken && r.foes[x.f.kind].moves[x.f.move].t === 'gale')?.f === foe;
+/** 다음 차례의 바람(예고한 gale까지) */
+export const tripNextWind = (r: TripRules, s: TripState): TripWind =>
+  s.fight?.wind === 'tail' || tripFoes(s).some((x) => tripGales(r, s, x.f)) ? 'head' : 'tail';
 /** 적의 다음 공격 한 번의 세기 */
-export const tripPower = (r: TripRules, f: TripFoe) => {
+export const tripPower = (r: TripRules, s: TripState, f: TripFoe) => {
   let n = f.dmg + f.up;
   if (f.weak > 0) n = pct(n, r.cfg.weak);
   if (f.droop && (r.foes[f.kind].moves[f.move].hits ?? 1) === 1) n = pct(n, r.foes[f.kind].droop ?? 100);
-  return Math.max(1, n);
+  return Math.max(1, tripGust(r, s, n, 'head'));
 };
+type Guise = Pick<TripFoe, 'air' | 'fell' | 'broken' | 'crust'>;
+/** 표식까지 셈한 한 번의 때림이 바람, 날기나 떨어짐, 껍질을 지난 값. 방패는 빼지 않는다 */
+function land(r: TripRules, s: TripState, foe: Guise, was: number) {
+  let n = tripGust(r, s, was, 'tail');
+  if (foe.air) n = pct(n, r.cfg.fly ?? 100);
+  else if (foe.fell) n = pct(n, r.cfg.fell ?? 100);
+  else if (foe.broken) n = pct(n, r.cfg.mark);
+  if (!foe.crust) return { n, cut: 0, crack: false };
+  if (n > foe.crust * (r.cfg.crack ?? 1)) return { n, cut: 0, crack: true };
+  const left = Math.max(1, n - foe.crust);
+  return { n: left, cut: n - left, crack: false };
+}
+/** 그 기술이 i번 적에게만 갔을 때 한 번마다 들어갈 피해(방패는 빼지 않음), 이것으로 떨어지는지, 껍질이 깨지는지. 도중에 떨어지거나 끊기거나 깨지면 그 다음 때림부터 달라진다 */
+export function tripStrike(r: TripRules, s: TripState, id: string, i: number) {
+  const k = tripSkill(r, s, id);
+  const foe = s.fight!.foes[i];
+  const g: Guise = { air: foe.air, fell: foe.fell, broken: foe.broken, crust: foe.crust };
+  const boost = s.party.find((p) => p.id === k.who)?.boost ?? 0;
+  let left = foe.brk;
+  const out = { hits: [] as number[], fall: false, crack: false };
+  if (!k.dmg) return out;
+  let base = Math.max(1, k.dmg + boost) + (foe.burn ? k.vs_burn : 0);
+  if (foe.mark) base = pct(base, r.cfg.mark + tripPerk(r, s, 'mark_pct'));
+  for (let h = 0; h < k.hits; h++) {
+    const { n, crack } = land(r, s, g, base);
+    out.hits.push(n);
+    if (crack) {
+      delete g.crust;
+      out.crack = true;
+    }
+    if (g.air) {
+      if ((g.air -= 1)) continue;
+      g.fell = true;
+      out.fall = true;
+      left = 0;
+    } else if (left > 0 && (left -= 1 + k.brk) <= 0) g.broken = true;
+  }
+  return out;
+}
 function venom(p: TripHero, n: number, ev: TripEvent[]) {
   if (n <= 0 || p.hp <= 0) return;
   p.poison = (p.poison ?? 0) + n;
@@ -280,6 +344,9 @@ function foeDown(r: TripRules, s: TripState, i: number, ev: TripEvent[]) {
   delete foe.under;
   delete foe.droop;
   delete foe.thorn;
+  delete foe.air;
+  delete foe.fell;
+  delete foe.crust;
   const burst = r.foes[foe.kind].burst;
   if (burst) for (const p of tripUp(s)) venom(p, tripVenom(r, s, burst), ev);
   if (!r.foes[foe.kind].root) return;
@@ -391,8 +458,11 @@ function startFight(r: TripRules, s: TripState, kind: string) {
     cover: null,
     foes: pack.map((k) => {
       const hp = pct(r.foes[k].hp, early);
-      return { kind: k, hp, max: hp, shield: 0, burn: 0, mark: false, weak: 0, up: 0, turn: roll(s, r.foes[k].start), move: -1, dmg: 0, at: null, brk: 0, broken: false };
+      const { fly, crust, start } = r.foes[k];
+      const guise = crust ? { crust: tripGrow(r, s, crust) } : fly ? { air: fly } : {};
+      return { kind: k, hp, max: hp, shield: 0, burn: 0, mark: false, weak: 0, up: 0, turn: roll(s, start), move: -1, dmg: 0, at: null, brk: 0, broken: false, ...guise };
     }),
+    ...(r.steps[s.step].wind ? { wind: 'tail' as const } : {}),
   };
   const shield = tripPerk(r, s, 'start_shield');
   const bond = s.party.reduce((sum, h) => sum + h.bond, 0) * r.cfg.bond;
@@ -428,9 +498,9 @@ function win(r: TripRules, s: TripState, ev: TripEvent[]) {
   } else next(s);
 }
 
-function hitFoe(r: TripRules, s: TripState, i: number, n: number, brk: number, by: string, ev: TripEvent[]) {
+function hitFoe(r: TripRules, s: TripState, i: number, was: number, brk: number, by: string, ev: TripEvent[]) {
   const foe = s.fight!.foes[i];
-  if (foe.broken) n = pct(n, r.cfg.mark);
+  const { n, cut, crack } = land(r, s, foe, was);
   const block = Math.min(foe.shield, n);
   foe.shield -= block;
   foe.hp = Math.max(0, foe.hp - (n - block));
@@ -438,12 +508,33 @@ function hitFoe(r: TripRules, s: TripState, i: number, n: number, brk: number, b
     s.best = n - block;
     s.by = by;
   }
-  ev.push({ e: 'foeHit', i, n: n - block, block, hp: foe.hp, by });
+  ev.push({ e: 'foeHit', i, n: n - block, block, hp: foe.hp, by, ...(cut ? { cut } : {}) });
+  if (crack) {
+    delete foe.crust;
+    ev.push({ e: 'crack', i });
+  }
   if (foe.hp <= 0) return foeDown(r, s, i, ev);
+  if (foe.air) {
+    foe.air -= 1;
+    if (foe.air) return void ev.push({ e: 'air', i, n: foe.air });
+    delete foe.air;
+    foe.fell = true;
+    foe.broken = true;
+    foe.brk = 0;
+    ev.push({ e: 'fall', i });
+    // 힘을 모으던 중이면 끊은 것이다
+    if (r.foes[foe.kind].moves[foe.move].t === 'big') broke(r, s, i, ev);
+    return;
+  }
   if (foe.brk <= 0) return;
   foe.brk = Math.max(0, foe.brk - brk);
   if (foe.brk) return;
   foe.broken = true;
+  broke(r, s, i, ev);
+}
+/** 큰 공격을 끊었다 */
+function broke(r: TripRules, s: TripState, i: number, ev: TripEvent[]) {
+  const foe = s.fight!.foes[i];
   s.breaks += 1;
   ev.push({ e: 'break', i });
   if (r.foes[foe.kind].droop) {
@@ -572,8 +663,11 @@ function useItem(r: TripRules, s: TripState, id: string, at: string | undefined,
 /** 우리 차례를 마친다: 적이 예고한 대로 움직이고, 불이 타고, 독이 닳고, 새 차례가 온다 */
 function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
   const f = s.fight!;
+  let wind: TripWind | undefined = f.wind && (f.wind === 'tail' ? 'head' : 'tail');
   for (const { f: foe, i } of tripFoes(s)) {
     const m = r.foes[foe.kind].moves[foe.move];
+    const { fly, crust } = r.foes[foe.kind];
+    const shell = m.t === 'harden' && !!crust && !foe.crust;
     if (foe.under) {
       delete foe.under;
       ev.push({ e: 'rise', i });
@@ -581,6 +675,13 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     if (foe.thorn) {
       delete foe.thorn;
       ev.push({ e: 'thornEnd', i });
+    }
+    if (!foe.broken && fly && !foe.air && !foe.crust) {
+      delete foe.fell;
+      if (!shell) {
+        foe.air = fly;
+        ev.push({ e: 'soar', i, n: fly });
+      }
     }
     if (foe.broken) ev.push({ e: 'stun', i });
     else if (m.t === 'guard') {
@@ -606,6 +707,16 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     } else if (m.t === 'thorn') {
       foe.thorn = tripGrow(r, s, m.n ?? 0);
       ev.push({ e: 'thorn', i, n: foe.thorn });
+    } else if (shell) {
+      delete foe.air;
+      foe.crust = tripGrow(r, s, crust);
+      ev.push({ e: 'harden', i, n: foe.crust });
+    } else if (m.t === 'gale' && wind === 'tail') {
+      wind = 'head';
+      ev.push({ e: 'gale', i });
+    } else if (m.t === 'gale' || m.t === 'harden') {
+      foe.up += tripGrow(r, s, m.up ?? 0);
+      ev.push({ e: 'foeUp', i, n: foe.up });
     } else if (m.t === 'call') {
       const fallen = tripFallen(r, s);
       if (fallen.length) ev.push({ e: 'call', i });
@@ -627,7 +738,7 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
         let p = s.party.find((q) => q.id === who)!;
         if (p.hp <= 0) p = tripUp(s)[0];
         if (!p) break;
-        const n = tripPower(r, foe);
+        const n = tripPower(r, s, foe);
         const block = Math.min(p.shield, n);
         p.shield -= block;
         p.hp = Math.max(0, p.hp - (n - block));
@@ -687,6 +798,10 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     s.won = false;
     ev.push({ e: 'lose' });
     return;
+  }
+  if (wind) {
+    f.wind = wind;
+    ev.push({ e: 'wind', to: wind });
   }
   beginTurn(r, s);
   ev.push({ e: 'turn' });

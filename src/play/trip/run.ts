@@ -1,4 +1,4 @@
-import { tripCanItem, tripCanUse, tripFallen, tripFoes, tripGrow, tripHits, tripPlay, tripPower, tripReach, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripCanItem, tripCanUse, tripFallen, tripFoes, tripGales, tripGrow, tripGust, tripHits, tripNextWind, tripPlay, tripPower, tripReach, tripSkill, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -133,9 +133,27 @@ export class TripRun {
   reach() {
     return tripReach(this.s).map((x) => x.i);
   }
-  /** 깨울 부하가 없는 call은 힘 올리기로 보인다 */
+  /** 이번과 다음 차례의 바람(다음은 적이 예고한 것까지). 바람이 없는 판이면 null */
+  wind() {
+    const s = this.state;
+    return s?.fight?.wind ? { now: s.fight.wind, next: tripNextWind(this.rules, s), pct: this.rules.steps[s.step].wind ?? 0 } : null;
+  }
+  /** 우리 피해 n에 이번 차례의 바람을 셈한 값 */
+  gust(n: number) {
+    return this.state ? tripGust(this.rules, this.state, n, 'tail') : n;
+  }
+  /** 그 기술로 i번 적을 때리면 한 번마다 들어갈 피해(방패는 빼지 않음) */
+  strike(id: string, i: number) {
+    return tripStrike(this.rules, this.s, id, i);
+  }
+  /** 할 것이 없는 call, gale, harden은 힘 올리기로 보인다 */
   moveOf(foe: TripFoe): TripMove {
     const m = this.rules.foes[foe.kind].moves[foe.move];
+    if (m.t === 'gale' || m.t === 'harden') {
+      const { crust } = this.rules.foes[foe.kind];
+      if (!this.state || (m.t === 'gale' && tripGales(this.rules, this.state, foe))) return m;
+      return m.t === 'harden' && crust && !foe.crust ? { t: 'harden', n: tripGrow(this.rules, this.state, crust) } : { t: 'up', n: tripGrow(this.rules, this.state, m.up ?? 0) };
+    }
     if (m.t === 'call') return this.state && !tripFallen(this.rules, this.state).length ? { t: 'up', n: tripGrow(this.rules, this.state, m.up ?? 0) } : m;
     if (m.hits !== undefined && tripHits(this.rules, foe) !== m.hits) return { ...m, hits: tripHits(this.rules, foe) };
     if (!this.plain || !this.state || (m.n === undefined && m.t !== 'guard')) return m;
@@ -143,7 +161,7 @@ export class TripRun {
   }
   /** 이 적이 한 번에 주는 피해(공격이 아니면 0) */
   power(foe: TripFoe) {
-    return foe.dmg ? tripPower(this.rules, foe) : 0;
+    return foe.dmg ? (this.state ? tripPower(this.rules, this.state, foe) : foe.dmg) : 0;
   }
   line(who: string, slot: 'cry' | 'boss' | 'won' | 'lost' | 'again') {
     const lines = this.words.lines[who];
