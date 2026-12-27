@@ -601,9 +601,11 @@ export class Lights {
   /** 켤지(진하기 > 0, 빛이 있음)에 따라 이미지를 보이고 타이머를 돌리거나 멈춘다. */
   private refresh() {
     const on = this.enabled && !this.indoor && (this.strength > 0 || this.target > 0);
+    const byDay = this.enabled && !this.indoor && this.fixed.some((lit) => lit.look.day);
     for (const lit of this.fixed) {
-      lit.halo.setVisible(on);
-      lit.pool?.setVisible(on);
+      const shown = on || (byDay && !!lit.look.day);
+      lit.halo.setVisible(shown);
+      lit.pool?.setVisible(shown);
     }
     const playerOn = on || (this.enabled && this.indoor);
     for (const slot of this.slots) {
@@ -611,7 +613,7 @@ export class Lights {
       slot.halo.setVisible(shown);
       slot.pool?.setVisible(shown && slot.poolOn);
     }
-    const any = (on && this.fixed.length > 0) || (playerOn && this.slots.some((slot) => slot.key));
+    const any = byDay || (on && this.fixed.length > 0) || (playerOn && this.slots.some((slot) => slot.key));
     const adventure = this.adventure.length > 0;
     this.timer.paused = !(any || adventure);
     this.drawnStrength = -1;
@@ -634,7 +636,7 @@ export class Lights {
       lit.halo.setAlpha(k);
       lit.pool?.setAlpha(k * lit.poolAlpha);
     };
-    if (this.enabled) for (const lit of this.fixed) update(lit);
+    if (this.enabled) for (const lit of this.fixed) update(lit, Math.max(this.strength, lit.look.day ?? 0));
     for (const lit of this.adventure) update(lit);
     if (this.enabled) for (const slot of this.slots) if (slot.key) update(slot, this.playerStrength);
   }

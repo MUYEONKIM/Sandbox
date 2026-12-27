@@ -244,6 +244,8 @@ import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
 import { MIST_SCALE, mistFrame, paintMist } from '../art/mist';
+import { gustArt } from '../art/gust';
+import { StormWalls } from './cliffWall';
 import { BEAM, beamArt, beamSpots, shadeArt, shadeCovers, shadeTint } from '../art/shade';
 import { GLINT_FRAMES, GLINT_MS, GLINT_TONES, glintArt } from '../art/glint';
 import { paintHillSteps } from '../art/terrainArt';
@@ -2005,7 +2007,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      const covers = yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill), builtCells(hillMap(id), map.size), hillMap(id).outland?.flat === true);
+      const covers = yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill), builtCells(hillMap(id), map.size), hillMap(id).outland?.flat === true, hillMap(id).outland?.storm ? new StormWalls(hillMap(id), hillView(map.hill, r)) : null);
       if (hillMap(id).shade) {
         yield;
         yield* shadeCovers(covers, hillMap(id), map.hill, map.size, r);
@@ -2990,6 +2992,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showSteams(hillMap(id));
       this.showGlints(hillMap(id));
       this.showMist(hillMap(id));
+      this.showGusts(hillMap(id));
       this.showFair(hillMap(id));
       this.showFountains(hillMap(id));
     }
@@ -3866,6 +3869,27 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const spots = beamSpots(data, hill, size, viewTurn());
       for (const images of layers) images.forEach((image, i) => image.setPosition(spots[i].x, spots[i].y).setScale(spots[i].reach / BEAM.reach));
     };
+    place();
+    this.viewRelayout.push(place);
+  }
+
+  /** 솟는 바람 자리의 바닥 무늬(art/gust.ts): 바닥 위, 사람 아래에 깔고 화면을 돌리면 자리만 옮긴다. */
+  private showGusts(data: HillMap) {
+    const ends = (data.spots?.lift ?? []).flatMap(({ low, high }) => [low, high]);
+    const { hill } = this.world.map;
+    if (!ends.length || !hill) return;
+    if (!this.textures.exists('__gust')) this.textures.addCanvas('__gust', gustArt());
+    const images = ends.map(([x, y]) => {
+      const image = this.add.image(0, 0, '__gust').setDepth(DEPTH_SHADE);
+      this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: gridToWorld(x + 1, y + 1) }));
+      return image;
+    });
+    this.mapImages.push(...images);
+    const place = () => images.forEach((image, i) => {
+      const [x, y] = ends[i];
+      const at = gridToWorld(x + 1, y + 1);
+      image.setPosition(at.x, at.y - hill.lift(x, y));
+    });
     place();
     this.viewRelayout.push(place);
   }

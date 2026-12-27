@@ -17,7 +17,7 @@ export interface LinkEnd extends HillExit {
  * 아무나 지나지 못하는 이음의 이름. 짝의 셋째 자리에 적는다. 닫혀 있으면 길 끝에 포탈도 이름표도 없다(길과 표지 그림은 그대로 서 있다).
  * 여는 것은 서버가 준 갈 수 있는 지역(PlainMe.open)이다. 여정을 받을 때마다 plainTrip.ts가 setGates로 알리고, 받기 전에는 닫혀 있다.
  */
-export type LinkGate = 'marsh' | 'forest';
+export type LinkGate = 'marsh' | 'forest' | 'cliff';
 const opened = new Set<string>();
 export const gateOpen = (gate: LinkGate): boolean => opened.has(gate);
 /** 열린 이음을 통째로 바꾼다. 달라졌으면 true */
@@ -106,6 +106,13 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   [{ map: 'gladeway', side: 'north', from: 47, width: 3 }, { map: 'thornway', side: 'west', from: 46, width: 3 }],
   [{ map: 'gladeway', side: 'north', from: 8, width: 3 }, { map: 'oldgrove', side: 'south', from: 17, width: 3 }],
   [{ map: 'thornway', side: 'west', from: 11, width: 3 }, { map: 'oldgrove', side: 'east', from: 37, width: 3 }],
+  // 벼랑 맵 넷(2026-12-27)
+  [{ map: 'oldgrove', side: 'north', from: 30, width: 3 }, { map: 'cragfoot', side: 'south', from: 25, width: 3 }, { gate: 'cliff' }],
+  [{ map: 'cragfoot', side: 'west', from: 10, width: 3 }, { map: 'ledgepath', side: 'east', from: 50, width: 3 }],
+  [{ map: 'cragfoot', side: 'north', from: 40, width: 3 }, { map: 'windgap', side: 'south', from: 14, width: 3 }],
+  [{ map: 'ledgepath', side: 'east', from: 28, width: 3 }, { map: 'windgap', side: 'west', from: 30, width: 3 }],
+  [{ map: 'ledgepath', side: 'north', from: 10, width: 3 }, { map: 'cragtop', side: 'south', from: 15, width: 3 }],
+  [{ map: 'windgap', side: 'north', from: 48, width: 3 }, { map: 'cragtop', side: 'east', from: 46, width: 3 }],
 ];
 
 /**

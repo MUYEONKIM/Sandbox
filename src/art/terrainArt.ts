@@ -1,3 +1,4 @@
+import type { StormWalls } from '../game/cliffWall';
 import { TILE_H, TILE_W } from '../config';
 import { MAX_LEVEL, STAIR_STEPS, TERRACE, type HillView, type HillViewCell } from '../game/terrain';
 import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
@@ -78,6 +79,9 @@ const STRIP = 160;
 const SHEET_W = TILE_W * 32;
 /** 한 장으로 묶는 칸 수. 많을수록 장면에 세우는 그림이 줄지만, 내 앞을 흐리게 할 때 같이 흐려지는 폭이 넓어진다. */
 const RUN = 4;
+
+/** 폭풍 구름으로 내려가는 벽의 밝기: under는 0단에서 내려온 px. 아래로 갈수록 어둡다. */
+export const wallDark = (under: number) => 1 - 0.8 * Math.min(1, Math.max(0, (under + 30) / 170));
 
 export function mul(c: number, f: number) {
   const r = Math.min(255, ((c >> 16) & 255) * f);
@@ -548,7 +552,7 @@ function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly nu
  * brim은 월드 칸이 바깥의 넓은 물인지(outland.ts outlandBrim). 맵의 물과 바깥 물 사이를 4픽셀 틈 없이 잇는다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false, walls: StormWalls | null = null): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
   const stairStone = look?.stairs ?? STONE;
   const falls = look?.water.fall;
@@ -876,8 +880,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     // 구멍 둘레는 흙과 바위 테두리만 짧게 내려온다.
     // 돌기둥(look.pillars)은 떠 있지 않다: 섬의 너비와 상관없이 길게 내려가고, 아래로 갈수록 안개빛에 잠긴다.
     const pillar = !pit && look?.pillars === true;
+    // 폭풍 구름 위의 벼랑: 0단 아래와 바깥 벽은 바깥 그림(outlandArt.ts)이 구름과 함께 그린다. 여기서는 사람을 가리는 0단까지만 칠한다.
+    const beside = walls ? Math.max(0, walls.seen(c.vx + (leftSide ? 0 : 1), c.vy + (leftSide ? 1 : 0)) ?? 0) : 0;
     const rock = (pit ? 7 + Math.round(spike * 7) : pillar ? 132 + Math.round(spike * 44) : 9 + Math.round(deepAt * isle.drop * (0.42 + spike * 0.62))) + (level - isle.low) * TERRACE;
-    const end = Y + (c.water ? rock + 46 : rock);
+    const end = Y + (walls ? Math.max(0, level - beside) * TERRACE : c.water ? rock + 46 : rock);
     const haze = pillar ? look!.sky![1] : 0;
     const side = leftSide ? 1 : 2;
     const f = leftSide ? FACE_LEFT : FACE_RIGHT;
@@ -892,6 +898,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       const over = view.at(Math.floor((gu + gv) / 2), Math.floor((gv - gu) / 2));
       if (over && !over.hollow && view.floorTop(over) === 0) continue;
       const rgb = c.water ? mul(fall(along, -k, k, 99, falls), leftSide ? 1 : 0.9) : mul(face(faces[side - 1], along, FACE_H - 1 - (k % FACE_H), k, rock - k + 2, side, snow, k > 10 + ripple(along, 4) * 3, false, look), f * (1 - 0.38 * Math.min(1, k / 70)) * (rock - k < 3 ? 0.72 : 1));
+      if (walls) {
+        put(col, y, mul(face(faces[side - 1], along, FACE_H - 1 - (k % FACE_H), k, 9, side, snow, k > 10 + ripple(along, 4) * 3, false, look), f * wallDark(k - level * TERRACE)));
+        continue;
+      }
       if (pillar) {
         // 밑동 3분의 1은 안개에 녹는다: 점점 안개빛이 되고 끝은 성기게 흩어진다.
         const sunk = (k - (rock - 64)) / 64;
@@ -906,6 +916,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     }
   };
 
+  const planks = look?.ropes ?? { boards: PLANK, end: PLANK_END, rope: ROPE, post: POST };
   /** 흔들다리 한 칸: 물에 지는 그늘, 틈이 벌어진 널, 양쪽으로 늘어진 밧줄 난간, 두 끝의 말뚝. 널 사이로는 밑의 물이 비친다. */
   const paintDeck = (c: HillViewCell, put: Put) => {
     const alongU = (view.hill.crossingAxis(c.x, c.y) === 'x') === (view.r % 2 === 0);
@@ -937,7 +948,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const ragged = hash2(board, 5) * 0.09;
         if ((far && across < ragged) || (near && across > 1 - ragged)) continue;
         if (along - Math.floor(along) < 0.2) continue;
-        let rgb = PLANK[Math.floor(hash2(board, 23) * PLANK.length)];
+        let rgb = planks.boards[Math.floor(hash2(board, 23) * planks.boards.length)];
         if (along - Math.floor(along) > 0.8) rgb = mul(rgb, 1.12);
         if (hash2(col + c.vx * 32, row + c.vy * 16) > 0.94) rgb = mul(rgb, 0.8);
         if (snow && hash2(col + c.vx * 32, row + c.vy * 16) > 0.35) rgb = mix(rgb, FROST, 0.5);
@@ -950,14 +961,14 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       if (back ? !far : !near) continue;
       const y = p.y + line - high;
       // 앞쪽은 널 끝의 두께가 보인다.
-      if (!back) for (let k = 1; k <= 2; k++) put(col, y + k, k === 1 ? PLANK_END : mul(PLANK_END, 0.75));
+      if (!back) for (let k = 1; k <= 2; k++) put(col, y + k, k === 1 ? planks.end : mul(planks.end, 0.75));
       const rise = Math.round(ROPE_HIGH - (ROPE_HIGH - ROPE_LOW) * 4 * where * (1 - where));
       // 밧줄을 널에 매단 줄: 한 칸에 둘
-      if (Math.floor(t * 16) % 8 === 4) for (let k = 1; k < rise; k++) put(col, y - k, ROPE[1]);
-      put(col, y - rise, snow ? FROST : ROPE[0]);
-      put(col, y - rise + 1, ROPE[1]);
+      if (Math.floor(t * 16) % 8 === 4) for (let k = 1; k < rise; k++) put(col, y - k, planks.rope[1]);
+      put(col, y - rise, snow ? FROST : planks.rope[0]);
+      put(col, y - rise + 1, planks.rope[1]);
       const end = Math.min(before + t, after + 1 - t) * 16;
-      if (end < 3) for (let k = 0; k < POST_UP; k++) put(col, y - k, k === POST_UP - 1 ? (snow ? FROST : POST[2]) : POST[end < 1 || end >= 2 ? 1 : 0]);
+      if (end < 3) for (let k = 0; k < POST_UP; k++) put(col, y - k, k === POST_UP - 1 ? (snow ? FROST : planks.post[2]) : planks.post[end < 1 || end >= 2 ? 1 : 0]);
     }
   };
 
@@ -1150,7 +1161,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       }
     }
   }
-  if (isles) {
+  if (isles && !walls) {
     yield* paintClouds(dst, W, H, look!.sky!, pack, left);
     yield;
   }

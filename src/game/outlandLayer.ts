@@ -82,7 +82,7 @@ export class OutlandLayer {
     const { width: screenW, height: screenH } = this.scene.scale;
     const width = Math.ceil(Math.max(rect.width + this.pad.x * 2, Math.min(screenW, 2560)) / 2) * 2;
     const height = Math.ceil(Math.max(rect.height + this.pad.y * 2, Math.min(screenH, 1440)) / 2) * 2;
-    return { left: Math.round(rect.left + rect.width / 2 - width / 2), top: Math.round(rect.height / 2 - height / 2), width, height };
+    return { left: Math.round(rect.left + rect.width / 2 - width / 2), top: Math.round(rect.height / 2 - height / 2), width, height, covers: screenW <= width && screenH <= height };
   }
 
   /** 농장의 그림 범위: 맵 틀 46칸에 FARM_VIEW_PAD, 큰 화면에서는 배율 1에 보이는 만큼 */

@@ -865,6 +865,36 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (bits & 8) best = Math.min(best, y + 1 - gy);
     return best;
   }, used, (x, y) => (under[x + y * size] ? undefined : 1));
+  // 턱의 윗가장자리까지의 거리(겉모습이 쓰겠다고 한 맵만): 낮은 이웃이나 하늘과 맞닿은 변까지
+  const lipSides = look?.lips
+    ? (x: number, y: number) => {
+        let bits = 0;
+        if (hill.slopeAt(x, y)) return bits;
+        sides.forEach(([dx, dy], k) => {
+          const nx = x + dx;
+          const ny = y + dy;
+          const off = nx < 0 || ny < 0 || nx >= size || ny >= size || hill.isOutside(nx, ny);
+          if (off || (!hill.canCross(x, y, dx, dy) && levelOf(nx, ny) < levelOf(x, y))) bits |= 1 << k;
+        });
+        return bits;
+      }
+    : null;
+  let lipCell = -1;
+  let lipBits = 0;
+  const lipAt = (gx: number, gy: number) => {
+    const x = Math.floor(gx);
+    const y = Math.floor(gy);
+    if (x + y * size !== lipCell) {
+      lipCell = x + y * size;
+      lipBits = lipSides!(x, y);
+    }
+    let best = 1;
+    if (lipBits & 1) best = Math.min(best, gx - x);
+    if (lipBits & 2) best = Math.min(best, x + 1 - gx);
+    if (lipBits & 4) best = Math.min(best, gy - y);
+    if (lipBits & 8) best = Math.min(best, y + 1 - gy);
+    return best;
+  };
   // 얼음 가장자리는 다른 재질보다 매끈하게 굽이친다.
   const pond = deep ? soils.filter(([soil]) => soil === 'ice') : [];
   if (deep) yield;
@@ -1086,6 +1116,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     // 돌다리 윗면은 물 위에 높이 걸려 있어 물가로 치지 않는다.
     point.near = over ? 9 : shore.at(gx, gy) + w * 0.5;
     point.foot = over ? 1 : foot.at(gx, gy) + w * 0.4;
+    if (lipSides) point.lip = over ? 1 : lipAt(gx, gy);
     point.path = pathHalf - first.d.at(gx, gy) - w;
     point.wide = meadow.at(gx, gy);
     point.fine = clover.at(gx, gy);
