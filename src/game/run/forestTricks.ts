@@ -184,21 +184,27 @@ function moon(desk: TrickDesk, path: NonNullable<TrickDesk['spots']['moon']>['pa
   const beam = desk.fx.moonbeam(MOON_WIDE);
   let t = 0;
   let at = moonAt(path, 0);
-  beam(at.x + 0.5, at.y + 0.5);
+  beam.to(at.x + 0.5, at.y + 0.5);
   const over = (i: number) => {
     const [x, y] = desk.spots.chests![i].at;
     return Math.hypot(at.x - x, at.y - y) <= MOON_R;
   };
-  /** 비친 상자는 그늘 빛깔을 벗는다. 바뀔 때만 고친다 */
+  /** 비친 상자는 그늘 빛깔을 벗고 둘레와 뚜껑이 밝아진다. 바뀔 때만 고친다 */
   let bright = -1;
+  let dim: (() => void) | null = null;
   const shades = new Map<Phaser.GameObjects.Image, number>();
   const show = (i: number) => {
     if (i === bright) return;
     bright = i;
     shades.forEach((tint, image) => image.active && image.setTint(tint));
     shades.clear();
-    if (i < 0) return;
-    for (const image of desk.host.prop(...desk.spots.chests![i].at)?.images() ?? []) {
+    dim?.();
+    dim = null;
+    beam.dwell(i >= 0);
+    const prop = i < 0 ? undefined : desk.host.prop(...desk.spots.chests![i].at);
+    if (!prop) return;
+    dim = desk.fx.moonlit(prop, ...desk.spots.chests![i].at);
+    for (const image of prop.images()) {
       shades.set(image, image.tintTopLeft);
       image.clearTint();
     }
@@ -211,10 +217,17 @@ function moon(desk: TrickDesk, path: NonNullable<TrickDesk['spots']['moon']>['pa
   });
   return {
     update(_now, passed) {
-      if (desk.held()) return;
+      if (desk.held()) {
+        // 열린 그림은 꼴이 다르다. 뚜껑이 열리면 둘레의 빛만 걷는다.
+        if (dim && desk.host.prop(...desk.spots.chests![bright].at)?.images()[0]?.texture.key.includes('-open')) {
+          dim();
+          dim = null;
+        }
+        return;
+      }
       t += passed;
       at = moonAt(path, t);
-      beam(at.x + 0.5, at.y + 0.5);
+      beam.to(at.x + 0.5, at.y + 0.5);
       show(desk.spots.chests!.findIndex((_, i) => over(i)));
     },
     lucky: over,
@@ -222,6 +235,7 @@ function moon(desk: TrickDesk, path: NonNullable<TrickDesk['spots']['moon']>['pa
 }
 
 export const FOREST_TRICKS: LandTricks = {
+  softShadow: true,
   make(desk) {
     const { spots, kind, name } = desk;
     if (spots.log) {
