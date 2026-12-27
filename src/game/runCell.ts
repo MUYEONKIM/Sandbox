@@ -323,7 +323,7 @@ export class RunCell {
           };
           if (this.trick?.choose) {
             await this.trick.choose(i, () => (sound.play('run_chest'), window.setTimeout(() => !this.dead && lid(), LID_MS)), false);
-            await nap(CHEST_MS);
+            await nap(LID_MS + CHEST_MS);
             return true;
           }
           lid();
