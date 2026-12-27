@@ -102,8 +102,8 @@ export interface HillRoad {
   half: number;
 }
 
-/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임) */
-export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass';
+/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임), glow 땅과 물에 스민 불빛(늪의 겉모습만). 늪의 겉모습에서 gravel은 고인 웅덩이를 비우고 물가의 진흙을 좁히는 자리다 */
+export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass' | 'glow';
 
 /**
  * 문으로 드나드는 건물(2026-12-24 건물 틀). 시작마을 건물과 같은 방식으로 선다: 네 방향 그림, 이름표, 굴뚝 연기, 문 앞에서 걸어 들어가는 문.

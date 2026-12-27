@@ -80,6 +80,7 @@ export function bog(name: string, tone: keyof typeof BOGS, { leave, seed, lakes,
       flat: true,
       roads: leave,
       stillWaters: true,
+      smooth: true,
       waters: lakes.map(([x, y, r]) => ({ lake: [x, y], r })),
     },
   };

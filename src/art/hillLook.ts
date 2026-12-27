@@ -44,6 +44,8 @@ export interface LookPoint {
   /** 적은 맵만 채운다(화산 기슭의 유황, 육각 바위 바닥 등) */
   sand?: boolean;
   gravel?: boolean;
+  /** 불빛이 땅에 스민 정도 0~1(토질 glow를 적은 맵만) */
+  warm?: number;
   /** 쌓은 벽 칸의 종류(hillMaps.ts built). 적지 않은 맵은 채우지 않는다. */
   built?: number;
   /** 이 칸을 덮는 둥근 돌마당(hillMaps.ts plazas)의 가운데와 반지름(칸). 없으면 null */
@@ -70,6 +72,10 @@ export interface WaterPoint {
   grass: number;
   /** 둘레의 땅 비율 0~1 (softShore를 켠 겉모습만) */
   land?: number;
+  /** 불빛이 물에 비친 정도 0~1(토질 glow를 적은 맵만) */
+  warm?: number;
+  /** 토질 gravel이 덮는지(적은 맵만) */
+  gravel?: boolean;
   /** bed가 물이 아닌 바닥(드러난 자갈)을 칠했으면 true로 적는다. 그 픽셀에는 물결을 얹지 않는다. */
   dry?: boolean;
 }

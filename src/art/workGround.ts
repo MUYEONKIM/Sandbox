@@ -809,6 +809,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const sand = soilAt('sand');
   const gravel = soilAt('gravel');
   if (sand || gravel) yield;
+  const ember = soilAt('glow');
+  if (ember) yield;
   /** 모래밭의 한 픽셀(모래도 자갈도 아니면 −1). 물에 닿는 자리는 젖어 어둡다. */
   const beach = (gx: number, gy: number, sx: number, sy: number, blur: number, near: number): Color => {
     const stony = gravel !== null && gravel.at(gx, gy) > 0.3 + blur;
@@ -1125,6 +1127,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     point.dirt = dirt !== null && dirt.at(gx, gy) > 0.3 + blur;
     point.sand = sand !== null && sand.at(gx, gy) > 0.3 + blur;
     point.gravel = gravel !== null && gravel.at(gx, gy) > 0.3 + blur;
+    if (ember) point.warm = Math.max(0, Math.min(1, ember.at(gx, gy) / 2));
     if (landShare) point.land = over ? 1 : landShare.at(gx, gy);
     if (plazas.length) point.court = plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
     if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
@@ -1183,6 +1186,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
       wetAt.stone = stone ? stone.at(gx, gy) : -99;
       wetAt.grass = lawn ? lawn.at(gx, gy) : -99;
       wetAt.dry = false;
+      if (gravel) wetAt.gravel = gravel.at(gx, gy) > 0.3;
+      if (ember) wetAt.warm = Math.max(0, Math.min(1, ember.at(gx, gy) / 2));
       if (landShare) wetAt.land = landShare.at(gx, gy);
       c = bed(wetAt);
       if (wetAt.dry) return c;

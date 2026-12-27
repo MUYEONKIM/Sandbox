@@ -76,6 +76,8 @@ export interface Outland {
   bank?: true;
   /** 넓은 물이 맵 테두리를 따라 번지지 않게 한다(2026-12-25 강변: 강이 맵 옆으로만 이어지고 둑을 돌아 도랑처럼 감기지 않게). */
   stillWaters?: true;
+  /** flat과 함께 쓴다. 바깥 땅을 네 칸 네모 단위로 높이고 넓은 물가는 높이지 않는다. 적지 않으면 대각으로 이어진 칸들이 곧은 기둥처럼 솟아 보일 수 있다(2026-12-27 늪의 작은 맵). */
+  smooth?: true;
   /** 바깥 땅의 단과 숲이 놓이는 모양을 맵마다 다르게 하는 값(적지 않으면 0). 크기와 자료가 비슷한 작은 맵들이 같은 자리로 보이지 않게 한다(2026-12-27). */
   seed?: number;
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
@@ -511,6 +513,25 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       plan.snow[k] = clamp01(snow * 1.25 + (level - 3) * 0.14 * (snow > 0 ? 1 : 0)) * 255;
     }
     if (j % 24 === 23) yield;
+  }
+  if (base && out.smooth) {
+    // 네 칸 네모마다 그 안에서 가장 덜 높아진 만큼만 높인다. 물이나 맵에 닿은 네모는 높이지 않는다.
+    const step = 4;
+    for (let j = 1; j + step < span; j += step) {
+      for (let i = 1; i + step < span; i += step) {
+        let up = 9;
+        for (let b = -1; b <= step; b++) for (let a = -1; a <= step; a++) {
+          const k = i + a + (j + b) * span;
+          if (land[k] || wet[k]) up = 0;
+          else if (a >= 0 && b >= 0 && a < step && b < step) up = Math.min(up, levels[k] - base[k]);
+        }
+        for (let b = 0; b < step; b++) for (let a = 0; a < step; a++) {
+          const k = i + a + (j + b) * span;
+          if (!land[k] && !wet[k]) levels[k] = base[k] + Math.max(0, up);
+        }
+      }
+    }
+    yield;
   }
   // 한 칸짜리 돌출과 구덩이는 이웃 단으로 고른다.
   for (let pass = 0; pass < 2; pass++) {
