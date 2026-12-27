@@ -442,6 +442,8 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   city.push(...waySprites(id).map(({ sprite }) => sprite));
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
   city.push(...trees.map(({ sprite }) => capOff(sprite)).filter((name): name is SpriteName => name !== null));
+  // 물막이를 연 뒤의 그림과 물이 빠진 자리의 진흙(ruin/ms-mud: 한 칸)
+  if (run?.sluice) city.push(run.sluice.turned, 'ruin/ms-mud');
   const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {})].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

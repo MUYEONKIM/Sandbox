@@ -2778,6 +2778,7 @@ const NAMES = [
   'ruin/ms-half-b',
   'ruin/ms-lamp-a',
   'ruin/ms-lamp-b',
+  'ruin/ms-mud',
   'ruin/ms-reeds-a',
   'ruin/ms-reeds-b',
   'ruin/ms-reeds-c',

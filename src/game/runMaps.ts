@@ -1,4 +1,5 @@
 import type { HillMap } from './hillMaps';
+import { RUN_MARSH } from './run/marsh';
 import { RUN_PLAIN } from './run/plain';
 
 /**
@@ -6,7 +7,7 @@ import { RUN_PLAIN } from './run/plain';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -44,6 +45,14 @@ export interface RunSpots {
   seats?: readonly { at: RunCell; face: RunCell }[];
   pack?: { at: RunCell; stand: RunCell };
   tent?: { cells: readonly RunCell[]; stand: RunCell };
+  /** 물결이 차례로 도는 물 칸들(한 바퀴, 끝에서 처음으로 이어진다). 칸마다 바로 옆에 걸을 수 있는 땅이 있다. foe.at은 그 가운데 들어서는 칸에서 가까운 물 칸이다. */
+  ripple?: { water: readonly RunCell[] };
+  /** 물막이: 놓인 자리(두 칸의 위쪽 귀퉁이), 닫힌 그림(맵의 props에 서 있다)과 열린 그림, 돌리는 사람이 서는 칸, 물이 빠질 칸들 */
+  sluice?: { at: RunCell; sprite: RunThing['sprite']; turned: RunThing['sprite']; stand: RunCell; pool: readonly RunCell[] };
+  /** 징검돌: 들어온 쪽 끝 칸 a, 건너편 끝 칸 b, 그 사이의 돌이 놓인 물 칸들(a 쪽부터). 돌 그림은 맵의 trees에 있다. */
+  stones?: { a: readonly RunCell[]; b: readonly RunCell[]; over: readonly RunCell[] };
+  /** 떠다니는 불빛이 처음 떠 있는 칸(물 위) */
+  wisp?: { rest: RunCell };
 }
 
 /** 낯선 곳의 맵에 이 이야기의 물건을 세운다. 맵에 들어가기 전에 부른다. 그 이야기가 없는 맵이면 false */
