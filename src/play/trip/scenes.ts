@@ -1,3 +1,4 @@
+import { FEEL, type Tier } from './feel';
 import type { Art, Spark, Vfx } from './vfx';
 
 /**
@@ -40,6 +41,11 @@ const VENOM: Hue = [0xf2ffb0, 0x5f9a1c];
 const GHOST: Hue = [0xf0fbff, 0x6f8fc0];
 const DUST: Hue = [0xe8d8c0, 0x6e5a48];
 const WATER: Hue = [0xf2ffff, 0x4f8f9c];
+/** 밝은 하늘과 들판 앞에서 효과가 읽히게 뒤에 까는 어두운 빛깔. 효과의 색을 따라간다 */
+const DUSK: Hue = [0x1c1a44, 0x100e2a];
+const SOIL: Hue = [0x2c160b, 0x1c0d06];
+const DEEP: Hue = [0x0c2438, 0x081828];
+const MOSS: Hue = [0x0c2e2a, 0x071d1b];
 
 /** bits 그림의 칸 */
 const GLINT = 0, SIX = 1, STREAK = 2, EMBER = 3, ROCK = [4, 5], ICE = [6, 7], SHARD = [8, 9], DROP = 10, BEAD = 11, TONGUE = 12, CURL = 13, BUBBLE = 14, SPLAT = 15, FLAKE = 16, FEATHER = 17, PETAL = 18, ASH = 19, SLIVER = 20, METAL = 21, DOT = 22, CROSS = 23;
@@ -53,6 +59,10 @@ export type Scenes = ReturnType<typeof scenes>;
 /** view: 화면의 너비와 높이, 들판의 바닥(아래 칸의 위쪽) */
 export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number }) {
   const put = (art: Art, [hot, cool]: Hue, s: Omit<Spark, 'art' | 'hot' | 'cool'>) => v.add({ art, hot, cool, ...s });
+  /** 튀는 조각의 수(배): 한 대의 세기마다(feel.ts) */
+  let dense = 1;
+  /** 터지는 동안만 바로 뒤를 어둡게 하는 얼룩. 늘 어둡지 않게 짧게 쓴다 */
+  const shade = (x: number, y: number, w: number, h: number, o: { ms?: number; a?: number; wait?: number; hue?: Hue } = {}) => put('smoke', o.hue ?? SOIL, { n: 3, x, y, w: w * 1.25, h: h * 1.25, ms: o.ms ?? 420, wait: o.wait, a: o.a ?? 0.62, turn: rnd(-20, 20), grow: [0.85, 1.05], fade: [0.08, 0.5], cover: 1 });
   /** 화면을 꽉 채울 때의 크기 */
   const full = () => {
     const { W, floor } = view();
@@ -65,7 +75,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   /** 사방으로 튀는 것들. dir과 wide는 도 */
   function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number } = {}) {
     const { dir = -90, wide = 360, fast = [220, 760], g = 900, big = [26, 66], ms = [420, 820], along = false, wait = 0, cover = 0.85, from = 10, drag = 2.2 } = o;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < Math.round(n * dense); i++) {
       const a = ((dir + rnd(-wide / 2, wide / 2)) * Math.PI) / 180;
       const f = rnd(...fast);
       const w = rnd(...big);
@@ -74,11 +84,11 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     }
   }
   /** 떠오르거나 내리는 것들: 자리는 네모 안 */
-  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number } = {}) {
-    const { vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70 } = o;
+  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number] } = {}) {
+    const { vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70, g, fade = [0.2, 0.5] } = o;
     for (let i = 0; i < n; i++) {
       const w = rnd(...big);
-      put('bits', hue, { n: one(bit), x: b.x + rnd(-0.5, 0.5) * b.w, y: b.y + rnd(-0.5, 0.5) * b.h, w, ms: rnd(...ms), wait: wait + rnd(0, late), turn: rnd(-40, 40), spin: rnd(-spin, spin), vx: rnd(...vx), vy: rnd(...vy), a, grow: [0.5, 1], fade: [0.2, 0.5] });
+      put('bits', hue, { n: one(bit), x: b.x + rnd(-0.5, 0.5) * b.w, y: b.y + rnd(-0.5, 0.5) * b.h, w, ms: rnd(...ms), wait: wait + rnd(0, late), turn: rnd(-40, 40), spin: rnd(-spin, spin), vx: rnd(...vx), vy: rnd(...vy), g, a, grow: [0.5, 1], fade });
     }
   }
   /** 기를 모은다: 둘레에서 한 점으로 */
@@ -95,6 +105,8 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   function arc(n: number, hue: Hue, x: number, y: number, w: number, turn: number, o: { wait?: number; tall?: number; flip?: boolean; ms?: number; bare?: boolean } = {}) {
     const { wait = 0, tall = 0.42, flip = false, ms = 380, bare = false } = o;
     const at = { n, x, y, turn, flip, wipe: 0.26, fade: [0, 0.3] as [number, number] };
+    // 어두운 테: 밝은 하늘 앞에서도 획의 끝까지 보인다. 화면을 덮는 큰 획(bare)은 겹쳐 흐려지니 넣지 않는다
+    if (!bare) put('slash', DEEP, { ...at, w: w * 1.03, h: w * tall * 1.22, ms: ms * 1.1, wait, a: 0.8, cover: 1 });
     put('slash', hue, { ...at, w: w * 1.08, h: w * tall * 1.25, ms: ms * 1.45, wait: wait + 46, a: 0.4, cover: 0.2, dry: 0.5 });
     put('slash', hue, { ...at, w, h: w * tall, ms, wait, cover: 0.7, dry: 0.3 });
     if (!bare) put('slash', [0xffffff, 0xffffff], { ...at, w: w * 0.97, h: w * tall * 0.5, ms: ms * 0.5, wait, cover: 0.8 });
@@ -190,6 +202,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     aid(_c, t) {
       const b = mid(t);
+      shade(b.x, footOf(b) * 0.5, Math.max(260, b.w * 3), footOf(b) * 1.2, { ms: 700, a: 0.55, hue: MOSS });
       beam(0, LEAF, b.x, footOf(b) + 10, Math.max(190, b.w * 2.3), { ms: 820, a: 0.85 });
       const { W, floor } = view();
       drift(16, [FEATHER, PETAL], LEAF, { x: W / 2, y: floor * 0.3, w: W, h: floor * 0.6 }, { vy: [90, 260], late: 300, big: [28, 62] });
@@ -212,12 +225,14 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     chart(c) {
       const { W, floor } = view();
+      // 별자리 뒤로만 잠깐 밤이 내린다
+      for (const k of [-1, 0, 1]) put('smoke', DUSK, { n: 3, x: W / 2 + k * Math.min(W, 900) * 0.28, y: floor * (0.34 - k * 0.05), w: Math.min(W, 900) * 0.62, h: floor * 0.85, ms: 760, turn: k * 25, a: 0.72, grow: [0.9, 1.05], fade: [0.12, 0.5], cover: 1 });
       put('halo', NIGHT, { x: c.x, y: c.y, w: 230, ms: 900, spin: 90, grow: [0.6, 1], fade: [0.15, 0.4] });
       // 별자리: 별이 하나씩 켜지고 선이 이어진다
       const p = [[-0.36, 0.5], [-0.2, 0.28], [-0.05, 0.4], [0.1, 0.18], [0.24, 0.36], [0.38, 0.22]].map(([x, y]) => [W / 2 + x * Math.min(W, 900), y * floor]);
       p.forEach(([x, y], i) => {
-        put('bits', i % 2 ? GOLD : NIGHT, { n: i % 2 ? SIX : GLINT, x, y, w: 120, ms: 900 - i * 40, wait: i * 46, spin: 40, grow: [0.2, 1], fade: [0.1, 0.45] });
-        if (i) line(NIGHT, p[i - 1][0], p[i - 1][1], x, y, 44, { wait: i * 46, ms: 760 - i * 40, wipe: 0.2 });
+        put('bits', i % 2 ? GOLD : NIGHT, { n: i % 2 ? SIX : GLINT, x, y, w: 150, ms: 900 - i * 40, wait: i * 46, spin: 40, grow: [0.2, 1], fade: [0.1, 0.45] });
+        if (i) line(NIGHT, p[i - 1][0], p[i - 1][1], x, y, 60, { wait: i * 46, ms: 760 - i * 40, wipe: 0.2 });
       });
     },
     pick(c, t, ms) {
@@ -236,11 +251,12 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     gale() {
       const { W, floor } = view();
-      for (let i = 0; i < 9; i++) {
-        const y = floor * (0.08 + i * 0.105);
-        put('gust', i % 3 ? FROST : GHOST, { x: 0, y: 0, w: rnd(70, 150), ms: rnd(560, 820), wait: i * 42, wipe: 0.42, a: 0.85, cover: 0.8, path: (u, k) => [W * (-0.15 + u * 1.3), y + Math.sin(u * 5 + i * 1.3 + k * 4) * floor * 0.05] });
+      shade(W / 2, floor * 0.5, W * 0.95, floor * 0.9, { ms: 1050, a: 0.8, hue: DEEP });
+      for (let i = 0; i < 7; i++) {
+        const y = floor * (0.08 + i * 0.135);
+        put('gust', i % 3 ? FROST : GHOST, { x: 0, y: 0, w: rnd(90, 170), ms: rnd(560, 820), wait: i * 54, wipe: 0.42, a: 0.85, cover: 0.8, path: (u, k) => [W * (-0.15 + u * 1.3), y + Math.sin(u * 5 + i * 1.3 + k * 4) * floor * 0.05] });
       }
-      for (let i = 0; i < 46; i++) put('bits', FROST, { n: i % 4 ? FLAKE : one(ICE), x: rnd(-0.5, 0.35) * W, y: rnd(-0.05, 1) * floor, w: rnd(12, 44), ms: rnd(700, 1100), wait: rnd(0, 380), vx: rnd(0.9, 1.7) * W, vy: rnd(-40, 160), spin: rnd(-300, 300), fade: [0.1, 0.3] });
+      for (let i = 0; i < 32; i++) put('bits', FROST, { n: i % 4 ? FLAKE : one(ICE), x: rnd(-0.5, 0.35) * W, y: rnd(-0.05, 1) * floor, w: rnd(16, 50), ms: rnd(700, 1100), wait: rnd(0, 380), vx: rnd(0.9, 1.7) * W, vy: rnd(-40, 160), spin: rnd(-300, 300), fade: [0.1, 0.3] });
     },
     pan(c, t, ms) {
       const b = mid(t);
@@ -263,6 +279,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   const hits: Record<string, Hit> = {
     cut(b) {
       const s = size(b);
+      shade(b.x, b.y, s * 1.1, s * 0.8, { ms: 340, a: 0.4, hue: DEEP });
       arc(0, SILVER, b.x, b.y, s * 1.55, -28);
       boom(SILVER, b.x, b.y, s * 0.72, { ms: 280 });
       spray(14, [STREAK, SLIVER], SILVER, b.x, b.y, { dir: -28, wide: 70, along: true });
@@ -276,6 +293,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       spray(12, STREAK, SILVER, b.x, b.y, { along: true, fast: [400, 1100] });
       if (!last) return;
       // 마지막 십자
+      shade(b.x, b.y, f * 1.2, f, { wait: 40, ms: 460, a: 0.65, hue: DEEP });
       arc(5, SILVER, b.x, floor * 0.5, f * 1.3, 43, { wait: 40, tall: 0.24, ms: 460, bare: true });
       arc(5, SILVER, b.x, floor * 0.5, f * 1.3, -43, { wait: 95, tall: 0.24, ms: 460, flip: true, bare: true });
       boom(SILVER, b.x, b.y, f * 0.62, { wait: 100, ms: 420 });
@@ -285,12 +303,14 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     pour(b) {
       const s = size(b);
+      shade(b.x, b.y - s * 0.1, s * 1.55, s * 1.6, { ms: 720, a: 0.75 });
       put('splash', CREAM, { x: b.x, y: b.y + s * 0.05, w: s * 1.3, h: s * 1.5, ms: 520, fade: [0, 0.2], cover: 0.7 });
       for (let i = 0; i < 3; i++) smoke(STEAM, b.x + (i - 1) * s * 0.3, b.y - s * 0.1, s * rnd(0.6, 0.85), { wait: 50 + i * 50, vy: -170, a: 0.55, ms: 760 });
       spray(18, [DROP, BEAD], CREAM, b.x, b.y, { dir: -90, wide: 200, along: true, g: 1500, cover: 0.7 });
     },
     hammer(b) {
       const s = size(b);
+      shade(b.x, footOf(b) - s * 0.3, s * 1.4, s * 1.1, { a: 0.7 });
       const y = footOf(b);
       put('crack', MOLTEN, { x: b.x, y: y + 6, w: s * 1.9, h: s * 0.5, ms: 760, grow: [0.6, 1], fade: [0, 0.6], dry: 0.6, cover: 0.8 });
       boom(MOLTEN, b.x, y - s * 0.12, s * 0.95);
@@ -301,6 +321,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     forge(b) {
       const s = size(b);
+      shade(b.x, b.y, full() * 0.85, full() * 0.8, { ms: 560, a: 0.7 });
       const f = full();
       const y = footOf(b);
       flash(MOLTEN, 0.42);
@@ -317,6 +338,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     point(b) {
       const s = size(b);
+      shade(b.x, b.y - b.h * 0.12, s * 1.05, s * 1.05, { ms: 460, a: 0.6, hue: DEEP });
       const y = b.y - b.h * 0.12;
       flare(GLASS, b.x, y, s * 0.95);
       boom(GLASS, b.x, y, s * 0.5, { ms: 280 });
@@ -325,6 +347,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     dose(b) {
       const s = size(b);
+      shade(b.x, b.y, full() * 0.95, full() * 0.9, { ms: 1000, a: 0.75, hue: MOSS });
       const f = full();
       const { W, floor } = view();
       flash(MINT, 0.26);
@@ -340,6 +363,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     ray(b) {
       const s = size(b);
+      shade(b.x, footOf(b) - s * 0.45, s * 1.4, s * 1.4, { a: 0.62, hue: DUSK });
       const y = footOf(b);
       beam(0, NIGHT, b.x, y, s * 1.05, { ms: 480 });
       beam(1, GOLD, b.x, y, s * 0.6, { ms: 360 });
@@ -359,18 +383,21 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       if (!n) flash(NIGHT, 0.3, 60);
       if (!last) return;
       const f = full();
+      shade(x, y, f * 1.1, f * 1.1, { wait: 70, ms: 520, a: 0.65, hue: DUSK });
       flare(GOLD, x, y, f, { wait: 90, ms: 520 });
       put('halo', NIGHT, { x, y, w: f, ms: 700, wait: 90, spin: 70, grow: [0.3, 1.2], fade: [0, 0.6] });
       spray(26, [GLINT, SIX], GOLD, x, y, { wait: 90, fast: [300, 1200], g: 350, big: [20, 60], ms: [600, 1100] });
     },
     pick(b, n) {
       const s = size(b);
+      if (!n) shade(b.x, b.y, s * 1.3, s * 1.2, { ms: 480, a: 0.55, hue: DEEP });
       arc(n ? 3 : 1, FROST, b.x, b.y, s * 1.4, n ? 38 : -42, { flip: !!n });
       put('ice', FROST, { x: b.x + (n ? 0.16 : -0.14) * s, y: b.y + s * 0.42, foot: 0.86, w: s * 0.95, h: s * 1.15, ms: 560, turn: n ? 14 : -12, fade: [0, 0.2], cover: 0.8 });
       spray(14, [...ICE, SLIVER], FROST, b.x, b.y, { fast: [260, 900], g: 1400, big: [18, 46], cover: 0.8 });
     },
     rope(b) {
       const s = size(b);
+      shade(b.x, b.y, s * 1.35, s * 1.15, { ms: 460, a: 0.6 });
       boom(HEMP, b.x, b.y, s);
       put('crest', DUST, { x: b.x, y: footOf(b), w: s * 1.8, ms: 560, grow: [0.5, 1.1], fade: [0, 0.6], cover: 0.8 });
       for (const k of [-1, 1]) line(HEMP, b.x - k * s * 0.8, b.y - s * 0.3, b.x + k * s * 0.8, b.y + s * 0.3, 40, { ms: 300 });
@@ -378,7 +405,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     gale(b, n) {
       const s = size(b);
-      if (!n) flash(FROST, 0.3);
+      if (!n) flash(FROST, 0.2);
       put('ice', FROST, { x: b.x, y: footOf(b) + 10, foot: 0.86, w: s * 1.5, h: Math.min(s * 1.9, b.h * 1.5), ms: 820, fade: [0, 0.2], cover: 0.8 });
       boom(FROST, b.x, b.y, s * 0.9);
       smoke(GHOST, b.x, footOf(b) - 20, s * 1.3, { ms: 900, vx: 160, a: 0.6 });
@@ -386,6 +413,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     pan(b) {
       const s = size(b);
+      shade(b.x, b.y, s * 1.3, s * 1.3, { ms: 460, a: 0.6 });
       boom(FLAME, b.x, b.y, s * 1.1);
       // 쇠 울림: 겹겹의 고리
       for (let i = 0; i < 3; i++) put('foe', IRON, { n: 3, x: b.x, y: b.y, w: s * (1.1 + i * 0.3), h: s * (1.1 + i * 0.3), ms: 420, wait: i * 55, turn: i * 40, grow: [0.3, 1.1], fade: [0, 0.6], a: 0.8 - i * 0.2 });
@@ -393,6 +421,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     flame(b, n) {
       const s = size(b);
+      if (!n) shade(view().W / 2, view().floor * 0.6, view().W * 0.9, view().floor * 0.9, { ms: 640, a: 0.6 });
       const y = footOf(b);
       if (!n) flash(FLAME, 0.36);
       fire(FLAME, b.x, y + 20, s * 1.6, Math.min(y, b.h * 1.7), { ms: 860 });
@@ -418,6 +447,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     shot([b]) {
       const { W, floor } = view();
       // 들판의 아래에서 커피가 왕관처럼 솟는다
+      shade(W / 2, floor * 0.8, W * 1.1, floor * 0.8, { ms: 560, a: 0.7 });
       put('splash', COFFEE, { x: W / 2, y: floor * 0.86, w: Math.min(W * 1.1, floor * 1.5), h: floor * 1.25, ms: 680, fade: [0, 0.25], cover: 0.95 });
       for (let i = 0; i < 4; i++) smoke(STEAM, W * (0.2 + i * 0.2), floor * 0.7, floor * 0.36, { wait: 120 + i * 40, vy: -210, a: 0.5, ms: 850 });
       spray(24, [DROP, BEAD], COFFEE, W / 2, floor * 0.85, { dir: -90, wide: 130, along: true, fast: [500, 1500], g: 1700, big: [30, 80] });
@@ -473,6 +503,39 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     const w = Math.min(330, Math.max(150, Math.min(b.w, b.h) * 1.25));
     put('shield', hue, { x: b.x, y: b.y, w, h: w * 1.15, ms: 460, wait, grow: [1.35, 1], fade: [0.12, 0.5], dry: 0.4, cover: 0.8 });
   }
+
+  // ── 여운: 보통 기술 열넷이 터진 뒤에 남는 두 번째 조각. 다음 명령은 기다리지 않는다 ──
+  const low = (b: Box): Box => ({ x: b.x, y: footOf(b) - 24, w: b.w * 1.1, h: 40 });
+  const all = (y: number, h: number): Box => ({ x: view().W / 2, y: view().floor * y, w: view().W, h: view().floor * h });
+  const LATE = { wait: 200, late: 180, ms: [520, 800] as [number, number], fade: [0.08, 0.35] as [number, number] };
+  const after: Record<string, (b: Box) => void> = {
+    cut: (b) => drift(12, [SLIVER, GLINT], SILVER, { ...b, w: b.w * 1.2, h: b.h * 0.6 }, { ...LATE, vy: [-60, 40], g: 420, big: [33, 76] }),
+    stand: () => drift(16, GLINT, SILVER, all(0.55, 0.5), { ...LATE, vy: [-130, -40], big: [33, 90] }),
+    pour(b) {
+      drift(14, [DROP, BEAD], CREAM, { ...b, h: b.h * 0.5 }, { ...LATE, vy: [0, 80], g: 900, big: [33, 76], spin: 0 });
+      smoke(STEAM, b.x, b.y - b.h * 0.2, size(b) * 0.6, { wait: 220, ms: 560, vy: -140, a: 0.4 });
+    },
+    shot: () => drift(19, [DROP, BEAD], COFFEE, all(0.35, 0.4), { ...LATE, vy: [0, 90], g: 1000, big: [38, 90], spin: 0 }),
+    hammer(b) {
+      drift(16, [EMBER, ASH], MOLTEN, low(b), { ...LATE, vy: [-220, -80], big: [30, 72] });
+      for (const k of [-1, 1]) smoke(DUST, b.x + k * b.w * 0.45, footOf(b), size(b) * 0.45, { wait: 160, ms: 560, vx: k * 70, vy: -26, a: 0.5 });
+    },
+    anvil: () => drift(19, [EMBER, GLINT], MOLTEN, all(0.8, 0.3), { ...LATE, vy: [-240, -90], big: [30, 76] }),
+    point: (b) => drift(14, [SLIVER, GLINT], GLASS, { ...b, w: b.w * 0.8, h: b.h * 0.5 }, { ...LATE, vy: [-30, 50], g: 260, big: [33, 81] }),
+    aid: () => drift(14, [PETAL, GLINT], LEAF, all(0.6, 0.5), { ...LATE, vy: [50, 140], big: [38, 86] }),
+    ray: (b) => drift(19, [GLINT, SIX], GOLD, { ...low(b), w: b.w * 1.4, h: b.h * 0.5 }, { ...LATE, vy: [-150, -40], big: [30, 76] }),
+    chart: () => drift(22, [GLINT, SIX], NIGHT, all(0.34, 0.4), { ...LATE, wait: 380, vy: [50, 150], big: [30, 76] }),
+    pick(b) {
+      drift(15, ICE, FROST, { ...b, h: b.h * 0.4 }, { ...LATE, vy: [-60, 60], g: 1000, big: [30, 72], spin: 260 });
+      smoke(GHOST, b.x, footOf(b), size(b) * 0.7, { wait: 170, ms: 560, vy: -20, a: 0.4 });
+    },
+    rope(b) {
+      for (const k of [-1, 0, 1]) smoke(DUST, b.x + k * b.w * 0.45, footOf(b), size(b) * 0.5, { wait: 140, ms: 600, vx: k * 60, vy: -30, a: 0.55 });
+      drift(11, ASH, HEMP, { ...b, h: b.h * 0.6 }, { ...LATE, vy: [20, 90], big: [33, 72] });
+    },
+    pan: (b) => drift(18, [EMBER, STREAK], FLAME, { ...b, h: b.h * 0.6 }, { ...LATE, vy: [-200, -60], big: [30, 72], spin: 40 }),
+    meal: () => drift(14, [CURL, GLINT], GOLD, all(0.92, 0.2), { ...LATE, wait: 420, vy: [-170, -70], big: [38, 90] }),
+  };
 
   // ── 적의 공격: 보는 사람에게 닿는다 ──
   const front = () => {
@@ -572,11 +635,16 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     cast(id: string, c: Box, t: Box[]) {
       casts[id]?.(c, t, CAST[id] ?? 120);
     },
-    hit(id: string, b: Box, n: number, last: boolean) {
+    hit(id: string, b: Box, n: number, last: boolean, tier: Tier) {
+      dense = FEEL[tier].bits;
       (hits[id] ?? hits.cut)(b, n, last);
+      dense = 1;
+      if (last) after[id]?.(b);
     },
     help(id: string, t: Box[]) {
-      if (t.length) helps[id]?.(t);
+      if (!t.length) return;
+      helps[id]?.(t);
+      after[id]?.(t[0]);
     },
     foes,
     guard,

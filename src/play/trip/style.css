@@ -90,6 +90,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .fight { --hud: 152px; --pad: 14px; --hh: 82px; }
 #app[data-at=fight] #back { position: absolute; inset: -14px; }
 .fight .field { position: absolute; z-index: 0; inset: 0 0 var(--hud); }
+#app[data-at=fight] #back, .fight .field, .foe, .foe .body, .foe .art { will-change: transform; } /* 줌이 시작될 때 몸을 다시 칠하지 않게 */
 .dark { position: absolute; z-index: 20; inset: -20px -20px calc(-20px - var(--hud)); background: #0b0605; opacity: 0; transition: opacity .28s; pointer-events: none; } .theirs .dark { opacity: .46; }
 .foe { position: absolute; cursor: pointer; outline-offset: 6px; } .ground.k { inset: auto -4% -16px 2%; height: 34px; opacity: .72; } .foe.aim .ground { --c: var(--blood); opacity: 1; }
 .foe.aim .ground.k { bottom: -9px; height: 19px; }
