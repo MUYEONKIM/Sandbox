@@ -16,7 +16,7 @@ export const press = (el: Element) => run(el, [{ transform: 'none' }, { transfor
 /** 화면이 흔들린다. power 1은 보통 한 대, 2는 큰 것 */
 export const shake = (el: Element, power = 1) => {
   const p = (x: number, y: number) => ({ transform: `translate(${x * power}px, ${y * power}px)` });
-  return run(el, [p(0, 0), p(-6, 4), p(5, -4), p(-3, 2), p(0, 0)], 150 + 90 * power, 0, 'linear');
+  return run(el, [p(0, 0), p(-7, 5), p(6, -6), p(-5, -3), p(4, 3), p(-2, 1), p(0, 0)], 150 + 90 * power, 0, 'linear');
 };
 /** 아래에서 올라온다(바닥의 먹, 얼굴) */
 export const rise = (el: Element, ms = 400, delay = 0) => run(el, [{ transform: 'translateY(110%)' }, { transform: 'none' }], ms, delay);

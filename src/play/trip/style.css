@@ -150,10 +150,10 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .held { padding: 8px 0 0; --s: 32px; } .held > div { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; padding: 4px 10px; color: var(--dun); } .held > div > :first-child { grid-row: span 2; } .held b { font-size: 20px; line-height: 1.15; color: var(--bone); } .held div > span:last-child { font-size: 17px; line-height: 1.2; }
 
 /* 잠깐 보이는 것들: 획, 효과, 숫자(fight.ts put) */
-.top { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } /* 효과의 그림을 미리 읽어 두는 점 */
+.top { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } .vfx { position: absolute; inset: 0; width: 100%; height: 100%; } .foe.front { z-index: 21; } /* 효과의 그림을 미리 읽어 두는 점 */
 .preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: .01; } .bit { position: absolute; display: grid; place-items: center; } .bit > * { grid-area: 1 / 1; } .bit > .k { position: absolute; }
 .fx { position: absolute; inset: 0; width: auto; height: auto; background: var(--c, var(--ink)); --sheet: var(--img-ink-fx); --cells: 300% 300%; }
-.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; } .num.sick { color: #b9ec62; } .num.weary { color: #d6c4e6; }
+.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.great { color: #ffc62e; text-shadow: 4px 4px 0 var(--clot), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink); } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; } .num.sick { color: #b9ec62; } .num.weary { color: #d6c4e6; }
 .hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 70% at 50% 45%, transparent 40%, rgb(120 14 8 / 85%)); }
 
 /* 큰 기술과 군주의 등장: 굵은 획 셋 위로 들어온다. 승리와 패배도 여기 */

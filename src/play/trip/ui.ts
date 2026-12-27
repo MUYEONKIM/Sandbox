@@ -3,6 +3,7 @@ import type { SfxKey } from '../../sound/catalog';
 import { TripError } from '../../net/trip';
 import { fightScreen, type FightScreen } from './fight';
 import { ink, INK_ART } from './ink';
+import { warmVfx } from './vfx';
 import { COMMANDS, commandsOf, GLYPH, load, src, tripKit } from './kit';
 import type { TripRun } from './run';
 
@@ -222,7 +223,10 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   }
   async function fightReady() {
     const s = R.s;
+    // 효과 그림은 여기서 GPU에 올린다(늦으면 기다리지 않고, 올라올 때까지 붓 자국으로 그린다)
+    const show = calm.matches ? null : Promise.race([warmVfx(), new Promise((r) => setTimeout(r, 700))]);
     await Promise.all([...new Set(R.fight!.foes.map((f) => `foe-${f.kind}`)), options.back ?? placeBack(s.step), 'ink-fx', ...INK_ART, ...s.party.map((p) => p.id)].map(load));
+    await show;
     for (const p of s.party) void load(`${p.id}-great`);
   }
 

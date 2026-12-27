@@ -7,11 +7,14 @@ import { ink } from './ink';
 import { COMMANDS, commandsOf, GLYPH, hpLine, load, maskAt, src, type TripKit } from './kit';
 import { paint, press as dab, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
+import { CAST, GAP, scenes, type Box, type Scenes } from './scenes';
+import { warmVfx, type Vfx } from './vfx';
 
 /**
  * 전투 화면(2026-12-27 ui.ts에서 나눔): 적, 사람 셋, 지금 고른 사람의 명령 넷. 규칙은 TripRun에게만 묻는다.
  * 고른 것은 바로 적용되고 명령 줄은 다음 사람으로 넘어간다. 움직임은 그 뒤를 따라가며, 다시 누르면 남은 움직임을 건너뛴다.
  * 모두 붓으로 그은 자국이다(ink.ts, ink.css). 움직임은 transform과 opacity만 쓰고(획을 긋는 짧은 동안만 자른 자리를 다시 그린다) 끝나면 스스로 치운다.
+ * 기술과 공격의 효과는 효과 층(vfx.ts)에 장면(scenes.ts)으로 그린다. 그 층을 쓸 수 없으면 여기의 붓 자국(slash, fx, rake)으로 그린다.
  * 아무것도 누르지 않으면 몬스터의 숨만 돈다.
  */
 export interface FightHost {
@@ -37,6 +40,16 @@ export interface FightScreen {
 const FX: Record<string, string> = { cut: 'slash', flurry: 'slash', pour: 'fire', hammer: 'thud', forge: 'thud', point: 'star', dose: 'ice', meteor: 'star', ray: 'star', pick: 'ice', gale: 'ice', rope: 'thud', pan: 'thud', flame: 'fire' };
 /** 효과마다의 색 */
 const TINT: Record<string, string> = { fire: 'var(--fire)', ice: 'var(--steel)', star: 'var(--glow)', guard: 'var(--steel)', heal: 'var(--leafy)', thud: 'var(--bone)', shatter: 'var(--fire)' };
+/** 적마다의 공격 갈래: 물기, 할퀴기, 칼, 내려치기, 쏘기, 떼의 침, 돌진. 적지 않은 적은 할퀸다 */
+type Blow = 'bite' | 'claw' | 'blade' | 'smash' | 'shot' | 'sting' | 'charge';
+const BLOWS: Record<string, Blow> = { rat: 'bite', dog: 'bite', leech: 'bite', snake: 'bite', hydra: 'bite', spear: 'blade', bandit: 'blade', knight: 'blade', chief: 'smash', mossman: 'smash', troll: 'smash', toad: 'smash', slime: 'smash', minotaur: 'smash', boar: 'charge', archer: 'shot', lizard: 'shot', hag: 'shot', fungus: 'shot', swarm: 'sting' };
+/** 예고한 큰 공격만 다른 적 */
+const BIG_BLOWS: Record<string, Blow> = { minotaur: 'charge', knight: 'smash', hydra: 'smash', spear: 'smash' };
+/** 모두에게 하는 공격. 적지 않은 적은 땅을 울린다 */
+const WIDE_BLOWS: Record<string, 'scream' | 'venom' | 'spore' | 'cold'> = { banshee: 'scream', drowned: 'cold', slime: 'venom', toad: 'venom', hydra: 'venom', fungus: 'spore' };
+const BLOW_SOUNDS: Record<Blow, SfxKey> = { bite: 'foe_bite', claw: 'foe_slash', blade: 'foe_slash', smash: 'foe_smash', shot: 'foe_shot', sting: 'foe_shot', charge: 'foe_smash' };
+/** 몸이 번쩍이는 것은 1초에 세 번을 넘지 않는다(눈 보호) */
+const BLINK_MS = 340;
 /** 같은 명령을 이보다 빨리 다시 누르면 다음 사람에게 넘기지 않는다 */
 const TWICE_MS = 280;
 const STILL = { transform: 'none' };
@@ -89,11 +102,25 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       e.r();
     }
     waits.clear();
+    vfx?.rush();
     for (const a of opening) a.finish();
     opening = [];
   };
   /** 들어올 때 한 번 긋는 획들. 건너뛰면 바로 다 그어진다 */
   let opening: Animation[] = [];
+
+  // ── 효과 층: 그림이 올라오기 전이나 움직임을 줄인 기기에서는 없다 ──
+  let vfx: Vfx | null = null;
+  let show: Scenes | null = null;
+  /** 지금 장면을 그릴 수 있으면 장면들 */
+  const stage = () => (vfx?.ok() && !hurry && !calm.matches ? show : null);
+  if (!calm.matches) void warmVfx().then((v) => {
+    if (!v || gone()) return;
+    vfx = v;
+    show = scenes(v, () => ({ W: app.clientWidth, H: app.clientHeight, floor: field.clientHeight }));
+    v.size(app.clientWidth, app.clientHeight);
+    top.prepend(v.canvas);
+  });
 
   let busy = false;
   /** 적이 움직이는 중: 누르면 건너뛰기만 한다 */
@@ -338,6 +365,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
 
   /** 적의 크기와 자리. 군주는 화면을 거의 다 쓰고, 강적은 들판 몬스터의 1.4배쯤이다. 그림의 본디 크기를 넘지 않는다 */
   function size() {
+    vfx?.size(app.clientWidth, app.clientHeight);
     const W = app.clientWidth;
     const all = app.clientHeight;
     const H = field.clientHeight;
@@ -409,7 +437,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (pending?.item) return submit(pending);
       pending = null;
       list = !list;
-      play1('ui_click');
+      play1('trip_pick');
       return board();
     }
     list = false;
@@ -422,7 +450,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (R.skill(id).to !== 'ally') return submit({ id });
     if (pending?.id === id) return submit(pending);
     pending = { id, at: aimAlly(R, id) };
-    play1('ui_click');
+    play1('trip_pick');
     board();
   }
   function useItem(i: number) {
@@ -433,7 +461,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     list = false;
     if (!who) return submit({ id: it.id, item: true });
     pending = { id: it.id, item: true, at: who };
-    play1('ui_click');
+    play1('trip_pick');
     board();
   }
   function choose(id: string) {
@@ -444,7 +472,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     }
     list = false;
     cur = id;
-    play1('ui_click');
+    play1('trip_pick');
     board();
   }
   screen.addEventListener(
@@ -567,6 +595,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     busy = theirs = true;
     hurry = false;
     queued = null;
+    play1('trip_end');
     board();
     await wait(140);
     const ev = R.play('t');
@@ -591,14 +620,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     await wait(won ? 200 : 420);
     if (gone()) return;
     busy = false;
-    play1(won ? 'battle_win' : 'battle_lose');
+    play1(won ? 'trip_win' : 'trip_lose');
+    hurry = false;
+    if (won) stage()?.won(boss);
     cut.innerHTML = `${ink('wide', 0, '', 'w0')}${ink('stroke', 3, `--c:var(--${won ? 'blood' : 'ash'})`, 'w1')}<b>${won ? '승리' : '패배'}</b>`;
     cut.className = 'on verdict';
     const [a, b, c] = cut.children;
     paint(a, 240);
     stamp(c, 160, 110);
     paint(b, 220, 200);
-    await wait(won ? 560 : 760);
+    await wait(won ? (stage() ? 1050 : 560) : 760);
     if (!gone()) await over();
   }
 
@@ -650,6 +681,21 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const e = put(`${ink('splat', n)}<b class="num ${cls}" style="font-size:${size}px">${text}</b>`, b.x + (mate ? 0 : b.w * side), b.y + (mate ? -b.h * 0.12 : b.h * [-0.12, -0.02, 0.1, -0.16, 0.04][n % 5]), r, r, turn);
     anim(e.firstElementChild, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 0.88, offset: 0.16 }, { transform: 'none', opacity: 0.88, offset: 0.68 }, { transform: 'scale(1.1)', opacity: 0 }], 620);
     fleeting(e, anim(e.lastElementChild, [{ transform: 'scale(2.5)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.17 }, { transform: 'translateY(-4px)', opacity: 1, offset: 0.68 }, { transform: 'translateY(24px)', opacity: 0 }], 620));
+  }
+  let blinked = -BLINK_MS;
+  /** 맞은 몸이 두 장면 번쩍인다 */
+  function blink(lit: Element | null) {
+    const now = performance.now();
+    if (now - blinked < BLINK_MS) return;
+    blinked = now;
+    anim(lit, [{ opacity: 0.8, visibility: 'visible' }, { opacity: 0.8, visibility: 'visible', offset: 0.99 }, { opacity: 0 }], 50);
+  }
+  /** 큰 기술 동안 뒤가 어두워지고 맞을 적만 앞에 선다 */
+  function spotlight(list: HTMLElement[], ms: number) {
+    const a = anim($('.dark'), [{ opacity: 0 }, { opacity: 0.62, offset: 0.14 }, { opacity: 0.62, offset: 0.66 }, { opacity: 0 }], ms);
+    if (!a) return;
+    for (const f of list) f.classList.add('front');
+    a.onfinish = a.oncancel = () => list.forEach((f) => f.classList.remove('front'));
   }
   /** 붓으로 그린 효과 하나(ink-fx) */
   function fx(at: Element | null, kind: string, turn = 0) {
@@ -709,6 +755,50 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     shake(field, power);
     shake(back, power);
   };
+  const artBox = (i: number): Box => boxOf($('.art', foes[i]));
+  const mateBox = (id: string): Box => boxOf($('.spot', mates.find((m) => m.dataset.hero === id)!));
+  let reddened = -BLINK_MS;
+  /** 적의 공격 한 번. k는 이어지는 공격의 몇 번째인지 */
+  function strike(i: number, big: boolean, all: boolean, k: number) {
+    const { kind } = f0.foes[i];
+    const blow = (big && BIG_BLOWS[kind]) || BLOWS[kind] || 'claw';
+    if (!hurry) play1(all ? 'foe_all' : BLOW_SOUNDS[blow]);
+    const to = stage();
+    if (!to) return false;
+    const from = artBox(i);
+    const wide = WIDE_BLOWS[kind];
+    if (all) {
+      if (wide === 'scream') to.foes.scream(from);
+      else to.foes.all(from, wide ?? 'quake');
+    } else if (blow === 'bite') to.foes.bite(big, undefined, kindOf(i).heads ? k : -1);
+    else if (blow === 'smash') to.foes.smash(big);
+    else if (blow === 'charge') to.foes.charge();
+    else if (blow === 'shot') to.foes.shot(from, big);
+    else if (blow === 'sting') to.foes.sting(k);
+    else to.foes.slash(big, blow === 'blade');
+    // 이어지는 공격에서는 붉은 가장자리를 1초에 세 번 넘게 켜지 않는다
+    const now = performance.now();
+    if (now - reddened >= BLINK_MS) {
+      reddened = now;
+      anim($('.hurt', top), [{ opacity: big ? 1 : 0.75 }, { opacity: 0 }], big ? 620 : 380);
+    }
+    return true;
+  }
+  /** 군주는 몸 곳곳이 갈라지며 빛이 새다가 한 번에 터진다 */
+  async function lordDies(i: number) {
+    const art = $('.art', foes[i]);
+    if (!hurry) play1('trip_lord_die');
+    anim(art, [STILL, ...[8, -9, 10, -11, 12, -12].map((x) => ({ transform: `translateX(${x}px)` })), STILL], 620);
+    anim($('.dark'), [{ opacity: 0 }, { opacity: 0.6, offset: 0.2 }, { opacity: 0.6, offset: 0.7 }, { opacity: 0 }], 1500);
+    foes[i].classList.add('front');
+    for (let k = 0; k < 4; k++) {
+      stage()?.cracking(artBox(i), k);
+      quake(0.9 + k * 0.3);
+      await wait(150);
+    }
+    stage()?.lordFell(artBox(i));
+    quake(3);
+  }
   /** 검은 조각으로 흩어진다 */
   function scatter(foe: HTMLElement, kind: string) {
     if (hurry || calm.matches) return;
@@ -751,12 +841,19 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     cut.className = kindOf(0).heads ? 'on lord many' : 'on lord';
     await wait(1700);
     clearCut();
+    stage()?.enter(true);
     theirs = false;
     return done();
   }
   async function play(ev: TripEvent[]) {
     let how: string | null = 'thud';
+    /** 지금 보이는 기술과 그 터짐의 수 */
+    let id = '';
     let hits = 0;
+    let all = 0;
+    /** 우리에게 하는 기술의 장면이 이미 나왔다(보호막, 회복의 작은 효과를 겹치지 않는다) */
+    let helped = false;
+    let swung: { i: number; big: boolean; all: boolean; n: number } | null = null;
     let heavy = false;
     let raked = false;
     let bigSwing = false;
@@ -774,62 +871,102 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       switch (e.e) {
         case 'use':
           hits = 0;
+          id = e.id;
           how = FX[e.id] ?? null;
           heavy = !!R.skill(e.id).big;
-          if (R.skill(e.id).big) await great(e.who, e.id);
-          else {
+          all = ev.filter((x) => x.e === 'foeHit').length;
+          if (heavy) {
+            if (!hurry) play1('trip_great');
+            await great(e.who, e.id);
+          } else {
             anim(who, [STILL, { transform: 'translate(12px, -24px) rotate(3deg) scale(1.08)', offset: 0.3 }, { transform: 'translate(12px, -24px) rotate(3deg) scale(1.08)', offset: 0.55 }, STILL], 320);
-            await wait(60);
+            if (!stage()) await wait(60);
+          }
+          if (!hurry) play1(`sk_${e.id}` as SfxKey);
+          {
+            const to = stage();
+            if (!to) break;
+            const at = [...new Set(ev.flatMap((x) => (x.e === 'foeHit' ? [x.i] : [])))];
+            const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' ? [x.who] : [])))];
+            if (heavy) spotlight(at.map((i) => foes[i]), 1250);
+            to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox));
+            await wait(CAST[id] ?? 120);
+            if (all) break;
+            helped = true;
+            stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox));
+            if (heavy) quake(0.8);
+            await wait(120);
           }
           break;
         case 'item':
-          play1('item_drop');
+          play1('trip_item');
+          stage()?.item(e.n ? boxOf(energy) : { x: app.clientWidth / 2, y: field.clientHeight, w: 1, h: 1 });
           if (e.n) {
             pop(energy, `+${e.n}`, 'gold', 34);
             await wait(160);
           }
           break;
         case 'foeHit':
-          if (how === 'slash') {
-            if (!hurry) slash(spot!, hits, heavy);
-          } else fx(spot, how ?? 'thud');
-          hits++;
-          if (!hurry) play1('adv_hit');
-          // 맞는 순간 두 장면 번쩍이고, 밀린 채로 잠깐 멈췄다가 돌아온다
-          anim(lit, [{ opacity: 0.95, visibility: 'visible' }, { opacity: 0.95, visibility: 'visible', offset: 0.99 }, { opacity: 0 }], 36);
           {
-            const hold = heavy ? 120 : 60;
-            const ms = hold + 200;
-            const push = `translateX(${(hits % 2 ? -10 : 9) * (heavy ? 1.8 : 1)}px) skewX(${hits % 2 ? 3 : -3}deg)`;
-            anim(art, [{ transform: push }, { transform: push, offset: hold / ms }, { transform: 'translateX(4px)', offset: 0.7 }, STILL], ms);
+            const to = stage();
+            const lastOne = hits === all - 1;
+            /** 크게 들어갔다: 큰 기술의 마지막, 적의 체력의 4분의 1 넘게 */
+            const deep = e.n >= max(e.i) * 0.25;
+            if (to) to.hit(id, artBox(e.i), hits, lastOne);
+            else if (how === 'slash') {
+              if (!hurry) slash(spot!, hits, heavy);
+            } else fx(spot, how ?? 'thud');
+            hits++;
+            if (!hurry) play1(heavy || deep ? 'trip_hit_big' : 'trip_hit');
+            // 맞는 순간 번쩍이고, 밀린 채로 잠깐 멈췄다가 돌아온다
+            blink(lit);
+            const hold = heavy ? 110 : 60;
+            vfx?.hold(lastOne ? hold * 0.7 : 24);
+            const ms = hold + 220;
+            const side = hits % 2 ? -1 : 1;
+            const push = `translate(${side * (heavy ? 24 : 12)}px, -${heavy ? 8 : 3}px) skewX(${side * (heavy ? -6 : -3.5)}deg) scale(${heavy ? '1.05, .95' : '1.02, .98'})`;
+            anim(art, [{ transform: push }, { transform: push, offset: hold / ms }, { transform: `translateX(${side * -6}px)`, offset: 0.7 }, STILL], ms);
+            if (heavy) quake(lastOne ? 2.4 : 1.2);
+            else if (to) quake(deep ? 1.3 : 0.55);
+            const n = (heavy && lastOne) || deep ? 'great' : foe!.classList.contains('stun') ? 'gold' : '';
+            pop(spot, e.n || '막힘', e.n ? n : 'word', e.n ? Math.min(112, (44 + e.n) * (n === 'great' ? 1.35 : 1)) : 28);
+            hpBar(bodyOf(e.i), e.hp, max(e.i), String(e.hp));
+            await wait(to ? (lastOne ? (heavy ? 330 : 190) : (GAP[id] ?? 110)) : hits > 1 ? 85 : 130);
           }
-          if (heavy) quake(1.6);
-          pop(spot, e.n || '막힘', e.n ? '' : 'word', e.n ? Math.min(96, 44 + e.n) : 28);
-          hpBar(bodyOf(e.i), e.hp, max(e.i), String(e.hp));
-          await wait(hits > 1 ? 85 : 130);
           break;
         case 'break':
-          fx(spot, 'shatter');
-          pop(spot, '끊었다', 'word gold', 40);
-          quake(1.4);
-          play1('adv_crit');
+          if (stage()) stage()!.broke(artBox(e.i));
+          else fx(spot, 'shatter');
+          pop(spot, '끊었다', 'word great', 58);
+          quake(2);
+          vfx?.hold(70);
+          play1('trip_break');
           foe!.classList.add('stun');
           await wait(320);
           break;
         case 'foeDown':
+          if (boss && stage()) await lordDies(e.i);
+          else {
+            if (!hurry) play1(boss ? 'trip_lord_die' : 'trip_foe_die');
+            stage()?.fell(artBox(e.i));
+          }
           if (foe!.classList.contains('under')) splash(foe!, false);
           else scatter(foe!, f0.foes[e.i].kind);
           foe!.classList.add('down');
-          await wait(180);
+          foe!.classList.remove('front');
+          await wait(boss && stage() ? 620 : 180);
           break;
         case 'burned':
-          fx(spot, 'fire');
+          if (stage()) stage()!.burned(artBox(e.i));
+          else fx(spot, 'fire');
+          if (!hurry) play1('trip_burn');
           pop(spot, e.n, 'gold', 40);
           hpBar(bodyOf(e.i), e.hp, max(e.i), String(e.hp));
           await wait(180);
           break;
         case 'swing':
           raked = false;
+          swung = { i: e.i, big: e.big, all: e.all, n: 0 };
           bigSwing = e.big || boss;
           {
             const end = ev.findIndex((x, k) => k > at && !/^(hurt|poison|sap|down)$/.test(x.e));
@@ -848,6 +985,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           await wait(e.big ? 250 : 170);
           break;
         case 'hurt':
+          if (swung && (!raked || (!swung.all && swung.n))) {
+            if (swung.n) await wait(70);
+            if (strike(swung.i, swung.big, swung.all, swung.n)) {
+              raked = true;
+              bites = -1;
+              quake(bigSwing ? 2.2 : 1);
+              vfx?.hold(swung.big ? 70 : 30);
+            }
+            swung.n++;
+          }
           if (bites >= 0 && !hurry) {
             if (bites) await wait(70);
             bite(bites++);
@@ -863,32 +1010,46 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             setMood($('.pt', who!), 'sad');
             anim(who, [STILL, { transform: 'translate(-9px, 10px) rotate(-5deg)', offset: 0.12 }, { transform: 'translate(-9px, 10px) rotate(-5deg)', offset: 0.32 }, { transform: 'translate(7px, -3px) rotate(3deg)', offset: 0.5 }, STILL], 280);
             anim($('.tint:not(.venom)', who!), [{ opacity: 0.85 }, { opacity: 0 }], 460);
-            if (!hurry) play1('adv_hurt');
-          } else fx(spot, 'guard');
-          pop(spot, e.n || '막음', e.n ? 'bad' : 'word', e.n ? 46 : 26);
+            if (!hurry) play1(e.n >= hero(e.who).max * 0.3 ? 'trip_hurt_big' : 'trip_hurt');
+          } else {
+            if (!hurry) play1('trip_guard');
+            if (stage()) stage()!.guard(mateBox(e.who));
+            else fx(spot, 'guard');
+          }
+          pop(spot, e.n || '막음', e.n ? 'bad' : 'word', e.n ? (e.n >= hero(e.who).max * 0.3 ? 62 : 46) : 26);
           hpBar(who!, e.hp, hero(e.who).max, String(e.hp));
           await wait(130);
           break;
         case 'heal':
-          fx(spot, 'heal');
+          if (stage()) {
+            if (!helped) stage()!.healed(mateBox(e.who));
+          } else fx(spot, 'heal');
           if (e.n) pop(spot, `+${e.n}`, 'good', 42);
-          if (!hurry) play1('adv_heal');
+          if (!hurry) play1('trip_heal');
           await wait(130);
           break;
         case 'shield':
-          fx(spot, 'guard');
+          if (!stage()) fx(spot, 'guard');
+          else if (!helped) stage()!.guard(mateBox(e.who));
           await wait(80);
           break;
         case 'boost':
-          fx(spot, 'star');
+          if (stage()) {
+            if (!helped) stage()!.boosted(mateBox(e.who));
+          } else fx(spot, 'star');
+          if (!hurry) play1('trip_buff');
           pop(spot, `+${e.n}`, 'gold', 38);
           await wait(130);
           break;
         case 'foeShield':
-          fx(spot, 'guard');
+          if (stage()) stage()!.guard(artBox(e.i));
+          else fx(spot, 'guard');
+          if (!hurry) play1('trip_guard');
           await wait(170);
           break;
         case 'foeUp':
+          if (!hurry) play1('trip_buff');
+          stage()?.boosted(artBox(e.i), true);
           if (wild) {
             // 부추기는 적이 먼저 몸을 세우고, 힘이 오른 적은 밝아지며 부푼다
             const by = foes.findIndex((_, i) => i !== e.i && alive(i) && kindOf(i).moves.some((m) => m.t === 'cheer'));
@@ -897,7 +1058,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
               await wait(170);
             }
             cheered = true;
-            fx(spot, 'star');
+            if (!stage()) fx(spot, 'star');
             anim(lit, [{ opacity: 0, visibility: 'visible' }, { opacity: 0.4, visibility: 'visible', offset: 0.35 }, { opacity: 0, visibility: 'visible' }], 380);
             anim(art, [STILL, { transform: 'scale(1.07, 1.09)', offset: 0.35 }, STILL], 380);
           }
@@ -905,19 +1066,25 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           await wait(180);
           break;
         case 'foeHeal':
-          fx(spot, 'heal');
+          if (stage()) stage()!.healed(artBox(e.i));
+          else fx(spot, 'heal');
+          if (!hurry) play1('trip_heal');
           anim(art, [STILL, { transform: 'scale(1.03, .97)', offset: 0.25 }, { transform: 'scale(.99, 1.04)', offset: 0.6 }, STILL], 420);
           pop(spot, `+${e.n}`, 'good', 46);
           hpBar(bodyOf(e.i), e.hp, max(e.i), String(e.hp));
           await wait(260);
           break;
         case 'dive':
-          splash(foe!, false);
+          if (stage()) stage()!.water(artBox(e.i), false);
+          else splash(foe!, false);
+          if (!hurry) play1('trip_dive');
           foe!.classList.add('under');
           await wait(320);
           break;
         case 'rise':
-          splash(foe!, true);
+          if (stage()) stage()!.water(artBox(e.i), true);
+          else splash(foe!, true);
+          if (!hurry) play1('trip_rise');
           foe!.classList.remove('under');
           anim(art, [{ transform: 'scale(.96, 1.02)' }, { transform: 'translateY(-7%) scale(.98, 1.06)', offset: 0.45 }, STILL], 420);
           quake(1.1);
@@ -929,10 +1096,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           break;
         case 'poison':
           wear(who!, { poison: e.n });
+          if (!hurry) play1('trip_poison');
           anim($('.venom', who!), [{ opacity: 0.6 }, { opacity: 0 }], 360);
           await wait(60);
           break;
         case 'poisoned':
+          stage()?.poisoned(mateBox(e.who));
+          if (!hurry) play1('trip_poison');
           anim($('.venom', who!), [{ opacity: 0.9 }, { opacity: 0.75, offset: 0.4 }, { opacity: 0 }], 620);
           anim(who, [STILL, { transform: 'translateY(5px) rotate(-2deg)', offset: 0.3 }, STILL], 260);
           pop(spot, e.n, 'sick', 42);
@@ -945,6 +1115,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           break;
         case 'sap':
           wear(who!, { boost: e.n });
+          if (e.n < 0) stage()?.sapped(mateBox(e.who));
           if (e.n < 0) pop(spot, `힘 −${-e.n}`, 'word weary', 26);
           await wait(120);
           break;
@@ -952,7 +1123,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           pop(spot, '휘청', 'word', 34);
           await wait(180);
           break;
+        case 'mark':
+          stage()?.marked(artBox(e.i));
+          break;
+        case 'weak':
+          stage()?.sapped(artBox(e.i));
+          break;
+        case 'turn':
+          play1('trip_turn');
+          break;
         case 'down':
+          if (!hurry) play1('trip_down');
           who!.classList.add('dead');
           await wait(200);
           break;
@@ -984,9 +1165,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   size();
   draw();
   if (fresh) open(boss ? (calm.matches ? 880 : 1480) : 60);
-  if (fresh) play1(boss ? 'battle_boss' : 'battle_start');
+  if (fresh) play1(boss ? 'trip_lord' : 'trip_start');
   if (fresh && boss) void arrive();
-  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, get busy() { return busy; }, at: 'fight' } });
+  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });
 
   return {
     size,
@@ -994,6 +1175,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       ends.abort();
       for (const e of waits) clearTimeout(e.t);
       waits.clear();
+      vfx?.rest();
     },
   };
 }

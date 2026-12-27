@@ -1,0 +1,372 @@
+import { SHEET, SHEET_SIZE } from './vfxSheet';
+import { src } from './kit';
+
+/**
+ * 전투의 효과 층(2026-12-27): 캔버스 하나에 붓으로 그린 조각(fx-sheet.webp, 회색 한 장)을 색을 입혀 겹친다.
+ * 그림 한 장, 그리기 호출 한 번이다. 보일 조각이 없으면 캔버스를 감추고 한 프레임도 돌지 않는다.
+ * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
+ * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
+ */
+export type Art = keyof typeof SHEET;
+export interface Spark {
+  art: Art;
+  /** 몇째 칸인지. 없으면 처음 칸부터 끝 칸까지 이어서 넘긴다 */
+  n?: number;
+  x: number;
+  y: number;
+  /** 칸의 너비와 높이(px). 높이가 없으면 그림의 비율대로 */
+  w: number;
+  h?: number;
+  ms: number;
+  wait?: number;
+  /** 도 */
+  turn?: number;
+  flip?: boolean;
+  /** 세로로 어디를 자리에 맞출지(0 위, 0.5 가운데, 1 아래) */
+  foot?: number;
+  /** 밝은 곳과 그늘의 색 */
+  hot: number;
+  cool: number;
+  a?: number;
+  /** 뒤를 얼마나 가리는지: 0이면 빛만 더하고 1이면 덮는다 */
+  cover?: number;
+  /** 처음과 끝의 크기(배) */
+  grow?: [number, number];
+  /** 나타나는 동안과 사라지는 동안(수명의 비율) */
+  fade?: [number, number];
+  /** 끝으로 갈수록 어두운 곳부터 마른다(0~1) */
+  dry?: number;
+  /** 왼쪽에서 오른쪽으로 그어지는 동안(수명의 비율). 다 그은 뒤에는 꼬리부터 지워진다 */
+  wipe?: number;
+  /** 1초에 px와 도 */
+  vx?: number;
+  vy?: number;
+  g?: number;
+  drag?: number;
+  spin?: number;
+  /** 여기까지 날아간다. bow는 휘는 크기, pull이면 천천히 떠나 빨리 닿는다 */
+  to?: [number, number];
+  bow?: number;
+  pull?: boolean;
+  /** 가는 쪽을 본다 */
+  along?: boolean;
+  /** 띠: 0~1의 자리마다 점 하나. 두 번째 값은 조각의 나이(0~1) */
+  path?: (u: number, t: number) => [number, number];
+}
+export interface Vfx {
+  canvas: HTMLCanvasElement;
+  /** 잃어버린 뒤에는 false */
+  ok(): boolean;
+  add(s: Spark): void;
+  /** 맞는 순간의 멈춤 */
+  hold(ms: number): void;
+  /** 건너뛰기: 남은 것은 빨리 감고, 아직 나오지 않은 것은 버린다 */
+  rush(): void;
+  size(w: number, h: number): void;
+  clear(): void;
+  /** 전투가 끝나면 화면 크기의 기억을 놓는다 */
+  rest(): void;
+  stats: { frames: number; most: number };
+}
+
+const MAX = 1400;
+const STRIDE = 40;
+const STEPS = 18;
+const VERT = `attribute vec2 p;attribute vec2 q;attribute vec4 h;attribute vec4 c;attribute vec4 f;uniform vec2 s;varying vec2 u;varying vec4 H;varying vec4 C;varying vec4 F;
+void main(){u=q;H=h;C=c;F=f;gl_Position=vec4(p.x*s.x-1.,1.-p.y*s.y,0.,1.);}`;
+const FRAG = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D t;varying vec2 u;varying vec4 H;varying vec4 C;varying vec4 F;
+void main(){float l=texture2D(t,u).r;l=clamp((l-F.y)/(1.001-F.y),0.,1.);
+float m=smoothstep(0.,.07,F.z-F.x)*smoothstep(0.,.3,F.x-F.w)*H.a;
+vec3 k=mix(C.rgb*min(l*2.,1.),H.rgb,max(l*2.-1.,0.));
+gl_FragColor=vec4(k,min(l*1.7,1.)*C.a)*m;}`;
+
+const pack = (rgb: number, a: number) => ((rgb >> 16) & 255) | (rgb & 0xff00) | ((rgb & 255) << 16) | (Math.max(0, Math.min(255, Math.round(a * 255))) << 24);
+const out = (t: number) => 1 - (1 - t) ** 3;
+
+function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement): Vfx | null {
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+  if (!gl) return null;
+  const prog = gl.createProgram()!;
+  for (const [type, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, text);
+    gl.compileShader(s);
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, sheet);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0, 0, 0, 0);
+
+  const bytes = new ArrayBuffer(MAX * 4 * STRIDE);
+  const F = new Float32Array(bytes);
+  const I = new Uint32Array(bytes);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, bytes.byteLength, gl.DYNAMIC_DRAW);
+  const idx = new Uint16Array(MAX * 6);
+  for (let i = 0; i < MAX; i++) idx.set([0, 1, 2, 2, 1, 3].map((k) => i * 4 + k), i * 6);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  for (const [name, n, type, at] of [['p', 2, gl.FLOAT, 0], ['q', 2, gl.FLOAT, 8], ['h', 4, gl.UNSIGNED_BYTE, 16], ['c', 4, gl.UNSIGNED_BYTE, 20], ['f', 4, gl.FLOAT, 24]] as const) {
+    const a = gl.getAttribLocation(prog, name);
+    gl.enableVertexAttribArray(a);
+    gl.vertexAttribPointer(a, n, type, type === gl.UNSIGNED_BYTE, STRIDE, at);
+  }
+  const scale = gl.getUniformLocation(prog, 's');
+
+  let live: (Spark & { t0: number })[] = [];
+  let quads = 0;
+  let clock = 0;
+  let held = 0;
+  let rate = 1;
+  let before = 0;
+  let frame = 0;
+  let lost = false;
+  let W = 1;
+  let H = 1;
+  /** 느린 기기에서는 한 번 낮춘 뒤 그대로 둔다 */
+  let ratio = Math.min(1.5, window.devicePixelRatio || 1);
+  let slow = 0;
+  const stats = { frames: 0, most: 0 };
+
+  const fit = () => {
+    canvas.width = Math.max(1, Math.round(W * ratio));
+    canvas.height = Math.max(1, Math.round(H * ratio));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(scale, 2 / W, 2 / H);
+  };
+  /** 꼭짓점 하나 */
+  const put = (v: number, x: number, y: number, u: number, w: number, hot: number, cool: number, lx: number, dry: number, head: number, tail: number) => {
+    const o = (quads * 4 + v) * 10;
+    F[o] = x;
+    F[o + 1] = y;
+    F[o + 2] = u;
+    F[o + 3] = w;
+    I[o + 4] = hot;
+    I[o + 5] = cool;
+    F[o + 6] = lx;
+    F[o + 7] = dry;
+    F[o + 8] = head;
+    F[o + 9] = tail;
+  };
+  function draw(s: Spark, age: number) {
+    const t = age / s.ms;
+    const { cell, frames } = SHEET[s.art];
+    const [sx, sy, sw, sh, ox, oy, ow, oh] = frames[s.n === undefined ? Math.min(frames.length - 1, Math.floor(t * frames.length)) : s.n % frames.length];
+    const [g0, g1] = s.grow ?? [1, 1];
+    const k = g0 + (g1 - g0) * out(t);
+    const [fi, fo] = s.fade ?? [0.08, 0.4];
+    const a = (s.a ?? 1) * Math.min(1, fi ? t / fi : 1, fo ? (1 - t) / fo : 1);
+    if (a <= 0.004) return;
+    const hot = pack(s.hot, a);
+    const cool = pack(s.cool, s.cover ?? 0.8);
+    const dry = (s.dry ?? 0) * t * t;
+    let head = 2;
+    let tail = -1;
+    if (s.wipe) {
+      head = out(Math.min(1, t / s.wipe)) * 1.1;
+      tail = t > s.wipe ? ((t - s.wipe) / (1 - s.wipe)) ** 1.6 * 1.3 - 0.3 : -1;
+    }
+    const u0 = sx / SHEET_SIZE;
+    const v0 = sy / SHEET_SIZE;
+    const u1 = (sx + sw) / SHEET_SIZE;
+    const v1 = (sy + sh) / SHEET_SIZE;
+    if (s.path) {
+      const half = ((s.h ?? s.w) * k) / 2;
+      let [px, py] = s.path(0, t);
+      let nx = 0;
+      let ny = 0;
+      for (let i = 0; i < STEPS && quads < MAX; i++) {
+        const b = (i + 1) / STEPS;
+        const [qx, qy] = s.path(b, t);
+        const [rx, ry] = s.path(Math.min(1, b + 1 / STEPS), t);
+        const d = Math.hypot(rx - px, ry - py) || 1;
+        const mx = (-(ry - py) / d) * half;
+        const my = ((rx - px) / d) * half;
+        if (!i) {
+          const e = Math.hypot(qx - px, qy - py) || 1;
+          nx = (-(qy - py) / e) * half;
+          ny = ((qx - px) / e) * half;
+        }
+        const a0 = i / STEPS;
+        const ua = u0 + (u1 - u0) * a0;
+        const ub = u0 + (u1 - u0) * b;
+        put(0, px - nx, py - ny, ua, v0, hot, cool, a0, dry, head, tail);
+        put(1, qx - mx, qy - my, ub, v0, hot, cool, b, dry, head, tail);
+        put(2, px + nx, py + ny, ua, v1, hot, cool, a0, dry, head, tail);
+        put(3, qx + mx, qy + my, ub, v1, hot, cool, b, dry, head, tail);
+        quads++;
+        px = qx;
+        py = qy;
+        nx = mx;
+        ny = my;
+      }
+      return;
+    }
+    if (quads >= MAX) return;
+    const place = (t1: number): [number, number] => {
+      if (s.to) {
+        const e = s.pull ? t1 * t1 * t1 : out(t1);
+        const dx = s.to[0] - s.x;
+        const dy = s.to[1] - s.y;
+        const bow = (s.bow ?? 0) * Math.sin(Math.PI * e);
+        const d = Math.hypot(dx, dy) || 1;
+        return [s.x + dx * e - (dy / d) * bow, s.y + dy * e + (dx / d) * bow];
+      }
+      const sec = (t1 * s.ms) / 1000;
+      const go = s.drag ? (1 - Math.exp(-s.drag * sec)) / s.drag : sec;
+      return [s.x + (s.vx ?? 0) * go, s.y + (s.vy ?? 0) * go + 0.5 * (s.g ?? 0) * sec * sec];
+    };
+    const [x, y] = place(t);
+    let turn = ((s.turn ?? 0) + (s.spin ?? 0) * (age / 1000)) * (Math.PI / 180);
+    if (s.along) {
+      const [bx, by] = place(Math.max(0, t - 0.03));
+      const [ax, ay] = place(Math.min(1, t + 0.03));
+      turn += Math.atan2(ay - by, ax - bx);
+    }
+    const w = s.w * k;
+    const h = (s.h === undefined ? (s.w * cell[1]) / cell[0] : s.h) * k;
+    const l = (ox - 0.5) * w;
+    const r = l + ow * w;
+    const up = (oy - (s.foot ?? 0.5)) * h;
+    const dn = up + oh * h;
+    const c = Math.cos(turn);
+    const n = Math.sin(turn);
+    const [ul, ur] = s.flip ? [u1, u0] : [u0, u1];
+    const [xl, xr] = s.flip ? [-r, -l] : [l, r];
+    put(0, x + xl * c - up * n, y + xl * n + up * c, ul, v0, hot, cool, 0, dry, head, tail);
+    put(1, x + xr * c - up * n, y + xr * n + up * c, ur, v0, hot, cool, 1, dry, head, tail);
+    put(2, x + xl * c - dn * n, y + xl * n + dn * c, ul, v1, hot, cool, 0, dry, head, tail);
+    put(3, x + xr * c - dn * n, y + xr * n + dn * c, ur, v1, hot, cool, 1, dry, head, tail);
+    quads++;
+  }
+  function tick(now: number) {
+    frame = 0;
+    if (lost) return;
+    let dt = before ? now - before : 16;
+    before = now;
+    // 이어서 느리면 그리는 점을 줄인다
+    slow = dt > 30 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 9 && ratio > 1) {
+      ratio = 1;
+      fit();
+    }
+    dt = Math.min(50, dt);
+    const stay = Math.min(held, dt);
+    held -= stay;
+    clock += (dt - stay) * rate;
+    quads = 0;
+    let n = 0;
+    for (const s of live) {
+      const age = clock - s.t0;
+      if (age >= s.ms) continue;
+      live[n++] = s;
+      if (age >= 0) draw(s, age);
+    }
+    live.length = n;
+    gl!.clear(gl!.COLOR_BUFFER_BIT);
+    if (quads) {
+      gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, new Uint8Array(bytes, 0, quads * 4 * STRIDE));
+      gl!.drawElements(gl!.TRIANGLES, quads * 6, gl!.UNSIGNED_SHORT, 0);
+    }
+    stats.frames++;
+    stats.most = Math.max(stats.most, quads);
+    if (n) frame = requestAnimationFrame(tick);
+    else sleep();
+  }
+  function sleep() {
+    cancelAnimationFrame(frame);
+    frame = before = slow = held = 0;
+    rate = 1;
+    canvas.style.visibility = 'hidden';
+  }
+  const wake = () => {
+    if (frame || lost) return;
+    canvas.style.visibility = 'visible';
+    frame = requestAnimationFrame(tick);
+  };
+  // 셰이더와 그림은 처음 그릴 때 준비된다. 전투가 열리는 동안 보이지 않게 한 번 그려 첫 기술에서 멈추지 않게 한다
+  fit();
+  draw({ art: 'flat', x: 0, y: 0, w: 1, ms: 10, hot: 0, cool: 0, fade: [0, 0] }, 5);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(bytes, 0, STRIDE * 4));
+  gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  canvas.addEventListener('webglcontextlost', () => {
+    lost = true;
+    live = [];
+    sleep();
+  });
+  canvas.style.visibility = 'hidden';
+  return {
+    canvas,
+    ok: () => !lost,
+    add(s) {
+      if (lost) return;
+      live.push({ ...s, t0: clock + (s.wait ?? 0) });
+      wake();
+    },
+    hold(ms) {
+      if (live.length) held = Math.max(held, ms);
+    },
+    rush() {
+      live = live.filter((s) => s.t0 <= clock);
+      rate = 2.4;
+      held = 0;
+    },
+    size(w, h) {
+      if (w === W && h === H) return;
+      W = w;
+      H = h;
+      fit();
+    },
+    clear() {
+      live = [];
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      sleep();
+    },
+    rest() {
+      this.clear();
+      this.size(1, 1);
+      canvas.remove();
+    },
+    stats,
+  };
+}
+
+let ready: Promise<Vfx | null> | null = null;
+/** 그림을 읽어 GPU에 올려 둔다. 한 번 올린 것은 다음 전투에도 쓴다. 그리기가 끊긴 적이 있으면 새로 만든다 */
+export function warmVfx(): Promise<Vfx | null> {
+  ready ??= (async () => {
+    try {
+      const res = await fetch(src('fx-sheet'));
+      if (!res.ok) throw new Error(String(res.status));
+      const canvas = document.createElement('canvas');
+      canvas.className = 'vfx';
+      canvas.setAttribute('aria-hidden', 'true');
+      return build(canvas, await createImageBitmap(await res.blob()));
+    } catch {
+      return null;
+    }
+  })();
+  const mine = ready;
+  return mine.then((v) => {
+    if (v?.ok()) return v;
+    if (ready === mine) ready = null;
+    return null;
+  });
+}

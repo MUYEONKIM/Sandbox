@@ -1,0 +1,676 @@
+import type { Art, Spark, Vfx } from './vfx';
+
+/**
+ * 기술 스물하나와 적의 공격, 상태의 장면(2026-12-27). 장면마다 기 모으기(cast) → 터짐(hit) → 여운이고, 여운은 다음 차례를 기다리게 하지 않는다.
+ * 여기서는 무엇을 어디에 그릴지만 정한다. 언제 맞는지는 fight.ts가 CAST와 GAP으로 기다린다. 새 기술은 셋(CAST, casts, hits)에 한 줄씩 더한다.
+ */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** 기술을 쓴 때부터 첫 터짐까지(ms) */
+export const CAST: Record<string, number> = {
+  cut: 90, flurry: 230, stand: 120, pour: 170, shot: 200, cup: 260, hammer: 170, forge: 420, anvil: 200, point: 170, dose: 340, aid: 160,
+  ray: 170, meteor: 300, chart: 200, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220,
+};
+/** 여러 번 때리는 기술에서 다음 터짐까지 */
+export const GAP: Record<string, number> = { flurry: 130, meteor: 120, pick: 130, flame: 90, gale: 70 };
+
+/** 사람마다의 빛깔: 밝은 곳과 그늘 */
+type Hue = readonly [number, number];
+const SILVER: Hue = [0xffffff, 0x5cc4c4];
+const CREAM: Hue = [0xfff6e2, 0xc98a4a];
+const COFFEE: Hue = [0xffe0a6, 0x9a4f1c];
+const STEAM: Hue = [0xfffaf0, 0xb9a48c];
+const MOLTEN: Hue = [0xfff3b4, 0xf0480e];
+const SOOT: Hue = [0x8a6a5a, 0x2a1a16];
+const GLASS: Hue = [0xf4ffff, 0x3f9fdc];
+const MINT: Hue = [0xeafff4, 0x3fae9a];
+const NIGHT: Hue = [0xfff7d0, 0x5a62f0];
+const GOLD: Hue = [0xfffbe0, 0xe0a030];
+const FROST: Hue = [0xffffff, 0x5f9fe8];
+const HEMP: Hue = [0xffe6b8, 0xb06a2c];
+const FLAME: Hue = [0xfff6bc, 0xff8412];
+const IRON: Hue = [0xffffff, 0x9a8f86];
+const LEAF: Hue = [0xfbffdc, 0x86b04a];
+const BLOOD: Hue = [0xffe4d4, 0xd0281a];
+const VENOM: Hue = [0xf2ffb0, 0x5f9a1c];
+const GHOST: Hue = [0xf0fbff, 0x6f8fc0];
+const DUST: Hue = [0xe8d8c0, 0x6e5a48];
+const WATER: Hue = [0xf2ffff, 0x4f8f9c];
+
+/** bits 그림의 칸 */
+const GLINT = 0, SIX = 1, STREAK = 2, EMBER = 3, ROCK = [4, 5], ICE = [6, 7], SHARD = [8, 9], DROP = 10, BEAD = 11, TONGUE = 12, CURL = 13, BUBBLE = 14, SPLAT = 15, FLAKE = 16, FEATHER = 17, PETAL = 18, ASH = 19, SLIVER = 20, METAL = 21, DOT = 22, CROSS = 23;
+
+/** 머리가 왼쪽에 있는 조각은 날아갈 때 뒤집는다 */
+const TAILED = [STREAK, DROP, METAL];
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const one = (n: number | readonly number[]) => (typeof n === 'number' ? n : n[Math.floor(Math.random() * n.length)]);
+
+export type Scenes = ReturnType<typeof scenes>;
+/** view: 화면의 너비와 높이, 들판의 바닥(아래 칸의 위쪽) */
+export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number }) {
+  const put = (art: Art, [hot, cool]: Hue, s: Omit<Spark, 'art' | 'hot' | 'cool'>) => v.add({ art, hot, cool, ...s });
+  /** 화면을 꽉 채울 때의 크기 */
+  const full = () => {
+    const { W, floor } = view();
+    return Math.max(Math.min(W * 1.15, floor * 1.5), 420);
+  };
+  const size = (b: Box) => Math.min(520, Math.max(230, Math.min(b.w * 1.15, b.h)));
+  const footOf = (b: Box) => b.y + b.h * 0.46;
+
+  // ── 조각들 ──
+  /** 사방으로 튀는 것들. dir과 wide는 도 */
+  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number } = {}) {
+    const { dir = -90, wide = 360, fast = [220, 760], g = 900, big = [26, 66], ms = [420, 820], along = false, wait = 0, cover = 0.85, from = 10, drag = 2.2 } = o;
+    for (let i = 0; i < n; i++) {
+      const a = ((dir + rnd(-wide / 2, wide / 2)) * Math.PI) / 180;
+      const f = rnd(...fast);
+      const w = rnd(...big);
+      const n1 = one(bit);
+      put('bits', hue, { n: n1, flip: along && TAILED.includes(n1), x: x + Math.cos(a) * from, y: y + Math.sin(a) * from, w: along ? w * 1.7 : w, h: along ? w * 0.8 : w, ms: rnd(...ms), wait: wait + rnd(0, 40), turn: along ? 0 : rnd(0, 360), spin: along ? 0 : rnd(-420, 420), vx: Math.cos(a) * f, vy: Math.sin(a) * f, g, drag, along, cover, grow: [1, 0.35], fade: [0, 0.35] });
+    }
+  }
+  /** 떠오르거나 내리는 것들: 자리는 네모 안 */
+  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number } = {}) {
+    const { vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70 } = o;
+    for (let i = 0; i < n; i++) {
+      const w = rnd(...big);
+      put('bits', hue, { n: one(bit), x: b.x + rnd(-0.5, 0.5) * b.w, y: b.y + rnd(-0.5, 0.5) * b.h, w, ms: rnd(...ms), wait: wait + rnd(0, late), turn: rnd(-40, 40), spin: rnd(-spin, spin), vx: rnd(...vx), vy: rnd(...vy), a, grow: [0.5, 1], fade: [0.2, 0.5] });
+    }
+  }
+  /** 기를 모은다: 둘레에서 한 점으로 */
+  function gather(n: number, bit: number, hue: Hue, x: number, y: number, r: number, ms: number) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, Math.PI * 2);
+      const d = rnd(0.55, 1) * r;
+      const w = rnd(18, 38);
+      put('bits', hue, { n: bit, flip: TAILED.includes(bit), x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, to: [x, y], pull: true, bow: d * 0.35, w: w * 1.7, h: w * 0.8, ms: ms * rnd(0.6, 1), wait: rnd(0, ms * 0.25), along: true, fade: [0.3, 0.08] });
+    }
+    put('halo', hue, { x, y, w: r * 1.5, ms, turn: rnd(0, 90), spin: 160, grow: [1.25, 0.25], fade: [0.35, 0.15], a: 0.7 });
+  }
+  /** 칼자국 하나와 뒤따르는 잔상 둘 */
+  function arc(n: number, hue: Hue, x: number, y: number, w: number, turn: number, o: { wait?: number; tall?: number; flip?: boolean; ms?: number; bare?: boolean } = {}) {
+    const { wait = 0, tall = 0.42, flip = false, ms = 380, bare = false } = o;
+    const at = { n, x, y, turn, flip, wipe: 0.26, fade: [0, 0.3] as [number, number] };
+    put('slash', hue, { ...at, w: w * 1.08, h: w * tall * 1.25, ms: ms * 1.45, wait: wait + 46, a: 0.4, cover: 0.2, dry: 0.5 });
+    put('slash', hue, { ...at, w, h: w * tall, ms, wait, cover: 0.7, dry: 0.3 });
+    if (!bare) put('slash', [0xffffff, 0xffffff], { ...at, w: w * 0.97, h: w * tall * 0.5, ms: ms * 0.5, wait, cover: 0.8 });
+  }
+  const boom = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('impact', hue, { x, y, w, h: w, ms: o.ms ?? 380, wait: o.wait, a: o.a, turn: rnd(0, 360), grow: [0.7, 1.15], fade: [0, 0.25], cover: 0.8 });
+  /** 땅에 눕는 고리 */
+  const wave = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; n?: number; a?: number } = {}) => put('ring', hue, { n: o.n ?? 0, x, y, w, ms: o.ms ?? 460, wait: o.wait, a: o.a, grow: [0.25, 1], fade: [0, 0.6], dry: 0.5, cover: 0.8 });
+  const smoke = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number; vy?: number; vx?: number; cover?: number } = {}) => put('smoke', hue, { x, y, w, h: w, ms: o.ms ?? 820, wait: o.wait, a: o.a ?? 0.75, vy: o.vy ?? -60, vx: o.vx ?? 0, turn: rnd(-50, 50), spin: rnd(-24, 24), flip: Math.random() < 0.5, grow: [0.7, 1.25], fade: [0.05, 0.5], cover: o.cover ?? 0.7 });
+  const flare = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number; spin?: number } = {}) => put('star', hue, { x, y, w, h: w, ms: o.ms ?? 320, wait: o.wait, a: o.a ?? 1, turn: rnd(0, 90), spin: o.spin ?? 60, grow: [0.35, 1.1], fade: [0, 0.6] });
+  const fire = (hue: Hue, x: number, y: number, w: number, h: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('fire', hue, { x, y, w, h, foot: 0.94, ms: o.ms ?? 620, wait: o.wait, a: o.a, flip: Math.random() < 0.5, fade: [0, 0.2], cover: 0.8 });
+  const beam = (n: number, hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('beam', hue, { n, x, y, w, h: Math.max(200, y * 1.22 + 40), foot: 0.95, ms: o.ms ?? 460, wait: o.wait, a: o.a, grow: [1, 1], fade: [0.08, 0.55], dry: 0.4, cover: 0.8 });
+  /** 한 곳에서 한 곳으로 긋는 빛 */
+  const line = (hue: Hue, x: number, y: number, tx: number, ty: number, h: number, o: { wait?: number; ms?: number; wipe?: number; a?: number; art?: Art } = {}) => put(o.art ?? 'lance', hue, { x: (x + tx) / 2, y: (y + ty) / 2, w: Math.hypot(tx - x, ty - y) * 1.08, h, turn: (Math.atan2(ty - y, tx - x) * 180) / Math.PI, ms: o.ms ?? 260, wait: o.wait, wipe: o.wipe ?? 0.4, a: o.a, fade: [0, 0.3] });
+  /** 화면 전체의 옅은 빛. 1초에 세 번을 넘지 않는다(눈 보호) */
+  let flashed = -1000;
+  function flash([, cool]: Hue, a = 0.3, wait = 0) {
+    const now = performance.now() + wait;
+    if (now - flashed < 360) return;
+    flashed = now;
+    const { W, H } = view();
+    put('flat', [cool, cool], { x: W / 2, y: H / 2, w: W * 1.1, h: H * 1.1, ms: 240, wait, a, cover: 0.1, fade: [0, 0.9] });
+  }
+
+  // ── 기 모으기: 쓰는 사람(c)에서 맞을 곳(t)까지 ──
+  type Cast = (c: Box, t: Box[], ms: number) => void;
+  const mid = (t: Box[]) => t[0] ?? { x: view().W / 2, y: view().floor * 0.5, w: 300, h: 300 };
+  const casts: Record<string, Cast> = {
+    cut(c, t, ms) {
+      const b = mid(t);
+      line(SILVER, c.x, c.y - c.h * 0.4, b.x, b.y, 46, { ms: ms + 110, wipe: 0.5 });
+    },
+    flurry(_c, t) {
+      const b = mid(t);
+      const { W, floor } = view();
+      flare(SILVER, b.x, b.y, size(b) * 0.8, { ms: 260, a: 0.8 });
+      for (let i = 0; i < 7; i++) {
+        const y = rnd(0.12, 0.92) * floor;
+        line(SILVER, i % 2 ? W * 1.1 : -W * 0.1, y, i % 2 ? -W * 0.1 : W * 1.1, y + rnd(-90, 90), rnd(14, 34), { ms: 260, wait: i * 24, wipe: 0.45, a: 0.7 });
+      }
+    },
+    stand(c, _t, ms) {
+      gather(9, STREAK, SILVER, c.x, c.y, 150, ms + 60);
+    },
+    pour(c, t, ms) {
+      const b = mid(t);
+      const top = b.y - b.h * 0.62;
+      gather(5, DROP, CREAM, c.x, c.y - 20, 90, ms);
+      // 위에서 굽이쳐 떨어지는 물줄기
+      for (let i = 0; i < 3; i++) put('gust', i ? CREAM : STEAM, { x: 0, y: 0, w: 120 + i * 40, ms: ms + 260, wait: i * 18, wipe: 0.42, a: i ? 0.55 : 1, cover: 0.7, path: (u, k) => [b.x + Math.sin(u * 5 + k * 9 + i) * (26 - u * 18) + (1 - u) * b.w * 0.28, top - 90 + (b.y - top + 90) * u ** 1.3] });
+    },
+    shot(c, t, ms) {
+      const b = mid(t);
+      gather(16, DROP, COFFEE, b.x, b.y, 190, ms + 40);
+      if (c.x !== b.x) line(COFFEE, c.x, c.y - 30, b.x, b.y - 30, 34, { ms });
+    },
+    cup(_c, t, ms) {
+      const b = mid(t);
+      const { W, floor } = view();
+      gather(14, CURL, CREAM, b.x, b.y, 210, ms);
+      // 화면을 감도는 향
+      for (let i = 0; i < 4; i++) put('gust', i % 2 ? GOLD : STEAM, { x: 0, y: 0, w: 74, ms: 1150, wait: i * 70, wipe: 0.5, a: 0.75, cover: 0.8, path: (u, k) => [W * (-0.05 + u * 1.1), floor * (0.34 + i * 0.16) + Math.sin(u * 6.3 + i * 1.6 + k * 3) * floor * 0.09] });
+    },
+    hammer(_c, t, ms) {
+      const b = mid(t);
+      line(MOLTEN, b.x + size(b) * 0.5, b.y - size(b) * 0.95, b.x, footOf(b), 88, { ms: ms + 130, wipe: 0.55 });
+      gather(7, EMBER, MOLTEN, b.x + size(b) * 0.45, b.y - size(b) * 0.7, 110, ms);
+    },
+    forge(_c, t, ms) {
+      const b = mid(t);
+      const y = Math.max(50, b.y - b.h * 0.6);
+      gather(26, STREAK, MOLTEN, b.x, y, 330, ms * 0.72);
+      put('comet', MOLTEN, { x: b.x, y: y - 40, to: [b.x, footOf(b)], pull: true, along: true, w: size(b) * 1.1, h: size(b) * 0.5, ms: ms * 0.42, wait: ms * 0.6, fade: [0.1, 0.04], cover: 0.7 });
+      flare(MOLTEN, b.x, y, size(b) * 0.9, { wait: ms * 0.45, ms: 230 });
+    },
+    anvil(_c, _t, ms) {
+      const { W, floor } = view();
+      line(MOLTEN, W * 0.5, floor * 0.3, W * 0.5, floor * 0.9, 70, { ms: ms + 90, wipe: 0.6 });
+    },
+    point(c, t, ms) {
+      const b = mid(t);
+      put('halo', GLASS, { x: b.x, y: b.y - b.h * 0.12, w: size(b) * 0.8, ms: ms + 240, spin: -140, grow: [1.7, 0.5], fade: [0.25, 0.3] });
+      for (let i = 0; i < 3; i++) {
+        const a = ((-150 + i * 60) * Math.PI) / 180;
+        line(GLASS, i === 1 ? c.x : b.x + Math.cos(a) * size(b), i === 1 ? c.y : b.y + Math.sin(a) * size(b), b.x, b.y - b.h * 0.12, 44, { wait: i * 34, ms: ms + 60, wipe: 0.4 });
+      }
+    },
+    dose(c, t, ms) {
+      const b = mid(t);
+      // 유리병이 돌며 날아간다
+      put('bits', GLASS, { n: SHARD[1], x: c.x, y: c.y - 40, to: [b.x, b.y], pull: true, bow: 150, w: 84, ms, spin: 900, fade: [0.1, 0.02], cover: 0.9 });
+      put('bits', MINT, { n: BEAD, x: c.x, y: c.y - 40, to: [b.x, b.y], pull: true, bow: 150, w: 58, ms, fade: [0.1, 0.02], cover: 0.9 });
+      for (let i = 1; i < 6; i++) put('bits', MINT, { n: BUBBLE, x: c.x, y: c.y - 40, to: [b.x, b.y], pull: true, bow: 150 - i * 6, w: 34 - i * 3, ms: ms + i * 26, wait: i * 22, a: 0.8 - i * 0.1 });
+    },
+    aid(_c, t) {
+      const b = mid(t);
+      beam(0, LEAF, b.x, footOf(b) + 10, Math.max(190, b.w * 2.3), { ms: 820, a: 0.85 });
+      const { W, floor } = view();
+      drift(16, [FEATHER, PETAL], LEAF, { x: W / 2, y: floor * 0.3, w: W, h: floor * 0.6 }, { vy: [90, 260], late: 300, big: [28, 62] });
+    },
+    ray(c, t, ms) {
+      const b = mid(t);
+      gather(6, GLINT, NIGHT, c.x, c.y - 20, 100, ms);
+      put('halo', NIGHT, { x: b.x, y: footOf(b), w: size(b) * 1.2, h: size(b) * 0.36, ms: ms + 330, grow: [1.5, 0.9], fade: [0.2, 0.4] });
+      beam(1, NIGHT, b.x, footOf(b), size(b) * 0.35, { ms: ms + 60, a: 0.55 });
+    },
+    meteor() {
+      const { W, floor } = view();
+      for (let i = 0; i < 18; i++) put('bits', i % 3 ? NIGHT : GOLD, { n: i % 4 ? GLINT : SIX, x: rnd(0.02, 0.98) * W, y: rnd(0.02, 0.5) * floor, w: rnd(18, 54), ms: rnd(420, 900), wait: rnd(0, 260), spin: 80, grow: [0.2, 1], fade: [0.3, 0.5] });
+      // 뒤에서 먼저 쏟아지는 작은 별똥별
+      for (let i = 0; i < 9; i++) {
+        const x = rnd(0.15, 1.25) * W;
+        const y = rnd(-0.2, 0.25) * floor;
+        put('comet', NIGHT, { x, y, to: [x - floor * 0.42, y + floor * 0.72], pull: false, along: true, w: rnd(110, 210), h: rnd(34, 58), ms: rnd(420, 640), wait: 110 + i * 66, a: 0.6, fade: [0.1, 0.4] });
+      }
+    },
+    chart(c) {
+      const { W, floor } = view();
+      put('halo', NIGHT, { x: c.x, y: c.y, w: 230, ms: 900, spin: 90, grow: [0.6, 1], fade: [0.15, 0.4] });
+      // 별자리: 별이 하나씩 켜지고 선이 이어진다
+      const p = [[-0.36, 0.5], [-0.2, 0.28], [-0.05, 0.4], [0.1, 0.18], [0.24, 0.36], [0.38, 0.22]].map(([x, y]) => [W / 2 + x * Math.min(W, 900), y * floor]);
+      p.forEach(([x, y], i) => {
+        put('bits', i % 2 ? GOLD : NIGHT, { n: i % 2 ? SIX : GLINT, x, y, w: 120, ms: 900 - i * 40, wait: i * 46, spin: 40, grow: [0.2, 1], fade: [0.1, 0.45] });
+        if (i) line(NIGHT, p[i - 1][0], p[i - 1][1], x, y, 44, { wait: i * 46, ms: 760 - i * 40, wipe: 0.2 });
+      });
+    },
+    pick(c, t, ms) {
+      const b = mid(t);
+      line(FROST, c.x, c.y - 40, b.x, b.y, 40, { ms: ms + 90 });
+    },
+    rope(c, t, ms) {
+      const b = mid(t);
+      // 날아가 몸을 감고 조인다
+      put('rope', HEMP, { x: 0, y: 0, w: 100, ms: ms + 220, wipe: 0.4, cover: 0.95, path: (u, k) => [c.x + (b.x - c.x) * u + Math.sin(u * 9 + k * 14) * 34 * (1 - u), c.y - 30 + (b.y - c.y + 30) * u - Math.sin(u * Math.PI) * 80] });
+      for (let i = 0; i < 3; i++) put('rope', HEMP, { x: 0, y: 0, w: 92, ms: ms + 380, wait: ms * 0.38 + i * 34, wipe: 0.3, cover: 0.95, path: (u, k) => {
+        const r = b.w * (0.62 - Math.min(1, k * 2.4) * 0.2);
+        const a = u * Math.PI * 2.1 + i;
+        return [b.x + Math.cos(a) * r, b.y + (i - 1) * b.h * 0.17 + Math.sin(a) * r * 0.26];
+      } });
+    },
+    gale() {
+      const { W, floor } = view();
+      for (let i = 0; i < 9; i++) {
+        const y = floor * (0.08 + i * 0.105);
+        put('gust', i % 3 ? FROST : GHOST, { x: 0, y: 0, w: rnd(70, 150), ms: rnd(560, 820), wait: i * 42, wipe: 0.42, a: 0.85, cover: 0.8, path: (u, k) => [W * (-0.15 + u * 1.3), y + Math.sin(u * 5 + i * 1.3 + k * 4) * floor * 0.05] });
+      }
+      for (let i = 0; i < 46; i++) put('bits', FROST, { n: i % 4 ? FLAKE : one(ICE), x: rnd(-0.5, 0.35) * W, y: rnd(-0.05, 1) * floor, w: rnd(12, 44), ms: rnd(700, 1100), wait: rnd(0, 380), vx: rnd(0.9, 1.7) * W, vy: rnd(-40, 160), spin: rnd(-300, 300), fade: [0.1, 0.3] });
+    },
+    pan(c, t, ms) {
+      const b = mid(t);
+      line(IRON, c.x, c.y - 40, b.x, b.y, 60, { ms: ms + 80, wipe: 0.55 });
+    },
+    flame(c) {
+      const { W, floor } = view();
+      gather(12, EMBER, FLAME, c.x, c.y - 30, 170, 240);
+      // 불길이 땅을 따라 왼쪽에서 오른쪽으로 번진다
+      const n = Math.max(5, Math.round(W / 150));
+      for (let i = 0; i < n; i++) fire(FLAME, W * ((i + 0.5) / n), floor + 14, W / n * 2.1, floor * rnd(0.5, 0.78), { wait: 110 + i * (240 / n), ms: rnd(640, 860), a: 0.9 });
+    },
+    meal(_c, t) {
+      for (const b of t) for (let i = 0; i < 2; i++) put('coil', i ? GOLD : STEAM, { x: b.x + (i ? 22 : -18), y: footOf(b), foot: 0.95, w: b.w * 1.1, h: b.h * 2.3, ms: 950, wait: i * 110, flip: !!i, wipe: 0, grow: [0.75, 1.05], fade: [0.25, 0.5], a: 0.85, cover: 0.8 });
+    },
+  };
+
+  // ── 터짐: n은 몇 번째인지, last는 마지막인지 ──
+  type Hit = (b: Box, n: number, last: boolean) => void;
+  const hits: Record<string, Hit> = {
+    cut(b) {
+      const s = size(b);
+      arc(0, SILVER, b.x, b.y, s * 1.55, -28);
+      boom(SILVER, b.x, b.y, s * 0.72, { ms: 280 });
+      spray(14, [STREAK, SLIVER], SILVER, b.x, b.y, { dir: -28, wide: 70, along: true });
+      spray(6, STREAK, SILVER, b.x, b.y, { dir: 152, wide: 60, along: true });
+    },
+    flurry(b, n, last) {
+      const f = full();
+      const { W, floor } = view();
+      arc([1, 3, 2][n % 3], SILVER, W / 2, b.y, f * 1.15, [-22, 26, -7][n % 3], { flip: n % 2 === 1, ms: 360, tall: 0.32, bare: true });
+      boom(SILVER, b.x, b.y, size(b) * 0.8, { ms: 260 });
+      spray(12, STREAK, SILVER, b.x, b.y, { along: true, fast: [400, 1100] });
+      if (!last) return;
+      // 마지막 십자
+      arc(5, SILVER, b.x, floor * 0.5, f * 1.3, 43, { wait: 40, tall: 0.24, ms: 460, bare: true });
+      arc(5, SILVER, b.x, floor * 0.5, f * 1.3, -43, { wait: 95, tall: 0.24, ms: 460, flip: true, bare: true });
+      boom(SILVER, b.x, b.y, f * 0.62, { wait: 100, ms: 420 });
+      wave(SILVER, b.x, footOf(b), f * 1.2, { wait: 110, ms: 560 });
+      spray(36, [STREAK, SLIVER, GLINT], SILVER, b.x, b.y, { wait: 100, fast: [420, 1500], along: true, big: [18, 46], g: 500, ms: [450, 900] });
+      flash(SILVER, 0.34, 90);
+    },
+    pour(b) {
+      const s = size(b);
+      put('splash', CREAM, { x: b.x, y: b.y + s * 0.05, w: s * 1.3, h: s * 1.5, ms: 520, fade: [0, 0.2], cover: 0.7 });
+      for (let i = 0; i < 3; i++) smoke(STEAM, b.x + (i - 1) * s * 0.3, b.y - s * 0.1, s * rnd(0.6, 0.85), { wait: 50 + i * 50, vy: -170, a: 0.55, ms: 760 });
+      spray(18, [DROP, BEAD], CREAM, b.x, b.y, { dir: -90, wide: 200, along: true, g: 1500, cover: 0.7 });
+    },
+    hammer(b) {
+      const s = size(b);
+      const y = footOf(b);
+      put('crack', MOLTEN, { x: b.x, y: y + 6, w: s * 1.9, h: s * 0.5, ms: 760, grow: [0.6, 1], fade: [0, 0.6], dry: 0.6, cover: 0.8 });
+      boom(MOLTEN, b.x, y - s * 0.12, s * 0.95);
+      put('spray', MOLTEN, { x: b.x, y, w: s * 1.1, h: s * 1.1, foot: 0.95, ms: 420, grow: [0.6, 1.15], fade: [0, 0.5] });
+      put('crest', DUST, { x: b.x, y: y - 6, w: s * 1.7, ms: 520, grow: [0.4, 1.1], fade: [0, 0.6], cover: 0.8 });
+      spray(12, ROCK, DUST, b.x, y, { dir: -90, wide: 130, fast: [300, 820], g: 1900, cover: 1, big: [18, 46] });
+      spray(16, [STREAK, EMBER], MOLTEN, b.x, y, { dir: -90, wide: 150, along: true, fast: [380, 1000], g: 1300 });
+    },
+    forge(b) {
+      const s = size(b);
+      const f = full();
+      const y = footOf(b);
+      flash(MOLTEN, 0.42);
+      put('crack', MOLTEN, { x: b.x, y: y + 8, w: f * 1.35, h: f * 0.3, ms: 1100, grow: [0.5, 1], fade: [0, 0.5], dry: 0.6, cover: 0.85 });
+      boom(MOLTEN, b.x, b.y + s * 0.1, f * 0.95, { ms: 460 });
+      for (let i = 0; i < 3; i++) smoke(SOOT, b.x + (i - 1) * s * 0.55, y - s * 0.4, s * 1.1, { wait: 90 + i * 60, ms: 1050, vy: -190, a: 0.8, cover: 1 });
+      fire(MOLTEN, b.x, y + 16, s * 1.5, Math.min(b.h * 1.5, y), { ms: 820 });
+      for (const k of [-1, 1]) fire(MOLTEN, b.x + k * s * 0.72, y + 16, s, b.h * 0.85, { wait: 70, ms: 700 });
+      put('spray', MOLTEN, { x: b.x, y, w: f * 0.95, h: f * 0.8, foot: 0.95, ms: 620, grow: [0.5, 1.2], fade: [0, 0.5] });
+      wave(MOLTEN, b.x, y, f * 1.4, { ms: 620 });
+      // 녹은 쇳물이 포물선으로 튄다
+      spray(26, METAL, MOLTEN, b.x, y - 20, { dir: -90, wide: 120, along: true, fast: [520, 1350], g: 1900, big: [24, 54], ms: [700, 1150], drag: 0.8, cover: 0.8 });
+      spray(24, [STREAK, EMBER], MOLTEN, b.x, b.y, { along: true, fast: [400, 1400], ms: [500, 1000] });
+    },
+    point(b) {
+      const s = size(b);
+      const y = b.y - b.h * 0.12;
+      flare(GLASS, b.x, y, s * 0.95);
+      boom(GLASS, b.x, y, s * 0.5, { ms: 280 });
+      put('halo', GLASS, { x: b.x, y, w: s * 0.7, ms: 420, spin: 90, grow: [0.4, 1.2], fade: [0, 0.6] });
+      spray(12, [GLINT, SLIVER], GLASS, b.x, y, { fast: [200, 620], g: 200 });
+    },
+    dose(b) {
+      const s = size(b);
+      const f = full();
+      const { W, floor } = view();
+      flash(MINT, 0.26);
+      boom(GLASS, b.x, b.y, s * 0.95, { ms: 340 });
+      put('splash', MINT, { x: b.x, y: b.y, w: f * 0.85, h: f * 0.95, ms: 620, fade: [0, 0.25], cover: 0.8 });
+      spray(30, SHARD, GLASS, b.x, b.y, { fast: [320, 1200], g: 1100, big: [22, 58], ms: [520, 950], cover: 0.7 });
+      // 안개가 화면으로 퍼진다
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        smoke(MINT, b.x + Math.cos(a) * s * 0.3, b.y + Math.sin(a) * s * 0.2, s * rnd(1, 1.4), { wait: 60 + i * 24, ms: 1150, vx: Math.cos(a) * W * 0.34, vy: Math.sin(a) * floor * 0.22 - 30, a: 0.6, cover: 0.8 });
+      }
+      drift(20, [BUBBLE, BEAD], MINT, { x: b.x, y: b.y, w: W * 0.8, h: floor * 0.6 }, { wait: 160, late: 380 });
+    },
+    ray(b) {
+      const s = size(b);
+      const y = footOf(b);
+      beam(0, NIGHT, b.x, y, s * 1.05, { ms: 480 });
+      beam(1, GOLD, b.x, y, s * 0.6, { ms: 360 });
+      flare(GOLD, b.x, y - s * 0.16, s * 0.9);
+      wave(NIGHT, b.x, y, s * 1.7);
+      spray(14, [GLINT, SIX], GOLD, b.x, y - 20, { dir: -90, wide: 170, fast: [220, 720], g: 700, big: [18, 42] });
+    },
+    meteor(b, n, last) {
+      const s = size(b);
+      const { floor } = view();
+      const y = b.y + rnd(-0.1, 0.14) * b.h;
+      const x = b.x + rnd(-0.16, 0.16) * b.w;
+      put('comet', GOLD, { x: x + floor * 0.55, y: y - floor * 0.95, to: [x, y], along: true, w: s * 1.5, h: s * 0.52, ms: 190, fade: [0, 0.05], cover: 0.7 });
+      boom(n % 2 ? NIGHT : GOLD, x, y, s * 1.15, { wait: 60, ms: 420 });
+      wave(NIGHT, x, footOf(b), s * 2, { wait: 70 });
+      spray(16, [GLINT, SIX, STREAK], n % 2 ? GOLD : NIGHT, x, y, { wait: 60, fast: [300, 1000], big: [18, 50], g: 800 });
+      if (!n) flash(NIGHT, 0.3, 60);
+      if (!last) return;
+      const f = full();
+      flare(GOLD, x, y, f, { wait: 90, ms: 520 });
+      put('halo', NIGHT, { x, y, w: f, ms: 700, wait: 90, spin: 70, grow: [0.3, 1.2], fade: [0, 0.6] });
+      spray(26, [GLINT, SIX], GOLD, x, y, { wait: 90, fast: [300, 1200], g: 350, big: [20, 60], ms: [600, 1100] });
+    },
+    pick(b, n) {
+      const s = size(b);
+      arc(n ? 3 : 1, FROST, b.x, b.y, s * 1.4, n ? 38 : -42, { flip: !!n });
+      put('ice', FROST, { x: b.x + (n ? 0.16 : -0.14) * s, y: b.y + s * 0.42, foot: 0.86, w: s * 0.95, h: s * 1.15, ms: 560, turn: n ? 14 : -12, fade: [0, 0.2], cover: 0.8 });
+      spray(14, [...ICE, SLIVER], FROST, b.x, b.y, { fast: [260, 900], g: 1400, big: [18, 46], cover: 0.8 });
+    },
+    rope(b) {
+      const s = size(b);
+      boom(HEMP, b.x, b.y, s);
+      put('crest', DUST, { x: b.x, y: footOf(b), w: s * 1.8, ms: 560, grow: [0.5, 1.1], fade: [0, 0.6], cover: 0.8 });
+      for (const k of [-1, 1]) line(HEMP, b.x - k * s * 0.8, b.y - s * 0.3, b.x + k * s * 0.8, b.y + s * 0.3, 40, { ms: 300 });
+      spray(14, [...ROCK, ASH], DUST, b.x, b.y, { fast: [220, 760], g: 1300, cover: 0.9 });
+    },
+    gale(b, n) {
+      const s = size(b);
+      if (!n) flash(FROST, 0.3);
+      put('ice', FROST, { x: b.x, y: footOf(b) + 10, foot: 0.86, w: s * 1.5, h: Math.min(s * 1.9, b.h * 1.5), ms: 820, fade: [0, 0.2], cover: 0.8 });
+      boom(FROST, b.x, b.y, s * 0.9);
+      smoke(GHOST, b.x, footOf(b) - 20, s * 1.3, { ms: 900, vx: 160, a: 0.6 });
+      spray(22, [...ICE, FLAKE], FROST, b.x, b.y, { dir: -20, wide: 160, fast: [320, 1200], g: 600, big: [18, 54], ms: [500, 950], cover: 0.7 });
+    },
+    pan(b) {
+      const s = size(b);
+      boom(FLAME, b.x, b.y, s * 1.1);
+      // 쇠 울림: 겹겹의 고리
+      for (let i = 0; i < 3; i++) put('foe', IRON, { n: 3, x: b.x, y: b.y, w: s * (1.1 + i * 0.3), h: s * (1.1 + i * 0.3), ms: 420, wait: i * 55, turn: i * 40, grow: [0.3, 1.1], fade: [0, 0.6], a: 0.8 - i * 0.2 });
+      spray(18, [STREAK, EMBER], FLAME, b.x, b.y, { along: true, fast: [340, 1000] });
+    },
+    flame(b, n) {
+      const s = size(b);
+      const y = footOf(b);
+      if (!n) flash(FLAME, 0.36);
+      fire(FLAME, b.x, y + 20, s * 1.6, Math.min(y, b.h * 1.7), { ms: 860 });
+      boom(FLAME, b.x, b.y, s * 0.9);
+      spray(24, [EMBER, TONGUE, STREAK], FLAME, b.x, y - 30, { dir: -90, wide: 90, fast: [320, 1100], g: -260, big: [16, 48], ms: [600, 1150], drag: 1.4 });
+      smoke(SOOT, b.x, b.y - s * 0.5, s * 0.9, { wait: 240, ms: 900, vy: -190, a: 0.55 });
+    },
+  };
+
+  /** 우리에게 하는 기술의 터짐. t는 받는 사람들 */
+  const helps: Record<string, (t: Box[]) => void> = {
+    stand() {
+      const { W, floor } = view();
+      // 땅에서 솟는 빛의 벽
+      const n = Math.max(4, Math.round(W / 170));
+      for (let i = 0; i < n; i++) {
+        const far = Math.abs(i - (n - 1) / 2);
+        put('wall', SILVER, { x: W * ((i + 0.5) / n), y: floor + 34, foot: 0.95, w: (W / n) * 1.75, h: floor * (0.62 - far * 0.035), ms: 780, wait: far * 42, flip: i % 2 === 1, grow: [0.82, 1.03], fade: [0.08, 0.5], dry: 0.4, cover: 0.8 });
+      }
+      wave(SILVER, W / 2, floor + 8, W * 1.25, { ms: 640 });
+      drift(16, [GLINT, SLIVER], SILVER, { x: W / 2, y: floor * 0.8, w: W, h: floor * 0.4 }, { vy: [-420, -160] });
+    },
+    shot([b]) {
+      const { W, floor } = view();
+      // 들판의 아래에서 커피가 왕관처럼 솟는다
+      put('splash', COFFEE, { x: W / 2, y: floor * 0.86, w: Math.min(W * 1.1, floor * 1.5), h: floor * 1.25, ms: 680, fade: [0, 0.25], cover: 0.95 });
+      for (let i = 0; i < 4; i++) smoke(STEAM, W * (0.2 + i * 0.2), floor * 0.7, floor * 0.36, { wait: 120 + i * 40, vy: -210, a: 0.5, ms: 850 });
+      spray(24, [DROP, BEAD], COFFEE, W / 2, floor * 0.85, { dir: -90, wide: 130, along: true, fast: [500, 1500], g: 1700, big: [30, 80] });
+      put('splash', COFFEE, { x: b.x, y: b.y - 10, w: 300, h: 340, ms: 520, fade: [0, 0.25], cover: 0.85 });
+      boom(COFFEE, b.x, b.y - 10, 260);
+      put('coil', GOLD, { x: b.x, y: footOf(b) + 10, foot: 0.95, w: b.w * 1.5, h: b.h * 3.2, ms: 760, grow: [0.6, 1.1], fade: [0.05, 0.5] });
+      spray(20, [DROP, STREAK], COFFEE, b.x, b.y - 20, { dir: -90, wide: 100, along: true, fast: [420, 1150], g: 1100, cover: 0.7 });
+    },
+    cup([b]) {
+      const { W, floor } = view();
+      flash(GOLD, 0.2);
+      beam(0, GOLD, b.x, footOf(b) + 20, Math.max(260, b.w * 2.8), { ms: 1100, a: 0.8 });
+      for (let i = 0; i < 3; i++) put('halo', i % 2 ? CREAM : GOLD, { x: b.x, y: b.y, w: 210 + i * 130, ms: 860, wait: i * 90, spin: i % 2 ? -70 : 70, grow: [0.3, 1.1], fade: [0.05, 0.6], a: 0.9 - i * 0.15 });
+      for (let i = 0; i < 5; i++) smoke(STEAM, b.x + (i - 2) * 46, b.y - 50, 190, { wait: i * 55, ms: 1050, vy: -230, a: 0.45, cover: 0.8 });
+      drift(34, [PETAL, FEATHER, GLINT], GOLD, { x: W / 2, y: floor * 0.62, w: W, h: floor * 0.8 }, { late: 420 });
+    },
+    anvil(t) {
+      const { W, floor } = view();
+      const x = W / 2;
+      const y = floor * 0.9;
+      boom(MOLTEN, x, y, 330);
+      put('spray', MOLTEN, { x, y, w: 420, h: 360, foot: 0.95, ms: 480, grow: [0.5, 1.15], fade: [0, 0.5] });
+      // 모루의 울림이 고리로 번진다
+      for (let i = 0; i < 4; i++) wave(i % 2 ? IRON : MOLTEN, x, y + 10, W * (0.7 + i * 0.28), { wait: i * 75, ms: 640, n: i % 2, a: 1 - i * 0.15 });
+      spray(18, [STREAK, EMBER], MOLTEN, x, y, { dir: -90, wide: 150, along: true, fast: [400, 1050], g: 1200 });
+      t.forEach((b, i) => guard(b, MOLTEN, 90 + i * 60));
+    },
+    aid([b]) {
+      put('halo', LEAF, { x: b.x, y: b.y, w: 230, ms: 620, spin: 60, grow: [0.4, 1.1], fade: [0, 0.6] });
+      drift(16, [FEATHER, CROSS, PETAL], LEAF, { x: b.x, y: b.y - b.h * 0.7, w: b.w * 1.5, h: b.h * 1.5 }, { vy: [40, 150], ms: [560, 950] });
+    },
+    chart([b]) {
+      flare(NIGHT, b.x, b.y, 230, { ms: 420 });
+      drift(9, [GLINT, SIX], GOLD, b, { vy: [-190, -60] });
+    },
+    meal(t) {
+      const { W, floor } = view();
+      put('ring', GOLD, { n: 1, x: W / 2, y: floor, w: W * 1.2, ms: 760, grow: [0.3, 1], fade: [0, 0.6] });
+      for (const b of t) {
+        flare(FLAME, b.x, b.y, 210, { ms: 460, a: 0.8 });
+        smoke(STEAM, b.x, b.y - 60, 180, { ms: 950, vy: -180, a: 0.5, cover: 0.8 });
+        drift(9, [PETAL, CROSS, EMBER], GOLD, { ...b, h: b.h * 1.4 }, { vy: [-230, -80] });
+      }
+    },
+  };
+  function guard(b: Box, hue: Hue = SILVER, wait = 0) {
+    const w = Math.min(330, Math.max(150, Math.min(b.w, b.h) * 1.25));
+    put('shield', hue, { x: b.x, y: b.y, w, h: w * 1.15, ms: 460, wait, grow: [1.35, 1], fade: [0.12, 0.5], dry: 0.4, cover: 0.8 });
+  }
+
+  // ── 적의 공격: 보는 사람에게 닿는다 ──
+  const front = () => {
+    const { W, floor } = view();
+    return { x: W / 2, y: floor * 0.52, z: Math.min(floor * 1.05, W * 1.15) };
+  };
+  const foes = {
+    /** 이빨 두 줄이 맞물린다. k는 히드라의 몇째 머리인지 */
+    bite(big: boolean, hue: Hue = BLOOD, k = -1) {
+      const { W } = view();
+      let { x, y, z } = front();
+      if (k >= 0) {
+        x += (k % 3 - 1) * Math.min(W * 0.27, z * 0.34);
+        y += (k % 2) * 40 - 10;
+      }
+      const w = z * (big ? 1.1 : k >= 0 ? 0.8 : 0.85);
+      const turn = k < 0 ? rnd(-8, 8) : [24, 0, -24][k % 3];
+      put('foe', hue, { n: 0, x, y, w, h: w, turn, ms: 420, grow: [1.4, 0.92], fade: [0.1, 0.45], dry: 0.4, cover: 0.85 });
+      spray(12, [DROP, SLIVER], hue, x, y, { fast: [300, 1000], along: true, wait: 60, big: [20, 48] });
+    },
+    /** 발톱이나 칼 */
+    slash(big: boolean, blade: boolean, hue: Hue = BLOOD) {
+      const { x, y, z } = front();
+      if (blade) arc(big ? 5 : 0, hue, x, y, z * (big ? 1.5 : 1.25), big ? -38 : 32, { flip: !big, ms: 460 });
+      else put('foe', hue, { n: 1, x, y, w: z * 1.15, h: z * 1.15, ms: 460, wipe: 0.25, turn: rnd(-10, 10), fade: [0, 0.4], dry: 0.4, cover: 0.85 });
+      spray(14, [STREAK, SLIVER], hue, x, y, { dir: blade ? -40 : 60, wide: 90, along: true, fast: [400, 1100] });
+    },
+    /** 내려치기 */
+    smash(big: boolean, hue: Hue = BLOOD) {
+      const { W, floor } = view();
+      const { x, z } = front();
+      put('foe', hue, { n: 2, x, y: floor * 0.55, w: z * (big ? 1.25 : 0.95), h: floor * 1.15, ms: 520, grow: [1.15, 1], fade: [0, 0.5], dry: 0.4, cover: 0.85 });
+      put('crack', hue, { x, y: floor * 0.98, w: W * (big ? 1.4 : 1), h: floor * 0.26, ms: 760, grow: [0.5, 1], fade: [0, 0.6], dry: 0.5, cover: 0.8 });
+      put('crest', DUST, { x, y: floor * 0.95, w: W * 1.25, h: floor * 0.36, ms: 640, grow: [0.45, 1.1], fade: [0, 0.6], cover: 0.8 });
+      spray(big ? 26 : 14, ROCK, DUST, x, floor * 0.95, { dir: -90, wide: 150, fast: [420, 1250], g: 1900, big: [22, 66], cover: 1, ms: [500, 950] });
+      if (big) flash(hue, 0.25);
+    },
+    /** 뿔을 세우고 달려든다 */
+    charge(hue: Hue = MOLTEN) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      put('foe', hue, { n: 4, x, y, w: z * 1.5, h: z * 1.3, ms: 620, grow: [0.35, 1.25], fade: [0.05, 0.35], cover: 0.85 });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + rnd(-0.1, 0.1);
+        line(hue, x + Math.cos(a) * z * 0.24, y + Math.sin(a) * z * 0.2, x + Math.cos(a) * W, y + Math.sin(a) * floor, 30, { ms: 340, wait: i * 9, wipe: 0.5, a: 0.75 });
+      }
+      for (let i = 0; i < 4; i++) smoke(DUST, W * (0.15 + i * 0.23), floor * 0.92, z * 0.5, { ms: 800, wait: 90, a: 0.7, cover: 0.8 });
+      flash(hue, 0.28, 60);
+    },
+    /** 화살, 창, 독침 */
+    shot(from: Box, big: boolean, hue: Hue = BLOOD) {
+      const { x, y, z } = front();
+      line(hue, from.x, from.y - from.h * 0.1, x, y + z * 0.2, big ? 120 : 66, { ms: 280, wipe: 0.35 });
+      boom(hue, x, y + z * 0.2, z * (big ? 1 : 0.6), { wait: 50 });
+      spray(12, [STREAK, SLIVER], hue, x, y + z * 0.2, { along: true, fast: [380, 1000], wait: 50 });
+    },
+    /** 떼의 침 하나 */
+    sting(k: number) {
+      const { x, y, z } = front();
+      for (let i = 0; i < 3; i++) {
+        const a = k * 2.4 + i * 2.1;
+        const tx = x + Math.cos(a) * z * rnd(0.12, 0.36);
+        const ty = y + Math.sin(a) * z * rnd(0.1, 0.3);
+        line(BLOOD, tx + Math.cos(a) * z * 0.5, ty - z * 0.4, tx, ty, 60, { ms: 260, wait: i * 32 });
+        boom(BLOOD, tx, ty, z * 0.42, { wait: 40 + i * 32, ms: 280 });
+      }
+    },
+    /** 비명: 고리가 겹겹이 번진다 */
+    scream(from: Box) {
+      const { z } = front();
+      const y = from.y - from.h * 0.28;
+      for (let i = 0; i < 5; i++) put('foe', GHOST, { n: 3, x: from.x, y, w: z * 1.9, h: z * 1.7, ms: 720, wait: i * 75, turn: i * 34, spin: i % 2 ? 26 : -26, grow: [0.08, 1.15], fade: [0.05, 0.45], a: 0.95 - i * 0.1, cover: 0.8 });
+      flash(GHOST, 0.24, 80);
+      drift(14, [ASH, CURL], GHOST, { x: from.x, y: from.y, w: from.w * 1.6, h: from.h }, { vy: [-160, -40] });
+    },
+    /** 모두에게: 땅을 울리는 물결이나 튀는 독, 퍼지는 홀씨 */
+    all(from: Box, what: 'quake' | 'venom' | 'spore' | 'cold') {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = what === 'quake' ? MOLTEN : what === 'cold' ? GHOST : VENOM;
+      if (what === 'quake') {
+        for (let i = 0; i < 3; i++) put('ring', i ? DUST : hue, { n: i % 2, x: from.x, y: footOf(from), w: W * (1.2 + i * 0.35), h: floor * (0.34 + i * 0.1), ms: 640, wait: i * 70, grow: [0.15, 1.1], fade: [0, 0.5], cover: 0.8 });
+        put('crest', DUST, { x, y: floor * 0.96, w: W * 1.4, h: floor * 0.42, ms: 700, wait: 90, grow: [0.5, 1.1], fade: [0, 0.6], cover: 0.85 });
+        spray(20, ROCK, DUST, x, floor, { dir: -90, wide: 160, fast: [380, 1100], g: 1800, big: [20, 54], cover: 1, wait: 80 });
+      } else if (what === 'spore') {
+        for (let i = 0; i < 7; i++) smoke(hue, from.x, from.y - from.h * 0.2, z * 0.55, { wait: i * 32, ms: 950, vx: (i - 3) * W * 0.17, vy: rnd(-60, 120), a: 0.65 });
+        spray(28, [DOT, BUBBLE], hue, from.x, from.y - from.h * 0.2, { fast: [180, 760], g: 160, ms: [600, 1000], big: [14, 36] });
+      } else {
+        put('foe', hue, { n: 5, x, y, w: z * 1.35, h: z * 1.35, ms: 620, grow: [0.5, 1.12], fade: [0.03, 0.45], dry: 0.4, cover: 0.85 });
+        for (let i = 0; i < 4; i++) put('splash', hue, { x: W * (0.14 + i * 0.24), y: floor * rnd(0.55, 0.9), w: z * 0.5, h: z * 0.6, ms: 520, wait: 60 + i * 40, fade: [0, 0.3], cover: 0.75 });
+        spray(18, [DROP, SPLAT], hue, x, y, { along: true, fast: [300, 1000], g: 1200, big: [22, 56], cover: 0.8 });
+      }
+    },
+  };
+
+  return {
+    cast(id: string, c: Box, t: Box[]) {
+      casts[id]?.(c, t, CAST[id] ?? 120);
+    },
+    hit(id: string, b: Box, n: number, last: boolean) {
+      (hits[id] ?? hits.cut)(b, n, last);
+    },
+    help(id: string, t: Box[]) {
+      if (t.length) helps[id]?.(t);
+    },
+    foes,
+    guard,
+    /** 끊었다 */
+    broke(b: Box) {
+      const s = size(b);
+      flash(GOLD, 0.34);
+      boom(GOLD, b.x, b.y, s * 1.6, { ms: 520 });
+      put('crack', GOLD, { x: b.x, y: b.y, w: s * 1.7, h: s * 0.6, turn: -24, ms: 560, grow: [0.6, 1.1], fade: [0, 0.6] });
+      spray(30, [...SHARD, STREAK], GOLD, b.x, b.y, { fast: [380, 1300], g: 1200, big: [20, 56], ms: [500, 950] });
+    },
+    burned(b: Box) {
+      const s = size(b);
+      fire(FLAME, b.x, footOf(b) + 10, s, b.h * 0.95, { ms: 560 });
+      spray(12, [EMBER, TONGUE], FLAME, b.x, b.y + s * 0.2, { dir: -90, wide: 70, fast: [200, 620], g: -200 });
+    },
+    poisoned(b: Box) {
+      put('splash', VENOM, { x: b.x, y: b.y, w: 220, h: 250, ms: 460, fade: [0, 0.3], cover: 0.8 });
+      drift(10, [BUBBLE, BEAD], VENOM, b, { vy: [-220, -80], late: 120, ms: [450, 760] });
+    },
+    healed(b: Box) {
+      const s = Math.min(420, Math.max(190, Math.min(b.w, b.h) * 1.1));
+      put('coil', LEAF, { x: b.x, y: footOf(b) + 10, foot: 0.95, w: s * 0.9, h: Math.max(s * 1.2, b.h * 1.05), ms: 720, grow: [0.8, 1.05], fade: [0.12, 0.5] });
+      drift(12, [CROSS, PETAL], LEAF, b, { vy: [-240, -90], late: 160 });
+    },
+    boosted(b: Box, foe = false) {
+      const s = Math.min(480, Math.max(200, Math.min(b.w, b.h) * 1.2));
+      const hue = foe ? BLOOD : GOLD;
+      put('wall', hue, { x: b.x, y: footOf(b) + 16, foot: 0.95, w: s, h: Math.max(s, b.h), ms: 560, grow: [0.75, 1.08], fade: [0.08, 0.5], dry: 0.4 });
+      drift(10, [STREAK, EMBER], hue, b, { vy: [-420, -180], late: 120, ms: [360, 620], spin: 0 });
+    },
+    sapped(b: Box) {
+      smoke(GHOST, b.x, b.y, 200, { ms: 620, vy: 70, a: 0.65 });
+      drift(7, ASH, GHOST, b, { vy: [60, 190], late: 90, ms: [380, 620] });
+    },
+    marked(b: Box) {
+      put('halo', GLASS, { x: b.x, y: b.y - b.h * 0.12, w: size(b) * 0.75, ms: 520, spin: 120, grow: [1.5, 0.8], fade: [0.1, 0.5] });
+    },
+    item(b: Box) {
+      flare(GOLD, b.x, b.y, 170, { ms: 380 });
+      spray(12, [GLINT, PETAL], GOLD, b.x, b.y, { fast: [120, 420], g: 200 });
+    },
+    /** 물에 잠기고 솟는다 */
+    water(b: Box, up: boolean) {
+      const y = b.y + b.h * 0.5;
+      const w = b.w * (up ? 1.9 : 1.4);
+      put('splash', WATER, { x: b.x, y: y - w * 0.2, w, h: w * (up ? 1.5 : 1.05), ms: up ? 720 : 560, fade: [0, 0.25], cover: 0.8 });
+      for (let i = 0; i < 2; i++) wave(WATER, b.x, y, b.w * (1.6 + i * 0.7), { wait: i * 90, ms: 720, n: 1 });
+      spray(up ? 26 : 12, [DROP, BEAD], WATER, b.x, y, { dir: -90, wide: 80, along: true, fast: up ? [420, 1150] : [200, 520], g: 1700, cover: 0.8, ms: [480, 900] });
+      if (up) for (const k of [-1, 1]) smoke(WATER, b.x + k * b.w * 0.4, y - 20, b.w * 0.7, { ms: 760, vy: -40, a: 0.45 });
+    },
+    /** 쓰러진다: 몸이 재와 빛으로 흩어진다 */
+    fell(b: Box) {
+      const s = size(b);
+      boom(MOLTEN, b.x, b.y, s * 1.25, { ms: 460 });
+      smoke(SOOT, b.x, b.y + b.h * 0.1, s * 1.2, { ms: 900, a: 0.8, cover: 1 });
+      wave(DUST, b.x, footOf(b), s * 1.8, { ms: 560 });
+      drift(26, ASH, SOOT, { ...b, w: b.w * 0.8 }, { vy: [-330, -60], vx: [-120, 160], big: [18, 48], ms: [600, 1100], late: 140 });
+      drift(20, [EMBER, GLINT], MOLTEN, { ...b, w: b.w * 0.7 }, { vy: [-460, -140], late: 200 });
+    },
+    /** 군주가 쓰러지는 동안의 터짐 하나(k는 차례) */
+    cracking(b: Box, k: number) {
+      const s = size(b);
+      const x = b.x + [-0.22, 0.2, -0.04, 0.1][k % 4] * b.w;
+      const y = b.y + [-0.16, 0.08, 0.26, -0.3][k % 4] * b.h;
+      boom(GOLD, x, y, s * (0.8 + k * 0.16), { ms: 420 });
+      put('crack', GOLD, { x, y, w: s * 1.3, h: s * 0.5, turn: [-52, 30, 74, -20][k % 4], ms: 900, grow: [0.5, 1.1], fade: [0, 0.5] });
+      line(GOLD, x, y, x + [-1, 1, -0.5, 0.7][k % 4] * s * 1.5, y - s * 1.1, 60, { ms: 520 });
+      spray(16, [STREAK, ASH], MOLTEN, x, y, { fast: [300, 1100], along: true });
+    },
+    lordFell(b: Box) {
+      const f = full();
+      const { W, floor } = view();
+      const y = footOf(b);
+      flash(GOLD, 0.55);
+      beam(0, GOLD, b.x, y, f * 0.9, { ms: 1100 });
+      boom(GOLD, b.x, b.y, f * 1.35, { ms: 720 });
+      boom(MOLTEN, b.x, b.y, f * 0.9, { ms: 560, wait: 110 });
+      for (let i = 0; i < 3; i++) wave(i % 2 ? MOLTEN : GOLD, b.x, y, W * (1.1 + i * 0.3), { wait: i * 120, ms: 820, n: i % 2 });
+      for (let i = 0; i < 5; i++) smoke(SOOT, W * (0.1 + i * 0.2), floor * 0.82, f * 0.42, { wait: 60 + i * 40, ms: 1300, a: 0.8, cover: 1, vy: -110 });
+      drift(60, [ASH, EMBER, GLINT], GOLD, { ...b, w: b.w, h: b.h }, { vy: [-620, -120], vx: [-260, 260], big: [18, 56], ms: [900, 1600], late: 420 });
+    },
+    /** 군주가 들어올 때와 큰 기술의 그림이 들어올 때 뒤에 깔리는 바람 */
+    enter(big: boolean) {
+      const { W, floor } = view();
+      for (let i = 0; i < 4; i++) smoke(SOOT, W * (0.1 + i * 0.27), floor * 0.9, floor * 0.55, { ms: 1100, wait: i * 60, a: 0.7, cover: 0.9 });
+      drift(big ? 40 : 16, [EMBER, ASH], MOLTEN, { x: W / 2, y: floor * 0.75, w: W, h: floor * 0.6 }, { vy: [-420, -120], late: 500, ms: [800, 1400] });
+    },
+    /** 이긴 순간: 글씨 뒤에서 빛살이 돌고 금빛 조각이 쏟아진다 */
+    won(lord: boolean) {
+      const { W, H } = view();
+      const y = H * 0.4;
+      const z = Math.max(W, H);
+      flash(GOLD, 0.36);
+      flare(GOLD, W / 2, y, z * 1.5, { ms: 1100, spin: 26, a: 0.9 });
+      flare(FLAME, W / 2, y, z * 1.1, { ms: 1000, spin: -30, a: 0.6, wait: 60 });
+      boom(GOLD, W / 2, y, z * 0.95, { ms: 560 });
+      for (let i = 0; i < 2; i++) put('halo', GOLD, { x: W / 2, y, w: z * (0.6 + i * 0.35), ms: 1000, wait: 80 + i * 90, spin: i ? -40 : 40, grow: [0.3, 1.1], fade: [0, 0.6], a: 0.7 });
+      for (let i = 0; i < (lord ? 80 : 46); i++) put('bits', i % 3 ? GOLD : FLAME, { n: one([PETAL, FEATHER, GLINT, SLIVER]), x: rnd(0, 1) * W, y: rnd(-0.3, 0.1) * H, w: rnd(16, 46), ms: rnd(1000, 1700), wait: rnd(0, 380), vx: rnd(-60, 60), vy: rnd(260, 620), spin: rnd(-320, 320), turn: rnd(0, 360), fade: [0.05, 0.35], cover: 0.8 });
+      for (const k of [-1, 1]) spray(lord ? 34 : 20, [STREAK, GLINT, PETAL], GOLD, W / 2 + k * W * 0.42, H * 0.72, { dir: -90 - k * 24, wide: 50, along: true, fast: [700, 1700], g: 1100, big: [18, 46], ms: [800, 1300], drag: 1.1 });
+    },
+  };
+}
