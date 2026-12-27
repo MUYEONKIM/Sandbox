@@ -225,7 +225,7 @@ export interface HillCable {
  * 터에 fly를 적으면 둘레 여섯 칸이 트이고 위가 열린 터다. perch까지 적으면 그 칸들에만 내려앉고, 내가 선 칸에도 내려앉는다. lurk에 round까지 적으면 잠긴 채 그 물 칸들을 한 칸에 ms씩 돈다. 터에 hunt를 적으면 둘레가 트인 터다. lurk를 적으면 물가의 터다: 가운데 칸이 물이고, 반지름 안에 걸어서 닿는 물가 칸이 있다.
  */
 export interface HillSpots {
-  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk?: true; readonly round?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly hunt?: true; readonly fly?: true; readonly mirror?: true; readonly perch?: readonly (readonly [x: number, y: number])[] }])[];
+  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk?: true; readonly round?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly hunt?: true; readonly dazzle?: true; readonly fly?: true; readonly mirror?: true; readonly perch?: readonly (readonly [x: number, y: number])[] }])[];
   pass?: readonly (readonly [x: number, y: number])[];
   rest?: readonly (readonly [x: number, y: number])[];
   nook?: readonly (readonly [x: number, y: number])[];
