@@ -429,7 +429,9 @@ export class PlainMobs {
     const [cx, cy, r, more] = field;
     // 물속의 것은 가운데 물 칸에서 움직이지 않는다.
     if (more?.lurk) return [{ x: cx, y: cy }];
-    return this.reach(cx, cy, r + 0.5);
+    // 쫓는 무리는 가운데에 가만히 서서 기다린다.
+    const ground = this.reach(cx, cy, r + 0.5);
+    return more?.hunt ? ground.slice(0, 1) : ground;
   }
 
   /** 가운데에서 걸어서 닿는, 거리 far 안의 칸들. 가까운 것부터 */
