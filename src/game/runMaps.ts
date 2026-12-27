@@ -1,4 +1,5 @@
 import type { HillMap } from './hillMaps';
+import { RUN_FOREST } from './run/forest';
 import { RUN_PLAIN } from './run/plain';
 
 /**
@@ -6,7 +7,7 @@ import { RUN_PLAIN } from './run/plain';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_FOREST };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -35,7 +36,18 @@ export interface RunSpots {
   grass?: readonly RunCell[];
   /** 바위가 놓인 네 칸, 미는 사람이 서는 칸들, 굴러가며 지나는 칸들(차례대로, 바위의 위쪽 귀퉁이 칸) */
   rock?: { cells: readonly RunCell[]; push: readonly RunCell[]; path: readonly RunCell[] };
-  /** 상자 셋: 놓인 칸과 여는 사람이 서는 칸. 그림은 나무, 쇠, 돌 차례다 */
+  /** 빛버섯이 선 칸들(HillSpots.glow와 같은 뜻). 그림은 trees에 있고 꺼진 채로 선다 */
+  glow?: readonly RunCell[];
+  /**
+   * 뿌리 아치에 매단 통나무. at은 아치(7 × 2칸)의 위쪽 귀퉁이 칸이고 sprite는 통나무를 끌어 올려 묶은 아치(맵의 props), hung은 밧줄이 끊겨 통나무가 늘어진 아치,
+   * bare는 통나무가 없는 아치다. swing은 흔들릴 때 bare 위에 돌리는 통나무 그림, stand는 밧줄을 끊는 칸, hit은 통나무가 닿는 칸(강적의 칸)이다.
+   */
+  log?: { at: RunCell; sprite: RunThing['sprite']; hung: RunThing['sprite']; bare: RunThing['sprite']; swing: RunThing['sprite']; stand: RunCell; hit: RunCell };
+  /** 차례로 반짝이는 버섯 세 칸과 덩굴에 감긴 상자의 칸 */
+  caps?: { cells: readonly RunCell[]; vine: readonly RunCell[] };
+  /** 달빛 줄기가 차례로 지나는 칸들. 상자 셋 위를 지난다 */
+  moon?: { path: readonly RunCell[] };
+  /** 상자들: 놓인 칸과 여는 사람이 서는 칸. 평원은 나무, 쇠, 돌 차례의 셋이다 */
   chests?: readonly { at: RunCell; stand: RunCell }[];
   /** 물건 하나를 이야기마다 갈아 끼운다(dressRun). 처음에는 첫 이야기의 것이 서 있다. */
   odd?: Readonly<Record<string, RunThing>>;
