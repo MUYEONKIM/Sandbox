@@ -150,6 +150,10 @@ export interface Pose {
   pet?: PetSeat;
 }
 
+/** 바람에 실려 도는 차례(격자의 네 쪽)와 그동안의 깊이: 벽과 물건보다 앞, 밤 덮개보다 뒤 */
+const SPIN = [{ dx: 0, dy: 1 }, { dx: 1, dy: 0 }, { dx: 0, dy: -1 }, { dx: -1, dy: 0 }] as const;
+const GLIDE_DEPTH = 40_020;
+
 /** 맵 위의 캐릭터 하나. 내 캐릭터와 다른 플레이어가 함께 쓴다. */
 export class Avatar {
   private readonly image: Phaser.GameObjects.Image;
@@ -186,6 +190,8 @@ export class Avatar {
   private aimAngle: number | null = null;
   private lowerGunAt = Infinity;
   private airborne = false;
+  /** 솟는 바람에 실려 가는 중이면 떠난 땅과 내릴 땅의 높이, 더 솟는 높이(px), 돌기 시작한 쪽과 지금까지 돈 번 수 */
+  private glide: { readonly a: number; readonly b: number; readonly arc: number; readonly dir: number; turned: number } | null = null;
   private swingT = 1;
   private knockX = 0;
   private knockY = 0;
@@ -309,6 +315,11 @@ export class Avatar {
   /** 지금 칸 이동이 얼마나 진행됐는지 (0~1) */
   get progress() {
     return this.t;
+  }
+
+  /** 솟는 바람에 실려 가는 중인지(glideTo) */
+  get gliding() {
+    return this.glide !== null;
   }
 
   get jumping() {
@@ -462,6 +473,34 @@ export class Avatar {
     this.ms = ms;
     this.stepFrame = 1 - this.stepFrame;
     this.airborne = false;
+    this.endGlide();
+  }
+
+  /** 솟는 바람에 실려 to까지 떠 간다: 몸이 한 바퀴 돌고, 오를 때는 높이 솟고 내려올 때는 미끄러진다. 땅의 막힌 칸은 보지 않는다. */
+  glideTo(to: Tile, ms: number) {
+    const from = this.position();
+    const a = this.focus.y ? this.anchor.y - this.focus.y : (this.floorLift?.(this.tile.x, this.tile.y) ?? 0);
+    const b = this.floorLift?.(to.x, to.y) ?? 0;
+    this.stopEating();
+    this.puff();
+    this.from = from;
+    this.tile = to;
+    this.t = ms > 0 ? 0 : 1;
+    this.ms = ms;
+    this.airborne = false;
+    const { dx, dy } = this.dir;
+    this.glide = { a, b, arc: b > a + 4 ? 34 : b < a - 4 ? 10 : 46, dir: Math.max(0, SPIN.findIndex((d) => d.dx === (dy ? 0 : dx) && d.dy === dy)), turned: 0 };
+  }
+
+  private endGlide() {
+    if (!this.glide) return;
+    this.glide = null;
+    this.shadow.setAlpha(1);
+  }
+
+  /** 떠 가는 동안의 칸 진행(0~1): 천천히 떠올라 천천히 내려선다 */
+  private get eased() {
+    return this.glide ? this.t * this.t * (3 - 2 * this.t) : this.t;
   }
 
   /** to까지 포물선을 그리며 뛴다. 제자리 점프도 된다. */
@@ -513,13 +552,14 @@ export class Avatar {
     this.tile = to;
     this.t = 1;
     this.airborne = false;
+    this.endGlide();
   }
 
   /** 소수 격자 좌표로 본 지금 위치. 칸의 왼쪽 위 모서리 기준이다. */
   position(): Tile {
     return {
-      x: this.from.x + (this.tile.x - this.from.x) * this.t,
-      y: this.from.y + (this.tile.y - this.from.y) * this.t,
+      x: this.from.x + (this.tile.x - this.from.x) * this.eased,
+      y: this.from.y + (this.tile.y - this.from.y) * this.eased,
     };
   }
 
@@ -723,6 +763,21 @@ export class Avatar {
 
   update(delta: number) {
     if (this.t < 1) this.t = Math.min(1, this.t + delta / this.ms);
+    if (this.glide) {
+      // 가는 동안 한 바퀴 돌아 처음 보던 쪽으로 선다.
+      const { dir, turned } = this.glide;
+      const next = Math.min(SPIN.length, Math.floor(this.t * (SPIN.length + 0.6)));
+      if (next !== turned) {
+        this.glide.turned = next;
+        const to = SPIN[(dir + next) % SPIN.length];
+        this.face(to.dx, to.dy);
+      }
+      if (this.t >= 1) {
+        this.endGlide();
+        this.sync();
+        for (let i = 0; i < 4; i++) this.puff();
+      }
+    }
     if (this.t >= 1 && this.airborne) {
       this.airborne = false;
       this.sounds?.('land');
@@ -781,13 +836,17 @@ export class Avatar {
     this.anchor.x = pos.x;
     this.anchor.y = pos.y;
     // 단·계단 위에서는 그 높이만큼 올려 그린다(걷는 동안은 두 칸 높이 사이를 잇고, 언덕은 밟은 자리의 땅 높이). 앉거나 누우면 앉는 면 높이다.
-    const ground = this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
+    const { glide } = this;
+    // 바람에 실려 가는 동안: 오를 때는 먼저 솟고, 내려올 때는 늦게 가라앉는다.
+    const rise = glide && (glide.b > glide.a ? 1 - (1 - this.t) ** 2 : this.t * this.t);
+    const ground = glide ? glide.a + (glide.b - glide.a) * rise! : this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
+    const float = glide ? glide.arc * 4 * this.t * (1 - this.t) : 0;
     this.focus.x = pos.x;
-    this.focus.y = Avatar.onHills ? pos.y - ground : pos.y;
+    this.focus.y = Avatar.onHills ? pos.y - ground - float * 0.4 : pos.y;
 
-    const walking = this.t < 1 && !this.airborne;
+    const walking = this.t < 1 && !this.airborne && !glide;
     const hop = walking ? STEP_HOP * Math.sin(Math.PI * this.t) : 0;
-    const lift = this.airborne ? JUMP_HEIGHT * 4 * this.t * (1 - this.t) : hop;
+    const lift = this.airborne ? JUMP_HEIGHT * 4 * this.t * (1 - this.t) : hop + float;
     const knock = this.knockAmount;
     const drawX = pos.x + this.knockX * KNOCK_DISTANCE * knock + this.poseX;
     const drawY = pos.y + this.knockY * KNOCK_DISTANCE * 0.6 * knock - lift + this.poseY - ground;
@@ -798,16 +857,19 @@ export class Avatar {
     const hand = handSpot(frame);
     // 공중에서는 넘어가는 벽보다 앞에 그려져야 벽에 가리지 않는다.
     // 언덕 맵의 대각선 점프는 두 칸 가운데 앞쪽 칸까지만 앞으로 둔다(앞의 절벽 위로 올라와 그려지지 않게).
-    const depth = this.airborne
+    const depth = glide && this.t > 0.04 && this.t < 0.97
+      ? GLIDE_DEPTH
+      : this.airborne
       ? (Avatar.onHills ? Math.max(depthOf(this.from.x, this.from.y), depthOf(this.tile.x, this.tile.y)) : stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y)) + 1
       : depthOf(x, y) + 1;
     this.showFrame(frame);
     this.image
       .setPosition(drawX, drawY)
       .setFlipX(this.flip)
-      .setRotation(this.knockX * KNOCK_LEAN * knock + this.poseLean);
+      .setRotation(this.knockX * KNOCK_LEAN * knock + this.poseLean + (glide ? Math.sin(this.t * Math.PI * 2) * 0.14 : 0));
     keepDepth(this.image, depth);
     keepDepth(this.shadow.setPosition(pos.x, pos.y - ground), depthOf(x, y));
+    if (glide) this.shadow.setAlpha(this.t < 0.08 || this.t > 0.92 ? 1 : 0);
 
     if (this.eating) this.syncEating(drawX, drawY - 8, depth, this.back, this.flip);
 

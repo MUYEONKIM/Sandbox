@@ -625,6 +625,8 @@ const TEND_NONE: Record<TendAct | 'all', string> = { harvest: '거둔 작물 0',
 const VOTE_GAP_MS = 30 * 60_000;
 
 /** 눌러서 걷는 길이 몬스터 곁 칸을 밟는 데 더 치는 값(칸) */
+/** 남이 솟는 바람을 탄 것으로 그리는 가장 먼 거리(칸) */
+const GLIDE_TILES = 16;
 const MOB_DETOUR = 6;
 
 /**
@@ -5680,6 +5682,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.keys.takeWork() && this.canAct) this.transit.getOff();
       return;
     }
+    // 솟는 바람에 실려 가는 동안(plainGusts.ts)은 아무 조작도 받지 않는다.
+    if (this.me.gliding) {
+      this.keys.takeDirection();
+      this.keys.takeJump();
+      this.keys.takeWork();
+      return;
+    }
     if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
@@ -6383,6 +6392,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.session.saveLater(to);
     this.drawRange();
     this.advField?.step(to);
+  }
+
+  /** 솟는 바람을 탄다. 자리는 떠나는 순간 내릴 칸으로 적어, 도중에 끊겨도 허공에 서지 않는다. */
+  private glideTo(to: Tile, ms: number) {
+    this.stopWork();
+    this.walk = null;
+    this.me.glideTo(to, ms);
+    this.session.sendMove(to.x, to.y, ms, 'glide');
+    this.session.saveLater(to);
+    void this.session.flush();
+    this.drawRange();
   }
 
   /** 엘리베이터 안에서 층을 골랐을 때: 그 층에서 문이 열린다. */
@@ -7957,6 +7977,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           },
           affinityChanged: () => void this.affinity.load(),
           linksChanged: () => this.relinkMap(),
+          crew: () => [this.me.tile, ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar.tile)],
+          body: () => ({ moving: this.me.moving, gliding: this.me.gliding, progress: this.me.progress, ready: !this.me.jumping && !this.seated && !this.turnPending }),
+          glide: (to, ms) => this.glideTo(to, ms),
           cap: (x, y) => this.caps.get(x * 1000 + y),
           light: (x, y, power) => this.glows.setPower(x, y, power),
           fighting: (on) => this.session.sendFight(on),
@@ -10486,6 +10509,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     if (tile.x === x && tile.y === y) return;
+    // 솟는 바람을 탔다: 벽을 뚫고 걷지 않고 떠 간다. 떠난 자리를 모를 만큼 멀면 바로 옮긴다.
+    if (motion === 'glide' && inReach(tile, { x, y }, GLIDE_TILES)) {
+      avatar.glideTo({ x, y }, ms);
+      sound.play('trip_lift', { at: { x: tile.x, y: tile.y }, who: id });
+      return;
+    }
     if (!reachable) avatar.teleport({ x, y });
     else {
       if (motion === 'run') avatar.runTo({ x, y }, ms);

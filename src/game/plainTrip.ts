@@ -12,6 +12,7 @@ import { setGates } from './mapLinks';
 import { portalsOf, type MapId } from './maps';
 import { foeSheetOf, isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS, regionOf } from './plainMaps';
 import { PlainCaps, type CapArt } from './plainCaps';
+import { PlainGusts } from './plainGusts';
 import { PlainMobs, readyFoeArt, readyTagInk, type MobsHost } from './plainMobs';
 import { PlainWisp } from './plainWisp';
 import type { PlaySpot } from './plays';
@@ -37,6 +38,9 @@ const FIGHT_FADE = 0.33;
 /** 이만큼(칸) 가까워지면 강적, 군주, 쉼터의 곡을 미리 받는다 */
 const NEAR_TILES = 12;
 const songOf = (spot: SpotKey): BgmKey => (spot.includes(':court:') ? 'trip_lord' : spot.includes(':pass:') ? 'trip_elite' : 'trip_battle');
+/** 솟는 바람에 실려 가는 때(ms)와, 내려서는 소리를 내는 진행(닿기 0.06초 앞) */
+const GLIDE_MS = 1000;
+const LAND_AT = 0.94;
 /** 이만큼 조작이 없으면 몬스터가 다가와 닿아도 싸우지 않는다. 조작하면 바로 풀린다 */
 const IDLE_MS = 60_000;
 
@@ -72,6 +76,12 @@ export interface PlainHost {
   cap(x: number, y: number): CapArt | undefined;
   light(x: number, y: number, power: number): void;
   fighting(on: boolean): void;
+  /** 나와 함께 걷는 둘의 칸 */
+  crew(): readonly Tile[];
+  /** 내 몸: 걷는 중, 바람에 실려 가는 중과 그 진행(0~1), 바람을 탈 수 있는 자세 */
+  body(): { moving: boolean; gliding: boolean; progress: number; ready: boolean };
+  /** 바람에 실려 그 칸까지 간다 */
+  glide(to: Tile, ms: number): void;
   toast(text: string): void;
 }
 
@@ -82,6 +92,9 @@ export class PlainTrip {
   private mobs: PlainMobs | null = null;
   private wisp: PlainWisp | null = null;
   private caps: PlainCaps | null = null;
+  private gusts: PlainGusts | null = null;
+  /** 바람에 실려 가는 중. landed는 내려서는 소리를 냈는지 */
+  private air: { landed: boolean } | null = null;
   private hud: PlainHud | null = null;
   private open: PlainWindow | null = null;
   /** 전투로 넘어가는 중이거나 서버의 답을 기다리는 중 */
@@ -241,12 +254,14 @@ export class PlainTrip {
     this.listen(true);
     const caps = spots.glow ? new PlainCaps(this.host, spots.glow) : null;
     this.caps = caps;
-    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, ...(caps && { lit: (x: number, y: number) => caps.covers(x, y) }), turning: this.host.turning, still: this.host.still }, map, foeSheetOf(map), book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
+    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, ...(caps && { lit: (x: number, y: number) => caps.covers(x, y) }), crew: () => this.host.crew(), turning: this.host.turning, still: this.host.still }, map, foeSheetOf(map), book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
     this.mobs.showTags(this.tagsShown);
     this.mobs.fill(book.me.gone, this.now, this.host.tile(), true);
     if (spots.wisp) this.wisp = new PlainWisp({ scene: this.host.scene, world, turning: this.host.turning, still: this.host.still }, spots.wisp);
+    if (spots.lift) this.gusts = new PlainGusts({ scene: this.host.scene, world, turning: this.host.turning, still: this.host.still }, spots.lift);
     this.host.onTurn(() => {
       this.mobs?.redraw();
+      this.gusts?.redraw();
       this.wisp?.redraw();
     });
     // 군주가 있는 맵으로 나가는 길을 막는다.
@@ -306,6 +321,10 @@ export class PlainTrip {
     this.wisp = null;
     this.caps?.destroy();
     this.caps = null;
+    this.gusts?.destroy();
+    this.gusts = null;
+    if (this.air) this.busy = false;
+    this.air = null;
     this.bar = null;
     this.listen(false);
     if (isPlainMap(to)) return;
@@ -331,6 +350,7 @@ export class PlainTrip {
     const { mobs, book, host } = this;
     if (!mobs || !book) return;
     const now = performance.now();
+    if (this.air) this.soar(this.air);
     const free = !this.busy && host.free();
     if (now - this.seenAt > PAUSE_MS) this.calmUntil = Math.max(this.calmUntil, now + WINDOW_CALM_MS);
     this.seenAt = now;
@@ -339,6 +359,11 @@ export class PlainTrip {
     this.caps?.update(host.tile());
     mobs.update(host.tile(), calm);
     this.wisp?.update(host.tile());
+    if (this.gusts) {
+      const { moving, ready } = host.body();
+      const to = this.gusts.update(host.tile(), host.at(), moving, free && ready);
+      if (to) return this.ride(to);
+    }
     if (now >= this.refillAt) {
       this.refillAt = now + REFILL_MS;
       mobs.fill(book.me.gone, this.now, host.tile());
@@ -357,6 +382,27 @@ export class PlainTrip {
     const hit = mobs.touching(x, y);
     // 길목을 지나지 않았으면 군주와는 싸우지 못한다(서버도 거절한다).
     if (hit && !(hit.spot.includes(':court:') && !book.me.passed)) void this.meet(hit.pack);
+  }
+
+  /** 솟는 바람을 탄다. 닿을 때까지 조작을 받지 않고 싸우지 않는다 */
+  private ride(to: Tile) {
+    this.busy = true;
+    this.air = { landed: false };
+    this.host.halt();
+    this.host.glide(to, GLIDE_MS);
+    sound.play('trip_lift');
+  }
+
+  private soar(air: { landed: boolean }) {
+    const { gliding, progress } = this.host.body();
+    if (!air.landed && (!gliding || progress >= LAND_AT)) {
+      air.landed = true;
+      sound.play('trip_land');
+    }
+    if (gliding) return;
+    this.air = null;
+    this.busy = false;
+    this.calmUntil = performance.now() + ENTER_CALM_MS;
   }
 
   /** 길목의 강적이 앞으로 나와 막아선다 */
@@ -582,6 +628,6 @@ export class PlainTrip {
 
   /** 개발 서버에서 재 볼 때 */
   get debug() {
-    return { mobs: this.mobs, book: this.book, bar: this.bar, wisp: this.wisp, caps: this.caps };
+    return { mobs: this.mobs, book: this.book, bar: this.bar, wisp: this.wisp, caps: this.caps, gusts: this.gusts };
   }
 }

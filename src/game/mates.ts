@@ -18,6 +18,9 @@ const STOP_MS = 180;
 /** 이보다 멀어지면 걷지 않고 주인 곁으로 옮긴다(칸) */
 const FAR_TILES = 3;
 const TAG_MS = 1000;
+/** 주인이 솟는 바람을 타면 이만큼 뒤에 따라 탄다(둘째는 첫째를 보고 또 이만큼 뒤에) */
+const GLIDE_AFTER_MS = 170;
+const GLIDE_MS = 900;
 
 export interface MatesHost {
   tags(): NameTags;
@@ -44,6 +47,8 @@ export class Mate {
   private ox: number;
   private oy: number;
   private movedAt: number;
+  /** 주인을 따라 바람을 탈 때. 0이면 타지 않는다 */
+  private glideAt = 0;
   private settled = false;
   private pose: unknown;
   /** 주인 옆자리에 앉아 있음 */
@@ -100,6 +105,7 @@ export class Mate {
 
   /** 걷지 않고 주인 곁에 둔다(맵을 옮김, 일어남). */
   beside() {
+    this.glideAt = 0;
     this.avatar.teleport(this.spot(null) ?? { ...this.owner.tile });
     this.ox = this.owner.tile.x;
     this.oy = this.owner.tile.y;
@@ -192,6 +198,25 @@ export class Mate {
       }
     }
     const { tile } = owner;
+    // 솟는 바람: 떠난 자리에서 조금 뒤에 이어 타고 주인이 내려설 칸 옆에 내린다.
+    if (owner.gliding && (tile.x !== this.ox || tile.y !== this.oy)) {
+      this.ox = tile.x;
+      this.oy = tile.y;
+      this.glideAt = this.host.now() + GLIDE_AFTER_MS;
+    }
+    if (this.glideAt) {
+      if (this.host.now() >= this.glideAt) {
+        this.glideAt = 0;
+        this.settled = true;
+        avatar.glideTo(this.spot(null) ?? { ...tile }, GLIDE_MS);
+      }
+      avatar.update(delta);
+      return;
+    }
+    if (avatar.gliding) {
+      avatar.update(delta);
+      return;
+    }
     if (tile.x !== this.ox || tile.y !== this.oy) {
       const left = { x: this.ox, y: this.oy };
       const far = cheb(tile, left) > 2 || cheb(avatar.tile, left) > FAR_TILES;
@@ -307,6 +332,11 @@ export class Mates {
       if (mate) return mate;
     }
     return null;
+  }
+
+  /** 그 사람을 따라다니는 이들(평원에서는 둘) */
+  mine(owner: string) {
+    return [this.all.get(owner), this.all.get(secondOf(owner))].filter((mate) => mate !== undefined);
   }
 
   /** 화면 점이 나를 따라오는 사람(평원에서는 둘) 위인지 */
