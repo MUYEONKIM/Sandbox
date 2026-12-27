@@ -3,6 +3,7 @@ import type { SpriteName } from '../art/sprites';
 import { hash2 } from '../art/pixels';
 import type { StormWall } from './cliffWall';
 import { exitCells, type HillMap } from './hillMaps';
+import type { Rift } from './rifts';
 import { Hill, TERRACE } from './terrain';
 
 /**
@@ -76,6 +77,13 @@ export interface Outland {
   bank?: true;
   /** 넓은 물이 맵 테두리를 따라 번지지 않게 한다(2026-12-25 강변: 강이 맵 옆으로만 이어지고 둑을 돌아 도랑처럼 감기지 않게). */
   stillWaters?: true;
+  /**
+   * flat과 함께 쓴다. 맵 밖이 어두운 들판이고 멀수록 어둠에 묻힌다(art/nightField.ts). 숲과 길과 물은 셈하지 않는다.
+   * trees는 드문드문 선 먼 나무와 그 밑에 번지는 빛깔이다.
+   */
+  night?: { trees: readonly (readonly [tree: SpriteName, color: number])[] };
+  /** night와 함께 쓴다. 땅의 틈들. 맵 안의 빈 칸 틈이 맵 밖까지 이어져 보인다. */
+  rifts?: readonly Rift[];
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
 }
@@ -311,7 +319,7 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
   }
   yield;
   // 떠 있는 섬은 땅이 없다(구름 바다는 그리는 쪽이 칠함).
-  if (out.sky) return plan;
+  if (out.sky || out.night) return plan;
 
   // 1-2. 넓은 물: 호수와 바다
   const { wet } = plan;

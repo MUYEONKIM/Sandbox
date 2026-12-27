@@ -1,10 +1,12 @@
 import { Terrain, type GameMap } from '../game/map';
 import type { WorkId } from '../game/maps';
 import { builtCells, hillMap, isHillMap, type HillMap, type HillMapId } from '../game/hillMaps';
+import { riftAt } from '../game/rifts';
 import { Hill } from '../game/terrain';
 import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
+import { hueField } from './hueField';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
 import { HILL_LOOKS, type LookPoint, type WaterPoint } from './hillLook';
@@ -866,6 +868,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     return best;
   }, used, (x, y) => (under[x + y * size] ? undefined : 1));
   // 턱의 윗가장자리까지의 거리(겉모습이 쓰겠다고 한 맵만): 낮은 이웃이나 하늘과 맞닿은 변까지
+  const rifts = data.outland?.rifts;
   const lipSides = look?.lips
     ? (x: number, y: number) => {
         let bits = 0;
@@ -873,7 +876,9 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
         sides.forEach(([dx, dy], k) => {
           const nx = x + dx;
           const ny = y + dy;
-          const off = nx < 0 || ny < 0 || nx >= size || ny >= size || hill.isOutside(nx, ny);
+          const out = nx < 0 || ny < 0 || nx >= size || ny >= size || hill.isOutside(nx, ny);
+          // 땅이 틈으로 갈라진 맵: 틈에 닿은 변만 턱이다.
+          const off = out && (!rifts || riftAt(rifts, nx, ny, true));
           if (off || (!hill.canCross(x, y, dx, dy) && levelOf(nx, ny) < levelOf(x, y))) bits |= 1 << k;
         });
         return bits;
@@ -1102,6 +1107,9 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   };
   // 겉모습을 정한 맵: 무늬는 hillLook.ts가 고르고 여기서는 거리와 얼룩만 채운다(픽셀마다 새로 만들지 않게 하나를 돌려쓴다).
   const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 1, foot: 1, path: -1, wide: 0, fine: 0, stone: false, grass: false, dirt: false };
+  const hues = data.hues ? hueField(data, size) : null;
+  const hue = [0, 0, 0];
+  if (hues) point.hue = hue;
   const walled = builtCells(data, size);
   const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
     const h = hash2(sx, sy);
@@ -1128,6 +1136,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (landShare) point.land = over ? 1 : landShare.at(gx, gy);
     if (plazas.length) point.court = plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
     if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
+    if (hues) point.glow = hues.read(gx, gy, hue);
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
@@ -1184,6 +1193,10 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
       wetAt.grass = lawn ? lawn.at(gx, gy) : -99;
       wetAt.dry = false;
       if (landShare) wetAt.land = landShare.at(gx, gy);
+      if (hues) {
+        wetAt.hue = hue;
+        wetAt.glow = hues.read(gx, gy, hue);
+      }
       c = bed(wetAt);
       if (wetAt.dry) return c;
     }
