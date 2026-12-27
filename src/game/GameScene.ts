@@ -220,6 +220,7 @@ import { lookCache } from './lookCache';
 import { Mates, mateTag } from './mates';
 import { MyMate } from './myMate';
 import { isPlainMap, PLAIN_CAMPS, PLAIN_FLAG } from './plainMaps';
+import type { CapArt } from './plainCaps';
 import type { PlainTrip } from './plainTrip';
 import { npcBodySheet, readyNpcBody } from './npcBody';
 import { residentLook, residentName, residentSpec } from './residents';
@@ -237,7 +238,7 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
+import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -2851,6 +2852,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
     const xmasVillage = XMAS && id === DEFAULT_MAP;
     this.xmasGlows = [];
+    this.caps.clear();
     this.xmasTreeAt = null;
     if (xmasVillage) {
       this.xmasTree ??= new XmasTreeView(this, this.session.profile.id);
@@ -2928,7 +2930,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite), lift: this.world.groundLift(b.x, b.y) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -2956,7 +2958,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const boards: Phaser.GameObjects.Image[] = [];
     const turnFloor = turnMap(id);
     for (const { sprite, x, y, leaf } of this.world.map.trees) {
-      const tree = this.addSprite(sprite, x, y, leaf);
+      // 빛버섯은 꺼진 채로 서고, 여정이 켠다(plainCaps.ts).
+      const off = capOff(sprite);
+      const tree = this.addSprite(off ?? sprite, x, y, leaf);
+      if (off) this.caps.set(x * 1000 + y, { image: tree, on: this.spriteTexture(sprite), off: this.spriteTexture(off) });
       if (info.dark) tree.setTint(BURNT_TINT);
       // 시작마을 벤치는 지울 수 있다(2026-12-13, townDecor.ts).
       const bench = id === DEFAULT_MAP && sprite === 'villa/bench-out' ? TOWN_DECOR.get(decorKey(x, y)) : undefined;
@@ -7869,6 +7874,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 평원에 들어가거나 깃발을 쓸 때 처음 읽는다 */
   private plain: PlainTrip | null = null;
+  /** 이 맵의 빛버섯 그림(칸 x * 1000 + y)과 켜진, 꺼진 텍스처 */
+  private readonly caps = new Map<number, CapArt>();
   private plainReady: Promise<PlainTrip> | null = null;
 
   private readyPlain(): Promise<PlainTrip> {
@@ -7903,6 +7910,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           },
           affinityChanged: () => void this.affinity.load(),
           linksChanged: () => this.relinkMap(),
+          cap: (x, y) => this.caps.get(x * 1000 + y),
+          light: (x, y, power) => this.glows.setPower(x, y, power),
           fighting: (on) => this.session.sendFight(on),
           toast: (text) => void this.hud.toast(text),
         })),

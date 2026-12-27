@@ -11,6 +11,7 @@ import { hillMap } from './hillMaps';
 import { setGates } from './mapLinks';
 import { portalsOf, type MapId } from './maps';
 import { foeSheetOf, isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS, regionOf } from './plainMaps';
+import { PlainCaps, type CapArt } from './plainCaps';
 import { PlainMobs, readyFoeArt, readyTagInk, type MobsHost } from './plainMobs';
 import { PlainWisp } from './plainWisp';
 import type { PlaySpot } from './plays';
@@ -67,6 +68,9 @@ export interface PlainHost {
   affinityChanged(): void;
   /** 갈 수 있는 지역이 달라졌다: 이 맵의 포탈과 길 끝 이름을 다시 맞춘다(mapLinks.ts setGates) */
   linksChanged(): void;
+  /** 그 칸의 빛버섯 그림과, 그 밤 빛의 진하기(0~1) */
+  cap(x: number, y: number): CapArt | undefined;
+  light(x: number, y: number, power: number): void;
   fighting(on: boolean): void;
   toast(text: string): void;
 }
@@ -77,6 +81,7 @@ export class PlainTrip {
   private skew = 0;
   private mobs: PlainMobs | null = null;
   private wisp: PlainWisp | null = null;
+  private caps: PlainCaps | null = null;
   private hud: PlainHud | null = null;
   private open: PlainWindow | null = null;
   /** 전투로 넘어가는 중이거나 서버의 답을 기다리는 중 */
@@ -234,7 +239,9 @@ export class PlainTrip {
     const { spots = {} } = hillMap(map);
     sound.needSprite(TRIP_SPRITE);
     this.listen(true);
-    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, foeSheetOf(map), book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
+    const caps = spots.glow ? new PlainCaps(this.host, spots.glow) : null;
+    this.caps = caps;
+    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, ...(caps && { lit: (x: number, y: number) => caps.covers(x, y) }), turning: this.host.turning, still: this.host.still }, map, foeSheetOf(map), book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
     this.mobs.showTags(this.tagsShown);
     this.mobs.fill(book.me.gone, this.now, this.host.tile(), true);
     if (spots.wisp) this.wisp = new PlainWisp({ scene: this.host.scene, world, turning: this.host.turning, still: this.host.still }, spots.wisp);
@@ -297,6 +304,8 @@ export class PlainTrip {
     this.mobs = null;
     this.wisp?.destroy();
     this.wisp = null;
+    this.caps?.destroy();
+    this.caps = null;
     this.bar = null;
     this.listen(false);
     if (isPlainMap(to)) return;
@@ -327,6 +336,7 @@ export class PlainTrip {
     this.seenAt = now;
     if (!free) this.calmUntil = Math.max(this.calmUntil, now + WINDOW_CALM_MS);
     const calm = now < this.calmUntil || now - this.touchedAt > IDLE_MS;
+    this.caps?.update(host.tile());
     mobs.update(host.tile(), calm);
     this.wisp?.update(host.tile());
     if (now >= this.refillAt) {
@@ -572,6 +582,6 @@ export class PlainTrip {
 
   /** 개발 서버에서 재 볼 때 */
   get debug() {
-    return { mobs: this.mobs, book: this.book, bar: this.bar, wisp: this.wisp };
+    return { mobs: this.mobs, book: this.book, bar: this.bar, wisp: this.wisp, caps: this.caps };
   }
 }
