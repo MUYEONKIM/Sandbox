@@ -70,6 +70,8 @@ export const GLOW_LOOKS = {
   homes_lamp: { color: 0xffc070, pool: 48, halo: 20, head: 37, flicker: 0.08, fire: false, holeSize: 3 },
   // 늪 맵(2026-12-27): 낡은 기둥에 매단 등, 배 밑 쉼터의 불빛
   marsh_lantern: { color: 0xffb860, pool: 78, halo: 24, head: 14, flicker: 0.08, fire: false },
+  // 숲 맵(2026-12-27): 무릎 높이의 푸른 빛버섯
+  forest_cap: { color: 0x5fb8ff, pool: 58, halo: 22, head: 12, flicker: 0.03, fire: false },
   statue_lantern: { color: 0xffb860, pool: 60, halo: 18, head: 90, flicker: 0.08, fire: false },
   star_lamp: { color: 0xffe9a0, pool: 56, halo: 20, head: 54, flicker: 0.04, fire: false },
   // 다시 디자인 둘째 묶음(2026-12-23): 산호 석호의 대나무 횃불, 모래 사막의 놋쇠 등, 대나무 산골의 대나무 등
@@ -269,6 +271,7 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/ms-lamp-b': [{ look: 'marsh_lantern', gx: 0.875, gy: 0.125 }],
   // 등불을 든 석상: 네 방향 모두 같은 그림이라 등불도 늘 왼쪽이다
   'land/ms-statue': [{ look: 'statue_lantern', gx: 0.15, gy: 1.85 }],
+  ...Object.fromEntries([...'abcdef'].map((k) => [`ruin/fo-glow-${k}`, [{ look: 'forest_cap', gx: 0.5, gy: 0.5 }]])),
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/f-lamp': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],

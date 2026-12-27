@@ -243,6 +243,7 @@ import { hillView, MAX_LEVEL, TERRACE } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
 import { MIST_SCALE, mistFrame, paintMist } from '../art/mist';
+import { paintShade } from '../art/shade';
 import { GLINT_FRAMES, GLINT_MS, GLINT_TONES, glintArt } from '../art/glint';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
@@ -3812,10 +3813,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
-  /** 맵 위의 옅은 안개 한 장(art/mist.ts). 사람과 물건보다 앞이고 밤 덮개보다 뒤다. 그림은 지금 방향 것 하나만 둔다. */
+  /** 맵 위의 옅은 안개 한 장(art/mist.ts)이나 숲의 그늘과 달빛 한 장(art/shade.ts). 사람과 물건보다 앞이고 밤 덮개보다 뒤다. 그림은 지금 방향 것 하나만 둔다. */
   private showMist(data: HillMap) {
     const { hill, size } = this.world.map;
-    if (!data.mist || !hill) return;
+    if (!(data.mist || data.shade) || !hill) return;
+    const paint = data.shade ? paintShade : paintMist;
     const key = '__mist';
     const { left, top } = mistFrame(size);
     const image = this.add.image(left, top, '__DEFAULT').setOrigin(0, 0).setScale(MIST_SCALE).setDepth(DEPTH_DAYLIGHT - 3);
@@ -3823,7 +3825,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const draw = () => {
       image.setTexture('__DEFAULT');
       if (this.textures.exists(key)) this.textures.remove(key);
-      this.textures.addCanvas(key, paintMist(data, hill, size, viewTurn()))!.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(key, paint(data, hill, size, viewTurn()))!.setFilter(Phaser.Textures.FilterMode.LINEAR);
       image.setTexture(key);
     };
     draw();

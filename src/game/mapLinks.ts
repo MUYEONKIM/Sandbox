@@ -17,7 +17,7 @@ export interface LinkEnd extends HillExit {
  * 아무나 지나지 못하는 이음의 이름. 짝의 셋째 자리에 적는다. 닫혀 있으면 길 끝에 포탈도 이름표도 없다(길과 표지 그림은 그대로 서 있다).
  * 여는 것은 서버가 준 갈 수 있는 지역(PlainMe.open)이다. 여정을 받을 때마다 plainTrip.ts가 setGates로 알리고, 받기 전에는 닫혀 있다.
  */
-export type LinkGate = 'marsh';
+export type LinkGate = 'marsh' | 'forest';
 const opened = new Set<string>();
 export const gateOpen = (gate: LinkGate): boolean => opened.has(gate);
 /** 열린 이음을 통째로 바꾼다. 달라졌으면 true */
@@ -99,6 +99,13 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   [{ map: 'isleway', side: 'north', from: 46, width: 3 }, { map: 'blackpool', side: 'west', from: 46, width: 3 }],
   [{ map: 'isleway', side: 'north', from: 9, width: 4 }, { map: 'wraithfen', side: 'south', from: 13, width: 4 }],
   [{ map: 'blackpool', side: 'west', from: 11, width: 3 }, { map: 'wraithfen', side: 'east', from: 33, width: 3 }],
+  // 숲 맵 넷(2026-12-27)
+  [{ map: 'wraithfen', side: 'north', from: 28, width: 4 }, { map: 'rootgate', side: 'south', from: 27, width: 4 }, { gate: 'forest' }],
+  [{ map: 'rootgate', side: 'west', from: 19, width: 4 }, { map: 'gladeway', side: 'east', from: 43, width: 4 }],
+  [{ map: 'rootgate', side: 'north', from: 37, width: 4 }, { map: 'thornway', side: 'south', from: 29, width: 4 }],
+  [{ map: 'gladeway', side: 'north', from: 47, width: 3 }, { map: 'thornway', side: 'west', from: 46, width: 3 }],
+  [{ map: 'gladeway', side: 'north', from: 8, width: 3 }, { map: 'oldgrove', side: 'south', from: 17, width: 3 }],
+  [{ map: 'thornway', side: 'west', from: 11, width: 3 }, { map: 'oldgrove', side: 'east', from: 32, width: 3 }],
 ];
 
 /**

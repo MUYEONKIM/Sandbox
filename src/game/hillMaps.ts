@@ -43,6 +43,10 @@ import { DUSKFIELD } from './hills/duskfield';
 import { GOLDPATH } from './hills/goldpath';
 import { BRAMBLE } from './hills/bramble';
 import { BEASTHILL } from './hills/beasthill';
+import { ROOTGATE } from './hills/rootgate';
+import { GLADEWAY } from './hills/gladeway';
+import { THORNWAY } from './hills/thornway';
+import { OLDGROVE } from './hills/oldgrove';
 import { MARSHGATE } from './hills/marshgate';
 import { ISLEWAY } from './hills/isleway';
 import { BLACKPOOL } from './hills/blackpool';
@@ -208,15 +212,25 @@ export interface HillCable {
 
 /**
  * 맵의 이름 붙인 자리(칸): field 비워 둔 터(가운데와 반지름), pass 길목, rest 쉬는 곳, nook 외딴 곳, court 돌마당 가운데, wisp 차례로 지나는 자리들.
- * 터에 lurk를 적으면 물가의 터다: 가운데 칸이 물이고, 반지름 안에 걸어서 닿는 물가 칸이 있다.
+ * glow 빛버섯이 선 칸(그림은 trees의 ruin/fo-glow-*, 꺼진 그림은 이름 끝에 -off).
+ * 터에 hunt를 적으면 둘레가 트인 터다. lurk를 적으면 물가의 터다: 가운데 칸이 물이고, 반지름 안에 걸어서 닿는 물가 칸이 있다.
  */
 export interface HillSpots {
-  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk: true }])[];
+  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk?: true; readonly hunt?: true }])[];
   pass?: readonly (readonly [x: number, y: number])[];
   rest?: readonly (readonly [x: number, y: number])[];
   nook?: readonly (readonly [x: number, y: number])[];
   court?: readonly (readonly [x: number, y: number])[];
   wisp?: readonly (readonly [x: number, y: number])[];
+  glow?: readonly (readonly [x: number, y: number])[];
+}
+
+/** 숲의 그늘과 달빛: 그늘 빛깔과 가장 어두운 곳의 진하기(0~1), 달빛 빛깔, 달빛이 고이는 자리 [칸 x, 칸 y, 반지름]. 길과 빛버섯 둘레는 밝다. */
+export interface HillShade {
+  color: number;
+  amount: number;
+  moon: number;
+  beams: readonly (readonly [x: number, y: number, r: number])[];
 }
 
 /** 안개: 빛깔, 가장 짙은 곳의 진하기(0~1), 더 짙은 자리 [칸 x, 칸 y, 반지름, 더하는 만큼]. 물 위와 맵 가장자리가 짙고 길과 등불(이름에 lamp가 든 소품) 둘레는 걷힌다. */
@@ -253,7 +267,8 @@ export interface HillMap {
   /** 한 칸을 막고 서는 나무·덤불·바위. leaf를 적으면 잎을 가을 빛깔로 물들인다(art/mapleLeaf.ts). */
   trees: readonly { sprite: SpriteName; x: number; y: number; leaf?: Leaf }[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음). (x, y)는 차지하는 칸의 위쪽 귀퉁이, 모든 칸이 같은 단이어야 한다. */
-  props?: readonly { sprite: SpriteName; x: number; y: number; w: number; d: number }[];
+  /** open [x0, y0, x1, y1]을 적으면 그 칸들은 막지 않는다(아치 밑으로 지나감). 그 칸에는 블록과 바닥 타일을 놓을 수 없다. */
+  props?: readonly { sprite: SpriteName; x: number; y: number; w: number; d: number; open?: readonly [x0: number, y0: number, x1: number, y1: number] }[];
   /** 블록 그림으로 세우는 꾸밈(놓은 블록이 아니라 맵에 붙은 것). 막는 블록이면 칸도 막는다. */
   /** look을 적으면 그 꾸밈의 빛만 그 모양으로 바꾼다(등이 모여 선 자리). */
   pieces?: readonly { id: BlockId; x: number; y: number; look?: GlowLookId }[];
@@ -280,6 +295,8 @@ export interface HillMap {
   glints?: readonly (readonly [x: number, y: number])[];
   /** 맵 위에 얹는 옅은 안개(art/mist.ts). 방향마다 작은 그림 한 장을 들어갈 때 굽고 매 프레임 하는 일은 없다. */
   mist?: HillMist;
+  /** 맵 위에 얹는 그늘과 달빛 줄기(art/shade.ts). mist와 같은 방식으로 굽고, 둘을 함께 쓰지 않는다. */
+  shade?: HillShade;
   /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문). game/fairRides.ts가 그린다. */
   fair?: FairSet;
   /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
@@ -363,6 +380,10 @@ export const HILL_MAPS = {
   isleway: ISLEWAY,
   blackpool: BLACKPOOL,
   wraithfen: WRAITHFEN,
+  rootgate: ROOTGATE,
+  gladeway: GLADEWAY,
+  thornway: THORNWAY,
+  oldgrove: OLDGROVE,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
