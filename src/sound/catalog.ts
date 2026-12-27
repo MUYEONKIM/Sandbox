@@ -213,6 +213,14 @@ const SFX_LIST = {
   camp_rest: ONE,
   nook_in: ONE,
   trip_pick: { gap: 40 },
+  // 원정의 갈림길: 지도의 붓, 챙기기, 바위(부딪히면 구르던 소리가 끊긴다), 상자와 쇠사슬, 풀숲
+  run_brush: ONE,
+  run_take: { max: 2, gap: 80 },
+  run_roll: { group: 'boulder', perWho: true },
+  run_crash: { group: 'boulder', perWho: true, duck: 0.5 },
+  run_chest: { max: 1, duck: 0.6 },
+  run_chain: { max: 2, gap: 80 },
+  run_rustle: { max: 2, gap: 160, vary: true, takes: 3 },
   // 돈과 가게
   gold_get: { gap: 150 },
   gold_big: ONE,
