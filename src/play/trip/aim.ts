@@ -30,5 +30,8 @@ export function aimAlly(R: TripRun, id: string): string {
   return worth(best) > 0 ? best.id : k.who;
 }
 
-/** 회복 아이템을 쓸 사람: 체력이 가장 낮은 비율로 남은 사람 */
-export const aimHurt = (R: TripRun) => tripUp(R.s).reduce((a, b) => (b.hp / b.max < a.hp / a.max ? b : a)).id;
+/** 회복 아이템을 쓸 사람: 체력이 가장 낮은 비율로 남은 사람. 다친 사람이 없으면 묶이거나 중독된 사람 */
+export function aimHurt(R: TripRun): string {
+  const worth = (h: TripState['party'][number]) => h.hp / h.max - (h.bound || h.poison ? 1e-6 : 0);
+  return tripUp(R.s).reduce((a, b) => (worth(b) < worth(a) ? b : a)).id;
+}
