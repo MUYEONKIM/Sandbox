@@ -5,7 +5,7 @@ import { FLAME2, FLAME_MS } from './campfire';
 import type { World } from './world';
 
 /**
- * 작은 맵의 물건이 움직이는 모습(2026-12-27): 흔들림, 구르는 바위, 먼지, 상자의 빛과 쇠사슬, 커지는 모닥불, 떨어지는 꾸러미, 줄어드는 체력 막대.
+ * 작은 맵의 물건이 움직이는 모습(2026-12-27): 흔들림, 구르는 바위, 먼지, 상자의 빛과 쇠사슬, 커지는 모닥불, 떨어지는 꾸러미, 줄어드는 체력 막대, 번져 가는 울림, 떨어지는 돌, 쇠사슬에 매단 짐.
  * 한 번 하고 끝나는 것만 있고, 스스로 치운다. 늘 도는 것은 쉬는 동안의 불꽃 하나다.
  */
 
@@ -28,6 +28,20 @@ export interface FxHost {
   onTurn(redo: () => void): void;
 }
 
+/** 쇠사슬에 매단 짐 하나 */
+export interface Load {
+  /** 매달린 자리에서 이만큼(px) 오르거나(양수) 내린다. ms가 0이면 바로 */
+  to(up: number, ms: number): Promise<void>;
+  /** 옆으로 이만큼(px) 비켜 있다. 값이 바뀔 때만 옮긴다 */
+  sway(dx: number): void;
+  /** 땅에 내려 쇠사슬을 푼다. 물건은 이 그림으로 바뀐다. quiet면 바로 */
+  land(art: SpriteName, quiet: boolean): void;
+}
+
+/** 바닥 그림(GameScene의 DEPTH_GROUND, DEPTH_DECAL) 위, 그늘 아래 */
+const DEPTH_LAID = 0.62;
+const RING = 'run-ring';
+const STONES = 'run-stones';
 const CHAIN = 'run-chain';
 const GLOW = 'run-glow';
 const BUNDLE = 'run-bundle';
@@ -91,6 +105,27 @@ const bundleArt = (scene: Phaser.Scene) =>
     rects(g, '#a3412f', [[5, 5, 8, 2], [8, 6, 2, 9]]);
   });
 
+/** 땅에 누운 고리 하나(96 × 48): 울림의 앞머리 */
+const ringArt = (scene: Phaser.Scene) =>
+  canvas(scene, RING, 96, 48, (g) => {
+    for (const [r, w, color] of [[43, 7, 'rgba(150,170,214,.35)'], [43, 3, 'rgba(236,242,255,.95)'], [34, 2, 'rgba(200,214,246,.5)']] as const) {
+      g.strokeStyle = color;
+      g.lineWidth = w;
+      g.beginPath();
+      g.ellipse(48, 24, r, r / 2, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+  });
+/** 모난 돌 셋(칸마다 18 × 16) */
+const stonesArt = (scene: Phaser.Scene) =>
+  canvas(scene, STONES, 54, 16, (g) => {
+    [[2, 3, 14, 11], [21, 5, 11, 9], [39, 6, 9, 8]].forEach(([x, y, w, h]) => {
+      rects(g, '#16161f', [[x + 1, y, w - 2, h], [x, y + 2, w, h - 3]]);
+      rects(g, '#565d6e', [[x + 2, y + 1, w - 4, h - 2], [x + 1, y + 3, w - 2, h - 5]]);
+      rects(g, '#8b94a6', [[x + 2, y + 1, w - 5, 3], [x + 1, y + 3, 3, 2]]);
+      rects(g, '#373b49', [[x + 3, y + h - 4, w - 5, 3]]);
+    });
+  });
 export class RunFx {
   /** 떠 있는 그림과, 화면을 돌린 뒤 제자리에 다시 놓는 법 */
   private readonly live = new Map<Phaser.GameObjects.Image, (() => void) | null>();
@@ -127,6 +162,14 @@ export class RunFx {
     return new Promise<void>((done) => {
       this.host.scene.tweens.add({ ...config, onComplete: () => done(), onStop: () => done() });
     });
+  }
+
+  /** 한 칸짜리 바닥 그림을 그 칸에 서서히 깐다(late ms 뒤). 사람과 물건 아래, 물 위다 */
+  lay(art: SpriteName, x: number, y: number, late: number) {
+    const image = this.add(this.host.texture(art), x + 0.5, y + 0.5).setDepth(DEPTH_LAID).setAlpha(0);
+    const place = this.live.get(image);
+    this.live.set(image, () => (place?.(), image.setDepth(DEPTH_LAID)));
+    this.host.scene.tweens.add({ targets: image, alpha: 1, delay: late, duration: 320, ease: 'Sine.easeOut' });
   }
 
   /** 물건이 제자리에서 좌우로 흔들린다 */
@@ -233,6 +276,119 @@ export class RunFx {
     const { y: to } = chain;
     chain.setAlpha(0).setY(to - 16);
     scene.tweens.add({ targets: chain, y: to, alpha: 1, duration: 170, ease: 'Quad.easeIn' });
+  }
+
+  /** 울림이 from에서 to로 고리 셋을 이루어 번져 간다(칸, 소수). big은 닿을 때의 크기. 앞 고리가 닿으면 끝난다 */
+  async echo(from: readonly [number, number], to: readonly [number, number], ms: number, [small, big]: readonly [number, number]) {
+    const { scene } = this.host;
+    const run = (late: number) => {
+      const ring = this.add(ringArt(scene), from[0], from[1], { layer: 1.5 }).setAlpha(0).setScale(small);
+      const v = { t: 0 };
+      return this.tween({
+        targets: v,
+        t: 1,
+        delay: late,
+        duration: ms,
+        ease: 'Sine.easeOut',
+        onUpdate: () => {
+          if (!ring.active) return;
+          const x = from[0] + (to[0] - from[0]) * v.t;
+          const y = from[1] + (to[1] - from[1]) * v.t;
+          const at = this.ground(x, y);
+          ring.setPosition(at.x, at.y - 20).setScale(small + (big - small) * v.t).setAlpha(Math.min(1, v.t * 6, (1 - v.t) * 3 + 0.15)).setDepth(depthOf(Math.floor(x), Math.floor(y)) + 1.5);
+        },
+      }).then(() => this.drop(ring));
+    };
+    const first = run(0);
+    void run(110);
+    void run(220);
+    await first;
+  }
+
+  /** 돌 n개가 (x, y) 둘레로 높이 tall(px)에서 떨어져 튄다. 첫 돌이 닿으면 끝난다 */
+  async fall(x: number, y: number, n: number, tall: number) {
+    const { scene } = this.host;
+    const key = stonesArt(scene);
+    const texture = scene.textures.get(key);
+    if (!texture.has('0')) for (let i = 0; i < 3; i++) texture.add(`${i}`, 0, i * 18, 0, 18, 16);
+    const drop = async (i: number) => {
+      const wide = i ? 0.85 : 0;
+      const a = i * 2.4;
+      const stone = this.add(key, x + Math.cos(a) * wide, y + Math.sin(a) * wide, { frame: `${i % 3}`, up: 4, layer: 1.6 }).setScale(i ? 1 : 1.5);
+      const floor = stone.y;
+      stone.setY(floor - tall).setAlpha(0).setAngle(i * 70);
+      const late = i * 55;
+      scene.tweens.add({ targets: stone, alpha: 1, delay: late, duration: 70 });
+      await this.tween({ targets: stone, y: floor - (i ? 0 : 26), angle: stone.angle + 160, delay: late, duration: 330, ease: 'Quad.easeIn' });
+      if (!stone.active) return;
+      const side = (i % 2 ? 1 : -1) * (8 + (i % 3) * 6);
+      scene.tweens.add({ targets: stone, x: stone.x + side, duration: 420, ease: 'Sine.easeOut' });
+      scene.tweens.chain({ targets: stone, tweens: [{ y: floor - 14 - (i ? 0 : 26), duration: 130, ease: 'Quad.easeOut' }, { y: floor + 2, duration: 190, ease: 'Quad.easeIn' }, { alpha: 0, delay: 260, duration: 300 }], onComplete: () => this.drop(stone) });
+    };
+    const first = drop(0);
+    for (let i = 1; i < n; i++) void drop(i);
+    await first;
+  }
+
+  /** 쇠사슬에 매단 짐(그림의 맨 위 chain px이 쇠사슬이고 맨 아래는 떠 있는 만큼 비어 있다). 내리면 위에 link를 잇고, 올리면 오른 만큼 위를 잘라 쇠사슬의 위 끝이 그대로 있다 */
+  hang(prop: RunProp, x: number, y: number, chain: number, link: SpriteName): Load {
+    const { scene } = this.host;
+    const line = this.add(this.host.texture(link), x + 0.5, y + 0.5).setOrigin(0.5, 0).setVisible(false);
+    this.add('jump-shadow', x + 0.5, y + 0.5, { layer: -0.5 }).setScale(1.5).setAlpha(0.8);
+    const v = { up: 0, dx: 0, line: 0 };
+    let base: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+    let top = { x: 0, y: 0 };
+    let freed = false;
+    let last = '';
+    const draw = () => {
+      const lift = Math.round(v.up);
+      const long = Math.round(freed ? v.line : Math.max(0, -lift));
+      const now = `${lift},${v.dx},${long}`;
+      if (now === last) return;
+      last = now;
+      if (!freed)
+        for (const { image, x: bx, y: by } of base) {
+          if (!image.active) continue;
+          image.setPosition(bx + v.dx, by - lift);
+          if (lift > 0) image.setCrop(0, lift, image.width, image.height - lift);
+          else if (image.isCropped) image.setCrop();
+        }
+      line.setVisible(long > 0).setCrop(0, 0, line.width, long).setPosition(top.x, top.y);
+    };
+    const place = () => {
+      prop.relay();
+      base = prop.images().map((image) => ({ image, x: image.x, y: image.y }));
+      last = '';
+      if (!freed && base.length) {
+        const { image } = base[0];
+        top = { x: Math.round(Math.min(...base.map((b) => b.x)) + image.texture.getSourceImage().width / 2), y: base[0].y };
+        line.setDepth(Math.max(...base.map((b) => b.image.depth)) + 0.01);
+      }
+      draw();
+    };
+    place();
+    this.live.set(line, place);
+    const to = async (up: number, ms: number) => {
+      scene.tweens.killTweensOf(v);
+      if (ms) await this.tween({ targets: v, up, duration: ms, ease: 'Sine.easeInOut', onUpdate: () => line.active && draw() });
+      v.up = up;
+      if (line.active) draw();
+    };
+    return {
+      to,
+      sway: (dx) => {
+        v.dx = dx;
+        draw();
+      },
+      land: (art, quiet) => {
+        for (const { image } of base) if (image.active && image.isCropped) image.setCrop();
+        freed = true;
+        v.line = quiet ? 0 : chain - v.up;
+        prop.art(art);
+        draw();
+        if (!quiet) void this.tween({ targets: v, line: 0, duration: 260, ease: 'Quad.easeIn', onUpdate: () => line.active && draw() });
+      },
+    };
   }
 
   /** 모닥불이 커졌다가 조금 큰 채로 탄다 */

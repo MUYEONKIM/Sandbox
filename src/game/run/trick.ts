@@ -1,3 +1,4 @@
+import type { SpriteName } from '../../art/sprites';
 import type { SpotKey } from '../../net/plains';
 import type { HillSpots } from '../hillMaps';
 import type { PlainMobs } from '../plainMobs';
@@ -20,7 +21,9 @@ export interface Trick {
   lucky?(i: number): boolean;
   /** 상자 i를 아직 열 수 없는지 */
   shut?(i: number): boolean;
-  /** 상자 i를 고른 모습. 없으면 뚜껑이 열리고 나머지에 쇠사슬이 감긴다. lid는 뚜껑을 연다. quiet면 이미 고른 뒤에 다시 들어온 것이라 바로 그 모습으로 둔다 */
+  /** 상자 i를 누른 순간(서버의 답을 기다리기 전). choose가 있는 기믹만 불린다 */
+  press?(i: number): void;
+  /** 상자 i를 고른 모습. 없으면 뚜껑이 열리고 나머지에 쇠사슬이 감긴다. lid는 소리를 내며 뚜껑을 연다. quiet면 이미 고른 뒤에 다시 들어온 것이라 바로 그 모습으로 둔다 */
   choose?(i: number, lid: () => void, quiet: boolean): Promise<void> | void;
   /** 화면이 먼저 함께 담을 자리(칸, 소수). 없으면 평소의 자리(무리, 상자) */
   focus?(): { x: number; y: number } | null;
@@ -66,6 +69,8 @@ export interface LandTricks {
 }
 
 const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
+  marsh: () => import('./marshTricks').then((m) => m.MARSH_TRICKS),
+  forest: () => import('./forestTricks').then((m) => m.FOREST_TRICKS),
   cliff: () => import('./cliffTricks').then((m) => m.CLIFF_TRICKS),
   prism: () => import('./prismTricks').then((m) => m.PRISM_TRICKS),
 };
@@ -76,3 +81,5 @@ export const landTricks = (land: string): Promise<LandTricks | null> => LANDS[la
 /** 두 칸 넓이 자리의 가운데 */
 export const mid = ([x, y]: Cell) => ({ x: x + 1, y: y + 1 });
 export const isAt = (t: Tile, [x, y]: Cell) => t.x === x && t.y === y;
+/** 매달려 있던 상자가 땅에 내려섰을 때의 그림. 다른 상자는 그대로다 */
+export const groundChest = (sprite: SpriteName) => sprite.replace('cl-load-', 'r-chest-') as SpriteName;

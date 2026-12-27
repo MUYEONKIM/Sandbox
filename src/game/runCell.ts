@@ -10,7 +10,7 @@ import { npcBubbleMs } from './npcs';
 import type { PlainMobs } from './plainMobs';
 import { GLIDE_MS, LAND_AT, PlainGusts } from './plainGusts';
 import type { PlaySpot } from './plays';
-import { mid, type LandTricks, type Trick } from './run/trick';
+import { groundChest, mid, type LandTricks, type Trick } from './run/trick';
 import type { RunCell as Cell, RunMapId, RunSpots, RunThing } from './runMaps';
 import { RunFx, type RunProp } from './runProps';
 import type { RunHost } from './runTrip';
@@ -309,8 +309,10 @@ export class RunCell {
         const what = id === 'plain' && this.trick?.lucky?.(i) ? 'lucky' : id;
         // 뚜껑은 누르자마자 들썩이고, 서버가 받으면 열린다.
         const box = prop(i);
-        const shut = box && this.fx.shake(box, 2, LID_MS, 1);
-        sound.play('run_chest');
+        const own = this.trick?.choose;
+        const shut = box && !own && this.fx.shake(box, 2, LID_MS, 1);
+        if (own) this.trick?.press?.(i);
+        else sound.play('run_chest');
         void this.ask(async () => {
           await Promise.all([this.trip.j.chest(what), shut]);
           this.remember(i);
@@ -320,8 +322,8 @@ export class RunCell {
             this.fx.light(...chests[i].at);
           };
           if (this.trick?.choose) {
-            await this.trick.choose(i, lid, false);
-            await nap(CHEST_MS);
+            await this.trick.choose(i, () => (sound.play('run_chest'), window.setTimeout(() => !this.dead && lid(), LID_MS)), false);
+            await nap(LID_MS + CHEST_MS);
             return true;
           }
           lid();
@@ -372,7 +374,7 @@ export class RunCell {
   private openArt(i: number): SpriteName {
     const [x, y] = this.spots.chests![i].at;
     const shut = hillMap(this.host.map() as RunMapId).props!.find((p) => p.x === x && p.y === y)!.sprite;
-    return shut.replace(/(-x)?$/, '-open$1') as SpriteName;
+    return groundChest(shut).replace(/(-x)?$/, '-open$1') as SpriteName;
   }
 
   private lid(prop: RunProp | undefined, i: number) {

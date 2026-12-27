@@ -152,9 +152,6 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
       RULE.wind,
       RULE.fly,
       RULE.shell,
-      RULE.light,
-      RULE.veil,
-      RULE.split,
     ],
   },
   // ── 갈림길 한 판(2026-12-27) ──

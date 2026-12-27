@@ -103,8 +103,8 @@ export interface HillRoad {
   half: number;
 }
 
-/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임) */
-export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass';
+/** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임), glow 땅과 물에 스민 불빛(늪의 겉모습만). 늪의 겉모습에서 gravel은 고인 웅덩이를 비우고 물가의 진흙을 좁히는 자리다 */
+export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass' | 'glow';
 
 /**
  * 문으로 드나드는 건물(2026-12-24 건물 틀). 시작마을 건물과 같은 방식으로 선다: 네 방향 그림, 이름표, 굴뚝 연기, 문 앞에서 걸어 들어가는 문.
@@ -222,10 +222,10 @@ export interface HillCable {
  * lift 솟는 바람의 짝(낮은 자리와 높은 자리의 위쪽 귀퉁이 칸. 가로세로 두 칸의 빈 바닥이고 바닥에 옅은 소용돌이가 깔린다).
  * beam 틈 양쪽 빛기둥의 짝(두 자리의 위쪽 귀퉁이 칸. lift처럼 가로세로 두 칸의 빈 바닥이고, 둘 사이는 한 방향으로 곧은 4~9칸의 빈 칸이다).
  * 터에 mirror를 적으면 가운데 칸에 거울 기둥이 서 있고(막힘) 반지름 3칸이 고르게 트인 터다.
- * 터에 fly를 적으면 둘레 여섯 칸이 트이고 위가 열린 터다. perch까지 적으면 그 칸들에만 내려앉고, 내가 선 칸에도 내려앉는다. 터에 hunt를 적으면 둘레가 트인 터다. lurk를 적으면 물가의 터다: 가운데 칸이 물이고, 반지름 안에 걸어서 닿는 물가 칸이 있다.
+ * 터에 fly를 적으면 둘레 여섯 칸이 트이고 위가 열린 터다. perch까지 적으면 그 칸들에만 내려앉고, 내가 선 칸에도 내려앉는다. lurk에 round까지 적으면 잠긴 채 그 물 칸들을 한 칸에 ms씩 돈다. 터에 hunt를 적으면 둘레가 트인 터다. lurk를 적으면 물가의 터다: 가운데 칸이 물이고, 반지름 안에 걸어서 닿는 물가 칸이 있다.
  */
 export interface HillSpots {
-  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk?: true; readonly hunt?: true; readonly fly?: true; readonly mirror?: true; readonly perch?: readonly (readonly [x: number, y: number])[] }])[];
+  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk?: true; readonly round?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly hunt?: true; readonly fly?: true; readonly mirror?: true; readonly perch?: readonly (readonly [x: number, y: number])[] }])[];
   pass?: readonly (readonly [x: number, y: number])[];
   rest?: readonly (readonly [x: number, y: number])[];
   nook?: readonly (readonly [x: number, y: number])[];
@@ -244,6 +244,8 @@ export interface HillShade {
   beams: readonly (readonly [x: number, y: number, r: number])[];
   /** 길 위에 남는 어둡기(0~1). 적지 않으면 0.12 */
   lane?: number;
+  /** 불빛이 은은하게 깔린 자리 [칸 x, 칸 y, 반지름, 가운데의 진하기(0~1)]. 그늘과 함께 한 번 굽는다. */
+  warm?: readonly (readonly [x: number, y: number, r: number, power: number])[];
 }
 
 /** 안개: 빛깔, 가장 짙은 곳의 진하기(0~1), 더 짙은 자리 [칸 x, 칸 y, 반지름, 더하는 만큼]. 물 위와 맵 가장자리가 짙고 길과 등불(이름에 lamp가 든 소품) 둘레는 걷힌다. */
@@ -469,7 +471,10 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   city.push(...waySprites(id).map(({ sprite }) => sprite));
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
   city.push(...trees.map(({ sprite }) => capOff(sprite)).filter((name): name is SpriteName => name !== null));
-  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
+  // 물막이를 연 뒤의 그림과 물이 빠진 자리의 진흙(ruin/ms-mud: 한 칸)
+  if (run?.sluice) city.push(run.sluice.turned, 'ruin/ms-mud');
+  if (run?.stones) city.push('ruin/ms-step-low');
+  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 

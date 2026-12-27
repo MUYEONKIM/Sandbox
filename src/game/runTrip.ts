@@ -1,3 +1,4 @@
+import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import type { PlainPack, SpotKey } from '../net/plains';
 import type { RunNode, RunView } from '../net/run';
@@ -40,12 +41,14 @@ const FIGHT_FADE = 0.33;
 const FELL_MS = 380;
 const LORD_FELL_MS = 900;
 /** 풀숲에서 나와 이만큼 걷는 동안에도 무리가 나를 알아채지 못한다. 그동안 등 뒤에서는 이만큼(칸) 더 멀리서 닿는다 */
-const HUSH_STEPS = 2;
+const HUSH_STEPS = 3;
 const HUSH_REACH = 1;
 /** 화면이 할 일 쪽으로 기우는 정도, 가장 많이 기우는 정도(화면의 비율), 되돌아오는 때(ms) */
 const LEAN = 0.5;
 const LEAN_MAX = { x: 0.33, y: 0.2 };
 const LEAN_MS = 600;
+/** 보는 할 일이 바뀌었을 때 옮겨 가는 빠르기(ms) */
+const AIM_MS = 220;
 /** 장막이 덮인 채 맵을 기다리는 가장 긴 때 */
 const VEIL_MAX_MS = 9000;
 /** 장막을 걷기 전에 뒤의 화면을 기다리는 가장 긴 시간: 작은 맵은 미리 구워 두어 짧게 본다 */
@@ -53,8 +56,12 @@ const UNVEIL_MS = 160;
 
 /** 지역마다의 몬스터 그림 장 */
 const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism' };
-/** 전투 맵에만 있는 자리 */
-const FIGHT_SPOTS = ['grass', 'dive', 'mirror'];
+/** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror'];
+const isFight = (id: RunMapId) => {
+  const spots = hillMap(id).run!;
+  return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
+};
 const sheetOf = (land: string): Sheet => SHEETS[land] ?? 'field';
 
 /** 맵 위 몬스터의 자리(plainMobs.ts). 이름표의 크기와 곡도 이 이름으로 갈린다 */
@@ -71,6 +78,8 @@ export interface RunHost extends PlainHost {
   ask(title: string, yes: string, act: () => void): void;
   /** 자료의 위쪽 귀퉁이 칸으로 찾는 맵의 물건 */
   prop(x: number, y: number): RunProp | undefined;
+  /** 맵 자료의 trees에 적은 한 칸 소품의 그림 */
+  tree(x: number, y: number): Phaser.GameObjects.Image | undefined;
   texture(name: SpriteName): string;
   walkTo(tile: Tile): void;
   /** 나를 따라오는 둘 */
@@ -113,6 +122,8 @@ export class RunTrip {
   /** 화면이 할 일 쪽으로 기운 정도(0~1)와 마지막으로 준 값 */
   private lean = 0;
   private leanTo = { x: 0, y: 0 };
+  /** 지금 보는 할 일의 자리(칸, 소수). 할 일이 바뀌면 천천히 옮겨 간다 */
+  private aim = { x: 0, y: 0 };
   private leaned = '0,0';
   private lastAt = 0;
   /** 창을 여닫거나 서버의 답을 기다리거나 옮기는 중 */
@@ -182,7 +193,7 @@ export class RunTrip {
     void this.screens();
     // 첫 줄은 늘 전투다. 지역과 동료를 고르는 동안 전투 맵부터 굽는다(마지막에 열린 지역).
     const land = j.lands.filter(({ open }) => open).at(-1)?.id;
-    if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && FIGHT_SPOTS.some((k) => k in hillMap(id).run!)));
+    if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && isFight(id)));
     return {
       lands,
       go: async (two, land) => {
@@ -293,7 +304,7 @@ export class RunTrip {
       const seat = place === 'field' ? this.tricks?.seat?.(spots, name, world) : undefined;
       const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], 0, roam] : [at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = spot;
-      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true);
       host.onTurn(() => this.mobs?.redraw());
@@ -323,6 +334,7 @@ export class RunTrip {
     if (this.cell.nameless) this.showTags(this.tagsShown);
     this.lean = 1;
     this.leaned = '';
+    Object.assign(this.aim, this.cell.focus);
     this.hud ??= new PlainHud(host.root(), this.j!.rules);
     this.party = '';
     this.show();
@@ -385,6 +397,12 @@ export class RunTrip {
   private get hushed() {
     return this.outOfGrass <= HUSH_STEPS;
   }
+  /** 풀숲에서 막 나와 무리의 등이나 옆으로 다가가는 중인지 */
+  private get stealing() {
+    if (!this.outOfGrass || !this.hushed || !this.spot) return false;
+    const { x, y } = this.host.at();
+    return !!this.mobs?.behind(this.spot, x, y);
+  }
   private tread({ x, y }: Tile) {
     const at = x * 1000 + y;
     if (!this.grass || at === this.stood) return;
@@ -410,7 +428,10 @@ export class RunTrip {
       const cam = host.scene.cameras.main;
       const me = host.at();
       const a = gridToWorld(me.x + 0.5, me.y + 0.5);
-      const b = gridToWorld(goal.x, goal.y);
+      const pull = this.lean ? 1 - Math.exp(-passed / AIM_MS) : 1;
+      this.aim.x += (goal.x - this.aim.x) * pull;
+      this.aim.y += (goal.y - this.aim.y) * pull;
+      const b = gridToWorld(this.aim.x, this.aim.y);
       const most = (v: number, max: number) => Math.max(-max, Math.min(max, v * LEAN));
       this.leanTo = { x: most(b.x - a.x, (cam.width / cam.zoom) * LEAN_MAX.x), y: most(b.y - a.y, (cam.height / cam.zoom) * LEAN_MAX.y) };
     }

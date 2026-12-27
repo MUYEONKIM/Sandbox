@@ -2879,6 +2879,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.xmasGlows = [];
     this.caps.clear();
     this.runProps.clear();
+    this.runTrees.clear();
     this.xmasTreeAt = null;
     if (xmasVillage) {
       this.xmasTree ??= new XmasTreeView(this, this.session.profile.id);
@@ -2991,6 +2992,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 빛버섯은 꺼진 채로 서고, 여정이 켠다(plainCaps.ts).
       const off = capOff(sprite);
       const tree = this.addSprite(off ?? sprite, x, y, leaf);
+      if (isRunMap(id)) this.runTrees.set(`${x},${y}`, tree);
       if (off) this.caps.set(x * 1000 + y, { image: tree, on: this.spriteTexture(sprite), off: this.spriteTexture(off) });
       if (info.dark) tree.setTint(BURNT_TINT);
       else this.shadeStanding(tree, sprite, x, y);
@@ -7998,14 +8000,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const at = this.standPoint(x, y);
       flag.setPosition(at.x, at.y).setDepth(depthOf(x, y));
     });
+    // 창이 뜨기 전에 또 누르면 판을 두 번 불러와 먼저 뜬 창이 버려진 쪽에 떠나기를 보낸다.
+    let coming = false;
     this.plays.add({
       ...TRIP_GATE.spot,
-      run: () =>
-        void this.readyPlain().then(async (plain) => {
-          // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
-          const road = this.readyRoad().then((r) => r.gate(), () => null);
-          if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
-        }),
+      run: () => {
+        if (coming) return;
+        coming = true;
+        void this.readyPlain()
+          .then(async (plain) => {
+            // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
+            const road = this.readyRoad().then((r) => r.gate(), () => null);
+            if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
+          })
+          .finally(() => (coming = false));
+      },
     });
   }
 
@@ -8042,6 +8051,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           face: (dx, dy) => this.me.face(dx, dy),
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),
+          tree: (x, y) => this.runTrees.get(`${x},${y}`),
           texture: (name) => this.spriteTexture(name),
           walkTo: (tile) => this.walkTo(tile),
           mates: () => this.mates.mine(this.session.profile.id),
@@ -8070,6 +8080,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 갈림길의 작은 맵에 선 물건들(칸 'x,y'는 자료의 위쪽 귀퉁이). 상자를 열고 바위를 치울 때 쓴다 */
   private readonly runProps = new Map<string, RunProp>();
+  /** 갈림길의 작은 맵에 선 한 칸 소품의 그림(칸 'x,y'). 징검돌을 가라앉힐 때 쓴다 */
+  private readonly runTrees = new Map<string, Phaser.GameObjects.Image>();
   private showRunProp(building: Building) {
     const spot = { ...building };
     let gone = false;
