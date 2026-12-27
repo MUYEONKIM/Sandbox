@@ -85,6 +85,21 @@ const NEAR = 3;
 const OTHER_SCALE = 0.7;
 /** 흔드는 빠르기 폭(0.95~1.05) */
 const VARY = 0.05;
+/** 여러 가지로 만든 소리(takes)의 크기를 흔드는 폭(±dB) */
+const TAKE_DB = 1;
+/** 큰 소리가 날 때 음악의 크기(-5dB), 비키는 시간과 돌아오는 시간(초) */
+const DUCK = 10 ** (-5 / 20);
+const DUCK_IN = 0.05;
+const DUCK_BACK = 0.4;
+/** 큰 소리가 띄엄띄엄 이어지면 이만큼(초) 더 비켜 있는다. 음악이 그때마다 오르내리지 않게 한다 */
+const DUCK_AGAIN = 0.6;
+/** 이보다(초) 바로 붙은 둘은 한 장면이다(큰 기술의 등장과 기술) */
+const DUCK_PAIR = 0.7;
+/** 마지막 한계 장치: 이 크기까지는 그대로 지나가고, 넘는 꼭지만 LIMIT(-1dB) 아래로 눕힌다. 겹친 소리가 찌그러지지 않게 한다 */
+const LIMIT_FROM = 0.8;
+const LIMIT = 0.89;
+/** 한계 장치가 받는 가장 큰 크기(1의 몇 배) */
+const LIMIT_SPAN = 4;
 const ME = 'me';
 /** 이 소리를 부른 뒤 0.5초 안에는 gold_get을 내지 않는다(겹쳐 시끄럽지 않게, sound-plan.md 3-4) */
 const BIG_MONEY = new Set<SfxKey>(['gold_big', 'casino_win', 'forge_success', 'battle_win', 'resource_rare']);
@@ -95,10 +110,30 @@ const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'] as
 /** 슬라이더 0~100을 소리 크기 0~1로(sound-plan.md 2절이 권한 기본값 BGM 0.5·효과음 0.8이 50·80이 되게 곧게) */
 const curve = (value: number) => value / 100;
 
+/** 한계 장치의 곡선. LIMIT_FROM까지 곧은 선이라 보통 소리는 달라지지 않는다 */
+function limitCurve() {
+  const n = 8193;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = ((i * 2) / (n - 1) - 1) * LIMIT_SPAN;
+    const over = Math.abs(x) - LIMIT_FROM;
+    const room = LIMIT - LIMIT_FROM;
+    curve[i] = over <= 0 ? x : Math.sign(x) * (LIMIT_FROM + room * Math.tanh(over / room));
+  }
+  return curve;
+}
+
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private out: WaveShaperNode | null = null;
   private bgmBus: GainNode | null = null;
+  /** 큰 소리에 음악이 비켜 주는 단계. 사용자의 음악 크기(bgmBus)와 따로다 */
+  private duckBus: GainNode | null = null;
+  /** 비켜 있는 끝(오디오 시각) */
+  private duckEnd = -Infinity;
+  /** 마지막으로 비킨 때(오디오 시각) */
+  private duckAt = -Infinity;
   private sfxBus: GainNode | null = null;
   /** 이 브라우저에 Web Audio가 없음 */
   private unsupported = false;
@@ -137,6 +172,8 @@ export class SoundEngine {
   private readonly spriteLoads = new Set<string>();
   private voices: Voice[] = [];
   private readonly lastStart = new Map<string, number>();
+  /** takes 소리마다 바로 앞에 낸 번호 */
+  private readonly lastTake = new Map<string, number>();
   private listener: (() => Spot | null) | null = null;
   private readonly changed = new Set<() => void>();
 
@@ -248,9 +285,17 @@ export class SoundEngine {
     }
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.connect(ctx.destination);
+    const into = ctx.createGain();
+    into.gain.value = 1 / LIMIT_SPAN;
+    this.out = ctx.createWaveShaper();
+    this.out.curve = limitCurve();
+    this.master.connect(into);
+    into.connect(this.out);
+    this.out.connect(ctx.destination);
     this.bgmBus = ctx.createGain();
-    this.bgmBus.connect(this.master);
+    this.duckBus = ctx.createGain();
+    this.bgmBus.connect(this.duckBus);
+    this.duckBus.connect(this.master);
     this.sfxBus = ctx.createGain();
     this.sfxBus.connect(this.master);
     this.applyBuses();
@@ -271,6 +316,21 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     this.bgmBus.gain.setTargetAtTime(curve(this.settings.bgm), now, 0.03);
     this.sfxBus.gain.setTargetAtTime(curve(this.settings.sfx), now, 0.03);
+  }
+
+  /** 큰 소리가 났다: 음악만 hold초 비켰다가 돌아온다. 이미 비켜 있으면 끝만 늦춘다 */
+  private duck(hold: number) {
+    if (!this.ctx || !this.duckBus) return;
+    const now = this.ctx.currentTime;
+    const again = now > this.duckAt + DUCK_PAIR && now < this.duckEnd + DUCK_BACK + DUCK_AGAIN;
+    this.duckEnd = Math.max(this.duckEnd, now + hold + (again ? DUCK_AGAIN : 0));
+    this.duckAt = now;
+    const gain = this.duckBus.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(DUCK, now + DUCK_IN);
+    gain.setValueAtTime(DUCK, this.duckEnd);
+    gain.linearRampToValueAtTime(1, this.duckEnd + DUCK_BACK);
   }
 
   /** 숨기기·끄기를 반영한다: 들리면 다시 켜고, 아니면 줄인 뒤 멈춘다. */
@@ -555,9 +615,10 @@ export class SoundEngine {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || !this.running || this.settings.sfx === 0) return;
-    const piece = this.pieces.get(key);
-    if (!piece) return;
     const def = SFX[key];
+    const take = this.takeOf(key, def.takes ?? 1);
+    const piece = this.pieces.get(take > 1 ? `${key}_${take}` : key);
+    if (!piece) return;
     const mine = !opts.at;
     const who = opts.who ?? ME;
     let volume = 1;
@@ -599,6 +660,11 @@ export class SoundEngine {
       this.cut(other);
     }
     this.lastStart.set(key, now);
+    if (def.takes) {
+      this.lastTake.set(key, take);
+      volume *= 10 ** (((Math.random() * 2 - 1) * TAKE_DB) / 20);
+    }
+    if (def.duck) this.duck(def.duck);
     if (def.whoGap) this.lastStart.set(`${group}@${who}`, now);
     if (!mine && def.otherGap) this.lastStart.set(`${key}@others`, now);
 
@@ -618,6 +684,14 @@ export class SoundEngine {
       gain.disconnect();
     };
     source.start(0, piece.start, piece.end - piece.start);
+  }
+
+  /** 여러 가지로 만든 소리에서 바로 앞과 다른 번호(1부터)를 고른다 */
+  private takeOf(key: SfxKey, takes: number) {
+    if (takes < 2) return 1;
+    const last = this.lastTake.get(key);
+    if (!last) return 1 + Math.floor(Math.random() * takes);
+    return 1 + ((last + Math.floor(Math.random() * (takes - 1))) % takes);
   }
 
   /**
@@ -659,6 +733,7 @@ export class SoundEngine {
       over: this.over,
       gain: this.deck?.gain.gain.value ?? 0,
       at: this.deck ? this.position(this.deck) : 0,
+      duck: this.duckBus?.gain.value ?? 1,
       fading: this.fading.map((d) => d.key),
       voices: this.voices.length,
       bgmHeld: [...this.bgmBuffers.keys()],

@@ -4,273 +4,313 @@
  ],
  "spritemap": {
   "sk_cut": {
-   "start": 0.1,
-   "end": 0.67,
+   "start": 0.055,
+   "end": 0.6,
    "loop": false
   },
   "sk_flurry": {
-   "start": 0.72,
-   "end": 2.12,
+   "start": 0.63,
+   "end": 2.005,
    "loop": false
   },
   "sk_stand": {
-   "start": 2.17,
-   "end": 3.02,
+   "start": 2.035,
+   "end": 2.86,
    "loop": false
   },
   "sk_pour": {
-   "start": 3.07,
-   "end": 4.12,
+   "start": 2.89,
+   "end": 3.915,
    "loop": false
   },
   "sk_shot": {
-   "start": 4.17,
-   "end": 5.3,
+   "start": 3.945,
+   "end": 5.05,
    "loop": false
   },
   "sk_cup": {
-   "start": 5.35,
-   "end": 6.89,
+   "start": 5.08,
+   "end": 6.595,
    "loop": false
   },
   "sk_hammer": {
-   "start": 6.94,
-   "end": 7.79,
+   "start": 6.625,
+   "end": 7.45,
    "loop": false
   },
   "sk_forge": {
-   "start": 7.84,
-   "end": 9.79,
+   "start": 7.48,
+   "end": 9.405,
    "loop": false
   },
   "sk_anvil": {
-   "start": 9.84,
-   "end": 11.22,
+   "start": 9.435,
+   "end": 10.79,
    "loop": false
   },
   "sk_point": {
-   "start": 11.27,
-   "end": 11.92,
+   "start": 10.82,
+   "end": 11.445,
    "loop": false
   },
   "sk_dose": {
-   "start": 11.97,
-   "end": 13.49,
+   "start": 11.475,
+   "end": 12.97,
    "loop": false
   },
   "sk_aid": {
-   "start": 13.54,
-   "end": 14.58,
+   "start": 13.0,
+   "end": 14.015,
    "loop": false
   },
   "sk_ray": {
-   "start": 14.63,
-   "end": 15.43,
+   "start": 14.045,
+   "end": 14.82,
    "loop": false
   },
   "sk_meteor": {
-   "start": 15.48,
-   "end": 17.38,
+   "start": 14.85,
+   "end": 16.725,
    "loop": false
   },
   "sk_chart": {
-   "start": 17.43,
-   "end": 18.58,
+   "start": 16.755,
+   "end": 17.88,
    "loop": false
   },
   "sk_pick": {
-   "start": 18.63,
-   "end": 19.53,
+   "start": 17.91,
+   "end": 18.785,
    "loop": false
   },
   "sk_rope": {
-   "start": 19.58,
-   "end": 20.66,
+   "start": 18.815,
+   "end": 19.87,
    "loop": false
   },
   "sk_gale": {
-   "start": 20.71,
-   "end": 22.57,
+   "start": 19.9,
+   "end": 21.735,
    "loop": false
   },
   "sk_pan": {
-   "start": 22.62,
-   "end": 23.4,
+   "start": 21.765,
+   "end": 22.52,
    "loop": false
   },
   "sk_flame": {
-   "start": 23.45,
-   "end": 25.14,
+   "start": 22.55,
+   "end": 24.215,
    "loop": false
   },
   "sk_meal": {
-   "start": 25.19,
-   "end": 26.74,
+   "start": 24.245,
+   "end": 25.77,
    "loop": false
   },
   "trip_hit": {
-   "start": 26.79,
-   "end": 27.12,
+   "start": 25.8,
+   "end": 26.105,
+   "loop": false
+  },
+  "trip_hit_2": {
+   "start": 26.135,
+   "end": 26.44,
+   "loop": false
+  },
+  "trip_hit_3": {
+   "start": 26.47,
+   "end": 26.775,
    "loop": false
   },
   "trip_hit_big": {
-   "start": 27.17,
-   "end": 27.87,
+   "start": 26.805,
+   "end": 27.48,
+   "loop": false
+  },
+  "trip_hit_big_2": {
+   "start": 27.51,
+   "end": 28.185,
+   "loop": false
+  },
+  "trip_hit_big_3": {
+   "start": 28.215,
+   "end": 28.89,
    "loop": false
   },
   "trip_break": {
-   "start": 27.92,
-   "end": 28.92,
+   "start": 28.92,
+   "end": 29.895,
    "loop": false
   },
   "trip_guard": {
-   "start": 28.97,
-   "end": 29.47,
+   "start": 29.925,
+   "end": 30.4,
    "loop": false
   },
   "trip_hurt": {
-   "start": 29.52,
-   "end": 29.89,
+   "start": 30.43,
+   "end": 30.775,
+   "loop": false
+  },
+  "trip_hurt_2": {
+   "start": 30.805,
+   "end": 31.15,
+   "loop": false
+  },
+  "trip_hurt_3": {
+   "start": 31.18,
+   "end": 31.525,
    "loop": false
   },
   "trip_hurt_big": {
-   "start": 29.94,
-   "end": 30.69,
+   "start": 31.555,
+   "end": 32.28,
    "loop": false
   },
   "trip_down": {
-   "start": 30.74,
-   "end": 31.99,
+   "start": 32.31,
+   "end": 33.535,
    "loop": false
   },
   "trip_foe_die": {
-   "start": 32.04,
-   "end": 32.89,
+   "start": 33.565,
+   "end": 34.39,
    "loop": false
   },
   "trip_lord_die": {
-   "start": 32.94,
-   "end": 35.59,
+   "start": 34.42,
+   "end": 37.045,
    "loop": false
   },
   "trip_heal": {
-   "start": 35.64,
-   "end": 36.64,
+   "start": 37.075,
+   "end": 38.05,
    "loop": false
   },
   "trip_buff": {
-   "start": 36.69,
-   "end": 37.54,
+   "start": 38.08,
+   "end": 38.905,
    "loop": false
   },
   "trip_burn": {
-   "start": 37.59,
-   "end": 38.34,
+   "start": 38.935,
+   "end": 39.66,
    "loop": false
   },
   "trip_poison": {
-   "start": 38.39,
-   "end": 39.19,
+   "start": 39.69,
+   "end": 40.465,
    "loop": false
   },
   "trip_dive": {
-   "start": 39.24,
-   "end": 40.24,
+   "start": 40.495,
+   "end": 41.47,
    "loop": false
   },
   "trip_rise": {
-   "start": 40.29,
-   "end": 41.39,
+   "start": 41.5,
+   "end": 42.575,
    "loop": false
   },
   "trip_item": {
-   "start": 41.44,
-   "end": 42.04,
+   "start": 42.605,
+   "end": 43.18,
    "loop": false
   },
   "foe_bite": {
-   "start": 42.09,
-   "end": 42.635,
+   "start": 43.21,
+   "end": 43.73,
+   "loop": false
+  },
+  "foe_bite_2": {
+   "start": 43.76,
+   "end": 44.28,
+   "loop": false
+  },
+  "foe_bite_3": {
+   "start": 44.31,
+   "end": 44.83,
    "loop": false
   },
   "foe_slash": {
-   "start": 42.685,
-   "end": 43.255,
+   "start": 44.86,
+   "end": 45.405,
    "loop": false
   },
   "foe_smash": {
-   "start": 43.305,
-   "end": 44.35,
+   "start": 45.435,
+   "end": 46.455,
    "loop": false
   },
   "foe_shot": {
-   "start": 44.4,
-   "end": 45.03,
+   "start": 46.485,
+   "end": 47.09,
    "loop": false
   },
   "foe_all": {
-   "start": 45.08,
-   "end": 46.52,
+   "start": 47.12,
+   "end": 48.535,
    "loop": false
   },
   "trip_start": {
-   "start": 46.57,
-   "end": 47.37,
+   "start": 48.565,
+   "end": 49.34,
    "loop": false
   },
   "trip_lord": {
-   "start": 47.42,
-   "end": 50.17,
+   "start": 49.37,
+   "end": 52.095,
    "loop": false
   },
   "trip_great": {
-   "start": 50.22,
-   "end": 51.17,
+   "start": 52.125,
+   "end": 53.05,
    "loop": false
   },
   "trip_turn": {
-   "start": 51.22,
-   "end": 51.77,
+   "start": 53.08,
+   "end": 53.605,
    "loop": false
   },
   "trip_end": {
-   "start": 51.82,
-   "end": 52.22,
+   "start": 53.635,
+   "end": 54.01,
    "loop": false
   },
   "trip_win": {
-   "start": 52.27,
-   "end": 54.92,
+   "start": 54.04,
+   "end": 56.665,
    "loop": false
   },
   "trip_lose": {
-   "start": 54.97,
-   "end": 57.62,
+   "start": 56.695,
+   "end": 59.32,
    "loop": false
   },
   "plain_rise": {
-   "start": 57.67,
-   "end": 58.57,
+   "start": 59.35,
+   "end": 60.225,
    "loop": false
   },
   "camp_in": {
-   "start": 58.62,
-   "end": 60.17,
+   "start": 60.255,
+   "end": 61.78,
    "loop": false
   },
   "camp_rest": {
-   "start": 60.22,
-   "end": 61.97,
+   "start": 61.81,
+   "end": 63.535,
    "loop": false
   },
   "nook_in": {
-   "start": 62.02,
-   "end": 63.57,
+   "start": 63.565,
+   "end": 65.09,
    "loop": false
   },
   "trip_pick": {
-   "start": 63.62,
-   "end": 63.79,
+   "start": 65.12,
+   "end": 65.265,
    "loop": false
   }
  }

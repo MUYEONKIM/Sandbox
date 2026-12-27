@@ -44,6 +44,10 @@ export interface SfxDef {
   vary?: boolean;
   /** 끝맺음 소리: 부르면 맵 곡 위에 얹은 곡(전투)이 줄어 조용해진다 */
   ends?: boolean;
+  /** 소리가 몇 가지인지. 묶음에 키, 키_2, 키_3으로 들어 있고, 바로 앞과 다른 것을 골라 크기를 조금 바꿔 낸다 */
+  takes?: number;
+  /** 큰 소리: 이만큼(초) 음악이 비켜 준 뒤 돌아온다(engine.ts duck) */
+  duck?: number;
 }
 
 /** 받을 효과음 묶음(public/sound/sfx/<이름>.json + 그 안 resources). 0.65MB를 넘으면 도박장·대장간 몫을 sfx_more로 나눈다(3-2). */
@@ -134,36 +138,36 @@ const SFX_LIST = {
   stat_up: { gap: 60 },
   // 원정(2026-12-27): 기술마다 하나. 파일이 오기 전에는 소리가 나지 않는다
   sk_cut: { gap: 60 },
-  sk_flurry: { gap: 60 },
+  sk_flurry: { gap: 60, duck: 0.8 },
   sk_stand: { gap: 60 },
   sk_pour: { gap: 60 },
   sk_shot: { gap: 60 },
-  sk_cup: { gap: 60 },
+  sk_cup: { gap: 60, duck: 0.8 },
   sk_hammer: { gap: 60 },
-  sk_forge: { gap: 60 },
+  sk_forge: { gap: 60, duck: 0.75 },
   sk_anvil: { gap: 60 },
   sk_point: { gap: 60 },
-  sk_dose: { gap: 60 },
+  sk_dose: { gap: 60, duck: 0.65 },
   sk_aid: { gap: 60 },
   sk_ray: { gap: 60 },
-  sk_meteor: { gap: 60 },
+  sk_meteor: { gap: 60, duck: 0.9 },
   sk_chart: { gap: 60 },
   sk_pick: { gap: 60 },
   sk_rope: { gap: 60 },
-  sk_gale: { gap: 60 },
+  sk_gale: { gap: 60, duck: 0.75 },
   sk_pan: { gap: 60 },
-  sk_flame: { gap: 60 },
+  sk_flame: { gap: 60, duck: 0.7 },
   sk_meal: { gap: 60 },
   // 원정: 맞고 막고 쓰러지는 것
-  trip_hit: { max: 3, gap: 50, vary: true },
-  trip_hit_big: { max: 2, gap: 60, vary: true },
-  trip_break: ONE,
+  trip_hit: { max: 3, gap: 50, vary: true, takes: 3 },
+  trip_hit_big: { max: 2, gap: 60, vary: true, takes: 3 },
+  trip_break: { max: 1, duck: 0.35 },
   trip_guard: { max: 2, gap: 60 },
-  trip_hurt: { max: 2, gap: 60, vary: true },
-  trip_hurt_big: { max: 1, vary: true },
+  trip_hurt: { max: 2, gap: 60, vary: true, takes: 3 },
+  trip_hurt_big: { max: 1, vary: true, duck: 0.35 },
   trip_down: ONE,
   trip_foe_die: { max: 2, gap: 60 },
-  trip_lord_die: ONE,
+  trip_lord_die: { max: 1, duck: 1.3 },
   trip_heal: { max: 2, gap: 80 },
   trip_buff: { max: 2, gap: 80 },
   trip_burn: { max: 2, gap: 80 },
@@ -172,18 +176,18 @@ const SFX_LIST = {
   trip_rise: ONE,
   trip_item: ONE,
   // 원정: 적의 공격(무는, 베는, 내려치는, 쏘는, 모두에게)
-  foe_bite: { gap: 60, vary: true },
+  foe_bite: { gap: 60, vary: true, takes: 3 },
   foe_slash: { gap: 60, vary: true },
   foe_smash: { gap: 60, vary: true },
   foe_shot: { gap: 60, vary: true },
   foe_all: { gap: 60, vary: true },
   // 원정: 장면
   trip_start: ONE,
-  trip_lord: ONE,
-  trip_great: ONE,
+  trip_lord: { max: 1, duck: 1.6 },
+  trip_great: { max: 1, duck: 0.7 },
   trip_turn: ONE,
   trip_end: ONE,
-  trip_win: { max: 1, ends: true },
+  trip_win: { max: 1, ends: true, duck: 1.2 },
   trip_lose: { max: 1, ends: true },
   plain_rise: ONE,
   camp_in: ONE,
