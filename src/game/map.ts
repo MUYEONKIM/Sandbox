@@ -48,6 +48,8 @@ export interface Building extends Tile {
   sprite: SpriteName;
   w: number;
   d: number;
+  /** 막지 않는 칸 [x0, y0, x1, y1](hillMaps.ts props) */
+  open?: readonly [x0: number, y0: number, x1: number, y1: number];
 }
 
 /** 건물 층 안을 나누는 벽 칸 */
@@ -325,9 +327,12 @@ export function generateMap(id: MapId): GameMap {
   const workLayout = MAPS[id].work ? WORK_LAYOUTS[id as WorkId] : undefined;
   if (workLayout) buildings.push(...workLayout.props);
 
-  for (const { x, y, w, d } of buildings) {
+  for (const { x, y, w, d, open } of buildings) {
     for (let j = y; j < y + d; j++) {
-      for (let i = x; i < x + w; i++) solid[i + j * size] = 1;
+      for (let i = x; i < x + w; i++) {
+        if (open && i >= open[0] && j >= open[1] && i <= open[2] && j <= open[3]) continue;
+        solid[i + j * size] = 1;
+      }
     }
   }
   // 이정표와 길 끝 표지(2026-12-26, waySigns.ts)
@@ -408,6 +413,9 @@ export function hillReserved(id: HillMapId, hill: Hill): { cells: Tile[]; tileOp
     if (BLOCKS[block].solid) continue;
     const { x0, y0, a, b } = footprintOf(block, x, y);
     for (let j = y0; j < y0 + b; j++) for (let i = x0; i < x0 + a; i++) closed.add(i + j * size);
+  }
+  for (const { open } of hillMap(id).props ?? []) {
+    if (open) for (let j = open[1]; j <= open[3]; j++) for (let i = open[0]; i <= open[2]; i++) closed.add(i + j * size);
   }
   const tileOpen = new Set([...ends].filter((key) => !closed.has(key)));
   const cells = [...new Set([...closed, ...ends])].sort((a, b) => a - b).map((key) => ({ x: key % size, y: Math.floor(key / size) }));

@@ -6,7 +6,7 @@ import type { HillMap, HillSpots } from './hillMaps';
  * 맵 자료의 이름 붙인 자리(HillMap.spots)를 바닥에 그려 보는 표시. 개발 서버에서 주소에 ?spots를 붙이거나 콘솔에서 sandbox.scene.showSpotMarks(true)로 켠다.
  * 배포판에서는 부르지 않는다. 맵에 들어갈 때와 화면을 돌릴 때만 다시 그린다.
  */
-const COLORS: Record<keyof HillSpots, number> = { field: 0xe0452c, pass: 0x9a2fd0, rest: 0xff9a2e, nook: 0x2f8cf0, court: 0xffffff, wisp: 0x6fe6ff };
+const COLORS: Record<keyof HillSpots, number> = { field: 0xe0452c, pass: 0x9a2fd0, rest: 0xff9a2e, nook: 0x2f8cf0, court: 0xffffff, wisp: 0x6fe6ff, glow: 0x3f7dff };
 
 export const spotsWanted = () => import.meta.env.DEV && typeof location !== 'undefined' && /[?&]spots\b/.test(location.search);
 

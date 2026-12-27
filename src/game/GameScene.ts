@@ -237,12 +237,13 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillSign } from './hillMaps';
+import { type HillMapId, builtCells, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
 import { MIST_SCALE, mistFrame, paintMist } from '../art/mist';
+import { BEAM, paintBeam, paintShade } from '../art/shade';
 import { GLINT_FRAMES, GLINT_MS, GLINT_TONES, glintArt } from '../art/glint';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
@@ -3812,10 +3813,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
-  /** 맵 위의 옅은 안개 한 장(art/mist.ts). 사람과 물건보다 앞이고 밤 덮개보다 뒤다. 그림은 지금 방향 것 하나만 둔다. */
+  /** 맵 위의 옅은 안개 한 장(art/mist.ts)이나 숲의 그늘과 달빛 한 장(art/shade.ts). 사람과 물건보다 앞이고 밤 덮개보다 뒤다. 그림은 지금 방향 것 하나만 둔다. */
   private showMist(data: HillMap) {
     const { hill, size } = this.world.map;
-    if (!data.mist || !hill) return;
+    if (!(data.mist || data.shade) || !hill) return;
+    const paint = data.shade ? paintShade : paintMist;
     const key = '__mist';
     const { left, top } = mistFrame(size);
     const image = this.add.image(left, top, '__DEFAULT').setOrigin(0, 0).setScale(MIST_SCALE).setDepth(DEPTH_DAYLIGHT - 3);
@@ -3823,11 +3825,28 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const draw = () => {
       image.setTexture('__DEFAULT');
       if (this.textures.exists(key)) this.textures.remove(key);
-      this.textures.addCanvas(key, paintMist(data, hill, size, viewTurn()))!.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.textures.addCanvas(key, paint(data, hill, size, viewTurn()))!.setFilter(Phaser.Textures.FilterMode.LINEAR);
       image.setTexture(key);
     };
     draw();
     this.viewRelayout.push(draw);
+    if (data.shade) this.showBeams(data.shade);
+  }
+
+  /** 달빛 줄기: 한 번 구운 그림 하나를 자리마다 세운다. 화면을 돌리면 자리만 옮긴다. */
+  private showBeams({ moon, beams }: HillShade) {
+    const key = '__beam';
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, paintBeam(moon))!.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const images = beams.map(([, , r]) => this.add.image(0, 0, key).setOrigin(BEAM.x / BEAM.width, BEAM.y / BEAM.height).setScale((r * 21) / BEAM.reach).setDepth(DEPTH_DAYLIGHT - 2.9));
+    this.mapImages.push(...images);
+    const place = () => {
+      for (const [i, [x, y]] of beams.entries()) {
+        const at = gridToWorld(x, y);
+        images[i].setPosition(at.x, at.y - this.world.groundLift(Math.floor(x), Math.floor(y)));
+      }
+    };
+    place();
+    this.viewRelayout.push(place);
   }
 
   /** 3 × 3칸 분수 소품 위에 겹치는 움직이는 물줄기(art/spray.ts). 깊이는 소품의 가장 앞 칸 바로 위다. */
