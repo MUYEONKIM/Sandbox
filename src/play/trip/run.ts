@@ -8,6 +8,7 @@ import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/p
  * - 한 차례 안의 기술은 조금 모아 보내고(ACT_WAIT_MS), 차례 마치기와 길, 챙기기는 바로 보낸다. 한 번에 한 묶음만 간다.
  * - 끊기면 모아 두었다가 다시 보낸다. 같은 묶음을 두 번 보내도 서버가 한 번만 적용한다.
  * - 평원의 전투 하나도 같은 길로 보낸다(TripRun.plain). 이기거나 지면 바로 끝나고, 그 뒤의 여정은 settled가 준다.
+ * - 갈림길 한 판의 전투도 같은 길로 보낸다(TripRun.along, 보내고 다시 받는 곳은 journey.ts가 준다).
  * - 서버의 모습과 다르거나 서버가 거절하면(다른 기기에서 이어 했거나, 값이 바뀌었거나) 서버의 것으로 다시 연다(onReset).
  */
 const ACT_WAIT_MS = 1500;
@@ -24,6 +25,11 @@ export function sameState(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every((k) => sameState((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
 }
 
+/** 전투를 다른 곳으로 보낼 때: 고른 것을 보내기와 서버의 것을 다시 받기 */
+export interface TripLine {
+  send: (id: string, after: number, picks: readonly string[]) => Promise<TripRunRow>;
+  open: () => Promise<TripBook | null>;
+}
 export type TripResult = { gains: Record<string, number>; team: TripTeam | null; fresh: boolean } | null;
 
 export class TripRun {
@@ -53,6 +59,8 @@ export class TripRun {
   private after: PlainMe | null = null;
   /** 평원의 전투가 있는 지역(하나뿐이면 없다) */
   private region: string | undefined;
+  /** 갈림길의 전투면 있다 */
+  private road: TripLine | null = null;
 
   constructor(book: TripBook) {
     this.rules = book.rules;
@@ -74,6 +82,14 @@ export class TripRun {
     run.plain = true;
     const map = book.me.fight.spot.split(':')[0];
     run.region = book.regions?.find((g) => g.maps.includes(map))?.id;
+    return run;
+  }
+  /** 갈림길 한 판의 전투. 이기거나 지면 바로 끝나고, 그 뒤의 판은 Journey.settle이 준다 */
+  static along(book: TripBook, region: string, road: TripLine) {
+    const run = new TripRun(book);
+    run.plain = true;
+    run.region = region;
+    run.road = road;
     return run;
   }
   /** 평원의 전투가 끝난 뒤의 여정(오른 친밀도는 gains). 아직 받지 못했으면 null */
@@ -220,7 +236,7 @@ export class TripRun {
     const mine = whole ? structuredClone(this.state) : null;
     const id = this.id;
     try {
-      const { row, me } = this.plain ? await plainMoves(id, this.count, batch) : { row: await sendTrip(id, this.count, batch), me: null };
+      const { row, me } = this.road ? { row: await this.road.send(id, this.count, batch), me: null } : this.plain ? await plainMoves(id, this.count, batch) : { row: await sendTrip(id, this.count, batch), me: null };
       if (id !== this.id) return;
       this.after = me;
       this.queue.splice(0, batch.length);
@@ -245,8 +261,8 @@ export class TripRun {
   async reopen() {
     if (this.closed) return;
     try {
-      const plain = this.plain ? await plainOpen() : null;
-      const book = this.plain ? plain && { rules: plain.rules, words: plain.words, run: plain.me.fight?.run ?? null, teams: [] } : await openTrip();
+      const plain = this.plain && !this.road ? await plainOpen() : null;
+      const book = this.road ? await this.road.open() : this.plain ? plain && { rules: plain.rules, words: plain.words, run: plain.me.fight?.run ?? null, teams: [] } : await openTrip();
       if (this.closed) return;
       this.after = plain && !plain.me.fight ? plain.me : null;
       this.queue = [];
