@@ -346,9 +346,9 @@ function waterTop(kit: Kit, cell: TopCell) {
       if (at > 0.9) c = mix(c, tint.deep, Math.min(1, (at - 0.9) * 0.9));
       const far = Math.min(5, reach) + (h - 0.5) * 0.5;
       if (far > 2) c = mix(c, tint.deep, Math.min(1, (far - 2) * 0.28));
-      if (frac(at * 2.2 + fine[0] * q00[i] + fine[1] * q10[i] + fine[2] * q01[i] + fine[3] * q11[i]) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
+      if (frac(at * 2.2 + fine[0] * q00[i] + fine[1] * q10[i] + fine[2] * q01[i] + fine[3] * q11[i]) < 0.07 && h > 0.25) c = mix(c, tint.ripple ?? 0xd8f0ff, 0.42);
     }
-    if ((((sx * 7 + sy * 13) % 151) + 151) % 151 === 0) c = 0xe8f6ff;
+    if ((((sx * 7 + sy * 13) % 151) + 151) % 151 === 0) c = tint.ripple ?? 0xe8f6ff;
     dst[X + Y * W] = tone(kit, c, 1);
   }
 }

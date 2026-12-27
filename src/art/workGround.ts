@@ -1159,8 +1159,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     // 얕은 가장자리의 흰 물결과, 크리스마스에는 살얼음
     const icy = snow && !warm;
     if (at < (icy ? 0.2 : tint.foamWide) + wave.at(gx, gy) * 0.2) return icy ? (h > 0.3 ? 0xd5e8f3 : 0xb9d6e6) : tint.foam;
-    if (frac(at * 2.2 + swirl.at(gx, gy)) < 0.07 && h > 0.25) c = mix(c, 0xd8f0ff, 0.42);
-    if ((sx * 7 + sy * 13) % 151 === 0) c = 0xe8f6ff;
+    if (frac(at * 2.2 + swirl.at(gx, gy)) < 0.07 && h > 0.25) c = mix(c, look?.water.ripple ?? 0xd8f0ff, 0.42);
+    if ((sx * 7 + sy * 13) % 151 === 0) c = look?.water.ripple ?? 0xe8f6ff;
     return c;
   };
   const bank: Shader = (gx, gy, sx, sy) => {

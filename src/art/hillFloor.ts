@@ -37,14 +37,14 @@ function tileFrame(id: BlockId, c: HillViewCell, snow: boolean) {
 }
 
 /** 다리 칸 하나(32 × (16 + 옆면 + 그림자)). wet은 앞 왼쪽·앞 오른쪽·뒤 왼쪽·뒤 오른쪽 이웃이 물인지 */
-function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: boolean; bl: boolean; br: boolean }, stone?: HillLook['stoneBridge'], log?: HillLook['logBridge']) {
+function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: boolean; bl: boolean; br: boolean }, stone?: HillLook['stoneBridge'], log?: HillLook['logBridge'], wood?: HillLook['plank']) {
   if (log) return logCell(c, alongU, wet, log);
   const h = TILE_H + DECK + DECK_SHADE;
   // 돌다리는 널 넷 대신 큰 판돌 둘이고, 다리발 대신 두툼한 옆면이다.
   const boards = stone ? 2 : BOARDS;
-  const plank = stone?.slab ?? PLANK;
-  const rim = stone?.rim ?? RIM;
-  const sides = stone?.side ?? SIDE;
+  const plank = stone?.slab ?? wood?.boards ?? PLANK;
+  const rim = stone?.rim ?? wood?.rim ?? RIM;
+  const sides = stone?.side ?? wood?.side ?? SIDE;
   const image = new ImageData(TILE_W, h);
   const px = new Uint32Array(image.data.buffer);
   const put = (x: number, y: number, rgb: number, alpha = 255) => {
@@ -63,8 +63,8 @@ function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: bo
       const far = alongU ? wet.fl : wet.fr;
       const cut = stone?.blocks ? across + (alongU ? c.vy : c.vx) + (board & 1) * 0.5 : 0;
       let rgb = plank[Math.floor(hash2(board, 17 + Math.floor(cut) * 5) * plank.length)];
-      if (along - Math.floor(along) < (stone ? 0.1 : 0.24) || (stone?.blocks && cut - Math.floor(cut) < 0.07)) rgb = stone?.gap ?? GAP;
-      else if (hash2(col + c.vx * 32, row + c.vy * 16) > 0.93) rgb = stone ? 0x76875a : 0x94683c;
+      if (along - Math.floor(along) < (stone ? 0.1 : 0.24) || (stone?.blocks && cut - Math.floor(cut) < 0.07)) rgb = stone?.gap ?? wood?.gap ?? GAP;
+      else if (hash2(col + c.vx * 32, row + c.vy * 16) > 0.93) rgb = stone ? 0x76875a : (wood?.side[0] ?? 0x94683c);
       if ((near && across < 0.07) || (far && across > 0.93)) rgb = rim;
       put(col, row, rgb);
     }
@@ -75,7 +75,7 @@ function bridgeCell(c: HillViewCell, alongU: boolean, wet: { fl: boolean; fr: bo
     for (let k = 0; k < DECK; k++) put(col, at + k, k === 0 ? rim : sides[left ? 0 : 1]);
     const leg = !stone && (along % 16 === 7 || along % 16 === 8);
     for (let k = DECK; k < DECK + DECK_SHADE; k++) {
-      if (leg) put(col, at + k, LEG);
+      if (leg) put(col, at + k, wood?.leg ?? LEG);
       else put(col, at + k, 0x10222c, 96);
     }
   }
@@ -165,7 +165,7 @@ export function paintHillFloor(ctx: CanvasRenderingContext2D, left: number, data
         continue;
       }
       const alongU = (hill.crossingAxis(c.x, c.y) === 'x') === (view.r % 2 === 0);
-      cg.putImageData(bridgeCell(c, alongU, { fl: wetAt(c.vx, c.vy + 1), fr: wetAt(c.vx + 1, c.vy), bl: wetAt(c.vx - 1, c.vy), br: wetAt(c.vx, c.vy - 1) }, data.look && HILL_LOOKS[data.look].stoneBridge, data.look && HILL_LOOKS[data.look].logBridge), 0, 0);
+      cg.putImageData(bridgeCell(c, alongU, { fl: wetAt(c.vx, c.vy + 1), fr: wetAt(c.vx + 1, c.vy), bl: wetAt(c.vx - 1, c.vy), br: wetAt(c.vx, c.vy - 1) }, data.look && HILL_LOOKS[data.look].stoneBridge, data.look && HILL_LOOKS[data.look].logBridge, data.look && HILL_LOOKS[data.look].plank), 0, 0);
       ctx.drawImage(cell, p.x - left - TILE_W / 2, p.y);
     }
   }

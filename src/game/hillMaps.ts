@@ -43,6 +43,10 @@ import { DUSKFIELD } from './hills/duskfield';
 import { GOLDPATH } from './hills/goldpath';
 import { BRAMBLE } from './hills/bramble';
 import { BEASTHILL } from './hills/beasthill';
+import { MARSHGATE } from './hills/marshgate';
+import { ISLEWAY } from './hills/isleway';
+import { BLACKPOOL } from './hills/blackpool';
+import { WRAITHFEN } from './hills/wraithfen';
 import { MISTPEAK } from './hills/mistpeak';
 import { MUSHWOOD } from './hills/mushwood';
 import { OLDTEMPLE } from './hills/oldtemple';
@@ -202,13 +206,24 @@ export interface HillCable {
   ms?: number;
 }
 
-/** 맵의 이름 붙인 자리(칸): field 비워 둔 터(가운데와 반지름), pass 길목, rest 쉬는 곳, nook 외딴 곳, court 돌마당 가운데 */
+/**
+ * 맵의 이름 붙인 자리(칸): field 비워 둔 터(가운데와 반지름), pass 길목, rest 쉬는 곳, nook 외딴 곳, court 돌마당 가운데, wisp 차례로 지나는 자리들.
+ * 터에 lurk를 적으면 물가의 터다: 가운데 칸이 물이고, 반지름 안에 걸어서 닿는 물가 칸이 있다.
+ */
 export interface HillSpots {
-  field?: readonly (readonly [x: number, y: number, r: number])[];
+  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk: true }])[];
   pass?: readonly (readonly [x: number, y: number])[];
   rest?: readonly (readonly [x: number, y: number])[];
   nook?: readonly (readonly [x: number, y: number])[];
   court?: readonly (readonly [x: number, y: number])[];
+  wisp?: readonly (readonly [x: number, y: number])[];
+}
+
+/** 안개: 빛깔, 가장 짙은 곳의 진하기(0~1), 더 짙은 자리 [칸 x, 칸 y, 반지름, 더하는 만큼]. 물 위와 맵 가장자리가 짙고 길과 등불(이름에 lamp가 든 소품) 둘레는 걷힌다. */
+export interface HillMist {
+  color: number;
+  amount: number;
+  thick?: readonly (readonly [x: number, y: number, r: number, more: number])[];
 }
 
 export interface HillMap {
@@ -263,6 +278,8 @@ export interface HillMap {
   steams?: readonly (readonly [x: number, y: number])[];
   /** 윤슬이 반짝이는 물 칸들(art/glint.ts). 빛깔은 시간대를 따른다. */
   glints?: readonly (readonly [x: number, y: number])[];
+  /** 맵 위에 얹는 옅은 안개(art/mist.ts). 방향마다 작은 그림 한 장을 들어갈 때 굽고 매 프레임 하는 일은 없다. */
+  mist?: HillMist;
   /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문). game/fairRides.ts가 그린다. */
   fair?: FairSet;
   /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
@@ -341,6 +358,11 @@ export const HILL_MAPS = {
   goldpath: GOLDPATH,
   bramble: BRAMBLE,
   beasthill: BEASTHILL,
+  // 늪 맵 넷(2026-12-27)
+  marshgate: MARSHGATE,
+  isleway: ISLEWAY,
+  blackpool: BLACKPOOL,
+  wraithfen: WRAITHFEN,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
