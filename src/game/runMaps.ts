@@ -51,8 +51,8 @@ export interface RunSpots {
   knell?: { at: RunCell; sprite: RunThing['sprite']; struck: RunThing['sprite']; stand: RunCell; wall: readonly RunCell[] };
   /** 솟는 바람의 짝들(차례대로): spots.lift와 같은 자리 */
   lift?: readonly { low: RunCell; high: RunCell }[];
-  /** 상자마다 매달린 쇠사슬의 길이(px): chests와 같은 차례 */
-  hoist?: { chains: readonly number[] };
+  /** 매단 짐: 도르래에서 짐의 고리까지 쇠사슬의 길이(px, chests와 같은 차례)와 더 늘일 때 쓰는 쇠사슬 그림 */
+  hoist?: { link: RunThing['sprite']; chains: readonly number[] };
 }
 
 /** 낯선 곳의 맵에 이 이야기의 물건을 세운다. 맵에 들어가기 전에 부른다. 그 이야기가 없는 맵이면 false */
