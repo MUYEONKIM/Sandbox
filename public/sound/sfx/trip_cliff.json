@@ -1,0 +1,62 @@
+{
+ "resources": [
+  "trip_cliff.m4a"
+ ],
+ "spritemap": {
+  "trip_wind_tail": {
+   "start": 0.055,
+   "end": 0.88,
+   "loop": false
+  },
+  "trip_wind_head": {
+   "start": 0.91,
+   "end": 1.735,
+   "loop": false
+  },
+  "trip_gale": {
+   "start": 1.765,
+   "end": 3.39,
+   "loop": false
+  },
+  "trip_fall": {
+   "start": 3.42,
+   "end": 4.795,
+   "loop": false
+  },
+  "trip_soar": {
+   "start": 4.825,
+   "end": 6.0,
+   "loop": false
+  },
+  "trip_crust": {
+   "start": 6.03,
+   "end": 6.315,
+   "loop": false
+  },
+  "trip_crust_2": {
+   "start": 6.345,
+   "end": 6.63,
+   "loop": false
+  },
+  "trip_crust_3": {
+   "start": 6.66,
+   "end": 6.945,
+   "loop": false
+  },
+  "trip_crack": {
+   "start": 6.975,
+   "end": 8.05,
+   "loop": false
+  },
+  "trip_harden": {
+   "start": 8.08,
+   "end": 9.105,
+   "loop": false
+  },
+  "trip_swoop": {
+   "start": 9.135,
+   "end": 9.91,
+   "loop": false
+  }
+ }
+}

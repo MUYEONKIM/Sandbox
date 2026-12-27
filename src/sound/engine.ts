@@ -1,5 +1,5 @@
 import { assetUrl } from '../assetUrl';
-import { BGM, SFX, SFX_SPRITES, type BgmKey, type SfxKey } from './catalog';
+import { BGM, LAND_SPRITES, SFX, SFX_SPRITES, TRIP_SPRITE, type BgmKey, type SfxKey } from './catalog';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './settings';
 
 /**
@@ -429,9 +429,10 @@ export class SoundEngine {
       });
   }
 
-  /** 이 효과음 묶음도 쓴다. 켜져 있으면 바로, 아니면 켜질 때 한 번 받는다 */
-  needSprite(name: string) {
-    this.sprites.add(name);
+  /** 원정의 효과음도 쓴다: 함께 쓰는 묶음과, land를 주면 그 지역의 묶음. 켜져 있으면 바로, 아니면 켜질 때 한 번 받는다 */
+  needTrip(land?: string) {
+    this.sprites.add(TRIP_SPRITE);
+    if (land && LAND_SPRITES[land]) this.sprites.add(LAND_SPRITES[land]);
     this.loadSprites();
   }
 

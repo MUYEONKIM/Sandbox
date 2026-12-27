@@ -6,7 +6,7 @@ import { TripError } from '../net/trip';
 import { Journey } from '../play/trip/journey';
 import { runBack } from '../play/trip/runBack';
 import { dropVeil, type Veil } from '../play/trip/veil';
-import { TRIP_SPRITE, type BgmKey } from '../sound/catalog';
+import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import { PlainHud } from '../ui/plainHud';
 import { hillMap, type HillSpots } from './hillMaps';
@@ -187,7 +187,7 @@ export class RunTrip {
     const j = await this.load().catch(() => null);
     if (!j) return null;
     if (this.host.map() !== 'plains') return true;
-    sound.needSprite(TRIP_SPRITE);
+    sound.needTrip();
     if (j.run && j.run.status !== 'quit') {
       await this.follow();
       return true;
@@ -292,7 +292,7 @@ export class RunTrip {
   private raise(map: RunMapId, world: World, node: RunNode, run: RunView) {
     const { host } = this;
     const spots = hillMap(map).run!;
-    sound.needSprite(TRIP_SPRITE);
+    sound.needTrip(run.land);
     this.listen(true);
     this.grass = spots.grass && run.here?.trick === 'back' ? new Set(spots.grass.map(([x, y]) => x * 1000 + y)) : null;
     this.outOfGrass = Infinity;
@@ -485,6 +485,8 @@ export class RunTrip {
     this.busy = true;
     const { host } = this;
     host.halt();
+    // 첫 전투에 닿기 전에 와 있게 지도가 열릴 때부터 받는다.
+    sound.needTrip(this.run.land);
     try {
       const w = await this.screens();
       const { j, run } = this;

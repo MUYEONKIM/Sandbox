@@ -1,0 +1,22 @@
+{
+ "resources": [
+  "trip_marsh.m4a"
+ ],
+ "spritemap": {
+  "trip_poison": {
+   "start": 0.055,
+   "end": 0.83,
+   "loop": false
+  },
+  "trip_dive": {
+   "start": 0.86,
+   "end": 1.835,
+   "loop": false
+  },
+  "trip_rise": {
+   "start": 1.865,
+   "end": 2.94,
+   "loop": false
+  }
+ }
+}

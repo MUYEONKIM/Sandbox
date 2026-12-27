@@ -53,8 +53,10 @@ export interface SfxDef {
 
 /** 받을 효과음 묶음(public/sound/sfx/<이름>.json + 그 안 resources). 0.65MB를 넘으면 도박장·대장간 몫을 sfx_more로 나눈다(3-2). */
 export const SFX_SPRITES: readonly string[] = ['sfx'];
-/** 원정의 효과음 묶음. 깃발 창을 열거나 원정 맵에 들어올 때 받는다(engine.ts needSprite) */
+/** 원정의 효과음 묶음. 깃발 창을 열거나 원정 맵에 들어올 때 받는다(engine.ts needTrip) */
 export const TRIP_SPRITE = 'trip';
+/** 그 지역에서만 나는 소리의 묶음. 그 지역의 갈림길 지도나 맵이 열릴 때 받는다. 두 지역에서 나는 소리는 TRIP_SPRITE에 둔다 */
+export const LAND_SPRITES: Readonly<Record<string, string>> = { marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism' };
 
 const STEP: SfxDef = { group: 'step', perWho: true, range: 6, othersMax: 3, vary: true };
 const GUN: SfxDef = { group: 'gun', mineMax: 2, othersMax: 6, whoGap: 40, range: 16, vary: true };
