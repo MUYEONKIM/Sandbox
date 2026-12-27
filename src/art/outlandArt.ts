@@ -6,6 +6,7 @@ import { MAX_LEVEL, TERRACE, type HillView } from '../game/terrain';
 import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
 import { HILL_LOOKS, type HillLook, type LookPoint } from './hillLook';
 import { leafArt, leafFoot, type LeafTone } from './mapleLeaf';
+import { paintNightSteps } from './nightField';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
 import { frac, hash2 } from './pixels';
 import { groundPoint, sprite, spritePixels, type SpriteName } from './sprites';
@@ -361,7 +362,7 @@ function copy(dst: Uint32Array, spot: number, at: Int32Array, rgb: Uint32Array) 
 }
 
 /** 그림 가장자리 FADE px을 다섯 단계로 끊어 안개에 묻는다. 맨 끝 두 줄은 안개색 그대로다(그림 밖 바탕과 이어짐). */
-function fadeRow({ dst, W, H, grain, wobble, fogR, fogG, fogB }: Kit, y: number) {
+function fadeRow({ dst, W, H, grain, wobble, fogR, fogG, fogB }: Pick<Kit, 'dst' | 'W' | 'H' | 'grain' | 'wobble' | 'fogR' | 'fogG' | 'fogB'>, y: number) {
   const ey = Math.min(y, H - 1 - y);
   const middle = ey >= FADE;
   for (let x = 0; x < W; x++) {
@@ -1182,6 +1183,13 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   let plan = plans.get(data);
   if (!plan) plans.set(data, (plan = yield* planOutland(data, hill, out, tallOf)));
   if (out.sky) return yield* paintSkySteps(data, plan, out, view, frame, snow);
+  if (out.night) {
+    const [fogR, fogG, fogB] = [(out.fog >> 16) & 255, (out.fog >> 8) & 255, out.fog & 255];
+    const { width: W, height: H } = frame;
+    const made = new Map<SpriteName, Stamp>();
+    const stampOnce = (name: SpriteName) => made.get(name) ?? made.set(name, stampOf(sprite(name), groundPoint(name), false)).get(name)!;
+    return yield* paintNightSteps(data, plan, out, view, frame, stampOnce, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+  }
   const { span, land, away, levels } = plan;
   const look = data.look ? HILL_LOOKS[data.look] : null;
   const { grain, wobble } = tables();

@@ -16,6 +16,9 @@
  *   바람(fight.wind): steps[step].wind가 있는 판에만 분다. 순풍(tail)부터 차례마다 번갈아 불고, 순풍이면 우리의 때림이, 맞바람(head)이면 그 차례 끝의 적의 공격이 wind 백분율만큼 는다. gale은 다음 차례를 맞바람으로 만든다(이미 그렇다면 자기 힘을 up만큼. SQL 20270120100000_cliff_trip.sql, 아래 둘도).
  *   날기(TripFoe.air): 떠 있으면 우리의 때림이 cfg.fly 백분율만 들어가고, 한 번 맞을 때마다 하나 줄어 0이면 떨어진다(fell). 떨어진 차례에는 할 일을 못 하고, 그 다음 차례의 끝에 다시 떠오를 때까지 cfg.fell 백분율을 받는다. 불은 상관없다.
  *   껍질(TripFoe.crust): 한 번 맞을 때마다 그만큼 깎인다(적어도 1은 들어간다). 깎기 전의 값이 cfg.crack배를 넘으면 깨지고 깎이지 않는다. harden은 다시 두른다(아직 있으면 자기 힘을 up만큼). fly와 crust가 모두 있으면 껍질이 없을 때만 난다.
+ *   겹빛(TripFoe.glow): steps[step].glow가 있는 판에만 있다. 때린 사람의 빛이 그 차례 동안 적에게 남고, 서 있는 사람(둘 이상) 모두의 빛이 모이면 흰빛이 터져 glow만큼 더 닳고 장막이 걷히고 모으던 큰 공격이 끊긴다(SQL 20270122100000_prism_trip.sql, 아래 둘도).
+ *   장막(TripFoe.veil): 우리의 때림이 cfg.veil 백분율만 들어간다. 불은 상관없다. 혼자 서 있으면 한 번 때려 걷힌다. veil은 다시 두르고(all이면 모두에게), 두를 데가 없으면 자기 힘을 up만큼 올린다.
+ *   갈라지기(TripFoe.whole): 기술 하나가 끝난 뒤나 차례의 끝에 남은 체력이 절반보다 적으면 맨 뒤에 새 적이 생겨 체력을 반씩 나눈다. 한 번뿐이고 한 판의 적은 쓰러진 것까지 MOST를 넘지 않는다.
  *   깨우기(call): 쓰러진 kin을 모두 최대 체력의 n%로 일으킨다. 없으면 자기 힘을 up만큼 올린다. root가 쓰러지면 남은 kin도 쓰러진다.
  *
  * 고른 것(move)은 짧은 글자로 적는다:
@@ -44,8 +47,8 @@ export interface TripSkill {
   big: number;
 }
 export interface TripMove {
-  /** dive 잠기기, cheer 다른 적들의 힘을 올림(혼자면 자기), mend 자기 체력을 채움, thorn 가시 세우기, call 쓰러진 부하 깨우기, gale 맞바람 부르기, harden 껍질 다시 두르기 */
-  t: 'hit' | 'big' | 'all' | 'guard' | 'up' | 'dive' | 'cheer' | 'mend' | 'thorn' | 'call' | 'gale' | 'harden';
+  /** dive 잠기기, cheer 다른 적들의 힘을 올림(혼자면 자기), mend 자기 체력을 채움, thorn 가시 세우기, call 쓰러진 부하 깨우기, gale 맞바람 부르기, harden 껍질 다시 두르기, veil 장막 다시 두르기. still은 표에 없고 갓 갈라진 적이 움직이지 않는 것을 화면에 보이는 데만 쓴다 */
+  t: 'hit' | 'big' | 'all' | 'guard' | 'up' | 'dive' | 'cheer' | 'mend' | 'thorn' | 'call' | 'gale' | 'harden' | 'veil' | 'still';
   dmg?: number;
   hits?: number;
   brk?: number;
@@ -56,8 +59,10 @@ export interface TripMove {
   sap?: number;
   /** 막지 못하면 묶인다 */
   bind?: boolean;
-  /** call, gale, harden: 할 것이 없을 때 대신 오르는 힘 */
+  /** call, gale, harden, veil: 할 것이 없을 때 대신 오르는 힘 */
   up?: number;
+  /** veil: 다른 적 모두에게도 두른다 */
+  all?: boolean;
 }
 export interface TripFoeKind {
   name: string;
@@ -78,6 +83,9 @@ export interface TripFoeKind {
   /** 떠 있을 때 이만큼 맞으면 떨어진다, 껍질의 두께(무리의 힘을 곱하기 전) */
   fly?: number;
   crust?: number;
+  /** 장막을 두르고 시작한다, 절반 아래가 되면 갈라진다 */
+  veil?: boolean;
+  split?: boolean;
 }
 export interface TripGift {
   id: string;
@@ -105,10 +113,10 @@ export interface TripRules {
   packs: Record<string, string[][]>;
   /** 차례가 곧 뽑는 차례다 */
   gifts: TripGift[];
-  steps: { always: string[]; one_of: string[]; early: number; /** 바람이 부는 곳: 늘어나는 백분율 */ wind?: number }[];
+  steps: { always: string[]; one_of: string[]; early: number; /** 바람이 부는 곳: 늘어나는 백분율 */ wind?: number; /** 겹빛이 있는 곳: 흰빛의 피해 */ glow?: number }[];
   events: { id: string; hurt: number; heal: number }[];
   items?: TripItem[];
-  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number; /** 나는 적과 껍질이 있을 때만 온다 */ fly?: number; fell?: number; crack?: number };
+  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number; /** 나는 적과 껍질이 있을 때만 온다 */ fly?: number; fell?: number; crack?: number; /** 장막이 있는 적에게 들어가는 백분율 */ veil?: number };
 }
 export interface TripHero {
   id: string;
@@ -150,6 +158,14 @@ export interface TripFoe {
   fell?: true;
   /** 껍질의 두께 */
   crust?: number;
+  /** 이번 차례에 빛을 남긴 사람(party 차례) */
+  glow?: string[];
+  /** 장막을 두르고 있다 */
+  veil?: true;
+  /** 아직 갈라질 수 있다 */
+  whole?: true;
+  /** 이번 차례에 갈라져 나왔다: 움직이지 않는다 */
+  born?: true;
 }
 export type TripWind = 'tail' | 'head';
 export interface TripState {
@@ -203,11 +219,19 @@ export type TripEvent =
   | { e: 'crack' | 'fall' | 'gale'; i: number }
   | { e: 'air' | 'soar' | 'harden'; i: number; n: number }
   | { e: 'wind'; to: TripWind }
+  /** who의 빛이 남음, 흰빛이 터짐, 장막이 걷힘, by가 장막을 두름, 새 적 to가 갈라져 나옴(hp는 원래 적, n은 새 적의 체력) */
+  | { e: 'glow'; i: number; who: string }
+  | { e: 'flash'; i: number; n: number; block: number; hp: number }
+  | { e: 'unveil'; i: number }
+  | { e: 'veil'; i: number; by: number }
+  | { e: 'split'; i: number; to: number; hp: number; n: number }
   | { e: 'say'; who: string }
   | { e: 'event'; who: string | null; n: number; gift: string | null }
   | { e: 'win' | 'lose' | 'turn' };
 
 const MOD = 2147483647;
+/** 한 판의 적(쓰러진 것까지) */
+const MOST = 4;
 /** 다음 난수로 0..n-1을 고른다(곱해도 2^53을 넘지 않는다) */
 const roll = (s: { seed: number }, n: number) => {
   s.seed = (s.seed * 48271) % MOD;
@@ -280,32 +304,53 @@ export const tripPower = (r: TripRules, s: TripState, f: TripFoe) => {
   if (f.droop && (r.foes[f.kind].moves[f.move].hits ?? 1) === 1) n = pct(n, r.foes[f.kind].droop ?? 100);
   return Math.max(1, tripGust(r, s, n, 'head'));
 };
-type Guise = Pick<TripFoe, 'air' | 'fell' | 'broken' | 'crust'>;
-/** 표식까지 셈한 한 번의 때림이 바람, 날기나 떨어짐, 껍질을 지난 값. 방패는 빼지 않는다 */
+/** 이번 차례에 빛을 남긴 사람, 아직 남기지 않은 서 있는 사람, 다 모였는지. 겹빛이 없는 곳이면 null */
+export function tripGlow(r: TripRules, s: TripState, foe: TripFoe) {
+  if (!r.steps[s.step]?.glow) return null;
+  const lit = foe.glow ?? [];
+  const need = tripUp(s).map((p) => p.id).filter((id) => !lit.includes(id));
+  return { lit, need, full: !need.length };
+}
+/** 이 적이 veil로 장막을 두를 적들. 없으면 자기 힘을 올린다 */
+export const tripVeils = (s: TripState, m: TripMove, i: number) => tripFoes(s).filter((x) => !x.f.veil && (m.all || x.i === i));
+/** 이 체력이면 갈라지는지 */
+const halves = (foe: TripFoe, hp = foe.hp) => !!foe.whole && hp > 1 && hp * 2 < foe.max;
+type Guise = Pick<TripFoe, 'air' | 'fell' | 'broken' | 'crust' | 'veil'>;
+/** 표식까지 셈한 한 번의 때림이 바람, 날기나 떨어짐, 장막, 껍질을 지난 값. 방패는 빼지 않는다 */
 function land(r: TripRules, s: TripState, foe: Guise, was: number) {
   let n = tripGust(r, s, was, 'tail');
   if (foe.air) n = pct(n, r.cfg.fly ?? 100);
   else if (foe.fell) n = pct(n, r.cfg.fell ?? 100);
   else if (foe.broken) n = pct(n, r.cfg.mark);
+  if (foe.veil) n = Math.max(1, pct(n, r.cfg.veil ?? 100));
   if (!foe.crust) return { n, cut: 0, crack: false };
   if (n > foe.crust * (r.cfg.crack ?? 1)) return { n, cut: 0, crack: true };
   const left = Math.max(1, n - foe.crust);
   return { n: left, cut: n - left, crack: false };
 }
-/** 그 기술이 i번 적에게만 갔을 때 한 번마다 들어갈 피해(방패는 빼지 않음), 이것으로 떨어지는지, 껍질이 깨지는지. 도중에 떨어지거나 끊기거나 깨지면 그 다음 때림부터 달라진다 */
-export function tripStrike(r: TripRules, s: TripState, id: string, i: number) {
+/** 그 기술이 i번 적에게만 갔을 때 한 번마다 들어갈 피해(방패는 빼지 않음), 이것으로 떨어지는지, 껍질이 깨지는지. 도중에 떨어지거나 끊기거나 깨지면 그 다음 때림부터 달라진다. 흰빛의 피해(터지지 않으면 0), 장막이 걷히는지, 큰 공격이 끊기는지, 갈라지는지도 준다 */
+export function tripStrike(r: TripRules, s: TripState, id: string, i: number): { hits: number[]; fall: boolean; crack: boolean; flash: number; unveil: boolean; cut: boolean; split: boolean } {
   const k = tripSkill(r, s, id);
   const foe = s.fight!.foes[i];
-  const g: Guise = { air: foe.air, fell: foe.fell, broken: foe.broken, crust: foe.crust };
+  const g: Guise = { air: foe.air, fell: foe.fell, broken: foe.broken, crust: foe.crust, veil: foe.veil };
   const boost = s.party.find((p) => p.id === k.who)?.boost ?? 0;
   let left = foe.brk;
-  const out = { hits: [] as number[], fall: false, crack: false };
+  const out = { hits: [] as number[], fall: false, crack: false, flash: 0, unveil: false, cut: false, split: false };
+  const big = r.foes[foe.kind].moves[foe.move].t === 'big';
+  const glow = tripGlow(r, s, foe);
+  let { hp, shield } = foe;
+  const lose = (n: number) => {
+    const block = Math.min(shield, n);
+    shield -= block;
+    hp = Math.max(0, hp - (n - block));
+  };
   if (!k.dmg) return out;
   let base = Math.max(1, k.dmg + boost) + (foe.burn ? k.vs_burn : 0);
   if (foe.mark) base = pct(base, r.cfg.mark + tripPerk(r, s, 'mark_pct'));
   for (let h = 0; h < k.hits; h++) {
     const { n, crack } = land(r, s, g, base);
     out.hits.push(n);
+    lose(n);
     if (crack) {
       delete g.crust;
       out.crack = true;
@@ -315,8 +360,25 @@ export function tripStrike(r: TripRules, s: TripState, id: string, i: number) {
       g.fell = true;
       out.fall = true;
       left = 0;
-    } else if (left > 0 && (left -= 1 + k.brk) <= 0) g.broken = true;
+      out.cut = big;
+    } else if (left > 0 && (left -= 1 + k.brk) <= 0) g.broken = out.cut = true;
+    // 이 사람의 빛은 첫 때림에 남는다
+    if (h || !hp || glow?.need.length !== 1 || glow.need[0] !== k.who) continue;
+    if (glow.lit.length) {
+      out.flash = r.steps[s.step].glow!;
+      lose(out.flash);
+      if (!hp) continue;
+    }
+    out.unveil = !!g.veil;
+    delete g.veil;
+    if (big && !g.broken && (out.flash || out.unveil)) {
+      g.broken = out.cut = true;
+      left = 0;
+    }
   }
+  // 모두 때리는 기술이면 앞 번호가 먼저 갈라져 자리를 쓴다
+  const before = k.to === 'foes' ? tripFoes(s).filter((x) => x.i < i && x.f.whole && tripStrike(r, s, id, x.i).split).length : 0;
+  out.split = halves(foe, hp) && s.fight!.foes.length + before < MOST;
   return out;
 }
 function venom(p: TripHero, n: number, ev: TripEvent[]) {
@@ -347,6 +409,10 @@ function foeDown(r: TripRules, s: TripState, i: number, ev: TripEvent[]) {
   delete foe.air;
   delete foe.fell;
   delete foe.crust;
+  delete foe.glow;
+  delete foe.veil;
+  delete foe.whole;
+  delete foe.born;
   const burst = r.foes[foe.kind].burst;
   if (burst) for (const p of tripUp(s)) venom(p, tripVenom(r, s, burst), ev);
   if (!r.foes[foe.kind].root) return;
@@ -434,6 +500,7 @@ function beginTurn(r: TripRules, s: TripState) {
   const up = tripUp(s);
   for (const foe of f.foes) {
     if (foe.hp <= 0) continue;
+    delete foe.born;
     const moves = r.foes[foe.kind].moves;
     // 막아 선 다음 차례에만 방패가 남는다
     if (foe.move < 0 || moves[foe.move].t !== 'guard' || foe.broken) foe.shield = 0;
@@ -456,11 +523,11 @@ function startFight(r: TripRules, s: TripState, kind: string) {
     turn: 0,
     energy: 0,
     cover: null,
-    foes: pack.map((k) => {
+    foes: pack.map((k): TripFoe => {
       const hp = pct(r.foes[k].hp, early);
-      const { fly, crust, start } = r.foes[k];
+      const { fly, crust, start, veil, split } = r.foes[k];
       const guise = crust ? { crust: tripGrow(r, s, crust) } : fly ? { air: fly } : {};
-      return { kind: k, hp, max: hp, shield: 0, burn: 0, mark: false, weak: 0, up: 0, turn: roll(s, start), move: -1, dmg: 0, at: null, brk: 0, broken: false, ...guise };
+      return { kind: k, hp, max: hp, shield: 0, burn: 0, mark: false, weak: 0, up: 0, turn: roll(s, start), move: -1, dmg: 0, at: null, brk: 0, broken: false, ...guise, ...(veil ? { veil } : {}), ...(split && pack.length < MOST ? { whole: split } : {}) };
     }),
     ...(r.steps[s.step].wind ? { wind: 'tail' as const } : {}),
   };
@@ -532,6 +599,44 @@ function hitFoe(r: TripRules, s: TripState, i: number, was: number, brk: number,
   foe.broken = true;
   broke(r, s, i, ev);
 }
+/** 때린 사람의 빛이 남는다. 서 있는 사람 모두의 빛이 모이면 흰빛이 터지고(혼자면 피해 없이) 장막이 걷히고 큰 공격이 끊긴다 */
+function light(r: TripRules, s: TripState, i: number, who: string, ev: TripEvent[]) {
+  const foe = s.fight!.foes[i];
+  const flash = r.steps[s.step].glow;
+  if (!flash || foe.hp <= 0 || foe.glow?.includes(who)) return;
+  foe.glow = s.party.map((p) => p.id).filter((id) => id === who || foe.glow?.includes(id));
+  ev.push({ e: 'glow', i, who });
+  if (!tripGlow(r, s, foe)!.full) return;
+  const alone = foe.glow.length === 1;
+  if (!alone) {
+    const block = Math.min(foe.shield, flash);
+    foe.shield -= block;
+    foe.hp = Math.max(0, foe.hp - (flash - block));
+    ev.push({ e: 'flash', i, n: flash - block, block, hp: foe.hp });
+    if (foe.hp <= 0) return foeDown(r, s, i, ev);
+  }
+  if (foe.veil) {
+    delete foe.veil;
+    ev.push({ e: 'unveil', i });
+  } else if (alone) return;
+  if (foe.broken || r.foes[foe.kind].moves[foe.move].t !== 'big') return;
+  foe.broken = true;
+  foe.brk = 0;
+  broke(r, s, i, ev);
+}
+/** 절반 아래가 된 적이 갈라진다. 새 적은 맨 뒤에 붙고 이번 차례에는 움직이지 않는다 */
+function divide(s: TripState, ev: TripEvent[]) {
+  const { foes } = s.fight!;
+  for (const { f: foe, i } of tripFoes(s)) {
+    if (!halves(foe)) continue;
+    const n = Math.floor(foe.hp / 2);
+    foe.hp -= n;
+    delete foe.whole;
+    foes.push({ kind: foe.kind, hp: n, max: foe.max, shield: 0, burn: 0, mark: false, weak: 0, up: foe.up, turn: foe.turn + 1, move: foe.move, dmg: 0, at: null, brk: 0, broken: false, ...(foe.veil ? { veil: true } : {}), born: true });
+    ev.push({ e: 'split', i, to: foes.length - 1, hp: foe.hp, n });
+    if (foes.length >= MOST) for (const f of foes) delete f.whole;
+  }
+}
 /** 큰 공격을 끊었다 */
 function broke(r: TripRules, s: TripState, i: number, ev: TripEvent[]) {
   const foe = s.fight!.foes[i];
@@ -588,6 +693,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
       }
       const thorn = k.to === 'foes' ? 0 : (foe.thorn ?? 0);
       hitFoe(r, s, i, hurt, 1 + k.brk, h.id, ev);
+      light(r, s, i, h.id, ev);
       if (!thorn) continue;
       // 끊어서 얻은 방패도 막는다. 이것으로는 쓰러지지 않는다
       const block = Math.min(h.shield, thorn);
@@ -614,6 +720,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
       }
     }
   }
+  divide(s, ev);
   const friends = k.to === 'ally' ? s.party.filter((p) => p.id === at) : k.to === 'allies' ? tripUp(s) : [h];
   for (const p of friends) {
     if (k.shield) {
@@ -664,7 +771,9 @@ function useItem(r: TripRules, s: TripState, id: string, at: string | undefined,
 function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
   const f = s.fight!;
   let wind: TripWind | undefined = f.wind && (f.wind === 'tail' ? 'head' : 'tail');
+  for (const foe of f.foes) delete foe.glow;
   for (const { f: foe, i } of tripFoes(s)) {
+    if (foe.born) continue;
     const m = r.foes[foe.kind].moves[foe.move];
     const { fly, crust } = r.foes[foe.kind];
     const shell = m.t === 'harden' && !!crust && !foe.crust;
@@ -717,6 +826,16 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     } else if (m.t === 'gale' || m.t === 'harden') {
       foe.up += tripGrow(r, s, m.up ?? 0);
       ev.push({ e: 'foeUp', i, n: foe.up });
+    } else if (m.t === 'veil') {
+      const bare = tripVeils(s, m, i);
+      for (const x of bare) {
+        x.f.veil = true;
+        ev.push({ e: 'veil', i: x.i, by: i });
+      }
+      if (!bare.length) {
+        foe.up += tripGrow(r, s, m.up ?? 0);
+        ev.push({ e: 'foeUp', i, n: foe.up });
+      }
     } else if (m.t === 'call') {
       const fallen = tripFallen(r, s);
       if (fallen.length) ev.push({ e: 'call', i });
@@ -799,6 +918,7 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     ev.push({ e: 'lose' });
     return;
   }
+  divide(s, ev);
   if (wind) {
     f.wind = wind;
     ev.push({ e: 'wind', to: wind });

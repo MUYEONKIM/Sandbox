@@ -70,6 +70,9 @@ export const GLOW_LOOKS = {
   // 주택가 전망 쉼터(2026-12-25): 등이 모여 선 자리라 종이 등보다 빛을 작고 옅게 한다
   homes_lantern: { color: 0xd9a868, pool: 34, halo: 14, head: 34, flicker: 0.05, fire: false, holeSize: 2 },
   homes_lamp: { color: 0xffc070, pool: 48, halo: 20, head: 37, flicker: 0.08, fire: false, holeSize: 3 },
+  // 어두운 꽃밭(2026-12-27): 돌 등과 낮은 빛기둥
+  night_lantern: { color: 0xffc886, pool: 64, halo: 20, head: 36, flicker: 0.06, fire: false },
+  night_stub: { color: 0xa8c8ff, pool: 46, halo: 18, head: 18, flicker: 0.03, fire: false },
   // 늪 맵(2026-12-27): 낡은 기둥에 매단 등, 배 밑 쉼터의 불빛
   marsh_lantern: { color: 0xffb860, pool: 78, halo: 24, head: 14, flicker: 0.08, fire: false },
   // 숲 맵(2026-12-27): 무릎 높이의 푸른 빛버섯
@@ -283,6 +286,9 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/cl-house': [{ look: 'cliff_window', gx: 1.3, gy: 4 }],
   'land/cl-house-x': [{ look: 'cliff_window', gx: 4, gy: 1.3 }],
   ...Object.fromEntries([...'abcdef'].map((k) => [`ruin/fo-glow-${k}`, [{ look: 'forest_cap', gx: 0.5, gy: 0.5 }]])),
+  'ruin/pr-lamp': [{ look: 'night_lantern', gx: 0.5, gy: 0.5 }],
+  'ruin/pr-lamp-b': [{ look: 'night_lantern', gx: 0.5, gy: 0.5 }],
+  'ruin/pr-stub': [{ look: 'night_stub', gx: 0.5, gy: 0.5 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/f-lamp': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],

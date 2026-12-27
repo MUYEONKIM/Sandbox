@@ -50,3 +50,18 @@ export function small(name: string, look: HillLookId, color: number, fog: number
     },
   };
 }
+
+/** 어두운 꽃밭의 작은 맵 하나: 해가 없고 맵 밖은 어둠에 묻히는 들판이다. far는 들판에 드문드문 선 먼 나무와 그 밑에 번지는 빛깔 */
+export function dark(name: string, color: number, far: NonNullable<Outland['night']>['trees'], { leave, seed, rifts = [], ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'props' | 'trees' | 'tall' | 'hues' | 'run'> & { leave: NonNullable<Outland['roads']>; seed: number; rifts?: Outland['rifts'] }): HillMap {
+  return {
+    info: { name, color, accent: 0xc9d8f0, background: '#06090f', links: {} },
+    look: 'prism',
+    snowless: true,
+    sunless: true,
+    offMap: true,
+    pathHalf: 1.05,
+    exits: [],
+    ...data,
+    outland: { fog: 0x06090f, woods: [], brush: [], flat: true, night: { trees: far }, rifts, seed, roads: leave },
+  };
+}
