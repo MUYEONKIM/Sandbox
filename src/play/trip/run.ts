@@ -1,4 +1,4 @@
-import { tripCanItem, tripCanUse, tripFallen, tripFoes, tripGales, tripGrow, tripGust, tripHits, tripNextWind, tripPlay, tripPower, tripReach, tripSkill, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripCanItem, tripCanUse, tripFallen, tripFoes, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripNextWind, tripPlay, tripPower, tripReach, tripSkill, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -142,13 +142,23 @@ export class TripRun {
   gust(n: number) {
     return this.state ? tripGust(this.rules, this.state, n, 'tail') : n;
   }
-  /** 그 기술로 i번 적을 때리면 한 번마다 들어갈 피해(방패는 빼지 않음) */
+  /** i번 적에게 모인 빛과 아직 남기지 않은 사람. 겹빛이 없는 판이면 null */
+  glow(i: number) {
+    const foe = this.state?.fight?.foes[i];
+    return foe ? tripGlow(this.rules, this.state!, foe) : null;
+  }
+  /** 그 기술로 i번 적을 때리면 한 번마다 들어갈 피해(방패는 빼지 않음)와 그것으로 일어날 일 */
   strike(id: string, i: number) {
     return tripStrike(this.rules, this.s, id, i);
   }
-  /** 할 것이 없는 call, gale, harden은 힘 올리기로 보인다 */
+  /** 할 것이 없는 call, gale, harden, veil은 힘 올리기로, 갓 갈라진 적은 still로 보인다 */
   moveOf(foe: TripFoe): TripMove {
     const m = this.rules.foes[foe.kind].moves[foe.move];
+    if (foe.born) return { t: 'still' };
+    if (m.t === 'veil') {
+      const s = this.state;
+      return !s || !foe.veil || (m.all && tripFoes(s).some((x) => !x.f.veil)) ? m : { t: 'up', n: tripGrow(this.rules, s, m.up ?? 0) };
+    }
     if (m.t === 'gale' || m.t === 'harden') {
       const { crust } = this.rules.foes[foe.kind];
       if (!this.state || (m.t === 'gale' && tripGales(this.rules, this.state, foe))) return m;
