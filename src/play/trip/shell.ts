@@ -28,6 +28,14 @@ export function myFace(): string {
   return `url(${c.toDataURL()})`;
 }
 
+/** 닫힌 창이 되돌리고 있는 기록 칸의 수. 되돌리기는 조금 뒤에 일어나서, 그 사이에 연 다음 창을 닫으면 안 된다 */
+let undoing = 0;
+function undo() {
+  undoing++;
+  window.addEventListener('popstate', () => setTimeout(() => undoing--), { once: true });
+  history.back();
+}
+
 export interface TripShell {
   modal: Modal;
   root: ShadowRoot;
@@ -102,6 +110,8 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   let stacked = true;
   history.pushState({ trip: 1 }, '');
   const onBack = () => {
+    // 앞 창의 되돌리기가 이 창의 칸을 지웠다: 다시 쌓는다
+    if (undoing) return history.pushState({ trip: 1 }, '');
     stacked = false;
     modal.close();
   };
@@ -110,7 +120,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   modal.whenClosed(() => {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('popstate', onBack);
-    if (stacked) history.back();
+    if (stacked) undo();
     after();
     cover?.(false);
   });
