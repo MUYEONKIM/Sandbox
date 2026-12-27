@@ -1,4 +1,4 @@
-import { tripCanItem, tripCanUse, tripFallen, tripFoes, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripNextWind, tripPlay, tripPower, tripReach, tripSkill, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripBlow, tripCanItem, tripCanUse, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripNextWind, tripPlay, tripPower, tripReach, tripSkill, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -167,6 +167,20 @@ export class TripRun {
     const foe = this.state?.fight?.foes[i];
     return foe ? tripGlow(this.rules, this.state!, foe) : null;
   }
+  /** 낙뢰: 모이기까지 남은 차례와, 모였으면 누구에게 얼마가 떨어지고 막으면 어디로 얼마가 튕기는지. 치지 않는 판이면 null */
+  storm() {
+    return this.state ? tripStorm(this.rules, this.state) : null;
+  }
+  /** 이 기술을 쓰면 낙뢰를 막게 되는지 */
+  holds(id: string, at?: string) {
+    return !!this.state && tripHolds(this.rules, this.state, id, at);
+  }
+  /** i번 적의 찬 칸과 방전의 피해(젖지 않은 사람). 충전하지 않는 적이면 null */
+  charge(i: number) {
+    const foe = this.state?.fight?.foes[i];
+    const max = foe && this.rules.foes[foe.kind].charge;
+    return max ? { n: foe.charge ?? 0, max, full: tripFull(this.rules, foe), dmg: tripPower(this.rules, this.state!, foe, true) } : null;
+  }
   /** 그 기술로 i번 적을 때리면 한 번마다 들어갈 피해(방패는 빼지 않음)와 그것으로 일어날 일 */
   strike(id: string, i: number) {
     return tripStrike(this.rules, this.s, id, i);
@@ -175,6 +189,8 @@ export class TripRun {
   moveOf(foe: TripFoe): TripMove {
     const m = this.rules.foes[foe.kind].moves[foe.move];
     if (foe.born) return { t: 'still' };
+    if (tripFull(this.rules, foe) && !foe.broken) return { t: 'discharge' };
+    if (m.t === 'drum' && this.state && tripFoes(this.state).length === 1) return { t: 'up', n: tripGrow(this.rules, this.state, m.n ?? 0) };
     if (m.t === 'veil') {
       const s = this.state;
       return !s || !foe.veil || (m.all && tripFoes(s).some((x) => !x.f.veil)) ? m : { t: 'up', n: tripGrow(this.rules, s, m.up ?? 0) };
@@ -189,9 +205,12 @@ export class TripRun {
     if (!this.plain || !this.state || (m.n === undefined && m.t !== 'guard')) return m;
     return m.t === 'guard' ? { ...m, shield: tripGrow(this.rules, this.state, m.shield ?? 0) } : { ...m, n: tripGrow(this.rules, this.state, m.n ?? 0) };
   }
-  /** 이 적이 한 번에 주는 피해(공격이 아니면 0) */
-  power(foe: TripFoe) {
-    return foe.dmg ? (this.state ? tripPower(this.rules, this.state, foe) : foe.dmg) : 0;
+  /** 이 적이 한 번에 주는 피해(공격이 아니면 0). 다 찬 적은 방전의 피해이고, who를 주면 그 사람이 젖은 것까지 센다 */
+  power(foe: TripFoe, who?: string) {
+    const full = tripFull(this.rules, foe);
+    const p = who && this.state?.party.find((q) => q.id === who);
+    if (p && (foe.dmg || full)) return tripBlow(this.rules, this.state!, foe, p);
+    return foe.dmg || full ? (this.state ? tripPower(this.rules, this.state, foe) : foe.dmg) : 0;
   }
   line(who: string, slot: 'cry' | 'boss' | 'won' | 'lost' | 'again') {
     const lines = this.words.lines[who];
