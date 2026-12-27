@@ -415,6 +415,8 @@ interface Lurk {
   readonly round: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number } | null;
   step: number;
   near: number;
+  /** 내가 물러나도 가라앉지 않는다 */
+  stay: boolean;
 }
 /** 물 위에 보이는 만큼(그림 높이의 비율) */
 const seenOf = (l: Lurk) => (1 - (1 - l.rise) ** 2) * (1 - SUNK);
@@ -613,17 +615,29 @@ export class PlainMobs {
     return out;
   }
 
-  /** 비어 있지 않은 자리에 세운다. 이미 서 있는 것은 그대로 둔다. quiet가 아니면 서서히 나타난다 */
-  fill(gone: Partial<Record<string, number>>, now: number, me: Tile, quiet = false) {
+  /** 비어 있지 않은 자리에 세운다. 이미 서 있는 것은 그대로 둔다. quiet가 아니면 서서히 나타난다. always면 내가 그 터에 서 있어도 가장 먼 칸에 세운다 */
+  fill(gone: Partial<Record<string, number>>, now: number, me: Tile, quiet = false, always = false) {
     for (const pack of this.packs) {
       if (this.all.has(pack.spot) || (gone[pack.spot] ?? 0) > now) continue;
       const ground = this.groundOf(pack.spot);
       const set = pack.spot.includes(':field:') && this.host.spots.field?.[+pack.spot.split(':')[2]]?.[3]?.perch;
       const free = set || (quiet && ground.length === 1) ? ground : ground.filter((t) => cheb(t, me) >= CLEAR_OF_ME && !this.at(t) && (ground.length === 1 || !this.host.lit?.(t.x, t.y)));
+      if (!free.length && always && ground.length) free.push([...ground].sort((a, b) => Math.hypot(b.x - me.x, b.y - me.y) - Math.hypot(a.x - me.x, a.y - me.y))[0]);
       // 내가 그 터에 서 있으면 떠날 때까지 나오지 않는다. 처음 들어올 때 움직이지 않는 것은 바로 선다.
       if (!free.length) continue;
       this.add(pack, ground, free[Math.floor(Math.random() * free.length)], quiet);
     }
+  }
+
+  /** 물속 무리를 솟은 채로 둔다: 하던 전투가 남아 있으면 가라앉아 숨지 않는다 */
+  surface(spot: SpotKey) {
+    const m = this.all.get(spot);
+    if (!m?.lurk) return;
+    Object.assign(m.lurk, { up: true, rise: 1, stay: true, at: this.host.scene.time.now });
+    m.still = false;
+    this.lookedAt = -1;
+    this.reveal(m);
+    this.place(m, 0);
   }
 
   private at(t: Tile) {
@@ -636,7 +650,7 @@ export class PlainMobs {
     const [, , w, h] = this.frames[pack.lead];
     const [, kind, n] = pack.spot.split(':');
     const wet = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.lurk === true;
-    const lurk: Lurk | null = wet ? { ripple: scene.add.image(0, 0, RIPPLE, '0'), up: false, rise: 0, at: 0, round: this.host.spots.field?.[+n]?.[3]?.round ?? null, step: 0, near: 0 } : null;
+    const lurk: Lurk | null = wet ? { ripple: scene.add.image(0, 0, RIPPLE, '0'), up: false, rise: 0, at: 0, round: this.host.spots.field?.[+n]?.[3]?.round ?? null, step: 0, near: 0, stay: false } : null;
     const chases = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.hunt === true;
     const hunt: Hunt | null = chases ? { eyes: scene.add.image(0, 0, EYES).setDepth(EYES_DEPTH), mood: 'hid', body: false, at: 0, wary: scene.time.now + HUNT_WARY_MS, plotAt: 0, goal: -1, blinkAt: scene.time.now + 1500 + Math.random() * 3000 } : null;
     const flies = kind === 'field' ? this.host.spots.field?.[+n] : undefined;
@@ -826,7 +840,7 @@ export class PlainMobs {
         m.still = false;
       }
     }
-    if (lurk.up ? far > LURK_FAR : round ? lurk.near > 0 && now - lurk.near >= ROUND_RISE_MS : far <= LURK_NEAR) {
+    if (lurk.up ? far > LURK_FAR && !lurk.stay : round ? lurk.near > 0 && now - lurk.near >= ROUND_RISE_MS : far <= LURK_NEAR) {
       lurk.up = !lurk.up;
       lurk.at = now;
       if (lurk.up) {

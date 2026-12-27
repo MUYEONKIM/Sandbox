@@ -306,7 +306,8 @@ export class RunTrip {
       this.spot = spot;
       this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
-      this.mobs.fill({}, 0, host.tile(), true);
+      this.mobs.fill({}, 0, host.tile(), true, true);
+      if (run.stage === 'fight') this.mobs.surface(spot);
       host.onTurn(() => this.mobs?.redraw());
       sound.readyBgm(SONG[node.kind]!);
       void this.screens().then((w) => w.warmRunFight(runBack(run.land, node), run.party, node.foes!));
