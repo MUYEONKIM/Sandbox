@@ -55,8 +55,12 @@ const UNVEIL_MS = 160;
 
 /** 지역마다의 몬스터 그림 장 */
 const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism' };
-/** 전투 맵에만 있는 자리 */
+/** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
 const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror'];
+const isFight = (id: RunMapId) => {
+  const spots = hillMap(id).run!;
+  return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
+};
 const sheetOf = (land: string): Sheet => SHEETS[land] ?? 'field';
 
 /** 맵 위 몬스터의 자리(plainMobs.ts). 이름표의 크기와 곡도 이 이름으로 갈린다 */
@@ -186,7 +190,7 @@ export class RunTrip {
     void this.screens();
     // 첫 줄은 늘 전투다. 지역과 동료를 고르는 동안 전투 맵부터 굽는다(마지막에 열린 지역).
     const land = j.lands.filter(({ open }) => open).at(-1)?.id;
-    if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && FIGHT_SPOTS.some((k) => k in hillMap(id).run!)));
+    if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && isFight(id)));
     return {
       lands,
       go: async (two, land) => {

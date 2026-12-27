@@ -75,6 +75,11 @@ export interface Outland {
   square?: true;
   /** flat과 함께 쓴다. 둑으로 둘러싼 맵(2026-12-27 평원 맵): 맵 밖은 한 단 높은 땅으로 고르게 이어지고, 길과 냇물이 나가는 자리만 0단으로 비운다. */
   bank?: true;
+  /**
+   * flat, bank와 함께 쓴다. 맵 밖이 맵 끝에서부터 빽빽한 숲이다(2026-12-27 숲의 작은 맵): 단 없이 고르고, 멀수록 나무가 빽빽해지고 안개색에 깊이 묻힌다.
+   * 나무는 키를 따지지 않고 고르고, 걷는 땅을 덮는 나무는 그리는 쪽이 보는 방향마다 낮은 것으로 바꾼다.
+   */
+  thicket?: true;
   /** 넓은 물이 맵 테두리를 따라 번지지 않게 한다(2026-12-25 강변: 강이 맵 옆으로만 이어지고 둑을 돌아 도랑처럼 감기지 않게). */
   stillWaters?: true;
   /** flat과 함께 쓴다. 바깥 땅을 네 칸 네모 단위로 높이고 넓은 물가는 높이지 않는다. 적지 않으면 대각으로 이어진 칸들이 곧은 기둥처럼 솟아 보일 수 있다(2026-12-27 늪의 작은 맵). */
@@ -499,7 +504,7 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
         // bank: 맵 끝의 높은 단은 바깥으로 네 칸마다 한 단씩 낮아져 둑 높이가 된다.
         if (out.bank) base[k] = rd < 3.1 + noise((x + du) / 4, (y + dv) / 4, 76) || vr < 2.4 + noise((x + du) / 4, (y + dv) / 4, 77) * 0.8 ? 0 : Math.max(1, base[k] - (d >> 2));
         // 맵 가까이는 맵과 같은 단, 여섯 칸 밖부터 사람을 가리지 않는 만큼만 높아진다.
-        let up = d <= 5 || rd < SHOULDER + 1 || (out.bank && vr < 4) ? 0 : Math.round(Math.max(0, noise((x + du) / 11, (y + dv) / 11, 73) * 3.6 - 1.1 + rise) * Math.min(1, (d - 5) / 8));
+        let up = out.thicket || d <= 5 || rd < SHOULDER + 1 || (out.bank && vr < 4) ? 0 : Math.round(Math.max(0, noise((x + du) / 11, (y + dv) / 11, 73) * 3.6 - 1.1 + rise) * Math.min(1, (d - 5) / 8));
         while (up > 0 && !keepsClear(d, up, 0)) up--;
         levels[k] = Math.min(OUT_HIGH, base[k] + up);
         plan.snow[k] = clamp01(snow * 1.25) * 255;
@@ -617,12 +622,20 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const d = away[k];
       const rd = mid(plan.road, k, j);
       const vr = mid(plan.river, k, j);
-      if (rd < (out.flat ? 3.9 : 2.1) || vr < 1 || wet[k]) continue;
+      if (rd < (out.thicket ? 2.5 : out.flat ? 3.9 : 2.1) || vr < 1 || wet[k]) continue;
       // flat: 높이는 맵의 끝에서 더 올라간 만큼만 따진다.
       const over = base ? levels[k] - base[k] : levels[k];
       const wood = noise((x + du) / 6.5, (y + dv) / 6.5, 76) + (d >= 2 && d <= 7 ? 0.22 : 0) - (rd < 3.2 ? 0.1 : 0);
       const h = hash2((x + du) * 3 + 11, (y + dv) * 5 + 7);
       const which = hash2(x + du + 301, y + dv + 17);
+      if (out.thicket) {
+        const thick = Math.min(1, d / 6);
+        if (h < 0.3 + thick * 0.3) {
+          let at = which * woods.reduce((n, { share }) => n + share, 0);
+          plan.things[k] = 1 + Math.max(0, woods.findIndex(({ share }) => (at -= share) < 0));
+        } else if (brush.length && h > 0.68 + thick * 0.2) plan.things[k] = 101 + Math.floor(which * brush.length);
+        continue;
+      }
       if (wood > 0.44 && h < (0.5 + (wood - 0.44) * 1.6) * (out.cover ?? 1)) {
         const red = autumnWoods.length > 0 && hash2(x + 77, y + 91) < plan.autumn[k] / 255;
         const list = red ? autumnWoods : woods;

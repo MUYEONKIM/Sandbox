@@ -51,6 +51,11 @@ const STEP_MS = 2.5;
 const HAZE_NEAR = 0.05;
 const HAZE = 0.014;
 const HAZE_MAX = 0.4;
+/** 빽빽한 숲(Outland.thicket)의 안개: 맵 끝에서 0이고 훨씬 빨리 짙어진다. */
+const THICK = 0.036;
+const THICK_MAX = 0.72;
+/** 숲의 겉모습이 맵 밖 땅에 곱하는 0.8(forestLook.ts)을 되돌리는 값 */
+const OUT_LIGHT = 1.25;
 /** 안개가 더 짙어지지 않는 거리(칸) */
 const HAZE_FAR = Math.ceil((HAZE_MAX - HAZE_NEAR) / HAZE);
 const FADE = 150;
@@ -148,6 +153,8 @@ interface TopCell {
   arid: Float64Array;
   road: Float64Array;
   river: Float64Array;
+  /** thicket: 네 귀퉁이의 밝기. 맵 끝에서는 걷는 땅과 같고 멀수록 어둡다. */
+  dusk?: Float64Array;
 }
 
 function corners(out: Float64Array, field: Float32Array, a: number, b: number, c: number, d: number) {
@@ -237,7 +244,7 @@ const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 9, 
 /** 길·물·벼랑 밑·눈이 걸친 윗면, 겉모습(hillLook.ts)을 정한 맵의 윗면 */
 function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
   const { dst, W, H, grain, wobble, look, tint, snow, pathHalf } = kit;
-  const { px, Y0, wx, wy, level, light, shady, white, riseA, riseB, dropL, dropR, wide, fine, arid, road, river } = cell;
+  const { px, Y0, wx, wy, level, light, shady, white, riseA, riseB, dropL, dropR, wide, fine, arid, road, river, dusk } = cell;
   const { n, w00, w10, w01, w11 } = TOP;
   // 포장한 차도는 가장자리가 곧다.
   const roadWob = look?.straightRoads ? 0 : 0.5;
@@ -309,7 +316,7 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
         c = DRIFT[base < 0.3 + blur ? 0 : Math.max(0, Math.min(4, Math.round(drift * 4)))];
       } else c = SNOWY[Math.min(3, Math.floor((fineHere * 0.8 + h * 0.2) * 4))];
     }
-    let f = light;
+    let f = dusk ? light * (path < pathHalf ? 1 / OUT_LIGHT : 1) * (dusk[0] * ka + dusk[1] * kb + dusk[2] * kc + dusk[3] * kd) : light;
     if (TOP.down[i] < 2 && (col < 16 ? riseA : riseB) < 0) f *= TOP.down[i] ? 1.14 : 1.34;
     else if (!TOP.up[i] && (col < 16 ? dropL : dropR)) f *= 1.14;
     if (riseB > 0 && v < 0.2) f *= 0.76 + v * 1.2;
@@ -475,6 +482,23 @@ function* stainSteps(w1: number, deep: boolean) {
     if (j % 32 === 31) yield;
   }
   return { wide, fine, arid };
+}
+
+/** 빽빽한 숲(Outland.thicket)의 칸 귀퉁이 밝기: 맵 끝에서는 걷는 땅과 같고 여덟 칸에 걸쳐 어두워진다. */
+function duskField({ span, land, away }: OutlandPlan) {
+  const w1 = span + 1;
+  const field = new Float32Array(w1 * w1);
+  const at = (i: number, j: number) => {
+    const k = Math.max(0, Math.min(span - 1, i)) + Math.max(0, Math.min(span - 1, j)) * span;
+    return land[k] ? 0 : away[k];
+  };
+  for (let j = 0; j < w1; j++) {
+    for (let i = 0; i < w1; i++) {
+      const d = (at(i - 1, j - 1) + at(i, j - 1) + at(i - 1, j) + at(i, j)) / 4;
+      field[i + j * w1] = OUT_LIGHT - Math.min(1, d / 8) * 0.7;
+    }
+  }
+  return field;
 }
 
 /**
@@ -1248,12 +1272,13 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   };
   const banks = deepSnow ? DEEP_BANK : (look?.bank ?? BANK);
   const four = () => new Float64Array(4);
-  const cell: TopCell = { world: [], px: 0, Y0: 0, wx: 0, wy: 0, vx: 0, vy: 0, level: 0, parch: 0, light: 1, shady: false, white: 0, riseA: 0, riseB: 0, dropL: false, dropR: false, wide: four(), fine: four(), arid: four(), road: four(), river: four() };
+  const dusk = out.thicket ? duskField(plan) : null;
+  const cell: TopCell = { world: [], px: 0, Y0: 0, wx: 0, wy: 0, vx: 0, vy: 0, level: 0, parch: 0, light: 1, shady: false, white: 0, riseA: 0, riseB: 0, dropL: false, dropR: false, wide: four(), fine: four(), arid: four(), road: four(), river: four(), ...(dusk && { dusk: four() }) };
   const { pathHalf } = data;
   const setHaze = (haze: number) => {
     kit.keep = 1 - haze;
   };
-  const hazeAt = (d: number) => Math.min(HAZE_MAX, HAZE_NEAR + d * HAZE);
+  const hazeAt = (d: number) => (out.thicket ? Math.min(THICK_MAX, d * THICK) : Math.min(HAZE_MAX, HAZE_NEAR + d * HAZE));
 
   const back = (4 - r) % 4;
   /** 보기 칸의 자리(셈한 범위 밖이면 −1) */
@@ -1264,6 +1289,25 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const cornerAt = (vx: number, vy: number) => {
     const { x, y } = turnPoint(vx, vy, back, size);
     return x + OUT_PAD + (y + OUT_PAD) * w1;
+  };
+
+  /** thicket: 맵의 땅을 덮는 나무는 낮은 것으로, 낮은 것도 덮으면 비운다. 바닥 그림이 바깥 그림 위에 있어 그대로 두면 나무가 잘려 보인다. */
+  const covers = (thing: number, vx: number, vy: number) => {
+    const { tall, reach } = stamp(thing, false, 0);
+    const wide = Math.ceil(reach / 16) + 1;
+    for (let sum = 0; sum * 8 < tall + 12; sum++) {
+      for (let j = -wide; j <= wide; j++) {
+        if ((sum + j) & 1) continue;
+        const n = cellAt(vx - (sum - j) / 2, vy - (sum + j) / 2);
+        if (n >= 0 && land[n]) return true;
+      }
+    }
+    return false;
+  };
+  const clearThing = (thing: number, vx: number, vy: number) => {
+    if (!thing || !covers(thing, vx, vy)) return thing;
+    const low = 101 + ((((vx * 7 + vy * 3) % out.brush.length) + out.brush.length) % out.brush.length);
+    return thing < 100 && !covers(low, vx, vy) ? low : 0;
   };
 
   /** 한 칸의 앞 두 면: from단의 윗변에서 앞 칸의 윗면까지 */
@@ -1374,7 +1418,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           // 0단 칸 뒤의 넓은 물은 같은 높이라 누르지 않는다.
           const flat = view.floorTop(c) <= 0;
           // 맵의 물이 같은 높이의 바깥 강으로 이어지는 자리도 마찬가지다.
-          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0));
+          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || (out.thicket && levels[n] === c.level);
           lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !same(l), b >= 0 && !land[b] && !same(b));
           // 맵의 물 윗면은 4픽셀 낮아 뒤쪽 네 줄이 빈다. 이어지는 바깥 강의 물빛으로 채운다.
           if (out.bank && c.water && flat) {
@@ -1408,12 +1452,15 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           waterTop(kit, cell);
         }
       } else if (Y0 - 160 < H && Y0 + TILE_H + 8 * TERRACE > 0) {
-        const thing = plan.things[k];
+        const thing = out.thicket && d < 12 ? clearThing(plan.things[k], vx, vy) : plan.things[k];
         const white = plan.snow[k] / 255;
         const shady = thing > 0 && thing < 100;
         const a = cellAt(vx - 1, vy);
         const b = cellAt(vx, vy - 1);
-        const heightOf = (n: number) => (n < 0 ? level : land[n] ? 0 : levels[n]);
+        const heightOf = (n: number) => {
+          if (n < 0 || !land[n]) return n < 0 ? level : levels[n];
+          return out.thicket ? hill.levelAt((n % span) - OUT_PAD, Math.floor(n / span) - OUT_PAD) : 0;
+        };
         const riseA = heightOf(a) - level;
         const riseB = heightOf(b) - level;
         const c00 = cornerAt(vx, vy);
@@ -1447,6 +1494,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         cell.riseB = riseB;
         cell.dropL = nl >= 0 && !land[nl] && levels[nl] < level;
         cell.dropR = nr >= 0 && !land[nr] && levels[nr] < level;
+        if (dusk) corners(cell.dusk!, dusk, c00, c10, c01, c11);
         corners(cell.wide, wide, c00, c10, c01, c11);
         corners(cell.fine, fine, c00, c10, c01, c11);
         corners(cell.arid, arid, c00, c10, c01, c11);

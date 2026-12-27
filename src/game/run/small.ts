@@ -114,3 +114,36 @@ export function bog(name: string, tone: keyof typeof BOGS, { leave, seed, lakes,
     },
   };
 }
+
+/** 숲의 땅마다 겉모습, 맵 빛깔, 맵 밖의 안개색, 그늘의 짙기, 맵 밖 벼랑 밑의 낮은 것 */
+const GROVES = {
+  gate: { look: 'forestGate', color: 0x35532f, fog: 0x131e1a, amount: 0.4, low: 'ruin/fo-knot' },
+  glade: { look: 'forestGlade', color: 0x3f6a45, fog: 0x111c1f, amount: 0.52, low: 'ruin/fo-knot' },
+  thorn: { look: 'forestThorn', color: 0x4a5638, fog: 0x141c1a, amount: 0.36, low: 'ruin/fo-thorn-a' },
+  old: { look: 'forestOld', color: 0x8a4a2a, fog: 0x191718, amount: 0.42, low: 'ruin/fo-knot' },
+} as const satisfies Record<string, { look: HillLookId; color: number; fog: number; amount: number; low: SpriteName }>;
+
+/** 숲의 작은 맵 하나: 나무 그늘과 달빛 줄기(beams)가 있고 맵 밖은 키 큰 숲이다. lane은 길에 남는 어둡기다. */
+export function grove(name: string, tone: keyof typeof GROVES, { leave, seed, beams, lane, warm, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'built' | 'props' | 'trees' | 'tall' | 'run'> & { leave: NonNullable<Outland['roads']>; seed: number; beams: NonNullable<HillMap['shade']>['beams']; lane?: number; warm?: NonNullable<HillMap['shade']>['warm'] }): HillMap {
+  const { look, color, fog, amount, low } = GROVES[tone];
+  return {
+    info: { name, color, accent: 0xf0dc9a, background: `#${fog.toString(16).padStart(6, '0')}`, links: {} },
+    look,
+    snowless: true,
+    offMap: true,
+    pathHalf: 1.05,
+    exits: [],
+    ...data,
+    shade: { color: 0x0b1420, amount, moon: 0xbcd6ff, beams, ...(lane !== undefined && { lane }), ...(warm && { warm }) },
+    outland: {
+      fog,
+      woods: [['ruin/fo-tree-a', 5], ['ruin/fo-tree-b', 4], ['ruin/fo-tree-c', 5]],
+      brush: ['ruin/fo-fern', 'ruin/fo-fern', low, 'ruin/fo-rock'],
+      seed,
+      flat: true,
+      bank: true,
+      thicket: true,
+      roads: leave,
+    },
+  };
+}
