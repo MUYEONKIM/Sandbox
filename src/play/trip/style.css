@@ -90,7 +90,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .fight { --hud: 152px; --pad: 14px; --hh: 82px; }
 #app[data-at=fight] #back { position: absolute; inset: -14px; }
 .fight .field { position: absolute; z-index: 0; inset: 0 0 var(--hud); }
-#app[data-at=fight] #back, .fight .field, .foe, .foe .body, .foe .art { will-change: transform; } /* 줌이 시작될 때 몸을 다시 칠하지 않게 */
+#app[data-at=fight] #back, .fight .field, .foe .body, .foe .art { will-change: transform; } /* 줌이 시작될 때 몸을 다시 칠하지 않게. .foe는 넣지 않는다: 층이 나뉘어 옆 몸이 이름과 할 일을 가린다 */
 .dark { position: absolute; z-index: 20; inset: -20px -20px calc(-20px - var(--hud)); background: #0b0605; opacity: 0; transition: opacity .28s; pointer-events: none; } .theirs .dark { opacity: .46; }
 .foe { position: absolute; cursor: pointer; outline-offset: 6px; } .ground.k { inset: auto -4% -16px 2%; height: 34px; opacity: .72; } .foe.aim .ground { --c: var(--blood); opacity: 1; }
 .foe.aim .ground.k { bottom: -9px; height: 19px; }
@@ -112,8 +112,6 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 /* 가시를 세운 적(thorny): 몸 뒤와 발치에 선 정지 그림(briar.webp의 두 칸). 솟는 동안만 움직인다(fight.ts bristle) */
 .briar { position: absolute; background: no-repeat 0 0 / 100% auto; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility 0s .2s; } .thorny .briar { opacity: 1; visibility: visible; transition: none; }
 .briar.back { left: 50%; bottom: -4%; width: var(--thorns); height: var(--thorns); margin-left: calc(var(--thorns) / -2); } .briar.front { left: -9%; right: -9%; bottom: -14px; aspect-ratio: 3; background-position: 0 100%; }
-/* 몸이 겹쳐도 이름과 할 일이 앞에 오도록 층을 .foe에서 나누지 않는다 */
-.deep .foe { will-change: auto; }
 .kin .art::before { content: ''; position: absolute; inset: -12% -16% -8%; background: radial-gradient(closest-side, #06110fd9 45%, #06110f00); } .kin .base { width: 124px; } .kin .base > b { font-size: 21px; } .kin .plan { font-size: 24px; --s: 24px; } .kin .plan b { font-size: 29px; } .kin .blot.k { width: 132px; height: 84px; margin: -44px -66px; }
 /* 처진 머리 */
 .body > .limp { position: absolute; inset: 0; visibility: hidden; transition: transform .42s cubic-bezier(.5, 0, .7, 1.3), visibility 0s .42s; } .droop .limp { visibility: visible; transform: rotate(var(--turn)); filter: brightness(.6) saturate(.7); transition: transform .42s cubic-bezier(.5, 0, .7, 1.3); }
