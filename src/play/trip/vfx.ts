@@ -1,5 +1,6 @@
 import { STOP_MOST } from './feel';
-import { MORE, SHEET, SHEET_SIZE } from './vfxSheet';
+import { TRIP_ART } from './art';
+import { CLIFF, MORE, SHEET, SHEET_SIZE } from './vfxSheet';
 import { src } from './kit';
 
 /**
@@ -8,8 +9,11 @@ import { src } from './kit';
  * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
  * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
  */
-export type Art = keyof typeof SHEET | keyof typeof MORE;
-const CELLS = { ...SHEET, ...MORE };
+export type Art = keyof typeof SHEET | keyof typeof MORE | keyof typeof CLIFF;
+const CELLS = { ...SHEET, ...MORE, ...CLIFF };
+/** 몇몇 적만 쓰는 그림. 한 번에 한 장만 앞의 그림 아래에 붙는다 */
+export type More = 'fx-wood' | 'fx-cliff';
+export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : undefined);
 export interface Spark {
   art: Art;
   /** 몇째 칸인지. 없으면 처음 칸부터 끝 칸까지 이어서 넘긴다 */
@@ -59,8 +63,8 @@ export interface Vfx {
   canvas: HTMLCanvasElement;
   /** 잃어버린 뒤에는 false */
   ok(): boolean;
-  /** 몇몇 적만 쓰는 조각(MORE)을 그림 아래에 이어 붙인다. 붙였으면 true */
-  grow(): Promise<boolean>;
+  /** 몇몇 적만 쓰는 조각을 그림 아래에 이어 붙인다(다른 것이 있으면 바꾼다). 붙였으면 true */
+  grow(more: More): Promise<boolean>;
   add(s: Spark): void;
   /** 맞는 순간의 멈춤. after만큼 지나 그림이 커진 때에 멈춘다 */
   hold(ms: number, after?: number): void;
@@ -153,9 +157,11 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   const stats = { frames: 0, most: 0 };
   /** 지금 그림의 높이. grow가 두 배로 늘린다 */
   let tall = SHEET_SIZE;
-  let grown: Promise<boolean> | null = null;
-  async function grow() {
-    const both = await Promise.all([bitmap('fx-sheet'), bitmap('fx-wood')]);
+  let grown: { more: More; done: Promise<boolean> } | null = null;
+  async function grow(more: More) {
+    const both = await Promise.all([bitmap('fx-sheet'), bitmap(more)]);
+    // 읽는 사이에 다른 그림을 부탁했으면 그것이 붙는다
+    if (grown?.more !== more) return false;
     if (lost || gl!.getParameter(gl!.MAX_TEXTURE_SIZE) < SHEET_SIZE * 2) return false;
     gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.LUMINANCE, SHEET_SIZE, SHEET_SIZE * 2, 0, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, null);
     both.forEach((b, i) => gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, i * SHEET_SIZE, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b));
@@ -344,7 +350,17 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   return {
     canvas,
     ok: () => !lost,
-    grow: () => (grown ??= grow().catch(() => (grown = null, false))),
+    grow(more) {
+      if (grown?.more !== more) {
+        grown = { more, done: Promise.resolve(false) };
+        const mine = grown;
+        mine.done = grow(more).catch(() => {
+          if (grown === mine) grown = null;
+          return false;
+        });
+      }
+      return grown.done;
+    },
     add(s) {
       if (lost) return;
       live.push({ ...s, t0: clock + (s.wait ?? 0) });
@@ -389,7 +405,7 @@ async function bitmap(name: string) {
 }
 let ready: Promise<Vfx | null> | null = null;
 /** 그림을 읽어 GPU에 올려 둔다. 한 번 올린 것은 다음 전투에도 쓴다. 그리기가 끊긴 적이 있으면 새로 만든다. more면 몇몇 적만 쓰는 조각까지 올린다 */
-export function warmVfx(more = false): Promise<Vfx | null> {
+export function warmVfx(more?: More): Promise<Vfx | null> {
   ready ??= (async () => {
     try {
       const sheet = await bitmap('fx-sheet');
@@ -403,7 +419,7 @@ export function warmVfx(more = false): Promise<Vfx | null> {
   })();
   const mine = ready;
   return mine.then((v) => {
-    if (v?.ok()) return more ? v.grow().then((ok) => (ok ? v : null)) : v;
+    if (v?.ok()) return more ? v.grow(more).then((ok) => (ok ? v : null)) : v;
     if (ready === mine) ready = null;
     return null;
   });
