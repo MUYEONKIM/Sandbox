@@ -1077,6 +1077,8 @@ export function arrivalFor(to: MapId, from: MapId) {
   if (isAdventure(to)) return (isAdventure(from) ? advArrival(from, to) : undefined) ?? advEntry(to);
   if (to === DEFAULT_MAP && isDungeon(from)) return CAVE.landing;
   if (to === DEFAULT_MAP && isAdventure(from)) return ADVENTURE_GATE.landing;
+  // 길 끝이 없는 작은 맵(runMaps.ts)은 늘 들어서는 칸이다.
+  if (isHillMap(to) && hillMap(to).run) return respawnTile(to);
   const portals = portalsOf(to);
   const back =
     portals.find((p) => p.to === from) ??
