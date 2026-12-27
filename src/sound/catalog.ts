@@ -309,7 +309,7 @@ const TRIP_BGM: Partial<Record<string, BgmKey>> = {
 };
 
 /** 작은 맵(runMaps.ts)의 곡: 지역마다 하나 */
-const RUN_BGM: Record<string, BgmKey> = { plain: 'trip_plain', marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_cliff' };
+const RUN_BGM: Record<string, BgmKey> = { plain: 'trip_plain', marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism' };
 
 /** 모험 지역 번호 → 지역 곡(sound-plan.md 1절 8~12번) */
 const ZONE_BGM: Record<number, BgmKey> = {

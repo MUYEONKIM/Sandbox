@@ -96,7 +96,7 @@ export function* paintNightSteps(data: HillMap, plan: OutlandPlan, out: Outland,
     for (const { from: [fx, fy], to: [tx, ty] } of roads) {
       const along = (x - fx) * tx + (y - fy) * ty;
       if (along < -2) continue;
-      const side = (x - fx) * ty - (y - fy) * tx + (soft(along + 60, seed + 60, 6, 3) - 0.5) * Math.min(5, Math.max(0, along) * 0.5);
+      const side = (x - fx) * ty - (y - fy) * tx + (soft(along + 60, seed + 60, 15, 3) - 0.5) * Math.min(7, Math.max(0, along) * 0.4);
       best = Math.min(best, Math.abs(side));
     }
     return best;
@@ -120,8 +120,9 @@ export function* paintNightSteps(data: HillMap, plan: OutlandPlan, out: Outland,
       const d = farAt(x, y);
       const keep = keepAt(d);
       const glow = hues.read(x, y, hue);
-      // 맵 바로 밖부터 걷는 땅보다 한 단계 어둡다.
-      const light = (0.66 + soft(x + 200, y + 200, 5.5, 5) * 0.3) * keep;
+      // 맵의 끝에서는 걷는 땅과 밝기가 같고 일곱 칸에 걸쳐 한 단계 어두워진다(끝이 곧은 선으로 보이지 않게).
+      const off = Math.min(1, d / 7);
+      const light = (0.98 - off * 0.32 + (soft(x + 200, y + 200, 5.5, 5) - 0.4) * 0.3 * off) * keep;
       const lit = Math.min(1, glow * 1.1) * 84 * keep;
       const k0 = glow > 0 ? (hue[0] / glow) * lit : 0;
       const k1 = glow > 0 ? (hue[1] / glow) * lit : 0;
