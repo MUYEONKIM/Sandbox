@@ -96,8 +96,6 @@ export interface RunHost extends PlainHost {
   look(dx: number, dy: number): void;
   /** 화면을 돌린 뒤 내가 움직일 때까지 카메라를 붙잡고 있는지 */
   held(): boolean;
-  /** 서버에 맞춘 때(ms). 여럿이 같은 것을 볼 때 쓴다 */
-  clock(): number;
   /** 먹구름 바다의 번개 */
   readonly gale: GaleSky;
   /** 걷지 않고 그 칸에 세운다 */

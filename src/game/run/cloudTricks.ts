@@ -187,7 +187,7 @@ function rodOn(desk: TrickDesk, rod: Spots<'rod'>): Trick {
 }
 
 // ── 구름 발판 ──
-/** 물가에 닿아 있는 때와 건너는 때(ms). 자리는 서버에 맞춘 때로만 정해져 여럿이 같은 발판을 본다 */
+/** 물가에 닿아 있는 때와 건너는 때(ms) */
 const DOCK_MS = 1900;
 const CROSS_MS = 1400;
 /** 닿기 이만큼 앞에 소리를 낸다. 떠나기까지 이만큼은 남아야 올라선다(ms) */
@@ -197,8 +197,10 @@ const BOARD_MS = 260;
 const RAFT_UP = 32;
 const ease = (t: number) => t * t * (3 - 2 * t);
 
+/** 들어선 뒤 건너편의 발판이 떠나기까지(ms) */
+const COME_MS = 700;
 /** 발판의 때: 어느 물가(0은 들어온 쪽)에서, 떠난 지 얼마나 됐는지(닿아 있으면 0보다 작고, 그만큼 남았다) */
-export function raftAt(now: number): { side: 0 | 1; past: number } {
+function raftAt(now: number): { side: 0 | 1; past: number } {
   const half = DOCK_MS + CROSS_MS;
   const t = ((now % (half * 2)) + half * 2) % (half * 2);
   return { side: t < half ? 0 : 1, past: (t % half) - DOCK_MS };
@@ -220,7 +222,9 @@ function driftOn(desk: TrickDesk, drift: Spots<'drift'>): Trick {
   const middle = { x: over.reduce((n, [x]) => n + x + 0.5, 0) / over.length, y: over.reduce((n, [, y]) => n + y + 0.5, 0) / over.length };
   const home = { x: docks[0].reduce((n, [x]) => n + x + 0.5, 0) / docks[0].length, y: docks[0].reduce((n, [, y]) => n + y + 0.5, 0) / docks[0].length };
   const high = (world.raftLift = world.groundLift(...a[0]));
-  let k = 0;
+  const born = host.scene.time.now;
+  const clock = () => host.scene.time.now - born + DOCK_MS * 2 + CROSS_MS - COME_MS;
+  let k = 1;
   const at = () => ({ x: home.x + way[0] * go * k, y: home.y + way[1] * go * k });
   const place = (image: Image) => {
     const { x, y } = at();
@@ -251,7 +255,7 @@ function driftOn(desk: TrickDesk, drift: Spots<'drift'>): Trick {
 
   return {
     update: (now) => {
-      const { side, past } = raftAt(host.clock());
+      const { side, past } = raftAt(clock());
       const was = docked;
       docked = past < 0 ? side : -1;
       if (docked !== was) {
@@ -301,7 +305,7 @@ function driftOn(desk: TrickDesk, drift: Spots<'drift'>): Trick {
         want = null;
         return null;
       }
-      const { side, past } = raftAt(host.clock());
+      const { side, past } = raftAt(clock());
       const here = sideOf(host.tile());
       const gap = same(over, to);
       if (gap && want) return null;

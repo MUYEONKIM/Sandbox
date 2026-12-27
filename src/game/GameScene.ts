@@ -8078,7 +8078,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           shake: (ms, power) => void this.cameras.main.shake(ms, power),
           look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),
           held: () => this.turnHold !== null,
-          clock: () => this.serverNow(),
           gale: this.gale,
           stand: (tile, [dx, dy]) => {
             this.clearRoute();
@@ -10700,8 +10699,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (tile.x === x && tile.y === y) return;
     // 솟는 바람을 탔다: 벽을 뚫고 걷지 않고 떠 간다. 떠난 자리를 모를 만큼 멀면 바로 옮긴다.
     if (motion === 'glide' && inReach(tile, { x, y }, GLIDE_TILES)) {
-      // 오가는 발판에 실려 간다.
-      if (this.world.raftAt(x, y)) return avatar.glideTo({ x, y }, ms, true);
       avatar.glideTo({ x, y }, ms);
       sound.play('trip_lift', { at: { x: tile.x, y: tile.y }, who: id });
       return;
