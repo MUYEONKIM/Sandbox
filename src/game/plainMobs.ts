@@ -984,6 +984,11 @@ export class PlainMobs {
     return m && { x: m.image.x, y: m.image.y - m.image.height / 2, top: m.image.y - m.image.height };
   }
 
+  /** 그 무리의 그림. 보고 따라 그리는 데만 쓴다 */
+  imageOf(spot: SpotKey): Phaser.GameObjects.Image | null {
+    return this.all.get(spot)?.image ?? null;
+  }
+
   /** 화면 점이 몬스터 그림 위면 그 자리(앞에 그린 쪽) */
   hit(wx: number, wy: number): SpotKey | undefined {
     let best: Mob | undefined;

@@ -125,6 +125,14 @@ export class RunCell {
     return this.rolled ? 'rock' : (this.trick?.meet?.() ?? null);
   }
 
+  /** 기믹이 세운 그림을 눌렀으면 걸어갈 칸 */
+  hit(wx: number, wy: number) {
+    return this.trick?.hit?.(wx, wy) ?? null;
+  }
+  get nameless() {
+    return this.trick?.nameless === true;
+  }
+
   /** 풀숲에 들어서거나 나왔다(칸이 바뀔 때마다) */
   hide(at: { x: number; y: number } | null) {
     const art = hillMap(this.host.map() as RunMapId).tall?.[0]?.sprite;

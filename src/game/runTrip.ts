@@ -288,8 +288,10 @@ export class RunTrip {
       const { at, r } = spots.foe;
       const spot = `${map}:${place}:0` as SpotKey;
       const pack: PlainPack = { spot, lead: node.foes[0], foes: node.foes, power: 0, weak: false, grade: 'calm' };
-      const roam = place === 'field' ? this.tricks?.roam?.(spots, (run.stage === 'in' && run.here?.trick) || null) : undefined;
-      const where: HillSpots = { ...(place === 'field' ? { field: [[at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
+      const name = (run.stage === 'in' && run.here?.trick) || null;
+      const roam = place === 'field' ? this.tricks?.roam?.(spots, name) : undefined;
+      const seat = place === 'field' ? this.tricks?.seat?.(spots, name, world) : undefined;
+      const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], 0, roam] : [at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = spot;
       this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
@@ -318,6 +320,7 @@ export class RunTrip {
       node.kind,
       this.tricks,
     );
+    if (this.cell.nameless) this.showTags(this.tagsShown);
     this.lean = 1;
     this.leaned = '';
     this.hud ??= new PlainHud(host.root(), this.j!.rules);
@@ -633,14 +636,17 @@ export class RunTrip {
   /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다 */
   mobAt(wx: number, wy: number): (() => Tile | undefined) | null {
     const spot = this.mobs?.hit(wx, wy);
-    if (!spot) return null;
+    if (!spot) {
+      const to = this.cell?.hit(wx, wy);
+      return to ? () => to : null;
+    }
     const from = this.host.tile();
     return () => this.mobs?.goalOf(spot, from);
   }
 
   showTags(on: boolean) {
     this.tagsShown = on;
-    this.mobs?.showTags(on);
+    this.mobs?.showTags(on && !this.cell?.nameless);
   }
 
   /** 개발 서버에서 재 볼 때 */
