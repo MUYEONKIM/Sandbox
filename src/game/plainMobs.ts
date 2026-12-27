@@ -63,20 +63,22 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     minotaur: [0, 0, 101, 150],
   },
   'field-marsh': {
-    leech: [268, 151, 31, 32],
-    swarm: [229, 151, 38, 36],
-    toad: [187, 151, 41, 37],
-    snake: [151, 151, 35, 39],
-    mossman: [246, 0, 33, 52],
-    lizard: [62, 151, 48, 46],
-    drowned: [0, 151, 27, 48],
-    fungus: [111, 151, 39, 40],
-    hag: [28, 151, 33, 47],
+    leech: [39, 204, 31, 32],
+    swarm: [0, 204, 38, 36],
+    toad: [221, 151, 41, 37],
+    snake: [185, 151, 35, 39],
+    mossman: [0, 151, 33, 52],
+    lizard: [96, 151, 48, 46],
+    drowned: [34, 151, 27, 48],
+    fungus: [145, 151, 39, 40],
+    hag: [62, 151, 33, 47],
     troll: [98, 0, 90, 95],
-    banshee: [189, 0, 56, 95],
+    banshee: [189, 0, 90, 95],
     hydra: [0, 0, 97, 150],
   },
 };
+/** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14 };
 
 const reading: Partial<Record<Sheet, Promise<void>>> = {};
 /** 그 지역의 몬스터 그림 한 장을 읽는다(처음 한 번) */
@@ -375,7 +377,7 @@ export class PlainMobs {
     const wet = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.lurk === true;
     const lurk: Lurk | null = wet ? { ripple: scene.add.image(0, 0, RIPPLE, '0'), up: false, rise: 0, at: 0 } : null;
     const image = scene.add.image(0, 0, keyOfSheet(this.sheet), pack.lead).setOrigin(0.5, 1);
-    const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (h >= BIG_H ? 0.7 : 0.8)) / 18));
+    const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (FLOAT[pack.lead] ? 0.42 : h >= BIG_H ? 0.7 : 0.8)) / 18));
     const big = h >= BIG_H;
     const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
@@ -581,7 +583,8 @@ export class PlainMobs {
     // 그림이 한 장이라 걸음마다 두 번 가볍게 뛴다.
     const hop = t < 1 ? HOP * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
     const y = at.y - ground;
-    m.image.setPosition(at.x, y + (m.big ? 8 : 5) - hop);
+    const float = FLOAT[m.pack.lead] ?? 0;
+    m.image.setPosition(at.x, y + (m.big ? 8 : 5) - hop - float);
     if (m.image.flipX !== m.flip) m.image.setFlipX(m.flip);
     m.shadow.setPosition(at.x, y);
     let tall = m.image.height;
@@ -592,7 +595,7 @@ export class PlainMobs {
       m.image.setCrop(0, 0, width, tall).setY(y + 4 + height - tall);
       m.lurk.ripple.setPosition(at.x, y);
     }
-    m.tag.setPosition(at.x, y - tall - 1);
+    m.tag.setPosition(at.x, y - tall - float - 1);
     // 깊이는 네 칸으로만 나눠 고친다(고칠 때마다 장면 전체를 다시 줄 세우므로).
     const depth = Math.round((t < 1 ? depthOf(m.x, m.y) : depthOf(m.tile.x, m.tile.y)) / 2.5) * 2.5;
     keepDepth(m.shadow, depth);
