@@ -1,0 +1,120 @@
+import { supabase } from './supabase';
+import type { TripGift, TripRules } from '../game/tripRules';
+import { TripError, type TripRunRow, type TripWords } from './trip';
+
+/**
+ * 갈림길 한 판의 서버 쪽(2026-12-27, SQL 20270123100000_run.sql). 지도, 전투의 결과, 챙길 것, 체력은 서버가 정하고 화면은 고른 것만 보낸다.
+ * 전투의 셈은 원정, 평원과 같은 game/tripRules.ts다. 화면은 이 함수들을 바로 부르지 않고 play/trip/journey.ts의 Journey를 쓴다.
+ */
+export type RunKind = 'fight' | 'elite' | 'rest' | 'chest' | 'odd' | 'boss';
+
+export interface RunNode {
+  id: number;
+  /** 1부터 8까지(8은 군주) */
+  floor: number;
+  /** 그 층에서 왼쪽부터 0, 1, 2 */
+  col: number;
+  kind: RunKind;
+  /** 이 칸의 작은 맵 */
+  map: string;
+  /** 이어진 위층 칸 */
+  to: number[];
+  /** 무리. 첫째가 맵에 보이는 몬스터 */
+  foes?: string[];
+}
+
+/** 지금 칸에서 할 일 */
+export interface RunHere {
+  /** 이 맵의 장치. 아직 싸우지 않은 전투와 강적에만 */
+  trick?: string;
+  chests?: string[];
+  /** 연 상자 */
+  opened?: string;
+  /** 쉼터에서 이미 한 것 */
+  used?: ('fire' | 'pack')[];
+  /** 동료마다 할 이야기. 오늘 이미 했으면 null */
+  tales?: Record<string, { say: string; replies: { t: string; mood: 'smile' | 'fond'; a: string }[] } | null>;
+  /** 낯선 곳에서 말하는 동료와 두 갈래 */
+  odd?: { id: string; who: string; say: string; a: string; b: string };
+}
+
+export interface RunView {
+  id: string;
+  /** 지금까지 바꾼 횟수. 다음 부름에 함께 보낸다 */
+  step: number;
+  land: string;
+  status: 'on' | 'won' | 'lost' | 'quit';
+  /** road 갈 곳을 고름, in 작은 맵에서 할 일이 남음, fight 전투 중, gift 챙길 것을 고름 */
+  stage: 'road' | 'in' | 'fight' | 'gift';
+  road: RunNode[];
+  at: number | null;
+  path: number[];
+  /** 지금 고를 수 있는 칸 */
+  next: number[];
+  party: string[];
+  /** 'me'와 둘 */
+  hp: Record<string, { hp: number; max: number; poison?: number }>;
+  bag: string[];
+  items: Record<string, number>;
+  offer: string[];
+  talked: string[];
+  here: RunHere | null;
+  fight: { run: TripRunRow } | null;
+  /** 끝난 판에만. ms는 실제로 한 시간, opened는 이번에 처음 이겨 열린 지역 */
+  end: { ms: number; turns: number; wins: number; gains: Record<string, number>; opened: { id: string; name: string } | null } | null;
+}
+
+/** fine은 강적과 보물에서 나오는 더 좋은 것 */
+export type RunGift = TripGift & { fine?: true };
+export type RunRules = Omit<TripRules, 'gifts'> & { gifts: RunGift[] };
+export interface RunLand {
+  id: string;
+  name: string;
+  open: boolean;
+  beaten: boolean;
+}
+export interface RunBook {
+  run: RunView | null;
+  /** 갈림길로 하는 지역들 */
+  lands: RunLand[];
+  rules: RunRules;
+  words: TripWords;
+  now: number;
+}
+export type RunAnswer<T = unknown> = { run: RunView } & T;
+/** a면 who가 n만큼 다치고(음수) gift를 얻는다. b면 모두 n만큼 찬다 */
+export interface RunOdd {
+  who: string | null;
+  n: number;
+  gift: string | null;
+  text: string;
+}
+
+const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick',
+  'no gift', 'no item', 'bad reply', 'bad move', 'too long'];
+
+async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new TripError(REFUSED.find((text) => error.message === text) ?? 'failed');
+  return data as T;
+}
+
+/** 꺼져 있으면 null */
+export const runOpen = () => call<RunBook | null>('run_open');
+export const runStart = (companions: readonly string[], land: string) => call<RunAnswer<{ rules: RunRules }>>('run_start', { companions, land });
+export const runGo = (run: string, step: number, node: number) => call<RunAnswer<{ rules: RunRules }>>('run_go', { run, step, node });
+export const runMeet = (run: string, step: number, trick: string | null) => call<RunAnswer>('run_meet', { run, step, trick });
+/** 전투에서 고른 것들(plain_moves와 같은 꼴). run은 전투가 끝난 묶음에만 온다 */
+export const runMoves = (fight: string, after: number, picks: readonly string[]) => call<{ row: TripRunRow; run: RunView | null }>('run_moves', { fight, after, picks });
+export const runTake = (run: string, step: number, gift: string) => call<RunAnswer>('run_take', { run, step, gift });
+export const runRest = (run: string, step: number) => call<RunAnswer<{ healed: Record<string, number> }>>('run_rest', { run, step });
+export const runPack = (run: string, step: number, item: string) => call<RunAnswer>('run_pack', { run, step, item });
+export const runTalk = (run: string, step: number, who: string, reply: number) => call<RunAnswer<{ gain: number }>>('run_talk', { run, step, who, reply });
+export const runSwap = (run: string, step: number, companions: readonly string[]) => call<RunAnswer>('run_swap', { run, step, companions });
+export const runChest = (run: string, step: number, chest: string) => call<RunAnswer>('run_chest', { run, step, chest });
+export const runOdd = (run: string, step: number, pick: 'a' | 'b') => call<RunAnswer<{ odd: RunOdd }>>('run_odd', { run, step, pick });
+export const runQuit = (run: string) => call<RunAnswer>('run_quit', { run });
+export const runDone = (run: string) => call<null>('run_done', { run });
+
+/** 갈림길의 작은 맵인지(이름이 모두 '<지역>run_…') */
+export const isRunMap = (map: string) => /^[a-z]+run_/.test(map);
