@@ -1,14 +1,15 @@
 import type Phaser from 'phaser';
-import type { SpriteName } from '../../art/sprites';
+import { ensureSprites, spriteViews, type SpriteName } from '../../art/sprites';
 import { depthOf, gridToWorld } from '../../iso';
 import { sound } from '../../sound/engine';
 import { Bridge, spun, type XY } from '../runLogic';
 import type { RunSpots } from '../runMaps';
 import type { FxHost, RunProp } from '../runProps';
+import { mid, type LandTricks, type Trick, type TrickDesk } from './trick';
 
 /**
- * 일곱 빛 작은 맵의 장치 넷의 그림과 움직임, 상태(2026-12-28): 거울에 비친 셋, 도는 큰 거울, 빛다리, 비친 상자 셋.
- * 서버와 몬스터는 모른다. 해냈는지는 값으로만 내주고, 바닥을 여닫거나 싸움에 알리는 것은 부르는 쪽이 한다.
+ * 일곱 빛 작은 맵의 장치 넷(2026-12-28): 거울에 비친 셋, 도는 큰 거울, 빛다리, 비친 상자 셋.
+ * 위의 넷은 그림과 움직임과 상태만 알고, 맨 아래 PRISM_TRICKS가 공통 길(trick.ts)에 잇는다.
  * 늘 도는 것은 트윈뿐이고, 매 프레임 부르는 update는 바뀐 것이 있을 때만 그림을 고친다.
  */
 type Image = Phaser.GameObjects.Image;
@@ -313,12 +314,13 @@ export class BeamTrick {
   private readonly state = new Bridge();
   private readonly key = `${SPAN}-${spans++}`;
   private readonly image: Image;
+  /** 다리가 놓일 자리에 늘 비치는 옅은 자취 */
+  private readonly trace: Image;
   private readonly zone: ReadonlySet<number>;
   private readonly area: { x: number; y: number; w: number; d: number };
   /** a에서 b로 가는 쪽(칸) */
   private readonly way: XY;
   private wasOpen = false;
-  private at = 0;
 
   /** span은 다리 칸을 건널 수 있게 열거나 닫는다 */
   constructor(host: FxHost, { a, b, over }: NonNullable<RunSpots['beam']>, private readonly span: (open: boolean) => void) {
@@ -330,9 +332,9 @@ export class BeamTrick {
     this.area = { x, y, w: Math.max(...xs) - x + 1, d: Math.max(...ys) - y + 1 };
     this.way = [Math.sign(b[0][0] - a[0][0]), Math.sign(b[0][1] - a[0][1])];
     const high = host.world().groundLift(...a[0]);
-    this.image = this.layer.put(moteArt(host.scene), () => ({ x: x + this.area.w / 2, y: y + this.area.d / 2 }), (image) => this.draw(image, high));
-    this.image.setVisible(false);
-    this.at = host.scene.time.now;
+    const middle = () => ({ x: x + this.area.w / 2, y: y + this.area.d / 2 });
+    this.trace = this.layer.put(moteArt(host.scene), middle, () => undefined).setAlpha(0.16).setBlendMode('ADD');
+    this.image = this.layer.put(moteArt(host.scene), middle, (image) => this.draw(image, high));
   }
 
   /** 건널 수 있는지 */
@@ -381,12 +383,12 @@ export class BeamTrick {
       g.lineTo(list[q].x - left, list[q].y - top);
       g.stroke();
     }
-    image.setTexture(moteArt(scene));
+    for (const one of [image, this.trace]) one.setTexture(moteArt(scene));
     if (scene.textures.exists(this.key)) scene.textures.remove(this.key);
     scene.textures.addCanvas(this.key, c);
     // 사람보다 아래, 바닥보다 위
     const deep = Math.min(depthOf(x, y), depthOf(x + w - 1, y), depthOf(x, y + d - 1), depthOf(x + w - 1, y + d - 1));
-    image.setTexture(this.key).setOrigin(0, 0).setPosition(left, top - high).setDepth(deep - 0.4);
+    for (const one of [this.trace, image]) one.setTexture(this.key).setOrigin(0, 0).setPosition(left, top - high).setDepth(deep - 0.4);
     this.crop(image);
   }
 
@@ -401,10 +403,7 @@ export class BeamTrick {
   }
 
   /** 매 프레임. crew는 나와 동료가 선 칸 */
-  update(crew: readonly Pt[]) {
-    const { now } = this.layer.host.scene.time;
-    const passed = Math.min(100, now - this.at);
-    this.at = now;
+  update(passed: number, crew: readonly Pt[]) {
     const { state } = this;
     const was = state.k;
     if (!state.step(passed, crew.some(({ x, y }) => this.zone.has(x * 1000 + y)))) return;
@@ -455,38 +454,152 @@ export class GlassTrick {
     host.scene.tweens.add({ targets: glow, alpha: 0.42, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
-  /** 상자 i가 아직 있는지 */
-  there(i: number) {
-    return !this.broken || i === this.real;
+  /** 비친 것을 건드리지 않고 진짜를 찾았는지 */
+  get clean() {
+    return !this.broken;
   }
 
-  /** 상자 i를 열려고 한다. 진짜면 보낼 이름, 비친 것이면 둘이 깨지고 null */
-  open(i: number): 'lucky' | 'plain' | null {
-    if (i === this.real) {
-      const id = this.broken ? 'plain' : 'lucky';
-      if (!this.broken) this.crack(false);
-      return id;
-    }
-    if (!this.broken) this.crack(true);
-    return null;
-  }
-
-  private crack(loud: boolean) {
+  /** 비친 둘이 사라진다. loud면 깨지고, 아니면 빛이 되어 흩어진다 */
+  crack(loud: boolean) {
+    if (this.broken) return;
     this.broken = true;
     if (loud) sound.play('trip_unveil');
-    const gone: XY[] = [];
     this.chests.forEach(({ at }, i) => {
       if (i === this.real) return;
       const box = this.prop(i);
       if (loud) box?.images().forEach((image) => this.layer.shatter(image));
       else this.layer.motes(at[0] + 0.5, at[1] + 0.5, 14, 7, 22);
       box?.art(null);
-      gone.push(at);
     });
-    this.freed(gone);
+    this.freed(this.chests.filter((_, i) => i !== this.real).map(({ at }) => at));
   }
 
   destroy() {
     this.layer.destroy();
   }
 }
+
+// ── 공통 길에 잇기 ──
+const cellsOf = ([x, y]: XY): XY[] => [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
+
+function mirrorOn(desk: TrickDesk, mirror: NonNullable<RunSpots['mirror']>): Trick | null {
+  const { host } = desk;
+  const [mobs, spot] = [desk.mobs(), desk.spot()];
+  const real = mobs?.list[0]?.tile;
+  if (!mobs || !spot || !real) return null;
+  const trick = new MirrorTrick(host, mirror, [real.x, real.y], () => mobs.imageOf(spot));
+  const middle = { x: mirror.post[0] + 0.5, y: mirror.post[1] + 0.5 };
+  return {
+    nameless: true,
+    update: () => {
+      trick.update();
+      const { x, y } = host.at();
+      if (!desk.held()) trick.touch(x, y);
+    },
+    meet: () => {
+      const { clean } = trick;
+      trick.fade();
+      return clean ? 'mirror' : null;
+    },
+    hit: (wx, wy) => trick.hit(wx, wy),
+    focus: () => middle,
+    destroy: () => trick.destroy(),
+  };
+}
+
+function lampOn(desk: TrickDesk, lamp: NonNullable<RunSpots['lamp']>): Trick {
+  const { host, fx, spots } = desk;
+  const trick = new LampTrick(host, lamp, spots.foe!.at);
+  let lit = false;
+  void ensureSprites(spriteViews(lamp.turned as SpriteName));
+  desk.use('run-lamp', '돌리기 · 큰 거울', cellsOf(lamp.at), lamp.stand, () => !trick.used, async () => {
+    const prop = host.prop(...lamp.at);
+    if (!prop) return;
+    desk.hold(true);
+    host.halt();
+    await ensureSprites(spriteViews(lamp.turned as SpriteName));
+    const hit = desk.alive() && (await trick.turn(prop));
+    if (!desk.alive()) return;
+    const [mobs, spot] = [desk.mobs(), desk.spot()];
+    if (hit && mobs && spot) {
+      lit = true;
+      const body = mobs.bodyOf(spot);
+      mobs.stagger(spot);
+      if (body) fx.hurt({ x: body.x, y: body.top - 34 }, 1, 0.9);
+    }
+    desk.hold(false);
+  });
+  return {
+    meet: () => (lit ? 'lamp' : null),
+    // 돌리기 전에는 거울과 강적을 함께 담는다.
+    focus: () => {
+      if (trick.used) return null;
+      const at = mid(lamp.at);
+      return { x: (at.x + spots.foe!.at[0] + 0.5) / 2, y: (at.y + spots.foe!.at[1] + 0.5) / 2 };
+    },
+    destroy: () => trick.destroy(),
+  };
+}
+
+function beamOn(desk: TrickDesk, beam: NonNullable<RunSpots['beam']>): Trick {
+  const { host } = desk;
+  const world = host.world();
+  const trick = new BeamTrick(host, beam, (open) => world.lay(beam.over, open));
+  const [a, b] = [beam.a[0], beam.b[0]];
+  const way: XY = [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])];
+  /** 건너편에 닿았는지 */
+  const across = () => {
+    const { x, y } = host.tile();
+    return (x - b[0]) * way[0] + (y - b[1]) * way[1] >= 0;
+  };
+  const middle = { x: beam.over.reduce((n, [x]) => n + x + 0.5, 0) / beam.over.length, y: beam.over.reduce((n, [, y]) => n + y + 0.5, 0) / beam.over.length };
+  return {
+    update: (_, passed) => trick.update(passed, host.crew()),
+    lucky: () => true,
+    shut: () => !across(),
+    focus: () => (across() ? null : middle),
+    destroy: () => trick.destroy(),
+  };
+}
+
+function glassOn(desk: TrickDesk, chests: NonNullable<RunSpots['chests']>): Trick {
+  const { host } = desk;
+  const world = host.world();
+  const freed = (cells: readonly XY[]) => world.openDecor(cells.map(([x, y]) => ({ x, y })), []);
+  const prop = (i: number) => host.prop(...chests[i].at);
+  if (desk.opened)
+    return {
+      choose: (i, lid) => {
+        lid();
+        chests.forEach((_, k) => k !== i && prop(k)?.art(null));
+        freed(chests.filter((_, k) => k !== i).map(({ at }) => at));
+      },
+    };
+  const trick = new GlassTrick(host, chests, prop, freed);
+  chests.forEach(({ at, stand }, i) => {
+    if (i !== trick.real) desk.use(`run-glass-${i}`, '열기 · 상자', [at], stand, () => trick.clean, () => trick.crack(true));
+  });
+  return {
+    lucky: () => trick.clean,
+    shut: (i) => i !== trick.real,
+    choose: (_, lid) => {
+      lid();
+      trick.crack(false);
+    },
+    destroy: () => trick.destroy(),
+  };
+}
+
+/** 일곱 빛의 기믹 */
+export const PRISM_TRICKS: LandTricks = {
+  make(desk) {
+    const { kind, name, spots } = desk;
+    if (kind === 'fight' && name === 'mirror' && spots.mirror) return mirrorOn(desk, spots.mirror);
+    if (kind === 'elite' && name === 'lamp' && spots.lamp && spots.foe) return lampOn(desk, spots.lamp);
+    if (kind === 'chest' && spots.beam) return beamOn(desk, spots.beam);
+    // 상자 셋이 한 그림인 맵(유리판 마당)
+    if (kind === 'chest' && spots.chests?.length === 3) return glassOn(desk, spots.chests);
+    return null;
+  },
+  seat: ({ mirror, enter }, name, world) => (mirror && name === 'mirror' ? (mirrorSeat(mirror, enter.at, (x, y) => world.isWalkable(x, y)) ?? undefined) : undefined),
+};

@@ -72,6 +72,7 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   marsh: () => import('./marshTricks').then((m) => m.MARSH_TRICKS),
   forest: () => import('./forestTricks').then((m) => m.FOREST_TRICKS),
   cliff: () => import('./cliffTricks').then((m) => m.CLIFF_TRICKS),
+  prism: () => import('./prismTricks').then((m) => m.PRISM_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */
