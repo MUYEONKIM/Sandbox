@@ -624,9 +624,9 @@ const TEND_NONE: Record<TendAct | 'all', string> = { harvest: '거둔 작물 0',
 /** 한 작물에 칭찬·비난하는 간격(서버 vote_crop의 30분, 2026-12-02 사용자 "칭찬및 비난의 쿨타임을 30분으로 늘린다.") */
 const VOTE_GAP_MS = 30 * 60_000;
 
-/** 눌러서 걷는 길이 몬스터 곁 칸을 밟는 데 더 치는 값(칸) */
 /** 남이 솟는 바람을 탄 것으로 그리는 가장 먼 거리(칸) */
 const GLIDE_TILES = 16;
+/** 눌러서 걷는 길이 몬스터 곁 칸을 밟는 데 더 치는 값(칸) */
 const MOB_DETOUR = 6;
 
 /**
