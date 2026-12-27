@@ -49,6 +49,11 @@ const MOON = 0xbcd6ff;
 const POOL = 'run-moon';
 const MOONBEAM = 'run-moonbeam';
 const LEAF = 'run-leaf';
+const MOONLIT = 'run-moonlit';
+/** 달빛을 받은 물건의 둘레에 번지는 빛의 너비(px) */
+const HALO = 7;
+/** 빛이 켜지고 꺼지는 때(ms) */
+const MOON_MS = 220;
 const RING = 'run-ring';
 const STONES = 'run-stones';
 const CHAIN = 'run-chain';
@@ -105,6 +110,49 @@ const glowArt = (scene: Phaser.Scene) =>
     g.fillStyle = light;
     g.fillRect(0, 0, 96, 96);
   });
+/** 물건 그림(art)이 달빛을 받은 모습: 둘레에 번지는 푸른 흰빛, 밝은 윤곽, 위에서부터 밝아지는 면. 그림보다 사방으로 HALO만큼 크다 */
+const moonlitArt = (scene: Phaser.Scene, art: string) => {
+  const source = scene.textures.get(art).getSourceImage() as HTMLImageElement;
+  const { width: w, height: h } = source;
+  return canvas(scene, `${MOONLIT}-${art}`, w + HALO * 2, h + HALO * 2, (g) => {
+    const sheet = () => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c.getContext('2d')!;
+    };
+    // 그림의 꼴을 한 색으로
+    const shape = sheet();
+    shape.drawImage(source, 0, 0);
+    shape.globalCompositeOperation = 'source-in';
+    rects(shape, '#cfe2ff', [[0, 0, w, h]]);
+    for (let r = HALO; r > 0; r--) {
+      g.globalAlpha = r === 1 ? 0.5 : 0.05;
+      for (let i = 0; i < 12; i++) g.drawImage(shape.canvas, HALO + Math.round(Math.cos((i * Math.PI) / 6) * r), HALO + Math.round(Math.sin((i * Math.PI) / 6) * r));
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'destination-out';
+    g.drawImage(shape.canvas, HALO, HALO);
+    g.globalCompositeOperation = 'source-over';
+    // 위를 보는 면이 가장 밝다.
+    const face = sheet();
+    face.drawImage(shape.canvas, 0, 0);
+    face.globalCompositeOperation = 'source-in';
+    const light = face.createLinearGradient(0, 0, 0, h);
+    for (const [at, alpha] of [[0, 0.62], [0.42, 0.42], [0.6, 0.18], [1, 0.08]]) light.addColorStop(at, `rgba(200,222,255,${alpha})`);
+    face.fillStyle = light;
+    face.fillRect(0, 0, w, h);
+    g.drawImage(face.canvas, HALO, HALO);
+    // 하늘 쪽 가장자리 두 점
+    const edge = sheet();
+    edge.drawImage(shape.canvas, 0, 0);
+    edge.globalCompositeOperation = 'destination-out';
+    edge.drawImage(shape.canvas, 0, 2);
+    g.globalAlpha = 0.8;
+    g.drawImage(edge.canvas, HALO, HALO);
+    g.globalAlpha = 1;
+  });
+};
 /** 끈으로 묶은 꾸러미(18 × 17) */
 const bundleArt = (scene: Phaser.Scene) =>
   canvas(scene, BUNDLE, 18, 17, (g) => {
@@ -306,8 +354,8 @@ export class RunFx {
     }
   }
 
-  /** 땅을 비추는 달빛 한 줄기(wide는 고인 넓이, 칸). 돌려주는 것에 칸 자리(소수)를 주면 그리로 옮긴다. 옮긴 만큼이 한 점보다 작으면 그대로 둔다 */
-  moonbeam(wide: number): (x: number, y: number) => void {
+  /** 땅을 비추는 달빛 한 줄기(wide는 고인 넓이, 칸). 돌려주는 것에 칸 자리(소수)를 주면 그리로 옮긴다. 옮긴 만큼이 한 점보다 작으면 그대로 둔다. dwell이면 물건에 머무는 동안이라 조금 더 또렷하다 */
+  moonbeam(wide: number): { to(x: number, y: number): void; dwell(on: boolean): void } {
     const { scene } = this.host;
     if (!scene.textures.exists(MOONBEAM)) scene.textures.addCanvas(MOONBEAM, beamArt(MOON))!.setFilter(1);
     canvas(scene, POOL, 128, 64, (g) => {
@@ -328,7 +376,10 @@ export class RunFx {
     pool.setDepth(DEPTH_MOON);
     rays[0].setDepth(DEPTH_MOON);
     rays[1].setDepth(DEPTH_MOON_FRONT);
-    const all = [pool, ...rays];
+    // 머무는 동안에만 겹쳐 보이는 한 벌
+    const more = [this.add(POOL, 0, 0).setBlendMode('ADD').setScale(reach / 64), this.add(MOONBEAM, 0, 0).setOrigin(rays[0].originX, rays[0].originY).setScale(reach / BEAM.reach)];
+    for (const image of more) image.setDepth(DEPTH_MOON).setAlpha(0);
+    const all = [pool, ...rays, ...more];
     const place = () => {
       const to = this.ground(at.x, at.y);
       const now = `${Math.round(to.x)},${Math.round(to.y)}`;
@@ -340,10 +391,42 @@ export class RunFx {
       this.live.set(image, place);
       this.host.turning(image, () => gridToWorld(at.x, at.y));
     }
-    return (x, y) => {
-      at.x = x;
-      at.y = y;
-      if (pool.active) place();
+    const fade = (targets: Phaser.GameObjects.Image[], alpha: number) => {
+      scene.tweens.killTweensOf(targets);
+      scene.tweens.add({ targets, alpha, duration: MOON_MS });
+    };
+    return {
+      to: (x, y) => {
+        at.x = x;
+        at.y = y;
+        if (pool.active) place();
+      },
+      dwell: (on) => {
+        if (!pool.active) return;
+        fade(more, on ? 0.7 : 0);
+        fade([rays[1]], on ? MOON_FRONT * 1.8 : MOON_FRONT);
+      },
+    };
+  }
+
+  /** 물건에 달빛이 닿은 모습. 돌려주는 것을 부르면 서서히 걷힌다 */
+  moonlit(prop: RunProp, x: number, y: number): () => void {
+    const { scene } = this.host;
+    const lit = this.add('smoke', x + 0.5, y + 0.5).setAlpha(0);
+    const place = () => {
+      const [first] = prop.images();
+      if (!first) return;
+      lit.setTexture(moonlitArt(scene, first.texture.key)).setOrigin(0, 0).setFlipX(first.flipX);
+      lit.setPosition(Math.min(...prop.images().map((image) => image.x)) - HALO, first.y - HALO);
+      lit.setDepth(Math.max(...prop.images().map((image) => image.depth)) + 0.1);
+    };
+    place();
+    this.live.set(lit, place);
+    scene.tweens.add({ targets: lit, alpha: 1, duration: MOON_MS });
+    return () => {
+      if (!this.live.has(lit)) return;
+      scene.tweens.killTweensOf(lit);
+      scene.tweens.add({ targets: lit, alpha: 0, duration: MOON_MS, onComplete: () => this.drop(lit) });
     };
   }
 

@@ -1,5 +1,4 @@
 import type { PlayContext, PlayWindow } from '../../game/plays';
-import { TRIP_SPRITE } from '../../sound/catalog';
 import { sound } from '../../sound/engine';
 import { Modal } from '../../ui/modal';
 import { TripRun } from './run';
@@ -13,7 +12,7 @@ import { tripScreen, type TripScreen } from './ui';
 export function openTripWindow(ctx: PlayContext): PlayWindow {
   const shell = tripShell(ctx.root, '동료 원정', { help: 'trip', cover: (on) => ctx.host.cover(on) });
   const { modal, root, say } = shell;
-  sound.needSprite(TRIP_SPRITE);
+  sound.needTrip();
   const leave = shell.button('그만두기', '이번 원정 그만두기', () => askQuit());
   leave.hidden = true;
   shell.above = () => quitAsk?.isOpen === true;

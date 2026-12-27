@@ -307,6 +307,24 @@ function starsTexture(scene: Phaser.Scene) {
   for (let f = 0; f < STARS_FRAMES; f++) texture?.add(`${f}`, 0, f * STARS_W, 0, STARS_W, STARS_H);
 }
 
+/** 큰 것의 발밑 그림자(wide는 너비, px). 사람 것(20 × 10)을 늘리면 점이 커져 계단으로 보이므로 그 크기로 한 번 굽는다. 가장자리로 갈수록 옅다 */
+function bigShadow(scene: Phaser.Scene, wide: number) {
+  const key = `mob-shadow-${wide}`;
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas');
+  c.width = wide;
+  c.height = Math.round(wide * 0.44);
+  const g = c.getContext('2d')!;
+  g.scale(1, c.height / wide);
+  const r = wide / 2;
+  const dark = g.createRadialGradient(r, r, 0, r, r, r);
+  for (const [at, alpha] of [[0, 0.62], [0.45, 0.5], [0.75, 0.22], [1, 0]]) dark.addColorStop(at, `rgba(8,14,20,${alpha})`);
+  g.fillStyle = dark;
+  g.fillRect(0, 0, wide, wide);
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+
 /** 도는 그림자: 날개 편 새를 땅에 눕힌 꼴, 가는 쪽마다 한 칸. 어두운 바위와 밤에도 읽히게 가장자리에 옅은 빛을 두른다 */
 function wingsTexture(scene: Phaser.Scene) {
   if (scene.textures.exists(WINGS)) return;
@@ -482,6 +500,8 @@ export interface MobsHost {
   seen?(): boolean;
   /** 무리가 새 걸음을 떼지 않고 기다릴 때(등 뒤로 다가가는 동안 돌아서지 않는다) */
   hold?(): boolean;
+  /** 큰 것의 발밑 그림자를 부드럽게 굽는다(bigShadow) */
+  soft?: boolean;
   /** 화면을 돌리는 동안 땅 점을 따라가게 하고, 다 돌면 다시 놓는다 */
   turning(obj: Phaser.GameObjects.Image, at: () => { x: number; y: number }): void;
   still(obj: Phaser.GameObjects.Image): void;
@@ -699,8 +719,10 @@ export class PlainMobs {
     const flies = kind === 'field' ? this.host.spots.field?.[+n] : undefined;
     const perch: Perch | null = flies?.[3]?.fly ? this.perchOf(flies[0], flies[1], !!flies[3].perch) : null;
     const image = scene.add.image(0, 0, keyOfSheet(this.sheet), pack.lead).setOrigin(0.5, 1);
-    const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (FLOAT[pack.lead] ? 0.42 : h >= BIG_H ? 0.7 : 0.8)) / 18));
     const big = h >= BIG_H;
+    const shadow = big && this.host.soft
+      ? scene.add.image(0, 0, bigShadow(scene, Math.round(w * 1.05)))
+      : scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (FLOAT[pack.lead] ? 0.42 : big ? 0.7 : 0.8)) / 18));
     const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set((chases ? this.reach(tile.x, tile.y, HUNT_FAR) : ground).map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity, pace: STEP_MS, way: null,

@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
 import { TripError } from '../net/trip';
-import { TRIP_SPRITE, type BgmKey } from '../sound/catalog';
+import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
 import { dropVeil, type Veil } from '../play/trip/veil';
@@ -203,7 +203,7 @@ export class PlainTrip {
   async gate(roads: Promise<RoadGate | true | null>): Promise<boolean> {
     if (this.busy || this.open?.isOpen) return true;
     this.busy = true;
-    sound.needSprite(TRIP_SPRITE);
+    sound.needTrip();
     try {
       const [road, book, w] = await Promise.all([roads, this.load(), this.windows()]);
       if (road === true) return true;
@@ -256,7 +256,7 @@ export class PlainTrip {
 
   private raise(map: PlainMapId, world: World, book: PlainBook) {
     const { spots = {} } = hillMap(map);
-    sound.needSprite(TRIP_SPRITE);
+    sound.needTrip(regionOf(book, map)?.id);
     this.listen(true);
     const caps = spots.glow ? new PlainCaps(this.host, spots.glow) : null;
     this.caps = caps;

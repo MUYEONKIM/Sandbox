@@ -1,0 +1,42 @@
+{
+ "resources": [
+  "trip_prism.m4a"
+ ],
+ "spritemap": {
+  "trip_light_1": {
+   "start": 0.055,
+   "end": 0.58,
+   "loop": false
+  },
+  "trip_light_2": {
+   "start": 0.61,
+   "end": 1.135,
+   "loop": false
+  },
+  "trip_light_3": {
+   "start": 1.165,
+   "end": 1.94,
+   "loop": false
+  },
+  "trip_flash": {
+   "start": 1.97,
+   "end": 3.895,
+   "loop": false
+  },
+  "trip_veil": {
+   "start": 3.925,
+   "end": 5.0,
+   "loop": false
+  },
+  "trip_unveil": {
+   "start": 5.03,
+   "end": 6.205,
+   "loop": false
+  },
+  "trip_split": {
+   "start": 6.235,
+   "end": 7.21,
+   "loop": false
+  }
+ }
+}
