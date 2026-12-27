@@ -12,8 +12,8 @@ export interface Box {
 }
 /** 기술을 쓴 때부터 첫 터짐까지(ms) */
 export const CAST: Record<string, number> = {
-  cut: 90, flurry: 230, stand: 120, pour: 170, shot: 200, cup: 260, hammer: 170, forge: 420, anvil: 200, point: 170, dose: 340, aid: 160,
-  ray: 170, meteor: 300, chart: 200, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220,
+  cut: 90, flurry: 230, stand: 120, pour: 170, shot: 200, cup: 260, hammer: 170, forge: 420, anvil: 200, point: 170, dose: 340, aid: 220,
+  ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220,
 };
 /** 여러 번 때리는 기술에서 다음 터짐까지 */
 export const GAP: Record<string, number> = { flurry: 130, meteor: 120, pick: 130, flame: 90, gale: 70 };
@@ -432,6 +432,9 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       beam(0, GOLD, b.x, footOf(b) + 20, Math.max(260, b.w * 2.8), { ms: 1100, a: 0.8 });
       for (let i = 0; i < 3; i++) put('halo', i % 2 ? CREAM : GOLD, { x: b.x, y: b.y, w: 210 + i * 130, ms: 860, wait: i * 90, spin: i % 2 ? -70 : 70, grow: [0.3, 1.1], fade: [0.05, 0.6], a: 0.9 - i * 0.15 });
       for (let i = 0; i < 5; i++) smoke(STEAM, b.x + (i - 2) * 46, b.y - 50, 190, { wait: i * 55, ms: 1050, vy: -230, a: 0.45, cover: 0.8 });
+      // 소리가 가장 크게 부푸는 때(sk_cup 0.62초)에 한 번 더 피어난다
+      flare(GOLD, b.x, b.y, 520, { wait: 340, ms: 620 });
+      wave(GOLD, W / 2, floor, W * 1.3, { wait: 340, ms: 640 });
       drift(34, [PETAL, FEATHER, GLINT], GOLD, { x: W / 2, y: floor * 0.62, w: W, h: floor * 0.8 }, { late: 420 });
     },
     anvil(t) {
@@ -456,7 +459,10 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     meal(t) {
       const { W, floor } = view();
       put('ring', GOLD, { n: 1, x: W / 2, y: floor, w: W * 1.2, ms: 760, grow: [0.3, 1], fade: [0, 0.6] });
+      // 소리의 꼭지(sk_meal 0.45초)에 맞춘 온기
+      wave(FLAME, W / 2, floor, W * 1.35, { wait: 210, ms: 620 });
       for (const b of t) {
+        flare(GOLD, b.x, b.y, 270, { wait: 210, ms: 480 });
         flare(FLAME, b.x, b.y, 210, { ms: 460, a: 0.8 });
         smoke(STEAM, b.x, b.y - 60, 180, { ms: 950, vy: -180, a: 0.5, cover: 0.8 });
         drift(9, [PETAL, CROSS, EMBER], GOLD, { ...b, h: b.h * 1.4 }, { vy: [-230, -80] });

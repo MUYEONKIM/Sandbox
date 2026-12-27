@@ -828,7 +828,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     await $<HTMLImageElement>('.big', cut).decode().catch(() => undefined);
     if (hurry || gone()) return clearCut();
     cut.className = 'on';
-    await wait(680);
+    await wait(540);
     clearCut();
   }
   const clearCut = () => {
@@ -895,7 +895,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             helped = true;
             stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox));
             if (heavy) quake(0.8);
-            await wait(120);
+            await wait(70);
           }
           break;
         case 'item':
@@ -931,7 +931,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const n = (heavy && lastOne) || deep ? 'great' : foe!.classList.contains('stun') ? 'gold' : '';
             pop(spot, e.n || '막힘', e.n ? n : 'word', e.n ? Math.min(112, (44 + e.n) * (n === 'great' ? 1.35 : 1)) : 28);
             hpBar(bodyOf(e.i), e.hp, max(e.i), String(e.hp));
-            await wait(to ? (lastOne ? (heavy ? 330 : 190) : (GAP[id] ?? 110)) : hits > 1 ? 85 : 130);
+            await wait(to ? (lastOne ? (heavy ? 70 : 110) : (GAP[id] ?? 110)) : hits > 1 ? 85 : 130);
           }
           break;
         case 'break':
@@ -1165,7 +1165,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   size();
   draw();
   if (fresh) open(boss ? (calm.matches ? 880 : 1480) : 60);
-  if (fresh) play1(boss ? 'trip_lord' : 'trip_start');
+  // 평원에서는 장막이 내려올 때 이미 났다(plainTrip.ts)
+  if (fresh && boss) play1('trip_lord');
+  else if (fresh && !R.plain) play1('trip_start');
   if (fresh && boss) void arrive();
   if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });
 

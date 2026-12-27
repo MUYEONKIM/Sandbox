@@ -49,7 +49,7 @@ export class TripRun {
   private closed = false;
   private row: TripRunRow | null = null;
   /** 평원의 전투면 true. after는 전투가 끝난 뒤 서버가 준 여정 */
-  private plain = false;
+  plain = false;
   private after: PlainMe | null = null;
   /** 평원의 전투가 있는 지역(하나뿐이면 없다) */
   private region: string | undefined;
