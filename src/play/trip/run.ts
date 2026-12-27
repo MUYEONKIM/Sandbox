@@ -1,4 +1,4 @@
-import { tripCanItem, tripCanUse, tripFoes, tripGrow, tripHits, tripPlay, tripPower, tripReach, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripCanItem, tripCanUse, tripFallen, tripFoes, tripGrow, tripHits, tripPlay, tripPower, tripReach, tripSkill, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -133,8 +133,10 @@ export class TripRun {
   reach() {
     return tripReach(this.s).map((x) => x.i);
   }
+  /** 깨울 부하가 없는 call은 힘 올리기로 보인다 */
   moveOf(foe: TripFoe): TripMove {
     const m = this.rules.foes[foe.kind].moves[foe.move];
+    if (m.t === 'call') return this.state && !tripFallen(this.rules, this.state).length ? { t: 'up', n: tripGrow(this.rules, this.state, m.up ?? 0) } : m;
     if (m.hits !== undefined && tripHits(this.rules, foe) !== m.hits) return { ...m, hits: tripHits(this.rules, foe) };
     if (!this.plain || !this.state || (m.n === undefined && m.t !== 'guard')) return m;
     return m.t === 'guard' ? { ...m, shield: tripGrow(this.rules, this.state, m.shield ?? 0) } : { ...m, n: tripGrow(this.rules, this.state, m.n ?? 0) };

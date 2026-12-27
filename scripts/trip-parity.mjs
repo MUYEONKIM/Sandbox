@@ -5,6 +5,7 @@
 //   node scripts/trip-parity.mjs balance [맵마다 판 수=40] [조각 번호=1] [사람 번호] [맵]   평원의 균형 표. 스텟 합마다 이긴 비율, 차례, 남은 체력. 사람 번호(0~7)를 주면 그 줄만, 맵을 주면 그 맵만 세므로 나눠 함께 돌린다
 //   node scripts/trip-parity.mjs grade [자리마다 판 수=40] [조각 번호=1] [field|pass|court]   세기 갈래(plain_grade)의 경계: 내 힘 ÷ 무리 힘(백분율)마다 대충 둔 봇과 잘 둔 봇이 이긴 비율. 들판은 아이템 없이 센다
 //   plain, balance, grade는 REGION=<content_plain_regions의 id>로 지역을 고른다(없으면 첫 지역). TRIP_RULES=<파일>이면 그 규칙 파일로 견준다(고치기 전의 것과 새 SQL)
+//   balance는 SUMS=160,262처럼 스텟 합을 바로 줄 수 있다
 //   아직 넣지 않은 SQL로 보려면 PLAIN_SQL=<파일>(begin·commit 없는 것). 되돌리는 트랜잭션 안에서만 쓴다
 // 조각 번호가 다르면 다른 판을 돌린다. 1,000판 이상은 나눠 함께 돌린다: for i in 1 2 3 4; do node scripts/trip-parity.mjs 300 $i & done; wait
 // 내용 표(content_trip_*)나 규칙을 고치면 둘 다 다시 돌린다.
@@ -46,7 +47,7 @@ const skills = (s) =>
 const score = (s) => {
   if (s.won === false) return -1e4;
   let v = s.phase === 'fight' ? 0 : 300;
-  for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 : 0) - (p.poison ?? 0) * 2 + Math.min(0, p.boost);
+  for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 : 0) - (p.poison ?? 0) * 2 - (p.bound && p.hp > 0 ? 6 : 0) + Math.min(0, p.boost);
   // 아이템은 남길수록 낫다: 회복은 찰 체력의 0.8, 기력은 하나에 한 사람 체력의 0.1
   for (const it of R.items ?? []) v += (s.items?.[it.id] ?? 0) * (it.heal ? (s.party[0].max * it.heal * 0.8) / 100 : s.party[0].max * it.energy * 0.1);
   for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0);
@@ -154,7 +155,7 @@ function oneFight(spot, how, bags, items) {
 if (mode === 'grade') {
   const N = +(process.argv[3] ?? 40);
   const at = process.argv[5] ?? 'field';
-  const people = [0, 30, 60, 100, 150, 200, 250, 300, 375, 475, 600, 800, 1000].map((sum) => [sum, 0, 0]);
+  const people = (REGION === 'forest' ? [160, 262, 399, 570, 700, 800, 940, 1075, 1375, 1568] : [0, 30, 60, 100, 150, 200, 250, 300, 375, 475, 600, 800, 1000]).map((sum) => [sum, 0, 0]);
   const [spots, ...out] = ask(`${spotsSql}\n${peopleSql(people)}`).map((l) => JSON.parse(l));
   const bins = {};
   for (const { pow, rules } of out) {
@@ -174,7 +175,7 @@ if (mode === 'grade') {
 } else if (mode === 'balance') {
   const N = +(process.argv[3] ?? 40);
   // 스텟 합을 다섯에 고루 나눈 사람. 뒤의 둘은 하트와 무기 강화까지 있는 사람
-  const people = REGION !== 'plain' ? [160, 262, 399, 570, 1075, 1271].map((sum) => [sum, 0, 0]) : [[0, 0, 0], [50, 0, 0], [150, 0, 0], [300, 0, 0], [475, 0, 0], [1000, 0, 0], [150, 2, 10], [475, 3, 20]];
+  const people = process.env.SUMS ? process.env.SUMS.split(',').map((sum) => [+sum, 0, 0]) : REGION === 'forest' ? [399, 570, 800, 1075, 1375, 1568].map((sum) => [sum, 0, 0]) : REGION !== 'plain' ? [160, 262, 399, 570, 1075, 1271].map((sum) => [sum, 0, 0]) : [[0, 0, 0], [50, 0, 0], [150, 0, 0], [300, 0, 0], [475, 0, 0], [1000, 0, 0], [150, 2, 10], [475, 3, 20]];
   const out = ask(`${spotsSql}\n${peopleSql(people)}`).map((l) => JSON.parse(l));
   const spots = out.shift();
   const groups = {};
@@ -215,6 +216,7 @@ if (mode === 'grade') {
   const cases = [];
   const tries = [];
   const ends = { true: 0, false: 0 };
+  const stuck = [];
   for (let i = 0; i < N; i++) {
     const w = i % pows.length;
     R = rules[w];
@@ -249,7 +251,8 @@ if (mode === 'grade') {
         tries.push({ w, s: copy(st), m: m2, ok, after: ok ? after : null });
       }
     });
-    ends[s.won] += 1;
+    if (s.phase === 'fight') stuck.push(`${spot.id} 피해 ${pows[w].me.atk} 체력 ${pows[w].me.hp}`);
+    else ends[s.won] += 1;
     cases.push(c);
   }
   const line = (v) => JSON.stringify(v).replaceAll('\\', '\\\\');
@@ -291,7 +294,7 @@ begin
 end $$;
 select jsonb_build_object('bad', count(*), 'first', jsonb_agg(id || ': ' || what)) from bad;`);
   const { bad, first } = JSON.parse(out[0]);
-  console.log(`${REGION} 전투 ${N}판(이긴 판 ${ends.true}, 진 판 ${ends.false}), 견준 모습 ${cases.reduce((a, c) => a + c.states.length, 0)}개, 아무거나 보내 본 것 ${tries.length}개(받은 것 ${tries.filter((t) => t.ok).length})`);
+  console.log(`${REGION} 전투 ${N}판(이긴 판 ${ends.true}, 진 판 ${ends.false}${stuck.length ? `, 60차례에서 멈춘 판 ${stuck.length}: ${stuck.join(', ')}` : ''}), 견준 모습 ${cases.reduce((a, c) => a + c.states.length, 0)}개, 아무거나 보내 본 것 ${tries.length}개(받은 것 ${tries.filter((t) => t.ok).length})`);
   console.log(bad === 0 ? '모두 같음' : `다른 것 ${bad}개\n${first.slice(0, 5).join('\n')}`);
   process.exitCode = bad === 0 ? 0 : 1;
 } else if (rates) {
