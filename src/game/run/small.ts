@@ -59,10 +59,9 @@ const BOGS = {
   fen: { look: 'marshFen', color: 0x466756, fog: 0x546c69, mist: 0xa6c0bb, amount: 0.5 },
 } as const satisfies Record<string, { look: HillLookId; color: number; fog: number; mist: number; amount: number }>;
 
-/** 늪의 작은 맵 하나. lake는 맵 밖까지 이어지는 물(가운데 칸과 반지름), thick은 안개가 더 짙은 자리다. 나머지는 small과 같다. */
-export function bog(name: string, tone: keyof typeof BOGS, { leave, seed, lake, thick, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'props' | 'trees' | 'tall' | 'run'> & { leave: NonNullable<Outland['roads']>; seed: number; lake: readonly [x: number, y: number, r: number]; thick?: NonNullable<HillMap['mist']>['thick'] }): HillMap {
+/** 늪의 작은 맵 하나. lakes는 맵 밖으로 이어지는 물(못마다 가운데 칸과 반지름), thick은 안개가 더 짙은 자리다. 나머지는 small과 같다. */
+export function bog(name: string, tone: keyof typeof BOGS, { leave, seed, lakes, thick, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'props' | 'trees' | 'tall' | 'run'> & { leave: NonNullable<Outland['roads']>; seed: number; lakes: readonly (readonly [x: number, y: number, r: number])[]; thick?: NonNullable<HillMap['mist']>['thick'] }): HillMap {
   const { look, color, fog, mist, amount } = BOGS[tone];
-  const [x, y, r] = lake;
   return {
     info: { name, color, accent: 0xf0dc9a, background: `#${fog.toString(16).padStart(6, '0')}`, links: {} },
     look,
@@ -77,10 +76,11 @@ export function bog(name: string, tone: keyof typeof BOGS, { leave, seed, lake, 
       woods: [['ruin/ms-tree-a', 4], ['ruin/ms-tree-b', 3], ['ruin/ms-tree-c', 4], ['ruin/ms-stump-a', 2], ['ruin/ms-reeds-b', 5], ...(tone === 'fen' ? ([['ruin/ms-half-a', 2], ['ruin/ms-col-b', 1]] as const) : [])],
       brush: ['ruin/ms-reeds-a', 'ruin/ms-reeds-c', 'ruin/ms-stump-b', 'ruin/ms-rocks', ...(tone === 'pool' ? (['ruin/ms-grave-a', 'ruin/ms-grave-c'] as const) : [])],
       seed: seed + 20,
-      cover: 0.5,
+      cover: 0.4,
       flat: true,
       roads: leave,
-      waters: [{ lake: [x, y], r }],
+      stillWaters: true,
+      waters: lakes.map(([x, y, r]) => ({ lake: [x, y], r })),
     },
   };
 }
