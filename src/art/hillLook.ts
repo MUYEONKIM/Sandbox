@@ -32,6 +32,9 @@ export interface LookPoint {
   foot: number;
   /** 턱의 윗가장자리까지(멀면 1). HillLook.lips를 켠 겉모습만 채운다. */
   lip?: number;
+  /** 땅에 고인 빛깔(빨강, 초록, 파랑의 세기)과 그중 가장 센 값. hues를 적은 맵만 채운다. */
+  hue?: number[];
+  glow?: number;
   /** 길 가장자리에서 안쪽으로 들어온 만큼. 길 밖이면 0보다 작다. */
   path: number;
   /** 넓은 얼룩과 잔 얼룩 0~1 */
@@ -70,6 +73,9 @@ export interface WaterPoint {
   grass: number;
   /** 둘레의 땅 비율 0~1 (softShore를 켠 겉모습만) */
   land?: number;
+  /** 물에 비친 빛깔과 그 세기(LookPoint.hue와 같음) */
+  hue?: number[];
+  glow?: number;
   /** bed가 물이 아닌 바닥(드러난 자갈)을 칠했으면 true로 적는다. 그 픽셀에는 물결을 얹지 않는다. */
   dry?: boolean;
 }
