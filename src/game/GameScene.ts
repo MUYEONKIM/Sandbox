@@ -12351,7 +12351,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 평원의 동료 둘은 눌러도 아무 일이 없다(뒤에 선 동료를 눌렀다가 길 끝으로 걸어 나가지 않게). 갈림길의 쉼터에서는 앉은 동료에게 말을 건다.
     const crew = this.trip?.mate && !(wx !== undefined && this.me.moving) ? this.mates.hitMine(this.session.profile.id, at.x, at.y) : null;
     if (crew) {
-      if (isRunMap(this.mapId)) this.plays.use(`run-seat-${crew.note.id}`);
+      // 작은 맵에서는 동료에 가린 상자나 짐도 손가락으로 쓸 수 있게, 할 말이 없는 동료면 그 자리에 있는 것을 쓴다.
+      if (isRunMap(this.mapId) && !this.plays.use(`run-seat-${crew.note.id}`) && wx !== undefined) {
+        const { gx, gy } = this.groundAtPoint(at.x, at.y);
+        this.plays.tap({ x: Math.floor(gx), y: Math.floor(gy) }, at.x, at.y);
+      }
       return true;
     }
     if (this.clickOtherMate(at)) return true;
