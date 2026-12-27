@@ -67,6 +67,8 @@ const WHITE: Hue = [0xffffff, 0xe6e8ff];
 const PANE: Hue = [0xffffff, 0x96a6e6];
 /** 번개, 먹구름, 빗물 */
 const VOLT: Hue = [0xffffff, 0x4f8cff];
+/** 멀리 번지는 번개. 넓게 덮어도 눈부시지 않다 */
+const ARCLIGHT: Hue = [0x8fb6ff, 0x2f4fd6];
 const STORM: Hue = [0xa8b0d2, 0x23284a];
 const RAIN: Hue = [0xe6f2ff, 0x5c84b8];
 /** 밤 들판에서 뒤에 까는 어둠 */
@@ -1938,18 +1940,18 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const { z } = front();
       const s = Math.max(size(b), 260);
       shade(W / 2, floor * 0.5, W * 1.05, floor * 1.05, { ms: 900, a: 0.76, hue: INKY });
-      boom(VOLT, b.x, b.y, s * 1.7, { ms: 480 });
-      flare(VOLT, b.x, b.y, s * 2.1, { ms: 420, spin: 26 });
+      // 밝은 곳은 몸 둘레에만: 멀리 가는 고리와 줄기는 짙은 푸른빛이다(눈 보호)
+      boom(VOLT, b.x, b.y, s * 1.15, { ms: 420 });
+      flare(ARCLIGHT, b.x, b.y, s * 2, { ms: 420, spin: 26 });
       const n = lord ? 12 : 9;
       for (let i = 0; i < n; i++) {
         const a = ((i + 0.5) / n) * Math.PI * 2;
-        bolt(VOLT, b.x, b.y, b.x + Math.cos(a) * W * 0.85, b.y + Math.sin(a) * floor * 0.95, z * (i % 3 ? 0.15 : 0.26), { wait: (i % 4) * 34, ms: 460, thin: i % 3 > 0, wipe: 0.14 });
+        bolt(i % 3 ? ARCLIGHT : VOLT, b.x, b.y, b.x + Math.cos(a) * W * 0.85, b.y + Math.sin(a) * floor * 0.95, z * (i % 3 ? 0.14 : 0.2), { wait: (i % 4) * 34, ms: 460, thin: i % 3 > 0, wipe: 0.14 });
       }
       // 아래의 세 얼굴로 내려간다
-      for (const k of [-1, 0, 1]) bolt(VOLT, b.x, b.y, W * (0.5 + k * 0.3), floor * 1.04, z * 0.28, { wait: 60 + Math.abs(k) * 50, ms: 480, wipe: 0.14 });
-      for (let i = 0; i < 3; i++) ring(VOLT, b.x, b.y, z * (0.9 + i * 0.65), { wait: i * 90, ms: 520 });
-      put('shock', VOLT, { x: b.x, y: b.y, w: z * 2, h: z * 1.7, ms: 540, wait: 30, grow: [0.12, 1.15], fade: [0, 0.5], a: 0.8, cover: 0.4 });
-      wave(VOLT, b.x, footOf(b), W * 1.4, { ms: 640, wait: 40 });
+      for (const k of [-1, 0, 1]) bolt(VOLT, b.x, b.y, W * (0.5 + k * 0.3), floor * 1.04, z * 0.22, { wait: 60 + Math.abs(k) * 50, ms: 480, wipe: 0.14 });
+      for (let i = 0; i < 3; i++) ring(ARCLIGHT, b.x, b.y, z * (0.62 + i * 0.36), { wait: i * 110, ms: 460, a: 0.85 });
+      wave(ARCLIGHT, b.x, footOf(b), W * 1.3, { ms: 640, wait: 40 });
       zap(lord ? 46 : 32, [ZIG, PRONG], VOLT, b.x, b.y, { along: true, fast: [520, 2000], big: [34, 104], ms: [360, 820] });
       flash(VOLT, 0.1, 30);
     },
@@ -1963,16 +1965,16 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     spined(tips: readonly { x: number; y: number }[], to: { x: number; y: number }, ms: number) {
       const { W, floor } = view();
       const gap = (ms * 0.66) / tips.length;
-      shade(W / 2, floor * 0.45, W * 1.05, floor, { ms: ms + 260, a: 0.72, hue: INKY });
+      shade(W / 2, floor * 0.45, W * 1.05, floor, { ms: ms + 260, a: 0.42, hue: INKY });
       tips.forEach((p, i) => {
         const wait = i * gap;
-        flare(VOLT, p.x, p.y, 190, { wait, ms: 380 });
+        flare(ARCLIGHT, p.x, p.y, 84, { wait, ms: 300, a: 0.8 });
         const q = tips[i + 1] ?? to;
-        bolt(VOLT, p.x, p.y, q.x, q.y, 56, { wait: wait + gap * 0.5, ms: Math.max(160, ms * 0.8 - wait), wipe: 0.2, thin: i % 2 > 0 });
+        bolt(VOLT, p.x, p.y, q.x, q.y, 34, { wait: wait + gap * 0.5, ms: Math.max(160, ms * 0.8 - wait), wipe: 0.2, thin: i % 2 > 0 });
         zap(3, [ZIG, PRONG], VOLT, p.x, p.y, { wait, fast: [120, 460], g: 160, big: [20, 44] });
       });
-      ring(VOLT, to.x, to.y, 340, { wait: ms * 0.6, ms: ms * 0.42, grow: [1.4, 0.3] });
-      flare(VOLT, to.x, to.y, 360, { wait: ms * 0.82, ms: 320 });
+      ring(ARCLIGHT, to.x, to.y, 280, { wait: ms * 0.6, ms: ms * 0.42, grow: [1.4, 0.3] });
+      flare(VOLT, to.x, to.y, 250, { wait: ms * 0.82, ms: 320 });
     },
     /** 등의 빛 하나가 꺼진다 */
     dimmed(x: number, y: number) {
@@ -1982,8 +1984,8 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     /** 빛을 잃은 군주가 구름 아래로 가라앉는다(ms 동안) */
     sank(b: Box, ms: number) {
       const { W, floor } = view();
-      boom(VOLT, b.x, b.y, size(b) * 2, { ms: 560 });
-      for (let i = 0; i < 3; i++) ring(VOLT, b.x, b.y, size(b) * (1.3 + i * 0.6), { wait: i * 100, ms: 560 });
+      boom(ARCLIGHT, b.x, b.y, size(b) * 1.7, { ms: 560 });
+      for (let i = 0; i < 3; i++) ring(ARCLIGHT, b.x, b.y, size(b) * (1.1 + i * 0.4), { wait: i * 100, ms: 560 });
       zap(40, [ZIG, PRONG], VOLT, b.x, b.y, { along: true, fast: [420, 1700], g: 700, big: [30, 96], ms: [500, 1000] });
       const n = Math.max(5, Math.round(W / 170));
       for (let i = 0; i < n * 2; i++) {

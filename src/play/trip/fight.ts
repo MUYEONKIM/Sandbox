@@ -61,7 +61,9 @@ const SPLIT_MS = 340;
 /** 등의 빛이 차례로 켜지는 동안, 몸에 전기가 모이는 동안, 막은 번개가 방패에 멎어 있는 동안, 군주가 가라앉는 동안(ms) */
 const SPINE_MS = 940;
 const SWELL_MS = 420;
-const CATCH_MS = 170;
+const CATCH_MS = 200;
+/** 방전 소리가 차오르다 터지기까지 */
+const BURST_MS = 300;
 const SINK_MS = 1150;
 /** 몸에 흐르는 전기의 수 */
 const ARCS = 6;
@@ -81,7 +83,7 @@ export const extras = (R: TripRun) => {
   const { foes } = R.fight!;
   const moves = foes.flatMap((f) => R.rules.foes[f.kind].moves);
   const veils = foes.some((f) => f.veil) || moves.some((m) => m.t === 'veil');
-  return [...(R.glow(0) ? ['marks-prism', ...(veils ? ['panes'] : [])] : []), ...(R.storm() ? ['marks-cloud', 'storm'] : []), ...(moves.some((m) => m.bind) ? ['snare'] : []), ...(moves.some((m) => m.t === 'thorn') ? ['briar'] : []), ...new Set(foes.filter((f) => R.rules.foes[f.kind].crust).map((f) => `foe-${f.kind}-crust`)), ...new Set(foes.filter((f) => Art.prone[f.kind]).map((f) => `fell-${f.kind}`))];
+  return [...(R.glow(0) ? ['marks-prism', ...(veils ? ['panes'] : [])] : []), ...(R.storm() ? ['marks-cloud', 'gloom', ...foes.filter((e) => Art.veins[e.kind]).map((e) => `volt-${e.kind}`)] : []), ...(moves.some((m) => m.bind) ? ['snare'] : []), ...(moves.some((m) => m.t === 'thorn') ? ['briar'] : []), ...new Set(foes.filter((f) => R.rules.foes[f.kind].crust).map((f) => `foe-${f.kind}-crust`)), ...new Set(foes.filter((f) => Art.prone[f.kind]).map((f) => `fell-${f.kind}`))];
 };
 /** 몸이 번쩍이는 것은 1초에 세 번을 넘지 않는다(눈 보호) */
 const BLINK_MS = 340;
@@ -411,12 +413,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const horns = (i: number) => (horned && i === chief ? horned.tips.map(([x, y], n) => `<i class="horn h${n}" style="left:${x}%;top:${y}%"></i>`).join('') : '');
   const steps = (i: number) => (horned && i === chief ? `<span class="steps">${horned.hooves.map(([x, y], n) => `<i style="left:${x}%;top:${y}%;--n:${n}"></i>`).join('')}</span>` : '');
   const spined = storm && boss ? Art.spine[f0.foes[chief].kind] : undefined;
-  const spine = (i: number) => (spined && i === chief ? spined.lights.map(([x, y]) => `<i class="lamplet" style="left:${x}%;top:${y}%"></i>`).join('') : '');
-  const STORM_IMG = `style="background-image:url(${src('storm')})"`;
+  const spine = (i: number) => (spined && i === chief ? spined.lights.map((_, n) => vein(f0.foes[i].kind, ARCS + n, 'lamplet')).join('') : '');
+  /** 몸의 전기와 등의 빛 한 줄: 몸 위의 제자리에 그대로 얹는다 */
+  const vein = (kind: string, n: number, cls: string) => {
+    const [x, y, w, h, sw, sh, px, py] = Art.veins[kind][n];
+    return `<i class="${cls}${w * 1.3 > h ? ' over' : ''}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:url(${src(`volt-${kind}`)}) ${px}% ${py}% / ${sw}% ${sh}% no-repeat"></i>`;
+  };
   /** 젖은 몸의 물기와 떨어지는 방울, 찬 만큼 몸에 흐르는 전기 */
-  const damp = (i: number) => (storm ? `<i class="sheen" style="${mask(`foe-${f0.foes[i].kind}`)}"></i><span class="drips">${'<i></i>'.repeat(5)}</span>${kindOf(i).charge ? `<span class="arcs">${Array.from({ length: ARCS }, (_, n) => `<i class="ar ar${n}" ${STORM_IMG}></i>`).join('')}</span>` : ''}${spine(i)}` : '');
+  const damp = (i: number) => (storm ? `<i class="sheen" style="${mask(`foe-${f0.foes[i].kind}`)}"></i><span class="drips">${'<i></i>'.repeat(5)}</span>${kindOf(i).charge ? `<span class="arcs">${Array.from({ length: ARCS }, (_, n) => vein(f0.foes[i].kind, n, `ar ar${n}`)).join('')}</span>` : ''}${spine(i)}` : '');
   /** 얼굴 위의 먹구름 */
-  const nimbus = storm ? `<i class="omen"><i class="cl" ${STORM_IMG}></i><i class="cl b" ${STORM_IMG}></i><i class="fl" ${STORM_IMG}></i></i><span class="jolt"></span>` : '';
+  const nimbus = storm ? `<i class="omen" style="--gloom:url(${src('gloom')})"><i class="cl"></i><i class="fl"></i></i><span class="jolt"></span>` : '';
   /** 갈라진 몸은 좌우를 뒤집고 조금 작다. 이어 하기에서도 같은 종류의 앞 번호가 있으면 그렇게 선다 */
   const twin = (i: number) => prism && kindOf(i).split && f0.foes.some((e, k) => k < i && e.kind === f0.foes[i].kind);
   const lordly = (i: number) => boss && i === chief;
@@ -714,13 +720,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       return;
     }
     if (boss && spined) {
-      // 날개와 꼬리 끝까지 화면 안에 들고, 좁은 화면에서는 꼬리만 밖으로 나간다. 이름과 할 일 아래의 하늘에 떠 있다
+      // 날개와 꼬리 끝까지 화면 안에 들고, 좁은 화면에서는 날개 끝만 조금 걸친다. 이름과 할 일 아래의 하늘에 떠 있다
       const low1 = all < 500;
       const [aw, ah] = art[chief];
       const top0 = low1 ? 24 : tall ? 178 : 96;
       const foot = low1 ? 10 : 40;
-      const h = Math.min(ah, (H - top0 - foot) / (1 + spined.lift), ((tall ? 1.42 : 0.97) * W * ah) / aw);
-      place(chief, h, tall ? 0.63 : low1 ? 0.58 : 0.5, foot + h * spined.lift + Math.max(0, H - top0 - foot - h * (1 + spined.lift)) * (tall ? 0.5 : 0.3));
+      const h = Math.min(ah, (H - top0 - foot) / (1 + spined.lift), ((tall ? 1.16 : 0.97) * W * ah) / aw);
+      place(chief, h, tall ? 0.53 : low1 ? 0.58 : 0.5, foot + h * spined.lift + Math.max(0, H - top0 - foot - h * (1 + spined.lift)) * (tall ? 0.5 : 0.3));
       const p = planOf(chief);
       p.style.left = tall || low1 ? '' : `${Math.round(Math.min(W - 150, W * 0.5 + (h * aw) / ah * 0.32))}px`;
       p.style.top = tall || low1 ? '' : '66px';
@@ -2187,10 +2193,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           break;
         }
         case 'drum': {
-          cue('trip_drum');
           const beat = { transform: 'translateY(5px) scale(1.06, .93)' };
           timed(art, [STILL, { transform: 'translateY(-10px) scale(.98, 1.05)', offset: 0.18 }, { ...beat, offset: 0.34 }, { transform: 'translateY(-6px)', offset: 0.55 }, { ...beat, offset: 0.7 }, STILL], 560);
-          await wait(170);
+          await wait(110);
+          cue('trip_drum');
+          await wait(60);
           stage()?.drummed(artBox(e.i));
           quake('mid');
           await wait(200);
@@ -2208,14 +2215,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           raked = false;
           const lord = lordly(e.i);
           if (stage()) {
+            const rise = (spined && lord ? SPINE_MS : SWELL_MS) - BURST_MS;
+            window.setTimeout(() => !gone() && cue('trip_discharge'), rise);
             if (spined && lord) await kindle(e.i);
             else {
               stage()!.swelling(artBox(e.i), SWELL_MS);
               timed(art, [STILL, ...[3, -4, 5, -6, 7, -7].map((x, k) => ({ transform: `translateX(${x}px) scale(${1 - k * 0.012}, ${1 - k * 0.008})` })), { transform: 'scale(.93, .95)' }], SWELL_MS);
               await wait(SWELL_MS);
             }
-          }
-          cue('trip_discharge');
+          } else cue('trip_discharge');
           if (stage()) {
             raked = true;
             stage()!.discharged(artBox(e.i), lord);
