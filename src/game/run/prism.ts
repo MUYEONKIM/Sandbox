@@ -363,7 +363,7 @@ export const RUN_PRISM = {
     ],
     paths: [[[25.02, 11.4], [20, 11.6], [15.99, 11.4], [13.6, 11.4]], [[24.98, 10.6], [20, 10.8], [16.01, 10.6], [13.6, 10.6]]],
     soils: [['stone', 7.6, 11, 3], ['grass', 17, 4.6, 3.4], ['grass', 17, 17.6, 3.4]],
-    hues: [{ color: 0x34c4bc, power: 0.95, half: 1.8, line: [[6.6, 5], [5, 8]] }, { color: 0x34c4bc, power: 0.9, half: 1.8, line: [[5, 14.6], [6.6, 17.6]] }, { color: 0x34c4bc, power: 0.6, half: 1.5, line: [[13.4, 11]] }, { color: 0x5464f0, power: 0.9, half: 3, line: [[15, 2], [20, 4]] }, { color: 0x5464f0, power: 0.9, half: 3, line: [[15, 20], [20, 18]] }, { color: 0x5464f0, power: 0.5, half: 2, line: [[22, 8]] }],
+    hues: [{ color: 0x9db4dc, power: 0.7, half: 2.2, line: [[7.6, 10.8]] }, { color: 0x34c4bc, power: 0.95, half: 1.8, line: [[6.6, 5], [5, 8]] }, { color: 0x34c4bc, power: 0.9, half: 1.8, line: [[5, 14.6], [6.6, 17.6]] }, { color: 0x34c4bc, power: 0.6, half: 1.5, line: [[13.4, 11]] }, { color: 0x5464f0, power: 0.9, half: 3, line: [[15, 2], [20, 4]] }, { color: 0x5464f0, power: 0.9, half: 3, line: [[15, 20], [20, 18]] }, { color: 0x5464f0, power: 0.5, half: 2, line: [[22, 8]] }],
     props: [{ sprite: 'land/pr-glasschest-x', x: 7, y: 8, w: 1, d: 1 }, { sprite: 'land/pr-glasschest-x', x: 7, y: 10, w: 1, d: 1 }, { sprite: 'land/pr-glasschest-x', x: 7, y: 12, w: 1, d: 1 }],
     trees: [
       ...at('ruin/pr-stub', [13, 9], [13, 12], [9, 9], [9, 12]),
