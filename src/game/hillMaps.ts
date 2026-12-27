@@ -408,6 +408,9 @@ export function builtCells({ built }: Pick<HillMap, 'built'>, size: number): Uin
 /** 글자 지도를 담는 정사각형 틀의 한 변(칸): 줄 수와 가장 긴 줄 가운데 큰 쪽 */
 export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
 
+/** 빛버섯의 꺼진 그림. 빛버섯이 아니면 null */
+export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsWith('ruin/fo-glow-') ? (`${sprite}-off` as SpriteName) : null);
+
 /**
  * 처음에 읽지 않았을 수 있어 이 맵을 그리기 전에 있어야 하는 그림들: 대표 장소와 유적(land/, ruin/. 다른 방향 그림은 읽는 쪽의 spriteViews가 더함),
  * 늘 눈이 깊은 맵은 내리는 눈과 세워 둔 것 모두(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음)
@@ -420,6 +423,8 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   city.push(...fairSprites(hillMap(id).fair));
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
+  // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
+  city.push(...trees.map(({ sprite }) => capOff(sprite)).filter((name): name is SpriteName => name !== null));
   const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

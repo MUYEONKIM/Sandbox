@@ -54,6 +54,8 @@ interface Lit {
   level: number;
   /** 늘 같은 진하기(모험 맵 등불). 없으면 시간대 진하기를 따른다. */
   fixedStrength?: number;
+  /** 켜고 끄는 고정 등이 지금 켜진 만큼(0~1). 없으면 늘 켜져 있다(setPower). */
+  power?: number;
 }
 
 /** 늘 켠 고정 빛 하나의 손잡이(Lights.addSteady) */
@@ -74,6 +76,12 @@ export interface LightHole {
 /** 등 빛 크기(웅덩이)로 정한 구멍 크기: 횃불(웅덩이 72)과 같으면 6, 작은 등은 3(제가 정한 것, 3~7) */
 function holeSixths(look: GlowLook) {
   return look.holeSize ?? Math.min(7, Math.max(3, Math.round((look.pool / GLOW_LOOKS.torch.pool) * 6)));
+}
+
+/** 켜진 만큼 줄인 구멍 크기. 거의 꺼졌으면 0(구멍 없음) */
+function litSixths({ look, power = 1 }: Lit) {
+  if (power === 1) return holeSixths(look);
+  return power < 0.15 ? 0 : Math.max(2, Math.round(holeSixths(look) * power));
 }
 
 interface PlayerLight {
@@ -187,14 +195,15 @@ export class Lights {
   enter(
     enabled: boolean,
     /** at이 있으면 빛의 땅 점(월드 픽셀)을 그 함수가 준다: 방향마다 자리가 다른 빛(농장 바깥 건물의 창). null이면 그 방향에서는 끈다. */
-    props: readonly { sprite: string; x: number; y: number; w?: number; d?: number; lift?: number; at?: () => { x: number; y: number } | null }[],
+    /** off면 꺼진 채로 놓는다(setPower로 켠다). */
+    props: readonly { sprite: string; x: number; y: number; w?: number; d?: number; lift?: number; at?: () => { x: number; y: number } | null; off?: boolean }[],
     indoor = false,
   ) {
     this.clear();
     this.enabled = enabled;
     this.indoor = indoor;
     if (!enabled) return;
-    for (const { sprite, x, y, w = 1, d = 1, lift = 0, at } of props) {
+    for (const { sprite, x, y, w = 1, d = 1, lift = 0, at, off } of props) {
       const spots = FIXED_LIGHTS[sprite];
       if (!spots) continue;
       ensureGlowTexture(this.scene);
@@ -205,9 +214,9 @@ export class Lights {
         const soft: number = look.soft ?? 1;
         const pool = soft > 0 ? this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL) : null;
         const halo = this.image(`halo:${spot.look}`, ground.x, ground.y - look.head, this.haloDepth);
-        this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: soft, level: -1 });
+        this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: soft, level: -1, ...(off && { power: 0 }) });
         this.fixedAt.push({ x, y, w, d, spot, lift, at });
-        if (ground !== FAR && look.hole !== false) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
+        if (ground !== FAR && look.hole !== false && !off) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(look) });
       });
     }
     this.setHoles([]);
@@ -278,10 +287,36 @@ export class Lights {
       const ground = at ? (at() ?? FAR) : fixedGround(x, y, w, d, spot, lift);
       lit.pool?.setPosition(ground.x, ground.y);
       lit.halo.setPosition(ground.x, ground.y - lit.look.head);
-      if (ground !== FAR && lit.look.hole !== false) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths: holeSixths(lit.look) });
+      const sixths = litSixths(lit);
+      if (ground !== FAR && lit.look.hole !== false && sixths) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths });
     });
     // 새 자리는 다음에 화면을 다시 볼 때(setView) 가린다.
     this.skipFixed(true);
+    this.setHoles(this.chosen);
+  }
+
+  /**
+   * 꺼진 채 놓은 고정 등(enter의 off)을 켜고 끈다. power는 0~1이고 빛은 다음 깜빡임 타이머(0.1초)에 바뀐다.
+   * 밤 덮개의 구멍은 크기 계단이 달라질 때만 다시 만든다.
+   */
+  setPower(x: number, y: number, power: number) {
+    let changed = false;
+    this.fixedAt.forEach((at, i) => {
+      if (at.x !== x || at.y !== y) return;
+      const lit = this.fixed[i];
+      const before = litSixths(lit);
+      lit.power = power;
+      lit.level = -1;
+      if (litSixths(lit) !== before) changed = true;
+    });
+    if (!changed) return;
+    this.fixedHoles.length = 0;
+    this.fixedAt.forEach(({ x: fx, y: fy, w, d, spot, lift, at }, i) => {
+      const lit = this.fixed[i];
+      const ground = at ? (at() ?? FAR) : fixedGround(fx, fy, w, d, spot, lift);
+      const sixths = litSixths(lit);
+      if (ground !== FAR && lit.look.hole !== false && sixths) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths });
+    });
     this.setHoles(this.chosen);
   }
 
@@ -595,7 +630,7 @@ export class Lights {
       const level = Math.round(s * 3);
       if (!all && level === lit.level) return;
       lit.level = level;
-      const k = (lit.fixedStrength ?? strength) * (1 - (lit.look.flicker * level) / 3);
+      const k = (lit.fixedStrength ?? strength) * (lit.power ?? 1) * (1 - (lit.look.flicker * level) / 3);
       lit.halo.setAlpha(k);
       lit.pool?.setAlpha(k * lit.poolAlpha);
     };
