@@ -242,7 +242,7 @@ export const RUN_CLIFF = {
     paths: [[[11.2, 24], [11.2, 17.99], [11.4, 14.04], [10.78, 11.93], [7.99, 11.9]], [[12, 24], [12, 18.01], [12.2, 13.96], [11.22, 11.27], [8.01, 11.1]]],
     plazas: [{ x: 7.9, y: 11.5, r: 1.9 }],
     soils: [['stone', 16, 11, 2.6], ['stone', 12.6, 11, 1.6], ['gravel', 7, 14.6, 2], ['gravel', 7, 8.4, 2], ['grass', 9, 3, 2.4], ['grass', 17, 5.4, 2.4], ['grass', 16, 17, 2.6]],
-    props: [{ sprite: 'land/cl-cairn', x: 16, y: 10, w: 2, d: 2 }, { sprite: 'land/cl-bluff-x', x: 1, y: 19, w: 3, d: 4 }, { sprite: 'land/cl-chain', x: 14, y: 18, w: 3, d: 1 }, { sprite: 'land/cl-chain', x: 6, y: 21, w: 3, d: 1 }, { sprite: 'land/cl-chain-x', x: 1, y: 13, w: 1, d: 3 }],
+    props: [{ sprite: 'land/cl-bell', x: 16, y: 10, w: 2, d: 2 }, { sprite: 'land/cl-bluff-x', x: 1, y: 19, w: 3, d: 4 }, { sprite: 'land/cl-chain', x: 14, y: 18, w: 3, d: 1 }, { sprite: 'land/cl-chain', x: 6, y: 21, w: 3, d: 1 }, { sprite: 'land/cl-chain-x', x: 1, y: 13, w: 1, d: 3 }],
     trees: [
       ...at('ruin/cl-boulder', [6, 7], [6, 16], [7, 18], [11, 1], [2, 3], [9, 4], [7, 5], [1, 6], [2, 10], [2, 11], [2, 14]),
       ...at('ruin/cl-rubble', [5, 8], [7, 15], [5, 14], [11, 2], [1, 7], [7, 7], [0, 8], [19, 9], [16, 15], [8, 16]),
@@ -262,7 +262,7 @@ export const RUN_CLIFF = {
     tall: [
       ...at('ruin/cl-grass-b', [9, 1], [7, 3], [12, 3], [13, 4], [15, 4], [16, 5], [17, 5], [1, 9], [3, 10], [17, 12], [17, 14], [15, 15], [17, 15], [16, 16], [14, 17], [17, 17], [0, 18], [5, 18], [8, 19]),
     ],
-    run: { enter: { at: [12, 11], face: [-1, 0] }, foe: { at: [7, 11], r: 0 }, knell: { at: [16, 10], sprite: 'land/cl-cairn', struck: 'land/cl-cairn', stand: [15, 11], wall: [[5, 10], [5, 11], [5, 12]] } },
+    run: { enter: { at: [12, 11], face: [-1, 0] }, foe: { at: [7, 11], r: 0 }, knell: { at: [16, 10], sprite: 'land/cl-bell', struck: 'land/cl-bell-struck', stand: [15, 11], wall: [[5, 10], [5, 11], [5, 12]] } },
     storm: { glow: [[20, -20, 18]], walls: [{ side: 'west', from: -26, to: 48 }] },
   }),
   /** 솟는 바람을 두 번 갈아타고 오르는 높은 턱의 상자 */
@@ -343,7 +343,7 @@ export const RUN_CLIFF = {
     ],
     paths: [[[12.2, 23.01], [12, 17.03], [11.4, 13.05], [11.1, 10.45]], [[13, 22.99], [12.8, 16.97], [12.2, 12.95], [11.9, 10.35]]],
     soils: [['stone', 11.5, 9, 3], ['dirt', 17, 9, 2.2], ['grass', 7, 14.6, 2.4], ['grass', 17, 14.6, 2.4]],
-    props: [{ sprite: 'land/o-arcade', x: 8, y: 7, w: 7, d: 1 }, { sprite: 'land/r-chest-wood', x: 9, y: 7, w: 1, d: 1 }, { sprite: 'land/r-chest-iron', x: 11, y: 7, w: 1, d: 1 }, { sprite: 'land/r-chest-stone', x: 13, y: 7, w: 1, d: 1 }, { sprite: 'land/cl-crag', x: 1, y: 6, w: 3, d: 3 }, { sprite: 'land/cl-chain', x: 16, y: 16, w: 3, d: 1 }, { sprite: 'land/cl-chain', x: 6, y: 18, w: 3, d: 1 }],
+    props: [{ sprite: 'land/cl-gantry', x: 8, y: 7, w: 7, d: 1 }, { sprite: 'land/cl-load-wood', x: 9, y: 7, w: 1, d: 1 }, { sprite: 'land/cl-load-iron', x: 11, y: 7, w: 1, d: 1 }, { sprite: 'land/cl-load-stone', x: 13, y: 7, w: 1, d: 1 }, { sprite: 'land/cl-crag', x: 1, y: 6, w: 3, d: 3 }, { sprite: 'land/cl-chain', x: 16, y: 16, w: 3, d: 1 }, { sprite: 'land/cl-chain', x: 6, y: 18, w: 3, d: 1 }],
     trees: [
       ...at('ruin/cl-lamp-b', [6, 8], [15, 14]),
       ...at('ruin/cl-lamp-a', [17, 10]),
@@ -362,7 +362,7 @@ export const RUN_CLIFF = {
     tall: [
       ...at('ruin/cl-grass-b', [11, 6], [13, 6], [14, 8], [7, 10], [3, 11], [5, 13], [8, 14], [7, 16], [15, 16]),
     ],
-    run: { enter: { at: [11, 10], face: [0, -1] }, hoist: { chains: [34, 34, 34] }, chests: [{ at: [9, 7], stand: [9, 8] }, { at: [11, 7], stand: [11, 8] }, { at: [13, 7], stand: [13, 8] }] },
+    run: { enter: { at: [11, 10], face: [0, -1] }, hoist: { link: 'land/cl-hoist-chain', chains: [17, 17, 15] }, chests: [{ at: [9, 7], stand: [9, 8] }, { at: [11, 7], stand: [11, 8] }, { at: [13, 7], stand: [13, 8] }] },
     storm: { glow: [[24, -12, 18]], walls: [{ side: 'west', from: -24, to: 42 }] },
   }),
   /** 벼랑 끝에 멈춰 선 낡은 승강기 */

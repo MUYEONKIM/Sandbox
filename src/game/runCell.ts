@@ -10,7 +10,7 @@ import { npcBubbleMs } from './npcs';
 import type { PlainMobs } from './plainMobs';
 import { GLIDE_MS, LAND_AT, PlainGusts } from './plainGusts';
 import type { PlaySpot } from './plays';
-import { mid, type LandTricks, type Trick } from './run/trick';
+import { groundChest, mid, type LandTricks, type Trick } from './run/trick';
 import type { RunCell as Cell, RunMapId, RunSpots, RunThing } from './runMaps';
 import { RunFx, type RunProp } from './runProps';
 import type { RunHost } from './runTrip';
@@ -366,7 +366,7 @@ export class RunCell {
   private openArt(i: number): SpriteName {
     const [x, y] = this.spots.chests![i].at;
     const shut = hillMap(this.host.map() as RunMapId).props!.find((p) => p.x === x && p.y === y)!.sprite;
-    return shut.replace(/(-x)?$/, '-open$1') as SpriteName;
+    return groundChest(shut).replace(/(-x)?$/, '-open$1') as SpriteName;
   }
 
   private lid(prop: RunProp | undefined, i: number) {

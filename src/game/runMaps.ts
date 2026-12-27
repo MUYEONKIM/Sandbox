@@ -71,8 +71,8 @@ export interface RunSpots {
   knell?: { at: RunCell; sprite: RunThing['sprite']; struck: RunThing['sprite']; stand: RunCell; wall: readonly RunCell[] };
   /** 솟는 바람의 짝들(차례대로): spots.lift와 같은 자리 */
   lift?: readonly { low: RunCell; high: RunCell }[];
-  /** 상자마다 매달린 쇠사슬의 길이(px): chests와 같은 차례 */
-  hoist?: { chains: readonly number[] };
+  /** 매단 짐: 도르래에서 짐의 고리까지 쇠사슬의 길이(px, chests와 같은 차례)와 더 늘일 때 쓰는 쇠사슬 그림 */
+  hoist?: { link: RunThing['sprite']; chains: readonly number[] };
   /** 물결이 차례로 도는 물 칸들(한 바퀴, 끝에서 처음으로 이어진다). 칸마다 바로 옆에 걸을 수 있는 땅이 있다. foe.at은 그 가운데 들어서는 칸에서 가까운 물 칸이다. */
   ripple?: { water: readonly RunCell[] };
   /** 물막이: 놓인 자리(두 칸의 위쪽 귀퉁이), 닫힌 그림(맵의 props에 서 있다)과 열린 그림, 돌리는 사람이 서는 칸, 물이 빠질 칸들 */

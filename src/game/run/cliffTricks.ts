@@ -1,5 +1,8 @@
+import { ensureSprites, spriteViews } from '../../art/sprites';
 import { sound } from '../../sound/engine';
-import { isAt, mid, type LandTricks, type Trick, type TrickDesk } from './trick';
+import { hillMap } from '../hillMaps';
+import type { RunMapId } from '../runMaps';
+import { groundChest, isAt, mid, type LandTricks, type Trick, type TrickDesk } from './trick';
 
 /** 벼랑길의 기믹: 내려앉는 그림자, 돌종의 울림, 솟는 바람, 매단 짐 */
 
@@ -10,9 +13,9 @@ const STONE_H = 150;
 const AFTER_MS = 320;
 const SWING_MS = 170;
 
-/** 매단 짐: 떠 있는 높이, 고르지 않은 것이 올라가는 높이(px), 오르내리는 때(ms), 흔들리는 빠르기 */
-const HANG = 14;
-const RAISED = 34;
+/** 매단 짐: 내려앉기까지의 높이(그림 맨 아래의 빈 줄), 고르지 않은 것이 올라가는 높이(px), 오르내리는 때(ms), 흔들리는 빠르기 */
+const DOWN = 10;
+const RAISED = 14;
 const HOIST_MS = 720;
 const SWAY_MS = 620;
 
@@ -96,9 +99,12 @@ function knell(desk: TrickDesk, bell: NonNullable<TrickDesk['spots']['knell']>):
 }
 
 /** 하나를 내리면 나머지 둘은 올라간다 */
-function hoist(desk: TrickDesk, chains: readonly number[]): Trick {
+function hoist(desk: TrickDesk, { link, chains }: NonNullable<TrickDesk['spots']['hoist']>): Trick {
   const { host, fx, spots } = desk;
-  const loads = spots.chests!.map(({ at }, i) => fx.hang(host.prop(...at)!, ...at, chains[i], HANG));
+  const loads = spots.chests!.map(({ at }, i) => fx.hang(host.prop(...at)!, ...at, chains[i], link));
+  /** 내려온 짐은 땅에 선 상자가 된다 */
+  const box = (i: number) => groundChest(hillMap(host.map() as RunMapId).props!.find(({ x, y }) => x === spots.chests![i].at[0] && y === spots.chests![i].at[1])!.sprite);
+  void ensureSprites(loads.flatMap((_, i) => spriteViews(box(i))));
   let idle = true;
   return {
     update(now) {
@@ -108,19 +114,20 @@ function hoist(desk: TrickDesk, chains: readonly number[]): Trick {
       idle = false;
       loads.forEach((load) => load.sway(0));
       sound.play('run_chain');
-      void loads[i].to(HANG - 3, 120);
+      void loads[i].to(-2, 120);
     },
     async choose(i, lid, quiet) {
       idle = false;
       const ms = quiet ? 0 : HOIST_MS;
-      const moves = loads.map((load, k) => load.to(k === i ? 0 : RAISED, ms));
+      const moves = loads.map((load, k) => load.to(k === i ? -DOWN : RAISED, ms));
       if (!quiet) {
         window.setTimeout(() => desk.alive() && sound.play('run_chain'), HOIST_MS / 3);
-        await Promise.all(moves);
+        await Promise.all([...moves, ensureSprites(spriteViews(box(i)))]);
         if (!desk.alive()) return;
         const [x, y] = spots.chests![i].at;
         fx.dust(x + 0.5, y + 0.5, 4, 0.8);
       }
+      loads[i].land(box(i), quiet);
       lid();
     },
   };
@@ -134,7 +141,7 @@ export const CLIFF_TRICKS: LandTricks = {
     if (kind !== 'chest') return null;
     // 솟는 바람을 두 번 갈아타야 닿는 턱의 상자. 타는 것은 runCell.ts가 한다.
     if (spots.lift) return { lucky: () => true };
-    return spots.hoist ? hoist(desk, spots.hoist.chains) : null;
+    return spots.hoist ? hoist(desk, spots.hoist) : null;
   },
   roam: (spots, name) => (name === 'dive' && spots.dive ? { fly: true, perch: spots.dive.spots } : undefined),
 };

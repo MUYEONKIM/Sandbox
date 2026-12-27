@@ -30,16 +30,16 @@ export interface FxHost {
 
 /** 쇠사슬에 매단 짐 하나 */
 export interface Load {
-  /** 땅에서 이만큼(px) 뜨게 한다. ms가 0이면 바로 */
+  /** 매달린 자리에서 이만큼(px) 오르거나(양수) 내린다. ms가 0이면 바로 */
   to(up: number, ms: number): Promise<void>;
   /** 옆으로 이만큼(px) 비켜 있다. 값이 바뀔 때만 옮긴다 */
   sway(dx: number): void;
+  /** 땅에 내려 쇠사슬을 푼다. 물건은 이 그림으로 바뀐다. quiet면 바로 */
+  land(art: SpriteName, quiet: boolean): void;
 }
 
 const RING = 'run-ring';
 const STONES = 'run-stones';
-const LINKS = 'run-links';
-const LINKS_H = 160;
 const CHAIN = 'run-chain';
 const GLOW = 'run-glow';
 const BUNDLE = 'run-bundle';
@@ -124,17 +124,6 @@ const stonesArt = (scene: Phaser.Scene) =>
       rects(g, '#373b49', [[x + 3, y + h - 4, w - 5, 3]]);
     });
   });
-/** 곧게 늘어진 쇠사슬(7 × 160) */
-const linksArt = (scene: Phaser.Scene) =>
-  canvas(scene, LINKS, 7, LINKS_H, (g) => {
-    for (let y = 0; y < LINKS_H; y += 8) {
-      rects(g, '#17151a', [[0, y, 7, 6], [2, y + 5, 3, 4]]);
-      rects(g, '#8d929d', [[1, y + 1, 5, 4], [3, y + 5, 1, 3]]);
-      rects(g, '#d5d9e0', [[1, y + 1, 4, 1]]);
-      rects(g, '#17151a', [[3, y + 2, 1, 2]]);
-    }
-  });
-
 export class RunFx {
   /** 떠 있는 그림과, 화면을 돌린 뒤 제자리에 다시 놓는 법 */
   private readonly live = new Map<Phaser.GameObjects.Image, (() => void) | null>();
@@ -331,46 +320,63 @@ export class RunFx {
     await first;
   }
 
-  /** 물건을 땅에서 up(px)만큼 띄워 길이 long(px)의 쇠사슬에 매단다. 쇠사슬의 위 끝은 그대로 있고 짐이 오르내린다 */
-  hang(prop: RunProp, x: number, y: number, long: number, up: number): Load {
+  /** 쇠사슬에 매단 짐(그림의 맨 위 chain px이 쇠사슬이고 맨 아래는 떠 있는 만큼 비어 있다). 내리면 위에 link를 잇고, 올리면 오른 만큼 위를 잘라 쇠사슬의 위 끝이 그대로 있다 */
+  hang(prop: RunProp, x: number, y: number, chain: number, link: SpriteName): Load {
     const { scene } = this.host;
-    const chain = this.add(linksArt(scene), x + 0.5, y + 0.5).setOrigin(0.5, 0);
+    const line = this.add(this.host.texture(link), x + 0.5, y + 0.5).setOrigin(0.5, 0).setVisible(false);
     this.add('jump-shadow', x + 0.5, y + 0.5, { layer: -0.5 }).setScale(1.5).setAlpha(0.8);
-    const v = { up, dx: 0 };
+    const v = { up: 0, dx: 0, line: 0 };
     let base: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+    let top = { x: 0, y: 0 };
+    let freed = false;
     let last = '';
     const draw = () => {
-      const [first] = base;
-      if (!first) return;
       const lift = Math.round(v.up);
-      const now = `${lift},${v.dx}`;
+      const long = Math.round(freed ? v.line : Math.max(0, -lift));
+      const now = `${lift},${v.dx},${long}`;
       if (now === last) return;
       last = now;
-      for (const { image, x: bx, y: by } of base) if (image.active) image.setPosition(bx + v.dx, by - lift);
-      const left = Math.min(...base.map((b) => b.x));
-      const wide = first.image.texture.getSourceImage().width;
-      const len = Math.max(0, Math.min(LINKS_H, long + up - lift));
-      chain.setCrop(0, LINKS_H - len, 7, len).setPosition(Math.round(left + wide / 2) + v.dx, first.y - lift - LINKS_H + 1);
+      if (!freed)
+        for (const { image, x: bx, y: by } of base) {
+          if (!image.active) continue;
+          image.setPosition(bx + v.dx, by - lift);
+          if (lift > 0) image.setCrop(0, lift, image.width, image.height - lift);
+          else if (image.isCropped) image.setCrop();
+        }
+      line.setVisible(long > 0).setCrop(0, 0, line.width, long).setPosition(top.x, top.y);
     };
     const place = () => {
       prop.relay();
       base = prop.images().map((image) => ({ image, x: image.x, y: image.y }));
-      if (base.length) chain.setDepth(Math.max(...base.map(({ image }) => image.depth)) + 0.01);
       last = '';
+      if (!freed && base.length) {
+        const { image } = base[0];
+        top = { x: Math.round(Math.min(...base.map((b) => b.x)) + image.texture.getSourceImage().width / 2), y: base[0].y };
+        line.setDepth(Math.max(...base.map((b) => b.image.depth)) + 0.01);
+      }
       draw();
     };
     place();
-    this.live.set(chain, place);
+    this.live.set(line, place);
+    const to = async (up: number, ms: number) => {
+      scene.tweens.killTweensOf(v);
+      if (ms) await this.tween({ targets: v, up, duration: ms, ease: 'Sine.easeInOut', onUpdate: () => line.active && draw() });
+      v.up = up;
+      if (line.active) draw();
+    };
     return {
-      to: async (to, ms) => {
-        scene.tweens.killTweensOf(v);
-        if (ms) await this.tween({ targets: v, up: to, duration: ms, ease: 'Sine.easeInOut', onUpdate: () => chain.active && draw() });
-        v.up = to;
-        if (chain.active) draw();
-      },
+      to,
       sway: (dx) => {
         v.dx = dx;
         draw();
+      },
+      land: (art, quiet) => {
+        for (const { image } of base) if (image.active && image.isCropped) image.setCrop();
+        freed = true;
+        v.line = quiet ? 0 : chain - v.up;
+        prop.art(art);
+        draw();
+        if (!quiet) void this.tween({ targets: v, line: 0, duration: 260, ease: 'Quad.easeIn', onUpdate: () => line.active && draw() });
       },
     };
   }

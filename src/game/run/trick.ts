@@ -1,3 +1,4 @@
+import type { SpriteName } from '../../art/sprites';
 import type { SpotKey } from '../../net/plains';
 import type { HillSpots } from '../hillMaps';
 import type { PlainMobs } from '../plainMobs';
@@ -72,3 +73,5 @@ export const landTricks = (land: string): Promise<LandTricks | null> => LANDS[la
 /** 두 칸 넓이 자리의 가운데 */
 export const mid = ([x, y]: Cell) => ({ x: x + 1, y: y + 1 });
 export const isAt = (t: Tile, [x, y]: Cell) => t.x === x && t.y === y;
+/** 매달려 있던 상자가 땅에 내려섰을 때의 그림. 다른 상자는 그대로다 */
+export const groundChest = (sprite: SpriteName) => sprite.replace('cl-load-', 'r-chest-') as SpriteName;
