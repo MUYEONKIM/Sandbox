@@ -1,3 +1,4 @@
+import { STOP_MOST } from './feel';
 import { SHEET, SHEET_SIZE } from './vfxSheet';
 import { src } from './kit';
 
@@ -58,8 +59,10 @@ export interface Vfx {
   /** 잃어버린 뒤에는 false */
   ok(): boolean;
   add(s: Spark): void;
-  /** 맞는 순간의 멈춤 */
-  hold(ms: number): void;
+  /** 맞는 순간의 멈춤. after만큼 지나 그림이 커진 때에 멈춘다 */
+  hold(ms: number, after?: number): void;
+  /** 멈춰 있으면 바로 푼다(다음 기술이 시작될 때) */
+  free(): void;
   /** 건너뛰기: 남은 것은 빨리 감고, 아직 나오지 않은 것은 버린다 */
   rush(): void;
   size(w: number, h: number): void;
@@ -132,6 +135,9 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   let quads = 0;
   let clock = 0;
   let held = 0;
+  /** 이어서 멈춰 있던 동안과 다음에 멈출 때 */
+  let stuck = 0;
+  let next: { at: number; ms: number } | null = null;
   let rate = 1;
   let before = 0;
   let frame = 0;
@@ -268,7 +274,14 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     dt = Math.min(50, dt);
     const stay = Math.min(held, dt);
     held -= stay;
-    clock += (dt - stay) * rate;
+    stuck = stay ? stuck + stay : 0;
+    let go = (dt - stay) * rate;
+    if (next && clock + go >= next.at) {
+      go = Math.max(0, next.at - clock);
+      held = Math.max(held, Math.min(next.ms, STOP_MOST - stuck));
+      next = null;
+    }
+    clock += go;
     quads = 0;
     let n = 0;
     for (const s of live) {
@@ -290,7 +303,8 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   }
   function sleep() {
     cancelAnimationFrame(frame);
-    frame = before = slow = held = 0;
+    frame = before = slow = held = stuck = 0;
+    next = null;
     rate = 1;
     canvas.style.visibility = 'hidden';
   }
@@ -320,13 +334,17 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       live.push({ ...s, t0: clock + (s.wait ?? 0) });
       wake();
     },
-    hold(ms) {
-      if (live.length) held = Math.max(held, ms);
+    hold(ms, after = 0) {
+      if (live.length) next = { at: clock + after, ms };
+    },
+    free() {
+      held = 0;
+      next = null;
     },
     rush() {
       live = live.filter((s) => s.t0 <= clock);
       rate = 2.4;
-      held = 0;
+      this.free();
     },
     size(w, h) {
       if (w === W && h === H) return;
