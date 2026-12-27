@@ -57,10 +57,21 @@ const STONE: Hue = [0xf4f0e8, 0x6c6a78];
 const RUBBLE: Hue = [0xc8c4cc, 0x4a4858];
 const OCHRE: Hue = [0xfff0b0, 0xb8821e];
 const STEEL: Hue = [0xf4fbff, 0x5a86c8];
+const IRONLIGHT = STEEL;
 const GUSTY: Hue = [0xf0ffff, 0x4fa8a8];
+/** 사람마다의 빛: 나, 첫 동료, 둘째 동료(style.css의 --l0~2와 같은 빛깔) */
+const LIGHTS: Hue[] = [[0xfffbe0, 0xf4b41e], [0xffe6de, 0xf23e30], [0xe8f6ff, 0x3a86f6]];
+/** 빨강에서 보라까지 */
+const SEVEN: Hue[] = [[0xffe2dc, 0xee3e32], [0xffeed4, 0xf08426], [0xfffcd4, 0xe6c02a], [0xe6ffe2, 0x36bc58], [0xdefcff, 0x28b0d8], [0xe2e8ff, 0x4660f0], [0xf6e2ff, 0xa046ea]];
+const WHITE: Hue = [0xffffff, 0xe6e8ff];
+const PANE: Hue = [0xffffff, 0x96a6e6];
+/** 밤 들판에서 뒤에 까는 어둠 */
+const INKY: Hue = [0x0c0a20, 0x060512];
 /** 깃털과 살갗의 빛깔: 적마다 */
 const COATS: Record<string, Hue> = {
   vulture: [0xfff6e6, 0xa08464], harpy: [0xf0e6ff, 0x7e66bc], bats: [0xffd0a8, 0xa2441e], harpyqueen: [0xffe6ea, 0x9a2442], griffin: [0xffffff, 0x6f8cc4],
+  prismslime: [0xffe4ff, 0xa83cc8], scorpion: [0xffe0d8, 0xc81c34], mantis: [0xeaffdc, 0x38b04c], mirrorwraith: [0xffffff, 0x7f94c8], duelist: [0xeafffa, 0x32a898], lightserpent: [0xf4eaff, 0x7e5cd8], lampbearer: [0xfff4c4, 0xe8861c], prismist: [0xffffff, 0xb8b0d0],
+  gazer: [0xffe4ea, 0xe0184a], porcupine: [0xfff2c0, 0xe8841a], colossus: [0xe6eaff, 0x3448e0], mirrorwitch: [0xffeefa, 0xa05c94], qilin: [0xffffff, 0xa8a4e0],
   gargoyle: [0xffd4b4, 0xa03c28], golem: [0xc8ffff, 0x2c7c94], sentinel: [0xffe6b0, 0xa8762c], ram: [0xfff4e0, 0x9a7e5c], raider: [0xffd8c8, 0xb03426],
 };
 const coat = (kind: string) => COATS[kind] ?? STONE;
@@ -78,6 +89,9 @@ const LEAF1 = 0, LEAF5 = 1, THORN = 2, SCRAP = 3, SPLINTER = 4, SPRIG = 5;
 
 /** grit 그림의 칸 */
 const QUILL = 0, DOWN = 1, FLINT = 2, PLATE = 3, BOULDER = 4, WISP = 5;
+
+/** glass 그림의 칸 */
+const NEEDLE = 0, BROKEN = 1, BARB = 2, BLOOM = 3, GEM = 4, GOO = 5;
 
 /** 묶는 것: 거미줄과 덩굴 */
 export type Tie = 'web' | 'vine';
@@ -105,7 +119,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
 
   // ── 조각들 ──
   /** 사방으로 튀는 것들. dir과 wide는 도 */
-  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number; art?: 'bits' | 'chips' | 'grit' } = {}) {
+  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number; art?: 'bits' | 'chips' | 'grit' | 'glass' } = {}) {
     const { art = 'bits', dir = -90, wide = 360, fast = [220, 760], g = 900, big = [26, 66], ms = [420, 820], along = false, wait = 0, cover = 0.85, from = 10, drag = 2.2 } = o;
     for (let i = 0; i < Math.round(n * dense); i++) {
       const a = ((dir + rnd(-wide / 2, wide / 2)) * Math.PI) / 180;
@@ -116,7 +130,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     }
   }
   /** 떠오르거나 내리는 것들: 자리는 네모 안 */
-  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number]; art?: 'bits' | 'chips' | 'grit' } = {}) {
+  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number]; art?: 'bits' | 'chips' | 'grit' | 'glass' } = {}) {
     const { art = 'bits', vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70, g, fade = [0.2, 0.5] } = o;
     for (let i = 0; i < n; i++) {
       const w = rnd(...big);
@@ -644,10 +658,10 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       drift(14, [ASH, CURL], GHOST, { x: from.x, y: from.y, w: from.w * 1.6, h: from.h }, { vy: [-160, -40] });
     },
     /** 모두에게: 땅을 울리는 물결이나 튀는 독, 퍼지는 홀씨 */
-    all(from: Box, what: 'quake' | 'venom' | 'spore' | 'cold') {
+    all(from: Box, what: 'quake' | 'venom' | 'spore' | 'cold', own?: Hue) {
       const { W, floor } = view();
       const { x, y, z } = front();
-      const hue = what === 'quake' ? MOLTEN : what === 'cold' ? GHOST : VENOM;
+      const hue = own ?? (what === 'quake' ? MOLTEN : what === 'cold' ? GHOST : VENOM);
       if (what === 'quake') {
         for (let i = 0; i < 3; i++) put('ring', i ? DUST : hue, { n: i % 2, x: from.x, y: footOf(from), w: W * (1.2 + i * 0.35), h: floor * (0.34 + i * 0.1), ms: 640, wait: i * 70, grow: [0.15, 1.1], fade: [0, 0.5], cover: 0.8 });
         put('crest', DUST, { x, y: floor * 0.96, w: W * 1.4, h: floor * 0.42, ms: 700, wait: 90, grow: [0.5, 1.1], fade: [0, 0.6], cover: 0.85 });
@@ -1121,7 +1135,433 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
   } satisfies Record<string, Swoop>;
 
+  // ── 겹빛이 있는 전투의 적(art.ts prism). from은 때리는 적, k는 이어지는 공격의 몇 번째인지, kind는 적 ──
+  const glass = (n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: Parameters<typeof spray>[5] = {}) => spray(n, bit, hue, x, y, { art: 'glass', big: [28, 72], ...o });
+  /** 땅에서 솟는 유리 무리 하나 */
+  const crystal = (x: number, h: number, hue: Hue, o: { wait?: number; ms?: number; w?: number; a?: number } = {}) => put('crystals', hue, { x, y: view().floor + 24, foot: 0.97, w: o.w ?? h * 0.9, h, ms: o.ms ?? 720, wait: o.wait, a: o.a, flip: Math.random() < 0.5, grow: [0.35, 1.04], fade: [0.02, 0.35], cover: 0.95 });
+  /** 일곱 빛 고리가 겹쳐 퍼진다. flat이면 땅에 눕는다 */
+  function rainbow(x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number; flat?: boolean } = {}) {
+    const { wait = 0, ms = 640, flat = false, a = flat ? 0.45 : 0.72 } = o;
+    SEVEN.forEach((hue, i) => put(flat ? 'ring' : 'halo', hue, { x, y, w: w * (1.22 - i * 0.075), ms: ms - i * 16, wait: wait + i * 9, turn: flat ? 0 : i * 26, grow: [0.12, 1.12], fade: [0, 0.6], a, cover: 0.25 }));
+  }
+  const shaft = (hue: Hue, x: number, y: number, tx: number, ty: number, h: number, o: { wait?: number; ms?: number; wipe?: number; a?: number } = {}) => line(hue, x, y, tx, ty, h, { art: 'ray', ms: 400, wipe: 0.26, ...o });
+  const prism = {
+    /** 끈적한 몸이 화면을 덮친다 */
+    glob(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      shade(x, y, z * 1.2, z * 1.1, { ms: 520, a: 0.6, hue: INKY });
+      put('foe', hue, { n: 5, x, y: y - z * 0.1, w: z * 1.25, h: z * 1.25, ms: 640, vy: 160, grow: [0.45, 1.15], fade: [0.03, 0.45], cover: 0.95 });
+      put('foe', BLOOD, { n: 2, x, y: floor * 0.55, w: z, h: floor * 1.1, ms: 480, wait: 60, a: 0.6, fade: [0, 0.5], dry: 0.4 });
+      for (let i = 0; i < 4; i++) put('splash', i % 2 ? hue : SEVEN[(i * 2 + 1) % 7], { x: W * (0.14 + i * 0.24), y: floor * rnd(0.6, 0.9), w: z * 0.5, h: z * 0.62, ms: 560, wait: 40 + i * 36, fade: [0, 0.3], cover: 0.85 });
+      glass(16, GOO, hue, x, y, { along: true, fast: [320, 1100], g: 1300, wait: 40, big: [30, 76] });
+      glass(7, BROKEN, PANE, x, y, { fast: [300, 900], g: 1200, wait: 50 });
+    },
+    /** 꼬리 침이 위에서 내리꽂힌다 */
+    stinger(_f, k, kind) {
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const s = k % 2 ? -1 : 1;
+      shade(x, y, z * 1.2, z * 1.2, { ms: 560, a: 0.65, hue: INKY });
+      put('stinger', hue, { x: x + s * z * 0.75, y: y - z * 0.8, to: [x + s * z * 0.2, y - z * 0.12], flip: s < 0, w: z * 1.3, h: z * 1.3, ms: 560, grow: [0.8, 1.12], fade: [0.02, 0.4], cover: 0.97 });
+      flare(hue, x - s * z * 0.18, y + z * 0.26, z * 0.95, { wait: 60, ms: 340 });
+      boom(BLOOD, x - s * z * 0.18, y + z * 0.26, z * 0.85, { wait: 60, ms: 420 });
+      put('crack', hue, { x: x - s * z * 0.18, y: y + z * 0.3, w: z * 1.3, h: z * 0.44, ms: 700, wait: 60, turn: s * -18, grow: [0.4, 1.05], fade: [0, 0.55], cover: 0.85 });
+      glass(18, [NEEDLE, BROKEN], hue, x - s * z * 0.18, y + z * 0.24, { fast: [380, 1300], g: 900, wait: 60 });
+    },
+    /** 두 낫이 엇갈려 벤다 */
+    cross(_f, k, kind) {
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const s = k % 2 ? -1 : 1;
+      shade(x, y, z * 1.15, z, { ms: 400, a: 0.55, hue: INKY });
+      arc([5, 1, 3][k % 3], hue, x, y, z * 1.5, s * 36, { flip: s < 0, tall: 0.34, ms: 440 });
+      arc([5, 3, 1][k % 3], hue, x, y + z * 0.06, z * 1.4, s * -40, { flip: s > 0, tall: 0.3, wait: 45, ms: 440 });
+      boom(BLOOD, x, y, z * 0.6, { wait: 60, ms: 300 });
+      glass(12, [NEEDLE, BROKEN], hue, x, y, { fast: [420, 1300], g: 500, wait: 40 });
+    },
+    /** 거울 손톱이 할퀴고 자국마다 거울이 깨진다 */
+    scrape(_f, k, kind) {
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const s = k % 2 ? -1 : 1;
+      shade(x, y, z * 1.1, z, { ms: 440, a: 0.6, hue: INKY });
+      put('foe', hue, { n: 1, x, y, w: z * 1.25, h: z * 1.25, flip: s < 0, ms: 520, wipe: 0.25, turn: s * 8, fade: [0, 0.4], cover: 0.92 });
+      put('foe', BLOOD, { n: 1, x: x + s * 20, y: y + 16, w: z * 1.2, h: z * 1.2, flip: s < 0, ms: 560, wait: 50, wipe: 0.25, turn: s * 8, a: 0.6, fade: [0, 0.5] });
+      put('panes', PANE, { x, y, w: z * 1.15, h: z * 1.1, ms: 520, wait: 50, turn: rnd(-20, 20), grow: [0.4, 1.2], fade: [0, 0.5], a: 0.85, cover: 0.6 });
+      glass(14, [BROKEN, NEEDLE], PANE, x, y, { fast: [360, 1200], g: 900, wait: 50 });
+    },
+    /** 가는 칼끝이 찌르고 또 찌른다 */
+    lunge(from, k, kind) {
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const a = [0.4, 2.5, 5.4, 3.6, 1.4][k % 5];
+      const tx = x + Math.cos(a) * z * 0.2;
+      const ty = y + Math.sin(a) * z * 0.16;
+      shaft(hue, from.x - from.w * 0.4, from.y - from.h * 0.22, tx, ty, z * 0.2, { ms: 300 });
+      line([0xffffff, 0xffffff], tx + Math.cos(a) * z * 0.7, ty + Math.sin(a) * z * 0.6, tx - Math.cos(a) * z * 0.12, ty - Math.sin(a) * z * 0.1, z * 0.12, { ms: 280, wipe: 0.3 });
+      flare(hue, tx, ty, z * 0.62, { wait: 40, ms: 280 });
+      boom(BLOOD, tx, ty, z * 0.42, { wait: 50, ms: 260 });
+      glass(6, NEEDLE, hue, tx, ty, { fast: [360, 1000], g: 500, wait: 45, big: [24, 54] });
+    },
+    /** 긴 몸이 화면을 감고 조인다 */
+    squeeze(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      shade(W / 2, floor * 0.5, W, floor, { ms: 760, a: 0.65, hue: INKY });
+      for (let i = 0; i < 4; i++) put('scales', i % 2 ? hue : [0xffffff, hue[1]], { x: 0, y: 0, w: z * 0.24, ms: 760 - i * 30, wait: i * 40, wipe: 0.32, fade: [0.02, 0.3], cover: 0.97, path: (u, t) => {
+        const r = W * (0.72 - Math.min(1, t * 2.4) * 0.3);
+        const q = (i % 2 ? 1 - u : u) * Math.PI * 1.15 - 0.2;
+        return [x - Math.cos(q) * r, floor * (0.14 + i * 0.25) + Math.sin(q) * z * 0.16];
+      } });
+      boom(BLOOD, x, y, z * 0.95, { wait: 170, ms: 420 });
+      glass(12, GEM, hue, x, y, { fast: [280, 900], g: 600, wait: 170, big: [22, 50] });
+    },
+    /** 등불을 휘둘러 불빛이 쏟아진다 */
+    lamp(_f, k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const s = k % 2 ? -1 : 1;
+      shade(x, y, z * 1.2, z, { ms: 460, a: 0.6, hue: INKY });
+      arc(5, hue, x, y, z * 1.55, s * 18, { flip: s < 0, tall: 0.46, ms: 520 });
+      put('comet', MOLTEN, { x: x - s * z * 0.8, y: y - z * 0.2, to: [x + s * z * 0.3, y + z * 0.12], along: true, w: z * 0.9, h: z * 0.4, ms: 420, bow: -80, fade: [0.05, 0.3], cover: 0.85 });
+      for (let i = 0; i < 5; i++) fire(hue, W * (0.16 + i * 0.17), floor + 12, z * 0.42, z * rnd(0.45, 0.75), { wait: 70 + i * 34, ms: 620 });
+      boom(MOLTEN, x + s * z * 0.16, y + z * 0.08, z * 0.95, { wait: 70, ms: 420 });
+      spray(24, [EMBER, TONGUE, DOT], hue, x, y, { fast: [320, 1200], g: 300, wait: 60 });
+    },
+    /** 흰빛 한 줄기가 갈라져 꽂힌다 */
+    ray(from) {
+      const { floor } = view();
+      const { x, y, z } = front();
+      const fx = from.x;
+      const fy = from.y - from.h * 0.2;
+      shade(x, y, z * 1.2, z * 1.1, { ms: 520, a: 0.6, hue: INKY });
+      flare(WHITE, fx, fy, Math.max(170, from.w * 0.9), { ms: 380 });
+      SEVEN.forEach((hue, i) => shaft(hue, fx, fy, x + (i - 3) * z * 0.15, Math.min(floor * 1.06, y + z * (0.56 - Math.abs(i - 3) * 0.03)), z * 0.14, { wait: i * 16, ms: 480 }));
+      shaft(WHITE, fx, fy, x, y + z * 0.4, z * 0.3, { ms: 360 });
+      boom(WHITE, x, y + z * 0.2, z * 0.9, { wait: 60, ms: 400 });
+      glass(16, [NEEDLE, GEM], PANE, x, y + z * 0.2, { fast: [360, 1200], g: 700, wait: 60 });
+    },
+    /** 눈에서 쏘아보는 붉은 빛 */
+    glare(from, _k, kind) {
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const fy = from.y - from.h * 0.18;
+      shade(x, y, z * 1.1, z, { ms: 440, a: 0.55, hue: INKY });
+      put('eye', hue, { x: from.x, y: fy, w: Math.max(230, from.w * 1.5), ms: 460, grow: [0.5, 1.15], fade: [0.05, 0.5], cover: 0.5 });
+      shaft(hue, from.x, fy, x, y + z * 0.26, z * 0.34);
+      boom(hue, x, y + z * 0.22, z * 0.85, { wait: 50, ms: 380 });
+      spray(14, [STREAK, SLIVER], hue, x, y + z * 0.22, { along: true, fast: [380, 1200], wait: 50 });
+    },
+    /** 눈이 화면을 덮을 만큼 커지며 꿰뚫는다 */
+    stare(from, _k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const fy = from.y - from.h * 0.18;
+      flash(hue, 0.38);
+      shade(W / 2, floor * 0.5, W * 1.1, floor * 1.1, { ms: 1000, a: 0.8, hue: INKY });
+      put('eye', hue, { x, y: y - z * 0.06, w: Math.max(W * 1.25, z * 1.7), ms: 900, grow: [0.25, 1.1], fade: [0.03, 0.45], cover: 0.8 });
+      for (let i = 0; i < 4; i++) shaft(i ? hue : WHITE, from.x, fy, x + (i ? (i - 2) * z * 0.24 : 0), floor * 1.02, z * (i ? 0.34 : 0.62), { ms: 620, wait: i * 24, wipe: 0.2 });
+      boom(hue, x, y + z * 0.24, z * 1.6, { wait: 40, ms: 560 });
+      boom(BLOOD, x, y + z * 0.24, z * 1.1, { wait: 90, ms: 480 });
+      for (let i = 0; i < 3; i++) put('halo', hue, { x, y: y + z * 0.1, w: z * (0.9 + i * 0.4), ms: 620, wait: 40 + i * 70, grow: [0.15, 1.2], fade: [0, 0.6], a: 0.85 });
+      put('crack', hue, { x, y: floor * 0.98, w: W * 1.5, h: floor * 0.32, ms: 950, wait: 40, grow: [0.4, 1], fade: [0, 0.55], cover: 0.9 });
+      glass(28, [NEEDLE, BROKEN], hue, x, y + z * 0.2, { fast: [500, 1700], g: 700, wait: 40, big: [32, 92], ms: [600, 1100] });
+    },
+    /** 가시가 다발로 날아와 박힌다 */
+    quills(_f, k, kind) {
+      const { W } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const s = k % 2 ? -1 : 1;
+      const ty = y + ((k % 3) - 1) * z * 0.2;
+      put('quills', hue, { x: x + s * W * 0.62, y: ty - z * 0.24, to: [x - s * W * 0.18, ty + z * 0.08], along: true, w: z * 1.35, h: z * 0.42, ms: 340, fade: [0.04, 0.25], cover: 0.97 });
+      for (let i = 0; i < 3; i++) {
+        const bx = x + rnd(-0.3, 0.3) * z;
+        const by = ty + rnd(-0.18, 0.2) * z;
+        put('glass', hue, { n: BARB, x: bx + s * z * 0.12, y: by - z * 0.05, w: z * 0.34, turn: s > 0 ? 158 : 22, ms: 460, wait: 50 + i * 26, fade: [0, 0.4], cover: 1 });
+        boom(BLOOD, bx, by, z * 0.34, { wait: 50 + i * 26, ms: 260 });
+      }
+      glass(6, [NEEDLE, BARB], hue, x, ty, { fast: [380, 1000], g: 500, wait: 50, big: [26, 58] });
+    },
+    /** 색유리 망치 */
+    mallet(_f, k, kind) {
+      const { floor } = view();
+      const { x, z } = front();
+      const hue = coat(kind);
+      const s = k % 2 ? -1 : 1;
+      shade(x, floor * 0.6, z * 1.2, z, { ms: 520, a: 0.6, hue: INKY });
+      foes.smash(true, hue);
+      crystal(x + s * z * 0.24, floor * 0.9, hue, { ms: 700 });
+      crystal(x - s * z * 0.36, floor * 0.58, SEVEN[6], { ms: 640, wait: 50 });
+      glass(20, [BROKEN, GEM, NEEDLE], hue, x, floor * 0.8, { dir: -90, wide: 170, fast: [460, 1500], g: 1700, big: [30, 88], ms: [550, 1000] });
+    },
+    /** 망치가 땅을 울려 화면 가득 유리가 솟고 창이 깨진다 */
+    toll(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const n = Math.max(4, Math.round(W / 190));
+      flash(hue, 0.38);
+      shade(W / 2, floor * 0.5, W * 1.1, floor * 1.1, { ms: 1050, a: 0.82, hue: INKY });
+      put('crack', WHITE, { x, y: floor * 0.98, w: W * 1.6, h: floor * 0.36, ms: 1100, grow: [0.4, 1], fade: [0, 0.5], cover: 0.9 });
+      for (let i = 0; i < n; i++) {
+        const far = Math.abs(i - (n - 1) / 2);
+        crystal(W * ((i + 0.5) / n), floor * (1.2 - (far / n) * 0.75) * rnd(0.92, 1.05), i % 3 ? hue : SEVEN[(i * 2) % 7], { wait: far * 40, ms: 980, w: (W / n) * 2 });
+      }
+      put('blades', hue, { x, y: floor + 20, foot: 0.96, w: Math.max(W * 1.25, 680), h: floor * 0.5, ms: 940, wait: 70, grow: [0.45, 1.04], fade: [0.02, 0.4], cover: 1 });
+      put('panes', PANE, { x, y, w: z * 1.8, h: z * 1.6, ms: 760, wait: 40, grow: [0.3, 1.35], fade: [0, 0.5], cover: 0.8 });
+      boom(BLOOD, x, y + z * 0.2, z * 1.4, { wait: 50, ms: 520 });
+      rainbow(x, floor * 0.96, W * 1.5, { flat: true, wait: 60, ms: 760 });
+      glass(34, [BROKEN, NEEDLE, GEM], hue, x, floor * 0.85, { wait: 40, dir: -90, wide: 180, fast: [520, 1800], g: 1600, big: [34, 104], ms: [700, 1250] });
+    },
+    /** 거울 조각이 부챗살로 날아온다 */
+    shardfan(from, k, kind) {
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      const s = [-1, 1, 0][k % 3];
+      shade(x, y, z * 1.1, z, { ms: 420, a: 0.55, hue: INKY });
+      put('mirrors', PANE, { x: from.x, y: from.y - from.h * 0.2, to: [x + s * z * 0.16, y], w: z * 1.4, h: z * 1.4, turn: s * 24, ms: 480, grow: [0.2, 1.2], fade: [0.03, 0.35], cover: 0.95 });
+      arc([0, 1, 5][k % 3], hue, x, y, z * 1.25, [-30, 34, -4][k % 3], { flip: s > 0, wait: 40, ms: 420 });
+      boom(BLOOD, x + s * z * 0.14, y, z * 0.55, { wait: 60, ms: 300 });
+      glass(12, [BROKEN, NEEDLE], PANE, x + s * z * 0.14, y, { fast: [400, 1300], g: 800, wait: 50 });
+    },
+    /** 거울이 하늘에서 쏟아져 화면이 산산이 깨진다 */
+    mirrorfall(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      flash(WHITE, 0.24);
+      shade(W / 2, floor * 0.5, W * 1.1, floor * 1.1, { ms: 1050, a: 0.82, hue: INKY });
+      for (let i = 0; i < 12; i++) {
+        const tx = W * ((i + 0.5) / 12);
+        put('glass', i % 3 ? PANE : SEVEN[i % 7], { n: i % 2 ? GEM : BROKEN, x: tx + 70, y: -80, to: [tx, floor * rnd(0.55, 1)], pull: true, w: rnd(0.2, 0.36) * z, ms: 260, wait: (i * 37) % 130, turn: rnd(-20, 20), fade: [0.05, 0.03], cover: 1 });
+      }
+      put('mirrors', PANE, { x, y, w: z * 2.1, h: z * 2.1, ms: 860, wait: 60, grow: [0.25, 1.15], fade: [0.02, 0.45], cover: 0.92 });
+      put('panes', hue, { x, y, w: z * 1.9, h: z * 1.8, ms: 820, wait: 110, turn: 40, grow: [0.3, 1.4], fade: [0, 0.5], cover: 0.85 });
+      boom(BLOOD, x, y + z * 0.1, z * 1.5, { wait: 90, ms: 540 });
+      rainbow(x, y, z * 1.5, { wait: 80, ms: 760, a: 0.7 });
+      put('blades', PANE, { x, y: floor + 20, foot: 0.96, w: Math.max(W * 1.2, 640), h: floor * 0.42, ms: 880, wait: 130, grow: [0.45, 1.04], fade: [0.02, 0.4], cover: 1 });
+      glass(40, [BROKEN, NEEDLE, GEM], PANE, x, y, { wait: 80, fast: [480, 1800], g: 1000, big: [32, 104], ms: [700, 1300] });
+    },
+    /** 뿔로 받고 발굽으로 내리친다 */
+    hoof(_f, k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const hue = coat(kind);
+      shade(W / 2, floor * 0.5, W, floor, { ms: 620, a: 0.68, hue: INKY });
+      if (k % 2) {
+        foes.smash(true, hue);
+        rainbow(x, floor * 0.94, W * 1.4, { flat: true, ms: 720 });
+        crystal(x - z * 0.34, floor * 0.62, SEVEN[4], { wait: 40 });
+        crystal(x + z * 0.36, floor * 0.7, SEVEN[6], { wait: 70 });
+      } else {
+        put('antlers', hue, { x, y: y - z * 0.04, w: z * 1.75, h: z * 1.6, ms: 620, grow: [0.45, 1.2], fade: [0.03, 0.4], cover: 0.95 });
+        for (let i = 0; i < 7; i++) shaft(SEVEN[i], x + (i - 3) * z * 0.2, y - z * 0.55, x + (i - 3) * z * 0.07, y + z * 0.36, z * 0.1, { wait: 30 + i * 12, ms: 420 });
+      }
+      boom(BLOOD, x, y + z * 0.12, z * 1.05, { wait: 60, ms: 420 });
+      glass(18, [GEM, NEEDLE], hue, x, y + z * 0.1, { fast: [420, 1400], g: 800, wait: 50, big: [30, 82] });
+    },
+    /** 일곱 빛이 한 줄기로 쏟아져 화면을 덮는다 */
+    pour(from) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const fx = from.x - from.w * 0.23;
+      const fy = Math.max(20, from.y - from.h * 0.3);
+      flash(WHITE, 0.2);
+      shade(W / 2, floor * 0.5, W * 1.1, floor * 1.1, { ms: 1250, a: 0.85, hue: INKY });
+      SEVEN.forEach((hue, i) => put('ray', hue, { x: 0, y: 0, w: z * 0.3, ms: 1080 - Math.abs(i - 3) * 30, wait: i * 14, wipe: 0.2, fade: [0, 0.35], cover: 0.75, path: (u, t) => [fx + (x + (i - 3) * W * 0.19 - fx) * u ** 1.25 + Math.sin(u * 6 + t * 9 + i) * 8, fy + (floor * 1.12 - fy) * u] }));
+      put('ray', WHITE, { x: 0, y: 0, w: z * 0.26, ms: 620, wipe: 0.18, fade: [0, 0.4], a: 0.7, cover: 0.9, path: (u) => [fx + (x - fx) * u, fy + (floor * 1.1 - fy) * u] });
+      put('antlers', WHITE, { x: fx, y: fy - z * 0.1, w: z * 1.4, h: z * 1.2, ms: 620, grow: [0.8, 1.15], fade: [0.02, 0.6], a: 0.55, cover: 0.4 });
+      boom(WHITE, x, floor * 0.88, z * 0.95, { wait: 50, ms: 420 });
+      boom(BLOOD, x, floor * 0.8, z * 1.2, { wait: 130, ms: 560 });
+      rainbow(x, floor * 0.92, W * 1.7, { flat: true, wait: 60, ms: 900, a: 0.4 });
+      rainbow(x, y + z * 0.1, z * 1.7, { wait: 200, ms: 820, a: 0.45 });
+      put('crack', WHITE, { x, y: floor * 0.98, w: W * 1.6, h: floor * 0.38, ms: 1150, wait: 40, grow: [0.4, 1], fade: [0, 0.5], cover: 0.9 });
+      put('blades', PANE, { x, y: floor + 22, foot: 0.96, w: Math.max(W * 1.25, 700), h: floor * 0.5, ms: 980, wait: 90, grow: [0.4, 1.05], fade: [0.02, 0.4], cover: 1 });
+      SEVEN.forEach((hue, i) => glass(6, [GEM, NEEDLE, BLOOM], hue, W * ((i + 0.5) / 7), floor * 0.86, { wait: 60 + i * 12, dir: -90, wide: 130, fast: [460, 1600], g: 1100, big: [30, 88], ms: [750, 1350] }));
+    },
+  } satisfies Record<string, Swoop>;
+  /** 겹빛이 있는 전투의 적이 모두에게 하는 공격 */
+  const spans = {
+    /** 끈적한 물결이 화면 아래에서 밀려온다 */
+    ooze(from, _k, kind) {
+      const { W, floor } = view();
+      const { z } = front();
+      const hue = coat(kind);
+      foes.all(from, 'venom', hue);
+      put('crest', hue, { x: W / 2, y: floor * 0.98, w: W * 1.45, h: floor * 0.6, ms: 760, wait: 40, grow: [0.45, 1.12], fade: [0, 0.55], cover: 0.95 });
+      for (let i = 0; i < 5; i++) glass(5, GOO, i % 2 ? hue : SEVEN[(i * 2) % 7], W * (0.1 + i * 0.2), floor * 0.8, { along: true, dir: -90, wide: 110, fast: [380, 1150], g: 1400, wait: 40 + i * 26, big: [30, z * 0.16] });
+    },
+    /** 거울 울음: 금 간 고리가 번진다 */
+    wail(from, _k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      shade(W / 2, floor * 0.5, W, floor, { ms: 800, a: 0.6, hue: INKY });
+      foes.scream(from);
+      for (let i = 0; i < 3; i++) put('panes', i % 2 ? PANE : coat(kind), { x: from.x + (x - from.x) * i * 0.4, y: from.y - from.h * 0.2 + (y - from.y) * i * 0.4, w: z * (1.3 + i * 0.4), h: z * (1.2 + i * 0.4), ms: 700, wait: 60 + i * 90, turn: i * 40, grow: [0.15, 1.2], fade: [0.03, 0.5], a: 0.85, cover: 0.6 });
+      glass(20, [BROKEN, NEEDLE], PANE, from.x, from.y - from.h * 0.2, { fast: [400, 1500], g: 500, wait: 80 });
+    },
+    /** 긴 꼬리가 바닥을 훑는다 */
+    tail(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, z } = front();
+      const hue = coat(kind);
+      shade(W / 2, floor * 0.65, W * 1.05, floor * 0.8, { ms: 640, a: 0.65, hue: INKY });
+      put('scales', hue, { x: 0, y: 0, w: z * 0.34, ms: 640, wipe: 0.4, fade: [0, 0.3], cover: 0.98, path: (u, t) => [W * (1.15 - u * 1.3), floor * (0.62 + Math.sin(u * 3.1 + t * 1.4) * 0.2)] });
+      arc(5, hue, x, floor * 0.72, Math.max(W * 1.25, z * 1.6), 174, { tall: 0.3, wait: 70, ms: 560, bare: true });
+      arc(3, BLOOD, x, floor * 0.76, Math.max(W * 1.1, z * 1.4), 176, { tall: 0.24, wait: 120, ms: 520, bare: true });
+      put('crest', DUST, { x, y: floor * 0.97, w: W * 1.4, h: floor * 0.4, ms: 700, wait: 90, grow: [0.5, 1.1], fade: [0, 0.6], a: 0.7, cover: 0.8 });
+      for (let i = 0; i < 4; i++) glass(6, [GEM, NEEDLE], hue, W * (0.85 - i * 0.24), floor * 0.84, { dir: -110, wide: 100, fast: [380, 1250], g: 1300, wait: 40 + i * 50 });
+    },
+    /** 빛이 부채로 갈라져 화면을 쓴다 */
+    fan(from) {
+      const { W, floor } = view();
+      const fy = from.y - from.h * 0.2;
+      shade(W / 2, floor * 0.5, W, floor, { ms: 780, a: 0.65, hue: INKY });
+      flare(WHITE, from.x, fy, Math.max(260, from.w * 1.4), { ms: 520 });
+      SEVEN.forEach((hue, i) => {
+        const tx = W * (-0.05 + (i / 6) * 1.1);
+        shaft(hue, from.x, fy, tx, floor * 1.08, W * 0.1 + 34, { wait: 40 + i * 42, ms: 520 });
+        boom(hue, tx, floor * 0.92, W * 0.16 + 80, { wait: 90 + i * 42, ms: 380 });
+        glass(4, [NEEDLE, GEM], hue, tx, floor * 0.9, { wait: 90 + i * 42, dir: -90, wide: 100, fast: [320, 1050], g: 1200 });
+      });
+      flash(WHITE, 0.26, 80);
+    },
+    /** 거울 조각이 사방에서 날아든다 */
+    mirrors(from, _k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      shade(W / 2, floor * 0.5, W, floor, { ms: 820, a: 0.65, hue: INKY });
+      put('mirrors', coat(kind), { x: from.x, y: from.y - from.h * 0.2, w: z * 1.8, h: z * 1.8, ms: 680, grow: [0.15, 1.15], fade: [0.03, 0.5], cover: 0.85 });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        put('glass', i % 3 ? PANE : SEVEN[i % 7], { n: i % 2 ? GEM : BROKEN, x: from.x, y: from.y - from.h * 0.2, to: [x + Math.cos(a) * W * 0.62, y + Math.sin(a) * floor * 0.62], along: true, w: rnd(0.12, 0.22) * z, ms: 520, wait: 40 + (i % 4) * 26, grow: [0.4, 1.3], fade: [0.03, 0.3], cover: 1 });
+      }
+      put('panes', PANE, { x, y, w: z * 1.5, h: z * 1.4, ms: 560, wait: 130, grow: [0.4, 1.25], fade: [0, 0.5], cover: 0.7 });
+      glass(20, [BROKEN, NEEDLE], PANE, x, y, { wait: 130, fast: [380, 1400], g: 900 });
+      flash(WHITE, 0.24, 120);
+    },
+    /** 뿔에서 일곱 빛 고리가 차례로 번진다 */
+    seven(from) {
+      const { W, floor } = view();
+      const { z } = front();
+      const fx = from.x - from.w * 0.15;
+      const fy = from.y - from.h * 0.3;
+      shade(W / 2, floor * 0.5, W, floor, { ms: 950, a: 0.7, hue: INKY });
+      put('antlers', WHITE, { x: fx, y: fy, w: z * 1.5, h: z * 1.3, ms: 700, grow: [0.5, 1.15], fade: [0.03, 0.5], cover: 0.7 });
+      SEVEN.forEach((hue, i) => {
+        put('halo', hue, { x: fx, y: fy, w: z * 2.3, h: z * 2, ms: 760, wait: i * 46, turn: i * 40, spin: i % 2 ? 40 : -40, grow: [0.06, 1.2], fade: [0.03, 0.45], cover: 0.6 });
+        glass(4, [GEM, BLOOM], hue, W * ((i + 0.5) / 7), floor * 0.6, { wait: 120 + i * 40, fast: [260, 1000], g: 500, big: [30, 78] });
+      });
+      rainbow(W / 2, floor * 0.95, W * 1.5, { flat: true, wait: 160, ms: 780 });
+      flash(WHITE, 0.3, 120);
+    },
+  } satisfies Record<string, Swoop>;
+
   return {
+    prism: prism as Record<keyof typeof prism, Swoop>,
+    spans: spans as Record<keyof typeof spans, Swoop>,
+    /** 때린 사람(n번째)의 빛이 몸에 남는다 */
+    lit(b: Box, n: number) {
+      const s = Math.min(300, size(b) * 0.62);
+      const hue = LIGHTS[n] ?? LIGHTS[0];
+      flare(hue, b.x, b.y, s, { ms: 300 });
+      put('halo', hue, { x: b.x, y: b.y, w: s * 1.5, h: s * 0.62, ms: 460, spin: 120, grow: [0.4, 1.25], fade: [0, 0.6], a: 0.9 });
+      glass(7, GEM, hue, b.x, b.y, { fast: [160, 560], g: 120, big: [16, 34], ms: [420, 760] });
+    },
+    /** 모인 빛이 한 점으로 빨려 들었다가(ms 동안) 흰빛으로 터진다. who는 빛을 남긴 사람들의 자리 */
+    whited(b: Box, ms: number, who: readonly number[]) {
+      const { W, floor } = view();
+      const s = Math.max(size(b), 260);
+      const { x } = b;
+      const y = b.y - b.h * 0.04;
+      shade(x, y, s * 2.3, s * 2, { ms: ms + 90, a: 0.78, hue: INKY });
+      who.forEach((n, i) => {
+        const a = (i / who.length) * Math.PI * 2 - 1.2;
+        const hue = LIGHTS[n];
+        const [fx, fy] = [x + Math.cos(a) * s * 0.78, y + Math.sin(a) * s * 0.46];
+        for (let k = 0; k < 3; k++) put(k ? 'bits' : 'comet', hue, { ...(k ? { n: GLINT } : {}), x: fx, y: fy, to: [x, y], pull: true, bow: s * (0.42 - k * 0.05), along: true, w: k ? 66 : s * 0.62, h: k ? 66 : s * 0.22, ms: ms - k * 12, wait: k * 12, fade: [0.12, 0.02], cover: 0.6 });
+        put('halo', hue, { x, y, w: s * (1.7 - i * 0.22), ms, spin: i % 2 ? -260 : 260, grow: [1.1, 0.08], fade: [0.25, 0.05], a: 0.9 });
+      });
+      gather(12, STREAK, WHITE, x, y, s * 1.05, ms);
+      // 터짐
+      flash(WHITE, 0.24, ms);
+      put('flat', [0xdfe2ff, 0xdfe2ff], { x: W / 2, y: floor / 2, w: W * 1.1, h: floor * 1.2, ms: 520, wait: ms + 40, a: 0.09, cover: 0, fade: [0, 1] });
+      flare(WHITE, x, y, s * 1.8, { wait: ms, ms: 380, spin: 30 });
+      boom(WHITE, x, y, s * 1.25, { wait: ms, ms: 380 });
+      for (const k of [0, 1]) line(WHITE, x + (k ? 1 : -1) * 10, y, x + (k ? 1 : -1) * s * 1.7, y, s * 0.24, { art: 'ray', wait: ms, ms: 420, wipe: 0.25 });
+      rainbow(x, y, s * 2.1, { wait: ms + 20, ms: 760 });
+      rainbow(x, footOf(b), s * 2.6, { wait: ms + 60, ms: 720, flat: true, a: 0.4 });
+      for (const n of who) glass(9, [GEM, NEEDLE], LIGHTS[n], x, y, { wait: ms, fast: [420, 1500], g: 500, big: [26, 70], ms: [600, 1100] });
+      spray(20, [STREAK, GLINT], WHITE, x, y, { wait: ms, along: true, fast: [500, 1700], g: 200, big: [22, 56] });
+      SEVEN.forEach((hue, i) => drift(3, [GLINT, SIX], hue, { x, y, w: s * 1.7, h: s * 1.1 }, { wait: ms + 180 + i * 20, vy: [-120, -30], big: [18, 46], ms: [600, 1100] }));
+    },
+    /** 장막에 맞아 물결만 인다 */
+    rippled(b: Box) {
+      const x = b.x + rnd(-0.16, 0.16) * b.w;
+      const y = b.y + rnd(-0.16, 0.12) * b.h;
+      const s = size(b);
+      for (let i = 0; i < 3; i++) put('halo', i % 2 ? PANE : SEVEN[(i * 3 + 3) % 7], { x, y, w: s * (0.5 + i * 0.26), ms: 420, wait: i * 45, grow: [0.2, 1.1], fade: [0, 0.65], a: 0.85 - i * 0.2, cover: 0.3 });
+      glass(4, NEEDLE, PANE, x, y, { fast: [160, 520], g: 700, big: [14, 30], ms: [320, 560] });
+    },
+    /** 장막이 갈라져 날아간다 */
+    unveiled(b: Box) {
+      const s = Math.max(size(b), b.w * 0.85);
+      put('panes', PANE, { x: b.x, y: b.y, w: s * 1.9, h: s * 1.8, ms: 640, turn: rnd(-12, 12), grow: [0.55, 1.5], fade: [0, 0.5], cover: 0.7 });
+      SEVEN.forEach((hue, i) => glass(4, [BROKEN, NEEDLE], i % 2 ? PANE : hue, b.x + (i - 3) * b.w * 0.13, b.y, { fast: [420, 1500], g: 1100, big: [26, 84], ms: [600, 1150], from: s * 0.2 }));
+      wave(PANE, b.x, footOf(b), s * 2, { ms: 520 });
+    },
+    /** 판이 내려와 닫힌다. 다 닫힐 때(ms) 테가 한 번 빛난다 */
+    veiled(b: Box, ms: number) {
+      const s = Math.max(size(b), b.w * 0.85);
+      for (let i = 0; i < 5; i++) line(i % 2 ? PANE : SEVEN[(i * 2) % 7], b.x + (i - 2) * b.w * 0.24, b.y - b.h * 1.1, b.x + (i - 2) * b.w * 0.24, footOf(b), 30, { wait: i * 40, ms: 360, wipe: 0.5, a: 0.8 });
+      put('halo', PANE, { x: b.x, y: b.y, w: s * 1.5, h: Math.max(s, b.h) * 1.4, ms: 480, wait: ms - 40, grow: [1.2, 0.95], fade: [0.1, 0.6], a: 0.9 });
+      wave(PANE, b.x, footOf(b), s * 1.7, { wait: ms - 30, ms: 480 });
+      glass(8, NEEDLE, PANE, b.x, footOf(b), { wait: ms - 30, dir: -90, wide: 150, fast: [180, 620], g: 900, big: [18, 42] });
+    },
+    /** 빛줄기가 다른 적에게 이어진다 */
+    linked(a: Box, b: Box) {
+      const ay = a.y - a.h * 0.22;
+      [1, 3, 4, 6].forEach((k, i) => put('ray', SEVEN[k], { x: 0, y: 0, w: 46, ms: 520, wait: i * 18, wipe: 0.4, fade: [0, 0.4], a: 0.9, cover: 0.4, path: (u) => [a.x + (b.x - a.x) * u, ay + (b.y - ay) * u - Math.sin(u * Math.PI) * (70 + i * 14)] }));
+    },
+    /** 몸의 금이 벌어져 둘로 갈라진다 */
+    parted(b: Box, ms: number, kind: string) {
+      const s = Math.max(size(b), b.w * 0.8);
+      shade(b.x, b.y, s * 1.5, s * 1.4, { ms: ms + 140, a: 0.55, hue: INKY });
+      for (let i = 0; i < 2; i++) put('crack', GOLD, { x: b.x, y: b.y, w: b.h * 1.25, h: s * (0.3 + i * 0.12), turn: 84 + i * 10, ms: ms + 200, wait: i * 60, wipe: 0.4, fade: [0, 0.35], cover: 0.8 });
+      line(GOLD, b.x + b.w * 0.05, b.y - b.h * 0.62, b.x - b.w * 0.04, footOf(b), 80, { wait: ms - 50, ms: 380, wipe: 0.2 });
+      boom(GOLD, b.x, b.y, s * 1.3, { wait: ms, ms: 420 });
+      for (const k of [-1, 1]) {
+        smoke(coat(kind), b.x + k * b.w * 0.2, b.y + b.h * 0.2, s * 0.6, { wait: ms, ms: 620, vx: k * 320, vy: -20, a: 0.55 });
+        glass(11, [BROKEN, NEEDLE], k < 0 ? GOLD : coat(kind), b.x, b.y, { wait: ms, dir: k < 0 ? 180 : 0, wide: 110, fast: [320, 1150], g: 900, big: [24, 62] });
+      }
+    },
+    /** 뿔 끝에 일곱 빛이 차례로 켜졌다가 한 점에 모인다 */
+    horned(tips: readonly { x: number; y: number }[], to: { x: number; y: number }, ms: number) {
+      const { W, floor } = view();
+      const gap = (ms * 0.62) / tips.length;
+      shade(W / 2, floor * 0.45, W * 1.05, floor, { ms: ms + 260, a: 0.7, hue: INKY });
+      tips.forEach((p, i) => {
+        const wait = i * gap;
+        flare(SEVEN[i], p.x, p.y, 210, { wait, ms: 420 });
+        put('star', SEVEN[i], { x: p.x, y: p.y, w: 84, h: 84, wait, ms: Math.max(120, ms * 0.8 - wait), spin: 60, fade: [0.15, 0.1] });
+        put('comet', SEVEN[i], { x: p.x, y: p.y, to: [to.x, to.y], pull: true, bow: 40, along: true, w: 170, h: 64, wait: ms * 0.7, ms: ms * 0.3, fade: [0.1, 0.03], cover: 0.5 });
+        glass(3, GEM, SEVEN[i], p.x, p.y, { wait, fast: [120, 420], g: 160, big: [16, 36] });
+      });
+      flare(WHITE, to.x, to.y, 380, { wait: ms * 0.84, ms: 320 });
+      put('halo', WHITE, { x: to.x, y: to.y, w: 420, wait: ms * 0.62, ms: ms * 0.38, spin: 260, grow: [1.3, 0.15], fade: [0.3, 0.05] });
+    },
+    /** 뿔의 빛 하나가 꺼진다 */
+    snuffed(x: number, y: number, n: number) {
+      flare(SEVEN[n % 7], x, y, 170, { ms: 260 });
+      glass(5, [GEM, NEEDLE], SEVEN[n % 7], x, y, { fast: [80, 360], g: 700, big: [16, 38], ms: [500, 900] });
+      smoke(GHOST, x, y, 70, { ms: 620, a: 0.4 });
+    },
     cliff: cliff as Record<keyof typeof cliff, Swoop>,
     sweeps: sweeps as Record<keyof typeof sweeps, Swoop>,
     /** 차례가 바뀌며 바람이 한 번 크게 휩쓴다. 순풍은 우리 쪽에서 적 쪽으로, 맞바람은 적 쪽에서 우리 쪽으로 */
@@ -1181,7 +1621,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       molt(8, GOLD, { x: b.x, y: floor * 0.2, w: b.w, h: floor * 0.3 }, { late: ms * 0.5 });
     },
     /** 겨눈다: 가는 빛이 보는 사람에게 닿아 조여 든다 */
-    aiming(b: Box, ms: number) {
+    aiming(b: Box, ms: number, STEEL: Hue = IRONLIGHT) {
       const { x, y, z } = front();
       const ty = y + z * 0.1;
       const fx = b.x - b.w * 0.3;

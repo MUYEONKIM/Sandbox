@@ -50,6 +50,19 @@ export const TRIP_ART = {
     sentinel: [640, 634, 1.16],
     griffin: [1200, 793, 1.3],
     windcaller: [521, 640, 1.02],
+    prismslime: [640, 622, 0.74],
+    scorpion: [633, 640, 0.94],
+    mantis: [553, 640, 0.98],
+    mirrorwraith: [534, 640, 0.96],
+    duelist: [640, 602, 0.96],
+    lightserpent: [583, 640, 0.94],
+    lampbearer: [593, 640, 1],
+    prismist: [495, 640, 1.02],
+    gazer: [543, 640, 0.94],
+    porcupine: [640, 637, 0.92],
+    colossus: [618, 640, 1.16],
+    mirrorwitch: [501, 640, 1.12],
+    qilin: [1200, 809, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
@@ -61,6 +74,10 @@ export const TRIP_ART = {
   wood: ['spider', 'wolf', 'bear', 'moth', 'snapper', 'owl', 'puppet', 'stag', 'shaman', 'sprout', 'broodmother', 'warden', 'treant'],
   /** 깃털, 바람, 돌 조각(fx-cliff.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   cliff: ['vulture', 'harpy', 'bats', 'ram', 'golem', 'centipede', 'gargoyle', 'raider', 'gunner', 'windcaller', 'harpyqueen', 'sentinel', 'griffin'],
+  /** 유리와 빛 조각(fx-prism.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  prism: ['prismslime', 'scorpion', 'mantis', 'mirrorwraith', 'duelist', 'lightserpent', 'lampbearer', 'prismist', 'gazer', 'porcupine', 'colossus', 'mirrorwitch', 'qilin'],
+  /** 뿔 끝의 일곱 빛(그림의 백분율, 켜지는 차례)과 딛고 선 발굽. 이 표에 있는 군주는 이 비율(너비)까지 화면 안에 든다 */
+  horns: { qilin: { tips: [[75, 6], [68.5, 2.5], [5.6, 23], [78, 17.5], [0.8, 8.5], [4.6, 2], [61, 1.5]], brow: [27, 20], hooves: [[36, 97], [47, 93], [67.5, 95]], keep: 0.79 } } as Record<string, { tips: [number, number][]; brow: [number, number]; hooves: [number, number][]; keep: number }>,
   /** 나는 적(traits.fly)이 떠 있는 높이(그림 높이의 비율) */
   lift: { vulture: 0.17, harpy: 0.17, bats: 0.22, gargoyle: 0.15, harpyqueen: 0.1, griffin: 0.17 } as Record<string, number>,
   /** 땅에 떨어져 엎드린 그림(fell-*.webp)의 크기와, 떠 있는 그림의 너비에 견준 너비(머리와 몸통의 굵기가 같아 보이게) */
@@ -76,6 +93,8 @@ export const TRIP_ART = {
   icons: {cut: 0, flurry: 1, stand: 2, pour: 3, shot: 4, cup: 5, hammer: 6, anvil: 7, forge: 8, point: 9, aid: 10, dose: 11, meteor: 12, ray: 13, chart: 14, pick: 15, gale: 16, rope: 17, pan: 18, flame: 19, meal: 20, whet: 21, lunch: 22, pack: 23, boots: 24, ember: 25, lens: 26, bell: 27, knot: 28, heart: 29, m_mid: 30, m_hard: 31, m_elite: 32, m_event: 33, m_rest: 34, m_boss: 35, m_easy: 30} as Record<string, number>,
   /** states.webp(5×6)의 칸: 상태와 할 일, 아이템 */
   states: { hit: 0, all: 1, big: 2, guard: 3, up: 4, burn: 5, brk: 6, mark: 7, weak: 8, heal: 9, boost: 10, cover: 11, energy: 12, salve: 13, candy: 14, poison: 15, dive: 16, sap: 17, mend: 18, cheer: 19, bind: 20, thorn: 21, call: 22, wind: 23, gale: 25, harden: 26, plume: 27, fall: 28, crack: 29 } as Record<string, number>,
+  /** marks-prism.webp(4×2)의 칸: 겹빛이 있는 전투에서만 받는다. 사람의 빛 셋과 할 일, 미리 보기 */
+  lights: { light0: 0, light1: 1, light2: 2, veil: 3, still: 4, split: 5, flash: 6, unveil: 7 } as Record<string, number>,
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */
