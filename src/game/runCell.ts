@@ -8,7 +8,9 @@ import { RunPanel, type PanelChoice } from '../ui/runPanel';
 import { hillMap } from './hillMaps';
 import { npcBubbleMs } from './npcs';
 import type { PlainMobs } from './plainMobs';
+import { GLIDE_MS, LAND_AT, PlainGusts } from './plainGusts';
 import type { PlaySpot } from './plays';
+import { mid, type LandTricks, type Trick } from './run/trick';
 import type { RunCell as Cell, RunMapId, RunSpots, RunThing } from './runMaps';
 import { RunFx, type RunProp } from './runProps';
 import type { RunHost } from './runTrip';
@@ -16,6 +18,7 @@ import type { Mate } from './mates';
 
 /**
  * 작은 맵 하나에서 손으로 하는 일(2026-12-27): 바위 밀기, 상자 셋, 쉼터, 낯선 곳. 무엇이 있는지는 맵의 자리(RunSpots)와 서버의 run.here로 안다.
+ * 솟는 바람과, 지역마다의 기믹(run/<지역>Tricks.ts)에 묻는 일도 여기서 한다.
  * 하는 일은 모두 맵에서 보이고, 글이 많은 둘(이야기, 동료 바꾸기)만 창을 연다(play/trip/runCamp.ts).
  */
 
@@ -31,6 +34,8 @@ const ODD_MS = 2300;
 /** 이만큼(칸) 가까우면 말을 걸고, 멀어지면 판이 닫힌다 */
 const NEAR = 1.5;
 const FAR = 3;
+/** 이 기기에서 연 상자(판:칸:몇째). 서버는 plain과 lucky가 어느 상자였는지 모른다 */
+const BOX_KEY = 'run-box';
 const CHESTS: Readonly<Record<string, string>> = { wood: '나무 상자', iron: '쇠 상자', stone: '돌 상자' };
 
 export interface CellTrip {
@@ -62,8 +67,14 @@ export class RunCell {
   /** 바위 앞까지 걸어가는 중 */
   private pushing = false;
   private pushed = false;
-  /** 바위가 강적에 닿았다: 싸움을 시작할 때 보낼 이름 */
-  trick: string | null = null;
+  /** 바위가 강적에 닿았다 */
+  private rolled = false;
+  private readonly trick: Trick | null;
+  private readonly gusts: PlainGusts | null = null;
+  /** 바람에 실려 가는 중, 다음에 탈 바람(spots.lift의 몇째) */
+  private air: { landed: boolean } | null = null;
+  private leg = 0;
+  private lastAt = 0;
   private asked = false;
   private readonly parked = new WeakSet<Mate>();
   private readonly seated = new Set<string>();
@@ -73,8 +84,28 @@ export class RunCell {
     private readonly trip: CellTrip,
     private readonly spots: RunSpots,
     readonly kind: string,
+    tricks: LandTricks | null = null,
   ) {
     this.fx = new RunFx(host);
+    if (spots.lift) {
+      this.gusts = new PlainGusts({ scene: host.scene, world: host.world(), turning: host.turning, still: host.still }, spots.lift);
+      host.onTurn(() => !this.dead && this.gusts?.redraw());
+    }
+    this.trick =
+      tricks?.make({
+        host,
+        fx: this.fx,
+        spots,
+        kind,
+        name: this.here?.trick ?? null,
+        opened: !!this.run?.here?.opened,
+        mobs: trip.mobs,
+        spot: trip.spot,
+        use: (...use) => this.add(...use),
+        hold: trip.hold,
+        held: trip.held,
+        alive: () => !this.dead,
+      }) ?? null;
     if (kind === 'elite' && spots.rock && this.run?.here?.trick === 'rock') this.raiseRock(spots.rock);
     if (kind === 'chest' && spots.chests) this.raiseChests(spots.chests);
     if (kind === 'rest') this.raiseCamp();
@@ -89,6 +120,11 @@ export class RunCell {
     return this.run?.stage === 'in' ? this.run.here : null;
   }
 
+  /** 싸움을 시작하는 순간: 해낸 기믹의 이름 */
+  meet(): string | null {
+    return this.rolled ? 'rock' : (this.trick?.meet?.() ?? null);
+  }
+
   /** 풀숲에 들어서거나 나왔다(칸이 바뀔 때마다) */
   hide(at: { x: number; y: number } | null) {
     const art = hillMap(this.host.map() as RunMapId).tall?.[0]?.sprite;
@@ -101,6 +137,10 @@ export class RunCell {
   get focus(): { x: number; y: number } | null {
     const { foe, chests, fire, odd } = this.spots;
     if (!this.run || this.run.stage === 'road') return null;
+    // 아직 타지 않은 바람이 있으면 그것부터 보인다.
+    const next = this.here && this.spots.lift?.[this.leg];
+    const first = (this.here && this.trick?.focus?.()) || (next && mid(next.low));
+    if (first) return first;
     if (foe) return { x: foe.at[0] + 0.5, y: foe.at[1] + 0.5 };
     const box = chests?.[chests.length >> 1];
     if (box) return { x: box.at[0] + 0.5, y: box.at[1] + 0.5 };
@@ -138,6 +178,10 @@ export class RunCell {
   update() {
     const { host, spots } = this;
     const me = host.tile();
+    const now = host.scene.time.now;
+    this.trick?.update?.(now, Math.min(100, now - this.lastAt));
+    this.lastAt = now;
+    if (this.gusts) this.waft(this.gusts);
     if (this.panel?.isOpen && this.panelAt && (far(me, this.panelAt) > FAR || !host.free())) this.panel.close();
     if (this.pushing && !host.body().moving) {
       this.pushing = false;
@@ -150,6 +194,35 @@ export class RunCell {
       this.asked = true;
       this.greet(thing);
     }
+  }
+
+  // ── 솟는 바람 ──
+  /** 바람에 들어서면 실려 간다. 닿을 때까지 조작을 받지 않는다 */
+  private waft(gusts: PlainGusts) {
+    const { host, trip, air } = this;
+    const { moving, ready, gliding, progress } = host.body();
+    if (air) {
+      if (!air.landed && (!gliding || progress >= LAND_AT)) {
+        air.landed = true;
+        sound.play('trip_land');
+      }
+      if (gliding) return;
+      this.air = null;
+      trip.hold(false);
+      return;
+    }
+    const to = gusts.update(host.tile(), host.at(), moving, host.free() && ready && !trip.held());
+    if (!to) return;
+    const near = ([x, y]: Cell) => to.x >= x && to.x <= x + 1 && to.y >= y && to.y <= y + 1;
+    this.spots.lift?.forEach(({ low, high }, i) => {
+      if (near(high)) this.leg = i + 1;
+      else if (near(low)) this.leg = i;
+    });
+    this.air = { landed: false };
+    trip.hold(true);
+    host.halt();
+    host.glide(to, GLIDE_MS);
+    sound.play('trip_lift');
   }
 
   // ── 바위 ──
@@ -196,7 +269,7 @@ export class RunCell {
       mobs.stagger(spot);
       if (body) fx.hurt({ x: body.x, y: body.top - 34 }, 1, 0.9);
     }
-    this.trick = 'rock';
+    this.rolled = true;
     trip.hold(false);
   }
 
@@ -208,8 +281,9 @@ export class RunCell {
     const opened = this.run?.here?.opened;
     const prop = (i: number) => this.host.prop(...chests[i].at);
     if (opened) {
-      // 연 뒤에 다시 들어왔다. plain은 어느 상자였는지 서버도 모르므로 가운데 것으로 보인다.
-      const was = ids.includes(opened) && opened in CHESTS ? ids.indexOf(opened) : ids.length >> 1;
+      // 연 뒤에 다시 들어왔다. plain과 lucky는 이 기기에서 연 것을 기억해 두고, 모르면 가운데 것으로 보인다.
+      const was = ids.includes(opened) && opened in CHESTS ? ids.indexOf(opened) : (this.box(ids.length) ?? ids.length >> 1);
+      if (this.trick?.choose) return void this.trick.choose(was, () => this.lid(prop(was), was), true);
       ids.forEach((_, i) => {
         const box = prop(i);
         if (i === was) this.lid(box, i);
@@ -220,18 +294,29 @@ export class RunCell {
     if (this.run?.stage !== 'in') return;
     void ensureSprites(ids.flatMap((_, i) => spriteViews(this.openArt(i))));
     ids.forEach((id, i) =>
-      this.add(`run-chest-${i}`, `열기 · ${CHESTS[id] ?? '상자'}`, [chests[i].at], chests[i].stand, () => !!this.here && !this.asked, () => {
+      this.add(`run-chest-${i}`, `열기 · ${CHESTS[id] ?? '상자'}`, [chests[i].at], chests[i].stand, () => !!this.here && !this.asked && !this.trick?.shut?.(i), () => {
         this.asked = true;
         this.host.halt();
+        // 이름이 없는 상자는 누른 순간에 해냈는지를 본다.
+        const what = id === 'plain' && this.trick?.lucky?.(i) ? 'lucky' : id;
         // 뚜껑은 누르자마자 들썩이고, 서버가 받으면 열린다.
         const box = prop(i);
         const shut = box && this.fx.shake(box, 2, LID_MS, 1);
         sound.play('run_chest');
         void this.ask(async () => {
-          await Promise.all([this.trip.j.chest(id), shut]);
+          await Promise.all([this.trip.j.chest(what), shut]);
+          this.remember(i);
           if (this.dead) return;
-          this.lid(box, i);
-          this.fx.light(...chests[i].at);
+          const lid = () => {
+            this.lid(box, i);
+            this.fx.light(...chests[i].at);
+          };
+          if (this.trick?.choose) {
+            await this.trick.choose(i, lid, false);
+            await nap(CHEST_MS);
+            return true;
+          }
+          lid();
           await nap(CHAIN_MS);
           let n = 0;
           ids.forEach((_, k) => {
@@ -252,6 +337,27 @@ export class RunCell {
         });
       }),
     );
+  }
+
+  private get boxId() {
+    return `${this.run?.id}:${this.run?.at}:`;
+  }
+  private remember(i: number) {
+    try {
+      localStorage.setItem(BOX_KEY, `${this.boxId}${i}`);
+    } catch {
+      // 저장하지 못하면 다시 들어왔을 때 가운데 것이 열려 보인다.
+    }
+  }
+  /** 이 판의 이 칸에서 연 상자. 이 기기에서 열지 않았으면 undefined */
+  private box(count: number): number | undefined {
+    try {
+      const kept = localStorage.getItem(BOX_KEY);
+      const i = kept?.startsWith(this.boxId) ? Number(kept.slice(this.boxId.length)) : -1;
+      return i >= 0 && i < count ? i : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** 맵에 선 상자의 열린 그림(이름 뒤에 -open, 옆을 보는 것은 -open-x) */
@@ -417,6 +523,8 @@ export class RunCell {
     this.dead = true;
     clearTimeout(this.timer);
     this.panel?.close();
+    this.trick?.destroy?.();
+    this.gusts?.destroy();
     this.fx.destroy();
     if (this.kind === 'rest') sound.overlay(null);
   }

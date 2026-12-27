@@ -1,0 +1,71 @@
+import type { SpotKey } from '../../net/plains';
+import type { HillSpots } from '../hillMaps';
+import type { PlainMobs } from '../plainMobs';
+import type { RunCell as Cell, RunSpots } from '../runMaps';
+import type { RunFx } from '../runProps';
+import type { RunHost } from '../runTrip';
+import type { Tile } from '../world';
+
+/**
+ * 작은 맵의 기믹을 지역마다 파일 하나로 붙이는 길(2026-12-28). 새 지역은 run/<지역>Tricks.ts를 만들고 아래 LANDS에 한 줄을 더한다.
+ * 맵 하나에 기믹 하나다. 공통으로 하는 일(걷기, 만나기, 상자를 여는 부름, 솟는 바람, 화면 기울이기)은 runCell.ts와 runTrip.ts가 하고, 여기 것은 그때그때 묻는 말에 답한다.
+ * 평원의 풀숲, 바위, 상자 셋은 runCell.ts에 그대로 있다. 기믹을 못 해내도 평소대로 싸우거나 상자를 연다.
+ */
+export interface Trick {
+  /** 매 프레임(몬스터가 움직이기 바로 앞). now는 장면의 때, passed는 지난 때(ms, 많아야 100). 바뀐 것이 있을 때만 그린다 */
+  update?(now: number, passed: number): void;
+  /** 무리에 닿아 싸움을 시작하는 순간: 해냈으면 서버에 보낼 이름, 아니면 null */
+  meet?(): string | null;
+  /** 상자 i를 지금 열면 잘 해낸 것인지(plain 대신 lucky를 보낸다) */
+  lucky?(i: number): boolean;
+  /** 상자 i를 아직 열 수 없는지 */
+  shut?(i: number): boolean;
+  /** 상자 i를 고른 모습. 없으면 뚜껑이 열리고 나머지에 쇠사슬이 감긴다. lid는 뚜껑을 연다. quiet면 이미 고른 뒤에 다시 들어온 것이라 바로 그 모습으로 둔다 */
+  choose?(i: number, lid: () => void, quiet: boolean): Promise<void> | void;
+  /** 화면이 먼저 함께 담을 자리(칸, 소수). 없으면 평소의 자리(무리, 상자) */
+  focus?(): { x: number; y: number } | null;
+  /** 내가 만든 그림은 desk.fx로 만들었으면 저절로 치워진다. 그 밖의 것만 치운다 */
+  destroy?(): void;
+}
+
+/** 기믹이 쓰는 것 */
+export interface TrickDesk {
+  readonly host: RunHost;
+  readonly fx: RunFx;
+  readonly spots: RunSpots;
+  /** 칸의 종류(fight, elite, chest)와, 전투와 강적에서 서버가 정한 기믹 이름. 싸우다 다시 들어왔으면 null이다 */
+  readonly kind: string;
+  readonly name: string | null;
+  /** 상자를 이미 열었는지 */
+  readonly opened: boolean;
+  mobs(): PlainMobs | null;
+  spot(): SpotKey | null;
+  /** 다가가 F로 쓰는 것. 다른 일이 도는 동안에는 눌리지 않는다 */
+  use(id: string, hint: string, cells: readonly Cell[], stand: Cell, live: () => boolean, run: () => void): void;
+  /** 장면이 도는 동안 걷기와 싸움을 막는다 */
+  hold(on: boolean): void;
+  held(): boolean;
+  /** 맵을 떠났으면 false. 기다린 뒤에는 늘 본다 */
+  alive(): boolean;
+}
+
+/** 터의 무리가 다르게 움직이는 법(HillSpots.field의 넷째 값) */
+export type Roam = NonNullable<NonNullable<HillSpots['field']>[number][3]>;
+
+export interface LandTricks {
+  /** 이 맵의 기믹. 없으면 null */
+  make(desk: TrickDesk): Trick | null;
+  /** 전투 맵의 무리를 다르게 세운다. 없으면 어슬렁거린다 */
+  roam?(spots: RunSpots, name: string | null): Roam | undefined;
+}
+
+const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
+  cliff: () => import('./cliffTricks').then((m) => m.CLIFF_TRICKS),
+};
+
+/** 그 지역의 기믹들. 아직 없는 지역은 null */
+export const landTricks = (land: string): Promise<LandTricks | null> => LANDS[land]?.() ?? Promise.resolve(null);
+
+/** 두 칸 넓이 자리의 가운데 */
+export const mid = ([x, y]: Cell) => ({ x: x + 1, y: y + 1 });
+export const isAt = (t: Tile, [x, y]: Cell) => t.x === x && t.y === y;

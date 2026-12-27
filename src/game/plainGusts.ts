@@ -6,10 +6,13 @@ import type { Tile, World } from './world';
 
 /**
  * 솟는 바람(2026-12-27, HillSpots.lift): 두 칸 넓이의 자리에서 깃털과 먼지가 돌며 솟는다. 가운데로 들어가거나 네 칸 안에 멈춰 서면 짝 자리로 실려 간다.
- * 내려선 뒤에는 네 칸 밖으로 한 번 나갔다가 돌아와야 다시 탄다. 여기서는 언제 타는지와 깃털만 맡고, 옮기는 것은 plainTrip.ts가 한다.
+ * 내려선 뒤에는 네 칸 밖으로 한 번 나갔다가 돌아와야 다시 탄다. 여기서는 언제 타는지와 깃털만 맡고, 옮기는 것은 plainTrip.ts와 runCell.ts가 한다.
  * 가벼움: 화면 안의 자리만 움직이고 한 자리에 그림 아홉 장이다. 움직임을 줄인 기기에서는 한 모습으로 멈춰 있다.
  */
 const NEAR = 0.7;
+/** 실려 가는 때(ms)와, 내려서는 소리를 내는 진행(닿기 0.06초 앞). 옮기는 쪽(plainTrip.ts, runCell.ts)이 쓴다 */
+export const GLIDE_MS = 1000;
+export const LAND_AT = 0.94;
 /** 네 칸 안에 이만큼(ms) 멈춰 서 있으면 탄다 */
 const STAND_MS = 260;
 const ART = 'plain-gust';

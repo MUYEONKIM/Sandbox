@@ -12,7 +12,7 @@ import { setGates } from './mapLinks';
 import { portalsOf, type MapId } from './maps';
 import { foeSheetOf, isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS, regionOf } from './plainMaps';
 import { PlainCaps, type CapArt } from './plainCaps';
-import { PlainGusts } from './plainGusts';
+import { GLIDE_MS, LAND_AT, PlainGusts } from './plainGusts';
 import { PlainMobs, readyFoeArt, readyTagInk, type MobsHost } from './plainMobs';
 import { PlainWisp } from './plainWisp';
 import type { PlaySpot } from './plays';
@@ -38,9 +38,6 @@ const FIGHT_FADE = 0.33;
 /** 이만큼(칸) 가까워지면 강적, 군주, 쉼터의 곡을 미리 받는다 */
 const NEAR_TILES = 12;
 const songOf = (spot: SpotKey): BgmKey => (spot.includes(':court:') ? 'trip_lord' : spot.includes(':pass:') ? 'trip_elite' : 'trip_battle');
-/** 솟는 바람에 실려 가는 때(ms)와, 내려서는 소리를 내는 진행(닿기 0.06초 앞) */
-const GLIDE_MS = 1000;
-const LAND_AT = 0.94;
 /** 이만큼 조작이 없으면 몬스터가 다가와 닿아도 싸우지 않는다. 조작하면 바로 풀린다 */
 const IDLE_MS = 60_000;
 

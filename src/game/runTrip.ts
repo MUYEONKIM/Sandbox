@@ -18,6 +18,7 @@ import type { Avatar } from './avatar';
 import type { Mate } from './mates';
 import { gridToWorld } from '../iso';
 import { RunCell } from './runCell';
+import { landTricks, type LandTricks } from './run/trick';
 import { dressRun, isRunMap, RUN_MAPS, runRegion, type RunMapId } from './runMaps';
 import type { RunProp } from './runProps';
 import type { Tile, World } from './world';
@@ -104,6 +105,7 @@ export class RunTrip {
   private veil: Veil | null = null;
   private party = '';
   private cell: RunCell | null = null;
+  private tricks: LandTricks | null = null;
   /** 풀숲 칸과, 풀숲을 나온 뒤 걸은 칸 수 */
   private grass: ReadonlySet<number> | null = null;
   private outOfGrass = Infinity;
@@ -247,7 +249,7 @@ export class RunTrip {
     this.busy = true;
     try {
       if (!this.j) await this.load();
-      await Promise.all([readyFoeArt(this.host.scene, sheetOf(runRegion(map))), readyTagInk()]);
+      [this.tricks] = await Promise.all([landTricks(runRegion(map)), readyFoeArt(this.host.scene, sheetOf(runRegion(map))), readyTagInk()]);
       if (!here()) return;
       const { run } = this;
       const at = run && nodeOf(run);
@@ -286,7 +288,8 @@ export class RunTrip {
       const { at, r } = spots.foe;
       const spot = `${map}:${place}:0` as SpotKey;
       const pack: PlainPack = { spot, lead: node.foes[0], foes: node.foes, power: 0, weak: false, grade: 'calm' };
-      const where: HillSpots = place === 'field' ? { field: [[at[0], at[1], r]] } : { [place]: [at] };
+      const roam = place === 'field' ? this.tricks?.roam?.(spots, (run.stage === 'in' && run.here?.trick) || null) : undefined;
+      const where: HillSpots = { ...(place === 'field' ? { field: [[at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = spot;
       this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
@@ -313,6 +316,7 @@ export class RunTrip {
       },
       spots,
       node.kind,
+      this.tricks,
     );
     this.lean = 1;
     this.leaned = '';
@@ -500,8 +504,8 @@ export class RunTrip {
     if (this.run?.stage === 'fight') return this.fight();
     mobs.hold(spot, true);
     const { x, y } = this.host.at();
-    // 바위가 닿았거나, 풀숲에서 나와 등이나 옆으로 닿았거나, 그냥 닿았거나
-    const trick = this.cell?.trick ?? (this.hushed && mobs.behind(spot, x, y) ? 'back' : null);
+    // 기믹을 해냈거나(cell.meet), 풀숲에서 나와 등이나 옆으로 닿았거나, 그냥 닿았거나
+    const trick = this.cell?.meet() ?? (this.hushed && mobs.behind(spot, x, y) ? 'back' : null);
     if (trick === 'back') {
       sound.play('trip_wake');
       mobs.flinch(spot);
