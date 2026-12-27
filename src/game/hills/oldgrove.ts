@@ -195,7 +195,6 @@ export const OLDGROVE: HillMap = {
     { sprite: 'ruin/fo-tree-a', x: 58, y: 28 },
     { sprite: 'ruin/fo-tree-a', x: 2, y: 15 },
     { sprite: 'ruin/fo-tree-a', x: 0, y: 35 },
-    { sprite: 'ruin/fo-tree-c', x: 21, y: 39 },
     { sprite: 'ruin/fo-tree-a', x: 3, y: 32 },
     { sprite: 'ruin/fo-tree-b', x: 3, y: 19 },
     { sprite: 'ruin/fo-tree-b', x: 48, y: 53 },
