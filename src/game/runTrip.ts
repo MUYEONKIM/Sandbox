@@ -46,6 +46,8 @@ const HUSH_REACH = 1;
 const LEAN = 0.5;
 const LEAN_MAX = { x: 0.33, y: 0.2 };
 const LEAN_MS = 600;
+/** 보는 할 일이 바뀌었을 때 옮겨 가는 빠르기(ms) */
+const AIM_MS = 220;
 /** 장막이 덮인 채 맵을 기다리는 가장 긴 때 */
 const VEIL_MAX_MS = 9000;
 /** 장막을 걷기 전에 뒤의 화면을 기다리는 가장 긴 시간: 작은 맵은 미리 구워 두어 짧게 본다 */
@@ -113,6 +115,8 @@ export class RunTrip {
   /** 화면이 할 일 쪽으로 기운 정도(0~1)와 마지막으로 준 값 */
   private lean = 0;
   private leanTo = { x: 0, y: 0 };
+  /** 지금 보는 할 일의 자리(칸, 소수). 할 일이 바뀌면 천천히 옮겨 간다 */
+  private aim = { x: 0, y: 0 };
   private leaned = '0,0';
   private lastAt = 0;
   /** 창을 여닫거나 서버의 답을 기다리거나 옮기는 중 */
@@ -320,6 +324,7 @@ export class RunTrip {
     );
     this.lean = 1;
     this.leaned = '';
+    Object.assign(this.aim, this.cell.focus);
     this.hud ??= new PlainHud(host.root(), this.j!.rules);
     this.party = '';
     this.show();
@@ -407,7 +412,10 @@ export class RunTrip {
       const cam = host.scene.cameras.main;
       const me = host.at();
       const a = gridToWorld(me.x + 0.5, me.y + 0.5);
-      const b = gridToWorld(goal.x, goal.y);
+      const pull = this.lean ? 1 - Math.exp(-passed / AIM_MS) : 1;
+      this.aim.x += (goal.x - this.aim.x) * pull;
+      this.aim.y += (goal.y - this.aim.y) * pull;
+      const b = gridToWorld(this.aim.x, this.aim.y);
       const most = (v: number, max: number) => Math.max(-max, Math.min(max, v * LEAN));
       this.leanTo = { x: most(b.x - a.x, (cam.width / cam.zoom) * LEAN_MAX.x), y: most(b.y - a.y, (cam.height / cam.zoom) * LEAN_MAX.y) };
     }

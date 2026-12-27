@@ -301,8 +301,10 @@ export class RunCell {
         const what = id === 'plain' && this.trick?.lucky?.(i) ? 'lucky' : id;
         // 뚜껑은 누르자마자 들썩이고, 서버가 받으면 열린다.
         const box = prop(i);
-        const shut = box && this.fx.shake(box, 2, LID_MS, 1);
-        sound.play('run_chest');
+        const own = this.trick?.choose;
+        const shut = box && !own && this.fx.shake(box, 2, LID_MS, 1);
+        if (own) this.trick?.press?.(i);
+        else sound.play('run_chest');
         void this.ask(async () => {
           await Promise.all([this.trip.j.chest(what), shut]);
           this.remember(i);
@@ -312,7 +314,7 @@ export class RunCell {
             this.fx.light(...chests[i].at);
           };
           if (this.trick?.choose) {
-            await this.trick.choose(i, lid, false);
+            await this.trick.choose(i, () => (sound.play('run_chest'), window.setTimeout(() => !this.dead && lid(), LID_MS)), false);
             await nap(CHEST_MS);
             return true;
           }

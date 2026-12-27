@@ -13,6 +13,7 @@ import type { Tile, World } from './world';
  * 물가의 터(lurk)의 무리는 물속에 있어 물결만 보인다. 두 칸 안으로 가면 솟아오르고, 1초 뒤에도 곁에 있으면 닿는다. 물러나면 다시 가라앉는다.
  * 트인 터(hunt)의 무리는 어둠 속에 눈만 보인다. 다섯 칸 안으로 가면 모습을 드러내고 나보다 느린 걸음으로 쫓아오다가, 자리에서 멀어지거나 켜진 빛버섯(plainCaps.ts) 둘레로 들어가면 놓치고 돌아간다.
  * 하늘을 도는 무리(fly)는 땅에 그림자만 보인다. 몇 초마다 그림자가 한곳에 멈춰 짙어지고 거기 내려앉아 쉬다가 다시 뜬다. 앉아 있을 때만 닿고 나를 쫓지 않는다.
+ * 내려앉을 칸을 정해 둔 무리(perch, 갈림길의 작은 맵)는 그 칸들에만, 내가 선 칸에도 내려앉는다. 먼저 와 서 있던 내 위로 내려앉으면(caught) 바로 닿는다.
  * 솟는 바람(lift) 둘레에는 아무 몬스터도 들어오지 않는다.
  * 켜진 빛버섯 둘레에는 터의 몬스터가 들어오지 않고, 안에 있던 것은 걸어 나간다.
  * 가벼움: 어디로 갈지는 1초에 한 번만 정하고, 화면 밖이면 칸만 바꾸고 그리지 않는다. 서 있는 것은 자리와 깊이를 고치지 않는다.
@@ -77,6 +78,9 @@ const FLEE_STEP_MS = 420;
 const FLY_R = 2.3;
 const FLY_TURN = 0.0009;
 const FLY_MS = [5000, 9000] as const;
+/** 내려앉을 칸을 정해 둔 무리: 처음 내려앉기까지와 그 뒤의 사이(ms) */
+const PERCH_FIRST_MS = 1700;
+const PERCH_FLY_MS = [2600, 4200] as const;
 const AIM_MS = 1000;
 const DIVE_MS = 400;
 const SIT_MS = 5000;
@@ -371,6 +375,10 @@ interface Perch {
   /** 그림자 밑의 땅 높이(px). 턱을 지날 때 부드럽게 따라간다 */
   lift: number;
   heard: boolean;
+  /** 내려앉을 칸을 정해 두었는지 */
+  readonly set: boolean;
+  /** 먼저 와 서 있던 내 위로 내려앉았는지 */
+  caught: boolean;
 }
 
 interface Hunt {
@@ -563,6 +571,7 @@ export class PlainMobs {
     const [cx, cy, r, more] = field;
     // 물속의 것은 가운데 물 칸에서 움직이지 않는다.
     if (more?.lurk) return [{ x: cx, y: cy }];
+    if (more?.perch) return more.perch.map(([x, y]) => ({ x, y }));
     // 쫓는 무리는 가운데에 가만히 서서 기다린다.
     const ground = this.reach(cx, cy, r + 0.5);
     return more?.hunt ? ground.slice(0, 1) : ground;
@@ -596,7 +605,8 @@ export class PlainMobs {
     for (const pack of this.packs) {
       if (this.all.has(pack.spot) || (gone[pack.spot] ?? 0) > now) continue;
       const ground = this.groundOf(pack.spot);
-      const free = quiet && ground.length === 1 ? ground : ground.filter((t) => cheb(t, me) >= CLEAR_OF_ME && !this.at(t) && (ground.length === 1 || !this.host.lit?.(t.x, t.y)));
+      const set = pack.spot.includes(':field:') && this.host.spots.field?.[+pack.spot.split(':')[2]]?.[3]?.perch;
+      const free = set || (quiet && ground.length === 1) ? ground : ground.filter((t) => cheb(t, me) >= CLEAR_OF_ME && !this.at(t) && (ground.length === 1 || !this.host.lit?.(t.x, t.y)));
       // 내가 그 터에 서 있으면 떠날 때까지 나오지 않는다. 처음 들어올 때 움직이지 않는 것은 바로 선다.
       if (!free.length) continue;
       this.add(pack, ground, free[Math.floor(Math.random() * free.length)], quiet);
@@ -617,7 +627,7 @@ export class PlainMobs {
     const chases = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.hunt === true;
     const hunt: Hunt | null = chases ? { eyes: scene.add.image(0, 0, EYES).setDepth(EYES_DEPTH), mood: 'hid', body: false, at: 0, wary: scene.time.now + HUNT_WARY_MS, plotAt: 0, goal: -1, blinkAt: scene.time.now + 1500 + Math.random() * 3000 } : null;
     const flies = kind === 'field' ? this.host.spots.field?.[+n] : undefined;
-    const perch: Perch | null = flies?.[3]?.fly ? this.perchOf(flies[0], flies[1]) : null;
+    const perch: Perch | null = flies?.[3]?.fly ? this.perchOf(flies[0], flies[1], !!flies[3].perch) : null;
     const image = scene.add.image(0, 0, keyOfSheet(this.sheet), pack.lead).setOrigin(0.5, 1);
     const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (FLOAT[pack.lead] ? 0.42 : h >= BIG_H ? 0.7 : 0.8)) / 18));
     const big = h >= BIG_H;
@@ -640,11 +650,11 @@ export class PlainMobs {
     }
   }
 
-  private perchOf(cx: number, cy: number): Perch {
+  private perchOf(cx: number, cy: number, set: boolean): Perch {
     const { scene, world } = this.host;
     const { now } = scene.time;
     // 처음에는 무리마다 다른 때에 내려앉는다.
-    return { wings: scene.add.image(0, 0, WINGS, '0').setAlpha(WINGS_ALPHA), mood: 'round', at: now, until: now + 2500 + Math.random() * (FLY_MS[1] - 2500), cx, cy, turn: Math.random() * Math.PI * 2, way: Math.random() < 0.5 ? 1 : -1, lift: world.groundLift(cx, cy), heard: false };
+    return { wings: scene.add.image(0, 0, WINGS, '0').setAlpha(WINGS_ALPHA), mood: 'round', at: now, until: now + (set ? PERCH_FIRST_MS : 2500 + Math.random() * (FLY_MS[1] - 2500)), cx, cy, turn: Math.random() * Math.PI * 2, way: Math.random() < 0.5 ? 1 : -1, lift: world.groundLift(cx, cy), heard: false, set, caught: false };
   }
 
   /** 하늘을 도는 무리: 돌다가 내려앉을 칸을 고르고, 멈추고, 내리꽂히고, 쉬고, 다시 뜬다. 화면 밖이면 때만 센다 */
@@ -672,7 +682,7 @@ export class PlainMobs {
       m.y = m.from.y + (m.tile.y - m.from.y) * e;
       if (t >= 1) {
         // 그사이 누가 다가왔으면 앉지 않고 다시 돈다.
-        if (this.roomy(m.tile, calm)) {
+        if (p.set ? !calm : this.roomy(m.tile, calm)) {
           m.flip = gridToWorld(me.x, me.y).x > gridToWorld(m.tile.x, m.tile.y).x;
           this.pass(m, p, 'dive', now, DIVE_MS);
         } else this.pass(m, p, 'round', now, 2000);
@@ -683,6 +693,7 @@ export class PlainMobs {
         sound.play('trip_swoop', { at: m.tile });
       }
       if (t >= 1) {
+        p.caught = p.set && m.tile.x === me.x && m.tile.y === me.y;
         this.pass(m, p, 'sit', now, SIT_MS + Math.random() * 800);
         if (m.shown) this.thud(m);
       }
@@ -691,7 +702,9 @@ export class PlainMobs {
       if (t >= 1 || (calm && cheb(m.tile, me) <= PERCH_CLEAR)) this.pass(m, p, 'soar', now, SOAR_MS);
     } else if (t >= 1) {
       p.turn = Math.atan2(m.y - p.cy, m.x - p.cx);
-      this.pass(m, p, 'round', now, FLY_MS[0] + Math.random() * (FLY_MS[1] - FLY_MS[0]));
+      const [least, most] = p.set ? PERCH_FLY_MS : FLY_MS;
+      p.caught = false;
+      this.pass(m, p, 'round', now, least + Math.random() * (most - least));
     }
   }
 
@@ -711,7 +724,8 @@ export class PlainMobs {
   }
 
   private roost(m: Mob, calm: boolean): Tile | undefined {
-    const free = m.ground.filter((t) => this.roomy(t, calm) && !this.at(t));
+    // 자리를 정해 둔 무리는 방금 앉았던 칸만 피한다.
+    const free = m.perch?.set ? (calm ? [] : m.ground.filter((t) => t.x !== m.tile.x || t.y !== m.tile.y)) : m.ground.filter((t) => this.roomy(t, calm) && !this.at(t));
     return free[Math.floor(Math.random() * free.length)];
   }
 
@@ -1174,6 +1188,11 @@ export class PlainMobs {
     return dx < 0.5 * Math.hypot(dx, (b.y - a.y) * 2);
   }
 
+  /** 먼저 와 서 있던 내 위로 내려앉았는지 */
+  caught(spot: SpotKey) {
+    return this.all.get(spot)?.perch?.caught === true;
+  }
+
   /** 움찔한다: 살짝 뛰었다 내려온다 */
   flinch(spot: SpotKey) {
     const m = this.all.get(spot);
@@ -1197,7 +1216,7 @@ export class PlainMobs {
     let near = Infinity;
     const now = this.host.scene.time.now;
     for (const m of this.all.values()) {
-      if (m.busy || (m.lurk && (!m.lurk.up || now - m.lurk.at < RISE_MS + LURK_WAIT_MS)) || (m.hunt && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || now - m.perch.at < PERCH_TOUCH_MS))) continue;
+      if (m.busy || (m.lurk && (!m.lurk.up || now - m.lurk.at < RISE_MS + LURK_WAIT_MS)) || (m.hunt && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || (!m.perch.caught && now - m.perch.at < PERCH_TOUCH_MS)))) continue;
       const far = Math.hypot(m.x - x, m.y - y);
       if (far < m.touch + more && far < near) {
         near = far;
