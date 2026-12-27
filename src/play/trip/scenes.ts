@@ -41,6 +41,15 @@ const VENOM: Hue = [0xf2ffb0, 0x5f9a1c];
 const GHOST: Hue = [0xf0fbff, 0x6f8fc0];
 const DUST: Hue = [0xe8d8c0, 0x6e5a48];
 const WATER: Hue = [0xf2ffff, 0x4f8f9c];
+const SILK: Hue = [0xffffff, 0x9fb4c8];
+const BARK: Hue = [0xf0d8a8, 0x7a4c28];
+const BRIAR: Hue = [0xf4f8c8, 0x6f8f38];
+const LEAFY: Hue = [0xeaffa8, 0x4f9a3a];
+const MAPLE: Hue = [0xffe2a0, 0xd8581c];
+const SHADOW: Hue = [0xf0e8ff, 0x5a48a0];
+const POWDER: Hue = [0xfff6d8, 0xb8935a];
+const SPIRIT: Hue = [0xe4fff4, 0x2fae90];
+const PLUME: Hue = [0xffffff, 0x8a9ac8];
 /** 밝은 하늘과 들판 앞에서 효과가 읽히게 뒤에 까는 어두운 빛깔. 효과의 색을 따라간다 */
 const DUSK: Hue = [0x1c1a44, 0x100e2a];
 const SOIL: Hue = [0x2c160b, 0x1c0d06];
@@ -49,6 +58,12 @@ const MOSS: Hue = [0x0c2e2a, 0x071d1b];
 
 /** bits 그림의 칸 */
 const GLINT = 0, SIX = 1, STREAK = 2, EMBER = 3, ROCK = [4, 5], ICE = [6, 7], SHARD = [8, 9], DROP = 10, BEAD = 11, TONGUE = 12, CURL = 13, BUBBLE = 14, SPLAT = 15, FLAKE = 16, FEATHER = 17, PETAL = 18, ASH = 19, SLIVER = 20, METAL = 21, DOT = 22, CROSS = 23;
+
+/** chips 그림의 칸 */
+const LEAF1 = 0, LEAF5 = 1, THORN = 2, SCRAP = 3, SPLINTER = 4, SPRIG = 5;
+
+/** 묶는 것: 거미줄과 덩굴 */
+export type Tie = 'web' | 'vine';
 
 /** 머리가 왼쪽에 있는 조각은 날아갈 때 뒤집는다 */
 const TAILED = [STREAK, DROP, METAL];
@@ -73,22 +88,22 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
 
   // ── 조각들 ──
   /** 사방으로 튀는 것들. dir과 wide는 도 */
-  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number } = {}) {
-    const { dir = -90, wide = 360, fast = [220, 760], g = 900, big = [26, 66], ms = [420, 820], along = false, wait = 0, cover = 0.85, from = 10, drag = 2.2 } = o;
+  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number; art?: 'bits' | 'chips' } = {}) {
+    const { art = 'bits', dir = -90, wide = 360, fast = [220, 760], g = 900, big = [26, 66], ms = [420, 820], along = false, wait = 0, cover = 0.85, from = 10, drag = 2.2 } = o;
     for (let i = 0; i < Math.round(n * dense); i++) {
       const a = ((dir + rnd(-wide / 2, wide / 2)) * Math.PI) / 180;
       const f = rnd(...fast);
       const w = rnd(...big);
       const n1 = one(bit);
-      put('bits', hue, { n: n1, flip: along && TAILED.includes(n1), x: x + Math.cos(a) * from, y: y + Math.sin(a) * from, w: along ? w * 1.7 : w, h: along ? w * 0.8 : w, ms: rnd(...ms), wait: wait + rnd(0, 40), turn: along ? 0 : rnd(0, 360), spin: along ? 0 : rnd(-420, 420), vx: Math.cos(a) * f, vy: Math.sin(a) * f, g, drag, along, cover, grow: [1, 0.35], fade: [0, 0.35] });
+      put(art, hue, { n: n1, flip: art === 'bits' && along && TAILED.includes(n1), x: x + Math.cos(a) * from, y: y + Math.sin(a) * from, w: along ? w * 1.7 : w, h: along ? w * 0.8 : w, ms: rnd(...ms), wait: wait + rnd(0, 40), turn: along ? 0 : rnd(0, 360), spin: along ? 0 : rnd(-420, 420), vx: Math.cos(a) * f, vy: Math.sin(a) * f, g, drag, along, cover, grow: [1, 0.35], fade: [0, 0.35] });
     }
   }
   /** 떠오르거나 내리는 것들: 자리는 네모 안 */
-  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number] } = {}) {
-    const { vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70, g, fade = [0.2, 0.5] } = o;
+  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number]; art?: 'bits' | 'chips' } = {}) {
+    const { art = 'bits', vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70, g, fade = [0.2, 0.5] } = o;
     for (let i = 0; i < n; i++) {
       const w = rnd(...big);
-      put('bits', hue, { n: one(bit), x: b.x + rnd(-0.5, 0.5) * b.w, y: b.y + rnd(-0.5, 0.5) * b.h, w, ms: rnd(...ms), wait: wait + rnd(0, late), turn: rnd(-40, 40), spin: rnd(-spin, spin), vx: rnd(...vx), vy: rnd(...vy), g, a, grow: [0.5, 1], fade });
+      put(art, hue, { n: one(bit), x: b.x + rnd(-0.5, 0.5) * b.w, y: b.y + rnd(-0.5, 0.5) * b.h, w, ms: rnd(...ms), wait: wait + rnd(0, late), turn: rnd(-40, 40), spin: rnd(-spin, spin), vx: rnd(...vx), vy: rnd(...vy), g, a, grow: [0.5, 1], fade });
     }
   }
   /** 기를 모은다: 둘레에서 한 점으로 */
@@ -574,10 +589,10 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       if (big) flash(hue, 0.25);
     },
     /** 뿔을 세우고 달려든다 */
-    charge(hue: Hue = MOLTEN) {
+    charge(hue: Hue = MOLTEN, from = 0.35) {
       const { W, floor } = view();
       const { x, y, z } = front();
-      put('foe', hue, { n: 4, x, y, w: z * 1.5, h: z * 1.3, ms: 620, grow: [0.35, 1.25], fade: [0.05, 0.35], cover: 0.85 });
+      put('foe', hue, { n: 4, x, y, w: z * 1.5, h: z * 1.3, ms: 620, grow: [from, 1.25], fade: [0.05, 0.35], cover: 0.85 });
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2 + rnd(-0.1, 0.1);
         line(hue, x + Math.cos(a) * z * 0.24, y + Math.sin(a) * z * 0.2, x + Math.cos(a) * W, y + Math.sin(a) * floor, 30, { ms: 340, wait: i * 9, wipe: 0.5, a: 0.75 });
@@ -631,7 +646,286 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
   };
 
+  // ── 조각을 더 쓰는 적(art.ts wood). from은 때리는 적, k는 이어지는 공격의 몇 번째인지, tie는 묶는 공격인지 ──
+  const chips = (n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: Parameters<typeof spray>[5] = {}) => spray(n, bit, hue, x, y, { art: 'chips', big: [26, 62], ...o });
+  /** 잎이 바람에 쓸려 화면을 가로지른다 */
+  function leaves(n: number, hue: Hue, o: { wait?: number; side?: number; late?: number } = {}) {
+    const { W, floor } = view();
+    const { wait = 0, side = 1, late = 260 } = o;
+    for (let i = 0; i < n; i++) put('chips', i % 4 ? hue : LEAFY, { n: i % 3 ? LEAF5 : LEAF1, x: W / 2 - side * rnd(0.1, 1) * W, y: rnd(-0.05, 0.95) * floor, w: rnd(24, 66), ms: rnd(700, 1150), wait: wait + rnd(0, late), vx: side * rnd(0.7, 1.5) * W, vy: rnd(-120, 200), spin: rnd(-420, 420), turn: rnd(0, 360), fade: [0.08, 0.3], cover: 0.95 });
+  }
+  /** 덩굴이나 뿌리 한 줄기가 휘며 화면을 후려친다. side는 오는 쪽 */
+  function lash(art: 'vine' | 'root' | 'silk', hue: Hue, side: number, o: { wait?: number; w?: number; ms?: number; y?: number } = {}) {
+    const { W, floor } = view();
+    const { x, y, z } = front();
+    const { wait = 0, w = z * 0.2, ms = 520, y: up = 0 } = o;
+    put(art, hue, { x: 0, y: 0, w, ms, wait, wipe: 0.34, fade: [0, 0.3], cover: 0.95, path: (u, t) => {
+      const swing = Math.min(1, t * 3.2);
+      return [x + side * W * (0.62 - u * 1.18), y + up + Math.sin(u * 3.4 + 0.3) * z * (0.42 - swing * 0.62) + (1 - u) * floor * (0.28 - swing * 0.2)];
+    } });
+  }
+  /** 땅을 뚫고 솟는 뿌리 하나 */
+  const root = (x: number, h: number, o: { wait?: number; ms?: number; w?: number; hue?: Hue; a?: number } = {}) => put('roots', o.hue ?? BARK, { x, y: view().floor + 26, foot: 0.97, w: o.w ?? h * 0.86, h, ms: o.ms ?? 760, wait: o.wait, a: o.a, flip: Math.random() < 0.5, grow: [0.35, 1.04], fade: [0.03, 0.35], cover: 1 });
+  const web = (x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('web', SILK, { x, y, w, h: w, ms: o.ms ?? 820, wait: o.wait, a: o.a, turn: rnd(-25, 25), grow: [0.2, 1.05], fade: [0.02, 0.4], cover: 0.45 });
+  type Blow = (from: Box, k: number, tie: boolean) => void;
+  const wood = {
+    /** 거미줄을 뱉는다 */
+    web(from) {
+      const { x, y, z } = front();
+      for (let i = 0; i < 3; i++) put('silk', SILK, { x: 0, y: 0, w: z * (0.16 + i * 0.03), ms: 420, wait: i * 26, wipe: 0.3, cover: 0.7, path: (u, t) => [from.x + (x - from.x) * u + Math.sin(u * 8 + i * 2 + t * 9) * 26 * (1 - u), from.y + (y - from.y) * u + (i - 1) * 40 * Math.sin(u * 3.1)] });
+      web(x, y, z * 1.25, { wait: 40, ms: 900 });
+      web(x + z * 0.24, y - z * 0.2, z * 0.6, { wait: 110, ms: 760, a: 0.8 });
+      boom(SILK, x, y, z * 0.55, { wait: 40, ms: 260 });
+      chips(14, SCRAP, SILK, x, y, { wait: 60, fast: [260, 900], g: 500 });
+    },
+    /** 그림자를 끌며 좌우로 번갈아 문다 */
+    fang(_f, k) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      shade(x, y, z * 1.1, z, { ms: 420, a: 0.6, hue: DUSK });
+      for (let i = 0; i < 3; i++) smoke(SHADOW, x - s * z * (0.5 - i * 0.2), y + z * 0.1, z * 0.5, { ms: 560, vx: s * 420, vy: -20, a: 0.55 });
+      put('foe', BLOOD, { n: 0, x: x + s * z * 0.12, y, w: z * 0.92, h: z * 0.92, turn: s * 20, ms: 420, grow: [1.4, 0.9], fade: [0.08, 0.45], cover: 0.85 });
+      arc(3, SHADOW, x, y + z * 0.06, z * 1.25, s * 34, { flip: s < 0, wait: 30 });
+      spray(12, [DROP, SLIVER], BLOOD, x, y, { along: true, fast: [340, 1100], wait: 50 });
+    },
+    /** 앞발로 크게 할퀴고 등의 가시가 튄다 */
+    maul(_f, k) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      put('foe', BLOOD, { n: 1, x, y, w: z * 1.45, h: z * 1.4, flip: s < 0, ms: 520, wipe: 0.2, fade: [0, 0.4], dry: 0.4, cover: 0.9 });
+      put('foe', BRIAR, { n: 1, x: x + s * 14, y: y + 18, w: z * 1.3, h: z * 1.25, flip: s < 0, ms: 620, wait: 50, wipe: 0.25, a: 0.55, fade: [0, 0.5] });
+      put('crest', DUST, { x, y: floor * 0.96, w: W * 1.15, h: floor * 0.32, ms: 620, grow: [0.45, 1.1], fade: [0, 0.6], cover: 0.8 });
+      chips(18, [THORN, SPRIG], BRIAR, x, y, { along: true, fast: [420, 1300], g: 900 });
+      spray(12, ROCK, DUST, x, floor * 0.94, { dir: -90, wide: 150, fast: [380, 1050], g: 1900, cover: 1 });
+    },
+    /** 날개가 부풀며 가루가 화면을 덮는다 */
+    dust(from) {
+      const { W, floor } = view();
+      const { z } = front();
+      const y = from.y - from.h * 0.1;
+      put('wings', POWDER, { x: from.x, y, w: z * 1.5, h: z * 1.3, ms: 820, grow: [0.2, 1.15], fade: [0.03, 0.55], cover: 0.75 });
+      put('wings', GHOST, { x: from.x, y, w: z * 1.9, h: z * 1.6, ms: 900, wait: 90, grow: [0.2, 1.2], fade: [0.03, 0.6], a: 0.45, cover: 0.3 });
+      for (let i = 0; i < 7; i++) smoke(POWDER, W * (0.05 + i * 0.15), floor * rnd(0.3, 0.8), z * 0.5, { wait: 80 + i * 30, ms: 1000, vy: 60, a: 0.5 });
+      drift(44, [DOT, GLINT], POWDER, { x: W / 2, y: floor * 0.35, w: W, h: floor * 0.7 }, { vy: [40, 200], big: [12, 34], ms: [700, 1300], late: 320, wait: 60 });
+    },
+    /** 덫처럼 맞물린다 */
+    snap() {
+      const { x, y, z } = front();
+      shade(x, y, z, z, { ms: 420, a: 0.55, hue: MOSS });
+      put('foe', LEAFY, { n: 0, x, y, w: z * 1.12, h: z * 1.12, turn: 90, ms: 460, grow: [1.6, 0.9], fade: [0.08, 0.4], cover: 0.95 });
+      put('foe', BLOOD, { n: 0, x, y, w: z * 0.9, h: z * 0.9, ms: 420, wait: 60, grow: [1.4, 0.9], fade: [0.08, 0.4], cover: 0.8 });
+      chips(18, [LEAF1, SPRIG, THORN], LEAFY, x, y, { wait: 60, fast: [320, 1050], g: 700 });
+    },
+    /** 덩굴 채찍. 묶을 때는 화면을 휘감는다 */
+    lash(_f, k, tie) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      lash('vine', BRIAR, s, { w: z * 0.26 });
+      lash('vine', LEAFY, -s, { w: z * 0.2, wait: 90, y: z * 0.12 });
+      boom(BRIAR, x, y, z * 0.7, { wait: 70, ms: 300 });
+      chips(20, [LEAF1, THORN, SPRIG], LEAFY, x, y, { wait: 70, fast: [320, 1150], g: 700 });
+      if (tie) put('wreath', BRIAR, { x, y, w: z * 1.4, h: z * 1.3, ms: 860, wait: 100, turn: rnd(-20, 20), spin: 60, grow: [1.6, 0.86], fade: [0.12, 0.4], cover: 0.9 });
+    },
+    /** 발톱이 위에서 긁어내린다 */
+    talon(_f, k) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      put('talon', PLUME, { x: x + s * z * 0.1, y, w: z * 0.95, h: z * 1.1, turn: s * 14, ms: 440, wipe: 0, vy: 320, grow: [1.25, 0.95], fade: [0.05, 0.45], cover: 0.9 });
+      put('talon', BLOOD, { x: x + s * z * 0.1, y: y + z * 0.06, w: z * 0.95, h: z * 1.1, turn: s * 14, ms: 560, wait: 60, vy: 200, fade: [0.05, 0.5], a: 0.6 });
+      spray(16, FEATHER, PLUME, x, y, { fast: [200, 760], g: 240, big: [26, 60], ms: [560, 1000] });
+    },
+    /** 하늘에서 내리 덮친다 */
+    swoop() {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      shade(W / 2, floor * 0.5, W, floor, { ms: 720, a: 0.75, hue: DUSK });
+      for (let i = 0; i < 9; i++) line(PLUME, W * (0.06 + i * 0.11), -40, x + (i - 4) * z * 0.07, y + z * 0.3, 34, { ms: 300, wait: i * 7, wipe: 0.5, a: 0.75 });
+      put('talon', PLUME, { x, y: -z * 0.25, to: [x, y + z * 0.06], w: z * 1.35, h: z * 1.5, ms: 640, grow: [0.6, 1.25], fade: [0.02, 0.4], cover: 0.95 });
+      boom(PLUME, x, y + z * 0.2, z * 1.2, { wait: 90, ms: 420 });
+      put('crest', DUST, { x, y: floor * 0.97, w: W * 1.35, h: floor * 0.42, ms: 700, wait: 90, grow: [0.4, 1.1], fade: [0, 0.6], cover: 0.85 });
+      spray(34, FEATHER, PLUME, x, y, { wait: 80, fast: [320, 1300], g: 260, big: [30, 84], ms: [800, 1500] });
+      spray(14, STREAK, BLOOD, x, y + z * 0.2, { wait: 90, along: true, fast: [400, 1300] });
+      flash(PLUME, 0.26, 80);
+    },
+    /** 나무 주먹이 좌우에서 잇달아 찌른다 */
+    jab(_f, k) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      const tx = x - s * z * rnd(0.02, 0.2);
+      const ty = y + ((k % 3) - 1) * z * 0.18;
+      line(BARK, x + s * z * 0.95, ty - z * 0.3, tx, ty, z * 0.26, { ms: 260, wipe: 0.3 });
+      boom(BARK, tx, ty, z * 0.6, { wait: 40, ms: 300 });
+      chips(9, SPLINTER, BARK, tx, ty, { wait: 40, along: true, fast: [300, 1000], g: 1000, big: [30, 66] });
+    },
+    /** 뼈 뿔을 세우고 들이받는다 */
+    gore() {
+      const { x, y, z } = front();
+      shade(x, y, z * 1.2, z * 1.1, { ms: 460, a: 0.5, hue: DEEP });
+      foes.charge(POWDER, 0.95);
+      boom(BLOOD, x, y, z * 0.9, { wait: 110, ms: 360 });
+      chips(20, [LEAF5, LEAF1], MAPLE, x, y + z * 0.3, { wait: 80, dir: -90, wide: 200, fast: [300, 1000], g: 500 });
+    },
+    /** 푸른 넋 셋이 휘어 날아온다 */
+    hex(from) {
+      const { x, y, z } = front();
+      put('halo', SPIRIT, { x: from.x, y: from.y - from.h * 0.2, w: z * 0.5, ms: 420, spin: 200, grow: [0.4, 1.2], fade: [0.1, 0.5] });
+      for (let i = 0; i < 3; i++) {
+        const tx = x + (i - 1) * z * 0.2;
+        put('comet', SPIRIT, { x: from.x, y: from.y - from.h * 0.2, to: [tx, y], bow: (i - 1) * z * 0.36, along: true, w: z * 0.62, h: z * 0.24, ms: 260, wait: i * 46, fade: [0.1, 0.1], cover: 0.8 });
+        boom(SPIRIT, tx, y, z * 0.62, { wait: 130 + i * 50, ms: 380 });
+      }
+      put('foe', SPIRIT, { n: 3, x, y, w: z, h: z, ms: 560, wait: 150, spin: 40, grow: [0.3, 1.1], fade: [0, 0.6], a: 0.8 });
+      drift(16, [CURL, DOT], SPIRIT, { x, y, w: z, h: z * 0.7 }, { wait: 120, vy: [-190, -60] });
+    },
+    /** 땅에서 작은 뿌리가 찌른다 */
+    stab(_f, k) {
+      const { floor } = view();
+      const { x, z } = front();
+      const s = k % 2 ? -1 : 1;
+      root(x + s * z * 0.14, floor * 0.62, { ms: 560 });
+      root(x - s * z * 0.2, floor * 0.4, { ms: 520, wait: 50 });
+      boom(LEAFY, x + s * z * 0.1, floor * 0.6, z * 0.5, { wait: 40, ms: 280 });
+      chips(12, [LEAF1, SPRIG], LEAFY, x, floor * 0.75, { dir: -90, wide: 120, fast: [300, 900], g: 1000 });
+    },
+    /** 가시 돋은 낫 */
+    reap(_f, k) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      shade(x, y, z * 1.1, z, { ms: 420, a: 0.5, hue: MOSS });
+      arc(5, BRIAR, x, y, z * 1.5, s * 36, { flip: s < 0, ms: 480 });
+      arc(0, BLOOD, x, y + 16, z * 1.25, s * 32, { flip: s < 0, wait: 40, ms: 460 });
+      chips(16, [THORN, SPRIG], BRIAR, x, y, { dir: s * 40, wide: 110, along: true, fast: [420, 1250], g: 600 });
+    },
+    /** 가시덤불이 벽처럼 치솟는다 */
+    briar() {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      flash(BRIAR, 0.3);
+      shade(W / 2, floor * 0.6, W, floor, { ms: 760, a: 0.7, hue: MOSS });
+      for (let i = 0; i < 3; i++) put('spikes', BRIAR, { x: W / 2 + (i - 1) * 24, y: floor + 24, foot: 0.96, w: Math.max(W * 1.25, 760), h: floor * (0.85 - i * 0.2), ms: 820, wait: i * 60, flip: i % 2 === 1, grow: [0.4, 1.04], fade: [0.02, 0.35], cover: 1, a: 1 - i * 0.08 });
+      put('thorns', BRIAR, { x, y, w: z * 1.5, h: z * 1.5, ms: 620, wait: 70, turn: 20, grow: [0.3, 1.15], fade: [0, 0.4], cover: 0.95 });
+      put('foe', BLOOD, { n: 2, x, y: floor * 0.55, w: z * 1.1, h: floor * 1.1, ms: 460, fade: [0, 0.5], cover: 0.8 });
+      put('crack', BRIAR, { x, y: floor * 0.98, w: W * 1.4, h: floor * 0.26, ms: 860, grow: [0.5, 1], fade: [0, 0.6], cover: 0.8 });
+      chips(34, [THORN, SPRIG, LEAF1], BRIAR, x, floor * 0.8, { wait: 60, dir: -90, wide: 170, along: true, fast: [500, 1600], g: 1200, big: [30, 78], ms: [600, 1100] });
+    },
+    /** 거대한 팔이 내려온다 */
+    arm(_f, k) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      put('root', BARK, { x: x + s * z * 0.34, y: y - z * 0.16, w: z * 1.7, h: z * 0.72, turn: s > 0 ? 118 : 62, ms: 460, vy: 520, fade: [0.02, 0.4], cover: 1 });
+      put('foe', MAPLE, { n: 2, x, y: floor * 0.55, w: z * 1.15, h: floor * 1.15, ms: 520, wait: 40, fade: [0, 0.5], cover: 0.85 });
+      put('crack', BARK, { x, y: floor * 0.98, w: W * 1.25, h: floor * 0.26, ms: 800, wait: 40, grow: [0.5, 1], fade: [0, 0.6], cover: 0.8 });
+      put('crest', DUST, { x, y: floor * 0.95, w: W * 1.25, h: floor * 0.36, ms: 640, wait: 40, grow: [0.45, 1.1], fade: [0, 0.6], cover: 0.8 });
+      chips(18, [SPLINTER, LEAF5], BARK, x, floor * 0.9, { wait: 40, dir: -90, wide: 150, fast: [420, 1300], g: 1600 });
+    },
+    /** 화면 가득 뿌리가 솟는다 */
+    uproot() {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const n = Math.max(5, Math.round(W / 130));
+      flash(MAPLE, 0.36);
+      shade(W / 2, floor * 0.55, W * 1.1, floor * 1.1, { ms: 1000, a: 0.8 });
+      put('crack', MAPLE, { x, y: floor * 0.98, w: W * 1.6, h: floor * 0.36, ms: 1100, grow: [0.4, 1], fade: [0, 0.5], cover: 0.9 });
+      for (let i = 0; i < n; i++) {
+        const far = Math.abs(i - (n - 1) / 2);
+        root(W * ((i + 0.5) / n), floor * (1.12 - (far / n) * 0.55) * rnd(0.9, 1.06), { wait: far * 38, ms: 1000, w: (W / n) * 2.3, hue: i % 2 ? BARK : [0xffe0a8, 0x9a5426] });
+      }
+      boom(MAPLE, x, y, z * 1.3, { wait: 40, ms: 520 });
+      for (let i = 0; i < 4; i++) smoke(SOIL, W * (0.12 + i * 0.25), floor * rnd(0.88, 1.02), Math.min(z * 0.6, W * 0.62) * rnd(0.75, 1.1), { wait: 40 + i * 35, ms: rnd(760, 1000), a: 0.6, cover: 0.55, vy: rnd(-150, -60) });
+      spray(26, ROCK, DUST, x, floor * 0.96, { dir: -90, wide: 165, fast: [520, 1650], g: 1900, big: [24, 74], cover: 1, ms: [600, 1100] });
+      chips(26, [SPLINTER, LEAF5], MAPLE, x, floor * 0.9, { dir: -90, wide: 170, fast: [500, 1600], g: 900, big: [28, 74], ms: [800, 1400], wait: 50 });
+    },
+  } satisfies Record<string, Blow>;
+  /** 모두에게 하는 공격 */
+  const wide = {
+    web(from) {
+      const { W, floor } = view();
+      const { z } = front();
+      flash(SILK, 0.22);
+      for (const k of [-1, 1, 0]) {
+        const tx = W * (0.5 + k * 0.33);
+        const ty = floor * (k ? 0.42 : 0.6);
+        put('silk', SILK, { x: 0, y: 0, w: z * 0.17, ms: 420, wipe: 0.3, cover: 0.7, path: (u, t) => [from.x + (tx - from.x) * u, from.y + (ty - from.y) * u + Math.sin(u * 7 + t * 8 + k) * 30 * (1 - u)] });
+        web(tx, ty, Math.max(z * 0.95, W * 0.5), { wait: 50 + Math.abs(k) * 50, ms: 980 });
+      }
+      chips(26, SCRAP, SILK, W / 2, floor * 0.5, { wait: 80, fast: [300, 1200], g: 420, ms: [600, 1100] });
+    },
+    dust: wood.dust,
+    /** 잎이 휘몰아치고 땅이 울린다. 묶을 때는 덩굴이 아래에서 올라와 감는다 */
+    storm(from, _k, tie) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      shade(W / 2, floor * 0.5, W, floor * 0.95, { ms: 900, a: 0.6 });
+      for (let i = 0; i < 5; i++) put('gust', i % 2 ? MAPLE : LEAFY, { x: 0, y: 0, w: rnd(80, 150), ms: rnd(560, 800), wait: i * 45, wipe: 0.42, a: 0.8, cover: 0.7, path: (u, k) => [W * (-0.15 + u * 1.3), floor * (0.12 + i * 0.19) + Math.sin(u * 5 + i * 1.3 + k * 4) * floor * 0.07] });
+      leaves(tie ? 26 : 46, MAPLE);
+      for (let i = 0; i < 2; i++) put('ring', i ? DUST : BARK, { n: i, x: from.x, y: footOf(from), w: W * (1.2 + i * 0.35), h: floor * (0.34 + i * 0.1), ms: 640, wait: i * 70, grow: [0.15, 1.1], fade: [0, 0.5], cover: 0.8 });
+      if (!tie) return;
+      for (let i = 0; i < 4; i++) put('vine', i % 2 ? BRIAR : LEAFY, { x: 0, y: 0, w: z * 0.24, ms: 860, wait: i * 45, wipe: 0.34, cover: 0.95, path: (u, k) => [W * (0.12 + i * 0.25) + Math.sin(u * 6 + i * 2 + k * 2) * W * 0.09, floor * (1.08 - u * 1.05)] });
+      put('wreath', BRIAR, { x, y, w: Math.max(z, W * 0.8) * 1.3, h: z * 1.35, ms: 900, wait: 130, spin: 50, grow: [1.6, 0.9], fade: [0.12, 0.4], cover: 0.9 });
+    },
+  } satisfies Record<string, Blow>;
+
   return {
+    wood: wood as Record<keyof typeof wood, Blow>,
+    wide: wide as Record<keyof typeof wide, Blow>,
+    /** 얼굴 칸에 감긴다, 끊어져 흩어진다 */
+    bound(b: Box, tie: Tie) {
+      const w = Math.max(210, b.w * 1.9);
+      if (tie === 'web') web(b.x, b.y, w, { ms: 560 });
+      else put('wreath', BRIAR, { x: b.x, y: b.y, w, h: w * 0.95, ms: 560, spin: 120, grow: [1.5, 0.8], fade: [0.08, 0.4], cover: 0.9 });
+      chips(8, tie === 'web' ? SCRAP : [LEAF1, SPRIG], tie === 'web' ? SILK : LEAFY, b.x, b.y, { fast: [140, 460], g: 400, big: [18, 38] });
+    },
+    loosed(b: Box, tie: Tie) {
+      const hue = tie === 'web' ? SILK : LEAFY;
+      flare(hue, b.x, b.y, 190, { ms: 260, a: 0.8 });
+      for (const k of [-1, 1]) line(hue, b.x + k * 14, b.y, b.x + k * b.w * 0.95, b.y - b.h * 0.42, 34, { ms: 300 });
+      chips(16, tie === 'web' ? SCRAP : [SPRIG, LEAF1], hue, b.x, b.y, { fast: [240, 820], g: 900, big: [22, 48], ms: [460, 860] });
+    },
+    /** 가시가 솟는다 */
+    bristle(b: Box) {
+      const s = size(b);
+      put('thorns', BRIAR, { x: b.x, y: b.y, w: s * 1.9, h: s * 1.9, ms: 520, grow: [0.3, 1.1], fade: [0, 0.5], cover: 0.85 });
+      put('crack', BRIAR, { x: b.x, y: footOf(b) + 6, w: s * 1.7, h: s * 0.42, ms: 620, grow: [0.5, 1], fade: [0, 0.6], cover: 0.8 });
+      chips(18, [THORN, SPRIG], BRIAR, b.x, footOf(b) - 20, { dir: -90, wide: 140, along: true, fast: [320, 1000], g: 1100 });
+    },
+    /** 가시가 때린 사람의 얼굴로 튄다 */
+    pricked(from: Box, to: Box) {
+      const x = from.x + rnd(-0.18, 0.18) * from.w;
+      const y = from.y + rnd(-0.1, 0.16) * from.h;
+      put('thorns', BRIAR, { x, y, w: size(from) * 0.8, h: size(from) * 0.8, turn: rnd(0, 90), ms: 260, grow: [0.4, 1.1], fade: [0, 0.5], cover: 0.85 });
+      for (let i = 0; i < 5; i++) put('chips', BRIAR, { n: THORN, x, y, to: [to.x + rnd(-22, 22), to.y + rnd(-18, 18)], bow: rnd(-70, 70), along: true, w: rnd(54, 78), ms: 200, wait: i * 12, fade: [0.05, 0.05], cover: 1 });
+      boom(BLOOD, to.x, to.y, 170, { wait: 150, ms: 300 });
+      chips(6, THORN, BRIAR, to.x, to.y, { wait: 160, along: true, fast: [180, 560], g: 700, big: [20, 38] });
+    },
+    /** 부하를 부른다 */
+    called(b: Box, tie: Tie) {
+      const s = size(b);
+      const hue = tie === 'web' ? SILK : LEAFY;
+      for (let i = 0; i < 3; i++) put('foe', hue, { n: 3, x: b.x, y: b.y - b.h * 0.16, w: s * 1.9, h: s * 1.7, ms: 640, wait: 470 + i * 80, turn: i * 40, grow: [0.12, 1.15], fade: [0.05, 0.5], a: 0.85 - i * 0.15 });
+      wave(hue, b.x, footOf(b), view().W * 1.2, { wait: 560, ms: 700 });
+      drift(18, tie === 'web' ? SCRAP : [LEAF1, LEAF5], hue, { ...b, h: b.h * 0.8 }, { art: 'chips', vy: [-260, -90], big: [24, 54] });
+    },
+    /** 쓰러진 자리에서 뿌리나 거미줄이 솟아 몸이 다시 선다 */
+    woke(b: Box, tie: Tie) {
+      const y = footOf(b);
+      const w = Math.max(170, b.w * 1.5);
+      if (tie === 'web') {
+        web(b.x, b.y, w * 1.15, { ms: 760 });
+        for (const k of [-1, 0, 1]) put('silk', SILK, { x: 0, y: 0, w: 54, ms: 620, wait: 40 + (k + 1) * 30, wipe: 0.4, cover: 0.7, path: (u) => [b.x + k * w * 0.4 * (1 - u), y - u * b.h * 1.25] });
+      } else {
+        put('roots', BARK, { x: b.x, y: y + 16, foot: 0.97, w: w * 1.1, h: Math.max(150, b.h * 1.35), ms: 780, grow: [0.3, 1.04], fade: [0.03, 0.4], cover: 1 });
+        put('coil', LEAF, { x: b.x, y: y + 8, foot: 0.95, w: w * 0.8, h: Math.max(170, b.h * 1.5), ms: 760, wait: 90, grow: [0.8, 1.05], fade: [0.12, 0.5] });
+      }
+      put('crest', DUST, { x: b.x, y, w: w * 1.4, ms: 520, grow: [0.4, 1.1], fade: [0, 0.6], cover: 0.8 });
+      chips(12, tie === 'web' ? SCRAP : [LEAF1, SPRIG], tie === 'web' ? SILK : LEAFY, b.x, y - 16, { dir: -90, wide: 120, fast: [220, 720], g: 900, big: [20, 46] });
+    },
+    /** 우두머리를 따라 시든다 */
+    wilted(b: Box) {
+      smoke(SOOT, b.x, b.y + b.h * 0.2, Math.max(150, b.w * 1.3), { ms: 760, a: 0.7, cover: 1, vy: -40 });
+      drift(14, [LEAF5, LEAF1], MAPLE, b, { art: 'chips', vy: [-40, 130], vx: [-90, 90], big: [20, 44], ms: [620, 1050], spin: 220, late: 160 });
+    },
     cast(id: string, c: Box, t: Box[]) {
       casts[id]?.(c, t, CAST[id] ?? 120);
     },
