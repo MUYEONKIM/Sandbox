@@ -2073,6 +2073,8 @@ const NAMES = [
   'land/pl-ball',
   'land/pl-tent',
   'land/pl-tent-x',
+  'land/pl-tent-back',
+  'land/pl-tent-x-back',
   'land/pl-cart',
   'land/pl-cart-x',
   'land/pl-nestrock',

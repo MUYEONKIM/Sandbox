@@ -13,7 +13,7 @@
 --   - 골드, 경험치, 물건은 건드리지 않는다. 군주를 이긴 기록은 player_plains.beaten에 함께 적고, 이야기와 친밀도는 있는 규칙(하루 한 번)을 쓴다.
 -- 모든 새 표는 RLS를 켜고 권한을 거뒀다. 함수로만 읽고 쓴다.
 --
--- ⚠ 배포 순서: 20270120100000_cliff_trip.sql → (20270122100000_prism_trip.sql) → 이 파일 → 화면 배포 → 켜기. 앞의 둘째는 없어도 된다.
+-- ⚠ 배포 순서: 20270120100000_cliff_trip.sql → 이 파일 → 화면 배포 → 켜기
 -- ⚠ 다시 실행해도 된다. 이미 있는 줄은 그대로 둔다. 전체가 한 트랜잭션이다.
 -- ⚠ 켜기: update public.content_settings set value = 1 where key = 'run.on'; update public.content_plain_regions set run = true where id = 'plain';
 --    끄기: 지역의 run을 false로(하던 판은 끝까지 간다). 모두 멈추려면 run.on을 0으로(다시 켜면 하던 데서 잇는다)

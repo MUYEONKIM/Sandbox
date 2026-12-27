@@ -425,6 +425,8 @@ export interface MobsHost {
   crew?(): readonly Tile[];
   /** 내가 눈에 띄는지(갈림길의 작은 맵). 띄면 가까이 있는 터의 무리가 나를 돌아본다. 없으면 돌아보지 않는다 */
   seen?(): boolean;
+  /** 무리가 새 걸음을 떼지 않고 기다릴 때(등 뒤로 다가가는 동안 돌아서지 않는다) */
+  hold?(): boolean;
   /** 화면을 돌리는 동안 땅 점을 따라가게 하고, 다 돌면 다시 놓는다 */
   turning(obj: Phaser.GameObjects.Image, at: () => { x: number; y: number }): void;
   still(obj: Phaser.GameObjects.Image): void;
@@ -1079,7 +1081,7 @@ export class PlainMobs {
     const now = scene.time.now;
     const passed = Math.min(100, now - this.lastAt);
     this.lastAt = now;
-    if (now >= this.turnAt) {
+    if (now >= this.turnAt && !this.host.hold?.()) {
       this.turnAt = now + TURN_MS;
       this.decide(now, me, calm);
       this.lookedAt = -1;
