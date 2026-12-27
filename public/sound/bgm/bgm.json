@@ -137,5 +137,11 @@
     "loopStart": 0.5,
     "loopEnd": 72.5,
     "lufs": -20.0
+  },
+  "trip_cloud": {
+    "file": "trip_cloud.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 57.581938,
+    "lufs": -20.0
   }
 }

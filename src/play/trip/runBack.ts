@@ -7,6 +7,7 @@ const LANDS: Readonly<Record<string, { field: string; lord: string; camp: string
   forest: { field: 'bg-wood', lord: 'bg-grove', camp: 'bg-camp-forest' },
   cliff: { field: 'bg-crag', lord: 'bg-cragtop', camp: 'bg-camp-cliff' },
   prism: { field: 'bg-prism', lord: 'bg-altar', camp: 'bg-camp-prism' },
+  cloud: { field: 'bg-cloud', lord: 'bg-crown', camp: 'bg-camp-cloud' },
 };
 /** 저녁인 평원의 맵 */
 const DUSK = 'plainrun_dusk';

@@ -17,6 +17,7 @@ export type HelpId =
   | 'crossForest'
   | 'crossCliff'
   | 'crossPrism'
+  | 'crossCloud'
   | 'stall'
   | 'cooking'
   | 'kitchenGear'
@@ -92,6 +93,9 @@ const RULE = {
   light: '겹빛: 때린 사람의 빛이 그 차례 동안 적에게 남습니다. 서 있는 사람 모두의 빛이 한 적에게 모이면 흰빛이 터져 피해를 더 주고, 장막을 걷고, 큰 공격을 끊습니다.',
   veil: '장막: 장막을 두른 적에게는 피해가 절반만 들어갑니다. 불은 줄지 않습니다. 흰빛이 터지면 걷히고, 혼자 서 있으면 한 번 때려 걷습니다. 적이 다시 두르기도 합니다.',
   split: '갈라지기: 몸에 금이 간 적은 체력이 절반 아래로 내려가면 둘로 갈라져 남은 체력을 나눠 가집니다. 새로 나온 적은 그 차례에 움직이지 않습니다. 한 번만 갈라집니다.',
+  bolt: '낙뢰: 한 차례 걸러 한 번 먹구름이 한 사람 위에 모이고, 그 차례가 끝나면 숫자만큼의 번개가 떨어집니다. 그 차례에 그 사람이 기술로 방패를 얻거나 누가 앞에 서 주면 번개가 튕겨 체력이 가장 많은 적에게 떨어집니다. 방패는 번개도 막습니다.',
+  wet: '젖음: 젖으면 번개의 피해가 절반만큼 늘어납니다. 불은 붙지 않고, 붙어 있던 불은 꺼집니다. 세 차례 뒤에 마릅니다. 우리와 적 모두 젖습니다.',
+  charge: '충전: 맞을 때마다 번개 칸이 하나씩 찹니다. 불과 번개로는 차지 않습니다. 다 차면 다음에 하려던 일 대신 모두에게 방전하고, 칸이 비며 틈이 생깁니다.',
 } as const;
 
 /** 갈림길 한 판. rules는 그 지역의 전투 규칙(평원에는 없다) */
@@ -160,6 +164,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossForest: crossroad(RULE.bound, RULE.thorn, RULE.call),
   crossCliff: crossroad(RULE.wind, RULE.fly, RULE.shell),
   crossPrism: crossroad(RULE.light, RULE.veil, RULE.split),
+  crossCloud: crossroad(RULE.bolt, RULE.wet, RULE.charge),
   // ── 동료 원정(2026-12-26) ──
   trip: {
     title: '동료 원정',
@@ -706,7 +711,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 };
 
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
-const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism' };
+const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
 export function mapHelp(id: MapId): HelpId | null {

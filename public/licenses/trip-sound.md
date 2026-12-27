@@ -4,7 +4,7 @@
 
 ## 곡 (`sound/bgm/`)
 
-반복 구간을 자르고 크기를 맞췄다. trip_forest에는 Crickets Ambient Noise (loopable)(Wolfgang_, https://opengameart.org/content/crickets-ambient-noise-loopable)와 Tree Creaking(AntumDeluge, https://opengameart.org/content/tree-creaking)을 작게 깔았다. trip_cliff에는 wind1(Luke.RUSTLTD, https://opengameart.org/content/wind1)과 직접 만든 작은 종소리를 작게 깔았다. trip_prism에는 직접 만든 첼레스타와 유리잔 소리를 얹었다.
+반복 구간을 자르고 크기를 맞췄다. trip_forest에는 Crickets Ambient Noise (loopable)(Wolfgang_, https://opengameart.org/content/crickets-ambient-noise-loopable)와 Tree Creaking(AntumDeluge, https://opengameart.org/content/tree-creaking)을 작게 깔았다. trip_cliff에는 wind1(Luke.RUSTLTD, https://opengameart.org/content/wind1)과 직접 만든 작은 종소리를 작게 깔았다. trip_prism에는 직접 만든 첼레스타와 유리잔 소리를 얹었다. trip_cloud는 단3도 낮고 느리게 바꾸고 직접 만든 하프시코드, 오르간, 바람 소리를 얹었다.
 
 | 파일 | 원제 | 만든 사람 | 주소 |
 |---|---|---|---|
@@ -13,12 +13,13 @@
 | trip_forest.m4a | A Midnight's Dream | Tsorthan Grove | https://opengameart.org/content/a-midnights-dream |
 | trip_cliff.m4a | Adventurer's Path | vitalezzz | https://opengameart.org/content/adventurers-path |
 | trip_prism.m4a | Beyond the Frozen Veil | Synth-thetic | https://opengameart.org/content/beyond-the-frozen-veil |
+| trip_cloud.m4a | Cathedral | Umplix | https://opengameart.org/content/cathedral-0 |
 | trip_battle.m4a | Medieval: Battle | RandomMind | https://opengameart.org/content/medieval-battle |
 | trip_elite.m4a | Corrupted Minds | vitalezzz | https://opengameart.org/content/corrupted-minds |
 | trip_lord.m4a | Eclipse Legion | vitalezzz | https://opengameart.org/content/eclipse-legion |
 | trip_camp.m4a | A Small Fire Will Do (calming loop) | Trex0n | https://opengameart.org/content/a-small-fire-will-do-calming-loop |
 
-## 효과음 (`sound/sfx/trip.m4a`)
+## 효과음 (`sound/sfx/trip.m4a`, `sound/sfx/trip_*.m4a`)
 
 아래 묶음의 녹음을 자르고 겹쳤고, 일부 소리는 직접 만들어 더했다.
 
@@ -42,3 +43,6 @@
 | Breaking Rock | themightyglider | https://opengameart.org/content/breaking-rock |
 | Moving Boulder | themightyglider | https://opengameart.org/content/moving-boulder |
 | Dragon Flap | VishwaJai | https://opengameart.org/content/dragon-flap-0 |
+| Rain + Long Thunder | WuxiaScrub | https://opengameart.org/content/rain-long-thunder |
+| Electricity Sound Effects | BMacZero | https://opengameart.org/content/electricity-sound-effects-0 |
+| Electricity Game Sound Pack | faxcorp | https://opengameart.org/content/electricity-game-sound-pack |
