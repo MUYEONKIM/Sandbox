@@ -25,7 +25,8 @@ import { noteMapVisit } from './mapVisits';
 import { supabase } from './supabase';
 import { decorRowKey, readTownDecor, readTownFloor, removeTownDecor, removeTownFloor } from './townDecor';
 
-export type Motion = 'walk' | 'run' | 'jump';
+/** glide는 솟는 바람에 실려 감(2026-12-27, plainGusts.ts). 모르는 화면은 walk로 읽고, 멀어서 바로 옮겨 그린다. */
+export type Motion = 'walk' | 'run' | 'jump' | 'glide';
 
 /** 작업 한 번의 결과. 레벨은 아주 커질 수 있어 문자열로 온다. */
 export interface HarvestResult {
@@ -527,7 +528,7 @@ export function parseMove(value: unknown): PlayerMove | null {
     hp: isHp(m.hp) ? Math.min(m.hp, maxHp) : maxHp,
     maxHp,
     level: parseLevel(m.level) ?? 1n,
-    motion: m.motion === 'run' || m.motion === 'jump' ? m.motion : 'walk',
+    motion: m.motion === 'run' || m.motion === 'jump' || m.motion === 'glide' ? m.motion : 'walk',
     skin: isSkin(m.skin) ? m.skin : null,
     look: ((v) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : null))((m as { look?: unknown }).look),
     work: work && isTileCoord(work.x) && isTileCoord(work.y) ? { x: work.x, y: work.y } : null,

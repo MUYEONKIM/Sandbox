@@ -6,7 +6,7 @@ import { TripError, type TripRunRow, type TripWords } from './trip';
  * 평원 여정의 서버 쪽(2026-12-27, SQL 20270111100000_plain_trip.sql). 걷는 자리는 화면이 정하고, 이겼는지, 다시 나오는 때, 체력, 챙긴 것은 서버가 정한다.
  * 전투의 셈은 원정과 같은 game/tripRules.ts이고, rules에는 내 힘(마을 스텟)이 이미 곱해져 있다. 전투 하나는 TripRun.plain(play/trip/run.ts)으로 연다.
  */
-export type PlainMapId = 'duskfield' | 'goldpath' | 'bramble' | 'beasthill' | 'marshgate' | 'isleway' | 'blackpool' | 'wraithfen' | 'rootgate' | 'gladeway' | 'thornway' | 'oldgrove';
+export type PlainMapId = 'duskfield' | 'goldpath' | 'bramble' | 'beasthill' | 'marshgate' | 'isleway' | 'blackpool' | 'wraithfen' | 'rootgate' | 'gladeway' | 'thornway' | 'oldgrove' | 'cragfoot' | 'ledgepath' | 'windgap' | 'cragtop';
 /** '<맵>:<종류>:<번호>'. 번호는 HillMap.spots[종류]의 차례(0부터) */
 export type SpotKey = `${PlainMapId}:${'field' | 'pass' | 'court' | 'nook'}:${number}`;
 

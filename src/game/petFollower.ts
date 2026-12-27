@@ -365,6 +365,14 @@ export class PetFollower {
       this.stepSeat(now);
       return;
     }
+    if (o.gliding) return this.glideAlong();
+    if (this.aloft) {
+      this.aloft = null;
+      this.image.setRotation(0);
+      this.placeOnGrid();
+      this.idleSince = now;
+      this.apply(true);
+    }
     this.trackOwner(now);
     if (this.t < 1) {
       this.t = Math.min(1, this.t + delta / this.ms);
@@ -415,6 +423,36 @@ export class PetFollower {
       this.ownerMovedAt = now;
     }
     if (Math.max(Math.abs(this.tile.x - o.x), Math.abs(this.tile.y - o.y)) > FAR_TILES) this.resetBehind(now);
+  }
+
+  /** 솟는 바람: 떠난 자리(화면 px) */
+  private aloft: { x: number; y: number } | null = null;
+
+  /** 주인이 솟는 바람을 타면 곁에서 함께 떠 가 주인 뒤 칸에 내린다. */
+  private glideAlong() {
+    const o = this.owner;
+    if (!this.aloft) {
+      this.aloft = { x: this.x, y: this.y };
+      this.trail = [];
+      this.tile = this.behindOwner();
+      this.from = this.tile;
+      this.t = 1;
+      this.ox = o.tile.x;
+      this.oy = o.tile.y;
+    }
+    const { x, y } = this.aloft;
+    const k = o.progress;
+    this.placeOnGrid();
+    const e = k * k * (3 - 2 * k);
+    // 곁에서 반 바퀴 돌며 주인 몸을 따라간다. 처음과 끝에는 제 칸에 있다.
+    const near = Math.min(1, Math.min(k, 1 - k) * 5);
+    const goal = { x: x + (this.x - x) * e, y: y + (this.y - y) * e };
+    const beside = { x: o.sprite.x + Math.cos(k * Math.PI * 2) * 17, y: o.sprite.y - 6 + Math.sin(k * Math.PI * 2) * 6 };
+    this.x = goal.x + (beside.x - goal.x) * near;
+    this.y = goal.y + (beside.y - goal.y) * near;
+    this.depth = o.sprite.depth + (Math.sin(k * Math.PI * 2) > 0 ? 0.1 : -0.1);
+    this.image.setRotation(Math.sin(k * Math.PI * 2) * 0.3);
+    this.apply(false);
   }
 
   private resetBehind(now: number) {
