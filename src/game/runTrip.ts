@@ -38,7 +38,7 @@ const FIGHT_FADE = 0.33;
 const FELL_MS = 380;
 const LORD_FELL_MS = 900;
 /** 풀숲에서 나와 이만큼 걷는 동안에도 무리가 나를 알아채지 못한다. 그동안 등 뒤에서는 이만큼(칸) 더 멀리서 닿는다 */
-const HUSH_STEPS = 2;
+const HUSH_STEPS = 3;
 const HUSH_REACH = 1;
 /** 화면이 할 일 쪽으로 기우는 정도, 가장 많이 기우는 정도(화면의 비율), 되돌아오는 때(ms) */
 const LEAN = 0.5;
@@ -292,7 +292,7 @@ export class RunTrip {
       const pack: PlainPack = { spot, lead: node.foes[0], foes: node.foes, power: 0, weak: false, grade: 'calm' };
       const where: HillSpots = place === 'field' ? { field: [[at[0], at[1], r]] } : { [place]: [at] };
       this.spot = spot;
-      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed }) }, map, landOf(map).sheet, [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, landOf(map).sheet, [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true);
       host.onTurn(() => this.mobs?.redraw());
@@ -381,6 +381,12 @@ export class RunTrip {
   /** 풀숲에 있거나 막 나왔는지 */
   private get hushed() {
     return this.outOfGrass <= HUSH_STEPS;
+  }
+  /** 풀숲에서 막 나와 무리의 등이나 옆으로 다가가는 중인지 */
+  private get stealing() {
+    if (!this.outOfGrass || !this.hushed || !this.spot) return false;
+    const { x, y } = this.host.at();
+    return !!this.mobs?.behind(this.spot, x, y);
   }
   private tread({ x, y }: Tile) {
     const at = x * 1000 + y;

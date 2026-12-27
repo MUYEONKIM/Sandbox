@@ -7996,14 +7996,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const at = this.standPoint(x, y);
       flag.setPosition(at.x, at.y).setDepth(depthOf(x, y));
     });
+    // 창이 뜨기 전에 또 누르면 판을 두 번 불러와 먼저 뜬 창이 버려진 쪽에 떠나기를 보낸다.
+    let coming = false;
     this.plays.add({
       ...TRIP_GATE.spot,
-      run: () =>
-        void this.readyPlain().then(async (plain) => {
-          // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
-          const road = this.readyRoad().then((r) => r.gate(), () => null);
-          if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
-        }),
+      run: () => {
+        if (coming) return;
+        coming = true;
+        void this.readyPlain()
+          .then(async (plain) => {
+            // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
+            const road = this.readyRoad().then((r) => r.gate(), () => null);
+            if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
+          })
+          .finally(() => (coming = false));
+      },
     });
   }
 
