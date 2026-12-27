@@ -2779,10 +2779,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && advMap(id)?.zone ? '전체지도' : worldMapHere(id));
     if (isHillMap(id)) this.addVisits([id]);
     this.minimap.setRelief(this.world.map.hill, isHillMap(id) ? (hillMap(id).roads ?? null) : null);
-    this.minimap.setWays(
-      [...wayEnds(id).map(({ name, at }) => ({ name, x: at[0], y: at[1] })), ...(PLAIN_CAMPS[id]?.cells ?? []).map(([x, y]) => ({ name: '쉼터', x: x + 0.5, y: y + 0.5 }))],
-      id === DEFAULT_MAP ? isTownRoad : null,
-    );
+    this.showMapWays(id);
     this.minimap.setHelp(mapHelp(id));
     // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
     this.hillReturn ??= new HillReturn(document.getElementById('hud')!, () => this.askHillReturn());
@@ -3098,26 +3095,54 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!isAdventure(this.mapId) || this.traveling || !this.world) return;
     // 이번 판에 이긴 수문장·보스·중간 보스는 치우고 그 칸을 연다(몬스터 칸을 다시 막음, 바뀔 때만)
     if (this.advField?.syncBeaten()) this.world.setMonsterTiles(this.advField.monsters);
-    const want = this.visiblePortals(this.mapId);
-    const key = (p: Portal) => `${p.x},${p.y},${p.to}`;
-    const have = new Set(this.world.portals.map(key));
-    const next = new Set(want.map(key));
-    if (have.size === next.size && [...next].every((k) => have.has(k))) {
+    if (!this.swapPortals(this.visiblePortals(this.mapId))) {
       for (const { portal, tag } of this.portalSprites) if (portal.adventure === 'zone') this.paintZonePortal(tag, portal);
       return;
     }
+    this.clearAdventurePortals();
+  }
+
+  /** 이 맵의 포탈을 want로 바꾼다. 그대로면 아무것도 하지 않고 false */
+  private swapPortals(want: readonly Portal[]) {
+    const key = (p: Portal) => `${p.x},${p.y},${p.to}`;
+    const have = new Set(this.world.portals.map(key));
+    const next = new Set(want.map(key));
+    if (have.size === next.size && [...next].every((k) => have.has(k))) return false;
     for (const sprite of this.portalSprites.filter(({ portal }) => !next.has(key(portal)))) {
       sprite.image.destroy();
       this.tags.remove(sprite.tag);
     }
     this.portalSprites = this.portalSprites.filter(({ portal }) => next.has(key(portal)));
-    for (const portal of want) if (!have.has(key(portal))) this.portalSprites.push(this.addPortalSprite(portal));
+    for (const portal of want) if (!have.has(key(portal)) && showsPortal(portal)) this.portalSprites.push(this.addPortalSprite(portal));
     this.world.setPortals(want);
     this.keepClear.guard(
       this.portalSprites.map(({ image }) => image),
       this.portalFrameSets(),
     );
-    this.clearAdventurePortals();
+    return true;
+  }
+
+  /** 막혔던 이음이 열리거나 닫혔다(plainTrip.ts, mapLinks.ts setGates): 이 맵의 포탈, 길 끝 이름, 미니맵의 이름을 맞춘다 */
+  private relinkMap() {
+    if (!this.world || !isPlainMap(this.mapId) || !this.swapPortals(this.visiblePortals(this.mapId))) return;
+    const old = new Set(this.wayEnds.map(({ sign }) => sign));
+    for (const { tag } of old) {
+      this.tags.remove(tag);
+      this.signBases.delete(tag);
+    }
+    this.signs = this.signs.filter((sign) => !old.has(sign));
+    this.wayRocks = [];
+    this.hillPostKey = -1;
+    this.showWayEnds(this.mapId);
+    this.showMapWays(this.mapId);
+  }
+
+  /** 미니맵에 적는 길 끝과 쉼터의 이름 */
+  private showMapWays(id: MapId) {
+    this.minimap.setWays(
+      [...wayEnds(id).map(({ name, at }) => ({ name, x: at[0], y: at[1] })), ...(PLAIN_CAMPS[id]?.cells ?? []).map(([x, y]) => ({ name: '쉼터', x: x + 0.5, y: y + 0.5 }))],
+      id === DEFAULT_MAP ? isTownRoad : null,
+    );
   }
 
   /** 포탈 그림마다 돌아가는 그림 8장(keepClear가 덮는지 볼 때 모두 본다, 2026-12-12) */
@@ -7858,6 +7883,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
             this.session.tellState();
           },
           affinityChanged: () => void this.affinity.load(),
+          linksChanged: () => this.relinkMap(),
           fighting: (on) => this.session.sendFight(on),
           toast: (text) => void this.hud.toast(text),
         })),

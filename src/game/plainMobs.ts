@@ -9,6 +9,7 @@ import type { Tile, World } from './world';
 /**
  * 평원 맵 위의 몬스터(2026-12-27): 자리(HillMap.spots)마다 무리의 앞장 하나가 서고, 터의 몬스터는 1초에 한 칸씩 어슬렁거린다. 길목과 돌마당의 것은 제자리에서 숨만 쉰다.
  * 나에게만 보이는 것이라 자리는 이 화면이 정하고, 이겼는지와 다시 나오는 때는 서버가 정한다(net/plains.ts).
+ * 물가의 터(lurk)의 무리는 물속에 있어 물결만 보인다. 두 칸 안으로 가면 솟아오르고, 1초 뒤에도 곁에 있으면 닿는다. 물러나면 다시 가라앉는다.
  * 가벼움: 어디로 갈지는 1초에 한 번만 정하고, 화면 밖이면 칸만 바꾸고 그리지 않는다. 서 있는 것은 자리와 깊이를 고치지 않는다.
  */
 
@@ -31,39 +32,106 @@ const BREATH_MS = 2200;
 const FALL_MS = 420;
 const VIEW_MARGIN = 70;
 
-const TEXTURE = 'plain-foes';
-/** public/sprites/trip/field.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
-const FRAMES: Readonly<Record<string, readonly [number, number, number, number]>> = {
-  rat: [216, 151, 32, 36],
-  dog: [249, 151, 37, 31],
-  slime: [0, 200, 35, 29],
-  archer: [136, 151, 37, 39],
-  spear: [93, 151, 42, 42],
-  bandit: [49, 151, 43, 44],
-  boar: [174, 151, 41, 39],
-  scarecrow: [0, 151, 48, 48],
-  knight: [102, 0, 67, 95],
-  chief: [170, 0, 91, 95],
-  minotaur: [0, 0, 101, 150],
+/** 물속 무리: 솟아오르고 닿는 거리(칸), 다시 가라앉는 거리, 솟는 데 걸리는 때, 다 솟은 뒤 닿기까지의 때(ms) */
+const LURK_NEAR = 2.3;
+const LURK_FAR = 3.6;
+const RISE_MS = 420;
+const LURK_WAIT_MS = 1000;
+/** 다 솟아도 물에 잠겨 있는 아래쪽(그림 높이의 비율) */
+const SUNK = 0.1;
+const RIPPLE = 'plain-ripple';
+const RIPPLE_FRAMES = 8;
+const RIPPLE_MS = 190;
+const RIPPLE_W = 76;
+const RIPPLE_H = 38;
+
+type Sheet = 'field' | 'field-marsh';
+const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
+/** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
+const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
+  field: {
+    rat: [216, 151, 32, 36],
+    dog: [249, 151, 37, 31],
+    slime: [0, 200, 35, 29],
+    archer: [136, 151, 37, 39],
+    spear: [93, 151, 42, 42],
+    bandit: [49, 151, 43, 44],
+    boar: [174, 151, 41, 39],
+    scarecrow: [0, 151, 48, 48],
+    knight: [102, 0, 67, 95],
+    chief: [170, 0, 91, 95],
+    minotaur: [0, 0, 101, 150],
+  },
+  'field-marsh': {
+    leech: [268, 151, 31, 32],
+    swarm: [229, 151, 38, 36],
+    toad: [187, 151, 41, 37],
+    snake: [151, 151, 35, 39],
+    mossman: [246, 0, 33, 52],
+    lizard: [62, 151, 48, 46],
+    drowned: [0, 151, 27, 48],
+    fungus: [111, 151, 39, 40],
+    hag: [28, 151, 33, 47],
+    troll: [98, 0, 90, 95],
+    banshee: [189, 0, 56, 95],
+    hydra: [0, 0, 97, 150],
+  },
 };
 
-let reading: Promise<void> | null = null;
-/** 몬스터 그림 한 장을 읽는다(처음 한 번) */
-export function readyFoeArt(scene: Phaser.Scene): Promise<void> {
-  reading ??= new Promise<void>((resolve, reject) => {
+const reading: Partial<Record<Sheet, Promise<void>>> = {};
+/** 그 지역의 몬스터 그림 한 장을 읽는다(처음 한 번) */
+export function readyFoeArt(scene: Phaser.Scene, sheet: Sheet): Promise<void> {
+  return (reading[sheet] ??= new Promise<void>((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
-      const texture = scene.textures.addImage(TEXTURE, image);
-      for (const [name, [x, y, w, h]] of Object.entries(FRAMES)) texture?.add(name, 0, x, y, w, h);
+      const texture = scene.textures.addImage(keyOfSheet(sheet), image);
+      for (const [name, [x, y, w, h]] of Object.entries(FRAMES[sheet])) texture?.add(name, 0, x, y, w, h);
       resolve();
     };
     image.onerror = () => {
-      reading = null;
-      reject(new Error('field.png'));
+      delete reading[sheet];
+      reject(new Error(`${sheet}.png`));
     };
-    image.src = assetUrl(`${import.meta.env.BASE_URL}sprites/trip/field.png`);
-  });
-  return reading;
+    image.src = assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${sheet}.png`);
+  }));
+}
+
+/** 물결 한 벌: 물 밑의 검은 덩이에서 고리 둘이 번져 나가고 거품이 오른다. 칸은 2 대 1이라 어느 방향에서나 같다 */
+function rippleTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists(RIPPLE)) return;
+  const c = document.createElement('canvas');
+  c.width = RIPPLE_W * RIPPLE_FRAMES;
+  c.height = RIPPLE_H;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  const image = g.createImageData(c.width, c.height);
+  for (let f = 0; f < RIPPLE_FRAMES; f++) {
+    for (let y = 0; y < RIPPLE_H; y++) {
+      for (let x = 0; x < RIPPLE_W; x++) {
+        const dx = x + 0.5 - RIPPLE_W / 2;
+        const dy = (y + 0.5 - RIPPLE_H / 2) * 2;
+        const r = Math.hypot(dx, dy);
+        let light = 0;
+        for (const start of [0, 0.5]) {
+          const t = (f / RIPPLE_FRAMES + start) % 1;
+          // 고리는 군데군데 끊긴다.
+          const gap = Math.sin(Math.atan2(dy, dx) * 3 + start * 9) > -0.72 ? 1 : 0.25;
+          if (Math.abs(r - (9 + t * 27)) < 1.5) light = Math.max(light, Math.sin(Math.PI * Math.min(1, t + 0.18)) * gap);
+        }
+        const k = (x + f * RIPPLE_W + y * c.width) * 4;
+        const dark = Math.max(0, 1 - r / 17) * 0.75;
+        const lit = light > 0.08;
+        image.data[k] = lit ? 206 : 8;
+        image.data[k + 1] = lit ? 228 : 14;
+        image.data[k + 2] = lit ? 220 : 16;
+        image.data[k + 3] = Math.round((lit ? light * 0.9 : dark) * 255);
+      }
+    }
+  }
+  g.putImageData(image, 0, 0);
+  g.fillStyle = 'rgba(226,240,232,.9)';
+  for (const [x, y, from] of [[-5, 1, 0], [4, -2, 3], [0, 3, 5]]) for (let k = 0; k < 3; k++) g.fillRect(((from + k) % RIPPLE_FRAMES) * RIPPLE_W + RIPPLE_W / 2 + x, RIPPLE_H / 2 + y - k, k === 2 ? 1 : 2, k === 2 ? 1 : 2);
+  const texture = scene.textures.addCanvas(RIPPLE, c);
+  for (let f = 0; f < RIPPLE_FRAMES; f++) texture?.add(`${f}`, 0, f * RIPPLE_W, 0, RIPPLE_W, RIPPLE_H);
 }
 
 export interface PlainMob {
@@ -73,7 +141,7 @@ export interface PlainMob {
 }
 
 interface Mob extends PlainMob {
-  /** 다닐 수 있는 칸들(자리의 처음 계산). 하나면 움직이지 않는다 */
+  /** 다닐 수 있는 칸들(자리의 처음 계산). 하나면 움직이지 않는다(강적, 군주, 물속 무리) */
   readonly ground: readonly Tile[];
   readonly on: ReadonlySet<number>;
   from: Tile;
@@ -100,7 +168,22 @@ interface Mob extends PlainMob {
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
   tag: Phaser.GameObjects.Image;
+  /** 물속 무리면 그 물결과 솟은 만큼 */
+  readonly lurk: Lurk | null;
 }
+
+interface Lurk {
+  readonly ripple: Phaser.GameObjects.Image;
+  up: boolean;
+  /** 0 잠김, 1 다 솟음 */
+  rise: number;
+  /** 솟기 시작한 때 */
+  at: number;
+}
+/** 물 위에 보이는 만큼(그림 높이의 비율) */
+const seenOf = (l: Lurk) => (1 - (1 - l.rise) ** 2) * (1 - SUNK);
+
+const partsOf = (m: Mob) => (m.lurk ? [m.image, m.shadow, m.tag, m.lurk.ripple] : [m.image, m.shadow, m.tag]);
 
 export interface MobsHost {
   scene: Phaser.Scene;
@@ -205,7 +288,9 @@ export class PlainMobs {
   private readonly packs: readonly PlainPack[];
   /** 몬스터가 들어가지 않는 칸: 길 끝과 쉼터 둘레 */
   private readonly keepOut = new Set<number>();
+  private readonly frames: (typeof FRAMES)[Sheet];
   private turnAt = 0;
+  private lastAt = 0;
   private tagsShown = true;
   /** 이름과 비침을 마지막으로 맞춘 내 칸과 화면 배율 */
   private lookedAt = -1;
@@ -216,11 +301,14 @@ export class PlainMobs {
   constructor(
     private readonly host: MobsHost,
     map: string,
+    private readonly sheet: Sheet,
     packs: readonly PlainPack[],
     private readonly nameOf: (lead: string) => string,
   ) {
-    this.packs = packs.filter((p) => p.spot.startsWith(`${map}:`) && FRAMES[p.lead]);
+    this.frames = FRAMES[sheet];
+    this.packs = packs.filter((p) => p.spot.startsWith(`${map}:`) && this.frames[p.lead]);
     const { world, spots } = host;
+    if (spots.field?.some(([, , , more]) => more?.lurk)) rippleTexture(host.scene);
     const clear = ({ x, y }: Tile, r: number) => {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.keepOut.add(keyOf(x + dx, y + dy));
     };
@@ -241,7 +329,9 @@ export class PlainMobs {
     }
     const field = spots.field?.[+n];
     if (!field) return [];
-    const [cx, cy, r] = field;
+    const [cx, cy, r, more] = field;
+    // 물속의 것은 가운데 물 칸에서 움직이지 않는다.
+    if (more?.lurk) return [{ x: cx, y: cy }];
     const open = (x: number, y: number) => Math.hypot(x - cx, y - cy) <= r + 0.5 && world.isWalkable(x, y) && !this.keepOut.has(keyOf(x, y));
     const list: Tile[] = [];
     // 가운데가 막혀 있으면 가장 가까운 빈 칸에서 시작한다.
@@ -280,24 +370,58 @@ export class PlainMobs {
 
   private add(pack: PlainPack, ground: Tile[], tile: Tile, quiet: boolean) {
     const { scene } = this.host;
-    const [, , w, h] = FRAMES[pack.lead];
-    const image = scene.add.image(0, 0, TEXTURE, pack.lead).setOrigin(0.5, 1);
+    const [, , w, h] = this.frames[pack.lead];
+    const [, kind, n] = pack.spot.split(':');
+    const wet = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.lurk === true;
+    const lurk: Lurk | null = wet ? { ripple: scene.add.image(0, 0, RIPPLE, '0'), up: false, rise: 0, at: 0 } : null;
+    const image = scene.add.image(0, 0, keyOfSheet(this.sheet), pack.lead).setOrigin(0.5, 1);
     const shadow = scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (h >= BIG_H ? 0.7 : 0.8)) / 18));
     const big = h >= BIG_H;
     const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set(ground.map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity,
-      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, image, shadow, tag,
+      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, image, shadow, tag, lurk,
     };
     this.all.set(pack.spot, m);
-    for (const obj of [image, shadow, tag]) this.host.turning(obj, () => gridToWorld(m.x + 0.5, m.y + 0.5));
-    tag.setVisible(this.tagsShown);
+    for (const obj of partsOf(m)) this.host.turning(obj, () => gridToWorld(m.x + 0.5, m.y + 0.5));
+    this.reveal(m);
     this.lookedAt = -1;
     this.place(m, scene.time.now);
     if (!quiet) {
-      for (const obj of [image, shadow, tag]) obj.setAlpha(0);
-      scene.tweens.add({ targets: [image, shadow, tag], alpha: 1, duration: 500 });
+      for (const obj of partsOf(m)) obj.setAlpha(0);
+      scene.tweens.add({ targets: partsOf(m), alpha: 1, duration: 500 });
     }
+  }
+
+  /** 화면 안인지, 물 위로 나왔는지에 맞춰 보이고 숨긴다 */
+  private reveal(m: Mob) {
+    const { shown, lurk } = m;
+    const out = !lurk || lurk.rise > 0;
+    m.image.setVisible(shown && out);
+    m.shadow.setVisible(shown && !lurk);
+    m.tag.setVisible(shown && this.tagsShown && (!lurk || lurk.up));
+    lurk?.ripple.setVisible(shown);
+  }
+
+  /** 물속 무리: 내가 곁에 오면 솟고 물러나면 가라앉는다. 물결은 화면 안일 때만 넘긴다 */
+  private wade(m: Mob, lurk: Lurk, me: Tile, now: number, passed: number) {
+    const far = Math.hypot(m.x - me.x, m.y - me.y);
+    if (lurk.up ? far > LURK_FAR : far <= LURK_NEAR) {
+      lurk.up = !lurk.up;
+      lurk.at = now;
+      if (lurk.up) m.flip = gridToWorld(me.x, me.y).x > gridToWorld(m.x, m.y).x;
+      this.lookedAt = -1;
+      this.reveal(m);
+    }
+    const goal = lurk.up ? 1 : 0;
+    if (lurk.rise !== goal) {
+      lurk.rise = lurk.up ? Math.min(1, lurk.rise + passed / RISE_MS) : Math.max(0, lurk.rise - passed / RISE_MS);
+      m.still = false;
+      this.reveal(m);
+    }
+    if (!m.shown) return;
+    const frame = `${Math.floor((now + m.late * 7) / RIPPLE_MS) % RIPPLE_FRAMES}`;
+    if (lurk.ripple.frame.name !== frame) lurk.ripple.setFrame(frame);
   }
 
   /** 서 있는 몬스터들 */
@@ -311,6 +435,25 @@ export class PlainMobs {
     return false;
   }
 
+  /** 눌러서 다가갈 칸. 물속의 것은 닿는 물가의 칸이고, 가라앉았으면 undefined */
+  goalOf(spot: SpotKey, me: Tile): Tile | undefined {
+    const m = this.all.get(spot);
+    if (!m?.lurk) return m?.tile;
+    if (!m.lurk.up) return undefined;
+    let best: Tile | undefined;
+    let near = Infinity;
+    const { x: cx, y: cy } = m.tile;
+    for (let y = cy - 2; y <= cy + 2; y++) {
+      for (let x = cx - 2; x <= cx + 2; x++) {
+        const far = Math.hypot(x - me.x, y - me.y);
+        if (far >= near || Math.hypot(x - cx, y - cy) >= LURK_NEAR || !this.host.world.isWalkable(x, y)) continue;
+        near = far;
+        best = { x, y };
+      }
+    }
+    return best;
+  }
+
   /** 화면 자리(전투로 넘어가는 소용돌이의 가운데) */
   bodyOf(spot: SpotKey) {
     const m = this.all.get(spot);
@@ -321,7 +464,7 @@ export class PlainMobs {
   hit(wx: number, wy: number): SpotKey | undefined {
     let best: Mob | undefined;
     for (const m of this.all.values()) {
-      if (m.busy || !m.shown || (best && best.image.depth >= m.image.depth)) continue;
+      if (m.busy || !m.shown || (m.lurk && !m.lurk.up) || (best && best.image.depth >= m.image.depth)) continue;
       const { x, y, width, height } = m.image;
       if (Math.abs(wx - x) <= (m.big ? width * 0.4 : width / 2 + 3) && wy <= y + 4 && wy >= y - height - 4) best = m;
     }
@@ -364,6 +507,7 @@ export class PlainMobs {
     const used: { x: number; y: number; w: number; h: number }[] = [];
     const list = [...this.all.values()].sort((a, b) => +b.big - +a.big || cheb(a.tile, me) - cheb(b.tile, me));
     for (const m of list) {
+      if (m.lurk && !m.lurk.up) continue;
       const { width, height } = m.image;
       if (m.big) {
         const faded = depth < m.image.depth && Math.abs(mine.x - m.image.x) < width * 0.45 && mine.y < m.image.y - 6 && mine.y > m.image.y - height - 6;
@@ -394,6 +538,8 @@ export class PlainMobs {
     const t0 = performance.now();
     const { scene } = this.host;
     const now = scene.time.now;
+    const passed = Math.min(100, now - this.lastAt);
+    this.lastAt = now;
     if (now >= this.turnAt) {
       this.turnAt = now + TURN_MS;
       this.decide(now, me, calm);
@@ -412,15 +558,14 @@ export class PlainMobs {
       if (inside !== m.shown) {
         m.shown = inside;
         m.still = false;
-        m.image.setVisible(inside);
-        m.shadow.setVisible(inside);
-        m.tag.setVisible(inside && this.tagsShown);
+        this.reveal(m);
       }
+      if (m.lurk) this.wade(m, m.lurk, me, now, passed);
       if (!inside) continue;
       seen++;
       if (t < 1 || !m.still) this.place(m, now, t);
       m.still = t >= 1;
-      if (m.ground.length < 2) {
+      if (m.ground.length < 2 && m.image.visible) {
         const breath = 1 + 0.018 * Math.sin((now / BREATH_MS) * Math.PI * 2 + m.late);
         if (Math.abs(breath - m.image.scaleY) > 0.004) m.image.scaleY = breath;
       }
@@ -439,10 +584,19 @@ export class PlainMobs {
     m.image.setPosition(at.x, y + (m.big ? 8 : 5) - hop);
     if (m.image.flipX !== m.flip) m.image.setFlipX(m.flip);
     m.shadow.setPosition(at.x, y);
-    m.tag.setPosition(at.x, y - m.image.height - 1);
+    let tall = m.image.height;
+    if (m.lurk) {
+      // 물낯 아래는 잘라 내고, 솟은 만큼만 물 위에 놓는다.
+      const { width, height } = m.image;
+      tall = Math.round(height * seenOf(m.lurk));
+      m.image.setCrop(0, 0, width, tall).setY(y + 4 + height - tall);
+      m.lurk.ripple.setPosition(at.x, y);
+    }
+    m.tag.setPosition(at.x, y - tall - 1);
     // 깊이는 네 칸으로만 나눠 고친다(고칠 때마다 장면 전체를 다시 줄 세우므로).
     const depth = Math.round((t < 1 ? depthOf(m.x, m.y) : depthOf(m.tile.x, m.tile.y)) / 2.5) * 2.5;
     keepDepth(m.shadow, depth);
+    if (m.lurk) keepDepth(m.lurk.ripple, depth);
     keepDepth(m.image, depth + 0.8);
   }
 
@@ -458,8 +612,9 @@ export class PlainMobs {
   touching(x: number, y: number): PlainMob | undefined {
     let best: Mob | undefined;
     let near = Infinity;
+    const now = this.host.scene.time.now;
     for (const m of this.all.values()) {
-      if (m.busy) continue;
+      if (m.busy || (m.lurk && (!m.lurk.up || now - m.lurk.at < RISE_MS + LURK_WAIT_MS))) continue;
       const far = Math.hypot(m.x - x, m.y - y);
       if (far < m.touch && far < near) {
         near = far;
@@ -496,13 +651,21 @@ export class PlainMobs {
     m.busy = true;
     const { scene } = this.host;
     m.tag.setVisible(false);
+    const { lurk } = m;
+    if (lurk) {
+      // 물속의 것은 쓰러지지 않고 가라앉는다.
+      m.image.setVisible(m.shown);
+      scene.tweens.add({ targets: lurk, rise: 0, duration: FALL_MS, onUpdate: () => this.place(m, 0) });
+      scene.tweens.add({ targets: [m.image, lurk.ripple], alpha: 0, delay: FALL_MS * 0.4, duration: FALL_MS, onComplete: () => this.drop(m) });
+      return;
+    }
     scene.tweens.add({ targets: m.shadow, alpha: 0, duration: FALL_MS });
     scene.tweens.add({ targets: m.image, angle: m.flip ? -80 : 80, y: m.image.y - 3, duration: FALL_MS * 0.6, ease: 'Quad.easeIn' });
     scene.tweens.add({ targets: m.image, alpha: 0, delay: FALL_MS * 0.55, duration: FALL_MS, onComplete: () => this.drop(m) });
   }
 
   private drop(m: Mob) {
-    for (const obj of [m.image, m.shadow, m.tag]) {
+    for (const obj of partsOf(m)) {
       this.host.still(obj);
       obj.destroy();
     }
@@ -511,12 +674,12 @@ export class PlainMobs {
   /** 인터페이스를 숨기면 머리 위 표시도 숨긴다 */
   showTags(on: boolean) {
     this.tagsShown = on;
-    for (const m of this.all.values()) m.tag.setVisible(on && m.shown);
+    for (const m of this.all.values()) this.reveal(m);
   }
 
   destroy() {
     for (const m of this.all.values()) {
-      this.host.scene.tweens.killTweensOf([m.image, m.shadow, m.tag]);
+      this.host.scene.tweens.killTweensOf([...partsOf(m), ...(m.lurk ? [m.lurk] : [])]);
       this.drop(m);
     }
     this.all.clear();

@@ -15,7 +15,7 @@ import './plainHud.css';
 export class PlainHud {
   private readonly box: HTMLElement;
   private readonly bag: HTMLElement;
-  private readonly rows = new Map<string, { bar: HTMLElement; text: HTMLElement }>();
+  private readonly rows = new Map<string, { bar: HTMLElement; text: HTMLElement; venom: HTMLElement }>();
   private party = '';
   private bagged = '';
 
@@ -31,6 +31,7 @@ export class PlainHud {
     const url = (n: string) => `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`;
     this.box.style.setProperty('--plain-faces', url('faces'));
     this.box.style.setProperty('--plain-marks', url('marks'));
+    this.box.style.setProperty('--plain-states', url('states'));
     this.box.style.setProperty('--plain-me', myFace());
     this.bag = element('plain-bag', this.box);
   }
@@ -43,8 +44,11 @@ export class PlainHud {
       const face = element(id === 'me' ? 'plain-face me' : 'plain-face', row);
       if (id !== 'me') face.style.backgroundPosition = `${(this.rules.crew.indexOf(id) / 5) * 100}% 0`;
       const line = element('plain-line', row);
-      const text = element('plain-hp', line);
-      this.rows.set(id, { text, bar: element('', element('plain-bar', line), 'i') });
+      const hp = element('plain-hp', line);
+      const text = element('', hp, 'span');
+      const venom = element('plain-venom', hp, 'span');
+      venom.hidden = true;
+      this.rows.set(id, { text, venom, bar: element('', element('plain-bar', line), 'i') });
       row.setAttribute('aria-label', this.rules.heroes[id]?.name ?? '');
     }
     this.box.append(this.bag);
@@ -56,8 +60,10 @@ export class PlainHud {
       this.party = ids.join();
       this.draw(ids);
     }
-    for (const [id, { bar, text }] of this.rows) {
-      const { hp, max } = me.hp[id] ?? { hp: 0, max: 1 };
+    for (const [id, { bar, text, venom }] of this.rows) {
+      const { hp, max, poison = 0 } = me.hp[id] ?? { hp: 0, max: 1 };
+      if (venom.hidden !== !poison) venom.hidden = !poison;
+      if (poison && venom.textContent !== `${poison}`) venom.textContent = `${poison}`;
       const next = `${hp}/${max}`;
       if (text.textContent === next) continue;
       text.textContent = next;

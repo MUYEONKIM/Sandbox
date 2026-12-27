@@ -47,9 +47,34 @@
   width: 74px;
 }
 
+/* 독이 있으면 체력과 독이 줄 길이보다 넓어질 수 있다 */
 .plain-hp {
+  display: flex;
+  white-space: nowrap;
   font-size: 17px;
   line-height: 1;
+}
+
+/* 남은 독: 전투의 독 표식(states.webp 5 × 4의 16번째 칸)과 숫자 */
+.plain-venom {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 5px;
+  color: #a4dc4c;
+}
+
+.plain-venom::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  -webkit-mask: var(--plain-states) 0 100% / 500% 400% no-repeat;
+  mask: var(--plain-states) 0 100% / 500% 400% no-repeat;
+}
+
+.plain-venom[hidden] {
+  display: none;
 }
 
 .plain-bar {

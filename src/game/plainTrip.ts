@@ -1,14 +1,16 @@
 import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
-import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
+import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
 import { TripError } from '../net/trip';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
 import { dropVeil, type Veil } from '../play/trip/veil';
 import { PlainHud } from '../ui/plainHud';
 import { hillMap } from './hillMaps';
-import type { MapId } from './maps';
-import { isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS } from './plainMaps';
+import { setGates } from './mapLinks';
+import { portalsOf, type MapId } from './maps';
+import { foeSheetOf, isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS, regionOf } from './plainMaps';
 import { PlainMobs, readyFoeArt, readyTagInk, type MobsHost } from './plainMobs';
+import { PlainWisp } from './plainWisp';
 import type { PlaySpot } from './plays';
 import type { Tile, World } from './world';
 
@@ -56,6 +58,8 @@ export interface PlainHost {
   /** 함께 걷는 둘이 바뀌었다 */
   partyChanged(): void;
   affinityChanged(): void;
+  /** 갈 수 있는 지역이 달라졌다: 이 맵의 포탈과 길 끝 이름을 다시 맞춘다(mapLinks.ts setGates) */
+  linksChanged(): void;
   fighting(on: boolean): void;
   toast(text: string): void;
 }
@@ -65,6 +69,7 @@ export class PlainTrip {
   /** 서버 시각 - performance.now() */
   private skew = 0;
   private mobs: PlainMobs | null = null;
+  private wisp: PlainWisp | null = null;
   private hud: PlainHud | null = null;
   private open: PlainWindow | null = null;
   /** 전투로 넘어가는 중이거나 서버의 답을 기다리는 중 */
@@ -106,15 +111,40 @@ export class PlainTrip {
     if (!this.book) return;
     const before = this.book.me.party.join();
     this.book.me = me;
+    this.relink(me);
     this.hud?.show(me);
     if (before !== me.party.join()) this.host.partyChanged();
   }
 
   private async load(): Promise<PlainBook | null> {
     const book = await plainOpen();
-    if (book) this.skew = book.now - performance.now();
+    if (book) {
+      this.skew = book.now - performance.now();
+      this.relink(book.me);
+    }
     this.book = book;
     return book;
+  }
+
+  private relink(me: PlainMe) {
+    if (setGates(me.open ?? [])) this.host.linksChanged();
+  }
+
+  /** 이 맵에서 쓸 여정. 길목과 군주의 기록(passed, opened)은 지금 지역의 것이라, 걸어서 지역을 넘었으면 다시 받는다 */
+  private async bookOf(map: PlainMapId): Promise<PlainBook | null> {
+    const fits = (book: PlainBook) => {
+      const region = regionOf(book, map);
+      return !region || !book.me.region || book.me.region === region.id;
+    };
+    if (this.book && fits(this.book)) return this.book;
+    for (let i = 0; i < 4; i++) {
+      // 서버는 저장된 맵으로 지역을 본다: 밀린 자리를 먼저 보낸다.
+      if (i) await new Promise((r) => setTimeout(r, 400 * i));
+      await this.host.saved();
+      const book = await this.load();
+      if (!book || fits(book)) return book;
+    }
+    throw new TripError('not here');
   }
 
   /** 창 화면들은 처음 쓸 때 읽는다 */
@@ -156,9 +186,10 @@ export class PlainTrip {
         this.host.travel(map, this.wake(map));
         return true;
       }
-      this.open = w.openPlainPick(this.frame, book, async (two) => {
-        this.set(await this.here(() => plainLeave(two)));
-        this.host.travel('duskfield', PLAIN_ENTRY);
+      this.open = w.openPlainPick(this.frame, book, async (two, region) => {
+        this.set(await this.here(() => (region ? plainSetOut(two, region.id) : plainLeave(two))));
+        const to = region?.entry ?? 'duskfield';
+        this.host.travel(to, this.wake(to));
       });
     } catch {
       this.host.toast('서버에 닿지 못했습니다');
@@ -168,11 +199,11 @@ export class PlainTrip {
     return true;
   }
 
+  /** 지고 일어나거나, 떠나거나, 하던 전투로 돌아갈 때 서는 칸 */
   private wake(map: PlainMapId): Tile {
     const camp = PLAIN_CAMPS[map];
     if (camp) return { x: camp.stand[0], y: camp.stand[1] };
-    const [way] = this.host.world().portals;
-    return map === 'duskfield' || !way ? PLAIN_ENTRY : way.landing;
+    return PLAIN_ENTRY[map] ?? portalsOf(map)[0].landing;
   }
 
   // ── 맵 ──
@@ -182,8 +213,8 @@ export class PlainTrip {
     const world = this.host.world();
     const here = () => this.host.world() === world;
     try {
-      const [book] = await Promise.all([this.book ?? this.load(), readyFoeArt(this.host.scene), readyTagInk()]);
-      if (!here() || !book || book.me.party.length < 2) return;
+      const [book] = await Promise.all([this.bookOf(map), readyFoeArt(this.host.scene, foeSheetOf(map)), readyTagInk()]);
+      if (!here() || !book || book.me.party.length < 2 || !regionOf(book, map)) return;
       this.raise(map, world, book);
     } catch {
       // 받지 못했으면 잠시 뒤 다시 한다(그동안 맵은 그냥 걷는다).
@@ -194,11 +225,17 @@ export class PlainTrip {
   private raise(map: PlainMapId, world: World, book: PlainBook) {
     const { spots = {} } = hillMap(map);
     this.listen(true);
-    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
+    this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, foeSheetOf(map), book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
     this.mobs.showTags(this.tagsShown);
     this.mobs.fill(book.me.gone, this.now, this.host.tile(), true);
-    this.host.onTurn(() => this.mobs?.redraw());
-    this.bar = this.barOf(world, spots.pass?.[0], `${map}:pass:0`);
+    if (spots.wisp) this.wisp = new PlainWisp({ scene: this.host.scene, world, turning: this.host.turning, still: this.host.still }, spots.wisp);
+    this.host.onTurn(() => {
+      this.mobs?.redraw();
+      this.wisp?.redraw();
+    });
+    // 군주가 있는 맵으로 나가는 길을 막는다.
+    const court = regionOf(book, map)?.maps.find((id) => isPlainMap(id) && hillMap(id).spots?.court);
+    this.bar = this.barOf(world, spots.pass?.[0], `${map}:pass:0`, court);
     const camp = PLAIN_CAMPS[map];
     if (camp) this.host.addUse({ id: 'plain-camp', kind: 'camp', name: '쉼터', ...camp, run: () => void this.rest() });
     for (const { spot, ...at } of PLAIN_NOOKS[map] ?? [])
@@ -209,21 +246,21 @@ export class PlainTrip {
     this.calmUntil = performance.now() + ENTER_CALM_MS;
     void this.windows().then((w) => {
       w.warmFight(map, book.me.party, []);
-      if (camp) w.warmCamp(book.me.party);
+      if (camp) w.warmCamp(map, book.me.party);
     });
     if (book.me.fight?.spot.startsWith(`${map}:`)) void this.resume();
   }
 
   /**
-   * 길목을 막는 칸들: 언덕으로 나가는 길 끝에서 걸어서 잰 거리가 강적과 같은 칸과 한 칸 더 안쪽 칸.
+   * 길목을 막는 칸들: 군주의 맵으로 나가는 길 끝에서 걸어서 잰 거리가 강적과 같은 칸과 한 칸 더 안쪽 칸.
    * 한 걸음에 거리는 하나만 바뀌므로 길 옆 풀밭으로 돌아도 반드시 이 칸을 밟는다.
    */
-  private barOf(world: World, pass: readonly [number, number] | undefined, spot: SpotKey) {
+  private barOf(world: World, pass: readonly [number, number] | undefined, spot: SpotKey, court: string | undefined) {
     if (!pass) return null;
     const keyOf = (t: Tile) => t.x * 1000 + t.y;
     const goal = pass[0] * 1000 + pass[1];
     const far = new Map<number, number>();
-    const line: Tile[] = world.portals.filter((p) => p.to === 'beasthill').map(({ x, y }) => ({ x, y }));
+    const line: Tile[] = world.portals.filter((p) => p.to === court).map(({ x, y }) => ({ x, y }));
     for (const t of line) far.set(keyOf(t), 0);
     let stop = Infinity;
     for (let i = 0; i < line.length; i++) {
@@ -249,6 +286,8 @@ export class PlainTrip {
     this.open = null;
     this.mobs?.destroy();
     this.mobs = null;
+    this.wisp?.destroy();
+    this.wisp = null;
     this.bar = null;
     this.listen(false);
     if (isPlainMap(to)) return;
@@ -271,6 +310,7 @@ export class PlainTrip {
     if (!free) this.calmUntil = Math.max(this.calmUntil, now + WINDOW_CALM_MS);
     const calm = now < this.calmUntil || now - this.touchedAt > IDLE_MS;
     mobs.update(host.tile(), calm);
+    this.wisp?.update(host.tile());
     if (now >= this.refillAt) {
       this.refillAt = now + REFILL_MS;
       mobs.fill(book.me.gone, this.now, host.tile());
@@ -396,7 +436,7 @@ export class PlainTrip {
         this.set(over.me);
         if (over.won) this.mobs?.fall(spot);
         else {
-          const to = over.me.rest ?? 'duskfield';
+          const to = over.me.rest ?? regionOf(book, host.map())?.entry ?? 'duskfield';
           woke = new Promise((r) => host.travel(to, this.wake(to), r));
         }
       };
@@ -432,7 +472,7 @@ export class PlainTrip {
   // ── 쉼터와 낯선 곳 ──
   private async rest() {
     const map = this.host.map();
-    if (this.busy || !this.book || (map !== 'goldpath' && map !== 'bramble')) return;
+    if (this.busy || !this.book || !isPlainMap(map) || !regionOf(this.book, map)?.rests.includes(map)) return;
     this.busy = true;
     this.host.halt();
     try {
@@ -440,7 +480,7 @@ export class PlainTrip {
       const [me, w] = await Promise.all([this.here(() => plainRest(map)), this.windows()]);
       this.set(me);
       const healed = Object.fromEntries(Object.entries(me.hp).map(([id, { hp }]) => [id, hp - (before[id]?.hp ?? hp)]));
-      this.open = w.openPlainCamp(this.frame, this.book, {
+      this.open = w.openPlainCamp(this.frame, this.book, map, {
         me: () => this.book!.me,
         talk: async (who, reply) => {
           const got = await plainTalk(who, reply);
@@ -485,7 +525,9 @@ export class PlainTrip {
   /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다(사라지면 undefined) */
   mobAt(wx: number, wy: number): (() => Tile | undefined) | null {
     const spot = this.mobs?.hit(wx, wy);
-    return spot ? () => this.mobs?.list.find((m) => m.spot === spot)?.tile : null;
+    if (!spot) return null;
+    const from = this.host.tile();
+    return () => this.mobs?.goalOf(spot, from);
   }
 
   showTags(on: boolean) {
@@ -495,6 +537,6 @@ export class PlainTrip {
 
   /** 개발 서버에서 재 볼 때 */
   get debug() {
-    return { mobs: this.mobs, book: this.book, bar: this.bar };
+    return { mobs: this.mobs, book: this.book, bar: this.bar, wisp: this.wisp };
   }
 }
