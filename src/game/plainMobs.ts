@@ -219,7 +219,7 @@ const SHADE: Partial<Record<Sheet, number>> = { 'field-cloud': 0xc6d2ec };
 const TOUCH_COVER = 0.8;
 const COVER_OFF_MS = 90;
 const COVER_ON_MS = 260;
-const OUTLINE = 0x070a14;
+const OUTLINE = 0x1c2744;
 const PUFFS = 'plain-puffs';
 const PUFF_W = 104;
 const PUFF_H = 78;
@@ -989,7 +989,7 @@ export class PlainMobs {
     if (tone) image.setTint(tone);
     else image.clearTint();
   }
-  /** 구름에 가려 검은 윤곽만 남긴다 */
+  /** 구름에 가려 어두운 윤곽만 남긴다 */
   private dim(image: Phaser.GameObjects.Image) {
     image.setTintMode(Phaser.TintModes.FILL).setTint(OUTLINE);
   }
