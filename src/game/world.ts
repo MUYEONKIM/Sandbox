@@ -413,6 +413,7 @@ export class World {
    * 지나갈 수 있는 가구(카펫 등)는 놓는 칸 하나만 본다.
    */
   canPlace(target: Tile, player: Tile, id: BlockId) {
+    if (this.map.noBlocks) return false;
     if (!inBuildReach(player, target)) return false;
     // 바닥 타일·얇은 깔개(윗면 0)만 깔린 칸은 빈 바닥으로 보고 그 위(쌓인 수 높이)에 놓는다(2026-11-24). 바닥 타일은 빈 칸에만.
     const height = this.heightAt(target.x, target.y);
@@ -440,6 +441,7 @@ export class World {
    * 쌓인 수 높이(바닥 타일이 있으면 그 위)로 저장하고, 화면이 가구 윗면 높이에 그린다.
    */
   canPlaceOnCover(target: Tile, player: Tile, id: BlockId) {
+    if (this.map.noBlocks) return false;
     const owner = this.ownerOf(target.x, target.y);
     if (!owner || !isOnTop(id) || !inBuildReach(player, target)) return false;
     const furniture = this.blockAtLevel(owner.x, owner.y, owner.z);

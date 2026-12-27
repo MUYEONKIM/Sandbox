@@ -156,10 +156,10 @@ export class FloorBaker {
     if (at > 0) this.tasks.unshift(...this.tasks.splice(at, 1));
   }
 
-  /** 맵을 떠날 때: 굽던 것을 모두 버린다. keep은 들어갈 맵의 것이라 이어서 굽는 텍스처 이름이다. */
-  drop(keep?: string) {
-    for (const job of this.queue) if (job.key !== keep && job.upload instanceof ImageBitmap) job.upload.close();
-    this.queue = this.queue.filter((job) => job.key === keep);
+  /** 맵을 떠날 때: 굽던 것을 모두 버린다. keep은 들어갈 맵의 것이라 이어서 굽는 텍스처 이름들이다. */
+  drop(...keep: string[]) {
+    for (const job of this.queue) if (!keep.includes(job.key) && job.upload instanceof ImageBitmap) job.upload.close();
+    this.queue = this.queue.filter((job) => keep.includes(job.key));
     this.tasks = [];
   }
 

@@ -1,4 +1,5 @@
 import type { MapId } from '../game/maps';
+import { isRunMap } from '../game/runMaps';
 
 /**
  * 콘텐츠 '?' 설명 글(2026-12-05 사용자 "컨텐츠가 많은데 새로들어온 사람들이 알지를 못한다. 컨텐츠 마다 '?' 표시가 있게 해서 클릭하면 컨텐츠에대한 설명이 있도록 한다.",
@@ -659,5 +660,6 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 export function mapHelp(id: MapId): HelpId | null {
   if (id.startsWith('adv_')) return 'advMap';
   if (/^villa2\d\d$/.test(id)) return 'villa';
+  if (isRunMap(id)) return 'plains';
   return MAP_HELP[id] ?? null;
 }

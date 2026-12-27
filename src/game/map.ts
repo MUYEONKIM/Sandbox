@@ -34,6 +34,7 @@ import { FARM_PROPS, farmFences, type FenceEdge } from './farmLayout';
 import { npcsOf, wanders } from './npcs';
 import { TOWN_FIXTURE_CELLS, TOWN_RESERVED } from './townPlan';
 import { exitCells, hillMap, hillSize, isHillMap, STOP_SPRITE, type HillMapId } from './hillMaps';
+import { isRunMap } from './runMaps';
 import { Hill } from './terrain';
 import { decorFreedCells, decorGoneAt, isDecorGone, offSeasonFreedCells, TOWN_DECOR } from './townDecor';
 import { roomClosed, roomFurniture, roomProps } from './cityRooms';
@@ -101,6 +102,8 @@ export interface GameMap extends Scenery {
   hill: Hill | null;
   /** 블록 금지 칸(reserved) 가운데 바닥 타일은 깔 수 있는 칸(비탈·계단의 두 끝 칸). 높낮이가 있는 맵만 쓴다. */
   tileOpen: ReadonlySet<number>;
+  /** 아무것도 놓을 수 없는 맵(runMaps.ts) */
+  noBlocks?: true;
 }
 
 /** 작업장 건물이 들어가는 자리. 도착하는 귀퉁이 근처다. */
@@ -382,7 +385,7 @@ export function generateMap(id: MapId): GameMap {
   const reserved: Tile[] = id === 'plains' ? plainsReserved() : [...(kept?.cells ?? []), ...roamers.map(({ x, y }) => ({ x, y }))];
   const tileOpen: ReadonlySet<number> = kept?.tileOpen ?? new Set();
   const fences = id === 'farm' ? farmFences() : [];
-  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen };
+  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen, ...(isRunMap(id) && { noBlocks: true as const }) };
 }
 
 /**
