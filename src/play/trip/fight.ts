@@ -61,7 +61,7 @@ const BLOW_SOUNDS: Record<Blow, SfxKey> = { bite: 'foe_bite', claw: 'foe_slash',
 export const extras = (R: TripRun) => {
   const { foes } = R.fight!;
   const moves = foes.flatMap((f) => R.rules.foes[f.kind].moves);
-  return [...(moves.some((m) => m.bind) ? ['snare'] : []), ...(moves.some((m) => m.t === 'thorn') ? ['briar'] : []), ...new Set(foes.filter((f) => R.rules.foes[f.kind].crust).map((f) => `foe-${f.kind}-crust`))];
+  return [...(moves.some((m) => m.bind) ? ['snare'] : []), ...(moves.some((m) => m.t === 'thorn') ? ['briar'] : []), ...new Set(foes.filter((f) => R.rules.foes[f.kind].crust).map((f) => `foe-${f.kind}-crust`)), ...new Set(foes.filter((f) => Art.prone[f.kind]).map((f) => `fell-${f.kind}`))];
 };
 /** 몸이 번쩍이는 것은 1초에 세 번을 넘지 않는다(눈 보호) */
 const BLINK_MS = 340;
@@ -304,10 +304,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const briar = (i: number) => (kindOf(i).moves.some((m) => m.t === 'thorn') ? (['back', 'front'] as const).map((c) => `<i class="briar ${c}" style="background-image:url(${src('briar')})"></i>`) : ['', '']);
   /** 돌을 두른 몸: 껍질이 있는 동안 본디 몸을 덮는다 */
   const husk = (i: number) => (kindOf(i).crust ? `<img class="husk" src="${src(`foe-${f0.foes[i].kind}-crust`)}" alt="" draggable="false">` : '');
+  /** 떨어져 엎드린 몸. 안 보일 때도 그려 둔 채로 있어 떨어지는 순간에 풀지 않는다(style.css) */
+  const prone = (kind: string) => (Art.prone[kind] ? `<span class="prone"><img src="${src(`fell-${kind}`)}" alt="" draggable="false"><i class="sil" style="${mask(`fell-${kind}`)}"></i><i class="sil flare" style="${mask(`fell-${kind}`)}"></i></span>` : '');
   const lordly = (i: number) => boss && i === chief;
   const TILT = [-1.1, 0.8, 0.7, -1];
   screen.innerHTML = `<section class="fight ${boss ? 'boss' : elite ? 'elite' : ''}${wood ? ' deep' : ''}${sky ? ' sky' : ''}"><div class="field">${sky ? `<div class="breeze" aria-hidden="true">${'<i></i>'.repeat(7)}</div>` : ''}<div class="dark"></div>${f0.foes
-    .map((e, i) => `<div class="foe ${wets0[i] ? 'wade' : Art.hover[e.kind] ? 'hover' : ''}${boss && i !== chief ? ' kin' : ''}" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}${wets0[i] ? water(i) : ''}<div class="art">${briar(i)[0]}<div class="body" style="animation-delay:${i * -0.9}s">${limp(e.kind)}<img src="${src(`foe-${e.kind}`)}" alt="" draggable="false">${husk(i)}<i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil flare" style="${mask(`foe-${e.kind}`)}"></i></div>${briar(i)[1]}<div class="spot"></div></div>${wets0[i] ? shore(i) : ''}${sky ? '<div class="deal"></div>' : ''}${lordly(i) ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`)
+    .map((e, i) => `<div class="foe ${wets0[i] ? 'wade' : Art.hover[e.kind] ? 'hover' : ''}${boss && i !== chief ? ' kin' : ''}" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}${wets0[i] ? water(i) : ''}<div class="art">${briar(i)[0]}<div class="body" style="animation-delay:${i * -0.9}s">${limp(e.kind)}<img src="${src(`foe-${e.kind}`)}" alt="" draggable="false">${husk(i)}<i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil flare" style="${mask(`foe-${e.kind}`)}"></i>${prone(e.kind)}</div>${briar(i)[1]}<div class="spot"></div></div>${wets0[i] ? shore(i) : ''}${sky ? '<div class="deal"></div>' : ''}${lordly(i) ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`)
     .join('')}</div>${boss ? LORD_BAR : ''}
     <div class="hud">${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bust(h.id)}<i class="tint"></i><i class="tint venom"></i></span>${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm">${name(h.id)}</span><span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}</div>
       <div class="en" role="status"><b></b><span></span>${sky ? `<i class="winds"><i>${GLYPH.wind}</i><i class="next">${GLYPH.wind}</i></i>` : ''}</div>
@@ -487,6 +489,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
 
   /** 떠 있는 적이 들린 높이(px) */
   const lifts: number[] = [];
+  /** 엎드린 몸의 너비, 높이, 옆으로 민 거리 */
+  const lows: [number, number, number][] = [];
   /** 적의 크기와 자리. 군주는 화면을 거의 다 쓰고, 강적은 들판 몬스터의 1.4배쯤이다. 그림의 본디 크기를 넘지 않는다 */
   function size() {
     vfx?.size(app.clientWidth, app.clientHeight);
@@ -515,6 +519,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         lifts[i] = Math.round(h * liftOf(i));
         b.style.setProperty('--fly', `${-lifts[i]}px`);
         b.style.setProperty('--tall', `${Math.round(h)}px`);
+        const flat = Art.prone[kind];
+        if (flat) {
+          // 엎드린 몸은 옆으로 길다: 화면 밖으로 나가는 만큼 안으로 민다
+          const w = Math.min(wide * flat[2], W * 0.97);
+          const low = (w * flat[1]) / flat[0];
+          const slide = Math.max(w / 2 + 6 - W * x, Math.min(0, W - 6 - w / 2 - W * x));
+          lows[i] = [w, low, slide];
+          b.style.setProperty('--wide', `${Math.round(w)}px`);
+          b.style.setProperty('--low', `${Math.round(low)}px`);
+          b.style.setProperty('--slide', `${Math.round(slide)}px`);
+        }
       }
       if (barbs) b.style.setProperty('--thorns', `${Math.round(Math.max(h, wide) * 1.24)}px`);
     };
@@ -525,8 +540,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       // 날개를 편 군주: 날개 끝이 화면 안에 들고, 이름과 할 일 아래에 떠 있다
       if (sky && aw > ah) {
         const top0 = low1 ? 30 : tall ? 176 : 96;
-        const h = Math.min(ah, (H - top0) / (1 + liftOf(chief)), ((tall ? 0.985 : 0.96) * W * ah) / aw);
-        place(chief, h, 0.5, low1 ? 12 : Math.max(26, (H - top0 - h * (1 + liftOf(chief))) * (tall ? 0.42 : 0.3)));
+        const foot = low1 ? 14 : 46;
+        const h = Math.min(ah, (H - top0 - foot) / (1 + liftOf(chief)), ((tall ? 0.985 : 0.96) * W * ah) / aw);
+        place(chief, h, 0.5, low1 ? foot : Math.max(foot, (H - top0 - h * (1 + liftOf(chief))) * (tall ? 0.42 : 0.3)));
         const p = planOf(chief);
         p.style.left = tall || low1 ? '' : `${Math.round(Math.max(74, W * 0.5 - (h * aw) / ah / 2 + 10))}px`;
         p.style.top = tall || low1 ? '' : '112px';
@@ -572,6 +588,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       $('.art', foes[i]).style.zIndex = String(10 - Math.round(lift * 10));
       // 물띠는 제 몸 바로 앞이라 앞에 선 적은 덮지 않는다
       if (wets0[i]) $('.shore', foes[i]).style.zIndex = $('.art', foes[i]).style.zIndex;
+    });
+    // 좁은 화면에서 둘이 함께 엎드리면 뒤의 이름이 앞의 몸에 묻힌다: 뒤의 몸은 떠 있던 발 높이까지만 올려 눕힌다
+    const z = (i: number) => +$('.art', foes[i]).style.zIndex;
+    foes.forEach((b, i) => {
+      const y = parseFloat(b.style.bottom);
+      const hide = lows.reduce((m, l, k) => (l && (z(k) - z(i) || k - i) > 0 ? Math.max(m, parseFloat(foes[k].style.bottom) + l[1] + 48 - y) : m), 0);
+      if (tall && lows[i]) b.style.setProperty('--hike', `${Math.round(Math.max(0, Math.min(hide, lifts[i])))}px`);
+      else b.style.removeProperty('--hike');
     });
   }
 
@@ -636,7 +660,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       // 몸이 겹친 자리에서는 누른 곳에서 몸 가운데가 가장 가까운 적을 고른다
       if (foe && at.closest('.art')) {
         const far = (f: HTMLElement) => {
-          const r = $(sky ? '.body' : '.art', f).getBoundingClientRect();
+          const r = $(down(f) ? '.prone' : sky ? '.body' : '.art', f).getBoundingClientRect();
           return Math.hypot((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
         };
         foe = foes.filter((f) => R.reach().includes(+f.dataset.foe!)).reduce((a, b) => (far(b) < far(a) ? b : a), foe);
@@ -954,8 +978,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     // 떠 있으면 그만큼 위에, 떨어져 있으면 바닥에 누운 몸에
     if (foes[i].classList.contains('aloft')) b.y -= lifts[i];
     else if (foes[i].classList.contains('fell')) {
-      b.y += b.h * 0.24;
-      b.h *= 0.52;
+      const [w, low, slide] = lows[i] ?? [b.w, b.h * 0.5, 0];
+      return { x: b.x + slide, y: b.y + b.h / 2 - low / 2, w, h: low };
     }
     return b;
   };
@@ -992,15 +1016,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     }
     return true;
   }
-  /** 날던 몸이 땅에 떨어져 박힌다. dead면 그대로 쓰러질 몸이다 */
-  async function drop(i: number, dead = false) {
+  /** 날던 몸이 땅에 떨어져 박힌다 */
+  async function drop(i: number) {
     const b = foes[i];
     const kind = f0.foes[i].kind;
     const lord = lordly(i);
-    window.setTimeout(() => !gone() && pose(b, dead ? '' : 'fell'), hurry || calm.matches ? 0 : 150);
+    window.setTimeout(() => !gone() && b.classList.contains('aloft') && pose(b, ''), hurry || calm.matches ? 0 : 150);
     // 소리(trip_fall)는 부른 지 0.33초에 땅에 박힌다: 날개를 잃고 버둥거리다 떨어진다
     timed($('.art', b), [{ transform: 'translateY(-6%) rotate(9deg)', easing: 'ease-out' }, { transform: 'translateY(-9%) rotate(-11deg) scale(.98, 1.03)', offset: 0.5, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'translateY(2%) rotate(-4deg)' }], 290);
     await wait(285);
+    // 땅에 박히는 섬광 뒤에서 엎드린 몸으로 바뀐다
+    pose(b, 'fell');
     stage()?.crashed(artBox(i), kind, lord);
     const tier: Tier = lord ? 'lord' : 'big';
     quake(tier);
@@ -1068,16 +1094,20 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       }
     delete b.dataset.tie;
   }
+  const down = (b: HTMLElement) => b.classList.contains('fell') && !!$('.prone', b);
+  /** 번쩍이는 자리: 지금 보이는 몸의 모양 */
+  const lit = (b: HTMLElement) => $(down(b) ? '.prone > .flare' : '.body > .flare', b);
   /** 검은 조각으로 흩어진다 */
   function scatter(foe: HTMLElement, kind: string) {
     if (hurry || calm.matches) return;
     const N = 7;
+    const flat = down(foe);
     const box = document.createElement('div');
-    box.className = 'shards';
+    box.className = flat ? 'shards flat' : 'shards';
     const y = (i: number, k: number) => `${((i + k) * 100) / N - 2 + ((i + k) % 3) * 2}%`;
-    box.innerHTML = Array.from({ length: N }, (_, i) => `<i class="sil" style="${mask(`foe-${kind}`)};clip-path:polygon(0 ${y(i, 0)},100% ${((i * 100) / N - 3 + ((i + 1) % 3) * 2).toFixed(1)}%,100% ${(((i + 1) * 100) / N - 3 + ((i + 2) % 3) * 2 + 0.6).toFixed(1)}%,0 ${y(i, 1)})"></i>`).join('');
+    box.innerHTML = Array.from({ length: N }, (_, i) => `<i class="sil" style="${mask(`${flat ? 'fell' : 'foe'}-${kind}`)};clip-path:polygon(0 ${y(i, 0)},100% ${((i * 100) / N - 3 + ((i + 1) % 3) * 2).toFixed(1)}%,100% ${(((i + 1) * 100) / N - 3 + ((i + 2) % 3) * 2 + 0.6).toFixed(1)}%,0 ${y(i, 1)})"></i>`).join('');
     const a = $('.art', foe);
-    box.style.cssText = `width:${a.style.width};height:${a.style.height}`;
+    if (!flat) box.style.cssText = `width:${a.style.width};height:${a.style.height}`;
     foe.append(box);
     let last: Animation | undefined;
     [...box.children].forEach((e, i) => {
@@ -1141,7 +1171,6 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const who = 'who' in e && e.who ? (mates.find((h) => h.dataset.hero === e.who) ?? null) : null;
       const art = foe && $('.art', foe);
       const spot = foe ? $('.spot', foe) : who && $('.spot', who);
-      const lit = foe && $('.flare', foe);
       switch (e.e) {
         case 'use':
           hits = 0;
@@ -1203,7 +1232,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
               cue('trip_crust');
             } else if (!hurry) play1(heavy || deep ? 'trip_hit_big' : 'trip_hit');
             // 맞는 순간 번쩍이고, 밀린 채로 잠깐 멈췄다가 돌아온다
-            blink(lit);
+            blink(lit(foe!));
             const { stop } = FEEL[tier];
             const peak = lastOne ? (PEAK[id] ?? PEAK_MS) : 0;
             vfx?.hold(stop, peak);
@@ -1314,7 +1343,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           if (lordly(e.i)) lordFell = true;
           if (foe!.classList.contains('aloft')) {
             cue('trip_fall');
-            await drop(e.i, true);
+            await drop(e.i);
             await wait(60);
           }
           if (lordly(e.i) && stage()) await lordDies(e.i);
@@ -1455,7 +1484,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             }
             cheered = true;
             if (!stage()) fx(spot, 'star');
-            anim(lit, [{ opacity: 0, visibility: 'visible' }, { opacity: 0.4, visibility: 'visible', offset: 0.35 }, { opacity: 0, visibility: 'visible' }], 380);
+            anim(lit(foe!), [{ opacity: 0, visibility: 'visible' }, { opacity: 0.4, visibility: 'visible', offset: 0.35 }, { opacity: 0, visibility: 'visible' }], 380);
             anim(art, [STILL, { transform: 'scale(1.07, 1.09)', offset: 0.35 }, STILL], 380);
           }
           pop(spot, `힘 +${e.n}`, 'word', 32);
@@ -1601,7 +1630,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     // 군주는 큰 그림이 먼저 들어온다. 그동안 뒤의 몸은 감추고, 이미 드러났으니 그림자는 없다
     if (boss) add(foes[chief].animate([{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], at));
     foes.forEach((b, i) => {
-      if (!lordly(i)) add($('.sil', b).animate([{ opacity: 1, visibility: 'visible' }, { opacity: 1, visibility: 'visible', offset: 0.45 }, { opacity: 0, visibility: 'visible' }], { duration: 760, delay: at + i * 60, fill: 'backwards' }));
+      if (!lordly(i)) add($(down(b) ? '.prone > .sil' : '.body > .sil', b).animate([{ opacity: 1, visibility: 'visible' }, { opacity: 1, visibility: 'visible', offset: 0.45 }, { opacity: 0, visibility: 'visible' }], { duration: 760, delay: at + i * 60, fill: 'backwards' }));
       if (!calm.matches) add($('.art', b).animate([{ transform: 'scale(1.06)' }, STILL], { duration: 760, delay: at + i * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
       const base = bodyOf(i);
       add(paint($(':scope > b', base), 260, at + 420 + i * 60));
