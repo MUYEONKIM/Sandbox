@@ -2,41 +2,26 @@
 #app[data-at=way] { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--ink); image-rendering: auto; }
 .way-map canvas { image-rendering: auto; } .way-map { position: relative; min-height: 0; }
 .way-ground, .way-ground img, .way-map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .way-ground img { object-fit: cover; }
-.way-map > canvas, .way-map > .wn { opacity: 0; } .ready .way-map > canvas, .ready .way-map > .wn { opacity: 1; }
+.way-map > canvas, .way-map > .wn { visibility: hidden; } .ready .way-map > canvas, .ready .way-map > .wn { visibility: visible; }
 .way-map h1 { position: absolute; z-index: 3; left: 22px; top: 14px; font-size: 38px; line-height: 1.1; }
 
-/* 칸: left와 top이 발이 닿는 자리, --s가 그림의 높이 */
-.wn { position: absolute; width: max(var(--s), 48px); height: max(var(--s), 48px); transform: translate(-50%, -88%); }
-.wn .fig { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-end; }
-.wn .fig img { flex: none; max-width: 112%; height: auto; max-height: 100%; object-fit: contain; }
-.wn .fig .second { position: absolute; right: -26%; bottom: 7%; max-width: 78%; max-height: 74%; }
+/* 칸: left와 top이 표식의 아래 가운데, --s가 표식의 높이. 앞에 남은 칸은 먹, 갈 수 있는 칸은 핏빛 얼룩 위에 밝게, 못 가게 된 칸은 옅게 */
+.wn { position: absolute; width: max(var(--s), 48px); height: max(var(--s), 48px); color: var(--ink); transform: translate(-50%, -92%); }
+.wn .fig { position: absolute; inset: 0; display: grid; place-items: center; } .wn .fig img { height: 100%; }
+.wm { display: block; width: var(--s); height: var(--s); background: currentColor; -webkit-mask: var(--img-way-marks) var(--p) / 300% 200% no-repeat; mask: var(--img-way-marks) var(--p) / 300% 200% no-repeat; }
 .wn .k { inset: auto; }
-.wn .under { left: -34%; right: -34%; bottom: -10%; height: 40%; --c: var(--blood); }
-.wn .mark { left: -22%; top: -14%; width: 144%; height: 128%; }
-.wn .cross { left: 0; top: 34%; width: 100%; height: 40%; --c: var(--blood); rotate: -24deg; }
-.wn .us { position: absolute; left: 50%; bottom: 0; display: flex; transform: translateX(-50%); } .wn .us .face { --s: 40px; } .wn .us .face + .face { margin-left: -9px; }
-.wn > .nm { position: absolute; z-index: 1; left: 50%; top: 96%; translate: -50% 0; padding: 3px 18px 3px 12px; font-size: 19px; line-height: 1.15; white-space: nowrap; color: var(--bone); } .wn > .nm > span { position: relative; } .wn > .nm > .k { inset: -4px -12px -4px -8px; --c: var(--ink); }
-button.wn { z-index: 2; outline: 0; } button.wn .fig { transition: scale .14s; transform-origin: 50% 100%; }
-button.wn:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1.12; } button.wn:hover > .nm > .k, button.wn:focus-visible > .nm > .k, button.wn.on > .nm > .k { --c: var(--blood); }
+.wn .under { inset: -62% -74%; --c: var(--blood); }
+.wn .cross { left: -6%; top: 30%; width: 112%; height: 44%; --c: var(--blood); rotate: -24deg; }
+.wn .us { position: absolute; left: 50%; top: calc(92% - 10px); display: flex; transform: translate(-50%, -50%); } /* roadMap.ts US_UP */ .wn .us .face { --s: 40px; } .wn .us .face + .face { margin-left: -9px; }
+.wn > .nm { position: absolute; z-index: 1; left: 50%; top: 100%; translate: -50% 0; padding: 3px 18px 3px 12px; font-size: 19px; line-height: 1.15; white-space: nowrap; color: var(--bone); } .wn > .nm > span { position: relative; } .wn > .nm > .k { inset: -4px -12px -4px -8px; --c: var(--ink); }
+.wn[data-s=ahead] { opacity: .74; } .wn[data-s=past] { opacity: .62; } .wn[data-s=gone] { opacity: .16; }
+/* 이름표는 위에: 지금 고르는 길이 아래에서 들어온다 */
+button.wn:not([data-k=boss]) > .nm { top: auto; bottom: 98%; }
+button.wn { z-index: 2; color: var(--bone); outline: 0; } button.wn .fig { transition: scale .14s; }
+button.wn:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1.16; } button.wn:hover > .nm > .k, button.wn:focus-visible > .nm > .k, button.wn.on > .nm > .k { --c: var(--blood); }
 .chosen button.wn:not(.on) { opacity: .35; }
-.wn[data-k=boss] { width: calc(var(--s) * .9); transform: translate(-50%, -100%); } .wn[data-k=boss] .fig img { max-width: none; height: 100%; }
-
-/* 먹 지도: 갈 수 있는 칸만 제 색이고 나머지는 종이에 밴 먹이다 */
-[data-look=scroll] .way-ground { background: #cbbd9f; }
-[data-look=scroll] h1 { color: var(--ink); }
-[data-look=scroll] .wn .fig img { filter: grayscale(1) contrast(1.3) brightness(.92); }
-[data-look=scroll] .wn[data-s=ahead] { mix-blend-mode: multiply; opacity: .78; } [data-look=scroll] .wn[data-s=past] { mix-blend-mode: multiply; opacity: .6; } [data-look=scroll] .wn[data-s=gone] { mix-blend-mode: multiply; opacity: .16; }
-[data-look=scroll] .wn[data-s=open] .fig img { filter: none; }
-[data-look=scroll] .wn[data-k=boss] { mix-blend-mode: normal; opacity: 1; } [data-look=scroll] .wn[data-k=boss] .fig img { filter: none; }
-[data-look=scroll] .wn .mark { --c: rgb(163 38 27 / .5); }
-
-/* 풍경 위의 길: 위로 갈수록 밤이고 갈 수 있는 칸만 빛을 받는다 */
-[data-look=field] .way-ground img { top: -26%; height: 132%; }
-[data-look=field] .way-ground::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(20 16 14 / .5), rgb(20 16 14 / .12) 45%, transparent); }
-[data-look=field] h1 { text-shadow: var(--shade-text); }
-[data-look=field] .wn[data-s=ahead] .fig img { filter: brightness(.6) saturate(.75); } [data-look=field] .wn[data-s=past] .fig img { filter: brightness(.3) saturate(.2); } [data-look=field] .wn[data-s=past] { opacity: .7; } [data-look=field] .wn[data-s=gone] { opacity: .26; } [data-look=field] .wn[data-s=gone] .fig img { filter: brightness(0); }
-[data-look=field] .wn[data-k=boss] .fig img { filter: none; } [data-look=field] .wn .mark { --c: rgb(163 38 27 / .75); }
-[data-look=field] .wn[data-k=boss] { z-index: 0; }
+.wn[data-k=boss] { opacity: 1; transform: translate(-50%, -100%); } .wn[data-k=boss] > .nm { padding: 4px 30px 4px 20px; font-size: 25px; } .wn[data-k=boss] .under { inset: -40% -52%; }
+.way-ground { background: #cbbd9f; } .way-ground img { object-position: 50% 0; } .way-map h1 { color: var(--ink); }
 
 /* 아래: 나와 둘, 챙긴 것 */
 .way-foot { position: relative; z-index: 3; display: flex; align-items: center; gap: 8px 30px; min-height: 84px; padding: 6px 26px calc(12px + env(safe-area-inset-bottom)); }
@@ -46,7 +31,6 @@ button.wn:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1
 
 /* 판의 끝: 지도는 그대로 두고 아래 칸에 결과를 적는다 */
 [data-end=won] .wn[data-k=boss] .cross { display: none; }
-[data-end=won] .way-map .wn[data-s=gone] { opacity: .1; }
 .wn .fell { left: -16%; top: 22%; width: 132%; height: 46%; --c: var(--blood); rotate: -28deg; }
 .way-foot.sum { min-height: 104px; gap: 10px 32px; } .sum h2 { position: relative; padding: 8px 44px 8px 20px; font-size: 38px; line-height: 1.1; color: var(--bone); rotate: -2deg; } .sum h2 > span { position: relative; } .sum h2 > .k { inset: -8px -16px -8px -12px; --c: var(--blood); } [data-end=lost] .sum h2 > .k { --c: var(--umber); }
 .sum dl { position: relative; display: flex; gap: 26px; } .sum dt { font-size: 16px; line-height: 1.2; color: var(--ash); white-space: nowrap; } .sum dd { margin: 0; font-size: 27px; line-height: 1.15; color: var(--bone); white-space: nowrap; } .sum .opened dd { color: var(--glow); }
@@ -65,17 +49,17 @@ button.wn:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1
 .chosen .lt:not(.on) { opacity: .25; } .chosen .lt.on .pic > :is(.ic, .plus) { opacity: 0; }
 
 @media (max-width: 699px) {
-  .way-map h1 { left: 16px; top: 12px; font-size: 31px; }
-  .wn > .nm { font-size: 17px; }
+  .way-map h1 { left: 16px; top: 12px; font-size: 31px; } .way-ground img { height: 122%; } /* 달이 군주의 뒤에 오게 */
+  .wn .us .face { --s: 28px; } .wn > .nm { font-size: 16px; } .wn .under { inset: -40% -50%; } .wn[data-k=boss] > .nm { font-size: 21px; }
   .way-foot { flex-direction: column; align-items: stretch; min-height: 104px; padding: 2px 14px calc(10px + env(safe-area-inset-bottom)); } .way-crew { gap: 10px; } .way-one { flex: 1; min-width: 0; gap: 6px; --s: 40px; } .way-one > span { flex: 1; min-width: 0; width: auto; } .way-one small { font-size: 15px; gap: 4px; } .way-one b { font-size: 17px; } .way-bag { --s: 30px; min-height: 30px; }
   .way-foot.sum { flex-flow: row wrap; align-items: center; gap: 8px 18px; } .sum h2 { font-size: 30px; padding: 6px 32px 6px 14px; } .sum dl { gap: 18px; } .sum dt { font-size: 15px; } .sum dd { font-size: 22px; } .sum .go { padding: 0 24px; font-size: 23px; }
-  .loot { grid-template-columns: minmax(0, 1fr); align-content: space-evenly; padding: 62px 18px 10px 8px; } .lt { grid-template-columns: 138px minmax(0, 1fr); align-items: center; gap: 12px; text-align: left; --s: 88px; } .lt .pic { width: 138px; height: 138px; } .lt .pic > .k { inset: -14px -16px; } .lt .tx { justify-items: start; } .lt .nm { font-size: 24px; } .lt .does { padding: 6px 0 0 14px; font-size: 19px; text-align: left; } .lt .for { padding-left: 12px; --s: 32px; } .lt.fine { --s: 100px; } .lt.fine .pic > .k { inset: -26px -24px; } .lt.fine .pic > .more { inset: -6px -8px; }
+  .loot { grid-template-columns: minmax(0, 1fr); align-content: space-evenly; padding: 62px 12px 10px 4px; } .lt { grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 6px; text-align: left; --s: 88px; } .lt .pic { width: 124px; height: 138px; } .lt .pic > .k { inset: -14px -16px; } .lt .tx { justify-items: start; } .lt .nm { font-size: 24px; } .lt .does { padding: 6px 0 0 8px; font-size: 18px; text-align: left; } .lt .for { padding-left: 12px; --s: 32px; } .lt.fine { --s: 100px; } .lt.fine .pic > .k { inset: -26px -24px; } .lt.fine .pic > .more { inset: -6px -8px; }
 }
 /* 가로로 든 휴대폰: 나와 둘은 왼쪽 기둥에 */
 @media (max-height: 520px) and (min-width: 560px) {
   #app[data-at=way] { grid-template: minmax(0, 1fr) / 156px minmax(0, 1fr); } .way-map { grid-area: 1 / 2; } .way-map h1 { left: 14px; top: 8px; font-size: 26px; }
   .way-foot { grid-area: 1 / 1; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; padding: 8px 8px 8px 14px; background: var(--ink); } .way-foot > .spill { display: none; } .way-crew { flex-direction: column; gap: 10px; } .way-one { --s: 44px; } .way-one > span { width: 80px; } .way-one small { font-size: 15px; } .way-bag { --s: 28px; }
-  .wn > .nm { top: 82%; font-size: 16px; padding: 1px 14px 1px 10px; } .wn .us .face { --s: 30px; }
+  .wn .us .face { --s: 28px; } .wn > .nm { font-size: 16px; padding: 1px 14px 1px 10px; } .wn[data-k=boss] > .nm { font-size: 18px; padding: 2px 20px 2px 14px; } .wn .us .face { --s: 30px; }
   .way-foot.sum { gap: 8px; } .sum h2 { font-size: 27px; padding: 4px 26px 4px 12px; } .sum dl { flex-direction: column; gap: 4px; } .sum dt { font-size: 15px; } .sum dd { font-size: 20px; } .sum .way-bag { flex: none; --s: 22px; } .sum .go { min-height: 44px; margin: 0; padding: 0 18px; font-size: 21px; }
   #app[data-at=loot] { grid-template: minmax(0, 1fr) / 156px minmax(0, 1fr); } .loot { grid-area: 1 / 2; padding: 34px 10px 6px; gap: 0 8px; } .lt { gap: 10px; --s: 76px; } .lt .pic { width: 130px; height: 120px; } .lt .pic > .k { inset: -14px -18px; } .lt .nm { font-size: 21px; } .lt .does { padding-top: 2px; font-size: 18px; } .lt .for { padding-top: 0; --s: 30px; } .lt.fine { --s: 86px; } .lt.fine .pic > .k { inset: -26px -34px; } .lt.fine .pic > .more { inset: -6px -10px; }
 }

@@ -1,53 +1,27 @@
+import type { RunKind, RunNode, RunView } from '../../net/run';
 import type { TripBook } from '../../net/trip';
-import { TRIP_ART as Art } from './art';
 import { ink } from './ink';
-import { src, tripKit, type Hp, type TripKit } from './kit';
+import { maskAt, src, tripKit, type TripKit } from './kit';
 import { bend, brush, type Point } from './roadInk';
+import { CLEAR, lordName, MIDDLE, odd, roadSpots, type Spot } from './roadSpots';
 import { TripRun } from './run';
 
 /**
  * 갈림길 지도의 그림(2026-12-27): 여덟 층이 아래에서 위로 이어지고 맨 위가 군주다. 지도(road.ts)와 판의 끝(roadEnd.ts)이 같이 쓴다.
  * 길은 캔버스에 한 번 긋고(roadInk.ts), 갈 수 있는 칸은 단추다. 가만히 있을 때는 아무것도 다시 그리지 않는다.
  */
-export type RoadKind = 'fight' | 'elite' | 'rest' | 'chest' | 'odd' | 'boss';
-/** 서버가 주는 판(net/run.ts의 RunView)에서 지도가 보는 것 */
-export interface RoadNode {
-  id: number;
-  /** 아래에서 1부터 8(군주)까지 */
-  floor: number;
-  col: number;
-  kind: RoadKind;
-  /** 이어진 위층 칸 */
-  to: readonly number[];
-  /** 싸울 무리. 첫째가 앞에 보인다 */
-  foes?: readonly string[];
-}
-export interface RoadRun {
-  land: string;
-  road: readonly RoadNode[];
-  /** 지금 칸. 막 떠났으면 null */
-  at: number | null;
-  path: readonly number[];
-  /** 지금 고를 수 있는 칸 */
-  next: readonly number[];
-  party: readonly string[];
-  hp: Readonly<Record<string, Hp>>;
-  bag: readonly string[];
-}
+/** 서버가 주는 판에서 지도가 보는 것 */
+export type RoadRun = Pick<RunView, 'land' | 'road' | 'at' | 'path' | 'next' | 'party' | 'hp' | 'bag'>;
 export type RoadBook = Pick<TripBook, 'rules' | 'words'>;
-/** 지도의 모양 두 안. scroll 먹 지도, field 풍경 위의 길 */
-export type RoadLook = 'scroll' | 'field';
 
-export const KIND_NAME: Record<RoadKind, string> = { fight: '전투', elite: '강적', rest: '쉼터', chest: '보물', odd: '낯선 곳', boss: '군주' };
-const OBJECT: Partial<Record<RoadKind, string>> = { rest: 'way-fire', chest: 'way-chest', odd: 'way-sign' };
+export const KIND_NAME: Record<RunKind, string> = { fight: '전투', elite: '강적', rest: '쉼터', chest: '보물', odd: '낯선 곳', boss: '군주' };
+/** way-marks.webp(3×2)의 칸 */
+const MARK: Record<RunKind, number> = { fight: 0, elite: 1, boss: 2, rest: 3, chest: 4, odd: 5 };
+/** 맨 위의 군주를 표식 대신 그 몬스터의 그림으로 보이려면 true */
+const LORD_ART: boolean = false;
+/** 얼굴 셋의 가운데가 칸의 아래에서 올라온 높이 */
+const US_UP = 10;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
-/** 칸마다 늘 같은 어긋남(0~1) */
-const odd = (id: number, salt = 0) => {
-  let h = Math.imul(id + 11, 2654435761) ^ Math.imul(salt + 3, 1597334677);
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
-};
 
 export type NodeState = 'past' | 'now' | 'open' | 'ahead' | 'gone';
 /** 칸마다의 상태: 지나온, 지금, 갈 수 있는, 앞에 남은, 갈 수 없게 된 */
@@ -63,39 +37,6 @@ export function roadStates({ road, at, path, next }: RoadRun): Map<number, NodeS
   for (const id of next) out.set(id, 'open');
   for (const id of path) out.set(id, 'past');
   if (at !== null) out.set(at, 'now');
-  return out;
-}
-
-interface Spot {
-  at: Point;
-  size: number;
-}
-/** 자리: 발이 닿는 곳과 그림의 크기 */
-function layout(view: RoadRun, look: RoadLook, W: number, H: number): Map<number, Spot> {
-  const out = new Map<number, Spot>();
-  const short = H < 430;
-  const spread = Math.min(W * 0.9, look === 'scroll' ? 980 : 1240);
-  const bossH = look === 'scroll' ? Math.min(Math.max(H * 0.27, 112), 290) : Math.min(H * 0.34, 400);
-  const top = short ? 4 : W < 700 ? 46 : 12;
-  const y0 = H - (short ? 30 : 42);
-  const y6 = look === 'scroll' ? top + bossH + (short ? 26 : H * 0.085) : top + bossH + (short ? 4 : H * 0.05);
-  for (let f = 0; f < 7; f++) {
-    const row = view.road.filter((n) => n.floor === f + 1).sort((a, b) => a.col - b.col);
-    const t = f / 6;
-    // 풍경 위의 길은 멀수록 촘촘하고 작다
-    const k = look === 'field' ? 1 - (1 - t) ** 1.3 : t;
-    const y = y0 + (y6 - y0) * k;
-    const near = look === 'field' ? 1.2 - 0.38 * k : 1;
-    const step = (y0 - y6) / 6;
-    const size = Math.max(short ? 42 : 46, Math.min(132, step * (short ? 1.35 : H > 860 ? 1.12 : 0.98))) * near;
-    const width = spread * (look === 'field' ? 1 - 0.42 * k : 1);
-    row.forEach((n, i) => {
-      const gap = width / row.length;
-      const shift = (short ? (f % 2 ? 0.22 : -0.22) : (odd(f, 7) - 0.5) * 0.3 + (odd(n.id) - 0.5) * 0.16);
-      out.set(n.id, { at: [W / 2 - width / 2 + gap * (i + 0.5 + shift), y + (odd(n.id, 3) - 0.5) * step * (look === 'field' ? 0.1 : 0.22)], size: size * (n.kind === 'elite' ? 1.18 : 1) });
-    });
-  }
-  for (const n of view.road) if (n.floor === 8) out.set(n.id, { at: [W / 2, top + bossH], size: bossH });
   return out;
 }
 
@@ -117,34 +58,27 @@ export interface RoadMap {
   reach(from: number | null, to: number, ms: number, stop?: AbortSignal): Promise<void>;
 }
 
-export function roadMap(R: TripRun, view: RoadRun, land: string, look: RoadLook): RoadMap {
+export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
   const { face, low } = tripKit(R);
   const crew = crewOf(view);
   const by = new Map(view.road.map((n) => [n.id, n]));
   const states = roadStates(view);
   const now = view.at;
-  const foeImg = (id: string, cls = '') => {
-    const [w, h] = Art.foes[id] ?? [1, 1];
-    return `<img class="${cls}" src="${src(`foe-${id}`)}" style="aspect-ratio:${w}/${h}" alt="" draggable="false">`;
-  };
-  const label = (n: RoadNode) => (n.kind === 'fight' || n.kind === 'elite' || n.kind === 'boss' ? (R.rules.foes[n.foes?.[0] ?? '']?.name ?? KIND_NAME[n.kind]) : KIND_NAME[n.kind]);
-  const figure = (n: RoadNode) => {
-    const thing = OBJECT[n.kind];
-    if (thing) return `<img src="${src(thing)}" alt="" draggable="false">`;
-    const [lead, second] = n.foes ?? [];
-    return `${second ? foeImg(second, 'second') : ''}${foeImg(lead)}`;
-  };
-  const node = (n: RoadNode, i: number) => {
+  const mark = (kind: RunKind) => `<i class="wm" style="${maskAt(MARK[kind], 3, 2)}"></i>`;
+  const lord = (id: string) => `<img src="${src(`foe-${id}`)}" alt="" draggable="false">`;
+  const figure = ({ kind, foes }: RunNode) => (kind === 'boss' && LORD_ART && foes ? lord(foes[0]) : mark(kind));
+  const node = (n: RunNode, i: number) => {
     const s = states.get(n.id)!;
     const inside =
       s === 'now' ? `<span class="us">${crew.map((p) => face(p.id, low(p) ? 2 : 0)).join('')}</span>` : `<span class="fig">${figure(n)}</span>${s === 'past' ? ink('claw', i, '', 'cross') : ''}`;
-    const under = s === 'open' ? ink('pond', 0, '', 'under') : n.kind === 'elite' && s !== 'gone' ? ink('splat', i, '', 'mark') : '';
+    const under = s === 'open' ? ink('splat', i % 2 ? 2 : 0, i % 2 ? '' : 'translate:7% 0', 'under') : '';
+    const title = n.kind === 'boss' ? (R.rules.foes[n.foes?.[0] ?? '']?.name ?? KIND_NAME.boss) : KIND_NAME[n.kind];
     const tag = s === 'open' ? 'button' : 'div';
-    return `<${tag} class="wn" data-id="${n.id}" data-s="${s}" data-k="${n.kind}" ${s === 'open' ? `type="button" aria-label="${label(n)}"` : `role="img" aria-label="${KIND_NAME[n.kind]}"`}>${under}${inside}${s === 'open' ? `<b class="nm">${ink('stroke', i)}<span>${label(n)}</span></b>` : ''}</${tag}>`;
+    return `<${tag} class="wn" data-id="${n.id}" data-s="${s}" data-k="${n.kind}" ${s === 'open' ? `type="button" aria-label="${title}"` : `role="img" aria-label="${title}"`}>${under}${inside}${s === 'open' || n.kind === 'boss' ? `<b class="nm">${ink('stroke', i)}<span>${title}</span></b>` : ''}</${tag}>`;
   };
   const map = document.createElement('div');
   map.className = 'way-map';
-  map.innerHTML = `<div class="way-ground" aria-hidden="true"><img src="${src(look === 'scroll' ? `road-${view.land}` : 'bg-dusk')}" alt=""></div><canvas aria-hidden="true"></canvas><h1>${land}</h1>${view.road.map(node).join('')}`;
+  map.innerHTML = `<div class="way-ground" aria-hidden="true"><img src="${src(`road-${view.land}`)}" alt=""></div><canvas aria-hidden="true"></canvas><h1>${land}</h1>${view.road.map(node).join('')}`;
   const canvas = map.querySelector('canvas')!;
   const g = canvas.getContext('2d')!;
   const cells = new Map([...map.querySelectorAll<HTMLElement>('.wn')].map((el) => [+el.dataset.id!, el]));
@@ -153,23 +87,26 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, look: RoadLook)
   let spots = new Map<number, Spot>();
   let foot: Point = [0, 0];
   let thick = 16;
+  /** 지금 자리의 얼굴 셋이 덮는 반 너비와 반 높이 */
+  let us = { w: 58, h: 23 };
   /** 칸의 가운데끼리 잇고, 그림에 닿지 않게 양 끝을 자른다 */
   const line = (from: number | null, to: number) => {
-    const mid = ({ at: [x, y], size }: Spot): Point => [x, y - size * 0.42];
+    const mid = ({ at: [x, y], size }: Spot): Point => [x, y - size * MIDDLE];
     const low = from !== null ? spots.get(from)! : null;
     const up = spots.get(to)!;
     const boss = by.get(to)!.kind === 'boss';
-    const a = low ? mid(low) : foot;
-    const b: Point = boss ? [up.at[0] + (a[0] - up.at[0]) * 0.22, up.at[1] + 2] : mid(up);
+    const here = from !== null && from === now;
+    const a: Point = here ? [low!.at[0], low!.at[1] - US_UP] : low ? mid(low) : foot;
+    const b: Point = boss ? [up.at[0] + (a[0] - up.at[0]) * 0.22, up.at[1] + lordName(map.clientHeight) + 4] : mid(up);
     const all = bend(a, b, (odd((from ?? 90) * 31 + to, 5) - 0.5) * 30);
     const far = ([x, y]: Point, [cx, cy]: Point, r: number) => Math.hypot(x - cx, (y - cy) * 1.1) > r;
     // 지나온 길은 그림 가까이까지 이어진다
-    const walked = states.get(to) === 'past' || to === now ? 0.3 : 0.46;
-    const kept = all.filter((p) => (!low || far(p, a, from === now ? 38 : low.size * walked)) && (boss || far(p, b, up.size * walked)));
+    const walked = states.get(to) === 'past' || to === now ? 0.42 : CLEAR;
+    const kept = all.filter((p) => (!low || (here ? Math.abs(p[0] - a[0]) > us.w || Math.abs(p[1] - a[1]) > us.h : far(p, a, low.size * walked))) && (boss || far(p, b, up.size * walked)));
     return kept.length > 3 ? kept : all;
   };
-  const COLOR = { gone: '#14100e', ahead: '#14100e', open: look === 'scroll' ? '#14100e' : '#eee4d0', past: '#a3261b' };
-  const ALPHA = look === 'scroll' ? { gone: 0.13, ahead: 0.5, open: 1, past: 1 } : { gone: 0.22, ahead: 0.72, open: 1, past: 1 };
+  const COLOR = { gone: '#14100e', ahead: '#14100e', open: '#14100e', past: '#a3261b' };
+  const ALPHA = { gone: 0.13, ahead: 0.5, open: 1, past: 1 };
   /** 길을 모두 긋는다. 크기가 바뀔 때만 다시 부른다 */
   function draw(bare = false) {
     const W = map.clientWidth;
@@ -178,9 +115,15 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, look: RoadLook)
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    spots = layout(view, look, W, H);
+    spots = roadSpots(view.road, W, H);
     foot = [W / 2, H + 12];
     thick = H < 430 ? 11 : 17;
+    us = W < 600 || H < 430 ? { w: 36, h: 17 } : { w: 58, h: 23 };
+    // 얼굴 셋은 칸보다 넓다: 가장자리에서 잘리지 않게 안으로 들인다. 길도 여기서 나온다
+    if (now !== null) {
+      const { at, size } = spots.get(now)!;
+      spots.set(now, { at: [Math.min(W - us.w - 4, Math.max(us.w + 4, at[0])), at[1]], size });
+    }
     for (const [id, { at, size }] of spots) {
       const el = cells.get(id)!;
       el.style.cssText = `left:${at[0].toFixed(1)}px;top:${at[1].toFixed(1)}px;--s:${size.toFixed(1)}px`;
@@ -205,7 +148,7 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, look: RoadLook)
       under.setTransform(ratio, 0, 0, ratio, 0, 0);
       edges.forEach(([from, to, state], i) => {
         if (state !== s || (bare && s === 'past')) return;
-        const w = thick * (s === 'past' ? 1.25 : s === 'open' ? 1.1 : 0.72) * (look === 'field' ? Math.min(1, spots.get(to)!.size / 88) : 1);
+        const w = thick * (s === 'past' ? 1.25 : s === 'open' ? 1.1 : 0.72);
         brush(under, line(from, to), COLOR[s], w, w * 0.85, i);
       });
       g.save();

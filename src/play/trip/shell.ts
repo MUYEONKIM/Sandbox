@@ -28,6 +28,7 @@ export function myFace(): string {
   return `url(${c.toDataURL()})`;
 }
 
+
 export interface TripShell {
   modal: Modal;
   root: ShadowRoot;
@@ -78,7 +79,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   const style = document.createElement('style');
   style.textContent = `${skin}\n${extra}\n${inkSkin}\n${camp}`;
   root.append(style);
-  for (const n of ['marks', 'states', 'ink-fx', 'faces']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
+  for (const n of ['marks', 'states', 'ink-fx', 'faces', 'way-marks']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   stage.style.setProperty('--me', myFace());
   inkVars(modal.box);
   brushy(root);
@@ -130,7 +131,8 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   let stacked = true;
   stackBack();
   const onBack = () => {
-    if (returning) return;
+    // 앞 창의 되돌리기가 이 창의 칸을 지웠다: 다시 쌓는다
+    if (returning) return history.pushState({ trip: 1 }, '');
     stacked = false;
     modal.close();
   };

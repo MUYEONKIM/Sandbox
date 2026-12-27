@@ -1,4 +1,4 @@
-import type { TripRules } from '../../game/tripRules';
+import type { RunGift, RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { ink } from './ink';
 import { load, src, tripKit } from './kit';
@@ -10,10 +10,9 @@ import { tripShell } from './shell';
 /** 챙긴 것이 아래 칸으로 날아가는 시간 */
 const FLY_MS = 300;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-type Gift = TripRules['gifts'][number] & { fine?: boolean };
 
 /** 챙기기(2026-12-27): 셋 중 하나. back은 뒤에 어둡게 깔리는 그림. take는 누르자마자 부르고, 끝나면 장막 없이 닫는다(바로 지도가 열린다) */
-export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & { offer: readonly string[] }, take: (gift: string) => Promise<void>, { back = 'bg-day' }: { back?: string } = {}): RoadWindow {
+export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<RunView, 'offer'>, take: (gift: string) => Promise<void>, { back = 'bg-day' }: { back?: string } = {}): RoadWindow {
   const shell = tripShell(host.parent, '챙기기', { help: 'plains', cover: host.cover });
   const { root, modal } = shell;
   const R = bookRun(book);
@@ -21,7 +20,7 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & { offer
   const app = roadApp(shell, 'loot');
   app.innerHTML = `<div class="loot"><img class="loot-back" src="${src(back)}" alt="">${view.offer
     .map((id, i) => {
-      const g = R.gift(id) as Gift;
+      const g = R.gift(id) as RunGift;
       return `<button type="button" class="lt ${g.fine ? 'fine' : ''}" data-v="${id}"><span class="pic">${ink('splat', i)}${g.fine ? ink('splat', i + 1, '', 'more') : ''}${kit.giftIcon(id)}</span><span class="tx"><b class="nm">${ink('stroke', i + 1)}<span>${g.name}</span></b><span class="does">${g.text}</span><span class="for">${(g.who ? [g.who] : ['me', ...view.party]).map((who) => kit.face(who)).join('')}</span></span></button>`;
     })
     .join('')}</div>${wayFoot(R, kit, view)}`;

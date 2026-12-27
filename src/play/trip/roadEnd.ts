@@ -1,31 +1,29 @@
+import type { RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { ink } from './ink';
 import { tripKit } from './kit';
 import { paint, stamp } from './motion';
 import { arrows, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
 import { readyBrush } from './roadInk';
-import { bookRun, roadMap, type RoadBook, type RoadLook, type RoadRun } from './roadMap';
+import { bookRun, roadMap, type RoadBook, type RoadRun } from './roadMap';
 import { tripShell } from './shell';
 
 /** 이긴 길이 아래에서 군주까지 그어지는 시간 */
 const WALK_MS = 900;
-export interface RoadEndRun extends RoadRun {
-  status: string;
-  end: { ms: number; gains: Readonly<Record<string, number>>; opened: { name: string } | null } | null;
-}
+export type RoadEndRun = RoadRun & Pick<RunView, 'status' | 'end'>;
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
 /** 판의 끝(2026-12-27): 지나온 길이 지도에 붉게 그어진다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
-export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '', look = 'scroll' }: { name?: string; look?: RoadLook } = {}): RoadWindow {
+export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '' }: { name?: string } = {}): RoadWindow {
   const won = view.status === 'won';
   const shell = tripShell(host.parent, won ? '승리' : '패배', { help: 'plains', cover: host.cover });
   const { root, modal } = shell;
   const R = bookRun(book);
   const { giftIcon, face } = tripKit(R);
-  const map = roadMap(R, { ...view, next: [], ...(won && { at: null }) }, name, look);
+  const map = roadMap(R, { ...view, next: [], ...(won && { at: null }) }, name);
   const skip = new AbortController();
   const app = roadApp(shell, 'way', {
     onSize: () => {
@@ -37,7 +35,6 @@ export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, ba
       back();
     },
   });
-  app.dataset.look = look;
   app.dataset.end = won ? 'won' : 'lost';
   const up = Object.entries(view.end?.gains ?? {}).filter(([, n]) => n > 0);
   app.innerHTML = `<div class="way-foot sum">${ink('pool', 0, '', 'spill')}<h2 class="nm">${ink('stroke', 2)}<span>${won ? '승리' : '패배'}</span></h2>

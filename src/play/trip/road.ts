@@ -4,7 +4,7 @@ import { INK_ART } from './ink';
 import { load, tripKit } from './kit';
 import { paint, press, stamp } from './motion';
 import { readyBrush } from './roadInk';
-import { bookRun, roadMap, wayFoot, type RoadBook, type RoadLook, type RoadRun } from './roadMap';
+import { bookRun, roadMap, wayFoot, type RoadBook, type RoadRun } from './roadMap';
 import { tripShell, type TripShell } from './shell';
 
 /** 갈림길의 창들(2026-12-27): 지도(여기), 챙기기(gift.ts), 판의 끝(roadEnd.ts). 받은 판을 그리기만 하고 고른 것을 부른 쪽에 넘긴다. */
@@ -48,7 +48,7 @@ export function roadApp(shell: TripShell, at: string, { onSize, onClose }: { onS
     window.removeEventListener('resize', later);
     onClose?.();
   });
-  for (const n of ['faces', 'marks', 'states', ...INK_ART]) void load(n);
+  for (const n of ['faces', 'marks', 'states', 'way-marks', ...INK_ART]) void load(n);
   return app;
 }
 /** 방향키로 단추 사이를 옮긴다. Enter는 고른 단추를 누르고, 고른 것이 없으면 첫 단추를 고른다 */
@@ -64,14 +64,13 @@ export function arrows(root: ShadowRoot, list: () => readonly HTMLButtonElement[
 }
 
 /** 지도를 연다. pick은 누르자마자 부르고(서버에 부탁), 끝나면 장막을 덮고 닫는다. 거절되면 다시 고를 수 있다 */
-export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (id: number) => Promise<void>, { name = '', look = 'scroll', quit }: { name?: string; look?: RoadLook; quit?: () => void } = {}): RoadWindow {
+export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (id: number) => Promise<void>, { name = '', quit }: { name?: string; quit?: () => void } = {}): RoadWindow {
   const shell = tripShell(host.parent, '갈림길', { help: 'plains', cover: host.cover });
   const { root, modal } = shell;
   if (quit) shell.button('그만두기', '이번 판 그만두기', quit);
   const R = bookRun(book);
-  const map = roadMap(R, view, name, look);
+  const map = roadMap(R, view, name);
   const app = roadApp(shell, 'way', { onSize: () => map.draw() });
-  app.dataset.look = look;
   app.innerHTML = wayFoot(R, tripKit(R), view);
   app.prepend(map.el);
 
