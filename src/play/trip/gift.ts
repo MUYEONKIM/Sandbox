@@ -46,9 +46,10 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
       busy = true;
       const id = b.dataset.v!;
       shell.say('');
-      sound.play('item_drop');
+      sound.play('run_take');
       app.classList.add('chosen');
       b.classList.add('on');
+      const late = window.setTimeout(() => app.classList.add('late'), FLY_MS + 240);
       try {
         await Promise.all([take(id), fly(b, id)]);
         modal.close();
@@ -60,6 +61,9 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
         app.classList.remove('chosen');
         b.classList.remove('on');
         busy = false;
+      } finally {
+        clearTimeout(late);
+        app.classList.remove('late');
       }
     };
   arrows(root, () => list);

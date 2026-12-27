@@ -138,6 +138,13 @@
   mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
 }
 
+/* 좁은 화면: 글 단추가 윗줄을 채우므로 그 아래에 선다 */
+@media (max-width: 699px) {
+  :has(> .trip-corner .trip-wide) > .trip-link {
+    top: calc(66px + env(safe-area-inset-top));
+  }
+}
+
 /* 쉼터의 창(calm): 획 없이 글만. 가리키면 등불 빛이 번진다 */
 #hud .trip.calm .trip-corner button,
 .trip.calm .trip-link {

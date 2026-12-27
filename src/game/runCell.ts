@@ -3,14 +3,13 @@ import { ensureSprites } from '../art/sprites';
 import type { SpotKey } from '../net/plains';
 import type { RunView } from '../net/run';
 import type { Journey } from '../play/trip/journey';
-import { SFX, type SfxKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import { RunPanel, type PanelChoice } from '../ui/runPanel';
 import { hillMap } from './hillMaps';
 import { npcBubbleMs } from './npcs';
 import type { PlainMobs } from './plainMobs';
 import type { PlaySpot } from './plays';
-import type { RunCell as Cell, RunSpots, RunThing } from './runMaps';
+import type { RunCell as Cell, RunMapId, RunSpots, RunThing } from './runMaps';
 import { RunFx, type RunProp } from './runProps';
 import type { RunHost } from './runTrip';
 import type { Mate } from './mates';
@@ -20,11 +19,14 @@ import type { Mate } from './mates';
  * 하는 일은 모두 맵에서 보이고, 글이 많은 둘(이야기, 동료 바꾸기)만 창을 연다(play/trip/runCamp.ts).
  */
 
-/** 바위: 흔들리는 때, 구르는 때 */
+/** 바위: 흔들리는 때, 구르는 때. 구르는 소리(run_roll)는 흔들릴 때부터 커져 1.5초에 가장 크다 */
 const ROCK_WOBBLE_MS = 460;
-const ROCK_ROLL_MS = 620;
-/** 상자를 열고 챙기기까지, 낯선 곳의 결과를 보고 지도까지(ms) */
-const CHEST_MS = 560;
+const ROCK_ROLL_MS = 860;
+/** 상자: 누른 뒤 뚜껑이 들썩이다 열리고(run_chest의 때), 쇠사슬이 감기고, 챙기기가 열린다. 낯선 곳의 결과를 보고 지도까지(ms) */
+const LID_MS = 240;
+const CHAIN_MS = 210;
+const CHAIN_GAP_MS = 100;
+const CHEST_MS = 420;
 const ODD_MS = 2300;
 /** 이만큼(칸) 가까우면 말을 걸고, 멀어지면 판이 닫힌다 */
 const NEAR = 1.5;
@@ -46,10 +48,6 @@ export interface CellTrip {
   window(open: () => Promise<{ readonly isOpen: boolean; close(): void }>): Promise<void>;
   frame(): { parent: HTMLElement; cover(on: boolean): void };
 }
-
-/** 갈림길의 소리. 아직 목록에 없으면 뒤의 있던 소리를 낸다 */
-const SOUNDS = { run_roll: 'trip_crust', run_crash: 'trip_hit_big', run_chest: 'box_open', run_chain: 'trip_bind', run_rustle: 'strike_gather', run_take: 'item_drop' } as const satisfies Record<string, SfxKey>;
-const play = (name: keyof typeof SOUNDS) => sound.play(Object.hasOwn(SFX, name) ? (name as string as SfxKey) : SOUNDS[name]);
 
 const far = (t: { x: number; y: number }, [x, y]: Cell) => Math.hypot(t.x - x, t.y - y);
 const nap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -93,10 +91,10 @@ export class RunCell {
 
   /** 풀숲에 들어서거나 나왔다(칸이 바뀔 때마다) */
   hide(at: { x: number; y: number } | null) {
-    const art = hillMap(this.host.map()).tall?.[0]?.sprite;
+    const art = hillMap(this.host.map() as RunMapId).tall?.[0]?.sprite;
     if (!art) return;
     this.fx.hide(art, at);
-    if (at) play('run_rustle');
+    if (at) sound.play('run_rustle');
   }
 
   /** 화면이 함께 담을 자리(칸, 소수). 할 일이 끝났으면 null */
@@ -177,18 +175,17 @@ export class RunCell {
     host.face(Math.sign(rock.path[0][0] - from[0]), Math.sign(rock.path[0][1] - from[1]));
     await ensureSprites(['land/pl-ball']);
     sound.play('strike_stone', { at: host.tile() });
+    sound.play('run_roll');
     fx.dust(from[0] + 1, from[1] + 1, 4, 1.2);
     await fx.shake(prop, 3, ROCK_WOBBLE_MS, 3);
     if (this.dead) return;
     prop.art(null);
     host.world().openDecor(rock.cells.map(([x, y]) => ({ x, y })), []);
-    play('run_roll');
     host.shake(ROCK_ROLL_MS, 0.0016);
     await fx.roll('land/pl-ball', from, rock.path, ROCK_ROLL_MS);
     if (this.dead) return;
     const [x, y] = rock.path[rock.path.length - 1];
-    play('run_crash');
-    sound.play('trip_land');
+    sound.play('run_crash');
     host.shake(240, 0.007);
     void fx.shatter('land/pl-ball', x + 1, y + 1);
     const mobs = trip.mobs();
@@ -224,20 +221,25 @@ export class RunCell {
         this.host.halt();
         // 뚜껑은 누르자마자 들썩이고, 서버가 받으면 열린다.
         const box = prop(i);
-        const shut = box && this.fx.shake(box, 1, 120, 1);
+        const shut = box && this.fx.shake(box, 2, LID_MS, 1);
+        sound.play('run_chest');
         void this.ask(async () => {
           await Promise.all([this.trip.j.chest(id), shut]);
           if (this.dead) return;
-          play('run_chest');
           this.lid(box, id);
           this.fx.light(...chests[i].at);
-          await nap(130);
-          play('run_chain');
+          await nap(CHAIN_MS);
+          let n = 0;
           ids.forEach((_, k) => {
             const other = prop(k);
-            if (k !== i && other) this.fx.chain(other, ...chests[k].at);
+            if (k === i || !other) return;
+            window.setTimeout(() => {
+              if (this.dead) return;
+              sound.play('run_chain');
+              this.fx.chain(other, ...chests[k].at);
+            }, CHAIN_GAP_MS * n++);
           });
-          await nap(CHEST_MS - 130);
+          await nap(CHEST_MS);
           return true;
         }).then((ok) => {
           if (this.dead) return;
@@ -308,7 +310,7 @@ export class RunCell {
     this.open(at, '챙기기', items.map(({ id, name }) => ({ id, text: name, icon: id })), async (id) => {
       const got = await this.ask(() => this.trip.j.pack(id));
       if (!got || this.dead) return !!got;
-      play('run_take');
+      sound.play('item_drop');
       const prop = this.host.prop(...at);
       if (prop) void this.fx.shake(prop, 2, 260);
       this.host.float('me', items.find((item) => item.id === id)?.name ?? '', 'heal');
@@ -377,7 +379,7 @@ export class RunCell {
     if (got?.text) host.say(who, got.text, ODD_MS + 800);
     if (pick === 'a') {
       const prop = host.prop(thing.x, thing.y);
-      play('run_rustle');
+      sound.play('run_rustle');
       fx.dust(thing.x + thing.w / 2, thing.y + thing.d, 4);
       if (prop) await fx.shake(prop, 3, 420, 3);
       if (this.dead) return;
@@ -391,7 +393,7 @@ export class RunCell {
         const [x, y] = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dx, dy]) => [thing.stand[0] + dx, thing.stand[1] + dy] as const).find(([a, b]) => (a !== me.x || b !== me.y) && host.world().isWalkable(a, b)) ?? thing.stand;
         await fx.bundle(x, y);
         if (this.dead) return;
-        play('run_take');
+        sound.play('item_drop');
         host.float('me', this.trip.j.rules.gifts.find(({ id }) => id === got.gift)?.name ?? '', 'heal');
       }
     } else if (got && got.n > 0) {

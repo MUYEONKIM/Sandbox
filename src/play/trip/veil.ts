@@ -11,13 +11,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export interface Veil {
   readonly down: Promise<void>;
-  lift(): Promise<void>;
+  /** 걷는다. most: 뒤의 화면이 고르게 나오기를 기다리는 가장 긴 시간 */
+  lift(most?: number): Promise<void>;
 }
 
 /** 덮인 채 뒤의 화면을 먼저 그려 둔다: 장면이 세 번 이어서 고르게 나올 때까지, 길어도 SETTLE_MS */
 const STEADY_MS = 40;
 const SETTLE_MS = 350;
-function steady() {
+function steady(most: number) {
   return new Promise<void>((done) => {
     const start = performance.now();
     let last = start;
@@ -26,7 +27,7 @@ function steady() {
       const now = performance.now();
       even = now - last <= STEADY_MS ? even + 1 : 0;
       last = now;
-      if (even >= 3 || now - start > SETTLE_MS) done();
+      if (even >= 3 || now - start > most) done();
       else requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -61,9 +62,9 @@ export function dropVeil(parent: HTMLElement): Veil {
   let lifting: Promise<void> | null = null;
   return {
     down,
-    lift: () =>
+    lift: (most = SETTLE_MS) =>
       (lifting ??= down.then(async () => {
-        await steady();
+        await steady(most);
         box.classList.add('up');
         solid.style.opacity = '0';
         await slide(true);

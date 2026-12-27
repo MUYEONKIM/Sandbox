@@ -79,11 +79,13 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (i
     if (busy) return;
     busy = true;
     const id = +b.dataset.id!;
-    sound.play('ui_click');
+    sound.play('run_brush');
     shell.say('');
     app.classList.add('chosen');
     b.classList.add('on');
     press(b.querySelector('.fig')!);
+    // 답이 늦으면 고른 칸이 숨 쉬듯 살아 있다.
+    const late = window.setTimeout(() => app.classList.add('late'), DRAW_MS + 240);
     try {
       await Promise.all([pick(id), map.reach(view.at, id, DRAW_MS)]);
       if (!modal.isOpen) return;
@@ -97,6 +99,9 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (i
       b.classList.remove('on');
       map.draw();
       busy = false;
+    } finally {
+      clearTimeout(late);
+      app.classList.remove('late');
     }
   }
   for (const b of map.open) b.onclick = () => void choose(b);

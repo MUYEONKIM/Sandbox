@@ -46,6 +46,8 @@ const LEAN_MAX = { x: 0.33, y: 0.2 };
 const LEAN_MS = 600;
 /** 장막이 덮인 채 맵을 기다리는 가장 긴 때 */
 const VEIL_MAX_MS = 9000;
+/** 장막을 걷기 전에 뒤의 화면을 기다리는 가장 긴 시간: 작은 맵은 미리 구워 두어 짧게 본다 */
+const UNVEIL_MS = 160;
 
 type Sheet = ReturnType<typeof foeSheetOf>;
 /** 지역마다의 몬스터 그림 장과 전투 배경. 배경이 다른 맵은 뒤에 적는다 */
@@ -223,7 +225,7 @@ export class RunTrip {
   }
 
   private unveil() {
-    void this.veil?.lift();
+    void this.veil?.lift(UNVEIL_MS);
     this.veil = null;
   }
 
@@ -453,7 +455,8 @@ export class RunTrip {
       const { j, run } = this;
       if (!j || run?.status !== 'on') return;
       const next = run.next.map((id) => run.road.find((n) => n.id === id)!);
-      host.prepare(next.map(({ map }) => map as MapId));
+      const all = next.map(({ map }) => map as MapId);
+      host.prepare(all);
       for (const { foes, map } of next) if (foes) void w.warmRunFight(backOf(map as RunMapId), run.party, foes);
       void readyFoeArt(host.scene, LANDS[run.land]?.sheet ?? 'field').catch(() => undefined);
       this.open = w.openRoad(
@@ -461,7 +464,14 @@ export class RunTrip {
         j,
         run,
         async (id) => {
-          await j.go(id);
+          // 고른 순간부터는 그 맵만 굽는다. 붓이 길을 긋는 동안에도 남은 것이 준다.
+          host.prepare(next.filter((n) => n.id === id).map(({ map }) => map as MapId));
+          try {
+            await j.go(id);
+          } catch (e) {
+            host.prepare(all);
+            throw e;
+          }
         },
         { name: this.landName, quit: () => host.ask('이번 판을 그만둘까요?', '그만두기', () => void this.quit()) },
       );

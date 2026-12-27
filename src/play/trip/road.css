@@ -47,6 +47,8 @@ button.wn:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1
 .lt.fine { --s: 138px; } .lt.fine .pic { color: var(--glow); } .lt.fine .pic > .k { inset: -44px -58px; --c: var(--clot); } .lt.fine .pic > .more { inset: -14px -18px; --c: var(--ink); } .lt.fine .nm { color: var(--glow); } .lt.fine .nm > .k { --c: var(--clot); }
 .lt:hover .pic > :is(.ic, .plus), .lt:focus-visible .pic > :is(.ic, .plus), .lt.on .pic > :is(.ic, .plus) { scale: 1.1; } .lt:hover .nm > .k, .lt:focus-visible .nm > .k, .lt.on .nm > .k { --c: var(--blood); }
 .chosen .lt:not(.on) { opacity: .25; } .chosen .lt.on .pic > :is(.ic, .plus) { opacity: 0; }
+/* 고른 뒤 답을 기다리는 동안 */
+@keyframes late { to { opacity: .45; } } .late button.wn.on .fig, .late .lt.on .pic > .k { animation: late .5s ease-in-out infinite alternate; }
 
 @media (max-width: 699px) {
   .way-map h1 { left: 16px; top: 12px; font-size: 31px; } .way-ground img { height: 122%; } /* 달이 군주의 뒤에 오게 */

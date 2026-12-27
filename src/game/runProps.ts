@@ -144,7 +144,7 @@ export class RunFx {
     if (this.tuft) this.drop(this.tuft);
     this.tuft = null;
     if (!at) return;
-    const tuft = this.add(this.host.texture(art), at.x + 0.5, at.y + 0.5, { up: -10, layer: 2 }).setOrigin(0.5, 1);
+    const tuft = this.add(this.host.texture(art), at.x + 0.5, at.y + 0.5, { up: -17, layer: 2 }).setOrigin(0.5, 1);
     this.tuft = tuft;
     this.host.scene.tweens.add({ targets: tuft, angle: { from: at.x % 2 ? 5 : -5, to: 0 }, duration: 260, ease: 'Sine.easeOut' });
   }
