@@ -1,5 +1,5 @@
 import { STOP_MOST } from './feel';
-import { SHEET, SHEET_SIZE } from './vfxSheet';
+import { MORE, SHEET, SHEET_SIZE } from './vfxSheet';
 import { src } from './kit';
 
 /**
@@ -8,7 +8,8 @@ import { src } from './kit';
  * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
  * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
  */
-export type Art = keyof typeof SHEET;
+export type Art = keyof typeof SHEET | keyof typeof MORE;
+const CELLS = { ...SHEET, ...MORE };
 export interface Spark {
   art: Art;
   /** 몇째 칸인지. 없으면 처음 칸부터 끝 칸까지 이어서 넘긴다 */
@@ -58,6 +59,8 @@ export interface Vfx {
   canvas: HTMLCanvasElement;
   /** 잃어버린 뒤에는 false */
   ok(): boolean;
+  /** 몇몇 적만 쓰는 조각(MORE)을 그림 아래에 이어 붙인다. 붙였으면 true */
+  grow(): Promise<boolean>;
   add(s: Spark): void;
   /** 맞는 순간의 멈춤. after만큼 지나 그림이 커진 때에 멈춘다 */
   hold(ms: number, after?: number): void;
@@ -148,6 +151,18 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   let ratio = Math.min(1.5, window.devicePixelRatio || 1);
   let slow = 0;
   const stats = { frames: 0, most: 0 };
+  /** 지금 그림의 높이. grow가 두 배로 늘린다 */
+  let tall = SHEET_SIZE;
+  let grown: Promise<boolean> | null = null;
+  async function grow() {
+    const both = await Promise.all([bitmap('fx-sheet'), bitmap('fx-wood')]);
+    if (lost || gl!.getParameter(gl!.MAX_TEXTURE_SIZE) < SHEET_SIZE * 2) return false;
+    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.LUMINANCE, SHEET_SIZE, SHEET_SIZE * 2, 0, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, null);
+    both.forEach((b, i) => gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, i * SHEET_SIZE, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b));
+    gl!.generateMipmap(gl!.TEXTURE_2D);
+    tall = SHEET_SIZE * 2;
+    return true;
+  }
 
   const fit = () => {
     canvas.width = Math.max(1, Math.round(W * ratio));
@@ -171,7 +186,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   };
   function draw(s: Spark, age: number) {
     const t = age / s.ms;
-    const { cell, frames } = SHEET[s.art];
+    const { cell, frames } = CELLS[s.art];
     const [sx, sy, sw, sh, ox, oy, ow, oh] = frames[s.n === undefined ? Math.min(frames.length - 1, Math.floor(t * frames.length)) : s.n % frames.length];
     const [g0, g1] = s.grow ?? [1, 1];
     const k = g0 + (g1 - g0) * out(t);
@@ -188,9 +203,9 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       tail = t > s.wipe ? ((t - s.wipe) / (1 - s.wipe)) ** 1.6 * 1.3 - 0.3 : -1;
     }
     const u0 = sx / SHEET_SIZE;
-    const v0 = sy / SHEET_SIZE;
+    const v0 = sy / tall;
     const u1 = (sx + sw) / SHEET_SIZE;
-    const v1 = (sy + sh) / SHEET_SIZE;
+    const v1 = (sy + sh) / tall;
     if (s.path) {
       const half = ((s.h ?? s.w) * k) / 2;
       let [px, py] = s.path(0, t);
@@ -329,6 +344,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   return {
     canvas,
     ok: () => !lost,
+    grow: () => (grown ??= grow().catch(() => (grown = null, false))),
     add(s) {
       if (lost) return;
       live.push({ ...s, t0: clock + (s.wait ?? 0) });
@@ -366,24 +382,28 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   };
 }
 
+async function bitmap(name: string) {
+  const res = await fetch(src(name));
+  if (!res.ok) throw new Error(String(res.status));
+  return createImageBitmap(await res.blob());
+}
 let ready: Promise<Vfx | null> | null = null;
-/** 그림을 읽어 GPU에 올려 둔다. 한 번 올린 것은 다음 전투에도 쓴다. 그리기가 끊긴 적이 있으면 새로 만든다 */
-export function warmVfx(): Promise<Vfx | null> {
+/** 그림을 읽어 GPU에 올려 둔다. 한 번 올린 것은 다음 전투에도 쓴다. 그리기가 끊긴 적이 있으면 새로 만든다. more면 몇몇 적만 쓰는 조각까지 올린다 */
+export function warmVfx(more = false): Promise<Vfx | null> {
   ready ??= (async () => {
     try {
-      const res = await fetch(src('fx-sheet'));
-      if (!res.ok) throw new Error(String(res.status));
+      const sheet = await bitmap('fx-sheet');
       const canvas = document.createElement('canvas');
       canvas.className = 'vfx';
       canvas.setAttribute('aria-hidden', 'true');
-      return build(canvas, await createImageBitmap(await res.blob()));
+      return build(canvas, sheet);
     } catch {
       return null;
     }
   })();
   const mine = ready;
   return mine.then((v) => {
-    if (v?.ok()) return v;
+    if (v?.ok()) return more ? v.grow().then((ok) => (ok ? v : null)) : v;
     if (ready === mine) ready = null;
     return null;
   });

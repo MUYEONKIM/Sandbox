@@ -23,8 +23,8 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 
 /* 조각들. 표식은 한 색 마스크라 글씨 색을 따른다(칸은 --p) */
 .g, .ic, .fx { display: inline-block; flex: none; background: currentColor; -webkit-mask: var(--sheet) var(--p) / var(--cells) no-repeat; mask: var(--sheet) var(--p) / var(--cells) no-repeat; }
-.g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 400%; }
-.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 400%; }
+.g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 500%; }
+.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 500%; }
 /* 작은 얼굴: 붓으로 문지른 모양으로 오린다 */
 .face { display: inline-block; flex: none; width: var(--s, 28px); height: var(--s, 28px); background: var(--umber) var(--img-faces) 0 0 / 600% 300% no-repeat; -webkit-mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; }
 .face.me { background-color: #b08d62; background-size: 214% auto; background-position: 44% 0; }
@@ -44,7 +44,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .way:active::before { background: #fff; }
 
 .w { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 17px; line-height: 1; } .w b { font-size: 1.12em; } .w .g { color: var(--g); }
-.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover { --g: var(--steel); } .w-poison { --g: var(--venom); } .w-sap, .w-less { --g: #c9b6d8; } .v .w-less b { color: #c9b6d8; }
+.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover { --g: var(--steel); } .w-poison { --g: var(--venom); } .w-bind { --g: #dfeaf2; } .w-thorn { --g: #c9d67a; } .w-sap, .w-less { --g: #c9b6d8; } .v .w-less b { color: #c9b6d8; }
 .tags { display: flex; gap: 7px; } .tags span { display: inline-flex; align-items: center; gap: 2px; font: 400 18px/1 var(--head); color: var(--bone); text-shadow: var(--shade-text); } .tags .g { color: var(--g); }
 
 /* 고르기: 여섯이 한 줄로 서고, 고른 둘만 빛을 받는다 */
@@ -109,6 +109,12 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .under .body { translate: 0 var(--dip); transition: translate .34s cubic-bezier(.5, 0, .8, .5); } .under .art { z-index: 1; } .under .body img { filter: brightness(.62) saturate(.7); } .under .spot { top: var(--dip); }
 .under .plan { translate: 0 var(--dip); } .under .base { opacity: .62; } .foe.under { cursor: default; } .foe.down .pond, .foe.down .shore { opacity: 0; transition: opacity .3s .2s; }
 .hover .body, .hover > .plan, .hover .shards, .hover .spot { translate: 0 var(--fly); } .hover .ground.k { inset: auto 14% -10px 18%; height: 22px; opacity: .55; }
+/* 가시를 세운 적(thorny): 몸 뒤와 발치에 선 정지 그림(briar.webp의 두 칸). 솟는 동안만 움직인다(fight.ts bristle) */
+.briar { position: absolute; background: no-repeat 0 0 / 100% auto; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility 0s .2s; } .thorny .briar { opacity: 1; visibility: visible; transition: none; }
+.briar.back { left: 50%; bottom: -4%; width: var(--thorns); height: var(--thorns); margin-left: calc(var(--thorns) / -2); } .briar.front { left: -9%; right: -9%; bottom: -14px; aspect-ratio: 3; background-position: 0 100%; }
+/* 몸이 겹쳐도 이름과 할 일이 앞에 오도록 층을 .foe에서 나누지 않는다 */
+.deep .foe { will-change: auto; }
+.kin .art::before { content: ''; position: absolute; inset: -12% -16% -8%; background: radial-gradient(closest-side, #06110fd9 45%, #06110f00); } .kin .base { width: 124px; } .kin .base > b { font-size: 21px; } .kin .plan { font-size: 24px; --s: 24px; } .kin .plan b { font-size: 29px; } .kin .blot.k { width: 132px; height: 84px; margin: -44px -66px; }
 /* 처진 머리 */
 .body > .limp { position: absolute; inset: 0; visibility: hidden; transition: transform .42s cubic-bezier(.5, 0, .7, 1.3), visibility 0s .42s; } .droop .limp { visibility: visible; transform: rotate(var(--turn)); filter: brightness(.6) saturate(.7); transition: transform .42s cubic-bezier(.5, 0, .7, 1.3); }
 .droop .body > img:not(.limp) { position: relative; }
@@ -133,8 +139,9 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .halo.k { inset: -7px -8px 9px; opacity: 0; --c: var(--fire); } .mate.on .halo { opacity: 1; } .mate.may .halo { opacity: .5; --c: var(--moss); } .mate.may.to .halo { opacity: 1; --c: var(--leafy); }
 .mate .pic { position: absolute; inset: 0 0 20px; overflow: hidden; background: linear-gradient(#5b3a2e, #241a17); -webkit-mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; } .bust { position: absolute; left: 50%; top: 5%; width: var(--w); } .bust .pt { translate: calc(var(--x) * -1) calc(var(--hh) * var(--y)); }
 .tint, .mate .pic::after { content: ''; position: absolute; inset: 0; opacity: 0; } .tint { background: var(--blood); } .tint.venom { background: #6fae22; } .mate .pic::after { background: #17100d; transition: opacity .16s; } .mate.acted:not(.may) .pic::after { opacity: .58; } .mate.dead .pic::after { opacity: .84; } .mate.acted:not(.may) .nm, .mate.dead .nm { color: var(--ash); }
-.mate .nm { position: absolute; left: 6px; bottom: 17px; font-size: 22px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; text-shadow: var(--shade-text); } .mate .hp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 15px; } .mate .hp.low { --live: var(--fire); }
-.in { position: absolute; z-index: 2; right: 3px; top: 1px; font: 400 30px/1 var(--head); color: var(--bruise); text-shadow: var(--shade-text); } .in:empty { display: none; } .in.fatal { color: #ff5a3c; font-size: 36px; }
+.mate .nm { position: absolute; z-index: 2; left: 6px; bottom: 17px; font-size: 22px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; text-shadow: var(--shade-text); } .mate .hp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 15px; } .mate .hp.low { --live: var(--fire); }
+.in { position: absolute; z-index: 2; right: 3px; top: 1px; font: 400 30px/1 var(--head); color: var(--bruise); text-shadow: var(--shade-text); } .in:empty { display: none; } .in.prick { top: 34px; display: flex; align-items: center; font-size: 25px; color: #dbe88c; } .in.prick .g { font-size: .8em; } .in.prick:empty { display: none; } .in:empty + .prick { top: 2px; } .in.fatal { color: #ff5a3c; font-size: 36px; }
+.snare { position: absolute; z-index: 1; inset: -7px -8px 13px; background: no-repeat 0 0 / 100% 200%; opacity: 0; visibility: hidden; pointer-events: none; } .bound .snare { opacity: .95; visibility: visible; } .bound[data-tie=vine] .snare { background-position: 0 100%; } .mate.dead .snare { visibility: hidden; } .mate.acted:not(.may) .snare { opacity: .7; }
 .mate .tags { position: absolute; z-index: 2; left: 3px; top: 3px; flex-direction: column; align-items: flex-start; gap: 3px; }
 .en { grid-area: en; position: relative; display: flex; align-items: center; gap: 4px; } .en > b { min-width: 25px; font-size: 38px; line-height: 1; color: #ffb469; } .en > span { display: flex; } .en > span > span { position: relative; width: 17px; height: 36px; } .en .k { inset: 12px -9px; transform: rotate(var(--r)); --c: #4a3a31; } .en .flare { --c: var(--fire); transition: transform .22s, opacity .22s; } .en .off .flare { opacity: 0; transform: translateY(-20px) rotate(var(--r)) scale(.3); }
 .cmds { grid-area: cmds; position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
@@ -154,7 +161,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .top { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } .vfx { position: absolute; inset: 0; width: 100%; height: 100%; } .foe.front { z-index: 21; } /* 효과의 그림을 미리 읽어 두는 점 */
 .preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: .01; } .bit { position: absolute; display: grid; place-items: center; } .bit > * { grid-area: 1 / 1; } .bit > .k { position: absolute; }
 .fx { position: absolute; inset: 0; width: auto; height: auto; background: var(--c, var(--ink)); --sheet: var(--img-ink-fx); --cells: 300% 300%; }
-.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.great { color: #ffc62e; text-shadow: 4px 4px 0 var(--clot), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink); } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; } .num.sick { color: #b9ec62; } .num.weary { color: #d6c4e6; }
+.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.great { color: #ffc62e; text-shadow: 4px 4px 0 var(--clot), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink); } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; } .num.thorns { color: #dbe88c; } .num.sick { color: #b9ec62; } .num.weary { color: #d6c4e6; }
 .hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 70% at 50% 45%, transparent 40%, rgb(120 14 8 / 85%)); }
 
 /* 큰 기술과 군주의 등장: 굵은 획 셋 위로 들어온다. 승리와 패배도 여기 */
