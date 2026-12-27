@@ -63,11 +63,24 @@ export const TRIP_ART = {
     colossus: [618, 640, 1.16],
     mirrorwitch: [501, 640, 1.12],
     qilin: [1200, 809, 1.3],
+    stormmass: [640, 617, 0.98],
+    skyray: [640, 512, 0.92],
+    boltjelly: [578, 640, 0.96],
+    cloudeel: [612, 640, 0.94],
+    topiary: [640, 626, 0.96],
+    gardener: [425, 640, 1.02],
+    weeper: [415, 640, 1.04],
+    rainpriest: [525, 640, 1.04],
+    lancer: [613, 640, 1.04],
+    drummer: [575, 640, 1],
+    stormgiant: [535, 640, 1.2],
+    chimera: [640, 635, 1.12],
+    leviathan: [1200, 790, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
   /** 떠 있는 적과 그 높이(그림 높이의 비율) */
-  hover: { swarm: 0.16, moth: 0.2 } as Record<string, number>,
+  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1 } as Record<string, number>,
   /** 머리 하나가 처지는 그림: 잘라 돌릴 자리(그림의 백분율), 도는 가운데, 각도 */
   droop: { hydra: { cut: [[0, 13], [31, 13], [35.5, 17.5], [36.5, 20.5], [39, 25], [40, 30], [36, 34.5], [33, 38.5], [28, 38.5], [22, 35], [14, 47], [0, 47]], at: [32, 37], turn: -34 } } as Record<string, { cut: [number, number][]; at: [number, number]; turn: number }>,
   /** 거미줄, 덩굴, 가시 조각(fx-wood.webp, snare.webp, briar.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
@@ -76,6 +89,10 @@ export const TRIP_ART = {
   cliff: ['vulture', 'harpy', 'bats', 'ram', 'golem', 'centipede', 'gargoyle', 'raider', 'gunner', 'windcaller', 'harpyqueen', 'sentinel', 'griffin'],
   /** 유리와 빛 조각(fx-prism.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   prism: ['prismslime', 'scorpion', 'mantis', 'mirrorwraith', 'duelist', 'lightserpent', 'lampbearer', 'prismist', 'gazer', 'porcupine', 'colossus', 'mirrorwitch', 'qilin'],
+  /** 번개와 구름 조각(fx-cloud.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  cloud: ['stormmass', 'skyray', 'boltjelly', 'cloudeel', 'topiary', 'gardener', 'weeper', 'rainpriest', 'lancer', 'drummer', 'stormgiant', 'chimera', 'leviathan'],
+  /** 등의 판 사이의 빛(그림의 백분율, 꼬리부터 켜지는 차례)과 그 빛이 모이는 입. 이 표에 있는 군주는 공중에서 물결치고, 그림 높이의 lift만큼 떠 있다 */
+  spine: { leviathan: { lights: [[57, 84], [42.3, 88], [34, 69.4], [40, 64], [47.3, 56.6], [59.3, 58], [60.2, 50.6], [57, 41.8], [50.8, 36.7]], maw: [23.5, 55], lift: 0.06 } } as Record<string, { lights: [number, number][]; maw: [number, number]; lift: number }>,
   /** 뿔 끝의 일곱 빛(그림의 백분율, 켜지는 차례)과 딛고 선 발굽. 이 표에 있는 군주는 이 비율(너비)까지 화면 안에 든다 */
   horns: { qilin: { tips: [[75, 6], [68.5, 2.5], [5.6, 23], [78, 17.5], [0.8, 8.5], [4.6, 2], [61, 1.5]], brow: [27, 20], hooves: [[36, 97], [47, 93], [67.5, 95]], keep: 0.79 } } as Record<string, { tips: [number, number][]; brow: [number, number]; hooves: [number, number][]; keep: number }>,
   /** 나는 적(traits.fly)이 떠 있는 높이(그림 높이의 비율) */
@@ -95,6 +112,8 @@ export const TRIP_ART = {
   states: { hit: 0, all: 1, big: 2, guard: 3, up: 4, burn: 5, brk: 6, mark: 7, weak: 8, heal: 9, boost: 10, cover: 11, energy: 12, salve: 13, candy: 14, poison: 15, dive: 16, sap: 17, mend: 18, cheer: 19, bind: 20, thorn: 21, call: 22, wind: 23, gale: 25, harden: 26, plume: 27, fall: 28, crack: 29 } as Record<string, number>,
   /** marks-prism.webp(4×2)의 칸: 겹빛이 있는 전투에서만 받는다. 사람의 빛 셋과 할 일, 미리 보기 */
   lights: { light0: 0, light1: 1, light2: 2, veil: 3, still: 4, split: 5, flash: 6, unveil: 7 } as Record<string, number>,
+  /** marks-cloud.webp(4×2)의 칸: 낙뢰가 치는 전투에서만 받는다. 할 일(rain, drum, discharge), 번개와 젖음, 튕김, 김 */
+  storms: { bolt: 0, rain: 1, drum: 2, discharge: 3, volt: 4, wet: 5, back: 6, steam: 7 } as Record<string, number>,
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */
