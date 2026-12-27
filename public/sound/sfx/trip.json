@@ -312,6 +312,66 @@
    "start": 65.12,
    "end": 65.265,
    "loop": false
+  },
+  "trip_bind": {
+   "start": 65.295,
+   "end": 66.12,
+   "loop": false
+  },
+  "trip_free": {
+   "start": 66.15,
+   "end": 66.725,
+   "loop": false
+  },
+  "trip_thorn": {
+   "start": 66.755,
+   "end": 67.63,
+   "loop": false
+  },
+  "trip_prick": {
+   "start": 67.66,
+   "end": 67.865,
+   "loop": false
+  },
+  "trip_prick_2": {
+   "start": 67.895,
+   "end": 68.1,
+   "loop": false
+  },
+  "trip_prick_3": {
+   "start": 68.13,
+   "end": 68.335,
+   "loop": false
+  },
+  "trip_call": {
+   "start": 68.365,
+   "end": 70.09,
+   "loop": false
+  },
+  "trip_wake": {
+   "start": 70.12,
+   "end": 71.195,
+   "loop": false
+  },
+  "trip_glow": {
+   "start": 71.225,
+   "end": 71.95,
+   "loop": false
+  },
+  "trip_glow_2": {
+   "start": 71.98,
+   "end": 72.705,
+   "loop": false
+  },
+  "trip_glow_3": {
+   "start": 72.735,
+   "end": 73.46,
+   "loop": false
+  },
+  "trip_chase": {
+   "start": 73.49,
+   "end": 74.315,
+   "loop": false
   }
  }
 }

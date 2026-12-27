@@ -175,6 +175,12 @@ const SFX_LIST = {
   trip_dive: ONE,
   trip_rise: ONE,
   trip_item: ONE,
+  trip_bind: { max: 2, gap: 80 },
+  trip_free: { max: 2, gap: 80 },
+  trip_thorn: { max: 2, gap: 80 },
+  trip_prick: { max: 3, gap: 50, vary: true, takes: 3 },
+  trip_call: { max: 1, duck: 0.8 },
+  trip_wake: { max: 3, gap: 80, vary: true },
   // 원정: 적의 공격(무는, 베는, 내려치는, 쏘는, 모두에게)
   foe_bite: { gap: 60, vary: true, takes: 3 },
   foe_slash: { gap: 60, vary: true },
@@ -190,6 +196,8 @@ const SFX_LIST = {
   trip_win: { max: 1, ends: true, duck: 1.2 },
   trip_lose: { max: 1, ends: true },
   plain_rise: ONE,
+  trip_glow: { max: 3, gap: 120, takes: 3 },
+  trip_chase: { max: 1, gap: 600, vary: true },
   camp_in: ONE,
   camp_rest: ONE,
   nook_in: ONE,
@@ -246,9 +254,10 @@ const BGM_LIST = {
   adv_ruin: {},
   boss: {},
   secret: {},
-  // 원정(2026-12-27): 맵 곡 둘, 전투, 강적, 군주, 쉼터
+  // 원정(2026-12-27): 맵 곡 셋, 전투, 강적, 군주, 쉼터
   trip_plain: {},
   trip_marsh: {},
+  trip_forest: {},
   trip_battle: { fresh: true },
   trip_elite: { fresh: true },
   trip_lord: { fresh: true },
@@ -261,9 +270,10 @@ export const BGM: Record<BgmKey, BgmDef> = BGM_LIST;
 
 
 /** 원정 맵의 곡 */
-const TRIP_BGM: Partial<Record<MapId, BgmKey>> = {
+const TRIP_BGM: Partial<Record<string, BgmKey>> = {
   duskfield: 'trip_plain', goldpath: 'trip_plain', bramble: 'trip_plain', beasthill: 'trip_plain',
   marshgate: 'trip_marsh', isleway: 'trip_marsh', blackpool: 'trip_marsh', wraithfen: 'trip_marsh',
+  rootgate: 'trip_forest', gladeway: 'trip_forest', thornway: 'trip_forest', oldgrove: 'trip_forest',
 };
 
 /** 모험 지역 번호 → 지역 곡(sound-plan.md 1절 8~12번) */

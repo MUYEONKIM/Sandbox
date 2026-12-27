@@ -119,5 +119,11 @@
     "loopStart": 0.5,
     "loopEnd": 64.5,
     "lufs": -21.0
+  },
+  "trip_forest": {
+    "file": "trip_forest.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 72.5,
+    "lufs": -20.0
   }
 }

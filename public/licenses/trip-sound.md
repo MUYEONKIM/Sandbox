@@ -4,12 +4,13 @@
 
 ## 곡 (`sound/bgm/`)
 
-반복 구간을 자르고 크기를 맞췄다.
+반복 구간을 자르고 크기를 맞췄다. trip_forest에는 Crickets Ambient Noise (loopable)(Wolfgang_, https://opengameart.org/content/crickets-ambient-noise-loopable)와 Tree Creaking(AntumDeluge, https://opengameart.org/content/tree-creaking)을 작게 깔았다.
 
 | 파일 | 원제 | 만든 사람 | 주소 |
 |---|---|---|---|
 | trip_plain.m4a | Medieval: Exploration | RandomMind | https://opengameart.org/content/medieval-exploration |
 | trip_marsh.m4a | Dark Forest Theme | cynicmusic | https://opengameart.org/content/dark-forest-theme |
+| trip_forest.m4a | A Midnight's Dream | Tsorthan Grove | https://opengameart.org/content/a-midnights-dream |
 | trip_battle.m4a | Medieval: Battle | RandomMind | https://opengameart.org/content/medieval-battle |
 | trip_elite.m4a | Corrupted Minds | vitalezzz | https://opengameart.org/content/corrupted-minds |
 | trip_lord.m4a | Eclipse Legion | vitalezzz | https://opengameart.org/content/eclipse-legion |
@@ -31,3 +32,7 @@
 | Swishes Sound Pack | artisticdude | https://opengameart.org/content/swishes-sound-pack |
 | 20 Sword Sound Effects | StarNinjas | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes |
 | Fire Crackling | AntumDeluge | https://opengameart.org/content/fire-crackling |
+| Tree Creaking | AntumDeluge | https://opengameart.org/content/tree-creaking |
+| Large Wings Flap | AntumDeluge | https://opengameart.org/content/large-wings-flap |
+| 16 Monster Growls | StarNinjas | https://opengameart.org/content/16-monster-growls |
+| Digging Underground | Almitory | https://opengameart.org/content/digging-underground |
