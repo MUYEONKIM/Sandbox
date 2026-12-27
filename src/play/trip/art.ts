@@ -62,7 +62,16 @@ export const TRIP_ART = {
   /** 깃털, 바람, 돌 조각(fx-cliff.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   cliff: ['vulture', 'harpy', 'bats', 'ram', 'golem', 'centipede', 'gargoyle', 'raider', 'gunner', 'windcaller', 'harpyqueen', 'sentinel', 'griffin'],
   /** 나는 적(traits.fly)이 떠 있는 높이(그림 높이의 비율) */
-  lift: { vulture: 0.17, harpy: 0.17, bats: 0.22, gargoyle: 0.15, harpyqueen: 0.1, griffin: 0.1 } as Record<string, number>,
+  lift: { vulture: 0.17, harpy: 0.17, bats: 0.22, gargoyle: 0.15, harpyqueen: 0.1, griffin: 0.17 } as Record<string, number>,
+  /** 땅에 떨어져 엎드린 그림(fell-*.webp)의 크기와, 떠 있는 그림의 너비에 견준 너비(머리와 몸통의 굵기가 같아 보이게) */
+  prone: {
+    griffin: [1100, 357, 1.07],
+    harpyqueen: [800, 323, 1.2],
+    harpy: [800, 271, 1.16],
+    vulture: [800, 298, 1.24],
+    gargoyle: [800, 232, 1.34],
+    bats: [800, 316, 1.1],
+  } as Record<string, [number, number, number]>,
   /** marks.webp(6×6)의 칸 */
   icons: {cut: 0, flurry: 1, stand: 2, pour: 3, shot: 4, cup: 5, hammer: 6, anvil: 7, forge: 8, point: 9, aid: 10, dose: 11, meteor: 12, ray: 13, chart: 14, pick: 15, gale: 16, rope: 17, pan: 18, flame: 19, meal: 20, whet: 21, lunch: 22, pack: 23, boots: 24, ember: 25, lens: 26, bell: 27, knot: 28, heart: 29, m_mid: 30, m_hard: 31, m_elite: 32, m_event: 33, m_rest: 34, m_boss: 35, m_easy: 30} as Record<string, number>,
   /** states.webp(5×6)의 칸: 상태와 할 일, 아이템 */
