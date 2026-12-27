@@ -19,6 +19,8 @@ export const KIND_NAME: Record<RunKind, string> = { fight: '전투', elite: '강
 const MARK: Record<RunKind, number> = { fight: 0, elite: 1, boss: 2, rest: 3, chest: 4, odd: 5 };
 /** 맨 위의 군주를 표식 대신 그 몬스터의 그림으로 보이려면 true */
 const LORD_ART: boolean = false;
+/** 얼굴 셋의 가운데가 칸의 아래에서 올라온 높이 */
+const US_UP = 10;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export type NodeState = 'past' | 'now' | 'open' | 'ahead' | 'gone';
@@ -85,19 +87,22 @@ export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
   let spots = new Map<number, Spot>();
   let foot: Point = [0, 0];
   let thick = 16;
+  /** 지금 자리의 얼굴 셋이 덮는 반 너비와 반 높이 */
+  let us = { w: 58, h: 23 };
   /** 칸의 가운데끼리 잇고, 그림에 닿지 않게 양 끝을 자른다 */
   const line = (from: number | null, to: number) => {
     const mid = ({ at: [x, y], size }: Spot): Point => [x, y - size * MIDDLE];
     const low = from !== null ? spots.get(from)! : null;
     const up = spots.get(to)!;
     const boss = by.get(to)!.kind === 'boss';
-    const a = low ? mid(low) : foot;
+    const here = from !== null && from === now;
+    const a: Point = here ? [low!.at[0], low!.at[1] - US_UP] : low ? mid(low) : foot;
     const b: Point = boss ? [up.at[0] + (a[0] - up.at[0]) * 0.22, up.at[1] + lordName(map.clientHeight) + 4] : mid(up);
     const all = bend(a, b, (odd((from ?? 90) * 31 + to, 5) - 0.5) * 30);
     const far = ([x, y]: Point, [cx, cy]: Point, r: number) => Math.hypot(x - cx, (y - cy) * 1.1) > r;
     // 지나온 길은 그림 가까이까지 이어진다
     const walked = states.get(to) === 'past' || to === now ? 0.42 : CLEAR;
-    const kept = all.filter((p) => (!low || far(p, a, from === now ? 38 : low.size * walked)) && (boss || far(p, b, up.size * walked)));
+    const kept = all.filter((p) => (!low || (here ? Math.abs(p[0] - a[0]) > us.w || Math.abs(p[1] - a[1]) > us.h : far(p, a, low.size * walked))) && (boss || far(p, b, up.size * walked)));
     return kept.length > 3 ? kept : all;
   };
   const COLOR = { gone: '#14100e', ahead: '#14100e', open: '#14100e', past: '#a3261b' };
@@ -113,12 +118,15 @@ export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
     spots = roadSpots(view.road, W, H);
     foot = [W / 2, H + 12];
     thick = H < 430 ? 11 : 17;
-    const half = W < 600 ? 46 : 58;
+    us = W < 600 || H < 430 ? { w: 36, h: 17 } : { w: 58, h: 23 };
+    // 얼굴 셋은 칸보다 넓다: 가장자리에서 잘리지 않게 안으로 들인다. 길도 여기서 나온다
+    if (now !== null) {
+      const { at, size } = spots.get(now)!;
+      spots.set(now, { at: [Math.min(W - us.w - 4, Math.max(us.w + 4, at[0])), at[1]], size });
+    }
     for (const [id, { at, size }] of spots) {
       const el = cells.get(id)!;
-      // 얼굴 셋은 칸보다 넓다: 가장자리에서 잘리지 않게 안으로 들인다
-      const x = id === now ? Math.min(W - half, Math.max(half, at[0])) : at[0];
-      el.style.cssText = `left:${x.toFixed(1)}px;top:${at[1].toFixed(1)}px;--s:${size.toFixed(1)}px`;
+      el.style.cssText = `left:${at[0].toFixed(1)}px;top:${at[1].toFixed(1)}px;--s:${size.toFixed(1)}px`;
     }
     const edges: [number | null, number, keyof typeof COLOR][] = [];
     for (const n of view.road) {
