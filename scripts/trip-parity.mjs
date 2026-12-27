@@ -7,6 +7,8 @@
 //   plain, balance, grade는 REGION=<content_plain_regions의 id>로 지역을 고른다(없으면 첫 지역). TRIP_RULES=<파일>이면 그 규칙 파일로 견준다(고치기 전의 것과 새 SQL)
 //   balance는 SUMS=160,262처럼 스텟 합을 바로 줄 수 있다
 //   PAIR=smith,chef이면 balance를 그 둘과만 센다(누구를 데려가도 막히지 않는지 본다)
+//   PACKS='mantis@260;gazer,mantis@225'이면 balance를 자리 대신 이 무리(적@힘, 강적은 적@힘@pass)마다 센다
+//   GLOW=seek이면 흰빛을 늘 노리는 봇, GLOW=avoid이면 터뜨리지 않으려는 봇으로 센다(둘 다 말이 되는지 본다)
 //   아직 넣지 않은 SQL로 보려면 PLAIN_SQL=<파일>(begin·commit 없는 것). 되돌리는 트랜잭션 안에서만 쓴다
 // 조각 번호가 다르면 다른 판을 돌린다. 1,000판 이상은 나눠 함께 돌린다: for i in 1 2 3 4; do node scripts/trip-parity.mjs 300 $i & done; wait
 // 내용 표(content_trip_*)나 규칙을 고치면 둘 다 다시 돌린다.
@@ -51,10 +53,11 @@ const score = (s) => {
   for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 : 0) - (p.poison ?? 0) * 2 - (p.bound && p.hp > 0 ? 6 : 0) + Math.min(0, p.boost);
   // 아이템은 남길수록 낫다: 회복은 찰 체력의 0.8, 기력은 하나에 한 사람 체력의 0.1
   for (const it of R.items ?? []) v += (s.items?.[it.id] ?? 0) * (it.heal ? (s.party[0].max * it.heal * 0.8) / 100 : s.party[0].max * it.energy * 0.1);
-  for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0) + (f.air ?? 0) * 3 + (f.crust ?? 0) - (f.fell ? 10 : 0);
+  for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0) + (f.air ?? 0) * 3 + (f.crust ?? 0) - (f.fell ? 10 : 0) + (f.veil ? 8 : 0);
   return v;
 };
 /** 한 차례 안의 순서를 여러 번 떠올려 보고 가장 나은 것(앞으로 나올 난수는 모른다) */
+const glowBot = { seek: 60, avoid: -60 }[process.env.GLOW] ?? 0;
 function think(s, tries) {
   let best = [];
   let top = -Infinity;
@@ -62,15 +65,17 @@ function think(s, tries) {
     const c = copy(s);
     c.seed = 1 + int(2147483645);
     const seq = [];
+    let flashes = 0;
     while (c.phase === 'fight') {
       const list = acts(c);
       if (!list.length) break;
       const m = one(list);
       seq.push(m);
-      tripPlay(R, c, m);
+      const ev = tripPlay(R, c, m);
+      if (glowBot) flashes += ev.filter((e) => e.e === 'flash').length;
     }
     if (c.phase === 'fight') tripPlay(R, c, 't');
-    const v = score(c);
+    const v = score(c) + flashes * glowBot;
     if (v > top) [top, best] = [v, seq];
   }
   return best;
@@ -103,7 +108,7 @@ function run(party, seed, how, each) {
       if (m === 't' && s.phase !== 'fight') break;
       // 별똥별처럼 어디로 갈지 모르는 기술 때문에 노리던 적이 먼저 쓰러졌으면 남은 적으로
       if (head === 'a' && !tripCanUse(R, s, id)) continue;
-      if (head === 'a' && tripSkill(R, s, id).to === 'foe' && (s.fight.foes[+at].hp <= 0 || s.fight.foes[+at].under)) m = `a:${id}:${tripReach(s)[0].i}`;
+      if (head === 'a' && tripSkill(R, s, id).to === 'foe' && (!(s.fight.foes[+at]?.hp > 0) || s.fight.foes[+at].under)) m = `a:${id}:${tripReach(s)[0].i}`;
       tripPlay(R, s, m);
       each?.(s, m);
     }
@@ -113,7 +118,7 @@ function run(party, seed, how, each) {
 
 /** 자리에서 전투를 시작한 모습(plain_fight와 같은 셈) */
 function plainStart(spot, step, party, seed, heroes, bag, left) {
-  const one = { ...R, steps: [{ ...(R.steps[step].wind ? { wind: R.steps[step].wind } : {}), always: [spot.kind], one_of: [], early: spot.power }], packs: { [spot.kind]: [spot.foes] } };
+  const one = { ...R, steps: [{ ...R.steps[step], always: [spot.kind], one_of: [], early: spot.power }], packs: { [spot.kind]: [spot.foes] } };
   const s = tripNew(one, party, seed, {});
   s.gifts = [...bag];
   for (const p of s.party) Object.assign(p, heroes[p.id]);
@@ -131,7 +136,7 @@ function fightOut(s, how, each) {
       const [head, id, at] = m.split(':');
       if (head === 'i' && !tripCanItem(R, s, id, at)) continue;
       if (head === 'a' && !tripCanUse(R, s, id)) continue;
-      if (head === 'a' && tripSkill(R, s, id).to === 'foe' && (s.fight.foes[+at].hp <= 0 || s.fight.foes[+at].under)) m = `a:${id}:${tripReach(s)[0].i}`;
+      if (head === 'a' && tripSkill(R, s, id).to === 'foe' && (!(s.fight.foes[+at]?.hp > 0) || s.fight.foes[+at].under)) m = `a:${id}:${tripReach(s)[0].i}`;
       tripPlay(R, s, m);
       each?.(s, m);
     }
@@ -156,7 +161,7 @@ function oneFight(spot, how, bags, items) {
 if (mode === 'grade') {
   const N = +(process.argv[3] ?? 40);
   const at = process.argv[5] ?? 'field';
-  const people = (REGION === 'cliff' ? [399, 570, 700, 800, 940, 1100, 1375, 1568, 2000, 3000, 5000] : REGION === 'forest' ? [160, 262, 399, 570, 700, 800, 940, 1075, 1375, 1568] : [0, 30, 60, 100, 150, 200, 250, 300, 375, 475, 600, 800, 1000]).map((sum) => [sum, 0, 0]);
+  const people = (REGION === 'prism' ? [570, 800, 940, 1100, 1300, 1500, 1700, 1900, 2500, 3500, 5000] : REGION === 'cliff' ? [399, 570, 700, 800, 940, 1100, 1375, 1568, 2000, 3000, 5000] : REGION === 'forest' ? [160, 262, 399, 570, 700, 800, 940, 1075, 1375, 1568] : [0, 30, 60, 100, 150, 200, 250, 300, 375, 475, 600, 800, 1000]).map((sum) => [sum, 0, 0]);
   const [spots, ...out] = ask(`${spotsSql}\n${peopleSql(people)}`).map((l) => JSON.parse(l));
   const bins = {};
   for (const { pow, rules } of out) {
@@ -176,9 +181,13 @@ if (mode === 'grade') {
 } else if (mode === 'balance') {
   const N = +(process.argv[3] ?? 40);
   // 스텟 합을 다섯에 고루 나눈 사람. 뒤의 둘은 하트와 무기 강화까지 있는 사람
-  const people = process.env.SUMS ? process.env.SUMS.split(',').map((sum) => [+sum, 0, 0]) : REGION === 'cliff' ? [570, 800, 1100, 1375].map((sum) => [sum, 0, 0]) : REGION === 'forest' ? [399, 570, 800, 1075, 1375, 1568].map((sum) => [sum, 0, 0]) : REGION !== 'plain' ? [160, 262, 399, 570, 1075, 1271].map((sum) => [sum, 0, 0]) : [[0, 0, 0], [50, 0, 0], [150, 0, 0], [300, 0, 0], [475, 0, 0], [1000, 0, 0], [150, 2, 10], [475, 3, 20]];
+  const people = process.env.SUMS ? process.env.SUMS.split(',').map((sum) => [+sum, 0, 0]) : REGION === 'prism' ? [800, 1100, 1500, 1900].map((sum) => [sum, 0, 0]) : REGION === 'cliff' ? [570, 800, 1100, 1375].map((sum) => [sum, 0, 0]) : REGION === 'forest' ? [399, 570, 800, 1075, 1375, 1568].map((sum) => [sum, 0, 0]) : REGION !== 'plain' ? [160, 262, 399, 570, 1075, 1271].map((sum) => [sum, 0, 0]) : [[0, 0, 0], [50, 0, 0], [150, 0, 0], [300, 0, 0], [475, 0, 0], [1000, 0, 0], [150, 2, 10], [475, 3, 20]];
   const out = ask(`${spotsSql}\n${peopleSql(people)}`).map((l) => JSON.parse(l));
   const spots = out.shift();
+  const packs = process.env.PACKS?.split(';').map((p) => p.split('@'));
+  if (packs) spots.splice(1, spots.length, ...packs.map(([foes, power, at = 'field'], i) => ({ id: `${foes}@${power}:${at}`, kind: 'hard', foes: foes.split(','), power: +power, step: out[0].rules.steps.length + i })));
+  if (packs) for (const { rules } of out) rules.steps.push(...packs.map(([, power]) => ({ ...rules.steps[spots[0].step], early: +power })));
+  if (packs) spots.shift();
   const groups = {};
   for (const s of spots) (groups[s.id.split(':').slice(0, 2).join(' ')] ??= []).push(s);
   for (const [k, [sum, hearts, gear]] of people.entries()) {
@@ -252,7 +261,7 @@ if (mode === 'grade') {
         tries.push({ w, s: copy(st), m: m2, ok, after: ok ? after : null });
       }
     });
-    if (s.phase === 'fight') stuck.push(`${spot.id} 피해 ${pows[w].me.atk} 체력 ${pows[w].me.hp}`);
+    if (s.phase === 'fight') stuck.push(`${spot.id} 봇 ${[0, 6, 20, 30][i % 4]} ${s.party.map((p) => `${p.id} ${p.hp}`)} 적 ${s.fight.foes.map((f) => `${f.kind} ${f.hp} 힘 ${f.up}`)} 피해 ${pows[w].me.atk} 체력 ${pows[w].me.hp}`);
     else ends[s.won] += 1;
     cases.push(c);
   }

@@ -437,6 +437,86 @@
    "start": 85.205,
    "end": 85.98,
    "loop": false
+  },
+  "run_brush": {
+   "start": 86.01,
+   "end": 86.455,
+   "loop": false
+  },
+  "run_take": {
+   "start": 86.485,
+   "end": 87.13,
+   "loop": false
+  },
+  "run_roll": {
+   "start": 87.16,
+   "end": 89.4849,
+   "loop": false
+  },
+  "run_crash": {
+   "start": 89.5149,
+   "end": 90.9899,
+   "loop": false
+  },
+  "run_chest": {
+   "start": 91.0199,
+   "end": 92.5449,
+   "loop": false
+  },
+  "run_chain": {
+   "start": 92.5749,
+   "end": 93.4499,
+   "loop": false
+  },
+  "run_rustle": {
+   "start": 93.4799,
+   "end": 93.8849,
+   "loop": false
+  },
+  "run_rustle_2": {
+   "start": 93.9149,
+   "end": 94.3199,
+   "loop": false
+  },
+  "run_rustle_3": {
+   "start": 94.3499,
+   "end": 94.7549,
+   "loop": false
+  },
+  "trip_light_1": {
+   "start": 94.7849,
+   "end": 95.3099,
+   "loop": false
+  },
+  "trip_light_2": {
+   "start": 95.3399,
+   "end": 95.8649,
+   "loop": false
+  },
+  "trip_light_3": {
+   "start": 95.8949,
+   "end": 96.6699,
+   "loop": false
+  },
+  "trip_flash": {
+   "start": 96.6999,
+   "end": 98.6249,
+   "loop": false
+  },
+  "trip_veil": {
+   "start": 98.6549,
+   "end": 99.7299,
+   "loop": false
+  },
+  "trip_unveil": {
+   "start": 99.7599,
+   "end": 100.9349,
+   "loop": false
+  },
+  "trip_split": {
+   "start": 100.9649,
+   "end": 101.9399,
+   "loop": false
   }
  }
 }

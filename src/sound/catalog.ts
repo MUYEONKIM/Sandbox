@@ -190,6 +190,14 @@ const SFX_LIST = {
   trip_crust: { max: 3, gap: 50, vary: true, takes: 3 },
   trip_crack: { max: 2, gap: 80, duck: 0.35 },
   trip_harden: { max: 2, gap: 80 },
+  // 사람마다의 빛이 차례로 남고(셋째에서 화음이 찬다) 흰빛으로 터짐, 장막, 갈라짐
+  trip_light_1: { max: 2, gap: 60 },
+  trip_light_2: { max: 2, gap: 60 },
+  trip_light_3: { max: 2, gap: 60 },
+  trip_flash: { max: 2, gap: 120, duck: 0.9 },
+  trip_veil: { max: 2, gap: 80 },
+  trip_unveil: { max: 2, gap: 80 },
+  trip_split: { max: 2, gap: 80, duck: 0.5 },
   // 원정: 적의 공격(무는, 베는, 내려치는, 쏘는, 모두에게)
   foe_bite: { gap: 60, vary: true, takes: 3 },
   foe_slash: { gap: 60, vary: true },
@@ -214,6 +222,14 @@ const SFX_LIST = {
   camp_rest: ONE,
   nook_in: ONE,
   trip_pick: { gap: 40 },
+  // 원정의 갈림길: 지도의 붓, 챙기기, 바위(부딪히면 구르던 소리가 끊긴다), 상자와 쇠사슬, 풀숲
+  run_brush: ONE,
+  run_take: { max: 2, gap: 80 },
+  run_roll: { group: 'boulder', perWho: true },
+  run_crash: { group: 'boulder', perWho: true, duck: 0.5 },
+  run_chest: { max: 1, duck: 0.6 },
+  run_chain: { max: 2, gap: 80 },
+  run_rustle: { max: 2, gap: 160, vary: true, takes: 3 },
   // 돈과 가게
   gold_get: { gap: 150 },
   gold_big: ONE,
@@ -266,11 +282,12 @@ const BGM_LIST = {
   adv_ruin: {},
   boss: {},
   secret: {},
-  // 원정(2026-12-27): 맵 곡 넷, 전투, 강적, 군주, 쉼터
+  // 원정(2026-12-27): 맵 곡 다섯, 전투, 강적, 군주, 쉼터
   trip_plain: {},
   trip_marsh: {},
   trip_forest: {},
   trip_cliff: {},
+  trip_prism: {},
   trip_battle: { fresh: true },
   trip_elite: { fresh: true },
   trip_lord: { fresh: true },
@@ -283,11 +300,12 @@ export const BGM: Record<BgmKey, BgmDef> = BGM_LIST;
 
 
 /** 원정 맵의 곡 */
-const TRIP_BGM: Partial<Record<MapId, BgmKey>> = {
+const TRIP_BGM: Partial<Record<string, BgmKey>> = {
   duskfield: 'trip_plain', goldpath: 'trip_plain', bramble: 'trip_plain', beasthill: 'trip_plain',
   marshgate: 'trip_marsh', isleway: 'trip_marsh', blackpool: 'trip_marsh', wraithfen: 'trip_marsh',
   rootgate: 'trip_forest', gladeway: 'trip_forest', thornway: 'trip_forest', oldgrove: 'trip_forest',
   cragfoot: 'trip_cliff', ledgepath: 'trip_cliff', windgap: 'trip_cliff', cragtop: 'trip_cliff',
+  prismgate: 'trip_prism', raypath: 'trip_prism', halomere: 'trip_prism', sevenaltar: 'trip_prism',
 };
 
 /** 작은 맵(runMaps.ts)의 곡: 지역마다 하나 */
