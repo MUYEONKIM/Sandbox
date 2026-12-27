@@ -2,6 +2,7 @@ import { isAdventure, MAPS, type MapId } from '../game/maps';
 import { isHomeId } from '../game/homes';
 import { isCityRoom } from '../game/cityRooms';
 import { isHillMap } from '../game/hillMaps';
+import { isRunMap, runRegion } from '../game/runMaps';
 import { WEAPONS, type WeaponId } from '../items';
 import { isCurtain, isOff, type BlockId } from '../blocks';
 
@@ -289,6 +290,9 @@ const TRIP_BGM: Partial<Record<MapId, BgmKey>> = {
   cragfoot: 'trip_cliff', ledgepath: 'trip_cliff', windgap: 'trip_cliff', cragtop: 'trip_cliff',
 };
 
+/** 작은 맵(runMaps.ts)의 곡: 지역마다 하나 */
+const RUN_BGM: Record<string, BgmKey> = { plain: 'trip_plain', marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff' };
+
 /** 모험 지역 번호 → 지역 곡(sound-plan.md 1절 8~12번) */
 const ZONE_BGM: Record<number, BgmKey> = {
   1: 'adv_wild', 3: 'adv_wild', 4: 'adv_wild',
@@ -330,6 +334,7 @@ export function bgmForMap(id: MapId, night: boolean): BgmKey | null {
   if (id === 'adv_gate') return 'adv_gate';
   if (isAdventure(id)) return isBossYard(id) ? 'boss' : zoneBgm(id);
   if (TRIP_BGM[id]) return TRIP_BGM[id];
+  if (isRunMap(id)) return RUN_BGM[runRegion(id)] ?? 'trip_plain';
   if (id === 'farm' || id === 'snow' || MAPS[id].work || isHillMap(id)) return 'fields';
   if (id === 'casino') return 'casino';
   if (id === 'forest') return 'battlefield';

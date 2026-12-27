@@ -784,6 +784,8 @@ const TURN_BUDGET_MS = 24;
 /** 높낮이가 있는 맵에 처음 들어갈 때 그 바닥을 한 프레임에 굽는 시간: 화면이 어두워지는 동안과 다 어두워진 뒤 */
 const AHEAD_BUDGET_MS = 12;
 const DARK_BUDGET_MS = 40;
+/** 느린 기기에서 다 어두워진 뒤: 화면이 바뀌지 않는 동안이라 프레임을 길게 써서 그리는 품을 줄인다(2026-12-27, 작은 맵이 1.5초 안에 열리게) */
+const DARK_SLOW_BUDGET_MS = 140;
 /** 들어갈 준비가 다 된 뒤 맵 바깥 땅 그림을 어두운 화면에서 더 기다리는 시간. 넘으면 맵부터 보여 주고 이어서 굽는다(PC는 이 안에 끝나고 느린 휴대폰은 넘는다). */
 const OUTLAND_WAIT_MS = 600;
 const CAMERA_PAD_X = 80;
@@ -2991,6 +2993,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (isHillMap(id)) {
       this.showHillPieces(hillMap(id));
+      this.showTallGrass(hillMap(id));
       this.showSteams(hillMap(id));
       this.showGlints(hillMap(id));
       this.showMist(hillMap(id));
@@ -3820,6 +3823,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         // 절벽 끝의 난간은 아래 길을 걷는 사람을 가리므로 나를 가릴 때 흐려지게 한다.
         this.covers.add([image]);
       }
+    }
+  }
+
+  /** 걸어 들어갈 수 있는 키 큰 풀. 그 칸에 선 사람보다 조금 앞이라 다리가 풀에 가린다. */
+  private showTallGrass({ tall = [] }: HillMap) {
+    for (const { sprite, x, y } of tall) {
+      const image = this.addSprite(sprite, x, y);
+      const front = () => image.setDepth(depthOf(x, y) + 0.45);
+      this.anchorToCell(image, x, y);
+      front();
+      this.viewRelayout.push(front);
     }
   }
 
@@ -5356,6 +5370,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keepClear.clear();
     // 건물 안 층 회전(2026-12-06 1.5단계): 굽던 것을 버리고, 이 층의 돌린 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀). 회전 0 그림은 예전처럼 둔다.
     this.floorBaker.drop(this.outland.key(to, savedTurn(to)));
+    this.dropNextMaps([to]);
     this.villageArts.clear();
     this.propsWarm.clear();
     this.turnPending = null;
@@ -7059,8 +7074,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const art = (isHillMap(to) ? hillSprites(to) : farmSprites()).flatMap(spriteViews);
     // NPC 그림은 눈을 얹지 않으므로 읽기만 한다.
     const load = isHillMap(to) ? [...art, ...hillNpcSprites(to)] : art;
-    // 떠나는 맵의 남은 굽기는 어차피 버린다(clearMap).
-    this.floorBaker.drop();
+    // 떠나는 맵의 남은 굽기는 어차피 버린다(clearMap). 미리 굽던 것(prepareMaps)은 이어서 굽는다.
+    this.floorBaker.drop(workGroundKey(to, r), this.outland.key(to, r));
     this.floorBaker.want(to, r, 0, true);
     const capped = () => (!isHillMap(to) ? [] : hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
     const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), snow: [] as SpriteName[], to, waitFrom: 0 };
@@ -7074,6 +7089,42 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     if (ahead.art) ready();
     else void ensureSprites(load).then(ready);
+  }
+
+  /** 곧 들어갈 수 있는 맵(prepareMaps). 아직 못 구운 것은 nextQueue에 남는다. */
+  private nextMaps: HillMapId[] = [];
+  private nextQueue: HillMapId[] = [];
+
+  /**
+   * 갈 곳을 고르는 화면을 여는 때 고를 수 있는 맵을 알려 주면, 고르는 동안 그 바닥과 바깥 땅을 앞에서부터 미리 굽는다(2026-12-27).
+   * 다 구워진 맵은 어두워졌다 밝아지는 시간만으로 열린다. 고르지 않은 맵의 그림은 떠날 때 내린다(clearMap).
+   */
+  prepareMaps(ids: readonly MapId[]) {
+    this.dropNextMaps(ids);
+    this.nextMaps = ids.filter((id): id is HillMapId => isHillMap(id) && id !== this.mapId);
+    this.nextQueue = [...this.nextMaps];
+    for (const id of this.nextMaps) void ensureSprites([...hillSprites(id).flatMap(spriteViews), ...hillNpcSprites(id)].filter((name) => !hasSprite(name)));
+  }
+
+  /** 미리 구운 맵 가운데 keep에 없는 것의 그림을 내린다. */
+  private dropNextMaps(keep: readonly MapId[]) {
+    for (const id of this.nextMaps) {
+      if (keep.includes(id) || id === this.mapId || id === this.outside) continue;
+      for (let k = 0; k < 4; k++) removeFloorTexture(this.textures, workGroundKey(id, k));
+      this.hills.drop(id);
+      this.outland.drop(id);
+    }
+    this.nextMaps = [];
+    this.nextQueue = [];
+  }
+
+  /** 미리 굽는 맵 하나를 한 프레임만큼 굽는다. 바깥 땅에 세우는 그림을 다 읽은 뒤에 시작한다. */
+  private stepNextMaps(id: HillMapId) {
+    const r = savedTurn(id);
+    if (!hillSprites(id).flatMap(spriteViews).every(hasSprite)) return;
+    const around = this.wantOutland(id, r, true);
+    if (this.floorBaker.want(id, r, 0, true) && around) this.nextQueue.shift();
+    else this.floorBaker.step(DARK_BUDGET_MS / 2);
   }
 
   /** 크리스마스에 눈을 얹는 언덕 맵에 세워 둔 나무·소품과 꾸밈 시트(가구 시트 한 장은 8ms쯤 걸려 여럿이 겹치면 들어가는 프레임이 길어짐) */
@@ -7103,6 +7154,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다. 돌릴 때만 쓰는 그림 준비는 그 뒤 서 있을 때 한다(2026-12-26: 휴대폰에서 주택가에 접속하면
       // 이 준비가 걷는 중에 먼저 돌아 6초 동안 초당 4~16장이었다).
       if (!this.outland.ready(this.mapId, viewTurn())) return this.floorBaker.step(AHEAD_BUDGET_MS, false);
+      if (this.nextQueue.length && !this.me?.moving) return this.stepNextMaps(this.nextQueue[0]);
       // 지금 보이는 방향이 아니면 걷는 동안은 굽지 않는다.
       if (!this.floorBaker.needed(viewTurn()) && performance.now() - this.bakeRestFrom < (this.floorBaker.slow ? BAKE_STILL_SLOW_MS : BAKE_STILL_MS)) return;
       return this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
@@ -7116,7 +7168,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (floorReady) ahead.waitFrom ||= performance.now();
     const waited = ahead.arrive !== null && performance.now() - ahead.waitFrom >= OUTLAND_WAIT_MS;
     // 맵을 펼치는 프레임에는 굽지 않는다(둘이 겹치면 한 프레임이 40ms쯤 더 길어짐).
-    if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) return this.floorBaker.step(ahead.arrive ? DARK_BUDGET_MS : AHEAD_BUDGET_MS);
+    if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) return this.floorBaker.step(!ahead.arrive ? AHEAD_BUDGET_MS : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS);
     this.ahead = null;
     ahead.arrive?.();
   }

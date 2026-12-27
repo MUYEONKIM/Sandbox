@@ -1098,5 +1098,7 @@ export function respawnTile(id: MapId) {
   if (isAdventure(id)) return advEntry(id);
   if (id === DEFAULT_MAP) return PLAINS_RESPAWN;
   // 아직 길로 잇지 않은 언덕 맵(시안)은 포탈이 없다: 첫 길 끝에 선다.
+  const enter = isHillMap(id) ? hillMap(id).run?.enter.at : undefined;
+  if (enter) return { x: enter[0], y: enter[1] };
   return portalsOf(id)[0]?.landing ?? (isHillMap(id) ? exitCells(hillMap(id), hillMap(id).exits[0]).cells[0] : PLAINS_RESPAWN);
 }
