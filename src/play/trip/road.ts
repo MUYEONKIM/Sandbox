@@ -1,0 +1,114 @@
+import { sound } from '../../sound/engine';
+import roadSkin from './road.css?inline';
+import { INK_ART } from './ink';
+import { load, tripKit } from './kit';
+import { paint, press, stamp } from './motion';
+import { readyBrush } from './roadInk';
+import { bookRun, roadMap, wayFoot, type RoadBook, type RoadRun } from './roadMap';
+import { tripShell, type TripShell } from './shell';
+
+/** 갈림길의 창들(2026-12-27): 지도(여기), 챙기기(gift.ts), 판의 끝(roadEnd.ts). 받은 판을 그리기만 하고 고른 것을 부른 쪽에 넘긴다. */
+export interface RoadHost {
+  parent: HTMLElement;
+  /** 창이 떠 있는 동안 게임 그리기를 쉬게 한다 */
+  cover(on: boolean): void;
+  /** 닫기 전에 맵과의 사이를 덮는다(먹 장막). 다 덮이면 끝난다 */
+  leave?(): Promise<void>;
+}
+export interface RoadWindow {
+  readonly isOpen: boolean;
+  close(): void;
+}
+export const windowOf = ({ modal }: TripShell): RoadWindow => ({
+  close: () => modal.close(),
+  get isOpen() {
+    return modal.isOpen;
+  },
+});
+export const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
+/** 누른 뒤 붓이 칸까지 가는 시간 */
+const DRAW_MS = 360;
+
+/** 창 안에 화면 하나를 만든다. onSize는 크기가 바뀐 뒤, onClose는 닫힌 뒤 */
+export function roadApp(shell: TripShell, at: string, { onSize, onClose }: { onSize?: () => void; onClose?: () => void } = {}) {
+  const style = document.createElement('style');
+  style.textContent = roadSkin;
+  const app = document.createElement('div');
+  app.id = 'app';
+  app.dataset.at = at;
+  shell.root.append(style, app);
+  let timer = 0;
+  const later = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => shell.modal.isOpen && onSize?.(), 100);
+  };
+  window.addEventListener('resize', later);
+  shell.whenClosed(() => {
+    clearTimeout(timer);
+    window.removeEventListener('resize', later);
+    onClose?.();
+  });
+  for (const n of ['faces', 'marks', 'states', 'way-marks', ...INK_ART]) void load(n);
+  return app;
+}
+/** 방향키로 단추 사이를 옮긴다. Enter는 고른 단추를 누르고, 고른 것이 없으면 첫 단추를 고른다 */
+export function arrows(root: ShadowRoot, list: () => readonly HTMLButtonElement[]) {
+  root.addEventListener('trip-key', (e) => {
+    const { key, repeat } = (e as CustomEvent<KeyboardEvent>).detail;
+    const all = list();
+    const at = all.indexOf(root.activeElement as HTMLButtonElement);
+    const dir = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : key === 'ArrowRight' || key === 'ArrowDown' ? 1 : 0;
+    if (dir) all[at < 0 ? (dir > 0 ? 0 : all.length - 1) : (at + dir + all.length) % all.length]?.focus();
+    else if (key === 'Enter' && !repeat && !root.activeElement) all[0]?.focus();
+  });
+}
+
+/** 지도를 연다. pick은 누르자마자 부르고(서버에 부탁), 끝나면 장막을 덮고 닫는다. 거절되면 다시 고를 수 있다 */
+export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (id: number) => Promise<void>, { name = '', quit }: { name?: string; quit?: () => void } = {}): RoadWindow {
+  const shell = tripShell(host.parent, '갈림길', { help: 'plains', cover: host.cover });
+  const { root, modal } = shell;
+  if (quit) shell.button('그만두기', '이번 판 그만두기', quit);
+  const R = bookRun(book);
+  const map = roadMap(R, view, name);
+  const app = roadApp(shell, 'way', { onSize: () => map.draw() });
+  app.innerHTML = wayFoot(R, tripKit(R), view);
+  app.prepend(map.el);
+
+  let busy = false;
+  async function choose(b: HTMLButtonElement) {
+    if (busy) return;
+    busy = true;
+    const id = +b.dataset.id!;
+    sound.play('ui_click');
+    shell.say('');
+    app.classList.add('chosen');
+    b.classList.add('on');
+    press(b.querySelector('.fig')!);
+    try {
+      await Promise.all([pick(id), map.reach(view.at, id, DRAW_MS)]);
+      if (!modal.isOpen) return;
+      await host.leave?.();
+      modal.close();
+    } catch {
+      if (!modal.isOpen) return;
+      shell.say(FAILED);
+      sound.play('deny');
+      app.classList.remove('chosen');
+      b.classList.remove('on');
+      map.draw();
+      busy = false;
+    }
+  }
+  for (const b of map.open) b.onclick = () => void choose(b);
+  arrows(root, () => map.open);
+  void readyBrush().then(() => {
+    if (!modal.isOpen) return;
+    map.draw();
+    app.classList.add('ready');
+    map.open.forEach((b, i) => {
+      stamp(b.querySelector('.fig')!, 200, 60 + i * 50);
+      paint(b.querySelector('.nm')!, 220, 160 + i * 50, i % 2 === 1);
+    });
+  });
+  return windowOf(shell);
+}
