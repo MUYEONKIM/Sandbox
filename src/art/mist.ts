@@ -54,7 +54,9 @@ function cells(data: HillMap, hill: Hill, size: number) {
   }
   // 길과 등불. 길은 반쯤만, 등불 둘레는 거의 다 걷는다.
   const lamps = data.trees.filter(({ sprite }) => sprite.includes('lamp') || sprite === 'work-campfire');
-  const lines = [...(data.roads ?? []).map((r) => r.points), ...data.paths];
+  // 징검돌이 놓인 줄도 길처럼 걷힌다(돌 위의 사람이 흐려 보이지 않게)
+  const stones = data.run?.stones?.over.map(([x, y]) => [x + 0.5, y + 0.5] as const);
+  const lines = [...(data.roads ?? []).map((r) => r.points), ...data.paths, ...(stones ? [stones] : [])];
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const px = x - 0.5;

@@ -14,6 +14,8 @@ const AFTER_MS = 420;
 const MIRE = 13;
 /** 징검돌: 가라앉으며 내려가는 만큼(px), 빠졌을 때 물가로 돌아오는 때(ms) */
 const SINK = 7;
+/** 돌 그림의 윗면이 발밑에 오도록 올리는 만큼(px) */
+const STONE_UP = 6;
 const BACK_MS = 520;
 /** 도깨비불: 떠 있는 높이(px), 옮겨 다니는 횟수, 새 자리에 놓는 사이(ms) */
 const WISP_UP = 40;
@@ -133,7 +135,7 @@ function stones(desk: TrickDesk, way: NonNullable<TrickDesk['spots']['stones']>)
         const low = depth >= SINK - 1;
         const key = host.texture(low ? 'ruin/ms-step-low' : 'ruin/ms-step');
         if (image.texture.key !== key) image.setTexture(key, '__BASE');
-        image.setY(base[i] + (low ? 0 : depth)).setAlpha(low ? 0.75 : 1);
+        image.setY(base[i] - STONE_UP + (low ? 2 : depth)).setAlpha(low ? 0.75 : 1);
       });
       if (!sunk || desk.held()) return;
       wet = true;
