@@ -13,6 +13,8 @@ import { isCurtain, isOff, type BlockId } from '../blocks';
 /** 곡마다 코드에서 더 곱할 크기(0~1). 파일 이름과 반복 구간은 public/sound/bgm/bgm.json이 정한다(곡을 다시 만들면 바뀜). */
 export interface BgmDef {
   volume?: number;
+  /** 틀 때마다 반복 구간 앞에서 시작한다(멈춘 자리를 기억하지 않음) */
+  fresh?: boolean;
 }
 
 /**
@@ -40,10 +42,14 @@ export interface SfxDef {
   otherScale?: number;
   /** 낼 때마다 빠르기를 0.95~1.05에서 고른다(자주 나는 소리) */
   vary?: boolean;
+  /** 끝맺음 소리: 부르면 맵 곡 위에 얹은 곡(전투)이 줄어 조용해진다 */
+  ends?: boolean;
 }
 
 /** 받을 효과음 묶음(public/sound/sfx/<이름>.json + 그 안 resources). 0.65MB를 넘으면 도박장·대장간 몫을 sfx_more로 나눈다(3-2). */
 export const SFX_SPRITES: readonly string[] = ['sfx'];
+/** 원정의 효과음 묶음. 깃발 창을 열거나 원정 맵에 들어올 때 받는다(engine.ts needSprite) */
+export const TRIP_SPRITE = 'trip';
 
 const STEP: SfxDef = { group: 'step', perWho: true, range: 6, othersMax: 3, vary: true };
 const GUN: SfxDef = { group: 'gun', mineMax: 2, othersMax: 6, whoGap: 40, range: 16, vary: true };
@@ -177,8 +183,8 @@ const SFX_LIST = {
   trip_great: ONE,
   trip_turn: ONE,
   trip_end: ONE,
-  trip_win: ONE,
-  trip_lose: ONE,
+  trip_win: { max: 1, ends: true },
+  trip_lose: { max: 1, ends: true },
   plain_rise: ONE,
   camp_in: ONE,
   camp_rest: ONE,
@@ -236,12 +242,12 @@ const BGM_LIST = {
   adv_ruin: {},
   boss: {},
   secret: {},
-  // 원정(2026-12-27): 평원, 늪, 전투, 강적, 군주, 쉼터. 파일이 오기 전에는 bgmForMap이 부르지 않는다
+  // 원정(2026-12-27): 맵 곡 둘, 전투, 강적, 군주, 쉼터
   trip_plain: {},
   trip_marsh: {},
-  trip_battle: {},
-  trip_elite: {},
-  trip_lord: {},
+  trip_battle: { fresh: true },
+  trip_elite: { fresh: true },
+  trip_lord: { fresh: true },
   trip_camp: {},
 } satisfies Record<string, BgmDef>;
 
@@ -249,6 +255,12 @@ export type BgmKey = keyof typeof BGM_LIST;
 export const BGM: Record<BgmKey, BgmDef> = BGM_LIST;
 
 
+
+/** 원정 맵의 곡 */
+const TRIP_BGM: Partial<Record<MapId, BgmKey>> = {
+  duskfield: 'trip_plain', goldpath: 'trip_plain', bramble: 'trip_plain', beasthill: 'trip_plain',
+  marshgate: 'trip_marsh', isleway: 'trip_marsh', blackpool: 'trip_marsh', wraithfen: 'trip_marsh',
+};
 
 /** 모험 지역 번호 → 지역 곡(sound-plan.md 1절 8~12번) */
 const ZONE_BGM: Record<number, BgmKey> = {
@@ -290,6 +302,7 @@ export function bgmForMap(id: MapId, night: boolean): BgmKey | null {
   if (id === 'inferno') return 'adv_fire';
   if (id === 'adv_gate') return 'adv_gate';
   if (isAdventure(id)) return isBossYard(id) ? 'boss' : zoneBgm(id);
+  if (TRIP_BGM[id]) return TRIP_BGM[id];
   if (id === 'farm' || id === 'snow' || MAPS[id].work || isHillMap(id)) return 'fields';
   if (id === 'casino') return 'casino';
   if (id === 'forest') return 'battlefield';

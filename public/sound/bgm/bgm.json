@@ -82,5 +82,42 @@
     "loopStart": 0.5,
     "loopEnd": 58.09425,
     "lufs": -20.0
+  },
+  "trip_plain": {
+    "file": "trip_plain.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 79.0455,
+    "lufs": -20.0
+  },
+  "trip_marsh": {
+    "file": "trip_marsh.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 67.092,
+    "lufs": -20.0
+  },
+  "trip_battle": {
+    "file": "trip_battle.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 64.5,
+    "lufs": -18.0,
+    "start": 5.071
+  },
+  "trip_elite": {
+    "file": "trip_elite.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 77.3,
+    "lufs": -18.0
+  },
+  "trip_lord": {
+    "file": "trip_lord.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 80.5,
+    "lufs": -17.5
+  },
+  "trip_camp": {
+    "file": "trip_camp.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 64.5,
+    "lufs": -21.0
   }
 }

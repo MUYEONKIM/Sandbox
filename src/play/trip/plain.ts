@@ -313,9 +313,11 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
   shell.whenClosed(() => {
     picking?.destroy();
     app.remove();
+    sound.overlay(null);
   });
+  sound.overlay('trip_camp');
   const mended = Object.entries(healed).filter(([, n]) => n > 0);
-  if (mended.length) sound.play('adv_heal');
+  sound.play(mended.length ? 'camp_rest' : 'camp_in');
   scene(mended.map(([id, n]) => `<span>${face(id)}<b class="good">+${n}</b></span>`).join(''));
   return windowOf(shell);
 }
@@ -354,7 +356,8 @@ export function openPlainNook(
           const got = await pick(what);
           if (!shell.modal.isOpen) return;
           if (got.gift) sound.play('item_drop');
-          else if (got.n > 0) sound.play('adv_heal');
+          else if (got.n > 0) sound.play('trip_heal');
+          else if (got.n < 0) sound.play('trip_hurt');
           show(
             what === 'a' ? event.got : event.passed,
             [],
@@ -368,6 +371,7 @@ export function openPlainNook(
         }
       };
   };
+  sound.play('nook_in');
   show(event[book.words.tones[who] ?? 'yo'], [event.a, event.b]);
   return windowOf(shell);
 }

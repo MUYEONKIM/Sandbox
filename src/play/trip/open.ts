@@ -1,4 +1,6 @@
 import type { PlayContext, PlayWindow } from '../../game/plays';
+import { TRIP_SPRITE } from '../../sound/catalog';
+import { sound } from '../../sound/engine';
 import { Modal } from '../../ui/modal';
 import { TripRun } from './run';
 import { tripShell } from './shell';
@@ -11,6 +13,7 @@ import { tripScreen, type TripScreen } from './ui';
 export function openTripWindow(ctx: PlayContext): PlayWindow {
   const shell = tripShell(ctx.root, '동료 원정', { help: 'trip', cover: (on) => ctx.host.cover(on) });
   const { modal, root, say } = shell;
+  sound.needSprite(TRIP_SPRITE);
   const leave = shell.button('그만두기', '이번 원정 그만두기', () => askQuit());
   leave.hidden = true;
   shell.above = () => quitAsk?.isOpen === true;
@@ -24,6 +27,8 @@ export function openTripWindow(ctx: PlayContext): PlayWindow {
       onPlace: (at) => {
         leave.hidden = at === 'pick' || at === 'end';
         if (leave.hidden) quitAsk?.close();
+        const kind = at === 'fight' && run!.s.kinds[run!.s.step];
+        sound.overlay(!kind ? null : kind === 'boss' ? 'trip_lord' : kind === 'elite' ? 'trip_elite' : 'trip_battle', kind ? 0.33 : undefined);
       },
       onGains: () => ctx.host.affinityChanged(),
     });
@@ -53,6 +58,7 @@ export function openTripWindow(ctx: PlayContext): PlayWindow {
     document.removeEventListener('visibilitychange', onHide);
     screen?.destroy();
     run?.close();
+    sound.overlay(null);
   });
 
   const start = async () => {
