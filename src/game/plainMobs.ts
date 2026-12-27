@@ -578,13 +578,14 @@ export class PlainMobs {
     return out;
   }
 
-  /** 비어 있지 않은 자리에 세운다. 이미 서 있는 것은 그대로 둔다. quiet가 아니면 서서히 나타난다 */
-  fill(gone: Partial<Record<string, number>>, now: number, me: Tile, quiet = false) {
+  /** 비어 있지 않은 자리에 세운다. 이미 서 있는 것은 그대로 둔다. quiet가 아니면 서서히 나타난다. always면 내가 그 터에 서 있어도 가장 먼 칸에 세운다 */
+  fill(gone: Partial<Record<string, number>>, now: number, me: Tile, quiet = false, always = false) {
     for (const pack of this.packs) {
       if (this.all.has(pack.spot) || (gone[pack.spot] ?? 0) > now) continue;
       const ground = this.groundOf(pack.spot);
       const free = quiet && ground.length === 1 ? ground : ground.filter((t) => cheb(t, me) >= CLEAR_OF_ME && !this.at(t) && (ground.length === 1 || !this.host.lit?.(t.x, t.y)));
       // 내가 그 터에 서 있으면 떠날 때까지 나오지 않는다. 처음 들어올 때 움직이지 않는 것은 바로 선다.
+      if (!free.length && always && ground.length) free.push([...ground].sort((a, b) => Math.hypot(b.x - me.x, b.y - me.y) - Math.hypot(a.x - me.x, a.y - me.y))[0]);
       if (!free.length) continue;
       this.add(pack, ground, free[Math.floor(Math.random() * free.length)], quiet);
     }
