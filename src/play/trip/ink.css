@@ -16,3 +16,4 @@
 .k-dust { --m: var(--img-ink-dust); }
 .k-pool { --m: var(--img-ink-pool); }
 .k-tick { --m: var(--img-ink-tick); }
+.k-pond { --m: var(--img-ink-pond); --h: 300%; --y: calc(var(--n) * 50%); }

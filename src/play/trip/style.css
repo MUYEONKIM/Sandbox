@@ -2,7 +2,7 @@
    전의 원정의 길과 끝 화면만 기울기(--lean)와 예전 색을 쓴다 */
 :host {
   --ink2: #17384a; --frost: #e4f1ef; --frost2: #c3dcda; --barley: #ffd04d; --barley2: #eba92b; --coral: #f0523c; --leaf: #a9bf6b; --leafy: #a9bf6b; --soft: #cdbda3;
-  --lean: -9deg; --unlean: 9deg;
+  --venom: #a4dc4c; --lean: -9deg; --unlean: 9deg;
   /* 글씨 뒤의 먹: 그림 위에서도 읽힌다 */
   --shade-text: 0 2px 0 var(--ink), 0 0 3px var(--ink), 0 0 8px var(--ink);
 }
@@ -23,8 +23,8 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 
 /* 조각들. 표식은 한 색 마스크라 글씨 색을 따른다(칸은 --p) */
 .g, .ic, .fx { display: inline-block; flex: none; background: currentColor; -webkit-mask: var(--sheet) var(--p) / var(--cells) no-repeat; mask: var(--sheet) var(--p) / var(--cells) no-repeat; }
-.g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 300%; }
-.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 300%; }
+.g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 400%; }
+.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 400%; }
 /* 작은 얼굴: 붓으로 문지른 모양으로 오린다 */
 .face { display: inline-block; flex: none; width: var(--s, 28px); height: var(--s, 28px); background: var(--umber) var(--img-faces) 0 0 / 600% 300% no-repeat; -webkit-mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; }
 .face.me { background-color: #b08d62; background-size: 214% auto; background-position: 44% 0; }
@@ -44,7 +44,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .way:active::before { background: #fff; }
 
 .w { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 17px; line-height: 1; } .w b { font-size: 1.12em; } .w .g { color: var(--g); }
-.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover { --g: var(--steel); }
+.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover { --g: var(--steel); } .w-poison { --g: var(--venom); } .w-sap, .w-less { --g: #c9b6d8; } .v .w-less b { color: #c9b6d8; }
 .tags { display: flex; gap: 7px; } .tags span { display: inline-flex; align-items: center; gap: 2px; font: 400 18px/1 var(--head); color: var(--bone); text-shadow: var(--shade-text); } .tags .g { color: var(--g); }
 
 /* 고르기: 여섯이 한 줄로 서고, 고른 둘만 빛을 받는다 */
@@ -98,6 +98,20 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .sil { position: absolute; inset: 0; background: #0b0807; opacity: 0; visibility: hidden; pointer-events: none; -webkit-mask: none 0 0 / 100% 100% no-repeat; mask: none 0 0 / 100% 100% no-repeat; } .shards .sil { visibility: visible; } .sil.flare { background: #f6ead6; }
 .shards { position: absolute; left: 0; bottom: 0; pointer-events: none; }
 .spot { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+/* 물에 선 적(wade): 발치에 어두운 물과 물결. 잠기면(under) 몸이 물 아래로 내려가 등과 눈만 남는다. --wade, --dip, --fly는 fight.ts size */
+.wade .art { clip-path: polygon(-80% -80%, 180% -80%, 180% calc(100% - var(--bow)), 100% calc(100% - var(--bow) * 1.00), 88% calc(100% - var(--bow) * 0.58), 75% calc(100% - var(--bow) * 0.25), 62% calc(100% - var(--bow) * 0.06), 50% calc(100% - var(--bow) * 0.00), 38% calc(100% - var(--bow) * 0.06), 25% calc(100% - var(--bow) * 0.25), 12% calc(100% - var(--bow) * 0.58), 0% calc(100% - var(--bow) * 1.00), -80% calc(100% - var(--bow))); } .wade .body { translate: 0 var(--wade); transition: translate .2s cubic-bezier(.2, .9, .3, 1); } .wade .ground { display: none; }
+/* --pool 웅덩이의 높이, --bow 물과 만나는 선이 앞으로 휜 만큼(ink-pond 가운뎃줄은 그 높이의 0.4375가 휘어 있다) */
+.pond { position: absolute; left: -15%; right: -15%; bottom: calc(var(--pool) * -.44); height: var(--pool); pointer-events: none; } .pond .deep { background: linear-gradient(#35565b, #12252b 38%, #091216 75%); opacity: .94; } .pond .ripple { --c: #9dbabb; opacity: .62; }
+.shore.k { inset: auto 0 calc(var(--bow) * -.72); height: calc(var(--bow) * 2.286); --c: #bcd3d3; opacity: .85; }
+#app[data-back=bg-fen] .pond .deep { background: #06121c; opacity: .36; }
+.wade .base { top: calc(100% + 4px); }
+.under .body { translate: 0 var(--dip); transition: translate .34s cubic-bezier(.5, 0, .8, .5); } .under .art { z-index: 1; } .under .body img { filter: brightness(.62) saturate(.7); } .under .spot { top: var(--dip); }
+.under .plan { translate: 0 var(--dip); } .under .base { opacity: .62; } .foe.under { cursor: default; } .foe.down .pond, .foe.down .shore { opacity: 0; transition: opacity .3s .2s; }
+.hover .body, .hover > .plan, .hover .shards, .hover .spot { translate: 0 var(--fly); } .hover .ground.k { inset: auto 14% -10px 18%; height: 22px; opacity: .55; }
+/* 처진 머리 */
+.body > .limp { position: absolute; inset: 0; visibility: hidden; transition: transform .42s cubic-bezier(.5, 0, .7, 1.3), visibility 0s .42s; } .droop .limp { visibility: visible; transform: rotate(var(--turn)); filter: brightness(.6) saturate(.7); transition: transform .42s cubic-bezier(.5, 0, .7, 1.3); }
+.droop .body > img:not(.limp) { position: relative; }
+.ail { display: inline-flex; font-size: .95em; color: var(--g); } .plan.lone .g { font-size: 1.5em; }
 /* 할 일: 먹 얼룩 위의 표식과 숫자 */
 .plan { position: absolute; z-index: 14; left: 50%; bottom: calc(100% + 10px); width: max-content; transform: translateX(-50%); white-space: nowrap; font-size: 30px; color: var(--bruise); --s: 30px; } .plan:empty { display: none; }
 .in-plan { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 16px; } .in-plan > :not(.k) { position: relative; } .blot.k { inset: 50% auto auto 50%; width: 176px; height: 112px; margin: -58px -88px; opacity: .92; }
@@ -117,7 +131,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .mate { position: relative; min-width: 0; }
 .halo.k { inset: -7px -8px 9px; opacity: 0; --c: var(--fire); } .mate.on .halo { opacity: 1; } .mate.may .halo { opacity: .5; --c: var(--moss); } .mate.may.to .halo { opacity: 1; --c: var(--leafy); }
 .mate .pic { position: absolute; inset: 0 0 20px; overflow: hidden; background: linear-gradient(#5b3a2e, #241a17); -webkit-mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; } .bust { position: absolute; left: 50%; top: 5%; width: var(--w); } .bust .pt { translate: calc(var(--x) * -1) calc(var(--hh) * var(--y)); }
-.tint, .mate .pic::after { content: ''; position: absolute; inset: 0; opacity: 0; } .tint { background: var(--blood); } .mate .pic::after { background: #17100d; transition: opacity .16s; } .mate.acted:not(.may) .pic::after { opacity: .58; } .mate.dead .pic::after { opacity: .84; } .mate.acted:not(.may) .nm, .mate.dead .nm { color: var(--ash); }
+.tint, .mate .pic::after { content: ''; position: absolute; inset: 0; opacity: 0; } .tint { background: var(--blood); } .tint.venom { background: #6fae22; } .mate .pic::after { background: #17100d; transition: opacity .16s; } .mate.acted:not(.may) .pic::after { opacity: .58; } .mate.dead .pic::after { opacity: .84; } .mate.acted:not(.may) .nm, .mate.dead .nm { color: var(--ash); }
 .mate .nm { position: absolute; left: 6px; bottom: 17px; font-size: 22px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; text-shadow: var(--shade-text); } .mate .hp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 15px; } .mate .hp.low { --live: var(--fire); }
 .in { position: absolute; z-index: 2; right: 3px; top: 1px; font: 400 30px/1 var(--head); color: var(--bruise); text-shadow: var(--shade-text); } .in:empty { display: none; } .in.fatal { color: #ff5a3c; font-size: 36px; }
 .mate .tags { position: absolute; z-index: 2; left: 3px; top: 3px; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -139,7 +153,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .top { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } /* 효과의 그림을 미리 읽어 두는 점 */
 .preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: .01; } .bit { position: absolute; display: grid; place-items: center; } .bit > * { grid-area: 1 / 1; } .bit > .k { position: absolute; }
 .fx { position: absolute; inset: 0; width: auto; height: auto; background: var(--c, var(--ink)); --sheet: var(--img-ink-fx); --cells: 300% 300%; }
-.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; }
+.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; } .num.sick { color: #b9ec62; } .num.weary { color: #d6c4e6; }
 .hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 70% at 50% 45%, transparent 40%, rgb(120 14 8 / 85%)); }
 
 /* 큰 기술과 군주의 등장: 굵은 획 셋 위로 들어온다. 승리와 패배도 여기 */
@@ -147,7 +161,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 #cut .w0, #cut .w1, #cut .w2 { inset: 20% -14% auto -14%; height: 58%; animation: band var(--t) both; } #cut .w1 { top: 26%; height: 48%; animation-delay: .04s; } #cut .w2 { top: 33%; height: 36%; animation-delay: .08s; }
 #cut .big { position: absolute; right: 4%; top: 4%; height: 88%; -webkit-mask-image: linear-gradient(#000 80%, transparent 94%); mask-image: linear-gradient(#000 80%, transparent 94%); animation: slide var(--t) both; }
 #cut .txt { position: absolute; left: 7%; top: 40%; animation: name var(--t) both; } #cut .txt > b { display: block; font-size: 112px; line-height: 1; white-space: nowrap; text-shadow: 0 4px 0 var(--ink), 0 0 16px var(--ink); } #cut .txt p, #cut .said { margin-top: 10px; font-size: 25px; line-height: 1.2; text-shadow: var(--shade-text); }
-#cut .said { display: flex; align-items: center; gap: 10px; max-width: 44vw; --s: 48px; } #cut.lord .big { top: -3%; height: 118%; right: 2%; } #cut.lord .txt > b { font-size: 84px; }
+#cut .said { display: flex; align-items: center; gap: 10px; max-width: 44vw; --s: 48px; } #cut.lord .big { top: -3%; height: 118%; right: 2%; } #cut.lord .txt > b { font-size: 84px; } #cut.many .big { top: 1%; height: 106%; }
 @keyframes band { 0% { transform: rotate(-5deg); clip-path: inset(0 100% 0 0); animation-timing-function: cubic-bezier(.1, .9, .2, 1); } 18%, 84% { transform: rotate(-5deg); clip-path: inset(0); animation-timing-function: ease-in; } 100% { transform: rotate(-5deg); clip-path: inset(0 0 0 100%); } }
 @keyframes slide { 0%, 4% { transform: translateX(120px) scale(1.12); opacity: 0; animation-timing-function: cubic-bezier(.1, .9, .2, 1); } 26% { transform: none; opacity: 1; } 82% { transform: translateX(-14px); opacity: 1; animation-timing-function: ease-in; } 100% { transform: translateX(-160px) scale(1.08); opacity: 0; } }
 @keyframes name { 0%, 12% { transform: scale(1.9) rotate(-5deg); opacity: 0; animation-timing-function: cubic-bezier(.1, .9, .2, 1); } 32% { transform: rotate(-5deg); opacity: 1; } 84% { transform: translateX(10px) rotate(-5deg); opacity: 1; animation-timing-function: ease-in; } 100% { transform: translateX(80px) rotate(-5deg); opacity: 0; } }
@@ -185,7 +199,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
   .plan { font-size: 26px; --s: 26px; } .plan b { font-size: 32px; } .blot.k { width: 154px; height: 98px; margin: -51px -77px; } .plan.big b { font-size: 40px; } .plan.big .blow .g { font-size: 32px; } .plan.big .blot { width: 182px; height: 152px; margin: -80px -91px; } .plan.big .blot:first-child { width: 220px; height: 184px; margin: -96px -110px; }
   .fight > .plan { left: 10px; top: calc(82px + env(safe-area-inset-top)); transform: none; }
   .lordbar { left: 14px; top: calc(12px + env(safe-area-inset-top)); width: 208px; } .lordbar .back { inset: -24px -70px -22px -40px; } .lordbar > b { font-size: 31px; } .lordbar .hp { height: 17px; } .lordbar .hp em { font-size: 24px; right: 18px; } .lordbar .tags { position: absolute; left: 0; margin-top: 5px; }
-  #cut .w0 { top: 26%; height: 41%; } #cut .w1 { top: 30%; height: 34%; } #cut .w2 { top: 35%; height: 26%; } #cut .w0, #cut .w1, #cut .w2 { left: -12%; right: -60%; } #cut .big { height: 58%; right: -28%; top: 18%; max-width: none; } #cut[data-tone=smith]:not(.lord) .big { right: -4%; } #cut .txt { left: 5%; top: 49%; } #cut .txt > b { font-size: 72px; } #cut .txt p, #cut .said { font-size: 22px; } #cut .said { max-width: 88vw; --s: 40px; } #cut.lord .big { height: 82%; right: -20%; top: 2%; } #cut.lord .txt { top: 54%; } #cut.lord .txt > b { font-size: 50px; }
+  #cut .w0 { top: 26%; height: 41%; } #cut .w1 { top: 30%; height: 34%; } #cut .w2 { top: 35%; height: 26%; } #cut .w0, #cut .w1, #cut .w2 { left: -12%; right: -60%; } #cut .big { height: 58%; right: -28%; top: 18%; max-width: none; } #cut[data-tone=smith]:not(.lord) .big { right: -4%; } #cut .txt { left: 5%; top: 49%; } #cut .txt > b { font-size: 72px; } #cut .txt p, #cut .said { font-size: 22px; } #cut .said { max-width: 88vw; --s: 40px; } #cut.lord .big { height: 82%; right: -20%; top: 2%; } #cut.many .big { height: 69%; right: -1%; top: 3%; } #cut.lord .txt { top: 54%; } #cut.lord .txt > b { font-size: 50px; }
   #cut.verdict .w0 { inset: 30% -10% auto; height: 150px; } #cut.verdict .w1 { inset: calc(30% + 112px) 12% auto; height: 18px; } #cut.verdict > b { top: calc(30% + 28px); font-size: 84px; }
   .fin { grid-template: 1fr auto / 1fr; } .fin .cast { overflow: hidden; } .fin .pt { --w: 66vw; bottom: auto; top: 10%; } .fin .pt:first-child { left: -8%; } .fin .pt:last-child { right: -8%; top: 13%; } .fin .sum { padding: 14px 20px 20px; background: var(--ink); } .fin h2 { font-size: 30px; } .said { margin: 8px 0; font-size: 15px; --s: 38px; } .trail { --s: 30px; gap: 3px; margin-bottom: 8px; } .trail span { height: 38px; } .fin dl { gap: 18px; margin-bottom: 8px; } .fin dd { font-size: 24px; --s: 26px; } .fin .go { width: 100%; margin-top: 12px; }
 }

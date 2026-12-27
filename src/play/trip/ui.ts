@@ -1,7 +1,7 @@
 import { sound } from '../../sound/engine';
 import type { SfxKey } from '../../sound/catalog';
 import { TripError } from '../../net/trip';
-import { fightScreen, LORD, type FightScreen } from './fight';
+import { fightScreen, type FightScreen } from './fight';
 import { ink, INK_ART } from './ink';
 import { COMMANDS, commandsOf, GLYPH, load, src, tripKit } from './kit';
 import type { TripRun } from './run';
@@ -82,6 +82,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   let backNow = '';
   function go(at: string, back?: string) {
     app.dataset.at = at;
+    if (back) app.dataset.back = back;
     if (!dead) options.onPlace(at);
     if (!back || back === backNow) return;
     backNow = back;
@@ -192,7 +193,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     const pts = at.map(([x, y]) => `${x},${y}`);
     const mark = (i: number) => (i < s.step ? icon(`m_${s.kinds[i]}`) : i === s.step ? (opts.length > 1 ? '' : icon(`m_${opts[0]}`)) : i === 7 ? icon('m_boss') : i === 6 ? icon('m_rest') : '');
     const now = s.step >= 6 ? 2 : s.step >= 3 ? 1 : 0;
-    screen.innerHTML = `<section class="road ${tall ? 'tall' : 'wide'}"><div class="panes">${['day', 'dusk', 'night'].map((d, i) => `<div class="pane ${i === now ? 'here' : ''}"><img src="${src(`way-${d}`)}" alt=""></div>`).join('')}<img class="lord" src="${src(`foe-${LORD}`)}" alt="">
+    screen.innerHTML = `<section class="road ${tall ? 'tall' : 'wide'}"><div class="panes">${['day', 'dusk', 'night'].map((d, i) => `<div class="pane ${i === now ? 'here' : ''}"><img src="${src(`way-${d}`)}" alt=""></div>`).join('')}<img class="lord" src="${src(`foe-${R.rules.packs.boss[0][0]}`)}" alt="">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.join(' ')}"/><polyline class="done" points="${pts.slice(0, s.step + 1).join(' ')}"/></svg>
       ${at.map(([x, y], i) => `<div class="stop ${i < s.step ? 'past' : i === s.step ? 'now' : ''}" style="left:${x}%;top:${y}%"><span></span>${mark(i)}${i === s.step ? `<div class="us">${s.party.map((p) => face(p.id)).join('')}</div>` : ''}</div>`).join('')}</div>
       <div class="foot"><div class="crew">${s.party.map((h) => `<div data-tone="${h.id}">${face(h.id, low(h) ? 2 : 0)}<span><small>${name(h.id)}<b>${h.hp}</b></small>${bar(h)}</span></div>`).join('')}</div>

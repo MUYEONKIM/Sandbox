@@ -7,7 +7,7 @@ import type { TripRun } from './run';
 /** 묶음에서 한 칸을 고르는 CSS 변수(붓 표식은 한 색 마스크다) */
 export const maskAt = (i: number, cols: number, rows: number) => `--p:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
 /** 작은 표식(states.webp). 색은 글씨 색을 따른다 */
-const G = (i: number) => `<i class="g" style="${maskAt(i, 5, 3)}" aria-hidden="true"></i>`;
+const G = (i: number) => `<i class="g" style="${maskAt(i, 5, 4)}" aria-hidden="true"></i>`;
 export const GLYPH: Record<string, string> = Object.fromEntries(Object.entries(Art.states).map(([k, i]) => [k, G(i)]));
 
 /** 전투의 명령 넷. 사람마다 기술 셋이 앞의 셋에 하나씩 맞는다 */
@@ -77,7 +77,7 @@ export function tripKit(R: TripRun) {
     const g = R.gift(id);
     return g.skill ? `<span class="plus">${icon(g.skill)}${GLYPH.boost}</span>` : icon(id);
   };
-  const itemIcon = (id: string) => `<i class="ic st" style="${maskAt(Art.states[id] ?? Art.states.salve, 5, 3)}"></i>`;
+  const itemIcon = (id: string) => `<i class="ic st" style="${maskAt(Art.states[id] ?? Art.states.salve, 5, 4)}"></i>`;
   /** mood: 0 보통, 1 웃음, 2 힘듦. 나는 전투 아래 칸과 같은 그림에서 머리만 보인다 */
   const face = (id: string, mood = 0) => (id === 'me' ? `<i class="face me" style="background-image:url(${src('me')})"></i>` : `<i class="face" data-tone="${id}" style="${cell(CREW.indexOf(id) + mood * 6, 6, 3)}"></i>`);
   const stand = (id: string, mood = '') => `<div class="pt" data-id="${id}"><img src="${src(id)}" alt="" draggable="false">${id === 'me' ? '' : `<i class="mood" ${mood ? `data-mood="${mood}" style="background-image:url(${src(`mood-${id}`)})"` : ''}></i>`}</div>`;
@@ -98,12 +98,13 @@ export function tripKit(R: TripRun) {
   const low = (h: Hp) => h.hp / h.max < 0.35;
   const bar = (h: Hp) => hpLine(h.hp / h.max);
 
-  /** 기술의 숫자: 가장 큰 것 하나(main)와 나머지 */
-  function numbers(id: string) {
+  /** 기술의 숫자: 가장 큰 것 하나(main)와 나머지. sap은 빠진 힘(0 아래)이고 그만큼 준 피해를 보인다 */
+  function numbers(id: string, sap = 0) {
     const k = R.skill(id);
     const out: string[] = [];
-    const add = (g: string, n: number | string) => out.push(`<span class="w w-${g}">${GLYPH[g]}${n === '' ? '' : `<b>${n}</b>`}</span>`);
-    if (k.dmg) add('hit', k.hits > 1 ? `${k.dmg}×${k.hits}` : k.dmg);
+    const add = (g: string, n: number | string) => out.push(`<span class="w w-${g}">${GLYPH[g.split(' ')[0]]}${n === '' ? '' : `<b>${n}</b>`}</span>`);
+    const dmg = sap < 0 ? Math.max(1, k.dmg + sap) : k.dmg;
+    if (k.dmg) add(sap < 0 ? 'hit w-less' : 'hit', k.hits > 1 ? `${dmg}×${k.hits}` : dmg);
     if (k.heal) add('heal', k.heal);
     if (k.shield) add('guard', k.shield);
     if (k.boost) add('boost', `+${k.boost}`);
