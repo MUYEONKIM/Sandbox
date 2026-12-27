@@ -8,7 +8,11 @@ export function aimFoe(R: TripRun): number {
   const foes = R.fight!.foes;
   const live = R.reach();
   if (!live.length) return -1;
-  const big = live.filter((i) => foes[i].brk > 0);
+  // 겹빛이 있는 판: 장막을 두른 큰 공격도 빛을 모아 끊는다. 이미 빛이 모이던 적을 이어서 노린다
+  const lit = (i: number) => (R.glow(i)?.need.length ? R.glow(i)!.lit.length : 0);
+  const most = Math.max(...live.map(lit));
+  if (most) return live.find((i) => lit(i) === most)!;
+  const big = live.filter((i) => foes[i].brk > 0 || (R.glow(i) && !foes[i].broken && R.moveOf(foes[i]).t === 'big'));
   const left = (f: TripFoe) => f.hp + f.shield;
   return (big.length ? big : live).reduce((a, b) => (left(foes[b]) < left(foes[a]) ? b : a));
 }
