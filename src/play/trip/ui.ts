@@ -82,6 +82,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   let backNow = '';
   function go(at: string, back?: string) {
     app.dataset.at = at;
+    if (back) app.dataset.back = back;
     if (!dead) options.onPlace(at);
     if (!back || back === backNow) return;
     backNow = back;

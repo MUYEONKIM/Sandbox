@@ -185,9 +185,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const slots = plain ? 4 : 3;
   const LORD_BAR = `<div class="lordbar">${ink('wide', 1, '', 'back')}<b>${R.rules.foes[f0.foes[0].kind].name}</b>${hpLine(1)}<div class="tags"></div></div><div class="plan"></div>`;
   const mask = (n: string) => `-webkit-mask-image:url(${src(n)});mask-image:url(${src(n)})`;
-  /** 물결: 어두운 물 얼룩과 그 위의 붓 몇 줄 */
-  const water = (i: number) => `<div class="pond">${ink('face', i, '', 'deep')}${ink('stroke', i, '', 'r1')}${ink('stroke', i + 3, '', 'r2')}</div>`;
-  const shore = (i: number) => `<div class="pond front">${ink('stroke', i + 1, '', 'r3')}${ink('stroke', i + 4, '', 'r4')}</div>`;
+  /** 발치의 물: 몸 뒤의 웅덩이와 물결, 몸과 물이 만나는 선을 따라 휜 물띠(ink-pond의 세 줄). 둘째부터는 좌우를 뒤집어 같은 모양이 나란히 서지 않게 한다 */
+  const turned = (i: number) => (i % 2 ? 'transform:scaleX(-1)' : '');
+  const water = (i: number) => `<div class="pond">${ink('pond', 0, turned(i), 'deep')}${ink('pond', 2, turned(i), 'ripple')}</div>`;
+  const shore = (i: number) => ink('pond', 1, turned(i), 'shore');
   const wets0 = f0.foes.map((_, i) => !boss && !!kindOf(i).water);
   /** 처지는 머리: 같은 그림에서 머리 하나를 잘라 뒤에 두고 돌린다. 남은 몸은 그 자리가 뚫린다 */
   const limp = (kind: string) => {
@@ -353,6 +354,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       b.style.bottom = `${Math.round(lift)}px`;
       const { kind } = f0.foes[i];
       if (wets0[i]) {
+        b.style.setProperty('--pool', `${Math.round(wide * 0.25)}px`);
+        b.style.setProperty('--bow', `${Math.round(wide * 0.06)}px`);
         b.style.setProperty('--wade', `${Math.round(h * 0.05)}px`);
         b.style.setProperty('--dip', `${Math.round(h * (1 - (Art.peek[kind] ?? 0.3)))}px`);
       } else if (Art.hover[kind]) b.style.setProperty('--fly', `${Math.round(h * -Art.hover[kind])}px`);
@@ -389,6 +392,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       place(i, big, x, Math.max(60, Math.min(lift * H + 60, H - big - (x > 0.55 ? (tall ? 168 : 112) : tall ? 112 : 104))));
       // 겹쳐도 이름과 할 일은 모든 몸 위에 보인다(.plan, .base의 z-index): 앞뒤는 몸에만 준다
       $('.art', foes[i]).style.zIndex = String(10 - Math.round(lift * 10));
+      // 물띠는 제 몸 바로 앞이라 앞에 선 적은 덮지 않는다
+      if (wets0[i]) $('.shore', foes[i]).style.zIndex = $('.art', foes[i]).style.zIndex;
     });
   }
 

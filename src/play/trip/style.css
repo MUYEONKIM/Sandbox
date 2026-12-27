@@ -99,12 +99,14 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .shards { position: absolute; left: 0; bottom: 0; pointer-events: none; }
 .spot { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 /* 물에 선 적(wade): 발치에 어두운 물과 물결. 잠기면(under) 몸이 물 아래로 내려가 등과 눈만 남는다. --wade, --dip, --fly는 fight.ts size */
-.wade .art { clip-path: inset(-80% -80% 0); } .wade .body { translate: 0 var(--wade); transition: translate .2s cubic-bezier(.2, .9, .3, 1); } .wade .ground { display: none; }
-.pond { position: absolute; left: -8%; right: -8%; bottom: -20px; height: 44px; pointer-events: none; } .pond.front { z-index: 12; bottom: -12px; height: 24px; }
-.pond .deep { inset: -10px 0 -8px; --c: #0c1a20; opacity: .82; } .pond .r1 { inset: 0 2% 30px 16%; --c: #7f9da1; opacity: .5; } .pond .r2 { inset: 34px 18% -4px 6%; --c: #7f9da1; opacity: .42; }
-.pond .r3 { inset: 2px 12% 10px 4%; --c: #a9c3c6; opacity: .62; } .pond .r4 { inset: 13px 2% 1px 26%; --c: #8fb0b4; opacity: .5; }
+.wade .art { clip-path: polygon(-80% -80%, 180% -80%, 180% calc(100% - var(--bow)), 100% calc(100% - var(--bow) * 1.00), 88% calc(100% - var(--bow) * 0.58), 75% calc(100% - var(--bow) * 0.25), 62% calc(100% - var(--bow) * 0.06), 50% calc(100% - var(--bow) * 0.00), 38% calc(100% - var(--bow) * 0.06), 25% calc(100% - var(--bow) * 0.25), 12% calc(100% - var(--bow) * 0.58), 0% calc(100% - var(--bow) * 1.00), -80% calc(100% - var(--bow))); } .wade .body { translate: 0 var(--wade); transition: translate .2s cubic-bezier(.2, .9, .3, 1); } .wade .ground { display: none; }
+/* --pool 웅덩이의 높이, --bow 물과 만나는 선이 앞으로 휜 만큼(ink-pond 가운뎃줄은 그 높이의 0.4375가 휘어 있다) */
+.pond { position: absolute; left: -15%; right: -15%; bottom: calc(var(--pool) * -.44); height: var(--pool); pointer-events: none; } .pond .deep { background: linear-gradient(#35565b, #12252b 38%, #091216 75%); opacity: .94; } .pond .ripple { --c: #9dbabb; opacity: .62; }
+.shore.k { inset: auto 0 calc(var(--bow) * -.72); height: calc(var(--bow) * 2.286); --c: #bcd3d3; opacity: .85; }
+#app[data-back=bg-fen] .pond .deep { background: #06121c; opacity: .36; }
+.wade .base { top: calc(100% + 4px); }
 .under .body { translate: 0 var(--dip); transition: translate .34s cubic-bezier(.5, 0, .8, .5); } .under .art { z-index: 1; } .under .body img { filter: brightness(.62) saturate(.7); } .under .spot { top: var(--dip); }
-.under .plan { translate: 0 var(--dip); } .under .base { opacity: .62; } .foe.under { cursor: default; } .foe.down .pond { opacity: 0; transition: opacity .3s .2s; }
+.under .plan { translate: 0 var(--dip); } .under .base { opacity: .62; } .foe.under { cursor: default; } .foe.down .pond, .foe.down .shore { opacity: 0; transition: opacity .3s .2s; }
 .hover .body, .hover > .plan, .hover .shards, .hover .spot { translate: 0 var(--fly); } .hover .ground.k { inset: auto 14% -10px 18%; height: 22px; opacity: .55; }
 /* 처진 머리 */
 .body > .limp { position: absolute; inset: 0; visibility: hidden; transition: transform .42s cubic-bezier(.5, 0, .7, 1.3), visibility 0s .42s; } .droop .limp { visibility: visible; transform: rotate(var(--turn)); filter: brightness(.6) saturate(.7); transition: transform .42s cubic-bezier(.5, 0, .7, 1.3); }
