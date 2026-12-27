@@ -2091,6 +2091,8 @@ const NAMES = [
   'land/fo-pack-x',
   'land/fo-shrine',
   'land/fo-shrine-x',
+  'land/fo-root',
+  'land/fo-root-x',
   'land/fo-snag',
   'land/fo-snag-x',
   'land/fo-spring',

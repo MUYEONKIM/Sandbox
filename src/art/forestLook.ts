@@ -65,10 +65,12 @@ function leaf(sx: number, sy: number, share: number, fall: readonly number[]) {
 const look = (t: Tones, rim: readonly number[], crag: readonly number[]): HillLook => ({
   ground({ gx, gy, sx, sy, h, level, near, foot, path, wide, fine, stone, grass, dirt, built, court, out }) {
     if (built) {
-      // 솟은 뿌리의 등: 길게 갈라진 껍질과 이끼
-      if (soft(gx, gy, 1.7, 41) > 0.56 && h > 0.2) return shade(pick(t.moss, fine * 0.7 + h * 0.3), 1.06);
-      const groove = hash2(Math.floor((sx + sy * 2) / 5), Math.floor((sy - sx) / 26));
-      return groove > 0.8 ? 0x2b2622 : shade(pick(BARK, groove * 1.2), 0.94 + h * 0.14);
+      // 이끼 낀 둔덕: 이끼 사이로 둥글게 휘어 도는 뿌리가 드러난다.
+      const bend = soft(gx, gy, 2.6, 41) * 9 + soft(gx, gy, 0.9, 43) * 1.1;
+      const vein = Math.abs((bend % 1) - 0.5);
+      if (vein < 0.13) return vein > 0.09 ? 0x25211c : shade(pick(BARK, vein * 9), vein < 0.04 ? 1.2 : 1);
+      const c = sprig(sx, sy, 0.6, false, t);
+      return c >= 0 ? c : shade(pick(t.moss, fine * 0.6 + wide * 0.3 + (h - 0.5) * 0.24 + 0.08), 1.1);
     }
     if (court) {
       const c = ring(gx - court.x, gy - court.y, court.r, h, SLAB, JOINT, 0x9b9f94);
@@ -86,7 +88,7 @@ const look = (t: Tones, rim: readonly number[], crag: readonly number[]): HillLo
       // 밝은 흙길: 가장자리는 이끼가 파고들고 잎이 흩어져 있다.
       const inside = dirt ? 0.4 : path;
       if (inside > 0.2 || h < 0.35 + inside * 3) {
-        const f = leaf(sx, sy, inside < 0.35 ? 0.34 : 0.15, t.fall);
+        const f = leaf(sx, sy, inside < 0.35 ? 0.4 : 0.2, t.fall);
         if (f >= 0) return f;
         if (hash2(sx >> 1, sy) > 0.987) return shade(t.road[0], 1.16);
         return shade(pick(t.road, fine * 0.55 + hash2(sx >> 1, sy) * 0.45), inside < 0.22 ? 0.88 : 1);
@@ -121,7 +123,6 @@ const look = (t: Tones, rim: readonly number[], crag: readonly number[]): HillLo
     broken: true,
     crag,
     joint: 0x1f211d,
-    built: { kind: 'bark', colors: BARK, joint: 0x241f1b, cap: 0x7b6c5c },
   },
   stairs: [0x868a80, 0x787c73, 0x94988d],
   rim,
@@ -135,7 +136,7 @@ export const forestGate = look({
   moss: [0x2b4527, 0x34522d, 0x3e6034, 0x4a703d],
   blade: 0x78a052,
   glade: [0x3c6233, 0x467039, 0x528042, 0x62924c],
-  road: [0xa08a63, 0xaa946c, 0x958059, 0xb49e76],
+  road: [0x8a8474, 0x958f7f, 0x807a6b, 0xa09a89],
   fall: [0xb9803c, 0xc99a4a, 0x9a6433, 0x8a8a44],
   strewn: 0.16,
   mossy: 0.4,
@@ -145,8 +146,8 @@ export const forestGlade = look({
   loam: [0x1f2826, 0x26302d, 0x2d3834, 0x35413c],
   moss: [0x234239, 0x2b4f43, 0x345d4d, 0x3f6d59],
   blade: 0x7fb492,
-  glade: [0x3a7358, 0x458264, 0x529271, 0x66a681],
-  road: [0x9b8f72, 0xa5997b, 0x908468, 0xb0a486],
+  glade: [0x4c8f6c, 0x5a9f7a, 0x6bb08a, 0x85c49e],
+  road: [0x858a80, 0x90958a, 0x7b8077, 0x9ca196],
   fall: [0x8f9a5a, 0xb09a58, 0x7a8450, 0x9c7a48],
   strewn: 0.1,
   mossy: 0.36,
@@ -157,7 +158,7 @@ export const forestThorn = look({
   moss: [0x3a4426, 0x454f2c, 0x515c33, 0x5f6b3c],
   blade: 0x93994f,
   glade: [0x4b5a31, 0x576738, 0x647540, 0x74864b],
-  road: [0xa98a66, 0xb3946f, 0x9d7f5c, 0xbd9f7a],
+  road: [0x91857a, 0x9c9084, 0x867b70, 0xa89c8f],
   fall: [0xa56a38, 0xb98848, 0x85522c, 0x8a7a3c],
   strewn: 0.2,
   mossy: 0.5,
@@ -168,7 +169,7 @@ export const forestOld = look({
   moss: [0x5a3320, 0x6b3b22, 0x7c4526, 0x8d512b],
   blade: 0xc9803a,
   glade: [0x4a4a2a, 0x565632, 0x63633a, 0x727244],
-  road: [0xb09a78, 0xbaa482, 0xa48e6c, 0xc4ae8c],
+  road: [0x968c85, 0xa19790, 0x8b817b, 0xada39b],
   fall: [0xd9622a, 0xe88a35, 0xb9461f, 0xf0a94a],
   strewn: 0.62,
   mossy: 0.3,

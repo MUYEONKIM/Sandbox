@@ -78,7 +78,7 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
     { to: 'rootgate', name: '뿌리 어귀', at: [30, 0.5], lift: 60, gate: 'forest', marks: [['ruin/ms-lamp-a', 27, 1], ['ruin/ms-lamp-b', 32, 1]] },
   ],
   rootgate: [
-    { to: 'wraithfen', name: '망령의 늪', at: [29, 59.5], lift: 60, marks: [['ruin/pl-post', 26, 58], ['ruin/pl-post', 31, 58]] },
+    { to: 'wraithfen', name: '망령의 늪', at: [29, 59.5], lift: 60, gate: 'forest', marks: [['ruin/pl-post', 26, 58], ['ruin/pl-post', 31, 58]] },
     { to: 'gladeway', name: '달빛 빈터', at: [0.5, 21], lift: 60, marks: [['ruin/pl-post', 1, 18], ['ruin/pl-post', 1, 23]] },
     { to: 'thornway', name: '가시 골짜기', at: [39, 0.5], lift: 60, marks: [['ruin/pl-post', 36, 1], ['ruin/pl-post', 41, 1]] },
   ],
@@ -93,8 +93,8 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
     { to: 'oldgrove', name: '고목의 뜰', at: [0.5, 12.5], lift: 60, marks: [['ruin/pl-post', 1, 10], ['ruin/pl-post', 1, 14]] },
   ],
   oldgrove: [
-    { to: 'gladeway', name: '달빛 빈터', at: [18.5, 57.5], lift: 60, marks: [['ruin/pl-post', 16, 56], ['ruin/pl-post', 20, 56]] },
-    { to: 'thornway', name: '가시 골짜기', at: [59.5, 33.5], lift: 60, marks: [['ruin/pl-post', 58, 31], ['ruin/pl-post', 58, 35]] },
+    { to: 'gladeway', name: '달빛 빈터', at: [18.5, 62.5], lift: 60, marks: [['ruin/pl-post', 16, 61], ['ruin/pl-post', 20, 61]] },
+    { to: 'thornway', name: '가시 골짜기', at: [59.5, 38.5], lift: 60, marks: [['ruin/pl-post', 58, 36], ['ruin/pl-post', 58, 40]] },
   ],
 };
 
@@ -126,7 +126,7 @@ const POSTS: Partial<Record<MapId, readonly HillSign[]>> = {
   rootgate: [post(31, 28, [[-1, 0], '달빛 빈터'], [[1, -1], '가시 골짜기'], [[-0.4, 1], '망령의 늪'])],
   gladeway: [post(41, 42, [[1, 0.4], '뿌리 어귀'], [[0.3, -1], '가시 골짜기'], [[-1, -1], '고목의 뜰'])],
   thornway: [post(27, 53, [[0, 1], '뿌리 어귀'], [[-1, 0], '달빛 빈터'], [[1, -1], '고목의 뜰'])],
-  oldgrove: [post(27, 44, [[-1, 1], '달빛 빈터'], [[1, -0.4], '가시 골짜기'])],
+  oldgrove: [post(27, 49, [[-1, 1], '달빛 빈터'], [[1, -0.4], '가시 골짜기'])],
 };
 
 const POST_SPRITE: SpriteName = 'town/way-post';

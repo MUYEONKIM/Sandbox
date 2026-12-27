@@ -1,12 +1,12 @@
 import type { HillMap } from '../game/hillMaps';
 import type { Hill } from '../game/terrain';
-import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
+import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { MIST_SCALE, mistFrame } from './mist';
 import { soft } from './plainLook';
 
 /**
- * 숲의 그늘과 달빛 줄기 한 장(2026-12-27, hillMaps.ts shade). 안개(mist.ts)와 같은 틀과 크기로 굽고 부드럽게 키워 깐다.
- * 맵 가장자리와 나무 사이는 어둡고, 길과 빛버섯 둘레는 밝다. 달빛은 빈터에 둥글게 고이고 오른쪽 위에서 비스듬히 내려온다.
+ * 숲의 그늘 한 장(2026-12-27, hillMaps.ts shade). 안개(mist.ts)와 같은 틀과 크기로 굽고 부드럽게 키워 깐다.
+ * 맵 가장자리와 나무 사이는 어둡고, 길과 빛버섯과 달빛 자리는 밝다. 달빛 줄기는 한 번 구운 그림(paintBeam)을 자리마다 세운다.
  * 들어갈 때와 화면을 돌릴 때만 굽는다. 매 프레임 하는 일은 없다.
  */
 const FADE = 300;
@@ -42,8 +42,9 @@ function cells(data: HillMap, hill: Hill, size: number) {
           far = Math.min(far, Math.hypot(px - ax - t * dx, py - ay - t * dy));
         }
       }
-      let v = 0.12 + 0.88 * step(1.2, 8, far);
-      for (const [bx, by, r] of data.shade!.beams) v *= 0.1 + 0.9 * step(r * 0.7, r * 1.5, Math.hypot(px - bx, py - by));
+      const lane = data.shade!.lane ?? 0.12;
+      let v = lane + (1 - lane) * step(1.2, 8, far);
+      for (const [bx, by, r] of data.shade!.beams) v *= 0.04 + 0.96 * step(r * 0.8, r * 1.35, Math.hypot(px - bx, py - by));
       for (const lamp of lights) v *= 0.35 + 0.65 * step(1.5, 4, Math.hypot(px - lamp.x - 0.5, py - lamp.y - 0.5));
       raw[x + y * n] = v;
     }
@@ -73,13 +74,7 @@ export function paintShade(data: HillMap, hill: Hill, size: number, r: number): 
   const field = made.get(data) ?? cells(data, hill, size);
   made.set(data, field);
   const { raw, n } = field;
-  const { color, amount, moon, beams } = data.shade!;
-  // 달빛마다 화면의 바닥 자리와 반지름(px)
-  const spots = beams.map(([x, y, reach]) => {
-    const at = turnPoint(x, y, r, size);
-    const p = projectView(at.x, at.y);
-    return { x: p.x, y: p.y - hill.levelAt(Math.floor(x), Math.floor(y)) * 18, w: reach * 21 };
-  });
+  const { color, amount } = data.shade!;
   const back = (4 - r) % 4;
   for (let y = 0; y < height; y++) {
     const wy = top + (y + 0.5) * MIST_SCALE;
@@ -98,31 +93,51 @@ export function paintShade(data: HillMap, hill: Hill, size: number, r: number): 
       const at = i + j * n;
       const dark = (raw[at] * (1 - a) + raw[at + 1] * a) * (1 - b) + (raw[at + n] * (1 - a) + raw[at + n + 1] * a) * b;
       const drift = 0.8 + soft(p.x + 200, p.y + 200, 6, 3) * 0.4;
-      let alpha = Math.min(0.92, dark * drift) * amount * Math.min(1, (Math.min(x + 0.5, width - x - 0.5) * MIST_SCALE) / FADE) * ey;
-      // 달빛: 바닥에 고인 타원과, 거기서 오른쪽 위로 비스듬히 오르며 옅어지는 줄기
-      let glow = 0;
-      for (const s of spots) {
-        const pool = Math.hypot((wx - s.x) / s.w, ((wy - s.y) * 2) / s.w);
-        glow = Math.max(glow, 0.2 * (1 - step(0.35, 1.05, pool)));
-        const up = s.y - wy;
-        const tall = s.w * 2.6;
-        if (up < -s.w * 0.4 || up > tall) continue;
-        const across = (wx - s.x - up * 0.5) / (s.w * 0.86);
-        if (Math.abs(across) > 1) continue;
-        // 줄기 안의 굵고 가는 결
-        const ray = 0.45 + 0.55 * soft(across * 3.2 + 40, s.x * 0.01, 1, 7);
-        glow = Math.max(glow, 0.3 * ray * (1 - step(0.45, 1, Math.abs(across))) * (1 - step(0.25, 1, up / tall)) * step(-0.4, 0.1, up / s.w));
-      }
-      // 어두운 막 위에 밝은 빛을 덮은 값
-      const total = glow + alpha * (1 - glow);
-      const t = total ? glow / total : 0;
-      alpha = total;
+      const alpha = Math.min(0.92, dark * drift) * amount * Math.min(1, (Math.min(x + 0.5, width - x - 0.5) * MIST_SCALE) / FADE) * ey;
       const k = (x + y * width) * 4;
-      for (let c = 0; c < 3; c++) {
-        const s = 16 - c * 8;
-        image.data[k + c] = ((color >> s) & 255) * (1 - t) + ((moon >> s) & 255) * t;
-      }
+      image.data[k] = color >> 16;
+      image.data[k + 1] = (color >> 8) & 255;
+      image.data[k + 2] = color & 255;
       image.data[k + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** 달빛 줄기 그림의 크기(px)와 바닥에 닿는 타원의 가운데 */
+export const BEAM = { width: 224, height: 260, x: 84, y: 214, reach: 64 };
+
+/**
+ * 오른쪽 위에서 비스듬히 내려오는 곧고 나란한 빛 세 가닥과, 땅에 닿은 옅은 타원 빛. 한 번만 굽는다.
+ * 가닥의 옆은 부드럽게 흐려지고 위로 갈수록 옅어진다.
+ */
+export function paintBeam(moon: number): HTMLCanvasElement {
+  const { width, height, x: ox, y: oy, reach } = BEAM;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(width, height);
+  // 가닥마다 [가운데에서 옆으로, 반폭, 세기]
+  const rays = [[-37, 12, 0.7], [-2, 19, 1], [38, 9, 0.6]] as const;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const up = oy - y;
+      const side = x - ox - up * 0.42;
+      const pool = Math.hypot((x - ox) / reach, (up * 2) / reach);
+      let glow = 0.2 * (1 - step(0.45, 1, pool));
+      for (const [at, half, power] of rays) {
+        // 가닥의 발끝은 바닥 타원의 앞 가장자리를 따라 둥글다.
+        const foot = up + Math.sqrt(Math.max(0, 1 - (at / reach) ** 2)) * reach * 0.3;
+        if (foot < 0) continue;
+        glow += 0.25 * power * (1 - step(0.5, 1, Math.abs(side - at) / half)) * step(0, 12, foot) * (1 - step(0.3, 1, up / oy));
+      }
+      const k = (x + y * width) * 4;
+      image.data[k] = moon >> 16;
+      image.data[k + 1] = (moon >> 8) & 255;
+      image.data[k + 2] = moon & 255;
+      image.data[k + 3] = Math.round(Math.min(0.5, glow) * 255);
     }
   }
   ctx.putImageData(image, 0, 0);

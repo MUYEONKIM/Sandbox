@@ -105,7 +105,7 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   [{ map: 'rootgate', side: 'north', from: 37, width: 4 }, { map: 'thornway', side: 'south', from: 29, width: 4 }],
   [{ map: 'gladeway', side: 'north', from: 47, width: 3 }, { map: 'thornway', side: 'west', from: 46, width: 3 }],
   [{ map: 'gladeway', side: 'north', from: 8, width: 3 }, { map: 'oldgrove', side: 'south', from: 17, width: 3 }],
-  [{ map: 'thornway', side: 'west', from: 11, width: 3 }, { map: 'oldgrove', side: 'east', from: 32, width: 3 }],
+  [{ map: 'thornway', side: 'west', from: 11, width: 3 }, { map: 'oldgrove', side: 'east', from: 37, width: 3 }],
 ];
 
 /**
