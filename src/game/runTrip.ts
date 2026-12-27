@@ -1,3 +1,4 @@
+import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import type { PlainPack, SpotKey } from '../net/plains';
 import type { RunNode, RunView } from '../net/run';
@@ -77,6 +78,8 @@ export interface RunHost extends PlainHost {
   ask(title: string, yes: string, act: () => void): void;
   /** 자료의 위쪽 귀퉁이 칸으로 찾는 맵의 물건 */
   prop(x: number, y: number): RunProp | undefined;
+  /** 맵 자료의 trees에 적은 한 칸 소품의 그림 */
+  tree(x: number, y: number): Phaser.GameObjects.Image | undefined;
   texture(name: SpriteName): string;
   walkTo(tile: Tile): void;
   /** 나를 따라오는 둘 */

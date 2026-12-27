@@ -71,6 +71,40 @@ export interface WispHost {
   still: MobsHost['still'];
 }
 
+/** 부르는 쪽이 옮기는 도깨비불 하나(갈림길의 작은 맵). up은 땅에서 더 떠 있는 높이(px) */
+export function looseWisp(host: WispHost, up: number) {
+  draw(host.scene);
+  const spot = { x: 0, y: 0 };
+  const halo = asLight(host.scene.add.image(0, 0, HALO)).setDepth(DEPTH);
+  const flame = host.scene.add.image(0, 0, FLAME, '0').setOrigin(0.5, 0.75).setDepth(DEPTH + 0.01);
+  for (const obj of [halo, flame]) host.turning(obj, () => gridToWorld(spot.x + 0.5, spot.y + 0.5));
+  let alive = true;
+  return {
+    get alive() {
+      return alive;
+    },
+    /** 칸(소수)과 진하기 k */
+    at(x: number, y: number, k: number, now: number) {
+      if (!alive) return;
+      Object.assign(spot, { x, y });
+      const c = gridToWorld(x + 0.5, y + 0.5);
+      const top = c.y - host.world.groundLift(Math.round(x), Math.round(y)) - up - Math.sin(now / 620) * BOB;
+      flame.setPosition(c.x, top).setAlpha(k);
+      halo.setPosition(c.x, top - 2).setAlpha(k);
+      const frame = `${Math.floor(now / FRAME_MS) % FRAMES}`;
+      if (flame.frame.name !== frame) flame.setFrame(frame);
+    },
+    drop() {
+      if (!alive) return;
+      alive = false;
+      for (const obj of [flame, halo]) {
+        host.still(obj);
+        obj.destroy();
+      }
+    },
+  };
+}
+
 export class PlainWisp {
   private readonly flame: Phaser.GameObjects.Image;
   private readonly halo: Phaser.GameObjects.Image;

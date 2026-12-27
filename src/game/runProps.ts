@@ -38,6 +38,8 @@ export interface Load {
   land(art: SpriteName, quiet: boolean): void;
 }
 
+/** 바닥 그림(GameScene의 DEPTH_GROUND, DEPTH_DECAL) 위, 그늘 아래 */
+const DEPTH_LAID = 0.62;
 const RING = 'run-ring';
 const STONES = 'run-stones';
 const CHAIN = 'run-chain';
@@ -160,6 +162,14 @@ export class RunFx {
     return new Promise<void>((done) => {
       this.host.scene.tweens.add({ ...config, onComplete: () => done(), onStop: () => done() });
     });
+  }
+
+  /** 한 칸짜리 바닥 그림을 그 칸에 서서히 깐다(late ms 뒤). 사람과 물건 아래, 물 위다 */
+  lay(art: SpriteName, x: number, y: number, late: number) {
+    const image = this.add(this.host.texture(art), x + 0.5, y + 0.5).setDepth(DEPTH_LAID).setAlpha(0);
+    const place = this.live.get(image);
+    this.live.set(image, () => (place?.(), image.setDepth(DEPTH_LAID)));
+    this.host.scene.tweens.add({ targets: image, alpha: 1, delay: late, duration: 320, ease: 'Sine.easeOut' });
   }
 
   /** 물건이 제자리에서 좌우로 흔들린다 */

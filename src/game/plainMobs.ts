@@ -11,6 +11,7 @@ import type { Tile, World } from './world';
  * 평원 맵 위의 몬스터(2026-12-27): 자리(HillMap.spots)마다 무리의 앞장 하나가 서고, 터의 몬스터는 1초에 한 칸씩 어슬렁거린다. 길목과 돌마당의 것은 제자리에서 숨만 쉰다.
  * 나에게만 보이는 것이라 자리는 이 화면이 정하고, 이겼는지와 다시 나오는 때는 서버가 정한다(net/plains.ts).
  * 물가의 터(lurk)의 무리는 물속에 있어 물결만 보인다. 두 칸 안으로 가면 솟아오르고, 1초 뒤에도 곁에 있으면 닿는다. 물러나면 다시 가라앉는다.
+ * 도는 물 칸(round, 갈림길의 작은 맵)을 적은 물가의 무리는 잠긴 채 못가를 돈다. 곁에 가면 1초 뒤에 솟고, 솟기 전에 물결에 먼저 닿을 수 있다(caught).
  * 트인 터(hunt)의 무리는 어둠 속에 눈만 보인다. 다섯 칸 안으로 가면 모습을 드러내고 나보다 느린 걸음으로 쫓아오다가, 자리에서 멀어지거나 켜진 빛버섯(plainCaps.ts) 둘레로 들어가면 놓치고 돌아간다.
  * 하늘을 도는 무리(fly)는 땅에 그림자만 보인다. 몇 초마다 그림자가 한곳에 멈춰 짙어지고 거기 내려앉아 쉬다가 다시 뜬다. 앉아 있을 때만 닿고 나를 쫓지 않는다.
  * 내려앉을 칸을 정해 둔 무리(perch, 갈림길의 작은 맵)는 그 칸들에만, 내가 선 칸에도 내려앉는다. 먼저 와 서 있던 내 위로 내려앉으면(caught) 바로 닿는다.
@@ -43,6 +44,10 @@ const LURK_NEAR = 2.3;
 const LURK_FAR = 3.6;
 const RISE_MS = 420;
 const LURK_WAIT_MS = 1000;
+/** 물 칸을 도는 무리: 내가 곁에 온 뒤 솟기까지, 다 솟은 뒤 닿기까지의 때(ms), 솟기 전의 물결에 닿는 거리(칸. 맞닿은 칸) */
+const ROUND_RISE_MS = 1000;
+const ROUND_WAIT_MS = 300;
+const ROUND_TOUCH = 1.25;
 /** 다 솟아도 물에 잠겨 있는 아래쪽(그림 높이의 비율) */
 const SUNK = 0.1;
 const RIPPLE = 'plain-ripple';
@@ -349,6 +354,8 @@ interface Mob extends PlainMob {
   still: boolean;
   /** 싸우러 간 동안이나 쓰러지는 동안에는 닿지 않는다 */
   busy: boolean;
+  /** 진흙에 잠긴 만큼(px) */
+  mired: number;
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
   tag: Phaser.GameObjects.Image;
@@ -404,6 +411,10 @@ interface Lurk {
   rise: number;
   /** 솟기 시작한 때 */
   at: number;
+  /** 잠긴 채 도는 물 칸들과 한 칸에 걸리는 때, 지금 몇째 칸인지, 내가 곁에 온 때(0이면 멀다) */
+  readonly round: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number } | null;
+  step: number;
+  near: number;
 }
 /** 물 위에 보이는 만큼(그림 높이의 비율) */
 const seenOf = (l: Lurk) => (1 - (1 - l.rise) ** 2) * (1 - SUNK);
@@ -625,7 +636,7 @@ export class PlainMobs {
     const [, , w, h] = this.frames[pack.lead];
     const [, kind, n] = pack.spot.split(':');
     const wet = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.lurk === true;
-    const lurk: Lurk | null = wet ? { ripple: scene.add.image(0, 0, RIPPLE, '0'), up: false, rise: 0, at: 0 } : null;
+    const lurk: Lurk | null = wet ? { ripple: scene.add.image(0, 0, RIPPLE, '0'), up: false, rise: 0, at: 0, round: this.host.spots.field?.[+n]?.[3]?.round ?? null, step: 0, near: 0 } : null;
     const chases = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.hunt === true;
     const hunt: Hunt | null = chases ? { eyes: scene.add.image(0, 0, EYES).setDepth(EYES_DEPTH), mood: 'hid', body: false, at: 0, wary: scene.time.now + HUNT_WARY_MS, plotAt: 0, goal: -1, blinkAt: scene.time.now + 1500 + Math.random() * 3000 } : null;
     const flies = kind === 'field' ? this.host.spots.field?.[+n] : undefined;
@@ -636,7 +647,7 @@ export class PlainMobs {
     const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set((chases ? this.reach(tile.x, tile.y, HUNT_FAR) : ground).map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity, pace: STEP_MS, way: null,
-      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, image, shadow, tag, lurk, hunt, perch,
+      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, mired: 0, image, shadow, tag, lurk, hunt, perch,
     };
     this.all.set(pack.spot, m);
     for (const obj of partsOf(m)) this.host.turning(obj, () => gridToWorld(m.x + 0.5, m.y + 0.5));
@@ -801,7 +812,21 @@ export class PlainMobs {
   /** 물속 무리: 내가 곁에 오면 솟고 물러나면 가라앉는다. 물결은 화면 안일 때만 넘긴다 */
   private wade(m: Mob, lurk: Lurk, me: Tile, now: number, passed: number) {
     const far = Math.hypot(m.x - me.x, m.y - me.y);
-    if (lurk.up ? far > LURK_FAR : far <= LURK_NEAR) {
+    const { round } = lurk;
+    if (round && !lurk.up) {
+      if (far > LURK_FAR) lurk.near = 0;
+      else if (far <= LURK_NEAR) lurk.near ||= now;
+      if (now >= m.stepAt + m.pace) {
+        lurk.step = (lurk.step + 1) % round.cells.length;
+        const [x, y] = round.cells[lurk.step];
+        m.from = m.tile;
+        m.tile = { x, y };
+        m.stepAt = now;
+        m.pace = round.ms;
+        m.still = false;
+      }
+    }
+    if (lurk.up ? far > LURK_FAR : round ? lurk.near > 0 && now - lurk.near >= ROUND_RISE_MS : far <= LURK_NEAR) {
       lurk.up = !lurk.up;
       lurk.at = now;
       if (lurk.up) {
@@ -971,7 +996,7 @@ export class PlainMobs {
 
   /** 길찾기가 피할 칸: 몬스터의 칸과 그 둘레(큰 것은 더 넓게) */
   crowded(x: number, y: number) {
-    for (const m of this.all.values()) if (!m.busy && !aloft(m) && Math.abs(m.tile.x - x) <= m.room && Math.abs(m.tile.y - y) <= m.room) return true;
+    for (const m of this.all.values()) if (!m.busy && !aloft(m) && !(m.lurk?.round && !m.lurk.up) && Math.abs(m.tile.x - x) <= m.room && Math.abs(m.tile.y - y) <= m.room) return true;
     return false;
   }
 
@@ -1151,13 +1176,18 @@ export class PlainMobs {
     const at = gridToWorld(m.x + 0.5, m.y + 0.5);
     const ground = this.host.world.walkLift(m.from.x, m.from.y, m.tile.x, m.tile.y, t);
     // 그림이 한 장이라 걸음마다 두 번 가볍게 뛴다.
-    const hop = t < 1 ? HOP * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
+    const hop = t < 1 && !m.lurk ? HOP * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
     const y = at.y - ground;
     const float = FLOAT[m.pack.lead] ?? 0;
     m.image.setPosition(at.x, y + (m.big ? 8 : 5) - hop - float);
     if (m.image.flipX !== m.flip) m.image.setFlipX(m.flip);
     m.shadow.setPosition(at.x, y);
     let tall = m.image.height;
+    if (m.mired) {
+      const deep = Math.round(m.mired);
+      tall -= deep;
+      m.image.setCrop(0, 0, m.image.width, tall).setY(m.image.y + deep);
+    }
     if (m.lurk) {
       // 물낯 아래는 잘라 내고, 솟은 만큼만 물 위에 놓는다.
       const { width, height } = m.image;
@@ -1195,9 +1225,10 @@ export class PlainMobs {
     return dx < 0.5 * Math.hypot(dx, (b.y - a.y) * 2);
   }
 
-  /** 먼저 와 서 있던 내 위로 내려앉았는지 */
+  /** 먼저 와 서 있던 내 위로 내려앉았는지, 솟기 전의 물결에 닿았는지 */
   caught(spot: SpotKey) {
-    return this.all.get(spot)?.perch?.caught === true;
+    const m = this.all.get(spot);
+    return m?.perch?.caught === true || (!!m?.lurk?.round && !m.lurk.up);
   }
 
   /** 움찔한다: 살짝 뛰었다 내려온다 */
@@ -1217,13 +1248,28 @@ export class PlainMobs {
     scene.tweens.chain({ targets: m.image, tweens: [{ angle: side * 13, duration: 90, ease: 'Quad.easeOut' }, { angle: side * -5, duration: 170 }, { angle: 0, duration: 200, ease: 'Sine.easeOut' }] });
   }
 
+  /** 물속 무리에 닿을 수 있는지: 다 솟은 뒤거나, 도는 무리면 솟기 전에 물결에 맞닿았을 때 */
+  private reached(m: Mob, lurk: Lurk, x: number, y: number, now: number) {
+    if (lurk.up) return now - lurk.at >= RISE_MS + (lurk.round ? ROUND_WAIT_MS : LURK_WAIT_MS);
+    return !!lurk.round && Math.hypot(m.x - x, m.y - y) <= ROUND_TOUCH;
+  }
+
+  /** 진흙에 빠진다: 아래쪽이 deep(px)만큼 잠기고 그대로 있다 */
+  async mire(spot: SpotKey, deep: number, ms: number) {
+    const m = this.all.get(spot);
+    if (!m) return;
+    await new Promise<void>((done) => {
+      this.host.scene.tweens.add({ targets: m, mired: deep, duration: ms, ease: 'Quad.easeIn', onUpdate: () => this.place(m, 0), onComplete: () => done(), onStop: () => done() });
+    });
+  }
+
   /** 내 그림(칸, 소수)에 닿은 몬스터. more는 더 멀리서 닿는 만큼(칸) */
   touching(x: number, y: number, more = 0): PlainMob | undefined {
     let best: Mob | undefined;
     let near = Infinity;
     const now = this.host.scene.time.now;
     for (const m of this.all.values()) {
-      if (m.busy || (m.lurk && (!m.lurk.up || now - m.lurk.at < RISE_MS + LURK_WAIT_MS)) || (m.hunt && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || (!m.perch.caught && now - m.perch.at < PERCH_TOUCH_MS)))) continue;
+      if (m.busy || (m.lurk && !this.reached(m, m.lurk, x, y, now)) || (m.hunt && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || (!m.perch.caught && now - m.perch.at < PERCH_TOUCH_MS)))) continue;
       const far = Math.hypot(m.x - x, m.y - y);
       if (far < m.touch + more && far < near) {
         near = far;
