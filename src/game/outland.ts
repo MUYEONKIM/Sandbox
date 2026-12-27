@@ -1,6 +1,7 @@
 import type { LeafTone } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import { hash2 } from '../art/pixels';
+import type { StormWall } from './cliffWall';
 import { exitCells, type HillMap } from './hillMaps';
 import { Hill, TERRACE } from './terrain';
 
@@ -58,6 +59,8 @@ export interface Outland {
   sky?: true;
   /** sky와 함께 쓴다. 구름 밑에 먼 대륙을 그리지 않고 골짜기를 메운 안개만 깔며, 그 위로 먼 돌기둥 봉우리들이 흐리게 솟는다(2026-12-24 안개 봉우리). */
   mist?: true;
+  /** mist와 함께 쓴다. 안개 대신 어두운 폭풍 구름이 깔린다. 먼 봉우리는 먹빛 바위다. glow는 번개로 흐리게 밝은 구름 안쪽 [칸 x, 칸 y, 반지름](맵 밖이어도 됨), walls는 맵 밖으로 이어져 올라가는 벽(cliffWall.ts). */
+  storm?: { glow: readonly (readonly [x: number, y: number, r: number])[]; walls: readonly StormWall[] };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */

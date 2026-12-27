@@ -22,6 +22,8 @@ export interface GlowLook {
   fire: boolean;
   /** 맵에 박힌 등(FIXED_LIGHTS)의 바닥 웅덩이 진하기(0~1, 적지 않으면 1). 0이면 웅덩이를 두지 않는다. 밝은 돌바닥이 하얗게 날아가지 않게 낮춘다. */
   soft?: number;
+  /** 맵에 박힌 등이 낮에도 이만큼은 빛난다(0~1). 적지 않으면 낮에는 꺼진다. */
+  day?: number;
   /** false면 밤 덮개에 구멍을 내지 않는다(높이 달린 불빛이나 먼 불빛처럼 바닥을 밝히지 않는 것). */
   hole?: false;
   /** 밤 덮개 구멍 크기를 따로 정한다(횃불이 6, 적지 않으면 웅덩이 크기로 3~7). 등이 모여 선 자리에서 바닥이 낮처럼 밝아지지 않게 줄일 때 쓴다. */
@@ -72,6 +74,9 @@ export const GLOW_LOOKS = {
   marsh_lantern: { color: 0xffb860, pool: 78, halo: 24, head: 14, flicker: 0.08, fire: false },
   // 숲 맵(2026-12-27): 무릎 높이의 푸른 빛버섯
   forest_cap: { color: 0x5fb8ff, pool: 58, halo: 22, head: 12, flicker: 0.03, fire: false },
+  // 벼랑 맵(2026-12-27): 쇠기둥에 매단 등과 창살 등, 망루 방과 돌집의 창
+  cliff_lamp: { color: 0xffb45c, pool: 70, halo: 22, head: 26, flicker: 0.08, fire: false, day: 0.42 },
+  cliff_window: { color: 0xffb45c, pool: 64, halo: 26, head: 24, flicker: 0.05, fire: false, day: 0.42 },
   statue_lantern: { color: 0xffb860, pool: 60, halo: 18, head: 90, flicker: 0.08, fire: false },
   star_lamp: { color: 0xffe9a0, pool: 56, halo: 20, head: 54, flicker: 0.04, fire: false },
   // 다시 디자인 둘째 묶음(2026-12-23): 산호 석호의 대나무 횃불, 모래 사막의 놋쇠 등, 대나무 산골의 대나무 등
@@ -271,6 +276,12 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/ms-lamp-b': [{ look: 'marsh_lantern', gx: 0.875, gy: 0.125 }],
   // 등불을 든 석상: 네 방향 모두 같은 그림이라 등불도 늘 왼쪽이다
   'land/ms-statue': [{ look: 'statue_lantern', gx: 0.15, gy: 1.85 }],
+  'ruin/cl-lamp-a': [{ look: 'cliff_lamp', gx: 0.5, gy: 0.5 }],
+  'ruin/cl-lamp-b': [{ look: 'cliff_lamp', gx: 0.5, gy: 0.5 }],
+  'land/cl-watch': [{ look: 'cliff_window', gx: 3, gy: 3 }, { look: 'cliff_window', gx: 4, gy: 1.2 }],
+  'land/cl-watch-x': [{ look: 'cliff_window', gx: 3, gy: 3 }, { look: 'cliff_window', gx: 1.2, gy: 4 }],
+  'land/cl-house': [{ look: 'cliff_window', gx: 1.3, gy: 4 }],
+  'land/cl-house-x': [{ look: 'cliff_window', gx: 4, gy: 1.3 }],
   ...Object.fromEntries([...'abcdef'].map((k) => [`ruin/fo-glow-${k}`, [{ look: 'forest_cap', gx: 0.5, gy: 0.5 }]])),
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],

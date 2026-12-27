@@ -95,6 +95,26 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   oldgrove: [
     { to: 'gladeway', name: '달빛 빈터', at: [18.5, 62.5], lift: 60, marks: [['ruin/pl-post', 16, 61], ['ruin/pl-post', 20, 61]] },
     { to: 'thornway', name: '가시 골짜기', at: [59.5, 38.5], lift: 60, marks: [['ruin/pl-post', 58, 36], ['ruin/pl-post', 58, 40]] },
+    { to: 'cragfoot', name: '벼랑 어귀', at: [31.5, 0.5], lift: 60, gate: 'cliff', marks: [['ruin/pl-post', 29, 1], ['ruin/pl-post', 33, 1]] },
+  ],
+  cragfoot: [
+    { to: 'oldgrove', name: '고목의 뜰', at: [26.5, 59.5], lift: 60, gate: 'cliff', marks: [['ruin/cl-lamp-a', 24, 58], ['ruin/cl-lamp-b', 28, 58]] },
+    { to: 'ledgepath', name: '바위 난간길', at: [0.5, 11.5], lift: 60, marks: [['ruin/cl-lamp-a', 1, 9], ['ruin/cl-lamp-b', 1, 13]] },
+    { to: 'windgap', name: '바람골', at: [41.5, 0.5], lift: 60, marks: [['ruin/cl-lamp-a', 39, 1], ['ruin/cl-lamp-b', 43, 1]] },
+  ],
+  ledgepath: [
+    { to: 'cragfoot', name: '벼랑 어귀', at: [59.5, 51.5], lift: 60, marks: [['ruin/cl-lamp-a', 58, 49], ['ruin/cl-lamp-b', 58, 53]] },
+    { to: 'windgap', name: '바람골', at: [59.5, 29.5], lift: 60, marks: [['ruin/cl-lamp-a', 58, 27], ['ruin/cl-lamp-b', 58, 31]] },
+    { to: 'cragtop', name: '낭떠러지 끝', at: [11.5, 0.5], lift: 60, marks: [['ruin/cl-lamp-a', 9, 1], ['ruin/cl-lamp-b', 13, 1]] },
+  ],
+  windgap: [
+    { to: 'cragfoot', name: '벼랑 어귀', at: [15.5, 59.5], lift: 60, marks: [['ruin/cl-lamp-a', 13, 58], ['ruin/cl-lamp-b', 17, 58]] },
+    { to: 'ledgepath', name: '바위 난간길', at: [0.5, 31.5], lift: 60, marks: [['ruin/cl-lamp-a', 1, 29], ['ruin/cl-lamp-b', 1, 33]] },
+    { to: 'cragtop', name: '낭떠러지 끝', at: [49.5, 0.5], lift: 60, marks: [['ruin/cl-lamp-a', 47, 1], ['ruin/cl-lamp-b', 51, 1]] },
+  ],
+  cragtop: [
+    { to: 'ledgepath', name: '바위 난간길', at: [16.5, 63.5], lift: 60, marks: [['ruin/cl-lamp-a', 14, 62], ['ruin/cl-lamp-b', 18, 62]] },
+    { to: 'windgap', name: '바람골', at: [51.5, 47.5], lift: 60, marks: [['ruin/cl-lamp-a', 50, 45], ['ruin/cl-lamp-b', 50, 49]] },
   ],
 };
 
@@ -127,6 +147,13 @@ const POSTS: Partial<Record<MapId, readonly HillSign[]>> = {
   gladeway: [post(41, 42, [[1, 0.4], '뿌리 어귀'], [[0.3, -1], '가시 골짜기'], [[-1, -1], '고목의 뜰'])],
   thornway: [post(27, 53, [[0, 1], '뿌리 어귀'], [[-1, 0], '달빛 빈터'], [[1, -1], '고목의 뜰'])],
   oldgrove: [post(27, 49, [[-1, 1], '달빛 빈터'], [[1, -0.4], '가시 골짜기'])],
+  cragfoot: [post(27, 14, [[-1, 0], '바위 난간길'], [[1, -0.6], '바람골'], [[0, 1], '고목의 뜰'])],
+  ledgepath: [post(46, 29, [[1, 0], '바람골'], [[0, -1], '낭떠러지 끝'], [[-1, 0.4], '벼랑 어귀'])],
+  windgap: [
+    post(18, 41, [[0, 1], '벼랑 어귀'], [[-1, -0.6], '바위 난간길'], [[1, 0], '낭떠러지 끝']),
+    post(43, 34, [[0.3, -1], '낭떠러지 끝'], [[-1, 0], '바위 난간길 · 벼랑 어귀']),
+  ],
+  cragtop: [post(22, 45, [[-0.4, 1], '바위 난간길'], [[1, 0], '바람골'])],
 };
 
 const POST_SPRITE: SpriteName = 'town/way-post';
