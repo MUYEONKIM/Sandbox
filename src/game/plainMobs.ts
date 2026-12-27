@@ -67,6 +67,15 @@ const HUNT_PLOT_MS = 250;
 const HUNT_LOST_MS = 2500;
 const HUNT_WARY_MS = 3500;
 const HOME_STEP_MS = 400;
+/** 빛버섯의 빛에 들어선 뒤 눈이 부셔 멈춰 있는 때(ms) */
+const DAZE_MS = 2000;
+/** 그 무리가 내가 첫 칸을 떠난 뒤 알아채기까지(ms) */
+const HUNT_LEAVE_MS = 500;
+const STARS = 'plain-stars';
+const STARS_W = 44;
+const STARS_H = 18;
+const STARS_FRAMES = 12;
+const STARS_MS = 80;
 const HIDE_MS = 420;
 const SHOW_MS = 260;
 /** 눈: 이만큼마다 한 번 깜박인다(ms) */
@@ -270,6 +279,34 @@ function eyesTexture(scene: Phaser.Scene) {
   scene.textures.addCanvas(EYES, c);
 }
 
+/** 눈이 부신 머리 위를 도는 별 셋 */
+function starsTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists(STARS)) return;
+  const c = document.createElement('canvas');
+  c.width = STARS_W * STARS_FRAMES;
+  c.height = STARS_H;
+  const g = c.getContext('2d')!;
+  for (let f = 0; f < STARS_FRAMES; f++) {
+    for (let i = 0; i < 3; i++) {
+      const a = ((f / STARS_FRAMES + i) / 3) * Math.PI * 2;
+      const x = Math.round((f + 0.5) * STARS_W + Math.cos(a) * 16);
+      const y = Math.round(STARS_H / 2 + Math.sin(a) * 5);
+      const r = Math.sin(a) > -0.3 ? 3 : 2;
+      g.fillStyle = 'rgba(60,40,10,.8)';
+      g.fillRect(x - r - 1, y - 1, r * 2 + 3, 3);
+      g.fillRect(x - 1, y - r - 1, 3, r * 2 + 3);
+      g.fillStyle = '#ffe27a';
+      g.fillRect(x - r, y, r * 2 + 1, 1);
+      g.fillRect(x, y - r, 1, r * 2 + 1);
+      g.fillRect(x - 1, y - 1, 3, 3);
+      g.fillStyle = '#fffbe0';
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  const texture = scene.textures.addCanvas(STARS, c);
+  for (let f = 0; f < STARS_FRAMES; f++) texture?.add(`${f}`, 0, f * STARS_W, 0, STARS_W, STARS_H);
+}
+
 /** 도는 그림자: 날개 편 새를 땅에 눕힌 꼴, 가는 쪽마다 한 칸. 어두운 바위와 밤에도 읽히게 가장자리에 옅은 빛을 두른다 */
 function wingsTexture(scene: Phaser.Scene) {
   if (scene.textures.exists(WINGS)) return;
@@ -402,6 +439,11 @@ interface Hunt {
   plotAt: number;
   goal: number;
   blinkAt: number;
+  /** 빛에 들어서면 눈이 부신 무리의 별과, 눈이 부신 것이 끝나는 때(0이면 아니다) */
+  readonly stars: Phaser.GameObjects.Image | null;
+  daze: number;
+  /** 눈이 부시는 무리는 내가 처음 선 칸을 떠나기 전에는 쫓지 않는다. 그 칸이고, -1이면 아직 모르고 -2면 떠났다 */
+  camp: number;
 }
 
 interface Lurk {
@@ -419,7 +461,7 @@ interface Lurk {
 /** 물 위에 보이는 만큼(그림 높이의 비율) */
 const seenOf = (l: Lurk) => (1 - (1 - l.rise) ** 2) * (1 - SUNK);
 
-const partsOf = (m: Mob) => [m.image, m.shadow, m.tag, ...(m.lurk ? [m.lurk.ripple] : []), ...(m.hunt ? [m.hunt.eyes] : []), ...(m.perch ? [m.perch.wings] : [])];
+const partsOf = (m: Mob) => [m.image, m.shadow, m.tag, ...(m.lurk ? [m.lurk.ripple] : []), ...(m.hunt ? [m.hunt.eyes] : []), ...(m.hunt?.stars ? [m.hunt.stars] : []), ...(m.perch ? [m.perch.wings] : [])];
 /** 이름도 없고 누를 수도 없이 숨어 있는지 */
 const hidden = (m: Mob) => (m.lurk ? !m.lurk.up : m.perch ? m.perch.mood !== 'sit' : m.hunt?.mood === 'hid');
 
@@ -559,6 +601,7 @@ export class PlainMobs {
     const { world, spots } = host;
     if (spots.field?.some(([, , , more]) => more?.lurk)) rippleTexture(host.scene);
     if (spots.field?.some(([, , , more]) => more?.hunt)) eyesTexture(host.scene);
+    if (spots.field?.some(([, , , more]) => more?.dazzle)) starsTexture(host.scene);
     if (spots.field?.some(([, , , more]) => more?.fly)) wingsTexture(host.scene);
     const clear = ({ x, y }: Tile, r: number) => {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.keepOut.add(keyOf(x + dx, y + dy));
@@ -638,7 +681,7 @@ export class PlainMobs {
     const wet = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.lurk === true;
     const lurk: Lurk | null = wet ? { ripple: scene.add.image(0, 0, RIPPLE, '0'), up: false, rise: 0, at: 0, round: this.host.spots.field?.[+n]?.[3]?.round ?? null, step: 0, near: 0 } : null;
     const chases = kind === 'field' && this.host.spots.field?.[+n]?.[3]?.hunt === true;
-    const hunt: Hunt | null = chases ? { eyes: scene.add.image(0, 0, EYES).setDepth(EYES_DEPTH), mood: 'hid', body: false, at: 0, wary: scene.time.now + HUNT_WARY_MS, plotAt: 0, goal: -1, blinkAt: scene.time.now + 1500 + Math.random() * 3000 } : null;
+    const hunt: Hunt | null = chases ? { eyes: scene.add.image(0, 0, EYES).setDepth(EYES_DEPTH), mood: 'hid', body: false, at: 0, wary: scene.time.now + HUNT_WARY_MS, plotAt: 0, goal: -1, blinkAt: scene.time.now + 1500 + Math.random() * 3000, stars: this.host.spots.field?.[+n]?.[3]?.dazzle ? scene.add.image(0, 0, STARS, '0').setDepth(EYES_DEPTH).setVisible(false) : null, daze: 0, camp: -1 } : null;
     const flies = kind === 'field' ? this.host.spots.field?.[+n] : undefined;
     const perch: Perch | null = flies?.[3]?.fly ? this.perchOf(flies[0], flies[1], !!flies[3].perch) : null;
     const image = scene.add.image(0, 0, keyOfSheet(this.sheet), pack.lead).setOrigin(0.5, 1);
@@ -807,6 +850,7 @@ export class PlainMobs {
     m.tag.setVisible(shown && this.tagsShown && !hidden(m));
     lurk?.ripple.setVisible(shown);
     hunt?.eyes.setVisible(shown && hunt.mood === 'hid');
+    hunt?.stars?.setVisible(shown && hunt.daze > 0);
   }
 
   /** 물속 무리: 내가 곁에 오면 솟고 물러나면 가라앉는다. 물결은 화면 안일 때만 넘긴다 */
@@ -849,7 +893,8 @@ export class PlainMobs {
 
   /** goals까지 남은 걸음을 칸마다 센다(m이 걸을 수 있는 칸 안에서). dark면 빛 안의 칸으로는 가지 않는다 */
   private plot(m: Mob, goals: readonly Tile[], dark: boolean) {
-    const { world, lit } = this.host;
+    const { world } = this.host;
+    const lit = m.hunt?.stars ? undefined : this.host.lit;
     const far = new Map<number, number>();
     const line = [...goals];
     for (const t of line) far.set(keyOf(t.x, t.y), 0);
@@ -869,7 +914,8 @@ export class PlainMobs {
 
   /** 정해진 길(way)을 한 칸 걷는다. 다 왔거나 막혔으면 false. shy면 내 곁으로는 가지 않는다 */
   private march(m: Mob, me: Tile, now: number, step: number, shy: boolean) {
-    const { world, lit } = this.host;
+    const { world } = this.host;
+    const lit = m.hunt?.stars ? undefined : this.host.lit;
     const here = m.way?.get(keyOf(m.tile.x, m.tile.y));
     if (!m.way || !here) return false;
     const bright = lit?.(m.tile.x, m.tile.y);
@@ -895,7 +941,7 @@ export class PlainMobs {
 
   /** 빛 안에 있으면 빛 밖의 제 칸으로 나갈 길을 잡는다 */
   private flee(m: Mob) {
-    const { lit } = this.host;
+    const lit = m.hunt?.stars ? undefined : this.host.lit;
     if (!lit?.(m.tile.x, m.tile.y)) return false;
     const out: Tile[] = [];
     for (const key of m.on) if (!lit(Math.floor(key / 1000), key % 1000)) out.push({ x: Math.floor(key / 1000), y: key % 1000 });
@@ -903,13 +949,46 @@ export class PlainMobs {
     return true;
   }
 
+  /** 빛에 들어선 무리: 눈이 부셔 멈췄다가, 풀리면 돌아간다. 눈이 부신 동안이면 true */
+  private dazed(m: Mob, hunt: Hunt, stars: Phaser.GameObjects.Image, now: number) {
+    if (!hunt.daze) {
+      if (hunt.mood !== 'up' || now < hunt.at + HUNT_WAKE_MS || now < m.stepAt + m.pace || !this.host.lit?.(m.tile.x, m.tile.y)) return false;
+      hunt.daze = now + DAZE_MS;
+      m.way = null;
+      m.still = false;
+      this.reveal(m);
+      sound.play('trip_wake');
+      this.flinch(m.spot);
+      this.host.scene.tweens.add({ targets: m.image, angle: { from: -4, to: 4 }, duration: 210, yoyo: true, repeat: 3, ease: 'Sine.easeInOut', onComplete: () => m.image.setAngle(0) });
+    }
+    if (now >= hunt.daze) {
+      hunt.daze = 0;
+      this.reveal(m);
+      this.lose(m, hunt, now);
+      return false;
+    }
+    if (m.shown) {
+      const frame = `${Math.floor(now / STARS_MS) % STARS_FRAMES}`;
+      if (stars.frame.name !== frame) stars.setFrame(frame);
+    }
+    return true;
+  }
+
   /** 쫓는 무리: 알아채고, 드러나고, 쫓고, 놓치고, 돌아가 다시 눈만 남는다. 길은 1초에 네 번까지만 찾는다 */
   private prowl(m: Mob, hunt: Hunt, me: Tile, now: number, calm: boolean) {
+    if (hunt.stars && this.dazed(m, hunt, hunt.stars, now)) return;
+    // 눈이 부시는 무리는 빛을 피하지 않는다.
+    const lit = hunt.stars ? undefined : this.host.lit;
     const cell = keyOf(me.x, me.y);
+    if (hunt.stars && hunt.camp !== -2) {
+      if (hunt.camp === -1) hunt.camp = cell;
+      if (hunt.camp === cell) hunt.wary = now + HUNT_LEAVE_MS;
+      else hunt.camp = -2;
+    }
     const far = Math.hypot(m.x - me.x, m.y - me.y);
     if (far > HUNT_NEAR + 2) hunt.wary = Math.min(hunt.wary, now);
     else if (calm) hunt.wary = Math.max(hunt.wary, now + HUNT_WARY_MS);
-    const open = !calm && m.on.has(cell) && !this.host.lit?.(me.x, me.y);
+    const open = !calm && m.on.has(cell) && !lit?.(me.x, me.y);
     const standing = now >= m.stepAt + m.pace;
     if (hunt.mood !== 'up') {
       if (open && far <= HUNT_NEAR && now >= hunt.wary && standing) this.show(m, hunt, me, now);
@@ -919,7 +998,7 @@ export class PlainMobs {
         if (now < hunt.plotAt) return;
         hunt.plotAt = now + HUNT_PLOT_MS * 2;
         if (!this.flee(m) && (m.way = this.plot(m, m.ground, true)) && !this.march(m, me, now, HOME_STEP_MS, true)) this.hide(m, hunt, now);
-      } else if (standing && this.host.lit?.(m.tile.x, m.tile.y)) {
+      } else if (standing && lit?.(m.tile.x, m.tile.y)) {
         this.show(m, hunt, me, now, true);
       } else if (m.shown && now >= hunt.blinkAt) {
         const shut = hunt.eyes.visible;
@@ -1199,6 +1278,7 @@ export class PlainMobs {
     if (m.hunt) {
       const [ex, ey] = EYES_AT[m.pack.lead] ?? [0, m.image.height * 0.7];
       m.hunt.eyes.setPosition(Math.round(at.x + (m.flip ? -ex : ex)), Math.round(y + 5 - float - ey));
+      if (m.hunt.daze) m.hunt.stars?.setPosition(Math.round(at.x), Math.round(y + 7 - float - m.image.height));
     }
     // 깊이는 네 칸으로만 나눠 고친다(고칠 때마다 장면 전체를 다시 줄 세우므로).
     const depth = Math.round((t < 1 ? depthOf(m.x, m.y) : depthOf(m.tile.x, m.tile.y)) / 2.5) * 2.5;
@@ -1225,10 +1305,10 @@ export class PlainMobs {
     return dx < 0.5 * Math.hypot(dx, (b.y - a.y) * 2);
   }
 
-  /** 먼저 와 서 있던 내 위로 내려앉았는지, 솟기 전의 물결에 닿았는지 */
+  /** 먼저 와 서 있던 내 위로 내려앉았는지, 솟기 전의 물결에 닿았는지, 빛에 눈이 부신 동안인지 */
   caught(spot: SpotKey) {
     const m = this.all.get(spot);
-    return m?.perch?.caught === true || (!!m?.lurk?.round && !m.lurk.up);
+    return m?.perch?.caught === true || (!!m?.lurk?.round && !m.lurk.up) || !!m?.hunt?.daze;
   }
 
   /** 움찔한다: 살짝 뛰었다 내려온다 */
@@ -1269,7 +1349,7 @@ export class PlainMobs {
     let near = Infinity;
     const now = this.host.scene.time.now;
     for (const m of this.all.values()) {
-      if (m.busy || (m.lurk && !this.reached(m, m.lurk, x, y, now)) || (m.hunt && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || (!m.perch.caught && now - m.perch.at < PERCH_TOUCH_MS)))) continue;
+      if (m.busy || (m.lurk && !this.reached(m, m.lurk, x, y, now)) || (m.hunt && !m.hunt.daze && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || (!m.perch.caught && now - m.perch.at < PERCH_TOUCH_MS)))) continue;
       const far = Math.hypot(m.x - x, m.y - y);
       if (far < m.touch + more && far < near) {
         near = far;
@@ -1308,6 +1388,7 @@ export class PlainMobs {
     const { scene } = this.host;
     scene.tweens.killTweensOf([m.image, m.shadow]);
     m.hunt?.eyes.setVisible(false);
+    m.hunt?.stars?.setVisible(false);
     m.perch?.wings.setVisible(false);
     m.tag.setVisible(false);
     const { lurk } = m;

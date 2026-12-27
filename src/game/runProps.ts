@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { BEAM, beamArt } from '../art/shade';
 import type { SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld } from '../iso';
 import { FLAME2, FLAME_MS } from './campfire';
@@ -40,6 +41,14 @@ export interface Load {
 
 /** 바닥 그림(GameScene의 DEPTH_GROUND, DEPTH_DECAL) 위, 그늘 아래 */
 const DEPTH_LAID = 0.62;
+/** 오가는 달빛: 땅에 고인 것과 줄기(그늘 위, 사람 아래), 사람 앞에 옅게 한 번 더(GameScene의 showBeams와 같은 자리) */
+const DEPTH_MOON = 0.67;
+const DEPTH_MOON_FRONT = 50_000 - 2.9;
+const MOON_FRONT = 0.22;
+const MOON = 0xbcd6ff;
+const POOL = 'run-moon';
+const MOONBEAM = 'run-moonbeam';
+const LEAF = 'run-leaf';
 const RING = 'run-ring';
 const STONES = 'run-stones';
 const CHAIN = 'run-chain';
@@ -250,6 +259,92 @@ export class RunFx {
       scene.tweens.chain({ targets: bit, tweens: [{ y: top, duration: 170, ease: 'Quad.easeOut' }, { y: floor, duration: 260, ease: 'Quad.easeIn' }, { alpha: 0, duration: 320 }], onComplete: () => this.drop(bit) });
     }
     this.dust(x, y, 9, 1.8);
+  }
+
+  /** 물건 그림의 (px, py)에 매달린 것이 tied(도)만큼 당겨져 있다가 놓여 흔들린다. 맨 아래를 지날 때 hit을 부르고 뒤로 물러난다. depths는 닿기 앞과 뒤의 깊이 */
+  async swing(prop: RunProp, art: SpriteName, [px, py]: readonly [number, number], tied: number, depths: readonly [number, number], hit: () => void) {
+    const hung = this.add(this.host.texture(art), 0, 0).setOrigin(0.5, 0);
+    const v = { a: tied, depth: depths[0] };
+    const place = () => {
+      const [first] = prop.images();
+      if (!first) return;
+      // 옆에서 보는 그림(-x)은 좌우가 바뀌어 있다.
+      const { width } = first.texture.getSourceImage();
+      const flip = first.texture.key.endsWith('-x') !== first.flipX;
+      const left = first.x - (first.flipX ? width - first.frame.cutX - first.frame.cutWidth : first.frame.cutX);
+      hung.setPosition(left + (flip ? width - px : px), first.y + py).setFlipX(flip).setAngle(flip ? -v.a : v.a).setDepth(v.depth);
+    };
+    place();
+    this.live.set(hung, place);
+    const go = (a: number, duration: number, ease: string) => this.tween({ targets: v, a, duration, ease, onUpdate: () => hung.active && place() });
+    await go(0, 330, 'Quad.easeIn');
+    if (!hung.active) return;
+    hit();
+    v.depth = depths[1];
+    await go(tied * 0.62, 280, 'Quad.easeOut');
+    await go(tied * -0.3, 420, 'Sine.easeInOut');
+    await go(tied * 0.12, 320, 'Sine.easeInOut');
+    await go(0, 200, 'Sine.easeInOut');
+    this.drop(hung);
+  }
+
+  /** 상자에서 풀린 덩굴이 흩어져 떨어진다 */
+  shed(x: number, y: number) {
+    const { scene } = this.host;
+    const key = canvas(scene, LEAF, 9, 4, (g) => {
+      rects(g, '#22361a', [[0, 1, 9, 3]]);
+      rects(g, '#6f9440', [[1, 1, 6, 2]]);
+      rects(g, '#a9c866', [[2, 1, 3, 1]]);
+    });
+    for (let i = 0; i < 10; i++) {
+      const side = (i / 9) * 2 - 1;
+      const leaf = this.add(key, x, y, { up: 12 + (i % 3) * 7, layer: 1.2 }).setAngle(i * 47);
+      leaf.setX(leaf.x + side * 13);
+      const floor = leaf.y + 14 + (i % 3) * 7;
+      scene.tweens.add({ targets: leaf, x: leaf.x + side * 15, angle: leaf.angle + side * 150, duration: 520, ease: 'Sine.easeOut' });
+      scene.tweens.chain({ targets: leaf, tweens: [{ y: leaf.y - 7, duration: 140, ease: 'Quad.easeOut' }, { y: floor, duration: 380, ease: 'Quad.easeIn' }, { alpha: 0, delay: 500, duration: 400 }], onComplete: () => this.drop(leaf) });
+    }
+  }
+
+  /** 땅을 비추는 달빛 한 줄기(wide는 고인 넓이, 칸). 돌려주는 것에 칸 자리(소수)를 주면 그리로 옮긴다. 옮긴 만큼이 한 점보다 작으면 그대로 둔다 */
+  moonbeam(wide: number): (x: number, y: number) => void {
+    const { scene } = this.host;
+    if (!scene.textures.exists(MOONBEAM)) scene.textures.addCanvas(MOONBEAM, beamArt(MOON))!.setFilter(1);
+    canvas(scene, POOL, 128, 64, (g) => {
+      g.scale(1, 0.5);
+      const light = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+      light.addColorStop(0, 'rgba(188,214,255,.46)');
+      light.addColorStop(0.5, 'rgba(188,214,255,.38)');
+      light.addColorStop(1, 'rgba(188,214,255,0)');
+      g.fillStyle = light;
+      g.fillRect(0, 0, 128, 128);
+    });
+    const at = { x: 0, y: 0 };
+    let last = '';
+    const reach = wide * 21;
+    const pool = this.add(POOL, 0, 0).setBlendMode('ADD').setScale(reach / 64);
+    const rays = [this.add(MOONBEAM, 0, 0), this.add(MOONBEAM, 0, 0).setAlpha(MOON_FRONT)];
+    for (const ray of rays) ray.setOrigin(BEAM.x / BEAM.width, BEAM.y / BEAM.height).setScale(reach / BEAM.reach);
+    pool.setDepth(DEPTH_MOON);
+    rays[0].setDepth(DEPTH_MOON);
+    rays[1].setDepth(DEPTH_MOON_FRONT);
+    const all = [pool, ...rays];
+    const place = () => {
+      const to = this.ground(at.x, at.y);
+      const now = `${Math.round(to.x)},${Math.round(to.y)}`;
+      if (now === last) return;
+      last = now;
+      for (const image of all) image.setPosition(Math.round(to.x), Math.round(to.y));
+    };
+    for (const image of all) {
+      this.live.set(image, place);
+      this.host.turning(image, () => gridToWorld(at.x, at.y));
+    }
+    return (x, y) => {
+      at.x = x;
+      at.y = y;
+      if (pool.active) place();
+    };
   }
 
   /** 여는 상자에서 새는 빛 */

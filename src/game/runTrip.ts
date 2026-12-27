@@ -11,6 +11,7 @@ import { sound } from '../sound/engine';
 import { PlainHud } from '../ui/plainHud';
 import { hillMap, type HillSpots } from './hillMaps';
 import type { MapId } from './maps';
+import { PlainCaps } from './plainCaps';
 import { PLAIN_FLAG } from './plainMaps';
 import { PlainMobs, readyFoeArt, readyTagInk, type Sheet } from './plainMobs';
 import type { PlainHost, RoadGate } from './plainTrip';
@@ -114,6 +115,8 @@ export class RunTrip {
   private veil: Veil | null = null;
   private party = '';
   private cell: RunCell | null = null;
+  /** 다가가면 켜지는 빛버섯 */
+  private caps: PlainCaps | null = null;
   private tricks: LandTricks | null = null;
   /** 풀숲 칸과, 풀숲을 나온 뒤 걸은 칸 수 */
   private grass: ReadonlySet<number> | null = null;
@@ -294,6 +297,7 @@ export class RunTrip {
     this.grass = spots.grass && run.here?.trick === 'back' ? new Set(spots.grass.map(([x, y]) => x * 1000 + y)) : null;
     this.outOfGrass = Infinity;
     this.stood = -1;
+    const caps = (this.caps = spots.glow ? new PlainCaps({ scene: host.scene, cap: host.cap, light: host.light }, spots.glow) : null);
     const place = PLACE[node.kind];
     if (place && spots.foe && node.foes?.length && (run.stage === 'in' || run.stage === 'fight')) {
       const { at, r } = spots.foe;
@@ -304,7 +308,7 @@ export class RunTrip {
       const seat = place === 'field' ? this.tricks?.seat?.(spots, name, world) : undefined;
       const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], 0, roam] : [at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = spot;
-      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true);
       host.onTurn(() => this.mobs?.redraw());
@@ -356,6 +360,8 @@ export class RunTrip {
     this.open = null;
     this.cell?.destroy();
     this.cell = null;
+    this.caps?.destroy();
+    this.caps = null;
     this.grass = null;
     this.mobs?.destroy();
     this.mobs = null;
@@ -381,6 +387,7 @@ export class RunTrip {
     if (!this.cell) return;
     const now = performance.now();
     this.frameUp(now);
+    this.caps?.update(host.tile());
     this.cell.update();
     if (!mobs) return;
     this.tread(host.tile());
