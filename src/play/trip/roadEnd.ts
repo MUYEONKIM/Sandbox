@@ -1,0 +1,74 @@
+import { sound } from '../../sound/engine';
+import { ink } from './ink';
+import { tripKit } from './kit';
+import { paint, stamp } from './motion';
+import { arrows, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
+import { readyBrush } from './roadInk';
+import { bookRun, roadMap, type RoadBook, type RoadLook, type RoadRun } from './roadMap';
+import { tripShell } from './shell';
+
+/** 이긴 길이 아래에서 군주까지 그어지는 시간 */
+const WALK_MS = 900;
+export interface RoadEndRun extends RoadRun {
+  status: string;
+  end: { ms: number; gains: Readonly<Record<string, number>>; opened: { name: string } | null } | null;
+}
+const clock = (ms: number) => {
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** 판의 끝(2026-12-27): 지나온 길이 지도에 붉게 그어진다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
+export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '', look = 'scroll' }: { name?: string; look?: RoadLook } = {}): RoadWindow {
+  const won = view.status === 'won';
+  const shell = tripShell(host.parent, won ? '승리' : '패배', { help: 'plains', cover: host.cover });
+  const { root, modal } = shell;
+  const R = bookRun(book);
+  const { giftIcon, face } = tripKit(R);
+  const map = roadMap(R, { ...view, next: [], ...(won && { at: null }) }, name, look);
+  const skip = new AbortController();
+  const app = roadApp(shell, 'way', {
+    onSize: () => {
+      skip.abort();
+      map.draw();
+    },
+    onClose: () => {
+      skip.abort();
+      back();
+    },
+  });
+  app.dataset.look = look;
+  app.dataset.end = won ? 'won' : 'lost';
+  const up = Object.entries(view.end?.gains ?? {}).filter(([, n]) => n > 0);
+  app.innerHTML = `<div class="way-foot sum">${ink('pool', 0, '', 'spill')}<h2 class="nm">${ink('stroke', 2)}<span>${won ? '승리' : '패배'}</span></h2>
+    <dl><div><dt>걸린 때</dt><dd>${clock(view.end?.ms ?? 0)}</dd></div><div><dt>지나온 칸</dt><dd>${view.path.length}</dd></div>${view.end?.opened ? `<div class="opened"><dt>열린 지역</dt><dd>${view.end.opened.name}</dd></div>` : ''}</dl>
+    <div class="way-bag">${up.map(([who, n]) => `<span class="up">${face(who, 1)}<b>+${n}</b></span>`).join('')}${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>
+    <button type="button" class="go">돌아가기</button></div>`;
+  app.prepend(map.el);
+  const go = app.querySelector<HTMLButtonElement>('.go')!;
+  go.onclick = () => {
+    sound.play('ui_click');
+    modal.close();
+  };
+  arrows(root, () => [go]);
+  app.addEventListener('pointerdown', () => skip.abort());
+  root.addEventListener('trip-key', () => skip.abort());
+  const lord = map.el.querySelector<HTMLElement>('.wn[data-k=boss]')!;
+
+  void readyBrush().then(async () => {
+    if (!modal.isOpen) return;
+    map.draw(true);
+    app.classList.add('ready');
+    stamp(app.querySelector('h2')!, 220, 80);
+    const each = WALK_MS / Math.max(1, view.path.length);
+    let from: number | null = null;
+    for (const id of view.path) {
+      await map.reach(from, id, each, skip.signal);
+      from = id;
+    }
+    if (!won || !modal.isOpen) return;
+    lord.insertAdjacentHTML('beforeend', ink('slash', 1, '', 'fell'));
+    paint(lord.lastElementChild!, 180);
+  });
+  return windowOf(shell);
+}
