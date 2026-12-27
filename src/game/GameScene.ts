@@ -240,11 +240,11 @@ import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
 import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
-import { hillView, MAX_LEVEL, TERRACE } from './terrain';
+import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
 import { STEAM_FRAMES, STEAM_MS, steamArt } from '../art/steam';
 import { MIST_SCALE, mistFrame, paintMist } from '../art/mist';
-import { BEAM, paintBeam, paintShade } from '../art/shade';
+import { BEAM, beamArt, beamSpots, shadeArt, shadeCovers, shadeTint } from '../art/shade';
 import { GLINT_FRAMES, GLINT_MS, GLINT_TONES, glintArt } from '../art/glint';
 import { paintHillSteps } from '../art/terrainArt';
 import { paintHillFloor } from '../art/hillFloor';
@@ -343,7 +343,7 @@ import { farmGlows, farmSprites } from './farmLand';
 import { farmFenceSheet, FarmSails } from './farmView';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
-import { GLOW_LOOKS, hillLightName } from '../art/glow';
+import { GLOW_LOOKS, hillLightName, LIGHT_BLOCKS } from '../art/glow';
 import { CableLines } from './cableLine';
 import { Sights } from './sights';
 import { Plays, TRIP_GATE } from './plays';
@@ -695,6 +695,10 @@ const CAMP_ONLY_TEXTURES = [
 const DEPTH_DECAL = 0.6;
 /** 시간대 색과 전쟁터 어둠은 모든 월드 그림 위에 덮는다(이름표, 창 같은 화면 UI는 그 위의 HTML이라 덮이지 않는다). */
 const DEPTH_DAYLIGHT = 50_000;
+/** 숲의 그늘(art/shade.ts): 바닥과 바닥에 깐 것 위, 빛 웅덩이와 사람 아래 */
+const DEPTH_SHADE = 0.65;
+/** 사람 앞에 한 번 더 까는 달빛 줄기의 진하기. 빛 안에 선 사람이 살짝 밝아지는 만큼만 둔다. */
+const BEAM_FRONT = 0.2;
 /** 관람차 꼭대기에서 풍경을 보여 주는 시간(ms) */
 const FAIR_VIEW_MS = 9000;
 /**
@@ -2001,7 +2005,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      this.hills.register(id, r, yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill), builtCells(hillMap(id), map.size), hillMap(id).outland?.flat === true));
+      const covers = yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill), builtCells(hillMap(id), map.size), hillMap(id).outland?.flat === true);
+      if (hillMap(id).shade) {
+        yield;
+        yield* shadeCovers(covers, hillMap(id), map.hill, map.size, r);
+      }
+      this.hills.register(id, r, covers);
     }
     return canvas;
   }
@@ -2627,7 +2636,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           if (front) this.frontEdgeProps.set(strip, front);
         } else if (image.texture.key !== spec.name || image.frame.name !== spec.frame) image.setTexture(spec.name, spec.frame);
         image.setPosition(spec.x, spec.y).setDepth(spec.depth).setFlipX(spec.flip);
-        if (this.world.map.hill) this.blockChunks.add(image, spot.x, spot.y);
+        if (this.world.map.hill) {
+          this.blockChunks.add(image, spot.x, spot.y);
+          this.shadeStanding(image, spec.name, spot.x, spot.y, spot.w, spot.d);
+        }
       });
       const removed = strips.splice(specs.length);
       group.splice(0, group.length, ...strips, ...extras);
@@ -2963,6 +2975,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const tree = this.addSprite(off ?? sprite, x, y, leaf);
       if (off) this.caps.set(x * 1000 + y, { image: tree, on: this.spriteTexture(sprite), off: this.spriteTexture(off) });
       if (info.dark) tree.setTint(BURNT_TINT);
+      else this.shadeStanding(tree, sprite, x, y);
       // 시작마을 벤치는 지울 수 있다(2026-12-13, townDecor.ts).
       const bench = id === DEFAULT_MAP && sprite === 'villa/bench-out' ? TOWN_DECOR.get(decorKey(x, y)) : undefined;
       if (bench) this.decorViews.set(bench.key, { images: () => [tree], hide: () => this.hideDecorImage(tree) });
@@ -3818,14 +3831,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
-  /** 맵 위의 옅은 안개 한 장(art/mist.ts)이나 숲의 그늘과 달빛 한 장(art/shade.ts). 사람과 물건보다 앞이고 밤 덮개보다 뒤다. 그림은 지금 방향 것 하나만 둔다. */
+  /** 맵 위의 옅은 안개 한 장(art/mist.ts, 사람과 물건보다 앞이고 밤 덮개보다 뒤)이나 숲의 그늘 한 장(art/shade.ts, 바닥 위이고 사람 아래). 그림은 지금 방향 것 하나만 둔다. */
   private showMist(data: HillMap) {
     const { hill, size } = this.world.map;
     if (!(data.mist || data.shade) || !hill) return;
-    const paint = data.shade ? paintShade : paintMist;
+    const paint = data.shade ? shadeArt : paintMist;
     const key = '__mist';
     const { left, top } = mistFrame(size);
-    const image = this.add.image(left, top, '__DEFAULT').setOrigin(0, 0).setScale(MIST_SCALE).setDepth(DEPTH_DAYLIGHT - 3);
+    const image = this.add.image(left, top, '__DEFAULT').setOrigin(0, 0).setScale(MIST_SCALE).setDepth(data.shade ? DEPTH_SHADE : DEPTH_DAYLIGHT - 3);
     this.mapImages.push(image);
     const draw = () => {
       image.setTexture('__DEFAULT');
@@ -3835,23 +3848,33 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     draw();
     this.viewRelayout.push(draw);
-    if (data.shade) this.showBeams(data.shade);
+    if (data.shade) this.showBeams(data, data.shade, hill, size);
   }
 
-  /** 달빛 줄기: 한 번 구운 그림 하나를 자리마다 세운다. 화면을 돌리면 자리만 옮긴다. */
-  private showBeams({ moon, beams }: HillShade) {
+  /** 달빛 줄기: 한 번 구운 그림 하나를 자리마다 땅에 깔고, 사람 앞에는 아주 옅게 한 번 더 둔다. 화면을 돌리면 자리만 옮긴다. */
+  private showBeams(data: HillMap, { moon, beams }: HillShade, hill: Hill, size: number) {
     const key = '__beam';
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, paintBeam(moon))!.setFilter(Phaser.Textures.FilterMode.LINEAR);
-    const images = beams.map(([, , r]) => this.add.image(0, 0, key).setOrigin(BEAM.x / BEAM.width, BEAM.y / BEAM.height).setScale((r * 21) / BEAM.reach).setDepth(DEPTH_DAYLIGHT - 2.9));
-    this.mapImages.push(...images);
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, beamArt(moon))!.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const add = (depth: number, alpha: number) => beams.map(([x, y]) => {
+      const image = this.add.image(0, 0, key).setOrigin(BEAM.x / BEAM.width, BEAM.y / BEAM.height).setDepth(depth).setAlpha(alpha);
+      this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: gridToWorld(x, y) }));
+      return image;
+    });
+    const layers = [add(DEPTH_SHADE + 0.01, 1), add(DEPTH_DAYLIGHT - 2.9, BEAM_FRONT)];
+    for (const images of layers) this.mapImages.push(...images);
     const place = () => {
-      for (const [i, [x, y]] of beams.entries()) {
-        const at = gridToWorld(x, y);
-        images[i].setPosition(at.x, at.y - this.world.groundLift(Math.floor(x), Math.floor(y)));
-      }
+      const spots = beamSpots(data, hill, size, viewTurn());
+      for (const images of layers) images.forEach((image, i) => image.setPosition(spots[i].x, spots[i].y).setScale(spots[i].reach / BEAM.reach));
     };
     place();
     this.viewRelayout.push(place);
+  }
+
+  /** 그늘이 있는 맵에서 서 있는 나무와 물건을 선 칸의 어둡기로 물들인다. 스스로 빛나는 것은 그대로 둔다. */
+  private shadeStanding(image: Phaser.GameObjects.Image, name: string, x: number, y: number, w = 1, d = 1) {
+    const { hill, size } = this.world.map;
+    if (!hill || !isHillMap(this.mapId) || !hillMap(this.mapId).shade || name.startsWith('ruin/fo-glow') || name === 'work-campfire') return;
+    image.setTint(shadeTint(hillMap(this.mapId), hill, size, x, y, w, d));
   }
 
   /** 3 × 3칸 분수 소품 위에 겹치는 움직이는 물줄기(art/spray.ts). 깊이는 소품의 가장 앞 칸 바로 위다. */
@@ -8745,6 +8768,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.glows.addBlock(id, x, y, z, image.depth, z === CEIL_Z ? 0 : this.world.supportOf(x, y, z).lift, this.world.groundLift(x, y));
     // 끈 그림이 따로 없는 꺼진 등은 켠 그림을 어둡게 칠한다(임시).
     if (isOff(id) && isDim(id)) image.setTint(OFF_TINT);
+    else if (!LIGHT_BLOCKS[id] && image.depth >= 100) this.shadeStanding(image, id, x, y);
     this.redressAround(x, y, z, id);
     this.xmasDecor.syncBlocks((bx, by) => this.world.isOccupied(bx, by));
     const art = blockArt(id);
