@@ -25,10 +25,16 @@ export const TRIP_ART = {
     banshee: [374, 640, 1.1],
     hydra: [642, 1000, 1.3],
   } as Record<string, [number, number, number]>,
+  /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
+  peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
+  /** 떠 있는 적과 그 높이(그림 높이의 비율) */
+  hover: { swarm: 0.16 } as Record<string, number>,
+  /** 머리 하나가 처지는 그림: 잘라 돌릴 자리(그림의 백분율), 도는 가운데, 각도 */
+  droop: { hydra: { cut: [[0, 13], [31, 13], [35.5, 17.5], [36.5, 20.5], [39, 25], [40, 30], [36, 34.5], [33, 38.5], [28, 38.5], [22, 35], [14, 47], [0, 47]], at: [32, 37], turn: -34 } } as Record<string, { cut: [number, number][]; at: [number, number]; turn: number }>,
   /** marks.webp(6×6)의 칸 */
   icons: {cut: 0, flurry: 1, stand: 2, pour: 3, shot: 4, cup: 5, hammer: 6, anvil: 7, forge: 8, point: 9, aid: 10, dose: 11, meteor: 12, ray: 13, chart: 14, pick: 15, gale: 16, rope: 17, pan: 18, flame: 19, meal: 20, whet: 21, lunch: 22, pack: 23, boots: 24, ember: 25, lens: 26, bell: 27, knot: 28, heart: 29, m_mid: 30, m_hard: 31, m_elite: 32, m_event: 33, m_rest: 34, m_boss: 35, m_easy: 30} as Record<string, number>,
-  /** states.webp(5×3)의 칸: 상태와 할 일, 아이템 */
-  states: { hit: 0, all: 1, big: 2, guard: 3, up: 4, burn: 5, brk: 6, mark: 7, weak: 8, heal: 9, boost: 10, cover: 11, energy: 12, salve: 13, candy: 14 } as Record<string, number>,
+  /** states.webp(5×4)의 칸: 상태와 할 일, 아이템 */
+  states: { hit: 0, all: 1, big: 2, guard: 3, up: 4, burn: 5, brk: 6, mark: 7, weak: 8, heal: 9, boost: 10, cover: 11, energy: 12, salve: 13, candy: 14, poison: 15, dive: 16, sap: 17, mend: 18, cheer: 19 } as Record<string, number>,
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */

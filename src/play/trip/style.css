@@ -2,7 +2,7 @@
    전의 원정의 길과 끝 화면만 기울기(--lean)와 예전 색을 쓴다 */
 :host {
   --ink2: #17384a; --frost: #e4f1ef; --frost2: #c3dcda; --barley: #ffd04d; --barley2: #eba92b; --coral: #f0523c; --leaf: #a9bf6b; --leafy: #a9bf6b; --soft: #cdbda3;
-  --lean: -9deg; --unlean: 9deg;
+  --venom: #a4dc4c; --lean: -9deg; --unlean: 9deg;
   /* 글씨 뒤의 먹: 그림 위에서도 읽힌다 */
   --shade-text: 0 2px 0 var(--ink), 0 0 3px var(--ink), 0 0 8px var(--ink);
 }
@@ -23,8 +23,8 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 
 /* 조각들. 표식은 한 색 마스크라 글씨 색을 따른다(칸은 --p) */
 .g, .ic, .fx { display: inline-block; flex: none; background: currentColor; -webkit-mask: var(--sheet) var(--p) / var(--cells) no-repeat; mask: var(--sheet) var(--p) / var(--cells) no-repeat; }
-.g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 300%; }
-.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 300%; }
+.g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 400%; }
+.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 400%; }
 /* 작은 얼굴: 붓으로 문지른 모양으로 오린다 */
 .face { display: inline-block; flex: none; width: var(--s, 28px); height: var(--s, 28px); background: var(--umber) var(--img-faces) 0 0 / 600% 300% no-repeat; -webkit-mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; }
 .face.me { background-color: #b08d62; background-size: 214% auto; background-position: 44% 0; }
@@ -44,7 +44,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .way:active::before { background: #fff; }
 
 .w { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 17px; line-height: 1; } .w b { font-size: 1.12em; } .w .g { color: var(--g); }
-.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover { --g: var(--steel); }
+.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover { --g: var(--steel); } .w-poison { --g: var(--venom); } .w-sap, .w-less { --g: #c9b6d8; } .v .w-less b { color: #c9b6d8; }
 .tags { display: flex; gap: 7px; } .tags span { display: inline-flex; align-items: center; gap: 2px; font: 400 18px/1 var(--head); color: var(--bone); text-shadow: var(--shade-text); } .tags .g { color: var(--g); }
 
 /* 고르기: 여섯이 한 줄로 서고, 고른 둘만 빛을 받는다 */
@@ -98,6 +98,18 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .sil { position: absolute; inset: 0; background: #0b0807; opacity: 0; visibility: hidden; pointer-events: none; -webkit-mask: none 0 0 / 100% 100% no-repeat; mask: none 0 0 / 100% 100% no-repeat; } .shards .sil { visibility: visible; } .sil.flare { background: #f6ead6; }
 .shards { position: absolute; left: 0; bottom: 0; pointer-events: none; }
 .spot { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+/* 물에 선 적(wade): 발치에 어두운 물과 물결. 잠기면(under) 몸이 물 아래로 내려가 등과 눈만 남는다. --wade, --dip, --fly는 fight.ts size */
+.wade .art { clip-path: inset(-80% -80% 0); } .wade .body { translate: 0 var(--wade); transition: translate .2s cubic-bezier(.2, .9, .3, 1); } .wade .ground { display: none; }
+.pond { position: absolute; left: -8%; right: -8%; bottom: -20px; height: 44px; pointer-events: none; } .pond.front { z-index: 12; bottom: -12px; height: 24px; }
+.pond .deep { inset: -10px 0 -8px; --c: #0c1a20; opacity: .82; } .pond .r1 { inset: 0 2% 30px 16%; --c: #7f9da1; opacity: .5; } .pond .r2 { inset: 34px 18% -4px 6%; --c: #7f9da1; opacity: .42; }
+.pond .r3 { inset: 2px 12% 10px 4%; --c: #a9c3c6; opacity: .62; } .pond .r4 { inset: 13px 2% 1px 26%; --c: #8fb0b4; opacity: .5; }
+.under .body { translate: 0 var(--dip); transition: translate .34s cubic-bezier(.5, 0, .8, .5); } .under .art { z-index: 1; } .under .body img { filter: brightness(.62) saturate(.7); } .under .spot { top: var(--dip); }
+.under .plan { translate: 0 var(--dip); } .under .base { opacity: .62; } .foe.under { cursor: default; } .foe.down .pond { opacity: 0; transition: opacity .3s .2s; }
+.hover .body, .hover > .plan, .hover .shards, .hover .spot { translate: 0 var(--fly); } .hover .ground.k { inset: auto 14% -10px 18%; height: 22px; opacity: .55; }
+/* 처진 머리 */
+.body > .limp { position: absolute; inset: 0; visibility: hidden; transition: transform .42s cubic-bezier(.5, 0, .7, 1.3), visibility 0s .42s; } .droop .limp { visibility: visible; transform: rotate(var(--turn)); filter: brightness(.6) saturate(.7); transition: transform .42s cubic-bezier(.5, 0, .7, 1.3); }
+.droop .body > img:not(.limp) { position: relative; }
+.ail { display: inline-flex; font-size: .95em; color: var(--g); } .plan.lone .g { font-size: 1.5em; }
 /* 할 일: 먹 얼룩 위의 표식과 숫자 */
 .plan { position: absolute; z-index: 14; left: 50%; bottom: calc(100% + 10px); width: max-content; transform: translateX(-50%); white-space: nowrap; font-size: 30px; color: var(--bruise); --s: 30px; } .plan:empty { display: none; }
 .in-plan { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 16px; } .in-plan > :not(.k) { position: relative; } .blot.k { inset: 50% auto auto 50%; width: 176px; height: 112px; margin: -58px -88px; opacity: .92; }
@@ -117,7 +129,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .mate { position: relative; min-width: 0; }
 .halo.k { inset: -7px -8px 9px; opacity: 0; --c: var(--fire); } .mate.on .halo { opacity: 1; } .mate.may .halo { opacity: .5; --c: var(--moss); } .mate.may.to .halo { opacity: 1; --c: var(--leafy); }
 .mate .pic { position: absolute; inset: 0 0 20px; overflow: hidden; background: linear-gradient(#5b3a2e, #241a17); -webkit-mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; } .bust { position: absolute; left: 50%; top: 5%; width: var(--w); } .bust .pt { translate: calc(var(--x) * -1) calc(var(--hh) * var(--y)); }
-.tint, .mate .pic::after { content: ''; position: absolute; inset: 0; opacity: 0; } .tint { background: var(--blood); } .mate .pic::after { background: #17100d; transition: opacity .16s; } .mate.acted:not(.may) .pic::after { opacity: .58; } .mate.dead .pic::after { opacity: .84; } .mate.acted:not(.may) .nm, .mate.dead .nm { color: var(--ash); }
+.tint, .mate .pic::after { content: ''; position: absolute; inset: 0; opacity: 0; } .tint { background: var(--blood); } .tint.venom { background: #6fae22; } .mate .pic::after { background: #17100d; transition: opacity .16s; } .mate.acted:not(.may) .pic::after { opacity: .58; } .mate.dead .pic::after { opacity: .84; } .mate.acted:not(.may) .nm, .mate.dead .nm { color: var(--ash); }
 .mate .nm { position: absolute; left: 6px; bottom: 17px; font-size: 22px; line-height: 1; letter-spacing: -.02em; white-space: nowrap; text-shadow: var(--shade-text); } .mate .hp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 15px; } .mate .hp.low { --live: var(--fire); }
 .in { position: absolute; z-index: 2; right: 3px; top: 1px; font: 400 30px/1 var(--head); color: var(--bruise); text-shadow: var(--shade-text); } .in:empty { display: none; } .in.fatal { color: #ff5a3c; font-size: 36px; }
 .mate .tags { position: absolute; z-index: 2; left: 3px; top: 3px; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -139,7 +151,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .top { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } /* 효과의 그림을 미리 읽어 두는 점 */
 .preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: .01; } .bit { position: absolute; display: grid; place-items: center; } .bit > * { grid-area: 1 / 1; } .bit > .k { position: absolute; }
 .fx { position: absolute; inset: 0; width: auto; height: auto; background: var(--c, var(--ink)); --sheet: var(--img-ink-fx); --cells: 300% 300%; }
-.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; }
+.num { position: relative; line-height: 1; color: #ffe9c9; white-space: nowrap; text-shadow: 3px 3px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); } .num.gold { color: #ffb469; } .num.good { color: #d3e89a; } .num.bad { color: #ff8d70; } .num.sick { color: #b9ec62; } .num.weary { color: #d6c4e6; }
 .hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 70% at 50% 45%, transparent 40%, rgb(120 14 8 / 85%)); }
 
 /* 큰 기술과 군주의 등장: 굵은 획 셋 위로 들어온다. 승리와 패배도 여기 */

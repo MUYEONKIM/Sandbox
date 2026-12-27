@@ -3,10 +3,11 @@ import type { TripRun } from './run';
 
 /** 누구에게 쓸지 미리 골라 둔다(누르기를 줄이는 화면의 편의이고 규칙이 아니다). */
 
-/** 공격할 적: 끊을 수 있는 큰 공격을 예고한 적, 없으면 체력과 방패를 합쳐 가장 적게 남은 적 */
+/** 공격할 적: 끊을 수 있는 큰 공격을 예고한 적, 없으면 체력과 방패를 합쳐 가장 적게 남은 적. 물속의 적은 고르지 않고, 닿는 적이 없으면 -1 */
 export function aimFoe(R: TripRun): number {
   const foes = R.fight!.foes;
-  const live = R.foes();
+  const live = R.reach();
+  if (!live.length) return -1;
   const big = live.filter((i) => foes[i].brk > 0);
   const left = (f: TripFoe) => f.hp + f.shield;
   return (big.length ? big : live).reduce((a, b) => (left(foes[b]) < left(foes[a]) ? b : a));
@@ -19,9 +20,10 @@ export function aimAlly(R: TripRun, id: string): string {
   const up = tripUp(s);
   if (k.heal) return up.reduce((a, b) => (b.max - b.hp > a.max - a.hp ? b : a)).id;
   const energy = s.fight!.energy - k.cost;
+  const near = R.reach().length > 0;
   const worth = (h: TripState['party'][number]) => {
     if (h.acted || h.id === k.who) return -1;
-    const list = R.rules.heroes[h.id].skills.map((q) => R.skill(q)).filter((q) => q.dmg && q.cost <= energy);
+    const list = R.rules.heroes[h.id].skills.map((q) => R.skill(q)).filter((q) => q.dmg && q.cost <= energy && (near || q.to === 'foes'));
     return Math.max(0, ...list.map((q) => q.hits * 10 + q.dmg));
   };
   const best = up.reduce((a, b) => (worth(b) > worth(a) ? b : a));
