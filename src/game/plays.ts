@@ -31,6 +31,8 @@ export interface PlaySpot {
   seats?: number;
   /** 있으면 화면을 읽지 않고 이것을 부른다(깃발, 평원의 쉼터와 낯선 곳) */
   run?: () => void;
+  /** F 안내에 쓰는 말. 있으면 여럿이 맞닿아 있을 때 바라보는 것이 먼저다(갈림길의 작은 맵) */
+  hint?: string;
   /** 지금 쓸 수 있는지. 없으면 늘 쓸 수 있다 */
   live?: () => boolean;
 }
@@ -153,6 +155,12 @@ export class Plays {
     this.signUp(this.list);
   }
 
+  /** 화면 점이 물건 그림 위가 아니어도 그 물건을 누른 것으로 친다(앉은 동료). 받았으면 true */
+  use(id: string) {
+    const spot = this.list.find((s) => s.id === id && (!s.live || s.live()));
+    return spot !== undefined && this.tap({ x: spot.cells[0][0], y: spot.cells[0][1] }, Infinity, Infinity);
+  }
+
   /** 맵에 들어온 뒤에 서는 것(서버 설정을 받고 나서 세우는 동료 원정 입구) */
   add(spot: PlaySpot) {
     this.list.push(spot);
@@ -211,14 +219,21 @@ export class Plays {
   }
 
   private beside(tile: Tile) {
-    return this.list.find((s) =>
+    const first = this.list.find((s) => this.at(s, tile));
+    if (!first?.hint) return first;
+    const { dx, dy } = this.host.facing();
+    return this.list.find((s) => this.at(s, tile) && s.cells.some(([x, y]) => x === tile.x + dx && y === tile.y + dy)) ?? first;
+  }
+
+  private at(s: PlaySpot, tile: Tile) {
+    return (
       s.live && !s.live()
         ? false
         : s.kind === 'replay'
         ? this.host.seated() && s.cells.some(([x, y]) => tile.x === x && tile.y === y)
         : s.kind === 'stall' && this.host.seated()
         ? s.cells.some(([x, y]) => Math.max(Math.abs(tile.x - x), Math.abs(tile.y - y)) <= (s.seats ?? 1))
-        : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1),
+        : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1)
     );
   }
 
@@ -243,7 +258,7 @@ export class Plays {
   hint(): string | undefined {
     if (this.running) return '그만두기';
     const spot = this.beside(this.host.here());
-    return spot && PLAY_HINTS[spot.kind];
+    return spot && (spot.hint ?? PLAY_HINTS[spot.kind]);
   }
 
   private facedStall() {
@@ -295,7 +310,7 @@ export class Plays {
     if (!spot) return false;
     const near = this.beside(this.host.here());
     // 나란한 포장마차 둘처럼 같은 가게의 다른 칸을 눌러도 바로 연다.
-    if (near === spot || (spot.stall && near?.stall === spot.stall)) {
+    if (near === spot || (spot.hint && this.at(spot, this.host.here())) || (spot.stall && near?.stall === spot.stall)) {
       this.open(spot);
       return true;
     }
@@ -323,7 +338,7 @@ export class Plays {
   arrived(tile: Tile) {
     const goal = this.goal;
     this.goal = null;
-    if (goal && this.beside(tile) === goal) this.open(goal);
+    if (goal && (this.beside(tile) === goal || (goal.hint && this.at(goal, tile)))) this.open(goal);
   }
 
   private open(spot: PlaySpot) {

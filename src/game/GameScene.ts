@@ -224,6 +224,7 @@ import type { CapArt } from './plainCaps';
 import type { PlainHost, PlainTrip } from './plainTrip';
 import type { RunTrip } from './runTrip';
 import { isRunMap } from './runMaps';
+import type { RunProp } from './runProps';
 import { npcBodySheet, readyNpcBody } from './npcBody';
 import { residentLook, residentName, residentSpec } from './residents';
 import { lookTextures } from './lookTextures';
@@ -605,6 +606,8 @@ interface OtherPetTag {
 const PORTAL_TAG_HEIGHT = 44;
 /** 데리고 다니는 사람의 이름표를 주인 이름표 위에 쌓는 거리(맵 px) */
 const MATE_TAG_NEAR = { x: 48, y: 32 };
+/** 갈림길 쉼터의 통나무(land/pl-log)에 앉는 높이(px) */
+const RUN_LOG_H = 9;
 const PORTAL_FRAME_MS = 100;
 
 /** 대화창 뒤에 까는 게임 화면의 가로 크기와 흐린 정도(제가 정한 것) */
@@ -2873,6 +2876,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const xmasVillage = XMAS && id === DEFAULT_MAP;
     this.xmasGlows = [];
     this.caps.clear();
+    this.runProps.clear();
     this.xmasTreeAt = null;
     if (xmasVillage) {
       this.xmasTree ??= new XmasTreeView(this, this.session.profile.id);
@@ -2892,6 +2896,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       // 시작마을 건물 여덟 곳의 출입문(걸어서 지나가는 문, 2026-11-28)
       const door = id === DEFAULT_MAP ? VILLAGE_DOORS.find((v) => v.building.sprite === building.sprite && v.building.x === building.x && v.building.y === building.y) : undefined;
+      if (isRunMap(id)) {
+        this.showRunProp(building);
+        continue;
+      }
       const { left, top, doorPieces } = this.showBuilding(building, door);
       if (door && doorPieces.length) {
         const portals = this.world.portals.filter((p) => p.door && p.to === door.to);
@@ -8031,6 +8039,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           prepare: (ids) => this.prepareMaps(ids),
           face: (dx, dy) => this.me.face(dx, dy),
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
+          prop: (x, y) => this.runProps.get(`${x},${y}`),
+          walkTo: (tile) => this.walkTo(tile),
+          mates: () => this.mates.mine(this.session.profile.id),
+          seat: (avatar, face) => this.runSeat(avatar, face),
+          say: (who, text, ms) => this.tags.say(this.crewTag(who), text, ms),
+          float: (who, text, kind) => this.tags.float(this.crewTag(who), text, kind),
+          shake: (ms, power) => void this.cameras.main.shake(ms, power),
+          look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),
         })),
       (e: unknown) => {
         this.roadReady = null;
@@ -8038,6 +8054,41 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       },
     );
     return this.roadReady;
+  }
+
+  /** 갈림길의 작은 맵에 선 물건들(칸 'x,y'는 자료의 위쪽 귀퉁이). 상자를 열고 바위를 치울 때 쓴다 */
+  private readonly runProps = new Map<string, RunProp>();
+  private showRunProp(building: Building) {
+    const spot = { ...building };
+    let gone = false;
+    const { strips, relay } = this.showTurnProp(spot, [], () => gone);
+    this.runProps.set(`${spot.x},${spot.y}`, {
+      images: () => strips,
+      relay,
+      art: (name) => {
+        gone = name === null;
+        if (name) spot.sprite = name;
+        relay();
+      },
+    });
+  }
+
+  /** 갈림길의 동료(이름)나 나('me')의 이름표 */
+  private crewTag(who: string) {
+    const { id } = this.session.profile;
+    return who === 'me' ? id : (this.mates.mine(id).find((mate) => mate.note.id === who)?.tag ?? id);
+  }
+
+  /** 쉼터의 통나무에 앉은 모습. face는 바라보는 칸 방향이고 화면을 돌리면 다시 부른다 */
+  private runSeat(avatar: Avatar, face: readonly [number, number]) {
+    const { x, y } = avatar.tile;
+    const view = viewDir(face[0], face[1]);
+    const back = view.dx < 0 || view.dy < 0;
+    const flip = view.dx > 0 || view.dy < 0;
+    const frame = back ? 'sitBack' : 'sit';
+    const { w, h, ax, ay } = lookBody().frames[frame];
+    const at = gridToWorld(x + 0.5, y + 0.5);
+    avatar.setPosture({ kind: 'sit', frame, x: Math.round(at.x), y: Math.round(at.y - this.world.groundLift(x, y) - RUN_LOG_H), originX: (flip ? w - ax : ax) / w, originY: ay / h, flip, depth: depthOf(x, y) + (back ? -0.5 : 0.6) });
   }
 
   /** 지금 맵의 원정: 걷는 여정이나 갈림길 */
@@ -12285,8 +12336,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       void this.openMate();
       return true;
     }
-    // 평원의 동료 둘은 눌러도 아무 일이 없다(뒤에 선 동료를 눌렀다가 길 끝으로 걸어 나가지 않게).
-    if (this.trip?.mate && !(wx !== undefined && this.me.moving) && this.mates.hitMine(this.session.profile.id, at.x, at.y)) return true;
+    // 평원의 동료 둘은 눌러도 아무 일이 없다(뒤에 선 동료를 눌렀다가 길 끝으로 걸어 나가지 않게). 갈림길의 쉼터에서는 앉은 동료에게 말을 건다.
+    const crew = this.trip?.mate && !(wx !== undefined && this.me.moving) ? this.mates.hitMine(this.session.profile.id, at.x, at.y) : null;
+    if (crew) {
+      if (isRunMap(this.mapId)) this.plays.use(`run-seat-${crew.note.id}`);
+      return true;
+    }
     if (this.clickOtherMate(at)) return true;
     const friend: AwayFriend | null = this.away.friendAt(at.x, at.y);
     if (friend) {

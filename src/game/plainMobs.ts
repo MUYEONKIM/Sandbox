@@ -89,6 +89,8 @@ const PERCH_CLEAR = 2;
 const PERCH_CLEAR_CALM = 4;
 /** 내리꽂히기 시작하는 높이(px) */
 const DIVE_H = 210;
+/** 눈에 띈 나를 돌아보는 거리(칸) */
+const HEED = 4.5;
 const WINGS = 'plain-wings';
 const WINGS_W = 64;
 const WINGS_H = 38;
@@ -398,6 +400,8 @@ export interface MobsHost {
   lit?(x: number, y: number): boolean;
   /** 나와 동료의 칸(하늘을 도는 무리가 비켜 앉는다) */
   crew?(): readonly Tile[];
+  /** 내가 눈에 띄는지(갈림길의 작은 맵). 띄면 가까이 있는 터의 무리가 나를 돌아본다. 없으면 돌아보지 않는다 */
+  seen?(): boolean;
   /** 화면을 돌리는 동안 땅 점을 따라가게 하고, 다 돌면 다시 놓는다 */
   turning(obj: Phaser.GameObjects.Image, at: () => { x: number; y: number }): void;
   still(obj: Phaser.GameObjects.Image): void;
@@ -962,7 +966,7 @@ export class PlainMobs {
   /** 화면 자리(전투로 넘어가는 소용돌이의 가운데) */
   bodyOf(spot: SpotKey) {
     const m = this.all.get(spot);
-    return m && { x: m.image.x, y: m.image.y - m.image.height / 2 };
+    return m && { x: m.image.x, y: m.image.y - m.image.height / 2, top: m.image.y - m.image.height };
   }
 
   /** 화면 점이 몬스터 그림 위면 그 자리(앞에 그린 쪽) */
@@ -1073,6 +1077,13 @@ export class PlainMobs {
         if (m.hunt) this.prowl(m, m.hunt, me, now, calm);
         else if (m.way && now >= m.stepAt + m.pace && !this.march(m, me, now, FLEE_STEP_MS, true) && !this.host.lit?.(m.tile.x, m.tile.y)) m.way = null;
       }
+      if (!m.busy && !m.big && this.host.seen?.() && Math.hypot(m.x - me.x, m.y - me.y) < HEED) {
+        const side = gridToWorld(me.x, me.y).x - gridToWorld(m.x, m.y).x;
+        if (Math.abs(side) > 4 && m.flip !== side > 0) {
+          m.flip = side > 0;
+          m.still = false;
+        }
+      }
       const t = Math.min(1, Math.max(0, (now - m.stepAt) / m.pace));
       m.x = m.from.x + (m.tile.x - m.from.x) * t;
       m.y = m.from.y + (m.tile.y - m.from.y) * t;
@@ -1138,15 +1149,42 @@ export class PlainMobs {
     }
   }
 
-  /** 내 그림(칸, 소수)에 닿은 몬스터 */
-  touching(x: number, y: number): PlainMob | undefined {
+  /** (x, y)가 그 무리의 등이나 옆인지. 그림이 왼쪽이나 오른쪽만 보므로 화면에서 앞의 60도씩을 앞으로 친다 */
+  behind(spot: SpotKey, x: number, y: number) {
+    const m = this.all.get(spot);
+    if (!m) return false;
+    const a = gridToWorld(m.x, m.y);
+    const b = gridToWorld(x, y);
+    const dx = (b.x - a.x) * (m.flip ? 1 : -1);
+    return dx < 0.5 * Math.hypot(dx, (b.y - a.y) * 2);
+  }
+
+  /** 움찔한다: 살짝 뛰었다 내려온다 */
+  flinch(spot: SpotKey) {
+    const m = this.all.get(spot);
+    if (m) this.host.scene.tweens.add({ targets: m.image, y: m.image.y - 9, duration: 80, ease: 'Quad.easeOut', yoyo: true });
+  }
+
+  /** 크게 맞아 휘청인다 */
+  stagger(spot: SpotKey) {
+    const m = this.all.get(spot);
+    if (!m) return;
+    const { scene } = this.host;
+    const side = m.flip ? -1 : 1;
+    m.image.setTint(0xffb09a);
+    scene.time.delayedCall(90, () => m.image.active && m.image.clearTint());
+    scene.tweens.chain({ targets: m.image, tweens: [{ angle: side * 13, duration: 90, ease: 'Quad.easeOut' }, { angle: side * -5, duration: 170 }, { angle: 0, duration: 200, ease: 'Sine.easeOut' }] });
+  }
+
+  /** 내 그림(칸, 소수)에 닿은 몬스터. more는 더 멀리서 닿는 만큼(칸) */
+  touching(x: number, y: number, more = 0): PlainMob | undefined {
     let best: Mob | undefined;
     let near = Infinity;
     const now = this.host.scene.time.now;
     for (const m of this.all.values()) {
       if (m.busy || (m.lurk && (!m.lurk.up || now - m.lurk.at < RISE_MS + LURK_WAIT_MS)) || (m.hunt && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || now - m.perch.at < PERCH_TOUCH_MS))) continue;
       const far = Math.hypot(m.x - x, m.y - y);
-      if (far < m.touch && far < near) {
+      if (far < m.touch + more && far < near) {
         near = far;
         best = m;
       }

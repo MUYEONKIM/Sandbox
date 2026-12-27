@@ -1,0 +1,395 @@
+import type { SpriteName } from '../art/sprites';
+import { ensureSprites } from '../art/sprites';
+import type { SpotKey } from '../net/plains';
+import type { RunView } from '../net/run';
+import type { Journey } from '../play/trip/journey';
+import { SFX, type SfxKey } from '../sound/catalog';
+import { sound } from '../sound/engine';
+import { RunPanel, type PanelChoice } from '../ui/runPanel';
+import { npcBubbleMs } from './npcs';
+import type { PlainMobs } from './plainMobs';
+import type { PlaySpot } from './plays';
+import type { RunCell as Cell, RunSpots, RunThing } from './runMaps';
+import { RunFx, type RunProp } from './runProps';
+import type { RunHost } from './runTrip';
+import type { Mate } from './mates';
+
+/**
+ * 작은 맵 하나에서 손으로 하는 일(2026-12-27): 바위 밀기, 상자 셋, 쉼터, 낯선 곳. 무엇이 있는지는 맵의 자리(RunSpots)와 서버의 run.here로 안다.
+ * 하는 일은 모두 맵에서 보이고, 글이 많은 둘(이야기, 동료 바꾸기)만 창을 연다(play/trip/runCamp.ts).
+ */
+
+/** 바위: 흔들리는 때, 구르는 때 */
+const ROCK_WOBBLE_MS = 460;
+const ROCK_ROLL_MS = 620;
+/** 상자를 열고 챙기기까지, 낯선 곳의 결과를 보고 지도까지(ms) */
+const CHEST_MS = 560;
+const ODD_MS = 2300;
+/** 이만큼(칸) 가까우면 말을 걸고, 멀어지면 판이 닫힌다 */
+const NEAR = 1.5;
+const FAR = 3;
+const CHESTS: Readonly<Record<string, string>> = { wood: '나무 상자', iron: '쇠 상자', stone: '돌 상자' };
+
+export interface CellTrip {
+  j: Journey;
+  mobs(): PlainMobs | null;
+  spot(): SpotKey | null;
+  /** 체력과 챙긴 것을 새로 그린다 */
+  show(): void;
+  /** 판의 모습대로 다음 것을 연다 */
+  next(): void;
+  refused(e: unknown): void;
+  /** 서버의 답이나 움직임을 기다리는 동안 다른 것을 막는다 */
+  hold(on: boolean): void;
+  held(): boolean;
+  window(open: () => Promise<{ readonly isOpen: boolean; close(): void }>): Promise<void>;
+  frame(): { parent: HTMLElement; cover(on: boolean): void };
+}
+
+/** 갈림길의 소리. 아직 목록에 없으면 뒤의 있던 소리를 낸다 */
+const SOUNDS = { run_roll: 'trip_crust', run_crash: 'trip_hit_big', run_chest: 'box_open', run_chain: 'trip_bind', run_rustle: 'strike_gather', run_take: 'item_drop' } as const satisfies Record<string, SfxKey>;
+const play = (name: keyof typeof SOUNDS) => sound.play(Object.hasOwn(SFX, name) ? (name as string as SfxKey) : SOUNDS[name]);
+
+const far = (t: { x: number; y: number }, [x, y]: Cell) => Math.hypot(t.x - x, t.y - y);
+const nap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export class RunCell {
+  private readonly fx: RunFx;
+  private panel: RunPanel | null = null;
+  /** 판이 닫히는 것을 재는 칸 */
+  private panelAt: Cell | null = null;
+  private dead = false;
+  private timer = 0;
+  /** 바위 앞까지 걸어가는 중 */
+  private pushing = false;
+  private pushed = false;
+  /** 바위가 강적에 닿았다: 싸움을 시작할 때 보낼 이름 */
+  trick: string | null = null;
+  private asked = false;
+  private readonly parked = new WeakSet<Mate>();
+  private readonly seated = new Set<string>();
+
+  constructor(
+    private readonly host: RunHost,
+    private readonly trip: CellTrip,
+    private readonly spots: RunSpots,
+    readonly kind: string,
+  ) {
+    this.fx = new RunFx(host);
+    if (kind === 'elite' && spots.rock && this.run?.here?.trick === 'rock') this.raiseRock(spots.rock);
+    if (kind === 'chest' && spots.chests) this.raiseChests(spots.chests);
+    if (kind === 'rest') this.raiseCamp();
+    const { odd } = this.run?.here ?? {};
+    if (kind === 'odd' && odd && spots.odd?.[odd.id]) this.raiseOdd(spots.odd[odd.id]);
+  }
+
+  private get run(): RunView | null {
+    return this.trip.j.run;
+  }
+  private get here() {
+    return this.run?.stage === 'in' ? this.run.here : null;
+  }
+
+  /** 화면이 함께 담을 자리(칸, 소수). 할 일이 끝났으면 null */
+  get focus(): { x: number; y: number } | null {
+    const { foe, chests, fire, odd } = this.spots;
+    if (!this.run || this.run.stage === 'road') return null;
+    if (foe) return { x: foe.at[0] + 0.5, y: foe.at[1] + 0.5 };
+    if (chests) return { x: chests[1].at[0] + 0.5, y: chests[1].at[1] + 0.5 };
+    if (fire) return { x: fire.at[0] + 0.5, y: fire.at[1] + 0.5 };
+    const thing = odd && this.run.here?.odd && odd[this.run.here.odd.id];
+    return thing ? { x: thing.x + thing.w / 2, y: thing.y + thing.d / 2 } : null;
+  }
+
+  private add(id: string, hint: string, cells: readonly Cell[], stand: Cell, live: () => boolean, run: () => void) {
+    const spot: PlaySpot = { id, kind: 'camp', name: '', hint, cells, stand, live: () => !this.dead && live(), run: () => void (this.trip.held() || run()) };
+    this.host.addUse(spot);
+  }
+
+  /** 서버에 부탁한다. 거절되면 알리고 undefined */
+  private async ask<T>(work: () => Promise<T>): Promise<T | undefined> {
+    this.trip.hold(true);
+    try {
+      return await work();
+    } catch (e) {
+      if (!this.dead) this.trip.refused(e);
+      return undefined;
+    } finally {
+      this.trip.hold(false);
+    }
+  }
+
+  private open(at: Cell, label: string, choices: readonly PanelChoice[], pick: (id: string) => Promise<boolean>) {
+    this.panel?.close();
+    this.host.halt();
+    this.panelAt = at;
+    this.panel = new RunPanel(this.host.root(), label, choices, pick);
+  }
+
+  /** 매 프레임 */
+  update() {
+    const { host, spots } = this;
+    const me = host.tile();
+    if (this.panel?.isOpen && this.panelAt && (far(me, this.panelAt) > FAR || !host.free())) this.panel.close();
+    if (this.pushing && !host.body().moving) {
+      this.pushing = false;
+      if (spots.rock?.push.some(([x, y]) => x === me.x && y === me.y)) void this.push(spots.rock);
+    }
+    if (this.kind === 'rest') this.settle();
+    const odd = this.kind === 'odd' && !this.asked && !this.trip.held() ? this.here?.odd : undefined;
+    const thing = odd && spots.odd?.[odd.id];
+    if (thing && host.free() && (far(me, thing.stand) < NEAR || (me.x >= thing.x - 1 && me.x <= thing.x + thing.w && me.y >= thing.y - 1 && me.y <= thing.y + thing.d))) {
+      this.asked = true;
+      this.greet(thing);
+    }
+  }
+
+  // ── 바위 ──
+  private raiseRock(rock: NonNullable<RunSpots['rock']>) {
+    void ensureSprites(['land/pl-ball']);
+    this.add('run-rock', '밀기 · 바위', rock.cells, rock.push[0], () => !this.pushed, () => {
+      const me = this.host.tile();
+      if (rock.push.some(([x, y]) => x === me.x && y === me.y)) return void this.push(rock);
+      const [x, y] = [...rock.push].sort((a, b) => far(me, a) - far(me, b))[0];
+      this.host.walkTo({ x, y });
+      this.pushing = true;
+    });
+  }
+
+  private async push(rock: NonNullable<RunSpots['rock']>) {
+    const { host, fx, trip } = this;
+    const [from] = rock.cells;
+    const prop = host.prop(...from);
+    const { foe } = this.spots;
+    if (!prop || !foe || this.pushed) return;
+    this.pushed = true;
+    trip.hold(true);
+    host.halt();
+    host.face(Math.sign(rock.path[0][0] - from[0]), Math.sign(rock.path[0][1] - from[1]));
+    await ensureSprites(['land/pl-ball']);
+    sound.play('strike_stone', { at: host.tile() });
+    fx.dust(from[0] + 1, from[1] + 1, 4, 1.2);
+    await fx.shake(prop, 3, ROCK_WOBBLE_MS, 3);
+    if (this.dead) return;
+    prop.art(null);
+    host.world().openDecor(rock.cells.map(([x, y]) => ({ x, y })), []);
+    play('run_roll');
+    host.shake(ROCK_ROLL_MS, 0.0016);
+    await fx.roll('land/pl-ball', from, rock.path, ROCK_ROLL_MS);
+    if (this.dead) return;
+    const [x, y] = rock.path[rock.path.length - 1];
+    play('run_crash');
+    sound.play('trip_land');
+    host.shake(240, 0.007);
+    void fx.shatter('land/pl-ball', x + 1, y + 1);
+    const mobs = trip.mobs();
+    const spot = trip.spot();
+    if (mobs && spot) {
+      const body = mobs.bodyOf(spot);
+      mobs.stagger(spot);
+      if (body) fx.hurt({ x: body.x, y: body.top - 34 }, 1, 0.9);
+    }
+    this.trick = 'rock';
+    trip.hold(false);
+  }
+
+  // ── 상자 셋 ──
+  private raiseChests(chests: NonNullable<RunSpots['chests']>) {
+    const ids = this.run?.here?.chests ?? Object.keys(CHESTS);
+    const opened = this.run?.here?.opened;
+    const prop = (i: number) => this.host.prop(...chests[i].at);
+    if (opened) {
+      // 연 뒤에 다시 들어왔다.
+      ids.forEach((id, i) => (id === opened ? this.lid(prop(i), id) : this.fx.chain(...chests[i].at, true)));
+      return;
+    }
+    if (this.run?.stage !== 'in') return;
+    void ensureSprites(ids.flatMap((id) => [`land/r-chest-${id}-open`, `land/r-chest-${id}-open-x`] as SpriteName[]));
+    ids.forEach((id, i) =>
+      this.add(`run-chest-${id}`, `열기 · ${CHESTS[id] ?? '상자'}`, [chests[i].at], chests[i].stand, () => !!this.here && !this.asked, () => {
+        this.asked = true;
+        this.host.halt();
+        // 뚜껑은 누르자마자 들썩이고, 서버가 받으면 열린다.
+        const box = prop(i);
+        const shut = box && this.fx.shake(box, 1, 120, 1);
+        void this.ask(async () => {
+          await Promise.all([this.trip.j.chest(id), shut]);
+          if (this.dead) return;
+          play('run_chest');
+          this.lid(box, id);
+          this.fx.light(...chests[i].at);
+          await nap(130);
+          play('run_chain');
+          ids.forEach((_, k) => k !== i && this.fx.chain(...chests[k].at));
+          await nap(CHEST_MS - 130);
+          return true;
+        }).then((ok) => {
+          if (this.dead) return;
+          if (ok) this.trip.next();
+          else this.asked = false;
+        });
+      }),
+    );
+  }
+
+  private lid(prop: RunProp | undefined, id: string) {
+    const side = this.spots.chests?.[0].at[0] === this.spots.chests?.[1].at[0] ? '-x' : '';
+    const name = `land/r-chest-${id}-open${side}` as SpriteName;
+    void ensureSprites([`land/r-chest-${id}-open`, `land/r-chest-${id}-open-x`] as SpriteName[]).then(() => !this.dead && prop?.art(name));
+  }
+
+  // ── 쉼터 ──
+  private raiseCamp() {
+    const { fire, pack, tent } = this.spots;
+    const used = (what: 'fire' | 'pack') => !this.here || this.here.used?.includes(what) === true;
+    if (fire) this.add('run-fire', '쉬기 · 모닥불', [fire.at], fire.stand, () => !used('fire'), () => void this.rest(fire.at));
+    if (fire && this.run?.here?.used?.includes('fire')) this.fx.blaze(...fire.at);
+    if (pack) this.add('run-pack', '챙기기 · 짐', [pack.at], pack.stand, () => !used('pack') && !this.panel?.isOpen, () => this.unpack(pack.at));
+    if (tent) this.add('run-tent', '동료 바꾸기 · 천막', tent.cells, tent.stand, () => !!this.here, () => void this.swap());
+    this.host.onTurn(() => {
+      if (this.dead) return;
+      for (const mate of this.host.mates()) if (this.parked.has(mate)) this.pose(mate);
+    });
+    sound.overlay('trip_camp');
+    sound.play('camp_in');
+  }
+
+  /** 두 동료를 통나무에 앉힌다. 그림이 늦게 오거나 동료를 바꾸면 새로 온 사람을 앉힌다 */
+  private settle() {
+    const { seats } = this.spots;
+    if (!seats || this.run?.status !== 'on') return;
+    for (const mate of this.host.mates()) {
+      if (this.parked.has(mate)) continue;
+      const i = this.run.party.indexOf(mate.note.id);
+      const seat = seats[i];
+      if (!seat) continue;
+      this.parked.add(mate);
+      this.pose(mate);
+      const { id, name } = mate.note;
+      if (this.seated.has(`${i}:${id}`)) continue;
+      this.seated.add(`${i}:${id}`);
+      const [x, y] = seat.at;
+      this.add(`run-seat-${id}`, `대화하기 · ${name}`, [seat.at], [x + seat.face[0], y + seat.face[1]], () => !!this.here && this.run?.party[i] === id, () => void this.talk(id));
+    }
+  }
+
+  private pose(mate: Mate) {
+    const seat = this.spots.seats?.[this.run?.party.indexOf(mate.note.id) ?? -1];
+    if (seat) mate.park({ x: seat.at[0], y: seat.at[1] }, (avatar) => this.host.seat(avatar, seat.face));
+  }
+
+  private async rest(at: Cell) {
+    const got = await this.ask(() => this.trip.j.rest());
+    if (!got || this.dead) return;
+    this.fx.blaze(...at);
+    sound.play('camp_rest');
+    this.trip.show();
+    Object.entries(got.healed ?? {}).forEach(([who, n], i) => n > 0 && window.setTimeout(() => !this.dead && this.host.float(who, `+${n}`, 'heal'), 200 + i * 130));
+  }
+
+  private unpack(at: Cell) {
+    const items = this.trip.j.rules.items ?? [];
+    this.open(at, '챙기기', items.map(({ id, name }) => ({ id, text: name, icon: id })), async (id) => {
+      const got = await this.ask(() => this.trip.j.pack(id));
+      if (!got || this.dead) return !!got;
+      play('run_take');
+      const prop = this.host.prop(...at);
+      if (prop) void this.fx.shake(prop, 2, 260);
+      this.host.float('me', items.find((item) => item.id === id)?.name ?? '', 'heal');
+      this.trip.show();
+      return true;
+    });
+  }
+
+  private async talk(who: string) {
+    const { j } = this.trip;
+    this.panel?.close();
+    const tale = this.here?.tales?.[who];
+    if (!tale) {
+      const lines = j.words.lines[who]?.again ?? [];
+      const line = lines[Math.floor(Math.random() * lines.length)];
+      if (line) this.host.say(who, line, npcBubbleMs(line));
+      return;
+    }
+    await this.trip.window(async () => {
+      const { openRunTalk } = await import('../play/trip/runCamp');
+      return openRunTalk(this.trip.frame(), j, who, tale, async (reply) => {
+        const { gain } = await j.talk(who, reply);
+        if (gain > 0) this.host.affinityChanged();
+        return gain ?? 0;
+      });
+    });
+  }
+
+  private async swap() {
+    const { j } = this.trip;
+    this.panel?.close();
+    await this.trip.window(async () => {
+      const { openRunSwap } = await import('../play/trip/runCamp');
+      return openRunSwap(this.trip.frame(), j, j.run!.party, async (two) => {
+        await j.swap(two);
+        this.trip.show();
+      });
+    });
+  }
+
+  // ── 낯선 곳 ──
+  private raiseOdd(thing: RunThing) {
+    const cells: Cell[] = [];
+    for (let y = 0; y < thing.d; y++) for (let x = 0; x < thing.w; x++) cells.push([thing.x + x, thing.y + y]);
+    this.add('run-odd', '살펴보기', cells, thing.stand, () => !!this.here?.odd && !this.panel?.isOpen, () => this.greet(thing));
+  }
+
+  /** 동료가 한마디 하고 두 갈래가 뜬다 */
+  private greet(thing: RunThing) {
+    const odd = this.here?.odd;
+    if (!odd) return;
+    this.asked = true;
+    sound.play('nook_in');
+    this.host.say(odd.who, odd.say, 12_000);
+    this.open(thing.stand, '낯선 곳', [{ id: 'a', text: odd.a }, { id: 'b', text: odd.b }], async (pick) => {
+      const got = await this.ask(() => this.trip.j.odd(pick as 'a' | 'b'));
+      if (!got || this.dead) return !!got;
+      void this.answer(thing, odd.who, pick, got.odd);
+      return true;
+    });
+  }
+
+  private async answer(thing: RunThing, who: string, pick: string, got: Awaited<ReturnType<Journey['odd']>>['odd'] | undefined) {
+    const { host, fx } = this;
+    this.timer = window.setTimeout(() => this.trip.next(), ODD_MS);
+    if (got?.text) host.say(who, got.text, ODD_MS + 800);
+    if (pick === 'a') {
+      const prop = host.prop(thing.x, thing.y);
+      play('run_rustle');
+      fx.dust(thing.x + thing.w / 2, thing.y + thing.d, 4);
+      if (prop) await fx.shake(prop, 3, 420, 3);
+      if (this.dead) return;
+      if (got?.who && got.n < 0) {
+        host.float(got.who, `−${-got.n}`, 'damage');
+        sound.play('trip_hurt');
+      }
+      if (got?.gift) {
+        const me = host.tile();
+        // 선 칸 곁의 빈 칸에 떨어진다.
+        const [x, y] = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dx, dy]) => [thing.stand[0] + dx, thing.stand[1] + dy] as const).find(([a, b]) => (a !== me.x || b !== me.y) && host.world().isWalkable(a, b)) ?? thing.stand;
+        await fx.bundle(x, y);
+        if (this.dead) return;
+        play('run_take');
+        host.float('me', this.trip.j.rules.gifts.find(({ id }) => id === got.gift)?.name ?? '', 'heal');
+      }
+    } else if (got && got.n > 0) {
+      sound.play('trip_heal');
+      ['me', ...(this.run?.party ?? [])].forEach((one) => host.float(one, `+${got.n}`, 'heal'));
+    }
+    this.trip.show();
+  }
+
+  destroy() {
+    this.dead = true;
+    clearTimeout(this.timer);
+    this.panel?.close();
+    this.fx.destroy();
+    if (this.kind === 'rest') sound.overlay(null);
+  }
+}

@@ -151,6 +151,14 @@ export class Mate {
     if (mine.dx !== dx || mine.dy !== dy) this.avatar.face(dx, dy);
   }
 
+  /** 주인을 따라가지 않고 정해 둔 자리에 있는 중(갈림길의 쉼터). pose는 그 모습을 다시 입힌다 */
+  private parked = false;
+  park(tile: Tile, pose: (avatar: Avatar) => void) {
+    this.parked = true;
+    this.avatar.teleport(tile);
+    pose(this.avatar);
+  }
+
   private stand() {
     if (!this.seated) return;
     this.seated = false;
@@ -175,6 +183,7 @@ export class Mate {
 
   update(delta: number) {
     const { owner, avatar } = this;
+    if (this.parked) return avatar.update(delta);
     if (this.host.riding(this.ownerId)) {
       this.wasRiding = true;
       if (!this.aboard) avatar.setHidden(true);
