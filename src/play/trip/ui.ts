@@ -153,7 +153,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
       b.onclick = () => {
         const id = b.dataset.id!;
         on = on.includes(id) ? on.filter((x) => x !== id) : [...on, id].slice(-2);
-        play1('ui_click');
+        play1('trip_pick');
         draw();
       };
     leave.onclick = async () => {
@@ -253,7 +253,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     go('talk', 'bg-camp');
     await Promise.all(['bg-camp', ...two].map(load));
     if (dead) return;
-    if (rest.some((p) => p.n)) play1('adv_heal');
+    play1(rest.some((p) => p.n) ? 'camp_rest' : 'camp_in');
     screen.innerHTML = `<section class="talk two"><div class="mend">${rest.filter((p) => p.n).map((p) => `<span>${face(p.id)}<b class="good">+${p.n}</b></span>`).join('')}</div><div class="cast">${two.map((id) => `<button data-v="${id}" data-tone="${id}">${stand(id)}<b class="nm">${name(id)}</b></button>`).join('')}</div></section>`;
     const id = await choose('.cast button');
     const t = R.tale(id);
