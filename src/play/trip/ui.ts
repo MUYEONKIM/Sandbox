@@ -37,7 +37,7 @@ export interface TripScreenOptions {
 }
 
 const KIND: Record<string, string> = { easy: '싸움', mid: '싸움', hard: '큰 무리', elite: '강적', event: '낯선 곳', rest: '쉼터', boss: '군주' };
-const ERRORS: Record<string, string> = { limit: '오늘은 더 떠날 수 없습니다.', off: '지금은 떠날 수 없습니다.', failed: '서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.' };
+const ERRORS: Record<string, string> = { limit: '오늘은 더 떠날 수 없습니다.', off: '지금은 떠날 수 없습니다.', 'player is down': '쓰러져 있습니다.', failed: '서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.' };
 const TWO_KEY = 'trip-two';
 
 const TALL = [[24, 92], [58, 83.5], [32, 75], [68, 63], [36, 54], [66, 45], [34, 32], [58, 20]];

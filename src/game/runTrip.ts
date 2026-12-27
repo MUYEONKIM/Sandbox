@@ -17,7 +17,7 @@ import type { Avatar } from './avatar';
 import type { Mate } from './mates';
 import { gridToWorld } from '../iso';
 import { RunCell } from './runCell';
-import { dressRun, isRunMap, runRegion, type RunMapId } from './runMaps';
+import { dressRun, isRunMap, RUN_MAPS, runRegion, type RunMapId } from './runMaps';
 import type { RunProp } from './runProps';
 import type { Tile, World } from './world';
 
@@ -182,6 +182,9 @@ export class RunTrip {
     }
     const lands = new Set(j.lands.filter(({ open }) => open).map(({ id }) => id));
     void this.screens();
+    // 첫 줄은 늘 전투다. 지역과 동료를 고르는 동안 전투 맵부터 굽는다(마지막에 열린 지역).
+    const land = j.lands.filter(({ open }) => open).at(-1)?.id;
+    if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && hillMap(id).run?.grass));
     return {
       lands,
       go: async (two, land) => {

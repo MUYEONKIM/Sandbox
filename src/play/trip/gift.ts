@@ -3,7 +3,7 @@ import { sound } from '../../sound/engine';
 import { ink } from './ink';
 import { load, src, tripKit } from './kit';
 import { paint, stamp } from './motion';
-import { arrows, FAILED, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
+import { arrows, failText, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
 import { bookRun, wayFoot, type RoadBook, type RoadRun } from './roadMap';
 import { tripShell } from './shell';
 
@@ -53,9 +53,9 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
       try {
         await Promise.all([take(id), fly(b, id)]);
         modal.close();
-      } catch {
+      } catch (e) {
         if (!modal.isOpen) return;
-        shell.say(FAILED);
+        shell.say(failText(e));
         sound.play('deny');
         bag.lastElementChild?.remove();
         app.classList.remove('chosen');

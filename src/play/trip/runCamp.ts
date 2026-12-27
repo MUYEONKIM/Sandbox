@@ -1,7 +1,6 @@
-import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
 import { load, src, tripKit } from './kit';
-import { FAILED, windowOf, type RoadHost, type RoadWindow } from './road';
+import { failText, windowOf, type RoadHost, type RoadWindow } from './road';
 import { bookRun, type RoadBook } from './roadMap';
 import { tripShell } from './shell';
 import { tripScreen } from './ui';
@@ -51,7 +50,7 @@ export function openRunTalk(host: RoadHost, book: RoadBook, who: string, tale: R
         setTimeout(() => (screen.onclick = () => modal.close()), 250);
       } catch (e) {
         if (!modal.isOpen) return;
-        say(e instanceof TripError && e.message !== 'failed' ? '지금은 할 수 없습니다.' : FAILED);
+        say(failText(e));
         sound.play('deny');
         for (const one of buttons) one.disabled = false;
         b.classList.remove('on');

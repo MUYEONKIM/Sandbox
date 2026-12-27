@@ -1,3 +1,4 @@
+import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
 import roadSkin from './road.css?inline';
 import { INK_ART } from './ink';
@@ -25,9 +26,11 @@ export const windowOf = ({ modal }: TripShell): RoadWindow => ({
     return modal.isOpen;
   },
 });
-export const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
+/** 고르기가 되지 않았을 때 */
+export const failText = (e: unknown) => (e instanceof TripError && e.message !== 'failed' ? '지금은 할 수 없습니다.' : '서버에 닿지 못했습니다. 다시 해 주세요.');
 /** 누른 뒤 붓이 칸까지 가는 시간 */
 const DRAW_MS = 360;
+const OVERLAP_MS = 160;
 
 /** 창 안에 화면 하나를 만든다. onSize는 크기가 바뀐 뒤, onClose는 닫힌 뒤 */
 export function roadApp(shell: TripShell, at: string, { onSize, onClose }: { onSize?: () => void; onClose?: () => void } = {}) {
@@ -85,15 +88,20 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (i
     b.classList.add('on');
     press(b.querySelector('.fig')!);
     // 답이 늦으면 고른 칸이 숨 쉬듯 살아 있다.
+    let stroke: Promise<void> | undefined;
     const late = window.setTimeout(() => app.classList.add('late'), DRAW_MS + 240);
     try {
-      await Promise.all([pick(id), map.reach(view.at, id, DRAW_MS)]);
+      // 붓이 닿을 즈음 장막이 겹쳐 내려온다. 고른 칸은 아래쪽이라 마지막에 덮인다.
+      stroke = map.reach(view.at, id, DRAW_MS);
+      await Promise.all([pick(id), new Promise((r) => setTimeout(r, DRAW_MS - OVERLAP_MS))]);
       if (!modal.isOpen) return;
       await host.leave?.();
       modal.close();
-    } catch {
+    } catch (e) {
+      // 긋던 붓이 끝나야 지울 수 있다.
+      await stroke;
       if (!modal.isOpen) return;
-      shell.say(FAILED);
+      shell.say(failText(e));
       sound.play('deny');
       app.classList.remove('chosen');
       b.classList.remove('on');
