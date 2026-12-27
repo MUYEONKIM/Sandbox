@@ -1004,24 +1004,150 @@ const STORM_CLOUD = [0x6d6883, 0x575369, 0x464357, 0x383649, 0x2c2b3b];
 const STORM_LIGHT = 0xb9b4e6;
 
 /** 구름 안쪽이 번개로 흐리게 밝은 자리: 가장자리로 갈수록 없어지는 넓은 빛. 구름의 결은 그대로 남는다. */
-function paintStormGlow({ dst, W, H }: Kit, cx: number, cy: number, reach: number) {
+function paintStormGlow({ dst, W, H }: Kit, cx: number, cy: number, reach: number, light = STORM_LIGHT, power = 0.62) {
   for (let y = Math.max(0, Math.floor(cy - reach / 2)); y < Math.min(H, cy + reach / 2); y++) {
     for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(W, cx + reach); x++) {
       const d = Math.hypot(x - cx, (y - cy) * 2) / reach;
       if (d >= 1) continue;
-      const a = (1 - d) * (1 - d) * 0.62;
+      const a = (1 - d) * (1 - d) * power;
       const o = dst[x + y * W];
       const add = (s: number, c: number) => Math.min(255, ((o >> s) & 255) * (1 + a * 0.7) + c * a * 0.5) | 0;
-      dst[x + y * W] = (0xff000000 | (add(16, STORM_LIGHT & 255) << 16) | (add(8, (STORM_LIGHT >> 8) & 255) << 8) | add(0, STORM_LIGHT >> 16)) >>> 0;
+      dst[x + y * W] = (0xff000000 | (add(16, light & 255) << 16) | (add(8, (light >> 8) & 255) << 8) | add(0, light >> 16)) >>> 0;
     }
   }
+}
+
+/** 밤의 먹구름(Outland.gale)의 달빛 든 쪽부터 그늘까지, 번개로 밝은 구름 안쪽의 빛깔 */
+const GALE_CLOUD = [0x4a5e86, 0x374a70, 0x283858, 0x1d2a45, 0x151f35];
+const GALE_LIGHT = 0x9cc0ff;
+/** 먹구름 바다의 단 */
+export const GALE_LEVEL = -6;
+
+/** 먹구름 바다 위를 흐르는 큰 구름 한 장(game/galeSky.ts): 같은 구름 덩이를 겹쳐 한 번 굽는다. */
+export function galePuff(n: number): HTMLCanvasElement {
+  const steps = cloudSteps(true);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  const stock = step.value;
+  const W = 380;
+  const H = 150;
+  const image = new ImageData(W, H);
+  const dst = new Uint32Array(image.data.buffer);
+  const colors = new Uint32Array(6);
+  // 바다보다 한 걸음 밝다.
+  for (let c = 1; c < 6; c++) {
+    const rgb = mix(GALE_CLOUD[c - 1], 0x6c84b0, 0.14);
+    colors[c] = (0xff000000 | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
+  }
+  const parts = Array.from({ length: 11 }, (_, i) => {
+    const t = ((i * 0.618 + n * 0.37) % 1) * 2 - 1;
+    const width = Math.max(0, Math.min(5, Math.round((1 - Math.abs(t)) * 4 + hash2(i, n + 9) * 1.4)));
+    return { cloud: stock[width * 3 + Math.floor(hash2(i + 3, n) * 3)], x: W / 2 + t * 125, y: 78 + hash2(i + 7, n) * 42 * (1 - Math.abs(t) * 0.6), flip: hash2(i, n + 5) > 0.5 };
+  }).sort((a, b) => a.y - b.y);
+  for (const { cloud, x, y, flip } of parts) putCloud({ dst, W, H } as Kit, cloud, Math.round(x - cloud.w / 2), Math.round(y - cloud.base), flip, colors);
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  canvas.getContext('2d', { willReadFrequently: true })!.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** 먹구름의 밝기: 넓은 자리마다 크게 달라 달빛 든 골과 어두운 골이 생기고, 섬 바로 둘레는 어두워 섬이 또렷하다. */
+const galeDim = (x: number, y: number, d: number) => 0.46 + 0.6 * Math.min(1, Math.max(0, noise(x / 12 + 30, y / 12 + 30, 95) * 1.7 - 0.38)) - (d < 7 ? (7 - d) * 0.018 : 0);
+const galeThick = (x: number, y: number, d: number, eye?: readonly [number, number]) => {
+  if (!eye) return d < 5 ? 0.12 : d < 12 ? -0.02 : -0.06;
+  // 소용돌이: 두 갈래로 감기는 띠를 따라 구름이 짙고 사이는 비어 있다.
+  const far = Math.hypot(x - eye[0], y - eye[1]);
+  const turn = Math.atan2(y - eye[1], x - eye[0]) * 2 + far * 0.34;
+  return Math.cos(turn) * 0.34 - 0.06;
+};
+
+/** 먹구름 바다의 바탕(Outland.gale): 구름 사이로 보이는, 넓게 결지는 먹빛 남색 */
+function* paintGaleSteps({ dst, W, H, fogR, fogG, fogB }: Kit, left: number, top: number): Generator<void, void, void> {
+  for (let Y = 0; Y < H; Y++) {
+    for (let X = 0; X < W; X++) {
+      const v = noise((X + left) / 260 + 40, (Y + top) / 70 + 40, 61) * 0.62 + noise((X + left) / 80 + 40, (Y + top) / 24 + 40, 62) * 0.38;
+      const k = v < 0.36 ? 0.78 : v < 0.48 ? 0.9 : v < 0.6 ? 1 : v < 0.7 ? 1.14 : 1.3;
+      dst[X + Y * W] = (0xff000000 | (Math.min(255, fogB * k) << 16) | (Math.min(255, fogG * k) << 8) | Math.min(255, fogR * k)) >>> 0;
+    }
+    if ((Y & 31) === 31) yield;
+  }
+}
+
+/** 구름 바다 위에 멀리 뜬 섬들. 구름을 다 깐 뒤에 그린다. 위에는 기둥, 아치, 사이프러스의 검은 모습이 솟고 밑은 뾰족한 바위다. */
+function* paintIsleSteps(kit: Kit, plan: OutlandPlan, r: number, left: number, top: number): Generator<void, void, void> {
+  const { dst, W, H } = kit;
+  const { size, span, away } = plan;
+  const isles: { x: number; y: number; wide: number; keep: number; seed: number }[] = [];
+  for (let wy = -OUT_PAD; wy < size + OUT_PAD; wy += 13) {
+    for (let wx = -OUT_PAD; wx < size + OUT_PAD; wx += 13) {
+      const seed = wx * 31 + wy * 7 + 5;
+      if (hash2(seed, 53) < 0.5) continue;
+      const x = wx + hash2(seed, 3) * 10;
+      const y = wy + hash2(seed, 11) * 10;
+      const d = away[Math.min(span - 1, Math.max(0, Math.floor(x) + OUT_PAD)) + Math.min(span - 1, Math.max(0, Math.floor(y) + OUT_PAD)) * span];
+      if (d < 11) continue;
+      const v = turnPoint(x, y, r, size);
+      const p = projectView(v.x, v.y);
+      isles.push({ x: Math.round(p.x - left), y: Math.round(p.y - top - GALE_LEVEL * TERRACE * 0.4), wide: 46 + Math.floor(hash2(seed, 1) * 84), keep: Math.max(0.34, 0.9 - d * 0.014), seed });
+    }
+  }
+  isles.sort((a, b) => a.y - b.y);
+  yield;
+  for (const { x, y, wide, keep, seed } of isles) {
+    kit.keep = keep;
+    const top = tone(kit, 0x223342, 1);
+    const crest = tone(kit, 0x3a5068, 1);
+    const rock = [tone(kit, 0x1f2a40, 1), tone(kit, 0x172034, 1), tone(kit, 0x101828, 1)];
+    const put = (X: number, Y: number, c: number) => {
+      if (X >= 0 && X < W && Y >= 0 && Y < H) dst[X + Y * W] = c;
+    };
+    const x0 = x - (wide >> 1);
+    for (let i = 0; i < wide; i++) {
+      const t = ((i + 0.5) / wide) * 2 - 1;
+      const round = Math.sqrt(Math.max(0, 1 - t * t));
+      const back = Math.round(round * wide * 0.09);
+      for (let k = -back; k <= back; k++) put(x0 + i, y + k, k === -back ? crest : top);
+      const spike = hash2((i >> 3) + seed, 5) * 0.5 + hash2((i >> 1) + seed, 6) * 0.22 + 0.34;
+      const deep = Math.round(round * round * wide * 0.52 * spike) + 3;
+      for (let k = 1; k <= deep; k++) put(x0 + i, y + back + k, rock[t < -0.35 ? 0 : hash2((i >> 2) + seed, k >> 3) > 0.72 || t < 0.3 ? 1 : 2]);
+    }
+    // 섬 위의 검은 모습: 부러진 기둥, 아치 하나, 사이프러스
+    const stone = tone(kit, 0x40506a, 1);
+    const shade = tone(kit, 0x243147, 1);
+    const tree = tone(kit, 0x13202a, 1);
+    const count = 2 + Math.floor(wide / 26);
+    for (let n = 0; n < count; n++) {
+      const cx = Math.round(x0 + wide * (0.2 + (0.6 * (n + hash2(seed, n + 60) * 0.7)) / count));
+      const foot = y + Math.round((hash2(seed, n + 70) - 0.5) * wide * 0.05);
+      const kind = hash2(seed, n + 80);
+      if (kind < 0.42) {
+        const high = 7 + Math.floor(hash2(seed, n + 90) * 11);
+        for (let k = 0; k < high; k++) for (let i = 0; i < 3; i++) put(cx + i, foot - k, i ? shade : stone);
+        for (let i = -1; i < 4; i++) put(cx + i, foot - high, stone);
+      } else if (kind < 0.6) {
+        for (let i = -6; i <= 6; i++) {
+          const rise = Math.round(Math.sqrt(49 - i * i));
+          for (let k = Math.abs(i) > 4 ? 0 : 7 + Math.round(Math.sqrt(Math.max(0, 20 - i * i))); k < 8 + rise; k++) put(cx + i, foot - k, i < -4 || k > 6 + rise ? stone : shade);
+        }
+      } else {
+        const high = 12 + Math.floor(hash2(seed, n + 90) * 12);
+        for (let k = 0; k < high; k++) {
+          const half = Math.round(Math.sin(Math.min(1, (high - k) / high + 0.08) * 2.6) * 2.4);
+          for (let i = -half; i <= half; i++) put(cx + i, foot - k, tree);
+        }
+      }
+    }
+    yield;
+  }
+  kit.keep = FAR_KEEP;
 }
 
 function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean): Generator<void, HTMLCanvasElement, void> {
   const { r } = view;
   const { size, span, away } = plan;
   const { grain, wobble } = tables();
-  const land = out.mist ? null : yield* farLandSteps();
+  const land = out.mist || out.gale ? null : yield* farLandSteps();
   const { left, top, width: W, height: H } = frame;
   const image = new ImageData(W, H);
   const dst = new Uint32Array(image.data.buffer);
@@ -1046,6 +1172,7 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
   let t0 = performance.now();
   const walls = out.storm ? new StormWalls(data, view) : null;
   if (walls) yield* paintCragSteps(kit, plan, r, left, top);
+  else if (out.gale) yield* paintGaleSteps(kit, left, top);
   else if (out.mist) yield* paintMistSteps(kit, plan, r, left, top);
   for (let Y = 0; land && Y < H; Y++) {
     const p0 = worldOf(0, Y);
@@ -1066,16 +1193,17 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
     }
   }
   // 구름 바다: 월드 칸 세 개마다 한 덩이. 섬 가까이는 빈틈없이 깔리고 멀어질수록 성기다. 구름의 가장자리일수록 작은 것이 놓인다.
-  const stock = yield* cloudSteps(!!out.storm);
-  const tones = out.storm ? STORM_CLOUD : out.mist ? [0xf6f8f6, 0xeaf0ed, 0xdce6e2, 0xccd9d4, 0xbdccc7] : [0xffffff, 0xf3f8fd, 0xe3eef8, 0xd0e1f0, 0xbed3e8];
+  const stock = yield* cloudSteps(!!out.storm || !!out.gale);
+  const tones = out.gale ? GALE_CLOUD : out.storm ? STORM_CLOUD : out.mist ? [0xf6f8f6, 0xeaf0ed, 0xdce6e2, 0xccd9d4, 0xbdccc7] : [0xffffff, 0xf3f8fd, 0xe3eef8, 0xd0e1f0, 0xbed3e8];
   const list: { x: number; y: number; cloud: Cloud; flip: boolean; d: number; dim: number; vx: number; vy: number }[] = [];
-  const deck = walls ? STORM_LEVEL : CLOUD_LEVEL;
+  const deck = walls ? STORM_LEVEL : out.gale ? GALE_LEVEL : CLOUD_LEVEL;
+  const eye = out.gale?.swirl;
   for (let wy = -OUT_PAD; wy < size + OUT_PAD; wy += 3) {
     for (let wx = -OUT_PAD; wx < size + OUT_PAD; wx += 3) {
       const x = wx + hash2(wx + 3, wy + 71) * 2.8;
       const y = wy + hash2(wx + 41, wy + 5) * 2.8;
       const d = away[Math.min(span - 1, Math.max(0, Math.floor(x) + OUT_PAD)) + Math.min(span - 1, Math.max(0, Math.floor(y) + OUT_PAD)) * span];
-      const thick = noise(x / 11, y / 11, 91) * 0.8 + noise(x / 4, y / 4, 92) * 0.25 + (walls ? (d < 9 ? 0.5 : Math.max(0.12, 0.4 - (d - 9) * 0.012)) : (d < 14 ? 0.3 : d < 24 ? (24 - d) * 0.03 : 0) * (out.mist ? 0.45 : 1)) - Math.max(0, d - 30) * 0.01;
+      const thick = noise(x / 11, y / 11, 91) * 0.8 + noise(x / 4, y / 4, 92) * 0.25 + (walls ? (d < 9 ? 0.5 : Math.max(0.12, 0.4 - (d - 9) * 0.012)) : (d < 14 ? 0.3 : d < 24 ? (24 - d) * 0.03 : 0) * (out.mist ? 0.45 : 1)) - Math.max(0, d - 30) * 0.01 + (out.gale ? galeThick(x, y, d, eye) : 0);
       if (thick < (out.mist ? 0.6 : 0.58)) continue;
       // 벽 속에는 구름이 없다.
       if (walls && (walls.at(Math.floor(x), Math.floor(y)) ?? -99) > STORM_LEVEL) continue;
@@ -1086,7 +1214,7 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
       const cx = Math.round(p.x - left - cloud.w / 2);
       const cy = Math.round(p.y - top + 8 - deck * TERRACE) - cloud.base;
       if (cx + cloud.w < 0 || cx >= W || cy + cloud.h < 0 || cy >= H) continue;
-      list.push({ x: cx, y: cy, cloud, flip: hash2(wx + 5, wy + 83) > 0.5, d, dim: noise(x / 6, y / 6, 93), vx: v.x, vy: v.y });
+      list.push({ x: cx, y: cy, cloud, flip: hash2(wx + 5, wy + 83) > 0.5, d, dim: out.gale ? galeDim(x, y, d) : noise(x / 6, y / 6, 93), vx: v.x, vy: v.y });
     }
   }
   list.sort((a, b) => a.y + a.cloud.base - b.y - b.cloud.base);
@@ -1109,7 +1237,7 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
     const { x, y, cloud, flip, d, dim } = list[i];
     kit.keep = 1 - Math.min(0.32, 0.04 + d * 0.006);
     // 구름 바다의 너른 굴곡: 군데군데 조금 가라앉아 그늘진다.
-    for (let c = 1; c < 6; c++) colors[c] = tone(kit, tones[c - 1], dim < 0.34 ? 0.965 : 1);
+    for (let c = 1; c < 6; c++) colors[c] = tone(kit, tones[c - 1], out.gale ? dim : dim < 0.34 ? 0.965 : 1);
     if (planes) putStormCloud(kit, cloud, x, y, flip, colors, planes, misted, list[i].vx, list[i].vy);
     else putCloud(kit, cloud, x, y, flip, colors);
     if ((i & 7) === 7 && performance.now() - t0 > STEP_MS) {
@@ -1150,6 +1278,14 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
     const v = turnPoint(at[0] + 0.5, at[1] + 1, r, size);
     const p = projectView(v.x, v.y);
     paintRainbow(kit, p.x - left, p.y - top + 8 - level * TERRACE + RAINBOW_DROP);
+    yield;
+    t0 = performance.now();
+  }
+  if (out.gale) yield* paintIsleSteps(kit, plan, r, left, top);
+  for (const [gx, gy, reach] of out.gale?.glow ?? []) {
+    const v = turnPoint(gx, gy, r, size);
+    const p = projectView(v.x, v.y);
+    paintStormGlow(kit, p.x - left, p.y - top - GALE_LEVEL * TERRACE, reach * 16, GALE_LIGHT, 0.5);
     yield;
     t0 = performance.now();
   }

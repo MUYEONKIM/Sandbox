@@ -809,7 +809,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const v = ((row + 0.5) / 8 - sx / 16) / 2;
         const w = turnPoint(c.vx + u, c.vy + v, back, size);
         let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row);
-        if (made) {
+        if (made && made.garden === undefined) {
           // 지은 다리의 윗면: 반 칸짜리 판석
           const fx = w.x * 2 - Math.floor(w.x * 2);
           const fy = w.y * 2 - Math.floor(w.y * 2);
@@ -821,7 +821,32 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         else if (near && !back2 && row === TILE_H - r0 - 1) rgb = mul(rgb, 1.14);
         put(col, p.y + row - high, mul(rgb, light));
       }
-      if (made && (back2 ? far : near)) {
+      if (made?.garden !== undefined && (back2 ? far : near)) {
+        // 정원 난간: 밝은 손잡이, 사이가 트인 배흘림 기둥, 밑돌, 두 끝과 가운데의 네모 기둥. 맵의 난간 그림과 같은 빛깔과 테두리다.
+        const tt = back2 ? (alongU ? sx / 16 : -sx / 16) : alongU ? 1 + sx / 16 : 1 - sx / 16;
+        const px = Math.floor(tt * 16);
+        const run = before * 16 + px;
+        const end = Math.min(run, after * 16 + 15 - px);
+        const mid = Math.abs(run - length * 8 + 0.5);
+        const post = end < 5 ? end : length > 1 && mid < 2.5 ? Math.round(2 - mid) + 1 : -1;
+        const base = back2 ? p.y + r0 - high : p.y + TILE_H - r0 - 1 - high;
+        const shade = alongU ? 1 : 0.86;
+        const up = post >= 0 ? 15 : 11;
+        const slot = run % 5;
+        for (let k = 0; k <= up; k++) {
+          let rgb: number;
+          if (k === up || (post === 0 && k < up - 2) || (end >= 5 && post === 1 && k < up - 3)) rgb = made.garden;
+          else if (post >= 0) rgb = k >= up - 2 ? made.cap : k === up - 3 ? made.stone[2] : mul(made.stone[post < 3 ? 0 : 1], k < 2 ? 0.8 : 1);
+          else if (k >= up - 2) rgb = k === up - 1 ? made.cap : made.stone[0];
+          else if (k === up - 3) rgb = made.garden;
+          else if (k < 2) rgb = k ? made.stone[0] : made.stone[2];
+          else if (slot < 1 || slot > 3) continue;
+          else if (slot === 2) rgb = k === 6 ? made.stone[1] : made.cap;
+          else if (k > 2 && k < 6) rgb = slot === 1 ? made.stone[0] : made.stone[2];
+          else rgb = made.garden;
+          put(col, base - k, mul(rgb, shade));
+        }
+      } else if (made && (back2 ? far : near)) {
         // 낮은 돌난간: 앞 변과 뒤 변에서 조금 솟고, 다리 두 끝에는 기둥이 선다. 바닥 그림이라 다리 위 사람을 가리지 않는다.
         const tt = back2 ? (alongU ? sx / 16 : -sx / 16) : alongU ? 1 + sx / 16 : 1 - sx / 16;
         const px = Math.floor(tt * 16);
@@ -884,6 +909,29 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     const beside = walls ? Math.max(0, walls.seen(c.vx + (leftSide ? 0 : 1), c.vy + (leftSide ? 1 : 0)) ?? 0) : 0;
     const rock = (pit ? 7 + Math.round(spike * 7) : pillar ? 132 + Math.round(spike * 44) : 9 + Math.round(deepAt * isle.drop * (0.42 + spike * 0.62))) + (level - isle.low) * TERRACE;
     const end = Y + (walls ? Math.max(0, level - beside) * TERRACE : c.water ? rock + 46 : rock);
+    const vault = !pit && !c.water && look?.archBridge?.garden !== undefined && built?.[c.x + c.y * size] ? look.archBridge : null;
+    if (vault) {
+      // 섬과 섬을 잇는 넓은 돌다리(built): 네 칸마다 교각 하나, 그 사이에 둥근 아치가 열리고 교각 끝은 부서져 구름에 잠긴다.
+      const t = Math.abs(((((along + 32) % 64) + 64) % 64) - 31.5) / 32;
+      const open = t < 0.78;
+      const deep = (open ? 15 + Math.round(30 * (1 - Math.sqrt(1 - (t / 0.78) ** 2))) : 52 + Math.round(hash2(along >> 1, 5) * 9 + hash2(along >> 3, 6) * 8)) + (level - 1) * TERRACE;
+      for (let k = 0; k < deep && Y + k < H; k++) {
+        const up = deep - 1 - k;
+        const course = Math.floor(k / 6);
+        const brick = along + (course % 2) * 6;
+        let rgb = vault.stone[Math.floor(hash2(Math.floor(brick / 12) + 9, course + 3) * vault.stone.length)];
+        if (k % 6 === 5 || ((brick % 12) + 12) % 12 === 0) rgb = mix(rgb, vault.joint, 0.55);
+        if (k < 3) rgb = k === 2 ? mul(vault.joint, 0.8) : mul(vault.cap, k ? 0.86 : 1);
+        else if (open && up < 6) rgb = up === 0 ? mul(vault.joint, 0.7) : ((along % 6) + 6) % 6 === 0 ? vault.joint : mul(vault.cap, 0.9);
+        const y = Y + k;
+        const X0 = X - left;
+        if (X0 < 0 || X0 >= W) continue;
+        const color = mul(rgb, (leftSide ? FACE_LEFT : FACE_RIGHT) * (1 - 0.6 * Math.min(1, k / 62)));
+        if (y < slotEnd) put(col, y, color);
+        else dst[X0 + y * W] = pack(color);
+      }
+      return;
+    }
     const haze = pillar ? look!.sky![1] : 0;
     const side = leftSide ? 1 : 2;
     const f = leftSide ? FACE_LEFT : FACE_RIGHT;
@@ -1161,7 +1209,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       }
     }
   }
-  if (isles && !walls) {
+  if (isles && !walls && look!.sky!.length) {
     yield* paintClouds(dst, W, H, look!.sky!, pack, left);
     yield;
   }

@@ -117,7 +117,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -192,6 +192,21 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     mirrorwitch: [320, 0, 72, 96],
     colossus: [223, 0, 96, 99],
     qilin: [0, 0, 222, 150],
+  },
+  'field-cloud': {
+    stormmass: [301, 153, 56, 54],
+    skyray: [51, 216, 57, 46],
+    boltjelly: [249, 153, 51, 56],
+    cloudeel: [0, 216, 50, 52],
+    topiary: [358, 153, 55, 54],
+    gardener: [60, 153, 41, 60],
+    lancer: [0, 153, 59, 62],
+    rainpriest: [102, 153, 50, 60],
+    weeper: [153, 153, 40, 60],
+    drummer: [194, 153, 54, 60],
+    stormgiant: [231, 0, 83, 99],
+    chimera: [315, 0, 95, 94],
+    leviathan: [0, 0, 230, 152],
   },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */

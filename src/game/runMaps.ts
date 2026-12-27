@@ -4,13 +4,14 @@ import { RUN_MARSH } from './run/marsh';
 import { RUN_FOREST } from './run/forest';
 import { RUN_PLAIN } from './run/plain';
 import { RUN_PRISM } from './run/prism';
+import { RUN_CLOUD } from './run/cloud';
 
 /**
  * 한 가지 일만 하는 작은 맵들(16~24칸). 지역마다 파일 하나(run/<지역>.ts)이고, 새 지역은 아래 RUN_MAPS에 한 줄을 더하면 된다.
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -79,6 +80,14 @@ export interface RunSpots {
   sluice?: { at: RunCell; sprite: RunThing['sprite']; turned: RunThing['sprite']; stand: RunCell; pool: readonly RunCell[] };
   /** 징검돌: 들어온 쪽 끝 칸 a, 건너편 끝 칸 b, 그 사이의 돌이 놓인 물 칸들(a 쪽부터). 돌 그림은 맵의 trees에 있다. */
   stones?: { a: readonly RunCell[]; b: readonly RunCell[]; over: readonly RunCell[] };
+  /** 구름에 가린 무리가 차례로 떠다니는 칸들(한 바퀴, 끝에서 처음으로 이어진다). 둘레가 트인 터이고 foe.at은 그 가운데 칸이다 */
+  flash?: { drift: readonly RunCell[] };
+  /** 누운 피뢰침(두 칸 × 한 칸의 위쪽 귀퉁이)과 일어선 그림, 쇠사슬을 당기는 칸, 번개가 튀는 강적의 칸 */
+  rod?: { at: RunCell; sprite: RunThing['sprite']; raised: RunThing['sprite']; stand: RunCell; hit: RunCell };
+  /** 구름 발판(두 칸 × 두 칸, 그림 sprite)이 오가는 두 물가의 두 칸씩(a가 들어오는 쪽)과 그 사이의 빈 칸들(a에서 b로 차례대로). 걸어서는 건널 수 없다 */
+  drift?: { a: readonly RunCell[]; b: readonly RunCell[]; over: readonly RunCell[]; sprite: RunThing['sprite'] };
+  /** 꽃봉오리 셋의 칸(chests와 같은 자리)과 그림: 닫힘(맵의 trees에 서 있다), 속이 비칠 때 큰 그림자와 작은 그림자, 열림 */
+  bloom?: { buds: readonly RunCell[]; shut: RunThing['sprite']; big: RunThing['sprite']; small: RunThing['sprite']; open: RunThing['sprite'] };
   /** 떠다니는 불빛이 처음 떠 있는 칸(물 위) */
   wisp?: { rest: RunCell };
 }
