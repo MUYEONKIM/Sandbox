@@ -743,7 +743,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   async function arrive() {
     busy = theirs = true;
     cut.innerHTML = `${BANDS}<img class="big" src="${src(`foe-${f0.foes[0].kind}`)}" alt=""><div class="txt"><b>${kindOf(0).name}</b>${line ? `<div class="said">${face(line)}${R.line(line, 'boss')}</div>` : ''}</div>`;
-    cut.className = 'on lord';
+    cut.className = kindOf(0).heads ? 'on lord many' : 'on lord';
     await wait(1700);
     clearCut();
     theirs = false;
