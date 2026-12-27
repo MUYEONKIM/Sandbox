@@ -240,6 +240,8 @@ export interface HillShade {
   beams: readonly (readonly [x: number, y: number, r: number])[];
   /** 길 위에 남는 어둡기(0~1). 적지 않으면 0.12 */
   lane?: number;
+  /** 불빛이 은은하게 깔린 자리 [칸 x, 칸 y, 반지름, 가운데의 진하기(0~1)]. 그늘과 함께 한 번 굽는다. */
+  warm?: readonly (readonly [x: number, y: number, r: number, power: number])[];
 }
 
 /** 안개: 빛깔, 가장 짙은 곳의 진하기(0~1), 더 짙은 자리 [칸 x, 칸 y, 반지름, 더하는 만큼]. 물 위와 맵 가장자리가 짙고 길과 등불(이름에 lamp가 든 소품) 둘레는 걷힌다. */

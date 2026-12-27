@@ -15,6 +15,9 @@ import type { HillCovers } from './terrainArt';
 const FADE = 300;
 /** 땅에 고인 달빛의 가장 밝은 곳(0~1) */
 const POOL = 0.24;
+/** 불빛이 깔린 땅의 빛깔과, 그 자리에 선 물건에 곱하는 빛깔 */
+const EMBER = 0xff9440;
+const EMBER_TINT = [1.18, 0.98, 0.74];
 
 const step = (a: number, b: number, v: number) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
@@ -51,6 +54,7 @@ function cells(data: HillMap, hill: Hill, size: number) {
       let v = lane + (1 - lane) * step(1.2, 8, far);
       for (const [bx, by, r] of data.shade!.beams) v *= 0.04 + 0.96 * step(r * 0.8, r * 1.35, Math.hypot(px - bx, py - by));
       for (const lamp of lights) v *= 0.35 + 0.65 * step(1.5, 4, Math.hypot(px - lamp.x - 0.5, py - lamp.y - 0.5));
+      for (const [bx, by, r] of data.shade!.warm ?? []) v *= 0.1 + 0.9 * step(r * 0.4, r, Math.hypot(px - bx, py - by));
       raw[x + y * n] = v;
     }
   }
@@ -80,6 +84,10 @@ const fieldOf = (data: HillMap, hill: Hill, size: number) => {
 /** 서 있는 그림의 보통 밝기. 그늘 빛깔이 더해지는 만큼을 곱하는 값으로 바꿀 때 쓴다. */
 const STAND_LIGHT = 70;
 
+/** 그 칸 자리에 깔린 불빛의 세기(0~1) */
+const warmAt = (data: HillMap, x: number, y: number) =>
+  (data.shade!.warm ?? []).reduce((most, [bx, by, r, power]) => Math.max(most, power * (1 - step(0.15, 1, Math.hypot(x - bx, y - by) / (r * (0.9 + soft(x + 40, y + 40, 1.6, 9) * 0.25))))), 0);
+
 /** 칸 (x, y)부터 w × d칸에 선 나무나 물건에 곱할 색. 바닥에 깐 그늘과 같은 어둡기다. */
 export function shadeTint(data: HillMap, hill: Hill, size: number, x: number, y: number, w = 1, d = 1): number {
   const { raw, n } = fieldOf(data, hill, size);
@@ -87,8 +95,9 @@ export function shadeTint(data: HillMap, hill: Hill, size: number, x: number, y:
   let sum = 0;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) sum += Math.min(0.92, raw[x + i + 1 + (y + j + 1) * n] * drift(x + i + 0.5, y + j + 0.5));
   const a = (sum / (w * d)) * amount;
-  const part = (c: number) => Math.round(255 * Math.min(1, 1 - a + (a * c) / STAND_LIGHT));
-  return (part(color >> 16) << 16) | (part((color >> 8) & 255) << 8) | part(color & 255);
+  const ember = warmAt(data, x + w / 2, y + d / 2);
+  const part = (c: number, k: number) => Math.round(255 * Math.min(1, (1 - a + (a * c) / STAND_LIGHT) * (1 + (EMBER_TINT[k] - 1) * ember)));
+  return (part(color >> 16, 0) << 16) | (part((color >> 8) & 255, 1) << 8) | part(color & 255, 2);
 }
 
 /** 달빛이 닿는 자리의 화면 위치(땅 높이까지)와 땅에 고인 타원의 반지름(px) */
@@ -140,6 +149,11 @@ function paintShade(data: HillMap, hill: Hill, size: number, r: number): HTMLCan
       image.data[k + 1] = (color >> 8) & 255;
       image.data[k + 2] = color & 255;
       image.data[k + 3] = Math.round(alpha * 255);
+      const ember = data.shade!.warm ? warmAt(data, p.x, p.y) * 0.42 : 0;
+      if (!ember) continue;
+      const under = alpha * (1 - ember);
+      for (let c = 0; c < 3; c++) image.data[k + c] = Math.round((image.data[k + c] * under + ((EMBER >> (16 - c * 8)) & 255) * ember) / (under + ember));
+      image.data[k + 3] = Math.round((under + ember) * 255);
     }
   }
   // 땅에 고인 달빛은 그 둘레만 셈해 그늘 위에 한 색으로 얹는다.

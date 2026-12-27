@@ -2110,6 +2110,8 @@ const NAMES = [
   'land/fo-arch-x',
   'land/fo-hut',
   'land/fo-hut-x',
+  'land/fo-camp',
+  'land/fo-camp-x',
   'land/fo-log',
   'land/fo-log-x',
   'land/fo-pack',

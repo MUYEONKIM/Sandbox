@@ -72,6 +72,8 @@ export const GLOW_LOOKS = {
   homes_lamp: { color: 0xffc070, pool: 48, halo: 20, head: 37, flicker: 0.08, fire: false, holeSize: 3 },
   // 늪 맵(2026-12-27): 낡은 기둥에 매단 등, 배 밑 쉼터의 불빛
   marsh_lantern: { color: 0xffb860, pool: 78, halo: 24, head: 14, flicker: 0.08, fire: false },
+  // 숲의 쉼터(2026-12-27): 속 빈 둥치 안에 매단 등
+  forest_den: { color: 0xffb060, pool: 62, halo: 26, head: 20, flicker: 0.06, fire: false },
   // 숲 맵(2026-12-27): 무릎 높이의 푸른 빛버섯
   forest_cap: { color: 0x5fb8ff, pool: 58, halo: 22, head: 12, flicker: 0.03, fire: false },
   // 벼랑 맵(2026-12-27): 쇠기둥에 매단 등과 창살 등, 망루 방과 돌집의 창
@@ -283,6 +285,7 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/cl-house': [{ look: 'cliff_window', gx: 1.3, gy: 4 }],
   'land/cl-house-x': [{ look: 'cliff_window', gx: 4, gy: 1.3 }],
   ...Object.fromEntries([...'abcdef'].map((k) => [`ruin/fo-glow-${k}`, [{ look: 'forest_cap', gx: 0.5, gy: 0.5 }]])),
+  'land/fo-camp': [{ look: 'forest_den', gx: 0.3, gy: 1.8 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/f-lamp': [{ look: 'crystal_lamp', gx: 0.5, gy: 0.5 }],
