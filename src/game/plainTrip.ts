@@ -78,7 +78,8 @@ export interface PlainHost {
   /** 내 몸: 걷는 중, 바람에 실려 가는 중과 그 진행(0~1), 바람을 탈 수 있는 자세 */
   body(): { moving: boolean; gliding: boolean; progress: number; ready: boolean };
   /** 바람에 실려 그 칸까지 간다 */
-  glide(to: Tile, ms: number): void;
+  /** flat이면 선 채로 실려 간다(오가는 발판) */
+  glide(to: Tile, ms: number, flat?: boolean): void;
   toast(text: string): void;
 }
 

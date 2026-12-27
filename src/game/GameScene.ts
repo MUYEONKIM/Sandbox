@@ -1195,6 +1195,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.workGoal = null;
       this.walkTo(tile);
     },
+    waiting: () => this.road?.waiting === true,
     sign: (name, x, y, up) => {
       this.addSign(name, 0, 0);
       const sign = this.signs.find((s) => s.tag === `sign-${name}`);
@@ -5822,6 +5823,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const dir = this.keys.takeDirection();
     if (dir && this.canAct) {
       this.clearRoute();
+      this.road?.via(null);
       this.mobGoal = null;
       this.advPending = null;
       this.workGoal = null;
@@ -6272,7 +6274,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.advField?.bump(m);
   }
 
-  private walkTo(goal: Tile) {
+  private walkTo(to: Tile) {
+    // 걸어서 이어지지 않는 건너편이면 길을 내주는 쪽(오가는 발판)으로 먼저 간다.
+    const goal = (this.road && isRunMap(this.mapId) && this.road.via(to)) || to;
     // 평원에서는 몬스터 곁을 되도록 돌아간다(그 몬스터를 눌렀으면 그대로 간다).
     const { trip } = this;
     const path = trip ? findPath(this.world, this.me.tile, goal, undefined, (x, y) => (trip.crowded(x, y) ? MOB_DETOUR : 0)) : findPath(this.world, this.me.tile, goal);
@@ -6438,10 +6442,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 솟는 바람을 탄다. 자리는 떠나는 순간 내릴 칸으로 적어, 도중에 끊겨도 허공에 서지 않는다. */
-  private glideTo(to: Tile, ms: number) {
+  private glideTo(to: Tile, ms: number, flat = false) {
     this.stopWork();
     this.walk = null;
-    this.me.glideTo(to, ms);
+    this.me.glideTo(to, ms, flat);
     this.session.sendMove(to.x, to.y, ms, 'glide');
     this.session.saveLater(to);
     void this.session.flush();
@@ -8074,6 +8078,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           shake: (ms, power) => void this.cameras.main.shake(ms, power),
           look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),
           held: () => this.turnHold !== null,
+          clock: () => this.serverNow(),
+          gale: this.gale,
           stand: (tile, [dx, dy]) => {
             this.clearRoute();
             this.me.teleport(tile);
@@ -8165,7 +8171,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       linksChanged: () => this.relinkMap(),
       crew: () => [this.me.tile, ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar.tile)],
       body: () => ({ moving: this.me.moving, gliding: this.me.gliding, progress: this.me.progress, ready: !this.me.jumping && !this.seated && !this.turnPending }),
-      glide: (to, ms) => this.glideTo(to, ms),
+      glide: (to, ms, flat) => this.glideTo(to, ms, flat),
       cap: (x, y) => this.caps.get(x * 1000 + y),
       light: (x, y, power) => this.glows.setPower(x, y, power),
       fighting: (on) => this.session.sendFight(on),
@@ -10075,7 +10081,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 펫이 설 수 있는 바닥 칸(앉은 사람 옆자리 고르기) */
-  private readonly petWalkable = (x: number, y: number) => this.world.isWalkable(x, y);
+  private readonly petWalkable = (x: number, y: number) => this.world.isWalkable(x, y) && !this.world.raftAt(x, y);
 
   /** 그 칸 통나무 자리에 나·다른 사람·떠난 친구가 있는지(신규 주민은 그때 옆에 선다, npcWalker.ts) */
   private seatTakenAt(x: number, y: number) {
@@ -10694,6 +10700,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (tile.x === x && tile.y === y) return;
     // 솟는 바람을 탔다: 벽을 뚫고 걷지 않고 떠 간다. 떠난 자리를 모를 만큼 멀면 바로 옮긴다.
     if (motion === 'glide' && inReach(tile, { x, y }, GLIDE_TILES)) {
+      // 오가는 발판에 실려 간다.
+      if (this.world.raftAt(x, y)) return avatar.glideTo({ x, y }, ms, true);
       avatar.glideTo({ x, y }, ms);
       sound.play('trip_lift', { at: { x: tile.x, y: tile.y }, who: id });
       return;
@@ -10875,6 +10883,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     riding: (owner) => (owner === this.session.profile.id ? this.transit.locked : this.otherRides.size > 0 && this.otherRides.of(owner) !== undefined),
     seatBeside: (tile) => this.seatBeside(tile),
     sit: (avatar) => this.applyPose(avatar, 'sit'),
+    raft: ({ x, y }) => this.world.raftAt(x, y),
     changed: () => this.refreshOuts(),
   });
 

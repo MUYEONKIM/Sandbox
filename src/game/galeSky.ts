@@ -7,11 +7,12 @@ import { TERRACE, type Hill } from './terrain';
 /**
  * 먹구름 바다(Outland.gale) 위에서 움직이는 것(2026-12-28): 천천히 흐르는 큰 구름 셋, 구름 속에서 번지는 번개, 성긴 비(HillMap.rain), 비가 없는 맵에서는 바람에 날리는 흰 꽃잎.
  * 구름 바다와 섬은 바깥 그림에 구워져 있고 여기서는 그 위에 얹기만 한다. 번개는 구름 안쪽에서만 밝아지고 맵과 화면은 밝히지 않는다.
- * 움직임을 줄인 기기에서는 구름과 비가 없고 번개 자리는 옅은 밝기 그대로 멈춰 있다.
+ * 움직임을 줄인 기기에서는 구름과 비가 없고 번개 자리는 옅은 밝기 그대로 멈춰 있다. 기다리는 쪽(bolts)에는 같은 때를 알린다.
  */
 /** 번개가 친 때부터 다음에 칠 때까지(ms). 6초보다 잦지 않다. */
 const BOLT_MIN_MS = 7200;
 const BOLT_MORE_MS = 4200;
+const BOLT_LEAST_MS = 6000;
 /** 치기 바로 전에 구름이 살짝 밝아지는 동안(ms)과, 친 뒤 사그라지는 동안(ms) */
 export const BOLT_NEAR_MS = 700;
 const BOLT_FADE_MS = 1100;
@@ -120,6 +121,10 @@ export class GaleSky {
   private petals: Petal[] = [];
   private lit = 0;
   private strikeAt = 0;
+  /** 마지막으로 친 때 */
+  private struckAt = -Infinity;
+  /** 움직임을 줄인 기기: 번개를 그리지 않고 때만 알린다 */
+  private still = false;
   private told: '' | 'near' | 'strike' = '';
 
   constructor(private readonly scene: Phaser.Scene) {}
@@ -134,15 +139,16 @@ export class GaleSky {
     this.size = size;
     const { textures, add } = this.scene;
     if (!textures.exists(BOLT)) textures.addCanvas(BOLT, boltArt())!.setFilter(Phaser.Textures.FilterMode.LINEAR);
-    const still = calm?.matches === true;
+    const still = (this.still = calm?.matches === true);
     for (const [, , r] of gale.glow) {
       const image = add.image(0, 0, BOLT).setDepth(DEPTH_BOLT).setBlendMode(Phaser.BlendModes.ADD).setScale((r * 32) / 192).setAlpha(still ? CALM_ALPHA : 0);
       this.spots.push(image);
       keep(image);
     }
     this.relayout();
-    if (still) return;
     this.strikeAt = this.scene.time.now + BOLT_MIN_MS * 0.5;
+    this.struckAt = -Infinity;
+    if (still) return;
     for (let i = 0; i < DRIFTS; i++) {
       const key = `gale-drift${i}`;
       if (!textures.exists(key)) textures.addCanvas(key, galePuff(i));
@@ -194,8 +200,9 @@ export class GaleSky {
   }
 
   update(time: number, delta: number) {
-    if (!this.data || !this.drifts.length) return;
-    this.flash(time);
+    if (!this.data) return;
+    if (!this.still || this.bolts.size) this.flash(time);
+    if (!this.drifts.length) return;
     const view = this.scene.cameras.main.worldView;
     // 구름은 맵 틀보다 조금 넓은 띠를 지나고 끝에서 옅어졌다가 반대쪽에서 다시 온다.
     const span = this.size * 32 + 700;
@@ -215,21 +222,32 @@ export class GaleSky {
     }
   }
 
+  /** 다음 번개를 ms 뒤로 당긴다. 바로 앞의 것과는 BOLT_LEAST_MS보다 가깝지 않고, 이미 밝아지고 있으면 그대로 둔다 */
+  soon(ms: number) {
+    const { now } = this.scene.time;
+    if (this.told || now >= this.strikeAt - BOLT_NEAR_MS) return;
+    this.strikeAt = Math.max(now + ms, this.struckAt + BOLT_LEAST_MS);
+  }
+
   private flash(time: number) {
     const past = time - this.strikeAt;
     if (past < -BOLT_NEAR_MS) return;
     const spot = this.spots[this.lit];
     if (!spot) return;
+    const glow = (alpha: number) => this.still || spot.setAlpha(alpha);
     if (past < 0) {
       if (this.told !== 'near') this.tell('near');
-      spot.setAlpha(NEAR_ALPHA * (1 + past / BOLT_NEAR_MS));
+      glow(NEAR_ALPHA * (1 + past / BOLT_NEAR_MS));
     } else if (past < BOLT_FADE_MS) {
-      if (this.told !== 'strike') this.tell('strike');
+      if (this.told !== 'strike') {
+        this.struckAt = time;
+        this.tell('strike');
+      }
       // 두 번 떨리고 천천히 사그라진다.
       const shiver = past < 60 ? 1 : past < 130 ? 0.42 : past < 210 ? 0.86 : 0.7 * (1 - (past - 210) / (BOLT_FADE_MS - 210)) ** 1.6;
-      spot.setAlpha(BOLT_ALPHA * shiver);
+      glow(BOLT_ALPHA * shiver);
     } else {
-      spot.setAlpha(0);
+      glow(0);
       this.told = '';
       this.lit = (this.lit + 1 + Math.floor(Math.random() * Math.max(1, this.spots.length - 1))) % this.spots.length;
       this.strikeAt += BOLT_MIN_MS + Math.random() * BOLT_MORE_MS;

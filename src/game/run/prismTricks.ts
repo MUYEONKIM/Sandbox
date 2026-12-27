@@ -5,6 +5,7 @@ import { sound } from '../../sound/engine';
 import { Bridge, spun, type XY } from '../runLogic';
 import type { RunSpots } from '../runMaps';
 import type { FxHost, RunProp } from '../runProps';
+import { Layer as Base, paint } from './layer';
 import { mid, type LandTricks, type Trick, type TrickDesk } from './trick';
 
 /**
@@ -20,16 +21,6 @@ const MOTE = 'prism-mote';
 const SPAN = 'prism-span';
 const COLORS = ['#e8384c', '#f08030', '#e0bc48', '#38c878', '#3a90f0', '#5464f0', '#9858f0'] as const;
 
-/** 한 번 그려 두고 같이 쓰는 텍스처 */
-function paint(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
-  if (scene.textures.exists(key)) return key;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d')!);
-  scene.textures.addCanvas(key, c);
-  return key;
-}
 const moteArt = (scene: Phaser.Scene) =>
   paint(scene, MOTE, 32, 32, (g) => {
     const light = g.createRadialGradient(16, 16, 1, 16, 16, 16);
@@ -56,42 +47,8 @@ const rayArt = (scene: Phaser.Scene) =>
     g.fillRect(0, 7, 64, 14);
   });
 
-/** 맵에 띄운 그림들: 화면을 돌리면 제자리에 다시 놓고, 끝나면 모두 치운다 */
-class Layer {
-  private readonly live = new Map<Image, () => void>();
-  dead = false;
-
-  constructor(readonly host: FxHost) {
-    host.onTurn(() => this.live.forEach((place) => place()));
-  }
-
-  ground(x: number, y: number): Pt {
-    const at = gridToWorld(x, y);
-    at.y -= this.host.world().groundLift(Math.floor(x), Math.floor(y));
-    return at;
-  }
-  /** at은 돌리는 동안 따라갈 땅 점(칸, 소수), place는 다 돈 뒤 놓는 법 */
-  put(key: string, at: () => Pt, place: (image: Image) => void) {
-    const image = this.host.scene.add.image(0, 0, key);
-    this.live.set(image, () => place(image));
-    place(image);
-    this.host.turning(image, () => {
-      const { x, y } = at();
-      return gridToWorld(x, y);
-    });
-    return image;
-  }
-  drop(image: Image) {
-    if (!this.live.delete(image)) return;
-    this.host.still(image);
-    this.host.scene.tweens.killTweensOf(image);
-    image.destroy();
-  }
-  tween(config: Phaser.Types.Tweens.TweenBuilderConfig) {
-    return new Promise<void>((done) => {
-      this.host.scene.tweens.add({ ...config, onComplete: () => done(), onStop: () => done() });
-    });
-  }
+/** 빛 알갱이와 유리 조각까지 띄우는 겹 */
+class Layer extends Base {
   /** 빛 알갱이가 흩어진다 */
   motes(x: number, y: number, up: number, n: number, wide = 30) {
     for (let i = 0; i < n; i++) {
@@ -122,10 +79,6 @@ class Layer {
       scene.tweens.add({ targets: bit, x: bit.x + side, duration: 520, ease: 'Quad.easeOut' });
       scene.tweens.chain({ targets: bit, tweens: [{ y: bit.y - 8 - Math.random() * 12, duration: 150, ease: 'Quad.easeOut' }, { y: bit.y + 14 + (rows - r) * 7, alpha: 0, duration: 370, ease: 'Quad.easeIn' }], onComplete: () => this.drop(bit) });
     }
-  }
-  destroy() {
-    this.dead = true;
-    for (const image of [...this.live.keys()]) this.drop(image);
   }
 }
 

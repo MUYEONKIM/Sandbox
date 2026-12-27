@@ -129,6 +129,12 @@ export class RunCell {
   hit(wx: number, wy: number) {
     return this.trick?.hit?.(wx, wy) ?? null;
   }
+  via(to: { x: number; y: number } | null) {
+    return this.trick?.via?.(to) ?? null;
+  }
+  get waiting() {
+    return this.trick?.waiting === true;
+  }
   get nameless() {
     return this.trick?.nameless === true;
   }
@@ -300,9 +306,9 @@ export class RunCell {
       return;
     }
     if (this.run?.stage !== 'in') return;
-    void ensureSprites(ids.flatMap((_, i) => spriteViews(this.openArt(i))));
+    void ensureSprites(ids.flatMap((_, i) => { const art = this.openArt(i); return art ? spriteViews(art) : []; }));
     ids.forEach((id, i) =>
-      this.add(`run-chest-${i}`, `열기 · ${CHESTS[id] ?? '상자'}`, [chests[i].at], chests[i].stand, () => !!this.here && !this.asked && !this.trick?.shut?.(i), () => {
+      this.add(`run-chest-${i}`, `열기 · ${CHESTS[id] ?? this.trick?.thing ?? '상자'}`, [chests[i].at], chests[i].stand, () => !!this.here && !this.asked && !this.trick?.shut?.(i), () => {
         this.asked = true;
         this.host.halt();
         // 이름이 없는 상자는 누른 순간에 해냈는지를 본다.
@@ -370,15 +376,16 @@ export class RunCell {
     }
   }
 
-  /** 맵에 선 상자의 열린 그림(이름 뒤에 -open, 옆을 보는 것은 -open-x) */
-  private openArt(i: number): SpriteName {
+  /** 맵에 선 상자의 열린 그림(이름 뒤에 -open, 옆을 보는 것은 -open-x). 상자가 아닌 것(꽃봉오리)이면 null이고, 여는 모습은 기믹이 그린다 */
+  private openArt(i: number): SpriteName | null {
     const [x, y] = this.spots.chests![i].at;
-    const shut = hillMap(this.host.map() as RunMapId).props!.find((p) => p.x === x && p.y === y)!.sprite;
-    return groundChest(shut).replace(/(-x)?$/, '-open$1') as SpriteName;
+    const shut = hillMap(this.host.map() as RunMapId).props?.find((p) => p.x === x && p.y === y)?.sprite;
+    return shut ? (groundChest(shut).replace(/(-x)?$/, '-open$1') as SpriteName) : null;
   }
 
   private lid(prop: RunProp | undefined, i: number) {
     const name = this.openArt(i);
+    if (!name) return;
     void ensureSprites(spriteViews(name)).then(() => !this.dead && prop?.art(name));
   }
 

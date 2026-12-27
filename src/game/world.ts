@@ -85,6 +85,7 @@ export class World {
 
   /** 칸 (x, y) 가운데의 땅 높이(아트 px, 2026-12-19 언덕 terrain.ts). 평평한 맵은 늘 0이다. */
   groundLift(x: number, y: number) {
+    if (this.rafts.length && this.raftAt(x, y)) return this.raftLift;
     return this.map.hill ? this.map.hill.lift(x, y) : 0;
   }
 
@@ -200,6 +201,7 @@ export class World {
 
   /** 자리 a(걷다 튼 때는 소수)에서 칸 b로 걷는 동안(t 0~1) 캐릭터를 올려 그리는 높이: 놓인 단은 두 칸 사이를 잇고, 언덕은 지금 밟은 자리의 땅 높이를 그대로 쓴다. */
   walkLift(ax: number, ay: number, bx: number, by: number, t: number) {
+    if (this.rafts.length && (this.raftAt(bx, by) || this.raftAt(Math.round(ax), Math.round(ay)))) return this.raftLift;
     const to = this.standLiftAt(bx, by);
     const stand = t < 1 ? to + (this.standLiftAt(Math.round(ax), Math.round(ay)) - to) * (1 - t) : to;
     return this.map.hill ? stand + this.map.hill.groundAt(ax + (bx - ax) * t + 0.5, ay + (by - ay) * t + 0.5) : stand;
@@ -308,6 +310,15 @@ export class World {
     return (this.map.terrain[i] === Terrain.Ground && !this.map.solid[i]) || (this.laid.size > 0 && this.laid.has(i));
   }
 
+  /** 오가는 발판이 닿는 두 자리(발판이 덮는 칸들). 맵에 들어올 때 기믹이 적는다 */
+  rafts: readonly (readonly Tile[])[] = [];
+  /** 발판 윗면의 높이(아트 px). 물가의 땅 높이와 같다 */
+  raftLift = 0;
+  /** 이 칸이 발판의 자리면 그 자리의 칸들 */
+  raftAt(x: number, y: number) {
+    return this.rafts.length ? this.rafts.find((raft) => raft.some((t) => t.x === x && t.y === y)) : undefined;
+  }
+
   /** 바닥이 없는 칸을 디딜 수 있게 하거나(on) 되돌린다. 그리는 것과, 거둘 때 그 위에 아무도 없는지는 부르는 쪽이 본다. 내 걸음과 길찾기가 모두 따른다 */
   lay(cells: readonly (readonly [x: number, y: number])[], on: boolean) {
     for (const [x, y] of cells) if (this.inBounds(x, y)) this.laid[on ? 'add' : 'delete'](this.key(x, y));
@@ -398,8 +409,11 @@ export class World {
 
   /** 디딤이 놓인 칸을 끼고 대각선으로 가는지: 언덕 규칙은 바닥이 없는 칸을 늘 막으므로, 네 칸이 모두 땅이거나 디딤이고 높이가 같으면 간다 */
   private overLaid(from: Tile, dx: number, dy: number) {
-    if (!this.laid.size || !dx || !dy) return false;
+    if (!this.laid.size || ((!dx || !dy) && !this.rafts.length)) return false;
     const hill = this.map.hill!;
+    // 발판은 물가와 같은 높이다.
+    if (this.rafts.length && (this.raftAt(from.x, from.y) || this.raftAt(from.x + dx, from.y + dy)))
+      return [[0, 0], [dx, 0], [0, dy], [dx, dy]].every(([a, b]) => this.groundLift(from.x + a, from.y + b) === this.raftLift && this.isWalkable(from.x + a, from.y + b));
     const level = hill.levelAt(from.x, from.y);
     return [[0, 0], [dx, 0], [0, dy], [dx, dy]].every(([a, b]) => {
       const x = from.x + a;

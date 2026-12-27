@@ -112,6 +112,8 @@ export interface PlayHost {
   lift(x: number, y: number): number;
   isWalkable(x: number, y: number): boolean;
   walkTo(tile: Tile): void;
+  /** 건너편으로 가려고 잠시 멈춰 기다리는 중인지(오가는 발판) */
+  waiting?(): boolean;
   sign(name: string, x: number, y: number, up: number): void;
   root(): HTMLElement;
   /** 사진관이 쓰는 것: 내 캐릭터와 펫을 그린 그림 */
@@ -336,6 +338,8 @@ export class Plays {
 
   /** 걷다가 멈춘 칸: 눌러서 걸어온 물건 옆이면 연다. */
   arrived(tile: Tile) {
+    // 발판을 기다리느라 잠시 멈춘 것이면 가던 곳을 잊지 않는다.
+    if (this.host.waiting?.()) return;
     const goal = this.goal;
     this.goal = null;
     if (goal && (this.beside(tile) === goal || (goal.hint && this.at(goal, tile)))) this.open(goal);

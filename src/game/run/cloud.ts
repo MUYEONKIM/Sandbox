@@ -558,7 +558,7 @@ export const RUN_CLOUD = {
     ],
     hues: [{ color: 10273023, power: 0.42, half: 4.4, line: [[12.5, 10.6]] }, { color: 15247456, power: 0.5, half: 1.8, line: [[8, 18.4]] }, { color: 15247456, power: 0.5, half: 1.8, line: [[16, 18.4]] }],
     rain: { },
-    run: { enter: { at: [12, 14], face: [0, -1] }, foe: { at: [12, 9], r: 0 } },
+    run: { enter: { at: [12, 16], face: [0, -1] }, foe: { at: [12, 8], r: 0 } },
     gale: { glow: [[-6, 0, 13], [30, 2, 14], [28, 26, 13]], swirl: [12.5, 10.6] },
   }),
 };

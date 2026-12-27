@@ -21,6 +21,8 @@ const TAG_MS = 1000;
 /** 주인이 솟는 바람을 타면 이만큼 뒤에 따라 탄다(둘째는 첫째를 보고 또 이만큼 뒤에) */
 const GLIDE_AFTER_MS = 170;
 const GLIDE_MS = 900;
+/** 발판에 올라서는 걸음(ms) */
+const BOARD_MS = 220;
 
 export interface MatesHost {
   tags(): NameTags;
@@ -33,6 +35,8 @@ export interface MatesHost {
   seatBeside(tile: Tile): Tile | null;
   /** 그 자리에 앉은 모습으로 둔다. */
   sit(avatar: Avatar): void;
+  /** 이 칸이 오가는 발판의 자리면 그 자리의 칸들 */
+  raft(tile: Tile): readonly Tile[] | undefined;
   /** 이 맵에 보이는, 데리고 다니는 사람이 바뀌었다. */
   changed(): void;
 }
@@ -101,6 +105,14 @@ export class Mate {
       }
     }
     return best;
+  }
+
+  /** 발판에서 설 칸: 주인과 첫째가 서지 않은 칸 가운데 가까운 곳 */
+  private boardAt(raft: readonly Tile[]): Tile {
+    const { tile } = this.owner;
+    const free = raft.filter((t) => cheb(t, tile) && (!this.head || cheb(t, this.head.tile)));
+    const far = (t: Tile) => Math.hypot(t.x - this.avatar.tile.x, t.y - this.avatar.tile.y);
+    return [...free].sort((a, b) => far(a) - far(b))[0] ?? tile;
   }
 
   /** 걷지 않고 주인 곁에 둔다(맵을 옮김, 일어남). */
@@ -207,6 +219,24 @@ export class Mate {
       }
     }
     const { tile } = owner;
+    // 오가는 발판: 주인이 올라서면 바로 따라 올라서고, 발판이 떠나면 선 자리 그대로 함께 간다.
+    if (tile.x !== this.ox || tile.y !== this.oy) {
+      const raft = this.host.raft(tile);
+      if (owner.ferried) {
+        const { x, y } = avatar.tile;
+        const to = this.host.raft({ x, y }) ? { x: x + tile.x - this.ox, y: y + tile.y - this.oy } : this.boardAt(raft ?? []);
+        this.ox = tile.x;
+        this.oy = tile.y;
+        this.settled = true;
+        avatar.glideTo(to, owner.stepMs * (1 - owner.progress), true);
+      } else if (raft) {
+        this.ox = tile.x;
+        this.oy = tile.y;
+        this.movedAt = this.host.now();
+        this.settled = true;
+        if (this.host.raft(avatar.tile) !== raft || !cheb(avatar.tile, tile)) avatar.jumpTo(this.boardAt(raft), BOARD_MS);
+      }
+    }
     // 솟는 바람: 떠난 자리에서 조금 뒤에 이어 타고 주인이 내려설 칸 옆에 내린다.
     if (owner.gliding && (tile.x !== this.ox || tile.y !== this.oy)) {
       this.ox = tile.x;

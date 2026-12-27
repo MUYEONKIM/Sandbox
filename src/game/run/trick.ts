@@ -29,6 +29,12 @@ export interface Trick {
   focus?(): { x: number; y: number } | null;
   /** 화면의 점이 기믹이 세운 그림 위면 걸어갈 칸. 무리가 눌리지 않았을 때만 묻는다 */
   hit?(wx: number, wy: number): Tile | null;
+  /** 걸어가려는 칸(to)이 걸어서 이어지지 않는 건너편이면 먼저 갈 칸. 손으로 걸으면 null이 온다 */
+  via?(to: Tile | null): Tile | null;
+  /** 건너편으로 가려고 기다리는 중인지 */
+  readonly waiting?: boolean;
+  /** 여는 것의 이름(적지 않으면 상자) */
+  readonly thing?: string;
   /** 이 맵의 무리에 이름표를 그리지 않는다 */
   readonly nameless?: boolean;
   /** 내가 만든 그림은 desk.fx로 만들었으면 저절로 치워진다. 그 밖의 것만 치운다 */
@@ -73,6 +79,7 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   forest: () => import('./forestTricks').then((m) => m.FOREST_TRICKS),
   cliff: () => import('./cliffTricks').then((m) => m.CLIFF_TRICKS),
   prism: () => import('./prismTricks').then((m) => m.PRISM_TRICKS),
+  cloud: () => import('./cloudTricks').then((m) => m.CLOUD_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */

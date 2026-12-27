@@ -428,7 +428,7 @@ export class PetFollower {
   /** 솟는 바람: 떠난 자리(화면 px) */
   private aloft: { x: number; y: number } | null = null;
 
-  /** 주인이 솟는 바람을 타면 곁에서 함께 떠 가 주인 뒤 칸에 내린다. */
+  /** 주인이 솟는 바람을 타면 곁에서 함께 떠 가 주인 뒤 칸에 내린다. 오가는 발판이면 돌지 않고 주인 옆에 붙어 선다. */
   private glideAlong() {
     const o = this.owner;
     if (!this.aloft) {
@@ -447,11 +447,12 @@ export class PetFollower {
     // 곁에서 반 바퀴 돌며 주인 몸을 따라간다. 처음과 끝에는 제 칸에 있다.
     const near = Math.min(1, Math.min(k, 1 - k) * 5);
     const goal = { x: x + (this.x - x) * e, y: y + (this.y - y) * e };
-    const beside = { x: o.sprite.x + Math.cos(k * Math.PI * 2) * 17, y: o.sprite.y - 6 + Math.sin(k * Math.PI * 2) * 6 };
+    const flat = o.ferried;
+    const beside = flat ? { x: o.sprite.x - 13, y: o.sprite.y + 3 } : { x: o.sprite.x + Math.cos(k * Math.PI * 2) * 17, y: o.sprite.y - 6 + Math.sin(k * Math.PI * 2) * 6 };
     this.x = goal.x + (beside.x - goal.x) * near;
     this.y = goal.y + (beside.y - goal.y) * near;
-    this.depth = o.sprite.depth + (Math.sin(k * Math.PI * 2) > 0 ? 0.1 : -0.1);
-    this.image.setRotation(Math.sin(k * Math.PI * 2) * 0.3);
+    this.depth = o.sprite.depth + (flat || Math.sin(k * Math.PI * 2) > 0 ? 0.1 : -0.1);
+    this.image.setRotation(flat ? 0 : Math.sin(k * Math.PI * 2) * 0.3);
     this.apply(false);
   }
 

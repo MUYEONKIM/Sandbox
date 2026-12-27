@@ -17,6 +17,7 @@ import { PlainMobs, readyFoeArt, readyTagInk, type Sheet } from './plainMobs';
 import type { PlainHost, RoadGate } from './plainTrip';
 import type { SpriteName } from '../art/sprites';
 import type { Avatar } from './avatar';
+import type { GaleSky } from './galeSky';
 import type { Mate } from './mates';
 import { gridToWorld } from '../iso';
 import { RunCell } from './runCell';
@@ -58,7 +59,7 @@ const UNVEIL_MS = 160;
 /** 지역마다의 몬스터 그림 장 */
 const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud' };
 /** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
-const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash'];
 const isFight = (id: RunMapId) => {
   const spots = hillMap(id).run!;
   return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
@@ -95,6 +96,10 @@ export interface RunHost extends PlainHost {
   look(dx: number, dy: number): void;
   /** 화면을 돌린 뒤 내가 움직일 때까지 카메라를 붙잡고 있는지 */
   held(): boolean;
+  /** 서버에 맞춘 때(ms). 여럿이 같은 것을 볼 때 쓴다 */
+  clock(): number;
+  /** 먹구름 바다의 번개 */
+  readonly gale: GaleSky;
   /** 걷지 않고 그 칸에 세운다 */
   stand(tile: Tile, face: readonly [number, number]): void;
 }
@@ -657,6 +662,15 @@ export class RunTrip {
     if (this.open?.isOpen) this.open.close();
     else if (this.run?.status === 'on' && this.run.stage === 'in') void this.road();
     else void this.follow();
+  }
+
+  /** 걸어가려는 칸이 건너편이면 먼저 갈 칸. 손으로 걸으면 null을 준다 */
+  via(to: Tile | null): Tile | null {
+    return this.cell?.via(to) ?? null;
+  }
+  /** 건너편으로 가려고 기다리는 중인지 */
+  get waiting() {
+    return this.cell?.waiting === true;
   }
 
   /** 저절로 걷는 길이 피할 칸 */
