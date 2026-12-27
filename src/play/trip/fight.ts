@@ -706,7 +706,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       $('.art', foes[i]).style.zIndex = String(10 - Math.round((lift / H) * 10));
     };
     foes.forEach((b, i) => !seats.includes(i) && !b.style.left && place(i, H * 0.3, 0.5, 60));
-    const fits = (i: number, a: number, b: number) => Math.min((a * W * art[i][1]) / art[i][0], b * H, art[i][1]);
+    const fits = (i: number, a: number, b: number) => Math.min((a * W * art[i][1]) / art[i][0], b * H, art[i][1], low1 ? H - 118 : H);
     if (n === 4 && tall) {
       const { plan: up, base, corner } = TALL_FOUR;
       const floor = 56;
@@ -725,11 +725,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const lone = elite && n === 1;
     const [mw, mh] = n === 4 ? [0.31, low1 ? 0.46 : 0.45] : (tall ? TALL_ROOM : WIDE_ROOM)[lone ? 1 : n - 1];
     const u = Math.min(520, ...order.map((i) => fits(i, mw, mh) / art[i][2]));
-    const near = Math.min(1, (u * (n === 4 ? 3.9 : 2.7)) / W);
+    const near = Math.min(1, (u * (n === 4 ? (low1 ? 4.6 : 3.9) : 2.7)) / W);
     const spots = n === 4 ? WIDE_FOUR : (tall ? TALL_SPOTS : WIDE_SPOTS)[n - 1];
     order.forEach((i, at) => {
       const x = 0.5 + (spots[at][0] - 0.5) * near;
-      const h = lone ? Math.min(u * art[i][2] * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), H - (low1 ? 116 : 142)) : u * art[i][2];
+      const h = lone ? Math.min(u * art[i][2] * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), H - (low1 ? 118 : 142)) : u * art[i][2];
       // 할 일 아래에 빛이 모이는 칸이 한 줄 더 있다
       seat(i, h, x, Math.max(60, Math.min(spots[at][1] * H + 60, H - h - (x > 0.55 ? (tall ? 168 : 118) : low1 ? 56 : 112))));
     });
