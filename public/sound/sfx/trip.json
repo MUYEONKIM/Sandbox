@@ -372,6 +372,71 @@
    "start": 73.49,
    "end": 74.315,
    "loop": false
+  },
+  "trip_wind_tail": {
+   "start": 74.345,
+   "end": 75.17,
+   "loop": false
+  },
+  "trip_wind_head": {
+   "start": 75.2,
+   "end": 76.025,
+   "loop": false
+  },
+  "trip_gale": {
+   "start": 76.055,
+   "end": 77.68,
+   "loop": false
+  },
+  "trip_fall": {
+   "start": 77.71,
+   "end": 79.085,
+   "loop": false
+  },
+  "trip_soar": {
+   "start": 79.115,
+   "end": 80.29,
+   "loop": false
+  },
+  "trip_crust": {
+   "start": 80.32,
+   "end": 80.605,
+   "loop": false
+  },
+  "trip_crust_2": {
+   "start": 80.635,
+   "end": 80.92,
+   "loop": false
+  },
+  "trip_crust_3": {
+   "start": 80.95,
+   "end": 81.235,
+   "loop": false
+  },
+  "trip_crack": {
+   "start": 81.265,
+   "end": 82.34,
+   "loop": false
+  },
+  "trip_harden": {
+   "start": 82.37,
+   "end": 83.395,
+   "loop": false
+  },
+  "trip_lift": {
+   "start": 83.425,
+   "end": 84.7,
+   "loop": false
+  },
+  "trip_land": {
+   "start": 84.73,
+   "end": 85.175,
+   "loop": false
+  },
+  "trip_swoop": {
+   "start": 85.205,
+   "end": 85.98,
+   "loop": false
   }
  }
 }

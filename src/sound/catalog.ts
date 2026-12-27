@@ -181,6 +181,14 @@ const SFX_LIST = {
   trip_prick: { max: 3, gap: 50, vary: true, takes: 3 },
   trip_call: { max: 1, duck: 0.8 },
   trip_wake: { max: 3, gap: 80, vary: true },
+  trip_wind_tail: ONE,
+  trip_wind_head: ONE,
+  trip_gale: { max: 1, duck: 0.8 },
+  trip_fall: { max: 2, gap: 80, duck: 0.4 },
+  trip_soar: { max: 2, gap: 80 },
+  trip_crust: { max: 3, gap: 50, vary: true, takes: 3 },
+  trip_crack: { max: 2, gap: 80, duck: 0.35 },
+  trip_harden: { max: 2, gap: 80 },
   // 원정: 적의 공격(무는, 베는, 내려치는, 쏘는, 모두에게)
   foe_bite: { gap: 60, vary: true, takes: 3 },
   foe_slash: { gap: 60, vary: true },
@@ -198,6 +206,9 @@ const SFX_LIST = {
   plain_rise: ONE,
   trip_glow: { max: 3, gap: 120, takes: 3 },
   trip_chase: { max: 1, gap: 600, vary: true },
+  trip_lift: ONE,
+  trip_land: ONE,
+  trip_swoop: { max: 2, gap: 200, range: 10, otherScale: 1.4, vary: true },
   camp_in: ONE,
   camp_rest: ONE,
   nook_in: ONE,
@@ -254,10 +265,11 @@ const BGM_LIST = {
   adv_ruin: {},
   boss: {},
   secret: {},
-  // 원정(2026-12-27): 맵 곡 셋, 전투, 강적, 군주, 쉼터
+  // 원정(2026-12-27): 맵 곡 넷, 전투, 강적, 군주, 쉼터
   trip_plain: {},
   trip_marsh: {},
   trip_forest: {},
+  trip_cliff: {},
   trip_battle: { fresh: true },
   trip_elite: { fresh: true },
   trip_lord: { fresh: true },
@@ -270,10 +282,11 @@ export const BGM: Record<BgmKey, BgmDef> = BGM_LIST;
 
 
 /** 원정 맵의 곡 */
-const TRIP_BGM: Partial<Record<MapId, BgmKey>> = {
+const TRIP_BGM: Partial<Record<string, BgmKey>> = {
   duskfield: 'trip_plain', goldpath: 'trip_plain', bramble: 'trip_plain', beasthill: 'trip_plain',
   marshgate: 'trip_marsh', isleway: 'trip_marsh', blackpool: 'trip_marsh', wraithfen: 'trip_marsh',
   rootgate: 'trip_forest', gladeway: 'trip_forest', thornway: 'trip_forest', oldgrove: 'trip_forest',
+  cragfoot: 'trip_cliff', ledgepath: 'trip_cliff', windgap: 'trip_cliff', cragtop: 'trip_cliff',
 };
 
 /** 모험 지역 번호 → 지역 곡(sound-plan.md 1절 8~12번) */
