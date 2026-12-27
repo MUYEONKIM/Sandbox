@@ -571,13 +571,18 @@ function* farLandSteps(): Generator<void, Uint32Array, void> {
 interface Cloud {
   w: number;
   h: number;
+  /** 구름이 놓이는 바닥 줄(위에서부터) */
+  base: number;
   px: Uint8Array;
 }
 let clouds: Cloud[] | null = null;
+/** 폭풍 구름: 밑도 둥글둥글하다. 벽 앞에 뜬 구름은 밑을 가려 줄 앞 구름이 없다. */
+let stormClouds: Cloud[] | null = null;
 /** 구름 그림: 좁은 것부터 넓은 것까지 여섯 폭에 셋씩 */
 const CLOUD_WIDTHS = [34, 52, 72, 96, 122, 150];
-function* cloudSteps(): Generator<void, Cloud[], void> {
-  if (clouds) return clouds;
+function* cloudSteps(storm = false): Generator<void, Cloud[], void> {
+  const kept = storm ? stormClouds : clouds;
+  if (kept) return kept;
   const made: Cloud[] = [];
   for (const wide of CLOUD_WIDTHS) {
     for (let n = 0; n < 3; n++) {
@@ -595,7 +600,8 @@ function* cloudSteps(): Generator<void, Cloud[], void> {
         balls.push({ x: wide / 2 + t * wide * 0.7, y: -wide * (0.17 + 0.07 * hash2(i + 41, seed)), r });
       }
       const high = Math.ceil(Math.max(...balls.map((b) => b.r * 0.86 - b.y)));
-      const h = high + 4;
+      const body = high + 4;
+      const h = storm ? high + Math.ceil(Math.max(...balls.map((b) => b.r * 0.86 + b.y))) : body;
       const px = new Uint8Array(wide * h);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < wide; x++) {
@@ -615,15 +621,15 @@ function* cloudSteps(): Generator<void, Cloud[], void> {
           }
           if (!best) continue;
           // 덩어리마다의 볕과 구름 전체의 위아래 그늘을 섞는다.
-          const shade = light * 0.45 + (0.5 - y / h) * 0.95 + (hash2(x + seed, y) - 0.5) * 0.1;
+          const shade = light * 0.45 + (0.5 - y / body) * 0.95 + (hash2(x + seed, y) - 0.5) * 0.1;
           px[x + y * wide] = shade > 0.3 ? 1 : shade > 0.02 ? 2 : shade > -0.26 ? 3 : shade > -0.5 ? 4 : 5;
         }
       }
-      made.push({ w: wide, h, px });
+      made.push({ w: wide, h, px, base: body });
       yield;
     }
   }
-  return (clouds = made);
+  return storm ? (stormClouds = made) : (clouds = made);
 }
 
 function putCloud({ dst, W, H }: Kit, { w, h, px }: Cloud, x0: number, y0: number, flip: boolean, colors: Uint32Array) {
@@ -777,8 +783,10 @@ function* paintCragSteps(kit: Kit, plan: OutlandPlan, r: number, left: number, t
         if (Y < 0 || Y >= H) continue;
         const slab = hash2(((i + (k >> 2)) >> 3) + seed, (k >> 4) + 9);
         const c = lit ? (k < 3 ? 0x8b8fa4 : slab > 0.72 ? 0x5d6175 : 0x6c7085) : slab > 0.8 ? 0x4a4d60 : 0x3b3d4e;
-        // 밑으로 갈수록 묻힌다: 다섯 단계
-        kit.keep = keep * (1 - Math.floor(Math.min(1, ((tall - (rise - k)) / tall) ** 1.6) * 6) / 6.5);
+        // 밑으로 갈수록 아홉 단계로 묻혀, 발치는 바탕색으로 없어진다.
+        const sunk = Math.floor(Math.min(1, ((tall - (rise - k)) / tall) ** 1.6 * 1.2) * 9) / 9;
+        if (sunk >= 1) break;
+        kit.keep = keep * (1 - sunk) ** 2;
         dst[X + Y * W] = tone(kit, c, 1);
       }
     }
@@ -792,7 +800,7 @@ const PLANE = 500;
 const PLANE_ROW = 2000;
 const PLANE_TOP = 0x7fffffff;
 
-function putStormCloud({ dst, W, H }: Kit, { w, h, px }: Cloud, x0: number, y0: number, flip: boolean, colors: Uint32Array, planes: Int32Array, vx: number, vy: number) {
+function putStormCloud({ dst, W, H }: Kit, { w, h, px }: Cloud, x0: number, y0: number, flip: boolean, colors: Uint32Array, planes: Int32Array, misted: Uint8Array, vx: number, vy: number) {
   for (let y = Math.max(0, -y0); y < h && y0 + y < H; y++) {
     const row = (y0 + y) * W + x0;
     for (let x = Math.max(0, -x0); x < w && x0 + x < W; x++) {
@@ -808,8 +816,45 @@ function putStormCloud({ dst, W, H }: Kit, { w, h, px }: Cloud, x0: number, y0: 
         if ((plane > 0 ? vy < py - 6 : vx < px - 6) && vx + vy < px + py + 1) continue;
       }
       dst[row + x] = colors[c];
+      misted[row + x] = 1;
     }
   }
+}
+
+/** 이보다 긴 세로 경계(px)를 구름으로 덮는다. */
+const SEAM_MIN = 9;
+/**
+ * 구름이 벽을 덮다가 세로로 곧게 끊긴 곳: 이웃한 두 픽셀이 다 벽인데 한쪽만 구름에 덮인 줄. side는 드러난 벽이 있는 쪽(1 오른쪽, -1 왼쪽).
+ * 벽의 모서리가 뒤의 구름과 맞닿은 윤곽은 한쪽이 벽이 아니라 들지 않는다.
+ */
+function* seamSteps({ W, H }: Kit, planes: Int32Array, misted: Uint8Array): Generator<void, { x: number; y0: number; y1: number; side: number }[], void> {
+  const seams: { x: number; y0: number; y1: number; side: number }[] = [];
+  const from = new Int32Array(W).fill(-1);
+  const last = new Int32Array(W);
+  const sides = new Int8Array(W);
+  const close = (x: number) => {
+    if (from[x] >= 0 && last[x] - from[x] >= SEAM_MIN) seams.push({ x, y0: from[x], y1: last[x], side: sides[x] });
+    from[x] = -1;
+  };
+  let t0 = performance.now();
+  for (let y = 0; y < H; y++) {
+    for (let x = 1, i = y * W + 1; x < W; x++, i++) {
+      const side = planes[i] && planes[i - 1] ? misted[i - 1] - misted[i] : 0;
+      if (from[x] >= 0 && (y - last[x] > 5 || (side && side !== sides[x]))) close(x);
+      if (!side) continue;
+      if (from[x] < 0) {
+        from[x] = y;
+        sides[x] = side;
+      }
+      last[x] = y;
+    }
+    if ((y & 15) === 15 && performance.now() - t0 > STEP_MS) {
+      yield;
+      t0 = performance.now();
+    }
+  }
+  for (let x = 1; x < W; x++) close(x);
+  return seams;
 }
 
 interface WallCell {
@@ -919,7 +964,9 @@ function paintWallCell(kit: Kit, data: HillMap, view: HillView, walls: StormWall
         const sunk = Math.min(1, Math.max(0, (k - high - 120) / 110));
         const keep = kit.keep;
         if (sunk > 0) kit.keep = keep * (1 - Math.floor(sunk * 7) / 7);
-        dst[X + Y * W] = tone(kit, c, f * dark);
+        // 깊은 곳은 검정이 아니라 바탕색으로 간다: 구름 사이로 보여도 바탕보다 어두운 구멍이 되지 않는다.
+        if (dark < 0.62) kit.keep *= dark / 0.62;
+        dst[X + Y * W] = tone(kit, c, f * Math.max(0.62, dark));
         planes[X + Y * W] = shut ? PLANE_TOP : ((vx + PLANE) * PLANE_ROW + vy + PLANE) * (leftSide ? 1 : -1);
         kit.keep = keep;
       }
@@ -994,7 +1041,7 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
     }
   }
   // 구름 바다: 월드 칸 세 개마다 한 덩이. 섬 가까이는 빈틈없이 깔리고 멀어질수록 성기다. 구름의 가장자리일수록 작은 것이 놓인다.
-  const stock = yield* cloudSteps();
+  const stock = yield* cloudSteps(!!out.storm);
   const tones = out.storm ? STORM_CLOUD : out.mist ? [0xf6f8f6, 0xeaf0ed, 0xdce6e2, 0xccd9d4, 0xbdccc7] : [0xffffff, 0xf3f8fd, 0xe3eef8, 0xd0e1f0, 0xbed3e8];
   const list: { x: number; y: number; cloud: Cloud; flip: boolean; d: number; dim: number; vx: number; vy: number }[] = [];
   const deck = walls ? STORM_LEVEL : CLOUD_LEVEL;
@@ -1012,17 +1059,18 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
       const width = Math.min(CLOUD_WIDTHS.length - 1, Math.max(0, Math.floor((thick - 0.58) * 17 + hash2(wx, wy + 9) * 1.6)));
       const cloud = stock[width * 3 + Math.floor(hash2(wx + 13, wy + 29) * 3)];
       const cx = Math.round(p.x - left - cloud.w / 2);
-      const cy = Math.round(p.y - top + 8 - deck * TERRACE) - cloud.h;
+      const cy = Math.round(p.y - top + 8 - deck * TERRACE) - cloud.base;
       if (cx + cloud.w < 0 || cx >= W || cy + cloud.h < 0 || cy >= H) continue;
       list.push({ x: cx, y: cy, cloud, flip: hash2(wx + 5, wy + 83) > 0.5, d, dim: noise(x / 6, y / 6, 93), vx: v.x, vy: v.y });
     }
   }
-  list.sort((a, b) => a.y + a.cloud.h - b.y - b.cloud.h);
+  list.sort((a, b) => a.y + a.cloud.base - b.y - b.cloud.base);
   yield;
   t0 = performance.now();
   const colors = new Uint32Array(6);
   // 폭풍 구름: 벽을 먼저 그리고 픽셀마다 어느 면인지 적어 둔다. 구름은 그 면보다 앞에 있을 때만 덮어, 벽의 밑동이 앞의 구름 덩이에 묻힌다.
   const planes = walls ? new Int32Array(W * H) : null;
+  const misted = new Uint8Array(walls ? W * H : 0);
   const stones = walls ? wallCells(view, walls) : [];
   let stone = 0;
   for (; stone < stones.length; stone++) {
@@ -1037,12 +1085,40 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
     kit.keep = 1 - Math.min(0.32, 0.04 + d * 0.006);
     // 구름 바다의 너른 굴곡: 군데군데 조금 가라앉아 그늘진다.
     for (let c = 1; c < 6; c++) colors[c] = tone(kit, tones[c - 1], dim < 0.34 ? 0.965 : 1);
-    if (planes) putStormCloud(kit, cloud, x, y, flip, colors, planes, list[i].vx, list[i].vy);
+    if (planes) putStormCloud(kit, cloud, x, y, flip, colors, planes, misted, list[i].vx, list[i].vy);
     else putCloud(kit, cloud, x, y, flip, colors);
     if ((i & 7) === 7 && performance.now() - t0 > STEP_MS) {
       yield;
       t0 = performance.now();
     }
+  }
+  if (planes) {
+    // 세로로 끊긴 경계마다 구름을 벽 쪽으로 넘겨 덮는다. 아래로 갈수록 크고 멀리 넘어가, 벽의 밑동이 비스듬히 잠긴다.
+    const hems: { x: number; y: number; cloud: Cloud; flip: boolean }[] = [];
+    for (const { x, y0, y1, side } of yield* seamSteps(kit, planes, misted)) {
+      const tall = y1 - y0;
+      const count = 1 + Math.ceil(tall / 15);
+      for (let n = 0; n < count; n++) {
+        const t = count > 1 ? n / (count - 1) : 1;
+        const seed = hash2(x + left + n * 37, y1 + top);
+        const width = Math.min(CLOUD_WIDTHS.length - 1, Math.floor(Math.min(tall / 26, 3) * t + seed * 1.8) + (tall > 40 ? 1 : 0));
+        const cloud = stock[width * 3 + Math.floor(hash2(x + left + n, y0 + top) * 3)];
+        const over = side * cloud.w * (0.04 + 0.26 * t);
+        hems.push({ x: Math.round(x + over - cloud.w / 2), y: Math.round(y0 + (tall + 6) * t + cloud.base * 0.6 * (1 - t)) - cloud.base + 6, cloud, flip: seed > 0.5 });
+      }
+    }
+    hems.sort((a, b) => a.y + a.cloud.base - b.y - b.cloud.base);
+    kit.keep = 0.94;
+    for (let c = 1; c < 6; c++) colors[c] = tone(kit, tones[c - 1], 1);
+    for (let i = 0; i < hems.length; i++) {
+      putCloud(kit, hems[i].cloud, hems[i].x, hems[i].y, hems[i].flip, colors);
+      if ((i & 7) === 7 && performance.now() - t0 > STEP_MS) {
+        yield;
+        t0 = performance.now();
+      }
+    }
+    yield;
+    t0 = performance.now();
   }
   if (out.rainbow?.faces.includes(r)) {
     const { at, level } = out.rainbow;
