@@ -1043,7 +1043,9 @@
     - 움직임을 줄인 기기, WebGL이 안 되는 기기에서는 전의 붓 자국(`slash`, `fx`, `rake`, `ink-fx.webp`)으로 그린다. 느린 기기에서는 캔버스의 배율이 1로 내려간다. 그림을 다시 묶는 도구는 총괄 노트 `trip-juice-1227\tools\pack.py`.
     - **지역의 규칙을 보이는 것**(2026-12-27): 노릴 적은 `run.reach()`에서만 고르고 모두 잠겼으면 `foeNow()`가 -1이다. `water`인 적은 발치에 물이 있고(`.wade`) 잠기면(`.under`) `Art.peek`만큼만 물 위에 남는다. `Art.hover`는 떠 있는 적, `Art.droop`은 처지는 머리를 자르는 자리다. **적을 더하면 이 셋에 넣을지 본다.** 군주의 그림과 이름은 `foes[0].kind`를 따른다.
     - 얼굴 칸의 독과 힘 빠짐은 사건 차례대로 바뀐다(`wear`). 새 사건을 더하면 `play`에도 넣는다: 빠지면 체력 줄이 뒤늦게 맞는다. 얼굴 위의 숫자(`coming`)는 방패를 뺀 피해와 차례 끝에 닳을 독의 합이다.
-    - `states.webp`는 5×4칸이다. 칸을 늘리면 `kit.ts`의 `maskAt`과 `style.css`의 `--cells`(두 곳)를 함께 고친다.
+    - `states.webp`는 5×5칸이다. 칸을 늘리면 `kit.ts`의 `maskAt`과 `style.css`의 `--cells`(두 곳)를 함께 고친다.
+    - **묶기, 가시, 깨우기**(2026-12-27): 묶임은 얼굴 칸의 `.bound`와 `data-tie`(거미는 거미줄, 나머지는 덩굴, `tieOf`), 가시는 몸의 `.thorny`와 `.briar`, 깨우기는 `call`, `wake` 사건이다. 노리는 적에게 가시가 있으면 되받을 피해를 얼굴 위에 미리 보인다(`backlash`). 군주는 `root`가 있는 적이고(`chief`, 없으면 첫째) 나머지는 그 옆에 작게 선다(`.kin`). 적이 쓰러질 때마다 다른 적의 할 일을 다시 그린다.
+    - **몇몇 적만 쓰는 효과**: `Art.wood`에 있는 적이 있는 전투에서만 `fx-wood.webp`를 받아 효과 그림 아래에 이어 붙인다(`vfx.ts grow`, 칸 표 `vfxSheet.ts MORE`). 얼굴에 감기는 `snare.webp`와 몸의 `briar.webp`는 그 할 일이 있는 적이 있을 때만 받는다(`extras`). 적을 더하면 `Art.wood`, `BLOWS`, `WIDE_BLOWS`를 본다. 그림을 다시 묶는 도구는 총괄 노트 `forest-rpg-1227\step2\tools\pack2.py`.
   - **아이템**: `content_plain_items`(이름, 수, 값). 수 `i:<id>[:<사람>]`, 한 차례에 하나. 남은 수는 판의 `items`와 `player_plains.items`에 있고 떠날 때, 쉴 때, 졌을 때 다시 찬다. 원정에는 없다(`trip_rules`에 `items`가 없으면 거절).
   - **세기 갈래**(`plain_grade`): `plain_open`의 packs에 weak, calm, hard, danger. 경계는 설정 `plain.calm_*`, `plain.hard_*`(뒤에 `_<지역>`을 붙인 것이 있으면 그것)이고 무리나 아이템의 값을 고치면 `trip-parity.mjs grade`로 다시 구한다.
   - **힘**(`plain_grow`): 피해는 힘 + (민첩 + 행운)의 절반 + 무기 최고 강화 × 3, 체력은 체력 스텟 + 방어 + (민첩 + 행운)의 절반. 처음 100%에서 갈수록 덜 늘어 500%를 넘지 않는다. 동료는 늘어난 내 힘의 60%에 하트 단계마다 5%를 더한다. 음식은 들지 않는다. 전투를 시작할 때의 힘이 끝까지 간다(`player_plains.pow`).

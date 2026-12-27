@@ -7,7 +7,7 @@ import type { TripRun } from './run';
 /** 묶음에서 한 칸을 고르는 CSS 변수(붓 표식은 한 색 마스크다) */
 export const maskAt = (i: number, cols: number, rows: number) => `--p:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
 /** 작은 표식(states.webp). 색은 글씨 색을 따른다 */
-const G = (i: number) => `<i class="g" style="${maskAt(i, 5, 4)}" aria-hidden="true"></i>`;
+const G = (i: number) => `<i class="g" style="${maskAt(i, 5, 5)}" aria-hidden="true"></i>`;
 export const GLYPH: Record<string, string> = Object.fromEntries(Object.entries(Art.states).map(([k, i]) => [k, G(i)]));
 
 /** 전투의 명령 넷. 사람마다 기술 셋이 앞의 셋에 하나씩 맞는다 */
@@ -77,7 +77,7 @@ export function tripKit(R: TripRun) {
     const g = R.gift(id);
     return g.skill ? `<span class="plus">${icon(g.skill)}${GLYPH.boost}</span>` : icon(id);
   };
-  const itemIcon = (id: string) => `<i class="ic st" style="${maskAt(Art.states[id] ?? Art.states.salve, 5, 4)}"></i>`;
+  const itemIcon = (id: string) => `<i class="ic st" style="${maskAt(Art.states[id] ?? Art.states.salve, 5, 5)}"></i>`;
   /** mood: 0 보통, 1 웃음, 2 힘듦. 나는 전투 아래 칸과 같은 그림에서 머리만 보인다 */
   const face = (id: string, mood = 0) => (id === 'me' ? `<i class="face me" style="background-image:url(${src('me')})"></i>` : `<i class="face" data-tone="${id}" style="${cell(CREW.indexOf(id) + mood * 6, 6, 3)}"></i>`);
   const stand = (id: string, mood = '') => `<div class="pt" data-id="${id}"><img src="${src(id)}" alt="" draggable="false">${id === 'me' ? '' : `<i class="mood" ${mood ? `data-mood="${mood}" style="background-image:url(${src(`mood-${id}`)})"` : ''}></i>`}</div>`;
