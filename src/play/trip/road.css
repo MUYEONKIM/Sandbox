@@ -51,7 +51,7 @@ button.wn:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1
 @keyframes late { to { opacity: .45; } } .late button.wn.on .fig, .late .lt.on .pic > .k { animation: late .5s ease-in-out infinite alternate; }
 
 @media (max-width: 699px) {
-  .way-map h1 { left: 16px; top: 12px; font-size: 31px; } .way-ground img { height: 122%; } /* 달이 군주의 뒤에 오게 */
+  .way-map h1 { left: 16px; top: 12px; font-size: 31px; } .way-map h1.long { top: 15px; font-size: min(31px, 7vw); } .way-ground img { height: 122%; } /* 달이 군주의 뒤에 오게 */
   .wn .us .face { --s: 28px; } .wn > .nm { font-size: 16px; } .wn .under { inset: -40% -50%; } .wn[data-k=boss] > .nm { font-size: 21px; }
   .way-foot { flex-direction: column; align-items: stretch; min-height: 104px; padding: 2px 14px calc(10px + env(safe-area-inset-bottom)); } .way-crew { gap: 10px; } .way-one { flex: 1; min-width: 0; gap: 6px; --s: 40px; } .way-one > span { flex: 1; min-width: 0; width: auto; } .way-one small { font-size: 15px; gap: 4px; } .way-one b { font-size: 17px; } .way-bag { --s: 30px; min-height: 30px; }
   .way-foot.sum { flex-flow: row wrap; align-items: center; gap: 8px 18px; } .sum h2 { font-size: 30px; padding: 6px 32px 6px 14px; } .sum dl { gap: 18px; } .sum dt { font-size: 15px; } .sum dd { font-size: 22px; } .sum .go { padding: 0 24px; font-size: 23px; }

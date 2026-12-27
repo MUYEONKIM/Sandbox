@@ -78,7 +78,7 @@ export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
   };
   const map = document.createElement('div');
   map.className = 'way-map';
-  map.innerHTML = `<div class="way-ground" aria-hidden="true"><img src="${src(`road-${view.land}`)}" alt=""></div><canvas aria-hidden="true"></canvas><h1>${land}</h1>${view.road.map(node).join('')}`;
+  map.innerHTML = `<div class="way-ground" aria-hidden="true"><img src="${src(`road-${view.land}`)}" alt=""></div><canvas aria-hidden="true"></canvas><h1${land.length > 5 ? ' class="long"' : ''}>${land}</h1>${view.road.map(node).join('')}`;
   const canvas = map.querySelector('canvas')!;
   const g = canvas.getContext('2d')!;
   const cells = new Map([...map.querySelectorAll<HTMLElement>('.wn')].map((el) => [+el.dataset.id!, el]));
