@@ -1064,6 +1064,8 @@
   - **지역 넘기**: 맵이 어느 지역인지는 `plainMaps.ts regionOf`가 서버의 지역 목록에서 찾고, 목록이 없으면 평원 하나로 본다. 지역이 바뀌면 `plainTrip.ts bookOf`가 다시 읽는다(`passed`와 `opened`가 지금 지역의 것이라서). 문이 열리고 닫히면 `GameScene.relinkMap`이 포탈과 길 이름표만 바꾼다. 지역이 둘 이상일 때만 깃발에서 떠날 곳을 고른다.
   - **물속 무리**(`plainMobs.ts Lurk`): 2.3칸 안이면 솟고 3.6칸보다 멀면 가라앉는다. 솟기 시작해서 1.4초가 지나야 닿으므로 그냥 지나가면 싸우지 않는다. 잠긴 동안 이름은 숨기고 물결만 그린다. 늪의 몬스터 그림은 `sprites/trip/field-marsh.png`이고 늪에 들어갈 때 읽는다.
   - **도깨비불**(`plainWisp.ts`): 맵의 `wisp` 자리를 차례로 앞서간다. 3.4칸 안으로 다가가면 다음 자리로 가고 마지막 자리에서 사라진다. 나에게만 보이고 서버 기록은 없다. '?'에도 적지 않는다.
+  - **빛버섯**(`plainCaps.ts`): 맵의 `glow` 자리. 꺼진 그림(`-off`)으로 서고, 세 칸 안으로 가면 켜져 멀어진 뒤 1분이 지나면 꺼진다. 켜고 끌 때만 텍스처와 `Lights.setPower`를 바꾼다. 둘레 2.5칸에는 몬스터가 들어오지 않는다(`covers`). 나에게만 보이고 서버 기록은 없다. '?'에도 적지 않는다.
+  - **쫓는 무리**(`plainMobs.ts Hunt`, 자리의 `{ hunt: true }`): 다섯 칸 안이면 드러나고 0.7초 뒤부터 쫓는다. 드러나고 1.3초가 지나야 닿는다. 한 칸에 215ms로 보통 걸음(120ms)보다 늘 느려야 한다. 자리에서 여덟 칸까지만 가고, 내가 빛 안에 들거나 그 밖으로 나가면 돌아가 눈만 남는다. 길은 한 마리가 1초에 네 번까지만 찾는다. 숲의 몬스터 그림은 `sprites/trip/field-forest.png`이고 숲에 들어갈 때 받는다.
   - 맵을 더하면 `plainMaps.ts`(닿는 칸, 쉼터, 낯선 곳), `plain.ts`의 배경 표 셋(`BACKS`, `CAMP_BACKS`, `NOOK_BACKS`), `helpText.ts MAP_HELP`를 같이 고친다.
   - **동료 둘**은 이동 알림의 `with`로 남에게도 보인다. 마을에서 데리고 다니던 동료는 평원에서 숨고 나오면 다시 보인다.
 - **음식을 사 먹는 가게(2026-12-26)**: 사는 즉시 그 자리에서 먹는다(음식 칸에 들어가지 않음). SQL `20270104110000_food_stalls.sql`, `net/stalls.ts`, `game/stalls.ts`(그림 차례 `SNACKS`, 가게 사람 `KEEPERS`), `game/eating.ts`(들고 먹는 5초 모습), `sound/eat.ts`, `ui/stall.ts`(차림표), `ui/tastePage.ts`(도감의 맛본 음식). 자리는 `plays.ts PLAY_SPOTS`의 `stall(...)`이다.
