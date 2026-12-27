@@ -69,6 +69,8 @@ const PANE: Hue = [0xffffff, 0x96a6e6];
 const VOLT: Hue = [0xffffff, 0x4f8cff];
 /** 멀리 번지는 번개. 넓게 덮어도 눈부시지 않다 */
 const ARCLIGHT: Hue = [0x8fb6ff, 0x2f4fd6];
+/** 휘두르는 돌기둥. 넓게 덮으니 흰 돌보다 어둡다 */
+const COLUMN: Hue = [0xaab4c8, 0x3d4a68];
 const STORM: Hue = [0xa8b0d2, 0x23284a];
 const RAIN: Hue = [0xe6f2ff, 0x5c84b8];
 /** 밤 들판에서 뒤에 까는 어둠 */
@@ -1635,30 +1637,28 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       spray(18, ROCK, DUST, x, y + z * 0.2, { fast: [360, 1150], g: 1500, wait: 60, cover: 1 });
     },
     /** 어깨의 돌기둥을 휘두른다 */
-    column(_f, k, kind) {
+    column(_f, k) {
       const { W, floor } = view();
       const { x, y, z } = front();
-      const hue = coat(kind);
       const s = k % 2 ? -1 : 1;
       shade(x, y, z * 1.25, z * 1.1, { ms: 520, a: 0.65, hue: INKY });
-      arc(5, hue, x, y, z * 1.75, s * 14, { flip: s < 0, tall: 0.5, ms: 540 });
-      arc(1, STONE, x, y + z * 0.05, z * 1.6, s * 18, { flip: s < 0, tall: 0.36, wait: 40, ms: 480 });
+      arc(5, COLUMN, x, y, z * 1.75, s * 14, { flip: s < 0, tall: 0.5, ms: 540 });
+      arc(1, COLUMN, x, y + z * 0.05, z * 1.6, s * 18, { flip: s < 0, tall: 0.36, wait: 40, ms: 480 });
       boom(BLOOD, x, y, z * 0.85, { wait: 70, ms: 360 });
       bolt(VOLT, x + s * W * 0.5, y - z * 0.3, x - s * z * 0.3, y + z * 0.12, z * 0.18, { wait: 80, thin: true });
       put('crest', DUST, { x, y: floor * 0.97, w: W * 1.35, h: floor * 0.36, ms: 640, wait: 70, grow: [0.5, 1.1], fade: [0, 0.6], cover: 0.85 });
       spray(24, ROCK, RUBBLE, x - s * z * 0.1, y, { dir: s > 0 ? 200 : -20, wide: 150, fast: [460, 1500], g: 1500, wait: 60, big: [26, 74], cover: 1 });
     },
     /** 기둥을 거꾸로 내리꽂고 하늘에서 번개가 따라 떨어진다 */
-    crush(_f, _k, kind) {
+    crush() {
       const { W, floor } = view();
       const { x, y, z } = front();
-      const hue = coat(kind);
       shade(W / 2, floor * 0.5, W, floor, { ms: 860, a: 0.7, hue: INKY });
-      put('foe', hue, { n: 2, x, y: floor * 0.52, w: z * 1.35, h: floor * 1.2, ms: 620, grow: [1.2, 1], fade: [0, 0.5], cover: 0.92 });
-      for (let i = 0; i < 5; i++) bolt(VOLT, W * (0.08 + i * 0.21), -30, x + (i - 2) * z * 0.22, floor * 0.92, z * (i === 2 ? 0.34 : 0.2), { wait: 50 + Math.abs(i - 2) * 52, ms: 420 });
-      put('crack', VOLT, { x, y: floor * 0.97, w: W * 1.5, h: floor * 0.32, ms: 900, wait: 60, grow: [0.4, 1.05], fade: [0, 0.6], cover: 0.8 });
+      put('foe', COLUMN, { n: 2, x, y: floor * 0.52, w: z * 1.35, h: floor * 1.2, ms: 620, grow: [1.2, 1], fade: [0, 0.5], cover: 0.92 });
+      for (let i = 0; i < 5; i++) bolt(i % 2 ? ARCLIGHT : VOLT, W * (0.08 + i * 0.21), -30, x + (i - 2) * z * 0.22, floor * 0.92, z * (i === 2 ? 0.28 : 0.17), { wait: 50 + Math.abs(i - 2) * 52, ms: 420 });
+      put('crack', ARCLIGHT, { x, y: floor * 0.97, w: W * 1.5, h: floor * 0.32, ms: 900, wait: 60, grow: [0.4, 1.05], fade: [0, 0.6], cover: 0.8 });
       put('crest', DUST, { x, y: floor * 0.95, w: W * 1.45, h: floor * 0.5, ms: 760, wait: 60, grow: [0.45, 1.12], fade: [0, 0.6], cover: 0.9 });
-      for (let i = 0; i < 2; i++) put('shock', i ? VOLT : hue, { x, y: y + z * 0.2, w: z * (1.3 + i * 0.5), h: z * (1.1 + i * 0.4), ms: 560, wait: 60 + i * 80, grow: [0.2, 1.15], fade: [0, 0.55], cover: 0.6 });
+      for (let i = 0; i < 2; i++) put('shock', ARCLIGHT, { x, y: y + z * 0.2, w: z * (1.05 + i * 0.35), h: z * (0.9 + i * 0.28), ms: 560, wait: 60 + i * 80, grow: [0.2, 1.15], fade: [0, 0.55], cover: 0.6 });
       spray(38, ROCK, RUBBLE, x, floor * 0.93, { dir: -90, wide: 165, fast: [520, 1900], g: 1900, wait: 60, big: [26, 90], ms: [600, 1150], cover: 1 });
       zap(20, [ZIG, PRONG], VOLT, x, floor * 0.8, { along: true, fast: [480, 1700], wait: 70 });
       flash(VOLT, 0.1, 60);
@@ -1672,7 +1672,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const px = x + [-0.2, 0, 0.2][at] * Math.min(W, z);
       shade(px, y, z, z, { ms: 420, a: 0.6, hue: INKY });
       if (!at) {
-        put('foe', hue, { n: 4, x: px, y, w: z * 1.3, h: z * 1.15, ms: 480, grow: [0.45, 1.15], fade: [0.03, 0.4], cover: 0.92 });
+        put('foe', hue, { n: 4, x, y, w: Math.max(W * 1.2, z * 1.3), h: z * 1.3, ms: 480, grow: [0.9, 1.15], fade: [0.03, 0.4], cover: 0.92 });
         spray(12, ROCK, DUST, px, y + z * 0.1, { fast: [300, 1000], g: 1300, wait: 40, cover: 1 });
       } else if (at === 1) {
         put('foe', hue, { n: 0, x: px, y, w: z * 1.2, h: z * 1.2, ms: 460, grow: [1.5, 0.95], fade: [0.08, 0.45], cover: 0.94 });
@@ -1787,12 +1787,12 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const { z } = front();
       const hue = coat(kind);
       shade(W / 2, floor * 0.5, W, floor, { ms: 860, a: 0.68, hue: INKY });
-      for (let i = 0; i < 4; i++) put('foe', i % 2 ? VOLT : hue, { n: 3, x: from.x, y: from.y - from.h * 0.12, w: z * 1.8, h: z * 1.6, ms: 640, wait: i * 60, turn: i * 34, grow: [0.08, 1.15], fade: [0.05, 0.45], a: 0.9, cover: 0.7 });
+      for (let i = 0; i < 2; i++) put('foe', i % 2 ? ARCLIGHT : hue, { n: 3, x: from.x, y: from.y - from.h * 0.12, w: z * 1.8, h: z * 1.6, ms: 640, wait: i * 130, turn: i * 34, grow: [0.08, 1.15], fade: [0.05, 0.45], a: 0.9, cover: 0.7 });
       for (let i = 0; i < 5; i++) {
         const px = W * (0.1 + i * 0.2);
         const wait = 90 + [120, 40, 0, 80, 160][i];
-        bolt(VOLT, px + rnd(-60, 60), -30, px, floor * 0.92, z * 0.24, { wait });
-        boom(VOLT, px, floor * 0.88, z * 0.42, { wait: wait + 30, ms: 320 });
+        bolt(VOLT, px + rnd(-60, 60), -30, px, floor * 0.92, z * 0.2, { wait });
+        boom(ARCLIGHT, px, floor * 0.88, z * 0.42, { wait: wait + 30, ms: 320 });
         zap(4, [ZIG, PRONG], VOLT, px, floor * 0.86, { dir: -90, wide: 150, fast: [320, 1100], g: 700, wait: wait + 30 });
       }
     },
@@ -1801,10 +1801,10 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const { W, floor } = view();
       const { x, z } = front();
       shade(W / 2, floor * 0.5, W, floor, { ms: 950, a: 0.68, hue: INKY });
-      for (let i = 0; i < 3; i++) put('tide', i % 2 ? COATS.leviathan : RAIN, { x: x + (i - 1) * W * 0.22, y: floor * 1.04, foot: 0.95, flip: i === 1, w: W * (1.3 - i * 0.12), h: floor * (1.05 - i * 0.16), ms: 860, wait: i * 90, vx: (i === 1 ? -1 : 1) * 120, grow: [0.45, 1.1], fade: [0.04, 0.45], cover: 0.93 });
-      pour(RAIN, { wait: 40, n: 7 });
+      for (let i = 0; i < 2; i++) put('tide', i % 2 ? COATS.leviathan : RAIN, { x: x + (i - 1) * W * 0.22, y: floor * 1.04, foot: 0.95, flip: i === 1, w: W * (1.3 - i * 0.12), h: floor * (1.05 - i * 0.16), ms: 860, wait: i * 150, vx: (i === 1 ? -1 : 1) * 120, grow: [0.45, 1.1], fade: [0.04, 0.45], cover: 0.93 });
+      pour(RAIN, { wait: 40, n: 4, a: 0.6 });
       for (let i = 0; i < 5; i++) billow(STORM, W * (0.06 + i * 0.22), floor * 0.95, z * 0.6, { wait: 60 + i * 30, ms: 900, vy: -60 });
-      zap(34, SPURT, RAIN, from.x, floor * 0.7, { along: true, dir: -90, wide: 200, fast: [480, 1800], g: 1500, wait: 120, cover: 0.9, big: [36, 100] });
+      zap(22, SPURT, RAIN, from.x, floor * 0.7, { along: true, dir: -90, wide: 200, fast: [480, 1800], g: 1500, wait: 120, cover: 0.9, big: [36, 100] });
     },
   } satisfies Record<string, Swoop>;
 
@@ -1950,7 +1950,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       }
       // 아래의 세 얼굴로 내려간다
       for (const k of [-1, 0, 1]) bolt(VOLT, b.x, b.y, W * (0.5 + k * 0.3), floor * 1.04, z * 0.22, { wait: 60 + Math.abs(k) * 50, ms: 480, wipe: 0.14 });
-      for (let i = 0; i < 3; i++) ring(ARCLIGHT, b.x, b.y, z * (0.62 + i * 0.36), { wait: i * 110, ms: 460, a: 0.85 });
+      for (let i = 0; i < 2; i++) ring(ARCLIGHT, b.x, b.y, z * (0.62 + i * 0.36), { wait: i * 110, ms: 460, a: 0.85 });
       wave(ARCLIGHT, b.x, footOf(b), W * 1.3, { ms: 640, wait: 40 });
       zap(lord ? 46 : 32, [ZIG, PRONG], VOLT, b.x, b.y, { along: true, fast: [520, 2000], big: [34, 104], ms: [360, 820] });
       flash(VOLT, 0.1, 30);
