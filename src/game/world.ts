@@ -68,6 +68,8 @@ export class World {
   private readonly fences = new Set<number>();
   /** 모험 맵 몬스터 칸(2026-11-18 부딪히면 싸움): 걸어 들어가거나 점프로 내리거나 넘지 못한다. 길찾기도 피한다. */
   private readonly monsterTiles = new Set<number>();
+  /** 바닥이 없는 칸(허공, 물)에 잠깐 놓인 디딤(갈림길의 빛다리와 징검돌). 지형 자료는 그대로 두므로 다시 굽지 않는다 */
+  private readonly laid = new Set<number>();
   /** 블록을 놓으면 안 되는 칸(map.reserved, 시작마을은 2026-12-11 넓히기로 1,213칸이라 목록을 훑지 않고 칸 번호로 봄) */
   private readonly reserved = new Set<number>();
 
@@ -303,7 +305,16 @@ export class World {
   isOpenGround(x: number, y: number) {
     if (!this.inBounds(x, y)) return false;
     const i = this.key(x, y);
-    return this.map.terrain[i] === Terrain.Ground && !this.map.solid[i];
+    return (this.map.terrain[i] === Terrain.Ground && !this.map.solid[i]) || (this.laid.size > 0 && this.laid.has(i));
+  }
+
+  /** 바닥이 없는 칸을 디딜 수 있게 하거나(on) 되돌린다. 그리는 것과, 거둘 때 그 위에 아무도 없는지는 부르는 쪽이 본다. 내 걸음과 길찾기가 모두 따른다 */
+  lay(cells: readonly (readonly [x: number, y: number])[], on: boolean) {
+    for (const [x, y] of cells) if (this.inBounds(x, y)) this.laid[on ? 'add' : 'delete'](this.key(x, y));
+    this.version++;
+  }
+  private isLaid(x: number, y: number) {
+    return this.laid.size > 0 && this.inBounds(x, y) && this.laid.has(this.key(x, y));
   }
 
   /** 모험 맵 몬스터 칸을 정한다(맵마다 한 번). */
@@ -374,7 +385,7 @@ export class World {
     const tx = from.x + dx;
     const ty = from.y + dy;
     if (!this.isWalkable(tx, ty)) return false;
-    if (this.map.hill && !this.map.hill.canStep(from.x, from.y, dx, dy)) return false;
+    if (this.map.hill && !this.map.hill.canStep(from.x, from.y, dx, dy) && !this.overLaid(from, dx, dy)) return false;
     if (!this.fences.size) {
       if (dx === 0 || dy === 0) return true;
       return this.isWalkable(tx, from.y) || this.isWalkable(from.x, ty);
@@ -383,6 +394,18 @@ export class World {
     const okX = this.isWalkable(tx, from.y) && !this.fenceBetween(from.x, from.y, tx, from.y) && !this.fenceBetween(tx, from.y, tx, ty);
     const okY = this.isWalkable(from.x, ty) && !this.fenceBetween(from.x, from.y, from.x, ty) && !this.fenceBetween(from.x, ty, tx, ty);
     return okX || okY;
+  }
+
+  /** 디딤이 놓인 칸을 끼고 대각선으로 가는지: 언덕 규칙은 바닥이 없는 칸을 늘 막으므로, 네 칸이 모두 땅이거나 디딤이고 높이가 같으면 간다 */
+  private overLaid(from: Tile, dx: number, dy: number) {
+    if (!this.laid.size || !dx || !dy) return false;
+    const hill = this.map.hill!;
+    const level = hill.levelAt(from.x, from.y);
+    return [[0, 0], [dx, 0], [0, dy], [dx, dy]].every(([a, b]) => {
+      const x = from.x + a;
+      const y = from.y + b;
+      return hill.levelAt(x, y) === level && !hill.slopeAt(x, y) && (this.isLaid(x, y) || !hill.isOutside(x, y));
+    });
   }
 
   /** 가로·세로로 이웃한 두 칸 사이에 울타리가 있는지 */
@@ -526,7 +549,7 @@ export class World {
 
   /** 허공(바닥이 없는 칸)인지. 맵 밖도 허공으로 본다. 닫힌 숨은 방 칸이 여기에 든다. */
   isVoid(x: number, y: number) {
-    return !this.inBounds(x, y) || this.map.terrain[this.key(x, y)] === Terrain.Void;
+    return !this.inBounds(x, y) || (this.map.terrain[this.key(x, y)] === Terrain.Void && !this.isLaid(x, y));
   }
 
   /** openFloor로 연 바닥을 다시 허공으로 되돌린다. */
