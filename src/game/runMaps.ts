@@ -1,4 +1,5 @@
 import type { HillMap } from './hillMaps';
+import { RUN_CLIFF } from './run/cliff';
 import { RUN_PLAIN } from './run/plain';
 
 /**
@@ -6,7 +7,7 @@ import { RUN_PLAIN } from './run/plain';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_CLIFF };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -44,6 +45,14 @@ export interface RunSpots {
   seats?: readonly { at: RunCell; face: RunCell }[];
   pack?: { at: RunCell; stand: RunCell };
   tent?: { cells: readonly RunCell[]; stand: RunCell };
+  /** 하늘에서 내려앉는 자리 셋 */
+  dive?: { spots: readonly RunCell[] };
+  /** 옛 돌종(두 칸 × 두 칸의 위쪽 귀퉁이)과 치는 사람이 서는 칸, 맞은편 벽의 칸들. struck은 친 뒤의 그림 */
+  knell?: { at: RunCell; sprite: RunThing['sprite']; struck: RunThing['sprite']; stand: RunCell; wall: readonly RunCell[] };
+  /** 솟는 바람의 짝들(차례대로): spots.lift와 같은 자리 */
+  lift?: readonly { low: RunCell; high: RunCell }[];
+  /** 상자마다 매달린 쇠사슬의 길이(px): chests와 같은 차례 */
+  hoist?: { chains: readonly number[] };
 }
 
 /** 낯선 곳의 맵에 이 이야기의 물건을 세운다. 맵에 들어가기 전에 부른다. 그 이야기가 없는 맵이면 false */

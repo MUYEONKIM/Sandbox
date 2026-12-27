@@ -50,3 +50,17 @@ export function small(name: string, look: HillLookId, color: number, fog: number
     },
   };
 }
+
+/** 벼랑의 작은 맵 하나: 맵 밖은 폭풍 구름이고 storm에 적은 쪽으로만 바위벽이 이어져 올라간다(cliffWall.ts). */
+export function crag(name: string, look: HillLookId, color: number, fog: number, { storm, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'props' | 'trees' | 'tall' | 'spots' | 'run'> & { storm: NonNullable<Outland['storm']> }): HillMap {
+  return {
+    info: { name, color, accent: 0xf0dc9a, background: `#${fog.toString(16).padStart(6, '0')}`, links: {} },
+    look,
+    snowless: true,
+    offMap: true,
+    pathHalf: 1.05,
+    exits: [],
+    ...data,
+    outland: { fog, woods: [], brush: [], sky: true, mist: true, storm },
+  };
+}
