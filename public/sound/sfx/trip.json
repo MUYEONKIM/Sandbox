@@ -1,0 +1,277 @@
+{
+ "resources": [
+  "trip.m4a"
+ ],
+ "spritemap": {
+  "sk_cut": {
+   "start": 0.1,
+   "end": 0.67,
+   "loop": false
+  },
+  "sk_flurry": {
+   "start": 0.72,
+   "end": 2.12,
+   "loop": false
+  },
+  "sk_stand": {
+   "start": 2.17,
+   "end": 3.02,
+   "loop": false
+  },
+  "sk_pour": {
+   "start": 3.07,
+   "end": 4.12,
+   "loop": false
+  },
+  "sk_shot": {
+   "start": 4.17,
+   "end": 5.3,
+   "loop": false
+  },
+  "sk_cup": {
+   "start": 5.35,
+   "end": 6.89,
+   "loop": false
+  },
+  "sk_hammer": {
+   "start": 6.94,
+   "end": 7.79,
+   "loop": false
+  },
+  "sk_forge": {
+   "start": 7.84,
+   "end": 9.79,
+   "loop": false
+  },
+  "sk_anvil": {
+   "start": 9.84,
+   "end": 11.22,
+   "loop": false
+  },
+  "sk_point": {
+   "start": 11.27,
+   "end": 11.92,
+   "loop": false
+  },
+  "sk_dose": {
+   "start": 11.97,
+   "end": 13.49,
+   "loop": false
+  },
+  "sk_aid": {
+   "start": 13.54,
+   "end": 14.58,
+   "loop": false
+  },
+  "sk_ray": {
+   "start": 14.63,
+   "end": 15.43,
+   "loop": false
+  },
+  "sk_meteor": {
+   "start": 15.48,
+   "end": 17.38,
+   "loop": false
+  },
+  "sk_chart": {
+   "start": 17.43,
+   "end": 18.58,
+   "loop": false
+  },
+  "sk_pick": {
+   "start": 18.63,
+   "end": 19.53,
+   "loop": false
+  },
+  "sk_rope": {
+   "start": 19.58,
+   "end": 20.66,
+   "loop": false
+  },
+  "sk_gale": {
+   "start": 20.71,
+   "end": 22.57,
+   "loop": false
+  },
+  "sk_pan": {
+   "start": 22.62,
+   "end": 23.4,
+   "loop": false
+  },
+  "sk_flame": {
+   "start": 23.45,
+   "end": 25.14,
+   "loop": false
+  },
+  "sk_meal": {
+   "start": 25.19,
+   "end": 26.74,
+   "loop": false
+  },
+  "trip_hit": {
+   "start": 26.79,
+   "end": 27.12,
+   "loop": false
+  },
+  "trip_hit_big": {
+   "start": 27.17,
+   "end": 27.87,
+   "loop": false
+  },
+  "trip_break": {
+   "start": 27.92,
+   "end": 28.92,
+   "loop": false
+  },
+  "trip_guard": {
+   "start": 28.97,
+   "end": 29.47,
+   "loop": false
+  },
+  "trip_hurt": {
+   "start": 29.52,
+   "end": 29.89,
+   "loop": false
+  },
+  "trip_hurt_big": {
+   "start": 29.94,
+   "end": 30.69,
+   "loop": false
+  },
+  "trip_down": {
+   "start": 30.74,
+   "end": 31.99,
+   "loop": false
+  },
+  "trip_foe_die": {
+   "start": 32.04,
+   "end": 32.89,
+   "loop": false
+  },
+  "trip_lord_die": {
+   "start": 32.94,
+   "end": 35.59,
+   "loop": false
+  },
+  "trip_heal": {
+   "start": 35.64,
+   "end": 36.64,
+   "loop": false
+  },
+  "trip_buff": {
+   "start": 36.69,
+   "end": 37.54,
+   "loop": false
+  },
+  "trip_burn": {
+   "start": 37.59,
+   "end": 38.34,
+   "loop": false
+  },
+  "trip_poison": {
+   "start": 38.39,
+   "end": 39.19,
+   "loop": false
+  },
+  "trip_dive": {
+   "start": 39.24,
+   "end": 40.24,
+   "loop": false
+  },
+  "trip_rise": {
+   "start": 40.29,
+   "end": 41.39,
+   "loop": false
+  },
+  "trip_item": {
+   "start": 41.44,
+   "end": 42.04,
+   "loop": false
+  },
+  "foe_bite": {
+   "start": 42.09,
+   "end": 42.635,
+   "loop": false
+  },
+  "foe_slash": {
+   "start": 42.685,
+   "end": 43.255,
+   "loop": false
+  },
+  "foe_smash": {
+   "start": 43.305,
+   "end": 44.35,
+   "loop": false
+  },
+  "foe_shot": {
+   "start": 44.4,
+   "end": 45.03,
+   "loop": false
+  },
+  "foe_all": {
+   "start": 45.08,
+   "end": 46.52,
+   "loop": false
+  },
+  "trip_start": {
+   "start": 46.57,
+   "end": 47.37,
+   "loop": false
+  },
+  "trip_lord": {
+   "start": 47.42,
+   "end": 50.17,
+   "loop": false
+  },
+  "trip_great": {
+   "start": 50.22,
+   "end": 51.17,
+   "loop": false
+  },
+  "trip_turn": {
+   "start": 51.22,
+   "end": 51.77,
+   "loop": false
+  },
+  "trip_end": {
+   "start": 51.82,
+   "end": 52.22,
+   "loop": false
+  },
+  "trip_win": {
+   "start": 52.27,
+   "end": 54.92,
+   "loop": false
+  },
+  "trip_lose": {
+   "start": 54.97,
+   "end": 57.62,
+   "loop": false
+  },
+  "plain_rise": {
+   "start": 57.67,
+   "end": 58.57,
+   "loop": false
+  },
+  "camp_in": {
+   "start": 58.62,
+   "end": 60.17,
+   "loop": false
+  },
+  "camp_rest": {
+   "start": 60.22,
+   "end": 61.97,
+   "loop": false
+  },
+  "nook_in": {
+   "start": 62.02,
+   "end": 63.57,
+   "loop": false
+  },
+  "trip_pick": {
+   "start": 63.62,
+   "end": 63.79,
+   "loop": false
+  }
+ }
+}

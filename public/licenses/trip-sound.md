@@ -1,0 +1,33 @@
+# 원정 소리의 출처
+
+모두 CC0 1.0(퍼블릭 도메인 헌정, https://creativecommons.org/publicdomain/zero/1.0/)이다. 라이선스는 각 원본 페이지에서 확인했다. 받은 날은 2026-12-27이다.
+
+## 곡 (`sound/bgm/`)
+
+반복 구간을 자르고 크기를 맞췄다.
+
+| 파일 | 원제 | 만든 사람 | 주소 |
+|---|---|---|---|
+| trip_plain.m4a | Medieval: Exploration | RandomMind | https://opengameart.org/content/medieval-exploration |
+| trip_marsh.m4a | Dark Forest Theme | cynicmusic | https://opengameart.org/content/dark-forest-theme |
+| trip_battle.m4a | Medieval: Battle | RandomMind | https://opengameart.org/content/medieval-battle |
+| trip_elite.m4a | Corrupted Minds | vitalezzz | https://opengameart.org/content/corrupted-minds |
+| trip_lord.m4a | Eclipse Legion | vitalezzz | https://opengameart.org/content/eclipse-legion |
+| trip_camp.m4a | A Small Fire Will Do (calming loop) | Trex0n | https://opengameart.org/content/a-small-fire-will-do-calming-loop |
+
+## 효과음 (`sound/sfx/trip.m4a`)
+
+아래 묶음의 녹음을 자르고 겹쳤고, 일부 소리는 직접 만들어 더했다.
+
+| 묶음 | 만든 사람 | 주소 |
+|---|---|---|
+| 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx |
+| 100 CC0 SFX #2 | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 |
+| 80 CC0 RPG SFX | rubberduck | https://opengameart.org/content/80-cc0-rpg-sfx |
+| 80 CC0 creature SFX | rubberduck | https://opengameart.org/content/80-cc0-creature-sfx |
+| 40 CC0 water / splash / slime SFX | rubberduck | https://opengameart.org/content/40-cc0-water-splash-slime-sfx |
+| 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx |
+| 50 RPG sound effects | Kenney | https://opengameart.org/content/50-rpg-sound-effects |
+| Swishes Sound Pack | artisticdude | https://opengameart.org/content/swishes-sound-pack |
+| 20 Sword Sound Effects | StarNinjas | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes |
+| Fire Crackling | AntumDeluge | https://opengameart.org/content/fire-crackling |

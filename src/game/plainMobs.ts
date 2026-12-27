@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { assetUrl } from '../assetUrl';
 import { depthOf, gridToWorld, keepDepth } from '../iso';
 import type { PlainPack, SpotKey } from '../net/plains';
+import { sound } from '../sound/engine';
 import { INK_FONT, inkFont } from '../play/trip/inkFont';
 import type { HillSpots } from './hillMaps';
 import type { Tile, World } from './world';
@@ -411,7 +412,10 @@ export class PlainMobs {
     if (lurk.up ? far > LURK_FAR : far <= LURK_NEAR) {
       lurk.up = !lurk.up;
       lurk.at = now;
-      if (lurk.up) m.flip = gridToWorld(me.x, me.y).x > gridToWorld(m.x, m.y).x;
+      if (lurk.up) {
+        m.flip = gridToWorld(me.x, me.y).x > gridToWorld(m.x, m.y).x;
+        sound.play('plain_rise');
+      }
       this.lookedAt = -1;
       this.reveal(m);
     }

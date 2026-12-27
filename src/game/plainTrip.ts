@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
 import { TripError } from '../net/trip';
+import { TRIP_SPRITE, type BgmKey } from '../sound/catalog';
+import { sound } from '../sound/engine';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
 import { dropVeil, type Veil } from '../play/trip/veil';
 import { PlainHud } from '../ui/plainHud';
@@ -29,6 +31,11 @@ const REFILL_MS = 1000;
 const ART_WAIT_MS = 1500;
 /** 져서 쉼터로 옮겨 가는 동안 장막을 덮고 기다리는 가장 긴 때 */
 const WAKE_WAIT_MS = 6000;
+/** 장막이 덮는 동안 전투 곡으로 넘어가는 때(초) */
+const FIGHT_FADE = 0.33;
+/** 이만큼(칸) 가까워지면 강적, 군주, 쉼터의 곡을 미리 받는다 */
+const NEAR_TILES = 12;
+const songOf = (spot: SpotKey): BgmKey => (spot.includes(':court:') ? 'trip_lord' : spot.includes(':pass:') ? 'trip_elite' : 'trip_battle');
 /** 이만큼 조작이 없으면 몬스터가 다가와 닿아도 싸우지 않는다. 조작하면 바로 풀린다 */
 const IDLE_MS = 60_000;
 
@@ -175,6 +182,7 @@ export class PlainTrip {
   async gate(): Promise<boolean> {
     if (this.busy || this.open?.isOpen) return true;
     this.busy = true;
+    sound.needSprite(TRIP_SPRITE);
     try {
       const [book, w] = await Promise.all([this.load(), this.windows()]);
       if (!book) return false;
@@ -224,6 +232,7 @@ export class PlainTrip {
 
   private raise(map: PlainMapId, world: World, book: PlainBook) {
     const { spots = {} } = hillMap(map);
+    sound.needSprite(TRIP_SPRITE);
     this.listen(true);
     this.mobs = new PlainMobs({ scene: this.host.scene, world, spots, turning: this.host.turning, still: this.host.still }, map, foeSheetOf(map), book.packs, (lead) => book.rules.foes[lead]?.name ?? '');
     this.mobs.showTags(this.tagsShown);
@@ -299,6 +308,15 @@ export class PlainTrip {
     if (to === 'plains') void this.here(plainHome).catch(() => undefined);
   }
 
+  /** 가까운 자리의 곡을 미리 받는다: 강적과 군주, 쉼터, 그 밖에는 들판의 전투 */
+  private readySong() {
+    const { x, y } = this.host.tile();
+    const near = (at: { x: number; y: number }) => Math.hypot(at.x - x, at.y - y) <= NEAR_TILES;
+    const big = this.mobs?.list.find((m) => songOf(m.spot) !== 'trip_battle' && near(m.tile));
+    const camp = PLAIN_CAMPS[this.host.map()];
+    sound.readyBgm(big ? songOf(big.spot) : camp && near({ x: camp.stand[0], y: camp.stand[1] }) ? 'trip_camp' : 'trip_battle');
+  }
+
   /** 매 프레임. 닿았는지는 가까운 몬스터의 칸만 견준다 */
   update() {
     const { mobs, book, host } = this;
@@ -314,6 +332,7 @@ export class PlainTrip {
     if (now >= this.refillAt) {
       this.refillAt = now + REFILL_MS;
       mobs.fill(book.me.gone, this.now, host.tile());
+      if (free) this.readySong();
     }
     if (!free) return;
     if (this.bar && !book.me.passed) {
@@ -372,6 +391,8 @@ export class PlainTrip {
     mobs.hold(spot, true);
     host.halt();
     const veil = dropVeil(host.root());
+    sound.play('trip_start');
+    this.fightSong(spot);
     void this.windows().then((w) => w.warmFight(spot.split(':')[0] as PlainMapId, this.book?.me.party ?? [], pack.foes));
     try {
       const [met] = await Promise.all([this.here(() => plainMeet(spot)), veil.down]);
@@ -383,6 +404,7 @@ export class PlainTrip {
       mobs.hold(spot, false);
       this.refused(e);
     } finally {
+      sound.overlay(null);
       void veil.lift();
       this.busy = false;
       this.calmUntil = performance.now() + BACK_CALM_MS;
@@ -396,6 +418,7 @@ export class PlainTrip {
     this.busy = true;
     this.host.halt();
     const veil = dropVeil(this.host.root());
+    this.fightSong(book.me.fight.spot);
     try {
       // 전투의 값은 전투를 시작할 때 정해진 것이라 서버에 다시 묻는다.
       const { spot } = book.me.fight;
@@ -406,10 +429,18 @@ export class PlainTrip {
       if (e instanceof TripError && e.message !== 'failed') await this.load().catch(() => null);
       this.refused(e);
     } finally {
+      sound.overlay(null);
       void veil.lift();
       this.busy = false;
       this.calmUntil = performance.now() + BACK_CALM_MS;
     }
+  }
+
+  /** 맵 곡을 짧게 끊고 전투 곡으로 넘어간다. 군주는 창이 열려 모습을 드러낼 때까지 조용하다 */
+  private fightSong(spot: SpotKey) {
+    const song = songOf(spot);
+    sound.readyBgm(song);
+    sound.overlay(song === 'trip_lord' ? 'quiet' : song, FIGHT_FADE);
   }
 
   private async fight(spot: SpotKey, met: { run: NonNullable<PlainMe['fight']>['run']; rules: PlainBook['rules'] }, veil: Veil | null) {
@@ -448,10 +479,14 @@ export class PlainTrip {
           if (Object.values(gains).some((n) => n > 0)) host.affinityChanged();
         },
       );
+      sound.overlay(songOf(spot), FIGHT_FADE);
       void veil?.lift();
     });
+    // 이겼으면 바로, 졌으면 쉼터에 닿은 뒤 맵 곡으로 돌아온다.
+    if (!woke) sound.overlay(null);
     if (!back) return;
     if (woke) await Promise.race([woke, new Promise((r) => setTimeout(r, WAKE_WAIT_MS))]);
+    sound.overlay(null);
     void (back as Veil).lift();
   }
 

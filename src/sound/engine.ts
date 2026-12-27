@@ -60,6 +60,8 @@ interface BgmInfo {
   file: string;
   loopStart: number;
   loopEnd: number;
+  /** 처음 틀 때 들어가는 자리(초). 없으면 loopStart */
+  start?: number;
 }
 
 interface Piece {
@@ -72,6 +74,8 @@ interface Piece {
 export const BGM_FADE = 0.8;
 /** 숨기기·끄기 때 줄이는 시간(초) */
 const HIDE_FADE = 0.4;
+/** 끝맺음 소리가 날 때 얹은 곡을 줄이는 시간(초) */
+const ENDS_FADE = 0.35;
 /** 풀어 둔 BGM을 몇 곡까지 들고 있나(지금 곡 + 바뀌는 중인 곡, sound-plan.md 2절) */
 const BGM_KEEP = 2;
 /** 효과음 전체 동시 수(sound-plan.md 3-4) */
@@ -114,7 +118,10 @@ export class SoundEngine {
   /** 들고 있는 BGM, 오래된 것이 앞 */
   private bgmHeld: BgmKey[] = [];
 
+  /** 맵의 곡 */
   private wanted: BgmKey | null = null;
+  /** 맵 곡 위에 잠깐 얹은 곡(전투, 쉼터). 'quiet'이면 조용히 둔다. null이면 맵 곡 */
+  private over: BgmKey | 'quiet' | null = null;
   /** 해 보는 것이 제 곡을 트는 동안 맵 BGM을 멈춰 둔다(hush) */
   private hushed = false;
   /** 다음 곡 바꾸기에 쓸 겹침 시간(초) */
@@ -126,6 +133,7 @@ export class SoundEngine {
 
   /** 받은 효과음 조각(키 → 묶음 그림 속 자리) */
   private readonly pieces = new Map<string, Piece>();
+  private readonly sprites = new Set<string>(SFX_SPRITES);
   private readonly spriteLoads = new Set<string>();
   private voices: Voice[] = [];
   private readonly lastStart = new Map<string, number>();
@@ -323,7 +331,12 @@ export class SoundEngine {
         this.bgmBuffers.set(key, buffer);
         this.bgmHeld = this.bgmHeld.filter((k) => k !== key);
         this.bgmHeld.push(key);
-        while (this.bgmHeld.length > BGM_KEEP) this.bgmBuffers.delete(this.bgmHeld.shift()!);
+        while (this.bgmHeld.length > BGM_KEEP) {
+          // 맵 곡과 얹은 곡은 두고 가장 오래된 것부터 내린다.
+          const old = this.bgmHeld.find((k) => k !== key && k !== this.wanted && k !== this.over) ?? this.bgmHeld[0];
+          this.bgmHeld = this.bgmHeld.filter((k) => k !== old);
+          this.bgmBuffers.delete(old);
+        }
         return buffer;
       })
       .catch((error: unknown) => {
@@ -350,13 +363,22 @@ export class SoundEngine {
         this.bgmInfo = {};
         console.warn('[곡 목록을 읽지 못함]', error);
       })
-      .then(() => this.syncBgm());
+      .then(() => {
+        this.syncBgm();
+        if (this.ready) this.readyBgm(this.ready);
+      });
+  }
+
+  /** 이 효과음 묶음도 쓴다. 켜져 있으면 바로, 아니면 켜질 때 한 번 받는다 */
+  needSprite(name: string) {
+    this.sprites.add(name);
+    this.loadSprites();
   }
 
   /** 효과음 묶음(오디오 스프라이트 m4a + json, sound-plan.md 3-2)을 받는다. 게임에 들어가 소리가 켜진 뒤 한 번. */
   private loadSprites() {
     if (!this.inGame || !this.running) return;
-    for (const name of SFX_SPRITES) {
+    for (const name of this.sprites) {
       if (this.spriteLoads.has(name)) continue;
       this.spriteLoads.add(name);
       void fetch(assetUrl(`sound/sfx/${name}.json`))
@@ -368,7 +390,10 @@ export class SoundEngine {
           const buffer = await this.fetchAudio('sfx', resources[0]);
           for (const [key, { start, end }] of Object.entries(spritemap)) this.pieces.set(key, { buffer, start, end });
         })
-        .catch((error: unknown) => console.warn('[효과음 묶음을 읽지 못함]', name, error));
+        .catch((error: unknown) => {
+          this.spriteLoads.delete(name);
+          console.warn('[효과음 묶음을 읽지 못함]', name, error);
+        });
     }
   }
 
@@ -383,6 +408,31 @@ export class SoundEngine {
     this.wanted = key;
     this.fade = fade;
     this.syncBgm();
+  }
+
+  /**
+   * 맵 곡 위에 곡을 얹는다(전투, 쉼터). 'quiet'은 조용히, null은 걷어 내고 맵 곡이 멈춘 자리부터 이어진다.
+   * 얹은 동안에 맵 곡이 바뀌어도(낮밤, 맵 이동) 걷은 뒤에 들린다.
+   */
+  overlay(key: BgmKey | 'quiet' | null, fade = BGM_FADE) {
+    if (this.over === key) return;
+    if (import.meta.env.DEV) this.count(`over:${key}`);
+    this.over = key;
+    this.fade = fade;
+    this.syncBgm();
+  }
+
+  /** 곧 틀 곡을 미리 받아 풀어 둔다. 여러 번 불러도 한 번만 받는다 */
+  private ready: BgmKey | null = null;
+  readyBgm(key: BgmKey) {
+    this.ready = key;
+    if (this.running && this.bgmInfo && !this.bgmBuffers.has(key)) void this.loadBgm(key);
+  }
+
+  /** 지금 들려야 하는 곡 */
+  private get target(): BgmKey | null {
+    const key = this.over ?? this.wanted;
+    return !this.hushed && key && key !== 'quiet' && this.bgmInfo?.[key]?.file ? key : null;
   }
 
   /**
@@ -409,7 +459,7 @@ export class SoundEngine {
       if (this.wanted) this.loadBgmInfo();
       return;
     }
-    const key = !this.hushed && this.wanted && this.bgmInfo[this.wanted]?.file ? this.wanted : null;
+    const key = this.target;
     if (this.deck?.key === key) return;
     const fade = this.fade;
     if (this.deck) this.fadeOut(this.deck, fade);
@@ -417,7 +467,7 @@ export class SoundEngine {
     if (!key) return;
     // 막 줄이던 같은 곡이면 그 자리에서 다시 키운다(가게에 들어갔다 바로 나올 때).
     const back = this.fading.find((d) => d.key === key);
-    if (back) {
+    if (back && !BGM[key].fresh) {
       this.fading = this.fading.filter((d) => d !== back);
       window.clearTimeout(back.stopTimer);
       this.ramp(back.gain, back.volume, fade);
@@ -425,9 +475,11 @@ export class SoundEngine {
       return;
     }
     void this.loadBgm(key).then((buffer) => {
-      if (!buffer || this.wanted !== key || this.deck?.key === key || !this.bgmBus || !this.running) return;
+      if (!buffer || this.target !== key || this.deck?.key === key || !this.bgmBus || !this.running) return;
       if (this.deck) this.fadeOut(this.deck, this.fade);
       this.deck = this.startDeck(ctx, this.bgmBus, key, buffer, this.fade);
+      // 얹은 곡이 걷히면 바로 이어지게 맵 곡도 풀어 둔다.
+      if (this.over && this.wanted && this.bgmInfo?.[this.wanted]) void this.loadBgm(this.wanted);
     });
   }
 
@@ -448,8 +500,8 @@ export class SoundEngine {
     source.connect(gain);
     gain.connect(bus);
     // 처음이면 반복 구간 앞에서, 들었던 곡이면 멈췄던 자리에서 튼다.
-    const saved = this.resumeAt.get(key);
-    const offset = saved !== undefined && saved >= loopStart && saved < loopEnd ? saved : loopStart;
+    const saved = BGM[key].fresh ? undefined : this.resumeAt.get(key);
+    const offset = saved !== undefined && saved >= loopStart && saved < loopEnd ? saved : (info?.start ?? loopStart);
     source.start(now, offset);
     return { key, source, gain, startedAt: now, offset, loopStart, loopEnd, volume, stopTimer: 0 };
   }
@@ -496,6 +548,7 @@ export class SoundEngine {
    */
   play(key: SfxKey, opts: PlayOptions = {}) {
     if (import.meta.env.DEV) this.count(key);
+    if (SFX[key].ends && this.over) this.overlay('quiet', ENDS_FADE);
     if (key === 'ui_open' || key === 'paper' || key === 'box_open') this.openedAt = performance.now();
     if (BIG_MONEY.has(key)) this.bigMoneyAt = performance.now();
     else if (key === 'gold_get' && performance.now() - this.bigMoneyAt < GOLD_QUIET_MS) return;
@@ -603,6 +656,9 @@ export class SoundEngine {
       settings: this.settings,
       bgm: this.deck?.key ?? null,
       wanted: this.wanted,
+      over: this.over,
+      gain: this.deck?.gain.gain.value ?? 0,
+      at: this.deck ? this.position(this.deck) : 0,
       fading: this.fading.map((d) => d.key),
       voices: this.voices.length,
       bgmHeld: [...this.bgmBuffers.keys()],
