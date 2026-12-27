@@ -70,6 +70,7 @@ export interface LandTricks {
 
 const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   marsh: () => import('./marshTricks').then((m) => m.MARSH_TRICKS),
+  forest: () => import('./forestTricks').then((m) => m.FOREST_TRICKS),
   cliff: () => import('./cliffTricks').then((m) => m.CLIFF_TRICKS),
 };
 
