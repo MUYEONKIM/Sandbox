@@ -120,10 +120,10 @@ function hoist(desk: TrickDesk, { link, chains }: NonNullable<TrickDesk['spots']
       idle = false;
       const ms = quiet ? 0 : HOIST_MS;
       const moves = loads.map((load, k) => load.to(k === i ? -DOWN : RAISED, ms));
+      if (!quiet) window.setTimeout(() => desk.alive() && sound.play('run_chain'), HOIST_MS / 3);
+      await Promise.all([...moves, ensureSprites(spriteViews(box(i)))]);
+      if (!desk.alive()) return;
       if (!quiet) {
-        window.setTimeout(() => desk.alive() && sound.play('run_chain'), HOIST_MS / 3);
-        await Promise.all([...moves, ensureSprites(spriteViews(box(i)))]);
-        if (!desk.alive()) return;
         const [x, y] = spots.chests![i].at;
         fx.dust(x + 0.5, y + 0.5, 4, 0.8);
       }
