@@ -20,7 +20,7 @@ export interface RunTale {
 
 /** 이야기 하나. tell은 고른 답을 보내고 오른 호감을 준다 */
 export function openRunTalk(host: RoadHost, book: RoadBook, who: string, tale: RunTale, tell: (reply: 0 | 1) => Promise<number>): RoadWindow {
-  const shell = tripShell(host.parent, '이야기', { help: 'plains', cover: host.cover, calm: true });
+  const shell = tripShell(host.parent, '이야기', { help: 'crossroad', cover: host.cover, calm: true });
   const { modal, root, say } = shell;
   void load(BACK);
   const { stand, face, name } = tripKit(bookRun(book));
@@ -62,7 +62,7 @@ export function openRunTalk(host: RoadHost, book: RoadBook, who: string, tale: R
 
 /** 동료 바꾸기. 같은 둘이면 그냥 닫는다 */
 export function openRunSwap(host: RoadHost, book: RoadBook, party: readonly string[], swap: (two: readonly string[]) => Promise<void>): RoadWindow {
-  const shell = tripShell(host.parent, '동료 바꾸기', { help: 'plains', cover: host.cover, calm: true });
+  const shell = tripShell(host.parent, '동료 바꾸기', { help: 'crossroad', cover: host.cover, calm: true });
   const screen = tripScreen(shell.root, bookRun(book), {
     onPlace: () => undefined,
     onGains: () => undefined,

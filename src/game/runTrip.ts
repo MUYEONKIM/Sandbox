@@ -12,6 +12,7 @@ import type { MapId } from './maps';
 import { PLAIN_FLAG, type foeSheetOf } from './plainMaps';
 import { PlainMobs, readyFoeArt, readyTagInk } from './plainMobs';
 import type { PlainHost, RoadGate } from './plainTrip';
+import type { SpriteName } from '../art/sprites';
 import type { Avatar } from './avatar';
 import type { Mate } from './mates';
 import { gridToWorld } from '../iso';
@@ -36,12 +37,12 @@ const FIGHT_FADE = 0.33;
 /** 몬스터가 쓰러지는 것을 보이고 챙기기를 여는 사이. 군주는 조금 더 본다 */
 const FELL_MS = 380;
 const LORD_FELL_MS = 900;
-/** 풀숲에서 나와 이만큼 걷는 동안에도 무리가 나를 알아채지 못한다. 그동안에는 이만큼(칸) 더 멀리서 닿는다 */
+/** 풀숲에서 나와 이만큼 걷는 동안에도 무리가 나를 알아채지 못한다. 그동안 등 뒤에서는 이만큼(칸) 더 멀리서 닿는다 */
 const HUSH_STEPS = 2;
-const HUSH_REACH = 0.75;
+const HUSH_REACH = 1;
 /** 화면이 할 일 쪽으로 기우는 정도, 가장 많이 기우는 정도(화면의 비율), 되돌아오는 때(ms) */
 const LEAN = 0.5;
-const LEAN_MAX = { x: 0.24, y: 0.17 };
+const LEAN_MAX = { x: 0.33, y: 0.2 };
 const LEAN_MS = 600;
 /** 장막이 덮인 채 맵을 기다리는 가장 긴 때 */
 const VEIL_MAX_MS = 9000;
@@ -71,6 +72,7 @@ export interface RunHost extends PlainHost {
   ask(title: string, yes: string, act: () => void): void;
   /** 자료의 위쪽 귀퉁이 칸으로 찾는 맵의 물건 */
   prop(x: number, y: number): RunProp | undefined;
+  texture(name: SpriteName): string;
   walkTo(tile: Tile): void;
   /** 나를 따라오는 둘 */
   mates(): readonly Mate[];
@@ -82,6 +84,10 @@ export interface RunHost extends PlainHost {
   shake(ms: number, power: number): void;
   /** 화면이 나에게서 이만큼(px) 비켜 본다 */
   look(dx: number, dy: number): void;
+  /** 화면을 돌린 뒤 내가 움직일 때까지 카메라를 붙잡고 있는지 */
+  held(): boolean;
+  /** 걷지 않고 그 칸에 세운다 */
+  stand(tile: Tile, face: readonly [number, number]): void;
 }
 
 interface Win {
@@ -251,6 +257,9 @@ export class RunTrip {
         await this.move(map);
         return;
       }
+      // 접속해서 바로 선 것이면 들어서는 자리에서 시작한다(무리 한가운데에 서 있을 수 있다).
+      const { enter } = hillMap(map).run!;
+      if (!this.veil && run?.stage === 'in') this.host.stand({ x: enter.at[0], y: enter.at[1] }, enter.face);
       if (run?.status === 'on' && at?.map === map) this.raise(map, world, at, run);
       this.busy = false;
       this.unveil();
@@ -361,7 +370,7 @@ export class RunTrip {
     mobs.update(host.tile(), calm);
     if (!free || calm) return;
     const { x, y } = host.at();
-    if (mobs.touching(x, y, this.hushed ? HUSH_REACH : 0)) void this.meet();
+    if (mobs.touching(x, y) || (this.hushed && this.spot && mobs.behind(this.spot, x, y) && mobs.touching(x, y, HUSH_REACH))) void this.meet();
   }
 
   /** 풀숲에 있거나 막 나왔는지 */
@@ -372,7 +381,9 @@ export class RunTrip {
     const at = x * 1000 + y;
     if (!this.grass || at === this.stood) return;
     this.stood = at;
-    this.outOfGrass = this.grass.has(at) ? 0 : this.outOfGrass + 1;
+    const was = this.outOfGrass;
+    this.outOfGrass = this.grass.has(at) ? 0 : was + 1;
+    if (!this.outOfGrass || !was) this.cell?.hide(this.outOfGrass ? null : { x, y });
   }
 
   /** 나와 할 일을 한 화면에 담는다. 할 일이 끝나면 나에게 돌아온다. 값이 바뀔 때만 카메라에 준다 */
@@ -380,6 +391,12 @@ export class RunTrip {
     const { host } = this;
     const passed = Math.min(100, now - this.lastAt);
     this.lastAt = now;
+    if (host.held()) {
+      // 돌린 화면은 돌리기 전에 보던 가운데를 그대로 본다. 놓이면 다시 기운다.
+      this.lean = 0;
+      this.leaned = '0,0';
+      return;
+    }
     const goal = this.cell?.focus;
     if (goal) {
       const cam = host.scene.cameras.main;

@@ -13,7 +13,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** 챙기기(2026-12-27): 셋 중 하나. back은 뒤에 어둡게 깔리는 그림. take는 누르자마자 부르고, 끝나면 장막 없이 닫는다(바로 지도가 열린다) */
 export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<RunView, 'offer'>, take: (gift: string) => Promise<void>, { back = 'bg-day' }: { back?: string } = {}): RoadWindow {
-  const shell = tripShell(host.parent, '챙기기', { help: 'plains', cover: host.cover });
+  const shell = tripShell(host.parent, '챙기기', { help: 'crossroad', cover: host.cover });
   const { root, modal } = shell;
   const R = bookRun(book);
   const kit = tripKit(R);

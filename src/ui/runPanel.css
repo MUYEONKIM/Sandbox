@@ -21,7 +21,7 @@
   }
 }
 
-.run-panel button {
+#hud .run-panel button {
   position: relative;
   z-index: 0;
   display: flex;
@@ -35,6 +35,8 @@
   word-break: keep-all;
   background: none;
   border: 0;
+  box-shadow: none;
+  text-shadow: none;
   cursor: pointer;
 }
 
@@ -67,8 +69,8 @@
   width: 30px;
   height: 30px;
   background: #eee4d0;
-  -webkit-mask: var(--run-states) var(--at) / 500% 600% no-repeat;
-  mask: var(--run-states) var(--at) / 500% 600% no-repeat;
+  -webkit-mask: var(--run-states) var(--p) / 500% 600% no-repeat;
+  mask: var(--run-states) var(--p) / 500% 600% no-repeat;
 }
 
 @media (max-width: 999px), (pointer: coarse) {
@@ -77,7 +79,7 @@
     gap: 8px 22px;
   }
 
-  .run-panel button {
+  #hud .run-panel button {
     font-size: 22px;
   }
 }
@@ -90,4 +92,27 @@
 
 #hud.in-plain.ui-hidden .player-tag > .bubble {
   visibility: hidden;
+}
+
+@media (max-width: 620px) {
+  /* 좁은 화면에서 동료의 말이 가장자리에서 잘리지 않게 */
+  #hud.in-plain .player-tag > .bubble {
+    max-width: 176px;
+    word-break: keep-all;
+  }
+
+  /* [귀환하기]와 [지도]가 회전 단추 왼쪽에 함께 들어간다 */
+  #hud.phone-menu.in-plain .hill-return .adv-hud-row {
+    gap: 4px;
+  }
+
+  #hud.phone-menu.in-plain .hill-return:has(.adv-hud-button:nth-child(2):not([hidden])) .adv-hud-button {
+    margin: 0 1px;
+    padding: 0 7px 0 6px;
+    font-size: 18px;
+  }
+
+  #hud.phone-menu.in-plain .hill-return:has(.adv-hud-button:nth-child(2):not([hidden])) .adv-hud-button::before {
+    inset: -3px -3px;
+  }
 }

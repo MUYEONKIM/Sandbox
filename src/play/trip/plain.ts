@@ -1,6 +1,7 @@
 import type { PlainBook, PlainMapId, PlainMe, PlainRegion, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
+import type { HelpId } from '../../ui/helpText';
 import { ink, INK_ART } from './ink';
 import { GLYPH, load, src, tripKit } from './kit';
 import { paint, rise, stamp } from './motion';
@@ -131,12 +132,12 @@ export function openPlainFight(host: PlainWindowHost, book: PlainBook, end: (me:
 
 /** 갈림길의 전투 하나(run은 Journey.meet이나 fight가 준 것). 끝나면 settle(Journey.settle)을 부르고 end 뒤에 닫힌다 */
 export function openRunFight(host: PlainWindowHost, run: TripRun, back: string, settle: () => Promise<boolean>, end: () => void): PlainWindow {
-  return fightWindow(host, run, back, !run.moved, async () => ((await settle()) ? end : null));
+  return fightWindow(host, run, back, !run.moved, async () => ((await settle()) ? end : null), 'crossroad');
 }
 
 /** 전투 창. fresh면 막 닿은 전투라 들어오는 소리와 군주의 등장을 보인다. result는 서버의 결과를 받아 닫기 바로 전에 할 일을 준다(아직이면 null) */
-function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: boolean, result: () => Promise<(() => void) | null>): PlainWindow {
-  const shell = tripShell(host.parent, '전투', { help: 'plains', cover: host.cover });
+function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: boolean, result: () => Promise<(() => void) | null>, help: HelpId = 'plains'): PlainWindow {
+  const shell = tripShell(host.parent, '전투', { help, cover: host.cover });
   const { modal, say } = shell;
   let screen: TripScreen | null = null;
   let done = false;

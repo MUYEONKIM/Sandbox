@@ -8040,6 +8040,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           face: (dx, dy) => this.me.face(dx, dy),
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),
+          texture: (name) => this.spriteTexture(name),
           walkTo: (tile) => this.walkTo(tile),
           mates: () => this.mates.mine(this.session.profile.id),
           seat: (avatar, face) => this.runSeat(avatar, face),
@@ -8047,6 +8048,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           float: (who, text, kind) => this.tags.float(this.crewTag(who), text, kind),
           shake: (ms, power) => void this.cameras.main.shake(ms, power),
           look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),
+          held: () => this.turnHold !== null,
+          stand: (tile, [dx, dy]) => {
+            this.clearRoute();
+            this.me.teleport(tile);
+            this.me.face(dx, dy);
+            this.session.sendMove(tile.x, tile.y, 0);
+            this.drawRange();
+            for (const mate of this.mates.mine(this.session.profile.id)) mate.beside();
+          },
         })),
       (e: unknown) => {
         this.roadReady = null;

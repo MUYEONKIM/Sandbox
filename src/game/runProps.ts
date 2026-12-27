@@ -20,9 +20,12 @@ export interface RunProp {
 /** 칸 좌표(소수)의 땅 점을 그때그때 셈하는 것. 화면을 돌려도 따라간다 */
 export interface FxHost {
   scene: Phaser.Scene;
+  /** 그림을 텍스처로 올리고 그 이름을 준다 */
+  texture(name: SpriteName): string;
   world(): World;
   turning(obj: Phaser.GameObjects.Image, at: () => { x: number; y: number }): void;
   still(obj: Phaser.GameObjects.Image): void;
+  onTurn(redo: () => void): void;
 }
 
 const CHAIN = 'run-chain';
@@ -44,24 +47,32 @@ const rects = (g: CanvasRenderingContext2D, color: string, list: readonly (reado
   for (const r of list) g.fillRect(...r);
 };
 
-/** 상자를 엑스 자로 감는 쇠사슬(36 × 30) */
-const chainArt = (scene: Phaser.Scene) =>
-  canvas(scene, CHAIN, 36, 30, (g) => {
+/** 물건 그림(art) 위에만 걸리는 엑스 자 쇠사슬과 자물쇠. 크기는 그 그림과 같다 */
+const chainArt = (scene: Phaser.Scene, art: string) => {
+  const source = scene.textures.get(art).getSourceImage() as HTMLImageElement;
+  const { width: w, height: h } = source;
+  return canvas(scene, `${CHAIN}-${art}`, w, h, (g) => {
     for (const flip of [false, true])
-      for (let i = 0; i < 9; i++) {
-        const x = flip ? 32 - i * 4 : i * 4;
-        const y = 3 + Math.round(i * 2.6);
+      for (let i = 0; i * 4 < w; i++) {
+        const x = flip ? w - 4 - i * 4 : i * 4;
+        const y = Math.round(h * 0.28 + (i * 4 * (h * 0.5)) / w);
         // 고리 하나: 어두운 테, 밝은 윗면. 하나씩 건너 옆으로 눕는다.
-        rects(g, '#1d1b1f', [[x - 1, y - 1, 6, i % 2 ? 4 : 5]]);
-        rects(g, '#8f939c', [[x, y, 4, i % 2 ? 2 : 3]]);
-        rects(g, '#d3d7dd', [[x, y, 3, 1]]);
-        if (!(i % 2)) rects(g, '#2b2a30', [[x + 1, y + 1, 2, 1]]);
+        rects(g, '#17151a', [[x - 1, y - 1, 6, i % 2 ? 4 : 6]]);
+        rects(g, '#9499a3', [[x, y, 4, i % 2 ? 2 : 4]]);
+        rects(g, '#dfe3e8', [[x, y, 3, 1]]);
+        if (!(i % 2)) rects(g, '#2b2a30', [[x + 1, y + 1, 2, 2]]);
       }
-    rects(g, '#1d1b1f', [[13, 11, 10, 11]]);
-    rects(g, '#6b6f79', [[14, 12, 8, 9]]);
-    rects(g, '#aeb2ba', [[14, 12, 8, 2]]);
-    rects(g, '#1d1b1f', [[17, 15, 2, 4]]);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(source, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    const x = Math.round(w / 2) - 5;
+    const y = Math.round(h * 0.48);
+    rects(g, '#17151a', [[x, y, 10, 10], [x + 2, y - 3, 6, 4]]);
+    rects(g, '#b9a05a', [[x + 1, y + 1, 8, 8]]);
+    rects(g, '#e6d08a', [[x + 1, y + 1, 8, 2]]);
+    rects(g, '#17151a', [[x + 4, y + 4, 2, 3]]);
   });
+};
 const glowArt = (scene: Phaser.Scene) =>
   canvas(scene, GLOW, 96, 96, (g) => {
     const light = g.createRadialGradient(48, 48, 2, 48, 48, 48);
@@ -81,20 +92,28 @@ const bundleArt = (scene: Phaser.Scene) =>
   });
 
 export class RunFx {
-  private readonly live = new Set<Phaser.GameObjects.Image>();
+  /** 떠 있는 그림과, 화면을 돌린 뒤 제자리에 다시 놓는 법 */
+  private readonly live = new Map<Phaser.GameObjects.Image, (() => void) | null>();
   private flame: Phaser.Time.TimerEvent | null = null;
 
-  constructor(private readonly host: FxHost) {}
+  constructor(private readonly host: FxHost) {
+    host.onTurn(() => this.live.forEach((place) => place?.()));
+  }
 
   private ground(x: number, y: number) {
     const at = gridToWorld(x, y);
     at.y -= this.host.world().groundLift(Math.floor(x), Math.floor(y));
     return at;
   }
-  private add(key: string, x: number, y: number, frame?: string) {
-    const at = this.ground(x, y);
-    const image = this.host.scene.add.image(at.x, at.y, key, frame);
-    this.live.add(image);
+  /** up은 땅에서 올린 높이, layer는 그 칸의 깊이에 더하는 값. 늘 남는 그림은 화면을 돌려도 제자리다 */
+  private add(key: string, x: number, y: number, { frame, up = 0, layer = 0 }: { frame?: string; up?: number; layer?: number } = {}) {
+    const image = this.host.scene.add.image(0, 0, key, frame);
+    const place = () => {
+      const at = this.ground(x, y);
+      image.setPosition(at.x, at.y - up).setDepth(depthOf(Math.floor(x), Math.floor(y)) + layer);
+    };
+    place();
+    this.live.set(image, place);
     this.host.turning(image, () => gridToWorld(x, y));
     return image;
   }
@@ -119,11 +138,22 @@ export class RunFx {
     prop.relay();
   }
 
+  private tuft: Phaser.GameObjects.Image | null = null;
+  /** 풀숲에 선 내 앞을 덮는 풀. 칸이 바뀔 때마다 부르고, null이면 치운다 */
+  hide(art: SpriteName, at: { x: number; y: number } | null) {
+    if (this.tuft) this.drop(this.tuft);
+    this.tuft = null;
+    if (!at) return;
+    const tuft = this.add(this.host.texture(art), at.x + 0.5, at.y + 0.5, { up: -10, layer: 2 }).setOrigin(0.5, 1);
+    this.tuft = tuft;
+    this.host.scene.tweens.add({ targets: tuft, angle: { from: at.x % 2 ? 5 : -5, to: 0 }, duration: 260, ease: 'Sine.easeOut' });
+  }
+
   /** 땅에서 이는 먼지 */
   dust(x: number, y: number, n: number, wide = 1) {
     const { scene } = this.host;
     for (let i = 0; i < n; i++) {
-      const puff = this.add('smoke', x, y).setDepth(depthOf(x, y) + 1).setAlpha(0.75).setScale(0.8);
+      const puff = this.add('smoke', x, y, { layer: 1 }).setAlpha(0.75).setScale(0.8);
       const side = (n > 1 ? (i / (n - 1)) * 2 - 1 : 0) * 26 * wide;
       scene.tweens.add({ targets: puff, x: puff.x + side, y: puff.y - 5 - Math.random() * 10, scale: 1.7, alpha: 0, duration: 420 + Math.random() * 160, ease: 'Sine.easeOut', onComplete: () => this.drop(puff) });
     }
@@ -131,7 +161,7 @@ export class RunFx {
 
   /** 바위가 path의 칸(두 칸 너비의 위쪽 귀퉁이)을 차례로 구른다. 다 가면 끝난다 */
   async roll(art: SpriteName, from: readonly [number, number], path: readonly (readonly [number, number])[], ms: number) {
-    const ball = this.add(art, from[0] + 1, from[1] + 1).setOrigin(0.5, 1);
+    const ball = this.add(this.host.texture(art), from[0] + 1, from[1] + 1).setOrigin(0.5, 1);
     const tall = ball.height;
     const wide = Math.max(ball.width, 1) / 2;
     const line = [from, ...path];
@@ -164,13 +194,12 @@ export class RunFx {
   /** 바위가 깨져 조각이 튄다 */
   async shatter(art: SpriteName, x: number, y: number) {
     const { scene } = this.host;
-    const texture = scene.textures.get(art);
+    const texture = scene.textures.get(this.host.texture(art));
     const size = 19;
     for (let i = 0; i < 9; i++) {
       const key = `bit-${i}`;
       if (!texture.has(key)) texture.add(key, 0, (i % 3) * size, Math.floor(i / 3) * size, size, size);
-      const bit = this.add(art, x, y, key).setDepth(depthOf(x, y) + 2).setScale(0.8);
-      bit.y -= 24;
+      const bit = this.add(art, x, y, { frame: key, up: 24, layer: 2 }).setScale(0.8);
       const side = ((i % 3) - 1) * 34 + (Math.random() - 0.5) * 22;
       const top = bit.y - 16 - Math.random() * 20;
       const floor = bit.y + 26 + Math.floor(i / 3) * 5;
@@ -183,32 +212,37 @@ export class RunFx {
   /** 여는 상자에서 새는 빛 */
   light(x: number, y: number) {
     const { scene } = this.host;
-    const light = this.add(glowArt(scene), x + 0.5, y + 0.5).setDepth(depthOf(x, y) + 0.7).setBlendMode('ADD').setScale(0.2).setAlpha(0);
-    light.y -= 18;
-    scene.tweens.chain({ targets: light, tweens: [{ scale: 1.5, alpha: 1, duration: 200, ease: 'Quad.easeOut' }, { scale: 1.1, alpha: 0.7, duration: 500 }] });
+    const light = this.add(glowArt(scene), x + 0.5, y + 0.5, { up: 18, layer: 0.7 }).setBlendMode('ADD').setScale(0.2).setAlpha(0);
+    scene.tweens.chain({ targets: light, tweens: [{ scale: 1.3, alpha: 0.8, duration: 200, ease: 'Quad.easeOut' }, { scale: 0.9, alpha: 0.4, duration: 400 }] });
   }
 
-  /** 상자를 감는 쇠사슬. quiet면 이미 감겨 있던 것 */
-  chain(x: number, y: number, quiet = false) {
+  /** 상자를 감는 쇠사슬(상자 그림과 같은 자리). quiet면 이미 감겨 있던 것 */
+  chain(prop: RunProp, x: number, y: number, quiet = false) {
     const { scene } = this.host;
-    const chain = this.add(chainArt(scene), x + 0.5, y + 0.5).setDepth(depthOf(x, y) + 0.7);
-    chain.y -= 7;
+    const chain = this.add('smoke', x + 0.5, y + 0.5);
+    const place = () => {
+      const [first] = prop.images();
+      if (!first) return;
+      chain.setTexture(chainArt(scene, first.texture.key)).setOrigin(0.5, 0).setFlipX(first.flipX);
+      const left = Math.min(...prop.images().map((image) => image.x));
+      chain.setPosition(left + chain.width / 2, first.y).setDepth(Math.max(...prop.images().map((image) => image.depth)) + 0.01);
+    };
+    place();
+    this.live.set(chain, place);
     if (quiet) return;
     const { y: to } = chain;
-    chain.setAlpha(0).setScale(1.7).setY(to - 14);
-    scene.tweens.add({ targets: chain, y: to, scale: 1, alpha: 1, duration: 190, ease: 'Back.easeOut' });
+    chain.setAlpha(0).setY(to - 16);
+    scene.tweens.add({ targets: chain, y: to, alpha: 1, duration: 170, ease: 'Quad.easeIn' });
   }
 
   /** 모닥불이 커졌다가 조금 큰 채로 탄다 */
   blaze(x: number, y: number) {
     const { scene } = this.host;
     const { sprite, w, h, ax, ay, frames } = FLAME2;
-    const texture = scene.textures.get(sprite);
+    const texture = scene.textures.get(this.host.texture(sprite));
     if (!texture.has('0')) for (let i = 0; i < frames; i++) texture.add(`${i}`, 0, i * w, 0, w, h);
-    const fire = this.add(sprite, x + 0.5, y + 0.5, '0').setOrigin(ax / w, ay / h).setDepth(depthOf(x, y) + 0.7).setScale(0.4);
-    fire.y -= 5;
-    const glow = this.add(glowArt(scene), x + 0.5, y + 0.5).setDepth(depthOf(x, y) + 0.65).setBlendMode('ADD').setAlpha(0);
-    glow.y -= 12;
+    const fire = this.add(sprite, x + 0.5, y + 0.5, { frame: '0', up: 5, layer: 0.7 }).setOrigin(ax / w, ay / h).setScale(0.4);
+    const glow = this.add(glowArt(scene), x + 0.5, y + 0.5, { up: 12, layer: 0.65 }).setBlendMode('ADD').setAlpha(0);
     scene.tweens.chain({ targets: fire, tweens: [{ scale: 1.45, duration: 320, ease: 'Back.easeOut' }, { scale: 1, duration: 900, ease: 'Sine.easeInOut' }] });
     scene.tweens.chain({ targets: glow, tweens: [{ scale: 2.6, alpha: 0.75, duration: 320 }, { scale: 1.9, alpha: 0.4, duration: 900 }] });
     let frame = 0;
@@ -219,8 +253,8 @@ export class RunFx {
   /** 꾸러미가 위에서 떨어져 튄다 */
   async bundle(x: number, y: number) {
     const { scene } = this.host;
-    const box = this.add(bundleArt(scene), x + 0.5, y + 0.5).setOrigin(0.5, 1).setDepth(depthOf(x, y) + 0.8);
-    const floor = box.y + 4;
+    const box = this.add(bundleArt(scene), x + 0.5, y + 0.5, { up: -4, layer: 0.8 }).setOrigin(0.5, 1);
+    const floor = box.y;
     box.setY(floor - 58).setAlpha(0);
     scene.tweens.add({ targets: box, alpha: 1, duration: 80 });
     await this.tween({ targets: box, y: floor, duration: 420, ease: 'Bounce.easeOut' });
@@ -233,7 +267,7 @@ export class RunFx {
     const W = 64;
     const make = (color: number, w: number, h: number) => {
       const bar = scene.add.image(at.x - w / 2, at.y, HP).setOrigin(0, 0.5).setTint(color).setDepth(50_003).setDisplaySize(w, h);
-      this.live.add(bar);
+      this.live.set(bar, null);
       return bar;
     };
     const back = make(0x14100e, W + 4, 9);
@@ -246,6 +280,6 @@ export class RunFx {
   destroy() {
     this.flame?.remove();
     this.flame = null;
-    for (const image of [...this.live]) this.drop(image);
+    for (const image of [...this.live.keys()]) this.drop(image);
   }
 }

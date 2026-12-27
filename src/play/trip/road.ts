@@ -65,7 +65,7 @@ export function arrows(root: ShadowRoot, list: () => readonly HTMLButtonElement[
 
 /** 지도를 연다. pick은 누르자마자 부르고(서버에 부탁), 끝나면 장막을 덮고 닫는다. 거절되면 다시 고를 수 있다 */
 export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (id: number) => Promise<void>, { name = '', quit }: { name?: string; quit?: () => void } = {}): RoadWindow {
-  const shell = tripShell(host.parent, '갈림길', { help: 'plains', cover: host.cover });
+  const shell = tripShell(host.parent, '갈림길', { help: 'crossroad', cover: host.cover });
   const { root, modal } = shell;
   if (quit) shell.button('그만두기', '이번 판 그만두기', quit);
   const R = bookRun(book);

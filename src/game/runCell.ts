@@ -6,6 +6,7 @@ import type { Journey } from '../play/trip/journey';
 import { SFX, type SfxKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import { RunPanel, type PanelChoice } from '../ui/runPanel';
+import { hillMap } from './hillMaps';
 import { npcBubbleMs } from './npcs';
 import type { PlainMobs } from './plainMobs';
 import type { PlaySpot } from './plays';
@@ -88,6 +89,14 @@ export class RunCell {
   }
   private get here() {
     return this.run?.stage === 'in' ? this.run.here : null;
+  }
+
+  /** 풀숲에 들어서거나 나왔다(칸이 바뀔 때마다) */
+  hide(at: { x: number; y: number } | null) {
+    const art = hillMap(this.host.map()).tall?.[0]?.sprite;
+    if (!art) return;
+    this.fx.hide(art, at);
+    if (at) play('run_rustle');
   }
 
   /** 화면이 함께 담을 자리(칸, 소수). 할 일이 끝났으면 null */
@@ -200,7 +209,11 @@ export class RunCell {
     const prop = (i: number) => this.host.prop(...chests[i].at);
     if (opened) {
       // 연 뒤에 다시 들어왔다.
-      ids.forEach((id, i) => (id === opened ? this.lid(prop(i), id) : this.fx.chain(...chests[i].at, true)));
+      ids.forEach((id, i) => {
+        const box = prop(i);
+        if (id === opened) this.lid(box, id);
+        else if (box) this.fx.chain(box, ...chests[i].at, true);
+      });
       return;
     }
     if (this.run?.stage !== 'in') return;
@@ -220,7 +233,10 @@ export class RunCell {
           this.fx.light(...chests[i].at);
           await nap(130);
           play('run_chain');
-          ids.forEach((_, k) => k !== i && this.fx.chain(...chests[k].at));
+          ids.forEach((_, k) => {
+            const other = prop(k);
+            if (k !== i && other) this.fx.chain(other, ...chests[k].at);
+          });
           await nap(CHEST_MS - 130);
           return true;
         }).then((ok) => {
