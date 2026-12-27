@@ -1077,6 +1077,8 @@ export function arrivalFor(to: MapId, from: MapId) {
   if (isAdventure(to)) return (isAdventure(from) ? advArrival(from, to) : undefined) ?? advEntry(to);
   if (to === DEFAULT_MAP && isDungeon(from)) return CAVE.landing;
   if (to === DEFAULT_MAP && isAdventure(from)) return ADVENTURE_GATE.landing;
+  // 길 끝이 없는 작은 맵(runMaps.ts)은 늘 들어서는 칸이다.
+  if (isHillMap(to) && hillMap(to).run) return respawnTile(to);
   const portals = portalsOf(to);
   const back =
     portals.find((p) => p.to === from) ??
@@ -1098,5 +1100,7 @@ export function respawnTile(id: MapId) {
   if (isAdventure(id)) return advEntry(id);
   if (id === DEFAULT_MAP) return PLAINS_RESPAWN;
   // 아직 길로 잇지 않은 언덕 맵(시안)은 포탈이 없다: 첫 길 끝에 선다.
+  const enter = isHillMap(id) ? hillMap(id).run?.enter.at : undefined;
+  if (enter) return { x: enter[0], y: enter[1] };
   return portalsOf(id)[0]?.landing ?? (isHillMap(id) ? exitCells(hillMap(id), hillMap(id).exits[0]).cells[0] : PLAINS_RESPAWN);
 }

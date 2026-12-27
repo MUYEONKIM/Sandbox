@@ -76,6 +76,8 @@ export interface Outland {
   bank?: true;
   /** 넓은 물이 맵 테두리를 따라 번지지 않게 한다(2026-12-25 강변: 강이 맵 옆으로만 이어지고 둑을 돌아 도랑처럼 감기지 않게). */
   stillWaters?: true;
+  /** 바깥 땅의 단과 숲이 놓이는 모양을 맵마다 다르게 하는 값(적지 않으면 0). 크기와 자료가 비슷한 작은 맵들이 같은 자리로 보이지 않게 한다(2026-12-27). */
+  seed?: number;
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
 }
@@ -442,6 +444,9 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
   }
 
   // 3. 단
+  // 무늬를 뽑는 자리(seed만큼 옮김)
+  const du = (out.seed ?? 0) * 37;
+  const dv = (out.seed ?? 0) * 53;
   const sides = out.sides ?? {};
   const beyond = { north: 0, south: 0, east: 0, west: 0 };
   for (let j = 0; j < span; j++) {
@@ -482,21 +487,21 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const vr = mid(plan.river, k, j);
       if (base) {
         // bank: 맵 끝의 높은 단은 바깥으로 네 칸마다 한 단씩 낮아져 둑 높이가 된다.
-        if (out.bank) base[k] = rd < 3.1 + noise(x / 4, y / 4, 76) || vr < 2.4 + noise(x / 4, y / 4, 77) * 0.8 ? 0 : Math.max(1, base[k] - (d >> 2));
+        if (out.bank) base[k] = rd < 3.1 + noise((x + du) / 4, (y + dv) / 4, 76) || vr < 2.4 + noise((x + du) / 4, (y + dv) / 4, 77) * 0.8 ? 0 : Math.max(1, base[k] - (d >> 2));
         // 맵 가까이는 맵과 같은 단, 여섯 칸 밖부터 사람을 가리지 않는 만큼만 높아진다.
-        let up = d <= 5 || rd < SHOULDER + 1 || (out.bank && vr < 4) ? 0 : Math.round(Math.max(0, noise(x / 11, y / 11, 73) * 3.6 - 1.1 + rise) * Math.min(1, (d - 5) / 8));
+        let up = d <= 5 || rd < SHOULDER + 1 || (out.bank && vr < 4) ? 0 : Math.round(Math.max(0, noise((x + du) / 11, (y + dv) / 11, 73) * 3.6 - 1.1 + rise) * Math.min(1, (d - 5) / 8));
         while (up > 0 && !keepsClear(d, up, 0)) up--;
         levels[k] = Math.min(OUT_HIGH, base[k] + up);
         plan.snow[k] = clamp01(snow * 1.25) * 255;
         continue;
       }
-      let level = -2.6 + noise(x / 10, y / 10, 73) * 4.2 + noise(x / 4.5, y / 4.5, 74) * 1.1 + rise;
+      let level = -2.6 + noise((x + du) / 10, (y + dv) / 10, 73) * 4.2 + noise((x + du) / 4.5, (y + dv) / 4.5, 74) * 1.1 + rise;
       // 맵 둘레를 따라 나란한 단이 지지 않게 거리도 흔든다.
-      level = d <= 3 ? OUT_LOW : Math.min(level, OUT_LOW + (d - 2 + (noise(x / 5, y / 5, 78) - 0.5) * 7) / 1.6);
+      level = d <= 3 ? OUT_LOW : Math.min(level, OUT_LOW + (d - 2 + (noise((x + du) / 5, (y + dv) / 5, 78) - 0.5) * 7) / 1.6);
       if (vr < 6) level = Math.min(level, OUT_LOW + Math.max(0, vr - 0.8) / 1.4);
       level = Math.max(OUT_LOW, Math.min(OUT_HIGH, Math.round(level)));
       const open = clamp01((d - 3) / 7);
-      const verge = SHOULDER_NEAR + (SHOULDER - SHOULDER_NEAR) * open + noise(x / 3, y / 3, 75) * (0.3 + open);
+      const verge = SHOULDER_NEAR + (SHOULDER - SHOULDER_NEAR) * open + noise((x + du) / 3, (y + dv) / 3, 75) * (0.3 + open);
       if (rd < verge && vr > 0.6) level = 0;
       else if (rd < verge + 8 && d > 3) level = Math.max(Math.min(level, Math.floor((rd - verge) / 1.5)), -Math.ceil((rd - verge) / 1.3));
       while (level > OUT_LOW && !keepsClear(d, level, 0) && !(rd < verge)) level--;
@@ -586,9 +591,9 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       if (rd < (out.flat ? 3.9 : 2.1) || vr < 1 || wet[k]) continue;
       // flat: 높이는 맵의 끝에서 더 올라간 만큼만 따진다.
       const over = base ? levels[k] - base[k] : levels[k];
-      const wood = noise(x / 6.5, y / 6.5, 76) + (d >= 2 && d <= 7 ? 0.22 : 0) - (rd < 3.2 ? 0.1 : 0);
-      const h = hash2(x * 3 + 11, y * 5 + 7);
-      const which = hash2(x + 301, y + 17);
+      const wood = noise((x + du) / 6.5, (y + dv) / 6.5, 76) + (d >= 2 && d <= 7 ? 0.22 : 0) - (rd < 3.2 ? 0.1 : 0);
+      const h = hash2((x + du) * 3 + 11, (y + dv) * 5 + 7);
+      const which = hash2(x + du + 301, y + dv + 17);
       if (wood > 0.44 && h < (0.5 + (wood - 0.44) * 1.6) * (out.cover ?? 1)) {
         const red = autumnWoods.length > 0 && hash2(x + 77, y + 91) < plan.autumn[k] / 255;
         const list = red ? autumnWoods : woods;

@@ -4,6 +4,7 @@ import type { Leaf } from '../art/mapleLeaf';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
 import type { MapInfo } from './maps';
+import { RUN_MAPS, type RunSpots } from './runMaps';
 import type { Outland } from './outland';
 import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
@@ -274,6 +275,8 @@ export interface HillMap {
   portal?: { x: number; y: number; landing: { x: number; y: number } };
   /** 한 칸을 막고 서는 나무·덤불·바위. leaf를 적으면 잎을 가을 빛깔로 물들인다(art/mapleLeaf.ts). */
   trees: readonly { sprite: SpriteName; x: number; y: number; leaf?: Leaf }[];
+  /** 칸을 막지 않는 키 큰 풀. 걸어 들어가면 다리가 풀에 가린다. */
+  tall?: readonly { sprite: SpriteName; x: number; y: number }[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음). (x, y)는 차지하는 칸의 위쪽 귀퉁이, 모든 칸이 같은 단이어야 한다. */
   /** open [x0, y0, x1, y1]을 적으면 그 칸들은 막지 않는다(아치 밑으로 지나감). 그 칸에는 블록과 바닥 타일을 놓을 수 없다. */
   props?: readonly { sprite: SpriteName; x: number; y: number; w: number; d: number; open?: readonly [x0: number, y0: number, x1: number, y1: number] }[];
@@ -313,6 +316,8 @@ export interface HillMap {
   deepSnow?: true;
   /** 이름 붙인 자리(hillSpots.ts). 그림과 걷는 규칙에는 쓰지 않는다. */
   spots?: HillSpots;
+  /** 작은 맵의 자리들(runMaps.ts) */
+  run?: RunSpots;
   /** 맵 바깥으로 이어져 보이는 땅(outland.ts). 적지 않으면 예전처럼 맵이 배경색 위에 떠 보인다. */
   outland?: Outland;
   /** 문으로 드나드는 건물, 정류장, 탈것(2026-12-24 건물 틀, cityBuildings.ts·cityTransit.ts) */
@@ -396,6 +401,8 @@ export const HILL_MAPS = {
   ledgepath: LEDGEPATH,
   windgap: WINDGAP,
   cragtop: CRAGTOP,
+  // 한 가지 일만 하는 작은 맵들(runMaps.ts)
+  ...RUN_MAPS,
 } as const satisfies Record<string, HillMap>;
 
 export type HillMapId = keyof typeof HILL_MAPS;
@@ -426,7 +433,7 @@ export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsW
  * 늘 눈이 깊은 맵은 내리는 눈과 세워 둔 것 모두(크리스마스가 아니면 xmas/ 그림을 처음에 읽지 않음)
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
-  const { deepSnow, trees, props = [], outland, buildings = [], stops = [], rides = [], cables = [] } = hillMap(id);
+  const { deepSnow, trees, tall = [], props = [], run, outland, buildings = [], stops = [], rides = [], cables = [] } = hillMap(id);
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
@@ -435,7 +442,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   city.push(...waySprites(id).map(({ sprite }) => sprite));
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
   city.push(...trees.map(({ sprite }) => capOff(sprite)).filter((name): name is SpriteName => name !== null));
-  const names = new Set<SpriteName>([...[...trees, ...props].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
+  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {})].map(({ sprite }) => sprite), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 
