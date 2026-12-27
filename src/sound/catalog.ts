@@ -270,7 +270,7 @@ export const BGM: Record<BgmKey, BgmDef> = BGM_LIST;
 
 
 /** 원정 맵의 곡 */
-const TRIP_BGM: Partial<Record<string, BgmKey>> = {
+const TRIP_BGM: Partial<Record<MapId, BgmKey>> = {
   duskfield: 'trip_plain', goldpath: 'trip_plain', bramble: 'trip_plain', beasthill: 'trip_plain',
   marshgate: 'trip_marsh', isleway: 'trip_marsh', blackpool: 'trip_marsh', wraithfen: 'trip_marsh',
   rootgate: 'trip_forest', gladeway: 'trip_forest', thornway: 'trip_forest', oldgrove: 'trip_forest',
