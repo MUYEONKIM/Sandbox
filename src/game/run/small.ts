@@ -14,9 +14,21 @@ const TONES = {
   scrub: ['ruin/pl-ear-scrub', 'ruin/pl-tuft-scrub', 'ruin/pl-bramble'],
 } as const satisfies Record<string, readonly SpriteName[]>;
 
-/** 작은 맵 하나의 자료: 모두 같은 것(맵 밖 풍경, 길 끝 없음)을 채운다. leave는 흙길이 맵 밖으로 이어지는 자리와 쪽이다. */
-export function small(name: string, look: HillLookId, color: number, fog: number, tone: keyof typeof TONES, { leave, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'props' | 'trees' | 'tall' | 'run'> & { leave: Outland['roads'] }): HillMap {
+/** 맵 밖 숲에 섞이는 큰 나무와 기둥의 비율. seed로 셋 가운데 하나를 고른다. */
+const WOODS = [
+  [['ruin/d-acacia', 2]],
+  [['ruin/pl-dead-a', 1.2], ['ruin/d-acacia', 0.6], ['ruin/pl-dead-b', 0.8]],
+  [['ruin/d-acacia', 1], ['ruin/t-column', 0.5], ['ruin/t-rocks-a', 1]],
+] as const satisfies readonly Outland['woods'][];
+/** 길이 들어오는 쪽에서 가장 낮고 맞은편이 가장 높다. */
+const RISE = [1.2, 1.6, 2.4, 2];
+const ROUND = ['south', 'west', 'north', 'east'] as const;
+
+/** 작은 맵 하나의 자료: 모두 같은 것(맵 밖 풍경, 길 끝 없음)을 채운다. leave는 흙길이 맵 밖으로 이어지는 자리와 쪽(첫째가 들어오는 길), seed는 맵 밖 풍경의 모양이다. */
+export function small(name: string, look: HillLookId, color: number, fog: number, tone: keyof typeof TONES, { leave, seed, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'props' | 'trees' | 'tall' | 'run'> & { leave: NonNullable<Outland['roads']>; seed: number }): HillMap {
   const [ear, tuft, wide] = TONES[tone];
+  const [dx, dy] = leave[0].to;
+  const from = dy > 0 ? 0 : dx < 0 ? 1 : dy < 0 ? 2 : 3;
   return {
     info: { name, color, accent: 0xf0dc9a, background: `#${fog.toString(16).padStart(6, '0')}`, links: {} },
     look,
@@ -27,9 +39,10 @@ export function small(name: string, look: HillLookId, color: number, fog: number
     ...data,
     outland: {
       fog,
-      woods: [['ruin/d-acacia', 2], [ear, 5], [tuft, 5], [wide, 4]],
+      woods: [...WOODS[seed % WOODS.length], [ear, 5], [tuft, 5], [wide, 4]],
       brush: [tuft, 'ruin/t-rocks-a', ear, 'ruin/t-half-b', 'ruin/t-rocks-b'],
-      sides: { north: { rise: 2.4 }, east: { rise: 2 }, west: { rise: 1.6 }, south: { rise: 1.2 } },
+      sides: Object.fromEntries(ROUND.map((side, i) => [side, { rise: RISE[(i - from + 4) % 4] }])),
+      seed,
       cover: 0.62,
       flat: true,
       bank: true,

@@ -7131,7 +7131,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!hillSprites(id).flatMap(spriteViews).every(hasSprite)) return;
     const around = this.wantOutland(id, r, true);
     if (this.floorBaker.want(id, r, 0, true) && around) this.nextQueue.shift();
-    else this.floorBaker.step(DARK_BUDGET_MS / 2);
+    else this.floorBaker.step(this.floorBaker.slow ? DARK_BUDGET_MS : DARK_BUDGET_MS / 2);
   }
 
   /** 크리스마스에 눈을 얹는 언덕 맵에 세워 둔 나무·소품과 꾸밈 시트(가구 시트 한 장은 8ms쯤 걸려 여럿이 겹치면 들어가는 프레임이 길어짐) */
