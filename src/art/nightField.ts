@@ -8,6 +8,7 @@ import { hueField } from './hueField';
 import type { OutlandFrame } from './outlandArt';
 import { hash2 } from './pixels';
 import { soft } from './plainLook';
+import { PATH_EARTH, pathStone } from './prismLook';
 import type { SpriteName } from './sprites';
 
 /**
@@ -87,6 +88,20 @@ export function* paintNightSteps(data: HillMap, plan: OutlandPlan, out: Outland,
     return (1 - t) * (1 - t);
   };
 
+  // 맵 밖으로 나가는 길: 시작 점에서 곧게 뻗다가 어둠에 묻힌다.
+  const roads = out.roads ?? [];
+  const seed = (out.seed ?? 0) * 23;
+  const roadGap = (x: number, y: number) => {
+    let best = 9;
+    for (const { from: [fx, fy], to: [tx, ty] } of roads) {
+      const along = (x - fx) * tx + (y - fy) * ty;
+      if (along < -2) continue;
+      const side = (x - fx) * ty - (y - fy) * tx + (soft(along + 60, seed + 60, 6, 3) - 0.5) * Math.min(5, Math.max(0, along) * 0.5);
+      best = Math.min(best, Math.abs(side));
+    }
+    return best;
+  };
+
   // 1. 들판
   let t0 = performance.now();
   for (let Y = 0; Y < H; Y += BH) {
@@ -107,17 +122,29 @@ export function* paintNightSteps(data: HillMap, plan: OutlandPlan, out: Outland,
       const glow = hues.read(x, y, hue);
       // 맵 바로 밖부터 걷는 땅보다 한 단계 어둡다.
       const light = (0.66 + soft(x + 200, y + 200, 5.5, 5) * 0.3) * keep;
-      const lit = Math.min(1, glow * 1.2) * 62 * keep;
+      const lit = Math.min(1, glow * 1.1) * 84 * keep;
       const k0 = glow > 0 ? (hue[0] / glow) * lit : 0;
       const k1 = glow > 0 ? (hue[1] / glow) * lit : 0;
       const k2 = glow > 0 ? (hue[2] / glow) * lit : 0;
       const f0 = fog[0] * (1 - keep);
       const f1 = fog[1] * (1 - keep);
       const f2 = fog[2] * (1 - keep);
+      const lane = roads.length && keep > 0.05 ? roadGap(x, y) + (soft(x + 70, y + 70, 1.4, 6) - 0.5) * 0.5 : 9;
       for (let v = Y; v < Y + BH && v < H; v++) {
         for (let u = X; u < X + BW && u < W; u++) {
           const c = (((u + left) & (PW - 1)) + ((v + top) & (PH - 1)) * PW) * 3;
           const part = 0.55 + pattern[c + 1] / 78;
+          if (lane < 1.3) {
+            // 블록 안의 픽셀마다 칸 자리를 조금씩 옮긴다.
+            const a = (u - X - BW / 2 + 0.5) / 32;
+            const b = (v - Y - BH / 2 + 0.5) / 16;
+            const q = turnPoint(a + b, b - a, back, 0);
+            const s = pathStone(x + q.x, y + q.y, hash2(u, v));
+            const stone = s < 0 || (lane > 1 && hash2(u >> 1, v) > 0.5) ? PATH_EARTH : s;
+            const dim = keep * 0.8;
+            dst[u + v * W] = (0xff000000 | (Math.min(255, (stone & 255) * dim + k2 * 0.8 + f2) << 16) | (Math.min(255, ((stone >> 8) & 255) * dim + k1 * 0.8 + f1) << 8) | Math.min(255, (stone >> 16) * dim + k0 * 0.8 + f0)) >>> 0;
+            continue;
+          }
           dst[u + v * W] = (0xff000000 | (Math.min(255, pattern[c + 2] * light + k2 * part + f2) << 16) | (Math.min(255, pattern[c + 1] * light + k1 * part + f1) << 8) | Math.min(255, pattern[c] * light + k0 * part + f0)) >>> 0;
         }
       }
@@ -209,9 +236,9 @@ export function* paintNightSteps(data: HillMap, plan: OutlandPlan, out: Outland,
         const y = j + Math.floor(hash2(i + 9, j) * 3) - OUT_PAD;
         const k = x + OUT_PAD + (y + OUT_PAD) * span;
         const d = away[k];
-        if (d < 4 || land[k] || riftAt(rifts, x, y, false) || hash2(i + 3, j + 7) > 0.05 + soft(x + 90, y + 90, 9, 21) * 0.24) continue;
+        if (d < 4 || land[k] || riftAt(rifts, x, y, false) || (roads.length && roadGap(x, y) < 2.4) || hash2(i + 3 + seed, j + 7) > 0.05 + soft(x + 90 + seed, y + 90, 9, 21) * 0.24) continue;
         // 가까이 모인 나무는 빛깔이 같다.
-        const hueOf = Math.floor(soft(x + 300, y + 300, 15, 33) * 0.999 * trees.length + (hash2(i, j) - 0.5) * 0.9);
+        const hueOf = Math.floor(soft(x + 300 + seed, y + 300, 15, 33) * 0.999 * trees.length + (hash2(i, j) - 0.5) * 0.9);
         const tree = Math.max(0, Math.min(trees.length - 1, hueOf));
         if (stampOf(trees[tree][0]).tall > d * 16 - 18) continue;
         const v = turnPoint(x + 0.5, y + 0.5, r, size);

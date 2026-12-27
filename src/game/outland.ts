@@ -80,7 +80,7 @@ export interface Outland {
   /** 바깥 땅의 단과 숲이 놓이는 모양을 맵마다 다르게 하는 값(적지 않으면 0). 크기와 자료가 비슷한 작은 맵들이 같은 자리로 보이지 않게 한다(2026-12-27). */
   seed?: number;
   /**
-   * flat과 함께 쓴다. 맵 밖이 어두운 들판이고 멀수록 어둠에 묻힌다(art/nightField.ts). 숲과 길과 물은 셈하지 않는다.
+   * flat과 함께 쓴다. 맵 밖이 어두운 들판이고 멀수록 어둠에 묻힌다(art/nightField.ts). 숲과 물은 셈하지 않고, 길은 roads만 곧게 그린다.
    * trees는 드문드문 선 먼 나무와 그 밑에 번지는 빛깔이다.
    */
   night?: { trees: readonly (readonly [tree: SpriteName, color: number])[] };

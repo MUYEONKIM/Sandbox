@@ -2838,14 +2838,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.syncSnow();
     this.roomDark = false;
     this.roomSwitch = null;
+    const sunless = isHillMap(id) && hillMap(id).sunless === true;
     this.daylight.setMap(
       !isTower(id) && !info.dark && !isAdventure(id),
       rect.left - DAYLIGHT_PAD,
       -DAYLIGHT_PAD,
       rect.width + DAYLIGHT_PAD * 2,
       rect.height + DAYLIGHT_PAD * 2,
-      info.mood ?? null,
+      info.mood ?? (sunless ? { color: 0, alpha: 0 } : null),
     );
+    if (sunless) this.daylight.force('evening', false);
     if (isTower(id)) this.showInterior(id);
     if (id === 'mine') this.startMineMobs();
     if (isDungeon(id)) this.startMonsters(id);

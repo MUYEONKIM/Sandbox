@@ -461,7 +461,7 @@ export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsW
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
   const { deepSnow, trees, tall = [], props = [], run, outland, buildings = [], stops = [], rides = [], cables = [] } = hillMap(id);
-  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush] : [];
+  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name)] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
   city.push(...fairSprites(hillMap(id).fair));
