@@ -1,5 +1,5 @@
 import type { SpriteName } from '../art/sprites';
-import { ensureSprites } from '../art/sprites';
+import { ensureSprites, spriteViews } from '../art/sprites';
 import type { SpotKey } from '../net/plains';
 import type { RunView } from '../net/run';
 import type { Journey } from '../play/trip/journey';
@@ -102,7 +102,8 @@ export class RunCell {
     const { foe, chests, fire, odd } = this.spots;
     if (!this.run || this.run.stage === 'road') return null;
     if (foe) return { x: foe.at[0] + 0.5, y: foe.at[1] + 0.5 };
-    if (chests) return { x: chests[1].at[0] + 0.5, y: chests[1].at[1] + 0.5 };
+    const box = chests?.[chests.length >> 1];
+    if (box) return { x: box.at[0] + 0.5, y: box.at[1] + 0.5 };
     if (fire) return { x: fire.at[0] + 0.5, y: fire.at[1] + 0.5 };
     const thing = odd && this.run.here?.odd && odd[this.run.here.odd.id];
     return thing ? { x: thing.x + thing.w / 2, y: thing.y + thing.d / 2 } : null;
@@ -201,22 +202,25 @@ export class RunCell {
 
   // ── 상자 셋 ──
   private raiseChests(chests: NonNullable<RunSpots['chests']>) {
-    const ids = this.run?.here?.chests ?? Object.keys(CHESTS);
+    // 이름이 있는 셋(나무, 쇠, 돌) 가운데 고르는 맵이 아니면 상자는 모두 plain이다.
+    const named = this.run?.here?.chests ?? Object.keys(CHESTS);
+    const ids = chests.map((_, i) => (named[i] in CHESTS ? named[i] : 'plain'));
     const opened = this.run?.here?.opened;
     const prop = (i: number) => this.host.prop(...chests[i].at);
     if (opened) {
-      // 연 뒤에 다시 들어왔다.
-      ids.forEach((id, i) => {
+      // 연 뒤에 다시 들어왔다. plain은 어느 상자였는지 서버도 모르므로 가운데 것으로 보인다.
+      const was = ids.includes(opened) && opened in CHESTS ? ids.indexOf(opened) : ids.length >> 1;
+      ids.forEach((_, i) => {
         const box = prop(i);
-        if (id === opened) this.lid(box, id);
+        if (i === was) this.lid(box, i);
         else if (box) this.fx.chain(box, ...chests[i].at, true);
       });
       return;
     }
     if (this.run?.stage !== 'in') return;
-    void ensureSprites(ids.flatMap((id) => [`land/r-chest-${id}-open`, `land/r-chest-${id}-open-x`] as SpriteName[]));
+    void ensureSprites(ids.flatMap((_, i) => spriteViews(this.openArt(i))));
     ids.forEach((id, i) =>
-      this.add(`run-chest-${id}`, `열기 · ${CHESTS[id] ?? '상자'}`, [chests[i].at], chests[i].stand, () => !!this.here && !this.asked, () => {
+      this.add(`run-chest-${i}`, `열기 · ${CHESTS[id] ?? '상자'}`, [chests[i].at], chests[i].stand, () => !!this.here && !this.asked, () => {
         this.asked = true;
         this.host.halt();
         // 뚜껑은 누르자마자 들썩이고, 서버가 받으면 열린다.
@@ -226,7 +230,7 @@ export class RunCell {
         void this.ask(async () => {
           await Promise.all([this.trip.j.chest(id), shut]);
           if (this.dead) return;
-          this.lid(box, id);
+          this.lid(box, i);
           this.fx.light(...chests[i].at);
           await nap(CHAIN_MS);
           let n = 0;
@@ -250,10 +254,16 @@ export class RunCell {
     );
   }
 
-  private lid(prop: RunProp | undefined, id: string) {
-    const side = this.spots.chests?.[0].at[0] === this.spots.chests?.[1].at[0] ? '-x' : '';
-    const name = `land/r-chest-${id}-open${side}` as SpriteName;
-    void ensureSprites([`land/r-chest-${id}-open`, `land/r-chest-${id}-open-x`] as SpriteName[]).then(() => !this.dead && prop?.art(name));
+  /** 맵에 선 상자의 열린 그림(이름 뒤에 -open, 옆을 보는 것은 -open-x) */
+  private openArt(i: number): SpriteName {
+    const [x, y] = this.spots.chests![i].at;
+    const shut = hillMap(this.host.map() as RunMapId).props!.find((p) => p.x === x && p.y === y)!.sprite;
+    return shut.replace(/(-x)?$/, '-open$1') as SpriteName;
+  }
+
+  private lid(prop: RunProp | undefined, i: number) {
+    const name = this.openArt(i);
+    void ensureSprites(spriteViews(name)).then(() => !this.dead && prop?.art(name));
   }
 
   // ── 쉼터 ──
@@ -331,7 +341,7 @@ export class RunCell {
     }
     await this.trip.window(async () => {
       const { openRunTalk } = await import('../play/trip/runCamp');
-      return openRunTalk(this.trip.frame(), j, who, tale, async (reply) => {
+      return openRunTalk(this.trip.frame(), j, j.run!.land, who, tale, async (reply) => {
         const { gain } = await j.talk(who, reply);
         if (gain > 0) this.host.affinityChanged();
         return gain ?? 0;
@@ -344,7 +354,7 @@ export class RunCell {
     this.panel?.close();
     await this.trip.window(async () => {
       const { openRunSwap } = await import('../play/trip/runCamp');
-      return openRunSwap(this.trip.frame(), j, j.run!.party, async (two) => {
+      return openRunSwap(this.trip.frame(), j, j.run!.land, j.run!.party, async (two) => {
         await j.swap(two);
         this.trip.show();
       });

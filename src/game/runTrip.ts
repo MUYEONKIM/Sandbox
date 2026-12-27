@@ -3,14 +3,15 @@ import type { PlainPack, SpotKey } from '../net/plains';
 import type { RunNode, RunView } from '../net/run';
 import { TripError } from '../net/trip';
 import { Journey } from '../play/trip/journey';
+import { runBack } from '../play/trip/runBack';
 import { dropVeil, type Veil } from '../play/trip/veil';
 import { TRIP_SPRITE, type BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import { PlainHud } from '../ui/plainHud';
 import { hillMap, type HillSpots } from './hillMaps';
 import type { MapId } from './maps';
-import { PLAIN_FLAG, type foeSheetOf } from './plainMaps';
-import { PlainMobs, readyFoeArt, readyTagInk } from './plainMobs';
+import { PLAIN_FLAG } from './plainMaps';
+import { PlainMobs, readyFoeArt, readyTagInk, type Sheet } from './plainMobs';
 import type { PlainHost, RoadGate } from './plainTrip';
 import type { SpriteName } from '../art/sprites';
 import type { Avatar } from './avatar';
@@ -49,16 +50,9 @@ const VEIL_MAX_MS = 9000;
 /** 장막을 걷기 전에 뒤의 화면을 기다리는 가장 긴 시간: 작은 맵은 미리 구워 두어 짧게 본다 */
 const UNVEIL_MS = 160;
 
-type Sheet = ReturnType<typeof foeSheetOf>;
-/** 지역마다의 몬스터 그림 장과 전투 배경. 배경이 다른 맵은 뒤에 적는다 */
-const LANDS: Readonly<Record<string, { sheet: Sheet; back: string; backs?: Partial<Record<string, string>> }>> = {
-  plain: { sheet: 'field', back: 'bg-day', backs: { plainrun_dusk: 'bg-dusk', plainrun_court: 'bg-dusk' } },
-  marsh: { sheet: 'field-marsh', back: 'bg-marsh' },
-  forest: { sheet: 'field-forest', back: 'bg-wood' },
-  cliff: { sheet: 'field-cliff', back: 'bg-crag' },
-};
-const landOf = (map: RunMapId) => LANDS[runRegion(map)] ?? LANDS.plain;
-const backOf = (map: RunMapId) => landOf(map).backs?.[map] ?? landOf(map).back;
+/** 지역마다의 몬스터 그림 장 */
+const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism' };
+const sheetOf = (land: string): Sheet => SHEETS[land] ?? 'field';
 
 /** 맵 위 몬스터의 자리(plainMobs.ts). 이름표의 크기와 곡도 이 이름으로 갈린다 */
 const PLACE: Partial<Record<RunNode['kind'], 'field' | 'pass' | 'court'>> = { fight: 'field', elite: 'pass', boss: 'court' };
@@ -251,7 +245,7 @@ export class RunTrip {
     this.busy = true;
     try {
       if (!this.j) await this.load();
-      await Promise.all([readyFoeArt(this.host.scene, landOf(map).sheet), readyTagInk()]);
+      await Promise.all([readyFoeArt(this.host.scene, sheetOf(runRegion(map))), readyTagInk()]);
       if (!here()) return;
       const { run } = this;
       const at = run && nodeOf(run);
@@ -292,12 +286,12 @@ export class RunTrip {
       const pack: PlainPack = { spot, lead: node.foes[0], foes: node.foes, power: 0, weak: false, grade: 'calm' };
       const where: HillSpots = place === 'field' ? { field: [[at[0], at[1], r]] } : { [place]: [at] };
       this.spot = spot;
-      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed }) }, map, landOf(map).sheet, [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, ...(this.grass && { seen: () => !this.hushed }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true);
       host.onTurn(() => this.mobs?.redraw());
       sound.readyBgm(SONG[node.kind]!);
-      void this.screens().then((w) => w.warmRunFight(backOf(map), run.party, node.foes!));
+      void this.screens().then((w) => w.warmRunFight(runBack(run.land, node), run.party, node.foes!));
     }
     // 갈 곳을 아는 가장 이른 때부터 굽는다: 싸움이 없는 칸은 들어서자마자, 전투는 이긴 순간(fight).
     if (!place) this.ahead();
@@ -442,7 +436,7 @@ export class RunTrip {
     const next = nodeOf(run)?.to.map((id) => run.road.find((n) => n.id === id)!) ?? [];
     host.prepare(next.map(({ map }) => map as MapId));
     void this.screens().then((w) => {
-      for (const { foes, map } of next) if (foes) void w.warmRunFight(backOf(map as RunMapId), run.party, foes);
+      for (const n of next) if (n.foes) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
     });
   }
 
@@ -460,8 +454,8 @@ export class RunTrip {
       const next = run.next.map((id) => run.road.find((n) => n.id === id)!);
       const all = next.map(({ map }) => map as MapId);
       host.prepare(all);
-      for (const { foes, map } of next) if (foes) void w.warmRunFight(backOf(map as RunMapId), run.party, foes);
-      void readyFoeArt(host.scene, LANDS[run.land]?.sheet ?? 'field').catch(() => undefined);
+      for (const n of next) if (n.foes) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
+      void readyFoeArt(host.scene, sheetOf(run.land)).catch(() => undefined);
       this.open = w.openRoad(
         { ...this.frame, leave: () => this.move(nodeOf(this.run!)!.map as RunMapId) },
         j,
@@ -516,9 +510,10 @@ export class RunTrip {
   /** 전투를 연다. meet이 없으면 하던 전투를 잇는다 */
   private async fight(meet?: () => ReturnType<Journey['meet']>) {
     const { j, host, mobs, spot } = this;
-    const map = host.map() as RunMapId;
     const node = this.run && nodeOf(this.run);
     if (!j || !node || this.busy) return;
+    const { land } = this.run!;
+    const back = runBack(land, node);
     this.busy = true;
     host.halt();
     let veil = dropVeil(host.root());
@@ -529,14 +524,15 @@ export class RunTrip {
     sound.overlay(song === 'trip_lord' ? 'quiet' : song, FIGHT_FADE);
     try {
       const [trip, w] = await Promise.all([meet ? meet() : j.fight(), this.screens(), veil.down]);
-      await Promise.race([w.warmRunFight(backOf(map), j.run!.party, node.foes ?? []), nap(ART_WAIT_MS)]);
+      await Promise.race([w.warmRunFight(back, j.run!.party, node.foes ?? []), nap(ART_WAIT_MS)]);
       host.fighting(true);
       const over = await new Promise<boolean>((resolve) => {
         let done = false;
         this.open = w.openRunFight(
           { ...this.frame, cover: (on) => (host.cover(on), on || resolve(done)), leave: () => (veil = dropVeil(host.root())).down },
           trip,
-          backOf(map),
+          back,
+          land,
           () => j.settle(trip),
           () => (done = true),
         );
@@ -579,7 +575,7 @@ export class RunTrip {
       this.open = w.openGift({ ...this.frame, cover: (on) => (this.host.cover(on), on || setTimeout(() => this.run?.stage === 'road' && void this.road())) }, j, run, async (gift) => {
         await j.take(gift);
         this.show();
-      }, { back: backOf(this.host.map() as RunMapId) });
+      }, { back: runBack(run.land, nodeOf(run)!) });
     } catch (e) {
       this.refused(e);
     } finally {

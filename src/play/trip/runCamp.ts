@@ -1,7 +1,9 @@
 import { sound } from '../../sound/engine';
 import { load, src, tripKit } from './kit';
+import { roadHelp } from '../../ui/helpText';
 import { failText, windowOf, type RoadHost, type RoadWindow } from './road';
 import { bookRun, type RoadBook } from './roadMap';
+import { runBack } from './runBack';
 import { tripShell } from './shell';
 import { tripScreen } from './ui';
 
@@ -10,7 +12,7 @@ import { tripScreen } from './ui';
  * 모양은 걷는 여정의 쉼터(plain.ts openPlainCamp)와 같다.
  */
 const MIST = '<i class="mist"></i>';
-const BACK = 'bg-camp';
+const campOf = (land: string) => runBack(land, { kind: 'rest' });
 
 export interface RunTale {
   say: string;
@@ -18,15 +20,16 @@ export interface RunTale {
 }
 
 /** 이야기 하나. tell은 고른 답을 보내고 오른 호감을 준다 */
-export function openRunTalk(host: RoadHost, book: RoadBook, who: string, tale: RunTale, tell: (reply: 0 | 1) => Promise<number>): RoadWindow {
-  const shell = tripShell(host.parent, '이야기', { help: 'crossroad', cover: host.cover, calm: true });
+export function openRunTalk(host: RoadHost, book: RoadBook, land: string, who: string, tale: RunTale, tell: (reply: 0 | 1) => Promise<number>): RoadWindow {
+  const shell = tripShell(host.parent, '이야기', { help: roadHelp(land), cover: host.cover, calm: true });
   const { modal, root, say } = shell;
-  void load(BACK);
+  const back = campOf(land);
+  void load(back);
   const { stand, face, name } = tripKit(bookRun(book));
   const app = document.createElement('div');
   app.id = 'app';
   app.dataset.at = 'camp';
-  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(BACK)}" alt=""><i class="blaze"></i></div><main id="screen"></main>`;
+  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(back)}" alt=""><i class="blaze"></i></div><main id="screen"></main>`;
   root.append(app);
   const screen = app.querySelector<HTMLElement>('#screen')!;
   const show = (text: string, opts: readonly string[], mood = '', extra = '') => {
@@ -60,13 +63,13 @@ export function openRunTalk(host: RoadHost, book: RoadBook, who: string, tale: R
 }
 
 /** 동료 바꾸기. 같은 둘이면 그냥 닫는다 */
-export function openRunSwap(host: RoadHost, book: RoadBook, party: readonly string[], swap: (two: readonly string[]) => Promise<void>): RoadWindow {
-  const shell = tripShell(host.parent, '동료 바꾸기', { help: 'crossroad', cover: host.cover, calm: true });
+export function openRunSwap(host: RoadHost, book: RoadBook, land: string, party: readonly string[], swap: (two: readonly string[]) => Promise<void>): RoadWindow {
+  const shell = tripShell(host.parent, '동료 바꾸기', { help: roadHelp(land), cover: host.cover, calm: true });
   const screen = tripScreen(shell.root, bookRun(book), {
     onPlace: () => undefined,
     onGains: () => undefined,
     two: party,
-    back: BACK,
+    back: campOf(land),
     label: '바꾸기',
     leave: async (two) => {
       if (!party.every((id) => two.includes(id))) await swap(two);

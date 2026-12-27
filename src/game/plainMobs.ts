@@ -99,7 +99,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -160,9 +160,24 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     sentinel: [227, 0, 98, 97],
     griffin: [0, 0, 226, 150],
   },
+  'field-prism': {
+    prismslime: [51, 210, 47, 46],
+    scorpion: [314, 151, 53, 54],
+    mirrorwraith: [0, 151, 49, 58],
+    porcupine: [0, 210, 50, 50],
+    mantis: [50, 151, 50, 58],
+    gazer: [368, 151, 46, 54],
+    lampbearer: [101, 151, 54, 58],
+    duelist: [202, 151, 59, 56],
+    prismist: [156, 151, 45, 58],
+    lightserpent: [262, 151, 51, 56],
+    mirrorwitch: [320, 0, 72, 96],
+    colossus: [223, 0, 96, 99],
+    qilin: [0, 0, 222, 150],
+  },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10 };
 
 const reading: Partial<Record<Sheet, Promise<void>>> = {};
 /** 그 지역의 몬스터 그림 한 장을 읽는다(처음 한 번) */

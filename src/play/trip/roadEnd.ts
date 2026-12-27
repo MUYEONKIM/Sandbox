@@ -1,5 +1,6 @@
 import type { RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
+import { roadHelp } from '../../ui/helpText';
 import { ink } from './ink';
 import { tripKit } from './kit';
 import { paint, stamp } from './motion';
@@ -19,7 +20,7 @@ const clock = (ms: number) => {
 /** 판의 끝(2026-12-27): 지나온 길이 지도에 붉게 그어진다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
 export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '' }: { name?: string } = {}): RoadWindow {
   const won = view.status === 'won';
-  const shell = tripShell(host.parent, won ? '승리' : '패배', { help: 'crossroad', cover: host.cover });
+  const shell = tripShell(host.parent, won ? '승리' : '패배', { help: roadHelp(view.land), cover: host.cover });
   const { root, modal } = shell;
   const R = bookRun(book);
   const { giftIcon, face } = tripKit(R);
