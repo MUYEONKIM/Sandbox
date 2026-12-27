@@ -79,7 +79,8 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (i
 
   let busy = false;
   async function choose(b: HTMLButtonElement) {
-    if (busy) return;
+    // 붓이 아직 오지 않아 칸이 제자리에 놓이기 전이면 받지 않는다.
+    if (busy || !app.classList.contains('ready')) return;
     busy = true;
     const id = +b.dataset.id!;
     sound.play('run_brush');
