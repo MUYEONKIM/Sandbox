@@ -4,13 +4,14 @@
 
 ## 곡 (`sound/bgm/`)
 
-반복 구간을 자르고 크기를 맞췄다. trip_forest에는 Crickets Ambient Noise (loopable)(Wolfgang_, https://opengameart.org/content/crickets-ambient-noise-loopable)와 Tree Creaking(AntumDeluge, https://opengameart.org/content/tree-creaking)을 작게 깔았다.
+반복 구간을 자르고 크기를 맞췄다. trip_forest에는 Crickets Ambient Noise (loopable)(Wolfgang_, https://opengameart.org/content/crickets-ambient-noise-loopable)와 Tree Creaking(AntumDeluge, https://opengameart.org/content/tree-creaking)을 작게 깔았다. trip_cliff에는 wind1(Luke.RUSTLTD, https://opengameart.org/content/wind1)과 직접 만든 작은 종소리를 작게 깔았다.
 
 | 파일 | 원제 | 만든 사람 | 주소 |
 |---|---|---|---|
 | trip_plain.m4a | Medieval: Exploration | RandomMind | https://opengameart.org/content/medieval-exploration |
 | trip_marsh.m4a | Dark Forest Theme | cynicmusic | https://opengameart.org/content/dark-forest-theme |
 | trip_forest.m4a | A Midnight's Dream | Tsorthan Grove | https://opengameart.org/content/a-midnights-dream |
+| trip_cliff.m4a | Adventurer's Path | vitalezzz | https://opengameart.org/content/adventurers-path |
 | trip_battle.m4a | Medieval: Battle | RandomMind | https://opengameart.org/content/medieval-battle |
 | trip_elite.m4a | Corrupted Minds | vitalezzz | https://opengameart.org/content/corrupted-minds |
 | trip_lord.m4a | Eclipse Legion | vitalezzz | https://opengameart.org/content/eclipse-legion |
@@ -36,3 +37,7 @@
 | Large Wings Flap | AntumDeluge | https://opengameart.org/content/large-wings-flap |
 | 16 Monster Growls | StarNinjas | https://opengameart.org/content/16-monster-growls |
 | Digging Underground | Almitory | https://opengameart.org/content/digging-underground |
+| 75 CC0 breaking / falling / hit SFX | rubberduck | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx |
+| Breaking Rock | themightyglider | https://opengameart.org/content/breaking-rock |
+| Moving Boulder | themightyglider | https://opengameart.org/content/moving-boulder |
+| Dragon Flap | VishwaJai | https://opengameart.org/content/dragon-flap-0 |

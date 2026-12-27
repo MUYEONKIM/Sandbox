@@ -125,5 +125,11 @@
     "loopStart": 0.5,
     "loopEnd": 72.5,
     "lufs": -20.0
+  },
+  "trip_cliff": {
+    "file": "trip_cliff.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 70.496625,
+    "lufs": -20.0
   }
 }
