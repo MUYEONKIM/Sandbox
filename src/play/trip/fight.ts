@@ -346,7 +346,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 갈라질 수 있는 몸의 금(whole). 몸의 모양 안에만 보인다 */
   const seam = (i: number) => {
     if (!prism || !kindOf(i).split) return '';
-    const lines = '<path d="M53 0 49 11 56 20 47 33 54 44 45 57 53 68 47 81 52 91 48 100M56 20 67 26 72 36 84 40M47 33 35 37 27 47 14 49M54 44 65 52 69 64 80 71M45 57 33 63 29 75 17 82M53 68 61 78 60 90"/>';
+    const lines = '<path d="M55 20 52.7 22.7 52.7 26.1 50.7 30.2 49 34 48.6 37 50 39.9 51.6 42.1 55 46 52.4 50.2 48.8 52.4 48.8 57.5 46 60 47.8 62.8 51.1 65 52.1 68.5 52 72 49.2 78.2 48.7 86.7 46.8 93.2 47 100M49 34 45.2 35.8 40.5 37.2 36 40 31.1 43.5 30 47.9 26 52M55 46 58 48.2 62.2 49.6 66 52 69.4 57 69.7 61.5 73 66M46 60 42.1 63.3 38.8 65 34 68 33.7 72 29.7 77.8 28 82M52 72 53.7 75.3 56.3 79 61 82 62.3 86.5 63 90.3 62 95"/><path class="thin" d="M36 40 33.9 38.1 31 36M66 52 71.2 51 76 50M34 68 29.7 68.4 24 68M55 46 57.4 43.2 60 40 61.1 35.2 64 30"/>';
     return `<i class="seam" style="${mask(`foe-${f0.foes[i].kind}`)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g class="a">${lines}</g><g class="b">${lines}</g></svg></i>`;
   };
   const orbs = () => (prism ? `<span class="orbs">${party.map((_, n) => `<i class="orb l${n}">${GLYPH[`light${n}`]}</i>`).join('')}</span>` : '');
@@ -729,9 +729,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const spots = n === 4 ? WIDE_FOUR : (tall ? TALL_SPOTS : WIDE_SPOTS)[n - 1];
     order.forEach((i, at) => {
       const x = 0.5 + (spots[at][0] - 0.5) * near;
-      const h = lone ? Math.min(u * art[i][2] * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), H - (low1 ? 104 : 142)) : u * art[i][2];
+      const h = lone ? Math.min(u * art[i][2] * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), H - (low1 ? 116 : 142)) : u * art[i][2];
       // 할 일 아래에 빛이 모이는 칸이 한 줄 더 있다
-      seat(i, h, x, Math.max(60, Math.min(spots[at][1] * H + 60, H - h - (x > 0.55 ? (tall ? 168 : 118) : low1 ? 76 : 112))));
+      seat(i, h, x, Math.max(60, Math.min(spots[at][1] * H + 60, H - h - (x > 0.55 ? (tall ? 168 : 118) : low1 ? 56 : 112))));
     });
   }
 
