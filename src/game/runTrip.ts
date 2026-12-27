@@ -308,7 +308,7 @@ export class RunTrip {
       const seat = place === 'field' ? this.tricks?.seat?.(spots, name, world) : undefined;
       const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], 0, roam] : [at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = spot;
-      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, soft: this.tricks?.softShadow, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, soft: true, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true, true);
       if (run.stage === 'fight') this.mobs.surface(spot);

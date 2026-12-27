@@ -235,7 +235,6 @@ function moon(desk: TrickDesk, path: NonNullable<TrickDesk['spots']['moon']>['pa
 }
 
 export const FOREST_TRICKS: LandTricks = {
-  softShadow: true,
   make(desk) {
     const { spots, kind, name } = desk;
     if (spots.log) {

@@ -60,8 +60,6 @@ export interface TrickDesk {
 export type Roam = NonNullable<NonNullable<HillSpots['field']>[number][3]>;
 
 export interface LandTricks {
-  /** 강적과 군주의 발밑 그림자를 그 크기로 부드럽게 굽는다(plainMobs.ts bigShadow). 없으면 사람 그림자를 늘려 쓴다 */
-  readonly softShadow?: boolean;
   /** 이 맵의 기믹. 없으면 null */
   make(desk: TrickDesk): Trick | null;
   /** 전투 맵의 무리를 다르게 세운다. 없으면 어슬렁거린다 */
