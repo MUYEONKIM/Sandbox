@@ -1,4 +1,4 @@
-import type { PlainBook, PlainMapId, PlainMe, PlainRegion, SpotKey } from '../../net/plains';
+import type { PlainBook, PlainMapId, PlainMe, PlainPlace, PlainRegion, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
 import type { HelpId } from '../../ui/helpText';
@@ -44,12 +44,12 @@ export function warmRunFight(back: string, party: readonly string[], foes: reado
   return Promise.all([load(back), warmFight(null, party, foes)]);
 }
 /** 맵마다 다른 전투 배경 */
-const BACKS: Record<PlainMapId, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk', marshgate: 'bg-marsh', isleway: 'bg-marsh', blackpool: 'bg-fen', wraithfen: 'bg-fen', rootgate: 'bg-wood', gladeway: 'bg-wood', thornway: 'bg-wood', oldgrove: 'bg-grove', cragfoot: 'bg-crag', ledgepath: 'bg-crag', windgap: 'bg-crag', cragtop: 'bg-cragtop' };
+const BACKS: Record<PlainPlace, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk', marshgate: 'bg-marsh', isleway: 'bg-marsh', blackpool: 'bg-fen', wraithfen: 'bg-fen', rootgate: 'bg-wood', gladeway: 'bg-wood', thornway: 'bg-wood', oldgrove: 'bg-grove', cragfoot: 'bg-crag', ledgepath: 'bg-crag', windgap: 'bg-crag', cragtop: 'bg-cragtop', prismgate: 'bg-prism', raypath: 'bg-prism', halomere: 'bg-prism', sevenaltar: 'bg-altar' };
 /** 쉼터의 배경. 적지 않은 맵은 평원의 것이다 */
-const CAMP_BACKS: Partial<Record<PlainMapId, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh', gladeway: 'bg-camp-forest', thornway: 'bg-camp-forest', ledgepath: 'bg-camp-cliff', windgap: 'bg-camp-cliff' };
+const CAMP_BACKS: Partial<Record<PlainPlace, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh', gladeway: 'bg-camp-forest', thornway: 'bg-camp-forest', ledgepath: 'bg-camp-cliff', windgap: 'bg-camp-cliff', raypath: 'bg-camp-prism', halomere: 'bg-camp-prism' };
 const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp';
 /** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells' };
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(map: PlainMapId, party: readonly string[]) {
   for (const n of [campOf(map), ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
