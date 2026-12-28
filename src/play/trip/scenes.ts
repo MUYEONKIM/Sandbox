@@ -2701,13 +2701,17 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       for (let i = 0; i < (deep ? 3 : 2); i++) puff(REDOCHRE, x + rnd(-0.12, 0.12) * s, y + rnd(-0.05, 0.12) * s, s * rnd(0.3, 0.44), { wait: i * 24, vy: rnd(20, 90), vx: rnd(-90, 90), ms: 760 });
       scree(deep ? 18 : 11, [PAINTED, GRAVEL], REDOCHRE, x, y, { dir: -90, wide: 230, fast: [200, 860], g: 1900, big: [32, 82], ms: [520, 940] });
     },
+    /** 갈라지는 조각의 가장자리에서 떨어져 나가는 작은 돌 */
+    chipped(x: number, y: number, w: number, wait: number) {
+      scree(3, [PAINTED, GRAVEL, FLINTY], EARTH, x, y, { dir: 90, wide: 200, fast: [40, 260], g: 1500, wait, big: [w * 0.022, w * 0.06], ms: [620, 1050], from: w * 0.02 });
+    },
     /** 그림이 벽에서 떨어지듯 무너진 자리에 물감 가루가 남는다 */
     crumbled(b: Box, lord: boolean) {
       const s = Math.max(size(b), b.w * 0.7);
       const y = footOf(b);
       shade(b.x, b.y, s * 1.5, s * 1.4, { ms: 620, a: 0.6, hue: PIT });
       for (let i = 0; i < (lord ? 12 : 7); i++) puff(i % 3 ? REDOCHRE : EARTH, b.x + rnd(-0.45, 0.45) * b.w, y - rnd(0, 0.35) * b.h, s * rnd(0.42, 0.7), { wait: (lord ? 900 : 560) + rnd(0, 300), ms: lord ? 1700 : 1300, vx: rnd(-70, 70), vy: rnd(-46, -8), a: 0.8 });
-      for (let i = 0; i < 6; i++) scree(lord ? 9 : 5, [PAINTED, GRAVEL], i % 3 ? EARTH : REDOCHRE, b.x + rnd(-0.34, 0.34) * b.w, b.y + rnd(-0.3, 0.26) * b.h, { fast: [120, lord ? 900 : 640], g: 1700, wait: i * (lord ? 90 : 50), big: [38, lord ? 120 : 84], ms: [620, 1200], from: s * rnd(0.02, 0.1) });
+      for (let i = 0; i < 4; i++) scree(lord ? 7 : 4, [PAINTED, GRAVEL], i % 3 ? EARTH : REDOCHRE, b.x + rnd(-0.34, 0.34) * b.w, b.y + rnd(-0.3, 0.26) * b.h, { fast: [120, lord ? 900 : 640], g: 1700, wait: i * (lord ? 90 : 50), big: [38, lord ? 120 : 84], ms: [620, 1200], from: s * rnd(0.02, 0.1) });
       drift(lord ? 26 : 12, PAINTED, EARTH, { ...b, h: b.h * 0.5 }, { art: 'scree', vy: [80, 260], g: 900, late: 260, big: [18, 46], ms: [620, 1050], spin: 200 });
     },
     /** 군주의 몸에 금이 번지는 한 번 */
