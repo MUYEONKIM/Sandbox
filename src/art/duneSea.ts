@@ -60,6 +60,7 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
       const y = Math.floor(j / FINE) - PAD;
       if (x >= 0 && y >= 0 && x < size && y < size && !hill.isOutside(x, y)) far[i + j * n] = 0;
     }
+    if ((j & 63) === 63) yield;
   }
   yield;
   const a = 1 / FINE;
@@ -83,9 +84,12 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
       const k = i + j * n;
       const x = i / FINE - PAD;
       const y = j / FINE - PAD;
-      comb[k] = combAt(x, y);
-      wind[k] = windAt(x, y);
       const d = far[k];
+      // 아주 먼 데는 달안개뿐이라 바람결을 셈하지 않는다.
+      if (d < 38) {
+        comb[k] = combAt(x, y);
+        wind[k] = windAt(x, y);
+      }
       if (d <= 0) continue;
       const lobe = soft(x + 70, y + 70, 3.6, 3 + seed);
       const long = soft(x + 70, y + 70, 8, 9 + seed);
@@ -140,6 +144,7 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
       const y = Math.floor(j + hash2(i + 3, j) * STEP);
       const { name } = propArt(sprite, w, d, hasSprite, 0);
       if (!hasSprite(name)) continue;
+      yield;
       const at = Math.floor((x + w / 2 + PAD) * FINE) + Math.floor((y + d / 2 + PAD) * FINE) * n;
       if (at < 0 || at >= n * n) continue;
       // 걷는 바닥에 겹치지 않을 만큼 떨어진 것만
@@ -155,7 +160,7 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
 /** 바닥과 맵 밖이 함께 읽는 그림자 */
 export function* duneShade(data: HillMap, hill: Hill) {
   const land = yield* landOf(data, data.outland!, hill);
-  return moonField(data, hill.size, land.ruins);
+  return yield* moonField(data, hill.size, land.ruins);
 }
 
 export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, frame: { left: number; top: number; width: number; height: number }, fade: (dst: Uint32Array, y: number) => void): Generator<void, HTMLCanvasElement, void> {
@@ -164,7 +169,7 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
   const { size } = hill;
   const back = (4 - r) % 4;
   const land = yield* landOf(data, out, hill);
-  const cast = moonField(data, size, land.ruins);
+  const cast = yield* moonField(data, size, land.ruins);
   yield;
   const { n, z, light, comb, wind, far } = land;
   const hues = data.hues ? hueField(data, size) : null;
@@ -190,6 +195,12 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
       const i = Math.floor(u);
       const j = Math.floor(v);
       const k = i + j * n;
+      // 걷는 바닥에 덮이는 자리
+      if (far[k] + far[k + 1] + far[k + n] + far[k + n + 1] === 0) {
+        last = g - 60;
+        if (last >= 0 && last < H) front[X + last * W] = b0 + g / 8;
+        continue;
+      }
       const p = u - i;
       const q = v - j;
       const read = (f: Float32Array) => (f[k] * (1 - p) + f[k + 1] * p) * (1 - q) + (f[k + n] * (1 - p) + f[k + n + 1] * p) * q;
@@ -201,7 +212,7 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
       const wx = u / FINE - PAD;
       const wy = v / FINE - PAD;
       const away = read(far);
-      const depth = a + b0 + g / 8 - a;
+      const depth = b0 + g / 8;
       // 낮을수록, 멀수록 달안개에 잠긴다.
       const low = Math.max(0, -high - 26) / 104;
       const haze = Math.min(1, low * 0.86 + Math.max(0, away - 7) / 34);

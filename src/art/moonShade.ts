@@ -76,13 +76,19 @@ export class MoonField {
 /** 땅에 납작하게 깔려 그림자가 없는 것 */
 const FLAT = /rug|slabs|carpet/;
 const made = new WeakMap<HillMap, MoonField>();
-/** 맵 자료마다 한 번 새긴다. 그림을 아직 못 읽은 것이 있으면 기억하지 않는다. */
-export function moonField(data: HillMap, size: number, far: readonly Caster[] = []) {
+/** 맵 자료마다 한 번, 물건 하나씩 끊어 새긴다. 그림을 아직 못 읽은 것이 있으면 기억하지 않는다. */
+export function* moonField(data: HillMap, size: number, far: readonly Caster[] = []): Generator<void, MoonField, void> {
   const old = made.get(data);
   if (old) return old;
   const field = new MoonField(size);
   let whole = true;
-  if (!data.outland?.dune?.tent) for (const one of [...(data.props ?? []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 })), ...far]) if (!FLAT.test(one.sprite) && !field.cast(one)) whole = false;
+  if (!data.outland?.dune?.tent) {
+    for (const one of [...(data.props ?? []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 })), ...far]) {
+      if (FLAT.test(one.sprite)) continue;
+      if (!field.cast(one)) whole = false;
+      yield;
+    }
+  }
   if (whole) made.set(data, field);
   return field;
 }
