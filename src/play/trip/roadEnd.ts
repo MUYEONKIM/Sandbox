@@ -4,7 +4,7 @@ import { roadHelp } from '../../ui/helpText';
 import { ink } from './ink';
 import { arrival, arrived, envelope } from './letters';
 import letters from './letters.css?inline';
-import { called, src, tripKit } from './kit';
+import { called, tripKit } from './kit';
 import { paint, stamp } from './motion';
 import { arrows, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
 import { readyBrush } from './roadInk';
@@ -52,7 +52,6 @@ export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, ba
   const style = document.createElement('style');
   style.textContent = letters;
   app.append(style);
-  app.style.setProperty('--paper', `url(${new URL(src('map/paper'), location.href).href})`);
   const go = app.querySelector<HTMLButtonElement>('.go')!;
   go.onclick = () => {
     sound.play('ui_click');

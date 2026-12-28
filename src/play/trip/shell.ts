@@ -80,7 +80,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   const style = document.createElement('style');
   style.textContent = `${skin}\n${extra}\n${inkSkin}\n${camp}\n${fourSkin}`;
   root.append(style);
-  for (const n of ['marks', 'states', 'ink-fx', 'faces', 'faces-folk', 'way-marks', 'marks-more', 'seals', 'seals-small', 'seals-big']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
+  for (const n of ['marks', 'states', 'ink-fx', 'faces', 'faces-folk', 'way-marks', 'marks-more', 'seals', 'seals-small', 'seals-big', 'letter-mail', 'letter-open', 'marks-folk']) stage.style.setProperty(`--img-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${n}.webp`), location.href).href})`);
   for (const n of [32, 96]) stage.style.setProperty(`--img-gear-${n}`, `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/gear-${n}.png`), location.href).href})`);
   stage.style.setProperty('--me', myFace());
   inkVars(modal.box);
