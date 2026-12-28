@@ -1,0 +1,311 @@
+import { activity, mechanism } from './activities';
+import { fishIcon } from '../../art/fishArt';
+import { element } from '../../ui/dom';
+import { Modal } from '../../ui/modal';
+import { createVnScreen } from '../../ui/vnScreen';
+import { sound } from '../../sound/engine';
+import type { Visit } from '../../net/landmarkEvents';
+import './stage.css';
+
+type Point = [number, number];
+type Link = [Point, Point];
+const root = () => document.getElementById('hud')!;
+const asset = (id: string) => import.meta.env.BASE_URL + 'landmark-events/' + id + '.webp';
+
+export function readTrace(site: string, text: string, right: boolean) {
+  const modal = new Modal(root(), 'lm-paper', '', 'paper');
+  const book = ['sky','castle','tree','cape','pagoda','train','wind','tea','maple'].includes(site);
+  modal.box.style.backgroundImage = 'url(' + asset((book?'sky':'wreck') + '-paper') + ')';
+  if (book) modal.box.classList.add(right ? 'lm-right' : 'lm-left');
+  const body = element('lm-writing',modal.box);
+  body.textContent = text.replaceAll(' / ', '\n');
+  const close = element('lm-close',modal.box,'button');
+  close.textContent = '×';
+  close.setAttribute('aria-label','닫기');
+  close.onclick = () => modal.close();
+  return modal;
+}
+
+export function inRoomTalk(v: Visit, [me, mate]: string[], closePair?: () => void, done?: () => void) {
+  const modal = new Modal(root(),'vn-talk','');
+  modal.box.parentElement!.classList.add('vn-talk-layer','lm-dialogue');
+  const screen = createVnScreen(root(),modal.box,{ close: () => modal.close(), alive: () => modal.isOpen });
+  screen.put(closePair ? mate : v.name, closePair ? v.lines[5] : v.events[9][1], false);
+  if (closePair) {
+    const start = modal.button('대화하기', () => {
+      start.remove();
+      const list = element('vn-choice-list',screen.choices);
+      for (const i of [0,1]) {
+        const choice = element('vn-choice',list,'button');
+        choice.textContent = v.lines[6+i];
+        choice.onclick = () => {
+          list.remove();
+          screen.put(me,v.lines[6+i],true);
+          screen.put(mate,v.lines[8+i],false);
+          done?.();
+          screen.focus();
+        };
+      }
+      screen.place();
+      return false;
+    });
+    screen.panel.append(start.parentElement!);
+  }
+  screen.place();
+  screen.focus();
+  modal.whenClosed(() => { screen.destroy(); closePair?.(); });
+  return modal;
+}
+
+export function incident(site: string, event: number, verb: string, finish: (action: number) => void) {
+  const modal = new Modal(root(),'lm-incident','');
+  const labels = site !== 'sky' && site !== 'wreck' ? [verb] : site === 'sky' ? (event === 10 ? ['표시하기'] : ['감기']) :
+    event === 10 ? ['켜기','두드리기'] : ['건지기'];
+  labels.forEach((label,i) => modal.button(label, () => finish(i)));
+  modal.button('닫기', () => {});
+  return modal;
+}
+
+export function constellation(key: string): Link[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? '[]') as Link[];
+    if (Array.isArray(saved) && saved.length < 80 && saved.every(pair =>
+      pair.length === 2 && pair.every(p => p.length === 2 && p.every(n => Number.isFinite(n) && Math.abs(n) <= 110)))) return saved;
+  } catch { /* 저장소를 쓰지 못하는 브라우저 */ }
+  return [];
+}
+
+/** 전경과 놀이만 전체 화면. 장치는 방 위에서 물건 크기로 연다. */
+export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void) {
+  const sky = site === 'sky', puzzle = event === 4;
+  const modal = new Modal(root(), puzzle ? 'lm-stage lm-lock' : 'lm-stage', '', 'paper');
+  const box = modal.box;
+  if (puzzle) box.classList.add('lm-'+site);
+  const view = element('lm-view', box);
+  view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : event === 11 ? '-play' : '')) + ')';
+  const close = element('lm-close', box, 'button');
+  close.textContent = '×';
+  close.setAttribute('aria-label', '닫기');
+  close.onclick = () => modal.close();
+  let done = false;
+  function complete() {
+    if (!done) finish();
+    done = true;
+  }
+  const canvas = element('lm-field', box, 'canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  let frame = 0, last = -100;
+  const start = performance.now();
+  let paint: (t: number) => void;
+  const draw = (now: number) => {
+    if (!modal.isOpen) return;
+    if (now - last >= 48) {
+      last = now;
+      const width = Math.max(120, Math.round(320 * box.clientWidth / box.clientHeight));
+      if (canvas.width !== width || canvas.height !== 320) {
+        canvas.width = width;
+        canvas.height = 320;
+      }
+      ctx.setTransform(1, 0, 0, 1, Math.floor(width / 2), 160);
+      ctx.clearRect(-width / 2 - 1, -160, width + 2, 320);
+      ctx.imageSmoothingEnabled = false;
+      paint((now - start) / 1000);
+    }
+    frame = requestAnimationFrame(draw);
+  };
+  const point = (e: PointerEvent): Point => {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left - r.width / 2) * canvas.width / r.width, (e.clientY - r.top) * 320 / r.height - 160];
+  };
+  const icons = new Image();
+  icons.src = asset('icons');
+  const icon = (i: number, [x,y]: Point, size: number) => {
+    if (!icons.naturalWidth) return;
+    ctx.drawImage(icons, (i%3)*96, Math.floor(i/3)*96, 96,96, x-size/2,y-size/2,size,size);
+  };
+  const line = (a: Point, b: Point, color = '#ffebbc') => {
+    ctx.strokeStyle = color;
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+  };
+  if (event !== 0 && site !== 'sky' && site !== 'wreck') {
+    const solve = () => {
+      complete();
+      if (puzzle) {
+        sound.play('box_open');
+        box.classList.add('lm-solved');
+        window.setTimeout(() => { if (modal.isOpen) modal.close(); },1000);
+      }
+    };
+    paint = (puzzle ? mechanism : activity)(site,{ctx,canvas,point,icon,line,finish:solve});
+  } else if (puzzle) {
+    let steps = visit.seen.includes(4) ? 3 : 0;
+    const solved = () => {
+      sound.play('box_open');
+      complete();
+      canvas.onpointerdown = null;
+      box.classList.add('lm-solved');
+      window.setTimeout(() => { if (modal.isOpen) modal.close(); }, 1000);
+    };
+    if (sky) {
+      const polar = (angle: number, r: number): Point => [r*Math.cos(angle),r*Math.sin(angle)];
+      const radii = [49,78,106];
+      const target = [1.1,3.8,5.5];
+      const angles = target.map((a,i) => a - (i%2 ? -1 : 1) * Math.PI/3);
+      paint = t => {
+        radii.forEach((r,i) => {
+          const a = target[i];
+          if (i >= steps) icon(2,polar(a,r),34);
+          icon(1,polar(i < steps ? a : angles[i],r),i === steps ? 34+3*Math.sin(4*t) : 31);
+          if (i < steps) icon(0,polar(a,r),24);
+        });
+      };
+      canvas.onpointerdown = e => {
+        const [x,y] = point(e);
+        if (Math.abs(Math.hypot(x,y)-radii[steps])>20 || steps===3) return;
+        sound.play('switch_on');
+        if (++steps === 3) solved();
+      };
+    } else {
+      let wave = 0;
+      paint = t => {
+        wave = Math.sin(t*2.4);
+        for (let i=0;i<3;i++) {
+          const x = i*77-77;
+          icon(i<steps?4:3,[x,i<steps?-24:0],i===steps?62+Math.sin(4*t)*4:55);
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-118,-112,236,219,9);
+        ctx.clip();
+        ctx.beginPath();
+        for (let x=-160;x<=160;x+=2) {
+          const y = wave*67 + Math.sin(x/14+t*3)*6 + Math.cos(x/8+t*2)*3;
+          ctx.lineTo(x,y);
+        }
+        ctx.strokeStyle='#c7ffffae'; ctx.stroke();
+        ctx.lineTo(160,160);ctx.lineTo(-160,160);ctx.closePath();
+        ctx.fillStyle='#074968bc';ctx.fill();ctx.restore();
+      };
+      canvas.onpointerdown = e => {
+        const [x,y] = point(e);
+        if (steps === 3 || Math.hypot(x - steps*77 + 77,y)>34) return;
+        if (wave<.22) return sound.play('fish_cast');
+        sound.play('switch_on');
+        if (++steps===3) solved();
+      };
+    }
+  } else if (event === 11 && sky) {
+    const stars: Point[] = Array.from({length: 22}, (_, i) => [Math.sin(i*17)*56, (i*67%211)-105] as Point)
+      .filter((_,i)=>![1,13,18].includes(i));
+    const links = constellation(storage);
+    let from: Point | undefined, cursor: Point | undefined;
+    const closest = ([x,y]: Point) => stars.find(([a,b]) => Math.hypot(x-a,y-b)<11);
+    paint = t => {
+      for (const [a,b] of links) {
+        const dx=b[0]-a[0],dy=b[1]-a[1],gap=Math.min(.44,6/Math.hypot(dx,dy));
+        line([a[0]+dx*gap,a[1]+dy*gap],[b[0]-dx*gap,b[1]-dy*gap]);
+      }
+      if (from && cursor) line(from,cursor,'#ccefff');
+      stars.forEach((p,i) => icon(0,p,16+2*Math.sin(i+t*2)));
+    };
+    canvas.onpointerdown = e => {
+      from = closest(point(e));
+      if (from) canvas.setPointerCapture(e.pointerId);
+    };
+    canvas.onpointermove = e => { if (from) cursor=point(e); };
+    canvas.onpointercancel = () => { from=cursor=undefined; };
+    canvas.onpointerup = e => {
+      const a = from, b = closest(point(e));
+      from=cursor=undefined;
+      if (!a || !b || a===b) return;
+      const same = (x: Point,y: Point) => Math.hypot(x[0]-y[0],x[1]-y[1]) < .01;
+      const i = links.findIndex(([p,q]) => same(p,a)&&same(q,b) || same(p,b)&&same(q,a));
+      if (i>=0) links.splice(i,1);
+      else if (links.length<79) links.push([a,b]);
+      sound.play('pickup');
+      try { localStorage.setItem(storage,JSON.stringify(links)); } catch { /* 이 창에서만 */ }
+      if (links.length>=3) complete();
+    };
+  } else if (event === 11) {
+    let hook: Point = [0,-120], target = -120, caught = -1, lastCatch = -5;
+    const fish = ['horse_mackerel','mackerel','hairtail','moon_carp','sweetfish'].map(fishIcon);
+    paint = t => {
+      hook[1] = Math.min(target,hook[1]+3);
+      line([hook[0],-160],hook);
+      icon(3,hook,10);
+      fish.forEach((img,i) => {
+        const angle = t*.65+i*4;
+        const x = Math.sin(angle)*55, y = i*38-57+5*Math.cos(t+i);
+        if (Math.hypot(hook[0]-x,hook[1]-y)<9 && t-lastCatch>1) {
+          lastCatch=t; caught=i;
+          hook=[x,-120];target=-120;
+          sound.play('fish_bite'); complete();
+        }
+        ctx.save();
+        ctx.translate(x,y - (caught===i && t-lastCatch<1 ? (t-lastCatch)*220 : 0));
+        ctx.scale(Math.cos(angle)>0?1:-1,1);
+        ctx.drawImage(img,-15,-9,30,18);
+        ctx.restore();
+      });
+    };
+    canvas.onpointerdown=e=>{const [x,y]=point(e);hook=[x,-120];target=y;sound.play('fish_cast');};
+  } else {
+    const seed = Number(visit.day.slice(-2));
+    view.classList.add(site==='train' ? 'lm-train' : 'lm-drift');
+    const glow = (x:number,y:number,r:number,color:string) => {
+      const gradient=ctx.createRadialGradient(x,y,0,x,y,r);
+      gradient.addColorStop(0,color);
+      gradient.addColorStop(1,'transparent');
+      ctx.fillStyle=gradient;
+      ctx.fillRect(x-r,y-r,r*2,r*2);
+    };
+    const mist = ['castle','mist','snow','ice','tea','white'].includes(site);
+    if (mist) view.classList.add('lm-thaw');
+    if (site==='cape') view.classList.add('lm-lens');
+    const ring = site==='geode'||site==='tree'||site==='buried';
+    paint = t => {
+      if (site==='cape') {
+        ctx.save();
+        ctx.globalCompositeOperation='lighter';
+        const angle=.36+.34*Math.cos(t*.81);
+        const x=-61,y=-78;
+        const rays=ctx.createRadialGradient(x,y,1,x,y,265);
+        rays.addColorStop(0,'#ffdf88ab');
+        rays.addColorStop(1,'#ffdb7e00');
+        ctx.fillStyle=rays;
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+        ctx.arc(x,y,265,angle-.09,angle+.09);
+        ctx.fill();
+        ctx.restore();
+      } else if (site==='ice') {
+        for (const side of [-1,1]) glow(side*(35+25*Math.sin(t*.8)),-52,73,'#b7f3ff70');
+      } else if (ring) {
+        const u=(t*.28)%1;
+        ctx.save();
+        ctx.strokeStyle=site==='tree'?'#fff7af':'#bcdaff';
+        ctx.globalAlpha=Math.sin(u*Math.PI)*.6;
+        ctx.beginPath();
+        ctx.ellipse(0,site==='tree' ? -4 : 57,175*u,56*u,0,0,Math.PI*2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (site==='old') {
+        glow(Math.cos(t*.72)*65,Math.sin(t)*30,67,'#ffe29f75');
+      } else if (site==='volcano') glow(0,12,80+42*Math.cos(t*2.1),'#ff7025aa');
+      for (let i=0;i<60;i++) {
+        const x = Math.sin(i*7+seed)*canvas.width/2;
+        const y = ((i*13 + (sky ? 0 : mist ? t*12 : 320-t*7%320))%320)-160;
+        if (Math.cos(t*2+i)>.5) icon(0,[x,y],sky?6:4);
+      }
+      if (sky) {
+        const x = 140-t*90%490;
+        line([x,-x*.43-52],[x+30,-x*.43-65],'#eedbff');
+        icon(0,[x,-x*.43-52],10);
+      }
+    };
+    complete();
+  }
+  draw(start);
+  modal.whenClosed(() => { cancelAnimationFrame(frame); closed(); });
+  return modal;
+}

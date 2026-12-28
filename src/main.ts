@@ -62,6 +62,7 @@ import { foldPhoneBar } from './ui/phoneBar';
 import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
+import { landmarkBook } from './net/landmarkEvents';
 import { heartBook } from './net/heartScene';
 import { cityDecor } from './net/cityShop';
 import { CityShopWindow } from './ui/cityShop';
@@ -547,7 +548,9 @@ function enterGame(
   inventory.souvenirFound = (id) => souvenirBook.found(id);
   souvenirBook.onChange(() => hud.refreshCounts());
   // 하트 이벤트의 결말로 받은 장식품도 장식품 탭에 나온다(2026-12-24)
-  inventory.heartDecorOwned = (id) => heartBook.hasDecor(id);
+  inventory.heartDecorOwned = (id) => heartBook.hasDecor(id) || landmarkBook.owns(id);
+  landmarkBook.changed.add(() => hud.refreshCounts());
+  void landmarkBook.load();
   // 기념품 가게에서 산 방 장식(2026-12-25, net/cityShop.ts)
   inventory.towerDecorOwned = (id) => cityDecor.has(id);
   cityDecor.onChange(() => hud.refreshCounts());

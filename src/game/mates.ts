@@ -180,6 +180,13 @@ export class Mate {
     pose(this.avatar);
   }
 
+  unpark() {
+    if (!this.parked) return;
+    this.parked = false;
+    this.avatar.setPosture(null);
+    this.beside();
+  }
+
   private stand() {
     if (!this.seated) return;
     this.seated = false;

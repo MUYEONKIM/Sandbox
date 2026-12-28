@@ -10,6 +10,14 @@ type Frame = readonly [number, number, number, number, number, number, number, n
 
 const prop = (name: string, frame: Frame) => ({ name, solid: false, onTop: true, art: { kind: 'room', sheet: HEART_SHEET, slot: 'top', frame } }) as const;
 
+const landmark = (name: string, index: number) => ({
+  name, solid: false, onTop: true,
+  art: {
+    kind: 'room', sheet: 'room/room-decor-landmark', slot: 'top',
+    frame: [index % 4 * 32, Math.floor(index / 4) * 32, 32, 32, 16, 28, 1, 1],
+  },
+}) as const;
+
 /** 블록 정의(blocks.ts BLOCKS에 합침) */
 export const HEART_BLOCKS = {
   he_dahee_lantern: prop('다희의 손등', [0, 0, 13, 24, 6, 21, 1, 1]),
@@ -21,6 +29,30 @@ export const HEART_BLOCKS = {
   he_jaehyuk_watch: prop('재혁의 초시계', [116, 0, 23, 26, 11, 23, 1, 1]),
   he_sohee_notes: prop('소희의 쪽지함', [140, 0, 25, 26, 12, 23, 1, 1]),
   he_labor_drawer: prop('이름 없는 서랍', [166, 0, 26, 22, 13, 19, 1, 1]),
+  he_lm_hill: landmark('양 방울', 0),
+  he_lm_wind: landmark('밀 이삭', 1),
+  he_lm_tree: landmark('씨앗 화분', 2),
+  he_lm_maple: landmark('단풍 압화', 3),
+  he_lm_mush: landmark('버섯 등', 4),
+  he_lm_lake: landmark('나무 찌', 5),
+  he_lm_cape: landmark('등대 모형', 6),
+  he_lm_cliff: landmark('절벽 등잔', 7),
+  he_lm_mist: landmark('구름 찻잔', 8),
+  he_lm_geode: landmark('수정 풍경', 9),
+  he_lm_white: landmark('장미 꽃병', 10),
+  he_lm_pagoda: landmark('대나무 풍경', 11),
+  he_lm_sky: landmark('탁상 천구', 12),
+  he_lm_buried: landmark('우물 모형', 13),
+  he_lm_bone: landmark('뼈 피리', 14),
+  he_lm_old: landmark('손바닥 탁본', 15),
+  he_lm_wreck: landmark('유리병 배', 16),
+  he_lm_coral: landmark('조개 모빌', 17),
+  he_lm_train: landmark('황동 차표', 18),
+  he_lm_ice: landmark('얼음 비늘', 19),
+  he_lm_snow: landmark('눈꽃 유리구', 20),
+  he_lm_volcano: landmark('붉은 유리병', 21),
+  he_lm_tea: landmark('백자 다관', 22),
+  he_lm_castle: landmark('두 잔의 식기', 23),
 };
 
 export type HeartBlockId = keyof typeof HEART_BLOCKS;

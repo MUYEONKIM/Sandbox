@@ -8,6 +8,8 @@ import { heartBook, type HeartSeen } from '../net/heartScene';
 import { favorBook } from '../net/favor';
 import { stampBook } from '../net/stamps';
 import { paintStampPage } from './stampPage';
+import { landmarkBook } from '../net/landmarkEvents';
+import { paintLandmarks } from './landmarkPage';
 import { tasteBook } from '../net/stalls';
 import { paintTastePage } from './tastePage';
 import { foodIcon } from '../game/cooking';
@@ -64,6 +66,7 @@ export class SouvenirWindow {
     heartBook.onChange(() => this.paint());
     favorBook.onChange(() => this.paint());
     stampBook.onChange(() => this.paint());
+    landmarkBook.changed.add(() => this.paint());
     tasteBook.onChange(() => this.paint());
   }
 
@@ -87,6 +90,7 @@ export class SouvenirWindow {
     void favorBook.load();
     void stampBook.load();
     void tasteBook.load();
+    void landmarkBook.load();
     void Promise.all([souvenirBook.load(), myMapVisits(), fishBook.load()]).then(([, visits]) => {
       this.visits = visits;
       this.ready = true;
@@ -119,6 +123,7 @@ export class SouvenirWindow {
     if (seen.length) this.paintMemories(list, seen);
     paintStampPage(list, stampBook.all);
     paintTastePage(list, tasteBook.all);
+    paintLandmarks(list);
     if (fish.length) this.paintFish(list, fish);
     for (const map of HILL_MAP_IDS) {
       const items = all.filter((item) => item.map === map);

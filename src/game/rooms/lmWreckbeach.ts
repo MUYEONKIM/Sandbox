@@ -44,6 +44,7 @@ export const WRECKBEACH_ROOMS = {
       ['rd_chair_wood_3', 20, 11],
     ],
     spots: [
+      { id: 'tide', x: 15, y: 5, stand: [15, 6], face: 'NE' },
       { id: 'chart', x: 18, y: 11, stand: [18, 12], face: 'NE' },
       { id: 'hammock', x: 2, y: 1, stand: [2, 2], face: 'NE' },
       { id: 'chest', x: 0, y: 3, stand: [0, 4], face: 'NE' },

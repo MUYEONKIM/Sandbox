@@ -1,0 +1,54 @@
+.modal.lm-stage {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: none; overflow: hidden; background: #0c1625; color: #fff6db;
+  display: grid; place-items: center;
+}
+.lm-stage .modal-title { display:none }
+.lm-view,.lm-field { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; touch-action:none }
+.lm-view { background: center/cover no-repeat; transition:filter .4s }
+.lm-shade { filter:brightness(.33) }
+.lm-drift { animation:lm-drift 14s ease-in-out infinite alternate }
+@keyframes lm-drift { to { transform:scale(1.16) translateY(-3%) } }
+#hud .modal.lm-lock {
+  position:relative; width:min(78vw,60vh,480px); height:auto; aspect-ratio:1; inset:auto;
+}
+.lm-solved .lm-view { animation:lm-open .8s ease-out reverse forwards }
+#hud .modal.lm-paper {
+  width:min(92vw,640px); aspect-ratio:1.5; height:auto; border:0; box-shadow:none;
+  background:transparent center/contain no-repeat; padding:0; display:grid; place-items:center;
+  text-align:center; position:relative; overflow:visible;
+}
+.lm-writing { color:#432918; width:76%; line-height:1.85; white-space:pre-line; word-break:keep-all; font-family:serif; font-size:clamp(13px,2.6vw,18px); font-weight:600 }
+.lm-paper .modal-title,.lm-incident .modal-title { display:none }
+#hud .lm-paper .lm-close { position:absolute; top:3%; right:4%; font-size:20px }
+#hud .lm-incident { position:absolute; bottom:12%; width:auto }
+#hud .modal-backdrop.lm-dialogue { background:rgb(10 13 28 / 12%) }
+#hud .lm-dialogue .vn-stage { background:none }
+#hud .lm-dialogue .vn-choices { justify-content:flex-start; padding-top:10vh }
+@keyframes lm-open { from { clip-path:inset(49% 30%) } to { clip-path:inset(0) } }
+.lm-stage button { font:inherit; padding:12px 16px; background:#121b2dea; color:#fff6db; border:1px solid #b89c66; cursor:pointer }
+.lm-stage .lm-close { position:absolute; right:12px; top:12px; z-index:2; font-size:22px; line-height:1 }
+.lm-line { position:relative; max-width:min(450px,80vw); padding:22px; white-space:pre-line; line-height:2; text-align:center; word-break:keep-all; background:#111c2eea; border-block:2px solid #ba9961 }
+.lm-choices { position:absolute; bottom:12%; display:flex; gap:8px; justify-content:center; flex-wrap:wrap }.lm-left .lm-writing,.lm-right .lm-writing { width:38%; font-size:clamp(12px,2.7vw,17px) }
+.lm-left .lm-writing { margin-right:49% }
+.lm-right .lm-writing { margin-left:48% }
+#hud:has(.lm-stage,.lm-paper) > :not(.modal-backdrop) { visibility:hidden }
+#hud .modal.lm-lock { background:transparent; box-shadow:none }
+.lm-sky .lm-view,.lm-sky .lm-field { clip-path:circle(49.1%) }
+.lm-wreck .lm-view,.lm-wreck .lm-field {
+  clip-path:polygon(6.5% 8%,23% 8%,23% 4%,37% 4%,37% 8%,63% 8%,63% 4%,77% 4%,77% 8%,94% 8%,94% 91%,91% 94%,8% 94%,6.5% 91%);
+}
+
+.lm-castle .lm-view,.lm-castle .lm-field {
+  clip-path:polygon(50% 2%,69% 10%,83% 14%,83% 43%,79% 57%,70% 70%,50% 90%,30% 70%,21% 57%,17% 43%,17% 14%,31% 10%);
+}
+.lm-thaw { filter:brightness(1.06); animation:lm-thaw 5s ease-out forwards }
+@keyframes lm-thaw {
+  from { transform:scale(1.14); filter:blur(7px) brightness(1.65) }
+  to { transform:scale(1); filter:none }
+}
+.lm-train { animation:lm-train 15s linear infinite alternate }
+@keyframes lm-train { from {transform:scale(1.25) translateX(9%)} to {transform:scale(1.25) translateX(-9%)} }
+#hud .lm-lock:not(.lm-wreck,.lm-sky) .lm-view {
+  mask-image:radial-gradient(ellipse 64% 64% at center,black 65%,transparent 100%);
+}

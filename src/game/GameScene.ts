@@ -99,7 +99,7 @@ import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, typ
 import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from './cityBuildings';
 import { bakesAhead, dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
 import { isLandmarkRoom } from './rooms/landmarks';
-import { CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
+import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
@@ -353,6 +353,7 @@ import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName, LIGHT_BLOCKS } from '../art/glow';
 import { CableLines } from './cableLine';
+import type { EventRoom } from './landmarkEvents/room';
 import { Sights } from './sights';
 import { Plays, TRIP_GATE } from './plays';
 import { worldDir } from '../iso';
@@ -1171,6 +1172,83 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     maps: () => HILL_MAP_IDS,
   });
   /** 볼거리: 망원경처럼 옆에서 F를 하면 그림 넘기는 화면이 뜨는 물건(2026-12-25, game/sights.ts) */
+  private eventRoom?: EventRoom;
+  private eventArt = new Map<string, readonly Phaser.GameObjects.Image[]>();
+
+  private async enterEvents(id: string) {
+    const spots = CITY_ROOMS[id]?.spots;
+    if (!spots) return;
+    const { locations } = await import('./landmarkEvents');
+    if (!locations[id]) return;
+    const { site, load } = locations[id];
+    const [{ EventRoom }, { script, cues }] = await Promise.all([import('./landmarkEvents/room'), load()]);
+    if (this.mapId !== id || this.eventRoom) return;
+    this.eventRoom = new EventRoom({
+      scene: this,
+      here: () => this.me.tile,
+      walk: tile => { this.workGoal = null; this.walkTo(tile); },
+      face: tile => this.me.face(Math.sign(tile.x - this.me.tile.x), Math.sign(tile.y - this.me.tile.y)),
+      nap: tile => this.sitOn(tile, 'lie'),
+      say: line => this.tags.say(mateTag(this.session.profile.id), line, npcBubbleMs(line)),
+      mate: () => this.myMate.note?.id,
+      names: () => [this.session.profile.nickname, this.myMate.note?.name ?? ''],
+      now: () => this.serverNow(),
+      storage: 'landmark-stars-' + this.session.profile.id,
+      floor: () => this.interiorFloor,
+      pair: stand => this.eventPair(id, stand),
+      texture: name => this.spriteTexture(name),
+      art: tile => this.eventArt.get(tile.x + ',' + tile.y) ?? [],
+    }, site);
+    await this.eventRoom.enter(id, spots, script, cues);
+  }
+
+  private eventPair(id: string, stand: Tile) {
+    const mate = this.mates.mine(this.session.profile.id)[0];
+    if (!mate) return;
+    this.stopWork();
+    this.clearRoute();
+    this.keys.releaseDirections();
+    const home = { ...this.me.tile };
+    const lie = id === 'wreck_cabin';
+    const spots = CITY_ROOMS[id].spots!;
+    const seatIds: Record<string,string> = { wreck_cabin:'hammock', sky_dome:'seat', lm_armory:'rest', lm_camp:'campseat' };
+    const seat = spots.find(s => s.id === seatIds[id]);
+    const groupIds: Record<string,string> = {
+      lm_lens: 'beacon', lm_worldtree: 'seed', lm_oldtemple: 'dig',
+      lm_skyfalls: 'fountain', lm_resonance: 'spire', lm_sandwell: 'well',
+    };
+    const group = spots.find(s => s.id === groupIds[id]);
+    const chairs = (id==='lm_dining' || id==='lm_bonevale') ? CITY_ROOMS[id].furniture
+      ?.filter(([name])=>name.startsWith('rd_chair_'))
+      .map(([,x,y])=>({ x:x+ROOM_AT, y:y+ROOM_AT }))
+      .sort((a,b)=>Math.hypot(a.x-stand.x,a.y-stand.y)-Math.hypot(b.x-stand.x,b.y-stand.y)) : undefined;
+    const first = chairs?.[0] ?? (seat ? { x: seat.x + ROOM_AT, y: seat.y + ROOM_AT } :
+      group ? { x: group.stand[0] + ROOM_AT, y: group.stand[1] + ROOM_AT } : stand);
+    const second = chairs?.[1] ?? (lie ? { x: first.x, y: first.y + 4 } :
+      seat ? { x: first.x + (id === 'lm_armory' ? 1 : -1), y: first.y } :
+      [[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy]) => ({x:first.x+dx,y:first.y+dy})).find(p => this.world.isWalkable(p.x,p.y)));
+    if (!second) return;
+    const pose = (avatar: Avatar) => {
+      if (seat || chairs?.length === 2 || id === 'lm_dining') this.applyPose(avatar, lie ? 'lie' : 'sit');
+      else {
+        const other = avatar === this.me ? second : first;
+        avatar.face(other.x - avatar.tile.x,other.y - avatar.tile.y);
+      }
+    };
+    this.me.teleport(first);
+    pose(this.me);
+    mate.park(second, pose);
+    const camera = this.cameras.main, zoom = camera.zoom;
+    const approach = this.tweens.add({ targets: camera, zoom: zoom * 1.22, ease: 'Sine.easeInOut', duration: 540 });
+    return () => {
+      approach.stop();
+      camera.setZoom(zoom);
+      this.me.setPosture(null);
+      if (this.mapId === id) this.me.teleport(home);
+      mate.unpark();
+    };
+  }
+
   private readonly sights = new Sights({
     here: () => this.me.tile,
     lift: (x, y) => this.world.groundLift(x, y),
@@ -1869,7 +1947,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (pointer.rightButtonDown()) void this.collectBlock();
       else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc()) {
         const at = this.pointerWorld();
-        if (!this.tapWalkDoor(at.x, at.y, true) && !this.clickPet() && !this.clickFriend()) this.useSelectedItem();
+        if (this.tapWalkDoor(at.x, at.y, true) || this.clickPet() || this.clickFriend()) return;
+        if (this.eventRoom) {
+          const g = this.groundAtPoint(at.x, at.y);
+          if (this.eventRoom.tap({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y)) return;
+        }
+        this.useSelectedItem();
       }
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
@@ -2944,7 +3027,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.showOrrery(building);
         continue;
       }
-      const { left, top, doorPieces } = this.showBuilding(building, door);
+      const shown = this.showBuilding(building, door);
+      const { left, top, doorPieces } = shown;
+      if (isLandmarkRoom(id) && 'strips' in shown) {
+        for (let i = 0; i < building.w; i++) for (let j = 0; j < building.d; j++)
+          this.eventArt.set((building.x+i) + ',' + (building.y+j), shown.strips);
+      }
       if (door && doorPieces.length) {
         const portals = this.world.portals.filter((p) => p.door && p.to === door.to);
         this.walkDoors.push(new WalkDoor(doorPieces, portals, (f, i) => `${door.to}:${f}:${doorPieces[i].getData('cut')}`, door.frame));
@@ -3079,6 +3167,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.transit.enter(id);
     this.cables.enter(id);
     this.sights.enter(id);
+    if (isLandmarkRoom(id)) void this.enterEvents(id);
     this.plays.enter(id);
     if (id === 'plains') void this.raiseTripGate();
     if (isPlainMap(id)) void this.readyPlain().then((plain) => plain.enter(), () => undefined);
@@ -4829,6 +4918,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.blockChunks.rebound();
     this.drops.relayout();
     this.souvenirs.relayout();
+    this.eventRoom?.relayout();
     // 사람·펫: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고르고, 앉은 사람은 자세를 다시 입힌다(앉는 자리는 보이는 그림의 자리).
     this.me.refaceView();
     for (const avatar of this.others.values()) avatar.refaceView();
@@ -5539,6 +5629,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.transit.leave();
     this.cables.leave();
     this.sights.leave();
+    this.eventRoom?.leave();
+    this.eventRoom = undefined;
+    this.eventArt.clear();
     this.plays.leave();
     this.stopMonsters();
     this.farm?.destroy();
@@ -5779,7 +5872,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.landmarkKey() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.landmarkKey() && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -5806,9 +5899,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else this.travel(portal.to, undefined, portal.arrive, portal.edge === true);
       return;
     }
-    if (wasMoving) this.souvenirs.step(this.me.tile);
+    if (wasMoving) {
+      this.souvenirs.step(this.me.tile);
+      this.eventRoom?.waterStep?.(this.me.tile);
+    }
     if (wasMoving && !this.route.length) this.transit.arrived(this.me.tile);
-    if (wasMoving && !this.route.length) this.sights.arrived(this.me.tile);
+    if (wasMoving && !this.route.length) {
+      this.sights.arrived(this.me.tile);
+      this.eventRoom?.arrived(this.me.tile);
+    }
     if (wasMoving && !this.route.length) this.plays.arrived(this.me.tile);
     if (wasMoving && !this.route.length) this.mine.arrived(this.me.tile);
     if (this.plays.running) this.plays.tick(this.me.tile);
@@ -6076,6 +6175,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     if (this.transit.tap(goal, wx, wy)) return;
+    if (this.eventRoom?.tap(goal, wx, wy)) return;
     if (this.sights.tap(goal, wx, wy)) return;
     if (this.plays.tap(goal, wx, wy)) return;
     if (this.tapUse(wx, wy)) return;
@@ -8316,7 +8416,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private updateHover() {
     // 휴대폰에는 마우스 커서가 없으므로 설치 미리보기를 띄우지 않는다. 인터페이스를 숨겼을 때도 띄우지 않는다.
-    if (this.hud.isOpen || this.input.activePointer.wasTouch || this.uiHidden) {
+    if (this.hud.isOpen || this.input.activePointer.wasTouch || this.uiHidden || (this.eventRoom && anyModalOpen())) {
       if (this.npcHover) {
         this.npcHover = false;
         this.input.setDefaultCursor('');
@@ -8396,6 +8496,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
     const door = this.landmarkDoor();
     if (door) return door.front ? '나가기' : '들어가기';
+    const event = this.eventRoom?.hint();
+    if (event) return event;
     const npc = this.npcToTalk();
     if (npc) return `말걸기 · ${npc.spec.name}`;
     const { x, y } = this.me.tile;
@@ -10146,8 +10248,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         petAt = (depth) => sitSeat({ cx: c.x, cy: base, spot, furniture: id, person: { ...person, depth }, inside, walkable: this.petWalkable });
       }
     }
+    const hammock = kind === 'lie' && this.mapId === 'wreck_cabin' && !!this.eventArt.get(x + ',' + y);
+    if (hammock) {
+      const dir = viewDir(1, 0);
+      const p = gridToWorld(x + 1, y + .5);
+      at = { x: p.x, y: p.y - 14 };
+      pose = 'lieHeadUp';
+      flip = dir.dy !== 0;
+    }
     const behind = pose.endsWith('Back') && !(id && /^rd_(sofa_corner|drum_set)_/.test(id));
-    const depth = furnitureDepth + (behind ? -0.5 : 0.5);
+    const support = this.eventArt.get(x + ',' + y);
+    if (support && kind === 'sit') at.y -= 7;
+    const depth = support ? Math.max(furnitureDepth, ...support.map(s => s.depth)) + .5 : furnitureDepth + (behind ? -0.5 : 0.5);
     // 자세 칸과 기준점은 모든 사람이 같다(body.json, 그림은 사람마다 look-<키>의 같은 이름 칸).
     const { w, h, ax, ay } = lookBody().frames[pose];
     avatar.setPosture({ kind, frame: pose, x: Math.round(at.x), y: Math.round(at.y), originX: (flip ? w - ax : ax) / w, originY: ay / h, flip, depth, pet: petAt(depth) });
@@ -10985,6 +11097,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     save: () => this.session.flush(),
     changed: () => {
       this.showMyMate();
+      void this.eventRoom?.refresh();
       this.refreshOuts();
       this.session.tellState();
     },

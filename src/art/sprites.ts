@@ -238,6 +238,7 @@ const NAMES = [
   'room/room-decor-souvenir',
   // 하트 이벤트의 결말로 받는 장식품(2026-12-24, src/heartDecor.ts)
   'room/room-decor-heart',
+  'room/room-decor-landmark',
   // 기념품 가게에서 사는 방 장식(2026-12-25, src/towerDecor.ts)
   'room/room-decor-tower',
   // 재료 가게 줄의 재료 그림 여덟 칸(2026-12-25, art/ingredientIcon.ts)

@@ -61,6 +61,7 @@ export type RoomSheet =
   | 'room/room-decor-hills-2'
   | 'room/room-decor-souvenir'
   | 'room/room-decor-heart'
+  | 'room/room-decor-landmark'
   | 'room/room-decor-tower';
 export type BlockArt =
   | { kind: 'cube'; texture: number; side?: number }
