@@ -248,6 +248,7 @@ import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
 import { BoneWind } from './boneWind';
 import { CaveDrip } from './caveDrip';
+import { CastleAir, hallGlows } from './castleAir';
 import { HellAir } from './hellAir';
 import { AshAir } from './ashAir';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
@@ -1025,6 +1026,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly abyssSea = new AbyssSea({ scene: this, tree: (x, y) => this.runTrees.get(`${x},${y}`), people: () => [this.me, ...this.others.values(), ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)].map((avatar) => avatar.sprite) });
   /** 지하 강에 가끔 떨어지는 물방울과 물결(caveDrip.ts) */
   private readonly caveDrip = new CaveDrip(this);
+  /** 성 안의 비 내리는 창, 샹들리에, 바닥의 비침(castleAir.ts) */
+  private readonly castleAir = new CastleAir(this);
   /** 담으로 둘린 잿빛 마당에 내리는 재와 하늘에서 드리운 사슬(hellAir.ts) */
   private readonly hellAir = new HellAir(this);
   /** 검은 돌기둥 땅에 내리는 재, 용암의 불빛, 구름 속의 번쩍임, 덩굴 줄기(ashAir.ts) */
@@ -3005,7 +3008,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null || lampShut(b.sprite) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id), ...hallGlows(buildings)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null || lampShut(b.sprite) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -3965,6 +3968,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.starSea.enter(data, hill, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.starSea.relayout());
     this.caveDrip.enter(data, hill, (image) => this.mapImages.push(image));
+    this.castleAir.enter(data, (image, at) => {
+      this.mapImages.push(image);
+      if (image.depth < 0 || at) this.turnRigs.set(image, () => (at ? { kind: 'stand', obj: image, at: at() } : { kind: 'hide', obj: image }));
+    });
+    this.viewRelayout.push(() => this.castleAir.relayout());
     this.hellAir.enter(data, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.hellAir.relayout());
     this.ashAir.enter(data, hill, (image) => this.mapImages.push(image));
@@ -5550,6 +5558,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.abyssSea.leave();
     this.boneWind.leave();
     this.caveDrip.leave();
+    this.castleAir.leave();
     this.hellAir.leave();
     this.ashAir.leave();
     for (const image of this.mapImages) image.destroy();
@@ -6856,11 +6865,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 발소리: 두 칸에 한 번, 1→2→3 돌아가며. 건물 안(층·방·발코니)은 바닥 소리(sound-plan.md 3-5). */
   private footstep(id: string, at: Tile, mine: boolean) {
+    // 거울처럼 닦인 바닥은 걸음마다 또각거린다.
+    if (this.mapId === 'castlerun_polish') return void sound.play('run_polish', mine ? {} : { at, who: id });
     const n = (this.steps.get(id) ?? 0) + 1;
     this.steps.set(id, n);
     if (n % 2) return;
     const k = ((n / 2 - 1) % 3) + 1;
-    const key = `step_${isTower(this.mapId) ? 'floor' : 'grass'}_${k}` as SfxKey;
+    const key = `step_${isTower(this.mapId) || this.mapId.startsWith('castlerun_') ? 'floor' : 'grass'}_${k}` as SfxKey;
     sound.play(key, mine ? {} : { at, who: id });
   }
 
@@ -7330,6 +7341,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.abyssSea.update(time);
     this.boneWind.update(time);
     this.caveDrip.update(time);
+    this.castleAir.update(time, this.me.anchor, this.others, (x, y) => !!this.road?.mobAt(x, y));
     this.hellAir.update(time);
     this.ashAir.update(time);
     if (this.fair) this.fair.update(this.serverNow());
@@ -8234,6 +8246,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           swift: (to, arrival, done) => this.travel(to, done, arrival, false, true),
           prepare: (ids) => this.prepareMaps(ids),
           face: (dx, dy) => this.me.face(dx, dy),
+          self: () => this.me,
           figure: () => this.me.sprite,
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),

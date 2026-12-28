@@ -69,9 +69,9 @@ const VEIL_MAX_MS = 9000;
 const UNVEIL_MS = 160;
 
 /** 지역마다의 몬스터 그림 장 */
-const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave', abyss: 'field-abyss', hell: 'field-hell', bone: 'field-bone', volcano: 'field-volcano' };
+const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave', abyss: 'field-abyss', hell: 'field-hell', bone: 'field-bone', volcano: 'field-volcano', castle: 'field-castle' };
 /** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
-const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'bubble', 'march', 'mirage', 'fuse'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'bubble', 'march', 'mirage', 'fuse', 'portrait'];
 const isFight = (id: RunMapId) => {
   const spots = hillMap(id).run!;
   return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
@@ -88,6 +88,8 @@ export interface RunHost extends PlainHost {
   /** 곧 들어갈 수 있는 맵들을 미리 굽는다 */
   prepare(ids: readonly MapId[]): void;
   face(dx: number, dy: number): void;
+  /** 나. 그림 속으로 드나들 때 숨기고, 바닥에 비출 때 본다 */
+  self(): Avatar;
   /** 내 그림. 보고 따라 그리는 데만 쓴다 */
   figure(): Phaser.GameObjects.Image;
   /** 확인 창 */

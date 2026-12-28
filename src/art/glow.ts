@@ -104,6 +104,10 @@ export const GLOW_LOOKS = {
   // 숲 맵(2026-12-27): 무릎 높이의 푸른 빛버섯
   forest_cap: { color: 0x5fb8ff, pool: 58, halo: 22, head: 12, flicker: 0.03, fire: false },
   // 벼랑 맵(2026-12-27): 쇠기둥에 매단 등과 창살 등, 망루 방과 돌집의 창
+  // 옛 성의 흰 촛불: 은촛대, 낮은 받침
+  castle_stand: { color: 0xffc168, pool: 54, halo: 15, head: 38, flicker: 0.07, fire: false, soft: 0.5, day: 0.7 },
+  castle_dais: { color: 0xffc168, pool: 48, halo: 15, head: 52, flicker: 0.07, fire: false, soft: 0.4, day: 0.7 },
+  castle_candles: { color: 0xffc168, pool: 40, halo: 11, head: 24, flicker: 0.07, fire: false, soft: 0.4, day: 0.7 },
   cave_lamp: { color: 0xffa84c, pool: 62, halo: 20, head: 6, flicker: 0.14, fire: false, day: 0.6 },
   cave_flame: { color: 0xffa84c, pool: 74, halo: 22, head: 12, flicker: 0.14, fire: false, day: 0.6 },
   cave_open: { color: 0xffa84c, pool: 84, halo: 24, head: 23, flicker: 0.14, fire: false, day: 0.7 },
@@ -319,6 +323,12 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/ms-lamp-b': [{ look: 'marsh_lantern', gx: 0.875, gy: 0.125 }],
   // 등불을 든 석상: 네 방향 모두 같은 그림이라 등불도 늘 왼쪽이다
   'land/ms-statue': [{ look: 'statue_lantern', gx: 0.15, gy: 1.85 }],
+  'ruin/kc-stand': [{ look: 'castle_stand', gx: 0.5, gy: 0.5 }],
+  'ruin/kc-table': [{ look: 'castle_candles', gx: 0.42, gy: 0.5 }],
+  // 큰 가구 위의 촛불: 자리는 hallGlows(game/castleAir.ts)가 준다
+  'glow/castle-table': [{ look: 'castle_candles', gx: 0.5, gy: 0.5 }],
+  'glow/castle-dais': [{ look: 'castle_dais', gx: 0.5, gy: 0.5 }],
+  'ruin/kc-pedestal': [{ look: 'castle_candles', gx: 0.5, gy: 0.5 }],
   'ruin/cv-lamp': [{ look: 'cave_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/cv-post-lamp': [{ look: 'cave_post', gx: 0.5, gy: 0.5 }],
   'ruin/cv-burning': [{ look: 'cave_flame', gx: 0.5, gy: 0.5 }],

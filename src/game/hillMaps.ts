@@ -503,6 +503,9 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 동굴 벽의 그림과 먼 돌기둥
   const cave = outland?.still?.cave;
   if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));
+  // 성 안의 벽에 붙는 것과 샹들리에
+  const hall = outland?.still?.hall;
+  if (hall) city.push(...hall.marks.map(([, name]) => name), ...(hall.lamps ?? []).map(([name]) => name));
   const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

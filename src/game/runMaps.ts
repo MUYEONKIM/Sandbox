@@ -9,6 +9,7 @@ import { RUN_STAR } from './run/star';
 import { RUN_ABYSS } from './run/abyss';
 import { RUN_BONE } from './run/bone';
 import { RUN_CAVE } from './run/cave';
+import { RUN_CASTLE } from './run/castle';
 import { RUN_HELL } from './run/hell';
 import { RUN_VOLCANO } from './run/volcano';
 
@@ -17,7 +18,7 @@ import { RUN_VOLCANO } from './run/volcano';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL, ...RUN_VOLCANO };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL, ...RUN_VOLCANO, ...RUN_CASTLE };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -129,6 +130,14 @@ export interface RunSpots {
   worms?: { lamp: RunCell; sprite: RunThing['sprite']; turned: RunThing['sprite']; stand: RunCell; path: readonly RunCell[]; a: RunCell; b: RunCell };
   /** 둥근 벽감 셋의 위쪽 귀퉁이 칸. 상자 셋은 같은 차례로 chests에 있다 */
   knock?: { hollows: readonly RunCell[] };
+  /** 서로 이어진 큰 액자 둘(맵의 props에 서 있다)의 위쪽 귀퉁이 칸과 그 앞에 서는 칸. 첫째가 들어선 곳에 가깝다. loop는 무리가 도는 칸들(한 바퀴)이다 */
+  portrait?: { frames: readonly { at: RunCell; sprite: RunThing['sprite']; stand: RunCell }[]; loop: readonly RunCell[] };
+  /** 큰 태엽 악기(두 칸 × 한 칸의 위쪽 귀퉁이)와 감는 사람이 서는 칸, 강적의 칸, 춤추는 그림자들이 도는 반지름(칸) */
+  waltz?: { box: RunCell; sprite: RunThing['sprite']; stand: RunCell; hit: RunCell; ring: number };
+  /** 마주 선 갑옷 짝들(들어서는 쪽부터)의 두 칸과 그 사이의 길 칸들. 상자는 chests에 있다 */
+  halberds?: { pairs: readonly { a: RunCell; b: RunCell; lane: readonly RunCell[] }[] };
+  /** 바닥에 하나만 비치는 상자 셋(chests) */
+  polish?: Record<never, never>;
   /** 그림자의 줄이 지나는 칸들(한쪽 끝에서 다른 쪽 끝까지 차례대로). foe.at은 무리의 터 가운데이고 loop는 도는 칸들(한 바퀴)이다. 줄은 그 터를 스쳐 지나간다 */
   march?: { path: readonly RunCell[]; loop: readonly RunCell[] };
   /** 큰 저울: 기둥이 선 칸, 강적이 선 접시의 칸, 매달린 추 밑의 접시의 칸(맵의 바닥에 놓인 접시가 아니라 들려 있다), 추의 사슬을 감은 물레와 푸는 사람이 서는 칸 */

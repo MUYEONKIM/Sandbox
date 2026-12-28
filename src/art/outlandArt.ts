@@ -17,6 +17,7 @@ import { paintDuneSteps } from './duneSea';
 import { paintCitySteps } from './hellCity';
 import { paintAshSteps } from './ashField';
 import { paintCaveSteps } from './stillCave';
+import { paintHallSteps } from './stillHall';
 import { paintStillSteps, type StillThing } from './stillSea';
 import { DEEP, HILL_MEADOW, MID, noise, PEBBLES, SHALLOW } from './workGround';
 
@@ -1385,7 +1386,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     const [fogR, fogG, fogB] = [(out.fog >> 16) & 255, (out.fog >> 8) & 255, out.fog & 255];
     if (out.still.city) return yield* paintCitySteps(data, out, view, frame, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
     if (out.still.ash) return yield* paintAshSteps(data, out, view, frame, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
-    return yield* (out.still.cave ? paintCaveSteps : paintStillSteps)(data, out, view, frame, things, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+    return yield* (out.still.hall ? paintHallSteps : out.still.cave ? paintCaveSteps : paintStillSteps)(data, out, view, frame, things, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
   }
   if (out.deep) return yield* paintDeepSteps(out, view, frame, (dst, y) => fadeRow({ dst, W: frame.width, H: frame.height, ...tables(), fogR: (out.fog >> 16) & 255, fogG: (out.fog >> 8) & 255, fogB: out.fog & 255 }, y));
   if (out.dune) return yield* paintDuneSteps(data, out, view, frame, (dst, y) => fadeRow({ dst, W: frame.width, H: frame.height, ...tables(), fogR: (out.fog >> 16) & 255, fogG: (out.fog >> 8) & 255, fogB: out.fog & 255 }, y));

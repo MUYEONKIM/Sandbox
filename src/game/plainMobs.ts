@@ -33,7 +33,7 @@ const TOUCH = 0.58;
 /** 이 높이부터 큰 것(강적, 군주)이고, 몸이 넓은 만큼 멀리서도 닿는다 */
 const BIG_H = 90;
 /** 강적이 이보다 낮은 장은 따로 적는다 */
-const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-abyss': 80, 'field-hell': 80, 'field-bone': 80, 'field-volcano': 80 };
+const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-abyss': 80, 'field-hell': 80, 'field-bone': 80, 'field-volcano': 80, 'field-castle': 80 };
 const TOUCH_BIG = 1.6;
 const LORD_H = 130;
 const TOUCH_LORD = 2.1;
@@ -122,7 +122,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss' | 'field-hell' | 'field-bone' | 'field-volcano';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss' | 'field-hell' | 'field-bone' | 'field-volcano' | 'field-castle';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -303,9 +303,24 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     thunderbeast: [290, 0, 82, 82],
     phoenix: [0, 0, 201, 132],
   },
+  'field-castle': {
+    bloodbats: [323, 133, 56, 54],
+    walkarmor: [359, 0, 53, 70],
+    bitebook: [380, 133, 39, 46],
+    candelabra: [59, 133, 45, 66],
+    chandspider: [263, 133, 59, 60],
+    porcelain: [209, 133, 53, 64],
+    veilghost: [413, 0, 47, 68],
+    framed: [0, 133, 58, 68],
+    butler: [105, 133, 41, 66],
+    housekeeper: [147, 133, 61, 66],
+    werewolf: [198, 0, 77, 86],
+    countess: [276, 0, 82, 82],
+    vampire: [0, 0, 197, 132],
+  },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10, dustdevil: 6, sparkflock: 10, smokewraith: 8, phoenix: 6 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10, dustdevil: 6, sparkflock: 10, smokewraith: 8, phoenix: 6, bloodbats: 14, candelabra: 6, veilghost: 9 };
 /** 틀의 위쪽이 비어 이름표가 몸에서 떨어지는 몬스터: 이름표를 그만큼 내린다 */
 const TAG_DOWN: Readonly<Record<string, number>> = { kraken: 13 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
@@ -1927,6 +1942,14 @@ export class PlainMobs {
     m.still = false;
     this.lookedAt = -1;
     this.place(m, 0);
+  }
+
+  /** 밖에서 끌고 다닌다: 그 자리(칸, 소수)에 놓는다. flip이 null이면 보던 쪽 그대로 */
+  carry(spot: SpotKey, x: number, y: number, flip: boolean | null) {
+    const m = this.all.get(spot);
+    if (!m) return;
+    Object.assign(m, { x, y, flip: flip ?? m.flip });
+    this.place(m, 0, x === m.tile.x && y === m.tile.y ? 1 : 0.5);
   }
 
   /** 길목을 가로막는다: 내 앞 칸으로 한 걸음에 나선다 */

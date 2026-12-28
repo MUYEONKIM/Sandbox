@@ -50,6 +50,21 @@ export interface CaveWater {
   worms?: true;
 }
 
+/**
+ * 물 대신 옛 성 안의 방이다(art/stillHall.ts). rooms는 방의 칸 사각형 [x0, y0, x1, y1](끝 금까지, 여럿이면 이어 붙임), round는 둥근 방 [가운데 x, y, 반지름]이다.
+ * marks는 벽에 붙는 것 [변, 정면 그림, 변을 따라 잰 자리(칸, 둥근 방은 도), 밑에서 높이(px), 튀어나온 두께(px)]. 이름에 -door가 든 그림의 뚫린 자리에는 복도가, 나머지에는 비 오는 밤이 보인다.
+ * lamps는 매단 샹들리에 [그림, 칸 x, 칸 y, 바닥에서 높이(px)], beam은 천장이 낮아 벽이 들보로 끝나는 방이다(적지 않으면 벽 위가 어둠에 묻힌다).
+ */
+export interface CastleHall {
+  rooms: readonly (readonly [x0: number, y0: number, x1: number, y1: number])[];
+  round?: readonly [x: number, y: number, r: number];
+  high: number;
+  cover: 'damask' | 'green' | 'oak' | 'marble' | 'stone' | 'cellar';
+  beam?: true;
+  marks: readonly (readonly [side: OutlandSide | 'round', name: SpriteName, t: number, z?: number, deep?: number])[];
+  lamps?: readonly (readonly [name: SpriteName, x: number, y: number, z: number])[];
+}
+
 /** 담 하나: 마당의 side 쪽 변(칸 금 at)을 따라 from에서 to까지. high는 높이(px), marks는 담에 붙는 것 [모습, 변을 따라 잰 자리(칸)](art/hellCity.ts) */
 export interface CityWall {
   side: OutlandSide;
@@ -126,7 +141,7 @@ export interface Outland {
    * sky와 함께 쓴다. 구름 대신 거울처럼 잔잔한 검은 물이 0단 높이로 깔리고 별과 바닥판과 물건이 비친다(art/stillSea.ts, 겉모습은 slab).
    * eclipse는 물에 비친 개기일식의 가운데 칸과 반지름(칸), thick은 별이 더 촘촘히 비친 물이다.
    */
-  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; city?: CityYard; ash?: AshGround };
+  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; city?: CityYard; ash?: AshGround; hall?: CastleHall };
   /** sky와 함께 쓴다. 구름 대신 물속 골짜기가 층층이 꺼져 내려간다(art/abyssDeep.ts, 겉모습은 slab). ruins는 턱에 서는 물건들(그림, 칸의 너비와 깊이, 나오는 비율), steep은 턱 없이 바로 꺼지는 쪽 */
   deep?: { ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; steep?: OutlandSide; /** 옥빛이 희미하게 새는 검은 구덩이 [칸 x, 칸 y, 반지름] */ pit?: readonly [x: number, y: number, r: number]; /** 공기가 찬 자리 [칸 x, 칸 y, 반지름]: 둘레에 옅은 테가 보인다(game/abyssSea.ts) */ air?: readonly [x: number, y: number, r: number] };
   /**

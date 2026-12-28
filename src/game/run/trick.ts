@@ -86,6 +86,7 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   cloud: () => import('./cloudTricks').then((m) => m.CLOUD_TRICKS),
   star: () => import('./starTricks').then((m) => m.STAR_TRICKS),
   cave: () => import('./caveTricks').then((m) => m.CAVE_TRICKS),
+  castle: () => import('./castleTricks').then((m) => m.CASTLE_TRICKS),
   abyss: () => import('./abyssTricks').then((m) => m.ABYSS_TRICKS),
   hell: () => import('./hellTricks').then((m) => m.HELL_TRICKS),
   bone: () => import('./boneTricks').then((m) => m.BONE_TRICKS),
