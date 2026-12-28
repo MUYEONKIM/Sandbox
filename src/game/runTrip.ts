@@ -8,6 +8,7 @@ import { runBack } from '../play/trip/runBack';
 import { dropVeil, type Veil } from '../play/trip/veil';
 import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
+import { showNewVersion } from '../ui/newVersion';
 import { PlainHud } from '../ui/plainHud';
 import { hillMap, type HillSpots } from './hillMaps';
 import type { MapId } from './maps';
@@ -25,6 +26,8 @@ import { landTricks, type LandTricks } from './run/trick';
 import { dressRun, isRunMap, RUN_MAPS, runRegion, type RunMapId } from './runMaps';
 import type { RunProp } from './runProps';
 import type { Tile, World } from './world';
+
+const KNOWN_LANDS = new Set((Object.keys(RUN_MAPS) as RunMapId[]).map(runRegion));
 
 /**
  * 갈림길 한 판의 조종(2026-12-27): 지도에서 고르면 작은 맵으로 옮기고, 거기서 할 일을 마치면 지도를 다시 연다.
@@ -190,10 +193,10 @@ export class RunTrip {
   }
 
   // ── 깃발 ──
-  /** 깃발에서 F. 하던 판이 있으면 이어 하고 true, 갈림길로 하는 지역이 있으면 그 길을, 꺼져 있거나 받지 못했으면 null */
+  /** 깃발에서 F. 하던 판이 있으면 이어 하고 true, 갈림길로 하는 지역이 있으면 그 길을, 꺼져 있으면 null */
   async gate(): Promise<RoadGate | true | null> {
     if (this.busy || this.open?.isOpen) return true;
-    const j = await this.load().catch(() => null);
+    const j = await this.load();
     if (!j) return null;
     if (this.host.map() !== 'plains') return true;
     sound.needTrip();
@@ -201,14 +204,18 @@ export class RunTrip {
       await this.follow();
       return true;
     }
-    const lands = new Set(j.lands.filter(({ open }) => open).map(({ id }) => id));
+    const lands = new Set(j.lands.filter(({ id, open }) => open && KNOWN_LANDS.has(id)).map(({ id }) => id));
     void this.screens();
     // 첫 줄은 늘 전투다. 지역과 동료를 고르는 동안 전투 맵부터 굽는다(마지막에 열린 지역).
-    const land = j.lands.filter(({ open }) => open).at(-1)?.id;
+    const land = [...lands].at(-1);
     if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && isFight(id)));
     return {
       lands,
       go: async (two, land) => {
+        if (!lands.has(land)) {
+          showNewVersion();
+          return;
+        }
         await j.start(two, land);
         // 고르는 창이 닫힌 바로 뒤에 지도를 연다.
         setTimeout(() => void this.road());
@@ -222,20 +229,28 @@ export class RunTrip {
     const { run, host } = this;
     const here = host.map();
     if (!run || run.status === 'quit') return isRunMap(here) ? this.home() : undefined;
-    if (run.status !== 'on') return this.end();
     const at = nodeOf(run);
+    if (!KNOWN_LANDS.has(run.land) || (at && !isRunMap(at.map))) {
+      showNewVersion();
+      return;
+    }
+    if (run.status !== 'on') return this.end();
     if (!at) {
       if (isRunMap(here)) await this.home();
       return this.road();
     }
-    if (here !== at.map) return this.move(at.map as RunMapId);
+    if (here !== at.map) return this.move(at.map);
     if (run.stage === 'road') return this.road();
     if (run.stage === 'fight') return this.fight();
     if (run.stage === 'gift') return this.gift();
   }
 
   /** 장막을 덮고 그 작은 맵으로 간다. 다 덮이면 끝나고, 장막은 맵에 닿은 뒤 enter가 걷는다 */
-  private move(map: RunMapId): Promise<void> {
+  private async move(map: string): Promise<void> {
+    if (!isRunMap(map)) {
+      showNewVersion();
+      return;
+    }
     this.busy = true;
     const { host } = this;
     const { enter } = hillMap(map).run!;
@@ -485,9 +500,9 @@ export class RunTrip {
     const { run, host } = this;
     if (run?.status !== 'on') return;
     const next = nodeOf(run)?.to.map((id) => run.road.find((n) => n.id === id)!) ?? [];
-    host.prepare(next.map(({ map }) => map as MapId));
+    host.prepare(next.map(({ map }) => map).filter(isRunMap));
     void this.screens().then((w) => {
-      for (const n of next) if (n.foes) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
+      for (const n of next) if (n.foes && isRunMap(n.map)) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
     });
   }
 
@@ -495,6 +510,11 @@ export class RunTrip {
   /** 갈림길 지도. 고를 수 있는 칸이 없으면 보기만 한다 */
   async road() {
     if (this.busy || this.open?.isOpen || this.run?.status !== 'on') return;
+    const current = nodeOf(this.run);
+    if (!KNOWN_LANDS.has(this.run.land) || (current && !isRunMap(current.map))) {
+      showNewVersion();
+      return;
+    }
     this.busy = true;
     const { host } = this;
     host.halt();
@@ -505,17 +525,22 @@ export class RunTrip {
       const { j, run } = this;
       if (!j || run?.status !== 'on') return;
       const next = run.next.map((id) => run.road.find((n) => n.id === id)!);
-      const all = next.map(({ map }) => map as MapId);
+      const all = next.map(({ map }) => map).filter(isRunMap);
       host.prepare(all);
-      for (const n of next) if (n.foes) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
+      for (const n of next) if (n.foes && isRunMap(n.map)) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
       void readyFoeArt(host.scene, sheetOf(run.land)).catch(() => undefined);
       this.open = w.openRoad(
-        { ...this.frame, leave: () => this.move(nodeOf(this.run!)!.map as RunMapId) },
+        { ...this.frame, leave: () => this.move(nodeOf(this.run!)!.map) },
         j,
         run,
         async (id) => {
           // 고른 순간부터는 그 맵만 굽는다. 붓이 길을 긋는 동안에도 남은 것이 준다.
-          host.prepare(next.filter((n) => n.id === id).map(({ map }) => map as MapId));
+          const map = j.run?.road.find((n) => n.id === id)?.map;
+          if (!map || !isRunMap(map)) {
+            showNewVersion();
+            throw new TripError('not now');
+          }
+          host.prepare([map]);
           try {
             await j.go(id);
           } catch (e) {
