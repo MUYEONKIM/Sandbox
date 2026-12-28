@@ -279,7 +279,7 @@ export const RUN_STAR = {
       ...at('ruin/st-gears', [6, 5]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.6, line: [[7.5, 6.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[18.5, 11.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[7.5, 12.5]] }],
-    run: { enter: { at: [5, 9], face: [1, 0] }, leap: { a: [8, 9], stones: [[10, 8], [12, 10], [14, 9], [16, 7]], b: [18, 7] }, chests: [{ at: [20, 5], stand: [20, 6] }, { at: [22, 7], stand: [21, 7] }, { at: [20, 10], stand: [20, 9] }] },
+    run: { enter: { at: [7, 9], face: [1, 0] }, leap: { a: [8, 9], stones: [[10, 8], [12, 10], [14, 9], [16, 7]], b: [18, 7] }, chests: [{ at: [20, 5], stand: [20, 6] }, { at: [22, 7], stand: [21, 7] }, { at: [20, 10], stand: [20, 9] }] },
   }),
   /** 놋쇠 별지도를 가운데 두고 상자 셋이 부채꼴로 놓인 방 터 */
   starrun_chart: adrift('별지도의 방', {

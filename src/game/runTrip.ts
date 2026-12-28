@@ -57,9 +57,9 @@ const VEIL_MAX_MS = 9000;
 const UNVEIL_MS = 160;
 
 /** 지역마다의 몬스터 그림 장 */
-const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud' };
+const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star' };
 /** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
-const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail'];
 const isFight = (id: RunMapId) => {
   const spots = hillMap(id).run!;
   return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
@@ -98,6 +98,8 @@ export interface RunHost extends PlainHost {
   held(): boolean;
   /** 먹구름 바다의 번개 */
   readonly gale: GaleSky;
+  /** 느린 포물선으로 그 칸까지 뛴다. 막힌 칸은 보지 않는다 */
+  leap(to: Tile, ms: number): void;
   /** 걷지 않고 그 칸에 세운다 */
   stand(tile: Tile, face: readonly [number, number]): void;
 }
@@ -681,7 +683,7 @@ export class RunTrip {
     const spot = this.mobs?.hit(wx, wy);
     if (!spot) {
       const to = this.cell?.hit(wx, wy);
-      return to ? () => to : null;
+      return typeof to === 'function' ? to : to ? () => to : null;
     }
     const from = this.host.tile();
     return () => this.mobs?.goalOf(spot, from);

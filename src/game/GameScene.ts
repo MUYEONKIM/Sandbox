@@ -6454,13 +6454,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 솟는 바람을 탄다. 자리는 떠나는 순간 내릴 칸으로 적어, 도중에 끊겨도 허공에 서지 않는다. */
-  private glideTo(to: Tile, ms: number, flat = false) {
+  private glideTo(to: Tile, ms: number, flat = false, leap = false) {
     this.stopWork();
     this.walk = null;
-    this.me.glideTo(to, ms, flat);
+    this.me.glideTo(to, ms, flat, leap);
     this.session.sendMove(to.x, to.y, ms, 'glide');
     this.session.saveLater(to);
-    void this.session.flush();
+    // 징검돌은 잇달아 뛰므로 저장을 몰아 한다.
+    if (!leap) void this.session.flush();
     this.drawRange();
   }
 
@@ -8092,6 +8093,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),
           held: () => this.turnHold !== null,
           gale: this.gale,
+          leap: (to, ms) => this.glideTo(to, ms, false, true),
           stand: (tile, [dx, dy]) => {
             this.clearRoute();
             this.me.teleport(tile);

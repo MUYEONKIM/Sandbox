@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { bigStars } from '../art/stillSea';
 import { gridToWorld } from '../iso';
+import { sound } from '../sound/engine';
 import type { HillMap } from './hillMaps';
 import { hillView, type Hill } from './terrain';
 
@@ -157,6 +158,7 @@ export class StarSea {
       const view = this.scene.cameras.main.worldView;
       this.from = { x: view.x + view.width * (0.35 + Math.random() * 0.6), y: view.y + view.height * (0.06 + Math.random() * 0.5) };
       trail.setVisible(true);
+      sound.play('run_glint');
     }
     const t = past / FALL_MS;
     if (t >= 1) {

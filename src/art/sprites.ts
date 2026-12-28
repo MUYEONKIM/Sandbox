@@ -2293,6 +2293,7 @@ const NAMES = [
   'land/st-orrery',
   'land/st-orrery-arm',
   'land/st-orrery-back',
+  'land/st-orrery-bar',
   'land/st-orrery-base',
   'land/st-orrery-rings',
   'land/st-orrery-turned',
