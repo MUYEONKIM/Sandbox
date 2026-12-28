@@ -760,7 +760,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const W = field.clientWidth;
     const H = field.clientHeight;
     const cs = parseFloat(getComputedStyle(cometEl).getPropertyValue('--cs'));
-    const r = cs * 0.17;
+    const r = cs * 0.2;
     const [lw, lh] = [dueEl.offsetWidth, dueEl.offsetHeight];
     const block = crowdOf(W);
     const gap = (x: number, y: number) => {
@@ -775,7 +775,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (!anew && hung && gap(...hung) >= 0) return;
     let best = -Infinity;
     for (let x = W - r - 14; x > W * 0.3; x -= 8)
-      for (let y = r + 6; y < H * 0.5; y += 6) {
+      for (let y = r + 60; y < H * 0.5; y += 6) {
         const n = Math.min(gap(x, y), 14) * 4 - (Math.abs(x - (W - cs * 0.62)) / W) * 80 - (y / H) * 20;
         if (n > best) {
           best = n;
@@ -980,7 +980,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (star) {
       // 큰 일격과 되감기의 할 일은 두 줄이라 별자리와 닿지 않게 더 비운다
       const deep = f0.foes.some((_, i) => kindOf(i).moves.some((m) => m.t === 'big' || (m.t === 'rewind' && !m.ally)));
-      return stand(W, H - (all < 500 ? 34 : tall ? 74 : 62) - (deep && all >= 500 ? (tall ? 12 : 28) : 0), tall, all < 500, art, place);
+      return stand(W, H - (all < 500 ? 48 : tall ? 74 : 62) - (deep && all >= 500 ? (tall ? 12 : 28) : 0), tall, all < 500, art, place);
     }
     if (prism || storm) return stand(W, H, tall, all < 500, art, place);
     const n = elite ? 2 : f0.foes.length;
@@ -1609,7 +1609,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       await wait(82);
     }
     await wait(150);
-    stage()?.lordFell(artBox(i));
+    stage()?.heaven.broken(artBox(i));
     vfx?.hold(FEEL.lord.stop, PEAK_MS);
     punch(artBox(i), 'lord', PEAK_MS);
     quake('lord');
@@ -2648,7 +2648,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           punch({ x: app.clientWidth / 2, y: field.clientHeight * 0.9 }, 'lord', PEAK_MS);
           fell = true;
           foes.forEach((b, i) => alive(i) && anim($('.art', b), [{ transform: 'translateY(-9px) scale(.99, 1.02)' }, { transform: 'translateY(4px) scale(1.02, .97)', offset: 0.5 }, STILL], 420));
-          await wait(150);
+          await wait(30);
           break;
         }
         case 'rewind': {
