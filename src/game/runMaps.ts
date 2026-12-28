@@ -6,6 +6,7 @@ import { RUN_PLAIN } from './run/plain';
 import { RUN_PRISM } from './run/prism';
 import { RUN_CLOUD } from './run/cloud';
 import { RUN_STAR } from './run/star';
+import { RUN_ABYSS } from './run/abyss';
 import { RUN_CAVE } from './run/cave';
 
 /**
@@ -13,7 +14,7 @@ import { RUN_CAVE } from './run/cave';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_CAVE };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -101,6 +102,12 @@ export interface RunSpots {
   leap?: { stones: readonly RunCell[]; a: RunCell; b: RunCell };
   /** 가운데 놋쇠 별지도(두 칸 × 두 칸의 위쪽 귀퉁이). 상자 셋은 chests에 있다 */
   chart?: { plate: RunCell };
+  /** 물방울이 솟는 바닥 틈 vents와 무리가 도는 칸들 loop(한 바퀴, 끝에서 처음으로 이어진다). 틈은 도는 칸 위에 있고, 둘레까지 막는 물건이 없는 터다. foe.at은 그 가운데 칸이다 */
+  bubble?: { loop: readonly RunCell[]; vents: readonly RunCell[] };
+  /** 단 위의 큰 소라(두 칸 × 두 칸의 위쪽 귀퉁이)와 부는 사람이 서는 칸, 고래 그림자가 지나는 칸들(차례대로, 맵 밖에서 들어와 맵 밖으로 나간다), 강적의 칸 */
+  conch?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; shadow: readonly RunCell[]; hit: RunCell };
+  /** 골짜기 턱의 두 칸 edge와 한 단 아래에 닿는 두 칸 land, 다시 올라오는 두 칸 up */
+  sink?: { edge: readonly RunCell[]; land: readonly RunCell[]; up: readonly RunCell[] };
   /** 매단 얇은 돌판(두 칸 × 한 칸의 위쪽 귀퉁이)과 치는 사람이 서는 칸, 무리가 모여 귀를 기울일 칸 셋. foe.at은 그 무리의 터 가운데이고 loop는 도는 칸들(한 바퀴)이다 */
   gong?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; hear: readonly RunCell[]; loop: readonly RunCell[] };
   /** 가죽으로 덮은 등잔(맵의 trees에 서 있다)과 연 그림, 여는 사람이 서는 칸, 강적의 칸. 사냥 벽화는 마주 보는 두 벽(walls)에 있어 어느 방향에서나 하나가 뒤에 선다. cells는 그 벽화 밑의 바닥 칸(사냥꾼이 달리는 차례) */

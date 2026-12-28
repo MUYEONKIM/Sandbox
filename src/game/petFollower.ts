@@ -449,7 +449,7 @@ export class PetFollower {
     const alone = o.leaping && this.tile.x === o.tile.x && this.tile.y === o.tile.y;
     const near = Math.min(1, (alone ? k : Math.min(k, 1 - k)) * 5);
     const goal = { x: x + (this.x - x) * e, y: y + (this.y - y) * e };
-    const flat = o.ferried || o.leaping;
+    const flat = o.ferried || o.leaping || o.drifting;
     const beside = flat ? { x: o.sprite.x - 13, y: o.sprite.y + 3 } : { x: o.sprite.x + Math.cos(k * Math.PI * 2) * 17, y: o.sprite.y - 6 + Math.sin(k * Math.PI * 2) * 6 };
     this.x = goal.x + (beside.x - goal.x) * near;
     this.y = goal.y + (beside.y - goal.y) * near;

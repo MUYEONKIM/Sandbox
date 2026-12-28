@@ -11,6 +11,7 @@ import { forestGate, forestGlade, forestOld, forestThorn } from './forestLook';
 import { prism } from './prismLook';
 import { cloud } from './cloudLook';
 import { star } from './starLook';
+import { abyss } from './abyssLook';
 import { cave } from './caveLook';
 import { marshFen, marshGate, marshIsle, marshPool } from './marshLook';
 import { hash2 } from './pixels';
@@ -19,7 +20,7 @@ import { hash2 } from './pixels';
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate' | 'plainDusk' | 'plainGold' | 'plainScrub' | 'plainRidge' | 'marshGate' | 'marshIsle' | 'marshPool' | 'marshFen' | 'forestGate' | 'forestGlade' | 'forestThorn' | 'forestOld' | 'cliffFoot' | 'cliffLedge' | 'cliffGap' | 'cliffTop' | 'prism' | 'cloud' | 'star' | 'cave';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate' | 'plainDusk' | 'plainGold' | 'plainScrub' | 'plainRidge' | 'marshGate' | 'marshIsle' | 'marshPool' | 'marshFen' | 'forestGate' | 'forestGlade' | 'forestThorn' | 'forestOld' | 'cliffFoot' | 'cliffLedge' | 'cliffGap' | 'cliffTop' | 'prism' | 'cloud' | 'star' | 'abyss' | 'cave';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -129,6 +130,8 @@ export interface HillLook {
     crag: readonly number[];
     joint: number;
     /** 맵이 적은 쌓은 벽 칸(hillMaps.ts built)의 면. bark는 살아 있는 나무껍질, ashlar는 쌓은 돌. cap은 윗변의 테 */
+    /** slab과 함께 쓴다. 옆면 한 픽셀을 이 함수가 고른다(along: 변을 따라 간 px, down: 윗변에서 내려온 px). */
+    side?(along: number, down: number): number;
     built?: { kind: 'bark' | 'ashlar'; colors: readonly number[]; joint: number; cap: number };
   };
   stairs: readonly number[];
@@ -1212,4 +1215,4 @@ const geode: HillLook = {
   stoneBridge: { slab: [0x9aa0bc, 0x8b91ae, 0xa8aecb, 0x8086a4], gap: 0x4a4470, rim: 0xc8b4ee, side: [0x59618a, 0x474e69] },
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate, plainDusk, plainGold, plainScrub, plainRidge, marshGate, marshIsle, marshPool, marshFen, forestGate, forestGlade, forestThorn, forestOld, cliffFoot, cliffLedge, cliffGap, cliffTop, prism, cloud, star, cave };
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate, plainDusk, plainGold, plainScrub, plainRidge, marshGate, marshIsle, marshPool, marshFen, forestGate, forestGlade, forestThorn, forestOld, cliffFoot, cliffLedge, cliffGap, cliffTop, prism, cloud, star, abyss, cave };
