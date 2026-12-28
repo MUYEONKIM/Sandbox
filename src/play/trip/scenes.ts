@@ -31,6 +31,8 @@ const GLASS: Hue = [0xf4ffff, 0x3f9fdc];
 const MINT: Hue = [0xeafff4, 0x3fae9a];
 const NIGHT: Hue = [0xfff7d0, 0x5a62f0];
 const GOLD: Hue = [0xfffbe0, 0xe0a030];
+/** 승리의 빛: 흰 심을 누른 금빛이라 밝은 낮의 들판에서도 눈부시지 않다 */
+const GILT: Hue = [0xffde8c, 0xdc962a];
 const FROST: Hue = [0xffffff, 0x5f9fe8];
 const HEMP: Hue = [0xffe6b8, 0xb06a2c];
 const FLAME: Hue = [0xfff6bc, 0xff8412];
@@ -3277,18 +3279,18 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       for (let i = 0; i < 4; i++) smoke(SOOT, W * (0.1 + i * 0.27), floor * 0.9, floor * 0.55, { ms: 1100, wait: i * 60, a: 0.7, cover: 0.9 });
       drift(big ? 40 : 16, [EMBER, ASH], MOLTEN, { x: W / 2, y: floor * 0.75, w: W, h: floor * 0.6 }, { vy: [-420, -120], late: 500, ms: [800, 1400] });
     },
-    /** 이긴 순간: 글씨 뒤에서 빛살이 돌고 금빛 조각이 쏟아진다 */
+    /** 이긴 순간: 글씨 뒤가 한 번 밝아졌다가 천천히 가라앉고 금빛 조각이 내린다. 빛살은 돌지도 커지지도 않는다: 가는 살이 지나가면 같은 자리가 거듭 번쩍인다 */
     won(lord: boolean) {
       const { W, H } = view();
       const y = H * 0.4;
-      const z = Math.max(W, H);
-      flash(GOLD, 0.36);
-      flare(GOLD, W / 2, y, z * 1.5, { ms: 1100, spin: 26, a: 0.9 });
-      flare(FLAME, W / 2, y, z * 1.1, { ms: 1000, spin: -30, a: 0.6, wait: 60 });
-      boom(GOLD, W / 2, y, z * 0.95, { ms: 560 });
-      for (let i = 0; i < 2; i++) put('halo', GOLD, { x: W / 2, y, w: z * (0.6 + i * 0.35), ms: 1000, wait: 80 + i * 90, spin: i ? -40 : 40, grow: [0.3, 1.1], fade: [0, 0.6], a: 0.7 });
-      for (let i = 0; i < (lord ? 80 : 46); i++) put('bits', i % 3 ? GOLD : FLAME, { n: one([PETAL, FEATHER, GLINT, SLIVER]), x: rnd(0, 1) * W, y: rnd(-0.3, 0.1) * H, w: rnd(16, 46), ms: rnd(1000, 1700), wait: rnd(0, 380), vx: rnd(-60, 60), vy: rnd(260, 620), spin: rnd(-320, 320), turn: rnd(0, 360), fade: [0.05, 0.35], cover: 0.8 });
-      for (const k of [-1, 1]) spray(lord ? 34 : 20, [STREAK, GLINT, PETAL], GOLD, W / 2 + k * W * 0.42, H * 0.72, { dir: -90 - k * 24, wide: 50, along: true, fast: [700, 1700], g: 1100, big: [18, 46], ms: [800, 1300], drag: 1.1 });
+      const z = Math.min(Math.max(W, H), Math.min(W, H) * 1.7);
+      const calmly = { x: W / 2, y, fade: [0.14, 0.8] as [number, number], grow: [1, 1.03] as [number, number] };
+      put('smoke', FLAME, { ...calmly, n: 3, w: W * 1.7, h: H * 0.9, ms: 1500, a: 0.26, cover: 0.2 });
+      put('star', GILT, { ...calmly, w: z * 1.45, h: z * 1.45, turn: 12, ms: 1500, a: 0.5, cover: 0.85 });
+      put('impact', GILT, { ...calmly, w: z * 1.05, h: z * 1.05, turn: 40, ms: 1150, a: 0.95, cover: 0.95 });
+      put('halo', GILT, { ...calmly, w: z * 0.8, turn: 30, ms: 1300, a: 0.4 });
+      for (let i = 0; i < (lord ? 26 : 16); i++) put('bits', i % 3 ? GOLD : FLAME, { n: one([PETAL, FEATHER, SLIVER]), x: rnd(0, 1) * W, y: rnd(-0.1, 0.3) * H, w: rnd(20, 48), ms: rnd(1100, 1700), wait: rnd(0, 300), vx: rnd(-30, 30), vy: rnd(140, 300), spin: rnd(-90, 90), turn: rnd(0, 360), fade: [0.15, 0.45], a: 0.75, cover: 0.8 });
+      for (const k of [-1, 1]) spray(lord ? 12 : 8, [STREAK, PETAL], GOLD, W / 2 + k * W * 0.42, H * 0.72, { dir: -90 - k * 24, wide: 50, along: true, fast: [500, 1300], g: 900, big: [18, 42], ms: [800, 1300], drag: 1.1 });
     },
   };
 }
