@@ -231,8 +231,9 @@ export class PlainTrip {
         this.host.travel(map, this.wake(map));
         return true;
       }
-      const regions = book.regions?.filter((region) => road?.lands.has(region.id) || canWalkLand(region));
-      this.open = w.openPlainPick(this.frame, { ...book, regions }, async (two, region) => {
+      // 이 화면이 갈 줄 모르는 지역은 아직 열리지 않은 것으로 그린다.
+      const open = book.regions?.filter((region) => book.me.open?.includes(region.id) && (road?.lands.has(region.id) || canWalkLand(region))).map(({ id }) => id);
+      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region) => {
         const land = region?.id ?? 'plain';
         if (road?.lands.has(land)) return road.go(two, land);
         if (region && !canWalkLand(region)) {
