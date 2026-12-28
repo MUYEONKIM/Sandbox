@@ -1,0 +1,102 @@
+{
+ "resources": [
+  "trip_cave.m4a"
+ ],
+ "spritemap": {
+  "trip_echo": {
+   "start": 0.055,
+   "end": 1.23,
+   "loop": false
+  },
+  "trip_ring": {
+   "start": 1.26,
+   "end": 1.885,
+   "loop": false
+  },
+  "trip_again": {
+   "start": 1.915,
+   "end": 2.99,
+   "loop": false
+  },
+  "trip_stomp": {
+   "start": 3.02,
+   "end": 5.245,
+   "loop": false
+  },
+  "trip_charge": {
+   "start": 5.275,
+   "end": 7.7,
+   "loop": false
+  },
+  "trip_flake": {
+   "start": 7.73,
+   "end": 8.455,
+   "loop": false
+  },
+  "trip_torch": {
+   "start": 8.485,
+   "end": 9.36,
+   "loop": false
+  },
+  "trip_wall": {
+   "start": 9.39,
+   "end": 10.465,
+   "loop": false
+  },
+  "run_gong": {
+   "start": 10.495,
+   "end": 13.32,
+   "loop": false
+  },
+  "run_hunt": {
+   "start": 13.35,
+   "end": 16.075,
+   "loop": false
+  },
+  "run_snuff": {
+   "start": 16.105,
+   "end": 16.83,
+   "loop": false
+  },
+  "run_worms": {
+   "start": 16.86,
+   "end": 17.485,
+   "loop": false
+  },
+  "run_worms_2": {
+   "start": 17.515,
+   "end": 18.14,
+   "loop": false
+  },
+  "run_worms_3": {
+   "start": 18.17,
+   "end": 18.795,
+   "loop": false
+  },
+  "run_knock": {
+   "start": 18.825,
+   "end": 19.55,
+   "loop": false
+  },
+  "run_knock_big": {
+   "start": 19.58,
+   "end": 21.505,
+   "loop": false
+  },
+  "run_drip": {
+   "start": 21.535,
+   "end": 22.46,
+   "loop": false
+  },
+  "run_drip_2": {
+   "start": 22.49,
+   "end": 23.415,
+   "loop": false
+  },
+  "run_drip_3": {
+   "start": 23.445,
+   "end": 24.37,
+   "loop": false
+  }
+ }
+}
