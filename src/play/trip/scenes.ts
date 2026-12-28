@@ -152,6 +152,8 @@ const MOONPALE: Hue = [0xf6f8ff, 0x8e9cba];
 const DUNESAND: Hue = [0xcabfa6, 0x5e5546];
 const SANDDIM: Hue = [0x948a76, 0x3e372c];
 const SANDFAR: Hue = [0x6e6656, 0x2a251d];
+/** 모래빛 획의 가장자리: 모래빛 바닥에 묻히지 않게 밑에 한 겹 깐다 */
+const SANDRIM: Hue = [0x1d1a22, 0x0d0b11];
 const DRYOCHRE: Hue = [0xc88e50, 0x5c381c];
 const WORNSTONE: Hue = [0xc8bca4, 0x5a5042];
 const DRYBONE: Hue = [0xf2ead6, 0x8c7e64];
@@ -3927,9 +3929,16 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     spray(n, [DOT, FLAKE], DUNESAND, x, y, { big: [8, 22], g: 1500, ms: [380, 820], ...o, art: 'bits' });
   };
   /** 모래가 바닥에서 부채꼴로 솟는다 */
-  const spout = (hue: Hue, x: number, y: number, w: number, h: number, o: { wait?: number; ms?: number; a?: number; turn?: number } = {}) => put('upburst', hue, { x, y, foot: 0.97, w, h, flip: Math.random() < 0.5, turn: o.turn ?? 0, ms: o.ms ?? 520, wait: o.wait, a: o.a, grow: [0.5, 1.12], fade: [0.02, 0.45], cover: 1, dry: 0.4 });
+  const spout = (hue: Hue, x: number, y: number, w: number, h: number, o: { wait?: number; ms?: number; a?: number; turn?: number } = {}) => {
+    const one = { x, y, foot: 0.97, flip: Math.random() < 0.5, turn: o.turn ?? 0, ms: o.ms ?? 520, wait: o.wait, grow: [0.5, 1.12] as [number, number], fade: [0.02, 0.45] as [number, number], cover: 1, dry: 0.4 };
+    put('upburst', SANDRIM, { ...one, w: w * 1.1 + 6, h: h * 1.05 + 6, a: (o.a ?? 1) * 0.85 });
+    put('upburst', hue, { ...one, w, h, a: o.a });
+  };
   /** 바람에 실린 모래 획 하나 */
-  const gust1 = (hue: Hue, a: Spot, b: Spot, w: number, o: { wait?: number; ms?: number; bow?: number; a?: number } = {}) => flow(hue, a, b, w, { art: 'sandlash', wipe: 0.42, cover: 0.95, ...o });
+  const gust1 = (hue: Hue, a: Spot, b: Spot, w: number, o: { wait?: number; ms?: number; bow?: number; a?: number } = {}) => {
+    flow(SANDRIM, a, b, w * 1.24 + 4, { art: 'sandlash', wipe: 0.42, ...o, a: (o.a ?? 1) * 0.8, cover: 1 });
+    flow(hue, a, b, w, { art: 'sandlash', wipe: 0.42, cover: 0.95, ...o });
+  };
   const dusk = (x: number, y: number, w: number, h: number, ms: number, a = 0.76) => shade(x, y, w, h, { ms, a, hue: DUSKSAND });
   const bone = {
     /** 마른 턱이 좌우에서 번갈아 문다 */
@@ -4116,7 +4125,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     sandgale() {
       const { W, floor } = view();
       const f = full();
-      for (const [i, y] of [0.7, 0.86].entries()) put('dunewave', i ? DUNESAND : SANDDIM, { x: W * 1.3, y: floor * y, to: [-W * 0.42, floor * (y - 0.06)], w: Math.max(W * 0.86, f), h: floor * (0.94 - i * 0.24), ms: 620, wait: i * 70, fade: [0.02, 0.3], grow: [0.94, 1.08], cover: 1 });
+      for (const [i, y] of [0.7, 0.86].entries()) for (const rim of [14, 0]) put('dunewave', rim ? SANDRIM : i ? DUNESAND : SANDDIM, { x: W * 1.3 - rim, y: floor * y - rim, to: [-W * 0.42 - rim, floor * (y - 0.06) - rim], w: Math.max(W * 0.86, f), h: floor * (0.94 - i * 0.24), ms: 620, wait: i * 70, fade: [0.02, 0.3], grow: [0.94, 1.08], cover: 1 });
       for (let i = 0; i < 6; i++) gust1(i % 3 ? DUNESAND : SANDFAR, [W * 1.2, floor * (0.08 + i * 0.16)], [-W * 0.2, floor * (0.16 + i * 0.15)], f * rnd(0.12, 0.24), { wait: i * 34, bow: rnd(-0.06, 0.06) * floor, ms: 520 });
       rubble(18, [CLOD, STONECHIP, POTSHARD], SANDDIM, W * 0.9, floor * 0.5, { from: floor * 0.3, dir: 184, wide: 36, fast: [900, 2200], g: 260, big: [24, 70], ms: [420, 760] });
       grit1(26, W * 0.94, floor * 0.5, { from: floor * 0.3, dir: 184, wide: 40, fast: [900, 2400], g: 200 });
