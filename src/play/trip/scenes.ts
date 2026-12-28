@@ -86,6 +86,10 @@ const UMBRA: Hue = [0x56617c, 0x10141f];
 const MIST: Hue = [0x3a475f, 0x182030];
 /** 쇠가 부딪히는 흰 불꽃 */
 const GLARE: Hue = [0xfffaf0, 0xb4ac98];
+/** 별이 떨어진 자리의 금과 재 */
+const ASHEN: Hue = [0xe2e9f7, 0x55607a];
+/** 얇고 어두운 낡은 고리 */
+const TARNISH: Hue = [0xc2a468, 0x3a2e1c];
 /** 별 아래의 어둠 */
 const VOID: Hue = [0x05070e, 0x030409];
 /** 밤 들판에서 뒤에 까는 어둠 */
@@ -1834,36 +1838,81 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   const dust = (n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: Parameters<typeof spray>[5] = {}) => spray(n, bit, hue, x, y, { art: 'dust', big: [26, 66], ms: [320, 680], ...o });
   const nova = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number; spin?: number; turn?: number } = {}) => put('nova', hue, { x, y, w, h: w, ms: o.ms ?? 380, wait: o.wait, a: o.a, turn: o.turn ?? 0, spin: o.spin ?? 0, grow: [0.3, 1.1], fade: [0, 0.55], cover: 0.3 });
   const crater = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number; flat?: number } = {}) => put('crater', hue, { x, y, w, h: w * (o.flat ?? 1), ms: o.ms ?? 420, wait: o.wait, a: o.a, turn: o.flat ? 0 : rnd(0, 360), grow: [0.5, 1.12], fade: [0, 0.4], cover: 0.85 });
-  const gear = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; h?: number; a?: number; spin?: number; turn?: number; grow?: [number, number] } = {}) => put('dial', hue, { x, y, w, h: o.h ?? w, ms: o.ms ?? 520, wait: o.wait, a: o.a, turn: o.turn ?? rnd(0, 360), spin: o.spin ?? 220, grow: o.grow ?? [0.6, 1.1], fade: [0.06, 0.4], cover: 0.7 });
+  const gear = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; h?: number; a?: number; spin?: number; turn?: number; grow?: [number, number]; cover?: number } = {}) => put('dial', hue, { x, y, w, h: o.h ?? w, ms: o.ms ?? 520, wait: o.wait, a: o.a, turn: o.turn ?? rnd(0, 360), spin: o.spin ?? 220, grow: o.grow ?? [0.6, 1.1], fade: [0.06, 0.4], cover: o.cover ?? 0.7 });
   /** 바늘처럼 가는 별빛 한 줄 */
   const needle = (x: number, y: number, tx: number, ty: number, h: number, o: { wait?: number; ms?: number; wipe?: number; a?: number; hue?: Hue } = {}) => line(o.hue ?? STARLIT, x, y, tx, ty, h, { art: 'needle', ...o });
   /** 휘어 날아가는 별의 꼬리: a에서 c 쪽으로 휘어 b에 닿는다. pull이 클수록 늦게 떠나 빨리 닿는다 */
   function trail(hue: Hue, a: Spot, c: Spot, b: Spot, w: number, o: { ms: number; wait?: number; long?: number; pull?: number; a?: number; cover?: number }) {
     const { ms, wait, long = 0.5, pull = 1.7 } = o;
-    put('tail', hue, {
-      x: 0, y: 0, w, ms: ms / 0.84, wait, a: o.a, fade: [0.04, 0.16], cover: o.cover ?? 0.4,
-      path: (u, t) => {
-        const go = Math.min(1, t / 0.84);
-        const left = 1 - Math.max(0, (t - 0.84) / 0.16);
-        const e = Math.max(0, go ** pull - (1 - u) * long * left * Math.min(1, go * 2 + 0.15));
-        const q = 1 - e;
-        return [a[0] * q * q + 2 * c[0] * q * e + b[0] * e * e, a[1] * q * q + 2 * c[1] * q * e + b[1] * e * e];
-      },
-    });
+    // 넓은 꼬리는 한 장을 굽히지 않고 길이가 다른 가닥으로 나눈다: 머리에서 모이고 끝에서 찢어진다
+    const n = w > 40 ? 5 : 1;
+    for (let i = 0; i < n; i++) {
+      const s = n > 1 ? i / 2 - 1 : 0;
+      const len = long * (1 - Math.abs(s) * 0.35);
+      put(n > 1 && s ? 'needle' : 'tail', hue, {
+        x: 0, y: 0, w: n > 1 ? w * (0.62 - Math.abs(s) * 0.24) : w, ms: ms / 0.84, wait, a: o.a, fade: [0.04, 0.16], cover: o.cover ?? 0.4,
+        path: (u, t) => {
+          const go = Math.min(1, t / 0.84);
+          const left = 1 - Math.max(0, (t - 0.84) / 0.16);
+          const e = Math.max(0, go ** pull - (1 - u) * len * left * Math.min(1, go * 2 + 0.15));
+          const q = 1 - e;
+          const dx = (c[0] - a[0]) * q + (b[0] - c[0]) * e;
+          const dy = (c[1] - a[1]) * q + (b[1] - c[1]) * e;
+          const off = (s * w * (0.1 + 0.45 * (1 - u))) / (Math.hypot(dx, dy) || 1);
+          return [a[0] * q * q + 2 * c[0] * q * e + b[0] * e * e - dy * off, a[1] * q * q + 2 * c[1] * q * e + b[1] * e * e + dx * off];
+        },
+      });
+    }
   }
-  /** 하늘을 크게 도는 별: a에서 c와 d 쪽으로 휘어 b에 닿는다. 떠나기 전부터 끌던 꼬리가 뒤로 곧게 이어진다 */
-  function loop(hue: Hue, a: Spot, c: Spot, d: Spot, b: Spot, w: number, ms: number, long: number, cover = 0.5) {
-    put('tail', hue, {
-      x: 0, y: 0, w, ms: ms / 0.86, fade: [0.03, 0.14], cover,
+  /** 네 점으로 휜 길. 0보다 앞은 곧게 이어진다 */
+  const curve = (a: Spot, c: Spot, d: Spot, b: Spot) => (e: number): Spot => {
+    if (e < 0) return [a[0] + (c[0] - a[0]) * 3 * e * 0.4, a[1] + (c[1] - a[1]) * 3 * e * 0.4];
+    const q = 1 - e;
+    const mix = (i: 0 | 1) => a[i] * q ** 3 + 3 * c[i] * q * q * e + 3 * d[i] * q * e * e + b[i] * e ** 3;
+    return [mix(0), mix(1)];
+  };
+  /** 길을 따라 날아가는 별: 앞의 또렷한 머리와, 저마다 길이가 다른 가는 가닥 여럿. 가닥은 머리에서 모이고 끝으로 갈수록 벌어져 찢어진다 */
+  function meteor(P: (e: number) => Spot, w: number, ms: number, long: number, n = 9) {
+    const END = 0.86;
+    const go = (t: number) => Math.min(1, t / END) ** 1.35;
+    /** 길 위의 자리와 가는 쪽 */
+    const on = (e: number) => {
+      const [x, y] = P(e);
+      const [x1, y1] = P(e + 0.012);
+      const d = Math.hypot(x1 - x, y1 - y) || 1;
+      return [x, y, (x1 - x) / d, (y1 - y) / d];
+    };
+    for (let i = 0; i < n; i++) {
+      const s = n > 1 ? (i / (n - 1)) * 2 - 1 : 0;
+      const len = long * (1 - Math.abs(s) * 0.5) * rnd(0.7, 1.1);
+      const lag = rnd(0, 0.012) + Math.abs(s) * 0.012;
+      put('needle', i % 3 === 1 ? MOONLIT : STARLIT, {
+        x: 0, y: 0, w: w * (0.3 - Math.abs(s) * 0.16), ms: ms / END, fade: [0.03, 0.14], cover: 0.35, a: 1 - Math.abs(s) * 0.35,
+        path: (u, t) => {
+          const back = 1 - Math.max(0, (t - END) / (1 - END));
+          const [x, y, dx, dy] = on(go(t) - lag - (1 - u) * len * back);
+          const off = s * w * (0.16 + 0.5 * (1 - u) ** 0.8);
+          return [x - dy * off, y + dx * off];
+        },
+      });
+    }
+    // 머리: 길을 보고 도는 작은 별
+    const head = (art: 'dust' | 'halo', hue: Hue, z: number, a: number) => put(art, hue, {
+      ...(art === 'dust' ? { n: TAILLET } : {}), x: 0, y: 0, w: z, ms: (ms / END) * 0.9, fade: [0.03, 0.05], a, cover: art === 'dust' ? 0.9 : 0.1,
       path: (u, t) => {
-        const go = Math.min(1, t / 0.86);
-        const e = go ** 1.35 - (1 - u) * long * (1 - Math.max(0, (t - 0.86) / 0.14));
-        if (e < 0) return [a[0] + (c[0] - a[0]) * 3 * e * 0.4, a[1] + (c[1] - a[1]) * 3 * e * 0.4];
-        const q = 1 - e;
-        const mix = (i: 0 | 1) => a[i] * q ** 3 + 3 * c[i] * q * q * e + 3 * d[i] * q * e * e + b[i] * e ** 3;
-        return [mix(0), mix(1)];
+        const [x, y, dx, dy] = on(go(t * 0.9));
+        const k = (u - (art === 'dust' ? 0.8 : 0.5)) * z;
+        return [x + dx * k, y + dy * k];
       },
     });
+    head('halo', MOONLIT, w * 1.7, 0.5);
+    head('dust', STARLIT, w * 1.25, 1);
+    // 지나간 자리에 남는 부스러기
+    for (let i = 0; i < 16; i++) {
+      const t = i / 16;
+      const [x, y] = P(t ** 1.35);
+      dust(1, i % 3 ? SPARK : CHIP, MOONLIT, x, y, { fast: [20, 160], g: 260, wait: t * ms, big: [10, 30], ms: [260, 520] });
+    }
   }
   /** 무거운 것이 바닥을 때린다 */
   function thump(hue: Hue, x: number, z: number, wait: number) {
@@ -2184,54 +2233,57 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       for (let i = 0; i < 3; i++) needle(at[0] + (i - 1) * 30, at[1] - 20, b[0] + (i - 1) * 60, b[1], 46, { wait: ms * (0.5 + i * 0.1), ms: ms * 0.8, wipe: 0.35, hue: MOONLIT });
       nova(STARLIT, ...b, z * 0.95, { wait: ms - 10, ms: 460 });
       crater(MOONLIT, b[0], b[1] - z * 0.1, z * 0.95, { wait: ms, ms: 620 });
-      crater(GLARE, ...b, z * 1.1, { wait: ms, ms: 520, flat: 0.4 });
-      for (let i = 0; i < 3; i++) wave(i % 2 ? MOONLIT : DUST, b[0], floor * 0.95, W * (0.9 + i * 0.35), { wait: ms + i * 80, ms: 720 });
+      crater(ASHEN, ...b, z * 1.1, { wait: ms, ms: 520, flat: 0.4 });
+      for (let i = 0; i < 3; i++) wave(i % 2 ? MOONLIT : ASHEN, b[0], floor * 0.95, W * (0.9 + i * 0.35), { wait: ms + i * 80, ms: 720 });
       for (const s of [-1, 1]) {
-        put('crack', GLARE, { x: b[0] + s * z * 0.42, y: floor * 0.95, w: z, h: z * 0.3, flip: s < 0, ms: 1100, wait: ms, fade: [0, 0.5], cover: 1 });
+        put('crack', ASHEN, { x: b[0] + s * z * 0.42, y: floor * 0.95, w: z, h: z * 0.3, flip: s < 0, ms: 1100, wait: ms, fade: [0, 0.5], cover: 1 });
         for (let i = 0; i < 2; i++) smoke(SLATE, b[0] + s * W * (0.18 + i * 0.22), floor * 0.85, z * 0.5, { wait: ms + 30 + i * 50, ms: 1100, vx: s * 150, vy: -90, cover: 1, a: 0.85 });
       }
       dust(34, [CHIP, SPARK], MOONLIT, b[0], b[1] - 10, { dir: -90, wide: 160, fast: [600, 1900], g: 1700, wait: ms, big: [32, 92], ms: [600, 1100] });
-      drift(18, [EMBER, ASH], GLARE, { x: b[0], y: floor * 0.8, w: W * 0.8, h: floor * 0.3 }, { vy: [-420, -120], wait: ms + 60 });
+      drift(5, EMBER, OLDGOLD, { x: b[0], y: floor * 0.85, w: W * 0.5, h: floor * 0.2 }, { vy: [-360, -120], wait: ms + 80, big: [10, 20] });
+      drift(16, ASH, ASHEN, { x: b[0], y: floor * 0.8, w: W * 0.8, h: floor * 0.3 }, { vy: [-420, -120], wait: ms + 60 });
     },
-    /** 별자리의 빛이 떨어지던 별을 붙들어 하늘에서 크게 꺾고, 부른 적에게 꽂는다. ms는 꽂히는 때 */
-    swerved(stars: Spot[], at: Spot, b: Box, ms: number) {
+    /** 별자리의 빛이 떨어지던 별을 붙들어 하늘에서 크게 꺾고, 부른 적에게 꽂는다. ms는 꽂히는 때, skyline은 서 있는 것들의 맨 위 */
+    swerved(stars: Spot[], at: Spot, b: Box, ms: number, skyline: number) {
       const { W, floor } = view();
       const s = Math.max(240, size(b) * 1.2);
-      // 오른쪽 하늘에서 떨어지다가 별자리의 빛에 붙들려 왼쪽 하늘로 크게 돌아 나온다
-      const c: Spot = [W * 0.12, floor * 1.25];
-      const d: Spot = [-W * 0.42, -floor * 1.05];
-      const e = 0.3;
-      const held: Spot = [0, 1].map((i) => at[i] * (1 - e) ** 3 + 3 * c[i] * (1 - e) ** 2 * e + 3 * d[i] * (1 - e) * e * e + [b.x, b.y][i] * e ** 3) as Spot;
+      // 모두의 머리 위를 스쳐 지나 왼쪽 하늘 밖으로 크게 돌고, 맞을 적의 바로 위에서 내리꽂힌다
+      const P = curve(at, [W * 0.08, Math.max(40, skyline) * 1.3], [b.x - W * 0.3, -floor * 0.85], [b.x, b.y]);
+      const held = P(0.24);
       shade(W / 2, floor * 0.45, W * 1.3, floor * 1.2, { ms: ms + 560, a: 0.6, hue: VOID });
-      loop(MOONLIT, at, c, d, [b.x, b.y], 130, ms, 0.34, 0.6);
-      loop(STARLIT, at, c, d, [b.x, b.y], 62, ms, 0.24);
+      meteor(P, Math.min(110, W * 0.17), ms, 0.36);
       stars.forEach(([x, y], i) => {
-        for (const h of [40, 18]) needle(x, y, held[0], held[1], h, { wait: ms * 0.2 + i * 26, ms: ms * 0.5, wipe: 0.3 });
+        for (const h of [34, 16]) needle(x, y, held[0], held[1], h, { wait: ms * 0.18 + i * 26, ms: ms * 0.5, wipe: 0.3 });
       });
-      nova(STARLIT, ...held, 240, { wait: ms * 0.36, ms: 380 });
-      dust(12, SPARK, STARLIT, ...held, { fast: [120, 520], g: 200, wait: ms * 0.38, big: [18, 44] });
+      nova(STARLIT, ...held, 110, { wait: ms * 0.32, ms: 300 });
+      dust(10, SPARK, STARLIT, ...held, { dir: -100, wide: 150, fast: [120, 460], g: 60, wait: ms * 0.34, big: [14, 34] });
       nova(STARLIT, b.x, b.y, s * 1.35, { wait: ms - 10, ms: 480 });
       crater(MOONLIT, b.x, b.y, s * 1.15, { wait: ms, ms: 560 });
-      crater(GLARE, b.x, b.y + b.h * 0.1, s * 0.8, { wait: ms + 30, ms: 440 });
+      crater(ASHEN, b.x, b.y + b.h * 0.1, s * 0.8, { wait: ms + 30, ms: 440 });
       wave(MOONLIT, b.x, footOf(b), s * 1.9, { wait: ms + 20, ms: 620 });
       dust(30, [CHIP, SPARK], STARLIT, b.x, b.y, { fast: [500, 1700], g: 1100, wait: ms, big: [30, 84] });
       for (const q of [-1, 1]) smoke(SLATE, b.x + q * s * 0.3, b.y + b.h * 0.3, s * 0.6, { wait: ms + 40, vx: q * 110, cover: 1 });
     },
     /** 시계가 거꾸로 돌고, 흩어진 조각과 상처가 몸으로 되돌아간다 */
-    rewound(by: Box, b: Box, ms: number) {
+    rewound(by: Box, b: Box, ms: number, little: boolean) {
       const s = size(b);
+      if (little) {
+        // 되찾을 것이 없었다: 작은 고리 하나가 반 바퀴 돌고 만다
+        gear(TARNISH, b.x, b.y, s * 0.6, { ms: ms + 120, spin: -300, grow: [1.1, 0.8], a: 0.5, cover: 0.2 });
+        dust(5, GRAIN, SAND, b.x, b.y, { fast: [60, 200], g: 200, big: [14, 28] });
+        return;
+      }
       if (by !== b) trail(SAND, [by.x, by.y - by.h * 0.2], [(by.x + b.x) / 2, Math.min(by.y, b.y) - s * 0.7], [b.x, b.y], 46, { ms: ms * 0.6, long: 0.8 });
       shade(b.x, b.y, s * 1.3, s * 1.3, { ms: ms + 200, a: 0.55, hue: VOID });
-      gear(OLDGOLD, b.x, b.y, s * 1.25, { ms: ms + 160, spin: -340, grow: [1.15, 0.9], a: 0.8 });
-      gear(BRASS, b.x, b.y, s * 0.75, { ms: ms + 60, spin: 420, grow: [1.2, 0.8], a: 0.6, wait: 40 });
-      put('sand', SAND, { x: b.x, y: b.y + b.h * 0.1, w: s * 1.5, h: s * 1.1, ms, spin: -420, grow: [1.3, 0.5], fade: [0.15, 0.2], cover: 0.6, a: 0.8 });
+      gear(TARNISH, b.x, b.y, s * 1.3, { ms: ms + 160, spin: -340, grow: [1.15, 0.95], a: 0.75, cover: 0.3 });
+      put('sand', SAND, { x: b.x, y: b.y + b.h * 0.1, w: s * 1.5, h: s * 1.1, ms, spin: -420, grow: [1.3, 0.6], fade: [0.15, 0.25], cover: 0.25, a: 0.45 });
       for (let i = 0; i < 26; i++) {
         const a = rnd(0, Math.PI * 2);
         const d = s * rnd(0.6, 1.15);
         const w = rnd(22, 56);
         put('dust', i % 3 ? OLDGOLD : STONE, { n: one([CHIP, STRIP, COG, SPARK]), x: b.x + Math.cos(a) * d, y: b.y + Math.sin(a) * d * 0.9, to: [b.x + Math.cos(a) * s * 0.12, b.y + Math.sin(a) * s * 0.16], pull: true, bow: d * 0.4, w, h: w, ms: ms * rnd(0.55, 0.95), wait: rnd(0, ms * 0.25), turn: rnd(0, 360), spin: -500, fade: [0.25, 0.1], cover: 0.9 });
       }
-      nova(OLDGOLD, b.x, b.y, s * 0.9, { wait: ms * 0.86, ms: 360 });
+      nova(OLDGOLD, b.x, b.y, s * 0.5, { wait: ms * 0.86, ms: 300 });
     },
     /** 되감기가 끊겼다: 톱니가 걸려 덜컥이다가 깨진다 */
     jammed(b: Box) {

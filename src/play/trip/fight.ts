@@ -482,7 +482,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 되감는 적의 몸 뒤에서 도는 낡은 고리 */
   const dial = star ? `<i class="dial" style="background-image:url(${src('dial')})"></i>` : '';
   /** 하늘: 마지막 차례의 옅은 물듦, 떨어지는 별과 남은 차례, 별자리 */
-  const HEAVEN = star ? `<div class="gloam"></div><div class="comet" aria-hidden="true"><i style="background-image:url(${src('starfall')})"></i></div><div class="omened-by" role="status"></div><div class="sign" role="status"></div>` : '';
+  const HEAVEN = star ? `<div class="gloam"></div><div class="comet" aria-hidden="true" style="--hx:${Art.starfall[0]};--hy:${Art.starfall[1]};--lean:${Art.starfall[2]}deg"><i style="background-image:url(${src('starfall')})"></i></div><div class="omened-by" role="status"></div><div class="sign" role="status"></div>` : '';
   /** 갈라진 몸은 좌우를 뒤집고 조금 작다. 이어 하기에서도 같은 종류의 앞 번호가 있으면 그렇게 선다 */
   const twin = (i: number) => prism && kindOf(i).split && f0.foes.some((e, k) => k < i && e.kind === f0.foes[i].kind);
   const lordly = (i: number) => boss && i === chief;
@@ -708,11 +708,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 떨어지는 별: 남은 차례가 적을수록 크고 꼬리가 길다. 다음에 떨어지면 하늘이 옅게 물든다 */
   function drawComet(c: { n: number; in: number } | null) {
+    const was = cometEl.classList.contains('on');
     flag(cometEl, 'on', c);
     flag(cometEl, 'close', c && c.in <= 1);
     flag(gloam, 'on', c && c.in <= 1);
     flag(dueEl, 'on', c);
-    if (c) set(dueEl, `<b>−${c.n}</b><span>${c.in}차례</span>`);
+    if (!c) return;
+    set(dueEl, `<b>−${c.n}</b><span>${c.in}차례</span>`);
+    hang(!was);
   }
   function drawSky() {
     const s = R.over ? null : R.sky();
@@ -726,9 +729,65 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   });
   /** 떨어지는 별의 머리 */
   const cometAt = (): [number, number] => {
-    const b = boxOf(cometEl.firstElementChild!);
-    return [b.x - b.w * 0.36, b.y + b.h * 0.36];
+    const b = boxOf(cometEl);
+    return [b.x, b.y];
   };
+  type Rect = readonly [number, number, number, number];
+  /** 떨어지는 별이 비켜 갈 것: 오른쪽 위의 단추, 별자리, 할 일, 적의 몸. 활을 당긴 군주의 등 뒤는 망토의 어깨부터다 */
+  function crowdOf(W: number): Rect[] {
+    const o = field.getBoundingClientRect();
+    const rect = (el: Element, x = 0, y = 0): Rect => {
+      const r = el.getBoundingClientRect();
+      return [r.left - o.left - x, r.top - o.top - y, r.right - o.left + x, r.bottom - o.top + y];
+    };
+    const list: Rect[] = [[W - 104, -40, W + 40, 54], rect(signEl, 4, 2)];
+    foes.forEach((b, i) => {
+      if (R.fight!.foes[i].hp <= 0) return;
+      const [x0, y0, x1, y1] = rect($('.art', b));
+      const up = (y1 - y0) * float(i);
+      const w = x1 - x0;
+      if (rider && i === chief) list.push([x0, y0, x0 + w * 0.55, y1], [x0 + w * 0.55, y0 + (y1 - y0) * 0.17, x1, y1]);
+      else list.push([x0 + w * 0.06, y0 - up, x1 - w * 0.06, y1 - up]);
+      const p = planOf(i);
+      if (p.childElementCount) list.push(rect(p, 18, p.classList.contains('big') ? 24 : 18));
+    });
+    if (boss) list.push(rect($('.lordbar'), 20, 10));
+    return list;
+  }
+  /** 별이 걸릴 빈 하늘을 고른다: 머리와 왼쪽의 숫자가 아무것에도 가리지 않는 곳 가운데 오른쪽 위. 지금 자리가 비어 있으면 그대로 둔다 */
+  let hung: [number, number] | null = null;
+  function hang(anew = false) {
+    const W = field.clientWidth;
+    const H = field.clientHeight;
+    const cs = parseFloat(getComputedStyle(cometEl).getPropertyValue('--cs'));
+    const r = cs * 0.17;
+    const [lw, lh] = [dueEl.offsetWidth, dueEl.offsetHeight];
+    const block = crowdOf(W);
+    const gap = (x: number, y: number) => {
+      let m = 40;
+      for (const [x0, y0, x1, y1] of block) {
+        m = Math.min(m, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) - r);
+        const lx = x - r - 8;
+        m = Math.min(m, Math.max(x0 - lx, lx - lw - x1, y0 - y - lh / 2, y - lh / 2 - y1));
+      }
+      return m;
+    };
+    if (!anew && hung && gap(...hung) >= 0) return;
+    let best = -Infinity;
+    for (let x = W - r - 14; x > W * 0.3; x -= 8)
+      for (let y = r + 6; y < H * 0.5; y += 6) {
+        const n = Math.min(gap(x, y), 14) * 4 - (Math.abs(x - (W - cs * 0.62)) / W) * 80 - (y / H) * 20;
+        if (n > best) {
+          best = n;
+          hung = [x, y];
+        }
+      }
+    const [x, y] = hung!;
+    cometEl.style.left = `${Math.round(x)}px`;
+    cometEl.style.top = `${Math.round(y)}px`;
+    dueEl.style.left = `${Math.round(x - r - 8 - lw)}px`;
+    dueEl.style.top = `${Math.round(y - lh / 2)}px`;
+  }
   /** 별자리가 하나씩 떠오르고 줄이 이어진다 */
   function rises() {
     cue('trip_sign');
@@ -918,7 +977,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       return;
     }
     // 별자리가 뜨는 하늘 한 줄은 비워 둔다
-    if (star) return stand(W, H - (all < 500 ? 34 : tall ? 74 : 62), tall, all < 500, art, place);
+    if (star) {
+      // 큰 일격과 되감기의 할 일은 두 줄이라 별자리와 닿지 않게 더 비운다
+      const deep = f0.foes.some((_, i) => kindOf(i).moves.some((m) => m.t === 'big' || (m.t === 'rewind' && !m.ally)));
+      return stand(W, H - (all < 500 ? 34 : tall ? 74 : 62) - (deep && all >= 500 ? (tall ? 12 : 28) : 0), tall, all < 500, art, place);
+    }
     if (prism || storm) return stand(W, H, tall, all < 500, art, place);
     const n = elite ? 2 : f0.foes.length;
     const [mw, mh] = (tall ? TALL_ROOM : WIDE_ROOM)[n - 1];
@@ -1715,6 +1778,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     let heavy = false;
     let raked = false;
     let bigSwing = false;
+    let fell = false;
     /** 머리가 여럿인 적이 여러 번 무는 중이면 몇 번째인지, 아니면 -1 */
     let bites = -1;
     let cheered = false;
@@ -2132,6 +2196,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           }
           pop(spot, e.n || '막음', e.n ? 'bad' : 'word', e.n ? (e.n >= hero(e.who).max * 0.3 ? 62 : 46) : 26);
           hpBar(who!, e.hp, hero(e.who).max, String(e.hp));
+          // 떨어진 별은 하나가 모두를 친다: 세 사람의 피해가 한 순간에 나온다
+          if (fell && ev[at + 1]?.e === 'hurt') break;
+          fell = false;
           await wait(130);
           break;
         case 'heal':
@@ -2528,7 +2595,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           window.setTimeout(() => !gone() && cue('trip_swerve'), to && !hurry ? SWERVE_MS - 460 : 0);
           drawComet(null);
           if (to) {
-            to.heaven.swerved(starsAt(), from, box, SWERVE_MS);
+            // 붙들리는 곳은 서 있는 모든 몸과 할 일보다 위의 하늘이다
+            const o = field.getBoundingClientRect().top - top.getBoundingClientRect().top;
+            const skyline = Math.min(...foes.flatMap((b, i) => (b.classList.contains('down') ? [] : [artBox(i).y - artBox(i).h / 2, planOf(i).getBoundingClientRect().top - field.getBoundingClientRect().top + o])));
+            to.heaven.swerved(starsAt(), from, box, SWERVE_MS, skyline);
             spotlight([foe!], SWERVE_MS + 500);
             await wait(SWERVE_MS);
           } else fx(spot, 'star');
@@ -2576,7 +2646,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           vfx?.hold(FEEL.lord.stop, PEAK_MS);
           quake('lord');
           punch({ x: app.clientWidth / 2, y: field.clientHeight * 0.9 }, 'lord', PEAK_MS);
-          if (raked) anim($('.hurt', top), [{ opacity: 0.9 }, { opacity: 0 }], 620);
+          fell = true;
           foes.forEach((b, i) => alive(i) && anim($('.art', b), [{ transform: 'translateY(-9px) scale(.99, 1.02)' }, { transform: 'translateY(4px) scale(1.02, .97)', offset: 0.5 }, STILL], 420));
           await wait(150);
           break;
@@ -2587,19 +2657,21 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           const box = mine ? by : artBox(e.i);
           cue('trip_rewind');
           if (!mine) timed($('.art', foes[e.by]), [STILL, { transform: 'translateY(-10px) scale(1.03) rotate(-2deg)', offset: 0.35 }, { transform: 'translateY(-10px) scale(1.03) rotate(-2deg)', offset: 0.7 }, STILL], REWIND_MS);
-          stage()?.heaven.rewound(by, box, REWIND_MS);
+          // 되찾은 것이 없으면 짧고 작게 끝낸다
+          const span = e.n ? REWIND_MS : 300;
+          stage()?.heaven.rewound(by, box, span, !e.n);
           if (!stage()) fx(spot, 'heal');
           foe!.classList.add('winding', 'turning');
           // 맞던 몸짓이 거꾸로 지나간다
-          timed(art, [STILL, { transform: 'translateX(8px) skewX(3deg)', offset: 0.16 }, { transform: 'translateX(-10px) skewX(-4deg) scale(1.02, .98)', offset: 0.34 }, { transform: 'translateX(9px) skewX(3deg)', offset: 0.52 }, { transform: 'translateX(-6px) skewX(-2deg)', offset: 0.7 }, { transform: 'scale(1.03, 1.04)', offset: 0.88 }, STILL], REWIND_MS + 120);
-          await wait(REWIND_MS * 0.4);
+          if (e.n) timed(art, [STILL, { transform: 'translateX(8px) skewX(3deg)', offset: 0.16 }, { transform: 'translateX(-10px) skewX(-4deg) scale(1.02, .98)', offset: 0.34 }, { transform: 'translateX(9px) skewX(3deg)', offset: 0.52 }, { transform: 'translateX(-6px) skewX(-2deg)', offset: 0.7 }, { transform: 'scale(1.03, 1.04)', offset: 0.88 }, STILL], REWIND_MS + 120);
+          await wait(span * 0.4);
           hpBar(bodyOf(e.i), e.hp, max(e.i), String(e.hp));
-          await wait(REWIND_MS * 0.55);
+          await wait(span * 0.55);
           foe!.classList.remove('winding', 'turning');
           foes[e.by].classList.remove('winding');
           $('.again', bodyOf(e.i)).classList.remove('on');
           if (e.n) pop(spot, `+${e.n}`, 'good', 46);
-          await wait(240);
+          await wait(e.n ? 240 : 60);
           break;
         }
         case 'open':
