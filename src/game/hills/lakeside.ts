@@ -119,6 +119,9 @@ export const LAKESIDE: HillMap = {
   rails: [
     ['rd_rail_white', [[29, 2], [30, 2], [30, 3], [30, 4], [31, 4], [32, 4]]],
   ],
+  buildings: [
+    { sprite: 'cabin', x: 1, y: 22, w: 4, d: 4, name: '호숫가 오두막', door: { to: 'lm_lakeside', face: 'x', at: 2 } },
+  ],
   props: [
     // 앞 배치에서 옮긴 것
     { sprite: 'work-boat', x: 15, y: 23, w: 2, d: 1 },
@@ -127,7 +130,6 @@ export const LAKESIDE: HillMap = {
     { sprite: 'smithy-barrel', x: 15, y: 20, w: 1, d: 1 },
     { sprite: 'work-rodrack', x: 16, y: 18, w: 1, d: 1 },
     { sprite: 'work-bench', x: 15, y: 17, w: 2, d: 1 },
-    { sprite: 'cabin', x: 1, y: 22, w: 4, d: 4 },
     { sprite: 'work-dryrack', x: 4, y: 26, w: 2, d: 1 },
     { sprite: 'work-firewood', x: 5, y: 23, w: 1, d: 1 },
     { sprite: 'farm-well', x: 6, y: 19, w: 1, d: 1 },

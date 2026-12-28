@@ -184,6 +184,9 @@ export const SNOWFIELD: HillMap = {
     ['rd_rail_rope', [[33, 4], [33, 5], [33, 6], [33, 7], [33, 8]]],
     ['rd_rail_rope', [[24, 40], [25, 40], [26, 40], [27, 40], [28, 40]]],
   ],
+  buildings: [
+    { sprite: 'cabin-x', x: 48, y: 24, w: 4, d: 4, name: '눈 산장', door: { to: 'lm_snowfield', face: 'x', at: 1 } },
+  ],
   props: [
     // 언 연못의 얼음낚시 자리
     { sprite: 'work-rodrack', x: 36, y: 21, w: 1, d: 1 },
@@ -191,7 +194,6 @@ export const SNOWFIELD: HillMap = {
     { sprite: 'camp/stump', x: 34, y: 24, w: 1, d: 1 },
     { sprite: 'camp/stump', x: 33, y: 21, w: 1, d: 1 },
     // 산장
-    { sprite: 'cabin-x', x: 48, y: 24, w: 4, d: 4 },
     { sprite: 'work-logpile-x', x: 52, y: 26, w: 1, d: 2 },
     { sprite: 'work-firewood', x: 52, y: 28, w: 1, d: 1 },
     { sprite: 'work-stump', x: 51, y: 29, w: 1, d: 1 },

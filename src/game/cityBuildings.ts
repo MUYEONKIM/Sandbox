@@ -35,8 +35,8 @@ export function hillBuildings(id: MapId | string): HillBuilding[] {
 export function doorSpot({ x, y, w, d, door }: HillBuilding) {
   if (!door) return null;
   return door.face === 'y'
-    ? { front: { x: x + door.at, y: y + d }, walkIn: { dx: 0, dy: -1 } }
-    : { front: { x: x + w, y: y + door.at }, walkIn: { dx: -1, dy: 0 } };
+    ? { front: { x: x + door.at, y: y + d + (door.gap ?? 0) }, walkIn: { dx: 0, dy: -1 } }
+    : { front: { x: x + w + (door.gap ?? 0), y: y + door.at }, walkIn: { dx: -1, dy: 0 } };
 }
 
 /** 건물 문 포탈: 문 칸이 x·y, 문 앞 칸이 landing(maps.ts villageDoorPortal과 같은 꼴) */

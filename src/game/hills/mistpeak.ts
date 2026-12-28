@@ -86,6 +86,9 @@ export const MISTPEAK: HillMap = {
     ['rd_rail_rope', [[44, 11], [45, 11], [46, 11]]],
     ['rd_rail_rope', [[62, 4], [62, 5], [62, 6]]],
   ],
+  buildings: [
+    { sprite: 'land/mp-hut', x: 22, y: 25, w: 3, d: 3, name: '안개 오두막', door: { to: 'lm_mistpeak', face: 'y', at: 1 } },
+  ],
   props: [
     // 안개 속의 돌기둥
     { sprite: 'land/mp-spire-a', x: 1, y: 4, w: 2, d: 2 },
@@ -114,7 +117,6 @@ export const MISTPEAK: HillMap = {
     // 들머리 산문
     { sprite: 'land/mp-bell', x: 4, y: 15, w: 2, d: 2 },
     // 봉우리 오두막
-    { sprite: 'land/mp-hut', x: 22, y: 25, w: 3, d: 3 },
   ],
   pieces: [
   ],

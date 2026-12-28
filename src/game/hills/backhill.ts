@@ -158,6 +158,9 @@ export const BACKHILL: HillMap = {
     ['rd_rail_oak', [[15, 64]]],
     ['rd_rail_oak', [[17, 42], [18, 42]]],
   ],
+  buildings: [
+    { sprite: 'cabin', x: 36, y: 2, w: 4, d: 4, name: '뒷산 오두막', door: { to: 'lm_backhill', face: 'x', at: 0 } },
+  ],
   props: [
     // 앞 배치에서 옮긴 것
     { sprite: 'work-lantern', x: 36, y: 68, w: 1, d: 1 },
@@ -175,7 +178,6 @@ export const BACKHILL: HillMap = {
     { sprite: 'work-logpile-x', x: 31, y: 71, w: 1, d: 2 },
     { sprite: 'camp/stump', x: 30, y: 71, w: 1, d: 1 },
     { sprite: 'camp/stump', x: 28, y: 72, w: 1, d: 1 },
-    { sprite: 'cabin', x: 36, y: 2, w: 4, d: 4 },
     { sprite: 'work-logpile-x', x: 40, y: 3, w: 1, d: 2 },
     { sprite: 'work-stump', x: 35, y: 5, w: 1, d: 1 },
     { sprite: 'watchtower', x: 41, y: 20, w: 4, d: 4 },

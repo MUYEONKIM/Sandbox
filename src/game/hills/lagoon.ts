@@ -114,9 +114,11 @@ export const LAGOON: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/hut-x', x: 15, y: 28, w: 3, d: 3, name: '산호 수상집', door: { to: 'lm_lagoon', face: 'x', at: 1, gap: 1 } },
+  ],
   props: [
     // 물 위 오두막 마을
-    { sprite: 'land/hut-x', x: 15, y: 28, w: 3, d: 3 },
     { sprite: 'land/hut-x', x: 15, y: 37, w: 3, d: 3 },
     { sprite: 'land/hut-x-back', x: 38, y: 31, w: 3, d: 3 },
     { sprite: 'land/hut-x-back', x: 38, y: 41, w: 3, d: 3 },

@@ -192,9 +192,11 @@ export const MAPLEWOOD: HillMap = {
   rails: [
     ['rd_rail_oak', [[50, 27], [51, 27], [52, 27], [53, 27]]],
   ],
+  buildings: [
+    { sprite: 'cabin-x', x: 50, y: 20, w: 4, d: 4, name: '단풍 산장', door: { to: 'lm_maplewood', face: 'y', at: 2 } },
+  ],
   props: [
     // 앞 배치에서 옮긴 것
-    { sprite: 'cabin-x', x: 50, y: 20, w: 4, d: 4 },
     { sprite: 'farm-shed', x: 15, y: 50, w: 2, d: 2 },
     { sprite: 'work-logpile', x: 18, y: 50, w: 2, d: 1 },
     { sprite: 'work-logpile-x', x: 26, y: 48, w: 1, d: 2 },

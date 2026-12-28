@@ -18,6 +18,12 @@ const mush = { site: 'mush', load: () => import('./mush') };
 const tea = { site: 'tea', load: () => import('./tea') };
 const cliff = { site: 'cliff', load: () => import('./cliff') };
 const volcano = { site: 'volcano', load: () => import('./volcano') };
+const coral = { site: 'coral', load: () => import('./coral') };
+const mist = { site: 'mist', load: () => import('./mist') };
+const snow = { site: 'snow', load: () => import('./snow') };
+const maple = { site: 'maple', load: () => import('./maple') };
+const lake = { site: 'lake', load: () => import('./lake') };
+const hill = { site: 'hill', load: () => import('./hill') };
 
 export const locations: Record<string, {site: string; load: () => Promise<{script: Script; cues?: Cues}>}> = {
   sky_dome: sky,
@@ -68,4 +74,16 @@ export const locations: Record<string, {site: string; load: () => Promise<{scrip
   lm_pottery: cliff,
   lm_volcano: volcano,
   lm_records: volcano,
+  lm_lagoon: coral,
+  lm_coral: coral,
+  lm_mistpeak: mist,
+  lm_retreat: mist,
+  lm_snowfield: snow,
+  lm_ski: snow,
+  lm_maplewood: maple,
+  lm_studio: maple,
+  lm_lakeside: lake,
+  lm_fishing: lake,
+  lm_backhill: hill,
+  lm_herbs: hill,
 };

@@ -16,6 +16,12 @@ import { MUSHWOOD_ROOMS } from './lmMushwood';
 import { HOTSPRING_ROOMS } from './lmHotspring';
 import { REDCANYON_ROOMS } from './lmRedcanyon';
 import { VOLCANO_ROOMS } from './lmVolcano';
+import { LAGOON_ROOMS } from './lmLagoon';
+import { MISTPEAK_ROOMS } from './lmMistpeak';
+import { SNOWFIELD_ROOMS } from './lmSnowfield';
+import { MAPLEWOOD_ROOMS } from './lmMaplewood';
+import { LAKESIDE_ROOMS } from './lmLakeside';
+import { BACKHILL_ROOMS } from './lmBackhill';
 
 export const LANDMARK_ROOMS = {
   ...WRECKBEACH_ROOMS,
@@ -36,6 +42,12 @@ export const LANDMARK_ROOMS = {
   ...HOTSPRING_ROOMS,
   ...REDCANYON_ROOMS,
   ...VOLCANO_ROOMS,
+  ...LAGOON_ROOMS,
+  ...MISTPEAK_ROOMS,
+  ...SNOWFIELD_ROOMS,
+  ...MAPLEWOOD_ROOMS,
+  ...LAKESIDE_ROOMS,
+  ...BACKHILL_ROOMS,
 };
 
 export const isLandmarkRoom = (id: string) => Object.hasOwn(LANDMARK_ROOMS, id);
