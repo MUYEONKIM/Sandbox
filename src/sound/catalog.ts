@@ -56,7 +56,7 @@ export const SFX_SPRITES: readonly string[] = ['sfx'];
 /** 원정의 효과음 묶음. 깃발 창을 열거나 원정 맵에 들어올 때 받는다(engine.ts needTrip) */
 export const TRIP_SPRITE = 'trip';
 /** 그 지역에서만 나는 소리의 묶음. 그 지역의 갈림길 지도나 맵이 열릴 때 받는다. 두 지역에서 나는 소리는 TRIP_SPRITE에 둔다 */
-export const LAND_SPRITES: Readonly<Record<string, string>> = { marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism', cloud: 'trip_cloud', star: 'trip_star', cave: 'trip_cave' };
+export const LAND_SPRITES: Readonly<Record<string, string>> = { marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism', cloud: 'trip_cloud', star: 'trip_star', cave: 'trip_cave', abyss: 'trip_abyss', hell: 'trip_hell', bone: 'trip_dune', castle: 'trip_castle' };
 
 const STEP: SfxDef = { group: 'step', perWho: true, range: 6, othersMax: 3, vary: true };
 const GUN: SfxDef = { group: 'gun', mineMax: 2, othersMax: 6, whoGap: 40, range: 16, vary: true };
@@ -233,6 +233,49 @@ const SFX_LIST = {
   trip_flake: { max: 3, gap: 50, vary: true },
   trip_torch: { gap: 60, vary: true },
   trip_wall: { gap: 60, vary: true },
+  // 물이 조여 옴, 더 깊이 조임, 다리가 때림, 다리 내려치기, 노래, 물기, 그물, 가시, 껍데기가 맞음(trip_hit에 얹는다)
+  trip_press: ONE,
+  trip_deepen: { max: 1, duck: 0.4 },
+  trip_tentacle: { max: 2, gap: 60, vary: true },
+  trip_slam: { max: 1, duck: 1.4 },
+  trip_siren: { max: 1, duck: 0.9 },
+  trip_jaws: { gap: 60, vary: true },
+  trip_net: { gap: 60, vary: true },
+  trip_spines: { gap: 60, vary: true },
+  trip_shell: { max: 3, gap: 50, vary: true },
+  // 달군 쇠가 닿음, 쇠망치가 내려침, 빈 돌을 침, 아주 큰 망치, 사슬이 감김, 큰 도끼, 세 번 묾, 끓어 넘침, 뼈와 속이 빈 쇠가 맞음(trip_hit에 얹는다)
+  trip_brand: ONE,
+  trip_verdict: { max: 1, duck: 0.8 },
+  trip_miss: ONE,
+  trip_gavel: { max: 1, duck: 1.4 },
+  trip_chain: { gap: 60, vary: true },
+  trip_axe: { max: 1, gap: 60 },
+  trip_maw: { gap: 60, vary: true },
+  trip_boil: { gap: 60, vary: true },
+  trip_bone: { max: 3, gap: 50, vary: true },
+  trip_iron: { max: 3, gap: 50, vary: true },
+  // 발이 모래에 빠짐, 빠져나옴, 발밑이 꺼짐, 모래바람, 작은 것들이 와르르, 바닥에서 솟구침, 칼이 두 번, 돌 앞발, 크게 내려찍기, 마른 것이 맞음(trip_hit에 얹는다), 빈 모래만 꺼짐
+  trip_mire: ONE,
+  trip_unmire: { max: 2, gap: 60, vary: true },
+  trip_bury: { max: 2, gap: 80 },
+  trip_sand: { max: 1, duck: 0.6 },
+  trip_swarm: { gap: 60, vary: true },
+  trip_burst: { max: 1, duck: 0.9 },
+  trip_khopesh: { gap: 60, vary: true },
+  trip_paw: { max: 2, gap: 60, vary: true },
+  trip_pounce: { max: 1, duck: 1.4 },
+  trip_dry: { max: 3, gap: 50, vary: true },
+  trip_sift: { max: 2, gap: 80 },
+  // 짧게 빨아들임, 덮쳐서 크게 빨아들임, 막혀서 그침, 작은 날개 떼, 촛불이 터짐, 매달린 것이 떨어짐, 세 번 할큄, 큰 망토, 깨지는 것이 맞음(trip_hit에 얹는다)
+  trip_sip: { max: 2, gap: 80, vary: true },
+  trip_drink: { max: 1, duck: 0.8 },
+  trip_balk: { max: 1, gap: 120, vary: true },
+  trip_batswarm: { gap: 60, vary: true },
+  trip_wax: { max: 2, gap: 60, vary: true },
+  trip_drop: { max: 1, duck: 1 },
+  trip_claws: { gap: 60, vary: true },
+  trip_cloak: { max: 1, duck: 1.4 },
+  trip_brittle: { max: 3, gap: 50, vary: true },
   // 원정: 적의 공격(무는, 베는, 내려치는, 쏘는, 모두에게)
   foe_bite: { gap: 60, vary: true, takes: 3 },
   foe_slash: { gap: 60, vary: true },
@@ -289,6 +332,39 @@ const SFX_LIST = {
   run_knock: { max: 2, gap: 200 },
   run_knock_big: { max: 1, gap: 200 },
   run_drip: { max: 1, gap: 1500, vary: true, takes: 3 },
+  // 큰 물방울이 솟음, 갇혀 떠오름, 터짐, 소라를 불어 물살이 옴, 가라앉음, 떠오름, 먹물, 상자가 꿈틀함
+  run_bubble: { max: 2, gap: 120, vary: true },
+  run_trap: { max: 2, gap: 120 },
+  run_pop: { max: 2, gap: 80, vary: true },
+  run_conch: { max: 1, duck: 3.6 },
+  run_sink: ONE,
+  run_rise: ONE,
+  run_squirt: ONE,
+  run_twitch: { max: 1, gap: 600, vary: true },
+  // 줄지어 걷는 발소리, 추가 떨어져 저울이 기욺, 코 고는 소리, 눈을 뜨며 으르렁, 콧김, 연기가 누움, 쇠문
+  run_march: { max: 2, gap: 300, vary: true, takes: 3 },
+  run_scale: { max: 1, duck: 2 },
+  run_snore: { max: 1, gap: 1500, vary: true },
+  run_wake: ONE,
+  run_puff: ONE,
+  run_smoke: { max: 1, gap: 800, vary: true },
+  run_gate: ONE,
+  // 모래로 흩어짐, 맑게 닿음, 모래가 소용돌이치며 빠짐, 발자국, 모래가 흘러내림, 항아리가 미끄러짐, 바람에 우는 소리
+  run_mirage: { max: 2, gap: 80, vary: true },
+  run_true: ONE,
+  run_drain: { max: 1, duck: 2.2 },
+  run_print: { max: 2, gap: 120, vary: true, takes: 3 },
+  run_reveal: ONE,
+  run_urns: { max: 1, gap: 200, vary: true },
+  run_flute: { max: 1, gap: 2000, vary: true },
+  // 액자를 드나듦, 태엽 악기의 왈츠, 미늘창이 내려옴, 올라감, 걸려 밀려남, 반들거리는 바닥, 창이 덜컹
+  run_frame: ONE,
+  run_waltz: { max: 1, duck: 4 },
+  run_halberd: { max: 2, gap: 80, vary: true },
+  run_raise: { max: 2, gap: 80, vary: true },
+  run_nudge: { max: 1, gap: 200 },
+  run_polish: { max: 2, gap: 120, vary: true, takes: 3 },
+  run_shutter: { max: 1, gap: 1500, vary: true },
   // 돈과 가게
   gold_get: { gap: 150 },
   gold_big: ONE,
@@ -341,7 +417,7 @@ const BGM_LIST = {
   adv_ruin: {},
   boss: {},
   secret: {},
-  // 원정(2026-12-27): 맵 곡 여덟, 전투, 강적, 군주, 쉼터
+  // 원정(2026-12-27): 맵 곡 열둘, 전투, 강적, 군주, 쉼터
   trip_plain: {},
   trip_marsh: {},
   trip_forest: {},
@@ -350,6 +426,10 @@ const BGM_LIST = {
   trip_cloud: {},
   trip_star: {},
   trip_cave: {},
+  trip_abyss: {},
+  trip_hell: {},
+  trip_dune: {},
+  trip_castle: {},
   trip_battle: { fresh: true },
   trip_elite: { fresh: true },
   trip_lord: { fresh: true },
@@ -371,7 +451,7 @@ const TRIP_BGM: Partial<Record<string, BgmKey>> = {
 };
 
 /** 작은 맵(runMaps.ts)의 곡: 지역마다 하나 */
-const RUN_BGM: Record<string, BgmKey> = { plain: 'trip_plain', marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism', cloud: 'trip_cloud', star: 'trip_star', cave: 'trip_cave' };
+const RUN_BGM: Record<string, BgmKey> = { plain: 'trip_plain', marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism', cloud: 'trip_cloud', star: 'trip_star', cave: 'trip_cave', abyss: 'trip_abyss', hell: 'trip_hell', bone: 'trip_dune', castle: 'trip_castle' };
 
 /** 모험 지역 번호 → 지역 곡(sound-plan.md 1절 8~12번) */
 const ZONE_BGM: Record<number, BgmKey> = {

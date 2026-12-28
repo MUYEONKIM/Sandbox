@@ -155,5 +155,29 @@
     "loopStart": 0.5,
     "loopEnd": 54.982333,
     "lufs": -20.0
+  },
+  "trip_abyss": {
+    "file": "trip_abyss.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 52.825104,
+    "lufs": -20.0
+  },
+  "trip_hell": {
+    "file": "trip_hell.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 67.911521,
+    "lufs": -20.0
+  },
+  "trip_dune": {
+    "file": "trip_dune.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 50.898104,
+    "lufs": -20.0
+  },
+  "trip_castle": {
+    "file": "trip_castle.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 48.244375,
+    "lufs": -20.0
   }
 }

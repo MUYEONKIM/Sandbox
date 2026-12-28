@@ -1,0 +1,97 @@
+{
+ "resources": [
+  "trip_castle.m4a"
+ ],
+ "spritemap": {
+  "trip_sip": {
+   "start": 0.055,
+   "end": 0.5,
+   "loop": false
+  },
+  "trip_drink": {
+   "start": 0.53,
+   "end": 2.155,
+   "loop": false
+  },
+  "trip_balk": {
+   "start": 2.185,
+   "end": 2.66,
+   "loop": false
+  },
+  "trip_batswarm": {
+   "start": 2.69,
+   "end": 3.865,
+   "loop": false
+  },
+  "trip_wax": {
+   "start": 3.895,
+   "end": 4.87,
+   "loop": false
+  },
+  "trip_drop": {
+   "start": 4.9,
+   "end": 7.225,
+   "loop": false
+  },
+  "trip_claws": {
+   "start": 7.255,
+   "end": 8.23,
+   "loop": false
+  },
+  "trip_cloak": {
+   "start": 8.26,
+   "end": 11.285,
+   "loop": false
+  },
+  "trip_brittle": {
+   "start": 11.315,
+   "end": 11.76,
+   "loop": false
+  },
+  "run_frame": {
+   "start": 11.79,
+   "end": 13.165,
+   "loop": false
+  },
+  "run_waltz": {
+   "start": 13.195,
+   "end": 17.8199,
+   "loop": false
+  },
+  "run_halberd": {
+   "start": 17.8499,
+   "end": 18.8249,
+   "loop": false
+  },
+  "run_raise": {
+   "start": 18.8549,
+   "end": 19.6299,
+   "loop": false
+  },
+  "run_nudge": {
+   "start": 19.6599,
+   "end": 20.3849,
+   "loop": false
+  },
+  "run_polish": {
+   "start": 20.4149,
+   "end": 21.1899,
+   "loop": false
+  },
+  "run_polish_2": {
+   "start": 21.2199,
+   "end": 21.9949,
+   "loop": false
+  },
+  "run_polish_3": {
+   "start": 22.0249,
+   "end": 22.7999,
+   "loop": false
+  },
+  "run_shutter": {
+   "start": 22.8299,
+   "end": 24.5549,
+   "loop": false
+  }
+ }
+}

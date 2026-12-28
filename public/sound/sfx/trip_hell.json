@@ -1,0 +1,102 @@
+{
+ "resources": [
+  "trip_hell.m4a"
+ ],
+ "spritemap": {
+  "trip_brand": {
+   "start": 0.055,
+   "end": 0.93,
+   "loop": false
+  },
+  "trip_verdict": {
+   "start": 0.96,
+   "end": 3.185,
+   "loop": false
+  },
+  "trip_miss": {
+   "start": 3.215,
+   "end": 4.19,
+   "loop": false
+  },
+  "trip_gavel": {
+   "start": 4.22,
+   "end": 7.245,
+   "loop": false
+  },
+  "trip_chain": {
+   "start": 7.275,
+   "end": 8.35,
+   "loop": false
+  },
+  "trip_axe": {
+   "start": 8.38,
+   "end": 9.905,
+   "loop": false
+  },
+  "trip_maw": {
+   "start": 9.935,
+   "end": 10.91,
+   "loop": false
+  },
+  "trip_boil": {
+   "start": 10.94,
+   "end": 12.365,
+   "loop": false
+  },
+  "trip_bone": {
+   "start": 12.395,
+   "end": 12.8,
+   "loop": false
+  },
+  "trip_iron": {
+   "start": 12.83,
+   "end": 13.455,
+   "loop": false
+  },
+  "run_march": {
+   "start": 13.485,
+   "end": 14.61,
+   "loop": false
+  },
+  "run_march_2": {
+   "start": 14.64,
+   "end": 15.765,
+   "loop": false
+  },
+  "run_march_3": {
+   "start": 15.795,
+   "end": 16.92,
+   "loop": false
+  },
+  "run_scale": {
+   "start": 16.95,
+   "end": 20.175,
+   "loop": false
+  },
+  "run_snore": {
+   "start": 20.205,
+   "end": 22.33,
+   "loop": false
+  },
+  "run_wake": {
+   "start": 22.36,
+   "end": 23.885,
+   "loop": false
+  },
+  "run_puff": {
+   "start": 23.915,
+   "end": 24.84,
+   "loop": false
+  },
+  "run_smoke": {
+   "start": 24.87,
+   "end": 26.095,
+   "loop": false
+  },
+  "run_gate": {
+   "start": 26.125,
+   "end": 28.05,
+   "loop": false
+  }
+ }
+}
