@@ -82,7 +82,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.24, half: 0.8, line: [[4.4, 10.9], [5.2, 10.9]] },
       { color: 8363196, power: 0.24, half: 0.8, line: [[16.6, 5.8], [15.8, 5.8]] },
     ],
-    run: { enter: { at: [13, 9], face: [-1, 0] }, doors: [{ at: [15, 11], face: [-1, 0] }, { at: [6, 5], face: [0, 1] }, { at: [10, 4], face: [0, 1] }], fire: { at: [10, 9], stand: [11, 9] }, seats: [{ at: [7, 9], face: [1, 0] }, { at: [10, 12], face: [0, -1] }], pack: { at: [9, 12], stand: [9, 11] }, tent: { stand: [13, 7], cells: [[12, 5], [12, 6], [13, 5], [13, 6], [14, 5], [14, 6]] } },
+    run: { enter: { at: [13, 9], face: [-1, 0] }, doors: [{ at: [10, 4], face: [0, 1] }, { at: [16, 7], face: [-1, 0] }, { at: [6, 5], face: [0, 1] }], fire: { at: [10, 9], stand: [11, 9] }, seats: [{ at: [7, 9], face: [1, 0] }, { at: [10, 12], face: [0, -1] }], pack: { at: [9, 12], stand: [9, 11] }, tent: { stand: [13, 7], cells: [[12, 5], [12, 6], [13, 5], [13, 6], [14, 5], [14, 6]] } },
   }),
   /** 초상화가 늘어선 긴 복도 */
   castlerun_gallery: hallway('초상화 복도', {

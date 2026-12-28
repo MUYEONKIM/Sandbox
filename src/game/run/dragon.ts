@@ -59,7 +59,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-boulder', [7, 15]),
     ],
     hues: [{ color: 16751184, power: 0.56, half: 3.7, line: [[11.5, 11.5]] }, { color: 16751184, power: 0.4, half: 2, line: [[12.5, 7.5]] }, { color: 16751184, power: 0.4, half: 2, line: [[7.5, 13.5]] }, { color: 16751184, power: 0.4, half: 2, line: [[16.5, 9.5]] }, { color: 10473656, power: 0.3, half: 2.4, line: [[8, 7.5]] }],
-    run: { enter: { at: [14, 11], face: [-1, 0] }, doors: [{ at: [19, 11], face: [-1, 0] }, { at: [15, 12], face: [0, -1] }, { at: [8, 14], face: [-1, 0] }], fire: { at: [11, 11], stand: [12, 11] }, seats: [{ at: [8, 11], face: [1, 0] }, { at: [11, 14], face: [0, -1] }], pack: { at: [9, 14], stand: [10, 14] }, tent: { stand: [13, 9], cells: [[13, 7], [13, 8], [14, 7], [14, 8], [15, 7], [15, 8]] } },
+    run: { enter: { at: [14, 11], face: [-1, 0] }, doors: [{ at: [16, 12], face: [-1, 0] }, { at: [8, 14], face: [-1, 0] }, { at: [9, 9], face: [0, 1] }], fire: { at: [11, 11], stand: [12, 11] }, seats: [{ at: [8, 11], face: [1, 0] }, { at: [11, 14], face: [0, -1] }], pack: { at: [9, 14], stand: [10, 14] }, tent: { stand: [13, 9], cells: [[13, 7], [13, 8], [14, 7], [14, 8], [15, 7], [15, 8]] } },
   }),
   /** 금화 언덕 사이의 빈터. 한쪽에 매끈한 얼음판이 누웠다 */
   dragonrun_hoard: frozen('금화 언덕', {

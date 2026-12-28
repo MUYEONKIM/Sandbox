@@ -52,7 +52,7 @@ export const RUN_VOLCANO = {
       ...at('ruin/va-pebbles', [7, 14]),
     ],
     hues: [{ color: 16742960, power: 0.6, half: 3.4, line: [[11.5, 10.5]] }, { color: 16745526, power: 0.52, half: 2.4, line: [[13.6, 8.4]] }, { color: 15242826, power: 0.4, half: 3, line: [[7, 8], [8, 12]] }, { color: 16747072, power: 0.5, half: 2.8, line: [[5, 13], [5, 5], [17, 5]] }, { color: 16747072, power: 0.34, half: 2.4, line: [[6, 16], [15, 16]] }, { color: 15242826, power: 0.5, half: 1.9, line: [[6.5, 7.5]] }, { color: 15242826, power: 0.5, half: 1.9, line: [[16.5, 7.5]] }, { color: 15242826, power: 0.5, half: 1.9, line: [[16.5, 13.5]] }],
-    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [16, 11], face: [-1, 0] }, { at: [9, 14], face: [0, 1] }, { at: [19, 11], face: [-1, 0] }], fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [8, 6], cells: [[7, 5], [8, 5], [9, 5], [10, 5]] } },
+    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [16, 10], face: [-1, 0] }, { at: [9, 14], face: [0, 1] }, { at: [7, 8], face: [1, 0] }], fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [8, 6], cells: [[7, 5], [8, 5], [9, 5], [10, 5]] } },
   }),
   /** 불씨를 머금은 덩굴이 바위를 휘감은 비탈 */
   volcanorun_vine: ashen('불씨 덩굴 비탈', {
