@@ -141,11 +141,24 @@ export const TRIP_ART = {
     werewolf: [640, 635, 1.18],
     countess: [501, 640, 1.16],
     vampire: [1400, 939, 1.3],
+    censer: [525, 640, 1.02],
+    jackal: [640, 635, 0.94],
+    scarab: [640, 608, 0.8],
+    antlion: [640, 640, 0.96],
+    wrapped: [345, 640, 1.02],
+    sandworm: [631, 640, 1.06],
+    dustdevil: [640, 617, 0.96],
+    hoodsnake: [568, 640, 0.92],
+    tombguard: [640, 634, 1.12],
+    dunerunner: [640, 602, 1],
+    oldking: [422, 640, 1.18],
+    bonecolossus: [667, 1000, 1.2],
+    sphinx: [1200, 793, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
   /** 떠 있는 적과 그 높이(그림 높이의 비율) */
-  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1, ringeye: 0.1, armillar: 0.06, cometbird: 0.17, wormveil: 0.1, angler: 0.1, nautilus: 0.09, lionfish: 0.12, seahorse: 0.1, siren: 0.07, armorshark: 0.09 } as Record<string, number>,
+  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1, ringeye: 0.1, armillar: 0.06, cometbird: 0.17, wormveil: 0.1, scarab: 0.12, dustdevil: 0.05, angler: 0.1, nautilus: 0.09, lionfish: 0.12, seahorse: 0.1, siren: 0.07, armorshark: 0.09 } as Record<string, number>,
   /** 머리 하나가 처지는 그림: 잘라 돌릴 자리(그림의 백분율), 도는 가운데, 각도 */
   droop: { hydra: { cut: [[0, 13], [31, 13], [35.5, 17.5], [36.5, 20.5], [39, 25], [40, 30], [36, 34.5], [33, 38.5], [28, 38.5], [22, 35], [14, 47], [0, 47]], at: [32, 37], turn: -34 } } as Record<string, { cut: [number, number][]; at: [number, number]; turn: number }>,
   /** 거미줄, 덩굴, 가시 조각(fx-wood.webp, snare.webp, briar.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
@@ -166,6 +179,10 @@ export const TRIP_ART = {
   hell: ['hellcrow', 'emberimp', 'jailer', 'chainbound', 'burden', 'skullheap', 'cauldron', 'headless', 'scribe', 'reaper', 'cerberus', 'executioner', 'yama'],
   /** 박쥐와 천과 촛불 조각(fx-castle.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   castle: ['bloodbats', 'walkarmor', 'bitebook', 'candelabra', 'chandspider', 'porcelain', 'veilghost', 'framed', 'butler', 'housekeeper', 'werewolf', 'countess', 'vampire'],
+  /** 모래와 뼈와 돌 조각(fx-bone.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  bone: ['censer', 'jackal', 'scarab', 'antlion', 'wrapped', 'sandworm', 'dustdevil', 'hoodsnake', 'tombguard', 'dunerunner', 'oldking', 'bonecolossus', 'sphinx'],
+  /** 모래늪이 있는 곳의 몸: 맞고 쓰러질 때 튀는 것. 마른 뼈와 붕대는 마른 소리가 함께 난다 */
+  dry: { jackal: 'bone', bonecolossus: 'bone', wrapped: 'linen', oldking: 'linen', scarab: 'shell', antlion: 'shell', tombguard: 'stone', sphinx: 'stone', censer: 'clay' } as Record<string, 'bone' | 'linen' | 'shell' | 'stone' | 'clay'>,
   /** 흡혈이 있는 곳의 몸: 맞고 쓰러질 때 튀는 것. 도자기와 액자는 깨지는 소리가 함께 난다 */
   stuff: { bloodbats: 'bats', walkarmor: 'iron', bitebook: 'pages', candelabra: 'iron', chandspider: 'iron', porcelain: 'white', framed: 'gilt', vampire: 'bats' } as Record<string, 'bats' | 'iron' | 'pages' | 'white' | 'gilt'>,
   /** 군주의 방에서 촛불이 모인 곳: 가운데와 반지름(그림의 백분율), 켜지는 차례 */
@@ -235,9 +252,11 @@ export const TRIP_ART = {
   /** marks-abyss.webp(2×2)의 칸: 수압이 있는 전투에서만 받는다. 더 깊게, 납추, 줄의 매듭, 휩쓰는 다리 */
   depths: { deepen: 0, lead: 1, knot: 2, sweep: 3 } as Record<string, number>,
   /** 앉은 군주: 좁은 화면에서도 보여야 하는 가로 구간(그림 너비의 백분율). 얼굴과 판결봉이 든다 */
-  seated: { yama: [12, 64], vampire: [20, 80] } as Record<string, [number, number]>,
+  seated: { yama: [12, 64], vampire: [20, 80], sphinx: [6, 72] } as Record<string, [number, number]>,
   /** marks-castle.webp(2×2)의 칸: 흡혈이 있는 전투에서만 받는다. 기울인 잔, 감긴 실, 끊어진 실, 박쥐 떼 */
   sips: { goblet: 0, thread: 1, snapped: 2, swarm: 3 } as Record<string, number>,
+  /** marks-bone.webp(2×2)의 칸: 모래늪이 있는 전투에서만 받는다. 꺼지는 모래, 빠진 발, 모래바람, 앞발 */
+  mires: { sinkhole: 0, boot: 1, gale9: 2, paw: 3 } as Record<string, number>,
   /** marks-hell.webp(2×2)의 칸: 낙인이 찍히는 전투에서만 받는다. 판결봉, 쇠도장, 눌린 자국, 사슬 */
   seals: { gavel: 0, stamp: 1, seal: 2, chains: 3 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */

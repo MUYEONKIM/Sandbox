@@ -147,6 +147,16 @@ const NEARWING: Hue = [0x54465a, 0x0e0a10];
 const TARNSILVER: Hue = [0xdcdee6, 0x565c6c];
 const PORCELAIN: Hue = [0xf6f1ea, 0x8e8890];
 const GLOAM: Hue = [0x0b060b, 0x060306];
+/** 모래늪이 있는 곳: 창백한 달빛(센 빛은 이것 하나), 뼈빛 모래와 그 그늘, 마른 황토, 닳은 돌, 마른 뼈, 붕대, 뒤에 까는 어둠 */
+const MOONPALE: Hue = [0xf6f8ff, 0x8e9cba];
+const DUNESAND: Hue = [0xe6d6b0, 0x7c6644];
+const SANDDIM: Hue = [0xb09a72, 0x4c3c26];
+const SANDFAR: Hue = [0x8a7858, 0x342a1c];
+const DRYOCHRE: Hue = [0xc88e50, 0x5c381c];
+const WORNSTONE: Hue = [0xc8bca4, 0x5a5042];
+const DRYBONE: Hue = [0xf2ead6, 0x8c7e64];
+const GAUZEBAND: Hue = [0xe0d2ae, 0x74644a];
+const DUSKSAND: Hue = [0x120d0a, 0x080605];
 /** 깃털과 살갗의 빛깔: 적마다 */
 const COATS: Record<string, Hue> = {
   vulture: [0xfff6e6, 0xa08464], harpy: [0xf0e6ff, 0x7e66bc], bats: [0xffd0a8, 0xa2441e], harpyqueen: [0xffe6ea, 0x9a2442], griffin: [0xffffff, 0x6f8cc4],
@@ -158,6 +168,7 @@ const COATS: Record<string, Hue> = {
   angler: [0xcfe4c4, 0x3e624e], isopod: [0xe4dcc4, 0x6c6a58], mantisprawn: [0xe6b896, 0x80492f], nautilus: [0xf2e4c8, 0x96644a], urchin: [0x74857f, 0x12211f], lionfish: [0xf0cdb0, 0x9a5a3e], seahorse: [0xe2e0c8, 0x6a8078], captain: [0xcfd8c6, 0x4a6058], netcaster: [0xdcd0a8, 0x6e6444], tidepriest: [0xd6ecda, 0x3f7c66], siren: [0xf0eee0, 0x5c9a8a], armorshark: [0xc8d4d0, 0x4c6668], kraken: [0xcf8a70, 0x59231a],
   hellcrow: [0xa09aa6, 0x211d26], emberimp: [0xb8a8a0, 0x3e2224], jailer: [0xb4bca4, 0x2c3428], chainbound: [0xb8b2b0, 0x2c282c], burden: [0xc2b6a8, 0x4e443c], skullheap: [0xe8dcc4, 0x7c6e58], cauldron: [0xb0a49c, 0x2e2626], headless: [0xb8b4ba, 0x2a262e], scribe: [0xc8bca4, 0x4a3e32], reaper: [0xa8a6b0, 0x1a181e], cerberus: [0xc0aca0, 0x3a2622], executioner: [0xbcb0a8, 0x34282a], yama: [0xb6aca6, 0x34262a],
   bloodbats: [0x9a5862, 0x2a0d16], walkarmor: [0xc8ccd4, 0x3c4048], bitebook: [0xd8c49a, 0x5a4026], candelabra: [0xf2e2c0, 0x8c6c40], chandspider: [0xd8b878, 0x5c4422], porcelain: [0xf6f1ea, 0x8e8890], veilghost: [0xdcdce6, 0x6a6a80], framed: [0xe2c078, 0x6c4c22], butler: [0xd2d4dc, 0x50545e], housekeeper: [0xcab488, 0x54442c], werewolf: [0xb4aeb4, 0x3a343c], countess: [0xe6d0dc, 0x7c3c5c], vampire: [0x8c3048, 0x260812],
+  censer: [0xd8b484, 0x6c4a2a], jackal: [0xeee4cc, 0x85765a], scarab: [0x9cb4b0, 0x24403e], antlion: [0xd2a878, 0x62401f], wrapped: [0xe0d2ae, 0x74644a], sandworm: [0xd8a68c, 0x6e4232], dustdevil: [0xe2d0a6, 0x7a6442], hoodsnake: [0xd6be7c, 0x5e4c20], tombguard: [0xc4bcac, 0x565046], dunerunner: [0xdcd8d0, 0x5c564e], oldking: [0xe4c88c, 0x6e5026], bonecolossus: [0xf0e8d4, 0x887a60], sphinx: [0xd0c4ac, 0x5e5444],
   gargoyle: [0xffd4b4, 0xa03c28], golem: [0xc8ffff, 0x2c7c94], sentinel: [0xffe6b0, 0xa8762c], ram: [0xfff4e0, 0x9a7e5c], raider: [0xffd8c8, 0xb03426],
 };
 const coat = (kind: string) => COATS[kind] ?? STONE;
@@ -195,6 +206,9 @@ const IRONCHIP = 0, BONEBIT = 1, LINK = 2, BURNT = 3, BLACKFEATHER = 4, SCALD = 
 
 /** relic 그림의 칸 */
 const PORCE = 0, BATLET = 1, OLDKEY = 2, CANDLELIT = 3, LEAFLET = 4, LACE = 5;
+
+/** oddment 그림의 칸 */
+const BONECHIP = 0, BEETLE = 1, CLOD = 2, POTSHARD = 3, LINEN = 4, STONECHIP = 5;
 
 /** 물속에서는 물방울이 되는 불티와 반짝임 */
 const SPARKS = [GLINT, SIX, EMBER, ASH, SLIVER, METAL, DOT, CROSS, FLAKE];
@@ -245,7 +259,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
 
   // ── 조각들 ──
   /** 사방으로 튀는 것들. dir과 wide는 도 */
-  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' } = {}) {
+  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' | 'oddment' } = {}) {
     const { art = 'bits', dir = -90, wide = 360, fast = [220, 760], big = [26, 66], ms = [420, 820], along = false, wait = 0, cover = 0.85, from = 10 } = o;
     const g = (o.g ?? 900) * (wet && (o.g ?? 1) > 0 ? 0.4 : 1);
     const drag = (o.drag ?? 2.2) * (wet ? 1.35 : 1);
@@ -262,7 +276,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     }
   }
   /** 떠오르거나 내리는 것들: 자리는 네모 안 */
-  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number]; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' } = {}) {
+  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number]; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' | 'oddment' } = {}) {
     const { art = 'bits', vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70, g, fade = [0.2, 0.5] } = o;
     for (let i = 0; i < n; i++) {
       const w = rnd(...big);
@@ -2812,7 +2826,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   /** 바닥에서 이는 흙탕 */
   const silt = (x: number, y: number, w: number, o: { wait?: number; ms?: number; vx?: number; a?: number; h?: number; hue?: Hue } = {}) => put('silt', o.hue ?? SILT, { x, y, foot: 0.92, w, h: o.h ?? w * 0.6, flip: Math.random() < 0.5, ms: o.ms ?? 900, wait: o.wait, vx: o.vx ?? 0, vy: -14, a: o.a ?? 0.85, grow: [0.5, 1.15], fade: [0.04, 0.6], cover: 0.95 });
   /** 물살 한 가닥이 a에서 b로 흐른다 */
-  const flow = (hue: Hue, a: Spot, b: Spot, w: number, o: { wait?: number; ms?: number; wipe?: number; bow?: number; a?: number; art?: 'gust' | 'current' | 'ribbons' | 'tentacle' | 'thrust' | 'tongue' | 'chainlash' | 'decree' | 'batstream' | 'cloth' | 'skein' | 'foil'; cover?: number } = {}) => {
+  const flow = (hue: Hue, a: Spot, b: Spot, w: number, o: { wait?: number; ms?: number; wipe?: number; bow?: number; a?: number; art?: 'gust' | 'current' | 'ribbons' | 'tentacle' | 'thrust' | 'tongue' | 'chainlash' | 'decree' | 'batstream' | 'cloth' | 'skein' | 'foil' | 'beetles' | 'sandlash' | 'bandage' | 'stonespear'; cover?: number } = {}) => {
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
     const d = Math.hypot(dx, dy) || 1;
     // 나란히 흐르는 가닥이 한 모양으로 겹쳐 보이지 않게 굽이를 저마다 달리한다
@@ -3898,7 +3912,321 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
   };
 
+  // ── 모래늪이 있는 곳의 적(art.ts bone) ──
+  const rubble = (n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: Parameters<typeof spray>[5] = {}) => spray(n, bit, hue, x, y, { art: 'oddment', big: [20, 54], ms: [440, 900], g: 1500, cover: 0.95, ...o });
+  /** 굵은 모래 알갱이가 튄다. 뿌옇지 않게 덩이와 알갱이로 */
+  const grit1 = (n: number, x: number, y: number, o: Parameters<typeof spray>[5] = {}) => {
+    rubble(Math.ceil(n * 0.4), CLOD, DUNESAND, x, y, { big: [22, 60], ...o });
+    spray(n, [DOT, FLAKE], DUNESAND, x, y, { big: [8, 22], g: 1500, ms: [380, 820], ...o, art: 'bits' });
+  };
+  /** 모래가 바닥에서 부채꼴로 솟는다 */
+  const spout = (hue: Hue, x: number, y: number, w: number, h: number, o: { wait?: number; ms?: number; a?: number; turn?: number } = {}) => put('upburst', hue, { x, y, foot: 0.97, w, h, flip: Math.random() < 0.5, turn: o.turn ?? 0, ms: o.ms ?? 520, wait: o.wait, a: o.a, grow: [0.5, 1.12], fade: [0.02, 0.45], cover: 1, dry: 0.4 });
+  /** 바람에 실린 모래 획 하나 */
+  const gust1 = (hue: Hue, a: Spot, b: Spot, w: number, o: { wait?: number; ms?: number; bow?: number; a?: number } = {}) => flow(hue, a, b, w, { art: 'sandlash', wipe: 0.42, cover: 0.95, ...o });
+  const dusk = (x: number, y: number, w: number, h: number, ms: number, a = 0.76) => shade(x, y, w, h, { ms, a, hue: DUSKSAND });
+  const bone = {
+    /** 마른 턱이 좌우에서 번갈아 문다 */
+    jackalsnap(_f, k, kind) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      if (!k) dusk(x, y, z * 1.4, z * 1.2, 460);
+      const at = x - s * z * 0.15;
+      put('foe', coat(kind), { n: 0, x: at, y: y + z * 0.02, w: z * 0.8, h: z * 0.76, turn: s * 13, ms: 360, grow: [1.4, 0.9], fade: [0.08, 0.45], dry: 0.4, cover: 1 });
+      rubble(8, [BONECHIP, STONECHIP], DRYBONE, at, y, { wait: 80, fast: [240, 900] });
+      grit1(8, at, y + z * 0.2, { wait: 70, dir: -90, wide: 160 });
+    },
+    /** 풍뎅이 떼가 0.75초에 걸쳐 발밑을 와르르 쓸고 간다 */
+    scarabrush(_f, k, kind) {
+      const { W, floor } = view();
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      if (!k) dusk(x, y + z * 0.1, z * 1.5, z * 1.2, 820);
+      for (const [i, far] of [0.16, -0.06].entries()) flow(i ? SANDFAR : coat(kind), [x + s * W * 0.62, floor * (0.86 + far * 0.4)], [x - s * W * 0.62, floor * (0.5 + far + k * 0.05)], z * (i ? 0.22 : 0.32), { art: 'beetles', bow: s * z * 0.1, ms: 560, wait: i * 60, wipe: 0.5, cover: 1 });
+      for (let i = 0; i < 7; i++) put('oddment', coat(kind), { n: BEETLE, x: x + s * rnd(0.3, 0.6) * z, y: y + rnd(-0.1, 0.42) * z, to: [x - s * rnd(0.2, 0.6) * z, y + rnd(-0.3, 0.34) * z], bow: rnd(-40, 40), w: rnd(40, 96), ms: rnd(300, 460), wait: i * 26, turn: s * -90 + rnd(-24, 24), spin: rnd(-60, 60), fade: [0.05, 0.3], cover: 1 });
+      grit1(7, x, y + z * 0.3, { dir: s > 0 ? 200 : -20, wide: 90, fast: [260, 900] });
+    },
+    /** 큰 턱 둘이 아래에서 닫힌다 */
+    antjaws(_f, k, kind) {
+      const { x, y, z } = front();
+      dusk(x, y, z * 1.3, z * 1.3, 420);
+      put('sinkhole', SANDDIM, { x, y: y + z * 0.42, w: z * 1.3, h: z * 0.4, ms: 560, spin: 0, grow: [0.6, 1.06], fade: [0.02, 0.5], cover: 1 });
+      put('mandibles', coat(kind), { x, y: y + z * 0.5, to: [x, y], pull: true, w: z * 0.92, h: z * 0.8, turn: k ? 6 : -4, ms: 190, grow: [1.3, 1], fade: [0.06, 0], cover: 1 });
+      put('mandibles', coat(kind), { x, y, w: z * 0.66, h: z * 0.8, turn: k ? 6 : -4, ms: 260, wait: 180, grow: [1, 0.94], fade: [0, 0.45], cover: 1 });
+      grit1(16, x, y + z * 0.34, { wait: 60, dir: -90, wide: 170, fast: [320, 1200] });
+    },
+    /** 넓은 목을 편 채 곧게 찌르듯 문다 */
+    hoodstrike(from, k, kind) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      dusk(x, y, z * 1.2, z * 1.1, 380);
+      flow(coat(kind), [from.x, from.y - from.h * 0.2], [x - s * z * 0.08, y + z * 0.1], z * 0.24, { art: 'bandage', bow: s * z * 0.3, ms: 380, wipe: 0.3, cover: 1 });
+      for (const q of [-1, 1]) put('sickle', DRYBONE, { x: x + q * z * 0.13 - s * z * 0.06, y: y - z * 0.02, vy: z * 0.5, w: z * 0.2, h: z * 0.42, flip: q > 0, turn: q * 18, ms: 280, wait: 50, fade: [0.02, 0.4], dry: 0.5, cover: 1 });
+      spray(9, [DROP, BEAD], DRYOCHRE, x, y + z * 0.12, { wait: 90, fast: [200, 760], big: [12, 30] });
+    },
+    /** 둥근 입이 앞에서 솟아 문다 */
+    wormbite(_f, k, kind) {
+      const { x, y, z } = front();
+      dusk(x, y, z * 1.3, z * 1.2, 400);
+      spout(SANDDIM, x, y + z * 0.56, z * 0.9, z * 0.7);
+      put('mandibles', coat(kind), { x, y: y + z * 0.26, to: [x, y - z * 0.02], pull: true, w: z * 0.7, h: z * 0.66, turn: k ? 90 : 84, ms: 300, grow: [1.2, 0.86], fade: [0.04, 0.4], cover: 1 });
+      grit1(14, x, y + z * 0.3, { dir: -90, wide: 150, fast: [360, 1200] });
+    },
+    /** 땅이 울다가(tremor) 발밑에서 통째로 솟구친다 */
+    wormburst(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, z } = front();
+      dusk(x, floor * 0.5, W * 1.15, floor * 1.1, 640, 0.84);
+      put('sinkhole', SANDDIM, { x, y: floor * 0.93, w: W * 1.05, h: floor * 0.34, ms: 820, grow: [0.5, 1.1], fade: [0, 0.6], cover: 1 });
+      for (const [i, q] of [0, -0.62, 0.62].entries()) spout(i ? SANDDIM : DUNESAND, x + q * z * 0.6, floor * 1.02, z * (i ? 0.8 : 1.1), floor * (i ? 0.72 : 1.04), { wait: i ? 50 : 0, ms: 640, turn: q * 24 });
+      put('mandibles', coat(kind), { x, y: floor * 0.9, to: [x, floor * 0.3], pull: true, w: z * 0.86, h: z * 0.8, turn: 90, ms: 420, grow: [0.8, 1.15], fade: [0.02, 0.4], cover: 1 });
+      grit1(44, x, floor * 0.8, { from: z * 0.2, dir: -90, wide: 130, fast: [500, 1900], ms: [560, 1100] });
+      rubble(12, STONECHIP, WORNSTONE, x, floor * 0.76, { dir: -90, wide: 130, fast: [500, 1500], big: [30, 80] });
+    },
+    /** 붕대가 채찍처럼 감긴다 */
+    bandlash(from, k, kind) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      dusk(x, y, z * 1.4, z * 1.2, 420);
+      for (let i = 0; i < 3; i++) flow(i === 2 ? SANDDIM : coat(kind), i ? [x + s * z * 0.72, y - z * (0.5 - i * 0.3)] : [from.x, from.y - from.h * 0.1], [x - s * z * (0.6 - i * 0.1), y + z * (0.36 - i * 0.24)], z * (0.17 - i * 0.03), { art: 'bandage', bow: s * z * (0.32 - i * 0.2), ms: 460, wait: i * 34, wipe: 0.3, cover: 1 });
+      rubble(9, LINEN, GAUZEBAND, x, y, { wait: 60, fast: [180, 760], g: 460, ms: [600, 1100] });
+      grit1(6, x, y, { wait: 60, fast: [160, 560] });
+    },
+    /** 돌창이 곧게 들어온다 */
+    stonelance(_f, k, kind) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      dusk(x, y, z * 1.3, z * 1.2, 400);
+      flow(coat(kind), [x + s * z * 0.8, y - z * 0.5], [x - s * z * 0.3, y + z * 0.3], z * 0.2, { art: 'stonespear', ms: 420, wipe: 0.2, cover: 1 });
+      put('impact', WORNSTONE, { x: x - s * z * 0.2, y: y + z * 0.22, w: z * 0.5, h: z * 0.5, ms: 280, wait: 70, turn: rnd(0, 360), grow: [0.6, 1.1], fade: [0, 0.4], cover: 0.8 });
+      rubble(12, STONECHIP, WORNSTONE, x - s * z * 0.18, y + z * 0.2, { wait: 70, fast: [300, 1100] });
+      grit1(8, x, y + z * 0.36, { wait: 80, dir: -90, wide: 160 });
+    },
+    /** 휜 칼이 0.1초와 0.28초에 엇갈려 벤다 */
+    khopeshes(_f, k) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      if (!k) dusk(x, y, z * 1.4, z * 1.2, 480);
+      put('sickle', DUSKSAND, { x: x + 8, y: y + 10, w: z * 0.98, h: z * 0.92, flip: s < 0, turn: s * 8, spin: s * 130, ms: 250, fade: [0, 0.4], a: 0.8, cover: 1 });
+      put('sickle', MOONPALE, { x, y, w: z * 0.94, h: z * 0.88, flip: s < 0, turn: s * 8, spin: s * 130, ms: 230, fade: [0, 0.45], dry: 0.6, cover: 0.95 });
+      gust1(DUNESAND, [x + s * z * 0.7, y - z * 0.36], [x - s * z * 0.66, y + z * 0.38], z * 0.2, { wait: 30, ms: 420, bow: s * z * 0.2 });
+      spray(7, [STREAK, SLIVER], MOONPALE, x - s * z * 0.14, y + z * 0.14, { along: true, fast: [260, 960], big: [12, 32], ms: [220, 460] });
+    },
+    /** 향로가 사슬에 매달려 돌아 때리고 재가 흩어진다 */
+    censerswing(_f, k, kind) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      dusk(x, y, z * 1.3, z * 1.2, 400);
+      arc(3, coat(kind), x, y, z * 1.4, s * 24, { flip: s < 0, ms: 420 });
+      boom(DRYOCHRE, x - s * z * 0.16, y + z * 0.12, z * 0.44, { ms: 260, wait: 50 });
+      rubble(8, POTSHARD, DRYOCHRE, x - s * z * 0.16, y + z * 0.12, { wait: 50, fast: [240, 860] });
+      drift(12, [ASH, FLAKE], ASHES, { x, y, w: z * 0.7, h: z * 0.5 }, { wait: 60, late: 180, vy: [-220, -40] });
+    },
+    /** 굽은 지팡이가 위에서 내려와 바닥의 모래를 친다 */
+    crookfall(_f, _k, kind) {
+      const { x, y, z } = front();
+      dusk(x, y, z * 1.5, z * 1.4, 460, 0.82);
+      put('sickle', DUSKSAND, { x: x + 8, y: y + 12, w: z * 1.04, h: z * 0.98, turn: -18, spin: 150, ms: 400, fade: [0, 0.4], a: 0.8, cover: 1 });
+      put('sickle', coat(kind), { x, y, w: z, h: z * 0.94, turn: -18, spin: 150, ms: 380, fade: [0, 0.4], cover: 1 });
+      put('crack', SANDDIM, { x, y: y + z * 0.44, w: z * 1.4, h: z * 0.3, ms: 700, wait: 60, grow: [0.4, 1.05], fade: [0, 0.6], cover: 0.9 });
+      for (const s of [-1, 1]) spout(DUNESAND, x + s * z * 0.34, y + z * 0.54, z * 0.5, z * 0.6, { wait: 50, turn: s * 22 });
+      grit1(18, x, y + z * 0.4, { wait: 50, dir: -90, wide: 170, fast: [320, 1200] });
+      rubble(7, LINEN, GAUZEBAND, x, y, { g: 420, fast: [160, 620], ms: [600, 1000] });
+    },
+    /** 뼈 몽둥이가 가로로 후려친다 */
+    boneclub(_f, k, kind) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      dusk(x, y, z * 1.5, z * 1.3, 440, 0.82);
+      arc(5, coat(kind), x, y, z * 1.6, s * 26, { flip: s < 0, ms: 460, tall: 0.5 });
+      boom(DRYBONE, x - s * z * 0.14, y + z * 0.12, z * 0.6, { ms: 300, wait: 30 });
+      rubble(16, BONECHIP, DRYBONE, x, y, { wait: 40, fast: [300, 1200], big: [26, 74] });
+      grit1(10, x, y + z * 0.36, { wait: 40, dir: -90, wide: 160 });
+    },
+    /** 온몸의 뼈가 쏟아지듯 내려찍는다 */
+    bonefall(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, z } = front();
+      dusk(x, floor * 0.5, W * 1.15, floor * 1.1, 600, 0.84);
+      for (let i = 0; i < 14; i++) put('oddment', i % 3 ? coat(kind) : SANDDIM, { n: BONECHIP, x: x + rnd(-0.5, 0.5) * W * 0.8, y: -floor * rnd(0.05, 0.3), to: [x + rnd(-0.44, 0.44) * W * 0.8, floor * rnd(0.6, 0.94)], pull: true, w: rnd(90, 210), ms: rnd(200, 300), wait: i * 16, turn: rnd(0, 360), spin: rnd(-300, 300), fade: [0.02, 0.1], cover: 1 });
+      put('crack', SANDDIM, { x, y: floor * 0.93, w: W * 1.1, h: floor * 0.28, ms: 900, wait: 60, grow: [0.4, 1.06], fade: [0, 0.6], cover: 0.9 });
+      boom(DRYBONE, x, floor * 0.78, z * 0.9, { ms: 320, wait: 50 });
+      for (const s of [-1, 0, 1]) spout(s ? SANDDIM : DUNESAND, x + s * z * 0.6, floor * 1.02, z * 0.8, floor * (s ? 0.56 : 0.76), { wait: 60 + Math.abs(s) * 40, turn: s * 20 });
+      rubble(24, BONECHIP, DRYBONE, x, floor * 0.76, { wait: 70, dir: -90, wide: 170, fast: [420, 1500], big: [26, 84] });
+    },
+    /** 군주의 앞발: 화면 한쪽을 덮으며 내려온다 */
+    greatpaw(_f, k, kind) {
+      const { W, floor } = view();
+      const { x, z } = front();
+      const s = k % 2 ? 1 : -1;
+      const at = x + s * Math.min(W * 0.2, z * 0.3);
+      if (!k) dusk(W / 2, floor * 0.5, W * 1.15, floor * 1.05, 620, 0.8);
+      put('lionpaw', coat(kind), { x: at + s * z * 0.1, y: -z * 0.2, to: [at, floor * 0.56], pull: true, w: z * 0.72, h: z * 0.84, flip: s > 0, turn: s * 10, ms: 110, fade: [0, 0], cover: 1 });
+      put('lionpaw', coat(kind), { x: at, y: floor * 0.56, w: z * 0.76, h: z * 0.8, flip: s > 0, turn: s * 4, ms: 330, wait: 100, grow: [1.03, 1], fade: [0, 0.4], cover: 1 });
+      put('crack', SANDDIM, { x: at, y: floor * 0.93, w: z * 1.2, h: floor * 0.22, ms: 640, wait: 80, grow: [0.4, 1.05], fade: [0, 0.6], cover: 0.9 });
+      for (const q of [-1, 1]) spout(DUNESAND, at + q * z * 0.36, floor * 1.01, z * 0.5, floor * 0.52, { wait: 80, turn: q * 28, ms: 460 });
+      grit1(16, at, floor * 0.84, { wait: 80, dir: -90, wide: 170, fast: [380, 1400] });
+      rubble(8, STONECHIP, WORNSTONE, at, floor * 0.8, { wait: 80, dir: -90, wide: 170, fast: [340, 1200] });
+    },
+    /** 군주가 통째로 떨어진다(leapt가 앞서 온다): 두 앞발이 함께 찍히고 모래가 벽처럼 선다 */
+    pounceland(_f, _k, kind) {
+      const { W, floor } = view();
+      const { x, z } = front();
+      dusk(W / 2, floor * 0.5, W * 1.2, floor * 1.1, 700, 0.8);
+      for (const s of [-1, 1]) put('lionpaw', coat(kind), { x: x + s * Math.min(W * 0.25, z * 0.4), y: floor * 0.6, w: z * 0.8, h: z * 0.84, flip: s > 0, turn: s * 6, ms: 460, grow: [1.12, 1], fade: [0, 0.45], cover: 1 });
+      put('ring', MOONPALE, { n: 1, x, y: floor * 0.88, w: W * 1.3, h: floor * 0.4, ms: 520, grow: [0.2, 1.1], fade: [0, 0.6], a: 0.6, cover: 0.6 });
+      put('crack', SANDDIM, { x, y: floor * 0.92, w: W * 1.2, h: floor * 0.32, ms: 1000, grow: [0.4, 1.06], fade: [0, 0.6], cover: 0.9 });
+      for (const [i, q] of [-0.46, 0.46, -0.16, 0.16].entries()) spout(i < 2 ? DUNESAND : SANDDIM, x + q * W, floor * 1.03, Math.max(W * 0.34, z * 0.7), floor * (i < 2 ? 0.98 : 0.6), { wait: 20 + i * 34, turn: q * 40, ms: 720 });
+      grit1(46, x, floor * 0.84, { from: z * 0.26, dir: -90, wide: 170, fast: [500, 2000], ms: [560, 1200] });
+      rubble(18, STONECHIP, WORNSTONE, x, floor * 0.8, { dir: -90, wide: 170, fast: [440, 1600], big: [28, 88] });
+    },
+  } satisfies Record<string, Swoop>;
+  const boneall = {
+    /** 회오리가 화면을 가로질러 돈다 */
+    dustwheel() {
+      const { W, floor } = view();
+      const f = full();
+      dusk(W / 2, floor * 0.55, W * 1.12, floor * 1.05, 560, 0.74);
+      for (let i = 0; i < 6; i++) {
+        const y = floor * (0.16 + i * 0.15);
+        const s = i % 2 ? -1 : 1;
+        gust1(i % 3 ? DUNESAND : SANDDIM, [W * (0.5 - s * 0.66), y + floor * 0.06], [W * (0.5 + s * 0.66), y - floor * 0.04], f * (0.13 + (i % 3) * 0.05), { wait: i * 30, bow: s * floor * 0.16, ms: 560 });
+      }
+      rubble(14, [CLOD, STONECHIP], SANDDIM, W / 2, floor * 0.6, { from: W * 0.2, fast: [300, 1200], big: [24, 66], g: 500 });
+      grit1(20, W / 2, floor * 0.6, { from: W * 0.16, fast: [300, 1300], g: 400 });
+    },
+    /** 위에서 모래가 줄기로 쏟아진다 */
+    sandpour() {
+      const { W, floor } = view();
+      const f = full();
+      dusk(W / 2, floor * 0.55, W * 1.12, floor * 1.05, 620, 0.78);
+      for (const [i, x] of [0.14, 0.38, 0.62, 0.87, 0.5].entries()) {
+        gust1(i % 2 ? SANDDIM : DUNESAND, [W * x + rnd(-20, 20), -floor * 0.14], [W * x + rnd(-14, 14), floor * 0.98], f * (0.2 - (i % 3) * 0.04), { wait: i * 36, ms: 560 });
+        grit1(7, W * x, floor * 0.92, { wait: 120 + i * 36, dir: -90, wide: 150, fast: [240, 900] });
+      }
+      rubble(8, LINEN, GAUZEBAND, W / 2, floor * 0.4, { from: W * 0.2, g: 420, fast: [120, 560], ms: [700, 1200] });
+    },
+    /** 군주의 모래바람: 언덕만 한 물결이 옆에서 덮치고 굵은 알갱이가 가로로 때린다 */
+    sandgale() {
+      const { W, floor } = view();
+      const f = full();
+      for (const [i, y] of [0.7, 0.86].entries()) put('dunewave', i ? DUNESAND : SANDDIM, { x: W * 1.3, y: floor * y, to: [-W * 0.42, floor * (y - 0.06)], w: Math.max(W * 0.86, f), h: floor * (0.94 - i * 0.24), ms: 620, wait: i * 70, fade: [0.02, 0.3], grow: [0.94, 1.08], cover: 1 });
+      for (let i = 0; i < 6; i++) gust1(i % 3 ? DUNESAND : SANDFAR, [W * 1.2, floor * (0.08 + i * 0.16)], [-W * 0.2, floor * (0.16 + i * 0.15)], f * rnd(0.12, 0.24), { wait: i * 34, bow: rnd(-0.06, 0.06) * floor, ms: 520 });
+      rubble(18, [CLOD, STONECHIP, POTSHARD], SANDDIM, W * 0.9, floor * 0.5, { from: floor * 0.3, dir: 184, wide: 36, fast: [900, 2200], g: 260, big: [24, 70], ms: [420, 760] });
+      grit1(26, W * 0.94, floor * 0.5, { from: floor * 0.3, dir: 184, wide: 40, fast: [900, 2400], g: 200 });
+    },
+  } satisfies Record<string, Swoop>;
+  const waste = {
+    /** 힘을 올린다: 모래가 발치에서 몸을 감고 돌아 오르고, 밑에서 솟는다 */
+    swelled(b: Box) {
+      const s = size(b);
+      const y = footOf(b);
+      dusk(b.x, b.y, s * 1.3, s * 1.2, 620, 0.46);
+      for (const q of [-1, 1]) spout(q > 0 ? DUNESAND : SANDDIM, b.x + q * s * 0.3, y + 16, s * 0.5, b.h * 0.7, { wait: q > 0 ? 50 : 0, turn: q * 10, ms: 560 });
+      for (let i = 0; i < 3; i++) put('sandlash', i % 2 ? SANDDIM : DUNESAND, { x: 0, y: 0, w: s * 0.16, ms: 600, wait: i * 70, wipe: 0.4, fade: [0, 0.4], cover: 0.95, path: (u, k) => {
+        const a = u * 5.6 + k * 3 + i * 2.1;
+        return [b.x + Math.cos(a) * s * (0.56 - u * 0.16), y - u * b.h * 0.95 + Math.sin(a) * s * 0.12];
+      } });
+      grit1(12, b.x, y, { from: s * 0.3, dir: -90, wide: 70, fast: [360, 1100] });
+    },
+    /** 노린 사람의 발밑에서 모래가 돌며 꺼진다(ms 뒤에 꺼진다). on이 아니면 빈 모래만 */
+    pitted(x: number, ms: number, on: boolean, from: Box) {
+      const { W, floor } = view();
+      const w = Math.min(W * 0.42, 330);
+      const y = floor - w * 0.16;
+      dusk(x, y - w * 0.1, w * 1.5, w, ms + 520, 0.7);
+      gust1(SANDDIM, [from.x, from.y + from.h * 0.34], [x, y], w * 0.16, { ms: ms + 160, bow: w * 0.12 });
+      put('sinkhole', on ? DUNESAND : SANDDIM, { x, y, w: w * 1.15, h: w * 0.44, ms: ms + 460, grow: [0.35, 1.04], fade: [0.1, 0.4], cover: 1 });
+      put('sinkhole', SANDFAR, { x, y: y + w * 0.05, w: w * 0.72, h: w * 0.26, flip: true, ms: ms + 300, wait: ms * 0.7, grow: [1.1, 0.4], fade: [0.08, 0.3], cover: 1 });
+      for (let i = 0; i < (on ? 12 : 7); i++) {
+        const a = rnd(0, 6.28);
+        put('oddment', DUNESAND, { n: CLOD, x: x + Math.cos(a) * w * 0.62, y: y + Math.sin(a) * w * 0.2, to: [x, y + w * 0.06], pull: true, bow: w * 0.2, w: rnd(24, 54), ms: rnd(200, 360), wait: ms * 0.5 + rnd(0, 160), grow: [1, 0.4], fade: [0.1, 0.1], cover: 1 });
+      }
+      if (on) grit1(9, x, y, { wait: ms, dir: -90, wide: 130, fast: [240, 760] });
+    },
+    /** 칸의 위 가장자리에서 모래가 조금 튄다. 칸 안에 차오르는 것은 칸의 그림이 한다 */
+    mired: (b: Box, ms: number) => grit1(5, b.x, view().floor - 6, { wait: ms * 0.3, dir: -90, wide: 120, fast: [120, 380], big: [8, 24] }),
+    climbed: (b: Box) => grit1(14, b.x, b.y + b.h * 0.2, { from: b.w * 0.2, dir: -90, wide: 170, fast: [260, 900], big: [10, 34], ms: [300, 640] }),
+    /** 모래바람을 모은다(ms 뒤에 닿는다): 바닥의 모래가 군주 쪽으로 끌려 올라간다 */
+    rising(b: Box, ms: number, lord: boolean) {
+      const { W, floor } = view();
+      shade(W / 2, floor * 0.5, W * 1.2, floor * 1.1, { ms: ms + 460, a: lord ? 0.6 : 0.42, hue: DUSKSAND });
+      const n = lord ? 6 : 4;
+      for (let i = 0; i < n; i++) {
+        const s = i % 2 ? -1 : 1;
+        gust1(i % 3 ? SANDDIM : SANDFAR, [W * (0.5 + s * 0.62), floor * (0.98 - i * 0.03)], [b.x + s * b.w * 0.1, b.y - b.h * (0.1 + i * 0.05)], Math.min(150, b.h * 0.24), { wait: i * ms * 0.09, ms: ms * 0.8, bow: s * floor * 0.2 });
+      }
+      grit1(12, b.x, floor * 0.9, { from: b.w * 0.3, dir: -90, wide: 60, fast: [200, 620], g: -200, ms: [ms, ms * 1.6] });
+    },
+    /** 벌레가 땅 밑을 지나온다(ms 동안): 모래가 줄지어 들썩인다 */
+    tremor(ms: number) {
+      const { W, floor } = view();
+      dusk(W / 2, floor * 0.6, W * 1.1, floor * 1, ms + 60, 0.4);
+      for (let i = 0; i < 6; i++) {
+        const [x, y] = [W * (0.5 + (i % 2 ? 0.05 : -0.05) * (5 - i) * 0.6), floor * (0.5 + i * 0.085)];
+        spout(i % 2 ? DUNESAND : SANDDIM, x, y, W * 0.1 + 40 + i * 20, floor * (0.1 + i * 0.03), { wait: ms * (0.24 + i * 0.12), ms: 300 });
+        grit1(4, x, y, { wait: ms * (0.24 + i * 0.12), dir: -90, wide: 110, fast: [160, 520] });
+      }
+    },
+    /** 군주가 뛰어오른다(ms 뒤에 떨어진다): 그림자가 커지며 우리를 덮는다 */
+    leapt(b: Box, ms: number) {
+      const { W, floor } = view();
+      for (const s of [-1, 1]) spout(SANDDIM, b.x + s * b.w * 0.2, b.y + b.h * 0.46, b.w * 0.3, b.h * 0.4, { wait: ms * 0.16, turn: s * 20 });
+      grit1(18, b.x, b.y + b.h * 0.4, { wait: ms * 0.16, from: b.w * 0.2, dir: -90, wide: 160, fast: [240, 900] });
+      put('smoke', DUSKSAND, { n: 3, x: W / 2, y: floor * 0.86, w: W * 1.5, h: floor * 0.9, ms: ms * 0.8, wait: ms * 0.24, grow: [0.3, 1.15], fade: [0.3, 0.02], a: 0.92, cover: 1 });
+      shade(W / 2, floor * 0.4, W * 1.3, floor * 1.3, { ms: ms * 0.62, wait: ms * 0.42, a: 0.6, hue: DUSKSAND });
+    },
+    /** 맞은 몸: 뼈와 붕대는 마른 조각, 돌과 질그릇은 부스러기, 나머지는 모래 */
+    struck(b: Box, what: string, big: boolean) {
+      const s = size(b);
+      const [x, y] = [b.x + rnd(-0.12, 0.12) * s, b.y + rnd(-0.1, 0.12) * s];
+      const n = big ? 13 : 7;
+      if (what === 'bone') rubble(n, [BONECHIP, STONECHIP], DRYBONE, x, y, { fast: [240, 980], big: [16, 50] });
+      else if (what === 'linen') rubble(n, LINEN, GAUZEBAND, x, y, { fast: [180, 760], g: 520, ms: [560, 1000] });
+      else if (what === 'stone') rubble(n, STONECHIP, WORNSTONE, x, y, { fast: [240, 960], big: [16, 48] });
+      else if (what === 'clay') rubble(n, POTSHARD, DRYOCHRE, x, y, { fast: [220, 860] });
+      else if (what === 'shell') rubble(Math.ceil(n * 0.6), BEETLE, SANDDIM, x, y, { fast: [220, 860], big: [20, 46] });
+      grit1(big ? 9 : 5, x, y, { fast: [160, 680], big: [8, 26] });
+    },
+    /** 쓰러진 몸이 모래로 흘러내린다(ms 동안) */
+    sifted(b: Box, what: string, ms: number) {
+      const s = size(b);
+      dusk(b.x, b.y, s * 1.5, s * 1.4, ms + 160, 0.5);
+      for (let i = 0; i < 5; i++) gust1(i % 2 ? SANDDIM : DUNESAND, [b.x + (i - 2) * b.w * 0.15, b.y - b.h * rnd(0.1, 0.36)], [b.x + (i - 2) * b.w * 0.16, b.y + b.h * 0.48], s * 0.13, { wait: ms * (0.14 + i * 0.09), ms: ms * 0.6 });
+      this.struck(b, what, true);
+      drift(22, [DOT, FLAKE], DUNESAND, { ...b, w: b.w * 0.7, h: b.h * 0.7 }, { wait: ms * 0.2, late: ms * 0.5, vy: [120, 420], vx: [-60, 60], big: [8, 26], g: 700, ms: [380, 700] });
+      spout(SANDDIM, b.x, b.y + b.h * 0.52, b.w * 0.9, b.h * 0.24, { wait: ms * 0.6, ms: 460 });
+    },
+    /** 군주: 돌에 금이 가고, 달빛 아래 머리부터 모래가 되어 쏟아진다(ms 동안) */
+    lordSifted(b: Box, ms: number) {
+      const { W, floor } = view();
+      shade(W / 2, floor * 0.5, W * 1.25, floor * 1.2, { ms: ms + 260, a: 0.34, hue: DUSKSAND });
+      put('crack', DUSKSAND, { x: b.x - b.w * 0.12, y: b.y - b.h * 0.1, w: b.w * 0.5, h: b.h * 0.6, ms: ms * 0.5, grow: [0.5, 1], fade: [0.02, 0.5], cover: 1, a: 0.8 });
+      put('beam', [0xa8b4d0, 0x444e68], { n: 0, x: b.x, y: floor * 0.98, w: Math.min(W * 0.9, b.h * 0.9), h: floor * 1.2, foot: 0.95, ms: ms * 1.1, wait: ms * 0.2, grow: [0.9, 1], fade: [0.2, 0.4], a: 0.38, cover: 0.1 });
+      // 무너지는 선이 머리에서 발치로 내려가는 동안 그 선에서 모래가 곧게 떨어진다
+      for (let i = 0; i < 15; i++) {
+        const u = i / 14;
+        const x = b.x + (((i * 7) % 15) / 14 - 0.5) * b.w * 0.8;
+        const y = b.y + b.h * (-0.42 + u * 0.72);
+        gust1(i % 3 ? SANDDIM : DUNESAND, [x, y - b.h * 0.04], [x + rnd(-0.03, 0.03) * b.w, Math.min(floor * 0.98, y + b.h * rnd(0.34, 0.5))], b.h * rnd(0.12, 0.2), { wait: ms * (0.16 + u * 0.56), ms: ms * 0.26 });
+        grit1(3, x, y, { wait: ms * (0.16 + u * 0.56), fast: [60, 320], from: b.w * 0.06, big: [10, 34] });
+      }
+      for (let i = 0; i < 4; i++) rubble(9, STONECHIP, WORNSTONE, b.x + rnd(-0.3, 0.3) * b.w, b.y + b.h * (-0.3 + i * 0.16), { wait: ms * (0.06 + i * 0.17), fast: [160, 720], big: [26, 90], ms: [600, 1200] });
+      drift(28, [DOT, FLAKE], SANDDIM, { ...b, w: b.w * 0.84, h: b.h * 0.7 }, { wait: ms * 0.15, late: ms * 0.6, vy: [160, 520], vx: [-80, 80], big: [8, 28], g: 700, ms: [460, 900] });
+      for (const s of [-1, 0, 1]) spout(s ? SANDDIM : DUNESAND, b.x + s * b.w * 0.3, floor * 1, b.w * 0.44, b.h * 0.34, { wait: ms * (0.62 + Math.abs(s) * 0.05), ms: 700, turn: s * 14 });
+    },
+    /** 군주가 들어온 뒤: 모래가 옆으로 걷힌다 */
+    entered() {
+      const { W, floor } = view();
+      for (let i = 0; i < 5; i++) {
+        const s = i % 2 ? -1 : 1;
+        gust1(i % 3 ? DUNESAND : SANDDIM, [W * (0.5 - s * 0.1), floor * (0.5 + i * 0.11)], [W * (0.5 + s * 0.72), floor * (0.36 + i * 0.12)], floor * 0.2, { wait: i * 60, ms: 760, bow: s * floor * 0.08 });
+      }
+      grit1(18, W / 2, floor * 0.88, { from: W * 0.2, dir: -90, wide: 170, fast: [200, 760] });
+    },
+  };
+
   return {
+    bone: bone as Record<keyof typeof bone, Swoop>, boneall: boneall as Record<keyof typeof boneall, Swoop>, waste,
     castle: castle as Record<keyof typeof castle, Swoop>, castleall: castleall as Record<keyof typeof castleall, Swoop>, parlor,
     hell: hell as Record<keyof typeof hell, Swoop>, hellall: hellall as Record<keyof typeof hellall, Swoop>, judge,
     abyss: abyss as Record<keyof typeof abyss, Swoop>, abyssall: abyssall as Record<keyof typeof abyssall, Swoop>, deep,

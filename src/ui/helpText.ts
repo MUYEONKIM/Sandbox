@@ -23,6 +23,7 @@ export type HelpId =
   | 'crossAbyss'
   | 'crossHell'
   | 'crossCastle'
+  | 'crossBone'
   | 'stall'
   | 'cooking'
   | 'kitchenGear'
@@ -111,6 +112,8 @@ const RULE = {
   verdict: '판결: 낙인 찍힌 사람만 치는 센 공격입니다. 다른 사람이 앞에 서도 대신 맞지 못하고, 방패는 막습니다. 큰 공격처럼 끊을 수 있고, 낙인 찍힌 사람이 없으면 빗나갑니다.',
   sip: '흡혈: 적의 공격이 끝나면, 그 공격으로 우리에게서 실제로 닳은 체력만큼 그 적이 체력을 되찾습니다. 방패로 막은 만큼은 되찾지 못하고, 불과 독으로 닳은 것은 세지 않습니다. 적의 체력 줄에 이어진 옅은 획과 숫자가 이번 차례에 되찾을 양입니다.',
   drink: '들이켜기: 잔 표식이 붙은 센 공격입니다. 닳은 체력의 두 배를 되찾습니다. 큰 공격처럼 끊을 수 있습니다.',
+  mire: '모래늪: 한 차례 동안 기술을 한 번도 쓰지 않은 사람은 다음 차례에 발이 빠집니다. 빠진 사람의 다음 기술은 기력이 1 더 들고, 한 번 쓰면 빠져나옵니다. 아이템은 기술로 세지 않습니다. 첫 차례에는 빠지지 않습니다.',
+  bury: '파묻기: 꺼지는 모래 표식 옆의 사람은 기술을 썼어도 다음 차례에 발이 빠집니다. 피해는 없고, 다른 사람이 앞에 서도 대신하지 못합니다.',
 } as const;
 
 /** 갈림길 한 판. rules는 그 지역의 전투 규칙(평원에는 없다) */
@@ -185,6 +188,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossAbyss: crossroad(RULE.press),
   crossHell: crossroad(RULE.brand, RULE.verdict),
   crossCastle: crossroad(RULE.sip, RULE.drink),
+  crossBone: crossroad(RULE.mire, RULE.bury),
   // ── 동료 원정(2026-12-26) ──
   trip: {
     title: '동료 원정',
@@ -731,7 +735,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 };
 
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
-const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle' };
+const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
 export function mapHelp(id: MapId): HelpId | null {
