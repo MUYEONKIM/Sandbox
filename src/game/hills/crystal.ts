@@ -134,6 +134,9 @@ export const CRYSTAL: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/cg-geode', x: 13, y: 52, w: 3, d: 3, name: '수정 정동', door: { to: 'lm_crystal', face: 'y', at: 1 } },
+  ],
   props: [
     // 가장 큰 수정
     { sprite: 'land/cg-heart', x: 34, y: 34, w: 6, d: 6 },
@@ -143,7 +146,6 @@ export const CRYSTAL: HillMap = {
     { sprite: 'land/cg-arch', x: 57, y: 4, w: 5, d: 2 },
     { sprite: 'land/cg-fang', x: 64, y: 18, w: 3, d: 3 },
     // 정동 턱
-    { sprite: 'land/cg-geode', x: 13, y: 52, w: 3, d: 3 },
     // 옛 채굴 자리
     { sprite: 'land/cg-wide', x: 54, y: 56, w: 5, d: 3 },
     // 못가

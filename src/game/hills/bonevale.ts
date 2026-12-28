@@ -95,9 +95,11 @@ export const BONEVALE: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/bv-skull', x: 18, y: 46, w: 5, d: 4, name: '머리뼈 속', door: { to: 'lm_bonevale', face: 'y', at: 2 } },
+  ],
   props: [
     // 큰 머리뼈
-    { sprite: 'land/bv-skull', x: 18, y: 46, w: 5, d: 4 },
     { sprite: 'land/bv-tusk', x: 20, y: 52, w: 2, d: 1 },
     // 갈비뼈 길
     { sprite: 'land/bv-rib-x', x: 22, y: 24, w: 1, d: 1 },

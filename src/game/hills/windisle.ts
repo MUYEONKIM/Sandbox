@@ -130,9 +130,11 @@ export const WINDISLE: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/windmill', x: 45, y: 15, w: 4, d: 4, name: '풍차 제분소', door: { to: 'lm_windisle', face: 'y', at: 1 } },
+  ],
   props: [
     // 언덕 위의 큰 풍차
-    { sprite: 'land/windmill', x: 45, y: 15, w: 4, d: 4 },
     // 바람 자루 마루
     { sprite: 'land/w-socks', x: 67, y: 4, w: 3, d: 1 },
     // 작은 풍차와 보리밭

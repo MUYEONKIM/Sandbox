@@ -129,6 +129,9 @@ export const SALTFLAT: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/u-loco', x: 57, y: 11, w: 4, d: 2, name: '옛 기차 객차', door: { to: 'lm_saltflat', face: 'y', at: 3 } },
+  ],
   props: [
     // 거울 호수의 소금 탑
     { sprite: 'land/u-tower', x: 24, y: 27, w: 2, d: 2 },
@@ -142,7 +145,6 @@ export const SALTFLAT: HillMap = {
     { sprite: 'land/u-cones', x: 58, y: 47, w: 3, d: 1 },
     { sprite: 'land/u-cones', x: 51, y: 47, w: 3, d: 1 },
     // 멈춘 옛 기차
-    { sprite: 'land/u-loco', x: 57, y: 11, w: 4, d: 2 },
     { sprite: 'land/u-car', x: 62, y: 11, w: 3, d: 2 },
     { sprite: 'land/u-car', x: 66, y: 11, w: 3, d: 2 },
     // 깃발 갈림길

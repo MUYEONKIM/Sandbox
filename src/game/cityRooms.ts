@@ -93,6 +93,17 @@ export function roomLook(id: CityRoomId): RoomLook {
   return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls } : ROOM_LOOKS[look];
 }
 
+// 소품 앞에서 일을 보거나 걸어 다니는 칸은 열어 두되, 플레이어 블록은 놓을 수 없다.
+export function roomReserved(id: unknown): { x: number; y: number }[] {
+  if (!isCityRoom(id)) return [];
+  return (CITY_ROOMS[id].spots ?? []).flatMap(({ id, x, y, stand }) => {
+    const cells = [at(...stand)];
+    const width = id === 'works' ? 4 : 1;
+    for (let j = 0; j < width; j++) for (let i = 0; i < width; i++) cells.push(at(x + i, y + j));
+    return cells;
+  });
+}
+
 /** 그림 없이 막는 칸들(맵 안 좌표) */
 export function roomClosed(id: unknown): { x: number; y: number }[] {
   if (!isCityRoom(id)) return [];
@@ -218,6 +229,17 @@ export function checkCityRooms(isMap: (id: string) => boolean, doorsInto: (map: 
       if (x < 0 || y < 0 || x >= w || y >= d) say(`${what} (${x}, ${y})가 바닥 밖입니다.`);
       else if (blocked.has(`${x},${y}`)) say(`${what} (${x}, ${y})가 소품에 막힙니다.`);
     };
+    const ids = new Set<string>();
+    for (const { id, x, y, stand: [sx, sy], face } of room.spots ?? []) {
+      if (ids.has(id)) say(`같은 자리가 두 번 있습니다(${id}).`);
+      ids.add(id);
+      open(sx, sy, id);
+      const [dx, dy] = { NE: [0, -1], SW: [0, 1], NW: [-1, 0], SE: [1, 0] }[face];
+      if (x !== sx + dx || y !== sy + dy) say(`${id} 앞에서 물건을 바라보지 않습니다.`);
+      if (id === 'works') {
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) open(x + i, y + j, id);
+      } else if (id.startsWith('npc-') || id.startsWith('find-')) open(x, y, id);
+    }
     if (room.out) {
       if (!isMap(room.out.to)) say(`나가는 맵 ${room.out.to}가 없습니다.`);
       else if (!doorsInto(room.out.to, id)) say(`${room.out.to}에 이 방으로 들어오는 건물 문이 없습니다.`);

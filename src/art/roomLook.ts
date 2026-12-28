@@ -495,7 +495,7 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
       if (v < 5) return base;
       if (v === 22 || v === 23 || v === 28 || (v < 28 && u % 32 < 3)) return trim;
       if (v < 28 && u % 8 === 0) return wall;
-      return sample(Math.floor(u * (side % 2 ? 0.58 : 1)), v);
+      return sample(Math.floor(u * (side % 2 ? 0.58 : 1)) + 63, Math.floor(v * 0.73));
     };
   }
   if (look.view) {

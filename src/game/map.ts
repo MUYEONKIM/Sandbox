@@ -37,7 +37,7 @@ import { exitCells, hillMap, hillSize, isHillMap, STOP_SPRITE, type HillMapId } 
 import { isRunMap } from './runMaps';
 import { Hill } from './terrain';
 import { decorFreedCells, decorGoneAt, isDecorGone, offSeasonFreedCells, TOWN_DECOR } from './townDecor';
-import { roomClosed, roomFurniture, roomProps } from './cityRooms';
+import { roomClosed, roomFurniture, roomProps, roomReserved } from './cityRooms';
 import { dressFurniture, dressProps } from './roomDress';
 import { hillBuildings } from './cityBuildings';
 
@@ -382,7 +382,7 @@ export function generateMap(id: MapId): GameMap {
     }
   }
   const kept = hill ? hillReserved(id as HillMapId, hill) : null;
-  const reserved: Tile[] = id === 'plains' ? plainsReserved() : [...(kept?.cells ?? []), ...roamers.map(({ x, y }) => ({ x, y }))];
+  const reserved: Tile[] = id === 'plains' ? plainsReserved() : [...(kept?.cells ?? []), ...roomReserved(id), ...roamers.map(({ x, y }) => ({ x, y }))];
   const tileOpen: ReadonlySet<number> = kept?.tileOpen ?? new Set();
   const fences = id === 'farm' ? farmFences() : [];
   return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen, ...(isRunMap(id) && { noBlocks: true as const }) };
