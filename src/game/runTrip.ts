@@ -903,7 +903,12 @@ export class RunTrip {
     return { x: door.stand[0], y: door.stand[1] };
   }
 
-  /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다 */
+  /** 그 점에 문, 몬스터, 기믹의 그림이 있는지 묻기만 한다(매 프레임 묻는 것은 이것을 쓴다. mobAt과 doorAt은 문으로 가기 시작한다) */
+  covers(wx: number, wy: number) {
+    return !!(this.doors?.hit(wx, wy) || this.mobs?.hit(wx, wy) || this.cell?.hit(wx, wy));
+  }
+
+  /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다. 문이면 그 문으로 가기 시작하므로 눌렀을 때만 부른다 */
   mobAt(wx: number, wy: number): (() => Tile | undefined) | null {
     const door = this.doorAt(wx, wy);
     if (door) return () => door;

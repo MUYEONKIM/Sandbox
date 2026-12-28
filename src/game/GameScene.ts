@@ -7347,7 +7347,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.abyssSea.update(time);
     this.boneWind.update(time);
     this.caveDrip.update(time);
-    this.castleAir.update(time, this.me.anchor, this.others, (x, y) => !!this.road?.mobAt(x, y));
+    this.castleAir.update(time, this.me.anchor, this.others, (x, y) => !!this.road?.covers(x, y));
     this.hellAir.update(time);
     this.ashAir.update(time);
     this.denAir.update(time);
