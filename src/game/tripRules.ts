@@ -67,8 +67,12 @@ export interface TripEffects {
   remaining?: number;
   delay?: number;
   waited?: number;
+  sketch?: number;
+  recalled?: number;
 }
 export interface TripSkill {
+  trace?: number;
+  recall?: number;
   special?: number;
   convert?: number;
   counter?: number;
@@ -305,6 +309,7 @@ export type TripEvent =
   | { e: 'swing'; i: number; big: boolean; all: boolean }
   | { e: 'hurt'; who: string; n: number; block: number; hp: number }
   | { e: 'down' | 'cover'; who: string }
+  | { e: 'recall'; who: string }
   | { e: 'shield' | 'heal' | 'boost'; who: string; n: number }
   | { e: 'item'; id: string; n: number }
   /** poison n은 쌓인 독, poisoned는 닳은 체력 n과 남은 독 left, cure는 회복으로 준 뒤 남은 독 n, sap n은 빠지고 난 힘(TripHero.boost) */
@@ -395,7 +400,16 @@ export const tripUp = (s: TripState) => s.party.filter((h) => h.hp > 0);
 export const tripFoes = (s: TripState) => (s.fight?.foes ?? []).map((f, i) => ({ f, i })).filter((x) => x.f.hp > 0);
 /** 고른 하나를 때리는 기술이 닿는 적(물속에 있지 않은 적) */
 export const tripReach = (s: TripState) => tripFoes(s).filter((x) => !x.f.under);
-const giftOf = (r: TripRules, id: string) => r.gifts.find((g) => g.id === id);
+// 교대할 동료까지 들어 있는 강화 목록은 같은 판의 기술 미리 보기에서 여러 번 쓴다.
+const giftIndex = new WeakMap<TripGift[], Map<string, TripGift>>();
+function giftOf(r: TripRules, id: string) {
+  let index = giftIndex.get(r.gifts);
+  if (!index) {
+    index = new Map(r.gifts.map((g) => [g.id, g]));
+    giftIndex.set(r.gifts, index);
+  }
+  return index.get(id);
+}
 /** 챙긴 것들이 모두에게 주는 힘의 합 */
 export const tripPerk = (r: TripRules, s: TripState, key: string) =>
   s.gifts.reduce((sum, id) => {
@@ -469,6 +483,24 @@ export function tripSkill(r: TripRules, s: TripState | null, id: string, ev?: Tr
     if (k.burn) k.burn += perks.extraBurn ?? 0;
     if (k.boost) k.boost += perks.extraBoost ?? 0;
     if (k.summon) k.summon += perks.extraSummon ?? 0;
+    if (k.counter) k.counter += perks.extraCounter ?? 0;
+    if (k.drain) k.drain += perks.extraDrain ?? 0;
+    if (k.shield) k.shield += perks.extraShield ?? 0;
+    if (k.heal) {
+      k.heal += perks.extraHeal ?? 0;
+      k.shield += perks.healShield ?? 0;
+    }
+    if (k.dmg) {
+      if (perks.lead && !s.party.some((p) => p.acted)) k.brk += perks.lead;
+      if (k.brk) k.dmg += perks.breakDmg ?? 0;
+      if (k.delay) k.dmg += perks.delayDamage ?? 0;
+      if (k.to === 'foe') k.dmg += perks.single ?? 0;
+      if (r.acts?.[id] === 'skill') k.dmg += perks.skillDmg ?? 0;
+      const elapsed = (s.fight?.turn ?? 1) - 1;
+      if (perks.tide) k.dmg += Math.min(2, elapsed) * perks.tide;
+      if (perks.slowTide) k.dmg += Math.min(2, Math.floor(elapsed / 2)) * perks.slowTide;
+    }
+    if (r.acts?.[id] === 'guard' && own && own.hp * 2 <= own.max) k.shield += perks.lowShield ?? 0;
     if (r.acts?.[id] === 'guard') k.shield += perks.guardShield ?? 0;
   }
   if (own && r.gear) gearSkill(r, s, own, k, ev);
@@ -905,6 +937,12 @@ export function tripStrike(r: TripRules, s: TripState, id: string, i: number): {
   }
   // 모두 때리는 기술이면 앞 번호가 먼저 갈라져 자리를 쓴다
   const before = k.to === 'foes' ? tripFoes(s).filter((x) => x.i < i && x.f.whole && tripStrike(r, s, id, x.i).split).length : 0;
+  const sketch = s.fight!.fx?.[k.who]?.sketch;
+  if (hp && k.trace && sketch) {
+    const n = pct(sketch, k.trace);
+    out.hits.push(n);
+    lose(n);
+  }
   out.split = halves(foe, hp) && s.fight!.foes.length + before < MOST;
   return out;
 }
@@ -1055,6 +1093,7 @@ function beginTurn(r: TripRules, s: TripState, buried?: Set<string>, coiled = fa
       delete fx.taunt;
       delete fx.branch;
       delete fx.lastHit;
+      delete fx.sketch;
       delete fx.returned;
       delete fx.harvested;
       delete fx.recharged;
@@ -1544,11 +1583,26 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
       }
     }
   }
+  if (k.trace && fx?.sketch) indirect(r, s, targets[0], h.id, pct(fx.sketch, k.trace), ev);
+  // 밑그림은 바로 앞 사람의 한 적 몫만 기억한다. 덧그림 자체와 소모품은 제외한다.
+  if (f.fx) {
+    for (const p of s.party) {
+      if (!r.heroes[p.id].perks?.sketch) continue;
+      if (power && p.id !== h.id) f.fx[p.id].sketch = power * k.hits;
+      else delete f.fx[p.id].sketch;
+    }
+  }
   divide(s, ev);
   if (fx && k.counter) fx.counter = k.counter;
   if (fx && k.taunt) fx.taunt = 1;
   if (fx && k.summon) Object.assign(fx, { summon: k.summon, remaining: 2 });
-  const friends = k.to === 'ally' ? s.party.filter((p) => p.id === at) : k.to === 'allies' ? tripUp(s) : [h];
+  const recall = k.recall && fx && !fx.recalled ? s.party.find((p) => !p.hp) : undefined;
+  if (recall && fx) {
+    fx.recalled = 1;
+    recall.acted = true;
+    ev.push({ e: 'recall', who: recall.id });
+  }
+  const friends = k.to === 'ally' ? s.party.filter((p) => p.id === at) : k.to === 'allies' ? s.party.filter((p) => p.hp || p === recall) : [h];
   for (const p of friends) {
     if (k.shield) {
       p.shield += k.shield;
@@ -1565,7 +1619,15 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
       }
       p.hp += n;
       ev.push({ e: 'heal', who: p.id, n });
-      if (k.heal) cure(p, ev);
+      if (k.heal) {
+        cure(p, ev);
+        if (perks?.clearSap && p.boost < 0) {
+          p.boost = 0;
+          ev.push({ e: 'boost', who: p.id, n: 0 });
+        }
+        if (perks?.clearSand) delete p.sunk;
+        if (perks?.clearWet) delete p.wet;
+      }
     }
     if (k.boost) {
       p.boost += k.boost;
@@ -1914,7 +1976,8 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
       delete foe.rage;
       const { sip } = r.steps[s.step], lost = was - whole();
       if (sip && lost) {
-        const n = Math.min(foe.max - foe.hp, pct(lost, drink ? (r.cfg.drink ?? sip) : sip));
+        const restored = Math.min(foe.max - foe.hp, pct(lost, drink ? (r.cfg.drink ?? sip) : sip));
+        const n = s.party.some((p) => p.hp && r.heroes[p.id].perks?.reclaim) ? Math.floor(restored / 2) : restored;
         foe.hp += n;
         if (n) ev.push({ e: 'sip', i, n, hp: foe.hp, big: drink });
       } else if (sip) ev.push({ e: 'balk', i, big: drink });
