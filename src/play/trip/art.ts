@@ -128,6 +128,19 @@ export const TRIP_ART = {
     cerberus: [625, 640, 1.18],
     executioner: [537, 640, 1.2],
     yama: [1400, 939, 1.3],
+    bloodbats: [640, 566, 0.84],
+    walkarmor: [444, 640, 1.12],
+    bitebook: [640, 496, 0.74],
+    candelabra: [593, 640, 1],
+    chandspider: [640, 578, 0.9],
+    porcelain: [422, 640, 1],
+    veilghost: [374, 640, 1.04],
+    framed: [640, 602, 1.04],
+    butler: [399, 640, 1],
+    housekeeper: [560, 640, 1.02],
+    werewolf: [640, 635, 1.18],
+    countess: [501, 640, 1.16],
+    vampire: [1400, 939, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
@@ -151,6 +164,12 @@ export const TRIP_ART = {
   abyss: ['angler', 'isopod', 'mantisprawn', 'nautilus', 'urchin', 'lionfish', 'seahorse', 'captain', 'netcaster', 'tidepriest', 'siren', 'armorshark', 'kraken'],
   /** 불과 쇠와 종이 조각(fx-hell.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   hell: ['hellcrow', 'emberimp', 'jailer', 'chainbound', 'burden', 'skullheap', 'cauldron', 'headless', 'scribe', 'reaper', 'cerberus', 'executioner', 'yama'],
+  /** 박쥐와 천과 촛불 조각(fx-castle.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  castle: ['bloodbats', 'walkarmor', 'bitebook', 'candelabra', 'chandspider', 'porcelain', 'veilghost', 'framed', 'butler', 'housekeeper', 'werewolf', 'countess', 'vampire'],
+  /** 흡혈이 있는 곳의 몸: 맞고 쓰러질 때 튀는 것. 도자기와 액자는 깨지는 소리가 함께 난다 */
+  stuff: { bloodbats: 'bats', walkarmor: 'iron', bitebook: 'pages', candelabra: 'iron', chandspider: 'iron', porcelain: 'white', framed: 'gilt', vampire: 'bats' } as Record<string, 'bats' | 'iron' | 'pages' | 'white' | 'gilt'>,
+  /** 군주의 방에서 촛불이 모인 곳: 가운데와 반지름(그림의 백분율), 켜지는 차례 */
+  candles: [[32.6, 45.6, 5.5, 13], [69, 45.6, 5.5, 13], [22.2, 18, 7, 12], [80.4, 18, 7, 12], [15.8, 55, 5, 22], [84.2, 55, 5, 22], [11, 44, 5, 16], [89.8, 44, 5, 16], [2, 56, 5, 14], [98.4, 56, 5, 14]] as [number, number, number, number][],
   /** 맞으면 쇳소리와 뼈 소리가 함께 나는 몸 */
   made: { jailer: 'iron', headless: 'iron', cauldron: 'iron', skullheap: 'bone' } as Record<string, 'iron' | 'bone'>,
   /** 껍데기를 두른 적: 맞으면 딱딱한 소리가 함께 난다 */
@@ -216,7 +235,9 @@ export const TRIP_ART = {
   /** marks-abyss.webp(2×2)의 칸: 수압이 있는 전투에서만 받는다. 더 깊게, 납추, 줄의 매듭, 휩쓰는 다리 */
   depths: { deepen: 0, lead: 1, knot: 2, sweep: 3 } as Record<string, number>,
   /** 앉은 군주: 좁은 화면에서도 보여야 하는 가로 구간(그림 너비의 백분율). 얼굴과 판결봉이 든다 */
-  seated: { yama: [12, 64] } as Record<string, [number, number]>,
+  seated: { yama: [12, 64], vampire: [20, 80] } as Record<string, [number, number]>,
+  /** marks-castle.webp(2×2)의 칸: 흡혈이 있는 전투에서만 받는다. 기울인 잔, 감긴 실, 끊어진 실, 박쥐 떼 */
+  sips: { goblet: 0, thread: 1, snapped: 2, swarm: 3 } as Record<string, number>,
   /** marks-hell.webp(2×2)의 칸: 낙인이 찍히는 전투에서만 받는다. 판결봉, 쇠도장, 눌린 자국, 사슬 */
   seals: { gavel: 0, stamp: 1, seal: 2, chains: 3 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */
