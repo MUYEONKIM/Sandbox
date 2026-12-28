@@ -20,6 +20,8 @@ export type HelpId =
   | 'crossCloud'
   | 'crossStar'
   | 'crossCave'
+  | 'crossAbyss'
+  | 'crossHell'
   | 'stall'
   | 'cooking'
   | 'kitchenGear'
@@ -103,6 +105,9 @@ const RULE = {
   charge: '충전: 맞을 때마다 번개 칸이 하나씩 찹니다. 불과 번개로는 차지 않습니다. 다 차면 다음에 하려던 일 대신 모두에게 방전하고, 칸이 비며 틈이 생깁니다.',
   echo: '메아리: 차례마다 마지막으로 쓴 명령이 그 차례 끝에 한 번 더 울립니다. 피해, 방패, 회복, 힘 모으기가 절반만큼 울리고, 기력은 들지 않습니다. 같은 적에게 가고, 그 적이 쓰러졌으면 체력이 가장 많은 적에게 갑니다. 명령을 쓴 사람의 얼굴에 고리가 남고, 울릴 곳에 숫자가 보입니다. 아이템은 울리지 않습니다.',
   again: '되풀이: 앞 차례에 한 공격을 되풀이하는 적이 있습니다. 같은 사람을 같은 횟수만큼 때리고 피해는 줄어듭니다. 큰 공격을 끊으면 그 공격은 되풀이하지 못합니다.',
+  press: '수압: 차례마다 20%씩 올라 100%에서 멈추고, 그만큼 우리와 적의 때림이 모두 커집니다. 다음 차례의 수압을 더 올리는 적이 있습니다. 불, 방패, 회복은 커지지 않습니다.',
+  brand: '낙인: 차례를 마칠 때, 그 차례에 기술로 준 피해의 합이 가장 큰 사람에게 찍힙니다. 다음 차례에는 한 사람을 노리는 적이 모두 그 사람을 노립니다. 불과 아이템은 세지 않고, 합이 같으면 앞사람입니다. 아무도 때리지 않으면 찍히지 않습니다.',
+  verdict: '판결: 낙인 찍힌 사람만 치는 센 공격입니다. 다른 사람이 앞에 서도 대신 맞지 못하고, 방패는 막습니다. 큰 공격처럼 끊을 수 있고, 낙인 찍힌 사람이 없으면 빗나갑니다.',
 } as const;
 
 /** 갈림길 한 판. rules는 그 지역의 전투 규칙(평원에는 없다) */
@@ -174,6 +179,8 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossCloud: crossroad(RULE.bolt, RULE.wet, RULE.charge),
   crossStar: crossroad(RULE.sign, RULE.comet, RULE.rewind),
   crossCave: crossroad(RULE.echo, RULE.again),
+  crossAbyss: crossroad(RULE.press),
+  crossHell: crossroad(RULE.brand, RULE.verdict),
   // ── 동료 원정(2026-12-26) ──
   trip: {
     title: '동료 원정',
@@ -720,7 +727,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 };
 
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
-const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave' };
+const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
 export function mapHelp(id: MapId): HelpId | null {
