@@ -4,7 +4,7 @@ import type { ForgeIconId } from './art/forgeArt';
 import { sprite } from './art/sprites';
 import { BLOCKS, paintBlockIcon, type BlockId } from './blocks';
 import { CROP_ART, CROP_CELL } from './game/cropArt';
-import { CROP_IDS, type CropId } from './game/farm';
+import { CROP_IDS, REGION_CROPS, type CropId } from './game/farm';
 
 /**
  * 무기 종류(2026-11-16 대장간 배포, docs/balance/weapons.md 6장). id는 서버 weapons 표와 같다.
@@ -42,7 +42,10 @@ export function isTool(id: unknown): id is ToolId {
 }
 
 export const SEED_IDS = CROP_IDS.map((crop) => `seed_${crop}` as SeedId);
-const SEED_NAMES: Record<CropId, string> = { carrot: '당근', potato: '감자', onion: '양파', tomato: '토마토', eggplant: '가지', corn: '옥수수' };
+const SEED_NAMES: Record<CropId, string> = {
+  carrot: '당근', potato: '감자', onion: '양파', tomato: '토마토', eggplant: '가지', corn: '옥수수',
+  wildberry: '들딸기', starbean: '별콩', moonpumpkin: '달호박', firepepper: '불고추', rosewheat: '장미밀',
+};
 
 export function isSeed(id: unknown): id is SeedId {
   return typeof id === 'string' && (SEED_IDS as string[]).includes(id);
@@ -153,20 +156,24 @@ export function paintWeaponIcon(id: WeaponId, level = 0) {
   return icon ? paintForgeIcon(icon) : art.paint();
 }
 
+export function paintCrop(crop: CropId, seed = false) {
+  const art = CROP_ART[crop];
+  const at = seed ? (REGION_CROPS as readonly CropId[]).indexOf(crop) : -1;
+  // 새 씨앗 주머니 다섯은 작물 시트의 마지막 줄에 있다.
+  const { width, height } = CROP_CELL;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const x = at < 0 ? art.frames - 1 : at;
+  const y = at < 0 ? art.row : CROP_IDS.length;
+  canvas.getContext('2d')!.drawImage(sprite('farm/crops'), x * width, y * height, width, height, 0, 0, width, height);
+  return canvas;
+}
+
 /** 아이콘 그림. 자루는 그 종류의 아이콘이다(Inventory.iconKey로 종류를 받는다). */
 export function paintItem(id: Exclude<ItemId, GearRef>): HTMLCanvasElement {
   if (isWeapon(id)) return paintWeaponIcon(id);
-  if (isSeed(id)) {
-    // 씨앗 그림은 그 작물의 다 자란 모습(마지막 장)이다.
-    const art = CROP_ART[cropOfSeed(id)];
-    const canvas = document.createElement('canvas');
-    canvas.width = CROP_CELL.width;
-    canvas.height = CROP_CELL.height;
-    const sx = (art.frames - 1) * CROP_CELL.width;
-    const sy = art.row * CROP_CELL.height;
-    canvas.getContext('2d')!.drawImage(sprite('farm/crops'), sx, sy, CROP_CELL.width, CROP_CELL.height, 0, 0, CROP_CELL.width, CROP_CELL.height);
-    return canvas;
-  }
+  if (isSeed(id)) return paintCrop(cropOfSeed(id), true);
   if (isTool(id)) {
     const image = sprite('torch/torch-icon');
     const canvas = document.createElement('canvas');

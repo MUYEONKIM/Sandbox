@@ -8,8 +8,10 @@ import { CROP_ART, CROP_CELL } from './cropArt';
  * 농협에서 땅과 씨앗을 사서 내 땅에 심고 다 자라면 거둔다. 땅 주인, 작물, 다 자랐는지, 거둔 개수, 칭찬·비난은 서버가 정한다.
  */
 
-export type CropId = 'carrot' | 'potato' | 'onion' | 'tomato' | 'eggplant' | 'corn';
-export const CROP_IDS: readonly CropId[] = ['carrot', 'potato', 'onion', 'tomato', 'eggplant', 'corn'];
+export const REGION_CROPS = ['wildberry', 'starbean', 'moonpumpkin', 'firepepper', 'rosewheat'] as const;
+export const CROP_IDS = ['carrot', 'potato', 'onion', 'tomato', 'eggplant', 'corn', ...REGION_CROPS] as const;
+export type CropId = typeof CROP_IDS[number];
+export const isRegionCrop = (crop: CropId) => (REGION_CROPS as readonly CropId[]).includes(crop);
 
 export function isCropId(value: unknown): value is CropId {
   return typeof value === 'string' && (CROP_IDS as readonly string[]).includes(value);

@@ -5369,6 +5369,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.otherRides.clear();
     this.plain?.leave(to);
     this.road?.leave(to);
+    if (isRunMap(this.mapId) && !isRunMap(to)) void this.session.syncRegionSeeds(this.economy);
     this.mobGoal = null;
     this.mates.clear();
     for (const [id, avatar] of this.others) {
@@ -11646,6 +11647,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       sound.play('crop_harvest');
       this.economy.addCrop(result.crop, result.grade, result.count, result.stack);
+      if (result.seedCount != null) this.economy.setSeedCount(result.crop, result.seedCount);
       this.farm?.upsert({ ...this.plotNow(plot), crop: null, plantedAt: null, praise: 0, blame: 0 });
       this.toastHarvest([result]);
       if (sow && this.economy.seedCount(sow) > 0 && this.mapId === 'farm') await this.sendPlant(plot, sow);
@@ -11757,6 +11759,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.mapId === 'farm') this.farm?.upsert(fresh);
     }
     for (const { crop, grade, count, stack } of result.harvested) this.economy.addCrop(crop, grade, count, stack);
+    for (const [crop, count] of result.savedSeeds) this.economy.setSeedCount(crop, count);
     if (seed && result.seeds !== null) this.economy.setSeedCount(seed, result.seeds);
     if (result.harvested.length) sound.play('crop_harvest');
     else if (result.planted) sound.play('plant');
