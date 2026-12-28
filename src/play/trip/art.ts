@@ -76,11 +76,24 @@ export const TRIP_ART = {
     stormgiant: [535, 640, 1.2],
     chimera: [640, 635, 1.12],
     leviathan: [1200, 790, 1.3],
+    gnawer: [640, 496, 0.8],
+    panther: [639, 640, 0.9],
+    domecrab: [616, 640, 1],
+    ringeye: [561, 640, 0.94],
+    diver: [583, 640, 1.02],
+    hourkeeper: [422, 640, 1],
+    starcaller: [627, 640, 1.04],
+    moonhare: [541, 640, 1.06],
+    weigher: [634, 640, 1.04],
+    cometbird: [640, 635, 0.94],
+    armillar: [548, 640, 1.18],
+    gemini: [552, 640, 1.12],
+    centaur: [1200, 810, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
   /** 떠 있는 적과 그 높이(그림 높이의 비율) */
-  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1 } as Record<string, number>,
+  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1, ringeye: 0.1, armillar: 0.06, cometbird: 0.17 } as Record<string, number>,
   /** 머리 하나가 처지는 그림: 잘라 돌릴 자리(그림의 백분율), 도는 가운데, 각도 */
   droop: { hydra: { cut: [[0, 13], [31, 13], [35.5, 17.5], [36.5, 20.5], [39, 25], [40, 30], [36, 34.5], [33, 38.5], [28, 38.5], [22, 35], [14, 47], [0, 47]], at: [32, 37], turn: -34 } } as Record<string, { cut: [number, number][]; at: [number, number]; turn: number }>,
   /** 거미줄, 덩굴, 가시 조각(fx-wood.webp, snare.webp, briar.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
@@ -91,6 +104,10 @@ export const TRIP_ART = {
   prism: ['prismslime', 'scorpion', 'mantis', 'mirrorwraith', 'duelist', 'lightserpent', 'lampbearer', 'prismist', 'gazer', 'porcupine', 'colossus', 'mirrorwitch', 'qilin'],
   /** 번개와 구름 조각(fx-cloud.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   cloud: ['stormmass', 'skyray', 'boltjelly', 'cloudeel', 'topiary', 'gardener', 'weeper', 'rainpriest', 'lancer', 'drummer', 'stormgiant', 'chimera', 'leviathan'],
+  /** 별빛과 톱니 조각(fx-star.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  star: ['gnawer', 'panther', 'domecrab', 'ringeye', 'diver', 'hourkeeper', 'starcaller', 'moonhare', 'weigher', 'cometbird', 'armillar', 'gemini', 'centaur'],
+  /** 활을 당긴 군주: 옆구리의 별들(그림의 백분율, 꺼지는 차례)과 갈라진 짧은 선, 화살을 쥔 손과 화살 끝, 활의 위아래 끝. 망토와 꼬리는 따로 뜬 그림(<적>-cape, -tail, -body)이라 at을 가운데로 조금씩 눕는다 */
+  archer: { centaur: { flank: [[57.4, 66.2], [59.7, 61.8], [63.5, 60.9], [64.3, 61.8], [69.2, 58.2], [71.8, 52.2], [75.7, 56.2], [75.1, 58.8], [74.1, 61.4], [75.2, 64.3], [74.4, 67.5], [75.6, 69.4]], twigs: [[[59.7, 61.8], [58.5, 58.8]], [[63.5, 60.9], [65, 56.1]]], hand: [50.6, 23.1], tip: [1.6, 34.7], bow: [[31.2, 3.4], [30.2, 57.6]], cape: [61.1, 29.3], tail: [78.2, 47.9] } } as Record<string, { flank: [number, number][]; twigs: [number, number][][]; hand: [number, number]; tip: [number, number]; bow: [number, number][]; cape: [number, number]; tail: [number, number] }>,
   /** 등의 판 사이의 빛(그림의 백분율, 꼬리부터 켜지는 차례)과 그 빛이 모이는 입. 이 표에 있는 군주는 공중에서 물결치고, 그림 높이의 lift만큼 떠 있다 */
   spine: { leviathan: { lights: [[57, 84], [42.3, 88], [34, 69.4], [40, 64], [47.3, 56.6], [59.3, 58], [60.2, 50.6], [57, 41.8], [50.8, 36.7]], maw: [23.5, 55], lift: 0.06 } } as Record<string, { lights: [number, number][]; maw: [number, number]; lift: number }>,
   /** 몸의 전기 여섯 줄과 등의 빛(volt-*.webp): 몸 위의 자리와 크기, 장의 크기와 자리(모두 백분율) */
@@ -121,6 +138,8 @@ export const TRIP_ART = {
   lights: { light0: 0, light1: 1, light2: 2, veil: 3, still: 4, split: 5, flash: 6, unveil: 7 } as Record<string, number>,
   /** marks-cloud.webp(4×2)의 칸: 낙뢰가 치는 전투에서만 받는다. 할 일(rain, drum, discharge), 번개와 젖음, 튕김, 김 */
   storms: { bolt: 0, rain: 1, drum: 2, discharge: 3, volt: 4, wet: 5, back: 6, steam: 7 } as Record<string, number>,
+  /** marks-star.webp(4×2)의 칸: 별자리가 뜨는 전투에서만 받는다. 할 일(comet, rewind, hour), 켜진 별과 꺼진 별, 튼 별, 별빛, 멎은 톱니 */
+  signs: { comet: 0, rewind: 1, hour: 2, lit: 3, unlit: 4, swerve: 5, needle: 6, jam: 7 } as Record<string, number>,
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */
