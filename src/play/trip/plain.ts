@@ -6,6 +6,8 @@ import { ink, INK_ART } from './ink';
 import { GLYPH, load, src, tripKit } from './kit';
 import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
+import { heroScreen, type HeroScreen } from './heroes';
+import type { HeroBook } from '../../net/run';
 import { runBack } from './runBack';
 import { tripShell, type TripShell } from './shell';
 import { tripMap, type TripMap } from './tripMap';
@@ -70,23 +72,43 @@ function drawIn(screen: HTMLElement, first = true) {
   screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
 }
 
-/** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError) */
-export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion) => Promise<void>): PlainWindow {
+/** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError).
+ * heroes는 갈림길로 하는 지역들과 네 기술 편성이다. 편성이 null이면(서버에 없으면) 예전 고르기가 나온다 */
+export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null> }): PlainWindow {
   const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
   const lands = book.regions ?? [];
-  let screen: TripScreen | null = null;
+  let screen: TripScreen | HeroScreen | null = null;
   let map: TripMap | null = null;
   let last: string | undefined;
-  const back = shell.button('돌아가기', '떠날 곳 고르기로 돌아가기', () => places());
+  const back = shell.button('돌아가기', '돌아가기', () => {
+    if (!(screen && 'back' in screen && screen.back())) places();
+  });
   back.hidden = true;
   const clear = () => {
     screen?.destroy();
     screen = null;
   };
-  const crew = (region?: PlainRegion) => {
+  const crew = async (region?: PlainRegion) => {
     clear();
     back.hidden = !region;
-    screen = tripScreen(shell.root, viewOf(book), {
+    const mine = heroes?.lands.has(region?.id ?? 'plain') ? await heroes.book : null;
+    // 기다리는 사이에 닫거나 지도로 돌아갔다
+    if (!shell.modal.isOpen || screen || (region && back.hidden)) return;
+    if (mine) {
+      screen = heroScreen(shell.root, {
+        R: viewOf(book),
+        book: mine,
+        back: region ? landBack(region) : 'bg-day',
+        two: book.me.party,
+        onPlace: (at) => (back.hidden = !region && at === 'team'),
+        leave: async (two) => {
+          await go(two, region, true);
+          shell.modal.close();
+        },
+      });
+      return;
+    }
+    const old = tripScreen(shell.root, viewOf(book), {
       onPlace: nothing,
       onGains: nothing,
       two: book.me.party,
@@ -96,7 +118,8 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
         shell.modal.close();
       },
     });
-    screen.open();
+    screen = old;
+    old.open();
   };
   const places = () => {
     clear();
@@ -109,7 +132,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
       at: last,
       pick: (id) => {
         last = id;
-        crew(landOf(id));
+        void crew(landOf(id));
       },
     });
   };
@@ -118,7 +141,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
     map?.destroy();
   });
   if (lands.length) places();
-  else crew();
+  else void crew();
   return windowOf(shell);
 }
 

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import type { PlainPack, SpotKey } from '../net/plains';
-import type { RunNode, RunView } from '../net/run';
+import { heroBook, type RunNode, type RunView } from '../net/run';
 import { TripError } from '../net/trip';
 import { Journey } from '../play/trip/journey';
 import { runBack } from '../play/trip/runBack';
@@ -225,12 +225,13 @@ export class RunTrip {
     if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && isFight(id)));
     return {
       lands,
-      go: async (two, land) => {
+      heroes: heroBook(),
+      go: async (two, land, heroes) => {
         if (!lands.has(land)) {
           showNewVersion();
           return;
         }
-        await j.start(two, land);
+        await j.start(two, land, heroes);
         // 고르는 창이 닫힌 바로 뒤에 지도를 연다.
         setTimeout(() => void this.road());
       },

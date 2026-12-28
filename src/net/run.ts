@@ -169,6 +169,11 @@ export interface HeroBook {
   }>;
 }
 export const heroOpen = () => call<HeroBook>('hero_open');
+/** 네 기술 편성. 서버에 없거나 닿지 못하면 null이고, 그때는 예전 고르기와 예전 출발을 쓴다 */
+export const heroBook = (): Promise<HeroBook | null> =>
+  heroOpen()
+    .catch(() => new Promise<void>((r) => setTimeout(r, 500)).then(heroOpen))
+    .catch(() => null);
 export const heroEquip = (who: string, picks: HeroPicks) => call<HeroRoster>('hero_equip', { who, picks });
 export const heroPromote = (who: string, grade: HeroGrade) => call<HeroRoster>('hero_promote', { who, current_grade: grade });
 /** 네 기술을 표시할 수 있는 화면에서만 heroes를 켠다. */

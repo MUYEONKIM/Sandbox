@@ -24,7 +24,8 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 /* 조각들. 표식은 한 색 마스크라 글씨 색을 따른다(칸은 --p) */
 .g, .ic, .fx { display: inline-block; flex: none; background: currentColor; -webkit-mask: var(--sheet) var(--p) / var(--cells) no-repeat; mask: var(--sheet) var(--p) / var(--cells) no-repeat; }
 .g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 600%; }
-.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 600%; }
+.ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 600%; } .ic.mr, .g.mr { --sheet: var(--img-marks-more); --cells: 600% 900%; }
+.seal { display: inline-block; flex: none; width: var(--seal, 40px); height: var(--seal, 40px); background: var(--img-seals) 0 0 / 300% 200% no-repeat; }
 /* 작은 얼굴: 붓으로 문지른 모양으로 오린다 */
 .face { display: inline-block; flex: none; width: var(--s, 28px); height: var(--s, 28px); background: var(--umber) var(--img-faces) 0 0 / 600% 300% no-repeat; -webkit-mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; }
 .face.me { background-color: #b08d62; background-size: 214% auto; background-position: 44% 0; }
@@ -44,7 +45,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .way:active::before { background: #fff; }
 
 .w { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; font-size: 17px; line-height: 1; } .w b { font-size: 1.12em; } .w .g { color: var(--g); }
-.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover { --g: var(--steel); } .w-poison { --g: var(--venom); } .w-bind { --g: #dfeaf2; } .w-thorn { --g: #c9d67a; } .w-sap, .w-less { --g: #c9b6d8; } .v .w-less b { color: #c9b6d8; }
+.w-hit, .w-all, .w-big { --g: var(--bruise); } .w-burn, .w-brk, .w-energy { --g: var(--fire); } .w-mark, .w-boost, .w-up { --g: var(--glow); } .w-weak { --g: #c9b6d8; } .w-heal { --g: var(--leafy); } .w-guard, .w-cover, .w-counter, .w-convert { --g: var(--steel); } .w-summon, .w-taunt { --g: var(--fire); } .w-delay { --g: #c9b6d8; } .w-drain { --g: var(--leafy); } .w-poison { --g: var(--venom); } .w-bind { --g: #dfeaf2; } .w-thorn { --g: #c9d67a; } .w-sap, .w-less { --g: #c9b6d8; } .v .w-less b { color: #c9b6d8; }
 .tags { display: flex; gap: 7px; } .tags span { display: inline-flex; align-items: center; gap: 2px; font: 400 18px/1 var(--head); color: var(--bone); text-shadow: var(--shade-text); } .tags .g { color: var(--g); }
 
 /* 고르기: 여섯이 한 줄로 서고, 고른 둘만 빛을 받는다 */

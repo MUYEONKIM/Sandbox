@@ -99,8 +99,8 @@ export class Journey {
   }
 
   /** 떠난다. 지난 판의 끝 화면을 닫지 않았어도 된다 */
-  start(companions: readonly string[], land: string) {
-    return this.send(() => () => runStart(companions, land));
+  start(companions: readonly string[], land: string, heroes = false) {
+    return this.send(() => () => runStart(companions, land, heroes));
   }
   go(node: number) {
     return this.step((id, step) => runGo(id, step, node));

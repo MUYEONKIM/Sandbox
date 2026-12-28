@@ -2,13 +2,16 @@ import { assetUrl } from '../../assetUrl';
 import { TRIP_ART as Art } from './art';
 import { ink } from './ink';
 import type { TripRun } from './run';
+import type { TripSkill } from '../../game/tripRules';
 
 /** 원정 화면들이 같이 쓰는 조각(2026-12-27 ui.ts에서 나눔): 얼굴, 서 있는 그림, 기술과 물건의 붓 표식, 체력 줄, 말 칸. 글자(HTML)로 돌려준다. */
 /** 묶음에서 한 칸을 고르는 CSS 변수(붓 표식은 한 색 마스크다) */
 export const maskAt = (i: number, cols: number, rows: number) => `--p:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
 /** 작은 표식(states.webp). 색은 글씨 색을 따른다 */
 const G = (i: number) => `<i class="g" style="${maskAt(i, 5, 6)}" aria-hidden="true"></i>`;
-export const GLYPH: Record<string, string> = Object.fromEntries([...Object.entries(Art.states).map(([k, i]) => [k, G(i)]), ...Object.entries(Art.lights).map(([k, i]) => [k, `<i class="g lt" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.storms).map(([k, i]) => [k, `<i class="g ct" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.signs).map(([k, i]) => [k, `<i class="g sn" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.echoes).map(([k, i]) => [k, `<i class="g cv-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`])]);
+export const GLYPH: Record<string, string> = Object.fromEntries([...Object.entries(Art.states).map(([k, i]) => [k, G(i)]), ...Object.entries(Art.lights).map(([k, i]) => [k, `<i class="g lt" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.storms).map(([k, i]) => [k, `<i class="g ct" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.signs).map(([k, i]) => [k, `<i class="g sn" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.echoes).map(([k, i]) => [k, `<i class="g cv-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...['taunt', 'counter', 'delay', 'summon', 'drain', 'convert'].map((k) => [k, `<i class="g mr" style="${maskAt(Art.more[k], 6, 9)}" aria-hidden="true"></i>`])]);
+/** 기술, 물건, 장비 자리의 붓 표식 */
+export const markOf = (id: string) => (id in Art.icons || !(id in Art.more) ? `<i class="ic" style="${maskAt(Art.icons[id] ?? 0, 6, 6)}"></i>` : `<i class="ic mr" style="${maskAt(Art.more[id], 6, 9)}"></i>`);
 
 /** 전투의 명령 넷. 사람마다 기술 셋이 앞의 셋에 하나씩 맞는다 */
 export const COMMANDS = ['공격', '스킬', '방어', '아이템'];
@@ -64,15 +67,43 @@ export const load = (n: string) => {
 
 /** 그림 묶음에서 한 칸을 고르는 CSS */
 export const cell = (i: number, cols: number, rows: number) => `background-position:${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%`;
+/** 등급의 봉인(글자가 새겨진 그림) */
+export const sealOf = (grade: string) => `<i class="seal" role="img" aria-label="${grade}" style="${cell(Art.seals.indexOf(grade), 3, 2)}"></i>`;
 
 /** 닳는 체력 줄: 먹 바탕, 뒤따라 주는 밝은 자국, 남은 체력. 값은 --v(0~1) */
 export const hpLine = (v: number, n = 0) => `<span class="hp" style="--v:${v}">${ink('bar', n, '--c:var(--ink)')}<span class="cut late">${ink('bar', n + 1)}</span><span class="cut">${ink('bar', n + 1)}</span><em></em></span>`;
+
+/** 표식과 숫자 하나 */
+export const word = (g: string, n: number | string) => `<span class="w w-${g}">${GLYPH[g.split(' ')[0]]}${n === '' ? '' : `<b>${n}</b>`}</span>`;
+/** 기술 표의 값에서 보일 숫자들: 가장 큰 것 하나(main)와 나머지. dmg는 지금 줄 피해, hit은 그 색 */
+export function numbersOf(k: Partial<TripSkill>, dmg = k.dmg, hit = 'hit') {
+  const out: string[] = [];
+  const add = (g: string, n: number | string) => out.push(word(g, n));
+  if (k.dmg) add(hit, (k.hits ?? 1) > 1 ? `${dmg}×${k.hits}` : dmg!);
+  if (k.summon) add('summon', k.summon);
+  if (k.heal) add('heal', k.heal);
+  if (k.shield) add('guard', k.shield);
+  if (k.counter) add('counter', k.counter);
+  if (k.boost) add('boost', `+${k.boost}`);
+  if (k.vs_burn) add('burn', `+${k.vs_burn}`);
+  if (k.brk) add('brk', `+${k.brk}`);
+  if (k.burn) add('burn', k.burn);
+  if (k.mark) add('mark', '');
+  if (k.weak) add('weak', k.weak);
+  if (k.energy) add('energy', `+${k.energy}`);
+  if (k.cover) add('cover', '');
+  if (k.taunt) add('taunt', '');
+  if (k.delay) add('delay', '');
+  if (k.drain) add('drain', `${k.drain}%`);
+  if (k.convert) add('convert', `${k.convert}%`);
+  return { all: k.to === 'foes' || k.to === 'allies' ? '<span class="w">모두</span>' : '', main: out.shift() ?? '', rest: out.join('') };
+}
 
 export type TripKit = ReturnType<typeof tripKit>;
 export function tripKit(R: TripRun) {
   const CREW = R.rules.crew;
   const name = (id: string) => R.rules.heroes[id].name;
-  const icon = (id: string) => `<i class="ic" style="${maskAt(Art.icons[id] ?? 0, 6, 6)}"></i>`;
+  const icon = markOf;
   const giftIcon = (id: string) => {
     const g = R.gift(id);
     return g.skill ? `<span class="plus">${icon(g.skill)}${GLYPH.boost}</span>` : icon(id.replace(/^r_/, ''));
@@ -101,22 +132,8 @@ export function tripKit(R: TripRun) {
   /** 기술의 숫자: 가장 큰 것 하나(main)와 나머지. sap은 빠진 힘(0 아래)이고 그만큼 준 피해를 보인다. blown이면 이번 차례의 바람까지 셈한다 */
   function numbers(id: string, sap = 0, blown = false) {
     const k = R.skill(id);
-    const out: string[] = [];
-    const add = (g: string, n: number | string) => out.push(`<span class="w w-${g}">${GLYPH[g.split(' ')[0]]}${n === '' ? '' : `<b>${n}</b>`}</span>`);
     const still = sap < 0 ? Math.max(1, k.dmg + sap) : k.dmg;
-    const dmg = blown ? R.gust(still) : still;
-    if (k.dmg) add(blown && R.wind()?.now === 'tail' ? 'hit w-tail' : sap < 0 ? 'hit w-less' : 'hit', k.hits > 1 ? `${dmg}×${k.hits}` : dmg);
-    if (k.heal) add('heal', k.heal);
-    if (k.shield) add('guard', k.shield);
-    if (k.boost) add('boost', `+${k.boost}`);
-    if (k.vs_burn) add('burn', `+${k.vs_burn}`);
-    if (k.brk) add('brk', `+${k.brk}`);
-    if (k.burn) add('burn', k.burn);
-    if (k.mark) add('mark', '');
-    if (k.weak) add('weak', k.weak);
-    if (k.energy) add('energy', `+${k.energy}`);
-    if (k.cover) add('cover', '');
-    return { all: k.to === 'foes' || k.to === 'allies' ? '<span class="w">모두</span>' : '', main: out.shift() ?? '', rest: out.join('') };
+    return numbersOf(k, blown ? R.gust(still) : still, blown && R.wind()?.now === 'tail' ? 'hit w-tail' : sap < 0 ? 'hit w-less' : 'hit');
   }
   const words = (id: string) => {
     const n = numbers(id);

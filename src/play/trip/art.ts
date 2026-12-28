@@ -163,6 +163,14 @@ export const TRIP_ART = {
   echoes: { echo: 0, echoed: 1, twice: 2, stomp: 3 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */
   starfall: [0.257, 0.787, 14],
+  /** marks-more.webp(6×9)의 칸: 새 기술(사람마다 한 줄), 도발과 반격 같은 새 상태, 장비의 자리와 할 일 */
+  more: {
+    parry: 0, push: 1, breathe: 2, bash: 3, clearway: 4, united: 5, steam: 6, orderup: 7, icecup: 8, tray: 9, groupcup: 10, closing: 11, ram: 12, spark: 13, clang: 14, temper: 15, bellows: 16, smash: 17,
+    needle: 18, sample: 19, rounds: 20, wrap: 21, care: 22, surgery: 23, gather: 24, beam: 25, guide: 26, halo: 27, bird: 28, shower: 29, hawk: 30, hook: 31, snare: 32, windcoat: 33, leap: 34, avalanche: 35,
+    sear: 36, chop: 37, simmer: 38, lid: 39, taste: 40, feast: 41, taunt: 42, counter: 43, delay: 44, summon: 45, drain: 46, convert: 47, weapon: 48, coat: 49, accessory: 50, lock: 51, melt: 52, lunchbox: 53,
+  } as Record<string, number>,
+  /** seals.webp(3×2)의 칸: 등급의 봉인 */
+  seals: ['R', 'SR', 'SSR', 'UR', 'UIR', 'SPR'],
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */
