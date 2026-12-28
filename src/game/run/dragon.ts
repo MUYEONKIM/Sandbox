@@ -228,7 +228,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-brazier', [12, 17]),
     ],
     hues: [{ color: 13670974, power: 0.5, half: 2.4, line: [[16.5, 8.5]] }, { color: 13670974, power: 0.5, half: 2.4, line: [[5.5, 11.5]] }, { color: 13670974, power: 0.36, half: 1.6, line: [[4.5, 7.5]] }, { color: 2261202, power: 0.72, half: 3, line: [[10.5, 11]] }],
-    run: { enter: { at: [15, 11], face: [-1, 0] }, doors: [{ at: [6, 9], face: [1, 0] }, { at: [15, 9], face: [0, 1] }, { at: [11, 9], face: [0, 1] }], foe: { at: [10, 10], r: 2 }, slide: { sheet: [4, 13, 8, 15], run: [[8, 14], [7, 14], [6, 14], [5, 14], [4, 14]], loop: [[4, 12], [4, 13], [4, 14], [4, 15], [5, 15], [5, 14], [5, 13], [5, 12]] } },
+    run: { enter: { at: [15, 11], face: [-1, 0] }, doors: [{ at: [10, 7], face: [0, 1] }, { at: [9, 14], face: [1, 0] }, { at: [6, 7], face: [0, 1] }], foe: { at: [10, 10], r: 2 }, slide: { sheet: [4, 13, 8, 15], run: [[8, 14], [7, 14], [6, 14], [5, 14], [4, 14]], loop: [[4, 12], [4, 13], [4, 14], [4, 15], [5, 15], [5, 14], [5, 13], [5, 12]] } },
   }),
   /** 얼음 벼랑 위의 단. 낡은 큰 쇠뇌가 놓여 있다 */
   dragonrun_ballista: frozen('얼음 벼랑의 단', {
@@ -380,7 +380,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-coins', [14, 15]),
     ],
     hues: [{ color: 13670974, power: 0.44, half: 2.2, line: [[13.5, 14.5]] }, { color: 13670974, power: 0.44, half: 2.2, line: [[9.5, 5.5]] }, { color: 9417936, power: 0.26, half: 2, line: [[7, 7]] }, { color: 9417936, power: 0.26, half: 2, line: [[12, 7]] }, { color: 9417936, power: 0.26, half: 2, line: [[7, 12]] }],
-    run: { enter: { at: [11, 11], face: [-1, 0] }, doors: [{ at: [12, 12], face: [0, -1] }, { at: [5, 9], face: [1, 0] }, { at: [12, 8], face: [-1, 0] }], frost: { blocks: [{ at: [5, 5], stand: [7, 6] }, { at: [11, 5], stand: [11, 7] }, { at: [5, 11], stand: [7, 11] }], sprite: 'land/dr-frostblock' }, chests: [{ at: [6, 6], stand: [7, 6] }, { at: [11, 6], stand: [11, 7] }, { at: [6, 11], stand: [7, 11] }] },
+    run: { enter: { at: [11, 11], face: [-1, 0] }, doors: [{ at: [13, 11], face: [-1, 0] }, { at: [14, 7], face: [-1, 0] }, { at: [7, 9], face: [1, 0] }], frost: { blocks: [{ at: [5, 5], stand: [7, 6] }, { at: [11, 5], stand: [11, 7] }, { at: [5, 11], stand: [7, 11] }], sprite: 'land/dr-frostblock' }, chests: [{ at: [6, 6], stand: [7, 6] }, { at: [11, 6], stand: [11, 7] }, { at: [6, 11], stand: [7, 11] }] },
   }),
   /** 바위에 박힌 부러진 용창 */
   dragonrun_lance: frozen('부러진 용창', {
@@ -430,7 +430,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-stones', [9, 16], [16, 13]),
     ],
     hues: [{ color: 13670974, power: 0.48, half: 2.3, line: [[7.5, 11.5]] }, { color: 13670974, power: 0.48, half: 2.3, line: [[13.5, 5.5]] }, { color: 13670974, power: 0.34, half: 1.5, line: [[13.5, 6.5]] }, { color: 2261202, power: 0.8, half: 2.8, line: [[10.6, 9.6]] }],
-    run: { enter: { at: [10, 13], face: [0, -1] }, doors: [{ at: [10, 5], face: [0, 1] }, { at: [9, 14], face: [1, 0] }, { at: [9, 10], face: [1, 0] }], odd: { brokenlance: { sprite: 'land/dr-lance', x: 10, y: 7, w: 2, d: 2, stand: [10, 9] } } },
+    run: { enter: { at: [10, 13], face: [0, -1] }, doors: [{ at: [9, 14], face: [1, 0] }, { at: [11, 5], face: [0, 1] }, { at: [5, 7], face: [1, 0] }], odd: { brokenlance: { sprite: 'land/dr-lance', x: 10, y: 7, w: 2, d: 2, stand: [10, 9] } } },
   }),
   /** 집채만 한 빈 알껍데기 */
   dragonrun_shell: frozen('빈 알껍데기', {
