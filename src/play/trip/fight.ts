@@ -3700,7 +3700,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           const base = bodyOf(e.i);
           if (!e.big) cue('trip_sip');
           const from = drained.map(mateBox);
-          // 문 여는 자가 서 있으면 실의 절반이 끊긴다
+          // 흡혈을 반으로 줄이는 사람이 서 있으면 실의 절반이 끊긴다
           const cutter = R.s.party.find((p) => p.hp > 0 && R.rules.heroes[p.id].perks?.reclaim)?.id;
           if (cutter) {
             brisk(cutter, 'cut');
