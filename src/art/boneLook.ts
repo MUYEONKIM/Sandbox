@@ -34,13 +34,19 @@ function lit(c: number, hue: readonly number[], glow: number, add: number) {
 }
 
 /** 바람결의 자리: 정수가 바뀌는 곳이 물마루다. 넓게 휘어 방향과 간격이 곳마다 다르다. */
-export const combAt = (gx: number, gy: number) => gx * 0.62 - gy * 1.75 + soft(gx + 80, gy + 80, 13, 5) * 15 + soft(gx + 60, gy + 60, 3.4, 17) * 2.2;
+const combAt = (gx: number, gy: number) => combFrom(gx, gy, soft(gx + 80, gy + 80, 13, 5), soft(gx + 60, gy + 60, 3.4, 17));
+/** 넓은 무늬와 잔무늬의 값을 이미 아는 자리(art/duneSea.ts가 줄마다 셈한다) */
+export const combFrom = (gx: number, gy: number, wide: number, small: number) => gx * 0.62 - gy * 1.75 + wide * 15 + small * 2.2;
 const rise = (a: number, b: number, v: number) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 /** 바람결이 또렷한 정도(0이면 매끈하다): 절반쯤은 매끈한 자리이고, 결이 난 자리에서도 줄이 굵어졌다 가늘어지며 끊긴다. */
-export const windAt = (gx: number, gy: number) => rise(0.46, 0.62, soft(gx + 40, gy + 40, 5.6, 31)) * (0.2 + 0.8 * rise(0.3, 0.66, soft(gx + 40, gy + 40, 1.7, 37)));
+const windAt = (gx: number, gy: number) => {
+  const calm = soft(gx + 40, gy + 40, 5.6, 31);
+  return calm <= 0.46 ? 0 : windFrom(calm, soft(gx + 40, gy + 40, 1.7, 37));
+};
+export const windFrom = (calm: number, torn: number) => rise(0.46, 0.62, calm) * (0.2 + 0.8 * rise(0.3, 0.66, torn));
 
 /** 모래 한 점. comb와 wind는 위의 두 값, h는 픽셀마다 다른 난수 */
 export function sandAt(comb: number, wind: number, sx: number, sy: number, h: number) {
@@ -139,7 +145,9 @@ export const dune: HillLook = {
         const c = paving(gx * 0.92 + 0.4, gy * 0.92 + 0.3, 9, h, 0.24);
         if (c >= 0) return c;
       }
-      return sandAt(combAt(gx, gy), sand || dirt ? 0 : windAt(gx, gy), sx, sy, h);
+      const wind = sand || dirt ? 0 : windAt(gx, gy);
+      // 매끈한 자리는 바람결의 자리를 쓰지 않는다.
+      return sandAt(wind > 0 ? combAt(gx, gy) : 0, wind, sx, sy, h);
     })();
     // dirt: 지붕 밑이라 달빛이 들지 않는 모래. 제 빛은 어둡고 불빛에만 밝다.
     if (rug >= 0) return lit(mul(rug, 0.6 + Math.min(1, glow) * 0.5), hue, glow, 34);

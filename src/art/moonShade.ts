@@ -1,6 +1,6 @@
 import { propArt } from '../game/interiorTurn';
 import type { HillMap } from '../game/hillMaps';
-import { hasSprite, spritePixels, type SpriteName } from './sprites';
+import { hasSprite, sprite as picture, spritePixels, type SpriteName } from './sprites';
 
 /**
  * 모래 위에 길게 눕는 달그림자(2026-12-28, Outland.dune): 선 물건의 모습을 월드의 한 방향(MOON)으로 눕혀 땅의 칸 자리에 새겨 둔다.
@@ -25,9 +25,9 @@ export class MoonField {
   private readonly span: number;
   private readonly dark: Uint8Array;
 
-  constructor(size: number) {
+  constructor(size: number, base?: MoonField) {
     this.span = (size + PAD * 2) * FINE;
-    this.dark = new Uint8Array(this.span * this.span);
+    this.dark = base ? base.dark.slice() : new Uint8Array(this.span * this.span);
   }
 
   /** (x, y) 칸 자리가 그림자에 덮인 정도 0~1 */
@@ -93,39 +93,45 @@ function moonArt(sprite: SpriteName, w: number, d: number, r: number) {
   const second = propArt(sprite, w, d, hasSprite, 2);
   if (!hasSprite(first.name)) return null;
   if (!hasSprite(second.name)) return first;
-  const a = spritePixels(first.name).height;
-  const b = spritePixels(second.name).height;
+  const a = picture(first.name).height;
+  const b = picture(second.name).height;
   if (Math.max(a, b) < Math.min(a, b) * TURNS) return first;
   const now = propArt(sprite, w, d, hasSprite, r);
   const [tall, low] = a > b ? [first, second] : [second, first];
-  return hasSprite(now.name) && spritePixels(now.name).height * TURNS < spritePixels(tall.name).height ? low : tall;
+  return hasSprite(now.name) && picture(now.name).height * TURNS < picture(tall.name).height ? low : tall;
 }
 /** 앞모습과 뒷모습의 키가 이만큼 차이 나면 밑동만 남는 것으로 본다 */
 const TURNS = 2;
 /** 보는 방향에 따라 그림자가 달라지는 맵인가 */
 export const moonTurns = (data: HillMap) => data.props?.some(({ sprite }) => /bn-ribf?(-x)?$/.test(sprite)) ?? false;
 
+/** 그림자가 물건의 가운데에서 많아야 이만큼(칸) 간다 */
+export const moonReach = ({ sprite, w, d }: Caster) =>
+  Math.max(...[0, 2].map((r) => propArt(sprite, w, d, hasSprite, r).name).filter(hasSprite).map((name) => picture(name).height * MOON_LONG + picture(name).width / 16), 0);
+
 /** 땅에 납작하게 깔려 그림자가 없는 것 */
 const FLAT = /rug|slabs|carpet/;
 const made = new WeakMap<HillMap, MoonField[]>();
-/** 맵 자료마다 한 번, 물건 하나씩 끊어 새긴다. 그림을 아직 못 읽은 것이 있으면 기억하지 않는다. */
-export function* moonField(data: HillMap, size: number, turn: number, far: readonly Caster[] = []): Generator<void, MoonField, void> {
+const wider = new WeakMap<HillMap, MoonField[]>();
+/** base를 주면 거기에 far를 더 새긴 것이다(맵 밖). 맵 자료마다 한 번, 물건 하나씩 끊어 새긴다. 그림을 아직 못 읽은 것이 있으면 기억하지 않는다. */
+export function* moonField(data: HillMap, size: number, turn: number, far: readonly Caster[] = [], base?: MoonField): Generator<void, MoonField, void> {
   const r = moonTurns(data) ? turn : 0;
-  const old = made.get(data)?.[r];
+  const kept = base ? wider : made;
+  const old = kept.get(data)?.[r];
   if (old) return old;
-  const field = new MoonField(size);
+  const field = new MoonField(size, base);
   let whole = true;
   if (!data.outland?.dune?.tent) {
-    for (const one of [...(data.props ?? []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 })), ...far]) {
+    for (const one of base ? far : [...(data.props ?? []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 })), ...far]) {
       if (FLAT.test(one.sprite)) continue;
       if (!field.cast(one, r)) whole = false;
       yield;
     }
   }
   if (whole) {
-    const all = made.get(data) ?? [];
+    const all = kept.get(data) ?? [];
     all[r] = field;
-    made.set(data, all);
+    kept.set(data, all);
   }
   return field;
 }

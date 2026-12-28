@@ -3,12 +3,12 @@ import { propArt } from '../game/interiorTurn';
 import type { Outland, TentWall } from '../game/outland';
 import type { Hill, HillView } from '../game/terrain';
 import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
-import { combAt, sandAt, shaded, windAt } from './boneLook';
+import { combFrom, sandAt, shaded, windFrom } from './boneLook';
 import { hueField } from './hueField';
-import { type Caster, MOON, moonField } from './moonShade';
+import { type Caster, MOON, moonField, moonReach } from './moonShade';
 import { hash2 } from './pixels';
 import { soft } from './plainLook';
-import { hasSprite, spritePixels } from './sprites';
+import { hasSprite, sprite as picture, spritePixels } from './sprites';
 import { mix, mul } from './terrainArt';
 
 /**
@@ -32,15 +32,19 @@ const ease = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-interface Land {
+/** 걷는 바닥을 깔 때 이미 필요한 것: 걷는 바닥까지의 거리(칸)와 먼 것들이 선 자리(z는 그 땅의 높이) */
+interface Site {
   n: number;
-  /** 땅 높이(px, 걷는 바닥이 0), 달빛의 밝기, 바람결의 자리와 세기, 걷는 바닥까지의 거리(칸) */
+  far: Float32Array;
+  ruins: (Caster & { z: number })[];
+}
+const sites = new WeakMap<HillMap, Site>();
+interface Land extends Site {
+  /** 땅 높이(px, 걷는 바닥이 0), 달빛의 밝기, 바람결의 자리와 세기 */
   z: Float32Array;
   light: Float32Array;
   comb: Float32Array;
   wind: Float32Array;
-  far: Float32Array;
-  ruins: (Caster & { z: number })[];
 }
 const lands = new WeakMap<HillMap, Land>();
 
@@ -50,8 +54,77 @@ const ridge = (p: number) => {
   return t < 0.72 ? (t / 0.72) ** 1.5 : 1 - ease(0, 1, (t - 0.72) / 0.28);
 };
 
-function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land, void> {
-  const old = lands.get(data);
+/**
+ * soft를 땅의 격자(FINE)에서 한 줄씩 셈한다. 값은 soft와 같고, 칸마다 다시 구하던 난수와 가로 자리를 한 번만 구한다.
+ * 돌려주는 줄은 다음에 부를 때 덮어쓴다.
+ */
+function softRows(n: number, add: number, span: number, seed: number) {
+  const at = new Int32Array(n);
+  const us = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / FINE - PAD + add) / span + seed;
+    at[i] = Math.floor(x);
+    const t = x - at[i];
+    us[i] = t * t * (3 - 2 * t);
+  }
+  const first = at[0];
+  const many = at[n - 1] - first + 2;
+  let upper = new Float64Array(many);
+  let lower = new Float64Array(many);
+  let now = NaN;
+  const fill = (to: Float64Array, row: number) => {
+    for (let i = 0; i < many; i++) to[i] = hash2(first + i, row);
+  };
+  const out = new Float64Array(n);
+  return (j: number) => {
+    const y = (j / FINE - PAD + add) / span + seed;
+    const row = Math.floor(y);
+    const t = y - row;
+    const v = t * t * (3 - 2 * t);
+    if (row !== now) {
+      if (row === now + 1) [upper, lower] = [lower, upper];
+      else fill(upper, row);
+      fill(lower, row + 1);
+      now = row;
+    }
+    for (let i = 0; i < n; i++) {
+      const k = at[i] - first;
+      const u = us[i];
+      out[i] = (upper[k] * (1 - u) + upper[k + 1] * u) * (1 - v) + (lower[k] * (1 - u) + lower[k + 1] * u) * v;
+    }
+    return out;
+  };
+}
+
+/** 걷는 바닥에서 d칸 떨어진 (x, y)의 땅 높이(px) */
+function heightFrom(out: Outland, x: number, y: number, d: number, lobe: number, long: number, warp: number, swell: number) {
+  if (d <= 0) return 0;
+  if (d > GONE) return -70;
+  // 혀: 어떤 데는 멀리까지 뻗고 어떤 데는 바로 흘러내린다.
+  const start = 0.1 + Math.max(0, lobe - 0.36) * 1.9;
+  const run = 4.5 + long * 7;
+  let h = -ease(start, start + run, d) * (84 + long * 40);
+  // 골짜기 너머의 언덕
+  if (d > 3) h += ridge((x * MOON.x + y * MOON.y + warp) / 13) * 42 * ease(3, 11, d);
+  if (d > 8) h += (swell - 0.4) * 70 * ease(8, 22, d);
+  for (const [hx, hy, reach, tall] of out.dune!.hills ?? []) {
+    const along = (x - hx) * MOON.x + (y - hy) * MOON.y;
+    const side = -(x - hx) * MOON.y + (y - hy) * MOON.x;
+    if (Math.abs(side) >= reach * 1.2) continue;
+    const bend = along + side * side * 0.05;
+    const t = Math.hypot(bend > 0 ? bend / (reach * 0.62) : bend / (reach * 1.35), side / (reach * 1.2));
+    if (t < 1) h += (1 - t) ** (bend > 0 ? 0.9 : 1.3) * tall * ease(0.2, 3, d);
+  }
+  return Math.min(h, d * 7);
+}
+const heightAt = (out: Outland, x: number, y: number, d: number) => {
+  const seed = out.seed ?? 0;
+  const warp = soft(x + 90, y + 90, 11, 21 + seed) * 22 + soft(x + 90, y + 90, 4, 23 + seed) * 2.6;
+  return Math.fround(heightFrom(out, x, y, d, soft(x + 70, y + 70, 5.4, 3 + seed), soft(x + 70, y + 70, 8, 9 + seed), warp, soft(x + 90, y + 90, 15, 27 + seed)));
+};
+
+function* siteOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Site, void> {
+  const old = sites.get(data);
   if (old) return old;
   const { size } = hill;
   const n = (size + PAD * 2) * FINE;
@@ -77,11 +150,53 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
   }
   yield;
   const seed = out.seed ?? 0;
-  const { hills = [], ruins = [] } = out.dune!;
+  const { ruins = [] } = out.dune!;
+  const site: Site = { n, far, ruins: [] };
+  // 모래에 묻힌 먼 것들: 둘셋씩 모여 서고 사이는 넓게 빈다. 그림자는 바닥과 함께 새긴다.
+  const total = ruins.reduce((sum, [, , , share]) => sum + share, 0);
+  const STEP = 4;
+  for (let j = -28; total && j < size + 28; j += STEP) {
+    for (let i = -28; i < size + 28; i += STEP) {
+      if (soft(i + 60, j + 60, 9, seed + 19) < 0.52 || hash2(i * 7 + seed * 3 + 211, j * 11 + 57) > 0.6) continue;
+      let pick = hash2(i + 9, j + seed + 77) * total;
+      const [sprite, w, d] = ruins.find(([, , , share]) => (pick -= share) < 0) ?? ruins[0];
+      const x = Math.floor(i + hash2(i, j + 3) * STEP);
+      const y = Math.floor(j + hash2(i + 3, j) * STEP);
+      const { name } = propArt(sprite, w, d, hasSprite, 0);
+      if (!hasSprite(name)) continue;
+      yield;
+      const ai = Math.floor((x + w / 2 + PAD) * FINE);
+      const aj = Math.floor((y + d / 2 + PAD) * FINE);
+      const at = ai + aj * n;
+      if (at < 0 || at >= n * n) continue;
+      // 걷는 바닥에 겹치지 않을 만큼 떨어진 것만
+      if (far[at] < 4) continue;
+      const z = heightAt(out, ai / FINE - PAD, aj / FINE - PAD, far[at]);
+      if (z + picture(name).height > far[at] * 9) continue;
+      if (site.ruins.some((o) => Math.hypot(o.x - x, o.y - y) < 3)) continue;
+      site.ruins.push({ sprite, x, y, w, d, z });
+    }
+  }
+  if (site.ruins.length || !total) sites.set(data, site);
+  return site;
+}
+
+function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land, void> {
+  const old = lands.get(data);
+  if (old) return old;
+  const site = yield* siteOf(data, out, hill);
+  const { n, far } = site;
+  const seed = out.seed ?? 0;
   const z = new Float32Array(n * n);
   const comb = new Float32Array(n * n);
   const wind = new Float32Array(n * n);
+  const rows = [softRows(n, 70, 5.4, 3 + seed), softRows(n, 70, 8, 9 + seed), softRows(n, 90, 11, 21 + seed), softRows(n, 90, 4, 23 + seed), softRows(n, 90, 15, 27 + seed)];
+  const combs = [softRows(n, 80, 13, 5), softRows(n, 60, 3.4, 17)];
+  const winds = [softRows(n, 40, 5.6, 31), softRows(n, 40, 1.7, 37)];
   for (let j = 0; j < n; j++) {
+    const [lobes, longs, warps, folds, swells] = rows.map((row) => row(j));
+    const [wide, small] = combs.map((row) => row(j));
+    const [calm, torn] = winds.map((row) => row(j));
     for (let i = 0; i < n; i++) {
       const k = i + j * n;
       const x = i / FINE - PAD;
@@ -89,32 +204,15 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
       const d = far[k];
       // 아주 먼 데는 달안개뿐이라 바람결을 셈하지 않는다.
       if (d < 38) {
-        comb[k] = combAt(x, y);
-        wind[k] = windAt(x, y);
+        comb[k] = combFrom(x, y, wide[i], small[i]);
+        wind[k] = windFrom(calm[i], torn[i]);
       }
       if (d <= 0) continue;
       if (d > GONE) {
         z[k] = -70;
         continue;
       }
-      const lobe = soft(x + 70, y + 70, 5.4, 3 + seed);
-      const long = soft(x + 70, y + 70, 8, 9 + seed);
-      // 혀: 어떤 데는 멀리까지 뻗고 어떤 데는 바로 흘러내린다.
-      const start = 0.1 + Math.max(0, lobe - 0.36) * 1.9;
-      const run = 4.5 + long * 7;
-      let h = -ease(start, start + run, d) * (84 + long * 40);
-      // 골짜기 너머의 언덕
-      const warp = soft(x + 90, y + 90, 11, 21 + seed) * 22 + soft(x + 90, y + 90, 4, 23 + seed) * 2.6;
-      h += ridge((x * MOON.x + y * MOON.y + warp) / 13) * 42 * ease(3, 11, d);
-      h += (soft(x + 90, y + 90, 15, 27 + seed) - 0.4) * 70 * ease(8, 22, d);
-      for (const [hx, hy, reach, tall] of hills) {
-        const along = (x - hx) * MOON.x + (y - hy) * MOON.y;
-        const side = -(x - hx) * MOON.y + (y - hy) * MOON.x;
-        const bend = along + side * side * 0.05;
-        const t = Math.hypot(bend > 0 ? bend / (reach * 0.62) : bend / (reach * 1.35), side / (reach * 1.2));
-        if (t < 1) h += (1 - t) ** (bend > 0 ? 0.9 : 1.3) * tall * ease(0.2, 3, d);
-      }
-      z[k] = Math.min(h, d * 7);
+      z[k] = heightFrom(out, x, y, d, lobes[i], longs[i], warps[i] * 22 + folds[i] * 2.6, swells[i]);
     }
     if ((j & 15) === 15) yield;
   }
@@ -146,36 +244,17 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
     }
     if ((i & 31) === 31) yield;
   }
-  const land: Land = { n, z, light, comb, wind, far, ruins: [] };
-  // 모래에 묻힌 먼 것들: 둘셋씩 모여 서고 사이는 넓게 빈다. 그림자는 바닥과 함께 새긴다.
-  const total = ruins.reduce((sum, [, , , share]) => sum + share, 0);
-  const STEP = 4;
-  for (let j = -28; total && j < size + 28; j += STEP) {
-    for (let i = -28; i < size + 28; i += STEP) {
-      if (soft(i + 60, j + 60, 9, seed + 19) < 0.52 || hash2(i * 7 + seed * 3 + 211, j * 11 + 57) > 0.6) continue;
-      let pick = hash2(i + 9, j + seed + 77) * total;
-      const [sprite, w, d] = ruins.find(([, , , share]) => (pick -= share) < 0) ?? ruins[0];
-      const x = Math.floor(i + hash2(i, j + 3) * STEP);
-      const y = Math.floor(j + hash2(i + 3, j) * STEP);
-      const { name } = propArt(sprite, w, d, hasSprite, 0);
-      if (!hasSprite(name)) continue;
-      yield;
-      const at = Math.floor((x + w / 2 + PAD) * FINE) + Math.floor((y + d / 2 + PAD) * FINE) * n;
-      if (at < 0 || at >= n * n) continue;
-      // 걷는 바닥에 겹치지 않을 만큼 떨어진 것만
-      if (far[at] < 4 || z[at] + spritePixels(name).height > far[at] * 9) continue;
-      if (land.ruins.some((o) => Math.hypot(o.x - x, o.y - y) < 3)) continue;
-      land.ruins.push({ sprite, x, y, w, d, z: z[at] });
-    }
-  }
-  if (land.ruins.length || !total) lands.set(data, land);
+  const land: Land = { ...site, z, light, comb, wind };
+  if (sites.get(data) === site) lands.set(data, land);
   return land;
 }
 
 /** 바닥과 맵 밖이 함께 읽는 그림자 */
 export function* duneShade(data: HillMap, hill: Hill, r: number) {
-  const land = yield* landOf(data, data.outland!, hill);
-  return yield* moonField(data, hill.size, r, land.ruins);
+  const { ruins, far, n } = yield* siteOf(data, data.outland!, hill);
+  // 바닥에는 그림자가 닿을 만한 것만 있으면 된다. 나머지는 맵 밖을 구울 때 마저 새긴다.
+  const near = ruins.filter((one) => far[Math.floor((one.x + one.w / 2 + PAD) * FINE) + Math.floor((one.y + one.d / 2 + PAD) * FINE) * n] < moonReach(one) + 3);
+  return yield* moonField(data, hill.size, r, near);
 }
 
 export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, frame: { left: number; top: number; width: number; height: number }, fade: (dst: Uint32Array, y: number) => void): Generator<void, HTMLCanvasElement, void> {
@@ -184,7 +263,7 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
   const { size } = hill;
   const back = (4 - r) % 4;
   const land = yield* landOf(data, out, hill);
-  const cast = yield* moonField(data, size, r, land.ruins);
+  const cast = yield* moonField(data, size, r, land.ruins, yield* duneShade(data, hill, r));
   yield;
   const { n, z, light, comb, wind, far } = land;
   const hues = data.hues ? hueField(data, size) : null;
