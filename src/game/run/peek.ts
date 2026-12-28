@@ -35,8 +35,9 @@ export function peek({ host }: TrickDesk) {
   };
 }
 
-/** 군주의 맵: 좁은 화면에서 군주를 먼저 보인다 */
-export function lordOn(desk: TrickDesk): Trick {
+/** 군주의 맵: 좁은 화면에서 군주를 먼저 보인다. up은 나와 함께 담을 때 올려다보는 높이(키가 더 큰 군주는 더 높이) */
+export function lordOn(desk: TrickDesk, up = LORD_UP): Trick {
   const [fx, fy] = desk.spots.foe!.at;
-  return { focus: () => above(fx + 0.5, fy + 0.5, LORD_UP), ...peek(desk), destroy: () => undefined };
+  const look = peek(desk);
+  return { focus: () => above(fx + 0.5, fy + 0.5, LORD_UP + (up - LORD_UP) * (1 - (look?.gaze() ?? 0))), ...look, destroy: () => undefined };
 }

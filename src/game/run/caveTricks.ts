@@ -79,6 +79,9 @@ function gongOn(desk: TrickDesk, gong: Spots<'gong'>): Trick {
   const middle = { x: x + w / 2, y: y + d / 2 };
   const cells = Array.from({ length: d }, (_, j) => Array.from({ length: w }, (_, i): Cell => [x + i, y + j])).flat();
 
+  // 그림은 들어설 때 미리 그려 두어 누르는 순간에 끊기지 않는다.
+  ringArt(host.scene, 150);
+
   const strike = () => {
     const [mobs, spot, prop] = [desk.mobs(), desk.spot(), host.prop(x, y)];
     if (!mobs || !spot) return;
@@ -118,8 +121,8 @@ const FLOOR_H = 30;
 const RUN_FRAMES = 8;
 const RUN_STEP_MS = 55;
 /** 찌르는 사람이 서는 곳(강적의 가운데에서, 칸)과 셋이 벌어진 각 */
-const STAB_FAR = 2.15;
-const STAB_WIDE = 0.72;
+const STAB_FAR = 2.3;
+const STAB_WIDE = 1.05;
 const MURAL = 'land/cv-m-hunters';
 
 /** 창을 든 사냥꾼의 그림자: 벽화와 같은 붓 자국. 오른쪽으로 달리는 여덟 장과 찌르는 두 장. slope는 벽을 따라 기운 정도 */
@@ -234,6 +237,11 @@ function huntOn(desk: TrickDesk, hunt: Spots<'hunt'>): Trick {
   const spot = ({ upright, inward, at }: Wall, t: number, out: number): Pt => (upright ? { x: at + inward * out, y: t } : { x: t, y: at + inward * out });
   let used = false;
   let struck = false;
+  for (const slope of [0.5, -0.5]) {
+    hunterArt(scene, WALL_H, slope);
+    wallLight(scene, slope);
+  }
+  hunterArt(scene, FLOOR_H, 0);
 
   const open = async () => {
     if (used) return;
@@ -275,12 +283,13 @@ function huntOn(desk: TrickDesk, hunt: Spots<'hunt'>): Trick {
     const back = Math.atan2(foot.y - center.y, foot.x - center.x);
     const men = [-1, 0, 1].map((n) => {
       const t = wall.t + n * 1.6;
-      const down = t + (toward - t) * 0.3;
+      // 셋의 창이 엉켜 한 덩이로 보이지 않게 벽화에서의 사이를 바닥까지 지킨다.
+      const down = t + (toward - wall.t) * 0.3;
       const turn = back + n * STAB_WIDE * (spot(wall, wall.t + 1, 0).x > foot.x === foot.y < center.y || spot(wall, wall.t + 1, 0).y > foot.y === foot.x > center.x ? 1 : -1);
       const [a, b] = [spot(wall, t, 0.06), spot(wall, down, 0.12)];
       const c = { x: center.x + Math.cos(turn) * STAB_FAR, y: center.y + Math.sin(turn) * STAB_FAR };
       const [first, second] = [Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y)];
-      return { a, b, c, split: first / (first + second), at: { ...a }, up: wall.up, floor: false, last: false, frame: '0', from: RUN_FROM_MS + (n + 1) * 60, stab: STAB_MS[n + 1] };
+      return { a, b, c, split: first / (first + second), at: { ...a }, up: wall.up, floor: false, last: false, frame: '0', from: RUN_FROM_MS + (n + 1) * 130, stab: STAB_MS[n + 1] };
     });
     const images = men.map((man) =>
       layer.put(onWall.key, () => man.at, (image) => {
@@ -438,6 +447,7 @@ function wormsOn(desk: TrickDesk, way: Spots<'worms'>): Trick {
   const far = reach(way.b);
   const wet = new Set(way.path.map(([x, y]) => keyOf(x, y)));
   world.lay(way.path, true);
+  for (const art of [darkArt, poolArt, wormArt]) art(scene);
 
   let out = false;
   /** 물길을 아는지: 등잔을 껐거나 끝까지 건너 봤다 */
@@ -592,6 +602,7 @@ function knockOn(desk: TrickDesk): Trick {
   const real = Math.floor(Math.random() * chests.length);
   const close = chests.map(() => false);
   let picked = false;
+  for (const half of [22, 54]) ringArt(host.scene, half);
   return {
     update: () => {
       if (picked) return;
@@ -620,13 +631,16 @@ function knockOn(desk: TrickDesk): Trick {
   };
 }
 
+/** 매머드의 이름표가 위의 단추에 가리지 않게 올려다보는 높이(px) */
+const MAMMOTH_UP = 90;
+
 /** 벽화 동굴의 기믹 */
 export const CAVE_TRICKS: LandTricks = {
   make(desk) {
     const { kind, name, spots } = desk;
     if (kind === 'fight' && name === 'gong' && spots.gong) return gongOn(desk, spots.gong);
     if (kind === 'elite' && name === 'hunt' && spots.hunt && spots.foe) return huntOn(desk, spots.hunt);
-    if (kind === 'boss' && spots.foe) return lordOn(desk);
+    if (kind === 'boss' && spots.foe) return lordOn(desk, MAMMOTH_UP);
     if (kind === 'chest' && spots.worms && spots.chests) return wormsOn(desk, spots.worms);
     if (kind === 'chest' && spots.knock && spots.chests) return knockOn(desk);
     return null;
