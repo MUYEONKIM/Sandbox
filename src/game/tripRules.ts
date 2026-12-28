@@ -52,6 +52,14 @@ export type TripAct = 'attack' | 'skill' | 'guard';
 const ACTS: TripAct[] = ['attack', 'skill', 'guard'];
 /** 새 원정에서만 있다. 사람 ID는 기술 상태, 적 번호는 미루기를 담는다. */
 export interface TripEffects {
+  branch?: TripAct;
+  lastHit?: number;
+  protected?: number;
+  returned?: number;
+  muted?: number;
+  charged?: number;
+  harvested?: number;
+  recharged?: number;
   gauge?: number;
   counter?: number;
   taunt?: number;
@@ -160,8 +168,14 @@ export interface TripItem {
   heal: number;
   energy: number;
 }
+export interface TripGear {
+  id: string;
+  n: number;
+  wide: boolean;
+}
 export interface TripRules {
-  heroes: Record<string, { name: string; hp: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; grade?: string }>;
+  gear?: Record<string, Record<string, TripGear>>;
+  heroes: Record<string, { name: string; hp: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
   /** 데려갈 수 있는 사람(차례대로) */
   crew: string[];
   skills: Record<string, TripSkill>;
@@ -280,6 +294,7 @@ export interface TripState {
 }
 /** 화면이 차례로 보여 줄 일 */
 export type TripEvent =
+  | { e: 'gear'; who: string; id: string; key: string; n: number }
   | { e: 'use'; who: string; id: string }
   | { e: 'foeHit'; i: number; n: number; block: number; hp: number; by: string; /** 껍질이 깎은 양 */ cut?: number; /** 벌어진 비늘을 맞힘 */ reverse?: true }
   | { e: 'foeDown' | 'break' | 'mark' | 'weak' | 'stun'; i: number }
@@ -386,8 +401,54 @@ export const tripPerk = (r: TripRules, s: TripState, key: string) =>
     return sum + (g && !g.skill ? Number(g.patch[key] ?? 0) : 0);
   }, 0);
 
+// 표의 값은 출발 때 고정한 장비에 이번 칸의 힘까지 곱한 수다.
+function gearEvent(ev: TripEvent[] | undefined, who: string, key: string, item: TripGear) {
+  ev?.push({ e: 'gear', who, id: item.id, key, n: item.n });
+}
+
+function gearSkill(r: TripRules, s: TripState, h: TripHero, k: TripSkill, ev?: TripEvent[]) {
+  const gear = r.gear?.[h.id];
+  if (!gear) return;
+  const branch = r.acts?.[k.id];
+  const hadShield = k.shield > 0;
+  const order = s.party.filter((p) => p.acted).length;
+  if (gear.lead && k.dmg && order <= Number(gear.lead.wide)) {
+    k.brk += 1;
+    gearEvent(ev, h.id, 'lead', gear.lead);
+  }
+  for (const [key, item] of Object.entries(gear)) {
+    const { n, wide } = item;
+    switch (key) {
+      case 'tide': {
+        const turns = Math.min(2, Math.floor(((s.fight?.turn ?? 1) - 1) / (wide ? 1 : 2)));
+        if (!turns || !k.dmg) continue;
+        k.dmg += n * turns;
+        break;
+      }
+      case 'attackDamage': if (branch !== 'attack' || !k.dmg) continue; k.dmg += n; break;
+      case 'skillDmg': if (branch !== 'skill' || !k.dmg) continue; k.dmg += n; break;
+      case 'single': if (k.to !== 'foe' || !k.dmg) continue; k.dmg += n; break;
+      case 'breakDmg': if (!k.brk || !k.dmg) continue; k.dmg += n; break;
+      case 'lowDamage': if (!k.dmg || h.hp * 2 > h.max) continue; k.dmg += n; break;
+      case 'vsFire': if (!k.dmg) continue; k.vs_burn += n; break;
+      case 'delay': if (!k.delay) continue; k.dmg += n; break;
+      case 'counter': if (!k.counter) continue; k.counter += n; break;
+      case 'summon': if (!k.summon) continue; k.summon += n; break;
+      case 'drain': if (!k.drain) continue; k.drain += n; break;
+      case 'extraBoost': if (!k.boost) continue; k.boost += n; break;
+      case 'extraBurn': if (!k.burn) continue; k.burn += n; break;
+      case 'heal': if (!k.heal) continue; k.heal += n; break;
+      case 'shield': if (!hadShield) continue; k.shield += n; break;
+      case 'guardShield': if (branch !== 'guard') continue; k.shield += n; break;
+      case 'lowShield': if (branch !== 'guard' || h.hp * 2 > h.max) continue; k.shield += n; break;
+      default: continue;
+    }
+    if (key !== 'vsFire') gearEvent(ev, h.id, key, item);
+  }
+}
+
 /** 챙긴 것까지 더한 기술 값. cost에는 묶이거나 모래에 빠져서 더 쓰는 기력도 들어 있다 */
-export function tripSkill(r: TripRules, s: TripState | null, id: string): TripSkill {
+export function tripSkill(r: TripRules, s: TripState | null, id: string, ev?: TripEvent[]): TripSkill {
   const k = { ...r.skills[id] };
   if (!s) return k;
   for (const gift of s.gifts) {
@@ -408,6 +469,7 @@ export function tripSkill(r: TripRules, s: TripState | null, id: string): TripSk
     if (k.summon) k.summon += perks.extraSummon ?? 0;
     if (r.acts?.[id] === 'guard') k.shield += perks.guardShield ?? 0;
   }
+  if (own && r.gear) gearSkill(r, s, own, k, ev);
   if (k.special) return k;
   if (own?.bound) k.cost += 1;
   if (own?.sunk) k.cost += r.steps[s.step]?.sand ?? 0;
@@ -632,7 +694,8 @@ export function tripHolds(r: TripRules, s: TripState, id: string, at?: string) {
     act(r, preview, id, at, []);
     return !!preview.fight?.held;
   }
-  return !!k.cover || (k.shield > 0 && (k.to === 'allies' || (k.to === 'ally' ? at : k.who) === who));
+  const rod = r.gear?.[k.who]?.rod;
+  return !!(rod && (rod.wide || k.who === who)) || !!k.cover || (k.shield > 0 && (k.to === 'allies' || (k.to === 'ally' ? at : k.who) === who));
 }
 /** 낙뢰: 모이기까지 남은 차례와, 모였으면 누구에게 얼마가 떨어지고 막으면 누구에게 얼마가 튕기는지(적이 예고한 비까지). 치지 않는 곳이면 null */
 export function tripStorm(r: TripRules, s: TripState) {
@@ -787,7 +850,7 @@ export function tripStrike(r: TripRules, s: TripState, id: string, i: number): {
   const k = tripSkill(r, s, id);
   const foe = s.fight!.foes[i];
   const g: Guise = { air: foe.air, fell: foe.fell, broken: foe.broken, crust: foe.crust, veil: foe.veil };
-  const boost = s.party.find((p) => p.id === k.who)?.boost ?? 0;
+  const boost = (s.party.find((p) => p.id === k.who)?.boost ?? 0) + (foe.weak ? (r.gear?.[k.who]?.weakDamage?.n ?? 0) : 0);
   let left = foe.brk;
   const out = { hits: [] as number[], fall: false, crack: false, flash: 0, unveil: false, cut: false, split: false, fill: 0, full: tripFull(r, foe) };
   const big = r.foes[foe.kind].moves[foe.move].t === 'big';
@@ -983,6 +1046,11 @@ function beginTurn(r: TripRules, s: TripState, buried?: Set<string>, coiled = fa
     if (fx) {
       delete fx.counter;
       delete fx.taunt;
+      delete fx.branch;
+      delete fx.lastHit;
+      delete fx.returned;
+      delete fx.harvested;
+      delete fx.recharged;
     }
     if (f.turn === 1) {
       const perks = r.heroes[h.id].perks;
@@ -1022,7 +1090,7 @@ function beginTurn(r: TripRules, s: TripState, buried?: Set<string>, coiled = fa
   if (r.steps[s.step].star) constellation(r, s);
 }
 
-function startFight(r: TripRules, s: TripState, kind: string) {
+function startFight(r: TripRules, s: TripState, kind: string, ev: TripEvent[]) {
   const packs = r.packs[kind];
   const early = r.steps[s.step].early;
   const pack = packs[roll(s, packs.length)];
@@ -1050,6 +1118,22 @@ function startFight(r: TripRules, s: TripState, kind: string) {
     h.shield = shield + (h.id === 'me' ? bond : h.bond * r.cfg.bond);
   }
   beginTurn(r, s);
+  if (r.gear) for (const p of s.party) {
+    const gear = r.gear[p.id];
+    if (!gear) continue;
+    if (gear.firstShield) {
+      p.shield += gear.firstShield.n;
+      gearEvent(ev, p.id, 'firstShield', gear.firstShield);
+    }
+    if (gear.firstBoost) {
+      p.boost += gear.firstBoost.n;
+      gearEvent(ev, p.id, 'firstBoost', gear.firstBoost);
+    }
+    if (gear.charge && r.heroes[p.id].gauge) {
+      s.fight.fx![p.id].gauge = 1;
+      gearEvent(ev, p.id, 'charge', gear.charge);
+    }
+  }
 }
 
 function win(r: TripRules, s: TripState, ev: TripEvent[]) {
@@ -1329,8 +1413,12 @@ function erupt(r: TripRules, s: TripState, ev: TripEvent[]) {
 function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev: TripEvent[]) {
   if (!r.skills[id] || !tripCanUse(r, s, id)) return bad();
   const f = s.fight!;
-  const k = tripSkill(r, s, id);
+  const marks: TripEvent[] | undefined = r.gear ? [] : undefined;
+  const k = tripSkill(r, s, id, marks);
   const h = s.party.find((p) => p.id === k.who)!;
+  const gear = r.gear?.[h.id];
+  const beforeBreaks = s.breaks;
+  let killed = false, spread = false;
   let targets: number[] = [];
   if (k.to === 'foe') {
     if (!at || !/^\d$/.test(at) || !(f.foes[+at]?.hp > 0) || f.foes[+at].under) return bad();
@@ -1342,6 +1430,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   f.energy += k.energy - k.cost;
   h.acted = true;
   ev.push({ e: 'use', who: h.id, id });
+  if (marks) ev.push(...marks);
   if (h.sunk) {
     delete h.sunk;
     ev.push({ e: 'climb', who: h.id });
@@ -1355,6 +1444,17 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   const fx = f.fx?.[h.id];
   const gauge = r.heroes[h.id].gauge;
   if (fx && gauge) fx.gauge = k.special ? 0 : Math.min(gauge, (fx.gauge ?? 0) + 1);
+  if (fx && r.gear) {
+    fx.branch = r.acts![id];
+    if (k.dmg) {
+      for (const p of s.party) delete f.fx![p.id].lastHit;
+      fx.lastHit = 1;
+    }
+    if (gear?.charge?.wide && k.special && !fx.charged && !s.party.some((p) => f.fx![p.id].recharged)) {
+      fx.gauge = fx.charged = fx.recharged = 1;
+      gearEvent(ev, h.id, 'charge', gear.charge);
+    }
+  }
   if (k.convert) h.shield = 0;
   if (k.dmg) {
     const base = power;
@@ -1373,6 +1473,11 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
       const foe = f.foes[i];
       if (foe.hp <= 0) continue;
       let hurt = base + (foe.burn ? k.vs_burn : 0) + (foe.weak ? (perks?.weakDamage ?? 0) : 0);
+      if (gear?.weakDamage && foe.weak) {
+        hurt += gear.weakDamage.n;
+        gearEvent(ev, h.id, 'weakDamage', gear.weakDamage);
+      }
+      if (gear?.vsFire && foe.burn) gearEvent(ev, h.id, 'vsFire', gear.vsFire);
       const more = tripReverse(r, s, i, hurt);
       if (foe.mark) {
         marked.add(foe);
@@ -1382,6 +1487,18 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
       const before = foe.hp;
       hitFoe(r, s, i, hurt, 1 + k.brk + (foe.burn ? (perks?.burnBreak ?? 0) : 0), h.id, ev, more);
       drained += before - foe.hp;
+      if (!foe.hp) {
+        killed = true;
+        if (gear?.spread && !spread && (foe.burn || gear.spread.wide)) {
+          const side = f.foes.find((other) => other.hp > 0 && !other.wet);
+          if (side) {
+            side.burn += Math.max(1, Math.min(foe.burn, gear.spread.n));
+            spread = true;
+            gearEvent(ev, h.id, 'spread', gear.spread);
+            ev.push({ e: 'burn', i: f.foes.indexOf(side), n: side.burn });
+          }
+        }
+      }
       if (f.scale === i && foe.hp > 0 && !foe.rage) {
         foe.rage = true;
         ev.push({ e: 'rage', i });
@@ -1399,6 +1516,11 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
     for (const i of targets) {
       const foe = f.foes[i];
       if (foe.hp <= 0) continue;
+      if (gear?.hush && fx && !foe.broken && !f.fx![i] && (foe.weak || k.weak) && r.foes[foe.kind].moves[foe.move].t === 'hit' && (fx.muted ?? 0) < (gear.hush.wide ? 2 : 1)) {
+        fx.muted = (fx.muted ?? 0) + 1;
+        f.fx![i] = { delay: 1 };
+        gearEvent(ev, h.id, 'hush', gear.hush);
+      }
       if (k.delay && f.fx && !f.fx[i]?.waited && !foe.broken && r.foes[foe.kind].moves[foe.move].t === 'hit') f.fx[i] = { delay: 1 };
       if (k.burn && foe.wet) ev.push({ e: 'fizz', i });
       else if (k.burn) {
@@ -1447,6 +1569,23 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
     f.cover = h.id;
     ev.push({ e: 'cover', who: h.id });
     hold(f, ev);
+  }
+  if (fx && gear?.harvest && !s.party.some((p) => f.fx![p.id].harvested) && (killed || (gear.harvest.wide && beforeBreaks < s.breaks))) {
+    fx.harvested = 1;
+    f.energy++;
+    gearEvent(ev, h.id, 'harvest', gear.harvest);
+  }
+  if (gear?.rod && f.bolt && !f.held && (f.bolt === h.id || gear.rod.wide)) {
+    hold(f, ev);
+    gearEvent(ev, h.id, 'rod', gear.rod);
+  }
+  if (gear?.purify && r.acts![id] === 'guard') {
+    for (const p of tripUp(s)) {
+      if (!p.poison && !p.bound) continue;
+      cure(p, ev);
+      gearEvent(ev, h.id, 'purify', gear.purify);
+      if (!gear.purify.wide) break;
+    }
   }
   const together = tripPerk(r, s, 'all_shield');
   if (together && s.party.every((p) => p.acted || p.hp <= 0)) {
@@ -1513,6 +1652,36 @@ export const tripGuard = (s: TripState) =>
   s.party.find((p) => p.hp > 0 && s.fight?.cover === p.id) ??
   (s.fight?.fx ? s.party.find((p) => p.hp > 0 && s.fight?.fx?.[p.id]?.taunt) : undefined);
 
+// 적의 직접 타격에만 적용한다. 피한 타격은 상태 이상과 반격도 일으키지 않는다.
+function incoming(r: TripRules, s: TripState, p: TripHero, n: number, m: TripMove | null, ev: TripEvent[], counters: TripHero[]) {
+  const fx = s.fight!.fx?.[p.id];
+  const gear = r.gear?.[p.id];
+  const ready = fx && r.gear && (m?.t === 'hit' || m?.t === 'all') && !s.party.some((q) => s.fight!.fx![q.id].protected);
+  if (ready && gear?.dodge && (m?.t === 'hit' || gear.dodge.wide)) {
+    fx.protected = 1;
+    gearEvent(ev, p.id, 'dodge', gear.dodge);
+    return;
+  }
+  if (ready && r.gear && n >= p.shield + p.hp) {
+    for (const q of s.party) {
+      const item = r.gear[q.id]?.rescue;
+      const friend = s.fight!.fx![q.id];
+      if (!item || p === q || !q.hp || (m?.t !== 'hit' && !item.wide)) continue;
+      friend.protected = 1;
+      n = p.shield + p.hp - 1;
+      gearEvent(ev, q.id, 'rescue', item);
+      break;
+    }
+  }
+  hurt(r, s, p, n, m, ev);
+  if (fx?.counter) counters.push(p);
+  if (fx && gear?.revenge && p.hp && (fx.returned ?? 0) < (gear.revenge.wide ? 2 : 1)) {
+    fx.returned = (fx.returned ?? 0) + 1;
+    p.boost += gear.revenge.n;
+    gearEvent(ev, p.id, 'revenge', gear.revenge);
+  }
+}
+
 /** 적의 공격: 노리는 사람(누가 앞에 섰으면 그 사람)에게 times번, 0이면 모두에게 한 번씩. 쓰러졌으면 남은 앞사람에게 */
 function strike(r: TripRules, s: TripState, foe: TripFoe, times: number, blow: (p: TripHero) => number, m: TripMove | null, ev: TripEvent[], counters: TripHero[]) {
   const one = tripGuard(s)?.id ?? foe.at!;
@@ -1520,8 +1689,7 @@ function strike(r: TripRules, s: TripState, foe: TripFoe, times: number, blow: (
     let p = s.party.find((q) => q.id === who)!;
     if (p.hp <= 0) p = tripUp(s)[0];
     if (!p) break;
-    hurt(r, s, p, blow(p), m, ev);
-    if (s.fight!.fx?.[p.id]?.counter) counters.push(p);
+    incoming(r, s, p, blow(p), m, ev, counters);
   }
 }
 
@@ -1545,6 +1713,24 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
   let heat = f.heat;
   const buried = new Set<string>();
   let coiled = false;
+  if (f.fx && r.gear) {
+    const branches = new Set(s.party.map((p) => f.fx![p.id].branch).filter(Boolean));
+    for (const p of tripUp(s)) {
+      const gear = r.gear[p.id];
+      const fx = f.fx[p.id];
+      if (gear?.trio && fx.branch && branches.size >= (gear.trio.wide ? 2 : 3)) {
+        p.boost += gear.trio.n;
+        gearEvent(ev, p.id, 'trio', gear.trio);
+      }
+      if (gear?.echo && fx.lastHit && (gear.echo.wide || s.party.every((q) => q.acted || !q.hp))) {
+        const target = tripReach(s)[0];
+        if (target) {
+          gearEvent(ev, p.id, 'echo', gear.echo);
+          indirect(r, s, target.i, p.id, gear.echo.n, ev);
+        }
+      }
+    }
+  }
   if (f.fx) {
     for (const h of s.party) {
       const fx = f.fx[h.id];
@@ -1687,8 +1873,7 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
       const p = s.party.find((q) => q.id === foe.at && q.hp > 0);
       ev.push(p ? { e: 'verdict', i, who: p.id } : { e: 'miss', i });
       if (p) {
-        hurt(r, s, p, tripPower(r, s, foe, false), m, ev);
-        if (f.fx?.[p.id]?.counter) counters.push(p);
+        incoming(r, s, p, tripPower(r, s, foe, false), m, ev, counters);
       }
     } else if (m.t === 'gale' || m.t === 'harden' || m.t === 'deepen') {
       foe.up += tripGrow(r, s, m.up ?? 0);
@@ -1849,7 +2034,7 @@ export function tripPlay(r: TripRules, s: TripState, move: string): TripEvent[] 
       }
     } else {
       if (a === 'boss') ev.push({ e: 'say', who: s.party[1 + roll(s, 2)].id });
-      startFight(r, s, a);
+      startFight(r, s, a, ev);
     }
   } else if (head === 'a' && s.phase === 'fight') act(r, s, a, b, ev);
   else if (head === 'i') useItem(r, s, a, b, ev);
