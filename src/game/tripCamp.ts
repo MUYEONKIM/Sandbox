@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { ensureSprites, spriteViews, type SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, viewTurn } from '../iso';
+import { heartBook } from '../net/heartScene';
+import { heroBook } from '../net/run';
 import { TRIP_ART } from '../play/trip/art';
 import { FLAME_MS, type FlameArt } from './campfire';
 import { propArt } from './interiorTurn';
@@ -83,7 +85,7 @@ export const CAMP_SPOTS = [
 export const campArt = (): SpriteName[] => [...new Set([...PROPS.flatMap((p) => spriteViews(p.sprite)), ...ITEMS.map(([name]) => name), 'ruin/tc-lantern' as const, FLAME.sprite])];
 
 /** 야영지에서 기다리는 둘: 마지막으로 함께 떠난 둘(play/trip/ui.ts가 적는다). 지금 누군가와 다니는 사람은 빼고 다음 사람을 세운다 */
-export function campers(away: ReadonlySet<string>): NpcSpec[] {
+export async function campers(away: ReadonlySet<string>): Promise<NpcSpec[]> {
   let last: unknown = null;
   try {
     last = JSON.parse(localStorage.getItem('trip-two') ?? 'null');
@@ -91,12 +93,17 @@ export function campers(away: ReadonlySet<string>): NpcSpec[] {
     // 못 읽으면 처음 둘
   }
   const line = [...new Set([...(Array.isArray(last) ? last.filter((id): id is string => KNOWN.includes(id as string)) : []), ...COMPANIONS])];
+  // 기기에 남은 편성은 다른 계정의 것일 수도 있다. 지역 동료가 있다면 내 편성표의 이름과 공개 여부를 따른다.
+  const regional = line.some((id) => !COMPANIONS.includes(id));
+  if (regional) await heartBook.load();
+  const roster = regional && heartBook.hasStoryApi ? (await heroBook())?.roster : undefined;
   return line
-    .filter((id) => !away.has(talkId(id)))
+    .filter((id) => !away.has(talkId(id)) && (COMPANIONS.includes(id) || roster?.[id]?.name))
     .slice(0, PLACES.length)
     .flatMap((id, i) => {
       const spec = npcSpecOf(id);
-      return spec ? [{ id: spec.id, name: spec.name, row: spec.row, sheet: spec.sheet, wide: spec.wide, action: spec.action, ...PLACES[i] }] : [];
+      const person = roster?.[id]?.name;
+      return spec ? [{ id: spec.id, name: person ?? spec.name, tagOnly: !!person, row: spec.row, sheet: spec.sheet, wide: spec.wide, action: spec.action, ...PLACES[i] }] : [];
     });
 }
 

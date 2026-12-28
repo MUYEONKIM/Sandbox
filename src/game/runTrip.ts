@@ -250,7 +250,7 @@ export class RunTrip {
     if (land) this.host.prepare((Object.keys(RUN_MAPS) as RunMapId[]).filter((id) => runRegion(id) === land && isFight(id)));
     return {
       lands,
-      heroes: heroBook(),
+      heroes: heartBook.loaded && !heartBook.hasStoryApi ? Promise.resolve(null) : heroBook(),
       go: async (two, land, heroes, food) => {
         if (!lands.has(land)) {
           showNewVersion();

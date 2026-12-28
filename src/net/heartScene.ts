@@ -88,6 +88,8 @@ export class HeartBook {
   private loading: Promise<void> | null = null;
   private triedAt = -Infinity;
   loaded = false;
+  /** 옛 서버의 응답에는 꺼짐을 뜻하는 false조차 없다. */
+  hasStoryApi = false;
   private story = false;
   get storyEnabled() { return this.story; }
   seen: HeartSeen[] = [];
@@ -104,6 +106,7 @@ export class HeartBook {
       const { data, error } = await supabase.rpc('heart_scenes');
       if (error || !data || typeof data !== 'object') return;
       const d = data as Record<string, unknown>;
+      this.hasStoryApi = typeof d.story === 'boolean';
       this.story = d.story === true;
       if (typeof d.now === 'number') this.skew = d.now - Date.now();
       this.next.clear();

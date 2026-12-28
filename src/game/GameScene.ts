@@ -8334,7 +8334,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       onTurn: (redo) => void this.viewRelayout.push(redo),
     });
     if (SNOW_MAPS.has(DEFAULT_MAP)) this.capSnow(false);
-    this.npcs.join(DEFAULT_MAP, camp.campers(this.outs));
+    void camp.campers(this.outs).then((specs) => {
+      if (this.world === world) this.npcs.join(DEFAULT_MAP, specs);
+    });
     // 야영지가 서기 전에 그 자리에 서 있던 사람은 돌문 앞으로 나온다.
     const here = this.me.tile;
     if (!world.isWalkable(here.x, here.y)) {

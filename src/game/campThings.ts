@@ -1,5 +1,6 @@
 import { loadSpriteLater } from '../art/sprites';
 import { depthOf, gridToWorld, viewTurn } from '../iso';
+import { heartBook } from '../net/heartScene';
 import { supabase } from '../net/supabase';
 import type { PlaySpot } from './plays';
 import type { CampHost } from './tripCamp';
@@ -61,6 +62,8 @@ function spin(host: CampHost, image: Phaser.GameObjects.Image) {
 
 export async function layThings(host: CampHost, here: () => boolean, mounts: Mounts): Promise<PlaySpot[]> {
   // 서버에서 내 기록만 받는다. 답이나 그림을 기다리는 동안에도 돌문과 지도는 쓸 수 있다.
+  await heartBook.load();
+  if (!heartBook.hasStoryApi || !here()) return [];
   const { data, error } = await supabase.rpc('camp_things');
   if (error || !Array.isArray(data) || !data.length || !here()) return [];
   try {
