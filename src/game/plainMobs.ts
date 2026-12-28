@@ -120,7 +120,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -240,6 +240,21 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     sabertooth: [307, 0, 92, 86],
     bigshadow: [221, 0, 85, 98],
     mammoth: [0, 0, 220, 152],
+  },
+  'field-abyss': {
+    angler: [273, 153, 64, 58],
+    isopod: [394, 153, 52, 52],
+    mantisprawn: [154, 153, 58, 62],
+    nautilus: [213, 153, 59, 60],
+    urchin: [0, 220, 52, 52],
+    lionfish: [338, 153, 55, 54],
+    seahorse: [376, 0, 64, 66],
+    captain: [0, 153, 54, 66],
+    netcaster: [55, 153, 64, 66],
+    tidepriest: [120, 153, 33, 66],
+    siren: [225, 0, 60, 92],
+    armorshark: [286, 0, 89, 88],
+    kraken: [0, 0, 224, 152],
   },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */

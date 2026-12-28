@@ -143,7 +143,7 @@ function bubbleOn(desk: TrickDesk, { loop, vents }: Spots<'bubble'>): Trick {
     if (now >= aimAt) {
       const line = vents.map((_, i) => ({ i, ms: until(i) })).filter(({ ms }) => ms >= mid).sort((a, b) => a.ms - b.ms);
       const [first] = line;
-      if (first && first.ms - mid < VENT_GAP_MS + HINT_MS + SWELL_MS) {
+      if (first && first.ms - mid < HINT_MS + SWELL_MS + RISE_MS + VENT_GAP_MS) {
         if (first.ms - mid > 60) return;
         return begin(first.i, now);
       }
@@ -267,10 +267,10 @@ const FALL_AT_MS = 3400;
 const DOWN_MS = 1000;
 const CONCH_MS = 4300;
 /** 고래의 몸길이(칸)와 꼬리를 젓는 장수, 한 장이 머무는 때(ms) */
-const WHALE = 8.6;
+const WHALE = 10.5;
 const WHALE_FRAMES = 8;
 const WHALE_STEP_MS = 150;
-const WHALE_ALPHA = 0.62;
+const WHALE_ALPHA = 0.74;
 
 /** 바닥에 드리운 고래의 그림자를 위에서 본 꼴: 머리가 +x다. 몸과 지느러미를 칸 좌표로 그리고 화면의 2:1로 눕힌다. heading은 화면에서 (gx, gy) 가운데 어느 쪽으로 가는지 */
 function whaleArt(scene: Scene, heading: 0 | 1 | 2 | 3) {
@@ -279,48 +279,49 @@ function whaleArt(scene: Scene, heading: 0 | 1 | 2 | 3) {
   const h = Math.ceil(w / 2);
   paint(scene, key, w * WHALE_FRAMES, h, (g) => {
     const turn = (heading * Math.PI) / 2;
-    const shape = (beat: number) => {
-      const path = new Path2D();
-      const L = WHALE;
-      const at = (x: number, y: number): [number, number] => {
-        const [u, v] = [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
-        return [(u - v) * 16, (u + v) * 8];
-      };
+    /** 몸, 꼬리, 가슴지느러미를 저마다 한 꼴로. 겹친 데가 비지 않게 따로 칠한다 */
+    const shapes = (beat: number) => {
       const curve = (points: readonly (readonly [number, number])[]) => {
-        const line = points.map(([x, y]) => at(x * L, y * L));
+        const path = new Path2D();
+        const line = points.map(([px, py]) => {
+          // 몸이 물결처럼 아주 조금 휜다.
+          const [x, y] = [px * WHALE, (py + 0.012 * Math.sin(beat - px * 5) * (0.5 - px)) * WHALE];
+          const [u, v] = [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
+          return [(u - v) * 16, (u + v) * 8];
+        });
         line.forEach(([x, y], i) => {
           const [nx, ny] = line[(i + 1) % line.length];
-          const [mx, my] = [(x + nx) / 2, (y + ny) / 2];
           if (!i) path.moveTo((line[line.length - 1][0] + x) / 2, (line[line.length - 1][1] + y) / 2);
-          path.quadraticCurveTo(x, y, mx, my);
+          path.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
         });
         path.closePath();
+        return path;
       };
       // 꼬리는 위아래로 젓기 때문에 위에서 보면 길어졌다 짧아진다.
-      const tail = -0.4 - 0.035 * Math.cos(beat);
-      const wide = 0.15 + 0.02 * Math.cos(beat);
-      curve([[0.5, 0], [0.49, 0.05], [0.4, 0.088], [0.22, 0.108], [0.05, 0.098], [-0.14, 0.062], [-0.3, 0.026], [tail, 0.014], [tail, -0.014], [-0.3, -0.026], [-0.14, -0.062], [0.05, -0.098], [0.22, -0.108], [0.4, -0.088], [0.49, -0.05]]);
-      for (const side of [-1, 1]) {
-        curve([[tail + 0.05, 0], [tail + 0.03, side * 0.05], [tail - 0.06, side * wide], [tail - 0.12, side * (wide + 0.03)], [tail - 0.085, side * 0.07], [tail - 0.05, side * 0.012]]);
-        // 가슴지느러미: 앞쪽에서 뒤로 길게 젖혀지고 느리게 젓는다.
-        const sweep = 0.02 * Math.sin(beat + 0.6);
-        curve([[0.27, side * 0.08], [0.24, side * 0.13], [0.12 + sweep, side * 0.24], [0.0 + sweep * 1.6, side * 0.31], [0.02 + sweep, side * 0.24], [0.12, side * 0.13], [0.17, side * 0.08]]);
-      }
-      return path;
+      const tail = -0.4 - 0.02 * Math.cos(beat);
+      const wide = 0.17 + 0.02 * Math.cos(beat);
+      const back = [[0.4, 0.125], [0.24, 0.152], [0.06, 0.135], [-0.12, 0.08], [-0.27, 0.034]] as const;
+      const sweep = 0.02 * Math.sin(beat + 0.6);
+      return [
+        curve([[0.5, 0], [0.49, 0.075], ...back, [tail, 0.016], [tail, -0.016], ...[...back].reverse().map(([x, y]) => [x, -y] as const), [0.49, -0.075]]),
+        // 초승달처럼 벌어진 꼬리지느러미
+        curve([[tail + 0.06, 0], [tail + 0.02, 0.06], [tail - 0.03, wide * 0.8], [tail - 0.1, wide + 0.02], [tail - 0.09, wide * 0.7], [tail - 0.075, 0.05], [tail - 0.045, 0], [tail - 0.075, -0.05], [tail - 0.09, -wide * 0.7], [tail - 0.1, -wide - 0.02], [tail - 0.03, -wide * 0.8], [tail + 0.02, -0.06]]),
+        // 가슴지느러미: 앞쪽에서 노처럼 비스듬히 뒤로 젖혀지고 느리게 젓는다.
+        ...[-1, 1].map((side) => curve([[0.27, side * 0.1], [0.25, side * 0.17], [0.17 + sweep, side * 0.25], [0.09 + sweep * 1.6, side * 0.285], [0.07 + sweep * 1.4, side * 0.26], [0.1 + sweep, side * 0.19], [0.15, side * 0.1]])),
+      ];
     };
     for (let f = 0; f < WHALE_FRAMES; f++) {
-      const path = shape((f / WHALE_FRAMES) * Math.PI * 2);
+      const all = shapes((f / WHALE_FRAMES) * Math.PI * 2);
       g.setTransform(1, 0, 0, 1, (f + 0.5) * w, h / 2);
       g.lineJoin = 'round';
-      // 물을 지나며 번진 가장자리
-      for (const [wide, k] of [[9, 0.16], [4, 0.3]]) {
-        g.strokeStyle = `rgba(1,12,18,${k})`;
+      // 번진 가장자리와, 어두운 바닥에서도 꼴이 읽히게 윤곽을 따라 어린 물빛 한 줄
+      for (const [wide, color] of [[9, 'rgba(1,12,18,.2)'], [3, 'rgba(120,186,172,.42)']] as const) {
+        g.strokeStyle = color;
         g.lineWidth = wide;
-        g.stroke(path);
+        for (const path of all) g.stroke(path);
       }
-      g.globalCompositeOperation = 'source-over';
       g.fillStyle = '#010c12';
-      g.fill(path);
+      for (const path of all) g.fill(path);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
   });
@@ -331,11 +332,11 @@ function whaleArt(scene: Scene, heading: 0 | 1 | 2 | 3) {
 /** 물살에 쓸리는 모래 한 줄기 */
 const sandArt = (scene: Scene) =>
   paint(scene, 'abyss-sand', 34, 5, (g) => {
-    for (const [y, x, w, k] of [[0, 14, 12, 0.22], [1, 6, 24, 0.4], [2, 0, 34, 0.62], [3, 9, 20, 0.36], [4, 17, 8, 0.18]]) {
+    for (const [y, x, w, k] of [[0, 14, 12, 0.35], [1, 6, 24, 0.6], [2, 0, 34, 0.9], [3, 9, 20, 0.55], [4, 17, 8, 0.3]]) {
       const light = g.createLinearGradient(x, 0, x + w, 0);
-      light.addColorStop(0, 'rgba(196,204,170,0)');
-      light.addColorStop(0.7, `rgba(196,204,170,${k})`);
-      light.addColorStop(1, 'rgba(196,204,170,0)');
+      light.addColorStop(0, 'rgba(214,222,188,0)');
+      light.addColorStop(0.7, `rgba(214,222,188,${k})`);
+      light.addColorStop(1, 'rgba(214,222,188,0)');
       g.fillStyle = light;
       g.fillRect(x, y, w, 1);
     }
@@ -414,7 +415,7 @@ function conchOn(desk: TrickDesk, conch: Spots<'conch'>): Trick {
         const lean = side() * (11 + Math.random() * 6);
         scene.tweens.chain({ targets: image, tweens: [{ angle: lean, delay: WAKE + late * pace, duration: 420, ease: 'Sine.easeOut' }, { angle: lean * 0.6, duration: 420, ease: 'Sine.easeInOut' }, { angle: 0, duration: 900, ease: 'Sine.easeInOut' }] });
       }
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 40; i++) {
       const start = { x: foe.x - way.x * (7 - Math.random() * 13), y: foe.y - way.y * (7 - Math.random() * 13) };
       const off = (Math.random() - 0.5) * 6;
       start.x += way.y * off;
@@ -448,15 +449,26 @@ function conchOn(desk: TrickDesk, conch: Spots<'conch'>): Trick {
     if (body) fx.hurt({ x: body.x, y: body.top - 34 }, 1, 0.9);
     fx.dust(foe.x, foe.y, 6, 1.6);
     scene.tweens.killTweensOf(image);
-    const base = image.y;
+    // 서 있는 것은 옆으로 눕고, 몸이 긴 물고기는 배를 보이며 뒤집힌다. 넘어져 있는 동안에는 숨쉬는 움직임과 닿기를 멈춘다.
+    const { x: baseX, y: baseY, width, height, flipX } = image;
+    const flat = width > height * 0.85;
+    const down = flat ? { angle: flipX ? 38 : -38, scaleY: -0.92, y: baseY - height * 0.36 } : { angle: side * 78, scaleY: 1, y: baseY - width * 0.42 };
+    mobs.hold(spot, true);
+    image.setOrigin(0.5, 0.5).setPosition(baseX, baseY - height / 2).setAlpha(1).setScale(1);
     scene.tweens.chain({
       targets: image,
       tweens: [
-        { angle: side * 74, y: base - 8, alpha: 1, duration: 230, ease: 'Quad.easeIn' },
-        { angle: side * 66, duration: 110, ease: 'Quad.easeOut' },
-        { angle: side * 72, duration: 110, ease: 'Quad.easeIn' },
-        { angle: 0, y: base, delay: DOWN_MS, duration: 420, ease: 'Back.easeOut' },
+        { ...down, x: baseX + side * 12, duration: 280, ease: 'Quad.easeIn' },
+        { y: down.y - 5, duration: 110, ease: 'Quad.easeOut' },
+        { y: down.y, duration: 110, ease: 'Quad.easeIn' },
+        { angle: 0, scaleY: 1, x: baseX, y: baseY - height / 2, delay: DOWN_MS, duration: 380, ease: 'Sine.easeInOut' },
       ],
+      onComplete: () => {
+        if (!desk.alive()) return;
+        image.setOrigin(0.5, 1);
+        mobs.hold(spot, false);
+        mobs.redraw();
+      },
     });
   };
   const cells = [0, 1].flatMap((j) => [0, 1].map((i): Cell => [x + i, y + j]));
