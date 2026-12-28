@@ -249,6 +249,7 @@ import { AbyssSea } from './abyssSea';
 import { BoneWind } from './boneWind';
 import { CaveDrip } from './caveDrip';
 import { HellAir } from './hellAir';
+import { AshAir } from './ashAir';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -1026,6 +1027,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly caveDrip = new CaveDrip(this);
   /** 담으로 둘린 잿빛 마당에 내리는 재와 하늘에서 드리운 사슬(hellAir.ts) */
   private readonly hellAir = new HellAir(this);
+  /** 검은 돌기둥 땅에 내리는 재, 용암의 불빛, 구름 속의 번쩍임, 덩굴 줄기(ashAir.ts) */
+  readonly ashAir = new AshAir(this);
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
   private glows!: Lights;
   /** 바깥 맵의 KST 시간대 밝기 */
@@ -3964,6 +3967,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.caveDrip.enter(data, hill, (image) => this.mapImages.push(image));
     this.hellAir.enter(data, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.hellAir.relayout());
+    this.ashAir.enter(data, hill, (image) => this.mapImages.push(image));
+    this.viewRelayout.push(() => this.ashAir.relayout());
   }
 
   private showAbyssSea(data: HillMap) {
@@ -5546,6 +5551,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.boneWind.leave();
     this.caveDrip.leave();
     this.hellAir.leave();
+    this.ashAir.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
@@ -7325,6 +7331,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.boneWind.update(time);
     this.caveDrip.update(time);
     this.hellAir.update(time);
+    this.ashAir.update(time);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;

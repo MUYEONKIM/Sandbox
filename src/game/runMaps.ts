@@ -10,13 +10,14 @@ import { RUN_ABYSS } from './run/abyss';
 import { RUN_BONE } from './run/bone';
 import { RUN_CAVE } from './run/cave';
 import { RUN_HELL } from './run/hell';
+import { RUN_VOLCANO } from './run/volcano';
 
 /**
  * 한 가지 일만 하는 작은 맵들(16~24칸). 지역마다 파일 하나(run/<지역>.ts)이고, 새 지역은 아래 RUN_MAPS에 한 줄을 더하면 된다.
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL, ...RUN_VOLCANO };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -136,6 +137,14 @@ export interface RunSpots {
   doze?: { at: RunCell; sprite: RunThing['sprite']; awake: RunThing['sprite']; path: readonly RunCell[] };
   /** 상자 셋과 같은 차례의 돌향로 셋(맵의 trees에 서 있다) */
   smoke?: { censers: readonly RunCell[] };
+  /** 길가에 나온 덩굴의 끝과 건드리는 사람이 서는 칸, 불씨가 타들어 가는 칸들(끝에서 꽃까지 차례대로, 덩굴 줄기가 놓인 칸), 재주머니 꽃의 칸과 닫힌 그림, 터진 그림. foe.at은 무리의 터 가운데이고 loop는 도는 칸들(한 바퀴) */
+  fuse?: { tip: RunCell; stand: RunCell; path: readonly RunCell[]; pod: RunCell; sprite: RunThing['sprite']; turned: RunThing['sprite']; loop: readonly RunCell[] };
+  /** 김을 뿜는 구멍(두 칸 × 두 칸의 위쪽 귀퉁이)과 막힌 그림, 둥근 마개돌의 칸과 그림, 미는 사람이 서는 칸, 돌이 굴러 구멍에 닿는 칸들, 튀어 오른 돌이 떨어지는 강적의 칸 */
+  plug?: { hole: RunCell; sprite: RunThing['sprite']; shut: RunThing['sprite']; stone: RunCell; ball: RunThing['sprite']; stand: RunCell; path: readonly RunCell[]; hit: RunCell };
+  /** 빛나는 깃털의 칸과 그림, 줍는 사람이 서는 칸, 두 땅 사이의 굳을 수 있는 용암 칸의 네모(맵 밖이라 걸어서는 못 건넌다), 양쪽 물가의 칸들(a가 들어오는 쪽) */
+  plume?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; over: readonly [x0: number, y0: number, x1: number, y1: number]; a: readonly RunCell[]; b: readonly RunCell[] };
+  /** 분기공 셋(낮음, 가운데, 높음의 차례)의 칸과 눌러 막는 사람이 서는 칸, 가운데 돌뚜껑(두 칸 × 두 칸의 위쪽 귀퉁이)의 닫힌 그림과 들린 그림 */
+  vents?: { holes: readonly { at: RunCell; stand: RunCell }[]; lid: RunCell; sprite: RunThing['sprite']; turned: RunThing['sprite'] };
   /** 떠다니는 불빛이 처음 떠 있는 칸(물 위) */
   wisp?: { rest: RunCell };
 }

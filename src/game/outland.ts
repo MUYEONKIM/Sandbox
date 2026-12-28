@@ -70,6 +70,22 @@ export interface CityYard {
   bridge?: true;
 }
 
+/** 별 대신 검은 껍질이 덮인 용암이다(art/ashField.ts, 움직임은 game/ashAir.ts) */
+export interface AshGround {
+  /** 바닥에서 용암까지 내려간 만큼(px) */
+  deep: number;
+  /** 높은 돌기둥이 모여 선 자리 [칸 x, 칸 y, 반지름, 높이(px)](맵 밖이어도 됨). 걷는 땅을 가리는 방향에서는 저절로 낮아진다 */
+  peaks?: readonly (readonly [x: number, y: number, r: number, high: number])[];
+  /** 둘레가 트인 용암 호수다: 솟은 섬이 없고 바닥 끝의 계단이 좁다 */
+  lake?: true;
+  /** 뜨거운 용암 줄기마다 지나는 점들(칸) */
+  streams?: readonly (readonly (readonly [x: number, y: number])[])[];
+  /** 큰 바위 지붕 밑의 칸 네모. 이 위에는 재가 내리지 않고, 둘레의 높은 기둥은 위쪽이 어둠에 묻힌다 */
+  roof?: readonly [x0: number, y0: number, x1: number, y1: number];
+  /** 바닥을 기는 덩굴 줄기마다 지나는 칸들(차례대로) */
+  vines?: readonly (readonly (readonly [x: number, y: number])[])[];
+}
+
 export interface Outland {
   /** 멀리 흐려지는 안개. 그림 밖(카메라 바탕)도 이 색이다. */
   fog: number;
@@ -110,7 +126,7 @@ export interface Outland {
    * sky와 함께 쓴다. 구름 대신 거울처럼 잔잔한 검은 물이 0단 높이로 깔리고 별과 바닥판과 물건이 비친다(art/stillSea.ts, 겉모습은 slab).
    * eclipse는 물에 비친 개기일식의 가운데 칸과 반지름(칸), thick은 별이 더 촘촘히 비친 물이다.
    */
-  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; city?: CityYard };
+  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; city?: CityYard; ash?: AshGround };
   /** sky와 함께 쓴다. 구름 대신 물속 골짜기가 층층이 꺼져 내려간다(art/abyssDeep.ts, 겉모습은 slab). ruins는 턱에 서는 물건들(그림, 칸의 너비와 깊이, 나오는 비율), steep은 턱 없이 바로 꺼지는 쪽 */
   deep?: { ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; steep?: OutlandSide; /** 옥빛이 희미하게 새는 검은 구덩이 [칸 x, 칸 y, 반지름] */ pit?: readonly [x: number, y: number, r: number]; /** 공기가 찬 자리 [칸 x, 칸 y, 반지름]: 둘레에 옅은 테가 보인다(game/abyssSea.ts) */ air?: readonly [x: number, y: number, r: number] };
   /**
