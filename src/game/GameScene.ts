@@ -359,6 +359,7 @@ import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate, type FenceEdge } from './farmLayout';
 import { farmGlows, farmSprites } from './farmLand';
+import { fieldSample } from '../art/fieldPattern';
 import { farmFenceSheet, FarmSails } from './farmView';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
@@ -479,8 +480,11 @@ const turnMap = (id: MapId) => TURN_FLOORS.has(id) || TURN_WORKS.has(id) || id =
 
 /** 작업장 바닥 눈 얼룩(xmas.ts paintSnowGround)을 칠할 칸: 막히지 않은 땅만. 채석장은 흙길 눈이다. */
 function snowKindOf(id: MapId, map: GameMap) {
+  // 견본 자리의 바닥 무늬에는 눈이 이미 들어 있다(fieldPattern.ts).
+  const painted = fieldSample(id);
   return (x: number, y: number): 'grass' | 'path' | null => {
     if (x < 0 || y < 0 || x >= map.size || y >= map.size) return null;
+    if (painted?.(x + 0.5, y + 0.5)) return null;
     const i = x + y * map.size;
     // 언덕 맵은 나무 밑도 같은 서리를 얹는다(칸 모양 풀빛 얼룩이 남지 않게).
     if (map.hill && isHillMap(id)) {

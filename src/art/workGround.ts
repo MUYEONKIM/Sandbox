@@ -6,6 +6,8 @@ import { Hill } from '../game/terrain';
 import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
+import { fieldAt, fieldPatternSteps, fieldSample, screenStep } from './fieldPattern';
+import { streetGround } from './fieldStreet';
 import { duneShade } from './duneSea';
 import { hueField } from './hueField';
 import { moonTurns } from './moonShade';
@@ -24,7 +26,8 @@ import { clamp01, frac, hash2, shade, type Color } from './pixels';
  */
 
 type Point = readonly [number, number];
-export type Shader = (gx: number, gy: number, sx: number, sy: number) => Color;
+/** back: 보기를 월드로 되돌리는 회전 수(0~3). 화면 빛을 맞추는 무늬만 본다. */
+export type Shader = (gx: number, gy: number, sx: number, sy: number, back?: number) => Color;
 
 /** 물 타일 윗면은 땅보다 이만큼 낮다(tiles.png 물 타일이 4픽셀 아래에서 시작한다). */
 const WATER_DROP = 4;
@@ -741,11 +744,15 @@ function landCells(hill: Hill) {
 }
 
 /** 처음 한 번 만드는 데 130ms쯤이라 무늬 자료 하나마다 멈춘다(들어가기 전에 나눠 굽는다, GameScene bakeAhead). */
-function* hills(data: HillMap, size: number, r = 0): Generator<void, FloorShaders, void> {
+function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShaders, void> {
+  const data = hillMap(id);
   const { paths, pathHalf, soils = [] } = data;
   const deep = data.deepSnow === true;
   const snow = deep || (XMAS && !data.snowless);
   const warm = data.warmWater === true;
+  // 견본 자리(fieldPattern.ts)는 시작마을과 같은 무늬로 칠한다.
+  const sampled = fieldSample(id);
+  const field = sampled ? yield* fieldPatternSteps(snow) : null;
   const hill = new Hill(size, data.rows);
   const wet = (x: number, y: number) => hill.isWater(x, y) || (hill.crossingAt(x, y) !== undefined && !hill.isHollow(x, y));
   const dryLand = (x: number, y: number) => !wet(x, y) && !hill.isOutside(x, y) && !hill.isHollow(x, y);
@@ -1086,7 +1093,34 @@ function* hills(data: HillMap, size: number, r = 0): Generator<void, FloorShader
     else if (snow && h > 0.95 - drift * 0.2) c = 0xe1e9f3;
     return c;
   };
-  const meadowland: Shader = (gx, gy, sx, sy) => {
+  /** 판석 길 안쪽으로 들어온 깊이(칸). 광장도 센다. */
+  const pavedIn = (gx: number, gy: number) => {
+    let deep = roadIn ? roadAt(gx, gy) : -9;
+    for (const p of plazas) deep = Math.max(deep, p.r - Math.hypot(gx - p.x, gy - p.y));
+    return deep;
+  };
+  const fieldland = (gx: number, gy: number, sx: number, sy: number, back: number): Color => {
+    const f = field!;
+    const at = fieldAt(sx, sy);
+    const rag = f.rag[at];
+    const id = f.stoneId[at];
+    const step = id ? screenStep(f.toX[at], f.toY[at], back) : { x: 0, y: 0 };
+    // 돌은 가운데가 길 위에 있으면 통째로 놓이고, 틈은 길 안쪽에만 보인다.
+    if (pavedIn(gx + step.x, gy + step.y) > (id ? 0.1 : 0.25)) return f.stone[at];
+    const x = Math.max(0, Math.min(size - 0.01, gx + step.x));
+    const y = Math.max(0, Math.min(size - 0.01, gy + step.y));
+    if (stone && stone.at(x, y) > 0.3) return f.stone[at];
+    const near = shore.at(gx, gy) + rag * 0.4;
+    if (near < 0.4) return near < 0.14 ? shade(f.soil[at], 0.8) : f.verge[at];
+    const base = foot.at(gx, gy) + rag * 0.4;
+    if (base < 0.16) return shade(f.verge[at], 0.84);
+    const d = first.d.at(gx, gy) + rag * 0.5;
+    if (d < pathHalf || (dirt && dirt.at(gx, gy) > 0.3 + rag)) return f.soil[at];
+    const edge = Math.min(d - pathHalf, -pavedIn(gx, gy), base - 0.16);
+    return edge < 0.3 + rag * 0.5 || (leaf && leaf.at(gx, gy) > 0.25 + rag) ? f.verge[at] : f.lawn[at];
+  };
+  const meadowland: Shader = (gx, gy, sx, sy, back = 0) => {
+    if (sampled?.(gx, gy)) return fieldland(gx, gy, sx, sy, back);
     const h = hash2(sx, sy);
     const w = wave.at(gx, gy);
     const blur = (h - 0.5) * 0.16;
@@ -1118,7 +1152,7 @@ function* hills(data: HillMap, size: number, r = 0): Generator<void, FloorShader
   const casts = data.outland?.dune ? yield* duneShade(data, hill, r) : null;
   const tent = data.outland?.dune?.tent;
   const walled = builtCells(data, size);
-  const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
+  const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean, back = 0) => {
     const h = hash2(sx, sy);
     const w = look!.slab ? 0 : wave.at(gx, gy);
     const blur = (h - 0.5) * 0.16;
@@ -1152,12 +1186,16 @@ function* hills(data: HillMap, size: number, r = 0): Generator<void, FloorShader
         point.dirt = gx >= tent.box[0] && gy >= tent.box[1] && gx < tent.box[2] && gy < tent.box[3];
       }
     }
+    if (look!.street && sampled?.(gx, gy)) {
+      const c = streetGround(field!, point, look!.street.brick, look!.street.scramble, snow, back);
+      if (c >= 0) return c;
+    }
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
     return snow ? mix(c, 0xe6eef6, 0.16) : c;
   };
-  const looked: Shader = (gx, gy, sx, sy) => lookedAt(gx, gy, sx, sy, false);
+  const looked: Shader = (gx, gy, sx, sy, back) => lookedAt(gx, gy, sx, sy, false, back);
   // 늘 눈인 맵의 겉모습이 정하면 낮은 단의 눈을 그늘지게 한다(빙하 골짜기: 바닥이 얼음 벽 사이로 낮아 보이게).
   const shadow = deep ? look?.snowShadow : undefined;
   const shadowed: Shader | null = shadow
@@ -1318,7 +1356,7 @@ class FloorPainter {
           else if (top === Terrain.Water && low === Terrain.Ground) paint = bank;
         }
         if (!paint) continue;
-        const c = paint(gx, gy, sx, sy);
+        const c = paint(gx, gy, sx, sy, back);
         if (c < 0) continue;
         const i = (sy * width + sx) * 4;
         data[i] = (c >> 16) & 255;
@@ -1354,7 +1392,7 @@ function* workShaderSteps(id: GroundId, size: number, r = 0): Generator<void, Fl
   const key = `${id}:${size}${isHillMap(id) && hillMap(id).outland?.dune && moonTurns(hillMap(id)) ? `:${r}` : ''}`;
   let shaders = SHADERS.get(key);
   if (!shaders) {
-    shaders = isHillMap(id) ? yield* hills(hillMap(id), size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+    shaders = isHillMap(id) ? yield* hills(id, size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS, yield* fieldPatternSteps(XMAS)) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
     SHADERS.set(key, shaders);
   }
   return shaders;

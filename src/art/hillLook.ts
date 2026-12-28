@@ -106,6 +106,8 @@ export interface HillLook {
   softShore?: true;
   /** 맵 밖으로 나가는 길의 가장자리를 흔들지 않는다(포장한 차도) */
   straightRoads?: true;
+  /** 포장한 거리(fieldStreet.ts): 붉은 벽돌 보도인지, 대각선 횡단보도의 가운데 */
+  street?: { brick: boolean; scramble?: readonly [number, number] };
   /** 물 뒤로 드러나는 둑 */
   bank: readonly number[];
   /** 얕은 물, 중간, 깊은 물, 물가의 흰 물결과 그 폭(칸) */

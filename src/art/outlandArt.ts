@@ -1,3 +1,4 @@
+import { fieldAt, fieldPatternSteps, fieldSample, type FieldPattern } from './fieldPattern';
 import { TILE_H, TILE_W } from '../config';
 import { StormWalls } from '../game/cliffWall';
 import { OUT_LOW, OUT_PAD, planOutland, type Outland, type OutlandPlan } from '../game/outland';
@@ -122,6 +123,8 @@ interface Kit {
   fogB: number;
   keep: number;
   snow: boolean;
+  /** 이 칸을 시작마을의 무늬로 칠하면 그 무늬 */
+  field?: FieldPattern | null;
   grain: Float32Array;
   wobble: Float32Array;
   dirt: Int32Array;
@@ -187,7 +190,7 @@ function tone(kit: Kit, rgb: number, f: number) {
  * (나눠 굽는 generator 안에서 바로 돌리면 세 배 넘게 걸렸다).
  */
 function plainTop(kit: Kit, cell: TopCell) {
-  const { dst, W, H, grain, leaf, dry, snow, keep } = kit;
+  const { dst, W, H, grain, leaf, dry, snow, keep, field } = kit;
   const { px, Y0, wx, wy, light, shady, riseA, riseB, dropL, dropR } = cell;
   const addR = kit.fogR * (1 - keep);
   const addG = kit.fogG * (1 - keep);
@@ -232,10 +235,11 @@ function plainTop(kit: Kit, cell: TopCell) {
         c = tone < 1 / 3 ? M0 : tone < 2 / 3 ? M1 : M2;
       }
     }
+    if (field) c = (shady ? field.verge : field.lawn)[fieldAt(wx + col, wy + row)];
     let R = (c >> 16) & 255;
     let G = (c >> 8) & 255;
     let B = c & 255;
-    if (snow) {
+    if (snow && !field) {
       R = R * 0.8 + 47.6;
       G = G * 0.8 + 49.2;
       B = B * 0.8 + 51;
@@ -314,7 +318,10 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
     else if (arid[0] * ka + arid[1] * kb + arid[2] * kc + arid[3] * kd + arid0 > blur * 0.6) c = kit.dry[park];
     else if (h < 0.06) c = 0x548834;
     else c = fineHere > 0.72 ? 0x5c963a : HILL_MEADOW[Math.min(2, Math.floor(wideHere * 3))];
-    if (snow) c = mix(c, FROST, 0.2);
+    if (kit.field && !look) {
+      const at = fieldAt(sx, sy);
+      c = path < pathHalf ? kit.field.soil[at] : base < 0.24 || shady ? kit.field.verge[at] : kit.field.lawn[at];
+    } else if (snow) c = mix(c, FROST, 0.2);
     // 눈 덮인 이웃 쪽: 성기게 시작해 멀수록 다 덮인다.
     if (white > 0 && path > pathHalf - 0.2 && white + (wideHere - 0.5) * 0.7 + wob * 0.25 + blur > 0.42) {
       if (kit.deep) {
@@ -419,6 +426,18 @@ interface Stamp {
   /** 땅 점에서 옆으로, 아래로 가장 먼 픽셀 */
   reach: number;
   low: number;
+}
+
+const FIR = [0x24362e, 0x31482f, 0x435d33, 0x5b7538, 0x7f903d, 0xaaae4d];
+const SNOWY_FIR = [0x2f4148, 0x41585c, 0x5c7573, 0x90a2bf, 0xc5d5e5, 0xedf4f9];
+/** 숲의 잎을 시작마을 숲과 같은 단으로 줄인다. 겨울에는 볕을 받는 가지에 눈이 앉는다. */
+function fieldLeaf(c: number, snow: boolean) {
+  const r = c >> 16;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  if (g < r * 1.05 || g < b) return c;
+  const l = r * 0.3 + g * 0.59 + b * 0.11;
+  return (snow ? SNOWY_FIR : FIR)[Math.max(0, Math.min(5, Math.floor((l - 28) / (snow ? 24 : 25))))];
 }
 
 function stampOf(image: CanvasImageSource & { width: number; height: number }, foot: { x: number; y: number }, snowy: boolean): Stamp {
@@ -1379,7 +1398,7 @@ const litOf = new WeakMap<HTMLCanvasElement, FarLit[]>();
 export const outlandLit = (canvas: HTMLCanvasElement): readonly FarLit[] => litOf.get(canvas) ?? [];
 
 /** data.outland의 땅을 view가 보는 방향으로 frame 크기에 칠한다. snow: 크리스마스 눈이 쌓인 맵 */
-export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean, things: readonly StillThing[] = []): Generator<void, HTMLCanvasElement, void> {
+export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean, things: readonly StillThing[] = [], id = ''): Generator<void, HTMLCanvasElement, void> {
   const { hill, r } = view;
   const { size } = hill;
   if (out.still) {
@@ -1407,15 +1426,19 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const { grain, wobble } = tables();
   const tex = { dirt: parkPattern('dirt', snow), leaf: parkPattern('leaf', snow), dry: parkPattern('dry', snow) };
   yield;
+  // 견본 자리는 땅과 나무를 시작마을의 색으로 칠한다(fieldPattern.ts).
+  const sampled = look ? null : fieldSample(id);
+  const field = sampled ? yield* fieldPatternSteps(snow) : null;
   const stamps = new Map<string, Stamp>();
-  const stamp = (thing: number, capped: boolean, tone: number) => {
-    const key = `${thing}:${capped ? 1 : 0}:${thing > 200 ? tone : 0}`;
+  const stamp = (thing: number, capped: boolean, tone: number, wild = false) => {
+    const key = `${thing}:${capped ? 1 : 0}:${thing > 200 ? tone : 0}${wild ? ':w' : ''}`;
     let s = stamps.get(key);
     if (!s) {
       const at = (thing - 1) % 100;
       const name = thing > 200 ? out.autumnWoods![at][0] : thing > 100 ? out.brush[at] : out.woods[at][0];
       const leaf = thing > 200 ? LEAVES[tone] : thing > 100 ? undefined : out.woods[at][2];
       s = leaf ? stampOf(leafArt(name, { tone: leaf }), leafFoot(name, { tone: leaf }), capped) : stampOf(sprite(name), groundPoint(name), capped);
+      if (wild) s = { ...s, rgb: s.rgb.map((c) => fieldLeaf(c, snow)) };
       stamps.set(key, s);
     }
     return s;
@@ -1642,6 +1665,9 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
       } else if (Y0 - 160 < H && Y0 + TILE_H + 8 * TERRACE > 0) {
         const thing = out.thicket && d < 12 ? clearThing(plan.things[k], vx, vy) : plan.things[k];
         const white = plan.snow[k] / 255;
+        const spot = field ? turnPoint(vx, vy, back, size - 1) : null;
+        const wild = spot !== null && sampled!(spot.x + 0.5, spot.y + 0.5);
+        kit.field = wild ? field : null;
         const shady = thing > 0 && thing < 100;
         const a = cellAt(vx - 1, vy);
         const b = cellAt(vx, vy - 1);
@@ -1692,7 +1718,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           richTop(kit, cell, hasRoad, hasRiver);
         } else plainTop(kit, cell);
         lip(px, py, level * TERRACE, riseA < 0, riseB < 0);
-        if (patches && !thing && !hasRiver) {
+        if (patches && !thing && !hasRiver && !wild) {
           const { x, y } = turnPoint(vx, vy, back, size - 1);
           if (hash2(x + 13, y + 57) < (hasRoad ? PATCHES * 0.4 : PATCHES)) {
             const f = Math.floor(hash2(x + 3, y + 71) * 4) * 32;
@@ -1714,7 +1740,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         if (level > OUT_LOW) cliffs(vx, vy, px, py, level, false, snow || white > 0.5);
         if (thing) {
           const { x, y } = turnPoint(vx, vy, back, size - 1);
-          const s = stamp(thing, snow || white > 0.45, Math.floor(hash2(x + 5, y + 63) * LEAVES.length));
+          const s = stamp(thing, snow || white > 0.45, Math.floor(hash2(x + 5, y + 63) * LEAVES.length), field !== null);
           const flip = thing < 200 && hash2(x + 9, y + 3) > 0.5 ? -1 : 1;
           const fx = px + 16 + Math.round((hash2(x + 21, y) - 0.5) * 8);
           const fy = Y0 + 8 + Math.round((hash2(x, y + 33) - 0.5) * 3);

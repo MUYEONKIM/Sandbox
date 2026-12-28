@@ -1,7 +1,9 @@
 import { isPlot } from '../game/farm';
 import { FARM_KNOLL, FARM_MAX_LEVEL, FARM_PAD, FARM_POND, FARM_ROADS, FARM_SPAN, FARM_STREAM, FARM_STREAM_HALF, FARM_ZONES, Zone } from '../game/farmLand';
 import { FARM_PROPS, isGate, plotFenceStyle } from '../game/farmLayout';
+import { fieldAt, fieldSample, screenStep, type FieldPattern } from './fieldPattern';
 import { frac, hash2, type Color } from './pixels';
+import { TOWN_TONES } from './townPalette';
 
 /**
  * 농장의 땅 그림(2026-12-24 농장 다시 디자인). 맵 안 바닥(farmGround, workGround.ts가 구움)과 맵 밖 들판(farmBeyond, farmOutland.ts가 구움)의 색을
@@ -92,8 +94,8 @@ const K_YARD = 4;
 const K_BED = 5;
 const K_BORDER = 6;
 
-/** 맵 안 바닥 */
-export function farmGround(size: number, snow: boolean): (gx: number, gy: number, sx: number, sy: number) => Color {
+/** 맵 안 바닥. field가 있으면 견본 자리(fieldPattern.ts)는 시작마을과 같은 무늬로 칠한다. */
+export function farmGround(size: number, snow: boolean, field: FieldPattern | null = null): (gx: number, gy: number, sx: number, sy: number, back?: number) => Color {
   const kinds = new Uint8Array(size * size);
   const near = new Uint8Array(size * size);
   const gates = new Uint8Array(size * size);
@@ -237,11 +239,86 @@ export function farmGround(size: number, snow: boolean): (gx: number, gy: number
     return c;
   };
 
-  return (gx, gy, sx, sy) => {
+  const sampled = field && fieldSample('farm');
+  const kindAt = (x: number, y: number) => (x < 0 || y < 0 || x >= size || y >= size ? K_MEADOW : kinds[(x | 0) + (y | 0) * size]);
+  /** 돌이 깔리는 자리인지: 돌길과 포탈 앞 마당, 구획 입구 앞 */
+  const paved = (gx: number, gy: number) => {
+    const kind = kindAt(gx, gy);
+    if (kind === K_PLAZA) return true;
+    if (kind !== K_LANE) return false;
+    const lx = laneOf(gx | 0);
+    const ly = laneOf(gy | 0);
+    if ((lx >= 0 && LANE_KIND[lx] === 0 && inside(gy | 0)) || (ly >= 0 && LANE_KIND[ly] === 0 && inside(gx | 0))) return true;
+    return gates[(gx | 0) + (gy | 0) * size] !== 0;
+  };
+  const { herbs, mus, gravel, powder, trace, straw } = TOWN_TONES;
+  const fieldGround = (f: FieldPattern, gx: number, gy: number, sx: number, sy: number, back: number): Color => {
+    const at = fieldAt(sx, sy);
+    const rag = f.rag[at];
+    const kind = kindAt(gx, gy);
+    const fx = frac(gx);
+    const fy = frac(gy);
+    if (kind === K_PLOT) {
+      // 심을 수 있는 땅: 이랑이 진 묵은 밭. 칸마다 가는 고랑으로 나뉘고 모서리에 말뚝이 선다.
+      const edge = Math.min(fx, 1 - fx, fy, 1 - fy);
+      const corner = Math.max(Math.min(fx, 1 - fx), Math.min(fy, 1 - fy));
+      if (corner < 0.07) return snow ? straw[0] : gravel[0];
+      if (corner < 0.12) return snow ? powder[8] : gravel[5];
+      const n = f.drift[at];
+      const across = styles[(gx | 0) + (gy | 0) * size] === 4 ? fx : fy;
+      const row = frac(across * 3);
+      const tuft = f.verge[at];
+      if (edge < 0.045 && rag > -0.12) return snow ? powder[3] : herbs[1];
+      if (snow) {
+        // 눈 밑으로 이랑이 비치고, 고랑에는 그루터기가 드문드문 남는다.
+        if (row < 0.24) return rag > 0.2 ? straw[n > 0 ? 2 : 1] : powder[n < -0.3 ? 3 : n < 0.35 ? 4 : 5];
+        if (row < 0.4 && rag > 0.3) return straw[3];
+        return rag > (n < -0.3 ? -0.1 : 0.3) ? tuft : powder[row > 0.75 && n > -0.2 ? 7 : n < -0.1 ? 5 : 6];
+      }
+      if (rag > (n < -0.2 ? -0.05 : 0.14)) return tuft;
+      if (row < 0.22) return rag < -0.3 ? gravel[0] : herbs[n < 0 ? 1 : 2];
+      return (n > 0.1 ? mus : herbs)[row > 0.75 ? 5 : n < -0.4 ? 3 : 4];
+    }
+    const m = near[(gx | 0) + (gy | 0) * size];
+    // 울타리 밑: 풀이 무성하다.
+    let bank = 9;
+    if (m & 1) bank = fx;
+    if (m & 2) bank = Math.min(bank, 1 - fx);
+    if (m & 4) bank = Math.min(bank, fy);
+    if (m & 8) bank = Math.min(bank, 1 - fy);
+    const isGateway = gates[(gx | 0) + (gy | 0) * size] !== 0;
+    if (!isGateway && bank < 0.2 + rag * 0.22) return f.verge[at];
+    const soft = () => (bank < 0.42 + rag * 0.5 && !isGateway ? f.verge[at] : f.lawn[at]);
+    const id = f.stoneId[at];
+    // 돌은 가운데가 길 위에 있으면 통째로 놓인다.
+    const step = id ? screenStep(f.toX[at], f.toY[at], back) : { x: 0, y: 0 };
+    if (paved(gx + step.x, gy + step.y) && (id || paved(gx, gy))) return f.stone[at];
+    if (kind === K_LANE) {
+      const lx = laneOf(gx | 0);
+      const ly = laneOf(gy | 0);
+      const kx = lx >= 0 && inside(gy | 0) ? LANE_KIND[lx] : 9;
+      const ky = ly >= 0 && inside(gx | 0) ? LANE_KIND[ly] : 9;
+      const alongY = kx <= ky;
+      const off = Math.abs((alongY ? gx - (lx * 8 + 8) : gy - (ly * 8 + 8)) - 1);
+      if (Math.min(kx, ky) === 1) {
+        if (off > 0.78 + rag * 0.45) return soft();
+        if (kx !== ky && Math.abs(off - 0.45) < 0.075 + rag * 0.05) return snow ? trace[0] : gravel[0];
+        return f.soil[at];
+      }
+      // 풀길: 바퀴 자국 두 줄만 흙이 드러난다.
+      const worn = kx === ky ? off < 0.55 + rag * 0.7 : Math.abs(off - 0.45) < 0.15 + rag * 0.16;
+      return worn ? f.soil[at] : soft();
+    }
+    if (kind === K_YARD) return Math.min(gx - 42.1, gy - 42.1) + rag * 0.6 > 0 ? f.soil[at] : f.lawn[at];
+    return kind === K_BORDER ? f.verge[at] : soft();
+  };
+
+  return (gx, gy, sx, sy, back = 0) => {
     const cx = gx | 0;
     const cy = gy | 0;
     const i = cx + cy * size;
     const kind = kinds[i];
+    if (sampled && kind !== K_BED && sampled(gx, gy)) return fieldGround(field, gx, gy, sx, sy, back);
     if (kind === K_PLOT) return plot(gx, gy, sx, sy, styles[i]);
     // 구획까지의 거리(칸): 둑과 입구 디딤돌
     const m = near[i];

@@ -235,6 +235,7 @@ function city(t: Tones, wall: { dirt: readonly number[]; rock: readonly number[]
   return {
     ground: (p) => ground(t, p),
     straightRoads: true,
+    street: { brick: t.worn, scramble: t.scramble },
     bank: [wall.built[0], wall.built[1], wall.rock[0]],
     water: { shallow: 0x8fc7c4, mid: 0x4f97a4, deep: 0x2f6a84, foam: 0xe6f4f0, foamWide: 0.06 },
     cliff: {

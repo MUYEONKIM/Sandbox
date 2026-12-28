@@ -827,7 +827,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const u = (sx / 16 + (row + 0.5) / 8) / 2;
         const v = ((row + 0.5) / 8 - sx / 16) / 2;
         const w = turnPoint(c.vx + u, c.vy + v, back, size);
-        let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row);
+        let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row, back);
         if (made && made.garden === undefined) {
           // 지은 다리의 윗면: 반 칸짜리 판석
           const fx = w.x * 2 - Math.floor(w.x * 2);
@@ -1173,7 +1173,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
                 if (snow) rgb = mix(rgb, FROST, hash2(X0 + col, p.y + y) > 0.75 ? 0.65 : 0.25);
               } else {
                 const w = turnPoint(c.vx + u, c.vy + v, back, size);
-                rgb = shader(w.x, w.y, X0 + col, p.y + y);
+                rgb = shader(w.x, w.y, X0 + col, p.y + y, back);
                 if (snow && !deep) rgb = mix(rgb, FROST, FROST_ALPHA);
                 rgb = mul(rgb, tilt);
                 // 오르막 결: 네 줄의 옅은 턱(위는 어둡게, 바로 아래는 밝게)
