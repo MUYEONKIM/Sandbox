@@ -472,6 +472,7 @@ export class RunCell {
     if (fire && this.run?.here?.used?.includes('fire')) this.fx.blaze(...fire.at);
     if (pack) this.add('run-pack', '챙기기 · 짐', [pack.at], pack.stand, () => !used('pack') && !this.panel?.isOpen, () => this.unpack(pack.at));
     if (tent) this.add('run-tent', '동료 바꾸기 · 천막', tent.cells, tent.stand, () => !!this.here, () => void this.swap());
+    this.seatTalks();
     this.host.onTurn(() => {
       if (this.dead) return;
       for (const mate of this.host.mates()) if (this.parked.has(mate)) this.pose(mate);
@@ -491,14 +492,22 @@ export class RunCell {
     if (!seats || this.run?.status !== 'on') return;
     for (const mate of this.host.mates()) {
       if (this.parked.has(mate)) continue;
-      const i = this.run.party.indexOf(mate.note.id);
-      const seat = seats[i];
-      if (!seat) continue;
+      if (!seats[this.run.party.indexOf(mate.note.id)]) continue;
       this.parked.add(mate);
       this.pose(mate);
-      const { id, name } = mate.note;
+    }
+  }
+
+  /** 그림이 아직 없어도 통나무에서 말을 걸 수 있다. */
+  private seatTalks() {
+    const { seats } = this.spots;
+    if (!seats || !this.run) return;
+    for (const [i, id] of this.run.party.entries()) {
+      const seat = seats[i];
+      if (!seat) continue;
       if (this.seated.has(`${i}:${id}`)) continue;
       this.seated.add(`${i}:${id}`);
+      const { name } = this.trip.j.rules.heroes[id];
       const [x, y] = seat.at;
       this.add(`run-seat-${id}`, `대화하기 · ${name}`, [seat.at], [x + seat.face[0], y + seat.face[1]], () => !!this.here && this.run?.party[i] === id, () => void this.talk(id));
     }
@@ -553,7 +562,9 @@ export class RunCell {
     if (!tale) {
       const lines = j.words.lines[who]?.again ?? [];
       const line = lines[Math.floor(Math.random() * lines.length)];
-      if (line) this.host.say(who, line, npcBubbleMs(line));
+      if (!line) return;
+      if (this.host.mates().some((mate) => mate.note.id === who)) this.host.say(who, line, npcBubbleMs(line));
+      else this.host.toast(`${j.rules.heroes[who].name} · ${line}`);
       return;
     }
     await this.trip.window(async () => {
@@ -573,6 +584,7 @@ export class RunCell {
       const { openRunSwap } = await import('../play/trip/runCamp');
       return openRunSwap(this.trip.frame(), j, j.run!.land, j.run!.party, async (two) => {
         await j.swap(two);
+        this.seatTalks();
         this.trip.show();
       });
     });

@@ -117,16 +117,14 @@
   mask: var(--plain-marks) var(--at) / 600% 600% no-repeat;
 }
 
-/* 알림은 체력 줄 위로 */
+/* 동료의 짧은 답도 체력 줄과 가까이 있는 물건의 동작 단추 위로 띄운다. */
 #hud.in-plain .toasts {
   bottom: calc(var(--bottom-bar) + 56px);
+  width: max-content;
+  max-width: calc(100% - 24px);
 }
 
 @media (max-width: 999px), (pointer: coarse) {
-  #hud.in-plain .toasts {
-    bottom: var(--bottom-bar);
-  }
-
   .plain-hud {
     top: 54px;
     bottom: auto;
