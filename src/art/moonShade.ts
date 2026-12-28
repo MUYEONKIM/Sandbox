@@ -45,12 +45,10 @@ export class MoonField {
   }
 
   /** 물건 하나의 그림자를 새긴다. 긴 물건은 긴 쪽을 따라, 네모난 것은 달을 마주 보고 선 것으로 본다. */
-  cast({ sprite, x, y, w, d }: Caster) {
-    let { name, flip } = propArt(sprite, w, d, hasSprite, 0);
-    if (!hasSprite(name)) return false;
-    // 앞에 오면 밑동만 남는 것도 그림자는 늘 온 모습이다.
-    const other = propArt(sprite, w, d, hasSprite, 2);
-    if (hasSprite(other.name) && spritePixels(other.name).height > spritePixels(name).height * 1.3) ({ name, flip } = other);
+  cast({ sprite, x, y, w, d }: Caster, r: number) {
+    const own = moonArt(sprite, w, d, r);
+    if (!own) return false;
+    const { name, flip } = own;
     const art = spritePixels(name);
     const cx = x + w / 2;
     const cy = y + d / 2;
@@ -86,22 +84,48 @@ export class MoonField {
   }
 }
 
+/**
+ * 그림자로 새길 그림. 땅의 그림자는 돌려도 같으므로 늘 첫 방향의 그림을 쓴다. 다만 화면 앞에 오면 밑동만 남는 것은 그 방향에서 보이는 키를 따른다:
+ * 밑동으로 보이면 짧은 그림자, 온전히 보이면 긴 그림자다.
+ */
+function moonArt(sprite: SpriteName, w: number, d: number, r: number) {
+  const first = propArt(sprite, w, d, hasSprite, 0);
+  const second = propArt(sprite, w, d, hasSprite, 2);
+  if (!hasSprite(first.name)) return null;
+  if (!hasSprite(second.name)) return first;
+  const a = spritePixels(first.name).height;
+  const b = spritePixels(second.name).height;
+  if (Math.max(a, b) < Math.min(a, b) * TURNS) return first;
+  const now = propArt(sprite, w, d, hasSprite, r);
+  const [tall, low] = a > b ? [first, second] : [second, first];
+  return hasSprite(now.name) && spritePixels(now.name).height * TURNS < spritePixels(tall.name).height ? low : tall;
+}
+/** 앞모습과 뒷모습의 키가 이만큼 차이 나면 밑동만 남는 것으로 본다 */
+const TURNS = 2;
+/** 보는 방향에 따라 그림자가 달라지는 맵인가 */
+export const moonTurns = (data: HillMap) => data.props?.some(({ sprite }) => /bn-ribf?(-x)?$/.test(sprite)) ?? false;
+
 /** 땅에 납작하게 깔려 그림자가 없는 것 */
 const FLAT = /rug|slabs|carpet/;
-const made = new WeakMap<HillMap, MoonField>();
+const made = new WeakMap<HillMap, MoonField[]>();
 /** 맵 자료마다 한 번, 물건 하나씩 끊어 새긴다. 그림을 아직 못 읽은 것이 있으면 기억하지 않는다. */
-export function* moonField(data: HillMap, size: number, far: readonly Caster[] = []): Generator<void, MoonField, void> {
-  const old = made.get(data);
+export function* moonField(data: HillMap, size: number, turn: number, far: readonly Caster[] = []): Generator<void, MoonField, void> {
+  const r = moonTurns(data) ? turn : 0;
+  const old = made.get(data)?.[r];
   if (old) return old;
   const field = new MoonField(size);
   let whole = true;
   if (!data.outland?.dune?.tent) {
     for (const one of [...(data.props ?? []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 })), ...far]) {
       if (FLAT.test(one.sprite)) continue;
-      if (!field.cast(one)) whole = false;
+      if (!field.cast(one, r)) whole = false;
       yield;
     }
   }
-  if (whole) made.set(data, field);
+  if (whole) {
+    const all = made.get(data) ?? [];
+    all[r] = field;
+    made.set(data, all);
+  }
   return field;
 }

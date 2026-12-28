@@ -6,13 +6,13 @@ import { soft } from './plainLook';
  * 달밤의 흰 모래밭 겉모습(2026-12-28): 바람결이 난 뼈빛 모래와, 모래에 반쯤 묻힌 납작한 황토빛 돌판 길. 맵 밖은 비탈로 흘러내리는 모래다(Outland.dune, art/duneSea.ts).
  * 모래 한 점의 빛깔(sandAt)은 걷는 바닥과 맵 밖이 함께 쓰므로 경계가 보이지 않는다. 그림자는 땅에 누운 달그림자(art/moonShade.ts)다. hillLook.ts에서는 타입만 가져온다.
  */
-const SAND = [0x7b7f8b, 0x838690, 0x8a8c94, 0x92939a];
-const CREST = 0xa3a4a9;
-const LEE = 0x646a7c;
-const SLAB = [0x7d715f, 0x857865, 0x756a5b, 0x8b7e69];
-const SLAB_DARK = 0x4d4a4c;
-export const BLOCK = [0x7d705d, 0x86785f, 0x71675a, 0x8d7f69];
-const JOINT = 0x34343d;
+const SAND = [0x4d5469, 0x535a6f, 0x5a6074, 0x606679];
+const CREST = 0x9c9ea6;
+const LEE = 0x394158;
+const SLAB = [0x5f584f, 0x665e53, 0x58524c, 0x6c6356];
+const SLAB_DARK = 0x333540;
+export const BLOCK = [0x5e564c, 0x665d50, 0x565048, 0x6b6255];
+const JOINT = 0x23252f;
 /** 달그림자가 덮은 자리의 밝기와 물드는 빛깔 */
 const NIGHT = 0x131a30;
 
@@ -35,24 +35,30 @@ function lit(c: number, hue: readonly number[], glow: number, add: number) {
 
 /** 바람결의 자리: 정수가 바뀌는 곳이 물마루다. 넓게 휘어 방향과 간격이 곳마다 다르다. */
 export const combAt = (gx: number, gy: number) => gx * 0.62 - gy * 1.75 + soft(gx + 80, gy + 80, 13, 5) * 15 + soft(gx + 60, gy + 60, 3.4, 17) * 2.2;
-/** 바람결이 또렷한 정도(0이면 매끈하다) */
-export const windAt = (gx: number, gy: number) => Math.max(0, Math.min(1, (soft(gx + 40, gy + 40, 4.6, 31) - 0.3) * 3));
+const rise = (a: number, b: number, v: number) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** 바람결이 또렷한 정도(0이면 매끈하다): 절반쯤은 매끈한 자리이고, 결이 난 자리에서도 줄이 굵어졌다 가늘어지며 끊긴다. */
+export const windAt = (gx: number, gy: number) => rise(0.46, 0.62, soft(gx + 40, gy + 40, 5.6, 31)) * (0.2 + 0.8 * rise(0.3, 0.66, soft(gx + 40, gy + 40, 1.7, 37)));
 
 /** 모래 한 점. comb와 wind는 위의 두 값, h는 픽셀마다 다른 난수 */
 export function sandAt(comb: number, wind: number, sx: number, sy: number, h: number) {
   const row = Math.floor(comb);
   const at = comb - row;
-  // 물결마다 짙기가 다르고, 군데군데 끊긴다.
   const one = hash2(row + 512, 7);
-  const cut = hash2((sx >> 4) + row * 3, row + 91);
-  if (wind > 0.12 && cut > 0.1) {
-    if (at < 0.13) return mix(SAND[1], LEE, wind * (0.5 + one * 0.42));
-    if (at < 0.24) return mix(SAND[1], LEE, wind * 0.24);
-    if (at > 0.86) return mix(SAND[2], CREST, wind * (0.35 + one * 0.4));
+  // 줄마다 굵기와 짙기가 다르고, 옅은 줄은 바람이 약한 데서 먼저 사라진다.
+  const force = wind - one * 0.42;
+  if (force > 0.08) {
+    const wide = 0.05 + force * 0.17;
+    if (at < wide) return mix(SAND[1], LEE, Math.min(1, 0.4 + force * 0.9));
+    if (at < wide * 1.9) return mix(SAND[1], LEE, force * 0.4);
+    if (at > 1 - wide * 0.8) return mix(SAND[2], CREST, Math.min(1, force * 1.15));
   }
-  if (h > 0.9965) return 0xb7b7b8;
-  if (h < 0.012) return 0x6a6f7f;
-  return SAND[Math.min(3, Math.floor((hash2(sx >> 1, sy) * 0.4 + (1 - at) * 0.34 + one * 0.26) * 4))];
+  if (h > 0.9972) return 0x868a96;
+  if (h < 0.01) return 0x424a5e;
+  const fine = hash2(sx >> 1, sy);
+  return SAND[Math.min(3, Math.floor((fine * 0.42 + wind * (1 - at) * 0.3 + (1 - wind) * 0.2 + 0.18) * 4))];
 }
 
 /** 모래가 돌을 덮은 정도 */
@@ -129,7 +135,7 @@ export const dune: HillLook = {
       } else if (path > 0) {
         const c = paving(gx, gy, path * 0.3, h, 0.1);
         if (c >= 0) return c;
-      } else if (stone) {
+      } else if (stone && !sand) {
         const c = paving(gx * 0.92 + 0.4, gy * 0.92 + 0.3, 9, h, 0.24);
         if (c >= 0) return c;
       }
@@ -155,6 +161,6 @@ export const dune: HillLook = {
     side: sandStep,
   },
   stairs: [0x8f8270, 0x857865, 0x998c78],
-  rim: [0x7b7f8b, 0x838690],
+  rim: [0x4d5469, 0x535a6f],
   sky: [],
 };

@@ -15,8 +15,8 @@ import { mix, mul } from './terrainArt';
  * 맵 밖의 모래밭(Outland.dune, 2026-12-28): 걷는 바닥에서 모래가 혀처럼 비탈로 흘러내려 달안개에 잠긴 골짜기로 이어지고, 그 너머에 물마루가 날카로운 언덕들이 있다.
  * 땅의 높낮이는 월드 칸으로 한 번 셈해(landOf) 네 방향이 함께 쓴다. 걷는 바닥을 가리지 않는 높이로 묶어 두므로 어느 방향에서도 앞의 언덕이 사람을 덮지 않는다. 방향마다 한 번 굽는다.
  */
-const DEEP = 0x0f1626;
-const MIST = 0x33415c;
+const DEEP = 0x0a101d;
+const MIST = 0x243048;
 const PAD = 44;
 const FINE = 4;
 /** 걷는 바닥에서 이만큼(칸) 멀면 달안개뿐이다 */
@@ -97,10 +97,10 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
         z[k] = -70;
         continue;
       }
-      const lobe = soft(x + 70, y + 70, 3.6, 3 + seed);
+      const lobe = soft(x + 70, y + 70, 5.4, 3 + seed);
       const long = soft(x + 70, y + 70, 8, 9 + seed);
       // 혀: 어떤 데는 멀리까지 뻗고 어떤 데는 바로 흘러내린다.
-      const start = 0.1 + Math.max(0, lobe - 0.36) * 3.4;
+      const start = 0.1 + Math.max(0, lobe - 0.36) * 1.9;
       const run = 4.5 + long * 7;
       let h = -ease(start, start + run, d) * (84 + long * 40);
       // 골짜기 너머의 언덕
@@ -114,13 +114,15 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
         const t = Math.hypot(bend > 0 ? bend / (reach * 0.62) : bend / (reach * 1.35), side / (reach * 1.2));
         if (t < 1) h += (1 - t) ** (bend > 0 ? 0.9 : 1.3) * tall * ease(0.2, 3, d);
       }
-      z[k] = Math.min(h, d * 6);
+      z[k] = Math.min(h, d * 7);
     }
     if ((j & 15) === 15) yield;
   }
   // 달빛: 달 쪽을 보는 비탈은 밝고 등진 비탈은 어둡다. 언덕이 드리우는 그림자는 달에서 먼 쪽으로 훑어 구한다.
   const light = new Float32Array(n * n).fill(1);
   const top = new Float32Array(n * n).fill(-999);
+  /** 마루에서 그늘을 따라 온 거리(칸) */
+  const reach = new Float32Array(n * n);
   const lean = MOON.y / MOON.x;
   for (let i = 1; i < n - 1; i++) {
     for (let j = 1; j < n - 1; j++) {
@@ -132,8 +134,15 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
       const slope = ((z[k + 1] - z[k - 1]) * MOON.x + (z[k + n] - z[k - n]) * MOON.y) * (FINE / 2);
       const line = up - 2.1;
       top[k] = Math.max(z[k], line);
-      const hid = ease(0.5, 1.6, line - z[k]);
-      light[k] = (1 + Math.max(-0.42, Math.min(0.24, slope * 0.02))) * (1 - hid * 0.45);
+      const under = line > z[k];
+      reach[k] = under ? reach[i - 1 + Math.max(0, q) * n] * (1 - t) + reach[i - 1 + Math.min(n - 1, Math.max(0, q + 1)) * n] * t + 1 / FINE : 0;
+      // 언덕의 그늘은 마루에서 또렷하게 시작해 모래 위로 스러진다.
+      const hid = ease(0.2, 1.1, line - z[k]) * (1 - ease(0.8, 6.5, reach[k]));
+      // 마루: 오르던 땅이 꺾여 내려가는 자리만 달빛을 받아 희다.
+      const back = k - 3 >= 0 ? z[k] - z[k - 3] : 0;
+      const ahead = k + 3 < n * n ? z[k + 3] - z[k] : 0;
+      const crest = ease(5, 13, back - ahead) * ease(-1, 3, back) * ease(6, 9, far[k]);
+      light[k] = (1 + crest * 0.5 + Math.max(-0.26, Math.min(0.16, slope * 0.016))) * (1 - hid * (0.2 + 0.26 * ease(5, 12, far[k])));
     }
     if ((i & 31) === 31) yield;
   }
@@ -164,9 +173,9 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
 }
 
 /** 바닥과 맵 밖이 함께 읽는 그림자 */
-export function* duneShade(data: HillMap, hill: Hill) {
+export function* duneShade(data: HillMap, hill: Hill, r: number) {
   const land = yield* landOf(data, data.outland!, hill);
-  return yield* moonField(data, hill.size, land.ruins);
+  return yield* moonField(data, hill.size, r, land.ruins);
 }
 
 export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, frame: { left: number; top: number; width: number; height: number }, fade: (dst: Uint32Array, y: number) => void): Generator<void, HTMLCanvasElement, void> {
@@ -175,7 +184,7 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
   const { size } = hill;
   const back = (4 - r) % 4;
   const land = yield* landOf(data, out, hill);
-  const cast = yield* moonField(data, size, land.ruins);
+  const cast = yield* moonField(data, size, r, land.ruins);
   yield;
   const { n, z, light, comb, wind, far } = land;
   const hues = data.hues ? hueField(data, size) : null;
@@ -232,10 +241,12 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
       else {
         const sx = X + left;
         const sy = Y + top;
-        c = sandAt(read(comb), read(wind) * (1 - haze * 0.6), sx, sy, hash2(sx, sy));
+        c = sandAt(read(comb), read(wind) * (0.72 - ease(0, 5, away) * 0.34), sx, sy, hash2(sx, sy));
         // 밝기는 몇 단으로 끊고, 그늘은 달그림자와 같은 푸른 빛깔로 물든다.
         const glare = read(light);
         const tone = (Math.floor(glare * 14 + (BAYER[(X & 3) + (Y & 3) * 4] + 0.5) / 16) + 0.5) / 14;
+        // 걷는 바닥, 가까운 비탈, 먼 언덕의 차례로 어둡다.
+        c = mul(c, 1 - ease(0, 2.4, away) * 0.26 - ease(4, 16, away) * 0.16);
         c = shaded(tone > 1 ? mul(c, tone) : c, Math.max(cast.read(wx, wy), Math.min(1, (1 - tone) * 1.75)));
         if (hues) {
           const glow = hues.read(wx, wy, hue);
