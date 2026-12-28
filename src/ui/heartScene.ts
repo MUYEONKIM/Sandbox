@@ -3,6 +3,8 @@ import { assetUrl } from '../assetUrl';
 import { XMAS } from '../game/xmasFlag';
 import { sceneArt } from '../game/sceneArt';
 import { runBack } from '../play/trip/runBack';
+import { tripShell } from '../play/trip/shell';
+import storyStyle from '../play/trip/story.css?inline';
 import type { HeartLine, HeartOption, HeartScene, HeartSlot } from '../net/heartScene';
 import { element } from './dom';
 import { Modal } from './modal';
@@ -113,6 +115,8 @@ function chooseName(screen: VnScreen, place: () => void) {
 }
 
 export interface HeartPlayOptions {
+  /** 원정 이야기는 쉼터와 같은 말 칸과 불씨를 쓴다. */
+  camp?: boolean;
   /** 내 닉네임 */
   me: string;
   /** 장면의 때(배경 색) */
@@ -193,11 +197,12 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   const choose = (options: HeartOption[]) =>
     new Promise<HeartOption>((done) => {
       const list = document.createElement('div');
-      list.className = 'vn-choice-list';
+      list.className = o.camp ? 'vn-choice-list opts' : 'vn-choice-list';
       for (const option of options) {
-        const button = element('vn-choice', list, 'button') as HTMLButtonElement;
+        const button = element(o.camp ? 'vn-choice ember' : 'vn-choice', list, 'button') as HTMLButtonElement;
         button.type = 'button';
-        button.textContent = text(option.글);
+        if (o.camp) element('seed', button, 'i');
+        (o.camp ? element('', button, 'span') : button).textContent = text(option.글);
         button.addEventListener('click', () => {
           list.remove();
           done(option);
@@ -275,17 +280,30 @@ export interface HeartReplayOptions extends Omit<HeartPlayOptions, 'alive' | 'pl
   closed?: (picks: Record<string, string> | null) => void;
 }
 
-/** 도감 '추억'의 다시 보기: 화면을 따로 열어 장면을 보이고 끝나면 닫는다. 아무것도 적지 않는다 */
+/** 도감의 다시 보기와 원정 이야기. 대본 진행은 같고, 다 읽었을 때 고른 말만 돌려준다. */
 export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartReplayOptions) {
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   let finished: Record<string, string> | null = null;
-  const modal = new Modal(root, 'vn-talk hs-replay', scene.title);
-  const box = modal.box;
-  box.parentElement!.classList.add('vn-talk-layer');
+  const shell = o.camp ? tripShell(root, scene.title, { cover: o.cover }) : null;
+  const modal = shell?.modal ?? new Modal(root, 'vn-talk hs-replay', scene.title);
+  let box = modal.box;
+  if (shell) {
+    // 안쪽만 쉼터로 하고 바깥의 기록·닫기는 원정의 붓 단추를 남긴다.
+    shell.root.host.classList.add('calm');
+    const style = document.createElement('style');
+    style.textContent = storyStyle;
+    const app = document.createElement('div');
+    app.id = 'app';
+    app.dataset.at = 'camp';
+    const main = element('', app, 'main');
+    main.id = 'screen';
+    box = element('talk one hs-replay', main, 'section');
+    shell.root.append(style, app);
+  } else box.parentElement!.classList.add('vn-talk-layer');
   const screen = createVnScreen(root, box, {
     dot: o.dot,
     portrait: o.portraitOf(scene.npc),
-    cover: o.cover,
+    ...(shell ? { camp: { logButton: shell.button('기록', '기록') } } : { cover: o.cover }),
     close: () => modal.close(),
     alive: () => modal.isOpen,
   });
@@ -300,7 +318,7 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
   view?.addEventListener('resize', place);
   view?.addEventListener('scroll', place);
   screen.focus();
-  modal.whenClosed(() => {
+  (shell ?? modal).whenClosed(() => {
     window.removeEventListener('resize', place);
     view?.removeEventListener('resize', place);
     view?.removeEventListener('scroll', place);

@@ -34,7 +34,7 @@ export interface TripShell {
   modal: Modal;
   root: ShadowRoot;
   /** 오른쪽 위 단추 */
-  button(text: string, label: string, onClick: () => void): HTMLButtonElement;
+  button(text: string, label: string, onClick?: () => void): HTMLButtonElement;
   /** 가운데 위의 알림 한 줄. 빈 글이면 숨긴다 */
   say(text: string): void;
   /** 이 창 위에 다른 확인 창이 떠 있으면 true를 주어 그 창의 자판을 막지 않게 한다 */
@@ -70,7 +70,7 @@ window.addEventListener('popstate', () => {
   if (returning) setTimeout(() => (returning = false));
 });
 
-export function tripShell(parent: HTMLElement, title: string, { help, cover, calm }: { help: HelpId; cover?: (on: boolean) => void; calm?: boolean }): TripShell {
+export function tripShell(parent: HTMLElement, title: string, { help, cover, calm }: { help?: HelpId; cover?: (on: boolean) => void; calm?: boolean }): TripShell {
   void inkFont();
   const modal = new Modal(parent, 'trip', title);
   const stage = element('trip-stage', modal.box);
@@ -89,7 +89,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   const link = element('trip-link', modal.box);
   link.hidden = true;
   const corner = element('trip-corner', modal.box);
-  helpButton(corner, help, { place: 'inline', anchor: modal.box });
+  if (help) helpButton(corner, help, { place: 'inline', anchor: modal.box });
   const close = element('trip-close', corner, 'button') as HTMLButtonElement;
   close.type = 'button';
   close.innerHTML = `${ink('tick')}${ink('tick')}`;
@@ -105,7 +105,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
       b.className = 'trip-wide';
       b.textContent = text;
       b.setAttribute('aria-label', label);
-      b.addEventListener('click', onClick);
+      if (onClick) b.addEventListener('click', onClick);
       corner.prepend(b);
       return b;
     },

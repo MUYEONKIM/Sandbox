@@ -46,6 +46,8 @@ export interface VnPage {
 export type VnHow = 'after' | 'replace' | 'instant';
 
 export interface VnScreenOptions {
+  /** 원정 이야기는 바깥 단추 줄과 쉼터의 인물·말 칸을 쓴다. */
+  camp?: { logButton: HTMLButtonElement };
   dot?: VnDot | null;
   portrait?: VnPortrait;
   /** 장소 배경 그림의 주소(없으면 게임 화면을 어둡게 깖) */
@@ -183,8 +185,9 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // 뒤: 장소 배경(읽은 뒤에 서서히 보임, 없으면 어둡게 깐 게임 화면), 인물, 떠오르는 글
-  const stage = element('vn-stage', box);
-  const figure = element('vn-char', stage);
+  const { camp } = options;
+  const stage = element(camp ? 'vn-stage cast' : 'vn-stage', box);
+  const figure = element(camp ? 'vn-char pt' : 'vn-char', stage);
   const dot = element('vn-char-dot', figure, 'canvas') as HTMLCanvasElement;
   /** 표정 조각을 얹는 칸(조각 시트를 읽은 뒤에 생김) */
   let moodBox: HTMLElement | null = null;
@@ -223,8 +226,8 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   };
 
   // 오른쪽 위: [배경], [기록]과 닫기
-  const tools = element('vn-tools', box);
-  if (options.still && options.backdrop) {
+  const tools = camp ? null : element('vn-tools', box);
+  if (tools && options.still && options.backdrop) {
     const toggle = element('vn-log-open vn-bg-toggle', tools, 'button') as HTMLButtonElement;
     toggle.type = 'button';
     const paint = () => {
@@ -238,25 +241,31 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     });
     paint();
   }
-  const logOpen = element('vn-log-open', tools, 'button') as HTMLButtonElement;
-  logOpen.type = 'button';
-  logOpen.textContent = '기록';
-  addVnClose(tools, options.close);
+  const logOpen = camp?.logButton ?? (element('vn-log-open', tools!, 'button') as HTMLButtonElement);
+  if (tools) {
+    logOpen.type = 'button';
+    logOpen.textContent = '기록';
+    addVnClose(tools, options.close);
+  }
 
   const choices = element('vn-choices', box);
 
   // 아래: 대사 창. 위에 걸친 이름표 줄, 대사, 구석의 표시(다음 말, 기다림)
-  const panel = element('vn-panel', box);
-  const head = element('vn-head', panel);
+  const panel = element(camp ? 'vn-panel box' : 'vn-panel', box);
+  if (camp) element('mist', panel, 'i');
+  const head = element(camp ? 'vn-head nm' : 'vn-head', panel);
   const name = element('vn-name', head);
-  const text = element('vn-text', panel);
+  const text = element('vn-text', panel, camp ? 'p' : 'div');
   text.tabIndex = 0;
   const shownText = element('vn-text-shown', text, 'span');
   const hiddenText = element('vn-text-hidden', text, 'span');
   hiddenText.setAttribute('aria-hidden', 'true');
   const mark = element('vn-mark', panel);
   mark.setAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 3; i++) element('vn-dot', mark);
+  if (camp) {
+    element('seed', mark, 'i');
+    panel.append(choices);
+  } else for (let i = 0; i < 3; i++) element('vn-dot', mark);
 
   // 대사: 한 번에 한 마디를 보이고 글자가 차례로 나온다. 누르면 한 번에 다 나오고, 다음 말이 있으면 표시(vn-more)가 뜨며 누르면 넘어간다.
   const log: VnEntry[] = [];
@@ -394,7 +403,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     if (!logBox) return;
     logBox.remove();
     logBox = null;
-    logOpen.focus({ preventScroll: true });
+    (camp ? text : logOpen).focus({ preventScroll: true });
   };
   const openLog = () => {
     if (logBox) return;
@@ -518,6 +527,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     box.classList.toggle('vn-keyboard', !!keyboard);
     box.style.top = keyboard ? `${Math.max(0, keyboard.top - rootBox.top)}px` : '';
     box.style.height = keyboard ? `${keyboard.height}px` : '';
+    if (camp) return; // 쉼터는 가로·세로에 맞춰 CSS로 자리 잡는다.
     const W = rootBox.width;
     const H = rootBox.height;
     const under = parseFloat(getComputedStyle(panel).bottom) || 0;
