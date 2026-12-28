@@ -23,6 +23,7 @@ export type HelpId =
   | 'crossAbyss'
   | 'crossHell'
   | 'crossCastle'
+  | 'crossDragon'
   | 'crossBone'
   | 'stall'
   | 'cooking'
@@ -112,6 +113,8 @@ const RULE = {
   verdict: '판결: 낙인 찍힌 사람만 치는 센 공격입니다. 다른 사람이 앞에 서도 대신 맞지 못하고, 방패는 막습니다. 큰 공격처럼 끊을 수 있고, 낙인 찍힌 사람이 없으면 빗나갑니다.',
   sip: '흡혈: 적의 공격이 끝나면, 그 공격으로 우리에게서 실제로 닳은 체력만큼 그 적이 체력을 되찾습니다. 방패로 막은 만큼은 되찾지 못하고, 불과 독으로 닳은 것은 세지 않습니다. 적의 체력 줄에 이어진 옅은 획과 숫자가 이번 차례에 되찾을 양입니다.',
   drink: '들이켜기: 잔 표식이 붙은 센 공격입니다. 닳은 체력의 두 배를 되찾습니다. 큰 공격처럼 끊을 수 있습니다.',
+  scale: '역린: 금빛으로 벌어진 비늘을 때리면 피해가 커집니다. 살아남은 적은 성이 나서 다음 공격이 한 번 세집니다. 성은 겹치지 않으며, 공격을 끊어도 남습니다. 닫힌 비늘이 보이는 적이 다음 차례에 벌어집니다. 혼자 남으면 한 차례씩 쉽니다.',
+  coil: '몸 말기: 둥글게 감긴 꼬리는 몸을 말겠다는 표시입니다. 적이 몸을 말면 다음 차례에는 어느 적의 비늘도 벌어지지 않습니다.',
   mire: '모래늪: 한 차례 동안 기술을 한 번도 쓰지 않은 사람은 다음 차례에 발이 빠집니다. 빠진 사람의 다음 기술은 기력이 1 더 들고, 한 번 쓰면 빠져나옵니다. 아이템은 기술로 세지 않습니다. 첫 차례에는 빠지지 않습니다.',
   bury: '파묻기: 꺼지는 모래 표식 옆의 사람은 기술을 썼어도 다음 차례에 발이 빠집니다. 피해는 없고, 다른 사람이 앞에 서도 대신하지 못합니다.',
 } as const;
@@ -188,6 +191,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossAbyss: crossroad(RULE.press),
   crossHell: crossroad(RULE.brand, RULE.verdict),
   crossCastle: crossroad(RULE.sip, RULE.drink),
+  crossDragon: crossroad(RULE.scale, RULE.coil),
   crossBone: crossroad(RULE.mire, RULE.bury),
   // ── 동료 원정(2026-12-26) ──
   trip: {
@@ -735,7 +739,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 };
 
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
-const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone' };
+const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
 export function mapHelp(id: MapId): HelpId | null {
