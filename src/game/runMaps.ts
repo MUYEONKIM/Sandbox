@@ -5,6 +5,7 @@ import { RUN_FOREST } from './run/forest';
 import { RUN_PLAIN } from './run/plain';
 import { RUN_PRISM } from './run/prism';
 import { RUN_CLOUD } from './run/cloud';
+import { BETWEEN_MAPS } from './run/betweenMaps';
 import { RUN_STAR } from './run/star';
 import { RUN_ABYSS } from './run/abyss';
 import { RUN_BONE } from './run/bone';
@@ -19,7 +20,7 @@ import { RUN_VOLCANO } from './run/volcano';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL, ...RUN_VOLCANO, ...RUN_CASTLE, ...RUN_DRAGON };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL, ...RUN_VOLCANO, ...RUN_CASTLE, ...RUN_DRAGON, ...BETWEEN_MAPS };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);

@@ -41,7 +41,7 @@ import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
-import { heartBook } from '../net/heartScene';
+import { heartBook, type StoryMoment } from '../net/heartScene';
 import { favorBook } from '../net/favor';
 import { heartNote, openHeartReplay, playHeartScene } from '../ui/heartScene';
 import { npcFavor } from './npcFavor';
@@ -225,6 +225,7 @@ import type { CapArt } from './plainCaps';
 import type { PlainHost, PlainTrip } from './plainTrip';
 import type { RunTrip } from './runTrip';
 import { isRunMap } from './runMaps';
+import { isBetweenMap } from './run/betweenMaps';
 import type { RunProp } from './runProps';
 import { npcBodySheet, readyNpcBody } from './npcBody';
 import { residentLook, residentName, residentSpec } from './residents';
@@ -4292,6 +4293,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 낚시터: 회전 0으로 돌아왔으면 불투명 사본을 배경 그림이 비치는 -bd 바닥으로 바꿔 끼고(보이는 것은 같음), 도는 사이 다 구운 배경 B 바닥이 있으면 그것으로 바꾼다.
     if (hasBackdropFloor(this.mapId)) this.applyWorkGround(viewTurn());
     this.turnHold = { x: this.me.focus.x, y: this.me.focus.y, moved: false };
+    if (isBetweenMap(this.mapId)) {
+      this.releaseTurnCamera();
+      this.road?.centerVisit();
+    }
     if (this.turnWanted && !this.me.moving) this.runTurn();
   }
 
@@ -7206,7 +7211,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.myMate.arrived();
       if (!onFoot) this.keys.releaseDirections();
       this.drawRange();
-      void this.session.changeMap(to, tile.x, tile.y);
+      const changed = this.session.changeMap(to, tile.x, tile.y);
+      if (to === 'plains') {
+        const world = this.world;
+        void changed.then(() => {
+          if (this.world === world && !this.traveling) void this.storyAt('town', null);
+        }, () => undefined);
+      }
       if (!veiled) cam.fadeIn(FADE_MS);
       this.traveling = false;
       onArrive?.();
@@ -8251,6 +8262,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       ({ RunTrip }) =>
         (this.road = new RunTrip({
           ...this.tripHost(),
+          story: (moment, voyage, saved) => this.storyAt(moment, voyage, saved),
+          lamp: (at, head = 33) => this.glows.addSteady('between-lantern', { ...GLOW_LOOKS.marsh_lantern, pool: 89, halo: 32, head }, at),
           swift: (to, arrival, done) => this.travel(to, done, arrival, false, true),
           prepare: (ids) => this.prepareMaps(ids),
           face: (dx, dy) => this.me.face(dx, dy),
@@ -8822,6 +8835,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private drawHover() {
     this.marker.clear();
     this.ghost.setVisible(false);
+    if (isBetweenMap(this.mapId)) return;
 
     const stack = this.inventory.selectedStack;
     // 든 것은 화면 방향 그림이고, 놓는 것은 지금 화면 회전에서 그 쪽을 보는 월드 방향 id다(facing.ts placedBlock, 회전 0이면 그대로).
@@ -8961,6 +8975,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 칸마다 옅게 칠하고, 테두리는 범위 밖 칸과 맞닿은 변에만 긋는다. 그래야 마름모와 더 닿는 칸 사이에 금이 생기지 않는다.
    */
   private drawRange() {
+    this.range.clear();
+    for (const rows of this.rangeRows) rows.clear().setVisible(false);
+    if (isBetweenMap(this.mapId)) return;
     const size = this.world.map.size;
     const me = this.me.tile;
     const far = BUILD_RANGE;
@@ -8974,9 +8991,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const inside = (x: number, y: number) => reach.has(`${x},${y}`);
 
-    this.range.clear();
     this.range.fillStyle(0xffffff, 0.05).lineStyle(1, 0xffffff, 0.5);
-    for (const rows of this.rangeRows) rows.clear().setVisible(false);
     let used = 0;
     const rowOf = new Map<number, Phaser.GameObjects.Graphics>();
     for (const key of reach) {
@@ -9802,6 +9817,25 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         done(still);
       });
     });
+  }
+
+  private async storyAt(moment: StoryMoment, voyage: string | null, saved?: (picks: Record<string, string>) => void) {
+    const world = this.world;
+    const root = document.getElementById('hud');
+    if (!root || this.npcTalk || anyModalOpen()) return;
+    await heartBook.storyAt(moment, voyage, (scene) => new Promise((closed) => {
+      if (this.world !== world || this.traveling || this.npcTalk || anyModalOpen()) return closed(null);
+      this.keys.releaseDirections();
+      this.clearRoute();
+      openHeartReplay(root, scene, {
+        me: this.session.profile.nickname,
+        slot: scene.slot === 'any' ? heartBook.slotNow() : scene.slot,
+        portraitOf: npcPortrait,
+        fond: (id) => fondOf(id)(),
+        cover: (on) => this.cameras.main.setVisible(!on),
+        closed,
+      });
+    }), saved).catch(() => undefined);
   }
 
   /** 대화창에 넘기는 하트 이벤트 장면: 머리 위에 하트가 뜬 NPC면 평소 대화보다 먼저 장면을 보이고, 끝까지 보면 서버에 적는다 */
@@ -12497,7 +12531,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 먹구름 바다 위에는 눈 대신 비나 꽃잎이 날린다(galeSky.ts). 잔잔한 별 바다에는 아무것도 내리지 않는다.
     const outland = isHillMap(this.mapId) ? hillMap(this.mapId).outland : undefined;
     const wet = outland?.gale !== undefined || outland?.still !== undefined || outland?.deep !== undefined || outland?.dune !== undefined;
-    const falling = !wet && (DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
+    const falling = !wet && !isBetweenMap(this.mapId) && (DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
     if (falling && snowOn()) this.snow.show(DEEP_SNOW_MAPS.has(this.mapId) ? DEEP_SNOW_FLAKE : undefined);
     else this.snow.hide();
   }

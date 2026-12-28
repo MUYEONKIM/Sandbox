@@ -18,14 +18,15 @@ import { castle } from './castleLook';
 import { hell } from './hellLook';
 import { cinder } from './volcanoLook';
 import { dragon } from './dragonLook';
-import { marshFen, marshGate, marshIsle, marshPool } from './marshLook';
+import { marshFen, marshGate, marshIsle, ferry, marshPool } from './marshLook';
+import { starSand, frozenPier, unlitLane } from './betweenLook';
 import { hash2 } from './pixels';
 
 /**
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate' | 'plainDusk' | 'plainGold' | 'plainScrub' | 'plainRidge' | 'marshGate' | 'marshIsle' | 'marshPool' | 'marshFen' | 'forestGate' | 'forestGlade' | 'forestThorn' | 'forestOld' | 'cliffFoot' | 'cliffLedge' | 'cliffGap' | 'cliffTop' | 'prism' | 'cloud' | 'star' | 'abyss' | 'cave' | 'hell' | 'dune' | 'cinder' | 'castle' | 'dragon';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate' | 'plainDusk' | 'plainGold' | 'plainScrub' | 'plainRidge' | 'marshGate' | 'marshIsle' | 'ferry' | 'starSand' | 'frozenPier' | 'unlitLane' | 'marshPool' | 'marshFen' | 'forestGate' | 'forestGlade' | 'forestThorn' | 'forestOld' | 'cliffFoot' | 'cliffLedge' | 'cliffGap' | 'cliffTop' | 'prism' | 'cloud' | 'star' | 'abyss' | 'cave' | 'hell' | 'dune' | 'cinder' | 'castle' | 'dragon';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -46,8 +47,8 @@ export interface LookPoint {
   hue?: number[];
   glow?: number;
   /** 달그림자가 덮은 정도 0~1(Outland.dune이 있는 맵만, art/moonShade.ts) */
-  cast?: number;
-  /** 바닥에 깔린 융단의 빛깔(-1은 없음, -2는 그 둘레의 그늘. 천막 안만, art/rugs.ts) */
+  cast?: number;
+  /** 바닥에 깔린 융단의 빛깔(-1은 없음, -2는 그 둘레의 그늘. 천막 안만, art/rugs.ts) */
   rug?: number;
   /** 길 가장자리에서 안쪽으로 들어온 만큼. 길 밖이면 0보다 작다. */
   path: number;
@@ -1226,4 +1227,4 @@ const geode: HillLook = {
   stoneBridge: { slab: [0x9aa0bc, 0x8b91ae, 0xa8aecb, 0x8086a4], gap: 0x4a4470, rim: 0xc8b4ee, side: [0x59618a, 0x474e69] },
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate, plainDusk, plainGold, plainScrub, plainRidge, marshGate, marshIsle, marshPool, marshFen, forestGate, forestGlade, forestThorn, forestOld, cliffFoot, cliffLedge, cliffGap, cliffTop, prism, cloud, star, abyss, cave, hell, dune, cinder, castle, dragon };
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate, plainDusk, plainGold, plainScrub, plainRidge, marshGate, marshIsle, ferry, starSand, frozenPier, unlitLane, marshPool, marshFen, forestGate, forestGlade, forestThorn, forestOld, cliffFoot, cliffLedge, cliffGap, cliffTop, prism, cloud, star, abyss, cave, hell, dune, cinder, castle, dragon };

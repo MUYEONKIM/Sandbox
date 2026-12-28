@@ -1,3 +1,4 @@
+import type { BetweenMap } from '../../game/run/betweenMaps';
 import type { PlainBook, PlainMapId, PlainMe, PlainPlace, PlainRegion, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
@@ -75,7 +76,8 @@ function drawIn(screen: HTMLElement, first = true) {
 
 /** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError).
  * heroes는 갈림길로 하는 지역들과 네 기술 편성이다. 편성이 null이면(서버에 없으면) 예전 고르기가 나온다 */
-export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean, food?: string | null) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null> }): PlainWindow {
+export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean, food?: string | null) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null>; visit?: (map: BetweenMap) => void }): PlainWindow {
+  const visit = heroes?.visit;
   const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
   const lands = book.regions ?? [];
   let screen: TripScreen | HeroScreen | null = null;
@@ -148,6 +150,10 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
       lands: lands.map(({ id, name }) => ({ id, name, open: !!book.me.open?.includes(id), beaten: !!book.me.beaten?.includes(id) })),
       view: (id) => landBack(landOf(id)),
       at: last,
+      visit: visit && ((map) => {
+        shell.modal.close();
+        visit(map);
+      }),
       pick: (id) => {
         last = id;
         void crew(landOf(id));

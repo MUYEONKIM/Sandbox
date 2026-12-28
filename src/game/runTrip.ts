@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import type { PlainPack, SpotKey } from '../net/plains';
 import { heroBook, type RunNode, type RunView } from '../net/run';
+import type { StoryMoment } from '../net/heartScene';
 import { TripError } from '../net/trip';
 import { Journey } from '../play/trip/journey';
 import { runBack } from '../play/trip/runBack';
@@ -27,8 +28,10 @@ import { landTricks, type LandTricks } from './run/trick';
 import { dressRun, isRunMap, RUN_MAPS, runRegion, type RunMapId } from './runMaps';
 import type { RunProp } from './runProps';
 import type { Tile, World } from './world';
+import { isBetweenMap } from './run/betweenMaps';
+import type { BetweenVisit } from './run/betweenVisit';
 
-const KNOWN_LANDS = new Set((Object.keys(RUN_MAPS) as RunMapId[]).map(runRegion));
+const KNOWN_LANDS = new Set((Object.keys(RUN_MAPS) as RunMapId[]).filter((map) => !isBetweenMap(map)).map(runRegion));
 
 /**
  * 갈림길 한 판의 조종(2026-12-27): 지도에서 고르면 작은 맵으로 옮기고, 거기서 할 일을 마치면 지도를 다시 연다.
@@ -89,6 +92,8 @@ export interface RunHost extends PlainHost {
   swift(to: MapId, arrival: Tile, done?: () => void): void;
   /** 곧 들어갈 수 있는 맵들을 미리 굽는다 */
   prepare(ids: readonly MapId[]): void;
+  story(moment: StoryMoment, voyage: string | null, saved?: (picks: Record<string, string>) => void): Promise<void>;
+  lamp(at: Tile, height?: number): { moveTo(at: Tile): void; setStrength(value: number): void };
   face(dx: number, dy: number): void;
   /** 나. 그림 속으로 드나들 때 숨기고, 바닥에 비출 때 본다 */
   self(): Avatar;
@@ -158,6 +163,8 @@ export class RunTrip {
   private doors: RunDoors | null = null;
   /** 문들을 담을 배율을 정한 화면 크기 */
   private fitted = '';
+  private visit: BetweenVisit | null = null;
+  private departure: string | null = null;
   /** 다가가면 켜지는 빛버섯 */
   private caps: PlainCaps | null = null;
   private tricks: LandTricks | null = null;
@@ -323,6 +330,17 @@ export class RunTrip {
     const here = () => this.host.world() === world;
     this.busy = true;
     try {
+      if (isBetweenMap(map)) {
+        const { openVisit } = await import('./run/betweenVisit');
+        if (!here()) return;
+        const visit = await openVisit(this.host, map, here);
+        if (!here()) return;
+        this.unveil();
+        this.busy = false;
+        if (!visit) return this.home();
+        this.visit = visit;
+        return;
+      }
       if (!this.j) await this.load();
       [this.tricks] = await Promise.all([landTricks(runRegion(map)), readyFoeArt(this.host.scene, sheetOf(runRegion(map))), readyTagInk()]);
       if (!here()) return;
@@ -339,8 +357,9 @@ export class RunTrip {
       const { enter } = hillMap(map).run!;
       if (!this.veil && run?.stage === 'in') this.host.stand({ x: enter.at[0], y: enter.at[1] }, enter.face);
       if (run?.status === 'on' && at?.map === map) this.raise(map, world, at, run);
-      this.busy = false;
       this.unveil();
+      if (run?.stage === 'in' && at?.kind === 'rest') await this.host.story('rest', run.id);
+      this.busy = false;
       await this.follow();
     } catch {
       // 받지 못했으면 잠시 뒤 다시 한다(그동안 맵은 그냥 걷는다).
@@ -419,6 +438,8 @@ export class RunTrip {
   }
 
   leave(to: MapId) {
+    this.visit?.destroy();
+    this.visit = null;
     this.open?.close();
     this.open = null;
     this.cell?.destroy();
@@ -707,6 +728,10 @@ export class RunTrip {
       const w = await this.screens();
       const { j, run } = this;
       if (!j || run?.status !== 'on') return;
+      if (run.at === null && this.departure !== run.id) {
+        this.departure = run.id;
+        await host.story('begin', run.id);
+      }
       const next = run.next.map((id) => run.road.find((n) => n.id === id)!);
       const all = this.bake(run, next);
       void readyFoeArt(host.scene, sheetOf(run.land)).catch(() => undefined);
@@ -756,6 +781,13 @@ export class RunTrip {
     // 창만 닫아 둔 전투가 있으면 그것부터 잇는다.
     if (this.run?.stage === 'fight') return this.fight();
     mobs.hold(spot, true);
+    if (this.run && nodeOf(this.run)?.kind === 'boss') {
+      this.busy = true;
+      this.host.halt();
+      await this.host.story('boss', this.run.id);
+      this.busy = false;
+      if (this.mobs !== mobs) return;
+    }
     const { x, y } = this.host.at();
     // 기믹을 해냈거나(cell.meet), 풀숲에서 나와 등이나 옆으로 닿았거나, 그냥 닿았거나
     const trick = this.cell?.meet() ?? (this.hushed && mobs.behind(spot, x, y) ? 'back' : null);
@@ -862,6 +894,7 @@ export class RunTrip {
       const w = await this.screens();
       const { j, run } = this;
       if (!j || !run) return;
+      if (run.status === 'won') await this.host.story('won', run.id);
       if (Object.values(run.end?.gains ?? {}).some((n) => n > 0)) this.host.affinityChanged();
       this.open = w.openRoadEnd(this.frame, j, run, () => {
         void j.done().catch(() => undefined);
@@ -883,8 +916,16 @@ export class RunTrip {
   }
 
   // ── 걷기와 누르기 ──
+  centerVisit() {
+    this.visit?.center();
+  }
+
   /** M, 지도 단추 */
   toggleRoad() {
+    if (isBetweenMap(this.host.map())) {
+      if (!this.busy) void this.home();
+      return;
+    }
     if (this.open?.isOpen) this.open.close();
     else if (this.run?.status === 'on' && (this.run.stage === 'in' || this.run.stage === 'road')) void this.road();
     else void this.follow();

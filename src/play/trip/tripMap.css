@@ -23,6 +23,9 @@
 @keyframes tm-drift { from { transform: translateX(-4%); } to { transform: translateX(5%); } }
 
 /* 누르는 자리: 깃발(야영)과 이름. 점(left, top)이 길이 지나는 자리다 */
+.tm-lantern { position: absolute; z-index: 35; width: 48px; height: 48px; transform: translate(-50%,-50%); display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; }
+.tm-lantern img { height: clamp(31px, 4.7vw, 44px); width: auto; image-rendering: pixelated; filter: drop-shadow(0 2px 1px #271005) drop-shadow(0 0 6px #ffad3b); }
+.tm-lantern:hover img, .tm-lantern:focus-visible img { transform: scale(1.16); }
 .tm-go { position: absolute; z-index: 34; width: calc(var(--w) * .62); height: calc(var(--w) * .34); transform: translate(calc(-50% - var(--side) * var(--w) * .08), -72%); }
 .tm-go:focus-visible { outline: 0; }
 .tm-go .nm { position: absolute; left: calc(50% + var(--side) * var(--w) * .08); top: 76%; font-size: var(--name); line-height: 1.1; white-space: nowrap; color: #efe3cb; text-shadow: 0 2px 0 #140d0a, 0 0 4px #140d0a, 0 0 9px #140d0a, 0 0 18px #140d0a; transform: translateX(-50%); transition: color .15s, transform .15s; }
