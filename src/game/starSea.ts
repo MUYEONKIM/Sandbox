@@ -104,7 +104,7 @@ export class StarSea {
   /** keep에 넘긴 그림은 맵을 떠날 때 부르는 쪽이 지운다. */
   enter(data: HillMap, hill: Hill, keep: (image: Phaser.GameObjects.Image) => void) {
     this.leave();
-    if (!data.outland?.still || data.outland.still.cave || data.outland.still.city) return;
+    if (!data.outland?.still || data.outland.still.cave || data.outland.still.city || data.outland.still.ash) return;
     const { textures, add } = this.scene;
     if (!textures.exists(GLINT)) textures.addCanvas(GLINT, glintArt());
     if (!textures.exists(TRAIL)) textures.addCanvas(TRAIL, trailArt());
