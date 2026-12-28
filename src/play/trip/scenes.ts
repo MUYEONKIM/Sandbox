@@ -2410,7 +2410,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const s = k % 2 ? -1 : 1;
       shade(x, y, z * 1.4, z * 1.2, { ms: 520, a: 0.75, hue: PIT });
       for (let i = 0; i < 3; i++) reach('feeler', [BONES, coat(kind), REDOCHRE][i], [from.x + s * i * 30, from.y - from.h * 0.2], [x - s * z * (0.5 - i * 0.2), y + z * 0.42], z * (0.24 - i * 0.04), { wait: i * 30, ms: 440, bow: s * z * (0.62 - i * 0.2) });
-      arc(3, BONES, x, y + z * 0.08, z * 1.5, s * 30, { flip: s < 0, tall: 0.26, wait: 70 });
+      arc(3, BONES, x, y + z * 0.08, z * 1.5, s * 30, { flip: s < 0, tall: 0.26, wait: 70, bare: true });
       rift(coat(kind), x - s * z * 0.2, y + z * 0.24, z * 0.85, { wait: 90 });
       scree(16, [FLINTY, GRAVEL], coat(kind), x, y + z * 0.2, { fast: [360, 1200], wait: 90 });
     },
@@ -2501,7 +2501,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const s = k % 2 ? -1 : 1;
       shade(x, y, z * 1.4, z * 1.2, { ms: 520, a: 0.75, hue: PIT });
       put('torch', AMBERY, { x: x - s * z * 0.04, y: y + z * 0.1, w: z * 1.45, h: z * 1.2, flip: s < 0, turn: s * -16, spin: s * 60, ms: 500, wipe: 0.24, fade: [0, 0.35], cover: 0.9 });
-      arc(2, REDOCHRE, x, y, z * 1.5, s * -26, { flip: s < 0, tall: 0.3, wait: 30 });
+      arc(2, REDOCHRE, x, y, z * 1.5, s * -26, { flip: s < 0, tall: 0.3, wait: 30, bare: true });
       scree(16, FLAMELET, AMBERY, x, y, { dir: s > 0 ? -40 : -140, wide: 110, fast: [320, 1100], g: -120, wait: 40, big: [22, 56] });
       smoke(CHAR, x, y - z * 0.2, z * 0.8, { wait: 120, ms: 760, vy: -150, a: 0.6, cover: 1 });
     },
@@ -2574,7 +2574,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       shade(x, y, z * 1.6, z * 1.4, { ms: 560, a: 0.8, hue: PIT });
       reach('tusk', BONES, [x - s * z * 1.05, y + z * 0.5], [x + s * z * 0.55, y - z * 0.36], z * 0.7, { bow: s * z * 0.42, ms: 520, wipe: 0.26 });
       reach('tusk', coat(kind), [x + s * z * 0.95, y + z * 0.56], [x - s * z * 0.1, y - z * 0.1], z * 0.5, { bow: -s * z * 0.3, ms: 460, wait: 50 });
-      arc(2, REDOCHRE, x, y, z * 1.7, s * -30, { flip: s < 0, tall: 0.3, wait: 50 });
+      arc(2, REDOCHRE, x, y, z * 1.7, s * -30, { flip: s < 0, tall: 0.3, wait: 50, bare: true });
       rift(BONES, x + s * z * 0.1, y - z * 0.04, z * 1.15, { wait: 100, ms: 460 });
       pound(EARTH, x, z, 120);
       scree(24, [GRAVEL, PAINTED, FLINTY], coat(kind), x, y, { dir: -90, wide: 200, fast: [460, 1600], wait: 100, big: [30, 84] });
