@@ -244,9 +244,13 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
+import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
 import { GaleSky } from './galeSky';
 import { StarSea } from './starSea';
+import { AbyssSea } from './abyssSea';
+import { BoneWind } from './boneWind';
+import { CaveDrip } from './caveDrip';
+import { HellAir } from './hellAir';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -356,7 +360,7 @@ import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName, LIGHT_BLOCKS } from '../art/glow';
 import { CableLines } from './cableLine';
 import { Sights } from './sights';
-import { Plays, TRIP_GATE } from './plays';
+import { Plays } from './plays';
 import { worldDir } from '../iso';
 import {
   CAMP_AREA,
@@ -1034,6 +1038,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   readonly gale = new GaleSky(this);
   /** 잔잔한 검은 물 위의 별빛과 별똥별(starSea.ts). 그 물이 있는 맵에서만 움직인다. */
   private readonly starSea = new StarSea(this);
+  /** 물속의 빛 그물, 해초, 물방울(abyssSea.ts). 물속 골짜기가 있는 맵에서만 움직인다. */
+  private readonly boneWind = new BoneWind({ scene: this, tree: (x, y) => this.runTrees.get(`${x},${y}`) });
+  private readonly abyssSea = new AbyssSea({ scene: this, tree: (x, y) => this.runTrees.get(`${x},${y}`), people: () => [this.me, ...this.others.values(), ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)].map((avatar) => avatar.sprite) });
+  /** 지하 강에 가끔 떨어지는 물방울과 물결(caveDrip.ts) */
+  private readonly caveDrip = new CaveDrip(this);
+  /** 담으로 둘린 잿빛 마당에 내리는 재와 하늘에서 드리운 사슬(hellAir.ts) */
+  private readonly hellAir = new HellAir(this);
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
   private glows!: Lights;
   /** 바깥 맵의 KST 시간대 밝기 */
@@ -3010,7 +3021,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null || lampShut(b.sprite) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -3063,6 +3074,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showGusts(hillMap(id));
       this.showGale(hillMap(id));
       this.showStarSea(hillMap(id));
+      this.showAbyssSea(hillMap(id));
+      this.boneWind.enter(hillMap(id), (image) => this.mapImages.push(image));
       this.showFair(hillMap(id));
       this.showFountains(hillMap(id));
     }
@@ -3976,6 +3989,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!data.outland?.still || !hill) return;
     this.starSea.enter(data, hill, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.starSea.relayout());
+    this.caveDrip.enter(data, hill, (image) => this.mapImages.push(image));
+    this.hellAir.enter(data, (image) => this.mapImages.push(image));
+    this.viewRelayout.push(() => this.hellAir.relayout());
+  }
+
+  private showAbyssSea(data: HillMap) {
+    const { hill } = this.world.map;
+    if (!data.outland?.deep || !hill) return;
+    this.abyssSea.enter(data, hill, (image) => this.mapImages.push(image));
+    this.viewRelayout.push(() => this.abyssSea.relayout());
   }
 
   /** 솟는 바람 자리의 바닥 무늬(art/gust.ts): 바닥 위, 사람 아래에 깔고 화면을 돌리면 자리만 옮긴다. */
@@ -5564,6 +5587,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.spotImages.clear();
     this.gale.leave();
     this.starSea.leave();
+    this.abyssSea.leave();
+    this.boneWind.leave();
+    this.caveDrip.leave();
+    this.hellAir.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
@@ -6370,6 +6397,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.drawRouteMarker();
   }
 
+  /** 잿빛으로 물든 사람(RunHost.ash). 다 돌아온 뒤에 비운다 */
+  private readonly ashen = new Set<Avatar>();
+  /** 살금살금 걷는 만큼(RunHost.tread) */
+  private treadSlow = 1;
   /** 정한 길로 한 칸 걷는다. 그사이 블록이나 다른 사람이 길을 막았으면 다시 찾는다. */
   private followRoute() {
     if (this.trip) this.dodgeMobs(this.trip);
@@ -6389,7 +6420,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 휴대폰(손가락 화면, ui/touch.ts TOUCH)에서 눌러 가는 길은 늘 달린다(2026-12-06 사용자 "모바일에서는 언제나 마우스클릭해서 이동하는것은
     // shift 즉 달리기를 이동하도록 한다"). PC는 예전처럼 걷는다(Shift 달리기는 키보드 이동만).
     const run = TOUCH;
-    this.moveTo(next, (STEP_MS * Math.hypot(dx, dy)) / (run ? RUN_SPEED : 1), run ? 'run' : 'walk');
+    this.moveTo(next, (STEP_MS * this.treadSlow * Math.hypot(dx, dy)) / (run ? RUN_SPEED : 1), run ? 'run' : 'walk');
     this.me.face(dx, dy);
     this.walk = { from, dir: { dx, dy } };
     if (!this.route.length) this.clearRoute();
@@ -6469,7 +6500,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     const running = this.keys.running;
-    const ms = (STEP_MS * Math.hypot(step.dx, step.dy)) / (running ? RUN_SPEED : 1);
+    const ms = (STEP_MS * this.treadSlow * Math.hypot(step.dx, step.dy)) / (running ? RUN_SPEED : 1);
     this.moveTo({ x: from.x + step.dx, y: from.y + step.dy }, ms, running ? 'run' : 'walk');
     this.me.face(step.dx, step.dy);
     this.walk = { from, dir };
@@ -6527,10 +6558,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 솟는 바람을 탄다. 자리는 떠나는 순간 내릴 칸으로 적어, 도중에 끊겨도 허공에 서지 않는다. */
-  private glideTo(to: Tile, ms: number, flat = false, leap = false) {
+  private glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false) {
     this.stopWork();
     this.walk = null;
-    this.me.glideTo(to, ms, flat, leap);
+    this.me.glideTo(to, ms, flat, leap, drift);
     this.session.sendMove(to.x, to.y, ms, 'glide');
     this.session.saveLater(to);
     // 징검돌은 잇달아 뛰므로 저장을 몰아 한다.
@@ -7297,6 +7328,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private animatePortals(time: number) {
     this.gale.update(time, this.game.loop.delta);
     this.starSea.update(time);
+    this.abyssSea.update(time);
+    this.boneWind.update(time);
+    this.caveDrip.update(time);
+    this.hellAir.update(time);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
@@ -8091,35 +8126,61 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return canvas;
   }
 
-  /** 동료 원정 입구(2026-12-26): 서버 설정이 켜져 있을 때만 모험하기 길가에 깃발을 세운다. 설정과 그림은 맵에 들어온 뒤에 받아 첫 접속을 늦추지 않는다. */
+  /**
+   * 동료 원정 입구(2026-12-26, 2026-12-28에 깃발에서 야영지로): 서버 설정이 켜져 있을 때만 모험하기 길가에 세운다.
+   * 설정과 코드(tripCamp.ts), 그림은 맵에 들어온 뒤에 받아 첫 접속을 늦추지 않는다.
+   */
   private async raiseTripGate() {
     const world = this.world;
     if (!(await tripOn())) return;
-    await ensureSprites([TRIP_GATE.sprite]);
+    const camp = await import('./tripCamp');
+    await camp.readyCamp();
     if (this.world !== world) return;
-    const [x, y] = TRIP_GATE.spot.cells[0];
-    world.block(x, y);
-    const flag = this.addSprite(TRIP_GATE.sprite, x, y);
-    this.viewRelayout.push(() => {
-      const at = this.standPoint(x, y);
-      flag.setPosition(at.x, at.y).setDepth(depthOf(x, y));
+    camp.layCamp({
+      scene: this,
+      lights: this.glows,
+      clear: (key) => void this.dropTownDecor(key),
+      block: (x, y, walk) => world.block(x, y, walk),
+      prop: (spot) => void this.showTurnProp(spot),
+      item: (name, x, y) => {
+        const image = this.addSprite(name, x, y);
+        this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: tileCenter(x, y) }));
+        this.viewRelayout.push(() => {
+          const at = this.standPoint(x, y);
+          image.setPosition(at.x, at.y).setDepth(depthOf(x, y));
+        });
+      },
+      texture: (name) => this.spriteTexture(name),
+      frames: (art) => this.ensureFrames(art),
+      own: (image, at) => {
+        this.mapImages.push(image);
+        this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: at() }));
+      },
+      onTurn: (redo) => void this.viewRelayout.push(redo),
     });
+    if (SNOW_MAPS.has(DEFAULT_MAP)) this.capSnow(false);
+    this.npcs.join(DEFAULT_MAP, camp.campers(this.outs));
+    // 야영지가 서기 전에 그 자리에 서 있던 사람은 돌문 앞으로 나온다.
+    const here = this.me.tile;
+    if (!world.isWalkable(here.x, here.y)) {
+      this.clearRoute();
+      this.me.teleport({ x: 53, y: 49 });
+      this.session.sendMove(53, 49, 0);
+    }
     // 창이 뜨기 전에 또 누르면 판을 두 번 불러와 먼저 뜬 창이 버려진 쪽에 떠나기를 보낸다.
     let coming = false;
-    this.plays.add({
-      ...TRIP_GATE.spot,
-      run: () => {
-        if (coming) return;
-        coming = true;
-        void this.readyPlain()
-          .then(async (plain) => {
-            // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
-            const road = this.readyRoad().then((r) => r.gate(), () => null);
-            if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
-          })
-          .finally(() => (coming = false));
-      },
-    });
+    const run = () => {
+      if (coming) return;
+      coming = true;
+      void this.readyPlain()
+        .then(async (plain) => {
+          // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
+          const road = this.readyRoad().then((r) => r.gate());
+          if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(camp.CAMP_SPOTS[0]);
+        })
+        .finally(() => (coming = false));
+    };
+    for (const spot of camp.CAMP_SPOTS) this.plays.add({ ...spot, run });
   }
 
   // ───────── 평원 여정(2026-12-27, plainTrip.ts) ─────────
@@ -8153,6 +8214,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           swift: (to, arrival, done) => this.travel(to, done, arrival, false, true),
           prepare: (ids) => this.prepareMaps(ids),
           face: (dx, dy) => this.me.face(dx, dy),
+          figure: () => this.me.sprite,
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),
           tree: (x, y) => this.runTrees.get(`${x},${y}`),
@@ -8163,10 +8225,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           say: (who, text, ms) => this.tags.say(this.crewTag(who), text, ms),
           float: (who, text, kind) => this.tags.float(this.crewTag(who), text, kind),
           shake: (ms, power) => void this.cameras.main.shake(ms, power),
+          ash: (step) => {
+            for (const one of [this.me, ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)]) this.ashen.add(one);
+            for (const one of this.ashen) one.setAsh(step);
+            if (!step) this.ashen.clear();
+          },
+          warmAsh: () => this.me.warmAsh() || this.mates.mine(this.session.profile.id).some((mate) => mate.avatar.warmAsh()),
+          tread: (slow) => void (this.treadSlow = slow),
+          petWait: (at) => void (this.me.petSpot = at),
           look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),
           held: () => this.turnHold !== null,
           gale: this.gale,
           leap: (to, ms) => this.glideTo(to, ms, false, true),
+          drift: (to, ms) => this.glideTo(to, ms, false, false, true),
           stand: (tile, [dx, dy]) => {
             this.clearRoute();
             this.me.teleport(tile);
@@ -9476,10 +9547,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 그 사람보다 손에 가까운 것이 있는지(2026-12-25): 망원경, 정류장, 타는 곳, 낚시할 물, 요리 설비, 앉을 자리가 맞닿아 있고 사람보다 가까우면 F는 그것이 먼저다.
    * 이야기 범위가 네 칸이라, 이것이 없으면 사람 가까이의 망원경과 타는 곳, 낚시 자리를 F로 쓸 수 없다. 같으면 사람이 먼저다.
-   * 언덕과 도시의 사람(DB에 글이 있는 NPC)에게만 본다. 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다(제가 정한 것).
+   * 언덕과 도시의 사람(DB에 글이 있는 NPC)에게만 본다. 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다(제가 정한 것). 시작마을 야영지의 동료는 누구든 견준다.
    */
   private handier(npc: Npc) {
-    if (!npc.spec.sheet) return false;
+    if (!npc.spec.sheet && this.mapId !== DEFAULT_MAP) return false;
     const me = this.me.tile;
     const limit = this.reachRank(npc.spec);
     const things = [...this.thingsBeside(), cookTileNear(this.mapId, me)];
@@ -12379,7 +12450,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   syncSnow() {
     // 먹구름 바다 위에는 눈 대신 비나 꽃잎이 날린다(galeSky.ts). 잔잔한 별 바다에는 아무것도 내리지 않는다.
     const outland = isHillMap(this.mapId) ? hillMap(this.mapId).outland : undefined;
-    const wet = outland?.gale !== undefined || outland?.still !== undefined;
+    const wet = outland?.gale !== undefined || outland?.still !== undefined || outland?.deep !== undefined || outland?.dune !== undefined;
     const falling = !wet && (DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
     if (falling && snowOn()) this.snow.show(DEEP_SNOW_MAPS.has(this.mapId) ? DEEP_SNOW_FLAKE : undefined);
     else this.snow.hide();

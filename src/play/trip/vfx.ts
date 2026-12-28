@@ -1,6 +1,6 @@
 import { STOP_MOST } from './feel';
 import { TRIP_ART } from './art';
-import { CLIFF, CLOUD, MORE, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
+import { ABYSS, VOLCANO, BONE, CASTLE, CAVE, CLIFF, CLOUD, DRAGON, HELL, MORE, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
 import { src } from './kit';
 
 /**
@@ -9,11 +9,11 @@ import { src } from './kit';
  * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
  * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
  */
-export type Art = keyof typeof SHEET | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR;
-const CELLS = { ...SHEET, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR };
+export type Art = keyof typeof SHEET | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE | keyof typeof ABYSS | keyof typeof HELL | keyof typeof CASTLE | keyof typeof BONE | keyof typeof DRAGON | keyof typeof VOLCANO;
+const CELLS = { ...SHEET, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS, ...HELL, ...CASTLE, ...BONE, ...DRAGON, ...VOLCANO };
 /** 몇몇 적만 쓰는 그림. 한 번에 한 장만 앞의 그림 아래에 붙는다 */
-export type More = 'fx-wood' | 'fx-cliff' | 'fx-prism' | 'fx-cloud' | 'fx-star';
-export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : foes.some((f) => TRIP_ART.prism.includes(f.kind)) ? 'fx-prism' : foes.some((f) => TRIP_ART.cloud.includes(f.kind)) ? 'fx-cloud' : foes.some((f) => TRIP_ART.star.includes(f.kind)) ? 'fx-star' : undefined);
+export type More = 'fx-wood' | 'fx-cliff' | 'fx-prism' | 'fx-cloud' | 'fx-star' | 'fx-cave' | 'fx-abyss' | 'fx-hell' | 'fx-castle' | 'fx-bone' | 'fx-dragon' | 'fx-volcano';
+export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : foes.some((f) => TRIP_ART.prism.includes(f.kind)) ? 'fx-prism' : foes.some((f) => TRIP_ART.cloud.includes(f.kind)) ? 'fx-cloud' : foes.some((f) => TRIP_ART.star.includes(f.kind)) ? 'fx-star' : foes.some((f) => TRIP_ART.cave.includes(f.kind)) ? 'fx-cave' : foes.some((f) => TRIP_ART.abyss.includes(f.kind)) ? 'fx-abyss' : foes.some((f) => TRIP_ART.hell.includes(f.kind)) ? 'fx-hell' : foes.some((f) => TRIP_ART.castle.includes(f.kind)) ? 'fx-castle' : foes.some((f) => TRIP_ART.bone.includes(f.kind)) ? 'fx-bone' : foes.some((f) => TRIP_ART.dragon.includes(f.kind)) ? 'fx-dragon' : foes.some((f) => TRIP_ART.volcano.includes(f.kind)) ? 'fx-volcano' : undefined);
 export interface Spark {
   art: Art;
   /** 몇째 칸인지. 없으면 처음 칸부터 끝 칸까지 이어서 넘긴다 */
@@ -44,6 +44,8 @@ export interface Spark {
   dry?: number;
   /** 왼쪽에서 오른쪽으로 그어지는 동안(수명의 비율). 다 그은 뒤에는 꼬리부터 지워진다 */
   wipe?: number;
+  /** 왼쪽에서 오른쪽이 아니라 위에서 아래로 그어진다 */
+  down?: boolean;
   /** 1초에 px와 도 */
   vx?: number;
   vy?: number;
@@ -73,6 +75,8 @@ export interface Vfx {
   /** 건너뛰기: 남은 것은 빨리 감고, 아직 나오지 않은 것은 버린다 */
   rush(): void;
   size(w: number, h: number): void;
+  /** 큰 조각이 모두 옅어질 때까지 남은 시간. 흩어지는 부스러기는 세지 않는다 */
+  left(): number;
   clear(): void;
   /** 전투가 끝나면 화면 크기의 기억을 놓는다 */
   rest(): void;
@@ -201,7 +205,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     if (a <= 0.004) return;
     const hot = pack(s.hot, a);
     const cool = pack(s.cool, s.cover ?? 0.8);
-    const dry = (s.dry ?? 0) * t * t;
+    const dry = Math.min(0.98, (s.dry ?? 0) * t * t); // 1을 넘으면 칠의 셈이 뒤집혀 네모가 비친다
     let head = 2;
     let tail = -1;
     if (s.wipe) {
@@ -276,8 +280,8 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     const [ul, ur] = s.flip ? [u1, u0] : [u0, u1];
     const [xl, xr] = s.flip ? [-r, -l] : [l, r];
     put(0, x + xl * c - up * n, y + xl * n + up * c, ul, v0, hot, cool, 0, dry, head, tail);
-    put(1, x + xr * c - up * n, y + xr * n + up * c, ur, v0, hot, cool, 1, dry, head, tail);
-    put(2, x + xl * c - dn * n, y + xl * n + dn * c, ul, v1, hot, cool, 0, dry, head, tail);
+    put(1, x + xr * c - up * n, y + xr * n + up * c, ur, v0, hot, cool, s.down ? 0 : 1, dry, head, tail);
+    put(2, x + xl * c - dn * n, y + xl * n + dn * c, ul, v1, hot, cool, s.down ? 1 : 0, dry, head, tail);
     put(3, x + xr * c - dn * n, y + xr * n + dn * c, ur, v1, hot, cool, 1, dry, head, tail);
     quads++;
   }
@@ -384,6 +388,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       H = h;
       fit();
     },
+    left: () => live.reduce((m, s) => (s.w < 100 ? m : Math.max(m, s.t0 + s.ms * (1 - (s.fade?.[1] ?? 0.3) * 0.5) - clock)), 0),
     clear() {
       live = [];
       gl.clear(gl.COLOR_BUFFER_BIT);

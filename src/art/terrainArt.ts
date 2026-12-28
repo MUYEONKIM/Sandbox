@@ -3,6 +3,7 @@ import { TILE_H, TILE_W } from '../config';
 import { MAX_LEVEL, STAIR_STEPS, TERRACE, type HillView, type HillViewCell } from '../game/terrain';
 import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
 import { HILL_LOOKS, type HillLook, type HillLookId } from './hillLook';
+import { flowSide } from './caveLook';
 import { hash2 } from './pixels';
 import type { FloorShaders } from './workGround';
 
@@ -431,6 +432,7 @@ export function face(art: FaceArt, along: number, z: number, down: number, up: n
 export const SLAB_DROP = 8;
 /** 돌판의 옆면 한 픽셀. down: 윗변에서 내려온 px, thick: 옆면의 높이. 밝은 윗돌 아래로 두 칸 너비의 큰 돌이 이어지고, 한 단 넘게 높으면 놋쇠 띠가 지난다. 물에 닿는 두 줄은 젖어 어둡다. */
 export function slabSide(look: HillLook, along: number, down: number, thick: number) {
+  if (look.cliff.side) return look.cliff.side(along, down);
   const { colors, joint, cap } = look.cliff.built!;
   if (down < 1) return cap;
   if (down < 4) return mul(cap, down < 3 ? 0.62 : 0.5);
@@ -913,16 +915,16 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
 
   /** 하늘에 뜬 섬의 앞 변 한 줄: 윗변에서 흙과 바위가 내려오고 아래는 뾰족하게 끝난다. 물 칸이면 물줄기가 더 길게 떨어지다 흩어진다. */
   const hang = (c: HillViewCell, col: number, Y: number, level: number, along: number, leftSide: boolean, put: Put, slotEnd: number, pit: boolean) => {
-    if (look?.slab) {
-      // 물 위의 돌판: 옆면은 그 단만큼만 보이고 바로 물이다. 물에 닿는 두 줄은 젖어 어둡다.
-      const thick = level * TERRACE + SLAB_DROP;
+    if (look?.slab || look?.flow) {
+      // 물 위의 돌판: 옆면은 그 단만큼만 보이고 바로 물이다. 물에 닿는 두 줄은 젖어 어둡다. 흘러내린 석회(flow)는 0단까지만 칠한다.
+      const thick = level * TERRACE + (look.slab && !look.melt ? SLAB_DROP : 0);
       const X0 = projectView(c.vx, c.vy).x - 16 + col - left;
       for (let k = 0; k < thick && Y + k < H; k++) {
         const gu = (X0 + left + 0.5 - ORIGIN_X) / 16;
         const gv = (Y + k + 0.5 - ORIGIN_Y) / 8;
         const over = view.at(Math.floor((gu + gv) / 2), Math.floor((gv - gu) / 2));
         if (over && !over.hollow && view.floorTop(over) === 0) continue;
-        const rgb = mul(slabSide(look, along, k, thick), leftSide ? FACE_LEFT : FACE_RIGHT);
+        const rgb = mul(look.flow ? (look.flow === true ? flowSide : look.flow)(along, k, thick) : slabSide(look, along, k, thick), leftSide ? FACE_LEFT : FACE_RIGHT);
         if (Y + k < slotEnd) put(col, Y + k, rgb);
         else if (X0 >= 0 && X0 < W) dst[X0 + (Y + k) * W] = pack(rgb);
       }
@@ -1196,8 +1198,8 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
           hang(c, col, p.y + last, c.level, along, leftSide, put, slotEnd, holes!.has(c.vx + (leftSide ? 0 : 1) + (c.vy + (leftSide ? 1 : 0)) * size));
           continue;
         }
-        if (look?.slab) {
-          for (let y = start; y < bottom; y++) put(col, p.y + y, mul(slabSide(look, along, y - start, bottom - start + 3), f));
+        if (look?.slab || look?.flow) {
+          for (let y = start; y < bottom; y++) put(col, p.y + y, mul(look.flow ? (look.flow === true ? flowSide : look.flow)(along, y - start, bottom - start) : slabSide(look, along, y - start, bottom - start + 3), f));
           continue;
         }
         // 바위벽인 자리는 월드 칸으로 정해 이웃 칸과 이어진다.

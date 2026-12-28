@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
-import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
+import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainRegion, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
 import { TripError } from '../net/trip';
 import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
 import { dropVeil, type Veil } from '../play/trip/veil';
+import { showNewVersion } from '../ui/newVersion';
 import { PlainHud } from '../ui/plainHud';
 import { hillMap } from './hillMaps';
 import { setGates } from './mapLinks';
@@ -25,6 +26,15 @@ import type { Tile, World } from './world';
 
 /** 맵에 들어온 뒤, 전투에서 돌아온 뒤, 창을 닫은 뒤 이만큼은 닿아도 싸우지 않는다 */
 const ENTER_CALM_MS = 2600;
+
+const WALKING_ENTRIES: ReadonlyMap<string, PlainMapId> = new Map([
+  ['plain', 'duskfield'],
+  ['marsh', 'marshgate'],
+  ['forest', 'rootgate'],
+  ['cliff', 'cragfoot'],
+]);
+const canWalkLand = ({ id, entry, maps }: PlainRegion) =>
+  WALKING_ENTRIES.get(id) === entry && maps.every(isPlainMap);
 const BACK_CALM_MS = 2600;
 const WINDOW_CALM_MS = 1200;
 /** 화면이 이보다 오래 쉬었으면(탭이 숨었으면) 잠깐 싸우지 않는다 */
@@ -213,13 +223,23 @@ export class PlainTrip {
       // 전투를 남겨 두고 나왔으면 그 맵으로 가서 잇는다.
       const { fight } = book.me;
       if (fight) {
-        const map = fight.spot.split(':')[0] as PlainMapId;
+        const map = fight.spot.split(':')[0];
+        if (!isPlainMap(map)) {
+          showNewVersion();
+          return true;
+        }
         this.host.travel(map, this.wake(map));
         return true;
       }
-      this.open = w.openPlainPick(this.frame, book, async (two, region) => {
+      // 이 화면이 갈 줄 모르는 지역은 아직 열리지 않은 것으로 그린다.
+      const open = book.regions?.filter((region) => book.me.open?.includes(region.id) && (road?.lands.has(region.id) || canWalkLand(region))).map(({ id }) => id);
+      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region) => {
         const land = region?.id ?? 'plain';
         if (road?.lands.has(land)) return road.go(two, land);
+        if (region && !canWalkLand(region)) {
+          showNewVersion();
+          return;
+        }
         this.set(await this.here(() => (region ? plainSetOut(two, region.id) : plainLeave(two))));
         const to = region?.entry ?? 'duskfield';
         this.host.travel(to, this.wake(to));

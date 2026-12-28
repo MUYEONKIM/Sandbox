@@ -460,6 +460,8 @@ export function builtCells({ built }: Pick<HillMap, 'built'>, size: number): Uin
 export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
 
 /** 빛버섯의 꺼진 그림. 빛버섯이 아니면 null */
+/** 꺼진 채 서 있다가 기믹이 켜는 등(PlainHost.light) */
+export const lampShut = (sprite: string) => sprite === 'ruin/cv-covered';
 export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsWith('ruin/fo-glow-') ? (`${sprite}-off` as SpriteName) : null);
 
 /**
@@ -485,6 +487,16 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   if (run?.bloom) city.push(run.bloom.big, run.bloom.small, run.bloom.open);
   // 멈춘 천구의의 돌아간 모습과 돌릴 때 쓰는 조각
   if (run?.orrery) city.push(run.orrery.turned, run.orrery.base, run.orrery.arm, 'land/st-orrery-bar');
+  // 덮개를 연 등잔, 끈 등잔
+  if (run?.hunt) city.push(run.hunt.turned);
+  if (run?.worms) city.push(run.worms.turned);
+  // 줄지어 걷는 그림자, 실눈을 뜬 개, 접시에 얹힌 추
+  if (run?.march) city.push('ruin/hl-marchers');
+  if (run?.doze) city.push(run.doze.awake, 'land/hl-dog-ear');
+  if (run?.scale) city.push('ruin/hl-weights', 'ruin/hl-weight');
+  // 동굴 벽의 그림과 먼 돌기둥
+  const cave = outland?.still?.cave;
+  if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));
   const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
