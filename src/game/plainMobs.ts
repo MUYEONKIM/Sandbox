@@ -1919,7 +1919,7 @@ export class PlainMobs {
 
   destroy() {
     for (const m of this.all.values()) {
-      this.host.scene.tweens.killTweensOf([...partsOf(m), ...(m.lurk ? [m.lurk] : [])]);
+      this.host.scene.tweens.killTweensOf([...partsOf(m), ...(m.lurk ? [m.lurk] : []), ...(m.adrift ? [m.adrift] : [])]);
       this.drop(m);
     }
     this.all.clear();
