@@ -243,6 +243,7 @@ import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
 import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
 import { GaleSky } from './galeSky';
+import { StarSea } from './starSea';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -997,6 +998,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly hills = new HillLayer(this, this.blockChunks);
   /** 먹구름 바다 위의 구름, 번개, 비(galeSky.ts). 그 하늘이 있는 맵에서만 움직인다. */
   readonly gale = new GaleSky(this);
+  /** 잔잔한 검은 물 위의 별빛과 별똥별(starSea.ts). 그 물이 있는 맵에서만 움직인다. */
+  private readonly starSea = new StarSea(this);
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
   private glows!: Lights;
   /** 바깥 맵의 KST 시간대 밝기 */
@@ -3017,6 +3020,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showMist(hillMap(id));
       this.showGusts(hillMap(id));
       this.showGale(hillMap(id));
+      this.showStarSea(hillMap(id));
       this.showFair(hillMap(id));
       this.showFountains(hillMap(id));
     }
@@ -3914,6 +3918,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!data.outland?.gale || !hill) return;
     this.gale.enter(data, hill, size, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.gale.relayout());
+  }
+
+  private showStarSea(data: HillMap) {
+    const { hill } = this.world.map;
+    if (!data.outland?.still || !hill) return;
+    this.starSea.enter(data, hill, (image) => this.mapImages.push(image));
+    this.viewRelayout.push(() => this.starSea.relayout());
   }
 
   /** 솟는 바람 자리의 바닥 무늬(art/gust.ts): 바닥 위, 사람 아래에 깔고 화면을 돌리면 자리만 옮긴다. */
@@ -5479,6 +5490,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workFx.clear();
     this.spotImages.clear();
     this.gale.leave();
+    this.starSea.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
@@ -7210,6 +7222,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private animatePortals(time: number) {
     this.gale.update(time, this.game.loop.delta);
+    this.starSea.update(time);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
@@ -12269,8 +12282,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 그림에 눈을 얹는 것(SNOW_MAPS, capSnow)과 바닥 눈 얼룩(SNOW_GROUND_MAPS)은 시작마을·작업장 그대로다.
    */
   syncSnow() {
-    // 먹구름 바다 위에는 눈 대신 비나 꽃잎이 날린다(galeSky.ts).
-    const wet = isHillMap(this.mapId) && hillMap(this.mapId).outland?.gale !== undefined;
+    // 먹구름 바다 위에는 눈 대신 비나 꽃잎이 날린다(galeSky.ts). 잔잔한 별 바다에는 아무것도 내리지 않는다.
+    const outland = isHillMap(this.mapId) ? hillMap(this.mapId).outland : undefined;
+    const wet = outland?.gale !== undefined || outland?.still !== undefined;
     const falling = !wet && (DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
     if (falling && snowOn()) this.snow.show(DEEP_SNOW_MAPS.has(this.mapId) ? DEEP_SNOW_FLAKE : undefined);
     else this.snow.hide();

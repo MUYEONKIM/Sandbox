@@ -148,6 +148,21 @@ export function grove(name: string, tone: keyof typeof GROVES, { leave, seed, be
   };
 }
 
+/** 별이 비친 검은 물 위의 작은 맵 하나: 해가 없고 맵 밖은 잔잔한 물이다. seed는 물에 비친 별의 자리다. */
+export function adrift(name: string, { seed, eclipse, thick, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'built' | 'props' | 'trees' | 'tall' | 'hues' | 'run'> & { seed: number; eclipse?: readonly [x: number, y: number, r: number]; thick?: true }): HillMap {
+  return {
+    info: { name, color: 0x323d50, accent: 0xc9d8f0, background: '#0a101c', links: {} },
+    look: 'star',
+    snowless: true,
+    sunless: true,
+    offMap: true,
+    pathHalf: 1.05,
+    exits: [],
+    ...data,
+    outland: { fog: 0x0a101c, woods: [], brush: [], sky: true, still: { ...(eclipse && { eclipse }), ...(thick && { thick }) }, seed },
+  };
+}
+
 /** 구름 위에 뜬 정원의 작은 맵 하나: 해가 없고 맵 밖은 먹구름 바다다. gale은 번개가 치는 자리(outland.ts)다. */
 export function aloft(name: string, { gale, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'built' | 'props' | 'trees' | 'tall' | 'hues' | 'rain' | 'run'> & { gale: NonNullable<Outland['gale']> }): HillMap {
   return {

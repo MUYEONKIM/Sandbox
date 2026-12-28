@@ -77,6 +77,10 @@ export const GLOW_LOOKS = {
   garden_lamp: { color: 0xffc07a, pool: 66, halo: 22, head: 43, flicker: 0.06, fire: false, soft: 0.6 },
   garden_post: { color: 0xffc07a, pool: 60, halo: 22, head: 33, flicker: 0.06, fire: false, soft: 0.6 },
   garden_hook: { color: 0xffb46a, pool: 60, halo: 22, head: 50, flicker: 0.07, fire: false, soft: 0.35 },
+  // 검은 돌판 위의 기름등(2026-12-28): 기둥에 걸린 등, 돌기둥 위의 등, 바닥에 박힌 별. 높이는 그림에서 잰 값이다.
+  slate_lamp: { color: 0xffb870, pool: 58, halo: 18, head: 26, flicker: 0.06, fire: false, soft: 0.7 },
+  slate_star: { color: 0xbcd2ff, pool: 78, halo: 26, head: 9, flicker: 0.03, fire: false, soft: 0.6 },
+  slate_post: { color: 0xffb870, pool: 54, halo: 18, head: 17, flicker: 0.06, fire: false, soft: 0.7 },
   /** 밝은 돌바닥 위의 모닥불(HillMap.pale): 줄눈이 보이게 웅덩이가 옅고 더 붉다 */
   campfire_pale: { color: 0xff6a1c, pool: 92, halo: 26, head: 16, flicker: 0.2, fire: true, soft: 0.42 },
   // 늪 맵(2026-12-27): 낡은 기둥에 매단 등, 배 밑 쉼터의 불빛
@@ -302,6 +306,9 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/gd-post-lamp': [{ look: 'garden_post', gx: 0.5, gy: 0.5 }],
   'land/gd-pavilion': [{ look: 'garden_hook', gx: 0.1, gy: 1.9 }, { look: 'garden_hook', gx: 5, gy: 2 }],
   'land/gd-pavilion-x': [{ look: 'garden_hook', gx: 1.9, gy: 0.1 }, { look: 'garden_hook', gx: 2, gy: 5 }],
+  'ruin/st-lamp': [{ look: 'slate_lamp', gx: 0.72, gy: 0.28 }],
+  'land/st-fallenstar': [{ look: 'slate_star', gx: 1, gy: 1 }],
+  'ruin/st-post-lamp': [{ look: 'slate_post', gx: 0.5, gy: 0.5 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'work-campfire:pale': [{ look: 'campfire_pale', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],

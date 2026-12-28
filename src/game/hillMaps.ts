@@ -483,6 +483,8 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   if (run?.rod) city.push(run.rod.raised);
   if (run?.drift) city.push(run.drift.sprite);
   if (run?.bloom) city.push(run.bloom.big, run.bloom.small, run.bloom.open);
+  // 멈춘 천구의의 돌아간 모습과 돌릴 때 쓰는 조각
+  if (run?.orrery) city.push(run.orrery.turned, run.orrery.base, run.orrery.rings, run.orrery.arm);
   const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
