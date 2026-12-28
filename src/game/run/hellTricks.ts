@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { SpriteName } from '../../art/sprites';
 import { depthOf, gridToWorld, keepDepth } from '../../iso';
 import { sound } from '../../sound/engine';
+import { ASH_STEPS, dropAsh } from '../ashTextures';
 import type { RunCell as Cell, RunSpots } from '../runMaps';
 import type { Tile } from '../world';
 import { Layer, paint } from './layer';
@@ -42,11 +43,12 @@ const MARCH_FADE = 1.3;
 /** 이만큼(칸) 가까우면 줄에 섞인 것이고, 겹쳐 선 그림자는 옅어진다 */
 const MARCH_NEAR = 1.45;
 const MARCH_OVER = 0.6;
-/** 빛깔이 물들고 돌아오는 때(ms)와 다 물든 빛깔, 빛깔의 단. 줄을 가로지르기만 해서는 다 물들지 않는다 */
+/** 빛깔이 물들고 돌아오는 때(ms). 줄을 가로지르기만 해서는 다 물들지 않는다 */
 const ASH_ON_MS = 700;
 const ASH_OFF_MS = 900;
-const ASH = [0x3c, 0x3b, 0x45] as const;
-const ASH_STEPS = 6;
+/** 물들 사본을 하나씩 미리 굽는 사이(ms)와, 다 구운 뒤 늦게 온 동료나 펫이 있는지 보는 사이 */
+const WARM_MS = 70;
+const WARM_IDLE_MS = 1000;
 /** run_march를 되풀이하는 사이(ms). 한 번에 그림 두 장을 넘긴다 */
 const TREAD_MS = 950;
 const MARCH_ART: SpriteName = 'ruin/hl-marchers';
@@ -118,6 +120,7 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
   /** 다 물들었다가 아직 제 빛깔로 돌아오지 않았는지 */
   let ashen = false;
   let trod = 0;
+  let warm = 0;
   const near = () => {
     const me = host.at();
     return men.some((man) => {
@@ -133,10 +136,10 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
       ash = clamp(ash + (near() ? passed / ASH_ON_MS : -passed / ASH_OFF_MS));
       ashen = ash >= 1 || (ashen && ash > 0);
       const step = Math.ceil(ash * ASH_STEPS);
+      if (now >= warm) warm = now + (host.warmAsh() ? WARM_MS : WARM_IDLE_MS);
       if (step !== tone) {
         tone = step;
-        const [r, g, b] = ASH.map((c) => Math.round((c * step) / ASH_STEPS));
-        host.ash(step ? (r << 16) | (g << 8) | b : null);
+        host.ash(step);
       }
       if (now - trod >= TREAD_MS && host.free()) {
         trod = now;
@@ -168,7 +171,8 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
       };
     },
     destroy: () => {
-      host.ash(null);
+      host.ash(0);
+      dropAsh(scene);
       layer.destroy();
     },
   };

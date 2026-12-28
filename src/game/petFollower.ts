@@ -3,6 +3,7 @@ import { STEP_MS } from '../config';
 import { depthOf, gridToWorld, keepDepth, viewDir, worldToGrid } from '../iso';
 import { sprite } from '../art/sprites';
 import { NO_BED, NO_LAP, PET_CELL, PET_FX, PET_KINDS, PET_MOODS, petFrameIndex, type PetFrame, type PetFx, type PetKind, type SentMood } from './pets';
+import { ashOf, warmAsh } from './ashTextures';
 import type { Avatar } from './avatar';
 import type { Tile } from './world';
 
@@ -257,6 +258,19 @@ export class PetFollower {
   }
 
   private tint: number | null = null;
+  /** 펫 그림에서 이 종류의 가로띠 */
+  private get band(): [number, number] {
+    return [PET_KINDS.indexOf(this.kind) * PET_CELL.h, PET_CELL.h];
+  }
+  warmAsh() {
+    return warmAsh(this.scene, PET_TEXTURE, this.band);
+  }
+  /** 주인과 함께 잿빛으로 물든다(Avatar.setAsh) */
+  setAsh(step: number) {
+    const texture = step ? ashOf(this.scene, PET_TEXTURE, step, this.band) : PET_TEXTURE;
+    if (this.image.texture.key !== texture) this.image.setTexture(texture, this.image.frame.name);
+  }
+
   setTint(tint: number | null) {
     this.tint = tint;
     if (tint === null) {

@@ -6308,6 +6308,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.drawRouteMarker();
   }
 
+  /** 잿빛으로 물든 사람(RunHost.ash). 다 돌아온 뒤에 비운다 */
+  private readonly ashen = new Set<Avatar>();
   /** 살금살금 걷는 만큼(RunHost.tread) */
   private treadSlow = 1;
   /** 정한 길로 한 칸 걷는다. 그사이 블록이나 다른 사람이 길을 막았으면 다시 찾는다. */
@@ -8105,9 +8107,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           say: (who, text, ms) => this.tags.say(this.crewTag(who), text, ms),
           float: (who, text, kind) => this.tags.float(this.crewTag(who), text, kind),
           shake: (ms, power) => void this.cameras.main.shake(ms, power),
-          ash: (color) => {
-            for (const one of [this.me, ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)]) one.setAsh(color);
+          ash: (step) => {
+            for (const one of [this.me, ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)]) this.ashen.add(one);
+            for (const one of this.ashen) one.setAsh(step);
+            if (!step) this.ashen.clear();
           },
+          warmAsh: () => this.me.warmAsh() || this.mates.mine(this.session.profile.id).some((mate) => mate.avatar.warmAsh()),
           tread: (slow) => void (this.treadSlow = slow),
           petWait: (at) => void (this.me.petSpot = at),
           look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),

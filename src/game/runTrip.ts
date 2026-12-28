@@ -92,8 +92,10 @@ export interface RunHost extends PlainHost {
   say(who: string, text: string, ms: number): void;
   float(who: string, text: string, kind: 'damage' | 'heal'): void;
   shake(ms: number, power: number): void;
-  /** 나와 따라오는 둘이 재를 뒤집어쓴 듯 옅어진다(null이면 제 빛깔) */
-  ash(color: number | null): void;
+  /** 나와 따라오는 둘과 내 펫이 잿빛으로 물든 단(ashTextures.ts, 0이면 제 빛깔) */
+  ash(step: number): void;
+  /** 물들 사본 하나를 미리 굽는다. 다 있으면 false */
+  warmAsh(): boolean;
   /** 걸음이 이만큼 느려진다(1이 평소) */
   tread(slow: number): void;
   /** 내 펫이 그 칸에 앉아 기다린다(null이면 다시 따라온다) */
