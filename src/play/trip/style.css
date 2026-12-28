@@ -302,12 +302,12 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .bn-in .bn-deep { transform: none; transition: transform .6s cubic-bezier(.3, .1, .3, 1); } .bn-due .bn-thin { transform: none; transition: transform .5s ease-out .1s; } .bn-out .bn-deep { transition-duration: .16s; }
 .bn-run { position: absolute; left: -3%; right: -3%; top: 46%; bottom: 6%; overflow: hidden; opacity: 0; transition: opacity .16s; } .bn-run i { position: absolute; inset: 0; background: var(--img-sand) 0 100% / 100% 300% no-repeat; } .bn-run i + i { top: -100%; bottom: 100%; } .bn-due .bn-run { opacity: 1; } .bn-due .bn-run i { animation: bn-fall 1.1s linear infinite; } @keyframes bn-fall { to { transform: translateY(100%); } }
 .mate.acted:not(.may) .bn-pit { opacity: .55; } .mate.dead .bn-pit { visibility: hidden; }
-.bn-plan { color: #f0dcb0 !important; } .bn-plan .bn-g { font-size: 1.36em !important; }
+.bn-plan { color: #e8dec8 !important; } .bn-plan .bn-g { font-size: 1.36em !important; }
 .dune .hover .body { animation: buoy 3.2s ease-in-out infinite alternate; } .dune .hover.stun .body { animation: none; } .dune .deal.fatal { color: #ff6a4c; }
 #cut.lord.bn-cut .big { top: 4%; height: 88%; right: auto; max-width: none; left: calc(60% - 66vh); }
 @media (min-width: 1500px) { .bn-deep { height: 58%; } }
 @media (max-width: 699px) { #cut.lord.bn-cut .big { top: 10%; height: 46%; left: calc(56% - 34.5vh); } }
-@media (max-height: 500px) and (min-width: 700px) { #cut.lord.bn-cut .big { top: -4%; height: 120%; left: calc(60% - 90vh); } .bn-pit { inset: 0 0 12px; } }
+@media (max-height: 500px) and (min-width: 700px) { #cut.lord.bn-cut .big { top: 2%; height: 114%; left: calc(60% - 85vh); } .bn-pit { inset: 0 0 12px; } }
 @media (prefers-reduced-motion: reduce) { .dune .foe .body { animation: none !important; } .bn-deep, .bn-thin { transition: none !important; } .bn-run i { animation: none !important; } }
 /* 흡혈이 있는 곳의 전투. 이 묶음의 이름은 모두 vl-로 시작한다: 되찾을 체력의 획과 숫자(vl-sip), 기울인 잔(vl-plan), 촛불이 꺼진 방(vl-room) */
 .vl-g { --sheet: var(--img-castle); --cells: 200% 200%; }
@@ -406,7 +406,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
   .foot { padding: 10px 12px 14px; gap: 8px 12px; } .crew { width: 100%; justify-content: space-between; gap: 6px; } .crew > div { --s: 34px; gap: 6px; } .crew small { font-size: 12px; gap: 4px; } .crew .hp { width: 68px; } .crew b { font-size: 14px; } .bag { --s: 30px; } .way { min-width: 0; padding: 4px 12px; min-height: 60px; --s: 44px; } .way b { font-size: 18px; } .ways { gap: 8px; padding: 0 5px; }
   .fight, #app[data-at=fight] { --hud: 250px; --pad: 8px; --hh: 54px; }
   /* 좁고 긴 화면에서는 배경을 들판에 맞춰 올려 지평선을 위쪽 3분의 1에 둔다: 뒤에 선 적도 땅을 딛는다(배경 그림의 지평선은 한가운데) */
-  #app[data-at=fight] #back { inset: auto -14px calc(var(--hud) - 40px); height: calc((100% - var(--hud)) * 1.32 + 80px); }
+  #app[data-at=fight] #back { inset: auto -14px calc(var(--hud) - 40px); height: calc((100% - var(--hud)) * 1.32 + 80px); } /* 달이 군주의 머리 뒤에 온다 */ #app[data-at=fight]:has(.boss.dune) #back { height: calc(100% - var(--hud) + 54px); }
   .hud { grid-template: "mates mates" 98px "cmds cmds" 98px "en end" 44px / 1fr auto; gap: 3px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); } .hud > .k { inset: -20px -80px -70px -120px; }
   .mates { gap: 7px; } .mate .pic { bottom: 18px; } .halo.k { inset: -6px -6px 9px; }
   .cmds { gap: 2px 6px; } .cmd { --s: 34px; } .cmd .ic { left: 1px; } .cmd .c > b { left: 38px; top: 3px; font-size: 24px; } .cmd small { left: 38px; bottom: 4px; font-size: 16px; letter-spacing: -.02em; } .v { right: 8px; } .v > .w { font-size: 23px; } .v > .w .g { font-size: 15px; } .r { gap: 3px; } .r .w { gap: 0; letter-spacing: -.04em; } .r .w { font-size: 16px; } .cost { padding-left: 3px; } .cost .k { margin-right: -12px; }

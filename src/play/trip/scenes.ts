@@ -149,9 +149,9 @@ const PORCELAIN: Hue = [0xf6f1ea, 0x8e8890];
 const GLOAM: Hue = [0x0b060b, 0x060306];
 /** 모래늪이 있는 곳: 창백한 달빛(센 빛은 이것 하나), 뼈빛 모래와 그 그늘, 마른 황토, 닳은 돌, 마른 뼈, 붕대, 뒤에 까는 어둠 */
 const MOONPALE: Hue = [0xf6f8ff, 0x8e9cba];
-const DUNESAND: Hue = [0xe6d6b0, 0x7c6644];
-const SANDDIM: Hue = [0xb09a72, 0x4c3c26];
-const SANDFAR: Hue = [0x8a7858, 0x342a1c];
+const DUNESAND: Hue = [0xcabfa6, 0x5e5546];
+const SANDDIM: Hue = [0x948a76, 0x3e372c];
+const SANDFAR: Hue = [0x6e6656, 0x2a251d];
 const DRYOCHRE: Hue = [0xc88e50, 0x5c381c];
 const WORNSTONE: Hue = [0xc8bca4, 0x5a5042];
 const DRYBONE: Hue = [0xf2ead6, 0x8c7e64];
