@@ -103,39 +103,27 @@ function jellyArt() {
   return c;
 }
 
-/** 공기 방울의 테: 바닥에 닿는 자리의 끊어지는 가는 빛과, 위쪽의 희미한 호 두 토막. on은 그 자리가 걷는 바닥인지 */
+/** 공기 방울이 바닥에 닿는 자리: 안팎으로 번지는 옅은 빛의 띠. on은 그 자리가 걷는 바닥인지 */
+const AIR_BAND = 9;
 function airArt(reach: number, on: (x: number, y: number) => boolean) {
-  const a = Math.round(reach * 22.6);
-  const b = Math.round(reach * 11.3);
-  const high = Math.round(a * 0.92);
+  const a = Math.round(reach * 22.6) + AIR_BAND;
+  const b = Math.ceil(a / 2);
   const c = document.createElement('canvas');
-  c.width = a * 2 + 4;
-  c.height = high + b + 4;
+  c.width = a * 2;
+  c.height = b * 2;
   const g = c.getContext('2d')!;
-  const dot = (x: number, y: number, k: number) => {
-    g.fillStyle = `rgba(176,236,216,${k.toFixed(2)})`;
-    g.fillRect(Math.round(x + a + 2), Math.round(y + high + 2), 1, 1);
-  };
-  for (let n = 0; n < a * 7; n++) {
-    const t = (n / (a * 7)) * Math.PI * 2;
-    const x = Math.cos(t) * a;
-    const y = Math.sin(t) * b;
-    if (!on(x, y)) continue;
-    const k = 0.16 + 0.3 * Math.max(0, Math.sin(t * 5 + 1.2)) ** 1.5;
-    dot(x, y, k);
-    if (n % 3 === 0) dot(x * 0.985, y * 0.985, k * 0.4);
-  }
-  // 위쪽의 호: 왼쪽 어깨가 길고 오른쪽 어깨는 짧다. 끝으로 갈수록 점이 성기다.
-  for (const [from, to, power] of [[3.55, 4.3, 0.3], [5.25, 5.6, 0.2]]) {
-    for (let t = from; t < to; t += 0.6 / a) {
-      const mid = Math.sin(((t - from) / (to - from)) * Math.PI);
-      const x = Math.cos(t) * a;
-      const y = Math.sin(t) * high;
-      if (mid > 0.5 || Math.round(x + y) % 2 === 0) dot(x, y, power * mid);
-      if (mid > 0.7 && Math.round(x) % 2 === 0) dot(x * 0.985, y * 0.985, power * 0.4);
+  const image = g.createImageData(c.width, c.height);
+  for (let y = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++) {
+      const [dx, dy] = [x + 0.5 - a, y + 0.5 - b];
+      const off = (Math.hypot(dx, dy * 2) - (a - AIR_BAND)) / AIR_BAND;
+      if (Math.abs(off) >= 1 || !on(dx, dy)) continue;
+      const k = (1 - off * off) ** 2 * (0.6 + 0.4 * Math.sin(Math.atan2(dy * 2, dx) * 3 + 1.2));
+      image.data.set([176, 236, 216, Math.round(k * 34)], (x + y * c.width) * 4);
     }
   }
-  return { canvas: c, x: a + 2, y: high + 2 };
+  g.putImageData(image, 0, 0);
+  return { canvas: c, x: a, y: b };
 }
 
 export class AbyssSea {

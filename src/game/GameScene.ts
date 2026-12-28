@@ -6471,10 +6471,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 솟는 바람을 탄다. 자리는 떠나는 순간 내릴 칸으로 적어, 도중에 끊겨도 허공에 서지 않는다. */
-  private glideTo(to: Tile, ms: number, flat = false, leap = false) {
+  private glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false) {
     this.stopWork();
     this.walk = null;
-    this.me.glideTo(to, ms, flat, leap);
+    this.me.glideTo(to, ms, flat, leap, drift);
     this.session.sendMove(to.x, to.y, ms, 'glide');
     this.session.saveLater(to);
     // 징검돌은 잇달아 뛰므로 저장을 몰아 한다.
@@ -8099,6 +8099,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           swift: (to, arrival, done) => this.travel(to, done, arrival, false, true),
           prepare: (ids) => this.prepareMaps(ids),
           face: (dx, dy) => this.me.face(dx, dy),
+          figure: () => this.me.sprite,
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),
           tree: (x, y) => this.runTrees.get(`${x},${y}`),
@@ -8113,6 +8114,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           held: () => this.turnHold !== null,
           gale: this.gale,
           leap: (to, ms) => this.glideTo(to, ms, false, true),
+          drift: (to, ms) => this.glideTo(to, ms, false, false, true),
           stand: (tile, [dx, dy]) => {
             this.clearRoute();
             this.me.teleport(tile);
