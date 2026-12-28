@@ -154,6 +154,32 @@ export const TRIP_ART = {
     oldking: [381, 640, 1.18],
     bonecolossus: [640, 619, 1.22],
     sphinx: [1400, 942, 1.3],
+    cinderhound: [640, 593, 1],
+    sparkflock: [640, 625, 0.8],
+    magmacrab: [640, 627, 1.02],
+    lavaslug: [637, 640, 0.93],
+    glassblade: [547, 640, 1],
+    smokewraith: [553, 640, 1.05],
+    basaltape: [577, 640, 1.14],
+    ashwalker: [524, 640, 1.02],
+    emberdancer: [578, 640, 1.02],
+    boltcatcher: [463, 640, 1.05],
+    lavagiant: [621, 640, 1.23],
+    thunderbeast: [636, 640, 1.18],
+    phoenix: [1400, 913, 1.3],
+    whelp: [640, 639, 0.94],
+    kobold: [579, 640, 0.9],
+    chestmaw: [640, 599, 0.86],
+    icewolf: [640, 615, 0.92],
+    snowape: [640, 637, 1.08],
+    iceserpent: [604, 640, 1],
+    relicblade: [482, 640, 1],
+    frozenknight: [411, 640, 1.09],
+    wyrmkeeper: [484, 640, 1],
+    slayer: [640, 632, 1.06],
+    wyvern: [640, 625, 1.21],
+    frostgiant: [498, 640, 1.26],
+    blackdragon: [1400, 935, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
@@ -179,6 +205,25 @@ export const TRIP_ART = {
   hell: ['hellcrow', 'emberimp', 'jailer', 'chainbound', 'burden', 'skullheap', 'cauldron', 'headless', 'scribe', 'reaper', 'cerberus', 'executioner', 'yama'],
   /** 박쥐와 천과 촛불 조각(fx-castle.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   castle: ['bloodbats', 'walkarmor', 'bitebook', 'candelabra', 'chandspider', 'porcelain', 'veilghost', 'framed', 'butler', 'housekeeper', 'werewolf', 'countess', 'vampire'],
+  /** scales-dragon.webp(4×4)는 이 순서로 물들인 비늘 열셋, 닫힌 비늘, 입김이다. */
+  dragon: ['whelp', 'kobold', 'chestmaw', 'icewolf', 'snowape', 'iceserpent', 'relicblade', 'frozenknight', 'wyrmkeeper', 'slayer', 'wyvern', 'frostgiant', 'blackdragon'],
+  /** 몸에 붙는 비늘, 눈, 입의 중심(원화의 왼쪽 위에서부터 %). */
+  lair: {
+    whelp: [51, 54, 16, 64, 15, 72],
+    kobold: [49, 48, 34, 29, 35, 34],
+    wyvern: [44, 52, 31, 42.5, 29, 49],
+    icewolf: [42, 47, 15.8, 45.1, 13, 55.5],
+    chestmaw: [39, 26, 41, 40, 46, 47],
+    frostgiant: [55, 35, 46.8, 9.7, 45.4, 13],
+    blackdragon: [44, 52, 40.7, 17.2, 37.8, 26],
+    snowape: [55, 50, 40.3, 31, 37, 37.5],
+    iceserpent: [63, 43, 37, 26, 39, 34],
+    relicblade: [51, 57, 50, 29, 48, 36],
+    frozenknight: [52, 36, 51, 13, 50, 18],
+    wyrmkeeper: [55, 31, 57, 12.4, 54.5, 15.2],
+    slayer: [67, 30, 61, 7.3, 60, 11],
+  } as Record<string, [number, number, number, number, number, number]>,
+  volcano: ['cinderhound', 'sparkflock', 'magmacrab', 'lavaslug', 'glassblade', 'smokewraith', 'basaltape', 'ashwalker', 'emberdancer', 'boltcatcher', 'lavagiant', 'thunderbeast', 'phoenix'],
   /** 모래와 뼈와 돌 조각(fx-bone.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   bone: ['censer', 'jackal', 'scarab', 'antlion', 'wrapped', 'sandworm', 'dustdevil', 'hoodsnake', 'tombguard', 'dunerunner', 'oldking', 'bonecolossus', 'sphinx'],
   /** 모래늪이 있는 곳의 몸: 맞고 쓰러질 때 튀는 것. 마른 뼈와 붕대는 마른 소리가 함께 난다 */
@@ -252,9 +297,12 @@ export const TRIP_ART = {
   /** marks-abyss.webp(2×2)의 칸: 수압이 있는 전투에서만 받는다. 더 깊게, 납추, 줄의 매듭, 휩쓰는 다리 */
   depths: { deepen: 0, lead: 1, knot: 2, sweep: 3 } as Record<string, number>,
   /** 앉은 군주: 좁은 화면에서도 보여야 하는 가로 구간(그림 너비의 백분율). 얼굴과 판결봉이 든다 */
-  seated: { yama: [12, 64], vampire: [15, 87], sphinx: [0, 60] } as Record<string, [number, number]>,
+  seated: { yama: [12, 64], vampire: [15, 87], sphinx: [0, 60], phoenix: [17, 75] } as Record<string, [number, number]>,
   /** marks-castle.webp(2×2)의 칸: 흡혈이 있는 전투에서만 받는다. 기울인 잔, 감긴 실, 끊어진 실, 박쥐 떼 */
   sips: { goblet: 0, thread: 1, snapped: 2, swarm: 3 } as Record<string, number>,
+  /** marks-volcano.webp의 불 돋우기, 분출, 불깃, 마른번개 */
+  embers: { stoke: 0, eruption: 1, pinion: 2, ashbolt: 3 } as Record<string, number>,
+  scales: { coil: 0 } as Record<string, number>,
   /** marks-bone.webp(2×2)의 칸: 모래늪이 있는 전투에서만 받는다. 꺼지는 모래, 빠진 발, 모래바람, 앞발 */
   mires: { sinkhole: 0, boot: 1, gale9: 2, paw: 3 } as Record<string, number>,
   /** marks-hell.webp(2×2)의 칸: 낙인이 찍히는 전투에서만 받는다. 판결봉, 쇠도장, 눌린 자국, 사슬 */

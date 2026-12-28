@@ -170,7 +170,7 @@ const COATS: Record<string, Hue> = {
   angler: [0xcfe4c4, 0x3e624e], isopod: [0xe4dcc4, 0x6c6a58], mantisprawn: [0xe6b896, 0x80492f], nautilus: [0xf2e4c8, 0x96644a], urchin: [0x74857f, 0x12211f], lionfish: [0xf0cdb0, 0x9a5a3e], seahorse: [0xe2e0c8, 0x6a8078], captain: [0xcfd8c6, 0x4a6058], netcaster: [0xdcd0a8, 0x6e6444], tidepriest: [0xd6ecda, 0x3f7c66], siren: [0xf0eee0, 0x5c9a8a], armorshark: [0xc8d4d0, 0x4c6668], kraken: [0xcf8a70, 0x59231a],
   hellcrow: [0xa09aa6, 0x211d26], emberimp: [0xb8a8a0, 0x3e2224], jailer: [0xb4bca4, 0x2c3428], chainbound: [0xb8b2b0, 0x2c282c], burden: [0xc2b6a8, 0x4e443c], skullheap: [0xe8dcc4, 0x7c6e58], cauldron: [0xb0a49c, 0x2e2626], headless: [0xb8b4ba, 0x2a262e], scribe: [0xc8bca4, 0x4a3e32], reaper: [0xa8a6b0, 0x1a181e], cerberus: [0xc0aca0, 0x3a2622], executioner: [0xbcb0a8, 0x34282a], yama: [0xb6aca6, 0x34262a],
   bloodbats: [0x9a5862, 0x2a0d16], walkarmor: [0xc8ccd4, 0x3c4048], bitebook: [0xe0d2a6, 0x262a14], candelabra: [0xf2e2c0, 0x8c6c40], chandspider: [0xc8b088, 0x4a3c28], porcelain: [0xf6f1ea, 0x8e8890], veilghost: [0xdcdce6, 0x6a6a80], framed: [0xe2c078, 0x6c4c22], butler: [0xd2d4dc, 0x50545e], housekeeper: [0xb8b0a4, 0x46403a], werewolf: [0xb4aeb4, 0x3a343c], countess: [0xe6d0dc, 0x7c3c5c], vampire: [0x8c3048, 0x260812],
-  censer: [0xd8b484, 0x6c4a2a], jackal: [0xeee4cc, 0x85765a], scarab: [0xb8a27a, 0x382c1c], antlion: [0xbc8264, 0x46241a], wrapped: [0xe0d2ae, 0x74644a], sandworm: [0xa07058, 0x3c2218], dustdevil: [0xe2d0a6, 0x7a6442], hoodsnake: [0xbcae88, 0x4c4028], tombguard: [0xc4bcac, 0x565046], dunerunner: [0xdcd8d0, 0x5c564e], oldking: [0xd8c498, 0x5e4a2a], bonecolossus: [0xf0e8d4, 0x887a60], sphinx: [0xd0c4ac, 0x5e5444],
+  censer: [0xdeae80, 0x563056], jackal: [0xf0c986, 0x423563], scarab: [0xdbc082, 0x143d32], antlion: [0xbc8264, 0x46241a], wrapped: [0xf1c59b, 0x8c3024], sandworm: [0xa07058, 0x3c2218], dustdevil: [0xe2b481, 0x773922], hoodsnake: [0xe6af5c, 0x6c3b18], tombguard: [0xdcbe7e, 0x253e72], dunerunner: [0xe2c8b4, 0x762632], oldking: [0xd8c498, 0x5e4a2a], bonecolossus: [0xf4dab4, 0x99582f], sphinx: [0xebb873, 0x743e21],
   gargoyle: [0xffd4b4, 0xa03c28], golem: [0xc8ffff, 0x2c7c94], sentinel: [0xffe6b0, 0xa8762c], ram: [0xfff4e0, 0x9a7e5c], raider: [0xffd8c8, 0xb03426],
 };
 const coat = (kind: string) => COATS[kind] ?? STONE;
@@ -261,7 +261,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
 
   // ── 조각들 ──
   /** 사방으로 튀는 것들. dir과 wide는 도 */
-  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' | 'oddment' } = {}) {
+  function spray(n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: { dir?: number; wide?: number; fast?: [number, number]; g?: number; big?: [number, number]; ms?: [number, number]; along?: boolean; wait?: number; cover?: number; from?: number; drag?: number; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' | 'oddment' | 'cinders' | 'hoard' } = {}) {
     const { art = 'bits', dir = -90, wide = 360, fast = [220, 760], big = [26, 66], ms = [420, 820], along = false, wait = 0, cover = 0.85, from = 10 } = o;
     const g = (o.g ?? 900) * (wet && (o.g ?? 1) > 0 ? 0.4 : 1);
     const drag = (o.drag ?? 2.2) * (wet ? 1.35 : 1);
@@ -278,7 +278,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     }
   }
   /** 떠오르거나 내리는 것들: 자리는 네모 안 */
-  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number]; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' | 'oddment' } = {}) {
+  function drift(n: number, bit: number | readonly number[], hue: Hue, b: Box, o: { vy?: [number, number]; vx?: [number, number]; big?: [number, number]; ms?: [number, number]; late?: number; wait?: number; a?: number; spin?: number; g?: number; fade?: [number, number]; art?: 'bits' | 'chips' | 'grit' | 'glass' | 'zap' | 'dust' | 'scree' | 'brine' | 'slag' | 'relic' | 'oddment' | 'cinders' | 'hoard' } = {}) {
     const { art = 'bits', vy = [-150, -50], vx = [-24, 24], big = [20, 48], ms = [600, 1000], late = 260, wait = 0, a = 1, spin = 70, g, fade = [0.2, 0.5] } = o;
     for (let i = 0; i < n; i++) {
       const w = rnd(...big);
@@ -2828,7 +2828,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   /** 바닥에서 이는 흙탕 */
   const silt = (x: number, y: number, w: number, o: { wait?: number; ms?: number; vx?: number; a?: number; h?: number; hue?: Hue } = {}) => put('silt', o.hue ?? SILT, { x, y, foot: 0.92, w, h: o.h ?? w * 0.6, flip: Math.random() < 0.5, ms: o.ms ?? 900, wait: o.wait, vx: o.vx ?? 0, vy: -14, a: o.a ?? 0.85, grow: [0.5, 1.15], fade: [0.04, 0.6], cover: 0.95 });
   /** 물살 한 가닥이 a에서 b로 흐른다 */
-  const flow = (hue: Hue, a: Spot, b: Spot, w: number, o: { wait?: number; ms?: number; wipe?: number; bow?: number; a?: number; art?: 'gust' | 'current' | 'ribbons' | 'tentacle' | 'thrust' | 'tongue' | 'chainlash' | 'decree' | 'batstream' | 'cloth' | 'skein' | 'foil' | 'beetles' | 'sandlash' | 'bandage' | 'stonespear'; cover?: number } = {}) => {
+  const flow = (hue: Hue, a: Spot, b: Spot, w: number, o: { wait?: number; ms?: number; wipe?: number; bow?: number; a?: number; art?: 'gust' | 'current' | 'ribbons' | 'tentacle' | 'thrust' | 'tongue' | 'chainlash' | 'decree' | 'batstream' | 'cloth' | 'skein' | 'foil' | 'beetles' | 'sandlash' | 'bandage' | 'stonespear' | 'edge' | 'draft' | 'jets' | 'soot' | 'firegust' | 'ashgust' | 'basaltblade'; cover?: number } = {}) => {
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
     const d = Math.hypot(dx, dy) || 1;
     // 나란히 흐르는 가닥이 한 모양으로 겹쳐 보이지 않게 굽이를 저마다 달리한다
@@ -3921,6 +3921,404 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
   };
 
+  // ── 역린. 얼음은 회청색이고 빛은 비늘의 틈과 금화에서만 난다. ──
+  const rime: Hue = [0xe2edf2, 0x495971];
+  const midnight: Hue = [0x273040, 0x070912];
+  const minted: Hue = [0xffcf6a, 0x804016];
+  const scalesplit: Hue = [0xfff2ac, 0xdd7b13];
+  const coins = 0, scaleBit = 1, icicle = 2, teeth = 3, cinder = 4, hook = 5;
+  const scatter = (n: number, bit: number, hue: Hue, x: number, y: number, o: Parameters<typeof spray>[5] = {}) =>
+    spray(n, bit, hue, x, y, { art: 'hoard', g: 1350, fast: [280, 960], cover: 1, big: [18, 48], ...o });
+  function snapFangs(k: number, span: number, hue: Hue) {
+    const { x, y, z } = front();
+    const w = z * span;
+    const side = k % 2 ? -1 : 1;
+    for (const s of [-1, 1]) {
+      put('hoard', hue, { n: teeth, x: x + w * 0.11 * side, y: y - s * w * 0.37, w, h: w * 0.54, turn: s * side * 12 + (s < 0 ? 180 : 0), to: [x, y - s * w * 0.04], ms: 290, fade: [0.05, 0.57], cover: 1, dry: 0.75 });
+    }
+  }
+  function splitIce(x: number, y: number, z: number) {
+    put('floe', rime, { x, y, w: z, h: z * 0.84, foot: 0.88, ms: 510, grow: [0.23, 1.15], cover: 1, dry: 0.82, fade: [0.02, 0.65] });
+    scatter(16, icicle, rime, x, y, { wide: 142, fast: [500, 1400], big: [32, 92] });
+  }
+  function cleave(s: number, thickness: number) {
+    const { x, y, z } = front();
+    const a: Spot = [x - s * z * 0.48, y - z * 0.55];
+    const b: Spot = [x + s * z * 0.45, y + z * 0.62];
+    for (const rim of [true, false]) flow(rim ? midnight : rime, a, b, thickness * (rim ? 1.6 : 1), { art: 'edge', ms: 350, bow: s * z * 0.12, wipe: 0.29, cover: 1 });
+    scatter(5, cinder, minted, x, y, { dir: s > 0 ? 5 : 165, wide: 95, wait: 50 });
+  }
+  const dragon = {
+    whelp(_b, k) {
+      snapFangs(k, 0.43, minted);
+      scatter(6, scaleBit, minted, front().x, front().y);
+    },
+    kobold(_b, k) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      put('hoard', SLATE, { n: hook, x: x + s * z * 0.22, y: y - z * 0.24, w: z * 0.32, turn: s * 43, to: [x - s * z * 0.1, y + z * 0.19], ms: 210, spin: s * 90, cover: 1 });
+      scatter(4, coins, minted, x, y, { wide: 136 });
+    },
+    chestmaw() {
+      snapFangs(0, 0.72, [0xffe2b4, 0x6a3f22]);
+      scatter(22, coins, minted, front().x, front().y, { big: [24, 66], wait: 70 });
+    },
+    icewolf(_b, k) {
+      snapFangs(k, 0.52, rime);
+      scatter(9, icicle, rime, front().x, front().y);
+    },
+    snowape() {
+      const { x, y, z } = front();
+      put('crack', SLATE, { x, y, w: z * 1.6, h: z, ms: 600, grow: [0.55, 1.2], cover: 1 });
+      for (const s of [-1, 1]) flow(rime, [x, y], [x + s * z, y - z * 0.1], z * 0.21, { art: 'draft', bow: s * z * 0.1 });
+      spray(22, FLAKE, rime, x, y, { wide: 180, fast: [250, 1040] });
+    },
+    iceserpent() {
+      const { x, y, z } = front();
+      snapFangs(0, 0.39, rime);
+      for (const s of [-1, 1]) put('hoard', rime, { n: icicle, x: x + s * z * 0.1, y, w: z * 0.12, h: z * 0.69, turn: s * 12, ms: 310, vy: 420, dry: 0.9, cover: 1 });
+    },
+    relicblade() { cleave(1, 92); },
+    frozenknight() {
+      const { x, y, z } = front();
+      cleave(-1, 130);
+      splitIce(x, y + z * 0.36, z * 0.8);
+    },
+    wyrmkeeper(b) {
+      const { x, y, z } = front();
+      flow(minted, [b.x - b.w * 0.15, b.y - b.h * 0.35], [x, y + z * 0.38], z * 0.23, { art: 'jets', bow: z * 0.16, wipe: 0.25 });
+      scatter(12, cinder, minted, x, y, { wait: 90 });
+    },
+    slayer() {
+      cleave(-1, 68);
+      const { x, y, z } = front();
+      flow(SLATE, [x - z * 0.53, y + z * 0.18], [x + z * 0.64, y - z * 0.18], 98, { art: 'edge', wait: 100, wipe: 0.2, ms: 350 });
+    },
+    wyvern() {
+      const { x, y, z } = front();
+      for (const s of [-1, 1]) put('hoard', rime, { n: hook, x: x + s * 0.12 * z, y, w: z * 0.46, h: z * 0.68, vy: 420, turn: s * 17, ms: 340, wait: s > 0 ? 60 : 0, flip: s > 0, dry: 0.8, cover: 1 });
+    },
+    frostgiant() {
+      const { x, y, z } = front();
+      splitIce(x, y + z * 0.25, z * 0.76);
+    },
+    blackdragon(_b, k) {
+      const { x, y, z } = front();
+      const s = k % 2 ? -1 : 1;
+      for (const rim of [true, false]) put('rake3', rim ? midnight : minted, { x: x + s * z * 0.08, y, w: (rim ? 1.08 : 1) * z * (k ? 0.78 : 0.63), h: z * (k ? 1.22 : 1), turn: k ? 13 : -6, flip: !!k, ms: 330, down: true, wipe: 0.3, cover: 1, fade: [0, 0.6], dry: 0.9 });
+      scatter(12, cinder, scalesplit, x, y, { dir: s * 40 + 90, wide: 90, wait: 65 });
+    },
+  } satisfies Record<string, Swoop>;
+  const lair = {
+    drawSword(c: Box, b: Box, many: boolean) {
+      const start: Spot = [c.x, c.y - c.h * 0.4];
+      flow(SLATE, start, [b.x, b.y], 42, { art: 'edge', ms: 190, wipe: 0.54 });
+      if (many) flow(rime, [b.x - b.w * 0.46, b.y - 54], [b.x + b.w * 0.37, b.y + 72], 65, { art: 'edge', ms: 240, bow: 28, a: 0.7 });
+    },
+    // 연달아 베어도 흰 빛이 쌓이지 않게 한 획씩 지운다.
+    slash(b: Box, n: number, last: boolean) {
+      const w = Math.min(full() * 0.91, size(b) * 1.68);
+      const s = n % 2 ? -1 : 1;
+      const cross = (d: number, wait: number) => {
+        const start: Spot = [b.x - d * w * 0.54, b.y + w * 0.28];
+        const end: Spot = [b.x + d * w * 0.5, b.y - w * (n ? 0.4 : 0.22)];
+        flow(rime, start, end, w * (last ? 0.18 : 0.13), { art: 'edge', ms: last ? 340 : 240, wait, bow: d * w * 0.09, wipe: 0.33, cover: 1 });
+      };
+      cross(s, 0);
+      if (last) cross(-s, 76);
+      boom(rime, b.x, b.y, w * (last ? 0.58 : 0.34), { ms: 240, a: 0.72 });
+      spray(8, STREAK, rime, b.x, b.y, { dir: s > 0 ? -22 : -152, along: true, wide: 58, fast: [320, 910] });
+    },
+    struck(b: Box, ice: boolean, reverse: boolean) {
+      if (ice) scatter(9, icicle, rime, b.x, b.y);
+      if (reverse) {
+        scatter(13, scaleBit, scalesplit, b.x, b.y, { wide: 246, fast: [340, 1120] });
+        flare(scalesplit, b.x, b.y, b.w * 1.9, { ms: 230 });
+      }
+    },
+    close(b: Box) {
+      const z = size(b);
+      put('curled', SLATE, { x: b.x, y: b.y, w: z * 1.16, ms: 820, spin: -140, grow: [1.42, 0.64], fade: [0.32, 0.24], cover: 1 });
+      scatter(9, scaleBit, SLATE, b.x, b.y, { wait: 620, wide: 174 });
+    },
+    frost(b: Box, to: Box) {
+      flow(rime, [b.x, b.y], [to.x, to.y], 98, { art: 'draft', bow: -70, wipe: 0.64, ms: 540 });
+      scatter(8, icicle, rime, to.x, to.y - to.h * 0.46, { wait: 300, big: [16, 42] });
+    },
+    wings() {
+      const { W, floor } = view();
+      for (const [beat, delay] of [180, 550].entries()) {
+        for (const s of [-1, 1]) {
+          const x = W * (0.5 + s * 0.44);
+          const y = floor * (beat ? 0.81 : 0.64);
+          const left = s < 0;
+          flow(rime, [x, floor * (left ? 0.22 : 0.14)], [W * (left ? 0.6 : 0.24), y], floor * (beat ? 0.28 : 0.19), { art: 'draft', wait: delay - (left ? 120 : 62), ms: left ? 490 : 415, bow: -s * floor * (left ? 0.24 : 0.16), wipe: 0.32, cover: 1 });
+          scatter(beat ? 13 : 6, coins, minted, W - x, y, { dir: s * 42 - 90, wide: 99, wait: delay, big: [24, 72], fast: [420, 1440] });
+        }
+        drift(28, FLAKE, rime, { x: W / 2, y: floor * 0.22, w: W, h: floor * 0.6 }, { vy: [290, 700], vx: [-270, 340], big: [9, 35], wait: delay, late: 160 });
+      }
+    },
+    plunge(b: Box) {
+      const { x, y, z } = front();
+      flow(rime, [b.x + z * 0.33, -z * 0.2], [x, y + z * 0.26], z * 0.23, { art: 'draft', wait: 285, ms: 450, wipe: 0.5 });
+      scatter(16, icicle, rime, x, y, { wait: 500, wide: 210, fast: [400, 1320] });
+    },
+    inhale(b: Box) {
+      // 입가로 금빛 재가 빨려든다.
+      for (let i = 0; i < 18; i++) {
+        const d = full() * rnd(0.14, 0.43);
+        const a = rnd(0.1, 3.8);
+        put('hoard', minted, { n: cinder, x: b.x + Math.cos(a) * d, y: b.y + Math.sin(a) * d, w: rnd(11, 32), ms: rnd(410, 610), wait: rnd(0, 160), to: [b.x, b.y], pull: true, bow: d * 0.31, spin: 180, fade: [0.25, 0.12] });
+      }
+      shade(b.x, b.y, b.w * 0.56, b.h * 0.55, { hue: midnight, ms: 790 });
+    },
+    breath(b: Box) {
+      const { W, floor } = view();
+      const { x, y } = b;
+      // 입에서 한 줄기로 뻗다가 가까이서 갈라진다. 앞쪽의 금빛 재가 마지막까지 남는다.
+      for (const [i, side] of [0, 1, -1].entries()) {
+        const wait = i * 95;
+        const end = W * (0.48 + side * 0.52);
+        flow(midnight, [x, y], [end, floor * 1.25], W * (i ? 0.78 : 0.52), { art: 'soot', wait, ms: 1460, bow: side * floor * 0.14, wipe: 0.15, cover: 1 });
+        put('plume', i ? midnight : [0x43404a, 0x08090e], { x: end, y: floor * 0.55, w: W * (i ? 1.14 : 1.55), h: floor * 1.42, ms: 1720, wait: wait + 85, grow: [0.38, 1.22], spin: side * 16, flip: side === 1, vy: 58, fade: [0.12, 0.58], cover: 1, dry: 0.42 });
+      }
+      drift(43, cinder, minted, { x: W / 2, y: floor * 0.43, w: W, h: floor * 0.84 }, { art: 'hoard', vx: [-220, 260], vy: [42, 280], wait: 120, late: 860, ms: [620, 1080], big: [9, 42], spin: 240 });
+    },
+    charge(b: Box) {
+      drift(12, cinder, minted, { ...b, w: b.w * 0.6 }, { art: 'hoard', vy: [-390, -150], big: [12, 42] });
+      put('jets', minted, { x: b.x, y: b.y, w: b.h, h: b.w * 0.5, turn: -90, ms: 520, wipe: 0.58 });
+    },
+    fallen(b: Box, ice: boolean, lord: boolean) {
+      const z = size(b);
+      const y = footOf(b);
+      smoke(midnight, b.x, y - z * 0.18, z * 1.22, { ms: 910, a: 0.8, cover: 1, vy: -80 });
+      scatter(lord ? 24 : 12, ice ? icicle : scaleBit, ice ? rime : SLATE, b.x, b.y, { wide: 210 });
+      if (lord) {
+        drift(36, scaleBit, midnight, { ...b, h: b.h * 0.72 }, { art: 'hoard', vy: [40, 250], vx: [-130, 130], g: 750, spin: 240, big: [20, 72], late: 540 });
+        for (const s of [-1, 1]) scatter(24, coins, minted, b.x + s * b.w * 0.15, y, { wait: 570, dir: -90 + s * 42, wide: 95, fast: [460, 1220], big: [18, 62] });
+      }
+    },
+    landed() {
+      const { W, floor } = view();
+      for (const s of [-1, 1]) scatter(12, coins, minted, W * (0.5 + s * 0.22), floor * 0.94, { dir: -90 + s * 47, wide: 94, fast: [270, 940], big: [16, 54] });
+    },
+  };
+
+
+  // ── 열기가 있는 곳. 큰 덩이는 검게, 틈으로 흐르는 용암만 밝게 둔다. ──
+  const magma: Hue = [0xffdf86, 0xe02705];
+  const crust: Hue = [0x64382d, 0x120e11];
+  const coals: Hue = [0xff6322, 0x600e09];
+  const obsidian: Hue = [0xb4aba7, 0x19151a];
+  const sparks = (x: number, y: number, count: number, wait = 0, width = 0) => {
+    spray(count, 2, magma, x, y, { art: 'cinders', fast: [230, 1080], wide: 145, big: [10, 38], g: 1080, wait, from: width, along: true });
+  };
+  const rockfall = (x: number, y: number, n: number, z: number, wait = 0) => spray(n, [1, 5], crust, x, y, { art: 'cinders', wide: 152, fast: [280, 1260], g: 1550, ms: [480, 1040], big: [z * 0.36, z], cover: 1, wait });
+  const vent = (x: number, y: number, w: number, h: number, ms: number, wait = 0, turn = 0) => {
+    const base = { x, y, ms, wait, turn, foot: 0.92, grow: [0.35, 1.18] as [number, number], fade: [0.05, 0.55] as [number, number], dry: 0.55, cover: 1 };
+    put('lavajet', crust, { ...base, w: w * 1.18, h: h * 1.14 });
+    put('lavajet', coals, { ...base, w, h, flip: true });
+    put('lavajet', magma, { ...base, w: w * 0.57, h: h * 0.77 });
+  };
+  const smokeUp = (x: number, y: number, z: number, ms: number, wait = 0) => put('ashplume', ASHES, { x, y, w: z, h: z * 1.24, foot: 0.92, ms, wait, vy: -z * 0.31, grow: [0.45, 1.12], cover: 1, a: 0.84, dry: 0.48, fade: [0.16, 0.6] });
+  const caldera = {
+    change(b: Box, cool: boolean) {
+      if (cool) smokeUp(b.x, b.y + 5, 87, 510);
+      else sparks(b.x, b.y, 9);
+    },
+    gather(b: Box) {
+      smokeUp(b.x, b.y + b.h * 0.42, Math.min(280, b.w * 0.85), 560);
+      sparks(b.x, b.y + b.h * 0.26, 13, 60, b.w * 0.27);
+    },
+    stoke(b: Box) {
+      const { W, floor } = view();
+      const z = Math.min(W * 0.64, floor * 0.66);
+      flow(coals, [b.x, b.y], [W / 2, floor + 24], z * 0.58, { art: 'firegust', ms: 620, bow: b.x < W / 2 ? -68 : 68, wipe: 0.54, cover: 1 });
+      sparks(W / 2, floor, 28, 310, z * 0.31);
+      vent(W / 2, floor + 12, z * 1.25, z * 0.64, 500, 320);
+    },
+    chips(b: Box) {
+      rockfall(b.x, b.y, 9, 42);
+      sparks(b.x, b.y, 9);
+    },
+    rumble() {
+      const { W, floor } = view();
+      shade(W / 2, floor * 0.54, W * 1.6, floor * 1.7, { hue: crust, ms: 1120, a: 0.84 });
+      put('fault', magma, { x: W * 0.5, y: floor * 0.9, w: W * 1.24, h: floor * 0.36, ms: 880, wait: 40, wipe: 0.55, cover: 1 });
+      sparks(W / 2, floor * 0.93, 30, 225, W * 0.43);
+    },
+    burst() {
+      const { W, floor } = view();
+      for (const [u, z, wait, turn] of [
+        [0.48, 1.46, 0, -6],
+        [0.14, 0.93, 68, 18],
+        [0.83, 1.18, 107, -21],
+      ]) {
+        const x = W * u;
+        vent(x, floor, W * 0.85, floor * z, 850, wait, turn);
+        rockfall(x, floor * 0.68, 14, Math.min(W * 0.19, 124), wait);
+        sparks(x, floor * 0.45, 19, wait, W * 0.22);
+        smokeUp(x, floor, Math.min(W, floor) * 0.68, 900, wait + 220);
+      }
+    },
+    bolt(all: boolean) {
+      const { W, floor } = view();
+      for (const [u, wait] of all
+        ? [
+            [0.31, 0],
+            [0.66, 58],
+            [0.86, 92],
+          ]
+        : [[0.49, 0]]) {
+        const x = W * u;
+        put('drybolt', [0xfffef5, 0x918887], { x, y: floor * 0.37, w: W * (all ? 0.51 : 0.77), h: floor * 1.19, ms: 124, wait, wipe: 0.14, down: true, cover: 1, flip: u < 0.5 });
+        rockfall(x, floor * 0.83, 8, 55, wait);
+        smokeUp(x, floor * 0.88, floor * 0.44, 500, wait);
+      }
+    },
+    wings(b: Box, big: boolean) {
+      const { W, floor } = view();
+      const z = Math.max(b.w * 0.92, W * 0.79);
+      for (const s of [-1, 1]) {
+        const x = b.x + s * z * 0.38;
+        for (const [n, hue] of [coals, crust].entries()) {
+          put('coalwing', hue, {
+            x,
+            y: b.y + floor * 0.14,
+            w: z,
+            h: floor * (0.98 - n * 0.06),
+            foot: 0.77,
+            turn: s * (big ? 32 : 55),
+            spin: -s * (big ? 55 : 120),
+            flip: s < 0,
+            wait: s < 0 ? 30 : 0,
+            ms: big ? 1030 : 660,
+            grow: [0.4, 1.38],
+            fade: [0.18, 0.36],
+            cover: 1,
+            dry: 0.35,
+          });
+        }
+        sparks(x, b.y, 17, 180, b.h * 0.33);
+      }
+      if (big) {
+        // 0.8초에 첫 불깃이 꽂히고 1.5초까지 앞뒤로 갈라져 비스듬히 쏟아진다.
+        for (const [u, v1, lag, size] of [
+          [0.51, 0.86, 0, 0.81],
+          [0.18, 0.72, 84, 0.47],
+          [0.86, 0.79, 167, 0.65],
+          [0.66, 0.95, 304, 0.86],
+          [0.35, 0.82, 346, 0.55],
+          [0.06, 0.88, 516, 0.78],
+          [0.94, 0.62, 590, 0.41],
+          [0.42, 0.98, 689, 1.03],
+        ]) {
+          const x = W * u,
+            y = floor * v1,
+            h = floor * size,
+            turn = 8 + u * 26;
+          for (const [n, hue] of [magma, crust].entries()) {
+            const pin = { n: 0, w: h * (0.8 - n * 0.12), h: h * (1 - n * 0.06), turn, foot: 0.93, cover: 1 };
+            put('cinders', hue, { ...pin, x: x + floor * 0.38, y: -30, ms: 190, wait: 610 + lag, to: [x, y], pull: true, fade: [0.04, 0.02] });
+            put('cinders', hue, { ...pin, x, y, ms: 510, wait: 798 + lag, fade: [0.01, 0.62], dry: 0.66, vy: 35 });
+          }
+          sparks(x, y, 9, 800 + lag);
+          rockfall(x, y, 4, 43, 800 + lag);
+        }
+      }
+    },
+    impact(big: boolean) {
+      const { W, floor } = view();
+      if (big) return rockfall(W * 0.5, floor * 0.88, 17, 90);
+      for (const [h, t, z] of [
+        [0.46, 0, 0.58],
+        [0.68, 62, 0.38],
+        [0.28, 144, 0.72],
+      ]) {
+        flow(coals, [-W * 0.23, floor * (h + 0.36)], [W * 1.24, floor * h], floor * z, { art: 'firegust', wait: t, bow: -floor * 0.32, ms: 720, wipe: 0.45, cover: 1 });
+        flow(magma, [-W * 0.16, floor * (h + 0.34)], [W * 1.18, floor * h], floor * z * 0.55, { art: 'firegust', wait: t + 35, bow: -floor * 0.26, ms: 590, wipe: 0.42, cover: 1 });
+      }
+      sparks(W / 2, floor * 0.64, 40, 0, W * 0.46);
+    },
+    crumble(b: Box, lord: boolean) {
+      const { floor } = view();
+      const count = lord ? 7 : 2;
+      for (let j = 0; j < count; j++) {
+        const y = b.y + b.h * (j / count - 0.36);
+        const wait = (lord ? 180 : 115) * j;
+        spray(lord ? 26 : 10, [FLAKE, ASH], ASHES, b.x, y, { from: b.w * 0.4, dir: 24, wide: 110, fast: [65, 430], big: [12, 53], wait, g: 280 });
+        smokeUp(b.x + rnd(-0.24, 0.24) * b.w, y + 44, b.h * 0.52, 680, wait);
+      }
+      if (lord) put('cinders', magma, { n: 0, x: b.x, y: b.y, w: 126, h: 136, turn: -50, spin: -33, wait: 740, ms: 1850, to: [b.x - b.w * 0.08, floor * 0.87], bow: 82, cover: 1, fade: [0.16, 0.32] });
+    },
+  };
+  const volcano = {
+    cinderhound(_b, k) {
+      const { x, y, z } = front();
+      for (const s of [-1, 1]) put('cinders', magma, { n: 3, x: x + (k ? 1 : -1) * z * 0.11, y: y + s * z * 0.1, w: z * 0.53, h: z * 0.45, turn: (s > 0 ? 180 : 0) + k * 28, ms: 300, vy: -s * 310, cover: 1, dry: 0.5 });
+      sparks(x, y, 15);
+    },
+    sparkflock(b, k) {
+      const { x, y, z } = front();
+      for (let i = 0; i < 9; i++) put('cinders', magma, { n: 2, x: b.x, y: b.y, w: rnd(36, 89), h: z * 0.36, to: [x + rnd(-0.42, 0.42) * z, y + rnd(-0.26, 0.45) * z], bow: rnd(-124, 124), wait: i * 12, ms: 320, turn: k * 37, cover: 1 });
+    },
+    magmacrab() {
+      const { x, y, z } = front();
+      for (const s of [-1, 1]) put('firesickle', coals, { x: x + s * z * 0.19, y, w: z * 0.63, h: z * 0.9, vx: -s * 810, drag: 4, flip: s < 0, ms: 420, wait: s < 0 ? 0 : 65, turn: s * 19, cover: 1, dry: 0.5 });
+      rockfall(x, y, 14, 53, 110);
+    },
+    lavaslug(b) {
+      const { x, y, z } = front();
+      flow(magma, [b.x, b.y], [x, y + z * 0.43], z * 0.36, { art: 'firegust', ms: 530, wipe: 0.42, cover: 1, bow: 93 });
+      vent(x, y + z * 0.4, z * 0.8, z * 0.46, 420, 115);
+    },
+    glassblade() {
+      const { x, y, z } = front();
+      flow(obsidian, [x + z * 0.44, y - z * 0.59], [x - z * 0.31, y + z * 0.58], z * 0.31, { art: 'basaltblade', ms: 330, wipe: 0.28, cover: 1 });
+      spray(14, 4, obsidian, x, y, { art: 'cinders', big: [34, 121], cover: 1 });
+    },
+    smokewraith(_b, k) {
+      const { x, y, z } = front();
+      const s = k ? 1 : -1;
+      flow(ASHES, [x + s * z * 0.52, y + z * 0.45], [x - s * z * 0.63, y - z * 0.35], z * 0.57, { art: 'ashgust', ms: 540, wipe: 0.5, bow: s * 154, cover: 1 });
+      smokeUp(x, y + z * 0.3, z * 0.72, 510);
+    },
+    basaltape() {
+      const { x, y, z } = front();
+      put('cinders', obsidian, { n: 5, x, y: y - z * 0.23, w: z * 0.73, h: z * 0.7, vy: 920, spin: 76, ms: 450, cover: 1, dry: 0.52 });
+      rockfall(x, y + z * 0.3, 21, 87, 110);
+    },
+    ashwalker(b) {
+      const { x, y, z } = front();
+      flow(ASHES, [b.x, b.y], [x, y + z * 0.39], z * 0.45, { art: 'ashgust', bow: 134, ms: 540, wipe: 0.35, cover: 1 });
+      spray(18, 4, obsidian, x, y, { art: 'cinders', wide: 81, dir: 85, big: [36, 95] });
+    },
+    emberdancer(_b, k) {
+      const { x, y, z } = front();
+      put('firesickle', magma, { x, y, w: z * 0.78, h: z * 0.69, turn: k * 97, spin: 390, flip: k % 2 === 1, ms: 345, wipe: 0.28, cover: 1 });
+      sparks(x, y, 13);
+    },
+    boltcatcher() {
+      caldera.bolt(false);
+    },
+    lavagiant() {
+      const { x, y, z } = front();
+      put('cinders', coals, { n: 5, x, y, w: z * 0.81, h: z * 0.92, ms: 420, turn: 25, vy: 630, cover: 1, dry: 0.41 });
+      vent(x, y + z * 0.43, z * 1.2, z * 0.98, 630, 88);
+      rockfall(x, y, 22, 96, 90);
+    },
+    thunderbeast(_b, k) {
+      const { x, y, z } = front();
+      put('taloncut', obsidian, { x, y, w: z * 0.79, h: z * 0.7, ms: 290, turn: k ? 68 : -18, flip: !!k, down: true, wipe: 0.33, cover: 1 });
+      smokeUp(x, y + z * 0.41, z * 0.43, 480);
+    },
+    phoenix(_b, k) {
+      const { x, y, z } = front();
+      put('taloncut', magma, { x: x + (k ? 1 : -1) * z * 0.11, y, w: z * 0.89, h: z * (k ? 0.83 : 1), ms: 340, turn: k ? 18 : -8, flip: !!k, down: true, wipe: 0.29, cover: 1, dry: 0.46 });
+      sparks(x, y, 20, 72, z * 0.23);
+    },
+  } satisfies Record<string, Swoop>;
+
   // ── 모래늪이 있는 곳의 적(art.ts bone) ──
   const rubble = (n: number, bit: number | readonly number[], hue: Hue, x: number, y: number, o: Parameters<typeof spray>[5] = {}) => spray(n, bit, hue, x, y, { art: 'oddment', big: [20, 54], ms: [440, 900], g: 1500, cover: 0.95, ...o });
   /** 굵은 모래 알갱이가 튄다. 뿌옇지 않게 덩이와 알갱이로 */
@@ -4242,6 +4640,8 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   };
 
   return {
+    dragon: dragon as Record<keyof typeof dragon, Swoop>, lair,
+    volcano: volcano as Record<string, Swoop>, caldera,
     bone: bone as Record<keyof typeof bone, Swoop>, boneall: boneall as Record<keyof typeof boneall, Swoop>, waste,
     castle: castle as Record<keyof typeof castle, Swoop>, castleall: castleall as Record<keyof typeof castleall, Swoop>, parlor,
     hell: hell as Record<keyof typeof hell, Swoop>, hellall: hellall as Record<keyof typeof hellall, Swoop>, judge,
