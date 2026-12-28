@@ -1,7 +1,7 @@
 import type { HillLookId } from '../../art/hillLook';
 import type { SpriteName } from '../../art/sprites';
 import type { HillMap } from '../hillMaps';
-import type { CaveWater, CityYard, Outland } from '../outland';
+import type { CaveWater, CityYard, IceDen, Outland } from '../outland';
 
 /** 같은 그림을 여러 칸에 세운다. */
 export const at = (sprite: SpriteName, ...cells: readonly (readonly [number, number])[]) => cells.map(([x, y]) => ({ sprite, x, y }));
@@ -190,6 +190,21 @@ export function ward(name: string, { seed, walls, ways, chains, bridge, ...data 
     exits: [],
     ...data,
     outland: { fog: 0x1a0d10, woods: [], brush: [], sky: true, still: { city: { walls, ways, chains, bridge } }, seed },
+  };
+}
+
+/** 얼어붙은 산속 굴의 작은 맵 하나: 해가 없고 맵 밖은 찬 안개가 고인 얼음 틈이다. 굴벽(walls)은 뒤에 오는 변만 높이 선다. */
+export function frozen(name: string, { seed, walls, open, steam, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'built' | 'props' | 'trees' | 'tall' | 'hues' | 'run'> & { seed: number } & IceDen): HillMap {
+  return {
+    info: { name, color: 0x3a4a60, accent: 0xd8c48c, background: '#0a111c', links: {} },
+    look: 'dragon',
+    snowless: true,
+    sunless: true,
+    offMap: true,
+    pathHalf: 1,
+    exits: [],
+    ...data,
+    outland: { fog: 0x0a111c, woods: [], brush: [], sky: true, still: { den: { walls, ...(open && { open }), ...(steam && { steam }) } }, seed },
   };
 }
 

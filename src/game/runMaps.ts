@@ -8,6 +8,7 @@ import { RUN_CLOUD } from './run/cloud';
 import { RUN_STAR } from './run/star';
 import { RUN_ABYSS } from './run/abyss';
 import { RUN_CAVE } from './run/cave';
+import { RUN_DRAGON } from './run/dragon';
 import { RUN_HELL } from './run/hell';
 
 /**
@@ -15,7 +16,7 @@ import { RUN_HELL } from './run/hell';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_HELL };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_HELL, ...RUN_DRAGON };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -125,6 +126,14 @@ export interface RunSpots {
   doze?: { at: RunCell; sprite: RunThing['sprite']; awake: RunThing['sprite']; path: readonly RunCell[] };
   /** 상자 셋과 같은 차례의 돌향로 셋(맵의 trees에 서 있다) */
   smoke?: { censers: readonly RunCell[] };
+  /** 매끈한 얼음판의 네모(맵의 built)와 그 위를 곧게 지나는 칸들(들머리에서 가까운 끝부터). 끝 너머는 벽이나 막는 물건이라 떨어지지 않는다 */
+  slide?: { sheet: readonly [x0: number, y0: number, x1: number, y1: number]; run: readonly RunCell[] };
+  /** 큰 쇠뇌(위쪽 귀퉁이)와 시위를 거는 사람이 서는 칸, 화살이 지나는 칸들(쇠뇌에서 강적까지 곧은 한 줄), 강적의 칸 */
+  ballista?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; line: readonly RunCell[]; hit: RunCell };
+  /** 큰 알이 놓인 칸과 그림, 미는 사람이 처음 서는 칸, 알이 굴러 돌화로 앞까지 가는 칸들, 돌화로(두 칸 × 두 칸의 위쪽 귀퉁이), 얼음에 갇힌 상자의 그림(상자의 자리는 chests) */
+  hatch?: { egg: RunCell; sprite: RunThing['sprite']; stand: RunCell; path: readonly RunCell[]; hearth: RunCell; ice: RunThing['sprite'] };
+  /** 서리 낀 얼음 덩이 셋(두 칸 × 두 칸의 위쪽 귀퉁이)과 앞에 다가서는 칸. 상자의 자리(chests)는 덩이마다 하나씩 같은 차례다 */
+  frost?: { blocks: readonly { at: RunCell; stand: RunCell }[]; sprite: RunThing['sprite'] };
   /** 떠다니는 불빛이 처음 떠 있는 칸(물 위) */
   wisp?: { rest: RunCell };
 }

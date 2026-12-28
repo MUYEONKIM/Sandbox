@@ -247,6 +247,7 @@ import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
 import { CaveDrip } from './caveDrip';
 import { HellAir } from './hellAir';
+import { DenAir } from './denAir';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -1009,6 +1010,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly caveDrip = new CaveDrip(this);
   /** 담으로 둘린 잿빛 마당에 내리는 재와 하늘에서 드리운 사슬(hellAir.ts) */
   private readonly hellAir = new HellAir(this);
+  /** 얼음 굴의 찬 안개, 반짝이는 금화, 입김(denAir.ts) */
+  private readonly denAir = new DenAir({ scene: this, people: () => [this.me, ...this.others.values(), ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)].map((avatar) => avatar.sprite) });
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
   private glows!: Lights;
   /** 바깥 맵의 KST 시간대 밝기 */
@@ -3938,6 +3941,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.caveDrip.enter(data, hill, (image) => this.mapImages.push(image));
     this.hellAir.enter(data, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.hellAir.relayout());
+    this.denAir.enter(data, hill, (image) => this.mapImages.push(image));
+    this.viewRelayout.push(() => this.denAir.relayout());
   }
 
   private showAbyssSea(data: HillMap) {
@@ -5514,6 +5519,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.abyssSea.leave();
     this.caveDrip.leave();
     this.hellAir.leave();
+    this.denAir.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
@@ -7254,6 +7260,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.abyssSea.update(time);
     this.caveDrip.update(time);
     this.hellAir.update(time);
+    this.denAir.update(time);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;

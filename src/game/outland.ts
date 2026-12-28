@@ -69,6 +69,18 @@ export interface CityYard {
   bridge?: true;
 }
 
+/** 굴벽 하나: 방의 side 쪽 변(칸 금 at)을 따라 from에서 to까지 선다. high는 높이(px), gold는 벽에 기대어 쌓인 금화 언덕 [변을 따라 잰 가운데(칸), 반너비(칸), 높이(px), 한쪽으로 흘러내린 정도(-1~1)] */
+export type IceWall = Omit<CaveWall, 'marks'> & { gold?: readonly (readonly [t: number, half: number, high: number, lean?: number])[] };
+
+/** 별 대신 찬 안개가 고인 깊은 얼음 틈이다(art/iceDen.ts, 움직임은 game/denAir.ts) */
+export interface IceDen {
+  walls: readonly IceWall[];
+  /** 김이 느리게 오르는 칸들 */
+  steam?: readonly (readonly [x: number, y: number])[];
+  /** 위가 뚫려 눈이 드문드문 내리는 자리 [칸 x, 칸 y, 반지름] */
+  open?: readonly [x: number, y: number, r: number];
+}
+
 export interface Outland {
   /** 멀리 흐려지는 안개. 그림 밖(카메라 바탕)도 이 색이다. */
   fog: number;
@@ -109,7 +121,7 @@ export interface Outland {
    * sky와 함께 쓴다. 구름 대신 거울처럼 잔잔한 검은 물이 0단 높이로 깔리고 별과 바닥판과 물건이 비친다(art/stillSea.ts, 겉모습은 slab).
    * eclipse는 물에 비친 개기일식의 가운데 칸과 반지름(칸), thick은 별이 더 촘촘히 비친 물이다.
    */
-  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; city?: CityYard };
+  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; city?: CityYard; den?: IceDen };
   /** sky와 함께 쓴다. 구름 대신 물속 골짜기가 층층이 꺼져 내려간다(art/abyssDeep.ts, 겉모습은 slab). ruins는 턱에 서는 물건들(그림, 칸의 너비와 깊이, 나오는 비율), steep은 턱 없이 바로 꺼지는 쪽 */
   deep?: { ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; steep?: OutlandSide; /** 옥빛이 희미하게 새는 검은 구덩이 [칸 x, 칸 y, 반지름] */ pit?: readonly [x: number, y: number, r: number]; /** 공기가 찬 자리 [칸 x, 칸 y, 반지름]: 둘레에 옅은 테가 보인다(game/abyssSea.ts) */ air?: readonly [x: number, y: number, r: number] };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
