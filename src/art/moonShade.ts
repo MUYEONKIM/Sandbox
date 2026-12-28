@@ -8,7 +8,7 @@ import { hasSprite, spritePixels, type SpriteName } from './sprites';
  */
 /** 그림자가 눕는 쪽(월드 칸, 길이 1)과 높이 1px마다 길어지는 칸 */
 export const MOON = { x: 0.96, y: 0.28 } as const;
-export const MOON_LONG = 0.062;
+export const MOON_LONG = 0.055;
 /** 한 칸을 나눈 수와 맵 둘레로 셈하는 칸 */
 const FINE = 16;
 const PAD = 30;
@@ -55,17 +55,30 @@ export class MoonField {
     const cx = x + w / 2;
     const cy = y + d / 2;
     // 그림에서 오른쪽으로 1px 가면 땅에서 가는 만큼
-    const side = w > d ? { x: 1 / 16, y: 0 } : d > w ? { x: 0, y: -1 / 16 } : { x: MOON.y / 20, y: -MOON.x / 20 };
+    const side = w > d ? { x: 1 / 16, y: 0 } : d > w ? { x: 0, y: -1 / 16 } : { x: MOON.y / 26, y: -MOON.x / 26 };
     const tilt = w > d ? 0.5 : d > w ? -0.5 : 0;
     const base = art.height - (w + d) * 4;
+    // 밑동의 뒤쪽은 둥글다: 그림자가 반듯하게 잘려 시작하지 않는다.
+    let left = art.width;
+    let right = 0;
+    for (let j = Math.max(0, Math.floor(base) - 6); j < art.height; j++) {
+      for (let i = 0; i < art.width; i++) {
+        if (art.data[(i + j * art.width) * 4 + 3] < 128) continue;
+        left = Math.min(left, i);
+        right = Math.max(right, i);
+      }
+    }
+    const half = Math.max(1, (right - left) / 2);
     for (let i = 0; i < art.width; i++) {
       const dx = i + 0.5 - art.width / 2;
       const col = flip ? art.width - 1 - i : i;
       const foot = base + dx * tilt;
+      const at = (col - (left + right) / 2) / half;
+      const round = tilt ? 0 : (Math.sqrt(Math.max(0, 1 - at * at)) - 0.7) * (half / 28);
       for (let j = 0; j < art.height; j++) {
         if (art.data[(col + j * art.width) * 4 + 3] < 128) continue;
         const high = Math.max(0, foot - j);
-        const long = high * MOON_LONG;
+        const long = high * MOON_LONG - round * Math.max(0, 1 - high / 40);
         this.put(cx + side.x * dx + MOON.x * long, cy + side.y * dx + MOON.y * long, 255 - Math.min(120, high * 0.9));
       }
     }
