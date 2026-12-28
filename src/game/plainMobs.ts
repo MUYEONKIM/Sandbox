@@ -32,8 +32,10 @@ const REST_CHANCE = 0.22;
 const TOUCH = 0.58;
 /** 이 높이부터 큰 것(강적, 군주)이고, 몸이 넓은 만큼 멀리서도 닿는다 */
 const BIG_H = 90;
+/** 강적이 이보다 낮은 장은 따로 적는다 */
+const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-hell': 80 };
 const TOUCH_BIG = 1.6;
-const LORD_H = 140;
+const LORD_H = 130;
 const TOUCH_LORD = 2.1;
 /** 새로 나오는 자리는 나에게서 이만큼 떨어진 칸(칸) */
 const CLEAR_OF_ME = 4;
@@ -120,7 +122,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-hell';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -241,9 +243,24 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     bigshadow: [221, 0, 85, 98],
     mammoth: [0, 0, 220, 152],
   },
+  'field-hell': {
+    hellcrow: [280, 133, 51, 52],
+    emberimp: [332, 133, 39, 50],
+    jailer: [62, 133, 58, 66],
+    chainbound: [164, 133, 63, 64],
+    burden: [407, 0, 60, 68],
+    skullheap: [372, 133, 54, 48],
+    cauldron: [228, 133, 51, 54],
+    headless: [0, 133, 61, 68],
+    scribe: [121, 133, 42, 66],
+    reaper: [359, 0, 47, 72],
+    cerberus: [274, 0, 84, 86],
+    executioner: [197, 0, 76, 90],
+    yama: [0, 0, 196, 132],
+  },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, hellcrow: 14, emberimp: 12 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
 const SHADE: Partial<Record<Sheet, number>> = { 'field-cloud': 0xc6d2ec };
 
@@ -898,7 +915,7 @@ export class PlainMobs {
     } : null;
     const ring = flies?.[3]?.loop;
     const loop: Loop | null = ring ? { ...ring, step: Math.max(0, ring.cells.findIndex(([x, y]) => x === tile.x && y === tile.y)) } : null;
-    const big = h >= BIG_H;
+    const big = h >= (BIG_LOW[this.sheet] ?? BIG_H);
     const shadow = big && this.host.soft
       ? scene.add.image(0, 0, bigShadow(scene, Math.round(w * 1.05)))
       : scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (FLOAT[pack.lead] ? 0.42 : big ? 0.7 : 0.8)) / 18));
