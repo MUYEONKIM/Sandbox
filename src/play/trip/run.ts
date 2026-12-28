@@ -1,4 +1,4 @@
-import { tripBlow, tripCalls, tripCanItem, tripCanUse, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripReach, tripRewinds, tripSkill, tripSky, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripAgain, tripBlow, tripCalls, tripCanItem, tripCanUse, tripEcho, tripEchoes, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripPress, tripPressed, tripReach, tripRewinds, tripSkill, tripSky, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -158,9 +158,13 @@ export class TripRun {
     const s = this.state;
     return s?.fight?.wind ? { now: s.fight.wind, next: tripNextWind(this.rules, s), pct: this.rules.steps[s.step].wind ?? 0 } : null;
   }
-  /** 우리 피해 n에 이번 차례의 바람을 셈한 값 */
+  /** 우리 피해 n에 이번 차례의 바람과 수압을 셈한 값 */
   gust(n: number) {
-    return this.state ? tripGust(this.rules, this.state, n, 'tail') : n;
+    return this.state ? tripPressed(this.state, tripGust(this.rules, this.state, n, 'tail')) : n;
+  }
+  /** 수압: 이번 차례, 다음 차례, 적이 예고한 deepen까지 셈한 다음 차례, 끝(모두 늘어나는 백분율)과 올리게 될 적들. 수압이 없는 판이면 null */
+  press() {
+    return this.state ? tripPress(this.rules, this.state) : null;
   }
   /** i번 적에게 모인 빛과 아직 남기지 않은 사람. 겹빛이 없는 판이면 null */
   glow(i: number) {
@@ -195,6 +199,14 @@ export class TripRun {
   rewinds() {
     return this.state ? tripRewinds(this.rules, this.state) : [];
   }
+  /** 메아리: 지금 차례를 마치면 다음 차례의 첫머리에 울릴 것. 울리는 판이 아니면 null, 이번 차례에 쓴 명령이 없으면 last가 null */
+  echo() {
+    return this.state ? tripEcho(this.rules, this.state) : null;
+  }
+  /** 이 기술을 지금 쓰고 차례를 마치면 울릴 것. 쓸 수 없거나 그것으로 이기면 null */
+  echoes(id: string, at?: string) {
+    return this.state ? tripEchoes(this.rules, this.state, id, at) : null;
+  }
   /** i번 적의 찬 칸과 방전의 피해(젖지 않은 사람). 충전하지 않는 적이면 null */
   charge(i: number) {
     const foe = this.state?.fight?.foes[i];
@@ -205,11 +217,15 @@ export class TripRun {
   strike(id: string, i: number) {
     return tripStrike(this.rules, this.s, id, i);
   }
-  /** 할 것이 없는 call, gale, harden, veil, comet, rewind는 힘 올리기로, 갓 갈라진 적은 still로 보인다 */
+  /** 할 것이 없는 call, gale, harden, veil, comet, rewind, deepen은 힘 올리기로, 갓 갈라진 적과 되풀이할 것이 없는 echo는 still로 보인다 */
   moveOf(foe: TripFoe): TripMove {
     const m = this.rules.foes[foe.kind].moves[foe.move];
     if (foe.born) return { t: 'still' };
     if (tripFull(this.rules, foe) && !foe.broken) return { t: 'discharge' };
+    if (m.t === 'echo') {
+      const was = tripAgain(this.rules, foe);
+      return was ? { t: 'echo', as: was.t as 'hit' | 'big' | 'all', hits: was.hits ?? 1 } : { t: 'still' };
+    }
     if (m.t === 'drum' && this.state && tripFoes(this.state).length === 1) return { t: 'up', n: tripGrow(this.rules, this.state, m.n ?? 0) };
     if (m.t === 'comet' || (m.t === 'rewind' && m.ally)) {
       const s = this.state;
@@ -218,6 +234,10 @@ export class TripRun {
     if (m.t === 'veil') {
       const s = this.state;
       return !s || !foe.veil || (m.all && tripFoes(s).some((x) => !x.f.veil)) ? m : { t: 'up', n: tripGrow(this.rules, s, m.up ?? 0) };
+    }
+    if (m.t === 'deepen') {
+      const s = this.state;
+      return !s || foe.broken || tripPress(this.rules, s)?.by.some((i) => s.fight!.foes[i] === foe) ? m : { t: 'up', n: tripGrow(this.rules, s, m.up ?? 0) };
     }
     if (m.t === 'gale' || m.t === 'harden') {
       const { crust } = this.rules.foes[foe.kind];
