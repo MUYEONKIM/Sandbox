@@ -67,15 +67,40 @@ export function noticeText(notice: Notice) {
   return `${josa(notice.killer, '이', '가')} ${josa(notice.victim, '을', '를')} 죽였습니다`;
 }
 
-/** 화면 위쪽 가운데에 잠깐 떴다 사라지는 전체 알림 */
+/** 창의 머리. 이것이 보이는 동안은 알림이 창의 제목과 단추를 덮는다 */
+const HEADS = '.wood-head, .panel-views, .chapter-map-head';
+/** 기다리는 알림이 있을 때만, 창이 닫혔는지 다시 보는 간격 */
+const WAIT_MS = 400;
+
+/** 화면 위쪽 가운데에 잠깐 떴다 사라지는 전체 알림. 창이 열려 있으면 창이 닫힌 뒤에 뜬다(2026-12-29). */
 export class NoticeBar {
   private readonly root: HTMLElement;
+  /** 창이 닫히기를 기다리는 알림. 가장 새것 MAX_NOTICES개만 남긴다 */
+  private waiting: Notice[] = [];
+  private timer = 0;
 
-  constructor(parent: HTMLElement) {
+  constructor(private readonly parent: HTMLElement) {
     this.root = element('notices', parent);
   }
 
   show(notice: Notice) {
+    if (!this.waiting.length && !this.covered()) return this.put(notice);
+    this.waiting = [...this.waiting, notice].slice(-MAX_NOTICES);
+    this.timer ||= window.setInterval(() => {
+      if (this.covered()) return;
+      window.clearInterval(this.timer);
+      this.timer = 0;
+      const ready = this.waiting;
+      this.waiting = [];
+      for (const each of ready) this.put(each);
+    }, WAIT_MS);
+  }
+
+  private covered() {
+    return [...this.parent.querySelectorAll<HTMLElement>(HEADS)].some((head) => head.getClientRects().length > 0);
+  }
+
+  private put(notice: Notice) {
     sound.play('notice');
     const line = element(`notice notice-${notice.kind}`, this.root);
     line.textContent = noticeText(notice);

@@ -3181,7 +3181,7 @@ canvas {
   /* 강조 글자: 사용자가 보낸 미니맵 제목 "아이티공간 7층"의 글자색 */
   --gold: var(--word);
   --text: var(--word);
-  --text-dim: var(--wood);
+  --text-dim: var(--wood-dark);
   --button-text: var(--paper-light);
 }
 

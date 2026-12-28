@@ -55,7 +55,7 @@
   --slot-sunken: var(--paper-edge);
   --gold: var(--wood-dark);
   --text: var(--word);
-  --text-dim: var(--wood);
+  --text-dim: var(--wood-dark);
   --button-text: var(--paper-light);
 }
 
@@ -1295,7 +1295,7 @@
 .weapon-tip {
   --gold: var(--word);
   --text: var(--word);
-  --text-dim: var(--wood);
+  --text-dim: var(--wood-dark);
   padding: 4px 8px 6px;
   color: var(--word);
   background: none;
@@ -1312,7 +1312,7 @@
 }
 
 .weapon-tip-label {
-  color: var(--wood);
+  color: var(--wood-dark);
 }
 
 /* 모험, 광산, 귀환 줄: 아래 막대와 같은 나무 판 */
@@ -1471,5 +1471,18 @@
   #hud .pet-status .pet-head .pet-name {
     font: var(--t-small);
     text-shadow: none;
+  }
+}
+
+/* 입력 칸의 빈 자리 글은 쓴 글과 구별되게 옅은 나무색 */
+#hud ::placeholder {
+  color: var(--wood);
+}
+
+/* 휴대폰: 정보창은 내용만큼, 길면 펴진 막대 바로 위까지 */
+@media (max-width: 620px) and (min-height: 461px) {
+  #hud .info {
+    height: auto;
+    max-height: calc(100vh - var(--bottom-bar) - 107px);
   }
 }
