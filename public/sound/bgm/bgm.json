@@ -185,5 +185,11 @@
     "loopStart": 0.5,
     "loopEnd": 71.257833,
     "lufs": -20.0
+  },
+  "trip_volcano": {
+    "file": "trip_volcano.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 60.427125,
+    "lufs": -20.0
   }
 }
