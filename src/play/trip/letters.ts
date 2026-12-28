@@ -5,7 +5,8 @@ import { sound } from '../../sound/engine';
 import { TRIP_ART as Art } from './art';
 import { ink } from './ink';
 import css from './letters.css?inline';
-import { load, markOf, pictured, sealOf, src, titled, tripKit } from './kit';
+import { called, load, pictured, sealOf, src, titled, tripKit } from './kit';
+import { LETTER_ART } from './letterArt';
 import { paint, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
 
@@ -32,32 +33,41 @@ const store = (key: string, v: string | null) => {
   }
 };
 
-export const envelope = (cls = '') => `<span class="env ${cls}" aria-hidden="true"><i class="bk"></i><i class="fold"></i><i class="edge"></i><i class="flap"></i><span class="wax">${markOf('knot')}</span></span>`;
-const paperOf = (el: HTMLElement) => el.style.setProperty('--paper', `url(${new URL(src('map/paper'), location.href).href})`);
+/** 그림 한 조각. 자리와 크기는 굽는 도구가 쓴 표(letterArt.ts)에서 온다 */
+const part = (name: string, cls = '') => {
+  const [sheet, size, at, [x, y, w, h]] = LETTER_ART[name];
+  return `<i class="lp ${cls}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:var(--img-${sheet}) ${at[0]}% ${at[1]}% / ${size[0]}% ${size[1]}% no-repeat"></i>`;
+};
+/** 끈으로 묶고 봉인한 편지. 너비는 --e */
+export const envelope = () => `<span class="env" aria-hidden="true">${part('shut')}<span class="wax">${part('seal')}</span></span>`;
 const sheetOf = () => {
   const style = document.createElement('style');
   style.textContent = css;
   return style;
 };
 
-/** 등급마다 터지는 것: 흩어지는 조각의 수와 색, 뒤에 번지는 붓 자국. 흰 번쩍임은 어디에도 없다 */
-const BURST: Record<HeroGrade, { bits: number; hues: readonly string[]; ink: string; power: number; sfx: SfxKey }> = {
-  R: { bits: 9, hues: ['#cdae7c', '#a5281c'], ink: '', power: 0.8, sfx: 'equip' },
-  SR: { bits: 16, hues: ['#cdae7c', '#8fb3bd', '#5e8794'], ink: ink('splat', 2, '--c:#24434d'), power: 1.1, sfx: 'equip' },
-  SSR: { bits: 26, hues: ['#e9b04c', '#f08a35', '#cdae7c'], ink: ink('splat', 0, '--c:#6a3413') + ink('splat', 3, '--c:#9c5a1b;transform:scale(.72)'), power: 1.5, sfx: 'forge_success' },
-  UR: { bits: 34, hues: ['#d8452f', '#f08a35', '#ffcf86'], ink: ink('wide', 0, '--c:#4c120d') + ink('wide', 1, '--c:#a3261b;transform:scale(1, .6)'), power: 1.9, sfx: 'forge_success' },
-  UIR: { bits: 42, hues: ['#b78ae0', '#e98ab0', '#ffcf86'], ink: ink('wide', 0, '--c:#2d1838') + ink('claw', 1, '--c:#7a3f86') + ink('wide', 1, '--c:#a34a78;transform:scale(1, .5)'), power: 2.1, sfx: 'forge_success' },
-  SPR: { bits: 54, hues: ['#ffcf86', '#7fc9b8', '#d8452f', '#b78ae0'], ink: ink('splat', 0, '--c:#143c3a') + ink('wide', 0, '--c:#0f2b2c') + ink('claw', 0, '--c:#c98a2e') + ink('wide', 1, '--c:#1f7a70;transform:scale(1, .5)'), power: 2.4, sfx: 'forge_success' },
+/** 등급의 빛은 두 곳에만 있다: 금이 간 봉인 밑(light)과 뒤에 번지는 붓 자국(marks, 높을수록 여러 겹). 흰 번쩍임은 어디에도 없다 */
+const BURST: Record<HeroGrade, { light: string; marks: string; power: number; sfx: SfxKey }> = {
+  R: { light: '#8f5a34', marks: '', power: 0.8, sfx: 'equip' },
+  SR: { light: '#4f8796', marks: ink('splat', 2, '--c:#24434d'), power: 1.1, sfx: 'equip' },
+  SSR: { light: '#d98a2f', marks: ink('splat', 0, '--c:#6a3413') + ink('splat', 3, '--c:#9c5a1b;transform:scale(.72)'), power: 1.5, sfx: 'forge_success' },
+  UR: { light: '#d4452b', marks: ink('wide', 0, '--c:#4c120d') + ink('wide', 1, '--c:#8a241a;transform:scale(1, .6)'), power: 1.9, sfx: 'forge_success' },
+  UIR: { light: '#a660b4', marks: ink('wide', 0, '--c:#2d1838') + ink('claw', 1, '--c:#482b50') + ink('wide', 1, '--c:#6b3350;transform:scale(1, .5)'), power: 2.1, sfx: 'forge_success' },
+  SPR: { light: '#2f9c8c', marks: ink('splat', 0, '--c:#143c3a') + ink('wide', 0, '--c:#0f2b2c') + ink('claw', 0, '--c:#7d5522') + ink('wide', 1, '--c:#1c5650;transform:scale(1, .5)'), power: 2.4, sfx: 'forge_success' },
 };
-const CUTS = ['0 0, 58% 0, 44% 46%, 0 38%', '58% 0, 100% 0, 100% 42%, 44% 46%', '0 38%, 44% 46%, 30% 100%, 0 100%', '44% 46%, 72% 100%, 30% 100%', '44% 46%, 100% 42%, 100% 100%, 72% 100%'];
-const FLY = [[-150, -90, -60], [140, -110, 50], [-130, 120, -44], [14, 170, 30], [160, 90, 70]];
+/** 깨진 봉인의 다섯 조각이 저마다 가운데에서 바깥으로 가는 쪽 */
+const SHARDS = [0, 1, 2, 3, 4].map((i) => {
+  const [x, y, w, h] = LETTER_ART[`bit${i}`][3];
+  const [dx, dy] = [x + w / 2 - 50, y + h / 2 - 50];
+  const far = Math.hypot(dx, dy);
+  return [dx / far, dy / far] as const;
+});
 
 /** 지도에 놓는 편지. 연 적 없는 초대장도, 보다 만 편지도 없으면 null */
 export function mailOn(book: HeroBook, open: () => void): HTMLElement | null {
   const n = book.draw?.invites ?? 0;
   if (!book.draw || (!n && !stored(ASK_KEY))) return null;
   const el = document.createElement('div');
-  paperOf(el);
   el.innerHTML = `<button type="button" class="mail" aria-label="초대장${n ? ` ${n}` : ''}">${envelope().repeat(Math.max(1, Math.min(3, n)))}${n > 1 ? `<b>${n}</b>` : ''}</button>`;
   el.prepend(sheetOf());
   const b = el.querySelector('button')!;
@@ -73,7 +83,6 @@ export function lettersScreen(root: ShadowRoot, R: TripRun, book: HeroBook, clos
   const { name, stand, setMood } = tripKit(R, (id) => book.roster[id]?.name);
   const app = document.createElement('div');
   app.className = 'ltr';
-  paperOf(app);
   root.append(app);
   const off = new AbortController();
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => app.querySelector<T>(q)!;
@@ -82,11 +91,11 @@ export function lettersScreen(root: ShadowRoot, R: TripRun, book: HeroBook, clos
   let busy = false;
   /** 보여 주는 중이면 끝까지 넘긴다 */
   let skip: AbortController | null = null;
-  for (const n of ['marks', 'seals-small', 'seals-big']) void load(n);
+  for (const n of ['letter-open', 'seals', 'seals-big']) void load(n);
 
   const count = () => `초대장${left ? `<b>${left}</b>` : ''}`;
   function lay(came = false) {
-    app.innerHTML = `<i class="night"></i><h1>${count()}</h1><div class="room"><button type="button" class="seal-up" aria-label="편지 열기">${envelope()}</button></div>
+    app.innerHTML = `<i class="night"></i><h1>${count()}</h1><div class="room"><button type="button" class="seal-up post" aria-label="편지 열기">${envelope()}</button></div>
       <div class="deck">${ink('pool', 0, '', 'floor')}<div class="gain" role="status"></div><div class="acts"><button type="button" class="shut">${ink('stroke', 3)}<span>닫기</span></button></div></div>`;
     app.prepend(sheetOf());
     $<HTMLButtonElement>('.seal-up').onclick = () => void draw();
@@ -138,7 +147,7 @@ export function lettersScreen(root: ShadowRoot, R: TripRun, book: HeroBook, clos
     busy = false;
   }
 
-  /** 1.3초에서 1.9초: 봉인에 등급이 떠오르고, 깨지고, 편지지가 펼쳐지고, 그 사람이 걸어 나온다 */
+  /** 1.9초에서 2.2초: 봉인의 금 사이로 등급의 빛이 새고, 깨지며 끈이 풀리고, 주머니에서 편지가 올라와 펼쳐지고, 그 사람이 걸어 나온다 */
   async function show(got: HeroDraw) {
     skip = new AbortController();
     const { signal } = skip;
@@ -152,52 +161,98 @@ export function lettersScreen(root: ShadowRoot, R: TripRun, book: HeroBook, clos
       return a;
     };
     const play = (key: SfxKey) => !signal.aborted && !dead && sound.play(key);
-    const tier = Art.grades.indexOf(got.grade);
-    const { bits, hues, ink: marks, power, sfx } = BURST[got.grade] ?? BURST.R;
+    const tier = Math.max(0, Art.grades.indexOf(got.grade));
+    const { light, marks, power, sfx } = BURST[got.grade] ?? BURST.R;
     const room = $('.room');
-    void load(got.hero);
+    const drawn = pictured(got.hero);
+    const ready = Promise.all([load('letter-open'), load(got.hero)]);
     $('h1').innerHTML = count();
 
-    // 봉인에 등급이 떠오른다
-    const env = $('.seal-up');
-    env.insertAdjacentHTML('beforeend', `<span class="broken">${CUTS.map((p) => `<span style="clip-path:polygon(${p})">${sealOf(got.grade, 'big')}</span>`).join('')}</span>`);
-    act($('.wax'), [{ opacity: 1 }, { opacity: 0 }], 90, 60);
-    act($('.broken'), [{ transform: 'scale(1.7) rotate(-8deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 170, 0, 'cubic-bezier(.1,.9,.2,1)');
+    // 봉인에 금이 가고 그 사이로 빛이 샌다
+    const whole = $('.seal-up');
+    const e = whole.offsetWidth;
+    const wax = e * 0.36;
+    room.insertAdjacentHTML('beforeend', `<div class="post wreck"><div class="wax">${ink('splat', 1, `--c:${light}`, 'lit')}<div class="broken">${SHARDS.map((_, i) => part(`bit${i}`)).join('')}</div></div></div>`);
+    $('.seal-up .wax').style.opacity = '0';
+    const bits = [...$('.broken').children];
+    const gap = wax * (0.045 + tier * 0.008);
+    bits.forEach((s, i) => act(s, [{ transform: 'none' }, { transform: `translate(${SHARDS[i][0] * gap}px, ${SHARDS[i][1] * gap}px)` }], 150 + tier * 50, 40, 'cubic-bezier(.1,.9,.2,1)'));
+    act($('.lit'), [{ transform: 'scale(.55)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 200 + tier * 50, 40, 'cubic-bezier(.2,.8,.3,1)');
     play('strike_stone');
-    await wait(300 + tier * 60);
+    await wait(280 + tier * 60);
+    await Promise.race([ready, wait(700)]);
     if (dead) return;
 
-    // 깨진다
-    room.classList.toggle('bare', !pictured(got.hero));
-    room.insertAdjacentHTML('afterbegin', `<div class="burst">${marks}</div><div class="sheet"></div>`);
-    room.insertAdjacentHTML('beforeend', `<div class="who">${stand(got.hero)}</div><b class="nm">${ink('stroke', 1, '--c:var(--blood)')}<span>${titled(name(got.hero))}</span>${sealOf(got.grade)}</b><div class="bits">${Array.from({ length: bits }, (_, i) => `<i style="--c:${hues[i % hues.length]}"></i>`).join('')}</div>`);
+    // 깨지고, 끈이 풀리고, 뚜껑이 젖혀진다
+    room.insertAdjacentHTML('afterbegin', `<div class="burst">${marks}</div><div class="post rear">${part('open', 'inside')}${part('open', 'lid')}</div><div class="sheet">${part('sheet').repeat(3)}</div><div class="post fore">${part('open', 'pocket')}${part('hangL', 'hang')}${part('hangR', 'hang')}${part('cordL', 'cord')}${part('cordR', 'cord')}${part('shut', 'lap')}</div>`);
+    room.insertAdjacentHTML('beforeend', `${drawn ? `<div class="walker"><i class="shape" style="--of:url(${new URL(src(got.hero), location.href).href})"></i>${stand(got.hero)}</div>` : ''}<b class="nm ${drawn ? '' : called(name(got.hero)) === name(got.hero) ? 'penned' : 'penned full'}">${drawn ? ink('stroke', 1, '--c:var(--blood)') : ''}<span>${titled(name(got.hero))}</span>${drawn ? '' : ink('stroke', 4, '', 'under')}${sealOf(got.grade, drawn ? '' : 'big')}</b>`);
+    const crumbs = 8 + tier * 3;
+    $('.wreck .wax').insertAdjacentHTML('beforeend', `${part('dust', 'dust').repeat(tier > 2 ? 3 : 2)}${Array.from({ length: crumbs }, (_, i) => part(`crumb${i % 5}`, 'crumb')).join('')}`);
+    whole.style.visibility = 'hidden';
     play('trip_crack');
-    play('paper');
     if (!signal.aborted && !calm.matches) shake(room, power);
-    [...$('.broken').children].forEach((s, i) => act(s, [{ transform: 'none', opacity: 1 }, { transform: `translate(${FLY[i][0]}%, ${FLY[i][1]}%) rotate(${FLY[i][2]}deg)`, opacity: 0 }], 420, 0, 'cubic-bezier(.2,.6,.6,1)'));
-    act($('.flap'), [{ transform: 'none' }, { transform: 'scaleY(-.7)' }], 220, 30, 'cubic-bezier(.3,0,.5,1)');
-    act(env, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(16%) scale(.96)', opacity: 1, offset: 0.45 }, { transform: 'translateY(90%) scale(.8)', opacity: 0 }], 520, 60);
-    [...$('.burst').children].forEach((k, i) => act(k, [{ clipPath: 'inset(-10% 50% -10% 50%)', opacity: 0.95 }, { clipPath: 'inset(-10% -10% -10% -10%)', opacity: 0.95 }], 300, i * 70, 'cubic-bezier(.1,.9,.2,1)'));
-    [...$('.bits').children].forEach((s, i) => {
-      const a = (i / bits) * Math.PI * 2 + (i % 3) * 0.4;
-      const far = (110 + ((i * 53) % 190)) * (0.8 + power * 0.28);
-      const [x, y] = [Math.cos(a) * far, Math.sin(a) * far * 0.8];
-      act(s, [{ transform: 'scale(.4)', opacity: 1 }, { transform: `translate(${x}px, ${y - 40}px) rotate(${i * 47}deg)`, opacity: 1, offset: 0.45, easing: 'ease-in' }, { transform: `translate(${x * 1.15}px, ${y + 210}px) rotate(${i * 80}deg)`, opacity: 0 }], 900 + (i % 5) * 90, (i % 4) * 18, 'cubic-bezier(.1,.8,.4,1)');
+    const slow = 520 + tier * 90;
+    const grow = 1.05 + tier * 0.13;
+    bits.forEach((s, i) => {
+      const [x, y] = [SHARDS[i][0] * wax * (0.95 + tier * 0.16), SHARDS[i][1] * wax * (0.8 + tier * 0.12) - wax * 0.25];
+      const turn = (i % 2 ? 1 : -1) * (38 + i * 13);
+      act(s, [{ transform: `translate(${SHARDS[i][0] * gap}px, ${SHARDS[i][1] * gap}px)`, opacity: 1, easing: 'cubic-bezier(.1,.8,.4,1)' }, { transform: `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${grow})`, opacity: 1, offset: 0.5, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${x * 1.3}px, ${y + wax * 1.7}px) rotate(${turn * 1.8}deg) scale(${grow})`, opacity: 0 }], slow + i * 40);
     });
-    act($('.sheet'), [{ transform: 'translateY(16%) scale(.42, .2)', opacity: 0 }, { transform: 'translateY(4%) scale(.7, .66)', opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], 400, 90, 'cubic-bezier(.2,.8,.3,1)');
-    // 두 걸음에 걸어 나온다
-    act($('.who'), [{ transform: 'translateY(13%) scale(.62)', opacity: 0 }, { transform: 'translate(-2.5%, 5%) scale(.76) rotate(-1.4deg)', opacity: 1, offset: 0.35 }, { transform: 'translate(-1%, 6%) scale(.82)', opacity: 1, offset: 0.5 }, { transform: 'translate(2%, 1%) scale(.94) rotate(1.1deg)', opacity: 1, offset: 0.8 }, { transform: 'none', opacity: 1 }], 620, 300, 'ease-out');
-    if (!signal.aborted) paint($('.nm'), 260, 640);
-    await wait(640);
+    app.querySelectorAll('.crumb').forEach((s, i) => {
+      const a = (i / crumbs) * Math.PI * 2 + (i % 3) * 0.5;
+      const far = wax * (0.7 + ((i * 37) % 10) / 9 + tier * 0.12);
+      const [x, y] = [Math.cos(a) * far, Math.sin(a) * far * 0.7 - wax * 0.3];
+      act(s, [{ transform: 'none', opacity: 1, easing: 'cubic-bezier(.1,.8,.4,1)' }, { transform: `translate(${x}px, ${y}px) rotate(${i * 61}deg) scale(1.5)`, opacity: 1, offset: 0.4, easing: 'ease-in' }, { transform: `translate(${x * 1.2}px, ${y + wax * 1.4}px) rotate(${i * 95}deg) scale(1.4)`, opacity: 0 }], slow - 60 + (i % 5) * 50);
+    });
+    app.querySelectorAll('.dust').forEach((s, i) => act(s, [{ transform: `rotate(${i * 130}deg) scale(.35)`, opacity: 0.95, easing: 'cubic-bezier(.1,.8,.4,1)' }, { transform: `translateY(${wax * 0.1}px) rotate(${i * 130 + 14}deg) scale(${1.1 + i * 0.35 + tier * 0.08})`, opacity: 0.9, offset: 0.4, easing: 'ease-in' }, { transform: `translateY(${wax * 0.7}px) rotate(${i * 130 + 20}deg) scale(${1.2 + i * 0.35 + tier * 0.08})`, opacity: 0 }], slow + 120, i * 50));
+    act($('.lit'), [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${1.7 + tier * 0.12})`, opacity: 0 }], 260 + tier * 30, 0, 'cubic-bezier(.2,.7,.4,1)');
+    [...$('.burst').children].forEach((k, i) => act(k, [{ scale: '.1 .7', opacity: 0 }, { scale: '.5 .9', opacity: 0.95, offset: 0.25 }, { scale: '1 1', opacity: 0.95 }], 300, i * 70, 'cubic-bezier(.1,.9,.2,1)'));
+    app.querySelectorAll('.cord').forEach((c, i) => act(c, [{ transform: 'none' }, { transform: `translateY(-${e * 0.02}px) scaleX(.6) rotate(${i ? -7 : 7}deg)`, offset: 0.4 }, { transform: 'scaleX(0)' }], 190, 40, 'ease-in'));
+    app.querySelectorAll('.hang').forEach((c, i) => {
+      const s = i ? 1 : -1;
+      act(c, [{ transform: `rotate(${s * 88}deg) scaleY(.3)`, opacity: 0 }, { transform: `rotate(${s * 74}deg)`, opacity: 1, offset: 0.2 }, { transform: `rotate(${s * -20}deg)`, opacity: 1, offset: 0.6 }, { transform: `rotate(${s * 8}deg)`, opacity: 1, offset: 0.82 }, { transform: 'none', opacity: 1 }], 480, 110, 'ease-out');
+    });
+    act($('.lap'), [{ transform: 'none' }, { transform: 'scaleY(0)' }], 120, 170, 'ease-in');
+    act($('.lid'), [{ transform: 'scaleY(0)' }, { transform: 'none' }], 150, 290, 'cubic-bezier(.2,.8,.3,1)');
+
+    // 편지가 주머니에서 올라오고, 봉투는 떨어지고, 접힌 곳이 차례로 펼쳐진다
+    const sheet = $('.sheet');
+    const k = (0.86 * e) / sheet.offsetWidth;
+    const dy = whole.offsetTop + whole.offsetHeight / 2 + e * 0.08 - (sheet.offsetTop + sheet.offsetHeight * 0.166);
+    act(sheet, [{ transform: `translateY(${dy}px) rotate(-3.6deg) scale(${k})` }, { transform: `translateY(${dy - e * 0.45}px) rotate(-3deg) scale(${k})`, offset: 0.45, easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: 'none' }], 640, 330, 'cubic-bezier(.2,.7,.4,1)');
+    const [, middle, end] = [...sheet.children];
+    act(middle, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 200, 560, 'cubic-bezier(.3,0,.4,1)');
+    act(end, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 170, 750, 'cubic-bezier(.2,.8,.3,1)');
+    for (const q of ['.rear', '.fore']) act($(q), [{ transform: 'none', opacity: 1 }, { transform: 'translateY(16%) rotate(1.5deg)', opacity: 1, offset: 0.4 }, { transform: 'translateY(120%) rotate(5deg)', opacity: 0 }], 330, 590, 'ease-in');
+    // 편지지에 먹으로 비친 사람이 제 빛깔을 찾으며 앞으로 나온다. 그림이 없으면 이름을 쓰고 봉인을 찍는다
+    if (drawn) {
+      act($('.walker'), [{ transform: 'translateY(-15%) scale(.5)' }, { transform: 'translateY(-15%) scale(.52)', offset: 0.22 }, { transform: 'translate(-2.5%, -7%) scale(.68) rotate(-1.4deg)', offset: 0.48 }, { transform: 'translate(-1%, -7%) scale(.74)', offset: 0.58 }, { transform: 'translate(2%, -1%) scale(.93) rotate(1.1deg)', offset: 0.85 }, { transform: 'none' }], 700, 900, 'ease-out');
+      act($('.shape'), [{ opacity: 0 }, { opacity: 0.9, offset: 0.25 }, { opacity: 0.9, offset: 0.45 }, { opacity: 0 }], 440, 900);
+      act($('.walker .pt'), [{ opacity: 0 }, { opacity: 1 }], 180, 1060);
+      if (!signal.aborted) paint($('.nm'), 260, 1330);
+    } else if (!signal.aborted) {
+      paint($('.nm > span'), 420, 940);
+      paint($('.nm > .under'), 240, 1200);
+      stamp($('.nm > .seal'), 200, 1300, -9);
+    }
+    // 움직임을 줄인 기기: 자리를 옮기지 않으므로 봉투가 사라질 때 편지지와 이름이 떠오른다
+    if (calm.matches) {
+      act(sheet, [{ opacity: 0 }, { opacity: 1 }], 260, 640);
+      act($('.nm'), [{ opacity: 0 }, { opacity: 1 }], 200, 1000);
+    }
+    await wait(330);
+    play('paper');
+    await wait(970);
     if (dead) return;
     play(sfx);
-    setMood($('.who .pt'), 'smile');
+    if (drawn) setMood($('.walker .pt'), 'smile');
     const { cost } = book.roster[got.hero] ?? { cost: 0 };
     $('.gain').innerHTML = `<b>조각 +${got.gain}</b><small>${got.shards}${cost ? ` / ${cost}` : ''}</small>`;
     if (!signal.aborted) stamp($('.gain b'), 200);
-    await wait(260);
+    await wait(300);
     if (dead) return;
     skip = null;
+    app.querySelectorAll('.wreck, .rear, .fore, .shape').forEach((x) => x.remove());
     if (left) {
       $('.acts').insertAdjacentHTML('afterbegin', `<button type="button" class="next">${ink('stroke', 0)}<span>다음 장</span></button>`);
       $<HTMLButtonElement>('.next').onclick = () => {
@@ -260,7 +315,6 @@ export async function arrival(app: HTMLElement, run: string, joined: readonly { 
   const { stand } = tripKit(R);
   const el = document.createElement('div');
   el.className = 'come';
-  paperOf(el);
   const one = joined[0];
   el.innerHTML = `<i class="night"></i>${one ? `<div class="one">${stand(one.id, 'smile')}</div><b class="band ${pictured(one.id) ? '' : 'mid'}">${ink('stroke', 1, '--c:var(--blood)')}<span>${joined.map((p) => titled(p.name)).join('')}</span></b>` : ''}${earned ? `<div class="got ${one ? 'side' : ''}">${envelope()}<b>+${earned}</b></div>` : ''}`;
   if (one) await Promise.race([load(one.id), new Promise((r) => setTimeout(r, 500))]);

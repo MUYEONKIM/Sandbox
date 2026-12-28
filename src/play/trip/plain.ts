@@ -3,6 +3,7 @@ import type { PlainBook, PlainMapId, PlainMe, PlainPlace, PlainRegion, SpotKey }
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
 import { helpLetters, roadHelp, type HelpId } from '../../ui/helpText';
+import { TRIP_ART as Art } from './art';
 import { ink, INK_ART } from './ink';
 import { GLYPH, pictured, load, src, tripKit } from './kit';
 import { paint, rise, stamp } from './motion';
@@ -43,7 +44,7 @@ const nothing = () => undefined;
 
 /** 전투로 넘어가는 동안 비어 보이지 않게 그림을 미리 읽는다 */
 export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
-  return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
+  return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...(party.some((id) => Art.folk.includes(id)) ? ['marks-folk'] : []), ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
 /** 갈림길의 전투(배경 이름을 바로 준다) */
 export function warmRunFight(back: string, party: readonly string[], foes: readonly string[]) {
