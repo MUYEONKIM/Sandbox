@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import type { PlainPack, SpotKey } from '../net/plains';
 import { heroBook, type RunNode, type RunView } from '../net/run';
-import type { StoryMoment } from '../net/heartScene';
+import { heartBook, type StoryMoment } from '../net/heartScene';
 import { TripError } from '../net/trip';
 import { Journey } from '../play/trip/journey';
 import { runBack } from '../play/trip/runBack';
@@ -894,12 +894,20 @@ export class RunTrip {
       const w = await this.screens();
       const { j, run } = this;
       if (!j || !run) return;
-      if (run.status === 'won') await this.host.story('won', run.id);
       if (Object.values(run.end?.gains ?? {}).some((n) => n > 0)) this.host.affinityChanged();
-      this.open = w.openRoadEnd(this.frame, j, run, () => {
-        void j.done().catch(() => undefined);
-        if (isRunMap(this.host.map())) void this.home();
-      }, { name: this.landName });
+      const back = async () => {
+        if (j.run?.id !== run.id) return;
+        this.busy = true;
+        try {
+          // 승리 창과 초대장을 닫은 뒤, 서버가 판을 읽음으로 표시하기 전에 만난다.
+          if (run.status === 'won') await this.host.story('won', run.id);
+        } finally {
+          this.busy = false;
+          if (j.run?.id === run.id) void j.done().catch(() => undefined);
+          if (isRunMap(this.host.map())) void this.home();
+        }
+      };
+      this.open = w.openRoadEnd(this.frame, j, run, back, { name: this.landName, meeting: heartBook.storyEnabled });
     } catch (e) {
       this.refused(e);
     } finally {

@@ -20,13 +20,14 @@ const clock = (ms: number) => {
 };
 
 /** 판의 끝(2026-12-27): 지나온 길이 지도에 붉게 그어진다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
-export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '' }: { name?: string } = {}): RoadWindow {
+export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '', meeting = false }: { name?: string; meeting?: boolean } = {}): RoadWindow {
   const won = view.status === 'won';
   const shell = tripShell(host.parent, won ? '승리' : '패배', { help: roadHelp(view.land), cover: host.cover });
   const { root, modal } = shell;
   const R = bookRun(book);
-  /** 이번에 합류한 사람과 얻은 초대장. 새 사람의 이름은 판의 규칙에 없어 편성에서 읽는다 */
-  const { joined = [], earned = 0 } = (won && view.people) || {};
+  // 만남 이야기가 이어지면 여기서는 초대장만 보인다. 이름은 그 뒤 깃발에서 편성을 새로 읽을 때 받는다.
+  const { joined: newcomers = [], earned = 0 } = (won && view.people) || {};
+  const joined = meeting ? [] : newcomers;
   const met = joined.length ? heroBook().then((mine) => joined.flatMap((id) => (mine?.roster[id]?.name ? [{ id, name: mine.roster[id].name! }] : []))) : Promise.resolve([]);
   const { giftIcon, face } = tripKit(R);
   const map = roadMap(R, { ...view, next: [], ...(won && { at: null }) }, name);
