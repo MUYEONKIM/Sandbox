@@ -156,7 +156,6 @@ export class Mail {
     write.textContent = '쓰기';
     write.addEventListener('click', () => void this.openWrite(null));
     this.list = element('mail-list', box.box);
-    box.button('닫기', () => undefined);
     await this.reloadList();
     // 안 읽은 것이 인물의 편지뿐이면 그 묶음부터 연다
     const unread = this.letters.filter((l) => l.readAt === null);
@@ -271,7 +270,6 @@ export class Mail {
         return false;
       });
     }
-    modal.button('닫기', () => undefined);
   }
 
   private giftLines(parent: HTMLElement, gifts: Gift[], gold: Gold) {
@@ -299,7 +297,6 @@ export class Mail {
     if (title) element('mail-card-title', modal.box).textContent = title;
     if (person.seenAt !== null) element('mail-card-seen', modal.box).textContent = `마지막 접속 ${ago(person.seenAt)}`;
     const write = modal.button('쪽지 쓰기', () => void this.openWrite(person), true);
-    modal.button('닫기', () => undefined);
     // 쉬고 있는 사람이면 [같이 다니기]. 되는지는 서버가 정하므로 답이 온 뒤에 단다.
     void this.host.canWalk(person.id).then((ok) => {
       if (ok && modal.isOpen) write.before(modal.button('같이 다니기', () => this.host.walk(person.id)));
@@ -465,7 +462,6 @@ export class Mail {
       },
       true,
     );
-    modal.button('닫기', () => undefined);
     text.focus();
   }
 
@@ -473,7 +469,6 @@ export class Mail {
     const modal = new Modal(this.root, 'mail-confirm', `${name}에게 보낼까요?`);
     this.giftLines(modal.box, gifts, gold);
     modal.button('보내기', async () => void (await send()), true);
-    modal.button('닫기', () => undefined);
   }
 
   private confirm(title: string, yes: () => Promise<boolean>) {

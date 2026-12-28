@@ -76,7 +76,6 @@ export class SouvenirWindow {
     const modal = new Modal(this.root, 'souvenir-book', '도감');
     this.modal = modal;
     this.body = element('sb-body', modal.box);
-    modal.button('닫기', () => undefined);
     modal.whenClosed(() => {
       this.modal = null;
       this.body = null;

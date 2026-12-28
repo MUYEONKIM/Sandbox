@@ -63,7 +63,6 @@ export class PetPickWindow {
       card.addEventListener('click', () => this.ask(kind));
       this.cards.set(kind, card);
     }
-    if (options.adopt) this.modal.button('닫기', () => undefined);
   }
 
   get isOpen() {

@@ -2,7 +2,7 @@ import { NOTICE_TITLE, UPDATES, updateLines } from '../updates';
 import { element } from './dom';
 import { byInput } from './touch';
 import { sound } from '../sound/engine';
-import { helpButton } from './help';
+import { windowHead } from './windowHead';
 
 /** 글의 말머리. 서버 board_posts.category와 같다. */
 export type PostCategory = 'general' | 'suggestion';
@@ -91,8 +91,7 @@ export class BoardWindow {
   ) {
     this.root = element('office board', parent);
     this.root.hidden = true;
-    element('office-title', this.root).textContent = '게시판';
-    helpButton(this.root, 'board');
+    windowHead(this.root, '게시판', 'board', () => this.close());
     element('office-subtitle', this.root).textContent = '아무 말이나 남기세요. 아무도 책임지지 않습니다.';
 
     const tabs = element('board-tabs', this.root);
@@ -144,10 +143,6 @@ export class BoardWindow {
     this.postsTitle = element('office-section', this.root);
     this.list = element('board-posts', this.root);
 
-    const close = element('office-close', this.root, 'button') as HTMLButtonElement;
-    close.type = 'button';
-    close.textContent = byInput('나가기 (Esc)', '나가기');
-    close.addEventListener('click', () => this.close());
     this.renderTab();
   }
 

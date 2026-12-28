@@ -11,19 +11,18 @@
   display: none;
 }
 .mine-odd[data-kind='rich'] {
-  background: #ffd86a;
-  border: 2px solid #b07a1c;
+  background: var(--coin);
+  border: 2px solid var(--wood-light);
   transform: rotate(45deg) scale(0.85);
 }
 .mine-odd[data-kind='dark'] {
-  background: #16120e;
-  border: 2px solid #6a5a48;
+  background: var(--ink);
+  border: 2px solid var(--wood);
   border-radius: 50%;
 }
 .mine-odd[data-kind='rocky'] {
-  background: #9a9aa4;
-  border: 2px solid #55555e;
-  border-radius: 3px 4px 2px 4px;
+  background: var(--paper-edge);
+  border: 2px solid var(--wood);
 }
 .mine-hud .mine-food[hidden] {
   display: none;

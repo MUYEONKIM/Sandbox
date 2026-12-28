@@ -1,6 +1,5 @@
 import { element } from './dom';
 import { Modal } from './modal';
-import { byInput } from './touch';
 
 /**
  * 그림 넘기는 화면(2026-12-25): 큰 그림 한 장과 좌우 넘기기뿐이다. 망원경, 전시, 탈것 창밖처럼 그림을 보여 주는 곳이 함께 쓴다.
@@ -50,7 +49,6 @@ export function openPictures(root: HTMLElement, title: string, urls: readonly st
     downX = null;
     if (turns.length && Math.abs(moved) > 36) show(at + (moved < 0 ? 1 : -1));
   });
-  modal.button(byInput('닫기 (Esc)', '닫기'), () => undefined);
   modal.whenClosed(() => window.removeEventListener('keydown', onKey, true));
   return modal;
 }

@@ -9,9 +9,9 @@ import { FoldBox } from './fold';
 import { closeHelpFrom, helpButton } from './help';
 import type { HelpId } from './helpText';
 
-/** 칸 하나를 미니맵에서 몇 픽셀 옮길지. 맵처럼 2:1 마름모로 그린다. */
-const STEP_X = 2;
-const STEP_Y = 1;
+/** 칸 하나를 미니맵에서 몇 픽셀 옮길지. 맵처럼 2:1 마름모로 그린다. 2026-12-28 평소 화면을 비우며 3/4로 줄였다. */
+const STEP_X = 1.5;
+const STEP_Y = 0.75;
 const PADDING = 6;
 const WIDTH = MAP_SIZE * STEP_X * 2 + PADDING * 2;
 const HEIGHT = MAP_SIZE * STEP_Y * 2 + PADDING * 2;
@@ -29,8 +29,10 @@ const COLOR_SLOPE = '#c79c66';
 const COLOR_WATER = '#4b8fb8';
 const COLOR_BRIDGE = '#a9764a';
 const RELIEF_LIGHT = 1.13;
+/** 크게 본 그림의 배수. 길 끝 이름은 크게 볼 때만 적는다(작을 때는 서로 겹친다, 2026-12-28). */
+const WIDE = 2;
 /** 길 끝 이름의 글자 크기와 줄 높이(px, style.css .minimap-ways) */
-const WAY_FONT = 11;
+const WAY_FONT = 12;
 const WAY_LINE = 13;
 /** 미니맵에 이름을 적는 길 끝(waySigns.ts). x·y는 칸 좌표(소수 가능) */
 export interface MapWay {
@@ -108,6 +110,7 @@ export class Minimap {
     const view = element('minimap-view', box);
     const canvas = element('minimap-canvas', view, 'canvas') as HTMLCanvasElement;
     this.wayNames = element('minimap-ways', view);
+    view.addEventListener('click', () => box.classList.toggle('wide'));
     canvas.width = WIDTH;
     canvas.height = HEIGHT;
     this.ctx = canvas.getContext('2d')!;
@@ -205,18 +208,20 @@ export class Minimap {
     if (this.wayTurn === viewTurn()) return;
     this.wayTurn = viewTurn();
     const placed: { x0: number; x1: number; y: number }[] = [];
-    const spots = this.ways.map((way, i) => ({ p: this.project(way.x, way.y), label: this.wayNames.children[i] as HTMLElement }));
+    const W = WIDTH * WIDE;
+    const H = HEIGHT * WIDE;
+    const spots = this.ways.map((way, i) => ({ p: this.wide(way), label: this.wayNames.children[i] as HTMLElement }));
     // 위에 있는 것부터 놓는다. 위쪽 반은 위로, 아래쪽 반은 아래로 민다.
-    spots.sort((a, b) => Math.abs(b.p.y - HEIGHT / 2) - Math.abs(a.p.y - HEIGHT / 2));
+    spots.sort((a, b) => Math.abs(b.p.y - H / 2) - Math.abs(a.p.y - H / 2));
     for (const { p, label } of spots) {
       const w = (label.textContent ?? '').length * WAY_FONT + 4;
-      const left = p.x < WIDTH / 2;
-      const up = p.y < HEIGHT / 2;
-      const x0 = Math.max(0, Math.min(WIDTH - w, left ? p.x - w - 1 : p.x + 1));
+      const left = p.x < W / 2;
+      const up = p.y < H / 2;
+      const x0 = Math.max(0, Math.min(W - w, left ? p.x - w - 1 : p.x + 1));
       let y = p.y + (up ? -7 : 7);
       const hit = () => placed.some((o) => x0 < o.x1 && o.x0 < x0 + w && Math.abs(o.y - y) < WAY_LINE);
       for (let k = 0; k < 20 && hit(); k++) y += up ? 1 : -1;
-      y = Math.max(WAY_LINE / 2, Math.min(HEIGHT - WAY_LINE / 2, y));
+      y = Math.max(WAY_LINE / 2, Math.min(H - WAY_LINE / 2, y));
       placed.push({ x0, x1: x0 + w, y });
       label.style.left = `${Math.round(x0)}px`;
       label.style.top = `${Math.round(y - WAY_LINE / 2)}px`;
@@ -376,6 +381,12 @@ export class Minimap {
     const backX = WIDTH / 2 - ((w - d) / 2) * zoom * STEP_X;
     const backY = HEIGHT / 2 - ((w + d) / 2) * zoom * STEP_Y;
     return { x: backX + (u - v) * STEP_X, y: backY + (u + v) * STEP_Y };
+  }
+
+  /** 크게 본 그림 위의 자리(px) */
+  private wide({ x, y }: MapWay) {
+    const p = this.project(x, y);
+    return { x: p.x * WIDE, y: p.y * WIDE };
   }
 
   private toScreen({ x, y }: Tile) {

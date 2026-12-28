@@ -1,3 +1,4 @@
+import { dotFont } from './dotFont';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y } from '../art/cube';
 import { DECOR_LIFT, TILE_CELL, worldRect } from '../art/ground';
 import { paintWorkGround } from '../art/workGround';
@@ -548,7 +549,7 @@ export class LandMap {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.font = 'bold 22px sans-serif';
+    ctx.font = dotFont(24).font;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 5;

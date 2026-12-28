@@ -7,8 +7,8 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  font-size: 12px;
-  font-weight: 700;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 10px;
   pointer-events: auto;
   cursor: pointer;
@@ -89,14 +89,14 @@
   padding: 0 2px 4px;
   overflow-y: auto;
   color: var(--text);
-  font-size: 13px;
-  line-height: 1.6;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   border-style: solid;
   border-color: transparent;
-  border-width: 10px;
-  border-image: url('./skin/panel.png') 5 fill / 10px / 0 stretch;
+  border-width: 12px;
+  border-image: url('./skin/frame.png') 6 fill / 12px / 0 repeat;
   image-rendering: pixelated;
-  filter: drop-shadow(0 4px 0 rgb(31 21 16 / 45%));
+  filter: drop-shadow(0 4px 0 var(--wood-shade));
   pointer-events: auto;
 }
 
@@ -118,14 +118,13 @@
   margin-bottom: 8px;
   padding: 2px 6px 3px;
   color: var(--button-text);
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
   line-height: 20px;
-  text-shadow: 0 1px 0 #3e1f1d;
+  text-shadow: 0 1px 0 var(--word);
   border-style: solid;
   border-color: transparent;
   border-width: 6px 6px 8px;
-  border-image: url('./skin/button.png') 4 4 5 fill / 6px 6px 8px / 0 stretch;
+  border-image: url('./skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
 }
 
 .help-panel-title::before {
@@ -135,13 +134,13 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  color: #603928;
-  font-size: 12px;
+  color: var(--wood-dark);
+  font: var(--t-small);
   line-height: 1;
   text-shadow: none;
-  background: #fbf3dc;
-  border: 2px solid #3e1f1d;
-  border-radius: 50%;
+  background: var(--paper-light);
+  border: 2px solid var(--word);
+
 }
 
 .help-panel-body {
@@ -164,7 +163,7 @@
   left: 2px;
   width: 5px;
   height: 5px;
-  background: #a26b3c;
+  background: var(--wood-light);
   transform: rotate(45deg);
 }
 
@@ -182,11 +181,11 @@
 }
 
 .pet-help .pet-help-intro {
-  border-bottom: 1px dashed rgb(96 57 40 / 45%);
+  border-bottom: 1px dashed var(--wood-shade);
 }
 
 .pet-help .pet-help-note {
-  border-top: 1px dashed rgb(96 57 40 / 45%);
+  border-top: 1px dashed var(--wood-shade);
 }
 
 /* 손가락 화면: 접기 단추(30px, 위 −8 · 오른쪽 −8)에 맞춰 키운다. */
@@ -194,7 +193,8 @@
   #hud .help-btn {
     width: 30px;
     height: 30px;
-    font-size: 16px;
+    font: var(--t-title);
+    text-shadow: none;
     line-height: 16px;
   }
 
@@ -218,6 +218,7 @@
   }
 
   .help-panel {
-    font-size: 14px;
+    font: var(--t-body);
+    text-shadow: var(--thick);
   }
 }

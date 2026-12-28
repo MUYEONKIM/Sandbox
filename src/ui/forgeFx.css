@@ -212,8 +212,7 @@
   left: 50%;
   top: 218px;
   color: #fff;
-  font-size: 40px;
-  font-weight: 800;
+  font: var(--t-big);
   white-space: nowrap;
   text-shadow: 0 2px 0 #1f1a24, 0 0 12px rgb(0 0 0 / 60%);
   transform: translateX(-50%);
@@ -241,7 +240,7 @@
   left: 50%;
   bottom: -28px;
   color: rgb(255 255 255 / 55%);
-  font-size: 13px;
+  font: var(--t-small);
   white-space: nowrap;
   transform: translateX(-50%);
 }

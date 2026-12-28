@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
-import { byInput } from '../ui/touch';
 import type { Tile } from './world';
 import { roomBoards } from './cityRooms';
 import { experience } from './experience';
@@ -94,7 +93,6 @@ export function openPickList(root: HTMLElement, title: string, items: readonly {
     });
     list.append(button);
   });
-  modal.button(byInput('닫기 (Esc)', '닫기'), () => undefined);
   return modal;
 }
 
