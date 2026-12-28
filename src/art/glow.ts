@@ -55,6 +55,11 @@ export const GLOW_LOOKS = {
   canyon_lantern: { color: 0xffc070, pool: 60, halo: 20, head: 26, flicker: 0.08, fire: false },
   crystal_lamp: { color: 0xa8ecff, pool: 60, halo: 22, head: 44, flicker: 0.04, fire: false },
   // 다시 디자인 첫 묶음(2026-12-23): 옛 신전 터의 돌 화로, 난파선 해변의 유목 등과 신호 불, 온천 계곡의 종이 등, 하늘 섬의 별 등
+  // 시작마을 원정대 야영지(2026-12-28, tripCamp.ts): 돌문 앞 화로, 솥 건 모닥불, 천막 안 등, 등줄의 작은 등
+  camp_brazier: { color: 0xff9a4a, pool: 70, halo: 24, head: 29, flicker: 0.18, fire: true, soft: 0.5, holeSize: 4 },
+  camp_pit: { color: 0xff8a3a, pool: 88, halo: 28, head: 12, flicker: 0.2, fire: true, soft: 0.55, holeSize: 5 },
+  camp_tent: { color: 0xffc070, pool: 58, halo: 26, head: 46, flicker: 0.06, fire: false, soft: 0.5, holeSize: 3 },
+  camp_string: { color: 0xffd08a, pool: 30, halo: 13, head: -14, flicker: 0.05, fire: false, soft: 0, hole: false },
   temple_brazier: { color: 0xff9a4a, pool: 60, halo: 20, head: 34, flicker: 0.18, fire: true },
   drift_lantern: { color: 0xffc070, pool: 60, halo: 18, head: 35, flicker: 0.08, fire: false },
   // 수정 골짜기(2026-12-24): 수정이 은은하게 낸 빛. 깜빡임이 거의 없다.
@@ -318,6 +323,10 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/st-lamp': [{ look: 'slate_lamp', gx: 0.72, gy: 0.28 }],
   'land/st-fallenstar': [{ look: 'slate_star', gx: 1, gy: 1 }],
   'ruin/st-post-lamp': [{ look: 'slate_post', gx: 0.5, gy: 0.5 }],
+  'ruin/tc-brazier': [{ look: 'camp_brazier', gx: 0.5, gy: 0.5 }],
+  'land/tc-pit': [{ look: 'camp_pit', gx: 1, gy: 1 }],
+  'land/tc-tent': [{ look: 'camp_tent', gx: 2.5, gy: 1.5 }],
+  'ruin/tc-lantern': [{ look: 'camp_string', gx: 0.5, gy: 0.5 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'work-campfire:pale': [{ look: 'campfire_pale', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],

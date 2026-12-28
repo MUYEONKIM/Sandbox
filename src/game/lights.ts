@@ -58,6 +58,18 @@ interface Lit {
   power?: number;
 }
 
+/** 고정 등이 달린 물건(FIXED_LIGHTS의 이름과 칸). at과 off는 Lights.enter */
+export interface LitProp {
+  sprite: string;
+  x: number;
+  y: number;
+  w?: number;
+  d?: number;
+  lift?: number;
+  at?: () => { x: number; y: number } | null;
+  off?: boolean;
+}
+
 /** 늘 켠 고정 빛 하나의 손잡이(Lights.addSteady) */
 export interface SteadyLight {
   /** 진하기를 바꾼다. 다음 깜빡임 타이머(0.1초)에 반영된다. */
@@ -196,13 +208,19 @@ export class Lights {
     enabled: boolean,
     /** at이 있으면 빛의 땅 점(월드 픽셀)을 그 함수가 준다: 방향마다 자리가 다른 빛(농장 바깥 건물의 창). null이면 그 방향에서는 끈다. */
     /** off면 꺼진 채로 놓는다(setPower로 켠다). */
-    props: readonly { sprite: string; x: number; y: number; w?: number; d?: number; lift?: number; at?: () => { x: number; y: number } | null; off?: boolean }[],
+    props: readonly LitProp[],
     indoor = false,
   ) {
     this.clear();
     this.enabled = enabled;
     this.indoor = indoor;
     if (!enabled) return;
+    this.add(props);
+  }
+
+  /** 고정 등을 더 놓는다(맵에 들어온 뒤에 서는 것도). 시간대를 따르고, 화면을 돌리면 함께 옮긴다. */
+  add(props: readonly LitProp[]) {
+    if (!this.enabled) return;
     for (const { sprite, x, y, w = 1, d = 1, lift = 0, at, off } of props) {
       const spots = FIXED_LIGHTS[sprite];
       if (!spots) continue;

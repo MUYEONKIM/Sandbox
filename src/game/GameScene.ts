@@ -354,7 +354,7 @@ import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName, LIGHT_BLOCKS } from '../art/glow';
 import { CableLines } from './cableLine';
 import { Sights } from './sights';
-import { Plays, TRIP_GATE } from './plays';
+import { Plays } from './plays';
 import { worldDir } from '../iso';
 import {
   CAMP_AREA,
@@ -8024,35 +8024,61 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return canvas;
   }
 
-  /** 동료 원정 입구(2026-12-26): 서버 설정이 켜져 있을 때만 모험하기 길가에 깃발을 세운다. 설정과 그림은 맵에 들어온 뒤에 받아 첫 접속을 늦추지 않는다. */
+  /**
+   * 동료 원정 입구(2026-12-26, 2026-12-28에 깃발에서 야영지로): 서버 설정이 켜져 있을 때만 모험하기 길가에 세운다.
+   * 설정과 코드(tripCamp.ts), 그림은 맵에 들어온 뒤에 받아 첫 접속을 늦추지 않는다.
+   */
   private async raiseTripGate() {
     const world = this.world;
     if (!(await tripOn())) return;
-    await ensureSprites([TRIP_GATE.sprite]);
+    const camp = await import('./tripCamp');
+    await camp.readyCamp();
     if (this.world !== world) return;
-    const [x, y] = TRIP_GATE.spot.cells[0];
-    world.block(x, y);
-    const flag = this.addSprite(TRIP_GATE.sprite, x, y);
-    this.viewRelayout.push(() => {
-      const at = this.standPoint(x, y);
-      flag.setPosition(at.x, at.y).setDepth(depthOf(x, y));
+    camp.layCamp({
+      scene: this,
+      lights: this.glows,
+      clear: (key) => void this.dropTownDecor(key),
+      block: (x, y, walk) => world.block(x, y, walk),
+      prop: (spot) => void this.showTurnProp(spot),
+      item: (name, x, y) => {
+        const image = this.addSprite(name, x, y);
+        this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: tileCenter(x, y) }));
+        this.viewRelayout.push(() => {
+          const at = this.standPoint(x, y);
+          image.setPosition(at.x, at.y).setDepth(depthOf(x, y));
+        });
+      },
+      texture: (name) => this.spriteTexture(name),
+      frames: (art) => this.ensureFrames(art),
+      own: (image, at) => {
+        this.mapImages.push(image);
+        this.turnRigs.set(image, () => ({ kind: 'stand', obj: image, at: at() }));
+      },
+      onTurn: (redo) => void this.viewRelayout.push(redo),
     });
+    if (SNOW_MAPS.has(DEFAULT_MAP)) this.capSnow(false);
+    this.npcs.join(DEFAULT_MAP, camp.campers(this.outs));
+    // 야영지가 서기 전에 그 자리에 서 있던 사람은 돌문 앞으로 나온다.
+    const here = this.me.tile;
+    if (!world.isWalkable(here.x, here.y)) {
+      this.clearRoute();
+      this.me.teleport({ x: 53, y: 49 });
+      this.session.sendMove(53, 49, 0);
+    }
     // 창이 뜨기 전에 또 누르면 판을 두 번 불러와 먼저 뜬 창이 버려진 쪽에 떠나기를 보낸다.
     let coming = false;
-    this.plays.add({
-      ...TRIP_GATE.spot,
-      run: () => {
-        if (coming) return;
-        coming = true;
-        void this.readyPlain()
-          .then(async (plain) => {
-            // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
-            const road = this.readyRoad().then((r) => r.gate());
-            if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
-          })
-          .finally(() => (coming = false));
-      },
-    });
+    const run = () => {
+      if (coming) return;
+      coming = true;
+      void this.readyPlain()
+        .then(async (plain) => {
+          // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
+          const road = this.readyRoad().then((r) => r.gate());
+          if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(camp.CAMP_SPOTS[0]);
+        })
+        .finally(() => (coming = false));
+    };
+    for (const spot of camp.CAMP_SPOTS) this.plays.add({ ...spot, run });
   }
 
   // ───────── 평원 여정(2026-12-27, plainTrip.ts) ─────────
@@ -9392,10 +9418,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 그 사람보다 손에 가까운 것이 있는지(2026-12-25): 망원경, 정류장, 타는 곳, 낚시할 물, 요리 설비, 앉을 자리가 맞닿아 있고 사람보다 가까우면 F는 그것이 먼저다.
    * 이야기 범위가 네 칸이라, 이것이 없으면 사람 가까이의 망원경과 타는 곳, 낚시 자리를 F로 쓸 수 없다. 같으면 사람이 먼저다.
-   * 언덕과 도시의 사람(DB에 글이 있는 NPC)에게만 본다. 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다(제가 정한 것).
+   * 언덕과 도시의 사람(DB에 글이 있는 NPC)에게만 본다. 가게와 카페의 직업 NPC는 전처럼 사람이 먼저다(제가 정한 것). 시작마을 야영지의 동료는 누구든 견준다.
    */
   private handier(npc: Npc) {
-    if (!npc.spec.sheet) return false;
+    if (!npc.spec.sheet && this.mapId !== DEFAULT_MAP) return false;
     const me = this.me.tile;
     const limit = this.reachRank(npc.spec);
     const things = [...this.thingsBeside(), cookTileNear(this.mapId, me)];
