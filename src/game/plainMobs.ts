@@ -259,6 +259,8 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
 const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10 };
+/** 틀의 위쪽이 비어 이름표가 몸에서 떨어지는 몬스터: 이름표를 그만큼 내린다 */
+const TAG_DOWN: Readonly<Record<string, number>> = { kraken: 13 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
 const SHADE: Partial<Record<Sheet, number>> = { 'field-cloud': 0xc6d2ec };
 
@@ -1068,7 +1070,7 @@ export class PlainMobs {
     m.image.setPosition(at.x + side, y + 5 - float - DIVE_H * up - twitch).setAlpha(p.mood === 'soar' ? Math.min(1, (1 - t) * 2.2) : p.mood === 'dive' ? Math.min(1, t * 4) : 1);
     if (m.image.flipX !== m.flip) m.image.setFlipX(m.flip);
     m.shadow.setPosition(at.x, y);
-    m.tag.setPosition(at.x, y - m.image.height - float - 1);
+    m.tag.setPosition(at.x, y - m.image.height - float - 1 + (TAG_DOWN[m.pack.lead] ?? 0));
     keepDepth(m.shadow, depth);
     keepDepth(m.image, depth + 0.8);
   }
@@ -1702,7 +1704,7 @@ export class PlainMobs {
       m.image.setCrop(0, 0, width, tall).setY(y + 4 + height - tall);
       m.lurk.ripple.setPosition(at.x, y);
     }
-    m.tag.setPosition(at.x, y - tall - float - 1);
+    m.tag.setPosition(at.x, y - tall - float - 1 + (TAG_DOWN[m.pack.lead] ?? 0));
     if (m.hunt) {
       const [ex, ey] = EYES_AT[m.pack.lead] ?? [0, m.image.height * 0.7];
       m.hunt.eyes.setPosition(Math.round(at.x + (m.flip ? -ex : ex)), Math.round(y + 5 - float - ey));
