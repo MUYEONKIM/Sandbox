@@ -121,8 +121,8 @@ const FLOOR_H = 30;
 const RUN_FRAMES = 8;
 const RUN_STEP_MS = 55;
 /** 찌르는 사람이 서는 곳(강적의 가운데에서, 칸)과 셋이 벌어진 각 */
-const STAB_FAR = 2.15;
-const STAB_WIDE = 0.72;
+const STAB_FAR = 2.3;
+const STAB_WIDE = 1.05;
 const MURAL = 'land/cv-m-hunters';
 
 /** 창을 든 사냥꾼의 그림자: 벽화와 같은 붓 자국. 오른쪽으로 달리는 여덟 장과 찌르는 두 장. slope는 벽을 따라 기운 정도 */
@@ -283,12 +283,13 @@ function huntOn(desk: TrickDesk, hunt: Spots<'hunt'>): Trick {
     const back = Math.atan2(foot.y - center.y, foot.x - center.x);
     const men = [-1, 0, 1].map((n) => {
       const t = wall.t + n * 1.6;
-      const down = t + (toward - t) * 0.3;
+      // 셋의 창이 엉켜 한 덩이로 보이지 않게 벽화에서의 사이를 바닥까지 지킨다.
+      const down = t + (toward - wall.t) * 0.3;
       const turn = back + n * STAB_WIDE * (spot(wall, wall.t + 1, 0).x > foot.x === foot.y < center.y || spot(wall, wall.t + 1, 0).y > foot.y === foot.x > center.x ? 1 : -1);
       const [a, b] = [spot(wall, t, 0.06), spot(wall, down, 0.12)];
       const c = { x: center.x + Math.cos(turn) * STAB_FAR, y: center.y + Math.sin(turn) * STAB_FAR };
       const [first, second] = [Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y)];
-      return { a, b, c, split: first / (first + second), at: { ...a }, up: wall.up, floor: false, last: false, frame: '0', from: RUN_FROM_MS + (n + 1) * 60, stab: STAB_MS[n + 1] };
+      return { a, b, c, split: first / (first + second), at: { ...a }, up: wall.up, floor: false, last: false, frame: '0', from: RUN_FROM_MS + (n + 1) * 130, stab: STAB_MS[n + 1] };
     });
     const images = men.map((man) =>
       layer.put(onWall.key, () => man.at, (image) => {
