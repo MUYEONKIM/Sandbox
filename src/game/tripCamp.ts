@@ -3,6 +3,8 @@ import { ensureSprites, spriteViews, type SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, viewTurn } from '../iso';
 import { FLAME_MS, type FlameArt } from './campfire';
 import { propArt } from './interiorTurn';
+import { layThings } from './campThings';
+import type { PlaySpot } from './plays';
 import type { Lights } from './lights';
 import type { Building } from './map';
 import { npcSpecOf } from './npcBody';
@@ -24,7 +26,7 @@ const PROPS: readonly (Building & { pass?: Tile })[] = [
   { sprite: 'land/tc-table', x: 57, y: 43, w: 2, d: 2 },
   { sprite: 'land/tc-pit', x: 57, y: 46, w: 2, d: 2 },
 ];
-const [, , TENT, CART, , PIT] = PROPS;
+const [ARCH, , TENT, CART, , PIT] = PROPS;
 
 /** 한 칸짜리 */
 const ITEMS: readonly (readonly [SpriteName, number, number])[] = [
@@ -67,10 +69,12 @@ const PLACES = [
 ] as const;
 const COMPANIONS = ['barista', 'smith', 'doctor', 'explorer', 'stargazer', 'chef'];
 
+const campMap: PlaySpot = { id: 'trip-map', kind: 'trip', name: '', cells: [[57, 43], [58, 43], [57, 44], [58, 44]], stand: [58, 45] };
+
 /** 원정을 여는 곳(plays.ts): 돌문과 지도 탁자 */
 export const CAMP_SPOTS = [
   { id: 'trip', kind: 'trip', name: '동료 원정', cells: [[52, 47], [54, 47]], stand: [53, 48], front: [[52, 49], [53, 49], [54, 49]], up: 122 },
-  { id: 'trip-map', kind: 'trip', name: '', cells: [[57, 43], [58, 43], [57, 44], [58, 44]], stand: [58, 45] },
+  campMap,
 ] as const;
 
 export const campArt = (): SpriteName[] => [...new Set([...PROPS.flatMap((p) => spriteViews(p.sprite)), ...ITEMS.map(([name]) => name), 'ruin/tc-lantern' as const, FLAME.sprite])];
@@ -160,6 +164,8 @@ export function layCamp(host: CampHost) {
     },
   });
 
+  const cord = () => Math.max(frontOf(TENT), frontOf(CART)) + 2;
+  const ropes: ((t: number) => { x: number; y: number })[] = [];
   const lamps = LINES.flatMap(({ to, sag, lamps: count }, i) => {
     const rope = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0);
     const points = () => {
@@ -171,7 +177,7 @@ export function layCamp(host: CampHost) {
       const { ax, ay, bx, by } = points();
       return { x: Math.round(ax + (bx - ax) * t), y: Math.round(ay + (by - ay) * t + sag * 4 * t * (1 - t)) };
     };
-    const depth = () => Math.max(frontOf(TENT), frontOf(CART)) + 2;
+    ropes.push(on);
     host.own(rope, () => gridToWorld(to.gx, to.gy));
     const lay = () => {
       const { ax, ay, bx, by } = points();
@@ -187,7 +193,7 @@ export function layCamp(host: CampHost) {
         }
         texture.refresh();
       }
-      rope.setTexture(key).setPosition(x, y).setDepth(depth());
+      rope.setTexture(key).setPosition(x, y).setDepth(cord());
     };
     lay();
     host.onTurn(lay);
@@ -197,7 +203,7 @@ export function layCamp(host: CampHost) {
       host.own(image, () => gridToWorld(to.gx, to.gy));
       const hang = () => {
         const p = on(t);
-        image.setPosition(p.x, p.y).setDepth(depth() + 0.1);
+        image.setPosition(p.x, p.y).setDepth(cord() + 0.1);
       };
       hang();
       host.onTurn(hang);
@@ -220,6 +226,17 @@ export function layCamp(host: CampHost) {
     },
     ...lamps.map((spot, i) => ({ sprite: 'ruin/tc-lantern', x: i, y: 0, at: spot })),
   ]);
+  const onProp = (prop: Building) => ({
+    at: () => gridToWorld(prop.x + prop.w / 2, prop.y + prop.d / 2),
+    depth: () => frontOf(prop),
+  });
+  campMap.nearby = layThings(host, () => flames[0].image.active, {
+    arch: onProp(ARCH),
+    cart: onProp(CART),
+    tent: onProp(TENT),
+    pit: onProp(PIT),
+    cord: { at: () => ropes[1](viewTurn() % 2 ? 0.875 : 0.625), depth: cord },
+  });
 }
 
 export const readyCamp = () => ensureSprites(campArt());

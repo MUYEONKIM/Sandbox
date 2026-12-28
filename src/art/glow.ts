@@ -64,6 +64,7 @@ export const GLOW_LOOKS = {
   camp_pit: { color: 0xff8a3a, pool: 88, halo: 28, head: 12, flicker: 0.2, fire: true, soft: 0.55, holeSize: 5 },
   camp_tent: { color: 0xffc070, pool: 58, halo: 26, head: 46, flicker: 0.06, fire: false, soft: 0.5, holeSize: 3 },
   camp_string: { color: 0xffd08a, pool: 30, halo: 13, head: -14, flicker: 0.05, fire: false, soft: 0, hole: false },
+  camp_silver: { color: 0xc2eafa, pool: 34, halo: 19, head: 0, flicker: 0.03, fire: false, soft: 0, hole: false },
   temple_brazier: { color: 0xff9a4a, pool: 60, halo: 20, head: 34, flicker: 0.18, fire: true },
   drift_lantern: { color: 0xffc070, pool: 60, halo: 18, head: 35, flicker: 0.08, fire: false },
   // 수정 골짜기(2026-12-24): 수정이 은은하게 낸 빛. 깜빡임이 거의 없다.
@@ -383,6 +384,7 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/tc-pit': [{ look: 'camp_pit', gx: 1, gy: 1 }],
   'land/tc-tent': [{ look: 'camp_tent', gx: 2.5, gy: 1.5 }],
   'ruin/tc-lantern': [{ look: 'camp_string', gx: 0.5, gy: 0.5 }],
+  'camp-silver': [{ look: 'camp_silver', gx: 0.5, gy: 0.5 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'work-campfire:pale': [{ look: 'campfire_pale', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],

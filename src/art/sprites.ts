@@ -3996,6 +3996,7 @@ const NAMES = [
   'ruin/b-tea',
   'ruin/tc-barrels',
   'ruin/tc-brazier',
+  'ruin/tc-keepsakes',
   'ruin/tc-lantern',
   'ruin/tc-maps',
   'ruin/tc-pack',
