@@ -1,4 +1,5 @@
 import { ensureSprites, hasSprite, sprite, type SpriteName } from '../art/sprites';
+import { FOLK_BACKS, FOLK_NPCS } from './folkNpcs';
 import { HILL_NPCS } from './hillNpcs';
 import { LOOK_POSES, LOOK_SHEET, LOOK_STAND, lookBody, presetLook, sheetSpot, type LookBody, type LookFrame } from './look';
 import { talkId } from './npcLines';
@@ -50,7 +51,7 @@ function rampOf(colors: Rgb[], skip: (c: Rgb) => boolean, fallback: Ramp, least 
 
 /** 이 NPC(친밀도 id)의 자리 자료. 여러 맵에 서면 처음 것 */
 export function npcSpecOf(id: string): NpcSpec | undefined {
-  for (const list of [...Object.values(NPCS), ...Object.values(HILL_NPCS)]) {
+  for (const list of [...Object.values(NPCS), ...Object.values(HILL_NPCS), FOLK_NPCS]) {
     const spec = list.find((npc) => talkId(npc.id) === id);
     if (spec) return spec;
   }
@@ -76,10 +77,11 @@ export function npcBodySheet(id: string): HTMLCanvasElement | null {
   stand.height = H;
   const g = stand.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(sprite(sheetOf(spec)), 0, spec.row * H, W, H, 0, 0, W, H);
-  return compose(g.getImageData(0, 0, W, H).data, lookBody());
+  return compose(g.getImageData(0, 0, W, H).data, lookBody(), FOLK_BACKS[id]);
 }
 
-function compose(px: Uint8ClampedArray, b: LookBody): HTMLCanvasElement {
+/** coat: 뒷모습의 윗옷 색을 따로 적은 사람 */
+function compose(px: Uint8ClampedArray, b: LookBody, coat?: Rgb): HTMLCanvasElement {
   // 앉은 모습으로 그린 사람(벤치의 두 사람)은 머리가 그만큼 아래에 있다. 선 키로 올려 읽는다.
   let drop = 0;
   while (drop < 12 && ![...Array(W).keys()].some((x) => px[(drop * W + x) * 4 + 3] > 128)) drop++;
@@ -124,7 +126,7 @@ function compose(px: Uint8ClampedArray, b: LookBody): HTMLCanvasElement {
   const sleeve = zone(TOP, (x) => x >= 13).concat(b.spotsFront.flatMap(([x, y], i) => (x >= 13 && y >= HEAD_ROWS && y <= 24 ? [cell[i]] : [])));
   // 짧은 소매는 겨드랑이 그늘(검정)이 더 많다. 밝은 옷 색이 조금이라도 있으면 그것으로 친다.
   const dark = (c: Rgb) => notCloth(c) || luma(c) < 52;
-  const top = rampOf(sleeve, dark, rampOf(zone(TOP, () => true), notCloth, gray), 3);
+  const top: Ramp = coat ? [scale(coat, 1.1), coat, scale(coat, 0.8)] : rampOf(sleeve, dark, rampOf(zone(TOP, () => true), notCloth, gray), 3);
   const bottom = rampOf(zone(BOTTOM, (x) => x >= 11), notCloth, rampOf(zone(BOTTOM, () => true), notCloth, gray));
   const shoes = rampOf(zone(SHOES, () => true), notCloth, gray);
 

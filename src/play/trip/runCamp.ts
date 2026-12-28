@@ -2,7 +2,7 @@ import { buffText, foodIconUrl, loadFoodIcons } from '../../game/cooking';
 import { heroBook, type LunchEvent } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { heroScreen } from './heroes';
-import { load, src, tripKit } from './kit';
+import { load, seat, seated, src, tripKit } from './kit';
 import { roadHelp } from '../../ui/helpText';
 import { failText, windowOf, type RoadHost, type RoadWindow } from './road';
 import { bookRun, type RoadBook } from './roadMap';
@@ -65,19 +65,23 @@ export function openRunTalk(host: RoadHost, book: RoadBook, land: string, who: s
   return windowOf(shell);
 }
 
-/** 챙겨 온 도시락을 나눠 먹는 한마디. 모습은 이야기와 같고, 누르면 닫힌다 */
-export function openRunLunch(host: RoadHost, book: RoadBook, land: string, meal: LunchEvent): RoadWindow {
+/** 도시락 창이 뜨기 전에 앉은 그림을 읽어 둔다 */
+export const warmLunch = (party: readonly string[]) => void party.slice(0, 2).forEach((id) => load(`sit-${id}`));
+
+/** 챙겨 온 도시락을 나눠 먹는 한마디. 함께 간 둘이 모닥불 양쪽에 앉고 말하는 사람만 밝다. 누르면 닫힌다 */
+export function openRunLunch(host: RoadHost, book: RoadBook, land: string, party: readonly string[], meal: LunchEvent): RoadWindow {
   const shell = tripShell(host.parent, '도시락', { help: roadHelp(land), cover: host.cover, calm: true });
   const { modal, root } = shell;
   const back = campOf(land);
   void load(back);
   loadFoodIcons();
-  const { stand, face, name } = tripKit(bookRun(book));
+  const { face, name } = tripKit(bookRun(book));
   const app = document.createElement('div');
   app.id = 'app';
   app.dataset.at = 'camp';
-  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(back)}" alt=""><i class="blaze"></i></div><main id="screen"><section class="talk one"><div class="cast">${stand(meal.who, meal.liked ? 'smile' : '')}</div><div class="box">${MIST}<b class="nm">${name(meal.who)}</b><p></p><div class="mend"><span><img class="dish" alt=""><b></b></span>${meal.gain > 0 ? `<span>${face(meal.who, 1)}<b>호감 +${meal.gain}</b></span>` : ''}</div></div></section></main>`;
+  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(back)}" alt=""><i class="blaze"></i></div><main id="screen"><section class="talk meal"><div class="ring">${party.slice(0, 2).map((id, i) => seat(id, `${i ? 'right' : 'left'}${id === meal.who ? '' : ' hush'}`)).join('')}</div><div class="box">${MIST}<b class="nm">${name(meal.who)}</b><p></p><div class="mend"><span><img class="dish" alt=""><b></b></span>${meal.gain > 0 ? `<span>${face(meal.who, 1)}<b>호감 +${meal.gain}</b></span>` : ''}</div></div></section></main>`;
   root.append(app);
+  seated(app);
   app.querySelector('.box p')!.textContent = meal.line;
   app.querySelector('.mend b')!.textContent = `${meal.name} ${buffText(meal.stat, meal.pct)}`;
   const dish = app.querySelector<HTMLImageElement>('.dish')!;

@@ -57,7 +57,7 @@
 button.tell:hover .ln1 b { color: var(--glow); }
 .spare { position: relative; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; --s: 40px; color: var(--dun); } .spare .tx { display: flex; flex-direction: column; gap: 5px; } .spare.on, .spare:hover { color: var(--glow); } .spare:focus-visible { outline-offset: -4px; }
 .rings { display: flex; align-items: center; gap: 14px; padding-left: 5px; } .rings i { width: 34px; height: 34px; }
-.traits { display: grid; gap: 7px; margin: 6px 0 0; padding: 0 0 0 8px; list-style: none; } .traits li { display: flex; align-items: baseline; gap: 12px; font-size: 18px; line-height: 1.2; text-shadow: var(--shade-text); } .traits li b { flex: none; min-width: 6.4em; font-size: 19px; color: var(--glow); } .traits span { white-space: nowrap; } .traits .w { font-size: 18px; vertical-align: -1px; }
+.traits { display: grid; gap: 7px; margin: 6px 0 0; padding: 0 0 0 8px; list-style: none; } .traits li { display: flex; align-items: baseline; gap: 12px; font-size: 18px; line-height: 1.2; text-shadow: var(--shade-text); } .traits li b { flex: none; min-width: 6.4em; font-size: 19px; color: var(--glow); } .traits span { white-space: nowrap; } .traits li > span { min-width: 0; white-space: normal; } .traits li > span > span { display: inline-block; } .traits .w { font-size: 18px; vertical-align: -1px; }
 .soul .rec { justify-content: flex-start; padding-left: 8px; font-size: 17px; }
 
 /* 몸 옆에 놓인 장비 셋 */

@@ -62,3 +62,7 @@
 @media (prefers-reduced-motion: reduce) { .blaze, .seed { animation: none; } .motes { display: none; } }
 /* 도시락은 말 아래에 놓는다. 얼굴을 가리지 않는다 */
 :host(.calm) .box .mend { position: relative; top: auto; justify-content: flex-start; flex-wrap: wrap; gap: 4px 26px; margin-left: -6px; } :host(.calm) .box p:has(+ .mend) { min-height: 0; }
+/* 도시락을 나눠 먹는 둘: 글 위로 얼굴과 손이 나오게 조금 올리고, 듣는 사람은 어둡게 */
+.meal .ring { --low: 150px; } .meal .hush { filter: brightness(.62); }
+@media (max-width: 699px) { .meal .ring { --low: 200px; } }
+@media (max-height: 520px) and (min-width: 560px) { .meal .ring { --low: 92px; } .meal .box { left: 0; padding-left: max(34px, calc(50% - 300px)); } :host(.calm) .meal .box .mist { left: -40px; } }
