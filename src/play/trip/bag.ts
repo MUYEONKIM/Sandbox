@@ -2,6 +2,7 @@ import { gearBag, gearEquip, gearLock, gearMelt, gearUpgrade, type GearBag, type
 import type { SfxKey } from '../../sound/catalog';
 import { sound } from '../../sound/engine';
 import { TRIP_ART as Art } from './art';
+import { gearFrame } from './gearArt';
 import { ink } from './ink';
 import { cell, load, markOf, sealOf } from './kit';
 import { paint, stamp } from './motion';
@@ -11,15 +12,9 @@ import { paint, stamp } from './motion';
  * 값은 모두 서버의 gearBag이다. 바꾸는 부름은 늘 첫 묶음(100점)을 돌려주므로 더 읽어 둔 것과 이어 붙인다(merge).
  */
 
-/** 장비 그림의 칸. 악세서리는 묶음에 없다(표식으로 보인다) */
-const frame = (id: string) => {
-  const m = /^([a-z]+)_(weapon|coat)([12])$/.exec(id);
-  const land = m ? Art.gear.indexOf(m[1]) : -1;
-  return land < 0 ? -1 : land * 4 + (m![2] === 'coat' ? 2 : 0) + +m![3] - 1;
-};
-/** size 32는 작은 그림을, 96은 큰 그림을 쓴다. 보이는 크기는 CSS의 --g(정수 배율) */
+/** 악세서리는 묶음에 없어 표식으로 보인다. size 32는 작은 그림을, 96은 큰 그림을 쓴다. 보이는 크기는 CSS의 --g(정수 배율) */
 export const gearPic = (g: { id: string; slot: string }, size: 32 | 96 = 32) => {
-  const n = frame(g.id);
+  const n = gearFrame(g.id);
   return n < 0 ? markOf(g.slot) : `<i class="gi g${size}" style="${cell(n, 8, 7)}"></i>`;
 };
 

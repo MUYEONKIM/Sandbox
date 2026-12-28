@@ -46,6 +46,8 @@ const FIGHT_FADE = 0.33;
 /** 몬스터가 쓰러지는 것을 보이고 챙기기를 여는 사이. 군주는 조금 더 본다 */
 const FELL_MS = 380;
 const LORD_FELL_MS = 900;
+/** 장비가 떨어질 때는 바닥에 닿는 것까지 본다 */
+const GEAR_FELL_MS = 900;
 /** 풀숲에서 나와 이만큼 걷는 동안에도 무리가 나를 알아채지 못한다. 그동안 등 뒤에서는 이만큼(칸) 더 멀리서 닿는다 */
 const HUSH_STEPS = 3;
 const HUSH_REACH = 1;
@@ -226,12 +228,12 @@ export class RunTrip {
     return {
       lands,
       heroes: heroBook(),
-      go: async (two, land, heroes) => {
+      go: async (two, land, heroes, food) => {
         if (!lands.has(land)) {
           showNewVersion();
           return;
         }
-        await j.start(two, land, heroes);
+        await j.start(two, land, heroes, food);
         // 고르는 창이 닫힌 바로 뒤에 지도를 연다.
         setTimeout(() => void this.road());
       },
@@ -620,6 +622,8 @@ export class RunTrip {
     sound.play('run_brush');
     const [x, y] = door.stand;
     host.walkTo({ x, y });
+    // 줍지 않은 장비는 떠나면서 챙긴다.
+    void cell?.sweep();
     // 쉼터에서 앉아 있던 동료도 일어나 따라온다.
     for (const mate of host.mates()) mate.rise();
     const gone = () => this.cell !== cell || this.doors !== doors;
@@ -773,11 +777,15 @@ export class RunTrip {
       // 창만 닫았으면 전투는 서버에 남아 있다. 다시 닿으면 잇는다.
       if (!over) return void (this.busy = false);
       const won = this.run?.status !== 'lost';
+      const fell = spot && this.mobs?.goalOf(spot, host.tile());
+      const at = fell ? ([fell.x, fell.y] as const) : hillMap(host.map() as RunMapId).run?.foe?.at;
       if (won && spot) this.mobs?.fall(spot);
+      // 군주의 것은 끝 화면이 덮기 전에 바로 줍는다.
+      const loot = won && at ? this.cell?.drop(this.run?.gear, at, node.kind === 'boss') : undefined;
       if (won) this.ahead();
       if (this.mobs === mobs && won) this.spot = null;
       void veil.lift();
-      if (won) await nap(node.kind === 'boss' ? LORD_FELL_MS : FELL_MS);
+      if (won) await Promise.all([nap(node.kind === 'boss' ? LORD_FELL_MS : this.run?.gear ? GEAR_FELL_MS : FELL_MS), node.kind === 'boss' && loot]);
       this.busy = false;
       await this.follow();
     } catch (e) {

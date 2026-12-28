@@ -99,7 +99,7 @@ export interface RoadGate {
   lands: ReadonlySet<string>;
   /** 네 기술 편성. 서버에 없으면 null */
   heroes: Promise<HeroBook | null>;
-  go(two: readonly string[], land: string, heroes?: boolean): Promise<void>;
+  go(two: readonly string[], land: string, heroes?: boolean, food?: string | null): Promise<void>;
 }
 
 export class PlainTrip {
@@ -236,9 +236,9 @@ export class PlainTrip {
       }
       // 이 화면이 갈 줄 모르는 지역은 아직 열리지 않은 것으로 그린다.
       const open = book.regions?.filter((region) => book.me.open?.includes(region.id) && (road?.lands.has(region.id) || canWalkLand(region))).map(({ id }) => id);
-      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes) => {
+      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food) => {
         const land = region?.id ?? 'plain';
-        if (road?.lands.has(land)) return road.go(two, land, heroes);
+        if (road?.lands.has(land)) return road.go(two, land, heroes, food);
         if (region && !canWalkLand(region)) {
           showNewVersion();
           return;

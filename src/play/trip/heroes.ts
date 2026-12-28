@@ -1,4 +1,5 @@
-import { heroEquip, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type HeroRoster } from '../../net/run';
+import { buffText, foodIconUrl, loadFoodIcons } from '../../game/cooking';
+import { heroEquip, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type HeroRoster, runLunches } from '../../net/run';
 import { TripError } from '../../net/trip';
 import type { SfxKey } from '../../sound/catalog';
 import { sound } from '../../sound/engine';
@@ -26,7 +27,7 @@ export interface HeroScreenOptions {
   back: string;
   two?: readonly string[];
   /** 떠난다(거절은 TripError) */
-  leave(two: readonly string[]): Promise<void>;
+  leave(two: readonly string[], food: string | null): Promise<void>;
   /** 첫 화면인지, 한 사람을 보고 있는지가 바뀌었다 */
   onPlace?(at: 'team' | 'soul'): void;
 }
@@ -38,6 +39,7 @@ const ERRORS: Record<string, string> = {
   'not enough shards': '조각이 모자랍니다.',
   'not enough scrap': '재료가 모자랍니다.',
   'bad piece': '짐이 바뀌었습니다.',
+  'bad food': '도시락에 담을 음식이 없습니다.',
 };
 const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
 const why = (e: unknown) => (e instanceof TripError && ERRORS[e.message]) || FAILED;
@@ -93,6 +95,20 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   const store: GearStore = { bag: null };
   void readGear(store).then(() => !dead && app.dataset.at === 'soul' && drawWorn());
   let bag: BagPage | null = null;
+  /** 가진 요리. 서버가 도시락을 모르면 null이고 상자도 없다 */
+  let dishes: Awaited<ReturnType<typeof runLunches>> | null = null;
+  let food: string | null = null;
+  const readLunch = () =>
+    runLunches().then(
+      (all) => {
+        dishes = all;
+        if (food && !all.some((d) => d.id === food)) food = null;
+        if (!dead && app.dataset.at === 'team') drawLunch();
+      },
+      () => undefined,
+    );
+  loadFoodIcons();
+  void readLunch();
   const people = R.rules.crew.filter((id) => book.roster[id]);
   const saved = (): string[] => {
     try {
@@ -120,7 +136,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     options.onPlace?.('team');
     screen.innerHTML = `<section class="team"><h1>동료 원정</h1><div class="stage"><button type="button" class="fig f0"></button><button type="button" class="fig me" data-id="me" data-tone="me" aria-label="나">${stand('me')}<b class="nm">${ink('stroke', 2, '--c:var(--umber)')}<span>나</span></b></button><button type="button" class="fig f1"></button></div>
       <div class="deck">${ink('pool', 0, '', 'floor')}<div class="row" role="group" aria-label="동료">${people.map((id, n) => `<button type="button" class="mug" data-id="${id}" aria-pressed="false" aria-label="${name(id)}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${name(id)}</span></button>`).join('')}</div>
-      <div class="leave"><p class="rec" role="status"></p><button type="button" class="go">떠나기</button></div></div></section>`;
+      <div class="leave"><p class="rec" role="status"></p><button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">떠나기</button></div></div></section>`;
     const row = $('.row');
     row.scrollLeft = rowAt;
     row.addEventListener('scroll', () => (rowAt = row.scrollLeft), { passive: true });
@@ -133,6 +149,8 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     for (const b of $$<HTMLButtonElement>('.mug')) b.onclick = () => choose(b.dataset.id!);
     for (const b of $$<HTMLButtonElement>('.fig')) b.onclick = () => b.dataset.id && soul(b.dataset.id);
     $<HTMLButtonElement>('.go').onclick = () => void go();
+    $<HTMLButtonElement>('.lunch').onclick = () => spreadLunch(!screen.querySelector('.dishes'));
+    drawLunch();
     drawPair();
     rise($('.floor'), 300);
     $$('.fig > .nm').forEach((el, n) => paint(el, 240, 160 + n * 70));
@@ -178,6 +196,56 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     older = 1 - to;
     drawPair(to);
   }
+  /** 음식 그림은 묶음을 읽은 뒤에 뜬다 */
+  const dish = (id: string) => {
+    const at = document.createElement('img');
+    at.alt = '';
+    at.className = 'dish';
+    const draw = (left: number) => {
+      const url = foodIconUrl(id);
+      if (url) at.src = url;
+      else if (left && !dead) window.setTimeout(() => draw(left - 1), 80);
+    };
+    draw(60);
+    return at;
+  };
+  /** 떠나기 옆의 상자: 담은 요리가 보인다 */
+  function drawLunch(came = false) {
+    const b = $<HTMLButtonElement>('.lunch');
+    b.hidden = !dishes;
+    const one = dishes?.find((d) => d.id === food);
+    b.innerHTML = `${ink('face', 1, '', 'bed')}${markOf('lunchbox')}`;
+    b.classList.toggle('full', !!one);
+    b.setAttribute('aria-label', one ? `도시락 ${one.name}` : '도시락');
+    if (!one) return;
+    const at = dish(one.id);
+    b.append(at);
+    if (came) stamp(at, 240);
+  }
+  function spreadLunch(on: boolean) {
+    play('ui_tab');
+    screen.querySelector('.dishes')?.remove();
+    const b = $<HTMLButtonElement>('.lunch');
+    b.setAttribute('aria-expanded', String(on));
+    if (!on || !dishes) return;
+    const el = document.createElement('div');
+    el.className = 'dishes cloth';
+    el.innerHTML = `<div class="plates" role="group" aria-label="도시락">${dishes.map((d) => `<button type="button" class="plate" data-id="${d.id}" aria-pressed="${d.id === food}">${ink('splat', 1, '', 'under')}<span class="tx"><b>${d.name}</b><small>${buffText(d.stat, d.pct)}</small></span><em>${d.count}</em></button>`).join('') || '<p class="none">가진 요리 없음</p>'}</div>`;
+    for (const p of el.querySelectorAll<HTMLButtonElement>('.plate')) {
+      p.querySelector('.under')!.after(dish(p.dataset.id!));
+      p.onclick = () => {
+        // 담은 것을 다시 누르면 비운다
+        food = food === p.dataset.id ? null : p.dataset.id!;
+        spreadLunch(false);
+        play(food ? 'item_drop' : 'ui_click');
+        drawLunch(true);
+        b.focus({ preventScroll: true });
+      };
+    }
+    $('.team').append(el);
+    paint(el, 220);
+    el.querySelector<HTMLButtonElement>('.plate')?.focus({ preventScroll: true });
+  }
   async function go() {
     const two = pair.filter((id): id is string => !!id);
     const b = $<HTMLButtonElement>('.go');
@@ -189,12 +257,13 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       // 저장소를 못 쓰면 고른 것을 기억하지 않는다
     }
     try {
-      await options.leave(two);
+      await options.leave(two, food);
     } catch (e) {
       if (dead || !b.isConnected) return;
       $('.rec').innerHTML = `<span class="bad">${why(e)}</span>`;
       play('deny');
       b.disabled = false;
+      if (e instanceof TripError && e.message === 'bad food') void readLunch();
     }
   }
 
@@ -431,6 +500,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
 
   // ── 자판과 뒤로 ──
   const back = () => {
+    if (screen.querySelector('.dishes')) return spreadLunch(false), true;
     if (app.dataset.at === 'team') return false;
     if (bag) {
       if (bag.back()) return true;

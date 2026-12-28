@@ -1,7 +1,7 @@
 import { TripError, type TripWords } from '../../net/trip';
 import {
   runChest, runDone, runGo, runMeet, runMoves, runOdd, runOpen, runPack, runQuit, runRest, runStart, runSwap, runTake, runTalk,
-  type RunAnswer, type RunBook, type RunLand, type RunRules, type RunView,
+  type LunchEvent, type RunAnswer, type RunBook, type RunLand, type RunRules, type RunView,
 } from '../../net/run';
 import { TripRun } from './run';
 
@@ -20,6 +20,8 @@ export class Journey {
   lands: RunLand[];
   rules: RunRules;
   words: TripWords;
+  /** 방금 쉼터에서 먹은 도시락. 보인 쪽이 지운다 */
+  meal: LunchEvent | null = null;
   /** 서버의 것으로 다시 받았다: 화면을 처음부터 다시 연다 */
   onReset: () => void = () => undefined;
   /** 보내지 못하고 있는지가 바뀌었다 */
@@ -99,11 +101,13 @@ export class Journey {
   }
 
   /** 떠난다. 지난 판의 끝 화면을 닫지 않았어도 된다 */
-  start(companions: readonly string[], land: string, heroes = false) {
-    return this.send(() => () => runStart(companions, land, heroes));
+  start(companions: readonly string[], land: string, heroes = false, food?: string | null) {
+    return this.send(() => () => runStart(companions, land, heroes, food));
   }
-  go(node: number) {
-    return this.step((id, step) => runGo(id, step, node));
+  async go(node: number) {
+    const got = await this.step((id, step) => runGo(id, step, node));
+    if (got.lunch) this.meal = got.lunch;
+    return got;
   }
   take(gift: string) {
     return this.step((id, step) => runTake(id, step, gift));
