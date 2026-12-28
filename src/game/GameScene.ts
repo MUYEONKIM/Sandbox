@@ -14,6 +14,10 @@ import {
 } from '../art/interior';
 import { paintBobber, paintPortal, paintRock, PORTAL_FRAMES, PORTAL_ORIGIN_Y, type Art } from '../art/props';
 import { ensureSprites, kitchenRoomSprites, spriteViews, groundPoint, hasSprite, loadSpriteLater, sprite, spriteUrl, villageCap, villageViewFiles, type SpriteName } from '../art/sprites';
+import { brightenBody } from '../art/moonlight';
+import { borderInstalled } from '../net/townDecor';
+import { borderTexture, BORDER_GROUPS } from '../art/townBorders';
+import { assetUrl } from '../assetUrl';
 import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_ART } from './villageTurn';
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle, type NpcTalkOptions } from '../ui/npcTalk';
@@ -144,12 +148,12 @@ import {
   STEP_MS,
   TILE_H,
   TILE_W,
+  PLAINS_SIZE,
   ZOOM,
 } from '../config';
 import { areaDepth, depthOf, gridToWorld, keepDepth, ORIGIN_Y, projectView, setView, tileCenter, toView, turnPoint, viewCell, viewDir, viewOrder, viewTurn, worldCell, worldToGrid } from '../iso';
 import { placedBlock, shownBlock, viewAxis, viewMask } from './facing';
-import { TAIL_SCALE, tailsSprite, TownTails } from './townTails';
-import { benchArt, benchTurnAt, isTownDeepSnow, isTownLeafy, isTownSnowBlock, TOWN_FURNITURE, TOWN_RAILS, TOWN_ROAD_ENDS, townRailMask } from './townPlan';
+import { benchArt, benchTurnAt, isTownDeepSnow, isTownLeafy, isTownSnowBlock, TOWN_FURNITURE, TOWN_RAILS, townRailMask } from './townPlan';
 import {
   addDecorRemoved,
   addFloorRemoved,
@@ -338,7 +342,7 @@ import {
 import { maxHpOf, type StatId } from './stats';
 import { startTicker } from './ticker';
 import { WorkFx } from './workFx';
-import { Daylight, daylightShade, type Point } from './daylight';
+import { Daylight, daylightShade, kstHour, phaseOf, type Point } from './daylight';
 import { paintLightSwitch } from '../art/lightSwitch';
 import { Flashlight } from './vision';
 import { Gloom } from './gloom';
@@ -489,43 +493,115 @@ function snowKindOf(id: MapId, map: GameMap) {
   };
 }
 
-/**
- * 시작마을 방향 r 바닥(2026-12-06 3단계): 미리 만든 그림을 읽고 풀릴 때까지 프레임마다 기다린 뒤 캔버스에 옮긴다(FloorBaker가 뒤집은 ImageBitmap으로 올림).
- * 2026-12-11 넓히기 5A부터는 예전 46칸 그림으로 64칸 바닥을 나눠 굽는다(art/villageField.ts). 못 읽으면 빈 캔버스다(배경 그림이 비침).
- */
+/** 같은 방향의 낮과 밤에는 압축한 두 원본을 다시 쓴다. 화면을 돌려도 GPU에는 합친 그림만 올린다. */
+const fields = new Map<SpriteName, Promise<Blob[]>>();
+function fieldFiles(name: SpriteName) {
+  let files = fields.get(name);
+  if (!files) {
+    const bank = assetUrl(`sprites/${name.replace('ground-field', 'banks')}.webp`);
+    files = Promise.all([spriteUrl(name), bank].map(async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      return res.blob();
+    }));
+    fields.set(name, files);
+    files.catch(() => fields.delete(name));
+  }
+  return files;
+}
+
+async function fieldBitmap(name: SpriteName, moon: boolean) {
+  const [field, bank] = await fieldFiles(name);
+  if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined') {
+    const bitmap = await new Promise<ImageBitmap | null>((resolve) => {
+      const worker = new Worker(new URL('../art/townMoon.ts', import.meta.url), { type: 'module' });
+      const finish = (image: ImageBitmap | null) => {
+        worker.terminate();
+        resolve(image);
+      };
+      worker.onmessage = ({ data }) => finish(data);
+      worker.onerror = () => finish(null);
+      worker.postMessage({ field, bank, moon });
+    }).catch(() => null);
+    if (bitmap) return bitmap;
+  }
+  // OffscreenCanvas가 없는 브라우저도 개울과 마을을 함께 보여 준다.
+  const decode = async (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    try {
+      image.src = url;
+      await image.decode();
+      return image;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+  const [town, edge] = await Promise.all([decode(field), decode(bank)]);
+  const canvas = document.createElement('canvas');
+  canvas.width = edge.width;
+  canvas.height = edge.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: moon })!;
+  ctx.drawImage(edge, 0, 0);
+  ctx.drawImage(town, CAMERA_PAD_X, CAMERA_PAD_Y);
+  if (moon) {
+    const { moonColors } = await import('../art/townPalette');
+    for (let y = 0; y < canvas.height; y += 32) {
+      const area = ctx.getImageData(0, y, canvas.width, Math.min(32, canvas.height - y));
+      moonColors(area);
+      ctx.putImageData(area, 0, y);
+      if (y % 128 === 0) await new Promise(requestAnimationFrame);
+    }
+  }
+  return canvas;
+}
+
+// 접속할 때 다른 그림을 읽는 동안과 마을로 돌아오는 화면이 어두워지는 동안에 미리 푼다.
+let readyField: { name: SpriteName; night: boolean; image: ReturnType<typeof fieldBitmap> } | null = null;
+export function prepareVillageField() {
+  const name = fieldSprite(savedTurn(DEFAULT_MAP));
+  const night = phaseOf(kstHour()) === 'evening';
+  if (readyField) return;
+  const image = fieldBitmap(name, night);
+  readyField = { name, night, image };
+  image.catch(() => {
+    if (readyField?.image === image) readyField = null;
+  });
+}
+
 function* fieldJob(
   r: number,
-  map: () => GameMap,
-  decode = false,
-  bare?: (canvas: HTMLCanvasElement, r: number) => Generator<void, void, void>,
-): Generator<void, HTMLCanvasElement, void> {
+  night: boolean,
+  bare: (canvas: HTMLCanvasElement, r: number) => Generator<void, void, void>,
+): Generator<void | null, HTMLCanvasElement, void> {
   const name = fieldSprite(r);
-  const state = { now: hasSprite(name) ? 'ok' : 'wait' } as { now: 'wait' | 'ok' | 'fail' };
-  if (state.now === 'wait') loadSpriteLater(name).then(() => (state.now = 'ok'), () => (state.now = 'fail'));
-  while (state.now === 'wait') yield;
-  if (state.now === 'fail') return document.createElement('canvas');
-  // 쉬는 프레임에 굽는 때(FloorBaker)는 그림 파일을 다시 받아(브라우저 캐시) 메인 스레드 밖에서 ImageBitmap으로 푼 것으로 그린다.
-  // 그림 요소를 그대로 그리면 방향마다 처음 한 번 그 프레임이 약 17ms 멈췄다(img.decode()·createImageBitmap(그림 요소)도 같음).
-  // ImageBitmap(파일)으로는 0.5ms였다(2026-12-11 잰 값). 받지 못하면 그림 요소로 그린다.
-  let bitmap: ImageBitmap | null = null;
-  if (decode) {
-    const wait = { done: false };
-    fetch(spriteUrl(name))
-      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
-      .then((blob) => createImageBitmap(blob))
-      .then((image) => (bitmap = image))
-      .catch(() => undefined)
-      .finally(() => (wait.done = true));
-    while (!wait.done) yield;
-  }
+  const wait: { image?: ImageBitmap | HTMLCanvasElement | HTMLImageElement | null } = {};
+  const ready = readyField;
+  readyField = null;
+  const match = ready?.name === name && ready.night === night;
+  if (ready && !match) void ready.image.then((img) => { if ('close' in img) img.close(); }, () => undefined);
+  const pending = match ? ready.image : fieldBitmap(name, night);
+  pending.then((image) => (wait.image = image), async () => {
+    try {
+      await loadSpriteLater(name);
+      wait.image = sprite(name);
+    } catch {
+      wait.image = null;
+    }
+  });
+  while (wait.image === undefined) yield null;
+  const image = wait.image;
+  if (!image) return document.createElement('canvas');
   let canvas: HTMLCanvasElement;
   try {
-    canvas = yield* paintVillageField(bitmap ?? sprite(name), r, map());
+    canvas = yield* paintVillageField(image, r);
   } finally {
-    (bitmap as ImageBitmap | null)?.close();
+    if ('close' in image) image.close();
   }
-  // 지운 바닥(2026-12-13): 구운 그림 위에 맨땅을 칠한다(GameScene paintFieldBare).
-  if (bare) yield* bare(canvas, r);
+  const ctx = canvas.getContext('2d')!;
+  if (canvas.width > PLAINS_SIZE * TILE_W) ctx.translate(CAMERA_PAD_X, CAMERA_PAD_Y);
+  yield* bare(canvas, r);
+  ctx.resetTransform();
   return canvas;
 }
 
@@ -1010,10 +1086,44 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 건물과 자원처럼 맵을 옮길 때 지워야 하는 그림 */
   private mapImages: Phaser.GameObjects.Image[] = [];
   private readonly covers = new CoverFader(this);
+  /** 시작마을의 담은 길을 막지 않고 블록 놓기만 막는다. */
+  private readonly borders = new Map<string, () => void>();
+
+  private syncBorder(x: number, y: number) {
+    this.borders.get(`${x},${y}`)?.();
+  }
+
+  private showBorders() {
+    this.world.buildFilter = (x, y) => !this.borders.has(`${x},${y}`);
+    const key = borderTexture(this);
+    for (const { cells, axis, kind } of BORDER_GROUPS) {
+      const installed = cells.map(({ x, y }) => borderInstalled(x, y));
+      if (!installed.some(Boolean)) continue;
+      const center = cells.length === 3 ? 1 : 0;
+      const { x, y } = cells[center];
+      const c = this.standPoint(x, y);
+      const image = this.add.image(c.x, c.y, key, `${kind}-2`).setOrigin(0.5, 32 / 48).setDepth(depthOf(x, y));
+      const face = () => {
+        const dir = (viewTurn() + (axis === 'y' ? 1 : 0)) % 4;
+        let mask = 0;
+        cells.forEach((cell, i) => {
+          if (installed[i] && !this.world.isOccupied(cell.x, cell.y)) mask |= 1 << (1 + (dir < 2 ? i - center : center - i));
+        });
+        image.setVisible(!!mask);
+        if (mask) image.setFrame(`${kind}-${mask}`).setFlipX(!!(dir % 2));
+      };
+      cells.forEach((cell, i) => {
+        if (installed[i]) this.borders.set(`${cell.x},${cell.y}`, face);
+      });
+      face();
+      this.anchorToCell(image, x, y, face);
+      this.blockChunks.add(image, x, y);
+      this.mapImages.push(image);
+    }
+  }
+
   /** 모든 맵 크리스마스 장식(2026-12-06, 모험 맵·시작마을 빼고, xmasDecor.ts) */
   private readonly xmasDecor = new XmasDecor(this);
-  /** 시작마을 길 꼬리(2026-12-24, townTails.ts): 배경 바로 위, 바닥 아래 */
-  private readonly townTails = new TownTails(this, DEPTH_GROUND - 1.2);
   /** 화면 밖 블록 그림을 덩어리째 숨긴다(src/game/blockChunks.ts). */
   private readonly blockChunks = new BlockChunks();
   /** 언덕 맵의 뒤를 가리는 절벽 그림(hillLayer.ts). 평평한 맵에서는 비어 있다. */
@@ -1611,7 +1721,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 지우기 요청을 보내는 중인 장식(두 번 누르면 한 번만 보냄) */
   private decorRemoving: string | null = null;
   /**
-   * 시작마을 지운 바닥(2026-12-13 PM 덧붙임): 방향 r 바닥 그림(fieldKey(r))에 맨땅으로 칠한 칸("x,y").
+   * 시작마을 지운 바닥(2026-12-13 PM 덧붙임): 방향 r 바닥 그림(this.fieldTextureKey(r))에 맨땅으로 칠한 칸("x,y").
    * 구울 때(paintFieldBare) 채우고, 그 뒤 지운 칸은 GPU 텍스처의 그 칸 픽셀 줄만 고친다(patchFieldBare). 지우기를 받은 바닥 요청(floorRemoving)은 한 번만 보낸다.
    */
   private readonly fieldPainted = new Map<number, Set<string>>();
@@ -1643,9 +1753,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           : id === 'villa1'
             ? paintLobbyJob(r, this.world.map.size)
             : id === DEFAULT_MAP
-              ? fieldJob(r, () => this.plainsMap(), true, (canvas, k) => this.paintFieldBare(canvas, k))
+              ? fieldJob(r, this.dayPhase === 'evening', (canvas, k) => this.paintFieldBare(canvas, k))
               : null,
-    (id, r) => (this.backdropTurnOn(id) ? backdropTurnKey(id, r) : id === DEFAULT_MAP ? fieldKey(r) : floorKey(id, r)),
+    (id, r) => (this.backdropTurnOn(id) ? backdropTurnKey(id, r) : id === DEFAULT_MAP ? this.fieldTextureKey(r) : floorKey(id, r)),
   );
   private turnPending: { r: number; step: 1 | -1 } | null = null;
   /** 시작마을 방향별 건물 그림: 받거나 미리 만드는 중(busy), 다 됨(ready). 맵을 떠나면 비운다(villageArtsReady) */
@@ -1827,6 +1937,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 남의 꾸밈을 받으면 그 사람(접속 중, 부재 중 친구)의 그림만 바꾼다.
     lookCache.onLoad((who) => this.refreshLook(who));
     if (this.mapId === 'campfire') this.me.setNight(CAMP_NIGHT_TINT);
+    this.me.setMoonlight(this.daylight.moonlit);
     this.me.floorLift = this.floorLiftAt;
     this.me.walkLift = this.walkLiftAt;
     this.me.canStand = this.petWalkable;
@@ -1967,13 +2078,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return name;
   }
 
-  /** 시작마을 맵 자료(넓힌 바닥 굽기용): 지금 시작마을이면 그 자료, 아니면 한 번 만들어 둔다. */
-  private plainsMapCache: GameMap | null = null;
-  private plainsMap() {
-    if (this.mapId === DEFAULT_MAP && this.world) return this.world.map;
-    return (this.plainsMapCache ??= generateMap(DEFAULT_MAP));
-  }
-
   /** 맵 바닥 그림은 처음 들어갈 때 한 번만 그린다. 작업장은 길·밭고랑·물가까지 칠한 바닥이다(workGround.ts). */
   private groundTexture(id: MapId) {
     // 모험 맵 자료를 아직 못 읽었으면(읽기 실패) 빈 바닥을 따로 둔다. 읽은 뒤에 들어가면 제대로 그린다.
@@ -1994,15 +2098,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     // 배경 그림 그림체로 다시 구운 바닥(backdropFloor)이 있으면 그것을 쓴다. 풀밭이 투명해 그림을 읽는 동안은 카메라 바탕색(maps.ts background, 풀밭 평균색)이 비친다.
     if (hasBackdropFloor(id) && this.textures.exists(`${key}-bd`)) return `${key}-bd`;
-    // 시작마을은 디자인 세션 14가 그린 들판 바닥 한 장(2026-12-04 5·6판, paintGround와 같은 크기·자리)을 그대로 쓴다.
-    // 들풀 잔디, 모래빛 흙길·넓은 중앙 광장, 산길 흙길, 상점 문 앞 매트(옛 SHOP_MAT), 크리스마스 판의 서리·눈 더미·트리 밑 눈 둔덕이 다 들어 있다.
-    // 2026-12-06 화면 회전 3단계: 돌린 채 들어오면 그 방향 그림(art-source/village-rotate/turnGround.js가 돌린 맵 자료로 다시 칠한 것)이다.
-    // 처음에 읽지 않은 방향이면(다른 창에서 돌림 등) 빈 바닥으로 두고 읽은 뒤 바꿔 낀다(floorBaked).
+    // 철과 방향에 맞게 구운 마을과 바깥 땅을 한 장으로 올린다.
     if (id === DEFAULT_MAP) {
-      const field = fieldKey(r);
-      if (this.textures.exists(field)) return field;
-      // 넓힌 바닥(2026-12-11 5A)은 들어올 때도 FloorBaker 맨 앞으로 굽고 다 구우면 바꿔 낀다(floorBaked).
-      // 한 프레임에 다 구워 올리면 약 70~100ms 멈췄다. 나눠 구우면 화면이 밝아지는 200ms(FADE_MS) 안에 끝난다.
+      const field = this.fieldTextureKey(r);
+      if (this.textures.exists(field)) {
+        this.setFieldOffset(field);
+        return field;
+      }
+      // 작업 스레드에서 읽어 둔 그림을 FloorBaker 맨 앞으로 가져와 굽는다.
       // 첫 그리기(create)는 맵 자료를 받기 전이라 굽지 않는다. showMap이 다시 고른다.
       if (this.world) this.floorBaker.want(id, r, this.world.map.size, true);
       return '__DEFAULT';
@@ -2901,6 +3004,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       rect.width + DAYLIGHT_PAD * 2,
       rect.height + DAYLIGHT_PAD * 2,
       info.mood ?? (sunless ? { color: 0, alpha: 0 } : null),
+      id === DEFAULT_MAP,
     );
     if (sunless) this.daylight.force('evening', false);
     if (isTower(id)) this.showInterior(id);
@@ -2996,14 +3100,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (id === 'farm') this.showFences();
     if (id === 'farm') this.farmSails = new FarmSails(this, DEPTH_GROUND - 0.5);
-    if (id === DEFAULT_MAP) this.showTownFurniture();
-    // 시작마을 길 꼬리(2026-12-24): 맵 끝의 길을 배경 산책로까지 잇는 조각. 화면을 돌리면 그 방향 조각으로 바꾼다.
     if (id === DEFAULT_MAP) {
-      // 배경 그림과 같은 거르기로 키운다(조각이 배경 산책로와 같은 결로 보이게)
-      setBackdropFilter(this.textures.get(this.spriteTexture(tailsSprite(XMAS))), this.cameras.main.zoom * TAIL_SCALE);
-      this.mapImages.push(...this.townTails.show(viewTurn(), XMAS, this.dayPhase));
-      this.viewRelayout.push(() => this.townTails.relayout(viewTurn()));
-    } else this.townTails.clear();
+      this.showTownFurniture();
+      this.showBorders();
+    }
     // 옥상 소품(바닥 그림과 같이 시간대 색을 곱함, 디자인 floorTint)
     if (id === 'rooftop' || id === 'villa3') this.floorTinted.push(...this.mapImages.slice(tintFrom));
     this.tintFloor();
@@ -3049,7 +3149,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 시작마을 벤치는 지울 수 있다(2026-12-13, townDecor.ts).
       const bench = id === DEFAULT_MAP && sprite === 'villa/bench-out' ? TOWN_DECOR.get(decorKey(x, y)) : undefined;
       if (bench) this.decorViews.set(bench.key, { images: () => [tree], hide: () => this.hideDecorImage(tree) });
-      if (sprite === 'board') boards.push(tree);
+      if (sprite === 'board') boards.push(tree.setScale(0.58));
       // 뒷모습이 있는 소품(2026-12-07 시작마을 후속: 게시판·명예의 전당 간판, 빌라 앞 벤치)은 방향마다 그림과 좌우를 다시 고른다(propArt).
       const benchTurn = bench ? benchTurnAt(x, y) : -1;
       if (turnFloor) this.anchorToCell(tree, x, y, hasSprite(`${sprite}-back`) ? () => this.faceTree(tree, sprite, benchTurn) : undefined);
@@ -3125,6 +3225,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 신규 주민(시작마을과 주민이 가는 맵)과 시작마을 행인(2026-12-11)
     void loadResidentNames();
     this.residents.show(id);
+    this.lightPeople();
     // 블록은 이 뒤에 서버에서 받아 놓는다(spawnBlock이 덮는지 본다). 마을 건물 문·나가는 문·NPC도 덮으면 안 된다(2026-11-28).
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP || p.front || isHillMap(id))).flatMap((door) => door.images);
     // 길 끝 빛기둥은 지키지 않는다: 돌린 화면에서 그 앞에 선 건물이 통째로 비쳐 보이고, 이름표는 건물 위에도 보인다(2026-12-27 에이전트가 정함).
@@ -3391,6 +3492,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 시작마을에서 지운 장식 모두(채널에 든 뒤): 아직 치우지 않은 것만 치운다. 되살린 것은 다음에 그릴 때 돌아온다 */
   onDecorLoaded(keys: string[]) {
+    if (this.mapId === DEFAULT_MAP && !this.borders.size) this.showBorders();
     setDecorRemoved(keys);
     for (const key of pendingDecor()) this.dropTownDecor(key);
   }
@@ -3462,11 +3564,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private *paintFieldBare(canvas: HTMLCanvasElement, r: number): Generator<void, void, void> {
     const painted = new Set<string>();
-    warmBare(XMAS);
-    yield;
-    // 끝을 줄인 길(townPlan.ts TOWN_ROAD_ENDS)
-    for (let i = 0; i < TOWN_ROAD_ENDS.length; i += 24) {
-      paintBare(canvas, TOWN_ROAD_ENDS.slice(i, i + 24), r, XMAS);
+    if (floorGoneKeys().size) {
+      warmBare(XMAS);
       yield;
     }
     const keys = [...floorGoneKeys()];
@@ -3479,7 +3578,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const cover = new Set([...painted].filter((key) => this.curbCovered(...(key.split(',').map(Number) as [number, number]))));
     this.fieldCover.set(r, cover);
     const near = new Map<string, [number, number]>();
-    for (const [x, y] of [...TOWN_ROAD_ENDS, ...[...painted].map((key) => key.split(',').map(Number) as [number, number])]) {
+    for (const [x, y] of [...painted].map((key) => key.split(',').map(Number) as [number, number])) {
       for (const cell of curbNeighbours(x, y)) if (!painted.has(`${cell[0]},${cell[1]}`)) near.set(`${cell[0]},${cell[1]}`, cell);
     }
     if (!near.size || !warmCurb(XMAS)) return;
@@ -3500,6 +3599,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const painted = this.fieldPainted.get(r);
       if (!painted || [...painted].every((key) => gone.has(key))) continue;
       removeFloorTexture(this.textures, fieldKey(r));
+      removeFloorTexture(this.textures, fieldKey(r) + '-moon');
       this.fieldPainted.delete(r);
       this.fieldCover.delete(r);
     }
@@ -3510,7 +3610,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 포장 바닥 타일이 깔리거나 치워진 지운 칸(굽는 사이에 바뀐 것 포함) 둘레 경계석을 고친다.
    */
   private syncFieldBare(r: number) {
-    const key = fieldKey(r);
+    const key = this.fieldTextureKey(r);
     if (!this.textures.exists(key)) return;
     const painted = this.fieldPainted.get(r) ?? new Set<string>();
     const cover = this.fieldCover.get(r) ?? new Set<string>();
@@ -3563,9 +3663,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const cells = new Set([cell]);
     this.curbBackWait.set(r, cells);
     const source = this.textures.get(key).source[0];
-    fetch(spriteUrl(fieldSprite(r)))
-      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
-      .then((blob) => createImageBitmap(blob))
+    fieldFiles(fieldSprite(r))
+      .then(([blob]) => createImageBitmap(blob))
       .then((bitmap) => {
         this.curbBackWait.delete(r);
         try {
@@ -3605,10 +3704,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const gl = renderer.gl;
     renderer.glTextureUnits.bind(source.glTexture, 0);
     renderer.glWrapper.updateTexturing({ texturing: { flipY: false, premultiplyAlpha: false } });
+    const dx = this.groundOffsets.has(key) ? CAMERA_PAD_X : 0;
+    const dy = this.groundOffsets.has(key) ? CAMERA_PAD_Y : 0;
+    const ctx = canvas?.getContext('2d');
+    ctx?.save();
+    ctx?.translate(dx, dy);
     for (const part of parts) {
       if (canvas) drawRows(canvas, part.box, part.rows);
-      for (const row of part.rows) gl.texSubImage2D(gl.TEXTURE_2D, 0, row.x, source.height - 1 - row.y, row.data.length / 4, 1, gl.RGBA, gl.UNSIGNED_BYTE, row.data);
+      for (const row of part.rows) gl.texSubImage2D(gl.TEXTURE_2D, 0, row.x + dx, source.height - 1 - row.y - dy, row.data.length / 4, 1, gl.RGBA, gl.UNSIGNED_BYTE, row.data);
     }
+    ctx?.restore();
     return true;
   }
 
@@ -4224,7 +4329,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const key = backdropTurnKey(id, r);
     if (r && r === viewTurn() && hasBackdropFloor(id) && !this.turnMotion.busy && this.ground.texture.key !== key && this.textures.exists(key)) this.applyWorkGround(r);
     // 시작마을: 들어올 때 없던 이 방향 바닥을 다 읽었으면 바꿔 낀다.
-    if (id === DEFAULT_MAP && r === viewTurn() && !this.turnMotion.busy && this.ground.texture.key !== fieldKey(r)) this.applyField(r);
+    if (id === DEFAULT_MAP && r === viewTurn() && !this.turnMotion.busy && this.ground.texture.key !== this.fieldTextureKey(r)) this.applyField(r);
   }
 
   /**
@@ -4420,8 +4525,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (still) stand(image as TurnThing, mid);
         else movers.push({ kind: 'flat', obj: image });
       }
-      // 시작마을 길 꼬리는 방향마다 다른 조각이라 도는 동안 숨긴다.
-      for (const image of this.townTails.images) movers.push({ kind: 'hide', obj: image as unknown as TurnThing });
       for (const { image, at } of this.glows.turnParts()) stand(image as TurnThing, at);
     }
     // 광산(game/mine.ts): 바닥은 통째로 비틀고, 어둠 덮개 위의 빛은 그 땅 점을 따라간다.
@@ -4549,6 +4652,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private turnFloorReady(id: MapId, r: number, urgent = false) {
     if (r === 0 && hasBackdropFloor(id) && !this.backdropTurnOn(id) && this.textures.exists(`ground-${id}-bd`)) return true;
+    if (id === DEFAULT_MAP && !this.textures.exists(this.fieldTextureKey(r))) this.trimFields(this.ground.texture.key, '');
     const outland = this.wantOutland(id, r, urgent);
     return this.floorBaker.want(id, r, this.world.map.size, urgent) && outland;
   }
@@ -4572,9 +4676,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
-    // 시작마을은 바닥 그림을 받아 풀어 두기만 하고(prefetchField) 누를 때 올린다(바닥 한 장 GPU 약 4.9MB, 두 장만 둠).
-    if (id === DEFAULT_MAP) this.prefetchField(r);
-    else if (!BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
+    if (id !== DEFAULT_MAP && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
@@ -4761,9 +4863,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * (보통은 누를 때 FloorBaker가 미리 올림, turnFloorsReady). 읽지도 않았으면 지금 바닥 그대로 두고 다 읽은 뒤 바꾼다(floorBaked).
    * 돌린 바닥은 지금 방향과 바로 전 방향 두 장만 GPU에 둔다(PM 결정, 7·8층·낚시터와 같음). 굽는 중인 것은 둔다.
    */
+  private fieldTextureKey(r: number) {
+    return fieldKey(r) + (this.dayPhase === 'evening' ? '-moon' : '');
+  }
+
+  private setFieldOffset(key: string) {
+    const rect = worldRect(this.world.map.size);
+    if (this.textures.get(key).source[0].width > rect.width) {
+      this.groundOffsets.set(key, { x: rect.left - CAMERA_PAD_X, y: -CAMERA_PAD_Y, scale: 1 });
+    } else this.groundOffsets.delete(key);
+  }
+
   private applyField(r: number) {
     const t0 = performance.now();
-    const key = fieldKey(r);
+    const key = this.fieldTextureKey(r);
+    if (!this.textures.exists(key)) this.trimFields(this.ground.texture.key, '');
     let bakeMs = 0;
     if (!this.textures.exists(key)) {
       // 넓힌 바닥(2026-12-11 5A)은 이 프레임에 굽지 않고 FloorBaker가 나눠 구운 뒤 바꿔 낀다(floorBaked).
@@ -4771,21 +4885,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       bakeMs = performance.now() - t0;
     }
     const before = this.ground.texture.key;
+    this.setFieldOffset(key);
     this.placeGround(key);
-    for (let k = 0; k < 4; k++) {
-      const other = fieldKey(k);
-      if (other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
-    }
-    this.prefetchField(r);
+    this.trimFields(key, before);
     return bakeMs;
   }
 
-  /** 시작마을: 지금 방향의 양옆(Q·E로 갈 방향) 바닥 그림을 받아 풀어 둔다(GPU에는 올리지 않음, 누를 때 FloorBaker가 올림). */
-  private prefetchField(r: number) {
-    for (const k of [1, 3]) void loadSpriteLater(fieldSprite((r + k) % 4)).catch(() => undefined);
+  private trimFields(key: string, before: string) {
+    for (let k = 0; k < 4; k++) {
+      for (const other of [fieldKey(k), fieldKey(k) + '-moon']) {
+        if (other === key || (other === before && other.endsWith('-moon') === key.endsWith('-moon'))) continue;
+        if (!this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
+      }
+    }
   }
 
-  /** 바닥 그림을 key로 바꾸고 그 그림의 자리·배율(groundOffsets)에 놓는다. 배경 그림 격자 바닥이면 거르기도 맞춘다. */
   private placeGround(key: string) {
     const at = this.groundOffsets.get(key);
     this.ground.setTexture(key).setPosition(at ? at.x : worldRect(this.world.map.size).left, at ? at.y : 0).setScale(at?.scale ?? 1);
@@ -5060,6 +5174,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 옥상·바깥 계단 바닥 그림과 소품에 지금 시간대 색을 곱한다(맵에 들어올 때와 시간대가 바뀔 때만). */
   private tintFloor() {
+    const dusk = this.mapId === DEFAULT_MAP && this.dayPhase === 'evening';
+    if (dusk) this.ground.setTint(XMAS ? 0xd8d6e5 : 0x91b4ed);
+    else this.ground.clearTint();
+    if (this.mapId === DEFAULT_MAP) {
+      for (const image of this.mapImages) {
+        if (image instanceof Phaser.GameObjects.Image) image.setTint(dusk ? 0xbac4ef : 0xffffff);
+      }
+    }
     const tint = FLOOR_TINT[this.mapId]?.[this.dayPhase];
     for (const image of this.floorTinted) {
       if (tint === undefined) image.clearTint();
@@ -5502,7 +5624,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     // 시작마을(3단계)도 바닥 그림은 지금 방향 것만 남긴다(다시 들어오면 바로 씀).
     if (this.mapId === DEFAULT_MAP) {
-      for (let k = 0; k < 4; k++) if (k !== viewTurn() && this.ground.texture.key !== fieldKey(k)) removeFloorTexture(this.textures, fieldKey(k));
+      for (let k = 0; k < 4; k++) if (k !== viewTurn() && this.ground.texture.key !== this.fieldTextureKey(k)) removeFloorTexture(this.textures, this.fieldTextureKey(k));
     }
     // 언덕·도시 맵에서 건물 안으로 들어가면 그 맵의 그림을 그대로 둔다(2026-12-26 "주택가만 오면 버벅임이 심하다"): 곧 다시 나오는데,
     // 나올 때마다 바닥과 바깥 땅을 네 방향 새로 구워 휴대폰에서 10초 넘게 느려졌다. 건물에서 다른 곳으로 가면 그때 내린다.
@@ -5555,6 +5677,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.wayRocks = [];
     this.hillPostKey = -1;
     this.covers.clear();
+    this.borders.clear();
     this.xmasDecor.clear();
     this.workFx.clear();
     this.spotImages.clear();
@@ -7211,6 +7334,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       onArrive?.();
     };
     // 주방 안 소품 그림은 처음 들어갈 때 읽는다(2026-12-24). 화면이 어두워지는 동안 읽고, 덜 읽혔으면 다 읽은 뒤에 들어간다.
+    if (to === DEFAULT_MAP && !this.textures.exists(this.fieldTextureKey(savedTurn(to)))) prepareVillageField();
     if (to === 'kitchen') void ensureSprites(kitchenRoomSprites());
     // 시작마을 가게 안 소품 그림도 같은 길이다(2026-12-25, shopRooms.ts).
     const shopArt = shopRoomSprites(to).flatMap(spriteViews);
@@ -9227,6 +9351,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (!LIGHT_BLOCKS[id] && image.depth >= 100) this.shadeStanding(image, id, x, y);
     this.redressAround(x, y, z, id);
     this.xmasDecor.syncBlocks((bx, by) => this.world.isOccupied(bx, by));
+    if (this.borders.size) {
+      this.syncBorder(x, y);
+      for (const cell of this.world.coveredBy(x, y, z)) this.syncBorder(cell.x, cell.y);
+    }
     const art = blockArt(id);
     if (art.kind === 'door') {
       this.doors.set(`${x},${y}`, { x, y, z, open: false, half: false, closeAt: 0 });
@@ -9422,16 +9550,31 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return true;
   }
 
-  /** 시간대(새벽·낮·노을·밤)가 바뀌면 놓인 창문의 밖 그림과 도시 풍경(옥상·계단·4층 발코니와 그 문)을 바꿔 끼운다(하루 네 번). */
+  /** 밤 그늘이 진 뒤에도 얼굴과 옷이 배경과 구별되게 한다. */
+  private lightPeople() {
+    const on = this.daylight.moonlit;
+    this.me?.setMoonlight(on);
+    for (const person of this.others.values()) person.setMoonlight(on);
+    for (const mate of this.mates.all.values()) mate.avatar.setMoonlight(on);
+    this.residents.setMoonlight(on);
+    for (const { image } of this.npcs.all) {
+      if (on) brightenBody(image);
+      else image.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
+    }
+  }
+
+  /** 창문과 도시 풍경, 마을의 풀과 눈을 새 시간대에 맞춘다. */
   private setDayPhase(phase: DayPhase) {
     if (phase === this.dayPhase) return;
     this.dayPhase = phase;
+    this.lightPeople();
+    if (this.mapId === DEFAULT_MAP && this.world && this.ground.texture.key !== this.fieldTextureKey(viewTurn())) {
+      this.applyField(viewTurn());
+    }
     this.phaseArt.setPhase(phase);
     // 통유리 방 안에 있으면 창밖 풍경을 새 시간대 것으로 다시 굽는다.
     if (this.syncRoomViews() && ((VIEW_ROOMS as readonly string[]).includes(this.mapId) || (SHOP_VIEW_ROOMS as readonly string[]).includes(this.mapId) || DRESS_VIEW_ROOMS.includes(this.mapId))) this.applyTurn(viewTurn());
-    // 시작마을 배경 그림도 시간대 것으로 겹쳐 바꾼다(2026-12-06, 2.5초).
     this.workBackdrop.setPhase(phase);
-    this.townTails.setPhase(XMAS, phase);
     this.tintGlints();
     this.fair?.phase();
     this.tintFloor();
@@ -10705,6 +10848,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     this.glows.removeBlock(x, y, z);
     this.xmasDecor.syncBlocks((bx, by) => this.world.isOccupied(bx, by));
+    if (this.borders.size) {
+      this.syncBorder(x, y);
+      for (const cell of covered) this.syncBorder(cell.x, cell.y);
+    }
     if (!id) return;
     if (isDoor(id)) this.doors.delete(`${x},${y}`);
     this.windows.delete(key);
@@ -10862,6 +11009,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.otherLooks.set(id, { skin, ver: look });
       avatar = new Avatar(this, id, { x, y }, hp, shownLook.key, maxHp, shownLook.look);
       if (this.mapId === 'campfire') avatar.setNight(CAMP_NIGHT_TINT);
+      avatar.setMoonlight(this.daylight.moonlit);
       avatar.floorLift = this.floorLiftAt;
       avatar.walkLift = this.walkLiftAt;
       avatar.canStand = this.petWalkable;
@@ -11193,6 +11341,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const avatar = new Avatar(this, `mate-${note.id}`, tile, undefined, key, undefined, look);
     if (this.mapId === 'campfire') avatar.setNight(CAMP_NIGHT_TINT);
+    avatar.setMoonlight(this.daylight.moonlit);
     avatar.floorLift = this.floorLiftAt;
     avatar.walkLift = this.walkLiftAt;
     avatar.canStand = this.petWalkable;

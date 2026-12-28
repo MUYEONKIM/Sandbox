@@ -7,7 +7,7 @@ import { isAdventure, isMapId } from './game/maps';
 import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
 import { goldText, parseGold } from './game/gold';
-import { GameScene } from './game/GameScene';
+import { GameScene, prepareVillageField } from './game/GameScene';
 import { installQuickImages } from './game/quickImage';
 import { resumeMine } from './game/mine';
 import { Inventory } from './game/inventory';
@@ -898,6 +898,7 @@ async function main() {
   }
   if (profile) {
     const myId = profile.id;
+    if (profile.map === 'plains') prepareVillageField();
     const [economy, dungeons, potions, farm, forge] = await Promise.all([
       loadEconomy(profile),
       loadDungeons(),

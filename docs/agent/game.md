@@ -5,6 +5,7 @@
 ## 좌표
 
 - 마름모 2:1 격자, 한 칸은 32×16 아트 픽셀, 카메라 2배. 맵은 기본 46×46칸(`src/config.ts`의 `MAP_SIZE`, 시작마을만 64×64 `PLAINS_SIZE`, 2026-12-11)이고, 높낮이가 있는 맵은 글자 지도의 크기이며(아래 '높낮이가 있는 새 맵'의 '크기와 모양'), 건물 층은 바닥 앞쪽에 3칸을 남긴 크기다(`map.ts`의 `mapSize`, 7, 8층은 86×86 맵에 62×80칸 바닥). 칸 번호는 `x + y * map.size`라서 칸을 다루는 코드는 `MAP_SIZE` 대신 `map.size`를 쓴다.
+- 시작마을 땅(2026-12-29)은 저장소 루트에서 `node art-source/town-pixels/bake.cjs 0 winter`로 굽는다(Node 22.13 이상, sharp). 방향 0~3과 autumn·winter를 각각 구워 `village/ground-field*`와 `banks*`를 짝지어 둔다. 도구와 낮 색표는 같은 폴더에 두며 커밋하지 않는다. 돌 모양은 f6356409의 그림에서 따고 빛과 그늘은 방향마다 다시 칠한다. 밤색은 `src/art/townPalette.ts`에서 바꾼다. 담은 `townBorders.ts`와 서버 `map_closed_rows`에서 서로 맞춘다. 설치할 때 블록이 있던 칸은 `town_decor_snapshot`에서 받아 비워 둔다.
 - `+x`는 화면 오른쪽 아래, `+y`는 왼쪽 아래. 위 방향키는 `(-1,-1)`이고, 막히면 벽을 따라 미끄러진다(`GameScene.ts`의 `slideOptions` 함수).
 - 앞뒤는 `depthOf(x, y)`로 정한다. 여러 칸짜리 건물은 화면 세로줄 단위로 잘라 줄마다 깊이를 준다(`showBuilding`).
 - **보기 회전**(2026-12-05 Q/E 화면 회전 0·1단계, 코드 세션 14, 계획 공유 노트 `plan-rotate-1205.md`, 기록 `code-rotate-1205.md`): 칸 좌표와 서버 값은 월드 그대로이고, 그릴 때만 맵 가운데를 중심으로 r번(0~3) 90도 돌린다(`iso.ts`의 `setView`·`viewTurn`, 맵에 들어갈 때 `GameScene.showMap`이 정함). 회전 0이면 모든 함수가 예전과 같은 값을 준다.
@@ -327,17 +328,17 @@
   - **맵 자료를 다시 만들 때**: 7~14지역을 만드는 away `build4.py`나 예전 디자인 자료로 다시 만들면 지옥·유령 늪이 예전 자리로 돌아간다. 다시 만든 뒤에는 위 스크립트의 규칙을 다시 대고, 서버 몬스터 줄과 견준다.
 - **맵 바깥 풍경 그림(작업장)**(2026-12-03 사용자 "작업장에 쓸 맵 뒤의 배경", "bg폴더에 평화로운 호숫가 초원 풍경.png 로 넣어놨다. 먼저적용", PM 전달, 코드 `src/game/mapBackdrop.ts`)
   - 표 `MAP_BACKDROPS`(맵 id → 휴대폰용 그림 `file`, PC용 큰 그림 `large`, 그림 가장자리 평균색 `edge`). 낚시터(`fishing`)와 시작마을(`plains`, 2026-12-06 일흔째 배포).
-    - 시작마을은 시간대 그림 `phases`(`village/bg/park-{snow,autumn}-{morning,sunset,evening,dawn}.webp`, 1536×1024, 크리스마스는 눈 판 = 사용자 선택, 평소는 가을 판)를 쓴다. 시간대가 바뀌면(`GameScene.setDayPhase` → `MapBackdrop.setPhase`) 새 그림 하나를 읽어 2.5초 동안 겹쳐 바꾸고 옛 그림을 GPU에서 지운다(평소 6.3MB, 겹치는 동안 12.6MB). 노을·저녁·새벽 그림은 `daylight.ts LOOK` 덮개 몫을 미리 빼 두었다. 카메라 바탕색은 그 시간대 `VILLAGE_BG` edge.
+    - 시작마을은 2026-12-29부터 배경과 바닥을 한 그림으로 합친다. 낮과 밤은 같은 파일을 쓰고 밤에는 작업 스레드에서 풀과 눈 색을 바꾼다.
     - 64칸 그림(2026-12-12 5D 2차, 사용자 "함께 넣기", PM 전달): ChatGPT 원본 8장(규격 공유 노트 `town-bg-spec-1211.md`)을 `art-source/town5d/tools/align_bg64.py`로 회색 마름모를 틀 (55.7,531.5)·(1480.3,531.5)·(768,175.3)·(768,887.7)에 맞추고(남은 회색은 마름모 둘레 16px 안만 메움), `bg64.py`로 계절마다 아침 그림을 이어 그려 PC 그림 1920×1152(원래 그림 (192, 64))를 만들었다. 원본 마름모가 약 5% 길어 맞추며 생긴 원본 밖 띠(위 35~39줄·아래 10~19줄)는 이어 그린 그림으로 덮고, 휴대폰 그림은 PC 그림의 원래 그림 자리를 잘라 쓴다. 다른 시간대 둘레는 아침 → 그 시간대 색 바꿈을 입혔다. 1.4375배로 깔아 그림 속 나무·벤치가 마을과 같은 크기다. 크기 휴대폰 0.34~0.51MB, PC 0.52~0.76MB. 스크립트와 원본은 커밋 안 함.
     - PC: `public/sprites/work/bg/fishing-4k.webp`(3840×2160, WebP 품질 85, 1.34MB). 휴대폰: `fishing.webp`(같은 그림을 1672×941로 줄임, 품질 90, 607KB).
     - 원본은 본 저장소 `bg/lakeside_meadow_3840x2160.png`(2026-12-03 사용자가 넣은 4K, 예전 `평화로운 호숫가 초원 풍경.png`와 같은 그림을 키운 것이라 자리가 같음)이고, 만드는 스크립트는 본 저장소 `art-source/work-bg/convert.py`다(커밋 안 함). 덮기(`CLEAN`)를 4K에서 하고 PC용은 그대로, 휴대폰용은 1672×941로 줄인다. `DIAMOND`·`CLEAN` 자리는 1672×941 기준으로 적고 그림 크기에 맞춰 늘린다.
     - 스크립트는 맵 마름모 안에 들던 그림 속 물가(위 귀퉁이 물·연잎·모래·갈대)와 오른쪽 귀퉁이 바위를 같은 그림의 다른 풀밭(연못에 가려 안 보이는 가운데)으로 덮는다(`CLEAN`, 아래 '바닥'). 맵 밖은 바꾸지 않는다.
     - 어느 그림을 쓸지(`useLarge`, 제가 정한 것): 손가락 화면(`TOUCH`, pointer: coarse)이 아니고, 텍스처 한도가 3840 이상이고, `navigator.deviceMemory`를 알 수 있으면 4GB 이상일 때 4K. 아니면 1672.
     - **넓은 그림**(2026-12-07 사용자 "배경이 노트북이나 보면 잘리거나, 어색하다", "Fix fishing too", 코드 세션 27·28, 기록 공유 노트 `code-village-follow-1207.md`): 화면이 맵 카메라 범위보다 넓거나 Q/E로 도는 0.25초 동안 카메라가 범위 밖으로 나가면(잰 값 약 115px) 그림 끝이 보여서, ChatGPT로 둘레를 이어 그린 그림을 쓴다. `MapBackdropArt.wide`는 넓은 그림 안 원래 그림 자리이고, `build`가 `grid.pad`로 원래 그림 자리를 맞춘다.
-      - 시작마을: `village/bg/park-*-wide.webp` 8장(1920×1152, 원래 그림 (192, 64), 2026-12-12부터. 그 전은 2560×1376·(512, 176)). 손가락 화면이 아니면(`useWide`) 넓은 그림, 휴대폰은 원래 크기. GPU 8.8MB(원래 6.3MB). 월드 (−644, −272)~(2116, 1384)를 덮어 카메라 범위 밖 가로 276·세로 162(2560×1440 화면 배율 1과 돌리는 동안 100px까지).
+      - 시작마을은 모든 화면에 2208×1332 한 장을 쓰고 바로 전 방향까지 GPU에 둔다.
       - 낚시터: `FISHING_WIDE` (400, 200), `fishing[-winter]-wide.webp`(2472×1341, 원래 1672 그림). 4K를 못 쓰는 PC는 이것을 본 그림으로 깔고 바닥(-bd)도 pad를 넣어 이 그림에서 굽는다(`workGround.ts`). 4K를 쓰는 PC는 둘째 층(`frameOnly`, `needsFrame`)에 `fishing[-winter]-frame.webp`(같은 그림에서 원래 그림을 쓴 곳을 투명하게 뺀 RGBA)를 4K 위·바닥 아래(depth + 0.5)에 깐다. 아래에 깔면 4K 테두리가 곧은 선으로 보이기 때문이다(제가 정한 것). 두 층 텍스처 이름은 `texKey`로 나눈다(같으면 frame 층이 4K 띠를 가져다 씀). 4K PC는 내려받기 +0.8MB·GPU +13.3MB, 4K를 못 쓰는 PC는 1배 대신 넓은 그림(1.2~1.3MB). 휴대폰은 그대로.
       - 카메라: 화면이 범위보다 크면 범위를 같은 가운데로 넓히고(`GameScene.setMapBounds`·`fitMapBounds`, 창 크기·배율이 바뀔 때 다시), 돌린 뒤 붙잡은 자리가 범위 밖이면 바로 범위 안으로 옮긴다(`easeTurnCamera`, 120ms).
-      - 그림 만들기(커밋 안 함): `art-source/village-follow/make_wide.py`(시작마을), `fish_inputs.py` → `fish_lr.py` → `fish_wide.py`(낚시터). 이음은 차이가 가장 작은 선을 골라 4px로 섞고, 원래 그림 안쪽은 픽셀이 같다. 둘레를 넓히거나 원래 그림을 바꾸면 넓은 그림도 다시 만든다.
+      - 그림 만들기(커밋 안 함): `art-source/town-pixels/bake.cjs`(시작마을), `fish_inputs.py` → `fish_lr.py` → `fish_wide.py`(낚시터). 이음은 차이가 가장 작은 선을 골라 4px로 섞고, 원래 그림 안쪽은 픽셀이 같다. 둘레를 넓히거나 원래 그림을 바꾸면 넓은 그림도 다시 만든다.
   - 모험 지역 배경(화면 고정)과 달리 **월드에 고정**한다. 그림 가운데를 카메라가 갈 수 있는 범위(맵 월드 범위 ± CAMERA_PAD) 가운데에 두고, 그 범위를 덮게 키운다(낚시터 1.109배). 맵 크기는 정해져 있어 한 번만 맞추고, 매 프레임 하는 일은 없다.
   - 깊이는 DEPTH_GROUND − 2다.
   - 읽기는 모험 배경과 같은 `decodeBackdrop`(ImageBitmap, flipY)이다. 맵에 들어갈 때 읽고, 나가면 텍스처를 내려놓는다.
@@ -513,7 +514,7 @@
       - 길 너비: 큰길 판석 3칸, 골목 보도블록 2칸, 집 앞 1칸. 울타리로 마당을 두를 때는 문을 한 칸 낸다(닿지 못하는 빈 칸을 만들지 않는다). 부엌 건물 자리 (43..46, 5..8)은 텃밭으로 비워 두었다.
       - 연못 `TOWN_WATER` 54칸: `map.ts`가 물로 만들고, 금지 칸이며 장식 판 `#`, 바닥 판 `w`(타일도 못 놓음). 눈 철에는 바닥 그림이 얼음이다.
       - 벤치는 `TOWN_BENCHES`의 `f`(0 +x, 1 +y, 2 −x, 3 −y)로 보는 쪽을 정한다. 그림은 `benchArt`, 앉은 사람은 `campfire.ts` `SEAT_FACES[f]`.
-      - 길 꼬리 `townTails.ts`: 맵 끝의 길을 배경 산책로와 잇는 조각. 여덟 곳을 만들었고 줄인 길 둘은 그리지 않는다(`SHOWN`). 배경이 돌지 않아 철 × 방향마다 조각이 따로 있다(`village/tails-autumn`, `tails-snow`). 길 끝이나 배경 그림을 바꾸면 다시 만든다(공유 노트 `town-look-art-1224\tools\tails2*.py`).
+      - 마을 끝에서 바깥으로 이어지는 길과 다리는 방향과 계절마다 바깥 그림에 함께 굽는다.
       - 눈 판이 없는 꽃·나무 블록은 `snowOver`로 눈을 얹은 사본을 쓴다(`isTownSnowBlock`). 첫 프레임을 길게 하지 않게 한 프레임 뒤에 만든다.
       - 판 셋(`RESERVED_ROWS`·`DECOR_ROWS`·`FLOOR_ROWS`)은 SQL `20261225800000_town_look_boards.sql`의 함수 셋과 같아야 한다. 장식을 옮기면 공유 노트의 `plans.py` → `export.py` → `apply_ts.py`로 `townPlan.ts`를 쓰고, 게임에서 다시 잰 뒤 `boards.py`, `gen_sql.py`, `write_occlusion.py`로 판, SQL, `occlusion.ts`를 함께 만든다. 주민 자리(`residentSchedule.ts`)도 다시 본다.
     - **길 안내**(2026-12-26, `game/waySigns.ts`): 갈림길 이정표(`POSTS`)와 길 끝 표지(`ENDS`)를 맵마다 한 줄씩 적는다. 그 줄에서 그림(`town/way-*`), 칸 막기(map.ts), 이름표(GameScene `showWaySigns`·`showWayEnds`), 미니맵 이름(`Minimap.setWays`)이 함께 나온다. M 지도(`worldMap.ts placeWays`)는 시작마을의 길 끝만 적고, 그곳이 이미 그려진 지도에서는 적지 않는다. 화살표는 칸 방향으로 적고 화면을 돌리면 다시 셈한다. 길 끝 이름은 16칸 안에서 화면 밖이면 가장자리에 화살표와 함께 남는다. 길 끝은 두 표지 사이 칸이면 어디로 걸어도 넘어간다(`maps.ts` `PLAINS_GATES` → `Portal.gate`, `world.ts` `crossingAt`): 표지를 옮기면 이 칸들도 함께 고친다. 행인의 걸음은 포탈 칸만 피한다(`portalAt`). 이어지는 곳이 없던 길 셋의 끝 51칸(`townPlan.ts` `TOWN_ROAD_ENDS`)은 맨땅이다: 구운 바닥 그림에는 포장이 남아 있어 `paintFieldBare`가 지운 바닥처럼 칠하고 경계석을 두른다. 서버 `plains_floor_code`와 같은 판이고(SQL `20270107110000_road_ends.sql`), 바닥 그림을 다시 구우면 `TOWN_ROAD_ENDS`를 비운다. 남쪽 x 23~25는 플레이어가 포장해 그대로 둔다. 시작마을 정류장의 이름표는 `HillStop.sign`('정류장')이고 정류장 목록에는 `name`을 쓴다.

@@ -807,20 +807,15 @@ const NAMES = [
   'town/stall-e-x-snow',
   'town/stall-f-x',
   'town/stall-f-x-snow',
-  // 시작마을 들판 바닥 한 장(2026-12-04 디자인 세션 14 5·6판, webp). 평소 판과 크리스마스 판 가운데 쓰는 것 하나만 읽는다(loadSprites).
+  // 시작마을 바닥은 fieldJob이 개울과 함께 읽는다.
   'village/ground-field',
   'village/ground-field-snow',
-  // 돌린 시작마을 바닥(2026-12-06 화면 회전 3단계, art-source/village-rotate/turnGround.js가 돌린 맵 자료로 다시 칠함). 처음에는 지금 방향 한 장만 읽고
-  // 나머지는 회전할 때 읽는다(loadSpriteLater).
   'village/ground-field-r1',
   'village/ground-field-r2',
   'village/ground-field-r3',
   'village/ground-field-snow-r1',
   'village/ground-field-snow-r2',
   'village/ground-field-snow-r3',
-  // 시작마을 길 꼬리 조각 묶음(2026-12-24, game/townTails.ts). 철에 맞는 하나만 읽는다(skipped).
-  'village/tails-autumn',
-  'village/tails-snow',
   // 언덕 맵의 대표 장소와 유적(2026-12-20). 돌 수호상·등대·천년 단풍나무는 ChatGPT 그림(art-source/landmark/process.py), 나머지는 모험 맵 꾸밈 시트에서 잘라 낸 것(pack.py).
   // 그 맵에 들어갈 때만 읽는다(skipped, hillMaps.ts hillSprites). land/는 여러 칸 소품(땅 점은 town/ 규칙), ruin/은 한 칸(칸 가운데 = 너비 / 2, 높이 - 9).
   // 호수 공원의 건물과 소품(2026-12-25, ChatGPT 그림). 그 맵에 들어갈 때만 읽는다(skipped). 한 칸짜리도 한 칸 소품으로 놓는다(땅 점은 그림 맨 아래 줄).
@@ -4421,9 +4416,8 @@ function skipped(name: string) {
   if (name.startsWith('city/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
-  if (name.startsWith('village/tails-')) return name.endsWith('-snow') !== XMAS;
-  const field = /^village\/ground-field(-snow)?(?:-r([123]))?$/.exec(name);
-  if (field) return (field[1] !== undefined) !== XMAS || Number(field[2] ?? 0) !== savedVillageTurn();
+  // 마을 바닥과 개울은 fieldJob이 들어간 방향만 받는다.
+  if (name.startsWith('village/ground-field')) return true;
   const views = VILLAGE_VIEW_OF.get(name);
   if (views) return !views.has(savedVillageTurn());
   return false;

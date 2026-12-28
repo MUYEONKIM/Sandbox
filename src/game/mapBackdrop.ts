@@ -53,19 +53,6 @@ export interface MapBackdropArt {
   wide?: { x: number; y: number };
 }
 
-/**
- * 시작마을 배경(제가 정한 것: 크리스마스 동안은 눈 덮인 공원, 평소는 눈 없는 늦가을 공원). edge는 그림 가장자리 평균색(시간대 덮개를 미리 뺀 그림 기준).
- * 2026-12-12 64칸 마을 크기에 맞춰 새로 그린 그림(5D 2차, art-source/town5d/tools/bg64.py webp).
- */
-const VILLAGE_BG: Record<'snow' | 'autumn', Record<DayPhase, string>> = {
-  snow: { morning: '#d8dee7', sunset: '#bcb6c5', evening: '#b5d1ea', dawn: '#baade1' },
-  autumn: { morning: '#c5a045', sunset: '#b68934', evening: '#8c8d62', dawn: '#b8854a' },
-};
-const villagePhases = (season: 'snow' | 'autumn') =>
-  Object.fromEntries(
-    (Object.keys(VILLAGE_BG[season]) as DayPhase[]).map((phase) => [phase, { file: `sprites/village/bg/park-${season}-${phase}.webp`, edge: VILLAGE_BG[season][phase] }]),
-  ) as Record<DayPhase, { file: string; edge: string }>;
-
 /** 낚시터 넓은 그림 안 원래 그림(1672×941) 자리. 2560×1440 화면, 배율 1과 Q/E로 도는 동안 카메라가 범위 밖으로 나가는 만큼까지 덮는다(제가 정한 것). */
 const FISHING_WIDE = { x: 400, y: 200 };
 
@@ -78,10 +65,6 @@ export const MAP_BACKDROPS: Partial<Record<MapId, MapBackdropArt>> = {
   fishing: XMAS
     ? { file: 'sprites/work/bg/fishing-winter.webp', large: { file: 'sprites/work/bg/fishing-winter-4k.webp', width: 3840, height: 2160 }, edge: '#5e8179', wide: FISHING_WIDE }
     : { file: 'sprites/work/bg/fishing.webp', large: { file: 'sprites/work/bg/fishing-4k.webp', width: 3840, height: 2160 }, edge: '#4f775a', wide: FISHING_WIDE },
-  // 시작마을(64칸, 2026-12-12 5D 2차): 1536×1024 한 장, 맵 마름모가 그림 (55.7,531.5)·(1480.3,531.5)·(768,175.3)·(768,887.7)에 오게 맞춤(art-source/town5d/tools/align_bg64.py).
-  // 카메라 범위(2208 × 1332)를 덮게 1.4375배로 깐다(show). 휴대폰은 이 그림만 읽는다(약 0.34~0.51MB, GPU 약 6.3MB).
-  // 넓은 화면은 둘레를 ChatGPT로 이어 그린 1920×1152 그림이고 원래 그림은 (192, 64)에 있다(0.52~0.76MB, GPU 약 8.8MB). 2560×1440 화면, 배율 1과 Q·E로 도는 동안까지 덮는다.
-  plains: { file: '', edge: '#c5a045', phases: villagePhases(XMAS ? 'snow' : 'autumn'), turnFree: true, wide: { x: 192, y: 64 } },
 };
 
 export const hasMapBackdrop = (id: MapId) => MAP_BACKDROPS[id] !== undefined;
