@@ -170,7 +170,7 @@ const COATS: Record<string, Hue> = {
   angler: [0xcfe4c4, 0x3e624e], isopod: [0xe4dcc4, 0x6c6a58], mantisprawn: [0xe6b896, 0x80492f], nautilus: [0xf2e4c8, 0x96644a], urchin: [0x74857f, 0x12211f], lionfish: [0xf0cdb0, 0x9a5a3e], seahorse: [0xe2e0c8, 0x6a8078], captain: [0xcfd8c6, 0x4a6058], netcaster: [0xdcd0a8, 0x6e6444], tidepriest: [0xd6ecda, 0x3f7c66], siren: [0xf0eee0, 0x5c9a8a], armorshark: [0xc8d4d0, 0x4c6668], kraken: [0xcf8a70, 0x59231a],
   hellcrow: [0xa09aa6, 0x211d26], emberimp: [0xb8a8a0, 0x3e2224], jailer: [0xb4bca4, 0x2c3428], chainbound: [0xb8b2b0, 0x2c282c], burden: [0xc2b6a8, 0x4e443c], skullheap: [0xe8dcc4, 0x7c6e58], cauldron: [0xb0a49c, 0x2e2626], headless: [0xb8b4ba, 0x2a262e], scribe: [0xc8bca4, 0x4a3e32], reaper: [0xa8a6b0, 0x1a181e], cerberus: [0xc0aca0, 0x3a2622], executioner: [0xbcb0a8, 0x34282a], yama: [0xb6aca6, 0x34262a],
   bloodbats: [0x9a5862, 0x2a0d16], walkarmor: [0xc8ccd4, 0x3c4048], bitebook: [0xe0d2a6, 0x262a14], candelabra: [0xf2e2c0, 0x8c6c40], chandspider: [0xc8b088, 0x4a3c28], porcelain: [0xf6f1ea, 0x8e8890], veilghost: [0xdcdce6, 0x6a6a80], framed: [0xe2c078, 0x6c4c22], butler: [0xd2d4dc, 0x50545e], housekeeper: [0xb8b0a4, 0x46403a], werewolf: [0xb4aeb4, 0x3a343c], countess: [0xe6d0dc, 0x7c3c5c], vampire: [0x8c3048, 0x260812],
-  censer: [0xd8b484, 0x6c4a2a], jackal: [0xeee4cc, 0x85765a], scarab: [0x9cb4b0, 0x24403e], antlion: [0xd2a878, 0x62401f], wrapped: [0xe0d2ae, 0x74644a], sandworm: [0xd8a68c, 0x6e4232], dustdevil: [0xe2d0a6, 0x7a6442], hoodsnake: [0xd6be7c, 0x5e4c20], tombguard: [0xc4bcac, 0x565046], dunerunner: [0xdcd8d0, 0x5c564e], oldking: [0xe4c88c, 0x6e5026], bonecolossus: [0xf0e8d4, 0x887a60], sphinx: [0xd0c4ac, 0x5e5444],
+  censer: [0xd8b484, 0x6c4a2a], jackal: [0xeee4cc, 0x85765a], scarab: [0xb8a27a, 0x382c1c], antlion: [0xbc8264, 0x46241a], wrapped: [0xe0d2ae, 0x74644a], sandworm: [0xa07058, 0x3c2218], dustdevil: [0xe2d0a6, 0x7a6442], hoodsnake: [0xbcae88, 0x4c4028], tombguard: [0xc4bcac, 0x565046], dunerunner: [0xdcd8d0, 0x5c564e], oldking: [0xd8c498, 0x5e4a2a], bonecolossus: [0xf0e8d4, 0x887a60], sphinx: [0xd0c4ac, 0x5e5444],
   gargoyle: [0xffd4b4, 0xa03c28], golem: [0xc8ffff, 0x2c7c94], sentinel: [0xffe6b0, 0xa8762c], ram: [0xfff4e0, 0x9a7e5c], raider: [0xffd8c8, 0xb03426],
 };
 const coat = (kind: string) => COATS[kind] ?? STONE;
@@ -3975,7 +3975,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const { x, y, z } = front();
       const s = k % 2 ? -1 : 1;
       dusk(x, y, z * 1.2, z * 1.1, 380);
-      flow(coat(kind), [from.x, from.y - from.h * 0.2], [x - s * z * 0.08, y + z * 0.1], z * 0.24, { art: 'bandage', bow: s * z * 0.3, ms: 380, wipe: 0.3, cover: 1 });
+      gust1(coat(kind), [from.x, from.y - from.h * 0.2], [x - s * z * 0.08, y + z * 0.1], z * 0.2, { bow: s * z * 0.3, ms: 340 });
       for (const q of [-1, 1]) put('sickle', DRYBONE, { x: x + q * z * 0.13 - s * z * 0.06, y: y - z * 0.02, vy: z * 0.5, w: z * 0.2, h: z * 0.42, flip: q > 0, turn: q * 18, ms: 280, wait: 50, fade: [0.02, 0.4], dry: 0.5, cover: 1 });
       spray(9, [DROP, BEAD], DRYOCHRE, x, y + z * 0.12, { wait: 90, fast: [200, 760], big: [12, 30] });
     },
@@ -4053,7 +4053,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const { x, y, z } = front();
       const s = k % 2 ? -1 : 1;
       dusk(x, y, z * 1.5, z * 1.3, 440, 0.82);
-      arc(5, coat(kind), x, y, z * 1.6, s * 26, { flip: s < 0, ms: 460, tall: 0.5 });
+      for (const rim of [10, 0]) put('sickle', rim ? DUSKSAND : coat(kind), { x: x + rim, y: y - z * 0.06 + rim, w: z * 1.24, h: z * 1.04, flip: s < 0, turn: s * -20, spin: s * 150, ms: 420, fade: [0, 0.45], a: rim ? 0.8 : 1, cover: 1 });
       boom(DRYBONE, x - s * z * 0.14, y + z * 0.12, z * 0.6, { ms: 300, wait: 30 });
       rubble(16, BONECHIP, DRYBONE, x, y, { wait: 40, fast: [300, 1200], big: [26, 74] });
       grit1(10, x, y + z * 0.36, { wait: 40, dir: -90, wide: 160 });
