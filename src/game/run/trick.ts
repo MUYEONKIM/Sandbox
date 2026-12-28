@@ -27,6 +27,8 @@ export interface Trick {
   choose?(i: number, lid: () => void, quiet: boolean): Promise<void> | void;
   /** 화면이 먼저 함께 담을 자리(칸, 소수). 없으면 평소의 자리(무리, 상자) */
   focus?(): { x: number; y: number } | null;
+  /** 들어설 때 그 자리를 화면 가운데로 잠깐 당겨 보인다(0은 평소, 1은 가운데) */
+  gaze?(): number;
   /** 화면의 점이 기믹이 세운 그림 위면 걸어갈 칸. 그림이 움직이면 그때그때 칸을 알려 주는 것. 무리가 눌리지 않았을 때만 묻는다 */
   hit?(wx: number, wy: number): Tile | (() => Tile | undefined) | null;
   /** 걸어가려는 칸(to)이 걸어서 이어지지 않는 건너편이면 먼저 갈 칸. 손으로 걸으면 null이 온다 */

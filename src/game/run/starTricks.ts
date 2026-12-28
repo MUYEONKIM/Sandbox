@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { ensureSprites, spriteViews, type SpriteName } from '../../art/sprites';
 import { SLAB_DROP } from '../../art/terrainArt';
-import { depthOf, gridToWorld } from '../../iso';
+import { depthOf, gridToWorld, worldToGrid } from '../../iso';
 import { sound } from '../../sound/engine';
 import type { RunSpots } from '../runMaps';
 import type { Tile } from '../world';
@@ -92,10 +92,11 @@ function tailOn(desk: TrickDesk): Trick {
   const still = calm();
   const bit = (key: string, depth: number) => layer.put(key, () => ({ x: 0, y: 0 }), () => undefined).setBlendMode('ADD').setDepth(depth).setVisible(false);
   const back = (i: number, n: number) => TAIL[0] + ((TAIL[1] - TAIL[0]) * i) / (n - 1);
-  const bits = Array.from({ length: BITS }, (_, i) => ({ image: bit(streakArt(scene), DEPTH_FLOOR), far: back(i, BITS), k: 1 - i / BITS }));
+  const bits = Array.from({ length: BITS }, (_, i) => ({ image: bit(streakArt(scene), DEPTH_FLOOR), k: 1 - i / BITS }));
   const sparks = Array.from({ length: SPARKS }, (_, i) => ({ image: bit(glintArt(scene), DEPTH_FLOOR + 0.01), far: 0.75 + i * 0.68, k: 1 - i / (SPARKS + 1) }));
-  // 몸에 옮아 붙은 빛: 발밑의 번짐과, 1초마다 하나씩 꺼지는 별 셋
+  // 몸에 옮아 붙은 빛: 몸과 발밑의 번짐과, 1초마다 하나씩 꺼지는 별 셋
   const halo = bit(moteArt(scene), DEPTH_FLOOR);
+  const aura = bit(moteArt(scene), DEPTH_OVER - 1);
   const orbs = [0, 1, 2].map(() => bit(glintArt(scene), DEPTH_OVER));
   let until = 0;
   let shown = true;
@@ -106,12 +107,20 @@ function tailOn(desk: TrickDesk): Trick {
     return (spot && desk.mobs()?.trail(spot, far)) || null;
   };
   const world = (t: Pt) => layer.ground(t.x + 0.5, t.y + 0.5);
+  /** 꼬리를 고르게 나눈 점들. 토막은 이웃한 두 점 사이에 놓인다 */
+  const cells: Pt[] = [];
   const drag = (now: number) => {
-    for (const { image, far, k } of bits) {
-      const [a, b] = [trail(far - 0.12), trail(far + 0.12)];
-      if (!a || !b) return;
-      const [p, q] = [world(a), world(b)];
-      image.setPosition((p.x + q.x) / 2, (p.y + q.y) / 2 - 3).setRotation(Math.atan2(q.y - p.y, q.x - p.x));
+    let p: Pt | null = null;
+    for (let i = 0; i <= BITS; i++) {
+      const at = trail(back(i, BITS + 1));
+      if (!at) return;
+      cells[i] = at;
+      const q = world(at);
+      const from: Pt | null = p;
+      p = q;
+      if (!from) continue;
+      const { image, k } = bits[i - 1];
+      image.setPosition((from.x + q.x) / 2, (from.y + q.y) / 2 - 3).setRotation(Math.atan2(q.y - from.y, q.x - from.x));
       image.setScale(0.62 + 0.2 * k, 0.16 + 0.62 * k).setAlpha(0.12 + 0.7 * k);
     }
     sparks.forEach(({ image, far, k }, i) => {
@@ -124,13 +133,14 @@ function tailOn(desk: TrickDesk): Trick {
   const wear = (now: number) => {
     const left = until - now;
     const on = left > 0;
-    if (halo.visible !== on) halo.setVisible(on);
+    if (halo.visible !== on) for (const one of [halo, aura]) one.setVisible(on);
     if (!on) {
       for (const orb of orbs) if (orb.visible) orb.setVisible(false);
       return;
     }
     const me = world(host.at());
-    halo.setPosition(me.x, me.y).setScale(1.1 + (left / LIT_MS) * 0.8, 0.55 + (left / LIT_MS) * 0.4).setAlpha(Math.min(0.85, left / 500));
+    halo.setPosition(me.x, me.y).setScale(1.4 + (left / LIT_MS) * 0.9, 0.7 + (left / LIT_MS) * 0.45).setAlpha(Math.min(1, left / 500));
+    aura.setPosition(me.x, me.y - 20).setScale(1.2, 1.8).setAlpha(Math.min(0.5, (left / LIT_MS) * 0.35 + 0.15, left / 700));
     orbs.forEach((orb, i) => {
       const mine = left - (LIT_MS / 3) * i;
       orb.setVisible(mine > 0);
@@ -155,8 +165,8 @@ function tailOn(desk: TrickDesk): Trick {
         drag(now);
         const { x, y } = host.at();
         if (!desk.held())
-          for (let far = 0.9; far < TAIL[1] - 0.1; far += 0.3) {
-            const at = trail(far)!;
+          for (let i = 3; i < BITS; i++) {
+            const at = cells[i];
             if (Math.hypot(at.x - x, at.y - y) > STEP_ON) continue;
             if (until <= now) {
               sound.play('run_tail');
@@ -654,12 +664,47 @@ function chartOn(desk: TrickDesk, chart: Spots<'chart'>): Trick {
   };
 }
 
+// ── 군주 ──
+/** 좁은 화면에서는 들어설 때 군주를 가운데에 이만큼 보이고 나에게 돌아온다(ms) */
+const GAZE_MS = 1300;
+const GAZE_BACK_MS = 800;
+/** 이만큼보다 좁으면(칸을 그리는 배율의 px) 군주의 활과 몸이 옆으로 잘린다 */
+const GAZE_WIDTH = 300;
+
+/** 큰 군주의 이름표까지 담기게 화면이 더 올려다보는 높이(칸을 그리는 배율의 px) */
+const LORD_UP = 40;
+
+function lordOn({ host, spots }: TrickDesk): Trick {
+  const [fx, fy] = spots.foe!.at;
+  const focus = () => {
+    const at = gridToWorld(fx + 0.5, fy + 0.5);
+    const { gx: x, gy: y } = worldToGrid(at.x, at.y - LORD_UP);
+    return { x, y };
+  };
+  const cam = host.scene.cameras.main;
+  if (calm() || cam.width / cam.zoom > GAZE_WIDTH) return { focus, destroy: () => undefined };
+  // 걷기 시작하면 바로 돌아온다.
+  let end = performance.now() + GAZE_MS;
+  return {
+    update: (now) => {
+      if (host.body().moving) end = Math.min(end, now);
+    },
+    focus,
+    gaze: () => {
+      const k = Math.min(1, Math.max(0, 1 - (performance.now() - end) / GAZE_BACK_MS));
+      return k * k * (3 - 2 * k);
+    },
+    destroy: () => undefined,
+  };
+}
+
 /** 별 바다의 기믹 */
 export const STAR_TRICKS: LandTricks = {
   make(desk) {
     const { kind, name, spots } = desk;
     if (kind === 'fight' && name === 'tail' && spots.tail) return tailOn(desk);
     if (kind === 'elite' && name === 'orrery' && spots.orrery && spots.foe) return orreryOn(desk, spots.orrery);
+    if (kind === 'boss' && spots.foe) return lordOn(desk);
     if (kind === 'chest' && spots.leap) return leapOn(desk, spots.leap);
     if (kind === 'chest' && spots.chart && spots.chests) return chartOn(desk, spots.chart);
     return null;

@@ -445,7 +445,11 @@ export class RunTrip {
       this.aim.x += (goal.x - this.aim.x) * pull;
       this.aim.y += (goal.y - this.aim.y) * pull;
       const b = gridToWorld(this.aim.x, this.aim.y);
-      const most = (v: number, max: number) => Math.max(-max, Math.min(max, v * LEAN));
+      const gaze = this.cell!.gaze;
+      const most = (v: number, max: number) => {
+        const lean = Math.max(-max, Math.min(max, v * LEAN));
+        return lean + (v - lean) * gaze;
+      };
       this.leanTo = { x: most(b.x - a.x, (cam.width / cam.zoom) * LEAN_MAX.x), y: most(b.y - a.y, (cam.height / cam.zoom) * LEAN_MAX.y) };
     }
     const to = goal ? 1 : 0;
