@@ -1,6 +1,7 @@
 import { popLevel } from './levelUpAnim';
 import { element } from './dom';
 import { paintTitleChip } from './title/chip';
+import { TILE_H, TILE_W } from '../config';
 
 const BUBBLE_MS = 4000;
 /** 이름표 반짝임 띠 한 바퀴(style.css title-shine 4초) */
@@ -17,6 +18,14 @@ function shineDelay(id: string) {
 
 /** npc: 건물 안 NPC 이름표(2026-11-28, 플레이어 이름표와 같은 모양에 글자만 연노랑) */
 export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc' | 'post' | 'trail';
+
+/**
+ * 이름이 보이는 거리(칸, 2026-12-28 "멀리 있는 사람과 장소의 이름은 숨기고 가까이 가거나 가리키면 보인다"). 거리는 제가 정한 것.
+ * 말풍선과 떠오르는 글자는 멀어도 보인다. 시세판과 길 끝 이름(way-, 스스로 가까운 것만 화면 안에 붙듦)은 늘 보인다.
+ */
+const NAME_RANGE: Record<TagKind, number> = { player: 8, npc: 6, portal: 10, sign: 8, post: 10, plate: 6, trail: Infinity, ticker: Infinity };
+/** 가리킨 것으로 치는 자리: 이름표 자리에서 옆으로, 위로, 아래로(월드 px) */
+const POINT = { side: 20, up: 16, down: 60 };
 
 /** NPC 이름표 위 표시: 하트, 흐린 하트(때가 아님), 부탁 꾸러미 */
 export type TagMark = 'heart' | 'wait' | 'favor';
@@ -61,6 +70,18 @@ export function paintTagMark(icon: HTMLCanvasElement, mark: TagMark) {
   });
 }
 
+/** 이름 줄의 크기 어림(px): 한글 12, 그 밖 7, 한 줄 14. 글이 비면 0 */
+function nameSize(tag: Tag) {
+  const lines = tag.label.childElementCount && tag.kind === 'post' ? [...tag.label.children].map((el) => el.textContent ?? '') : [tag.label.textContent ?? ''];
+  let w = 0;
+  for (const line of lines) {
+    let n = 0;
+    for (let i = 0; i < line.length; i++) n += line.charCodeAt(i) >= 0x1100 ? 12 : 7;
+    w = Math.max(w, n);
+  }
+  return { w, h: lines.length * (tag.kind === 'post' ? 22 : 14) };
+}
+
 interface Tag {
   root: HTMLElement;
   /** 이름 줄 */
@@ -77,6 +98,15 @@ interface Tag {
   /** 칭호 줄에 지금 그린 것(id|이름|갑부). 같으면 DOM을 고치지 않는다. */
   titleKey: string;
   timer: number;
+  kind: TagKind;
+  /** 화면 자리(정수 px, 도트 글자가 번지지 않게)와 DOM에 쓴 자리 */
+  x: number;
+  y: number;
+  at: string;
+  /** 멀어서 이름을 숨김 */
+  far: boolean;
+  /** 가까울수록 앞(z-index) */
+  front: number;
 }
 
 /** 플레이어마다 단 칭호 id와 갑부(이름표를 새로 만들 때도 쓴다) */
@@ -127,10 +157,62 @@ export class NameTags {
     const hp = isPlayer ? element('player-hp-fill', element('player-hp', root)) : null;
     const progress = isPlayer ? element('player-work-fill', element('player-work', root)) : null;
     if (progress) progress.parentElement!.hidden = true;
-    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0 };
+    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0, kind, x: 0, y: 0, at: '', far: false, front: 0 };
     this.tags.set(id, tag);
     this.paintKarma(id, tag);
     if (isPlayer) this.paintTitle(id, tag, this.titles.get(id));
+    // 거리를 재기 전에는 숨겨 둔다(맵에 들어설 때 모두 번쩍 보이지 않게).
+    if (Number.isFinite(NAME_RANGE[kind]) && !id.startsWith('way-')) this.setFar(tag, true);
+  }
+
+  private setFar(tag: Tag, far: boolean) {
+    if (tag.far === far) return;
+    tag.far = far;
+    tag.root.classList.toggle('far', far);
+    this.move(tag);
+  }
+
+  /**
+   * 가까운 사람과 장소의 이름만 보이고, 겹치면 가까운 것을 앞에 둔다. GameScene이 1초에 다섯 번 부른다(배치를 읽지 않고, 바뀐 것만 DOM을 고침).
+   * me는 내 id, pointer는 가리킨 화면 자리(없으면 null).
+   */
+  range(me: string, zoom: number, pointer: { x: number; y: number } | null) {
+    const mine = this.tags.get(me);
+    if (!mine) return;
+    const near: { tag: Tag; rank: number }[] = [];
+    for (const [id, tag] of this.tags) {
+      const dx = (tag.x - mine.x) / zoom / (TILE_W / 2);
+      const dy = (tag.y - mine.y) / zoom / (TILE_H / 2);
+      const tiles = Math.max(Math.abs(dx + dy), Math.abs(dy - dx)) / 2;
+      const pointed =
+        pointer !== null &&
+        Math.abs(pointer.x - tag.x) < POINT.side * zoom &&
+        pointer.y > tag.y - POINT.up * zoom &&
+        pointer.y < tag.y + POINT.down * zoom;
+      const always = tag === mine || id.startsWith('way-');
+      const far = !always && !pointed && tiles > NAME_RANGE[tag.kind];
+      // 나, 가리킨 것, 포탈, 그다음은 가까운 차례
+      if (far) this.setFar(tag, true);
+      else near.push({ tag, rank: always ? -3 : pointed ? -2 : tag.kind === 'portal' ? tiles / 100 - 1 : tiles });
+      const front = !tag.bubble.hidden ? 300 : pointed || tag === mine ? 200 : Math.max(0, 100 - Math.round(tiles * 2));
+      if (front !== tag.front) {
+        tag.front = front;
+        tag.root.style.zIndex = String(front);
+      }
+    }
+    // 바탕이 없는 글자라 겹치면 둘 다 못 읽는다. 앞의 이름에 닿는 뒤의 이름은 숨긴다. 크기는 글자 수로 어림한다(배치를 읽지 않음).
+    near.sort((a, b) => a.rank - b.rank);
+    const taken: { x: number; y: number; w: number; h: number }[] = [];
+    for (const { tag, rank } of near) {
+      const { w, h } = nameSize(tag);
+      if (!w) {
+        this.setFar(tag, false);
+        continue;
+      }
+      const hit = rank > -1 && taken.some((o) => Math.abs(o.x - tag.x) < (o.w + w) / 2 && tag.y > o.y - o.h && tag.y - h < o.y);
+      this.setFar(tag, hit);
+      if (!hit) taken.push({ x: tag.x, y: tag.y, w, h });
+    }
   }
 
   /** 체력 막대를 숨긴다(부재 중 친구 이름표, 2026-12-04). 이름·칭호는 그대로다. */
@@ -309,8 +391,18 @@ export class NameTags {
   place(id: string, x: number, y: number) {
     const tag = this.tags.get(id);
     if (!tag) return;
-    tag.root.style.left = `${x}px`;
-    tag.root.style.top = `${y}px`;
+    tag.x = Math.round(x);
+    tag.y = Math.round(y);
+    // 숨은 이름은 자리를 셈만 해 두고 DOM은 다시 보일 때 고친다.
+    if (!tag.far || !tag.bubble.hidden) this.move(tag);
+  }
+
+  private move(tag: Tag) {
+    const at = `${tag.x},${tag.y}`;
+    if (at === tag.at) return;
+    tag.at = at;
+    tag.root.style.left = `${tag.x}px`;
+    tag.root.style.top = `${tag.y}px`;
   }
 
   /** 머리 위 말풍선. ms가 지나면 숨는다(NPC 말은 npcs.ts npcBubbleMs). */
@@ -319,6 +411,7 @@ export class NameTags {
     if (!tag) return;
     tag.bubble.textContent = text;
     tag.bubble.hidden = false;
+    this.move(tag);
     window.clearTimeout(tag.timer);
     tag.timer = window.setTimeout(() => {
       tag.bubble.hidden = true;

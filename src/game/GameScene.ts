@@ -870,6 +870,8 @@ const WAY_END_NEAR = 16;
 const WAY_INSET = { wide: { left: 10, right: 256, top: 122, bottom: 140 }, phone: { left: 6, right: 6, top: 96, bottom: 170 } };
 /** 샛길 표지의 이름이 보이는 거리(칸, 제가 정한 것) */
 const TRAIL_SIGN_NEAR = 6;
+/** 가까운 이름만 보이게 다시 재는 간격(ms, 제가 정한 것) */
+const TAG_RANGE_MS = 200;
 /** 화면에서 오른쪽부터 시계 방향으로 여덟 방향 */
 const WAY_ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 /** 칸 방향 (dx, dy)가 지금 보는 방향에서 화면에 놓이는 쪽의 화살표 */
@@ -1057,6 +1059,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 다인 대화(scenes.ts, 2026-12-11 LIVELY): 일정에 잡힌 장면의 지금 턴을 SCENE_CHECK_MS마다 띄운다 */
   private readonly stage = new SceneStage();
   private nextSceneAt = 0;
+  private nextTagRangeAt = 0;
   private nextChatterAt = 0;
   /** 전쟁터의 손전등 시야 */
   private flashlight!: Flashlight;
@@ -5573,6 +5576,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateFarmPanel(picking);
     this.tickHillPosts(time);
     this.placeNameTags();
+    if (time >= this.nextTagRangeAt) {
+      this.nextTagRangeAt = time + TAG_RANGE_MS;
+      const pointer = this.input.activePointer;
+      this.tags.range(this.session.profile.id, this.cameras.main.zoom, pointer.wasTouch && !pointer.isDown ? null : pointer);
+    }
     if (time >= this.nextSceneAt) {
       this.nextSceneAt = time + SCENE_CHECK_MS;
       this.tickScenes(time);
@@ -7838,6 +7846,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     this.stopWork();
+    this.hud.onBarUse?.();
     this.nextShotAt = this.time.now + this.economy.cooldownOf(weapon);
     sound.play(weaponSfx(weapon));
 
@@ -8935,6 +8944,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     // 블록은 무제한이라 가방에서 빼지 않는다. 먼저 화면에 놓고, 다른 사람이 먼저 놓아 실패하면 되돌린다.
     const { mapId } = this;
+    this.hud.onBarUse?.();
     this.spawnBlock(spot, z, id);
     sound.play('block_place');
     void this.session.placeBlock(x, y, z, id).then((placed) => {
@@ -8982,6 +8992,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     // 블록은 무제한이라 회수해도 가방은 그대로다. 놓인 것만 치운다.
     const { mapId } = this;
+    this.hud.onBarUse?.();
     const removed = await this.session.removeBlock(x, y, z);
     if (!removed) return;
     if (mapId !== this.mapId) return;

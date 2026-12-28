@@ -171,8 +171,8 @@
   color: var(--text);
   border-style: solid;
   border-color: transparent;
-  border-width: 10px;
-  border-image: url('./skin/panel.png') 5 fill / 10px / 0 stretch;
+  border-width: 12px;
+  border-image: url('./skin/frame.png') 6 fill / 12px / 0 repeat;
   image-rendering: pixelated;
 }
 

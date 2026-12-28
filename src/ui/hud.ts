@@ -9,6 +9,7 @@ import { element } from './dom';
 import { foldButton } from './fold';
 import { helpButton } from './help';
 import type { MyStatus } from './info';
+import { pixelIcon } from './pixelIcon';
 import { COUNT, countUp, type Counting } from './countUp';
 import { LevelBar, type LevelPlayOptions } from './levelUpAnim';
 import './touch.css';
@@ -57,7 +58,7 @@ const HELP_ROWS: [string, string[], string?][] = [
   ['이 안내 닫기', ['H']],
 ];
 
-/** 조작 안내를 닫아 두었는지 브라우저에 남기는 이름(2026-11-13 사용자 요청 "단축키 화면은 H로 여닫기") */
+/** 조작 안내를 한 번 보였는지 브라우저에 남기는 이름(2026-11-13 사용자 요청 "단축키 화면은 H로 여닫기") */
 const HELP_CLOSED_KEY = 'help-closed';
 
 /** 인벤토리 창의 작은 탭: 블록과 무기 탭(inventory.ts의 TABS)과 주운 메모 탭 */
@@ -102,7 +103,7 @@ export class Hud {
   /** 화면 왼쪽 위에 세로로 쌓는 칸(조작 안내, 현상범 명단) */
   readonly topLeft: HTMLElement;
   private help!: HTMLElement;
-  private helpClosed!: HTMLElement;
+  private helpClosed!: HTMLButtonElement;
   /** 정보창 탭의 내용이 들어가는 칸. 그리는 것은 InfoView다. */
   readonly infoPane: HTMLElement;
   private readonly bagPane: HTMLElement;
@@ -167,6 +168,9 @@ export class Hud {
   seedCount: (id: SeedId) => number = () => 0;
   /** 휴대폰에서 고른 포션 칸을 한 번 더 눌렀다 */
   onUsePotion?: () => void;
+  /** 아래 막대를 쓰는 중(칸을 고름, 놓기, 싸움, 다침): 접혀 있으면 잠깐 편다(barFold.ts) */
+  onBarUse?: () => void;
+  private shownSelected = -1;
   /** 고른 칸을 한 번 더 눌렀을 때(포션 말고): 총은 재장전, 가구는 돌리기. 없으면 가구만 돌린다. */
   onReselect?: () => void;
   /** 인벤토리의 골드 '버리기' 버튼을 누르면 부른다(main.ts가 정한다). */
@@ -198,13 +202,17 @@ export class Hud {
     nickname: string,
     onSignOut: () => void,
   ) {
+    // 계정 줄(2026-12-28 평소 화면 비우기): 골드와 접속 수만 두고, 닉네임과 단추들은 메뉴 단추로 여는 판(.account-more)에 둔다.
+    // 휴대폰에서는 휴대폰 메뉴가 통째로 가져가 한 줄로 편다(phoneMenu.css).
     const account = element('account', side);
-    this.accountName = element('account-name', account, 'span');
-    this.accountName.textContent = nickname;
     this.gold = element('account-gold', account, 'span');
     this.online = element('account-online', account, 'span');
     this.online.hidden = true;
-    const signOut = element('account-signout', account, 'button') as HTMLButtonElement;
+    const more = element('account-more', account);
+    this.accountName = element('account-name', more, 'span');
+    this.accountName.textContent = nickname;
+    accountMenu(account, more);
+    const signOut = element('account-signout', more, 'button') as HTMLButtonElement;
     signOut.type = 'button';
     signOut.textContent = '로그아웃';
     signOut.addEventListener('click', onSignOut);
@@ -232,18 +240,24 @@ export class Hud {
     // 열린 안내 오른쪽 위의 접기 버튼(2026-11-16 창 접기, ui-minimize.md). H와 같은 일을 한다.
     help.classList.add('foldable');
     foldButton(help, () => this.toggleHelp());
-    // 닫아 두면 다시 여는 키만 작게 보인다.
-    this.helpClosed = element('help help-closed', this.topLeft);
-    element('help-label', this.helpClosed, 'span').textContent = '조작 안내';
-    element('help-key', element('help-keys', this.helpClosed, 'span'), 'kbd').textContent = 'H';
+    // 닫아 두면 화면 표시 단추 옆의 '?' 하나만 남는다.
+    this.helpClosed = element('help-open', this.topLeft, 'button') as HTMLButtonElement;
+    this.helpClosed.type = 'button';
+    this.helpClosed.tabIndex = -1;
+    this.helpClosed.textContent = '?';
+    this.helpClosed.title = '조작 안내 (H)';
+    this.helpClosed.setAttribute('aria-label', '조작 안내');
+    this.helpClosed.addEventListener('pointerdown', (e) => e.preventDefault());
     this.helpClosed.addEventListener('click', () => this.toggleHelp());
-    let closed = false;
+    // 처음 온 사람에게 한 번만 열린다(2026-12-28). 연 것을 바로 남겨 다음부터는 닫힌 채로 시작한다.
+    let first = false;
     try {
-      closed = localStorage.getItem(HELP_CLOSED_KEY) === '1';
+      first = localStorage.getItem(HELP_CLOSED_KEY) === null;
+      if (first) localStorage.setItem(HELP_CLOSED_KEY, '1');
     } catch {
-      // 저장소를 못 쓰면 늘 열린 채로 시작한다.
+      // 저장소를 못 쓰면 닫힌 채로 시작한다.
     }
-    this.showHelp(!closed);
+    this.showHelp(first);
 
     this.panel = element('panel', root);
     this.panel.hidden = true;
@@ -392,6 +406,7 @@ export class Hud {
   }
 
   setHp(hp: number, max: number) {
+    if (hp < this.status.hp) this.onBarUse?.();
     this.status.hp = hp;
     this.status.maxHp = max;
     this.refreshInfo();
@@ -688,15 +703,9 @@ export class Hud {
     this.bagButton.classList.remove('chosen');
   }
 
-  /** H: 왼쪽 위 조작 안내를 열고 닫는다. 닫은 상태는 이 브라우저에 남긴다. */
+  /** H: 왼쪽 위 조작 안내를 열고 닫는다. */
   toggleHelp() {
-    const open = this.help.hidden === true;
-    this.showHelp(open);
-    try {
-      localStorage.setItem(HELP_CLOSED_KEY, open ? '0' : '1');
-    } catch {
-      // 저장하지 못해도 지금 화면에서는 바뀐다.
-    }
+    this.showHelp(this.help.hidden === true);
   }
 
   private showHelp(open: boolean) {
@@ -849,6 +858,10 @@ export class Hud {
   }
 
   private render() {
+    if (this.inventory.selected !== this.shownSelected) {
+      if (this.shownSelected >= 0) this.onBarUse?.();
+      this.shownSelected = this.inventory.selected;
+    }
     this.bagButton.classList.toggle('chosen', this.isOpen);
     for (const [id, button] of this.viewButtons) button.classList.toggle('chosen', id === this.view);
     this.infoPane.hidden = this.view !== 'info';
@@ -903,6 +916,31 @@ export class Hud {
     this.ammo = text;
     this.showPickedName();
   }
+}
+
+/** 메뉴 단추의 막대 셋(칸 하나가 2px) */
+const MENU_ICON = ['########', '........', '........', '########', '........', '........', '########'];
+
+/** 계정 줄의 메뉴 단추: 닉네임, 도감, 우편함, 소리, 로그아웃이 든 판을 여닫는다. 판 밖을 누르면 닫힌다. */
+function accountMenu(account: HTMLElement, more: HTMLElement) {
+  const button = element('account-menu', account, 'button') as HTMLButtonElement;
+  button.type = 'button';
+  button.tabIndex = -1;
+  button.setAttribute('aria-label', '메뉴');
+  button.innerHTML = pixelIcon(MENU_ICON);
+  const set = (open: boolean) => {
+    more.classList.toggle('open', open);
+    button.classList.toggle('chosen', open);
+  };
+  button.addEventListener('pointerdown', (e) => e.preventDefault());
+  button.addEventListener('click', () => set(!more.classList.contains('open')));
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (more.classList.contains('open') && e.target instanceof Node && !account.contains(e.target)) set(false);
+    },
+    { capture: true },
+  );
 }
 
 /**

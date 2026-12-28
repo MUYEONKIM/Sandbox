@@ -93,8 +93,8 @@
   line-height: 1.6;
   border-style: solid;
   border-color: transparent;
-  border-width: 10px;
-  border-image: url('./skin/panel.png') 5 fill / 10px / 0 stretch;
+  border-width: 12px;
+  border-image: url('./skin/frame.png') 6 fill / 12px / 0 repeat;
   image-rendering: pixelated;
   filter: drop-shadow(0 4px 0 rgb(31 21 16 / 45%));
   pointer-events: auto;
@@ -125,7 +125,7 @@
   border-style: solid;
   border-color: transparent;
   border-width: 6px 6px 8px;
-  border-image: url('./skin/button.png') 4 4 5 fill / 6px 6px 8px / 0 stretch;
+  border-image: url('./skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
 }
 
 .help-panel-title::before {

@@ -9,9 +9,9 @@ import { FoldBox } from './fold';
 import { closeHelpFrom, helpButton } from './help';
 import type { HelpId } from './helpText';
 
-/** 칸 하나를 미니맵에서 몇 픽셀 옮길지. 맵처럼 2:1 마름모로 그린다. */
-const STEP_X = 2;
-const STEP_Y = 1;
+/** 칸 하나를 미니맵에서 몇 픽셀 옮길지. 맵처럼 2:1 마름모로 그린다. 2026-12-28 평소 화면을 비우며 3/4로 줄였다. */
+const STEP_X = 1.5;
+const STEP_Y = 0.75;
 const PADDING = 6;
 const WIDTH = MAP_SIZE * STEP_X * 2 + PADDING * 2;
 const HEIGHT = MAP_SIZE * STEP_Y * 2 + PADDING * 2;
@@ -30,7 +30,7 @@ const COLOR_WATER = '#4b8fb8';
 const COLOR_BRIDGE = '#a9764a';
 const RELIEF_LIGHT = 1.13;
 /** 길 끝 이름의 글자 크기와 줄 높이(px, style.css .minimap-ways) */
-const WAY_FONT = 11;
+const WAY_FONT = 12;
 const WAY_LINE = 13;
 /** 미니맵에 이름을 적는 길 끝(waySigns.ts). x·y는 칸 좌표(소수 가능) */
 export interface MapWay {
