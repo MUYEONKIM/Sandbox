@@ -29,16 +29,20 @@ function paintStone(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
  * 2026-12-26 길 안내: 캠프파이어로 가는 디딤돌(waySigns.ts TOWN_STEPS)만 그림 위에 얹는다.
  * GameScene fieldJob·FloorBaker 흐름을 그대로 두려고 생성기 모양을 남겼다(한 번 쉬고 한 장 그림).
  */
-export function* paintVillageField(image: CanvasImageSource, r: number, _map: GameMap): Generator<void, HTMLCanvasElement, void> {
+export function* paintVillageField(image: CanvasImageSource, r: number, _map: GameMap, extended = false): Generator<void, HTMLCanvasElement, void> {
   const canvas = document.createElement('canvas');
-  canvas.width = PLAINS_SIZE * TILE_W;
-  canvas.height = ORIGIN_Y + PLAINS_SIZE * TILE_H + 16;
+  const width = PLAINS_SIZE * TILE_W;
+  const height = ORIGIN_Y + PLAINS_SIZE * TILE_H + 16;
+  canvas.width = extended ? (image as ImageBitmap).width : width;
+  canvas.height = extended ? (image as ImageBitmap).height : height;
   yield;
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(image, 0, 0);
+  ctx.translate((canvas.width - width) / 2, (canvas.height - height) / 2);
   for (const [x, y] of TOWN_STEPS) {
     const v = turnPoint(x, y, r, PLAINS_SIZE - 1);
     paintStone(ctx, 1024 + (v.x - v.y) * (TILE_W / 2), ORIGIN_Y + (v.x + v.y + 1) * (TILE_H / 2));
   }
+  ctx.resetTransform();
   return canvas;
 }

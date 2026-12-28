@@ -81,7 +81,7 @@ export const MAP_BACKDROPS: Partial<Record<MapId, MapBackdropArt>> = {
   // 시작마을(64칸, 2026-12-12 5D 2차): 1536×1024 한 장, 맵 마름모가 그림 (55.7,531.5)·(1480.3,531.5)·(768,175.3)·(768,887.7)에 오게 맞춤(art-source/town5d/tools/align_bg64.py).
   // 카메라 범위(2208 × 1332)를 덮게 1.4375배로 깐다(show). 휴대폰은 이 그림만 읽는다(약 0.34~0.51MB, GPU 약 6.3MB).
   // 넓은 화면은 둘레를 ChatGPT로 이어 그린 1920×1152 그림이고 원래 그림은 (192, 64)에 있다(0.52~0.76MB, GPU 약 8.8MB). 2560×1440 화면, 배율 1과 Q·E로 도는 동안까지 덮는다.
-  plains: { file: '', edge: '#c5a045', phases: villagePhases(XMAS ? 'snow' : 'autumn'), turnFree: true, wide: { x: 192, y: 64 } },
+  plains: XMAS ? { file: '', edge: '#c5a045', phases: villagePhases('snow'), turnFree: true, wide: { x: 192, y: 64 } } : undefined,
 };
 
 export const hasMapBackdrop = (id: MapId) => MAP_BACKDROPS[id] !== undefined;

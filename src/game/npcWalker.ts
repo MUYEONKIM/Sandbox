@@ -1,3 +1,4 @@
+import { brightenBody } from '../art/moonlight';
 import type Phaser from 'phaser';
 import { TOUCH } from '../ui/touch';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir, viewTurn } from '../iso';
@@ -130,6 +131,7 @@ const AROUND = [
 class Walker {
   readonly tag: string;
   image: Phaser.GameObjects.Image | null = null;
+  shadow: Phaser.GameObjects.Image | null = null;
   /** 그림 한 장 안 이 주민 장 이름 앞머리(행인은 나올 때마다 겉모습에 따라 바뀐다) */
   fp: string;
   leg: ResidentLeg | null = null;
@@ -277,6 +279,8 @@ export class ResidentCrew {
     for (const w of [...this.walkers, ...this.extras]) {
       w.partKey = '';
       w.finder = null;
+      w.shadow?.destroy();
+      w.shadow = null;
       if (w.image) w.image.destroy();
       this.tags.remove(w.tag);
       w.image = null;
@@ -623,6 +627,7 @@ export class ResidentCrew {
       if (w.posture !== 'sit' || w.frame !== pose || w.flip !== flip) {
         const { w: fw, h, ax, ay } = lookBody().frames[pose];
         w.posture = 'sit';
+        w.shadow?.setVisible(false);
         w.frame = pose;
         w.flip = flip;
         w.image!.setFrame(w.fp + pose).setOrigin((flip ? fw - ax : ax) / fw, ay / h).setFlipX(flip);
@@ -1239,9 +1244,21 @@ export class ResidentCrew {
   }
 
   /** 그림이 없으면 만든다(처음 화면에 들 때). */
+  private moonlit = false;
+
+  setMoonlight(on: boolean) {
+    this.moonlit = on;
+    for (const w of this.list) if (w.image) {
+      if (on) brightenBody(w.image);
+      else w.image.clearTint();
+    }
+  }
+
   private ensureImage(w: Walker) {
     if (w.image) return true;
+    if (this.mapId === 'plains' || isCityMap(this.mapId)) w.shadow = this.scene.add.image(0, 0, 'jump-shadow').setDepth(0.8);
     w.image = this.scene.add.image(0, 0, ATLAS, `${w.fp}f-idle0`).setOrigin(0.5, FOOT_Y / BODY_H);
+    if (this.moonlit) brightenBody(w.image);
     w.frame = 'f-idle0';
     w.posture = 'stand';
     if (w.name !== null) this.tags.add(w.tag, w.name, 'npc');
@@ -1254,6 +1271,7 @@ export class ResidentCrew {
     if (w.shown) return;
     w.shown = true;
     w.image!.setVisible(true);
+    w.shadow?.setVisible(w.posture === 'stand');
   }
 
   /** 화면 밖: 숨긴다(그림은 둔다). */
@@ -1261,6 +1279,7 @@ export class ResidentCrew {
     if (!w.shown) return;
     w.shown = false;
     w.image?.setVisible(false);
+    w.shadow?.setVisible(false);
   }
 
   /** 마을에 없음 */
@@ -1270,6 +1289,7 @@ export class ResidentCrew {
 
   private stand(w: Walker) {
     if (w.posture === 'stand') return;
+    w.shadow?.setVisible(w.shown);
     w.posture = 'stand';
     w.frame = '';
     w.image!.setOrigin(0.5, FOOT_Y / BODY_H);
@@ -1300,6 +1320,7 @@ export class ResidentCrew {
     if (a === w.alpha) return;
     w.alpha = a;
     w.image!.setAlpha(a);
+    w.shadow?.setAlpha(a);
   }
 
   private move(w: Walker, x: number, y: number) {
@@ -1307,6 +1328,7 @@ export class ResidentCrew {
     w.x = x;
     w.y = y;
     w.image!.setPosition(x, y);
+    w.shadow?.setPosition(x, y);
   }
 }
 
