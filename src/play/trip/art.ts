@@ -102,11 +102,24 @@ export const TRIP_ART = {
     sabertooth: [640, 598, 1.14],
     bigshadow: [553, 640, 1.2],
     mammoth: [1200, 825, 1.3],
+    angler: [640, 578, 0.98],
+    isopod: [640, 640, 1],
+    mantisprawn: [593, 640, 1],
+    nautilus: [624, 640, 1.02],
+    urchin: [636, 640, 0.92],
+    lionfish: [640, 631, 0.94],
+    seahorse: [619, 640, 1.08],
+    captain: [525, 640, 1.04],
+    netcaster: [620, 640, 1],
+    tidepriest: [314, 640, 1.04],
+    siren: [413, 640, 1.2],
+    armorshark: [640, 635, 1.16],
+    kraken: [1400, 945, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
   /** 떠 있는 적과 그 높이(그림 높이의 비율) */
-  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1, ringeye: 0.1, armillar: 0.06, cometbird: 0.17, wormveil: 0.1 } as Record<string, number>,
+  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1, ringeye: 0.1, armillar: 0.06, cometbird: 0.17, wormveil: 0.1, angler: 0.1, nautilus: 0.09, lionfish: 0.12, seahorse: 0.1, siren: 0.07, armorshark: 0.09 } as Record<string, number>,
   /** 머리 하나가 처지는 그림: 잘라 돌릴 자리(그림의 백분율), 도는 가운데, 각도 */
   droop: { hydra: { cut: [[0, 13], [31, 13], [35.5, 17.5], [36.5, 20.5], [39, 25], [40, 30], [36, 34.5], [33, 38.5], [28, 38.5], [22, 35], [14, 47], [0, 47]], at: [32, 37], turn: -34 } } as Record<string, { cut: [number, number][]; at: [number, number]; turn: number }>,
   /** 거미줄, 덩굴, 가시 조각(fx-wood.webp, snare.webp, briar.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
@@ -121,6 +134,28 @@ export const TRIP_ART = {
   star: ['gnawer', 'panther', 'domecrab', 'ringeye', 'diver', 'hourkeeper', 'starcaller', 'moonhare', 'weigher', 'cometbird', 'armillar', 'gemini', 'centaur'],
   /** 돌과 물감 조각(fx-cave.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   cave: ['olm', 'cricket', 'whipspider', 'starmole', 'tortoise', 'wormveil', 'aurochs', 'clayman', 'torchman', 'chanter', 'sabertooth', 'bigshadow', 'mammoth'],
+  /** 물과 다리 조각(fx-abyss.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  abyss: ['angler', 'isopod', 'mantisprawn', 'nautilus', 'urchin', 'lionfish', 'seahorse', 'captain', 'netcaster', 'tidepriest', 'siren', 'armorshark', 'kraken'],
+  /** 껍데기를 두른 적: 맞으면 딱딱한 소리가 함께 난다 */
+  shelled: ['isopod', 'mantisprawn', 'nautilus', 'armorshark'],
+  /** 등불이 켜진 자리(그림의 백분율) */
+  lure: { angler: [6, 50] } as Record<string, [number, number]>,
+  /** 여러 다리가 따로 말렸다 펴지는 군주(<적>-body와 <적>-arms 한 장): 두 눈과, 다리마다 [몸의 앞인지, 몸 위의 자리와 크기, 장의 크기와 자리, 도는 가운데](백분율) */
+  armed: {
+    kraken: {
+      eyes: [[43.2, 32.4], [57.6, 31]],
+      arms: [
+        [0, 4.29, 3.28, 19.43, 34.71, 551.47, 368.6, 75.98, 59.82, 60.29, 75.54],
+        [0, 0.0, 34.6, 24.43, 28.99, 438.6, 441.24, 0.0, 100.0, 85.96, 63.45],
+        [0, 71.21, 10.37, 27.43, 37.88, 390.62, 337.71, 48.84, 61.93, 19.27, 87.45],
+        [0, 85.43, 38.1, 14.29, 25.61, 750.0, 499.59, 26.62, 96.69, 15.2, 79.29],
+        [1, 67.57, 44.44, 32.43, 55.34, 330.4, 231.17, 0.0, 0.0, 12.11, 17.27],
+        [1, 23.64, 46.56, 29.21, 53.44, 366.75, 239.41, 41.98, 0.0, 78.24, 10.18],
+        [1, 49.07, 44.76, 20.86, 49.74, 513.7, 257.23, 72.1, 0.0, 33.22, 8.52],
+        [1, 2.5, 53.65, 38.64, 42.75, 277.26, 299.26, 0.0, 65.47, 92.9, 9.24],
+      ],
+    },
+  } as Record<string, { eyes: [number, number][]; arms: number[][] }>,
   /** 벽화의 짐승: 맞으면 돌 조각과 물감 가루가 떨어지고, 쓰러지면 벽에서 떨어지듯 깨진다 */
   painted: ['aurochs', 'sabertooth', 'mammoth'],
   /** 머리와 코와 엄니가 따로 뜬 군주(<적>-body, -head)와 몸의 금에서 새는 빛(-glow): 도는 목, 두 엄니의 끝, 든 앞발(그림의 백분율) */
@@ -161,6 +196,8 @@ export const TRIP_ART = {
   signs: { comet: 0, rewind: 1, hour: 2, lit: 3, unlit: 4, swerve: 5, needle: 6, jam: 7 } as Record<string, number>,
   /** marks-cave.webp(2×2)의 칸: 메아리가 울리는 전투에서만 받는다. 메아리, 되돌아온 메아리, 되풀이, 발 구르기 */
   echoes: { echo: 0, echoed: 1, twice: 2, stomp: 3 } as Record<string, number>,
+  /** marks-abyss.webp(2×2)의 칸: 수압이 있는 전투에서만 받는다. 더 깊게, 납추, 줄의 매듭, 휩쓰는 다리 */
+  depths: { deepen: 0, lead: 1, knot: 2, sweep: 3 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */
   starfall: [0.257, 0.787, 14],
   iconCols: 6,

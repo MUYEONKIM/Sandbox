@@ -1,6 +1,6 @@
 import { STOP_MOST } from './feel';
 import { TRIP_ART } from './art';
-import { CAVE, CLIFF, CLOUD, MORE, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
+import { ABYSS, CAVE, CLIFF, CLOUD, MORE, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
 import { src } from './kit';
 
 /**
@@ -9,11 +9,11 @@ import { src } from './kit';
  * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
  * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
  */
-export type Art = keyof typeof SHEET | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE;
-const CELLS = { ...SHEET, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE };
+export type Art = keyof typeof SHEET | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE | keyof typeof ABYSS;
+const CELLS = { ...SHEET, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS };
 /** 몇몇 적만 쓰는 그림. 한 번에 한 장만 앞의 그림 아래에 붙는다 */
-export type More = 'fx-wood' | 'fx-cliff' | 'fx-prism' | 'fx-cloud' | 'fx-star' | 'fx-cave';
-export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : foes.some((f) => TRIP_ART.prism.includes(f.kind)) ? 'fx-prism' : foes.some((f) => TRIP_ART.cloud.includes(f.kind)) ? 'fx-cloud' : foes.some((f) => TRIP_ART.star.includes(f.kind)) ? 'fx-star' : foes.some((f) => TRIP_ART.cave.includes(f.kind)) ? 'fx-cave' : undefined);
+export type More = 'fx-wood' | 'fx-cliff' | 'fx-prism' | 'fx-cloud' | 'fx-star' | 'fx-cave' | 'fx-abyss';
+export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : foes.some((f) => TRIP_ART.prism.includes(f.kind)) ? 'fx-prism' : foes.some((f) => TRIP_ART.cloud.includes(f.kind)) ? 'fx-cloud' : foes.some((f) => TRIP_ART.star.includes(f.kind)) ? 'fx-star' : foes.some((f) => TRIP_ART.cave.includes(f.kind)) ? 'fx-cave' : foes.some((f) => TRIP_ART.abyss.includes(f.kind)) ? 'fx-abyss' : undefined);
 export interface Spark {
   art: Art;
   /** 몇째 칸인지. 없으면 처음 칸부터 끝 칸까지 이어서 넘긴다 */
