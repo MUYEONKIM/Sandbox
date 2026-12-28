@@ -4,7 +4,7 @@
 
 ## 곡 (`sound/bgm/`)
 
-반복 구간을 자르고 크기를 맞췄다. trip_forest에는 Crickets Ambient Noise (loopable)(Wolfgang_, https://opengameart.org/content/crickets-ambient-noise-loopable)와 Tree Creaking(AntumDeluge, https://opengameart.org/content/tree-creaking)을 작게 깔았다. trip_cliff에는 wind1(Luke.RUSTLTD, https://opengameart.org/content/wind1)과 직접 만든 작은 종소리를 작게 깔았다. trip_prism에는 직접 만든 첼레스타와 유리잔 소리를 얹었다. trip_cloud는 단3도 낮고 느리게 바꾸고 직접 만든 하프시코드, 오르간, 바람 소리를 얹었다. trip_star는 단3도 낮고 느리게 바꾸고 직접 만든 피아노, 첼로, 시계 소리를 얹었다. 원곡 Nostalgic Piano(Rafael Krux, FreePD)도 CC0이다.
+반복 구간을 자르고 크기를 맞췄다. trip_forest에는 Crickets Ambient Noise (loopable)(Wolfgang_, https://opengameart.org/content/crickets-ambient-noise-loopable)와 Tree Creaking(AntumDeluge, https://opengameart.org/content/tree-creaking)을 작게 깔았다. trip_cliff에는 wind1(Luke.RUSTLTD, https://opengameart.org/content/wind1)과 직접 만든 작은 종소리를 작게 깔았다. trip_prism에는 직접 만든 첼레스타와 유리잔 소리를 얹었다. trip_cloud는 단3도 낮고 느리게 바꾸고 직접 만든 하프시코드, 오르간, 바람 소리를 얹었다. trip_star는 단3도 낮고 느리게 바꾸고 직접 만든 피아노, 첼로, 시계 소리를 얹었다. 원곡 Nostalgic Piano(Rafael Krux, FreePD)도 CC0이다. trip_cave는 단3도 낮고 느리게 바꾸고 직접 만든 북, 돌, 물방울 소리를 얹었다. trip_abyss는 단3도 낮고 느리게 바꾸고 직접 만든 낮은 현, 고래 울음, 물방울, 물소리를 얹었다.
 
 | 파일 | 원제 | 만든 사람 | 주소 |
 |---|---|---|---|
@@ -15,6 +15,8 @@
 | trip_prism.m4a | Beyond the Frozen Veil | Synth-thetic | https://opengameart.org/content/beyond-the-frozen-veil |
 | trip_cloud.m4a | Cathedral | Umplix | https://opengameart.org/content/cathedral-0 |
 | trip_star.m4a | I want to go home | Eldritch Grim | https://opengameart.org/content/i-want-to-go-home |
+| trip_cave.m4a | Ancient Temple | Umplix | https://opengameart.org/content/ancient-temple-1 |
+| trip_abyss.m4a | Sinking Feeling | Umplix | https://opengameart.org/content/sinking-feeling |
 | trip_battle.m4a | Medieval: Battle | RandomMind | https://opengameart.org/content/medieval-battle |
 | trip_elite.m4a | Corrupted Minds | vitalezzz | https://opengameart.org/content/corrupted-minds |
 | trip_lord.m4a | Eclipse Legion | vitalezzz | https://opengameart.org/content/eclipse-legion |
