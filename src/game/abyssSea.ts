@@ -103,10 +103,46 @@ function jellyArt() {
   return c;
 }
 
+/** 공기 방울의 테: 바닥에 닿는 자리의 끊어지는 가는 빛과, 위쪽의 희미한 호 두 토막. on은 그 자리가 걷는 바닥인지 */
+function airArt(reach: number, on: (x: number, y: number) => boolean) {
+  const a = Math.round(reach * 22.6);
+  const b = Math.round(reach * 11.3);
+  const high = Math.round(a * 0.92);
+  const c = document.createElement('canvas');
+  c.width = a * 2 + 4;
+  c.height = high + b + 4;
+  const g = c.getContext('2d')!;
+  const dot = (x: number, y: number, k: number) => {
+    g.fillStyle = `rgba(176,236,216,${k.toFixed(2)})`;
+    g.fillRect(Math.round(x + a + 2), Math.round(y + high + 2), 1, 1);
+  };
+  for (let n = 0; n < a * 7; n++) {
+    const t = (n / (a * 7)) * Math.PI * 2;
+    const x = Math.cos(t) * a;
+    const y = Math.sin(t) * b;
+    if (!on(x, y)) continue;
+    const k = 0.16 + 0.3 * Math.max(0, Math.sin(t * 5 + 1.2)) ** 1.5;
+    dot(x, y, k);
+    if (n % 3 === 0) dot(x * 0.985, y * 0.985, k * 0.4);
+  }
+  // 위쪽의 호: 왼쪽 어깨가 길고 오른쪽 어깨는 짧다. 끝으로 갈수록 점이 성기다.
+  for (const [from, to, power] of [[3.55, 4.3, 0.3], [5.25, 5.6, 0.2]]) {
+    for (let t = from; t < to; t += 0.6 / a) {
+      const mid = Math.sin(((t - from) / (to - from)) * Math.PI);
+      const x = Math.cos(t) * a;
+      const y = Math.sin(t) * high;
+      if (mid > 0.5 || Math.round(x + y) % 2 === 0) dot(x, y, power * mid);
+      if (mid > 0.7 && Math.round(x) % 2 === 0) dot(x * 0.985, y * 0.985, power * 0.4);
+    }
+  }
+  return { canvas: c, x: a + 2, y: high + 2 };
+}
+
 export class AbyssSea {
   private data: HillMap | null = null;
   private hill: Hill | null = null;
   private nets: Phaser.GameObjects.Image[] = [];
+  private air: Phaser.GameObjects.Image | null = null;
   private kelps: { image: Phaser.GameObjects.Image; seed: number; frame: number }[] = [];
   private bubbles: Bubble[] = [];
   private jellies: { image: Phaser.GameObjects.Image; seed: number }[] = [];
@@ -132,6 +168,7 @@ export class AbyssSea {
       this.nets.push(image);
       keep(image);
     }
+    if (data.outland.deep.air) keep((this.air = add.image(0, 0, '__DEFAULT').setDepth(DEPTH_NET + 0.01)));
     this.relayout();
     if (calm?.matches) return;
     if (!textures.exists(BUBBLE)) {
@@ -228,12 +265,35 @@ export class AbyssSea {
       image.setTexture(key).setPosition(left, top);
     });
     for (const { image } of this.bubbles) image.setVisible(false);
+    this.layAir(hill, r);
+  }
+
+  /** 공기 방울의 테를 그 방향의 바닥 모양에 맞춘다. 바닥 바로 위에 깔려 사람과 물건을 가리지 않는다. */
+  private layAir(hill: Hill, r: number) {
+    const { air, data } = this;
+    if (!air || !data) return;
+    const { textures } = this.host.scene;
+    const [x, y, reach] = data.outland!.deep!.air!;
+    const v = turnPoint(x, y, r, hill.size);
+    const p = projectView(v.x, v.y);
+    const view = hillView(hill, r);
+    const key = `sea-air-${this.visit}-r${r}`;
+    const art = airArt(reach, (dx, dy) => {
+      const c = view.at(Math.floor(v.x + dx / 32 + dy / 16), Math.floor(v.y + dy / 16 - dx / 32));
+      return !!c && !c.hollow;
+    });
+    if (!textures.exists(key)) {
+      textures.addCanvas(key, art.canvas);
+      this.keys.push(key);
+    }
+    air.setTexture(key).setOrigin(0, 0).setPosition(Math.round(p.x) - art.x, Math.round(p.y) - art.y);
   }
 
   leave() {
     this.data = null;
     this.hill = null;
     this.nets = [];
+    this.air = null;
     this.kelps = [];
     this.bubbles = [];
     this.jellies = [];

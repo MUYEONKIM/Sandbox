@@ -73,7 +73,7 @@ export interface Outland {
    */
   still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true };
   /** sky와 함께 쓴다. 구름 대신 물속 골짜기가 층층이 꺼져 내려간다(art/abyssDeep.ts, 겉모습은 slab). ruins는 턱에 서는 물건들(그림, 칸의 너비와 깊이, 나오는 비율), steep은 턱 없이 바로 꺼지는 쪽 */
-  deep?: { ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; steep?: OutlandSide };
+  deep?: { ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; steep?: OutlandSide; /** 옥빛이 희미하게 새는 검은 구덩이 [칸 x, 칸 y, 반지름] */ pit?: readonly [x: number, y: number, r: number]; /** 공기가 찬 자리 [칸 x, 칸 y, 반지름]: 둘레에 옅은 테가 보인다(game/abyssSea.ts) */ air?: readonly [x: number, y: number, r: number] };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */

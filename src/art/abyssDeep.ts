@@ -58,7 +58,7 @@ function* shelves(view: HillView, out: Outland): Generator<void, { read(m: numbe
   }
   yield;
   const seed = out.seed ?? 0;
-  const steep = out.deep!.steep;
+  const { steep, pit } = out.deep!;
   const made = [far, new Float32Array(n * n), new Float32Array(n * n), new Float32Array(n * n)];
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
@@ -67,7 +67,7 @@ function* shelves(view: HillView, out: Outland): Generator<void, { read(m: numbe
       const at = (span: number, s: number) => soft(x + 60, y + 60, span, s + seed);
       const rough = (at(1.1, 11) - 0.5) * 0.7;
       // 바로 꺼지는 쪽에는 턱이 없다.
-      const cut = steep ? Math.max(0, Math.min(1, (steep === 'north' ? 3 - y : steep === 'south' ? y - size + 3 : steep === 'west' ? 3 - x : x - size + 3) / 3)) * 12 : 0;
+      const cut = steep ? Math.max(0, Math.min(1, (steep === 'north' ? 3 - y : steep === 'south' ? y - size + 3 : steep === 'west' ? 3 - x : x - size + 3) / 3)) * 12 : pit ? Math.max(0, pit[2] * 1.7 - Math.hypot(x - pit[0], y - pit[1])) * 6 : 0;
       const r1 = Math.max(0, at(4.5, 3) - 0.3) * 6 + rough - cut;
       const r2 = Math.max(r1 + 0.6, 1 + Math.max(0, at(6, 5) - 0.22) * 9 + rough - cut);
       const r3 = Math.max(r2 + 0.8, 3 + Math.max(0, at(8, 7) - 0.18) * 15 + rough * 1.4 - cut);
@@ -196,6 +196,27 @@ export function* paintDeepSteps(out: Outland, view: HillView, frame: { left: num
     }
   }
   yield* standRuins(out, view, { dst, front, W, H, left, top }, read, seed);
+  if (out.deep!.pit) {
+    // 구덩이: 걷는 바닥보다 한참 밑에서 옥빛이 새어 오르고, 가장자리로 갈수록 검다.
+    const [px, py, reach] = out.deep!.pit;
+    const v = turnPoint(px, py, r, size);
+    const p = projectView(v.x, v.y);
+    const wide = reach * 22;
+    const cx = p.x - left;
+    const cy = p.y - top + 34;
+    for (let Y = Math.max(0, Math.floor(cy - wide * 0.9)); Y < Math.min(H, cy + wide * 0.9); Y++) {
+      if (Y % 24 === 0) yield;
+      for (let X = Math.max(0, Math.floor(cx - wide * 1.5)); X < Math.min(W, cx + wide * 1.5); X++) {
+        const d = Math.hypot((X - cx) / wide, (Y - cy) / (wide * 0.56));
+        if (d >= 1.5) continue;
+        const at = X + Y * W;
+        const c = mix(unpack(dst[at]), 0x010a0d, steps(Math.min(1, (1.5 - d) * 1.6), X, Y) * 0.8);
+        const ray = 0.7 + 0.3 * Math.sin(X * 0.21 + Math.sin(X * 0.07) * 2);
+        dst[at] = pack(mix(c, 0x2f9f7c, steps(Math.max(0, 1 - d * 1.35) * ray, X, Y) * 0.6));
+      }
+    }
+    yield;
+  }
   // 빛줄기 둘: 왼쪽 위에서 비스듬히 내려와 옅어진다.
   const middle = W / 2 + (hash2(seed, 5) - 0.5) * 260;
   for (let Y = 0; Y < H; Y++) {
@@ -264,6 +285,7 @@ function* standRuins(out: Outland, view: HillView, { dst, front, W, H, left, top
     const deep = vx + vy + (w + d) / 2;
     // 걷는 바닥 위에 겹치는 것은 어느 쪽이든 잘려 보인다.
     let clash = 0;
+    let whole = 0;
     const seen: number[] = [];
     for (let j = 0; j < art.height; j++) {
       const Y = y0 + j;
@@ -272,16 +294,19 @@ function* standRuins(out: Outland, view: HillView, { dst, front, W, H, left, top
         const X = x0 + i;
         const from = ((flip ? art.width - 1 - i : i) + j * art.width) * 4;
         if (X < 0 || X >= W || art.data[from + 3] < 128) continue;
+        whole++;
         const at = X + Y * W;
         const a = (X + left + 0.5 - ORIGIN_X) / 16;
         const b = (Y + top + 0.5 - ORIGIN_Y) / 8;
         const cell = view.at(Math.floor((a + b) / 2), Math.floor((b - a) / 2));
         if (cell && !cell.hollow && deep > (cell.vx + cell.vy)) clash++;
-        if (front[at] <= deep) seen.push(at, from);
+        // 제 터의 앞쪽 바닥에는 가리지 않는다.
+        if (front[at] <= vx + vy + w + d + 0.5) seen.push(at, from);
       }
     }
     yield;
-    if (clash > 6) continue;
+    // 턱 뒤에 거의 다 숨는 것은 조각만 남아 보이므로 뺀다.
+    if (clash > 6 || seen.length < whole * 1.3) continue;
     const sink = SUNK[m] - 0.06;
     for (let k = 0; k < seen.length; k += 2) {
       const [at, from] = [seen[k], seen[k + 1]];
