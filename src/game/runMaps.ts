@@ -7,6 +7,7 @@ import { RUN_PRISM } from './run/prism';
 import { RUN_CLOUD } from './run/cloud';
 import { RUN_STAR } from './run/star';
 import { RUN_ABYSS } from './run/abyss';
+import { RUN_BONE } from './run/bone';
 import { RUN_CAVE } from './run/cave';
 
 /**
@@ -14,7 +15,7 @@ import { RUN_CAVE } from './run/cave';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -64,6 +65,14 @@ export interface RunSpots {
   chests?: readonly { at: RunCell; stand: RunCell }[];
   /** 물건 하나를 이야기마다 갈아 끼운다(dressRun). 처음에는 첫 이야기의 것이 서 있다. */
   odd?: Readonly<Record<string, RunThing>>;
+  /** 신기루: 무리 셋이 서로 떨어져 어슬렁거리는 자리의 가운데들(첫째가 foe.at) */
+  mirage?: { spots: readonly RunCell[] };
+  /** 모래 마당의 돌마개(닫힌 그림은 맵의 props)와 뽑힌 그림, 뽑는 사람이 서는 칸, 모래가 꺼지는 둥근 자리(가운데 칸과 반지름) */
+  drain?: { plug: RunCell; sprite: RunThing['sprite']; pulled: RunThing['sprite']; stand: RunCell; at: RunCell; r: number };
+  /** 저절로 찍히는 발자국의 길 둘(들어선 칸 다음부터 차례대로)과 그 끝마다 상자가 묻힌 칸 */
+  prints?: { trails: readonly (readonly RunCell[])[]; chests: readonly { at: RunCell; stand: RunCell }[] };
+  /** 자리를 바꾸는 항아리(칸은 chests와 같다)의 그림: 닫힘(맵의 props), 열림, 빛이 비침, 깨짐 */
+  urns?: { sprite: RunThing['sprite']; open: RunThing['sprite']; glow: RunThing['sprite']; broken: RunThing['sprite'] };
   fire?: { at: RunCell; stand: RunCell };
   /** 동료가 앉는 통나무 칸 둘과 바라보는 쪽 */
   seats?: readonly { at: RunCell; face: RunCell }[];

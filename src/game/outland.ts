@@ -1,4 +1,5 @@
 import type { LeafTone } from '../art/mapleLeaf';
+import type { Rug } from '../art/rugs';
 import type { SpriteName } from '../art/sprites';
 import { hash2 } from '../art/pixels';
 import type { StormWall } from './cliffWall';
@@ -92,6 +93,11 @@ export interface Outland {
   still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater };
   /** sky와 함께 쓴다. 구름 대신 물속 골짜기가 층층이 꺼져 내려간다(art/abyssDeep.ts, 겉모습은 slab). ruins는 턱에 서는 물건들(그림, 칸의 너비와 깊이, 나오는 비율), steep은 턱 없이 바로 꺼지는 쪽 */
   deep?: { ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; steep?: OutlandSide; /** 옥빛이 희미하게 새는 검은 구덩이 [칸 x, 칸 y, 반지름] */ pit?: readonly [x: number, y: number, r: number]; /** 공기가 찬 자리 [칸 x, 칸 y, 반지름]: 둘레에 옅은 테가 보인다(game/abyssSea.ts) */ air?: readonly [x: number, y: number, r: number] };
+  /**
+   * sky와 함께 쓴다. 구름 대신 달밤의 모래밭이다: 모래가 비탈로 흘러내려 달안개에 잠긴다(art/duneSea.ts, 겉모습은 melt). hills는 맵 밖에 솟은 언덕 [칸 x, 칸 y, 반지름, 높이 px],
+   * ruins는 먼 모래에 묻힌 것들(deep과 같은 꼴), tent는 이 맵이 천막 안일 때의 벽이다(달그림자가 없다).
+   */
+  dune?: { hills?: readonly (readonly [x: number, y: number, r: number, tall: number])[]; ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; tent?: TentWall };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
@@ -125,6 +131,15 @@ export interface Outland {
   rifts?: readonly Rift[];
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
+}
+
+/** 천막의 네 변(칸 [x0, y0, x1, y1])과 드나드는 트인 변. 벽은 보는 방향에서 뒤에 오는 변만 높이 선다 */
+export interface TentWall {
+  box: readonly [x0: number, y0: number, x1: number, y1: number];
+  open: OutlandSide;
+  /** 트인 자리(그 변을 따라 잰 월드 칸의 처음과 끝) */
+  door: readonly [from: number, to: number];
+  rugs: readonly Rug[];
 }
 
 /** 틀에서 이만큼(칸) 더 나간 데까지 셈한다. 배율 1의 2560 × 1440 화면을 네 방향 모두 덮는다. */

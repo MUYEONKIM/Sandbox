@@ -245,6 +245,7 @@ import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, h
 import { GaleSky } from './galeSky';
 import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
+import { BoneWind } from './boneWind';
 import { CaveDrip } from './caveDrip';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
@@ -1003,6 +1004,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 잔잔한 검은 물 위의 별빛과 별똥별(starSea.ts). 그 물이 있는 맵에서만 움직인다. */
   private readonly starSea = new StarSea(this);
   /** 물속의 빛 그물, 해초, 물방울(abyssSea.ts). 물속 골짜기가 있는 맵에서만 움직인다. */
+  private readonly boneWind = new BoneWind({ scene: this, tree: (x, y) => this.runTrees.get(`${x},${y}`) });
   private readonly abyssSea = new AbyssSea({ scene: this, tree: (x, y) => this.runTrees.get(`${x},${y}`), people: () => [this.me, ...this.others.values(), ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)].map((avatar) => avatar.sprite) });
   /** 지하 강에 가끔 떨어지는 물방울과 물결(caveDrip.ts) */
   private readonly caveDrip = new CaveDrip(this);
@@ -3028,6 +3030,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showGale(hillMap(id));
       this.showStarSea(hillMap(id));
       this.showAbyssSea(hillMap(id));
+      this.boneWind.enter(hillMap(id), (image) => this.mapImages.push(image));
       this.showFair(hillMap(id));
       this.showFountains(hillMap(id));
     }
@@ -5507,6 +5510,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.gale.leave();
     this.starSea.leave();
     this.abyssSea.leave();
+    this.boneWind.leave();
     this.caveDrip.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
@@ -7242,6 +7246,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.gale.update(time, this.game.loop.delta);
     this.starSea.update(time);
     this.abyssSea.update(time);
+    this.boneWind.update(time);
     this.caveDrip.update(time);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
@@ -12307,7 +12312,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   syncSnow() {
     // 먹구름 바다 위에는 눈 대신 비나 꽃잎이 날린다(galeSky.ts). 잔잔한 별 바다에는 아무것도 내리지 않는다.
     const outland = isHillMap(this.mapId) ? hillMap(this.mapId).outland : undefined;
-    const wet = outland?.gale !== undefined || outland?.still !== undefined || outland?.deep !== undefined;
+    const wet = outland?.gale !== undefined || outland?.still !== undefined || outland?.deep !== undefined || outland?.dune !== undefined;
     const falling = !wet && (DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
     if (falling && snowOn()) this.snow.show(DEEP_SNOW_MAPS.has(this.mapId) ? DEEP_SNOW_FLAKE : undefined);
     else this.snow.hide();

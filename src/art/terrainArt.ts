@@ -917,7 +917,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   const hang = (c: HillViewCell, col: number, Y: number, level: number, along: number, leftSide: boolean, put: Put, slotEnd: number, pit: boolean) => {
     if (look?.slab || look?.flow) {
       // 물 위의 돌판: 옆면은 그 단만큼만 보이고 바로 물이다. 물에 닿는 두 줄은 젖어 어둡다. 흘러내린 석회(flow)는 0단까지만 칠한다.
-      const thick = level * TERRACE + (look.slab ? SLAB_DROP : 0);
+      const thick = level * TERRACE + (look.slab && !look.melt ? SLAB_DROP : 0);
       const X0 = projectView(c.vx, c.vy).x - 16 + col - left;
       for (let k = 0; k < thick && Y + k < H; k++) {
         const gu = (X0 + left + 0.5 - ORIGIN_X) / 16;

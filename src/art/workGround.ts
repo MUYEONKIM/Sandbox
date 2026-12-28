@@ -6,7 +6,9 @@ import { Hill } from '../game/terrain';
 import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
+import { duneShade } from './duneSea';
 import { hueField } from './hueField';
+import { rugAt } from './rugs';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
 import { HILL_LOOKS, type LookPoint, type WaterPoint } from './hillLook';
@@ -1112,6 +1114,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const hues = data.hues ? hueField(data, size) : null;
   const hue = [0, 0, 0];
   if (hues) point.hue = hue;
+  const casts = data.outland?.dune ? yield* duneShade(data, hill) : null;
+  const tent = data.outland?.dune?.tent;
   const walled = builtCells(data, size);
   const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
     const h = hash2(sx, sy);
@@ -1140,6 +1144,13 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (plazas.length) point.court = plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
     if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
     if (hues) point.glow = hues.read(gx, gy, hue);
+    if (casts) {
+      point.cast = casts.read(gx, gy);
+      if (tent) {
+        point.rug = rugAt(tent.rugs, gx, gy);
+        point.dirt = gx >= tent.box[0] && gy >= tent.box[1] && gx < tent.box[2] && gy < tent.box[3];
+      }
+    }
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
