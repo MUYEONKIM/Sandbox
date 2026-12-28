@@ -174,6 +174,8 @@ export interface TripGear {
   wide: boolean;
 }
 export interface TripRules {
+  /** 첫 쉼터에서 먹은 뒤의 보정(만분율). 최대 체력은 서버가 이미 더했다. */
+  lunch?: Record<string, { dmg: number; shield: number }>;
   gear?: Record<string, Record<string, TripGear>>;
   heroes: Record<string, { name: string; hp: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
   /** 데려갈 수 있는 사람(차례대로) */
@@ -470,6 +472,11 @@ export function tripSkill(r: TripRules, s: TripState | null, id: string, ev?: Tr
     if (r.acts?.[id] === 'guard') k.shield += perks.guardShield ?? 0;
   }
   if (own && r.gear) gearSkill(r, s, own, k, ev);
+  const lunch = r.lunch?.[k.who];
+  if (lunch) {
+    k.dmg += Math.floor((k.dmg * lunch.dmg + 5000) / 10000);
+    k.shield += Math.floor((k.shield * lunch.shield + 5000) / 10000);
+  }
   if (k.special) return k;
   if (own?.bound) k.cost += 1;
   if (own?.sunk) k.cost += r.steps[s.step]?.sand ?? 0;

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { Meal } from './cooking';
 import type { TripAct, TripEvent, TripGift, TripRules } from '../game/tripRules';
 import { TripError, type TripRunRow, type TripWords } from './trip';
 
@@ -46,6 +47,7 @@ export interface RunHere {
 
 export interface RunView {
   id: string;
+  lunch?: (Meal & { eaten: false }) | LunchEvent;
   /** 방금 끝난 싸움이나 연 상자에서 얻은 한 점 */
   gear?: RunGear;
   /** 지금까지 바꾼 횟수. 다음 부름에 함께 보낸다 */
@@ -100,7 +102,7 @@ export interface RunOdd {
 
 const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick',
   'bad grade', 'bad skills', 'not charged', 'not enough shards', 'bad slot', 'bad piece', 'not enough scrap',
-  'no gift', 'no item', 'bad reply', 'bad move', 'too long'];
+  'no gift', 'no item', 'bad food', 'bad reply', 'bad move', 'too long'];
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args);
@@ -176,10 +178,22 @@ export const heroBook = (): Promise<HeroBook | null> =>
     .catch(() => null);
 export const heroEquip = (who: string, picks: HeroPicks) => call<HeroRoster>('hero_equip', { who, picks });
 export const heroPromote = (who: string, grade: HeroGrade) => call<HeroRoster>('hero_promote', { who, current_grade: grade });
-/** 네 기술을 표시할 수 있는 화면에서만 heroes를 켠다. */
-export const runStart = (companions: readonly string[], land: string, heroes = false) =>
-  call<RunAnswer<{ rules: RunRules }>>('run_start', { companions, land, ...(heroes ? { heroes } : {}) });
-export const runGo = (run: string, step: number, node: number) => call<RunAnswer<{ rules: RunRules }>>('run_go', { run, step, node });
+export interface LunchEvent extends Meal {
+  eaten: true;
+  who: string;
+  liked: boolean;
+  gain: number;
+  line: string;
+}
+export const runLunches = () => call<(Meal & { count: number })[]>('run_lunches');
+/** 네 기술을 표시할 수 있는 화면에서만 heroes를 켜고 도시락을 고른다. */
+export const runStart = (companions: readonly string[], land: string, heroes = false, food?: string | null) =>
+  call<RunAnswer<{ rules: RunRules }>>('run_start', {
+    companions, land, ...(food != null ? { heroes, food } : heroes ? { heroes } : {}),
+  });
+/** 첫 쉼터에 도착한 응답에만 식사 사건이 온다. 바뀐 체력은 run.hp를 쓴다. */
+export const runGo = (run: string, step: number, node: number) =>
+  call<RunAnswer<{ rules: RunRules; lunch?: LunchEvent }>>('run_go', { run, step, node });
 export const runMeet = (run: string, step: number, trick: string | null) =>
   call<RunAnswer<{ gearEvents?: Extract<TripEvent, { e: 'gear' }>[] }>>('run_meet', { run, step, trick });
 /** 전투에서 고른 것들(plain_moves와 같은 꼴). run은 전투가 끝난 묶음에만 온다 */
