@@ -15,12 +15,16 @@ function bundleIn(html: string) {
  * 1분마다, 그리고 탭으로 돌아올 때 index.html을 캐시 없이 다시 받아, 지금 돌고 있는 게임 코드 파일과 이름이 다르면 새 배포다.
  * 개발 서버에는 빌드 파일이 없어 보지 않는다.
  */
-export function watchNewVersion(root: HTMLElement) {
-  if (import.meta.env.DEV) return;
-  const running = bundleIn(document.documentElement.innerHTML);
-  if (!running) return;
+let banner: HTMLElement | undefined;
 
-  const banner = element('new-version', root);
+export function showNewVersion() {
+  if (!banner?.hidden) return;
+  banner.hidden = false;
+  sound.play('notice');
+}
+
+export function watchNewVersion(root: HTMLElement) {
+  banner = element('new-version', root);
   banner.hidden = true;
   element('new-version-text', banner, 'span').textContent = '새 버전이 배포되었습니다. F5를 눌러 새로고침해 주세요.';
   const reload = element('new-version-button', banner, 'button') as HTMLButtonElement;
@@ -28,18 +32,17 @@ export function watchNewVersion(root: HTMLElement) {
   reload.textContent = '새로고침';
   reload.addEventListener('click', () => location.reload());
 
-  let found = false;
+  if (import.meta.env.DEV) return;
+  const running = bundleIn(document.documentElement.innerHTML);
+  if (!running) return;
+
   const check = async () => {
-    if (found) return;
+    if (!banner?.hidden) return;
     try {
       const response = await fetch(`./index.html?v=${Date.now()}`, { cache: 'no-store' });
       if (!response.ok) return;
       const latest = bundleIn(await response.text());
-      if (latest && latest !== running) {
-        found = true;
-        banner.hidden = false;
-        sound.play('notice');
-      }
+      if (latest && latest !== running) showNewVersion();
     } catch {
       // 잠깐 끊긴 것이면 다음 확인 때 다시 본다.
     }

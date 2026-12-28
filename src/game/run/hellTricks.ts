@@ -67,7 +67,6 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
   const way = { x: (last[0] - first[0]) / long, y: (last[1] - first[1]) / long };
   const rounds = Math.ceil((long + 1) / MARCH_LOOP);
   const loop = rounds * MARCH_LOOP;
-  const spot = (p: number): Pt => ({ x: first[0] + way.x * p, y: first[1] + way.y * p });
   /** 줄이 화면에서 뒷모습인지, 오른쪽으로 가는지 */
   let look = { back: false, right: false };
   const turned = () => {
@@ -78,31 +77,40 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
   host.onTurn(() => !layer.dead && turned());
   let went = loop - 2 + MARCH_LOOP;
   const men = Array.from({ length: rounds * MARCH_N }, (_, i) => {
-    const man = { p: 0, lag: Math.floor(i / MARCH_N) * MARCH_LOOP + (i % MARCH_N) * MARCH_GAP, beat: i % 2, k: 0, image: null as unknown as Image, shadow: null as unknown as Image };
-    man.shadow = layer.put('jump-shadow', () => spot(man.p + 0.5), () => undefined).setScale(1.25, 1.2);
-    man.image = layer.put(key, () => spot(man.p + 0.5), () => undefined).setOrigin(0.5, foot / h);
-    return man;
+    const lag = Math.floor(i / MARCH_N) * MARCH_LOOP + (i % MARCH_N) * MARCH_GAP;
+    const at = { x: first[0], y: first[1] };
+    const shadow = layer.put('jump-shadow', () => at, () => undefined).setScale(1.25, 1.2);
+    const image = layer.put(key, () => at, () => undefined).setOrigin(0.5, foot / h);
+    return { lag, at, p: 0, k: 0, beat: i % 2, image, shadow };
   });
   const place = () => {
     const step = went * MARCH_MS / TREAD_MS;
     const me = host.at();
+    let near = false;
     for (const man of men) {
-      man.p = (((went - man.lag) % loop) + loop) % loop;
-      const at = spot(man.p);
-      const edge = clamp(Math.min(man.p, long - man.p) / MARCH_FADE);
-      man.k = man.p <= long ? Math.round(edge * 10) / 10 : 0;
-      const shown = man.k > 0;
+      const p = (((went - man.lag) % loop) + loop) % loop;
+      const x = first[0] + way.x * p;
+      const y = first[1] + way.y * p;
+      man.at.x = first[0] + way.x * (p + 0.5);
+      man.at.y = first[1] + way.y * (p + 0.5);
+      const edge = clamp(Math.min(p, long - p) / MARCH_FADE);
+      const ink = p <= long ? Math.round(edge * 10) / 10 : 0;
+      man.p = p;
+      man.k = ink;
+      const shown = ink > 0;
       if (man.image.visible !== shown) {
         man.image.setVisible(shown);
         man.shadow.setVisible(shown);
       }
       if (!shown) continue;
-      const alpha = Math.hypot(at.x - me.x, at.y - me.y) < MARCH_OVER ? man.k * 0.4 : man.k;
+      const distance = Math.hypot(x - me.x, y - me.y);
+      if (ink > 0.4 && distance <= MARCH_NEAR) near = true;
+      const alpha = distance < MARCH_OVER ? ink * 0.4 : ink;
       if (man.image.alpha !== alpha) {
         man.image.setAlpha(alpha);
         man.shadow.setAlpha(alpha * 0.8);
       }
-      const ground = layer.ground(at.x + 0.5, at.y + 0.5);
+      const ground = layer.ground(x + 0.5, y + 0.5);
       const beat = step * 2 + man.beat * 0.5;
       move(man.shadow, ground.x, ground.y);
       move(man.image, ground.x, ground.y + 3 - Math.round(Math.abs(Math.sin(beat * Math.PI * 0.5))));
@@ -110,10 +118,11 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
       if (man.image.frame.name !== frame) man.image.setFrame(frame, false, false);
       if (man.image.flipX !== look.right) man.image.setFlipX(look.right);
       // 앞뒤 사이가 반 칸의 배수라 줄 전체의 깊이가 한꺼번에 바뀐다(고칠 때마다 장면을 다시 줄 세우므로).
-      const depth = depthOf(Math.round(at.x * 2) / 2, Math.round(at.y * 2) / 2);
+      const depth = depthOf(Math.round(x * 2) / 2, Math.round(y * 2) / 2);
       keepDepth(man.shadow, depth);
       keepDepth(man.image, depth + 0.7);
     }
+    return near;
   };
   let ash = 0;
   let tone = 0;
@@ -121,19 +130,12 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
   let ashen = false;
   let trod = 0;
   let warm = 0;
-  const near = () => {
-    const me = host.at();
-    return men.some((man) => {
-      const at = spot(man.p);
-      return man.k > 0.4 && Math.hypot(at.x - me.x, at.y - me.y) <= MARCH_NEAR;
-    });
-  };
   place();
   return {
     update: (now, passed) => {
       went = (went + passed / MARCH_MS) % (loop * MARCH_MS);
-      place();
-      ash = clamp(ash + (near() ? passed / ASH_ON_MS : -passed / ASH_OFF_MS));
+      const near = place();
+      ash = clamp(ash + (near ? passed / ASH_ON_MS : -passed / ASH_OFF_MS));
       ashen = ash >= 1 || (ashen && ash > 0);
       const step = Math.ceil(ash * ASH_STEPS);
       if (now >= warm) warm = now + (host.warmAsh() ? WARM_MS : WARM_IDLE_MS);
@@ -166,8 +168,8 @@ function marchOn(desk: TrickDesk, march: Spots<'march'>): Trick {
       return (): Tile | undefined => {
         if (!lead.k || lead.p < from) return undefined;
         from = lead.p;
-        const at = spot(Math.max(0, Math.min(long, lead.p - MARCH_GAP / 2)));
-        return { x: Math.round(at.x), y: Math.round(at.y) };
+        const p = Math.max(0, Math.min(long, lead.p - MARCH_GAP / 2));
+        return { x: Math.round(first[0] + way.x * p), y: Math.round(first[1] + way.y * p) };
       };
     },
     destroy: () => {
@@ -713,7 +715,8 @@ function smokeOn(desk: TrickDesk, smoke: Spots<'smoke'>): Trick {
     update: (now, passed) => {
       if (!desk.opened) {
         const me = host.at();
-        const near = Math.min(...chests.map(({ at: [x, y] }) => Math.hypot(x - me.x, y - me.y)));
+        let near = Infinity;
+        for (const { at: [x, y] } of chests) near = Math.min(near, Math.hypot(x - me.x, y - me.y));
         if (low ? near > SMOKE_AWAY : near <= SMOKE_NEAR) {
           low = !low;
           if (low) sound.play('run_smoke');
