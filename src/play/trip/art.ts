@@ -169,6 +169,8 @@ export const TRIP_ART = {
     needle: 18, sample: 19, rounds: 20, wrap: 21, care: 22, surgery: 23, gather: 24, beam: 25, guide: 26, halo: 27, bird: 28, shower: 29, hawk: 30, hook: 31, snare: 32, windcoat: 33, leap: 34, avalanche: 35,
     sear: 36, chop: 37, simmer: 38, lid: 39, taste: 40, feast: 41, taunt: 42, counter: 43, delay: 44, summon: 45, drain: 46, convert: 47, weapon: 48, coat: 49, accessory: 50, lock: 51, melt: 52, lunchbox: 53,
   } as Record<string, number>,
+  /** gear-32.png, gear-96.png(8×7)의 지역 차례. 지역마다 무기 둘, 옷 둘 */
+  gear: ['plain', 'forest', 'marsh', 'cliff', 'prism', 'cloud', 'star', 'bone', 'cave', 'abyss', 'dragon', 'volcano', 'hell', 'castle'],
   /** seals.webp(3×2)의 칸: 등급의 봉인 */
   seals: ['R', 'SR', 'SSR', 'UR', 'UIR', 'SPR'],
   iconCols: 6,

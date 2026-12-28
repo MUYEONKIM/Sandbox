@@ -8,10 +8,10 @@
 .four .end { width: 6em; }
 
 /* 필살기: 얼굴 그림 안에서 차오른다 */
-.gauge { position: absolute; inset: 0; overflow: hidden; opacity: .74; } .gauge::before { content: ''; position: absolute; inset: 0; border-top: 3px solid #ffdf8e; background: linear-gradient(#ffb03c9c, #e2501cb8 60%, #a3220ec9); transform: translateY(calc((1 - var(--g, 0)) * 102%)); transition: transform .34s cubic-bezier(.2, .8, .3, 1); }
-.great-mark { position: absolute; z-index: 2; right: 1px; bottom: 19px; --s: 38px; color: #ffe39a; opacity: 0; visibility: hidden; pointer-events: none; filter: drop-shadow(0 0 1px #3a0d04) drop-shadow(0 2px 0 #3a0d04); } .mate.ready .great-mark { visibility: visible; opacity: 1; animation: ready 1.3s ease-in-out infinite alternate; } .mate.ready.on .great-mark { --s: 46px; }
+.gauge { position: absolute; inset: 0; overflow: hidden; opacity: .62; } .gauge::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#ffc65c, #ffae3cb0 7%, #e2501cb8 60%, #a3220ec9); clip-path: polygon(0 5%, 7% 2%, 15% 4%, 24% 0, 33% 3%, 41% 1%, 52% 5%, 60% 2%, 71% 4%, 79% 0, 88% 3%, 100% 1%, 100% 100%, 0 100%); transform: translateY(calc((1 - var(--g, 0)) * 102%)); transition: transform .34s cubic-bezier(.2, .8, .3, 1); }
+.great-mark { position: absolute; z-index: 2; right: 1px; bottom: 19px; --s: 38px; color: #ffe39a; opacity: 0; visibility: hidden; pointer-events: none; filter: drop-shadow(0 0 1px #3a0d04) drop-shadow(0 2px 0 #3a0d04); } .mate.ready .great-mark { visibility: visible; opacity: 1; animation: brimming 1.3s ease-in-out infinite alternate; } .mate.ready.on .great-mark { --s: 46px; }
 .mate.ready .halo { opacity: 1; --c: var(--glow); } .mate.ready:not(.on) .halo { opacity: .55; }
-@keyframes ready { from { transform: scale(.92); opacity: .78; } to { transform: scale(1.06); opacity: 1; } }
+@keyframes brimming { from { transform: scale(.92); opacity: .78; } to { transform: scale(1.06); opacity: 1; } }
 
 /* 반격, 부른 것, 장비가 한 일: 그 사람 위에 잠깐 찍히는 표식 */
 .brisk { color: var(--bone); font-size: 46px; } .brisk .ic { --s: 46px; }

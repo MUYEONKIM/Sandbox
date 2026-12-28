@@ -1,8 +1,9 @@
-import { heroEquip, heroPromote, type HeroBook, type HeroPicks, type HeroRoster } from '../../net/run';
+import { heroEquip, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type HeroRoster } from '../../net/run';
 import { TripError } from '../../net/trip';
 import type { SfxKey } from '../../sound/catalog';
 import { sound } from '../../sound/engine';
 import type { TripSkill } from '../../game/tripRules';
+import { bagPage, gearPic, readGear, wornBy, type BagPage, type GearStore } from './bag';
 import { ink } from './ink';
 import { load, markOf, numbersOf, sealOf, src, tripKit, word } from './kit';
 import { paint, rise, shake, stamp } from './motion';
@@ -35,6 +36,8 @@ const ERRORS: Record<string, string> = {
   off: '지금은 떠날 수 없습니다.',
   'player is down': '쓰러져 있습니다.',
   'not enough shards': '조각이 모자랍니다.',
+  'not enough scrap': '재료가 모자랍니다.',
+  'bad piece': '짐이 바뀌었습니다.',
 };
 const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
 const why = (e: unknown) => (e instanceof TripError && ERRORS[e.message]) || FAILED;
@@ -87,6 +90,9 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   const play = (key: SfxKey) => sound.play(key);
   const off = new AbortController();
   let dead = false;
+  const store: GearStore = { bag: null };
+  void readGear(store).then(() => !dead && app.dataset.at === 'soul' && drawWorn());
+  let bag: BagPage | null = null;
   const people = R.rules.crew.filter((id) => book.roster[id]);
   const saved = (): string[] => {
     try {
@@ -215,6 +221,8 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
 
   function soul(id: string) {
     play('ui_click');
+    bag?.destroy();
+    bag = null;
     who = id;
     open = null;
     app.dataset.at = 'soul';
@@ -222,12 +230,18 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     const all = ['me', ...people];
     const h = book.roster[id];
     screen.innerHTML = `<section class="soul" data-tone="${id}"><div class="body">${stand(id)}</div><div class="wash" aria-hidden="true">${ink('pool')}</div>
-      <div class="worn">${GEAR.map(({ slot, label }, n) => `<button type="button" class="thing" data-slot="${slot}" aria-label="${label}">${ink('face', n, '', 'bed')}${markOf(slot)}</button>`).join('')}</div>
-      <div class="page"><header><div class="who-is"><h2 class="nm">${ink('stroke', 1, '--c:var(--blood)')}<span>${name(id)}</span></h2><div class="hearts" ${id === 'me' ? 'hidden' : ''} role="img" aria-label="하트 ${h.hearts}">${[0, 1, 2, 3].map((n) => `<span class="${n < h.hearts ? 'on' : ''}">♥</span>`).join('')}</div></div><div class="rank"></div></header>
+      <div class="worn">${GEAR.map(({ slot, label }, n) => `<button type="button" class="thing" data-slot="${slot}" aria-label="${label}" aria-pressed="false">${ink('face', n, '', 'bed')}<span></span></button>`).join('')}</div>
+      <div class="bag" hidden></div><div class="page"><header><div class="who-is"><h2 class="nm">${ink('stroke', 1, '--c:var(--blood)')}<span>${name(id)}</span></h2><div class="hearts" ${id === 'me' ? 'hidden' : ''} role="img" aria-label="하트 ${h.hearts}">${[0, 1, 2, 3].map((n) => `<span class="${n < h.hearts ? 'on' : ''}">♥</span>`).join('')}</div></div><div class="rank"></div></header>
       <div class="belt"><div class="strap" aria-hidden="true"></div><div class="loops"></div><div class="told"></div></div>
       <ul class="traits"></ul><p class="rec" role="status"></p></div>
       <button type="button" class="turn prev" aria-label="앞 사람">${ink('tick')}${ink('tick')}</button><button type="button" class="turn next" aria-label="다음 사람">${ink('tick')}${ink('tick')}</button></section>`;
-    const turn = (by: number) => soul(all[(all.indexOf(who) + by + all.length) % all.length]);
+    const turn = (by: number) => {
+      const slot = bag && $('.thing[aria-pressed=true]').dataset.slot;
+      soul(all[(all.indexOf(who) + by + all.length) % all.length]);
+      if (slot) unpack(slot as GearSlot);
+    };
+    for (const b of $$<HTMLButtonElement>('.thing')) b.onclick = () => (play('ui_tab'), b.getAttribute('aria-pressed') === 'true' ? pack() : unpack(b.dataset.slot as GearSlot));
+    drawWorn();
     $<HTMLButtonElement>('.prev').onclick = () => turn(-1);
     $<HTMLButtonElement>('.next').onclick = () => turn(1);
     drawRank();
@@ -238,6 +252,37 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     });
     paint($('.who-is .nm'), 260, 80);
     $$('.loop').forEach((el, n) => stamp(el, 180, 120 + n * 45));
+  }
+  /** 몸 옆의 장비 셋: 입은 것은 물건으로, 빈 자리는 흐린 표식으로 */
+  function drawWorn(changed?: string) {
+    for (const b of $$<HTMLButtonElement>('.thing')) {
+      const slot = b.dataset.slot!;
+      const g = wornBy(store, who, slot);
+      b.disabled = !store.bag;
+      b.classList.toggle('full', !!g);
+      b.setAttribute('aria-label', `${GEAR.find((x) => x.slot === slot)!.label}${g ? ` ${g.name}` : ''}`);
+      const at = $('span', b);
+      at.innerHTML = g ? `${gearPic(g)}${sealOf(g.grade, 'small')}` : markOf(slot);
+      if (slot === changed && g) stamp(at, 220);
+    }
+  }
+  /** 천을 펼친다. 글이 있던 자리에 놓인다 */
+  function unpack(slot: GearSlot) {
+    if (!store.bag) return;
+    bag?.destroy();
+    app.dataset.at = 'bag';
+    $('.page').hidden = true;
+    $('.bag').hidden = false;
+    for (const b of $$('.thing')) b.setAttribute('aria-pressed', String(b.dataset.slot === slot));
+    bag = bagPage($('.bag'), { store, who, slot, face, name, why, onWorn: () => drawWorn(slot) });
+  }
+  function pack() {
+    bag?.destroy();
+    bag = null;
+    app.dataset.at = 'soul';
+    $('.bag').hidden = true;
+    $('.page').hidden = false;
+    for (const b of $$('.thing')) b.setAttribute('aria-pressed', 'false');
   }
   function drawRank() {
     const h = book.roster[who];
@@ -387,6 +432,14 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   // ── 자판과 뒤로 ──
   const back = () => {
     if (app.dataset.at === 'team') return false;
+    if (bag) {
+      if (bag.back()) return true;
+      const last = $('.thing[aria-pressed=true]');
+      play('ui_click');
+      pack();
+      last.focus({ preventScroll: true });
+      return true;
+    }
     play('ui_click');
     if (open !== null) {
       open = null;
@@ -406,6 +459,10 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
         e.preventDefault();
         return;
       }
+      if (bag && e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        return bag.step(e.key);
+      }
       const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (!by) return;
       if (app.dataset.at === 'soul') return void $<HTMLButtonElement>(by > 0 ? '.next' : '.prev').click();
@@ -424,6 +481,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     back,
     destroy() {
       dead = true;
+      bag?.destroy();
       off.abort();
       app.remove();
     },
