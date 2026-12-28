@@ -15,9 +15,9 @@ export const regionOf = (book: PlainBook, map: string) => (book.regions ?? [FIRS
 /** 맵 위 몬스터의 그림 장(public/sprites/trip/). 다른 지역의 그림은 그 지역에 들어갈 때 받는다 */
 export const foeSheetOf = (map: PlainMapId) => (MARSH.includes(map) ? 'field-marsh' : FOREST.includes(map) ? 'field-forest' : CLIFF.includes(map) ? 'field-cliff' : 'field');
 
-/** 지역마다 떠나면 서는 칸(입구 맵의 길 끝 안쪽)과, 나오면 서는 칸(시작마을 깃발 앞) */
+/** 지역마다 떠나면 서는 칸(입구 맵의 길 끝 안쪽)과, 나오면 서는 칸(시작마을 야영지의 돌문 앞) */
 export const PLAIN_ENTRY: Partial<Record<MapId, { x: number; y: number }>> = { duskfield: { x: 2, y: 13 }, marshgate: { x: 39, y: 57 }, rootgate: { x: 28, y: 57 }, cragfoot: { x: 26, y: 57 } };
-export const PLAIN_FLAG = { x: 57, y: 49 } as const;
+export const PLAIN_FLAG = { x: 53, y: 49 } as const;
 
 interface UseSpot {
   /** 물건이 차지한 칸들과 그 앞에 서는 칸 */
