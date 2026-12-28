@@ -315,18 +315,22 @@ const REEL_MORE_MS = 3950;
 const WALTZ_MS = 4300;
 /** 쌍이 도는 고리: 쌍의 수, 반지름(맵의 ring에 곱하는 값), 한 바퀴의 때(ms) */
 const RINGS = [
-  { n: 5, r: 0.9, ms: 5600 },
-  { n: 3, r: 0.56, ms: 4300 },
+  { n: 5, r: 0.9, ms: 8600 },
+  { n: 3, r: 0.56, ms: 7200 },
 ] as const;
 /** 한 쌍이 제자리에서 한 바퀴를 도는 여섯 장과 한 장의 때(ms) */
 const PAIR_ART: SpriteName = 'land/kc-waltz';
 const PAIR = { w: 44, h: 52, n: 6 };
-const TWIRL_MS = 145;
+const TWIRL_MS = 290;
+/** 옷 주름의 밝은 줄이 돌 때마다 번쩍이지 않게 곱하는 색 */
+const PAIR_TINT = 0xe2d2b4;
 /** 강적이 휩쓸려 도는 반지름(칸), 바퀴 수, 몸을 돌리는 사이(ms) */
 const SWEEP_R = 1.8;
 const SWEEP_N = 2;
-const SWEEP_FLIP_MS = 240;
-const WATCH_MS = 700;
+const SWEEP_FLIP_MS = 520;
+/** 화면이 홀 가운데로 가는 때와 돌아오는 때(ms). 빨리 가면 흑백 바닥이 스치며 번쩍인다 */
+const WATCH_MS = 2100;
+const WATCH_BACK_MS = 1900;
 
 function waltzOn(desk: TrickDesk, waltz: Spots<'waltz'>): Trick {
   const { host, fx, spots } = desk;
@@ -358,10 +362,16 @@ function waltzOn(desk: TrickDesk, waltz: Spots<'waltz'>): Trick {
     const at = layer.ground(middle.x, middle.y);
     image.setPosition(Math.round(at.x), Math.round(at.y));
   }).setBlendMode('ADD').setDepth(DEPTH_FLOOR - 0.1).setScale(3.3).setAlpha(0).setVisible(false);
+  // 춤추는 동안 바닥의 흰 칸을 누른다: 쌍이 돋보이고, 흑백이 스치며 번쩍이지 않는다.
+  const dusk = layer.put(glowArt(scene, true), () => middle, (image) => {
+    const at = layer.ground(middle.x, middle.y);
+    image.setPosition(Math.round(at.x), Math.round(at.y));
+  }).setTint(0x1c140e).setDepth(DEPTH_FLOOR - 0.12).setScale(5.2).setAlpha(0).setVisible(false);
   const light = (to: number, ms: number) => {
+    if (to < 1) void layer.tween({ targets: dusk, alpha: to, duration: ms });
     halo.setVisible(true);
     pool.setVisible(true);
-    void layer.tween({ targets: lit, k: to, duration: ms, ease: 'Sine.easeInOut', onUpdate: () => halo.active && (halo.setAlpha(lit.k * 0.62), pool.setAlpha(lit.k * 0.24)) });
+    void layer.tween({ targets: lit, k: to, duration: ms, ease: 'Sine.easeInOut', onUpdate: () => halo.active && (halo.setAlpha(lit.k * 0.62), pool.setAlpha(lit.k * 0.1)) });
   };
 
   const begin = (home: Tile) => {
@@ -374,7 +384,7 @@ function waltzOn(desk: TrickDesk, waltz: Spots<'waltz'>): Trick {
         n: i * 2 + r,
         pool: layer.put(glowArt(scene, true), () => middle, plain).setBlendMode('ADD').setDepth(DEPTH_FLOOR - 0.05).setScale(0.55).setAlpha(0),
         glass: layer.put(key, () => middle, plain).setOrigin(0.5, 1).setScale(1, -0.7).setDepth(DEPTH_MIRROR).setAlpha(0),
-        body: layer.put(key, () => middle, plain).setOrigin(0.5, 1).setAlpha(0),
+        body: layer.put(key, () => middle, plain).setOrigin(0.5, 1).setTint(PAIR_TINT).setAlpha(0),
       })),
     );
     const motes = calm() ? [] : Array.from({ length: 20 }, (_, i) => {
@@ -407,7 +417,7 @@ function waltzOn(desk: TrickDesk, waltz: Spots<'waltz'>): Trick {
       move(glass, at.x, at.y + 3 + lift);
       move(under, at.x, at.y);
       fade(body, shown * 0.94);
-      fade(glass, shown * 0.26);
+      fade(glass, shown * 0.18);
       fade(under, shown * 0.3);
       keepDepth(body, Math.round(depthOf(x - 0.5, y - 0.5) / 2.5) * 2.5 + 0.9);
     }
@@ -447,13 +457,14 @@ function waltzOn(desk: TrickDesk, waltz: Spots<'waltz'>): Trick {
     host.face(Math.sign(Math.round(box.x - me.x - 0.5)), Math.sign(Math.round(box.y - me.y - 0.5)));
     const t0 = performance.now();
     const until = (ms: number) => nap(Math.max(0, ms - (performance.now() - t0)));
+    watching = true;
+    void layer.tween({ targets: dusk.setVisible(true), alpha: 1, duration: 450 });
     sound.play('run_waltz');
     await until(WIND_MS[0]);
     const prop = host.prop(...waltz.box);
     if (prop) void fx.shake(prop, 1, WIND_MS[1], 1);
     await until(WIND_MS[1]);
     if (!desk.alive()) return;
-    watching = true;
     fx.light(box.x - 0.5, box.y - 0.5);
     light(1, 700);
     await until(DANCE_AT_MS);
@@ -490,7 +501,7 @@ function waltzOn(desk: TrickDesk, waltz: Spots<'waltz'>): Trick {
       now = at;
       look?.update();
       const goal = watching ? 1 : 0;
-      if (turned !== goal) turned = goal ? Math.min(1, turned + passed / WATCH_MS) : Math.max(0, turned - passed / WATCH_MS);
+      if (turned !== goal) turned = goal ? Math.min(1, turned + passed / WATCH_MS) : Math.max(0, turned - passed / WATCH_BACK_MS);
       if (dance) turnPairs();
     },
     meet: () => (struck ? 'waltz' : null),
