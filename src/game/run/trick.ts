@@ -88,6 +88,7 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   cave: () => import('./caveTricks').then((m) => m.CAVE_TRICKS),
   abyss: () => import('./abyssTricks').then((m) => m.ABYSS_TRICKS),
   hell: () => import('./hellTricks').then((m) => m.HELL_TRICKS),
+  volcano: () => import('./volcanoTricks').then((m) => m.VOLCANO_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */
