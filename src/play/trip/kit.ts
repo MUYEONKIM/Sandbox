@@ -47,6 +47,20 @@ const HEADS: Record<string, [number, number, number]> = {
   stargazer: [0.53, 0.05, 0.295],
   explorer: [0.54, 0.02, 0.285],
   chef: [0.52, 0, 0.28],
+  shepherd: [0.48, 0.032, 0.275],
+  trapper: [0.48, 0.061, 0.275],
+  lamplighter: [0.50, 0.039, 0.275],
+  watcher: [0.49, 0.050, 0.275],
+  mirrorkeeper: [0.50, 0.007, 0.275],
+  rosekeeper: [0.50, 0.072, 0.275],
+  ringsmith: [0.51, 0.021, 0.275],
+  duneguide: [0.47, 0.044, 0.275],
+  cavepainter: [0.50, 0.011, 0.275],
+  letterdiver: [0.49, 0.048, 0.275],
+  eggkeeper: [0.51, 0.019, 0.275],
+  glassblower: [0.48, 0.062, 0.275],
+  gatekeeper: [0.47, 0.064, 0.275],
+  namekeeper: [0.50, 0.020, 0.275],
 };
 
 export type Hp = { hp: number; max: number };
@@ -66,6 +80,16 @@ export const titled = (full: string) => {
 /** 그 사람의 그림이 있는지 */
 export const pictured = (id: string) => !Art.undrawn.includes(id);
 const MISSING = new Set(Art.undrawn.flatMap((id) => [id, `mood-${id}`, `${id}-great`, `sit-${id}`]));
+/** 모닥불 곁에 앉은 사람(camp.css의 .ring 안). 그림이 없으면 빈자리 */
+export const seat = (id: string, at: string) => `<div class="sit ${at}" data-id="${id}">${pictured(id) ? `<img src="${src(`sit-${id}`)}" alt="" draggable="false">` : ''}</div>`;
+/** 앉은 그림은 다 읽힌 뒤에만 보인다. 못 읽으면 자리를 비운다 */
+export const seated = (root: ParentNode) => {
+  for (const img of root.querySelectorAll<HTMLImageElement>('.sit img')) {
+    const show = () => img.classList.add('seen');
+    if (img.complete && img.naturalWidth) show();
+    else img.onload = show;
+  }
+};
 /** 그림을 읽는다(한 번 읽은 것은 다시 읽지 않는다). 아직 없는 사람의 그림은 부르지 않는다 */
 const loaded = new Map<string, Promise<void>>();
 export const load = (n: string) => {

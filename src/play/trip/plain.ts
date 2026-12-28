@@ -5,7 +5,7 @@ import { sound } from '../../sound/engine';
 import { helpLetters, roadHelp, type HelpId } from '../../ui/helpText';
 import { TRIP_ART as Art } from './art';
 import { ink, INK_ART } from './ink';
-import { GLYPH, pictured, load, src, tripKit } from './kit';
+import { GLYPH, load, seat, seated, src, tripKit } from './kit';
 import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
 import { lettersScreen, mailOn } from './letters';
@@ -264,15 +264,6 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
   /** 고를 것 한 줄: 불씨와 글(camp.css) */
   const lit = (v: string, text: string, off = false) => `<button class="ember" data-v="${v}" ${off ? 'disabled' : ''}><i class="seed"></i><span>${text}</span></button>`;
   const MIST = '<i class="mist"></i>';
-  const seat = (id: string, at: string) => `<div class="sit ${at}" data-id="${id}">${pictured(id) ? `<img src="${src(`sit-${id}`)}" alt="" draggable="false">` : ''}</div>`;
-  /** 앉은 그림은 다 읽힌 뒤에만 보인다. 못 읽으면 자리를 비운다 */
-  const seated = () => {
-    for (const img of screen.querySelectorAll<HTMLImageElement>('.sit img')) {
-      const show = () => img.classList.add('seen');
-      if (img.complete && img.naturalWidth) show();
-      else img.onload = show;
-    }
-  };
   const on = (q: string, run: (v: string) => void) => {
     for (const b of screen.querySelectorAll<HTMLButtonElement>(q))
       b.addEventListener('click', () => {
@@ -311,7 +302,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
     screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}</div>
       ${note ? `<div class="mend">${note}</div>` : ''}${bag.length ? `<div class="bag">${bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>` : ''}
       <div class="menu">${MIST}${lit('talk', '이야기')}${lit('swap', '동료 바꾸기')}${lit('gift', '물건 챙기기', !offer.length)}</div></section>`;
-    seated();
+    seated(screen);
     on('.menu button', (v) => (v === 'talk' ? who() : v === 'swap' ? swap() : gifts()));
   }
 
@@ -320,7 +311,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
     const { party } = act.me();
     screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}</div>
       <div class="menu">${MIST}${party.map((id) => lit(id, name(id))).join('')}</div></section>`;
-    seated();
+    seated(screen);
     on('.menu button', (id) => void talk(id));
   }
 

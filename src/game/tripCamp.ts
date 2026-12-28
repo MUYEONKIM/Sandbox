@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { ensureSprites, spriteViews, type SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, viewTurn } from '../iso';
+import { TRIP_ART } from '../play/trip/art';
 import { FLAME_MS, type FlameArt } from './campfire';
 import { propArt } from './interiorTurn';
 import type { Lights } from './lights';
@@ -66,6 +67,8 @@ const PLACES = [
   { x: 57, y: 42, face: '+y' },
 ] as const;
 const COMPANIONS = ['barista', 'smith', 'doctor', 'explorer', 'stargazer', 'chef'];
+/** 함께 떠난 적이 있으면 서는 사람들: 여섯과, 그림이 있는 지역 동료 */
+const KNOWN = [...COMPANIONS, ...TRIP_ART.folk.filter((id) => !TRIP_ART.undrawn.includes(id))];
 
 /** 원정을 여는 곳(plays.ts): 돌문과 지도 탁자 */
 export const CAMP_SPOTS = [
@@ -83,7 +86,7 @@ export function campers(away: ReadonlySet<string>): NpcSpec[] {
   } catch {
     // 못 읽으면 처음 둘
   }
-  const line = [...new Set([...(Array.isArray(last) ? last.filter((id): id is string => COMPANIONS.includes(id as string)) : []), ...COMPANIONS])];
+  const line = [...new Set([...(Array.isArray(last) ? last.filter((id): id is string => KNOWN.includes(id as string)) : []), ...COMPANIONS])];
   return line
     .filter((id) => !away.has(talkId(id)))
     .slice(0, PLACES.length)

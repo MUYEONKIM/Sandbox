@@ -476,7 +476,11 @@ export class RunCell {
       if (this.dead) return;
       for (const mate of this.host.mates()) if (this.parked.has(mate)) this.pose(mate);
     });
-    if (this.trip.j.meal) this.timer = window.setTimeout(() => void this.eat(), MEAL_MS);
+    const { meal, run } = this.trip.j;
+    if (meal) {
+      if (run) void import('../play/trip/runCamp').then(({ warmLunch }) => warmLunch(run.party), () => undefined);
+      this.timer = window.setTimeout(() => void this.eat(), MEAL_MS);
+    }
     sound.overlay('trip_camp');
     sound.play('camp_in');
   }
@@ -523,7 +527,7 @@ export class RunCell {
       const meal = j.meal!;
       j.meal = null;
       if (meal.gain > 0) this.host.affinityChanged();
-      return openRunLunch(this.trip.frame(), j, j.run!.land, meal);
+      return openRunLunch(this.trip.frame(), j, j.run!.land, j.run!.party, meal);
     });
     if (!this.dead && j.meal) this.timer = window.setTimeout(() => void this.eat(), 600);
   }
