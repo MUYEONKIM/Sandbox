@@ -19,6 +19,8 @@ const DEEP = 0x0f1626;
 const MIST = 0x33415c;
 const PAD = 44;
 const FINE = 4;
+/** 걷는 바닥에서 이만큼(칸) 멀면 달안개뿐이다 */
+const GONE = 41;
 /** 한 토막에 쓰는 시간(ms) */
 const STEP_MS = 2.5;
 const pack = (c: number) => (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)) >>> 0;
@@ -91,6 +93,10 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
         wind[k] = windAt(x, y);
       }
       if (d <= 0) continue;
+      if (d > GONE) {
+        z[k] = -70;
+        continue;
+      }
       const lobe = soft(x + 70, y + 70, 3.6, 3 + seed);
       const long = soft(x + 70, y + 70, 8, 9 + seed);
       // 혀: 어떤 데는 멀리까지 뻗고 어떤 데는 바로 흘러내린다.
@@ -178,6 +184,11 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
   const dst = new Uint32Array(image.data.buffer).fill(pack(DEEP));
   /** 픽셀마다 그 땅의 앞뒤(보기 칸 x + y) */
   const front = new Float32Array(W * H).fill(-999);
+  // 달안개의 옅고 짙은 띠: 넓고 느린 무늬라 가로 8px, 세로 4px마다 한 번 셈한다.
+  const MW = (W >> 3) + 1;
+  const mist = new Float32Array(MW * ((H >> 2) + 1));
+  for (let y = 0; y <= H >> 2; y++) for (let x = 0; x < MW; x++) mist[x + y * MW] = soft((x * 8 + left) / 120 + 50, (y * 4 + top) / 26 + 50, 1, 71);
+  yield;
   let t0 = performance.now();
   // 세로줄마다 뒤에서 앞으로 땅을 훑는다. 앞의 땅이 뒤를 덮으므로 솟은 언덕이 저절로 앞뒤로 겹친다.
   for (let X = 0; X < W; X++) {
@@ -217,7 +228,7 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
       const low = Math.max(0, -high - 26) / 104;
       const haze = Math.min(1, low * 0.86 + Math.max(0, away - 7) / 34);
       let c: number;
-      if (haze > 1.05) c = DEEP;
+      if (haze >= 1) c = DEEP;
       else {
         const sx = X + left;
         const sy = Y + top;
@@ -237,7 +248,7 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
       for (let y = Math.max(0, start); y <= Y && y < H; y++) {
         const at = X + y * W;
         const veil = steps(haze, X, y);
-        const pale = 0.3 + 0.7 * steps(soft((X + left) / 120 + 50, (y + top) / 26 + 50, 1, 71), X, y);
+        const pale = veil > 0 ? 0.3 + 0.7 * steps(mist[(X >> 3) + (y >> 2) * MW], X, y) : 0;
         dst[at] = pack(veil > 0 ? mix(c, mix(DEEP, MIST, pale * (1 - Math.min(1, low * 0.7)) * 0.75), veil) : c);
         front[at] = depth;
       }

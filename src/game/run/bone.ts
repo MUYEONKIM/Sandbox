@@ -292,7 +292,7 @@ export const RUN_BONE = {
       ...at('ruin/d-col-b', [13, 16]),
     ],
     hues: [],
-    run: { enter: { at: [10, 13], face: [0, -1] }, chests: [{ at: [7, 8], stand: [7, 9] }, { at: [10, 8], stand: [10, 9] }, { at: [13, 8], stand: [13, 9] }], urns: { sprite: 'land/ab-chest', open: 'land/d-rug', glow: 'land/d-rug', broken: 'land/d-rug' } },
+    run: { enter: { at: [10, 12], face: [0, -1] }, chests: [{ at: [7, 8], stand: [7, 9] }, { at: [10, 8], stand: [10, 9] }, { at: [13, 8], stand: [13, 9] }], urns: { sprite: 'land/ab-chest', open: 'land/d-rug', glow: 'land/d-rug', broken: 'land/d-rug' } },
   }),
   /** 모래에 묻혀 위쪽만 보이는 돌문 */
   bonerun_gate: sands('묻힌 돌문', {
