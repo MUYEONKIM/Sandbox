@@ -312,6 +312,8 @@ function harbor({ host, put, memory, block, layouts }: Stage): SetPiece {
   put('between/ship', 4.2, 2.1, 0.87, true).setTint(0x6986aa).setAlpha(0.64).setScale(0.73);
   put('between/posts', 9.6, 13, 0.9, true).setTint(0xc9d7ff);
   put('between/posts', 14.5, 15.8, 0.9, true).setTint(0xc9d7ff);
+  put('between/posts', 11, 16.6, 0.9, true).setTint(0xbac5eb);
+  put('between/posts', 13.9, 16.35, 0.9, true).setTint(0xbac5eb);
   const ship = put('between/ship', 7.3, 12.6, 0.86, true);
   const store = put('between/warehouse', 14.7, 9.5, 0.92, true);
   const door = put('between/door', 14.7, 9.5, 0.94, true);
@@ -327,7 +329,7 @@ function harbor({ host, put, memory, block, layouts }: Stage): SetPiece {
     const side = facing < 2 ? 1 : -1;
     const p = gridToWorld(12.5, 11.5);
     // 잔교와 창고 사이를 비우고 좁은 화면에서 돛과 지붕을 엇갈려 놓는다.
-    ship.setPosition(p.x - side * (slim ? 57 : 104), p.y - (front ? 78 : 17)).setScale(slim ? 0.77 : 1);
+    ship.setPosition(p.x - side * (slim ? 57 : 104), p.y - (front ? 95 : 17)).setScale(slim ? 0.77 : 1);
     store.setPosition(p.x + side * (slim ? 46 : 79), p.y + (front ? 22 : 11)).setScale(k).setFlipX(side < 0);
     door.setFlipX(store.flipX);
     const d = store.flipX ? -1 : 1;
@@ -336,7 +338,8 @@ function harbor({ host, put, memory, block, layouts }: Stage): SetPiece {
     letters.setPosition(store.x - 7 * d * k, store.y + 5).setDepth(store.depth + 2).setScale(k);
     swing();
   };
-  block(14, 9, 4, 3);
+  block(10, 6, 6, 4);
+  block(14, 10, 4, 2);
   block(14, 12);
   letters.setVisible(!memory.답장);
   layouts.push(set);
@@ -389,9 +392,9 @@ function darktown({ host, guest, put, memory, layouts, block }: Stage): SetPiece
   const place = () => {
     const sky = memory.별 === '둠';
     const p = sky ? gridToWorld(12.5, 11.5) : gridToWorld(12.5, 14.5);
-    star.setPosition(p.x, p.y - (sky ? 118 : 0)).setScale(0.38).setDepth(40000).setVisible(sky);
+    star.setPosition(p.x - (sky ? 29 : 0), p.y - (sky ? 138 : 0)).setScale(0.48).setDepth(50000.05).setVisible(sky);
     gleam.moveTo(star);
-    gleam.setStrength(memory.별 ? (sky ? 0.65 : 0.33) : 0);
+    gleam.setStrength(memory.별 ? (sky ? 0.29 : 0.33) : 0);
   };
   layouts.push(place);
   place();

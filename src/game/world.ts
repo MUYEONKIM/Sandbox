@@ -555,8 +555,10 @@ export class World {
     this.version++;
   }
 
-  /** 맵을 만든 뒤에 선 물건의 칸을 막는다. 주민과 행인이 길을 다시 찾는다. */
-  block(x: number, y: number) {
+  /** 맵을 만든 뒤에 선 물건의 칸을 막는다. 주민과 행인이 길을 다시 찾는다. walk면 걸을 수는 있고 블록만 놓지 못한다. */
+  block(x: number, y: number, walk = false) {
+    this.reserved.add(this.key(x, y));
+    if (walk) return;
     this.map.solid[this.key(x, y)] = 1;
     this.version++;
   }

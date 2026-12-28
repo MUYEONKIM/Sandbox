@@ -89,6 +89,7 @@ export class HeartBook {
   private triedAt = -Infinity;
   loaded = false;
   private story = false;
+  get storyEnabled() { return this.story; }
   seen: HeartSeen[] = [];
   private decor = new Set<string>();
   /** 서버 시각 − 기기 시각(ms) */

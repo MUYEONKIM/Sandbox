@@ -12,6 +12,8 @@ import { frac, hash2 } from './pixels';
 import { groundPoint, sprite, spritePixels, type SpriteName } from './sprites';
 import { FAR_LIT_KINDS, farLitBase, farLitWindows, farWindowCount, farWindowPixels } from './farWindows';
 import { cragAt, face, facesOf, fall, FACE_LEFT, FACE_RIGHT, LEVEL_LIGHT, mix, mul, wallDark } from './terrainArt';
+import { paintCaveSteps } from './stillCave';
+import { paintStillSteps, type StillThing } from './stillSea';
 import { DEEP, HILL_MEADOW, MID, noise, PEBBLES, SHALLOW } from './workGround';
 
 /**
@@ -1371,9 +1373,14 @@ const litOf = new WeakMap<HTMLCanvasElement, FarLit[]>();
 export const outlandLit = (canvas: HTMLCanvasElement): readonly FarLit[] => litOf.get(canvas) ?? [];
 
 /** data.outland의 땅을 view가 보는 방향으로 frame 크기에 칠한다. snow: 크리스마스 눈이 쌓인 맵 */
-export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean): Generator<void, HTMLCanvasElement, void> {
+export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean, things: readonly StillThing[] = []): Generator<void, HTMLCanvasElement, void> {
   const { hill, r } = view;
   const { size } = hill;
+  if (out.still) {
+    const { width: W, height: H } = frame;
+    const [fogR, fogG, fogB] = [(out.fog >> 16) & 255, (out.fog >> 8) & 255, out.fog & 255];
+    return yield* (out.still.cave ? paintCaveSteps : paintStillSteps)(data, out, view, frame, things, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+  }
   let plan = plans.get(data);
   if (!plan) plans.set(data, (plan = yield* planOutland(data, hill, out, tallOf)));
   if (out.sky) return yield* paintSkySteps(data, plan, out, view, frame, snow);

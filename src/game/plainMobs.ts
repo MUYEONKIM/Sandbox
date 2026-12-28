@@ -17,6 +17,7 @@ import type { Tile, World } from './world';
  * 하늘을 도는 무리(fly)는 땅에 그림자만 보인다. 몇 초마다 그림자가 한곳에 멈춰 짙어지고 거기 내려앉아 쉬다가 다시 뜬다. 앉아 있을 때만 닿고 나를 쫓지 않는다.
  * 내려앉을 칸을 정해 둔 무리(perch, 갈림길의 작은 맵)는 그 칸들에만, 내가 선 칸에도 내려앉는다. 먼저 와 서 있던 내 위로 내려앉으면(caught) 바로 닿는다.
  * 구름에 가린 무리(cover)는 윤곽만 비치는 먹구름 덩이로 정한 칸들을 돈다. 밖에서 걷어 내면(bare) 그동안 멈춰 서 있다.
+ * 정한 칸들을 도는 무리(loop)는 쉬지 않고 같은 빠르기로 돈다. 지나온 자리(trail)를 밖에서 물어 꼬리를 그린다.
  * 솟는 바람(lift) 둘레에는 아무 몬스터도 들어오지 않는다.
  * 켜진 빛버섯 둘레에는 터의 몬스터가 들어오지 않고, 안에 있던 것은 걸어 나간다.
  * 가벼움: 어디로 갈지는 1초에 한 번만 정하고, 화면 밖이면 칸만 바꾸고 그리지 않는다. 서 있는 것은 자리와 깊이를 고치지 않는다.
@@ -119,7 +120,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -210,9 +211,39 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     chimera: [315, 0, 95, 94],
     leviathan: [0, 0, 230, 152],
   },
+  'field-star': {
+    gnawer: [0, 218, 61, 48],
+    panther: [398, 153, 50, 50],
+    domecrab: [236, 153, 54, 56],
+    ringeye: [291, 153, 49, 56],
+    diver: [180, 153, 55, 60],
+    hourkeeper: [394, 0, 43, 64],
+    starcaller: [0, 153, 63, 64],
+    moonhare: [64, 153, 53, 62],
+    weigher: [118, 153, 61, 62],
+    cometbird: [341, 153, 56, 56],
+    armillar: [225, 0, 84, 98],
+    gemini: [310, 0, 83, 96],
+    centaur: [0, 0, 224, 152],
+  },
+  'field-cave': {
+    olm: [63, 220, 51, 50],
+    cricket: [340, 153, 57, 56],
+    whipspider: [0, 220, 62, 52],
+    starmole: [398, 153, 59, 56],
+    tortoise: [212, 153, 60, 60],
+    wormveil: [158, 153, 53, 62],
+    aurochs: [273, 153, 66, 60],
+    clayman: [0, 153, 63, 66],
+    torchman: [64, 153, 43, 64],
+    chanter: [108, 153, 49, 64],
+    sabertooth: [307, 0, 92, 86],
+    bigshadow: [221, 0, 85, 98],
+    mammoth: [0, 0, 220, 152],
+  },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
 const SHADE: Partial<Record<Sheet, number>> = { 'field-cloud': 0xc6d2ec };
 
@@ -474,7 +505,7 @@ interface Mob extends PlainMob {
   /** 다닐 수 있는 칸들(자리의 처음 계산). 하나면 어슬렁거리지 않는다(강적, 군주, 물속 무리, 쫓는 무리) */
   readonly ground: readonly Tile[];
   /** 걸을 수 있는 칸. 쫓는 무리는 쫓아갈 수 있는 칸 모두다 */
-  readonly on: ReadonlySet<number>;
+  on: ReadonlySet<number>;
   from: Tile;
   /** 이 걸음에 걸리는 때(ms) */
   pace: number;
@@ -513,6 +544,29 @@ interface Mob extends PlainMob {
   readonly perch: Perch | null;
   /** 구름에 가린 무리면 그 구름과 하는 일 */
   readonly cover: Cover | null;
+  /** 정한 칸들을 도는 무리면 그 칸들과 지금 가는 칸 */
+  readonly loop: Loop | null;
+  /** 소리를 듣고 모이는 중이면 그 일 */
+  lure: Lure | null;
+}
+
+/** 소리를 들은 무리: 그 칸으로 가서(until 0) 고개를 돌린 채 듣다가(until까지) 제 터로 돌아간다(home) */
+interface Lure {
+  /** 소리가 난 곳(칸, 소수) */
+  readonly from: Tile;
+  readonly ms: number;
+  until: number;
+  home: boolean;
+}
+/** 소리를 듣고 걷는 걸음(ms), 소리에 모일 수 있는 거리(칸), 귀를 기울인 몸의 각(도) */
+const LURE_STEP_MS = 250;
+const LURE_FAR = 9;
+const LURE_LEAN = 6;
+
+interface Loop {
+  readonly cells: readonly (readonly [x: number, y: number])[];
+  readonly ms: number;
+  step: number;
 }
 
 interface Cover {
@@ -763,7 +817,8 @@ export class PlainMobs {
     const [cx, cy, r, more] = field;
     // 물속의 것은 가운데 물 칸에서 움직이지 않는다.
     if (more?.lurk) return [{ x: cx, y: cy }];
-    if (more?.cover) return more.cover.cells.map(([x, y]) => ({ x, y }));
+    const round = more?.cover ?? more?.loop;
+    if (round) return round.cells.map(([x, y]) => ({ x, y }));
     if (more?.perch) return more.perch.map(([x, y]) => ({ x, y }));
     // 쫓는 무리는 가운데에 가만히 서서 기다린다.
     const ground = this.reach(cx, cy, r + 0.5);
@@ -841,6 +896,8 @@ export class PlainMobs {
       back: puff(PUFFS, '0').setAlpha(PUFF_ALPHA[0]), front: puff(PUFFS, '1').setAlpha(PUFF_ALPHA[1]), lamp: puff(PUFFS, '2').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0), shape: puff(shapeTexture(scene, this.sheet, pack.lead)),
       ...way, step: Math.max(0, way.cells.findIndex(([x, y]) => x === tile.x && y === tile.y)), until: 0, open: false, k: 0,
     } : null;
+    const ring = flies?.[3]?.loop;
+    const loop: Loop | null = ring ? { ...ring, step: Math.max(0, ring.cells.findIndex(([x, y]) => x === tile.x && y === tile.y)) } : null;
     const big = h >= BIG_H;
     const shadow = big && this.host.soft
       ? scene.add.image(0, 0, bigShadow(scene, Math.round(w * 1.05)))
@@ -848,7 +905,7 @@ export class PlainMobs {
     const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set((chases ? this.reach(tile.x, tile.y, HUNT_FAR) : ground).map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity, pace: STEP_MS, way: null,
-      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: cover ? TOUCH_COVER : wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, mired: 0, image, shadow, tag, lurk, hunt, perch, cover,
+      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: cover ? TOUCH_COVER : wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, mired: 0, image, shadow, tag, lurk, hunt, perch, cover, loop, lure: null,
     };
     this.all.set(pack.spot, m);
     for (const obj of partsOf(m)) this.host.turning(obj, () => gridToWorld(m.x + 0.5, m.y + 0.5));
@@ -1087,6 +1144,76 @@ export class PlainMobs {
     m.still = false;
     const right = gridToWorld(x, y).x - gridToWorld(m.from.x, m.from.y).x;
     if (right) m.flip = right > 0;
+  }
+
+  /** 도는 무리: 다 왔으면 바로 다음 칸으로 간다 */
+  private circle(m: Mob, loop: Loop, now: number) {
+    if (now < m.stepAt + m.pace) return;
+    loop.step = (loop.step + 1) % loop.cells.length;
+    const [x, y] = loop.cells[loop.step];
+    m.from = m.tile;
+    m.tile = { x, y };
+    // 넘친 때를 이어 세어 빠르기가 고르다.
+    m.stepAt = now - m.stepAt - m.pace < 100 ? m.stepAt + m.pace : now;
+    m.pace = loop.ms;
+    m.still = false;
+    const right = gridToWorld(x, y).x - gridToWorld(m.from.x, m.from.y).x;
+    if (right) m.flip = right > 0;
+  }
+
+  /** 도는 무리가 back칸 앞서 지나온 자리(칸, 소수). 도는 무리가 아니면 null */
+  trail(spot: SpotKey, back: number): { x: number; y: number } | null {
+    const m = this.all.get(spot);
+    if (!m?.loop) return null;
+    const { cells, step } = m.loop;
+    const t = Math.min(1, Math.max(0, (this.host.scene.time.now - m.stepAt) / m.pace));
+    const at = step - 1 + t - back + cells.length * 2;
+    const i = Math.floor(at);
+    const [ax, ay] = cells[i % cells.length];
+    const [bx, by] = cells[(i + 1) % cells.length];
+    return { x: ax + (bx - ax) * (at - i), y: ay + (by - ay) * (at - i) };
+  }
+
+  /** 소리(from)를 들은 무리가 to로 모여 ms 동안 귀를 기울인 뒤 제 터로 돌아간다. 듣는 중에 다시 부르면 처음부터 듣는다 */
+  lure(spot: SpotKey, to: Tile, from: Tile, ms: number) {
+    const m = this.all.get(spot);
+    if (!m || m.busy || m.loop || m.cover || m.perch || m.lurk || m.hunt) return;
+    if (!m.lure) this.flinch(spot);
+    m.lure = { from, ms, until: 0, home: false };
+    const [middle] = m.ground;
+    m.on = new Set([...m.ground, ...this.reach(middle.x, middle.y, LURE_FAR)].map((t) => keyOf(t.x, t.y)));
+    m.way = this.plot(m, [to], false);
+  }
+  /** 소리를 듣고 모이거나 귀를 기울이는 중인지 */
+  luring(spot: SpotKey) {
+    const lure = this.all.get(spot)?.lure;
+    return !!lure && !lure.home;
+  }
+  private heed(m: Mob, lure: Lure, me: Tile, now: number) {
+    if (now < m.stepAt + m.pace) return;
+    const { scene } = this.host;
+    if (lure.home) {
+      if (this.march(m, me, now, FLEE_STEP_MS, true)) return;
+      // 내가 길을 막고 있으면 비킬 때까지 기다린다.
+      if (m.way?.get(keyOf(m.tile.x, m.tile.y))) return;
+      m.lure = null;
+      m.way = null;
+      m.on = new Set(m.ground.map((t) => keyOf(t.x, t.y)));
+      return;
+    }
+    if (!lure.until) {
+      if (this.march(m, me, now, LURE_STEP_MS, true)) return;
+      lure.until = now + lure.ms;
+      m.way = null;
+      m.flip = gridToWorld(lure.from.x, lure.from.y).x > gridToWorld(m.x + 0.5, m.y + 0.5).x;
+      m.still = false;
+      scene.tweens.add({ targets: m.image, angle: m.flip ? LURE_LEAN : -LURE_LEAN, duration: 220, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (now < lure.until) return;
+    lure.home = true;
+    m.way = this.plot(m, m.ground, false);
+    scene.tweens.add({ targets: m.image, angle: 0, duration: 220, ease: 'Sine.easeInOut' });
   }
 
   /** 물속 무리: 내가 곁에 오면 솟고 물러나면 가라앉는다. 물결은 화면 안일 때만 넘긴다 */
@@ -1362,7 +1489,7 @@ export class PlainMobs {
   private decide(now: number, me: Tile, calm: boolean) {
     const { world } = this.host;
     for (const m of this.all.values()) {
-      if (m.ground.length < 2 || m.busy || m.perch || m.cover || m.way || now < m.stepAt + m.pace || this.flee(m)) continue;
+      if (m.ground.length < 2 || m.busy || m.perch || m.cover || m.loop || m.lure || m.way || now < m.stepAt + m.pace || this.flee(m)) continue;
       m.from = m.tile;
       if (Math.random() < REST_CHANCE) continue;
       const first = Math.floor(Math.random() * DIRS.length);
@@ -1453,6 +1580,7 @@ export class PlainMobs {
       }
       if (!m.busy) {
         if (m.hunt) this.prowl(m, m.hunt, me, now, calm);
+        else if (m.lure) this.heed(m, m.lure, me, now);
         else if (m.way && now >= m.stepAt + m.pace && !this.march(m, me, now, FLEE_STEP_MS, true) && !this.host.lit?.(m.tile.x, m.tile.y)) m.way = null;
       }
       if (!m.busy && !m.big && this.host.seen?.() && Math.hypot(m.x - me.x, m.y - me.y) < HEED) {
@@ -1463,6 +1591,7 @@ export class PlainMobs {
         }
       }
       if (m.cover && !m.busy) this.shroud(m, m.cover, now, passed);
+      if (m.loop && !m.busy) this.circle(m, m.loop, now);
       const t = Math.min(1, Math.max(0, (now - m.stepAt) / m.pace));
       m.x = m.from.x + (m.tile.x - m.from.x) * t;
       m.y = m.from.y + (m.tile.y - m.from.y) * t;

@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { paintInteriorJob } from '../art/interior';
 import { groundPoint, hasSprite, sprite, type SpriteName } from '../art/sprites';
 import { TILE_W } from '../config';
-import { projectView, viewDir, viewRect } from '../iso';
+import { projectView, turnPoint, viewRect, viewTurn } from '../iso';
 import { bitmapFlipWorks } from './adventureBackdrop';
 import type { MapId } from './maps';
 import type { TowerId } from './tower';
@@ -274,7 +274,7 @@ export interface StripSpec {
  *   (낚싯대 걸이, 낚시 도구)은 -x 자리에 기본 그림을 뒤집어 쓴다.
  *   시작마을 건물은 방향마다 따로 받으므로(2026-12-07, sprites.ts villageViewFiles) -x 뒷모습만 받은 때도 앞뒤가 있는 소품으로 본다.
  */
-export function propArt(name: SpriteName, w: number, d: number, loaded: (name: string) => boolean = hasSprite): { name: SpriteName; flip: boolean } {
+export function propArt(name: SpriteName, w: number, d: number, loaded: (name: string) => boolean = hasSprite, r = viewTurn()): { name: SpriteName; flip: boolean } {
   const xArt = name.endsWith('-x');
   const base = (xArt ? name.slice(0, -2) : name) as SpriteName;
   const pair = `${base}-x` as SpriteName;
@@ -283,7 +283,8 @@ export function propArt(name: SpriteName, w: number, d: number, loaded: (name: s
   // 한 장뿐인 그림(돌린 판이 없는 정사각 소품)은 그대로 쓴다. 단, 이름이 -x인데 읽은 것이 짝(기본 그림)뿐이면 아래에서 그 짝을 고른다:
   // 시작마을 건물은 기억한 방향 그림만 먼저 읽어서(sprites.ts skipped), 동굴(cave-x)은 방향 1로 새로 열면 cave만 읽혀 있다.
   if (!hasPair && !(xArt && hasBase) && w === d && name !== 'bull' && !loaded(`${base}-back`) && !loaded(`${pair}-back`)) return { name, flip: false };
-  const facing = xArt ? viewDir(1, 0) : viewDir(0, 1);
+  const side = xArt ? turnPoint(1, 0, r, 0) : turnPoint(0, 1, r, 0);
+  const facing = { dx: side.x, dy: side.y };
   const wantX = facing.dx !== 0;
   if (facing.dx < 0 || facing.dy < 0) {
     const own = `${wantX ? pair : base}-back` as SpriteName;

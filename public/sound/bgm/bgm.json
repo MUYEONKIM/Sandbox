@@ -143,5 +143,17 @@
     "loopStart": 0.5,
     "loopEnd": 57.581938,
     "lufs": -20.0
+  },
+  "trip_star": {
+    "file": "trip_star.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 67.122958,
+    "lufs": -20.0
+  },
+  "trip_cave": {
+    "file": "trip_cave.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 54.982333,
+    "lufs": -20.0
   }
 }

@@ -27,8 +27,10 @@ export interface Trick {
   choose?(i: number, lid: () => void, quiet: boolean): Promise<void> | void;
   /** 화면이 먼저 함께 담을 자리(칸, 소수). 없으면 평소의 자리(무리, 상자) */
   focus?(): { x: number; y: number } | null;
-  /** 화면의 점이 기믹이 세운 그림 위면 걸어갈 칸. 무리가 눌리지 않았을 때만 묻는다 */
-  hit?(wx: number, wy: number): Tile | null;
+  /** 들어설 때 그 자리를 화면 가운데로 잠깐 당겨 보인다(0은 평소, 1은 가운데) */
+  gaze?(): number;
+  /** 화면의 점이 기믹이 세운 그림 위면 걸어갈 칸. 그림이 움직이면 그때그때 칸을 알려 주는 것. 무리가 눌리지 않았을 때만 묻는다 */
+  hit?(wx: number, wy: number): Tile | (() => Tile | undefined) | null;
   /** 걸어가려는 칸(to)이 걸어서 이어지지 않는 건너편이면 먼저 갈 칸. 손으로 걸으면 null이 온다 */
   via?(to: Tile | null): Tile | null;
   /** 건너편으로 가려고 기다리는 중인지 */
@@ -80,6 +82,8 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   cliff: () => import('./cliffTricks').then((m) => m.CLIFF_TRICKS),
   prism: () => import('./prismTricks').then((m) => m.PRISM_TRICKS),
   cloud: () => import('./cloudTricks').then((m) => m.CLOUD_TRICKS),
+  star: () => import('./starTricks').then((m) => m.STAR_TRICKS),
+  cave: () => import('./caveTricks').then((m) => m.CAVE_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */

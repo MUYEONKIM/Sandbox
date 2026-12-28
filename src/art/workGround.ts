@@ -1115,7 +1115,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const walled = builtCells(data, size);
   const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
     const h = hash2(sx, sy);
-    const w = wave.at(gx, gy);
+    const w = look!.slab ? 0 : wave.at(gx, gy);
     const blur = (h - 0.5) * 0.16;
     point.gx = gx;
     point.gy = gy;

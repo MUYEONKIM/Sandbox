@@ -5,7 +5,10 @@ import { ensureFarLit, FAR_LIT_TEXTURE, farLitFrame } from '../art/farWindows';
 import { farmFog, paintFarmOutlandSteps } from '../art/farmOutland';
 import { generateMap } from './map';
 import { hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
-import { type FloorBaker, removeFloorTexture } from './interiorTurn';
+import { type FloorBaker, propArt, removeFloorTexture } from './interiorTurn';
+import { turnPoint } from '../iso';
+import type { StillThing } from '../art/stillSea';
+import { hasSprite } from '../art/sprites';
 import { hillView } from './terrain';
 
 /** 맵을 보여 준 뒤에 다 구워진 바깥 땅이 나타나는 시간(ms) */
@@ -97,10 +100,23 @@ export class OutlandLayer {
   /** 그 방향 그림을 나눠 굽는 일(FloorBaker). 맵에 들어가는 프레임에 네 방향을 줄에 넣으므로 셈은 굽기 시작할 때 한다. */
   *job(id: HillMapId, r: number, snow: boolean): Generator<void, HTMLCanvasElement, void> {
     const data = hillMap(id);
-    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow);
+    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow, data.outland!.still ? this.things(id, r) : undefined);
     const lit = outlandLit(canvas);
     if (lit.length) this.lit.set(this.key(id, r), lit);
     return canvas;
+  }
+
+  /** 잔잔한 물에 비칠 물건들: 그 방향에서 보이는 그림과 놓인 자리 */
+  private things(id: HillMapId, r: number): StillThing[] {
+    const { hill, size } = generateMap(id);
+    const data = hillMap(id);
+    return [...(data.props ?? []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 }))].flatMap(({ sprite, x, y, w, d }) => {
+      const { name, flip } = propArt(sprite, w, d, hasSprite, r);
+      if (!hasSprite(name) || hill!.isOutside(x, y)) return [];
+      const a = turnPoint(x, y, r, size);
+      const b = turnPoint(x + w, y + d, r, size);
+      return [{ name, flip, vx: Math.min(a.x, b.x), vy: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), d: Math.abs(a.y - b.y), level: hill!.levelAt(x, y) }];
+    });
   }
 
   /** 맵에 들어왔거나 방향이 바뀌었거나 그림이 다 구워졌을 때: 있으면 깔고, 없으면 숨긴다(안개색 바탕이 보임). late면 안개가 걷히듯 나타난다. */

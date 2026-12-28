@@ -163,6 +163,11 @@ export class RunCell {
     return thing ? { x: thing.x + thing.w / 2, y: thing.y + thing.d / 2 } : null;
   }
 
+  /** 할 일 쪽으로 화면을 더 당기는 만큼(0~1) */
+  get gaze() {
+    return this.trick?.gaze?.() ?? 0;
+  }
+
   private add(id: string, hint: string, cells: readonly Cell[], stand: Cell, live: () => boolean, run: () => void) {
     const spot: PlaySpot = { id, kind: 'camp', name: '', hint, cells, stand, live: () => !this.dead && live(), run: () => void (this.trip.held() || run()) };
     this.host.addUse(spot);

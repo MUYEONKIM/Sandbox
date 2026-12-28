@@ -82,11 +82,12 @@ export const BETWEEN_MAPS = {
   abyssrun_harbor: place({
     ...road, info: { name: '얼어붙은 항구', color: 0x264561, accent: 0xb9dcf7, background: '#112039' },
     look: 'frozenPier', run: { enter: { at: [12, 14], face: [0, -1] } }, rows: [
-      ...Array<string>(9).fill('~~~~~~~~~~~~~~~~~~~~~~~~'),
+      ...Array<string>(6).fill('~~~~~~~~~~~~~~~~~~~~~~~~'),
+      '~~~~~~~~~~======~~~~~~~~', '~~~~~~~~~~======~~~~~~~~', '~~~~~~~~~~======~~~~~~~~',
       '~~~~~~~~~~~======~~~~~~~', '~~~~~~~~~~========~~~~~~', '~~~~~~~~~~========~~~~~~',
       '~~~~~~~~~~========~~~~~~', '~~~~~~~~~~======~~~~~~~~', '~~~~~~~~~~=====~~~~~~~~~',
-      '~~~~~~~~~~=====~~~~~~~~~', '~~~~~~~~~=======~~~~~~~~', '~~~~~~~~~=======~~~~~~~~',
-      ...Array<string>(6).fill('~~~~~~~~~~~====~~~~~~~~~'),
+      '~~~~~~~~~~~====~~~~~~~~~', '~~~~~~~~~~~====~~~~~~~~~', '~~~~~~~~~~~~==~~~~~~~~~~',
+      ...Array<string>(6).fill('~~~~~~~~~~~~~~~~~~~~~~~~'),
     ],
     trees: [],
     mist: { color: 0x486098, amount: 0.21, thick: [[5, 1, 8, 1.3], [23, 3, 11, 1.6]] },
@@ -103,4 +104,10 @@ export const BETWEEN_MAPS = {
 } as const;
 
 export type BetweenMap = keyof typeof BETWEEN_MAPS;
+export const BETWEEN_ROADS: Partial<Record<string, { to: string; stop: BetweenMap }>> = {
+  marsh: { to: 'cliff', stop: 'marshrun_fog' },
+  star: { to: 'bone', stop: 'starrun_starfall' },
+  abyss: { to: 'dragon', stop: 'abyssrun_harbor' },
+  hell: { to: 'castle', stop: 'hellrun_darktown' },
+};
 export const isBetweenMap = (map: string): map is BetweenMap => Object.hasOwn(BETWEEN_MAPS, map);
