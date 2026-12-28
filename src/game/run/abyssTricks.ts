@@ -266,6 +266,8 @@ const WHALE_MS = [1350, 5000] as const;
 const FALL_AT_MS = 3400;
 const DOWN_MS = 1000;
 const CONCH_MS = 4300;
+/** 화면이 강적 쪽으로 돌아보는 때(ms) */
+const TURN_MS = 700;
 /** 고래의 몸길이(칸)와 꼬리를 젓는 장수, 한 장이 머무는 때(ms) */
 const WHALE = 10.5;
 const WHALE_FRAMES = 8;
@@ -360,6 +362,9 @@ function conchOn(desk: TrickDesk, conch: Spots<'conch'>): Trick {
   };
   let used = false;
   let struck = false;
+  /** 고래가 지나가는 동안 화면이 강적 쪽을 보는지와 돌아본 정도(0~1) */
+  let watching = false;
+  let turned = 0;
   // 그림은 들어설 때 미리 그려 두어 부는 순간에 끊기지 않는다.
   whaleArt(scene, heading());
   sandArt(scene);
@@ -374,6 +379,7 @@ function conchOn(desk: TrickDesk, conch: Spots<'conch'>): Trick {
     const t0 = performance.now();
     const past = () => performance.now() - t0;
     sound.play('run_conch');
+    watching = true;
     const prop = host.prop(x, y);
     if (prop) void fx.shake(prop, 6, 1100, 1);
     for (let i = 0; i < 9; i++) bead(layer, middle.x + (Math.random() - 0.5) * 0.9, middle.y + 0.4, { size: i % 3 ? 3 : 5, up: 26 + Math.random() * 14, rise: 34, ms: 900, late: i * 120, depth: DEPTH_OVER });
@@ -436,6 +442,7 @@ function conchOn(desk: TrickDesk, conch: Spots<'conch'>): Trick {
     if (!desk.alive()) return;
     knock(side());
     await nap(CONCH_MS - past());
+    watching = false;
     if (desk.alive()) desk.hold(false);
   };
   /** 물살에 밀려 가는 쪽으로 넘어졌다가 일어난다 */
@@ -475,14 +482,18 @@ function conchOn(desk: TrickDesk, conch: Spots<'conch'>): Trick {
   desk.use('run-conch', '불기 · 소라', cells, conch.stand, () => !used, () => void blow());
 
   return {
-    update: () => look?.update(),
+    update: (_, passed) => {
+      look?.update();
+      const goal = watching ? 1 : 0;
+      if (turned !== goal) turned = goal ? Math.min(1, turned + passed / TURN_MS) : Math.max(0, turned - passed / TURN_MS);
+    },
     meet: () => (struck ? 'conch' : null),
     // 불기 전에는 소라와 강적을, 부는 동안에는 고래가 지나갈 자리를 담는다.
     focus: () => {
       if (look && look.gaze() > 0.5) return middle;
       return used ? foe : { x: (middle.x + spots.foe!.at[0] + 0.5) / 2, y: (middle.y + spots.foe!.at[1] + 0.5) / 2 };
     },
-    gaze: () => Math.max(look?.gaze() ?? 0, used && !struck ? 0.5 : 0),
+    gaze: () => Math.max(look?.gaze() ?? 0, smooth(turned)),
     destroy: () => layer.destroy(),
   };
 }
