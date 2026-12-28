@@ -33,7 +33,7 @@ const TOUCH = 0.58;
 /** 이 높이부터 큰 것(강적, 군주)이고, 몸이 넓은 만큼 멀리서도 닿는다 */
 const BIG_H = 90;
 /** 강적이 이보다 낮은 장은 따로 적는다 */
-const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-abyss': 80, 'field-hell': 80 };
+const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-abyss': 80, 'field-hell': 80, 'field-bone': 80 };
 const TOUCH_BIG = 1.6;
 const LORD_H = 130;
 const TOUCH_LORD = 2.1;
@@ -122,7 +122,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss' | 'field-hell';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss' | 'field-hell' | 'field-bone';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -273,9 +273,24 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     executioner: [197, 0, 76, 90],
     yama: [0, 0, 196, 132],
   },
+  'field-bone': {
+    censer: [63, 129, 66, 66],
+    jackal: [366, 129, 55, 58],
+    scarab: [422, 129, 47, 48],
+    antlion: [248, 129, 65, 62],
+    wrapped: [130, 129, 64, 66],
+    sandworm: [335, 0, 67, 76],
+    dustdevil: [0, 129, 62, 68],
+    hoodsnake: [314, 129, 51, 60],
+    tombguard: [403, 0, 50, 72],
+    dunerunner: [195, 129, 52, 66],
+    oldking: [284, 0, 50, 82],
+    bonecolossus: [190, 0, 93, 90],
+    sphinx: [0, 0, 189, 128],
+  },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10, dustdevil: 6 };
 /** 틀의 위쪽이 비어 이름표가 몸에서 떨어지는 몬스터: 이름표를 그만큼 내린다 */
 const TAG_DOWN: Readonly<Record<string, number>> = { kraken: 13 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
@@ -565,8 +580,9 @@ interface Mob extends PlainMob {
   still: boolean;
   /** 싸우러 간 동안이나 쓰러지는 동안에는 닿지 않는다 */
   busy: boolean;
-  /** 진흙에 잠긴 만큼(px) */
+  /** 진흙이나 모래에 잠긴 만큼(px)과, 그 자리의 땅이 꺼진 만큼(px) */
   mired: number;
+  low: number;
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
   tag: Phaser.GameObjects.Image;
@@ -941,13 +957,14 @@ export class PlainMobs {
     const ring = flies?.[3]?.loop;
     const loop: Loop | null = ring ? { ...ring, step: Math.max(0, ring.cells.findIndex(([x, y]) => x === tile.x && y === tile.y)) } : null;
     const big = h >= (BIG_LOW[this.sheet] ?? BIG_H);
+    const lord = h >= LORD_H || kind === 'court';
     const shadow = big && this.host.soft
       ? scene.add.image(0, 0, bigShadow(scene, Math.round(w * 1.05)))
       : scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (FLOAT[pack.lead] ? 0.42 : big ? 0.7 : 0.8)) / 18));
     const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set((chases ? this.reach(tile.x, tile.y, HUNT_FAR) : ground).map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity, pace: STEP_MS, way: null,
-      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: cover ? TOUCH_COVER : wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, mired: 0, image, shadow, tag, lurk, hunt, perch, cover, loop, lure: null, adrift: null,
+      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: cover ? TOUCH_COVER : wet ? LURK_NEAR : lord ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: lord ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, mired: 0, low: 0, image, shadow, tag, lurk, hunt, perch, cover, loop, lure: null, adrift: null,
     };
     this.all.set(pack.spot, m);
     for (const obj of partsOf(m)) this.host.turning(obj, () => gridToWorld(m.x + 0.5, m.y + 0.5));
@@ -1542,6 +1559,12 @@ export class PlainMobs {
     return m && { x: m.image.x, y: m.image.y - m.image.height / 2, top: m.image.y - m.image.height };
   }
 
+  /** 그 무리가 선 땅의 화면 점 */
+  footOf(spot: SpotKey) {
+    const m = this.all.get(spot);
+    return m && { x: m.shadow.x, y: m.shadow.y };
+  }
+
   /** 그 무리의 그림. 보고 따라 그리는 데만 쓴다 */
   imageOf(spot: SpotKey): Phaser.GameObjects.Image | null {
     return this.all.get(spot)?.image ?? null;
@@ -1706,8 +1729,9 @@ export class PlainMobs {
     let tall = m.image.height;
     if (m.mired) {
       const deep = Math.round(m.mired);
-      tall -= deep;
+      tall -= Math.max(0, deep - Math.round(m.low));
       m.image.setCrop(0, 0, m.image.width, tall).setY(m.image.y + deep);
+      m.shadow.setY(y + Math.round(m.low));
     }
     if (m.cover) {
       const { back, lamp, shape, front } = m.cover;
@@ -1721,7 +1745,7 @@ export class PlainMobs {
       m.image.setCrop(0, 0, width, tall).setY(y + 4 + height - tall);
       m.lurk.ripple.setPosition(at.x, y);
     }
-    m.tag.setPosition(at.x, y - tall - float - 1 + (TAG_DOWN[m.pack.lead] ?? 0));
+    m.tag.setPosition(at.x, y + Math.round(m.low) - tall - float - 1 + (TAG_DOWN[m.pack.lead] ?? 0));
     if (m.hunt) {
       const [ex, ey] = EYES_AT[m.pack.lead] ?? [0, m.image.height * 0.7];
       m.hunt.eyes.setPosition(Math.round(at.x + (m.flip ? -ex : ex)), Math.round(y + 5 - float - ey));
@@ -1794,6 +1818,15 @@ export class PlainMobs {
     await new Promise<void>((done) => {
       this.host.scene.tweens.add({ targets: m, mired: deep, duration: ms, ease: 'Quad.easeIn', onUpdate: () => this.place(m, 0), onComplete: () => done(), onStop: () => done() });
     });
+  }
+
+  /** 꺼지는 땅에 선 무리: 발이 deep(px)만큼 내려가고, 땅은 low(px)만큼 꺼져 있다. 그 차이만큼 땅에 묻혀 보인다 */
+  sink(spot: SpotKey, deep: number, low: number) {
+    const m = this.all.get(spot);
+    if (!m) return;
+    m.mired = deep;
+    m.low = low;
+    this.place(m, 0);
   }
 
   /** 내 그림(칸, 소수)에 닿은 몬스터. more는 더 멀리서 닿는 만큼(칸) */

@@ -154,7 +154,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-vertebra', [17, 14]),
     ],
     hues: [],
-    run: { enter: { at: [10, 15], face: [0, -1] }, foe: { at: [10, 10], r: 2 }, mirage: { spots: [[10, 10], [14, 8], [7, 7]] } },
+    run: { enter: { at: [10, 15], face: [0, -1] }, foe: { at: [10, 10], r: 2 }, mirage: { spots: [[10, 10], [14, 8], [6, 9]] } },
   }),
   /** 머리만 나온 석상이 양쪽에 선 옛 길 */
   bonerun_avenue: sands('석상의 길', {
@@ -198,7 +198,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-shards', [17, 4]),
     ],
     hues: [],
-    run: { enter: { at: [7, 10], face: [1, 0] }, foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [16, 13], [16, 8]] } },
+    run: { enter: { at: [7, 10], face: [1, 0] }, foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [17, 12], [16, 8]] } },
   }),
   /** 바닥이 모래로 찬 신전 마당 */
   bonerun_drain: sands('신전 마당', {
