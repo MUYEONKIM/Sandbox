@@ -60,3 +60,5 @@
   .camp.taking .shelf { padding: 6px 30px; } :host(.calm) .shelf h2 { margin-bottom: 2px; } :host(.calm) .gifts { gap: 2px; } .ember.thing { min-height: 80px; --s: 56px; } .thing .pic { width: 58px; } .thing .t { font-size: 17.5px; } .thing .t b { font-size: 23px; }
 }
 @media (prefers-reduced-motion: reduce) { .blaze, .seed { animation: none; } .motes { display: none; } }
+/* 도시락은 말 아래에 놓는다. 얼굴을 가리지 않는다 */
+:host(.calm) .box .mend { position: relative; top: auto; justify-content: flex-start; flex-wrap: wrap; gap: 4px 26px; margin-left: -6px; } :host(.calm) .box p:has(+ .mend) { min-height: 0; }

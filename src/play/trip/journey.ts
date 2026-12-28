@@ -3,11 +3,15 @@ import {
   runChest, runDone, runGo, runMeet, runMoves, runOdd, runOpen, runPack, runQuit, runRest, runStart, runSwap, runTake, runTalk,
   type LunchEvent, type RunAnswer, type RunBook, type RunLand, type RunRules, type RunView,
 } from '../../net/run';
+import { helpFour } from '../../ui/helpText';
 import { TripRun } from './run';
 
 const RETRY_MS = [1000, 2000, 4000, 8000];
 /** 서버의 판이 내가 아는 것과 다르다는 거절: 다시 받아야 한다 */
 const STALE = ['out of step', 'no run', 'run over', 'not now', 'already on'];
+
+/** 도움말이 이 판의 명령 수에 맞게 바뀐다 */
+const heard = (rules: RunRules) => (helpFour(Object.values(rules.heroes).some((h) => h.skills.length === 4)), rules);
 
 /**
  * 갈림길 한 판(서버 run_*, net/run.ts). 화면은 여기에 고른 것을 말하고, 늘 마지막에 받은 run을 그린다.
@@ -34,7 +38,7 @@ export class Journey {
   private constructor(book: RunBook) {
     this.run = book.run;
     this.lands = book.lands;
-    this.rules = book.rules;
+    this.rules = heard(book.rules);
     this.words = book.words;
   }
 
@@ -62,7 +66,7 @@ export class Journey {
       try {
         const got = await this.until(ask);
         this.run = got.run;
-        if (got.rules) this.rules = got.rules;
+        if (got.rules) this.rules = heard(got.rules);
         return got;
       } catch (e) {
         if (e instanceof TripError && STALE.includes(e.message)) await this.reload();
@@ -94,7 +98,7 @@ export class Journey {
     this.run = book?.run ?? null;
     if (book) {
       this.lands = book.lands;
-      this.rules = book.rules;
+      this.rules = heard(book.rules);
       this.words = book.words;
     }
     this.onReset();
@@ -167,7 +171,7 @@ export class Journey {
       open: async () => {
         const book = await runOpen();
         this.run = book?.run ?? null;
-        if (book) this.rules = book.rules;
+        if (book) this.rules = heard(book.rules);
         // 다른 기기에서 전투를 마쳤으면 그 뒤의 판이 온다
         if (this.run && !this.run.fight) ended = this.run;
         return book && { rules: book.rules, words: book.words, run: this.run?.fight?.run ?? null, teams: [] };

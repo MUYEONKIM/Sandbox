@@ -523,12 +523,17 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'Escape') {
-        if (!back()) return;
-        e.stopImmediatePropagation();
-        e.preventDefault();
-        return;
-      }
+      if (e.key !== 'Escape' || !back()) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    },
+    { capture: true, signal: off.signal },
+  );
+  // 나머지는 초점이 어디에 있든 shell.ts가 보낸다
+  root.addEventListener(
+    'trip-key',
+    (event) => {
+      const e = (event as CustomEvent<KeyboardEvent>).detail;
       if (bag && e.key.startsWith('Arrow')) {
         e.preventDefault();
         return bag.step(e.key);
@@ -542,7 +547,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       to.focus({ preventScroll: true });
       to.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     },
-    { capture: true, signal: off.signal },
+    { signal: off.signal },
   );
 
   for (const n of ['marks', 'marks-more', 'states', 'faces', 'seals', 'seals-small']) void load(n);

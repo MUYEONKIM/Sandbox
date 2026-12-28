@@ -75,7 +75,7 @@ export function openRunLunch(host: RoadHost, book: RoadBook, land: string, meal:
   const app = document.createElement('div');
   app.id = 'app';
   app.dataset.at = 'camp';
-  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(back)}" alt=""><i class="blaze"></i></div><main id="screen"><section class="talk one"><div class="cast">${stand(meal.who, meal.liked ? 'smile' : '')}</div><div class="box">${MIST}<b class="nm">${name(meal.who)}</b><p></p></div><div class="mend"><span><img class="dish" alt=""><b></b></span>${meal.gain > 0 ? `<span>${face(meal.who, 1)}<b>호감 +${meal.gain}</b></span>` : ''}</div></section></main>`;
+  app.innerHTML = `<div id="back" aria-hidden="true"><img class="on" src="${src(back)}" alt=""><i class="blaze"></i></div><main id="screen"><section class="talk one"><div class="cast">${stand(meal.who, meal.liked ? 'smile' : '')}</div><div class="box">${MIST}<b class="nm">${name(meal.who)}</b><p></p><div class="mend"><span><img class="dish" alt=""><b></b></span>${meal.gain > 0 ? `<span>${face(meal.who, 1)}<b>호감 +${meal.gain}</b></span>` : ''}</div></div></section></main>`;
   root.append(app);
   app.querySelector('.box p')!.textContent = meal.line;
   app.querySelector('.mend b')!.textContent = `${meal.name} ${buffText(meal.stat, meal.pct)}`;
