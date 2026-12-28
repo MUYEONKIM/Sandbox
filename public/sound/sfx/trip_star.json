@@ -1,0 +1,107 @@
+{
+ "resources": [
+  "trip_star.m4a"
+ ],
+ "spritemap": {
+  "trip_sign": {
+   "start": 0.055,
+   "end": 0.78,
+   "loop": false
+  },
+  "trip_star_1": {
+   "start": 0.81,
+   "end": 1.435,
+   "loop": false
+  },
+  "trip_star_2": {
+   "start": 1.465,
+   "end": 2.14,
+   "loop": false
+  },
+  "trip_star_3": {
+   "start": 2.17,
+   "end": 3.145,
+   "loop": false
+  },
+  "trip_starfall": {
+   "start": 3.175,
+   "end": 5.5,
+   "loop": false
+  },
+  "trip_comet": {
+   "start": 5.53,
+   "end": 7.255,
+   "loop": false
+  },
+  "trip_comet_near": {
+   "start": 7.285,
+   "end": 8.81,
+   "loop": false
+  },
+  "trip_impact": {
+   "start": 8.84,
+   "end": 10.865,
+   "loop": false
+  },
+  "trip_swerve": {
+   "start": 10.895,
+   "end": 12.97,
+   "loop": false
+  },
+  "trip_rewind": {
+   "start": 13.0,
+   "end": 14.005,
+   "loop": false
+  },
+  "trip_jam": {
+   "start": 14.035,
+   "end": 15.06,
+   "loop": false
+  },
+  "run_tail": {
+   "start": 15.09,
+   "end": 16.065,
+   "loop": false
+  },
+  "run_gear": {
+   "start": 16.095,
+   "end": 18.4199,
+   "loop": false
+  },
+  "run_orbit": {
+   "start": 18.4499,
+   "end": 20.5749,
+   "loop": false
+  },
+  "run_leap": {
+   "start": 20.6049,
+   "end": 21.2799,
+   "loop": false
+  },
+  "run_leap_2": {
+   "start": 21.3099,
+   "end": 21.9849,
+   "loop": false
+  },
+  "run_leap_3": {
+   "start": 22.0149,
+   "end": 22.6899,
+   "loop": false
+  },
+  "run_leap_4": {
+   "start": 22.7199,
+   "end": 23.4949,
+   "loop": false
+  },
+  "run_chart": {
+   "start": 23.5249,
+   "end": 24.1499,
+   "loop": false
+  },
+  "run_glint": {
+   "start": 24.1799,
+   "end": 25.3049,
+   "loop": false
+  }
+ }
+}
