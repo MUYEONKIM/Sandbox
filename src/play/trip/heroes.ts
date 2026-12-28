@@ -416,7 +416,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     $('.traits').innerHTML = book.roster[who].traits
       .map((id) => {
         const all = (Object.entries(move(id).effect) as [string, number][]).map(([key, n]) => TRAITS[key]?.(n)).filter(Boolean);
-        return `<li><b>${move(id).name}</b><span>${all.join(', ')}</span></li>`;
+        return `<li><b>${move(id).name}</b><span>${all.map((t, i) => `<span>${t}${i < all.length - 1 ? ',' : ''}</span>`).join(' ')}</span></li>`;
       })
       .join('');
   }
