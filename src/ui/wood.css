@@ -19,8 +19,8 @@
   --word: #3a2014;
   --coin: #f5c94f;
   --red: #b0301f;
-  --blue: #2f66ad;
-  --green: #3f7030;
+  --blue: #28589b;
+  --green: #346026;
   --sky: #62cbe0;
   --violet: #8b66b4;
   --orange: #d9833a;
@@ -1464,4 +1464,12 @@
 .world-map-count {
   top: 50%;
   transform: translateY(-50%);
+}
+
+/* 휴대폰의 펫 창: 여덟 글자 이름이 ? 단추에 가리지 않게 좁은 글꼴로 */
+@media (pointer: coarse) {
+  #hud .pet-status .pet-head .pet-name {
+    font: var(--t-small);
+    text-shadow: none;
+  }
 }

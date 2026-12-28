@@ -5422,7 +5422,7 @@ canvas {
   font-variant-numeric: tabular-nums;
 }
 
-.adv-rank-n.top1 { color: var(--wood-light); }
+.adv-rank-n.top1 { color: var(--red); }
 .adv-rank-n.top2 { color: var(--wood); }
 .adv-rank-n.top3 { color: var(--wood); }
 
