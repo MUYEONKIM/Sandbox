@@ -398,9 +398,6 @@ function findFlakes(key: SpriteName): Flake[] {
   return flakes;
 }
 
-/** 눈송이를 키우는 배율의 아래 한도. 끝까지 축소하면 점이 작아지는 만큼 개수가 네 배가 되어(812 × 794에서 405 → 1,620개) 여기서 멈춘다. */
-const MIN_FLAKE_SCALE = 1.5;
-
 /**
  * 화면에 붙은 눈 두 겹(뒤 1초 14px·흔들림 ±4, 앞 30px·±8, 주기 6초)을 아래로 흘린다. 폭 620px 이하(휴대폰)는 뒤 한 겹만.
  * 눈송이만 작은 조각으로 그린다(2026-12-26). 예전에는 화면을 덮는 투명한 그림 두 장을 겹쳐서, 1920 × 1080에서 그래픽 카드가 한 프레임에 쓰는 시간의 절반 가까이를 썼다.
@@ -430,8 +427,8 @@ export class SnowFall {
       const { textures } = this.scene;
       if (!textures.exists(key)) textures.addImage(key, sprite(key));
       const texture = textures.get(key);
-      const list = findFlakes(key);
-      list.forEach((f, i) => texture.has(`flake${i}`) || texture.add(`flake${i}`, 0, f.x, f.y, f.w, f.h));
+      const list = findFlakes(key).filter((_, i) => i % 3 === 0);
+      list.forEach((f, i) => texture.has(`flake${i}`) || texture.add(`flake${i}`, 0, f.x + (f.w >> 1), f.y + (f.h >> 1), 1, 1));
       const flakes = this.scene.add.blitter(0, 0, key).setScrollFactor(0);
       const box = this.scene.add.container(0, 0, [flakes]).setScrollFactor(0).setDepth(depth);
       const { width: w, height: h } = sprite(key);
@@ -451,22 +448,21 @@ export class SnowFall {
   private lay() {
     const cam = this.scene.cameras.main;
     const { zoom } = cam;
-    const scale = Math.max(zoom, MIN_FLAKE_SCALE);
     for (const l of this.layers) {
-      l.box.setScale(scale);
       l.flakes.clear();
-      // 화면에 붙은 것도 카메라 가운데를 축으로 배율만큼 커지므로, 보이는 폭은 화면 폭 ÷ 카메라 배율 ÷ 눈송이 배율이다.
-      const span = (size: number, tile: number) => {
-        const half = size / zoom / scale / 2;
-        const mid = size / scale / 2;
-        return { from: Math.floor((mid - half - l.sway) / tile) - 1, to: Math.floor((mid + half + l.sway) / tile) };
-      };
-      const across = span(cam.width, l.tile.w);
-      const down = span(cam.height, l.tile.h);
-      for (let j = down.from; j <= down.to; j++) {
-        for (let i = across.from; i <= across.to; i++) {
+      // 가로로 흔들리는 폭과 아래로 한 주기 동안 움직일 높이만 더한다.
+      // 화면 밖에 머무는 점은 처음부터 Blitter에 넣지 않는다.
+      const x0 = (cam.width - cam.width / zoom) / 2 - l.sway - 1;
+      const x1 = cam.width - x0;
+      const y0 = (cam.height - cam.height / zoom) / 2 - 1;
+      const y1 = cam.height - y0;
+      for (let j = Math.floor(y0 / l.tile.h) - 1; j <= Math.floor(y1 / l.tile.h); j++) {
+        for (let i = Math.floor(x0 / l.tile.w); i <= Math.floor(x1 / l.tile.w); i++) {
           l.list.forEach((f, k) => {
-            l.flakes.create(i * l.tile.w + f.x, j * l.tile.h + f.y, `flake${k}`).setTint(this.tint);
+            const x = i * l.tile.w + f.x;
+            const y = j * l.tile.h + f.y;
+            if (x < x0 || x > x1 || y < y0 - l.tile.h || y > y1) return;
+            l.flakes.create(x, y, `flake${k}`).setTint(this.tint);
           });
         }
       }

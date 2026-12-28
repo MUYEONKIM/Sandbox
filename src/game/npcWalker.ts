@@ -1,5 +1,5 @@
 import { brightenBody } from '../art/moonlight';
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { TOUCH } from '../ui/touch';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir, viewTurn } from '../iso';
 import type { NameTags } from '../ui/nametags';
@@ -1250,7 +1250,7 @@ export class ResidentCrew {
     this.moonlit = on;
     for (const w of this.list) if (w.image) {
       if (on) brightenBody(w.image);
-      else w.image.clearTint();
+      else w.image.setTintMode(Phaser.TintModes.MULTIPLY).clearTint();
     }
   }
 

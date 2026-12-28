@@ -29,8 +29,15 @@ const runs: readonly [number, number, number, 'x' | 'y', Border][] = [
   [41, 5, 2, 'y', 'rose'],
 ];
 
-export const TOWN_BORDERS = runs.flatMap(([x, y, length, axis, kind]) =>
-  Array.from({ length }, (_, i) => ({ x: x + (axis === 'x' ? i : 0), y: y + (axis === 'y' ? i : 0), axis, kind })),
+// 이어지는 세 칸을 한 장으로 그린다. 양 끝이나 블록 때문에 빠진 칸은 프레임의 비트로 구별한다.
+export const BORDER_GROUPS = runs.flatMap(([x, y, length, axis, kind]) =>
+  Array.from({ length: Math.ceil(length / 3) }, (_, i) => {
+    const cells = Array.from({ length: Math.min(3, length - 3 * i) }, (_, j) => ({
+      x: x + (axis === 'x' ? 3 * i + j : 0),
+      y: y + (axis === 'y' ? 3 * i + j : 0),
+    }));
+    return { cells, axis, kind };
+  }),
 );
 
 /** 정원 가장자리 한 칸. 중앙을 따라 자란 잎과 돌을 앞뒤가 이어지는 반 칸 너비로 굽는다. */
@@ -86,17 +93,23 @@ export function borderTexture(scene: Phaser.Scene) {
   const key = 'town-borders';
   if (scene.textures.exists(key)) return key;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 96;
+  canvas.width = 7 * 64;
+  canvas.height = 3 * 48;
   const ctx = canvas.getContext('2d')!;
   const frames: [string, number, number][] = [];
   for (const [row, kind] of (['hedge', 'wall', 'rose'] as const).entries()) {
-    for (let i = 0; i < 3; i++) {
-      ctx.setTransform(1, 0, 0, 1, i * 32, row * 32);
-      paintBorder(ctx, kind, i);
-      frames.push([`${kind}-${i}`, i * 32, row * 32]);
+    for (let mask = 1; mask <= 7; mask++) {
+      const left = (mask - 1) * 64;
+      const top = row * 48;
+      for (let i = 0; i < 3; i++) {
+        if (!(mask & (1 << i))) continue;
+        ctx.setTransform(1, 0, 0, 1, left + i * 16, top + i * 8);
+        paintBorder(ctx, kind, i);
+      }
+      frames.push([`${kind}-${mask}`, left, top]);
     }
   }
   const texture = scene.textures.addCanvas(key, canvas)!;
-  for (const [name, x, y] of frames) texture.add(name, 0, x, y, 32, 32);
+  for (const [name, x, y] of frames) texture.add(name, 0, x, y, 64, 48);
   return key;
 }
