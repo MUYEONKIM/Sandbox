@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
 import { ensureSprites, spriteViews, type SpriteName } from '../../art/sprites';
 import { SLAB_DROP } from '../../art/terrainArt';
-import { depthOf, gridToWorld, worldToGrid } from '../../iso';
+import { depthOf, gridToWorld } from '../../iso';
 import { sound } from '../../sound/engine';
 import type { RunSpots } from '../runMaps';
 import type { Tile } from '../world';
 import { Layer, paint } from './layer';
+import { lordOn } from './peek';
 import { isAt, mid, type LandTricks, type Trick, type TrickDesk } from './trick';
 
 /**
@@ -661,40 +662,6 @@ function chartOn(desk: TrickDesk, chart: Spots<'chart'>): Trick {
       timer.remove();
       layer.destroy();
     },
-  };
-}
-
-// ── 군주 ──
-/** 좁은 화면에서는 들어설 때 군주를 가운데에 이만큼 보이고 나에게 돌아온다(ms) */
-const GAZE_MS = 1300;
-const GAZE_BACK_MS = 800;
-/** 이만큼보다 좁으면(칸을 그리는 배율의 px) 군주의 활과 몸이 옆으로 잘린다 */
-const GAZE_WIDTH = 300;
-
-/** 큰 군주의 이름표까지 담기게 화면이 더 올려다보는 높이(칸을 그리는 배율의 px) */
-const LORD_UP = 40;
-
-function lordOn({ host, spots }: TrickDesk): Trick {
-  const [fx, fy] = spots.foe!.at;
-  const focus = () => {
-    const at = gridToWorld(fx + 0.5, fy + 0.5);
-    const { gx: x, gy: y } = worldToGrid(at.x, at.y - LORD_UP);
-    return { x, y };
-  };
-  const cam = host.scene.cameras.main;
-  if (calm() || cam.width / cam.zoom > GAZE_WIDTH) return { focus, destroy: () => undefined };
-  // 걷기 시작하면 바로 돌아온다.
-  let end = performance.now() + GAZE_MS;
-  return {
-    update: (now) => {
-      if (host.body().moving) end = Math.min(end, now);
-    },
-    focus,
-    gaze: () => {
-      const k = Math.min(1, Math.max(0, 1 - (performance.now() - end) / GAZE_BACK_MS));
-      return k * k * (3 - 2 * k);
-    },
-    destroy: () => undefined,
   };
 }
 

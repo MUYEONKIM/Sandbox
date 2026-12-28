@@ -241,10 +241,11 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
+import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
 import { GaleSky } from './galeSky';
 import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
+import { CaveDrip } from './caveDrip';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -1003,6 +1004,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly starSea = new StarSea(this);
   /** 물속의 빛 그물, 해초, 물방울(abyssSea.ts). 물속 골짜기가 있는 맵에서만 움직인다. */
   private readonly abyssSea = new AbyssSea({ scene: this, tree: (x, y) => this.runTrees.get(`${x},${y}`), people: () => [this.me, ...this.others.values(), ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)].map((avatar) => avatar.sprite) });
+  /** 지하 강에 가끔 떨어지는 물방울과 물결(caveDrip.ts) */
+  private readonly caveDrip = new CaveDrip(this);
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
   private glows!: Lights;
   /** 바깥 맵의 KST 시간대 밝기 */
@@ -2971,7 +2974,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null || lampShut(b.sprite) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -3929,6 +3932,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!data.outland?.still || !hill) return;
     this.starSea.enter(data, hill, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.starSea.relayout());
+    this.caveDrip.enter(data, hill, (image) => this.mapImages.push(image));
   }
 
   private showAbyssSea(data: HillMap) {
@@ -5503,6 +5507,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.gale.leave();
     this.starSea.leave();
     this.abyssSea.leave();
+    this.caveDrip.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
@@ -7237,6 +7242,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.gale.update(time, this.game.loop.delta);
     this.starSea.update(time);
     this.abyssSea.update(time);
+    this.caveDrip.update(time);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;

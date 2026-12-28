@@ -13,6 +13,7 @@ import { groundPoint, sprite, spritePixels, type SpriteName } from './sprites';
 import { FAR_LIT_KINDS, farLitBase, farLitWindows, farWindowCount, farWindowPixels } from './farWindows';
 import { cragAt, face, facesOf, fall, FACE_LEFT, FACE_RIGHT, LEVEL_LIGHT, mix, mul, wallDark } from './terrainArt';
 import { paintDeepSteps } from './abyssDeep';
+import { paintCaveSteps } from './stillCave';
 import { paintStillSteps, type StillThing } from './stillSea';
 import { DEEP, HILL_MEADOW, MID, noise, PEBBLES, SHALLOW } from './workGround';
 
@@ -1379,7 +1380,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   if (out.still) {
     const { width: W, height: H } = frame;
     const [fogR, fogG, fogB] = [(out.fog >> 16) & 255, (out.fog >> 8) & 255, out.fog & 255];
-    return yield* paintStillSteps(data, out, view, frame, things, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+    return yield* (out.still.cave ? paintCaveSteps : paintStillSteps)(data, out, view, frame, things, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
   }
   if (out.deep) return yield* paintDeepSteps(out, view, frame, (dst, y) => fadeRow({ dst, W: frame.width, H: frame.height, ...tables(), fogR: (out.fog >> 16) & 255, fogG: (out.fog >> 8) & 255, fogB: out.fog & 255 }, y));
   let plan = plans.get(data);

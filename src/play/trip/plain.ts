@@ -6,6 +6,7 @@ import { ink, INK_ART } from './ink';
 import { GLYPH, load, src, tripKit } from './kit';
 import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
+import { runBack } from './runBack';
 import { tripShell, type TripShell } from './shell';
 import { tripScreen, type TripScreen } from './ui';
 
@@ -45,11 +46,13 @@ export function warmRunFight(back: string, party: readonly string[], foes: reado
 }
 /** 맵마다 다른 전투 배경 */
 const BACKS: Record<PlainPlace, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk', marshgate: 'bg-marsh', isleway: 'bg-marsh', blackpool: 'bg-fen', wraithfen: 'bg-fen', rootgate: 'bg-wood', gladeway: 'bg-wood', thornway: 'bg-wood', oldgrove: 'bg-grove', cragfoot: 'bg-crag', ledgepath: 'bg-crag', windgap: 'bg-crag', cragtop: 'bg-cragtop', prismgate: 'bg-prism', raypath: 'bg-prism', halomere: 'bg-prism', sevenaltar: 'bg-altar' };
+/** 지역을 고를 때의 그림. 큰 맵이 없는 지역은 갈림길의 배경을 쓴다 */
+const landBack = ({ id, entry }: PlainRegion) => (BACKS as Readonly<Record<string, string | undefined>>)[entry] ?? runBack(id, { kind: 'fight' });
 /** 쉼터의 배경. 적지 않은 맵은 평원의 것이다 */
 const CAMP_BACKS: Partial<Record<PlainPlace, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh', gladeway: 'bg-camp-forest', thornway: 'bg-camp-forest', ledgepath: 'bg-camp-cliff', windgap: 'bg-camp-cliff', raypath: 'bg-camp-prism', halomere: 'bg-camp-prism' };
 const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp';
 /** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk' };
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk', handwall: 'nook-handwall', clearpool: 'nook-clearpool', nichelamp: 'nook-nichelamp' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(map: PlainMapId, party: readonly string[]) {
   for (const n of [campOf(map), ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
@@ -87,7 +90,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
       onPlace: nothing,
       onGains: nothing,
       two: book.me.party,
-      ...(region && { back: BACKS[region.entry] }),
+      ...(region && { back: landBack(region) }),
       leave: async (two) => {
         await go(two, region);
         shell.modal.close();
@@ -101,10 +104,13 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
     app = document.createElement('div');
     app.id = 'app';
     app.dataset.at = 'lands';
-    app.innerHTML = `<main id="screen"><section class="lands"><h1>동료 원정</h1><div class="views">${lands
-      .map(({ id, name, entry }, n) => `<button class="land" data-v="${id}"><span class="view" style="--n:${n % 2}"><img src="${src(BACKS[entry])}" alt="" draggable="false"></span><b class="nm">${ink('stroke', n + 1)}<span>${name}</span></b></button>`)
+    app.innerHTML = `<main id="screen"><section class="lands"><h1>동료 원정</h1><div class="views"${lands.length > 7 ? ' data-many' : ''}>${lands
+      .map((land, n) => `<button class="land" data-v="${land.id}"><span class="view" style="--n:${n % 2}"><img src="${src(landBack(land))}" alt="" draggable="false"></span><b class="nm">${ink('stroke', n + 1)}<span>${land.name}</span></b></button>`)
       .join('')}</div></section></main>`;
     shell.root.append(app);
+    // 다 들어가지 않으면 가장 뒤의 지역부터 보인다
+    const views = app.querySelector('.views')!;
+    views.scrollTop = views.scrollHeight;
     for (const b of app.querySelectorAll<HTMLButtonElement>('.land'))
       b.onclick = () => {
         sound.play('ui_click');
