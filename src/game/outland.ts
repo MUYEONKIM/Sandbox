@@ -49,6 +49,21 @@ export interface CaveWater {
   worms?: true;
 }
 
+/**
+ * 물 대신 옛 성 안의 방이다(art/stillHall.ts). rooms는 방의 칸 사각형 [x0, y0, x1, y1](끝 금까지, 여럿이면 이어 붙임), round는 둥근 방 [가운데 x, y, 반지름]이다.
+ * marks는 벽에 붙는 것 [변, 정면 그림, 변을 따라 잰 자리(칸, 둥근 방은 도), 밑에서 높이(px), 튀어나온 두께(px)]. 이름에 -door가 든 그림의 뚫린 자리에는 복도가, 나머지에는 비 오는 밤이 보인다.
+ * lamps는 매단 샹들리에 [그림, 칸 x, 칸 y, 바닥에서 높이(px)], beam은 천장이 낮아 벽이 들보로 끝나는 방이다(적지 않으면 벽 위가 어둠에 묻힌다).
+ */
+export interface CastleHall {
+  rooms: readonly (readonly [x0: number, y0: number, x1: number, y1: number])[];
+  round?: readonly [x: number, y: number, r: number];
+  high: number;
+  cover: 'damask' | 'green' | 'oak' | 'marble' | 'stone' | 'cellar';
+  beam?: true;
+  marks: readonly (readonly [side: OutlandSide | 'round', name: SpriteName, t: number, z?: number, deep?: number])[];
+  lamps?: readonly (readonly [name: SpriteName, x: number, y: number, z: number])[];
+}
+
 export interface Outland {
   /** 멀리 흐려지는 안개. 그림 밖(카메라 바탕)도 이 색이다. */
   fog: number;
@@ -89,7 +104,7 @@ export interface Outland {
    * sky와 함께 쓴다. 구름 대신 거울처럼 잔잔한 검은 물이 0단 높이로 깔리고 별과 바닥판과 물건이 비친다(art/stillSea.ts, 겉모습은 slab).
    * eclipse는 물에 비친 개기일식의 가운데 칸과 반지름(칸), thick은 별이 더 촘촘히 비친 물이다.
    */
-  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater };
+  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; hall?: CastleHall };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
