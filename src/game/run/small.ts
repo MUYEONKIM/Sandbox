@@ -1,7 +1,7 @@
 import type { HillLookId } from '../../art/hillLook';
 import type { SpriteName } from '../../art/sprites';
 import type { HillMap } from '../hillMaps';
-import type { CaveWater, Outland } from '../outland';
+import type { CaveWater, CityYard, Outland } from '../outland';
 
 /** 같은 그림을 여러 칸에 세운다. */
 export const at = (sprite: SpriteName, ...cells: readonly (readonly [number, number])[]) => cells.map(([x, y]) => ({ sprite, x, y }));
@@ -175,6 +175,21 @@ export function hollow(name: string, { seed, walls, far, worms, ...data }: Pick<
     exits: [],
     ...data,
     outland: { fog: 0x0d0906, woods: [], brush: [], sky: true, still: { cave: { walls, far, ...(worms && { worms }) } }, seed },
+  };
+}
+
+/** 담으로 둘린 잿빛 마당의 작은 맵 하나: 해가 없고 맵 밖은 붉은 안개에 잠긴 지붕들이다. 담(walls)은 뒤에 오는 변만 선다. */
+export function ward(name: string, { seed, walls, ways, chains, bridge, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'built' | 'props' | 'trees' | 'tall' | 'hues' | 'run'> & { seed: number } & CityYard): HillMap {
+  return {
+    info: { name, color: 0x5b585c, accent: 0xf0c9c0, background: '#1a0d10', links: {} },
+    look: 'hell',
+    snowless: true,
+    sunless: true,
+    offMap: true,
+    pathHalf: 1.05,
+    exits: [],
+    ...data,
+    outland: { fog: 0x1a0d10, woods: [], brush: [], sky: true, still: { city: { walls, ways, chains, bridge } }, seed },
   };
 }
 

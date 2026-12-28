@@ -924,7 +924,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const gv = (Y + k + 0.5 - ORIGIN_Y) / 8;
         const over = view.at(Math.floor((gu + gv) / 2), Math.floor((gv - gu) / 2));
         if (over && !over.hollow && view.floorTop(over) === 0) continue;
-        const rgb = mul(look.flow ? flowSide(along, k, thick) : slabSide(look, along, k, thick), leftSide ? FACE_LEFT : FACE_RIGHT);
+        const rgb = mul(look.flow ? (look.flow === true ? flowSide : look.flow)(along, k, thick) : slabSide(look, along, k, thick), leftSide ? FACE_LEFT : FACE_RIGHT);
         if (Y + k < slotEnd) put(col, Y + k, rgb);
         else if (X0 >= 0 && X0 < W) dst[X0 + (Y + k) * W] = pack(rgb);
       }
@@ -1199,7 +1199,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
           continue;
         }
         if (look?.slab || look?.flow) {
-          for (let y = start; y < bottom; y++) put(col, p.y + y, mul(look.flow ? flowSide(along, y - start, bottom - start) : slabSide(look, along, y - start, bottom - start + 3), f));
+          for (let y = start; y < bottom; y++) put(col, p.y + y, mul(look.flow ? (look.flow === true ? flowSide : look.flow)(along, y - start, bottom - start) : slabSide(look, along, y - start, bottom - start + 3), f));
           continue;
         }
         // 바위벽인 자리는 월드 칸으로 정해 이웃 칸과 이어진다.

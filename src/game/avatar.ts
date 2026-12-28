@@ -25,6 +25,7 @@ import type { PetKind, SentMood } from './pets';
 import { Eating } from './eating';
 import { lookBody, type Look, type LookFrame, type LookPose, type LookStandFrame } from './look';
 import { lookTextures } from './lookTextures';
+import { ashOf, warmAsh } from './ashTextures';
 
 export { memberOf } from './look';
 
@@ -396,6 +397,7 @@ export class Avatar {
     const old = this.texture;
     this.key = key;
     this.texture = looks.acquire(key, look);
+    this.ash = null;
     this.sync();
     looks.release(old);
   }
@@ -775,6 +777,22 @@ export class Avatar {
   /** 늘 밤인 맵(캠프파이어 맵, 2026-11-28)에서 사람과 손에 든 것에 곱하는 색. 흰색이면 그대로다. */
   private night = 0xffffff;
 
+  /** 잿빛으로 물든 동안 보여 줄 사본(ashTextures.ts). null이면 제 빛깔 */
+  private ash: string | null = null;
+  /** 빛깔을 빼고 잿빛으로 물들인다(ashTextures.ts의 단, 0이면 제 빛깔). 내 펫도 함께다 */
+  setAsh(step: number) {
+    if (!this.image.active) return;
+    this.ash = step ? ashOf(this.scene, this.texture, step) : null;
+    this.showFrame(this.image.frame.name);
+    this.pet?.setAsh(step);
+  }
+  /** 물들 사본 하나를 미리 굽는다. 다 있으면 false */
+  warmAsh(): boolean {
+    return warmAsh(this.scene, this.texture) || (this.pet?.warmAsh() ?? false);
+  }
+  /** 내 펫이 앉아 기다릴 칸(없으면 따라온다). 펫 그림이 늦게 와도 그 칸에서 기다린다 */
+  petSpot: Tile | null = null;
+
   setNight(tint: number | null) {
     const next = tint ?? 0xffffff;
     if (next === this.night) return;
@@ -816,6 +834,7 @@ export class Avatar {
       done?.();
     }
     this.sync();
+    this.pet?.wait(this.petSpot);
     this.pet?.update(delta);
   }
 
@@ -827,8 +846,9 @@ export class Avatar {
 
   /** 그림 칸을 바꾼다. 텍스처나 칸이 바뀐 때만 setTexture를 부른다(계획서 6.2절 4번). */
   private showFrame(frame: string) {
-    if (this.image.frame.name === frame && this.image.texture.key === this.texture) return;
-    this.image.setTexture(this.texture, frame);
+    const texture = this.ash ?? this.texture;
+    if (this.image.frame.name === frame && this.image.texture.key === texture) return;
+    this.image.setTexture(texture, frame);
     Avatar.frameSets++;
   }
 

@@ -43,10 +43,10 @@ const FX: Record<string, string> = { cut: 'slash', flurry: 'slash', pour: 'fire'
 /** 효과마다의 색 */
 const TINT: Record<string, string> = { fire: 'var(--fire)', ice: 'var(--steel)', star: 'var(--glow)', guard: 'var(--steel)', heal: 'var(--leafy)', thud: 'var(--bone)', shatter: 'var(--fire)' };
 /** 적마다의 공격 갈래: 물기, 할퀴기, 칼, 내려치기, 쏘기, 떼의 침, 돌진. 적지 않은 적은 할퀸다 */
-type Blow = 'bite' | 'claw' | 'blade' | 'smash' | 'shot' | 'sting' | 'charge' | keyof Scenes['wood'] | keyof Scenes['cliff'] | keyof Scenes['prism'] | keyof Scenes['cloud'] | keyof Scenes['star'] | keyof Scenes['cave'] | keyof Scenes['abyss'];
-const BLOWS: Record<string, Blow> = { rat: 'bite', dog: 'bite', leech: 'bite', snake: 'bite', hydra: 'bite', spear: 'blade', bandit: 'blade', knight: 'blade', chief: 'smash', mossman: 'smash', troll: 'smash', toad: 'smash', slime: 'smash', minotaur: 'smash', boar: 'charge', archer: 'shot', lizard: 'shot', hag: 'shot', fungus: 'shot', swarm: 'sting', spider: 'bite', broodmother: 'bite', wolf: 'fang', bear: 'maul', snapper: 'snap', owl: 'talon', puppet: 'jab', stag: 'gore', shaman: 'hex', sprout: 'stab', warden: 'reap', treant: 'arm', vulture: 'rip', harpy: 'rip', bats: 'flock', ram: 'butt', golem: 'slam', centipede: 'jaws', gargoyle: 'rip', raider: 'hook', gunner: 'bolt', windcaller: 'twist', harpyqueen: 'rip', sentinel: 'pillar', griffin: 'rip', prismslime: 'glob', scorpion: 'stinger', mantis: 'cross', mirrorwraith: 'scrape', duelist: 'lunge', lightserpent: 'squeeze', lampbearer: 'lamp', prismist: 'ray', gazer: 'glare', porcupine: 'quills', colossus: 'mallet', mirrorwitch: 'shardfan', qilin: 'hoof', stormmass: 'fist', skyray: 'whisk', boltjelly: 'tendril', cloudeel: 'gulp', topiary: 'rend', gardener: 'snip', rainpriest: 'jet', lancer: 'joust', drummer: 'club', stormgiant: 'column', chimera: 'heads', leviathan: 'devour', gnawer: 'gnaw', panther: 'prowl', domecrab: 'clamp', ringeye: 'gaze', diver: 'harpoon', hourkeeper: 'sandfall', starcaller: 'starbolt', moonhare: 'pestle', weigher: 'weight', armillar: 'gearfist', gemini: 'twinblade', centaur: 'arrows', olm: 'gills', cricket: 'kicks', whipspider: 'feelers', starmole: 'digs', tortoise: 'beaks', wormveil: 'snags', aurochs: 'horns', clayman: 'clayfist', torchman: 'torchswing', chanter: 'chant', sabertooth: 'sabers', bigshadow: 'wallspear', mammoth: 'tusks', angler: 'nibble', isopod: 'platecrush', mantisprawn: 'clubs', nautilus: 'shellspin', urchin: 'spikejab', lionfish: 'finlash', seahorse: 'lanceride', captain: 'cutlass', netcaster: 'netthrow', tidepriest: 'tidebolt', siren: 'songlance', armorshark: 'sharkbite', kraken: 'armlash' };
+type Blow = 'bite' | 'claw' | 'blade' | 'smash' | 'shot' | 'sting' | 'charge' | keyof Scenes['wood'] | keyof Scenes['cliff'] | keyof Scenes['prism'] | keyof Scenes['cloud'] | keyof Scenes['star'] | keyof Scenes['cave'] | keyof Scenes['abyss'] | keyof Scenes['hell'];
+const BLOWS: Record<string, Blow> = { rat: 'bite', dog: 'bite', leech: 'bite', snake: 'bite', hydra: 'bite', spear: 'blade', bandit: 'blade', knight: 'blade', chief: 'smash', mossman: 'smash', troll: 'smash', toad: 'smash', slime: 'smash', minotaur: 'smash', boar: 'charge', archer: 'shot', lizard: 'shot', hag: 'shot', fungus: 'shot', swarm: 'sting', spider: 'bite', broodmother: 'bite', wolf: 'fang', bear: 'maul', snapper: 'snap', owl: 'talon', puppet: 'jab', stag: 'gore', shaman: 'hex', sprout: 'stab', warden: 'reap', treant: 'arm', vulture: 'rip', harpy: 'rip', bats: 'flock', ram: 'butt', golem: 'slam', centipede: 'jaws', gargoyle: 'rip', raider: 'hook', gunner: 'bolt', windcaller: 'twist', harpyqueen: 'rip', sentinel: 'pillar', griffin: 'rip', prismslime: 'glob', scorpion: 'stinger', mantis: 'cross', mirrorwraith: 'scrape', duelist: 'lunge', lightserpent: 'squeeze', lampbearer: 'lamp', prismist: 'ray', gazer: 'glare', porcupine: 'quills', colossus: 'mallet', mirrorwitch: 'shardfan', qilin: 'hoof', stormmass: 'fist', skyray: 'whisk', boltjelly: 'tendril', cloudeel: 'gulp', topiary: 'rend', gardener: 'snip', rainpriest: 'jet', lancer: 'joust', drummer: 'club', stormgiant: 'column', chimera: 'heads', leviathan: 'devour', gnawer: 'gnaw', panther: 'prowl', domecrab: 'clamp', ringeye: 'gaze', diver: 'harpoon', hourkeeper: 'sandfall', starcaller: 'starbolt', moonhare: 'pestle', weigher: 'weight', armillar: 'gearfist', gemini: 'twinblade', centaur: 'arrows', olm: 'gills', cricket: 'kicks', whipspider: 'feelers', starmole: 'digs', tortoise: 'beaks', wormveil: 'snags', aurochs: 'horns', clayman: 'clayfist', torchman: 'torchswing', chanter: 'chant', sabertooth: 'sabers', bigshadow: 'wallspear', mammoth: 'tusks', angler: 'nibble', isopod: 'platecrush', mantisprawn: 'clubs', nautilus: 'shellspin', urchin: 'spikejab', lionfish: 'finlash', seahorse: 'lanceride', captain: 'cutlass', netcaster: 'netthrow', tidepriest: 'tidebolt', siren: 'songlance', armorshark: 'sharkbite', kraken: 'armlash', hellcrow: 'pecks', emberimp: 'spits', jailer: 'keyclub', chainbound: 'chaintie', burden: 'boulder', skullheap: 'bonehail', headless: 'ironcut', scribe: 'strikeout', reaper: 'hemcut', cerberus: 'maws', executioner: 'axecut', yama: 'gavelhit' };
 /** 예고한 큰 공격만 다른 적 */
-const BIG_BLOWS: Record<string, Blow> = { minotaur: 'charge', knight: 'smash', hydra: 'smash', spear: 'smash', owl: 'swoop', warden: 'briar', treant: 'uproot', vulture: 'dive', ram: 'ram', gunner: 'snipe', harpyqueen: 'dive', sentinel: 'monolith', griffin: 'skyfall', gazer: 'stare', colossus: 'toll', mirrorwitch: 'mirrorfall', qilin: 'pour', topiary: 'pounce', stormgiant: 'crush', leviathan: 'surge', panther: 'ambush', moonhare: 'moonfall', armillar: 'orbitcrush', centaur: 'greatarrow', tortoise: 'bulwark', aurochs: 'stampede', sabertooth: 'saberleap', bigshadow: 'greatspear', mammoth: 'trample', angler: 'lureswallow', siren: 'highnote', armorshark: 'sharkram', kraken: 'armslam' };
+const BIG_BLOWS: Record<string, Blow> = { minotaur: 'charge', knight: 'smash', hydra: 'smash', spear: 'smash', owl: 'swoop', warden: 'briar', treant: 'uproot', vulture: 'dive', ram: 'ram', gunner: 'snipe', harpyqueen: 'dive', sentinel: 'monolith', griffin: 'skyfall', gazer: 'stare', colossus: 'toll', mirrorwitch: 'mirrorfall', qilin: 'pour', topiary: 'pounce', stormgiant: 'crush', leviathan: 'surge', panther: 'ambush', moonhare: 'moonfall', armillar: 'orbitcrush', centaur: 'greatarrow', tortoise: 'bulwark', aurochs: 'stampede', sabertooth: 'saberleap', bigshadow: 'greatspear', mammoth: 'trample', angler: 'lureswallow', siren: 'highnote', armorshark: 'sharkram', kraken: 'armslam', headless: 'neckfire', executioner: 'axefall', yama: 'gavelcrush' };
 /** 화면 위로 솟았다가 내리꽂는 적과 그 동안(ms) */
 const DIVES: Record<string, number> = { vulture: 720, harpyqueen: 940, griffin: 1240, topiary: 640, panther: 640 };
 /** 겨눈 뒤에 쏘는 적의 큰 공격과 겨누는 동안(ms) */
@@ -91,26 +91,34 @@ const TIE_BLOWS: Record<string, Blow> = { spider: 'web', snapper: 'lash', treant
 const WEAVERS = ['spider', 'broodmother'];
 const tieOf = (kind: string): Tie => (WEAVERS.includes(kind) ? 'web' : 'vine');
 /** 모두에게 하는 공격. 적지 않은 적은 땅을 울린다 */
-const WIDE_BLOWS: Record<string, 'scream' | 'venom' | 'spore' | 'cold' | keyof Scenes['wide'] | keyof Scenes['sweeps'] | keyof Scenes['spans'] | keyof Scenes['skies'] | keyof Scenes['starry'] | keyof Scenes['caveall'] | keyof Scenes['abyssall']> = { banshee: 'scream', drowned: 'cold', slime: 'venom', toad: 'venom', hydra: 'venom', fungus: 'spore', broodmother: 'web', moth: 'dust', treant: 'storm', harpy: 'shriek', harpyqueen: 'shriek', centipede: 'scythe', griffin: 'beat', prismslime: 'ooze', mirrorwraith: 'wail', lightserpent: 'tail', prismist: 'fan', mirrorwitch: 'mirrors', qilin: 'seven', stormmass: 'squall', skyray: 'drench', boltjelly: 'mesh', weeper: 'tears', chimera: 'spit', leviathan: 'deluge', ringeye: 'orbits', weigher: 'scales', cometbird: 'feathertail', whipspider: 'feelsweep', wormveil: 'glowfall', torchman: 'torchsea', bigshadow: 'shadowfall', mammoth: 'stomps', urchin: 'spinefield', netcaster: 'netfall', siren: 'lament', kraken: 'undertow' };
+const WIDE_BLOWS: Record<string, 'scream' | 'venom' | 'spore' | 'cold' | keyof Scenes['wide'] | keyof Scenes['sweeps'] | keyof Scenes['spans'] | keyof Scenes['skies'] | keyof Scenes['starry'] | keyof Scenes['caveall'] | keyof Scenes['abyssall'] | keyof Scenes['hellall']> = { banshee: 'scream', drowned: 'cold', slime: 'venom', toad: 'venom', hydra: 'venom', fungus: 'spore', broodmother: 'web', moth: 'dust', treant: 'storm', harpy: 'shriek', harpyqueen: 'shriek', centipede: 'scythe', griffin: 'beat', prismslime: 'ooze', mirrorwraith: 'wail', lightserpent: 'tail', prismist: 'fan', mirrorwitch: 'mirrors', qilin: 'seven', stormmass: 'squall', skyray: 'drench', boltjelly: 'mesh', weeper: 'tears', chimera: 'spit', leviathan: 'deluge', ringeye: 'orbits', weigher: 'scales', cometbird: 'feathertail', whipspider: 'feelsweep', wormveil: 'glowfall', torchman: 'torchsea', bigshadow: 'shadowfall', mammoth: 'stomps', urchin: 'spinefield', netcaster: 'netfall', siren: 'lament', kraken: 'undertow', chainbound: 'chainsweep', cauldron: 'scald', cerberus: 'houndfire', yama: 'leaves9' };
 /** 제 소리가 따로 있는 적의 공격 */
 const OWN_SOUNDS: Record<string, string> = { torchman: 'trip_torch', bigshadow: 'trip_wall', urchin: 'trip_spines' };
 /** 소리가 먼저 나고 그만큼(ms) 뒤에 맞는 공격: 소리 이름과, 한 사람(hit), 모두(all), 크게(big)의 때 */
-const LEADS: Record<string, { key: string; hit?: number; all?: number; big?: number }> = { angler: { key: 'trip_jaws', hit: 100, big: 100 }, armorshark: { key: 'trip_jaws', hit: 100, big: 100 }, netcaster: { key: 'trip_net', hit: 240, all: 240 }, siren: { key: 'trip_siren', all: 850, big: 850 }, kraken: { key: 'trip_tentacle', hit: 130, all: 130 } };
+const LEADS: Record<string, { key: string; hit?: number; all?: number; big?: number }> = { angler: { key: 'trip_jaws', hit: 100, big: 100 }, armorshark: { key: 'trip_jaws', hit: 100, big: 100 }, netcaster: { key: 'trip_net', hit: 240, all: 240 }, siren: { key: 'trip_siren', all: 850, big: 850 }, kraken: { key: 'trip_tentacle', hit: 130, all: 130 }, chainbound: { key: 'trip_chain', all: 320 }, cauldron: { key: 'trip_boil', all: 280 }, cerberus: { key: 'trip_maw', hit: 100 }, executioner: { key: 'trip_axe', big: 500 } };
 /** 다리가 솟았다가 내려치기까지, 물살이 당겨졌다가 쓸고 가기까지, 아귀의 등불만 남는 동안, 쓰러진 몸이 어둠에 잠기는 동안, 군주가 가라앉는 동안(ms) */
 const SLAM_MS = 800;
 const DRAWN_MS = 340;
 const LURE_MS = 420;
 const DROWN_MS = 720;
 const FOUNDER_MS = 1500;
+/** 쇠도장이 떨어지기까지, 군주의 판결봉이 내려오기까지, 낙인이 눌리기까지, 몸이 타서 재가 되는 동안, 군주가 무너지는 동안(ms) */
+const SEAL_MS = 300;
+const GAVEL_MS = 800;
+/** 찍힌 도장이 금이 가며 부서지기까지(ms) */
+const SHATTER_MS = 250;
+const SEAR_MS = 190;
+const ASH_MS = 640;
+const RUIN_MS = 1700;
 /** 번개가 실린 공격만 다른 적 */
 const VOLT_BLOWS: Record<string, keyof Scenes['skies']> = { chimera: 'roar' };
-const BLOW_SOUNDS: Record<Blow, SfxKey> = { bite: 'foe_bite', claw: 'foe_slash', blade: 'foe_slash', smash: 'foe_smash', shot: 'foe_shot', sting: 'foe_shot', charge: 'foe_smash', web: 'foe_shot', fang: 'foe_bite', maul: 'foe_slash', dust: 'foe_all', snap: 'foe_bite', lash: 'foe_slash', talon: 'foe_slash', swoop: 'foe_smash', jab: 'foe_shot', gore: 'foe_smash', hex: 'foe_shot', stab: 'foe_shot', reap: 'foe_slash', briar: 'foe_smash', arm: 'foe_smash', uproot: 'foe_smash', rip: 'foe_slash', dive: 'foe_smash', flock: 'foe_shot', butt: 'foe_smash', ram: 'foe_smash', slam: 'foe_smash', jaws: 'foe_bite', hook: 'foe_slash', bolt: 'foe_shot', snipe: 'foe_shot', twist: 'foe_shot', pillar: 'foe_smash', monolith: 'foe_smash', skyfall: 'foe_smash', glob: 'foe_smash', stinger: 'foe_bite', cross: 'foe_slash', scrape: 'foe_slash', lunge: 'foe_slash', squeeze: 'foe_bite', lamp: 'foe_smash', ray: 'foe_shot', glare: 'foe_shot', stare: 'foe_shot', quills: 'foe_shot', mallet: 'foe_smash', toll: 'foe_smash', shardfan: 'foe_shot', mirrorfall: 'foe_smash', hoof: 'foe_smash', pour: 'foe_smash', fist: 'foe_smash', whisk: 'foe_slash', tendril: 'foe_shot', gulp: 'foe_bite', rend: 'foe_slash', pounce: 'foe_smash', snip: 'foe_slash', jet: 'foe_shot', joust: 'foe_shot', club: 'foe_smash', column: 'foe_smash', crush: 'foe_smash', heads: 'foe_bite', devour: 'foe_bite', surge: 'foe_smash', gnaw: 'foe_bite', prowl: 'foe_slash', ambush: 'foe_smash', clamp: 'foe_bite', gaze: 'foe_shot', harpoon: 'foe_shot', sandfall: 'foe_shot', starbolt: 'foe_shot', pestle: 'foe_smash', moonfall: 'foe_smash', weight: 'foe_smash', gearfist: 'foe_smash', orbitcrush: 'foe_smash', twinblade: 'foe_slash', arrows: 'foe_shot', greatarrow: 'foe_smash', gills: 'foe_bite', kicks: 'foe_slash', feelers: 'foe_slash', digs: 'foe_slash', beaks: 'foe_bite', bulwark: 'foe_smash', snags: 'foe_shot', horns: 'foe_smash', stampede: 'foe_smash', clayfist: 'foe_smash', torchswing: 'foe_slash', chant: 'foe_shot', sabers: 'foe_bite', saberleap: 'foe_smash', wallspear: 'foe_shot', greatspear: 'foe_smash', tusks: 'foe_smash', trample: 'foe_smash', nibble: 'foe_bite', lureswallow: 'foe_bite', platecrush: 'foe_smash', clubs: 'foe_smash', shellspin: 'foe_smash', spikejab: 'foe_shot', finlash: 'foe_slash', lanceride: 'foe_shot', cutlass: 'foe_slash', netthrow: 'foe_shot', tidebolt: 'foe_shot', songlance: 'foe_shot', highnote: 'foe_shot', sharkbite: 'foe_bite', sharkram: 'foe_smash', armlash: 'foe_smash', armslam: 'foe_smash' };
+const BLOW_SOUNDS: Record<Blow, SfxKey> = { bite: 'foe_bite', claw: 'foe_slash', blade: 'foe_slash', smash: 'foe_smash', shot: 'foe_shot', sting: 'foe_shot', charge: 'foe_smash', web: 'foe_shot', fang: 'foe_bite', maul: 'foe_slash', dust: 'foe_all', snap: 'foe_bite', lash: 'foe_slash', talon: 'foe_slash', swoop: 'foe_smash', jab: 'foe_shot', gore: 'foe_smash', hex: 'foe_shot', stab: 'foe_shot', reap: 'foe_slash', briar: 'foe_smash', arm: 'foe_smash', uproot: 'foe_smash', rip: 'foe_slash', dive: 'foe_smash', flock: 'foe_shot', butt: 'foe_smash', ram: 'foe_smash', slam: 'foe_smash', jaws: 'foe_bite', hook: 'foe_slash', bolt: 'foe_shot', snipe: 'foe_shot', twist: 'foe_shot', pillar: 'foe_smash', monolith: 'foe_smash', skyfall: 'foe_smash', glob: 'foe_smash', stinger: 'foe_bite', cross: 'foe_slash', scrape: 'foe_slash', lunge: 'foe_slash', squeeze: 'foe_bite', lamp: 'foe_smash', ray: 'foe_shot', glare: 'foe_shot', stare: 'foe_shot', quills: 'foe_shot', mallet: 'foe_smash', toll: 'foe_smash', shardfan: 'foe_shot', mirrorfall: 'foe_smash', hoof: 'foe_smash', pour: 'foe_smash', fist: 'foe_smash', whisk: 'foe_slash', tendril: 'foe_shot', gulp: 'foe_bite', rend: 'foe_slash', pounce: 'foe_smash', snip: 'foe_slash', jet: 'foe_shot', joust: 'foe_shot', club: 'foe_smash', column: 'foe_smash', crush: 'foe_smash', heads: 'foe_bite', devour: 'foe_bite', surge: 'foe_smash', gnaw: 'foe_bite', prowl: 'foe_slash', ambush: 'foe_smash', clamp: 'foe_bite', gaze: 'foe_shot', harpoon: 'foe_shot', sandfall: 'foe_shot', starbolt: 'foe_shot', pestle: 'foe_smash', moonfall: 'foe_smash', weight: 'foe_smash', gearfist: 'foe_smash', orbitcrush: 'foe_smash', twinblade: 'foe_slash', arrows: 'foe_shot', greatarrow: 'foe_smash', gills: 'foe_bite', kicks: 'foe_slash', feelers: 'foe_slash', digs: 'foe_slash', beaks: 'foe_bite', bulwark: 'foe_smash', snags: 'foe_shot', horns: 'foe_smash', stampede: 'foe_smash', clayfist: 'foe_smash', torchswing: 'foe_slash', chant: 'foe_shot', sabers: 'foe_bite', saberleap: 'foe_smash', wallspear: 'foe_shot', greatspear: 'foe_smash', tusks: 'foe_smash', trample: 'foe_smash', nibble: 'foe_bite', lureswallow: 'foe_bite', platecrush: 'foe_smash', clubs: 'foe_smash', shellspin: 'foe_smash', spikejab: 'foe_shot', finlash: 'foe_slash', lanceride: 'foe_shot', cutlass: 'foe_slash', netthrow: 'foe_shot', tidebolt: 'foe_shot', songlance: 'foe_shot', highnote: 'foe_shot', sharkbite: 'foe_bite', sharkram: 'foe_smash', armlash: 'foe_smash', armslam: 'foe_smash', pecks: 'foe_bite', spits: 'foe_shot', keyclub: 'foe_smash', chaintie: 'foe_slash', boulder: 'foe_smash', bonehail: 'foe_shot', ironcut: 'foe_slash', neckfire: 'foe_smash', strikeout: 'foe_slash', hemcut: 'foe_slash', maws: 'foe_bite', axecut: 'foe_smash', axefall: 'foe_smash', gavelhit: 'foe_smash', gavelcrush: 'foe_smash' };
 /** 이 전투에서만 더 읽는 그림: 묶는 적이 있으면 감기는 것, 가시를 세우는 적이 있으면 가시, 껍질을 두르는 적이 있으면 돌을 두른 몸, 겹빛이 있으면 그 표식과 유리판, 낙뢰가 치면 그 표식과 먹구름 */
 export const extras = (R: TripRun) => {
   const { foes } = R.fight!;
   const moves = foes.flatMap((f) => R.rules.foes[f.kind].moves);
   const veils = foes.some((f) => f.veil) || moves.some((m) => m.t === 'veil');
-  return [...(R.glow(0) ? ['marks-prism', ...(veils ? ['panes'] : [])] : []), ...(R.storm() ? ['marks-cloud', 'gloom', ...foes.filter((e) => Art.veins[e.kind]).map((e) => `volt-${e.kind}`)] : []), ...(R.sky() ? ['marks-star', 'starfall', 'dial', ...foes.flatMap((e) => (Art.archer[e.kind] ? ['body', 'cape', 'tail'].map((n) => `${e.kind}-${n}`) : []))] : []), ...(R.echo() ? ['marks-cave', 'echoring', ...foes.flatMap((e) => (Art.tusked[e.kind] ? ['body', 'head', 'glow'].map((n) => `${e.kind}-${n}`) : []))] : []), ...(R.press() ? ['marks-abyss', ...foes.flatMap((e) => (Art.armed[e.kind] ? ['body', 'arms'].map((n) => `${e.kind}-${n}`) : []))] : []), ...(moves.some((m) => m.bind) ? ['snare'] : []), ...(moves.some((m) => m.t === 'thorn') ? ['briar'] : []), ...new Set(foes.filter((f) => R.rules.foes[f.kind].crust).map((f) => `foe-${f.kind}-crust`)), ...new Set(foes.filter((f) => Art.prone[f.kind]).map((f) => `fell-${f.kind}`))];
+  return [...(R.glow(0) ? ['marks-prism', ...(veils ? ['panes'] : [])] : []), ...(R.storm() ? ['marks-cloud', 'gloom', ...foes.filter((e) => Art.veins[e.kind]).map((e) => `volt-${e.kind}`)] : []), ...(R.sky() ? ['marks-star', 'starfall', 'dial', ...foes.flatMap((e) => (Art.archer[e.kind] ? ['body', 'cape', 'tail'].map((n) => `${e.kind}-${n}`) : []))] : []), ...(R.echo() ? ['marks-cave', 'echoring', ...foes.flatMap((e) => (Art.tusked[e.kind] ? ['body', 'head', 'glow'].map((n) => `${e.kind}-${n}`) : []))] : []), ...(R.press() ? ['marks-abyss', ...foes.flatMap((e) => (Art.armed[e.kind] ? ['body', 'arms'].map((n) => `${e.kind}-${n}`) : []))] : []), ...(R.brand() ? ['marks-hell', 'brand'] : []), ...(moves.some((m) => m.bind) ? ['snare'] : []), ...(moves.some((m) => m.t === 'thorn') ? ['briar'] : []), ...new Set(foes.filter((f) => R.rules.foes[f.kind].crust).map((f) => `foe-${f.kind}-crust`)), ...new Set(foes.filter((f) => Art.prone[f.kind]).map((f) => `fell-${f.kind}`))];
 };
 /** 몸이 번쩍이는 것은 1초에 세 번을 넘지 않는다(눈 보호) */
 const BLINK_MS = 340;
@@ -164,6 +172,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const caves = !!R.echo();
   /** 수압이 있는 판. 수압을 더 올리는 적도 여기에만 있다 */
   const sea = !!R.press();
+  /** 낙인이 찍히는 판. 낙인 찍힌 사람만 치는 판결도 여기에만 있다 */
+  const court = !!R.brand();
   const painted = (i: number) => caves && Art.painted.includes(f0.foes[i].kind);
   const liftOf = (i: number) => (sky && kindOf(i).fly ? (Art.lift[f0.foes[i].kind] ?? 0.15) : 0);
   const [ties, barbs] = ['snare', 'briar'].map((n) => extras(R).includes(n));
@@ -291,13 +301,18 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     // 번개는 맞을 사람이 젖은 것까지 센다
     const n = sky && R.wind()?.now === 'head' ? `<span class="gusty">${R.power(foe)}</span>` : storm && (m.t === 'hit' || m.t === 'big') ? R.power(foe, aimAt(foe)) : R.power(foe);
     if (m.t === 'echo') return [`cv-plan${m.as === 'big' ? ' cv-deep' : ''}`, blot(2), `${GLYPH.twice}<b>${n}${(m.hits ?? 1) > 1 ? `×${m.hits}` : ''}</b>${m.as === 'all' ? '<b class="every">모두</b>' : face(aimAt(foe))}`];
+    if (court) {
+      // 판결은 낙인 찍힌 사람만 친다(앞에 선 사람이 있어도). 낙인이 없으면 빗나갈 봉이 옅게 보인다
+      if (m.t === 'verdict') return ['big jd-plan', `${blot(2, '#5a0d18')}${blot(0)}`, `<span class="blow">${GLYPH.gavel}<b>${n}</b>${face(foe.at!)}</span>${pips(foe.brk, m.brk ?? 0)}`];
+      if (m.t === 'still' && kindOf(R.fight!.foes.indexOf(foe)).moves[foe.move]?.t === 'verdict') return ['soft lone jd-void', blot(2), GLYPH.gavel];
+    }
     if (m.t === 'deepen') return ['soft lone ab-plan', blot(2), GLYPH.deepen];
     if (m.t === 'discharge') return ['big flood', `${blot(2, '#1d2f8c')}${blot(0)}`, `<span class="blow">${GLYPH.discharge}<b>${n}</b></span>`];
     if (m.t === 'comet') return ['soft fallen', blot(2), `${GLYPH.comet}<b>${n}</b>`];
     if (m.t === 'rewind') return ['wound', blot(2), `<span class="blow">${GLYPH[m.ally ? 'hour' : 'rewind']}</span>${brks(foe)}`];
     if (m.t === 'rain') return ['soft lone', blot(2), `${GLYPH.rain}${m.all ? '<b class="every">모두</b>' : ''}`];
     if (m.t === 'drum') return ['soft', blot(2), `${GLYPH.drum}<b>+${m.n}</b>`];
-    if ((storm || star || caves || sea) && m.t === 'mend' && m.all) return ['soft', blot(2), `${GLYPH.mend}<b>+${m.n}</b><b class="every">모두</b>`];
+    if ((storm || star || caves || sea || court) && m.t === 'mend' && m.all) return ['soft', blot(2), `${GLYPH.mend}<b>+${m.n}</b><b class="every">모두</b>`];
     // 막지 못하면 쌓이는 독, 빠지는 힘, 묶임
     const ail = (['poison', 'sap', 'bind', 'wet', 'volt'] as const).map((k) => (m[k] ? `<span class="ail w-${k}">${GLYPH[k]}</span>` : '')).join('');
     if (m.t === 'big') return ['big', `${blot(2, 'var(--clot)')}${blot(0)}`, `<span class="blow">${GLYPH.big}<b>${n}</b>${ail}${face(aimAt(foe))}</span>${prism || (storm && R.charge(R.fight!.foes.indexOf(foe))) ? '' : m.brk || !sky ? pips(foe.brk, m.brk ?? 0) : ''}`];
@@ -310,7 +325,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 이 사람이 이번에 잃을 체력: 방패를 뺀 피해와 차례 끝에 닳을 독 */
   function coming(id: string) {
-    if (storm || star || caves || sea) return ahead.get(id) ?? 0;
+    if (storm || star || caves || sea || court) return ahead.get(id) ?? 0;
     let { shield, poison = 0 } = hero(id);
     let n = 0;
     for (const i of R.foes()) {
@@ -384,7 +399,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 고른 명령으로 노린 적에게 들어갈 피해(방패를 뺀 값)와, 그것으로 떨어지거나 깨지는지 */
   function deals() {
-    if (!sky && !prism && !storm && !star && !caves && !sea) return;
+    if (!sky && !prism && !storm && !star && !caves && !sea && !court) return;
     const id = theirs || R.over || !cur ? '' : skillsOf(cur)[eyed];
     const k = id && R.canUse(id) ? R.skill(id) : null;
     const live = R.foes();
@@ -398,15 +413,81 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (to.includes(i)) {
         const { hits, fall, crack, flash, unveil, cut, split, fill, full } = R.strike(id, i);
         const brim = full && !R.charge(i)?.full;
-        html = `−${Math.max(0, hits.reduce((a, n) => a + n, flash) - R.fight!.foes[i].shield)}${fall ? GLYPH.fall : ''}${crack ? GLYPH.crack : ''}${flash ? GLYPH.flash : ''}${unveil ? GLYPH.unveil : ''}${(prism || storm || caves || sea) && cut ? GLYPH.brk : ''}${split ? GLYPH.split : ''}${brim ? GLYPH.discharge : ''}`;
-        flag($('.deal', b), 'sure', fall || crack || flash || unveil || split || brim || ((prism || storm || caves || sea) && cut));
-        if (caves || sea) flag($('.deal', b), 'fatal', hits.reduce((a, n) => a + n, 0) - R.fight!.foes[i].shield >= R.fight!.foes[i].hp);
+        html = `−${Math.max(0, hits.reduce((a, n) => a + n, flash) - R.fight!.foes[i].shield)}${fall ? GLYPH.fall : ''}${crack ? GLYPH.crack : ''}${flash ? GLYPH.flash : ''}${unveil ? GLYPH.unveil : ''}${(prism || storm || caves || sea || court) && cut ? GLYPH.brk : ''}${split ? GLYPH.split : ''}${brim ? GLYPH.discharge : ''}`;
+        flag($('.deal', b), 'sure', fall || crack || flash || unveil || split || brim || ((prism || storm || caves || sea || court) && cut));
+        if (caves || sea || court) flag($('.deal', b), 'fatal', hits.reduce((a, n) => a + n, 0) - R.fight!.foes[i].shield >= R.fight!.foes[i].hp);
         if (storm) $$('.vt', planOf(i)).forEach((c, n) => flag(c, 'soon', n >= cells[i] && n < cells[i] + fill));
       } else if (storm) $$('.vt.soon', planOf(i)).forEach((c) => c.classList.remove('soon'));
       set($('.deal', b), html);
     });
     if (storm) drawOmen(id);
     if (caves) drawEcho();
+    if (court) drawBrand();
+  }
+  // ── 낙인: 찍힌 사람(jd-hot), 지금 마치면 찍힐 사람(jd-due), 가리킨 명령을 쓰면 찍힐 사람(jd-may) ──
+  /** 가리킨 명령. 없으면 -1(eyed는 가리키지 않아도 공격이다) */
+  let pointed = -1;
+  function drawBrand(turned = false) {
+    // 적의 차례에는 판이 이미 다음 차례라, brand 사건에서만 다시 그린다
+    if (!court || (theirs && !turned)) return;
+    const b = R.over ? null : R.brand();
+    const id = turned ? '' : pending && !pending.item ? pending.id : ((pointed >= 0 && cur && skillsOf(cur)[pointed]) || '');
+    const may = b && id && R.canUse(id) ? R.brands(id, takes(id)) : null;
+    const next = turned ? null : b?.next;
+    const moved = !!may?.who && may.who !== next;
+    mates.forEach((m) => {
+      const h = m.dataset.hero!;
+      flag(m, 'jd-hot', b?.now === h);
+      flag(m, 'jd-due', next === h && !moved);
+      flag(m, 'jd-was', next === h && moved);
+      flag(m, 'jd-may', moved && may!.who === h);
+      flag(m, 'jd-maybe', moved && !may!.sure);
+      set($('.jd-dealt', m), !turned && b?.dealt[h] ? `${ink('slash', 1, '', 'jd-cut1')}${b.dealt[h]}` : '');
+      flag(m, 'jd-sum', !turned && b?.dealt[h]);
+    });
+  }
+  /** 판결의 획: 판결을 준비한 적의 할 일에서 낙인 찍힌 사람까지 곧게 */
+  const lines = new Map<number, HTMLElement>();
+  const EMBERS = [4, 9, 13, 19, 24, 77, 82, 88, 92, 96].map((x, n) => `<b style="left:${x}%;top:${[18, 74, 40, 88, 26, 70, 12, 56, 84, 30][n]}%;--z:${[5, 3, 4, 3, 3, 3, 4, 5, 3, 4][n]}px"></b>`).join('');
+  function unline(i: number) {
+    const l = lines.get(i);
+    if (!l) return;
+    lines.delete(i);
+    if (hurry) return l.remove();
+    l.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = () => l.remove();
+  }
+  /** 움직임을 뺀 제자리에서 얼굴 칸의 위쪽 가운데(아래 칸은 들어올 때 미끄러져 올라온다) */
+  function headOf(m: HTMLElement): [number, number] {
+    let [x, y] = [m.offsetWidth / 2, m.offsetHeight * 0.08];
+    for (let e: HTMLElement | null = m; e && e !== app; e = e.offsetParent as HTMLElement | null) {
+      x += e.offsetLeft;
+      y += e.offsetTop;
+    }
+    return [x, y];
+  }
+  function drawLines() {
+    if (!court || theirs) return;
+    foes.forEach((_, i) => {
+      const e = R.fight!.foes[i];
+      const m = mates.find((x) => x.dataset.hero === e.at);
+      if (R.over || !alive(i) || e.broken || R.moveOf(e).t !== 'verdict' || !m) return unline(i);
+      const a = boxOf(planOf(i));
+      if (!a.h) return;
+      const [x0, y0] = [a.x, a.y + a.h * 0.5];
+      const [x1, y1] = headOf(m).map((v, k) => v - (k ? 14 : 0));
+      let l = lines.get(i);
+      const fresh1 = !l;
+      if (!l) {
+        l = document.createElement('i');
+        l.className = 'jd-line';
+        // 거친 붓 획 두 가닥과 거기 묻은 불티
+        l.innerHTML = `${ink('claw', i, '--c:#8e1424', 'jd-under')}${ink('stroke', i + 1, '--c:#c62437')}${ink('claw', i + 1, '--c:#ff9d80', 'jd-spine')}${EMBERS}`;
+        $('.jd-lines').append(l);
+        lines.set(i, l);
+      }
+      l.style.cssText = `left:${Math.round(x0)}px;top:${Math.round(y0)}px;width:${Math.round(Math.hypot(x1 - x0, y1 - y0))}px;rotate:${Math.atan2(y1 - y0, x1 - x0).toFixed(3)}rad`;
+      if (fresh1 && !hurry) l.querySelectorAll('.k').forEach((k) => paint(k, 240));
+    });
   }
   // ── 메아리: 마지막 명령이 울릴 곳과 숫자. 지금 차례를 마치면 울릴 것 하나만 보인다. 고르는 명령이 울릴 양은 명령 단추에 있다 ──
   type Heard = NonNullable<NonNullable<ReturnType<TripRun['echo']>>['last']>;
@@ -571,9 +652,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const twin = (i: number) => prism && kindOf(i).split && f0.foes.some((e, k) => k < i && e.kind === f0.foes[i].kind);
   const lordly = (i: number) => boss && i === chief;
   const TILT = [-1.1, 0.8, 0.7, -1];
-  const standing = (e: TripFoe, i: number) => `<div class="foe ${wets0[i] ? 'wade' : Art.hover[e.kind] ? 'hover' : ''}${boss && i !== chief ? ' kin' : ''}${twin(i) ? ' twin' : ''}${spined && i === chief ? ' swim' : ''}${rider && i === chief ? ' rider' : ''}${tusked && i === chief ? ' cv-lord' : ''}${armed && i === chief ? ' ab-lord' : ''}" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}${wets0[i] ? water(i) : ''}${steps(i)}<div class="art">${dial}${ghosted(i)}${briar(i)[0]}${glass(0, 2, 'back')}<div class="body" style="animation-delay:${i * -0.9}s">${limp(e.kind)}${limbs(i, 0)}<img src="${src((rider || tusked || armed) && i === chief ? `${e.kind}-body` : `foe-${e.kind}`)}" alt="" draggable="false">${limbs(i, 1)}${cloth(i)}${trunk(i)}${splits(i)}${husk(i)}${seam(i)}${horns(i)}${damp(i)}<i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil flare" style="${mask(`foe-${e.kind}`)}"></i>${prone(e.kind)}</div>${briar(i)[1]}${glass(2, 6, 'front')}${orbs()}<div class="spot"></div></div>${wets0[i] ? shore(i) : ''}${sky || prism || storm || star || caves || sea ? '<div class="deal"></div>' : ''}${caves ? '<div class="cv-say"></div>' : ''}${storm || star ? '<div class="rebound"></div>' : ''}${lordly(i) ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`;
-  screen.innerHTML = `<section class="fight ${boss ? 'boss' : elite ? 'elite' : ''}${wood ? ' deep' : ''}${sky ? ' sky' : ''}${prism ? ' prism' : ''}${storm ? ' storm' : ''}${star ? ' star' : ''}${caves ? ' caves' : ''}${sea ? ' seabed' : ''}"${prism ? ` style="--img-prism:url(${src('marks-prism')})"` : storm ? ` style="--img-cloud:url(${src('marks-cloud')})"` : star ? ` style="--img-star:url(${src('marks-star')})"` : caves ? ` style="--img-cave:url(${src('marks-cave')})"` : sea ? ` style="--img-abyss:url(${src('marks-abyss')})"` : ''}><div class="field">${HEAVEN}${DEPTHS}${sky ? `<div class="breeze" aria-hidden="true">${'<i></i>'.repeat(7)}</div>` : ''}<div class="dark"></div>${f0.foes.map(standing).join('')}</div>${boss ? LORD_BAR : ''}
-    <div class="hud">${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bust(h.id)}<i class="tint"></i><i class="tint venom"></i>${storm ? '<i class="damp"></i>' : ''}</span>${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm">${name(h.id)}</span>${prism ? `<i class="lamp l${i}">${GLYPH[`light${i}`]}</i>` : ''}${nimbus}${caves ? `<i class="cv-face" style="background-image:url(${src('echoring')})"></i><span class="cv-gain"></span>` : ''}<span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}</div>
+  const standing = (e: TripFoe, i: number) => `<div class="foe ${wets0[i] ? 'wade' : Art.hover[e.kind] ? 'hover' : ''}${boss && i !== chief ? ' kin' : ''}${twin(i) ? ' twin' : ''}${spined && i === chief ? ' swim' : ''}${rider && i === chief ? ' rider' : ''}${tusked && i === chief ? ' cv-lord' : ''}${armed && i === chief ? ' ab-lord' : ''}" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}${wets0[i] ? water(i) : ''}${steps(i)}<div class="art">${dial}${ghosted(i)}${briar(i)[0]}${glass(0, 2, 'back')}<div class="body" style="animation-delay:${i * -0.9}s">${limp(e.kind)}${limbs(i, 0)}<img src="${src((rider || tusked || armed) && i === chief ? `${e.kind}-body` : `foe-${e.kind}`)}" alt="" draggable="false">${limbs(i, 1)}${cloth(i)}${trunk(i)}${splits(i)}${husk(i)}${seam(i)}${horns(i)}${damp(i)}<i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil flare" style="${mask(`foe-${e.kind}`)}"></i>${prone(e.kind)}</div>${briar(i)[1]}${glass(2, 6, 'front')}${orbs()}<div class="spot"></div></div>${wets0[i] ? shore(i) : ''}${sky || prism || storm || star || caves || sea || court ? '<div class="deal"></div>' : ''}${caves ? '<div class="cv-say"></div>' : ''}${storm || star ? '<div class="rebound"></div>' : ''}${lordly(i) ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`;
+  screen.innerHTML = `<section class="fight ${boss ? 'boss' : elite ? 'elite' : ''}${wood ? ' deep' : ''}${sky ? ' sky' : ''}${prism ? ' prism' : ''}${storm ? ' storm' : ''}${star ? ' star' : ''}${caves ? ' caves' : ''}${sea ? ' seabed' : ''}${court ? ' court' : ''}"${prism ? ` style="--img-prism:url(${src('marks-prism')})"` : storm ? ` style="--img-cloud:url(${src('marks-cloud')})"` : star ? ` style="--img-star:url(${src('marks-star')})"` : caves ? ` style="--img-cave:url(${src('marks-cave')})"` : sea ? ` style="--img-abyss:url(${src('marks-abyss')})"` : court ? ` style="--img-hell:url(${src('marks-hell')});--img-brand:url(${src('brand')})"` : ''}><div class="field">${HEAVEN}${DEPTHS}${sky ? `<div class="breeze" aria-hidden="true">${'<i></i>'.repeat(7)}</div>` : ''}<div class="dark"></div>${court ? '<div class="jd-lines" aria-hidden="true"></div>' : ''}${f0.foes.map(standing).join('')}</div>${boss ? LORD_BAR : ''}
+    <div class="hud">${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bust(h.id)}<i class="tint"></i><i class="tint venom"></i>${storm ? '<i class="damp"></i>' : ''}</span>${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm">${name(h.id)}</span>${prism ? `<i class="lamp l${i}">${GLYPH[`light${i}`]}</i>` : ''}${nimbus}${caves ? `<i class="cv-face" style="background-image:url(${src('echoring')})"></i><span class="cv-gain"></span>` : ''}${court ? '<i class="jd-mark"></i><i class="jd-stamp"></i><span class="jd-dealt"></span>' : ''}<span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}</div>
       <div class="en" role="status"><b></b><span></span>${sky ? `<i class="winds"><i>${GLYPH.wind}</i><i class="next">${GLYPH.wind}</i></i>` : ''}</div>
       <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
       <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>
@@ -645,10 +726,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 우리 차례에 떨어지거나 깨지거나 쓰러지면 다른 적의 할 일과 다음 바람이 바로 바뀐다. 적의 차례에는 판이 이미 다음 차례라 끝나고 그린다 */
   function reread(but: number) {
-    if ((!sky && !prism && !storm && !star && !caves && !sea) || theirs) return;
+    if ((!sky && !prism && !storm && !star && !caves && !sea && !court) || theirs) return;
     drawWind();
     drawPress();
     foes.forEach((_, i) => i !== but && alive(i) && drawPlan(i));
+    drawLines();
   }
 
   /** 고른 사람, 명령, 기력. 고른 것을 낸 때 바로 바뀐다 */
@@ -688,10 +770,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const can = !off && R.canUse(id);
       const v = numbers(id, hero(cur).boost, sky || sea);
       const back1 = caves && can ? R.echoes(id, takes(id)) : null;
-      const rest = v.all + v.rest + (back1 ? `<span class="w cv-w">${GLYPH.echo}<b>${said(back1)}</b></span>` : '') + (storm && !off && !R.storm()!.bolt?.held && guards(id) ? `<span class="w w-back">${GLYPH.back}<b>${R.storm()!.bolt!.back}</b></span>` : '');
+      const mark1 = court && can ? R.brands(id, takes(id)) : null;
+      const rest = v.all + v.rest + (mark1?.who && mark1.who !== R.brand()!.next ? `<span class="w jd-w${mark1.sure ? '' : ' jd-dim'}">${GLYPH.stamp}${face(mark1.who)}</span>` : '') + (back1 ? `<span class="w cv-w">${GLYPH.echo}<b>${said(back1)}</b></span>` : '') + (storm && !off && !R.storm()!.bolt?.held && guards(id) ? `<span class="w w-back">${GLYPH.back}<b>${R.storm()!.bolt!.back}</b></span>` : '');
       set($('.c', b), `${icon(id)}<b>${COMMANDS[i]}<span class="cost" aria-label="기력 ${k.cost}">${ink('tick').repeat(k.cost - (hero(cur).bound ? 1 : 0))}${hero(cur).bound ? ink('tick', 0, '--c:#f2fbff', 'more') : ''}</span></b><small>${k.name}</small><span class="v">${v.main}${rest && `<span class="r">${rest}</span>`}</span>`);
       flag(b, 'no', !can);
       b.setAttribute('aria-disabled', String(!can));
+      if (court) flag(b, 'jd-marks', mark1?.who && mark1.who !== R.brand()!.next);
       if (star) flag(b, 'starry', can && R.lights(id));
       flag(b, 'on', pending?.id === id);
     });
@@ -751,7 +835,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       foresee();
       drawSky();
     }
-    if (caves || sea) foresee();
+    if (caves || sea || court) foresee();
     drawPress();
     foes.forEach((b, i) => {
       const e = f.foes[i];
@@ -805,9 +889,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     });
     spikes();
     if (prism) badges();
-    if (!sky && !prism && !storm && !star && !caves && !sea) return;
+    if (!sky && !prism && !storm && !star && !caves && !sea && !court) return;
     drawWind();
     deals();
+    drawLines();
   }
   // ── 하늘: 별자리와 떨어지는 별 ──
   const [signEl, cometEl, dueEl, gloam] = star ? ['.sign', '.comet', '.omened-by', '.gloam'].map((q) => $(q, field)) : [];
@@ -988,6 +1073,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 서 있는 적들. 쓰러져도 남은 적은 자리를 지키고, 갈라질 때만 다시 선다(겹빛이 있는 판만) */
   let seats = f0.foes.map((_, i) => i).filter((i) => alive(i));
   function size() {
+    // 적과 할 일이 새 자리에 선 다음에 획을 다시 잇는다
+    if (court) queueMicrotask(drawLines);
     vfx?.size(app.clientWidth, app.clientHeight);
     const W = app.clientWidth;
     const all = app.clientHeight;
@@ -1091,6 +1178,22 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       p.style.top = tall || low1 ? '' : '66px';
       return;
     }
+    if (boss && court && Art.seated[f0.foes[chief].kind]) {
+      // 얼굴과 판결봉이 늘 화면 안에 들고, 좁은 화면에서는 뒤에 쌓인 장부만 좌우 끝을 넘어간다
+      const low1 = all < 500;
+      const [aw, ah] = art[chief];
+      const [a, b] = Art.seated[f0.foes[chief].kind];
+      const top0 = low1 ? 10 : tall ? 168 : 74;
+      const foot = low1 ? 2 : tall ? 8 : 12;
+      const h = Math.min(ah, H - top0 - foot, (((tall ? 0.97 : 0.98) * W) / ((tall ? b - a : 100) / 100)) * (ah / aw));
+      const wide = (h * aw) / ah;
+      const mid = wide <= W ? (low1 ? 0.56 : 0.5) : 0.5 + ((50 - (a + b) / 2) / 100) * (wide / W);
+      place(chief, h, mid, foot + Math.max(0, H - top0 - foot - h) * (tall ? 0.34 : 0.2));
+      const p = planOf(chief);
+      p.style.left = tall || low1 ? '' : `${Math.round(Math.min(W - 118, W * 0.5 + wide * 0.36))}px`;
+      p.style.top = tall || low1 ? '' : '66px';
+      return;
+    }
     if (boss && spined) {
       // 날개와 꼬리 끝까지 화면 안에 들고, 좁은 화면에서는 날개 끝만 조금 걸친다. 이름과 할 일 아래의 하늘에 떠 있다
       const low1 = all < 500;
@@ -1143,7 +1246,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const deep = f0.foes.some((_, i) => kindOf(i).moves.some((m) => m.t === 'big' || (m.t === 'rewind' && !m.ally)));
       return stand(W, H - (all < 500 ? 48 : tall ? 74 : 62) - (deep && all >= 500 ? (tall ? 12 : 28) : 0), tall, all < 500, art, place);
     }
-    if (prism || storm || caves || sea) return stand(W, H, tall, all < 500, art, place);
+    if (prism || storm || caves || sea || court) return stand(W, H, tall, all < 500, art, place);
     const n = elite ? 2 : f0.foes.length;
     const [mw, mh] = (tall ? TALL_ROOM : WIDE_ROOM)[n - 1];
     const fits = (i: number, a = mw, b = mh) => Math.min((a * W * art[i][1]) / art[i][0], (b * H) / (1 + liftOf(i)), art[i][1]);
@@ -1178,7 +1281,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
 
   /** 낙뢰가 치는 판에서 떠 있는 적이 들린 높이(그림 높이의 비율) */
-  const float = (i: number) => (storm || star || caves || sea ? (Art.hover[f0.foes[i].kind] ?? 0) : 0);
+  const float = (i: number) => (storm || star || caves || sea || court ? (Art.hover[f0.foes[i].kind] ?? 0) : 0);
   /** 겹빛이 있는 판과 낙뢰가 치는 판의 무리(셋까지는 다른 곳과 같은 자리, 갈라져 넷이 되면 넷의 자리) */
   function stand(W: number, H: number, tall: boolean, low1: boolean, art: (readonly number[])[], place: (i: number, h: number, x: number, lift: number) => void) {
     const n = Math.max(1, seats.length);
@@ -1283,7 +1386,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       // 몸이 겹친 자리에서는 누른 곳에서 몸 가운데가 가장 가까운 적을 고른다
       if (foe && at.closest('.art')) {
         const far = (f: HTMLElement) => {
-          const r = $(down(f) ? '.prone' : sky || storm || star || caves || sea ? '.body' : '.art', f).getBoundingClientRect();
+          const r = $(down(f) ? '.prone' : sky || storm || star || caves || sea || court ? '.body' : '.art', f).getBoundingClientRect();
           return Math.hypot((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
         };
         foe = foes.filter((f) => R.reach().includes(+f.dataset.foe!)).reduce((a, b) => (far(b) < far(a) ? b : a), foe);
@@ -1311,10 +1414,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     { signal: stop },
   );
   // 가리킨 명령마다 되받을 피해(가시)와 들어갈 피해(날기, 껍질)가 다르다
-  if (barbs || sky || prism || storm || star || caves || sea) {
+  if (barbs || sky || prism || storm || star || caves || sea || court) {
     const eye = (e: Event) => {
       const cmd = (e.target as Element).closest<HTMLElement>('.cmd');
       const n = +(cmd?.dataset.slot ?? 0);
+      const p = cmd ? n : -1;
+      if (p !== pointed) {
+        pointed = p;
+        drawBrand();
+      }
       if (n === eyed) return;
       eyed = n;
       if (!theirs) spikes();
@@ -1322,12 +1430,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     };
     for (const type of ['pointerover', 'pointerdown', 'focusin']) screen.addEventListener(type, eye, { signal: stop });
     // 손가락은 떼면 가리키는 것이 없다: 다음 사람은 공격부터 본다
-    if (sky || prism || storm || star || caves || sea)
+    if (sky || prism || storm || star || caves || sea || court)
       for (const type of ['pointerup', 'pointercancel'])
         root.addEventListener(
           type,
           (e) => {
-            if ((e as PointerEvent).pointerType !== 'touch' || !eyed) return;
+            if ((e as PointerEvent).pointerType !== 'touch') return;
+            if (pointed >= 0) {
+              pointed = -1;
+              drawBrand();
+            }
+            if (!eyed) return;
             eyed = 0;
             deals();
           },
@@ -1626,7 +1739,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const blow = (big && BIG_BLOWS[kind]) || (tie && TIE_BLOWS[kind]) || BLOWS[kind] || 'claw';
     const own = OWN_SOUNDS[kind];
     // 앞서 낸 소리가 있으면(lead) 다시 내지 않는다
-    const early = sea && !calm.matches && (LEADS[kind]?.[all ? 'all' : big ? 'big' : 'hit'] !== undefined || (!!armed && big));
+    const early = (sea || court) && !calm.matches && (LEADS[kind]?.[all ? 'all' : big ? 'big' : 'hit'] !== undefined || (!!armed && big));
     if (own && own in SFX) cue(own);
     else if (!hurry && !early && !(tusked && i === chief && (all || big))) play1(all ? 'foe_all' : BLOW_SOUNDS[blow]);
     const to = stage();
@@ -1640,6 +1753,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       else draw();
     } else if (sea && (all ? !!wide && wide in to.abyssall : blow in to.abyss)) {
       (all ? to.abyssall[wide as keyof Scenes['abyssall']] : to.abyss[blow as keyof Scenes['abyss']])(from, k, kind);
+    } else if (court && (all ? !!wide && wide in to.hellall : blow in to.hell)) {
+      (all ? to.hellall[wide as keyof Scenes['hellall']] : to.hell[blow as keyof Scenes['hell']])(from, k, kind);
     } else if (all) {
       if (wide === 'scream') to.foes.scream(from);
       else if (wide && wide in to.skies) to.skies[wide as keyof Scenes['skies']](from, k, kind);
@@ -1726,6 +1841,67 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     }
     lead(kind, how, big ? 250 : 170);
     return 0;
+  }
+  /** 소리가 먼저 나는 공격의 움츠림: 닿는 때까지의 시간. 따로 할 것이 없으면 0 */
+  function heft(i: number, all: boolean, big: boolean) {
+    const { kind } = f0.foes[i];
+    const how = all ? 'all' : big ? 'big' : 'hit';
+    const ms = LEADS[kind]?.[how];
+    if (ms === undefined) return 0;
+    lead(kind, how, ms);
+    const art = $('.art', foes[i]);
+    if (big) {
+      stage()?.judge.hurled(artBox(i), ms);
+      timed(art, [STILL, { transform: 'translateX(-4%) rotate(-7deg) scale(1.02)', offset: 0.24, easing: 'cubic-bezier(.7,0,.9,.4)' }, { transform: 'translate(3%, 3%) rotate(8deg) scale(1.08)', offset: 0.42 }, STILL], ms / 0.7);
+    } else if (all) timed(art, [STILL, { transform: 'translateY(3%) scale(1.05, .92)', offset: 0.36, easing: 'cubic-bezier(.7,0,.9,.4)' }, { transform: 'translateY(-4%) scale(1.02, 1.1)', offset: 0.56 }, STILL], ms / 0.52);
+    else timed(art, [STILL, { transform: 'translateY(9%) scale(1.24)', offset: 0.22, easing: 'cubic-bezier(.2,.8,.3,1)' }, { transform: 'translate(-3%, 10%) scale(1.28) rotate(-3deg)', offset: 0.36 }, { transform: 'translate(3%, 10%) scale(1.28) rotate(3deg)', offset: 0.56 }, { transform: 'translateY(11%) scale(1.32)', offset: 0.74 }, STILL], 560);
+    return ms;
+  }
+  /** 도장이 떨어질 가로 자리: 맞을 사람 쪽으로 치우친다 */
+  const sealAt = (id?: string) => {
+    const W = app.clientWidth;
+    return id ? W / 2 + (mateBox(id).x - W / 2) * 0.82 : W * 0.5;
+  };
+  /** 낙인 위에 도장이 찍힌다 */
+  function sealed(i: number, id: string) {
+    const to = stage();
+    if (!to) return false;
+    to.judge.lands(sealAt(id), true, lordly(i));
+    reddened = performance.now();
+    anim($('.hurt', top), [{ opacity: 1 }, { opacity: 0 }], 620);
+    return true;
+  }
+  /** 쓰러진 몸이 타서 재가 된다 */
+  async function ashes(i: number) {
+    const b = foes[i];
+    const what = Art.made[f0.foes[i].kind] ?? '';
+    if (!hurry) play1('trip_foe_die');
+    if (what) cue(`trip_${what}`);
+    stage()?.judge.ashed(artBox(i), what);
+    const s = i % 2 ? 1 : -1;
+    const a = timed($('.art', b), [STILL, { transform: `translateX(${s * 5}px) rotate(${s * 3}deg)`, opacity: 1, offset: 0.16 }, { transform: `translateY(5%) rotate(${s * 4}deg) scale(1, .95)`, opacity: 1, offset: 0.55 }, { transform: `translateY(12%) rotate(${s * 5}deg) scale(1.04, .8)`, opacity: 0 }], ASH_MS);
+    anim($('.body > .sil:not(.flare)', b), [{ opacity: 0, visibility: 'visible' }, { opacity: 0.9, visibility: 'visible', offset: 0.5 }, { opacity: 0.95, visibility: 'visible' }], ASH_MS + 60);
+    await wait(ASH_MS - 60);
+    if (a) void a.finished.then(() => a.cancel(), () => 0);
+  }
+  /** 군주가 힘을 잃고 주저앉으며 봉이 떨어지고, 쌓인 장부가 타오른 뒤 몸이 재로 무너진다 */
+  async function lordRuins(i: number) {
+    const b = foes[i];
+    const art = $('.art', b);
+    if (!hurry) play1('trip_lord_die');
+    anim($('.dark'), [{ opacity: 0 }, { opacity: 0.6, offset: 0.15 }, { opacity: 0.6, offset: 0.78 }, { opacity: 0 }], 520 + RUIN_MS);
+    b.classList.add('front');
+    timed(art, [STILL, ...[5, -6, 7, -6].map((x) => ({ transform: `translateX(${x}px)` })), { transform: 'translateY(3%) rotate(-1.6deg)' }], 460)?.effect!.updateTiming({ fill: 'forwards' });
+    await wait(460);
+    cue('trip_iron');
+    quake('big');
+    stage()?.judge.lordAshed(artBox(i), RUIN_MS);
+    const a = timed(art, [{ transform: 'translateY(3%) rotate(-1.6deg)', opacity: 1 }, { transform: 'translateY(6%) rotate(-2.4deg) scale(1.01, .97)', opacity: 1, offset: 0.55 }, { transform: 'translateY(18%) rotate(-3deg) scale(1.03, .82)', opacity: 0 }], RUIN_MS);
+    anim($('.body > .sil:not(.flare)', b), [{ opacity: 0, visibility: 'visible' }, { opacity: 0.88, visibility: 'visible', offset: 0.55 }, { opacity: 0.95, visibility: 'visible' }], RUIN_MS + 60);
+    await wait(RUIN_MS * 0.6);
+    quake('mid');
+    await wait(RUIN_MS * 0.4 - 40);
+    if (a) void a.finished.then(() => art.getAnimations().forEach((x) => x.cancel()), () => 0);
   }
   /** 쓰러진 몸이 어둠에 잠긴다: 무거운 것은 가라앉고 떠 있던 것은 떠오른다 */
   async function drowns(i: number) {
@@ -2078,10 +2254,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   async function arrive() {
     busy = theirs = true;
     cut.innerHTML = `${BANDS}<img class="big" src="${src(`foe-${f0.foes[chief].kind}`)}" alt=""><div class="txt"><b>${kindOf(chief).name}</b>${line ? `<div class="said">${face(line)}${R.line(line, 'boss')}</div>` : ''}</div>`;
-    cut.className = tusked ? 'on lord cv-cut' : armed ? 'on lord ab-cut' : sky || spined ? 'on lord broad' : rider ? 'on lord rider' : horned ? 'on lord horned' : kindOf(chief).heads ? 'on lord many' : kindOf(chief).root ? 'on lord vast' : 'on lord';
+    cut.className = tusked ? 'on lord cv-cut' : armed ? 'on lord ab-cut' : court ? 'on lord jd-cut' : sky || spined ? 'on lord broad' : rider ? 'on lord rider' : horned ? 'on lord horned' : kindOf(chief).heads ? 'on lord many' : kindOf(chief).root ? 'on lord vast' : 'on lord';
     await wait(1700);
     clearCut();
-    stage()?.enter(true);
+    stage()?.enter(true, court);
     punch(artBox(chief), 'lord', 0, 0);
     firstWind();
     if (star) rises();
@@ -2144,13 +2320,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     let all = 0;
     /** 우리에게 하는 기술의 장면이 이미 나왔다(보호막, 회복의 작은 효과를 겹치지 않는다) */
     let helped = false;
-    let swung: { i: number; big: boolean; all: boolean; n: number; of: number; again?: boolean } | null = null;
+    let swung: { i: number; big: boolean; all: boolean; n: number; of: number; again?: boolean; seal?: boolean } | null = null;
     /** 지금 울리는 메아리 */
     let rung: Extract<TripEvent, { e: 'echo' }> | null = null;
     let heavy = false;
     let raked = false;
     /** 모두를 치는 한 번의 충격: 피해가 한 순간에 나오게 다음 사람까지 기다리지 않는다 */
-    const atOnce = (next?: TripEvent) => (caves || sea) && !!swung?.all && /^(hurt|sap|down)$/.test(next?.e ?? '');
+    const atOnce = (next?: TripEvent) => (caves || sea || court) && !!swung?.all && /^(hurt|sap|down)$/.test(next?.e ?? '');
     let bigSwing = false;
     let fell = false;
     /** 머리가 여럿인 적이 여러 번 무는 중이면 몇 번째인지, 아니면 -1 */
@@ -2237,7 +2413,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
               cue('trip_crust');
             } else if (!hurry) play1(heavy || deep ? 'trip_hit_big' : 'trip_hit');
             // 맞는 순간 번쩍이고, 밀린 채로 잠깐 멈췄다가 돌아온다
-            blink(lit(foe!), painted(e.i) || !!armed);
+            blink(lit(foe!), painted(e.i) || !!armed || (court && lordly(e.i)));
             const { stop } = FEEL[tier];
             const peak = lastOne ? (PEAK[id] ?? PEAK_MS) : 0;
             vfx?.hold(stop, peak);
@@ -2254,6 +2430,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             if (sea && e.n) {
               to?.deep.struck(box, deep || (heavy && lastOne), !Art.hover[f0.foes[e.i].kind]);
               if (Art.shelled.includes(f0.foes[e.i].kind)) cue('trip_shell');
+            }
+            if (court && e.n) {
+              const what = Art.made[f0.foes[e.i].kind] ?? '';
+              to?.judge.struck(box, what, deep || (heavy && lastOne));
+              if (what) cue(`trip_${what}`);
             }
             if (painted(e.i)) {
               cracks(e.i, e.hp);
@@ -2491,6 +2672,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             await wait(lordly(e.i) ? 160 : 60);
             break;
           }
+          if (court && !hurry && !calm.matches) {
+            unline(e.i);
+            if (lordly(e.i)) await lordRuins(e.i);
+            else await ashes(e.i);
+            foe!.classList.add('down');
+            foe!.classList.remove('front');
+            reread(e.i);
+            await wait(lordly(e.i) ? 260 : 60);
+            break;
+          }
           if (lordly(e.i) && stage()) await lordDies(e.i);
           else if (lordFell && !lordly(e.i)) {
             // 군주를 따라 시들어 주저앉는다
@@ -2549,6 +2740,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
               break;
             }
           }
+          if (court && !hurry && !calm.matches) {
+            const ms = heft(e.i, e.all, e.big);
+            if (ms) {
+              await wait(ms);
+              break;
+            }
+          }
           if (e.big && DIVES[f0.foes[e.i].kind] && !hurry && !calm.matches) {
             await wait(plunge(e.i));
             break;
@@ -2590,13 +2788,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         case 'hurt':
           if (swung && (!raked || (!swung.all && swung.n))) {
             if (swung.n) await wait(70);
-            if (strike(swung.i, swung.big, swung.all, swung.n, swung.again)) {
+            if (swung.seal ? sealed(swung.i, e.who) : strike(swung.i, swung.big, swung.all, swung.n, swung.again)) {
               raked = true;
               bites = -1;
               // 이어지는 공격은 마지막 한 대에만 크게 준다
               const tier: Tier = swung.again || (!swung.all && swung.n < swung.of - 1) ? 'small' : swung.big || e.n >= hero(e.who).max * 0.3 ? 'big' : 'mid';
               if (tusked && lordly(swung.i) && (swung.all || swung.big)) sink(swung.again ? 6 : 13);
-              else if (armed && swung.big) sink(16);
+              else if ((armed && swung.big) || swung.seal) sink(16);
               else quake(tier);
               vfx?.hold(FEEL[tier].stop, PEAK_MS);
             }
@@ -2635,8 +2833,61 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           if (fell && ev[at + 1]?.e === 'hurt') break;
           fell = false;
           if (atOnce(ev[at + 1])) break;
-          await wait(130);
+          // 찍힌 도장이 부서진 다음에 다음 적이 움직인다
+          if (swung?.seal && stage()) await wait(SHATTER_MS - 60);
+          // 세 머리가 잇달아 문다: 소리가 한 번에 셋이라 사이를 맞춘다
+          await wait(court && swung && !swung.all && swung.n < swung.of && LEADS[f0.foes[swung.i].kind]?.hit ? 50 : 130);
           break;
+        case 'verdict':
+        case 'miss': {
+          const lord = lordly(e.i);
+          const ms = lord ? GAVEL_MS : SEAL_MS;
+          const who1 = e.e === 'verdict' ? e.who : undefined;
+          raked = false;
+          bites = -1;
+          bigSwing = true;
+          swung = { i: e.i, big: true, all: false, n: 0, of: 1, seal: true };
+          const key = who1 ? (lord ? 'trip_gavel' : 'trip_verdict') : 'trip_miss';
+          if (!who1 && lord) window.setTimeout(() => !gone() && cue(key), ms - SEAL_MS);
+          else cue(key);
+          const box = artBox(e.i);
+          const x = sealAt(who1);
+          stage()?.judge.falls(x, ms, !!who1, lord);
+          if (lord) {
+            stage()?.judge.raised(box, ms);
+            timed(art, [STILL, { transform: 'translateY(-1.5%) rotate(-1.2deg) scale(1.015, 1.03)', offset: 0.34 }, { transform: 'translateY(-2.4%) rotate(-1.6deg) scale(1.02, 1.04)', offset: 0.54, easing: 'cubic-bezier(.8,0,1,.6)' }, { transform: 'translateY(3.4%) rotate(1.2deg) scale(1.05, .965)', offset: 0.64 }, { transform: 'translateY(2.6%) scale(1.03, .98)', offset: 0.78 }, STILL], ms / 0.62);
+          } else timed(art, [STILL, { transform: 'translateY(-4%) rotate(-3deg) scale(1.02, 1.05)', offset: 0.34, easing: 'cubic-bezier(.8,0,1,.6)' }, { transform: 'translateY(4%) rotate(3deg) scale(1.08, .96)', offset: 0.6 }, STILL], ms / 0.58);
+          if (lord) {
+            await wait(ms - 130);
+            stage()?.judge.papered();
+            await wait(130);
+          } else await wait(ms);
+          unline(e.i);
+          if (who1) break;
+          stage()?.judge.lands(x, false, lord);
+          if (!stage()) fx(spot, 'thud');
+          quake('mid');
+          pop(spot, '빗나감', 'word', 30);
+          await wait(stage() ? 420 : 160);
+          break;
+        }
+        case 'brand': {
+          // 매달려 있던 도장이 달아올라 떨어지고, 앞의 낙인은 식어 사라진다
+          for (const m of mates) if (m !== who) m.classList.remove('jd-hot');
+          const st = $('.jd-stamp', who!);
+          if (!hurry) window.setTimeout(() => !gone() && cue('trip_brand'), SEAR_MS - 52);
+          who!.classList.add('jd-fire');
+          anim(st, [{ transform: 'none', opacity: 1, visibility: 'visible' }, { transform: 'translateY(-26%) scale(1.06)', opacity: 1, visibility: 'visible', offset: 0.24, easing: 'cubic-bezier(.8,0,1,.6)' }, { transform: 'translateY(66%) scale(1.5)', opacity: 1, visibility: 'visible', offset: 0.45 }, { transform: 'translateY(66%) scale(1.5, 1.44)', opacity: 1, visibility: 'visible', offset: 0.66 }, { transform: 'translateY(-30%) scale(1.2)', opacity: 0, visibility: 'visible' }], SEAR_MS / 0.45);
+          await wait(SEAR_MS);
+          drawBrand(true);
+          stage()?.judge.branded(mateBox(e.who));
+          anim(who, [STILL, { transform: 'translateY(7px) scale(1.03, .94)', offset: 0.2 }, { transform: 'translateY(7px) scale(1.03, .94)', offset: 0.45 }, STILL], 300);
+          anim($('.jd-mark', who!), [{ transform: 'scale(1.1)', opacity: 0 }, { transform: 'scale(.98)', opacity: 1, offset: 0.3 }, STILL], 300);
+          quake('small');
+          await wait(230);
+          who!.classList.remove('jd-fire');
+          break;
+        }
         case 'heal':
           if (rung) {
             helped ||= rehelp(rung);
@@ -2686,7 +2937,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           break;
         case 'foeUp':
           if (!hurry) play1('trip_buff');
-          stage()?.boosted(artBox(e.i), true, caves);
+          stage()?.boosted(artBox(e.i), true, caves, court);
           if (wild) {
             // 부추기는 적이 먼저 몸을 세우고, 힘이 오른 적은 밝아지며 부푼다
             const by = foes.findIndex((_, i) => i !== e.i && alive(i) && acts[i]?.t === 'cheer');
@@ -2703,7 +2954,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           await wait(180);
           break;
         case 'foeHeal':
-          if (stage()) stage()!.healed(artBox(e.i));
+          if (stage()) stage()!.healed(artBox(e.i), court);
           else fx(spot, 'heal');
           if (!hurry) play1('trip_heal');
           anim(art, [STILL, { transform: 'scale(1.03, .97)', offset: 0.25 }, { transform: 'scale(.99, 1.04)', offset: 0.6 }, STILL], 420);
@@ -2752,7 +3003,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           break;
         case 'sap':
           wear(who!, { boost: e.n });
-          if (e.n < 0) stage()?.sapped(mateBox(e.who), caves);
+          if (e.n < 0) stage()?.sapped(mateBox(e.who), caves, court);
           if (e.n < 0) pop(spot, `힘 −${-e.n}`, 'word weary', 26);
           if (atOnce(ev[at + 1])) break;
           await wait(120);
@@ -2822,10 +3073,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           stage()?.marked(artBox(e.i));
           break;
         case 'weak':
-          stage()?.sapped(artBox(e.i), caves);
+          stage()?.sapped(artBox(e.i), caves, court);
           break;
         case 'turn':
           rung = null;
+          // 아무도 찍히지 않았으면 앞의 낙인만 식는다
+          if (court && ev[at - 1]?.e !== 'brand') drawBrand(true);
           play1('trip_turn');
           break;
         case 'deepen':
