@@ -495,9 +495,11 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   if (run?.march) city.push('ruin/hl-marchers');
   if (run?.doze) city.push(run.doze.awake, 'land/hl-dog-ear');
   if (run?.scale) city.push('ruin/hl-weights', 'ruin/hl-weight');
-  if (run?.fuse) city.push(run.fuse.turned);
+  if (run?.fuse || run?.plug || run?.vents || run?.plume) city.push('ruin/va-smoke');
+  if (run?.plume) city.push('ruin/va-raft');
+  if (run?.fuse) city.push(run.fuse.turned, 'ruin/va-ball');
   if (run?.plug) city.push(run.plug.shut);
-  if (run?.vents) city.push(run.vents.turned);
+  if (run?.vents) city.push(run.vents.turned, 'land/va-chest', 'land/va-chest-open', 'ruin/va-boulder');
   // 동굴 벽의 그림과 먼 돌기둥
   const cave = outland?.still?.cave;
   if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));

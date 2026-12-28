@@ -60,9 +60,9 @@ const VEIL_MAX_MS = 9000;
 const UNVEIL_MS = 160;
 
 /** 지역마다의 몬스터 그림 장 */
-const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave', abyss: 'field-abyss', hell: 'field-hell' };
+const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave', abyss: 'field-abyss', hell: 'field-hell', volcano: 'field-volcano' };
 /** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
-const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'bubble', 'march'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'bubble', 'march', 'fuse'];
 const isFight = (id: RunMapId) => {
   const spots = hillMap(id).run!;
   return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);

@@ -2682,6 +2682,8 @@ const NAMES = [
   'land/va-table-x',
   'land/va-vinerock',
   'land/va-vinerock-x',
+  'ruin/va-smoke',
+  'ruin/va-raft',
   'ruin/va-ball',
   'ruin/va-bench',
   'ruin/va-boots',
