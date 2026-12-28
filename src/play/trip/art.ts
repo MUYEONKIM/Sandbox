@@ -115,6 +115,19 @@ export const TRIP_ART = {
     siren: [413, 640, 1.2],
     armorshark: [640, 635, 1.16],
     kraken: [1400, 945, 1.3],
+    hellcrow: [633, 640, 0.9],
+    emberimp: [494, 640, 0.72],
+    jailer: [560, 640, 1.02],
+    chainbound: [629, 640, 0.98],
+    burden: [562, 640, 1.08],
+    skullheap: [640, 570, 0.86],
+    cauldron: [607, 640, 0.96],
+    headless: [575, 640, 1.1],
+    scribe: [399, 640, 1],
+    reaper: [414, 640, 1.08],
+    cerberus: [625, 640, 1.18],
+    executioner: [537, 640, 1.2],
+    yama: [1400, 939, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
@@ -136,6 +149,10 @@ export const TRIP_ART = {
   cave: ['olm', 'cricket', 'whipspider', 'starmole', 'tortoise', 'wormveil', 'aurochs', 'clayman', 'torchman', 'chanter', 'sabertooth', 'bigshadow', 'mammoth'],
   /** 물과 다리 조각(fx-abyss.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   abyss: ['angler', 'isopod', 'mantisprawn', 'nautilus', 'urchin', 'lionfish', 'seahorse', 'captain', 'netcaster', 'tidepriest', 'siren', 'armorshark', 'kraken'],
+  /** 불과 쇠와 종이 조각(fx-hell.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  hell: ['hellcrow', 'emberimp', 'jailer', 'chainbound', 'burden', 'skullheap', 'cauldron', 'headless', 'scribe', 'reaper', 'cerberus', 'executioner', 'yama'],
+  /** 맞으면 쇳소리와 뼈 소리가 함께 나는 몸 */
+  made: { jailer: 'iron', headless: 'iron', cauldron: 'iron', skullheap: 'bone' } as Record<string, 'iron' | 'bone'>,
   /** 껍데기를 두른 적: 맞으면 딱딱한 소리가 함께 난다 */
   shelled: ['isopod', 'mantisprawn', 'nautilus', 'armorshark'],
   /** 등불이 켜진 자리(그림의 백분율) */
@@ -198,6 +215,10 @@ export const TRIP_ART = {
   echoes: { echo: 0, echoed: 1, twice: 2, stomp: 3 } as Record<string, number>,
   /** marks-abyss.webp(2×2)의 칸: 수압이 있는 전투에서만 받는다. 더 깊게, 납추, 줄의 매듭, 휩쓰는 다리 */
   depths: { deepen: 0, lead: 1, knot: 2, sweep: 3 } as Record<string, number>,
+  /** 앉은 군주: 좁은 화면에서도 보여야 하는 가로 구간(그림 너비의 백분율). 얼굴과 판결봉이 든다 */
+  seated: { yama: [12, 64] } as Record<string, [number, number]>,
+  /** marks-hell.webp(2×2)의 칸: 낙인이 찍히는 전투에서만 받는다. 판결봉, 쇠도장, 눌린 자국, 사슬 */
+  seals: { gavel: 0, stamp: 1, seal: 2, chains: 3 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */
   starfall: [0.257, 0.787, 14],
   iconCols: 6,
