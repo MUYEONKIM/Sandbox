@@ -23,6 +23,7 @@ import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen
  * 2026-12-25 여섯 명: farm, fishing, labor, cafe, campfire, hill, market-lane, river-dusk, fair-night
  */
 const HAVE = new Set([
+  'between-fog', 'between-starfall', 'between-harbor', 'between-darktown',
   'town-day', 'town-day-snow', 'town-night', 'town-night-snow', 'shop', 'hill', 'hill-snow',
   'lake-night', 'lake-night-snow', 'kitchen', 'cafe-evening', 'smithy', 'cape-morning',
   'farm', 'farm-snow', 'fishing', 'fishing-snow', 'labor', 'cafe', 'campfire', 'market-lane', 'river-dusk', 'fair-night',
@@ -42,10 +43,6 @@ const SNOW_TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 122 60 / 
 
 /** 그 이름의 배경 그림 주소와 덮을 색. 쓸 그림이 없으면 null */
 export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tint?: string } | null {
-  const special: Record<string, string> = {
-    'between-fog': 'river-dusk', 'between-starfall': 'lake-night', 'between-harbor': 'cape-morning',
-    'between-darktown': 'town-night', 'town-dark': 'town-night',
-  };
   if (sceneArt.has(`talk-bg/${name}`) && !HAVE.has(name)) return { url: assetUrl(`sprites/talk-bg/${name}.webp`) };
   const place = /^(land|camp)-([a-z]+)$/.exec(name);
   if (place) {
@@ -56,7 +53,7 @@ export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tin
     const file = [exact, fallback, runBack(region, { kind: camp ? 'rest' : 'fight' })].find((key) => sceneArt.has(`trip/${key}`));
     if (file) return { url: assetUrl(`sprites/trip/${file}.webp`) };
   }
-  name = special[name] ?? name;
+  if (name === 'town-dark') name = 'town-night';
   for (const base of [name, INSTEAD[name]]) {
     if (!base) continue;
     const snow = XMAS && HAVE.has(`${base}-snow`);

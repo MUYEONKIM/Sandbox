@@ -26,6 +26,8 @@ import { landTricks, type LandTricks } from './run/trick';
 import { dressRun, isRunMap, RUN_MAPS, runRegion, type RunMapId } from './runMaps';
 import type { RunProp } from './runProps';
 import type { Tile, World } from './world';
+import { isBetweenMap } from './run/betweenMaps';
+import type { BetweenVisit } from './run/betweenVisit';
 
 /**
  * 갈림길 한 판의 조종(2026-12-27): 지도에서 고르면 작은 맵으로 옮기고, 거기서 할 일을 마치면 지도를 다시 연다.
@@ -76,7 +78,8 @@ export interface RunHost extends PlainHost {
   swift(to: MapId, arrival: Tile, done?: () => void): void;
   /** 곧 들어갈 수 있는 맵들을 미리 굽는다 */
   prepare(ids: readonly MapId[]): void;
-  story(moment: StoryMoment, voyage: string): Promise<void>;
+  story(moment: StoryMoment, voyage: string | null, saved?: (picks: Record<string, string>) => void): Promise<void>;
+  lamp(at: Tile, height?: number): { moveTo(at: Tile): void; setStrength(value: number): void };
   face(dx: number, dy: number): void;
   /** 확인 창 */
   ask(title: string, yes: string, act: () => void): void;
@@ -120,6 +123,7 @@ export class RunTrip {
   private veil: Veil | null = null;
   private party = '';
   private cell: RunCell | null = null;
+  private visit: BetweenVisit | null = null;
   private departure: string | null = null;
   /** 다가가면 켜지는 빛버섯 */
   private caps: PlainCaps | null = null;
@@ -268,6 +272,17 @@ export class RunTrip {
     const here = () => this.host.world() === world;
     this.busy = true;
     try {
+      if (isBetweenMap(map)) {
+        const { openVisit } = await import('./run/betweenVisit');
+        if (!here()) return;
+        const visit = await openVisit(this.host, map, here);
+        if (!here()) return;
+        this.unveil();
+        this.busy = false;
+        if (!visit) return this.home();
+        this.visit = visit;
+        return;
+      }
       if (!this.j) await this.load();
       [this.tricks] = await Promise.all([landTricks(runRegion(map)), readyFoeArt(this.host.scene, sheetOf(runRegion(map))), readyTagInk()]);
       if (!here()) return;
@@ -364,6 +379,8 @@ export class RunTrip {
   }
 
   leave(to: MapId) {
+    this.visit?.destroy();
+    this.visit = null;
     this.open?.close();
     this.open = null;
     this.cell?.destroy();
@@ -671,8 +688,16 @@ export class RunTrip {
   }
 
   // ── 걷기와 누르기 ──
+  centerVisit() {
+    this.visit?.center();
+  }
+
   /** M, 지도 단추 */
   toggleRoad() {
+    if (isBetweenMap(this.host.map())) {
+      if (!this.busy) void this.home();
+      return;
+    }
     if (this.open?.isOpen) this.open.close();
     else if (this.run?.status === 'on' && this.run.stage === 'in') void this.road();
     else void this.follow();

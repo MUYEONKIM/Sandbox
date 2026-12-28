@@ -56,7 +56,7 @@ export interface HeartScene {
   cast: Record<string, string>;
 }
 
-export type StoryMoment = 'begin' | 'rest' | 'boss' | 'won' | 'town';
+export type StoryMoment = 'begin' | 'rest' | 'boss' | 'won' | 'town' | 'between';
 
 export interface HeartSeen {
   npc: string;
@@ -164,7 +164,8 @@ export class HeartBook {
   }
 
   /** 해당 시점에 한 번만 묻는다. 바로 이어지는 장면은 저장 응답에 함께 온다. */
-  async storyAt(moment: StoryMoment, voyage: string | null, show: (s: HeartScene) => Promise<Record<string, string> | null>) {
+  async storyAt(moment: StoryMoment, voyage: string | null, show: (s: HeartScene) => Promise<Record<string, string> | null>,
+    savedPicks?: (picks: Record<string, string>) => void) {
     await this.load();
     if (!this.story) return;
     const first = await supabase.rpc('story_ready', { moment, voyage });
@@ -178,6 +179,7 @@ export class HeartBook {
         let saved = await supabase.rpc('story_done', args);
         if (saved.error && !saved.status) saved = await supabase.rpc('story_done', args);
         if (saved.error) break;
+        savedPicks?.(picks);
         refresh ||= scene.id === 'home.2' || !!scene.reveal;
         scene = saved.data;
       }
