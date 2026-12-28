@@ -36,6 +36,7 @@ export interface RoomDef {
   /** 바닥 칸 수(x, y). 한 변 4~28칸 */
   size: readonly [w: number, d: number];
   look: RoomLookId;
+  windowRow?: number;
   /** 미니맵 바닥색. 적지 않으면 겉모습의 첫 바닥 색 */
   color?: number;
   /**
@@ -87,10 +88,10 @@ export function roomArea({ size: [w, d] }: RoomDef): Area {
 
 /** 방의 겉모습: 겉모습 자료에 그 방의 구역 바닥과 벽 장식을 얹는다. */
 export function roomLook(id: CityRoomId): RoomLook {
-  const { look, zones, walls, closed } = CITY_ROOMS[id];
+  const { look, zones, walls, closed, windowRow } = CITY_ROOMS[id];
   const style: RoomLook = ROOM_LOOKS[look];
   if (closed && style.formation) return { ...style, zones, decor: walls, margins: closed };
-  return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls } : ROOM_LOOKS[look];
+  return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls, windowRow } : ROOM_LOOKS[look];
 }
 
 // 소품 앞에서 일을 보거나 걸어 다니는 칸은 열어 두되, 플레이어 블록은 놓을 수 없다.
@@ -191,6 +192,8 @@ export function roomSprites(id: unknown): SpriteName[] {
   const names = new Set(roomProps(id).map((p) => p.sprite));
   if (isCityRoom(id)) {
     const room = CITY_ROOMS[id];
+    if (room.walls?.some(([, kind]) => kind === 'dragon')) names.add('city/lm-dragon');
+    if (room.windowRow !== undefined) names.add('city/lm-views');
     if (room.look === 'cabin') names.add('city/lm-hull');
     if (room.look === 'balcony') names.add('city/lm-islands');
     if (room.out?.sheet) names.add(room.out.sheet);

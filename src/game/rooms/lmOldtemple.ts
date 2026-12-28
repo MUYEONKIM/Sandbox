@@ -140,8 +140,7 @@ export const OLDTEMPLE_ROOMS = {
       ['ruin/o-relic', 15, 6, 1, 1], ['ruin/y-books', 9, 3, 1, 1], ['ruin/y-books', 14, 7, 1, 1],
     ],
     furniture: [
-      ['rd_chair_wood_1', 7, 3], ['rd_lamp_floor', 6, 2], ['rd_lamp_floor', 3, 11],
-      ['rd_lamp_floor', 13, 5],
+      ['rd_chair_wood_1', 7, 3],
     ],
     spots: [
       { id: 'pit', x: 8, y: 7, stand: [8, 8], face: 'NE' },

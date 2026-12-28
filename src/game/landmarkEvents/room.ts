@@ -12,7 +12,7 @@ import { constellation, incident, inRoomTalk, readTrace, showStage } from './sta
 
 type Tile = { x: number; y: number };
 type Spot = Tile & { id: string; stand: readonly [number, number] };
-export type Script = Record<string, Record<string, readonly [number, string]>>;
+export type Script = Record<string, Record<string, readonly [number, string, boolean?]>>;
 type Movement = 'tilt' | 'rise' | 'fall' | 'grow' | 'roll' | 'slide' | 'light' | 'shade';
 export type Cues = Partial<Record<number, readonly [SpriteName, Movement, string?]>>;
 type Action = Tile & { stand: Tile; event: number; verb: string };
@@ -65,6 +65,7 @@ export class EventRoom {
   private spots: readonly Spot[] = [];
   private script: Script = {};
   private cues: Cues = {};
+  private lasting = 3;
   private map = '';
   private effect?: Action;
   private sky = new Image();
@@ -77,6 +78,9 @@ export class EventRoom {
 
   async enter(map: string, spots: readonly Spot[], script: Script, cues: Cues = {}) {
     this.cues = cues;
+    this.lasting = Object.values(script[map]).find(rule => rule[2])?.[0] ?? 3;
+    if (Object.values(script).some(room => Object.values(room).some(rule => rule[2])) &&
+      !Object.values(script[map]).some(rule => rule[2])) this.lasting = -1;
     this.map = map;
     this.sky.src = import.meta.env.BASE_URL + 'landmark-events/' + this.site + '.webp';
     this.icon.src = import.meta.env.BASE_URL + 'landmark-events/icons.webp';
@@ -196,7 +200,7 @@ export class EventRoom {
         }
         this.chest.setVisible(true).setPosition(pos.x,pos.y).setDepth(depthOf(a.x,a.y)+19);
       }
-      if (a.event===3 && this.glow) this.object(a,false);
+      if (a.event===this.lasting && this.glow) this.object(a,false);
       if (![5,6,10,13,14].includes(a.event)) continue;
       if (this.object(a,false)) continue;
       if (a.event===14 && this.site==='wreck') {
@@ -377,8 +381,21 @@ export class EventRoom {
     g.clear().setPosition(p.x,p.y-12);
     const sky = this.site === 'sky';
     if (sky) void this.skyLight();
+    if (this.site==='geode') {
+      const colors=[0xfd655f,0xffb345,0xffeb5f,0x84df6c,0x86dfed,0x6681e8,0xd690ff];
+      colors.forEach((color,i)=>{
+        const y=(i-3)*9-46;
+        g.fillStyle(color,.44).fillTriangle(0,0,90,y,90,y+8);
+      });
+      return;
+    }
+    if (this.site==='white' || this.site==='pagoda') {
+      g.fillStyle(0xffffdb,.2).fillTriangle(-39,0,39,0,33,-145);
+    }
+    const cool = this.site==='ice' || this.site==='white' || sky;
+    const color=cool ? 0x96ceff : this.site==='tree' ? 0xc8ef84 : 0xffbb43;
     for (const r of [8,16,28,43,63]) {
-      g.fillStyle(sky ? 0x96ceff : 0xffbb43,.105);
+      g.fillStyle(color,.105);
       if (sky) g.fillTriangle(-r/2,0,r/2,0,55,-160);
       g.fillEllipse(0,0,r*2,r);
     }
@@ -391,7 +408,7 @@ export class EventRoom {
     const [name, motion] = cue;
     const p = center(a), scene = this.host.scene;
     const spr = scene.add.image(p.x,p.y-18,this.host.texture(name));
-    const size = a.event===3 ? 32 : moving ? 27 : 20;
+    const size = a.event===this.lasting ? 32 : moving ? 27 : 20;
     spr.setScale(size / Math.max(spr.width,spr.height)).setDepth(depthOf(a.x,a.y)+12);
     if (motion === 'shade') spr.setTint(0x273655).setAlpha(.6).setAngle(-25).setY(p.y);
     if (motion === 'light') spr.setTint(0xfff7ba);
@@ -403,7 +420,7 @@ export class EventRoom {
     this.clearBurst();
     const stationary = this.shown.get(a.event);
     stationary?.setVisible(false);
-    const keep = [3,5,6,13].includes(a.event);
+    const keep = [this.lasting,5,6,13].includes(a.event);
     this.activity = spr;
     let to: Phaser.Types.Tweens.TweenBuilderConfig = { targets:spr };
     switch (motion) {
@@ -526,7 +543,8 @@ export class EventRoom {
 
   private open(a: Action) {
     const v = this.visit, event = a.event;
-    if (this.motion?.isPlaying() || this.activity) return;
+    if (this.motion?.isPlaying()) return;
+    if (this.activity) this.clearBurst();
     if (!v || anyModalOpen() || (a.event === 12 && !this.host.mate())) return;
     this.host.face(a);
     const finish = () => {
@@ -597,7 +615,7 @@ export class EventRoom {
     const motion = this.cues[event]?.[1];
     sound.play(motion==='grow' ? 'plant' : motion==='fall' ? 'sk_pour' : motion==='tilt' ? 'sk_cup' :
       event === 3 ? 'switch_on' : event === 2 ? 'paper' : 'strike_wood');
-    if (event === 3) {
+    if (event === this.lasting) {
       this.illuminate(a);
       a.verb = this.site === 'sky' ? '바라보기' : '살피기';
     }

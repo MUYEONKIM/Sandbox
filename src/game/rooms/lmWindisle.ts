@@ -45,7 +45,6 @@ export const WINDISLE_ROOMS = {
     ],
     furniture: [
       ['rd_stool_round', 6, 3], ['rd_stool_round', 11, 8], ['rd_stool_round', 17, 10],
-      ['rd_lamp_floor', 0, 5], ['rd_lamp_floor', 10, 6], ['rd_lamp_floor', 20, 13],
     ],
     spots: [
       { id: 'mill', x: 14, y: 10, stand: [14, 11], face: 'NE' },
@@ -100,8 +99,7 @@ export const WINDISLE_ROOMS = {
       ['ruin/w-ear', 3, 10, 1, 1],
     ],
     furniture: [
-      ['rd_chair_wood_3', 7, 9], ['rd_chair_wood_3', 9, 7], ['rd_lamp_floor', 6, 5],
-      ['rd_lamp_floor', 14, 6],
+      ['rd_chair_wood_3', 7, 9], ['rd_chair_wood_3', 9, 7],
     ],
     spots: [
       { id: 'oven', x: 8, y: 1, stand: [8, 2], face: 'NE' },

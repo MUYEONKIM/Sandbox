@@ -33,6 +33,7 @@ export interface RoomLook {
   margins?: readonly (readonly [number, number, number, number])[];
   formation?: 'bark' | 'ice' | 'quartz' | 'bone';
   windowView?: 'sky' | 'sea';
+  windowRow?: number;
   /** 벽 장식 'paint'가 칠하는 다른 벽(한 구역만 다른 벽으로 할 때) */
   alt?: { wall: Color; panel: Color };
   /** 벽의 위쪽(아래 판 위)을 벽돌로 쌓는다. 값은 줄눈 색이고 벽돌은 wall 색이다 */
@@ -53,6 +54,7 @@ interface FloorStyle {
 
 export const ROOM_FLOORS = {
   flood: { floor: 'pool', tones: [0x234659, 0x2a5362, 0x609ba2], grout: 0x4f4239 },
+  drift: { floor: 'stone', tones: [0xc7e7f4, 0xd7f1fb, 0xcce7f3], grout: 0xb7d9e9 },
   bilge: { floor: 'pool', tones: [0x285064, 0x325d69, 0x4d838a], grout: 0x4f4239 },
   waterlight: { floor: 'glow', tones: [0x83f4ff], grout: 0 },
   walnut: { floor: 'plank', tones: [0x9a6a42, 0x8f6039, 0xa5744a], grout: 0x5e3d22 },
@@ -120,7 +122,7 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - chalk 칠판(수 = 폭 칸, 글자 없이 분필 선과 도형) · cork 알림판(수 = 폭 칸, 빈 색종이들) · hoop 농구 골대 · bars 벽에 붙은 사다리 틀(수 = 폭 칸) · curtain 무대 막(수 = 폭 칸)
  * - dart 다트판(주점, 2026-12-25)
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'breach' | 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'dragon' | 'breach' | 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 살림집 거실: 따뜻한 참나무 널과 크림색 벽
@@ -156,6 +158,7 @@ export const ROOM_LOOKS = {
   brick_cafe: { floor: 'plank', tones: [0x8f6238, 0x855a32, 0x9a6c40], grout: 0x553720, wall: 0xb5654a, brick: 0x7c4332, panel: 0x2f5f5f, base: 0x1f4040, trim: 0xe8d6b0, edge: [0x553720, 0x452c18] },
   boutique: { floor: 'plank', tones: [0xe2c79a, 0xd9bd8e, 0xe9d1a8], grout: 0xab9060, wall: 0xfaf0ea, panel: 0xedd5cb, base: 0x8a6a5c, trim: 0xfffaf4, mould: true, edge: [0x86704c, 0x705c3e] },
   // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts): 주점은 짙은 널과 그을린 회벽, 집은 바깥 그림의 빛깔(붉은, 산호, 연보라, 청록)을 아래 판에 쓴다. 창은 방마다 벽 장식으로 적는다.
+  vault: { brick: 0x493e42, floor: 'stone', tones: [0x605451, 0x77665d, 0x655b57], grout: 0x3d3534, wall: 0x7e706a, panel: 0x554750, base: 0x332b30, trim: 0xa89072, edge: [0x554750, 0x332b30] },
   keep: { brick: 0x555157, floor: 'stone', tones: [0x888584, 0x797875, 0x9a9690], grout: 0x554e48, wall: 0x88817f, panel: 0x555157, base: 0x3b3640, trim: 0xccb294, edge: [0x555157, 0x3b3640] },
   heartwood: { formation: 'bark', floor: 'plank', tones: [0xa87a43, 0xa7723f, 0x926438], grout: 0x643e22, wall: 0x966236, panel: 0x4b5331, base: 0x47301f, trim: 0x60371d, edge: [0x4b5331, 0x47301f] },
   sandstone: { brick: 0xa56e3d, floor: 'stone', tones: [0xd9b278, 0xe5bd80, 0xd0a667], grout: 0xaf7c42, wall: 0xd1a565, panel: 0xa56e3d, base: 0x785330, trim: 0xf8d693, edge: [0xa56e3d, 0x785330] },
@@ -484,7 +487,7 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
       return mix(facet, trim, (rock === 'ice' ? 0.22 : 0.1) + hash2(k, side) * 0.29);
     };
   }
-  if (look.windowView === 'sea' || look.balcony) {
+  if (look.slope || look.balcony) {
     const { width, height: h, data } = spritePixels(look.balcony ? 'city/lm-islands' : 'city/lm-hull');
     const sample = (u: number, v: number) => {
       const i = ((h - 1 - Math.floor(v * h / height)) * width + u % width) * 4;
@@ -578,6 +581,20 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
   const dark = night;
   const stone = [shade(look.trim, 0.9), look.trim, shade(look.trim, 0.72)];
   const foot = look.panel === undefined ? 6 : 28;
+  if (kind === 'dragon') {
+    const {width, height: h, data} = spritePixels('city/lm-dragon');
+    const top = Math.min(h, height - 7);
+    return {
+      u0:c, u1:c+width, v0:0, v1:top,
+      color:(u,v)=>{
+        const x=u-c, y=Math.floor((top-v-1)*h/top);
+        const i=(y*width+x)*4;
+        const edge=Math.min(x,width-x-1,v,top-v-1);
+        if (edge<1 || edge<9 && (x*19+y*31)%9>edge) return null;
+        return (data[i]<<16)|(data[i+1]<<8)|data[i+2];
+      },
+    };
+  }
   if (kind === 'breach') {
     const { width, height: h, data } = spritePixels('city/lm-breach');
     return {
@@ -603,6 +620,8 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
   }
   if (kind === 'window' || kind === 'view' || kind === 'arch') {
     const open = kind === 'arch';
+    const view = look.windowRow === undefined ? undefined : spritePixels('city/lm-views');
+    const row = (look.windowRow ?? 0)*64;
     const w = (n || 2) * 16 - (open ? 0 : 6);
     const u0 = c + (open ? 0 : 3);
     const v0 = open ? 0 : foot + 2;
@@ -623,6 +642,13 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
           // 창살: 가운데 세로, 아치 아래 가로
           if (Math.abs(k + 0.5 - w / 2) < 1 || j === Math.floor(h - w / 2)) return frame[0];
           if (w > 30 && (Math.abs(k + 0.5 - w / 4) < 0.6 || Math.abs(k + 0.5 - (w * 3) / 4) < 0.6)) return frame[0];
+        }
+        if (view) {
+          const x=(u+side*33)%view.width;
+          const y=row+Math.floor((h-j-1)*64/h);
+          const i=(y*view.width+x)*4;
+          const rgb=(view.data[i]<<16)|(view.data[i+1]<<8)|view.data[i+2];
+          return dark ? shade(rgb,.78) : rgb;
         }
         if (look.windowView === 'sea') {
           const sea = mix(0x145279, 0x77e4ea, j / h);

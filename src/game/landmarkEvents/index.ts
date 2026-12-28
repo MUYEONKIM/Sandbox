@@ -6,6 +6,12 @@ const castle = { site: 'castle', load: () => import('./castle') };
 const tree = { site: 'tree', load: () => import('./tree') };
 const cape = { site: 'cape', load: () => import('./cape') };
 const ice = { site: 'ice', load: () => import('./ice') };
+const pagoda = { site: 'pagoda', load: () => import('./pagoda') };
+const buried = { site: 'buried', load: () => import('./buried') };
+const old = { site: 'old', load: () => import('./old') };
+const white = { site: 'white', load: () => import('./white') };
+const geode = { site: 'geode', load: () => import('./geode') };
+const bone = { site: 'bone', load: () => import('./bone') };
 
 export const locations: Record<string, {site: string; load: () => Promise<{script: Script; cues?: Cues}>}> = {
   sky_dome: sky,
@@ -26,4 +32,22 @@ export const locations: Record<string, {site: string; load: () => Promise<{scrip
   lm_glacier: ice,
   lm_floe: ice,
   lm_camp: ice,
+  lm_bamboo: pagoda,
+  lm_sutra: pagoda,
+  lm_belfry: pagoda,
+  lm_desert: buried,
+  lm_sandpass: buried,
+  lm_sandwell: buried,
+  lm_oldtemple: old,
+  lm_cloister: old,
+  lm_relics: old,
+  lm_skyfalls: white,
+  lm_pool: white,
+  lm_wind: white,
+  lm_crystal: geode,
+  lm_mine: geode,
+  lm_resonance: geode,
+  lm_bonevale: bone,
+  lm_jaw: bone,
+  lm_bone_camp: bone,
 };

@@ -292,6 +292,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       } else if (site==='old') {
         glow(Math.cos(t*.72)*65,Math.sin(t)*30,67,'#ffe29f75');
       } else if (site==='volcano') glow(0,12,80+42*Math.cos(t*2.1),'#ff7025aa');
+      if (!sky && site!=='wreck') return;
       for (let i=0;i<60;i++) {
         const x = Math.sin(i*7+seed)*canvas.width/2;
         const y = ((i*13 + (sky ? 0 : mist ? t*12 : 320-t*7%320))%320)-160;

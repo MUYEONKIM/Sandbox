@@ -1239,9 +1239,22 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     pose(this.me);
     mate.park(second, pose);
     const camera = this.cameras.main, zoom = camera.zoom;
-    const approach = this.tweens.add({ targets: camera, zoom: zoom * 1.22, ease: 'Sine.easeInOut', duration: 540 });
+    const side = [[-1,1],[1,-1],[-1,0],[1,0],[0,1],[0,-1],[-1,-1],[1,1]]
+      .map(([dx,dy]) => ({x:first.x+dx,y:first.y+dy}))
+      .filter(p => this.petWalkable(p.x,p.y) && (p.x!==second.x || p.y!==second.y))
+      .sort((a,b) => {
+        const room = (t: Tile) => Math.min(...[first,second].map(p => Math.abs(tileCenter(t.x,t.y).x-tileCenter(p.x,p.y).x)));
+        return room(b)-room(a);
+      })[0];
+    if (side) this.me.pet?.standAside(side);
+    const show = this.covers.revealPair(this.me.sprite,mate.avatar.sprite);
+    const a=tileCenter(first.x,first.y), b=tileCenter(second.x,second.y);
+    camera.setFollowOffset((a.x-b.x)/2,(a.y-b.y)/2+10);
+    const approach = this.tweens.add({targets:camera,zoom:Math.min(5,Math.max(3,Math.round(zoom)+2)),ease:'Sine.easeInOut',duration:490});
     return () => {
       approach.stop();
+      show();
+      camera.setFollowOffset(0,0);
       camera.setZoom(zoom);
       this.me.setPosture(null);
       if (this.mapId === id) this.me.teleport(home);
@@ -1947,11 +1960,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (pointer.rightButtonDown()) void this.collectBlock();
       else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc()) {
         const at = this.pointerWorld();
-        if (this.tapWalkDoor(at.x, at.y, true) || this.clickPet() || this.clickFriend()) return;
+        if (this.tapWalkDoor(at.x, at.y, true)) return;
         if (this.eventRoom) {
           const g = this.groundAtPoint(at.x, at.y);
           if (this.eventRoom.tap({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y)) return;
         }
+        if (this.clickPet() || this.clickFriend()) return;
         this.useSelectedItem();
       }
     });
@@ -7236,7 +7250,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
       const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
       // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
-      if (roomReady && roomArt.some((sprite) => sprite === 'city/lm-breach' || sprite === 'city/lm-hull' || sprite === 'city/lm-islands')) void roomReady.then(bake);
+      if (roomReady && roomArt.some((sprite) => sprite === 'city/lm-views' || sprite === 'city/lm-dragon' || sprite === 'city/lm-breach' || sprite === 'city/lm-hull' || sprite === 'city/lm-islands')) void roomReady.then(bake);
       else bake();
     }
     const dark = () => {

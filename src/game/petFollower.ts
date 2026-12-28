@@ -326,6 +326,20 @@ export class PetFollower {
     return !!at && at.x === x && at.y === y;
   }
 
+  /** 둘이 가까이 앉을 때는 둘 다 가리지 않는 옆 칸에 남는다. */
+  standAside(tile: Tile) {
+    if (this.ended || this.show) return;
+    if (this.seat) this.standUp();
+    this.posture = this.owner.posturePose;
+    this.ox = this.owner.tile.x;
+    this.oy = this.owner.tile.y;
+    this.trail = [];
+    this.tile = this.from = tile;
+    this.t = 1;
+    this.placeOnGrid();
+    this.apply(true);
+  }
+
   private placeOnGrid() {
     const p = gridToWorld(this.tile.x + 0.5, this.tile.y + 0.5);
     this.x = p.x;
