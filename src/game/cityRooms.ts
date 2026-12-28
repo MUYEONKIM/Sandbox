@@ -87,7 +87,9 @@ export function roomArea({ size: [w, d] }: RoomDef): Area {
 
 /** 방의 겉모습: 겉모습 자료에 그 방의 구역 바닥과 벽 장식을 얹는다. */
 export function roomLook(id: CityRoomId): RoomLook {
-  const { look, zones, walls } = CITY_ROOMS[id];
+  const { look, zones, walls, closed } = CITY_ROOMS[id];
+  const style: RoomLook = ROOM_LOOKS[look];
+  if (closed && style.formation) return { ...style, zones, decor: walls, margins: closed };
   return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls } : ROOM_LOOKS[look];
 }
 
@@ -178,6 +180,8 @@ export function roomSprites(id: unknown): SpriteName[] {
   const names = new Set(roomProps(id).map((p) => p.sprite));
   if (isCityRoom(id)) {
     const room = CITY_ROOMS[id];
+    if (room.look === 'cabin') names.add('city/lm-hull');
+    if (room.look === 'balcony') names.add('city/lm-islands');
     if (room.out?.sheet) names.add(room.out.sheet);
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
   }

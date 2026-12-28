@@ -157,6 +157,9 @@ export const GLACIER: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/icecave', x: 45, y: 13, w: 3, d: 3, name: '얼음 동굴', door: { to: 'lm_glacier', face: 'y', at: 1 } },
+  ],
   props: [
     // 폭포를 마주 보는 곶
     { sprite: 'land/i-deck', x: 32, y: 30, w: 3, d: 2 },
@@ -185,7 +188,6 @@ export const GLACIER: HillMap = {
     // 얼음 문
     { sprite: 'land/i-arch', x: 13, y: 51, w: 4, d: 2 },
     // 북쪽 골의 얼음 기둥
-    { sprite: 'land/icecave', x: 45, y: 13, w: 3, d: 3 },
     { sprite: 'land/serac', x: 40, y: 13, w: 3, d: 3 },
     // 얼음벽 위 깃발 길
     { sprite: 'land/serac', x: 10, y: 1, w: 3, d: 3 },

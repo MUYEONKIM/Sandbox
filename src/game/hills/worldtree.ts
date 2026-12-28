@@ -215,9 +215,11 @@ export const WORLDTREE: HillMap = {
     ['rd_rail_rope', [[49, 35], [49, 36], [49, 37]]],
     ['rd_rail_rope', [[49, 42], [49, 43], [49, 44]]],
   ],
+  buildings: [
+    { sprite: 'land/wt-tree', x: 39, y: 37, w: 7, d: 7, name: '세계수 속', door: { to: 'lm_worldtree', face: 'y', at: 5 } },
+  ],
   props: [
     // 세계수
-    { sprite: 'land/wt-tree', x: 39, y: 37, w: 7, d: 7 },
     // 하늘 턱
     { sprite: 'land/wt-fruit', x: 47, y: 1, w: 2, d: 2 },
     { sprite: 'land/wt-bench', x: 44, y: 3, w: 2, d: 1 },

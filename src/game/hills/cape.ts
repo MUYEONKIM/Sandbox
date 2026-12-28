@@ -127,9 +127,11 @@ export const CAPE: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/n-light', x: 5, y: 20, w: 3, d: 3, name: '등대 등실', door: { to: 'lm_cape', face: 'y', at: 2 } },
+  ],
   props: [
     // 능선 끝의 등대
-    { sprite: 'land/n-light', x: 5, y: 20, w: 3, d: 3 },
     // 항구 마을
     { sprite: 'land/n-house', x: 62, y: 47, w: 3, d: 3 },
     { sprite: 'land/n-house-x', x: 65, y: 40, w: 3, d: 3 },

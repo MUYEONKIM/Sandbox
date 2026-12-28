@@ -30,6 +30,8 @@ export interface RoomLook {
   low?: true;
   slope?: number;
   balcony?: boolean;
+  margins?: readonly (readonly [number, number, number, number])[];
+  formation?: 'bark' | 'ice' | 'quartz' | 'bone';
   windowView?: 'sky' | 'sea';
   /** 벽 장식 'paint'가 칠하는 다른 벽(한 구역만 다른 벽으로 할 때) */
   alt?: { wall: Color; panel: Color };
@@ -50,6 +52,7 @@ interface FloorStyle {
 }
 
 export const ROOM_FLOORS = {
+  flood: { floor: 'pool', tones: [0x234659, 0x2a5362, 0x609ba2], grout: 0x4f4239 },
   bilge: { floor: 'pool', tones: [0x285064, 0x325d69, 0x4d838a], grout: 0x4f4239 },
   waterlight: { floor: 'glow', tones: [0x83f4ff], grout: 0 },
   walnut: { floor: 'plank', tones: [0x9a6a42, 0x8f6039, 0xa5744a], grout: 0x5e3d22 },
@@ -154,13 +157,13 @@ export const ROOM_LOOKS = {
   boutique: { floor: 'plank', tones: [0xe2c79a, 0xd9bd8e, 0xe9d1a8], grout: 0xab9060, wall: 0xfaf0ea, panel: 0xedd5cb, base: 0x8a6a5c, trim: 0xfffaf4, mould: true, edge: [0x86704c, 0x705c3e] },
   // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts): 주점은 짙은 널과 그을린 회벽, 집은 바깥 그림의 빛깔(붉은, 산호, 연보라, 청록)을 아래 판에 쓴다. 창은 방마다 벽 장식으로 적는다.
   keep: { brick: 0x555157, floor: 'stone', tones: [0x888584, 0x797875, 0x9a9690], grout: 0x554e48, wall: 0x88817f, panel: 0x555157, base: 0x3b3640, trim: 0xccb294, edge: [0x555157, 0x3b3640] },
-  heartwood: { floor: 'plank', tones: [0xa87a43, 0xa7723f, 0x926438], grout: 0x643e22, wall: 0x966236, panel: 0x4b5331, base: 0x47301f, trim: 0x60371d, edge: [0x4b5331, 0x47301f] },
+  heartwood: { formation: 'bark', floor: 'plank', tones: [0xa87a43, 0xa7723f, 0x926438], grout: 0x643e22, wall: 0x966236, panel: 0x4b5331, base: 0x47301f, trim: 0x60371d, edge: [0x4b5331, 0x47301f] },
   sandstone: { brick: 0xa56e3d, floor: 'stone', tones: [0xd9b278, 0xe5bd80, 0xd0a667], grout: 0xaf7c42, wall: 0xd1a565, panel: 0xa56e3d, base: 0x785330, trim: 0xf8d693, edge: [0xa56e3d, 0x785330] },
   mossstone: { brick: 0x485343, floor: 'stone', tones: [0x858a74, 0x979988, 0x797f6d], grout: 0x555e52, wall: 0x75836d, panel: 0x485343, base: 0x414339, trim: 0xb2b394, edge: [0x485343, 0x414339] },
   cloudstone: { floor: 'stone', tones: [0xdeecfa, 0xf9f9ef, 0xeef6ff], grout: 0xb3ccdc, wall: 0xb7d1e5, panel: 0x8aabc4, base: 0x68789c, trim: 0xffe5a3, edge: [0x8aabc4, 0x68789c] },
-  frost: { floor: 'stone', tones: [0x88bcd9, 0xa1d5e5, 0x9cc9e1], grout: 0x749fc1, wall: 0x598db9, panel: 0x4571a1, base: 0x355c82, trim: 0xbfeaff, edge: [0x4571a1, 0x355c82] },
-  amethyst: { floor: 'stone', tones: [0x594a72, 0x51466b, 0x5e537d], grout: 0x403653, wall: 0x47375e, panel: 0x37324f, base: 0x282039, trim: 0x926dc4, edge: [0x37324f, 0x282039] },
-  ivory: { floor: 'stone', tones: [0xb69b79, 0xbba17e, 0xc2a886], grout: 0x926b50, wall: 0xd6bc90, panel: 0xad8967, base: 0x87664e, trim: 0xf4dfb3, edge: [0xad8967, 0x87664e] },
+  frost: { formation: 'ice', floor: 'stone', tones: [0x88bcd9, 0xa1d5e5, 0x9cc9e1], grout: 0x749fc1, wall: 0x598db9, panel: 0x4571a1, base: 0x355c82, trim: 0xbfeaff, edge: [0x4571a1, 0x355c82] },
+  amethyst: { formation: 'quartz', floor: 'stone', tones: [0x594a72, 0x51466b, 0x5e537d], grout: 0x403653, wall: 0x47375e, panel: 0x37324f, base: 0x282039, trim: 0x926dc4, edge: [0x37324f, 0x282039] },
+  ivory: { formation: 'bone', floor: 'stone', tones: [0xb69b79, 0xbba17e, 0xc2a886], grout: 0x926b50, wall: 0xd6bc90, panel: 0xad8967, base: 0x87664e, trim: 0xf4dfb3, edge: [0xad8967, 0x87664e] },
   basalt: { brick: 0x493d3c, floor: 'stone', tones: [0x4c4950, 0x565155, 0x5b5557], grout: 0x343038, wall: 0x675653, panel: 0x493d3c, base: 0x352c2b, trim: 0xbf7145, edge: [0x493d3c, 0x352c2b] },
   coast: { windowView: 'sea', floor: 'plank', tones: [0xb98452, 0xc5925d, 0xd9a775], grout: 0x85572f, wall: 0xe1c79d, panel: 0x437e7a, base: 0x513721, trim: 0x996038, edge: [0x437e7a, 0x513721] },
   clay: { brick: 0xb35f3d, floor: 'stone', tones: [0xcb8a59, 0xc17c4b, 0xd08c5a], grout: 0x995836, wall: 0xe1aa78, panel: 0xb35f3d, base: 0x7c3f2e, trim: 0x915134, edge: [0xb35f3d, 0x7c3f2e] },
@@ -240,8 +243,8 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
       if (!inside(gx, gy)) return null;
       const depth = 1 - (gy - y0) / (y1 + 1 - y0) - Math.abs((gx - x0) / (x1 + 1 - x0) - 0.5);
       const edge = depth + hash2(Math.floor(gx * 3), Math.floor(gy * 4)) * 0.18;
-      if (edge < 0.16) return null;
-      if (edge < 0.22) return grout;
+      if (id !== 'flood' && edge < 0.16) return null;
+      if (id !== 'flood' && edge < 0.22) return grout;
       const glint = hash2(Math.floor(sx / 5), sy);
       return glint > 0.95 ? tones[2] : glint > 0.69 ? tones[1] : tones[0];
     };
@@ -306,13 +309,32 @@ export function roomFloor(look: RoomLook, under0?: (gx: number, gy: number, sx: 
   // under0: 예전부터 있던 방의 제 바닥 무늬(game/roomDress.ts). 있으면 겉모습의 바닥 대신 그것을 밑에 깐다.
   const floor = under0 ?? pattern(look.floor, look.tones, look.grout);
   const slope = look.slope;
-  const base = slope ? (gx: number, gy: number, sx: number, sy: number) => floor(gx, gy + gx * slope, sx, sy) : floor;
+  const base = slope ? (gx: number, gy: number, sx: number, sy: number) => {
+    const row = Math.floor((gy + gx * slope) * 2);
+    const along = gx / 2.5 + hash2(row, 7) * 2.5;
+    const wear = hash2(Math.floor(along), row + 39);
+    const gap = frac(along) + hash2(Math.floor(sx / 3), row) * 0.12;
+    if (wear < 0.115 && gap < 0.62) {
+      if (gap > 0.56) return 0xb68851;
+      if (gap > 0.5 || frac((gy + gx * slope) * 2) < 0.24) return 0x351e14;
+      return hash2(Math.floor(sx / 6), sy) > 0.86 ? 0x448189 : 0x153b4b;
+    }
+    return shade(floor(gx, gy + gx * slope, sx, sy), wear < 0.28 ? 0.78 : wear > 0.88 ? 1.12 : 1);
+  } : floor;
   if (!look.zones?.length) return base;
   const zones = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor !== 'sun' && ROOM_FLOORS[zone[4]].floor !== 'glow').map(zoneFloor).reverse();
   const glows = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor === 'glow');
   // 창으로 든 볕(sun): 아래 바닥 색을 밝힌다. 창살 그림자 두 줄이 지나고 밤에는 없다.
   const suns = night ? [] : look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor === 'sun');
+  const rim = new Set<number>();
+  for (const [x0, y0, x1, y1] of look.margins ?? []) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) rim.add(x + y * 32);
+  }
   const under = (gx: number, gy: number, sx: number, sy: number) => {
+    if (rim.size && rim.has(Math.floor(gx) + Math.floor(gy) * 32)) {
+      const facet = frac(gx + gy * 0.7);
+      return facet < 0.17 ? look.trim : facet < 0.6 ? look.wall : look.base;
+    }
     for (const zone of zones) {
       const c = zone(gx, gy, sx, sy);
       if (c !== null) return c;
@@ -433,14 +455,47 @@ const VIEW = { v0: 13, v1: 67, every: 32 };
 const VIEW_FRAME = 0x6a5236;
 
 /** 벽 한 점의 색. u는 벽을 따라 잰 px, v는 바닥에서 위로 잰 px, height는 벽 높이, length는 벽 길이, side는 벽마다 다른 수(통유리 풍경의 쪽)다. */
-export function roomWall(look: RoomLook, height: number, length: number, side = 0): (u: number, v: number) => Color {
+export function roomWall(look: RoomLook, height: number, length: number, side = 0): (u: number, v: number) => Color | null {
   const { wall, base, trim } = look;
-  if (look.balcony) {
+  if (look.formation) {
+    const rock = look.formation;
+    const span = rock === 'bark' ? 21 : rock === 'bone' ? 49 : 35;
+    // 층이 접히는 선을 기울이고 윗선을 불규칙하게 깎아 벽 모서리가 이어지지 않게 한다.
+    return (u, v) => {
+      const shift = rock === 'bone' ? v * v / 180 : rock === 'bark' ? Math.sin(v / 15) * 3 : v * 0.25;
+      const s = (u + shift) / span;
+      const k = Math.floor(s);
+      const f = frac(s);
+      const peak = height - Math.floor(hash2(k, side) * 22) - Math.abs(f - 0.5) * 19;
+      if (v > peak) return null;
+      const rim = 5 + hash2(k, side + 8) * 13;
+      if (v < rim) return f < 0.4 ? base : look.panel ?? base;
+      if (rock === 'bark') {
+        const grain = frac(f * 4 + Math.sin(v / 9 + k) * 0.15);
+        if (f < 0.08 || grain < 0.06) return trim;
+        return shade(wall, 0.72 + hash2(k, side) * 0.4 + grain * 0.16);
+      }
+      if (rock === 'bone') {
+        if (f < 0.2) return base;
+        return f < 0.27 ? look.panel ?? base : f < 0.44 ? trim : shade(wall, 1.12 - f * 0.28);
+      }
+      if (v > peak - 2 || f < 0.04) return trim;
+      const facet = f > 0.25 + v / 150 ? wall : look.panel ?? base;
+      return mix(facet, trim, (rock === 'ice' ? 0.22 : 0.1) + hash2(k, side) * 0.29);
+    };
+  }
+  if (look.windowView === 'sea' || look.balcony) {
+    const { width, height: h, data } = spritePixels(look.balcony ? 'city/lm-islands' : 'city/lm-hull');
+    const sample = (u: number, v: number) => {
+      const i = ((h - 1 - Math.floor(v * h / height)) * width + u % width) * 4;
+      return (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+    };
+    if (!look.balcony) return (u, v) => sample(u + 83 * side, v);
     return (u, v) => {
       if (v < 5) return base;
       if (v === 22 || v === 23 || v === 28 || (v < 28 && u % 32 < 3)) return trim;
       if (v < 28 && u % 8 === 0) return wall;
-      return hash2(u, v + side) > 0.989 ? 0xffedbb : mix(0x35456f, 0x101630, v / height);
+      return sample(Math.floor(u * (side % 2 ? 0.58 : 1)), v);
     };
   }
   if (look.view) {

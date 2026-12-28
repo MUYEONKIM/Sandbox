@@ -250,9 +250,11 @@ export const OLDCASTLE: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/oc-keep', x: 28, y: 18, w: 7, d: 7, name: '성채의 대전', door: { to: 'lm_oldcastle', face: 'y', at: 3 } },
+  ],
   props: [
     // 큰 성채
-    { sprite: 'land/oc-keep', x: 28, y: 18, w: 7, d: 7 },
     // 모퉁이 탑과 성문
     { sprite: 'land/oc-tower', x: 63, y: 14, w: 4, d: 4 },
     { sprite: 'land/oc-stump', x: 24, y: 53, w: 4, d: 4 },

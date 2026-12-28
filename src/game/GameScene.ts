@@ -2680,6 +2680,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           if (front) this.frontEdgeProps.set(strip, front);
         } else if (image.texture.key !== spec.name || image.frame.name !== spec.frame) image.setTexture(spec.name, spec.frame);
         image.setPosition(spec.x, spec.y).setDepth(spec.depth).setFlipX(spec.flip);
+        if (spot.sprite.startsWith('city/ar-r-lowshelf') && isLandmarkRoom(this.mapId)) {
+          image.setTint(spec.name.endsWith('-back') ? 0x9ab0d3 : 0xc8d4ed);
+        }
         if (this.world.map.hill) {
           this.blockChunks.add(image, spot.x, spot.y);
           this.shadeStanding(image, spec.name, spot.x, spot.y, spot.w, spot.d);
@@ -7133,7 +7136,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else if (Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
       const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
       // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
-      if (roomReady && roomArt.includes('city/lm-breach')) void roomReady.then(bake);
+      if (roomReady && roomArt.some((sprite) => sprite === 'city/lm-breach' || sprite === 'city/lm-hull' || sprite === 'city/lm-islands')) void roomReady.then(bake);
       else bake();
     }
     const dark = () => {
@@ -9833,6 +9836,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.doorGoal = null;
     this.stopWork();
     this.me.face(portal.x - this.me.tile.x, portal.y - this.me.tile.y);
+    if (isLandmarkRoom(portal.to)) {
+      const sprites = roomSprites(portal.to).flatMap(spriteViews).filter((name) => !hasSprite(name));
+      if (sprites.length) void ensureSprites(sprites);
+    }
     this.doorPass = portal;
   }
 
@@ -9884,7 +9891,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return true;
   }
 
-  /** 문을 열거나 닫는다: 반쯤 열린 그림을 0.15초 보인 뒤 끝 그림으로 바꾼다. 총알은 바로 그 상태를 따른다. */
   private landmarkDoor() {
     if (!this.walkDoors.length) return undefined;
     const portal = this.doorInFront(this.me.tile);
@@ -9898,6 +9904,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return true;
   }
 
+  /** 문을 열거나 닫는다: 반쯤 열린 그림을 0.15초 보인 뒤 끝 그림으로 바꾼다. 총알은 바로 그 상태를 따른다. */
   private setDoor(door: { x: number; y: number; z: number; open: boolean; half: boolean }, open: boolean) {
     door.open = open;
     const who = `door:${door.x},${door.y}`;
