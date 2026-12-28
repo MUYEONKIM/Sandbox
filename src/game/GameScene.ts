@@ -98,7 +98,8 @@ import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
 import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from './cityBuildings';
 import { bakesAhead, dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
-import { checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
+import { isLandmarkRoom } from './rooms/landmarks';
+import { CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
@@ -1866,7 +1867,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       this.updateHover();
       if (pointer.rightButtonDown()) void this.collectBlock();
-      else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc() && !this.clickPet() && !this.clickFriend()) this.useSelectedItem();
+      else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc()) {
+        const at = this.pointerWorld();
+        if (!this.tapWalkDoor(at.x, at.y, true) && !this.clickPet() && !this.clickFriend()) this.useSelectedItem();
+      }
     });
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (this.firing === pointer) this.firing = null;
@@ -2484,8 +2488,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         mark
           .setFrame(face.frame)
           .setPosition(l.x + Math.sign(b.x - a.x) * slide, Math.min(a.y, b.y) + (slide * Math.sign(b.y - a.y)) / 2 - DOOR_MARK.lift - (spec ? this.world.groundLift(p.landing.x, p.landing.y) : 0))
-          .setVisible(seen)
+          .setVisible(seen || isLandmarkRoom(p.to))
           .setDepth(depthOf(p.landing.x, p.landing.y) - 1);
+        // 높은 건물은 지붕이 화면 밖으로 나가므로 문 위에 이름을 단다.
+        if (sign && isLandmarkRoom(p.to)) {
+          sign.x = mark.x + DOOR_MARK.w / 2;
+          sign.y = mark.y - 36;
+        }
         cuts = [];
         if (door?.frame && door.art && seen) {
           // 기본 그림이 아니면(또는 기본 그림을 뒤집어 쓰면) 거울 그림이라 문 장도 뒤집어 거울 자리에 둔다.
@@ -2594,6 +2603,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.mapImages.push(...strips, ...doorPieces);
     this.covers.add([...strips, ...doorPieces]);
     return { left, top, doorPieces, art: () => ({ name, left, top }) };
+  }
+
+  private showOrrery(base: Building) {
+    const rings = this.add.image(0, 0, this.spriteTexture('land/st-orrery-rings'));
+    const { art, strips } = this.showTurnProp(base, [rings]);
+    const center = () => gridToWorld(base.x + base.w / 2, base.y + base.d / 2);
+    const place = () => {
+      const { left, top } = art();
+      rings.setPosition(left + 38, top - 3).setDepth(Math.max(...strips.map((s) => s.depth)) + 0.01);
+    };
+    place();
+    this.mapImages.push(rings);
+    this.viewCovers.push(rings);
+    this.viewRelayout.push(place);
+    this.turnRigs.set(rings, () => ({ kind: 'stand', obj: rings, at: center() }));
+    const spin = this.time.addEvent({ delay: 125, loop: true, callback: () => { rings.angle += 2; } });
+    rings.once('destroy', () => spin.remove());
   }
 
   /**
@@ -2706,10 +2732,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const art = EXIT_DOORS[id];
     const portals = this.world.portals.filter((p) => p.door && (p.front || p.to === 'plains'));
     if (!art || !portals.length) return;
-    const name = this.spriteTexture('doors/exit-doors');
+    const sheet = CITY_ROOMS[id]?.out?.sheet;
+    const name = this.spriteTexture(sheet ?? 'doors/exit-doors');
     const texture = this.textures.get(name);
     const { w, h } = EXIT_DOOR_FRAME;
-    for (let f = 0; f < 4; f++) if (!texture.has(`${id}:${f}`)) texture.add(`${id}:${f}`, 0, f * w, art.row, w, h);
+    for (let f = 0; f < 4; f++) if (!texture.has(`${id}:${f}`)) texture.add(`${id}:${f}`, 0, f * w, sheet ? 0 : art.row, w, h);
     const back = portals[portals.length - 1];
     const image = this.add
       .image(corner.x + art.u, corner.y + art.v, name, `${id}:0`)
@@ -2908,6 +2935,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const door = id === DEFAULT_MAP ? VILLAGE_DOORS.find((v) => v.building.sprite === building.sprite && v.building.x === building.x && v.building.y === building.y) : undefined;
       if (isRunMap(id)) {
         this.showRunProp(building);
+        continue;
+      }
+      if (building.sprite === 'land/st-orrery-base' && isLandmarkRoom(id)) {
+        this.showOrrery(building);
         continue;
       }
       const { left, top, doorPieces } = this.showBuilding(building, door);
@@ -5745,7 +5776,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.landmarkKey() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -6021,6 +6052,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
     if (this.clickNpc(wx, wy)) return;
     if (this.tapMob(wx, wy)) return;
+    if (this.tapWalkDoor(wx, wy, true)) return;
     if (this.clickPet(wx, wy)) return;
     if (this.clickFriend(wx, wy)) return;
     if (this.tapRoomSwitch(wx, wy)) return;
@@ -7098,7 +7130,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
     if (isShopRoom(to) || bakesAhead(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
     // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts)도 같은 길이다.
-    else if (Object.hasOwn(TOWN_ROOMS, to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
+    else if (Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
+      const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
+      // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
+      if (roomReady && roomArt.includes('city/lm-breach')) void roomReady.then(bake);
+      else bake();
+    }
     const dark = () => {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
@@ -8354,6 +8391,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private nextUse(): string | null {
     if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
     if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
+    const door = this.landmarkDoor();
+    if (door) return door.front ? '나가기' : '들어가기';
     const npc = this.npcToTalk();
     if (npc) return `말걸기 · ${npc.spec.name}`;
     const { x, y } = this.me.tile;
@@ -9830,8 +9869,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 휴대폰에서 문 그림을 눌렀다: 그 문 칸(누른 곳에 가까운 쪽)의 문 앞 칸으로 걸어가 넘어간다. 이미 문 앞 칸이면 바로 넘어간다. 문을 눌렀으면 true
    */
-  private tapWalkDoor(wx: number, wy: number) {
-    const door = this.walkDoors.find((d) => d.contains(wx, wy));
+  private tapWalkDoor(wx: number, wy: number, landmarkOnly = false) {
+    const door = this.walkDoors.find((d) => d.contains(wx, wy) && (!landmarkOnly || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to)));
     if (!door) return false;
     const here = door.portalInFront(this.me.tile);
     if (here) {
@@ -9846,6 +9885,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 문을 열거나 닫는다: 반쯤 열린 그림을 0.15초 보인 뒤 끝 그림으로 바꾼다. 총알은 바로 그 상태를 따른다. */
+  private landmarkDoor() {
+    if (!this.walkDoors.length) return undefined;
+    const portal = this.doorInFront(this.me.tile);
+    return portal && (isLandmarkRoom(this.mapId) || isLandmarkRoom(portal.to)) ? portal : undefined;
+  }
+
+  private landmarkKey() {
+    const door = this.landmarkDoor();
+    if (!door) return false;
+    this.startDoorPass(door);
+    return true;
+  }
+
   private setDoor(door: { x: number; y: number; z: number; open: boolean; half: boolean }, open: boolean) {
     door.open = open;
     const who = `door:${door.x},${door.y}`;

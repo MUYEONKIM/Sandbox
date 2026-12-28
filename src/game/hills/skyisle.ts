@@ -131,9 +131,11 @@ export const SKYISLE: HillMap = {
   ],
   rails: [
   ],
-  props: [
+  buildings: [
     // 천문대
-    { sprite: 'land/observatory', x: 35, y: 6, w: 6, d: 6 },
+    { sprite: 'land/observatory', x: 35, y: 6, w: 6, d: 6, name: '천문대', door: { to: 'sky_dome', face: 'y', at: 3 } },
+  ],
+  props: [
     { sprite: 'land/y-scope', x: 32, y: 13, w: 2, d: 2 },
     { sprite: 'land/y-orrery', x: 43, y: 8, w: 2, d: 2 },
     { sprite: 'land/y-desk', x: 41, y: 12, w: 2, d: 1 },

@@ -20,7 +20,17 @@ const EXIT_ROWS = { wood: 648, glass: 486, shop: 0, iron: 81, office: 162, barn:
 /** 나가는 문 그림 한 장의 높이(tower.ts EXIT_DOOR_FRAME.h) */
 const EXIT_H = 81;
 
+export interface RoomSpot {
+  id: string;
+  x: number;
+  y: number;
+  stand: readonly [number, number];
+  face: 'SW' | 'SE' | 'NE' | 'NW';
+}
+
 export interface RoomDef {
+  /** 방 안 기준 물건 자리와 그 앞에서 물건을 바라보는 방향 */
+  spots?: readonly RoomSpot[];
   /** 맵 이름(화면 왼쪽 위와 미니맵) */
   name: string;
   /** 바닥 칸 수(x, y). 한 변 4~28칸 */
@@ -32,7 +42,7 @@ export interface RoomDef {
    * 바깥으로 나가는 문: 앞 오른쪽 변(x 끝)의 가운데 칸 y와 나가는 맵. 그 맵에 이 방으로 들어오는 건물 문이 있어야 한다(hillMaps.ts HillBuilding.door).
    * 문 앞 발판 세 칸(y − 1 ~ y + 1)은 비워 둔다.
    */
-  out?: { at: number; to: string; art?: keyof typeof EXIT_ROWS };
+  out?: { at: number; to: string; art?: keyof typeof EXIT_ROWS; sheet?: SpriteName };
   /** 뒤 오른쪽 벽(y 0 변)에 난 방 문: 문 두 칸의 첫 x와 가는 방. 그 방에도 이 방으로 오는 문이 있어야 한다. */
   doors?: readonly { at: number; to: string }[];
   /** 밟으면 넘어가는 칸(계단 끝): 가는 방과 이름표, 그 방에서 넘어와 서는 칸 */
@@ -165,7 +175,14 @@ export function roomFlights(id: CityRoomId): { area: Area; up: 'x-' | 'y-' | 'y+
 
 /** 처음에 읽지 않아(sprites.ts skipped의 city/, kroom/, shoproom/) 이 방에 들어가기 전에 읽어야 하는 그림 */
 export function roomSprites(id: unknown): SpriteName[] {
-  return [...new Set(roomProps(id).map((p) => p.sprite))].filter((name) => /^(city|kroom|shoproom)\//.test(name));
+  const names = new Set(roomProps(id).map((p) => p.sprite));
+  if (isCityRoom(id)) {
+    const room = CITY_ROOMS[id];
+    if (room.out?.sheet) names.add(room.out.sheet);
+    if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
+  }
+  if (names.has('land/st-orrery-base')) names.add('land/st-orrery-rings');
+  return [...names].filter((name) => /^(city|kroom|shoproom|land|ruin)\//.test(name));
 }
 
 /** 이 방 엘리베이터가 서는 방들(자료에 적은 차례)과 그 방에서 내려 서는 칸. 엘리베이터가 없는 방이면 빈 배열 */

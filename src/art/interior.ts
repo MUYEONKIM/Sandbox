@@ -20,6 +20,7 @@ import {
   type TowerId,
 } from '../game/tower';
 import { frac, hash2, Pixels, ramp, shade, type Color } from './pixels';
+import { CITY_ROOMS } from '../game/cityRooms';
 import { ROOM_LOOKS, roomDecor, roomFloor, roomWall, zoneFloor, type RoomLook, type RoomZone } from './roomLook';
 import { shopProps } from '../game/shopRooms';
 import type { Art } from './props';
@@ -2016,7 +2017,7 @@ export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HT
   // 나가는 문(2026-11-28, 걸어서 지나가는 문)은 발판 가운데 칸이 첫 문 포탈의 문 앞 칸이다. 문 그림은 발판 앞 변에 선다(GameScene).
   const door = plan.portals.find((portal) => portal.front || portal.to === 'plains');
   const exit = door?.door ? door.landing : door;
-  if (exit) {
+  if (exit && !CITY_ROOMS[id]?.out?.sheet) {
     const ex = exit.x - painter.x0;
     const ey = exit.y - painter.y0;
     const o = painter.screen(ex - 1, ey - 1);

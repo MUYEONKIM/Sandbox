@@ -92,9 +92,11 @@ export const WRECKBEACH: HillMap = {
   ],
   rails: [
   ],
-  props: [
+  buildings: [
     // 난파선
-    { sprite: 'land/wreck', x: 36, y: 21, w: 12, d: 5 },
+    { sprite: 'land/wreck', x: 36, y: 21, w: 12, d: 5, name: '난파선 선실', door: { to: 'wreck_cabin', face: 'y', at: 6 } },
+  ],
+  props: [
     // 해송 벼랑
     { sprite: 'land/k-seat', x: 62, y: 12, w: 2, d: 1 },
     // 바다 동굴 턱

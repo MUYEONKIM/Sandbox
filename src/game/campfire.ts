@@ -9,6 +9,7 @@ import { roomProps } from './cityRooms';
 import { dressProps, dressSeats } from './roomDress';
 import { furnitureSeats, roomSeats } from './roomSeats';
 import { villaFurniture } from './villaRooms';
+import { LANDMARK_ROOMS } from './rooms/landmarks';
 import { TOWN_ROOMS } from './rooms/town';
 import { riverSeats } from './rooms/river';
 import { LANE_ROOMS } from './rooms/lanes';
@@ -210,7 +211,7 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   exchange: dressSeats('exchange'),
   down_cafe: dressSeats('down_cafe'),
   // 시작마을 주점과 단독주택 안의 의자·소파·벤치(2026-12-25, rooms/town.ts): 가구 이름에서 뽑는다(roomSeats.ts)
-  ...Object.fromEntries(Object.entries(TOWN_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
+  ...Object.fromEntries(Object.entries({ ...TOWN_ROOMS, ...LANDMARK_ROOMS }).map(([id, room]) => [id, roomSeats(room)])),
   // 빌라 로비와 2층 복도의 소파·의자·벤치(2026-12-25, villaRooms.ts)
   villa1: furnitureSeats(villaFurniture('villa1'), [15, 15, 24, 24], [{ x: 21, y: 24 }, { x: 22, y: 24 }]),
   villa2: furnitureSeats(villaFurniture('villa2'), [3, 20, 35, 23]),

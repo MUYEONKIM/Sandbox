@@ -1,3 +1,4 @@
+import { spritePixels } from './sprites';
 import { GALLERY_ART } from './galleryArt';
 import { frac, hash2, shade, type Color } from './pixels';
 
@@ -27,6 +28,9 @@ export interface RoomLook {
   mould?: true;
   /** 창밖 풍경(view, 벽 장식의 창과 아치)이 높은 데서 내려다본 것이 아니라 산기슭에서 올려다본 것이다 */
   low?: true;
+  slope?: number;
+  balcony?: boolean;
+  windowView?: 'sky' | 'sea';
   /** 벽 장식 'paint'가 칠하는 다른 벽(한 구역만 다른 벽으로 할 때) */
   alt?: { wall: Color; panel: Color };
   /** 벽의 위쪽(아래 판 위)을 벽돌로 쌓는다. 값은 줄눈 색이고 벽돌은 wall 색이다 */
@@ -39,13 +43,15 @@ export interface RoomLook {
 
 /** 구역 바닥의 꼴: 방 바닥 꼴 다섯에 가운데 무늬(medallion), 탈것이 서는 낮은 바닥(pit), 승강장 끝의 노란 선(line)을 더했다. border는 구역 테두리 줄이다. */
 interface FloorStyle {
-  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun' | 'glow';
+  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun' | 'glow' | 'pool';
   tones: readonly Color[];
   grout: Color;
   border?: Color;
 }
 
 export const ROOM_FLOORS = {
+  bilge: { floor: 'pool', tones: [0x285064, 0x325d69, 0x4d838a], grout: 0x4f4239 },
+  waterlight: { floor: 'glow', tones: [0x83f4ff], grout: 0 },
   walnut: { floor: 'plank', tones: [0x9a6a42, 0x8f6039, 0xa5744a], grout: 0x5e3d22 },
   honey: { floor: 'plank', tones: [0xd8b47c, 0xcea970, 0xe0bf8a], grout: 0x9c7a48 },
   cream_tile: { floor: 'tile', tones: [0xf1ead8, 0xe8dfca, 0xf6f1e3], grout: 0xc4b89c, border: 0x9a8a68 },
@@ -111,7 +117,7 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - chalk 칠판(수 = 폭 칸, 글자 없이 분필 선과 도형) · cork 알림판(수 = 폭 칸, 빈 색종이들) · hoop 농구 골대 · bars 벽에 붙은 사다리 틀(수 = 폭 칸) · curtain 무대 막(수 = 폭 칸)
  * - dart 다트판(주점, 2026-12-25)
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'breach' | 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 살림집 거실: 따뜻한 참나무 널과 크림색 벽
@@ -147,6 +153,20 @@ export const ROOM_LOOKS = {
   brick_cafe: { floor: 'plank', tones: [0x8f6238, 0x855a32, 0x9a6c40], grout: 0x553720, wall: 0xb5654a, brick: 0x7c4332, panel: 0x2f5f5f, base: 0x1f4040, trim: 0xe8d6b0, edge: [0x553720, 0x452c18] },
   boutique: { floor: 'plank', tones: [0xe2c79a, 0xd9bd8e, 0xe9d1a8], grout: 0xab9060, wall: 0xfaf0ea, panel: 0xedd5cb, base: 0x8a6a5c, trim: 0xfffaf4, mould: true, edge: [0x86704c, 0x705c3e] },
   // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts): 주점은 짙은 널과 그을린 회벽, 집은 바깥 그림의 빛깔(붉은, 산호, 연보라, 청록)을 아래 판에 쓴다. 창은 방마다 벽 장식으로 적는다.
+  keep: { brick: 0x555157, floor: 'stone', tones: [0x888584, 0x797875, 0x9a9690], grout: 0x554e48, wall: 0x88817f, panel: 0x555157, base: 0x3b3640, trim: 0xccb294, edge: [0x555157, 0x3b3640] },
+  heartwood: { floor: 'plank', tones: [0xa87a43, 0xa7723f, 0x926438], grout: 0x643e22, wall: 0x966236, panel: 0x4b5331, base: 0x47301f, trim: 0x60371d, edge: [0x4b5331, 0x47301f] },
+  sandstone: { brick: 0xa56e3d, floor: 'stone', tones: [0xd9b278, 0xe5bd80, 0xd0a667], grout: 0xaf7c42, wall: 0xd1a565, panel: 0xa56e3d, base: 0x785330, trim: 0xf8d693, edge: [0xa56e3d, 0x785330] },
+  mossstone: { brick: 0x485343, floor: 'stone', tones: [0x858a74, 0x979988, 0x797f6d], grout: 0x555e52, wall: 0x75836d, panel: 0x485343, base: 0x414339, trim: 0xb2b394, edge: [0x485343, 0x414339] },
+  cloudstone: { floor: 'stone', tones: [0xdeecfa, 0xf9f9ef, 0xeef6ff], grout: 0xb3ccdc, wall: 0xb7d1e5, panel: 0x8aabc4, base: 0x68789c, trim: 0xffe5a3, edge: [0x8aabc4, 0x68789c] },
+  frost: { floor: 'stone', tones: [0x88bcd9, 0xa1d5e5, 0x9cc9e1], grout: 0x749fc1, wall: 0x598db9, panel: 0x4571a1, base: 0x355c82, trim: 0xbfeaff, edge: [0x4571a1, 0x355c82] },
+  amethyst: { floor: 'stone', tones: [0x594a72, 0x51466b, 0x5e537d], grout: 0x403653, wall: 0x47375e, panel: 0x37324f, base: 0x282039, trim: 0x926dc4, edge: [0x37324f, 0x282039] },
+  ivory: { floor: 'stone', tones: [0xb69b79, 0xbba17e, 0xc2a886], grout: 0x926b50, wall: 0xd6bc90, panel: 0xad8967, base: 0x87664e, trim: 0xf4dfb3, edge: [0xad8967, 0x87664e] },
+  basalt: { brick: 0x493d3c, floor: 'stone', tones: [0x4c4950, 0x565155, 0x5b5557], grout: 0x343038, wall: 0x675653, panel: 0x493d3c, base: 0x352c2b, trim: 0xbf7145, edge: [0x493d3c, 0x352c2b] },
+  coast: { windowView: 'sea', floor: 'plank', tones: [0xb98452, 0xc5925d, 0xd9a775], grout: 0x85572f, wall: 0xe1c79d, panel: 0x437e7a, base: 0x513721, trim: 0x996038, edge: [0x437e7a, 0x513721] },
+  clay: { brick: 0xb35f3d, floor: 'stone', tones: [0xcb8a59, 0xc17c4b, 0xd08c5a], grout: 0x995836, wall: 0xe1aa78, panel: 0xb35f3d, base: 0x7c3f2e, trim: 0x915134, edge: [0xb35f3d, 0x7c3f2e] },
+  cabin: { slope: 0.065, windowView: 'sea', floor: 'plank', tones: [0x946344, 0x845539, 0xa16f49], grout: 0x44271f, wall: 0xb48561, panel: 0x61382a, base: 0x39201b, trim: 0x583322, mould: true, edge: [0x513123, 0x39201b] },
+  balcony: { balcony: true, floor: 'stone', tones: [0x53658d, 0x4e5d7f, 0x5b7093], grout: 0x243152, wall: 0x40577e, base: 0x263155, trim: 0xf1ce84, edge: [0x52648a, 0x364468] },
+  dome: { windowView: 'sky', floor: 'stone', tones: [0xd4dcea, 0xc4cde3, 0xe3e5f3], grout: 0x9ca8c6, wall: 0x435683, panel: 0x27365d, base: 0xb58e54, trim: 0xffe2a0, mould: true, edge: [0x52648a, 0x364468] },
   tavern: { floor: 'plank', tones: [0x7a5234, 0x70492d, 0x845b3b], grout: 0x3f2916, wall: 0xd9bf94, panel: 0x6a4428, base: 0x3f2716, trim: 0x8a6238, mould: true, edge: [0x4a3020, 0x3c2618] },
   house_red: { floor: 'plank', tones: [0xc79a64, 0xbd8f5a, 0xd2a670], grout: 0x8a6238, wall: 0xf6ecdc, panel: 0xc9786a, base: 0x7c3f36, trim: 0xfdf8f0, mould: true, edge: [0x6e4f33, 0x5c4129] },
   house_coral: { floor: 'plank', tones: [0xd8b47c, 0xcea970, 0xe0bf8a], grout: 0x9c7a48, wall: 0xf9efe2, panel: 0xeeaa8e, base: 0x9a5c46, trim: 0xfffaf2, mould: true, edge: [0x7c6440, 0x675334] },
@@ -215,6 +235,17 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
   const style: FloorStyle = ROOM_FLOORS[id];
   const { tones, grout, border } = style;
   const inside = (gx: number, gy: number) => gx >= x0 && gy >= y0 && gx < x1 + 1 && gy < y1 + 1;
+  if (style.floor === 'pool') {
+    return (gx, gy, sx, sy) => {
+      if (!inside(gx, gy)) return null;
+      const depth = 1 - (gy - y0) / (y1 + 1 - y0) - Math.abs((gx - x0) / (x1 + 1 - x0) - 0.5);
+      const edge = depth + hash2(Math.floor(gx * 3), Math.floor(gy * 4)) * 0.18;
+      if (edge < 0.16) return null;
+      if (edge < 0.22) return grout;
+      const glint = hash2(Math.floor(sx / 5), sy);
+      return glint > 0.95 ? tones[2] : glint > 0.69 ? tones[1] : tones[0];
+    };
+  }
   if (style.floor === 'medallion') {
     // 여덟 갈래 별: 가운데 원, 번갈아 두 색인 별 살, 바깥 두 겹 테
     const cx = (x0 + x1 + 1) / 2;
@@ -273,7 +304,9 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
 /** 바닥 한 점의 색. (gx, gy)는 방 안쪽 칸 좌표, (sx, sy)는 그림 px다. 구역 바닥이 있으면 그 위에 깐다(뒤에 적은 구역이 위). */
 export function roomFloor(look: RoomLook, under0?: (gx: number, gy: number, sx: number, sy: number) => Color): (gx: number, gy: number, sx: number, sy: number) => Color {
   // under0: 예전부터 있던 방의 제 바닥 무늬(game/roomDress.ts). 있으면 겉모습의 바닥 대신 그것을 밑에 깐다.
-  const base = under0 ?? pattern(look.floor, look.tones, look.grout);
+  const floor = under0 ?? pattern(look.floor, look.tones, look.grout);
+  const slope = look.slope;
+  const base = slope ? (gx: number, gy: number, sx: number, sy: number) => floor(gx, gy + gx * slope, sx, sy) : floor;
   if (!look.zones?.length) return base;
   const zones = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor !== 'sun' && ROOM_FLOORS[zone[4]].floor !== 'glow').map(zoneFloor).reverse();
   const glows = look.zones.filter((zone) => ROOM_FLOORS[zone[4]].floor === 'glow');
@@ -402,6 +435,14 @@ const VIEW_FRAME = 0x6a5236;
 /** 벽 한 점의 색. u는 벽을 따라 잰 px, v는 바닥에서 위로 잰 px, height는 벽 높이, length는 벽 길이, side는 벽마다 다른 수(통유리 풍경의 쪽)다. */
 export function roomWall(look: RoomLook, height: number, length: number, side = 0): (u: number, v: number) => Color {
   const { wall, base, trim } = look;
+  if (look.balcony) {
+    return (u, v) => {
+      if (v < 5) return base;
+      if (v === 22 || v === 23 || v === 28 || (v < 28 && u % 32 < 3)) return trim;
+      if (v < 28 && u % 8 === 0) return wall;
+      return hash2(u, v + side) > 0.989 ? 0xffedbb : mix(0x35456f, 0x101630, v / height);
+    };
+  }
   if (look.view) {
     const dark = night;
     return (u, v) => {
@@ -482,6 +523,16 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
   const dark = night;
   const stone = [shade(look.trim, 0.9), look.trim, shade(look.trim, 0.72)];
   const foot = look.panel === undefined ? 6 : 28;
+  if (kind === 'breach') {
+    const { width, height: h, data } = spritePixels('city/lm-breach');
+    return {
+      u0: c, u1: c + width, v0: 0, v1: h,
+      color: (u, v) => {
+        const i = ((h - 1 - v) * width + u - c) * 4;
+        return (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      },
+    };
+  }
   if (kind === 'pillar') {
     return {
       u0: c - 5, u1: c + 5, v0: 0, v1: height - 3,
@@ -518,8 +569,12 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
           if (Math.abs(k + 0.5 - w / 2) < 1 || j === Math.floor(h - w / 2)) return frame[0];
           if (w > 30 && (Math.abs(k + 0.5 - w / 4) < 0.6 || Math.abs(k + 0.5 - (w * 3) / 4) < 0.6)) return frame[0];
         }
-        if (kind === 'window') {
-          if (dark) return hash2(u, v) > 0.985 ? 0xfff3c4 : mix(0x2a3558, 0x141a36, j / h);
+        if (look.windowView === 'sea') {
+          const sea = mix(0x145279, 0x77e4ea, j / h);
+          return (u + v) % 23 < 2 ? mix(sea, 0xffffff, 0.5) : sea;
+        }
+        if (kind === 'window' || look.windowView === 'sky') {
+          if (dark || look.windowView === 'sky') return hash2(u, v) > 0.985 ? 0xfff3c4 : mix(0x2a3558, 0x141a36, j / h);
           const g = mix(0xdff3fb, 0x8fc6ea, j / h);
           return (u + v) % 23 < 2 ? mix(g, 0xffffff, 0.5) : g;
         }
