@@ -427,6 +427,23 @@ export function face(art: FaceArt, along: number, z: number, down: number, up: n
   return up < 2 ? mul(c, 0.78) : c;
 }
 
+/** 물 위의 돌판(HillLook.slab)이 물에서 떠 있는 높이(px). 0단의 바닥도 이만큼 옆면이 보인다. */
+export const SLAB_DROP = 8;
+/** 돌판의 옆면 한 픽셀. down: 윗변에서 내려온 px, thick: 옆면의 높이. 밝은 윗돌 아래로 두 칸 너비의 큰 돌이 이어지고, 한 단 넘게 높으면 놋쇠 띠가 지난다. 물에 닿는 두 줄은 젖어 어둡다. */
+export function slabSide(look: HillLook, along: number, down: number, thick: number) {
+  const { colors, joint, cap } = look.cliff.built!;
+  if (down < 1) return cap;
+  if (down < 4) return mul(cap, down < 3 ? 0.62 : 0.5);
+  if (down === 4) return joint;
+  const course = Math.floor((down - 5) / 11);
+  const at = along + (course & 1) * 16 + 4096;
+  const stone = colors[Math.floor(hash2(at >> 5, course + 3) * colors.length)];
+  if (thick > 20 && course === 0 && down > 10 && down < 14) return down === 11 ? 0x857a52 : at % 32 === 6 ? 0x2c2a20 : 0x5a5439;
+  let c = at % 32 === 0 || (down - 5) % 11 === 10 ? joint : stone;
+  if (hash2(along >> 1, down) > 0.93) c = mul(c, 0.9);
+  return thick - down <= 2 ? mul(c, 0.55) : mul(c, 1 - Math.min(0.22, down * 0.008));
+}
+
 /** 폭포 한 픽셀: 세로로 흐르는 물줄기, 맨 위는 물마루, 맨 아래는 물거품 */
 export function fall(along: number, z: number, down: number, up: number, tones: readonly number[] = FALL) {
   if (down < 2) return tones[2];
@@ -896,6 +913,21 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
 
   /** 하늘에 뜬 섬의 앞 변 한 줄: 윗변에서 흙과 바위가 내려오고 아래는 뾰족하게 끝난다. 물 칸이면 물줄기가 더 길게 떨어지다 흩어진다. */
   const hang = (c: HillViewCell, col: number, Y: number, level: number, along: number, leftSide: boolean, put: Put, slotEnd: number, pit: boolean) => {
+    if (look?.slab) {
+      // 물 위의 돌판: 옆면은 그 단만큼만 보이고 바로 물이다. 물에 닿는 두 줄은 젖어 어둡다.
+      const thick = level * TERRACE + SLAB_DROP;
+      const X0 = projectView(c.vx, c.vy).x - 16 + col - left;
+      for (let k = 0; k < thick && Y + k < H; k++) {
+        const gu = (X0 + left + 0.5 - ORIGIN_X) / 16;
+        const gv = (Y + k + 0.5 - ORIGIN_Y) / 8;
+        const over = view.at(Math.floor((gu + gv) / 2), Math.floor((gv - gu) / 2));
+        if (over && !over.hollow && view.floorTop(over) === 0) continue;
+        const rgb = mul(slabSide(look, along, k, thick), leftSide ? FACE_LEFT : FACE_RIGHT);
+        if (Y + k < slotEnd) put(col, Y + k, rgb);
+        else if (X0 >= 0 && X0 < W) dst[X0 + (Y + k) * W] = pack(rgb);
+      }
+      return;
+    }
     const isle = isles!.get(c.x + c.y * size)!;
     const X = projectView(c.vx, c.vy).x - 16 + col;
     const t = (X + 0.5 - isle.mid) / isle.half;
@@ -1162,6 +1194,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const side = leftSide ? 1 : 2;
         if (isles && !front) {
           hang(c, col, p.y + last, c.level, along, leftSide, put, slotEnd, holes!.has(c.vx + (leftSide ? 0 : 1) + (c.vy + (leftSide ? 1 : 0)) * size));
+          continue;
+        }
+        if (look?.slab) {
+          for (let y = start; y < bottom; y++) put(col, p.y + y, mul(slabSide(look, along, y - start, bottom - start + 3), f));
           continue;
         }
         // 바위벽인 자리는 월드 칸으로 정해 이웃 칸과 이어진다.

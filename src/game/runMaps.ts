@@ -5,13 +5,14 @@ import { RUN_FOREST } from './run/forest';
 import { RUN_PLAIN } from './run/plain';
 import { RUN_PRISM } from './run/prism';
 import { RUN_CLOUD } from './run/cloud';
+import { RUN_STAR } from './run/star';
 
 /**
  * 한 가지 일만 하는 작은 맵들(16~24칸). 지역마다 파일 하나(run/<지역>.ts)이고, 새 지역은 아래 RUN_MAPS에 한 줄을 더하면 된다.
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -88,6 +89,17 @@ export interface RunSpots {
   drift?: { a: readonly RunCell[]; b: readonly RunCell[]; over: readonly RunCell[]; sprite: RunThing['sprite'] };
   /** 꽃봉오리 셋의 칸(chests와 같은 자리)과 그림: 닫힘(맵의 trees에 서 있다), 속이 비칠 때 큰 그림자와 작은 그림자, 열림 */
   bloom?: { buds: readonly RunCell[]; shut: RunThing['sprite']; big: RunThing['sprite']; small: RunThing['sprite']; open: RunThing['sprite'] };
+  /** 꼬리를 끄는 무리가 도는 칸들(한 바퀴, 끝에서 처음으로 이어진다). 둘레까지 막는 물건이 없는 터이고 foe.at은 그 가운데 칸이다 */
+  tail?: { loop: readonly RunCell[] };
+  /**
+   * 멈춘 큰 천구의(세 칸 × 세 칸의 위쪽 귀퉁이). sprite는 멈춘 모습(맵의 props), turned는 행성이 돌아가 강적을 친 뒤의 모습이다. 도는 동안은 base 위에 rings와 arm을 돌린다.
+   * bar는 톱니에 낀 쇠막대가 보이는 칸, stand는 그것을 빼는 사람이 서는 칸, hit은 행성이 닿는 강적의 칸이다.
+   */
+  orrery?: { at: RunCell; sprite: RunThing['sprite']; turned: RunThing['sprite']; base: RunThing['sprite']; rings: RunThing['sprite']; arm: RunThing['sprite']; bar: RunCell; stand: RunCell; hit: RunCell };
+  /** 별 바다의 작은 돌 넷(a 쪽부터)과 두 물가의 칸(a가 들어오는 쪽). 돌은 맵의 땅이지만 걸어서는 닿지 않는다 */
+  leap?: { stones: readonly RunCell[]; a: RunCell; b: RunCell };
+  /** 가운데 놋쇠 별지도(두 칸 × 두 칸의 위쪽 귀퉁이). 상자 셋은 chests에 있다 */
+  chart?: { plate: RunCell };
   /** 떠다니는 불빛이 처음 떠 있는 칸(물 위) */
   wisp?: { rest: RunCell };
 }

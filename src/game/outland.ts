@@ -67,6 +67,11 @@ export interface Outland {
    * glow는 구름 안쪽이 흐리게 밝고 번개가 치는 자리 [칸 x, 칸 y, 반지름](맵 밖이어도 됨, game/galeSky.ts), swirl은 구름이 소용돌이치며 도는 가운데 칸이다.
    */
   gale?: { glow: readonly (readonly [x: number, y: number, r: number])[]; swirl?: readonly [x: number, y: number] };
+  /**
+   * sky와 함께 쓴다. 구름 대신 거울처럼 잔잔한 검은 물이 0단 높이로 깔리고 별과 바닥판과 물건이 비친다(art/stillSea.ts, 겉모습은 slab).
+   * eclipse는 물에 비친 개기일식의 가운데 칸과 반지름(칸), thick은 별이 더 촘촘히 비친 물이다.
+   */
+  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
