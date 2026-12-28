@@ -9,6 +9,7 @@ import { COMMANDS, commandsOf, GLYPH, hpLine, load, maskAt, src, type TripKit } 
 import { paint, press as dab, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
 import { CAST, GAP, scenes, type Box, type Scenes, type Tie } from './scenes';
+import { shardsOf } from './shards';
 import { moreOf, warmVfx, type Vfx } from './vfx';
 
 /**
@@ -1619,36 +1620,30 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const { kind } = f0.foes[i];
     if (hurry || calm.matches) return () => {};
     const a = $('.art', foe);
-    const [cols, rows] = lordly(i) ? [6, 4] : [4, 4];
-    // 이웃한 조각은 모서리를 함께 쓴다
-    const at = Array.from({ length: (cols + 1) * (rows + 1) }, (_, n) => {
-      const [c, r] = [n % (cols + 1), Math.floor(n / (cols + 1))];
-      const off = (k: number, max: number, s: number) => (k === 0 ? -2 : k === max ? 102 : (k / max) * 100 + (((n * s) % 7) - 3) * (22 / max / 3));
-      return [off(c, cols, 5), off(r, rows, 3)];
-    });
+    const list = lordly(i) ? shardsOf(7, 5) : shardsOf(4, 4);
     const box = document.createElement('div');
     box.className = 'shards cv-fall';
     box.style.cssText = `width:${a.style.width};height:${a.style.height};opacity:.01`;
-    const list = Array.from({ length: cols * rows }, (_, n) => [n % cols, Math.floor(n / cols)]);
-    box.innerHTML = list.map(([c, r]) => {
-      const k = r * (cols + 1) + c;
-      const p = [k, k + 1, k + cols + 2, k + cols + 1].map((x) => at[x]);
-      return `<i style="background-image:url(${src(`foe-${kind}`)});transform-origin:${((c + 0.5) / cols) * 100}% ${((r + 0.5) / rows) * 100}%;clip-path:polygon(${p.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join()})"></i>`;
-    }).join('');
+    box.innerHTML = list.map((p) => `<i style="background-image:url(${src(`foe-${kind}`)});transform-origin:${p.x}% ${p.y}%;clip-path:${p.clip}"></i>`).join('');
     foe.append(box);
     const h = parseFloat(a.style.height);
     const slow = lordly(i) ? 1.9 : 1.35;
     return () => {
       box.style.opacity = '';
       let last: Animation | undefined;
+      let latest = -1;
+      const all = artBox(i);
       [...box.children].forEach((e, n) => {
-        const [c, r] = list[n];
-        const side = (c - (cols - 1) / 2) / cols;
+        const p = list[n];
+        const side = p.x / 100 - 0.5;
         // 아래 조각부터 떨어져 바닥에 부딪혔다가 가라앉는다
-        const down = h * (1 - (r + 0.75) / rows);
+        const down = h * (0.95 - p.y / 100);
         const turn = side * 70 + (((n * 5) % 7) - 3) * 9;
-        const w = e.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${side * 14}px, 5px) rotate(${turn * 0.08}deg)`, opacity: 1, offset: 0.2, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${side * h * 0.3}px, ${down}px) rotate(${turn}deg)`, opacity: 1, offset: 0.66 }, { transform: `translate(${side * h * 0.34}px, ${down * 0.97}px) rotate(${turn * 1.1}deg)`, opacity: 1, offset: 0.76 }, { transform: `translate(${side * h * 0.35}px, ${down + 12}px) rotate(${turn * 1.1}deg) scale(.86)`, opacity: 0 }], { duration: 820 * slow, delay: ((rows - 1 - r) * 46 + ((n * 3) % 5) * 16) * slow, fill: 'both' });
-        if (!last || (rows - 1 - r) * 46 + ((n * 3) % 5) * 16 > 180) last = w;
+        const late = ((1 - p.y / 100) * 180 + ((n * 3) % 5) * 16) * slow;
+        const w = e.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${side * 14}px, 5px) rotate(${turn * 0.08}deg)`, opacity: 1, offset: 0.2, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${side * h * 0.3}px, ${down}px) rotate(${turn}deg)`, opacity: 1, offset: 0.66 }, { transform: `translate(${side * h * 0.34}px, ${down * 0.97}px) rotate(${turn * 1.1}deg)`, opacity: 1, offset: 0.76 }, { transform: `translate(${side * h * 0.35}px, ${down + 12}px) rotate(${turn * 1.1}deg) scale(.86)`, opacity: 0 }], { duration: 820 * slow, delay: late, fill: 'both' });
+        // 갈라지는 가장자리에서 작은 돌이 먼저 떨어진다
+        stage()?.echoing.chipped(all.x + (p.edge[0] / 100 - 0.5) * all.w, all.y + (p.edge[1] / 100 - 0.5) * all.h, all.w, late);
+        if (late > latest) [last, latest] = [w, late];
       });
       if (last) last.onfinish = last.oncancel = () => window.setTimeout(() => box.remove(), 200);
     };
