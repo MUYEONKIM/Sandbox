@@ -8,6 +8,7 @@ import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
 import { runBack } from './runBack';
 import { tripShell, type TripShell } from './shell';
+import { tripMap, type TripMap } from './tripMap';
 import { tripScreen, type TripScreen } from './ui';
 
 /**
@@ -52,7 +53,7 @@ const landBack = ({ id, entry }: PlainRegion) => (BACKS as Readonly<Record<strin
 const CAMP_BACKS: Partial<Record<PlainPlace, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh', gladeway: 'bg-camp-forest', thornway: 'bg-camp-forest', ledgepath: 'bg-camp-cliff', windgap: 'bg-camp-cliff', raypath: 'bg-camp-prism', halomere: 'bg-camp-prism' };
 const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp';
 /** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk' };
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk', handwall: 'nook-handwall', clearpool: 'nook-clearpool', nichelamp: 'nook-nichelamp', emptythrone: 'nook-emptythrone', letterbottles: 'nook-letterbottles', waterclock: 'nook-waterclock', blankbook: 'nook-blankbook', openshackle: 'nook-openshackle', offertable: 'nook-offertable', stoppedorgan: 'nook-stoppedorgan', rainwindow: 'nook-rainwindow', emptycoffin: 'nook-emptycoffin', buriedgate: 'nook-buriedgate', emptysaddle: 'nook-emptysaddle', singingbone: 'nook-singingbone', brokenlance: 'nook-brokenlance', emptyshell: 'nook-emptyshell', warmhollow: 'nook-warmhollow', glassflower: 'nook-glassflower', ashhut: 'nook-ashhut', obsidianchime: 'nook-obsidianchime' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(map: PlainMapId, party: readonly string[]) {
   for (const n of [campOf(map), ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
@@ -69,19 +70,18 @@ function drawIn(screen: HTMLElement, first = true) {
   screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
 }
 
-/** 떠나기: 갈 수 있는 지역이 둘 이상이면 먼저 지역을, 이어서 동료 둘을 고른다. 하나뿐이면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError) */
+/** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError) */
 export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion) => Promise<void>): PlainWindow {
   const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
-  const lands = (book.regions ?? []).filter(({ id }) => book.me.open?.includes(id));
+  const lands = book.regions ?? [];
   let screen: TripScreen | null = null;
-  let app: HTMLElement | null = null;
+  let map: TripMap | null = null;
+  let last: string | undefined;
   const back = shell.button('돌아가기', '떠날 곳 고르기로 돌아가기', () => places());
   back.hidden = true;
   const clear = () => {
     screen?.destroy();
     screen = null;
-    app?.remove();
-    app = null;
   };
   const crew = (region?: PlainRegion) => {
     clear();
@@ -100,26 +100,24 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
   };
   const places = () => {
     clear();
+    map?.destroy();
     back.hidden = true;
-    app = document.createElement('div');
-    app.id = 'app';
-    app.dataset.at = 'lands';
-    app.innerHTML = `<main id="screen"><section class="lands"><h1>동료 원정</h1><div class="views"${lands.length > 7 ? ' data-many' : ''}>${lands
-      .map((land, n) => `<button class="land" data-v="${land.id}"><span class="view" style="--n:${n % 2}"><img src="${src(landBack(land))}" alt="" draggable="false"></span><b class="nm">${ink('stroke', n + 1)}<span>${land.name}</span></b></button>`)
-      .join('')}</div></section></main>`;
-    shell.root.append(app);
-    // 다 들어가지 않으면 가장 뒤의 지역부터 보인다
-    const views = app.querySelector('.views')!;
-    views.scrollTop = views.scrollHeight;
-    for (const b of app.querySelectorAll<HTMLButtonElement>('.land'))
-      b.onclick = () => {
-        sound.play('ui_click');
-        crew(lands.find(({ id }) => id === b.dataset.v));
-      };
-    app.querySelectorAll('.land .nm').forEach((b, n) => paint(b, 240, 120 + n * 90));
+    const landOf = (id: string) => lands.find((l) => l.id === id)!;
+    map = tripMap(shell.root, {
+      lands: lands.map(({ id, name }) => ({ id, name, open: !!book.me.open?.includes(id), beaten: !!book.me.beaten?.includes(id) })),
+      view: (id) => landBack(landOf(id)),
+      at: last,
+      pick: (id) => {
+        last = id;
+        crew(landOf(id));
+      },
+    });
   };
-  shell.whenClosed(clear);
-  if (lands.length > 1) places();
+  shell.whenClosed(() => {
+    clear();
+    map?.destroy();
+  });
+  if (lands.length) places();
   else crew();
   return windowOf(shell);
 }

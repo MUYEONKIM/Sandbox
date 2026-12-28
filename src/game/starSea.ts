@@ -17,10 +17,10 @@ const FALL_LONG = 210;
 /** 물결 사이(ms), 그림 장수와 한 장이 머무는 동안 */
 const RING_MIN_MS = 6000;
 const RING_MORE_MS = 6000;
-const RING_FRAMES = 14;
+export const RING_FRAMES = 14;
 const RING_STEP_MS = 180;
-const RING_W = 96;
-const RING_H = 48;
+export const RING_W = 96;
+export const RING_H = 48;
 /** 별의 밝기를 바꾸는 사이(ms): 느린 움직임이라 매 프레임 바꾸지 않는다 */
 const TICK_MS = 90;
 /** 바깥 그림(-1) 위, 바닥판(0) 아래 */
@@ -65,7 +65,7 @@ function trailArt() {
 }
 
 /** 퍼지는 물결: 점점 큰 납작한 동그라미를 한 줄로 늘어놓은 그림. 움직일 때는 장만 바꾼다. */
-function rippleArt() {
+export function rippleArt(rgb = '190,208,236') {
   const c = document.createElement('canvas');
   c.width = RING_W * RING_FRAMES;
   c.height = RING_H;
@@ -74,7 +74,7 @@ function rippleArt() {
     const t = (f + 1) / RING_FRAMES;
     for (const [r, k] of [[t * 46, 1], [t * 46 - 9, 0.5]]) {
       if (r < 2) continue;
-      g.fillStyle = `rgba(190,208,236,${(Math.min(1, t * 5) * (1 - t) ** 1.2 * 0.4 * k).toFixed(3)})`;
+      g.fillStyle = `rgba(${rgb},${(Math.min(1, t * 5) * (1 - t) ** 1.2 * 0.4 * k).toFixed(3)})`;
       const seen = new Set<number>();
       for (let n = 0; n < 400; n++) {
         const x = Math.round(Math.cos((n / 200) * Math.PI) * r);
@@ -104,7 +104,7 @@ export class StarSea {
   /** keep에 넘긴 그림은 맵을 떠날 때 부르는 쪽이 지운다. */
   enter(data: HillMap, hill: Hill, keep: (image: Phaser.GameObjects.Image) => void) {
     this.leave();
-    if (!data.outland?.still) return;
+    if (!data.outland?.still || data.outland.still.cave || data.outland.still.city) return;
     const { textures, add } = this.scene;
     if (!textures.exists(GLINT)) textures.addCanvas(GLINT, glintArt());
     if (!textures.exists(TRAIL)) textures.addCanvas(TRAIL, trailArt());

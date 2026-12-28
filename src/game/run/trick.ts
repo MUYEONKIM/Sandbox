@@ -37,6 +37,8 @@ export interface Trick {
   readonly waiting?: boolean;
   /** 여는 것의 이름(적지 않으면 상자) */
   readonly thing?: string;
+  /** 무리가 나를 알아보지 못하는 동안인지(돌아보지 않는다) */
+  readonly unseen?: boolean;
   /** 이 맵의 무리에 이름표를 그리지 않는다 */
   readonly nameless?: boolean;
   /** 내가 만든 그림은 desk.fx로 만들었으면 저절로 치워진다. 그 밖의 것만 치운다 */
@@ -72,8 +74,8 @@ export interface LandTricks {
   make(desk: TrickDesk): Trick | null;
   /** 전투 맵의 무리를 다르게 세운다. 없으면 어슬렁거린다 */
   roam?(spots: RunSpots, name: string | null): Roam | undefined;
-  /** 전투 맵의 무리가 가만히 설 칸. 없으면 spots.foe의 터를 쓴다 */
-  seat?(spots: RunSpots, name: string | null, world: World): Cell | undefined;
+  /** 전투 맵의 무리가 설 칸. 셋째 값은 어슬렁거리는 거리(칸)이고, 없으면 가만히 선다. 돌려주는 것이 없으면 spots.foe의 터를 쓴다 */
+  seat?(spots: RunSpots, name: string | null, world: World): Cell | readonly [x: number, y: number, r: number] | undefined;
 }
 
 const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
@@ -83,6 +85,10 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   prism: () => import('./prismTricks').then((m) => m.PRISM_TRICKS),
   cloud: () => import('./cloudTricks').then((m) => m.CLOUD_TRICKS),
   star: () => import('./starTricks').then((m) => m.STAR_TRICKS),
+  cave: () => import('./caveTricks').then((m) => m.CAVE_TRICKS),
+  abyss: () => import('./abyssTricks').then((m) => m.ABYSS_TRICKS),
+  hell: () => import('./hellTricks').then((m) => m.HELL_TRICKS),
+  bone: () => import('./boneTricks').then((m) => m.BONE_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */
