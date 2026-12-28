@@ -91,6 +91,8 @@ export const GLOW_LOOKS = {
   forest_cap: { color: 0x5fb8ff, pool: 58, halo: 22, head: 12, flicker: 0.03, fire: false },
   // 벼랑 맵(2026-12-27): 쇠기둥에 매단 등과 창살 등, 망루 방과 돌집의 창
   cave_lamp: { color: 0xffa84c, pool: 62, halo: 20, head: 6, flicker: 0.14, fire: false, day: 0.6 },
+  cave_flame: { color: 0xffa84c, pool: 74, halo: 22, head: 12, flicker: 0.14, fire: false, day: 0.6 },
+  cave_open: { color: 0xffa84c, pool: 84, halo: 24, head: 23, flicker: 0.14, fire: false, day: 0.7 },
   cave_post: { color: 0xffa84c, pool: 66, halo: 21, head: 25, flicker: 0.14, fire: false, day: 0.6 },
   cliff_lamp: { color: 0xffb45c, pool: 70, halo: 22, head: 26, flicker: 0.08, fire: false, day: 0.42 },
   cliff_window: { color: 0xffb45c, pool: 64, halo: 26, head: 24, flicker: 0.05, fire: false, day: 0.42 },
@@ -295,6 +297,9 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/ms-statue': [{ look: 'statue_lantern', gx: 0.15, gy: 1.85 }],
   'ruin/cv-lamp': [{ look: 'cave_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/cv-post-lamp': [{ look: 'cave_post', gx: 0.5, gy: 0.5 }],
+  'ruin/cv-burning': [{ look: 'cave_flame', gx: 0.5, gy: 0.5 }],
+  // 덮인 채 놓이고(hillMaps.ts lampShut), 뚜껑을 열면 켜진다
+  'ruin/cv-covered': [{ look: 'cave_open', gx: 0.5, gy: 0.5 }],
   'ruin/cl-lamp-a': [{ look: 'cliff_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/cl-lamp-b': [{ look: 'cliff_lamp', gx: 0.5, gy: 0.5 }],
   'land/cl-watch': [{ look: 'cliff_window', gx: 3, gy: 3 }, { look: 'cliff_window', gx: 4, gy: 1.2 }],

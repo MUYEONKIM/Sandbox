@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { behindWall, dripSpots } from '../art/stillCave';
 import { gridToWorld, viewTurn } from '../iso';
+import { sound } from '../sound/engine';
 import type { HillMap } from './hillMaps';
 import type { CaveWall } from './outland';
 import { RING_FRAMES, RING_H, RING_W, rippleArt } from './starSea';
@@ -97,6 +98,7 @@ export class CaveDrip {
     if (this.shown === -1) {
       drop.setVisible(false);
       ring.setPosition(this.to.x, this.to.y).setVisible(true);
+      sound.play('run_drip');
     }
     if (f >= RING_FRAMES) {
       ring.setVisible(false);

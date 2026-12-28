@@ -460,6 +460,8 @@ export function builtCells({ built }: Pick<HillMap, 'built'>, size: number): Uin
 export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
 
 /** 빛버섯의 꺼진 그림. 빛버섯이 아니면 null */
+/** 꺼진 채 서 있다가 기믹이 켜는 등(PlainHost.light) */
+export const lampShut = (sprite: string) => sprite === 'ruin/cv-covered';
 export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsWith('ruin/fo-glow-') ? (`${sprite}-off` as SpriteName) : null);
 
 /**

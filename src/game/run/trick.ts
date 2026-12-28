@@ -83,6 +83,7 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   prism: () => import('./prismTricks').then((m) => m.PRISM_TRICKS),
   cloud: () => import('./cloudTricks').then((m) => m.CLOUD_TRICKS),
   star: () => import('./starTricks').then((m) => m.STAR_TRICKS),
+  cave: () => import('./caveTricks').then((m) => m.CAVE_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */
