@@ -161,5 +161,11 @@
     "loopStart": 0.5,
     "loopEnd": 52.825104,
     "lufs": -20.0
+  },
+  "trip_hell": {
+    "file": "trip_hell.m4a",
+    "loopStart": 0.5,
+    "loopEnd": 67.911521,
+    "lufs": -20.0
   }
 }
