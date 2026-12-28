@@ -2418,6 +2418,7 @@ const NAMES = [
   'land/kc-musicbox-back',
   'land/kc-musicbox-x',
   'land/kc-musicbox-x-back',
+  'land/kc-waltz',
   'land/kc-organ-back',
   'land/kc-organ-x',
   'land/kc-organ-x-back',

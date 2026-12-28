@@ -581,7 +581,7 @@ export const RUN_CASTLE = {
       ...at('ruin/kc-table', [19, 5], [19, 12]),
       ...at('ruin/kc-books', [20, 12]),
       ...at('ruin/kc-vase', [7, 12]),
-      ...at('ruin/kc-trunk', [5, 12]),
+      ...at('ruin/kc-urn', [5, 12]),
     ],
     hues: [
       { color: 15119996, power: 0.42, half: 2, line: [[7.5, 5.5]] },

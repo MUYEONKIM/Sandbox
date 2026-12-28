@@ -17,7 +17,8 @@ const BLACK = [0x2c2a30, 0x35323a, 0x26242a];
 const PALE = [0x958c83, 0xa1988d, 0x8a8179];
 /** 비에 젖은 판: 검은 대리석과 흰 결 */
 const SLATE = [0x4b4e5b, 0x545866, 0x434653];
-const WHITE = [0xb9b2aa, 0xc6bfb6, 0xada69f];
+/** 거울처럼 닦인 푸른 잿빛 대리석 */
+const WHITE = [0x525868, 0x5a6171, 0x4b5160];
 const FLAG = [0x65503e, 0x705a46, 0x5b4737, 0x7a634d];
 const CELLAR = [0x4a4240, 0x544b48, 0x413a39, 0x5d5350];
 const WINE = 0x5e1a24;
@@ -123,11 +124,11 @@ export const castle: HillLook = {
         const p = frac(gx / 2) * 2;
         const q = frac(gy / 2) * 2;
         const c = Math.min(p, 2 - p) + Math.min(q, 2 - q);
-        if (c < 0.36) return lit(0x3a363d, sheen, hue, glow, 50);
-        if (p < 0.05 || q < 0.05) return lit(0x8d867f, 1, hue, glow, 50);
+        if (c < 0.36) return lit(0x1b1c23, sheen, hue, glow, 60);
+        if (p < 0.05 || q < 0.05) return lit(0x3a3f4b, 1, hue, glow, 60);
         const tone = pick(WHITE, hash2(Math.floor(gx / 2) + 13, Math.floor(gy / 2) + 29));
         const mark = vein(gx + Math.floor(gx / 2) * 5, gy, 31);
-        return lit(tone, sheen * (1 - mark * 0.14), hue, glow, 44);
+        return lit(tone, sheen * (1 - mark * 0.14), hue, glow, 74);
       }
       case FLOOR.flag:
       case FLOOR.cellar: {

@@ -1860,6 +1860,14 @@ export class PlainMobs {
     this.place(m, 0);
   }
 
+  /** 밖에서 끌고 다닌다: 그 자리(칸, 소수)에 놓는다. flip이 null이면 보던 쪽 그대로 */
+  carry(spot: SpotKey, x: number, y: number, flip: boolean | null) {
+    const m = this.all.get(spot);
+    if (!m) return;
+    Object.assign(m, { x, y, flip: flip ?? m.flip });
+    this.place(m, 0, x === m.tile.x && y === m.tile.y ? 1 : 0.5);
+  }
+
   /** 길목을 가로막는다: 내 앞 칸으로 한 걸음에 나선다 */
   bar(spot: SpotKey, to: Tile) {
     const m = this.all.get(spot);

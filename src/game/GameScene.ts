@@ -6789,11 +6789,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 발소리: 두 칸에 한 번, 1→2→3 돌아가며. 건물 안(층·방·발코니)은 바닥 소리(sound-plan.md 3-5). */
   private footstep(id: string, at: Tile, mine: boolean) {
+    // 거울처럼 닦인 바닥은 걸음마다 또각거린다.
+    if (this.mapId === 'castlerun_polish') return void sound.play('run_polish', mine ? {} : { at, who: id });
     const n = (this.steps.get(id) ?? 0) + 1;
     this.steps.set(id, n);
     if (n % 2) return;
     const k = ((n / 2 - 1) % 3) + 1;
-    const key = `step_${isTower(this.mapId) ? 'floor' : 'grass'}_${k}` as SfxKey;
+    const key = `step_${isTower(this.mapId) || this.mapId.startsWith('castlerun_') ? 'floor' : 'grass'}_${k}` as SfxKey;
     sound.play(key, mine ? {} : { at, who: id });
   }
 
@@ -8120,6 +8122,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           swift: (to, arrival, done) => this.travel(to, done, arrival, false, true),
           prepare: (ids) => this.prepareMaps(ids),
           face: (dx, dy) => this.me.face(dx, dy),
+          self: () => this.me,
           figure: () => this.me.sprite,
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),
