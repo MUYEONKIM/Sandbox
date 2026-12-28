@@ -68,6 +68,11 @@ const FOOD_ORDER = [
   'octopus_salad',
   'sea_stew',
   'fisher_table',
+  'berry_salad',
+  'starbean_soup',
+  'moon_gratin',
+  'chili_carp',
+  'wheat_sweetfish',
 ];
 const ICON = 16;
 

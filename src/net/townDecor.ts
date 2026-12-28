@@ -23,6 +23,12 @@ export function borderInstalled(x: number, y: number) {
 /** 지운 장식과 설치 때 비워 둔 칸을 한 번에 받는다(20270215100000_town_cells). */
 export async function readTownDecor(): Promise<string[] | null> {
   const { data, error } = await supabase.rpc('town_decor_snapshot');
+  if (error?.code === 'PGRST202') {
+    // 담을 설치하기 전 서버에서도 이미 지운 장식은 되살리지 않는다.
+    skipped = undefined;
+    const old = await supabase.from('town_decor_removed').select('x, y').eq('map', 'plains').limit(1000);
+    return old.error || !old.data ? null : old.data.flatMap((row) => decorRowKey(row) ?? []);
+  }
   if (error || !Array.isArray(data?.removed) || !Array.isArray(data?.skipped)) return null;
   skipped = new Set(data.skipped);
   return data.removed;

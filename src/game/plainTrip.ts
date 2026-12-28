@@ -1,6 +1,9 @@
 import type Phaser from 'phaser';
+import { heartBook } from '../net/heartScene';
+import { BETWEEN_MAPS, type BetweenMap } from './run/betweenMaps';
 import type { MateNote } from '../net/mates';
 import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainRegion, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
+import type { HeroBook } from '../net/run';
 import { TripError } from '../net/trip';
 import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
@@ -96,7 +99,9 @@ export interface PlainHost {
 /** 갈림길로 하는 지역들(runTrip.ts). 그 지역을 고르면 걷는 여정 대신 go를 부른다 */
 export interface RoadGate {
   lands: ReadonlySet<string>;
-  go(two: readonly string[], land: string): Promise<void>;
+  /** 네 기술 편성. 서버에 없으면 null */
+  heroes: Promise<HeroBook | null>;
+  go(two: readonly string[], land: string, heroes?: boolean, food?: string | null): Promise<void>;
 }
 
 export class PlainTrip {
@@ -233,9 +238,13 @@ export class PlainTrip {
       }
       // 이 화면이 갈 줄 모르는 지역은 아직 열리지 않은 것으로 그린다.
       const open = book.regions?.filter((region) => book.me.open?.includes(region.id) && (road?.lands.has(region.id) || canWalkLand(region))).map(({ id }) => id);
-      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region) => {
+      const visit = (map: BetweenMap) => {
+        const [x, y] = BETWEEN_MAPS[map].run!.enter.at;
+        this.host.travel(map, { x, y });
+      };
+      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food) => {
         const land = region?.id ?? 'plain';
-        if (road?.lands.has(land)) return road.go(two, land);
+        if (road?.lands.has(land)) return road.go(two, land, heroes, food);
         if (region && !canWalkLand(region)) {
           showNewVersion();
           return;
@@ -243,7 +252,7 @@ export class PlainTrip {
         this.set(await this.here(() => (region ? plainSetOut(two, region.id) : plainLeave(two))));
         const to = region?.entry ?? 'duskfield';
         this.host.travel(to, this.wake(to));
-      });
+      }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined);
     } catch {
       this.host.toast('서버에 닿지 못했습니다');
     } finally {

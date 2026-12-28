@@ -117,16 +117,14 @@
   mask: var(--plain-marks) var(--at) / 600% 600% no-repeat;
 }
 
-/* 알림은 체력 줄 위로 */
+/* 동료의 짧은 답도 체력 줄과 가까이 있는 물건의 동작 단추 위로 띄운다. */
 #hud.in-plain .toasts {
   bottom: calc(var(--bottom-bar) + 56px);
+  width: max-content;
+  max-width: calc(100% - 24px);
 }
 
 @media (max-width: 999px), (pointer: coarse) {
-  #hud.in-plain .toasts {
-    bottom: var(--bottom-bar);
-  }
-
   .plain-hud {
     top: 54px;
     bottom: auto;
@@ -166,6 +164,11 @@
 
 /* 화면 폭이 좁으면 세로로 서므로 획 대신 얼룩진 바닥 */
 @media (max-width: 999px), (pointer: coarse) {
+  /* 동료의 말풍선이 왼쪽 위까지 닿을 때 체력과 물건만 글자 층(-1) 아래로 보낸다. */
+  .map-tags:has(> .player-tag > .bubble:not([hidden])) ~ .plain-hud {
+    z-index: -2;
+  }
+
   .plain-hud::before {
     inset: -10px -26px -12px -20px;
     -webkit-mask: var(--img-ink-face) 0 50% / 100% 300% no-repeat;

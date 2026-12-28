@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { BEAM, beamArt } from '../art/shade';
+import { assetUrl } from '../assetUrl';
 import type { SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld } from '../iso';
 import { FLAME2, FLAME_MS } from './campfire';
@@ -59,6 +60,11 @@ const STONES = 'run-stones';
 const CHAIN = 'run-chain';
 const GLOW = 'run-glow';
 const BUNDLE = 'run-bundle';
+const TWINKLE = 'run-twinkle';
+const GEAR = 'run-gear';
+const SEAL = 'run-seal';
+/** 주운 것을 들어 보이는 높이(px) */
+const HEAD = 58;
 const HP = 'run-hp';
 
 function canvas(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
@@ -161,6 +167,30 @@ const bundleArt = (scene: Phaser.Scene) =>
     rects(g, '#dcb27a', [[3, 6, 7, 3], [7, 2, 4, 2]]);
     rects(g, '#a3412f', [[5, 5, 8, 2], [8, 6, 2, 9]]);
   });
+
+/** 네 갈래로 반짝이는 점(9 × 9) */
+const twinkleArt = (scene: Phaser.Scene) =>
+  canvas(scene, TWINKLE, 9, 9, (g) => {
+    rects(g, 'rgba(255,226,150,.8)', [[4, 0, 1, 9], [0, 4, 9, 1]]);
+    rects(g, '#fff8dc', [[4, 2, 1, 5], [2, 4, 5, 1], [3, 3, 3, 3]]);
+  });
+/** 장비(32px 칸)와 작은 봉인(96px 칸)의 묶음. 처음 떨어질 때 한 번 읽고, 읽지 못하면 다음에 다시 읽는다 */
+let sheets: Promise<boolean> | null = null;
+const gearSheets = (scene: Phaser.Scene) =>
+  (sheets ??= Promise.all(
+    ([[GEAR, 'gear-32.png', 32], [SEAL, 'seals-small.webp', 96]] as const).map(async ([key, file, size]) => {
+      if (scene.textures.exists(key)) return;
+      const image = new Image();
+      image.src = assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${file}`);
+      await image.decode();
+      if (!scene.textures.exists(key)) scene.textures.addSpriteSheet(key, image, { frameWidth: size, frameHeight: size });
+      // 봉인은 도트가 아니라 줄여 보이므로 부드럽게
+      if (key === SEAL) scene.textures.get(key).setFilter(0);
+    }),
+  ).then(
+    () => true,
+    () => ((sheets = null), false),
+  ));
 
 /** 땅에 누운 고리 하나(96 × 48): 울림의 앞머리 */
 const ringArt = (scene: Phaser.Scene) =>
@@ -592,6 +622,68 @@ export class RunFx {
     box.setY(floor - 58).setAlpha(0);
     scene.tweens.add({ targets: box, alpha: 1, duration: 80 });
     await this.tween({ targets: box, y: floor, duration: 420, ease: 'Bounce.easeOut' });
+  }
+
+  /**
+   * 장비 한 점이 from에서 튀어나와 to에 떨어져 반짝인다(칸, 소수). frame이 없으면(-1) 꾸러미로 보인다.
+   * 준 것을 부르면 그 물건이 who의 머리 위로 솟아 봉인과 함께 잠깐 보이고 사라진다
+   */
+  async gear(frame: number, seal: number, from: { x: number; y: number }, to: { x: number; y: number }): Promise<(who: () => { x: number; y: number }) => Promise<void>> {
+    const { scene } = this.host;
+    const ready = await gearSheets(scene);
+    const own = ready && frame >= 0;
+    const glow = this.add(glowArt(scene), to.x, to.y, { up: 6, layer: 0.6 }).setBlendMode('ADD').setScale(0.3).setAlpha(0);
+    const item = this.add(own ? GEAR : bundleArt(scene), to.x, to.y, { ...(own && { frame: String(frame) }), up: -5, layer: 0.8 }).setOrigin(0.5, 1);
+    const [end, start] = [{ x: item.x, y: item.y }, this.ground(from.x, from.y)];
+    const v = { t: 0 };
+    const fly = () => item.active && item.setPosition(Math.round(start.x + (end.x - start.x) * v.t), Math.round(start.y - 14 + (end.y - start.y + 14) * v.t - Math.sin(v.t * Math.PI) * 34));
+    fly();
+    await this.tween({ targets: v, t: 1, duration: 420, ease: 'Sine.easeIn', onUpdate: fly });
+    if (!item.active) return async () => undefined;
+    const base = item.y;
+    await this.tween({ targets: item, y: { from: base - 7, to: base }, duration: 200, ease: 'Bounce.easeOut' });
+    // 화면을 돌리면 제자리에 다시 놓인다
+    this.live.get(item)?.();
+    scene.tweens.add({ targets: glow, alpha: { from: 0.25, to: 0.62 }, scale: { from: 0.42, to: 0.58 }, duration: 900, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
+    const spark = scene.time.addEvent({
+      delay: 620,
+      loop: true,
+      callback: () => {
+        if (!item.active) return spark.remove();
+        const dot = this.add(twinkleArt(scene), to.x, to.y, { layer: 0.9 }).setAlpha(0).setScale(0.4);
+        dot.setPosition(item.x + Math.round((Math.random() - 0.5) * 26), item.y - 4 - Math.round(Math.random() * 26));
+        scene.tweens.chain({ targets: dot, tweens: [{ scale: 1, alpha: 1, duration: 140 }, { scale: 0.4, alpha: 0, duration: 240 }], onComplete: () => this.drop(dot) });
+      },
+    });
+    return async (who) => {
+      spark.remove();
+      this.drop(glow);
+      if (!item.active) return;
+      scene.tweens.killTweensOf(item);
+      const [a, w] = [{ x: item.x, y: item.y }, { t: 0 }];
+      item.setDepth(50_002);
+      this.live.set(item, null);
+      const rise = () => {
+        const at = who();
+        const b = this.ground(at.x, at.y);
+        if (item.active) item.setPosition(Math.round(a.x + (b.x - a.x) * w.t), Math.round(a.y + (b.y - HEAD - a.y) * w.t));
+      };
+      await this.tween({ targets: w, t: 1, duration: 260, ease: 'Quad.easeOut', onUpdate: rise });
+      if (!item.active) return;
+      const mark = ready ? this.add(SEAL, to.x, to.y, { frame: String(seal) }).setDepth(50_003).setScale(0.62) : null;
+      if (mark) this.live.set(mark, null);
+      const follow = () => {
+        rise();
+        mark?.active && mark.setPosition(item.x + 14, item.y - 6);
+      };
+      follow();
+      const hold = { t: 0 };
+      if (mark) scene.tweens.add({ targets: mark, scale: 0.25, duration: 160, ease: 'Quad.easeIn' });
+      await this.tween({ targets: hold, t: 1, duration: 1100, onUpdate: follow });
+      await this.tween({ targets: [item, ...(mark ? [mark] : [])], alpha: 0, duration: 260, onUpdate: follow });
+      this.drop(item);
+      if (mark) this.drop(mark);
+    };
   }
 
   /** 머리 위 체력 막대가 from에서 to로 줄고 사라진다 */

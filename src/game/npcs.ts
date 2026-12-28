@@ -34,6 +34,8 @@ export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop
 export interface NpcSpec {
   id: string;
   name: string;
+  /** 야영지의 지역 동료는 편성표의 이름만 달고 마을 인사말은 쓰지 않는다. */
+  tagOnly?: boolean;
   x: number;
   y: number;
   /** 처음 보는 쪽. 그림은 +y(화면 왼쪽)를 보고, +x는 좌우를 뒤집는다(플레이어 face와 같은 규칙). */
@@ -330,7 +332,7 @@ export class NpcCrew {
 
   /** 말을 걸거나 누를 수 없는 사람: 이름을 아직 모르거나, 누군가와 다니는 중이고 맡은 창이 없음 */
   private skips(npc: Npc) {
-    return npc.silent || (this.isOut(npc) && !npc.spec.opens);
+    return npc.silent || !!npc.spec.tagOnly || (this.isOut(npc) && !npc.spec.opens);
   }
 
   /** 맵에 들어올 때 NPC를 세우고 이름표를 단다. */
@@ -364,7 +366,7 @@ export class NpcCrew {
         .setDepth(npcDepth(spec))
         .setFlipX(flip);
       const tag = `npc-${id}-${spec.id}`;
-      const silent = !!spec.sheet;
+      const silent = !!spec.sheet && !spec.tagOnly;
       if (!silent) this.tags.add(tag, spec.name, 'npc');
       const npc: Npc = { spec, image, tag, silent, flip, frame: this.idle, step: -1, nextAt: now + gap() };
       if (wanders(spec)) npc.walk = { home: { x: spec.x, y: spec.y }, salt: [...spec.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7), slot: -1, path: null, at: 0, held: false, row: -1 };
@@ -640,7 +642,7 @@ export class NpcCrew {
 
   /** 화면(+32px) 안에 있는 NPC(먼저 말 걸기, chatter.ts) */
   visible(view: Phaser.Geom.Rectangle): Npc[] {
-    return this.list.filter((npc) => !npc.silent && !this.isOut(npc) && this.onScreen(npc, view));
+    return this.list.filter((npc) => !npc.silent && !npc.spec.tagOnly && !this.isOut(npc) && this.onScreen(npc, view));
   }
 
   /** 다인 대화 한 턴(scenes.ts SceneStage): 정해진 줄을 ms 동안 */

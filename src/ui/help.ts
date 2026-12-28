@@ -1,7 +1,7 @@
 import './help.css';
 import { element } from './dom';
 import { sound } from '../sound/engine';
-import { HELP_TEXT, type HelpId } from './helpText';
+import { helpOf, type HelpId } from './helpText';
 
 /**
  * 콘텐츠 '?' 단추와 설명 판(2026-12-05, 공유 노트 plan-help-1205.md). 글은 helpText.ts 한 파일이다.
@@ -108,7 +108,7 @@ function place(p: HTMLElement, button: HTMLElement, anchor: HTMLElement) {
 function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement) {
   const p = ensurePanel();
   for (const close of others) close();
-  const text = HELP_TEXT[id];
+  const text = helpOf(id);
   titleEl!.textContent = text.title;
   bodyEl!.replaceChildren(
     ...text.lines.map((line) => {

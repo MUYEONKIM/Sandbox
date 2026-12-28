@@ -260,7 +260,7 @@ function enterGame(
         return;
       }
       economy.setGold(sold.gold);
-      economy.clearCrops();
+      economy.clearSoldCrops();
       hud.toast(`작물을 모두 팔았습니다 (+${goldText(sold.earned)})`, '');
     },
     loadFarm: () => session.readFarm(),

@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
-import type { TripGift, TripRules } from '../game/tripRules';
+import type { Meal } from './cooking';
+import type { TripAct, TripEvent, TripGift, TripRules } from '../game/tripRules';
 import { TripError, type TripRunRow, type TripWords } from './trip';
 
 /**
@@ -23,6 +24,8 @@ export interface RunNode {
   foes?: string[];
   /** 이 칸에서 얻는 것(문 위의 그림). 모르는 이름이 올 수 있고, 전에 만든 판에는 없다 */
   gain?: string;
+  /** 이 칸의 장비 상자. 장치가 있는 곳은 lucky로 열어도 된다. */
+  gearChest?: string;
   /** 더 좋은 것이 나온다 */
   fine?: true;
 }
@@ -44,6 +47,11 @@ export interface RunHere {
 
 export interface RunView {
   id: string;
+  /** 군주를 이긴 뒤 합류한 사람과 받은 초대장 */
+  people?: HeroInvites & { joined: string[]; earned: number };
+  lunch?: (Meal & { eaten: false }) | LunchEvent;
+  /** 방금 끝난 싸움이나 연 상자에서 얻은 한 점 */
+  gear?: RunGear;
   /** 지금까지 바꾼 횟수. 다음 부름에 함께 보낸다 */
   step: number;
   land: string;
@@ -95,7 +103,8 @@ export interface RunOdd {
 }
 
 const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick',
-  'no gift', 'no item', 'bad reply', 'bad move', 'too long'];
+  'bad grade', 'bad skills', 'not charged', 'not enough shards', 'bad slot', 'bad piece', 'not enough scrap',
+  'no gift', 'no item', 'bad food', 'bad reply', 'bad move', 'too long', 'bad request', 'no invite', 'no companion'];
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args);
@@ -105,9 +114,106 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
 
 /** 꺼져 있으면 null */
 export const runOpen = () => call<RunBook | null>('run_open');
-export const runStart = (companions: readonly string[], land: string) => call<RunAnswer<{ rules: RunRules }>>('run_start', { companions, land });
-export const runGo = (run: string, step: number, node: number) => call<RunAnswer<{ rules: RunRules }>>('run_go', { run, step, node });
-export const runMeet = (run: string, step: number, trick: string | null) => call<RunAnswer>('run_meet', { run, step, trick });
+export type HeroGrade = 'R' | 'SR' | 'SSR' | 'UR' | 'UIR' | 'SPR';
+export type GearSlot = 'weapon' | 'coat' | 'accessory';
+export interface RunGear {
+  serial: string;
+  id: string;
+  name: string;
+  region: string | null;
+  slot: GearSlot;
+  grade: HeroGrade;
+  level: number;
+  power: number;
+  description: string[];
+  wearer: string | null;
+  locked: boolean;
+  scrap: number | null;
+  cost: number | null;
+}
+export interface GearBag {
+  scrap: number;
+  worn: RunGear[];
+  pieces: RunGear[];
+  next: string | null;
+}
+export const gearBag = (before: string | null = null) => call<GearBag>('gear_bag', { before_serial: before });
+export const gearEquip = (who: string, place: GearSlot, piece: string | null) => call<GearBag>('gear_equip', { who, place, piece });
+export const gearLock = (piece: string, keep: boolean) => call<GearBag>('gear_lock', { piece, keep });
+export const gearMelt = (piece: string, grade: HeroGrade) => call<GearBag>('gear_melt', { piece, current_grade: grade });
+export const gearUpgrade = (piece: string, grade: HeroGrade) => call<GearBag>('gear_upgrade', { piece, current_grade: grade });
+export type HeroPicks = readonly [string, string, string, string];
+export interface HeroRosterEntry {
+  /** 지역 동료의 현재 호칭. 만남 장면 전에는 직업만 온다. */
+  name?: string;
+  level: number;
+  grade?: HeroGrade;
+  hearts: number;
+  shards: number;
+  cost: number;
+  learned: string[];
+  skills: HeroPicks;
+  traits: string[];
+  special?: string;
+  gauge: number;
+}
+export type HeroRoster = Record<string, HeroRosterEntry>;
+export interface HeroInvites {
+  invites: number;
+  remaining: number;
+  eligible: boolean;
+}
+export interface HeroDraw extends HeroInvites {
+  hero: string;
+  grade: HeroGrade;
+  gain: number;
+  shards: number;
+}
+export interface HeroBook {
+  draw?: HeroInvites;
+  lands: Record<string, number>;
+  roster: HeroRoster;
+  ranks: { grade: number; label: HeroGrade; cost: number; wins: number; gauge: number }[];
+  moves: Record<string, {
+    id: string;
+    hero: string;
+    pos: number;
+    name: string;
+    act: TripAct | 'special' | 'trait';
+    grade: number;
+    effect: TripGift['patch'];
+    normal: TripGift['patch'] | null;
+    fine: TripGift['patch'] | null;
+  }>;
+}
+export const heroOpen = () => call<HeroBook>('hero_open');
+/** 네 기술 편성. 서버에 없거나 닿지 못하면 null이고, 그때는 예전 고르기와 예전 출발을 쓴다 */
+export const heroBook = (): Promise<HeroBook | null> =>
+  heroOpen()
+    .catch(() => new Promise<void>((r) => setTimeout(r, 500)).then(heroOpen))
+    .catch(() => null);
+/** 한 번 뽑을 때 UUID 하나를 만들고 응답을 못 받아 다시 보낼 때에도 그대로 쓴다. */
+export const heroDraw = (request: string) => call<HeroDraw>('hero_draw', { request });
+export const heroEquip = (who: string, picks: HeroPicks) => call<HeroRoster>('hero_equip', { who, picks });
+export const heroPromote = (who: string, grade: HeroGrade) => call<HeroRoster>('hero_promote', { who, current_grade: grade });
+export interface LunchEvent extends Meal {
+  eaten: true;
+  who: string;
+  liked: boolean;
+  gain: number;
+  line: string;
+}
+export const runLunches = () => call<(Meal & { count: number })[]>('run_lunches');
+/** 네 기술을 표시할 수 있는 화면에서만 heroes를 켜고 도시락을 고른다. */
+export const runStart = (companions: readonly string[], land: string, heroes = false, food?: string | null) =>
+  call<RunAnswer<{ rules: RunRules }>>('run_start', {
+    companions, land, ...(food != null ? { heroes, food } : heroes ? { heroes } : {}),
+  });
+/** 첫 쉼터에 도착한 응답에만 식사 사건이 온다. 바뀐 체력은 run.hp를 쓴다. */
+export const runGo = (run: string, step: number, node: number) =>
+  call<RunAnswer<{ rules: RunRules; lunch?: LunchEvent }>>('run_go', { run, step, node });
+export const runMeet = (run: string, step: number, trick: string | null) =>
+  call<RunAnswer<{ gearEvents?: Extract<TripEvent, { e: 'gear' }>[] }>>('run_meet', { run, step, trick });
 /** 전투에서 고른 것들(plain_moves와 같은 꼴). run은 전투가 끝난 묶음에만 온다 */
 export const runMoves = (fight: string, after: number, picks: readonly string[]) => call<{ row: TripRunRow; run: RunView | null }>('run_moves', { fight, after, picks });
 export const runTake = (run: string, step: number, gift: string) => call<RunAnswer>('run_take', { run, step, gift });
@@ -115,7 +221,7 @@ export const runRest = (run: string, step: number) => call<RunAnswer<{ healed: R
 export const runPack = (run: string, step: number, item: string) => call<RunAnswer>('run_pack', { run, step, item });
 export const runTalk = (run: string, step: number, who: string, reply: number) => call<RunAnswer<{ gain: number }>>('run_talk', { run, step, who, reply });
 export const runSwap = (run: string, step: number, companions: readonly string[]) => call<RunAnswer>('run_swap', { run, step, companions });
-export const runChest = (run: string, step: number, chest: string) => call<RunAnswer>('run_chest', { run, step, chest });
+export const runChest = (run: string, step: number, chest: string) => call<RunAnswer<{ gear?: RunGear }>>('run_chest', { run, step, chest });
 export const runOdd = (run: string, step: number, pick: 'a' | 'b') => call<RunAnswer<{ odd: RunOdd }>>('run_odd', { run, step, pick });
 export const runQuit = (run: string) => call<RunAnswer>('run_quit', { run });
 export const runDone = (run: string) => call<null>('run_done', { run });

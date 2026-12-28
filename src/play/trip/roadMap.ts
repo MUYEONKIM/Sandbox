@@ -44,8 +44,8 @@ export const bookRun = (book: RoadBook) => new TripRun({ ...book, run: null, tea
 export const crewOf = (view: RoadRun) => ['me', ...view.party.filter((id) => id !== 'me')].map((id) => ({ id, ...view.hp[id] }));
 
 /** 아래 칸: 나와 둘의 얼굴과 체력, 챙긴 것 */
-export function wayFoot(R: TripRun, { face, low, bar, name, giftIcon }: TripKit, view: RoadRun) {
-  return `<div class="way-foot">${ink('pool', 0, '', 'spill')}<div class="way-crew">${crewOf(view).map((p) => `<div class="way-one">${face(p.id, low(p) ? 2 : 0)}<span><small>${name(p.id)}<b>${p.hp}</b></small>${bar(p)}</span></div>`).join('')}</div>
+export function wayFoot(R: TripRun, { face, low, bar, short, giftIcon }: TripKit, view: RoadRun) {
+  return `<div class="way-foot">${ink('pool', 0, '', 'spill')}<div class="way-crew">${crewOf(view).map((p) => `<div class="way-one">${face(p.id, low(p) ? 2 : 0)}<span><small>${short(p.id)}<b>${p.hp}</b></small>${bar(p)}</span></div>`).join('')}</div>
     <div class="way-bag">${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div></div>`;
 }
 

@@ -107,7 +107,7 @@ export class FarmPanel {
     }
   }
 
-  /** 씨앗 고르기 칸 여섯(작물 차례). 처음 띄울 때 한 번만 만든다. */
+  /** 씨앗 고르기 칸(작물 차례). 처음 띄울 때 한 번만 만든다. */
   private seedCells() {
     if (this.seedButtons) return this.seedButtons;
     const map = new Map<CropId, { button: HTMLButtonElement; count: HTMLElement }>();

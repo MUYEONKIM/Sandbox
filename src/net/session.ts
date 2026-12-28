@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { isCropId, type CropId, type Grade, type Plot } from '../game/farm';
+import { isCropId, REGION_CROPS, type CropId, type Grade, type Plot } from '../game/farm';
+import type { Economy } from '../game/economy';
 import { BLOCKS, type BlockId } from '../blocks';
 import { BASE_HP, CEIL_Z, MAX_MAP_SIZE, MAX_STACK, TEAM_SIZE } from '../config';
 import { parseLevel } from '../game/level';
@@ -47,6 +48,7 @@ export interface TendResult {
   planted: number;
   praised: number;
   seeds: number | null;
+  savedSeeds: [CropId, number][];
   plots: Plot[];
 }
 
@@ -1264,11 +1266,21 @@ export class GameSession {
     return error ? farmFail(error.message) : Number(data);
   }
 
-  async harvestPlot(x: number, y: number): Promise<{ crop: CropId; grade: Grade; count: number; stack: number } | string> {
+  /** 원정에서 돌아올 때 한 번만 읽는다. 그사이 심거나 거두었으면 더 늦은 결과를 지킨다. */
+  async syncRegionSeeds(economy: Economy) {
+    const version = economy.seedVersion;
+    const { data, error } = await supabase.from('farm_stock').select('crop, count').eq('kind', 'seed').in('crop', REGION_CROPS);
+    if (error || !data || economy.seedVersion !== version) return;
+    for (const { crop, count } of data) {
+      if (isCropId(crop) && economy.seedCount(crop) !== count) economy.setSeedCount(crop, count);
+    }
+  }
+
+  async harvestPlot(x: number, y: number): Promise<{ seedCount?: number; crop: CropId; grade: Grade; count: number; stack: number } | string> {
     const { data, error } = await supabase.rpc('harvest_plot', { px: x, py: y });
     if (error) return farmFail(error.message);
-    const d = data as { crop: CropId; grade: Grade; count: number; stack: unknown };
-    return { crop: d.crop, grade: d.grade, count: Number(d.count), stack: Number(d.stack) || 0 };
+    const d = data as { seed_count?: number; crop: CropId; grade: Grade; count: number; stack: unknown };
+    return { seedCount: d.seed_count, crop: d.crop, grade: d.grade, count: Number(d.count), stack: Number(d.stack) || 0 };
   }
 
   async voteCrop(x: number, y: number, good: boolean): Promise<{ praise: number; blame: number; next_at: string } | string> {
@@ -1284,9 +1296,10 @@ export class GameSession {
   async tendPlots(x: number, y: number, seed: CropId | null, act: TendAct | null): Promise<TendResult | string> {
     const { data, error } = await supabase.rpc('tend_plots', act ? { px: x, py: y, seed, act } : { px: x, py: y, seed });
     if (error) return farmFail(error.message);
-    const d = data as { harvested: { crop: CropId; grade: Grade; count: number; stack: unknown }[]; planted: number; praised: number; seeds: number | null; plots: Record<string, unknown>[] };
+    const d = data as { saved_seeds?: Record<string, number>; harvested: { crop: CropId; grade: Grade; count: number; stack: unknown }[]; planted: number; praised: number; seeds: number | null; plots: Record<string, unknown>[] };
     const owner = this.profile.id;
     return {
+      savedSeeds: Object.entries(d.saved_seeds ?? {}).filter((e): e is [CropId, number] => isCropId(e[0])),
       harvested: (d.harvested ?? []).filter((h) => isCropId(h.crop)).map((h) => ({ crop: h.crop, grade: h.grade, count: Number(h.count), stack: Number(h.stack) || 0 })),
       planted: Number(d.planted) || 0,
       praised: Number(d.praised) || 0,

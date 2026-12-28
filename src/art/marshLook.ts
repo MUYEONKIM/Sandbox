@@ -218,6 +218,21 @@ export const marshIsle = look({
   mid: 0x21484a,
   deep: 0x112e35,
 }, [0x47633d, 0x33472d]);
+/** 나루의 고요한 물. 물가의 진흙과 얕은 바닥만 남기고 먼 물에는 가는 가로결을 띄운다. */
+export const ferry: HillLook = {
+  ...marshIsle,
+  water: {
+    shallow: 0x244344, mid: 0x102c37, deep: 0x091e2d, foam: 0x35595a, foamWide: 0.02, ripple: 0x173340,
+    bed(p) {
+      const bank = marshIsle.water.bed!(p);
+      if (p.dry) return bank;
+      p.dry = true;
+      const streak = hash2((p.sx + Math.floor(hash2(p.sy, 5) * 15)) >> 4, p.sy);
+      if (streak > 0.974 && p.h > 0.24) return blend(bank, 0x9dc9cb, (streak - 0.974) * 12);
+      return shade(bank, 0.94 + soft(p.sx, p.sy * 6, 39, 27) * 0.17);
+    },
+  },
+};
 /** 웅덩이: 푸른 기가 도는 검은 흙과 잿빛 이끼 */
 export const marshPool = look({
   soil: [0x31323a, 0x3a3b43, 0x43444b, 0x4c4d53],

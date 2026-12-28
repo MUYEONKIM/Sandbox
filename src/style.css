@@ -315,6 +315,18 @@ canvas {
   text-align: center;
 }
 
+#hud .toast.camp-note {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  bottom: calc(var(--bottom-bar) + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  word-break: keep-all;
+}
+
 .toast.rare {
   border-color: var(--gold);
   color: var(--gold);
