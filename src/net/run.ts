@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { TripGift, TripRules } from '../game/tripRules';
+import type { TripAct, TripGift, TripRules } from '../game/tripRules';
 import { TripError, type TripRunRow, type TripWords } from './trip';
 
 /**
@@ -91,7 +91,7 @@ export interface RunOdd {
 }
 
 const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick',
-  'no gift', 'no item', 'bad reply', 'bad move', 'too long'];
+  'bad grade', 'bad skills', 'not charged', 'not enough shards', 'no gift', 'no item', 'bad reply', 'bad move', 'too long'];
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args);
@@ -101,7 +101,43 @@ async function call<T>(name: string, args?: Record<string, unknown>): Promise<T>
 
 /** 꺼져 있으면 null */
 export const runOpen = () => call<RunBook | null>('run_open');
-export const runStart = (companions: readonly string[], land: string) => call<RunAnswer<{ rules: RunRules }>>('run_start', { companions, land });
+export type HeroGrade = 'R' | 'SR' | 'SSR' | 'UR' | 'UIR' | 'SPR';
+export type HeroPicks = readonly [string, string, string, string];
+export interface HeroRosterEntry {
+  level: number;
+  grade?: HeroGrade;
+  hearts: number;
+  shards: number;
+  cost: number;
+  learned: string[];
+  skills: HeroPicks;
+  traits: string[];
+  special?: string;
+  gauge: number;
+}
+export type HeroRoster = Record<string, HeroRosterEntry>;
+export interface HeroBook {
+  lands: Record<string, number>;
+  roster: HeroRoster;
+  ranks: { grade: number; label: HeroGrade; cost: number; wins: number; gauge: number }[];
+  moves: Record<string, {
+    id: string;
+    hero: string;
+    pos: number;
+    name: string;
+    act: TripAct | 'special' | 'trait';
+    grade: number;
+    effect: TripGift['patch'];
+    normal: TripGift['patch'] | null;
+    fine: TripGift['patch'] | null;
+  }>;
+}
+export const heroOpen = () => call<HeroBook>('hero_open');
+export const heroEquip = (who: string, picks: HeroPicks) => call<HeroRoster>('hero_equip', { who, picks });
+export const heroPromote = (who: string, grade: HeroGrade) => call<HeroRoster>('hero_promote', { who, current_grade: grade });
+/** 네 기술을 표시할 수 있는 화면에서만 heroes를 켠다. */
+export const runStart = (companions: readonly string[], land: string, heroes = false) =>
+  call<RunAnswer<{ rules: RunRules }>>('run_start', { companions, land, ...(heroes ? { heroes } : {}) });
 export const runGo = (run: string, step: number, node: number) => call<RunAnswer<{ rules: RunRules }>>('run_go', { run, step, node });
 export const runMeet = (run: string, step: number, trick: string | null) => call<RunAnswer>('run_meet', { run, step, trick });
 /** 전투에서 고른 것들(plain_moves와 같은 꼴). run은 전투가 끝난 묶음에만 온다 */
