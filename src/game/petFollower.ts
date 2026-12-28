@@ -379,7 +379,7 @@ export class PetFollower {
       this.stepSeat(now);
       return;
     }
-    if (o.gliding && !this.waits) return this.glideAlong();
+    if (o.gliding && !o.slipping && !this.waits) return this.glideAlong();
     if (this.aloft) {
       this.aloft = null;
       this.image.setRotation(0);
@@ -429,6 +429,16 @@ export class PetFollower {
     this.idleSince = this.scene.time.now - SIT_IDLE_MS;
     this.placeOnGrid();
     this.apply(true);
+  }
+
+  /** 주인이 이미 가 있는 곳까지 이 칸들로 걸어간다(얼음판을 돌아서) */
+  detour(cells: readonly Tile[]) {
+    if (this.waits) return;
+    this.trail = cells.slice(-TRAIL_MAX).map((t) => ({ ...t, jump: false }));
+    this.ox = this.owner.tile.x;
+    this.oy = this.owner.tile.y;
+    this.ownerJumped = false;
+    this.ownerMovedAt = this.scene.time.now;
   }
 
   /** 주인 칸이 바뀌었으면 떠난 칸을 발자취에 넣는다. 멀리(2칸 넘게) 옮겼거나 8칸 넘게 떨어지면 주인 뒤 칸으로 옮긴다. */

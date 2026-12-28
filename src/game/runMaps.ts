@@ -126,10 +126,10 @@ export interface RunSpots {
   doze?: { at: RunCell; sprite: RunThing['sprite']; awake: RunThing['sprite']; path: readonly RunCell[] };
   /** 상자 셋과 같은 차례의 돌향로 셋(맵의 trees에 서 있다) */
   smoke?: { censers: readonly RunCell[] };
-  /** 매끈한 얼음판의 네모(맵의 built)와 그 위를 곧게 지나는 칸들(들머리에서 가까운 끝부터). 끝 너머는 벽이나 막는 물건이라 떨어지지 않는다 */
-  slide?: { sheet: readonly [x0: number, y0: number, x1: number, y1: number]; run: readonly RunCell[] };
-  /** 큰 쇠뇌(위쪽 귀퉁이)와 시위를 거는 사람이 서는 칸, 화살이 지나는 칸들(쇠뇌에서 강적까지 곧은 한 줄), 강적의 칸 */
-  ballista?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; line: readonly RunCell[]; hit: RunCell };
+  /** 매끈한 얼음판의 네모(맵의 built)와 그 위를 곧게 지나는 칸들(들머리에서 가까운 끝부터). 끝 너머는 벽이나 막는 물건이라 떨어지지 않는다. loop는 무리가 얼음판의 끝을 가로질러 쉬지 않고 도는 칸들(차례로 이어진다) */
+  slide?: { sheet: readonly [x0: number, y0: number, x1: number, y1: number]; run: readonly RunCell[]; loop: readonly RunCell[] };
+  /** 큰 쇠뇌(위쪽 귀퉁이)와 시위를 거는 사람이 서는 칸, 화살이 지나는 칸들(쇠뇌에서 강적까지 곧은 한 줄), 강적의 칸과 밀려나 서는 칸, 시위를 건 것과 쏜 뒤의 그림, 강적이 부딪쳐 깨지는 얼음 턱(왼쪽 위 칸과 길이)과 깨진 뒤 바닥에 깔리는 그림 */
+  ballista?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; line: readonly RunCell[]; hit: RunCell; push: RunCell; drawn: RunThing['sprite']; spent: RunThing['sprite']; wall: { at: RunCell; w: number; low: RunThing['sprite'] } };
   /** 큰 알이 놓인 칸과 그림, 미는 사람이 처음 서는 칸, 알이 굴러 돌화로 앞까지 가는 칸들, 돌화로(두 칸 × 두 칸의 위쪽 귀퉁이), 얼음에 갇힌 상자의 그림(상자의 자리는 chests) */
   hatch?: { egg: RunCell; sprite: RunThing['sprite']; stand: RunCell; path: readonly RunCell[]; hearth: RunCell; ice: RunThing['sprite'] };
   /** 서리 낀 얼음 덩이 셋(두 칸 × 두 칸의 위쪽 귀퉁이)과 앞에 다가서는 칸. 상자의 자리(chests)는 덩이마다 하나씩 같은 차례다 */

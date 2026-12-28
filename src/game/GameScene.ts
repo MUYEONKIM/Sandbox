@@ -6487,14 +6487,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 솟는 바람을 탄다. 자리는 떠나는 순간 내릴 칸으로 적어, 도중에 끊겨도 허공에 서지 않는다. */
-  private glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false) {
+  private glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false, slip = false) {
     this.stopWork();
     this.walk = null;
-    this.me.glideTo(to, ms, flat, leap, drift);
+    this.me.glideTo(to, ms, flat, leap, drift, slip);
     this.session.sendMove(to.x, to.y, ms, 'glide');
     this.session.saveLater(to);
-    // 징검돌은 잇달아 뛰므로 저장을 몰아 한다.
-    if (!leap) void this.session.flush();
+    // 징검돌과 얼음판은 잇달아 지나므로 저장을 몰아 한다.
+    if (!leap && !slip) void this.session.flush();
     this.drawRange();
   }
 
@@ -8141,6 +8141,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           gale: this.gale,
           leap: (to, ms) => this.glideTo(to, ms, false, true),
           drift: (to, ms) => this.glideTo(to, ms, false, false, true),
+          slip: (to, ms, round) => {
+            this.clearRoute();
+            this.glideTo(to, ms, true, false, false, true);
+            const [first] = this.mates.mine(this.session.profile.id);
+            first?.detour(round(first.avatar.tile));
+            if (this.me.pet) this.me.pet.detour(round(this.me.pet.cell));
+          },
           stand: (tile, [dx, dy]) => {
             this.clearRoute();
             this.me.teleport(tile);

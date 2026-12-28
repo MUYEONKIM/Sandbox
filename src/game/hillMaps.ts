@@ -494,6 +494,11 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   if (run?.march) city.push('ruin/hl-marchers');
   if (run?.doze) city.push(run.doze.awake, 'land/hl-dog-ear');
   if (run?.scale) city.push('ruin/hl-weights', 'ruin/hl-weight');
+  // 시위를 건 쇠뇌와 깨진 얼음 턱, 새끼 용과 금 간 알, 서리가 걷힌 얼음 덩이
+  if (run?.ballista) city.push(run.ballista.drawn, run.ballista.spent, run.ballista.wall.low);
+  if (run?.hatch) city.push('ruin/dr-hatchling', 'ruin/dr-egg-crack', 'ruin/dr-shards');
+  if (run?.frost) city.push('ruin/dr-clear');
+  if (run?.hatch || run?.frost) city.push('land/dr-chest', 'land/dr-chest-open');
   // 동굴 벽의 그림과 먼 돌기둥
   const cave = outland?.still?.cave;
   if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));

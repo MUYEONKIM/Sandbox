@@ -118,7 +118,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-brazier', [10, 16]),
     ],
     hues: [{ color: 13670974, power: 0.8, half: 3, line: [[16.5, 6.5]] }, { color: 13670974, power: 0.8, half: 3, line: [[16.5, 15.5]] }, { color: 13670974, power: 0.66, half: 2.4, line: [[6.5, 6.5]] }, { color: 13670974, power: 0.66, half: 2.4, line: [[5.5, 14.5]] }, { color: 13670974, power: 0.66, half: 2.4, line: [[7.5, 16.5]] }, { color: 13670974, power: 0.66, half: 2.4, line: [[18.5, 11.5]] }],
-    run: { enter: { at: [12, 16], face: [0, -1] }, foe: { at: [12, 11], r: 2 }, slide: { sheet: [6, 8, 8, 12], run: [[7, 12], [7, 11], [7, 10], [7, 9], [7, 8]] } },
+    run: { enter: { at: [12, 16], face: [0, -1] }, foe: { at: [12, 11], r: 2 }, slide: { sheet: [6, 8, 8, 12], run: [[7, 12], [7, 11], [7, 10], [7, 9], [7, 8]], loop: [[10, 8], [9, 8], [8, 8], [7, 8], [6, 8], [6, 9], [7, 9], [8, 9], [9, 9], [10, 9]] } },
   }),
   /** 고드름이 이빨처럼 드리운 어귀 */
   dragonrun_icegate: frozen('고드름 어귀', {
@@ -170,7 +170,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-coins', [4, 6]),
     ],
     hues: [{ color: 13670974, power: 0.5, half: 2.4, line: [[7.5, 15.5]] }, { color: 13670974, power: 0.5, half: 2.4, line: [[8.5, 4.5]] }, { color: 13670974, power: 0.3, half: 1.6, line: [[4.5, 6.5]] }, { color: 9417936, power: 0.24, half: 2.2, line: [[15, 8], [15, 11]] }, { color: 2261202, power: 0.72, half: 3, line: [[10.5, 9.4]] }],
-    run: { enter: { at: [10, 15], face: [0, -1] }, foe: { at: [10, 10], r: 2 }, slide: { sheet: [14, 7, 16, 11], run: [[14, 11], [14, 10], [14, 9], [14, 8], [14, 7]] } },
+    run: { enter: { at: [10, 15], face: [0, -1] }, foe: { at: [10, 10], r: 2 }, slide: { sheet: [14, 7, 16, 11], run: [[14, 11], [14, 10], [14, 9], [14, 8], [14, 7]], loop: [[12, 7], [13, 7], [14, 7], [15, 7], [16, 7], [16, 8], [15, 8], [14, 8], [13, 8], [12, 8]] } },
   }),
   /** 녹슨 갑옷과 창이 남은 옛 싸움터 */
   dragonrun_armory: frozen('녹슨 싸움터', {
@@ -228,7 +228,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-brazier', [12, 17]),
     ],
     hues: [{ color: 13670974, power: 0.5, half: 2.4, line: [[16.5, 8.5]] }, { color: 13670974, power: 0.5, half: 2.4, line: [[5.5, 11.5]] }, { color: 13670974, power: 0.36, half: 1.6, line: [[4.5, 7.5]] }, { color: 2261202, power: 0.72, half: 3, line: [[10.5, 11]] }],
-    run: { enter: { at: [15, 11], face: [-1, 0] }, foe: { at: [10, 10], r: 2 }, slide: { sheet: [4, 13, 8, 15], run: [[8, 14], [7, 14], [6, 14], [5, 14], [4, 14]] } },
+    run: { enter: { at: [15, 11], face: [-1, 0] }, foe: { at: [10, 10], r: 2 }, slide: { sheet: [4, 13, 8, 15], run: [[8, 14], [7, 14], [6, 14], [5, 14], [4, 14]], loop: [[4, 12], [4, 13], [4, 14], [4, 15], [5, 15], [5, 14], [5, 13], [5, 12]] } },
   }),
   /** 얼음 벼랑 위의 단. 낡은 큰 쇠뇌가 놓여 있다 */
   dragonrun_ballista: frozen('얼음 벼랑의 단', {
@@ -265,7 +265,7 @@ export const RUN_DRAGON = {
     paths: [[[25, 8.7], [17, 8.7], [13, 8.7]], [[25, 9.3], [17, 9.3], [13, 9.3]]],
     plazas: [{ x: 11.5, y: 11.5, r: 2.9 }],
     soils: [['stone', 7, 7.4, 1.8]],
-    props: [{ sprite: 'land/dr-ballista', x: 10, y: 5, w: 3, d: 2 }, { sprite: 'land/dr-claw-block', x: 7, y: 13, w: 1, d: 1 }],
+    props: [{ sprite: 'land/dr-ballista', x: 10, y: 5, w: 3, d: 2 }, { sprite: 'land/dr-ledge', x: 10, y: 14, w: 3, d: 1 }, { sprite: 'land/dr-claw-block', x: 7, y: 13, w: 1, d: 1 }],
     trees: [
       ...at('ruin/dr-lances', [9, 4], [14, 4]),
       ...at('ruin/dr-bowl', [8, 5], [15, 6]),
@@ -280,7 +280,7 @@ export const RUN_DRAGON = {
       ...at('ruin/dr-stones', [20, 10], [5, 9]),
     ],
     hues: [{ color: 13670974, power: 0.6, half: 2.6, line: [[8.5, 5.5]] }, { color: 13670974, power: 0.6, half: 2.6, line: [[15.5, 6.5]] }, { color: 2261202, power: 0.95, half: 3, line: [[10.6, 11.8]] }],
-    run: { enter: { at: [15, 9], face: [-1, 0] }, foe: { at: [11, 11], r: 0 }, ballista: { at: [10, 5], sprite: 'land/dr-ballista', stand: [13, 6], line: [[11, 7], [11, 8], [11, 9], [11, 10]], hit: [11, 11] } },
+    run: { enter: { at: [15, 9], face: [-1, 0] }, foe: { at: [11, 11], r: 0 }, ballista: { at: [10, 5], sprite: 'land/dr-ballista', stand: [13, 6], line: [[11, 7], [11, 8], [11, 9], [11, 10]], hit: [11, 11], push: [11, 13], drawn: 'land/dr-ballista-drawn', spent: 'land/dr-ballista-spent', wall: { at: [10, 14], w: 3, low: 'land/dr-ledge-low' } } },
   }),
   /** 둥근 둥지와 돌화로가 있는 방. 상자가 얼음에 갇혀 있다 */
   dragonrun_hatch: frozen('알 둥지', {
