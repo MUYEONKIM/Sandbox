@@ -166,6 +166,11 @@
 
 /* 화면 폭이 좁으면 세로로 서므로 획 대신 얼룩진 바닥 */
 @media (max-width: 999px), (pointer: coarse) {
+  /* 동료의 말풍선이 왼쪽 위까지 닿을 때 체력과 물건만 글자 층(-1) 아래로 보낸다. */
+  .map-tags:has(> .player-tag > .bubble:not([hidden])) ~ .plain-hud {
+    z-index: -2;
+  }
+
   .plain-hud::before {
     inset: -10px -26px -12px -20px;
     -webkit-mask: var(--img-ink-face) 0 50% / 100% 300% no-repeat;
