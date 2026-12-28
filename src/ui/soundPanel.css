@@ -41,7 +41,6 @@
 }
 
 .sound-label {
-  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -50,7 +49,7 @@
   min-width: 0;
   height: 24px;
   margin: 0;
-  accent-color: #8a5a34;
+  accent-color: var(--wood);
   cursor: pointer;
 }
 

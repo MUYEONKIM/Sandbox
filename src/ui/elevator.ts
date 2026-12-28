@@ -1,6 +1,6 @@
 import { ELEVATOR_STOPS, VILLA_ELEVATOR_STOPS, type TowerId } from '../game/tower';
 import { element } from './dom';
-import { byInput } from './touch';
+import { windowHead } from './windowHead';
 import { sound } from '../sound/engine';
 
 interface ElevatorActions {
@@ -27,7 +27,7 @@ export class ElevatorWindow {
     this.root = element('office elevator', parent);
     this.root.hidden = true;
 
-    element('office-title', this.root).textContent = '엘리베이터';
+    windowHead(this.root, '엘리베이터', null, () => this.close());
     this.subtitle = element('office-subtitle', this.root);
     this.subtitle.textContent = '7층까지 운행합니다. 8층은 7층 사무실 안 계단으로 올라가세요.';
 
@@ -56,11 +56,6 @@ export class ElevatorWindow {
     this.exit = element('office-sell', this.root, 'button') as HTMLButtonElement;
     this.exit.type = 'button';
     this.exit.addEventListener('click', () => actions.onGo(this.current));
-
-    const close = element('office-close', this.root, 'button') as HTMLButtonElement;
-    close.type = 'button';
-    close.textContent = byInput('닫기 (Esc)', '닫기');
-    close.addEventListener('click', () => this.close());
   }
 
   get isOpen() {

@@ -1,3 +1,5 @@
+import { dotFont } from './dotFont';
+
 /**
  * 도박장 판(홀짝·사다리)을 도트 그림으로 그리는 도구(2026-11-16 사용자 "홀짝게임, 사다리게임 의 ui가 너무 허접하다",
  * 그림은 디자인 세션 casino-ui.md). 판은 두 배 캔버스(bet.ts STAGE_SCALE)라, 1배 좌표로 칠하면 2배 크기 도트가 된다.
@@ -8,7 +10,6 @@
 type G = CanvasRenderingContext2D;
 
 export const OUT = '#1c120c';
-const FONT = "'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif";
 
 export function makeCanvas(w: number, h: number) {
   const c = document.createElement('canvas');
@@ -46,15 +47,16 @@ export function ring(g: G, cx: number, cy: number, rx: number, ry: number, t: nu
 }
 
 /** 글자를 1배로 그려 반투명을 잘라 도트 글자로 만들고, 바깥에 1픽셀 테두리를 두른다. */
-function pixelText(text: string, size: number, color: string, outline: string) {
+function pixelText(text: string, wanted: number, color: string, outline: string) {
+  const { px: size, font } = dotFont(wanted);
   const pad = 3;
   const probe = makeCanvas(1, 1).getContext('2d')!;
-  probe.font = `bold ${size}px ${FONT}`;
+  probe.font = font;
   const w = Math.ceil(probe.measureText(text).width) + pad * 2;
   const h = size + pad * 2 + 2;
   const c = makeCanvas(w, h);
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.font = `bold ${size}px ${FONT}`;
+  g.font = font;
   g.textBaseline = 'middle';
   g.fillStyle = '#fff';
   g.fillText(text, pad, h / 2 + 1);

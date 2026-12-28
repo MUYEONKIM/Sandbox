@@ -2,9 +2,8 @@ import { HARVEST_COUNT, type Economy } from '../game/economy';
 import type { WorkId } from '../game/maps';
 import { spriteUrl } from '../art/sprites';
 import { element } from './dom';
-import { byInput } from './touch';
 import { sound } from '../sound/engine';
-import { helpButton } from './help';
+import { windowHead } from './windowHead';
 import { addTalkButton } from './npcTalk';
 
 /** 작업장 버튼에 붙이는 그림 */
@@ -38,8 +37,7 @@ export class OfficeWindow {
     this.root = element('office', parent);
     this.root.hidden = true;
 
-    element('office-title', this.root).textContent = '노동청';
-    helpButton(this.root, 'labor');
+    windowHead(this.root, '노동청', 'labor', () => this.close());
     element('office-subtitle', this.root).textContent = '근로계약서는 없습니다. 오늘은 어디로 끌려가시겠습니까?';
 
     const places = element('office-places', this.root);
@@ -57,11 +55,6 @@ export class OfficeWindow {
       button.addEventListener('click', () => actions.onGo(place.id));
     }
     element('office-note', this.root).textContent = '인원은 최근 2분 안에 그 작업장에서 일했거나 움직인 사람입니다.';
-
-    const close = element('office-close', this.root, 'button') as HTMLButtonElement;
-    close.type = 'button';
-    close.textContent = byInput('나가기 (Esc)', '나가기');
-    close.addEventListener('click', () => this.close());
   }
 
   get isOpen() {

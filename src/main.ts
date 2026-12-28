@@ -1,3 +1,4 @@
+import { loadDotFonts } from './ui/dotFont';
 import Phaser from 'phaser';
 import { ensureSprites, kitchenRoomSprites, spriteViews, loadSprites } from './art/sprites';
 import { loadLookBody } from './game/look';
@@ -88,6 +89,8 @@ import { SoundPanel } from './ui/soundPanel';
 import { readTownDecor, readTownFloor } from './net/townDecor';
 import './ui/wood.css';
 import { setDecorRemoved, setFloorRemoved } from './game/townDecor';
+
+loadDotFonts();
 
 /** 탭·고르기 버튼(누르면 ui_tab): 인벤토리 큰·작은 탭, I 창 보기, 게시판·모험 탭, 고르는 칸(대장간 탭·수량), 도박 걸 곳 */
 const TAB_BUTTONS = '.bag-tab, .panel-view, .board-tab, .adv-tab, .shop-amount, .casino-pick';

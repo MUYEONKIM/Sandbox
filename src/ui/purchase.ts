@@ -1,12 +1,12 @@
 import type { Economy } from '../game/economy';
 import { element } from './dom';
-import { byInput } from './touch';
 import { goldText } from '../game/gold';
 import { sound } from '../sound/engine';
-import { helpButton, type HelpSource } from './help';
+import type { HelpSource } from './help';
+import { windowHead } from './windowHead';
 import { addTalkButton } from './npcTalk';
 
-/** 골드를 내는 창의 공통 틀: 보유 골드 표시, 결제 중 버튼 잠금, 나가기 버튼 */
+/** 골드를 내는 창의 공통 틀: 보유 골드 표시, 결제 중 버튼 잠금 */
 export abstract class PurchaseWindow {
   protected readonly root: HTMLElement;
   /** 골드나 보유 목록이 바뀔 때마다 다시 그리는 항목 */
@@ -24,20 +24,13 @@ export abstract class PurchaseWindow {
   ) {
     this.root = element('office', parent);
     this.root.hidden = true;
-    element('office-title', this.root).textContent = title;
-    // 콘텐츠 설명 ?(2026-12-05, help.ts): 제목 줄 오른쪽 구석
-    if (help) helpButton(this.root, help);
+    windowHead(this.root, title, help ?? null, () => this.close());
     element('office-subtitle', this.root).textContent = subtitle;
     this.wallet = element('shop-wallet', this.root);
   }
 
-  /** 내용을 다 붙인 뒤 부른다. 나가기 버튼이 맨 아래에 온다. */
+  /** 내용을 다 붙인 뒤 부른다. */
   protected finish() {
-    const close = element('office-close', this.root, 'button') as HTMLButtonElement;
-    close.type = 'button';
-    close.textContent = byInput('나가기 (Esc)', '나가기');
-    close.addEventListener('click', () => this.close());
-
     this.economy.onChange(() => this.render());
     this.render();
   }

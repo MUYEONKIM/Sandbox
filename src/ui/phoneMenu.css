@@ -59,8 +59,8 @@
   right: 2px;
   width: 10px;
   height: 10px;
-  background: #e8503c;
-  border: 2px solid #3e1f1d;
+  background: var(--red);
+  border: 2px solid var(--word);
 }
 
 /* ── 화면 돌리기(2026-12-27): 맨 위 가운데 작은 단추. 누르는 자리는 보이는 것보다 사방 6px 넓다 ── */
@@ -148,9 +148,8 @@
   width: 56px;
   height: 40px;
   padding: 0;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
@@ -169,7 +168,8 @@
   width: 56px;
   height: 40px;
   padding: 0;
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
@@ -237,7 +237,8 @@
 #hud.bar-folded .status-level {
   grid-row: 1 / 3;
   overflow: hidden;
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -256,7 +257,8 @@
 
 #hud.bar-folded .hp-text {
   overflow: hidden;
-  font-size: 11px;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 14px;
   white-space: nowrap;
 }
@@ -323,9 +325,8 @@
   position: relative;
   height: 40px;
   padding: 0 4px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -340,17 +341,16 @@
 
 #hud .pm-control-label {
   flex: 1;
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
 #hud .pm-mode {
   height: 36px;
   padding: 0;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -362,10 +362,11 @@
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
-  color: #fff;
-  background: #e8503c;
-  border: 2px solid #3e1f1d;
-  font-size: 11px;
+  color: var(--paper-light);
+  background: var(--red);
+  border: 2px solid var(--word);
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 14px;
   text-align: center;
 }
@@ -397,7 +398,8 @@
   bottom: calc(var(--bar-top) + 6px);
   max-width: calc(100% - 16px);
   padding: 2px 12px;
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* ── 채팅 창이 닫혀 있을 때 들어온 남의 말: 아래 막대 바로 위 왼쪽에 두 줄까지 5초 ── */
@@ -418,10 +420,11 @@
   max-width: 100%;
   padding: 2px 8px;
   overflow: hidden;
-  color: #f7ecd6;
-  background: rgb(31 21 16 / 80%);
+  color: var(--paper-light);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 18px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -430,14 +433,12 @@
 
 #hud .pm-flash-tag {
   margin-right: 4px;
-  color: #7fd4ff;
-  font-weight: 700;
+  color: var(--sky);
 }
 
 #hud .pm-flash-author {
   margin-right: 6px;
-  color: #f2cf6a;
-  font-weight: 700;
+  color: var(--coin);
 }
 
 @keyframes pm-flash {

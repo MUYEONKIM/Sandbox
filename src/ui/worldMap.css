@@ -7,14 +7,14 @@
   position: absolute;
   top: 0;
   left: 14px;
-  color: #d8c6a8;
-  font-size: 14px;
-  font-weight: 400;
+  color: var(--paper-low);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .world-map-body {
   overflow: hidden;
-  background: #e8d5ac;
+  background: var(--paper);
 }
 
 .world-map-sheet {
@@ -40,24 +40,16 @@
 /* 맵 이름: 종이 빛 테두리를 두른 진한 갈색 글자, 지금 맵은 진한 빨강(목업 C와 같음) */
 .world-map-name {
   position: absolute;
-  transform: translateX(-50%);
-  color: #3a2414;
-  font-weight: 700;
+  color: var(--word);
+  font: var(--t-small);
   line-height: 1;
   white-space: nowrap;
   text-shadow:
-    -1px -1px 0 #f6ecd2,
-    1px -1px 0 #f6ecd2,
-    -1px 1px 0 #f6ecd2,
-    1px 1px 0 #f6ecd2,
-    0 -2px 0 #f6ecd2,
-    0 2px 0 #f6ecd2,
-    -2px 0 0 #f6ecd2,
-    2px 0 0 #f6ecd2;
+    -1px -1px 0 var(--paper-light), 1px -1px 0 var(--paper-light), -1px 1px 0 var(--paper-light), 1px 1px 0 var(--paper-light), 0 -2px 0 var(--paper-light), 0 2px 0 var(--paper-light), -2px 0 0 var(--paper-light), 2px 0 0 var(--paper-light);
 }
 
 .world-map-name.now {
-  color: #9c2412;
+  color: var(--red);
 }
 
 /* 다른 쪽 지도로 넘기는 단추(2026-12-25 도시 지도): 닫기 단추 왼쪽. 글은 넘어갈 지도의 이름뿐이다. */
@@ -67,7 +59,8 @@
   right: 42px;
   height: 28px;
   padding: 0 10px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 1;
   cursor: pointer;
 }
@@ -78,24 +71,17 @@
 
 /* 도시 지도: 밝은 종이 위라 이름은 짙은 남빛 글자에 흰 테두리, 지금 있는 구역은 붉은빛 */
 .world-map.city .world-map-body {
-  background: #f1ead9;
+  background: var(--paper-light);
 }
 
 .world-map.city .world-map-name {
-  color: #26384a;
+  color: var(--ink);
   text-shadow:
-    -1px -1px 0 #fff,
-    1px -1px 0 #fff,
-    -1px 1px 0 #fff,
-    1px 1px 0 #fff,
-    0 -2px 0 #fff,
-    0 2px 0 #fff,
-    -2px 0 0 #fff,
-    2px 0 0 #fff;
+    -1px -1px 0 var(--paper-light), 1px -1px 0 var(--paper-light), -1px 1px 0 var(--paper-light), 1px 1px 0 var(--paper-light), 0 -2px 0 var(--paper-light), 0 2px 0 var(--paper-light), -2px 0 0 var(--paper-light), 2px 0 0 var(--paper-light);
 }
 
 .world-map.city .world-map-name.now {
-  color: #b8321e;
+  color: var(--red);
 }
 
 @media (max-width: 620px) {
@@ -107,7 +93,8 @@
 
   .world-map-count {
     left: 10px;
-    font-size: 12px;
+    font: var(--t-small);
+    text-shadow: none;
   }
 
   #hud .world-map-flip {
@@ -115,7 +102,8 @@
     right: 32px;
     height: 26px;
     padding: 0 7px;
-    font-size: 12px;
+    font: var(--t-small);
+    text-shadow: none;
   }
 
   .world-map .world-map-body {

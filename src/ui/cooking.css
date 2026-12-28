@@ -29,12 +29,12 @@
   padding: 4px 8px;
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .cook-pot-name {
   flex: 1;
-  font-weight: 700;
 }
 
 .cook-pot-empty {
@@ -44,7 +44,6 @@
 }
 
 .cook-pot-left {
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -60,8 +59,8 @@
 
 .cook-station {
   margin-top: 2px;
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   color: var(--text-dim);
 }
 
@@ -116,20 +115,19 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-size: 15px;
-}
-
-.cook-food-name {
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .cook-food-buff {
   flex: 1;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .cook-food-time {
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   color: var(--text-dim);
 }
 
@@ -137,13 +135,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   font-variant-numeric: tabular-nums;
 }
 
 .cook-need.short {
-  color: #b3402e;
-  font-weight: 700;
+  color: var(--red);
 }
 
 .cook-order {
@@ -167,11 +165,11 @@
 .cook-amount {
   min-width: 48px;
   text-align: center;
-  font-weight: 700;
 }
 
 .cook-message {
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
 }
 
@@ -189,7 +187,8 @@
 
 .food-bag-meal {
   padding: 2px 6px;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .food-bag-row {
@@ -200,16 +199,14 @@
   padding: 2px 6px;
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font-size: 14px;
-}
-
-.food-bag-row .count {
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 #hud .food-bag-row .modal-button {
   padding: 2px 10px;
-  font-size: 14px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 /* 모험 창 상태 칸의 음식 줄: 두 칸을 다 쓴다. */

@@ -201,6 +201,7 @@ import type { Minimap } from '../ui/minimap';
 import type { ChapterMap } from '../ui/chapterMap';
 import { worldMapHere, type WorldMap, type WorldMapState } from '../ui/worldMap';
 import { myMapVisits } from '../net/mapVisits';
+import { dotFont } from '../ui/dotFont';
 import { mapTagLayer, type NameTags, type SideName } from '../ui/nametags';
 import type { CastleWindow } from '../ui/castle';
 import type { CasinoWindows } from '../ui/casino';
@@ -4949,7 +4950,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.villaModal = modal;
     const note = element('modal-note', modal.box);
     note.hidden = true;
-    modal.box.querySelector('.modal-title')?.after(note);
+    modal.box.querySelector('.wood-head')?.after(note);
     const enter = () => {
       this.villaAsking = null;
       if (this.mapId === 'villa2' && this.doorInFront(this.me.tile) === portal) this.startDoorPass(portal, true);
@@ -4967,7 +4968,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           enter();
           return;
         }
-        // 그새 다른 사람이 가져갔거나 실패했다: 같은 창에 알리고 [그냥 들어가기] [닫기]만 남긴다.
+        // 그새 다른 사람이 가져갔거나 실패했다: 같은 창에 알리고 [그냥 들어가기]만 남긴다.
         note.textContent = result === 'taken' ? '이미 주인이 있는 방입니다.' : '잠시 뒤에 다시 해 주세요.';
         note.hidden = false;
         claim.remove();
@@ -4976,7 +4977,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       true,
     );
     modal.button('그냥 들어가기', enter);
-    modal.button('닫기', () => undefined);
     modal.whenClosed(() => {
       if (this.villaAsking === portal) this.villaAsking = null;
       if (this.villaModal === modal) this.villaModal = null;
@@ -11142,7 +11142,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keys.releaseDirections();
     const modal = new Modal(root, 'mail-card', note.name).help('mate');
     modal.button('헤어지기', () => this.myMate.stop(), true);
-    modal.button('닫기', () => undefined);
   }
 
   onMateEnd(id: string) {
@@ -11468,10 +11467,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 몬스터를 잡은 자리에서 받은 골드가 떠오른다. */
   private floatGold(text: string, x: number, y: number) {
     const label = this.add
-      .text(x, y - 24, text, { fontFamily: 'Malgun Gothic, sans-serif', fontSize: '10px', color: '#ffe27a', stroke: '#3a2208', strokeThickness: 3 })
+      .text(x, y - 24, text, { font: dotFont(24).font, color: '#f5c94f', stroke: '#2b1810', strokeThickness: 4 })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH_DAYLIGHT - 1)
-      .setResolution(2);
+      .setScale(0.5);
     this.tweens.add({ targets: label, y: y - 44, alpha: 0, duration: 1100, ease: 'Sine.easeOut', onComplete: () => label.destroy() });
   }
 

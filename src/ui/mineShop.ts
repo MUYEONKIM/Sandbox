@@ -71,6 +71,5 @@ export function openMineShop(root: HTMLElement, first: MineState, actions: MineS
   }
 
   render();
-  modal.button('닫기', () => undefined);
   return modal;
 }

@@ -25,7 +25,8 @@
   flex: 0 0 auto;
   min-width: 0;
   padding: 4px 10px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 /* 좁은 화면: 만들기 줄은 이름을 윗줄에 통째로 두고, 재료와 단추를 아랫줄에 둔다(이름이 글자 가운데서 꺾이지 않게). */
 @media (max-width: 480px) {

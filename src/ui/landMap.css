@@ -19,7 +19,7 @@
   aspect-ratio: 1472 / 824;
   max-height: 65vh;
   overflow: hidden;
-  background: #22303a;
+  background: var(--ink);
   border: 2px solid var(--slot-sunken);
   touch-action: none;
   cursor: crosshair;
@@ -52,9 +52,8 @@
   color: var(--text);
   background: var(--panel);
   border: 2px solid var(--panel-edge);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-small);
+  text-shadow: none;
   cursor: pointer;
 }
 
@@ -78,7 +77,8 @@
 .land-zoom-button {
   width: 30px;
   height: 30px;
-  font-size: 18px;
+  font: var(--t-title);
+  text-shadow: none;
   line-height: 1;
 }
 

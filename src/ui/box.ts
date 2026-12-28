@@ -127,7 +127,6 @@ export class BoxUi {
         else this.groundUi.removeHeld(memo);
       }),
     );
-    modal.button('닫기', () => undefined, true);
     render([]);
     fillMemos();
     void reload();

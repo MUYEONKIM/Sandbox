@@ -9,12 +9,12 @@
   z-index: 8;
   width: max-content;
   padding: 8px 12px;
-  color: #f7ecd6;
-  background: rgb(31 21 16 / 92%);
-  border: 2px solid #f2cf6a;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
-  font-size: 14px;
-  line-height: 1.4;
+  color: var(--paper-light);
+  background: var(--ink);
+  border: 2px solid var(--coin);
+  box-shadow: 0 4px 0 var(--shade);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   pointer-events: none;
 }
 
@@ -33,8 +33,7 @@
 }
 
 .memo-peek-author {
-  color: #f2cf6a;
-  font-weight: 700;
+  color: var(--coin);
 }
 
 .memo-peek-body {
@@ -50,8 +49,7 @@
 }
 
 .weapon-tip-name {
-  color: #f2cf6a;
-  font-weight: 700;
+  color: var(--coin);
 }
 
 .weapon-tip-row {
@@ -61,10 +59,9 @@
 }
 
 .weapon-tip-label {
-  color: #d8c6a8;
+  color: var(--paper-low);
 }
 
 .weapon-tip-value {
-  font-weight: 700;
   text-align: right;
 }

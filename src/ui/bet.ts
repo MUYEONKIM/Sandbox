@@ -2,6 +2,7 @@ import { BET_MAX, BET_MIN, GAMES, type BetPick, type BetResult, type GameId } fr
 import type { Economy } from '../game/economy';
 import type { Color } from '../art/pixels';
 import { element } from './dom';
+import { dotFont } from './dotFont';
 import { PurchaseWindow } from './purchase';
 import { goldText } from '../game/gold';
 import { sound } from '../sound/engine';
@@ -11,7 +12,6 @@ export type PlaceBet = (game: GameId, pick: string, amount: number) => Promise<B
 /** 게임 화면 너비. 높이는 게임마다 다르다. 글씨가 뭉개지지 않게 두 배 해상도로 그린다. */
 export const STAGE_W = 320;
 const STAGE_SCALE = 2;
-const FONT = "'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif";
 
 /** 만화풍 그림의 테두리색 */
 export const OUTLINE = '#2a1a10';
@@ -222,13 +222,13 @@ export abstract class BetWindow extends PurchaseWindow {
   /** 글씨를 쓴다. stroke를 주면 그 색으로 굵은 테두리를 두른다. */
   protected text(text: string, x: number, y: number, size: number, color: string, stroke?: string) {
     const { ctx } = this;
-    ctx.font = `bold ${size}px ${FONT}`;
+    ctx.font = dotFont(size).font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (stroke) {
       ctx.strokeStyle = stroke;
-      ctx.lineWidth = Math.max(2, size / 4);
-      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'miter';
       ctx.strokeText(text, x, y);
     }
     ctx.fillStyle = color;
