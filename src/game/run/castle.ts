@@ -82,7 +82,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.24, half: 0.8, line: [[4.4, 10.9], [5.2, 10.9]] },
       { color: 8363196, power: 0.24, half: 0.8, line: [[16.6, 5.8], [15.8, 5.8]] },
     ],
-    run: { enter: { at: [13, 9], face: [-1, 0] }, fire: { at: [10, 9], stand: [11, 9] }, seats: [{ at: [7, 9], face: [1, 0] }, { at: [10, 12], face: [0, -1] }], pack: { at: [9, 12], stand: [9, 11] }, tent: { stand: [13, 7], cells: [[12, 5], [12, 6], [13, 5], [13, 6], [14, 5], [14, 6]] } },
+    run: { enter: { at: [13, 9], face: [-1, 0] }, doors: [{ at: [8, 4], face: [0, 1] }, { at: [16, 10], face: [-1, 0] }, { at: [9, 14], face: [0, -1] }], fire: { at: [10, 9], stand: [11, 9] }, seats: [{ at: [7, 9], face: [1, 0] }, { at: [10, 12], face: [0, -1] }], pack: { at: [9, 12], stand: [9, 11] }, tent: { stand: [13, 7], cells: [[12, 5], [12, 6], [13, 5], [13, 6], [14, 5], [14, 6]] } },
   }),
   /** 초상화가 늘어선 긴 복도 */
   castlerun_gallery: hallway('초상화 복도', {
@@ -183,7 +183,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[15, 14.6], [15, 12.4]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[23, 14.6], [23, 12.4]] },
     ],
-    run: { enter: { at: [17, 10], face: [-1, 0] }, foe: { at: [11, 10], r: 2 }, portrait: { frames: [{ at: [18, 6], sprite: 'land/kc-frame', stand: [18, 7] }, { at: [5, 6], sprite: 'land/kc-frame', stand: [5, 7] }], loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
+    run: { enter: { at: [17, 10], face: [-1, 0] }, doors: [{ at: [13, 5], face: [0, 1] }, { at: [9, 5], face: [0, 1] }, { at: [10, 13], face: [1, 0] }], foe: { at: [11, 10], r: 2 }, portrait: { frames: [{ at: [18, 6], sprite: 'land/kc-frame', stand: [18, 7] }, { at: [5, 6], sprite: 'land/kc-frame', stand: [5, 7] }], loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
   }),
   /** 큰 계단이 있는 현관 홀 */
   castlerun_foyer: hallway('현관 홀', {
@@ -287,7 +287,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[22.6, 9.4], [20.4, 9.4]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[22.6, 16.8], [20.4, 16.8]] },
     ],
-    run: { enter: { at: [18, 13], face: [-1, 0] }, foe: { at: [12, 13], r: 2 }, portrait: { frames: [{ at: [18, 8], sprite: 'land/kc-frame', stand: [18, 9] }, { at: [6, 8], sprite: 'land/kc-frame', stand: [6, 9] }], loop: [[11, 11], [12, 11], [13, 11], [14, 12], [14, 13], [14, 14], [13, 15], [12, 15], [11, 15], [10, 14], [10, 13], [10, 12]] } },
+    run: { enter: { at: [18, 13], face: [-1, 0] }, doors: [{ at: [8, 12], face: [1, 0] }, { at: [10, 18], face: [1, 0] }, { at: [6, 18], face: [1, 0] }], foe: { at: [12, 13], r: 2 }, portrait: { frames: [{ at: [18, 8], sprite: 'land/kc-frame', stand: [18, 9] }, { at: [6, 8], sprite: 'land/kc-frame', stand: [6, 9] }], loop: [[11, 11], [12, 11], [13, 11], [14, 12], [14, 13], [14, 14], [13, 15], [12, 15], [11, 15], [10, 14], [10, 13], [10, 12]] } },
   }),
   /** 끝이 안 보이는 긴 식탁의 식당 */
   castlerun_dining: hallway('긴 식탁', {
@@ -404,7 +404,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[4.4, 8.6], [6.6, 8.6]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[24.6, 9.4], [22.4, 9.4]] },
     ],
-    run: { enter: { at: [18, 14], face: [-1, 0] }, foe: { at: [12, 14], r: 2 }, portrait: { frames: [{ at: [20, 10], sprite: 'land/kc-frame-x', stand: [21, 10] }, { at: [5, 12], sprite: 'land/kc-frame-x', stand: [6, 12] }], loop: [[11, 12], [12, 12], [13, 12], [14, 13], [14, 14], [14, 15], [13, 16], [12, 16], [11, 16], [10, 15], [10, 14], [10, 13]] } },
+    run: { enter: { at: [18, 14], face: [-1, 0] }, doors: [{ at: [9, 14], face: [1, 0] }, { at: [17, 12], face: [0, 1] }, { at: [17, 16], face: [-1, 0] }], foe: { at: [12, 14], r: 2 }, portrait: { frames: [{ at: [20, 10], sprite: 'land/kc-frame-x', stand: [21, 10] }, { at: [5, 12], sprite: 'land/kc-frame-x', stand: [6, 12] }], loop: [[11, 12], [12, 12], [13, 12], [14, 13], [14, 14], [14, 15], [13, 16], [12, 16], [11, 16], [10, 15], [10, 14], [10, 13]] } },
   }),
   /** 둥근 무도회장 */
   castlerun_ballroom: hallway('무도회장', {
@@ -502,7 +502,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[20.8, 7], [19.6, 8.6]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[24.4, 11.9], [22.5, 12.6]] },
     ],
-    run: { enter: { at: [20, 15], face: [-1, 0] }, foe: { at: [14, 14], r: 0 }, waltz: { box: [19, 8], sprite: 'land/kc-musicbox', stand: [19, 9], hit: [14, 14], ring: 6 } },
+    run: { enter: { at: [20, 15], face: [-1, 0] }, doors: [{ at: [10, 13], face: [1, 0] }, { at: [12, 19], face: [1, 0] }, { at: [8, 19], face: [1, 0] }], foe: { at: [14, 14], r: 0 }, waltz: { box: [19, 8], sprite: 'land/kc-musicbox', stand: [19, 9], hit: [14, 14], ring: 6 } },
   }),
   /** 갑옷이 양쪽에 늘어선 복도 */
   castlerun_halberds: hallway('갑옷 복도', {
@@ -596,7 +596,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[18.4, 12.6], [18.4, 10.4]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[4.4, 9], [6.6, 9]] },
     ],
-    run: { enter: { at: [18, 9], face: [-1, 0] }, halberds: { pairs: [{ a: [15, 6], b: [15, 11], lane: [[15, 8], [15, 9]] }, { a: [13, 6], b: [13, 11], lane: [[13, 8], [13, 9]] }, { a: [11, 6], b: [11, 11], lane: [[11, 8], [11, 9]] }, { a: [9, 6], b: [9, 11], lane: [[9, 8], [9, 9]] }] }, chests: [{ at: [6, 8], stand: [7, 8] }] },
+    run: { enter: { at: [18, 9], face: [-1, 0] }, doors: [{ at: [4, 8], face: [1, 0] }, { at: [12, 5], face: [0, 1] }, { at: [12, 10], face: [-1, 0] }], halberds: { pairs: [{ a: [15, 6], b: [15, 11], lane: [[15, 8], [15, 9]] }, { a: [13, 6], b: [13, 11], lane: [[13, 8], [13, 9]] }, { a: [11, 6], b: [11, 11], lane: [[11, 8], [11, 9]] }, { a: [9, 6], b: [9, 11], lane: [[9, 8], [9, 9]] }] }, chests: [{ at: [6, 8], stand: [7, 8] }] },
   }),
   /** 거울처럼 닦인 흰 대리석 방 */
   castlerun_polish: hallway('흰 대리석 방', {
@@ -682,7 +682,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[18.6, 6.4], [16.4, 6.4]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[18.6, 16.6], [16.4, 16.6]] },
     ],
-    run: { enter: { at: [13, 11], face: [-1, 0] }, polish: {}, chests: [{ at: [7, 9], stand: [8, 9] }, { at: [13, 7], stand: [13, 8] }, { at: [10, 14], stand: [11, 14] }] },
+    run: { enter: { at: [13, 11], face: [-1, 0] }, doors: [{ at: [10, 8], face: [0, 1] }, { at: [8, 14], face: [1, 0] }, { at: [6, 8], face: [1, 0] }], polish: {}, chests: [{ at: [7, 9], stand: [8, 9] }, { at: [13, 7], stand: [13, 8] }, { at: [10, 14], stand: [11, 14] }] },
   }),
   /** 저절로 멈춘 건반 악기가 있는 방 */
   castlerun_organ: hallway('멈춘 건반', {
@@ -765,7 +765,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[15.8, 16.6], [15.8, 14.4]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[17.6, 8.8], [15.4, 8.8]] },
     ],
-    run: { enter: { at: [10, 13], face: [0, -1] }, odd: { stoppedorgan: { sprite: 'land/kc-organ', x: 9, y: 6, w: 3, d: 2, stand: [10, 8] } } },
+    run: { enter: { at: [10, 13], face: [0, -1] }, doors: [{ at: [5, 6], face: [1, 0] }, { at: [4, 13], face: [1, 0] }, { at: [9, 14], face: [0, -1] }], odd: { stoppedorgan: { sprite: 'land/kc-organ', x: 9, y: 6, w: 3, d: 2, stand: [10, 8] } } },
   }),
   /** 비가 들이치는 열린 창 */
   castlerun_window: hallway('비 드는 창가', {
@@ -851,7 +851,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[11.6, 13.6], [11.6, 11.4]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[17.4, 13.6], [17.4, 11.4]] },
     ],
-    run: { enter: { at: [15, 9], face: [-1, 0] }, odd: { rainwindow: { sprite: 'land/kc-wettable', x: 10, y: 7, w: 2, d: 2, stand: [12, 8] } } },
+    run: { enter: { at: [15, 9], face: [-1, 0] }, doors: [{ at: [12, 5], face: [0, 1] }, { at: [17, 6], face: [0, 1] }, { at: [7, 6], face: [0, 1] }], odd: { rainwindow: { sprite: 'land/kc-wettable', x: 10, y: 7, w: 2, d: 2, stand: [12, 8] } } },
   }),
   /** 뚜껑이 열린 빈 관이 놓인 지하실 */
   castlerun_coffin: hallway('빈 관', {
@@ -928,7 +928,7 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.24, half: 0.8, line: [[16.6, 6], [15.8, 6]] },
       { color: 8363196, power: 0.24, half: 0.8, line: [[16.6, 13.6], [15.8, 13.6]] },
     ],
-    run: { enter: { at: [10, 13], face: [0, -1] }, odd: { emptycoffin: { sprite: 'land/kc-coffin', x: 9, y: 7, w: 3, d: 2, stand: [10, 9] } } },
+    run: { enter: { at: [10, 13], face: [0, -1] }, doors: [{ at: [7, 9], face: [1, 0] }, { at: [8, 4], face: [0, 1] }, { at: [8, 14], face: [1, 0] }], odd: { emptycoffin: { sprite: 'land/kc-coffin', x: 9, y: 7, w: 3, d: 2, stand: [10, 9] } } },
   }),
   /** 천창이 깨져 달과 비가 들어오는 왕좌의 방 */
   castlerun_throne: hallway('왕좌의 방', {
@@ -1043,6 +1043,6 @@ export const RUN_CASTLE = {
       { color: 8363196, power: 0.34, half: 0.8, line: [[24.6, 12.6], [22.4, 12.6]] },
       { color: 8363196, power: 0.34, half: 0.8, line: [[24.6, 23.2], [22.4, 23.2]] },
     ],
-    run: { enter: { at: [14, 20], face: [0, -1] }, foe: { at: [14, 12], r: 0 } },
+    run: { enter: { at: [14, 20], face: [0, -1] }, doors: [{ at: [14, 9], face: [0, 1] }, { at: [12, 17], face: [1, 0] }, { at: [16, 17], face: [0, -1] }], foe: { at: [14, 12], r: 0 } },
   }),
 };
