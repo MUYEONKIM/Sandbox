@@ -102,7 +102,7 @@ function toneOf(name: SpriteName) {
  * 물건 하나의 비침. 한 칸짜리와 정사각 물건은 가운데에 선 것으로 보고 그대로 뒤집고, 벽이나 돔처럼 긴 것은 앞 밑변을 따라 세로줄마다 뒤집는다.
  * 안쪽의 밝은 선은 평균색 쪽으로 눌러 덩어리로 보이게 하고, 물건 높이의 3분의 2에서 사라진다.
  */
-function putMirror(sheet: Sheet, { name, flip, vx, vy, w, d, level }: StillThing, left: number, top: number) {
+export function putMirror(sheet: Sheet, { name, flip, vx, vy, w, d, level }: StillThing, left: number, top: number, drop = SLAB_DROP, tint = 0x22345a, reach = 999) {
   const art = spritePixels(name);
   const { tone, first } = toneOf(name);
   const p = projectView(vx + w, vy + d);
@@ -112,12 +112,12 @@ function putMirror(sheet: Sheet, { name, flip, vx, vy, w, d, level }: StillThing
   const x0 = Math.round(px - (w - d) * 8 - art.width / 2);
   const foot = py - level * TERRACE;
   const centred = w === d;
-  const middle = py + SLAB_DROP - (w + d) * 4;
-  const gone = Math.max(14, (art.height - first) * 0.67);
+  const middle = py + drop - (w + d) * 4;
+  const gone = Math.max(14, Math.min(reach, (art.height - first) * 0.67));
   for (let i = 0; i < art.width; i++) {
     const col = flip ? art.width - 1 - i : i;
     const X = x0 + i;
-    const edge = py + SLAB_DROP - Math.abs(X - px) / 2;
+    const edge = py + drop - Math.abs(X - px) / 2;
     const axis = centred ? middle : edge;
     for (let j = art.height - 1; j >= 0; j--) {
       const at = (col + j * art.width) * 4;
@@ -125,12 +125,12 @@ function putMirror(sheet: Sheet, { name, flip, vx, vy, w, d, level }: StillThing
       const down = Math.round(2 * axis - (foot - (art.height - 1 - j)));
       if (down < edge) continue;
       // 물에 잠긴 만큼이 아니라 물건의 발에서 잰 높이로 옅어진다.
-      const high = down - axis - SLAB_DROP - level * TERRACE;
+      const high = down - axis - drop - level * TERRACE;
       const k = 0.6 * (1 - Math.max(0, high / gone) ** 1.4);
       if (k <= 0.02) continue;
       // 네 줄씩 묶어 한 점 안에서 천천히 휜다.
       const sway = high > 8 ? Math.round(Math.sin((down >> 2) * 0.42)) : 0;
-      blend(sheet, X + sway, down, mix(mix((art.data[at] << 16) | (art.data[at + 1] << 8) | art.data[at + 2], tone, 0.68), 0x22345a, 0.2), k);
+      blend(sheet, X + sway, down, mix(mix((art.data[at] << 16) | (art.data[at + 1] << 8) | art.data[at + 2], tone, 0.68), tint, 0.2), k);
     }
   }
 }

@@ -32,8 +32,10 @@ const REST_CHANCE = 0.22;
 const TOUCH = 0.58;
 /** 이 높이부터 큰 것(강적, 군주)이고, 몸이 넓은 만큼 멀리서도 닿는다 */
 const BIG_H = 90;
+/** 강적이 이보다 낮은 장은 따로 적는다 */
+const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-abyss': 80, 'field-hell': 80 };
 const TOUCH_BIG = 1.6;
-const LORD_H = 140;
+const LORD_H = 130;
 const TOUCH_LORD = 2.1;
 /** 새로 나오는 자리는 나에게서 이만큼 떨어진 칸(칸) */
 const CLEAR_OF_ME = 4;
@@ -120,7 +122,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss' | 'field-hell';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -226,9 +228,56 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     gemini: [310, 0, 83, 96],
     centaur: [0, 0, 224, 152],
   },
+  'field-cave': {
+    olm: [63, 220, 51, 50],
+    cricket: [340, 153, 57, 56],
+    whipspider: [0, 220, 62, 52],
+    starmole: [398, 153, 59, 56],
+    tortoise: [212, 153, 60, 60],
+    wormveil: [158, 153, 53, 62],
+    aurochs: [273, 153, 66, 60],
+    clayman: [0, 153, 63, 66],
+    torchman: [64, 153, 43, 64],
+    chanter: [108, 153, 49, 64],
+    sabertooth: [307, 0, 92, 86],
+    bigshadow: [221, 0, 85, 98],
+    mammoth: [0, 0, 220, 152],
+  },
+  'field-abyss': {
+    angler: [273, 153, 64, 58],
+    isopod: [394, 153, 52, 52],
+    mantisprawn: [154, 153, 58, 62],
+    nautilus: [213, 153, 59, 60],
+    urchin: [0, 220, 52, 52],
+    lionfish: [338, 153, 55, 54],
+    seahorse: [376, 0, 64, 66],
+    captain: [0, 153, 54, 66],
+    netcaster: [55, 153, 64, 66],
+    tidepriest: [120, 153, 33, 66],
+    siren: [225, 0, 60, 92],
+    armorshark: [286, 0, 89, 88],
+    kraken: [0, 0, 224, 152],
+  },
+  'field-hell': {
+    hellcrow: [280, 133, 51, 52],
+    emberimp: [332, 133, 39, 50],
+    jailer: [62, 133, 58, 66],
+    chainbound: [164, 133, 63, 64],
+    burden: [407, 0, 60, 68],
+    skullheap: [372, 133, 54, 48],
+    cauldron: [228, 133, 51, 54],
+    headless: [0, 133, 61, 68],
+    scribe: [121, 133, 42, 66],
+    reaper: [359, 0, 47, 72],
+    cerberus: [274, 0, 84, 86],
+    executioner: [197, 0, 76, 90],
+    yama: [0, 0, 196, 132],
+  },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10 };
+/** 틀의 위쪽이 비어 이름표가 몸에서 떨어지는 몬스터: 이름표를 그만큼 내린다 */
+const TAG_DOWN: Readonly<Record<string, number>> = { kraken: 13 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
 const SHADE: Partial<Record<Sheet, number>> = { 'field-cloud': 0xc6d2ec };
 
@@ -490,7 +539,7 @@ interface Mob extends PlainMob {
   /** 다닐 수 있는 칸들(자리의 처음 계산). 하나면 어슬렁거리지 않는다(강적, 군주, 물속 무리, 쫓는 무리) */
   readonly ground: readonly Tile[];
   /** 걸을 수 있는 칸. 쫓는 무리는 쫓아갈 수 있는 칸 모두다 */
-  readonly on: ReadonlySet<number>;
+  on: ReadonlySet<number>;
   from: Tile;
   /** 이 걸음에 걸리는 때(ms) */
   pace: number;
@@ -531,7 +580,30 @@ interface Mob extends PlainMob {
   readonly cover: Cover | null;
   /** 정한 칸들을 도는 무리면 그 칸들과 지금 가는 칸 */
   readonly loop: Loop | null;
+  /** 소리를 듣고 모이는 중이면 그 일 */
+  lure: Lure | null;
+  /** 물방울에 갇혀 떠 있는 중이면 뜬 높이(px)와 뜨기 시작한 때 */
+  adrift: { up: number; readonly at: number } | null;
 }
+
+/** 소리를 들은 무리: 그 칸으로 가서(until 0) 고개를 돌린 채 듣다가(until까지) 제 터로 돌아간다(home) */
+interface Lure {
+  /** 소리가 난 곳(칸, 소수) */
+  readonly from: Tile;
+  readonly ms: number;
+  until: number;
+  home: boolean;
+}
+/** 소리를 듣고 걷는 걸음(ms), 소리에 모일 수 있는 거리(칸), 귀를 기울인 몸의 각(도) */
+const LURE_STEP_MS = 250;
+const LURE_FAR = 9;
+const LURE_LEAN = 6;
+/** 물방울에 갇혀 떠오르는 때와 높이(px), 위아래로 흔들리는 폭(px)과 한 번의 때, 내려앉는 때(ms) */
+const DRIFT_RISE_MS = 1000;
+const DRIFT_UP = 30;
+const DRIFT_BOB = 2.5;
+const DRIFT_BOB_MS = 1700;
+const DRIFT_FALL_MS = 260;
 
 interface Loop {
   readonly cells: readonly (readonly [x: number, y: number])[];
@@ -868,14 +940,14 @@ export class PlainMobs {
     } : null;
     const ring = flies?.[3]?.loop;
     const loop: Loop | null = ring ? { ...ring, step: Math.max(0, ring.cells.findIndex(([x, y]) => x === tile.x && y === tile.y)) } : null;
-    const big = h >= BIG_H;
+    const big = h >= (BIG_LOW[this.sheet] ?? BIG_H);
     const shadow = big && this.host.soft
       ? scene.add.image(0, 0, bigShadow(scene, Math.round(w * 1.05)))
       : scene.add.image(0, 0, 'jump-shadow').setScale(Math.max(1, (w * (FLOAT[pack.lead] ? 0.42 : big ? 0.7 : 0.8)) / 18));
     const tag = scene.add.image(0, 0, tagTexture(scene, lookOf(pack), big ? this.nameOf(pack.lead) : '')).setOrigin(0.5, 1).setScale(1 / scene.cameras.main.zoom).setDepth(TAG_DEPTH);
     const m: Mob = {
       spot: pack.spot, pack, ground, on: new Set((chases ? this.reach(tile.x, tile.y, HUNT_FAR) : ground).map((t) => keyOf(t.x, t.y))), tile: { ...tile }, from: { ...tile }, stepAt: -Infinity, pace: STEP_MS, way: null,
-      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: cover ? TOUCH_COVER : wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, mired: 0, image, shadow, tag, lurk, hunt, perch, cover, loop,
+      late: (this.all.size * 97) % (TURN_MS - STEP_MS), big, touch: cover ? TOUCH_COVER : wet ? LURK_NEAR : h >= LORD_H ? TOUCH_LORD : big ? TOUCH_BIG : TOUCH, room: h >= LORD_H ? 3 : big || wet ? 2 : 1, faded: false, named: big, flip: Math.random() < 0.5, x: tile.x, y: tile.y, shown: true, still: false, busy: false, mired: 0, image, shadow, tag, lurk, hunt, perch, cover, loop, lure: null, adrift: null,
     };
     this.all.set(pack.spot, m);
     for (const obj of partsOf(m)) this.host.turning(obj, () => gridToWorld(m.x + 0.5, m.y + 0.5));
@@ -1015,7 +1087,7 @@ export class PlainMobs {
     m.image.setPosition(at.x + side, y + 5 - float - DIVE_H * up - twitch).setAlpha(p.mood === 'soar' ? Math.min(1, (1 - t) * 2.2) : p.mood === 'dive' ? Math.min(1, t * 4) : 1);
     if (m.image.flipX !== m.flip) m.image.setFlipX(m.flip);
     m.shadow.setPosition(at.x, y);
-    m.tag.setPosition(at.x, y - m.image.height - float - 1);
+    m.tag.setPosition(at.x, y - m.image.height - float - 1 + (TAG_DOWN[m.pack.lead] ?? 0));
     keepDepth(m.shadow, depth);
     keepDepth(m.image, depth + 0.8);
   }
@@ -1131,6 +1203,37 @@ export class PlainMobs {
     if (right) m.flip = right > 0;
   }
 
+  /** 도는 무리가 가장 가까운 칸에서 떠올라 멈춘다. release까지 떠 있고, 그동안에도 닿는다 */
+  trap(spot: SpotKey) {
+    const m = this.all.get(spot);
+    if (!m?.loop || m.busy || m.adrift) return false;
+    const now = this.host.scene.time.now;
+    const { loop } = m;
+    if (now - m.stepAt < m.pace / 2) {
+      loop.step = (loop.step + loop.cells.length - 1) % loop.cells.length;
+      m.tile = m.from;
+    }
+    m.from = m.tile;
+    m.stepAt = now - m.pace;
+    m.adrift = { up: 0, at: now };
+    return true;
+  }
+  /** 떠 있던 무리가 내려앉는다. 다 내려앉으면 다시 돈다 */
+  release(spot: SpotKey) {
+    const m = this.all.get(spot);
+    const air = m?.adrift;
+    if (!m || !air) return;
+    const { scene } = this.host;
+    m.adrift = { up: air.up, at: Infinity };
+    scene.tweens.add({ targets: m.adrift, up: 0, duration: DRIFT_FALL_MS, ease: 'Quad.easeIn', onUpdate: () => this.place(m, 0), onComplete: () => (m.adrift = null) });
+  }
+  private bob(m: Mob, air: NonNullable<Mob['adrift']>, now: number) {
+    if (air.at > now) return;
+    const t = Math.min(1, (now - air.at) / DRIFT_RISE_MS);
+    air.up = DRIFT_UP * t * (2 - t) + (calm?.matches ? 0 : DRIFT_BOB * Math.sin(((now - air.at) / DRIFT_BOB_MS) * Math.PI * 2) * t);
+    m.still = false;
+  }
+
   /** 도는 무리가 back칸 앞서 지나온 자리(칸, 소수). 도는 무리가 아니면 null */
   trail(spot: SpotKey, back: number): { x: number; y: number } | null {
     const m = this.all.get(spot);
@@ -1142,6 +1245,48 @@ export class PlainMobs {
     const [ax, ay] = cells[i % cells.length];
     const [bx, by] = cells[(i + 1) % cells.length];
     return { x: ax + (bx - ax) * (at - i), y: ay + (by - ay) * (at - i) };
+  }
+
+  /** 소리(from)를 들은 무리가 to로 모여 ms 동안 귀를 기울인 뒤 제 터로 돌아간다. 듣는 중에 다시 부르면 처음부터 듣는다 */
+  lure(spot: SpotKey, to: Tile, from: Tile, ms: number) {
+    const m = this.all.get(spot);
+    if (!m || m.busy || m.loop || m.cover || m.perch || m.lurk || m.hunt) return;
+    if (!m.lure) this.flinch(spot);
+    m.lure = { from, ms, until: 0, home: false };
+    const [middle] = m.ground;
+    m.on = new Set([...m.ground, ...this.reach(middle.x, middle.y, LURE_FAR)].map((t) => keyOf(t.x, t.y)));
+    m.way = this.plot(m, [to], false);
+  }
+  /** 소리를 듣고 모이거나 귀를 기울이는 중인지 */
+  luring(spot: SpotKey) {
+    const lure = this.all.get(spot)?.lure;
+    return !!lure && !lure.home;
+  }
+  private heed(m: Mob, lure: Lure, me: Tile, now: number) {
+    if (now < m.stepAt + m.pace) return;
+    const { scene } = this.host;
+    if (lure.home) {
+      if (this.march(m, me, now, FLEE_STEP_MS, true)) return;
+      // 내가 길을 막고 있으면 비킬 때까지 기다린다.
+      if (m.way?.get(keyOf(m.tile.x, m.tile.y))) return;
+      m.lure = null;
+      m.way = null;
+      m.on = new Set(m.ground.map((t) => keyOf(t.x, t.y)));
+      return;
+    }
+    if (!lure.until) {
+      if (this.march(m, me, now, LURE_STEP_MS, true)) return;
+      lure.until = now + lure.ms;
+      m.way = null;
+      m.flip = gridToWorld(lure.from.x, lure.from.y).x > gridToWorld(m.x + 0.5, m.y + 0.5).x;
+      m.still = false;
+      scene.tweens.add({ targets: m.image, angle: m.flip ? LURE_LEAN : -LURE_LEAN, duration: 220, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (now < lure.until) return;
+    lure.home = true;
+    m.way = this.plot(m, m.ground, false);
+    scene.tweens.add({ targets: m.image, angle: 0, duration: 220, ease: 'Sine.easeInOut' });
   }
 
   /** 물속 무리: 내가 곁에 오면 솟고 물러나면 가라앉는다. 물결은 화면 안일 때만 넘긴다 */
@@ -1417,7 +1562,7 @@ export class PlainMobs {
   private decide(now: number, me: Tile, calm: boolean) {
     const { world } = this.host;
     for (const m of this.all.values()) {
-      if (m.ground.length < 2 || m.busy || m.perch || m.cover || m.loop || m.way || now < m.stepAt + m.pace || this.flee(m)) continue;
+      if (m.ground.length < 2 || m.busy || m.perch || m.cover || m.loop || m.lure || m.way || now < m.stepAt + m.pace || this.flee(m)) continue;
       m.from = m.tile;
       if (Math.random() < REST_CHANCE) continue;
       const first = Math.floor(Math.random() * DIRS.length);
@@ -1508,8 +1653,12 @@ export class PlainMobs {
       }
       if (!m.busy) {
         if (m.hunt) this.prowl(m, m.hunt, me, now, calm);
+        else if (m.lure) this.heed(m, m.lure, me, now);
         else if (m.way && now >= m.stepAt + m.pace && !this.march(m, me, now, FLEE_STEP_MS, true) && !this.host.lit?.(m.tile.x, m.tile.y)) m.way = null;
       }
+      if (m.cover && !m.busy) this.shroud(m, m.cover, now, passed);
+      if (m.adrift && !m.busy) this.bob(m, m.adrift, now);
+      else if (m.loop && !m.busy) this.circle(m, m.loop, now);
       if (!m.busy && !m.big && this.host.seen?.() && Math.hypot(m.x - me.x, m.y - me.y) < HEED) {
         const side = gridToWorld(me.x, me.y).x - gridToWorld(m.x, m.y).x;
         if (Math.abs(side) > 4 && m.flip !== side > 0) {
@@ -1517,8 +1666,6 @@ export class PlainMobs {
           m.still = false;
         }
       }
-      if (m.cover && !m.busy) this.shroud(m, m.cover, now, passed);
-      if (m.loop && !m.busy) this.circle(m, m.loop, now);
       const t = Math.min(1, Math.max(0, (now - m.stepAt) / m.pace));
       m.x = m.from.x + (m.tile.x - m.from.x) * t;
       m.y = m.from.y + (m.tile.y - m.from.y) * t;
@@ -1552,7 +1699,7 @@ export class PlainMobs {
     // 그림이 한 장이라 걸음마다 두 번 가볍게 뛴다.
     const hop = t < 1 && !m.lurk && !m.cover ? HOP * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
     const y = at.y - ground;
-    const float = FLOAT[m.pack.lead] ?? 0;
+    const float = (FLOAT[m.pack.lead] ?? 0) + (m.adrift?.up ?? 0);
     m.image.setPosition(at.x, y + (m.big ? 8 : 5) - hop - float);
     if (m.image.flipX !== m.flip) m.image.setFlipX(m.flip);
     m.shadow.setPosition(at.x, y);
@@ -1574,7 +1721,7 @@ export class PlainMobs {
       m.image.setCrop(0, 0, width, tall).setY(y + 4 + height - tall);
       m.lurk.ripple.setPosition(at.x, y);
     }
-    m.tag.setPosition(at.x, y - tall - float - 1);
+    m.tag.setPosition(at.x, y - tall - float - 1 + (TAG_DOWN[m.pack.lead] ?? 0));
     if (m.hunt) {
       const [ex, ey] = EYES_AT[m.pack.lead] ?? [0, m.image.height * 0.7];
       m.hunt.eyes.setPosition(Math.round(at.x + (m.flip ? -ex : ex)), Math.round(y + 5 - float - ey));
@@ -1669,6 +1816,48 @@ export class PlainMobs {
   hold(spot: SpotKey, on: boolean) {
     const m = this.all.get(spot);
     if (m) m.busy = on;
+  }
+
+  /** 튕겨 올라 to에 떨어진다. 꼭대기는 high(px)이고, 그 뒤로는 그 칸에 선다 */
+  async toss(spot: SpotKey, to: Tile, ms: number, high: number) {
+    const m = this.all.get(spot);
+    if (!m) return;
+    const { scene } = this.host;
+    const was = m.tile;
+    const v = { t: 0 };
+    const first = m.image.depth;
+    m.busy = true;
+    scene.tweens.killTweensOf(m.image);
+    m.image.setAngle(0).setAlpha(1).setScale(1);
+    m.flip = gridToWorld(to.x, to.y).x < gridToWorld(was.x, was.y).x;
+    m.from = m.tile = { ...to };
+    await new Promise<void>((done) => {
+      scene.tweens.add({
+        targets: v,
+        t: 1,
+        duration: ms,
+        onUpdate: () => {
+          m.x = was.x + (to.x - was.x) * v.t;
+          m.y = was.y + (to.y - was.y) * v.t;
+          this.place(m, 0);
+          const up = high * 4 * v.t * (1 - v.t);
+          m.image.setY(m.image.y - up).setAngle((m.flip ? 1 : -1) * 26 * Math.sin(v.t * Math.PI));
+          m.tag.setY(m.tag.y - up);
+          // 뜬 동안은 둘레의 것보다 앞이다.
+          m.image.setDepth(Math.max(m.image.depth, v.t < 0.6 ? first : 0) + 12);
+        },
+        onComplete: () => done(),
+        onStop: () => done(),
+      });
+    });
+    if (!m.image.active) return;
+    m.x = to.x;
+    m.y = to.y;
+    m.image.setAngle(0);
+    m.busy = false;
+    m.still = false;
+    this.lookedAt = -1;
+    this.place(m, 0);
   }
 
   /** 길목을 가로막는다: 내 앞 칸으로 한 걸음에 나선다 */

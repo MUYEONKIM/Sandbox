@@ -280,7 +280,7 @@ export class Mate {
       if (this.host.now() >= this.glideAt) {
         this.glideAt = 0;
         this.settled = true;
-        avatar.glideTo(this.spot(null) ?? { ...tile }, GLIDE_MS);
+        avatar.glideTo(this.spot(null) ?? { ...tile }, owner.drifting ? owner.stepMs : GLIDE_MS, false, false, owner.drifting);
       }
       avatar.update(delta);
       return;

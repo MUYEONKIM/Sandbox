@@ -1,4 +1,4 @@
-import { tripAgain, tripBlow, tripBrand, tripBrands, tripCalls, tripCanItem, tripCanUse, tripEcho, tripEchoes, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripPress, tripPressed, tripReach, tripRewinds, tripSand, tripSips, tripSipsBy, tripSkill, tripSky, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripAgain, tripBlow, tripBrand, tripBrands, tripCalls, tripCanItem, tripCanUse, tripEcho, tripEchoes, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripPress, tripPressed, tripReach, tripRewinds, tripRage, tripSand, tripScale, tripSips, tripSipsBy, tripSkill, tripSky, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -182,6 +182,14 @@ export class TripRun {
   sips(id?: string, at?: string) {
     if (!this.state) return null;
     return id ? tripSipsBy(this.rules, this.state, id, at) : tripSips(this.rules, this.state);
+  }
+  /** 역린: 지금 비늘이 벌어진 적, 다음에 벌어질 적(없으면 null), 더 드는 백분율, 성난 공격의 백분율, 몸을 말 적들. 역린이 없는 판이면 null. 벌어진 비늘을 칠 때의 피해는 strike가 이미 더한 값이다 */
+  scale() {
+    return this.state ? tripScale(this.rules, this.state) : null;
+  }
+  /** 이 적이 성나 있는지, 이번 공격 한 번의 세기와 성이 났을 때의 세기. 역린이 없는 판이면 null */
+  rage(foe: TripFoe) {
+    return this.state ? tripRage(this.rules, this.state, foe) : null;
   }
   /** i번 적에게 모인 빛과 아직 남기지 않은 사람. 겹빛이 없는 판이면 null */
   glow(i: number) {
