@@ -411,6 +411,8 @@ export class RunTrip {
     this.spot = null;
     this.listen(false);
     if (isRunMap(to)) return;
+    // 문으로 걷던 가운데 떠났으면 기다리던 일도 끝난 것이다.
+    this.busy = false;
     this.hud?.destroy();
     this.hud = null;
   }
@@ -587,7 +589,13 @@ export class RunTrip {
     void readyFoeArt(host.scene, sheetOf(run.land)).catch(() => undefined);
     if (!doorsReady(run.land)) await Promise.race([readyDoors(run.land), nap(DOOR_ART_MS)]);
     if (this.cell !== cell || this.doors || this.run?.at !== run.at) return;
-    if (!doorsReady(run.land)) return run.stage === 'road' ? this.road() : undefined;
+    if (!doorsReady(run.land)) {
+      // 그림이 늦으면 지도로 먼저 고를 수 있게 하고, 오면 그때 문을 세운다.
+      void readyDoors(run.land).then(() => {
+        if (this.cell === cell && this.run?.status === 'on' && this.run.at === run.at) void this.raiseDoors();
+      });
+      return run.stage === 'road' ? this.road() : undefined;
+    }
     // 할 일을 막 마쳤을 때만 솟는다. 다시 들어왔거나 쉼터면 처음부터 서 있다.
     const quiet = performance.now() - this.enteredAt < QUIET_MS || run.stage !== 'road';
     this.fitted = '';
