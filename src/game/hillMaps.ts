@@ -490,6 +490,10 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 덮개를 연 등잔, 끈 등잔
   if (run?.hunt) city.push(run.hunt.turned);
   if (run?.worms) city.push(run.worms.turned);
+  // 줄지어 걷는 그림자, 실눈을 뜬 개, 접시에 얹힌 추
+  if (run?.march) city.push('ruin/hl-marchers');
+  if (run?.doze) city.push(run.doze.awake, 'land/hl-dog-ear');
+  if (run?.scale) city.push('ruin/hl-weights', 'ruin/hl-weight');
   // 동굴 벽의 그림과 먼 돌기둥
   const cave = outland?.still?.cave;
   if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));

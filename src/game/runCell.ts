@@ -135,6 +135,9 @@ export class RunCell {
   get waiting() {
     return this.trick?.waiting === true;
   }
+  get unseen() {
+    return this.trick?.unseen === true;
+  }
   get nameless() {
     return this.trick?.nameless === true;
   }

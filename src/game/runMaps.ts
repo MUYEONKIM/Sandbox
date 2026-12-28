@@ -6,15 +6,17 @@ import { RUN_PLAIN } from './run/plain';
 import { RUN_PRISM } from './run/prism';
 import { RUN_CLOUD } from './run/cloud';
 import { RUN_STAR } from './run/star';
+import { RUN_ABYSS } from './run/abyss';
 import { RUN_CAVE } from './run/cave';
 import { RUN_CASTLE } from './run/castle';
+import { RUN_HELL } from './run/hell';
 
 /**
  * 한 가지 일만 하는 작은 맵들(16~24칸). 지역마다 파일 하나(run/<지역>.ts)이고, 새 지역은 아래 RUN_MAPS에 한 줄을 더하면 된다.
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_CAVE, ...RUN_CASTLE };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_HELL, ...RUN_CASTLE };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -102,6 +104,12 @@ export interface RunSpots {
   leap?: { stones: readonly RunCell[]; a: RunCell; b: RunCell };
   /** 가운데 놋쇠 별지도(두 칸 × 두 칸의 위쪽 귀퉁이). 상자 셋은 chests에 있다 */
   chart?: { plate: RunCell };
+  /** 물방울이 솟는 바닥 틈 vents와 무리가 도는 칸들 loop(한 바퀴, 끝에서 처음으로 이어진다). 틈은 도는 칸 위에 있고, 둘레까지 막는 물건이 없는 터다. foe.at은 그 가운데 칸이다 */
+  bubble?: { loop: readonly RunCell[]; vents: readonly RunCell[] };
+  /** 단 위의 큰 소라(두 칸 × 두 칸의 위쪽 귀퉁이)와 부는 사람이 서는 칸, 고래 그림자가 지나는 칸들(차례대로, 맵 밖에서 들어와 맵 밖으로 나간다), 강적의 칸 */
+  conch?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; shadow: readonly RunCell[]; hit: RunCell };
+  /** 골짜기 턱의 두 칸 edge와 한 단 아래에 닿는 두 칸 land, 다시 올라오는 두 칸 up */
+  sink?: { edge: readonly RunCell[]; land: readonly RunCell[]; up: readonly RunCell[] };
   /** 매단 얇은 돌판(두 칸 × 한 칸의 위쪽 귀퉁이)과 치는 사람이 서는 칸, 무리가 모여 귀를 기울일 칸 셋. foe.at은 그 무리의 터 가운데이고 loop는 도는 칸들(한 바퀴)이다 */
   gong?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; hear: readonly RunCell[]; loop: readonly RunCell[] };
   /** 가죽으로 덮은 등잔(맵의 trees에 서 있다)과 연 그림, 여는 사람이 서는 칸, 강적의 칸. 사냥 벽화는 마주 보는 두 벽(walls)에 있어 어느 방향에서나 하나가 뒤에 선다. cells는 그 벽화 밑의 바닥 칸(사냥꾼이 달리는 차례) */
@@ -118,6 +126,14 @@ export interface RunSpots {
   halberds?: { pairs: readonly { a: RunCell; b: RunCell; lane: readonly RunCell[] }[] };
   /** 바닥에 하나만 비치는 상자 셋(chests) */
   polish?: Record<never, never>;
+  /** 그림자의 줄이 지나는 칸들(한쪽 끝에서 다른 쪽 끝까지 차례대로). foe.at은 무리의 터 가운데이고 loop는 도는 칸들(한 바퀴)이다. 줄은 그 터를 스쳐 지나간다 */
+  march?: { path: readonly RunCell[]; loop: readonly RunCell[] };
+  /** 큰 저울: 기둥이 선 칸, 강적이 선 접시의 칸, 매달린 추 밑의 접시의 칸(맵의 바닥에 놓인 접시가 아니라 들려 있다), 추의 사슬을 감은 물레와 푸는 사람이 서는 칸 */
+  scale?: { post: RunCell; sprite: RunThing['sprite']; hit: RunCell; pan: RunCell; winch: RunCell; stand: RunCell };
+  /** 잠든 큰 개(세 칸 × 세 칸의 위쪽 귀퉁이)와 실눈을 뜬 그림, 들어서는 곳에서 상자 앞까지 트인 길의 칸들. 상자는 앞발 사이에 있다 */
+  doze?: { at: RunCell; sprite: RunThing['sprite']; awake: RunThing['sprite']; path: readonly RunCell[] };
+  /** 상자 셋과 같은 차례의 돌향로 셋(맵의 trees에 서 있다) */
+  smoke?: { censers: readonly RunCell[] };
   /** 떠다니는 불빛이 처음 떠 있는 칸(물 위) */
   wisp?: { rest: RunCell };
 }
