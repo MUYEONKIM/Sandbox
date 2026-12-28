@@ -19,6 +19,7 @@ export type HelpId =
   | 'crossPrism'
   | 'crossCloud'
   | 'crossStar'
+  | 'crossCave'
   | 'stall'
   | 'cooking'
   | 'kitchenGear'
@@ -100,6 +101,8 @@ const RULE = {
   rewind: '되감기: 되감는 적은 움직일 때 체력을 그 차례가 시작될 때로 되돌립니다. 다른 적을 되감는 적도 있습니다. 체력 줄의 옅은 금빛이 돌아갈 자리입니다. 끊기 칸을 다 채우면 되감지 못합니다.',
   wet: '젖음: 젖으면 번개의 피해가 절반만큼 늘어납니다. 불은 붙지 않고, 붙어 있던 불은 꺼집니다. 세 차례 뒤에 마릅니다. 우리와 적 모두 젖습니다.',
   charge: '충전: 맞을 때마다 번개 칸이 하나씩 찹니다. 불과 번개로는 차지 않습니다. 다 차면 다음에 하려던 일 대신 모두에게 방전하고, 칸이 비며 틈이 생깁니다.',
+  echo: '메아리: 차례마다 마지막으로 쓴 명령이 그 차례 끝에 한 번 더 울립니다. 피해, 방패, 회복, 힘 모으기가 절반만큼 울리고, 기력은 들지 않습니다. 같은 적에게 가고, 그 적이 쓰러졌으면 체력이 가장 많은 적에게 갑니다. 명령을 쓴 사람의 얼굴에 고리가 남고, 울릴 곳에 숫자가 보입니다. 아이템은 울리지 않습니다.',
+  again: '되풀이: 앞 차례에 한 공격을 되풀이하는 적이 있습니다. 같은 사람을 같은 횟수만큼 때리고 피해는 줄어듭니다. 큰 공격을 끊으면 그 공격은 되풀이하지 못합니다.',
 } as const;
 
 /** 갈림길 한 판. rules는 그 지역의 전투 규칙(평원에는 없다) */
@@ -170,6 +173,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossPrism: crossroad(RULE.light, RULE.veil, RULE.split),
   crossCloud: crossroad(RULE.bolt, RULE.wet, RULE.charge),
   crossStar: crossroad(RULE.sign, RULE.comet, RULE.rewind),
+  crossCave: crossroad(RULE.echo, RULE.again),
   // ── 동료 원정(2026-12-26) ──
   trip: {
     title: '동료 원정',
@@ -716,7 +720,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 };
 
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
-const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar' };
+const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
 export function mapHelp(id: MapId): HelpId | null {

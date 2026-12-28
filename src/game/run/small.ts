@@ -1,7 +1,7 @@
 import type { HillLookId } from '../../art/hillLook';
 import type { SpriteName } from '../../art/sprites';
 import type { HillMap } from '../hillMaps';
-import type { Outland } from '../outland';
+import type { CaveWater, Outland } from '../outland';
 
 /** 같은 그림을 여러 칸에 세운다. */
 export const at = (sprite: SpriteName, ...cells: readonly (readonly [number, number])[]) => cells.map(([x, y]) => ({ sprite, x, y }));
@@ -160,6 +160,21 @@ export function adrift(name: string, { seed, eclipse, thick, ...data }: Pick<Hil
     exits: [],
     ...data,
     outland: { fog: 0x0a101c, woods: [], brush: [], sky: true, still: { ...(eclipse && { eclipse }), ...(thick && { thick }) }, seed },
+  };
+}
+
+/** 벽화가 남은 석회 동굴의 작은 맵 하나: 해가 없고 맵 밖은 검은 지하 강이다. 벽(walls)은 뒤에 오는 변만 높이 선다. */
+export function hollow(name: string, { seed, walls, far, worms, ...data }: Pick<HillMap, 'rows' | 'paths' | 'plazas' | 'soils' | 'props' | 'trees' | 'tall' | 'hues' | 'run'> & { seed: number } & CaveWater): HillMap {
+  return {
+    info: { name, color: 0x6b5441, accent: 0xf0dc9a, background: '#0d0906', links: {} },
+    look: 'cave',
+    snowless: true,
+    sunless: true,
+    offMap: true,
+    pathHalf: 0.95,
+    exits: [],
+    ...data,
+    outland: { fog: 0x0d0906, woods: [], brush: [], sky: true, still: { cave: { walls, far, ...(worms && { worms }) } }, seed },
   };
 }
 

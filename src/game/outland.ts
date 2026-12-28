@@ -31,6 +31,24 @@ export interface OutlandNeighbor {
 /** 넓은 물: 호수(가운데 칸과 반지름), 바다(그쪽 변 너머 at줄부터 그림 끝까지. reach를 적으면 맵 테두리를 따라 도는 물은 그 줄에서 이만큼 안쪽까지만) */
 export type OutlandWater = { lake: readonly [x: number, y: number]; r: number } | { sea: OutlandSide; at: number; reach?: number };
 
+/** 동굴 벽 하나: 방의 side 쪽 변(칸 금 at)을 따라 from에서 to까지 선다. high는 높이(px), marks는 벽화 [그림, 변을 따라 잰 자리(칸), 밑에서 높이(px), 뒤집기] */
+export interface CaveWall {
+  side: OutlandSide;
+  at: number;
+  from: number;
+  to: number;
+  high: number;
+  marks: readonly (readonly [name: SpriteName, t: number, z: number, flip?: 1])[];
+}
+
+/** 별 대신 검은 지하 강이다(art/stillCave.ts). far는 강 건너 먼 돌기둥 [칸 x, 칸 y, 모습](0 등잔 없음, 1 등잔 있음, 2 가는 기둥과 등잔) */
+export interface CaveWater {
+  walls: readonly CaveWall[];
+  far: readonly (readonly [x: number, y: number, kind: 0 | 1 | 2])[];
+  /** 강 위의 어둠에 빛벌레의 가는 실이 드문드문 드리운다 */
+  worms?: true;
+}
+
 export interface Outland {
   /** 멀리 흐려지는 안개. 그림 밖(카메라 바탕)도 이 색이다. */
   fog: number;
@@ -71,7 +89,7 @@ export interface Outland {
    * sky와 함께 쓴다. 구름 대신 거울처럼 잔잔한 검은 물이 0단 높이로 깔리고 별과 바닥판과 물건이 비친다(art/stillSea.ts, 겉모습은 slab).
    * eclipse는 물에 비친 개기일식의 가운데 칸과 반지름(칸), thick은 별이 더 촘촘히 비친 물이다.
    */
-  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true };
+  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
