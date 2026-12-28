@@ -134,6 +134,7 @@ interface Tag {
   gone: boolean;
   /** 자리 점 아래로 늘어지는 이름표(hang) */
   hung: boolean;
+  anyRange: boolean;
 }
 
 /** 플레이어마다 단 칭호 id와 갑부(이름표를 새로 만들 때도 쓴다) */
@@ -184,7 +185,7 @@ export class NameTags {
     const hp = isPlayer ? element('player-hp-fill', element('player-hp', root)) : null;
     const progress = isPlayer ? element('player-work-fill', element('player-work', root)) : null;
     if (progress) progress.parentElement!.hidden = true;
-    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0, kind, x: 0, y: 0, at: '', far: false, front: 0, gone: false, hung: false };
+    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0, kind, x: 0, y: 0, at: '', far: false, front: 0, gone: false, hung: false, anyRange: false };
     this.tags.set(id, tag);
     this.paintKarma(id, tag);
     if (isPlayer) this.paintTitle(id, tag, this.titles.get(id));
@@ -218,7 +219,7 @@ export class NameTags {
         pointer.y > tag.y - POINT.up * zoom &&
         pointer.y < tag.y + POINT.down * zoom;
       const always = tag === mine || id.startsWith('way-');
-      const far = !always && !pointed && tiles > NAME_RANGE[tag.kind];
+      const far = !always && !tag.anyRange && !pointed && tiles > NAME_RANGE[tag.kind];
       // 나, 가리킨 것, 포탈, 그다음은 가까운 차례
       if (far) this.setFar(tag, true);
       else near.push({ tag, rank: always ? -3 : pointed ? -2 : tag.kind === 'portal' ? tiles / 100 - 1 : tiles });
@@ -479,6 +480,12 @@ export class NameTags {
     if (!tag) return;
     tag.hung = true;
     tag.root.classList.add('hang');
+  }
+
+  /** 거리로는 숨기지 않는다: 보이는 거리를 부른 쪽이 setHidden으로 정하는 건물 이름표(지붕 위라 화면 거리가 실제보다 멀다). 겹치면 전처럼 숨는다. */
+  ignoreRange(id: string) {
+    const tag = this.tags.get(id);
+    if (tag) tag.anyRange = true;
   }
 
   setHidden(id: string, hidden: boolean) {

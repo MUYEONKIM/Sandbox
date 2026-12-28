@@ -429,6 +429,11 @@ const WORK_HINTS: Partial<Record<MapId, string>> = { quarry: '돌 캐기', loggi
 /** 포탈 그림, 이름표, 미니맵 점이 있는 포탈인지 */
 const showsPortal = (portal: Portal) => !portal.door && (!portal.secret || portal.light === true);
 
+/** 가까이 갔을 때만 이름표와 미니맵 문 점을 보이는 건물의 맵(2026-12-29 첫 화면 정리). 이름표와는 맵 이름으로 맞춘다. */
+const NEAR_ONLY: readonly MapId[] = ['casino', 'exchange', 'labor'];
+/** 그 건물 바닥에서 내 칸까지 이 칸 수 안이면 가깝다(제가 정한 것) */
+const NEAR_ONLY_TILES = 4;
+
 /** 다인 대화 턴을 보는 간격(ms, 제가 정한 것) */
 const SCENE_CHECK_MS = 200;
 
@@ -1606,6 +1611,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly curbCovered = (x: number, y: number) => tileHidesCurb(this.world?.blockAtLevel(x, y, 0));
   private floorRemoving: string | null = null;
   private readonly signBases = new Map<string, () => Point>();
+  /** 지금 맵에서 가까이 갔을 때만 보이는 건물(NEAR_ONLY): 이름표와 바닥 칸 */
+  private nearOnly: { tag: string; name: string; x: number; y: number; w: number; d: number }[] = [];
   /** 회전을 잰 값(개발 확인용): 바닥 굽기와 바꾸는 일 ms */
   readonly turnTimes: { r: number; bakeMs: number; swapMs: number }[] = [];
   /**
@@ -2415,6 +2422,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (plain?.hang) this.tags.hang(tag);
       sign = this.signs.find((s) => s.tag === tag);
       this.signBases.set(tag, center);
+      if (NEAR_ONLY.some((id) => MAPS[id].name === label)) {
+        this.nearOnly.push({ tag, name: label, x, y, w, d });
+        this.tags.ignoreRange(tag);
+        this.tags.setHidden(tag, true);
+      }
     }
     const smoke = artOf(name)?.chimney ? this.showChimneySmoke(0, 0, { x: 0, y: 0 }) : null;
     if (smoke) this.turnRigs.set(smoke, () => ({ kind: 'stand', obj: smoke, at: center() }));
@@ -5382,6 +5394,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
   }
 
+  private isNear({ x, y, w, d }: { x: number; y: number; w: number; d: number }) {
+    const { tile } = this.me;
+    return Math.max(x - tile.x, tile.x - (x + w - 1), y - tile.y, tile.y - (y + d - 1)) <= NEAR_ONLY_TILES;
+  }
+
   private addSign(name: string, x: number, y: number) {
     const tag = `sign-${name}`;
     this.tags.add(tag, name, 'sign');
@@ -5411,6 +5428,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.floorTinted = [];
     this.doors.clear();
     this.walkDoors = [];
+    this.nearOnly = [];
     this.npcs.clear();
     this.away.clear();
     this.residents.clear();
@@ -5610,6 +5628,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (time >= this.nextTagRangeAt) {
       this.nextTagRangeAt = time + TAG_RANGE_MS;
       const pointer = this.input.activePointer;
+      // 바뀌지 않으면 setHidden이 DOM을 고치지 않는다.
+      for (const spot of this.nearOnly) this.tags.setHidden(spot.tag, !this.isNear(spot));
       this.tags.range(this.session.profile.id, this.cameras.main.zoom, pointer.wasTouch && !pointer.isDown ? null : pointer, this.petSideNames());
     }
     if (time >= this.nextSceneAt) {
@@ -7615,7 +7635,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const [x, y] of PLAIN_CAMPS[this.mapId]?.cells ?? []) dots.push({ x, y });
     for (const door of this.walkDoors) {
       const first = door.portals[0];
-      if (first && (this.mapId === DEFAULT_MAP || first.to === DEFAULT_MAP || first.front || isHillMap(this.mapId))) dots.push(first.landing);
+      if (!first || this.nearOnly.some((spot) => spot.name === MAPS[first.to as MapId]?.name && !this.isNear(spot))) continue;
+      if (this.mapId === DEFAULT_MAP || first.to === DEFAULT_MAP || first.front || isHillMap(this.mapId)) dots.push(first.landing);
     }
     return dots;
   }
