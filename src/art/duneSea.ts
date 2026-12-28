@@ -3,7 +3,7 @@ import { propArt } from '../game/interiorTurn';
 import type { Outland, TentWall } from '../game/outland';
 import type { Hill, HillView } from '../game/terrain';
 import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
-import { combFrom, sandAt, shaded, windFrom } from './boneLook';
+import { combFrom, sandAt, shaded, sunFrom, windFrom } from './boneLook';
 import { hueField } from './hueField';
 import { type Caster, MOON, moonField, moonReach } from './moonShade';
 import { hash2 } from './pixels';
@@ -17,6 +17,8 @@ import { mix, mul } from './terrainArt';
  */
 const DEEP = 0x0a101d;
 const MIST = 0x243048;
+/** 그늘진 비탈의 마루에 남는 달빛 */
+const LAST_LIGHT = 0x967a4e;
 const PAD = 44;
 const FINE = 4;
 /** 걷는 바닥에서 이만큼(칸) 멀면 달안개뿐이다 */
@@ -45,6 +47,8 @@ interface Land extends Site {
   light: Float32Array;
   comb: Float32Array;
   wind: Float32Array;
+  /** 넓은 얼룩(sunAt)에 비탈의 방향을 더한 달빛의 금빛 */
+  sun: Float32Array;
 }
 const lands = new WeakMap<HillMap, Land>();
 
@@ -190,6 +194,8 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
   const z = new Float32Array(n * n);
   const comb = new Float32Array(n * n);
   const wind = new Float32Array(n * n);
+  const sun = new Float32Array(n * n);
+  const suns = softRows(n, 50, 6.5, 53);
   const rows = [softRows(n, 70, 5.4, 3 + seed), softRows(n, 70, 8, 9 + seed), softRows(n, 90, 11, 21 + seed), softRows(n, 90, 4, 23 + seed), softRows(n, 90, 15, 27 + seed)];
   const combs = [softRows(n, 80, 13, 5), softRows(n, 60, 3.4, 17)];
   const winds = [softRows(n, 40, 5.6, 31), softRows(n, 40, 1.7, 37)];
@@ -197,6 +203,7 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
     const [lobes, longs, warps, folds, swells] = rows.map((row) => row(j));
     const [wide, small] = combs.map((row) => row(j));
     const [calm, torn] = winds.map((row) => row(j));
+    const bright = suns(j);
     for (let i = 0; i < n; i++) {
       const k = i + j * n;
       const x = i / FINE - PAD;
@@ -206,6 +213,7 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
       if (d < 38) {
         comb[k] = combFrom(x, y, wide[i], small[i]);
         wind[k] = windFrom(calm[i], torn[i]);
+        sun[k] = sunFrom(bright[i]);
       }
       if (d <= 0) continue;
       if (d > GONE) {
@@ -244,7 +252,7 @@ function* landOf(data: HillMap, out: Outland, hill: Hill): Generator<void, Land,
     }
     if ((i & 31) === 31) yield;
   }
-  const land: Land = { ...site, z, light, comb, wind };
+  const land: Land = { ...site, z, light, comb, wind, sun };
   if (sites.get(data) === site) lands.set(data, land);
   return land;
 }
@@ -265,7 +273,7 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
   const land = yield* landOf(data, out, hill);
   const cast = yield* moonField(data, size, r, land.ruins, yield* duneShade(data, hill, r));
   yield;
-  const { n, z, light, comb, wind, far } = land;
+  const { n, z, light, comb, wind, sun, far } = land;
   const hues = data.hues ? hueField(data, size) : null;
   const hue = [0, 0, 0];
   const image = new ImageData(W, H);
@@ -320,13 +328,21 @@ export function* paintDuneSteps(data: HillMap, out: Outland, view: HillView, fra
       else {
         const sx = X + left;
         const sy = Y + top;
-        c = sandAt(read(comb), read(wind) * (0.72 - ease(0, 5, away) * 0.34), sx, sy, hash2(sx, sy));
-        // 밝기는 몇 단으로 끊고, 그늘은 달그림자와 같은 푸른 빛깔로 물든다.
         const glare = read(light);
+        // 달을 보는 비탈과 마루는 금빛, 등진 비탈은 푸른빛
+        const gold = Math.max(0, Math.min(1, read(sun) * (1 - ease(1, 6, away)) + (0.45 + (glare - 1) * 4.5) * ease(1, 6, away) - haze * 0.8));
+        c = sandAt(read(comb), read(wind) * (0.72 - ease(0, 5, away) * 0.34), sx, sy, hash2(sx, sy), gold);
+        // 밝기는 몇 단으로 끊고, 그늘은 달그림자와 같은 푸른 빛깔로 물든다.
         const tone = (Math.floor(glare * 14 + (BAYER[(X & 3) + (Y & 3) * 4] + 0.5) / 16) + 0.5) / 14;
         // 걷는 바닥, 가까운 비탈, 먼 언덕의 차례로 어둡다.
         c = mul(c, 1 - ease(0, 2.4, away) * 0.26 - ease(4, 16, away) * 0.16);
         c = shaded(tone > 1 ? mul(c, tone) : c, Math.max(cast.read(wx, wy), Math.min(1, (1 - tone) * 1.75)));
+        // 그늘진 비탈에도 바람결 몇 줄의 마루에는 달빛이 걸린다. 줄은 군데군데 끊긴다.
+        if (tone < 1 && away > 1) {
+          const line = read(comb);
+          const row = Math.floor(line);
+          if (line - row > 0.84 && hash2(row + 512, 7) < 0.13) c = mix(c, LAST_LIGHT, ease(0.45, 0.95, read(sun)) * ease(1, 3, away) * (1 - ease(6, 12, away)) * ease(0, 0.2, 1 - tone) * 0.62);
+        }
         if (hues) {
           const glow = hues.read(wx, wy, hue);
           if (glow > 0.02) {

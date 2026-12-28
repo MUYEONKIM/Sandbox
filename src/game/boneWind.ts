@@ -39,7 +39,7 @@ function streakArt() {
         const y = Math.round(STREAK_H / 2 + (x - STREAK_W / 2) / 2 + off + Math.sin(k * 0.11 + line * 2) * 1.4);
         const a = Math.sin(Math.PI * t) ** 0.7 * (0.5 + hash2(line, kind + 31) * 0.5);
         if (hash2(x + line * 7, kind + 3) > a + 0.12) continue;
-        g.fillStyle = `rgba(214,216,222,${(a * 0.75).toFixed(2)})`;
+        g.fillStyle = `rgba(226,204,160,${(a * 0.75).toFixed(2)})`;
         g.fillRect(kind * STREAK_W + x, y, 1, 1);
       }
     }
