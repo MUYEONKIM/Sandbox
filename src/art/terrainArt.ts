@@ -431,6 +431,7 @@ export function face(art: FaceArt, along: number, z: number, down: number, up: n
 export const SLAB_DROP = 8;
 /** 돌판의 옆면 한 픽셀. down: 윗변에서 내려온 px, thick: 옆면의 높이. 밝은 윗돌 아래로 두 칸 너비의 큰 돌이 이어지고, 한 단 넘게 높으면 놋쇠 띠가 지난다. 물에 닿는 두 줄은 젖어 어둡다. */
 export function slabSide(look: HillLook, along: number, down: number, thick: number) {
+  if (look.cliff.side) return look.cliff.side(along, down);
   const { colors, joint, cap } = look.cliff.built!;
   if (down < 1) return cap;
   if (down < 4) return mul(cap, down < 3 ? 0.62 : 0.5);
