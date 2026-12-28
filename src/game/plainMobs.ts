@@ -33,7 +33,7 @@ const TOUCH = 0.58;
 /** 이 높이부터 큰 것(강적, 군주)이고, 몸이 넓은 만큼 멀리서도 닿는다 */
 const BIG_H = 90;
 /** 강적이 이보다 낮은 장은 따로 적는다 */
-const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-abyss': 80, 'field-hell': 80, 'field-bone': 80, 'field-volcano': 80, 'field-castle': 80 };
+const BIG_LOW: Partial<Record<Sheet, number>> = { 'field-abyss': 80, 'field-hell': 80, 'field-bone': 80, 'field-volcano': 80, 'field-castle': 80, 'field-dragon': 80 };
 const TOUCH_BIG = 1.6;
 const LORD_H = 130;
 const TOUCH_LORD = 2.1;
@@ -122,7 +122,7 @@ const WINGS_ALPHA = 0.72;
 /** 솟는 바람의 네 칸과 그 둘레 이만큼(칸)에는 들어가지 않는다 */
 const LIFT_CLEAR = 2;
 
-export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss' | 'field-hell' | 'field-bone' | 'field-volcano' | 'field-castle';
+export type Sheet = 'field' | 'field-marsh' | 'field-forest' | 'field-cliff' | 'field-prism' | 'field-cloud' | 'field-star' | 'field-cave' | 'field-abyss' | 'field-hell' | 'field-bone' | 'field-volcano' | 'field-castle' | 'field-dragon';
 const keyOfSheet = (sheet: Sheet) => `plain-${sheet}`;
 /** public/sprites/trip/<장>.png의 칸(x, y, 너비, 높이). 그림은 모두 화면 왼쪽을 본다 */
 const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, number, number, number]>>>> = {
@@ -318,9 +318,24 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
     countess: [276, 0, 82, 82],
     vampire: [0, 0, 197, 132],
   },
+  'field-dragon': {
+    whelp: [331, 139, 56, 56],
+    kobold: [277, 139, 53, 58],
+    chestmaw: [0, 210, 50, 47],
+    icewolf: [388, 139, 56, 54],
+    snowape: [369, 0, 70, 70],
+    iceserpent: [170, 139, 59, 62],
+    relicblade: [230, 139, 46, 60],
+    frozenknight: [0, 139, 46, 70],
+    wyrmkeeper: [119, 139, 50, 66],
+    slayer: [47, 139, 71, 70],
+    wyvern: [280, 0, 88, 86],
+    frostgiant: [207, 0, 72, 92],
+    blackdragon: [0, 0, 206, 138],
+  },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10, dustdevil: 6, sparkflock: 10, smokewraith: 8, phoenix: 6, bloodbats: 14, candelabra: 6, veilghost: 9 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, angler: 12, lionfish: 13, nautilus: 12, seahorse: 8, armorshark: 10, dustdevil: 6, sparkflock: 10, smokewraith: 8, phoenix: 6, bloodbats: 14, candelabra: 6, veilghost: 9, relicblade: 8 };
 /** 틀의 위쪽이 비어 이름표가 몸에서 떨어지는 몬스터: 이름표를 그만큼 내린다 */
 const TAG_DOWN: Readonly<Record<string, number>> = { kraken: 13 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
@@ -1902,8 +1917,8 @@ export class PlainMobs {
     if (m) m.busy = on;
   }
 
-  /** 튕겨 올라 to에 떨어진다. 꼭대기는 high(px)이고, 그 뒤로는 그 칸에 선다 */
-  async toss(spot: SpotKey, to: Tile, ms: number, high: number) {
+  /** 튕겨 올라 to에 떨어진다. 꼭대기는 high(px)이고, 그 뒤로는 그 칸에 선다. lie면 나동그라져 그만큼(ms) 누워 있다가 일어난다 */
+  async toss(spot: SpotKey, to: Tile, ms: number, high: number, lie = 0) {
     const m = this.all.get(spot);
     if (!m) return;
     const { scene } = this.host;
@@ -1925,7 +1940,7 @@ export class PlainMobs {
           m.y = was.y + (to.y - was.y) * v.t;
           this.place(m, 0);
           const up = high * 4 * v.t * (1 - v.t);
-          m.image.setY(m.image.y - up).setAngle((m.flip ? 1 : -1) * 26 * Math.sin(v.t * Math.PI));
+          m.image.setY(m.image.y - up).setAngle((m.flip ? 1 : -1) * (lie ? 78 * Math.min(1, v.t * 1.6) : 26 * Math.sin(v.t * Math.PI)));
           m.tag.setY(m.tag.y - up);
           // 뜬 동안은 둘레의 것보다 앞이다.
           m.image.setDepth(Math.max(m.image.depth, v.t < 0.6 ? first : 0) + 12);
@@ -1937,7 +1952,8 @@ export class PlainMobs {
     if (!m.image.active) return;
     m.x = to.x;
     m.y = to.y;
-    m.image.setAngle(0);
+    if (lie) scene.tweens.add({ targets: m.image, angle: 0, delay: lie, duration: 200 });
+    else m.image.setAngle(0);
     m.busy = false;
     m.still = false;
     this.lookedAt = -1;

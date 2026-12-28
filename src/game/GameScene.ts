@@ -251,6 +251,7 @@ import { CaveDrip } from './caveDrip';
 import { CastleAir, hallGlows } from './castleAir';
 import { HellAir } from './hellAir';
 import { AshAir } from './ashAir';
+import { DenAir } from './denAir';
 import { COVER_MARK_DEPTH, COVER_TILE_DEPTH, HillLayer } from './hillLayer';
 import { hillView, MAX_LEVEL, TERRACE, type Hill } from './terrain';
 import { SPRAY_FOOT, SPRAY_FRAMES, SPRAY_H, SPRAY_MS, SPRAY_W, sprayArt } from '../art/spray';
@@ -1032,6 +1033,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly hellAir = new HellAir(this);
   /** 검은 돌기둥 땅에 내리는 재, 용암의 불빛, 구름 속의 번쩍임, 덩굴 줄기(ashAir.ts) */
   readonly ashAir = new AshAir(this);
+  /** 얼음 굴의 찬 안개, 반짝이는 금화, 입김(denAir.ts) */
+  private readonly denAir = new DenAir({ scene: this, people: () => [this.me, ...this.others.values(), ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)].map((avatar) => avatar.sprite) });
   /** 바깥 맵의 등과 조명 빛(2026-11-16, lights.ts) */
   private glows!: Lights;
   /** 바깥 맵의 KST 시간대 밝기 */
@@ -3977,6 +3980,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.viewRelayout.push(() => this.hellAir.relayout());
     this.ashAir.enter(data, hill, (image) => this.mapImages.push(image));
     this.viewRelayout.push(() => this.ashAir.relayout());
+    this.denAir.enter(data, hill, (image) => this.mapImages.push(image));
+    this.viewRelayout.push(() => this.denAir.relayout());
   }
 
   private showAbyssSea(data: HillMap) {
@@ -5561,6 +5566,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.castleAir.leave();
     this.hellAir.leave();
     this.ashAir.leave();
+    this.denAir.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
@@ -6566,14 +6572,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 솟는 바람을 탄다. 자리는 떠나는 순간 내릴 칸으로 적어, 도중에 끊겨도 허공에 서지 않는다. */
-  private glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false) {
+  private glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false, slip = false) {
     this.stopWork();
     this.walk = null;
-    this.me.glideTo(to, ms, flat, leap, drift);
+    this.me.glideTo(to, ms, flat, leap, drift, slip);
     this.session.sendMove(to.x, to.y, ms, 'glide');
     this.session.saveLater(to);
-    // 징검돌은 잇달아 뛰므로 저장을 몰아 한다.
-    if (!leap) void this.session.flush();
+    // 징검돌과 얼음판은 잇달아 지나므로 저장을 몰아 한다.
+    if (!leap && !slip) void this.session.flush();
     this.drawRange();
   }
 
@@ -7344,6 +7350,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.castleAir.update(time, this.me.anchor, this.others, (x, y) => !!this.road?.mobAt(x, y));
     this.hellAir.update(time);
     this.ashAir.update(time);
+    this.denAir.update(time);
     if (this.fair) this.fair.update(this.serverNow());
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
@@ -8278,6 +8285,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           gale: this.gale,
           leap: (to, ms) => this.glideTo(to, ms, false, true),
           drift: (to, ms) => this.glideTo(to, ms, false, false, true),
+          slip: (to, ms, round) => {
+            this.clearRoute();
+            this.glideTo(to, ms, true, false, false, true);
+            const [first] = this.mates.mine(this.session.profile.id);
+            first?.detour(round(first.avatar.tile));
+            if (this.me.pet) this.me.pet.detour(round(this.me.pet.cell));
+          },
           stand: (tile, [dx, dy]) => {
             this.clearRoute();
             this.me.teleport(tile);

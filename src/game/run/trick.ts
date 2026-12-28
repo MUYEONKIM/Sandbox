@@ -17,6 +17,8 @@ export interface Trick {
   update?(now: number, passed: number): void;
   /** 무리에 닿아 싸움을 시작하는 순간: 해냈으면 서버에 보낼 이름, 아니면 null */
   meet?(): string | null;
+  /** meet이 이름을 준 뒤 싸움이 열리기 전에 보일 장면. 끝나면 싸움이 열린다 */
+  knock?(): Promise<void> | undefined;
   /** 상자 i를 지금 열면 잘 해낸 것인지(plain 대신 lucky를 보낸다) */
   lucky?(i: number): boolean;
   /** 상자 i를 아직 열 수 없는지 */
@@ -39,6 +41,8 @@ export interface Trick {
   readonly thing?: string;
   /** 무리가 나를 알아보지 못하는 동안인지(돌아보지 않는다) */
   readonly unseen?: boolean;
+  /** 지금 무리에 더 멀리서 닿는 만큼(칸) */
+  readonly reach?: number;
   /** 이 맵의 무리에 이름표를 그리지 않는다 */
   readonly nameless?: boolean;
   /** 내가 만든 그림은 desk.fx로 만들었으면 저절로 치워진다. 그 밖의 것만 치운다 */
@@ -91,6 +95,7 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   hell: () => import('./hellTricks').then((m) => m.HELL_TRICKS),
   bone: () => import('./boneTricks').then((m) => m.BONE_TRICKS),
   volcano: () => import('./volcanoTricks').then((m) => m.VOLCANO_TRICKS),
+  dragon: () => import('./dragonTricks').then((m) => m.DRAGON_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */
@@ -99,5 +104,5 @@ export const landTricks = (land: string): Promise<LandTricks | null> => LANDS[la
 /** 두 칸 넓이 자리의 가운데 */
 export const mid = ([x, y]: Cell) => ({ x: x + 1, y: y + 1 });
 export const isAt = (t: Tile, [x, y]: Cell) => t.x === x && t.y === y;
-/** 매달려 있던 상자가 땅에 내려섰을 때, 덩굴이 풀렸을 때의 그림. 다른 상자는 그대로다 */
-export const groundChest = (sprite: SpriteName) => sprite.replace('cl-load-', 'r-chest-').replace('-vine', '') as SpriteName;
+/** 매달려 있던 상자가 땅에 내려섰을 때, 덩굴이나 얼음이 걷혔을 때의 그림. 다른 상자는 그대로다 */
+export const groundChest = (sprite: SpriteName) => sprite.replace('cl-load-', 'r-chest-').replace('-vine', '').replace('-icechest', '-chest') as SpriteName;

@@ -10,6 +10,7 @@ import { RUN_ABYSS } from './run/abyss';
 import { RUN_BONE } from './run/bone';
 import { RUN_CAVE } from './run/cave';
 import { RUN_CASTLE } from './run/castle';
+import { RUN_DRAGON } from './run/dragon';
 import { RUN_HELL } from './run/hell';
 import { RUN_VOLCANO } from './run/volcano';
 
@@ -18,7 +19,7 @@ import { RUN_VOLCANO } from './run/volcano';
  * 이름, 바닥, 화면 회전, 곡, 도움말, 블록 금지는 모두 여기서 나오므로 맵마다 고칠 곳이 없다. id는 <지역>run_<이름>이다(서버도 이 꼴로 작은 맵을 알아본다).
  * 길 끝이 없고 대륙 지도에 나오지 않는다(offMap).
  */
-export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL, ...RUN_VOLCANO, ...RUN_CASTLE };
+export const RUN_MAPS = { ...RUN_PLAIN, ...RUN_MARSH, ...RUN_FOREST, ...RUN_CLIFF, ...RUN_PRISM, ...RUN_CLOUD, ...RUN_STAR, ...RUN_ABYSS, ...RUN_CAVE, ...RUN_BONE, ...RUN_HELL, ...RUN_VOLCANO, ...RUN_CASTLE, ...RUN_DRAGON };
 
 export type RunMapId = keyof typeof RUN_MAPS;
 export const isRunMap = (id: string): id is RunMapId => Object.hasOwn(RUN_MAPS, id);
@@ -154,6 +155,14 @@ export interface RunSpots {
   plume?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; over: readonly [x0: number, y0: number, x1: number, y1: number]; a: readonly RunCell[]; b: readonly RunCell[] };
   /** 분기공 셋(낮음, 가운데, 높음의 차례)의 칸과 눌러 막는 사람이 서는 칸, 가운데 돌뚜껑(두 칸 × 두 칸의 위쪽 귀퉁이)의 닫힌 그림과 들린 그림 */
   vents?: { holes: readonly { at: RunCell; stand: RunCell }[]; lid: RunCell; sprite: RunThing['sprite']; turned: RunThing['sprite'] };
+  /** 매끈한 얼음판의 네모(맵의 built)와 그 위를 곧게 지나는 칸들(들머리에서 가까운 끝부터). 끝 너머는 벽이나 막는 물건이라 떨어지지 않는다. loop는 무리가 얼음판의 끝을 가로질러 쉬지 않고 도는 칸들(차례로 이어진다) */
+  slide?: { sheet: readonly [x0: number, y0: number, x1: number, y1: number]; run: readonly RunCell[]; loop: readonly RunCell[] };
+  /** 큰 쇠뇌(위쪽 귀퉁이)와 시위를 거는 사람이 서는 칸, 화살이 지나는 칸들(쇠뇌에서 강적까지 곧은 한 줄), 강적의 칸과 밀려나 서는 칸, 시위를 건 것과 쏜 뒤의 그림, 강적이 부딪쳐 깨지는 얼음 턱(왼쪽 위 칸과 길이)과 깨진 뒤 바닥에 깔리는 그림 */
+  ballista?: { at: RunCell; sprite: RunThing['sprite']; stand: RunCell; line: readonly RunCell[]; hit: RunCell; push: RunCell; drawn: RunThing['sprite']; spent: RunThing['sprite']; wall: { at: RunCell; w: number; low: RunThing['sprite'] } };
+  /** 큰 알이 놓인 칸과 그림, 미는 사람이 처음 서는 칸, 알이 굴러 돌화로 앞까지 가는 칸들, 돌화로(두 칸 × 두 칸의 위쪽 귀퉁이), 얼음에 갇힌 상자의 그림(상자의 자리는 chests) */
+  hatch?: { egg: RunCell; sprite: RunThing['sprite']; stand: RunCell; path: readonly RunCell[]; hearth: RunCell; ice: RunThing['sprite'] };
+  /** 서리 낀 얼음 덩이 셋(두 칸 × 두 칸의 위쪽 귀퉁이)과 앞에 다가서는 칸. 상자의 자리(chests)는 덩이마다 하나씩 같은 차례다 */
+  frost?: { blocks: readonly { at: RunCell; stand: RunCell }[]; sprite: RunThing['sprite'] };
   /** 떠다니는 불빛이 처음 떠 있는 칸(물 위) */
   wisp?: { rest: RunCell };
 }

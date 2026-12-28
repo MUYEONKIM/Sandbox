@@ -69,9 +69,9 @@ const VEIL_MAX_MS = 9000;
 const UNVEIL_MS = 160;
 
 /** 지역마다의 몬스터 그림 장 */
-const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave', abyss: 'field-abyss', hell: 'field-hell', bone: 'field-bone', volcano: 'field-volcano', castle: 'field-castle' };
+const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave', abyss: 'field-abyss', hell: 'field-hell', bone: 'field-bone', volcano: 'field-volcano', castle: 'field-castle', dragon: 'field-dragon' };
 /** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
-const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'bubble', 'march', 'mirage', 'fuse', 'portrait'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'bubble', 'march', 'mirage', 'fuse', 'portrait', 'slide'];
 const isFight = (id: RunMapId) => {
   const spots = hillMap(id).run!;
   return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
@@ -130,6 +130,8 @@ export interface RunHost extends PlainHost {
   leap(to: Tile, ms: number): void;
   /** 물속에서 살짝 떠올랐다가 그 칸까지 천천히 떠 간다 */
   drift(to: Tile, ms: number): void;
+  /** 얼음 위를 그 칸까지 미끄러진다. 동료와 펫은 round가 저마다의 칸에서 알려 주는 칸들로 걸어서 따라온다 */
+  slip(to: Tile, ms: number, round: (from: Tile) => readonly Tile[]): void;
   /** 걷지 않고 그 칸에 세운다 */
   stand(tile: Tile, face: readonly [number, number]): void;
 }
@@ -460,7 +462,7 @@ export class RunTrip {
     mobs.update(host.tile(), calm);
     if (!free || calm) return;
     const { x, y } = host.at();
-    if (mobs.touching(x, y) || (this.hushed && this.spot && mobs.behind(this.spot, x, y) && mobs.touching(x, y, HUSH_REACH))) void this.meet();
+    if (mobs.touching(x, y, this.cell.reach) || (this.hushed && this.spot && mobs.behind(this.spot, x, y) && mobs.touching(x, y, HUSH_REACH))) void this.meet();
   }
 
   /** 풀숲에 있거나 막 나왔는지 */
@@ -755,6 +757,14 @@ export class RunTrip {
     if (trick === 'back') {
       sound.play('trip_wake');
       mobs.flinch(spot);
+    }
+    const knock = trick && this.cell?.knock();
+    if (knock) {
+      this.busy = true;
+      this.host.halt();
+      await knock;
+      this.busy = false;
+      if (this.mobs !== mobs) return;
     }
     await this.fight(() => j.meet(trick));
   }

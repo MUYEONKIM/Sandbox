@@ -143,6 +143,14 @@ export class RunCell {
   get unseen() {
     return this.trick?.unseen === true;
   }
+  /** 무리에 더 멀리서 닿는 만큼(칸) */
+  get reach() {
+    return this.trick?.reach ?? 0;
+  }
+  /** 싸움이 열리기 전에 보일 장면 */
+  knock() {
+    return this.trick?.knock?.();
+  }
   get nameless() {
     return this.trick?.nameless === true;
   }
