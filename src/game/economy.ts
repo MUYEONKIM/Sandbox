@@ -1,5 +1,5 @@
 import type { PotionId, WeaponId } from '../items';
-import { CROP_IDS, cropValue, stackAfterTaking, type CropId, type CropInfo, type Grade } from './farm';
+import { CROP_IDS, cropValue, isRegionCrop, stackAfterTaking, type CropId, type CropInfo, type Grade } from './farm';
 import type { WorkId } from './maps';
 import type { StatId } from './stats';
 import type { Gold } from './gold';
@@ -293,8 +293,10 @@ export class Economy {
     this.changed();
   }
 
-  clearCrops() {
-    this.harvested.clear();
+  clearSoldCrops() {
+    for (const { crop, grade } of this.cropStock) {
+      if (!isRegionCrop(crop.id)) this.harvested.delete(`${grade}:${crop.id}`);
+    }
     this.changed();
   }
 

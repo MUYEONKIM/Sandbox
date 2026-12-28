@@ -3,7 +3,8 @@ import { FURNITURE_KIND_IDS, FURNITURE_KINDS, type FurnitureKind } from '../game
 import { HOTBAR_SIZE, MEMO_SLOT, TABS, type Inventory, type TabId } from '../game/inventory';
 import { formatNumber, levelNeed } from '../game/level';
 import { goldText, type Gold } from '../game/gold';
-import { isPotion, isSeed, isWeapon, paintItem, paintWeaponIcon, type GearRef, type ItemId, type PotionId, type SeedId } from '../items';
+import { isRegionCrop } from '../game/farm';
+import { cropOfSeed, isPotion, isSeed, isWeapon, paintItem, paintWeaponIcon, type GearRef, type ItemId, type PotionId, type SeedId } from '../items';
 import { goldTier } from '../art/goldArt';
 import { element } from './dom';
 import { foldButton } from './fold';
@@ -829,6 +830,7 @@ export class Hud {
       return;
     }
     for (const id of kinds ? this.inventory.furnitureOf(this.kind) : this.inventory.catalog(this.tab)) {
+      if (isSeed(id) && isRegionCrop(cropOfSeed(id)) && !this.seedCount(id)) continue;
       const cell = element('slot', this.bag);
       cell.dataset.item = id;
       cell.title = this.inventory.nameOf(id);
