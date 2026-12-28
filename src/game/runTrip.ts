@@ -71,9 +71,9 @@ const VEIL_MAX_MS = 9000;
 const UNVEIL_MS = 160;
 
 /** 지역마다의 몬스터 그림 장 */
-const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave' };
+const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave', abyss: 'field-abyss', hell: 'field-hell', bone: 'field-bone', volcano: 'field-volcano', castle: 'field-castle', dragon: 'field-dragon' };
 /** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
-const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'bubble', 'march', 'mirage', 'fuse', 'portrait', 'slide'];
 const isFight = (id: RunMapId) => {
   const spots = hillMap(id).run!;
   return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
@@ -90,6 +90,10 @@ export interface RunHost extends PlainHost {
   /** 곧 들어갈 수 있는 맵들을 미리 굽는다 */
   prepare(ids: readonly MapId[]): void;
   face(dx: number, dy: number): void;
+  /** 나. 그림 속으로 드나들 때 숨기고, 바닥에 비출 때 본다 */
+  self(): Avatar;
+  /** 내 그림. 보고 따라 그리는 데만 쓴다 */
+  figure(): Phaser.GameObjects.Image;
   /** 확인 창 */
   ask(title: string, yes: string, act: () => void): void;
   /** 자료의 위쪽 귀퉁이 칸으로 찾는 맵의 물건 */
@@ -106,6 +110,14 @@ export interface RunHost extends PlainHost {
   say(who: string, text: string, ms: number): void;
   float(who: string, text: string, kind: 'damage' | 'heal'): void;
   shake(ms: number, power: number): void;
+  /** 나와 따라오는 둘과 내 펫이 잿빛으로 물든 단(ashTextures.ts, 0이면 제 빛깔) */
+  ash(step: number): void;
+  /** 물들 사본 하나를 미리 굽는다. 다 있으면 false */
+  warmAsh(): boolean;
+  /** 걸음이 이만큼 느려진다(1이 평소) */
+  tread(slow: number): void;
+  /** 내 펫이 그 칸에 앉아 기다린다(null이면 다시 따라온다) */
+  petWait(at: Tile | null): void;
   /** 화면이 나에게서 이만큼(px) 비켜 본다 */
   look(dx: number, dy: number): void;
   /** fits가 맞다고 할 때까지 화면 배율을 내린다. null이면 저장된 배율로 돌아온다 */
@@ -118,6 +130,10 @@ export interface RunHost extends PlainHost {
   readonly gale: GaleSky;
   /** 느린 포물선으로 그 칸까지 뛴다. 막힌 칸은 보지 않는다 */
   leap(to: Tile, ms: number): void;
+  /** 물속에서 살짝 떠올랐다가 그 칸까지 천천히 떠 간다 */
+  drift(to: Tile, ms: number): void;
+  /** 얼음 위를 그 칸까지 미끄러진다. 동료와 펫은 round가 저마다의 칸에서 알려 주는 칸들로 걸어서 따라온다 */
+  slip(to: Tile, ms: number, round: (from: Tile) => readonly Tile[]): void;
   /** 걷지 않고 그 칸에 세운다 */
   stand(tile: Tile, face: readonly [number, number]): void;
 }
@@ -270,12 +286,16 @@ export class RunTrip {
     }
     this.busy = true;
     const { host } = this;
-    const { enter } = hillMap(map).run!;
+    const { enter, doors } = hillMap(map).run!;
+    // 할 일을 마친 맵에 돌아온 것이면 첫 문 앞에 선다. 들머리에서는 걸어서 문에 닿지 못하는 맵이 있다.
+    const door = this.run?.stage === 'road' && nodeOf(this.run)?.map === map ? doors?.[0] : undefined;
+    const [x, y] = door ? [door.at[0] + door.face[0], door.at[1] + door.face[1]] : enter.at;
+    const face = door ? ([-door.face[0], -door.face[1]] as const) : enter.face;
     const tale = this.run?.here?.odd?.id;
     if (tale) dressRun(map, tale);
     const veil = (this.veil = dropVeil(host.root()));
     host.halt();
-    host.swift(map, { x: enter.at[0], y: enter.at[1] }, () => host.face(...enter.face));
+    host.swift(map, { x, y }, () => host.face(...face));
     setTimeout(() => this.veil === veil && this.unveil(), VEIL_MAX_MS);
     return veil.down;
   }
@@ -347,9 +367,9 @@ export class RunTrip {
       const name = (run.stage === 'in' && run.here?.trick) || null;
       const roam = place === 'field' ? this.tricks?.roam?.(spots, name) : undefined;
       const seat = place === 'field' ? this.tricks?.seat?.(spots, name, world) : undefined;
-      const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], 0, roam] : [at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
+      const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], seat[2] ?? 0, roam] : [at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = spot;
-      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, soft: true, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, soft: true, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }), ...(spots.march && { seen: () => !this.cell?.unseen }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true, true);
       if (run.stage === 'fight') this.mobs.surface(spot);
@@ -414,6 +434,8 @@ export class RunTrip {
     this.spot = null;
     this.listen(false);
     if (isRunMap(to)) return;
+    // 문으로 걷던 가운데 떠났으면 기다리던 일도 끝난 것이다.
+    this.busy = false;
     this.hud?.destroy();
     this.hud = null;
   }
@@ -443,7 +465,7 @@ export class RunTrip {
     mobs.update(host.tile(), calm);
     if (!free || calm) return;
     const { x, y } = host.at();
-    if (mobs.touching(x, y) || (this.hushed && this.spot && mobs.behind(this.spot, x, y) && mobs.touching(x, y, HUSH_REACH))) void this.meet();
+    if (mobs.touching(x, y, this.cell.reach) || (this.hushed && this.spot && mobs.behind(this.spot, x, y) && mobs.touching(x, y, HUSH_REACH))) void this.meet();
   }
 
   /** 풀숲에 있거나 막 나왔는지 */
@@ -590,7 +612,13 @@ export class RunTrip {
     void readyFoeArt(host.scene, sheetOf(run.land)).catch(() => undefined);
     if (!doorsReady(run.land)) await Promise.race([readyDoors(run.land), nap(DOOR_ART_MS)]);
     if (this.cell !== cell || this.doors || this.run?.at !== run.at) return;
-    if (!doorsReady(run.land)) return run.stage === 'road' ? this.road() : undefined;
+    if (!doorsReady(run.land)) {
+      // 그림이 늦으면 지도로 먼저 고를 수 있게 하고, 오면 그때 문을 세운다.
+      void readyDoors(run.land).then(() => {
+        if (this.cell === cell && this.run?.status === 'on' && this.run.at === run.at) void this.raiseDoors();
+      });
+      return run.stage === 'road' ? this.road() : undefined;
+    }
     // 할 일을 막 마쳤을 때만 솟는다. 다시 들어왔거나 쉼터면 처음부터 서 있다.
     const quiet = performance.now() - this.enteredAt < QUIET_MS || run.stage !== 'road';
     this.fitted = '';
@@ -735,6 +763,14 @@ export class RunTrip {
       sound.play('trip_wake');
       mobs.flinch(spot);
     }
+    const knock = trick && this.cell?.knock();
+    if (knock) {
+      this.busy = true;
+      this.host.halt();
+      await knock;
+      this.busy = false;
+      if (this.mobs !== mobs) return;
+    }
     await this.fight(() => j.meet(trick));
   }
 
@@ -876,7 +912,12 @@ export class RunTrip {
     return { x: door.stand[0], y: door.stand[1] };
   }
 
-  /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다 */
+  /** 그 점에 문, 몬스터, 기믹의 그림이 있는지 묻기만 한다(매 프레임 묻는 것은 이것을 쓴다. mobAt과 doorAt은 문으로 가기 시작한다) */
+  covers(wx: number, wy: number) {
+    return !!(this.doors?.hit(wx, wy) || this.mobs?.hit(wx, wy) || this.cell?.hit(wx, wy));
+  }
+
+  /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다. 문이면 그 문으로 가기 시작하므로 눌렀을 때만 부른다 */
   mobAt(wx: number, wy: number): (() => Tile | undefined) | null {
     const door = this.doorAt(wx, wy);
     if (door) return () => door;

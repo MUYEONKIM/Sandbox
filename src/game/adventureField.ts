@@ -1,3 +1,4 @@
+import { dotFont } from '../ui/dotFont';
 import Phaser from 'phaser';
 import { MAP_SIZE } from '../config';
 import { depthOf, tileCenter } from '../iso';
@@ -45,13 +46,13 @@ const BOB_PERIOD_MS = 2400;
 const BOB_PHASE = 2.39;
 /** 화면 밖 이만큼(월드 px)까지는 미리 보인다. */
 const VIEW_MARGIN = 96;
-/** 이름표 글씨(월드 px). 그림은 2배로 그려 반으로 줄인다(화면 2배에서 또렷하게). */
-const TAG_FONT = 9;
+/** 이름표 글씨(월드 px, 그림에서는 12px 도트 글꼴의 원래 크기). 그림은 2배로 그려 반으로 줄인다(화면 2배에서 또렷하게). */
+const TAG_FONT = 6;
 const TAG_RES = 2;
 /** 이름표 글 색: 한 가지 #f3e9d2(이길 확률과 상관없음, 디자인 세션이 정함) */
 const TAG_COLOR = '#f3e9d2';
-/** 가까이 선 몬스터 이름표 위에 더하는 이름 줄(흰 8px) */
-const NAME_FONT = 8;
+/** 가까이 선 몬스터 이름표 위에 더하는 이름 줄(흰 글자) */
+const NAME_FONT = 6;
 
 export interface AdventureFieldHooks {
   /** 이 몬스터와 싸운다. */
@@ -766,8 +767,8 @@ function onceShadow(scene: Phaser.Scene, c: { x: number; y: number }, width: num
  */
 function tagCanvas(name: string, text: string, color: string, kind: FieldMonster['kind']) {
   const R = TAG_RES;
-  const font = `bold ${TAG_FONT * R}px sans-serif`;
-  const nameFont = `bold ${NAME_FONT * R}px sans-serif`;
+  const { font } = dotFont(TAG_FONT * R);
+  const nameFont = font;
   const measure = document.createElement('canvas').getContext('2d', CPU_CANVAS)!;
   measure.font = font;
   let textW = measure.measureText(text).width;
@@ -782,7 +783,7 @@ function tagCanvas(name: string, text: string, color: string, kind: FieldMonster
   c.width = w;
   c.height = h;
   const g = c.getContext('2d', CPU_CANVAS)!;
-  g.fillStyle = 'rgba(0,0,0,0.62)';
+  g.fillStyle = '#2b1810';
   g.fillRect(0, 0, w, h);
   if (kind !== 'normal') {
     g.strokeStyle = kind === 'boss' ? '#ff3b30' : '#ffa53a';

@@ -1,10 +1,9 @@
 import type { DungeonInfo, MonsterKind } from '../game/dungeon';
 import type { DungeonId } from '../game/maps';
 import { element } from './dom';
-import { byInput } from './touch';
 import { goldText, type Gold } from '../game/gold';
 import { sound } from '../sound/engine';
-import { helpButton } from './help';
+import { windowHead } from './windowHead';
 
 interface DungeonActions {
   onGo(dungeon: DungeonId): void;
@@ -32,8 +31,7 @@ export class DungeonWindow {
     this.root = element('office dungeon', parent);
     this.root.hidden = true;
 
-    element('office-title', this.root).textContent = '던전 입장';
-    helpButton(this.root, 'dungeon');
+    windowHead(this.root, '던전 입장', 'dungeon', () => this.close());
     element('office-subtitle', this.root).textContent = '몬스터를 잡으면 골드와 경험치를 받습니다. 같은 던전에 있는 사람과 같은 몬스터를 봅니다.';
 
     const places = element('office-places', this.root);
@@ -49,11 +47,6 @@ export class DungeonWindow {
       button.addEventListener('click', () => actions.onGo(dungeon.id));
     }
     element('office-note', this.root).textContent = '인원은 최근 2분 안에 그 던전에서 움직였거나 몬스터를 잡은 사람입니다. 나가는 포탈 앞은 몬스터가 오지 않는 쉼터입니다.';
-
-    const close = element('office-close', this.root, 'button') as HTMLButtonElement;
-    close.type = 'button';
-    close.textContent = byInput('나가기 (Esc)', '나가기');
-    close.addEventListener('click', () => this.close());
   }
 
   get isOpen() {

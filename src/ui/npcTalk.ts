@@ -823,7 +823,9 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
  * 창 왼쪽 위 구석(? 단추 맞은편)에 붙인다. 누르면 onTalk(그 창을 연 NPC와 대화창, GameScene이 정함).
  */
 export function addTalkButton(parent: HTMLElement, onTalk: () => void) {
-  const button = element('npc-talk-open', parent, 'button') as HTMLButtonElement;
+  const head = parent.querySelector<HTMLElement>('.wood-head');
+  const button = element('npc-talk-open', head ?? parent, 'button') as HTMLButtonElement;
+  head?.querySelector('.office-title')?.after(button);
   button.type = 'button';
   button.tabIndex = -1;
   button.textContent = '이야기';

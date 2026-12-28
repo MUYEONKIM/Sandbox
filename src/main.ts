@@ -1,3 +1,4 @@
+import { loadDotFonts } from './ui/dotFont';
 import Phaser from 'phaser';
 import { ensureSprites, kitchenRoomSprites, spriteViews, loadSprites } from './art/sprites';
 import { loadLookBody } from './game/look';
@@ -58,7 +59,7 @@ import { anyModalOpen, closeTopModal } from './ui/modal';
 import { openRenameDialog } from './ui/rename';
 import { showWhatsNew } from './ui/whatsNew';
 import { byInput, TOUCH } from './ui/touch';
-import { foldPhoneBar } from './ui/phoneBar';
+import { foldBar } from './ui/barFold';
 import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
@@ -86,7 +87,10 @@ import { DEEP_SNOW_MAPS, setSnowOn, snowOn, XMAS } from './game/xmas';
 import { Mail } from './ui/mail';
 import { SoundPanel } from './ui/soundPanel';
 import { readTownDecor, readTownFloor } from './net/townDecor';
+import './ui/wood.css';
 import { setDecorRemoved, setFloorRemoved } from './game/townDecor';
+
+loadDotFonts();
 
 /** 탭·고르기 버튼(누르면 ui_tab): 인벤토리 큰·작은 탭, I 창 보기, 게시판·모험 탭, 고르는 칸(대장간 탭·수량), 도박 걸 곳 */
 const TAB_BUTTONS = '.bag-tab, .panel-view, .board-tab, .adv-tab, .shop-amount, .casino-pick';
@@ -128,7 +132,7 @@ function enterGame(
   const hud = new Hud(root, side, inventory, profile.nickname, leave);
   session.onOnline = (count) => hud.setOnline(count);
   // 소리 설정(2026-11-27): 계정 줄의 '소리' 버튼
-  const soundPanel = new SoundPanel(side.querySelector<HTMLElement>('.account')!);
+  const soundPanel = new SoundPanel(side.querySelector<HTMLElement>('.account-more')!);
   hud.setHp(profile.hp, profile.max_hp);
   hud.setLevel(BigInt(profile.level), profile.exp);
 
@@ -472,7 +476,10 @@ function enterGame(
   const showUi = () => setUiHidden(false);
   const keys = new Keys({
     onScoreboard: (open) => (open ? void killBoard.show() : killBoard.hide()),
-    onSlot: (index) => inventory.select(index),
+    onSlot: (index) => {
+      hud.onBarUse?.();
+      inventory.select(index);
+    },
     // 모험 맵에서는 I가 스텟 판과 장비창을 연다(2026-11-21 사용자 "인벤토리는 모험에서 어차피 안쓰니깐 p 대신 i 로 통일한다"). 마을 인벤토리는 모험에서 열지 않는다.
     onInventory: () => {
       showUi();
@@ -543,7 +550,7 @@ function enterGame(
   });
 
   // 언덕 맵 기념품 도감(2026-12-24): 찾은 것은 인벤토리 장식품 탭에도 나온다.
-  const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account')!, () => !scene.inAdventure, (npc, seq) => void scene.replayHeart(npc, seq));
+  const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account-more')!, () => !scene.inAdventure, (npc, seq) => void scene.replayHeart(npc, seq));
   inventory.souvenirFound = (id) => souvenirBook.found(id);
   souvenirBook.onChange(() => hud.refreshCounts());
   // 하트 이벤트의 결말로 받은 장식품도 장식품 탭에 나온다(2026-12-24)
@@ -591,7 +598,7 @@ function enterGame(
   const petPanel = wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 
   // 부재 중 친구와 쪽지·선물 우편함(2026-12-04, PM 기획 plan-xmas-friends-1204.md 1·2)
-  const mail = new Mail(root, side.querySelector<HTMLElement>('.account')!, {
+  const mail = new Mail(root, side.querySelector<HTMLElement>('.account-more')!, {
     economy,
     titleName: (id) => titles.nameOf(id),
     canOpen: () => scene.canCareOtherPet,
@@ -665,13 +672,15 @@ function enterGame(
       turning: () => scene.turning,
     });
     scene.onTurnable = (on) => menu.setTurnable(on);
-    foldPhoneBar(root);
     chat.onPeople = (author, text, everyone) => menu.chatLine(author, text, everyone);
     mail.onUnread = (count) => menu.setMail(count);
     wanted.onChange((karma) => menu.setWanted(karma.size));
     phoneMenu = menu;
   }
 
+  const bar = foldBar(root);
+  hud.onBarUse = bar.use;
+  hud.onBarKeep = bar.keep;
   hud.onUsePotion = () => scene.drinkSelectedPotion();
   hud.onReselect = () => scene.reloadOrRotate();
   void session.announceJoin();

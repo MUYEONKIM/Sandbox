@@ -117,10 +117,15 @@ export class RunCell {
         alive: () => !this.dead,
       }) ?? null;
     if (kind === 'elite' && spots.rock && this.run?.here?.trick === 'rock') this.raiseRock(spots.rock);
-    if (kind === 'chest' && spots.chests) this.raiseChests(spots.chests);
+    if (kind === 'chest' && this.chests) this.raiseChests(this.chests);
     if (kind === 'rest') this.raiseCamp();
     const { odd } = this.run?.here ?? {};
     if (kind === 'odd' && odd && spots.odd?.[odd.id]) this.raiseOdd(spots.odd[odd.id]);
+  }
+
+  /** 맵에 선 상자들이나, 모래에 묻혀 있다가 드러나는 상자들 */
+  private get chests() {
+    return this.spots.chests ?? this.spots.prints?.chests;
   }
 
   private get run(): RunView | null {
@@ -145,6 +150,17 @@ export class RunCell {
   get waiting() {
     return this.trick?.waiting === true;
   }
+  get unseen() {
+    return this.trick?.unseen === true;
+  }
+  /** 무리에 더 멀리서 닿는 만큼(칸) */
+  get reach() {
+    return this.trick?.reach ?? 0;
+  }
+  /** 싸움이 열리기 전에 보일 장면 */
+  knock() {
+    return this.trick?.knock?.();
+  }
   get nameless() {
     return this.trick?.nameless === true;
   }
@@ -159,7 +175,8 @@ export class RunCell {
 
   /** 화면이 함께 담을 자리(칸, 소수). 할 일이 끝났으면 null */
   get focus(): { x: number; y: number } | null {
-    const { foe, chests, fire, odd } = this.spots;
+    const { foe, fire, odd } = this.spots;
+    const { chests } = this;
     if (!this.run || this.run.stage === 'road') return null;
     // 아직 타지 않은 바람이 있으면 그것부터 보인다.
     const next = this.here && this.spots.lift?.[this.leg];
@@ -384,14 +401,16 @@ export class RunCell {
     dropped.add(piece.serial);
     const me = this.host.tile();
     const world = this.host.world();
-    const free = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]]
+    // 문이 설 칸과 그 앞의 두 칸은 비워 둔다: 떨어진 것이 문이나 들어가는 자리를 가리지 않는다
+    const kept = new Set((hillMap(this.host.map() as RunMapId).run?.doors ?? []).flatMap(({ at: [x, y], face: [dx, dy] }) => [0, 1, 2].map((n) => `${x + dx * n},${y + dy * n}`)));
+    const free = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2], [2, 1], [1, 2], [-2, -1], [-1, -2], [2, -1], [-1, 2], [-2, 1], [1, -2], [2, 2], [-2, -2], [3, 0], [0, 3], [-3, 0], [0, -3]]
       .map(([dx, dy]) => ({ x: fx + dx, y: fy + dy }))
-      .filter(({ x, y }) => (x !== me.x || y !== me.y) && world.isWalkable(x, y));
+      .filter(({ x, y }) => (x !== me.x || y !== me.y) && !kept.has(`${x},${y}`) && world.isWalkable(x, y));
     // 나와 조금 떨어진 칸이 먼저다: 떨어지는 것과 줍는 것이 따로 보인다
     const spot = free.find((t) => Math.hypot(t.x - me.x, t.y - me.y) >= 1.4) ?? free[0] ?? { x: fx, y: fy };
     const [x, y] = [spot.x + 0.5, spot.y + 0.5];
     window.setTimeout(() => !this.dead && sound.play('item_drop'), 400);
-    const take = await this.fx.gear(gearFrame(piece.id), TRIP_ART.seals.indexOf(piece.grade), { x: fx + 0.5, y: fy + 0.5 }, { x, y });
+    const take = await this.fx.gear(gearFrame(piece.id), TRIP_ART.grades.indexOf(piece.grade), { x: fx + 0.5, y: fy + 0.5 }, { x, y });
     if (this.dead) return;
     this.lying = { piece, x, y, take };
     if (!now) return;
@@ -434,7 +453,7 @@ export class RunCell {
 
   /** 맵에 선 상자의 열린 그림(이름 뒤에 -open, 옆을 보는 것은 -open-x). 상자가 아닌 것(꽃봉오리)이면 null이고, 여는 모습은 기믹이 그린다 */
   private openArt(i: number): SpriteName | null {
-    const [x, y] = this.spots.chests![i].at;
+    const [x, y] = this.chests![i].at;
     const shut = hillMap(this.host.map() as RunMapId).props?.find((p) => p.x === x && p.y === y)?.sprite;
     return shut ? (groundChest(shut).replace(/(-x)?$/, '-open$1') as SpriteName) : null;
   }

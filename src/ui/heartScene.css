@@ -6,7 +6,7 @@
 }
 
 .vn-panel.hs-aside .vn-text {
-  color: #7a6a76;
+  color: var(--wood);
   font-style: italic;
 }
 
@@ -17,12 +17,10 @@
   left: 50%;
   z-index: 3;
   padding: 6px 28px;
-  color: #fff;
-  background: rgb(40 24 36 / 62%);
-  border-radius: 999px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 2px;
+  color: var(--paper-light);
+  background: var(--wood-shade);
+  font: var(--t-big);
+  text-shadow: none;
   white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
@@ -59,10 +57,10 @@
 /* 부탁을 건네지 못했을 때 선택지 위의 한 줄 */
 .vn-favor-error {
   padding: 6px 16px;
-  color: #fff;
-  background: rgb(40 24 36 / 72%);
-  border-radius: 14px;
-  font-size: 15px;
+  color: var(--paper-light);
+  background: var(--ink);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
 }
 
@@ -75,6 +73,7 @@
 
 @media (max-width: 640px) {
   .hs-title {
-    font-size: 18px;
+    font: var(--t-title);
+    text-shadow: none;
   }
 }

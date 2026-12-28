@@ -152,7 +152,7 @@ export function lettersScreen(root: ShadowRoot, R: TripRun, book: HeroBook, clos
       return a;
     };
     const play = (key: SfxKey) => !signal.aborted && !dead && sound.play(key);
-    const tier = Art.seals.indexOf(got.grade);
+    const tier = Art.grades.indexOf(got.grade);
     const { bits, hues, ink: marks, power, sfx } = BURST[got.grade] ?? BURST.R;
     const room = $('.room');
     void load(got.hero);

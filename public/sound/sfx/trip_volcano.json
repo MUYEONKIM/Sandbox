@@ -1,0 +1,112 @@
+{
+ "resources": [
+  "trip_volcano.m4a"
+ ],
+ "spritemap": {
+  "trip_heat": {
+   "start": 0.055,
+   "end": 0.58,
+   "loop": false
+  },
+  "trip_cool": {
+   "start": 0.61,
+   "end": 1.385,
+   "loop": false
+  },
+  "trip_brim": {
+   "start": 1.415,
+   "end": 3.14,
+   "loop": false
+  },
+  "trip_erupt": {
+   "start": 3.17,
+   "end": 6.195,
+   "loop": false
+  },
+  "trip_stoke": {
+   "start": 6.225,
+   "end": 7.4,
+   "loop": false
+  },
+  "trip_magma": {
+   "start": 7.43,
+   "end": 7.905,
+   "loop": false
+  },
+  "trip_ashbolt": {
+   "start": 7.935,
+   "end": 8.81,
+   "loop": false
+  },
+  "trip_firewind": {
+   "start": 8.84,
+   "end": 10.465,
+   "loop": false
+  },
+  "trip_pinion": {
+   "start": 10.495,
+   "end": 13.62,
+   "loop": false
+  },
+  "run_fuse": {
+   "start": 13.65,
+   "end": 15.025,
+   "loop": false
+  },
+  "run_ashpod": {
+   "start": 15.055,
+   "end": 15.98,
+   "loop": false
+  },
+  "run_plug": {
+   "start": 16.01,
+   "end": 19.735,
+   "loop": false
+  },
+  "run_plume": {
+   "start": 19.765,
+   "end": 21.29,
+   "loop": false
+  },
+  "run_harden": {
+   "start": 21.32,
+   "end": 21.665,
+   "loop": false
+  },
+  "run_harden_2": {
+   "start": 21.695,
+   "end": 22.04,
+   "loop": false
+  },
+  "run_harden_3": {
+   "start": 22.07,
+   "end": 22.415,
+   "loop": false
+  },
+  "run_vent1": {
+   "start": 22.445,
+   "end": 23.52,
+   "loop": false
+  },
+  "run_vent2": {
+   "start": 23.55,
+   "end": 24.625,
+   "loop": false
+  },
+  "run_vent3": {
+   "start": 24.655,
+   "end": 25.73,
+   "loop": false
+  },
+  "run_lid": {
+   "start": 25.76,
+   "end": 27.335,
+   "loop": false
+  },
+  "run_rumble": {
+   "start": 27.365,
+   "end": 30.79,
+   "loop": false
+  }
+ }
+}

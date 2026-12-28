@@ -13,10 +13,10 @@ import { Layer, paint } from './layer';
  */
 type Image = Phaser.GameObjects.Image;
 
-/** 문 그림의 장: 줄은 보통, 강적, 군주. 열은 앞 닫힘, 앞 열림, 뒤 닫힘, 뒤 열림. foot은 아래 끝에서 발밑까지, top은 발밑에서 문 꼭대기까지(px) */
-const PLAIN_DOOR = { y: 0, w: 76, h: 112, foot: 16, top: 89 };
-const ELITE_DOOR = { ...PLAIN_DOOR, y: 112, top: 93 };
-const LORD_DOOR = { y: 224, w: 104, h: 152, foot: 21, top: 123 };
+/** 문 그림의 장: 줄은 보통, 강적, 군주. 열은 앞 닫힘, 앞 열림, 뒤 닫힘, 뒤 열림. foot은 아래 끝에서 발밑까지(px) */
+const PLAIN_DOOR = { y: 0, w: 76, h: 112, foot: 16 };
+const ELITE_DOOR = { ...PLAIN_DOOR, y: 112 };
+const LORD_DOOR = { y: 224, w: 104, h: 152, foot: 21 };
 const doorOf = (kind: RunNode['kind']) => (kind === 'boss' ? LORD_DOOR : kind === 'elite' ? ELITE_DOOR : PLAIN_DOOR);
 /** 깊이를 칸마다 나누는 띠의 너비(px): 축으로 한 칸이 화면에서 16px이다 */
 const STRIP = 16;
@@ -57,11 +57,25 @@ const TAP_X = 34;
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-const sheetOf = (land: string): SpriteName => {
-  const own = `land/door-${land}`;
-  return (DOORS.has(own) ? own : 'land/door-plain') as SpriteName;
+/** 그림이 있는 지역과, 발밑에서 문 꼭대기까지의 높이(px, 장의 줄 차례). 새 지역은 여기와 sprites.ts에 더한다. 없는 지역은 평원의 문을 쓴다 */
+const TOPS: Readonly<Record<string, readonly [plain: number, elite: number, lord: number]>> = {
+  plain: [89, 93, 123],
+  bone: [79, 87, 109],
+  cave: [70, 76, 95],
+  marsh: [82, 83, 114],
+  cliff: [79, 80, 106],
+  forest: [84, 87, 116],
+  prism: [86, 91, 119],
+  cloud: [76, 78, 100],
+  star: [81, 83, 111],
+  abyss: [64, 68, 89],
+  dragon: [78, 85, 108],
+  volcano: [72, 81, 99],
+  hell: [89, 88, 102],
+  castle: [82, 82, 114],
 };
-const DOORS = new Set(['land/door-plain']);
+const drawn = (land: string) => (land in TOPS ? land : 'plain');
+const sheetOf = (land: string) => `land/door-${drawn(land)}` as SpriteName;
 /** 문을 세우기 전에 받아 둘 그림 */
 export const readyDoors = (land: string) => ensureSprites([sheetOf(land), GAINS, KINDS] as SpriteName[]);
 export const doorsReady = (land: string) => [sheetOf(land), GAINS, KINDS].every(hasSprite);
@@ -76,6 +90,8 @@ export interface Door {
 interface Leaf extends Door {
   readonly strips: readonly Image[];
   readonly icons: readonly Image[];
+  /** 발밑에서 문 꼭대기까지(px) */
+  readonly top: number;
   /** 솟은 정도, 그림이 뜬 정도, 열렸는지 */
   up: number;
   shown: number;
@@ -88,7 +104,9 @@ export class RunDoors {
   private readonly fx: Layer;
   private readonly dust: RunFx;
   private readonly bob = { v: 0 };
+  private lift = 0;
   private readonly sheet: string;
+  private readonly tops: (typeof TOPS)[string];
   private readonly tweens: Phaser.Tweens.Tween[] = [];
   dead = false;
 
@@ -97,6 +115,7 @@ export class RunDoors {
     this.fx = new Layer(host);
     this.dust = new RunFx(host);
     this.sheet = host.texture(sheetOf(land));
+    this.tops = TOPS[drawn(land)];
     const { scene } = host;
     paint(scene, POOL, 96, 48, (g) => {
       g.scale(1, 0.5);
@@ -147,7 +166,7 @@ export class RunDoors {
           ease: 'Sine.inOut',
           yoyo: true,
           repeat: -1,
-          onUpdate: () => this.leaves.forEach((leaf) => leaf.icons.forEach((icon) => this.fx.redo(icon))),
+          onUpdate: () => this.sway(),
         }),
       );
   }
@@ -174,13 +193,14 @@ export class RunDoors {
     const [x, y] = at;
     const shape = doorOf(node.kind);
     const row = shape === LORD_DOOR ? 2 : shape === ELITE_DOOR ? 1 : 0;
+    const top = this.tops[row];
     const spot = () => ({ x: x + 0.5, y: y + 0.5 });
     const foot = () => fx.ground(x + 0.5, y + 0.5);
     const gain = node.gain ? GAIN[node.gain] : undefined;
     const light = gain?.[1] ?? PALE;
     const cuts = strips(shape.w);
     const mid = (cuts.length - 1) / 2;
-    const leaf: Leaf = { node, at, face, stand: [x + face[0], y + face[1]], strips: [], icons: [], up: 0, shown: 0, open: false };
+    const leaf: Leaf = { node, at, face, stand: [x + face[0], y + face[1]], strips: [], icons: [], top, up: 0, shown: 0, open: false };
 
     // 문 앞 땅에 고인 빛
     const pool = fx.put(POOL, () => ({ x: x + 0.5 + face[0] * 0.7, y: y + 0.5 + face[1] * 0.7 }), (image) => {
@@ -199,7 +219,7 @@ export class RunDoors {
         const back = v.dx < 0 || v.dy < 0;
         const flip = v.dx !== 0;
         const side = (x0 + x1) / 2 - shape.w / 2;
-        const sunk = Math.round((1 - leaf.up) * shape.top);
+        const sunk = Math.round((1 - leaf.up) * top);
         image.setFrame(`d${row}-${(back ? 2 : 0) + (leaf.open ? 1 : 0)}-${k}`);
         image.setOrigin(0.5, 1).setFlipX(flip).setPosition(p.x + (flip ? -side : side), p.y + shape.foot + sunk);
         // 땅 밑에 있는 만큼은 그리지 않는다.
@@ -220,7 +240,7 @@ export class RunDoors {
     const icon = (sheet: SpriteName, frame: string, dx: number, dy: number, scale: number) => {
       const image = fx.put(this.host.texture(sheet), spot, (it) => {
         const p = foot();
-        it.setPosition(p.x + dx, p.y - shape.top - dy - this.bob.v * BOB_PX).setDepth(ICON_DEPTH).setScale(scale * leaf.shown).setAlpha(Math.min(1, leaf.shown));
+        it.setPosition(p.x + dx, p.y - top - dy - this.lift).setDepth(ICON_DEPTH).setScale(scale * leaf.shown).setAlpha(Math.min(1, leaf.shown));
       });
       return image.setFrame(frame);
     };
@@ -229,6 +249,14 @@ export class RunDoors {
       ? [icon(GAINS, `g${gain[0]}`, -3, 19, 1), icon(KINDS, kind, 13, 9, KIND_SCALE), ...(node.fine ? [icon(GAINS, `g${FINE}`, -16, 29, 0.6)] : [])]
       : [icon(KINDS, kind, 0, 16, KIND_SCALE * 1.4)];
     return Object.assign(leaf, { strips: [pool, ...door, slit], icons });
+  }
+
+  /** 그림의 흔들림: 반 픽셀이 바뀔 때만 다시 놓는다(한 번 오가는 데 여덟 번) */
+  private sway() {
+    const step = Math.round(this.bob.v * BOB_PX * 2) / 2;
+    if (step === this.lift) return;
+    this.lift = step;
+    for (const leaf of this.leaves) for (const icon of leaf.icons) this.fx.redo(icon);
   }
 
   private lay(leaf: Leaf) {
@@ -243,7 +271,7 @@ export class RunDoors {
     for (const leaf of this.leaves) {
       const p = this.fx.ground(leaf.at[0] + 0.5, leaf.at[1] + 0.5);
       const dx = Math.abs(wx - p.x);
-      if (dx > TAP_X || wy > p.y + 10 || wy < p.y - doorOf(leaf.node.kind).top - 38 || dx >= near) continue;
+      if (dx > TAP_X || wy > p.y + 10 || wy < p.y - leaf.top - 38 || dx >= near) continue;
       best = leaf;
       near = dx;
     }
@@ -255,10 +283,10 @@ export class RunDoors {
     const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
     for (const leaf of this.leaves) {
       const p = this.fx.ground(leaf.at[0] + 0.5, leaf.at[1] + 0.5);
-      const { w, top } = doorOf(leaf.node.kind);
+      const { w } = doorOf(leaf.node.kind);
       box.left = Math.min(box.left, p.x - w / 2);
       box.right = Math.max(box.right, p.x + w / 2);
-      box.top = Math.min(box.top, p.y - top - 38);
+      box.top = Math.min(box.top, p.y - leaf.top - 38);
       box.bottom = Math.max(box.bottom, p.y + 14);
     }
     return box;

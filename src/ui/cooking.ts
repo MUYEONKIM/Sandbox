@@ -61,7 +61,6 @@ export class CookWindow {
     const modal = new Modal(this.root, 'cook-window', place === 'campfire' ? '굽기' : '요리').help('cooking');
     this.modal = modal;
     this.body = element('cook-body', modal.box);
-    modal.button('닫기', () => undefined);
     modal.whenClosed(() => {
       this.modal = null;
       this.body = null;

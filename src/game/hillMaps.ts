@@ -1,3 +1,4 @@
+import { gridToWorld } from '../iso';
 import type { GlowLookId } from '../art/glow';
 import type { HillLookId } from '../art/hillLook';
 import type { Leaf } from '../art/mapleLeaf';
@@ -490,9 +491,26 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 덮개를 연 등잔, 끈 등잔
   if (run?.hunt) city.push(run.hunt.turned);
   if (run?.worms) city.push(run.worms.turned);
+  // 줄지어 걷는 그림자, 실눈을 뜬 개, 접시에 얹힌 추
+  if (run?.march) city.push('ruin/hl-marchers');
+  if (run?.doze) city.push(run.doze.awake, 'land/hl-dog-ear');
+  if (run?.scale) city.push('ruin/hl-weights', 'ruin/hl-weight');
+  if (run?.fuse || run?.plug || run?.vents || run?.plume) city.push('ruin/va-smoke');
+  if (run?.plume) city.push('ruin/va-raft');
+  if (run?.fuse) city.push(run.fuse.turned, 'ruin/va-ball');
+  if (run?.plug) city.push(run.plug.shut);
+  if (run?.vents) city.push(run.vents.turned, 'land/va-chest', 'land/va-chest-open', 'ruin/va-boulder');
+  // 시위를 건 쇠뇌와 깨진 얼음 턱, 새끼 용과 금 간 알, 서리가 걷힌 얼음 덩이
+  if (run?.ballista) city.push(run.ballista.drawn, run.ballista.spent, run.ballista.wall.low);
+  if (run?.hatch) city.push('ruin/dr-hatchling', 'ruin/dr-egg-crack', 'ruin/dr-shards');
+  if (run?.frost) city.push('ruin/dr-clear');
+  if (run?.hatch || run?.frost) city.push('land/dr-chest', 'land/dr-chest-open');
   // 동굴 벽의 그림과 먼 돌기둥
   const cave = outland?.still?.cave;
   if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));
+  // 성 안의 벽에 붙는 것과 샹들리에
+  const hall = outland?.still?.hall;
+  if (hall) city.push(...hall.marks.map(([, name]) => name), ...(hall.lamps ?? []).map(([name]) => name));
   const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
@@ -553,6 +571,14 @@ export function exitCells({ rows }: Pick<HillMap, 'rows'>, { side, from, width }
 }
 
 /** 이 맵의 먼 불빛을 등 빛 목록(lights.ts enter)에 넣을 꼴로 준다. */
-export function hillGlows(id: string): { sprite: string; x: number; y: number }[] {
-  return isHillMap(id) ? (hillMap(id).farLights ?? []).map(([x, y]) => ({ sprite: 'glow/far', x, y })) : [];
+export function hillGlows(id: string): { sprite: string; x: number; y: number; at?: () => { x: number; y: number } | null }[] {
+  if (!isHillMap(id)) return [];
+  const { farLights = [], props = [] } = hillMap(id);
+  // 불이 앞면(그림의 왼쪽 아래)에만 있는 물건: 그 면이 보이는 방향에서만 켠다.
+  const faces = props.flatMap(({ sprite, x, y, d }) => {
+    const lamp = FACE_LIGHTS[sprite];
+    return lamp ? [{ sprite: lamp[0], x, y, at: () => (gridToWorld(x, y + d).y > gridToWorld(x, y).y ? gridToWorld(x + lamp[1], y + lamp[2]) : null) }] : [];
+  });
+  return [...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
 }
+const FACE_LIGHTS: Readonly<Record<string, readonly [glow: string, x: number, y: number] | undefined>> = { 'land/va-oven': ['glow/mouth', 0.8, 1.8], 'land/va-ashhut': ['glow/pane', 3.3, 2.8] };

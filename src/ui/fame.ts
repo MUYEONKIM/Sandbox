@@ -2,10 +2,9 @@ import { formatNumber } from '../game/level';
 import { goldText } from '../game/gold';
 import type { FameKind, FameRow } from '../net/session';
 import { element } from './dom';
-import { byInput } from './touch';
 import { sound } from '../sound/engine';
 import { paintTitleChip } from './title/chip';
-import { helpButton } from './help';
+import { windowHead } from './windowHead';
 
 type LoadFame = (kind: FameKind) => Promise<{ rows: FameRow[]; me: FameRow | null } | null>;
 
@@ -76,8 +75,7 @@ export class FameWindow {
     this.root = element('office fame', parent);
     this.root.hidden = true;
 
-    element('office-title', this.root).textContent = '명예의 전당';
-    helpButton(this.root, 'fame');
+    windowHead(this.root, '명예의 전당', 'fame', () => this.close());
     const tabs = element('board-tabs', this.root);
     for (const [kind, label] of FAME_TABS) {
       const button = element('board-tab', tabs, 'button') as HTMLButtonElement;
@@ -87,11 +85,6 @@ export class FameWindow {
       this.tabButtons.set(kind, button);
     }
     this.list = element('rank-list', this.root);
-
-    const close = element('office-close', this.root, 'button') as HTMLButtonElement;
-    close.type = 'button';
-    close.textContent = byInput('나가기 (Esc)', '나가기');
-    close.addEventListener('click', () => this.close());
   }
 
   get isOpen() {

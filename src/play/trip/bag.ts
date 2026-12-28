@@ -122,7 +122,7 @@ export function bagPage(el: HTMLElement, o: BagOptions): BagPage {
     if (busy) return;
     play('ui_click');
     asking = true;
-    $('.acts').innerHTML = `<div class="sure">${up ? `<span class="to">${sealOf(g.grade, 'small')}${ink('tick')}${sealOf(Art.seals[g.level + 1], 'small')}</span>` : ''}<span class="price">${markOf('melt')}<b>${up ? `−${g.cost}` : `+${g.scrap}`}</b></span>${button('main yes', 0, up ? '올리기' : '녹이기')}${button('no', 3, '그만')}</div>`;
+    $('.acts').innerHTML = `<div class="sure">${up ? `<span class="to">${sealOf(g.grade, 'small')}${ink('tick')}${sealOf(Art.grades[g.level + 1], 'small')}</span>` : ''}<span class="price">${markOf('melt')}<b>${up ? `−${g.cost}` : `+${g.scrap}`}</b></span>${button('main yes', 0, up ? '올리기' : '녹이기')}${button('no', 3, '그만')}</div>`;
     $<HTMLButtonElement>('.yes').onclick = () => void (up ? raise(g) : melt(g));
     $<HTMLButtonElement>('.no').onclick = () => cancel();
     $<HTMLButtonElement>('.yes').focus({ preventScroll: true });

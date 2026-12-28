@@ -244,7 +244,6 @@ export class CoopWindow extends PurchaseWindow {
       },
       true,
     );
-    modal.button('닫기', () => undefined);
     modal.whenClosed(() => {
       map.destroy();
       this.render();
