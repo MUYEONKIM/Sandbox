@@ -8041,7 +8041,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         void this.readyPlain()
           .then(async (plain) => {
             // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
-            const road = this.readyRoad().then((r) => r.gate(), () => null);
+            const road = this.readyRoad().then((r) => r.gate());
             if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(TRIP_GATE.spot);
           })
           .finally(() => (coming = false));
