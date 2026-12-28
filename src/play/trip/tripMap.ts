@@ -24,6 +24,8 @@ export interface TripMapOptions {
   at?: string;
 }
 export interface TripMap {
+  /** 지도 위에 물건 하나를 놓는다(초대장). 풍경이 펼쳐지면 그 아래에 깔린다 */
+  lay(el: HTMLElement): void;
   destroy(): void;
 }
 
@@ -431,7 +433,7 @@ export function tripMap(root: ShadowRoot, { lands, view, pick, at }: TripMapOpti
     app.remove();
     style.remove();
   }
-  return { destroy };
+  return { lay: (el) => app.append(el), destroy };
 }
 
 /** 그림을 그림자로 쓰는 CSS. 그림이 없으면 null */

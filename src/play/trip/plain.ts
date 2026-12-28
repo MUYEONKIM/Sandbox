@@ -1,11 +1,12 @@
 import type { PlainBook, PlainMapId, PlainMe, PlainPlace, PlainRegion, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
-import { roadHelp, type HelpId } from '../../ui/helpText';
+import { helpLetters, roadHelp, type HelpId } from '../../ui/helpText';
 import { ink, INK_ART } from './ink';
-import { GLYPH, load, src, tripKit } from './kit';
+import { GLYPH, pictured, load, src, tripKit } from './kit';
 import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
+import { lettersScreen, mailOn } from './letters';
 import { heroScreen, type HeroScreen } from './heroes';
 import type { HeroBook } from '../../net/run';
 import { runBack } from './runBack';
@@ -80,6 +81,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
   let screen: TripScreen | HeroScreen | null = null;
   let map: TripMap | null = null;
   let last: string | undefined;
+  let reading: ReturnType<typeof lettersScreen> | null = null;
   const back = shell.button('돌아가기', '돌아가기', () => {
     if (!(screen && 'back' in screen && screen.back())) places();
   });
@@ -121,6 +123,22 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
     screen = old;
     old.open();
   };
+  /** 가진 초대장을 지도 한쪽에 놓는다. 열고 돌아오면 남은 만큼 다시 놓는다 */
+  const mail = async (on: TripMap) => {
+    const mine = await heroes?.book;
+    helpLetters(!!mine?.draw);
+    if (!mine || on !== map || !shell.modal.isOpen) return;
+    const el = mailOn(mine, () => {
+      sound.play('ui_click');
+      const letters = lettersScreen(shell.root, viewOf(book), mine, () => {
+        reading = null;
+        el?.remove();
+        if (shell.modal.isOpen) void mail(on);
+      });
+      reading = letters;
+    });
+    if (el) on.lay(el);
+  };
   const places = () => {
     clear();
     map?.destroy();
@@ -135,9 +153,11 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
         void crew(landOf(id));
       },
     });
+    void mail(map);
   };
   shell.whenClosed(() => {
     clear();
+    reading?.close();
     map?.destroy();
   });
   if (lands.length) places();
@@ -237,7 +257,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
   /** 고를 것 한 줄: 불씨와 글(camp.css) */
   const lit = (v: string, text: string, off = false) => `<button class="ember" data-v="${v}" ${off ? 'disabled' : ''}><i class="seed"></i><span>${text}</span></button>`;
   const MIST = '<i class="mist"></i>';
-  const seat = (id: string, at: string) => `<div class="sit ${at}" data-id="${id}"><img src="${src(`sit-${id}`)}" alt="" draggable="false"></div>`;
+  const seat = (id: string, at: string) => `<div class="sit ${at}" data-id="${id}">${pictured(id) ? `<img src="${src(`sit-${id}`)}" alt="" draggable="false">` : ''}</div>`;
   /** 앉은 그림은 다 읽힌 뒤에만 보인다. 못 읽으면 자리를 비운다 */
   const seated = () => {
     for (const img of screen.querySelectorAll<HTMLImageElement>('.sit img')) {

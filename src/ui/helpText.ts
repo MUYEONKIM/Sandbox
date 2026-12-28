@@ -739,8 +739,13 @@ const FOUR: Readonly<Record<string, readonly string[]>> = {
 let four = false;
 /** 하고 있는 판이 네 기술인지(play/trip/journey.ts가 알린다) */
 export const helpFour = (on: boolean) => void (four = on);
+const LETTERS = '초대장: 군주를 이기면 얻을 때가 있습니다. 지도에 놓인 편지를 열면 만난 지역 동료 한 사람의 조각이 하나 나옵니다. SSR 이상으로 시작한 동료를 만난 뒤에는 열 장 안에 SSR 이상인 동료의 조각이 한 번 나옵니다.';
+let letters = false;
+/** 서버에 초대장이 켜져 있는지(play/trip/plain.ts가 알린다) */
+export const helpLetters = (on: boolean) => void (letters = on);
 export const helpOf = (id: HelpId): HelpText => {
   const text = HELP_TEXT[id];
+  if (letters && id === 'plains') return { ...text, lines: [...text.lines, LETTERS] };
   if (!four || !id.startsWith('cross')) return text;
   return { ...text, lines: text.lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]) };
 };

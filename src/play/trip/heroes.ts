@@ -4,9 +4,10 @@ import { TripError } from '../../net/trip';
 import type { SfxKey } from '../../sound/catalog';
 import { sound } from '../../sound/engine';
 import type { TripSkill } from '../../game/tripRules';
+import { TRIP_ART as Art } from './art';
 import { bagPage, gearPic, readGear, wornBy, type BagPage, type GearStore } from './bag';
 import { ink } from './ink';
-import { load, markOf, numbersOf, sealOf, src, tripKit, word } from './kit';
+import { load, markOf, numbersOf, sealOf, src, titled, tripKit, word } from './kit';
 import { paint, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
 import css from './heroes.css?inline';
@@ -28,11 +29,17 @@ export interface HeroScreenOptions {
   two?: readonly string[];
   /** 떠난다(거절은 TripError) */
   leave(two: readonly string[], food: string | null): Promise<void>;
+  /** 쉼터의 동료 바꾸기: 이 사람들 가운데 둘만 고른다. 도시락과 한 사람 화면은 없다 */
+  swap?: readonly string[];
   /** 첫 화면인지, 한 사람을 보고 있는지가 바뀌었다 */
   onPlace?(at: 'team' | 'soul'): void;
 }
 
 const TWO_KEY = 'trip-two';
+/** 함께 떠난 사람들(최근 차례). 사람이 많을 때 얼굴 줄의 앞에 선다 */
+const LATE_KEY = 'trip-late';
+/** 이보다 많으면 최근에 함께 간 사람이 앞에 서고, 모두를 펼치는 단추가 나온다 */
+const MANY = 6;
 const ERRORS: Record<string, string> = {
   off: '지금은 떠날 수 없습니다.',
   'player is down': '쓰러져 있습니다.',
@@ -70,16 +77,34 @@ const TRAITS: Record<string, (n: number) => string> = {
   burnBreak: (n) => `불붙은 적 ${word('brk', `+${n}`)}`,
   extraBurn: (n) => `붙이는 불 ${word('burn', `+${n}`)}`,
   extraBoost: (n) => `공격 보정 ${word('boost', `+${n}`)}`,
-  extraSummon: (n) => `부른 새 ${word('hit', `+${n}`)}`,
+  extraSummon: (n) => `부른 것 ${word('hit', `+${n}`)}`,
   diagnose: (n) => `위급한 사람 ${word('heal', `×${n / 100}`)}`,
   overflow: () => `넘친 회복만큼 ${word('guard', '')}`,
+  extraCounter: (n) => `반격 ${word('counter', `+${n}`)}`,
+  extraDrain: (n) => `흡수 ${word('drain', `+${n}%`)}`,
+  extraShield: (n) => `주는 방패 ${word('guard', `+${n}`)}`,
+  extraHeal: (n) => `주는 회복 ${word('heal', `+${n}`)}`,
+  healShield: (n) => `회복할 때 ${word('guard', `+${n}`)}`,
+  lowShield: (n) => `체력 절반 이하, 방어 ${word('guard', `+${n}`)}`,
+  lead: (n) => `맨 먼저 때리면 ${word('brk', `+${n}`)}`,
+  breakDmg: (n) => `끊는 기술 ${word('hit', `+${n}`)}`,
+  delayDamage: (n) => `미루는 기술 ${word('hit', `+${n}`)}`,
+  single: (n) => `한 명을 노린 기술 ${word('hit', `+${n}`)}`,
+  skillDmg: (n) => `스킬 ${word('hit', `+${n}`)}`,
+  tide: (n) => `둘째와 셋째 차례 ${word('hit', `+${n}`)}`,
+  slowTide: (n) => `셋째와 다섯째 차례 ${word('hit', `+${n}`)}`,
+  sketch: () => `앞사람의 타격을 밑그림으로 ${word('trace', '')}`,
+  clearSap: () => `회복할 때 ${word('sap', '')} 털기`,
+  clearSand: () => '회복할 때 모래 털기',
+  clearWet: () => '회복할 때 젖음 털기',
+  reclaim: () => '적의 흡혈 절반',
   extraPack: (n) => `쉼터 소모품 <b>+${n}</b>`,
   extraDoor: (n) => `갈림길 문 <b>+${n}</b>`,
 };
 
 export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroScreen {
   const { R, book } = options;
-  const { name, face, stand, setMood } = tripKit(R);
+  const { name, short, face, stand, setMood } = tripKit(R, (id) => book.roster[id]?.name);
   const app = document.createElement('div');
   app.id = 'app';
   app.className = 'heroes';
@@ -108,16 +133,18 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       () => undefined,
     );
   loadFoodIcons();
-  void readLunch();
-  const people = R.rules.crew.filter((id) => book.roster[id]);
-  const saved = (): string[] => {
+  if (!options.swap) void readLunch();
+  const saved = (key = TWO_KEY): string[] => {
     try {
-      const v: unknown = JSON.parse(localStorage.getItem(TWO_KEY) ?? '[]');
+      const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
       return Array.isArray(v) ? v : [];
     } catch {
       return [];
     }
   };
+  /** 온 사람들. 여섯까지는 늘 같은 차례이고, 더 많으면 지금 고른 둘과 최근에 함께 간 사람이 앞에 선다. 화면을 연 동안에는 차례가 바뀌지 않는다 */
+  const met = [...new Set([...R.rules.crew, ...Art.folk])].filter((id) => book.roster[id] && (!options.swap || options.swap.includes(id)));
+  const people = met.length > MANY ? [...new Set([...(options.two?.length === 2 ? options.two : saved()), ...saved(LATE_KEY), ...met])].filter((id) => met.includes(id)) : met;
   /** 바꾼 편성은 book에 남아, 지도에 다녀와도 그대로다 */
   const keep = (roster: HeroRoster) => void (book.roster = roster);
   /** 서 있는 둘의 자리. 바꿔도 남은 사람은 제자리에 있다 */
@@ -130,13 +157,14 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
 
   // ── 함께 갈 둘 ──
   const seal = (id: string) => (book.roster[id].grade ? sealOf(book.roster[id].grade, 'small') : '');
-  const plate = (id: string, n: number) => `${stand(id)}<b class="nm">${ink('stroke', n, '--c:var(--blood)')}<span>${name(id)}</span>${seal(id)}</b>`;
+  const plate = (id: string, n: number) => `${stand(id)}<b class="nm">${ink('stroke', n, '--c:var(--blood)')}<span>${titled(name(id))}</span>${seal(id)}</b>`;
+  const mug = (id: string, n: number) => `<button type="button" class="mug" data-id="${id}" aria-pressed="false" aria-label="${name(id)}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${short(id)}</span></button>`;
   function team() {
     app.dataset.at = 'team';
     options.onPlace?.('team');
-    screen.innerHTML = `<section class="team"><h1>동료 원정</h1><div class="stage"><button type="button" class="fig f0"></button><button type="button" class="fig me" data-id="me" data-tone="me" aria-label="나">${stand('me')}<b class="nm">${ink('stroke', 2, '--c:var(--umber)')}<span>나</span></b></button><button type="button" class="fig f1"></button></div>
-      <div class="deck">${ink('pool', 0, '', 'floor')}<div class="row" role="group" aria-label="동료">${people.map((id, n) => `<button type="button" class="mug" data-id="${id}" aria-pressed="false" aria-label="${name(id)}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${name(id)}</span></button>`).join('')}</div>
-      <div class="leave"><p class="rec" role="status"></p><button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">떠나기</button></div></div></section>`;
+    screen.innerHTML = `<section class="team"><h1>${options.swap ? '동료 바꾸기' : '동료 원정'}</h1><div class="stage"><button type="button" class="fig f0"></button><button type="button" class="fig me" data-id="me" data-tone="me" aria-label="나">${stand('me')}<b class="nm">${ink('stroke', 2, '--c:var(--umber)')}<span>나</span></b></button><button type="button" class="fig f1"></button></div>
+      <div class="deck">${ink('pool', 0, '', 'floor')}<div class="row" role="group" aria-label="동료">${people.map(mug).join('')}</div>
+      <div class="leave"><p class="rec" role="status"></p>${met.length > MANY ? '<button type="button" class="every" aria-expanded="false">모두</button>' : ''}<button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">${options.swap ? '바꾸기' : '떠나기'}</button></div></div></section>`;
     const row = $('.row');
     row.scrollLeft = rowAt;
     row.addEventListener('scroll', () => (rowAt = row.scrollLeft), { passive: true });
@@ -147,9 +175,11 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       row.scrollLeft += e.deltaY;
     });
     for (const b of $$<HTMLButtonElement>('.mug')) b.onclick = () => choose(b.dataset.id!);
-    for (const b of $$<HTMLButtonElement>('.fig')) b.onclick = () => b.dataset.id && soul(b.dataset.id);
+    for (const b of $$<HTMLButtonElement>('.fig')) b.onclick = () => b.dataset.id && !options.swap && soul(b.dataset.id);
     $<HTMLButtonElement>('.go').onclick = () => void go();
-    $<HTMLButtonElement>('.lunch').onclick = () => spreadLunch(!screen.querySelector('.dishes'));
+    $<HTMLButtonElement>('.lunch').onclick = () => spreadLunch(!screen.querySelector('.dishes:not(.all)'));
+    const every = screen.querySelector<HTMLButtonElement>('.every');
+    if (every) every.onclick = () => spreadAll(!screen.querySelector('.dishes.all'));
     drawLunch();
     drawPair();
     rise($('.floor'), 300);
@@ -222,9 +252,29 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     b.append(at);
     if (came) stamp(at, 240);
   }
+  /** 펼친 천(요리나 모든 사람)을 걷는다 */
+  function fold() {
+    screen.querySelector('.dishes')?.remove();
+    for (const b of $$('.leave [aria-expanded]')) b.setAttribute('aria-expanded', 'false');
+  }
+  /** 모든 사람을 한 장의 천에 펼친다. 고르는 동안 열려 있다 */
+  function spreadAll(on: boolean) {
+    play('ui_tab');
+    fold();
+    if (!on) return;
+    $('.every').setAttribute('aria-expanded', 'true');
+    const el = document.createElement('div');
+    el.className = 'dishes cloth all';
+    el.innerHTML = `<div class="plates" role="group" aria-label="모든 동료">${met.map(mug).join('')}</div>`;
+    for (const b of el.querySelectorAll<HTMLButtonElement>('.mug')) b.onclick = () => choose(b.dataset.id!);
+    $('.team').append(el);
+    drawPair();
+    paint(el, 220);
+    el.querySelector<HTMLButtonElement>('.mug')?.focus({ preventScroll: true });
+  }
   function spreadLunch(on: boolean) {
     play('ui_tab');
-    screen.querySelector('.dishes')?.remove();
+    fold();
     const b = $<HTMLButtonElement>('.lunch');
     b.setAttribute('aria-expanded', String(on));
     if (!on || !dishes) return;
@@ -253,6 +303,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     play('ui_click');
     try {
       localStorage.setItem(TWO_KEY, JSON.stringify(two));
+      localStorage.setItem(LATE_KEY, JSON.stringify([...new Set([...two, ...saved(LATE_KEY)])].slice(0, MANY)));
     } catch {
       // 저장소를 못 쓰면 고른 것을 기억하지 않는다
     }
@@ -300,7 +351,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     const h = book.roster[id];
     screen.innerHTML = `<section class="soul" data-tone="${id}"><div class="body">${stand(id)}</div><div class="wash" aria-hidden="true">${ink('pool')}</div>
       <div class="worn">${GEAR.map(({ slot, label }, n) => `<button type="button" class="thing" data-slot="${slot}" aria-label="${label}" aria-pressed="false">${ink('face', n, '', 'bed')}<span></span></button>`).join('')}</div>
-      <div class="bag" hidden></div><div class="page"><header><div class="who-is"><h2 class="nm">${ink('stroke', 1, '--c:var(--blood)')}<span>${name(id)}</span></h2><div class="hearts" ${id === 'me' ? 'hidden' : ''} role="img" aria-label="하트 ${h.hearts}">${[0, 1, 2, 3].map((n) => `<span class="${n < h.hearts ? 'on' : ''}">♥</span>`).join('')}</div></div><div class="rank"></div></header>
+      <div class="bag" hidden></div><div class="page"><header><div class="who-is"><h2 class="nm">${ink('stroke', 1, '--c:var(--blood)')}<span>${titled(name(id))}</span></h2><div class="hearts" ${id === 'me' ? 'hidden' : ''} role="img" aria-label="하트 ${h.hearts}">${[0, 1, 2, 3].map((n) => `<span class="${n < h.hearts ? 'on' : ''}">♥</span>`).join('')}</div></div><div class="rank"></div></header>
       <div class="belt"><div class="strap" aria-hidden="true"></div><div class="loops"></div><div class="told"></div></div>
       <ul class="traits"></ul><p class="rec" role="status"></p></div>
       <button type="button" class="turn prev" aria-label="앞 사람">${ink('tick')}${ink('tick')}</button><button type="button" class="turn next" aria-label="다음 사람">${ink('tick')}${ink('tick')}</button></section>`;
@@ -364,8 +415,8 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   function drawTraits() {
     $('.traits').innerHTML = book.roster[who].traits
       .map((id) => {
-        const [key, n] = Object.entries(move(id).effect)[0] as [string, number];
-        return `<li><b>${move(id).name}</b><span>${TRAITS[key]?.(n) ?? ''}</span></li>`;
+        const all = (Object.entries(move(id).effect) as [string, number][]).map(([key, n]) => TRAITS[key]?.(n)).filter(Boolean);
+        return `<li><b>${move(id).name}</b><span>${all.join(', ')}</span></li>`;
       })
       .join('');
   }
@@ -500,7 +551,13 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
 
   // ── 자판과 뒤로 ──
   const back = () => {
-    if (screen.querySelector('.dishes')) return spreadLunch(false), true;
+    if (screen.querySelector('.dishes')) {
+      const last = $('.leave [aria-expanded=true]');
+      play('ui_tab');
+      fold();
+      last.focus({ preventScroll: true });
+      return true;
+    }
     if (app.dataset.at === 'team') return false;
     if (bag) {
       if (bag.back()) return true;
@@ -541,7 +598,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (!by) return;
       if (app.dataset.at === 'soul') return void $<HTMLButtonElement>(by > 0 ? '.next' : '.prev').click();
-      const mugs = $$('.mug');
+      const mugs = $$(screen.querySelector('.dishes.all') ? '.all .mug' : '.row .mug');
       const at = mugs.indexOf(root.activeElement as HTMLElement);
       const to = mugs[at < 0 ? (by > 0 ? 0 : mugs.length - 1) : (at + by + mugs.length) % mugs.length];
       to.focus({ preventScroll: true });

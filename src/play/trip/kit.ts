@@ -1,5 +1,6 @@
 import { assetUrl } from '../../assetUrl';
 import { TRIP_ART as Art } from './art';
+import { folkMark } from './folk';
 import { ink } from './ink';
 import type { TripRun } from './run';
 import type { TripSkill } from '../../game/tripRules';
@@ -9,9 +10,12 @@ import type { TripSkill } from '../../game/tripRules';
 export const maskAt = (i: number, cols: number, rows: number) => `--p:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
 /** 작은 표식(states.webp). 색은 글씨 색을 따른다 */
 const G = (i: number) => `<i class="g" style="${maskAt(i, 5, 6)}" aria-hidden="true"></i>`;
-export const GLYPH: Record<string, string> = Object.fromEntries([...Object.entries(Art.states).map(([k, i]) => [k, G(i)]), ...Object.entries(Art.lights).map(([k, i]) => [k, `<i class="g lt" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.storms).map(([k, i]) => [k, `<i class="g ct" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.signs).map(([k, i]) => [k, `<i class="g sn" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.echoes).map(([k, i]) => [k, `<i class="g cv-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...['taunt', 'counter', 'delay', 'summon', 'drain', 'convert'].map((k) => [k, `<i class="g mr" style="${maskAt(Art.more[k], 6, 9)}" aria-hidden="true"></i>`])]);
+export const GLYPH: Record<string, string> = Object.fromEntries([...Object.entries(Art.states).map(([k, i]) => [k, G(i)]), ...Object.entries(Art.lights).map(([k, i]) => [k, `<i class="g lt" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.storms).map(([k, i]) => [k, `<i class="g ct" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.signs).map(([k, i]) => [k, `<i class="g sn" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.echoes).map(([k, i]) => [k, `<i class="g cv-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries({ taunt: 'taunt', counter: 'counter', delay: 'delay', summon: 'summon', drain: 'drain', convert: 'convert', trace: 'orderup', recall: 'closing', cool: 'icecup' }).map(([k, at]) => [k, `<i class="g mr" style="${maskAt(Art.more[at], 6, 9)}" aria-hidden="true"></i>`])]);
 /** 기술, 물건, 장비 자리의 붓 표식 */
-export const markOf = (id: string) => (id in Art.icons || !(id in Art.more) ? `<i class="ic" style="${maskAt(Art.icons[id] ?? 0, 6, 6)}"></i>` : `<i class="ic mr" style="${maskAt(Art.more[id], 6, 9)}"></i>`);
+export const markOf = (skill: string) => {
+  const id = folkMark(skill);
+  return id in Art.icons || !(id in Art.more) ? `<i class="ic" style="${maskAt(Art.icons[id] ?? 0, 6, 6)}"></i>` : `<i class="ic mr" style="${maskAt(Art.more[id], 6, 9)}"></i>`;
+};
 
 /** 전투의 명령 넷. 사람마다 기술 셋이 앞의 셋에 하나씩 맞는다 */
 export const COMMANDS = ['공격', '스킬', '방어', '아이템'];
@@ -48,9 +52,23 @@ export type Hp = { hp: number; max: number };
 
 export const src = (name: string) => assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${name}.webp`);
 
-/** 그림을 읽는다(한 번 읽은 것은 다시 읽지 않는다) */
+/** '덫 치우는 자 도담'에서 도담. 아직 하는 일만 아는 사람은 그대로 */
+export const called = (full: string) => {
+  const last = full.split(' ').at(-1)!;
+  return /^자$|길잡이$/.test(last) ? full : last;
+};
+/** 크게 쓰는 이름: 하는 일은 작게 위에, 이름은 크게 아래에 */
+export const titled = (full: string) => {
+  const last = called(full);
+  return last === full ? full : `<small class="job">${full.slice(0, -last.length - 1)}</small>${last}`;
+};
+/** 그 사람의 그림이 있는지 */
+export const pictured = (id: string) => !Art.undrawn.includes(id);
+const MISSING = new Set(Art.undrawn.flatMap((id) => [id, `mood-${id}`, `${id}-great`, `sit-${id}`]));
+/** 그림을 읽는다(한 번 읽은 것은 다시 읽지 않는다). 아직 없는 사람의 그림은 부르지 않는다 */
 const loaded = new Map<string, Promise<void>>();
 export const load = (n: string) => {
+  if (MISSING.has(n)) return Promise.resolve();
   let p = loaded.get(n);
   if (!p) {
     p = new Promise<void>((r) => {
@@ -98,13 +116,16 @@ export function numbersOf(k: Partial<TripSkill>, dmg = k.dmg, hit = 'hit') {
   if (k.delay) add('delay', '');
   if (k.drain) add('drain', `${k.drain}%`);
   if (k.convert) add('convert', `${k.convert}%`);
+  if (k.trace) add('trace', `${k.trace}%`);
+  if (k.recall) add('recall', '');
+  if (k.cool) add('cool', k.cool);
   return { all: k.to === 'foes' || k.to === 'allies' ? '<span class="w">모두</span>' : '', main: out.shift() ?? '', rest: out.join('') };
 }
 
 export type TripKit = ReturnType<typeof tripKit>;
-export function tripKit(R: TripRun) {
-  const CREW = R.rules.crew;
-  const name = (id: string) => R.rules.heroes[id].name;
+/** names: 판의 규칙에 없는 사람의 이름(떠나기 전의 편성) */
+export function tripKit(R: TripRun, names?: (id: string) => string | undefined) {
+  const name = (id: string) => names?.(id) ?? R.rules.heroes[id]?.name ?? '';
   const icon = markOf;
   const giftIcon = (id: string) => {
     const g = R.gift(id);
@@ -112,10 +133,16 @@ export function tripKit(R: TripRun) {
   };
   const itemIcon = (id: string) => `<i class="ic st" style="${maskAt(Art.states[id] ?? Art.states.salve, 5, 6)}"></i>`;
   /** mood: 0 보통, 1 웃음, 2 힘듦. 나는 전투 아래 칸과 같은 그림에서 머리만 보인다 */
-  const face = (id: string, mood = 0) => (id === 'me' ? `<i class="face me" style="background-image:url(${src('me')})"></i>` : `<i class="face" data-tone="${id}" style="${cell(CREW.indexOf(id) + mood * 6, 6, 3)}"></i>`);
-  const stand = (id: string, mood = '') => `<div class="pt" data-id="${id}"><img src="${src(id)}" alt="" draggable="false">${id === 'me' ? '' : `<i class="mood" ${mood ? `data-mood="${mood}" style="background-image:url(${src(`mood-${id}`)})"` : ''}></i>`}</div>`;
+  const face = (id: string, mood = 0) => {
+    if (id === 'me') return `<i class="face me" style="background-image:url(${src('me')})"></i>`;
+    if (!pictured(id)) return `<i class="face bare" data-tone="${id}">${called(name(id)).slice(0, 1)}</i>`;
+    const at = Art.crew.indexOf(id);
+    return at < 0 ? `<i class="face folk" data-tone="${id}" style="${cell(Art.folk.indexOf(id) + mood * 14, 14, 3)}"></i>` : `<i class="face" data-tone="${id}" style="${cell(at + mood * 6, 6, 3)}"></i>`;
+  };
+  const stand = (id: string, mood = '') => !pictured(id) ? `<div class="pt bare" data-id="${id}"></div>` : `<div class="pt" data-id="${id}"><img src="${src(id)}" alt="" draggable="false">${id === 'me' ? '' : `<i class="mood" ${mood ? `data-mood="${mood}" style="background-image:url(${src(`mood-${id}`)})"` : ''}></i>`}</div>`;
   /** 얼굴이 크게 보이는 칸의 그림. 머리 높이는 CSS의 --hh */
   const bust = (id: string) => {
+    if (!pictured(id)) return `<span class="bust bare" data-tone="${id}"></span>`;
     const [x, top, chin] = HEADS[id] ?? HEADS.doctor;
     const k = 1 / ((chin - top) * 1.5);
     return `<span class="bust" style="--w:calc(var(--hh) * ${k.toFixed(3)});--x:${(x * 100).toFixed(1)}%;--y:${((top / (chin - top)) * -1).toFixed(3)}">${stand(id)}</span>`;
@@ -144,5 +171,6 @@ export function tripKit(R: TripRun) {
 
   const box = (id: string, text: string, opts: readonly string[]) => `<div class="box">${ink('pool', 0, '', 'floor')}<b class="nm">${ink('stroke', 1)}<span>${name(id)}</span></b><p>${text}</p>${opts.length ? `<div class="opts">${opts.map((t, i) => `<button class="br" data-v="${i}">${ink('stroke', i * 2 + 3)}<span>${t}</span></button>`).join('')}</div>` : ''}</div>`;
 
-  return { name, icon, giftIcon, itemIcon, face, stand, bust, setMood, low, bar, words, numbers, box };
+  const short = (id: string) => called(name(id));
+  return { name, short, icon, giftIcon, itemIcon, face, stand, bust, setMood, low, bar, words, numbers, box };
 }

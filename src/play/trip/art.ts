@@ -171,6 +171,12 @@ export const TRIP_ART = {
   } as Record<string, number>,
   /** gear-32.png, gear-96.png(8×7)의 지역 차례. 지역마다 무기 둘, 옷 둘 */
   gear: ['plain', 'forest', 'marsh', 'cliff', 'prism', 'cloud', 'star', 'bone', 'cave', 'abyss', 'dragon', 'volcano', 'hell', 'castle'],
+  /** 마을의 여섯: faces.webp(6×3)의 세로줄 차례 */
+  crew: ['barista', 'smith', 'doctor', 'stargazer', 'explorer', 'chef'],
+  /** 지역의 열넷: faces-folk.webp(14×3)의 세로줄 차례 */
+  folk: ['shepherd', 'trapper', 'lamplighter', 'watcher', 'mirrorkeeper', 'rosekeeper', 'ringsmith', 'duneguide', 'cavepainter', 'letterdiver', 'eggkeeper', 'glassblower', 'gatekeeper', 'namekeeper'],
+  /** 그림이 아직 없는 사람. 화면에는 이름만 나오고 파일도 부르지 않는다. <id>, mood-<id>, <id>-great, sit-<id>.webp와 faces-folk의 칸을 넣으면 여기서 지운다 */
+  undrawn: ['shepherd', 'trapper', 'lamplighter', 'watcher', 'mirrorkeeper', 'rosekeeper', 'ringsmith', 'duneguide', 'cavepainter', 'letterdiver', 'eggkeeper', 'glassblower', 'gatekeeper', 'namekeeper'],
   /** seals.webp(3×2)의 칸: 등급의 봉인 */
   seals: ['R', 'SR', 'SSR', 'UR', 'UIR', 'SPR'],
   iconCols: 6,

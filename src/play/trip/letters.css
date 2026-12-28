@@ -1,0 +1,51 @@
+/* 초대장(letters.ts, 2026-12-29): 원정 지도 위에 놓인 편지와, 그 편지를 여는 자리, 군주를 이긴 뒤의 합류. 가만히 있을 때는 아무것도 움직이지 않는다 */
+.env { position: relative; display: block; width: var(--e, 120px); aspect-ratio: 1.5; --m-ic: calc(var(--e) * .13); }
+.env > .bk, .env > .flap, .env > .fold { position: absolute; inset: 0; background: #ab9069 var(--paper) 30% 20% / 340% auto; background-blend-mode: soft-light; }
+.env > .bk { clip-path: polygon(0 1%, 33% 0, 67% 1.5%, 100% 0, 99.2% 48%, 100% 99%, 61% 100%, 28% 98.6%, .6% 100%, 1% 52%); }
+.env > .fold { background-color: #977b54; clip-path: polygon(1% 99%, 42% 47%, 50% 54%, 58% 47%, 99% 99%); opacity: .85; }
+.env > .flap { background-color: #bda17a; clip-path: polygon(0 1%, 33% 0, 67% 1.5%, 100% 0, 52% 60%, 48% 60%); transform-origin: 50% 0; }
+/* 접힌 뚜껑 아래의 그늘 */
+.env > .edge { position: absolute; inset: 0; background: #2a170c; clip-path: polygon(0 1%, 100% 0, 52% 65%, 48% 65%); opacity: .5; }
+.env > .wax { position: absolute; left: 50%; top: 58%; width: 31%; aspect-ratio: 1; margin: -15.5% 0 0 -15.5%; display: grid; place-items: center; --s: calc(var(--e) * .15); color: #54110c; background: radial-gradient(circle at 42% 36%, #b8402f, #9a2519 52%, #7a190f 74%, #8f2317); clip-path: polygon(50% 0, 68% 4%, 80% 12%, 93% 22%, 97% 40%, 100% 55%, 94% 70%, 90% 85%, 73% 92%, 58% 100%, 42% 96%, 25% 97%, 13% 84%, 5% 72%, 2% 55%, 0 38%, 9% 24%, 17% 9%, 34% 5%); } .env > .wax::before { content: ''; position: absolute; inset: 15%; border-radius: 50%; background: radial-gradient(circle at 56% 62%, #a8301f, #8b2015 70%, #651309 96%); } .env > .wax > .ic { position: relative; }
+
+/* 지도 한쪽에 놓인 편지 */
+.mail { position: absolute; z-index: 36; left: calc(22px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom)); --e: clamp(96px, 13vw, 168px); width: calc(var(--e) + 22px); height: calc(var(--e) * .667 + 26px); }
+.mail .env { position: absolute; left: 6px; bottom: 6px; filter: drop-shadow(0 6px 5px #0a0504c0); transition: translate .15s; } .mail .env:nth-of-type(1) { rotate: -7deg; } .mail .env:nth-of-type(2) { rotate: 5deg; left: 12px; bottom: 12px; } .mail .env:nth-of-type(3) { rotate: -2deg; left: 8px; bottom: 17px; }
+.mail:hover .env:last-of-type { translate: 0 -5px; } .mail:focus-visible { outline: 0; } .mail:focus-visible .env:last-of-type > .wax { filter: brightness(1.5); }
+.mail > b { position: absolute; right: -8px; top: -10px; font: 400 clamp(26px, 3.2vw, 40px)/1 var(--head); color: var(--bone); text-shadow: var(--shade-text); }
+
+/* 편지를 여는 자리 */
+.ltr { position: fixed; inset: 0; z-index: 2; overflow: hidden; --sh: min(66vh, 118vw); --e: min(440px, 78vw, 62vh); --deck: 116px; }
+.ltr > .night { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 44%, #1a0f0bd9 30%, #0b0605f2); }
+.ltr h1 { position: absolute; z-index: 5; left: 28px; top: 18px; display: flex; align-items: baseline; gap: 12px; font: 400 38px/1.1 var(--head); text-shadow: var(--shade-text); } .ltr h1 b { color: var(--glow); }
+.ltr .room { position: absolute; inset: 0 0 calc(var(--deck) - 20px); }
+.ltr .room > * { position: absolute; left: 50%; top: 50%; }
+.ltr .seal-up { z-index: 3; width: var(--e); height: calc(var(--e) / 1.5); margin: calc(var(--e) / -3) 0 0 calc(var(--e) / -2); rotate: -2deg; } .ltr .seal-up:focus-visible { outline: 0; } .ltr .seal-up:focus-visible .wax { filter: brightness(1.25); } .ltr .seal-up:disabled { cursor: default; }
+.ltr .seal-up .env { filter: drop-shadow(0 16px 12px #000a); } .ltr .seal-up:not(:disabled):hover .wax { transform: scale(1.05); }
+.ltr .broken { position: absolute; left: 50%; top: 58%; width: calc(var(--e) * .36); height: calc(var(--e) * .36); margin: calc(var(--e) * -.18) 0 0 calc(var(--e) * -.18); --seal: calc(var(--e) * .36); } .ltr .broken > span { position: absolute; inset: 0; }
+/* 펼쳐진 편지지. 그 앞으로 사람이 걸어 나온다 */
+.ltr .sheet { z-index: 1; width: calc(var(--sh) * .8); height: var(--sh); margin: calc(var(--sh) * -.47) 0 0 calc(var(--sh) * -.4); rotate: 1.6deg; background: #bfa886 var(--paper) 60% 30% / 190% auto; background-blend-mode: soft-light; clip-path: polygon(0 .6%, 22% 0, 48% .9%, 71% 0, 100% .8%, 99% 31%, 100% 64%, 98.8% 99%, 68% 100%, 41% 98.8%, 19% 100%, .8% 99%, 1.4% 62%, 0 33%); }
+.ltr .sheet::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0000 32.6%, #4a2d1640 33.2%, #fff1 33.8%, #0000 35%, #0000 65.6%, #4a2d1640 66.2%, #fff1 66.8%, #0000 68%); }
+.ltr .who { z-index: 2; width: calc(var(--sh) * .8); margin-left: calc(var(--sh) * -.4); top: auto; bottom: -14%; } .ltr .who .pt { width: 100%; }
+.ltr .nm { z-index: 4; top: auto; bottom: 7%; display: flex; align-items: center; gap: 12px; padding: 8px 20px 8px 30px; translate: -50% 0; font: 400 46px/1.08 var(--head); white-space: nowrap; text-shadow: var(--shade-text); --seal: 76px; } .ltr .nm > .k { inset: -8px -28px -8px -14px; } .ltr .nm > span { position: relative; } .ltr .nm > .seal { position: relative; margin: -16px -14px -16px 0; } .job { display: block; font-size: .46em; line-height: 1.15; color: var(--dun); }
+/* 그림이 아직 없는 사람: 이름이 편지지 가운데에 놓인다 */
+.ltr .room.bare .nm { bottom: 46%; font-size: 58px; }
+.ltr .bits { width: 0; height: 0; z-index: 3; } .ltr .bits > i { position: absolute; left: -7px; top: -9px; width: 15px; height: 18px; background: var(--c); clip-path: polygon(8% 0, 100% 14%, 82% 100%, 0 76%); }
+.ltr .burst { z-index: 0; width: 150vmin; height: 86vmin; margin: -43vmin 0 0 -75vmin; } .ltr .burst > .k { opacity: .9; } .ltr .burst > .k-wide { inset: 28% -20%; } .ltr .burst > .k-splat { inset: -4% 18%; } .ltr .burst > .k-claw { inset: 10% 4%; }
+.ltr .deck { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: var(--deck); display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 34px env(safe-area-inset-bottom); } .ltr .deck > .floor.k { left: -40px; right: -40px; bottom: -60px; height: calc(100% + 96px); z-index: -1; }
+.ltr .gain { display: flex; align-items: baseline; gap: 16px; font: 400 32px/1.1 var(--head); color: var(--glow); text-shadow: var(--shade-text); white-space: nowrap; } .ltr .gain small { font-size: 22px; color: var(--dun); } .ltr .gain .bad { font-size: 20px; }
+.ltr .acts { display: flex; gap: 34px; margin-left: auto; } .ltr .acts button { position: relative; min-width: 96px; min-height: 54px; padding: 0 14px; font: 400 27px/1 var(--head); white-space: nowrap; text-shadow: var(--shade-text); } .ltr .acts button > .k { inset: -2px -14px; --c: var(--umber); } .ltr .acts .next > .k { --c: var(--blood); } .ltr .acts button > span { position: relative; } .ltr .acts button:hover, .ltr .acts button:focus-visible { outline: 0; color: var(--glow); } .ltr .acts button:focus-visible > .k { --c: var(--clot); } .ltr .acts button:disabled { visibility: hidden; }
+
+/* 군주를 이긴 뒤: 합류한 사람과 얻은 초대장 */
+.come { position: absolute; inset: 0; z-index: 30; overflow: hidden; --e: min(240px, 46vw, 44vh); } .come > .night { position: absolute; inset: 0; background: #0b0605b8; }
+.come .one { position: absolute; left: 50%; bottom: 0; width: min(74vh, 110vw); margin-left: calc(min(74vh, 110vw) / -2); } .come .one .pt { width: 100%; transform: translateY(10%); }
+.come .band { position: absolute; left: 50%; bottom: 20%; padding: 12px 58px 12px 46px; translate: -50% 0; font: 400 min(66px, 12vw)/1.08 var(--head); white-space: nowrap; text-shadow: var(--shade-text); } .come .band.mid { bottom: 48%; } .come .band > .k { inset: -10px -30px; } .come .band > span { position: relative; }
+.come .got { position: absolute; left: 50%; top: 50%; margin: calc(var(--e) / -3) 0 0 calc(var(--e) / -2); rotate: -4deg; } .come .got.side { left: 80%; top: 32%; } .come .got .env { filter: drop-shadow(0 12px 9px #000a); } .come .got b { position: absolute; right: -14px; bottom: -22px; font: 400 min(46px, 9vw)/1 var(--head); color: var(--glow); text-shadow: var(--shade-text); }
+.sum .env { display: inline-block; --e: 46px; }
+
+@media (max-width: 699px) {
+  .ltr { --sh: min(62vh, 112vw); --deck: 132px; } .ltr h1 { left: 16px; top: 14px; font-size: 31px; } .ltr .nm { font-size: 34px; --seal: 58px; } .ltr .room.bare .nm { font-size: 42px; } .ltr .deck { flex-direction: column; align-items: stretch; justify-content: center; gap: 10px; padding: 0 20px calc(10px + env(safe-area-inset-bottom)); } .ltr .gain { justify-content: center; font-size: 27px; min-height: 30px; }
+  .mail { left: calc(14px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); } .come .got.side { left: 74%; top: 24%; }
+}
+@media (min-width: 700px) and (max-height: 520px) { .ltr { --deck: 70px; --sh: 74vh; --e: min(300px, 66vh); } .ltr h1 { left: 16px; top: 8px; font-size: 26px; } .ltr .nm { font-size: 30px; --seal: 48px; bottom: 5%; } .ltr .room.bare .nm { font-size: 40px; } .ltr .deck { padding: 0 24px; } .ltr .gain { font-size: 25px; } .ltr .acts button { min-height: 46px; font-size: 23px; } .come .got.side { left: 82%; } }
+@media (min-width: 1500px) { .ltr { --deck: 150px; } .ltr h1 { font-size: 50px; } .ltr .nm { font-size: 64px; --seal: 104px; } .ltr .room.bare .nm { font-size: 84px; } .ltr .gain { font-size: 44px; } .ltr .gain small { font-size: 29px; } .ltr .acts button { font-size: 36px; min-height: 66px; min-width: 130px; } }
