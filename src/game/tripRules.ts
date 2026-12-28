@@ -429,11 +429,19 @@ export function tripBrands(r: TripRules, s: TripState, id: string, at?: string):
   if (!s.fight || !r.steps[s.step]?.brand || !tripCanUse(r, s, id)) return null;
   const k = tripSkill(r, s, id);
   if (k.to === 'random') {
-    const was = s.party.find((p) => p.id === k.who)!.dealt ?? 0;
-    const each = tripReach(s).map((x) => tripStrike(r, s, id, x.i).hits);
-    const [low, high] = [Math.min(...each.map((l) => l[0] * l.length)), Math.max(...each.map((l) => l.reduce((a, n) => a + n, 0)))].map((n) =>
-      branded(s.party.map((p) => (p.id === k.who ? { ...p, dealt: was + n } : p))));
-    return { who: high ?? null, sure: low === high };
+    const foes = tripReach(s);
+    if (foes.length > 1) {
+      const was = s.party.find((p) => p.id === k.who)!.dealt ?? 0;
+      const high = Math.max(...foes.map(({ i }) => tripStrike(r, s, id, i).hits.reduce((sum, n) => sum + n, 0)));
+      const who = branded(s.party.map((p) => (p.id === k.who ? { ...p, dealt: was + high } : p)));
+      // 어느 적이 남느냐에 따라 적 차례와 살아남는 동료가 달라진다.
+      return { who: who ?? null, sure: false };
+    }
+    const c = structuredClone(s);
+    act(r, c, id, at, []);
+    if (c.phase !== 'fight') return null;
+    tripPlay(r, c, 't');
+    return { who: c.phase === 'fight' ? c.fight!.brand ?? null : null, sure: true };
   }
   const c = structuredClone(s);
   act(r, c, id, at, []);
