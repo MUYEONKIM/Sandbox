@@ -37,16 +37,16 @@ insert into public.content_trip_foes (id, name, hp, starts, moves, traits, regio
   ('gnawer', '별 갉는 벌레', 51, 2, '[{"t":"hit","dmg":8,"hits":2,"sap":3},{"t":"hit","dmg":6,"hits":3,"sap":3}]', '{}', 'star'),
   ('panther', '밤하늘 표범', 49, 2, '[{"t":"hit","dmg":9,"hits":2},{"t":"big","dmg":36,"brk":3}]', '{}', 'star'),
   ('domecrab', '돔 진 게', 58, 2, '[{"t":"guard","shield":13},{"t":"hit","dmg":22,"hits":1},{"t":"hit","dmg":8,"hits":2}]', '{}', 'star'),
-  ('ringeye', '고리 눈', 53, 2, '[{"t":"all","dmg":10},{"t":"rewind","brk":7},{"t":"hit","dmg":17,"hits":1},{"t":"hit","dmg":8,"hits":2}]', '{}', 'star'),
+  ('ringeye', '고리 눈', 53, 2, '[{"t":"all","dmg":10},{"t":"rewind","brk":5},{"t":"hit","dmg":17,"hits":1},{"t":"hit","dmg":8,"hits":2}]', '{}', 'star'),
   ('diver', '별바다 잠수부', 55, 2, '[{"t":"hit","dmg":20,"hits":1},{"t":"guard","shield":11},{"t":"hit","dmg":9,"hits":2}]', '{}', 'star'),
-  ('hourkeeper', '모래시계지기', 52, 1, '[{"t":"rewind","brk":9,"ally":true,"up":4},{"t":"cheer","n":4},{"t":"hit","dmg":13,"hits":1},{"t":"hit","dmg":7,"hits":2}]', '{}', 'star'),
+  ('hourkeeper', '모래시계지기', 52, 1, '[{"t":"rewind","brk":6,"ally":true,"up":4},{"t":"cheer","n":4},{"t":"hit","dmg":13,"hits":1},{"t":"hit","dmg":7,"hits":2}]', '{}', 'star'),
   ('starcaller', '별 부르는 자', 46, 1, '[{"t":"comet","dmg":14,"up":4},{"t":"hit","dmg":15,"hits":1}]', '{}', 'star'),
   ('moonhare', '달방아꾼', 57, 2, '[{"t":"hit","dmg":13,"hits":1},{"t":"big","dmg":38,"brk":3}]', '{}', 'star'),
   ('weigher', '저울 든 자', 46, 2, '[{"t":"all","dmg":8,"sap":3},{"t":"mend","n":8,"all":true},{"t":"hit","dmg":14,"hits":1}]', '{}', 'star'),
   ('cometbird', '꼬리별 새', 48, 2, '[{"t":"all","dmg":10},{"t":"comet","dmg":12,"up":3}]', '{}', 'star'),
-  ('armillar', '천구의 파수꾼', 170, 1, '[{"t":"hit","dmg":16,"hits":2},{"t":"guard","shield":14},{"t":"rewind","brk":8},{"t":"big","dmg":44,"brk":4}]', '{}', 'star'),
+  ('armillar', '천구의 파수꾼', 170, 1, '[{"t":"hit","dmg":16,"hits":2},{"t":"guard","shield":14},{"t":"rewind","brk":6},{"t":"big","dmg":44,"brk":4}]', '{}', 'star'),
   ('gemini', '쌍둥이 별', 164, 2, '[{"t":"hit","dmg":9,"hits":3},{"t":"comet","dmg":17,"up":4},{"t":"hit","dmg":15,"hits":2}]', '{}', 'star'),
-  ('centaur', '켄타우로스 군주', 300, 1, '[{"t":"comet","dmg":19,"up":5},{"t":"hit","dmg":15,"hits":2},{"t":"rewind","brk":9},{"t":"big","dmg":46,"brk":5}]', '{}', 'star')
+  ('centaur', '켄타우로스 군주', 300, 1, '[{"t":"comet","dmg":19,"up":5},{"t":"hit","dmg":15,"hits":2},{"t":"rewind","brk":7},{"t":"big","dmg":46,"brk":5}]', '{}', 'star')
 on conflict (id) do nothing;
 
 insert into public.content_plain_spots (id, kind, foes, power, back_s, sort) values
@@ -127,11 +127,11 @@ insert into public.content_run_packs (id, region, kind, foes, low, high, sort) v
   ('star:c5', 'star', 'fight', '{gnawer,diver,hourkeeper}', 5, 7, 617),
   ('star:e1', 'star', 'elite', '{armillar,hourkeeper}', 4, 7, 618),
   ('star:e2', 'star', 'elite', '{gemini}', 4, 7, 619),
-  ('star:l1', 'star', 'boss', '{centaur,hourkeeper}', 8, 8, 620)
+  ('star:l1', 'star', 'boss', '{centaur}', 8, 8, 620)
 on conflict (id) do nothing;
 
 -- 무리마다의 힘(재 보고 맞춤). 관리 화면에서 고친 줄은 그대로 둔다
-update public.content_run_packs p set power = v.n from (values ('star:c5', 70), ('star:e1', 89), ('star:l1', 94)) as v (id, n) where p.id = v.id and p.power = 100;
+update public.content_run_packs p set power = v.n from (values ('star:c5', 70), ('star:e1', 89), ('star:l1', 109)) as v (id, n) where p.id = v.id and p.power = 100;
 
 insert into public.content_run_maps (id, region, kind, trick, chests, events, sort) values
   ('starrun_steps', 'star', 'fight', 'tail', '{}', '{}', 601),
