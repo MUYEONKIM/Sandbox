@@ -276,6 +276,7 @@ export class TripRun {
       return m.t === 'harden' && crust && !foe.crust ? { t: 'harden', n: tripGrow(this.rules, this.state, crust) } : { t: 'up', n: tripGrow(this.rules, this.state, m.up ?? 0) };
     }
     if (m.t === 'call') return this.state && !tripFallen(this.rules, this.state).length ? { t: 'up', n: tripGrow(this.rules, this.state, m.up ?? 0) } : m;
+    if (m.t === 'stoke') return m; // 불을 돋우는 칸 수는 힘과 무관하다
     if (m.hits !== undefined && tripHits(this.rules, foe) !== m.hits) return { ...m, hits: tripHits(this.rules, foe) };
     if (!this.plain || !this.state || (m.n === undefined && m.t !== 'guard')) return m;
     return m.t === 'guard' ? { ...m, shield: tripGrow(this.rules, this.state, m.shield ?? 0) } : { ...m, n: tripGrow(this.rules, this.state, m.n ?? 0) };

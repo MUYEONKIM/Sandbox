@@ -295,6 +295,34 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 @media (min-width: 1500px) { .jd-stamp { width: 90px; height: 90px; margin-left: -45px; top: -62px; } .jd-dealt { font-size: 25px; } .jd-sum .tags { top: 32px; } .jd-line { height: 40px; margin-top: -20px; } .jd-w .face { --s: 36px; } .jd-marks .v > .w { font-size: 36px; } .mate:is(.jd-due, .jd-may, .jd-was) .jd-dealt { top: 32px; } }
 @media (max-height: 500px) and (min-width: 700px) { #cut.lord.jd-cut .big { top: -4%; height: 120%; left: calc(62% - 84vh); } .jd-mark { inset: -4px -4px 7px; } .jd-stamp { width: 42px; height: 42px; margin-left: -21px; top: -29px; } .jd-dealt { top: 2px; font-size: 15px; } .jd-dealt .jd-cut1 { width: 16px; height: 5px; } .jd-sum .tags { top: 17px; } .jd-line { height: 18px; margin-top: -9px; } .jd-marks .v > .w { font-size: 19px; } .mate:is(.jd-due, .jd-may, .jd-was) .jd-dealt { top: 15px; } .jd-w { position: relative; right: auto; top: auto; transform: none; margin-left: 9px; } .jd-w .face { --s: 21px; } .jd-w .g { left: -8px; top: -4px; width: 14px !important; height: 14px !important; font-size: 14px !important; } }
 @media (prefers-reduced-motion: reduce) { .jd-mark::after, .jd-stamp, .court .foe .body { animation: none !important; } }
+/* 역린은 몸과 함께 움직인다. 예고는 광택 없는 비늘 한 장. */
+.dr-g { --sheet: var(--img-dragon); --cells: 200% 200%; }
+.plan.dr-coil .g { font-size: 1.48em; color: #d7e1e7; }
+.dr-scale, .dr-eye, .dr-smoke { position: absolute; pointer-events: none; display: none; translate: -50% -50%; }
+.dr-scale { width: var(--scale-size); aspect-ratio: 1; background: var(--scales) var(--p) / 400% 400%; }
+.dr-next .dr-scale { display: block; background-position: 33.3333% 100%; scale: .82; }
+.dr-open .dr-scale { display: block; }
+.nest.boss .dr-eye { display: block; width: 3.8%; height: 1.55%; rotate: -36deg; background: radial-gradient(ellipse, #ffffdc 5%, #ffd050 23%, #f99a1899 38%, transparent 69%); }
+.nest.boss .dr-angry .dr-eye { scale: 2; }
+.dr-angry .dr-eye { display: block; width: 7%; height: 3.4%; rotate: -32deg; background: radial-gradient(ellipse, #fffddd 8%, #ffd05c 25%, #ff8c00aa 45%, transparent 72%); }
+.dr-angry .dr-smoke { display: block; width: 23%; height: 14%; translate: -94% -12%; rotate: -26deg; background: var(--scales) 66.6667% 100% / 400% 400%; animation: dr-breath 1.9s ease-in-out infinite alternate; }
+@keyframes dr-breath { from { opacity: .55; transform: translate(8%, -4%) scale(.86); } to { opacity: 1; transform: translate(-9%, 4%) scale(1.08); } }
+.dr-then { display: none; }
+.dr-chosen .dr-then { display: inline; color: #ffce67; }
+.theirs .dr-then, .nest:has(.field.theirs) > .plan .dr-then { display: none; }
+.nest .plan.dr-hot b { color: #ffbf43; -webkit-text-stroke: 1px; }
+.nest .dr-more { color: #ffd05a; --g: #ffc044; }
+.nest .deal.fatal { color: #ff6a4c; }
+.nest .foe .body { animation-duration: 4.3s; }
+#cut.lord.dr-cut .big { top: 6%; height: 100%; right: auto; max-width: none; left: calc(66% - 61vh); }
+@media (max-width: 699px) {
+  #app[data-at=fight]:has(.dr-cut) #back { bottom: -14px; height: calc(100% + 28px); }
+  #cut.lord.dr-cut .big { height: 53%; top: 10%; left: calc(54% - 32vh); }
+  .nest.boss > .plan { top: calc(78px + env(safe-area-inset-top)); }
+  .nest .foe > .plan { transform: translateX(clamp(4px - var(--dr-x), -50%, 100vw - var(--dr-x) - 100% - 4px)); }
+  .nest:not(.boss) .plan .in-plan, .nest:not(.boss) .plan .blow { gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .nest .foe .body, .nest .dr-smoke { animation: none !important; } }
 /* 모래늪이 있는 곳의 전투. 이 묶음의 이름은 모두 bn-으로 시작한다: 칸에 차오른 모래(bn-pit), 꺼지는 모래(bn-plan), 더 드는 기력(bn-tick). 움직이는 것은 자리(transform)뿐이다 */
 .bn-g { --sheet: var(--img-bone); --cells: 200% 200%; }
 .bn-pit { position: absolute; z-index: 1; inset: 0 0 18px; overflow: hidden; pointer-events: none; -webkit-mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; mask: var(--img-ink-face) 0 calc(var(--n) * 50%) / 100% 300% no-repeat; }
@@ -443,3 +471,46 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
   #cut .txt > b { font-size: 68px; } #cut.lord .txt > b { font-size: 50px; } #cut .txt p, #cut .said { font-size: 20px; margin-top: 4px; } #cut.verdict .w0 { inset: 18% -8% auto; height: 130px; } #cut.verdict .w1 { inset: calc(18% + 98px) 26% auto; height: 16px; } #cut.verdict > b { top: calc(18% + 22px); font-size: 76px; }
 }
 @media (prefers-reduced-motion: reduce) { .lt::before, .cmd.starry .wet::after, .comet i, .dial, .rider .cp, .rider .tl { animation: none !important; } *, *::before, *::after { animation-duration: .01s !important; transition: none !important; } .body, #cut .k, #cut .big, #cut .txt { animation: none !important; } .breeze i { animation: none !important; opacity: var(--dim); transform: translate(calc((var(--at) - 50) * .7vw), 0) rotate(-18deg) scaleX(var(--go)); } .orb, .steps i, .omen i, .ar, .drips i { animation: none !important; } .soaked .drips i { opacity: .8; } .ar.on { opacity: .6; clip-path: none; } .orb.l0 { transform: translate(var(--rx), 0); } .orb.l1 { transform: translate(0, var(--ry)); } .orb.l2 { transform: translate(calc(var(--rx) * -1), 0); } .steps i { opacity: .4; } #cut .w0, #cut .w1, #cut .w2 { transform: rotate(-5deg); } }
+
+/* 열기. 금 한 줄만큼 발밑에 자리를 비운다. */
+.vc-g { --sheet: var(--img-volcano); --cells: 200% 200%; }
+.fight.volcanic .field { bottom: calc(var(--hud) + 40px); }
+.vc-ground { position: absolute; inset: 15% 0 -50px; pointer-events: none; background: radial-gradient(ellipse 70% 30% at 50% 100%, #ff4a1666, transparent); transition: opacity .35s; }
+.vc-ground i { position: absolute; left: 12%; bottom: 0; width: 4px; height: 5px; background: #ddd5ca; box-shadow: 12vw -23px #afa6a2, 29vw 0 #d45d38, 46vw 51px #c8bebb, 71vw -36px #b7aeaa; animation: vc-ash 6s linear infinite; }
+.vc-ground i:nth-child(2) { left: 5%; animation-delay: -2.8s; }
+.vc-ground i:nth-child(3) { left: 22%; animation-delay: -4.4s; }
+.vc-ground[data-n="0"] i { animation-play-state: paused; }
+@keyframes vc-ash { from { transform: translateY(26px); opacity: 0; } 25%,60% { opacity: .76; } to { transform: translate(42px,-36vh); opacity: 0; } }
+.vc-rift { position: absolute; display: flex; align-items: center; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%); width: min(93%, 650px); height: 38px; filter: drop-shadow(0 1px 2px #090301) drop-shadow(0 0 3px #090301); pointer-events: none; gap: 9px; color: #ffb9a2; text-shadow: var(--shade-text); }
+.vc-rift span { flex: 1; display: flex; height: 100%; mask: var(--fissure) center / 100% 100% no-repeat; }
+.vc-rift span i { flex: 1; margin-right: 4px; background: #afa8a3; }
+.vc-rift span i:nth-child(3n+1) { flex: 1.24; }
+.vc-rift span i:nth-child(3n) { flex: .84; }
+.vc-rift span i.hot { background: linear-gradient(#fa1600 12%,#ff3508 34%,#fff7c8 49%,#ff3400 60%,#b81203 90%); }
+.vc-rift span i.rise { background: #ff795c; }
+.vc-rift span i.cool { background: #dbd5d0; }
+.vc-rift.full span i { margin: 0; }
+.vc-rift.full { filter: drop-shadow(0 0 4px #ff2d00); }
+.volcanic .in .vc-g { display: inline-block; width: .83em; height: .83em; margin-right: 2px; color: #d3cbc2; vertical-align: -.02em; }
+.vc-rift b { font: 400 25px/1 var(--head); min-width: 54px; }
+.vc-rift .g { visibility: hidden; flex: 0 0 34px; width: 34px; height: 34px; color: #ff7739; display: block; }
+.vc-rift.due .g { visibility: inherit; }
+.vc-loss { position: absolute; inset: 0; display: none; z-index: 1; }
+.vc-loss ~ em { z-index: 2; }
+.vc-loss.on { display: block; }
+.vc-loss .k { --c: #d1c6be; inset: -4px var(--end) -4px var(--start); }
+.vc-loss.fatal .k { --c: #fff1c8; }
+.vc-loss.faint .k { display: none; }
+.vc-loss b { position: absolute; left: 0; top: 50%; transform: translateY(-54%); color: #e6ded3; text-shadow: var(--shade-text); font: 400 18px/1 var(--head); }
+.vc-loss.faint b { opacity: .72; }
+.vc-loss.fatal b { color: #ffad69; }
+.volcanic .base .vc-loss.on ~ em { left: auto; right: 4px; }
+@media (max-height: 500px) {
+  .fight.volcanic .field { bottom: calc(var(--hud) + 26px); }
+  .vc-rift { height: 27px; bottom: calc(100% + 2px); width: 410px; }
+
+}
+@media (prefers-reduced-motion: reduce) { .vc-ground i { animation: none; } }
+
+#cut.lord.vc-cut .big { top: 3%; height: 90%; right: auto; max-width: none; left: 59%; translate: -50% 0; }
+@media (max-width: 699px) { #cut.lord.vc-cut .big { top: 8%; height: 49%; left: 50%; } }
