@@ -126,7 +126,13 @@ const CRIMSON: Hue = [0xffd6b8, 0xb01026];
 const CRIMDIM: Hue = [0xb8323a, 0x3c0710];
 const BLACKIRON: Hue = [0xa8a2a4, 0x242026];
 const ASHES: Hue = [0xb4aca6, 0x4a4446];
-const PAGE: Hue = [0xb6a88e, 0x544838];
+const PAGE: Hue = [0xc2b498, 0x1c130d];
+const PAGE_BACK: Hue = [0x5c5144, 0x0e0908];
+const PAGE_MID: Hue = [0x93866e, 0x140d0a];
+const PAGE_FORE: Hue = [0xd8cbae, 0x1a110c];
+const PAGE_SHADE: Hue = [0x080405, 0x040203];
+/** 부서지는 쇠에 난 달아오른 금 */
+const GLOWCRACK: Hue = [0xf0503c, 0x8a0c1c];
 const PYRE: Hue = [0x120709, 0x070304];
 /** 깃털과 살갗의 빛깔: 적마다 */
 const COATS: Record<string, Hue> = {
@@ -3185,6 +3191,12 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     const { W, floor } = view();
     return { w: Math.min(W * (lord ? 0.86 : 0.68), floor * (lord ? 0.96 : 0.76)), y: floor * 0.98 };
   };
+  /** 낱장 하나와 아래로 지는 그림자 */
+  const leaf = (hue: Hue, o: Parameters<typeof put>[2]) => {
+    const w = o.w ?? 100;
+    put('pages', PAGE_SHADE, { ...o, x: o.x + w * 0.025, y: o.y + w * 0.05, w: w * 1.03, a: 0.75 });
+    put('pages', hue, o);
+  };
   /** 장부의 낱장 여럿: 가까운 큰 장 몇과 먼 작은 장 여럿. 크기, 때, 빠르기가 저마다 다르다. 아래 칸(얼굴과 체력)에는 놓지 않는다 */
   const sheets = (n: number, near: number, at: () => [number, number], go: () => [number, number], o: { ms?: number; wait?: number; late?: number; big?: number; small?: number; g?: number; dry?: number } = {}) => {
     const { W, floor } = view();
@@ -3195,7 +3207,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const [x, y] = at();
       const [vx, vy] = go();
       const k = close ? 1.3 : rnd(0.55, 1);
-      put('pages', close || Math.random() < 0.6 ? PAGE : ASHES, { x, y: Math.min(y, floor - w * 0.5), w, h: w * rnd(0.86, 1.14), flip: Math.random() < 0.5, turn: close ? rnd(-24, 30) : rnd(-70, 70), spin: close ? rnd(-26, 26) : rnd(-130, 130), vx: vx * k, vy: vy * k, g: o.g, ms: (o.ms ?? 700) * rnd(0.75, 1.15), wait: (o.wait ?? 0) + rnd(0, o.late ?? 160), grow: close ? [0.8, 1.1] : [0.85, 1], fade: [0.08, 0.4], dry: o.dry ?? 0.6, cover: 1 });
+      (close ? leaf : (h: Hue, q: Parameters<typeof put>[2]) => put('pages', h, q))(close || Math.random() < 0.6 ? PAGE : PAGE_MID, { x, y: Math.min(y, floor - w * 0.5), w, h: w * rnd(0.86, 1.14), flip: Math.random() < 0.5, turn: close ? rnd(-24, 30) : rnd(-70, 70), spin: close ? rnd(-26, 26) : rnd(-130, 130), vx: vx * k, vy: vy * k, g: o.g, ms: (o.ms ?? 700) * rnd(0.75, 1.15), wait: (o.wait ?? 0) + rnd(0, o.late ?? 160), grow: close ? [0.8, 1.1] : [0.85, 1], fade: [0.08, 0.4], dry: o.dry ?? 0.6, cover: 1 });
     }
   };
   const hell = {
@@ -3445,7 +3457,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const { w, y } = anvil(lord);
       // 금이 가며 부서진다: 250ms 뒤에는 쇳조각과 먼지만 남는다
       put('stampfall', BLACKIRON, { x, y: y - w * 0.44, w: w * 1.02, h: w * 0.98, ms: 240, fade: [0, 0.32], dry: 1.4, cover: 1 });
-      for (const [i, [q, r]] of [[-0.2, 0.3], [0.16, 0.56], [0.02, 0.18]].entries()) put('crack', hot && !i ? CRIMSON : IRON, { x: x + q * w, y: y - r * w, w: w * 0.62, h: w * 0.24, turn: [64, -52, 12][i], ms: 200, wait: 40 + i * 24, grow: [0.4, 1.05], fade: [0, 0.4], cover: 0.9 });
+      for (const [i, [q, r]] of [[-0.2, 0.3], [0.16, 0.56], [0.02, 0.18]].entries()) put('crack', GLOWCRACK, { x: x + q * w, y: y - r * w, w: w * 0.62, h: w * 0.24, turn: [64, -52, 12][i], ms: 200, wait: 40 + i * 24, grow: [0.4, 1.05], fade: [0, 0.4], cover: 0.9 });
       slag(16, IRONCHIP, BLACKIRON, x, y - w * 0.46, { wait: 150, wide: 360, fast: [160, 900], g: 1900, big: [w * 0.07, w * 0.2], ms: [320, 560] });
       put('dent', hot ? CRIMDIM : ASHES, { x, y: y - 6, w: Math.min(W * 1.2, w * 1.6), h: w * 0.36, ms: 920, grow: [0.82, 1.04], fade: [0, 0.6], cover: 0.9, a: hot ? 1 : 0.8 });
       if (hot) {
@@ -3469,13 +3481,19 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     /** 장부의 종이가 화면을 덮었다가 재가 된다 */
     papered() {
       const { W, floor } = view();
-      // 먼 작은 장이 먼저 날고 가까운 큰 장이 덮는다. 우리 셋의 칸은 비운다
-      const near = Math.max(6, Math.round((W / Math.min(W * 1.2, floor)) * 7));
-      let n = 0;
-      sheets(30, 0, () => [rnd(0, 1) * W, floor * rnd(0, 0.9)], () => [rnd(-160, 160), rnd(-60, 200)], { ms: 860, late: 120, small: 0.13, dry: 0.9 });
-      sheets(near, near, () => [((n % Math.ceil(near / 2)) + 0.5 + rnd(-0.3, 0.3)) * (W / Math.ceil(near / 2)), floor * (n++ < near / 2 ? rnd(0.12, 0.36) : rnd(0.56, 0.74))], () => [rnd(-60, 60), rnd(-30, 60)], { ms: 900, late: 70, big: 0.62, dry: 0.95 });
-      cinders(46, { x: W / 2, y: floor * 0.5, w: W, h: floor }, { wait: 420, late: 420, vy: [40, 240], big: [14, 46], ms: [900, 1600] });
-      drift(16, BURNT, CRIMSON, { x: W / 2, y: floor * 0.5, w: W, h: floor }, { art: 'slag', wait: 420, late: 380, vy: [20, 160], big: [12, 30], ms: [600, 1000] });
+      // 세 겹: 뒤는 어둡고 작게, 앞은 밝고 크게. 사이로 뒤가 비친다. 우리 셋의 칸은 비운다
+      const many = Math.min(2, floor / W / 0.79);
+      sheets(16, 0, () => [rnd(0, 1) * W, floor * rnd(0, 0.9)], () => [rnd(-160, 160), rnd(-60, 200)], { ms: 860, late: 120, small: 0.1, dry: 0.7 });
+      for (const [i, [count, size, hue]] of ([[10, 0.25, PAGE_BACK], [6, 0.32, PAGE_MID], [3, 0.42, PAGE_FORE]] as const).entries()) {
+        const n = Math.round(count * many);
+        const cols = Math.max(1, Math.round(Math.sqrt((n * W) / floor)));
+        const rows = Math.ceil(n / cols);
+        for (let q = 0; q < n; q++) {
+          const w = Math.min(W * size, floor * size * 1.45) * rnd(0.82, 1);
+          const y = floor * ((Math.floor(q / cols) + 0.5 + rnd(-0.3, 0.3)) / rows);
+          leaf(hue, { x: W * (((q % cols) + 0.5 + (Math.floor(q / cols) % 2 ? 0.22 : -0.22) + rnd(-0.24, 0.24)) / cols), y: Math.min(Math.max(y, w * 0.3), floor - w * 0.5), w, h: w * rnd(0.94, 1.1), flip: Math.random() < 0.5, turn: rnd(-26, 30), spin: rnd(-22, 22), vx: rnd(-50, 50), vy: rnd(-40, 50), ms: 900 * rnd(0.86, 1.1), wait: i * 45 + rnd(0, 60), grow: [0.82, 1.06], fade: [0.08, 0.4], dry: 0.7, cover: 1 });
+        }
+      }
     },
     /** 쇠로 된 몸이 맞으면 불꽃과 쇳조각이, 뼈로 된 몸이 맞으면 뼛조각이 튄다. 나머지는 재만 인다 */
     struck(b: Box, what: 'iron' | 'bone' | '', big: boolean) {
