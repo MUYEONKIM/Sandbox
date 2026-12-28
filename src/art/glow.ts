@@ -1,10 +1,11 @@
+import { hash2 } from './pixels';
 import type Phaser from 'phaser';
 import { addLight } from './lightTexture';
 
 /**
  * 등과 조명의 빛 그림(2026-11-16 사용자 "가로등 장식품은 많이 있는데 빛이 나지 않는다", 설계는 디자인 세션 lantern-glow.md).
  * 실시간 조명 대신 미리 그린 두 장을 가산 혼합으로 얹는다: 바닥 빛 웅덩이(아이소 타원)와 빛무리(원).
- * 도트 그림처럼 알파를 4계단으로 끊고 계단 사이는 4×4 바이어 무늬로 섞는다. 그림은 처음 쓸 때 아틀라스 한 장으로 만든다.
+ * 도트 그림처럼 빛의 세기를 나누고 가장자리를 조금씩 흐트러뜨린다. 그림은 처음 쓸 때 아틀라스 한 장으로 만든다.
  * 색, 크기, 높이, 깜빡임 깊이는 디자인 세션이 정했다(lantern-glow.md 7-1).
  */
 
@@ -46,7 +47,7 @@ export const GLOW_LOOKS = {
   heater_round: { color: 0xff8a3a, pool: 48, halo: 14, head: 18, flicker: 0.15, fire: true },
   heater_rect: { color: 0xff8a3a, pool: 48, halo: 14, head: 14, flicker: 0.1, fire: true },
   // 맵에 고정된 소품(작업장·농장 등 기둥, 벌목장 모닥불)
-  lantern: { color: 0xffc070, pool: 72, halo: 24, head: 37, flicker: 0.08, fire: false },
+  lantern: { color: 0xffa34f, pool: 72, halo: 24, head: 37, flicker: 0.08, fire: false },
   campfire: { color: 0xff8a3a, pool: 84, halo: 28, head: 16, flicker: 0.2, fire: true },
   // 시작마을 동굴 횃불(2026-11-17): 색과 크기는 등 기둥과 같고, 빛무리를 불꽃 가운데(땅에서 21px)에 두고 불처럼 깜빡인다(에이전트가 정함).
   torch: { color: 0xffc070, pool: 72, halo: 24, head: 21, flicker: 0.15, fire: true },
@@ -54,7 +55,7 @@ export const GLOW_LOOKS = {
   campfire2: { color: 0xff8a3a, pool: 104, halo: 34, head: 18, flicker: 0.22, fire: true },
   arch_lantern: { color: 0xffd890, pool: 40, halo: 14, head: 35, flicker: 0.08, fire: false },
   // 시작마을 상점 새 입구 양옆 벽등 둘(2026-11-28 안 A, shop-fix.json lamps 높이 15px). 모양은 작은 등(lamp_small)에 높이만 15(제가 정한 것).
-  shop_lamp: { color: 0xffd890, pool: 36, halo: 12, head: 15, flicker: 0.05, fire: false },
+  shop_lamp: { color: 0xffa853, pool: 36, halo: 12, head: 15, flicker: 0.05, fire: false },
   // 언덕 맵 다시 디자인(2026-12-23): 붉은 협곡의 나무 기둥 등, 하늘 폭포의 수정 등. 높이는 그림에서 잰 값, 색과 크기는 에이전트가 정함.
   canyon_lantern: { color: 0xffc070, pool: 60, halo: 20, head: 26, flicker: 0.08, fire: false },
   crystal_lamp: { color: 0xa8ecff, pool: 60, halo: 22, head: 44, flicker: 0.04, fire: false },
@@ -513,24 +514,16 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
 
 export const GLOW_TEXTURE = 'glow-atlas';
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-/** 알파 계단 */
-const STEPS = [0, 0.18, 0.36, 0.6, 0.9];
-
-function stepped(t: number, x: number, y: number) {
-  const f = t * (STEPS.length - 1);
-  const i = Math.floor(f);
-  const pick = f - i > BAYER[(x & 3) + (y & 3) * 4] ? i + 1 : i;
-  return STEPS[Math.min(STEPS.length - 1, pick)];
-}
+const STEPS = [0, 0.095, 0.185, 0.28, 0.38, 0.48];
 
 /** (left, top)부터 w×h 칸에 빛 한 장을 칠한다. dist는 가운데에서의 거리(0~1, 1 이상이면 칠하지 않음), power는 가장자리로 갈수록 옅어지는 정도. */
 function paint(data: ImageData, left: number, top: number, w: number, h: number, color: number, power: number, dist: (x: number, y: number) => number) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const d = dist(x + 0.5, y + 0.5);
+      const grain = (hash2(x >> 2, y >> 1) - 0.5) * 0.073 + (hash2(x >> 3, y >> 2) - 0.5) * 0.054;
+      const d = Math.max(0, dist(x + 0.5, y + 0.5) + grain);
       if (d >= 1) continue;
-      const a = stepped((1 - d) ** power, x, y);
+      const a = STEPS[Math.round((1 - d) ** power * (STEPS.length - 1))];
       const i = ((top + y) * data.width + left + x) * 4;
       data.data[i] = (color >> 16) & 255;
       data.data[i + 1] = (color >> 8) & 255;

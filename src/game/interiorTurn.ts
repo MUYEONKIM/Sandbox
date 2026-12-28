@@ -59,7 +59,7 @@ interface BakeJob {
   r: number;
   /** 올릴 텍스처 이름(줄에 넣을 때 정함) */
   key: string;
-  steps: Generator<void, HTMLCanvasElement, void>;
+  steps: Generator<void | null, HTMLCanvasElement, void>;
   /** 다 구운 캔버스. ImageBitmap으로 바꾸는 중이면 upload가 채워질 때까지 기다린다. */
   canvas?: HTMLCanvasElement;
   upload?: ImageBitmap | HTMLCanvasElement | null;
@@ -99,7 +99,7 @@ export class FloorBaker {
     private readonly scene: Phaser.Scene,
     private readonly ready: (id: MapId, r: number) => void,
     /** 코드로 칠하는 건물 안 층 말고 다른 맵(작업장·농장 바닥, 빌라 로비)의 방향별 바닥 그림을 굽는 일. 그 밖의 맵이면 null */
-    private readonly other?: (id: MapId, r: number) => Generator<void, HTMLCanvasElement, void> | null,
+    private readonly other?: (id: MapId, r: number) => Generator<void | null, HTMLCanvasElement, void> | null,
     /** 그 방향 그림의 텍스처 이름(낚시터 배경 B는 배경 그림을 다 합친 뒤 이름이 바뀜). 없으면 floorKey */
     private readonly keyOf: (id: MapId, r: number) => string = floorKey,
   ) {}
@@ -114,7 +114,7 @@ export class FloorBaker {
   }
 
   /** want와 같은 줄에 그림 하나를 이름과 굽는 일로 바로 넣는다(맵 바깥 땅처럼 바닥에 딸린 그림). */
-  wantKey(id: MapId, r: number, key: string, work: () => Generator<void, HTMLCanvasElement, void>, urgent = false) {
+  wantKey(id: MapId, r: number, key: string, work: () => Generator<void | null, HTMLCanvasElement, void>, urgent = false) {
     if (this.textures.exists(key)) return true;
     const at = this.queue.findIndex((job) => job.key === key);
     if (at >= 0) {
@@ -183,6 +183,8 @@ export class FloorBaker {
           job.canvas = next.value;
           break;
         }
+        // 그림 파일이나 작업 스레드의 답을 기다리는 동안에는 프레임 예산을 비워 둔다.
+        if (next.value === null) return;
         // 다음 한 단계도 방금 것만큼 걸린다고 보고, 예산을 넘길 것 같으면 다음 프레임으로 미룬다(한 프레임 ≈ 예산 안).
         if (performance.now() - t0 + spent >= budget) return;
       }
