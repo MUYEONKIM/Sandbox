@@ -1450,6 +1450,26 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       seat(b, h(b), 0.735, floor + h(d) + up + base);
       return;
     }
+    if (dune && tall && (n === 2 || n === 3)) {
+      // 두 줄로 엇갈려 서서, 앞에 선 적의 할 일이 뒤에 선 적의 몸에 얹히지 않는다
+      const floor = 60;
+      const head = 102;
+      const tier = 112;
+      const [a, b, c] = order;
+      const tallest = (i: number) => art[i][2] * (1 + float(i));
+      let u = Math.min(520, ...order.map((i) => fits(i, n === 2 ? 0.68 : 0.56, n === 2 ? 0.43 : 0.36) / art[i][2]));
+      if (n === 3) u = Math.min(u, (H - floor - head - tier) / (tallest(a) + tallest(c)));
+      const h = (i: number) => u * art[i][2];
+      const side = (i: number, right: boolean) => {
+        const half = Math.max(84, (h(i) * art[i][0]) / art[i][1] / 2 - 8) / W;
+        return right ? 1 - half : half;
+      };
+      const top = (i: number) => H - head - u * tallest(i);
+      seat(a, h(a), side(a, false), top(a));
+      if (n === 2) return seat(b, h(b), side(b, true), floor);
+      seat(b, h(b), side(b, true), floor + (top(b) - floor) * 0.5);
+      return seat(c, h(c), side(c, false), floor);
+    }
     const lone = elite && n === 1;
     const [mw, mh] = n === 4 ? [0.29, low1 ? 0.46 : 0.45] : (tall ? TALL_ROOM : WIDE_ROOM)[lone ? 1 : n - 1];
     const u = Math.min(520, ...order.map((i) => fits(i, mw, mh) / art[i][2]));
