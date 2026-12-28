@@ -368,48 +368,6 @@ export function* paintCitySteps(data: HillMap, out: Outland, view: HillView, fra
     return mist(mul(ledgeSide(along, Math.floor(cap - z)), (f === LEFT ? FACE_LEFT : FACE_RIGHT) * wide), z + lift, far, X, Y);
   };
 
-  // 이어지는 길: 바닥과 같은 돌길이 점점이 안개로 사라진다.
-  const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 1, foot: 1, path: -1, wide: 0.5, fine: 0.5, stone: false, grass: false, dirt: false, hue };
-  const half = data.pathHalf ?? 1;
-  for (const way of ways) {
-    const b = toView(way.x0, way.y0, way.x1, way.y1);
-    const gone = (vx: number, vy: number) => {
-      const p = turnPoint(vx, vy, back, size);
-      const t = way.dx > 0 ? p.x - way.x0 : way.dx < 0 ? way.x1 - p.x : way.dy > 0 ? p.y - way.y0 : way.y1 - p.y;
-      return smooth(0.6, WAY - 0.4, t);
-    };
-    box(b, -SINK, 0, (face, vx, vy, z, X, Y) => {
-      const k = gone(vx, vy);
-      ghost = k;
-      if (face !== TOP) return mist(mul(ledgeSide(Math.floor((face === LEFT ? vx : vy) * 16) + 4096, Math.floor(-z)), face === LEFT ? FACE_LEFT : FACE_RIGHT), z, k * 0.8, X, Y);
-      const p = turnPoint(vx, vy, back, size);
-      point.gx = p.x;
-      point.gy = p.y;
-      point.sx = X + left;
-      point.sy = Y + top;
-      point.path = half - data.paths.reduce((best, line) => Math.min(best, lineGap(line, p.x, p.y)), 9);
-      point.glow = hues.read(p.x, p.y, hue);
-      return mix(hell.ground(point), HAZE, k * 0.7);
-    });
-    for (const side of [-1, 1]) {
-      const face2 = turnPoint(way.dy ? side : 0, way.dx ? side : 0, r, 0);
-      const cap = face2.x + face2.y > 0 ? KERB_FRONT : KERB_BACK;
-      const rail = way.dx ? toView(way.x0, side < 0 ? way.y0 - KERB : way.y1, way.x1, side < 0 ? way.y0 : way.y1 + KERB) : toView(side < 0 ? way.x0 - KERB : way.x1, way.y0, side < 0 ? way.x0 : way.x1 + KERB, way.y1);
-      box(rail, cap === KERB_FRONT ? -SINK : -2, cap, (f, vx, vy, z, X, Y) => {
-        const k = gone(vx, vy);
-        ghost = k;
-        const p = turnPoint(vx, vy, back, size);
-        const along = Math.floor((f === TOP ? (way.dx ? p.x : p.y) : f === LEFT ? vx : vy) * 16 + 4096);
-        const t = Math.abs(way.dx ? p.x - (way.dx > 0 ? way.x0 : way.x1) : p.y - (way.dy > 0 ? way.y0 : way.y1));
-        return kerb(f, along, z, cap, 0, k * 0.8, X, Y, ((t % 4) - 2) * 16, city.bridge ? 23 : 0);
-      });
-    }
-    if (late()) {
-      yield;
-      t0 = performance.now();
-    }
-  }
-
   // 담: 뒤에 오는 변만 선다. 먼저 어디에 설지 정한다(그 뒤에 걷는 땅이 있으면 비운다).
   const walls = city.walls.flatMap((wall) => {
     const upright = wall.side === 'east' || wall.side === 'west';
@@ -578,6 +536,49 @@ export function* paintCitySteps(data: HillMap, out: Outland, view: HillView, fra
       const mid = at - inward * 0.36;
       if (upright) pillar(mid, t, high + 5);
       else pillar(t, mid, high + 5);
+    }
+    if (late()) {
+      yield;
+      t0 = performance.now();
+    }
+  }
+  yield;
+
+  // 이어지는 길: 바닥과 같은 돌길이 점점이 안개로 사라진다. 뒤에 비치는 것이 다 그려진 다음에 놓는다.
+  const point: LookPoint = { gx: 0, gy: 0, sx: 0, sy: 0, h: 0, level: 0, near: 1, foot: 1, path: -1, wide: 0.5, fine: 0.5, stone: false, grass: false, dirt: false, hue };
+  const half = data.pathHalf ?? 1;
+  for (const way of ways) {
+    const b = toView(way.x0, way.y0, way.x1, way.y1);
+    const gone = (vx: number, vy: number) => {
+      const p = turnPoint(vx, vy, back, size);
+      const t = way.dx > 0 ? p.x - way.x0 : way.dx < 0 ? way.x1 - p.x : way.dy > 0 ? p.y - way.y0 : way.y1 - p.y;
+      return smooth(0.4, WAY - 0.7, t);
+    };
+    box(b, -SINK, 0, (face, vx, vy, z, X, Y) => {
+      const k = gone(vx, vy);
+      ghost = k;
+      if (face !== TOP) return mist(mul(ledgeSide(Math.floor((face === LEFT ? vx : vy) * 16) + 4096, Math.floor(-z)), face === LEFT ? FACE_LEFT : FACE_RIGHT), z, k * 0.8, X, Y);
+      const p = turnPoint(vx, vy, back, size);
+      point.gx = p.x;
+      point.gy = p.y;
+      point.sx = X + left;
+      point.sy = Y + top;
+      point.path = half - data.paths.reduce((best, line) => Math.min(best, lineGap(line, p.x, p.y)), 9);
+      point.glow = hues.read(p.x, p.y, hue);
+      return mix(hell.ground(point), HAZE, k * 0.35);
+    });
+    for (const side of [-1, 1]) {
+      const face2 = turnPoint(way.dy ? side : 0, way.dx ? side : 0, r, 0);
+      const cap = face2.x + face2.y > 0 ? KERB_FRONT : KERB_BACK;
+      const rail = way.dx ? toView(way.x0, side < 0 ? way.y0 - KERB : way.y1, way.x1, side < 0 ? way.y0 : way.y1 + KERB) : toView(side < 0 ? way.x0 - KERB : way.x1, way.y0, side < 0 ? way.x0 : way.x1 + KERB, way.y1);
+      box(rail, cap === KERB_FRONT ? -SINK : -2, cap, (f, vx, vy, z, X, Y) => {
+        const k = gone(vx, vy);
+        ghost = k;
+        const p = turnPoint(vx, vy, back, size);
+        const along = Math.floor((f === TOP ? (way.dx ? p.x : p.y) : f === LEFT ? vx : vy) * 16 + 4096);
+        const t = Math.abs(way.dx ? p.x - (way.dx > 0 ? way.x0 : way.x1) : p.y - (way.dy > 0 ? way.y0 : way.y1));
+        return kerb(f, along, z, cap, 0, k * 0.8, X, Y, ((t % 4) - 2) * 16, city.bridge ? 23 : 0);
+      });
     }
     if (late()) {
       yield;

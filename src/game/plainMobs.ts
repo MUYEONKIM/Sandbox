@@ -243,7 +243,7 @@ const FRAMES: Readonly<Record<Sheet, Readonly<Record<string, readonly [number, n
   },
 };
 /** 발이 없어 땅에서 떠 있는 몬스터가 뜬 높이. 그림자는 땅에 남는다 */
-const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12 };
+const FLOAT: Readonly<Record<string, number>> = { banshee: 14, moth: 11, owl: 12, bats: 9, mirrorwraith: 10, stormmass: 10, skyray: 16, boltjelly: 12, cloudeel: 9, leviathan: 6, ringeye: 10, cometbird: 16, armillar: 6, wormveil: 12, hellcrow: 14, emberimp: 12 };
 /** 달빛 아래의 어두운 바닥에서 홀로 노랗고 밝은 장에 곱하는 색 */
 const SHADE: Partial<Record<Sheet, number>> = { 'field-cloud': 0xc6d2ec };
 
@@ -1583,6 +1583,8 @@ export class PlainMobs {
         else if (m.lure) this.heed(m, m.lure, me, now);
         else if (m.way && now >= m.stepAt + m.pace && !this.march(m, me, now, FLEE_STEP_MS, true) && !this.host.lit?.(m.tile.x, m.tile.y)) m.way = null;
       }
+      if (m.cover && !m.busy) this.shroud(m, m.cover, now, passed);
+      if (m.loop && !m.busy) this.circle(m, m.loop, now);
       if (!m.busy && !m.big && this.host.seen?.() && Math.hypot(m.x - me.x, m.y - me.y) < HEED) {
         const side = gridToWorld(me.x, me.y).x - gridToWorld(m.x, m.y).x;
         if (Math.abs(side) > 4 && m.flip !== side > 0) {
@@ -1590,8 +1592,6 @@ export class PlainMobs {
           m.still = false;
         }
       }
-      if (m.cover && !m.busy) this.shroud(m, m.cover, now, passed);
-      if (m.loop && !m.busy) this.circle(m, m.loop, now);
       const t = Math.min(1, Math.max(0, (now - m.stepAt) / m.pace));
       m.x = m.from.x + (m.tile.x - m.from.x) * t;
       m.y = m.from.y + (m.tile.y - m.from.y) * t;
@@ -1742,6 +1742,48 @@ export class PlainMobs {
   hold(spot: SpotKey, on: boolean) {
     const m = this.all.get(spot);
     if (m) m.busy = on;
+  }
+
+  /** 튕겨 올라 to에 떨어진다. 꼭대기는 high(px)이고, 그 뒤로는 그 칸에 선다 */
+  async toss(spot: SpotKey, to: Tile, ms: number, high: number) {
+    const m = this.all.get(spot);
+    if (!m) return;
+    const { scene } = this.host;
+    const was = m.tile;
+    const v = { t: 0 };
+    const first = m.image.depth;
+    m.busy = true;
+    scene.tweens.killTweensOf(m.image);
+    m.image.setAngle(0).setAlpha(1).setScale(1);
+    m.flip = gridToWorld(to.x, to.y).x < gridToWorld(was.x, was.y).x;
+    m.from = m.tile = { ...to };
+    await new Promise<void>((done) => {
+      scene.tweens.add({
+        targets: v,
+        t: 1,
+        duration: ms,
+        onUpdate: () => {
+          m.x = was.x + (to.x - was.x) * v.t;
+          m.y = was.y + (to.y - was.y) * v.t;
+          this.place(m, 0);
+          const up = high * 4 * v.t * (1 - v.t);
+          m.image.setY(m.image.y - up).setAngle((m.flip ? 1 : -1) * 26 * Math.sin(v.t * Math.PI));
+          m.tag.setY(m.tag.y - up);
+          // 뜬 동안은 둘레의 것보다 앞이다.
+          m.image.setDepth(Math.max(m.image.depth, v.t < 0.6 ? first : 0) + 12);
+        },
+        onComplete: () => done(),
+        onStop: () => done(),
+      });
+    });
+    if (!m.image.active) return;
+    m.x = to.x;
+    m.y = to.y;
+    m.image.setAngle(0);
+    m.busy = false;
+    m.still = false;
+    this.lookedAt = -1;
+    this.place(m, 0);
   }
 
   /** 길목을 가로막는다: 내 앞 칸으로 한 걸음에 나선다 */

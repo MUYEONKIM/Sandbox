@@ -255,8 +255,8 @@ export const RUN_HELL = {
     trees: [
       ...at('ruin/hl-spool', [15, 11]),
       ...at('ruin/hl-bowl', [6, 5], [16, 5], [18, 11]),
-      ...at('ruin/hl-weights', [15, 8], [16, 11]),
-      ...at('ruin/hl-weight', [16, 8], [17, 11]),
+      ...at('ruin/hl-weights', [16, 11]),
+      ...at('ruin/hl-weight', [17, 11]),
       ...at('ruin/hl-coil', [15, 13]),
       ...at('ruin/hl-books-low', [18, 7]),
       ...at('ruin/hl-books', [18, 8]),

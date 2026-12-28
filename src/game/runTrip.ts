@@ -59,7 +59,7 @@ const UNVEIL_MS = 160;
 /** 지역마다의 몬스터 그림 장 */
 const SHEETS: Readonly<Record<string, Sheet>> = { marsh: 'field-marsh', forest: 'field-forest', cliff: 'field-cliff', prism: 'field-prism', cloud: 'field-cloud', star: 'field-star', cave: 'field-cave' };
 /** 전투 맵에만 있는 자리. 빛버섯(glow)은 다른 맵에도 있어 무리가 어슬렁거리는 맵만 친다 */
-const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong'];
+const FIGHT_SPOTS = ['grass', 'ripple', 'dive', 'mirror', 'flash', 'tail', 'gong', 'march'];
 const isFight = (id: RunMapId) => {
   const spots = hillMap(id).run!;
   return FIGHT_SPOTS.some((k) => k in spots) || (!!spots.glow && !!spots.foe?.r);
@@ -92,6 +92,12 @@ export interface RunHost extends PlainHost {
   say(who: string, text: string, ms: number): void;
   float(who: string, text: string, kind: 'damage' | 'heal'): void;
   shake(ms: number, power: number): void;
+  /** 나와 따라오는 둘이 재를 뒤집어쓴 듯 옅어진다(null이면 제 빛깔) */
+  ash(color: number | null): void;
+  /** 걸음이 이만큼 느려진다(1이 평소) */
+  tread(slow: number): void;
+  /** 내 펫이 그 칸에 앉아 기다린다(null이면 다시 따라온다) */
+  petWait(at: Tile | null): void;
   /** 화면이 나에게서 이만큼(px) 비켜 본다 */
   look(dx: number, dy: number): void;
   /** 화면을 돌린 뒤 내가 움직일 때까지 카메라를 붙잡고 있는지 */
@@ -313,7 +319,7 @@ export class RunTrip {
       const seat = place === 'field' ? this.tricks?.seat?.(spots, name, world) : undefined;
       const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], 0, roam] : [at[0], at[1], r, roam]] } : { [place]: [at] }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = spot;
-      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, soft: true, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, soft: true, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }), ...(spots.march && { seen: () => !this.cell?.unseen }) }, map, sheetOf(runRegion(map)), [pack], (lead) => this.j?.rules.foes[lead]?.name ?? '');
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true, true);
       if (run.stage === 'fight') this.mobs.surface(spot);

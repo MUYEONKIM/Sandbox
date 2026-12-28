@@ -766,6 +766,14 @@ export class Avatar {
   /** 늘 밤인 맵(캠프파이어 맵, 2026-11-28)에서 사람과 손에 든 것에 곱하는 색. 흰색이면 그대로다. */
   private night = 0xffffff;
 
+  /** 재를 뒤집어쓴 듯 옅은 빛깔을 덧씌운다(null이면 제 빛깔). 내 펫도 함께다 */
+  setAsh(color: number | null) {
+    const mode = color === null ? Phaser.TintModes.MULTIPLY : Phaser.TintModes.SCREEN;
+    for (const image of [this.image, this.pet?.image]) image?.setTintMode(mode).setTint(color ?? this.night);
+  }
+  /** 내 펫이 앉아 기다릴 칸(없으면 따라온다). 펫 그림이 늦게 와도 그 칸에서 기다린다 */
+  petSpot: Tile | null = null;
+
   setNight(tint: number | null) {
     const next = tint ?? 0xffffff;
     if (next === this.night) return;
@@ -807,6 +815,7 @@ export class Avatar {
       done?.();
     }
     this.sync();
+    this.pet?.wait(this.petSpot);
     this.pet?.update(delta);
   }
 

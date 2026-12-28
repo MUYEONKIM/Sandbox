@@ -6308,6 +6308,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.drawRouteMarker();
   }
 
+  /** 살금살금 걷는 만큼(RunHost.tread) */
+  private treadSlow = 1;
   /** 정한 길로 한 칸 걷는다. 그사이 블록이나 다른 사람이 길을 막았으면 다시 찾는다. */
   private followRoute() {
     if (this.trip) this.dodgeMobs(this.trip);
@@ -6327,7 +6329,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 휴대폰(손가락 화면, ui/touch.ts TOUCH)에서 눌러 가는 길은 늘 달린다(2026-12-06 사용자 "모바일에서는 언제나 마우스클릭해서 이동하는것은
     // shift 즉 달리기를 이동하도록 한다"). PC는 예전처럼 걷는다(Shift 달리기는 키보드 이동만).
     const run = TOUCH;
-    this.moveTo(next, (STEP_MS * Math.hypot(dx, dy)) / (run ? RUN_SPEED : 1), run ? 'run' : 'walk');
+    this.moveTo(next, (STEP_MS * this.treadSlow * Math.hypot(dx, dy)) / (run ? RUN_SPEED : 1), run ? 'run' : 'walk');
     this.me.face(dx, dy);
     this.walk = { from, dir: { dx, dy } };
     if (!this.route.length) this.clearRoute();
@@ -6407,7 +6409,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     const running = this.keys.running;
-    const ms = (STEP_MS * Math.hypot(step.dx, step.dy)) / (running ? RUN_SPEED : 1);
+    const ms = (STEP_MS * this.treadSlow * Math.hypot(step.dx, step.dy)) / (running ? RUN_SPEED : 1);
     this.moveTo({ x: from.x + step.dx, y: from.y + step.dy }, ms, running ? 'run' : 'walk');
     this.me.face(step.dx, step.dy);
     this.walk = { from, dir };
@@ -8103,6 +8105,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           say: (who, text, ms) => this.tags.say(this.crewTag(who), text, ms),
           float: (who, text, kind) => this.tags.float(this.crewTag(who), text, kind),
           shake: (ms, power) => void this.cameras.main.shake(ms, power),
+          ash: (color) => {
+            for (const one of [this.me, ...this.mates.mine(this.session.profile.id).map((mate) => mate.avatar)]) one.setAsh(color);
+          },
+          tread: (slow) => void (this.treadSlow = slow),
+          petWait: (at) => void (this.me.petSpot = at),
           look: (dx, dy) => this.cameras.main.setFollowOffset(dx, dy),
           held: () => this.turnHold !== null,
           gale: this.gale,
