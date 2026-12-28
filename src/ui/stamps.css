@@ -21,7 +21,7 @@
   color: var(--wood-dark);
   background: var(--paper-light);
   border: 2px solid var(--paper-edge);
-  box-shadow: 0 3px 0 var(--shade);
+  box-shadow: 0 3px 0 var(--wood-shade);
   pointer-events: none;
   animation: stamp-card 1900ms ease-out both;
 }
@@ -42,7 +42,7 @@
 .stamp-pop-ring {
   position: absolute;
   inset: 6px;
-  border: 3px solid var(--shade);
+  border: 3px solid var(--wood-shade);
   border-radius: 50%;
   animation: stamp-ring 1900ms ease-out both;
 }
@@ -193,7 +193,7 @@
 }
 
 .stamp-zone + .stamp-zone {
-  border-top: 1px dashed var(--shade);
+  border-top: 1px dashed var(--wood-shade);
 }
 
 .stamp-zone-name {

@@ -16,7 +16,10 @@ export function dotFont(size: number) {
   return { px, font: `400 ${px}px ${face}` };
 }
 
-/** 캔버스는 글꼴을 기다려 주지 않고 한 번 그린 그림은 다시 그리지 않으므로, 켤 때 자주 쓰는 글자 파일을 미리 받는다. */
+/**
+ * 캔버스는 글꼴을 기다려 주지 않고 한 번 그린 그림은 다시 그리지 않으므로, 켤 때 자주 쓰는 글자 파일(font.css의 common) 셋을 미리 받는다.
+ * document.fonts.load(글꼴, 글자)는 쓰지 않는다: 범위가 겹치는 드문 글자 파일(rare)까지 받는다.
+ */
 export function loadDotFonts() {
-  for (const face of ['16px "ITS Dot Head"', '15px "ITS Dot Body"', '12px "ITS Dot Small"']) document.fonts.load(face, '가A1').catch(() => undefined);
+  for (const face of document.fonts) if (face.family.includes('ITS Dot') && /^U\+20-7E\b/i.test(face.unicodeRange)) face.load().catch(() => undefined);
 }

@@ -96,7 +96,7 @@
   border-width: 12px;
   border-image: url('./skin/frame.png') 6 fill / 12px / 0 repeat;
   image-rendering: pixelated;
-  filter: drop-shadow(0 4px 0 var(--shade));
+  filter: drop-shadow(0 4px 0 var(--wood-shade));
   pointer-events: auto;
 }
 
@@ -181,11 +181,11 @@
 }
 
 .pet-help .pet-help-intro {
-  border-bottom: 1px dashed var(--shade);
+  border-bottom: 1px dashed var(--wood-shade);
 }
 
 .pet-help .pet-help-note {
-  border-top: 1px dashed var(--shade);
+  border-top: 1px dashed var(--wood-shade);
 }
 
 /* 손가락 화면: 접기 단추(30px, 위 −8 · 오른쪽 −8)에 맞춰 키운다. */
