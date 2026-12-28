@@ -47,6 +47,8 @@ export interface RunHere {
 
 export interface RunView {
   id: string;
+  /** 군주를 이긴 뒤 합류한 사람과 받은 초대장 */
+  people?: HeroInvites & { joined: string[]; earned: number };
   lunch?: (Meal & { eaten: false }) | LunchEvent;
   /** 방금 끝난 싸움이나 연 상자에서 얻은 한 점 */
   gear?: RunGear;
@@ -102,7 +104,7 @@ export interface RunOdd {
 
 const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick',
   'bad grade', 'bad skills', 'not charged', 'not enough shards', 'bad slot', 'bad piece', 'not enough scrap',
-  'no gift', 'no item', 'bad food', 'bad reply', 'bad move', 'too long'];
+  'no gift', 'no item', 'bad food', 'bad reply', 'bad move', 'too long', 'bad request', 'no invite', 'no companion'];
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args);
@@ -142,6 +144,8 @@ export const gearMelt = (piece: string, grade: HeroGrade) => call<GearBag>('gear
 export const gearUpgrade = (piece: string, grade: HeroGrade) => call<GearBag>('gear_upgrade', { piece, current_grade: grade });
 export type HeroPicks = readonly [string, string, string, string];
 export interface HeroRosterEntry {
+  /** 지역 동료의 현재 호칭. 만남 장면 전에는 직업만 온다. */
+  name?: string;
   level: number;
   grade?: HeroGrade;
   hearts: number;
@@ -154,7 +158,19 @@ export interface HeroRosterEntry {
   gauge: number;
 }
 export type HeroRoster = Record<string, HeroRosterEntry>;
+export interface HeroInvites {
+  invites: number;
+  remaining: number;
+  eligible: boolean;
+}
+export interface HeroDraw extends HeroInvites {
+  hero: string;
+  grade: HeroGrade;
+  gain: number;
+  shards: number;
+}
 export interface HeroBook {
+  draw?: HeroInvites;
   lands: Record<string, number>;
   roster: HeroRoster;
   ranks: { grade: number; label: HeroGrade; cost: number; wins: number; gauge: number }[];
@@ -176,6 +192,8 @@ export const heroBook = (): Promise<HeroBook | null> =>
   heroOpen()
     .catch(() => new Promise<void>((r) => setTimeout(r, 500)).then(heroOpen))
     .catch(() => null);
+/** 한 번 뽑을 때 UUID 하나를 만들고 응답을 못 받아 다시 보낼 때에도 그대로 쓴다. */
+export const heroDraw = (request: string) => call<HeroDraw>('hero_draw', { request });
 export const heroEquip = (who: string, picks: HeroPicks) => call<HeroRoster>('hero_equip', { who, picks });
 export const heroPromote = (who: string, grade: HeroGrade) => call<HeroRoster>('hero_promote', { who, current_grade: grade });
 export interface LunchEvent extends Meal {
