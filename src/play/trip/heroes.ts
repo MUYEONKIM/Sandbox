@@ -107,7 +107,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   let rowAt = 0;
 
   // ── 함께 갈 둘 ──
-  const seal = (id: string) => (book.roster[id].grade ? sealOf(book.roster[id].grade) : '');
+  const seal = (id: string) => (book.roster[id].grade ? sealOf(book.roster[id].grade, 'small') : '');
   const plate = (id: string, n: number) => `${stand(id)}<b class="nm">${ink('stroke', n, '--c:var(--blood)')}<span>${name(id)}</span>${seal(id)}</b>`;
   function team() {
     app.dataset.at = 'team';
@@ -326,6 +326,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     play('ui_click');
     const h = book.roster[who];
     const next = book.ranks[h.level + 1];
+    void load('seals-big');
     $('.rank').innerHTML = `<div class="sure"><span class="to">${sealOf(h.grade!)}${ink('tick')}${sealOf(next.label)}</span><small>조각 <b>${h.cost}</b></small><span class="yn"><button type="button" class="br main yes">${ink('stroke', 0)}<span>올리기</span></button><button type="button" class="br no">${ink('stroke', 3)}<span>그만</span></button></span></div>`;
     $<HTMLButtonElement>('.yes').onclick = () => void promote();
     $<HTMLButtonElement>('.no').onclick = () => {
@@ -358,7 +359,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     const el = document.createElement('div');
     el.className = 'rite';
     const cuts = ['0 0, 58% 0, 44% 46%, 0 38%', '58% 0, 100% 0, 100% 42%, 44% 46%', '0 38%, 44% 46%, 30% 100%, 0 100%', '44% 46%, 72% 100%, 30% 100%', '44% 46%, 100% 42%, 100% 100%, 72% 100%'];
-    el.innerHTML = `<i class="dim"></i><div class="spot">${ink('splat', 1, '--c:var(--clot)', 'burst')}<div class="old">${cuts.map((p) => `<span style="clip-path:polygon(${p})">${sealOf(was)}</span>`).join('')}</div><div class="new">${sealOf(now)}</div></div>`;
+    el.innerHTML = `<i class="dim"></i><div class="spot">${ink('splat', 1, '--c:var(--clot)', 'burst')}<div class="old">${cuts.map((p) => `<span style="clip-path:polygon(${p})">${sealOf(was, 'big')}</span>`).join('')}</div><div class="new">${sealOf(now, 'big')}</div></div>`;
     place.append(el);
     setMood($('.body .pt'), 'smile');
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -417,7 +418,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     { capture: true, signal: off.signal },
   );
 
-  for (const n of ['marks', 'marks-more', 'states', 'faces', 'seals']) void load(n);
+  for (const n of ['marks', 'marks-more', 'states', 'faces', 'seals', 'seals-small']) void load(n);
   team();
   return {
     back,

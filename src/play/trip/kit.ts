@@ -27,6 +27,8 @@ const SKILLS: Record<string, string[]> = {
 /** 공격, 스킬, 방어 차례의 기술. 표에 없는 사람은 규칙의 차례대로 */
 export const commandsOf = (R: TripRun, who: string) => {
   const all = R.rules.heroes[who].skills;
+  // 네 기술 원정: 들고 온 차례 그대로
+  if (all.length === 4) return all;
   const mine = SKILLS[who];
   return mine?.every((id) => all.includes(id)) ? mine : all;
 };
@@ -67,8 +69,8 @@ export const load = (n: string) => {
 
 /** 그림 묶음에서 한 칸을 고르는 CSS */
 export const cell = (i: number, cols: number, rows: number) => `background-position:${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%`;
-/** 등급의 봉인(글자가 새겨진 그림) */
-export const sealOf = (grade: string) => `<i class="seal" role="img" aria-label="${grade}" style="${cell(Art.seals.indexOf(grade), 3, 2)}"></i>`;
+/** 등급의 봉인(글자가 새겨진 그림). 작은 것은 색으로 갈리는 작은 묶음을, 승급 장면은 큰 묶음을 쓴다 */
+export const sealOf = (grade: string, size: '' | 'small' | 'big' = '') => `<i class="seal ${size}" role="img" aria-label="${grade}" style="${cell(Art.seals.indexOf(grade), 3, 2)}"></i>`;
 
 /** 닳는 체력 줄: 먹 바탕, 뒤따라 주는 밝은 자국, 남은 체력. 값은 --v(0~1) */
 export const hpLine = (v: number, n = 0) => `<span class="hp" style="--v:${v}">${ink('bar', n, '--c:var(--ink)')}<span class="cut late">${ink('bar', n + 1)}</span><span class="cut">${ink('bar', n + 1)}</span><em></em></span>`;

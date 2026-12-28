@@ -25,7 +25,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .g, .ic, .fx { display: inline-block; flex: none; background: currentColor; -webkit-mask: var(--sheet) var(--p) / var(--cells) no-repeat; mask: var(--sheet) var(--p) / var(--cells) no-repeat; }
 .g { width: 1em; height: 1em; --sheet: var(--img-states); --cells: 500% 600%; }
 .ic { width: var(--s, 32px); height: var(--s, 32px); --sheet: var(--img-marks); --cells: 600% 600%; } .ic.st { --sheet: var(--img-states); --cells: 500% 600%; } .ic.mr, .g.mr { --sheet: var(--img-marks-more); --cells: 600% 900%; }
-.seal { display: inline-block; flex: none; width: var(--seal, 40px); height: var(--seal, 40px); background: var(--img-seals) 0 0 / 300% 200% no-repeat; }
+.seal { display: inline-block; flex: none; width: var(--seal, 40px); height: var(--seal, 40px); background: var(--img-seals) 0 0 / 300% 200% no-repeat; image-rendering: auto; } .seal.small { background-image: var(--img-seals-small); } .seal.big { background-image: var(--img-seals-big); }
 /* 작은 얼굴: 붓으로 문지른 모양으로 오린다 */
 .face { display: inline-block; flex: none; width: var(--s, 28px); height: var(--s, 28px); background: var(--umber) var(--img-faces) 0 0 / 600% 300% no-repeat; -webkit-mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; }
 .face.me { background-color: #b08d62; background-size: 214% auto; background-position: 44% 0; }
