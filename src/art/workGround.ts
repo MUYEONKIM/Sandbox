@@ -6,7 +6,10 @@ import { Hill } from '../game/terrain';
 import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
+import { duneShade } from './duneSea';
 import { hueField } from './hueField';
+import { moonTurns } from './moonShade';
+import { rugAt } from './rugs';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
 import { HILL_LOOKS, type LookPoint, type WaterPoint } from './hillLook';
@@ -738,7 +741,7 @@ function landCells(hill: Hill) {
 }
 
 /** 처음 한 번 만드는 데 130ms쯤이라 무늬 자료 하나마다 멈춘다(들어가기 전에 나눠 굽는다, GameScene bakeAhead). */
-function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void> {
+function* hills(data: HillMap, size: number, r = 0): Generator<void, FloorShaders, void> {
   const { paths, pathHalf, soils = [] } = data;
   const deep = data.deepSnow === true;
   const snow = deep || (XMAS && !data.snowless);
@@ -1112,6 +1115,8 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const hues = data.hues ? hueField(data, size) : null;
   const hue = [0, 0, 0];
   if (hues) point.hue = hue;
+  const casts = data.outland?.dune ? yield* duneShade(data, hill, r) : null;
+  const tent = data.outland?.dune?.tent;
   const walled = builtCells(data, size);
   const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
     const h = hash2(sx, sy);
@@ -1140,6 +1145,13 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (plazas.length) point.court = plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
     if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
     if (hues) point.glow = hues.read(gx, gy, hue);
+    if (casts) {
+      point.cast = casts.read(gx, gy);
+      if (tent) {
+        point.rug = rugAt(tent.rugs, gx, gy);
+        point.dirt = gx >= tent.box[0] && gy >= tent.box[1] && gx < tent.box[2] && gy < tent.box[3];
+      }
+    }
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
@@ -1338,11 +1350,11 @@ export function workShaders(id: GroundId, size: number): FloorShaders {
   }
 }
 
-function* workShaderSteps(id: GroundId, size: number): Generator<void, FloorShaders, void> {
-  const key = `${id}:${size}`;
+function* workShaderSteps(id: GroundId, size: number, r = 0): Generator<void, FloorShaders, void> {
+  const key = `${id}:${size}${isHillMap(id) && hillMap(id).outland?.dune && moonTurns(hillMap(id)) ? `:${r}` : ''}`;
   let shaders = SHADERS.get(key);
   if (!shaders) {
-    shaders = isHillMap(id) ? yield* hills(hillMap(id), size) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+    shaders = isHillMap(id) ? yield* hills(hillMap(id), size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
     SHADERS.set(key, shaders);
   }
   return shaders;
@@ -1370,7 +1382,7 @@ export function* paintWorkGroundSteps(map: GameMap, id: GroundId, r = 0): Genera
     yield;
   }
   // 칠한 픽셀만 불투명한 덧그림을 따로 만들어 위에 얹는다(바닥 그림을 읽어 오는 getImageData는 느리다).
-  const shaders = yield* workShaderSteps(id, size);
+  const shaders = yield* workShaderSteps(id, size, r);
   yield;
   // 다리·징검돌 칸은 걷는 땅이지만 바닥에는 물을 칠한다(그 위에 hillFloor.ts가 다리를 놓음).
   const terrain = hill ? bare.map((t, i) => (t !== Terrain.Void && hill.crossingAt(i % size, Math.floor(i / size)) ? Terrain.Water : t)) : map.terrain;

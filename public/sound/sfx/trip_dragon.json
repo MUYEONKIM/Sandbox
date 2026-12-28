@@ -1,0 +1,92 @@
+{
+ "resources": [
+  "trip_dragon.m4a"
+ ],
+ "spritemap": {
+  "trip_scale": {
+   "start": 0.055,
+   "end": 0.68,
+   "loop": false
+  },
+  "trip_reverse": {
+   "start": 0.71,
+   "end": 1.585,
+   "loop": false
+  },
+  "trip_rage": {
+   "start": 1.615,
+   "end": 2.49,
+   "loop": false
+  },
+  "trip_coil": {
+   "start": 2.52,
+   "end": 3.695,
+   "loop": false
+  },
+  "trip_frostbite": {
+   "start": 3.725,
+   "end": 4.95,
+   "loop": false
+  },
+  "trip_plunge": {
+   "start": 4.98,
+   "end": 6.555,
+   "loop": false
+  },
+  "trip_wing": {
+   "start": 6.585,
+   "end": 8.16,
+   "loop": false
+  },
+  "trip_breath": {
+   "start": 8.19,
+   "end": 11.515,
+   "loop": false
+  },
+  "trip_ice": {
+   "start": 11.545,
+   "end": 11.97,
+   "loop": false
+  },
+  "run_slide": {
+   "start": 12.0,
+   "end": 13.275,
+   "loop": false
+  },
+  "run_slam": {
+   "start": 13.305,
+   "end": 14.13,
+   "loop": false
+  },
+  "run_ballista": {
+   "start": 14.16,
+   "end": 17.185,
+   "loop": false
+  },
+  "run_egg": {
+   "start": 17.215,
+   "end": 18.74,
+   "loop": false
+  },
+  "run_hatch": {
+   "start": 18.77,
+   "end": 20.495,
+   "loop": false
+  },
+  "run_thaw": {
+   "start": 20.525,
+   "end": 22.45,
+   "loop": false
+  },
+  "run_breath": {
+   "start": 22.48,
+   "end": 23.405,
+   "loop": false
+  },
+  "run_coin": {
+   "start": 23.435,
+   "end": 24.56,
+   "loop": false
+  }
+ }
+}

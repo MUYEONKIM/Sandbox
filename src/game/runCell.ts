@@ -107,10 +107,15 @@ export class RunCell {
         alive: () => !this.dead,
       }) ?? null;
     if (kind === 'elite' && spots.rock && this.run?.here?.trick === 'rock') this.raiseRock(spots.rock);
-    if (kind === 'chest' && spots.chests) this.raiseChests(spots.chests);
+    if (kind === 'chest' && this.chests) this.raiseChests(this.chests);
     if (kind === 'rest') this.raiseCamp();
     const { odd } = this.run?.here ?? {};
     if (kind === 'odd' && odd && spots.odd?.[odd.id]) this.raiseOdd(spots.odd[odd.id]);
+  }
+
+  /** 맵에 선 상자들이나, 모래에 묻혀 있다가 드러나는 상자들 */
+  private get chests() {
+    return this.spots.chests ?? this.spots.prints?.chests;
   }
 
   private get run(): RunView | null {
@@ -135,6 +140,9 @@ export class RunCell {
   get waiting() {
     return this.trick?.waiting === true;
   }
+  get unseen() {
+    return this.trick?.unseen === true;
+  }
   get nameless() {
     return this.trick?.nameless === true;
   }
@@ -149,7 +157,8 @@ export class RunCell {
 
   /** 화면이 함께 담을 자리(칸, 소수). 할 일이 끝났으면 null */
   get focus(): { x: number; y: number } | null {
-    const { foe, chests, fire, odd } = this.spots;
+    const { foe, fire, odd } = this.spots;
+    const { chests } = this;
     if (!this.run || this.run.stage === 'road') return null;
     // 아직 타지 않은 바람이 있으면 그것부터 보인다.
     const next = this.here && this.spots.lift?.[this.leg];
@@ -384,7 +393,7 @@ export class RunCell {
 
   /** 맵에 선 상자의 열린 그림(이름 뒤에 -open, 옆을 보는 것은 -open-x). 상자가 아닌 것(꽃봉오리)이면 null이고, 여는 모습은 기믹이 그린다 */
   private openArt(i: number): SpriteName | null {
-    const [x, y] = this.spots.chests![i].at;
+    const [x, y] = this.chests![i].at;
     const shut = hillMap(this.host.map() as RunMapId).props?.find((p) => p.x === x && p.y === y)?.sprite;
     return shut ? (groundChest(shut).replace(/(-x)?$/, '-open$1') as SpriteName) : null;
   }

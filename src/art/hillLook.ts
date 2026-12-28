@@ -11,7 +11,10 @@ import { forestGate, forestGlade, forestOld, forestThorn } from './forestLook';
 import { prism } from './prismLook';
 import { cloud } from './cloudLook';
 import { star } from './starLook';
+import { abyss } from './abyssLook';
 import { cave } from './caveLook';
+import { dune } from './boneLook';
+import { hell } from './hellLook';
 import { marshFen, marshGate, marshIsle, marshPool } from './marshLook';
 import { hash2 } from './pixels';
 
@@ -19,7 +22,7 @@ import { hash2 } from './pixels';
  * 언덕 맵의 겉모습(2026-12-20 새 맵 다섯 곳, hillMaps.ts look): 바닥 무늬, 절벽 빛깔, 물빛, 다리. 적지 않은 맵은 원래 풀밭이다.
  * 맵 이름은 모르고 겉모습 이름만 안다. 바닥을 구울 때만 셈하므로 매 프레임 드는 비용은 없다.
  */
-export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate' | 'plainDusk' | 'plainGold' | 'plainScrub' | 'plainRidge' | 'marshGate' | 'marshIsle' | 'marshPool' | 'marshFen' | 'forestGate' | 'forestGlade' | 'forestThorn' | 'forestOld' | 'cliffFoot' | 'cliffLedge' | 'cliffGap' | 'cliffTop' | 'prism' | 'cloud' | 'star' | 'cave';
+export type HillLookId = 'beach' | 'temple' | 'canyon' | 'spring' | 'sky' | 'lagoon' | 'desert' | 'bamboo' | 'volcano' | 'wind' | 'cape' | 'salt' | 'glacier' | 'moss' | 'falls' | 'mist' | 'bone' | 'grove' | 'keep' | 'geode' | 'homes' | 'newtown' | 'towerhill' | 'park' | 'downtown' | 'downwalk' | 'downplaza' | 'downalley' | 'school' | 'schoolyard' | 'schoolback' | 'lanes' | 'villas' | 'river' | 'market' | 'fair' | 'arts' | 'artsway' | 'gate' | 'plainDusk' | 'plainGold' | 'plainScrub' | 'plainRidge' | 'marshGate' | 'marshIsle' | 'marshPool' | 'marshFen' | 'forestGate' | 'forestGlade' | 'forestThorn' | 'forestOld' | 'cliffFoot' | 'cliffLedge' | 'cliffGap' | 'cliffTop' | 'prism' | 'cloud' | 'star' | 'abyss' | 'cave' | 'hell' | 'dune';
 
 /** 바닥 한 픽셀을 고를 때 쓰는 값들(workGround.ts hills()가 채움). 거리와 폭은 칸 */
 export interface LookPoint {
@@ -39,6 +42,10 @@ export interface LookPoint {
   /** 땅에 고인 빛깔(빨강, 초록, 파랑의 세기)과 그중 가장 센 값. hues를 적은 맵만 채운다. */
   hue?: number[];
   glow?: number;
+  /** 달그림자가 덮은 정도 0~1(Outland.dune이 있는 맵만, art/moonShade.ts) */
+  cast?: number;
+  /** 바닥에 깔린 융단의 빛깔(-1은 없음, -2는 그 둘레의 그늘. 천막 안만, art/rugs.ts) */
+  rug?: number;
   /** 길 가장자리에서 안쪽으로 들어온 만큼. 길 밖이면 0보다 작다. */
   path: number;
   /** 넓은 얼룩과 잔 얼룩 0~1 */
@@ -129,6 +136,8 @@ export interface HillLook {
     crag: readonly number[];
     joint: number;
     /** 맵이 적은 쌓은 벽 칸(hillMaps.ts built)의 면. bark는 살아 있는 나무껍질, ashlar는 쌓은 돌. cap은 윗변의 테 */
+    /** slab과 함께 쓴다. 옆면 한 픽셀을 이 함수가 고른다(along: 변을 따라 간 px, down: 윗변에서 내려온 px). */
+    side?(along: number, down: number): number;
     built?: { kind: 'bark' | 'ashlar'; colors: readonly number[]; joint: number; cap: number };
   };
   stairs: readonly number[];
@@ -144,8 +153,10 @@ export interface HillLook {
   pillars?: true;
   /** sky와 함께 쓴다. 섬이 떠 있지 않고 물 위에 놓인 얇은 돌판이다: 옆면은 쌓은 돌(cliff.built)이 그 단만큼만 보이고 바로 물이다(outland.ts still). 길의 가장자리는 흔들지 않는다. */
   slab?: true;
-  /** sky와 함께 쓴다. 섬이 떠 있지 않고 지하 강 위로 솟은 석회 바닥이다: 옆면은 촛농처럼 흘러내린 돌(caveLook.ts flowSide)이고 0단의 둘레는 바깥 그림(stillCave.ts)이 그린다. */
-  flow?: true;
+  /** slab과 함께 쓴다. 0단의 둘레에 옆면이 없고, 같은 빛깔의 땅이 맵 밖으로 이어진다(outland.ts dune). */
+  melt?: true;
+  /** sky와 함께 쓴다. 섬이 떠 있지 않고 지하 강 위로 솟은 석회 바닥이다: 옆면은 촛농처럼 흘러내린 돌(caveLook.ts flowSide)이고 0단의 둘레는 바깥 그림(stillCave.ts)이 그린다. 함수를 적으면 옆면을 그것으로 칠한다(along: 변을 따라 잰 px, down: 윗변에서 내려온 px, thick: 높이). */
+  flow?: true | ((along: number, down: number, thick: number) => number);
   /** 흔들다리의 빛깔: 널, 널 끝의 두께, 밧줄 [밝음, 어둠], 두 끝의 말뚝. 적지 않으면 새 나무빛 */
   /** LookPoint.lip을 셈해 넘긴다. */
   lips?: true;
@@ -1212,4 +1223,4 @@ const geode: HillLook = {
   stoneBridge: { slab: [0x9aa0bc, 0x8b91ae, 0xa8aecb, 0x8086a4], gap: 0x4a4470, rim: 0xc8b4ee, side: [0x59618a, 0x474e69] },
 };
 
-export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate, plainDusk, plainGold, plainScrub, plainRidge, marshGate, marshIsle, marshPool, marshFen, forestGate, forestGlade, forestThorn, forestOld, cliffFoot, cliffLedge, cliffGap, cliffTop, prism, cloud, star, cave };
+export const HILL_LOOKS: Record<HillLookId, HillLook> = { beach, temple, canyon, spring, sky, lagoon, desert, bamboo, volcano, wind, cape, salt, glacier, moss, falls, mist, bone, grove, keep, geode, homes, newtown, towerhill, park, downtown, downwalk, downplaza, downalley, school, schoolyard, schoolback, lanes, villas, river, market, fair, arts, artsway, gate, plainDusk, plainGold, plainScrub, plainRidge, marshGate, marshIsle, marshPool, marshFen, forestGate, forestGlade, forestThorn, forestOld, cliffFoot, cliffLedge, cliffGap, cliffTop, prism, cloud, star, abyss, cave, hell, dune };
