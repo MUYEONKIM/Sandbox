@@ -124,6 +124,9 @@ export const SKYFALLS: HillMap = {
     ['rd_rail_white', [[74, 29]]],
     ['rd_rail_white', [[59, 61], [59, 62], [59, 63], [59, 64]]],
   ],
+  buildings: [
+    { sprite: 'land/f-temple', x: 62, y: 2, w: 4, d: 4, name: '흰 신전', door: { to: 'lm_skyfalls', face: 'y', at: 1 } },
+  ],
   props: [
     // 멀리 뜬 작은 섬
     { sprite: 'land/f-wisteria', x: 3, y: 12, w: 3, d: 3 },
@@ -144,7 +147,6 @@ export const SKYFALLS: HillMap = {
     // 등나무 섬 아래 뜰
     { sprite: 'land/f-seat', x: 28, y: 19, w: 2, d: 1 },
     // 샘 위의 흰 신전
-    { sprite: 'land/f-temple', x: 62, y: 2, w: 4, d: 4 },
     // 무지개 보는 자리
     { sprite: 'land/f-seat', x: 72, y: 27, w: 2, d: 1 },
     // 분수 단

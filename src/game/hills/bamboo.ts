@@ -119,11 +119,13 @@ export const BAMBOO: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/pagoda', x: 52, y: 11, w: 4, d: 4, name: '오층탑 종루', door: { to: 'lm_bamboo', face: 'y', at: 2 } },
+  ],
   props: [
     // 층층 논
     { sprite: 'land/b-seat', x: 29, y: 3, w: 2, d: 1 },
     // 산 중턱의 오층탑
-    { sprite: 'land/pagoda', x: 52, y: 11, w: 4, d: 4 },
     { sprite: 'land/b-seat', x: 44, y: 21, w: 2, d: 1 },
     // 큰 폭포와 못
     { sprite: 'land/b-seat', x: 58, y: 37, w: 2, d: 1 },

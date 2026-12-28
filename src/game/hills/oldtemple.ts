@@ -113,9 +113,11 @@ export const OLDTEMPLE: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/templegate', x: 30, y: 7, w: 7, d: 3, name: '옛 신전', door: { to: 'lm_oldtemple', face: 'y', at: 3 } },
+  ],
   props: [
     // 신전 문과 뿌리 감긴 탑
-    { sprite: 'land/templegate', x: 30, y: 7, w: 7, d: 3 },
     { sprite: 'land/o-roots', x: 31, y: 0, w: 3, d: 3 },
     { sprite: 'land/altar', x: 25, y: 4, w: 3, d: 2 },
     // 꺼진 뜰의 연못

@@ -4,6 +4,10 @@ import { OLDCASTLE_ROOMS } from './lmOldcastle';
 import { WORLDTREE_ROOMS } from './lmWorldtree';
 import { CAPE_ROOMS } from './lmCape';
 import { GLACIER_ROOMS } from './lmGlacier';
+import { BAMBOO_ROOMS } from './lmBamboo';
+import { DESERT_ROOMS } from './lmDesert';
+import { OLDTEMPLE_ROOMS } from './lmOldtemple';
+import { SKYFALLS_ROOMS } from './lmSkyfalls';
 
 export const LANDMARK_ROOMS = {
   ...WRECKBEACH_ROOMS,
@@ -12,6 +16,10 @@ export const LANDMARK_ROOMS = {
   ...WORLDTREE_ROOMS,
   ...CAPE_ROOMS,
   ...GLACIER_ROOMS,
+  ...BAMBOO_ROOMS,
+  ...DESERT_ROOMS,
+  ...OLDTEMPLE_ROOMS,
+  ...SKYFALLS_ROOMS,
 };
 
 export const isLandmarkRoom = (id: string) => Object.hasOwn(LANDMARK_ROOMS, id);

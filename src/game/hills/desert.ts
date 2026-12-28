@@ -105,6 +105,9 @@ export const DESERT: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/d-gate', x: 59, y: 47, w: 5, d: 1, name: '모래에 묻힌 신전', door: { to: 'lm_desert', face: 'y', at: 2 } },
+  ],
   props: [
     // 반쯤 묻힌 큰 석상과 숫양 길
     { sprite: 'land/statue', x: 30, y: 28, w: 6, d: 3 },
@@ -115,7 +118,6 @@ export const DESERT: HillMap = {
     { sprite: 'land/d-ram-x', x: 30, y: 42, w: 1, d: 2 },
     { sprite: 'land/d-ram-x', x: 36, y: 42, w: 1, d: 2 },
     // 바위벽에 묻힌 신전 문
-    { sprite: 'land/d-gate', x: 59, y: 47, w: 5, d: 1 },
     { sprite: 'land/d-fallen', x: 66, y: 48, w: 3, d: 1 },
     // 쪽빛 천막 시장
     { sprite: 'land/d-tent', x: 54, y: 51, w: 4, d: 3 },
