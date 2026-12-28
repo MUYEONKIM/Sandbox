@@ -137,9 +137,9 @@ const PYRE: Hue = [0x120709, 0x070304];
 /** 흡혈이 있는 곳: 흰 촛불(센 빛은 이것 하나), 포도주색 천과 그 안쪽, 되찾는 실의 옅은 보랏빛 포도주, 밤의 날개, 낡은 은, 도자기, 뒤에 까는 어둠 */
 const CANDLE: Hue = [0xfffcf0, 0xc09a68];
 const CANDLEDIM: Hue = [0xd8bc92, 0x5e4630];
-const WINE: Hue = [0x8c3048, 0x260812];
-const WINEDEEP: Hue = [0x4a1524, 0x100408];
-const GAUZE: Hue = [0x9c9cb0, 0x34344a];
+const WINE: Hue = [0x86303a, 0x240a0e];
+const WINEDEEP: Hue = [0x48181e, 0x100506];
+const GAUZE: Hue = [0xa8a4a2, 0x3a383e];
 const THREAD: Hue = [0xd8a4c4, 0x6e3c5c];
 const NIGHTWING: Hue = [0x74626e, 0x1a1118];
 const NIGHTFAR: Hue = [0x46394a, 0x120c14];
@@ -157,7 +157,7 @@ const COATS: Record<string, Hue> = {
   olm: [0xf6e2c0, 0x986844], cricket: [0xf4d8a8, 0x8a5a2a], whipspider: [0xe4c4a0, 0x5c3a26], starmole: [0xf0cfa2, 0x80502f], tortoise: [0xdcc096, 0x6a5038], wormveil: [0xffe0a0, 0xb8701e], aurochs: [0xf4c8a0, 0x9c3a1e], clayman: [0xe0b27a, 0x7c4a28], torchman: [0xffe2a0, 0xd0661a], chanter: [0xf8e8cc, 0xa07a4c], sabertooth: [0xfff0d4, 0xa84a24], bigshadow: [0x8a6a54, 0x1e120b], mammoth: [0xfff0d8, 0x9c5a34],
   angler: [0xcfe4c4, 0x3e624e], isopod: [0xe4dcc4, 0x6c6a58], mantisprawn: [0xe6b896, 0x80492f], nautilus: [0xf2e4c8, 0x96644a], urchin: [0x74857f, 0x12211f], lionfish: [0xf0cdb0, 0x9a5a3e], seahorse: [0xe2e0c8, 0x6a8078], captain: [0xcfd8c6, 0x4a6058], netcaster: [0xdcd0a8, 0x6e6444], tidepriest: [0xd6ecda, 0x3f7c66], siren: [0xf0eee0, 0x5c9a8a], armorshark: [0xc8d4d0, 0x4c6668], kraken: [0xcf8a70, 0x59231a],
   hellcrow: [0xa09aa6, 0x211d26], emberimp: [0xb8a8a0, 0x3e2224], jailer: [0xb4bca4, 0x2c3428], chainbound: [0xb8b2b0, 0x2c282c], burden: [0xc2b6a8, 0x4e443c], skullheap: [0xe8dcc4, 0x7c6e58], cauldron: [0xb0a49c, 0x2e2626], headless: [0xb8b4ba, 0x2a262e], scribe: [0xc8bca4, 0x4a3e32], reaper: [0xa8a6b0, 0x1a181e], cerberus: [0xc0aca0, 0x3a2622], executioner: [0xbcb0a8, 0x34282a], yama: [0xb6aca6, 0x34262a],
-  bloodbats: [0x9a5862, 0x2a0d16], walkarmor: [0xc8ccd4, 0x3c4048], bitebook: [0xd8c49a, 0x5a4026], candelabra: [0xf2e2c0, 0x8c6c40], chandspider: [0xd8b878, 0x5c4422], porcelain: [0xf6f1ea, 0x8e8890], veilghost: [0xdcdce6, 0x6a6a80], framed: [0xe2c078, 0x6c4c22], butler: [0xd2d4dc, 0x50545e], housekeeper: [0xcab488, 0x54442c], werewolf: [0xb4aeb4, 0x3a343c], countess: [0xe6d0dc, 0x7c3c5c], vampire: [0x8c3048, 0x260812],
+  bloodbats: [0x9a5862, 0x2a0d16], walkarmor: [0xc8ccd4, 0x3c4048], bitebook: [0xe0d2a6, 0x262a14], candelabra: [0xf2e2c0, 0x8c6c40], chandspider: [0xc8b088, 0x4a3c28], porcelain: [0xf6f1ea, 0x8e8890], veilghost: [0xdcdce6, 0x6a6a80], framed: [0xe2c078, 0x6c4c22], butler: [0xd2d4dc, 0x50545e], housekeeper: [0xb8b0a4, 0x46403a], werewolf: [0xb4aeb4, 0x3a343c], countess: [0xe6d0dc, 0x7c3c5c], vampire: [0x8c3048, 0x260812],
   gargoyle: [0xffd4b4, 0xa03c28], golem: [0xc8ffff, 0x2c7c94], sentinel: [0xffe6b0, 0xa8762c], ram: [0xfff4e0, 0x9a7e5c], raider: [0xffd8c8, 0xb03426],
 };
 const coat = (kind: string) => COATS[kind] ?? STONE;
@@ -3570,6 +3570,13 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     put('relic', CANDLE, { n: CANDLELIT, x, y: y - z * 0.4, w: z * 0.8, h: z * 1.1, ms: 420, wait: o.wait, grow: [0.6, 1.1], fade: [0.05, 0.45] });
     spray(o.n ?? 8, [BEAD, SPLAT], [0xf4e8d0, 0xa88c64], x, y, { wait: o.wait, dir: -90, wide: 150, fast: [200, 760], g: 1700, big: [12, 34], cover: 0.95 });
   };
+  /** 망토 네 자락: 어깨(위 바깥)에서 아래로 주름이 떨어지고 찢긴 끝이 바닥에 온다. 좌우의 너비와 기울기, 닫히는 때가 달라 왼 자락이 오른 자락을 덮는다. [쪽, 빛깔, 가운데 x, y, 너비, 길이, 기울기, 늦는 정도] */
+  const CLOAK: [number, Hue, number, number, number, number, number, number][] = [
+    [1, WINEDEEP, 0.66, 0.36, 1.2, 1.75, -3, 0.04],
+    [-1, WINEDEEP, 0.3, 0.38, 1.2, 1.8, 7, 0],
+    [1, WINE, 0.83, 0.42, 0.86, 1.5, -11, 0.16],
+    [-1, WINE, 0.27, 0.45, 1.04, 1.56, 3, 0.24],
+  ];
   /** 꺼진 심지에서 오르는 가는 연기 */
   const wisp = (x: number, y: number, z: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('snuff', TARNSILVER, { x, y, foot: 0.96, w: z * 0.6, h: z, flip: Math.random() < 0.5, ms: o.ms ?? 900, wait: o.wait, vy: -40, grow: [0.6, 1.1], fade: [0.12, 0.55], a: o.a ?? 0.5, cover: 0.4 });
   /** 두꺼운 천 한 자락이 휘감아 지나간다 */
@@ -3731,7 +3738,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     cloakfall() {
       const { W, floor } = view();
       const { x, y, z } = front();
-      for (const s of [-1, 1]) for (let i = 0; i < 2; i++) put('cape', i ? WINE : WINEDEEP, { x: x + s * W * (0.25 - i * 0.03), y: floor * 0.52, vx: s * W * (1.5 - i * 0.3), w: Math.max(W * 0.72, floor * 0.9), h: floor * 1.2, flip: s > 0, ms: 460, turn: s * 4, spin: s * 40, grow: [1.02, 1.16], fade: [0, 0.5], dry: 0.5, cover: 1 });
+      for (const [s, hue, cx, cy, wide, long, lean] of CLOAK) put('cape', hue, { x: W * cx, y: floor * cy, vx: s * W * (1.7 - wide * 0.4), w: floor * long, h: W * wide, flip: s > 0, turn: s * -90 + lean, ms: 460, spin: s * -70, grow: [1.03, 1.12], fade: [0, 0.5], dry: 0.5, cover: 1 });
       gash(TARNSILVER, x, y, z * 0.94, 1);
       wings(16, () => [x + rnd(-0.1, 0.1) * W, y], () => [x + rnd(-0.75, 0.75) * W, floor * rnd(-0.15, 0.85)], { ms: [460, 860], big: [60, 170] });
       relic(8, LACE, WINE, x, y, { fast: [300, 1000], big: [30, 80], g: 700 });
@@ -3820,15 +3827,15 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     /** 망토가 좌우에서 솟아 화면을 덮는다(ms 뒤에 닿는다). 얼굴과 체력의 칸은 비운다 */
     curtain(b: Box, ms: number) {
       const { W, floor } = view();
-      const w = Math.max(W * 0.78, floor);
       shade(W / 2, floor * 0.5, W * 1.2, floor * 1.1, { ms: ms + 120, a: 0.7, hue: GLOAM });
-      for (const [i, hue] of [WINEDEEP, WINE, WINEDEEP].entries()) for (const s of [-1, 1]) {
-        const late = ms * (0.08 + i * 0.1);
+      for (const [s, hue, cx, cy, wide, long, lean, off] of CLOAK) {
+        const late = ms * (0.06 + off);
         // 닿기 조금 앞서 다 닫혀 화면이 천으로 덮이고, 그대로 버틴다
         const go = ms * 0.82 - late;
-        // 좌우 아래 모서리를 축으로 날개처럼 돌아 올라와 가운데에서 만난다
-        put('cape', hue, { x: W / 2 + s * (W * 0.62 + w * 0.2), y: floor * 1.02, to: [W / 2 + s * W * (0.27 - i * 0.035), floor * (0.5 + i * 0.03)], bow: s * floor * -0.12, w: w * (1.04 - i * 0.08), h: floor * (1.24 - i * 0.12), flip: s > 0, turn: s * (62 - i * 10), spin: (s * -(62 - i * 10) * 1000) / go, ms: go, wait: late, grow: [0.72, 1.04], fade: [0.08, 0], cover: 1 });
-        put('cape', hue, { x: W / 2 + s * W * (0.27 - i * 0.035), y: floor * (0.5 + i * 0.03), w: w * (1.04 - i * 0.08), h: floor * (1.24 - i * 0.12), flip: s > 0, ms: ms * 0.18 + 50, wait: ms * 0.82 - 10, grow: [1.04, 1.07], fade: [0, 0], cover: 1 });
+        const size = { w: floor * long, h: W * wide, flip: s > 0, cover: 1 };
+        // 끝자락이 바깥에 들려 있다가 제 무게로 돌아 내려오며 닫힌다
+        put('cape', hue, { ...size, x: W * (cx + s * 1.1), y: floor * (cy - 0.16), to: [W * cx, floor * cy], bow: s * floor * 0.1, turn: s * -90 + lean + s * -46, spin: (s * 46 * 1000) / go, ms: go, wait: late, grow: [0.94, 1.03], fade: [0.06, 0] });
+        put('cape', hue, { ...size, x: W * cx, y: floor * cy, turn: s * -90 + lean, ms: ms * 0.18 + 50, wait: ms * 0.82 - 10, grow: [1.03, 1.05], fade: [0, 0] });
       }
       wings(9, () => [b.x + rnd(-0.3, 0.3) * W, floor * rnd(0.3, 0.8)], () => [W * rnd(0, 1), floor * rnd(0, 0.5)], { ms: [380, 620], late: ms * 0.4 });
     },

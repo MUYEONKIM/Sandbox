@@ -301,13 +301,13 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .vl-sip b { position: absolute; top: 50%; left: clamp(50% + 21px, calc(var(--to) * 100% + 2px), 100% - 25px); transform: translateY(-54%); font: 400 16px/1 var(--head); color: #f0cde6; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 5px #000; transition: left .16s; }
 .lordbar .vl-sip b { font-size: 22px; left: clamp(0px, calc(var(--to) * 100% + 4px), 100% - 118px); }
 .vl-fill .cut, .vl-fill .cut > .k { transition: transform var(--fill) cubic-bezier(.3, 0, .3, 1); }
-.num.vl-pop { color: #edbfdd; } .vl-air { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } .vl-tuck .vl-air { z-index: 2; }
+.num.vl-pop { color: #edbfdd; } .vl-air { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; } .vl-tuck .vl-air { z-index: 2; } /* 날아드는 박쥐도 군주의 이름과 체력은 가리지 않는다 */ :has(> .vl-air) > .lordbar { z-index: 10; }
 /* 실이 닿은 적: 둘레의 어둠 앞에 서고, 빛 한 겹이 몸의 모양대로 타고 오른다 */
 .vl-rise { visibility: visible; background: linear-gradient(transparent, rgb(238 190 222 / .52) 34%, rgb(150 62 112 / .4) 58%, transparent) 0 340% / 100% 70% no-repeat; } .foe.vl-lit { z-index: 31 !important; } .vl-tuck:has(.vl-lit) .vl-air { opacity: .55; } .boss .vl-rise { background-image: linear-gradient(transparent, rgb(226 170 208 / .34) 34%, rgb(140 56 104 / .3) 58%, transparent); }
 .vl-plan { color: #f0c6e0 !important; } .vl-plan .vl-g { font-size: 1.3em !important; }
 .vl-room { position: absolute; left: 50%; top: 50%; translate: -50% -50%; visibility: hidden; } .vl-room.on { visibility: visible; } #back .vl-room .vl-out { opacity: 0; transition: none; } .vl-c { position: absolute; -webkit-mask: radial-gradient(closest-side, #000 45%, transparent); mask: radial-gradient(closest-side, #000 45%, transparent); }
 .manor .hover .body { animation: buoy 3.2s ease-in-out infinite alternate; } .manor .foe.stun .body > img { filter: brightness(.72) saturate(.7); } .manor .hover.stun .body { animation: none; } .manor .deal.fatal { color: #ff6a4c; }
-#cut.lord.vl-cut .big { top: 4%; height: 88%; right: auto; max-width: none; left: calc(62% - 66vh); }
+#cut.lord.vl-cut .big { top: 4%; height: 88%; right: auto; max-width: none; left: calc(62% - 66vh); } @media (max-width: 900px) { #cut.lord.vl-cut .big { left: calc(58% - 66vh); } }
 @media (max-width: 699px) { #cut.lord.vl-cut .big { top: 10%; height: 46%; left: calc(54% - 34.5vh); } .lordbar .vl-sip b { font-size: 19px; left: clamp(0px, calc(var(--to) * 100% + 3px), 100% - 92px); } }
 @media (min-width: 1500px) { .vl-sip b { font-size: 20px; left: clamp(50% + 28px, calc(var(--to) * 100% + 3px), 100% - 32px); } .lordbar .vl-sip b { font-size: 28px; left: clamp(0px, calc(var(--to) * 100% + 4px), 100% - 150px); } }
 @media (max-height: 500px) and (min-width: 700px) { #cut.lord.vl-cut .big { top: 2%; height: 114%; left: calc(62% - 83vh); } .vl-sip b { font-size: 14px; } .lordbar .vl-sip b { font-size: 17px; left: clamp(0px, calc(var(--to) * 100% + 3px), 100% - 82px); } }
