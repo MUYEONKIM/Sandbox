@@ -149,7 +149,7 @@ function endCells(end: LinkEnd | TownEnd) {
   return exitCells({ rows: Array.from({ length: PLAINS_SIZE }, () => '.'.repeat(PLAINS_SIZE)) }, end);
 }
 
-/** 한쪽으로만 나가는 길 끝: 들판의 북서쪽 끝은 시작마을의 깃발 앞으로 나온다(들어갈 때는 깃발에서 떠난다, plainTrip.ts) */
+/** 한쪽으로만 나가는 길 끝: 들판의 북서쪽 끝은 시작마을 야영지의 돌문 앞으로 나온다(들어갈 때는 깃발에서 떠난다, plainTrip.ts) */
 const ONE_WAY: readonly (LinkEnd & { to: MapId; arrive: { x: number; y: number } })[] = [{ map: 'duskfield', side: 'west', from: 11, width: 4, to: 'plains', arrive: PLAIN_FLAG }];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 포탈. 빛기둥은 길 폭의 가운데 칸 하나에만 선다(Portal.light). */
