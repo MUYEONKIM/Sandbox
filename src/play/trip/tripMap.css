@@ -1,0 +1,64 @@
+/* 떠날 곳을 고르는 원정 지도(tripMap.ts). 상자와 테두리 없이 그림, 붓길, 안개, 이름만 있다. 늘 도는 것은 transform과 opacity뿐이다 */
+.tm { position: fixed; inset: 0; overflow: hidden; background: #1a120e; }
+.tm-scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: 0; background: #1a120e var(--paper) center / cover no-repeat; }
+.tm-scroll::-webkit-scrollbar { display: none; }
+.tm-world { position: relative; width: 100%; overflow: hidden; }
+/* 가장자리의 어둠 */
+.tm-dim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#0d0908 0, transparent 17%, transparent 86%, #0d0908b0 100%), linear-gradient(90deg, #0d0908a0 0, transparent 9%, transparent 91%, #0d0908a0 100%); }
+
+.tm-land { position: absolute; cursor: pointer; pointer-events: none; }
+.tm-pic { position: absolute; inset: 0; } .tm-pic.flip { transform: scaleX(-1); }
+.tm-pic img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .9s ease-out; }
+.tm-land.far { opacity: .8; }
+.tm-pic .was { opacity: 0; }
+.hiding .now .tm-pic img { opacity: 0; } .hiding .now .tm-pic .was { opacity: .8; }
+
+.tm-roads { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.tm-roads canvas { position: absolute; } .tm-roads .dim { opacity: .3; }
+
+.tm-mist { position: absolute; z-index: 32; pointer-events: none; opacity: .42; background: var(--mist) 0 calc(var(--n) * 100%) / 100% 200% no-repeat; animation: tm-drift 26s ease-in-out infinite alternate; animation-play-state: paused; transition: opacity 1.1s ease-out; }
+.tm-mist.live { animation-play-state: running; }
+.tm-mist.thick { opacity: .74; }
+.tm-mist.thick.part { opacity: 0; } .hiding .tm-mist.part, .hiding .tm-mist.thick.part { opacity: .9; }
+@keyframes tm-drift { from { transform: translateX(-4%); } to { transform: translateX(5%); } }
+
+/* 누르는 자리: 깃발(야영)과 이름. 점(left, top)이 길이 지나는 자리다 */
+.tm-go { position: absolute; z-index: 34; width: calc(var(--w) * .62); height: calc(var(--w) * .34); transform: translate(calc(-50% - var(--side) * var(--w) * .08), -72%); }
+.tm-go:focus-visible { outline: 0; }
+.tm-go .nm { position: absolute; left: calc(50% + var(--side) * var(--w) * .08); top: 76%; font-size: var(--name); line-height: 1.1; white-space: nowrap; color: #efe3cb; text-shadow: 0 2px 0 #140d0a, 0 0 4px #140d0a, 0 0 9px #140d0a, 0 0 18px #140d0a; transform: translateX(-50%); transition: color .15s, transform .15s; }
+.tm-go:hover .nm, .tm-go:focus-visible .nm { color: #ffcf86; transform: translateX(-50%) scale(1.07); }
+.tm-go.now .nm { color: #ffdf9f; font-size: calc(var(--name) * 1.16); }
+.tm-flag, .tm-camp { position: absolute; left: calc(50% + var(--side) * var(--w) * .08); bottom: 26%; pointer-events: none; }
+.tm-flag { height: calc(var(--w) * .125); margin-left: calc(var(--side) * var(--w) * .035); transform: translateX(-36%); }
+.tm-camp { width: calc(var(--w) * .25); transform: translateX(-50%); transition: opacity .7s; } .hiding .tm-camp, .hiding .tm-go.now .nm, .hiding .tm-fire { opacity: 0; }
+/* 야영의 불빛 */
+.tm-fire { position: absolute; left: calc(50% + var(--side) * var(--w) * .08); bottom: 0; width: calc(var(--w) * .5); height: calc(var(--w) * .3); margin-left: calc(var(--w) * -.25); background: radial-gradient(closest-side, #ffab4e88, #ff8a2e30 52%, transparent); pointer-events: none; animation: tm-flicker 3.2s ease-in-out infinite; animation-play-state: paused; }
+.live > .tm-fire { animation-play-state: running; }
+@keyframes tm-flicker { 0%, 100% { opacity: .78; } 22% { opacity: 1; } 38% { opacity: .7; } 57% { opacity: .94; } 74% { opacity: .82; } }
+
+/* 지역마다 하나씩인 작은 움직임 */
+.tm-life { position: absolute; aspect-ratio: 1; opacity: 0; background: radial-gradient(closest-side, var(--c), transparent); animation: 6s linear infinite paused; }
+.live .tm-life { animation-play-state: running; }
+.tm-life.glow { translate: -50% -50%; opacity: .5; animation-name: tm-flicker-low; animation-duration: 3.6s; }
+.tm-life.rise { animation-name: tm-rise; animation-duration: 7s; } .tm-life.fall { animation-name: tm-fall; animation-duration: 8s; }
+.tm-life.drift { animation-name: tm-blow; animation-duration: 8.5s; }
+.tm-life.streak { aspect-ratio: 26; background: linear-gradient(90deg, transparent, var(--c)); animation-name: tm-streak; animation-duration: 7s; }
+.tm-life.flash { translate: -50% -50%; aspect-ratio: 1.5; animation-name: tm-flash; animation-duration: 9s; }
+@keyframes tm-flicker-low { 0%, 100% { opacity: .34; } 30% { opacity: .56; } 48% { opacity: .3; } 70% { opacity: .5; } }
+@keyframes tm-rise { 0% { transform: translate(0, 600%); opacity: 0; } 25%, 60% { opacity: .95; } 100% { transform: translate(260%, -1400%); opacity: 0; } }
+@keyframes tm-fall { 0% { transform: translate(0, -500%); opacity: 0; } 25%, 65% { opacity: .9; } 100% { transform: translate(-900%, 2100%); opacity: 0; } }
+@keyframes tm-blow { 0% { transform: translate(-1500%, 0); opacity: 0; } 30%, 60% { opacity: .85; } 100% { transform: translate(2400%, -500%); opacity: 0; } }
+@keyframes tm-streak { 0%, 82% { transform: rotate(24deg) translateX(0); opacity: 0; } 86% { opacity: .95; } 94%, 100% { transform: rotate(24deg) translateX(190%); opacity: 0; } }
+@keyframes tm-flash { 0%, 78%, 84%, 100% { opacity: 0; } 80% { opacity: .3; } 87% { opacity: .2; } 94% { opacity: 0; } }
+
+/* 다가간 뒤의 큰 풍경 */
+.tm-scene { position: absolute; inset: 0; z-index: 40; overflow: hidden; animation: tm-in .3s ease-out backwards; }
+.tm-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: tm-near .7s cubic-bezier(.1,.7,.2,1) backwards; }
+.tm-veil { position: absolute; inset: 0; background: #14100e; opacity: .3; }
+.tm-lord { position: absolute; left: 50%; bottom: 16%; height: min(64%, 90vw); max-width: 96%; background: linear-gradient(#17100f, #17100f 45%, #17100f00 96%); -webkit-mask: center bottom / contain no-repeat; mask: center bottom / contain no-repeat; opacity: .78; transform: translateX(-50%); animation: tm-lord .8s ease-out backwards; transition: opacity .4s; }
+.tm-scene > .nm { position: absolute; left: 50%; top: 20%; padding: 10px 60px 12px 44px; font-size: clamp(44px, 9vmin, 84px); line-height: 1.1; white-space: nowrap; color: #f4e8d2; text-shadow: var(--shade-text); translate: -50% 0; transition: opacity .3s; }
+.tm-scene > .nm > span { position: relative; } .tm-scene > .nm > .k { inset: -10px -26px; }
+.tm-scene.off > .nm, .tm-scene.off > .tm-lord { opacity: 0; }
+@keyframes tm-in { from { opacity: 0; } } @keyframes tm-near { from { transform: scale(1.16); } } @keyframes tm-lord { from { opacity: 0; transform: translateX(-50%) translateY(4%); } }
+
+@media (prefers-reduced-motion: reduce) { .tm *, .tm-mist, .tm-life { animation: none !important; transition: none !important; } .tm-life:not(.glow) { display: none; } }

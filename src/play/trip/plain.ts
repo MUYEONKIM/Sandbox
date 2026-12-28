@@ -8,6 +8,7 @@ import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
 import { runBack } from './runBack';
 import { tripShell, type TripShell } from './shell';
+import { tripMap, type TripMap } from './tripMap';
 import { tripScreen, type TripScreen } from './ui';
 
 /**
@@ -69,19 +70,18 @@ function drawIn(screen: HTMLElement, first = true) {
   screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
 }
 
-/** 떠나기: 갈 수 있는 지역이 둘 이상이면 먼저 지역을, 이어서 동료 둘을 고른다. 하나뿐이면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError) */
+/** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError) */
 export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion) => Promise<void>): PlainWindow {
   const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
-  const lands = (book.regions ?? []).filter(({ id }) => book.me.open?.includes(id));
+  const lands = book.regions ?? [];
   let screen: TripScreen | null = null;
-  let app: HTMLElement | null = null;
+  let map: TripMap | null = null;
+  let last: string | undefined;
   const back = shell.button('돌아가기', '떠날 곳 고르기로 돌아가기', () => places());
   back.hidden = true;
   const clear = () => {
     screen?.destroy();
     screen = null;
-    app?.remove();
-    app = null;
   };
   const crew = (region?: PlainRegion) => {
     clear();
@@ -100,26 +100,24 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
   };
   const places = () => {
     clear();
+    map?.destroy();
     back.hidden = true;
-    app = document.createElement('div');
-    app.id = 'app';
-    app.dataset.at = 'lands';
-    app.innerHTML = `<main id="screen"><section class="lands"><h1>동료 원정</h1><div class="views"${lands.length > 7 ? ' data-many' : ''}>${lands
-      .map((land, n) => `<button class="land" data-v="${land.id}"><span class="view" style="--n:${n % 2}"><img src="${src(landBack(land))}" alt="" draggable="false"></span><b class="nm">${ink('stroke', n + 1)}<span>${land.name}</span></b></button>`)
-      .join('')}</div></section></main>`;
-    shell.root.append(app);
-    // 다 들어가지 않으면 가장 뒤의 지역부터 보인다
-    const views = app.querySelector('.views')!;
-    views.scrollTop = views.scrollHeight;
-    for (const b of app.querySelectorAll<HTMLButtonElement>('.land'))
-      b.onclick = () => {
-        sound.play('ui_click');
-        crew(lands.find(({ id }) => id === b.dataset.v));
-      };
-    app.querySelectorAll('.land .nm').forEach((b, n) => paint(b, 240, 120 + n * 90));
+    const landOf = (id: string) => lands.find((l) => l.id === id)!;
+    map = tripMap(shell.root, {
+      lands: lands.map(({ id, name }) => ({ id, name, open: !!book.me.open?.includes(id), beaten: !!book.me.beaten?.includes(id) })),
+      view: (id) => landBack(landOf(id)),
+      at: last,
+      pick: (id) => {
+        last = id;
+        crew(landOf(id));
+      },
+    });
   };
-  shell.whenClosed(clear);
-  if (lands.length > 1) places();
+  shell.whenClosed(() => {
+    clear();
+    map?.destroy();
+  });
+  if (lands.length) places();
   else crew();
   return windowOf(shell);
 }

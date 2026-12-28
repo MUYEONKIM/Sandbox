@@ -337,11 +337,17 @@ export class NpcCrew {
   show(id: MapId) {
     const specs = npcsOf(id);
     if (!specs.length) return;
-    const visit = ++this.visit;
+    this.visit++;
+    this.join(id, specs);
+  }
+
+  /** 맵에 들어온 뒤에 오는 사람도 세운다(시작마을 야영지의 동료, tripCamp.ts) */
+  join(id: MapId, specs: readonly NpcSpec[]) {
+    const { visit } = this;
     const late = specs.flatMap(({ sheet }) => (sheet && !hasSprite(sheet) ? [sheet] : []));
     if (late.length) {
       void ensureSprites(late).then(() => {
-        if (this.visit === visit) this.show(id);
+        if (this.visit === visit) this.join(id, specs);
       });
       return;
     }

@@ -1,6 +1,5 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
-import type { SpriteName } from '../art/sprites';
 import { ARTS_SPOTS } from './rooms/arts';
 import type { StallId } from '../net/stalls';
 
@@ -18,10 +17,14 @@ export interface PlaySpot {
   kind: PlayKind;
   /** 물건 위에 뜨는 이름표 */
   name: string;
+  /** 이름표 높이(px). 없으면 종류마다 정한 높이 */
+  up?: number;
   /** 물건의 칸들(맞닿으면 F로 열린다) */
   cells: readonly (readonly [number, number])[];
   /** 그 앞에 서는 칸(휴대폰에서 물건을 누르면 여기로 걸어간다) */
   stand: readonly [number, number];
+  /** 맞닿지 않아도 F로 열리는 칸들(돌문 앞 길) */
+  front?: readonly (readonly [number, number])[];
   /** 서가 번호처럼 화면에 넘기는 값 */
   arg?: number;
   /** 극장(replay): 앉은 채로 누르면 열리는 칸들(무대). cells는 의자 칸이고, 그 의자에 앉아 있을 때만 열린다. */
@@ -85,12 +88,6 @@ const PLAY_HINTS: Readonly<Record<PlayKind, string>> = {
   camp: '쉬기',
   nook: '살펴보기',
 };
-
-/** 동료 원정 입구: 시작마을 모험하기 길가의 붉은 깃발. 서버 설정이 켜져 있을 때만 GameScene이 세운다(그래서 PLAY_SPOTS에 없다). */
-export const TRIP_GATE = {
-  sprite: 'ruin/bv-flag',
-  spot: { id: 'trip', kind: 'trip', name: '동료 원정', cells: [[57, 48]], stand: [57, 49] },
-} as const satisfies { sprite: SpriteName; spot: PlaySpot };
 
 interface Tile {
   x: number;
@@ -185,7 +182,7 @@ export class Plays {
         continue;
       }
       const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-      this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50);
+      this.host.sign(s.name, x + 0.5, y + 0.5, s.up ?? (s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50));
     }
   }
 
@@ -235,7 +232,7 @@ export class Plays {
         ? this.host.seated() && s.cells.some(([x, y]) => tile.x === x && tile.y === y)
         : s.kind === 'stall' && this.host.seated()
         ? s.cells.some(([x, y]) => Math.max(Math.abs(tile.x - x), Math.abs(tile.y - y)) <= (s.seats ?? 1))
-        : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1)
+        : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.front?.some(([x, y]) => tile.x === x && tile.y === y) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1)
     );
   }
 
