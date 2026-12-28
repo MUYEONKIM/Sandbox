@@ -158,7 +158,8 @@ export class RunCell {
     if (foe) return { x: foe.at[0] + 0.5, y: foe.at[1] + 0.5 };
     const box = chests?.[chests.length >> 1];
     if (box) return { x: box.at[0] + 0.5, y: box.at[1] + 0.5 };
-    if (fire) return { x: fire.at[0] + 0.5, y: fire.at[1] + 0.5 };
+    // 불을 쬔 뒤에는 문들을 본다.
+    if (fire) return this.run.here?.used?.includes('fire') ? null : { x: fire.at[0] + 0.5, y: fire.at[1] + 0.5 };
     const thing = odd && this.run.here?.odd && odd[this.run.here.odd.id];
     return thing ? { x: thing.x + thing.w / 2, y: thing.y + thing.d / 2 } : null;
   }

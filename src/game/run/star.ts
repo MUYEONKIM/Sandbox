@@ -50,7 +50,7 @@ export const RUN_STAR = {
       ...at('ruin/st-plates', [8, 3], [21, 15]),
     ],
     hues: [{ color: 16742960, power: 0.42, half: 3, line: [[11.5, 10.5]] }, { color: 15247456, power: 0.4, half: 1.8, line: [[12, 5.7]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[16.5, 13.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[7.5, 14.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[18.5, 8.5]] }],
-    run: { enter: { at: [13, 10], face: [-1, 0] }, fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [12, 5], cells: [[9, 3], [9, 4], [10, 3], [10, 4], [11, 3], [11, 4], [12, 3], [12, 4], [13, 3], [13, 4], [14, 3], [14, 4]] } },
+    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [17, 10], face: [-1, 0] }, { at: [8, 14], face: [1, 0] }, { at: [17, 14], face: [0, -1] }], fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [12, 5], cells: [[9, 3], [9, 4], [10, 3], [10, 4], [11, 3], [11, 4], [12, 3], [12, 4], [13, 3], [13, 4], [14, 3], [14, 4]] } },
   }),
   /** 별이 가득 비친 얕은 검은 물 위에 넓은 디딤판이 깔린 뜰 */
   starrun_mere: adrift('별 비친 뜰', {
@@ -98,7 +98,7 @@ export const RUN_STAR = {
       ...at('ruin/st-block', [13, 21]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.6, line: [[16.5, 3.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[4.5, 16.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[14.5, 20.5]] }],
-    run: { enter: { at: [7, 11], face: [1, 0] }, foe: { at: [12, 11], r: 2 }, tail: { loop: [[11, 9], [12, 9], [13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 13], [11, 13], [10, 12], [10, 11], [10, 10]] } },
+    run: { enter: { at: [7, 11], face: [1, 0] }, doors: [{ at: [15, 11], face: [-1, 0] }, { at: [8, 9], face: [1, 0] }, { at: [8, 13], face: [1, 0] }], foe: { at: [12, 11], r: 2 }, tail: { loop: [[11, 9], [12, 9], [13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 13], [11, 13], [10, 12], [10, 11], [10, 10]] } },
   }),
   /** 천문대로 오르는 넓은 계단참. 양옆 기둥에 별자리가 새겨져 있다 */
   starrun_steps: adrift('별자리 계단참', {
@@ -145,7 +145,7 @@ export const RUN_STAR = {
       ...at('ruin/st-books', [6, 5]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.7, line: [[7.5, 15.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[15.5, 15.5]] }],
-    run: { enter: { at: [11, 14], face: [0, -1] }, foe: { at: [11, 9], r: 2 }, tail: { loop: [[10, 7], [11, 7], [12, 7], [13, 8], [13, 9], [13, 10], [12, 11], [11, 11], [10, 11], [9, 10], [9, 9], [9, 8]] } },
+    run: { enter: { at: [11, 14], face: [0, -1] }, doors: [{ at: [11, 6], face: [0, 1] }, { at: [6, 7], face: [1, 0] }, { at: [16, 7], face: [0, 1] }], foe: { at: [11, 9], r: 2 }, tail: { loop: [[10, 7], [11, 7], [12, 7], [13, 8], [13, 9], [13, 10], [12, 11], [11, 11], [10, 11], [9, 10], [9, 9], [9, 8]] } },
   }),
   /** 커다란 놋쇠 고리가 땅에 반쯤 박혀 선 터 */
   starrun_ring: adrift('부서진 고리', {
@@ -189,7 +189,7 @@ export const RUN_STAR = {
       ...at('ruin/st-gear', [4, 11]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.7, line: [[13.5, 5.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[4.5, 13.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[16.5, 15.5]] }],
-    run: { enter: { at: [11, 5], face: [0, 1] }, foe: { at: [11, 10], r: 2 }, tail: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
+    run: { enter: { at: [11, 5], face: [0, 1] }, doors: [{ at: [6, 8], face: [1, 0] }, { at: [6, 12], face: [1, 0] }, { at: [15, 9], face: [0, 1] }], foe: { at: [11, 10], r: 2 }, tail: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
   }),
   /** 둥근 톱니 바닥 위의 멈춘 천구의 */
   starrun_orrery: adrift('멈춘 천구의', {
@@ -237,7 +237,7 @@ export const RUN_STAR = {
       ...at('ruin/st-books', [18, 11]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.7, line: [[8.5, 13.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[16.5, 13.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[7.5, 4.5]] }],
-    run: { enter: { at: [10, 14], face: [0, -1] }, foe: { at: [10, 8], r: 0 }, orrery: { at: [13, 7], sprite: 'land/st-orrery', turned: 'land/st-orrery-turned', base: 'land/st-orrery-base', rings: 'land/st-orrery-rings', arm: 'land/st-orrery-arm', bar: [14, 9], stand: [14, 10], hit: [10, 8] } },
+    run: { enter: { at: [10, 14], face: [0, -1] }, doors: [{ at: [10, 5], face: [0, 1] }, { at: [5, 6], face: [1, 0] }, { at: [15, 5], face: [0, 1] }], foe: { at: [10, 8], r: 0 }, orrery: { at: [13, 7], sprite: 'land/st-orrery', turned: 'land/st-orrery-turned', base: 'land/st-orrery-base', rings: 'land/st-orrery-rings', arm: 'land/st-orrery-arm', bar: [14, 9], stand: [14, 10], hit: [10, 8] } },
   }),
   /** 별 바다 건너 작은 바닥판에 상자 셋 */
   starrun_leap: adrift('별 징검돌', {
@@ -279,7 +279,7 @@ export const RUN_STAR = {
       ...at('ruin/st-gears', [6, 5]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.6, line: [[7.5, 6.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[18.5, 11.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[7.5, 12.5]] }],
-    run: { enter: { at: [7, 9], face: [1, 0] }, leap: { a: [8, 9], stones: [[10, 8], [12, 10], [14, 9], [16, 7]], b: [18, 7] }, chests: [{ at: [20, 5], stand: [20, 6] }, { at: [22, 7], stand: [21, 7] }, { at: [20, 10], stand: [20, 9] }] },
+    run: { enter: { at: [7, 9], face: [1, 0] }, doors: [{ at: [21, 4], face: [0, 1] }, { at: [21, 11], face: [0, -1] }, { at: [21, 8], face: [0, 1] }], leap: { a: [8, 9], stones: [[10, 8], [12, 10], [14, 9], [16, 7]], b: [18, 7] }, chests: [{ at: [20, 5], stand: [20, 6] }, { at: [22, 7], stand: [21, 7] }, { at: [20, 10], stand: [20, 9] }] },
   }),
   /** 놋쇠 별지도를 가운데 두고 상자 셋이 부채꼴로 놓인 방 터 */
   starrun_chart: adrift('별지도의 방', {
@@ -326,7 +326,7 @@ export const RUN_STAR = {
       ...at('ruin/st-band', [14, 17]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.7, line: [[9.5, 6.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[7.5, 14.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[16.5, 14.5]] }],
-    run: { enter: { at: [12, 7], face: [0, 1] }, chart: { plate: [10, 9] }, chests: [{ at: [7, 10], stand: [8, 10] }, { at: [11, 13], stand: [11, 12] }, { at: [15, 10], stand: [14, 10] }] },
+    run: { enter: { at: [12, 7], face: [0, 1] }, doors: [{ at: [11, 6], face: [0, 1] }, { at: [9, 13], face: [1, 0] }, { at: [14, 13], face: [-1, 0] }], chart: { plate: [10, 9] }, chests: [{ at: [7, 10], stand: [8, 10] }, { at: [11, 13], stand: [11, 12] }, { at: [15, 10], stand: [14, 10] }] },
   }),
   /** 혼자 남은 망원경 */
   starrun_scope: adrift('홀로 남은 망원경', {
@@ -372,7 +372,7 @@ export const RUN_STAR = {
       ...at('ruin/st-gears', [7, 13]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.8, line: [[13.5, 13.4]] }, { color: 15247456, power: 0.42, half: 1.8, line: [[7.5, 12.5]] }],
-    run: { enter: { at: [10, 15], face: [0, -1] }, odd: { oldscope: { sprite: 'land/st-oldscope', x: 10, y: 9, w: 2, d: 2, stand: [10, 11] } } },
+    run: { enter: { at: [10, 15], face: [0, -1] }, doors: [{ at: [11, 6], face: [0, 1] }, { at: [9, 16], face: [1, 0] }, { at: [7, 6], face: [0, 1] }], odd: { oldscope: { sprite: 'land/st-oldscope', x: 10, y: 9, w: 2, d: 2, stand: [10, 11] } } },
   }),
   /** 돌바닥에 박혀 아직 식지 않은 별 */
   starrun_fallen: adrift('식지 않은 별', {
@@ -414,7 +414,7 @@ export const RUN_STAR = {
       ...at('ruin/st-gear', [14, 13]),
     ],
     hues: [{ color: 11125994, power: 0.62, half: 2.4, line: [[11, 10]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[13.5, 5.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[6.5, 12.5]] }],
-    run: { enter: { at: [10, 5], face: [0, 1] }, odd: { fallenstar: { sprite: 'land/st-fallenstar', x: 10, y: 9, w: 2, d: 2, stand: [10, 8] } } },
+    run: { enter: { at: [10, 5], face: [0, 1] }, doors: [{ at: [9, 3], face: [1, 0] }, { at: [5, 11], face: [1, 0] }, { at: [9, 11], face: [1, 0] }], odd: { fallenstar: { sprite: 'land/st-fallenstar', x: 10, y: 9, w: 2, d: 2, stand: [10, 8] } } },
   }),
   /** 별을 적던 책상. 펼쳐진 장부와 마르지 않은 잉크 */
   starrun_desk: adrift('별을 적던 책상', {
@@ -459,7 +459,7 @@ export const RUN_STAR = {
       ...at('ruin/st-band', [11, 16]),
     ],
     hues: [{ color: 15247456, power: 0.5, half: 2, line: [[10, 10.6]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[13.5, 14.4]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[5.5, 11.5]] }],
-    run: { enter: { at: [14, 11], face: [-1, 0] }, odd: { stardesk: { sprite: 'land/st-desk', x: 9, y: 9, w: 2, d: 2, stand: [10, 11] } } },
+    run: { enter: { at: [14, 11], face: [-1, 0] }, doors: [{ at: [6, 11], face: [1, 0] }, { at: [15, 10], face: [0, 1] }, { at: [7, 6], face: [0, 1] }], odd: { stardesk: { sprite: 'land/st-desk', x: 9, y: 9, w: 2, d: 2, stand: [10, 11] } } },
   }),
   /** 하늘 꼭대기의 둥근 검은 광장. 부서진 큰 고리들이 둘러섰고 물에 개기일식이 비친다 */
   starrun_zenith: adrift('하늘 꼭대기', {
@@ -505,6 +505,6 @@ export const RUN_STAR = {
       ...at('ruin/st-block', [14, 0], [3, 10]),
     ],
     hues: [{ color: 11125994, power: 0.34, half: 1.2, ring: [12.5, 10.5, 4.4] }, { color: 15247456, power: 0.42, half: 1.6, line: [[9.5, 17.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[15.5, 17.5]] }],
-    run: { enter: { at: [12, 18], face: [0, -1] }, foe: { at: [12, 10], r: 0 } },
+    run: { enter: { at: [12, 18], face: [0, -1] }, doors: [{ at: [11, 6], face: [0, 1] }, { at: [17, 8], face: [0, 1] }, { at: [17, 4], face: [0, 1] }], foe: { at: [12, 10], r: 0 } },
   }),
 };
