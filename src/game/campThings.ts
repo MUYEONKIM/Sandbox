@@ -38,8 +38,8 @@ const THINGS: readonly Thing[] = [
   { land: 'castle', name: '펼친 책', cell: [57, 48], stand: [57, 51], size: [23, 15], offset: [0, -11], line: '책등은 차고, 불을 향한 쪽은 따뜻하다.' },
   { land: 'marsh', mount: 'arch', name: '은빛 등', cell: [55, 47], stand: [55, 51], size: [31, 81], offset: [42, -23], back: [-43, -53], line: '심지는 말랐는데 장대 끝에서 또 물이 한 방울 떨어진다.' },
   { land: 'cloud', mount: 'cart', name: '장미 덩굴', cell: [60, 42], stand: [62, 45], size: [50, 36], offset: [-11, -38], back: [-14, -34], line: '노란 장미 아래 이름표에 날짜가 한 줄씩 늘었다.' },
-  { land: 'cave', mount: 'tent', name: '붉은 손 그림', cell: [56, 40], stand: [52, 40], size: [29, 34], offset: [-24, -49], back: [33, -18], line: '두 손 아래 작은 짐승 셋이 줄지어 달린다.' },
-  { land: 'volcano', mount: 'cord', name: '유리 풍경', cell: [63, 38], stand: [62, 38], size: [23, 37], offset: [0, 17], line: '바람이 지나가자 유리 셋이 차례로 울린다.' },
+  { land: 'cave', mount: 'tent', name: '흙빛 손 그림', cell: [56, 40], stand: [52, 40], size: [38, 30], offset: [-28, -53], back: [2, -2], line: '손바닥 자국 아래로 사슴과 들소가 달린다.' },
+  { land: 'volcano', mount: 'cord', name: '유리 풍경', cell: [63, 38], stand: [62, 38], size: [30, 41], offset: [0, 19], line: '바람이 지나가자 유리 셋이 차례로 울린다.' },
   { land: 'hell', mount: 'arch', name: '매듭 등', cell: [51, 48], stand: [50, 48], size: [18, 33], offset: [-45, -57], back: [45, -40], line: '붉은 매듭 한쪽을 당겨 봤더니 매듭이 하나 더 나온다.' },
   { land: 'star', mount: 'cart', name: '황동 고리', cell: [62, 42], stand: [63, 40], size: [31, 35], offset: [-3, -71], back: [-3, -67], line: '여길 몇 번이나 죄었는지 모서리가 동그랗다.' },
 ];
@@ -90,7 +90,8 @@ export async function layThings(host: CampHost, here: () => boolean, mounts: Mou
       const cx = Math.round(p.x + (flip ? -dx : dx));
       const cy = Math.round(p.y + dy);
       const depth = support ? support.depth() : depthOf(x, y);
-      image.setPosition(cx, cy).setDepth(depth + 0.3).setFlipX(mount === 'arch' && back ? !flip : flip);
+      const reverse = back && (mount === 'arch' || land === 'cave');
+      image.setPosition(cx, cy).setDepth(depth + 0.3).setFlipX(reverse ? !flip : flip);
       inspect.left = cx - w / 2 - 2;
       inspect.top = cy - h / 2 - 2;
       inspect.right = cx + w / 2 + 2;
@@ -100,7 +101,10 @@ export async function layThings(host: CampHost, here: () => boolean, mounts: Mou
     host.onTurn(place);
     if (index === RING) spin(host, image);
     if (land === 'marsh') lights.push({ sprite: 'camp-silver', x, y, at: () => ({ x: image.x + (image.flipX ? -6 : 6), y: image.y - 13 }) });
-    if (land === 'volcano' || land === 'hell') lights.push({ sprite: 'ruin/tc-lantern', x, y, at: () => ({ x: image.x, y: image.y - 17 }) });
+    if (land === 'volcano' || land === 'hell') {
+      const lift = land === 'volcano' ? 7 : 17;
+      lights.push({ sprite: 'ruin/tc-lantern', x, y, at: () => ({ x: image.x, y: image.y - lift }) });
+    }
     spots.push({ id: 'camp-' + land, kind: 'camp', name: '', hint: '살펴보기 · ' + name, cells: [cell], stand, inspect });
   }
   if (lights.length) host.lights.add(lights);
