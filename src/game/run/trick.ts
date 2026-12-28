@@ -37,6 +37,8 @@ export interface Trick {
   readonly waiting?: boolean;
   /** 여는 것의 이름(적지 않으면 상자) */
   readonly thing?: string;
+  /** 무리가 나를 알아보지 못하는 동안인지(돌아보지 않는다) */
+  readonly unseen?: boolean;
   /** 이 맵의 무리에 이름표를 그리지 않는다 */
   readonly nameless?: boolean;
   /** 내가 만든 그림은 desk.fx로 만들었으면 저절로 치워진다. 그 밖의 것만 치운다 */
@@ -85,6 +87,7 @@ const LANDS: Readonly<Record<string, () => Promise<LandTricks>>> = {
   star: () => import('./starTricks').then((m) => m.STAR_TRICKS),
   cave: () => import('./caveTricks').then((m) => m.CAVE_TRICKS),
   abyss: () => import('./abyssTricks').then((m) => m.ABYSS_TRICKS),
+  hell: () => import('./hellTricks').then((m) => m.HELL_TRICKS),
 };
 
 /** 그 지역의 기믹들. 아직 없는 지역은 null */

@@ -3,6 +3,7 @@ import { STEP_MS } from '../config';
 import { depthOf, gridToWorld, keepDepth, viewDir, worldToGrid } from '../iso';
 import { sprite } from '../art/sprites';
 import { NO_BED, NO_LAP, PET_CELL, PET_FX, PET_KINDS, PET_MOODS, petFrameIndex, type PetFrame, type PetFx, type PetKind, type SentMood } from './pets';
+import { ashOf, warmAsh } from './ashTextures';
 import type { Avatar } from './avatar';
 import type { Tile } from './world';
 
@@ -257,6 +258,19 @@ export class PetFollower {
   }
 
   private tint: number | null = null;
+  /** 펫 그림에서 이 종류의 가로띠 */
+  private get band(): [number, number] {
+    return [PET_KINDS.indexOf(this.kind) * PET_CELL.h, PET_CELL.h];
+  }
+  warmAsh() {
+    return warmAsh(this.scene, PET_TEXTURE, this.band);
+  }
+  /** 주인과 함께 잿빛으로 물든다(Avatar.setAsh) */
+  setAsh(step: number) {
+    const texture = step ? ashOf(this.scene, PET_TEXTURE, step, this.band) : PET_TEXTURE;
+    if (this.image.texture.key !== texture) this.image.setTexture(texture, this.image.frame.name);
+  }
+
   setTint(tint: number | null) {
     this.tint = tint;
     if (tint === null) {
@@ -365,7 +379,7 @@ export class PetFollower {
       this.stepSeat(now);
       return;
     }
-    if (o.gliding) return this.glideAlong();
+    if (o.gliding && !this.waits) return this.glideAlong();
     if (this.aloft) {
       this.aloft = null;
       this.image.setRotation(0);
@@ -373,7 +387,7 @@ export class PetFollower {
       this.idleSince = now;
       this.apply(true);
     }
-    this.trackOwner(now);
+    if (!this.waits) this.trackOwner(now);
     if (this.t < 1) {
       this.t = Math.min(1, this.t + delta / this.ms);
       const k = this.t;
@@ -397,7 +411,24 @@ export class PetFollower {
       if (!this.shown) this.apply(false);
       return;
     }
-    this.pickStep(now);
+    if (this.waits) this.idle(now);
+    else this.pickStep(now);
+  }
+
+  private waits: Tile | null = null;
+  /** 그 칸에 앉아 기다린다. null이면 다시 주인에게 걸어간다 */
+  wait(at: Tile | null) {
+    if (at === this.waits) return;
+    this.waits = at;
+    this.trail = [];
+    this.ox = this.owner.tile.x;
+    this.oy = this.owner.tile.y;
+    if (!at) return;
+    this.tile = this.from = at;
+    this.t = 1;
+    this.idleSince = this.scene.time.now - SIT_IDLE_MS;
+    this.placeOnGrid();
+    this.apply(true);
   }
 
   /** 주인 칸이 바뀌었으면 떠난 칸을 발자취에 넣는다. 멀리(2칸 넘게) 옮겼거나 8칸 넘게 떨어지면 주인 뒤 칸으로 옮긴다. */
