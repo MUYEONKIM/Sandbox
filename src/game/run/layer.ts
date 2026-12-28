@@ -40,6 +40,14 @@ export class Layer {
     });
     return image;
   }
+  /** 자리가 바뀐 그림을 다시 놓는다 */
+  redo(image: Image) {
+    this.live.get(image)?.();
+  }
+  /** 따로 만들어 스스로 움직이는 그림. 맵을 떠날 때 함께 치운다 */
+  keep(image: Image) {
+    this.live.set(image, () => undefined);
+  }
   drop(image: Image) {
     if (!this.live.delete(image)) return;
     this.host.still(image);

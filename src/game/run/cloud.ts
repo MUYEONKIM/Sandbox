@@ -52,7 +52,7 @@ export const RUN_CLOUD = {
     built: [],
     hues: [{ color: 16742960, power: 0.2, half: 3.4, line: [[11.5, 10.5]] }, { color: 15247456, power: 0.55, half: 2.2, line: [[10.6, 6.6], [15.4, 6.4]] }],
     rain: { dry: [[11.4, 9.6, 5.2]] },
-    run: { enter: { at: [13, 10], face: [-1, 0] }, fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [12, 6], cells: [[10, 4], [11, 4], [12, 4], [13, 4], [14, 4], [15, 4], [10, 5], [11, 5], [12, 5], [13, 5], [14, 5], [15, 5]] } },
+    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [17, 11], face: [-1, 0] }, { at: [13, 17], face: [0, -1] }, { at: [8, 16], face: [0, -1] }], fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [12, 6], cells: [[10, 4], [11, 4], [12, 4], [13, 4], [14, 4], [15, 4], [10, 5], [11, 5], [12, 5], [13, 5], [14, 5], [15, 5]] } },
     gale: { glow: [[-9, 3, 13], [24, -7, 12], [30, 20, 14]] },
   }),
   /** 무너진 흰 아치가 줄지어 선 정원 길 */
@@ -104,7 +104,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [14, 6], [15, 6], [19, 7], [20, 7], [10, 9], [7, 13], [19, 13], [16, 15]),
     ],
     hues: [{ color: 15247456, power: 0.5, half: 1.9, line: [[9.5, 7.5]] }, { color: 15247456, power: 0.5, half: 1.9, line: [[16.5, 14.5]] }],
-    run: { enter: { at: [9, 10], face: [1, 0] }, foe: { at: [13, 11], r: 2 }, flash: { drift: [[13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 12], [12, 11], [12, 10]] } },
+    run: { enter: { at: [9, 10], face: [1, 0] }, doors: [{ at: [12, 7], face: [0, 1] }, { at: [13, 14], face: [1, 0] }, { at: [12, 10], face: [0, 1] }], foe: { at: [13, 11], r: 2 }, flash: { drift: [[13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 12], [12, 11], [12, 10]] } },
     gale: { glow: [[8, -10, 14], [30, 0, 12], [28, 24, 14]] },
   }),
   /** 끊어진 큰 계단이 허공으로 이어지는 뜰. 계단 조각이 옆에 떠 있다 */
@@ -159,7 +159,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [14, 4], [13, 7], [15, 7], [17, 7], [16, 11], [15, 14], [13, 15]),
     ],
     hues: [{ color: 15247456, power: 0.5, half: 1.9, line: [[7, 8.6]] }, { color: 15247456, power: 0.5, half: 1.9, line: [[15.4, 15.4]] }],
-    run: { enter: { at: [10, 15], face: [0, -1] }, foe: { at: [10, 10], r: 2 }, flash: { drift: [[10, 11], [9, 11], [8, 10], [9, 9], [10, 9], [11, 9], [12, 10], [11, 11]] } },
+    run: { enter: { at: [10, 15], face: [0, -1] }, doors: [{ at: [9, 14], face: [1, 0] }, { at: [8, 9], face: [1, 0] }, { at: [15, 12], face: [-1, 0] }], foe: { at: [10, 10], r: 2 }, flash: { drift: [[10, 11], [9, 11], [8, 10], [9, 9], [10, 9], [11, 9], [12, 10], [11, 11]] } },
     gale: { glow: [[18, -12, 14], [-10, 8, 12], [30, 14, 13]] },
   }),
   /** 검은 연잎이 뜬 네모난 연못. 물이 섬 끝에서 구름 속으로 떨어진다 */
@@ -214,7 +214,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [5, 5], [13, 5], [7, 7], [6, 8], [5, 12], [12, 15], [8, 16]),
     ],
     hues: [{ color: 15247456, power: 0.55, half: 1.9, line: [[13.5, 7.5]] }, { color: 15247456, power: 0.5, half: 1.9, line: [[6.4, 14.4]] }, { color: 7312600, power: 0.8, half: 1.5, line: [[16, 9.6], [16.6, 11.8]] }],
-    run: { enter: { at: [9, 6], face: [0, 1] }, foe: { at: [9, 11], r: 2 }, flash: { drift: [[9, 9], [9, 10], [10, 10], [11, 11], [10, 12], [9, 12], [8, 11], [8, 10]] } },
+    run: { enter: { at: [9, 6], face: [0, 1] }, doors: [{ at: [9, 7], face: [0, 1] }, { at: [4, 6], face: [1, 0] }, { at: [8, 14], face: [1, 0] }], foe: { at: [9, 11], r: 2 }, flash: { drift: [[9, 9], [9, 10], [10, 10], [11, 11], [10, 12], [9, 12], [8, 11], [8, 10]] } },
     gale: { glow: [[30, 8, 14], [4, -14, 12], [6, 32, 14]] },
   }),
   /** 섬과 섬을 잇는 넓은 돌다리 한가운데. 옆에 큰 구리 피뢰침이 누워 있다 */
@@ -263,7 +263,7 @@ export const RUN_CLOUD = {
     ],
     built: [[7, 5, 14, 19, 1]],
     hues: [{ color: 15247456, power: 0.5, half: 1.8, line: [[7.5, 14.5]] }, { color: 15247456, power: 0.5, half: 1.8, line: [[14.5, 6.5]] }],
-    run: { enter: { at: [10, 14], face: [0, -1] }, foe: { at: [10, 9], r: 0 }, rod: { at: [12, 11], sprite: 'land/gd-rod', raised: 'land/gd-rod-up', stand: [12, 12], hit: [10, 9] } },
+    run: { enter: { at: [10, 14], face: [0, -1] }, doors: [{ at: [9, 13], face: [1, 0] }, { at: [10, 3], face: [0, 1] }, { at: [9, 8], face: [0, 1] }], foe: { at: [10, 9], r: 0 }, rod: { at: [12, 11], sprite: 'land/gd-rod', raised: 'land/gd-rod-up', stand: [12, 12], hit: [10, 9] } },
     gale: { glow: [[24, 2, 13], [-8, 12, 13], [30, 24, 13]] },
   }),
   /** 구름 틈 건너 작은 섬에 상자 셋 */
@@ -311,7 +311,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [6, 6], [3, 7], [9, 10], [23, 10], [2, 11]),
     ],
     hues: [{ color: 15247456, power: 0.55, half: 1.9, line: [[9.5, 6.5]] }, { color: 15247456, power: 0.55, half: 1.9, line: [[16.4, 6]] }],
-    run: { enter: { at: [8, 8], face: [1, 0] }, drift: { a: [[10, 8], [10, 9]], b: [[15, 8], [15, 9]], over: [[11, 8], [11, 9], [12, 8], [12, 9], [13, 8], [13, 9], [14, 8], [14, 9]], sprite: 'land/gd-raft' }, chests: [{ at: [18, 6], stand: [18, 7] }, { at: [20, 9], stand: [19, 9] }, { at: [18, 11], stand: [18, 10] }] },
+    run: { enter: { at: [8, 8], face: [1, 0] }, doors: [{ at: [22, 8], face: [0, 1] }, { at: [16, 11], face: [1, 0] }, { at: [16, 7], face: [1, 0] }], drift: { a: [[10, 8], [10, 9]], b: [[15, 8], [15, 9]], over: [[11, 8], [11, 9], [12, 8], [12, 9], [13, 8], [13, 9], [14, 8], [14, 9]], sprite: 'land/gd-raft' }, chests: [{ at: [18, 6], stand: [18, 7] }, { at: [20, 9], stand: [19, 9] }, { at: [18, 11], stand: [18, 10] }] },
     gale: { glow: [[13, 30, 13], [14, -12, 13], [36, 4, 13]] },
   }),
   /** 둥근 꽃밭에 닫힌 흰 꽃봉오리 셋 */
@@ -360,7 +360,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [8, 4], [4, 7], [14, 7], [15, 8], [4, 10], [15, 12], [17, 12], [7, 16]),
     ],
     hues: [{ color: 15247456, power: 0.5, half: 1.9, line: [[14.5, 8.4]] }, { color: 9416936, power: 0.32, half: 3.4, line: [[8.5, 7.6], [7.5, 10.6], [8.5, 13.6]] }],
-    run: { enter: { at: [10, 10], face: [-1, 0] }, chests: [{ at: [8, 7], stand: [9, 7] }, { at: [7, 10], stand: [8, 10] }, { at: [8, 13], stand: [9, 13] }], bloom: { buds: [[8, 7], [7, 10], [8, 13]], shut: 'ruin/gd-bud', big: 'ruin/gd-bud-big', small: 'ruin/gd-bud-small', open: 'ruin/gd-bud-open' } },
+    run: { enter: { at: [10, 10], face: [-1, 0] }, doors: [{ at: [12, 7], face: [0, 1] }, { at: [5, 10], face: [1, 0] }, { at: [13, 12], face: [-1, 0] }], chests: [{ at: [8, 7], stand: [9, 7] }, { at: [7, 10], stand: [8, 10] }, { at: [8, 13], stand: [9, 13] }], bloom: { buds: [[8, 7], [7, 10], [8, 13]], shut: 'ruin/gd-bud', big: 'ruin/gd-bud-big', small: 'ruin/gd-bud-small', open: 'ruin/gd-bud-open' } },
     gale: { glow: [[-8, 2, 13], [10, -12, 12], [28, 22, 14]] },
   }),
   /** 물 대신 구름이 고인 우물 */
@@ -409,7 +409,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [11, 4], [15, 4], [13, 5], [14, 5], [14, 13], [13, 15]),
     ],
     hues: [{ color: 10273023, power: 0.75, half: 1.8, line: [[11, 10]] }, { color: 15247456, power: 0.5, half: 1.9, line: [[14.5, 7.5]] }],
-    run: { enter: { at: [7, 8], face: [1, 0] }, odd: { cloudwell: { sprite: 'land/gd-well', x: 10, y: 9, w: 2, d: 2, stand: [9, 10] } } },
+    run: { enter: { at: [7, 8], face: [1, 0] }, doors: [{ at: [9, 7], face: [0, 1] }, { at: [4, 8], face: [1, 0] }, { at: [14, 8], face: [0, 1] }], odd: { cloudwell: { sprite: 'land/gd-well', x: 10, y: 9, w: 2, d: 2, stand: [9, 10] } } },
     gale: { glow: [[8, -12, 14], [32, 8, 13], [8, 32, 13]] },
   }),
   /** 섬 끝 큰 나무에 매달린 빈 그네 */
@@ -458,7 +458,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [13, 7], [6, 8], [7, 8], [13, 8], [14, 8], [11, 9], [7, 10], [12, 10], [7, 11], [12, 11], [13, 12], [7, 13], [12, 13], [6, 14], [13, 14]),
     ],
     hues: [{ color: 15247456, power: 0.55, half: 2, line: [[13.5, 13.4]] }, { color: 10273023, power: 0.3, half: 3.4, line: [[9.6, 8.6]] }],
-    run: { enter: { at: [9, 13], face: [0, -1] }, odd: { emptyswing: { sprite: 'land/gd-swingtree', x: 8, y: 6, w: 4, d: 3, stand: [9, 9] } } },
+    run: { enter: { at: [9, 13], face: [0, -1] }, doors: [{ at: [8, 6], face: [0, 1] }, { at: [8, 14], face: [1, 0] }, { at: [8, 10], face: [1, 0] }], odd: { emptyswing: { sprite: 'land/gd-swingtree', x: 8, y: 6, w: 4, d: 3, stand: [9, 9] } } },
     gale: { glow: [[4, -12, 14], [28, 4, 13], [-10, 18, 12]] },
   }),
   /** 문이 열린 사람 키만 한 새장 */
@@ -507,7 +507,7 @@ export const RUN_CLOUD = {
       ...at('ruin/gd-petals', [12, 6], [12, 7], [15, 7], [6, 8], [14, 9], [5, 12], [15, 12], [4, 13], [13, 15]),
     ],
     hues: [{ color: 15247456, power: 0.5, half: 1.9, line: [[14.5, 13.4]] }, { color: 15247456, power: 0.45, half: 1.8, line: [[6.5, 13.4]] }],
-    run: { enter: { at: [13, 10], face: [-1, 0] }, odd: { opencage: { sprite: 'land/gd-cage', x: 9, y: 8, w: 2, d: 2, stand: [9, 10] } } },
+    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [8, 7], face: [0, 1] }, { at: [8, 13], face: [1, 0] }, { at: [15, 10], face: [-1, 0] }], odd: { opencage: { sprite: 'land/gd-cage', x: 9, y: 8, w: 2, d: 2, stand: [9, 10] } } },
     gale: { glow: [[-8, 6, 13], [18, -10, 13], [22, 30, 13]] },
   }),
   /** 가장 높은 섬의 둥근 대리석 광장. 바깥은 소용돌이치는 먹구름 */
@@ -558,7 +558,7 @@ export const RUN_CLOUD = {
     ],
     hues: [{ color: 10273023, power: 0.42, half: 4.4, line: [[12.5, 10.6]] }, { color: 15247456, power: 0.5, half: 1.8, line: [[8, 18.4]] }, { color: 15247456, power: 0.5, half: 1.8, line: [[16, 18.4]] }],
     rain: { },
-    run: { enter: { at: [12, 16], face: [0, -1] }, foe: { at: [12, 8], r: 0 } },
+    run: { enter: { at: [12, 16], face: [0, -1] }, doors: [{ at: [11, 13], face: [1, 0] }, { at: [11, 9], face: [1, 0] }, { at: [11, 5], face: [0, 1] }], foe: { at: [12, 8], r: 0 } },
     gale: { glow: [[-6, 0, 13], [30, 2, 14], [28, 26, 13]], swirl: [12.5, 10.6] },
   }),
 };

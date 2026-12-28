@@ -21,6 +21,10 @@ export interface RunNode {
   to: number[];
   /** 무리. 첫째가 맵에 보이는 몬스터 */
   foes?: string[];
+  /** 이 칸에서 얻는 것(문 위의 그림). 모르는 이름이 올 수 있고, 전에 만든 판에는 없다 */
+  gain?: string;
+  /** 더 좋은 것이 나온다 */
+  fine?: true;
 }
 
 /** 지금 칸에서 할 일 */

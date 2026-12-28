@@ -222,11 +222,11 @@ export interface HillCable {
  * lift 솟는 바람의 짝(낮은 자리와 높은 자리의 위쪽 귀퉁이 칸. 가로세로 두 칸의 빈 바닥이고 바닥에 옅은 소용돌이가 깔린다).
  * beam 틈 양쪽 빛기둥의 짝(두 자리의 위쪽 귀퉁이 칸. lift처럼 가로세로 두 칸의 빈 바닥이고, 둘 사이는 한 방향으로 곧은 4~9칸의 빈 칸이다).
  * 터에 mirror를 적으면 가운데 칸에 거울 기둥이 서 있고(막힘) 반지름 3칸이 고르게 트인 터다.
- * 터에 cover를 적으면 구름에 가린 채 그 칸들을 한 칸에 ms씩 돈다.
+ * 터에 cover를 적으면 구름에 가린 채 그 칸들을 한 칸에 ms씩 돈다. loop를 적으면 모습을 드러낸 채 그 칸들을 돈다.
  * 터에 fly를 적으면 둘레 여섯 칸이 트이고 위가 열린 터다. perch까지 적으면 그 칸들에만 내려앉고, 내가 선 칸에도 내려앉는다. lurk에 round까지 적으면 잠긴 채 그 물 칸들을 한 칸에 ms씩 돈다. 터에 hunt를 적으면 둘레가 트인 터다. lurk를 적으면 물가의 터다: 가운데 칸이 물이고, 반지름 안에 걸어서 닿는 물가 칸이 있다.
  */
 export interface HillSpots {
-  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk?: true; readonly cover?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly round?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly hunt?: true; readonly dazzle?: true; readonly fly?: true; readonly mirror?: true; readonly perch?: readonly (readonly [x: number, y: number])[] }])[];
+  field?: readonly (readonly [x: number, y: number, r: number, more?: { readonly lurk?: true; readonly loop?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly cover?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly round?: { readonly cells: readonly (readonly [x: number, y: number])[]; readonly ms: number }; readonly hunt?: true; readonly dazzle?: true; readonly fly?: true; readonly mirror?: true; readonly perch?: readonly (readonly [x: number, y: number])[] }])[];
   pass?: readonly (readonly [x: number, y: number])[];
   rest?: readonly (readonly [x: number, y: number])[];
   nook?: readonly (readonly [x: number, y: number])[];
@@ -460,6 +460,8 @@ export function builtCells({ built }: Pick<HillMap, 'built'>, size: number): Uin
 export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
 
 /** 빛버섯의 꺼진 그림. 빛버섯이 아니면 null */
+/** 꺼진 채 서 있다가 기믹이 켜는 등(PlainHost.light) */
+export const lampShut = (sprite: string) => sprite === 'ruin/cv-covered';
 export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsWith('ruin/fo-glow-') ? (`${sprite}-off` as SpriteName) : null);
 
 /**
@@ -483,6 +485,14 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   if (run?.rod) city.push(run.rod.raised);
   if (run?.drift) city.push(run.drift.sprite);
   if (run?.bloom) city.push(run.bloom.big, run.bloom.small, run.bloom.open);
+  // 멈춘 천구의의 돌아간 모습과 돌릴 때 쓰는 조각
+  if (run?.orrery) city.push(run.orrery.turned, run.orrery.base, run.orrery.arm, 'land/st-orrery-bar');
+  // 덮개를 연 등잔, 끈 등잔
+  if (run?.hunt) city.push(run.hunt.turned);
+  if (run?.worms) city.push(run.worms.turned);
+  // 동굴 벽의 그림과 먼 돌기둥
+  const cave = outland?.still?.cave;
+  if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));
   const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

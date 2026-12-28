@@ -21,6 +21,9 @@ const TAG_MS = 1000;
 /** 주인이 솟는 바람을 타면 이만큼 뒤에 따라 탄다(둘째는 첫째를 보고 또 이만큼 뒤에) */
 const GLIDE_AFTER_MS = 170;
 const GLIDE_MS = 900;
+/** 주인이 징검돌로 뛰면 이만큼 뒤에 떠난 돌로 따라 뛴다. 한 번 뛰는 때(ms) */
+const LEAP_AFTER_MS = 90;
+const LEAP_MS = 460;
 /** 발판에 올라서는 걸음(ms) */
 const BOARD_MS = 220;
 
@@ -53,6 +56,10 @@ export class Mate {
   private movedAt: number;
   /** 주인을 따라 바람을 탈 때. 0이면 타지 않는다 */
   private glideAt = 0;
+  /** 주인을 따라 뛸 돌들(떠난 차례대로)과 다음에 뛸 때 */
+  private stones: Tile[] = [];
+  private chain = false;
+  private leapAt = 0;
   private settled = false;
   private pose: unknown;
   /** 주인 옆자리에 앉아 있음 */
@@ -118,6 +125,8 @@ export class Mate {
   /** 걷지 않고 주인 곁에 둔다(맵을 옮김, 일어남). */
   beside() {
     this.glideAt = 0;
+    this.stones = [];
+    this.chain = false;
     this.avatar.teleport(this.spot(null) ?? { ...this.owner.tile });
     this.ox = this.owner.tile.x;
     this.oy = this.owner.tile.y;
@@ -169,6 +178,14 @@ export class Mate {
     this.parked = true;
     this.avatar.teleport(tile);
     pose(this.avatar);
+  }
+
+  /** 앉혀 둔 자리에서 일어나 다시 따라온다 */
+  rise() {
+    if (!this.parked) return;
+    this.parked = false;
+    this.avatar.setPosture(null);
+    this.beside();
   }
 
   private stand() {
@@ -236,6 +253,30 @@ export class Mate {
         this.settled = true;
         if (this.host.raft(avatar.tile) !== raft || !cheb(avatar.tile, tile)) avatar.jumpTo(this.boardAt(raft), BOARD_MS);
       }
+    }
+    // 징검돌: 주인이 떠난 돌을 차례로 밟고, 주인이 물가에 멈추면 그 곁에 선다.
+    if ((owner.leaping || this.chain) && (tile.x !== this.ox || tile.y !== this.oy)) {
+      if (!this.chain) this.leapAt = this.host.now() + LEAP_AFTER_MS;
+      this.chain = true;
+      this.stones.push({ x: this.ox, y: this.oy });
+      this.ox = tile.x;
+      this.oy = tile.y;
+      this.movedAt = this.host.now();
+    }
+    if (this.chain) {
+      if (!avatar.moving && !avatar.gliding && this.host.now() >= this.leapAt) {
+        const still = !owner.moving && !owner.gliding && this.host.now() - this.movedAt > STOP_MS;
+        const last = !this.stones.length && still ? (this.spot(avatar.tile) ?? this.spot(null)) : null;
+        const to = this.stones.shift() ?? last;
+        if (last) {
+          this.chain = false;
+          this.settled = true;
+        }
+        if (to && cheb(to, avatar.tile) > 1) avatar.glideTo(to, LEAP_MS, false, true);
+        else if (to && cheb(to, avatar.tile)) avatar.stepTo(to, STEP_MS);
+      }
+      avatar.update(delta);
+      return;
     }
     // 솟는 바람: 떠난 자리에서 조금 뒤에 이어 타고 주인이 내려설 칸 옆에 내린다.
     if (owner.gliding && (tile.x !== this.ox || tile.y !== this.oy)) {

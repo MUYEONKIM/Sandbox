@@ -18,6 +18,8 @@ export type HelpId =
   | 'crossCliff'
   | 'crossPrism'
   | 'crossCloud'
+  | 'crossStar'
+  | 'crossCave'
   | 'stall'
   | 'cooking'
   | 'kitchenGear'
@@ -94,8 +96,13 @@ const RULE = {
   veil: '장막: 장막을 두른 적에게는 피해가 절반만 들어갑니다. 불은 줄지 않습니다. 흰빛이 터지면 걷히고, 혼자 서 있으면 한 번 때려 걷습니다. 적이 다시 두르기도 합니다.',
   split: '갈라지기: 몸에 금이 간 적은 체력이 절반 아래로 내려가면 둘로 갈라져 남은 체력을 나눠 가집니다. 새로 나온 적은 그 차례에 움직이지 않습니다. 한 번만 갈라집니다.',
   bolt: '낙뢰: 한 차례 걸러 한 번 먹구름이 한 사람 위에 모이고, 그 차례가 끝나면 숫자만큼의 번개가 떨어집니다. 그 차례에 그 사람이 기술로 방패를 얻거나 누가 앞에 서 주면 번개가 튕겨 체력이 가장 많은 적에게 떨어집니다. 방패는 번개도 막습니다.',
+  sign: '별자리: 차례마다 하늘에 별자리가 뜨고 별마다 공격, 스킬, 방어 가운데 하나가 적혀 있습니다. 누가 하든 그 순서대로 하면 별이 하나씩 켜집니다. 사이에 다른 것을 해도 켜진 별은 그대로입니다. 다 이으면 적 모두에게 별빛이 듭니다. 별자리는 차례마다 바뀝니다.',
+  comet: '떨어지는 별: 별을 부르는 적이 있습니다. 하늘의 별은 적힌 차례가 지나면 우리 모두에게 떨어집니다. 방패로 막을 수 있습니다. 떨어지기 전에 별자리를 다 이으면 별이 방향을 틀어 부른 적에게 떨어집니다. 부른 적이 없으면 체력이 가장 많은 적에게 떨어집니다.',
+  rewind: '되감기: 되감는 적은 움직일 때 체력을 그 차례가 시작될 때로 되돌립니다. 다른 적을 되감는 적도 있습니다. 체력 줄의 옅은 금빛이 돌아갈 자리입니다. 끊기 칸을 다 채우면 되감지 못합니다.',
   wet: '젖음: 젖으면 번개의 피해가 절반만큼 늘어납니다. 불은 붙지 않고, 붙어 있던 불은 꺼집니다. 세 차례 뒤에 마릅니다. 우리와 적 모두 젖습니다.',
   charge: '충전: 맞을 때마다 번개 칸이 하나씩 찹니다. 불과 번개로는 차지 않습니다. 다 차면 다음에 하려던 일 대신 모두에게 방전하고, 칸이 비며 틈이 생깁니다.',
+  echo: '메아리: 차례마다 마지막으로 쓴 명령이 그 차례 끝에 한 번 더 울립니다. 피해, 방패, 회복, 힘 모으기가 절반만큼 울리고, 기력은 들지 않습니다. 같은 적에게 가고, 그 적이 쓰러졌으면 체력이 가장 많은 적에게 갑니다. 명령을 쓴 사람의 얼굴에 고리가 남고, 울릴 곳에 숫자가 보입니다. 아이템은 울리지 않습니다.',
+  again: '되풀이: 앞 차례에 한 공격을 되풀이하는 적이 있습니다. 같은 사람을 같은 횟수만큼 때리고 피해는 줄어듭니다. 큰 공격을 끊으면 그 공격은 되풀이하지 못합니다.',
 } as const;
 
 /** 갈림길 한 판. rules는 그 지역의 전투 규칙(평원에는 없다) */
@@ -165,6 +172,8 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossCliff: crossroad(RULE.wind, RULE.fly, RULE.shell),
   crossPrism: crossroad(RULE.light, RULE.veil, RULE.split),
   crossCloud: crossroad(RULE.bolt, RULE.wet, RULE.charge),
+  crossStar: crossroad(RULE.sign, RULE.comet, RULE.rewind),
+  crossCave: crossroad(RULE.echo, RULE.again),
   // ── 동료 원정(2026-12-26) ──
   trip: {
     title: '동료 원정',
@@ -711,7 +720,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 };
 
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
-const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud' };
+const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
 export function mapHelp(id: MapId): HelpId | null {
