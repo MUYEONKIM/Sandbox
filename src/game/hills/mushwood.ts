@@ -143,13 +143,15 @@ export const MUSHWOOD: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/m-house', x: 5, y: 44, w: 3, d: 3, name: '버섯 집', door: { to: 'lm_mushwood', face: 'y', at: 1 } },
+  ],
   props: [
     // 여왕 버섯
     { sprite: 'land/m-king', x: 37, y: 27, w: 4, d: 4 },
     { sprite: 'land/m-root', x: 32, y: 28, w: 4, d: 2 },
     { sprite: 'land/m-egg', x: 39, y: 21, w: 2, d: 2 },
     // 버섯 마을
-    { sprite: 'land/m-house', x: 5, y: 44, w: 3, d: 3 },
     { sprite: 'land/m-house', x: 14, y: 58, w: 3, d: 3 },
     { sprite: 'land/m-snail', x: 19, y: 57, w: 3, d: 3 },
     { sprite: 'land/m-gate', x: 2, y: 27, w: 3, d: 1 },

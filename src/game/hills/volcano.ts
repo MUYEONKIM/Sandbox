@@ -164,6 +164,9 @@ export const VOLCANO: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/v-hut', x: 64, y: 12, w: 4, d: 3, name: '화산 관측소', door: { to: 'lm_volcano', face: 'y', at: 2 } },
+  ],
   props: [
     // 분화구의 유황 호수
     { sprite: 'land/v-hornito', x: 30, y: 18, w: 2, d: 2 },
@@ -173,7 +176,6 @@ export const VOLCANO: HillMap = {
     { sprite: 'land/v-rail', x: 25, y: 32, w: 3, d: 1 },
     { sprite: 'land/v-rail-x', x: 36, y: 21, w: 1, d: 3 },
     // 육각 바위 위의 관측소
-    { sprite: 'land/v-hut', x: 64, y: 12, w: 4, d: 3 },
     { sprite: 'land/v-kit', x: 64, y: 16, w: 2, d: 1 },
     // 육각 바위 언덕
     { sprite: 'land/v-basalt', x: 73, y: 24, w: 3, d: 2 },

@@ -583,15 +583,22 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
   const foot = look.panel === undefined ? 6 : 28;
   if (kind === 'dragon') {
     const {width, height: h, data} = spritePixels('city/lm-dragon');
-    const top = Math.min(h, height - 7);
+    // 밝은 얼음 틈 양쪽으로 같은 그림자가 이어지면 얇은 푸른 막만 남긴다.
+    const shadow = (i: number) => data[i+2]-data[i+1]>43 && data[i+1]<148;
+    const top = height+34;
     return {
       u0:c, u1:c+width, v0:0, v1:top,
       color:(u,v)=>{
         const x=u-c, y=Math.floor((top-v-1)*h/top);
         const i=(y*width+x)*4;
-        const edge=Math.min(x,width-x-1,v,top-v-1);
-        if (edge<1 || edge<9 && (x*19+y*31)%9>edge) return null;
-        return (data[i]<<16)|(data[i+1]<<8)|data[i+2];
+        const edge=Math.min(x,width-x-1);
+        if (edge<1 || v>=height-15+edge*2 || data[i+3]<128) return null;
+        const g=data[i+1];
+        if (x>34 && x<width-33 && y>6 && y<h-3) {
+          if (shadow(i)) return g<95?0x163b65:g<118?0x204d78:0x2e6088;
+          if ((shadow(i-12)&&shadow(i+12)) || (shadow(i-width*8)&&shadow(i+width*8))) return 0x41789e;
+        }
+        return g<134?0x5b9ec0:g<172?0x75bbd4:g<199?0x8acfe4:g<228?0xa0d9eb:0xcceff8;
       },
     };
   }

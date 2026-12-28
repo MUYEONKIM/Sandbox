@@ -122,9 +122,11 @@ export const REDCANYON: HillMap = {
     ['rd_rail_oak', [[47, 19], [47, 20], [47, 21], [47, 22]]],
     ['rd_rail_oak', [[47, 27], [47, 28], [47, 29]]],
   ],
+  buildings: [
+    { sprite: 'land/c-pueblo', x: 17, y: 9, w: 6, d: 3, name: '벼랑 마을 집', door: { to: 'lm_redcanyon', face: 'y', at: 3 } },
+  ],
   props: [
     // 벼랑 마을
-    { sprite: 'land/c-pueblo', x: 17, y: 9, w: 6, d: 3 },
     { sprite: 'land/c-pueblo', x: 24, y: 9, w: 6, d: 3 },
     { sprite: 'land/well', x: 18, y: 16, w: 2, d: 2 },
     { sprite: 'land/hearth', x: 21, y: 16, w: 2, d: 2 },

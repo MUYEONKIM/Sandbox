@@ -55,20 +55,19 @@ export class CoverFader {
     return this.covers.find((cover) => cover.images.includes(image))?.images ?? [image];
   }
 
-  /** 두 사람을 가리는 물건은 장면 내내 옅게 둔다. */
+  /** 두 사람을 가리는 물건은 장면이 끝날 때까지 띠 전체를 감춘다. */
   revealPair(a: Phaser.GameObjects.Image, b: Phaser.GameObjects.Image) {
     const changed: Phaser.GameObjects.Image[] = [];
     for (const cover of this.covers) {
       if (!this.hides(cover,a) && !this.hides(cover,b)) continue;
       for (const image of cover.images) {
-        if (this.kept.has(image)) continue;
-        this.keep(image,true);
-        image.setAlpha(.18);
+        if (!image.visible) continue;
+        image.setVisible(false);
         changed.push(image);
       }
     }
     return () => {
-      for (const image of changed) if (image.scene) this.keep(image,false);
+      for (const image of changed) if (image.scene) image.setVisible(true);
     };
   }
 

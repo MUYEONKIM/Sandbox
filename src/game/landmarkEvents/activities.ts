@@ -85,9 +85,34 @@ export function mechanism(site: string, b: Board): Painter {
   const notes = (i:number)=>sound.play((['sk_cup','level_tick','pickup'] as const)[i]);
   const slots = [-85,0,85];
   const hit = (x:number) => slots.findIndex(v=>Math.abs(v-x)<37);
-  const order = site==='pagoda' ? [2,0,1] : site==='train' ? [1,2,0] : [0,2,1];
+  const order = site==='pagoda' ? [2,0,1] : [0,2,1];
   let render: Painter;
-  if (['pagoda','geode','train','snow'].includes(site)) {
+  if (site==='snow') {
+    const tracks:XY[]=[[-80,-62],[-60,-9],[-104,56],[-58,119]];
+    drag((x,y)=>{
+      const [u,v]=tracks[step+1];
+      if(Math.hypot(x-u,y-v)<28)advance();
+    });
+    render=()=>{
+      tracks.forEach((pos,i)=>{
+        if (i<=step)icon(0,pos,27);
+        else if (i===step+1)icon(2,pos,39+Math.cos(5*t)*7);
+      });
+    };
+  } else if (site==='train') {
+    const plates=[-102,-17,83], ticket=[1,2,0];
+    tap((x,y)=>{
+      if (Math.abs(x)>85) return;
+      const plate=plates.findIndex(v=>Math.abs(v-y)<32);
+      if (plate===ticket[step])advance();
+      else if(plate>=0){step=0;sound.play('strike_wood');}
+    });
+    render=()=>{
+      ticket.forEach((plate,i)=>{
+        for(let j=0;j<=i;j++)icon(i<step?0:2,[(j-i/2)*28,plates[plate]],i===step?27+4*Math.sin(5*t):20);
+      });
+    };
+  } else if (['pagoda','geode'].includes(site)) {
     let beat=-1;
     const cue = (time:number)=>Math.floor(time*1.65)%7;
     tap((x,y)=>{
@@ -99,7 +124,7 @@ export function mechanism(site: string, b: Board): Painter {
     });
     render=time=>{
       const current=cue(time);
-      if (current!==beat && current<3 && site!=='train' && site!=='snow') notes(order[current]);
+      if (current!==beat && current<3) notes(order[current]);
       beat=current;
       slots.forEach((x,i)=>{
         draw(i,x,44,66);
@@ -123,7 +148,7 @@ export function mechanism(site: string, b: Board): Painter {
       ctx.globalAlpha=1;
     };
   } else if (['tree','white','tea'].includes(site)) {
-    const p:XY[]=[[-102,-86],[6,-38],[-50,42],[88,96]];
+    const p:XY[]=site==='tree'?[[18,-121],[56,-59],[-45,6],[65,70]]:[[-102,-86],[6,-38],[-50,42],[88,96]];
     if(site==='white')p.reverse();
     drag((x,y)=>{
       const [u,v]=p[Math.min(step+1,3)];
@@ -137,14 +162,77 @@ export function mechanism(site: string, b: Board): Painter {
       const [x,y]=p[step];
       icon(0,[x,y],36+6*Math.cos(5*time));
     };
-  } else if (['ice','volcano','lake','bone'].includes(site)) {
-    const rising = site==='ice' || site==='volcano';
-    const pos = ()=>Math.sin(t*(rising?1.8:2.3))*100;
-    tap(()=>{if(Math.abs(pos()-(step-1)*45)<30 && t-last>.25) advance();else sound.play('switch_off');});
+  } else if (site==='ice') {
+    const frost:XY[]=[[0,-120],[0,-18],[0,78]];
+    let warm=false;
+    canvas.onpointerdown=e=>{
+      const [x,y]=b.point(e), [u,v]=frost[step];
+      if(Math.hypot(x-u,y-v)>39)return;
+      canvas.setPointerCapture(e.pointerId);
+      warm=true;
+      last=t;
+      sound.play('switch_on');
+    };
+    canvas.onpointercancel=()=>{warm=false;};
+    canvas.onpointerup=()=>{
+      if(warm && t-last>.42)advance();
+      warm=false;
+    };
     render=()=>{
-      const p=pos(),q=(step-1)*45;
-      icon(2,rising?[0,q]:[q,0],72);
-      draw(step,rising?0:p,rising?p:0,52);
+      frost.forEach((pt,i)=>{
+        if(i<step)icon(0,pt,22);
+        if(i!==step)return;
+        const heat=warm?Math.min(1,(t-last)/.42):0;
+        icon(2,pt,52+4*Math.sin(4*t));
+        if(warm)icon(0,pt,64*heat);
+      });
+    };
+  } else if (site==='volcano') {
+    let pressure=0;
+    tap((_x,y)=>{
+      if (y<62||t-last<.15)return;
+      pressure=Math.min(1,pressure+.39);
+      last=t;
+      sound.play('sk_pour');
+      if(pressure>=(step+1)*.3)advance();
+    });
+    render=()=>{
+      if(step!==3)pressure=Math.max(0,pressure-.005);
+      const a=Math.PI*(1+pressure);
+      icon(0,[Math.cos(a)*78,-23+Math.sin(a)*78],30);
+      icon(2,[78,-23],36);
+      icon(0,[0,110],36+Math.sin(6*t)*9);
+    };
+  } else if(site==='bone') {
+    const holes:XY[]=[[-56,-45],[-4,-128],[73,-24]];
+    const breath=()=>Math.sin(t*3.1);
+    tap((x,y)=>{
+      const [u,v]=holes[step];
+      if(Math.hypot(x-u,y-v)<32 && breath()<.35)advance();
+    });
+    render=()=>{
+      if(step===3)return;
+      const [x,y]=holes[step];
+      if(breath()<.35)icon(2,[x,y],37);
+      else icon(0,[x,y-breath()*24],32);
+    };
+  } else if(site==='lake') {
+    const bob=()=>Math.sin(t*3)*20;
+    tap((x,y)=>{
+      if(Math.hypot(x-111,y-42)<47 && bob()>6 && t-last>.45)advance();
+    });
+    render=()=>icon(0,[111,39+bob()],bob()>6?36:15);
+  } else if(site==='maple') {
+    let leaf:XY=[-94,102];
+    const stack:XY[]=[[-94,102],[53,109],[-110,-117]];
+    drag((x,y)=>{
+      if (Math.hypot(x-leaf[0],y-leaf[1])>65)return;
+      leaf=[x,y];
+      if(Math.hypot(x,y-14)<29){advance();leaf=stack[step]??[0,14];}
+    });
+    render=()=>{
+      for(let i=0;i<step;i++)draw(i,0,14,56,i*.52);
+      if(step<3){icon(2,[0,14],44);draw(step,...leaf,52);icon(0,leaf,20);}
     };
   } else if (['wind','cliff','buried'].includes(site)) {
     let balance=-2;

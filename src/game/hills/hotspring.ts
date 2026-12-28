@@ -124,6 +124,9 @@ export const HOTSPRING: HillMap = {
   ],
   rails: [
   ],
+  buildings: [
+    { sprite: 'land/h-house', x: 4, y: 47, w: 5, d: 3, name: '온천 찻집', door: { to: 'lm_hotspring', face: 'y', at: 2 } },
+  ],
   props: [
     // 못 가운데의 데크
     { sprite: 'land/h-gate', x: 29, y: 9, w: 4, d: 1 },
@@ -133,7 +136,6 @@ export const HOTSPRING: HillMap = {
     { sprite: 'land/h-seat', x: 29, y: 47, w: 2, d: 1 },
     { sprite: 'land/h-seat', x: 33, y: 47, w: 2, d: 1 },
     // 찻집
-    { sprite: 'land/h-house', x: 4, y: 47, w: 5, d: 3 },
     { sprite: 'land/h-pipe', x: 10, y: 50, w: 3, d: 1 },
     { sprite: 'land/h-seat', x: 5, y: 52, w: 2, d: 1 },
     { sprite: 'land/h-seat', x: 8, y: 53, w: 2, d: 1 },

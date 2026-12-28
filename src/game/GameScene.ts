@@ -1222,11 +1222,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       ?.filter(([name])=>name.startsWith('rd_chair_'))
       .map(([,x,y])=>({ x:x+ROOM_AT, y:y+ROOM_AT }))
       .sort((a,b)=>Math.hypot(a.x-stand.x,a.y-stand.y)-Math.hypot(b.x-stand.x,b.y-stand.y)) : undefined;
-    const first = chairs?.[0] ?? (seat ? { x: seat.x + ROOM_AT, y: seat.y + ROOM_AT } :
+    const grove = id === 'lm_worldtree' && group ? { x: group.stand[0]+ROOM_AT-3, y: group.stand[1]+ROOM_AT } : undefined;
+    const first = chairs?.[0] ?? (grove && this.world.isWalkable(grove.x,grove.y) ? grove : seat ? { x: seat.x + ROOM_AT, y: seat.y + ROOM_AT } :
       group ? { x: group.stand[0] + ROOM_AT, y: group.stand[1] + ROOM_AT } : stand);
     const second = chairs?.[1] ?? (lie ? { x: first.x, y: first.y + 4 } :
       seat ? { x: first.x + (id === 'lm_armory' ? 1 : -1), y: first.y } :
-      [[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy]) => ({x:first.x+dx,y:first.y+dy})).find(p => this.world.isWalkable(p.x,p.y)));
+      (grove ? [[0,1],[0,-1],[-1,0],[1,0]] : [[1,0],[-1,0],[0,1],[0,-1]])
+        .map(([dx,dy]) => ({x:first.x+dx,y:first.y+dy})).find(p => this.world.isWalkable(p.x,p.y)));
     if (!second) return;
     const pose = (avatar: Avatar) => {
       if (seat || chairs?.length === 2 || id === 'lm_dining') this.applyPose(avatar, lie ? 'lie' : 'sit');
@@ -1248,12 +1250,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       })[0];
     if (side) this.me.pet?.standAside(side);
     const show = this.covers.revealPair(this.me.sprite,mate.avatar.sprite);
+    this.range.setVisible(false);
+    this.marker.setVisible(false);
+    this.ghost.setVisible(false);
     const a=tileCenter(first.x,first.y), b=tileCenter(second.x,second.y);
     camera.setFollowOffset((a.x-b.x)/2,(a.y-b.y)/2+10);
     const approach = this.tweens.add({targets:camera,zoom:Math.min(5,Math.max(3,Math.round(zoom)+2)),ease:'Sine.easeInOut',duration:490});
     return () => {
       approach.stop();
       show();
+      this.range.setVisible(!this.uiHidden);
+      this.marker.setVisible(!this.uiHidden);
       camera.setFollowOffset(0,0);
       camera.setZoom(zoom);
       this.me.setPosture(null);

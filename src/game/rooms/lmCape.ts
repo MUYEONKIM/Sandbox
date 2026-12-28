@@ -128,7 +128,7 @@ export const CAPE_ROOMS = {
       ['frontRight', 'window', 11, 4],
     ],
     props: [
-      ['city/lm-beacon', 7, 6, 3, 3], ['land/y-desk', 12, 11, 2, 1], ['city/lm-optic', 2, 9, 3, 3],
+      ['city/lm-beacon', 7, 6, 3, 3], ['land/y-desk', 13, 5, 2, 1], ['city/lm-optic', 2, 9, 3, 3],
       ['ruin/st-gear', 6, 4, 1, 1], ['ruin/st-gear', 10, 10, 1, 1], ['ruin/st-gears', 10, 4, 1, 1],
       ['ruin/st-gears', 6, 10, 1, 1], ['ruin/o-tools', 3, 6, 1, 1], ['land/k-seat', 7, 1, 2, 1],
       ['land/k-seat', 7, 13, 2, 1], ['kroom/barrel', 12, 2, 1, 1], ['kroom/barrel', 13, 2, 1, 1],
@@ -136,7 +136,7 @@ export const CAPE_ROOMS = {
     ],
     spots: [
       { id: 'beacon', x: 8, y: 8, stand: [8, 9], face: 'NE' },
-      { id: 'chart', x: 12, y: 11, stand: [12, 12], face: 'NE' },
+      { id: 'chart', x: 13, y: 5, stand: [13, 6], face: 'NE' },
       { id: 'toolbox', x: 3, y: 11, stand: [3, 12], face: 'NE' },
       { id: 'seat', x: 8, y: 13, stand: [9, 13], face: 'NW' },
     ],

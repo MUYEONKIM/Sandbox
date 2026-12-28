@@ -12,6 +12,12 @@ const old = { site: 'old', load: () => import('./old') };
 const white = { site: 'white', load: () => import('./white') };
 const geode = { site: 'geode', load: () => import('./geode') };
 const bone = { site: 'bone', load: () => import('./bone') };
+const wind = { site: 'wind', load: () => import('./wind') };
+const train = { site: 'train', load: () => import('./train') };
+const mush = { site: 'mush', load: () => import('./mush') };
+const tea = { site: 'tea', load: () => import('./tea') };
+const cliff = { site: 'cliff', load: () => import('./cliff') };
+const volcano = { site: 'volcano', load: () => import('./volcano') };
 
 export const locations: Record<string, {site: string; load: () => Promise<{script: Script; cues?: Cues}>}> = {
   sky_dome: sky,
@@ -50,4 +56,16 @@ export const locations: Record<string, {site: string; load: () => Promise<{scrip
   lm_bonevale: bone,
   lm_jaw: bone,
   lm_bone_camp: bone,
+  lm_windisle: wind,
+  lm_bake: wind,
+  lm_saltflat: train,
+  lm_dining: train,
+  lm_mushwood: mush,
+  lm_spores: mush,
+  lm_hotspring: tea,
+  lm_baths: tea,
+  lm_redcanyon: cliff,
+  lm_pottery: cliff,
+  lm_volcano: volcano,
+  lm_records: volcano,
 };
