@@ -254,7 +254,7 @@ const SFX_LIST = {
   trip_boil: { gap: 60, vary: true },
   trip_bone: { max: 3, gap: 50, vary: true },
   trip_iron: { max: 3, gap: 50, vary: true },
-  // 발이 모래에 빠짐, 빠져나옴, 발밑이 꺼짐, 모래바람, 작은 것들이 와르르, 바닥에서 솟구침, 칼이 두 번, 돌 앞발, 크게 내려찍기, 마른 것이 맞음(trip_hit에 얹는다)
+  // 발이 모래에 빠짐, 빠져나옴, 발밑이 꺼짐, 모래바람, 작은 것들이 와르르, 바닥에서 솟구침, 칼이 두 번, 돌 앞발, 크게 내려찍기, 마른 것이 맞음(trip_hit에 얹는다), 빈 모래만 꺼짐
   trip_mire: ONE,
   trip_unmire: { max: 2, gap: 60, vary: true },
   trip_bury: { max: 2, gap: 80 },
@@ -265,6 +265,7 @@ const SFX_LIST = {
   trip_paw: { max: 2, gap: 60, vary: true },
   trip_pounce: { max: 1, duck: 1.4 },
   trip_dry: { max: 3, gap: 50, vary: true },
+  trip_sift: { max: 2, gap: 80 },
   // 짧게 빨아들임, 덮쳐서 크게 빨아들임, 막혀서 그침, 작은 날개 떼, 촛불이 터짐, 매달린 것이 떨어짐, 세 번 할큄, 큰 망토, 깨지는 것이 맞음(trip_hit에 얹는다)
   trip_sip: { max: 2, gap: 80, vary: true },
   trip_drink: { max: 1, duck: 0.8 },

@@ -97,6 +97,11 @@
    "start": 22.025,
    "end": 24.65,
    "loop": false
+  },
+  "trip_sift": {
+   "start": 24.68,
+   "end": 25.405,
+   "loop": false
   }
  }
 }
