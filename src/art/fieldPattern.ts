@@ -128,7 +128,7 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
     }
   };
   /** 풀밭 한 벌. thick이면 풀 무더기가 빽빽하다. */
-  const meadow = (thick: boolean) => {
+  const meadow = function* (thick: boolean): Generator<void, Int32Array, void> {
     const t = new Int32Array(SIZE);
     for (let y = 0; y < FIELD_H; y++) {
       for (let x = 0; x < FIELD_W; x++) {
@@ -143,6 +143,7 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
         const k = n < -0.75 ? 1 : n < -0.36 ? 2 : n < 0.14 ? 3 : n < 0.54 ? 4 : n < 0.81 ? 5 : 6;
         t[i] = (thick || n < -0.3 || (n < 0 && a > 0.55) ? herbs : mus)[k];
       }
+      if ((y & 31) === 31) yield;
     }
     for (let row = 0; row < FIELD_H / 8; row++) {
       for (let col = 0; col < FIELD_W / 32; col++) {
@@ -190,9 +191,9 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
     }
     return t;
   };
-  const lawn = meadow(false);
+  const lawn = yield* meadow(false);
   yield;
-  const verge = meadow(true);
+  const verge = yield* meadow(true);
   yield;
 
   // 자연석: 흔들어 놓은 점마다 돌 하나, 넷에 하나는 옆 돌과 합쳐 크다.
@@ -253,7 +254,7 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
       toX[i] = Math.max(-127, Math.min(127, Math.round(near(midX[own] - x, FIELD_W))));
       toY[i] = Math.max(-127, Math.min(127, Math.round(near(midY[own] - y, FIELD_H))));
     }
-    if ((y & 31) === 31) yield;
+    if ((y & 7) === 7) yield;
   }
   const stone = new Int32Array(SIZE);
   for (let y = 0; y < FIELD_H; y++) {
@@ -289,7 +290,7 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
       }
       stone[i] = snow && is(-1, -1) !== id && n > 0.12 ? powder[6] : c[v];
     }
-    if ((y & 63) === 63) yield;
+    if ((y & 31) === 31) yield;
   }
   const soil = new Int32Array(SIZE);
   for (let y = 0; y < FIELD_H; y++) {
@@ -299,6 +300,7 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
       if (snow) soil[i] = drift[i] > 0.5 ? powder[drift[i] > 0.76 ? 6 : 5] : drift[i] > 0.38 ? powder[3] : trace[drift[i] < -0.74 ? 1 : drift[i] < -0.28 ? 2 : n < 0.45 ? 3 : 4];
       else soil[i] = gravel[n < 0.03 ? 1 : n < 0.37 ? 2 : n < 0.78 ? 3 : n < 0.91 ? 4 : 5];
     }
+    if ((y & 63) === 63) yield;
   }
   for (let k = 0; k < 150; k++) {
     const x = Math.floor(quick(k, 1, 31) * FIELD_W);
