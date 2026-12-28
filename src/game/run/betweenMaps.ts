@@ -91,7 +91,7 @@ export const BETWEEN_MAPS = {
     ],
     trees: [],
     mist: { color: 0x486098, amount: 0.21, thick: [[5, 1, 8, 1.3], [23, 3, 11, 1.6]] },
-    outland: { ...fields, seed: 971, fog: 0x192a46, woods: [], brush: [],
+    outland: { ...fields, roads: [], seed: 971, fog: 0x192a46, woods: [], brush: [],
       waters: [{ lake: [12, 12], r: 56 }], stillWaters: true },
   }),
   hellrun_darktown: place({

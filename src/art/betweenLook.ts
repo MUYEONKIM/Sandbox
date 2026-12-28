@@ -40,12 +40,17 @@ export const frozenPier: HillLook = {
   water: {
     shallow: 0x476685, mid: 0x1a395b, deep: 0x0b1e38, foam: 0x9fbacd, foamWide: 0.06, ripple: 0x31516c,
     bed(p) {
-      p.dry = true;
       const ice = soft(p.gx, p.gy, 2.7, 29);
+      // 바깥 바다에 닿기 전에 얼음이 불규칙하게 끊기고 물결이 이어진다.
+      const edge = Math.min(p.gx, p.gy, 24 - p.gx, 24 - p.gy);
+      const width = edge - 0.35 - 2.4 * ice - 0.45 * p.fine;
+      if (width <= 0) return p.c;
+      p.dry = true;
       const ridge = Math.abs(ice + p.fine * 0.123 + soft(p.gx, p.gy, 0.46, 7) * 0.04 - 0.49);
       const shine = ridge < 0.006 ? 0.22 : ridge < 0.014 ? 0.09 : 0;
       const frost = Math.max(0, 0.29 - p.at * 0.24);
-      return mix(p.c, 0xc8edff, shine + frost * p.h + ice * 0.15 + (p.h > 0.994 ? 0.35 : 0));
+      const glint = width < 0.065 ? 0.07 * p.h : 0;
+      return mix(p.c, 0xc8edff, glint + Math.min(1, width) * (shine + frost * p.h + ice * 0.15 + (p.h > 0.994 ? 0.35 : 0)));
     },
   },
   rim: [0x54728e, 0x46667e],

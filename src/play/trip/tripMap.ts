@@ -286,10 +286,10 @@ export function tripMap(root: ShadowRoot, { lands, view, pick, at, visit }: Trip
 
     // 두 지역을 실제로 잇는 붓길 위에만 등을 건다. 들어설 때는 서버가 다시 확인한다.
     if (visit) lands.forEach((land, i) => {
-      if (!land.beaten) return;
+      if (!land.open || !land.beaten) return;
       const road = BETWEEN_ROADS[land.id];
       const next = lands[i + 1];
-      if (!road || next?.id !== road.to) return;
+      if (!road || !next?.open || next.id !== road.to) return;
       const pts = roads[i + 1].pts;
       const [x, y] = pts[Math.floor(pts.length * 0.51)];
       const lamp = document.createElement('button');
