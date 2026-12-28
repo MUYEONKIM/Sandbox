@@ -279,12 +279,16 @@ export class RunTrip {
     }
     this.busy = true;
     const { host } = this;
-    const { enter } = hillMap(map).run!;
+    const { enter, doors } = hillMap(map).run!;
+    // 할 일을 마친 맵에 돌아온 것이면 첫 문 앞에 선다. 들머리에서는 걸어서 문에 닿지 못하는 맵이 있다.
+    const door = this.run?.stage === 'road' && nodeOf(this.run)?.map === map ? doors?.[0] : undefined;
+    const [x, y] = door ? [door.at[0] + door.face[0], door.at[1] + door.face[1]] : enter.at;
+    const face = door ? ([-door.face[0], -door.face[1]] as const) : enter.face;
     const tale = this.run?.here?.odd?.id;
     if (tale) dressRun(map, tale);
     const veil = (this.veil = dropVeil(host.root()));
     host.halt();
-    host.swift(map, { x: enter.at[0], y: enter.at[1] }, () => host.face(...enter.face));
+    host.swift(map, { x, y }, () => host.face(...face));
     setTimeout(() => this.veil === veil && this.unveil(), VEIL_MAX_MS);
     return veil.down;
   }

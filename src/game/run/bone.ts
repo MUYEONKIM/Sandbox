@@ -65,7 +65,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-lamp', [6, 13], [9, 13]),
     ],
     hues: [{ color: 16745526, power: 0.95, half: 4.2, line: [[9.5, 8.5]] }, { color: 15769680, power: 0.7, half: 2.8, line: [[8.5, 2.5]] }, { color: 15769680, power: 0.7, half: 2.8, line: [[15.5, 4.5]] }, { color: 15769680, power: 0.7, half: 2.8, line: [[3.5, 12.5]] }, { color: 15769680, power: 0.6, half: 2, line: [[15.5, 13.5]] }, { color: 15769680, power: 0.5, half: 1.8, line: [[2.5, 6.5]] }, { color: 15769680, power: 0.5, half: 1.6, line: [[6.5, 13.5]] }, { color: 15769680, power: 0.5, half: 1.6, line: [[9.5, 13.5]] }],
-    run: { enter: { at: [13, 9], face: [-1, 0] }, fire: { at: [9, 8], stand: [10, 8] }, seats: [{ at: [6, 7], face: [1, 0] }, { at: [9, 5], face: [0, 1] }], pack: { at: [13, 12], stand: [12, 12] }, tent: { stand: [13, 5], cells: [[13, 4], [13, 5], [14, 4], [14, 5]] } },
+    run: { enter: { at: [13, 9], face: [-1, 0] }, doors: [{ at: [7, 13], face: [1, 0] }, { at: [11, 13], face: [0, -1] }, { at: [16, 12], face: [-1, 0] }], fire: { at: [9, 8], stand: [10, 8] }, seats: [{ at: [6, 7], face: [1, 0] }, { at: [9, 5], face: [0, 1] }], pack: { at: [13, 12], stand: [12, 12] }, tent: { stand: [13, 5], cells: [[13, 4], [13, 5], [14, 4], [14, 5]] } },
   }),
   /** 집보다 큰 갈비뼈가 아치처럼 늘어선 길 */
   bonerun_ribs: sands('갈비뼈 길', {
@@ -107,7 +107,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-thorn', [11, 18]),
     ],
     hues: [],
-    run: { enter: { at: [7, 10], face: [1, 0] }, foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [14, 14], [18, 11]] } },
+    run: { enter: { at: [7, 10], face: [1, 0] }, doors: [{ at: [12, 7], face: [0, 1] }, { at: [7, 8], face: [1, 0] }, { at: [17, 8], face: [0, 1] }], foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [14, 14], [18, 11]] } },
   }),
   /** 달빛을 받은 모래 언덕 사이의 빈터 */
   bonerun_dunes: sands('모래 언덕 사이', {
@@ -154,7 +154,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-vertebra', [17, 14]),
     ],
     hues: [],
-    run: { enter: { at: [10, 15], face: [0, -1] }, foe: { at: [10, 10], r: 2 }, mirage: { spots: [[10, 10], [14, 8], [6, 9]] } },
+    run: { enter: { at: [10, 15], face: [0, -1] }, doors: [{ at: [10, 7], face: [0, 1] }, { at: [5, 8], face: [0, 1] }, { at: [15, 7], face: [0, 1] }], foe: { at: [10, 10], r: 2 }, mirage: { spots: [[10, 10], [14, 8], [6, 9]] } },
   }),
   /** 머리만 나온 석상이 양쪽에 선 옛 길 */
   bonerun_avenue: sands('석상의 길', {
@@ -198,7 +198,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-shards', [17, 4]),
     ],
     hues: [],
-    run: { enter: { at: [7, 10], face: [1, 0] }, foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [17, 12], [16, 8]] } },
+    run: { enter: { at: [7, 10], face: [1, 0] }, doors: [{ at: [8, 9], face: [1, 0] }, { at: [10, 15], face: [1, 0] }, { at: [6, 15], face: [1, 0] }], foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [17, 12], [16, 8]] } },
   }),
   /** 바닥이 모래로 찬 신전 마당 */
   bonerun_drain: sands('신전 마당', {
@@ -248,7 +248,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-pebbles', [19, 15]),
     ],
     hues: [],
-    run: { enter: { at: [11, 15], face: [0, -1] }, foe: { at: [11, 10], r: 0 }, drain: { plug: [14, 13], sprite: 'land/bn-plug', pulled: 'land/bn-plug-out', stand: [14, 14], at: [11, 10], r: 2.5 } },
+    run: { enter: { at: [11, 15], face: [0, -1] }, doors: [{ at: [11, 7], face: [0, 1] }, { at: [9, 15], face: [1, 0] }, { at: [6, 8], face: [1, 0] }], foe: { at: [11, 10], r: 0 }, drain: { plug: [14, 13], sprite: 'land/bn-plug', pulled: 'land/bn-plug-out', stand: [14, 14], at: [11, 10], r: 2.5 } },
   }),
   /** 바람이 잔 매끈한 모래밭 */
   bonerun_prints: sands('매끈한 모래밭', {
@@ -288,7 +288,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-bonelets', [9, 17]),
     ],
     hues: [],
-    run: { enter: { at: [5, 10], face: [1, 0] }, prints: { trails: [[[6, 10], [7, 10], [8, 9], [9, 9], [10, 8], [11, 7], [12, 7]], [[6, 10], [7, 10], [8, 11], [9, 12], [10, 12], [11, 13], [12, 13]]], chests: [{ at: [13, 7], stand: [12, 7] }, { at: [13, 13], stand: [12, 13] }] } },
+    run: { enter: { at: [5, 10], face: [1, 0] }, doors: [{ at: [6, 12], face: [1, 0] }, { at: [6, 8], face: [1, 0] }, { at: [12, 10], face: [0, 1] }], prints: { trails: [[[6, 10], [7, 10], [8, 9], [9, 9], [10, 8], [11, 7], [12, 7]], [[6, 10], [7, 10], [8, 11], [9, 12], [10, 12], [11, 13], [12, 13]]], chests: [{ at: [13, 7], stand: [12, 7] }, { at: [13, 13], stand: [12, 13] }] } },
   }),
   /** 무너진 벽으로 둘린 작은 창고 마당 */
   bonerun_urns: sands('항아리 창고', {
@@ -334,7 +334,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-col-stump', [13, 16]),
     ],
     hues: [],
-    run: { enter: { at: [10, 11], face: [0, -1] }, chests: [{ at: [8, 8], stand: [8, 9] }, { at: [10, 8], stand: [10, 9] }, { at: [12, 8], stand: [12, 9] }], urns: { sprite: 'land/bn-urn', open: 'land/bn-urn-open', glow: 'land/bn-urn-glow', broken: 'land/bn-urn-broken' } },
+    run: { enter: { at: [10, 11], face: [0, -1] }, doors: [{ at: [9, 13], face: [1, 0] }, { at: [12, 5], face: [0, 1] }, { at: [8, 5], face: [0, 1] }], chests: [{ at: [8, 8], stand: [8, 9] }, { at: [10, 8], stand: [10, 9] }, { at: [12, 8], stand: [12, 9] }], urns: { sprite: 'land/bn-urn', open: 'land/bn-urn-open', glow: 'land/bn-urn-glow', broken: 'land/bn-urn-broken' } },
   }),
   /** 모래에 묻혀 위쪽만 보이는 돌문 */
   bonerun_gate: sands('묻힌 돌문', {
@@ -378,7 +378,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-thorn', [4, 7]),
     ],
     hues: [],
-    run: { enter: { at: [10, 11], face: [0, -1] }, odd: { buriedgate: { sprite: 'land/bn-buried', x: 9, y: 5, w: 3, d: 2, stand: [10, 7] } } },
+    run: { enter: { at: [10, 11], face: [0, -1] }, doors: [{ at: [7, 7], face: [1, 0] }, { at: [8, 12], face: [1, 0] }, { at: [15, 9], face: [-1, 0] }], odd: { buriedgate: { sprite: 'land/bn-buried', x: 9, y: 5, w: 3, d: 2, stand: [10, 7] } } },
   }),
   /** 주인 없는 안장과 짐이 놓인 자리 */
   bonerun_saddle: sands('주인 없는 안장', {
@@ -417,7 +417,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-jar-side', [15, 14]),
     ],
     hues: [{ color: 15769680, power: 0.85, half: 3.2, line: [[12, 9]] }],
-    run: { enter: { at: [7, 9], face: [1, 0] }, odd: { emptysaddle: { sprite: 'land/bn-saddle', x: 11, y: 8, w: 2, d: 2, stand: [10, 9] } } },
+    run: { enter: { at: [7, 9], face: [1, 0] }, doors: [{ at: [5, 11], face: [1, 0] }, { at: [14, 8], face: [0, 1] }, { at: [12, 14], face: [0, -1] }], odd: { emptysaddle: { sprite: 'land/bn-saddle', x: 11, y: 8, w: 2, d: 2, stand: [10, 9] } } },
   }),
   /** 바람이 지나면 우는, 구멍 난 큰 뼈 */
   bonerun_flute: sands('우는 뼈', {
@@ -456,7 +456,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-thorn', [16, 6]),
     ],
     hues: [],
-    run: { enter: { at: [14, 9], face: [-1, 0] }, odd: { singingbone: { sprite: 'land/bn-flute', x: 9, y: 7, w: 2, d: 2, stand: [10, 9] } } },
+    run: { enter: { at: [14, 9], face: [-1, 0] }, doors: [{ at: [6, 8], face: [1, 0] }, { at: [15, 7], face: [0, 1] }, { at: [15, 11], face: [-1, 0] }], odd: { singingbone: { sprite: 'land/bn-flute', x: 9, y: 7, w: 2, d: 2, stand: [10, 9] } } },
   }),
   /** 반쯤 묻힌 신전 문 앞의 둥근 마당 */
   bonerun_moon: sands('달 아래의 신전', {
@@ -507,6 +507,6 @@ export const RUN_BONE = {
       ...at('ruin/bn-banner', [3, 8]),
     ],
     hues: [{ color: 12110058, power: 0.22, half: 4.5, line: [[12, 11]] }],
-    run: { enter: { at: [12, 19], face: [0, -1] }, foe: { at: [12, 11], r: 0 } },
+    run: { enter: { at: [12, 19], face: [0, -1] }, doors: [{ at: [8, 10], face: [1, 0] }, { at: [10, 16], face: [1, 0] }, { at: [6, 16], face: [1, 0] }], foe: { at: [12, 11], r: 0 } },
   }),
 };

@@ -71,7 +71,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-barnacle', [4, 8]),
     ],
     hues: [{ color: 16742960, power: 0.55, half: 3.4, line: [[11.5, 10.5]] }, { color: 15243856, power: 0.5, half: 2.4, line: [[11, 3.6], [15, 3.6]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[17.5, 13.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[7.5, 15.5]] }],
-    run: { enter: { at: [14, 10], face: [-1, 0] }, fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [12, 3], cells: [[10, 1], [10, 2], [11, 1], [11, 2], [12, 1], [12, 2], [13, 1], [13, 2], [14, 1], [14, 2], [15, 1], [15, 2]] } },
+    run: { enter: { at: [14, 10], face: [-1, 0] }, doors: [{ at: [17, 12], face: [0, -1] }, { at: [17, 8], face: [-1, 0] }, { at: [8, 14], face: [1, 0] }], fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [12, 3], cells: [[10, 1], [10, 2], [11, 1], [11, 2], [12, 1], [12, 2], [13, 1], [13, 2], [14, 1], [14, 2], [15, 1], [15, 2]] } },
   }),
   /** 지붕이 없어진 공회당의 깨진 모자이크 바닥 */
   abyssrun_mosaic: sunken('지붕 없는 공회당', {
@@ -122,7 +122,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-anemone', [20, 15]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[8.5, 16.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[16.5, 6.5]] }, { color: 5232292, power: 0.3, half: 1.2, line: [[20.5, 15.5]] }],
-    run: { enter: { at: [7, 10], face: [1, 0] }, foe: { at: [12, 10], r: 2 }, bubble: { loop: [[11, 8], [12, 8], [13, 8], [14, 9], [14, 10], [14, 11], [13, 12], [12, 12], [11, 12], [10, 11], [10, 10], [10, 9]], vents: [[14, 9], [11, 12], [11, 8]] } },
+    run: { enter: { at: [7, 10], face: [1, 0] }, doors: [{ at: [9, 10], face: [1, 0] }, { at: [10, 5], face: [0, 1] }, { at: [10, 15], face: [1, 0] }], foe: { at: [12, 10], r: 2 }, bubble: { loop: [[11, 8], [12, 8], [13, 8], [14, 9], [14, 10], [14, 11], [13, 12], [12, 12], [11, 12], [10, 11], [10, 10], [10, 9]], vents: [[14, 9], [11, 12], [11, 8]] } },
   }),
   /** 기울어진 성문 앞의 광장 */
   abyssrun_gate: sunken('기울어진 성문', {
@@ -177,7 +177,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-grass-b', [3, 12], [8, 20]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[15.5, 6.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[7.5, 15.5]] }, { color: 5232292, power: 0.3, half: 1.2, line: [[19.5, 12.5]] }],
-    run: { enter: { at: [11, 15], face: [0, -1] }, foe: { at: [11, 10], r: 2 }, bubble: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]], vents: [[9, 9], [13, 11], [11, 12]] } },
+    run: { enter: { at: [11, 15], face: [0, -1] }, doors: [{ at: [8, 10], face: [1, 0] }, { at: [9, 15], face: [1, 0] }, { at: [16, 12], face: [-1, 0] }], foe: { at: [11, 10], r: 2 }, bubble: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]], vents: [[9, 9], [13, 11], [11, 12]] } },
   }),
   /** 키 큰 해초 숲과 쓰러진 기둥 */
   abyssrun_kelp: sunken('해초 숲', {
@@ -224,7 +224,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-slabs', [18, 10]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[8.5, 5.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[17.5, 13.5]] }, { color: 5232292, power: 0.34, half: 1.4, line: [[6.5, 14.5]] }],
-    run: { enter: { at: [11, 5], face: [0, 1] }, foe: { at: [11, 10], r: 2 }, bubble: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]], vents: [[10, 8], [13, 10], [10, 12]] } },
+    run: { enter: { at: [11, 5], face: [0, 1] }, doors: [{ at: [8, 10], face: [1, 0] }, { at: [9, 15], face: [1, 0] }, { at: [9, 5], face: [1, 0] }], foe: { at: [11, 10], r: 2 }, bubble: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]], vents: [[10, 8], [13, 10], [10, 12]] } },
   }),
   /** 거대한 고래 갈비뼈 아래, 단 위의 큰 소라 */
   abyssrun_conch: sunken('고래뼈 아래', {
@@ -274,7 +274,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-anemone', [3, 13]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[11.5, 6.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[16.5, 6.5]] }, { color: 5232292, power: 0.3, half: 1.3, line: [[3.5, 13.5]] }],
-    run: { enter: { at: [14, 11], face: [-1, 0] }, foe: { at: [10, 11], r: 0 }, conch: { at: [13, 3], sprite: 'land/ab-conch', stand: [16, 4], shadow: [[-5, 11], [-4, 11], [-3, 11], [-2, 11], [-1, 11], [0, 11], [1, 11], [2, 11], [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11], [18, 11], [19, 11], [20, 11], [21, 11], [22, 11], [23, 11], [24, 11], [25, 11], [26, 11], [27, 11], [28, 11]], hit: [10, 11] } },
+    run: { enter: { at: [14, 11], face: [-1, 0] }, doors: [{ at: [10, 8], face: [0, 1] }, { at: [5, 9], face: [1, 0] }, { at: [16, 9], face: [-1, 0] }], foe: { at: [10, 11], r: 0 }, conch: { at: [13, 3], sprite: 'land/ab-conch', stand: [16, 4], shadow: [[-5, 11], [-4, 11], [-3, 11], [-2, 11], [-1, 11], [0, 11], [1, 11], [2, 11], [3, 11], [4, 11], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11], [16, 11], [17, 11], [18, 11], [19, 11], [20, 11], [21, 11], [22, 11], [23, 11], [24, 11], [25, 11], [26, 11], [27, 11], [28, 11]], hit: [10, 11] } },
   }),
   /** 골짜기 턱과 그 아래의 작은 바닥 */
   abyssrun_sink: sunken('골짜기 턱', {
@@ -319,7 +319,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-anemone', [20, 8]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[9.5, 8.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[8.5, 14.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[19.5, 13.5]] }, { color: 5232292, power: 0.34, half: 1.4, line: [[20.5, 8.5]] }],
-    run: { enter: { at: [9, 10], face: [1, 0] }, sink: { edge: [[11, 10], [11, 11]], land: [[14, 10], [14, 11]], up: [[14, 10], [14, 11]] }, chests: [{ at: [17, 7], stand: [17, 8] }, { at: [20, 10], stand: [19, 10] }, { at: [17, 13], stand: [17, 12] }] },
+    run: { enter: { at: [9, 10], face: [1, 0] }, doors: [{ at: [14, 8], face: [1, 0] }, { at: [14, 12], face: [0, 1] }, { at: [21, 9], face: [-1, 0] }], sink: { edge: [[11, 10], [11, 11]], land: [[14, 10], [14, 11]], up: [[14, 10], [14, 11]] }, chests: [{ at: [17, 7], stand: [17, 8] }, { at: [20, 10], stand: [19, 10] }, { at: [17, 13], stand: [17, 12] }] },
   }),
   /** 산호가 둘러싼 작은 방의 상자 셋 */
   abyssrun_mimic: sunken('산호 방', {
@@ -363,7 +363,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-grass-b', [13, 1], [5, 12]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[14.5, 5.5]] }, { color: 5232292, power: 0.34, half: 1.4, line: [[7.5, 5.5]] }, { color: 5232292, power: 0.34, half: 1.4, line: [[15.5, 14.5]] }, { color: 5232292, power: 0.34, half: 1.4, line: [[4.5, 10.5]] }],
-    run: { enter: { at: [11, 8], face: [0, 1] }, chests: [{ at: [7, 9], stand: [8, 9] }, { at: [11, 13], stand: [11, 12] }, { at: [15, 9], stand: [14, 9] }] },
+    run: { enter: { at: [11, 8], face: [0, 1] }, doors: [{ at: [9, 7], face: [0, 1] }, { at: [13, 7], face: [0, 1] }, { at: [10, 14], face: [1, 0] }], chests: [{ at: [7, 9], stand: [8, 9] }, { at: [11, 13], stand: [11, 12] }, { at: [15, 9], stand: [14, 9] }] },
   }),
   /** 빈 왕좌 */
   abyssrun_throne: sunken('빈 왕좌', {
@@ -417,7 +417,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-grass-b', [12, 4]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[13.5, 7.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[6.5, 13.5]] }, { color: 5232292, power: 0.4, half: 1.6, line: [[12.5, 8.5]] }],
-    run: { enter: { at: [11, 14], face: [0, -1] }, odd: { emptythrone: { sprite: 'land/ab-throne', x: 10, y: 7, w: 2, d: 2, stand: [11, 9] } } },
+    run: { enter: { at: [11, 14], face: [0, -1] }, doors: [{ at: [6, 11], face: [1, 0] }, { at: [15, 10], face: [-1, 0] }, { at: [10, 11], face: [1, 0] }], odd: { emptythrone: { sprite: 'land/ab-throne', x: 10, y: 7, w: 2, d: 2, stand: [11, 9] } } },
   }),
   /** 모래에 밀려와 쌓인, 편지 든 병들 */
   abyssrun_letters: sunken('편지 든 병', {
@@ -465,7 +465,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-barnacle', [1, 9]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[14.5, 8.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[7.5, 14.5]] }, { color: 5232292, power: 0.3, half: 1.2, line: [[12.5, 15.5]] }],
-    run: { enter: { at: [8, 10], face: [1, 0] }, odd: { letterbottles: { sprite: 'land/ab-bottles', x: 10, y: 8, w: 3, d: 2, stand: [11, 10] } } },
+    run: { enter: { at: [8, 10], face: [1, 0] }, doors: [{ at: [5, 10], face: [1, 0] }, { at: [14, 10], face: [-1, 0] }, { at: [9, 10], face: [1, 0] }], odd: { letterbottles: { sprite: 'land/ab-bottles', x: 10, y: 8, w: 3, d: 2, stand: [11, 10] } } },
   }),
   /** 물속에서도 가는 물시계 */
   abyssrun_clock: sunken('물속의 물시계', {
@@ -513,7 +513,7 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-grass-b', [12, 5], [4, 12]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.8, line: [[14.5, 14.5]] }, { color: 5232292, power: 0.42, half: 1.8, line: [[5.5, 8.5]] }, { color: 5232292, power: 0.36, half: 1.6, line: [[10.5, 10.9]] }],
-    run: { enter: { at: [14, 11], face: [-1, 0] }, odd: { waterclock: { sprite: 'land/ab-clock', x: 9, y: 9, w: 2, d: 2, stand: [10, 11] } } },
+    run: { enter: { at: [14, 11], face: [-1, 0] }, doors: [{ at: [15, 9], face: [0, 1] }, { at: [6, 11], face: [1, 0] }, { at: [15, 13], face: [-1, 0] }], odd: { waterclock: { sprite: 'land/ab-clock', x: 9, y: 9, w: 2, d: 2, stand: [10, 11] } } },
   }),
   /** 검은 구덩이 앞의 둥근 터. 큰 갈비뼈 둘 사이로 구덩이가 열려 있고 부서진 배들이 끌려와 있다 */
   abyssrun_trench: sunken('검은 구덩이', {
@@ -566,6 +566,6 @@ export const RUN_ABYSS = {
       ...at('ruin/ab-stump', [16, 21]),
     ],
     hues: [{ color: 5232292, power: 0.42, half: 1.6, line: [[11.5, 16.5]] }, { color: 5232292, power: 0.42, half: 1.6, line: [[17.5, 16.5]] }, { color: 5232292, power: 0.45, half: 1.8, line: [[8.5, 5.5]] }, { color: 5232292, power: 0.45, half: 1.8, line: [[5.5, 8.5]] }],
-    run: { enter: { at: [14, 14], face: [-1, 0] }, foe: { at: [10, 10], r: 0 } },
+    run: { enter: { at: [14, 14], face: [-1, 0] }, doors: [{ at: [10, 7], face: [0, 1] }, { at: [15, 8], face: [0, 1] }, { at: [12, 15], face: [0, -1] }], foe: { at: [10, 10], r: 0 } },
   }),
 };

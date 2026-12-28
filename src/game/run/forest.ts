@@ -261,7 +261,7 @@ export const RUN_FOREST = {
     tall: [
       ...at('ruin/fo-fern', [13, 0], [9, 2], [14, 3], [9, 4], [13, 4], [16, 5], [5, 7], [5, 8], [16, 8], [3, 10], [5, 10], [15, 12], [4, 13], [1, 15], [4, 15], [15, 15], [17, 15], [20, 15], [13, 16], [16, 16], [14, 17], [20, 17], [8, 19], [15, 19]),
     ],
-    run: { enter: { at: [11, 15], face: [0, -1] }, doors: [{ at: [11, 5], face: [0, 1] }, { at: [11, 13], face: [0, -1] }, { at: [11, 17], face: [0, -1] }], foe: { at: [11, 10], r: 0 }, log: { at: [8, 9], sprite: 'land/fo-swing', hung: 'land/fo-swing-low', bare: 'land/fo-arch', swing: 'ruin/fo-swinglog', stand: [8, 11], hit: [11, 10] }, glow: [[7, 11], [16, 13], [8, 17], [15, 18], [8, 6], [15, 5]] },
+    run: { enter: { at: [11, 15], face: [0, -1] }, doors: [{ at: [9, 5], face: [0, 1] }, { at: [9, 14], face: [1, 0] }, { at: [13, 14], face: [0, -1] }], foe: { at: [11, 10], r: 0 }, log: { at: [8, 9], sprite: 'land/fo-swing', hung: 'land/fo-swing-low', bare: 'land/fo-arch', swing: 'ruin/fo-swinglog', stand: [8, 11], hit: [11, 10] }, glow: [[7, 11], [16, 13], [8, 17], [15, 18], [8, 6], [15, 5]] },
     beams: [[11.6, 11, 4.6], [16, 5, 2.6]],
     seed: 24,
     leave: [{ from: [11.5, 23], to: [0, 1] }, { from: [11.5, 0], to: [0, -1] }],

@@ -312,7 +312,7 @@ export const RUN_CLIFF = {
       ...at('ruin/cl-grass-b', [12, 2], [10, 5], [15, 14], [17, 14], [15, 15], [17, 15]),
     ],
     spots: { lift: [{ low: [10, 10], high: [7, 10] }, { low: [5, 8], high: [7, 5] }] },
-    run: { enter: { at: [12, 11], face: [-1, 0] }, doors: [{ at: [14, 5], face: [0, 1] }, { at: [5, 4], face: [1, 0] }, { at: [9, 4], face: [0, 1] }], lift: [{ low: [10, 10], high: [7, 10] }, { low: [5, 8], high: [7, 5] }], chests: [{ at: [12, 6], stand: [11, 6] }] },
+    run: { enter: { at: [12, 11], face: [-1, 0] }, doors: [{ at: [8, 5], face: [1, 0] }, { at: [13, 5], face: [-1, 0] }, { at: [4, 5], face: [0, 1] }], lift: [{ low: [10, 10], high: [7, 10] }, { low: [5, 8], high: [7, 5] }], chests: [{ at: [12, 6], stand: [11, 6] }] },
     storm: { glow: [[-14, 18, 16]], walls: [{ side: 'north', from: -24, to: 30 }] },
   }),
   /** 벼랑 끝 나무 틀에 쇠사슬로 매단 짐 셋 */
@@ -362,7 +362,7 @@ export const RUN_CLIFF = {
     tall: [
       ...at('ruin/cl-grass-b', [11, 6], [13, 6], [14, 8], [7, 10], [3, 11], [5, 13], [8, 14], [7, 16], [15, 16]),
     ],
-    run: { enter: { at: [11, 10], face: [0, -1] }, doors: [{ at: [10, 13], face: [1, 0] }, { at: [14, 13], face: [-1, 0] }, { at: [15, 6], face: [0, 1] }], hoist: { link: 'land/cl-hoist-chain', chains: [17, 17, 15] }, chests: [{ at: [9, 7], stand: [9, 8] }, { at: [11, 7], stand: [11, 8] }, { at: [13, 7], stand: [13, 8] }] },
+    run: { enter: { at: [11, 10], face: [0, -1] }, doors: [{ at: [10, 13], face: [1, 0] }, { at: [14, 13], face: [-1, 0] }, { at: [7, 7], face: [0, 1] }], hoist: { link: 'land/cl-hoist-chain', chains: [17, 17, 15] }, chests: [{ at: [9, 7], stand: [9, 8] }, { at: [11, 7], stand: [11, 8] }, { at: [13, 7], stand: [13, 8] }] },
     storm: { glow: [[24, -12, 18]], walls: [{ side: 'west', from: -24, to: 42 }] },
   }),
   /** 벼랑 끝에 멈춰 선 낡은 승강기 */
