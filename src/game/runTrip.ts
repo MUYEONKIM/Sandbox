@@ -22,6 +22,7 @@ import type { GaleSky } from './galeSky';
 import type { Mate } from './mates';
 import { gridToWorld } from '../iso';
 import { RunCell } from './runCell';
+import { doorsReady, readyDoors, RunDoors, type Door } from './run/doors';
 import { landTricks, type LandTricks } from './run/trick';
 import { dressRun, isRunMap, RUN_MAPS, runRegion, type RunMapId } from './runMaps';
 import type { RunProp } from './runProps';
@@ -54,6 +55,14 @@ const LEAN_MAX = { x: 0.33, y: 0.2 };
 const LEAN_MS = 600;
 /** 보는 할 일이 바뀌었을 때 옮겨 가는 빠르기(ms) */
 const AIM_MS = 220;
+/** 문을 누른 뒤 그 앞까지 걷기를 기다리는 가장 긴 때, 문 안으로 한 걸음 들어서는 때, 문 그림을 기다리는 때(ms) */
+const WALK_MAX_MS = 3500;
+const STEP_IN_MS = 160;
+const DOOR_ART_MS = 700;
+/** 들어선 지 이만큼 안에 서는 문은 솟지 않고 서 있다(ms) */
+const QUIET_MS = 400;
+/** 문들을 담을 때 비워 두는 화면의 몫: 위는 체력, 아래는 단추 */
+const DOOR_PAD = { x: 0.01, top: 0.24, bottom: 0.23 };
 /** 장막이 덮인 채 맵을 기다리는 가장 긴 때 */
 const VEIL_MAX_MS = 9000;
 /** 장막을 걷기 전에 뒤의 화면을 기다리는 가장 긴 시간: 작은 맵은 미리 구워 두어 짧게 본다 */
@@ -107,8 +116,12 @@ export interface RunHost extends PlainHost {
   petWait(at: Tile | null): void;
   /** 화면이 나에게서 이만큼(px) 비켜 본다 */
   look(dx: number, dy: number): void;
+  /** fits가 맞다고 할 때까지 화면 배율을 내린다. null이면 저장된 배율로 돌아온다 */
+  widen(fits: ((zoom: number) => boolean) | null): void;
   /** 화면을 돌린 뒤 내가 움직일 때까지 카메라를 붙잡고 있는지 */
   held(): boolean;
+  /** 붙잡은 카메라를 놓고, 그때 화면의 가운데가 나에게서 얼마나 떨어져 있었는지(px) 준다. 아직 도는 중이면 null */
+  letGo(): { x: number; y: number } | null;
   /** 먹구름 바다의 번개 */
   readonly gale: GaleSky;
   /** 느린 포물선으로 그 칸까지 뛴다. 막힌 칸은 보지 않는다 */
@@ -135,6 +148,10 @@ export class RunTrip {
   private veil: Veil | null = null;
   private party = '';
   private cell: RunCell | null = null;
+  /** 할 일을 마친 뒤 다음 칸으로 가는 문들 */
+  private doors: RunDoors | null = null;
+  /** 문들을 담을 배율을 정한 화면 크기 */
+  private fitted = '';
   /** 다가가면 켜지는 빛버섯 */
   private caps: PlainCaps | null = null;
   private tricks: LandTricks | null = null;
@@ -152,6 +169,7 @@ export class RunTrip {
   /** 창을 여닫거나 서버의 답을 기다리거나 옮기는 중 */
   busy = false;
   private calmUntil = 0;
+  private enteredAt = 0;
   private touchedAt = 0;
   private tagsShown = true;
   private readonly touched = () => void (this.touchedAt = performance.now());
@@ -248,7 +266,7 @@ export class RunTrip {
       return this.road();
     }
     if (here !== at.map) return this.move(at.map);
-    if (run.stage === 'road') return this.road();
+    if (run.stage === 'road' || at.kind === 'rest') return this.raiseDoors();
     if (run.stage === 'fight') return this.fight();
     if (run.stage === 'gift') return this.gift();
   }
@@ -261,12 +279,16 @@ export class RunTrip {
     }
     this.busy = true;
     const { host } = this;
-    const { enter } = hillMap(map).run!;
+    const { enter, doors } = hillMap(map).run!;
+    // 할 일을 마친 맵에 돌아온 것이면 첫 문 앞에 선다. 들머리에서는 걸어서 문에 닿지 못하는 맵이 있다.
+    const door = this.run?.stage === 'road' && nodeOf(this.run)?.map === map ? doors?.[0] : undefined;
+    const [x, y] = door ? [door.at[0] + door.face[0], door.at[1] + door.face[1]] : enter.at;
+    const face = door ? ([-door.face[0], -door.face[1]] as const) : enter.face;
     const tale = this.run?.here?.odd?.id;
     if (tale) dressRun(map, tale);
     const veil = (this.veil = dropVeil(host.root()));
     host.halt();
-    host.swift(map, { x: enter.at[0], y: enter.at[1] }, () => host.face(...enter.face));
+    host.swift(map, { x, y }, () => host.face(...face));
     setTimeout(() => this.veil === veil && this.unveil(), VEIL_MAX_MS);
     return veil.down;
   }
@@ -375,7 +397,8 @@ export class RunTrip {
     this.hud ??= new PlainHud(host.root(), this.j!.rules);
     this.party = '';
     this.show();
-    this.calmUntil = performance.now() + ENTER_CALM_MS;
+    this.enteredAt = performance.now();
+    this.calmUntil = this.enteredAt + ENTER_CALM_MS;
   }
 
   /** 판이 바뀐 뒤: 체력과 챙긴 것, 함께 걷는 둘 */
@@ -393,6 +416,9 @@ export class RunTrip {
     this.open = null;
     this.cell?.destroy();
     this.cell = null;
+    if (this.doors) this.host.widen(null);
+    this.doors?.destroy();
+    this.doors = null;
     this.caps?.destroy();
     this.caps = null;
     this.grass = null;
@@ -401,6 +427,8 @@ export class RunTrip {
     this.spot = null;
     this.listen(false);
     if (isRunMap(to)) return;
+    // 문으로 걷던 가운데 떠났으면 기다리던 일도 끝난 것이다.
+    this.busy = false;
     this.hud?.destroy();
     this.hud = null;
   }
@@ -457,14 +485,23 @@ export class RunTrip {
     const { host } = this;
     const passed = Math.min(100, now - this.lastAt);
     this.lastAt = now;
-    if (host.held()) {
+    // 문이 서 있으면 돌린 뒤 보던 자리에서부터 문들로 옮겨 간다.
+    const from = host.held() && this.doors && !this.cell?.focus ? host.letGo() : null;
+    if (from) {
+      this.lean = 1;
+      this.leanTo = from;
+      this.leaned = '';
+      this.fitted = '';
+    } else if (host.held()) {
       // 돌린 화면은 돌리기 전에 보던 가운데를 그대로 본다. 놓이면 다시 기운다.
       this.lean = 0;
       this.leaned = '0,0';
       return;
     }
     const goal = this.cell?.focus;
-    if (goal) {
+    const doors = goal ? null : this.doors;
+    if (doors) this.frameDoors(doors, passed);
+    else if (goal) {
       const cam = host.scene.cameras.main;
       const me = host.at();
       const a = gridToWorld(me.x + 0.5, me.y + 0.5);
@@ -479,7 +516,7 @@ export class RunTrip {
       };
       this.leanTo = { x: most(b.x - a.x, (cam.width / cam.zoom) * LEAN_MAX.x), y: most(b.y - a.y, (cam.height / cam.zoom) * LEAN_MAX.y) };
     }
-    const to = goal ? 1 : 0;
+    const to = goal || doors ? 1 : 0;
     if (this.lean !== to) this.lean = to > this.lean ? Math.min(1, this.lean + passed / LEAN_MS) : Math.max(0, this.lean - passed / LEAN_MS);
     const k = this.lean * this.lean * (3 - 2 * this.lean);
     const x = -Math.round(this.leanTo.x * k);
@@ -487,6 +524,35 @@ export class RunTrip {
     if (this.leaned === `${x},${y}`) return;
     this.leaned = `${x},${y}`;
     host.look(x, y);
+  }
+
+  /** 문들이 한 화면에 들지 않으면(세로로 든 휴대폰의 셋) 배율을 한 단계 내린다 */
+  private widen(doors: RunDoors, { width, height }: Phaser.Cameras.Scene2D.Camera) {
+    const size = `${width},${height}`;
+    if (this.fitted === size) return;
+    this.fitted = size;
+    const { left, right, top, bottom } = doors.bounds;
+    this.host.widen((zoom) => right - left <= (width / zoom) * (1 - DOOR_PAD.x * 2) && bottom - top <= (height / zoom) * (1 - DOOR_PAD.top - DOOR_PAD.bottom));
+  }
+
+  /** 나와 문들, 그 위의 그림을 창이 없는 자리의 가운데에 담는다. 다 들어오지 않으면 문들이, 그 가운데서도 위의 그림이 먼저이고, 나는 늘 화면에 남긴다 */
+  private frameDoors(doors: RunDoors, passed: number) {
+    const { host } = this;
+    const cam = host.scene.cameras.main;
+    const at = host.at();
+    const me = gridToWorld(at.x + 0.5, at.y + 0.5);
+    this.widen(doors, cam);
+    const box = doors.bounds;
+    const { zoom } = cam;
+    const [hw, hh] = [cam.width / zoom / 2, cam.height / zoom / 2];
+    const fit = (v: number, lo: number, hi: number, tight = (lo + hi) / 2) => (lo > hi ? tight : Math.max(lo, Math.min(hi, v)));
+    const [side, top, bottom] = [hw * 2 * DOOR_PAD.x, hh * 2 * DOOR_PAD.top, hh * 2 * DOOR_PAD.bottom];
+    const x = fit((Math.min(box.left, me.x) + Math.max(box.right, me.x)) / 2, box.right - hw + side, box.left + hw - side);
+    const y = fit((Math.min(box.top, me.y - 50) + Math.max(box.bottom, me.y)) / 2 + (bottom - top) / 2, box.bottom - hh + bottom, box.top + hh - top, box.top + hh - top);
+    const most = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+    const want = { x: most(x - me.x, hw - 30), y: most(y - me.y, hh - 70) };
+    const pull = this.lean ? 1 - Math.exp(-passed / AIM_MS) : 1;
+    this.leanTo = { x: this.leanTo.x + (want.x - this.leanTo.x) * pull, y: this.leanTo.y + (want.y - this.leanTo.y) * pull };
   }
 
   /** 쉼터의 창 하나(이야기, 동료 바꾸기) */
@@ -505,13 +571,113 @@ export class RunTrip {
 
   /** 이 칸에서 이어지는 맵들의 바닥과 바깥 땅, 무리의 그림을 미리 준비한다 */
   private ahead() {
-    const { run, host } = this;
+    const { run } = this;
     if (run?.status !== 'on') return;
-    const next = nodeOf(run)?.to.map((id) => run.road.find((n) => n.id === id)!) ?? [];
-    host.prepare(next.map(({ map }) => map).filter(isRunMap));
+    void readyDoors(run.land);
+    // 싸우는 동안에는 서버가 아직 다음 칸을 주지 않아 이어진 칸으로 본다.
+    const ids = run.next.length ? run.next : (nodeOf(run)?.to ?? []);
+    this.bake(run, ids.map((id) => run.road.find((n) => n.id === id)!));
+  }
+  /** 고를 수 있는 칸의 맵을 굽고 무리의 그림을 받는다. 구운 맵들을 준다 */
+  private bake(run: RunView, next: readonly RunNode[]) {
+    const all = next.map(({ map }) => map).filter(isRunMap);
+    this.host.prepare(all);
     void this.screens().then((w) => {
       for (const n of next) if (n.foes && isRunMap(n.map)) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
     });
+    return all;
+  }
+
+  // ── 문 ──
+  /** 다음 칸마다 문을 세운다. 이미 서 있으면 그대로 두고, 세울 수 없는 맵이면 지도를 연다 */
+  private async raiseDoors() {
+    const { run, host, cell } = this;
+    if (!run || !cell) return this.road();
+    const spots = hillMap(host.map() as RunMapId).run?.doors ?? [];
+    const next = run.next.map((id) => run.road.find((n) => n.id === id)!);
+    const same = this.doors && this.doors.list.length === next.length && this.doors.list.every(({ node }) => run.next.includes(node.id));
+    if (same) return;
+    this.doors?.destroy();
+    this.doors = null;
+    if (!next.length || next.length > spots.length) return run.stage === 'road' ? this.road() : undefined;
+    sound.needTrip(run.land);
+    this.bake(run, next);
+    void readyFoeArt(host.scene, sheetOf(run.land)).catch(() => undefined);
+    if (!doorsReady(run.land)) await Promise.race([readyDoors(run.land), nap(DOOR_ART_MS)]);
+    if (this.cell !== cell || this.doors || this.run?.at !== run.at) return;
+    if (!doorsReady(run.land)) {
+      // 그림이 늦으면 지도로 먼저 고를 수 있게 하고, 오면 그때 문을 세운다.
+      void readyDoors(run.land).then(() => {
+        if (this.cell === cell && this.run?.status === 'on' && this.run.at === run.at) void this.raiseDoors();
+      });
+      return run.stage === 'road' ? this.road() : undefined;
+    }
+    // 할 일을 막 마쳤을 때만 솟는다. 다시 들어왔거나 쉼터면 처음부터 서 있다.
+    const quiet = performance.now() - this.enteredAt < QUIET_MS || run.stage !== 'road';
+    this.fitted = '';
+    const doors = (this.doors = new RunDoors(host, run.land, spots, next, quiet));
+    if (!quiet) sound.play('run_rustle');
+    for (const door of doors.list)
+      host.addUse({ id: `run-door-${door.node.id}`, kind: 'camp', name: '', hint: '들어가기', cells: [door.at], stand: door.stand, live: () => this.doors === doors && !doors.dead && !this.held, run: () => void this.pass(door) });
+    // 문이 솟은 자리에 서 있었으면 그 앞으로 비킨다.
+    const me = host.tile();
+    const on = doors.list.find(({ at: [x, y] }) => x === me.x && y === me.y);
+    if (on && !host.body().moving) host.walkTo({ x: on.stand[0], y: on.stand[1] });
+  }
+
+  private get held() {
+    return this.busy || this.open?.isOpen === true;
+  }
+
+  /** 문 하나로 간다. 누른 순간 서버에 고르고, 걷는 동안 그 맵만 굽는다. 거절되면 문이 닫히고 다시 고를 수 있다 */
+  private async pass(door: Door) {
+    const { j, host, doors, run, cell } = this;
+    if (!j || !doors || !run || this.held) return;
+    const { map, id } = door.node;
+    if (!isRunMap(map)) {
+      showNewVersion();
+      return;
+    }
+    this.busy = true;
+    host.prepare([map]);
+    sound.play('run_brush');
+    const [x, y] = door.stand;
+    host.walkTo({ x, y });
+    // 쉼터에서 앉아 있던 동료도 일어나 따라온다.
+    for (const mate of host.mates()) mate.rise();
+    const gone = () => this.cell !== cell || this.doors !== doors;
+    let left = false;
+    const walked = (async () => {
+      const until = performance.now() + WALK_MAX_MS;
+      while (!left && performance.now() < until) {
+        const me = host.tile();
+        if (me.x === x && me.y === y && !host.body().moving) return;
+        await nap(16);
+      }
+    })();
+    try {
+      await j.go(id);
+      await walked;
+      if (gone()) return;
+      host.halt();
+      host.face(-door.face[0], -door.face[1]);
+      sound.play('door_open');
+      await doors.swing(door, true);
+      if (gone()) return;
+      host.walkTo({ x: door.at[0], y: door.at[1] });
+      await nap(STEP_IN_MS);
+      if (gone()) return;
+      await this.move(map);
+    } catch (e) {
+      left = true;
+      if (gone()) return;
+      host.halt();
+      void doors.swing(door, false);
+      host.prepare(run.next.map((n) => run.road.find((node) => node.id === n)!.map).filter(isRunMap));
+      this.busy = false;
+      sound.play('deny');
+      this.refused(e);
+    }
   }
 
   // ── 지도 ──
@@ -533,9 +699,7 @@ export class RunTrip {
       const { j, run } = this;
       if (!j || run?.status !== 'on') return;
       const next = run.next.map((id) => run.road.find((n) => n.id === id)!);
-      const all = next.map(({ map }) => map).filter(isRunMap);
-      host.prepare(all);
-      for (const n of next) if (n.foes && isRunMap(n.map)) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
+      const all = this.bake(run, next);
       void readyFoeArt(host.scene, sheetOf(run.land)).catch(() => undefined);
       this.open = w.openRoad(
         { ...this.frame, leave: () => this.move(nodeOf(this.run!)!.map) },
@@ -658,7 +822,7 @@ export class RunTrip {
       const w = await this.screens();
       const { j, run } = this;
       if (!j || run?.stage !== 'gift') return;
-      this.open = w.openGift({ ...this.frame, cover: (on) => (this.host.cover(on), on || setTimeout(() => this.run?.stage === 'road' && void this.road())) }, j, run, async (gift) => {
+      this.open = w.openGift({ ...this.frame, cover: (on) => (this.host.cover(on), on || setTimeout(() => this.run?.stage === 'road' && void this.follow())) }, j, run, async (gift) => {
         await j.take(gift);
         this.show();
       }, { back: runBack(run.land, nodeOf(run)!) });
@@ -701,7 +865,7 @@ export class RunTrip {
   /** M, 지도 단추 */
   toggleRoad() {
     if (this.open?.isOpen) this.open.close();
-    else if (this.run?.status === 'on' && this.run.stage === 'in') void this.road();
+    else if (this.run?.status === 'on' && (this.run.stage === 'in' || this.run.stage === 'road')) void this.road();
     else void this.follow();
   }
 
@@ -719,8 +883,18 @@ export class RunTrip {
     return this.mobs?.crowded(x, y) === true;
   }
 
+  /** 누른 점에 문이 있으면 그 문으로 가기 시작하고, 그 앞에 서는 칸을 준다 */
+  doorAt(wx: number, wy: number): Tile | null {
+    const door = this.held ? undefined : this.doors?.hit(wx, wy);
+    if (!door) return null;
+    void this.pass(door);
+    return { x: door.stand[0], y: door.stand[1] };
+  }
+
   /** 누른 점의 몬스터. 그 몬스터가 있는 칸을 그때그때 알려 준다 */
   mobAt(wx: number, wy: number): (() => Tile | undefined) | null {
+    const door = this.doorAt(wx, wy);
+    if (door) return () => door;
     const spot = this.mobs?.hit(wx, wy);
     if (!spot) {
       const to = this.cell?.hit(wx, wy);

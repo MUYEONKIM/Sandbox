@@ -39,6 +39,8 @@ export interface RunThing {
 export interface RunSpots {
   /** 들어서는 칸과 바라보는 쪽(칸 방향) */
   enter: { at: RunCell; face: RunCell };
+  /** 할 일을 마치면 문이 서는 칸과 문이 바라보는 쪽 셋(문 앞에 서는 칸은 at + face). 첫째가 가장 좋은 자리다. 양옆 한 칸까지 문이 차지한다 */
+  doors?: readonly { at: RunCell; face: RunCell }[];
   /** 무리, 강적, 군주가 서는 칸과 어슬렁거리는 반지름(0이면 제자리) */
   foe?: { at: RunCell; r: number };
   /** 걸어 들어갈 수 있는 키 큰 풀숲 칸들 */

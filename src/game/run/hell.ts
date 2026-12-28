@@ -55,7 +55,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-books-low', [5, 12]),
     ],
     hues: [{ color: 16745552, power: 0.56, half: 3.6, line: [[11.5, 10.5]] }, { color: 16745552, power: 0.46, half: 2.2, line: [[7, 9.5]] }, { color: 16745552, power: 0.36, half: 1.8, line: [[12.5, 7.5]] }, { color: 16745552, power: 0.36, half: 1.8, line: [[7.5, 13.5]] }],
-    run: { enter: { at: [13, 10], face: [-1, 0] }, fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [11, 13], face: [0, -1] }], pack: { at: [9, 13], stand: [10, 13] }, tent: { stand: [7, 8], cells: [[5, 7], [6, 7], [5, 8], [6, 8], [5, 9], [6, 9], [5, 10], [6, 10], [5, 11], [6, 11]] } },
+    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [16, 9], face: [0, 1] }, { at: [15, 5], face: [0, 1] }, { at: [16, 13], face: [-1, 0] }], fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [11, 13], face: [0, -1] }], pack: { at: [9, 13], stand: [10, 13] }, tent: { stand: [7, 8], cells: [[5, 7], [6, 7], [5, 8], [6, 8], [5, 9], [6, 9], [5, 10], [6, 10], [5, 11], [6, 11]] } },
   }),
   /** 붉은 종이등이 늘어선 큰길. 두건을 쓴 그림자의 줄이 지나간다 */
   hellrun_march: ward('붉은 등 큰길', {
@@ -112,7 +112,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-shards', [17, 6], [8, 17], [21, 14]),
     ],
     hues: [{ color: 14693434, power: 0.42, half: 1.7, line: [[6.5, 10.5]] }, { color: 14693434, power: 0.42, half: 1.7, line: [[18.5, 10.5]] }, { color: 14693434, power: 0.42, half: 1.7, line: [[5.5, 15.5]] }, { color: 14693434, power: 0.42, half: 1.7, line: [[8.5, 15.5]] }, { color: 14693434, power: 0.42, half: 1.7, line: [[16.5, 15.5]] }, { color: 14693434, power: 0.42, half: 1.7, line: [[19.5, 15.5]] }, { color: 14693434, power: 0.36, half: 1.5, line: [[9.5, 5.5]] }, { color: 14693434, power: 0.36, half: 1.5, line: [[16.5, 5.5]] }],
-    run: { enter: { at: [12, 15], face: [0, -1] }, foe: { at: [12, 9], r: 2 }, march: { path: [[21, 12], [20, 12], [19, 12], [18, 12], [17, 12], [16, 12], [15, 12], [14, 12], [13, 12], [12, 12], [11, 12], [10, 12], [9, 12], [8, 12], [7, 12], [6, 12], [5, 12], [4, 12], [3, 12]], loop: [[11, 7], [12, 7], [13, 7], [14, 8], [14, 9], [14, 10], [13, 11], [12, 11], [11, 11], [10, 10], [10, 9], [10, 8]] } },
+    run: { enter: { at: [12, 15], face: [0, -1] }, doors: [{ at: [12, 6], face: [0, 1] }, { at: [7, 7], face: [1, 0] }, { at: [17, 7], face: [0, 1] }], foe: { at: [12, 9], r: 2 }, march: { path: [[21, 12], [20, 12], [19, 12], [18, 12], [17, 12], [16, 12], [15, 12], [14, 12], [13, 12], [12, 12], [11, 12], [10, 12], [9, 12], [8, 12], [7, 12], [6, 12], [5, 12], [4, 12], [3, 12]], loop: [[11, 7], [12, 7], [13, 7], [14, 8], [14, 9], [14, 10], [13, 11], [12, 11], [11, 11], [10, 10], [10, 9], [10, 8]] } },
   }),
   /** 반쯤 열린 검은 쇠 성문 앞의 마당 */
   hellrun_gate: ward('검은 성문', {
@@ -166,7 +166,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-ash', [4, 14]),
     ],
     hues: [{ color: 14693434, power: 0.46, half: 2, line: [[7.5, 6.5]] }, { color: 14693434, power: 0.46, half: 2, line: [[14.5, 6.5]] }, { color: 14693434, power: 0.46, half: 2, line: [[7.5, 15.5]] }, { color: 14693434, power: 0.46, half: 2, line: [[14.5, 15.5]] }, { color: 14693434, power: 0.5, half: 1.1, line: [[11, 5], [11, 7.5]] }, { color: 14693434, power: 0.5, half: 1.1, line: [[11, 17], [11, 14.5]] }],
-    run: { enter: { at: [15, 11], face: [-1, 0] }, foe: { at: [10, 11], r: 2 }, march: { path: [[17, 14], [16, 14], [15, 14], [14, 14], [13, 14], [12, 14], [11, 14], [10, 14], [9, 14], [8, 14], [7, 14], [6, 14], [5, 14]], loop: [[9, 9], [10, 9], [11, 9], [12, 10], [12, 11], [12, 12], [11, 13], [10, 13], [9, 13], [8, 12], [8, 11], [8, 10]] } },
+    run: { enter: { at: [15, 11], face: [-1, 0] }, doors: [{ at: [9, 7], face: [0, 1] }, { at: [15, 9], face: [0, 1] }, { at: [15, 5], face: [0, 1] }], foe: { at: [10, 11], r: 2 }, march: { path: [[17, 14], [16, 14], [15, 14], [14, 14], [13, 14], [12, 14], [11, 14], [10, 14], [9, 14], [8, 14], [7, 14], [6, 14], [5, 14]], loop: [[9, 9], [10, 9], [11, 9], [12, 10], [12, 11], [12, 12], [11, 13], [10, 13], [9, 13], [8, 12], [8, 11], [8, 10]] } },
   }),
   /** 하늘에서 굵은 사슬이 드리운 돌 다리목 */
   hellrun_chains: ward('사슬 다리목', {
@@ -213,7 +213,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-heap', [9, 14]),
     ],
     hues: [{ color: 14693434, power: 0.48, half: 2.2, line: [[7.5, 8.5]] }, { color: 14693434, power: 0.48, half: 2.2, line: [[15.5, 14.5]] }],
-    run: { enter: { at: [16, 11], face: [-1, 0] }, foe: { at: [11, 11], r: 2 }, march: { path: [[20, 12], [19, 12], [18, 12], [17, 12], [16, 12], [15, 12], [14, 12], [13, 12], [12, 12], [11, 12], [10, 12], [9, 12], [8, 12], [7, 12], [6, 12], [5, 12], [4, 12], [3, 12]], loop: [[10, 9], [11, 9], [12, 9], [13, 10], [13, 11], [13, 12], [12, 13], [11, 13], [10, 13], [9, 12], [9, 11], [9, 10]] } },
+    run: { enter: { at: [16, 11], face: [-1, 0] }, doors: [{ at: [11, 8], face: [0, 1] }, { at: [6, 9], face: [0, 1] }, { at: [16, 9], face: [0, 1] }], foe: { at: [11, 11], r: 2 }, march: { path: [[20, 12], [19, 12], [18, 12], [17, 12], [16, 12], [15, 12], [14, 12], [13, 12], [12, 12], [11, 12], [10, 12], [9, 12], [8, 12], [7, 12], [6, 12], [5, 12], [4, 12], [3, 12]], loop: [[10, 9], [11, 9], [12, 9], [13, 10], [13, 11], [13, 12], [12, 13], [11, 13], [10, 13], [9, 12], [9, 11], [9, 10]] } },
   }),
   /** 집채만 한 저울이 선 둥근 뜰. 한쪽 접시에 강적이 서 있다 */
   hellrun_scale: ward('큰 저울의 뜰', {
@@ -265,7 +265,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-ash', [14, 14]),
     ],
     hues: [{ color: 14693434, power: 0.46, half: 2.1, line: [[6.5, 5.5]] }, { color: 14693434, power: 0.46, half: 2.1, line: [[16.5, 5.5]] }, { color: 14693434, power: 0.46, half: 2.1, line: [[18.5, 11.5]] }],
-    run: { enter: { at: [8, 13], face: [0, -1] }, foe: { at: [7, 8], r: 0 }, scale: { post: [11, 8], sprite: 'land/hl-scale', hit: [7, 8], pan: [15, 8], winch: [15, 11], stand: [14, 11] } },
+    run: { enter: { at: [8, 13], face: [0, -1] }, doors: [{ at: [4, 8], face: [1, 0] }, { at: [12, 14], face: [0, -1] }, { at: [7, 15], face: [0, -1] }], foe: { at: [7, 8], r: 0 }, scale: { post: [11, 8], sprite: 'land/hl-scale', hit: [7, 8], pan: [15, 8], winch: [15, 11], stand: [14, 11] } },
   }),
   /** 잠든 큰 개가 상자를 지키는 안뜰 */
   hellrun_doze: ward('문지기의 안뜰', {
@@ -317,7 +317,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-bollard', [9, 4]),
     ],
     hues: [{ color: 14693434, power: 0.46, half: 2.1, line: [[7.5, 5.5]] }, { color: 14693434, power: 0.46, half: 2.1, line: [[15.5, 5.5]] }, { color: 14693434, power: 0.38, half: 1.6, line: [[8.5, 13.5]] }, { color: 14693434, power: 0.38, half: 1.6, line: [[15.5, 13.5]] }],
-    run: { enter: { at: [11, 13], face: [0, -1] }, doze: { at: [10, 4], sprite: 'land/hl-dog', awake: 'land/hl-dog-eye', path: [[11, 13], [11, 12], [11, 11], [11, 10], [11, 9]] }, chests: [{ at: [11, 8], stand: [11, 9] }] },
+    run: { enter: { at: [11, 13], face: [0, -1] }, doors: [{ at: [7, 9], face: [1, 0] }, { at: [14, 8], face: [0, 1] }, { at: [6, 4], face: [0, 1] }], doze: { at: [10, 4], sprite: 'land/hl-dog', awake: 'land/hl-dog-eye', path: [[11, 13], [11, 12], [11, 11], [11, 10], [11, 9]] }, chests: [{ at: [11, 8], stand: [11, 9] }] },
   }),
   /** 담으로 둘린 작은 마당. 상자 셋 앞에 돌향로가 하나씩 있다 */
   hellrun_smoke: ward('향로 마당', {
@@ -368,7 +368,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-tags', [5, 14]),
     ],
     hues: [{ color: 14693434, power: 0.3, half: 1.4, line: [[8.5, 6.5]] }, { color: 14693434, power: 0.3, half: 1.4, line: [[11.5, 8.5]] }, { color: 14693434, power: 0.3, half: 1.4, line: [[8.5, 11.5]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[9.5, 4.5]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[4.5, 9.5]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[12.5, 14.5]] }],
-    run: { enter: { at: [11, 10], face: [-1, 0] }, smoke: { censers: [[8, 6], [11, 8], [8, 11]] }, chests: [{ at: [6, 6], stand: [7, 6] }, { at: [11, 6], stand: [11, 7] }, { at: [6, 11], stand: [7, 11] }] },
+    run: { enter: { at: [11, 10], face: [-1, 0] }, doors: [{ at: [12, 5], face: [0, 1] }, { at: [5, 8], face: [1, 0] }, { at: [12, 11], face: [0, -1] }], smoke: { censers: [[8, 6], [11, 8], [8, 11]] }, chests: [{ at: [6, 6], stand: [7, 6] }, { at: [11, 6], stand: [11, 7] }, { at: [6, 11], stand: [7, 11] }] },
   }),
   /** 이름이 지워진 큰 장부가 펼쳐진 책상 */
   hellrun_book: ward('장부 마당', {
@@ -417,7 +417,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-boxlamp', [14, 12], [6, 13], [13, 7]),
     ],
     hues: [{ color: 14693434, power: 0.42, half: 1.8, line: [[14.5, 12.5]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[6.5, 13.5]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[13.5, 7.5]] }, { color: 14693434, power: 0.4, half: 1.9, line: [[9.6, 7]] }],
-    run: { enter: { at: [10, 13], face: [0, -1] }, odd: { blankbook: { sprite: 'land/hl-desk', x: 9, y: 6, w: 3, d: 2, stand: [10, 8] } } },
+    run: { enter: { at: [10, 13], face: [0, -1] }, doors: [{ at: [8, 13], face: [1, 0] }, { at: [15, 10], face: [-1, 0] }, { at: [8, 9], face: [1, 0] }], odd: { blankbook: { sprite: 'land/hl-desk', x: 9, y: 6, w: 3, d: 2, stand: [10, 8] } } },
   }),
   /** 풀린 족쇄가 쌓인 기둥 밑 */
   hellrun_shackle: ward('족쇄 기둥', {
@@ -466,7 +466,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-stones', [15, 14]),
     ],
     hues: [{ color: 14693434, power: 0.46, half: 2.1, line: [[13.5, 7.5]] }, { color: 14693434, power: 0.46, half: 2.1, line: [[7.5, 12.5]] }],
-    run: { enter: { at: [10, 12], face: [0, -1] }, odd: { openshackle: { sprite: 'land/hl-shackles', x: 10, y: 7, w: 2, d: 2, stand: [10, 9] } } },
+    run: { enter: { at: [10, 12], face: [0, -1] }, doors: [{ at: [14, 8], face: [0, 1] }, { at: [7, 8], face: [1, 0] }, { at: [10, 15], face: [0, -1] }], odd: { openshackle: { sprite: 'land/hl-shackles', x: 10, y: 7, w: 2, d: 2, stand: [10, 9] } } },
   }),
   /** 누군가 차려 놓은 작은 상. 김이 아직 오른다 */
   hellrun_table: ward('차려진 상', {
@@ -518,7 +518,7 @@ export const RUN_HELL = {
       ...at('ruin/hl-cart', [12, 13]),
     ],
     hues: [{ color: 16745552, power: 0.3, half: 1.5, line: [[9.5, 8.6]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[6.5, 9.5]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[14.5, 13.5]] }, { color: 14693434, power: 0.42, half: 1.8, line: [[11.5, 6.5]] }],
-    run: { enter: { at: [13, 10], face: [-1, 0] }, odd: { offertable: { sprite: 'land/hl-table', x: 9, y: 8, w: 1, d: 1, stand: [10, 8] } } },
+    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [14, 7], face: [0, 1] }, { at: [5, 10], face: [1, 0] }, { at: [13, 14], face: [0, -1] }], odd: { offertable: { sprite: 'land/hl-table', x: 9, y: 8, w: 1, d: 1, stand: [10, 8] } } },
   }),
   /** 높은 단 위의 큰 책상과 산처럼 쌓인 장부, 그 뒤의 열린 쇠문 */
   hellrun_court: ward('심판의 단', {
@@ -573,6 +573,6 @@ export const RUN_HELL = {
       ...at('ruin/hl-shards', [12, 18], [19, 11]),
     ],
     hues: [{ color: 14693434, power: 0.42, half: 2.5, line: [[7, 9]] }, { color: 14693434, power: 0.42, half: 2.5, line: [[19, 9]] }, { color: 14693434, power: 0.42, half: 1.9, line: [[5.5, 12.5]] }, { color: 14693434, power: 0.42, half: 1.9, line: [[20.5, 18.5]] }, { color: 14693434, power: 0.42, half: 1.6, line: [[13, 4.4], [13, 7]] }],
-    run: { enter: { at: [17, 15], face: [-1, 0] }, foe: { at: [13, 11], r: 0 } },
+    run: { enter: { at: [17, 15], face: [-1, 0] }, doors: [{ at: [10, 11], face: [1, 0] }, { at: [11, 16], face: [1, 0] }, { at: [18, 13], face: [-1, 0] }], foe: { at: [13, 11], r: 0 } },
   }),
 };

@@ -180,6 +180,14 @@ export class Mate {
     pose(this.avatar);
   }
 
+  /** 앉혀 둔 자리에서 일어나 다시 따라온다 */
+  rise() {
+    if (!this.parked) return;
+    this.parked = false;
+    this.avatar.setPosture(null);
+    this.beside();
+  }
+
   private stand() {
     if (!this.seated) return;
     this.seated = false;

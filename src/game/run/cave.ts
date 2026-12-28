@@ -57,7 +57,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-stump', [5, 8]),
     ],
     hues: [{ color: 16742960, power: 0.52, half: 3.2, line: [[11.5, 10.5]] }, { color: 15243848, power: 0.5, half: 2, line: [[10.5, 7]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[16.5, 12.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[7.5, 13.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[14.5, 5.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[5.5, 12.5]] }],
-    run: { enter: { at: [13, 10], face: [-1, 0] }, fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [10, 7], cells: [[8, 5], [8, 6], [9, 5], [9, 6], [10, 5], [10, 6], [11, 5], [11, 6], [12, 5], [12, 6]] } },
+    run: { enter: { at: [13, 10], face: [-1, 0] }, doors: [{ at: [17, 9], face: [0, 1] }, { at: [8, 14], face: [1, 0] }, { at: [17, 12], face: [1, 0] }], fire: { at: [11, 10], stand: [12, 10] }, seats: [{ at: [8, 10], face: [1, 0] }, { at: [12, 13], face: [0, -1] }], pack: { at: [10, 12], stand: [11, 12] }, tent: { stand: [10, 7], cells: [[8, 5], [8, 6], [9, 5], [9, 6], [10, 5], [10, 6], [11, 5], [11, 6], [12, 5], [12, 6]] } },
   }),
   /** 돌기둥이 숲처럼 늘어선 방 */
   caverun_pillars: hollow('돌기둥 숲', {
@@ -113,7 +113,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-plates', [13, 18]),
     ],
     hues: [{ color: 15243848, power: 0.46, half: 1.9, line: [[10.5, 5.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[17.5, 15.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[6.5, 14.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[13.5, 20.5]] }],
-    run: { enter: { at: [14, 15], face: [0, -1] }, foe: { at: [12, 11], r: 2 }, gong: { at: [8, 14], sprite: 'land/cv-gong', stand: [9, 15], hear: [[10, 14], [11, 15], [10, 16]], loop: [[11, 9], [12, 9], [13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 13], [11, 13], [10, 12], [10, 11], [10, 10]] } },
+    run: { enter: { at: [14, 15], face: [0, -1] }, doors: [{ at: [7, 12], face: [1, 0] }, { at: [8, 5], face: [0, 1] }, { at: [11, 12], face: [1, 0] }], foe: { at: [12, 11], r: 2 }, gong: { at: [8, 14], sprite: 'land/cv-gong', stand: [9, 15], hear: [[10, 14], [11, 15], [10, 16]], loop: [[11, 9], [12, 9], [13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 13], [11, 13], [10, 12], [10, 11], [10, 10]] } },
   }),
   /** 동굴 어귀. 뒤쪽 벽의 갈라진 틈으로 바깥의 어스름이 들어온다 */
   caverun_mouth: hollow('동굴 어귀', {
@@ -166,7 +166,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-jar', [4, 14]),
     ],
     hues: [{ color: 14205096, power: 0.5, half: 1.2, line: [[11.4, 5], [11.9, 9]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[15.5, 6.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[16.5, 15.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[4.5, 13.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[14.5, 19.5]] }],
-    run: { enter: { at: [13, 15], face: [0, -1] }, foe: { at: [11, 11], r: 2 }, gong: { at: [7, 14], sprite: 'land/cv-gong', stand: [8, 15], hear: [[9, 14], [10, 15], [9, 16]], loop: [[10, 9], [11, 9], [12, 9], [13, 10], [13, 11], [13, 12], [12, 13], [11, 13], [10, 13], [9, 12], [9, 11], [9, 10]] } },
+    run: { enter: { at: [13, 15], face: [0, -1] }, doors: [{ at: [11, 8], face: [0, 1] }, { at: [6, 9], face: [1, 0] }, { at: [16, 9], face: [0, 1] }], foe: { at: [11, 11], r: 2 }, gong: { at: [7, 14], sprite: 'land/cv-gong', stand: [8, 15], hear: [[9, 14], [10, 15], [9, 16]], loop: [[10, 9], [11, 9], [12, 9], [13, 10], [13, 11], [13, 12], [12, 13], [11, 13], [10, 13], [9, 12], [9, 11], [9, 10]] } },
   }),
   /** 검은 지하 강가의 둥근 자갈밭 */
   caverun_river: hollow('지하 강가', {
@@ -219,7 +219,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-plates', [14, 16]),
     ],
     hues: [{ color: 15243848, power: 0.46, half: 1.9, line: [[12.5, 5.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[15.5, 15.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[5.5, 13.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[22.5, 11.5]] }],
-    run: { enter: { at: [15, 13], face: [-1, 0] }, foe: { at: [11, 11], r: 2 }, gong: { at: [14, 7], sprite: 'land/cv-gong-x', stand: [15, 8], hear: [[14, 9], [15, 10], [16, 9]], loop: [[10, 9], [11, 9], [12, 9], [13, 10], [13, 11], [13, 12], [12, 13], [11, 13], [10, 13], [9, 12], [9, 11], [9, 10]] } },
+    run: { enter: { at: [15, 13], face: [-1, 0] }, doors: [{ at: [11, 8], face: [0, 1] }, { at: [5, 10], face: [1, 0] }, { at: [5, 6], face: [1, 0] }], foe: { at: [11, 11], r: 2 }, gong: { at: [14, 7], sprite: 'land/cv-gong-x', stand: [15, 8], hear: [[14, 9], [15, 10], [16, 9]], loop: [[10, 9], [11, 9], [12, 9], [13, 10], [13, 11], [13, 12], [12, 13], [11, 13], [10, 13], [9, 12], [9, 11], [9, 10]] } },
   }),
   /** 사냥하는 그림이 벽을 채운 방 */
   caverun_hunt: hollow('사냥 벽화', {
@@ -270,7 +270,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-plates', [17, 12]),
     ],
     hues: [{ color: 15243848, power: 0.46, half: 1.9, line: [[16.5, 12.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[16.5, 6.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[7.5, 14.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[12.5, 17.5]] }],
-    run: { enter: { at: [10, 13], face: [0, -1] }, foe: { at: [11, 8], r: 0 }, hunt: { lamp: [8, 10], sprite: 'ruin/cv-covered', turned: 'ruin/cv-uncovered', stand: [8, 11], walls: [{ side: 'west', cells: [[5, 12], [5, 11], [5, 10], [5, 9], [5, 8]] }, { side: 'east', cells: [[18, 6], [18, 7], [18, 8], [18, 9], [18, 10]] }], hit: [11, 8] } },
+    run: { enter: { at: [10, 13], face: [0, -1] }, doors: [{ at: [11, 5], face: [0, 1] }, { at: [6, 6], face: [1, 0] }, { at: [8, 13], face: [1, 0] }], foe: { at: [11, 8], r: 0 }, hunt: { lamp: [8, 10], sprite: 'ruin/cv-covered', turned: 'ruin/cv-uncovered', stand: [8, 11], walls: [{ side: 'west', cells: [[5, 12], [5, 11], [5, 10], [5, 9], [5, 8]] }, { side: 'east', cells: [[18, 6], [18, 7], [18, 8], [18, 9], [18, 10]] }], hit: [11, 8] } },
   }),
   /** 얕은 물 건너편의 상자. 어둠 속에 빛벌레가 매달려 있다 */
   caverun_worms: hollow('빛벌레 못', {
@@ -324,7 +324,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-stump', [21, 14]),
     ],
     hues: [{ color: 15243848, power: 0.46, half: 1.9, line: [[7.5, 4.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[17.5, 16.5]] }, { color: 15243848, power: 0.62, half: 2.6, line: [[12.5, 14.5]] }],
-    run: { enter: { at: [15, 14], face: [-1, 0] }, worms: { lamp: [12, 14], sprite: 'ruin/cv-burning', turned: 'ruin/cv-out', stand: [13, 14], path: [[11, 12], [10, 12], [10, 11], [10, 10], [10, 9], [9, 9], [9, 8]], a: [12, 12], b: [8, 8] }, chests: [{ at: [6, 5], stand: [6, 6] }] },
+    run: { enter: { at: [15, 14], face: [-1, 0] }, doors: [{ at: [6, 3], face: [1, 0] }, { at: [4, 7], face: [1, 0] }, { at: [8, 7], face: [0, -1] }], worms: { lamp: [12, 14], sprite: 'ruin/cv-burning', turned: 'ruin/cv-out', stand: [13, 14], path: [[11, 12], [10, 12], [10, 11], [10, 10], [10, 9], [9, 9], [9, 8]], a: [12, 12], b: [8, 8] }, chests: [{ at: [6, 5], stand: [6, 6] }] },
   }),
   /** 둥근 벽감 셋 앞에 상자가 하나씩 놓인 방 */
   caverun_knock: hollow('둥근 벽감', {
@@ -375,7 +375,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-stump', [4, 7]),
     ],
     hues: [{ color: 15243848, power: 0.46, half: 1.9, line: [[13.5, 7.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[7.5, 13.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[8.5, 4.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[4.5, 8.5]] }],
-    run: { enter: { at: [10, 10], face: [-1, 0] }, knock: { hollows: [[6, 4], [11, 4], [4, 11]] }, chests: [{ at: [6, 6], stand: [7, 6] }, { at: [11, 6], stand: [11, 7] }, { at: [6, 11], stand: [7, 11] }] },
+    run: { enter: { at: [10, 10], face: [-1, 0] }, doors: [{ at: [5, 8], face: [1, 0] }, { at: [5, 12], face: [1, 0] }, { at: [11, 10], face: [1, 0] }], knock: { hollows: [[6, 4], [11, 4], [4, 11]] }, chests: [{ at: [6, 6], stand: [7, 6] }, { at: [11, 6], stand: [11, 7] }, { at: [6, 11], stand: [7, 11] }] },
   }),
   /** 손자국이 가득한 벽 */
   caverun_hands: hollow('손자국 벽', {
@@ -427,7 +427,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-stump', [5, 7]),
     ],
     hues: [{ color: 15243848, power: 0.46, half: 2, line: [[14.5, 12.5]] }, { color: 15243848, power: 0.46, half: 2, line: [[7.5, 6.5]] }, { color: 15243848, power: 0.46, half: 2, line: [[13.5, 9.5]] }],
-    run: { enter: { at: [11, 13], face: [0, -1] }, odd: { handwall: { sprite: 'land/cv-handslab', x: 10, y: 7, w: 2, d: 2, stand: [11, 9] } } },
+    run: { enter: { at: [11, 13], face: [0, -1] }, doors: [{ at: [10, 14], face: [1, 0] }, { at: [7, 7], face: [0, 1] }, { at: [13, 7], face: [0, 1] }], odd: { handwall: { sprite: 'land/cv-handslab', x: 10, y: 7, w: 2, d: 2, stand: [11, 9] } } },
   }),
   /** 층층이 흘러내린 맑은 석회 웅덩이 */
   caverun_pool: hollow('맑은 웅덩이', {
@@ -478,7 +478,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-jars', [14, 13]),
     ],
     hues: [{ color: 15243848, power: 0.46, half: 1.9, line: [[14.5, 9.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[7.5, 13.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[7.5, 6.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[17.5, 13.5]] }],
-    run: { enter: { at: [13, 11], face: [-1, 0] }, odd: { clearpool: { sprite: 'land/cv-pool', x: 9, y: 7, w: 3, d: 3, stand: [11, 10] } } },
+    run: { enter: { at: [13, 11], face: [-1, 0] }, doors: [{ at: [8, 10], face: [1, 0] }, { at: [15, 11], face: [-1, 0] }, { at: [15, 7], face: [0, 1] }], odd: { clearpool: { sprite: 'land/cv-pool', x: 9, y: 7, w: 3, d: 3, stand: [11, 10] } } },
   }),
   /** 벽감 속의 꺼진 등잔 */
   caverun_niche: hollow('꺼진 등잔', {
@@ -529,7 +529,7 @@ export const RUN_CAVE = {
       ...at('ruin/cv-plates', [14, 12]),
     ],
     hues: [{ color: 15243848, power: 0.5, half: 2.4, line: [[13.5, 13.5]] }, { color: 15243848, power: 0.5, half: 2.4, line: [[7.5, 12.5]] }],
-    run: { enter: { at: [10, 13], face: [0, -1] }, odd: { nichelamp: { sprite: 'land/cv-niche', x: 9, y: 6, w: 3, d: 2, stand: [10, 8] } } },
+    run: { enter: { at: [10, 13], face: [0, -1] }, doors: [{ at: [5, 6], face: [1, 0] }, { at: [14, 7], face: [0, 1] }, { at: [9, 14], face: [0, -1] }], odd: { nichelamp: { sprite: 'land/cv-niche', x: 9, y: 6, w: 3, d: 2, stand: [10, 8] } } },
   }),
   /** 매머드 벽화가 둘러싼 큰 방. 벽화 한가운데가 비어 있다 */
   caverun_hall: hollow('매머드 벽화의 방', {
@@ -584,6 +584,6 @@ export const RUN_CAVE = {
       ...at('ruin/cv-stump', [12, 20]),
     ],
     hues: [{ color: 15243848, power: 0.4, half: 1.7, line: [[7.5, 4.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[9.5, 4.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[11.5, 4.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[13.5, 4.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[15.5, 4.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[4.5, 7.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[4.5, 9.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[4.5, 11.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[21.5, 8.5]] }, { color: 15243848, power: 0.4, half: 1.7, line: [[21.5, 13.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[20.5, 15.5]] }, { color: 15243848, power: 0.46, half: 1.9, line: [[17.5, 19.5]] }],
-    run: { enter: { at: [17, 15], face: [-1, 0] }, foe: { at: [13, 11], r: 0 } },
+    run: { enter: { at: [17, 15], face: [-1, 0] }, doors: [{ at: [9, 10], face: [1, 0] }, { at: [11, 16], face: [1, 0] }, { at: [7, 16], face: [1, 0] }], foe: { at: [13, 11], r: 0 } },
   }),
 };
