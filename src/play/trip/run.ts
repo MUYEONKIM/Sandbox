@@ -1,4 +1,4 @@
-import { tripAgain, tripBlow, tripBrand, tripBrands, tripCalls, tripCanItem, tripCanUse, tripEcho, tripEchoes, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripPress, tripPressed, tripReach, tripRewinds, tripRage, tripSand, tripScale, tripSips, tripSipsBy, tripSkill, tripSky, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripAgain, tripBlow, tripBrand, tripBrands, tripCalls, tripCanItem, tripCanUse, tripEcho, tripEchoes, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHeat, tripHeats, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripPress, tripPressed, tripReach, tripRewinds, tripRage, tripSand, tripScale, tripSips, tripSipsBy, tripSkill, tripSky, tripStorm, tripStrike, tripUp, tripWarm, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -160,7 +160,7 @@ export class TripRun {
   }
   /** 우리 피해 n에 이번 차례의 바람과 수압을 셈한 값 */
   gust(n: number) {
-    return this.state ? tripPressed(this.state, tripGust(this.rules, this.state, n, 'tail')) : n;
+    return this.state ? tripWarm(this.rules, this.state, tripPressed(this.state, tripGust(this.rules, this.state, n, 'tail'))) : n;
   }
   /** 수압: 이번 차례, 다음 차례, 적이 예고한 deepen까지 셈한 다음 차례, 끝(모두 늘어나는 백분율)과 올리게 될 적들. 수압이 없는 판이면 null */
   press() {
@@ -190,6 +190,11 @@ export class TripRun {
   /** 이 적이 성나 있는지, 이번 공격 한 번의 세기와 성이 났을 때의 세기. 역린이 없는 판이면 null */
   rage(foe: TripFoe) {
     return this.state ? tripRage(this.rules, this.state, foe) : null;
+  }
+  /** 열기: 칸, 터질지, 터지면 저마다 얼마나 다치는지. 기술을 주면 그것을 쓴 뒤의 것(쓸 수 없거나 그것으로 이기면 null). 열기가 없는 판이면 null */
+  heat(id?: string, at?: string) {
+    if (!this.state) return null;
+    return id ? tripHeats(this.rules, this.state, id, at) : tripHeat(this.rules, this.state);
   }
   /** i번 적에게 모인 빛과 아직 남기지 않은 사람. 겹빛이 없는 판이면 null */
   glow(i: number) {
