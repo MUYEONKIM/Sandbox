@@ -141,7 +141,7 @@ export const TRIP_ART = {
   /** marks-star.webp(4×2)의 칸: 별자리가 뜨는 전투에서만 받는다. 할 일(comet, rewind, hour), 켜진 별과 꺼진 별, 튼 별, 별빛, 멎은 톱니 */
   signs: { comet: 0, rewind: 1, hour: 2, lit: 3, unlit: 4, swerve: 5, needle: 6, jam: 7 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */
-  starfall: [0.18, 0.84, 14],
+  starfall: [0.257, 0.787, 14],
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */
