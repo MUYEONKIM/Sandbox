@@ -1,4 +1,4 @@
-import { tripAgain, tripBlow, tripCalls, tripCanItem, tripCanUse, tripEcho, tripEchoes, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripPress, tripPressed, tripReach, tripRewinds, tripSkill, tripSky, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
+import { tripAgain, tripBlow, tripBrand, tripBrands, tripCalls, tripCanItem, tripCanUse, tripEcho, tripEchoes, tripFallen, tripFoes, tripFull, tripGales, tripGlow, tripGrow, tripGust, tripHits, tripHolds, tripLights, tripLinks, tripNextWind, tripPlay, tripPower, tripPress, tripPressed, tripReach, tripRewinds, tripSkill, tripSky, tripStorm, tripStrike, tripUp, type TripEvent, type TripFoe, type TripMove, type TripRules, type TripState } from '../../game/tripRules';
 import { openTrip, quitTrip, sendTrip, startTrip, TripError, type TripBook, type TripRunRow, type TripTeam, type TripWords } from '../../net/trip';
 import { plainMoves, plainOpen, type PlainBook, type PlainMe } from '../../net/plains';
 
@@ -166,6 +166,14 @@ export class TripRun {
   press() {
     return this.state ? tripPress(this.rules, this.state) : null;
   }
+  /** 낙인: 이번 차례에 찍혀 있는 사람, 지금 차례를 마치면 찍힐 사람, 사람마다 이번 차례에 준 피해. 찍히지 않는 판이면 null */
+  brand() {
+    return this.state ? tripBrand(this.rules, this.state) : null;
+  }
+  /** 이 기술을 지금 쓰고 차례를 마치면 낙인이 찍힐 사람. sure가 false면 맞는 곳에 따라 달라질 수 있다. 쓸 수 없거나 그것으로 이기면 null */
+  brands(id: string, at?: string) {
+    return this.state ? tripBrands(this.rules, this.state, id, at) : null;
+  }
   /** i번 적에게 모인 빛과 아직 남기지 않은 사람. 겹빛이 없는 판이면 null */
   glow(i: number) {
     const foe = this.state?.fight?.foes[i];
@@ -217,7 +225,7 @@ export class TripRun {
   strike(id: string, i: number) {
     return tripStrike(this.rules, this.s, id, i);
   }
-  /** 할 것이 없는 call, gale, harden, veil, comet, rewind, deepen은 힘 올리기로, 갓 갈라진 적과 되풀이할 것이 없는 echo는 still로 보인다 */
+  /** 할 것이 없는 call, gale, harden, veil, comet, rewind, deepen은 힘 올리기로, 갓 갈라진 적과 되풀이할 것이 없는 echo와 낙인이 없는 verdict는 still로 보인다 */
   moveOf(foe: TripFoe): TripMove {
     const m = this.rules.foes[foe.kind].moves[foe.move];
     if (foe.born) return { t: 'still' };
@@ -235,6 +243,7 @@ export class TripRun {
       const s = this.state;
       return !s || !foe.veil || (m.all && tripFoes(s).some((x) => !x.f.veil)) ? m : { t: 'up', n: tripGrow(this.rules, s, m.up ?? 0) };
     }
+    if (m.t === 'verdict') return foe.at ? m : { t: 'still' };
     if (m.t === 'deepen') {
       const s = this.state;
       return !s || foe.broken || tripPress(this.rules, s)?.by.some((i) => s.fight!.foes[i] === foe) ? m : { t: 'up', n: tripGrow(this.rules, s, m.up ?? 0) };
@@ -252,7 +261,8 @@ export class TripRun {
   /** 이 적이 한 번에 주는 피해(공격이 아니면 0). 다 찬 적은 방전의 피해이고, who를 주면 그 사람이 젖은 것까지 센다 */
   power(foe: TripFoe, who?: string) {
     const full = tripFull(this.rules, foe);
-    if (this.rules.foes[foe.kind].moves[foe.move].t === 'comet' && this.moveOf(foe).t === 'up') return 0;
+    const { t } = this.rules.foes[foe.kind].moves[foe.move];
+    if ((t === 'comet' && this.moveOf(foe).t === 'up') || (t === 'verdict' && !foe.at)) return 0;
     const p = who && this.state?.party.find((q) => q.id === who);
     if (p && (foe.dmg || full)) return tripBlow(this.rules, this.state!, foe, p);
     return foe.dmg || full ? (this.state ? tripPower(this.rules, this.state, foe) : foe.dmg) : 0;

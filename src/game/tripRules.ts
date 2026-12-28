@@ -29,6 +29,8 @@
  *   되풀이(echo): 앞 차례에 한 공격(TripFoe.did)을 cfg.again 백분율로 한 번 더 한다. 끊겨서 못 했으면 아무 일도 없다.
  *   수압(fight.press): steps[step].press가 있는 판에만 있다. 0에서 시작해 차례마다 press만큼(백분율) 오르고 cfg.most에서 멈춘다. 우리의 때림과 적의 공격이 그만큼 커진다(방패를 빼기 전). 불, 독, 가시, 별빛, 낙뢰, 우리의 메아리와 방패, 회복은 그대로다(SQL 20270130100000_abyss_trip.sql, 아래도).
  *   깊게(deepen): 다음 차례의 수압을 press만큼 더 올린다. 다음 수압이 이미 cfg.most이면 자기 힘을 up만큼 올린다.
+ *   낙인(fight.brand): steps[step].brand가 있는 판에만 있다. 새 차례가 올 때, 앞 차례에 기술로 준 피해의 합(TripHero.dealt, 방패가 막은 몫까지)이 가장 큰 서 있는 사람에게 찍힌다(같으면 party의 앞사람). 불은 세지 않는다. 그 차례에는 한 사람을 노리는 적이 모두 그 사람을 노린다. 아무도 때리지 않았으면 없고 적은 전처럼 고른다(SQL 20270131100000_hell_trip.sql, 아래도).
+ *   판결(verdict): 낙인 찍힌 사람만 친다. 누가 앞에 서도 대신 맞지 못한다. brk를 다 채우면 끊긴다. 낙인이 없었거나 그 사람이 먼저 쓰러졌으면 헛친다.
  *   깨우기(call): 쓰러진 kin을 모두 최대 체력의 n%로 일으킨다. 없으면 자기 힘을 up만큼 올린다. root가 쓰러지면 남은 kin도 쓰러진다.
  *
  * 고른 것(move)은 짧은 글자로 적는다:
@@ -60,8 +62,8 @@ export interface TripSkill {
   big: number;
 }
 export interface TripMove {
-  /** dive 잠기기, cheer 다른 적들의 힘을 올림(혼자면 자기), mend 자기 체력을 채움, thorn 가시 세우기, call 쓰러진 부하 깨우기, gale 맞바람 부르기, harden 껍질 다시 두르기, veil 장막 다시 두르기, rain 비(all이면 적들도 젖는다), drum 다른 적들의 힘과 충전을 올림(혼자면 자기 힘), comet 별 부르기, rewind 되감기, deepen 수압 올리기, echo 앞 차례에 한 공격을 되풀이. still(갓 갈라진 적이 움직이지 않는 것)과 discharge(다 찬 적의 방전)는 표에 없고 화면에 보이는 데만 쓴다 */
-  t: 'hit' | 'big' | 'all' | 'guard' | 'up' | 'dive' | 'cheer' | 'mend' | 'thorn' | 'call' | 'gale' | 'harden' | 'veil' | 'rain' | 'drum' | 'comet' | 'rewind' | 'echo' | 'deepen' | 'still' | 'discharge';
+  /** dive 잠기기, cheer 다른 적들의 힘을 올림(혼자면 자기), mend 자기 체력을 채움, thorn 가시 세우기, call 쓰러진 부하 깨우기, gale 맞바람 부르기, harden 껍질 다시 두르기, veil 장막 다시 두르기, rain 비(all이면 적들도 젖는다), drum 다른 적들의 힘과 충전을 올림(혼자면 자기 힘), comet 별 부르기, rewind 되감기, deepen 수압 올리기, verdict 낙인 찍힌 사람만 치기, echo 앞 차례에 한 공격을 되풀이. still(갓 갈라진 적이 움직이지 않는 것)과 discharge(다 찬 적의 방전)는 표에 없고 화면에 보이는 데만 쓴다 */
+  t: 'hit' | 'big' | 'all' | 'guard' | 'up' | 'dive' | 'cheer' | 'mend' | 'thorn' | 'call' | 'gale' | 'harden' | 'veil' | 'rain' | 'drum' | 'comet' | 'rewind' | 'echo' | 'deepen' | 'verdict' | 'still' | 'discharge';
   dmg?: number;
   hits?: number;
   brk?: number;
@@ -139,7 +141,7 @@ export interface TripRules {
   packs: Record<string, string[][]>;
   /** 차례가 곧 뽑는 차례다 */
   gifts: TripGift[];
-  steps: { always: string[]; one_of: string[]; early: number; /** 바람이 부는 곳: 늘어나는 백분율 */ wind?: number; /** 겹빛이 있는 곳: 흰빛의 피해 */ glow?: number; /** 낙뢰가 치는 곳: 번개의 피해(무리의 힘을 곱하기 전) */ bolt?: number; /** 별자리가 뜨는 곳: 둘을 이은 별빛의 피해 */ star?: number; /** 메아리가 울리는 곳: 마지막 명령이 울리는 백분율 */ echo?: number; /** 수압이 있는 곳: 차례마다 오르는 백분율 */ press?: number }[];
+  steps: { always: string[]; one_of: string[]; early: number; /** 바람이 부는 곳: 늘어나는 백분율 */ wind?: number; /** 겹빛이 있는 곳: 흰빛의 피해 */ glow?: number; /** 낙뢰가 치는 곳: 번개의 피해(무리의 힘을 곱하기 전) */ bolt?: number; /** 별자리가 뜨는 곳: 둘을 이은 별빛의 피해 */ star?: number; /** 메아리가 울리는 곳: 마지막 명령이 울리는 백분율 */ echo?: number; /** 수압이 있는 곳: 차례마다 오르는 백분율 */ press?: number; /** 낙인이 찍히는 곳: 1 */ brand?: number }[];
   events: { id: string; hurt: number; heal: number }[];
   items?: TripItem[];
   /** 기술마다의 명령(별자리가 뜨는 곳에만) */
@@ -159,6 +161,8 @@ export interface TripHero {
   bound?: true;
   /** 젖어 있는 남은 차례 */
   wet?: number;
+  /** 이번 차례에 기술로 준 피해의 합(낙인이 찍히는 곳에만) */
+  dealt?: number;
 }
 export interface TripFoe {
   kind: string;
@@ -227,7 +231,7 @@ export interface TripState {
   kinds: string[];
   party: TripHero[];
   gifts: string[];
-  fight: { kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[]; /** 이번 차례에 아이템을 썼다 */ used?: true; /** 이번 차례의 바람(바람이 부는 곳에만) */ wind?: TripWind; /** 먹구름이 모인 사람, 막아 두었는지(낙뢰가 치는 곳에만) */ bolt?: string; held?: true; /** 이번 별자리와 켜진 수, 떨어지는 별: 부른 적, 피해, 남은 차례(별자리가 뜨는 곳에만) */ stars?: TripAct[]; lit?: number; comet?: { by: number; n: number; in: number }; /** 이번 차례에 마지막으로 쓴 명령(메아리가 울리는 곳에만) */ last?: TripLast; /** 이번 차례의 수압: 늘어나는 백분율(수압이 있는 곳에만) */ press?: number } | null;
+  fight: { kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[]; /** 이번 차례에 아이템을 썼다 */ used?: true; /** 이번 차례의 바람(바람이 부는 곳에만) */ wind?: TripWind; /** 먹구름이 모인 사람, 막아 두었는지(낙뢰가 치는 곳에만) */ bolt?: string; held?: true; /** 이번 별자리와 켜진 수, 떨어지는 별: 부른 적, 피해, 남은 차례(별자리가 뜨는 곳에만) */ stars?: TripAct[]; lit?: number; comet?: { by: number; n: number; in: number }; /** 이번 차례에 마지막으로 쓴 명령(메아리가 울리는 곳에만) */ last?: TripLast; /** 이번 차례의 수압: 늘어나는 백분율(수압이 있는 곳에만) */ press?: number; /** 이번 차례에 낙인 찍힌 사람(낙인이 찍히는 곳에만) */ brand?: string } | null;
   offer: string[];
   left: number;
   event: { id: string; who: string } | null;
@@ -273,6 +277,10 @@ export type TripEvent =
   /** 적이 수압을 더 올림, 새 차례의 수압(백분율. 바뀌지 않았으면 오지 않는다) */
   | { e: 'deepen'; i: number }
   | { e: 'press'; n: number }
+  /** 새 차례에 who에게 낙인이 찍힘(없으면 오지 않는다), 적이 who에게 판결을 내림(뒤에 hurt), 헛침 */
+  | { e: 'brand'; who: string }
+  | { e: 'verdict'; i: number; who: string }
+  | { e: 'miss'; i: number }
   /** who의 빛이 남음, 흰빛이 터짐, 장막이 걷힘, by가 장막을 두름, 새 적 to가 갈라져 나옴(hp는 원래 적, n은 새 적의 체력) */
   | { e: 'glow'; i: number; who: string }
   | { e: 'flash'; i: number; n: number; block: number; hp: number }
@@ -400,6 +408,36 @@ export function tripPress(r: TripRules, s: TripState) {
     by.push(i);
   }
   return { now, next, deep, most, by };
+}
+/** 지금까지 준 피해로 낙인이 찍힐 사람: 합이 가장 큰 서 있는 사람, 같으면 앞사람. 아무도 때리지 않았으면 undefined */
+const branded = (party: TripHero[]) =>
+  party.reduce<TripHero | undefined>((a, p) => (p.hp > 0 && (p.dealt ?? 0) > (a?.dealt ?? 0) ? p : a), undefined)?.id;
+/** 낙인: 이번 차례에 찍혀 있는 사람(now), 지금 차례를 마치면 찍힐 사람(next, 적이 할 일까지 해 보고 고른다), 사람마다 이번 차례에 준 피해(dealt). 없으면 null. 찍히지 않는 판이면 통째로 null */
+export function tripBrand(r: TripRules, s: TripState) {
+  if (!s.fight || !r.steps[s.step]?.brand) return null;
+  let next = branded(s.party) ?? null;
+  if (next && s.phase === 'fight') {
+    const c = structuredClone(s);
+    tripPlay(r, c, 't');
+    // 이기거나 지면 다음 차례가 없으므로 지금 모습으로 둔다
+    if (c.phase === 'fight') next = c.fight!.brand ?? null;
+  }
+  return { now: s.fight.brand ?? null, next, dealt: Object.fromEntries(s.party.map((p) => [p.id, p.dealt ?? 0])) };
+}
+/** 이 기술을 지금 쓰고 차례를 마치면 낙인이 찍힐 사람. 아무도 아니면 who가 null. 아무나 때리는 기술은 어디에 맞을지 몰라 달라질 수 있으면 sure가 false다. 쓸 수 없거나 그것으로 이기거나 찍히지 않는 판이면 null */
+export function tripBrands(r: TripRules, s: TripState, id: string, at?: string): { who: string | null; sure: boolean } | null {
+  if (!s.fight || !r.steps[s.step]?.brand || !tripCanUse(r, s, id)) return null;
+  const k = tripSkill(r, s, id);
+  if (k.to === 'random') {
+    const was = s.party.find((p) => p.id === k.who)!.dealt ?? 0;
+    const each = tripReach(s).map((x) => tripStrike(r, s, id, x.i).hits);
+    const [low, high] = [Math.min(...each.map((l) => l[0] * l.length)), Math.max(...each.map((l) => l.reduce((a, n) => a + n, 0)))].map((n) =>
+      branded(s.party.map((p) => (p.id === k.who ? { ...p, dealt: was + n } : p))));
+    return { who: high ?? null, sure: low === high };
+  }
+  const c = structuredClone(s);
+  act(r, c, id, at, []);
+  return c.phase === 'fight' ? { who: tripBrand(r, c)!.next, sure: true } : null;
 }
 /** 다 차서 다음에 움직일 때 방전하는지 */
 export const tripFull = (r: TripRules, f: TripFoe) => f.hp > 0 && !!f.charge && f.charge >= r.foes[f.kind].charge!;
@@ -739,11 +777,15 @@ function beginTurn(r: TripRules, s: TripState) {
   s.turns += 1;
   f.energy = r.cfg.energy + (f.turn === 1 ? tripPerk(r, s, 'first_energy') : 0);
   f.cover = null;
+  const brand = r.steps[s.step].brand ? branded(s.party) : undefined;
+  delete f.brand;
+  if (brand) f.brand = brand;
   delete f.used;
   delete f.bolt;
   delete f.held;
   for (const h of s.party) {
     h.acted = false;
+    delete h.dealt;
     if (f.turn > 1) h.shield = 0;
   }
   const early = r.steps[s.step].early;
@@ -758,7 +800,7 @@ function beginTurn(r: TripRules, s: TripState) {
     const again = tripAgain(r, foe);
     const m = again ?? moves[foe.move];
     foe.dmg = pct(m.dmg ?? 0, early);
-    foe.brk = !again && (m.t === 'big' || m.t === 'rewind') ? (m.brk ?? 0) : 0;
+    foe.brk = !again && (m.t === 'big' || m.t === 'rewind' || (m.t === 'verdict' && brand)) ? (m.brk ?? 0) : 0;
     // 방전한 다음 차례는 틈이다
     if (foe.open && !foe.broken) {
       foe.broken = true;
@@ -770,7 +812,7 @@ function beginTurn(r: TripRules, s: TripState) {
     const wet = m.seek ? up.filter((p) => p.wet) : [];
     const list = wet.length ? wet : up;
     // 되풀이는 앞에서 노리던 사람을 다시 노린다
-    if (!again || m.t === 'all' || !up.some((p) => p.id === foe.at)) foe.at = m.t === 'hit' || m.t === 'big' ? list[roll(s, list.length)].id : null;
+    if (!again || m.t === 'all' || !up.some((p) => p.id === foe.at)) foe.at = m.t === 'hit' || m.t === 'big' ? (brand ?? list[roll(s, list.length)].id) : m.t === 'verdict' ? (brand ?? null) : null;
     if (r.steps[s.step].star) foe.was = foe.hp;
   }
   if (r.steps[s.step].bolt && f.turn > 1 && f.turn % (r.cfg.every ?? 1) === 0) f.bolt = up[roll(s, up.length)].id;
@@ -815,6 +857,7 @@ function win(r: TripRules, s: TripState, ev: TripEvent[]) {
     p.acted = false;
     delete p.bound;
     delete p.wet;
+    delete p.dealt;
   }
   ev.push({ e: 'win' });
   const kind = s.fight!.kind;
@@ -841,6 +884,8 @@ function hitFoe(r: TripRules, s: TripState, i: number, was: number, brk: number,
     s.best = n - block;
     s.by = by;
   }
+  const hitter = r.steps[s.step].brand && s.party.find((p) => p.id === by);
+  if (hitter) hitter.dealt = (hitter.dealt ?? 0) + n;
   ev.push({ e: 'foeHit', i, n: n - block, block, hp: foe.hp, by, ...(cut ? { cut } : {}) });
   if (crack) {
     delete foe.crust;
@@ -1318,6 +1363,10 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     } else if (m.t === 'deepen' && press !== undefined && press < (r.cfg.most ?? 0)) {
       press = deeper(r, s, press);
       ev.push({ e: 'deepen', i });
+    } else if (m.t === 'verdict') {
+      const p = s.party.find((q) => q.id === foe.at && q.hp > 0);
+      ev.push(p ? { e: 'verdict', i, who: p.id } : { e: 'miss', i });
+      if (p) hurt(r, s, p, tripPower(r, s, foe, false), m, ev);
     } else if (m.t === 'gale' || m.t === 'harden' || m.t === 'deepen') {
       foe.up += tripGrow(r, s, m.up ?? 0);
       ev.push({ e: 'foeUp', i, n: foe.up });
@@ -1424,6 +1473,7 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
   }
   beginTurn(r, s);
   for (const { p, n } of shields) p.shield += n;
+  if (f.brand) ev.push({ e: 'brand', who: f.brand });
   if (f.bolt) ev.push({ e: 'gather', who: f.bolt });
   if (f.stars) ev.push({ e: 'stars', list: [...f.stars] });
   ev.push({ e: 'turn' });
