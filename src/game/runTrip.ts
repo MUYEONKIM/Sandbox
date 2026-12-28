@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { MateNote } from '../net/mates';
 import type { PlainPack, SpotKey } from '../net/plains';
 import type { RunNode, RunView } from '../net/run';
+import type { StoryMoment } from '../net/heartScene';
 import { TripError } from '../net/trip';
 import { Journey } from '../play/trip/journey';
 import { runBack } from '../play/trip/runBack';
@@ -75,6 +76,7 @@ export interface RunHost extends PlainHost {
   swift(to: MapId, arrival: Tile, done?: () => void): void;
   /** 곧 들어갈 수 있는 맵들을 미리 굽는다 */
   prepare(ids: readonly MapId[]): void;
+  story(moment: StoryMoment, voyage: string): Promise<void>;
   face(dx: number, dy: number): void;
   /** 확인 창 */
   ask(title: string, yes: string, act: () => void): void;
@@ -118,6 +120,7 @@ export class RunTrip {
   private veil: Veil | null = null;
   private party = '';
   private cell: RunCell | null = null;
+  private departure: string | null = null;
   /** 다가가면 켜지는 빛버섯 */
   private caps: PlainCaps | null = null;
   private tricks: LandTricks | null = null;
@@ -281,8 +284,9 @@ export class RunTrip {
       const { enter } = hillMap(map).run!;
       if (!this.veil && run?.stage === 'in') this.host.stand({ x: enter.at[0], y: enter.at[1] }, enter.face);
       if (run?.status === 'on' && at?.map === map) this.raise(map, world, at, run);
-      this.busy = false;
       this.unveil();
+      if (run?.stage === 'in' && at?.kind === 'rest') await this.host.story('rest', run.id);
+      this.busy = false;
       await this.follow();
     } catch {
       // 받지 못했으면 잠시 뒤 다시 한다(그동안 맵은 그냥 걷는다).
@@ -494,6 +498,10 @@ export class RunTrip {
       const w = await this.screens();
       const { j, run } = this;
       if (!j || run?.status !== 'on') return;
+      if (run.at === null && this.departure !== run.id) {
+        this.departure = run.id;
+        await host.story('begin', run.id);
+      }
       const next = run.next.map((id) => run.road.find((n) => n.id === id)!);
       const all = next.map(({ map }) => map as MapId);
       host.prepare(all);
@@ -540,6 +548,13 @@ export class RunTrip {
     // 창만 닫아 둔 전투가 있으면 그것부터 잇는다.
     if (this.run?.stage === 'fight') return this.fight();
     mobs.hold(spot, true);
+    if (this.run && nodeOf(this.run)?.kind === 'boss') {
+      this.busy = true;
+      this.host.halt();
+      await this.host.story('boss', this.run.id);
+      this.busy = false;
+      if (this.mobs !== mobs) return;
+    }
     const { x, y } = this.host.at();
     // 기믹을 해냈거나(cell.meet), 풀숲에서 나와 등이나 옆으로 닿았거나, 그냥 닿았거나
     const trick = this.cell?.meet() ?? (this.hushed && mobs.behind(spot, x, y) ? 'back' : null);
@@ -634,6 +649,7 @@ export class RunTrip {
       const w = await this.screens();
       const { j, run } = this;
       if (!j || !run) return;
+      if (run.status === 'won') await this.host.story('won', run.id);
       if (Object.values(run.end?.gains ?? {}).some((n) => n > 0)) this.host.affinityChanged();
       this.open = w.openRoadEnd(this.frame, j, run, () => {
         void j.done().catch(() => undefined);

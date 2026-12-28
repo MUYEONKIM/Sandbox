@@ -41,7 +41,7 @@ import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
-import { heartBook } from '../net/heartScene';
+import { heartBook, type StoryMoment } from '../net/heartScene';
 import { favorBook } from '../net/favor';
 import { heartNote, openHeartReplay, playHeartScene } from '../ui/heartScene';
 import { npcFavor } from './npcFavor';
@@ -7072,7 +7072,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.myMate.arrived();
       if (!onFoot) this.keys.releaseDirections();
       this.drawRange();
-      void this.session.changeMap(to, tile.x, tile.y);
+      const changed = this.session.changeMap(to, tile.x, tile.y);
+      if (to === 'plains') {
+        const world = this.world;
+        void changed.then(() => {
+          if (this.world === world && !this.traveling) void this.storyAt('town', null);
+        }, () => undefined);
+      }
       if (!veiled) cam.fadeIn(FADE_MS);
       this.traveling = false;
       onArrive?.();
@@ -8063,6 +8069,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       ({ RunTrip }) =>
         (this.road = new RunTrip({
           ...this.tripHost(),
+          story: (moment, voyage) => this.storyAt(moment, voyage),
           swift: (to, arrival, done) => this.travel(to, done, arrival, false, true),
           prepare: (ids) => this.prepareMaps(ids),
           face: (dx, dy) => this.me.face(dx, dy),
@@ -9578,6 +9585,25 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         done(still);
       });
     });
+  }
+
+  private async storyAt(moment: StoryMoment, voyage: string | null) {
+    const world = this.world;
+    const root = document.getElementById('hud');
+    if (!root || this.npcTalk || anyModalOpen()) return;
+    await heartBook.storyAt(moment, voyage, (scene) => new Promise((closed) => {
+      if (this.world !== world || this.traveling || this.npcTalk || anyModalOpen()) return closed(null);
+      this.keys.releaseDirections();
+      this.clearRoute();
+      openHeartReplay(root, scene, {
+        me: this.session.profile.nickname,
+        slot: scene.slot === 'any' ? heartBook.slotNow() : scene.slot,
+        portraitOf: npcPortrait,
+        fond: (id) => fondOf(id)(),
+        cover: (on) => this.cameras.main.setVisible(!on),
+        closed,
+      });
+    })).catch(() => undefined);
   }
 
   /** 대화창에 넘기는 하트 이벤트 장면: 머리 위에 하트가 뜬 NPC면 평소 대화보다 먼저 장면을 보이고, 끝까지 보면 서버에 적는다 */

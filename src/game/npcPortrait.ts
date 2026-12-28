@@ -1,6 +1,7 @@
 import { assetUrl } from '../assetUrl';
 import type { NpcTalkPortrait } from '../ui/npcTalk';
 import { isHillNpc } from './hillNpcs';
+import { sceneArt } from './sceneArt';
 
 /**
  * 대화창 얼굴 일러스트(2026-12-20 사용자 "마을 npc들 대화 얼굴 일러스트. 고퀄리티 일러스트로 바꿔줘. 잘생기고 예쁜 모습으로",
@@ -46,7 +47,7 @@ function moodSheet(id: string) {
 
 /** 그 NPC(서버 id)의 일러스트를 읽는다. 그림이 없는 NPC면 undefined */
 export function npcPortrait(id: string): NpcTalkPortrait | undefined {
-  if (!PORTRAITS.has(id) && !isHillNpc(id)) return undefined;
+  if (!PORTRAITS.has(id) && !isHillNpc(id) && !sceneArt.has(`npc-talk/${id}`)) return undefined;
   const known = entries.get(id);
   if (known) return known;
   const image = new Image();
@@ -61,7 +62,7 @@ export function npcPortrait(id: string): NpcTalkPortrait | undefined {
         return null;
       },
     ),
-    moods: () => moodSheet(id),
+    moods: sceneArt.has(`npc-talk/mood/${id}`) ? () => moodSheet(id) : undefined,
   };
   entries.set(id, entry);
   return entry;
