@@ -675,7 +675,9 @@ function enterGame(
     phoneMenu = menu;
   }
 
-  hud.onBarUse = foldBar(root);
+  const bar = foldBar(root);
+  hud.onBarUse = bar.use;
+  hud.onBarKeep = bar.keep;
   hud.onUsePotion = () => scene.drinkSelectedPotion();
   hud.onReselect = () => scene.reloadOrRotate();
   void session.announceJoin();

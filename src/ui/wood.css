@@ -1,19 +1,10 @@
 /*
  * 화면의 꼴 하나(2026-12-28 "도트 글꼴로 바꾸고 아래 막대는 평소에 접어 둔다"): 나무 판과 종이, 도트 글꼴, 글자 크기 넷, 색표 하나.
  * 조각 그림은 src/ui/skin/(1배로 그려 2배로 쓴다). 둥근 모서리, 반투명, 번지는 그림자, 그라데이션을 쓰지 않는다.
- * 글꼴은 Galmuri(SIL OFL 1.1, src/ui/font/). 늦게 오면 맑은 고딕으로 먼저 보인다.
+ * 글꼴은 둘이다(src/ui/font/README.md). 크게 보이는 글(창 제목, 탭, 큰 단추, 사람 이름, 말풍선, F 안내)은 Head, 읽는 글과 숫자, 이름표, 이정표, 작은 단추는 Body와 Small.
+ * 한 줄 안에서 둘을 섞지 않는다. 늦게 오면 맑은 고딕으로 먼저 보인다.
  */
-@font-face {
-  font-family: 'Dot Body';
-  src: url('./font/Galmuri14.woff2') format('woff2');
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Dot Small';
-  src: url('./font/Galmuri11-Bold.woff2') format('woff2');
-  font-display: swap;
-}
+@import './font/font.css';
 
 :root {
   --ink: #2b1810;
@@ -37,16 +28,20 @@
   --violet: #8b66b4;
   --orange: #d9833a;
 
-  /* 글자 크기 넷: 글꼴의 원래 크기(15, 12)의 배수만 쓴다. */
-  --font-body: 'Dot Body', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
-  --font-small: 'Dot Small', 'Dot Body', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
-  --t-title: 400 24px/28px var(--font-small);
+  /* 글자 크기 넷: 글꼴의 원래 크기(16, 15, 12)만 쓴다. */
+  --font-head: 'ITS Dot Head', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --font-body: 'ITS Dot Body', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --font-small: 'ITS Dot Small', 'ITS Dot Body', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --t-title: 400 16px/22px var(--font-head);
   --t-body: 400 15px/21px var(--font-body);
   --t-small: 400 12px/16px var(--font-small);
   --t-num: 400 12px/14px var(--font-small);
-  /* 도트 글자의 굵은 글씨: 한 점 오른쪽에 한 번 더 */
+  /* 본문의 굵기: 한 점 오른쪽에 한 번 더(제목과 작은 글에는 쓰지 않는다) */
   --thick: 1px 0 currentColor;
   --outline: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 1px 1px var(--ink), -1px 1px var(--ink), 1px -1px var(--ink), -1px -1px var(--ink);
+
+  /* 맵 위의 이름: 눈밭처럼 밝은 바닥에서도 읽히게 바깥을 두 점으로 */
+  --outline-far: 0 2px var(--ink), 0 -2px var(--ink), 2px 0 var(--ink), -2px 0 var(--ink), 1px 2px var(--ink), -1px 2px var(--ink), 1px -2px var(--ink), -1px -2px var(--ink), 2px 1px var(--ink), -2px 1px var(--ink), 2px -1px var(--ink), -2px -1px var(--ink), 1px 1px var(--ink), -1px 1px var(--ink), 1px -1px var(--ink), -1px -1px var(--ink);
 
   /* 예전 이름 */
   --panel: var(--paper);
@@ -92,8 +87,8 @@
   flex: 1;
   min-width: 0;
   color: var(--cream);
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 #hud .wood-head .help-btn {
@@ -182,24 +177,19 @@
 #hud .panel-view {
   height: 34px;
   padding: 0 8px;
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 #hud .panel-view.chosen {
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .info,
 .bag-hint {
   font: var(--t-body);
   text-shadow: var(--thick);
-}
-
-.bag-hint {
-  font: var(--t-small);
-  text-shadow: none;
 }
 
 .info-name {
@@ -273,8 +263,8 @@
   border-radius: 0;
   border-image: url('./skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
   box-shadow: none;
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
   image-rendering: pixelated;
 }
 
@@ -359,14 +349,14 @@
 #hud .board-tab {
   height: 34px;
   padding: 0 4px;
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 #hud .board-tab.chosen {
   color: var(--word);
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .board-notice {
@@ -394,10 +384,8 @@
 }
 
 .board-notice-date,
-.board-category-label,
 .board-counter,
-.board-post-time,
-.update-details {
+.board-post-time {
   font: var(--t-small);
   text-shadow: none;
 }
@@ -415,6 +403,8 @@
 }
 
 .board-update-items,
+.board-category-label,
+.update-details,
 .board-post-body,
 .board-empty {
   font: var(--t-body);
@@ -488,8 +478,8 @@
 }
 
 .help {
-  font: var(--t-small);
-  text-shadow: none;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   row-gap: 4px;
 }
 
@@ -504,7 +494,14 @@
 }
 
 .help-note {
-  font: var(--t-small);
+  font: var(--t-body);
+  text-shadow: var(--thick);
+}
+
+/* 대화창과 원정은 따로 정한 글꼴을 쓴다: 여기의 굵기를 물려주지 않는다 */
+#hud .modal.vn-talk,
+#hud .trip-stage {
+  font-synthesis: weight style;
   text-shadow: none;
 }
 
@@ -577,14 +574,14 @@
   justify-content: center;
   height: 34px;
   padding: 0 8px;
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .account-name {
-  font: var(--t-body);
+  font: var(--t-title);
   text-align: center;
-  text-shadow: var(--thick);
+  text-shadow: none;
 }
 
 /* 안 읽은 편지가 있으면 메뉴 단추에 점 */
@@ -628,6 +625,18 @@
 }
 
 .minimap-legend {
+  display: none;
+}
+
+.minimap-view {
+  cursor: pointer;
+}
+
+.minimap-canvas {
+  image-rendering: pixelated;
+}
+
+.minimap:not(.wide) .minimap-ways {
   display: none;
 }
 
@@ -790,8 +799,8 @@
     height: 36px;
     margin: 0;
     padding: 0 8px;
-    font: var(--t-body);
-    text-shadow: var(--thick);
+    font: var(--t-title);
+    text-shadow: none;
     pointer-events: auto;
   }
 
@@ -891,8 +900,8 @@
   top: min(calc(50% + 28px), calc(100% - var(--bar-top) - 46px));
   gap: 8px;
   padding: 0 6px 0 0;
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
   border-image: url('./skin/plate.png') 3 fill / 6px / 0 repeat !important;
   border-width: 6px !important;
 }
@@ -921,10 +930,11 @@
   background: none;
   border: 0;
   font: var(--t-small);
-  text-shadow: var(--outline);
+  text-shadow: var(--outline-far);
 }
 
 .player-level {
+  margin-right: 8px;
   color: var(--coin);
 }
 
@@ -950,8 +960,8 @@
   color: var(--word);
   background: var(--paper-light);
   border: 2px solid var(--ink);
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .bubble::after {
@@ -978,15 +988,15 @@
 
 #hud .pm-chat,
 #hud.phone-menu .chat-open {
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 #hud .pm-item,
 #hud .pm-control-label,
 #hud .pm-mode {
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 #hud .pm-count {
@@ -1002,8 +1012,8 @@
   background: none;
   border: 6px solid transparent;
   border-image: url('./skin/plate.png') 3 fill / 6px / 0 repeat;
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  font: var(--t-title);
+  text-shadow: none;
   image-rendering: pixelated;
 }
 

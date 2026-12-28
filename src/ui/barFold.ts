@@ -11,15 +11,17 @@ const PINNED_KEY = 'bar-pinned';
  * - 평소에는 접혀 레벨, 체력, 손에 든 것만 작게 보인다. 칸을 고르거나(숫자 키, 휠, 접힌 막대 누르기) 놓거나 싸우거나 다치면 펴지고,
  *   REST_MS 동안 쓰지 않으면 다시 접힌다. 마우스가 막대 위에 있거나 인벤토리 창(I 창)이 열려 있는 동안에는 접히지 않는다.
  * - +를 누르면 늘 펴 두고, −를 누르면 다시 평소대로다. 고른 것은 이 기기에 남긴다.
- * 모습은 #hud의 bar-folded 클래스가 정한다(wood.css). 돌려주는 함수를 부르면 쓰는 중으로 친다.
+ * 모습은 #hud의 bar-folded 클래스가 정한다(wood.css). use는 쓴 것으로 치고(접혀 있으면 폄), keep은 펴진 것을 더 펴 두기만 한다.
  */
-export function foldBar(root: HTMLElement): () => void {
+export function foldBar(root: HTMLElement): { use: () => void; keep: () => void } {
   const bar = root.querySelector<HTMLElement>('.bottom');
   const bag = root.querySelector<HTMLElement>('.panel');
-  if (!bar || !bag) return () => undefined;
+  if (!bar || !bag) return { use: () => undefined, keep: () => undefined };
   let pinned = readPinned();
   let awake = false;
   let timer = 0;
+  /** 이때까지는 펴 둔다(performance.now) */
+  let until = 0;
   const button = foldButton(bar, () => {
     pinned = root.classList.contains('bar-folded') || !pinned;
     savePinned(pinned);
@@ -35,8 +37,10 @@ export function foldBar(root: HTMLElement): () => void {
     showFoldButton(button, !pinned);
   };
   const rest = () => {
-    if (bar.matches(':hover') && matchMedia('(hover: hover)').matches) {
-      timer = window.setTimeout(rest, REST_MS);
+    if (bar.matches(':hover') && matchMedia('(hover: hover)').matches) until = performance.now() + REST_MS;
+    const left = until - performance.now();
+    if (left > 0) {
+      timer = window.setTimeout(rest, left);
       return;
     }
     timer = 0;
@@ -45,8 +49,8 @@ export function foldBar(root: HTMLElement): () => void {
   };
   const use = () => {
     if (pinned) return;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(rest, REST_MS);
+    until = performance.now() + REST_MS;
+    if (!timer) timer = window.setTimeout(rest, REST_MS);
     if (awake) return;
     awake = true;
     paint();
@@ -63,7 +67,10 @@ export function foldBar(root: HTMLElement): () => void {
   );
   new MutationObserver(paint).observe(bag, { attributes: true, attributeFilter: ['hidden'] });
   paint();
-  return use;
+  const keep = () => {
+    if (awake) until = performance.now() + REST_MS;
+  };
+  return { use, keep };
 }
 
 /** 예전에 휴대폰에서 −로 접어 둔 사람은 평소대로(접힘)이고, 펴 둔 것은 +로 고른 때만 남는다. */

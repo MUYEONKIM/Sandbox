@@ -170,6 +170,8 @@ export class Hud {
   onUsePotion?: () => void;
   /** 아래 막대를 쓰는 중(칸을 고름, 놓기, 싸움, 다침): 접혀 있으면 잠깐 편다(barFold.ts) */
   onBarUse?: () => void;
+  /** 놓을 자리를 고르거나 물건을 끄는 중: 펴진 아래 막대를 펴 둔다(접힌 것을 펴지는 않음) */
+  onBarKeep?: () => void;
   private shownSelected = -1;
   /** 고른 칸을 한 번 더 눌렀을 때(포션 말고): 총은 재장전, 가구는 돌리기. 없으면 가구만 돌린다. */
   onReselect?: () => void;
@@ -765,6 +767,7 @@ export class Hud {
 
   private moveDragIcon(e: PointerEvent) {
     if (this.drag === null) return;
+    this.onBarKeep?.();
     this.dragIcon.style.left = `${e.clientX}px`;
     this.dragIcon.style.top = `${e.clientY}px`;
   }

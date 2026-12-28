@@ -201,7 +201,7 @@ import type { Minimap } from '../ui/minimap';
 import type { ChapterMap } from '../ui/chapterMap';
 import { worldMapHere, type WorldMap, type WorldMapState } from '../ui/worldMap';
 import { myMapVisits } from '../net/mapVisits';
-import { mapTagLayer, type NameTags } from '../ui/nametags';
+import { mapTagLayer, type NameTags, type SideName } from '../ui/nametags';
 import type { CastleWindow } from '../ui/castle';
 import type { CasinoWindows } from '../ui/casino';
 import { noticeText, type Notice, type NoticeBar } from '../ui/notice';
@@ -604,6 +604,10 @@ interface OtherPetTag {
   sayAt: string;
   nameAt: string;
   talking: boolean;
+  /** 이름 자리(화면 px)와 숨겼는지: 주인이 멀거나 다른 이름에 닿으면 숨긴다(nametags.ts range) */
+  x: number;
+  y: number;
+  covered: boolean;
 }
 const PORTAL_TAG_HEIGHT = 44;
 /** 데리고 다니는 사람의 이름표를 주인 이름표 위에 쌓는 거리(맵 px) */
@@ -5579,7 +5583,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (time >= this.nextTagRangeAt) {
       this.nextTagRangeAt = time + TAG_RANGE_MS;
       const pointer = this.input.activePointer;
-      this.tags.range(this.session.profile.id, this.cameras.main.zoom, pointer.wasTouch && !pointer.isDown ? null : pointer);
+      this.tags.range(this.session.profile.id, this.cameras.main.zoom, pointer.wasTouch && !pointer.isDown ? null : pointer, this.petSideNames());
     }
     if (time >= this.nextSceneAt) {
       this.nextSceneAt = time + SCENE_CHECK_MS;
@@ -7383,6 +7387,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const x = (head.x - view.x) * cam.zoom;
       const y = (head.y - view.y) * cam.zoom;
       if (text) {
+        tag.x = x + PET_BADGE_HALF * cam.zoom;
+        tag.y = y - PET_BADGE_MID * cam.zoom;
         const at = `${Math.round(x + PET_BADGE_HALF * cam.zoom)},${Math.round(y - PET_BADGE_MID * cam.zoom)}`;
         if (tag.nameAt !== at) {
           tag.nameAt = at;
@@ -7412,6 +7418,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
   }
 
+  /** 지금 화면에 있는 남의 펫 이름들(이름표끼리 겹치는지 함께 본다) */
+  private petSideNames(): SideName[] {
+    const list: SideName[] = [];
+    for (const [owner, tag] of this.otherPetTags) {
+      if (!tag.text) continue;
+      const hide = (hidden: boolean) => {
+        if (tag.covered === hidden) return;
+        tag.covered = hidden;
+        tag.name.style.visibility = hidden ? 'hidden' : '';
+      };
+      list.push({ owner, text: tag.text, x: tag.x, y: tag.y, hide });
+    }
+    return list;
+  }
+
   private makeOtherPetTag(id: string): OtherPetTag {
     // 맵에 붙은 글자라 화면 판 아래 층에 단다(2026-12-06, nametags.ts mapTagLayer)
     const hud = document.getElementById('hud');
@@ -7429,7 +7450,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     name.append(label);
     name.hidden = true;
     root.append(say, name);
-    const tag = { say, name, text: '', until: 0, sayAt: '', nameAt: '', talking: false };
+    const tag = { say, name, text: '', until: 0, sayAt: '', nameAt: '', talking: false, x: 0, y: 0, covered: true };
+    name.style.visibility = 'hidden';
     this.otherPetTags.set(id, tag);
     return tag;
   }
@@ -8314,7 +8336,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.pointAt(w.x, w.y);
     this.drawHover();
     this.updateGoldTip();
+    // 놓을 자리를 고르는 동안(미리보기를 옮기는 동안)에는 펴진 아래 막대가 접히지 않는다.
+    const { x, y } = this.input.activePointer;
+    if (this.ghost.visible && (x !== this.aimAt.x || y !== this.aimAt.y)) {
+      this.aimAt = { x, y };
+      this.hud.onBarKeep?.();
+    }
   }
+
+  private aimAt = { x: -1, y: -1 };
 
   /** 땅의 골드에 마우스를 올리면 커서 옆에 액수를 띄운다(2026-11-13 사용자 요청 "호버 시 100G처럼"). */
   private updateGoldTip() {

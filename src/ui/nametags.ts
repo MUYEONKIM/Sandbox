@@ -70,16 +70,39 @@ export function paintTagMark(icon: HTMLCanvasElement, mark: TagMark) {
   });
 }
 
-/** 이름 줄의 크기 어림(px): 한글 12, 그 밖 7, 한 줄 14. 글이 비면 0 */
+/** 이름표 말고 옆에 따로 단 이름(남의 펫). x는 왼쪽 끝, y는 가운데(화면 px). owner는 주인의 이름표 id */
+export interface SideName {
+  owner: string;
+  text: string;
+  x: number;
+  y: number;
+  hide: (hidden: boolean) => void;
+}
+
+/** 이름끼리 이만큼은 떨어져야 읽힌다(px) */
+const NAME_GAP = 3;
+
+/** 글 한 줄의 폭 어림(px): 한글 12, 그 밖 8 */
+function lineWidth(line: string) {
+  let n = 0;
+  for (let i = 0; i < line.length; i++) n += line.charCodeAt(i) >= 0x1100 ? 12 : 8;
+  return n;
+}
+
+/** 이름표의 크기 어림(px). 레벨, 칭호 줄, 체력과 작업 막대까지 친다. 글이 비면 폭 0. 배치를 읽지 않는다. */
 function nameSize(tag: Tag) {
   const lines = tag.label.childElementCount && tag.kind === 'post' ? [...tag.label.children].map((el) => el.textContent ?? '') : [tag.label.textContent ?? ''];
   let w = 0;
-  for (const line of lines) {
-    let n = 0;
-    for (let i = 0; i < line.length; i++) n += line.charCodeAt(i) >= 0x1100 ? 12 : 7;
-    w = Math.max(w, n);
+  for (const line of lines) w = Math.max(w, lineWidth(line));
+  let h = lines.length * (tag.kind === 'post' ? 22 : 16);
+  if (tag.level && !tag.level.hidden) w += 6;
+  if (tag.title && !tag.title.hidden) {
+    w = Math.max(w, lineWidth(tag.title.textContent ?? '') + 24);
+    h += 20;
   }
-  return { w, h: lines.length * (tag.kind === 'post' ? 22 : 14) };
+  if (tag.hp && !tag.hp.parentElement!.hidden) h += 8;
+  if (tag.progress && !tag.progress.parentElement!.hidden) h += 8;
+  return { w, h };
 }
 
 interface Tag {
@@ -107,6 +130,10 @@ interface Tag {
   far: boolean;
   /** 가까울수록 앞(z-index) */
   front: number;
+  /** 다른 까닭으로 통째로 숨김(setHidden) */
+  gone: boolean;
+  /** 자리 점 아래로 늘어지는 이름표(hang) */
+  hung: boolean;
 }
 
 /** 플레이어마다 단 칭호 id와 갑부(이름표를 새로 만들 때도 쓴다) */
@@ -157,7 +184,7 @@ export class NameTags {
     const hp = isPlayer ? element('player-hp-fill', element('player-hp', root)) : null;
     const progress = isPlayer ? element('player-work-fill', element('player-work', root)) : null;
     if (progress) progress.parentElement!.hidden = true;
-    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0, kind, x: 0, y: 0, at: '', far: false, front: 0 };
+    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0, kind, x: 0, y: 0, at: '', far: false, front: 0, gone: false, hung: false };
     this.tags.set(id, tag);
     this.paintKarma(id, tag);
     if (isPlayer) this.paintTitle(id, tag, this.titles.get(id));
@@ -174,13 +201,14 @@ export class NameTags {
 
   /**
    * 가까운 사람과 장소의 이름만 보이고, 겹치면 가까운 것을 앞에 둔다. GameScene이 1초에 다섯 번 부른다(배치를 읽지 않고, 바뀐 것만 DOM을 고침).
-   * me는 내 id, pointer는 가리킨 화면 자리(없으면 null).
+   * me는 내 id, pointer는 가리킨 화면 자리(없으면 null), sides는 따로 단 이름(남의 펫): 주인의 이름이 보일 때만, 다른 이름에 닿지 않으면 보인다.
    */
-  range(me: string, zoom: number, pointer: { x: number; y: number } | null) {
+  range(me: string, zoom: number, pointer: { x: number; y: number } | null, sides: readonly SideName[] = []) {
     const mine = this.tags.get(me);
     if (!mine) return;
     const near: { tag: Tag; rank: number }[] = [];
     for (const [id, tag] of this.tags) {
+      if (tag.gone) continue;
       const dx = (tag.x - mine.x) / zoom / (TILE_W / 2);
       const dy = (tag.y - mine.y) / zoom / (TILE_H / 2);
       const tiles = Math.max(Math.abs(dx + dy), Math.abs(dy - dx)) / 2;
@@ -202,16 +230,26 @@ export class NameTags {
     }
     // 바탕이 없는 글자라 겹치면 둘 다 못 읽는다. 앞의 이름에 닿는 뒤의 이름은 숨긴다. 크기는 글자 수로 어림한다(배치를 읽지 않음).
     near.sort((a, b) => a.rank - b.rank);
-    const taken: { x: number; y: number; w: number; h: number }[] = [];
+    const taken: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    const covered = (b: { x0: number; x1: number; y0: number; y1: number }) => taken.some((o) => o.x0 < b.x1 + NAME_GAP && b.x0 < o.x1 + NAME_GAP && o.y0 < b.y1 + NAME_GAP && b.y0 < o.y1 + NAME_GAP);
     for (const { tag, rank } of near) {
       const { w, h } = nameSize(tag);
       if (!w) {
         this.setFar(tag, false);
         continue;
       }
-      const hit = rank > -1 && taken.some((o) => Math.abs(o.x - tag.x) < (o.w + w) / 2 && tag.y > o.y - o.h && tag.y - h < o.y);
+      const top = tag.hung ? tag.y : tag.y - h;
+      const box = { x0: tag.x - w / 2, x1: tag.x + w / 2, y0: top, y1: top + h };
+      const hit = rank > -1 && covered(box);
       this.setFar(tag, hit);
-      if (!hit) taken.push({ x: tag.x, y: tag.y, w, h });
+      if (!hit) taken.push(box);
+    }
+    for (const side of sides) {
+      const owner = this.tags.get(side.owner);
+      const box = { x0: side.x, x1: side.x + lineWidth(side.text), y0: side.y - 8, y1: side.y + 8 };
+      const hidden = !owner || owner.gone || owner.far || covered(box);
+      side.hide(hidden);
+      if (!hidden) taken.push(box);
     }
   }
 
@@ -437,12 +475,17 @@ export class NameTags {
 
   /** 이름표 위 가운데를 자리 점에 둔다(아래로 늘어짐, 광장 트리 밑 이름표, 2026-12-06). 기본은 아래 가운데. */
   hang(id: string) {
-    this.tags.get(id)?.root.classList.add('hang');
+    const tag = this.tags.get(id);
+    if (!tag) return;
+    tag.hung = true;
+    tag.root.classList.add('hang');
   }
 
   setHidden(id: string, hidden: boolean) {
     const tag = this.tags.get(id);
-    if (tag) tag.root.style.visibility = hidden ? 'hidden' : '';
+    if (!tag || tag.gone === hidden) return;
+    tag.gone = hidden;
+    tag.root.style.visibility = hidden ? 'hidden' : '';
   }
 
   /** 이름표의 화면 크기(px). 없으면 0. 배치를 읽으므로 칸이 바뀔 때처럼 드물게만 부른다. */
