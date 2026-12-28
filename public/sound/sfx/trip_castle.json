@@ -92,6 +92,11 @@
    "start": 22.8299,
    "end": 24.5549,
    "loop": false
+  },
+  "trip_lunge": {
+   "start": 24.5849,
+   "end": 25.3099,
+   "loop": false
   }
  }
 }

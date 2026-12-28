@@ -12,6 +12,7 @@ const LANDS: Readonly<Record<string, { field: string; lord: string; camp: string
   cave: { field: 'bg-cave', lord: 'bg-hall', camp: 'bg-camp-cave' },
   abyss: { field: 'bg-abyss', lord: 'bg-trench', camp: 'bg-camp-abyss' },
   hell: { field: 'bg-hell', lord: 'bg-court', camp: 'bg-camp-hell' },
+  castle: { field: 'bg-castle', lord: 'bg-nightroom', camp: 'bg-camp-castle' },
 };
 /** 저녁인 평원의 맵 */
 const DUSK = 'plainrun_dusk';
