@@ -11466,8 +11466,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private syncMate(id: string, avatar: Avatar, note: MateNote | null, live: boolean) {
     if (!note && !this.mates.of(id)) return;
-    // 내 모습이 남을 따라다니는 것은 내 화면에 그리지 않는다. 나는 원래 자리에 있다.
-    const shown = note && this.matesHere && note.id !== this.session.profile.id ? note : null;
+    // 내 모습도 동행으로 그린다. 실제 내 위치와 조작은 그대로 둔다.
+    const shown = this.matesHere ? note : null;
     this.mates.sync(id, avatar, shown, live);
   }
 
