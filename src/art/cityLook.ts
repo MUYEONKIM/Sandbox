@@ -57,6 +57,8 @@ interface Tones {
   slimEast?: number;
   /** 대각선 횡단보도(11)가 있는 사거리의 가운데(칸) */
   scramble?: readonly [number, number];
+  /** 풀은 화단에만 있다: 빈 땅도 보도 돌로 깐다. */
+  paved?: true;
   /** 맵 밖으로 나가는 길을 차도가 아니라 보도 돌로 그린다(차가 다니지 않는 거리) */
   walkOut?: true;
   /** 이 빛깔표만의 바닥(학교 운동장처럼 한 구역에만 있는 것). 값을 돌려주면 그 빛깔로 칠하고 아니면 아래 셈으로 간다. */
@@ -235,7 +237,7 @@ function city(t: Tones, wall: { dirt: readonly number[]; rock: readonly number[]
   return {
     ground: (p) => ground(t, p),
     straightRoads: true,
-    street: { brick: t.worn, scramble: t.scramble },
+    street: { brick: t.worn, paved: t.paved, scramble: t.scramble, walkOut: t.walkOut, walkEast: t.walkEast, slimEast: t.slimEast },
     bank: [wall.built[0], wall.built[1], wall.rock[0]],
     water: { shallow: 0x8fc7c4, mid: 0x4f97a4, deep: 0x2f6a84, foam: 0xe6f4f0, foamWide: 0.06 },
     cliff: {
@@ -408,6 +410,7 @@ const DOWN_TONES: Tones = {
   wild: [0xc9ccce, 0xc1c5c8, 0xd1d4d6, 0xbdc0c3],
   wildDark: 0xa3a8ad,
   worn: false,
+  paved: true,
 };
 const DOWN_WALL = {
   dirt: [0xcdd0d2, 0xc1c5c8, 0xd8dbdd, 0xb6babe],
