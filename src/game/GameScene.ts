@@ -48,6 +48,7 @@ import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
+import { landmarkBook } from '../net/landmarkEvents';
 import { quests } from '../net/quests';
 import { supabase } from '../net/supabase';
 import { moments, homecoming, type Moment, type MomentScene } from './moments';
@@ -382,6 +383,7 @@ import { CableLines } from './cableLine';
 import type { EventRoom } from './landmarkEvents/room';
 import { Sights } from './sights';
 import { Plays } from './plays';
+import { markPressed, PressMarks, type Press } from './pressMarks';
 import { worldDir } from '../iso';
 import {
   CAMP_AREA,
@@ -985,6 +987,8 @@ interface WayEndTag {
   w: number;
   h: number;
 }
+/** 명소 한 곳의 사건 수(도감 한 쪽) */
+const LANDMARK_EVENTS = 15;
 /** 길 끝 이름이 화면 가장자리에 남는 거리(칸)와, 이름표를 가두는 네모의 화면 가장자리 여유(px, 화면 판이 덮는 만큼. 옆은 이름표 끝, 위아래는 이름표 아래 끝). 제가 정한 것 */
 const WAY_END_NEAR = 16;
 const WAY_INSET = { wide: { left: 10, right: 256, top: 122, bottom: 140 }, phone: { left: 6, right: 6, top: 96, bottom: 170 } };
@@ -1341,6 +1345,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   });
   /** 볼거리: 망원경처럼 옆에서 F를 하면 그림 넘기는 화면이 뜨는 물건(2026-12-25, game/sights.ts) */
   private eventRoom?: EventRoom;
+  /** 누를 수 있는 것 위의 느낌표 */
+  private pressMarks?: PressMarks;
+  /** 명소 건물의 방마다 어느 곳인지. 그 문이 있는 맵에서 한 번 읽는다 */
+  private landmarkSites?: Readonly<Record<string, { site: string }>>;
+  private fuelGoal = false;
   private eventArt = new Map<string, readonly Phaser.GameObjects.Image[]>();
 
   private async enterEvents(id: string) {
@@ -1477,6 +1486,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     portrait: (opts) => this.playPortrait(opts),
     riding: () => this.transit.locked,
     seated: () => this.seated !== null,
+    sit: (tile) => {
+      this.walkTo(tile);
+      this.seatGoal = tile;
+    },
     replay: (npc, seq) => void this.replayHeart(npc, seq),
     stall: (id) => this.openNpcWindow(`stall-${id}`, this.stallKeeper(id)),
     cover: (on) => this.cameras.main.setVisible(!on),
@@ -2177,6 +2190,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (pointer.rightButtonDown()) void this.collectBlock();
       else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc()) {
         const at = this.pointerWorld();
+        if (this.tapMark(at.x, at.y, false)) return;
         if (this.orchard?.click(this.me.tile, at.x, at.y) || this.clickRanch(at.x, at.y)) return;
         if (this.clickDoor(at.x, at.y) || this.tapWalkDoor(at.x, at.y, true)) return;
         if (this.eventRoom) {
@@ -3406,6 +3420,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.portalSprites = this.world.portals.filter(showsPortal).map((portal) => this.addPortalSprite(portal));
     // 건물 안에서 나가는 문은 문 앞 칸에 같은 고리와 이름이 선다. 밖으로 나가는 문도 포탈도 없는 방(교실, 빌라 방)은 그 방의 문이 나가는 문이다.
     this.exitDoor = this.walkDoors.find((door) => door.portals[0]?.front) ?? (isTower(id) && !this.portalSprites.length ? this.walkDoors[0] : undefined);
+    if (!isLandmarkRoom(id) && this.walkDoors.some((door) => isLandmarkRoom(door.portals[0]?.to))) {
+      void import('./landmarkEvents').then(({ locations }) => (this.landmarkSites = locations));
+    }
+    this.pressMarks ??= new PressMarks(this, () => this.presses());
     if (this.exitDoor?.portals[0]) {
       const [middle] = this.exitDoor.portals;
       const sprite: PortalSprite = { ...this.addPortalSprite({ ...middle, ...middle.landing }), exit: this.exitDoor };
@@ -5954,6 +5972,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.eventRoom = undefined;
     this.eventArt.clear();
     this.plays.leave();
+    this.pressMarks?.clear();
     this.stopMonsters();
     this.orchard?.destroy();
     this.orchard = null;
@@ -6045,6 +6064,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.chatter.tick(time, this.chatterSpeakers());
       this.crowd.tick(time, this.crowdSpeakers(), this.cameras.main.zoom);
     }
+    this.pressMarks?.update(time);
     this.updateMinimap(time);
     this.updateChapterMap(time);
     this.updateWorldMap(time);
@@ -6254,6 +6274,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.treeGoal = false;
       this.openTree();
       return;
+    }
+    if (wasMoving && this.fuelGoal && !this.route.length) {
+      this.fuelGoal = false;
+      if (this.campFuelKey()) return;
     }
     // 마을 우편함 칸에 막 섰다: 우편함 창(2026-12-04). 창을 닫은 뒤 그 자리에서 다시 열리지 않게 도착할 때만.
     if (wasMoving && this.away.isMailbox(this.me.tile) && this.canAct) {
@@ -6485,7 +6509,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcGoal = null;
     this.seatGoal = null;
     this.treeGoal = false;
+    this.fuelGoal = false;
     this.mobGoal = null;
+    if (this.tapMark(wx, wy, true)) return;
     // 모험 맵: 몬스터를 누르면 그 옆 칸까지 걸어가 싸운다(기획 19장 3번). 누른 자리로 본다.
     if (this.clickMonster(wx, wy)) return;
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
@@ -6528,8 +6554,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return;
     }
     if (inReach(this.me.tile, goal) && this.useFurniture(goal)) return;
-    // 캠프파이어 맵: 고리 칸에 서서 불(화덕)을 누르면 장작 넣기(기획 4 "휴대폰은 불을 누름")
-    if (this.mapId === 'campfire' && goal.x >= 22 && goal.x <= 24 && goal.y >= 22 && goal.y <= 24 && this.campFuelKey()) return;
+    // 캠프파이어 맵: 불(화덕)을 누르면 고리 칸까지 걸어가서 장작 넣기(기획 4 "휴대폰은 불을 누름")
+    if (this.mapId === 'campfire' && goal.x >= 22 && goal.x <= 24 && goal.y >= 22 && goal.y <= 24) {
+      this.goFuel();
+      return;
+    }
     // 요리 설비(주방 화구·오븐·조리대, 캠프파이어 석쇠): 맞닿은 칸에 서서 설비를 누르면 요리 창
     if (this.cookKey(goal)) return;
     this.workGoal = null;
@@ -8079,6 +8108,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       n++;
     };
     see(this.minimapEpoch);
+    see(this.pressMarks?.epoch ?? 0);
     if (this.orchard) see(this.orchard.epoch);
     if (this.ranch) see(this.ranch.epoch);
     see(this.world.version);
@@ -8101,6 +8131,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       others,
       blocks: [...this.world.blockTiles(), ...this.world.map.walls, ...this.world.map.partitions],
       portals: this.minimapPortals(),
+      presses: this.pressMarks?.fresh ?? [],
       yards: this.orchard?.yards ?? this.ranch?.yards,
       bosses: this.advField?.bossDots ?? [],
     });
@@ -8916,6 +8947,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.marker.setVisible(!hidden);
     if (hidden) this.ghost.setVisible(false);
     for (const { image } of this.portalSprites) image.setVisible(!hidden);
+    this.pressMarks?.show(!hidden);
     this.plain?.showTags(!hidden);
     this.road?.showTags(!hidden);
   }
@@ -10638,16 +10670,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private tapWalkDoor(wx: number, wy: number, landmarkOnly = false) {
     const door = this.exitAt(wx, wy) ?? this.walkDoors.find((d) => d.contains(wx, wy) && (!landmarkOnly || d === this.exitDoor || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to)));
     if (!door) return false;
+    this.goDoor(door, wx);
+    return true;
+  }
+
+  /** 문 앞 칸이면 지나가고, 아니면 wx에 가까운 문 앞 칸까지 걸어가서 지나간다 */
+  private goDoor(door: WalkDoor, wx: number) {
     const here = door.portalInFront(this.me.tile);
     if (here) {
       this.startDoorPass(here);
-      return true;
+      return;
     }
     const near = (p: Portal) => Math.abs(tileCenter(p.landing.x, p.landing.y).x - wx);
     const goal = [...door.portals].sort((a, b) => near(a) - near(b))[0];
     this.walkTo(goal.landing);
     if (this.route.length) this.doorGoal = goal;
-    return true;
   }
 
   /** 맵 좌표가 나가는 문 앞의 고리나 그 위 이름이면 그 문. 이름은 화면 크기 그대로라 배율로 나눠 본다 */
@@ -10661,6 +10698,55 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const up = image.y - EXIT_TAG_HEIGHT - wy;
       return dx < w / 2 / zoom + 4 && up > -8 && up < h / zoom + 6;
     })?.exit;
+  }
+
+  /** 느낌표를 붙일 곳(pressMarks.ts). 누를 것을 새로 만들면 여기에 한 줄을 더한다 */
+  private presses(): Press[] {
+    if (this.traveling || this.transit.locked) return [];
+    return [
+      ...(this.eventRoom?.presses() ?? []),
+      ...this.landmarkPresses(),
+      ...this.sights.presses(),
+      ...this.plays.presses(),
+      ...this.transit.presses(),
+      ...this.mine.presses(),
+      ...this.firePresses(),
+    ];
+  }
+
+  /** 안에 아직 안 본 것이 남은 명소 건물의 바깥문 */
+  private landmarkPresses(): Press[] {
+    if (isLandmarkRoom(this.mapId) || !landmarkBook.loaded) return [];
+    return this.walkDoors.flatMap((door) => {
+      const { portals } = door;
+      const site = portals.length ? this.landmarkSites?.[portals[0].to]?.site : undefined;
+      if (!site || (landmarkBook.pages.find((page) => page.id === site)?.seen.length ?? 0) >= LANDMARK_EVENTS) return [];
+      const x = (portals[0].x + portals[portals.length - 1].x) / 2;
+      const y = (portals[0].y + portals[portals.length - 1].y) / 2;
+      const top = Math.min(...door.images.map((image) => image.getTopLeft().y));
+      return [{ id: `door:${portals[0].to}`, x, y, lift: tileCenter(x, y).y - top + 4, seen: false, press: () => this.goDoor(door, tileCenter(x, y).x) }];
+    });
+  }
+
+  /** 트리 꾸미기와 캠프파이어의 불 */
+  private firePresses(): Press[] {
+    if (XMAS && this.mapId === DEFAULT_MAP && this.xmasTree) {
+      const [{ x, y }] = XMAS_STAND;
+      return [{ id: 'plains:tree', x, y, lift: 44, press: () => this.goTree() }];
+    }
+    if (this.mapId !== 'campfire' || this.fuelBusy || this.time.now - this.lastFuelAt < FUEL_GAP_MS) return [];
+    return [{ id: 'campfire:fuel', x: 23, y: 23, lift: 56, press: () => this.goFuel() }];
+  }
+
+  /** 느낌표를 눌렀다: 그것을 누른 것과 같다(걸어가서 그 일을 한다) */
+  private tapMark(wx: number, wy: number, touch: boolean) {
+    const mark = this.pressMarks?.at(wx, wy, touch);
+    if (!mark) return false;
+    this.doorGoal = this.npcGoal = this.seatGoal = this.workGoal = this.mobGoal = null;
+    this.treeGoal = this.fuelGoal = false;
+    if (this.seated && !this.plays.seatHint()) this.standUp();
+    mark.press();
+    return true;
   }
 
   private landmarkDoor() {
@@ -12789,6 +12875,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.fuelBusy || this.time.now - this.lastFuelAt < FUEL_GAP_MS) return true;
     const root = document.getElementById('hud');
     if (!root) return true;
+    markPressed('campfire:fuel');
     const modal = new Modal(root, 'camp-fuel', '장작을 넣으시겠습니까?');
     this.fuelModal = modal;
     modal.button('확인', () => void this.throwLog(), true);
@@ -12800,6 +12887,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 서버에 장작을 넣고(throw_log) 던지기·큰 불꽃을 보이고 같은 맵 사람에게 알린다. 골드는 숫자만 바뀐다. */
+  /** 불 둘레의 가까운 칸까지 걸어가서 장작 넣기를 묻는다 */
+  private goFuel() {
+    if (this.campFuelKey()) return;
+    const me = this.me.tile;
+    const far = (t: Tile) => Math.hypot(t.x - me.x, t.y - me.y);
+    const ring = Array.from({ length: 25 }, (_, i) => ({ x: 21 + (i % 5), y: 21 + Math.floor(i / 5) }));
+    const [stand] = ring.filter((t) => isFuelTile(t.x, t.y) && this.world.isWalkable(t.x, t.y)).sort((a, b) => far(a) - far(b));
+    if (!stand) return;
+    this.walkTo(stand);
+    this.fuelGoal = true;
+  }
+
   private async throwLog() {
     if (this.fuelBusy) return;
     this.fuelBusy = true;
@@ -13233,6 +13332,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private openTree() {
     const root = document.getElementById('hud');
     if (!root || !this.xmasTree) return;
+    markPressed('plains:tree');
     openTreeWindow(root, this.xmasTree);
   }
 

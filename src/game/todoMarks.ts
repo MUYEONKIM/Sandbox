@@ -27,14 +27,21 @@ export interface TodoMark {
   guide?: boolean;
   /** 말풍선 없이 작은 그림만(BARE에 든 것) */
   bare?: boolean;
+  /** 느낌표(pressMarks.ts): 새것은 금색으로 통통 뛰고, 본 것은 작고 옅게 멈춰 있다 */
+  bang?: 'new' | 'seen';
 }
 
-const KEY = 'sprites/ranch/marks.webp';
+/** 그림 한 장: 칸 크기와, 물건 위에 오는 점(꼬리 끝)의 y */
+const SHEETS = {
+  todo: { key: 'sprites/ranch/marks.webp', w: 24, h: 28, tail: 26 },
+  bang: { key: 'sprites/marks/bang.webp', w: 12, h: 20, tail: 19 },
+} as const;
 const W = 24;
 const H = 28;
-/** 꼬리 끝의 y. 이 점이 물건 위에 온다 */
-const TAIL = 26;
+const TAIL = SHEETS.todo.tail;
 const ARROW = MARK_ICONS.length;
+/** 느낌표가 1초에 한 번 뛰는 높이(px). TICK_MS마다 한 칸 */
+const HOP = [0, 2, 3, 2, 0, 0, 0, 0, 0, 0] as const;
 /** 이름표(DOM)보다 아래, 맵의 모든 그림보다 위 */
 const DEPTH = 90000;
 const TICK_MS = 100;
@@ -54,22 +61,27 @@ export class TodoMarks {
   private turn = viewTurn();
   private last = 0;
   private bob = 0;
+  private hop = 0;
   private ready = false;
   private gone = false;
+  private hidden = false;
+  private readonly sheet: (typeof SHEETS)[keyof typeof SHEETS];
   /** 그림을 고친 횟수(성능 확인용) */
   writes = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {
-    if (scene.textures.exists(KEY)) this.ready = true;
+  constructor(private readonly scene: Phaser.Scene, sheet: keyof typeof SHEETS = 'todo') {
+    this.sheet = SHEETS[sheet];
+    const { key, w, h } = this.sheet;
+    if (scene.textures.exists(key)) this.ready = true;
     else {
       const source = new Image();
       source.onload = () => {
         if (this.gone) return;
-        if (!scene.textures.exists(KEY)) scene.textures.addSpriteSheet(KEY, source, { frameWidth: W, frameHeight: H });
+        if (!scene.textures.exists(key)) scene.textures.addSpriteSheet(key, source, { frameWidth: w, frameHeight: h });
         this.ready = true;
         for (const s of this.shown.values()) this.put(s);
       };
-      source.src = import.meta.env.BASE_URL + KEY;
+      source.src = import.meta.env.BASE_URL + key;
     }
     scene.events.on('update', this.tick, this);
   }
@@ -84,7 +96,7 @@ export class TodoMarks {
     for (const mark of marks) {
       const old = this.shown.get(mark.id);
       const m = old?.mark;
-      if (m && m.x === mark.x && m.y === mark.y && m.lift === mark.lift && m.icon === mark.icon && !m.guide === !mark.guide && !m.bare === !mark.bare) continue;
+      if (m && m.x === mark.x && m.y === mark.y && m.lift === mark.lift && m.icon === mark.icon && !m.guide === !mark.guide && !m.bare === !mark.bare && m.bang === mark.bang) continue;
       const s: Shown = old ?? { mark, x: 0, y: 0, on: false };
       s.mark = mark;
       this.shown.set(mark.id, s);
@@ -106,16 +118,22 @@ export class TodoMarks {
     if (s.on) this.place(s);
   }
 
-  /** 월드 좌표에 있는 표시. 손가락으로도 눌리게 말풍선보다 조금 넓게 본다 */
-  at(wx: number, wy: number): string | null {
+  /** 인터페이스를 숨기는 동안 그리지도 눌리지도 않는다 */
+  show(on: boolean) {
+    this.hidden = !on;
+    for (const s of this.shown.values()) this.see(s);
+  }
+
+  /** 월드 좌표에 있는 표시. 손가락으로도 눌리게 말풍선보다 조금 넓게 본다. reach는 느낌표를 누르는 넓이의 절반(월드 px) */
+  at(wx: number, wy: number, reach = 0): string | null {
     let best: string | null = null;
     let near = Infinity;
     for (const [id, s] of this.shown) {
       if (!s.on) continue;
-      const { bare, guide } = s.mark;
+      const { bare, guide, bang } = s.mark;
       const dx = Math.abs(s.x - wx);
-      const dy = Math.abs(s.y - (bare ? 6 : 14) - wy);
-      if (dx > (bare ? 10 : 15) || dy > (guide ? 26 : bare ? 10 : 16)) continue;
+      const dy = Math.abs(s.y - (bang ? 9 : bare ? 6 : 14) - wy);
+      if (bang ? dx > reach || dy > reach : dx > (bare ? 10 : 15) || dy > (guide ? 26 : bare ? 10 : 16)) continue;
       if (dx + dy < near) { near = dx + dy; best = id; }
     }
     return best;
@@ -123,19 +141,20 @@ export class TodoMarks {
 
   private put(s: Shown) {
     if (!this.ready) return;
-    const { x, y, lift, icon, guide, bare } = s.mark;
+    const { x, y, lift, icon, guide, bare, bang } = s.mark;
+    const { key, h, tail } = this.sheet;
     const c = tileCenter(x, y);
     s.x = Math.round(c.x);
     s.y = Math.round(c.y - lift);
     this.writes++;
-    if (icon) {
-      s.bubble ??= this.scene.add.image(0, 0, KEY).setOrigin(0.5, TAIL / H).setDepth(DEPTH);
-      s.bubble.setFrame(bare && BARE.includes(icon) ? ARROW + 1 + BARE.indexOf(icon) : MARK_ICONS.indexOf(icon));
+    if (icon || bang) {
+      s.bubble ??= this.scene.add.image(0, 0, key).setOrigin(0.5, tail / h).setDepth(DEPTH);
+      s.bubble.setFrame(!icon ? Number(bang === 'seen') : bare && BARE.includes(icon) ? ARROW + 1 + BARE.indexOf(icon) : MARK_ICONS.indexOf(icon));
     } else {
       s.bubble?.destroy();
       s.bubble = undefined;
     }
-    if (guide) s.arrow ??= this.scene.add.image(0, 0, KEY, ARROW).setOrigin(0.5, TAIL / H).setDepth(DEPTH + 1);
+    if (guide) s.arrow ??= this.scene.add.image(0, 0, key, ARROW).setOrigin(0.5, TAIL / H).setDepth(DEPTH + 1);
     else {
       s.arrow?.destroy();
       s.arrow = undefined;
@@ -145,14 +164,14 @@ export class TodoMarks {
   }
 
   private place(s: Shown) {
-    s.bubble?.setPosition(s.x, s.y - this.bob);
+    s.bubble?.setPosition(s.x, s.y - (!s.mark.bang ? this.bob : s.mark.bang === 'new' ? this.hop : 0));
     // 화살표는 말풍선과 엇갈려 움직여 먼저 눈에 든다.
     s.arrow?.setPosition(s.x, s.y - (s.bubble ? (s.mark.bare ? 14 : TAIL) : 0) + (this.bob ? 1 : -1));
   }
 
   private see(s: Shown) {
     const v = this.scene.cameras.main.worldView;
-    s.on = s.x > v.x - W && s.x < v.right + W && s.y > v.y && s.y < v.bottom + H * 2;
+    s.on = !this.hidden && s.x > v.x - W && s.x < v.right + W && s.y > v.y && s.y < v.bottom + H * 2;
     if (s.bubble && s.bubble.visible !== s.on) s.bubble.setVisible(s.on);
     if (s.arrow && s.arrow.visible !== s.on) s.arrow.setVisible(s.on);
   }
@@ -166,12 +185,15 @@ export class TodoMarks {
       return;
     }
     const bob = Math.floor(time / BOB_MS) % 2;
+    const hop = HOP[Math.floor(time / TICK_MS) % HOP.length];
     const moved = bob !== this.bob;
+    const hopped = hop !== this.hop;
     this.bob = bob;
+    this.hop = hop;
     for (const s of this.shown.values()) {
       const was = s.on;
       this.see(s);
-      if (s.on && (moved || !was)) this.place(s);
+      if (s.on && (!was || (s.mark.bang ? hopped && s.mark.bang === 'new' : moved))) this.place(s);
     }
   }
 

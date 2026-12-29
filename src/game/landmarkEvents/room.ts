@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { fishIcon } from '../../art/fishArt';
 import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
-import { gridToWorld, depthOf, viewDir } from '../../iso';
+import { gridToWorld, depthOf, viewDir, viewTurn } from '../../iso';
 import { landmarkBook, landmarkVisit, type Visit } from '../../net/landmarkEvents';
 import { SOUVENIR_SHEET, souvenirFrame } from '../../souvenirDecor';
 import { sound } from '../../sound/engine';
@@ -9,6 +9,8 @@ import { anyModalOpen, type Modal } from '../../ui/modal';
 import { tellTale, type Tale } from '../../ui/tale';
 import { bitmapFlipWorks } from '../adventureBackdrop';
 import { ROOM_AT } from '../cityRooms';
+import { alphaMask } from '../alphaMask';
+import type { Press } from '../pressMarks';
 import { constellation, incident, inRoomTalk, readTrace, showStage } from './stage';
 
 type Tile = { x: number; y: number };
@@ -77,6 +79,7 @@ export class EventRoom {
   private burst?: Phaser.GameObjects.Graphics;
   /** 흔들리는 물건이 원래 있던 자리 */
   private rest: [Strip,number,number][] = [];
+  private tops = new Map<string,number>();
   private veil?: Phaser.GameObjects.Graphics;
   private tale?: Tale;
   /** 띠에 글이 떠 있는 일과, 도감에 막 적은 일 */
@@ -568,6 +571,32 @@ export class EventRoom {
   /** 지금 할 수 있는 일. 둘이서 하는 일은 동료가 함께 있을 때만이다 */
   private get live() {
     return this.actions.filter(a => a.event !== 12 || !!this.host.mate());
+  }
+
+  /** 느낌표를 붙일 곳(pressMarks.ts): 지금 할 수 있는 일 모두 */
+  presses(): Press[] {
+    const seen = this.visit?.seen;
+    return seen ? this.live.map(a => ({ id: `${this.map}:${a.event}`, x: a.x, y: a.y, lift: this.topOf(a),
+      seen: seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })) : [];
+  }
+
+  /** 칸 바닥에서 그 칸의 물건 그림 맨 위까지. 보기 방향마다 한 번 잰다 */
+  private topOf(a: Action) {
+    if (a.event === 9) return 42;
+    const key = `${a.event}:${viewTurn()}`;
+    let top = this.tops.get(key);
+    if (top !== undefined) return top;
+    // 빈 바닥이나 작은 그림(relayout의 표시) 위
+    top = [5,6,10,13,14].includes(a.event) ? 42 : 30;
+    for (const part of this.host.art(a)) {
+      const mask = alphaMask(part.frame);
+      const row = mask ? Math.floor(Math.max(0,mask.alpha.indexOf(1)) / mask.width) : 0;
+      top = Math.max(top, center(a).y - (part.y - part.displayOriginY + row) + 2);
+    }
+    // 키 큰 물건은 그림의 중간쯤: 곁에 서도 화면 밖으로 나가지 않는다
+    top = Math.min(top,84);
+    this.tops.set(key,top);
+    return top;
   }
 
   private beside() {
