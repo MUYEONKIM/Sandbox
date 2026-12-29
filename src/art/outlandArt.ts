@@ -1,4 +1,6 @@
 import { fieldAt, fieldPatternSteps, isField, type FieldPattern } from './fieldPattern';
+import { cityGround } from './fieldCity';
+import { TOWN_TONES } from './townPalette';
 import { streetBeyond } from './fieldStreet';
 import { TILE_H, TILE_W } from '../config';
 import { StormWalls } from '../game/cliffWall';
@@ -322,7 +324,7 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
         point.gx = g.x;
         point.gy = g.y;
         point.sx += kit.shift;
-        c = streetBeyond(kit.field, point, look.street, snow, kit.back);
+        c = look.street.kind ? cityGround(look.street.kind, kit.field, point, snow, kit.back) : streetBeyond(kit.field, point, look.street, snow, kit.back);
       } else c = look.ground(point);
     } else if (kit.field) {
       const at = fieldAt(sx + kit.shift, sy);
@@ -342,7 +344,10 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
     if (snow && !kit.field) c = mix(c, FROST, 0.2);
     // 눈 덮인 이웃 쪽: 성기게 시작해 멀수록 다 덮인다.
     if (white > 0 && path > pathHalf - 0.2 && white + (wideHere - 0.5) * 0.7 + wob * 0.25 + blur > 0.42) {
-      if (kit.deep) {
+      if (kit.field) {
+        const at = fieldAt(sx + kit.shift, sy);
+        c = snow ? kit.field.lawn[at] : TOWN_TONES.powder[Math.max(3, Math.min(8, Math.round(5.5 + kit.field.drift[at] * 2 + kit.field.rag[at])))];
+      } else if (kit.deep) {
         const g = cell.world;
         const ripple = frac((g[0] + u * g[2] + v * g[4]) * 0.75 - (g[1] + u * g[3] + v * g[5]) * 1.35 + fineHere * 2.4);
         const drift = wideHere * 1.5 - 0.25 + (h - 0.5) * 0.14 + (ripple < 0.1 ? -0.2 : ripple < 0.24 ? 0.16 : 0);

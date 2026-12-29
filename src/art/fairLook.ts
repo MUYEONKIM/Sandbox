@@ -83,6 +83,7 @@ function ground(p: LookPoint): number {
 export const fair: HillLook = {
   ground,
   straightRoads: true,
+  street: { brick: false, kind: 'fair' },
   bank: [0xd9cfb8, 0xc9bea6, 0xb5aa92],
   archBridge: { deck: [0xd9d6cf, 0xcfccc4, 0xe2dfd9], stone: [0xbfbab0, 0xb3aea3, 0xc9c5bc], joint: 0x7f7a70, cap: 0xeeebe5 },
   water: { shallow: 0x9ad0cf, mid: 0x5aa3b8, deep: 0x4f98b2, foam: 0xeef8f5, foamWide: 0.06 },

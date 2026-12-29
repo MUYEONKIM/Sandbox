@@ -106,6 +106,7 @@ function ground(p: LookPoint): number {
 export const market: HillLook = {
   ground,
   straightRoads: true,
+  street: { brick: false, kind: 'market' },
   bank: [0xcfc8b8, 0xbdb6a6, 0xa9a394],
   water: { shallow: 0x9ad0cf, mid: 0x5aa3b8, deep: 0x4f98b2, foam: 0xeef8f5, foamWide: 0.06 },
   cliff: {

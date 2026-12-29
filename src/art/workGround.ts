@@ -7,6 +7,7 @@ import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
 import { fieldAt, fieldPatternSteps, isField, screenStep } from './fieldPattern';
+import { cityGround, softCells } from './fieldCity';
 import { streetGround } from './fieldStreet';
 import { duneShade } from './duneSea';
 import { hueField } from './hueField';
@@ -1155,6 +1156,7 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
   const casts = data.outland?.dune ? yield* duneShade(data, hill, r) : null;
   const tent = data.outland?.dune?.tent;
   const walled = builtCells(data, size);
+  const soft = field && look?.street ? softCells(look.street) : null;
   const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean, back = 0) => {
     const h = hash2(sx, sy);
     const w = look!.slab ? 0 : wave.at(gx, gy);
@@ -1180,7 +1182,18 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
     if (ember) point.warm = Math.max(0, Math.min(1, ember.at(gx, gy) / 2));
     if (landShare) point.land = over ? 1 : landShare.at(gx, gy);
     if (plazas.length) point.court = plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
-    if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
+    if (walled) {
+      const own = walled[Math.floor(gx) + Math.floor(gy) * size];
+      point.built = own;
+      if (soft?.has(own)) {
+        // 흙과 풀이 만나는 자리는 칸 모서리를 따라 곧지 않게 이웃 칸의 바닥과 섞는다.
+        const at = fieldAt(sx, sy);
+        const x = Math.floor(gx + field!.rag[at] * 0.9);
+        const y = Math.floor(gy + field!.rag[fieldAt(sx + 97, sy + 61)] * 0.9);
+        const other = x < 0 || y < 0 || x >= size || y >= size ? own : walled[x + y * size];
+        if (soft.has(other)) point.built = other;
+      }
+    }
     if (hues) point.glow = hues.read(gx, gy, hue);
     if (casts) {
       point.cast = casts.read(gx, gy);
@@ -1190,7 +1203,8 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
       }
     }
     if (field && look!.street) {
-      const c = streetGround(field, point, look!.street, snow, back);
+      const street = look!.street;
+      const c = street.kind ? cityGround(street.kind, field, point, snow, back) : streetGround(field, point, street, snow, back);
       if (c >= 0) return c;
     }
     const c = look!.ground(point);
