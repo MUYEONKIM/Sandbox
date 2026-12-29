@@ -45,7 +45,11 @@ export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial)=>Machine
       const time=t*seconds;
       surroundings.update(time);
       for(const light of lights) light(time);
-      ride.frame(ride.motion(t));
+      const phase = ride.motion(t);
+      ride.frame(id === 'bump' ? phase + (kit.angle ?? 0) : phase);
+      if (kit.angle !== undefined && (id === 'carousel' || id === 'swing' || id === 'cups')) {
+        moving.rotation.y = Math.PI / 2 - phase - kit.angle;
+      }
       const bank=id==='swing'?.19*Math.sin(Math.PI*t)*kit.motion:0;
       const pitch=id==='ship'?-.1:id==='drop'?-.15:id==='swing'?-.09:id==='carousel'?-.17:-.16;
       kit.camera.rotation.set(kit.pitch+pitch,kit.yaw,bank,'YXZ');

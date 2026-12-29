@@ -1299,8 +1299,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     () => this.serverNow(),
     (id, at) => this.rideLight(id, at),
   );
-  /** 내가 탈것에 탄 때(서버 시각). 남에게 알리는 값이라 타는 동안 바뀌지 않는다. */
-  private rideStart = 0;
   /** 정류장과 탈것(2026-12-24 건물 틀, game/cityTransit.ts) */
   private readonly transit = new CityTransit({
     mapId: () => this.mapId,
@@ -1345,7 +1343,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     boarding: () => this.dropSeat(),
     boarded: () => {
-      this.rideStart = Math.round(this.serverNow());
       // 탈것 id, 탄 때, 자리 번호를 이동 알림 하나에 실어 한 번 보낸다. 타는 동안에는 더 보내지 않는다.
       this.session.sendMove(this.me.tile.x, this.me.tile.y, 0);
       this.myMate.arrived(this.transit.now?.id ?? null);
@@ -4449,6 +4446,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       night: () => this.dayPhase === 'evening' || this.dayPhase === 'dawn',
       above: DEPTH_DAYLIGHT + 0.25,
       top: () => {
+        if (this.transit.viewing) return;
         // 관람차 꼭대기: 도시 풍경을 잠깐 보여 주고 스스로 닫는다.
         const night = this.dayPhase === 'evening' || this.dayPhase === 'dawn';
         const views = ['s', 'w', 'n', 'e'].map((side) => `${import.meta.env.BASE_URL}sights/tw-${side}-${night ? 'night' : 'day'}.png`);
@@ -11522,8 +11520,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 지금 탄 탈것(이동 알림·접속 명단, 2026-12-26). 타지 않았으면 null */
   currentRide(): RideNote | null {
-    const now = this.transit.now;
-    return now && { ...now, start: this.rideStart };
+    return this.transit.now;
   }
 
   /** 데리고 다니는 사람(이동 알림·접속 명단, 2026-12-26). 없으면 null */

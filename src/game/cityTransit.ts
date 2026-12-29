@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { VIEW3D_ON } from '../view3d/on';
+import type { Options } from '../view3d';
 import { gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
 import type { Tile } from './world';
@@ -138,7 +140,25 @@ export interface TransitHost extends RideHost {
   maps(): readonly HillMapId[];
 }
 
+const fixed = () => 0;
+const turn = (seat: number) => seat * Math.PI / 4;
+const views: Partial<Record<string, { id: Options['id']; angle(seat: number): number }>> = {
+  'fair-wheel': { id: 'fair-wheel', angle: seat => seat * Math.PI / 6 },
+  'fair-carousel': { id: 'fair-carousel', angle: turn },
+  'fair-swing': { id: 'fair-swing', angle: turn },
+  'fair-cups': { id: 'fair-cups', angle: turn },
+  'fair-bump': { id: 'fair-bump', angle: turn },
+  'fair-coaster': { id: 'fair-coaster', angle: fixed },
+  'fair-train': { id: 'fair-train', angle: fixed },
+  'fair-flume': { id: 'fair-flume', angle: fixed },
+  'fair-swan': { id: 'fair-swan', angle: fixed },
+  'fair-ship': { id: 'fair-ship', angle: fixed },
+  'fair-drop': { id: 'fair-drop', angle: fixed },
+};
+
 interface Riding {
+  start: number;
+  origin?: Tile;
   ride: HillRide;
   view: RideView;
   /** 탄 때(performance.now). 탭이 숨었다 돌아와도 실제 시간으로 이어 가서 남의 화면과 어긋나지 않는다. */
@@ -147,6 +167,7 @@ interface Riding {
 
 /** 타고 이만큼(ms) 지나야 내릴 수 있다. 타려고 누른 F가 이어져 바로 내리지 않게 한다. */
 const OFF_AFTER_MS = 800;
+const OPEN_AFTER_MS = 600;
 /** 내린 뒤 이만큼(ms)은 다시 타지 않는다. 내리려고 두 번 누른 F가 다시 태우지 않게 한다. */
 const AGAIN_AFTER_MS = 600;
 /** 정류장 표지판 그림에서 누르기를 받는 폭의 절반과 높이(px) */
@@ -157,7 +178,7 @@ export class CityTransit {
   private stops: readonly HillStop[] = [];
   private rides: readonly HillRide[] = [];
   private riding: Riding | null = null;
-  private inside?: { close(): void };
+  private inside?: { close(): void; readonly isOpen?: boolean };
   private warmed = false;
   /** 마지막으로 내린 때(performance.now) */
   private offAt = -AGAIN_AFTER_MS;
@@ -218,7 +239,7 @@ export class CityTransit {
 
   /** 지금 내릴 수 있는지 */
   get canGetOff() {
-    return this.riding !== null && performance.now() - this.riding.since >= OFF_AFTER_MS;
+    return this.riding !== null && performance.now() - this.riding.since >= (this.riding.origin ? OPEN_AFTER_MS : OFF_AFTER_MS);
   }
 
   /** 타다가 내린다. 탄 칸으로 돌아온다(서버의 내 자리가 그 칸이다). */
@@ -226,7 +247,7 @@ export class CityTransit {
     if (!this.riding || !this.canGetOff) return;
     const [x, y] = this.riding.ride.stand;
     this.closeView();
-    this.host.getOff({ x, y });
+    this.host.getOff(this.riding.origin ?? { x, y });
   }
 
   /** 이 칸에서 F로 쓸 정류장이나 타는 곳에서 가장 가까운 칸(없으면 undefined). GameScene이 사람과의 거리와 견준다. */
@@ -273,6 +294,10 @@ export class CityTransit {
     });
   }
 
+  get viewing() {
+    return this.inside?.isOpen === true;
+  }
+
   closeView() {
     this.inside?.close();
     this.inside = undefined;
@@ -288,7 +313,7 @@ export class CityTransit {
     const tile = this.host.here();
     if (this.stopBeside(tile)) return '정류장 이용';
     const ride = this.rideBeside(tile) ?? this.boardBeside(tile);
-    if (import.meta.env.DEV && !this.warmed && ride && 'id' in ride && ride.id === 'fair-wheel') {
+    if (VIEW3D_ON && !this.warmed && ride && 'id' in ride && ride.id === 'fair-wheel') {
       this.warmed = true;
       void import('../view3d').then(m => m.preloadView3D('fair-wheel')).catch(() => {});
     }
@@ -389,27 +414,32 @@ export class CityTransit {
     this.host.boarding();
     markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
-    this.riding = { ride, view, since: performance.now() };
+    const scene = VIEW3D_ON && this.host.mapId() === 'fairgate' ? views[ride.id] : undefined;
+    const riding = this.riding = {
+      ride, view, since: performance.now(), start: Math.round(this.host.serverNow()),
+      origin: scene ? { ...this.host.here() } : undefined,
+    };
     view.place(0);
     this.host.follow(view.car);
     this.host.boarded();
-    if (import.meta.env.DEV && ride.id === 'fair-wheel') {
-      const riding = this.riding;
-      const angle = ((this.host.serverNow() % ride.ms) / ride.ms + view.n / 12) * 2 * Math.PI;
-      void import('../view3d').then(({openView3D, daylight}) => {
-        if (riding !== this.riding) return;
+    if (!scene) return;
+    const timer = window.setTimeout(() => {
+      void import('../view3d').then(({ openView3D, daylight }) => {
+        if (this.inside !== pending || this.riding !== riding || performance.now() - riding.since >= ride.ms) return;
         this.inside = openView3D({
-          root: this.host.root(), id: 'fair-wheel', since: riding.since, ms: ride.ms, angle,
+          root: this.host.root(), id: scene.id, since: riding.since, ms: ride.ms,
+          start: riding.start, seat: view.n, angle: scene.angle(view.n),
           ...daylight(), cover: on => this.host.cover(on), onLeave: () => this.getOff(),
         });
       }).catch(() => {});
-    }
+    }, OPEN_AFTER_MS);
+    const pending = this.inside = { close: () => window.clearTimeout(timer) };
   }
 
   /** 지금 탄 것과 탄 시간(남에게 알리는 값). 타지 않았으면 null */
-  get now(): { id: string; n: number; age: number } | null {
+  get now(): { id: string; n: number; start: number; age: number } | null {
     const riding = this.riding;
-    return riding && { id: riding.ride.id, n: riding.view.n, age: Math.round(performance.now() - riding.since) };
+    return riding && { id: riding.ride.id, n: riding.view.n, start: riding.start, age: Math.round(performance.now() - riding.since) };
   }
 
   /** 지금 탄 탈것의 그림(화면을 돌리는 동안 함께 옮긴다) */
@@ -441,6 +471,6 @@ export class CityTransit {
     experience(riding.ride.id);
     const at = { x: to.at[0], y: to.at[1] };
     if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
-    else this.host.land(at);
+    else this.host.land(riding.origin ?? at);
   }
 }

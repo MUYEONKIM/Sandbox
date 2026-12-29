@@ -4,6 +4,8 @@ import { kstHour, phaseOf, type DayPhase } from '../game/daylight';
 export interface Options {
   root: HTMLElement;
   id: keyof typeof scenes;
+  start?: number;
+  seat?: number;
   angle?: number;
   ready?(): void;
   failed?(): void;
