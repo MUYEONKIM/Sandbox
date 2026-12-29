@@ -88,7 +88,7 @@ export function build(kit: Kit) {
     const hammer = new Mesh(block, hammerMat);
     hammer.scale.set(0.18, 0.14, 0.31);
     hammer.position.set(x, 0.56, -0.84);
-    b(brass, x, 0.27, -1.42, 0.034, 0.039, 2.21);
+    b(brass, x, 0.93, -1.72, 0.025, 0.032, 1.92);
     b(wood, x, 0.39, -0.99, 0.09, 0.12, 0.85);
     scene.add(key, hammer);
     targets.push(key);
@@ -148,6 +148,7 @@ export function build(kit: Kit) {
     held.set(id, n);
     if (voices.has(n)) return;
     voices.set(n, strike(n));
+    keys.get(n)!.hammer.userData.age = 0;
     if (++played === ENOUGH) kitArts(kit)?.done?.();
     if (songs[song][1][index] === n) {
       if (++index === songs[song][1].length) {
@@ -167,7 +168,7 @@ export function build(kit: Kit) {
     const down = e.type === 'pointerdown';
     if (!down && !fingers.has(e.pointerId)) return;
     ray.setFromCamera(new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
-    const key = ray.intersectObjects(targets, false).find(hit=>hit.object.visible)?.object;
+    const key = ray.intersectObjects(targets, false).find((hit) => hit.object.visible)?.object;
     if (!key && !fingers.has(e.pointerId)) {
       if (down && ray.intersectObject(score, false).length) {
         index = 0;
@@ -179,7 +180,7 @@ export function build(kit: Kit) {
     }
     e.stopImmediatePropagation();
     if (down) {
-      if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
       fingers.add(e.pointerId);
     }
     if (key) hit('p' + e.pointerId, key.userData.note);
@@ -221,7 +222,7 @@ export function build(kit: Kit) {
       kit.yaw = Math.max(-0.698, Math.min(0.698, kit.yaw));
       kit.pitch = Math.max(-0.23, Math.min(0.38, kit.pitch));
       camera.position.set(small ? (page ? 1.2 : -1.2) : 0, small ? 11.3 : 5.65, small ? 16.5 : 8.14);
-      camera.rotation.x = kit.pitch - 0.61;
+      camera.rotation.set(kit.pitch - 0.61, kit.yaw, 0, 'YXZ');
       score.position.x = camera.position.x;
       score.scale.setScalar(small ? 1.16 : 0.93);
       reflection.position.x = 1.68 + kit.yaw * 1.8;
@@ -232,8 +233,11 @@ export function build(kit: Kit) {
         const press = voices.has(n);
         key.visible = !small || (page ? n >= 67 : n <= 72);
         key.position.y += ((press ? base - 0.095 : base) - key.position.y) * Math.min(1, dt * 28);
-        hammer.rotation.x = press ? -0.76 : 0;
-        hammer.position.y = press ? 0.88 : 0.56;
+        const age = hammer.userData.age ?? 1;
+        if (age < 1) hammer.userData.age = age + dt;
+        const swing = Math.max(0, 1 - Math.abs(age - 0.055) / (age < 0.055 ? 0.055 : 0.135));
+        hammer.rotation.x = -0.45 * swing;
+        hammer.position.y = 0.56 + 0.27 * swing;
         key.material.emissive
           .copy(lit)
           .multiplyScalar(songs[song][1][index] === n ? 0.96 + 0.26 * Math.sin(performance.now() * 0.006) : press ? 0.38 : 0);

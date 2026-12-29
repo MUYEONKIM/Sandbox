@@ -125,6 +125,10 @@ export interface PlayHost {
   riding(): boolean;
   /** 극장이 쓰는 것: 앉아 있는지, 본 하트 장면 다시 보기(아무것도 바꾸지 않는다) */
   seated(): boolean;
+  standUp(): void;
+  coverArts(on: boolean): void;
+  now(): number;
+  people(): { x: number; y: number; image: HTMLCanvasElement }[];
   replay(npc: string, seq: number): void;
   /** 음식을 사 먹는 가게의 차림표를 연다 */
   stall(id: StallId): void;
@@ -255,6 +259,20 @@ export class Plays {
     );
   }
 
+  pianoKey() {
+    const spot = this.beside(this.host.here());
+    if (spot?.kind !== 'piano' || this.host.seated()) return false;
+    this.open(spot);
+    return true;
+  }
+
+  artsNear() {
+    const t = this.host.here();
+    return this.list.find(
+      (s) => (s.kind === 'piano' || s.kind === 'replay') && s.cells.some(([x, y]) => Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= 2),
+    )?.kind;
+  }
+
   /** 앉은 채로 누른 F: 극장 의자나 음식 가게 가까이의 자리에 앉아 있으면 연다(일어나기보다 먼저 본다). 서 있어도 음식 가게를 바라보면 옆 벤치보다 먼저다. 받았으면 true */
   seatKey() {
     const spot = this.seatSpot();
@@ -341,7 +359,7 @@ export class Plays {
       });
     // 극장: 의자에 앉은 채 무대를 누르면 연다. 앉지 않았으면 받지 않는다(의자 누르기는 앉기가 받는다).
     const show = this.list.find((s) => s.kind === 'replay');
-    if (show) {
+    if (show && (!import.meta.env.DEV || this.host.seated())) {
       if (this.beside(this.host.here()) !== show || !show.touch?.some(([x, y]) => x === cell.x && y === cell.y)) return false;
       this.open(show);
       return true;
@@ -360,7 +378,7 @@ export class Plays {
         distance = d;
       }
     }
-    const spot = picked ?? this.list.find((s) => (!s.inspect || !Number.isFinite(wx)) && (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s) || this.inGate(s, wx, wy)));
+    const spot = picked ?? this.list.find((s) => s.kind !== 'replay' && (!s.inspect || !Number.isFinite(wx)) && (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s) || this.inGate(s, wx, wy)));
     if (!spot) return false;
     const near = this.beside(this.host.here());
     // 나란한 포장마차 둘처럼 같은 가게의 다른 칸을 눌러도 바로 연다.
@@ -425,7 +443,37 @@ export class Plays {
     this.opening = true;
     const ctx: PlayContext = { root: this.host.root(), spot, host: this.host, done: () => experience(spot.id) };
     const here = this.list;
-    void load(spot.kind as Exclude<PlayKind, 'stall' | 'camp' | 'nook'>)
+    const startWindow = load(spot.kind as Exclude<PlayKind, 'stall' | 'camp' | 'nook'>);
+    if (import.meta.env.DEV && (spot.kind === 'piano' || spot.kind === 'replay')) {
+      const tile = this.host.here();
+      void Promise.all([startWindow, import('../view3d/artsVisit')])
+        .then(([start, { visit }]) => {
+          if (this.list !== here || (spot.kind === 'replay' && !this.host.seated())) return;
+          const theater = spot.kind === 'replay';
+          this.current = visit(
+            ctx.root,
+            theater ? 'theater' : 'piano',
+            {
+              x: tile.x - 15,
+              y: tile.y - 15,
+              done: ctx.done,
+              now: this.host.now,
+              people: this.host.people,
+              upright: spot.arg === 1,
+            },
+            this.host.coverArts,
+            () => start(ctx),
+            theater ? this.host.standUp : undefined,
+          );
+        })
+        .catch(async () => {
+          const start = await startWindow;
+          if (this.list === here) this.current = start(ctx);
+        })
+        .finally(() => (this.opening = false));
+      return;
+    }
+    void startWindow
       .then((start) => {
         // 읽는 사이에 맵을 옮겼으면 열지 않는다.
         if (this.list === here) this.current = start(ctx);

@@ -40,6 +40,7 @@ export interface SightHost {
   walkTo(tile: Tile): void;
   sign(name: string, x: number, y: number, up: number): void;
   night(): boolean;
+  cover(on: boolean): void;
   root(): HTMLElement;
 }
 
@@ -123,7 +124,24 @@ export class Sights {
 
   private open(sight: Sight) {
     const night = this.host.night();
-    this.shown = openPictures(this.host.root(), sight.name, sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`), sight.start ?? 0, sight.titles);
+    const flat = () =>
+      openPictures(
+        this.host.root(),
+        sight.name,
+        sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`),
+        sight.start ?? 0,
+        sight.titles,
+      );
+    if (import.meta.env.DEV && sight.id.startsWith('arts-gallery-')) {
+      const here = this.list;
+      void import('../view3d/artsVisit')
+        .then(({ visit }) => {
+          if (this.list === here) this.shown = visit(this.host.root(), 'gallery', { work: sight.start }, this.host.cover, flat);
+        })
+        .catch(() => {
+          if (this.list === here) this.shown = flat();
+        });
+    } else this.shown = flat();
     experience(sight.id);
   }
 }
