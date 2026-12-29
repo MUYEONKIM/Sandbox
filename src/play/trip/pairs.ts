@@ -14,6 +14,8 @@ export const PAIRS: Record<string, { two: [string, string]; eyes: [[number, numb
   lull: { two: ['doctor', 'stargazer'], eyes: [[0.3, 0.188], [0.612, 0.184]] },
   kettle: { two: ['stargazer', 'barista'], eyes: [[0.419, 0.178], [0.681, 0.22]] },
 };
+/** 띠의 높이에서 두 눈이 놓이는 자리(위에서부터의 비율). 모자가 끝만 걸리지 않게 사람마다 옮긴다: 요리사는 모자를 띠 밖으로 빼고, 바리스타와 탐험가는 모자가 보이게 내린다 */
+const EYE_AT: Record<string, number> = { chef: 0.2, barista: 0.6, explorer: 0.5 };
 /** 그 짝의 그림. 표에 없는 짝이면 없다 */
 export const pairArt = (id: string) => (Object.hasOwn(PAIRS, id) ? `pair-${id}` : null);
 /** 매듭: 두 가닥이 엇갈려 묶인 모양. 색은 글씨 색을 따른다 */
@@ -26,9 +28,12 @@ export const seamHtml = (need: number, name: string) =>
  * says는 그림에서 왼쪽 사람과 오른쪽 사람의 한마디. 비면 자리도 없다
  */
 export function clashHtml(id: string, name: string, art: string, says: readonly string[]) {
-  const { eyes } = PAIRS[id];
-  const band = (k: 0 | 1) => `<div class="side s${k}"><div class="strip">${ink('wide', k, `--c:var(--${k ? 'clot' : 'ink'})`)}<i class="eyes" style="background-image:url(${art});--ex:${eyes[k][0]};--ey:${eyes[k][1]}"></i></div></div>`;
-  return `<div class="clash">${ink('wide', 0, '', 'bed b0')}${ink('wide', 1, '--c:var(--clot)', 'bed b1')}${band(0)}${band(1)}<div class="both"><img src="${art}" alt="" draggable="false"></div>${ink('splat', 0, '--c:var(--ink)', 'burst')}${ink('splat', 2, '--c:var(--blood)', 'burst u1')}${ink('wide', 0, '', 'under')}<b class="title">${name}</b>${says.map((t, k) => (t ? `<p class="says by${k}">${ink('stroke', k * 2 + 1)}<span>${t}</span></p>` : '')).join('')}</div>`;
+  const { two, eyes } = PAIRS[id];
+  const side = (k: 0 | 1, in1: string) => `<div class="side s${k}"><div class="strip">${in1}</div></div>`;
+  const band = (k: 0 | 1) => side(k, ink('wide', k, `--c:var(--${k ? 'clot' : 'ink'})`));
+  const look = (k: 0 | 1) => side(k, `<i class="eyes" style="background-image:url(${art});--ex:${eyes[k][0]};--ey:${eyes[k][1]};--at:${EYE_AT[two[k]] ?? 0.43}"></i>`);
+  // 얼룩은 띠의 위, 얼굴의 아래에 놓는다
+  return `<div class="clash">${ink('wide', 0, '', 'bed b0')}${ink('wide', 1, '--c:var(--clot)', 'bed b1')}${band(0)}${band(1)}${ink('splat', 0, '--c:var(--ink)', 'burst')}${ink('splat', 2, '--c:var(--blood)', 'burst u1')}${look(0)}${look(1)}<div class="both"><img src="${art}" alt="" draggable="false"></div>${ink('wide', 0, '', 'under')}<b class="title">${name}</b>${says.map((t, k) => (t ? `<p class="says by${k}">${ink('stroke', k * 2 + 1)}<span>${t}</span></p>` : '')).join('')}</div>`;
 }
 /** 부딪칠 때까지와, 그림이 서 있는 동안(ms). pair.css의 때와 같다 */
 export const MEET_MS = 240;
