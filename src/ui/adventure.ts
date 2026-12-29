@@ -51,7 +51,7 @@ const FAIL: Record<string, string> = {
   'item locked': '아직 상점에 나오지 않은 물건입니다.',
   'slot locked': '보스를 더 잡아야 칸이 열립니다.',
   'one of a kind': '같은 종류의 장신구는 하나만 낄 수 있습니다.',
-  'not at the gate': '시작마을의 모험하기 포탈에서만 할 수 있습니다.',
+  'not at the gate': '시작마을의 예전 모험 포탈에서만 할 수 있습니다.',
   'in run': '모험 중에는 할 수 없습니다.',
   'no run': '모험 중이 아닙니다.',
   'no monster': '여기에는 몬스터가 없습니다.',

@@ -313,6 +313,8 @@ import {
   isDungeon,
   isIndoor,
   ADVENTURE_GATE_MAP,
+  OLD_ADVENTURE_PORTAL,
+  setCampStands,
   type AdventureMapId,
   type Area,
   type DungeonId,
@@ -3411,6 +3413,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.sights.enter(id);
     if (isLandmarkRoom(id)) void this.enterEvents(id);
     this.plays.enter(id);
+    // 모험 맵에서 새로고침한 화면도 돌아올 때 야영지의 포탈 앞에 서게 어느 맵에서든 묻는다(답은 한 번만 받아 둔다).
+    void tripOn().then((on) => on && setCampStands());
     if (id === 'plains') void this.raiseTripGate();
     if (isPlainMap(id)) void this.readyPlain().then((plain) => plain.enter(), () => undefined);
     if (isRunMap(id)) void this.readyRoad().then((road) => road.enter(), () => undefined);
@@ -3514,7 +3518,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       .setVisible(!this.uiHidden);
     const tag = `portal-${portal.to}-${portal.x}-${portal.y}`;
     // 길 끝 표지가 있는 포탈은 그 이름표가 대신한다(waySigns.ts).
-    const signed = wayEnds(this.mapId).some((end) => end.to === portal.to);
+    const signed = !portal.old && wayEnds(this.mapId).some((end) => end.to === portal.to);
     this.tags.add(tag, portal.adventure === 'zone' || portal.quiet || signed ? '' : `→ ${portalName(portal)}`, 'portal');
     if (signed) this.tags.setHidden(tag, true);
     if (portal.adventure === 'zone') this.paintZonePortal(tag, portal);
@@ -6243,6 +6247,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const portal = wasMoving ? this.world.crossingAt(this.me.tile.x, this.me.tile.y) : undefined;
     if (portal) {
       if (portal.to === 'dungeon') this.dungeonWindow.open();
+      // 야영지가 섰으면 길 끝의 '모험하기'는 동료 원정이고, 예전 모험은 야영지의 포탈(portal.old)이다.
+      else if (portal.to === 'adventure' && !portal.old && this.campGate?.world === this.world) this.campGate.open();
       else if (portal.to === 'adventure') void this.adventureWindow.open();
       else if (portal.to === 'fame') void this.fame.open();
       else if (portal.to === 'board') this.board.open();
@@ -8650,8 +8656,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         .finally(() => (coming = false));
     };
     for (const spot of camp.CAMP_SPOTS) this.plays.add({ ...spot, run });
+    this.campGate = { world, open: run };
+    world.setPortals([...world.portals, OLD_ADVENTURE_PORTAL]);
+    const old = this.addPortalSprite(OLD_ADVENTURE_PORTAL);
+    this.portalSprites.push(old);
+    this.keepClear.add(old.image);
     if (viewTurn() === 3) this.keepViewClear();
   }
+
+  /** 야영지가 선 시작마을과 그 돌문을 여는 일. 길 끝의 '모험하기' 포탈도 이것을 부른다 */
+  private campGate: { world: World; open: () => void } | null = null;
 
   // ───────── 평원 여정(2026-12-27, plainTrip.ts) ─────────
 
