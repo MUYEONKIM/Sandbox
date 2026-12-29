@@ -81,3 +81,10 @@
 #hud:has(.lm-incident) .act-tale {
   z-index: 16;
 }
+
+/* 좁은 화면에서는 채팅 띄우기가 띠 위에 선다 */
+@media (max-width: 620px) {
+  #hud.phone-menu:has(> .act-tale) .pm-flash {
+    bottom: calc(var(--bar-top) + 164px);
+  }
+}

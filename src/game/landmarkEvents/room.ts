@@ -666,7 +666,7 @@ export class EventRoom {
         if (event === 10 || event === 14) this.actions = this.actions.filter(item => item !== a);
         if (event === 4 || event === 10 || event === 14) {
           this.relayout();
-          if (event !== 4 && this.cues[event]) this.flash(a);
+          if (event !== 4) this.flash(a);
         }
       });
     };
@@ -703,7 +703,6 @@ export class EventRoom {
         sound.play(i ? 'strike_wood' : 'switch_on');
         if (!i && this.site === 'wreck' && event === 10)
           this.illuminate(this.actions.find(spot=>spot.event===3) ?? a);
-        else if (!this.cues[event]) this.flash(a);
         this.spotlight(a);
         finish();
       });

@@ -296,7 +296,7 @@ export class Plays {
       const mid = (i: 0 | 1) => (Math.min(...cells.map((c) => c[i])) + Math.max(...cells.map((c) => c[i]))) / 2;
       const [x, y] = [mid(0), mid(1)];
       const ground = this.host.lift(Math.floor(x), Math.floor(y));
-      const up = s.inspect ? gridToWorld(x + 0.5, y + 0.5).y - s.inspect.top : ground + (s.name ? this.signUpOf(s) + 14 : 44);
+      const up = s.inspect ? gridToWorld(x + 0.5, y + 0.5).y - s.inspect.top : ground + (s.name ? this.signUpOf(s) + 14 : s.id === 'run-pack' ? 28 : 44);
       list.set(id, { id, x, y, lift: up, seen: s.kind === 'nook' || ONCE.test(s.id) ? false : undefined, press: () => this.pressMark(s) });
     }
     return [...list.values()];
