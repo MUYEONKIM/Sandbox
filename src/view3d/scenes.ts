@@ -29,4 +29,6 @@ export const scenes = {
   'fair-bump': () => import('./scenes/fair-bump'),
   'fair-train': () => import('./scenes/fair-train'),
   telescope: () => import('./scenes/telescope'),
+  'hill-wind': () => import('./scenes/hill-wind'),
+  'hill-cliff': () => import('./scenes/hill-cliff'),
 } satisfies Record<string, () => Promise<SceneModule>>;
