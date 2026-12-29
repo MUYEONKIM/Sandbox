@@ -4623,9 +4623,30 @@ function loadImage(name: string) {
   });
 }
 
-export async function loadSprites() {
-  await Promise.all(NAMES.filter((name) => !skipped(name)).map(loadImage));
+/** 접속할 때 처음 읽는 그림들. */
+const firstSprites = () => NAMES.filter((name) => !skipped(name));
+
+/** 못 읽은 그림을 다시 읽는 횟수. 사이는 1초, 2초, 3초로 늘린다(제가 정한 것). */
+const FIRST_TRIES = 5;
+
+async function readFirst() {
+  for (let tries = 1; ; tries++) {
+    const failed = (await Promise.allSettled(firstSprites().filter((name) => !images.has(name)).map((name) => loadImage(name)))).find((t) => t.status === 'rejected');
+    if (!failed) return;
+    if (tries === FIRST_TRIES) throw failed.reason;
+    await new Promise((r) => setTimeout(r, tries * 1000));
+  }
 }
+
+/** 처음 읽는 그림을 모두 읽는다. 로그인 창에서 먼저 부르고, 들어갈 때 다시 불러 끝나기를 기다린다. */
+export function loadSprites() {
+  first ??= readFirst().catch((error) => {
+    first = null;
+    throw error;
+  });
+  return first;
+}
+let first: Promise<void> | null = null;
 
 /** 처음에 읽지 않은 것이 섞여 있을 수 있는 이름들을 모두 쓸 수 있게 한다(눈이 깊은 맵에 들어갈 때, GameScene bakeAhead). 못 읽은 것은 잠시 뒤 다시 읽는다. */
 export async function ensureSprites(names: readonly SpriteName[]): Promise<void> {

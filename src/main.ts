@@ -893,6 +893,16 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
   return panel;
 }
 
+/** 처음 읽는 그림은 누가 들어오든 같아서 기다리지 않고 먼저 읽는다. 못 읽은 것은 들어갈 때 loadSprites가 알린다. */
+const prepareSprites = () => void loadSprites().catch(() => undefined);
+
+/** 로그인 창. 창이 그려진 다음에 그림을 읽기 시작한다. */
+function signInFirst() {
+  const signedIn = showLogin(document.body);
+  requestAnimationFrame(() => setTimeout(prepareSprites));
+  return signedIn;
+}
+
 async function main() {
   if (!isConfigured) {
     document.getElementById('game')!.textContent = '서버 설정이 없어 게임을 시작할 수 없습니다.';
@@ -909,12 +919,13 @@ async function main() {
     },
     { capture: true, passive: true },
   );
-  const user = (await currentUser()) ?? (await showLogin(document.body));
+  const user = (await currentUser()) ?? (await signInFirst());
+  prepareSprites();
   let profile = await loadProfile(user.id);
   if (!profile) {
     // 삭제된 계정의 세션이 남아 있으면 다시 로그인하게 한다.
     await signOut();
-    profile = await loadProfile((await showLogin(document.body)).id);
+    profile = await loadProfile((await signInFirst()).id);
   }
   if (profile) {
     const myId = profile.id;
