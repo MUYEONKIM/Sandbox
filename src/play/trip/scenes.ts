@@ -1,5 +1,6 @@
 import { FEEL, type Tier } from './feel';
 import { forkLooks, type ForkOf } from './forkScenes';
+import { PAIR_CAST, PAIR_GAP, pairScenes, type PairCast } from './pairScenes';
 import type { Art, Spark, Vfx } from './vfx';
 
 /**
@@ -15,10 +16,10 @@ export interface Box {
 /** 기술을 쓴 때부터 첫 터짐까지(ms) */
 export const CAST: Record<string, number> = {
   cut: 90, flurry: 230, stand: 120, pour: 170, shot: 200, cup: 260, hammer: 170, forge: 420, anvil: 200, point: 170, dose: 340, aid: 220,
-  ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220, bloom: 120, lantern: 160,
+  ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220, bloom: 120, lantern: 160, ...PAIR_CAST,
 };
 /** 여러 번 때리는 기술에서 다음 터짐까지 */
-export const GAP: Record<string, number> = { flurry: 130, meteor: 120, pick: 130, flame: 90, gale: 70 };
+export const GAP: Record<string, number> = { flurry: 130, meteor: 120, pick: 130, flame: 90, gale: 70, ...PAIR_GAP };
 /** 기술과 적의 공격의 크기(배, 2026-12-29): 적과 배경이 보이게 조금 작게 그린다. 화면을 덮던 기술은 더 줄인다 */
 const SLIM_ONE = 0.84;
 const SLIM_FOE = 0.86;
@@ -740,8 +741,13 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     put('shield', hue, { x: b.x, y: b.y, w, h: w * 1.15, ms: 460, wait, grow: [1.35, 1], fade: [0.12, 0.5], dry: 0.4, cover: 0.8 });
   }
 
-  /** 판마다 고른 기술의 갈래(forkScenes.ts) */
-  const forked = forkLooks({ view, slim: () => slim, put, size, footOf, shade, spray, drift, gather, arc, boom, wave, smoke, flare, fire, beam, line, casts, hits, helps }, { SILVER, CREAM, COFFEE, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, LEAF, DEEP, DUSK, SOIL });
+  /** 판마다 고른 기술의 갈래(forkScenes.ts)와 둘이 함께 쓰는 필살기(pairScenes.ts) */
+  const brush = { view, slim: () => slim, put, size, footOf, shade, spray, drift, gather, arc, boom, wave, smoke, flare, fire, beam, line, casts, hits, helps };
+  const paired = pairScenes(brush, { SILVER, CREAM, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, DEEP, DUSK });
+  Object.assign(casts, paired.casts);
+  Object.assign(hits, paired.hits);
+  Object.assign(helps, paired.helps);
+  const forked = forkLooks(brush, { SILVER, CREAM, COFFEE, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, LEAF, DEEP, DUSK, SOIL });
   /** 갈래의 크기와 색으로 그린다. 큰 강화는 조금 크다 */
   function inFork(id: string, f: ForkOf | undefined, draw: () => void) {
     slim = (SLIM[id] ?? SLIM_ONE) * (f?.fine ? 1.05 : 1);
@@ -5138,6 +5144,10 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     wilted(b: Box) {
       smoke(SOOT, b.x, b.y + b.h * 0.2, Math.max(150, b.w * 1.3), { ms: 760, a: 0.7, cover: 1, vy: -40 });
       drift(14, [LEAF5, LEAF1], MAPLE, b, { art: 'chips', vy: [-40, 130], vx: [-90, 90], big: [20, 44], ms: [620, 1050], spin: 220, late: 160 });
+    },
+    /** 둘이 함께 쓰기 직전에: 두 사람과 우리 셋의 칸 */
+    together(at: PairCast) {
+      paired.of(at);
     },
     /** fork는 이 기술에 고른 갈래 */
     cast(id: string, c: Box, t: Box[], fork?: ForkOf) {

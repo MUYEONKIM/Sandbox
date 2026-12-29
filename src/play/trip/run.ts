@@ -294,7 +294,7 @@ export class TripRun {
     if (p && (foe.dmg || full)) return tripBlow(this.rules, this.state!, foe, p);
     return foe.dmg || full ? (this.state ? tripPower(this.rules, this.state, foe) : foe.dmg) : 0;
   }
-  line(who: string, slot: 'cry' | 'boss' | 'won' | 'lost' | 'again') {
+  line(who: string, slot: 'cry' | 'boss' | 'won' | 'lost' | 'again' | `pair_${string}`) {
     const lines = this.words.lines[who];
     const list = (slot === 'boss' && this.region ? lines?.[`boss_${this.region}`] : undefined) ?? lines?.[slot] ?? [];
     return list[Math.floor(Math.random() * list.length)] ?? '';

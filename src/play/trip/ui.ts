@@ -5,6 +5,7 @@ import { extras, fightScreen, type FightScreen } from './fight';
 import { ink, INK_ART } from './ink';
 import { moreOf, warmVfx } from './vfx';
 import { COMMANDS, commandsOf, GLYPH, load, src, tripKit } from './kit';
+import { pairArt } from './pairs';
 import type { TripRun } from './run';
 
 /**
@@ -228,6 +229,9 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     await Promise.all([...new Set(R.fight!.foes.map((f) => `foe-${f.kind}`)), options.back ?? placeBack(s.step), ...extras(R), 'ink-fx', ...INK_ART, ...s.party.map((p) => p.id)].map(load));
     await show;
     for (const p of s.party) void load(`${p.id}-great`);
+    // 둘의 그림은 열린 짝을 데려온 판에서만, 한가할 때 받는다
+    const both = R.rules.pair && pairArt(R.rules.pair.id);
+    if (both) (window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1200)))(() => !dead && void load(both), { timeout: 5000 });
   }
 
   // ── 이야기 ──
