@@ -1,6 +1,8 @@
 import { assetUrl } from '../assetUrl';
 import type { NpcTalkPortrait } from '../ui/npcTalk';
 import { isHillNpc } from './hillNpcs';
+import { sceneArt } from './sceneArt';
+import { TRIP_ART } from '../play/trip/art';
 
 /**
  * 대화창 얼굴 일러스트(2026-12-20 사용자 "마을 npc들 대화 얼굴 일러스트. 고퀄리티 일러스트로 바꿔줘. 잘생기고 예쁜 모습으로",
@@ -31,7 +33,7 @@ function moodSheet(id: string) {
   let sheet = moodSheets.get(id);
   if (!sheet) {
     const image = new Image();
-    image.src = assetUrl(`sprites/npc-talk/mood/${id}.webp`);
+    image.src = assetUrl(`sprites/${id}.webp`);
     sheet = image.decode().then(
       () => image,
       () => {
@@ -46,11 +48,22 @@ function moodSheet(id: string) {
 
 /** 그 NPC(서버 id)의 일러스트를 읽는다. 그림이 없는 NPC면 undefined */
 export function npcPortrait(id: string): NpcTalkPortrait | undefined {
-  if (!PORTRAITS.has(id) && !isHillNpc(id)) return undefined;
+  if (!PORTRAITS.has(id) && !isHillNpc(id) && !sceneArt.has(`npc-talk/${id}`)) return undefined;
+  const sheet = `npc-talk/mood/${id}`;
+  return portrait(`npc-talk/${id}`, sceneArt.has(sheet) ? sheet : undefined);
+}
+
+/** 쉼터에서 쓰는 동료 그림과 표정. 마을에만 그림이 있는 사람은 그쪽에서 읽는다. */
+export function storyPortrait(id: string): NpcTalkPortrait | undefined {
+  if (TRIP_ART.undrawn.includes(id) || !(TRIP_ART.crew.includes(id) || TRIP_ART.folk.includes(id))) return npcPortrait(id);
+  return portrait(`trip/${id}`, `trip/mood-${id}`);
+}
+
+function portrait(id: string, sheet?: string) {
   const known = entries.get(id);
   if (known) return known;
   const image = new Image();
-  image.src = assetUrl(`sprites/npc-talk/${id}.webp`);
+  image.src = assetUrl(`sprites/${id}.webp`);
   const entry: Entry = {
     image: null,
     // 미리 풀어 두어 창에 넣을 때 멈추지 않게 한다
@@ -61,7 +74,7 @@ export function npcPortrait(id: string): NpcTalkPortrait | undefined {
         return null;
       },
     ),
-    moods: () => moodSheet(id),
+    moods: sheet ? () => moodSheet(sheet) : undefined,
   };
   entries.set(id, entry);
   return entry;

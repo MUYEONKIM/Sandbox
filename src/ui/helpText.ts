@@ -746,6 +746,34 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon', volcano: 'crossVolcano' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
+/** 네 기술로 떠난 판에서 달라지는 줄. 앞머리가 같은 줄을 바꾸고, 새 줄은 명령 뒤에 놓는다 */
+const FOUR: Readonly<Record<string, readonly string[]>> = {
+  '명령:': [
+    '명령: 얼굴을 눌러 사람을 고르고 기술 넷 가운데 하나를 누릅니다. 한 사람이 움직이면 다음 사람으로 넘어가고, 셋이 다 움직이면 차례가 끝납니다. 적은 눌러서 고릅니다.',
+    '필살기: 기술을 한 번 쓸 때마다 얼굴이 차오릅니다. 다 찬 얼굴을 고르고 한 번 더 누르면 필살기를 씁니다. 싸움이 끝나면 비워집니다.',
+    '도발은 한 사람을 노린 공격을 대신 받습니다. 반격은 맞은 뒤 되돌려 때립니다. 부른 것은 차례가 끝날 때 때립니다. 미루기는 적의 공격을 한 차례 늦추고, 큰 공격은 늦추지 못합니다.',
+    '덧그리기는 직전에 다른 사람이 준 피해에 표시된 비율을 곱한 만큼 피해를 줍니다. 일으키기는 한 싸움에 한 번, 쓰러진 동료 한 사람을 일으킵니다.',
+  ],
+  '자판:': ['자판: 1, 2, 3, 4는 기술, 5는 필살기, 6은 아이템, Tab은 다음 사람, 왼쪽과 오른쪽 화살표는 상대 고르기, Space는 차례 마치기입니다.'],
+  '전투에서 이기거나 상자를 열면': [
+    '전투에서 이기거나 상자를 열면 셋 가운데 하나를 챙깁니다. 챙긴 것은 그 판이 끝날 때까지 듣습니다.',
+    '장비: 전투나 상자에서 장비가 떨어질 때가 있습니다. 다가가면 줍고, 두고 떠나도 짐에 들어옵니다. 판이 끝나도 남습니다.',
+  ],
+};
+let four = false;
+/** 하고 있는 판이 네 기술인지(play/trip/journey.ts가 알린다) */
+export const helpFour = (on: boolean) => void (four = on);
+const LETTERS = '초대장: 군주를 이기면 얻을 때가 있습니다. 지도에 놓인 편지를 열면 만난 지역 동료 한 사람의 조각이 하나 나옵니다. SSR 이상으로 시작한 동료를 만난 뒤에는 열 장 안에 SSR 이상인 동료의 조각이 한 번 나옵니다.';
+let letters = false;
+/** 서버에 초대장이 켜져 있는지(play/trip/plain.ts가 알린다) */
+export const helpLetters = (on: boolean) => void (letters = on);
+export const helpOf = (id: HelpId): HelpText => {
+  const text = HELP_TEXT[id];
+  if (letters && id === 'plains') return { ...text, lines: [...text.lines, LETTERS] };
+  if (!four || !id.startsWith('cross')) return text;
+  return { ...text, lines: text.lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]) };
+};
+
 export function mapHelp(id: MapId): HelpId | null {
   if (id.startsWith('adv_')) return 'advMap';
   if (/^villa2\d\d$/.test(id)) return 'villa';

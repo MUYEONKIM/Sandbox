@@ -1,5 +1,5 @@
 import type { Economy } from '../game/economy';
-import { formatGrow, formatLeft, GRADE_NAME, landPrice, ripeAt, type CropId, type Plot } from '../game/farm';
+import { formatGrow, formatLeft, GRADE_NAME, isRegionCrop, landPrice, ripeAt, type CropId, type Plot } from '../game/farm';
 import type { PlacedBlock } from '../net/session';
 import { LandMap } from './landMap';
 import { paintItem, type SeedId } from '../items';
@@ -59,6 +59,7 @@ export class CoopWindow extends PurchaseWindow {
     const seedList = element('shop-stats', this.root);
     if (!economy.crops.length) element('office-empty', seedList).textContent = '농협 정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.';
     for (const crop of economy.crops) {
+      if (isRegionCrop(crop.id)) continue;
       const row = element('shop-stat', seedList);
       const icon = element('shop-tool-icon', row, 'img') as HTMLImageElement;
       icon.src = paintItem(`seed_${crop.id}` as SeedId).toDataURL();
@@ -169,7 +170,7 @@ export class CoopWindow extends PurchaseWindow {
 
   private showCrops() {
     this.cropList.replaceChildren();
-    const rows = this.economy.cropStock;
+    const rows = this.economy.cropStock.filter(({ crop }) => !isRegionCrop(crop.id));
     if (!rows.length) element('office-empty', this.cropList).textContent = '거둔 작물이 없습니다.';
     let total = 0;
     for (const { crop, grade, count, value } of rows) {

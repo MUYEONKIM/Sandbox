@@ -1,3 +1,5 @@
+import { assetUrl } from '../../assetUrl';
+import { BETWEEN_MAPS, BETWEEN_ROADS, type BetweenMap } from '../../game/run/betweenMaps';
 import { sound } from '../../sound/engine';
 import { ink } from './ink';
 import { load, src } from './kit';
@@ -20,10 +22,13 @@ export interface TripMapOptions {
   view(id: string): string;
   /** 풍경이 펼쳐진 뒤에 부른다. 부르고 나면 지도는 스스로 치워진다 */
   pick(id: string): void;
+  visit?(map: BetweenMap): void;
   /** 돌아왔을 때 가운데에 올 지역. 없으면 지금 갈 곳 */
   at?: string;
 }
 export interface TripMap {
+  /** 지도 위에 물건 하나를 놓는다(초대장). 풍경이 펼쳐지면 그 아래에 깔린다 */
+  lay(el: HTMLElement): void;
   destroy(): void;
 }
 
@@ -195,7 +200,7 @@ function saveSeen(ids: Iterable<string>) {
   }
 }
 
-export function tripMap(root: ShadowRoot, { lands, view, pick, at }: TripMapOptions): TripMap {
+export function tripMap(root: ShadowRoot, { lands, view, pick, at, visit }: TripMapOptions): TripMap {
   const style = document.createElement('style');
   style.textContent = css;
   const app = document.createElement('div');
@@ -279,6 +284,34 @@ export function tripMap(root: ShadowRoot, { lands, view, pick, at }: TripMapOpti
       box.append(canvas);
       if (lands[i].id !== fresh || calm.matches) brush(canvas, pts, wide, i + 1);
       return { canvas, pts };
+    });
+
+    // 두 지역을 실제로 잇는 붓길 위에만 등을 건다. 들어설 때는 서버가 다시 확인한다.
+    if (visit) lands.forEach((land, i) => {
+      if (!land.open || !land.beaten) return;
+      const road = BETWEEN_ROADS[land.id];
+      const next = lands[i + 1];
+      if (!road || !next?.open || next.id !== road.to) return;
+      const pts = roads[i + 1].pts;
+      const [x, y] = pts[Math.floor(pts.length * 0.51)];
+      const lamp = document.createElement('button');
+      lamp.type = 'button';
+      lamp.className = 'tm-lantern';
+      lamp.style.left = x + 'px';
+      lamp.style.top = y + 'px';
+      lamp.setAttribute('aria-label', BETWEEN_MAPS[road.stop].info.name);
+      const image = document.createElement('img');
+      image.alt = '';
+      image.draggable = false;
+      image.src = assetUrl('sprites/between/lantern.png');
+      lamp.append(image);
+      lamp.onclick = () => {
+        if (dead || moved || leaving) return;
+        leaving = true;
+        sound.play('ui_click');
+        visit(road.stop);
+      };
+      world.append(lamp);
     });
 
     // 화면에 보이는 것만 움직인다
@@ -431,7 +464,7 @@ export function tripMap(root: ShadowRoot, { lands, view, pick, at }: TripMapOpti
     app.remove();
     style.remove();
   }
-  return { destroy };
+  return { lay: (el) => app.append(el), destroy };
 }
 
 /** 그림을 그림자로 쓰는 CSS. 그림이 없으면 null */

@@ -1,5 +1,5 @@
 import { RENAME_PRICE, type Economy } from '../game/economy';
-import { GRADE_NAME, type Grade } from '../game/farm';
+import { GRADE_NAME, isRegionCrop, type Grade } from '../game/farm';
 import { formatNumber, levelNeed } from '../game/level';
 import { profitText, STOCK_INFO, type Market } from '../game/market';
 import { statEffect } from '../game/stats';
@@ -184,7 +184,7 @@ export class InfoView {
     const crops = this.economy.cropStock;
     const cropTitle = element('info-section', this.root);
     const cropValue = crops.reduce((sum, row) => sum + row.value, 0);
-    cropTitle.textContent = crops.length ? `거둔 작물 · 농협에 팔면 ${goldText(cropValue)}` : '거둔 작물';
+    cropTitle.textContent = crops.some(({ crop }) => !isRegionCrop(crop.id)) ? `거둔 작물 · 농협에 팔면 ${goldText(cropValue)}` : '거둔 작물';
     const cropList = element('info-list', this.root);
     if (!crops.length) element('info-empty', cropList).textContent = '거둔 작물이 없습니다.';
     for (const { crop, grade, count, value } of crops) {
@@ -192,7 +192,7 @@ export class InfoView {
       const name = `${GRADE_NAME[grade]}${crop.name}`;
       element('info-row-name', row, 'span').textContent = name;
       element('info-row-count', row, 'span').textContent = `${count.toLocaleString()}개`;
-      element('info-row-value', row, 'span').textContent = goldText(value);
+      element('info-row-value', row, 'span').textContent = isRegionCrop(crop.id) ? '' : goldText(value);
       this.dropButton(row, () => this.dropStuff?.(crop.id, grade, name, count));
     }
 

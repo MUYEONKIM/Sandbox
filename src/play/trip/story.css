@@ -1,0 +1,101 @@
+/* 원정 대본에만 있는 것. 인물, 말 칸, 이름과 선택지는 inner.css와 camp.css를 그대로 쓴다. */
+.vn-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: appear .32s ease-out;
+}
+/* 나루의 등불을 인물 바깥에 둔다. 세로에서는 어깨 위쪽에 남긴다. */
+.vn-bg[src*="/between-fog.webp"] { object-position: 8% 50%; }
+@media (max-width: 699px) and (orientation: portrait) {
+  .vn-bg[src*="/between-fog.webp"] { top: auto; height: 120%; object-position: 70% 100%; }
+}
+.vn-stage { background: var(--vn-tint); }
+.vn-char-dot, .vn-mood { display: none; }
+.vn-mood-on { display: block; position: absolute; overflow: hidden; }
+.vn-mood-art { width: 300%; height: 100%; }
+.vn-text-hidden { visibility: hidden; }
+.vn-text {
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  outline: none;
+}
+.hs-aside .vn-head { display: none; }
+.vn-mark { display: none; }
+.vn-more .vn-mark {
+  position: absolute;
+  display: flex;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  right: max(24px, calc(50% - 400px));
+}
+.hs-title {
+  position: absolute;
+  top: max(66px, 10%);
+  left: 50%;
+  z-index: 3;
+  padding: 6px 24px;
+  color: var(--glow);
+  font: 400 24px/1.3 var(--head);
+  text-align: center;
+  width: max-content;
+  max-width: 90%;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: story-title 2.2s ease-in-out forwards;
+}
+.hs-title::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -6px -16px -6px -12px;
+  background: var(--ink);
+  mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
+}
+@keyframes story-title {
+  0%, 100% { opacity: 0; }
+  18%, 75% { opacity: 1; }
+}
+
+/* 지나간 이야기 */
+#app:has(.vn-log) { z-index: 3; }
+.vn-log {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+}
+.vn-log-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(840px, 100%);
+  height: 100%;
+  padding: calc(16px + env(safe-area-inset-top)) 24px calc(26px + env(safe-area-inset-bottom));
+}
+.vn-log-title { color: var(--honey); font: 400 32px/44px var(--head); }
+.vn-log-list { overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.vn-log-line { margin-top: 20px; font-size: clamp(20px, 3vw, 25px); overflow-wrap: anywhere; }
+.vn-log-who { color: var(--honey); }
+.vn-log-mine { text-align: right; }
+.vn-close { position: absolute; right: 20px; top: calc(16px + env(safe-area-inset-top)); width: 44px; height: 44px; }
+.vn-close::before, .vn-close::after {
+  content: '';
+  position: absolute;
+  inset: 17px 7px;
+  background: var(--bone);
+  mask: var(--img-ink-tick) 0 0 / 100% 100%;
+  transform: rotate(45deg);
+}
+.vn-close::after { transform: rotate(-47deg); }
+.vn-say { display: flex; gap: 12px; padding: 12px 0; font-size: 23px; }
+.vn-say-input { min-width: 0; width: min(320px, 70%); padding: 6px; color: var(--cream); font: inherit; background: var(--ink); border: 0; border-bottom: 2px solid var(--honey); }
+.vn-say-send { color: var(--honey); }
+@media (prefers-reduced-motion: reduce) {
+  .vn-bg, .hs-title { animation: none; }
+}

@@ -37,5 +37,35 @@ export const CROP_ART = {
     "frames": 16,
     "anchorX": 15.8,
     "anchorY": 16.3
+  },
+  "wildberry": {
+    "row": 6,
+    "frames": 16,
+    "anchorX": 16,
+    "anchorY": 22
+  },
+  "starbean": {
+    "row": 7,
+    "frames": 16,
+    "anchorX": 16,
+    "anchorY": 22
+  },
+  "moonpumpkin": {
+    "row": 8,
+    "frames": 16,
+    "anchorX": 16,
+    "anchorY": 22
+  },
+  "firepepper": {
+    "row": 9,
+    "frames": 16,
+    "anchorX": 16,
+    "anchorY": 22
+  },
+  "rosewheat": {
+    "row": 10,
+    "frames": 16,
+    "anchorX": 16,
+    "anchorY": 22
   }
 } as const;

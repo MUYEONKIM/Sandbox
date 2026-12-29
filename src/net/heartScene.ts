@@ -17,6 +17,10 @@ export interface HeartLine {
   지문?: string;
   표정?: string;
   누가?: string;
+  말투별?: Record<string, string>;
+  사람별?: Record<string, string>;
+  이름앎?: string;
+  지어부르기?: string;
   조건?: string;
   기억?: string;
   고르기?: HeartOption[];
@@ -34,6 +38,9 @@ export interface HeartOption {
 }
 
 export interface HeartScene {
+  companion?: string;
+  reveal?: string;
+  call?: string;
   npc: string;
   seq: number;
   title: string;
@@ -48,6 +55,8 @@ export interface HeartScene {
   /** 나오는 사람의 id → 이름 */
   cast: Record<string, string>;
 }
+
+export type StoryMoment = 'begin' | 'rest' | 'boss' | 'won' | 'town' | 'between';
 
 export interface HeartSeen {
   npc: string;
@@ -79,6 +88,10 @@ export class HeartBook {
   private loading: Promise<void> | null = null;
   private triedAt = -Infinity;
   loaded = false;
+  /** 옛 서버의 응답에는 꺼짐을 뜻하는 false조차 없다. */
+  hasStoryApi = false;
+  private story = false;
+  get storyEnabled() { return this.story; }
   seen: HeartSeen[] = [];
   private decor = new Set<string>();
   /** 서버 시각 − 기기 시각(ms) */
@@ -93,6 +106,8 @@ export class HeartBook {
       const { data, error } = await supabase.rpc('heart_scenes');
       if (error || !data || typeof data !== 'object') return;
       const d = data as Record<string, unknown>;
+      this.hasStoryApi = typeof d.story === 'boolean';
+      this.story = d.story === true;
       if (typeof d.now === 'number') this.skew = d.now - Date.now();
       this.next.clear();
       if (Array.isArray(d.next)) {
@@ -152,6 +167,31 @@ export class HeartBook {
     return this.fetch(npc, seq);
   }
 
+  /** 해당 시점에 한 번만 묻는다. 바로 이어지는 장면은 저장 응답에 함께 온다. */
+  async storyAt(moment: StoryMoment, voyage: string | null, show: (s: HeartScene) => Promise<Record<string, string> | null>,
+    savedPicks?: (picks: Record<string, string>) => void) {
+    await this.load();
+    if (!this.story) return;
+    const first = await supabase.rpc('story_ready', { moment, voyage });
+    let scene = first.data as (HeartScene & { id: string }) | null;
+    let refresh = false;
+    try {
+      while (scene?.id && Array.isArray(scene.script)) {
+        const picks = await show(scene);
+        if (!picks) break;
+        const args = { scene: scene.id, picks };
+        let saved = await supabase.rpc('story_done', args);
+        if (saved.error && !saved.status) saved = await supabase.rpc('story_done', args);
+        if (saved.error) break;
+        savedPicks?.(picks);
+        refresh ||= scene.id === 'home.2' || !!scene.reveal;
+        scene = saved.data;
+      }
+    } finally {
+      if (refresh) void this.load(true);
+    }
+  }
+
   private async fetch(npc: string, seq: number | null): Promise<HeartScene | null> {
     const { data, error } = await supabase.rpc('heart_scene_ready', seq === null ? { npc } : { npc, seq });
     if (error || !data || typeof data !== 'object') {
@@ -163,6 +203,7 @@ export class HeartBook {
     if (typeof d.npc !== 'string' || typeof d.seq !== 'number' || !Array.isArray(d.script)) return null;
     return {
       npc: d.npc,
+      call: typeof d.call === 'string' ? d.call : undefined,
       seq: d.seq,
       title: typeof d.title === 'string' ? d.title : '',
       slot: SLOTS.includes(d.slot as string) ? (d.slot as HeartSlot) : 'any',

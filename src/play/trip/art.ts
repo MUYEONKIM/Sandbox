@@ -309,6 +309,34 @@ export const TRIP_ART = {
   seals: { gavel: 0, stamp: 1, seal: 2, chains: 3 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */
   starfall: [0.257, 0.787, 14],
+  /** marks-more.webp(6×9)의 칸: 새 기술(사람마다 한 줄), 도발과 반격 같은 새 상태, 장비의 자리와 할 일 */
+  more: {
+    parry: 0, push: 1, breathe: 2, bash: 3, clearway: 4, united: 5, steam: 6, orderup: 7, icecup: 8, tray: 9, groupcup: 10, closing: 11, ram: 12, spark: 13, clang: 14, temper: 15, bellows: 16, smash: 17,
+    needle: 18, sample: 19, rounds: 20, wrap: 21, care: 22, surgery: 23, gather: 24, beam: 25, guide: 26, halo: 27, bird: 28, shower: 29, hawk: 30, hook: 31, snare: 32, windcoat: 33, leap: 34, avalanche: 35,
+    sear: 36, chop: 37, simmer: 38, lid: 39, taste: 40, feast: 41, taunt: 42, counter: 43, delay: 44, summon: 45, drain: 46, convert: 47, weapon: 48, coat: 49, accessory: 50, lock: 51, melt: 52, lunchbox: 53,
+  } as Record<string, number>,
+  /** marks-folk.webp(12×7)의 칸: 지역 동료의 기술과 그들만 쓰는 상태 셋(trace, recall, cool). 지역 동료가 화면에 나올 때만 받는다 */
+  own: Object.fromEntries(
+    [
+      'shepherd_1 shepherd_2 shepherd_5 shepherd_8 shepherd_9 trapper_1 trapper_2 trapper_4 trapper_8 trapper_9 lamplighter_2 lamplighter_5',
+      'lamplighter_9 watcher_1 watcher_2 watcher_3 watcher_5 watcher_6 watcher_8 watcher_9 mirrorkeeper_4 mirrorkeeper_5 mirrorkeeper_8 mirrorkeeper_9',
+      'rosekeeper_1 rosekeeper_2 rosekeeper_3 rosekeeper_4 rosekeeper_5 rosekeeper_6 rosekeeper_7 rosekeeper_8 rosekeeper_9 ringsmith_1 ringsmith_2 ringsmith_3',
+      'ringsmith_5 ringsmith_6 duneguide_1 duneguide_3 duneguide_9 cavepainter_1 cavepainter_2 cavepainter_3 cavepainter_4 cavepainter_5 cavepainter_7 cavepainter_8',
+      'cavepainter_9 letterdiver_4 letterdiver_6 letterdiver_7 letterdiver_9 eggkeeper_2 eggkeeper_3 eggkeeper_4 eggkeeper_6 eggkeeper_8 glassblower_1 glassblower_2',
+      'glassblower_4 glassblower_5 glassblower_6 glassblower_8 glassblower_9 gatekeeper_1 gatekeeper_2 gatekeeper_5 gatekeeper_6 gatekeeper_7 gatekeeper_8 gatekeeper_9',
+      'namekeeper_1 namekeeper_2 namekeeper_3 namekeeper_4 namekeeper_5 namekeeper_6 namekeeper_7 namekeeper_8 namekeeper_9 trace recall cool',
+    ].flatMap((row) => row.split(' ')).map((id, i) => [id, i]),
+  ) as Record<string, number>,
+  /** gear-32.png, gear-96.png(8×7)의 지역 차례. 지역마다 무기 둘, 옷 둘 */
+  gear: ['plain', 'forest', 'marsh', 'cliff', 'prism', 'cloud', 'star', 'bone', 'cave', 'abyss', 'dragon', 'volcano', 'hell', 'castle'],
+  /** 마을의 여섯: faces.webp(6×3)의 세로줄 차례 */
+  crew: ['barista', 'smith', 'doctor', 'stargazer', 'explorer', 'chef'],
+  /** 지역의 열넷: faces-folk.webp(14×3)의 세로줄 차례 */
+  folk: ['shepherd', 'trapper', 'lamplighter', 'watcher', 'mirrorkeeper', 'rosekeeper', 'ringsmith', 'duneguide', 'cavepainter', 'letterdiver', 'eggkeeper', 'glassblower', 'gatekeeper', 'namekeeper'],
+  /** 그림이 아직 없는 사람. 화면에는 이름만 나오고 파일도 부르지 않는다. <id>, mood-<id>, <id>-great, sit-<id>.webp와 faces-folk의 칸을 넣으면 여기서 지운다 */
+  undrawn: [] as string[],
+  /** seals.webp(3×2)의 칸: 등급의 봉인 */
+  grades: ['R', 'SR', 'SSR', 'UR', 'UIR', 'SPR'],
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */

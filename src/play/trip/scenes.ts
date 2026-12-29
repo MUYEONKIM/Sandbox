@@ -14,7 +14,7 @@ export interface Box {
 /** 기술을 쓴 때부터 첫 터짐까지(ms) */
 export const CAST: Record<string, number> = {
   cut: 90, flurry: 230, stand: 120, pour: 170, shot: 200, cup: 260, hammer: 170, forge: 420, anvil: 200, point: 170, dose: 340, aid: 220,
-  ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220,
+  ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220, bloom: 120, lantern: 160,
 };
 /** 여러 번 때리는 기술에서 다음 터짐까지 */
 export const GAP: Record<string, number> = { flurry: 130, meteor: 120, pick: 130, flame: 90, gale: 70 };
@@ -686,6 +686,27 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     chart([b]) {
       flare(NIGHT, b.x, b.y, 230, { ms: 420 });
       drift(9, [GLINT, SIX], GOLD, b, { vy: [-190, -60] });
+    },
+    /** 꽃잎이 한 사람씩 감싸며 내려앉는다(모두를 회복하는 지역 동료의 기술) */
+    bloom(t) {
+      const { W, floor } = view();
+      wave(LEAF, W / 2, floor, W * 1.25, { ms: 700 });
+      t.forEach((b, i) => {
+        put('coil', LEAF, { x: b.x, y: footOf(b) + 8, foot: 0.95, w: b.w * 1.25, h: b.h * 2.1, ms: 760, wait: i * 70, grow: [0.7, 1.08], fade: [0.08, 0.5] });
+        put('halo', LEAF, { x: b.x, y: b.y, w: Math.max(190, b.w * 1.5), ms: 640, wait: i * 70, spin: 60, grow: [0.4, 1.1], fade: [0, 0.6] });
+        drift(12, [PETAL, FEATHER], LEAF, { x: b.x, y: b.y - b.h * 0.9, w: b.w * 1.4, h: b.h * 1.4 }, { vy: [60, 190], late: 180 + i * 70, ms: [680, 1150] });
+      });
+    },
+    /** 등불이 켜진다: 낮은 빛 기둥과 불티 */
+    lantern(t) {
+      const { W, floor } = view();
+      shade(W / 2, floor * 0.9, W * 1.1, floor * 0.6, { ms: 760, a: 0.6 });
+      wave(FLAME, W / 2, floor, W * 1.3, { wait: 160, ms: 700 });
+      t.forEach((b, i) => {
+        beam(0, GILT, b.x, footOf(b) + 16, Math.max(170, b.w * 1.5), { ms: 860, wait: i * 90, a: 0.7 });
+        flare(GILT, b.x, b.y, 280, { wait: i * 90, ms: 520, a: 0.9 });
+        drift(9, [EMBER, GLINT], FLAME, b, { vy: [-260, -90], late: 160 + i * 90, ms: [600, 1000] });
+      });
     },
     meal(t) {
       const { W, floor } = view();
@@ -5130,6 +5151,34 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       const s = Math.min(420, Math.max(190, Math.min(b.w, b.h) * 1.1));
       put('coil', hue, { x: b.x, y: footOf(b) + 10, foot: 0.95, w: s * 0.9, h: Math.max(s * 1.2, b.h * 1.05), ms: 720, grow: [0.8, 1.05], fade: [0.12, 0.5] });
       drift(12, [CROSS, PETAL], hue, b, { vy: [-240, -90], late: 160 });
+    },
+    /** 덧그림: 앞사람이 낸 자국 위에 숯으로 세 번 더 긋는다 */
+    retraced(b: Box) {
+      const s = size(b);
+      for (let i = 0; i < 3; i++) put('slash', OCHRE, { n: i, x: b.x + (i - 1) * s * 0.12, y: b.y + (i - 1) * s * 0.16, w: s * (1.7 - i * 0.15), h: s * 0.34, turn: -32 + i * 7, flip: i === 1, wipe: 0.3, wait: i * 60, ms: 520, fade: [0, 0.5], cover: 1, dry: 0.5 });
+      smoke(DUST, b.x, b.y, s * 0.9, { wait: 120, ms: 700, a: 0.5 });
+      spray(14, SHARD, OCHRE, b.x, b.y, { fast: [220, 760], g: 1100, big: [12, 30], wait: 120 });
+    },
+    /** 몸에 붙은 것이 떨어진다: 물기, 모래, 빠진 힘 */
+    shed(b: Box, what: 'wet' | 'sand' | 'sap') {
+      const hue = what === 'wet' ? WATER : what === 'sand' ? POWDER : GHOST;
+      spray(what === 'sap' ? 12 : 20, what === 'wet' ? [DROP, BEAD] : SHARD, hue, b.x, b.y - b.h * 0.3, { dir: -90, wide: 190, along: what === 'wet', fast: [260, 760], g: 1300, big: what === 'wet' ? [22, 48] : [10, 26], cover: 0.9 });
+      put('halo', hue, { x: b.x, y: b.y, w: Math.max(170, b.w * 1.3), ms: 420, grow: [0.5, 1.25], fade: [0, 0.6], a: 0.75 });
+    },
+    /** 부른 이름이 닿아 쓰러진 사람이 다시 선다. 한 싸움에 한 번이라 필살기만큼 크다 */
+    recalled(b: Box) {
+      const { W, floor } = view();
+      const s = Math.max(190, Math.min(b.w, b.h) * 1.2);
+      flash(GILT, 0.16);
+      beam(0, GILT, b.x, footOf(b) + 24, Math.max(340, b.w * 2.6), { ms: 1500, a: 0.9 });
+      beam(1, MOLTEN, b.x, footOf(b) + 24, Math.max(190, b.w * 1.4), { ms: 1150, wait: 60, a: 0.7 });
+      for (let i = 0; i < 4; i++) put('halo', i % 2 ? MOLTEN : GILT, { x: b.x, y: b.y, w: s * (1.2 + i * 0.75), ms: 1100, wait: i * 85, spin: i % 2 ? -80 : 80, grow: [0.25, 1.15], fade: [0.04, 0.6], a: 0.95 - i * 0.14 });
+      put('coil', GILT, { x: b.x, y: footOf(b) + 12, foot: 0.95, w: s * 1.2, h: Math.max(s * 1.7, b.h * 1.7), ms: 980, wait: 90, grow: [0.6, 1.1], fade: [0.08, 0.5] });
+      for (let i = 0; i < 3; i++) wave(i % 2 ? GILT : MOLTEN, b.x, footOf(b), W * (0.9 + i * 0.45), { wait: i * 130, ms: 820, n: i % 2 });
+      put('wall', GILT, { x: W / 2, y: floor + 26, foot: 0.95, w: W * 1.2, h: floor * 0.55, ms: 900, wait: 150, grow: [0.8, 1.05], fade: [0.1, 0.6], dry: 0.4, a: 0.55 });
+      flare(GILT, b.x, b.y, s * 2.4, { wait: 90, ms: 640 });
+      spray(34, [PETAL, FEATHER, STREAK], GILT, b.x, b.y, { dir: -90, wide: 170, fast: [420, 1250], g: 620, big: [26, 64], ms: [700, 1300], cover: 0.6 });
+      drift(38, [PETAL, FEATHER, GLINT], GILT, { x: W / 2, y: floor * 0.75, w: W, h: floor * 0.7 }, { vy: [-260, -90], late: 420, ms: [800, 1400] });
     },
     boosted(b: Box, foe = false, earthy = false, crimson = false, wine = false) {
       const s = Math.min(480, Math.max(200, Math.min(b.w, b.h) * 1.2));

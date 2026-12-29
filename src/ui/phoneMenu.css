@@ -126,6 +126,21 @@
   padding: 0 8px;
 }
 
+/* 좁은 화면에서 [귀환하기]와 [지도]가 화면 표시 단추와 돌리기 단추 사이에 함께 든다(먹 옷을 입는 맵은 runPanel.css) */
+@media (max-width: 620px) {
+  #hud.phone-menu.can-turn:not(.in-plain) .hill-return:has(.adv-hud-button:nth-child(2):not([hidden])) {
+    right: calc(50% + 24px);
+  }
+
+  #hud.phone-menu.can-turn:not(.in-plain) .hill-return:has(.adv-hud-button:nth-child(2):not([hidden])) .adv-hud-row {
+    gap: 3px;
+  }
+
+  #hud.phone-menu.can-turn:not(.in-plain) .hill-return:has(.adv-hud-button:nth-child(2):not([hidden])) .adv-hud-button {
+    padding: 0 4px;
+  }
+}
+
 #hud.phone-menu.can-turn .adv-hud:not(.hill-return) {
   top: 54px;
 }

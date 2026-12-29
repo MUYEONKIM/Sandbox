@@ -1,5 +1,5 @@
 import { spriteUrl } from '../art/sprites';
-import { isPotion, paintItem } from '../items';
+import { isPotion, paintCrop, paintItem } from '../items';
 import type { GiftBundle, GiftError, GiftResult, NpcAffinity } from '../net/npcAffinity';
 import { souvenirBook } from '../net/souvenirs';
 import { cookBook } from '../net/cooking';
@@ -44,7 +44,7 @@ function giftIcon(e: Economy, b: GiftBundle) {
   if (b.kind === 'food') return foodIconUrl(b.item);
   let url = icons.get(b.item);
   if (url === undefined) {
-    if (b.kind === 'crop') url = isCropId(b.item) ? paintItem(`seed_${b.item}`).toDataURL() : '';
+    if (b.kind === 'crop') url = isCropId(b.item) ? paintCrop(b.item).toDataURL() : '';
     else if (b.kind === 'potion') url = isPotion(b.item) ? paintItem(b.item).toDataURL() : '';
     else if (b.kind === 'treat') url = spriteUrl('pets/pet-treat-32');
     else {
