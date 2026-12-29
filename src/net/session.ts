@@ -403,6 +403,7 @@ export interface SessionEvents {
   onBounty(bounty: Bounty): void;
   /** 접속 명단에 실린 다른 사람의 위치와 상태. 맵에 들어오자마자 오며, 아직 안 보이는 사람만 그리면 된다. */
   onPresence(move: PlayerMove): void;
+  onOrchard(): void;
   /** 같은 맵의 다른 사람이 자원을 하나 얻었다. rare면 희귀 자원이다. */
   onHarvest(id: string, rare: boolean): void;
   /** 같은 모험 필드의 다른 사람이 전투를 시작하거나(on) 끝냈다. 머리 위 칼 표시에 쓴다(2026-11-17). 끝날 때는 바뀐 판 레벨도 온다. */
@@ -715,6 +716,7 @@ export class GameSession {
    * 2026-11-25 Realtime 메시지 줄이기). 누가 새로 들어오면 join에서 announce가 지금 자리를 바로 보내므로 그 사람 화면은 맞는다.
    */
   private others = 0;
+  private orchardNotice = false;
   private pending: ProfilePatch = {};
   private saveTimer = 0;
   private presenceTimer = 0;
@@ -831,6 +833,7 @@ export class GameSession {
     const mapId = home === 'mine' ? `mine:${this.profile.id}` : home;
     const turn = ++this.joinTurn;
     this.others = 0;
+    if (mapId !== 'orchard') this.orchardNotice = false;
     await dropTopic(`chat:${home}`);
     await dropTopic(`world:${mapId}`);
     if (turn !== this.joinTurn || home !== this.mapId) return;
@@ -891,6 +894,11 @@ export class GameSession {
         if (plot) events.onFarmPlot(plot);
       });
     }
+    if (mapId === 'orchard') {
+      channel.on('broadcast', { event: 'orchard' }, () => {
+        if (current()) events.onOrchard();
+      });
+    }
     this.lastSystem = null;
     channel
       .on('system', {}, (payload: { message?: string; status?: string }) => {
@@ -900,6 +908,8 @@ export class GameSession {
         if (!current()) return;
         const state = channel.presenceState();
         this.others = Object.keys(state).filter((key) => key !== this.profile.id).length;
+        // 입장 직후에는 밭이 먼저 정해지고 접속 명단이 나중에 올 수 있다.
+        if (mapId === 'orchard' && this.orchardNotice && this.others) this.sendOrchard();
         events.onRoster(new Set(Object.keys(state)));
         // 접속 명단에 각자의 위치와 상태가 실려 있어서, 들어오자마자 다른 사람의 답을 기다리지 않고 그린다.
         for (const [key, metas] of Object.entries(state)) {
@@ -1167,6 +1177,13 @@ export class GameSession {
     if (!this.joined || !this.channel) return;
     this.lastTrack = performance.now();
     void this.channel.track(this.myState(0, 'walk'));
+  }
+
+  sendOrchard() {
+    if (this.mapId !== 'orchard') return;
+    this.orchardNotice = !this.joined || !this.channel || !this.others;
+    if (this.orchardNotice || !this.channel) return;
+    void this.channel.send({ type: 'broadcast', event: 'orchard', payload: {} });
   }
 
   /** 자원을 하나 얻었다고 같은 맵 사람들에게 알린다. 마무리 효과를 그리는 데만 쓴다. */

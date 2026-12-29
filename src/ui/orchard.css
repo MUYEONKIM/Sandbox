@@ -1,0 +1,51 @@
+#hud .modal.orchard-window {
+  width: min(448px, calc(100vw - 16px));
+  padding-bottom: 12px;
+  color: var(--word);
+  font: var(--t-body);
+}
+#hud .orchard-window .modal-button {
+  margin: 0;
+  min-width: 0;
+  flex: none;
+  font: var(--t-small);
+  white-space: nowrap;
+  padding-inline: 7px;
+  pointer-events: auto;
+}
+.orchard-body { display: grid; gap: 10px; }
+.orchard-row, .orchard-footer { display: flex; align-items: center; gap: 10px; }
+.orchard-footer, .orchard-menu {
+  padding-top: 10px;
+  border-top: 2px solid var(--paper-edge);
+}
+.orchard-footer { justify-content: flex-end; }
+.orchard-wallet { margin-right: auto; }
+.orchard-info, .orchard-collection { min-width: 0; flex: 1; }
+.orchard-heading { font: var(--t-title); margin-bottom: 6px; }
+.orchard-face, .orchard-preview, .orchard-icon { image-rendering: pixelated; }
+.orchard-face { width: 112px; height: 112px; }
+.orchard-preview { width: 160px; height: 192px; background-size: 960px 384px; background-position: right top; }
+.orchard-caption { margin-bottom: 5px; }
+.orchard-grid, .orchard-menu, .orchard-places { display: grid; gap: 4px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.orchard-collection .orchard-grid { border-block: 2px solid var(--paper-edge); padding: 4px 0; justify-items: center; }
+.orchard-menu, .orchard-places { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.orchard-icon { display: block; width: 32px; height: 32px; object-fit: contain; }
+.orchard-icon.unpicked { filter: brightness(0); opacity: .36; }
+#hud .orchard-grid .modal-button { display: grid; justify-items: center; padding: 3px 0; height: auto; }
+#hud .orchard-window .orchard-back { justify-self: start; }
+.orchard-option { padding-bottom: 6px; border-bottom: 2px solid var(--paper-edge); }
+.orchard-note:not(:empty) { padding-top: 8px; color: var(--red); }
+#hud .orchard-panel .farm-panel-button { pointer-events: auto; }
+@media (max-width: 425px) {
+  .orchard-face { width: 80px; height: 80px; }
+  .orchard-collection .orchard-grid { gap: 0; }
+  .orchard-collection .orchard-icon { width: min(32px, 8vw); }
+  .orchard-preview { width: 136px; background-position: -812px 0; }
+  .orchard-body > .orchard-grid { gap: 2px; }
+  #hud .orchard-window .modal-button { padding-inline: 2px; }
+  .orchard-row { gap: 6px; }
+}
+@media (pointer: coarse) {
+  #hud .orchard-window .modal-button, #hud .orchard-panel button { min-height: 42px; }
+}

@@ -50,6 +50,7 @@ export type HelpId =
   | 'ladder'
   | 'oddeven'
   | 'snail'
+  | 'orchard'
   | 'farm'
   | 'ranch'
   | 'coop'
@@ -467,6 +468,16 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   },
 
   // ── 농사 ──
+  orchard: {
+    title: '과수원',
+    lines: [
+      '다래와 이야기하고 첫 사과나무를 심습니다. 미니맵의 작은 사과는 내 밭 물통 자리입니다.',
+      '나무 곁에서 F를 누르거나 나무를 누르면 익은 열매가 떨어집니다. F를 길게 누르면 내 밭을 한꺼번에 흔듭니다.',
+      '물통에서 내 밭과 다른 사람의 밭에 하루 한 번씩 물을 줄 수 있습니다. 벌통에서는 꿀을 거둡니다.',
+      '다 자란 나무는 열매를 거둔 뒤 다래에게 접붙이기를 맡길 수 있습니다.',
+      '열매와 꿀은 농협에서 팔거나 선물하고 요리에 씁니다.',
+    ],
+  },
   farm: {
     title: '농장',
     lines: [
@@ -786,6 +797,7 @@ export const helpOf = (id: HelpId): HelpText => {
 };
 
 export function mapHelp(id: MapId): HelpId | null {
+  if (id === 'orchard') return 'orchard';
   if (id.startsWith('adv_')) return 'advMap';
   if (/^villa2\d\d$/.test(id)) return 'villa';
   if (isRunMap(id)) return roadHelp(runRegion(id));
