@@ -62,7 +62,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       spray(12, [STREAK, EMBER], MOLTEN, a + (z - a) * 0.14, y - 8, { dir: -70, wide: 100, along: true, fast: [320, 900], g: 1300, wait: 60 });
       // 불은 팬이 있는 오른쪽에서 왼쪽으로 쓸고 간다
       const n = Math.max(4, Math.min(7, Math.round((z - a) / 120)));
-      for (let i = 0; i < n; i++) fire(i % 2 ? FLAME : MOLTEN, z - ((i + 0.5) / n) * (z - a), y + 8, true1(((z - a) / n) * 1.9), true1(Math.min(270, k.view().floor * 0.46) * (0.8 + (i % 3) * 0.14)), { wait: 170 + i * 42, ms: 620 });
+      for (let i = 0; i < n; i++) fire(i % 2 ? FLAME : MOLTEN, z - ((i + 0.5) / n) * (z - a), y + 8, k.far(((z - a) / n) * 1.9), true1(Math.min(270, k.view().floor * 0.46) * (0.8 + (i % 3) * 0.14)), { wait: 170 + i * 42, ms: 620 });
       put('gust', FLAME, { x: 0, y: 0, w: 60, h: true1(h * 1.1), ms: 700, wait: 170, wipe: 0.45, a: 0.9, cover: 0.5, path: (u, q) => [z - (z - a) * u, y - h * 0.7 - Math.sin(u * 6 + q * 5) * h * 0.24] });
     },
     /** 적이 얼음에 갇혔다가 망치 한 방을 맞는다 */
@@ -105,7 +105,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
     morning() {
       const { a, z, y, h } = row();
       const n = 5;
-      for (let i = 0; i < n; i++) fire(i % 2 ? GOLD : FLAME, a + ((i + 0.5) / n) * (z - a), y + h * 0.56, true1(((z - a) / n) * 1.8), true1(h * (i % 2 ? 0.95 : 1.15)), { wait: 40 + i * 34, ms: 680, a: 0.85 });
+      for (let i = 0; i < n; i++) fire(i % 2 ? GOLD : FLAME, a + ((i + 0.5) / n) * (z - a), y + h * 0.56, k.far(((z - a) / n) * 1.8), true1(h * (i % 2 ? 0.95 : 1.15)), { wait: 40 + i * 34, ms: 680, a: 0.85 });
       put('gust', GOLD, { x: 0, y: 0, w: 60, h: true1(78), ms: 860, wait: 120, wipe: 0.42, cover: 0.7, path: (u, q) => [z - (z - a) * u, y - h * 0.5 + Math.sin(u * 4.4 + q * 3) * h * 0.2] });
       put('gust', STEAM, { x: 0, y: 0, w: 60, h: true1(46), ms: 860, wait: 170, wipe: 0.45, a: 0.8, cover: 0.5, path: (u, q) => [z - (z - a) * u, y - h * 0.66 + Math.sin(u * 4.4 + q * 3 + 0.8) * h * 0.2] });
     },
@@ -117,7 +117,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       const n = 9;
       for (let i = 0; i < n; i++) {
         const [x, y1] = at((i + 0.5) / n);
-        put('shield', SCALE, { x, y: y1 + 4, w: true1(((z - a) / n) * 1.75), h: true1(((z - a) / n) * 2), ms: 760 - i * 16, wait: 170 + i * 34, turn: 90 + (i % 2 ? 7 : -7), grow: [1.5, 1], fade: [0.06, 0.3], cover: 1 });
+        put('shield', SCALE, { x, y: y1 + 4, w: k.far(((z - a) / n) * 1.75), h: k.far(((z - a) / n) * 2), ms: 760 - i * 16, wait: 170 + i * 34, turn: 90 + (i % 2 ? 7 : -7), grow: [1.5, 1], fade: [0.06, 0.3], cover: 1 });
         if (i % 2) put('bits', MOLTEN, { n: GLINT, x, y: y1 - 6, w: 46, ms: 260, wait: 190 + i * 34, spin: 120, grow: [0.4, 1.2], fade: [0, 0.6] });
       }
     },
@@ -133,7 +133,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       for (const i of [-1, 0, 1]) put('smoke', DUSK, { n: 3, x: mid + i * wide * 0.33, y: floor * 0.2, w: true1(wide * 0.52), h: true1(floor * 0.5), turn: i * 20, a: 0.5, grow: [0.9, 1.1], fade: [0.25, 0.5], cover: 1, ...sink });
       for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [1, 6], [3, 6]]) {
         const [[x, y], [x1, y1]] = [p[i], p[j]];
-        put('lance', SILVER, { x: (x + x1) / 2, y: (y + y1) / 2, w: true1(Math.hypot(x1 - x, y1 - y)), h: 34, turn: (Math.atan2(y1 - y, x1 - x) * 180) / Math.PI, a: 0.75, fade: [0.3, 0.45], ...sink });
+        put('lance', SILVER, { x: (x + x1) / 2, y: (y + y1) / 2, w: k.far(Math.hypot(x1 - x, y1 - y)), h: 34, turn: (Math.atan2(y1 - y, x1 - x) * 180) / Math.PI, a: 0.75, fade: [0.3, 0.45], ...sink });
       }
       p.forEach(([x, y], i) => put('bits', i % 2 ? GOLD : NIGHT, { n: i % 2 ? GLINT : SIX, x, y, w: i % 3 ? 96 : 132, spin: 22, grow: [0.4, 1], fade: [0.2, 0.45], ...sink }));
       // 의사의 약빛이 안개로 따라 내린다

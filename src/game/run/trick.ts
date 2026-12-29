@@ -23,6 +23,10 @@ export interface Trick {
   lucky?(i: number): boolean;
   /** 상자 i를 아직 열 수 없는지 */
   shut?(i: number): boolean;
+  /** 상자 i가 지금 금빛으로 빛나도 되는지. 없으면 맵에 선 동안이다. 숨은 것은 드러난 뒤에만 true이고, 어느 것이 진짜인지에 따라 다르면 안 된다 */
+  lit?(i: number): boolean;
+  /** 상자 둘레의 바닥빛이 기믹의 단서라서 금빛을 바닥에 깔지 않는다 */
+  readonly bare?: boolean;
   /** 상자 i를 누른 순간(서버의 답을 기다리기 전). choose가 있는 기믹만 불린다 */
   press?(i: number): void;
   /** 상자 i를 고른 모습. 없으면 뚜껑이 열리고 나머지에 쇠사슬이 감긴다. lid는 소리를 내며 뚜껑을 연다. quiet면 이미 고른 뒤에 다시 들어온 것이라 바로 그 모습으로 둔다 */

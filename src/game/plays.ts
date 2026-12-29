@@ -22,6 +22,8 @@ export interface PlaySpot {
   up?: number;
   /** 물건의 칸들(맞닿으면 F로 열린다) */
   cells: readonly (readonly [number, number])[];
+  /** 눌리는 그림의 반 너비(px). 없으면 HALF */
+  half?: number;
   /** 그 앞에 서는 칸(휴대폰에서 물건을 누르면 여기로 걸어간다) */
   stand: readonly [number, number];
   /** 맞닿지 않아도 F로 열리는 칸들(돌문 앞 길) */
@@ -422,7 +424,7 @@ export class Plays {
       s.cells.some(([x, y]) => {
         const at = gridToWorld(x + 0.5, y + 0.5);
         const foot = at.y - this.host.lift(x, y);
-        return Math.abs(wx - at.x) <= HALF && wy <= foot + 8 && wy >= foot - TALL;
+        return Math.abs(wx - at.x) <= (s.half ?? HALF) && wy <= foot + 8 && wy >= foot - TALL;
       });
     // 극장: 의자에 앉은 채 무대를 누르면 연다. 앉지 않았으면 받지 않는다(의자 누르기는 앉기가 받는다).
     const show = this.list.find((s) => s.kind === 'replay');
