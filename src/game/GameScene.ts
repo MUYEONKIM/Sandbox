@@ -6117,7 +6117,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (!at) return avatar.setPosture(null);
         const frame = at.back ? 'sitBack' : 'sit';
         const { w, h, ax, ay } = lookBody().frames[frame];
-        avatar.setPosture({ kind: 'sit', frame, x: Math.round(at.x), y: Math.round(at.y), originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
+        avatar.setPosture({ kind: 'sit', frame, x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2, originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
       },
       hide: (hidden) => {
         if (!avatar.sprite.scene) return;
