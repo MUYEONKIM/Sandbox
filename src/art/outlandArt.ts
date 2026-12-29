@@ -428,18 +428,6 @@ interface Stamp {
   low: number;
 }
 
-const FIR = [0x24362e, 0x31482f, 0x435d33, 0x5b7538, 0x7f903d, 0xaaae4d];
-const SNOWY_FIR = [0x2f4148, 0x41585c, 0x5c7573, 0x90a2bf, 0xc5d5e5, 0xedf4f9];
-/** 숲의 잎을 시작마을 숲과 같은 단으로 줄인다. 겨울에는 볕을 받는 가지에 눈이 앉는다. */
-function fieldLeaf(c: number, snow: boolean) {
-  const r = c >> 16;
-  const g = (c >> 8) & 255;
-  const b = c & 255;
-  if (g < r * 1.05 || g < b) return c;
-  const l = r * 0.3 + g * 0.59 + b * 0.11;
-  return (snow ? SNOWY_FIR : FIR)[Math.max(0, Math.min(5, Math.floor((l - 28) / (snow ? 24 : 25))))];
-}
-
 function stampOf(image: CanvasImageSource & { width: number; height: number }, foot: { x: number; y: number }, snowy: boolean): Stamp {
   const { width, height } = image;
   const canvas = document.createElement('canvas');
@@ -1426,24 +1414,29 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const { grain, wobble } = tables();
   const tex = { dirt: parkPattern('dirt', snow), leaf: parkPattern('leaf', snow), dry: parkPattern('dry', snow) };
   yield;
-  // 견본 자리는 땅과 나무를 시작마을의 색으로 칠한다(fieldPattern.ts).
+  // 견본 자리는 땅을 시작마을의 색으로 칠한다(fieldPattern.ts).
   const sampled = look ? null : fieldSample(id);
   const field = sampled ? yield* fieldPatternSteps(snow) : null;
-  const stamps = new Map<string, Stamp>();
-  const stamp = (thing: number, capped: boolean, tone: number, wild = false) => {
-    const key = `${thing}:${capped ? 1 : 0}:${thing > 200 ? tone : 0}${wild ? ':w' : ''}`;
+  const stamps = new Map<number, Stamp>();
+  const stamp = (thing: number, capped: boolean, tone: number) => {
+    const key = (thing * 2 + Number(capped)) * LEAVES.length + (thing > 200 ? tone : 0);
     let s = stamps.get(key);
     if (!s) {
       const at = (thing - 1) % 100;
       const name = thing > 200 ? out.autumnWoods![at][0] : thing > 100 ? out.brush[at] : out.woods[at][0];
       const leaf = thing > 200 ? LEAVES[tone] : thing > 100 ? undefined : out.woods[at][2];
+      if (name.startsWith('field/')) capped = false;
       s = leaf ? stampOf(leafArt(name, { tone: leaf }), leafFoot(name, { tone: leaf }), capped) : stampOf(sprite(name), groundPoint(name), capped);
-      if (wild) s = { ...s, rgb: s.rgb.map((c) => fieldLeaf(c, snow)) };
       stamps.set(key, s);
+      if (name.startsWith('field/')) {
+        // 이미 구운 잎은 눈이나 단풍 색이 달라도 같은 그림 한 장이다.
+        const start = thing * 2 * LEAVES.length;
+        for (let i = 0; i < 2 * LEAVES.length; i++) stamps.set(start + i, s);
+      }
     }
     return s;
   };
-  const faces = facesOf(data.look);
+  const faces = facesOf(data.look, id === 'backhill' ? snow ? 'winter' : 'autumn' : undefined);
   yield;
 
   const w1 = span + 1;
@@ -1740,7 +1733,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         if (level > OUT_LOW) cliffs(vx, vy, px, py, level, false, snow || white > 0.5);
         if (thing) {
           const { x, y } = turnPoint(vx, vy, back, size - 1);
-          const s = stamp(thing, snow || white > 0.45, Math.floor(hash2(x + 5, y + 63) * LEAVES.length), field !== null);
+          const s = stamp(thing, snow || white > 0.45, Math.floor(hash2(x + 5, y + 63) * LEAVES.length));
           const flip = thing < 200 && hash2(x + 9, y + 3) > 0.5 ? -1 : 1;
           const fx = px + 16 + Math.round((hash2(x + 21, y) - 0.5) * 8);
           const fy = Y0 + 8 + Math.round((hash2(x, y + 33) - 0.5) * 3);

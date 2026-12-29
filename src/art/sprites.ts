@@ -1,3 +1,4 @@
+import type { FieldSprite } from './fieldLeaves';
 import { XMAS } from '../game/xmasFlag';
 import { assetUrl } from '../assetUrl';
 import { HOMES } from '../game/homes';
@@ -4325,7 +4326,7 @@ const NAMES = [
   'ruin/y-star',
 ] as const;
 
-export type SpriteName = (typeof NAMES)[number];
+export type SpriteName = (typeof NAMES)[number] | FieldSprite;
 
 const images = new Map<string, HTMLImageElement>();
 
@@ -4333,6 +4334,7 @@ const images = new Map<string, HTMLImageElement>();
 const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field')));
 
 export function spriteUrl(name: string) {
+  if (name.startsWith('field/')) return assetUrl(`sprites/field/${XMAS ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
   return assetUrl(`sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`);
 }
 
@@ -4507,6 +4509,7 @@ export async function ensureSprites(names: readonly SpriteName[]): Promise<void>
 
 /** 맵에 들어갈 때 읽는 대표 장소 그림(land/)과 그 짝(-x, 뒷모습 -back, -x-back) 가운데 목록에 있는 이름들. 다른 그림은 그 이름 하나 */
 export const spriteViews = (name: SpriteName): SpriteName[] =>
+  name.startsWith('field/city/dn-flowerstall') ? ['field/city/dn-flowerstall', 'field/city/dn-flowerstall-x'] :
   !/^(land|city|houses|kroom|shoproom)\/|^villa\/house/.test(name) ? [name] : ['', '-x', '-back', '-x-back'].map((view) => `${name.replace(/-x$/, '')}${view}` as SpriteName).filter((view) => ALL.has(view));
 const ALL = new Set<string>(NAMES);
 
@@ -4558,9 +4561,10 @@ export function groundPoint(name: SpriteName) {
   if (!point) {
     // 캠프파이어·크리스마스 그림은 바닥 아래 꼭짓점 줄이 비어 있어 그림 맨 아래 줄(높이 − 1)이 땅 줄이다(디자인 세션 14 campfire.json·xmas-art.json groundPointY).
     // 시작마을 B2 소품(town/, 2026-12-12)도 같다: 작은 소품은 받침 가운데가 칸 가운데에 오게 아래에 빈 줄을 두었다(make_town_props.py).
+    const base = name.replace(/^field\//, '');
     const image =
-      name.startsWith('campfire/') || name.startsWith('camp/') || name.startsWith('xmas/') || name.startsWith('town/') || name.startsWith('land/') || name.startsWith('ruin/') || name.startsWith('kroom/') || name.startsWith('shoproom/') || name.startsWith('city/') ? sprite(name) : null;
-    point = image ? { x: image.width / 2, y: image.height - (name.startsWith('ruin/') || name.startsWith('city/pk-') || name.startsWith('city/sc-') || name.startsWith('city/ln-') || name.startsWith('city/ar-') ? 9 : 1) } : findGroundPoint(name);
+      base.startsWith('campfire/') || base.startsWith('camp/') || base.startsWith('xmas/') || base.startsWith('town/') || base.startsWith('land/') || base.startsWith('ruin/') || base.startsWith('kroom/') || base.startsWith('shoproom/') || base.startsWith('city/') ? sprite(name) : null;
+    point = image ? { x: image.width / 2, y: image.height - (base.startsWith('ruin/') || base.startsWith('city/pk-') || base.startsWith('city/sc-') || base.startsWith('city/ln-') || base.startsWith('city/ar-') ? 9 : 1) } : findGroundPoint(name);
     groundPoints.set(name, point);
   }
   return point;

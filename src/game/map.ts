@@ -1,3 +1,4 @@
+import { fieldProp } from '../art/fieldLeaves';
 import { Rng } from '../art/pixels';
 import { BLOCKS, footprintOf, isFlat, type BlockId } from '../blocks';
 import { CAFE_FURNITURE } from './cafe';
@@ -294,7 +295,7 @@ export function generateMap(id: MapId): GameMap {
       for (let x = 0; x < size; x++) if (!isPlot(x, y)) scenery.floorTiles.set(x + y * size, FARM_ROAD_TILES[(x * 7 + y * 13) % FARM_ROAD_TILES.length]);
     }
     // 농장 꾸밈 소품(2026-11-16, farmLayout.ts): 작업장 소품처럼 건물로 놓고 아래 반복문이 칸을 막는다.
-    buildings.push(...FARM_PROPS);
+    buildings.push(...FARM_PROPS.map(fieldProp));
   } else if (isAdventure(id)) {
     battleWalls = layoutAdventure(id, size, terrain, solid, scenery, pieces, decoTiles, decoPieces);
   } else if (id === 'mine') {
