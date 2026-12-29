@@ -360,6 +360,13 @@ export class OrchardView {
     return undefined;
   }
 
+  /** 땅의 한가운데(box)를 지금 보기의 자리로 옮긴다. 화면을 돌린 프레임에는 밤손님이 땅보다 먼저 다시 서므로 그쪽도 부른다. */
+  center({ lot, box }: LotView) {
+    const mid = tileCenter(lot.x, lot.y);
+    box.x = Math.round(mid.x);
+    box.y = Math.round(mid.y - this.world.groundLift(lot.x, lot.y));
+  }
+
   /** 뜰 하나의 덤불, 아치, 흙 자리를 지금 보기에 맞춰 놓는다. */
   private place(v: LotView) {
     const { lot } = v;
@@ -373,8 +380,7 @@ export class OrchardView {
     const gate = at(lot.gate.x, lot.gate.y);
     const out = gridToWorld(lot.gate.x + lot.gate.dx, lot.gate.y + lot.gate.dy);
     const [sx, sy] = [out.x - gate.x, out.y - lift - gate.y];
-    v.box.x = Math.round(mid.x);
-    v.box.y = Math.round(mid.y - lift);
+    this.center(v);
     v.baked = false;
     this.unbaked = true;
     v.ground.setPosition(v.box.x, v.box.y);
