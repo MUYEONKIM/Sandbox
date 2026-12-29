@@ -476,6 +476,7 @@ const NAMES = [
   // 상점 문 앞 붉은 테 매트(2026-11-28 상점 입구 안 A). 마을 바닥 그림에 한 번 칠한다.
   'npcs',
   // 언덕 맵의 NPC(2026-12-24, 22×40 다섯 장). 그 맵에 들어갈 때만 읽는다(skipped, game/hillNpcs.ts).
+  'npc/rancher',
   'npc/lightkeeper',
   'npc/teahouse',
   'npc/explorer',

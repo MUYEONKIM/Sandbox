@@ -29,7 +29,7 @@ import type { Tile, World } from './world';
  */
 
 /** NPC가 여는 창(예전 창구 포탈의 to) */
-export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | 'city-grocery' | 'city-gift' | 'kitchen-gear' | `stall-${StallId}` | GameId;
+export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | 'city-grocery' | 'city-gift' | 'kitchen-gear' | 'ranch-care' | `stall-${StallId}` | GameId;
 
 export interface NpcSpec {
   id: string;
@@ -390,10 +390,11 @@ export class NpcCrew {
       }
       for (const npc of silent) {
         const name = names.get(npc.spec.id);
-        if (name === undefined) continue;
-        npc.spec = { ...npc.spec, name };
+        if (name !== undefined) npc.spec = { ...npc.spec, name };
+        else if (npc.spec.id === 'rancher') npc.spec = { ...npc.spec, name: '목장지기 보리', opens: undefined };
+        else continue;
         npc.silent = false;
-        this.tags.add(npc.tag, name, 'npc');
+        this.tags.add(npc.tag, npc.spec.name, 'npc');
         if (this.outs.size) this.dressOut(npc);
       }
     });

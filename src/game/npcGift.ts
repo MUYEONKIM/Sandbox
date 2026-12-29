@@ -3,6 +3,7 @@ import { isPotion, paintCrop, paintItem } from '../items';
 import type { GiftBundle, GiftError, GiftResult, NpcAffinity } from '../net/npcAffinity';
 import { souvenirBook } from '../net/souvenirs';
 import { cookBook } from '../net/cooking';
+import { goodsCount, goodsIcon, goodsLabel, goodsLeft } from '../net/goods';
 import { foodIconUrl } from './cooking';
 import { souvenirIcon } from '../ui/souvenirIcon';
 import type { NpcTalkGift } from '../ui/npcTalk';
@@ -33,6 +34,7 @@ function giftName(e: Economy, b: GiftBundle) {
   if (b.kind === 'crop') return (isCropId(b.item) && e.cropInfo(b.item)?.name) || b.item;
   if (b.kind === 'potion') return (isPotion(b.item) && e.potion(b.item)?.name) || b.item;
   if (b.kind === 'souvenir') return souvenirBook.get(b.item)?.name || b.item;
+  if (b.kind === 'goods') return goodsLabel(b.item);
   if (b.kind === 'food') return cookBook.name(b.item) || b.item;
   return '펫 간식';
 }
@@ -41,6 +43,7 @@ const icons = new Map<string, string>();
 /** 물건 그림: 작물은 다 자란 모습, 자원은 상점 도구처럼 일터 그림, 포션·펫 간식은 가방 그림(모두 이미 쓰던 그림) */
 export function giftIcon(e: Economy, b: Pick<GiftBundle, 'kind' | 'item'>) {
   if (b.kind === 'souvenir') return souvenirIcon(b.item);
+  if (b.kind === 'goods') return goodsIcon(b.item);
   if (b.kind === 'food') return foodIconUrl(b.item);
   let url = icons.get(b.item);
   if (url === undefined) {
@@ -62,6 +65,7 @@ function giftHave(e: Economy, b: GiftBundle) {
   if (b.kind === 'crop') return isCropId(b.item) ? e.cropGradeCount(b.item, 'normal') : 0;
   if (b.kind === 'potion') return isPotion(b.item) ? e.potionCount(b.item) : 0;
   if (b.kind === 'souvenir') return souvenirBook.count(b.item);
+  if (b.kind === 'goods') return goodsCount(b.item);
   if (b.kind === 'food') return cookBook.count(b.item);
   return e.petTreats;
 }
@@ -74,6 +78,7 @@ function applyTaken(e: Economy, taken: GiftResult['taken']) {
   else if (kind === 'potion' && isPotion(item)) e.setPotionCount(item, left);
   else if (kind === 'treat') e.setPetTreats(left);
   else if (kind === 'souvenir') souvenirBook.setCount(item, left);
+  else if (kind === 'goods') goodsLeft(item, left);
   else if (kind === 'food') cookBook.setCount(item, left);
 }
 
