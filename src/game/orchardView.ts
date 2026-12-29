@@ -6,7 +6,7 @@ import { orchardSound } from '../sound/orchard';
 import { kstHour, phaseOf } from './daylight';
 import { ORCHARD_PLOTS } from './orchardPlan';
 import type { Tile, World } from './world';
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 
 type ImageObject = Phaser.GameObjects.Image;
 type Shape = Phaser.GameObjects.Rectangle;
@@ -29,7 +29,7 @@ export interface Spot {
 }
 
 const path = (folder: string, id: string) => 'sprites/orchard/' + folder + '/' + id + '.webp';
-const prop = (id: string) => path('props', id + (XMAS ? '-snow' : ''));
+const prop = (id: string) => path('props', id + (SNOW ? '-snow' : ''));
 
 interface Fall {
   spot: Spot;
@@ -120,7 +120,7 @@ export class OrchardView {
     const special = t?.joined && Date.parse(t.joined) <= this.now;
     const fruit = special ? this.state!.fruits.find(f => f.id === t.fruit)!.special : t?.fruit;
     const key = fruit ? path('trees', fruit) : prop(s.kind === 'hive' ? 'hive' + (s.index - 11) : s.kind === 'water' ? 'water' : 'stake');
-    const frame = phase ? treeFrame(phase, XMAS) : 0;
+    const frame = phase ? treeFrame(phase, SNOW) : 0;
     s.bloom = phase === 'bloom';
     s.fruit = fruit;
     s.height = phase ? TREE_HEIGHT[phase] : s.kind === 'slot' ? 13 : 30;

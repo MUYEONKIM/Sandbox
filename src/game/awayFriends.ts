@@ -50,7 +50,7 @@ interface Seat {
 const PLAZA_SEATS: Tile[] = Array.from({ length: 121 }, (_, i) => ({ x: Math.floor(FIRE.x) - 5 + (i % 11), y: Math.floor(FIRE.y) - 5 + Math.floor(i / 11) }))
   .filter((t) => {
     const d = Math.hypot(t.x + 0.5 - FIRE.x, t.y + 0.5 - FIRE.y);
-    return d >= RING.near && d <= RING.far && !XMAS_STAND.some((s) => s.x === t.x && s.y === t.y);
+    return d >= RING.near && d <= RING.far && !(XMAS && XMAS_STAND.some((s) => s.x === t.x && s.y === t.y));
   })
   .sort((a, b) => {
     // 화면 아래(x + y 큼)가 먼저 보이게: 불에서 본 각도를 앞(남)부터 시계 방향으로

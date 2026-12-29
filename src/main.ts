@@ -89,7 +89,8 @@ import { dressSprites } from './game/roomDress';
 import { hillSprites, isHillMap } from './game/hillMaps';
 import { hillNpcSprites } from './game/hillNpcs';
 import { farmSprites } from './game/farmLand';
-import { DEEP_SNOW_MAPS, setSnowOn, snowOn, XMAS } from './game/xmas';
+import { DEEP_SNOW_MAPS, setSnowOn, snowOn } from './game/xmas';
+import { SNOW } from './game/season';
 import { Mail } from './ui/mail';
 import { SoundPanel } from './ui/soundPanel';
 import { readTownDecor, readTownFloor } from './net/townDecor';
@@ -632,7 +633,7 @@ function enterGame(
   scene.onPersonCard = (person) => mail.openCard(person);
   void mail.start();
   // 내리는 눈 끄기(2026-12-04, 이 기기에 저장): 소리 판 맨 아래 버튼. 늘 눈이 내리는 맵이 있으면 크리스마스가 아니어도 둔다.
-  if (XMAS || DEEP_SNOW_MAPS.size) {
+  if (SNOW || DEEP_SNOW_MAPS.size) {
     const box = side.querySelector<HTMLElement>('.sound-panel');
     if (box) {
       const snowButton = element('sound-mute', box, 'button') as HTMLButtonElement;

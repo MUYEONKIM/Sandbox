@@ -3,7 +3,7 @@ import { turnPoint } from '../iso';
 import { SNAIL_COLORS } from '../game/casino';
 import { KITCHEN_ZONES } from '../game/kitchenRoom';
 import { dressLook } from '../game/roomDress';
-import { XMAS } from '../game/xmasFlag';
+import { XMAS } from '../game/season';
 import {
   BULL,
   CAFE,

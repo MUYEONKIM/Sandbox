@@ -1,7 +1,7 @@
 import { PLAINS_SIZE } from '../config';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
-import { XMAS } from './xmasFlag';
+import { SNOW, XMAS } from './season';
 
 /**
  * 시작마을 B2 배치(2026-12-12, 사용자 "마을을 다시 예쁘게 꾸며줘", ChatGPT와 짠 안에서 사용자가 "안 B"·"B2로 만들기"를 고름).
@@ -574,7 +574,7 @@ export const TOWN_PROPS: readonly { id: string; sprite: SpriteName; x: number; y
   ([, , , , , season]) => !season || (season === 's') === XMAS,
 ).map(([id, x, y, w, d]) => {
   const art = PROP_ART[id];
-  return { id, sprite: ((XMAS && art.snow) || art.sprite) as SpriteName, x, y, w, d };
+  return { id, sprite: ((SNOW && art.snow) || art.sprite) as SpriteName, x, y, w, d };
 });
 
 /**

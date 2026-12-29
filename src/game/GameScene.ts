@@ -441,6 +441,7 @@ import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
 import { AwayCrew } from './awayFriends';
 import { ResidentCrew, type ResidentWalker } from './npcWalker';
 import { DEEP_SNOW_FLAKE, DEEP_SNOW_MAPS, onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
+import { SNOW } from './season';
 import { XmasTreeView } from './xmasTree';
 import { XmasDecor } from './xmasDecor';
 import { openTreeWindow } from '../ui/treeWindow';
@@ -1952,7 +1953,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   create() {
-    prepareField(XMAS);
+    prepareField(SNOW);
     onExperience((id) => this.myMate.did(id));
     startTicker(WORK_TICK_MS, () => this.updateWork());
     // 화면 회전 애니메이션(2026-12-06 회전 2단계): 첫 맵을 그리기(showMap) 전에 만든다.
@@ -2309,7 +2310,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 모험 맵: 바닥 조각, 일곱 빛, 별, 보스 고리, 떠 있는 몬스터 그림자를 같은 바닥 그림에 한 번 그린다.
       const data = isAdventure(id) ? advMap(id) : undefined;
       if (data) paintAdventureGround(canvas, data, map, monstersOf(id));
-      // 크리스마스 쌓인 눈(2026-12-04, xmas.ts): 작업장 바닥 그림을 만들 때 한 번 칠한다(서리와 얼룩). 시작마을은 눈 덮인 들판 그림, 낚시터는 겨울 배경에서 바닥을 굽는다.
+      // 겨울에 쌓인 눈(2026-12-04, xmas.ts): 작업장 바닥 그림을 만들 때 한 번 칠한다(서리와 얼룩). 시작마을은 눈 덮인 들판 그림, 낚시터는 겨울 배경에서 바닥을 굽는다.
       if (SNOW_GROUND_MAPS.has(id)) paintSnowGround(canvas.getContext('2d')!, worldRect(map.size).left, map.size, snowKindOf(id, map));
       this.textures.addCanvas(key, canvas);
     }
@@ -2335,8 +2336,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), SNOW_MAPS.has(id));
       yield;
     }
-    // 크리스마스: 바닥 눈 얼룩. 낚시터는 회전 0이 겨울 배경 그림이라 돌린 방향 바닥에만 얹는다(제가 정한 것).
-    if ((SNOW_GROUND_MAPS.has(id) && !isField(id)) || (XMAS && hasBackdropFloor(id))) {
+    // 낚시터는 회전 0이 겨울 배경 그림이라 돌린 방향 바닥에만 눈 얼룩을 얹는다(제가 정한 것).
+    if ((SNOW_GROUND_MAPS.has(id) && !isField(id)) || (SNOW && hasBackdropFloor(id))) {
       // 언덕 맵은 바닥 픽셀을 다시 읽는다: 밀린 그리기를 눈 얼룩 앞에서 한 번 끝내 두어 한 프레임에 몰리지 않게 한다.
       if (map.hill) canvas.getContext('2d')!.getImageData(0, 0, 1, 1);
       yield;
@@ -3651,8 +3652,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const { id, x, y } of TOWN_FURNITURE) {
       if (isDecorGone(decorKey(x, y))) continue;
       const image = this.add.image(0, 0, '__DEFAULT');
-      // 크리스마스 동안 눈 판이 없는 꾸밈 블록(언덕 맵 꽃·나무 등)에는 눈을 얹은 사본을 쓴다(2026-12-24, 프레임마다 한 번 만듦).
-      const snowy = XMAS && isTownSnowBlock(id);
+      // 겨울에 눈 판이 없는 꾸밈 블록(언덕 맵 꽃·나무 등)에는 눈을 얹은 사본을 쓴다(2026-12-24, 프레임마다 한 번 만듦).
+      const snowy = SNOW && isTownSnowBlock(id);
       // 눈 사본을 만드는 일은 맵에 들어오는 프레임을 길게 하지 않게 다음 프레임으로 미룬다(snowLater).
       let snowReady = false;
       const dress = () => {
@@ -3805,13 +3806,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private *paintFieldBare(canvas: HTMLCanvasElement, r: number): Generator<void, void, void> {
     const painted = new Set<string>();
     if (floorGoneKeys().size) {
-      warmBare(XMAS);
+      warmBare(SNOW);
       yield;
     }
     const keys = [...floorGoneKeys()];
     for (let i = 0; i < keys.length; i += 24) {
       const part = keys.slice(i, i + 24);
-      if (paintBare(canvas, part.map((key) => key.split(',').map(Number) as [number, number]), r, XMAS)) for (const key of part) painted.add(key);
+      if (paintBare(canvas, part.map((key) => key.split(',').map(Number) as [number, number]), r, SNOW)) for (const key of part) painted.add(key);
       yield;
     }
     this.fieldPainted.set(r, painted);
@@ -3821,14 +3822,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     for (const [x, y] of [...painted].map((key) => key.split(',').map(Number) as [number, number])) {
       for (const cell of curbNeighbours(x, y)) if (!painted.has(`${cell[0]},${cell[1]}`)) near.set(`${cell[0]},${cell[1]}`, cell);
     }
-    if (!near.size || !warmCurb(XMAS)) return;
+    if (!near.size || !warmCurb(SNOW)) return;
     yield;
     const gone = (x: number, y: number) => painted.has(`${x},${y}`);
     const covered = (x: number, y: number) => cover.has(`${x},${y}`);
     const cells = [...near.values()];
     for (let i = 0; i < cells.length; i += 24) {
       if (i) yield;
-      paintCurbs(canvas, cells.slice(i, i + 24), r, XMAS, gone, covered);
+      paintCurbs(canvas, cells.slice(i, i + 24), r, SNOW, gone, covered);
     }
   }
 
@@ -3883,7 +3884,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const gone = (gx: number, gy: number) => painted.has(`${gx},${gy}`);
     const parts: { box: ReturnType<typeof bareBox>; rows: BareRow[] }[] = [];
     for (const [nx, ny] of curbNeighbours(x, y)) {
-      const rows = curbRows(nx, ny, r, XMAS, gone, this.curbCovered, back);
+      const rows = curbRows(nx, ny, r, SNOW, gone, this.curbCovered, back);
       if (rows?.length) parts.push({ box: bareBox(nx, ny, r), rows });
     }
     return parts;
@@ -3974,7 +3975,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private patchFieldBare(key: string, r: number, cell: string, painted: ReadonlySet<string>) {
     const [x, y] = cell.split(',').map(Number);
-    const rows = bareRows(x, y, r, XMAS);
+    const rows = bareRows(x, y, r, SNOW);
     if (!rows) return false;
     return this.writeField(key, [{ box: bareBox(x, y, r), rows }, ...this.curbParts(r, x, y, painted)]);
   }
@@ -5427,7 +5428,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 옥상·바깥 계단 바닥 그림과 소품에 지금 시간대 색을 곱한다(맵에 들어올 때와 시간대가 바뀔 때만). */
   private tintFloor() {
     const dusk = this.mapId === DEFAULT_MAP && this.dayPhase === 'evening';
-    if (dusk) this.ground.setTint(XMAS ? 0xd8d6e5 : 0x91b4ed);
+    if (dusk) this.ground.setTint(SNOW ? 0xd8d6e5 : 0x91b4ed);
     else this.ground.clearTint();
     if (this.mapId === DEFAULT_MAP) {
       for (const image of this.mapImages) {
@@ -11183,7 +11184,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         key = shownArt.sheet;
         frameName = shown.id;
         frame = shownArt.frame;
-        // 시작마을 B2 소품: 크리스마스 시작마을에서는 눈 판 프레임(src/townDecor.ts, 처음 쓸 때 프레임을 닮).
+        // 시작마을 B2 소품: 겨울 시작마을에서는 눈 판 프레임(src/townDecor.ts, 처음 쓸 때 프레임을 닮).
         const snow = snowy ? TOWN_SNOW_FRAMES[shown.id] : undefined;
         if (snow) {
           frameName = `${shown.id}-snow`;
@@ -11212,7 +11213,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         key = tileSheet(id);
         frameName = id;
         frame = art.frame;
-        // 시작마을 들판 바닥 타일은 칸 자리로 무늬·잔디 밝기를 고른다(크리스마스 시작마을은 서리 잔디, src/fieldTiles.ts).
+        // 시작마을 들판 바닥 타일은 칸 자리로 무늬·잔디 밝기를 고른다(겨울 시작마을은 서리 잔디, src/fieldTiles.ts).
         const field = fieldTileFrame(id, x, y, snowy);
         if (field) {
           frameName = field.name;
@@ -13060,9 +13061,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       return snowy;
     }
-    // 시작마을 새 건물 그림(2026-12-07 시작마을 후속): 지붕 눈·처마 전구 겹침(ChatGPT 그림, sprites.ts villageCap)을 얹은 사본. 겹침을 아직 받지 않았으면 그대로 둔다.
+    // 전구가 함께 그려진 지붕 눈은 크리스마스에 쓰고, 겨울에는 건물 그림에 눈을 따로 얹는다.
     const cap = map === DEFAULT_MAP ? villageCap(key) : null;
-    if (cap) return hasSprite(cap.cap) ? this.capTexture(key, cap.cap, cap.flip) : null;
+    if (cap) {
+      if (!XMAS) return this.deepSnowTexture(key);
+      return hasSprite(cap.cap) ? this.capTexture(key, cap.cap, cap.flip) : null;
+    }
     // 소품 뒷모습(2026-12-07)은 눈 덮인 최종 그림이 없어 위 가장자리 규칙으로 눈을 얹는다(제가 정한 것).
     if (!rule && !(map === DEFAULT_MAP && isVillageArt(key))) return null;
     const source = this.textures.get(key).getSourceImage() as { width?: number; height?: number };
@@ -13149,7 +13153,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 먹구름 바다 위에는 눈 대신 비나 꽃잎이 날린다(galeSky.ts). 잔잔한 별 바다에는 아무것도 내리지 않는다.
     const outland = isHillMap(this.mapId) ? hillMap(this.mapId).outland : undefined;
     const wet = outland?.gale !== undefined || outland?.still !== undefined || outland?.deep !== undefined || outland?.dune !== undefined;
-    const falling = !wet && !isBetweenMap(this.mapId) && (DEEP_SNOW_MAPS.has(this.mapId) || (XMAS && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
+    const falling = !wet && !isBetweenMap(this.mapId) && (DEEP_SNOW_MAPS.has(this.mapId) || (SNOW && !isAdventure(this.mapId) && !isIndoor(this.mapId)));
     if (falling && snowOn()) this.snow.show(DEEP_SNOW_MAPS.has(this.mapId) ? DEEP_SNOW_FLAKE : undefined);
     else this.snow.hide();
   }

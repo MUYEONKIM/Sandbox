@@ -15,7 +15,7 @@ import {
   RANCH_SWIM, RANCH_TROUGHS,
 } from './ranchPlan';
 import type { Tile, World } from './world';
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 
 interface Route {
   from: Tile;
@@ -334,7 +334,7 @@ export class Ranch {
     }
     for (const p of this.props) {
       const full = this.barn && this.filled && p.kind === 'trough';
-      const key = propKey((full ? 'trough_full' : p.kind) + (!this.barn && XMAS ? '-snow' : ''));
+      const key = propKey((full ? 'trough_full' : p.kind) + (!this.barn && SNOW ? '-snow' : ''));
       if (p.image && p.image.texture.key === key && turn === this.lastTurn) continue;
       if (!ready(this.scene, key)) continue;
       const c = tileCenter(p.x + (p.kind === 'trough' ? .5 : 0), p.y);

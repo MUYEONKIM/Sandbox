@@ -1,5 +1,5 @@
 import type { FieldSprite } from './fieldLeaves';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW, XMAS } from '../game/season';
 import { assetUrl } from '../assetUrl';
 import { HOMES } from '../game/homes';
 
@@ -4488,7 +4488,7 @@ const images = new Map<string, HTMLImageElement>();
 const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field')));
 
 export function spriteUrl(name: string) {
-  if (name.startsWith('field/')) return assetUrl(`sprites/field/${XMAS ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
+  if (name.startsWith('field/')) return assetUrl(`sprites/field/${SNOW ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
   return assetUrl(`sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`);
 }
 
@@ -4537,9 +4537,9 @@ for (const art of new Set(HOMES.map((h) => h.art))) {
 for (const view of KITCHEN_VIEWS) CAPS.set(view, { src: view, flip: false });
 const capFile = (src: string) => `xmas/cap/${src.replace('/', '-')}`;
 
-/** 그림 name(시작마을 건물 한 방향)에 얹을 크리스마스 겹침·밤 빛 그림과 좌우 뒤집기. 크리스마스가 아니거나 건물 그림이 아니면 null */
+/** 시작마을 건물 한 방향에 맞는 크리스마스 겹침과 밤 빛 그림, 좌우 뒤집기 여부. */
 export function villageCap(name: string): { cap: SpriteName; glow: SpriteName; flip: boolean } | null {
-  const found = XMAS ? CAPS.get(name) : undefined;
+  const found = CAPS.get(name);
   if (!found) return null;
   const file = capFile(found.src);
   return { cap: file as SpriteName, glow: `${file}-glow` as SpriteName, flip: found.flip };
@@ -4568,7 +4568,7 @@ export function villageViewFiles(r: number): SpriteName[] {
 }
 
 /**
- * 읽지 않는 그림: 크리스마스(XMAS)가 꺼져 있으면 xmas/ 그림(우편함만 빼고, 늘 쓰는 소품), 들판 바닥은 지금 쓰지 않는 판.
+ * 크리스마스 장식은 XMAS, 겨울 눈은 SNOW일 때 읽는다. 상시 설원의 눈송이는 두 값과 상관없이 읽는다.
  * 우편함 그림은 쪽지 우편함 소품이라 크리스마스와 상관없이 읽는다(campfire.ts VILLAGE_MAILBOX).
  * 시작마을 건물 그림은 회전 0과 기억한 방향 것만 읽고, 나머지 방향은 처음 돌릴 때 읽는다(2026-12-07 시작마을 후속, GameScene.villageArtsReady).
  */
@@ -4576,6 +4576,9 @@ function skipped(name: string) {
   if (name === 'xmas/mailbox' || name === 'xmas/mailbox-back') return false;
   const capViews = CAP_VIEWS.get(name);
   if (capViews) return !XMAS || !(capViews.has(0) || capViews.has(savedVillageTurn()));
+  // 상시 설원에서도 쓰는 눈송이와 겨울 눈 그림은 크리스마스 장식과 따로 읽는다.
+  if (name === 'xmas/snow-far' || name === 'xmas/snow-near') return false;
+  if (name === 'xmas/snow-patches' || name.startsWith('xmas/snow/')) return !SNOW;
   if (name.startsWith('xmas/')) return !XMAS;
   // 단풍 숲은 크리스마스에도 평소 가로수 그림으로 단풍나무를 만든다(mapleLeaf.ts).
   if (name === 'town/street-tree') return false;
@@ -4586,8 +4589,8 @@ function skipped(name: string) {
   if (name.startsWith('shoproom/')) return true;
   // 자료로 더하는 건물과 건물 안 소품(2026-12-24, city/): 그 맵에 들어갈 때만 읽는다(hillMaps.ts hillSprites, cityRooms.ts roomSprites).
   if (name.startsWith('orchard/') || name.startsWith('city/') || name.startsWith('ranch/')) return true;
-  // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
-  if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
+  // 시작마을 소품(town/): 겨울에는 눈 판을 우선하고 그 밖의 철에는 눈 판을 읽지 않는다.
+  if (name.startsWith('town/')) return name.endsWith('-snow') ? !SNOW : SNOW && TOWN_SNOW.has(`${name}-snow`);
   // 마을 바닥과 개울은 fieldJob이 들어간 방향만 받는다.
   if (name.startsWith('village/ground-field')) return true;
   const views = VILLAGE_VIEW_OF.get(name);

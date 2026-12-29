@@ -32,6 +32,9 @@ export function watchNewVersion(root: HTMLElement) {
   reload.textContent = '새로고침';
   reload.addEventListener('click', () => location.reload());
 
+  // 열어 둔 화면이 나중에 읽는 파일은 새 배포가 올라가면 서버에서 사라진다. 그때 화면이 멈춘 듯 보이지 않게 바로 알린다.
+  window.addEventListener('vite:preloadError', () => showNewVersion());
+
   if (import.meta.env.DEV) return;
   const running = bundleIn(document.documentElement.innerHTML);
   if (!running) return;

@@ -22,7 +22,7 @@ import { parseMate, type MateNote } from './mates';
 import type { HeldArm } from '../game/weaponGlow';
 import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from '../game/pets';
 import { isPetAct, type PetAct } from './pets';
-import { XMAS } from '../game/xmasFlag';
+import { XMAS } from '../game/season';
 import { noteMapVisit } from './mapVisits';
 import { supabase } from './supabase';
 import { decorRowKey, readTownDecor, readTownFloor, removeTownDecor, removeTownFloor } from './townDecor';

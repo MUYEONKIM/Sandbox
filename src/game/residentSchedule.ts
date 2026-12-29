@@ -1,7 +1,7 @@
 import { hourOfMinute, NPC_TUNING } from './npcTuning';
 import { RESIDENTS, type ResidentPlace, type ResidentSpec } from './residents';
 import { outdoorGeneralScenes, personCast, sceneLength, sceneLines, sceneRun, type SceneRun } from './scenes';
-import { XMAS } from './xmasFlag';
+import { SNOW, XMAS } from './season';
 import { CAFE_RESIDENT_SEATS } from './cafe';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_STOOLS, townZoneOf, type TownZoneId } from './townPlan';
 // 2026-12-12 TZ2 야외 의자(1층 카페 B2와 합칠 때 부딪히지 않게 따로 가져옴)
@@ -1006,7 +1006,7 @@ function villageScene(ord: number, block: Block, j: number): { run: SceneRun; ma
           const theirs = hopMs(o, other, jj);
           const from = Math.max(mine.start + (mine.end - mine.start) * SCENE_AFTER_SHARE, theirs.start + (theirs.end - theirs.start) * SCENE_AFTER_SHARE);
           const until = Math.min(mine.end, theirs.end) - SCENE_END_SPARE_MS;
-          const options = outdoorGeneralScenes(hourOfMinute(hop.start), monthOfMs(mine.start), XMAS, me.key.startsWith('plaza') && them.key.startsWith('plaza'));
+          const options = outdoorGeneralScenes(hourOfMinute(hop.start), monthOfMs(mine.start), SNOW, me.key.startsWith('plaza') && them.key.startsWith('plaza'));
           if (!options.length) continue;
           const id = options[hash(hop.start, ord, o, 9000) % options.length];
           const at = Math.round(until - sceneLength(sceneLines(id)));
