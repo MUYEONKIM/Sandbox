@@ -53,8 +53,10 @@ const MESSAGES: Record<string, string> = {
   over_email_send_rate_limit: '메일 발송 한도를 넘었습니다. 잠시 후 다시 시도해 주세요.',
 };
 
+export const FAILED = '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+
 function describe(error: AuthError) {
-  return (error.code && MESSAGES[error.code]) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  return (error.code && MESSAGES[error.code]) || FAILED;
 }
 
 export async function currentUser(): Promise<User | null> {
