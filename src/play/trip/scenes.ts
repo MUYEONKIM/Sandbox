@@ -19,7 +19,7 @@ export const CAST: Record<string, number> = {
   ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220, bloom: 120, lantern: 160, ...PAIR_CAST,
 };
 /** 여러 번 때리는 기술에서 다음 터짐까지 */
-export const GAP: Record<string, number> = { flurry: 130, meteor: 120, pick: 130, flame: 90, gale: 70, ...PAIR_GAP };
+export const GAP: Record<string, number> = { flurry: 130, meteor: 90, pick: 130, flame: 90, gale: 70, ...PAIR_GAP };
 /** 기술과 적의 공격의 크기(배, 2026-12-29): 적과 배경이 보이게 조금 작게 그린다. 화면을 덮던 기술은 더 줄인다 */
 const SLIM_ONE = 0.84;
 const SLIM_FOE = 0.86;

@@ -19,7 +19,7 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** 판의 끝(2026-12-27): 지나온 길을 위에서부터 붓이 따라 내려가고 화면도 함께 내려간다. 끝난 자리에서 멈추면 아래 칸에 결과가 적힌다. 누르면 바로 끝으로 간다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
+/** 판의 끝(2026-12-27): 지나온 길을 위에서부터 붓이 따라 내려가고 화면도 함께 내려간다. 끝난 자리에서 멈추면 아래 칸에 결과가 적힌다. 눌러도 넘어가지 않는다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
 export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '', meeting = false }: { name?: string; meeting?: boolean } = {}): RoadWindow {
   const won = view.status === 'won';
   const shell = tripShell(host.parent, won ? '승리' : '패배', { help: roadHelp(view.land), cover: host.cover });
@@ -61,8 +61,6 @@ export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, ba
     modal.close();
   };
   arrows(root, () => [go]);
-  app.addEventListener('pointerdown', () => skip.abort());
-  root.addEventListener('trip-key', () => skip.abort());
   const lord = map.el.querySelector<HTMLElement>('.wn[data-k=boss]')!;
 
   void Promise.all([readyBrush(), load(`ink-map-${view.land}`), load('map-paper')]).then(async () => {
