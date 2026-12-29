@@ -1,40 +1,43 @@
-import { Vector3 as V,type ShaderMaterial } from 'three';
-import { gold,cream,teal,red,iron,tau } from '../kit/model';
+import { Group, type ShaderMaterial } from 'three';
+import { gold, red, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { canopy,chassis,onboard,platform } from './midway';
-export {load} from './scenery';
+import { loadParts,paintwork } from './paintwork';
+export const load=loadParts('carousel');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat}=chassis(material);
+  const art=paintwork(material,'carousel');
   platform(m,2.94);
   m.post(red,0,2.47,0,1.22,4.5);
-  for(let i=0;i<8;i++){
-    const a=i*tau/8;
-    m.post(gold,.65*Math.sin(a),2.46,.65*Math.cos(a),.085,4.21);
-  }
+  for(const y of [1.55,3.88])art.ring(back,6,.666,y,1.95,8);
   back.add(m.group());
   canopy(m,4.93,2.93);
   m.post(red,0,2.74,0,5.46,.23);
   m.post(gold,0,2.87,0,5.5,.064);
-  for(let j=0;j<8;j++){
-    const a=tau*j/8,x=Math.sin(a)*2,z=Math.cos(a)*2;
-    m.post(gold,x,2.62,z,.07,4.43);
-    for(const y of [1.13,3.53]){
-      m.add('ball',cream,new V(x,y,z),.66,.48,.92);
-      m.box(j%2?red:teal,x,y+.18,z,.36,.21,.32,a);
-      const u=x+.36*Math.cos(a),v=z-.36*Math.sin(a);
-      m.ball(cream,u,y+.32,v,.38);
-      m.ball(iron,u+.08*Math.sin(a),y+.39,v+.13*Math.cos(a),.062);
-      for(const s of [-1,1])m.beam(cream,new V(x,y,z),new V(x+s*.33*Math.cos(a),y-.38,z-s*.33*Math.sin(a)),.084);
+  art.ring(moving,4,2.94,4.81,.56);
+  art.ring(moving,4,2.76,2.74,.32);
+  const horses=[new Group(),new Group()];
+  moving.add(...horses);
+  for(let j=0;j<12;j++){
+    const a=tau*j/12,x=Math.sin(a),z=Math.cos(a);
+    art.panel(moving,5,x*1.54,4.768,z*1.54,1.53,2.8,a,Math.PI/2);
+    m.post(gold,x*2,2.62,z*2,.057,4.43);
+    art.panel(moving,7,x*2.031,2.62,z*2.031,.072,4.43,a);
+    for(const y of [1.53,3.77]){
+      art.panel(horses[j%2],j%4,x*2,y,z*2,1.44,1.37,a);
     }
   }
   moving.add(m.group());
-  seat.position.set(0,4.23,2);
-  seat.rotation.y=-1.99;
+  art.finish();
+  horses[0].add(seat);
+  seat.position.set(-.66,4.23,2.49);
+  seat.rotation.y=-1.113;
   return {back,front,moving,seat,motion:(t:number)=>4*t*tau,frame(a:number){
     moving.rotation.y=a;
-    seat.position.y=4.23+.065*Math.sin(a*4);
+    horses[0].position.y=.115*Math.sin(a*4);
+    horses[1].position.y=-horses[0].position.y;
   }};
 }
 export const build=(kit:Kit)=>onboard(kit,'carousel',make);
