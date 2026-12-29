@@ -1,3 +1,5 @@
+import { fireworks } from './fireworks';
+import { seatmate } from './seatmate';
 import { pose } from './track';
 import { lamps } from './lamps';
 import { scenery } from './scenery';
@@ -233,9 +235,13 @@ export function park(kit: Kit, material: ShaderMaterial) {
   carousel.scale.setScalar(.5);
   carousel.visible=kit.id!=='fair-carousel';
   kit.scene.add(carousel);
+  const show = fireworks(kit);
+  const neighbor = seatmate(kit);
   const wheelLights=glow?lamps(wheel,true):undefined;
   const horseLights=glow?lamps(carousel,true):undefined;
   return { panel:art.panel,dispose: art.dispose, update(time:number) {
+    show?.();
+    neighbor?.();
     wheelLights?.(time);horseLights?.(time);
     art.update(time);
     wheel.rotation.x=time*tau/120;

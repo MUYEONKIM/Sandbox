@@ -116,6 +116,7 @@ import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomB
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
+import { VIEW3D_ON } from '../view3d/on';
 import { CityTransit, openPickList } from './cityTransit';
 import { FairRides } from './fairRides';
 import { openPictures } from '../ui/pictures';
@@ -1348,6 +1349,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.myMate.arrived(this.transit.now?.id ?? null);
     },
     riders: () => this.ridersOf(this.session.profile.id, this.me),
+    neighbor: (ride, n) => {
+      if (!this.otherRides.size) return;
+      for (const id of this.others.keys()) {
+        const other = this.otherRides.of(id);
+        if (other?.ride.id !== ride.id) continue;
+        const gap = Math.abs(n - other.n);
+        if (gap === 1 || gap === (ride.id === 'fair-wheel' ? 11 : 7)) return other.riders[0];
+      }
+    },
     pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
     lamp: (at) => this.rideLight(this.session.profile.id, at),
     follow: (target) => {
@@ -6131,6 +6141,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 탈것에 탄 사람(rideView.ts Passenger): 앉히거나 숨긴다. 숨은 남의 이름표는 탈것 위에 둔다(placeNameTags). */
   private passenger(avatar: Avatar, tag: string | null): Passenger {
     return {
+      portrait: () => {
+        const image = avatar.sprite;
+        return image.scene && image.texture.has('sitBack') ? image.texture.get('sitBack') : undefined;
+      },
       seat: (at) => {
         // 타고 있는 동안 치운 사람(헤어짐, 맵을 떠남)은 건드리지 않는다.
         if (!avatar.sprite.scene) return;
@@ -7640,7 +7654,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 걸어 넘어갈 때는 화면 방향도 들고 간다. 맵마다 기억한 방향이 다르면 누르던 키가 온 쪽을 가리켜 길 끝에서 두 맵을 오락가락하기 때문이다.
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false, veiled = false) {
-    if (import.meta.env.DEV) {
+    if (VIEW3D_ON) {
       this.transit.closeView();
       this.eventRoom?.closeView();
     }
@@ -7853,7 +7867,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.hellAir.update(time);
     this.ashAir.update(time);
     this.denAir.update(time);
-    if (this.fair) this.fair.update(this.serverNow());
+    if (this.fair) {
+      this.fair.update(this.serverNow());
+      if (VIEW3D_ON && this.mapId === 'fairgate' && !this.transit.locked) this.transit.preload(this.me.tile);
+    }
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
       if (glint !== this.glintFrame) {
