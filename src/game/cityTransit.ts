@@ -142,7 +142,9 @@ export interface TransitHost extends RideHost {
 
 const fixed = () => 0;
 const turn = (seat: number) => seat * Math.PI / 4;
-const views: Partial<Record<string, { id: Options['id']; angle(seat: number): number }>> = {
+const views: Partial<Record<string, { map?: string; id: Options['id']; angle(seat: number): number }>> = {
+  'tower-cable-up': { map: 'citytower', id: 'cable-car', angle: fixed },
+  'tower-cable-down': { map: 'citytower', id: 'cable-car', angle: () => Math.PI },
   'fair-wheel': { id: 'fair-wheel', angle: seat => seat * Math.PI / 6 },
   'fair-carousel': { id: 'fair-carousel', angle: turn },
   'fair-swing': { id: 'fair-swing', angle: turn },
@@ -155,6 +157,11 @@ const views: Partial<Record<string, { id: Options['id']; angle(seat: number): nu
   'fair-ship': { id: 'fair-ship', angle: fixed },
   'fair-drop': { id: 'fair-drop', angle: fixed },
 };
+
+function viewFor(map: string, id: string) {
+  const view = views[id];
+  return view && (view.map ?? 'fairgate') === map ? view : undefined;
+}
 
 interface Riding {
   start: number;
@@ -179,7 +186,7 @@ export class CityTransit {
   private rides: readonly HillRide[] = [];
   private riding: Riding | null = null;
   private inside?: { close(): void; readonly isOpen?: boolean };
-  private warmed = false;
+  private warmed?: Options['id'];
   /** 마지막으로 내린 때(performance.now) */
   private offAt = -AGAIN_AFTER_MS;
   /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
@@ -313,9 +320,12 @@ export class CityTransit {
     const tile = this.host.here();
     if (this.stopBeside(tile)) return '정류장 이용';
     const ride = this.rideBeside(tile) ?? this.boardBeside(tile);
-    if (VIEW3D_ON && !this.warmed && ride && 'id' in ride && ride.id === 'fair-wheel') {
-      this.warmed = true;
-      void import('../view3d').then(m => m.preloadView3D('fair-wheel')).catch(() => {});
+    if (VIEW3D_ON && ride && 'id' in ride) {
+      const scene = viewFor(this.host.mapId(), ride.id);
+      if (scene && this.warmed !== scene.id) {
+        this.warmed = scene.id;
+        void import('../view3d').then(m => m.preloadView3D(scene.id)).catch(() => { this.warmed = undefined; });
+      }
     }
     return ride && `타기 · ${ride.name}`;
   }
@@ -414,7 +424,7 @@ export class CityTransit {
     this.host.boarding();
     markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
-    const scene = VIEW3D_ON && this.host.mapId() === 'fairgate' ? views[ride.id] : undefined;
+    const scene = VIEW3D_ON ? viewFor(this.host.mapId(), ride.id) : undefined;
     const riding = this.riding = {
       ride, view, since: performance.now(), start: Math.round(this.host.serverNow()),
       origin: scene ? { ...this.host.here() } : undefined,
@@ -471,6 +481,6 @@ export class CityTransit {
     experience(riding.ride.id);
     const at = { x: to.at[0], y: to.at[1] };
     if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
-    else this.host.land(riding.origin ?? at);
+    else this.host.land(riding.ride.straight ? at : riding.origin ?? at);
   }
 }

@@ -15,6 +15,7 @@ export interface SceneModule {
 
 export const scenes = {
   'city-scope': () => import('./scenes/city-scope'),
+  'cable-car': () => import('./scenes/cable-car'),
   gallery: () => import('./scenes/gallery'),
   piano: () => import('./scenes/piano'),
   theater: () => import('./scenes/theater'),
