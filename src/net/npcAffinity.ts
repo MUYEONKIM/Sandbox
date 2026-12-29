@@ -147,6 +147,11 @@ export class NpcAffinity {
     return this.loading;
   }
 
+  /** 이야기해 본 사람이 있나(받기 전에는 false) */
+  get metAnyone() {
+    return this.rows.size > 0;
+  }
+
   /** 서버 시각(ms). 받기 전에는 기기 시각 + fallback */
   now(fallback = 0) {
     return Date.now() + (this.skew ?? fallback);
