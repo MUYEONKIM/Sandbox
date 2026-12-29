@@ -1,7 +1,7 @@
 /*
- * 화면의 꼴 하나(2026-12-28 "도트 글꼴로 바꾸고 아래 막대는 평소에 접어 둔다"): 나무 판과 종이, 도트 글꼴, 글자 크기 넷, 색표 하나.
+ * 화면의 꼴 하나(2026-12-28 "도트 글꼴로 바꾸고 아래 막대는 평소에 접어 둔다"): 나무 판과 종이, 도트 글꼴, 글자 크기 셋, 색표 하나.
  * 조각 그림은 src/ui/skin/(1배로 그려 2배로 쓴다). 둥근 모서리, 반투명, 번지는 그림자, 그라데이션을 쓰지 않는다.
- * 글꼴은 둘이다(src/ui/font/README.md). 크게 보이는 글(창 제목, 탭, 큰 단추, 사람 이름, 말풍선, F 안내)은 Head, 읽는 글과 숫자, 이름표, 이정표, 작은 단추는 Body와 Small.
+ * 글꼴은 둘이다(src/ui/font/README.md). 창 제목과 큰 탭, F 안내는 Head 16px, 본문은 Body 12px, 작은 단추와 이름표, 이정표, 말풍선은 Small 12px.
  * 한 줄 안에서 둘을 섞지 않는다. 늦게 오면 맑은 고딕으로 먼저 보인다.
  */
 @import './font/font.css';
@@ -16,7 +16,7 @@
   --paper: #eddaa8;
   --paper-low: #dcc289;
   --paper-edge: #b8935c;
-  --word: #3a2014;
+  --word: #29160e;
   --coin: #f5c94f;
   --red: #b0301f;
   --blue: #28589b;
@@ -31,7 +31,7 @@
   /* 창 뒤를 어둡게 */
   --wood-shade: rgb(43 24 16 / 55%);
 
-  /* 글자 크기 넷: 글꼴의 원래 크기(16, 15, 12)만 쓴다. */
+  /* 글꼴의 원래 크기(16, 12)와 그 배수만 쓴다. */
   --font-head: 'ITS Dot Head', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
   --font-body: 'ITS Dot Body', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
   --font-small: 'ITS Dot Small', 'ITS Dot Body', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
@@ -56,7 +56,7 @@
   --slot-sunken: var(--paper-edge);
   --gold: var(--wood-dark);
   --text: var(--word);
-  --text-dim: var(--wood-dark);
+  --text-dim: #402317;
   --button-text: var(--paper-light);
 }
 
@@ -182,9 +182,18 @@
   --adv-coin: var(--green);
 }
 
-/* 살 때와 팔 때: 값이 길어 작은 글 */
+/* 금액이 길면 두 단추를 위아래로 놓아 숫자를 끝까지 보인다. */
+@media (min-width: 621px) {
+  .stock-actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
 #hud .stock-buy,
 #hud .stock-sell {
+  flex: 1 1 max-content;
+  padding-inline: 2px;
   font: var(--t-small);
   text-shadow: none;
 }
@@ -326,7 +335,7 @@
   border-radius: 0;
   border-image: url('./skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
   box-shadow: none;
-  font: var(--t-title);
+  font: var(--t-small);
   text-shadow: none;
   image-rendering: pixelated;
 }
@@ -399,7 +408,7 @@
 
 /* ── 게시판 ── */
 .office-subtitle {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   font: var(--t-body);
   text-shadow: var(--thick);
 }
@@ -412,13 +421,13 @@
 #hud .board-tab {
   height: 34px;
   padding: 0 4px;
-  font: var(--t-title);
+  font: var(--t-small);
   text-shadow: none;
 }
 
 #hud .board-tab.chosen {
   color: var(--word);
-  font: var(--t-title);
+  font: var(--t-small);
   text-shadow: none;
 }
 
@@ -505,6 +514,7 @@
 }
 
 .office-section {
+  margin: 8px 0 4px;
   font: var(--t-body);
   text-shadow: var(--thick);
 }
@@ -1026,7 +1036,7 @@
   color: var(--word);
   background: var(--paper-light);
   border: 2px solid var(--ink);
-  font: var(--t-title);
+  font: var(--t-small);
   text-shadow: none;
 }
 
@@ -1252,6 +1262,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  #hud .look-tab,
+  #hud .look-tool,
   #hud .shop-amount,
   #hud .coop-actions .shop-buy,
   #hud .adv-quick .adv-btn {
@@ -1259,6 +1271,10 @@
     font: var(--t-small);
     text-shadow: none;
     white-space: nowrap;
+  }
+
+  #hud .adv-quick .adv-btn {
+    flex-basis: auto;
   }
 
   .adv-preset-foot {
@@ -1300,7 +1316,7 @@
 .weapon-tip {
   --gold: var(--word);
   --text: var(--word);
-  --text-dim: var(--wood-dark);
+  --text-dim: #402317;
   padding: 4px 8px 6px;
   color: var(--word);
   background: none;
@@ -1331,7 +1347,7 @@
 
 /* 가게 창: 가진 골드와 목록 사이, 광석 줄 사이 */
 .shop-wallet {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .mine-shop .office-stash-row + .office-stash-row {
@@ -1425,10 +1441,6 @@
     text-shadow: none;
   }
 
-  #hud .adv-quick .adv-btn {
-    white-space: normal;
-  }
-
   #hud .adv-tab {
     flex: 1 1 auto;
     min-width: 0;
@@ -1489,5 +1501,169 @@
   #hud .info {
     height: auto;
     max-height: calc(100vh - var(--bottom-bar) - 107px);
+  }
+}
+
+/* 줄 사이는 좁히고 터치 화면의 단추 높이는 따로 둔다. */
+.shop-stats,
+.shop-weapons,
+.coop-actions {
+  gap: 4px;
+}
+
+.shop-stat,
+.shop-weapon {
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+@media (pointer: fine) {
+  .office:not(.exchange):has(> .shop-wallet),
+  .office:has(> .office-places) {
+    width: min(420px, 100% - 32px);
+  }
+
+  /* 작업 도구 설명과 가격이 나란히 들어갈 폭 */
+  .office:has(> .shop-wallet + .office-sell) {
+    width: min(460px, 100% - 32px);
+  }
+
+  #hud .wood-head {
+    gap: 4px;
+    margin-bottom: 6px;
+    padding: 0 2px 0 6px;
+  }
+
+  #hud .modal > .wood-head {
+    margin-bottom: 0;
+  }
+
+  #hud .wood-head .npc-talk-open {
+    height: 24px;
+    padding-inline: 4px;
+    line-height: 10px;
+  }
+
+  #hud .wood-close,
+  #hud .panel-close {
+    width: 24px;
+    height: 24px;
+  }
+
+  #hud .wood-close::before,
+  #hud .panel-close::before {
+    inset: -4px;
+    transform: scale(.75);
+  }
+
+  #hud .office :is(.shop-buy, .office-sell, .shop-amount, .board-tab),
+  #hud .modal:not(.vn-talk, .adv-confirm, .trip) .modal-button {
+    min-height: 30px;
+    padding: 0 6px;
+    font: var(--t-small);
+  }
+
+  #hud .office .stock-actions .shop-buy {
+    padding-inline: 2px;
+  }
+
+  #hud .office-sell {
+    margin-top: 4px;
+  }
+
+  .casino-field {
+    gap: 4px;
+    padding: 2px 6px;
+  }
+
+  .casino-input {
+    padding: 0;
+  }
+
+  #hud .ui-toggle,
+  #hud .help-open {
+    width: 28px;
+    height: 26px;
+    line-height: 12px;
+  }
+
+  #hud:not(.phone-menu) .top-left {
+    left: 44px;
+  }
+
+  #hud .side > .account {
+    gap: 5px;
+    padding-left: 4px;
+  }
+
+  #hud .account-menu {
+    width: 28px;
+    height: 24px;
+  }
+
+  #hud .chat-open,
+  #hud .chat.folded .chat-chip {
+    height: 30px;
+    padding-inline: 6px;
+    font: var(--t-small);
+  }
+
+  .pet-chip :is(.pet-face, .pet-cushion) {
+    --fs: 32px !important;
+  }
+
+  #hud.bar-folded .bottom {
+    gap: 4px;
+    padding-right: 24px;
+  }
+
+  #hud.bar-folded .picked {
+    width: 30px;
+    height: 30px;
+  }
+
+  #hud.bar-folded .picked-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  #hud.bar-folded .status {
+    width: 100px;
+    gap: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  #hud .office :is(.shop-buy, .office-sell, .shop-amount, .board-tab),
+  #hud .modal:not(.vn-talk, .adv-confirm, .trip) .modal-button,
+  #hud .wood-head :is(.npc-talk-open, .wood-close, .help-btn),
+  #hud .panel-views :is(.panel-close, .panel-view, .help-btn),
+  #hud button.bag-group,
+  #hud button.bag-group.chosen,
+  #hud button.bag-subtab,
+  #hud button.bag-kind,
+  .casino-field {
+    min-height: 40px;
+  }
+
+  #hud .wood-head :is(.wood-close, .help-btn),
+  #hud .panel-views :is(.panel-close, .help-btn) {
+    min-width: 40px;
+  }
+
+  #hud .wood-close::before,
+  #hud.phone-menu .panel-close::before {
+    inset: 4px;
+  }
+
+  #hud .wood-head {
+    gap: 4px;
+    padding-block: 0;
+  }
+}
+
+@media (max-width: 370px) {
+  .look-tools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

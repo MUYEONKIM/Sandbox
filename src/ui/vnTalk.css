@@ -43,6 +43,10 @@
   animation: vn-fade 0.25s ease-out;
 }
 
+#hud .vn-talk :is(.vn-name, .vn-text, .vn-log-line, button, input) {
+  letter-spacing: .02em;
+}
+
 #hud .modal.vn-talk.vn-keyboard {
   bottom: auto;
 }
@@ -405,12 +409,12 @@
 
 /* 대사: 세 줄 높이가 기본이고 더 길면 이 칸만 스크롤. 아직 나오지 않은 글자는 자리만 차지해 줄이 바뀌지 않는다 */
 .vn-text {
-  min-height: 102px;
-  max-height: 136px;
+  min-height: 90px;
+  max-height: 120px;
   overflow-y: auto;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 500;
-  line-height: 34px;
+  line-height: 30px;
   word-break: keep-all;
   overflow-wrap: anywhere;
   scrollbar-width: thin;

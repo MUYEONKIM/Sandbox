@@ -31,7 +31,7 @@
 
 /* 이야기 */
 :host(.calm) .box { z-index: 2; } :host(.calm) .box .mist { top: -96px; }
-:host(.calm) .box > .nm { margin-bottom: 8px; padding: 0; font-size: 28px; line-height: 1.4; color: var(--honey); transform: none; text-shadow: 0 0 8px var(--bark), 0 1px 3px var(--bark); } :host(.calm) .box p { color: var(--cream); }
+:host(.calm) .box > .nm { margin-bottom: 8px; padding: 0; line-height: 1.4; color: var(--honey); transform: none; text-shadow: 0 0 8px var(--bark), 0 1px 3px var(--bark); } :host(.calm) .box p { color: var(--cream); }
 :host(.calm) .opts { gap: 6px 26px; padding: 10px 0 0; margin-left: -12px; } :host(.calm) .opts button { padding: 4px 16px 4px 12px; min-height: 62px; transform: none; }
 
 /* 물건 챙기기 */
@@ -52,11 +52,11 @@
   .ring { --h: min(54vh, 112vw); --low: 128px; } .sit.left { right: calc(50% + var(--h) * .01); } .sit.right { left: calc(50% + var(--h) * .01); }
   .menu { gap: 0; padding: 0 8px calc(20px + env(safe-area-inset-bottom)); justify-content: space-evenly; } .menu .ember { min-width: 0; gap: 9px; padding: 4px 6px; font-size: 19px; } .menu .ember::before { left: -24px; right: -18px; } .menu .seed { width: 9px; height: 9px; }
   .camp > .bag { top: 60px; left: 14px; --s: 32px; } .camp.taking .shelf { align-self: center; padding: 62px 18px 16px; } .ember.thing { gap: 14px; min-height: 88px; --s: 60px; } .thing .pic { width: 62px; } .thing .t { font-size: 15px; } .thing .t b { font-size: 21px; } .thing > .face { --s: 38px; }
-  :host(.calm) .box .mist { top: -120px; } :host(.calm) .box > .nm { font-size: 25px; } :host(.calm) .opts { gap: 4px; margin-left: -10px; } :host(.calm) .opts button { min-height: 58px; font-size: 20px; }
+  :host(.calm) .box .mist { top: -120px; } :host(.calm) .opts { gap: 4px; margin-left: -10px; } :host(.calm) .opts button { min-height: 52px; font-size: 18px; }
 }
 @media (max-height: 520px) and (min-width: 560px) {
   .ring { --h: 72vh; --low: 56px; } .menu { padding-bottom: 6px; } .menu .mist { height: 150px; } .menu .ember { min-height: 50px; font-size: 21px; } .ember::before { height: 90px; margin-top: -45px; }
-  :host(.calm) .box .mist { top: -60px; left: -42vw; } :host(.calm) .box > .nm { margin-bottom: 4px; font-size: 22px; } :host(.calm) .opts { gap: 2px 14px; padding-top: 6px; } :host(.calm) .opts button { min-height: 50px; font-size: 18px; }
+  :host(.calm) .box .mist { top: -60px; left: -42vw; } :host(.calm) .box > .nm { margin-bottom: 4px; } :host(.calm) .opts { gap: 2px 14px; padding-top: 6px; } :host(.calm) .opts button { min-height: 50px; font-size: 18px; }
   .camp.taking .shelf { padding: 6px 30px; } :host(.calm) .shelf h2 { margin-bottom: 2px; } :host(.calm) .gifts { gap: 2px; } .ember.thing { min-height: 80px; --s: 56px; } .thing .pic { width: 58px; } .thing .t { font-size: 15px; } .thing .t b { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .blaze, .seed { animation: none; } .motes { display: none; } }

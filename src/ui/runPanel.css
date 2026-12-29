@@ -30,6 +30,7 @@
   min-height: 50px;
   padding: 0 26px 0 18px;
   color: #eee4d0;
+  letter-spacing: .055em;
   font: 400 21px/1.2 var(--ink-font);
   text-align: left;
   word-break: keep-all;
@@ -87,6 +88,10 @@
 }
 
 /* 동료 둘은 이름표를 달지 않지만, 하는 말과 떠오르는 숫자는 보인다(mates.ts paired) */
+#hud.in-plain .map-tags {
+  --bubble-edge: 124px;
+}
+
 #hud.in-plain .player-tag > .bubble,
 #hud.in-plain .player-tag > .float-text {
   visibility: visible;
@@ -98,6 +103,10 @@
 
 @media (max-width: 620px) {
   /* 좁은 화면에서 동료의 말이 가장자리에서 잘리지 않게 */
+  #hud.in-plain .map-tags {
+    --bubble-edge: 92px;
+  }
+
   #hud.in-plain .player-tag > .bubble {
     max-width: 176px;
     word-break: keep-all;
