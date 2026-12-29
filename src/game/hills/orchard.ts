@@ -1,92 +1,69 @@
-import { gridToWorld } from '../../iso';
-import { TERRACE } from '../terrain';
 import type { HillMap } from '../hillMaps';
-import { ORCHARD_PLOTS } from '../orchardPlan';
+import { LOT, LOT_COLS, LOT_ROWS, LOTS, ORCHARD_SIZE, ORCHARD_STALL } from '../orchardPlan';
 
-// 윗밭과 아랫밭에 각각 세 갈래, 가운데와 양옆으로도 비탈을 이어 둔다.
-const lanes = [9, 17, 25, 33, 41];
-const rows = Array.from({ length: 44 }, (_, y) => {
-  const edge = Math.max(0, 4 - Math.min(y, 43 - y));
-  return Array.from({ length: 52 }, (_, x) => {
-    if (x < edge || x >= 52 - edge) return ' ';
-    if (x >= 47 && y >= 23 && y < 29) {
-      if (x === 47 && y >= 26) return '<';
-      if (y === 23 && x >= 48 && x <= 50) return '^';
-      return x > 47 ? '.' : '1';
-    }
-    if ((y === 14 || y === 29) && lanes.some(c => Math.abs(x - c) <= 1)) return '^';
-    return y < 14 ? '2' : y < 29 ? '1' : '.';
-  }).join('');
-});
+/**
+ * 과수원(2026-12-29 다시 만듦): 시작마을 동쪽 끝에서 서쪽 어귀로 들어온다. 어귀 바로 앞이 다래의 가판대와 마당이고, 그 둘레로 땅 서른두 개가 바둑판처럼 놓인다.
+ * 높낮이가 없고 길은 모두 흙이다. 땅의 흙과 나무 테, 팻말은 주인에 따라 달라져 orchardView.ts가 그린다.
+ */
+const { w: W, h: H } = ORCHARD_SIZE;
+type OrchardProp = 'shed' | 'house' | 'press' | 'cart' | 'swing' | 'picnic' | 'basket' | 'sack' | 'pinwheel' | 'water' | 'can' | 'ladder';
+const prop = (kind: OrchardProp, x: number, y: number, w = 1, d = 1) => ({ sprite: `orchard/place/${kind}` as const, x, y, w, d });
 
-type OrchardProp =
-  | 'shed' | 'house' | 'lights' | 'press' | 'cart' | 'swing' | 'picnic'
-  | 'basket' | 'hive' | 'sack' | 'pinwheel' | 'water' | 'can' | 'ladder';
-const prop = (kind: OrchardProp, x: number, y: number, w = 1, d = 1) => ({
-  sprite: `orchard/place/${kind}` as const, x, y, w, d,
-});
+/** 땅 사이의 세로 길 다섯과 가로 길 넷, 어귀에서 곧게 뻗은 큰 길 하나 */
+const downs = LOT_COLS.slice(1).map((x) => x - 1);
+const acrosses = [LOT_ROWS[1], LOT_ROWS[2], LOT_ROWS[4], LOT_ROWS[5]].map((y) => y - 1);
+const top = LOT_ROWS[0];
+const bottom = LOT_ROWS[5] + LOT;
+const right = LOT_COLS[5] + LOT;
+
+/** 땅과 땅 사이의 빈 귀와 맵 가장자리에 선 낮은 풀과 꽃 */
+const flowers = ['flower', 'weed', 'hd_lupine', 'hd_iris', 'hd_tulip', 'hd_lily'] as const;
+const rim = Array.from({ length: 12 }, (_, i) => ({ id: flowers[i % 6], x: i % 2 ? 50 : 51, y: 3 + i * 4 }))
+  .concat(Array.from({ length: 8 }, (_, i) => ({ id: flowers[(i + 2) % 6], x: 1 + (i % 3), y: i < 4 ? 3 + i * 5 : 30 + (i - 4) * 5 })));
 
 export const ORCHARD: HillMap = {
   info: { name: '과수원', color: 0x91ae56, accent: 0xe9ae53, links: {} },
-  rows,
-  exits: [{ side: 'east', from: 27, width: 2 }],
+  rows: Array.from({ length: H }, (_, y) => {
+    const cut = Math.max(0, 2 - Math.min(y, H - 1 - y));
+    return Array.from({ length: W }, (_, x) => (x < cut || x >= W - cut ? ' ' : '.')).join('');
+  }),
+  exits: [{ side: 'west', from: 24, width: 2 }],
   paths: [
-    [[52, 27.6], [43, 27.3], [34, 27.5], [26, 26], [25.5, 22], [25.4, 14], [25.4, 12]],
-    [[4, 14.7], [16, 14.6], [25.4, 14.8], [34, 14.5], [46, 14.9]],
-    [[3, 27], [10, 27.5], [17, 27], [26, 26]],
-    [[17.1, 4], [17.4, 15], [17, 21.6], [18.3, 24.5], [18.4, 26.2], [17.6, 28], [17.3, 39]],
-    [[33.7, 4], [33.2, 14], [33.6, 22], [33.3, 28], [33.6, 39]],
-    [[17, 21.6], [21, 21.3], [26, 22.4], [33.6, 22]],
-    [[9, 27.4], [9.2, 31]], [[25.8, 26], [25.4, 31]], [[41.4, 27.3], [41.4, 31]],
+    [[0, 25], [right - 1, 25]],
+    ...downs.map((x): [number, number][] => [[x, top + 1], [x, bottom - 1]]),
+    ...acrosses.map((y): [number, number][] => [[LOT_COLS[0] + 0.5, y], [right - 0.5, y]]),
   ],
-  pathHalf: 0.95,
-  soils: [['dirt', 25.3, 22.4, 3.3], ['dirt', 22, 20.5, 2.1], ['dirt', 29.6, 21, 2]],
+  pathHalf: 0.92,
+  // 마당과 갈림목은 밟혀 넓게 다져졌다.
+  soils: [['dirt', 7.5, 24.6, 2.7], ['dirt', 12, 25, 2.4], ['dirt', 13.4, 22.6, 1.6], ['dirt', 14.2, 28, 1.7], ['dirt', 3.4, 25, 1.7], ...downs.slice(1).map((x): ['dirt', number, number, number] => ['dirt', x, 25, 1.7])],
   buildings: [
-    { ...prop('shed', 19, 16, 5, 4), name: '과일 헛간' },
-    { ...prop('house', 28, 16, 4, 4), name: '다래의 집' },
+    { ...prop('shed', 4, 17, 5, 4), name: '과일 헛간' },
+    { ...prop('house', 6, 30, 4, 4), name: '다래의 집' },
   ],
   props: [
-    { ...prop('lights', 22, 22, 7, 1), open: [23, 22, 27, 22] },
-    prop('press', 22, 20, 2, 2), prop('cart', 28, 23, 2, 2),
-    prop('swing', 19, 24, 3, 2), prop('picnic', 22, 24, 2, 2),
-    { sprite: 'farm-well', x: 31, y: 23, w: 1, d: 1 },
-    prop('basket', 48, 30), prop('sack', 49, 30),
-    prop('pinwheel', 31, 24), prop('water', 30, 23), prop('can', 30, 24),
-    prop('basket', 21, 20), prop('ladder', 19, 20, 2, 1), prop('sack', 28, 20), prop('hive', 31, 21),
-    ...ORCHARD_PLOTS.flatMap(({ slots, water }) => [
-      prop('ladder', slots[0].x - 1, water.y, 2, 1),
-      prop('basket', slots[0].x + 1, water.y),
-    ]),
+    { sprite: 'land/fm-stall', ...ORCHARD_STALL },
+    prop('basket', 5, 22), prop('sack', 8, 22),
+    prop('press', 13, 19, 2, 2), prop('cart', 15, 21, 2, 2), prop('ladder', 12, 18, 2, 1), prop('water', 16, 19),
+    prop('swing', 12, 29, 3, 2), prop('picnic', 15, 29, 2, 2),
+    { sprite: 'farm-well', x: 4, y: 29, w: 1, d: 1 }, prop('can', 5, 29), prop('pinwheel', 10, 32),
   ],
   trees: [
-    ...[2, 18, 34, 49].flatMap(x => [3, 40].map(y => ({ sprite: 'land/fm-apple' as const, x, y }))),
-    ...[2, 49].flatMap(x => [7, 11, 18, 21, 32, 37].map(y => ({ sprite: 'ruin/fm-birch' as const, x, y }))),
-    ...[6, 13, 21, 29, 37, 45].flatMap(x => [1, 42].map(y => ({ sprite: 'land/fm-oak' as const, x, y }))),
-    { sprite: 'land/fm-oak-b', x: 17, y: 25 },
-    { sprite: 'ruin/fm-lamp', x: 49, y: 24 },
-    { sprite: 'ruin/fm-lamp', x: 27, y: 20 },
-    { sprite: 'ruin/fm-lamp', x: 32, y: 25 },
+    ...[8, 16, 34, 42].map((y) => ({ sprite: 'ruin/fm-birch' as const, x: 1, y })),
+    ...[4, 12, 20, 38, 46].map((y) => ({ sprite: 'land/fm-apple' as const, x: 2, y })),
+    ...[6, 15, 33, 42].map((y) => ({ sprite: 'ruin/fm-shrub' as const, x: 51, y })),
+    { sprite: 'ruin/fm-shrub', x: 2, y: 29 }, { sprite: 'ruin/fm-shrub', x: 3, y: 21 },
+    { sprite: 'ruin/fm-lamp', x: 2, y: 22 }, { sprite: 'ruin/fm-lamp', x: 11, y: 22 }, { sprite: 'ruin/fm-lamp', x: 11, y: 28 },
+    { sprite: 'ruin/fm-lavender', x: 10, y: 29 }, { sprite: 'ruin/fm-daisies', x: 16, y: 32 }, { sprite: 'ruin/fm-tulips', x: 12, y: 32 },
+    { sprite: 'land/fm-oak-b', x: 14, y: 32 },
   ],
-  pieces: ORCHARD_PLOTS.flatMap(({ slots }) => slots.map(({ x, y }, i) => ({
-    id: i % 3 === 0 ? 'flower' as const : 'weed' as const, x: x + 1, y: y + (i % 2 ? -1 : 1),
-  }))),
+  pieces: rim,
   outland: {
     fog: 0xc2d7b7, flat: true, smooth: true, square: true, dirtRoad: true,
     woods: [['land/fm-apple', 5], ['land/fm-oak', 3], ['ruin/fm-birch', 2], ['work-fruittree', 2]],
     brush: ['ruin/fm-shrub', 'ruin/fm-rock'],
-    cover: 0.6, sides: { north: { rise: 1.6 }, west: { rise: 1 }, south: { rise: 0.4 } }, seed: 14,
+    cover: 0.6, sides: { north: { rise: 1.6 }, east: { rise: 1 }, south: { rise: 0.4 } }, seed: 14,
   },
   offMap: true,
 };
 
-/** 등줄은 마당 위 한 단에 걸린다. far_town의 빛 중심은 받침보다 14px 위다. */
-export function orchardLights() {
-  return Array.from({ length: 8 }, (_, i) => ({
-    sprite: 'glow/far', x: 22 + i, y: 22,
-    at: () => {
-      const t = (i + 0.5) / 8;
-      const p = gridToWorld(22.5 + 6 * t, 22.5);
-      return { x: p.x, y: p.y - TERRACE - 36 + Math.round(9 * Math.sin(t * Math.PI)) };
-    },
-  }));
-}
+if (import.meta.env?.DEV && LOTS.length !== 32) throw new Error('orchard lots');
