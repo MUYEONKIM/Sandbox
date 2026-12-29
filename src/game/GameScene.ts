@@ -4504,6 +4504,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const modal = openPictures(document.getElementById('hud')!, '관람차 꼭대기', views);
         this.time.delayedCall(FAIR_VIEW_MS, () => modal.close());
       },
+      warmed: (r) => this.floorBaked(this.mapId, r),
     });
     this.fair.enter(rides ?? []);
     this.viewRelayout.push(() => this.fair?.relayout());
@@ -4671,7 +4672,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 시작마을: 그 방향 건물 그림도 받아 둔 뒤 돈다(villageArtsReady). 바닥과 같이 받기 시작한다.
     const arts = id !== DEFAULT_MAP || this.villageArtsReady(to);
     const props = this.turnPropsReady(to);
-    const ready = this.turnFloorReady(id, to, true) && arts && props;
+    const { midPoint } = this.cameras.main;
+    const rides = this.fair?.warm(to, this.world.map.size, worldToGrid(midPoint.x, midPoint.y + (Avatar.onHills ? this.me.anchor.y - this.me.focus.y : 0))) ?? true;
+    const ready = this.turnFloorReady(id, to, true) && arts && props && rides;
     if (!this.backdropTurnOn(id)) return ready;
     return this.turnFloorReady(id, from, true) && ready;
   }
@@ -4716,6 +4719,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 카메라를 이 프레임 그리기 전에 새 축 자리로 옮기고, 화면 크기만 덮는 밤 덮개(등 빛 구멍 그림)도 새 화면 범위로 다시 놓는다.
     // 그러지 않으면 바꾸는 프레임 하나만 덮개가 옛 화면 자리에 남아 시간대 색이 빠진다(2026-12-06 작업장에서 찾음).
     this.cameras.main.preRender();
+    this.fair?.update(this.serverNow());
     this.updateTorches(this.time.now);
     return at;
   }
@@ -4725,6 +4729,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.blockChunks.hold(false);
     // 도는 동안 내려 둔 먼 건물의 창 불빛을 새 방향 자리에 다시 놓는다.
     this.outland.showLit();
+    if (this.mapId === 'fairgate') this.warmSides(this.mapId, viewTurn());
     // 낚시터: 회전 0으로 돌아왔으면 불투명 사본을 배경 그림이 비치는 -bd 바닥으로 바꿔 끼고(보이는 것은 같음), 도는 사이 다 구운 배경 B 바닥이 있으면 그것으로 바꾼다.
     if (hasBackdropFloor(this.mapId)) this.applyWorkGround(viewTurn());
     this.turnHold = { x: this.me.focus.x, y: this.me.focus.y, moved: false };
@@ -5004,6 +5009,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.outland.show(id, r);
   }
 
+  /** 100칸 공원: 바닥 한 장이 커서 네 방향을 다 두지 않고, 서 있는 동안 양옆 방향만 미리 굽는다(누르고 1~2초 기다리지 않게). */
+  private warmSides(id: MapId, r: number) {
+    this.floorBaker.forget(floorKey(id, (r + 2) % 4));
+    this.floorBaker.forget(this.outland.key(id, (r + 2) % 4));
+    for (const k of [1, 3]) this.turnFloorReady(id, (r + k) % 4);
+  }
+
   /**
    * 돌릴 수 있는 건물 안 층에 들어왔을 때(2026-12-06 1.5단계): 작은 층은 나머지 세 방향 그림을 쉬는 프레임에 나눠 굽는다(E 쪽, Q 쪽, 뒤 차례, 제가 정한 것).
    * 7·8층은 누를 때만 굽는다. 돌린 채 들어왔으면 포탈·문·NPC를 덮는 소품을 반투명하게 둔다.
@@ -5011,7 +5023,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
-    if (id !== DEFAULT_MAP && id !== 'fairgate' && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
+    if (id === 'fairgate') this.warmSides(id, r);
+    else if (id !== DEFAULT_MAP && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
@@ -5175,13 +5188,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const before = this.ground.texture.key;
     this.placeGround(key);
-    // 100칸 바닥은 지금과 바로 앞 방향 두 장만 남긴다.
-    if (id === 'fairgate') {
-      for (let k = 0; k < 4; k++) {
-        const other = workGroundKey(id, k);
-        if (other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
-      }
-    }
+    // 100칸 바닥은 지금 방향과 양옆 방향만 남긴다.
+    const far = workGroundKey(id, (r + 2) % 4);
+    if (id === 'fairgate' && far !== before) removeFloorTexture(this.textures, far);
     // 그림을 읽기 전 바닥은 더 쓰지 않는다(swapGround와 같음).
     if (key === backdrop) removeFloorTexture(this.textures, workGroundKey(id, 0));
     // 배경 그림은 회전 0에서 본 한 장이다: 회전 0이거나 배경 B 바닥일 때만 보인다.
