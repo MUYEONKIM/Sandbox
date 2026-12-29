@@ -43,7 +43,6 @@ export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:nu
   return {
     update(t:number){
       const time=t*seconds;
-      surroundings.update(time);
       for(const light of lights) light(time);
       const phase = ride.motion(t);
       ride.frame(id === 'flume' || id === 'swan' ? (phase + (kit.angle ?? 0)) % tau : phase);
@@ -53,6 +52,7 @@ export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:nu
       const bank=id==='swing'?.19*Math.sin(Math.PI*t)*kit.motion:0;
       const pitch=id==='ship'?-.1:id==='drop'?-.15:id==='swing'?-.09:id==='carousel'?-.17:-.16;
       kit.camera.rotation.set(kit.pitch+pitch,kit.yaw,bank,'YXZ');
+      surroundings.update(time);
     },
     dispose:surroundings.dispose,
   };
