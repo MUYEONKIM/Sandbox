@@ -250,6 +250,42 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     return mesh;
   }
 
+  /** 오려 낸 그림을 줄마다 둥글게 부풀린 앞면(종, 등불, 기둥). 발끝이 원점이고 빛은 둥근 면대로 받는다 */
+  function puff(name: string, h: number, { depth = 1, rows = 34, seg = 10, ...options }: Skin & { depth?: number; rows?: number; seg?: number } = {}) {
+    const image = art.image(name), { width: iw, height: ih } = image, k = h / ih, draw = document.createElement('canvas');
+    draw.width = iw; draw.height = ih;
+    const ctx = draw.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(image as CanvasImageSource, 0, 0);
+    const data = ctx.getImageData(0, 0, iw, ih).data, pos: number[] = [], uv: number[] = [], index: number[] = [];
+    let left = iw / 2, right = iw / 2;
+    for (let j = 0; j <= rows; j++) {
+      const row = Math.min(ih - 1, Math.round(ih * (1 - j / rows)));
+      let l = iw, r = -1;
+      for (let x = 0; x < iw; x++) if (data[(row * iw + x) * 4 + 3] > 128) { l = Math.min(l, x); r = x; }
+      if (r >= l) { left = l; right = r + 1; }
+      const half = (right - left) / 2, mid = (left + right) / 2;
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg - .5) * Math.PI, x = mid + Math.sin(a) * half;
+        pos.push((x - iw / 2) * k, (ih - row) * k, Math.cos(a) * half * k * depth);
+        uv.push(x / iw, 1 - row / ih);
+        if (j < rows && i < seg) { const o = j * (seg + 1) + i; index.push(o, o + 1, o + seg + 2, o, o + seg + 2, o + seg + 1); }
+      }
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    geo.setAttribute('paint', new Float32BufferAttribute(pos.map(() => 1), 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    return new Mesh(geo, skin(name, options));
+  }
+
+  /** 화면의 한 점(-1~1)에서 나간 눈길이 z = depth 면과 만나는 곳 */
+  function reachTo(p: Vector2, depth: number, out = new V()) {
+    out.set(p.x, p.y, .5).unproject(kit.camera).sub(kit.camera.position);
+    return out.multiplyScalar((depth - kit.camera.position.z) / out.z).add(kit.camera.position);
+  }
+
   /** 같은 그림을 여러 자리에(나무, 바위). 늘 이쪽으로 돌아서고 한 번에 그린다. at: 발끝, h: 키, flip: 좌우 뒤집기 */
   function crowd(name: string, items: { at: V; h: number; flip?: boolean }[], options: Skin = {}) {
     const image = art.image(name), ratio = image.width / image.height, pos: number[] = [], uv: number[] = [], spot: number[] = [];
@@ -451,7 +487,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
 
   const moving: ((dt: number) => void)[] = [];
   return {
-    phase, night, u, skin, texture, dome, ground, crowd, card, stand, glow, motes, handle, noise, note, bell, canvas,
+    phase, night, u, skin, texture, dome, ground, crowd, card, stand, puff, reachTo, glow, motes, handle, noise, note, bell, canvas,
     grab(object: Object3D | null, hold: Hold) { holds.push([object, hold]); },
     get holding() { return !!held; },
     get touched() { return touched; },
