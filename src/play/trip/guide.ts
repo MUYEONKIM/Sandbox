@@ -167,42 +167,48 @@ class Lamp {
     this.draw(all, o.width, o.height);
   }
   private draw(all: number[][], W: number, H: number) {
+    // 고르기는 카드마다 뚫지 않고 온 폭을 한 띠로 밝힌다: 붓 자국이 카드 끝에 적힌 숫자를 덮는다
+    const band = this.id === 'gift';
     const holes = all.map(([l, t, r, b]) => {
       const [w, h] = [r - l, b - t];
-      const [px, py] = [Math.max(10, w * 0.07), Math.max(10, h * (w > h * 1.7 ? 0.13 : 0.2))];
+      const [px, py] = band ? [0, 8] : [Math.max(10, w * 0.07), Math.max(10, h * (w > h * 1.7 ? 0.13 : 0.2))];
       return { x: l - px, y: t - py, w: w + px * 2, h: h * (1 + (this.step?.low ?? 0)) + py * 2 };
     });
+    const top = Math.min(...holes.map((q) => q.y));
+    const bottom = Math.max(...holes.map((q) => q.y + q.h));
     const url = (n: string) => `url(${new URL(src(n), location.href).href})`;
     // 구멍마다 한 겹, 맨 아래에 온 화면 한 겹. 겹치는 곳만 빼면 구멍이 남는다
-    const css1: Record<string, string> = {
-      'mask-image': [...holes.map((q) => url(q.w > q.h * 1.7 ? 'lamp-wide' : 'lamp-round')), 'linear-gradient(#000, #000)'].join(),
-      'mask-position': [...holes.map((q) => `${q.x}px ${q.y}px`), '0 0'].join(),
-      'mask-size': [...holes.map((q) => `${q.w}px ${q.h}px`), '100% 100%'].join(),
-      'mask-repeat': 'no-repeat',
-    };
+    const css1: Record<string, string> = band
+      ? { 'mask-image': `linear-gradient(#000 ${top - 22}px, transparent ${top}px, transparent ${bottom}px, #000 ${bottom + 22}px)`, 'mask-position': '0 0', 'mask-size': '100% 100%', 'mask-repeat': 'no-repeat' }
+      : {
+          'mask-image': [...holes.map((q) => url(q.w > q.h * 1.7 ? 'lamp-wide' : 'lamp-round')), 'linear-gradient(#000, #000)'].join(),
+          'mask-position': [...holes.map((q) => `${q.x}px ${q.y}px`), '0 0'].join(),
+          'mask-size': [...holes.map((q) => `${q.w}px ${q.h}px`), '100% 100%'].join(),
+          'mask-repeat': 'no-repeat',
+        };
     for (const k in css1) for (const pre of ['-webkit-', '']) this.dark.style.setProperty(pre + k, css1[k]);
     this.dark.style.setProperty('-webkit-mask-composite', 'xor');
     this.dark.style.setProperty('mask-composite', 'exclude');
     // 글은 밝힌 곳의 위나 아래, 넓은 쪽에 놓는다
-    const top = Math.min(...holes.map((q) => q.y));
-    const bottom = Math.max(...holes.map((q) => q.y + q.h));
     const press = !!this.step?.until;
     const [aw, ah] = [this.arrow.offsetWidth, this.arrow.offsetHeight];
     const [w, h] = [this.say.offsetWidth, this.say.offsetHeight];
     const up = top > H - bottom;
     // 화살표는 글 쪽 끝의 것을 가리킨다: 위아래로 쌓인 칸에서 첫 칸을 가리키면 다음 칸을 가린다
     const first = holes.find((q) => (up ? q.y < top + 12 : q.y + q.h > bottom - 12))!;
-    const gap = press ? ah + 14 : 14;
     const ax = Math.min(W - aw - 6, Math.max(6, first.x + first.w / 2 - aw / 2));
     const ay = up ? first.y - ah - 6 : first.y + first.h + 6;
-    // 칸이 화면에 꽉 차 놓을 데가 없으면(눕힌 휴대폰의 고르기) 화살표를 두지 않는다
-    this.arrow.style.opacity = ay < 0 || ay + ah > H ? '0' : '';
     this.arrow.style.transform = `translate(${ax}px, ${ay}px)${up ? '' : ' rotate(180deg)'}`;
     const x = Math.min(W - w - 16, Math.max(16, (holes.length > 1 ? (Math.min(...holes.map((q) => q.x)) + Math.max(...holes.map((q) => q.x + q.w))) / 2 : first.x + first.w / 2) - w / 2));
     // 위가 모자라면 화면 위 끝이나, 그만 보기 단추와 겹치면 그 아래까지만 올라간다
     const quit = this.el.querySelector<HTMLElement>('.tutor-quit')!;
     const under = x < quit.offsetLeft + quit.offsetWidth + 8 ? 54 : 8;
-    const y = up ? Math.max(under, top - gap - h) : Math.min(H - h - 12, bottom + gap);
+    const at = (gap: number) => (up ? Math.max(under, top - gap - h) : Math.min(H - h - 12, bottom + gap));
+    let y = at(press ? ah + 14 : 14);
+    // 칸이 화면에 꽉 차 놓을 데가 없거나 글과 겹치면(휴대폰의 고르기) 화살표를 두지 않는다
+    const full = press && (up ? ay < y + h : ay + ah > y);
+    if (full) y = at(14);
+    this.arrow.style.opacity = full ? '0' : '';
     this.say.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
   /** 움직임을 기다리는 동안 누르기를 받을지 */
