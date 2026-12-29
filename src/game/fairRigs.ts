@@ -1,4 +1,4 @@
-import { gridToWorld } from '../iso';
+import { gridToWorld, viewTurn } from '../iso';
 
 /**
  * 놀이공원 탈것의 움직임(2026-12-30): 그린 부품을 어느 자리에 어떤 차례로 놓는지만 셈한다. 화면에 올리는 것은 fairRides.ts다.
@@ -6,13 +6,18 @@ import { gridToWorld } from '../iso';
  * - 부른 차례가 곧 앞뒤다. 뒤에 있는 것부터 놓는다.
  * - 좌표는 맵 칸(x, z)과 높이(px). 방향을 돌려도 gridToWorld에서 셈하므로 따로 할 일이 없다.
  */
+/** 위에서 이만큼(px)만, 놓는 점에서 잰 [왼쪽, 오른쪽] 사이만, 또는 놓는 점에서 잰 이 줄부터 아래만 */
+export type Cut = number | readonly [number, number] | { below: number };
+
 export interface Pen {
-  /** 부품 한 장. cut: 위에서 이만큼(px)만, 또는 놓는 점에서 잰 [왼쪽, 오른쪽] 사이만 보인다. shift: 옆으로 긴 것의 앞뒤를 칸마다 맞추는 깊이 */
-  put(name: string, x: number, y: number, flip?: boolean, cut?: number | readonly [number, number], shift?: number): void;
+  /** 부품 한 장. cut: 보이는 만큼. shift: 옆으로 긴 것의 앞뒤를 칸마다 맞추는 깊이 */
+  put(name: string, x: number, y: number, flip?: boolean, cut?: Cut, shift?: number): void;
   /** 밤에만 더하기로 겹치는 불빛 */
   light(name: string, x: number, y: number, alpha?: number, flip?: boolean): void;
   /** 자리 n에 앉은 사람의 자리. 바로 앞에 놓은 부품과 다음 부품 사이에 앉는다. side: 둘이 탈 때 가운데에서 벌리는 px */
-  seat(n: number, x: number, y: number, back: boolean, flip: boolean, side?: readonly [number, number], shift?: number): void;
+  seat(n: number, x: number, y: number, back: boolean, flip: boolean, side?: readonly [number, number], shift?: number, hidden?: boolean): void;
+  /** 지금 보는 방향에 이 부품이 있는지 */
+  has(name: string): boolean;
   /** 자리 n에 누가 앉아 있는지 */
   busy(n: number): boolean;
 }
@@ -443,6 +448,129 @@ export function trainRig(cx: number, cz: number, path: readonly Point[]): Rig {
       const age = j + mod(t * 160, 1);
       const p = at(t - (age * 0.9) / 160);
       pen.put('puff' + Math.min(3, Math.floor(age)), p.x + (p.flip ? -1 : 1) * (p.up ? 14 : 17), p.y - (p.up ? 58 : 48) - age * 6, false, 0, p.shift + 4);
+    }
+  };
+}
+
+/** 롤러코스터 열차의 자세와 가리는 자리(공유 노트 big-fair-1230/rides-iso/coaster3d/data.py가 만든다) */
+export interface Train {
+  /** 방향마다 길을 고르게 나눈 자리의 자세: [자세 번호, 이어지는 수, ...]. 음수는 좌우를 뒤집은 -번호-1 */
+  use: number[][];
+  /** 방향마다 열차가 통째로 가려지는 구간 */
+  hide: number[][];
+  /** 자세마다: 앉는 점 x, y, 옆자리 쪽 x, y, 보는 쪽 x, 뒷모습인지, 전구 둘의 x, y, 사람을 가리는 앞부분이 시작하는 줄(가운데 칸, 머리 칸. 99는 뒤집힌 자세) */
+  poses: number[][];
+}
+
+/** 열차가 가리는 조각 하나가 맡는 자리 수(길 전체는 948) */
+const HIDE_STEP = 4;
+/** 칸 사이(길의 길이에서 차지하는 몫) */
+const CAR_GAP = 2.05 / 237.1;
+/** 승강장과 바위산: 롤러코스터 가운데에서 잰 x0, x1, z0, z1(칸). 앞에 선 사람과의 앞뒤를 세로 조각마다 맞춘다. */
+const BLOCKS = [
+  { name: 'station', box: [-15.2, -10.8, 5.7, 13.5] },
+  { name: 'hill', box: [-13.6, -5.8, 13.7, 18] },
+] as const;
+const STRIP = 24;
+
+export function coasterRig(cx: number, cz: number, path: readonly Point[], train: Train): Rig {
+  // 길은 시각마다의 자리다. 칸은 길을 따라 같은 거리만큼 떨어져 가므로 거리로 바꿔 찾는다.
+  const far = [0];
+  for (let i = 1; i < path.length; i++) far.push(far[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]));
+  const long = far[far.length - 1];
+  const use = train.use.map((runs) => {
+    const list: number[] = [];
+    for (let i = 0; i < runs.length; i += 2) for (let k = 0; k < runs[i + 1]; k++) list.push(runs[i]);
+    return list;
+  });
+  const hide = train.hide.map((list) => new Set(list));
+  const point = (d: number) => {
+    let lo = 0;
+    let hi = far.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (far[m] > d) hi = m;
+      else lo = m;
+    }
+    const f = (d - far[lo]) / (far[hi] - far[lo] || 1);
+    return [0, 1, 2].map((k) => path[lo][k] + (path[hi][k] - path[lo][k]) * f);
+  };
+  let turned = -1;
+  let strips: { name: string; from: number; shift: number }[] = [];
+  const layout = () => {
+    const o = gridToWorld(cx, cz);
+    strips = [];
+    for (const { name, box: [x0, x1, z0, z1] } of BLOCKS) {
+      const corner = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => {
+        const p = gridToWorld(cx + x, cz + z);
+        return { x: p.x - o.x, y: p.y - o.y };
+      });
+      const left = corner.reduce((a, b) => (b.x < a.x ? b : a));
+      const right = corner.reduce((a, b) => (b.x > a.x ? b : a));
+      const near = corner.reduce((a, b) => (b.y > a.y ? b : a));
+      for (let from = left.x - 2 * STRIP; from < right.x + 2 * STRIP; from += STRIP) {
+        const x = from + STRIP / 2;
+        const y = near.y - Math.abs(x - near.x) / 2;
+        strips.push({ name, from, shift: y * 1.25 - 2 });
+      }
+    }
+  };
+  return (t, _time, pen) => {
+    const o = gridToWorld(cx, cz);
+    if (turned !== viewTurn()) {
+      turned = viewTurn();
+      layout();
+    }
+    const view = (4 - turned) % 4;
+    pen.put('track', o.x, o.y);
+    for (const s of strips) pen.put(s.name, o.x, o.y, false, [s.from, s.from + STRIP], s.shift);
+    pen.light('track-light', o.x, o.y);
+    const head = far[Math.min(path.length - 2, Math.floor(t * (path.length - 1)))];
+    const next = far[Math.min(path.length - 1, Math.floor(t * (path.length - 1)) + 1)];
+    const front = (head + (next - head) * mod(t * (path.length - 1), 1)) / long;
+    const cars = [0, 1, 2, 3].map((i) => {
+      const s = mod(front - i * CAR_GAP, 1);
+      const [x, h, z] = point(s * long);
+      const g = gridToWorld(x, z);
+      const y = g.y - 19.6 * h;
+      const at = Math.min(use[view].length - 1, Math.floor(s * use[view].length));
+      const inside = BLOCKS.some(({ box: b }) => h < 4 && x - cx > b[0] - 0.5 && x - cx < b[1] + 0.5 && z - cz > b[2] - 0.5 && z - cz < b[3] + 0.5);
+      let shift = inside ? -Infinity : Math.max(0.1, (g.y - o.y) * 1.25 + 1);
+      for (const b of strips) if (b.from + STRIP > g.x - o.x - 26 && b.from < g.x - o.x + 26) shift = Math.max(shift, b.shift + 0.1);
+      return { i, x: g.x, y, deep: g.y - o.y + 0.8 * h * 8, part: Math.floor(at / HIDE_STEP), pose: use[view][at], shift };
+    });
+    cars.sort((a, b) => a.deep - b.deep);
+    for (const { i, x, y, part, pose, shift } of cars) {
+      const flip = pose < 0;
+      const p = flip ? -pose - 1 : pose;
+      const m = flip ? -1 : 1;
+      const [sx, sy, dx, dy, face, back, ax, ay, bx, by, cutMid, cutHead] = train.poses[p];
+      const gone = hide[view].has(part);
+      const over = cutMid === 99;
+      if (!gone) {
+        pen.put('m' + p, x, y, flip, 0, shift);
+        if (!i) pen.put('h' + p, x, y, flip, 0, shift);
+      }
+      const pair = pen.busy(i) && pen.busy(i + 4);
+      for (const n of [i, i + 4]) {
+        const k = pair ? (n === i ? -1 : 1) : 0;
+        pen.seat(n, x + m * (sx + k * dx), y + sy + k * dy * m, !!back, m * face > 0, pair ? [0, 0] : [m * dx, dy], shift, gone || over);
+      }
+      if (gone) continue;
+      if (pen.busy(i) || pen.busy(i + 4)) {
+        const guest = (i ? 'm' : 'h') + p + '-g' + (pair ? 2 : 1);
+        if (over) {
+          if (pen.has(guest)) pen.put(guest, x, y, flip, 0, shift);
+        } else {
+          pen.put('m' + p, x, y, flip, { below: cutMid }, shift);
+          if (!i) pen.put('h' + p, x, y, flip, { below: cutHead }, shift);
+        }
+      }
+      if (pen.has('p' + part)) pen.put('p' + part, o.x, o.y, false, 0, shift);
+      if (!over) {
+        pen.light('bulb-light', x + m * ax, y + ay);
+        pen.light('bulb-light', x + m * bx, y + by);
+      }
     }
   };
 }

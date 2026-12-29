@@ -67,6 +67,8 @@ export class RideView {
   private water: ReturnType<RideHost['afloat']> | null = null;
   /** 자리에 앉은 모습이 보이는 놀이 기구에 앉혔는지 */
   private sitting = false;
+  /** 앉아 있지만 지금은 보이지 않는지(굴 안, 뒤집힌 칸) */
+  private unseen = true;
 
   constructor(
     private readonly host: RideHost,
@@ -116,8 +118,9 @@ export class RideView {
   }
 
   /** 놀이공원의 기구: 자리와 앞뒤를 그쪽에서 받아 앉힌다. 둘이면 한자리에 나란히(side), 아니면 둘째는 다음 자리에. */
-  private settle(s: FairSpot, { back, side }: NonNullable<FairSpot['sit']>) {
-    if (!this.sitting) for (const rider of this.riders) rider.hide(false);
+  private settle(s: FairSpot, { back, side, hidden = false }: NonNullable<FairSpot['sit']>) {
+    if (this.unseen !== hidden) for (const rider of this.riders) rider.hide(hidden);
+    this.unseen = hidden;
     this.sitting = true;
     this.riders.forEach((rider, i) => {
       if (i && !side) {
