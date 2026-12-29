@@ -78,7 +78,7 @@ export function showLogin(parent: HTMLElement): Promise<User> {
     const message = element('login-message', form);
     const submit = element('login-submit', form, 'button') as HTMLButtonElement;
     submit.type = 'submit';
-    const slow = element('login-message', form);
+    const slow = element('login-slow', form);
     slow.textContent = SLOW_TEXT;
     slow.hidden = true;
     const toggle = element('login-toggle', form, 'button') as HTMLButtonElement;

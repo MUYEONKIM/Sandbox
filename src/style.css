@@ -1886,7 +1886,7 @@ canvas {
 
 .login-message {
   min-height: 22px;
-  color: var(--paper);
+  color: var(--red);
 }
 
 .login-submit,
