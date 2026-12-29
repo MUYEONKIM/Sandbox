@@ -304,7 +304,19 @@ if (mode === 'grade') {
     const seed = i < 3 ? [1, 2, 2147483646][i] : 1 + int(2147483645);
     const left = i % 5 ? { salve: int(4), candy: int(3) } : {};
     const s = plainStart(spot, spot.step, party, seed, heroes, bag, left);
-    const c = { w, spot: forks ? spot : spot.id, party, seed, heroes, bag, left, parts: [], states: [copy(s)] };
+    // run_go는 새 방에서 방문 기록을 비운다. run_meet은 현재 무리를 끝에 붙인 뒤 run_fight를 부른다.
+    const prior = {};
+    if (paired) {
+      const test = i % (R.pair.need + 3);
+      const sameRoom = test !== R.pair.need + 1;
+      const swapped = test === R.pair.need + 2;
+      const meter = Math.min(test, R.pair.need);
+      const before = swapped ? ['me', party[0], R.crew.find((id) => !party.includes(id))] : ['me', ...party];
+      prior.used = sameRoom ? ['1', '0'] : ['0'];
+      prior.fight_state = { won: true, party: before.map((id) => ({ id })), fight: { pair: meter } };
+      if (sameRoom && !swapped) s.fight.pair = meter;
+    }
+    const c = { w, spot: forks ? spot : spot.id, party, seed, heroes, bag, left, prior, parts: [], states: [copy(s)] };
     let part = [];
     let size = 1;
     const how = paired ? 2 + i % 3 : [0, 6, 20, 30][i % 4];
@@ -363,11 +375,13 @@ begin
   for x in select * from cases order by id loop
     select q.r into r from rules q where q.id = (x.c ->> 'w')::integer + 1;
     s := ${forks ? `public.run_fight(jsonb_populate_record(null::public.player_runs,jsonb_build_object(
-      'road',jsonb_build_array(x.c->'spot'),'at',0,'party',x.c->'party','hp',x.c->'heroes','bag',x.c->'bag','items',x.c->'left')),
+      'road',jsonb_build_array(x.c->'spot'),'at',0,'party',x.c->'party','hp',x.c->'heroes','bag',x.c->'bag','items',x.c->'left') || (x.c->'prior')),
       r,(x.c->>'seed')::bigint,null)` : `public.plain_fight(r, x.c ->> 'spot', array(select jsonb_array_elements_text(x.c -> 'party')), (x.c ->> 'seed')::bigint, x.c -> 'heroes', array(select jsonb_array_elements_text(x.c -> 'bag'))) || jsonb_build_object('items', x.c -> 'left')`};
     for i in 0..jsonb_array_length(x.c -> 'parts') loop
       if i > 0 then s := public.trip_play(r, s, array(select jsonb_array_elements_text(x.c -> 'parts' -> (i - 1)))); end if;
-      if s <> x.c -> 'states' -> i then
+      ${paired ? `-- 이어 하기로 받은 상태에서 다음 명령을 보낸다.
+      s := public.run_row(jsonb_populate_record(null::public.player_runs,jsonb_build_object('fight_state',s)))->'state';` : ''}
+      if s is distinct from x.c -> 'states' -> i then
         insert into bad values (x.id, 'part ' || i || ' ' || (select string_agg(e.key || ' ' || e.value || ' / ' || (x.c -> 'states' -> i -> e.key), ' ; ') from jsonb_each(s) e where e.value <> x.c -> 'states' -> i -> e.key));
         exit;
       end if;
