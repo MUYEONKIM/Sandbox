@@ -330,7 +330,7 @@ export interface HillMap {
   /** 크리스마스에도 바닥·나무·놓은 것에 눈을 얹지 않는 맵(내리는 눈은 다른 바깥 맵과 같음, xmas.ts SNOW_MAPS) */
   snowless?: true;
   /** 크리스마스 눈이 군데군데 얇게만 앉고 풀이 초록으로 보인다(시작마을과 같은 무늬의 맵에서만) */
-  thinSnow?: true;
+  thinSnow?: readonly (readonly [x: number, y: number, r: number])[];
   /** 돌계단 대신 통나무로 받친 흙 계단, 절벽 대신 담쟁이가 붙은 낮은 돌담 */
   logStairs?: true;
   /** 따뜻한 물: 크리스마스에도 물가에는 눈이 쌓이지 않고 살얼음도 끼지 않는다. */

@@ -1,5 +1,5 @@
 import type { HillMap } from '../hillMaps';
-import { lotDepth, LOTS, ORCHARD_OLDTREE, ORCHARD_SIZE, ORCHARD_STALL } from '../orchardPlan';
+import { lotDepth, LOTS, ORCHARD_OLDTREE, ORCHARD_WILD, ORCHARD_SIZE, ORCHARD_STALL } from '../orchardPlan';
 
 /**
  * 과수원(2026-12-29 "언덕의 과일 숲"): 둥근 언덕 세 단 위에 꽃덤불을 두른 둥근 뜰들이 흩어져 있고, 굽은 흙길 하나가 서쪽 어귀에서 꼭대기의 늙은 사과나무까지 돌아 올라간다.
@@ -46,10 +46,15 @@ const reach = (points: readonly Point[], x: number, y: number) => {
 };
 
 const TOP = loop([[11.2, 5], [10.6, 9], [13, 15], [18, 19], [25, 21.6], [32, 19.6], [37.5, 15.5], [40.6, 9], [39.6, 3.4], [34, 1.4], [22, 1.2], [14, 1.8]]);
-const MID = loop([[4, 17.4], [11.5, 19.4], [13, 24], [13.4, 30], [18, 33], [27, 34.4], [36, 32.4], [44, 30], [50, 29.6], [54.4, 26.6], [55.4, 14], [54.6, 3], [49, 0.8], [30, 0.6], [8, 0.8], [1.8, 3], [0.8, 9], [1, 15]]);
-/** 꼭대기 샘에서 흘러내려 연못에 닿는 개울 */
-const BROOK: readonly Point[] = [[29.5, 3], [35, 2.6], [40, 3.4], [43, 7], [43.2, 14], [43.6, 22], [44.4, 28], [45.6, 32], [47, 36]];
-const POND = { x: 48.6, y: 37.4, rx: 4.8, ry: 3.7 };
+const MID = loop([[4, 17.4], [11.5, 19.4], [13, 24], [13.4, 30], [18, 33], [27, 34.4], [36, 32.4], [44, 31], [50, 31.4], [54.4, 28.4], [55.4, 14], [54.6, 3], [49, 0.8], [30, 0.6], [8, 0.8], [1.8, 3], [0.8, 9], [1, 15]]);
+/** 꼭대기 샘에서 흘러내려 굽이굽이 연못에 닿는 개울. 폭은 군데군데 다르다. */
+const BROOK: readonly Point[] = loop([[28.4, 3.9], [30, 3.4], [32.5, 2.9], [35, 3.3], [38, 3], [41, 4.3], [42.8, 6.6], [42.6, 9], [42.9, 11.6], [40.9, 14.6], [43, 17.2], [42.8, 20.4], [44.9, 23.4], [43.6, 26.6], [45.6, 29], [45.2, 31.4], [47, 34], [47.6, 36]]).slice(8, -8);
+const wetness = (px: number, py: number) => reach(BROOK, px, py) - 0.98 - 0.3 * Math.sin(px * 0.9 + py * 1.3);
+const inPond = (px: number, py: number) => {
+  const dx = (px - 48.4) / 4.7;
+  const dy = (py - 36.6) / 3.4;
+  return Math.hypot(dx, dy) < 0.94 + 0.1 * Math.sin(Math.atan2(dy, dx) * 3 + 1);
+};
 /** 돌담을 뚫고 북쪽으로 오르는 계단(세 칸 폭): 왼쪽 칸 x, 줄 y, 오른 단 */
 const STAIRS: readonly (readonly [x: number, y: number, level: number])[] = [[8, 18, 1], [31, 33, 1], [17, 18, 2], [29, 20, 2]];
 /** 꼭대기에서 동쪽으로 내려가는 계단: 칸 x, 위쪽 줄 y */
@@ -59,13 +64,23 @@ const YARD = { x: 13, y: 20 };
 /** 가운데 단의 개울을 건너는 다리의 줄들 */
 const BRIDGES = [9, 10, 11, 18, 19, 20];
 
-/** 맵의 네 귀를 비스듬히 비운 칸 수 */
-const cutAt = (y: number) => Math.max(0, 4 - Math.min(y, H - 1 - y));
+/** 맵 밖(숲과 눈 덮인 비탈): 네 귀를 크게 둥글리고 변도 완만하게 굽혀 언덕의 바깥선이 둥글게 보인다. 어귀 앞은 곧다. */
+const CORNER = 14;
+const outside = (x: number, y: number) => {
+  if (x < 0 || y < 0 || x >= W || y >= H) return true;
+  const px = x + 0.5;
+  const py = y + 0.5;
+  const bay = Math.abs(py - 25) < 6 && px < 8 ? 0 : (py > 40 || px > 40 ? 0.2 : 0.55) * (1 + Math.sin(px * 0.31 + py * 0.37 + 0.6));
+  const ex = Math.min(px, W - px) - bay;
+  const ey = Math.min(py, H - py) - bay;
+  return ex < CORNER && ey < CORNER ? Math.hypot(CORNER - ex, CORNER - ey) > CORNER : Math.min(ex, ey) < 0;
+};
+const rim = (x: number, y: number) => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => outside(x + dx, y + dy)));
 const cells: number[][] = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => {
   const px = x + 0.5;
   const py = y + 0.5;
   // 맵의 맨 끝 칸은 모두 0단이라 바깥 땅으로 돌담이 이어지지 않는다.
-  if (!y || Math.min(x, W - 1 - x) <= cutAt(y)) return 0;
+  if (rim(x, y)) return 0;
   return within(TOP, px, py) ? 2 : within(MID, px, py) ? 1 : 0;
 }));
 for (const [x0, y0, level] of STAIRS) {
@@ -74,15 +89,13 @@ for (const [x0, y0, level] of STAIRS) {
 for (let y = EAST.y - 1; y <= EAST.y + 3; y++) for (let x = EAST.x - 2; x <= EAST.x + 1; x++) cells[y][x] = x < EAST.x || (x === EAST.x && (y < EAST.y || y > EAST.y + 2)) ? 2 : 1;
 for (let y = YARD.y - 1; y <= YARD.y + 3; y++) for (let x = YARD.x - 1; x <= YARD.x + 2; x++) cells[y][x] = x > YARD.x || (x === YARD.x && (y < YARD.y || y > YARD.y + 2)) ? 1 : 0;
 const rows = cells.map((line, y) => line.map((level, x) => {
-  const cut = cutAt(y);
-  if (x < cut || x >= W - cut) return ' ';
+  if (outside(x, y)) return ' ';
   const px = x + 0.5;
   const py = y + 0.5;
   if (STAIRS.some(([sx, sy]) => y === sy && x >= sx && x < sx + 3)) return 'n';
   if (x === EAST.x && y >= EAST.y && y < EAST.y + 3) return 'w';
   if (x === YARD.x && y >= YARD.y && y < YARD.y + 3) return 'e';
-  const wet = reach(BROOK, px, py) < 0.95 || Math.hypot((px - POND.x) / POND.rx, (py - POND.y) / POND.ry) < 1;
-  if (wet) return level === 1 && BRIDGES.includes(y) ? 'A' : '~ab'[level];
+  if (wetness(px, py) < 0 || inPond(px, py)) return level === 1 && BRIDGES.includes(y) ? 'A' : '~ab'[level];
   return '.12'[level];
 }).join(''));
 
@@ -101,13 +114,13 @@ const PATHS: [number, number][][] = [
   // 가운데 단을 도는 길
   [[17.4, 20.8], [21, 22.6], [26, 23.4], [31, 23], [34.6, 21], [38, 19.6], [43, 19.5], [45.7, 19.6]],
   [[30.2, 13.2], [33, 15.2], [36.4, 14.4], [38.6, 11.2], [40.5, 10.5], [45.6, 10.4]],
-  [[45.7, 8.4], [45.4, 12], [45.4, 16.8], [45.8, 20.8]],
+  [[45.4, 9.6], [45.4, 12], [45.4, 16.8], [45.8, 22.8]],
   [[31.4, 23.4], [33, 26.5], [32.6, 30.5], [32.5, 33.5], [32.4, 38], [32.2, 43.4]],
   [[7, 24.8], [10.4, 23], [13.5, 21.6], [17, 21.2]],
   // 아래 단
-  [[6.6, 25.6], [9.6, 28.4], [11.6, 32], [11.7, 38], [12.4, 42], [16, 43.8], [22, 44.1], [28, 43.7], [34, 43.2], [40, 43.6], [46.2, 43.2]],
+  [[6.6, 25.6], [9.6, 28.4], [11.6, 32], [11.7, 38], [12.4, 42], [16, 43.8], [22, 44.1], [28, 43.7], [34, 43.2], [40, 43.6], [44.6, 42.9]],
   lane(1, 9, 17), lane(2, 11.5, 33.6), lane(3, 19.4, 21.8), lane(4, 13, 43), lane(5, 20.4, 11.8), lane(6, 14.6, 43.6), lane(7, 19.8, 13.4), lane(8, 17.8, 44), lane(9, 25, 23.4),
-  lane(10, 28.4, 43.8), lane(11, 26.6, 44), lane(12, 28.6, 11.4), lane(13, 35.6, 43.4), lane(14, 36, 20.4), lane(15, 40.4, 43.6), lane(16, 44.6, 43.4), lane(17, 45.6, 11.4), lane(18, 45.6, 8), lane(19, 45.8, 20.6), lane(20, 46.2, 43.4),
+  lane(10, 28.4, 43.8), lane(11, 26.6, 44), lane(12, 28.6, 11.4), lane(13, 35.6, 43.4), lane(14, 36, 20.4), lane(15, 40.4, 43.6), lane(16, 44.6, 43.4), lane(17, 45.6, 12.2), lane(18, 45.4, 10), lane(19, 45.8, 22.6), lane(20, 44.4, 43),
 ];
 
 /** 두 정수에서 고르게 섞인 0~1 */
@@ -115,7 +128,7 @@ const pick = (x: number, y: number, seed: number) => {
   const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
   return n - Math.floor(n);
 };
-const LAMPS: readonly Point[] = [[2, 23], [7, 19], [12, 28], [16, 20], [28, 19], [27, 11], [30, 34], [36, 18], [41, 17], [41, 13], [34, 42], [19, 42]];
+const LAMPS: readonly Point[] = [[2, 23], [7, 19], [12, 28], [16, 20], [28, 19], [27, 11], [30, 34], [36, 18], [41, 17], [39, 16], [34, 42], [19, 42]];
 const HOUSES: readonly Point[] = [[11, 16], [35, 30], [21, 34], [41, 34], [2, 41]];
 /** 빈 풀밭의 들꽃과 덤불, 물가의 갈대. 길과 뜰, 계단 앞은 비운다. */
 const PLANTS = (() => {
@@ -129,18 +142,22 @@ const PLANTS = (() => {
       const px = x + 0.5;
       const py = y + 0.5;
       if (!/[.12]/.test(rows[y][x])) continue;
-      if (PATHS.some((path) => reach(path, px, py) < 1.75) || LOTS.some((lot) => lotDepth(lot, px, py) > -0.85)) continue;
+      if (PATHS.some((path) => reach(path, px, py) < 1.75) || LOTS.some((lot) => lotDepth(lot, px, py) > (rim(x, y) ? -0.5 : -0.85))) continue;
       if (yard.some((r) => x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.d)) continue;
-      if (out.some((o) => Math.abs(o.x - x) < 2 && Math.abs(o.y - y) < 2)) continue;
       const near = (dx: number, dy: number) => rows[y + dy]?.[x + dx] ?? ' ';
       const sides = [near(1, 0), near(-1, 0), near(0, 1), near(0, -1)];
       const wet = sides.some((c) => /[~ab]/.test(c));
+      // 물가의 바위와 갈대는 붙어 서기도 하고, 나머지는 한 칸씩 떨어뜨린다.
+      const room = wet ? 1 : 2;
+      if (out.some((o) => Math.abs(o.x - x) < room && Math.abs(o.y - y) < room) || ORCHARD_WILD.some(([wx, wy]) => Math.abs(wx - x) < 2 && Math.abs(wy - y) < 2)) continue;
       // 단의 가장자리와 돌담 밑, 맵 끝에는 덤불을 더 놓는다.
       const edge = sides.some((c) => c !== rows[y][x]);
       const n = pick(x, y, 3);
-      if (n > (wet ? 0.6 : edge ? 0.5 : 0.24)) continue;
+      // 바위가 줄지어 서지 않게 이미 옆에 하나 있으면 드물게만 놓는다.
+      const beside = wet && out.some((o) => Math.abs(o.x - x) < 2 && Math.abs(o.y - y) < 2);
+      if (n > (beside ? 0.16 : wet ? 0.5 : edge ? 0.5 : 0.24)) continue;
       const k = pick(x, y, 9);
-      const sprite = wet ? (k < 0.55 && rows[y][x] === '.' ? 'ruin/fm-reeds' : 'ruin/fm-rock')
+      const sprite = wet ? (k < 0.55 && rows[y][x] === '.' ? 'ruin/fm-reeds' : k < 0.7 ? 'ruin/fm-rock' : k < 0.85 ? 'ruin/fm-shrub' : 'ruin/fm-daisies')
         : k < 0.24 ? 'ruin/fm-shrub' : k < 0.38 ? 'ruin/fm-berry' : k < 0.55 ? 'ruin/fm-daisies' : k < 0.7 ? 'ruin/fm-tulips' : k < 0.86 ? 'ruin/fm-lavender' : k < 0.94 ? 'ruin/fm-apples' : 'ruin/fm-rock';
       out.push({ sprite, x, y });
     }
@@ -168,7 +185,7 @@ export const ORCHARD: HillMap = {
     brush: ['ruin/fm-shrub', 'ruin/fm-rock'],
     cover: 0.6, sides: { north: { rise: 0.3 }, east: { rise: 0.3 }, south: { rise: 0.2 } }, seed: 14,
   },
-  thinSnow: true,
+  thinSnow: [[ORCHARD_OLDTREE.x + 2.5, ORCHARD_OLDTREE.y + 2.5, 5], ...ORCHARD_WILD.map(([x, y]) => [x + 0.5, y + 0.5, 1.9] as const)],
   logStairs: true,
   offMap: true,
 };

@@ -1,0 +1,6 @@
+begin read only;
+select
+ public.orchard_setting('lots')=20 as lots,
+ (select count(*)=54 and min(y)=0 and max(y)=53 and bool_and(cells=repeat('1',56)) from public.map_closed_rows where map='orchard') as closed,
+ not exists(select from public.orchard_lots where lot>20) as owners;
+rollback;

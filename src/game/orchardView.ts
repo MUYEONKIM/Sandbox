@@ -7,7 +7,7 @@ import type { Grove, Tree } from '../net/orchard';
 import { orchardSound } from '../sound/orchard';
 import type { NameTags } from '../ui/nametags';
 import { kstHour, phaseOf } from './daylight';
-import { lotRadius, LOTS, type OrchardLot } from './orchardPlan';
+import { lotRadius, LOTS, ORCHARD_WILD, type OrchardLot } from './orchardPlan';
 import type { Tile, World } from './world';
 import { XMAS } from './xmasFlag';
 
@@ -36,13 +36,15 @@ export interface LotView {
   look: LotLook;
   name: string;
   owned?: Grove['lots'][number];
-  /** 내 땅의 환한 풀이나 빈 땅의 밧줄. 남의 땅에는 없다 */
-  ground?: ImageObject;
+  /** 바닥(내 땅의 환한 풀, 빈 땅의 밧줄, 흙 자리)과 그 위에 선 덤불을 앞뒤 띠로 나눈 것. 모두 이 땅의 그림 한 장에 굽는다. */
+  ground: ImageObject;
+  bands: ImageObject[];
+  /** 지금 보기와 주인대로 구웠는지 */
+  baked: boolean;
   /** 빈 땅은 작은 팻말, 주인이 있으면 아치 */
   sign?: ImageObject;
   /** 둘레의 꽃덤불(아치에서 가까운 차례)과 놓인 각도 */
-  bushes: { image: ImageObject; angle: number }[];
-  beds: ImageObject[];
+  bushes: { name: OrchardBits; flip: boolean; angle: number }[];
   /** 나무가 있는 땅의 사다리와 바구니 */
   tools: ImageObject[];
   /** 팻말이나 아치의 발(월드 px)과 이름이 놓이는 높이 */
@@ -52,6 +54,8 @@ export interface LotView {
   /** 뜰의 화면 테두리 */
   box: { x: number; y: number; w: number; h: number };
   on: boolean;
+  /** 덤불이 피어나는 동안에는 구운 덤불을 감춘다 */
+  growing?: boolean;
 }
 
 /** 나무 자리 하나. slot은 주인 기준 번호(0~19) */
@@ -82,8 +86,10 @@ interface Effect {
 const path = (folder: string, id: string) => `sprites/orchard/${folder}/${id}.webp`;
 const WITHERED = path('trees', 'withered');
 const DEPTH_LOT = 0.55;
-const DEPTH_BED = 0.555;
 const DEPTH_CARE = 0.56;
+/** 덤불 띠의 두께(px)와, 띠 위로 솟는 덤불의 키 */
+const BAND = 16;
+const RISE = 28;
 /** 꽃덤불 하나가 차지하는 화면 거리(px) */
 const BUSH_STEP = 17;
 /** 덤불이 아치에서부터 빙 돌아 피는 데 걸리는 시간 */
@@ -93,6 +99,8 @@ const GROWING: readonly OrchardStage[] = ['sapling', 'young', 'leaf', 'bloom', '
 export class OrchardView {
   readonly lots: LotView[];
   readonly spots: Spot[] = [];
+  /** 늘 서 있는 과일나무 */
+  private readonly wild = ORCHARD_WILD.map(([x, y, kind]) => ({ tile: { x, y }, key: path('trees', kind), image: undefined as ImageObject | undefined, x: 0, y: 0, depth: 0, height: TREE_HEIGHT.ripe }));
   private grove?: Grove;
   private readonly pending = new Set<string>();
   private effects: Effect[] = [];
@@ -116,7 +124,19 @@ export class OrchardView {
     add('orchard-wet', () => paintCare('wet'));
     add('orchard-rich', () => paintCare('rich'));
     this.lots = LOTS.map((lot) => {
-      const view: LotView = { lot, look: 'empty', name: '빈 땅', bushes: [], beds: [], tools: [], signX: 0, signY: 0, tagUp: 0, box: { x: 0, y: 0, w: 0, h: 0 }, on: true };
+      const { w, h } = lawnSize(lot.rx, lot.ry);
+      const key = `orchard-lot-${lot.no}`;
+      if (textures.exists(key)) textures.remove(key);
+      const texture = textures.createCanvas(key, w, h + Math.ceil(h / BAND) * (BAND + RISE))!;
+      texture.add('floor', 0, 0, 0, w, h);
+      // 띠마다 위로 덤불 키만큼 넉넉히 담는다.
+      const count = Math.ceil(h / BAND);
+      for (let i = 0; i < count; i++) texture.add(`band${i}`, 0, 0, h + i * (BAND + RISE), w, BAND + RISE);
+      const view: LotView = {
+        lot, look: 'empty', name: '빈 땅', bushes: [], tools: [], baked: false,
+        ground: scene.add.image(0, 0, key, 'floor').setDepth(DEPTH_LOT),
+        bands: Array.from({ length: count }, (_, i) => scene.add.image(0, 0, key, `band${i}`).setOrigin(0.5, 0)), signX: 0, signY: 0, tagUp: 0, box: { x: 0, y: 0, w, h }, on: true,
+      };
       lot.slots.forEach((tile, i) => this.spots.push({ key: lot.no * 4 + i, lot: view, tile, slot: -1, height: 0, x: 0, y: 0, depth: 0 }));
       return view;
     });
@@ -153,6 +173,8 @@ export class OrchardView {
     this.dirty = true;
   }
   private ready = false;
+  private unbaked = true;
+  private nextBake = 0;
 
   private bit(name: OrchardBits) {
     return this.scene.add.image(0, 0, BITS, name).setOrigin(0.5, 1);
@@ -161,10 +183,10 @@ export class OrchardView {
   /** 주인에 맞춰 둘레와 아치를 다시 세운다. */
   private dress(v: LotView) {
     if (!this.ready) return;
-    for (const { image } of v.bushes) image.destroy();
     v.sign?.destroy();
     v.bushes = [];
-    if (!v.beds.length) v.beds = v.lot.slots.map(() => this.bit('bed').setOrigin(0.5, 0.5).setDepth(DEPTH_BED));
+    v.baked = false;
+    this.unbaked = true;
     if (v.look === 'empty') {
       v.sign = this.scene.add.image(0, 0, 'orchard-sign').setOrigin(SIGN_ART.x / SIGN_ART.w, SIGN_ART.y / SIGN_ART.h);
       return;
@@ -186,8 +208,7 @@ export class OrchardView {
         if (gone < (v.bushes.some((b) => Math.sign(b.angle) === side) ? BUSH_STEP : 27)) continue;
         gone = 0;
         const i = v.bushes.length;
-        const image = this.bit(`${color}-${((i * 7 + lot.no) % 3) + 1}` as OrchardBits).setFlipX(((i * 5 + lot.no) & 2) > 0);
-        v.bushes.push({ image, angle: a * side });
+        v.bushes.push({ name: `${color}-${((i * 7 + lot.no) % 3) + 1}` as OrchardBits, flip: ((i * 5 + lot.no) & 2) > 0, angle: a * side });
       }
     }
     v.bushes.sort((a, b) => Math.abs(a.angle) - Math.abs(b.angle));
@@ -231,9 +252,10 @@ export class OrchardView {
       const name = !owned ? '빈 땅' : owned.name;
       view.owned = owned;
       if (look !== view.look) {
+        // 나무 자리는 주인이 있는 땅에서만 막힌다.
+        if (look === 'empty') this.world.openDecor(view.lot.slots, []);
+        else if (view.look === 'empty') for (const { x, y } of view.lot.slots) this.world.block(x, y);
         view.look = look;
-        view.ground?.destroy();
-        view.ground = undefined;
         this.dress(view);
         // 눈앞에서 주인이 생긴 땅은 덤불이 아치에서부터 빙 돌아 핀다.
         if (!first && look !== 'empty' && view.on) this.flower(view);
@@ -310,29 +332,15 @@ export class OrchardView {
     const gate = at(lot.gate.x, lot.gate.y);
     const out = gridToWorld(lot.gate.x + lot.gate.dx, lot.gate.y + lot.gate.dy);
     const [sx, sy] = [out.x - gate.x, out.y - lift - gate.y];
-    // 화면 축으로 본 뜰의 두 반지름과 아치 쪽
-    const [rx, ry] = viewTurn() % 2 ? [lot.ry, lot.rx] : [lot.rx, lot.ry];
-    const size = lawnSize(rx, ry);
-    v.box = { x: Math.round(mid.x), y: Math.round(mid.y - lift), ...size };
-    if (v.look !== 'other') {
-      const [gx, gy] = [(gate.x - mid.x) / 16, (gate.y + lift - mid.y) / 8];
-      const angle = Math.atan2(gy - gx, gx + gy);
-      const key = v.look === 'mine' ? `orchard-lawn-${rx}-${ry}` : `orchard-rope-${rx}-${ry}-${Math.round(angle * 10)}`;
-      if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, v.look === 'mine' ? paintLawn(rx, ry, XMAS) : paintRope(rx, ry, angle, XMAS));
-      v.ground ??= this.scene.add.image(0, 0, key).setDepth(DEPTH_LOT);
-      if (v.ground.texture.key !== key) v.ground.setTexture(key);
-      v.ground.setPosition(v.box.x, v.box.y);
-    }
-    v.beds.forEach((bed, i) => {
-      const p = at(lot.slots[i].x + 0.5, lot.slots[i].y + 0.5);
-      bed.setPosition(p.x, p.y);
+    v.box.x = Math.round(mid.x);
+    v.box.y = Math.round(mid.y - lift);
+    v.baked = false;
+    this.unbaked = true;
+    v.ground.setPosition(v.box.x, v.box.y);
+    v.bands.forEach((band, i) => {
+      const y = i * BAND - v.box.h / 2;
+      band.setPosition(v.box.x, v.box.y + y - RISE + BUSH_FOOT).setDepth(base + ((y + BAND / 2) / 8) * 10 + 2);
     });
-    const facing = lot.gate.angle;
-    for (const { image, angle } of v.bushes) {
-      const r = lotRadius(lot, facing + angle);
-      const p = at(lot.x + 0.5 + Math.cos(facing + angle) * r, lot.y + 0.5 + Math.sin(facing + angle) * r);
-      image.setPosition(p.x, p.y + 6).setDepth(p.depth + 2);
-    }
     v.signX = gate.x;
     v.signY = gate.y;
     v.tagUp = v.look === 'empty' ? SIGN_ART.h + 1 : 38;
@@ -357,30 +365,107 @@ export class OrchardView {
     }
     v.on = true;
     for (const im of this.parts(v)) im.setVisible(true);
+    if (v.growing) for (const band of v.bands) band.setVisible(false);
+  }
+
+  /** 덤불이 선 자리: 뜰의 한가운데에서 잰 화면 px */
+  private bush(v: LotView, angle: number) {
+    const { lot } = v;
+    const a = lot.gate.angle + angle;
+    const r = lotRadius(lot, a);
+    const p = gridToWorld(lot.x + 0.5 + Math.cos(a) * r, lot.y + 0.5 + Math.sin(a) * r);
+    const mid = tileCenter(lot.x, lot.y);
+    return { x: Math.round(p.x - mid.x), y: Math.round(p.y - mid.y) };
+  }
+
+  /** 땅의 바닥과 덤불을 그 땅의 그림에 굽는다. 화면에 처음 들어올 때, 주인이 바뀌거나 화면을 돌린 뒤에만 한다. */
+  private bake(v: LotView) {
+    if (v.baked || !this.ready) return;
+    v.baked = true;
+    const { lot, box: { w, h } } = v;
+    const texture = this.scene.textures.get(`orchard-lot-${lot.no}`) as Phaser.Textures.CanvasTexture;
+    const ctx = texture.context;
+    const bits = this.scene.textures.get(BITS);
+    const stamp = (name: string, x: number, y: number, flip = false) => {
+      const f = bits.get(name);
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(f.source.image as HTMLCanvasElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight, -Math.floor(f.cutWidth / 2), 0, f.cutWidth, f.cutHeight);
+      ctx.restore();
+      return f.cutHeight;
+    };
+    ctx.clearRect(0, 0, texture.width, texture.height);
+    const mid = tileCenter(lot.x, lot.y);
+    // 화면 축으로 본 뜰의 두 반지름과 아치 쪽
+    const [rx, ry] = viewTurn() % 2 ? [lot.ry, lot.rx] : [lot.rx, lot.ry];
+    if (v.look === 'mine') ctx.drawImage(paintLawn(rx, ry, XMAS), 0, 0);
+    if (v.look === 'empty') {
+      const gate = gridToWorld(lot.gate.x, lot.gate.y);
+      const [gx, gy] = [(gate.x - mid.x) / 16, (gate.y - mid.y) / 8];
+      ctx.drawImage(paintRope(rx, ry, Math.atan2(gy - gx, gx + gy), XMAS), 0, 0);
+    }
+    const bed = bits.get('bed');
+    // 빈 땅은 풀과 들꽃뿐이다. 덤불이 피는 동안의 흙 자리는 flower가 낱장으로 그린다.
+    if (v.look !== 'empty' && !v.growing) for (const slot of lot.slots) {
+      const p = tileCenter(slot.x, slot.y);
+      stamp('bed', w / 2 + p.x - mid.x, h / 2 + p.y - mid.y - bed.cutHeight / 2);
+    }
+    const spots = v.bushes.map((b) => ({ ...b, ...this.bush(v, b.angle) })).sort((a, b) => a.y - b.y);
+    for (const { name, flip, x, y } of spots) {
+      const i = Math.max(0, Math.min(v.bands.length - 1, Math.floor((y + h / 2) / BAND)));
+      const foot = h + i * (BAND + RISE) + RISE + (y + h / 2 - i * BAND);
+      stamp(name, w / 2 + x, foot - bits.get(name).cutHeight, flip);
+    }
+    texture.refresh();
   }
 
   private parts(v: LotView) {
-    return [v.ground, v.sign, ...v.beds, ...v.tools, ...v.bushes.map((b) => b.image)].filter((im): im is ImageObject => !!im);
+    return [v.ground, v.sign, ...v.bands, ...v.tools].filter((im): im is ImageObject => !!im);
   }
 
-  /** 땅의 주인이 생기는 순간: 덤불이 아치에서부터 차례로 피어나고 아치가 솟는다. */
+  /** 땅의 주인이 생기는 순간: 덤불이 아치에서부터 차례로 피어나고 아치가 솟으며, 흙 자리 넷이 함께 나타난다. */
   private flower(v: LotView) {
-    const { bushes, sign } = v;
-    for (const { image } of bushes) image.setScale(0);
+    const { sign, bands } = v;
+    const base = depthOf(v.lot.x, v.lot.y);
+    const bushes = v.bushes.map(({ name, flip, angle }) => {
+      const { x, y } = this.bush(v, angle);
+      const image = this.bit(name).setFlipX(flip).setScale(0).setPosition(v.box.x + x, v.box.y + y + BUSH_FOOT).setDepth(base + (y / 8) * 10 + 2);
+      return { image, angle };
+    });
+    const beds = v.lot.slots.map((slot) => {
+      const p = tileCenter(slot.x, slot.y);
+      return this.bit('bed').setOrigin(0.5).setScale(0).setPosition(p.x, p.y - this.world.groundLift(slot.x, slot.y)).setDepth(DEPTH_LOT + 0.005);
+    });
     sign?.setScale(1, 0);
+    v.growing = true;
+    for (const band of bands) band.setVisible(false);
     const spring = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 0.35 * Math.sin(t * Math.PI) - (1 - t) ** 3);
     this.play(0, (ms) => {
       if (sign?.active) sign.setScale(1, spring(ms / 260));
-      for (const { image, angle } of bushes) if (image.active) image.setScale(spring((ms - 120 - (Math.abs(angle) / Math.PI) * (BLOOM_MS - 340)) / 220));
+      beds.forEach((bed, i) => bed.setScale(spring((ms - 200 - i * 110) / 240)));
+      for (const { image, angle } of bushes) image.setScale(spring((ms - 120 - (Math.abs(angle) / Math.PI) * (BLOOM_MS - 340)) / 220));
       return ms >= BLOOM_MS;
     }, () => {
       if (sign?.active) sign.setScale(1);
-      for (const { image } of bushes) if (image.active) image.setScale(1);
+      for (const { image } of bushes) image.destroy();
+      for (const bed of beds) bed.destroy();
+      v.growing = false;
+      if (this.gone) return;
+      v.baked = false;
+      this.bake(v);
+      for (const band of bands) band.setVisible(v.on);
     });
   }
 
   private layout(night: boolean) {
     this.layouts++;
+    for (const t of this.wild) {
+      const c = tileCenter(t.tile.x, t.tile.y);
+      Object.assign(t, { x: c.x, y: c.y - this.world.groundLift(t.tile.x, t.tile.y), depth: depthOf(t.tile.x, t.tile.y) + 1 });
+      if (!t.image && this.load(t.key, true)) t.image = this.scene.add.image(0, 0, t.key, treeFrame('ripe', XMAS)).setOrigin(0.5, TREE_FRAME.footY / TREE_FRAME.height).setFlipX(t.tile.x % 2 === 1);
+      t.image?.setPosition(t.x, t.y).setDepth(t.depth);
+    }
     for (const v of this.lots) this.place(v);
     for (const s of this.spots) {
       const { x, y } = s.tile;
@@ -413,6 +498,13 @@ export class OrchardView {
       this.show(me, night, zoom);
     }
     if (this.bees.length && time >= this.beeTick) this.fly(time, me);
+    // 화면 밖의 땅은 걸어서 닿기 전에 하나씩 미리 구워 둔다.
+    if (this.unbaked && time >= this.nextBake) {
+      this.nextBake = time + 50;
+      const next = this.lots.find((v) => !v.baked);
+      if (next) this.bake(next);
+      else this.unbaked = !this.ready;
+    }
     if (time >= this.nextDrift) this.drift(time);
     if (this.effects.length) {
       this.effects = this.effects.filter((e) => {
@@ -434,22 +526,28 @@ export class OrchardView {
       const on = x + w / 2 >= view.left && x - w / 2 <= view.right && y + h / 2 + 8 >= view.top && y - h / 2 - 84 <= view.bottom;
       if (v.on !== on) {
         v.on = on;
-        for (const im of this.parts(v)) im.setVisible(on);
+        for (const im of this.parts(v)) im.setVisible(on && !(v.growing && v.bands.includes(im)));
       }
+      if (on) this.bake(v);
       const at = zoom(v.signX, v.signY - v.tagUp);
       this.tags.place(`lot-${v.lot.no}`, at.x, at.y);
     }
+    const veil = (s: { x: number; y: number; depth: number; height: number }, ...images: (ImageObject | undefined)[]) => {
+      const on = s.x >= view.left - 52 && s.x <= view.right + 52 && s.y >= view.top - 8 && s.y <= view.bottom + 132;
+      const hides = depth < s.depth && Math.abs(player.x - s.x) < (s.height > 90 ? 44 : 18) && s.y - player.y < s.height && player.y <= s.y;
+      const alpha = hides ? 0.45 : 1;
+      for (const im of images) {
+        if (!im) continue;
+        if (im.visible !== on) im.setVisible(on);
+        if (im.alpha !== alpha) im.setAlpha(alpha);
+      }
+      return on;
+    };
+    for (const t of this.wild) veil(t, t.image);
     let count = 0;
     for (const s of this.spots) {
       if (!s.image) continue;
-      const on = s.x >= view.left - 52 && s.x <= view.right + 52 && s.y >= view.top - 8 && s.y <= view.bottom + 132;
-      const hides = depth < s.depth && Math.abs(player.x - s.x) < (s.height > 90 ? 44 : 18) && s.y - player.y < s.height && player.y <= s.y;
-      for (const im of [s.image, s.glow]) {
-        if (!im) continue;
-        if (im.visible !== on) im.setVisible(on);
-        const alpha = hides ? 0.45 : 1;
-        if (im.alpha !== alpha) im.setAlpha(alpha);
-      }
+      const on = veil(s, s.image, s.glow);
       if (!on || s.stage !== 'bloom' || night || count >= 4) continue;
       const bee = this.bees[count++];
       if (bee) bee.spot = s;
@@ -789,14 +887,18 @@ export class OrchardView {
     this.finish();
     for (const v of this.lots) {
       for (const im of this.parts(v)) im.destroy();
+      this.scene.textures.remove(`orchard-lot-${v.lot.no}`);
       this.tags.remove(`lot-${v.lot.no}`);
     }
     for (const s of this.spots) for (const im of [s.image, s.glow, s.wet, s.rich]) im?.destroy();
+    for (const t of this.wild) t.image?.destroy();
     for (const b of this.bees) { b.body.destroy(); b.wing.destroy(); }
   }
 }
 
 const BITS = 'orchard-bits';
+/** 덤불의 발은 뜰의 가장자리보다 조금 아래에 온다(px) */
+const BUSH_FOOT = 6;
 const SWAY_MS = 900;
 
 /** 열매가 매달린 자리에서 땅까지 떨어져 두 번 튄다. ms는 떨어지기 시작한 뒤의 시각 */

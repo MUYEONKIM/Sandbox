@@ -1,5 +1,5 @@
 import { penFences } from './ranchPlan';
-import { LOTS } from './orchardPlan';
+import { ORCHARD_WILD } from './orchardPlan';
 import { fieldProp } from '../art/fieldLeaves';
 import { Rng } from '../art/pixels';
 import { BLOCKS, footprintOf, isFlat, type BlockId } from '../blocks';
@@ -308,7 +308,8 @@ export function generateMap(id: MapId): GameMap {
     battleWalls = dungeon.walls;
     for (const { x, y } of battleWalls) solid[x + y * size] = 1;
   } else if (isHillMap(id)) {
-    if (id === 'orchard') for (const { slots } of LOTS) for (const { x, y } of slots) solid[x + y * size] = 1;
+    // 땅의 나무 자리는 주인이 있을 때만 막는다(orchardView.ts).
+    if (id === 'orchard') for (const [x, y] of ORCHARD_WILD) solid[x + y * size] = 1;
     const { trees, props = [], pieces: decor = [], rails = [], stops = [], rides = [] } = hillMap(id);
     scenery.trees.push(...trees.map((t) => ({ ...t })));
     buildings.push(...props.map((p) => ({ ...p })));

@@ -14,6 +14,14 @@ export const ORCHARD_STALL = { x: 6, y: 22, w: 2, d: 1 } as const;
 /** 꼭대기의 늙은 사과나무와 나무집이 차지하는 칸 */
 export const ORCHARD_OLDTREE = { x: 23, y: 3, w: 5, d: 5 } as const;
 
+/** 누가 심지 않아도 늘 서 있는 큰 과일나무. 땅의 나무와 섞이지 않게 흙 자리와 꽃덤불을 두르지 않는다. */
+export const ORCHARD_WILD: readonly (readonly [x: number, y: number, kind: 'apple' | 'tangerine' | 'cherry' | 'pear' | 'peach' | 'persimmon'])[] = [
+  [12, 24, 'apple'], [2, 32, 'persimmon'], [4, 16, 'cherry'], [15, 32, 'pear'],
+  [1, 39, 'apple'], [7, 51, 'tangerine'], [24, 34, 'peach'], [37, 32, 'apple'],
+  [5, 4, 'peach'], [11, 4, 'pear'], [34, 1, 'cherry'], [47, 2, 'tangerine'], [38, 14, 'persimmon'],
+  [42, 22, 'tangerine'], [53, 12, 'apple'], [53, 34, 'pear'], [54, 40, 'cherry'],
+];
+
 type Point = readonly [x: number, y: number];
 
 /** 땅 하나. (x, y)는 가운데 칸이다. */
@@ -31,14 +39,14 @@ export interface OrchardLot extends Tile {
 /** [가운데 x, y, 아치가 보는 방향, 그 옆으로 비킨 쪽, 두 반지름] 어귀에서 가까운 차례 */
 type Side = 'n' | 's' | 'w' | 'e';
 const PLOTS: readonly (readonly [x: number, y: number, side: Side, shift: 1 | -1, rx: number, ry: number])[] = [
-  [5, 11, 's', 1, 4.4, 4.2],
+  [6, 11, 's', 1, 4.4, 4.2],
   [6, 36, 'e', -1, 4.3, 4.6],
   [17, 27, 'n', 1, 4.7, 4.2],
-  [6, 46, 'e', -1, 4.6, 4.3],
+  [7, 45, 'e', -1, 4.2, 4.2],
   [16, 9, 'e', 1, 4.2, 4.5],
   [17, 38, 's', -1, 4.5, 4.3],
   [24, 16, 'w', -1, 4.4, 4.2],
-  [15, 49, 'n', 1, 4.4, 4.2],
+  [15, 49, 'n', 1, 4.2, 4.2],
   [27, 29, 'n', -1, 4.4, 4.3],
   [26, 39, 's', 1, 4.3, 4.3],
   [24, 49, 'n', 1, 4.3, 4.2],
@@ -47,10 +55,10 @@ const PLOTS: readonly (readonly [x: number, y: number, side: Side, shift: 1 | -1
   [38, 25, 'n', -1, 4.1, 4.5],
   [38, 38, 's', 1, 4.5, 4.2],
   [42, 49, 'n', 1, 4.3, 4.2],
-  [50, 14, 'w', -1, 4.1, 4.3],
-  [50, 5, 'w', 1, 4.1, 4.2],
-  [50, 23, 'w', -1, 4.1, 4.5],
-  [51, 46, 'w', -1, 4.1, 4.4],
+  [50, 17, 'w', -1, 4.1, 4.1],
+  [48, 8, 'w', 1, 4.1, 4.2],
+  [50, 26, 'w', -1, 4.1, 4.1],
+  [50, 44, 'w', -1, 4.1, 4.2],
 ];
 
 const FACING: Record<Side, Point> = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };

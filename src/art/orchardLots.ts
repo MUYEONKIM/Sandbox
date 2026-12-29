@@ -71,7 +71,9 @@ export function paintLawn(rx: number, ry: number, snow: boolean) {
 }
 
 const POSTS = 12;
-/** 빈 땅: 말뚝 열둘에 늘어진 밧줄. gate 쪽 두 말뚝 사이는 비운다(그 자리에 팻말이 선다). */
+/** 들꽃 한 포기. 꽃잎 빛깔은 포기마다 다르다. */
+const WILD = ['..p..', '.pop.', '..p..', '.gs..', '..sg.', '.gsg.'];
+/** 빈 땅: 말뚝 열둘에 늘어진 밧줄, 안에는 들꽃. gate 쪽 두 말뚝 사이는 비운다(그 자리에 팻말이 선다). */
 export function paintRope(rx: number, ry: number, gate: number, snow: boolean) {
   const { w, h } = lawnSize(rx, ry);
   const p = painter(w, h);
@@ -82,6 +84,14 @@ export function paintRope(rx: number, ry: number, gate: number, snow: boolean) {
     const gy = Math.sin(a) * r;
     return { x: Math.round(w / 2 + (gx - gy) * 16), y: Math.round(h / 2 + (gx + gy) * 8) };
   });
+  for (let i = 0; i < 26; i++) {
+    const a = noise(i, 3, w) * Math.PI * 2;
+    const r = Math.sqrt(noise(i, 5, h)) * 0.8;
+    const [gx, gy] = [Math.cos(a) * r * rx, Math.sin(a) * r * ry];
+    const [x, y] = [Math.round(w / 2 + (gx - gy) * 16), Math.round(h / 2 + (gx + gy) * 8)];
+    const petal = [0xf6f1e4, 0xf2c94e, 0xd9a3cf, 0xf6f1e4][i % 4];
+    WILD.forEach((row, v) => [...row].forEach((c, u) => { if (c !== '.') p.dot(x + u - 2, y + v - 5, c === 'p' ? petal : c === 'o' ? 0xc98a2e : c === 's' ? 0x4f7a34 : 0x86a648); }));
+  }
   posts.forEach((a, i) => {
     if (i === POSTS - 1) return;
     const b = posts[i + 1];

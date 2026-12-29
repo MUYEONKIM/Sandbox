@@ -760,8 +760,28 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
   // 눈이 얇게만 앉는 맵(HillMap.thinSnow): 초록 풀밭에 눈밭 무늬를 군데군데 얹는다.
   const frost = field && snow && data.thinSnow ? yield* fieldPatternSteps(true) : null;
   const plain = field !== null && !look;
-  const bounds = { w: Math.max(...data.rows.map((row) => row.trimEnd().length)), h: data.rows.length };
   const hill = new Hill(size, data.rows);
+  // 얇은 눈이 쌓인 정도: 바깥 칸 1, 돌담 바로 밑과 나무 그늘은 그보다 옅다. 칸보다 잘게 물결쳐 경계가 곧지 않다.
+  let lie: Field | null = null;
+  if (frost) {
+    const shade = data.thinSnow!;
+    lie = new Field(size, 4, (x, y) => {
+      let v = 0;
+      const [cx, cy] = [Math.floor(x), Math.floor(y)];
+      const here = hill.isOutside(cx, cy) ? 0 : hill.levelAt(cx, cy);
+      for (let j = cy - 3; j <= cy + 3; j++) {
+        for (let i = cx - 3; i <= cx + 3; i++) {
+          const out = hill.isOutside(i, j);
+          if (!out && (hill.levelAt(i, j) <= here || hill.slopeAt(i, j))) continue;
+          const d = Math.hypot(Math.max(i - x, 0, x - i - 1), Math.max(j - y, 0, y - j - 1));
+          v = Math.max(v, out ? 1.12 - d * 0.4 : 0.78 - d * 0.3);
+        }
+      }
+      for (const [tx, ty, r] of shade) v = Math.max(v, 0.82 - (Math.hypot(x - tx, y - ty) / r) * 0.45);
+      return v + (noise(x / 2.6, y / 2.6, 57) - 0.5) * 0.62;
+    });
+    yield;
+  }
   const wet = (x: number, y: number) => hill.isWater(x, y) || (hill.crossingAt(x, y) !== undefined && !hill.isHollow(x, y));
   const dryLand = (x: number, y: number) => !wet(x, y) && !hill.isOutside(x, y) && !hill.isHollow(x, y);
   // 정사각형이 아닌 맵은 땅 칸과 그 둘레 한 칸만 셈한다(맵 밖이 넓어도 굽는 시간이 늘지 않게).
@@ -1139,19 +1159,17 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
     const edge = Math.min(d - pathHalf, -pavedIn(gx, gy), base - 0.16);
     return edge < 0.3 + rag * 0.5 || (leaf && leaf.at(gx, gy) > 0.25 + rag) ? f.verge[at] : f.lawn[at];
   };
-  /** 얇은 눈: 완만한 얼룩의 높은 자리에만 앉고, 맵의 끝에서는 바깥 눈밭과 이어진다. 길의 눈은 밟혀 거의 없다. */
+  /** 얇은 눈: 돌담 밑과 나무 그늘, 맵 바깥쪽에 넓게 모이고 가장자리는 옅게 풀린다. 길의 눈은 밟혀 거의 없다. */
   const frosted: Shader = (gx, gy, sx, sy, back) => {
     const at = fieldAt(sx, sy);
     const c = fieldland(gx, gy, sx, sy, back);
-    const rag = field!.rag[at];
-    // 맵의 네 귀는 둥글게 눈밭으로 넘어간다.
-    const [ex, ey] = [Math.min(gx, bounds.w - gx), Math.min(gy, bounds.h - gy)];
-    const rim = (ex < 7 && ey < 7 ? 7 - Math.hypot(7 - ex, 7 - ey) : Math.min(ex, ey)) + rag * 1.4;
-    const path = first.d.at(gx, gy) + rag * 0.5 < pathHalf || (dirt !== null && dirt.at(gx, gy) > 0.3 + rag);
-    const lying = field!.drift[at] * 0.9 + rag * 0.35 + field!.drift[fieldAt((sx >> 2) + 90, (sy >> 2) + 33)] * 0.5 + Math.max(0, 1.5 - rim) * 0.9 - (path ? 0.75 : 0);
-    if (lying > 0.86) return (path ? frost!.soil : frost!.lawn)[at];
-    if (lying > 0.76) return mix(c, TOWN_TONES.powder[4], 0.5);
-    return path ? mix(c, frost!.soil[at], 0.35) : mix(c, 0x4f7f46, 0.28);
+    const path = first.d.at(gx, gy) + field!.rag[at] * 0.5 < pathHalf || (dirt !== null && dirt.at(gx, gy) > 0.3 + field!.rag[at]);
+    const lying = lie!.at(gx, gy) + field!.drift[at] * 0.13 + field!.rag[at] * 0.16 - (path ? 0.4 : 0);
+    const base = path ? mix(c, frost!.soil[at], 0.35) : mix(c, 0x4f7f46, 0.28);
+    if (lying > 0.66) return (path ? frost!.soil : frost!.lawn)[at];
+    if (lying > 0.56) return mix(base, TOWN_TONES.powder[5], 0.68);
+    if (lying > 0.47) return mix(base, TOWN_TONES.powder[4], 0.42);
+    return lying > 0.39 ? mix(base, TOWN_TONES.powder[3], 0.2) : base;
   };
   const meadowland: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx, sy);

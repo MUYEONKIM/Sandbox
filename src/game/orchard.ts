@@ -41,6 +41,9 @@ function later(ms: number) {
 /** 눌러서 고른 것과 되묻는 것. 걸음을 옮기면 사라진다. */
 type Pick = { lot: LotView; tree?: Spot; ask?: 'buy' | 'resell' | 'cut' };
 
+/** 다 자란 나무의 할 일 표시는 잎 가운데쯤에 뜬다. 땅 한가운데에 서면 낮은 화면에서도 뒤쪽 나무의 표시가 보인다. */
+const CROWN = 88;
+
 /**
  * 과수원의 하는 일(2026-12-29 다시 만듦): 사고파는 것은 다래의 가판대에서, 나머지는 모두 땅에서 한다.
  * 할 일 표시, 곁 안내 창, F, 그림 누르기가 같은 일을 한다. 규칙은 서버(orchard_do)가 정하고 여기는 상태를 보여 주기만 한다.
@@ -110,6 +113,14 @@ export class Orchard {
     this.stale = true;
     this.nextCheck = 0;
     this.store?.refresh();
+    const { again } = this;
+    this.again = undefined;
+    if (!again) return;
+    const next = state.me.nextPrice;
+    if (next !== null && next !== again.price && again.lot.look === 'empty') {
+      this.toast('값이 바뀌었습니다');
+      this.ask('buy', { lot: again.lot });
+    } else this.toast(again.error);
   }
 
   /** 지난 상태와 달라진 만큼 움직임을 보인다. 이웃이 내 나무에 물을 준 것도 여기서 보인다. */
@@ -137,7 +148,13 @@ export class Orchard {
       const state = await orchardGrove();
       if (this.gone || revision !== this.revision) return;
       if (state) this.sync(state);
-      else if (++this.failures < 5) this.pending = true;
+      else {
+        // 못 읽으면 4초, 8초, … 길어도 60초마다 다시 읽는다. 읽히면 sync가 처음으로 되돌린다.
+        this.pending = true;
+        this.retry = performance.now() + Math.min(60000, 4000 * 2 ** this.failures++);
+        if (this.again) this.toast(this.again.error);
+        this.again = undefined;
+      }
     } finally {
       this.reading = false;
     }
@@ -219,6 +236,19 @@ export class Orchard {
         if (item) moments.after(special(item) ? 'graft' : 'fruit', () => ({ item }), undefined, 2300);
       }
     }
+  }
+
+  /** 거절된 땅 사기: 상태를 다시 읽은 뒤 값이 달라졌으면 새 값으로 다시 묻는다. */
+  private again?: { lot: LotView; price: number; error: string };
+
+  /** 땅을 산다. 화면이 보여 준 값을 함께 보내, 그사이 값이 달라졌으면 서버가 거절한다. */
+  private async buy(lot: LotView) {
+    const price = this.state?.me.nextPrice ?? null;
+    if (this.busy || price === null) return;
+    this.pick = undefined;
+    const error = await this.act('buy', { lot: lot.lot.no, price });
+    if (error) this.again = { lot, price, error };
+    this.stale = true;
   }
 
   private async do(verb: Verb, args: Args = {}) {
@@ -370,7 +400,7 @@ export class Orchard {
       });
       if (lot.lot.no === inside) {
         for (const { s, what } of jobs) {
-          marks.push({ id: 'spot' + s.key, ...s.tile, lift: this.view.ground(s) + (s.tree ? s.height + 4 : 10), icon: what, guide: pointed });
+          marks.push({ id: 'spot' + s.key, ...s.tile, lift: this.view.ground(s) + (s.tree ? Math.min(s.height + 4, CROWN) : 10), icon: what, guide: pointed });
           pointed = false;
         }
       } else if (jobs.length) {
@@ -407,7 +437,7 @@ export class Orchard {
       const price = state.me.nextPrice;
       if (price === null || !state.me.started) this.panel.show('빈 땅');
       else if (pick.ask === 'buy') {
-        this.panel.show('빈 땅', price ? `${goldText(price)}에 살까요?` : '이 땅으로 할까요?', [[price ? '사기' : '받기', () => void this.do('buy', { lot: lot.lot.no })], ['취소', no]]);
+        this.panel.show('빈 땅', price ? `${goldText(price)}에 살까요?` : '이 땅으로 할까요?', [[price ? '사기' : '받기', () => void this.buy(lot)], ['취소', no]]);
       } else this.panel.show('빈 땅', '', [[price ? `사기 ${goldText(price)}` : '받기', () => this.ask('buy', pick)]]);
       return;
     }
@@ -462,12 +492,12 @@ export class Orchard {
   /** F: 가까운 할 일 하나. 할 일이 없으면 false */
   key() {
     if (!this.state || this.busy) return false;
-    const s = this.near((o) => o.lot.look === 'mine' && !!this.todo(o), 2);
+    const s = this.near((o) => o.lot.look === 'mine' && !!this.todo(o), 3);
     if (s) return this.work(s);
     const here = lotAt(this.me.x, this.me.y);
     const lot = here && this.view.lots[here.no - 1];
     if (lot?.look === 'empty' && this.state.me.nextPrice !== null && this.state.me.started) {
-      if (this.pick?.ask === 'buy') void this.do('buy', { lot: here!.no });
+      if (this.pick?.ask === 'buy') void this.buy(lot);
       else this.ask('buy', { lot });
       return true;
     }
