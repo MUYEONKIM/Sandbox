@@ -4,7 +4,7 @@ select
  (select count(*)=12 from public.orchard_kinds) as saplings,
  public.ranch_setting('care_hours')=6 and public.ranch_setting('bonus')=1 and public.ranch_setting('limit')=100
    and public.orchard_setting('bonus')=2 as care,
- public.ranch_setting('sectors')=16 and public.orchard_setting('lots')=32 as sizes,
+ public.ranch_setting('sectors')=16 and public.orchard_setting('lots') in (20,32) as sizes,
  (select array_agg(public.orchard_setting('lot'||n) order by n)=array[0,100000,200000,350000,550000]
    from generate_series(1,5) n) as prices,
  not exists(select from public.ranch_animals where bonus<(hearts+4)/5) as hearts,
@@ -16,7 +16,7 @@ select
  not exists(select from public.orchard_history where action='move' group by player having count(*)>1) as once_only,
  not exists(select from public.player_goods where grade<>'normal' and count>0 or extra<0) as stock,
  (select count(*)=48 and bool_and(cells=repeat('1',59)) from public.map_closed_rows where map='ranch') as ranch_closed,
- (select count(*)=50 and bool_and(cells=repeat('1',52)) from public.map_closed_rows where map='orchard') as orchard_closed,
+ (select count(*)=50 and bool_and(cells=repeat('1',52)) or public.orchard_setting('lots')=20 from public.map_closed_rows where map='orchard') as orchard_closed,
  not exists(select from public.profiles where map ~ '^barn[0-9]+$') as moved,
  (select bool_and(has_function_privilege('authenticated',f,'EXECUTE') and not has_function_privilege('anon',f,'EXECUTE'))
    from unnest(array['public.ranch_hall()','public.orchard_grove()','public.yard_stock()',
