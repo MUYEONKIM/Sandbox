@@ -146,6 +146,7 @@ const views: Partial<Record<string, { map?: string; id: Options['id']; angle(sea
   'tower-cable-up': { map: 'citytower', id: 'cable-car', angle: fixed },
   'tower-cable-down': { map: 'citytower', id: 'cable-car', angle: () => Math.PI },
   'river-boat': { map: 'riverdock', id: 'river-boat', angle: fixed },
+  'park-swan': { map: 'citypark', id: 'park-swan', angle: fixed },
   'fair-wheel': { id: 'fair-wheel', angle: seat => seat * Math.PI / 6 },
   'fair-carousel': { id: 'fair-carousel', angle: turn },
   'fair-swing': { id: 'fair-swing', angle: turn },

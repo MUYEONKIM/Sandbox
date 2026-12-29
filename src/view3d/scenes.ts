@@ -17,6 +17,7 @@ export const scenes = {
   'city-scope': () => import('./scenes/city-scope'),
   'cable-car': () => import('./scenes/cable-car'),
   'river-boat': () => import('./scenes/river-boat'),
+  'park-swan': () => import('./scenes/park-swan'),
   gallery: () => import('./scenes/gallery'),
   piano: () => import('./scenes/piano'),
   theater: () => import('./scenes/theater'),

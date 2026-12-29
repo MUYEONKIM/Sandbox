@@ -1,4 +1,4 @@
-import { Vector3 as V, type ShaderMaterial } from 'three';
+import { Vector3 as V, type Group, type ShaderMaterial } from 'three';
 import { red,gold,cream,iron,tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { chassis,onboard } from './midway';
@@ -6,7 +6,7 @@ import {loadParts,paintwork} from './paintwork';
 export const load=loadParts('swan','floors','fittings');
 export const view='ride';
 
-export function make(material:ShaderMaterial){
+export function make(material:ShaderMaterial, wheel?:Group){
   const {model:m,back,front,moving,seat}=chassis(material);
   for(let i=0;i<12;i++)m.box(i%2?0x884a29:0xad7047,i*.4-2.2,.22,.62,.38,.25,.73);
   for(const x of [-2,2]){
@@ -31,7 +31,11 @@ export function make(material:ShaderMaterial){
   art.panel(moving,2,0,1.12,-.72,.5,1.07);
   art.panel(moving,4,0,.72,-.42,.98,.42);
   const helm=paintwork(material,'fittings');
-  helm.panel(moving,4,0,.897,-.309,.346,.356);
+  if (wheel) {
+    wheel.position.set(0,.897,-.309);
+    moving.add(wheel);
+    helm.panel(wheel,4,0,0,0,.346,.356);
+  } else helm.panel(moving,4,0,.897,-.309,.346,.356);
   helm.finish();
   floor.panel(moving,1,0,.775,.204,.814,.858,0,-Math.PI/2);
   floor.finish();

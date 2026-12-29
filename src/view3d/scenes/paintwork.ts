@@ -9,13 +9,18 @@ const images = new Map<string,HTMLImageElement>();
 
 type Sheet = Lot | 'floors' | 'ride-detail' | 'fittings';
 export function loadParts(id:Lot,...extras:Sheet[]) {
+  const machine=loadMachine(id,...extras);
+  return async () => { await Promise.all([landscape(),machine()]); };
+}
+
+export function loadMachine(id:Lot,...extras:Sheet[]) {
   return async () => {
-    await Promise.all([landscape(),...[id,...extras].map(key=>{
+    await Promise.all([id,...extras].map(key=>{
       const image=images.get(key) ?? new Image();
       if(!image.src) image.src=import.meta.env.BASE_URL+'view3d/'+key+'.webp';
       images.set(key,image);
       return image.decode();
-    })]);
+    }));
   };
 }
 
