@@ -405,7 +405,8 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     if (!logBox) return;
     logBox.remove();
     logBox = null;
-    (camp ? text : logOpen).focus({ preventScroll: true });
+    // 둘의 그림(vnDuo.ts)이 떠 있으면 초점은 그림으로 돌아가야 자판으로 넘길 수 있다
+    (box.querySelector<HTMLElement>('.joint') ?? (camp ? text : logOpen)).focus({ preventScroll: true });
   };
   const openLog = () => {
     if (logBox) return;

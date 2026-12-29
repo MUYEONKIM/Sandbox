@@ -110,6 +110,8 @@ export const load = (n: string) => {
   }
   return p;
 };
+/** 장면에 쓸 그림을 기다린다. 응답이 멎으면 false: 그림 없이 지나가 싸움이 멈추지 않는다 */
+export const loadSoon = (n: string, ms = 1500) => Promise.race([load(n).then(() => true), new Promise<boolean>((r) => void setTimeout(r, ms, false))]);
 
 /** 그림 묶음에서 한 칸을 고르는 CSS */
 export const cell = (i: number, cols: number, rows: number) => `background-position:${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%`;

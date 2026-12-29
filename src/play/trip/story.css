@@ -82,7 +82,8 @@
 .vn-log {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  /* 둘의 그림(pair.css의 joint, 6)보다 위 */
+  z-index: 7;
   display: grid;
   place-items: center;
   background: var(--ink);

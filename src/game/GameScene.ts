@@ -3415,7 +3415,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.plays.enter(id);
     // 모험 맵에서 새로고침한 화면도 돌아올 때 야영지의 포탈 앞에 서게 어느 맵에서든 묻는다(답은 한 번만 받아 둔다).
     void tripOn().then((on) => on && setCampStands());
-    if (id === 'plains') void this.raiseTripGate();
+    this.campComing = id === 'plains' ? this.raiseTripGate() : null;
     if (isPlainMap(id)) void this.readyPlain().then((plain) => plain.enter(), () => undefined);
     if (isRunMap(id)) void this.readyRoad().then((road) => road.enter(), () => undefined);
     // 캠프파이어 맵: 소품·나무에도 밤 색을 곱한다(바닥은 showCampMap에서 넣음, 불꽃·빛·하늘은 그대로).
@@ -6247,8 +6247,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const portal = wasMoving ? this.world.crossingAt(this.me.tile.x, this.me.tile.y) : undefined;
     if (portal) {
       if (portal.to === 'dungeon') this.dungeonWindow.open();
-      // 야영지가 섰으면 길 끝의 '모험하기'는 동료 원정이고, 예전 모험은 야영지의 포탈(portal.old)이다.
-      else if (portal.to === 'adventure' && !portal.old && this.campGate?.world === this.world) this.campGate.open();
+      else if (portal.to === 'adventure' && !portal.old) this.openRoadEnd();
       else if (portal.to === 'adventure') void this.adventureWindow.open();
       else if (portal.to === 'fame') void this.fame.open();
       else if (portal.to === 'board') this.board.open();
@@ -8666,6 +8665,22 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 야영지가 선 시작마을과 그 돌문을 여는 일. 길 끝의 '모험하기' 포탈도 이것을 부른다 */
   private campGate: { world: World; open: () => void } | null = null;
+  /** 시작마을에 들어와 야영지를 세우는 중인 일. 원정이 꺼져 있으면 아무것도 세우지 않고 끝난다 */
+  private campComing: Promise<void> | null = null;
+
+  /** 길 끝의 '모험하기': 동료 원정이다. 원정이 꺼져 있으면 예전 모험이고, 야영지가 아직 서는 중이면 다 선 뒤에 연다(예전 모험은 야영지의 포탈, portal.old) */
+  private openRoadEnd() {
+    const { world } = this;
+    const open = () => {
+      if (this.campGate?.world === world) this.campGate.open();
+      else void this.adventureWindow.open();
+    };
+    if (!this.campComing || this.campGate?.world === world) return open();
+    const { x, y } = this.me.tile;
+    void this.campComing.catch(() => undefined).then(() => {
+      if (this.world === world && this.canAct && this.me.tile.x === x && this.me.tile.y === y) open();
+    });
+  }
 
   // ───────── 평원 여정(2026-12-27, plainTrip.ts) ─────────
 

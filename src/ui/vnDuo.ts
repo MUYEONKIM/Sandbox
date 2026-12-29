@@ -24,6 +24,8 @@ export function duoOf(script: readonly HeartLine[]) {
 
 /** 그림이 다 올라올 때까지는 눌러도 닫히지 않는다(ms, pair.css의 joint와 같음) */
 const JOINT_MS = 1000;
+/** 그림의 응답이 멎으면 이만큼만 기다리고 이름만 보인다(ms) */
+const ART_MS = 4000;
 
 export function createDuo(box: HTMLElement, id: string, name: string, portraitOf: (who: string) => VnPortrait | undefined): VnDuo {
   const stage = box.querySelector<HTMLElement>('.vn-stage')!;
@@ -59,7 +61,7 @@ export function createDuo(box: HTMLElement, id: string, name: string, portraitOf
   });
   const art = new Image();
   art.src = assetUrl(`sprites/trip/${pairArt(id)}.webp`);
-  const ready = art.decode().catch(() => undefined);
+  const ready = art.decode().then(() => true, () => false);
 
   return {
     speak(who, mood = null) {
@@ -70,7 +72,7 @@ export function createDuo(box: HTMLElement, id: string, name: string, portraitOf
       }
     },
     async joint() {
-      await ready;
+      const drawn = await Promise.race([ready, new Promise<boolean>((r) => void setTimeout(r, ART_MS, false))]);
       if (!box.isConnected) return;
       const at = element('clash joint', box, 'button') as HTMLButtonElement;
       at.type = 'button';
@@ -78,11 +80,16 @@ export function createDuo(box: HTMLElement, id: string, name: string, portraitOf
       at.innerHTML = `${ink('wide', 0, '', 'bed b0')}${ink('wide', 1, '--c:var(--clot)', 'bed b1')}<span class="both"></span>${ink('wide', 0, '', 'under')}<b class="title"></b>`;
       art.alt = '';
       art.draggable = false;
-      at.querySelector('.both')!.append(art);
+      if (drawn) at.querySelector('.both')!.append(art);
       at.querySelector('.title')!.textContent = name;
       at.focus({ preventScroll: true });
       const from = performance.now();
-      await new Promise<void>((done) => at.addEventListener('click', () => performance.now() - from >= JOINT_MS && done()));
+      await new Promise<void>((done) => {
+        const end = () => (window.clearInterval(watch), done());
+        // 창을 닫으면 단추도 사라진다: 기다림을 남기지 않는다
+        const watch = window.setInterval(() => at.isConnected || end(), 400);
+        at.addEventListener('click', () => performance.now() - from >= JOINT_MS && end());
+      });
     },
   };
 }

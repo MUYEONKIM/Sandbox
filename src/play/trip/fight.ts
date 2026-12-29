@@ -8,7 +8,7 @@ import type { ForkOf } from './forkScenes';
 import { delayed, gaugeOf, isFour, likeOf, sawSpecial, seenSpecial, specialOf, vowsOf } from './four';
 import { ink } from './ink';
 import { FEEL, PEAK, PEAK_MS, ZOOM_BACK, ZOOM_IN, type Tier } from './feel';
-import { COMMANDS, commandsOf, GLYPH, hpLine, pictured, load, maskAt, src, type TripKit } from './kit';
+import { COMMANDS, commandsOf, GLYPH, hpLine, pictured, loadSoon, maskAt, src, type TripKit } from './kit';
 import { AGAIN, MEET_MS, pairArt, PAIRS, seamHtml, STAND_MS, clashHtml } from './pairs';
 import { PAIR_SOFT, PAIR_SOUND } from './pairScenes';
 import { paint, press as dab, rise, shake, stamp } from './motion';
@@ -1856,15 +1856,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const n = (duo ? ['1', '2', '3', '4', '5', '', '7'] : [...(four ? '123456' : '1234')]).indexOf(e.key);
       if (duo && e.key === '6') {
         e.preventDefault();
-        if (e.repeat || R.over) return;
+        if (e.repeat) return;
         if (cut.className) return held ? undefined : skip();
-        return tie();
+        return R.over ? undefined : tie();
       }
       const side = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (n < 0 && !side && e.key !== 'Tab' && e.key !== ' ') return;
       e.preventDefault();
-      if (e.repeat || R.over) return;
+      if (e.repeat) return;
+      // 이긴 뒤에 나오는 장면도 누르면 지나간다
       if (cut.className) return held ? undefined : skip();
+      if (R.over) return;
       if (n >= 0) return void (list && n < R.items().length ? useItem(n) : press(n === 6 ? ITEMS : n));
       if (e.key === ' ') return submit('end');
       if (theirs) return;
@@ -2838,10 +2840,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   let held = false;
   async function great(who: string, id: string) {
     if (hurry) return;
-    await load(`${who}-great`);
+    const drawn = await loadSoon(`${who}-great`);
     if (hurry || gone()) return;
     cut.dataset.tone = who;
-    cut.innerHTML = `${BANDS}${pictured(who) ? `<img class="big" src="${src(`${who}-great`)}" alt="">` : ''}<div class="txt"><b>${R.forkOf(id)?.name ?? R.skill(id).name}</b><p>${R.line(who, 'cry')}</p></div>`;
+    cut.innerHTML = `${BANDS}${drawn && pictured(who) ? `<img class="big" src="${src(`${who}-great`)}" alt="">` : ''}<div class="txt"><b>${R.forkOf(id)?.name ?? R.skill(id).name}</b><p>${R.line(who, 'cry')}</p></div>`;
     // 큰 그림은 다 푼 뒤에 보인다: 들어오는 순간에 걸리지 않게
     await cut.querySelector<HTMLImageElement>('.big')?.decode().catch(() => undefined);
     if (hurry || gone()) return clearCut();
@@ -2858,12 +2860,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   async function clash(id: string, two: readonly [string, string]) {
     const art = pairArt(id);
     if (hurry || !art) return;
-    await load(art);
-    if (hurry || gone()) return;
+    if (!(await loadSoon(art)) || hurry || gone()) return;
     cut.dataset.tone = '';
     cut.innerHTML = clashHtml(id, R.skill(id).name, src(art), two.map((who) => R.line(who, `pair_${id}`)));
-    await cut.querySelector('img')!.decode().catch(() => undefined);
-    if (hurry || gone()) return clearCut();
+    const drawn = await cut.querySelector('img')!.decode().then(() => true, () => false);
+    if (!drawn || hurry || gone()) return clearCut();
     cut.className = 'on pair';
     held = !seenSpecial(id);
     // 두 번째부터는 같은 장면이 짧고 가볍게 지나간다
