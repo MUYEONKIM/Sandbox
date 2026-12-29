@@ -6,7 +6,7 @@ import { TRIP_ART as Art } from './art';
 import { signOf } from './forks';
 import type { ForkOf } from './forkScenes';
 import { delayed, gaugeOf, isFour, likeOf, sawSpecial, seenSpecial, specialOf, vowsOf } from './four';
-import { ink } from './ink';
+import { dot, ink } from './ink';
 import { FEEL, PEAK, PEAK_MS, ZOOM_BACK, ZOOM_IN, type Tier } from './feel';
 import { COMMANDS, commandsOf, GLYPH, hpLine, pictured, loadSoon, maskAt, src, type TripKit } from './kit';
 import { AGAIN, MEET_MS, pairArt, PAIRS, seamHtml, STAND_MS, clashHtml } from './pairs';
@@ -868,7 +868,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const SACK = `<button class="sack" aria-label="아이템">${ink('stroke', 1, '', 'lay')}<span></span></button>`;
   screen.innerHTML = `<section class="fight ${four ? 'four ' : ''}${duo ? 'paired ' : ''}${boss ? 'boss' : elite ? 'elite' : ''}${wood ? ' deep' : ''}${sky ? ' sky' : ''}${prism ? ' prism' : ''}${storm ? ' storm' : ''}${star ? ' star' : ''}${caves ? ' caves' : ''}${sea ? ' seabed' : ''}${court ? ' court' : ''}${manor ? ' manor' : ''}${dune ? ' dune' : ''}${nest ? ' nest' : ''}${heat ? ' volcanic' : ''}"${prism ? ` style="--img-prism:url(${src('marks-prism')})"` : storm ? ` style="--img-cloud:url(${src('marks-cloud')})"` : star ? ` style="--img-star:url(${src('marks-star')})"` : caves ? ` style="--img-cave:url(${src('marks-cave')})"` : sea ? ` style="--img-abyss:url(${src('marks-abyss')})"` : court ? ` style="--img-hell:url(${src('marks-hell')});--img-brand:url(${src('brand')})"` : manor ? ` style="--img-castle:url(${src('marks-castle')})"` : heat ? ` style="--img-volcano:url(${src('marks-volcano')});--fissure:url(${src('fissure')})"` : dune ? ` style="--img-bone:url(${src('marks-bone')});--img-sand:url(${src('sandbank')})"` : ''}><div class="field">${heat ? '<div class="vc-ground" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}${HEAVEN}${DEPTHS}${sky ? `<div class="breeze" aria-hidden="true">${'<i></i>'.repeat(7)}</div>` : ''}<div class="dark"></div>${court ? '<div class="jd-lines" aria-hidden="true"></div>' : ''}${f0.foes.map(standing).join('')}</div>${boss ? LORD_BAR : ''}
     <div class="hud">${heat ? `<div class="vc-rift"><span>${'<i></i>'.repeat(heat.max)}</span><b></b>${GLYPH.eruption}</div>` : ''}${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bust(h.id)}<i class="tint"></i><i class="tint venom"></i>${gaugeOf(R, h.id) === null ? '' : '<i class="gauge"></i>'}${storm ? '<i class="damp"></i>' : ''}</span>${dune ? `<span class="bn-pit" aria-hidden="true" style="--n:${i}"><i class="bn-thin"></i><i class="bn-run"><i></i><i></i></i><i class="bn-deep"></i></span>` : ''}${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm${short(h.id).length > 5 ? ' long' : ''}">${short(h.id)}</span>${prism ? `<i class="lamp l${i}">${GLYPH[`light${i}`]}</i>` : ''}${nimbus}${caves ? `<i class="cv-face" style="background-image:url(${src('echoring')})"></i><span class="cv-gain"></span>` : ''}${court ? '<i class="jd-mark"></i><i class="jd-stamp"></i><span class="jd-dealt"></span>' : ''}<span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}${duo ? seamHtml(duo.need, duo.name) : ''}</div>
-      <div class="en" role="status"><b></b><span></span>${sky ? `<i class="winds"><i>${GLYPH.wind}</i><i class="next">${GLYPH.wind}</i></i>` : ''}</div>${four && plain ? SACK : ''}
+      <div class="en" role="status"><small>기력</small><b></b><span></span>${sky ? `<i class="winds"><i>${GLYPH.wind}</i><i class="next">${GLYPH.wind}</i></i>` : ''}</div>${four && plain ? SACK : ''}
       <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
       <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>
       <div class="list" hidden>${ink('face', 1, '', 'lay')}${ink('face', 0, 'transform:rotate(180deg)', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div><div class="preload" aria-hidden="true">${ink('claw')}${ink('slash')}${ink('splat')}${ink('wide')}<i class="fx"></i>${veils ? `<i class="gl" style="background-image:url(${src('panes')})"></i>` : ''}</div></div></section>`;
@@ -1073,10 +1073,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const back1 = caves && can ? R.echoes(id, takes(id)) : null;
       const mark1 = court && can ? R.brands(id, takes(id)) : null;
       const rest = v.all + v.rest + (mark1?.who && mark1.who !== R.brand()!.next ? `<span class="w jd-w${mark1.sure ? '' : ' jd-dim'}">${GLYPH.stamp}${face(mark1.who)}</span>` : '') + (back1 ? `<span class="w cv-w">${GLYPH.echo}<b>${said(back1)}</b></span>` : '') + (storm && !off && !R.storm()!.bolt?.held && guards(id) ? `<span class="w w-back">${GLYPH.back}<b>${R.storm()!.bolt!.back}</b></span>` : '');
+      /** 모자란 기력. 움직일 수 있는 사람의 기술에만 센다 */
+      const short1 = off || hero(cur).acted || hero(cur).hp <= 0 ? 0 : Math.max(0, k.cost - f.energy);
       const fork = R.forkOf(id);
       const named = fork?.name ?? k.name;
       if (four) b.setAttribute('aria-label', named);
-      set($('.c', b), `${icon(id)}${fork ? signOf(fork.sign!, fork.fine) : ''}<b>${four ? named : COMMANDS[i]}<span class="cost" aria-label="기력 ${k.cost}">${ink('tick').repeat(k.cost - (hero(cur).bound ? 1 : 0) - mired)}${hero(cur).bound ? ink('tick', 0, '--c:#f2fbff', 'more') : ''}${ink('tick', 0, '--c:#ecd29a', 'more bn-tick').repeat(mired)}</span></b>${four ? '' : `<small>${named}</small>`}<span class="v">${v.main}${rest && `<span class="r">${rest}</span>`}</span>`);
+      set($('.c', b), `${icon(id)}${fork ? signOf(fork.sign!, fork.fine) : ''}<b>${four ? named : COMMANDS[i]}<span class="cost" aria-label="기력 ${k.cost}">${price(k.cost, hero(cur).bound ? 1 : 0, mired, short1)}</span></b>${four ? '' : `<small>${named}</small>`}<span class="v">${short1 ? '<span class="w lacking">기력 부족</span>' : `${v.main}${rest && `<span class="r">${rest}</span>`}`}</span>`);
       flag(b, 'no', !can);
       b.setAttribute('aria-disabled', String(!can));
       if (court) flag(b, 'jd-marks', mark1?.who && mark1.who !== R.brand()!.next);
@@ -1084,16 +1086,57 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       flag(b, 'on', pending?.id === id);
     });
     const all = Math.max(R.rules.cfg.energy, f.energy);
-    set($('b', energy), String(f.energy));
-    // 눈금은 수가 바뀔 때만 새로 만들고, 쓰고 찬 것은 클래스로 움직인다
-    const ticks = $('span', energy);
-    set(ticks, Array.from({ length: all }, (_, i) => `<span style="--r:${-74 + (i % 4) * 5}deg">${ink('tick')}${ink('tick', 0, '', 'flare')}</span>`).join(''));
-    [...ticks.children].forEach((el, i) => flag(el, 'off', i >= f.energy));
+    set($('b', energy), `${f.energy}<i>/${R.rules.cfg.energy}</i>`);
+    // 점은 수가 바뀔 때만 새로 만들고, 쓰고 찬 것은 클래스로 움직인다
+    const dots = $('span', energy);
+    const had = $$('.dot:not(.off)', dots).length;
+    set(dots, dot().repeat(all));
+    [...dots.children].forEach((el, i) => flag(el, 'off', i >= f.energy));
+    if (refill) refilled([...dots.children], had);
+    refill = false;
+    flag($('.end'), 'due', !off && !busy && !duoReady() && !R.s.party.some((p) => canMove(p.id)));
+    eager();
     const w = R.wind();
     energy.setAttribute('aria-label', `기력 ${f.energy}${w ? `, 지금 ${WINDS[w.now]}, 다음 ${WINDS[w.next]}` : ''}`);
     drawList();
     spikes();
     deals();
+  }
+  /** 기술의 비용: 남은 기력과 같은 점. 묶이거나 발이 빠져 더 드는 것은 빛깔이 다르고, 모자란 것은 붉다 */
+  const price = (cost: number, bound: number, mired: number, lack: number) =>
+    Array.from({ length: cost }, (_, i) => dot(i >= cost - lack ? 'lack' : i >= cost - mired ? 'sand' : i >= cost - mired - bound ? 'more' : '')).join('');
+  /** 가리키거나 받을 사람을 고르는 중인 명령이 쓸 점이 깜빡인다 */
+  let over1: HTMLElement | null = null;
+  function eager() {
+    const at = pending && !pending.item ? skillsOf(cur).indexOf(pending.id) : over1 ? +over1.dataset.slot! : -1;
+    const id = theirs || R.over ? undefined : skillsOf(cur)[at];
+    const n = id && R.canUse(id) ? R.skill(id).cost : 0;
+    const left = R.fight!.energy;
+    [...$('span', energy).children].forEach((el, i) => flag(el, 'due', i < left && i >= left - n));
+    cmds.forEach((b, i) => flag(b, 'eyed', n && i === at));
+  }
+  /** 새 차례: 남은 점이 스러지고 하나씩 다시 찬다 */
+  let refill = false;
+  function refilled(dots: Element[], had: number) {
+    dots.forEach((el, i) => {
+      if (el.classList.contains('off')) return;
+      const at = 110 + i * Math.min(70, 280 / dots.length);
+      const ms = at + 110;
+      anim($('.full', el), [{ opacity: i < had ? 1 : 0, transform: 'none' }, { opacity: 0, transform: 'scale(.4)', offset: 90 / ms }, { opacity: 0, transform: 'scale(1.7)', offset: at / ms }, { opacity: 1, transform: 'none' }], ms);
+    });
+  }
+  /** 쓴 점이 그 사람에게 날아가 사라진다. 판이 바뀌기 전에 부른다 */
+  function spend(n: number, who: string) {
+    if (!n) return;
+    const to = mateBox(who);
+    const all = $$('.dot:not(.off)', energy);
+    all.slice(-n).forEach((el, i) => {
+      const at = boxOf(el);
+      const e = put(ink('dot', 0, '--c:var(--fire)'), at.x, at.y, at.h, at.h);
+      const by = `translate(${to.x - at.x}px, ${to.y - at.y}px)`;
+      fleeting(e, anim(e.firstElementChild, [{ transform: 'scale(1.5)' }, { transform: `translate(${(to.x - at.x) * 0.3}px, ${(to.y - at.y) * 0.3 - 26}px) scale(1.7)`, offset: 0.4 }, { transform: `${by} scale(.7)`, opacity: 1, offset: 0.92 }, { transform: `${by} scale(.3)`, opacity: 0 }], 380 + i * 60));
+    });
+    pop($('b', energy), `-${n}`, 'gold', 30, 620, 34);
   }
   /** 얼굴 옆의 빛: 노린 적에게 이미 남긴 사람의 것은 어둡다 */
   function badges() {
@@ -1110,7 +1153,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       `${R.items()
         .map((it, i) => {
           const can = !theirs && (it.heal ? R.up().some((p) => R.canItem(it.id, p.id)) : R.canItem(it.id));
-          return `<button class="use ${can ? '' : 'no'}" data-item="${i}" aria-disabled="${!can}">${itemIcon(it.id)}<b>${it.name}</b><span class="w w-${it.heal ? 'heal' : 'energy'}">${it.heal ? `${GLYPH.heal}체력 ${it.heal}%` : `${GLYPH.energy}기력 +${it.energy}`}</span><em>${R.left(it.id)}</em></button>`;
+          return `<button class="use ${can ? '' : 'no'}" data-item="${i}" aria-disabled="${!can}">${itemIcon(it.id)}<b>${it.name}</b><span class="w w-${it.heal ? 'heal' : 'energy'}">${it.heal ? `${GLYPH.heal}체력 ${it.heal}%` : `${dot()}기력 +${it.energy}`}</span><em>${R.left(it.id)}</em></button>`;
         })
         .join('')}${bag.length ? `<div class="held">${bag.map((g) => `<div>${giftIcon(g)}<b>${R.gift(g).name}</b><span>${R.gift(g).text}</span></div>`).join('')}</div>` : ''}`,
     );
@@ -1726,6 +1769,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (!R.canUse(id)) {
       pending = null;
       play1('deny');
+      const b = cmds[skillsOf(cur).indexOf(id)];
+      if (b) timed($('.wet', b), [STILL, ...[-7, 6, -4, 3].map((x) => ({ transform: `translateX(${x}px)` })), STILL], 260);
       return board();
     }
     if (R.skill(id).to !== 'ally') return submit({ id });
@@ -1808,6 +1853,28 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     },
     { signal: stop },
   );
+  // 가리키거나 누르고 있는 명령이 쓸 기력
+  for (const type of ['pointerover', 'pointerdown', 'focusin', 'focusout', 'pointerleave'])
+    screen.addEventListener(
+      type,
+      (e) => {
+        const cmd = type === 'focusout' || type === 'pointerleave' ? null : (e.target as Element).closest<HTMLElement>('.cmd');
+        if (cmd === over1 || (cmd && type === 'focusin' && !cmd.matches(':focus-visible'))) return;
+        over1 = cmd;
+        eager();
+      },
+      { signal: stop },
+    );
+  for (const type of ['pointerup', 'pointercancel'])
+    root.addEventListener(
+      type,
+      (e) => {
+        if ((e as PointerEvent).pointerType !== 'touch') return;
+        over1 = null;
+        eager();
+      },
+      { signal: stop },
+    );
   // 가리킨 명령마다 되받을 피해(가시)와 들어갈 피해(날기, 껍질)가 다르다
   if (barbs || sky || prism || storm || star || caves || sea || court || manor || dune || !!heat || nest) {
     const eye = (e: Event) => {
@@ -1929,12 +1996,20 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       rift(R.fight!.heat!);
       $$('.vc-loss.on').forEach(x => x.classList.remove('on'));
     }
-    if (!c.item) sewer = R.skill(c.id).who;
+    const cost = c.item ? 0 : R.skill(c.id).cost;
+    const left = R.fight!.energy - cost;
+    if (!c.item) {
+      sewer = R.skill(c.id).who;
+      spend(cost, sewer);
+    }
     const ev = R.play(`${c.item ? 'i' : 'a'}:${c.id}${at === undefined ? '' : `:${at}`}`);
     if (nest) scalesNow = R.over ? null : R.scale();
     // 명령 줄은 바로 다음 사람으로 넘어가고, 움직임은 그 뒤를 따라간다
     if (!R.over && !canMove(cur)) cur = nextOf(cur);
     board();
+    // 기술이나 장비가 돌려준 기력
+    const back1 = R.fight!.energy - left;
+    if (!c.item && back1 > 0) window.setTimeout(() => !gone() && pop($('span', energy), `+${back1}`, 'gold', 30), 420);
     await play(ev);
     bodies();
     if (!R.over && !queued && !more()) return finish();
@@ -1954,7 +2029,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     board();
     if (star) flag(signEl, 'on', false);
     if (caves) hear(R.echo()!.last);
-    await wait(140);
+    turnSign('적의 차례', true);
+    await wait(300);
     acts = R.fight!.foes.map((f) => (f.hp > 0 && !f.broken ? R.moveOf(f) : null));
     const ev = R.play('t');
     if (nest) scalesNow = R.over ? null : R.scale();
@@ -1966,7 +2042,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     aim = null;
     await play(ev);
     theirs = false;
-    if (!R.over) cur = nextOf(party[0].id);
+    if (!R.over) {
+      cur = nextOf(party[0].id);
+      refill = true;
+      turnSign('내 차례');
+    }
     return done();
   }
   async function done(): Promise<void> {
@@ -1977,6 +2057,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const q = queued;
     queued = null;
     if (q) submit(q);
+  }
+  /** 누구의 차례인지 붓글씨 한 줄. 누르기를 막지 않고 스스로 치운다 */
+  function turnSign(text: string, foe = false) {
+    const w = Math.min(app.clientWidth * 0.72, 430);
+    const e = put(`${ink('stroke', foe ? 3 : 1, `--c:${foe ? 'var(--clot)' : 'var(--ink)'}`)}<b class="turn-sign">${text}</b>`, app.clientWidth / 2, field.clientHeight * 0.5, w, w * 0.2, -2);
+    paint(e.firstElementChild!, 170, 0, foe);
+    stamp(e.lastElementChild!, 150, 50);
+    const a = e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.74 }, { opacity: 0 }], 640);
+    a.onfinish = a.oncancel = () => e.remove();
   }
   /** 승리와 패배: 넓은 획 위에 글씨 한 번. 그대로 두고 창이 닫힌다 */
   async function verdict(won: boolean) {
@@ -2039,7 +2128,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   let pops = 0;
   /** 먹 얼룩 위로 내려찍히는 숫자. size는 글씨 크기 */
-  function pop(at: Element | null, text: string | number, cls = '', size = 44, ms = 620) {
+  function pop(at: Element | null, text: string | number, cls = '', size = 44, ms = 620, up = 0) {
     if (!at || hurry) return;
     const b = boxOf(at);
     const n = pops++;
@@ -2048,7 +2137,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const turn = [-9, 8, -4, 6, -7][n % 5];
     const word = cls.includes('word');
     const r = size * (word ? 1.9 : cls === 'white' ? 2.3 : 3);
-    const e = put(`${ink('splat', n)}<b class="num ${cls}" style="font-size:${size}px">${text}</b>`, b.x + (mate ? 0 : b.w * side), b.y + (mate ? -b.h * 0.12 : b.h * [-0.12, -0.02, 0.1, -0.16, 0.04][n % 5]), r, r, turn);
+    const e = put(`${ink('splat', n)}<b class="num ${cls}" style="font-size:${size}px">${text}</b>`, b.x + (mate ? 0 : b.w * side), b.y + (mate ? -b.h * 0.12 : b.h * [-0.12, -0.02, 0.1, -0.16, 0.04][n % 5]) - up, r, r, turn);
     anim(e.firstElementChild, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 0.88, offset: 0.16 }, { transform: 'none', opacity: 0.88, offset: 0.68 }, { transform: 'scale(1.1)', opacity: 0 }], ms);
     fleeting(e, anim(e.lastElementChild, [{ transform: 'scale(2.5)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.17 }, { transform: 'translateY(-4px)', opacity: 1, offset: 0.68 }, { transform: 'translateY(24px)', opacity: 0 }], ms));
   }
@@ -2907,6 +2996,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     punch(artBox(chief), 'lord', 0, 0);
     firstWind();
     if (star) rises();
+    turnSign('내 차례');
     theirs = false;
     return done();
   }
@@ -4604,6 +4694,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   if (sky && fresh && !boss) window.setTimeout(firstWind, 620);
   if (star && fresh && !boss) window.setTimeout(() => !gone() && !hurry && rises(), 640);
+  if (fresh && !boss) window.setTimeout(() => !gone() && turnSign('내 차례'), 900);
   if (scalesNow?.now != null && !(fresh && boss)) cue('trip_scale');
   if (fresh && boss) void arrive();
   if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, bodies, clash, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });

@@ -6,7 +6,7 @@ import { sound } from '../../sound/engine';
 import type { TripSkill } from '../../game/tripRules';
 import { TRIP_ART as Art } from './art';
 import { bagPage, gearPic, readGear, wornBy, type BagPage, type GearStore } from './bag';
-import { ink } from './ink';
+import { dot, ink } from './ink';
 import { load, markOf, numbersOf, sealOf, src, titled, tripKit, word } from './kit';
 import { paint, rise, shake, stamp } from './motion';
 import { KNOT } from './pairs';
@@ -374,7 +374,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   };
   const cost = (id: string) => {
     const n = (move(id).effect as Partial<TripSkill>).cost ?? 0;
-    return n ? `<span class="cost" role="img" aria-label="기력 ${n}">${ink('tick').repeat(n)}</span>` : '';
+    return n ? `<span class="cost" role="img" aria-label="기력 ${n}">${dot().repeat(n)}</span>` : '';
   };
   const full = (id: string) => {
     const h = book.roster[id];
