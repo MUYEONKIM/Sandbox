@@ -1,0 +1,83 @@
+/* 물건을 눌렀을 때의 종이 띠(tale.ts). 휴대폰은 행동 단추 바로 위, PC는 단추가 발밑에 붙어 있어 단추 바로 아래다. */
+#hud .act-tale {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: min(calc(50% + 84px), calc(100% - var(--bar-top) - 100px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: min(440px, calc(100% - 16px));
+  padding: 0 8px 2px;
+  color: var(--word);
+  background: none;
+  border: solid transparent;
+  border-width: 12px !important;
+  border-image: url('./skin/frame.png') 6 fill / 12px / 0 repeat !important;
+  box-shadow: none;
+  font: 400 15px/21px var(--font-body);
+  text-align: center;
+  text-shadow: none;
+  word-break: keep-all;
+  image-rendering: pixelated;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: act-tale 0.2s ease-out;
+}
+
+#hud .act-tale.folding {
+  animation: act-tale-fold 0.2s ease-in forwards;
+  pointer-events: none;
+}
+
+.act-tale-title {
+  color: var(--red);
+  font: var(--t-title);
+}
+
+.act-tale-note {
+  margin-left: 8px;
+  color: var(--wood);
+  white-space: nowrap;
+}
+
+@keyframes act-tale {
+  from {
+    clip-path: inset(0 50%);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes act-tale-fold {
+  to {
+    clip-path: inset(0 50%);
+  }
+}
+
+#hud.phone-menu .act-tale {
+  top: auto;
+  bottom: calc(var(--bar-top) + 72px);
+}
+
+/* 알림은 띠 위에 선다 */
+@media (pointer: coarse) {
+  #hud:has(> .act-tale) .toasts {
+    bottom: calc(var(--bar-top) + 164px);
+  }
+}
+
+/* 랜드마크의 일을 고르는 단추는 그 일의 글 위에 선다 */
+#hud .lm-incident {
+  bottom: calc(var(--bar-top) + 176px);
+}
+
+/* 고르는 동안에도 글을 읽을 수 있게 어두운 막 위에 둔다 */
+#hud:has(.lm-incident) .act-tale {
+  z-index: 16;
+}
