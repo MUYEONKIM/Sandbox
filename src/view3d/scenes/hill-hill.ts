@@ -41,6 +41,14 @@ export function build(kit: Kit) {
   // 곁의 양. 손이 닿은 털이 눌리고 손을 따라 눕는다
   const home = new V(.12, rise(.12, -1.62) - .04, -1.62), size = 1.02;
   const sheep = place.puff('hill-lie', size, { depth: .3, rows: 46, seg: 30, soft: 9 });
+  // 턱 아래처럼 폭이 갑자기 줄어드는 줄에서 빛이 가로로 갈라지지 않게, 몸 전체를 하나의 완만한 언덕으로 부풀린다
+  const body = sheep.geometry.getAttribute('position'), slope = sheep.geometry.getAttribute('normal'), n = new V();
+  for (let i = 0; i < body.count; i++) {
+    const x = body.getX(i) / .8, y = (body.getY(i) - .42) / .72, z = Math.sqrt(Math.max(.06, 1 - x * x * .8 - y * y * .8));
+    n.set(x * .62, y * .72 + .12, .5 + z * .5).normalize();
+    body.setZ(i, z * .24);
+    slope.setXYZ(i, n.x, n.y, n.z);
+  }
   const fur = { hand: { value: new V(0, 0, 0) }, press: { value: 0 }, nap: { value: new Vector2() } };
   const soften = (m: Mesh) => {
     const mat = m.material as ShaderMaterial;
