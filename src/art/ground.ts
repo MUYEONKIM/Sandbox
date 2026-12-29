@@ -75,6 +75,19 @@ export function paintGround(
   /** 칠한 뒤 픽셀을 다시 읽을 그림이면 true(CPU 쪽 캔버스) */
   readBack = false,
 ): HTMLCanvasElement {
+  const steps = paintTileRows(map, deco, r, readBack);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** 큰 맵에서 칸 그림을 읽어 오기 전에 여러 프레임에 나누어 그린다. */
+export function* paintTileRows(
+  map: GameMap,
+  deco: Parameters<typeof paintGround>[1],
+  r: number,
+  readBack: boolean,
+): Generator<void, HTMLCanvasElement, void> {
   const { size } = map;
   // r: 이 보기 회전으로 그린다(2026-12-06 작업장 Q/E). 보기 칸을 뒤에서 앞으로 돌며 그 칸의 월드 칸을 그린다. 회전 0이면 예전과 같은 차례·자리다.
   const back = (4 - r) % 4;
@@ -113,6 +126,7 @@ export function paintGround(
       const decal = map.decals.get(index);
       if (decal !== undefined) draw(decal, left, top - DECOR_LIFT);
     }
+    if (size >= 100 && vy % 10 === 9) yield;
   }
   return canvas;
 }

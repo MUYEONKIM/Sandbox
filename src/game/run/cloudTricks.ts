@@ -422,6 +422,7 @@ function bloomOn(desk: TrickDesk, bloom: Spots<'bloom'>): Trick {
 
   return {
     thing: '꽃봉오리',
+    lit: () => true,
     lucky: (i) => i === real,
     press: (i) => {
       done = true;

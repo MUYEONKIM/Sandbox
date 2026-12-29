@@ -1,6 +1,6 @@
 import { STOP_MOST } from './feel';
 import { TRIP_ART } from './art';
-import { ABYSS, VOLCANO, BONE, CASTLE, CAVE, CLIFF, CLOUD, DRAGON, HELL, MORE, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
+import { ABYSS, VOLCANO, BONE, CASTLE, CAVE, CLIFF, CLOUD, DRAGON, HELL, MORE, ODDS, ODDS_Y, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
 import { src } from './kit';
 
 /**
@@ -9,8 +9,8 @@ import { src } from './kit';
  * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
  * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
  */
-export type Art = keyof typeof SHEET | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE | keyof typeof ABYSS | keyof typeof HELL | keyof typeof CASTLE | keyof typeof BONE | keyof typeof DRAGON | keyof typeof VOLCANO;
-const CELLS = { ...SHEET, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS, ...HELL, ...CASTLE, ...BONE, ...DRAGON, ...VOLCANO };
+export type Art = keyof typeof SHEET | keyof typeof ODDS | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE | keyof typeof ABYSS | keyof typeof HELL | keyof typeof CASTLE | keyof typeof BONE | keyof typeof DRAGON | keyof typeof VOLCANO;
+const CELLS = { ...SHEET, ...ODDS, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS, ...HELL, ...CASTLE, ...BONE, ...DRAGON, ...VOLCANO };
 /** 몇몇 적만 쓰는 그림. 한 번에 한 장만 앞의 그림 아래에 붙는다 */
 export type More = 'fx-wood' | 'fx-cliff' | 'fx-prism' | 'fx-cloud' | 'fx-star' | 'fx-cave' | 'fx-abyss' | 'fx-hell' | 'fx-castle' | 'fx-bone' | 'fx-dragon' | 'fx-volcano';
 export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : foes.some((f) => TRIP_ART.prism.includes(f.kind)) ? 'fx-prism' : foes.some((f) => TRIP_ART.cloud.includes(f.kind)) ? 'fx-cloud' : foes.some((f) => TRIP_ART.star.includes(f.kind)) ? 'fx-star' : foes.some((f) => TRIP_ART.cave.includes(f.kind)) ? 'fx-cave' : foes.some((f) => TRIP_ART.abyss.includes(f.kind)) ? 'fx-abyss' : foes.some((f) => TRIP_ART.hell.includes(f.kind)) ? 'fx-hell' : foes.some((f) => TRIP_ART.castle.includes(f.kind)) ? 'fx-castle' : foes.some((f) => TRIP_ART.bone.includes(f.kind)) ? 'fx-bone' : foes.some((f) => TRIP_ART.dragon.includes(f.kind)) ? 'fx-dragon' : foes.some((f) => TRIP_ART.volcano.includes(f.kind)) ? 'fx-volcano' : undefined);
@@ -67,13 +67,13 @@ export interface Vfx {
   ok(): boolean;
   /** 몇몇 적만 쓰는 조각을 그림 아래에 이어 붙인다(다른 것이 있으면 바꾼다). 붙였으면 true */
   grow(more: More): Promise<boolean>;
+  /** 지역 동료의 갈래만 쓰는 조각을 그림 아래, 적의 조각보다 더 아래에 얹는다. 못 읽으면 그 조각만 보이지 않는다 */
+  odds(): Promise<void>;
   add(s: Spark): void;
   /** 맞는 순간의 멈춤. after만큼 지나 그림이 커진 때에 멈춘다 */
   hold(ms: number, after?: number): void;
   /** 멈춰 있으면 바로 푼다(다음 기술이 시작될 때) */
   free(): void;
-  /** 건너뛰기: 남은 것은 빨리 감고, 아직 나오지 않은 것은 버린다 */
-  rush(): void;
   size(w: number, h: number): void;
   /** 큰 조각이 모두 옅어질 때까지 남은 시간. 흩어지는 부스러기는 세지 않는다 */
   left(): number;
@@ -149,7 +149,6 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   /** 이어서 멈춰 있던 동안과 다음에 멈출 때 */
   let stuck = 0;
   let next: { at: number; ms: number } | null = null;
-  let rate = 1;
   let before = 0;
   let frame = 0;
   let lost = false;
@@ -162,6 +161,18 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   /** 지금 그림의 높이. grow가 두 배로 늘린다 */
   let tall = SHEET_SIZE;
   let grown: { more: More; done: Promise<boolean> } | null = null;
+  let odd: Promise<ImageBitmap> | null = null;
+  async function odds() {
+    const [sheet, b] = await Promise.all([bitmap('fx-sheet'), (odd ??= bitmap('fx-odds'))]);
+    if (lost || gl!.getParameter(gl!.MAX_TEXTURE_SIZE) < SHEET_SIZE * 2) return;
+    if (tall === SHEET_SIZE) {
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.LUMINANCE, SHEET_SIZE, SHEET_SIZE * 2, 0, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, null);
+      gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, 0, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, sheet);
+      tall = SHEET_SIZE * 2;
+    }
+    gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, ODDS_Y, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b);
+    gl!.generateMipmap(gl!.TEXTURE_2D);
+  }
   async function grow(more: More) {
     const both = await Promise.all([bitmap('fx-sheet'), bitmap(more)]);
     // 읽는 사이에 다른 그림을 부탁했으면 그것이 붙는다
@@ -171,6 +182,8 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     both.forEach((b, i) => gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, i * SHEET_SIZE, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b));
     gl!.generateMipmap(gl!.TEXTURE_2D);
     tall = SHEET_SIZE * 2;
+    // 앞의 그림을 다시 올렸으니 얹은 조각도 다시 얹는다
+    if (odd) await odds().catch(() => undefined);
     return true;
   }
 
@@ -300,7 +313,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     const stay = Math.min(held, dt);
     held -= stay;
     stuck = stay ? stuck + stay : 0;
-    let go = (dt - stay) * rate;
+    let go = dt - stay;
     if (next && clock + go >= next.at) {
       go = Math.max(0, next.at - clock);
       held = Math.max(held, Math.min(next.ms, STOP_MOST - stuck));
@@ -330,7 +343,6 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     cancelAnimationFrame(frame);
     frame = before = slow = held = stuck = 0;
     next = null;
-    rate = 1;
     canvas.style.visibility = 'hidden';
   }
   const wake = () => {
@@ -365,6 +377,10 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       }
       return grown.done;
     },
+    odds: () =>
+      odds().catch(() => {
+        odd = null;
+      }),
     add(s) {
       if (lost) return;
       live.push({ ...s, t0: clock + (s.wait ?? 0) });
@@ -376,11 +392,6 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     free() {
       held = 0;
       next = null;
-    },
-    rush() {
-      live = live.filter((s) => s.t0 <= clock);
-      rate = 2.4;
-      this.free();
     },
     size(w, h) {
       if (w === W && h === H) return;

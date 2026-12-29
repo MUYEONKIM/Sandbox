@@ -18,6 +18,8 @@ export interface RunProp {
   art(name: SpriteName | null): void;
   /** 지금 방향의 자리로 다시 놓는다 */
   relay(): void;
+  /** 칸의 땅 가운데를 두고 이만큼 키워 그린다 */
+  grow(big: number): void;
 }
 /** 칸 좌표(소수)의 땅 점을 그때그때 셈하는 것. 화면을 돌려도 따라간다 */
 export interface FxHost {
@@ -28,6 +30,13 @@ export interface FxHost {
   turning(obj: Phaser.GameObjects.Image, at: () => { x: number; y: number }): void;
   still(obj: Phaser.GameObjects.Image): void;
   onTurn(redo: () => void): void;
+}
+
+/** 물건을 비추는 금빛 하나 */
+export interface Shine {
+  on(lit: boolean): void;
+  /** 반짝임을 돌린다(장면의 때, ms) */
+  turn(now: number): void;
 }
 
 /** 쇠사슬에 매단 짐 하나 */
@@ -55,6 +64,13 @@ const MOONLIT = 'run-moonlit';
 const HALO = 7;
 /** 빛이 켜지고 꺼지는 때(ms) */
 const MOON_MS = 220;
+/** 금빛: 바닥에 고인 것(두 칸 남짓), 위로 옅어지는 기둥, 도는 반짝임의 수와 한 바퀴(ms) */
+const GOLD = 'run-gold';
+const GOLD_BEAM = 'run-gold-beam';
+const ARROW = 'run-arrow';
+const SPARKS = 4;
+const SPARK_MS = 6400;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const RING = 'run-ring';
 const STONES = 'run-stones';
 const CHAIN = 'run-chain';
@@ -115,6 +131,51 @@ const glowArt = (scene: Phaser.Scene) =>
     light.addColorStop(1, 'rgba(255,186,80,0)');
     g.fillStyle = light;
     g.fillRect(0, 0, 96, 96);
+  });
+/** 바닥에 고인 금빛(120 × 60) */
+const goldArt = (scene: Phaser.Scene) =>
+  canvas(scene, GOLD, 120, 60, (g) => {
+    g.scale(1, 0.5);
+    const light = g.createRadialGradient(60, 60, 6, 60, 60, 60);
+    light.addColorStop(0, 'rgba(255,214,110,.8)');
+    light.addColorStop(0.5, 'rgba(255,190,72,.5)');
+    light.addColorStop(1, 'rgba(255,170,50,0)');
+    g.fillStyle = light;
+    g.fillRect(0, 0, 120, 120);
+  });
+/** 위로 갈수록 옅고 넓은 금빛 기둥(64 × 150). 맨 아래는 둥글게 스러진다 */
+const goldBeamArt = (scene: Phaser.Scene) =>
+  canvas(scene, GOLD_BEAM, 64, 150, (g) => {
+    for (let y = 0; y < 150; y++) {
+      const up = 1 - y / 149;
+      const alpha = 0.72 * (1 - up) * Math.min(1, up * 9);
+      const half = 20 + up * 10;
+      const row = g.createLinearGradient(32 - half, 0, 32 + half, 0);
+      for (const [at, k] of [[0, 0], [0.28, 0.6], [0.5, 1], [0.72, 0.6], [1, 0]]) row.addColorStop(at, `rgba(255,214,120,${(alpha * k).toFixed(3)})`);
+      g.fillStyle = row;
+      g.fillRect(0, y, 64, 1);
+    }
+  });
+/** 오른쪽을 가리키는 화살촉(40 × 40, 화면의 점 그대로) */
+const arrowArt = (scene: Phaser.Scene) =>
+  canvas(scene, ARROW, 40, 40, (g) => {
+    const head = (grow: number, color: string) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(34 + grow * 1.6, 20);
+      g.lineTo(8 - grow, 6 - grow * 1.3);
+      g.lineTo(15 - grow, 20);
+      g.lineTo(8 - grow, 34 + grow * 1.3);
+      g.fill();
+    };
+    head(2.6, '#241608');
+    head(0, '#f2bd45');
+    g.fillStyle = '#ffe9a6';
+    g.beginPath();
+    g.moveTo(34, 20);
+    g.lineTo(8, 6);
+    g.lineTo(15, 20);
+    g.fill();
   });
 /** 물건 그림(art)이 달빛을 받은 모습: 둘레에 번지는 푸른 흰빛, 밝은 윤곽, 위에서부터 밝아지는 면. 그림보다 사방으로 HALO만큼 크다 */
 const moonlitArt = (scene: Phaser.Scene, art: string) => {
@@ -446,8 +507,8 @@ export class RunFx {
     const place = () => {
       const [first] = prop.images();
       if (!first) return;
-      lit.setTexture(moonlitArt(scene, first.texture.key)).setOrigin(0, 0).setFlipX(first.flipX);
-      lit.setPosition(Math.min(...prop.images().map((image) => image.x)) - HALO, first.y - HALO);
+      lit.setTexture(moonlitArt(scene, first.texture.key)).setOrigin(0, 0).setFlipX(first.flipX).setScale(first.scaleX);
+      lit.setPosition(Math.min(...prop.images().map((image) => image.x)) - HALO * first.scaleX, first.y - HALO * first.scaleX);
       lit.setDepth(Math.max(...prop.images().map((image) => image.depth)) + 0.1);
     };
     place();
@@ -458,6 +519,54 @@ export class RunFx {
       scene.tweens.killTweensOf(lit);
       scene.tweens.add({ targets: lit, alpha: 0, duration: MOON_MS, onComplete: () => this.drop(lit) });
     };
+  }
+
+  /** 눈에 띄어야 하는 물건을 비추는 금빛(size는 상자를 1로 본 크기). 그림은 한 번 굽고, 켜진 동안에는 반짝임의 자리만 옮긴다. pool이 false면 바닥에는 깔지 않는다. back은 기둥의 깊이다(여럿이 나란하면 그 가운데 가장 뒤라야 기둥이 뒤의 것을 덮지 않는다) */
+  shine(x: number, y: number, size: number, pool = true, back = () => depthOf(Math.floor(x), Math.floor(y))): Shine {
+    const { scene } = this.host;
+    const lay = (image: Phaser.GameObjects.Image, alpha: number, depth?: () => number) => {
+      const place = this.live.get(image);
+      if (depth) {
+        this.live.set(image, () => (place?.(), image.setDepth(depth())));
+        image.setDepth(depth());
+      }
+      return { image: image.setBlendMode('ADD').setScale(size).setAlpha(0), alpha };
+    };
+    const beam = this.add(goldBeamArt(scene), x, y, { up: -8 * size }).setOrigin(0.5, 1);
+    const light = [...(pool ? [lay(this.add(goldArt(scene), x, y), 0.9, () => DEPTH_MOON)] : []), lay(beam, 0.85, () => back() - 0.1), lay(this.add(glowArt(scene), x, y, { up: 16 * size }), 0.3, () => DEPTH_MOON_FRONT)];
+    const dots = Array.from({ length: SPARKS }, () => {
+      const dot = this.add(twinkleArt(scene), x, y).setAlpha(0);
+      this.live.set(dot, null);
+      return dot;
+    });
+    let lit = false;
+    return {
+      on: (to) => {
+        lit = to;
+        for (const { image, alpha } of light) {
+          scene.tweens.killTweensOf(image);
+          scene.tweens.add({ targets: image, alpha: to ? alpha : 0, duration: MOON_MS });
+        }
+        if (!to) for (const dot of dots) dot.setAlpha(0);
+      },
+      turn: (now) => {
+        if (!lit) return;
+        const at = this.ground(x, y);
+        const deep = depthOf(Math.floor(x), Math.floor(y));
+        dots.forEach((dot, i) => {
+          const a = ((calm.matches ? 0.1 : now / SPARK_MS) + i / SPARKS) * Math.PI * 2;
+          dot.setPosition(Math.round(at.x + Math.cos(a) * 27 * size), Math.round(at.y - (12 + ((i * 7) % 4) * 6) * size + Math.sin(a) * 9 * size));
+          dot.setDepth(Math.sin(a) > -0.2 ? DEPTH_MOON_FRONT : deep - 0.05).setAlpha(calm.matches ? 0.8 : 0.5 + 0.5 * Math.sin(now / 260 + i * 1.9));
+        });
+      },
+    };
+  }
+
+  /** 화면 가장자리에서 오른쪽을 가리키는 금빛 화살촉. 놓는 것은 부른 쪽이 한다 */
+  arrow() {
+    const image = this.host.scene.add.image(0, 0, arrowArt(this.host.scene));
+    this.live.set(image, null);
+    return image;
   }
 
   /** 여는 상자에서 새는 빛 */
@@ -474,9 +583,9 @@ export class RunFx {
     const place = () => {
       const [first] = prop.images();
       if (!first) return;
-      chain.setTexture(chainArt(scene, first.texture.key)).setOrigin(0.5, 0).setFlipX(first.flipX);
+      chain.setTexture(chainArt(scene, first.texture.key)).setOrigin(0.5, 0).setFlipX(first.flipX).setScale(first.scaleX);
       const left = Math.min(...prop.images().map((image) => image.x));
-      chain.setPosition(left + chain.width / 2, first.y).setDepth(Math.max(...prop.images().map((image) => image.depth)) + 0.01);
+      chain.setPosition(left + chain.displayWidth / 2, first.y).setDepth(Math.max(...prop.images().map((image) => image.depth)) + 0.01);
     };
     place();
     this.live.set(chain, place);
@@ -625,14 +734,13 @@ export class RunFx {
   }
 
   /**
-   * 장비 한 점이 from에서 튀어나와 to에 떨어져 반짝인다(칸, 소수). frame이 없으면(-1) 꾸러미로 보인다.
+   * 장비 한 점이 from에서 튀어나와 to에 떨어진다(칸, 소수). frame이 없으면(-1) 꾸러미로 보인다.
    * 준 것을 부르면 그 물건이 who의 머리 위로 솟아 봉인과 함께 잠깐 보이고 사라진다
    */
   async gear(frame: number, seal: number, from: { x: number; y: number }, to: { x: number; y: number }): Promise<(who: () => { x: number; y: number }) => Promise<void>> {
     const { scene } = this.host;
     const ready = await gearSheets(scene);
     const own = ready && frame >= 0;
-    const glow = this.add(glowArt(scene), to.x, to.y, { up: 6, layer: 0.6 }).setBlendMode('ADD').setScale(0.3).setAlpha(0);
     const item = this.add(own ? GEAR : bundleArt(scene), to.x, to.y, { ...(own && { frame: String(frame) }), up: -5, layer: 0.8 }).setOrigin(0.5, 1);
     const [end, start] = [{ x: item.x, y: item.y }, this.ground(from.x, from.y)];
     const v = { t: 0 };
@@ -644,20 +752,7 @@ export class RunFx {
     await this.tween({ targets: item, y: { from: base - 7, to: base }, duration: 200, ease: 'Bounce.easeOut' });
     // 화면을 돌리면 제자리에 다시 놓인다
     this.live.get(item)?.();
-    scene.tweens.add({ targets: glow, alpha: { from: 0.25, to: 0.62 }, scale: { from: 0.42, to: 0.58 }, duration: 900, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
-    const spark = scene.time.addEvent({
-      delay: 620,
-      loop: true,
-      callback: () => {
-        if (!item.active) return spark.remove();
-        const dot = this.add(twinkleArt(scene), to.x, to.y, { layer: 0.9 }).setAlpha(0).setScale(0.4);
-        dot.setPosition(item.x + Math.round((Math.random() - 0.5) * 26), item.y - 4 - Math.round(Math.random() * 26));
-        scene.tweens.chain({ targets: dot, tweens: [{ scale: 1, alpha: 1, duration: 140 }, { scale: 0.4, alpha: 0, duration: 240 }], onComplete: () => this.drop(dot) });
-      },
-    });
     return async (who) => {
-      spark.remove();
-      this.drop(glow);
       if (!item.active) return;
       scene.tweens.killTweensOf(item);
       const [a, w] = [{ x: item.x, y: item.y }, { t: 0 }];

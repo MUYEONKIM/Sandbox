@@ -1,6 +1,6 @@
-import { hash2 } from './pixels';
 import type Phaser from 'phaser';
 import { addLight } from './lightTexture';
+import { paint, paintAtlas, type GlowPlan } from './glowPaint';
 
 /**
  * 등과 조명의 빛 그림(2026-11-16 사용자 "가로등 장식품은 많이 있는데 빛이 나지 않는다", 설계는 디자인 세션 lantern-glow.md).
@@ -157,6 +157,12 @@ export const GLOW_LOOKS = {
   fair_light: { color: 0xffd08a, pool: 44, halo: 18, head: 68, flicker: 0.03, fire: false, holeSize: 2 },
   fair_ride: { color: 0xffd9a0, pool: 120, halo: 44, head: 46, flicker: 0.02, fire: false, holeSize: 6 },
   fair_wheel: { color: 0xffe2b0, pool: 96, halo: 22, head: 100, flicker: 0.02, fire: false, holeSize: 5 },
+  // 번화가(2026-12-30): 등이 많아 웅덩이와 구멍이 작다. 높이는 그림에서 잰 값
+  down_lamp: { color: 0xffd890, pool: 60, halo: 36, head: 66, flicker: 0.02, fire: false, soft: 0.6, holeSize: 4 },
+  down_vault: { color: 0xffe0a8, pool: 84, halo: 8, head: 90, flicker: 0, fire: false, soft: 0.45, holeSize: 5 },
+  down_string: { color: 0xff6a44, pool: 40, halo: 40, head: 34, flicker: 0.04, fire: false, soft: 0.5, holeSize: 4 },
+  down_puddle: { color: 0xff8a5a, pool: 44, halo: 20, head: 0, flicker: 0.08, fire: false, soft: 0.8, holeSize: 3 },
+  down_red: { color: 0xff5a3c, pool: 50, halo: 28, head: 44, flicker: 0.05, fire: false, soft: 0.7, holeSize: 3 },
   // 문화 거리(2026-12-25): 건물 정면과 조각상을 아래에서 비추는 바닥 등. 바닥 웅덩이는 옅고 빛무리가 벽 높이에 뜬다(색, 크기는 제가 정한 것)
   arts_uplight: { color: 0xffe2a8, pool: 34, halo: 30, head: 30, flicker: 0.02, fire: false, soft: 0.5, holeSize: 3 },
   lake_float: { color: 0xffc870, pool: 46, halo: 14, head: 8, flicker: 0.1, fire: false },
@@ -274,6 +280,16 @@ function cityLights(): Record<string, FixedLight[]> {
   for (const view of ['', '-x', '-back', '-x-back']) out[`city/tw-tower${view}`].push({ look: 'tower_beacon', gx: 2, gy: 2 }, { look: 'tower_deck', gx: 2, gy: 2 });
   // 번화가: 쇼윈도와 문 등
   add('city/dn-clock', 5, 5, [0.2, 0.5, 0.8]);
+  add('city/dt-depart', 16, 13, [0.1, 0.5, 0.9]);
+  add('city/dt-clock', 6, 6, [0.2, 0.8]);
+  add('city/dt-record', 5, 4, [0.3, 0.75]);
+  for (const row of ['a', 'b', 'c']) add(`city/dt-row-${row}`, 5, 5, [0.25, 0.75]);
+  for (const [house, w, d] of [['a', 5, 5], ['b', 5, 4], ['c', 4, 5]] as const) add(`city/dt-alley-${house}`, w, d, [0.5]);
+  add('city/dt-exchange', 11, 8, [0.12, 0.5, 0.88]);
+  add('city/dt-casino', 8, 9, [0.2, 0.75]);
+  add('city/dt-cafe', 6, 6, [0.2, 0.8]);
+  add('city/dt-stage', 10, 6, [0.15, 0.5, 0.85], 'paper_lantern');
+  for (const cart of ['stall-a', 'stall-b', 'stall-c', 'noodle']) add(`city/dt-${cart}`, 2, 1, [0.5], 'homes_lantern');
   add('city/dn-arcade', 5, 4, [0.25, 0.75]);
   add('city/dn-wear', 5, 4, [0.25, 0.75]);
   add('city/dn-photo', 4, 4, [0.3, 0.7]);
@@ -312,6 +328,11 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/gt-depot', 6, 4, [0.5]);
   // 놀이동산(2026-12-25)
   add('city/fr-ticket', 4, 3, [0.25, 0.6]);
+  add('city/bf-castle', 16, 14, [0.15, 0.5, 0.85]);
+  add('city/bf-gate-tower', 3, 3, [0.5], 'paper_lantern');
+  add('city/bf-station', 6, 4, [0.2, 0.8]);
+  add('city/bf-bumper', 12, 10, [0.25, 0.75]);
+  for (const shop of ['gift', 'sweets', 'toy', 'cafe']) add(`city/bf-shop-${shop}`, 6, 5, [0.2, 0.8]);
   add('city/fr-snack', 5, 4, [0.3, 0.7]);
   // 문화 거리(2026-12-25): 도서관과 미술관의 창, 극장 차양의 알전구
   add('city/ar-library', 11, 5, [0.14, 0.86]);
@@ -457,8 +478,23 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/gt-clock': [{ look: 'homes_lantern', gx: 1.5, gy: 2.8 }],
   'city/gt-shelter': [{ look: 'homes_lantern', gx: 1.5, gy: 0.8 }],
   // 놀이동산(2026-12-25): 등 기둥, 놀이 천막, 수레, 승강장
+  'city/bf-lamp': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
+  // 번화가(2026-12-30): 금빛 가로등과 깃발 가로등, 뒷골목의 붉은 등 기둥
+  'city/dt-lamp': [{ look: 'down_lamp', gx: 0.5, gy: 0.5 }],
+  'city/dt-lamp-flag': [{ look: 'down_lamp', gx: 0.5, gy: 0.5 }],
+  'city/dt-redpost': [{ look: 'down_red', gx: 0.5, gy: 0.5 }],
+  // 등 기둥 사이의 등 줄과 그 등이 비치는 물웅덩이(game/downTown.ts)
+  'dt-string': [{ look: 'down_string', gx: 0.5, gy: 0.5 }],
+  'dt-puddle': [{ look: 'down_puddle', gx: 0.5, gy: 0.5 }],
+  // 유리 지붕 한 칸마다 그 밑의 바닥을 밝히는 빛
+  'city/dt-vault': [{ look: 'down_vault', gx: 2, gy: 3 }],
+  'city/dt-vault-x': [{ look: 'down_vault', gx: 3, gy: 2 }],
   'city/fr-lamp': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
   'city/fr-stall': [{ look: 'homes_lantern', gx: 1, gy: 1.6 }],
+  'city/bf-cart-a': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],
+  'city/bf-cart-b': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],
+  'city/bf-cart-c': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],
+  'city/bf-cart-d': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],
   'city/fr-cotton': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],
   'city/fr-popcorn': [{ look: 'paper_lantern', gx: 0.5, gy: 0.5 }],
   'city/fr-wheelbase': [{ look: 'homes_lantern', gx: 3.2, gy: 0.6 }, { look: 'fair_wheel', gx: 2, gy: -0.5 }],
@@ -524,25 +560,6 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
 
 export const GLOW_TEXTURE = 'glow-atlas';
 
-const STEPS = [0, 0.095, 0.185, 0.28, 0.38, 0.48];
-
-/** (left, top)부터 w×h 칸에 빛 한 장을 칠한다. dist는 가운데에서의 거리(0~1, 1 이상이면 칠하지 않음), power는 가장자리로 갈수록 옅어지는 정도. */
-function paint(data: ImageData, left: number, top: number, w: number, h: number, color: number, power: number, dist: (x: number, y: number) => number) {
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const grain = (hash2(x >> 2, y >> 1) - 0.5) * 0.073 + (hash2(x >> 3, y >> 2) - 0.5) * 0.054;
-      const d = Math.max(0, dist(x + 0.5, y + 0.5) + grain);
-      if (d >= 1) continue;
-      const a = STEPS[Math.round((1 - d) ** power * (STEPS.length - 1))];
-      const i = ((top + y) * data.width + left + x) * 4;
-      data.data[i] = (color >> 16) & 255;
-      data.data[i + 1] = (color >> 8) & 255;
-      data.data[i + 2] = color & 255;
-      data.data[i + 3] = Math.round(a * 255);
-    }
-  }
-}
-
 /**
  * 빛 한 모양만 담은 작은 텍스처(프레임 'pool', 'halo')를 만든다. 모험 맵 등불(2026-11-24)은 지역에 들어갈 때 그 지역 것만 만든다
  * (열다섯을 아틀라스에 다 넣으면 폭이 약 3,000px, 디자인 adv-lights.md 7절). 이미 있으면 그대로 둔다.
@@ -566,38 +583,68 @@ export function ensureLookTexture(scene: Phaser.Scene, key: string, look: { colo
  */
 const ATLAS_W = 2048;
 
-/** 빛 아틀라스를 한 번 만들어 등록한다. 프레임 이름은 `pool:<모양>`, `halo:<모양>`이다. */
-export function ensureGlowTexture(scene: Phaser.Scene) {
-  if (scene.textures.exists(GLOW_TEXTURE)) return;
+let plan: (GlowPlan & { names: string[] }) | null = null;
+/** 아틀라스에 놓을 빛들의 자리. 프레임 이름은 `pool:<모양>`, `halo:<모양>`이다. */
+function glowPlan() {
+  if (plan) return plan;
   const GAP = 2;
-  const parts: { name: string; w: number; h: number; look: GlowLook; pool: boolean }[] = [];
+  const parts: { name: string; w: number; h: number; color: number; pool: boolean }[] = [];
   for (const [id, look] of Object.entries(GLOW_LOOKS) as [GlowLookId, GlowLook][]) {
-    parts.push({ name: `pool:${id}`, w: look.pool * 2, h: Math.round(look.pool / 2) * 2, look, pool: true });
-    parts.push({ name: `halo:${id}`, w: look.halo * 2, h: look.halo * 2, look, pool: false });
+    parts.push({ name: `pool:${id}`, w: look.pool * 2, h: Math.round(look.pool / 2) * 2, color: look.color, pool: true });
+    parts.push({ name: `halo:${id}`, w: look.halo * 2, h: look.halo * 2, color: look.color, pool: false });
   }
   // 키가 비슷한 것끼리 한 줄에 놓아 빈 곳을 줄인다.
   parts.sort((a, b) => b.h - a.h);
-  const frames: { part: (typeof parts)[number]; x: number; y: number }[] = [];
+  plan = { width: ATLAS_W, height: 0, spots: [], names: [] };
   let x = 0;
   let y = 0;
   let rowH = 0;
-  for (const part of parts) {
-    if (x + part.w > ATLAS_W) {
+  for (const { name, w, h, color, pool } of parts) {
+    if (x + w > ATLAS_W) {
       x = 0;
       y += rowH + GAP;
       rowH = 0;
     }
-    frames.push({ part, x, y });
-    x += part.w + GAP;
-    rowH = Math.max(rowH, part.h);
+    plan.spots.push({ x, y, w, h, color, pool });
+    plan.names.push(name);
+    x += w + GAP;
+    rowH = Math.max(rowH, h);
   }
-  const data = new ImageData(ATLAS_W, y + rowH);
-  for (const { part, x: left, y: top } of frames) {
-    const { w, h, look } = part;
-    if (!w || !h) continue;
-    if (part.pool) paint(data, left, top, w, h, look.color, 1.4, (px, py) => Math.hypot((px - w / 2) / (w / 2), (py - h / 2) / (h / 2)));
-    else paint(data, left, top, w, h, look.color, 1.8, (px, py) => Math.hypot(px - w / 2, py - h / 2) / (w / 2));
-  }
-  const texture = addLight(scene, GLOW_TEXTURE, data);
-  for (const { part, x: left, y: top } of frames) texture.add(part.name, 0, left, top, part.w, part.h);
+  plan.height = y + rowH;
+  return plan;
+}
+
+/** 작업 스레드가 칠해 둔 아틀라스. 텍스처로 올리면 놓아준다. */
+let painted: ImageData | null = null;
+let painting: Promise<void> | null = null;
+/** 빛 아틀라스를 로그인 창에서 미리 칠해 둔다(2026-12-30). 작업 스레드를 쓸 수 없거나 다 되기 전에 들어가면 그 자리에서 칠한다. */
+export function prepareGlow() {
+  painting ??= new Promise((done) => {
+    try {
+      const worker = new Worker(new URL('./glowWorker.ts', import.meta.url), { type: 'module' });
+      const finish = () => {
+        worker.terminate();
+        done();
+      };
+      worker.onmessage = ({ data }: MessageEvent<ImageData>) => {
+        painted = data;
+        finish();
+      };
+      worker.onerror = finish;
+      const { width, height, spots } = glowPlan();
+      worker.postMessage({ width, height, spots } satisfies GlowPlan);
+    } catch {
+      done();
+    }
+  });
+  return painting;
+}
+
+/** 빛 아틀라스를 한 번 만들어 등록한다. */
+export function ensureGlowTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists(GLOW_TEXTURE)) return;
+  const { spots, names } = glowPlan();
+  const texture = addLight(scene, GLOW_TEXTURE, painted ?? paintAtlas(glowPlan()));
+  painted = null;
+  spots.forEach(({ x, y, w, h }, i) => texture.add(names[i], 0, x, y, w, h));
 }

@@ -1,5 +1,7 @@
 import { fieldAt, fieldPatternSteps, isField, type FieldPattern } from './fieldPattern';
 import { cityGround } from './fieldCity';
+import { propArt } from '../game/interiorTurn';
+import { townThings, type TownThing } from '../game/townEdge';
 import { TOWN_TONES } from './townPalette';
 import { streetBeyond } from './fieldStreet';
 import { TILE_H, TILE_W } from '../config';
@@ -14,7 +16,7 @@ import { paintNightSteps } from './nightField';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
 import { frac, hash2 } from './pixels';
 import { groundPoint, sprite, spritePixels, type SpriteName } from './sprites';
-import { FAR_LIT_KINDS, farLitBase, farLitWindows, farWindowCount, farWindowPixels } from './farWindows';
+import { FAR_LIT_KINDS, farLitBase, farLitWindows, farWindowCount, farWindowPixels, townWindows } from './farWindows';
 import { cragAt, face, facesOf, fall, FACE_LEFT, FACE_RIGHT, LEVEL_LIGHT, mix, mul, wallDark } from './terrainArt';
 import { paintDeepSteps } from './abyssDeep';
 import { paintDuneSteps } from './duneSea';
@@ -165,6 +167,8 @@ interface TopCell {
   light: number;
   shady: boolean;
   white: number;
+  /** 도시(town) 바닥의 종류 */
+  floor: number;
   riseA: number;
   riseB: number;
   dropL: boolean;
@@ -321,6 +325,7 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
       point.path = pathHalf - path;
       point.wide = wideHere;
       point.fine = fineHere;
+      point.built = cell.floor << 4;
       if (kit.field && look.street) {
         const g = turnPoint(point.gx, point.gy, kit.back, kit.size);
         point.gx = g.x;
@@ -1410,6 +1415,134 @@ const litOf = new WeakMap<HTMLCanvasElement, FarLit[]>();
 /** 그 바깥 땅 그림에서 밤에 창을 켤 건물들(Outland.lit을 적은 맵만, 없으면 빈 목록) */
 export const outlandLit = (canvas: HTMLCanvasElement): readonly FarLit[] => litOf.get(canvas) ?? [];
 
+/** 도시(town)의 안개: 울타리 앞은 맑고, 멀수록 빠르게 짙어져 먼 집은 지붕만 어렴풋하다. */
+const townHaze = (d: number) => Math.min(0.88, 0.03 + d * d * 0.0006);
+/** 밤에 켜는 집과 등의 수의 위 끝. 가까운 것부터 */
+const TOWN_LIT_MAX = 200;
+/** 밤에 켜는 창을 모은 한 장과, 그 장에서 오려 놓을 자리들(월드 px) */
+export interface TownLit {
+  sheet: HTMLCanvasElement;
+  spots: { x: number; y: number; sx: number; sy: number; w: number; h: number; alpha: number }[];
+}
+const townLitOf = new WeakMap<HTMLCanvasElement, TownLit>();
+export const outlandTownLit = (canvas: HTMLCanvasElement) => townLitOf.get(canvas);
+
+/** 울타리 밖 도시의 집, 가로수, 등을 뒤에서 앞으로 그리고, 밤에 창을 켤 자리를 돌려준다. things: 맵 안에 선 것들(창을 가리는 자리를 뺀다) */
+function* townSteps(kit: Kit, plan: OutlandPlan, r: number, left: number, top: number, things: readonly StillThing[]): Generator<void, TownLit, void> {
+  const { dst, W, H } = kit;
+  const { size } = plan;
+  const views = townThings(size, OUT_PAD - 2).map((thing: TownThing) => {
+    const a = turnPoint(thing.x, thing.y, r, size);
+    const b = turnPoint(thing.x + thing.w, thing.y + thing.d, r, size);
+    const [vx, vy, w, d] = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
+    return { thing, vx, vy, w, d, sum: vx + vy + (w + d) / 2 };
+  });
+  views.sort((a, b) => a.sum - b.sum || a.vx - b.vx);
+  // 맵 안의 것이 덮는 자리(그림의 네모를 조금 줄인 것). 바깥 그림은 맵의 물건 밑에 깔리지만 켜진 창은 밤 덮개 위에 놓이므로, 여기에 드는 창은 켜지 않는다.
+  const blocks = things.map(({ name, vx, vy, w, d, level }) => {
+    const foot = projectView(vx + w, vy + d);
+    const art = sprite(name);
+    const mid = foot.x - (w - d) * 8;
+    return [mid - art.width / 2 + 2, foot.y - level * TERRACE - art.height + 4, mid + art.width / 2 - 2, foot.y] as const;
+  });
+  const arts = new Map<SpriteName, ReturnType<typeof spritePixels>>();
+  const pixelsOf = (name: SpriteName) => arts.get(name) ?? arts.set(name, spritePixels(name)).get(name)!;
+  /** 켤 창이 있는 집과 등: 찍은 바로 뒤의 창 픽셀을 적어 두고, 다 찍은 뒤에 그대로 남은 창만 켠다. */
+  const seen: { name: SpriteName; flip: boolean; x0: number; y0: number; alpha: number; order: number; wins: { list: readonly number[]; was: Uint32Array }[] }[] = [];
+  const spotAt = (k: number, width: number, flip: boolean, x0: number, y0: number) => x0 + (flip ? width - 1 - (k % width) : k % width) + (y0 + Math.floor(k / width)) * W;
+  let t0 = performance.now();
+  for (const { thing, vx, vy, w, d } of views) {
+    const { face } = thing;
+    const house = face !== undefined;
+    // 이름은 +y(기본)나 +x(-x)를 본다. 반대쪽을 보는 집은 반 바퀴 더 돌려 고른다.
+    const { name, flip } = house ? propArt((face & 1 ? `${thing.sprite}-x` : thing.sprite) as SpriteName, thing.w, thing.d, undefined, (r + (face > 1 ? 2 : 0)) % 4) : { name: thing.sprite, flip: false };
+    const art = pixelsOf(name);
+    const foot = projectView(vx + w, vy + d);
+    const point = groundPoint(name);
+    const x0 = house ? foot.x - left - (w - d) * 8 - (art.width >> 1) : foot.x - left - Math.round(point.x);
+    const y0 = house ? foot.y - top - Math.round(point.y) : foot.y - top - 8 - Math.round(point.y);
+    if (x0 + art.width < 0 || x0 >= W || y0 + art.height < 0 || y0 >= H) continue;
+    const away = plan.away[plan.index(thing.x + (thing.w >> 1), thing.y + (thing.d >> 1))];
+    if (!house) shadow(dst, W, H, foot.x - left, foot.y - top - 8, 9);
+    const { data, width, height } = art;
+    // 먼 집은 아래가 먼저 안개에 잠긴다.
+    const base = townHaze(away);
+    const sink = Math.min(0.3, Math.max(0, away - 16) * 0.016);
+    for (let y = Math.max(0, -y0); y < height && y0 + y < H; y++) {
+      kit.keep = 1 - Math.min(0.94, base + (house ? sink * (y / height) : 0));
+      for (let x = Math.max(0, -x0); x < width && x0 + x < W; x++) {
+        const i = ((flip ? width - 1 - x : x) + y * width) * 4;
+        if (data[i + 3] < 128) continue;
+        dst[x0 + x + (y0 + y) * W] = tone(kit, (data[i] << 16) | (data[i + 1] << 8) | data[i + 2], 1);
+      }
+    }
+    const lamp = name === 'city/dt-lamp';
+    if ((house || lamp) && x0 >= 0 && y0 >= 0 && x0 + width <= W && y0 + height <= H) {
+      const edge = Math.min(x0 + width / 2, W - x0 - width / 2, y0 + height / 2, H - y0 - height / 2);
+      const fade = Math.max(0, 1 - edge / FADE);
+      const alpha = (1 - fade * fade) * (1 - base) * (1 - sink);
+      if (alpha > 0.15) {
+        const wins = townWindows(name, lamp)
+          // 한 창을 이루는 조각들은 같이 켜진다. 아래쪽의 가게 진열창은 거의 다 켠다.
+          .filter(([k]) => lamp || hash2(Math.floor((k % width) / 14) + thing.x * 5, Math.floor(k / width / 20) + thing.y * 7) < (k / width > height * 0.72 ? 0.95 : 0.74))
+          .map((list) => ({ list, was: Uint32Array.from(list, (k) => dst[spotAt(k, width, flip, x0, y0)]) }));
+        seen.push({ name, flip, x0, y0, alpha, wins, order: away + hash2(thing.x, thing.y + 5) * 6 });
+      }
+    }
+    if (performance.now() - t0 > STEP_MS) {
+      yield;
+      t0 = performance.now();
+    }
+  }
+  // 켠 창만 집마다 네모로 오려 한 장에 줄지어 담는다.
+  const wide = 1024;
+  const spots: TownLit['spots'] = [];
+  const inks: { at: number; rgb: number }[][] = [];
+  let [sx, sy, row] = [0, 0, 0];
+  for (const { name, flip, x0, y0, alpha, wins } of seen.sort((a, b) => a.order - b.order)) {
+    if (spots.length >= TOWN_LIT_MAX) break;
+    const { data, width } = pixelsOf(name);
+    const ink: { at: number; rgb: number }[] = [];
+    let [l, t, e, f] = [W, H, 0, 0];
+    for (const { list, was } of wins) {
+      const at = list.map((k) => spotAt(k, width, flip, x0, y0));
+      const [x, y] = [(at[0] % W) + left, Math.floor(at[0] / W) + top];
+      if (blocks.some(([a, b, c, g]) => x > a - 8 && x < c + 8 && y > b - 14 && y < g)) continue;
+      at.forEach((spot, i) => {
+        if (dst[spot] !== was[i]) return;
+        const k = list[i] * 4;
+        ink.push({ at: spot, rgb: (Math.min(255, data[k] + 8) << 16) | (Math.min(255, data[k + 1] + 14) << 8) | Math.min(255, data[k + 2] + 20) });
+        l = Math.min(l, spot % W);
+        e = Math.max(e, spot % W);
+        t = Math.min(t, Math.floor(spot / W));
+        f = Math.max(f, Math.floor(spot / W));
+      });
+    }
+    if (ink.length < 6) continue;
+    const [w, h] = [e - l + 1, f - t + 1];
+    if (sx + w > wide) [sx, sy, row] = [0, sy + row + 1, 0];
+    spots.push({ x: l + left, y: t + top, sx, sy, w, h, alpha });
+    inks.push(ink);
+    sx += w + 1;
+    row = Math.max(row, h);
+    if (performance.now() - t0 > STEP_MS) {
+      yield;
+      t0 = performance.now();
+    }
+  }
+  const sheet = document.createElement('canvas');
+  sheet.width = wide;
+  sheet.height = sy + row + 1;
+  const ctx = sheet.getContext('2d')!;
+  const image = ctx.createImageData(wide, sheet.height);
+  const px = new Uint32Array(image.data.buffer);
+  spots.forEach((spot, n) => {
+    for (const { at, rgb } of inks[n]) px[spot.sx + (at % W) + left - spot.x + (spot.sy + Math.floor(at / W) + top - spot.y) * wide] = (0xff000000 | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16)) >>> 0;
+  });
+  ctx.putImageData(image, 0, 0);
+  return { sheet, spots };
+}
+
 /** data.outland의 땅을 view가 보는 방향으로 frame 크기에 칠한다. snow: 크리스마스 눈이 쌓인 맵 */
 export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean, things: readonly StillThing[] = [], id = ''): Generator<void, HTMLCanvasElement, void> {
   const { hill, r } = view;
@@ -1507,12 +1640,12 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const banks = deepSnow ? DEEP_BANK : (look?.bank ?? BANK);
   const four = () => new Float64Array(4);
   const dusk = out.thicket ? duskField(plan) : null;
-  const cell: TopCell = { world: [], px: 0, Y0: 0, wx: 0, wy: 0, vx: 0, vy: 0, level: 0, parch: 0, light: 1, shady: false, white: 0, riseA: 0, riseB: 0, dropL: false, dropR: false, wide: four(), fine: four(), arid: four(), road: four(), river: four(), ...(dusk && { dusk: four() }) };
+  const cell: TopCell = { world: [], px: 0, Y0: 0, wx: 0, wy: 0, vx: 0, vy: 0, level: 0, parch: 0, light: 1, shady: false, white: 0, floor: 0, riseA: 0, riseB: 0, dropL: false, dropR: false, wide: four(), fine: four(), arid: four(), road: four(), river: four(), ...(dusk && { dusk: four() }) };
   const { pathHalf } = data;
   const setHaze = (haze: number) => {
     kit.keep = 1 - haze;
   };
-  const hazeAt = (d: number) => (out.thicket ? Math.min(THICK_MAX, d * THICK) : Math.min(HAZE_MAX, HAZE_NEAR + d * HAZE));
+  const hazeAt = (d: number) => (out.town ? townHaze(d) : out.thicket ? Math.min(THICK_MAX, d * THICK) : Math.min(HAZE_MAX, HAZE_NEAR + d * HAZE));
 
   const back = (4 - r) % 4;
   /** 보기 칸의 자리(셈한 범위 밖이면 −1) */
@@ -1652,7 +1785,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           // 0단 칸 뒤의 넓은 물은 같은 높이라 누르지 않는다.
           const flat = view.floorTop(c) <= 0;
           // 맵의 물이 같은 높이의 바깥 강으로 이어지는 자리도 마찬가지다.
-          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || ((out.thicket || out.dirtRoad) && levels[n] === c.level);
+          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || ((out.thicket || out.dirtRoad || out.town) && levels[n] === c.level);
           lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !same(l), b >= 0 && !land[b] && !same(b));
           // 맵의 물 윗면은 4픽셀 낮아 뒤쪽 네 줄이 빈다. 이어지는 바깥 강의 물빛으로 채운다.
           if (out.bank && c.water && flat) {
@@ -1724,6 +1857,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         }
         cell.shady = shady;
         cell.white = white;
+        cell.floor = plan.floor[k];
         cell.riseA = riseA;
         cell.riseB = riseB;
         cell.dropL = nl >= 0 && !land[nl] && levels[nl] < level;
@@ -1858,6 +1992,8 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     }
   }
 
+  const townLit = out.town ? yield* townSteps(kit, plan, r, left, top, things) : null;
+
   // 창마다 그대로 남았는지 보고, 남은 창만으로 되는 모습을 고른다(섞은 모습이 먼저, 안 되면 창 하나).
   const lit: FarLit[] = [];
   for (const { lit: one, at, was } of litSeen.sort((a, b) => a.order - b.order)) {
@@ -1887,6 +2023,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     yield;
   }
   if (lit.length) litOf.set(canvas, lit);
+  if (townLit) townLitOf.set(canvas, townLit);
   return canvas;
 }
 

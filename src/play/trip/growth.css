@@ -1,0 +1,48 @@
+/* 내 성장(2026-12-30, growthPage.ts). 이름은 모두 gw로 시작한다. 색 넷은 값의 출처다 */
+.gw0 { --gw: #b9a88f; } .gw1 { --gw: #7fb3bf; } .gw2 { --gw: #e0b04a; } .gw3 { --gw: #f0703a; }
+.gw { grid-area: 1 / 1; position: relative; z-index: 5; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); padding-top: 62px; background: var(--ink); }
+.gw-in { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; outline: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 14px 34px; padding: 12px max(24px, calc(50% - 620px)) 26px; scrollbar-width: none; } .gw-in::-webkit-scrollbar { display: none; }
+#app[data-at=grow] { display: grid; grid-template-rows: minmax(0, 1fr); background: var(--ink); }
+.gw h1 { position: absolute; left: 14px; top: 12px; padding: 5px 34px 6px 16px; font-size: 29px; line-height: 1.1; } .gw h1 > span { position: relative; } .gw h1 > .k { inset: -6px -12px -6px -8px; --c: var(--clot); }
+.gw-key { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 16px; line-height: 1.2; } .gw-key span { display: flex; align-items: center; gap: 7px; } .gw-key span::before { content: ''; width: 26px; height: 11px; background: var(--gw); -webkit-mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat; mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat; }
+.gw article { min-width: 0; } .gw h2 { display: flex; align-items: center; gap: 10px; font-size: 22px; line-height: 1.1; --s: 46px; }
+.gw ul { list-style: none; margin: 0; padding: 0; } .gw article li { display: grid; grid-template-columns: 96px 54px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 42px; }
+.gw-name { font-size: 16px; line-height: 1.12; color: var(--dun); } .gw-name small { display: block; font-size: 13px; color: var(--ash); } .gw-now { font-size: 22px; line-height: 1; letter-spacing: .01em; white-space: nowrap; }
+.gw-from { display: grid; gap: 3px; min-width: 0; } .gw-bar { display: flex; height: 11px; -webkit-mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat; mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat; } .gw-bar i { min-width: 3px; background: var(--gw); }
+.gw-sum { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 14px; line-height: 1.1; white-space: nowrap; color: var(--gw); } .gw-sum .gw3 + .gw3 { margin-left: 4px; } .gw-sum span { color: var(--gw); }
+.gw-perk { display: flex; flex-wrap: wrap; gap: 3px 14px; padding-top: 6px; font-size: 15px; line-height: 1.25; color: var(--ash); } .gw-perk .w { font-size: 15px; color: var(--bone); }
+.gw-team { grid-column: 1 / -1; position: relative; display: flex; flex-wrap: wrap; gap: 4px 26px; padding: 12px 4px; font-size: 17px; line-height: 1.25; color: var(--dun); } .gw-team > .spill { inset: 0 -30px; --c: #241a15; } .gw-team > span { position: relative; } .gw-team b { font-size: 21px; color: var(--bone); }
+.gw-to { margin: 0 .3em; font-style: normal; color: var(--ash); } .gw-to + b { color: #ff9a5c; }
+.gw-bag { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px 24px; --s: 40px; color: var(--glow); } .gw-bag li { display: flex; align-items: center; gap: 12px; } .gw-bag li > span:last-child { display: grid; gap: 2px; } .gw-bag b { font-size: 18px; line-height: 1.15; color: var(--bone); } .gw-bag small { font-size: 14px; line-height: 1; color: var(--ash); } .gw-bag em { font-style: normal; font-size: 15px; line-height: 1.25; color: var(--dun); }
+
+/* 챙긴 것 곁의 단추 */
+.gw-open { position: relative; flex: none; min-height: 44px; margin: 0 8px 0 auto; padding: 0 22px 0 14px; font: 400 19px/1 var(--head); white-space: nowrap; } .gw-open > span { position: relative; } .gw-open > .k { inset: 1px -10px 1px -8px; --c: var(--umber); } .gw-open:hover > .k, .gw-open[aria-expanded=true] > .k { --c: var(--clot); }
+
+/* 챙기기: 바뀌는 숫자 */
+.gw-ch { display: inline-flex; align-items: baseline; font-size: 19px; line-height: 1.2; white-space: nowrap; text-shadow: var(--shade-text); } .gw-ch small { margin-right: .45em; font-size: 16px; color: var(--dun); } .gw-ch b { font-size: 1.2em; } .gw-ch .gw-and { margin-left: .7em; }
+.gw-own { display: flex; align-items: center; gap: 12px; padding-top: 4px; --s: 40px; } .gw-own > span { display: grid; gap: 2px; }
+.gw-each { display: flex; align-items: end; gap: 14px; padding-top: 2px; font-size: 17px; line-height: 1.2; white-space: nowrap; text-shadow: var(--shade-text); --s: 34px; } .gw-each > small { align-self: center; font-size: 16px; color: var(--dun); } .gw-each > span { display: grid; justify-items: center; gap: 3px; } .gw-each b { font-size: 1.15em; } .gw-each .gw-to { margin: 0 .12em; }
+
+/* 판의 끝 */
+.gw-end { position: relative; z-index: 4; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 26px; max-height: 44vh; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 16px 26px 6px; background: var(--ink); --s: 38px; } .gw-end::-webkit-scrollbar { display: none; } [data-end]:not(.told) .gw-end { display: none; }
+.gw-one { display: flex; gap: 12px; } .gw-one > span { display: flex; flex-wrap: wrap; align-content: start; gap: 2px 18px; } .gw-one .gw-ch { font-size: 17px; }
+.gw-end h3 { font: 400 17px/1.2 var(--head); color: var(--ash); } .gw-keep, .gw-gone { grid-column: 1 / -1; display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 12px; } .gw-keep .way-bag, .gw-gone > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-height: 40px; } .gw-keep .way-bag > span, .gw-gone > div > span { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 17px; color: var(--bone); } .gw-gear { --seal: 26px; } .gw-keep:has(.way-bag:empty) { display: none; }
+.gw-gone > div { opacity: .5; } .gw-gone > div > span { --s: 28px; font-size: 16px; }
+
+@media (min-width: 700px) and (max-width: 999px) and (min-height: 521px) { .way-foot:has(.gw-open) { gap: 8px 16px; } .way-foot:has(.gw-open) .way-crew { gap: 14px; } .way-foot:has(.gw-open) .way-one > span { width: 86px; } .way-foot:has(.gw-open) .way-bag { --s: 32px; flex: 1; } }
+@media (max-width: 899px) {
+  .gw-in { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 4px 22px 22px; } .gw article { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0 12px; } .gw h2 { flex-direction: column; justify-content: start; gap: 4px; font-size: 17px; text-align: center; } .gw article ul { grid-row: 1; grid-column: 2; } .gw-perk { grid-column: 2; } .gw article li { min-height: 36px; grid-template-columns: 110px 60px minmax(0, 1fr); }
+  .gw-end { grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: 48vh; }
+}
+@media (max-width: 699px) {
+  .gw h1 { left: 8px; top: 9px; padding: 4px 26px 5px 13px; font-size: 22px; } .gw { padding-top: 56px; } .gw-in { padding: 4px 12px 18px 8px; } .gw article { grid-template-columns: 50px minmax(0, 1fr); gap: 0 8px; } .gw h2 { font-size: 14px; --s: 42px; } .gw article li { grid-template-columns: 88px 48px minmax(0, 1fr); gap: 6px; min-height: 35px; } .gw-now { font-size: 20px; } .gw-key { gap: 4px 14px; font-size: 15px; } .gw-key span::before { width: 20px; }
+  .way-foot .gw-open { position: absolute; right: 8px; bottom: calc(3px + env(safe-area-inset-bottom)); margin: 0; font-size: 17px; } .way-foot:has(.gw-open) .way-bag { padding-right: 108px; min-height: 40px; align-items: center; }
+  .gw-ch { font-size: 17px; } .gw-ch small { font-size: 15px; } .gw-own { padding: 2px 0 0 8px; gap: 9px; --s: 34px; } .lt .tx { grid-template-columns: minmax(0, 1fr); } .gw-each { flex-wrap: wrap; gap: 2px 9px; padding-left: 8px; font-size: 15px; --s: 28px; } .gw-each > small { width: 100%; font-size: 14px; line-height: 1; } .lt .tx > .gw-ch { padding-left: 8px; }
+  .gw-end { padding: 12px 12px 4px; } .gw-one .gw-ch { font-size: 15px; } .gw-one > span { gap: 1px 12px; } .gw-keep, .gw-gone { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  .gw { grid-area: 1 / 2; padding-top: 52px; } .gw-in { grid-template-columns: minmax(0, 1fr); padding: 2px 16px 14px; } #app[data-at=grow] .gw { grid-area: 1 / 1; } .way-foot .gw-open { margin: 0; font-size: 17px; }
+  .gw-end { grid-area: 1 / 2; align-self: end; max-height: 62vh; } .gw-each { gap: 7px; font-size: 14px; --s: 26px; } .gw-ch { font-size: 16px; } .gw-own { padding-top: 0; }
+}
+/* 큰 화면에서는 통째로 키운다 */
+@media (min-width: 1500px) and (min-height: 800px) { .gw, .gw-end { zoom: 1.3; } .gw-end { max-height: 34vh; } }

@@ -309,7 +309,7 @@ export function lettersScreen(root: ShadowRoot, R: TripRun, book: HeroBook, clos
 /** 이 판의 합류를 이미 보였는지(판마다 한 번) */
 const MET_KEY = 'trip-met';
 export const arrived = (run: string) => stored(MET_KEY) === run;
-/** 군주를 이긴 끝 화면에 한 번: 합류한 사람이 걸어 들어오고 얻은 초대장이 놓인다. 2초 안에 끝나고 누르면 넘어간다 */
+/** 군주를 이긴 끝 화면에 한 번: 합류한 사람이 걸어 들어오고 얻은 초대장이 놓인다. 2초 안에 끝난다 */
 export async function arrival(app: HTMLElement, run: string, joined: readonly { id: string; name: string }[], earned: number, R: TripRun) {
   store(MET_KEY, run);
   const { stand } = tripKit(R);
@@ -331,14 +331,8 @@ export async function arrival(app: HTMLElement, run: string, joined: readonly { 
   }
   const letter = one ? 760 : 160;
   act('.got', [{ transform: 'translateY(-60vh) rotate(18deg)', opacity: 1 }, { transform: 'none', opacity: 1, offset: 0.8 }, { transform: 'scale(1.05, .95)', offset: 0.9 }, { transform: 'none', opacity: 1 }], 300, letter, 'cubic-bezier(.4,0,.8,1)');
-  const thud = earned ? window.setTimeout(() => el.isConnected && sound.play('item_drop'), letter + 240) : 0;
-  await new Promise<void>((r) => {
-    const t = window.setTimeout(r, one ? 1700 : 1200);
-    const go = () => (clearTimeout(t), r());
-    el.addEventListener('pointerdown', go, { once: true });
-    app.getRootNode().addEventListener('trip-key', go, { once: true });
-  });
-  clearTimeout(thud);
+  if (earned) window.setTimeout(() => el.isConnected && sound.play('item_drop'), letter + 240);
+  await new Promise((r) => setTimeout(r, one ? 1700 : 1200));
   await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.catch(() => undefined);
   el.remove();
 }

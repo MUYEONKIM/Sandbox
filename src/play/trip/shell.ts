@@ -7,6 +7,7 @@ import inkSkin from './ink.css?inline';
 import guestSkin from './guest.css?inline';
 import pairSkin from './pair.css?inline';
 import { brushy } from './brush';
+import { GUIDE_AGAIN } from './guide';
 import { ink, inkVars } from './ink';
 import { inkFont } from './inkFont';
 import { assetUrl } from '../../assetUrl';
@@ -72,7 +73,7 @@ window.addEventListener('popstate', () => {
   if (returning) setTimeout(() => (returning = false));
 });
 
-export function tripShell(parent: HTMLElement, title: string, { help, cover, calm }: { help?: HelpId; cover?: (on: boolean) => void; calm?: boolean }): TripShell {
+export function tripShell(parent: HTMLElement, title: string, { help, cover, calm, guide }: { help?: HelpId; cover?: (on: boolean) => void; calm?: boolean; /** ? 안에 처음 안내 다시 보기를 둔다 */ guide?: boolean }): TripShell {
   void inkFont();
   const modal = new Modal(parent, 'trip', title);
   const stage = element('trip-stage', modal.box);
@@ -91,7 +92,7 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   const link = element('trip-link', modal.box);
   link.hidden = true;
   const corner = element('trip-corner', modal.box);
-  if (help) helpButton(corner, help, { place: 'inline', anchor: modal.box });
+  if (help) helpButton(corner, help, { place: 'inline', anchor: modal.box, ...(guide && { more: { text: '처음 안내 다시 보기', run: () => root.dispatchEvent(new Event(GUIDE_AGAIN)) } }) });
   const close = element('trip-close', corner, 'button') as HTMLButtonElement;
   close.type = 'button';
   close.innerHTML = `${ink('tick')}${ink('tick')}`;

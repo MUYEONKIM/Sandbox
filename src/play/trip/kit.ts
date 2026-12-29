@@ -3,7 +3,7 @@ import { TRIP_ART as Art } from './art';
 import { folkMark } from './folk';
 import { guestMark } from './guests';
 import { signOf } from './forks';
-import { ink } from './ink';
+import { dot, ink } from './ink';
 import type { TripRun } from './run';
 import type { TripSkill } from '../../game/tripRules';
 
@@ -149,7 +149,7 @@ export function numbersOf(k: Partial<TripSkill>, dmg = k.dmg, hit = 'hit') {
   if (k.burn) add('burn', k.burn);
   if (k.mark) add('mark', '');
   if (k.weak) add('weak', k.weak);
-  if (k.energy) add('energy', `+${k.energy}`);
+  if (k.energy) out.push(`<span class="w w-energy">${dot()}<b>+${k.energy}</b></span>`);
   if (k.cover) add('cover', '');
   if (k.taunt) add('taunt', '');
   if (k.delay) add('delay', '');

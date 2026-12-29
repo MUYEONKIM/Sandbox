@@ -2,6 +2,7 @@ import type { FieldSprite } from './fieldLeaves';
 import { SNOW, XMAS } from '../game/season';
 import { assetUrl } from '../assetUrl';
 import { HOMES } from '../game/homes';
+import { openSpritePack } from './spritePack';
 
 /** public/sprites 폴더의 이미지를 게임 시작 전에 한 번에 읽어 둔다. */
 const NAMES = [
@@ -1557,6 +1558,232 @@ const NAMES = [
   'city/fr-snack-back',
   'city/fr-snack-x',
   'city/fr-snack-x-back',
+  'city/bf-castle',
+  'city/bf-castle-x',
+  'city/bf-castle-back',
+  'city/bf-castle-x-back',
+  'city/bf-haunted',
+  'city/bf-haunted-x',
+  'city/bf-haunted-back',
+  'city/bf-haunted-x-back',
+  'city/bf-shop-gift',
+  'city/bf-shop-gift-x',
+  'city/bf-shop-gift-back',
+  'city/bf-shop-gift-x-back',
+  'city/bf-shop-sweets',
+  'city/bf-shop-sweets-x',
+  'city/bf-shop-sweets-back',
+  'city/bf-shop-sweets-x-back',
+  'city/bf-shop-cafe',
+  'city/bf-shop-cafe-x',
+  'city/bf-shop-cafe-back',
+  'city/bf-shop-cafe-x-back',
+  'city/bf-shop-toy',
+  'city/bf-shop-toy-x',
+  'city/bf-shop-toy-back',
+  'city/bf-shop-toy-x-back',
+  'city/bf-gate-tower',
+  'city/bf-gate-tower-x',
+  'city/bf-gate-tower-back',
+  'city/bf-gate-tower-x-back',
+  'city/bf-fountain',
+  'city/bf-cart-a',
+  'city/bf-cart-a-x',
+  'city/bf-cart-a-back',
+  'city/bf-cart-a-x-back',
+  'city/bf-parasol-teal',
+  'city/bf-parasol-red',
+  'city/bf-cart-b',
+  'city/bf-cart-b-x',
+  'city/bf-cart-b-back',
+  'city/bf-cart-b-x-back',
+  'city/bf-cart-c',
+  'city/bf-cart-c-x',
+  'city/bf-cart-c-back',
+  'city/bf-cart-c-x-back',
+  'city/bf-cart-d',
+  'city/bf-cart-d-x',
+  'city/bf-cart-d-back',
+  'city/bf-cart-d-x-back',
+  'city/bf-station',
+  'city/bf-station-x',
+  'city/bf-station-back',
+  'city/bf-station-x-back',
+  'city/bf-gate-arch',
+  'city/bf-gate-arch-x',
+  'city/bf-gate-arch-back',
+  'city/bf-gate-arch-x-back',
+  'city/bf-sign',
+  'city/bf-planter-a',
+  'city/bf-lamp',
+  'city/bf-view',
+  'city/bf-string-post',
+  'city/bf-bench-back',
+  'city/bf-bench-x-back',
+  'city/bf-bench-x',
+  'city/bf-bench',
+  'city/bf-float-castle-back',
+  'city/bf-float-castle-x-back',
+  'city/bf-float-castle-x',
+  'city/bf-float-castle',
+  'city/bf-float-carousel-back',
+  'city/bf-float-carousel-x-back',
+  'city/bf-float-carousel-x',
+  'city/bf-float-carousel',
+  'city/bf-float-moon-back',
+  'city/bf-float-moon-x-back',
+  'city/bf-float-moon-x',
+  'city/bf-float-moon',
+  // 큰 번화가의 새 방 넷(2026-12-30): 계단, 톱니, 축음기, 진열장, 옥상 난간 밖의 지붕들
+  'city/dt-r-bell',
+  'city/dt-r-bell-x',
+  'city/dt-r-bin',
+  'city/dt-r-bin-back',
+  'city/dt-r-bin-x',
+  'city/dt-r-bin-x-back',
+  'city/dt-r-gears',
+  'city/dt-r-gramophone',
+  'city/dt-r-hats',
+  'city/dt-r-hats-back',
+  'city/dt-r-hats-x',
+  'city/dt-r-hats-x-back',
+  'city/dt-r-perfume',
+  'city/dt-r-perfume-back',
+  'city/dt-r-perfume-x',
+  'city/dt-r-perfume-x-back',
+  'city/dt-r-shelf',
+  'city/dt-r-shelf-back',
+  'city/dt-r-shelf-x',
+  'city/dt-r-shelf-x-back',
+  'city/dt-r-stair-a',
+  'city/dt-r-stair-a-back',
+  'city/dt-r-stair-a-x',
+  'city/dt-r-stair-a-x-back',
+  'city/dt-r-stair-b',
+  'city/dt-r-stair-b-back',
+  'city/dt-r-stair-b-x',
+  'city/dt-r-stair-b-x-back',
+  'city/dt-r-view',
+  'city/dt-r-view-night',
+  'city/dt-pigeon-fly',
+  'city/dt-pigeon-peck',
+  'city/dt-pigeon-stand',
+  'city/dt-r-tram',
+  'city/dt-r-tram-light',
+  'city/dt-r-windows',
+  'city/dt-r-windows-back',
+  'city/dt-r-windows-x',
+  'city/dt-r-windows-x-back',
+  'city/dt-r-watch',
+  'city/dt-r-watch-back',
+  'city/dt-r-watch-x',
+  'city/dt-r-watch-x-back',
+  'city/dt-alley-a',
+  'city/dt-alley-a-back',
+  'city/dt-alley-a-x',
+  'city/dt-alley-a-x-back',
+  'city/dt-alley-b',
+  'city/dt-alley-b-back',
+  'city/dt-alley-b-x',
+  'city/dt-alley-b-x-back',
+  'city/dt-alley-c',
+  'city/dt-alley-c-back',
+  'city/dt-alley-c-x',
+  'city/dt-alley-c-x-back',
+  'city/dt-bed',
+  'city/dt-bed-x',
+  'city/dt-bench',
+  'city/dt-bench-back',
+  'city/dt-bench-x',
+  'city/dt-bench-x-back',
+  'city/dt-bin',
+  'city/dt-cafe',
+  'city/dt-cafe-back',
+  'city/dt-cafe-x',
+  'city/dt-cafe-x-back',
+  'city/dt-casino',
+  'city/dt-casino-back',
+  'city/dt-casino-x',
+  'city/dt-casino-x-back',
+  'city/dt-clock',
+  'city/dt-depart',
+  'city/dt-depart-back',
+  'city/dt-depart-x',
+  'city/dt-depart-x-back',
+  'city/dt-exchange',
+  'city/dt-exchange-back',
+  'city/dt-exchange-x',
+  'city/dt-exchange-x-back',
+  'city/dt-fountain',
+  'city/dt-gate',
+  'city/dt-gate-back',
+  'city/dt-gate-x',
+  'city/dt-gate-x-back',
+  'city/dt-halt',
+  'city/dt-halt-back',
+  'city/dt-halt-x',
+  'city/dt-halt-x-back',
+  'city/dt-lamp',
+  'city/dt-lamp-flag',
+  'city/dt-lion',
+  'city/dt-lion-back',
+  'city/dt-lion-x',
+  'city/dt-lion-x-back',
+  'city/dt-noodle',
+  'city/dt-noodle-back',
+  'city/dt-noodle-x',
+  'city/dt-noodle-x-back',
+  'city/dt-parasol',
+  'city/dt-post',
+  'city/dt-record',
+  'city/dt-record-back',
+  'city/dt-record-x',
+  'city/dt-record-x-back',
+  'city/dt-redpost',
+  'city/dt-row-a',
+  'city/dt-row-a-back',
+  'city/dt-row-a-x',
+  'city/dt-row-a-x-back',
+  'city/dt-row-b',
+  'city/dt-row-b-back',
+  'city/dt-row-b-x',
+  'city/dt-row-b-x-back',
+  'city/dt-row-c',
+  'city/dt-row-c-back',
+  'city/dt-row-c-x',
+  'city/dt-row-c-x-back',
+  'city/dt-seat',
+  'city/dt-seat-back',
+  'city/dt-seat-x',
+  'city/dt-seat-x-back',
+  'city/dt-sign',
+  'city/dt-stage',
+  'city/dt-stage-back',
+  'city/dt-stage-x',
+  'city/dt-stage-x-back',
+  'city/dt-stall-a',
+  'city/dt-stall-a-back',
+  'city/dt-stall-a-x',
+  'city/dt-stall-a-x-back',
+  'city/dt-stall-b',
+  'city/dt-stall-b-back',
+  'city/dt-stall-b-x',
+  'city/dt-stall-b-x-back',
+  'city/dt-stall-c',
+  'city/dt-stall-c-back',
+  'city/dt-stall-c-x',
+  'city/dt-stall-c-x-back',
+  'city/dt-stop',
+  'city/dt-stop-back',
+  'city/dt-stop-x',
+  'city/dt-stop-x-back',
+  'city/dt-tree',
+  'city/dt-vault',
+  'city/dt-vault-end',
+  'city/dt-vault-end-back',
+  'city/dt-vault-end-x',
+  'city/dt-vault-end-x-back',
+  'city/dt-vault-x',
   'city/fr-ticket',
   'city/fr-ticket-back',
   'city/fr-ticket-x',
@@ -4464,10 +4691,13 @@ const images = new Map<string, HTMLImageElement>();
 /** png가 아닌 그림(무손실 webp, 2026-12-04 시작마을 들판 바닥 약 145KB, png면 약 500KB) */
 const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field') || name.startsWith('orchard/place/oldtree')));
 
-export function spriteUrl(name: string) {
-  if (name.startsWith('field/')) return assetUrl(`sprites/field/${SNOW ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
-  return assetUrl(`sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`);
+/** public 폴더 안의 그림 파일 */
+export function spriteFile(name: string) {
+  if (name.startsWith('field/')) return `sprites/field/${SNOW ? 'snow' : 'autumn'}/${name.slice(6)}.webp`;
+  return `sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`;
 }
+
+export const spriteUrl = (name: string) => assetUrl(spriteFile(name));
 
 /**
  * 시작마을 새 건물 그림(2026-12-06 3단계, 네 방향) 가운데 방향 r에 쓰는 열 장(interiorTurn.ts propArt 규칙: 기본 = 회전 0, -x-back = 1, -back = 2, -x = 3,
@@ -4582,7 +4812,7 @@ function skipped(name: string) {
 const TOWN_SNOW = new Set<string>(NAMES.filter((name) => name.startsWith('town/') && name.endsWith('-snow')));
 
 /** 시작마을 바닥은 이 브라우저에 기억한 시작마을 화면 회전(GameScene TURN_KEY 'view-turn:plains') 방향 한 장만 처음에 읽는다. */
-function savedVillageTurn() {
+export function savedVillageTurn() {
   try {
     return (Number(localStorage.getItem('view-turn:plains')) || 0) & 3;
   } catch {
@@ -4618,21 +4848,63 @@ export function loadSpriteLater(name: SpriteName): Promise<void> {
 }
 const later = new Map<string, Promise<void>>();
 
-function loadImage(name: string) {
+/** file은 묶음에 든 그림(spritePack.ts). 없으면 제 주소에서 읽는다. */
+function loadImage(name: string, file?: Blob) {
   return new Promise<void>((resolve, reject) => {
     const image = new Image();
+    const url = file && URL.createObjectURL(file);
     image.onload = () => {
+      if (url) URL.revokeObjectURL(url);
       images.set(name, image);
       resolve();
     };
-    image.onerror = () => reject(new Error(`이미지를 읽지 못했습니다: ${name}`));
-    image.src = spriteUrl(name);
+    image.onerror = () => {
+      if (url) URL.revokeObjectURL(url);
+      reject(new Error(`이미지를 읽지 못했습니다: ${name}`));
+    };
+    image.src = url || spriteUrl(name);
   });
 }
 
-export async function loadSprites() {
-  await Promise.all(NAMES.filter((name) => !skipped(name)).map(loadImage));
+/** 접속할 때 처음 읽는 그림들. 빌드할 때 이 목록을 한 파일로 묶는다(scripts/sprite-pack.ts, 화면을 돌리지 않은 시작마을 기준). */
+export const firstSprites = () => NAMES.filter((name) => !skipped(name));
+
+/** 묶음을 푸는 일을 이만큼(ms) 하고 쉰다. 로그인 칸에 글자를 치는 동안 멈추지 않게 나눈다(제가 정한 것). */
+const UNPACK_MS = 10;
+/** 못 읽은 그림을 다시 읽는 횟수. 사이는 1초, 2초, 3초로 늘린다(제가 정한 것). */
+const FIRST_TRIES = 5;
+
+async function readFirst() {
+  const pack = await openSpritePack();
+  if (pack) {
+    const loads: Promise<void>[] = [];
+    let t0 = performance.now();
+    for (const name of firstSprites()) {
+      const file = pack.get(name);
+      if (file) loads.push(loadImage(name, file));
+      if (performance.now() - t0 < UNPACK_MS) continue;
+      await new Promise((r) => setTimeout(r));
+      t0 = performance.now();
+    }
+    await Promise.allSettled(loads);
+  }
+  for (let tries = 1; ; tries++) {
+    const failed = (await Promise.allSettled(firstSprites().filter((name) => !images.has(name)).map((name) => loadImage(name)))).find((t) => t.status === 'rejected');
+    if (!failed) return;
+    if (tries === FIRST_TRIES) throw failed.reason;
+    await new Promise((r) => setTimeout(r, tries * 1000));
+  }
 }
+
+/** 처음 읽는 그림을 모두 읽는다. 로그인 창에서 먼저 부르고, 들어갈 때 다시 불러 끝나기를 기다린다. */
+export function loadSprites() {
+  first ??= readFirst().catch((error) => {
+    first = null;
+    throw error;
+  });
+  return first;
+}
+let first: Promise<void> | null = null;
 
 /** 처음에 읽지 않은 것이 섞여 있을 수 있는 이름들을 모두 쓸 수 있게 한다(눈이 깊은 맵에 들어갈 때, GameScene bakeAhead). 못 읽은 것은 잠시 뒤 다시 읽는다. */
 export async function ensureSprites(names: readonly SpriteName[]): Promise<void> {

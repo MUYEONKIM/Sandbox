@@ -233,8 +233,9 @@ export class GuestRoom {
       .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
   }
 
-  get tile() {
-    return this.seat;
+  /** 느낌표를 붙일 곳(pressMarks.ts): 다 나타난 그 사람. 이미 만났으면 작고 옅다 */
+  press() {
+    return this.open ? { ...this.seat, lift: 42, seen: this.guest!.state === 'home' } : undefined;
   }
 
   private drop(key?: string) {

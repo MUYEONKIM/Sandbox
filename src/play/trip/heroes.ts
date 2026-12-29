@@ -6,7 +6,7 @@ import { sound } from '../../sound/engine';
 import type { TripSkill } from '../../game/tripRules';
 import { TRIP_ART as Art } from './art';
 import { bagPage, gearPic, readGear, wornBy, type BagPage, type GearStore } from './bag';
-import { ink } from './ink';
+import { dot, ink } from './ink';
 import { load, markOf, numbersOf, sealOf, src, titled, tripKit, word } from './kit';
 import { paint, rise, shake, stamp } from './motion';
 import { KNOT } from './pairs';
@@ -66,7 +66,7 @@ const GEAR = [
 ] as const;
 
 /** 특성이 하는 일 한 줄 */
-const TRAITS: Record<string, (n: number) => string> = {
+export const TRAITS: Record<string, (n: number) => string> = {
   firstShield: (n) => `첫 차례 ${word('guard', n)}`,
   firstBoost: (n) => `첫 차례 ${word('boost', `+${n}`)}`,
   firstEnergy: (n) => `첫 차례 ${word('energy', `+${n}`)}`,
@@ -100,7 +100,6 @@ const TRAITS: Record<string, (n: number) => string> = {
   clearWet: () => '회복할 때 젖음 털기',
   reclaim: () => '적의 흡혈 절반',
   extraPack: (n) => `쉼터 소모품 <b>+${n}</b>`,
-  extraDoor: (n) => `갈림길 문 <b>+${n}</b>`,
 };
 
 export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroScreen {
@@ -374,7 +373,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   };
   const cost = (id: string) => {
     const n = (move(id).effect as Partial<TripSkill>).cost ?? 0;
-    return n ? `<span class="cost" role="img" aria-label="기력 ${n}">${ink('tick').repeat(n)}</span>` : '';
+    return n ? `<span class="cost" role="img" aria-label="기력 ${n}">${dot().repeat(n)}</span>` : '';
   };
   const full = (id: string) => {
     const h = book.roster[id];

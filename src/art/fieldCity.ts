@@ -1,7 +1,8 @@
 import { CITY } from './cityLook';
+import { ARCADE, AVENUE_HALF, COURT, DOWN, FOUNTAIN, HUB, PUDDLES, RING_R, railAt, trackAt } from './downLook';
 import { FAIR } from './fairLook';
 import type { FieldPattern } from './fieldPattern';
-import { aim, APRICOT, at, boards, cobble, f, flowers, GREY, gx, gy, kerb, MIXED, n, PALE, rag, RED, round, SLATE, slab, snow, snowed, STONES, TEAL, WARM } from './fieldBrush';
+import { aim, APRICOT, at, boards, cobble, DARK, f, flowers, GREY, gx, gy, IVORY, kerb, MIXED, n, PALE, rag, RED, ROSE, round, SLATE, slab, snow, snowed, STONES, TEAL, UMBER, WARM } from './fieldBrush';
 import { road, roadLine } from './fieldStreet';
 import { GATE, ROAD_ROWS } from './gateLook';
 import type { LookPoint, StreetLook } from './hillLook';
@@ -171,7 +172,147 @@ const park: Painter = (p, type, sub) => {
   return meadow(p);
 };
 
-const PAINTERS = { river, market, fair, gate, park } as const;
+/** 여덟 갈래 별: 가운데에서 far만큼 떨어진 자리가 별 안이면 밝은 반쪽(1)이나 짙은 반쪽(2), 밖이면 0. from은 갈래의 골, to는 끝 */
+const star = (dx: number, dy: number, from: number, to: number) => {
+  const a = frac((Math.atan2(dy, dx) / Math.PI) * 4 + 0.5) - 0.5;
+  return Math.hypot(dx, dy) < to - (to - from) * Math.abs(a) * 2 ? (a < 0 ? 1 : 2) : 0;
+};
+/** 전차 길: 짙은 벽돌 사이의 두 가닥 선로 */
+const rail = (): Color => {
+  const r = railAt(gx, gy);
+  if (r < 0.04) return rag > 0.36 ? 0xf4efe6 : 0xcfccc8;
+  if (r < 0.095) return 0x3a302e;
+  return slab(0.5, 0.25, UMBER);
+};
+/** 고리 문양: 가운데에서 바깥으로 고리를 깔고 set의 차례로 돌빛을 바꾼다 */
+const disc = (dx: number, dy: number, set: (ring: number) => typeof RED) => round(dx, dy, 0.5, (ring) => Math.max(6, ring * 5), set, 1);
+/** 여덟 꽃잎: 가운데에서의 자리(칸)와 크기. 꽃이면 그 빛깔, 아니면 −1 */
+const bloom = (dx: number, dy: number, size: number): Color => {
+  const r = Math.hypot(dx, dy) / size;
+  if (r > 1) return -1;
+  if (r < 0.2) return ROSE[0][0][rag > 0.2 ? 3 : 2];
+  const petal = Math.abs(Math.cos(Math.atan2(dy, dx) * 4));
+  if (r > 0.28 + 0.72 * petal || petal < 0.3) return -1;
+  return IVORY[0][0][rag > 0.3 || r < 0.45 ? 5 : 4];
+};
+/** 큰길: 가운데 전차 길, 그 양옆에 상아빛 판석과 꽃을 새긴 장밋빛 벽돌 판. u는 길 가운데에서의 거리, along은 뻗은 쪽의 자리(칸) */
+const avenue = (u: number, along: number): Color => {
+  if (u < 1) return rail();
+  const rim = kerb(AVENUE_HALF - u);
+  if (rim >= 0) return rim;
+  const a = frac(along / 8) * 8 - 4;
+  const v = u - 2.5;
+  const edge = Math.min(3.1 - Math.abs(a), 1.12 - Math.abs(v));
+  if (edge < 0) return slab(0.5, 0.5, IVORY, 1);
+  if (edge > 0.22 && edge < 0.34) return IVORY[0][0][rag > 0 ? 4 : 3];
+  const flower = bloom(a, v, 0.72);
+  return flower >= 0 ? flower : slab(0.5, 0.25, ROSE);
+};
+/** 상아빛 판석 위에 여섯 칸마다 장밋빛 띠가 지나고 만나는 자리마다 마름모가 있는 보도 */
+const inlaid = (): Color => {
+  const u = Math.abs(frac(gx / 6) * 6 - 3);
+  const v = Math.abs(frac(gy / 6) * 6 - 3);
+  if (u + v < 0.95) return u + v < 0.5 ? IVORY[0][0][rag > 0 ? 5 : 4] : slab(0.5, 0.25, ROSE);
+  if (u < 0.25 || v < 0.25) return slab(0.5, 0.5, ROSE, 1);
+  return slab(1, 0.5, IVORY, 1);
+};
+const floor = (type: number, p: LookPoint): Color => {
+  const dx = gx - HUB;
+  const dy = gy - HUB;
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  const u = Math.min(ax, ay);
+  const hub = Math.hypot(dx, dy);
+  if (hub < RING_R) {
+    const d = trackAt(gx, gy);
+    if (d < 1) return rail();
+    if (d < 1.2) return slab(0.5, 0.5, IVORY, 1);
+    const side = star(dx, dy, 4.4, 6.7);
+    if (side) return cobble(side === 1 ? IVORY : ROSE, side === 1 ? 1 : 0);
+    const rim = u > AVENUE_HALF ? kerb(RING_R - hub) : -1;
+    return rim >= 0 ? rim : round(dx, dy, 0.62, (ring) => ring * 4, (ring) => (ring % 3 === 2 ? ROSE : IVORY), 1);
+  }
+  if (type === DOWN.avenue || type === DOWN.walk) return avenue(u, ax < ay ? gy : gx);
+  switch (type) {
+    case DOWN.court: {
+      const x = gx - COURT[0];
+      const y = gy - COURT[1];
+      const r = Math.hypot(x, y);
+      if (r < 3.4) {
+        const side = star(x, y, 0.9, 2.6);
+        if (side) return cobble(side === 1 ? IVORY : ROSE, side === 1 ? 1 : 0);
+        return disc(x, y, (ring) => (ring >= 5 ? ROSE : IVORY));
+      }
+      // 백화점 문에서 큰길까지의 붉은 길
+      const k = Math.abs(x);
+      if (k < 1.6 && gx < 30 && gy < HUB) return k > 1.35 ? slab(0.5, 0.5, IVORY, 1) : slab(0.5, 0.25, ROSE);
+      return inlaid();
+    }
+    case DOWN.plaza: {
+      const x = gx - FOUNTAIN[0];
+      const y = gy - FOUNTAIN[1];
+      const r = Math.hypot(x, y);
+      if (r >= FOUNTAIN[2]) return inlaid();
+      const rim = kerb(FOUNTAIN[2] - r);
+      if (rim >= 0) return rim;
+      const side = star(x, y, 3.6, 7.2);
+      if (side) return cobble(side === 1 ? IVORY : ROSE, side === 1 ? 1 : 0);
+      return round(x, y, 0.62, (ring) => Math.max(6, ring * 4), (ring) => (ring % 5 === 3 ? ROSE : IVORY), 1);
+    }
+    case DOWN.arcade: {
+      const v = Math.min(gy - ARCADE[0], ARCADE[1] - gy);
+      if (v < 0.5) return slab(0.5, 0.25, ROSE);
+      if (v < 0.75) return slab(0.5, 0.5, IVORY, 1);
+      const x = frac(gx / 8) * 8 - 4;
+      const y = gy - (ARCADE[0] + ARCADE[1]) / 2;
+      if (Math.hypot(x, y) < 1.75) return disc(x, y, (ring) => (ring === 1 || ring === 3 ? ROSE : IVORY));
+      return (Math.floor(gx) + Math.floor(gy)) & 1 ? tile(TEAL, 1) : tile(IVORY, 1);
+    }
+    case DOWN.alley: {
+      for (const [x, y, a, b] of PUDDLES) {
+        const u = (gx - x) / a;
+        const v = (gy - y) / b;
+        // 가장자리가 고르지 않은 얕은 물
+        const r = Math.hypot(u, v) + n * 0.42 + Math.sin(Math.atan2(v, u) * 3 + x) * 0.1 + rag * 0.04;
+        if (r > 1) continue;
+        if (r > 0.94) return 0x3a383e;
+        // 머리 위의 등 둘이 물결에 끊겨 비친다.
+        const near = Math.min(Math.hypot(gx - x - 0.45, gy - y + 0.3), Math.hypot(gx - x + 0.4, gy - y - 0.35));
+        if (near < 0.34 && Math.floor(p.sy) % 4 !== 1 && r < 0.86) return near < 0.13 ? 0xffd08a : near < 0.24 ? 0xf47a48 : 0xc24a34;
+        return rag > 0.38 ? 0x93a5b2 : r > 0.8 ? 0x4a545e : n + rag * 0.2 > 0.05 ? 0x64727e : 0x57646f;
+      }
+      // 젖은 돌바닥: 얕게 고인 물에 하늘과 붉은 등이 비친다
+      const wet = n + rag * 0.12;
+      if (wet > 0.72) return wet < 0.76 ? 0x3b3a3e : rag > 0.36 ? 0x9fb0bb : wet > 0.98 ? 0x74858f : wet > 0.86 ? 0x5f6f79 : 0x525d66;
+      return cobble(DARK);
+    }
+    case DOWN.path:
+      return inlaid();
+    default:
+      return slab(1, 1, IVORY, 1);
+  }
+};
+const down: Painter = (p, type) => {
+  if (p.out) {
+    // 큰길과 선로는 맵 밖으로 이어진다
+    const ax = Math.abs(gx - HUB);
+    const ay = Math.abs(gy - HUB);
+    const u = Math.min(ax, ay);
+    if (u < AVENUE_HALF) return avenue(u, ax < ay ? gy : gx);
+    if (u < AVENUE_HALF + 1.6) return slab(1, 0.5, IVORY, 1);
+    // 울타리 밖의 길과 보도(townEdge.ts)
+    if (type === DOWN.street) return cobble(SLATE);
+    if (type === DOWN.path) return slab(1, 0.5, IVORY, 1);
+    return u < AVENUE_HALF + 1.83 ? kerb(u - AVENUE_HALF - 1.6) : meadow(p);
+  }
+  const lawn = type === DOWN.lawn || !type;
+  if (!lawn) return floor(type, p);
+  // 풀밭에 군데군데 옅게 남은 첫눈
+  const s = p.foot > 0.2 ? snowed(n + rag * 0.3 - 0.8) : -1;
+  return s >= 0 ? s : meadow(p);
+};
+
+const PAINTERS = { river, market, fair, gate, park, down } as const;
 export type CityKind = keyof typeof PAINTERS;
 
 /** 저마다 바닥이 있는 맵의 한 픽셀. 맵 안과 맵 밖을 모두 칠한다. */
@@ -188,6 +329,7 @@ const SOFT: Record<CityKind, readonly number[]> = {
   fair: [0, FAIR.lawn * 16, FAIR.gravel * 16],
   gate: [GATE.grass * 16, GATE.bed * 16],
   park: [0, PARK.sand * 16],
+  down: [0, DOWN.lawn * 16],
 };
 const STREET_SOFT = [CITY.yard * 16, CITY.yard * 16 + 2, SCHOOL.field * 16];
 export const softCells = (look: StreetLook): ReadonlySet<number> => new Set(look.kind ? SOFT[look.kind] : look.paved ? STREET_SOFT : [0, ...STREET_SOFT]);

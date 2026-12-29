@@ -6,7 +6,7 @@ import type { GameSession } from '../net/session';
 import { sound } from '../sound/engine';
 import { orchardSound } from '../sound/orchard';
 import type { NameTags } from '../ui/nametags';
-import { pickSapling } from '../ui/orchard';
+import { SaplingPanel } from '../ui/orchard';
 import { YardPanel, type YardAction } from '../ui/yardPanel';
 import { yardShop, type ShopTab, type YardShop } from '../ui/yardShop';
 import type { Economy } from './economy';
@@ -40,6 +40,9 @@ function later(ms: number) {
 /** 눌러서 고른 것과 되묻는 것. 걸음을 옮기면 사라진다. */
 type Pick = { lot: LotView; tree?: Spot; ask?: 'buy' | 'resell' | 'cut' };
 
+/** 묘목 고르기 창이 열린 채로 있는, 땅 가운데에서의 거리(칸) */
+const SOW_REACH = 9;
+
 /** 다 자란 나무의 할 일 표시는 잎 가운데쯤에 뜬다. 땅 한가운데에 서면 낮은 화면에서도 뒤쪽 나무의 표시가 보인다. */
 const CROWN = 60;
 
@@ -55,7 +58,8 @@ export class Orchard {
   private readonly panel = new YardPanel();
   private state?: Grove;
   private store?: YardShop;
-  private window?: { close(): void };
+  /** 열린 묘목 고르기 창과, 그 땅, 다음에 심길 흙 자리 */
+  private sowing?: { panel: SaplingPanel; lot: LotView; spot: Spot };
   private busy = false;
   private reading = false;
   private pending = true;
@@ -314,13 +318,52 @@ export class Orchard {
     return goods.some((g) => g.count > 0 && catalog.find((c) => c.id === g.item)?.kind === 'orchard');
   }
 
-  /** 가방의 묘목을 심는다: 고른 자리 하나에, 또는 그 땅의 빈자리마다. 한 가지뿐이면 바로, 여럿이면 고르는 창 */
-  private plant(where: { slot: number } | { lot: number }) {
+  /**
+   * 가방의 묘목을 심는다. 고른 자리(spot)가 있으면 묘목이 한 가지일 때 바로 심고, 없으면 빈자리가 하나일 때만 바로 심는다. 그 밖에는 고르는 창을 연다.
+   * 창이 열려 있을 때 다른 자리를 고르면 고리만 그리로 옮긴다.
+   */
+  private plant(lot: LotView, spot?: Spot) {
     const bag = this.saplings();
-    if (!bag.length) return;
-    const go = (kind: string) => void this.do('plant', { ...where, kind });
-    if (bag.length === 1) go(bag[0].id);
-    else this.window = pickSapling(bag.map((k) => ({ ...k, icon: sapling(k.id) })), go);
+    const at = spot ?? this.bare(lot);
+    if (!bag.length || !at) return;
+    if (this.sowing) {
+      this.sowing.lot = lot;
+      this.sowing.spot = at;
+    } else if (bag.length === 1 && (spot || this.view.spots.filter((s) => s.lot === lot && !s.tree).length === 1)) {
+      void this.do('plant', { slot: at.slot, kind: bag[0].id });
+      return;
+    } else {
+      const go = (kind: string, all: boolean) => {
+        const { sowing } = this;
+        if (sowing) void this.do('plant', all ? { lot: sowing.lot.lot.no, kind } : { slot: sowing.spot.slot, kind });
+      };
+      this.sowing = { panel: new SaplingPanel(go, () => this.sown()), lot, spot: at };
+      this.panel.hide();
+    }
+    this.sow();
+  }
+
+  /** 이 땅에서 나에게 가장 가까운 빈자리 */
+  private bare(lot: LotView) { return this.near((s) => s.lot === lot && !s.tree, Infinity); }
+
+  /** 열린 고르기 창을 지금에 맞춘다: 심은 자리는 다음 빈자리로 넘어가고, 묘목이나 빈자리가 없어지거나 그 땅을 떠나면 닫는다. */
+  private sow() {
+    const { sowing } = this;
+    if (!sowing) return;
+    const { lot } = sowing;
+    const bag = this.saplings();
+    if (sowing.spot.tree || sowing.spot.lot !== lot) sowing.spot = this.bare(lot) ?? sowing.spot;
+    if (!this.can || !bag.length || sowing.spot.tree || lot.look !== 'mine' || gap(this.me, lot.lot) > SOW_REACH) { this.sown(); return; }
+    this.view.aim(sowing.spot);
+    sowing.panel.set(bag.map((k) => ({ ...k, icon: sapling(k.id) })), this.view.spots.filter((s) => s.lot === lot && !s.tree).length);
+  }
+
+  private sown() {
+    if (!this.sowing) return;
+    this.sowing.panel.destroy();
+    this.sowing = undefined;
+    this.view.aim();
+    this.stale = true;
   }
 
   private saplings() {
@@ -357,7 +400,7 @@ export class Orchard {
     }
     switch (todo) {
       case null: return false;
-      case 'sprout': this.plant({ slot: s.slot }); break;
+      case 'sprout': this.plant(s.lot, s); break;
       case 'axe': void this.do('cut', { slot: s.slot, planted: s.tree!.planted }); break;
       case 'water': void this.do('water'); break;
       case 'soil': void this.do('soil'); break;
@@ -427,7 +470,7 @@ export class Orchard {
     const { state } = this;
     const here = this.can ? lotAt(this.me.x, this.me.y) : undefined;
     const lot = this.pick?.lot ?? (here && this.view.lots[here.no - 1]);
-    if (!state || !lot || !this.can) { this.panel.hide(); return; }
+    if (!state || !lot || !this.can || this.sowing) { this.panel.hide(); return; }
     const pick: Pick = this.pick ?? { lot };
     const no = () => { this.pick = undefined; this.stale = true; };
     if (lot.look === 'empty') {
@@ -466,7 +509,7 @@ export class Orchard {
     if (dead) actions.push(pick.tree && t ? ['베기', () => void this.do('cut', { slot: t.slot, planted: t.planted })] : [`베기 ${dead}`, () => void this.do('cut', { lot: lot.lot.no })]);
     if (todo.includes('sprout')) {
       const room = Math.min(spots.filter((s) => !s.tree).length, this.saplings().reduce((all, k) => all + k.count, 0));
-      actions.push([`심기 ${room}`, () => this.plant({ lot: lot.lot.no })]);
+      actions.push([`심기 ${room}`, () => this.plant(lot)]);
     }
     if (growing.some((s) => !after(s.tree!.waterAt, now))) actions.push(['물 주기', () => void this.do('water')]);
     if (state.me.soil > 0 && growing.some((s) => !after(s.tree!.soilAt, now))) actions.push(['거름 주기', () => void this.do('soil')]);
@@ -548,6 +591,7 @@ export class Orchard {
       if (lotAt(me.x, me.y) !== lotAt(this.me.x, this.me.y)) this.stale = true;
       this.me = { x: me.x, y: me.y };
       this.can = can;
+      this.sow();
       this.show();
     }
     if (this.state && (this.stale || clock >= this.nextCheck)) {
@@ -556,6 +600,7 @@ export class Orchard {
       this.stale = false;
       this.nextCheck = clock + this.wait();
       this.mark();
+      this.sow();
       this.show();
     }
     const { reach } = this;
@@ -586,7 +631,7 @@ export class Orchard {
     this.gone = true;
     showYardStep(null);
     this.store?.close();
-    this.window?.close();
+    this.sown();
     this.marks.destroy();
     this.view.destroy();
     this.panel.destroy();

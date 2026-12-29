@@ -4,8 +4,10 @@ import { turnPoint } from '../iso';
 /**
  * 땅 높낮이(언덕 1단계, 2026-12-19 사용자 "언덕도 시작해라"): 칸마다 단(0~MAX_LEVEL)과 비탈·계단, 물과 다리를 들고, 걷기·점프·총알·땅 높이를 셈한다.
  * 맵 id는 모른다. 맵마다 글자 지도(hillMaps.ts)를 주면 되고, 높낮이가 없는 맵은 이 물체가 없다(GameMap.hill = null, 예전 셈 그대로).
- * - 평평한 칸끼리는 같은 단일 때만 오간다(절벽은 걷지도 뛰지도 못함, 사용자 "비탈·계단으로만 오르내립니다").
- * - 비탈·계단 칸은 오르는 방향 앞뒤로만 들고 난다. 나란히 놓인 같은 비탈끼리는 옆으로도 오간다(넓은 비탈).
+ * - 이어진 땅(canStep): 평평한 칸끼리는 같은 단일 때, 비탈·계단 칸은 오르는 방향 앞뒤로 오간다. 나란히 놓인 같은 비탈끼리는 옆으로도 오간다(넓은 비탈).
+ *   바닥 굽기, 몬스터, 주민의 길은 이 규칙만 쓴다.
+ * - 사람과 따라다니는 펫·동행은 한 단 차이도 가로나 세로로 넘는다(canHop, 2026-12-30 사용자 "길 앞에 단차가 있으면 안넘어 가졌는데 유도리 있게 넘어가지도록 해라").
+ *   비탈·계단의 옆으로도 한 단 안쪽이면 들고 난다. 두 단부터는 비탈과 계단으로만 오르내린다.
  * - 높이(px)는 화면에만 쓴다. 칸 좌표와 서버가 저장하는 자리는 그대로다.
  */
 
@@ -270,7 +272,23 @@ export class Hill {
     return this.sameFlat(x, y, x + dx, y) && this.sameFlat(x, y, x, y + dy) && this.sameFlat(x, y, x + dx, y + dy);
   }
 
-  /** 대각선으로 가려다 막혔을 때 먼저 가 볼 축: 비탈·계단 위이거나 바로 앞이 그 입구이면 오르내리는 쪽(옆으로 미끄러지지 않게). 없으면 null */
+  /** 맞닿은 변의 높이(단). 비탈의 옆 변은 가운데 높이로 친다. */
+  private rim(x: number, y: number, dx: number, dy: number) {
+    const slope = this.slopeAt(x, y);
+    const along = slope ? dx * slope.dx + dy * slope.dy : 0;
+    return this.levelAt(x, y) + (slope ? (along + 1) / 2 : 0);
+  }
+
+  /** 사람이 가로·세로로 맞닿은 칸으로 한 단 안쪽의 턱을 넘을 수 있는지. 물, 맵 밖, 다리와는 넘나들지 못한다. */
+  canHop(x: number, y: number, dx: number, dy: number) {
+    if ((dx !== 0) === (dy !== 0) || this.canCross(x, y, dx, dy)) return false;
+    for (const [cx, cy] of [[x, y], [x + dx, y + dy]]) {
+      if (this.isOutside(cx, cy) || this.isWater(cx, cy) || this.crossingAt(cx, cy)) return false;
+    }
+    return Math.abs(this.rim(x, y, dx, dy) - this.rim(x + dx, y + dy, -dx, -dy)) <= 1;
+  }
+
+  /** 대각선으로 가려다 막혔을 때 먼저 가 볼 축: 비탈·계단 위이거나 바로 앞이 그 입구이면 오르내리는 쪽(옆으로 미끄러지지 않게), 아니면 턱을 넘는 쪽. 없으면 null */
   alongSlope(x: number, y: number, dx: number, dy: number) {
     if (!dx || !dy) return null;
     const here = this.slopeAt(x, y);
@@ -279,6 +297,7 @@ export class Hill {
       const slope = this.slopeAt(x + step.dx, y + step.dy);
       if (slope && (step.dx ? slope.dx : slope.dy) && this.canCross(x, y, step.dx, step.dy)) return step;
     }
+    for (const step of [{ dx, dy: 0 }, { dx: 0, dy }]) if (this.canHop(x, y, step.dx, step.dy)) return step;
     return null;
   }
 

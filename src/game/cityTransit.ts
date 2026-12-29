@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
+import { VIEW3D_ON } from '../view3d/on';
+import type { Options } from '../view3d';
 import { gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
 import type { Tile } from './world';
-import { roomBoards } from './cityRooms';
+import { roomBoards, roomRides } from './cityRooms';
 import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { gateOpen, MAP_LINKS, TOWN_LINKS, type LinkGate } from './mapLinks';
 import { arrivalFor, type MapId } from './maps';
+import { markPressed, type Press } from './pressMarks';
 import { RideView, type Passenger, type RideHost } from './rideView';
 import { TOWN_STOPS } from './townPlan';
 
@@ -64,7 +67,7 @@ const YARDS: readonly { map: LinkGate & MapId; name: string }[] = [
   { map: 'orchard', name: '과수원' },
 ];
 const stopsOf = (map: string): readonly HillStop[] => (isHillMap(map) ? (hillMap(map).stops ?? []) : map === TOWN ? TOWN_STOPS : []);
-const ridesOf = (map: string): readonly HillRide[] => (isHillMap(map) ? (hillMap(map).rides ?? []) : []);
+export const ridesOf = (map: string): readonly HillRide[] => (isHillMap(map) ? (hillMap(map).rides ?? []) : roomRides(map));
 
 /** from 맵의 정류장 here에서 갈 수 있는 정류장들: 걸어서도 닿는 맵의 것만, 시작마을을 앞에 두고 맵 자료에 적은 차례로 */
 export function busStopsFrom(from: string, here: HillStop, maps: readonly HillMapId[]): BusStop[] {
@@ -125,6 +128,13 @@ export interface TransitHost extends RideHost {
   riders(): readonly Passenger[];
   /** 도는 놀이 기구에서 타는 칸에 가장 가까운 빈자리 번호 */
   pickSeat(ride: HillRide): number;
+  neighbor(ride: HillRide, n: number, wrap: number): Passenger | undefined;
+  cover(on: boolean): void;
+  /** 때맞춰 오는 탈것(번화가의 전차): 지금 탈 수 있으면 내리기까지의 ms와 내리는 칸, 아니면 올 때까지의 ms. 언제나 탈 수 있는 것은 undefined */
+  due?(ride: string): { ms: number; at: readonly [number, number] } | { wait: number } | undefined;
+  /** 아직 오지 않은 탈것을 기다린다(초). */
+  waiting?(name: string, seconds: number): void;
+  serverNow(): number;
   /** 밤에 탈것을 따라가는 빛(HillRide.lit). at은 탈것의 바닥 점(월드 px), null이면 끈다. */
   lamp?(at: { x: number; y: number } | null): void;
   /** 화면이 따라갈 것. null이면 다시 나를 따라간다. */
@@ -135,7 +145,34 @@ export interface TransitHost extends RideHost {
   maps(): readonly HillMapId[];
 }
 
+const fixed = () => 0;
+const turn = (count: number) => (seat: number) => seat * 2 * Math.PI / count;
+const views: Partial<Record<string, { map?: string; id: Options['id']; angle(seat: number): number; wrap?: number }>> = {
+  'tower-cable-up': { map: 'citytower', id: 'cable-car', angle: fixed },
+  'tower-cable-down': { map: 'citytower', id: 'cable-car', angle: () => Math.PI },
+  'river-boat': { map: 'riverdock', id: 'river-boat', angle: fixed },
+  'park-swan': { map: 'citypark', id: 'park-swan', angle: fixed },
+  'fair-wheel': { id: 'fair-wheel', wrap: 12, angle: turn(12) },
+  'fair-carousel': { id: 'fair-carousel', wrap: 6, angle: n => (n % 6 + (n >= 6 ? .5 : 0)) * Math.PI / 3 },
+  'fair-swing': { id: 'fair-swing', wrap: 12, angle: turn(12) },
+  'fair-cups': { id: 'fair-cups', wrap: 8, angle: turn(8) },
+  'fair-bump': { id: 'fair-bump', angle: fixed },
+  'fair-coaster': { id: 'fair-coaster', angle: fixed },
+  'fair-train': { id: 'fair-train', angle: fixed },
+  'fair-flume': { id: 'fair-flume', wrap: 4, angle: turn(4) },
+  'fair-swan': { id: 'fair-swan', wrap: 5, angle: turn(5) },
+  'fair-ship': { id: 'fair-ship', angle: fixed },
+  'fair-drop': { id: 'fair-drop', angle: fixed },
+};
+
+function viewFor(map: string, id: string) {
+  const view = views[id];
+  return view && (view.map ?? 'fairgate') === map ? view : undefined;
+}
+
 interface Riding {
+  start: number;
+  origin?: Tile;
   ride: HillRide;
   view: RideView;
   /** 탄 때(performance.now). 탭이 숨었다 돌아와도 실제 시간으로 이어 가서 남의 화면과 어긋나지 않는다. */
@@ -144,6 +181,7 @@ interface Riding {
 
 /** 타고 이만큼(ms) 지나야 내릴 수 있다. 타려고 누른 F가 이어져 바로 내리지 않게 한다. */
 const OFF_AFTER_MS = 800;
+const OPEN_AFTER_MS = 600;
 /** 내린 뒤 이만큼(ms)은 다시 타지 않는다. 내리려고 두 번 누른 F가 다시 태우지 않게 한다. */
 const AGAIN_AFTER_MS = 600;
 /** 정류장 표지판 그림에서 누르기를 받는 폭의 절반과 높이(px) */
@@ -154,6 +192,12 @@ export class CityTransit {
   private stops: readonly HillStop[] = [];
   private rides: readonly HillRide[] = [];
   private riding: Riding | null = null;
+  /** 때맞춰 오는 탈것을 기다리는 중: 이 칸에 그대로 서 있으면 왔을 때 탄다 */
+  private wait: { ride: HillRide; at: Tile } | null = null;
+  private inside?: { close(): void; readonly isOpen?: boolean };
+  private readonly warmed = new Set<Options['id']>();
+  private lastX = -1;
+  private lastY = -1;
   /** 마지막으로 내린 때(performance.now) */
   private offAt = -AGAIN_AFTER_MS;
   /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
@@ -168,9 +212,10 @@ export class CityTransit {
   enter(map: string) {
     this.leave();
     this.stops = stopsOf(map);
-    this.rides = ridesOf(map);
+    const allRides = ridesOf(map);
+    this.rides = allRides.filter((ride) => !ride.closed);
     for (const s of this.stops) this.host.sign(s.sign ?? s.name, s.x + 0.5, s.y + 0.5, 34);
-    for (const r of this.rides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
+    for (const r of allRides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
     this.boards = roomBoards(map);
     for (const b of this.boards) this.host.sign(b.name, b.x + 0.5, b.y + 0.5, 40);
     if (import.meta.env.DEV) {
@@ -189,6 +234,8 @@ export class CityTransit {
       this.riding = null;
       this.host.follow(null);
     }
+    this.wait = null;
+    this.lastX = this.lastY = -1;
     this.stops = [];
     this.rides = [];
     this.boards = [];
@@ -210,16 +257,22 @@ export class CityTransit {
     return this.riding !== null;
   }
 
+  /** 매 프레임 볼 것이 있는지: 타고 있거나 올 것을 기다린다. */
+  get busy() {
+    return this.riding !== null || this.wait !== null;
+  }
+
   /** 지금 내릴 수 있는지 */
   get canGetOff() {
-    return this.riding !== null && performance.now() - this.riding.since >= OFF_AFTER_MS;
+    return this.riding !== null && performance.now() - this.riding.since >= (this.riding.origin ? OPEN_AFTER_MS : OFF_AFTER_MS);
   }
 
   /** 타다가 내린다. 탄 칸으로 돌아온다(서버의 내 자리가 그 칸이다). */
   getOff() {
     if (!this.riding || !this.canGetOff) return;
     const [x, y] = this.riding.ride.stand;
-    this.host.getOff({ x, y });
+    this.closeView();
+    this.host.getOff(this.riding.origin ?? { x, y });
   }
 
   /** 이 칸에서 F로 쓸 정류장이나 타는 곳에서 가장 가까운 칸(없으면 undefined). GameScene이 사람과의 거리와 견준다. */
@@ -231,6 +284,16 @@ export class CityTransit {
     if (tile.x === ride.stand[0] && tile.y === ride.stand[1]) return tile;
     const clamp = (v: number, from: number, size: number) => Math.min(Math.max(v, from), from + size - 1);
     return { x: clamp(tile.x, ride.x, ride.w), y: clamp(tile.y, ride.y, ride.d) };
+  }
+
+  /** 느낌표를 붙일 곳(pressMarks.ts): 타는 곳의 이름표 위. 정류장에는 붙이지 않는다 */
+  presses(): Press[] {
+    const at = (x: number, y: number, id: string, up: number, cell: Tile): Press =>
+      ({ id, x, y, lift: this.host.lift(Math.floor(x), Math.floor(y)) + up, press: () => void this.tap(cell, NaN, NaN) });
+    return [
+      ...this.rides.map((r) => at(r.x + (r.w - 1) / 2, r.y + (r.d - 1) / 2, `${this.host.mapId()}:${r.id}`, 78, r)),
+      ...this.boards.map((b) => at(b.x, b.y, `${b.map}:${b.ride}`, 54, b)),
+    ];
   }
 
   private stopBeside(tile: Tile) {
@@ -247,13 +310,36 @@ export class CityTransit {
    */
   private leaveToBoard(board: ReturnType<typeof roomBoards>[number]) {
     if (!this.host.free() || !isHillMap(board.map)) return;
-    const wanted = (hillMap(board.map).rides ?? []).find((r) => r.id === board.ride);
+    const wanted = (hillMap(board.map).rides ?? []).find((r) => !r.closed && r.id === board.ride);
     if (!wanted) return;
     this.host.go(board.map, { x: wanted.stand[0], y: wanted.stand[1] }, () => {
       const ride = this.host.mapId() === board.map ? this.rides.find((r) => r.id === wanted.id) : undefined;
       const tile = this.host.here();
       if (ride && tile.x === ride.stand[0] && tile.y === ride.stand[1]) this.board(ride);
     });
+  }
+
+  get viewing() {
+    return this.inside?.isOpen === true;
+  }
+
+  closeView() {
+    this.inside?.close();
+    this.inside = undefined;
+  }
+
+  preload({ x, y }: Tile) {
+    if (!VIEW3D_ON || (this.lastX === x && this.lastY === y)) return;
+    this.lastX = x;
+    this.lastY = y;
+    for (const ride of this.rides) {
+      const scene = viewFor(this.host.mapId(), ride.id);
+      if (!scene || this.warmed.has(scene.id)) continue;
+      const dx = x - ride.stand[0], dy = y - ride.stand[1];
+      if (dx * dx + dy * dy > 36) continue;
+      this.warmed.add(scene.id);
+      void import('../view3d').then(m => m.preloadView3D(scene.id)).catch(() => this.warmed.delete(scene.id));
+    }
   }
 
   private rideBeside(tile: Tile) {
@@ -360,18 +446,45 @@ export class CityTransit {
   /** 탈것에 탄다. 이미 타고 있거나 조작을 받지 않을 때는 타지 않는다. */
   private board(ride: HillRide) {
     if (this.riding || !this.host.free() || performance.now() - this.offAt < AGAIN_AFTER_MS) return;
+    const due = this.host.due?.(ride.id);
+    if (due && 'wait' in due) {
+      if (this.wait?.ride !== ride) this.host.waiting?.(ride.name, Math.max(1, Math.ceil(due.wait / 1000)));
+      this.wait = { ride, at: { ...this.host.here() } };
+      markPressed(`${this.host.mapId()}:${ride.id}`);
+      return;
+    }
+    this.wait = null;
+    if (due) ride = { ...ride, ms: due.ms, to: { at: due.at } };
     this.host.boarding();
+    markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
-    this.riding = { ride, view, since: performance.now() };
+    const scene = VIEW3D_ON ? viewFor(this.host.mapId(), ride.id) : undefined;
+    const riding = this.riding = {
+      ride, view, since: performance.now(), start: Math.round(this.host.serverNow()),
+      origin: scene ? { ...this.host.here() } : undefined,
+    };
     view.place(0);
     this.host.follow(view.car);
     this.host.boarded();
+    if (!VIEW3D_ON || !scene) return;
+    const timer = window.setTimeout(() => {
+      void import('../view3d').then(({ openView3D, daylight }) => {
+        if (this.inside !== pending || this.riding !== riding || performance.now() - riding.since >= ride.ms) return;
+        this.inside = openView3D({
+          root: this.host.root(), id: scene.id, since: riding.since, ms: ride.ms,
+          start: riding.start, seat: view.n, angle: scene.angle(view.n),
+          neighbor: () => view.riders[1]?.portrait() ?? this.host.neighbor(ride, view.n, scene.wrap ?? 0)?.portrait(),
+          ...daylight(), cover: on => this.host.cover(on), onLeave: () => this.getOff(),
+        });
+      }).catch(() => {});
+    }, OPEN_AFTER_MS);
+    const pending = this.inside = { close: () => window.clearTimeout(timer) };
   }
 
   /** 지금 탄 것과 탄 시간(남에게 알리는 값). 타지 않았으면 null */
-  get now(): { id: string; n: number; age: number } | null {
+  get now(): { id: string; n: number; start: number; age: number } | null {
     const riding = this.riding;
-    return riding && { id: riding.ride.id, n: riding.view.n, age: Math.round(performance.now() - riding.since) };
+    return riding && { id: riding.ride.id, n: riding.view.n, start: riding.start, age: Math.round(performance.now() - riding.since) };
   }
 
   /** 지금 탄 탈것의 그림(화면을 돌리는 동안 함께 옮긴다) */
@@ -381,14 +494,21 @@ export class CityTransit {
 
   /** 탈것 그림을 치우고 캐릭터를 다시 세운다. */
   private unseat(riding: Riding) {
+    this.closeView();
     riding.view.destroy();
     if (riding.ride.lit) this.host.lamp?.(null);
   }
 
-  /** 매 프레임: 타고 있을 때만 일한다. */
+  /** 매 프레임: 타고 있거나 기다릴 때만 부른다(busy). */
   update() {
-    const riding = this.riding;
-    if (!riding) return;
+    const { riding, wait } = this;
+    if (!riding) {
+      if (!wait) return;
+      const here = this.host.here();
+      if (here.x !== wait.at.x || here.y !== wait.at.y) this.wait = null;
+      else if (this.host.free() && !('wait' in (this.host.due?.(wait.ride.id) ?? {}))) this.board(wait.ride);
+      return;
+    }
     const t = Math.min(1, (performance.now() - riding.since) / riding.ride.ms);
     riding.view.place(t);
     if (riding.ride.lit) this.host.lamp?.(riding.view.car);
@@ -402,6 +522,6 @@ export class CityTransit {
     experience(riding.ride.id);
     const at = { x: to.at[0], y: to.at[1] };
     if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
-    else this.host.land(at);
+    else this.host.land(riding.ride.straight ? at : riding.origin ?? at);
   }
 }

@@ -12,19 +12,19 @@ const LOW = 60;
 const HIGH = 79;
 const BLACK = new Set([1, 3, 6, 8, 10]);
 /** 자판: 가운데 줄이 흰 건반, 윗줄이 검은 건반 */
-const KEY_OF: Record<string, number> = {
+export const KEY_OF: Record<string, number> = {
   KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65, KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71,
   KeyK: 72, KeyO: 73, KeyL: 74, KeyP: 75, Semicolon: 76, Quote: 77, BracketRight: 78,
 };
 const LABEL: Record<string, string> = { Semicolon: ';', Quote: "'", BracketRight: ']' };
 /** 도장이 찍히는 음 수 */
-const ENOUGH = 11;
+export const ENOUGH = 11;
 
 interface Voice {
   stop(): void;
 }
 
-function strike(note: number): Voice | null {
+export function strike(note: number): Voice | null {
   const out = outlet();
   if (!out) return null;
   const { ctx } = out;

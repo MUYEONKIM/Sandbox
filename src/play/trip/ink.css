@@ -16,4 +16,8 @@
 .k-dust { --m: var(--img-ink-dust); }
 .k-pool { --m: var(--img-ink-pool); }
 .k-tick { --m: var(--img-ink-tick); }
+.k-dot { --m: var(--img-ink-dot); --h: 200%; --y: calc(var(--n) * 100%); }
+/* 기력 한 점(ink.ts dot). 크기는 --d */
+.dot { position: relative; flex: 0 1 var(--d, 18px); width: var(--d, 18px); height: var(--d, 18px); } .dot > .k { --c: #6e5648; } .dot > .full { --c: var(--e, var(--fire)); } .dot.off > .full { opacity: 0; }
+.dot.lack { --e: #e2402c; } .dot.more { --e: #f2fbff; } .dot.sand { --e: #ecd29a; }
 .k-pond { --m: var(--img-ink-pond); --h: 300%; --y: calc(var(--n) * 50%); }

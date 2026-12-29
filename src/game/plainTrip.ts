@@ -337,7 +337,7 @@ export class PlainTrip {
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           const to = { x: line[i].x + dx, y: line[i].y + dy };
-          if (far.has(keyOf(to)) || !world.isWalkable(to.x, to.y) || !world.canStep(to, -dx, -dy)) continue;
+          if (far.has(keyOf(to)) || !world.isWalkable(to.x, to.y) || !world.canWalk(to, -dx, -dy)) continue;
           far.set(keyOf(to), d + 1);
           line.push(to);
         }

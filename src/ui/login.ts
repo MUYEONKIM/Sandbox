@@ -1,11 +1,36 @@
 import type { User } from '@supabase/supabase-js';
 import { TEAM_SIZE } from '../config';
 import { composeLook, loadLookBody, presetLook } from '../game/look';
-import { signIn, signUp } from '../net/auth';
+import { FAILED, signIn, signUp } from '../net/auth';
 import { element } from './dom';
 
 const MIN_NICKNAME = 2;
 const MAX_NICKNAME = 12;
+
+/** 서버가 이만큼 답하지 않으면 늦다고 알린다 */
+const SLOW_MS = 8_000;
+const SLOW_TEXT = '서버가 늦게 답하고 있습니다.';
+/** 이만큼 답이 없으면 그만 기다리고 다시 누를 수 있게 한다(제가 정한 것). 브라우저는 몇 분을 기다린다. */
+const GIVE_UP_MS = 40_000;
+
+/** 서버와의 연결을 다시 여는 가장 짧은 간격 */
+const CONNECT_MS = 8_000;
+
+/**
+ * 브라우저는 쓰지 않은 연결을 몇 초 뒤에 닫는다. 칸을 누르거나 글자를 칠 때 index.html의 preconnect를 다시 붙여,
+ * 로그인을 누를 때 연결(TLS)을 여느라 기다리지 않게 한다. 요청은 보내지 않는다.
+ */
+function keepConnected(form: HTMLFormElement) {
+  let last = -Infinity;
+  const connect = () => {
+    if (performance.now() - last < CONNECT_MS) return;
+    last = performance.now();
+    const link = document.querySelector('link[rel="preconnect"]');
+    link?.replaceWith(link.cloneNode());
+  };
+  form.addEventListener('focusin', connect);
+  form.addEventListener('input', connect);
+}
 
 /** 캐릭터 그림 한 칸(서기 첫 장 f-idle0, 22×40). 화면에는 CSS로 2배(44×80)로 그린다. */
 const SKIN_W = 22;
@@ -72,6 +97,9 @@ export function showLogin(parent: HTMLElement): Promise<User> {
     const message = element('login-message', form);
     const submit = element('login-submit', form, 'button') as HTMLButtonElement;
     submit.type = 'submit';
+    const slow = element('login-slow', form);
+    slow.textContent = SLOW_TEXT;
+    slow.hidden = true;
     const toggle = element('login-toggle', form, 'button') as HTMLButtonElement;
     toggle.type = 'button';
 
@@ -87,6 +115,7 @@ export function showLogin(parent: HTMLElement): Promise<User> {
     };
     render();
     email.input.focus();
+    keepConnected(form);
 
     toggle.addEventListener('click', () => {
       joining = !joining;
@@ -97,10 +126,15 @@ export function showLogin(parent: HTMLElement): Promise<User> {
       e.preventDefault();
       submit.disabled = true;
       message.textContent = '';
+      const slowTimer = window.setTimeout(() => (slow.hidden = false), SLOW_MS);
+      let giveUp = 0;
       try {
-        const user = joining
-          ? await signUp(email.input.value.trim(), password.input.value, nickname.input.value.trim(), skin.picked())
-          : await signIn(email.input.value.trim(), password.input.value);
+        const user = await Promise.race([
+          joining
+            ? signUp(email.input.value.trim(), password.input.value, nickname.input.value.trim(), skin.picked())
+            : signIn(email.input.value.trim(), password.input.value),
+          new Promise<never>((_, reject) => (giveUp = window.setTimeout(() => reject(new Error(FAILED)), GIVE_UP_MS))),
+        ]);
         if (user) {
           screen.remove();
           resolve(user);
@@ -109,6 +143,10 @@ export function showLogin(parent: HTMLElement): Promise<User> {
         message.textContent = '메일함에서 확인 링크를 누른 뒤 로그인해 주세요.';
       } catch (error) {
         message.textContent = error instanceof Error ? error.message : '로그인하지 못했습니다.';
+      } finally {
+        window.clearTimeout(slowTimer);
+        window.clearTimeout(giveUp);
+        slow.hidden = true;
       }
       submit.disabled = false;
     });

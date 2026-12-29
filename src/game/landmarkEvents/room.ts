@@ -1,15 +1,20 @@
 import type Phaser from 'phaser';
+import { VIEW3D_ON } from '../../view3d/on';
+import { lookAround, warmPlace } from '../../view3d/look';
+import { places } from '../../view3d/places';
 import { fishIcon } from '../../art/fishArt';
 import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
-import { gridToWorld, depthOf, viewDir } from '../../iso';
+import { gridToWorld, depthOf, viewDir, viewTurn } from '../../iso';
 import { landmarkBook, landmarkVisit, type Guest, type Visit } from '../../net/landmarkEvents';
 import { SOUVENIR_SHEET, souvenirFrame } from '../../souvenirDecor';
 import { sound } from '../../sound/engine';
-import { anyModalOpen, type Modal } from '../../ui/modal';
+import { anyModalOpen, Modal } from '../../ui/modal';
+import { tellTale, type Tale } from '../../ui/tale';
 import { bitmapFlipWorks } from '../adventureBackdrop';
 import { ROOM_AT } from '../cityRooms';
+import { alphaMask } from '../alphaMask';
 import type { GuestRoom } from '../landmarkGuests/room';
-import { iconSheet, iconsUrl, sparkle } from './icons';
+import { markPressed, type Press } from '../pressMarks';
 import { constellation, incident, inRoomTalk, readTrace, showStage } from './stage';
 
 type Tile = { x: number; y: number };
@@ -51,6 +56,7 @@ const waiting = (event: number, visit: Visit) => event === 5 ? '새벽에 오면
   : event === 6 ? '밤에 오면 다른 모습이 보일지도..?'
   : event === 12 ? '누군가와 함께 오면 좋을지도..?'
   : event === 13 ? `${visit.events[13][0]}에 다시 오면 달라져 있을지도..?` : undefined;
+const KINDS = ['새벽','밤','입장','봄','여름','가을','겨울','둘이서','두 번째 사건'];
 const center = (a: Tile) => gridToWorld(a.x + .5, a.y + .5);
 
 export class EventRoom {
@@ -92,6 +98,14 @@ export class EventRoom {
   private guestGoal?: Tile;
   /** 지금 자리의 귀띔을 이미 보았다. 그 자리를 떠나거나 귀띔이 바뀌면 다시 살펴볼 수 있다 */
   private peeked = false;
+  /** 흔들리는 물건이 원래 있던 자리 */
+  private rest: [Strip,number,number][] = [];
+  private tops = new Map<string,number>();
+  private veil?: Phaser.GameObjects.Graphics;
+  private tale?: Tale;
+  /** 띠에 글이 떠 있는 일과, 도감에 막 적은 일 */
+  private telling?: number;
+  private fresh?: number;
 
   constructor(private host: Host, private site: string) {}
 
@@ -102,7 +116,7 @@ export class EventRoom {
       !Object.values(script[map]).some(rule => rule[2])) this.lasting = -1;
     this.map = map;
     this.sky.src = import.meta.env.BASE_URL + 'landmark-events/' + this.site + '.webp';
-    this.icon.src = iconsUrl();
+    this.icon.src = import.meta.env.BASE_URL + 'landmark-events/icons.webp';
     void Promise.all([this.sky.decode(),this.icon.decode()]).then(() => {
       if (!this.stopped && this.visit) this.relayout();
     }).catch(() => {});
@@ -262,12 +276,7 @@ export class EventRoom {
         }
         this.chest.setVisible(true).setPosition(pos.x,pos.y).setDepth(depthOf(a.x,a.y)+19);
       }
-      if (a.wait) {
-        if (!this.icon.naturalWidth) continue;
-        iconSheet(this.host.scene,this.icon);
-        this.markers.push(sparkle(this.host.scene,p.x,p.y,depthOf(a.x,a.y)+4,true));
-        continue;
-      }
+      if (a.wait) continue;
       if (a.event===this.lasting && this.glow) this.object(a,false);
       if (![5,6,10,13,14].includes(a.event)) continue;
       if (this.object(a,false)) continue;
@@ -281,8 +290,14 @@ export class EventRoom {
         continue;
       }
       if (!this.icon.naturalWidth) continue;
-      iconSheet(this.host.scene,this.icon);
-      this.markers.push(sparkle(this.host.scene,p.x,p.y,depthOf(a.x,a.y)+4,false,a.event===14 ? 3 : 0));
+      const scene = this.host.scene;
+      if (!scene.textures.exists('lm-icons')) {
+        const sheet = scene.textures.addImage('lm-icons',this.icon)!;
+        for (let i=0;i<6;i++) sheet.add(i,0,(i%3)*96,Math.floor(i/3)*96,96,96);
+      }
+      const marker = scene.add.image(p.x,p.y-16,'lm-icons',a.event===14 ? 3 : 0)
+        .setDisplaySize(16,16).setDepth(depthOf(a.x,a.y)+4);
+      this.markers.push(marker);
     }
     if (this.glow) this.illuminate(this.glow);
     if (this.map === 'wreck_cabin' && this.effect?.event===6) this.tide();
@@ -463,14 +478,62 @@ export class EventRoom {
     }
   }
 
+  /** 물건이 흔들리는 중에 다른 것을 눌렀다: 제자리에 돌려놓고 새로 시작한다 */
+  private settle() {
+    if (!this.motion?.isPlaying()) return;
+    this.motion.stop();
+    for (const [o,x,y] of this.rest) o.setPosition(x,y);
+  }
+
+  /** 누른 자리만 밝게 두고 둘레를 1초쯤 어둡게 한다. 막은 한 장이고 끝나면 지운다 */
+  private spotlight(a: Action) {
+    const p = center(a), scene = this.host.scene;
+    this.clearVeil();
+    const g = this.veil = scene.add.graphics().setPosition(p.x,p.y-14).setDepth(95000).setAlpha(0);
+    const oval = (r: number) => Array.from({length:33},(_,i): [number,number] => [Math.cos(i*Math.PI/16)*r, Math.sin(i*Math.PI/16)*r*.62]);
+    const far = 2400;
+    // 바깥 네모(또는 큰 타원)에서 안쪽 타원으로 들어가 한 바퀴 돌고 나온다: 구멍 뚫린 고리 셋
+    const ring = (outer: [number,number][], inner: number, alpha: number) => {
+      g.fillStyle(0x080614,alpha).beginPath().moveTo(...outer[0]);
+      for (const at of [...outer.slice(1),...oval(inner).reverse()]) g.lineTo(...at);
+      g.closePath().fillPath();
+    };
+    ring([[far,0],[far,far],[-far,far],[-far,-far],[far,-far],[far,0]],104,.66);
+    ring(oval(104),86,.44);
+    ring(oval(86),70,.22);
+    scene.tweens.chain({ targets:g, tweens:[{alpha:1,duration:220},{alpha:1,duration:560},{alpha:0,duration:420}], onComplete:()=>this.clearVeil() });
+  }
+
+  private clearVeil() {
+    if (!this.veil) return;
+    this.host.scene.tweens.killTweensOf(this.veil);
+    this.veil.destroy();
+    this.veil = undefined;
+  }
+
+  /** 누른 것의 이름과 글을 띠로 보인다. 서버의 글에는 마침표가 없다 */
+  private tell(a: Action) {
+    const text = this.visit?.events[a.event]?.[1];
+    if (!text) return;
+    this.tale = tellTale(this.title(a.event), /[.?!…]$/.test(text) ? text : text + '.');
+    this.telling = a.event;
+    this.noted();
+  }
+
+  private noted() {
+    if (this.fresh === undefined || this.fresh !== this.telling) return;
+    this.fresh = undefined;
+    this.tale?.note('도감에 적었습니다');
+  }
+
   /** 한 소품에 붙은 그림만 움직이고 멈춘 뒤에는 트윈을 남기지 않는다. */
   private object(a: Action, moving: boolean) {
     const cue = this.cues[a.event];
     if (!cue) return false;
     const [name, motion] = cue;
     const p = center(a), scene = this.host.scene;
-    const spr = scene.add.image(p.x,p.y-18,this.host.texture(name));
-    const size = a.event===this.lasting ? 32 : moving ? 27 : 20;
+    const size = a.event===this.lasting ? 50 : moving ? 48 : 32;
+    const spr = scene.add.image(p.x,p.y-size*.6-4,this.host.texture(name));
     spr.setScale(size / Math.max(spr.width,spr.height)).setDepth(depthOf(a.x,a.y)+12);
     if (motion === 'shade') spr.setTint(0x273655).setAlpha(.6).setAngle(-25).setY(p.y);
     if (motion === 'light') spr.setTint(0xfff7ba);
@@ -487,13 +550,13 @@ export class EventRoom {
     let to: Phaser.Types.Tweens.TweenBuilderConfig = { targets:spr };
     switch (motion) {
       case 'tilt': spr.angle=-19; to={targets:spr,angle:22,yoyo:true,repeat:1,duration:260}; break;
-      case 'rise': to.y=spr.y-35; break;
-      case 'fall': spr.y-=35; to.y=p.y-7; break;
+      case 'rise': to.y=spr.y-48; break;
+      case 'fall': spr.y-=52; to.y=p.y-14; break;
       case 'grow': to.scale=spr.scale; spr.setScale(.03); break;
-      case 'roll': to.x=spr.x+34; to.angle=275; break;
-      case 'slide': spr.x-=22; to.x=p.x+14; break;
+      case 'roll': to.x=spr.x+50; to.angle=275; break;
+      case 'slide': spr.x-=36; to.x=p.x+22; break;
       case 'light': to.alpha=1; spr.alpha=.08; break;
-      case 'shade': to.x=spr.x+24; break;
+      case 'shade': to.x=spr.x+38; break;
     }
     scene.tweens.add({duration:1050,ease:'Sine.easeInOut',...to,onComplete:()=>{
       if (this.activity!==spr) return;
@@ -519,20 +582,20 @@ export class EventRoom {
       const name = 'ruin/st-gear';
       void ensureSprites([name]).then(() => {
         if (this.stopped || this.activity) return;
-        const gear = this.activity = scene.add.image(p.x,p.y-17,this.host.texture(name)).setDepth(100001);
+        const gear = this.activity = scene.add.image(p.x,p.y-26,this.host.texture(name)).setDepth(100001).setScale(1.7);
         scene.tweens.add({targets:gear,angle:180,alpha:0,duration:1500,ease:'Sine.easeInOut',
           onComplete:()=>{gear.destroy();this.activity=undefined;}});
       });
       return;
     }
-    const g = this.burst = this.host.scene.add.graphics().setPosition(p.x,p.y-13).setDepth(100001);
+    const g = this.burst = this.host.scene.add.graphics().setPosition(p.x,p.y-20).setDepth(100001).setScale(1.8);
     const sky = this.site === 'sky';
     g.lineStyle(1,sky ? 0xffdf93 : 0x7ceaff);
     if (a.event === 2) {
       g.beginPath().moveTo(-17,2).lineTo(-5,-6).lineTo(1,0).lineTo(15,-3).strokePath();
       for (const [x,y] of [[-17,2],[-5,-6],[1,0],[15,-3]]) g.fillStyle(0xffda85).fillCircle(x,y,1.5);
     } else g.strokeEllipse(0,0,33,16);
-    this.host.scene.tweens.add({targets:g, y:p.y-24,alpha:0, duration:1300,onComplete:()=>{ g.destroy(); this.burst = undefined; }});
+    this.host.scene.tweens.add({targets:g, y:p.y-40,alpha:0, duration:1300,onComplete:()=>{ g.destroy(); this.burst = undefined; }});
   }
 
   private clearBurst() {
@@ -558,6 +621,8 @@ export class EventRoom {
     }
     this.modal?.close();
     this.guests?.leave();
+    this.tale?.close();
+    this.clearVeil();
     this.removeWash();
     window.clearTimeout(this.resetTimer);
     this.motion?.stop();
@@ -569,9 +634,9 @@ export class EventRoom {
     this.markers.forEach(m => m.destroy());
   }
 
-  private beside() {
-    const me = this.host.here();
-    return this.actions.find(a => at(a.stand,me)) ?? this.actions.find(a => near(me,a));
+  /** 지금 할 수 있는 일과 살펴볼 자리. 둘이서 하는 일은 동료가 함께 있을 때만이다 */
+  private get live() {
+    return this.actions.filter(a => a.wait || a.event !== 12 || !!this.host.mate());
   }
 
   /** 그 자리에서 살펴보면 나올 귀띔. 이미 보았으면 원래 하는 일이 먼저다 */
@@ -580,19 +645,80 @@ export class EventRoom {
     return a.wait ?? (look?.at === a.event && !this.peeked ? look.text : undefined);
   }
 
-  hint() {
-    const met = this.guests?.hint();
-    if (met) return met;
-    const a = this.beside();
-    return a && (this.peek(a) ? LOOK : a.verb);
-  }
-
   /** 한 칸 걸을 때마다: 살펴본 자리를 떠났으면 다시 살펴볼 수 있다 */
   step(tile: Tile) {
     this.waterStep?.(tile);
     if (!this.peeked) return;
     const a = this.actions.find(a => a.event === this.visit?.look?.at);
     if (!a || !(near(tile,a) || at(a.stand,tile))) this.peeked = false;
+  }
+
+  /** 느낌표를 붙일 곳(pressMarks.ts): 지금 할 수 있는 일 모두 */
+  presses(): Press[] {
+    const seen = this.visit?.seen;
+    if (!seen) return [];
+    const guest = this.guests?.press();
+    return [...this.live.map(a => ({ id: this.pressId(a), x: a.x, y: a.y, lift: this.topOf(a),
+      // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다
+      seen: a.wait ? undefined : seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })),
+      ...(guest ? [{ ...guest, id: `${this.map}:guest`, press: () => void this.tap(guest,NaN,NaN) }] : [])];
+  }
+
+  private pressId(a: Action) {
+    return `${this.map}:${a.event}${a.wait ? ':look' : ''}`;
+  }
+
+  /** 칸 바닥에서 그 칸의 물건 그림 맨 위까지. 보기 방향마다 한 번 잰다 */
+  private topOf(a: Action) {
+    if (a.event === 9) return 42;
+    const key = `${a.event}:${viewTurn()}`;
+    let top = this.tops.get(key);
+    if (top !== undefined) return top;
+    // 빈 바닥이나 작은 그림(relayout의 표시) 위
+    top = [5,6,10,13,14].includes(a.event) ? 42 : 30;
+    for (const part of this.host.art(a)) {
+      const mask = alphaMask(part.frame);
+      const row = mask ? Math.floor(Math.max(0,mask.alpha.indexOf(1)) / mask.width) : 0;
+      top = Math.max(top, center(a).y - (part.y - part.displayOriginY + row) + 2);
+    }
+    // 키 큰 물건은 그림의 중간쯤: 곁에 서도 화면 밖으로 나가지 않는다
+    top = Math.min(top,84);
+    this.tops.set(key,top);
+    return top;
+  }
+
+  private beside() {
+    const me = this.host.here();
+    return this.live.find(a => at(a.stand,me)) ?? this.live.find(a => near(me,a));
+  }
+
+  closeView() {
+    this.modal?.close();
+  }
+
+  private warmed = false;
+  /** 지금 F를 누르면 하는 일: 만난 손님, 살펴보기, 그 자리의 일 차례다 */
+  hint() {
+    const a = this.beside();
+    // 전경 자리에서 여섯 칸 안에 들면 그 장면을 미리 받는다
+    if (VIEW3D_ON && !this.warmed) {
+      const me = this.host.here(), place = places[this.site];
+      if (place && this.actions.some(b => b.event === 0 && Math.max(Math.abs(b.x-me.x),Math.abs(b.y-me.y)) <= 6)) {
+        this.warmed = true;
+        warmPlace(place);
+      }
+    }
+    const met = this.guests?.hint();
+    if (met) return met;
+    if (a && this.peek(a)) return LOOK;
+    const name = a && this.title(a.event);
+    return name ? `${a.verb} · ${name}` : a?.verb;
+  }
+
+  /** 도감 이름, 없으면 첫째 칸. 때와 갈래를 뜻하는 말은 이름이 아니다 */
+  private title(event: number) {
+    const [kind, , name] = this.visit?.events[event] ?? [];
+    return (name ?? (kind && !KINDS.includes(kind) ? kind : '')).replace(/^✎ /,'');
   }
 
   key() {
@@ -612,7 +738,7 @@ export class EventRoom {
       this.host.walk(met);
       return true;
     }
-    const a = this.actions.find(a => at(a,tile)) ?? this.actions.find(a => {
+    const a = this.live.find(a => at(a,tile)) ?? this.live.find(a => {
       const p = center(a);
       const large = a.event === 0;
       return Math.abs(x-p.x) < (large ? 28 : 12) && y > p.y-(large ? 78 : 37) && y < p.y+5;
@@ -637,13 +763,14 @@ export class EventRoom {
 
   private open(a: Action) {
     const v = this.visit, event = a.event;
-    if (this.motion?.isPlaying()) return;
-    if (this.activity) this.clearBurst();
     if (!v || anyModalOpen() || (a.event === 12 && !a.wait && !this.host.mate())) return;
+    this.settle();
+    if (this.activity) this.clearBurst();
     this.host.face(a);
     const hint = this.peek(a);
     if (hint) {
-      if (!a.wait) this.peeked = true;
+      if (a.wait) markPressed(this.pressId(a));
+      else this.peeked = true;
       this.host.tell(hint);
       return;
     }
@@ -659,6 +786,8 @@ export class EventRoom {
         if (!result) return;
         void landmarkBook.load();
         if (this.stopped) return;
+        if (!v.seen.includes(event)) this.fresh = event;
+        this.noted();
         v.seen = result.seen;
         v.guest = result.guest;
         if (v.look?.text !== result.look?.text) this.peeked = false;
@@ -667,20 +796,31 @@ export class EventRoom {
         if (event === 10 || event === 14) this.actions = this.actions.filter(item => item !== a);
         if (event === 4 || event === 10 || event === 14) {
           this.relayout();
-          if (event !== 4 && this.cues[event]) this.flash(a);
+          if (event !== 4) this.flash(a);
         }
       });
     };
     if (event === 4 && v.seen.includes(4)) {
       sound.play('box_open');
       this.flash(a);
+      this.spotlight(a);
+      this.tell(a);
       return;
     }
     if (event === 0 || event === 4 || event === 11) {
-      this.modal = showStage(this.site,event,v,this.host.storage,finish, () => {
+      let done = false;
+      const end = () => { done = true; finish(); };
+      const closed = () => {
+        if (done && !this.stopped) this.tell(a);
         if (!this.stopped && this.pendingSay && this.host.mate()) this.host.say(this.pendingSay);
         this.pendingSay = undefined;
-      });
+      };
+      const stage = () => {
+        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed);
+      };
+      const place = VIEW3D_ON && event === 0 ? places[this.site] : undefined;
+      if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage });
+      else stage();
       return;
     }
     if (event === 7 || event === 8 || event === 9) {
@@ -691,21 +831,27 @@ export class EventRoom {
     if (event === 12) {
       const restore = this.host.pair(a.stand);
       if (restore) this.modal = inRoomTalk(v,this.host.names(),restore,finish);
+      else this.tell(a);
       return;
     }
+    this.tell(a);
     if (event === 10 || event === 14) {
       this.modal = incident(this.site,event,this.cues[event]?.[2] ?? a.verb,i => {
         sound.play(i ? 'strike_wood' : 'switch_on');
         if (!i && this.site === 'wreck' && event === 10)
           this.illuminate(this.actions.find(spot=>spot.event===3) ?? a);
-        else if (!this.cues[event]) this.flash(a);
+        this.spotlight(a);
         finish();
       });
       return;
     }
+    this.spotlight(a);
     if (event === 5 || event === 6 || event === 13) {
+      // 이미 켜 둔 것도 다시 번진다
+      const again = this.effect?.event === event ? [this.wash,this.plankton].filter(o => !!o) : [];
       this.effect = a;
       this.relayout();
+      for (const o of again) this.host.scene.tweens.add({targets:o.setAlpha(0),alpha:1,duration:900});
       if (this.cues[event]) {
         this.object(a,true);
         const p = center(a);
@@ -728,6 +874,7 @@ export class EventRoom {
     const rocking = this.site === 'wreck' && event === 1;
     if (rocking) this.host.nap(a);
     const pieces = this.host.art(a);
+    this.rest = pieces.map(o => [o,o.x,o.y]);
     if (pieces.length) this.motion = this.host.scene.tweens.add({
       targets: pieces, ...(rocking ? {x:'+=2'} : {y:'-=2'}),
       duration: rocking ? 420 : 240, yoyo: true, repeat: 1, ease: 'Sine.easeInOut',

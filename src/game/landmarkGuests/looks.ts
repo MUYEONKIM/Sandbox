@@ -1,74 +1,70 @@
-import type Phaser from 'phaser';
-import { tileCenter } from '../../iso';
 import type { Signs } from '../../net/landmarkEvents';
-import { ICONS, iconSheet, iconsUrl, sparkle } from '../landmarkEvents/icons';
+import { markPressed, type Press } from '../pressMarks';
 
 type Tile = { x: number; y: number };
 type Look = NonNullable<Signs['looks']>[number];
 
 interface Host {
-  scene: Phaser.Scene;
+  map: string;
+  here(): Tile;
+  walk(tile: Tile): void;
   lift(x: number, y: number): number;
-  /** 밤 막과 건물보다 위: 어둡거나 화면을 돌려도 찾을 수 있다 */
-  depth: number;
   tell(text: string): void;
 }
 
-/** 랜드마크의 손님: 건물 앞의 살펴보기. 한 번 살펴본 자리는 떠났다 올 때까지 그 자리의 원래 일(문)로 비켜 준다 */
+/** 랜드마크의 손님: 건물 앞의 살펴보기. 이 맵에 들어와 한 번 살펴본 자리는 원래 일(문)로 비켜 준다. 다시 보려면 느낌표를 누른다 */
 export class GuestLooks {
-  private marks: Phaser.GameObjects.Image[] = [];
-  private peeked?: Look;
-  private stopped = false;
+  private readonly peeked = new Set<Look>();
+  private goal?: Look;
 
-  /** bare: 신호가 없어 옅은 반짝임을 둘 자리 */
-  constructor(private readonly host: Host, private readonly looks: readonly Look[], private readonly bare: readonly Tile[]) {
-    if (bare.length) void this.load();
+  constructor(private readonly host: Host, private readonly looks: readonly Look[]) {}
+
+  private near(look: Look, tile: Tile) {
+    return Math.max(Math.abs(look.x - tile.x), Math.abs(look.y - tile.y)) <= 1;
   }
 
-  private async load() {
-    const { scene } = this.host;
-    if (!scene.textures.exists(ICONS)) {
-      const image = new Image();
-      image.src = iconsUrl();
-      if (!(await image.decode().then(() => true, () => false)) || this.stopped) return;
-      iconSheet(scene, image);
-    }
-    this.relayout();
-  }
-
-  relayout() {
-    const { scene, lift, depth } = this.host;
-    for (const mark of this.marks) mark.destroy();
-    this.marks = scene.textures.exists(ICONS) ? this.bare.map(({ x, y }) => {
-      const at = tileCenter(x, y);
-      return sparkle(scene, at.x, at.y - lift(x, y), depth, true);
-    }) : [];
-  }
-
-  private near(tile: Tile) {
-    return this.looks.find((l) => Math.max(Math.abs(l.x - tile.x), Math.abs(l.y - tile.y)) <= 1);
+  private fresh(tile: Tile) {
+    return this.looks.find((look) => !this.peeked.has(look) && this.near(look, tile));
   }
 
   hint(tile: Tile) {
-    const look = this.near(tile);
-    return look && look !== this.peeked ? '살펴보기' : undefined;
+    return this.fresh(tile) && '살펴보기';
   }
 
   key(tile: Tile) {
-    const look = this.near(tile);
-    if (!look || look === this.peeked) return false;
-    this.peeked = look;
+    const look = this.fresh(tile);
+    if (look) this.tell(look);
+    return !!look;
+  }
+
+  private tell(look: Look) {
+    this.peeked.add(look);
+    markPressed(this.id(look));
     this.host.tell(look.text);
-    return true;
   }
 
-  step(tile: Tile) {
-    if (this.peeked && this.near(tile) !== this.peeked) this.peeked = undefined;
+  private id({ x, y }: Look) {
+    return `${this.host.map}:look:${x},${y}`;
   }
 
-  leave() {
-    this.stopped = true;
-    for (const mark of this.marks) mark.destroy();
-    this.marks = [];
+  presses(): Press[] {
+    return this.looks.map((look) => ({
+      id: this.id(look),
+      // 문을 누르는 자리와 겹치지 않게 문의 반대쪽 칸에 세운다(문은 모두 y가 작은 쪽에 있다)
+      x: look.x,
+      y: look.y + 1,
+      lift: this.host.lift(look.x, look.y + 1) + 14,
+      press: () => {
+        if (this.near(look, this.host.here())) return this.tell(look);
+        this.goal = look;
+        this.host.walk(look);
+      },
+    }));
+  }
+
+  arrived(tile: Tile) {
+    const { goal } = this;
+    this.goal = undefined;
+    if (goal && this.near(goal, tile)) this.tell(goal);
   }
 }

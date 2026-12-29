@@ -25,7 +25,7 @@ export interface Visit {
   look?: { at: number; text: string };
   seen: number[];
   allowed: number[];
-  events: [string, string][];
+  events: [string, string, string?][];
   day: string;
   visitor: string;
   name: string;
@@ -41,11 +41,13 @@ interface Page {
 
 export const landmarkBook = {
   pages: [] as Page[],
+  loaded: false,
   changed: new Set<() => void>(),
   async load() {
     const { data, error } = await supabase.rpc('landmark_book');
     if (error || !Array.isArray(data)) return;
     this.pages = data;
+    this.loaded = true;
     for (const paint of this.changed) paint();
   },
   owns(id: string) {

@@ -87,11 +87,10 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   riverbridge: [spot('angler', 22, 13, '+x', [2, 3, 4, 3], 320, { roam: [[21, 13], [23, 13]] })],
   cityriver: [spot('walker', 16, 23, '+y', [2, 3, 4, 3], 260, { roam: [[20, 22], [12, 22], [14, 20], [16, 19]] })],
   citydown: [
-    spot('shoeshiner', 22, 13, '+y', [2, 3, 4, 3], 220, { pace: [[23, 12], [23, 14]] }),
-    spot('florist', 32, 11, '+y', [2, 3, 4, 3], 260, { roam: [[33, 10]] }),
+    spot('shoeshiner', 53, 51, '+y', [2, 3, 4, 3], 220, { pace: [[54, 52], [53, 53]] }),
+    spot('florist', 74, 64, '+y', [2, 3, 4, 3], 260, { roam: [[73, 65], [73, 66]] }),
+    spot('busker', 56, 66, '+y', [2, 3, 4, 3], 240, { roam: [[57, 65], [57, 66]] }),
   ],
-  downshops: [spot('busker', 28, 20, '+y', [2, 3, 4, 3], 240, { roam: [[27, 20], [27, 21]] })],
-  downplaza: [spot('balloonseller', 20, 19, '+y', [2, 3, 4, 3], 300, { roam: [[20, 17], [21, 19], [22, 19]] })],
   // 2026-12-25 도시 3단계의 사람들. 바깥 자리는 2단계처럼 서버 금지 칸으로 막아 둔 칸이다.
   // 포장마차 주인은 두 채 사이(31, 16)에 서서 둘을 함께 본다(2026-12-26)
   citymarket: [
@@ -103,8 +102,12 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   mk_pantry: [room('pantrykeeper', 7, 2, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 3 } })],
   mk_pottery: [room('potter', 7, 3, '+y', [2, 3, 4, 3], 280, { stand: { x: 7, y: 4 } })],
   // 솜사탕 장수는 솜사탕 수레(5~6, 9)의 앞 왼쪽에 선다. 수레 바로 앞 칸은 비워 둔다(2026-12-26)
-  fairround: [spot('carouselkeeper', 15, 18, '+y', [2, 3, 4, 3], 260, { pace: [[16, 18], [16, 19]] }), spot('cottoncandy', 3, 10, '+y', [2, 3, 4, 3], 300, { pace: [[3, 9], [4, 12]] })],
-  fairwheel: [spot('wheelkeeper', 17, 9, '+y', [2, 3, 4, 3], 280, { roam: [[17, 11]] })],
+  fairgate: [
+    spot('carouselkeeper', 30, 80, '+y', [2, 3, 4, 3], 260, { pace: [[31, 80], [31, 81]] }),
+    spot('cottoncandy', 24, 63, '+y', [2, 3, 4, 3], 300, { pace: [[24, 62], [23, 63]] }),
+    spot('wheelkeeper', 78, 15, '+y', [2, 3, 4, 3], 280, { roam: [[79, 15]] }),
+    spot('balloonseller', 54, 93, '+y', [2, 3, 4, 3], 300, { roam: [[54, 94], [55, 93]] }),
+  ],
   fair_snack: [room('fairsnack', 7, 0, '+y', [2, 3, 4, 3], 240, { stand: { x: 7, y: 2 } })],
   fair_ticket: [room('fairticket', 8, 1, '+y', [2, 3, 4, 3], 280, { stand: { x: 8, y: 2 } })],
   arts_library: [room('citylibrarian', 18, 3, '+x', [2, 3, 4, 3], 300, { stand: { x: 20, y: 4 } })],

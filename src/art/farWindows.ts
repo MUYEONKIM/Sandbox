@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { hasSprite, sprite, type SpriteName } from './sprites';
+import { hasSprite, sprite, spritePixels, type SpriteName } from './sprites';
 import { hash2 } from './pixels';
 
 /**
@@ -197,4 +197,46 @@ export function ensureFarLit(scene: Phaser.Scene) {
     x0 += sizes[n].width + 1;
   });
   texture.refresh();
+}
+
+const found = new Map<SpriteName, readonly (readonly number[])[]>();
+/**
+ * 창이 이미 노랗게 그려진 집과 등(번화가 울타리 밖, game/townEdge.ts)의 창 자리를 그림에서 찾는다. 이어진 노란 픽셀 한 덩이가 창 하나이고, 값은 그림의 픽셀 번호(x + y × 너비)들이다.
+ * 집은 지붕 끝의 금빛 장식(위 육분의 일)과 너무 작거나 긴 덩이를 뺀다.
+ */
+export function townWindows(name: SpriteName, lamp: boolean) {
+  const had = found.get(name);
+  if (had) return had;
+  const { width, height, data } = spritePixels(name);
+  const seen = new Uint8Array(width * height);
+  const warm = (k: number) => {
+    const i = k * 4;
+    return data[i + 3] > 127 && data[i] > 200 && data[i + 1] > 140 && data[i + 2] < 150 && data[i] - data[i + 2] > 90 && data[i + 1] - data[i + 2] > 45;
+  };
+  const out: number[][] = [];
+  for (let k = lamp ? 0 : width * Math.floor(height / 6); k < seen.length; k++) {
+    if (seen[k] || !warm(k)) continue;
+    const part = [k];
+    seen[k] = 1;
+    let [x0, x1, y1] = [k % width, k % width, 0];
+    for (let i = 0; i < part.length; i++) {
+      const x = part[i] % width;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, Math.floor(part[i] / width));
+      for (let b = -1; b <= 1; b++) {
+        for (let a = -1; a <= 1; a++) {
+          const n = part[i] + a + b * width;
+          if (x + a < 0 || x + a >= width || n < 0 || n >= seen.length || seen[n] || !warm(n)) continue;
+          seen[n] = 1;
+          part.push(n);
+        }
+      }
+    }
+    const wide = x1 - x0 + 1;
+    const tall = y1 - Math.floor(k / width) + 1;
+    if (part.length >= (lamp ? 4 : 10) && wide <= 26 && tall <= 26 && part.length >= wide * tall * 0.3) out.push(part);
+  }
+  found.set(name, out);
+  return out;
 }

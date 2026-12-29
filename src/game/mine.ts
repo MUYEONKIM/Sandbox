@@ -11,6 +11,7 @@ import { openMineShop } from '../ui/mineShop';
 import type { MonsterKind } from './dungeon';
 import { dressing, paintCracks, paintDeep, paintMineGround, toneOf, wallKind, type PropKind } from './mineLook';
 import { MonsterField } from './monsters';
+import { markPressed, type Press } from './pressMarks';
 import { Terrain } from './map';
 
 /**
@@ -668,6 +669,13 @@ export class Mine {
     return this.near() ? '캐기' : '';
   }
 
+  /** 느낌표를 붙일 곳(pressMarks.ts): 채석장의 굴 입구 */
+  presses(): Press[] {
+    if (this.hooks.mapId() !== 'quarry') return [];
+    const [a, b] = MINE_DOOR;
+    return [{ id: 'quarry:mine', x: (a.x + b.x) / 2, y: a.y, lift: 54, press: () => void this.tap(a, NaN, NaN) }];
+  }
+
   /** F: 채석장 입구 앞이면 들어가고, 광산 안이면 수직갱·모닥불·바위 차례로 받는다. 받았으면 true */
   key() {
     if (this.hooks.mapId() === 'quarry') {
@@ -902,6 +910,7 @@ export class Mine {
   /** 입구 앞에서 F: 남은 판이 있거나 승강기가 없으면 바로 들어가고, 승강기가 열려 있으면 층을 고른다 */
   private async atDoor() {
     if (this.moving) return;
+    markPressed('quarry:mine');
     this.state = (await mineState()) ?? this.state;
     const state = this.state;
     if (!state) {
