@@ -346,7 +346,7 @@
   cursor: pointer;
 }
 
-/* 맨 아래 줄: 조작 방식 */
+/* 맨 아래 두 줄: 조작 방식, 화면 크기 */
 #hud .pm-control {
   display: flex;
   align-items: center;
@@ -368,6 +368,11 @@
   text-shadow: var(--thick);
   white-space: nowrap;
   cursor: pointer;
+}
+
+#hud .pm-zoom {
+  width: 56px;
+  font: var(--t-title);
 }
 
 #hud .pm-count {

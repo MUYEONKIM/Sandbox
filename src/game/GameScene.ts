@@ -946,8 +946,6 @@ const MATE_TALK_TILES = 3;
 const LONG_PRESS_MS = 450;
 /** 길게 누르는 동안 손가락이 이만큼(화면 px) 넘게 움직이면 길게 누르기로 보지 않는다. */
 const PRESS_SLOP_PX = 12;
-/** 두 손가락 사이가 이만큼 배로 벌어지거나 좁아질 때마다 배율을 한 단계 바꾼다(에이전트가 정함). */
-const PINCH_STEP = 1.25;
 const RESPAWN_RETRY_MS = 1000;
 
 interface PortalSprite {
@@ -1690,8 +1688,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private press: { pointer: Phaser.Input.Pointer; x: number; y: number; wx: number; wy: number; at: number; checked: boolean } | null = null;
   /** 휴대폰에서 자원을 눌러 걸어가는 중이면 그 자원 칸. 닿으면 일을 시작한다. */
   private workGoal: Tile | null = null;
-  /** 두 손가락으로 화면을 확대·축소하는 중이면 기준 거리(화면 px), 아니면 null */
-  private pinch: number | null = null;
 
   /** 던전 몬스터와 작업장 몬스터(2026-11-29). 둘 다 아니면 null */
   private monsters: MonsterField | null = null;
@@ -2172,12 +2168,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
       if (dy !== 0) this.stepZoom(dy > 0 ? -1 : 1);
     });
-    // 휴대폰은 두 손가락을 벌리거나 모아 같은 단계로 바꾼다(2026-11-18 휴대폰 고치기, 에이전트가 정함). 두 번째 손가락을 받으려고 터치 하나를 더 둔다.
+    // 당겨 걸으며 다른 손가락으로 치거나 누를 수 있게 터치 하나를 더 받는다. 두 손가락으로 화면을 키우고 줄이지는 않는다(2026-12-30, ui/zoomLock.ts).
     this.input.addPointer(1);
     this.forge.onOre = () => void this.mine.openShop();
     if (TOUCH) this.keys.stick = this.stick = new Stick(document.getElementById('hud')!);
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      this.updatePinch();
       if (this.pulling && pointer.wasTouch) this.touchMove(pointer);
     });
 
@@ -6375,14 +6370,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private touchDown(pointer: Phaser.Input.Pointer) {
     const { pointer1, pointer2 } = this.input;
     const stick = this.pulling ? this.stick : null;
-    // 당기기: 먼저 댄 손가락이 당기거나 공격하거나 캐는 중이면 둘째 손가락은 따로 일하고, 가만히 있으면 확대·축소다.
+    // 당기기: 먼저 댄 손가락이 당기거나 공격하거나 캐는 중이면 둘째 손가락은 따로 일하고, 가만히 있으면 둘 다 아무 일도 하지 않는다.
     const first = this.press?.pointer;
     if (pointer1.isDown && pointer2.isDown && (!stick || (first && first !== pointer && stick.rests(first)))) {
-      // 두 손가락: 화면 확대·축소만 한다. 누르기와 연사는 멈춘다.
+      // 두 손가락: 누르기와 연사를 멈춘다.
       this.press = null;
       this.firing = null;
       stick?.drop();
-      this.pinch = Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y);
       return;
     }
     const w = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -6408,7 +6402,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private touchUp(pointer: Phaser.Input.Pointer) {
-    this.pinch = null;
     const press = this.press;
     if (press?.pointer !== pointer) return;
     this.press = null;
@@ -6444,20 +6437,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else stick.drop();
   }
 
-  /** 두 손가락 사이가 처음보다 PINCH_STEP배 넘게 벌어지거나 좁아지면 배율을 한 단계 바꾸고 그 거리를 새 기준으로 삼는다. */
-  private updatePinch() {
-    if (this.pinch === null) return;
-    const { pointer1, pointer2 } = this.input;
-    if (!pointer1.isDown || !pointer2.isDown) {
-      this.pinch = null;
-      return;
-    }
-    const distance = Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y);
-    const ratio = distance / Math.max(1, this.pinch);
-    if (ratio < PINCH_STEP && ratio > 1 / PINCH_STEP) return;
-    if (this.stepZoom(ratio > 1 ? 1 : -1)) this.pinch = distance;
-  }
-
   /** 이 맵의 카메라 범위(화면이 더 넓으면 fitMapBounds가 가운데를 맞춰 넓힘) */
   private readonly mapBounds = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -6479,14 +6458,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     cam.setBounds(b.x + (b.width - width) / 2, b.y + (b.height - height) / 2, width, height);
   }
 
-  /** 화면 배율을 정해 둔 단계(ZOOM_LEVELS)로 한 칸 올리거나(1) 내린다(-1). 도트가 뭉개지지 않게 단계로만 바꾸고 이 브라우저에 기억한다. 바꿀 차례였으면 true */
-  private stepZoom(step: 1 | -1) {
-    if (performance.now() < this.nextZoomAt) return false;
+  /** 화면 배율을 정해 둔 단계(ZOOM_LEVELS)로 한 칸 올리거나(1) 내린다(-1). 도트가 뭉개지지 않게 단계로만 바꾸고 이 브라우저에 기억한다. */
+  stepZoom(step: 1 | -1) {
+    if (performance.now() < this.nextZoomAt) return;
     this.nextZoomAt = performance.now() + ZOOM_STEP_MS;
     const cam = this.cameras.main;
     const at = ZOOM_LEVELS.indexOf(nearestZoom(cam.zoom));
     const next = ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, at + step))];
-    if (next === cam.zoom) return true;
+    if (next === cam.zoom) return;
     cam.setZoom(next);
     this.fitMapBounds();
     this.applyBackdropFilter();
@@ -6495,7 +6474,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     } catch {
       // 저장하지 못해도 지금 화면에서는 바뀐다.
     }
-    return true;
+  }
+
+  /** 지금 배율에서 더 키우거나(1) 줄일(-1) 단계가 남았는지 */
+  canZoom(step: 1 | -1) {
+    return ZOOM_LEVELS[ZOOM_LEVELS.indexOf(nearestZoom(this.cameras.main.zoom)) + step] !== undefined;
   }
 
   /** 휴대폰에서 블록을 오래 누르면(손가락을 거의 움직이지 않고 LONG_PRESS_MS) 우클릭처럼 회수한다. 회수할 것이 없으면 손을 뗄 때 누르기로 친다. */
