@@ -1547,6 +1547,23 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       // 물띠는 제 몸 바로 앞이라 앞에 선 적은 덮지 않는다
       if (wets0[i]) $('.shore', foes[i]).style.zIndex = $('.art', foes[i]).style.zIndex;
     });
+    // 낮은 화면에서 나는 적들이 같은 높이에 모이면 몸은 그대로 두고 이름과 체력만 벌린다.
+    if (sky && foes.length > 1) {
+      const labels = foes.map((b) => ({
+        base: $('.base', b),
+        x: parseFloat(b.style.left) + parseFloat($('.art', b).style.width) / 2,
+        y: parseFloat(b.style.bottom),
+      })).sort((a, b) => a.x - b.x);
+      const gap = Math.min(W / labels.length, tall ? 148 : 140);
+      const tight = (tall || all <= 500) && labels.some((a, i) => i > 0 && a.x - labels[i - 1].x < gap && Math.abs(a.y - labels[i - 1].y) < 48);
+      const half = (gap * labels.length) / 2;
+      const mid = Math.max(half, Math.min(W - half, (labels[0].x + labels[labels.length - 1].x) / 2));
+      labels.forEach(({ base, x }, i) => {
+        base.style.marginLeft = tight ? `${Math.round(mid - half + gap * (i + 0.5) - x)}px` : '';
+        base.style.maxWidth = tight ? `${Math.floor(gap) - 8}px` : '';
+        $('b', base).style.fontSize = tight && gap < 116 ? '17px' : '';
+      });
+    }
     // 좁은 화면에서 둘이 함께 엎드리면 뒤의 이름이 앞의 몸에 묻힌다: 뒤의 몸은 떠 있던 발 높이까지만 올려 눕힌다
     const z = (i: number) => +$('.art', foes[i]).style.zIndex;
     foes.forEach((b, i) => {

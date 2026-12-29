@@ -175,6 +175,7 @@ export class RunTrip {
   /** 화면이 할 일 쪽으로 기운 정도(0~1)와 마지막으로 준 값 */
   private lean = 0;
   private leanTo = { x: 0, y: 0 };
+  private lordTurn: { x: number; y: number; at: number } | null = null;
   /** 지금 보는 할 일의 자리(칸, 소수). 할 일이 바뀌면 천천히 옮겨 간다 */
   private aim = { x: 0, y: 0 };
   private leaned = '0,0';
@@ -444,6 +445,7 @@ export class RunTrip {
     this.open = null;
     this.cell?.destroy();
     this.cell = null;
+    this.lordTurn = null;
     if (this.doors) this.host.widen(null);
     this.doors?.destroy();
     this.doors = null;
@@ -513,9 +515,13 @@ export class RunTrip {
     const { host } = this;
     const passed = Math.min(100, now - this.lastAt);
     this.lastAt = now;
-    // 문이 서 있으면 돌린 뒤 보던 자리에서부터 문들로 옮겨 간다.
-    const from = host.held() && this.doors && !this.cell?.focus ? host.letGo() : null;
+    // 돌린 뒤 문들이나 군주가 화면 밖에 남지 않게 보던 자리에서부터 옮겨 간다.
+    const goal = this.cell?.focus;
+    const doors = goal ? null : this.doors;
+    const tag = goal && this.cell?.kind === 'boss' && this.spot && this.mobs?.nameTag(this.spot);
+    const from = host.held() && (doors || tag) ? host.letGo() : null;
     if (from) {
+      if (tag) this.lordTurn = { ...from, at: now };
       this.lean = 1;
       this.leanTo = from;
       this.leaned = '';
@@ -526,8 +532,6 @@ export class RunTrip {
       this.leaned = '0,0';
       return;
     }
-    const goal = this.cell?.focus;
-    const doors = goal ? null : this.doors;
     if (doors) this.frameDoors(doors, passed);
     else if (goal) {
       const cam = host.scene.cameras.main;
@@ -543,6 +547,7 @@ export class RunTrip {
         return lean + (v - lean) * gaze;
       };
       this.leanTo = { x: most(b.x - a.x, (cam.width / cam.zoom) * LEAN_MAX.x), y: most(b.y - a.y, (cam.height / cam.zoom) * LEAN_MAX.y) };
+      if (tag) this.frameLord(tag, cam, now);
     }
     const to = goal || doors ? 1 : 0;
     if (this.lean !== to) this.lean = to > this.lean ? Math.min(1, this.lean + passed / LEAN_MS) : Math.max(0, this.lean - passed / LEAN_MS);
@@ -552,6 +557,27 @@ export class RunTrip {
     if (this.leaned === `${x},${y}`) return;
     this.leaned = `${x},${y}`;
     host.look(x, y);
+  }
+
+  /** 위 단추와 알림, 좁은 화면에서는 일행의 체력과 물건 아래에 군주의 머리와 이름을 담는다. */
+  private frameLord(tag: Phaser.GameObjects.Image, cam: Phaser.Cameras.Scene2D.Camera, now: number) {
+    const { width, height, zoom } = cam;
+    const { focus } = this.host.self();
+    const top = width <= 620 ? 160 + Math.ceil((this.run?.bag.length ?? 0) / 3) * 24 : 108;
+    // 이름표는 배율에 관계없이 같은 크기다. 내가 선 자리 아래도 100px은 남긴다.
+    const y = tag.y - focus.y + (height / 2 - top - tag.height) / zoom;
+    this.leanTo.y = Math.min(this.leanTo.y, Math.max(y, (100 - height / 2) / zoom));
+    if (this.lordTurn) {
+      const left = Math.max(0, 1 - (now - this.lordTurn.at) / AIM_MS) ** 2;
+      this.leanTo.x += (this.lordTurn.x - this.leanTo.x) * left;
+      this.leanTo.y += (this.lordTurn.y - this.leanTo.y) * left;
+      if (!left) this.lordTurn = null;
+    }
+    // 양옆이 모자랄 때는 내 이름까지 밀어내지 않게 군주 이름표만 안으로 당긴다.
+    const mid = width / 2 + (tag.x - focus.x - this.leanTo.x) * zoom;
+    const half = tag.width / 2;
+    const origin = half + Math.round(Math.min(mid - half - 4, 0) + Math.max(mid + half + 4 - width, 0));
+    if (tag.displayOriginX !== origin) tag.setDisplayOrigin(origin, tag.height);
   }
 
   /** 문들이 한 화면에 들지 않으면(세로로 든 휴대폰의 셋) 배율을 한 단계 내린다 */

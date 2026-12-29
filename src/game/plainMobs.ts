@@ -1587,6 +1587,11 @@ export class PlainMobs {
     });
   }
 
+  /** 화면에 군주를 담을 때 쓰는 이름표. 발밑 높이와 떠 있는 높이가 이미 들어 있다. */
+  nameTag(spot: SpotKey) {
+    return this.all.get(spot)?.tag;
+  }
+
   /** 서 있는 몬스터들 */
   get list(): readonly PlainMob[] {
     return [...this.all.values()];
