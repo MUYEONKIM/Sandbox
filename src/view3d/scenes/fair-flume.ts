@@ -1,0 +1,111 @@
+import {CatmullRomCurve3,PlaneGeometry,Vector3 as V,type ShaderMaterial} from 'three';
+import {cream,iron,gold,tau} from '../kit/model';
+import type { Kit } from '../viewer';
+import {chassis,onboard} from './midway';
+import { loadParts, paintwork } from './paintwork';
+export const load=loadParts('flume','ride-detail');
+export const view='ride';
+const path=new CatmullRomCurve3([
+  [0,.27,1.12],[-1.91,.3,1.06],[-2.61,1.54,.43],[-2.54,3.21,-.52],
+  [-1.99,3.66,-.91],[-1.31,3.46,-.98],[-.15,2.18,-.98],[1.22,.66,-.98],
+  [2.04,.28,-.88],[2.68,.27,-.31],[2.56,.27,.62],[1.79,.27,1.08],
+].map(p=>new V(...p)),true);
+const up=new V(0,1,0);
+const banks=(u:number)=>path.getTangent(u).cross(up).normalize();
+export function make(material:ShaderMaterial){
+  const {model:m,back,front,moving,seat}=chassis(material);
+  const art=paintwork(material,'flume');
+  const trim=paintwork(material,'ride-detail');
+  m.box(0x307b87,0,.11,0,6.98,.2,3.97);
+  for(let j=0;j<2;j++)trim.panel(back,4,3.46*j-1.73,.237,0,3.46,3.96,0,-Math.PI/2);
+  for(let j=0;j<12;j++){
+    const x=j*.56-3.09,h=1+1.22*(1+Math.cos(.42*j));
+    trim.panel(back,1,x,h*.77,-2.12,h*.88,h*1.54,-Math.PI/4);
+    trim.panel(back,1,x,h*.71,-2.16,h*.77,h*1.42,Math.PI/4);
+    art.panel(back,3,x,.36,-1.83,.68,.66);
+    if(j%4===0)art.panel(back,4,x,.33,-1.79,.31,.6);
+  }
+  for(const sign of [-1,1]){
+    for(let j=0;j<7;j++){
+      const h=1.82+.85*Math.cos(j*1.91),z=1.61-j*.55;
+      art.panel(back,3,sign*3.46,.47,z,.65,.79,Math.PI/2);
+      trim.panel(back,1,sign*3.48,.75+h/2,z,h*.86,h,Math.PI/2);
+    }
+  }
+  for(let j=0;j<10;j++){
+    const x=j*.69-3.12,h=.65+(1+Math.sin(j*2.32))*.47;
+    art.panel(back,3,x,.42,1.965,.71,.44);
+    trim.panel(back,1,x,.56+h/2,2.04,1.18,h,Math.PI/4);
+  }
+  art.panel(back,5,-1.8,1.51,-.33,2.12,2.51);
+  const segments=144;
+  const bed=new PlaneGeometry(1,1,1,segments);
+  const edge=(u:number,d:number,h:number)=>path.getPoint(u).addScaledVector(banks(u),d).addScaledVector(up,h);
+  for(let i=0;i<=segments;i++){
+    const u=i/segments,v=(i+1)/segments;
+    for(let j=0;j<2;j++){
+      const side=j*2-1;
+      const p=edge(u,side*.497,0);
+      bed.attributes.position.setXYZ(i*2+j,p.x,p.y,p.z);
+      bed.attributes.uv.setXY(i*2+j,j,12*u);
+      if(i===segments||u>.642&&u<.903)continue;
+      const a=edge(u,side*.527,.037),b=edge(v,side*.527,.037);
+      m.beam(0x744428,a,b,.16);
+      m.beam(0x984827,edge(u,side*.54,.146),edge(v,side*.54,.146),.115);
+      m.beam(0xc68a43,edge(u,side*.54,.222),edge(v,side*.54,.222),.067);
+      if(i%4===0){
+        const post=edge(u,side*.54,.16);
+        m.post(0x813821,post.x,post.y,post.z,.104,.44);
+        m.ball(gold,post.x,post.y+.242,post.z,.119,true);
+      }
+    }
+    if(i%8===0&&i<segments){
+      const a=path.getPoint(u);
+      m.post(iron,a.x,a.y*.5,a.z,.145,a.y);
+    }
+  }
+  const stream=trim.effect(back,3,bed,true);
+  const spray=Array.from({length:3},()=>trim.effect(moving,2,new PlaneGeometry(1,1)));
+  trim.finish();
+  back.add(m.group());
+  art.vessel(moving,0,0,.18,0,[[.1,0],[.36,.13],[.42,.36]]);
+  for(const sign of [-1,1]){
+    const x=.359*sign;
+    m.box(0x764528,x,.46,0,.109,.41,1.44,0,false,'wood');
+    art.panel(moving,0,x,.676,0,.151,1.55,0,-Math.PI/2);
+    for(const normal of [-1,1])art.panel(moving,0,x+normal*.06,.46,0,1.55,.42,Math.PI/2);
+    art.panel(moving,1,0,.47,sign*.746,.83,.55);
+  }
+  m.box(0x953a23,0,.436,.46,.63,.18,.249);
+  for(const sign of [-1,1]){
+    m.box(gold,sign*.359,.683,-.46,.167,.026,.045);
+    m.box(gold,sign*.359,.683,.46,.167,.026,.045);
+  }
+  m.box(cream,0,.41,-.651,.83,.26,.13,0,false,'wood');
+  art.panel(moving,0,0,.41,-.578,.81,.31);
+  art.panel(moving,0,0,.549,-.657,.81,.19,0,-Math.PI/2);
+  art.panel(moving,2,0,.613,-.566,.44,.35);
+  art.finish();
+  moving.add(m.group());
+  moving.scale.setScalar(.68);
+  seat.position.set(0,1.34,.32);
+  return {back,front,moving,seat,motion:(t:number)=>t*tau,
+    frame(a:number){
+      const t=a/tau;
+      const u=t<.5?t*2/3:t<.63?1/3+((t-.5)/.13)**1.6/3:2/3+(t-.63)/1.11;
+      stream.material.uniforms.phase.value=t*43;
+      seat.rotation.x=-.15+.17*Math.exp(-(((u-.52)*8)**2));
+      moving.position.copy(path.getPoint(u));
+      const tangent=path.getTangent(u);
+      moving.rotation.set(Math.asin(tangent.y),Math.atan2(-tangent.x,-tangent.z),0,'YXZ');
+      spray.forEach((mesh,i)=>{
+        const life=Math.max(0,Math.min(1,(t-.614-i*.004)/.032));
+        const strength=Math.sin(Math.PI*life);
+        mesh.position.set((i-1)*(.54+.36*life),.48+.75*strength,-.86-.32*life);
+        mesh.scale.set(1.13+life,.34+strength*.84,1);
+        mesh.material.uniforms.alpha.value=strength*(i===1?.59:.91);
+        mesh.visible=strength>.005;
+      });
+    }};
+}
+export const build=(kit:Kit)=>onboard(kit,'flume',make);

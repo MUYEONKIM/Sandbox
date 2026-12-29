@@ -5,7 +5,7 @@ import { gridToWorld, depthOf, viewDir, viewTurn } from '../../iso';
 import { landmarkBook, landmarkVisit, type Visit } from '../../net/landmarkEvents';
 import { SOUVENIR_SHEET, souvenirFrame } from '../../souvenirDecor';
 import { sound } from '../../sound/engine';
-import { anyModalOpen, type Modal } from '../../ui/modal';
+import { anyModalOpen, Modal } from '../../ui/modal';
 import { tellTale, type Tale } from '../../ui/tale';
 import { bitmapFlipWorks } from '../adventureBackdrop';
 import { ROOM_AT } from '../cityRooms';
@@ -604,8 +604,17 @@ export class EventRoom {
     return this.live.find(a => at(a.stand,me)) ?? this.live.find(a => near(me,a));
   }
 
+  closeView() {
+    if (this.map === 'sky_dome') this.modal?.close();
+  }
+
+  private warmed = false;
   hint() {
     const a = this.beside();
+    if (import.meta.env.DEV && !this.warmed && this.map === 'sky_dome' && a?.event === 0) {
+      this.warmed = true;
+      void import('../../view3d').then(m => m.preloadView3D('telescope')).catch(() => {});
+    }
     const name = a && this.title(a.event);
     return name ? `${a.verb} · ${name}` : a?.verb;
   }
@@ -679,11 +688,32 @@ export class EventRoom {
     }
     if (event === 0 || event === 4 || event === 11) {
       let done = false;
-      this.modal = showStage(this.site,event,v,this.host.storage,() => { done = true; finish(); }, () => {
+      const end = () => { done = true; finish(); };
+      const closed = () => {
         if (done && !this.stopped) this.tell(a);
         if (!this.stopped && this.pendingSay && this.host.mate()) this.host.say(this.pendingSay);
         this.pendingSay = undefined;
-      });
+      };
+      const stage = () => {
+        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed);
+      };
+      if (import.meta.env.DEV && this.map === 'sky_dome' && event === 0) {
+        const root = document.getElementById('hud')!;
+        const modal = this.modal = new Modal(root,'lm-telescope','','paper');
+        modal.box.parentElement!.hidden = true;
+        void import('../../view3d').then(({openView3D, daylight}) => {
+          if (!modal.isOpen) return;
+          let recorded = false;
+          const view = openView3D({
+            root, id: 'telescope', since: performance.now(), ms: Infinity, ...daylight(),
+            cover: on => this.host.scene.cameras.main.setVisible(!on),
+            ready: () => { recorded = true; end(); },
+            onLeave: () => modal.close(),
+            failed: () => { modal.close(); if (!recorded) stage(); },
+          });
+          modal.whenClosed(() => { view.close(); closed(); });
+        }).catch(() => { if (modal.isOpen) { modal.close(); stage(); } });
+      } else stage();
       return;
     }
     if (event === 7 || event === 8 || event === 9) {
