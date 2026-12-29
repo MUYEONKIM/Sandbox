@@ -4605,7 +4605,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (star && fresh && !boss) window.setTimeout(() => !gone() && !hurry && rises(), 640);
   if (scalesNow?.now != null && !(fresh && boss)) cue('trip_scale');
   if (fresh && boss) void arrive();
-  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, clash, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });
+  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, bodies, clash, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });
 
   return {
     size,

@@ -462,6 +462,12 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
         return `<li><b>${move(id).name}</b><span>${all.map((t, i) => `<span>${t}${i < all.length - 1 ? ',' : ''}</span>`).join(' ')}</span></li>`;
       })
       .join('');
+    fitBonds();
+  }
+  /** 특성까지 화면에 다 들어올 때만 함께 쓰는 필살기의 줄을 둔다 */
+  function fitBonds() {
+    const row = screen.querySelector<HTMLElement>('.bonds');
+    if (row) row.hidden = $('.traits').getBoundingClientRect().bottom > innerHeight - 6;
   }
   const line = (id: string, tag = '') => `<span class="ln1">${tag && `<small>${tag}</small>`}<b>${move(id).name}</b>${cost(id)}</span><span class="ws">${words(id)}</span>`;
   function drawBelt() {
@@ -487,6 +493,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     if (open === null) {
       told.innerHTML = `${PLACES.map(({ label }, n) => `<button type="button" class="tell" data-n="${n}" tabindex="-1">${line(h.skills[n], label)}</button>`).join('')}${h.special ? `<div class="tell">${line(h.special, '필살기')}</div>` : ''}${h.pairs?.length ? `<div class="bonds">${h.pairs.map((p) => `<span>${KNOT}${face(p.with)}<b>${p.name}</b></span>`).join('')}</div>` : ''}`;
       for (const b of $$<HTMLButtonElement>('button.tell')) b.onclick = () => unfold(+b.dataset.n!);
+      fitBonds();
       return;
     }
     const at = open;
