@@ -6355,7 +6355,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.clickNpc(wx, wy)) return;
     if (this.clickRanch(wx, wy)) return;
     if (this.tapMob(wx, wy)) return;
-    if (this.clickPet(wx, wy)) return;
+    // 문 앞에 펫이 서 있어도 문이 눌린다(마우스로 누를 때와 같은 차례).
+    if (!this.walkDoors.some((d) => d.contains(wx, wy)) && this.clickPet(wx, wy)) return;
     if (this.clickFriend(wx, wy)) return;
     if (this.tapRoomSwitch(wx, wy)) return;
     const g = this.groundAtPoint(wx, wy);
