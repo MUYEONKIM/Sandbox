@@ -1,4 +1,7 @@
-import { Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 as V } from 'three';
+import {
+  BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry,
+  Points, PointsMaterial, Vector3 as V,
+} from 'three';
 import { SNOW } from '../../game/season';
 import { Model, gold, iron, seed } from '../kit/model';
 import type { Kit } from '../viewer';
@@ -154,6 +157,8 @@ export function build(kit: Kit) {
       }
     }
   }
+  const bulbs: number[] = [];
+  const bulb = (x: number, y: number) => bulbs.push((x / 1088 - 0.5) * 248, (0.5 - y / 622) * 83, 0.1);
   const city = panel(draw(1088, 622, c => {
     c.drawImage(art.image('south'), 0, 0);
     if (kit.night || kit.phase === 'sunset') {
@@ -162,7 +167,9 @@ export function build(kit: Kit) {
       c.fillStyle = placeColor.getStyle();
       c.fillRect(0, 0, 1088, 622);
       c.globalCompositeOperation = 'source-over';
-      windows(c, pixels, seed(1230), !kit.night);
+      windows(c, pixels, seed(1230), !kit.night, (x, y) => {
+        if (x > 150 && x < 938) bulb(x, y);
+      });
       // Light spills through the arched market hall, along its glass roof and avenue.
       c.globalCompositeOperation = 'screen';
       c.fillStyle = kit.night ? '#ffac465c' : '#ffb85432';
@@ -186,6 +193,7 @@ export function build(kit: Kit) {
         c.fillRect(x - 5, 380, 12, 15);
         c.fillStyle = '#ffe688';
         c.fillRect(x - 2, 384, 6, 6);
+        if (x > 150 && x < 938) bulb(x, 387);
       }
     }
     // Trace the skyline of the southern panorama. The sky comes from the shared horizon.
@@ -212,6 +220,12 @@ export function build(kit: Kit) {
   city.renderOrder = -5;
   city.material.depthWrite = false;
   scene.add(city);
+  // Keep the light at each window legible after the distant roofs are minified.
+  if (bulbs.length) {
+    const lights = new BufferGeometry();
+    lights.setAttribute('position', new Float32BufferAttribute(bulbs, 3));
+    city.add(new Points(lights, new PointsMaterial({ color: 0xffd375, size: 0.76 })));
+  }
   place(scene, 'tower', 0, 37, -68, 13, 26);
   const stations = [0, 17, 48, 79, 106];
   for (const s of stations) {

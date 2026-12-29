@@ -1,5 +1,5 @@
 import {
-  Group, Mesh, PlaneGeometry, Raycaster, ShaderMaterial, Vector2,
+  Group, Mesh, PlaneGeometry, ShaderMaterial,
 } from 'three';
 import { iron, gold, Model, tau } from '../kit/model';
 import type { Kit } from '../viewer';
@@ -44,8 +44,12 @@ export function build(kit: Kit) {
       float travel=min(side,end);
       vec2 bank=p.xz-dir*travel;
       float pos=side<end?bank.y:bank.x;
-      float shine=abs(fract((pos+r+fleck*1.6)/6.)-.5);
-      float reflection=(1.-smoothstep(.02,.16,shine))*(1.-smoothstep(8.,19.,travel/max(d,.2)));
+      // At the far bank two or three lamps merge into one softer streak.
+      float farBank=smoothstep(26.,54.,travel+d);
+      float lamp=pos+r+fleck*1.6;
+      float nearGlow=1.-smoothstep(.02,.16,abs(fract(lamp/6.)-.5));
+      float farGlow=1.-smoothstep(.01,.12,abs(fract(lamp/15.)-.5));
+      float reflection=mix(nearGlow,.39*farGlow,farBank)*(1.-smoothstep(8.,19.,travel/max(d,.2)));
       water+=vec3(.98,.58,.23)*reflection*(.14+.86*dusk)*(.45+fleck);
       water*=.57+.43*smoothstep(2.,5.,abs(p.z));
       gl_FragColor=vec4(floor(water*45.)/45.,.79);
@@ -127,33 +131,19 @@ export function build(kit: Kit) {
   bell.name = 'bell';
   panels.push(bell);
   const birds = Array.from({ length: 7 }, () => place(boat, 'birds', 0, 0, 0, 1.39));
-  const canvas = kit.layer.querySelector('canvas')!;
-  const ray = new Raycaster(), pointer = new Vector2();
-  let drag: number | undefined, pull = 0, y = 0, since = 8;
-  function press(e: PointerEvent) {
-    if (drag !== undefined) return;
-    pointer.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
-    ray.setFromCamera(pointer, camera);
-    if (!ray.intersectObject(bell).length) return;
-    e.stopImmediatePropagation();
-    canvas.setPointerCapture(e.pointerId);
-    drag = e.pointerId;
-    y = e.clientY;
-    pull = 0.06;
-    if (since > 0.48) {
-      audio.horn(Math.abs(boat.position.z) < 7);
-      since = 0;
-    }
-  }
-  function move(e: PointerEvent) {
-    if (e.pointerId === drag) pull = Math.max(0.06, Math.min(0.41, (e.clientY - y) * 0.005));
-  }
-  function release(e: PointerEvent) {
-    if (e.pointerId === drag) drag = undefined;
-  }
-  canvas.addEventListener('pointerdown', press, true);
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('lostpointercapture', release);
+  let held = false, pull = 0, since = 8;
+  kit.grab(bell, {
+    start() {
+      held = true;
+      pull = 0.06;
+      if (since > 0.48) {
+        audio.horn(Math.abs(boat.position.z) < 7);
+        since = 0;
+      }
+    },
+    move(_dx, dy) { pull = Math.max(0.06, Math.min(0.41, dy * 0.005)); },
+    end() { held = false; },
+  });
   const base = bell.material.color.clone(), sun = light.uniforms.sun.value.clone();
   return {
     update(_t: number, dt: number) {
@@ -168,7 +158,7 @@ export function build(kit: Kit) {
       camera.position.y = 2.12;
       camera.rotation.set(kit.pitch - 0.108, kit.yaw, 0, 'YXZ');
       rig.position.x = Math.min(1.19, camera.aspect * 0.78);
-      if (drag === undefined) pull *= Math.exp(-dt * 11);
+      if (!held) pull *= Math.exp(-dt * 11);
       bell.position.y = 2.38 - pull;
       bell.rotation.z = 0.025 * Math.sin(time * 2) + Math.sin(since * 12) * 0.37 * Math.exp(-since * 2);
       river.material.uniforms.time.value = time;
@@ -184,9 +174,6 @@ export function build(kit: Kit) {
     },
     pause: audio.stop,
     dispose() {
-      canvas.removeEventListener('pointerdown', press, true);
-      canvas.removeEventListener('pointermove', move);
-      canvas.removeEventListener('lostpointercapture', release);
       audio.stop();
       dispose();
       land.dispose();
