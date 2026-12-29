@@ -98,8 +98,8 @@ export function build(kit: Kit) {
   wake.material.depthWrite = false;
   wake.rotation.x = -Math.PI / 2;
   const helm = new Group();
-  helm.name = 'helm';
   const ride = make(light, helm);
+  helm.name = 'helm';
   scene.add(ride.back, ride.front, ride.moving);
   const ripples = ride.boats.map((_, i) => i ? wake.clone() : wake);
   scene.add(...ripples);
@@ -124,6 +124,8 @@ export function build(kit: Kit) {
       camera.rotation.set(kit.pitch - 0.16, kit.yaw, 0, 'YXZ');
       for (let i = 0; i < ripples.length; i++) {
         const boat = ride.boats[i], ripple = ripples[i];
+        // The park water is at zero. Sink each hull to its waterline after frame() resets it.
+        boat.position.y -= 0.32;
         ripple.position.copy(boat.position).y = 0.022;
         ripple.rotation.z = boat.rotation.y + Math.PI / 2;
         ripple.scale.x = 1 + 0.07 * Math.sin(17 * a + i);
