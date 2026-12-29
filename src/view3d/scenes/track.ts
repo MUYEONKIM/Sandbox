@@ -34,6 +34,10 @@ const frames = points.map((p, i) => {
   timings.push(i ? timings[i-1] + length / N / speed : 0);
   return { p, q, bank, speed, idx };
 });
+const low = points.filter((p, i) => i % 3 === 0 && p.y < 7);
+/** 열차가 키 h, 반지름 r인 것을 스치며 지나가는 자리인가 */
+export const onTrack = (x: number, z: number, r: number, h: number) =>
+  x < 40 && z > 24 && low.some(p => p.y < h + .4 && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r);
 const peak = frames.findIndex(f => f.idx >= 6);
 const duration = timings[N];
 export function pose(u: number, motion = 1) {

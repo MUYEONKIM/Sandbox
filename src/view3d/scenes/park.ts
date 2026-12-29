@@ -1,3 +1,5 @@
+import { fireworks } from './fireworks';
+import { seatmate } from './seatmate';
 import { pose } from './track';
 import { lamps } from './lamps';
 import { scenery } from './scenery';
@@ -119,7 +121,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
     lamp(x,1.26,z,.36);
     m.box(red,x-.6*Math.sin(a),.64,z+.6*Math.cos(a),.15,.22,1.27,-a);
   }
-  const wheelScale=kit.id==='fair-swan'?4.5/12:1;
+  const wheelScale=kit.id==='fair-swan'?5.5/12:1;
   for (const side of [-1,1]){
     m.beam(red,new V(75+side*3*wheelScale,0,13),new V(75,14*wheelScale,13),.55*wheelScale);
   }
@@ -175,8 +177,8 @@ export function park(kit: Kit, material: ShaderMaterial) {
   }
   m.ball(gold,0,0,0,2.6,true);
   const wheel=m.group();
-  // ?? ???? ? ???? ??? ??? ?? ??? ???.
-  for(let j=0;j<16;j++){
+  const cabinCount=12;
+  for(let j=0;j<cabinCount;j++){
     const color=j%2?red:0x11665f;
     m.post(color,0,-.46,0,1.83,.76);
     m.post(gold,0,-.12,0,1.88,.08);
@@ -212,7 +214,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
     m.post(gold,x,3.25,z,.1,6);
     m.beam(cream,new V(0,9,0),new V(x*1.24,6.4,z*1.24),.37);
     lamp(x,6.3,z,.34);
-    if(i%2) for(const y of [1.6,4.5]){
+    if(i%4===2) for(const y of [1.6,4.5]){
       m.box(cream,x,y,z,1.5,.58,.55,a);
       m.ball(cream,x+.65*Math.cos(a),y+.42,z-.65*Math.sin(a),.63);
     }
@@ -233,24 +235,29 @@ export function park(kit: Kit, material: ShaderMaterial) {
   carousel.scale.setScalar(.5);
   carousel.visible=kit.id!=='fair-carousel';
   kit.scene.add(carousel);
+  const show = fireworks(kit);
+  const neighbor = seatmate(kit);
   const wheelLights=glow?lamps(wheel,true):undefined;
   const horseLights=glow?lamps(carousel,true):undefined;
   return { panel:art.panel,dispose: art.dispose, update(time:number) {
+    show?.();
+    neighbor?.();
     wheelLights?.(time);horseLights?.(time);
     art.update(time);
-    wheel.rotation.x=time*tau/120;
+    const clock=kit.start===undefined ? undefined : kit.start+performance.now()-kit.since;
+    wheel.rotation.x=clock===undefined ? time*tau/120 : Math.PI/2-(clock%120000)*tau/120000;
     for(const {obj,base} of rows){
       const matrices=obj.instanceMatrix;
-      for(let i=0;i<16;i++){
-        const a=i*tau/16+wheel.rotation.x;
+      for(let i=0;i<cabinCount;i++){
+        const a=i*tau/cabinCount+wheel.rotation.x;
         const dy=12*Math.cos(a),dz=12*Math.sin(a);
-        for(let j=i*obj.count/16;j<(i+1)*obj.count/16;j++){
+        for(let j=i*obj.count/cabinCount;j<(i+1)*obj.count/cabinCount;j++){
           matrices.array[j*16+13]=base[j*16+13]+dy;
           matrices.array[j*16+14]=base[j*16+14]+dz;
         }
       }
       matrices.needsUpdate=true;
     }
-    carousel.rotation.y=time*tau/60;
+    carousel.rotation.y=clock===undefined ? time*tau/60 : Math.PI/2-(clock%60000)*4*tau/60000;
   }};
 }

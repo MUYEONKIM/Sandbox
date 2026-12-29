@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import type { SpriteName } from '../art/sprites';
-import { depthOf, gridToWorld, viewTurn } from '../iso';
+import { depthOf, gridToWorld, setView, viewTurn } from '../iso';
 import { FairPark } from './fairPark';
 import { FAIR_SHEETS } from './fairSheets';
 import {
-  along, bumpRig, carouselRig, cupsRig, dropRig, flumeRig, shipRig, swanRig, swingRig, trainRig, wheelRig,
-  type Pen, type Point, type Rig,
+  bumpRig, carouselRig, coasterRig, cupsRig, dropRig, flumeRig, shipRig, swanRig, swingRig, trainRig, wheelRig,
+  type Cut, type Pen, type Point, type Rig, type Train,
 } from './fairRigs';
 import type { HillRide } from './hillMaps';
 
@@ -23,6 +23,8 @@ export interface FairHost {
   above: number;
   /** 관람차 꼭대기에 닿았다(한 번 탈 때 한 번). */
   top(): void;
+  /** 방향 r로 돌기 전에 기다리던 그림을 다 받았다. */
+  warmed(r: number): void;
 }
 
 export interface FairSpot {
@@ -30,8 +32,8 @@ export interface FairSpot {
   y: number;
   depth: number;
   flip: boolean;
-  /** 앉은 모습이 보이는 자리. 없으면 탄 사람을 숨긴다(롤러코스터). side: 둘이 탈 때 가운데에서 벌리는 px */
-  sit?: { back: boolean; side?: readonly [number, number] };
+  /** 앉은 모습이 보이는 자리. side: 둘이 탈 때 가운데에서 벌리는 px. hidden: 지금은 보이지 않는다(굴 안, 뒤집힌 칸) */
+  sit?: { back: boolean; side?: readonly [number, number]; hidden?: boolean };
 }
 
 const BASE = import.meta.env.BASE_URL + 'fair/';
@@ -40,141 +42,33 @@ const TAU = 2 * Math.PI;
 const TICK_MS = 40;
 /** 화면 밖으로 나간 뒤 그림을 치우기까지(ms) */
 const KEEP_MS = 3500;
+/** 화면 밖 이만큼(px)까지 다가온 것은 그림을 미리 받는다. 화면에 들어온 뒤에 받으면 잠깐 비어 보인다. */
+const NEAR = 240;
 
 /** 폭, 높이, 놓는 점의 높이 */
 type Size = readonly [number, number, number];
 
 interface FairRide {
+  /** 방향 r로 돈 뒤의 화면(view)에 들어온다면 그 방향의 그림을 다 받았는지. 보기 회전을 r로 바꿔 두고 부른다. */
+  warm(r: number, view: View): boolean;
   relayout(): void;
   clear(): void;
   update(time: number): void;
   spot(time: number, seat: number): FairSpot | null;
   seats(time: number): readonly number[];
+  /** 가까운 자리 대신 번호 차례로 태운다(앞 칸부터). */
+  readonly inOrder?: boolean;
   hold(seat: number, on: boolean): void;
 }
 
-// 지금 보는 방향만 읽는다. 회전하거나 맵을 나간 뒤에 도착한 그림은 GPU에 올리지 않는다.
-class Layer {
-  private image?: Phaser.GameObjects.Image;
-  private loading?: HTMLImageElement;
-  private source?: HTMLImageElement;
-  private key = '';
-  private retry = 0;
+type View = Pick<Phaser.Geom.Rectangle, 'left' | 'right' | 'top' | 'bottom'>;
 
-  constructor(private host: FairHost, private name: string, private part: 'back' | 'move', private light: boolean) {}
-
-  clear() {
-    if (this.loading) this.loading.onload = this.loading.onerror = null;
-    this.loading = this.source = undefined;
-    if (this.image) {
-      this.image.destroy();
-      this.host.scene.textures.remove(this.key);
-      this.image = undefined;
-    }
-    this.key = '';
-  }
-
-  paint(x: number, y: number, depth: number, n: number, size: Size, visible: boolean) {
-    if (!visible || this.light && !this.host.night()) {
-      if (this.image?.visible) this.image.setVisible(false);
-      return;
-    }
-    const [w, h, anchor] = size;
-    if (!this.image) {
-      if (this.loading || this.retry > performance.now()) return;
-      if (!this.source) {
-        const file = this.name + '/' + this.part + '-' + ((4 - viewTurn()) % 4) + (this.light ? '-light' : '') + '.webp';
-        this.key = 'fair/' + file;
-        const raw = this.loading = new Image();
-        raw.onload = () => { this.source = raw; this.loading = undefined; };
-        raw.onerror = () => { this.loading = undefined; this.retry = performance.now() + 5000; };
-        raw.src = BASE + file;
-        return;
-      }
-      const scene = this.host.scene;
-      const tex = scene.textures.addImage(this.key, this.source);
-      if (!tex) return;
-      this.source = undefined;
-      const count = this.part === 'move' ? 16 : 1;
-      for (let i = 0; i < count; i++) tex.add(i, 0, i % 4 * w, (i >> 2) * h, w, h);
-      this.image = scene.add.image(0, 0, this.key, n).setOrigin(0.5, anchor / h);
-      if (this.light) this.image.setBlendMode(Phaser.BlendModes.ADD);
-    }
-    const image = this.image;
-    if (Number(image.frame.name) !== n) image.setFrame(n);
-    image.setVisible(true).setPosition(Math.round(x), Math.round(y)).setDepth(this.light ? this.host.above : depth);
-  }
+function seen(v: View, p: { x: number; y: number }, [w, h, anchor]: Size, out = 0) {
+  return p.x + w / 2 > v.left - out && p.x - w / 2 < v.right + out && p.y + h - anchor > v.top - out && p.y - anchor < v.bottom + out;
 }
 
-/** 롤러코스터(확정한 그림): 방향마다 한 장인 선로 위로 방향 16장짜리 차가 간다. 탄 사람은 숨긴다. */
-class Coaster implements FairRide {
-  private static readonly PLATE: Size = [1112, 890, 612];
-  private static readonly CAR: Size = [52, 41, 30];
-  private readonly track: readonly Layer[];
-  private readonly car: Layer;
-  private path?: Point[];
-  private center = { x: 0, y: 0 };
-  private depth = 0;
-  private lastSeen = 0;
-  private active = false;
-
-  constructor(private readonly host: FairHost, private readonly ms: number) {
-    this.track = [new Layer(host, 'coaster', 'back', false), new Layer(host, 'coaster', 'back', true)];
-    this.car = new Layer(host, 'coaster', 'move', false);
-    void loadPath('coaster').then((path) => (this.path = path));
-  }
-
-  clear() {
-    for (const layer of [...this.track, this.car]) layer.clear();
-    this.active = false;
-  }
-
-  relayout() {
-    this.clear();
-    this.center = gridToWorld(19, 47);
-    this.depth = depthOf(18.5, 46.5) + 1;
-  }
-
-  update(time: number) {
-    const p = this.center;
-    const visible = seen(this.host, p, Coaster.PLATE);
-    if (!visible) {
-      if (this.active && time - this.lastSeen > KEEP_MS) this.clear();
-      return;
-    }
-    this.lastSeen = time;
-    this.active = true;
-    for (const layer of this.track) layer.paint(p.x, p.y, this.depth, 0, Coaster.PLATE, true);
-    if (!this.path) return;
-    const [x, h, z, a] = along(this.path, (time % this.ms) / this.ms);
-    const car = gridToWorld(x, z);
-    car.y -= 19.6 * h;
-    this.car.paint(car.x, car.y, Math.max(this.depth + 0.1, depthOf(x - 0.5, z - 0.5) + 2), (Math.round((a / TAU) * 16) + 16) % 16, Coaster.CAR, seen(this.host, car, Coaster.CAR));
-  }
-
-  seats() {
-    return [0, 1, 2, 3, 4, 5, 6, 7];
-  }
-
-  hold() {
-    /* 자리마다 다른 그림이 없다. */
-  }
-
-  spot(time: number): FairSpot {
-    if (!this.path) return { ...this.center, depth: this.depth + 0.3, flip: false };
-    const [x, h, z] = along(this.path, (time % this.ms) / this.ms);
-    const p = gridToWorld(x, z);
-    return { x: p.x, y: p.y - 19.6 * h, depth: this.depth + 0.3, flip: false };
-  }
-}
-
-function seen(host: FairHost, p: { x: number; y: number }, [w, h, anchor]: Size) {
-  const v = host.scene.cameras.main.worldView;
-  return p.x + w / 2 > v.left && p.x - w / 2 < v.right && p.y + h - anchor > v.top && p.y - anchor < v.bottom;
-}
-
-const loadPath = (name: string): Promise<Point[] | undefined> =>
-  fetch(BASE + name + '/path.json')
+const loadJson = <T>(file: string): Promise<T | undefined> =>
+  fetch(BASE + file)
     .then((response) => response.json())
     .catch(() => undefined);
 
@@ -185,8 +79,13 @@ class Sheet {
   private loading?: HTMLImageElement;
   private retry = 0;
 
-  constructor(private readonly host: FairHost, private readonly name: string) {
+  constructor(private readonly host: FairHost, readonly name: string, private readonly done?: () => void) {
     this.key = 'fair/' + name;
+  }
+
+  /** 받지 못해 잠시 뒤에 다시 받을 것 */
+  get failed() {
+    return this.retry > performance.now();
   }
 
   load() {
@@ -198,10 +97,12 @@ class Sheet {
       if (!texture) return;
       for (const [frame, [x, y, w, h]] of Object.entries(FAIR_SHEETS[this.name])) texture.add(frame, 0, x, y, w, h);
       this.ready = true;
+      this.done?.();
     };
     raw.onerror = () => {
       this.loading = undefined;
       this.retry = performance.now() + 5000;
+      this.done?.();
     };
     raw.src = BASE + this.name + '.webp';
   }
@@ -225,12 +126,17 @@ class Sheet {
   }
 }
 
+interface Found {
+  sheet: Sheet;
+  frame: (typeof FAIR_SHEETS)[string][string];
+}
+
 interface Part {
   name: string;
   x: number;
   y: number;
   flip: boolean;
-  cut: number | readonly [number, number];
+  cut: Cut;
   /** 깊이에 더하는 값. 불빛에서는 밝기 */
   extra: number;
 }
@@ -242,9 +148,12 @@ const snap = (v: number) => Math.round(v * 2) / 2;
 
 /** 그린 부품을 매번 제자리에 놓아 움직이는 탈것(fairRigs.ts가 자리를 셈한다) */
 class Assembly implements FairRide, Pen {
-  private readonly sheet: Sheet;
+  /** 늘 쓰는 묶음, 지금 보는 방향의 묶음, 그 방향의 밤 불빛 묶음 */
+  private sheets: Sheet[] = [];
+  /** 돌기 전에 미리 받는 다음 방향의 묶음 */
+  private ahead: Sheet[] = [];
   private rig?: Rig;
-  private readonly frames: (typeof FAIR_SHEETS)[string];
+  private readonly found = new Map<string, Found | null>();
   private readonly parts: Part[] = [];
   private readonly lights: Part[] = [];
   private used = 0;
@@ -257,32 +166,83 @@ class Assembly implements FairRide, Pen {
   private depth = 0;
   private posed = -1;
   private lastSeen = 0;
+  readonly inOrder: boolean;
 
-  constructor(private readonly host: FairHost, name: string, private readonly ms: number, private readonly plan: Plan) {
-    this.sheet = new Sheet(host, name);
-    this.frames = FAIR_SHEETS[name];
-    if (!plan.roam) this.rig = plan.rig(plan.x, plan.z, []);
+  constructor(private readonly host: FairHost, private readonly name: string, private readonly ms: number, private readonly plan: Plan) {
+    this.inOrder = !!plan.turned;
+    this.sheets = [new Sheet(host, name)];
+    if (!plan.roam && !plan.turned) this.rig = plan.rig(plan.x, plan.z, []);
     else
-      void loadPath(name).then((path) => {
-        if (path) this.rig = plan.rig(plan.x, plan.z, path);
+      void Promise.all([loadJson<Point[]>(name + '/path.json'), plan.turned && loadJson<Train>(name + '/train.json')]).then(([path, train]) => {
+        if (path && (train || !plan.turned)) this.rig = plan.rig(plan.x, plan.z, path, train || undefined);
         this.posed = -1;
       });
+  }
+
+  private find(name: string) {
+    let at = this.found.get(name);
+    if (at === undefined) {
+      const sheet = this.sheets.find((s) => FAIR_SHEETS[s.name][name]);
+      at = sheet ? { sheet, frame: FAIR_SHEETS[sheet.name][name] } : null;
+      this.found.set(name, at);
+    }
+    return at;
+  }
+
+  has(name: string) {
+    return !!this.find(name);
   }
 
   clear() {
     for (const image of [...this.images, ...this.glows]) image.destroy();
     this.images = [];
     this.glows = [];
-    this.sheet.clear();
+    for (const sheet of [...this.sheets, ...this.ahead]) sheet.clear();
+    this.ahead = [];
+  }
+
+  /** 그 방향의 낮 묶음과 밤 불빛 묶음 */
+  private turned(r: number) {
+    const d = (4 - r) % 4;
+    if (this.ahead[0]?.name !== this.name + d) {
+      for (const sheet of this.ahead) sheet.clear();
+      const done = () => this.host.warmed(r);
+      this.ahead = [new Sheet(this.host, this.name + d, done), new Sheet(this.host, this.name + 'Night' + d, done)];
+    }
+    return this.ahead;
+  }
+
+  warm(r: number, view: View) {
+    if (!this.plan.turned || !seen(view, gridToWorld(this.plan.x, this.plan.z), this.plan.size)) return true;
+    let ready = true;
+    this.turned(r).forEach((sheet, i) => {
+      if (sheet.ready || (i && !this.host.night())) return;
+      sheet.load();
+      if (!sheet.failed) ready = false;
+    });
+    return ready;
   }
 
   relayout() {
+    if (this.plan.turned) {
+      // 방향마다 다른 그림은 지금 보는 방향의 것만 둔다.
+      const d = (4 - viewTurn()) % 4;
+      if (this.sheets[1]?.name !== this.name + d) {
+        for (const image of [...this.images, ...this.glows]) image.destroy();
+        this.images = [];
+        this.glows = [];
+        for (const sheet of this.sheets.splice(1)) sheet.clear();
+        this.sheets.push(...this.turned(viewTurn()));
+        this.ahead = [];
+        this.found.clear();
+      }
+    }
     this.center = gridToWorld(this.plan.x, this.plan.z);
     this.depth = depthOf(this.plan.x - 0.5, this.plan.z - 0.5) + 1;
     this.posed = -1;
   }
 
-  put(name: string, x: number, y: number, flip = false, cut: Part['cut'] = 0, shift = 0) {
+  put(name: string, x: number, y: number, flip = false, cut: Cut = 0, shift = 0) {
     this.write(this.parts, this.used++, name, x, y, flip, cut, shift);
   }
 
@@ -290,7 +250,7 @@ class Assembly implements FairRide, Pen {
     this.write(this.lights, this.lit++, name, x, y, flip, 0, alpha);
   }
 
-  private write(list: Part[], i: number, name: string, x: number, y: number, flip: boolean, cut: Part['cut'], extra: number) {
+  private write(list: Part[], i: number, name: string, x: number, y: number, flip: boolean, cut: Cut, extra: number) {
     const part = (list[i] ??= { name, x, y, flip, cut, extra });
     part.name = name;
     part.x = snap(x);
@@ -300,8 +260,8 @@ class Assembly implements FairRide, Pen {
     part.extra = extra;
   }
 
-  seat(n: number, x: number, y: number, back: boolean, flip: boolean, side?: readonly [number, number], shift = 0) {
-    this.places.set(n, { x: snap(x), y: snap(y), flip, depth: this.depth + shift + (this.used - 0.5) * STEP, sit: { back, side } });
+  seat(n: number, x: number, y: number, back: boolean, flip: boolean, side?: readonly [number, number], shift = 0, hidden = false) {
+    this.places.set(n, { x: snap(x), y: snap(y), flip, depth: this.depth + shift + (this.used - 0.5) * STEP, sit: { back, side, hidden } });
   }
 
   busy(n: number) {
@@ -322,23 +282,40 @@ class Assembly implements FairRide, Pen {
 
   update(time: number) {
     // 맵을 도는 기차는 자리를 셈해 봐야 화면에 드는지 안다.
-    let visible = this.plan.roam ?? seen(this.host, this.center, this.plan.size);
+    const view = this.host.scene.cameras.main.worldView;
+    let visible = this.plan.roam ?? seen(view, this.center, this.plan.size);
     if (visible) {
       this.pose(time);
       if (this.plan.roam) visible = this.parts.some((p, i) => i < this.used && this.inView(p));
     }
+    const night = this.host.night();
     if (!visible) {
       this.posed = -1;
-      if (this.images.length || this.sheet.ready) {
+      if (!this.plan.roam && seen(view, this.center, this.plan.size, NEAR)) {
+        this.lastSeen = time;
+        this.load(night);
+      }
+      if (this.images.length || this.sheets[0].ready) {
         if (time - this.lastSeen > KEEP_MS) this.clear();
         else if (this.images[0]?.visible) for (const image of [...this.images, ...this.glows]) image.setVisible(false);
       }
       return;
     }
     this.lastSeen = time;
-    if (!this.sheet.ready) return this.sheet.load();
+    if (!this.load(night)) return;
     this.paint(this.images, this.parts, this.used, false);
-    this.paint(this.glows, this.lights, this.host.night() ? this.lit : 0, true);
+    this.paint(this.glows, this.lights, night ? this.lit : 0, true);
+  }
+
+  /** 쓸 묶음을 받는다. 그릴 수 있으면 true(밤 불빛은 늦게 와도 된다) */
+  private load(night: boolean) {
+    let ready = true;
+    this.sheets.forEach((sheet, i) => {
+      if (i === 2 && !night) return;
+      if (!sheet.ready) sheet.load();
+      if (i < 2 && !sheet.ready) ready = false;
+    });
+    return ready;
   }
 
   private inView(p: Part) {
@@ -346,27 +323,42 @@ class Assembly implements FairRide, Pen {
     return p.x > v.left - 48 && p.x < v.right + 48 && p.y > v.top - 8 && p.y < v.bottom + 72;
   }
 
+  private blank(light: boolean) {
+    const image = this.host.scene.add.image(0, 0, this.sheets[0].key);
+    return light ? image.setBlendMode(Phaser.BlendModes.ADD).setDepth(this.host.above) : image;
+  }
+
   private paint(images: Phaser.GameObjects.Image[], parts: readonly Part[], count: number, light: boolean) {
     for (let i = 0; i < count; i++) {
       const p = parts[i];
-      const frame = this.frames[p.name];
+      const found = this.find(p.name);
       let image = images[i];
+      if (!found?.sheet.ready) {
+        // 밤 불빛이 아직 오지 않았다. 자리만 비워 둔다.
+        image ??= images[i] = this.blank(light);
+        if (image.visible) image.setVisible(false);
+        continue;
+      }
+      const { sheet, frame } = found;
       let name = p.name;
       let from = 0;
       let wide: number = frame[2];
-      if (typeof p.cut === 'object') {
+      if (Array.isArray(p.cut)) {
         from = Math.max(0, Math.round(frame[4] + p.cut[0]));
         wide = Math.min(frame[2], Math.round(frame[4] + p.cut[1])) - from;
-        if (wide > 0) name = this.sheet.strip(p.name, from, wide);
+        if (wide > 0) name = sheet.strip(p.name, from, wide);
       }
-      if (!image) {
-        image = images[i] = this.host.scene.add.image(0, 0, this.sheet.key, name);
-        if (light) image.setBlendMode(Phaser.BlendModes.ADD).setDepth(this.host.above);
-      } else if (image.frame.name !== name) image.setFrame(name, false, false);
+      image ??= images[i] = this.blank(light);
+      if (image.texture.key !== sheet.key) image.setTexture(sheet.key, name);
+      else if (image.frame.name !== name) image.setFrame(name, false, false);
       if (image.flipX !== p.flip) image.setFlipX(p.flip);
       const pivot = frame[4] - from;
       image.setDisplayOrigin(p.flip ? wide - pivot : pivot, frame[5]);
       if (typeof p.cut === 'number' && p.cut) image.setCrop(0, 0, frame[2], Math.max(1, Math.round(p.cut)));
+      else if (typeof p.cut === 'object' && 'below' in p.cut) {
+        const top = Phaser.Math.Clamp(Math.round(frame[5] + p.cut.below), 0, frame[3] - 1);
+        image.setCrop(0, top, frame[2], frame[3] - top);
+      }
       else if (image.isCropped) image.setCrop();
       image.setPosition(p.x, p.y);
       if (light) image.setAlpha(p.extra);
@@ -398,12 +390,15 @@ interface Plan {
   size: Size;
   /** 길(path.json)을 따라 맵을 돈다. 길이 온 뒤에 움직인다. */
   roam?: true;
-  rig: (x: number, z: number, path: readonly Point[]) => Rig;
+  /** 방향마다 그림이 다르다(롤러코스터의 선로). 길과 열차의 자세가 온 뒤에 움직인다. */
+  turned?: true;
+  rig: (x: number, z: number, path: readonly Point[], train?: Train) => Rig;
 }
 
 const PLANS: Record<string, Plan> = {
   bump: { x: 75, z: 85, size: [400, 300, 200], rig: bumpRig },
   carousel: { x: 29, z: 76, size: [180, 210, 175], rig: carouselRig },
+  coaster: { x: 19, z: 47, size: [1112, 890, 612], turned: true, rig: (x, z, path, train) => coasterRig(x, z, path, train!) },
   cups: { x: 84.5, z: 72.5, size: [230, 190, 110], rig: cupsRig },
   drop: { x: 76.5, z: 44.5, size: [130, 410, 375], rig: dropRig },
   flume: { x: 26.5, z: 23, size: [210, 210, 155], rig: flumeRig },
@@ -435,7 +430,6 @@ export class FairRides {
       const name = r.id.slice(5);
       const plan = PLANS[name] && (crowd ? PLANS[name] : { ...PLANS[name], x: r.x + r.w / 2, z: r.y + r.d / 2 });
       if (plan) this.rides.set(r.id, new Assembly(this.host, name, r.ms, plan));
-      else if (name === 'coaster') this.rides.set(r.id, new Coaster(this.host, r.ms));
     }
     this.relayout();
   }
@@ -448,6 +442,22 @@ export class FairRides {
     this.rides.clear();
     this.mine = null;
     this.cabin = this.tick = -1;
+  }
+
+  /**
+   * 방향 r로 돌기 전에(GameScene.turnFloorsReady): 돌고 나면 보일 탈것이 그 방향의 그림을 다 받았으면 true.
+   * mid는 화면 가운데의 땅 점(칸)이다. 돈 뒤에 받으면 롤러코스터가 통째로 잠깐 비어 보인다.
+   */
+  warm(r: number, size: number, mid: { gx: number; gy: number }) {
+    if (!this.park) return true;
+    const { width, height } = this.host.scene.cameras.main.worldView;
+    const now = viewTurn();
+    setView(r, size);
+    const { x, y } = gridToWorld(mid.gx, mid.gy);
+    const view = { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+    const ready = [...this.rides.values()].map((ride) => ride.warm(r, view)).every(Boolean);
+    setView(now, size);
+    return ready;
   }
 
   relayout() {
@@ -477,6 +487,7 @@ export class FairRides {
   pick(id: string, stand: readonly [number, number], taken: readonly number[]) {
     const ride = this.rides.get(id);
     if (!ride) return 0;
+    if (ride.inOrder) return [...ride.seats(this.now)].sort((a, b) => a - b).find((n) => !taken.includes(n)) ?? 0;
     const to = gridToWorld(stand[0] + 0.5, stand[1] + 0.5);
     let best = 0;
     let distance = Infinity;

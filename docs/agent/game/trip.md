@@ -64,6 +64,11 @@
   - **처음 여섯의 원정 옷**(2026-12-29, 사용자 확정): 원정에서만 판타지 옷이고 마을의 대화는 지금 옷 그대로다. 원정은 `sprites/trip/`의 `<id>`, `<id>-great`, `sit-<id>`, `mood-<id>`, `faces`를 쓰고 마을은 `sprites/npc-talk/`를 쓴다. 선 그림은 턱이 y 312(높이 1140), 표정은 (190, 34)에 380×342 칸을 얹는다. 옷이나 얼굴 자리가 바뀌면 `kit.ts HEADS`(가운데, 머리 위, 턱)도 다시 잰다.
   - **장비**: 그림은 `gearArt.ts gearFrame(id)`, 봉인은 `kit.ts sealOf(등급, small|big)`(작은 것 `seals-small`, 승급 장면만 `seals-big`). 떨어진 것은 `runCell.ts drop`과 `sweep`이 맡고 같은 `serial`은 한 번만 떨어진다. 이미 서버의 짐에 든 것이라 줍지 않고 나가도 남는다.
   - **도시락 장면**: `runGo`의 답에 `lunch`가 오면 `Journey.meal`에 두고 쉼터에 들어선 뒤 `runCamp.ts openRunLunch`가 보인다.
+  - **3D로 보는 세 순간**(2026-12-30): 모닥불(`trip-camp`), 고른 상자(`trip-chest`), 군주의 문(`trip-gate`). 장면은 `view3d/scenes/trip-*.ts`, 함께 쓰는 빛과 재질은 `trip-kit.ts`, 그림은 `public/view3d/trip/`이다. 켜고 끄는 스위치, 미리 받기(`readyNear`), 재워 두고 다시 쓰기는 `play/trip/view3d.ts` 한 곳에 있고, 작은 맵을 떠나면 `dropNear`가 모두 버린다.
+    - 바로 앞 칸에서 받는다(`runTrip.ts near`). 받지 못했거나 그릴 수 없으면 `nearOf`가 null이고 예전 화면으로 이어 간다. 새로 부르는 곳도 늘 이 길을 남긴다.
+    - 창은 `near.ts`(상자, 문)와 `runCamp.ts openRunFire`(모닥불)다. 상자는 누르자마자 열려 서버의 답(`may`)이 올 때까지 들썩이기만 한다. 항아리와 꽃봉오리는 맵에서만 연다(`runCell.ts NOT_CHEST`).
+    - 군주의 문은 지도에서 군주의 칸을 골랐을 때만 먹 장막(`Veil`)을 대신한다. 맵이 다 올 때까지 문이 반쯤에서 버티고, 처음 본 판은 6초, 그다음 판부터 3초다(기기의 `trip.gate`).
+    - 새 동료가 생기면 `back-<id>`(뒷모습)와 `smile-<id>`(앉아서 웃는 모습)가 있어야 한다. 없으면 그 동료와 간 판은 예전 화면이다.
   - **도움말**: 네 기술 판이면 `helpText.ts helpOf`가 갈림길 글의 명령, 자판, 필살기, 장비 줄을 바꾼다. `Journey`는 여러 곳에서 펼쳐 복사하므로(`bookRun`) 값을 getter로 바꾸지 않는다.
   - **지역 동료의 표식과 장면**: `play/trip/folk.ts` 한 표에 사람마다 아홉(`표식:장면`)이다. `own`은 제 그림이고 `marks-folk.webp`(12×7, 칸은 `art.ts own`)에서 온다. 그들만 쓰는 상태 셋(`trace`, `recall`, `cool`)도 여기 있다. 이 파일은 지역 동료가 화면에 나올 때만 받는다. 그림이 아직 없는 사람은 `art.ts undrawn`에 있고, 거기 있는 동안은 파일을 부르지 않고 이름과 색만 보인다. 그림을 넣으면 거기서 지운다. 파일 이름은 `<id>`, `mood-<id>`, `<id>-great`, `sit-<id>`, 얼굴은 `faces-folk`(14×3, 차례는 `art.ts folk`).
   - **이름**: 새 사람의 이름은 `book.roster[id].name`(판에서는 `rules.heroes[id].name`)만 쓴다. 만나기 전에는 하는 일만 온다. `kit.ts titled`가 두 줄, `called`가 짧은 이름이다.

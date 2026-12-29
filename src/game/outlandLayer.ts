@@ -140,14 +140,12 @@ export class OutlandLayer {
     const { width, height } = this.scene.textures.get(key).getSourceImage();
     // 화면 크기가 바뀌기 전에 구운 그림도 가운데가 같다.
     const now = frameOf();
-    if (WIDE_MAPS.has(id)) {
-      for (let k = 0; k < 4; k++) {
-        const other = this.key(id, k);
-        if (other === key || other === this.image.texture.key) continue;
-        this.lit.delete(other);
-        this.townLit.delete(other);
-        removeFloorTexture(this.scene.textures, other);
-      }
+    // 큰 맵(WIDE_MAPS)은 마주 보는 방향을 두지 않는다(GameScene.applyWorkGround).
+    const far = this.key(id, (r + 2) % 4);
+    if (WIDE_MAPS.has(id) && far !== this.image.texture.key) {
+      this.lit.delete(far);
+      this.townLit.delete(far);
+      removeFloorTexture(this.scene.textures, far);
     }
     this.image.setTexture(key).setPosition(left + (now.width - width) / 2, top + (now.height - height) / 2);
     if (late) this.scene.tweens.add({ targets: this.image.setAlpha(0), alpha: 1, duration: FOG_LIFT_MS });

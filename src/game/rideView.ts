@@ -20,6 +20,7 @@ export interface SeatAt {
 
 /** 탈것에 탄 사람 하나(나, 다른 사람, 데리고 다니는 사람) */
 export interface Passenger {
+  portrait(): Phaser.Textures.Frame | undefined;
   /** 앉은 모습으로 둔다. null이면 일어난다. */
   seat(at: SeatAt | null): void;
   /** 탈것 안에 있어 보이지 않는다(케이블카, 유람선) */
@@ -67,12 +68,14 @@ export class RideView {
   private water: ReturnType<RideHost['afloat']> | null = null;
   /** 자리에 앉은 모습이 보이는 놀이 기구에 앉혔는지 */
   private sitting = false;
+  /** 앉아 있지만 지금은 보이지 않는지(굴 안, 뒤집힌 칸) */
+  private unseen = true;
 
   constructor(
     private readonly host: RideHost,
     readonly ride: HillRide,
     /** 첫째가 탄 사람, 둘째는 함께 탄 사람 */
-    private readonly riders: readonly Passenger[],
+    readonly riders: readonly Passenger[],
     /** 도는 놀이 기구에서 잡은 자리 번호(그 밖은 0) */
     readonly n = 0,
   ) {
@@ -116,8 +119,9 @@ export class RideView {
   }
 
   /** 놀이공원의 기구: 자리와 앞뒤를 그쪽에서 받아 앉힌다. 둘이면 한자리에 나란히(side), 아니면 둘째는 다음 자리에. */
-  private settle(s: FairSpot, { back, side }: NonNullable<FairSpot['sit']>) {
-    if (!this.sitting) for (const rider of this.riders) rider.hide(false);
+  private settle(s: FairSpot, { back, side, hidden = false }: NonNullable<FairSpot['sit']>) {
+    if (this.unseen !== hidden) for (const rider of this.riders) rider.hide(hidden);
+    this.unseen = hidden;
     this.sitting = true;
     this.riders.forEach((rider, i) => {
       if (i && !side) {

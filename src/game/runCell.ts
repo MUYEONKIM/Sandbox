@@ -6,6 +6,9 @@ import { TRIP_ART } from '../play/trip/art';
 import { gearFrame } from '../play/trip/gearArt';
 import { changesOf } from '../play/trip/growth';
 import type { Journey } from '../play/trip/journey';
+import type { NearChest } from '../play/trip/near';
+import type { FireSeat } from '../play/trip/runCamp';
+import { nearOf, readyNear } from '../play/trip/view3d';
 import { sound } from '../sound/engine';
 import { RunPanel, type PanelChoice } from '../ui/runPanel';
 import { hillMap } from './hillMaps';
@@ -43,6 +46,11 @@ const PICK = 0.8;
 const CHEST_HALF = 22;
 /** 떨어진 장비, 쉼터의 짐, 낯선 곳에 드는 금빛(보물상자를 1로 본 크기) */
 const SMALL = 0.6;
+/** 상자가 아닌 것(Trick.thing): 여는 모습은 맵에서만 본다 */
+const NOT_CHEST = new Set(['항아리', '꽃봉오리']);
+/** 장비 그림 묶음(gear-96.png와 같은 차례)의 가로 칸 수와 한 칸(px) */
+const GEAR_COLS = 8;
+const GEAR_PX = 96;
 /** 쉼터에 앉은 뒤 도시락을 나눠 먹기까지(ms) */
 const MEAL_MS = 1100;
 /** 이미 떨어뜨린 장비의 번호. 같은 것을 두 번 보이지 않는다 */
@@ -98,6 +106,8 @@ export class RunCell {
   private lying: { piece: RunGear; x: number; y: number; take: Awaited<ReturnType<RunFx['gear']>> } | null = null;
   /** 작은 금빛들. live인 동안 켜져 있다 */
   private readonly glints: { shine: Shine; on: boolean; live: () => boolean }[] = [];
+  /** 가까이에서 보고 있는 상자 */
+  private near: NearChest | null = null;
   private readonly parked = new WeakSet<Mate>();
   private readonly seated = new Set<string>();
 
@@ -395,10 +405,13 @@ export class RunCell {
         const box = prop(i);
         const own = this.trick?.choose;
         const shut = box && !own && this.fx.shake(box, 2, LID_MS, 1);
+        /** 서버의 답. 오기 전에는 뚜껑이 들썩이기만 한다 */
+        let got: Awaited<ReturnType<Journey['chest']>> | undefined;
+        const look = () => this.lookIn(() => got);
         if (own) this.trick?.press?.(i);
-        else sound.play('run_chest');
+        else if (!look()) sound.play('run_chest');
         void this.ask(async () => {
-          const [got] = await Promise.all([this.trip.j.chest(what), shut]);
+          [got] = await Promise.all([this.trip.j.chest(what), shut]);
           this.remember(i);
           if (this.dead) return;
           const lid = () => {
@@ -406,8 +419,22 @@ export class RunCell {
             this.fx.light(...chests[i].at);
           };
           if (this.trick?.choose) {
-            await this.trick.choose(i, () => (sound.play('run_chest'), window.setTimeout(() => !this.dead && lid(), LID_MS)), false);
-            await nap(LID_MS + CHEST_MS);
+            await this.trick.choose(i, () => {
+              if (look()) return lid();
+              sound.play('run_chest');
+              window.setTimeout(() => !this.dead && lid(), LID_MS);
+            }, false);
+            await (this.near?.over ?? nap(LID_MS + CHEST_MS));
+            if (this.dead) return;
+            void this.drop(got.gear, chests[i].at);
+            return true;
+          }
+          if (this.near) {
+            // 가까이 보는 동안 맵에서는 열린 채로 서 있다. 다 보면 바로 이어 간다.
+            this.lid(box, i);
+            ids.forEach((_, k) => k !== i && prop(k) && this.fx.chain(prop(k)!, ...chests[k].at, true));
+            await this.near.over;
+            if (this.dead) return;
             void this.drop(got.gear, chests[i].at);
             return true;
           }
@@ -427,12 +454,30 @@ export class RunCell {
           await nap(CHEST_MS);
           return true;
         }).then((ok) => {
+          this.near?.close();
+          this.near = null;
           if (this.dead) return;
           if (ok) this.trip.next();
           else this.asked = false;
         });
       }, CHEST_HALF),
     );
+  }
+
+  /** 고른 상자를 가까이에서 본다(3D). 열 수 없거나 상자가 아니면 null이고 맵에서 연다 */
+  private lookIn(got: () => { gear?: RunGear } | undefined) {
+    const { run } = this;
+    const near = run && !NOT_CHEST.has(this.trick?.thing ?? '') && nearOf('trip-chest', run.land, run.party);
+    if (!near) return null;
+    return (this.near = near.openNearChest(this.trip.frame(), {
+      land: run.land,
+      party: run.party,
+      may: () => !!got(),
+      gear: () => {
+        const at = gearFrame(got()?.gear?.id ?? '');
+        return at < 0 ? null : [(at % GEAR_COLS) * GEAR_PX, Math.floor(at / GEAR_COLS) * GEAR_PX, GEAR_PX, GEAR_PX];
+      },
+    }));
   }
 
   // ── 떨어진 장비 ──
@@ -571,15 +616,39 @@ export class RunCell {
     this.fx.blaze(...at);
     sound.play('camp_rest');
     this.trip.show();
-    this.healed(Object.keys(got.healed ?? {}), was);
+    const lines = this.gains(Object.keys(got.healed ?? {}), was);
+    if (!(await this.sit({ healed: lines, failed: () => this.tell(lines) }))) this.tell(lines);
   }
 
   /** 사람마다 찬 체력 */
-  private healed(crew: readonly string[], was: RunView['hp']) {
-    this.tell(crew.flatMap((who) => {
+  private gains(crew: readonly string[], was: RunView['hp']) {
+    return crew.flatMap((who) => {
       const [a, b] = [was[who]?.hp, this.run?.hp[who]?.hp];
       return a !== undefined && b !== undefined && b > a ? [[who, `체력 ${a} → ${b}`] as const] : [];
-    }));
+    });
+  }
+
+  /** 불가에 앉아 본다(3D). 열 수 없으면 false이고 예전처럼 맵과 창에서 한다 */
+  private async sit(more: Partial<FireSeat>) {
+    const { run } = this;
+    const near = run && nearOf('trip-camp', run.land, run.party);
+    if (!near || this.trip.held()) return false;
+    this.panel?.close();
+    await this.trip.window(async () =>
+      near.openRunFire(this.trip.frame(), this.trip.j, run.land, {
+        party: run.party,
+        taleOf: (who) => this.here?.tales?.[who],
+        tell: (who, reply) => this.reply(who, reply),
+        failed: () => undefined,
+        ...more,
+      }),
+    );
+    return true;
+  }
+  private async reply(who: string, reply: 0 | 1) {
+    const { gain } = await this.trip.j.talk(who, reply);
+    if (gain > 0) this.host.affinityChanged();
+    return gain ?? 0;
   }
 
   /** 바뀐 숫자가 내 머리 위에 사람마다 한 줄씩 뜬다. 셋이 붙어 서면 저마다의 머리 위로는 겹친다 */
@@ -630,13 +699,10 @@ export class RunCell {
       else this.host.toast(`${j.rules.heroes[who].name} · ${line}`);
       return;
     }
+    if (await this.sit({ who })) return;
     await this.trip.window(async () => {
       const { openRunTalk } = await import('../play/trip/runCamp');
-      return openRunTalk(this.trip.frame(), j, j.run!.land, who, tale, async (reply) => {
-        const { gain } = await j.talk(who, reply);
-        if (gain > 0) this.host.affinityChanged();
-        return gain ?? 0;
-      });
+      return openRunTalk(this.trip.frame(), j, j.run!.land, who, tale, (reply) => this.reply(who, reply));
     });
   }
 
@@ -649,6 +715,7 @@ export class RunCell {
         await j.swap(two);
         this.seatTalks();
         this.trip.show();
+        readyNear('trip-camp', j.run!.land, j.run!.party);
       });
     });
   }
@@ -706,13 +773,14 @@ export class RunCell {
       }
     } else if (got && got.n > 0) {
       sound.play('trip_heal');
-      this.healed(['me', ...(this.run?.party ?? [])], was.hp);
+      this.tell(this.gains(['me', ...(this.run?.party ?? [])], was.hp));
     }
     this.trip.show();
   }
 
   destroy() {
     this.dead = true;
+    this.near?.close();
     clearTimeout(this.timer);
     this.panel?.close();
     this.treasure?.destroy();

@@ -1,3 +1,4 @@
+import type Phaser from 'phaser';
 import { scenes, type SceneModule } from './scenes';
 import { kstHour, phaseOf, type DayPhase } from '../game/daylight';
 
@@ -6,6 +7,7 @@ export interface Options {
   id: keyof typeof scenes;
   start?: number;
   seat?: number;
+  neighbor?(): Phaser.Textures.Frame | undefined;
   angle?: number;
   ready?(): void;
   failed?(): void;
@@ -23,9 +25,9 @@ export function daylight() {
   return { phase, night: phase === 'evening' };
 }
 
-export async function preloadView3D(id: Options['id']) {
+export async function preloadView3D(id: Options['id'], extra?: unknown) {
   const [viewer, module]: [typeof import('./viewer'), SceneModule] = await Promise.all([import('./viewer'), scenes[id]()]);
-  await module.load?.();
+  await module.load?.(extra);
   return { viewer, module };
 }
 
