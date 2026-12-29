@@ -116,6 +116,7 @@ import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomB
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
+import { VIEW3D_ON } from '../view3d/on';
 import { CityTransit, openPickList } from './cityTransit';
 import { FairRides } from './fairRides';
 import { openPictures } from '../ui/pictures';
@@ -7648,7 +7649,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 걸어 넘어갈 때는 화면 방향도 들고 간다. 맵마다 기억한 방향이 다르면 누르던 키가 온 쪽을 가리켜 길 끝에서 두 맵을 오락가락하기 때문이다.
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false, veiled = false) {
-    if (import.meta.env.DEV) {
+    if (VIEW3D_ON) {
       this.transit.closeView();
       this.eventRoom?.closeView();
     }
