@@ -127,9 +127,12 @@ $$;
 create or replace function public.quest_book() returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   me uuid:=auth.uid(); row_data record; goals jsonb; ready boolean; entry jsonb; active jsonb:='[]'; finished jsonb:='[]';
-  marks jsonb:='{}'; greetings text[]:='{}'; home boolean:=false; person text;
+  marks jsonb:='{}'; greetings text[]:='{}'; home boolean:=false; person text; room int; greeted boolean;
 begin
   if me is null or not public.quest_enabled() then return null; end if;
+  -- 새 부탁의 머리 위 표시는 오늘 더 받을 수 있는 수의 두 배까지만 둔다. 마을이 표시로 덮이지 않게.
+  -- 접속하자마자 말을 거는 부탁은 하루 한 번이다. 닫아 둔 것은 그 사람 머리 위에 남는다.
+  select 2*greatest(0,2-count(*)),coalesce(bool_or(cue='hello'),false) into room,greeted from public.player_quests where player=me and offered_at>=date_trunc('day',now(),'Asia/Seoul');
   for row_data in
     select distinct on (p.quest_id,p.done_at is null) p as attempt,q.title,q."cast",s.who
     from public.player_quests p join public.content_quests q on q.id=p.quest_id
@@ -150,12 +153,15 @@ begin
   end loop;
   for row_data in select * from public.quest_offers(me) loop
     person:=row_data.starter;
-    if 'talk'=any(row_data.cue) or exists(
+    if exists(
       select from public.player_quests a where a.player=me and a.quest_id=row_data.id
         and a.step=0 and a.ticket is not null and a.quit_at is null
         and a.offered_at>=date_trunc('day',now(),'Asia/Seoul')
-    ) then marks:=marks||jsonb_build_object(person,public.npc_maps(person)); end if;
-    if 'hello'=any(row_data.cue) then greetings:=array_append(greetings,person); end if;
+    ) then marks:=marks||jsonb_build_object(person,public.npc_maps(person));
+    elsif room>0 and 'talk'=any(row_data.cue) then
+      marks:=marks||jsonb_build_object(person,public.npc_maps(person)); room:=room-1;
+    end if;
+    if 'hello'=any(row_data.cue) and not greeted then greetings:=array_append(greetings,person); end if;
     if 'return'=any(row_data.cue) then home:=true; end if;
   end loop;
   return jsonb_build_object('active',active,'done',finished,'marks',marks,'hello',greetings,'returns',home);
@@ -178,6 +184,8 @@ begin
     where a.player=me and a.done_at is null and a.quit_at is null and a.step>0 and b.who=npc and c.enabled and public.quest_visible(me,c."cast")
       and public.quest_valid(a.quest_id) and public.quest_ready(public.quest_goals(a))
     order by a.started_at limit 1 for update of a;
+  elsif cue='hello' then
+    if exists(select from public.player_quests a where a.player=me and a.cue='hello' and a.offered_at>=today) then return null; end if;
   elsif cue='return' then
     if here<>'plains' or exists(select from public.player_quests a where a.player=me and a.cue='return' and a.offered_at>=today)
       or exists(select from public.player_story_scenes h where h.player=me and h.moment='town' and greatest(h.started_at,h.seen_at)>=today)
