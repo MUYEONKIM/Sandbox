@@ -5,6 +5,8 @@
 .yard-icon .ranch-face.small { width: 48px; height: 40px; margin: 0 0 -4px; }
 .ranch-colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding-top: 8px; }
 #hud .ranch-colors .modal-button { display: flex; justify-content: center; align-items: flex-end; height: 64px; margin: 0; padding: 0; overflow: hidden; }
+.ranch-colors .ranch-face:not(:only-child) { margin: 0 -30px; }
+.ranch-colors .ranch-face.small { width: 48px; height: 40px; margin: 0 -4px 6px; }
 .ranch-naming { display: flex; gap: 4px; padding-top: 8px; }
 .ranch-naming .ranch-input { flex: 1; min-width: 0; height: 32px; padding-inline: 6px; }
 .ranch-info { display: flex; align-items: center; gap: 10px; padding-top: 6px; line-height: 1.7; }

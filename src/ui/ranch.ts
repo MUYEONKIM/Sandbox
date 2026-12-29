@@ -65,7 +65,9 @@ export function adoptForm(root: HTMLElement, { species, young, name, submit }: A
     const b = element('modal-button', row, 'button') as HTMLButtonElement;
     b.type = 'button';
     b.setAttribute('aria-label', `빛깔 ${c}`);
-    animalFace(b, species, c, young);
+    // 병아리와 새끼 오리는 빛깔이 거의 같아 보여 다 큰 모습을 옆에 둔다.
+    if (young) animalFace(b, species, c, true).classList.toggle('small', animalSize(species, false).height > 19);
+    animalFace(b, species, c, false, young);
     b.addEventListener('click', () => { color = c; paint(); });
     return b;
   });
@@ -90,6 +92,22 @@ export function adoptForm(root: HTMLElement, { species, young, name, submit }: A
   button.type = 'button';
   button.textContent = '데려오기';
   button.addEventListener('click', () => void go());
+}
+
+/** 큰 값을 치르기 전에 한 번 더 묻는다. */
+export function askForm(root: HTMLElement, text: string, label: string, submit: () => Promise<string | undefined>, done: () => void) {
+  element('yard-text', root).textContent = text;
+  const button = element('modal-button primary', element('ranch-naming', root), 'button') as HTMLButtonElement;
+  button.type = 'button';
+  button.textContent = label;
+  const note = element('yard-note', root);
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    const error = await submit();
+    button.disabled = false;
+    if (error) note.textContent = error;
+    else done();
+  });
 }
 
 /** 구역을 정할 때: 첫 닭을 고르는 작은 창 */

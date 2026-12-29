@@ -9108,7 +9108,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private drawHover() {
     this.marker.clear();
     this.ghost.setVisible(false);
-    if (isBetweenMap(this.mapId)) return;
+    // 축사는 눌러서 돌보는 곳이고 놓을 수 있는 것이 없다.
+    if (isBetweenMap(this.mapId) || this.ranch) return;
 
     const stack = this.inventory.selectedStack;
     // 든 것은 화면 방향 그림이고, 놓는 것은 지금 화면 회전에서 그 쪽을 보는 월드 방향 id다(facing.ts placedBlock, 회전 0이면 그대로).

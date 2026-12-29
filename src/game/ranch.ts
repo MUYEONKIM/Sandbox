@@ -8,7 +8,7 @@ import { sound } from '../sound/engine';
 import { orchardSound } from '../sound/orchard';
 import { ranchSound } from '../sound/ranch';
 import type { NameTags } from '../ui/nametags';
-import { adoptForm, animalFace, animalWindow, firstHenWindow, freeName } from '../ui/ranch';
+import { adoptForm, askForm, animalFace, animalWindow, firstHenWindow, freeName } from '../ui/ranch';
 import { YardPanel, type YardAction } from '../ui/yardPanel';
 import { yardShop, type ShopRow, type ShopTab, type YardShop } from '../ui/yardShop';
 import type { BlockChunks } from './blockChunks';
@@ -300,7 +300,7 @@ export class Ranch {
           })),
         };
       },
-      buy: (id, count) => (id === 'expand' ? this.act('expand', { level: this.state!.me.level }) : this.act('buy', { count })),
+      buy: (_id, count) => this.act('buy', { count }),
       sell: (item) => this.act('sell', item ? { item } : {}),
       part: (animal) => this.act('part', { animal }),
       closed: () => {
@@ -317,6 +317,8 @@ export class Ranch {
     const full = none ?? (animals.length >= most ? `${animals.length}/${most}` : undefined);
     return [
       { id: 'feed', name: '사료', icon: FEED_ART, price: shop.feed, counts: [10, 50, 100], line: `가방에 ${me.feed}개`, full: none },
+      ...(shop.upgrade === null ? [] : [{ id: 'expand', name: '구역 넓히기', line: `동물 ${most}마리에서 ${most + 4}마리로`, icon: PEN_ART, price: shop.upgrade, full: none,
+        next: (page: HTMLElement, done: () => void) => askForm(page, '구역을 넓힐까요?', `넓히기 ${goldText(shop.upgrade!)}`, () => this.act('expand', { level: me.level }), done) }]),
       ...shop.species.map((s): ShopRow => ({
         id: s.id,
         name: s.id === 'hen' ? '병아리' : `새끼 ${s.label}`,
@@ -329,7 +331,6 @@ export class Ranch {
           submit: (color, name) => this.act('adopt', { species: s.id, color, name }),
         }, done),
       })),
-      ...(shop.upgrade === null ? [] : [{ id: 'expand', name: '구역 넓히기', line: `동물 ${most}마리에서 ${most + 4}마리로`, icon: PEN_ART, price: shop.upgrade, full: none }]),
     ];
   }
 
