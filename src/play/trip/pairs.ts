@@ -20,7 +20,7 @@ export const pairArt = (id: string) => (Object.hasOwn(PAIRS, id) ? `pair-${id}` 
 export const KNOT = '<svg class="knot-mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 20C13 7 3 9 5 18s11 8 15 2c6-9 9-15 15-11s2 15-15 11M20 20c-3 5-7 11-13 15M20 20c4 5 8 9 13 14"/><path class="tight" d="M15.5 15.5l9 9M25 15l-9.5 10"/></svg>';
 /** 두 얼굴 사이의 네 땀(아래에서 위로)과 실, 매듭 단추. 모양과 움직임은 pair.css */
 export const seamHtml = (need: number, name: string) =>
-  `<div class="seam" style="--need:${need}"><i class="thread"></i>${Array.from({ length: need }, (_, i) => `<span class="stitch" style="--i:${i}">${ink('tick', 0, '', 'raw')}${ink('tick', 0, '', 'dyed')}</span>`).join('')}<button class="knot" aria-label="${name}">${ink('splat', 1)}${KNOT}</button></div>`;
+  `<div class="sewn" style="--need:${need}"><i class="thread"></i>${Array.from({ length: need }, (_, i) => `<span class="stitch" style="--i:${i}">${ink('tick', 0, '', 'raw')}${ink('tick', 0, '', 'dyed')}</span>`).join('')}<button class="knot" aria-label="${name}">${ink('splat', 1)}${KNOT}</button></div>`;
 /**
  * 부딪치는 장면: 두 띠가 양쪽에서 들어와(눈높이의 얼굴) 부딪치고, 그 자리에 둘이 함께 그려진 그림과 이름이 선다.
  * says는 그림에서 왼쪽 사람과 오른쪽 사람의 한마디. 비면 자리도 없다
@@ -28,7 +28,7 @@ export const seamHtml = (need: number, name: string) =>
 export function clashHtml(id: string, name: string, art: string, says: readonly string[]) {
   const { eyes } = PAIRS[id];
   const band = (k: 0 | 1) => `<div class="side s${k}"><div class="strip">${ink('wide', k, `--c:var(--${k ? 'clot' : 'ink'})`)}<i class="eyes" style="background-image:url(${art});--ex:${eyes[k][0]};--ey:${eyes[k][1]}"></i></div></div>`;
-  return `<div class="clash">${ink('wide', 0, '', 'bed b0')}${ink('wide', 1, '--c:var(--clot)', 'bed b1')}${band(0)}${band(1)}<div class="both"><img src="${art}" alt="" draggable="false"></div>${ink('splat', 0, '--c:var(--ink)', 'burst')}${ink('splat', 2, '--c:var(--blood)', 'burst u1')}${ink('wide', 0, '', 'under')}<b class="title">${name}</b>${says.map((t, k) => (t ? `<p class="says w${k}">${ink('stroke', k * 2 + 1)}<span>${t}</span></p>` : '')).join('')}</div>`;
+  return `<div class="clash">${ink('wide', 0, '', 'bed b0')}${ink('wide', 1, '--c:var(--clot)', 'bed b1')}${band(0)}${band(1)}<div class="both"><img src="${art}" alt="" draggable="false"></div>${ink('splat', 0, '--c:var(--ink)', 'burst')}${ink('splat', 2, '--c:var(--blood)', 'burst u1')}${ink('wide', 0, '', 'under')}<b class="title">${name}</b>${says.map((t, k) => (t ? `<p class="says by${k}">${ink('stroke', k * 2 + 1)}<span>${t}</span></p>` : '')).join('')}</div>`;
 }
 /** 부딪칠 때까지와, 그림이 서 있는 동안(ms). pair.css의 때와 같다 */
 export const MEET_MS = 240;

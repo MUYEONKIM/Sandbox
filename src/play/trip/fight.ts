@@ -887,7 +887,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (star) foes.forEach((b, i) => $('.hp > .cut:not(.late)', lordly(i) ? screen : b).insertAdjacentHTML('beforebegin', `<span class="cut again">${ink('bar', i + 1)}</span>`));
   // 필살기의 표식은 찬 얼굴에만 보인다
   if (four) mates.forEach((b, i) => gaugeOf(R, party[i].id) !== null && b.insertAdjacentHTML('beforeend', `<span class="great-mark">${icon(specialOf(R, party[i].id)!)}</span>`));
-  const seamEl = duo ? $('.seam') : null;
+  const seamEl = duo ? $('.sewn') : null;
   const tieName = seamEl && document.createElement('div');
   if (tieName) {
     tieName.className = 'tie-name';

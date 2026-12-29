@@ -16,8 +16,8 @@ type Hue = readonly [number, number];
 type Names = 'SILVER' | 'CREAM' | 'STEAM' | 'MOLTEN' | 'GLASS' | 'MINT' | 'NIGHT' | 'GOLD' | 'FROST' | 'HEMP' | 'FLAME' | 'IRON' | 'DUST' | 'DEEP' | 'DUSK';
 
 /** 기술을 쓴 때부터 첫 터짐까지, 다음 터짐까지, 마지막 그림이 가장 커지는 때(ms) */
-export const PAIR_CAST: Record<string, number> = { plate: 270, crack: 430, ridge: 260, shift: 330, morning: 230, splint: 330, lull: 520, kettle: 300 };
-export const PAIR_GAP: Record<string, number> = { plate: 60, ridge: 105, lull: 70, kettle: 60 };
+export const PAIR_CAST: Record<string, number> = { plate: 270, crack: 430, ridge: 260, shift: 330, morning: 230, splint: 330, lull: 470, kettle: 300 };
+export const PAIR_GAP: Record<string, number> = { plate: 60, ridge: 85, lull: 60, kettle: 60 };
 /** 부딪친 뒤, 이펙트가 시작될 때의 소리. 부딪칠 때의 소리는 모두 같다 */
 export const PAIR_SOUND = { plate: 'sk_flame', crack: 'sk_forge', ridge: 'sk_meteor', shift: 'sk_aid', morning: 'sk_meal', splint: 'sk_anvil', lull: 'sk_chart', kettle: 'sk_cup' } as const;
 /** 조용한 것: 멈춤과 흔들림이 작다 */
@@ -51,7 +51,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
     /** 붉게 단 쇠판이 깔리고, 그 위로 불이 옆으로 번진다 */
     plate(_c, t) {
       const { a, z, y } = bed(t);
-      const h = Math.min(96, k.view().floor * 0.17);
+      const h = Math.min(116, k.view().floor * 0.2);
       const flat = (u: number): [number, number] => [a + (z - a) * u, y + Math.sin(u * 3.1) * 5];
       line(MOLTEN, a + (z - a) * 0.12, y - h * 3, a + (z - a) * 0.16, y, 74, { ms: 230, wipe: 0.5 });
       put('gust', DEEP, { x: 0, y: 0, w: 60, h: true1(h * 1.5), ms: 1000, wait: 50, wipe: 0.16, a: 0.9, cover: 1, path: flat });
@@ -60,7 +60,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       spray(12, [STREAK, EMBER], MOLTEN, a + (z - a) * 0.14, y - 8, { dir: -70, wide: 100, along: true, fast: [320, 900], g: 1300, wait: 60 });
       // 불은 팬이 있는 오른쪽에서 왼쪽으로 쓸고 간다
       const n = Math.max(4, Math.min(7, Math.round((z - a) / 120)));
-      for (let i = 0; i < n; i++) fire(i % 2 ? FLAME : MOLTEN, z - ((i + 0.5) / n) * (z - a), y + 8, true1(((z - a) / n) * 1.9), true1(Math.min(190, k.view().floor * 0.36) * (0.8 + (i % 3) * 0.14)), { wait: 170 + i * 42, ms: 620 });
+      for (let i = 0; i < n; i++) fire(i % 2 ? FLAME : MOLTEN, z - ((i + 0.5) / n) * (z - a), y + 8, true1(((z - a) / n) * 1.9), true1(Math.min(270, k.view().floor * 0.46) * (0.8 + (i % 3) * 0.14)), { wait: 170 + i * 42, ms: 620 });
       put('gust', FLAME, { x: 0, y: 0, w: 60, h: true1(h * 1.1), ms: 700, wait: 170, wipe: 0.45, a: 0.9, cover: 0.5, path: (u, q) => [z - (z - a) * u, y - h * 0.7 - Math.sin(u * 6 + q * 5) * h * 0.24] });
     },
     /** 적이 얼음에 갇혔다가 망치 한 방을 맞는다 */
@@ -70,8 +70,8 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       const from = us.two[0];
       line(FROST, from.x, from.y - 40, b.x, b.y, 46, { ms: 190 });
       shade(b.x, b.y, s * 1.2, s * 1.2, { ms: 760, a: 0.6, hue: DEEP });
-      put('ice', FROST, { x: b.x, y: y + 14, foot: 0.86, w: s * 1.35, h: Math.min(s * 1.75, b.h * 1.45), ms: 720, wait: 70, fade: [0, 0.08], cover: 0.85 });
-      for (const i of [-1, 1]) put('ice', FROST, { x: b.x + i * s * 0.36, y: y + 18, foot: 0.86, w: s * 0.8, h: s * 0.95, ms: 660, wait: 120, turn: i * 15, fade: [0, 0.08], cover: 0.85 });
+      put('ice', FROST, { x: b.x, y: y + 14, foot: 0.86, w: s * 1.6, h: Math.min(s * 2, b.h * 1.6), ms: 640, wait: 70, fade: [0, 0.08], cover: 0.85 });
+      for (const i of [-1, 1]) put('ice', FROST, { x: b.x + i * s * 0.36, y: y + 18, foot: 0.86, w: s * 1, h: s * 1.15, ms: 580, wait: 120, turn: i * 15, fade: [0, 0.08], cover: 0.85 });
       gather(8, EMBER, MOLTEN, b.x + s * 0.42, b.y - s * 0.75, 120, 330);
       line(MOLTEN, b.x + s * 0.62, b.y - s * 1.05, b.x + s * 0.02, b.y - s * 0.02, 104, { wait: 330, ms: 230, wipe: 0.44 });
     },
@@ -84,7 +84,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       // 별 다섯: 하나가 줄 끝에 닿을 때마다 떨어진다(때림의 사이는 PAIR_GAP.ridge)
       for (let i = 0; i < 5; i++) {
         const [x, y] = at(0.02, 1);
-        put('bits', i % 2 ? NIGHT : GOLD, { n: SIX, x, y, to: at(DROPS[i], 1), bow: 26, w: 76, ms: 230, wait: 30 + i * PAIR_GAP.ridge, spin: 300, grow: [0.5, 1], fade: [0.1, 0.05], cover: 0.6 });
+        put('bits', i % 2 ? NIGHT : GOLD, { n: SIX, x, y, to: at(DROPS[i], 1), bow: 26, w: 104, ms: 230, wait: 30 + i * PAIR_GAP.ridge, spin: 300, grow: [0.5, 1], fade: [0.1, 0.05], cover: 0.6 });
       }
     },
     /** 금빛 김과 푸른 약빛이 두 갈래로 돌아 우리 셋의 칸으로 스민다 */
@@ -131,9 +131,9 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       for (const i of [-1, 0, 1]) put('smoke', DUSK, { n: 3, x: mid + i * wide * 0.33, y: floor * 0.2, w: true1(wide * 0.52), h: true1(floor * 0.5), turn: i * 20, a: 0.5, grow: [0.9, 1.1], fade: [0.25, 0.5], cover: 1, ...sink });
       for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [1, 6], [3, 6]]) {
         const [[x, y], [x1, y1]] = [p[i], p[j]];
-        put('lance', SILVER, { x: (x + x1) / 2, y: (y + y1) / 2, w: true1(Math.hypot(x1 - x, y1 - y)), h: 24, turn: (Math.atan2(y1 - y, x1 - x) * 180) / Math.PI, a: 0.75, fade: [0.3, 0.45], ...sink });
+        put('lance', SILVER, { x: (x + x1) / 2, y: (y + y1) / 2, w: true1(Math.hypot(x1 - x, y1 - y)), h: 34, turn: (Math.atan2(y1 - y, x1 - x) * 180) / Math.PI, a: 0.75, fade: [0.3, 0.45], ...sink });
       }
-      p.forEach(([x, y], i) => put('bits', i % 2 ? GOLD : NIGHT, { n: i % 2 ? GLINT : SIX, x, y, w: i % 3 ? 74 : 100, spin: 22, grow: [0.4, 1], fade: [0.2, 0.45], ...sink }));
+      p.forEach(([x, y], i) => put('bits', i % 2 ? GOLD : NIGHT, { n: i % 2 ? GLINT : SIX, x, y, w: i % 3 ? 96 : 132, spin: 22, grow: [0.4, 1], fade: [0.2, 0.45], ...sink }));
       // 의사의 약빛이 안개로 따라 내린다
       for (const i of [-1, 1]) smoke(MINT, mid + i * wide * 0.24, floor * 0.3, true1(wide * 0.36), { wait: 120, ms: 960, vy: fall * 0.8, a: 0.3, cover: 0.3 });
     },
@@ -143,12 +143,12 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       const x = z - (z - a) * 0.12;
       const top = Math.max(20, y - k.view().floor * 0.72);
       const pour = (u: number): [number, number] => [x + 90 * (1 - u) ** 2, top + (y - 14 - top) * u ** 1.5];
-      put('gust', DEEP, { x: 0, y: 0, w: 60, h: true1(96), ms: 760, wipe: 0.3, a: 0.75, cover: 1, path: pour });
-      put('gust', NIGHT, { x: 0, y: 0, w: 60, h: true1(84), ms: 760, wait: 10, wipe: 0.3, cover: 0.8, path: pour });
-      put('gust', GOLD, { x: 0, y: 0, w: 60, h: true1(34), ms: 700, wait: 40, wipe: 0.3, cover: 0.3, path: pour });
-      for (const [tint, h, up, wait] of [[DEEP, 120, 8, 190], [NIGHT, 104, 12, 200], [GOLD, 40, 22, 230]] as const) put('gust', tint, { x: 0, y: 0, w: 60, h: true1(h), ms: 760, wait, wipe: 0.36, a: tint === DEEP ? 0.75 : 1, cover: tint === GOLD ? 0.3 : 0.9, path: (u, q) => [z - (z - a) * u, y - up - Math.sin(u * 7 + q * 5) * 11] });
-      drift(14, [GLINT, SIX], GOLD, { x: (a + z) / 2, y: y - 30, w: z - a, h: 60 }, { wait: 240, late: 260, vy: [-150, -40], big: [22, 50], ms: [480, 760] });
-      flare(GOLD, x + 90, top, 150, { ms: 340 });
+      put('gust', DEEP, { x: 0, y: 0, w: 60, h: true1(140), ms: 760, wipe: 0.3, a: 0.75, cover: 1, path: pour });
+      put('gust', NIGHT, { x: 0, y: 0, w: 60, h: true1(122), ms: 760, wait: 10, wipe: 0.3, cover: 0.8, path: pour });
+      put('gust', GOLD, { x: 0, y: 0, w: 60, h: true1(50), ms: 700, wait: 40, wipe: 0.3, cover: 0.3, path: pour });
+      for (const [tint, h, up, wait] of [[DEEP, 160, 8, 190], [NIGHT, 142, 14, 200], [GOLD, 54, 26, 230]] as const) put('gust', tint, { x: 0, y: 0, w: 60, h: true1(h), ms: 760, wait, wipe: 0.36, a: tint === DEEP ? 0.75 : 1, cover: tint === GOLD ? 0.3 : 0.9, path: (u, q) => [z - (z - a) * u, y - up - Math.sin(u * 7 + q * 5) * 11] });
+      drift(9, [GLINT, SIX], GOLD, { x: (a + z) / 2, y: y - 30, w: z - a, h: 60 }, { wait: 240, late: 260, vy: [-150, -40], big: [22, 50], ms: [420, 600] });
+      flare(GOLD, x + 90, top, 210, { ms: 340 });
     },
   };
 
@@ -172,11 +172,11 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       const y = footOf(b);
       put('crack', MOLTEN, { x: b.x, y: b.y + s * 0.04, w: s * 1.35, h: s * 0.6, turn: 58, ms: 420, grow: [0.8, 1.05], fade: [0, 0.4], cover: 0.8 });
       put('crack', MOLTEN, { x: b.x, y: b.y - s * 0.05, w: s * 1.15, h: s * 0.46, turn: -32, ms: 380, wait: 30, grow: [0.7, 1.05], fade: [0, 0.4], cover: 0.8 });
-      boom(FROST, b.x, b.y, s * 1.05, { ms: 420 });
+      boom(FROST, b.x, b.y, s * 1.3, { ms: 420 });
       boom(MOLTEN, b.x, b.y, s * 0.6, { ms: 300 });
       wave(FROST, b.x, y, s * 1.7, { wait: 50, ms: 520 });
       put('crest', DUST, { x: b.x, y, w: s * 1.5, ms: 480, wait: 40, grow: [0.4, 1.1], fade: [0, 0.6], cover: 0.8 });
-      spray(26, [...ICE, SLIVER], FROST, b.x, b.y, { wait: 30, fast: [360, 1350], g: 1500, big: [28, 74], ms: [480, 860] });
+      spray(26, [...ICE, SLIVER], FROST, b.x, b.y, { wait: 30, fast: [360, 1350], g: 1500, big: [34, 88], ms: [380, 620] });
       spray(12, [EMBER, STREAK], MOLTEN, b.x, b.y, { along: true, fast: [340, 1000], g: 900 });
     },
     ridge(b, n, last) {
@@ -185,26 +185,26 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       const to: [number, number] = [b.x + ((n % 3) - 1) * b.w * 0.14, b.y + ((n % 2) - 0.4) * b.h * 0.16];
       const tint = n % 2 ? NIGHT : GOLD;
       put('comet', tint, { x, y, to, along: true, w: s * 0.95, h: s * 0.34, ms: 130, fade: [0, 0.05], cover: 0.7 });
-      boom(tint, ...to, s * (last ? 0.95 : 0.62), { wait: 60, ms: 340 });
-      spray(last ? 14 : 7, [GLINT, SIX, STREAK], tint, ...to, { wait: 60, fast: [240, 820], big: [18, 46], g: 700, ms: [360, 660] });
+      boom(tint, ...to, s * (last ? 1.25 : 0.8), { wait: 60, ms: 340 });
+      spray(last ? 14 : 7, [GLINT, SIX, STREAK], tint, ...to, { wait: 60, fast: [240, 820], big: [18, 46], g: 700, ms: [280, 430] });
       if (!last) return;
-      flare(GOLD, ...to, s * 1.1, { wait: 60, ms: 420 });
-      wave(NIGHT, b.x, footOf(b), s * 1.5, { wait: 70 });
+      flare(GOLD, ...to, s * 1.35, { wait: 60, ms: 400 });
+      wave(NIGHT, b.x, footOf(b), s * 1.8, { wait: 60, ms: 420 });
     },
     lull(b, n) {
       const s = size(b);
-      put('halo', n % 2 ? MINT : NIGHT, { x: b.x, y: b.y - b.h * 0.2, w: s * 0.85, h: s * 0.44, ms: 640, spin: 30, vy: 90, grow: [1.25, 0.85], fade: [0.2, 0.6], a: 0.75, cover: 0.3 });
-      drift(5, [GLINT, BEAD], n % 2 ? GLASS : GOLD, { ...b, y: b.y - b.h * 0.2, h: b.h * 0.5 }, { vy: [50, 120], late: 160, big: [22, 42], ms: [480, 700], spin: 20 });
+      put('halo', n % 2 ? MINT : NIGHT, { x: b.x, y: b.y - b.h * 0.2, w: s * 1.05, h: s * 0.54, ms: 520, spin: 30, vy: 90, grow: [1.25, 0.85], fade: [0.2, 0.6], a: 0.75, cover: 0.3 });
+      drift(5, [GLINT, BEAD], n % 2 ? GLASS : GOLD, { ...b, y: b.y - b.h * 0.2, h: b.h * 0.5 }, { vy: [50, 120], late: 160, big: [24, 48], ms: [360, 480], spin: 20 });
     },
     kettle(b, _n, last) {
       const s = size(b);
       const y = footOf(b);
-      put('splash', NIGHT, { x: b.x, y: y - s * 0.34, w: s * 0.8, h: s * 0.95, ms: 440, fade: [0, 0.3], cover: 0.8 });
-      spray(8, [DROP, GLINT], GOLD, b.x, y - 20, { dir: -90, wide: 120, along: true, fast: [280, 780], g: 1200 });
+      put('splash', NIGHT, { x: b.x, y: y - s * 0.34, w: s * 1.05, h: s * 1.2, ms: 440, fade: [0, 0.3], cover: 0.8 });
+      spray(6, [DROP, GLINT], GOLD, b.x, y - 20, { dir: -90, wide: 120, along: true, fast: [280, 780], g: 1200 });
       if (!last) return;
       us.all.forEach((h, i) => {
-        for (let q = 0; q < 2; q++) put('bits', q ? NIGHT : GOLD, { n: q ? GLINT : BEAD, x: b.x + (q - 0.5) * 60, y: b.y, to: [h.x, h.y], bow: (i - 1) * 60 + (q ? 40 : -30), pull: true, w: q ? 44 : 34, ms: 480, wait: 60 + i * 40 + q * 60, fade: [0.1, 0.05] });
-        flare(GOLD, h.x, h.y, 170, { wait: 520 + i * 40, ms: 300, a: 0.85 });
+        for (let q = 0; q < 2; q++) put('bits', q ? NIGHT : GOLD, { n: q ? GLINT : BEAD, x: b.x + (q - 0.5) * 60, y: b.y, to: [h.x, h.y], bow: (i - 1) * 60 + (q ? 40 : -30), pull: true, w: q ? 44 : 34, ms: 330, wait: 40 + i * 30 + q * 40, fade: [0.1, 0.05] });
+        flare(GOLD, h.x, h.y, 170, { wait: 370 + i * 30, ms: 280, a: 0.85 });
       });
     },
   };
@@ -213,7 +213,7 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
   const helps: Brush['helps'] = {
     shift: (t) => each(t, (b, i) => {
       for (const [tint, flip] of [[GOLD, false], [GLASS, true]] as const) put('coil', tint, { x: b.x, y: footOf(b) + 4, foot: 0.95, w: b.w * 0.95, h: b.h * 1.25, ms: 640, wait: i * 60, flip, grow: [0.8, 1.04], fade: [0.12, 0.5], a: 0.9, cover: 0.5 });
-      drift(5, [CROSS, GLINT], i % 2 ? GLASS : GOLD, b, { vy: [-150, -50], late: 160 + i * 60, ms: [460, 700] });
+      drift(5, [CROSS, GLINT], i % 2 ? GLASS : GOLD, b, { vy: [-150, -50], late: 120 + i * 40, ms: [380, 540] });
     }),
     morning: (t) => each(t, (b, i) => {
       flare(GOLD, b.x, b.y, 210, { wait: i * 50, ms: 420, a: 0.9 });
