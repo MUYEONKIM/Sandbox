@@ -21,6 +21,25 @@ export function sheet(folder: string, names: string, extra: Record<string, strin
   };
 }
 
+
+// A dark recess surrounded by light plaster can hold a window.
+export function windows(c: CanvasRenderingContext2D, pixels: Uint8ClampedArray, random: () => number,
+  half: boolean, glow?: (x: number, y: number) => void) {
+  const { width, height } = c.canvas;
+  let index = 0;
+  for (let y = 140; y < height * 0.83; y += 4) for (let x = 4; x < width - 4; x += 4) {
+    const p = (x + y * width) * 4;
+    if (pixels[p] > 114 || pixels[p - 16] < 178 || pixels[p + 16] < 170 || random() > 0.52) continue;
+    const color = random() > 0.35 ? '#ffbc53' : '#fff0ab';
+    if (half && index++ % 2) continue;
+    c.fillStyle = '#ffbd4433';
+    c.fillRect(x - 3, y - 3, 7, 9);
+    c.fillStyle = color;
+    c.fillRect(x - 1, y - 1, 2.5, y > 210 ? 4 : 2);
+    glow?.(x, y);
+  }
+}
+
 export function cutouts(kit: Kit, image: (name: string) => HTMLImageElement) {
   const textures = new Map<string, CanvasTexture<HTMLImageElement>>();
   const shade = new Color(kit.night ? 0x858bc2 : kit.phase === 'sunset' ? 0xffba82 : kit.phase === 'dawn' ? 0xb6bee0 : 0xffffff);
