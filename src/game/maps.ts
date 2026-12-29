@@ -640,6 +640,19 @@ export const ADVENTURE_GATE = {
 };
 
 /**
+ * 예전 모험의 입구(2026-12-29, 사용자 "입구를 원정 하나로 모으고, 예전 모험은 야영지 안의 문으로 옮긴다"): 원정대 야영지 서쪽 안쪽 구석.
+ * 야영지가 설 때(서버 설정 trip.on)만 GameScene.raiseTripGate가 세우고, 그때 길 끝의 '모험하기' 포탈은 동료 원정을 연다. 원정이 꺼져 있으면
+ * 이 포탈은 없고 길 끝 포탈이 예전처럼 모험 창을 연다.
+ */
+export const OLD_ADVENTURE_PORTAL: Portal = { x: 52, y: 42, to: 'adventure', label: '예전 모험', old: true, landing: { x: 52, y: 43 } };
+
+let campStands = false;
+/** 야영지가 서는 서버면 부른다. 예전 모험에서 돌아와 서는 칸이 야영지의 포탈 앞이 된다. */
+export function setCampStands() {
+  campStands = true;
+}
+
+/**
  * 기존 던전 입구인 동굴(2026-11-17, 사용자가 디자인 세션 시안 "후보 2: 상점·증권거래소 사이"를 고름, 공유 노트 adventure-cave.md).
  * 땅 4×4, 문이 오른쪽 면이라 문 칸은 (x + 4, y + 1)이고 성을 두르는 길 왼쪽 변을 본다. 길과 나무는 바꾸지 않았다.
  * 문 앞 칸이 '던전 입장' 포탈이고 타면 던전 고르는 창이 열린다. 던전에서 돌아오면 이 앞에 선다. 포탈 색은 예전 던전 빨강이다.
@@ -959,6 +972,8 @@ export interface Portal {
   y: number;
   /** 'office', 'dungeon', 'adventure', 'coop', 'shop', 'forge-shop', 'forge-anvil', 'counter', 'fame', 'board', 'trade', 'panel'과 도박장 게임은 맵을 옮기지 않고 창을 연다. */
   to: MapId | 'office' | 'dungeon' | 'adventure' | 'coop' | 'shop' | 'forge-shop' | 'forge-anvil' | 'counter' | 'fame' | 'board' | 'trade' | 'panel' | typeof LIFT | GameId;
+  /** 야영지의 '예전 모험' 포탈(OLD_ADVENTURE_PORTAL). 길 끝 표지의 이름을 쓰지 않는다. */
+  old?: true;
   /** 포탈 위에 띄울 이름. 없으면 가는 곳의 이름이다. */
   label?: string;
   /** 이름표를 달지 않는다(두 칸짜리 문의 둘째 칸). */
@@ -1083,7 +1098,7 @@ export function arrivalFor(to: MapId, from: MapId) {
   // 모험 맵: 타고 온 포탈의 도착 칸(앞 맵 포탈이면 그 맵의 돌아오는 자리), 없으면 입구.
   if (isAdventure(to)) return (isAdventure(from) ? advArrival(from, to) : undefined) ?? advEntry(to);
   if (to === DEFAULT_MAP && isDungeon(from)) return CAVE.landing;
-  if (to === DEFAULT_MAP && isAdventure(from)) return ADVENTURE_GATE.landing;
+  if (to === DEFAULT_MAP && isAdventure(from)) return campStands ? OLD_ADVENTURE_PORTAL.landing : ADVENTURE_GATE.landing;
   // 길 끝이 없는 작은 맵(runMaps.ts)은 늘 들어서는 칸이다.
   if (isHillMap(to) && hillMap(to).run) return respawnTile(to);
   const portals = portalsOf(to);
