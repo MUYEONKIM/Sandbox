@@ -1,7 +1,7 @@
 begin;
 
 insert into public.content_settings(key,value,min_value,max_value,enabled,note)
-values ('barn.on',0,0,1,true,'축사의 비밀 회의') on conflict(key) do nothing;
+values ('barn.on',0,0,1,true,'축사의 문틈') on conflict(key) do nothing;
 
 create table if not exists public.content_barn_talks (
  id text primary key,
