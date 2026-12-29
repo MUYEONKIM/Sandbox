@@ -78,12 +78,14 @@ export function openRoad(host: RoadHost, book: RoadBook, view: GrowthView, pick:
   const map = roadMap(R, view, name);
   const ends = new AbortController();
   const app = roadApp(shell, 'way', {
-    onClose: () => ends.abort(),
     onSize: () => {
       map.draw();
       map.seek(view.at);
     },
-    onClose: () => shut(),
+    onClose: () => {
+      ends.abort();
+      shut();
+    },
   });
   app.innerHTML = wayFoot(R, tripKit(R), view);
   const shut = growthOver(app, root, R, view);
