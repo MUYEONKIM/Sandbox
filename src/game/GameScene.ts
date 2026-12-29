@@ -2914,7 +2914,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 화면을 돌리면 같은 그림 물체에 그림·프레임·자리·깊이·좌우만 바꿔 끼운다(띠 수가 달라지면 더하거나 지움). 회전 0이면 showBuilding과 같은 그림이다.
    * extras(시작마을 건물 문 조각, 2026-12-07)는 띠와 같은 덮개에 넣어 함께 흐려지고 함께 반투명하게 남는다. 자리는 부른 쪽이 정한다.
    */
-  private showTurnProp(spot: Building, extras: readonly Phaser.GameObjects.Image[] = [], gone?: () => boolean) {
+  private showTurnProp(spot: Building, extras: readonly Phaser.GameObjects.Image[] = [], gone?: () => boolean, big?: () => number) {
     this.turnProps.push(spot);
     const strips: Phaser.GameObjects.Image[] = [];
     /** 덮개 한 묶음(띠 + extras). 띠 수가 바뀌면 다시 채운다(CoverFader는 이 배열을 그대로 들고 있다). */
@@ -2986,6 +2986,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.viewCovers = this.viewCovers.filter((image) => image !== extra);
         extra.destroy();
       }
+      const k = big?.() ?? 1;
+      if (k === 1) return;
+      const c = gridToWorld(spot.x + spot.w / 2, spot.y + spot.d / 2);
+      for (const image of strips) image.setScale(k).setPosition(c.x + (image.x - c.x) * k, c.y - lift + (image.y - c.y + lift) * k);
     };
     lay();
     this.covers.add(group);
@@ -5010,11 +5014,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           return { image, box: { x: Math.round(c.x) - TILE_W / 2, y: Math.round(c.y) - TILE_H / 2 - SPOT_GUARD_LIFT, w: TILE_W, h: TILE_H + SPOT_GUARD_LIFT } };
         });
     const spotSet = new Set(this.spotImages.values());
+    const boxes = this.clearBoxes?.() ?? [];
     const kept = new Set<Phaser.GameObjects.Image>();
     for (const image of this.viewCovers) {
       const front = this.frontEdgeProps.get(image)?.() ?? false;
       // 숨긴 그림(문이 안 보이는 방향의 시작마을 문 조각)은 덮개 묶음으로만 따라간다.
       const keep =
+        (image.visible && image.scaleX === 1 && boxes.some((box) => image.depth > box.depth && this.keepClear.coversBox(image, box))) ||
         r !== 0 &&
         image.visible &&
         (front ||
@@ -8685,6 +8691,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),
           tree: (x, y) => this.runTrees.get(`${x},${y}`),
+          keepClear: (boxes) => {
+            if (boxes !== undefined) this.clearBoxes = boxes;
+            this.keepViewClear();
+          },
           texture: (name) => this.spriteTexture(name),
           walkTo: (tile) => this.walkTo(tile),
           mates: () => this.mates.mine(this.session.profile.id),
@@ -8739,16 +8749,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly runProps = new Map<string, RunProp>();
   /** 갈림길의 작은 맵에 선 한 칸 소품의 그림(칸 'x,y'). 징검돌을 가라앉힐 때 쓴다 */
   private readonly runTrees = new Map<string, Phaser.GameObjects.Image>();
+  /** 갈림길의 보물상자가 선 자리들(월드 px). 덮는 소품을 비치게 둔다(keepViewClear) */
+  private clearBoxes: (() => readonly { x: number; y: number; w: number; h: number; depth: number }[]) | null = null;
   private showRunProp(building: Building) {
     const spot = { ...building };
     let gone = false;
-    const { strips, relay } = this.showTurnProp(spot, [], () => gone);
+    let big = 1;
+    const { strips, relay } = this.showTurnProp(spot, [], () => gone, () => big);
     this.runProps.set(`${spot.x},${spot.y}`, {
       images: () => strips,
       relay,
       art: (name) => {
         gone = name === null;
         if (name) spot.sprite = name;
+        relay();
+      },
+      grow: (to) => {
+        big = to;
         relay();
       },
     });

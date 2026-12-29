@@ -111,12 +111,13 @@ export class CoverFader {
       if (!image.displayList || image.depth <= avatar.depth) return false;
       const left = image.x - image.displayOriginX;
       const top = image.y - image.displayOriginY;
-      const at = Math.floor(avatar.x - left);
+      // 키워 그린 그림(원정의 보물상자)은 그림의 점으로 되돌려 읽는다.
+      const at = Math.floor((avatar.x - left) / image.scaleX);
       if (at < 0 || at >= image.width) return false;
       // 좌우를 뒤집어 그린 그림(돌린 화면의 소품, 2026-12-06)은 제자리에서 뒤집히므로 알파를 거울 자리에서 읽는다.
       const px = image.flipX ? image.width - 1 - at : at;
       return BODY_HEIGHTS.some((height) => {
-        const py = Math.floor(avatar.y - height - top);
+        const py = Math.floor((avatar.y - height - top) / image.scaleY);
         if (py < 0 || py >= image.height) return false;
         return opaqueAt(image.frame, px, py);
       });

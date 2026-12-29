@@ -8,6 +8,7 @@ import type { Tile } from '../world';
 import { Layer, paint } from './layer';
 import { lordOn, peek } from './peek';
 import { isAt, type LandTricks, type Trick, type TrickDesk } from './trick';
+import { CHEST_BIG } from './treasure';
 
 /**
  * 가라앉은 도시의 작은 맵의 기믹 넷(2026-12-28): 바닥 틈에서 솟는 큰 물방울, 소라가 부른 고래, 턱 끝에서 가라앉기, 상자인 척하는 문어.
@@ -715,9 +716,9 @@ function mimicOn(desk: TrickDesk, chests: Spots<'chests'>): Trick {
     if (!calm() && Math.random() < 0.5) return void fx.shake(prop, 2, 260, 1);
     const at = layer.ground(cx + 0.5, cy + 0.5);
     const right = Math.random() < 0.5 ? 1 : -1;
-    const arm = scene.add.image(Math.round(at.x + right * 13), Math.round(at.y - 1), host.texture(OCTO.arm)).setOrigin(0.5, 1).setFlipX(right < 0).setDepth(boxOf(prop.images()).depth - 0.05).setScale(0.8, 0.1).setAlpha(0);
+    const arm = scene.add.image(Math.round(at.x + right * 13 * CHEST_BIG), Math.round(at.y - 1), host.texture(OCTO.arm)).setOrigin(0.5, 1).setFlipX(right < 0).setDepth(boxOf(prop.images()).depth - 0.05).setScale(0.8 * CHEST_BIG, 0.1).setAlpha(0);
     layer.keep(arm);
-    scene.tweens.chain({ targets: arm, tweens: [{ scaleY: 0.8, alpha: 1, duration: 200, ease: 'Sine.easeOut' }, { angle: right * 7, duration: 190 }, { angle: 0, duration: 170 }, { scaleY: 0.1, alpha: 0, duration: 190, ease: 'Sine.easeIn' }], onComplete: () => layer.drop(arm) });
+    scene.tweens.chain({ targets: arm, tweens: [{ scaleY: 0.8 * CHEST_BIG, alpha: 1, duration: 200, ease: 'Sine.easeOut' }, { angle: right * 7, duration: 190 }, { angle: 0, duration: 170 }, { scaleY: 0.1, alpha: 0, duration: 190, ease: 'Sine.easeIn' }], onComplete: () => layer.drop(arm) });
   };
   /** 문어가 드러나 먹물을 뿜고 물 위로 달아난다 */
   const flee = async () => {
