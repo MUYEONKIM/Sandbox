@@ -85,6 +85,19 @@ export interface FireSeat {
   /** 그릴 수 없어 닫혔다 */
   failed(): void;
 }
+/** 찬 체력을 나가는 단추와 겹치지 않는 첫 자리에 놓는다: 맨 윗줄에 가로로, 단추 아래에 가로로, 단추 아래에 세로로. 폭이 아니라 실제로 닿는지를 잰다 */
+function fitHealed(box: HTMLElement | null, up: HTMLElement) {
+  if (!box) return;
+  const away = 8;
+  const button = up.getBoundingClientRect();
+  const low = `${Math.ceil(button.bottom + away)}px`;
+  for (const [top, tall] of [['', false], [low, false], [low, true]] as const) {
+    box.style.top = top;
+    box.classList.toggle('tall', tall);
+    const all = [...box.children].map((el) => el.getBoundingClientRect());
+    if (all.every((a) => a.left >= away && a.right <= innerWidth - away && (a.right + away <= button.left || a.top >= button.bottom))) return;
+  }
+}
 /** 불가에 앉아 본다(3D). 동료를 누르면 이야기가 그 위에 펼쳐진다. 이야기가 끝나거나 일어나면 작은 맵이다 */
 export function openRunFire(host: RoadHost, book: RoadBook, land: string, { party, healed = [], who, taleOf, tell, failed }: FireSeat): RoadWindow {
   const shell = tripShell(host.parent, '쉼터', { cover: host.cover, calm: true });
@@ -94,7 +107,7 @@ export function openRunFire(host: RoadHost, book: RoadBook, land: string, { part
   app.id = 'app';
   app.dataset.at = 'camp';
   const { face } = tripKit(bookRun(book));
-  app.innerHTML = `<style>#app { pointer-events: none; } #screen > * { pointer-events: auto; } .healed { flex-wrap: wrap; animation: healed ${HEALED_MS}ms both; } @keyframes healed { 0%, 88% { opacity: 1; } 100% { opacity: 0; } } @media (max-width: 699px) { .healed { top: 76px; flex-direction: column; align-items: center; gap: 0; } }</style>${healed.length ? `<div class="mend healed">${healed.map(([one, line]) => `<span>${face(one, 1)}<b class="good">${line}</b></span>`).join('')}</div>` : ''}<main id="screen"></main>`;
+  app.innerHTML = `<style>#app { pointer-events: none; } #screen > * { pointer-events: auto; } .healed { flex-wrap: nowrap; animation: healed ${HEALED_MS}ms both; } @keyframes healed { 0%, 88% { opacity: 1; } 100% { opacity: 0; } } .healed.tall { flex-direction: column; align-items: center; gap: 0; } #screen .talk > .mend { top: 76px; }</style>${healed.length ? `<div class="mend healed">${healed.map(([one, line]) => `<span>${face(one, 1)}<b class="good">${line}</b></span>`).join('')}</div>` : ''}<main id="screen"></main>`;
   root.append(app);
   const screen = app.querySelector<HTMLElement>('#screen')!;
   let telling = false;
@@ -116,8 +129,13 @@ export function openRunFire(host: RoadHost, book: RoadBook, land: string, { part
       failed();
     },
   });
-  shell.button('일어나기', '일어나기', () => modal.close());
-  shell.whenClosed(() => stage.close());
+  const up = shell.button('일어나기', '일어나기', () => modal.close());
+  const fit = new ResizeObserver(() => fitHealed(app.querySelector<HTMLElement>('.healed'), up));
+  for (const el of [app, up, ...app.querySelectorAll('.healed > span')]) fit.observe(el);
+  shell.whenClosed(() => {
+    fit.disconnect();
+    stage.close();
+  });
   if (who) start(who, 0);
   return windowOf(shell);
 }
