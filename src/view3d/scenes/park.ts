@@ -1,3 +1,5 @@
+import { pose } from './track';
+import { lamps } from './lamps';
 import { scenery } from './scenery';
 import { Vector3 as V, type ShaderMaterial } from 'three';
 import { SNOW } from '../../game/season';
@@ -5,6 +7,12 @@ import type { Kit } from '../viewer';
 import { Model, cream, gold, red, iron, seed, tau } from '../kit/model';
 
 export function park(kit: Kit, material: ShaderMaterial) {
+  if(kit.night){
+    material.uniforms.shade.value.setRGB(.20,.26,.49);
+    material.uniforms.sun.value.setRGB(.58,.42,.36);
+  } else if(!kit.phase || kit.phase==='morning') {
+    material.uniforms.shade.value.setRGB(.82,.76,.72);
+  }
   const m = new Model(material), rand = seed(300);
   const glow = kit.night || kit.phase === 'sunset';
   const bulb = glow ? 0xffec99 : gold;
@@ -42,8 +50,9 @@ export function park(kit: Kit, material: ShaderMaterial) {
     for(let y=1;y<h-1;y+=1.15) m.post(0xd9ad84,x,y,z,r*1.012,.054);
     for(let j=0;j<8;j++){
       const a=(j+.5)*tau/8, u=x+Math.sin(a)*r*.47, v=z+Math.cos(a)*r*.47;
-      m.box(iron,u,h-1.48,v,.52,1.42,.14,a);
-      m.box(bulb,u,h-1.43,v,.32,1.16,.17,a,glow);
+      m.box(gold,u,h-1.48,v,.58,1.54,.14,a);
+      m.box(iron,u,h-1.48,v,.48,1.42,.16,a);
+      m.box(bulb,u,h-1.43,v,.35,1.16,.21,a,glow);
       m.box(cream,u,h+.17,v,.5,.43,.3,a);
     }
   }
@@ -56,7 +65,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
     m.box(cream,46+j*.86,7.15,43.5,.52,.62,.42);
   }
   tower(50,39,4,12);
-  tower(44,86,3,7);tower(56,86,3,7);
+  tower(44,84,3,7);tower(56,84,3,7);
   for(const x of [45,55]) for (const z of [35,43]) tower(x,z,3,8);
   for(const z of [37,41]) tower(43,z,1.62,6);
   m.box(iron,42.85,2.8,39,.4,4,2.2);
@@ -82,8 +91,8 @@ export function park(kit: Kit, material: ShaderMaterial) {
   }
   lamp(50,3.34,91,.5);
   for(const side of [-1,1]){
-    for(let i=0;i<4;i++){
-      const x=50+side*9,z=56+i*8;
+    for(let i=0;i<3;i++){
+      const x=50+side*8,z=60.5+i*9;
       m.box(cream,x,2,z,5,4,6.6);
       for(let j=0;j<5;j++) m.box(i%2?red:0x28525c,x,4+j*.35,z,6-j*.82,.39,7.3-j*.26);
       m.box(gold,x,5.83,z,1.65,.19,6.5);
@@ -110,8 +119,49 @@ export function park(kit: Kit, material: ShaderMaterial) {
     lamp(x,1.26,z,.36);
     m.box(red,x-.6*Math.sin(a),.64,z+.6*Math.cos(a),.15,.22,1.27,-a);
   }
-  for (const x of [68,90]) m.beam(red,new V(x,0,18),new V(79,14,20),.55);
-  kit.scene.add(m.group());
+  for (const x of [72,78]) m.beam(red,new V(x,0,13),new V(75,14,13),.55);
+  if(kit.id!=='fair-coaster'){
+    for(let i=0;i<196;i++){
+      const a=pose(i/196),b=pose((i+1)/196);
+      m.beam(red,a.p,b.p,.34);
+      if(i%6===0 && a.idx<18)m.post(cream,a.p.x,a.p.y*.5,a.p.z,.26,a.p.y);
+    }
+  }
+  if(kit.id!=='fair-drop'){
+    m.post(0x237378,76.5,7,44.5,1.54,14);
+    m.post(red,76.5,15,44.5,3.25,2,true);
+    for(const y of [.72,2,13.8])m.post(gold,76.5,y,44.5,2.24,.23);
+    lamp(76.5,16,44.5,.56);
+  }
+  if(kit.id!=='fair-ship'){
+    for(const side of [-1,1])for(const x of [83,91]){
+      m.beam(0x2f7163,new V(x,0,52.5+side*1.56),new V(87,6,52.5+side*1.56),.33);
+    }
+    m.add('ball',red,new V(87,1,52.5),7,1.81,2.3);
+    for(const x of [84,90])m.beam(gold,new V(x,1,52.5),new V(87,6,52.5),.16);
+  }
+  if(kit.id!=='fair-bump'){
+    for(let i=0;i<15;i++)m.box(i%2?cream:red,69.4+i*.8,4.2,85,.8,.32,10);
+    for(const x of [69.5,80.5])for(const z of [80.5,89.5])m.post(red,x,2,z,.39,4.4);
+  }
+  if(kit.id!=='fair-swing'){
+    m.post(red,72,2.6,64,1.34,5.2);
+    m.post(cream,72,5.9,64,6.8,1.75,true);
+    for(let i=0;i<12;i++){
+      const a=i*tau/12,x=72+Math.sin(a)*2.95,z=64+Math.cos(a)*2.95;
+      m.post(gold,x,3,z,.07,4.1);m.box(red,x,1,z,.76,.46,.85,a);
+    }
+  }
+  if(kit.id!=='fair-cups'){
+    m.post(cream,84.5,.24,72.5,8.6,.43);
+    for(let i=0;i<8;i++){
+      const a=i*tau/8;
+      m.post(i%2?red:0x278c89,84.5+3*Math.sin(a),.88,72.5+3*Math.cos(a),1.51,.82);
+    }
+  }
+  const streets=m.group();
+  kit.scene.add(streets);
+  if(kit.night)lamps(streets);
   for(let j=0;j<32;j++){
     const a=tau*j/32,b=tau*(j+1)/32;
     const p=(a:number,r:number) => new V(0,r*Math.cos(a),r*Math.sin(a));
@@ -128,7 +178,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
   }
   m.ball(gold,0,0,0,2.6,true);
   const wheel=m.group();
-  wheel.position.set(79,14,20);
+  wheel.position.set(75,14,13);
   kit.scene.add(wheel);
   m.post(red,0,3,0,3,6);
   for(const y of [.4,3.3,6.2]) m.post(gold,0,y,0,11,.3);
@@ -149,9 +199,25 @@ export function park(kit: Kit, material: ShaderMaterial) {
     }
   }
   const carousel=m.group();
-  carousel.position.set(31,0,72);
+  for(let i=0;i<12;i++){
+    const a=tau*i/12;
+    const trim=art.panel(2,0,2.94,.72,carousel);
+    trim.position.set(5.37*Math.sin(a),5.98,5.37*Math.cos(a));
+    trim.rotation.y=a;
+    if(i%2)for(const y of [1.6,4.5]){
+      const horse=art.panel(2,1,1.98,1.91,carousel);
+      horse.position.set(4.99*Math.sin(a),y,4.99*Math.cos(a));
+      horse.rotation.y=a;
+    }
+  }
+  carousel.position.set(29,0,76);
+  carousel.scale.setScalar(.5);
+  carousel.visible=kit.id!=='fair-carousel';
   kit.scene.add(carousel);
-  return { dispose: art.dispose, update(time:number) {
+  const wheelLights=glow?lamps(wheel,true):undefined;
+  const horseLights=glow?lamps(carousel,true):undefined;
+  return { panel:art.panel,dispose: art.dispose, update(time:number) {
+    wheelLights?.(time);horseLights?.(time);
     art.update(time);
     wheel.rotation.x=time*tau/120;
     carousel.rotation.y=time*tau/60;

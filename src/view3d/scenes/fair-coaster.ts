@@ -1,3 +1,4 @@
+import { lamps } from './lamps';
 export { load } from './scenery';
 export const view = 'ride';
 import { Group, Quaternion, Vector3 as V, type ShaderMaterial } from 'three';
@@ -41,11 +42,16 @@ export function coaster(material: ShaderMaterial, night: boolean) {
       m.box(0xb99479,top.x-.45,.035,top.z+.25,1.8,.01,.73,.52);
     }
     if(idx>81.7&&idx<83.15){
+      for(let j=0;j<=8;j++){
+        const angle=Math.PI*j/8;
+        const r=1.56+.14*Math.sin(i*5+j);
+        m.add('ball',(i+j)%3?0x635b52:0x52623a,at(r*Math.cos(angle),.45+r*Math.sin(angle)),.91,1.06,.94,q);
+      }
       for(const x of [-1.13,1.13]){
-        m.add('box',i%4?0x553333:gold,at(x,.8),.15,2.6,.54,q);
+        m.add('box',i%4?0x443931:0x905839,at(x,.8),.15,2.6,.54,q);
         if(!(i%4)) m.add('ball',0xffd778,at(x*.89,1.4),.15,.15,.15,undefined,true);
       }
-      m.add('box',i%4?iron:red,at(0,2),2.4,.2,.55,q);
+      m.add('box',i%4?0x443931:0x905839,at(0,2),2.4,.2,.55,q);
     }
   }
   for(const x of [4.55,7.45]){
@@ -94,10 +100,23 @@ export function build(kit: Kit) {
   const {scene,camera}=kit, material=paint(kit);
   const animate=park(kit,material);
   const track=coaster(material,kit.night);
+  if(kit.night)lamps(track);
   const head=new Group();
   scene.remove(camera);
   scene.add(track,head);
   head.add(camera,car(material));
+  const hood=animate.panel(2,3,1.01,.335,head);
+  hood.rotation.x=-Math.PI/2;
+  hood.position.set(0,-.592,-.764);
+  for(let i=0;i<10;i++){
+    const {p,q}=pose(.939+i*.0031);
+    for(const side of [-1,1]){
+      const wall=animate.panel(2,2,.83,2.21);
+      wall.position.set(side*1.04,.79,0).applyQuaternion(q).add(p);
+      wall.quaternion.copy(q);
+      wall.rotateY(Math.PI/2);
+    }
+  }
   const audio=rolling();
   return {
     update(t: number, dt: number) {
