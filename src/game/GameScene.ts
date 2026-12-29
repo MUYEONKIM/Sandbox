@@ -6132,11 +6132,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.fishing.active) this.fishing.update(delta);
     if (this.mine.inside) this.mine.update(delta);
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
-    if (this.fair) {
-      this.fair.update(this.serverNow());
-      if (VIEW3D_ON && this.mapId === 'fairgate' && !this.transit.locked) this.transit.preload(this.me.tile);
-    }
+    this.fair?.update(this.serverNow());
     if (this.transit.locked) this.transit.update();
+    else if (VIEW3D_ON && this.me) this.transit.preload(this.me.tile);
     if (this.otherRides.size) this.otherRides.update();
     this.cables.update(delta);
     this.updateAim();
