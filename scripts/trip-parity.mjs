@@ -227,9 +227,13 @@ if (mode === 'grade') {
   }
 } else if (mode === 'plain') {
   const N = +(process.argv[3] ?? 300);
-  const ids = ['me', ...R.crew];
+  // FORKS=2는 판마다 지역 동료를 한 명 이상 넣는다.
+  const more = process.env.FORKS === '2';
+  const extra = more ? JSON.parse(ask(`select coalesce(jsonb_agg(hero order by hero),'[]') from public.content_hero_people;`)[0]) : [];
+  if (more && extra.length !== 14) throw new Error('지역 동료 명단 확인 필요');
+  const ids = ['me', ...R.crew, ...extra];
   const paired = process.env.PAIRS === '1';
-  const forks = paired || process.env.FORKS === '1';
+  const forks = paired || more || process.env.FORKS === '1';
   const spots = JSON.parse(ask(forks
     ? `select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'floor',low,'foes',foes,'step',0) order by sort)
        from public.content_run_packs where enabled and region='${REGION}';`
@@ -250,7 +254,7 @@ if (mode === 'grade') {
         ${paired ? ", 'special',max(id) filter(where act='special')" : ''}) crew
       from public.content_hero_moves where hero=any(array['${ids.join("','")}']) group by hero) x;`)[0]);
     for (const [i, p] of pows.entries()) {
-      Object.assign(p, { loadout: roster, forks: 1 });
+      Object.assign(p, { loadout: roster, forks: more ? 2 : 1 });
       if (paired) {
         const { growth, ...pair } = duos[i % duos.length];
         p.pair = { ...pair, pct: 100 + growth * (i % 7) };
@@ -281,7 +285,9 @@ if (mode === 'grade') {
     const w = i % pows.length;
     R = rules[w];
     const spot = forks ? { ...spots[w], power: R.steps[0].early } : spots[i % spots.length];
-    const party = R.pair ? R.crew.filter((id) => R.pair.who.includes(id)) : one(pairs);
+    const mate = more && extra[i % extra.length];
+    const party = R.pair ? R.crew.filter((id) => R.pair.who.includes(id))
+      : more ? [mate, one(R.crew.filter((id) => id !== mate))] : one(pairs);
     const bag = [];
     if (forks) {
       for (const who of ['me', ...party]) {
