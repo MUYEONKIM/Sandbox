@@ -48,6 +48,11 @@ function ensurePanel() {
   bodyEl = element('help-panel-body', panel);
   // 휴대폰에서는 설명이 ? 단추를 덮을 수 있어 설명을 눌러도 닫힌다(펫 창 ?와 같음).
   panel.addEventListener('click', () => closeHelp());
+  window.addEventListener('resize', () => {
+    if (!panel || panel.hidden || !shownBy || !anchorEl) return;
+    if (!anchorEl.getClientRects().length) return closeHelp(true);
+    place(panel, shownBy.isConnected ? shownBy : anchorEl, anchorEl);
+  });
   document.addEventListener(
     'pointerdown',
     (e) => {
