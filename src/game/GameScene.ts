@@ -118,8 +118,10 @@ import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
 import { VIEW3D_ON } from '../view3d/on';
-import { CityTransit, openPickList } from './cityTransit';
+import { CityTransit, openPickList, ridesOf } from './cityTransit';
 import { FairRides } from './fairRides';
+import { DownTown } from './downTown';
+import { tramDue } from './trams';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
@@ -260,7 +262,7 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
+import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillRide, type HillShade, type HillSign, WIDE_MAPS } from './hillMaps';
 import { GaleSky } from './galeSky';
 import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
@@ -416,7 +418,7 @@ import type { Adventure } from './adventure';
 import { AdventureBackdrop, backdropRegion, bitmapFlipWorks } from './adventureBackdrop';
 import { hasMapBackdrop, MapBackdrop, setBackdropFilter } from './mapBackdrop';
 import { outlandBrim } from './outland';
-import { FARM_VIEW_PAD, OutlandLayer } from './outlandLayer';
+import { FARM_VIEW_PAD, OutlandLayer, threeSided } from './outlandLayer';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -1285,7 +1287,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly rideHost: RideHost = {
     lift: (x, y) => this.world.groundLift(x, y),
     afloat: (x, y) => this.waterUnder(x, y),
-    spin: (ride, n) => this.fair?.spot(ride.id, n) ?? null,
+    spin: (ride, n) => this.fair?.spot(ride.id, n) ?? this.downtown?.spot(ride.id) ?? null,
     hold: (ride, n, on) => this.fair?.hold(ride.id, n, on),
     // 치우는 것은 탈것이 스스로 한다(맵을 떠날 때도 transit.leave와 otherRides.clear가 부름).
     image: (name) => this.add.image(0, 0, this.spriteTexture(name)),
@@ -1298,7 +1300,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 다른 사람이 탄 탈것(2026-12-26, game/otherRides.ts) */
   private readonly otherRides = new OtherRides(
     this.rideHost,
-    (id) => (isHillMap(this.mapId) ? hillMap(this.mapId).rides?.find((ride) => !ride.closed && ride.id === id) : undefined),
+    (id) => ridesOf(this.mapId).find((ride) => !ride.closed && ride.id === id),
     () => this.serverNow(),
     (id, at) => this.rideLight(id, at),
   );
@@ -1364,6 +1366,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     },
     pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
     lamp: (at) => this.rideLight(this.session.profile.id, at),
+    due: (ride) => (this.mapId === 'citydown' ? tramDue(ride, this.serverNow()) : undefined),
+    waiting: (name, seconds) => void this.hud.toast(name, `${seconds}초 뒤 도착`),
     follow: (target) => {
       const cam = this.cameras.main;
       const to = target ?? this.me.focus;
@@ -1680,6 +1684,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private rideLamps: { map: string; all: { id: string | null; light: SteadyLight }[] } = { map: '', all: [] };
   /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문. game/fairRides.ts) */
   private fair: FairRides | null = null;
+  /** 번화가에서 스스로 움직이는 것들(game/downTown.ts) */
+  private downtown: DownTown | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
   private sprays: Phaser.GameObjects.Image[] = [];
   private sprayFrame = -1;
@@ -3021,6 +3027,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
       : spot.sprite === 'land/tc-arch' ? () => viewTurn() === 3 : null; // 이 방향에서는 돌문이 지도 탁자를 가린다.
     let art = { name: spot.sprite, left: 0, top: 0, flip: false };
+    const roof = spot.sprite.startsWith('city/dt-vault') && isHillMap(this.mapId) ? hillMap(this.mapId).glassRoof : undefined;
+    const under = roof && (() => this.me.tile.x >= roof[0] && this.me.tile.y >= roof[1] && this.me.tile.x <= roof[2] && this.me.tile.y <= roof[3]);
     const lift = this.world.groundLift(spot.x, spot.y) + (spot.sprite === 'land/kc-chandelier' ? 94 : 0);
     const lay = () => {
       // 지운 시작마을 소품(2026-12-13, townDecor.ts)은 띠를 모두 거둔다(아래 removed 길).
@@ -3041,7 +3049,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           image = this.add.image(spec.x, spec.y, spec.name, spec.frame).setOrigin(0, 0);
           strips.push(image);
           this.mapImages.push(image);
-          this.viewCovers.push(image);
+          if (!under) this.viewCovers.push(image);
           // 도는 애니메이션: 띠마다 따로 옮기면 소품이 찢어지므로 모든 띠를 소품 가운데 땅 점으로 같이 옮긴다.
           const strip = image;
           this.turnRigs.set(strip, () => ({ kind: 'stand', obj: strip, at: gridToWorld(spot.x + spot.w / 2, spot.y + spot.d / 2) }));
@@ -3073,7 +3081,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (const image of strips) image.setScale(k).setPosition(c.x + (image.x - c.x) * k, c.y - lift + (image.y - c.y + lift) * k);
     };
     lay();
-    this.covers.add(group);
+    this.covers.add(group, under);
     this.viewRelayout.push(lay);
     return { left: art.left, top: art.top, doorPieces: [] as Phaser.GameObjects.Image[], art: () => art, strips: strips as readonly Phaser.GameObjects.Image[], relay: lay };
   }
@@ -3287,10 +3295,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.glints = [];
     this.rideLamps = { map: '', all: [] };
     this.fair?.leave();
+    this.downtown?.leave();
     this.sprays = [];
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
     const xmasVillage = XMAS && id === DEFAULT_MAP;
+    this.covers.spread = WIDE_MAPS.has(id);
     this.xmasGlows = [];
     this.caps.clear();
     this.runProps.clear();
@@ -3301,6 +3311,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.xmasTree.ensureTexture();
     }
     for (const building of this.world.map.buildings) {
+      // 칸만 막는 빈 그림은 세우지 않는다(번화가에만 이백 개쯤이라 들어갈 때의 긴 프레임이 줄어든다).
+      if (building.sprite === 'city/fr-blank') continue;
       // 시작마을(2026-12-06 화면 회전 3단계): 새 건물 그림 네 방향과 방향마다 다시 놓는 이름표·굴뚝·문 표시
       if (id === DEFAULT_MAP) {
         this.showVillageBuilding(building, xmasVillage);
@@ -3436,8 +3448,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showStarSea(hillMap(id));
       this.showAbyssSea(hillMap(id));
       this.boneWind.enter(hillMap(id), (image) => this.mapImages.push(image));
-      this.showFair(hillMap(id));
+      if (hillMap(id).fair) this.showFair(ridesOf(id));
+      if (hillMap(id).downtown) this.showDowntown(id);
       this.showFountains(hillMap(id));
+    }
+    if (isCityRoom(id)) {
+      if (ridesOf(id).length) this.showFair(ridesOf(id), false);
+      if (id === 'down_clock') this.showDowntown(id);
     }
     if (id === 'kitchen' || id === 'campfire') {
       const steam = (this.cookSteam ??= new CookSteam(this));
@@ -4367,9 +4384,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private showSteams({ steams = [] }: HillMap) {
     if (!steams.length) return;
     for (let i = 0; i < STEAM_FRAMES; i++) if (!this.textures.exists(`__steam${i}`)) this.textures.addCanvas(`__steam${i}`, steamArt(i));
-    steams.forEach(([x, y], i) => {
+    steams.forEach(([x, y, up = 0], i) => {
       const c = this.standPoint(x, y);
-      const image = this.add.image(c.x, c.y, `__steam${i % STEAM_FRAMES}`).setOrigin(0.5, 1).setDepth(depthOf(x, y));
+      const image = this.add.image(c.x, c.y, `__steam${i % STEAM_FRAMES}`).setDepth(depthOf(x, y));
+      image.setOrigin(0.5, 1 + up / image.height);
       this.mapImages.push(image);
       this.steams.push(image);
       this.anchorToCell(image, x, y);
@@ -4509,8 +4527,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 놀이동산의 도는 그림들을 세운다. 그 맵에 처음 들어갈 때 만든다. */
-  private showFair({ fair, rides }: HillMap) {
-    if (!fair) return;
+  private showFair(rides: readonly HillRide[], crowd = true) {
     this.fair ??= new FairRides({
       guestAtlas: () => guestAtlas(this),
       art: propArt,
@@ -4528,9 +4545,30 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const modal = openPictures(document.getElementById('hud')!, '관람차 꼭대기', views);
         this.time.delayedCall(FAIR_VIEW_MS, () => modal.close());
       },
+      warmed: (r) => this.floorBaked(this.mapId, r),
     });
-    this.fair.enter(rides ?? []);
+    this.fair.enter(rides, crowd);
     this.viewRelayout.push(() => this.fair?.relayout());
+  }
+
+  /** 번화가의 시계 바늘과 등 줄을 세운다. 그 맵에 처음 들어갈 때 만든다. */
+  private showDowntown(id: MapId) {
+    this.downtown ??= new DownTown({
+      scene: this,
+      texture: (name) => this.spriteTexture(name),
+      keep: (image) => this.mapImages.push(image),
+      now: () => this.serverNow(),
+      seen: this.rideHost.seen,
+      people: () => [this.me, ...this.others.values()].filter((avatar) => !this.transit.locked || avatar !== this.me).map(({ tile }) => tile),
+      glow: () => this.glows.glow,
+      above: DEPTH_DAYLIGHT + 0.25,
+      ding: (at) => sound.play('town_tram', { at }),
+      toll: (at) => sound.play('town_bell', { at }),
+      power: (of) => this.glows.setPowers(of),
+    });
+    if (id === 'citydown') sound.needTown();
+    this.downtown.enter(id);
+    this.viewRelayout.push(() => this.downtown?.relayout());
   }
 
   private tintGlints() {
@@ -4695,7 +4733,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 시작마을: 그 방향 건물 그림도 받아 둔 뒤 돈다(villageArtsReady). 바닥과 같이 받기 시작한다.
     const arts = id !== DEFAULT_MAP || this.villageArtsReady(to);
     const props = this.turnPropsReady(to);
-    const ready = this.turnFloorReady(id, to, true) && arts && props;
+    const { midPoint } = this.cameras.main;
+    const rides = this.fair?.warm(to, this.world.map.size, worldToGrid(midPoint.x, midPoint.y + (Avatar.onHills ? this.me.anchor.y - this.me.focus.y : 0))) ?? true;
+    const ready = this.turnFloorReady(id, to, true) && arts && props && rides;
     if (!this.backdropTurnOn(id)) return ready;
     return this.turnFloorReady(id, from, true) && ready;
   }
@@ -4740,6 +4780,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 카메라를 이 프레임 그리기 전에 새 축 자리로 옮기고, 화면 크기만 덮는 밤 덮개(등 빛 구멍 그림)도 새 화면 범위로 다시 놓는다.
     // 그러지 않으면 바꾸는 프레임 하나만 덮개가 옛 화면 자리에 남아 시간대 색이 빠진다(2026-12-06 작업장에서 찾음).
     this.cameras.main.preRender();
+    this.fair?.update(this.serverNow());
     this.updateTorches(this.time.now);
     return at;
   }
@@ -4749,6 +4790,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.blockChunks.hold(false);
     // 도는 동안 내려 둔 먼 건물의 창 불빛을 새 방향 자리에 다시 놓는다.
     this.outland.showLit();
+    if (threeSided(this.mapId)) this.warmSides(this.mapId, viewTurn());
     // 낚시터: 회전 0으로 돌아왔으면 불투명 사본을 배경 그림이 비치는 -bd 바닥으로 바꿔 끼고(보이는 것은 같음), 도는 사이 다 구운 배경 B 바닥이 있으면 그것으로 바꾼다.
     if (hasBackdropFloor(this.mapId)) this.applyWorkGround(viewTurn());
     this.turnHold = { x: this.me.focus.x, y: this.me.focus.y, moved: false };
@@ -5028,6 +5070,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.outland.show(id, r);
   }
 
+  /** 네 방향을 다 두지 않는 맵(outlandLayer.ts threeSided): 서 있는 동안 양옆 방향만 미리 굽는다(누르고 1~2초 기다리지 않게). */
+  private warmSides(id: MapId, r: number) {
+    this.floorBaker.forget(floorKey(id, (r + 2) % 4));
+    this.floorBaker.forget(this.outland.key(id, (r + 2) % 4));
+    for (const k of [1, 3]) this.turnFloorReady(id, (r + k) % 4);
+  }
+
   /**
    * 돌릴 수 있는 건물 안 층에 들어왔을 때(2026-12-06 1.5단계): 작은 층은 나머지 세 방향 그림을 쉬는 프레임에 나눠 굽는다(E 쪽, Q 쪽, 뒤 차례, 제가 정한 것).
    * 7·8층은 누를 때만 굽는다. 돌린 채 들어왔으면 포탈·문·NPC를 덮는 소품을 반투명하게 둔다.
@@ -5035,7 +5084,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
-    if (id !== DEFAULT_MAP && id !== 'fairgate' && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
+    if (threeSided(id)) this.warmSides(id, r);
+    else if (id !== DEFAULT_MAP && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
@@ -5199,13 +5249,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const before = this.ground.texture.key;
     this.placeGround(key);
-    // 100칸 바닥은 지금과 바로 앞 방향 두 장만 남긴다.
-    if (id === 'fairgate') {
-      for (let k = 0; k < 4; k++) {
-        const other = workGroundKey(id, k);
-        if (other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
-      }
-    }
+    // 네 방향을 다 두기에는 무거운 맵이면 지금 방향과 양옆 방향만 남긴다.
+    const far = workGroundKey(id, (r + 2) % 4);
+    if (threeSided(id) && far !== before) removeFloorTexture(this.textures, far);
     // 그림을 읽기 전 바닥은 더 쓰지 않는다(swapGround와 같음).
     if (key === backdrop) removeFloorTexture(this.textures, workGroundKey(id, 0));
     // 배경 그림은 회전 0에서 본 한 장이다: 회전 0이거나 배경 B 바닥일 때만 보인다.
@@ -5354,7 +5400,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (avatar) this.applyPose(avatar, pose);
     }
     // 탈것은 새 방향의 자리로 바로 옮긴다.
-    if (this.transit.locked) this.transit.update();
+    if (this.transit.busy) this.transit.update();
     if (this.otherRides.size) this.otherRides.update();
     if (turnMap(id)) this.keepViewClear();
     this.drawRange();
@@ -6158,7 +6204,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.mine.inside) this.mine.update(delta);
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
     this.fair?.update(this.serverNow());
-    if (this.transit.locked) this.transit.update();
+    this.downtown?.update(this.serverNow());
+    if (this.transit.busy) this.transit.update();
     else if (VIEW3D_ON && this.me) this.transit.preload(this.me.tile);
     if (this.otherRides.size) this.otherRides.update();
     this.cables.update(delta);
@@ -6673,12 +6720,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const g = this.groundAtPoint(wx, wy);
       if (this.eventRoom.tap({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, wx, wy)) return;
     }
-    // 문 앞에 펫이 서 있어도 문이 눌린다(마우스로 누를 때와 같은 차례). 야영지의 돌문 안쪽도 같다.
-    if (!this.walkDoors.some((d) => d.contains(wx, wy)) && !this.plays.onGate(wx, wy) && this.clickPet(wx, wy)) return;
-    if (this.clickFriend(wx, wy)) return;
-    if (this.tapRoomSwitch(wx, wy)) return;
     const g = this.groundAtPoint(wx, wy);
     const goal = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
+    // 문이나 길 끝에 펫이 서 있어도 나가는 쪽이 먼저 눌린다. 야영지의 돌문 안쪽도 같다.
+    const leaves = this.walkDoors.some((d) => d.contains(wx, wy)) || this.plays.onGate(wx, wy) || this.world.portalAt(goal.x, goal.y) !== undefined;
+    if (!leaves && this.clickPet(wx, wy)) return;
+    if (this.clickFriend(wx, wy)) return;
+    if (this.tapRoomSwitch(wx, wy)) return;
     this.advPending = null;
     // 메모장을 들고 내 칸을 누르면 메모를 쓴다.
     if (this.inventory.memoSelected && goal.x === this.me.tile.x && goal.y === this.me.tile.y) {
@@ -7839,7 +7887,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.floorBaker.drop(workGroundKey(to, r), this.outland.key(to, r));
     this.floorBaker.want(to, r, 0, true);
     const capped = () => (!isHillMap(to) ? [] : hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
-    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), warm: to === 'fairgate' ? hillSprites(to) : [], snow: [] as SpriteName[], to, waitFrom: 0 };
+    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), warm: isHillMap(to) && WIDE_MAPS.has(to) ? hillSprites(to) : [], snow: [] as SpriteName[], to, waitFrom: 0 };
     this.ahead = ahead;
     // 대표 장소·유적 그림과 늘 눈이 깊은 맵의 눈 그림은 처음에 읽지 않으므로 이때 읽는다. 눈을 얹을 그림은 다 읽은 뒤에 고른다.
     const ready = () => {
@@ -7923,7 +7971,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
     }
     const floorReady = ahead.art && this.textures.exists(ahead.key);
-    // 큰 공원의 건물과 기구를 한 프레임에 전부 올리지 않는다.
+    // 큰 맵의 건물과 기구를 한 프레임에 전부 올리지 않는다.
     if (ahead.art && ahead.warm.length) {
       const t0 = performance.now();
       if (ahead.to === 'fairgate') guestAtlas(this);
@@ -7942,8 +7990,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const waited = ahead.arrive !== null && performance.now() - ahead.waitFrom >= OUTLAND_WAIT_MS;
     // 맵을 펼치는 프레임에는 굽지 않는다(둘이 겹치면 한 프레임이 40ms쯤 더 길어짐).
     if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) {
-      // 공원의 큰 바닥은 느린 기기에서도 긴 한 묶음(140ms)으로 굽지 않는다.
-      const dark = ahead.to === 'fairgate' ? 18 : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS;
+      // 큰 맵의 바닥은 느린 기기에서도 긴 한 묶음(140ms)으로 굽지 않는다.
+      const dark = WIDE_MAPS.has(ahead.to) ? 18 : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS;
       return this.floorBaker.step(ahead.arrive ? dark : AHEAD_BUDGET_MS);
     }
     this.ahead = null;

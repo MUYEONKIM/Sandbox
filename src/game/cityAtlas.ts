@@ -33,11 +33,8 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'citypark', col: 1, row: 0, sights: ['city/pk-pavilion'] },
   { map: HOMES, col: 1, row: 1, sights: ['villa/house'] },
   { map: TOWN, col: 2, row: 1 },
-  // 한 구역의 작은 맵들은 구역 칸 (번화가는 0, 1) 둘레에 소수 칸으로 놓는다. 이웃과 겹치지 않게 맵 크기의 반과 틈을 본다.
-  { map: 'citydown', col: 0, row: 1.1, sights: ['city/dn-clock'] },
-  { map: 'downshops', col: 0, row: 0.72 },
-  { map: 'downplaza', col: 0.52, row: 0.72 },
-  { map: 'downalley', col: -0.2, row: 1.62 },
+  // 한 구역의 작은 맵들은 구역 칸 둘레에 소수 칸으로 놓는다. 이웃과 겹치지 않게 맵 크기의 반과 틈을 본다.
+  { map: 'citydown', col: 0, row: 0.87, sights: ['city/dt-clock', 'city/dt-depart'] },
   { map: 'cityschool', col: 1.05, row: 1.62, sights: ['city/sc-shop'] },
   { map: 'schoolyard', col: 0.42, row: 1.9, sights: ['city/sc-main'] },
   { map: 'schoolback', col: 0.42, row: 1.38, sights: ['city/sc-greenhouse'] },
@@ -50,11 +47,11 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'cityriver', col: -0.72, row: 1.12, sights: ['city/rv-cafe'] },
   { map: 'riverdock', col: -1.3, row: 1.05, sights: ['city/rv-ticket'] },
   { map: 'riverbridge', col: -0.72, row: 0.62 },
-  // 시장 골목은 뒷골목 아래 (-0.2, 2) 둘레
+  // 시장 골목은 번화가 아래 (-0.2, 2) 둘레
   { map: 'citymarket', col: -0.2, row: 2.0, sights: ['city/mk-noodle'] },
   { map: 'marketyard', col: -0.12, row: 2.39, sights: ['city/mk-pottery'] },
   // 놀이동산은 강 건너 북쪽으로 한 줄
-  { map: 'fairgate', col: -0.72, row: 0.08, sights: ['city/bf-castle', 'city/fr-ticket'] },
+  { map: 'fairgate', col: -0.72, row: 0.03, sights: ['city/bf-castle', 'city/fr-ticket'] },
   // 역 앞 광장은 시장 골목 서쪽
   { map: 'citygate', col: -0.86, row: 2.02, sights: ['city/gt-clock'] },
 ];

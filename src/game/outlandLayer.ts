@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
 import { worldRect } from '../art/ground';
-import { type FarLit, outlandFog, outlandLit, type OutlandFrame, paintOutlandSteps } from '../art/outlandArt';
+import { type FarLit, outlandFog, outlandLit, outlandTownLit, type OutlandFrame, paintOutlandSteps, type TownLit } from '../art/outlandArt';
 import { ensureFarLit, FAR_LIT_TEXTURE, farLitFrame } from '../art/farWindows';
 import { farmFog, paintFarmOutlandSteps } from '../art/farmOutland';
 import { generateMap } from './map';
+import { TOUCH } from '../ui/touch';
 import { hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
 import { type FloorBaker, propArt, removeFloorTexture } from './interiorTurn';
 import { turnPoint } from '../iso';
@@ -13,10 +14,18 @@ import { hillView } from './terrain';
 
 /** 맵을 보여 준 뒤에 다 구워진 바깥 땅이 나타나는 시간(ms) */
 const FOG_LIFT_MS = 700;
+/** 울타리 밖 도시(outland.ts town)의 켜진 창을 모은 한 장. 지금 깔린 방향의 것만 둔다. */
+const TOWN_LIT_TEXTURE = 'town-lit';
 /** 밤이 되고 걷힐 때 먼 건물의 창 불빛이 바뀌는 시간(ms, 밤 덮개와 같음) */
 const LIT_FADE_MS = 2500;
 /** 농장(2026-12-24, farmLand.ts): 맵 틀에서 카메라가 더 나가는 만큼(px). 바깥 들판이 보이게 다른 맵보다 넓다(제가 정한 것). */
 export const FARM_VIEW_PAD = { x: 160, y: 200 };
+
+/**
+ * 네 방향의 바닥을 다 두기에는 무거운 맵인지: 휴대폰의 놀이공원(한 방향 45 MiB)은 지금 방향과 양옆 방향만 둔다.
+ * 다른 맵은 넷을 합쳐 142 MiB 아래라 모두 두고, 그래서 화면을 연달아 돌려도 기다리지 않는다.
+ */
+export const threeSided = (id: string) => TOUCH && id === 'fairgate';
 
 /** 맵 바깥의 땅(outland.ts) 그림 한 장을 바닥 밑에 깐다. 방향마다 한 장이고, 맵을 떠나면 그 맵의 것을 모두 내린다(한 번에 지금 맵 하나의 것만 남음). */
 export class OutlandLayer {
@@ -27,6 +36,7 @@ export class OutlandLayer {
    * 굽는 때 자리를 적어 두고(outlandLit) 그림을 깔 때와 시간대가 바뀔 때만 놓는다. 매 프레임 하는 일은 없다.
    */
   private readonly lit = new Map<string, readonly FarLit[]>();
+  private readonly townLit = new Map<string, TownLit>();
   private readonly litBox: Phaser.GameObjects.Container;
   private night = false;
   /** 지금 깔려 있는 텍스처 이름(없으면 빈 글자) */
@@ -100,17 +110,19 @@ export class OutlandLayer {
   /** 그 방향 그림을 나눠 굽는 일(FloorBaker). 맵에 들어가는 프레임에 네 방향을 줄에 넣으므로 셈은 굽기 시작할 때 한다. */
   *job(id: HillMapId, r: number, snow: boolean): Generator<void, HTMLCanvasElement, void> {
     const data = hillMap(id);
-    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow, data.outland!.still ? this.things(id, r) : undefined, id);
+    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow, data.outland!.still || data.outland!.town ? this.things(id, r) : undefined, id);
     const lit = outlandLit(canvas);
     if (lit.length) this.lit.set(this.key(id, r), lit);
+    const town = outlandTownLit(canvas);
+    if (town) this.townLit.set(this.key(id, r), town);
     return canvas;
   }
 
-  /** 잔잔한 물에 비칠 물건들: 그 방향에서 보이는 그림과 놓인 자리 */
+  /** 맵 안에 선 물건들(잔잔한 물에 비치거나, 바깥 도시의 켜진 창을 가리는 것): 그 방향에서 보이는 그림과 놓인 자리 */
   private things(id: HillMapId, r: number): StillThing[] {
     const { hill, size } = generateMap(id);
     const data = hillMap(id);
-    return [...(data.props ?? []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 }))].flatMap(({ sprite, x, y, w, d }) => {
+    return [...(data.props ?? []), ...(data.outland!.town ? (data.buildings ?? []) : []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 }))].flatMap(({ sprite, x, y, w, d }) => {
       const { name, flip } = propArt(sprite, w, d, hasSprite, r);
       if (!hasSprite(name) || hill!.isOutside(x, y)) return [];
       const a = turnPoint(x, y, r, size);
@@ -135,13 +147,12 @@ export class OutlandLayer {
     const { width, height } = this.scene.textures.get(key).getSourceImage();
     // 화면 크기가 바뀌기 전에 구운 그림도 가운데가 같다.
     const now = frameOf();
-    if (id === 'fairgate') {
-      for (let k = 0; k < 4; k++) {
-        const other = this.key(id, k);
-        if (other === key || other === this.image.texture.key) continue;
-        this.lit.delete(other);
-        removeFloorTexture(this.scene.textures, other);
-      }
+    // 마주 보는 방향은 두지 않는 맵(threeSided, GameScene.applyWorkGround와 같음)
+    const far = this.key(id, (r + 2) % 4);
+    if (threeSided(id) && far !== this.image.texture.key) {
+      this.lit.delete(far);
+      this.townLit.delete(far);
+      removeFloorTexture(this.scene.textures, far);
     }
     this.image.setTexture(key).setPosition(left + (now.width - width) / 2, top + (now.height - height) / 2);
     if (late) this.scene.tweens.add({ targets: this.image.setAlpha(0), alpha: 1, duration: FOG_LIFT_MS });
@@ -164,6 +175,7 @@ export class OutlandLayer {
   drop(id: string) {
     for (let k = 0; k < 4; k++) {
       this.lit.delete(this.key(id, k));
+      this.townLit.delete(this.key(id, k));
       if (this.has(id)) removeFloorTexture(this.scene.textures, this.key(id, k));
     }
   }
@@ -192,12 +204,22 @@ export class OutlandLayer {
   private dressLit(fadeMs: number) {
     this.scene.tweens.killTweensOf(this.litBox);
     this.litBox.removeAll(true);
-    const spots = this.night && this.shown ? this.lit.get(this.image.texture.key) : undefined;
-    this.litBox.setVisible(!!spots);
-    if (!spots) return;
-    ensureFarLit(this.scene);
-    for (const { base, kind, x, y, flip, alpha } of spots) {
+    if (this.scene.textures.exists(TOWN_LIT_TEXTURE)) this.scene.textures.remove(TOWN_LIT_TEXTURE);
+    const key = this.night && this.shown ? this.image.texture.key : '';
+    const spots = this.lit.get(key);
+    const town = this.townLit.get(key);
+    this.litBox.setVisible(!!(spots || town));
+    if (!spots && !town) return;
+    if (spots) ensureFarLit(this.scene);
+    for (const { base, kind, x, y, flip, alpha } of spots ?? []) {
       this.litBox.add(this.scene.add.image(x, y, FAR_LIT_TEXTURE, farLitFrame(base, kind)).setOrigin(0, 0).setFlipX(flip).setAlpha(alpha));
+    }
+    if (town) {
+      const sheet = this.scene.textures.addCanvas(TOWN_LIT_TEXTURE, town.sheet)!;
+      town.spots.forEach(({ x, y, sx, sy, w, h, alpha }, n) => {
+        sheet.add(n + 1, 0, sx, sy, w, h);
+        this.litBox.add(this.scene.add.image(x, y, TOWN_LIT_TEXTURE, n + 1).setOrigin(0, 0).setAlpha(alpha));
+      });
     }
     this.litBox.setAlpha(fadeMs ? 0 : 1);
     if (fadeMs) this.scene.tweens.add({ targets: this.litBox, alpha: 1, duration: fadeMs });

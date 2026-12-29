@@ -47,7 +47,7 @@ export const NPC_TUNING = {
   /** 같은 때 한 맵을 보러 가는 주민 수 */
   cityMapCap: 2,
   /** 맵마다 행인 줄 수(가장 붐빌 때)와 시(0~23)마다 쓰는 몫. 휴대폰은 앞의 몇 줄만 그린다 */
-  cityPassers: { cityhomes: 5, citydown: 5, downshops: 6, downplaza: 5, downalley: 2, citymarket: 5, citypark: 6, cityschool: 4 },
+  cityPassers: { cityhomes: 5, citydown: 8, citymarket: 5, citypark: 6, cityschool: 4 },
   cityPasserShare: [0.4, 0.3, 0.2, 0.2, 0.2, 0.3, 0.5, 0.8, 0.8, 0.8, 0.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.8, 0.8, 0.6, 0.5] as Hourly,
   cityPasserPhoneMax: 3,
   /** 행인 한 사람이 쓰는 칸(초) */

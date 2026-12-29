@@ -4,10 +4,15 @@ import { KEEP_CLEAR_ALPHA } from './keepClear';
 
 /** 가리는 동안의 불투명도 */
 const FADED_ALPHA = 0.5;
+/** 지붕 밑에 들어섰을 때의 불투명도: 지붕 밑의 가게와 사람이 그대로 보인다 */
+const ROOF_ALPHA = 0.16;
 const FADE_MS = 120;
 
 /** 가리는 것을 다시 찾는 간격. 한 칸을 걷는 시간(120ms)보다 조금 짧으면 충분하다. */
 const CHECK_MS = 100;
+
+/** 나눠 읽을 때 한 프레임에 쓰는 시간(ms) */
+const READ_MS = 1.5;
 
 /** 발에서 위로 몸통과 머리까지의 높이 (아트 픽셀). 발만 가려질 때는 흐리게 하지 않는다. */
 const BODY_HEIGHTS = [16, 30];
@@ -15,6 +20,8 @@ const BODY_HEIGHTS = [16, 30];
 /** 화면 위로 솟아 캐릭터를 가릴 수 있는 것. 건물은 세로 띠 여러 장, 나무는 한 장이다. */
 interface Cover {
   images: Phaser.GameObjects.Image[];
+  /** 여럿이 이어진 지붕: 가리는지가 아니라 내가 그 밑에 있는지로 함께 옅어진다 */
+  under?: () => boolean;
 }
 
 /** 내 캐릭터를 가리는 건물과 나무를 반투명하게 만든다. 그림의 투명도만 바꾸므로 메모리를 더 쓰지 않는다. */
@@ -24,13 +31,16 @@ export class CoverFader {
   /** 포탈·문·NPC를 덮어 늘 반투명하게 둔 그림(돌린 화면의 맵 소품, keep). 흐리기·밝히기 애니메이션에서 뺀다. */
   private readonly kept = new Set<Phaser.GameObjects.Image>();
   private nextCheckAt = 0;
+  /** 소품이 아주 많은 맵(WIDE_MAPS): 알파를 들어온 뒤 프레임마다 조금씩 읽는다. 그 전에 가리면 그때 읽는다. */
+  spread = false;
+  private readonly unread: Phaser.Textures.Frame[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {}
 
   /** 알파는 여기서 미리 읽어 둔다. 맵에 들어갈 때(화면이 어두운 동안) 읽어야 처음 걸을 때 한 번 튀지 않는다. */
-  add(images: Phaser.GameObjects.Image[]) {
-    for (const image of images) alphaMask(image.frame);
-    this.covers.push({ images });
+  add(images: Phaser.GameObjects.Image[], under?: () => boolean) {
+    if (!under) for (const image of images) this.spread ? this.unread.push(image.frame) : alphaMask(image.frame);
+    this.covers.push({ images, under });
   }
 
   /**
@@ -85,20 +95,23 @@ export class CoverFader {
     this.covers = [];
     this.faded.clear();
     this.kept.clear();
+    this.unread.length = 0;
+    this.spread = false;
   }
 
   update(time: number, avatar: Phaser.GameObjects.Image) {
+    for (const end = performance.now() + READ_MS; this.unread.length && performance.now() < end; ) alphaMask(this.unread.pop()!);
     if (time < this.nextCheckAt) return;
     this.nextCheckAt = time + CHECK_MS;
 
     for (const cover of this.covers) {
-      const hides = this.hides(cover, avatar);
+      const hides = cover.under ? cover.under() : this.hides(cover, avatar);
       if (hides === this.faded.has(cover)) continue;
       if (hides) this.faded.add(cover);
       else this.faded.delete(cover);
       const targets = this.kept.size ? cover.images.filter((image) => !this.kept.has(image)) : cover.images;
       this.scene.tweens.killTweensOf(targets);
-      this.scene.tweens.add({ targets, alpha: hides ? FADED_ALPHA : 1, duration: FADE_MS });
+      this.scene.tweens.add({ targets, alpha: hides ? (cover.under ? ROOF_ALPHA : FADED_ALPHA) : 1, duration: FADE_MS });
     }
   }
 

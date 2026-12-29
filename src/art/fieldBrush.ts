@@ -25,6 +25,10 @@ export const DARK: Tones = [
   [ramp('46423f 5a5551 6d6762 7e7771 8f8780 a39a91'), ramp('44453a 585a4b 6a6c5a 7b7d69 8b8d78 9fa08a')],
   [ramp('454852 595d68 6c707b 7d818c 8e929d a5a9b3'), ramp('48454f 5c5863 6f6a75 807b86 918c97 a8a3ac')],
 ];
+/** 번화가의 상아빛 판석, 장밋빛 벽돌, 전차 길의 밤빛 벽돌. 눈이 쌓이지 않는 맵이라 겨울에도 같은 빛이다. */
+export const IVORY = pair('8a7468 b09c8d cbb8a6 d9c9b6 e5d8c7 f1e8db', '8a7468 b09c8d cbb8a6 d9c9b6 e5d8c7 f1e8db');
+export const ROSE = pair('6e3937 90504b a8625a b77168 c6857a d9a094', '6e3937 90504b a8625a b77168 c6857a d9a094');
+export const UMBER = pair('463734 5f4a45 725953 81665f 927670 a68a82', '463734 5f4a45 725953 81665f 927670 a68a82');
 /** 마을의 네 가지 돌빛을 섞은 보도 */
 export const STONES: Tones = [rocks, snowRocks];
 export const PALE: Tones = [[rocks[0]], [snowRocks[1]]];

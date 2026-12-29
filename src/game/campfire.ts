@@ -23,6 +23,7 @@ import { RIVERDOCK } from './hills/riverdock';
 import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
+import { BIG_TOWN_ROOMS } from './rooms/down';
 import { MARKET_ROOMS } from './rooms/market';
 import { fairSeats } from './rooms/fair';
 import { FAIRGATE } from './hills/fairgate';
@@ -31,6 +32,7 @@ import { GATE_ROOMS, gateSeats } from './rooms/gate';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { SNOW } from './season';
+import { CITYDOWN } from './hills/citydown';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
@@ -190,6 +192,14 @@ function schoolSeats(): Record<string, PropSeat[]> {
   return out;
 }
 
+function townBenches(props: readonly { sprite: string; x: number; y: number }[]): PropSeat[] {
+  return props.flatMap(({ sprite, x, y }) =>
+    sprite === 'city/dt-bench' || sprite === 'city/dt-seat'
+      ? seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 11, sprite === 'city/dt-bench' ? 'SW' : 'NE']]).map((seat) => ({ ...seat, turns: true, over: [{ x, y }] }))
+      : [],
+  );
+}
+
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   ...schoolSeats(),
   // 연못가의 소풍 자리
@@ -222,6 +232,11 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   cityriver: benchSeats(CITYRIVER.pieces ?? []),
   riverdock: benchSeats(RIVERDOCK.pieces ?? []),
   riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
+  // 큰 번화가의 새 방 넷(2026-12-30): 가구 이름에서 뽑고, 옥상은 거리와 같은 벤치 둘을 더한다
+  ...Object.fromEntries(Object.entries(BIG_TOWN_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
+  down_roof: townBenches(BIG_TOWN_ROOMS.down_roof.props.map(([sprite, x, y]) => ({ sprite, x: x + 15, y: y + 15 }))),
+  // 번화가의 벤치 두 가지: dt-bench는 +y를, dt-seat는 −y(무대)를 본다. 한 칸에 한 사람
+  citydown: townBenches(CITYDOWN.props ?? []),
   fairgate: benchSeats(FAIRGATE.pieces ?? []),
   river_ticket: riverSeats('river_ticket'),
   river_cafe: riverSeats('river_cafe'),

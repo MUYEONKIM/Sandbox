@@ -1,6 +1,7 @@
 import type { SpriteName } from '../art/sprites';
 import { ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZone } from '../art/roomLook';
 import type { BlockId } from '../blocks';
+import type { HillRide } from './hillMaps';
 import type { Area, MapId, Portal } from './maps';
 import { ROOM_SETS } from './rooms';
 
@@ -57,6 +58,8 @@ export interface RoomDef {
    * 칸에는 아무것도 놓지 않는다(소품으로 막지 않음).
    */
   boards?: readonly { x: number; y: number; name: string; map: string; ride: string }[];
+  /** 이 방 안에서 타는 놀이 기구(2026-12-30 옥상 회전목마): 자리는 방 안쪽 칸. 막는 칸은 closed에 적는다. 부품 그림은 fairRides.ts가 놓는다 */
+  rides?: readonly HillRide[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음): 그림, 위쪽 귀퉁이 칸, 칸 수 */
   props?: readonly (readonly [sprite: SpriteName, x: number, y: number, w: number, d: number])[];
   /** 방 꾸미기 블록 그림으로 놓는 가구(치울 수 없음, 납작한 깔개는 밟고 지나감) */
@@ -117,7 +120,7 @@ export function roomClosed(id: unknown): { x: number; y: number }[] {
 
 /** 밖이 보이는 방들(통유리 벽이거나 벽 장식에 창·아치가 있음): 밤낮이 바뀌면 방 그림을 다시 굽는다. */
 export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter(
-  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji' || kind === 'pane'),
+  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || 'roof' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji' || kind === 'pane' || kind === 'dial' || kind === 'tallwin'),
 );
 
 /** 엘리베이터 포탈이 여는 창 이름(maps.ts Portal.to) */
@@ -178,6 +181,13 @@ export function roomBoards(id: unknown): { x: number; y: number; name: string; m
   return (CITY_ROOMS[id].boards ?? []).map((b) => ({ ...b, ...at(b.x, b.y) }));
 }
 
+/** 방 안의 놀이 기구(맵 안 좌표) */
+export function roomRides(id: unknown): HillRide[] {
+  if (!isCityRoom(id)) return [];
+  const move = ([x, y]: readonly [number, number]) => [ROOM_AT + x, ROOM_AT + y] as const;
+  return (CITY_ROOMS[id].rides ?? []).map((r) => ({ ...r, ...at(r.x, r.y), stand: move(r.stand), path: r.path.map(([x, y, up]) => [ROOM_AT + x, ROOM_AT + y, up] as const), to: { ...r.to, at: move(r.to.at) } }));
+}
+
 export function roomFurniture(id: unknown): { id: BlockId; x: number; y: number }[] {
   if (!isCityRoom(id)) return [];
   return (CITY_ROOMS[id].furniture ?? []).map(([block, x, y]) => ({ id: block as BlockId, ...at(x, y) }));
@@ -197,6 +207,9 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.look === 'cabin') names.add('city/lm-hull');
     if (room.look === 'parkTower') names.add('city/bf-view');
     if (room.look === 'balcony') names.add('city/lm-islands');
+    if (room.look === 'rooftop') names.add('city/dt-r-view').add('city/dt-r-view-night');
+    if (id === 'down_clock') names.add('city/dt-r-gears');
+    if (room.rides) names.add('city/fr-blank');
     if (room.out?.sheet) names.add(room.out.sheet);
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
   }

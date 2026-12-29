@@ -1,0 +1,1 @@
+{"resources": ["town.wav"], "spritemap": {"town_bell": {"start": 0.05, "end": 3.05, "loop": false}, "town_tram": {"start": 3.1, "end": 4.05, "loop": false}}}

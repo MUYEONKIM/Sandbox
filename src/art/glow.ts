@@ -157,6 +157,12 @@ export const GLOW_LOOKS = {
   fair_light: { color: 0xffd08a, pool: 44, halo: 18, head: 68, flicker: 0.03, fire: false, holeSize: 2 },
   fair_ride: { color: 0xffd9a0, pool: 120, halo: 44, head: 46, flicker: 0.02, fire: false, holeSize: 6 },
   fair_wheel: { color: 0xffe2b0, pool: 96, halo: 22, head: 100, flicker: 0.02, fire: false, holeSize: 5 },
+  // 번화가(2026-12-30): 등이 많아 웅덩이와 구멍이 작다. 높이는 그림에서 잰 값
+  down_lamp: { color: 0xffd890, pool: 60, halo: 36, head: 66, flicker: 0.02, fire: false, soft: 0.6, holeSize: 4 },
+  down_vault: { color: 0xffe0a8, pool: 84, halo: 8, head: 90, flicker: 0, fire: false, soft: 0.45, holeSize: 5 },
+  down_string: { color: 0xff6a44, pool: 40, halo: 40, head: 34, flicker: 0.04, fire: false, soft: 0.5, holeSize: 4 },
+  down_puddle: { color: 0xff8a5a, pool: 44, halo: 20, head: 0, flicker: 0.08, fire: false, soft: 0.8, holeSize: 3 },
+  down_red: { color: 0xff5a3c, pool: 50, halo: 28, head: 44, flicker: 0.05, fire: false, soft: 0.7, holeSize: 3 },
   // 문화 거리(2026-12-25): 건물 정면과 조각상을 아래에서 비추는 바닥 등. 바닥 웅덩이는 옅고 빛무리가 벽 높이에 뜬다(색, 크기는 제가 정한 것)
   arts_uplight: { color: 0xffe2a8, pool: 34, halo: 30, head: 30, flicker: 0.02, fire: false, soft: 0.5, holeSize: 3 },
   lake_float: { color: 0xffc870, pool: 46, halo: 14, head: 8, flicker: 0.1, fire: false },
@@ -274,6 +280,16 @@ function cityLights(): Record<string, FixedLight[]> {
   for (const view of ['', '-x', '-back', '-x-back']) out[`city/tw-tower${view}`].push({ look: 'tower_beacon', gx: 2, gy: 2 }, { look: 'tower_deck', gx: 2, gy: 2 });
   // 번화가: 쇼윈도와 문 등
   add('city/dn-clock', 5, 5, [0.2, 0.5, 0.8]);
+  add('city/dt-depart', 16, 13, [0.1, 0.5, 0.9]);
+  add('city/dt-clock', 6, 6, [0.2, 0.8]);
+  add('city/dt-record', 5, 4, [0.3, 0.75]);
+  for (const row of ['a', 'b', 'c']) add(`city/dt-row-${row}`, 5, 5, [0.25, 0.75]);
+  for (const [house, w, d] of [['a', 5, 5], ['b', 5, 4], ['c', 4, 5]] as const) add(`city/dt-alley-${house}`, w, d, [0.5]);
+  add('city/dt-exchange', 11, 8, [0.12, 0.5, 0.88]);
+  add('city/dt-casino', 8, 9, [0.2, 0.75]);
+  add('city/dt-cafe', 6, 6, [0.2, 0.8]);
+  add('city/dt-stage', 10, 6, [0.15, 0.5, 0.85], 'paper_lantern');
+  for (const cart of ['stall-a', 'stall-b', 'stall-c', 'noodle']) add(`city/dt-${cart}`, 2, 1, [0.5], 'homes_lantern');
   add('city/dn-arcade', 5, 4, [0.25, 0.75]);
   add('city/dn-wear', 5, 4, [0.25, 0.75]);
   add('city/dn-photo', 4, 4, [0.3, 0.7]);
@@ -463,6 +479,16 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/gt-shelter': [{ look: 'homes_lantern', gx: 1.5, gy: 0.8 }],
   // 놀이동산(2026-12-25): 등 기둥, 놀이 천막, 수레, 승강장
   'city/bf-lamp': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
+  // 번화가(2026-12-30): 금빛 가로등과 깃발 가로등, 뒷골목의 붉은 등 기둥
+  'city/dt-lamp': [{ look: 'down_lamp', gx: 0.5, gy: 0.5 }],
+  'city/dt-lamp-flag': [{ look: 'down_lamp', gx: 0.5, gy: 0.5 }],
+  'city/dt-redpost': [{ look: 'down_red', gx: 0.5, gy: 0.5 }],
+  // 등 기둥 사이의 등 줄과 그 등이 비치는 물웅덩이(game/downTown.ts)
+  'dt-string': [{ look: 'down_string', gx: 0.5, gy: 0.5 }],
+  'dt-puddle': [{ look: 'down_puddle', gx: 0.5, gy: 0.5 }],
+  // 유리 지붕 한 칸마다 그 밑의 바닥을 밝히는 빛
+  'city/dt-vault': [{ look: 'down_vault', gx: 2, gy: 3 }],
+  'city/dt-vault-x': [{ look: 'down_vault', gx: 3, gy: 2 }],
   'city/fr-lamp': [{ look: 'fair_light', gx: 0.5, gy: 0.5 }],
   'city/fr-stall': [{ look: 'homes_lantern', gx: 1, gy: 1.6 }],
   'city/bf-cart-a': [{ look: 'paper_lantern', gx: 1, gy: 0.5 }],

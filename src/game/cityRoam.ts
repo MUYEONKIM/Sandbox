@@ -163,9 +163,7 @@ export const CITY_TOURS = {
   park: ['cityhomes', 'citypark'],
   school: ['cityhomes', 'cityschool'],
   down: ['cityhomes', 'citydown'],
-  shops: ['cityhomes', 'citydown', 'downshops'],
-  plaza: ['cityhomes', 'citydown', 'downshops', 'downplaza'],
-  market: ['cityhomes', 'citydown', 'downalley', 'citymarket'],
+  market: ['cityhomes', 'citydown', 'citymarket'],
 } as const satisfies Record<string, readonly CityMap[]>;
 export type CityTour = keyof typeof CITY_TOURS;
 export const CITY_TOUR_IDS = Object.keys(CITY_TOURS) as CityTour[];

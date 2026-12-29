@@ -1,3 +1,4 @@
+import { downFlat } from './downLook';
 import type { HillLook, LookPoint, StreetLook } from './hillLook';
 import { hash2 } from './pixels';
 import { groundsExtra, streetExtra } from './schoolLook';
@@ -416,28 +417,19 @@ const DOWN_TONES: Tones = {
   paved: true,
 };
 const DOWN_WALL = {
-  dirt: [0xcdd0d2, 0xc1c5c8, 0xd8dbdd, 0xb6babe],
-  rock: [0xd8dbdd, 0xb6babe],
-  crag: [0xbdc1c5, 0xb0b5ba, 0xc9cdd0, 0xa4a9af],
-  joint: 0x7c838a,
-  built: [0xd7dadc, 0xcdd0d3, 0xe1e3e5, 0xc3c7ca, 0xd2d5d8],
-  builtJoint: 0x969ca3,
-  cap: 0xeff0f1,
-  stairs: [0xdee0e2, 0xd2d5d8, 0xe9ebec],
+  dirt: [0xd9c9b6, 0xcbb8a6, 0xe5d8c7, 0xbfab99],
+  rock: [0xe5d8c7, 0xbfab99],
+  crag: [0xcdbba8, 0xc0ad9a, 0xd8c8b6, 0xb39f8d],
+  joint: 0x8a7468,
+  built: [0xe5d8c7, 0xdccdba, 0xeee3d5, 0xd1c0ad, 0xe0d2c0],
+  builtJoint: 0xa08c7d,
+  cap: 0xf4ecdf,
+  stairs: [0xeadfce, 0xdccdba, 0xf4ecdf],
   tuft: [0x74b85a, 0x5fa24a, 0x7fc264],
   vine: null,
 };
-/** 사거리: 대각선 횡단보도의 가운데는 맵 자료(hills/citydown.ts)의 사거리 한가운데다 */
-export const downtown = city({ ...DOWN_TONES, scramble: [18, 17] }, DOWN_WALL);
-/** 가게 거리: 차가 다니지 않아 맵 밖의 길도 돌바닥이다 */
-export const downwalk = city({ ...DOWN_TONES, walkOut: true }, DOWN_WALL);
-/** 작은 광장: 고리 돌바닥의 가운데는 분수다 */
-export const downplaza = city({ ...DOWN_TONES, walkOut: true, rings: { at: [13.5, 13.5], dark: [0xcdb79a, 0xc3ab8c, 0xd7c3a8] } }, DOWN_WALL);
-/** 뒷골목: 젖어 어두운 돌바닥과 이끼 */
-export const downalley = city(
-  { ...DOWN_TONES, walkOut: true, street: { pave: 'dark', lane: 'wet' }, alley: [0x8e8a86, 0x86827e, 0x97938e, 0x7d7975, 0x8a8078], alleyGap: 0x5f5c59, alleySize: 1, alleyEdge: [0x5f7a4a, 0x6b8654, 0x7a7668], plaza: [0xa9a39a, 0x9f998f, 0xb3ada4], plazaGap: 0x716c65, paver: [0x9a9792, 0x928f8a, 0xa3a09b, 0x8a8782], paverGap: 0x6a6763, gravel: [0x8f8b84, 0x858179, 0x99958e, 0x7b776f] },
-  DOWN_WALL,
-);
+/** 큰 번화가(2026-12-30): 바닥은 fieldCity.ts의 down이 칠하고, 여기 빛깔은 도시 지도의 작은 그림이 쓴다. */
+export const boulevard = city({ ...DOWN_TONES, extra: downFlat, street: { kind: 'down' } }, DOWN_WALL);
 // ---- 학교 구역(정문 앞 거리, 운동장, 뒤뜰이 함께 쓴다): 밝은 모래빛 보도와 잿빛 차도, 상아빛 돌담, 맑은 풀빛. 운동장과 꽃밭은 art/schoolLook.ts가 칠한다.
 const SCHOOL_TONES: Tones = {
   asphalt: [0x6a6c70, 0x727478, 0x636569, 0x787a7e],

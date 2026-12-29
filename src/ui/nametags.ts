@@ -525,10 +525,19 @@ export class NameTags {
     tag.root.style.visibility = hidden ? 'hidden' : '';
   }
 
+  private readonly sizes = new WeakMap<HTMLElement, { look: string; w: number; h: number }>();
+
   /** 이름표의 화면 크기(px). 없으면 0. 배치를 읽으므로 칸이 바뀔 때처럼 드물게만 부른다. */
   size(id: string) {
     const root = this.tags.get(id)?.root;
-    return root ? { w: root.offsetWidth, h: root.offsetHeight } : { w: 0, h: 0 };
+    if (!root) return { w: 0, h: 0 };
+    // 글과 모양이 그대로면 앞서 잰 크기를 쓴다: 걷는 칸마다 배치를 새로 셈하면 1~2ms가 든다.
+    const look = `${root.className}|${root.textContent}|${root.childElementCount}|${document.fonts.status}|${innerWidth}`;
+    const known = this.sizes.get(root);
+    if (known?.look === look) return known;
+    const size = { look, w: root.offsetWidth, h: root.offsetHeight };
+    if (size.w) this.sizes.set(root, size);
+    return size;
   }
 
   /** 이름표 층 위에 놓인 화면 판(단추, 작은 지도, 아래 막대)의 네모: x는 가운데, y는 아래 끝. 화면을 거의 덮는 창과 잠깐 뜨는 알림은 뺀다. 배치를 읽으므로 드물게만 부른다. */
