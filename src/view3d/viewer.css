@@ -45,6 +45,9 @@
   text-shadow:1px 1px 2px black;
 }
 .view3d-chat div { animation: view3d-fade 6s forwards; }
+/* 3D 위에서도 치는 글이 보이게 채팅 입력줄만 앞에 둔다 */
+#hud:has(> .view3d) .chat-entry { position: relative; z-index: 15001; }
+#hud:has(.chat-entry:not([hidden])) .view3d-chat { bottom: 60px; }
 @keyframes view3d-fade {
   80% { opacity:1; }
   100% { opacity:0; }

@@ -1,6 +1,7 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
 import { VIEW3D_ON } from '../view3d/on';
+import { loadSoon } from '../view3d/look';
 import { openGramophone, stopGramophone } from './gramophone';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SPOTS } from './rooms/arts';
@@ -537,11 +538,13 @@ export class Plays {
     const here = this.list;
     const startWindow = load(spot.kind as Exclude<PlayKind, 'stall' | 'camp' | 'nook'>);
     if (VIEW3D_ON && (spot.kind === 'piano' || spot.kind === 'replay')) {
-      const tile = this.host.here();
-      void Promise.all([startWindow, import('../view3d/artsVisit')])
+      const tile = { ...this.host.here() };
+      const theater = spot.kind === 'replay';
+      // 받는 사이에 일어났거나 다른 칸으로 걸어갔으면 열지 않는다.
+      const still = () => this.list === here && (!theater || this.host.seated()) && this.host.here().x === tile.x && this.host.here().y === tile.y;
+      void Promise.all([startWindow, import('../view3d/artsVisit'), loadSoon(theater ? 'theater' : 'piano')])
         .then(([start, { visit }]) => {
-          if (this.list !== here || (spot.kind === 'replay' && !this.host.seated())) return;
-          const theater = spot.kind === 'replay';
+          if (!still()) return;
           this.current = visit(
             ctx.root,
             theater ? 'theater' : 'piano',
@@ -560,7 +563,7 @@ export class Plays {
         })
         .catch(async () => {
           const start = await startWindow;
-          if (this.list === here) this.current = start(ctx);
+          if (still()) this.current = start(ctx);
         })
         .finally(() => (this.opening = false));
       return;
