@@ -129,6 +129,10 @@ export interface TransitHost extends RideHost {
   /** 도는 놀이 기구에서 타는 칸에 가장 가까운 빈자리 번호 */
   pickSeat(ride: HillRide): number;
   cover(on: boolean): void;
+  /** 때맞춰 오는 탈것(번화가의 전차): 지금 탈 수 있으면 내리기까지의 ms와 내리는 칸, 아니면 올 때까지의 ms. 언제나 탈 수 있는 것은 undefined */
+  due?(ride: string): { ms: number; at: readonly [number, number] } | { wait: number } | undefined;
+  /** 아직 오지 않은 탈것을 기다린다(초). */
+  waiting?(name: string, seconds: number): void;
   serverNow(): number;
   /** 밤에 탈것을 따라가는 빛(HillRide.lit). at은 탈것의 바닥 점(월드 px), null이면 끈다. */
   lamp?(at: { x: number; y: number } | null): void;
@@ -178,6 +182,8 @@ export class CityTransit {
   private stops: readonly HillStop[] = [];
   private rides: readonly HillRide[] = [];
   private riding: Riding | null = null;
+  /** 때맞춰 오는 탈것을 기다리는 중: 이 칸에 그대로 서 있으면 왔을 때 탄다 */
+  private wait: { ride: HillRide; at: Tile } | null = null;
   private inside?: { close(): void; readonly isOpen?: boolean };
   private warmed = false;
   /** 마지막으로 내린 때(performance.now) */
@@ -216,6 +222,7 @@ export class CityTransit {
       this.riding = null;
       this.host.follow(null);
     }
+    this.wait = null;
     this.stops = [];
     this.rides = [];
     this.boards = [];
@@ -235,6 +242,11 @@ export class CityTransit {
   /** 타고 있는 동안은 걷기와 뛰기를 받지 않고 F는 내리기다. */
   get locked() {
     return this.riding !== null;
+  }
+
+  /** 매 프레임 볼 것이 있는지: 타고 있거나 올 것을 기다린다. */
+  get busy() {
+    return this.riding !== null || this.wait !== null;
   }
 
   /** 지금 내릴 수 있는지 */
@@ -411,6 +423,15 @@ export class CityTransit {
   /** 탈것에 탄다. 이미 타고 있거나 조작을 받지 않을 때는 타지 않는다. */
   private board(ride: HillRide) {
     if (this.riding || !this.host.free() || performance.now() - this.offAt < AGAIN_AFTER_MS) return;
+    const due = this.host.due?.(ride.id);
+    if (due && 'wait' in due) {
+      if (this.wait?.ride !== ride) this.host.waiting?.(ride.name, Math.max(1, Math.ceil(due.wait / 1000)));
+      this.wait = { ride, at: { ...this.host.here() } };
+      markPressed(`${this.host.mapId()}:${ride.id}`);
+      return;
+    }
+    this.wait = null;
+    if (due) ride = { ...ride, ms: due.ms, to: { at: due.at } };
     this.host.boarding();
     markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
@@ -454,10 +475,16 @@ export class CityTransit {
     if (riding.ride.lit) this.host.lamp?.(null);
   }
 
-  /** 매 프레임: 타고 있을 때만 일한다. */
+  /** 매 프레임: 타고 있거나 기다릴 때만 부른다(busy). */
   update() {
-    const riding = this.riding;
-    if (!riding) return;
+    const { riding, wait } = this;
+    if (!riding) {
+      if (!wait) return;
+      const here = this.host.here();
+      if (here.x !== wait.at.x || here.y !== wait.at.y) this.wait = null;
+      else if (this.host.free() && !('wait' in (this.host.due?.(wait.ride.id) ?? {}))) this.board(wait.ride);
+      return;
+    }
     const t = Math.min(1, (performance.now() - riding.since) / riding.ride.ms);
     riding.view.place(t);
     if (riding.ride.lit) this.host.lamp?.(riding.view.car);

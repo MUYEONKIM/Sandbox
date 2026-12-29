@@ -1,5 +1,5 @@
 import { assetUrl } from '../assetUrl';
-import { BGM, LAND_SPRITES, SFX, SFX_SPRITES, TRIP_SPRITE, type BgmKey, type SfxKey } from './catalog';
+import { BGM, LAND_SPRITES, SFX, SFX_SPRITES, TOWN_SPRITE, TRIP_SPRITE, type BgmKey, type SfxKey } from './catalog';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './settings';
 
 /**
@@ -433,6 +433,12 @@ export class SoundEngine {
   needTrip(land?: string) {
     this.sprites.add(TRIP_SPRITE);
     if (land && LAND_SPRITES[land]) this.sprites.add(LAND_SPRITES[land]);
+    this.loadSprites();
+  }
+
+  /** 번화가의 소리도 쓴다. */
+  needTown() {
+    this.sprites.add(TOWN_SPRITE);
     this.loadSprites();
   }
 

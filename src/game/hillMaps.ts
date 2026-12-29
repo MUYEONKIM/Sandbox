@@ -491,6 +491,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
   if (hillMap(id).fair) city.push(...PARK_ART);
+  if (hillMap(id).downtown) city.push('city/dt-r-tram', 'city/dt-r-tram-light', 'city/dt-r-windows', 'city/dt-pigeon-stand', 'city/dt-pigeon-peck', 'city/dt-pigeon-fly');
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).

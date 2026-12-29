@@ -327,7 +327,11 @@ export class Lights {
       lit.level = -1;
       if (litSixths(lit) !== before) changed = true;
     });
-    if (!changed) return;
+    if (changed) this.pierce();
+  }
+
+  /** 밤 덮개의 구멍을 고정 등이 켜진 만큼으로 다시 만든다. */
+  private pierce() {
     this.fixedHoles.length = 0;
     this.fixedAt.forEach(({ x: fx, y: fy, w, d, spot, lift, at }, i) => {
       const lit = this.fixed[i];
@@ -336,6 +340,20 @@ export class Lights {
       if (ground !== FAR && lit.look.hole !== false && sixths) this.fixedHoles.push({ x: ground.x, y: ground.y, sixths });
     });
     this.setHoles(this.chosen);
+  }
+
+  /** 고정 등을 자리마다 켠 만큼(0~1)으로 바꾼다(번화가의 저녁 6시). 밤 덮개의 구멍은 바뀐 것이 있을 때 한 번만 다시 만든다. */
+  setPowers(of: (x: number, y: number) => number) {
+    let changed = false;
+    this.fixedAt.forEach(({ x, y }, i) => {
+      const lit = this.fixed[i];
+      const power = of(x, y);
+      if ((lit.power ?? 1) === power) return;
+      lit.power = power;
+      lit.level = -1;
+      changed = true;
+    });
+    if (changed) this.pierce();
   }
 
   /**

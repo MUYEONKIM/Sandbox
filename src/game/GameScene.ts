@@ -119,6 +119,7 @@ import type { Passenger, RideHost } from './rideView';
 import { CityTransit, openPickList, ridesOf } from './cityTransit';
 import { FairRides } from './fairRides';
 import { DownTown } from './downTown';
+import { tramDue } from './trams';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
@@ -1283,7 +1284,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly rideHost: RideHost = {
     lift: (x, y) => this.world.groundLift(x, y),
     afloat: (x, y) => this.waterUnder(x, y),
-    spin: (ride, n) => this.fair?.spot(ride.id, n) ?? null,
+    spin: (ride, n) => this.fair?.spot(ride.id, n) ?? this.downtown?.spot(ride.id) ?? null,
     hold: (ride, n, on) => this.fair?.hold(ride.id, n, on),
     // 치우는 것은 탈것이 스스로 한다(맵을 떠날 때도 transit.leave와 otherRides.clear가 부름).
     image: (name) => this.add.image(0, 0, this.spriteTexture(name)),
@@ -1351,6 +1352,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     riders: () => this.ridersOf(this.session.profile.id, this.me),
     pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
     lamp: (at) => this.rideLight(this.session.profile.id, at),
+    due: (ride) => (this.mapId === 'citydown' ? tramDue(ride, this.serverNow()) : undefined),
+    waiting: (name, seconds) => void this.hud.toast(name, `${seconds}초 뒤 도착`),
     follow: (target) => {
       const cam = this.cameras.main;
       const to = target ?? this.me.focus;
@@ -3256,6 +3259,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
     const xmasVillage = XMAS && id === DEFAULT_MAP;
+    this.covers.spread = WIDE_MAPS.has(id);
     this.xmasGlows = [];
     this.caps.clear();
     this.runProps.clear();
@@ -3266,6 +3270,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.xmasTree.ensureTexture();
     }
     for (const building of this.world.map.buildings) {
+      // 칸만 막는 빈 그림은 세우지 않는다(번화가에만 이백 개쯤이라 들어갈 때의 긴 프레임이 줄어든다).
+      if (building.sprite === 'city/fr-blank') continue;
       // 시작마을(2026-12-06 화면 회전 3단계): 새 건물 그림 네 방향과 방향마다 다시 놓는 이름표·굴뚝·문 표시
       if (id === DEFAULT_MAP) {
         this.showVillageBuilding(building, xmasVillage);
@@ -4475,7 +4481,20 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 번화가의 시계 바늘과 등 줄을 세운다. 그 맵에 처음 들어갈 때 만든다. */
   private showDowntown(id: MapId) {
-    this.downtown ??= new DownTown({ scene: this, texture: (name) => this.spriteTexture(name), keep: (image) => this.mapImages.push(image) });
+    this.downtown ??= new DownTown({
+      scene: this,
+      texture: (name) => this.spriteTexture(name),
+      keep: (image) => this.mapImages.push(image),
+      now: () => this.serverNow(),
+      seen: this.rideHost.seen,
+      people: () => [this.me, ...this.others.values()].filter((avatar) => !this.transit.locked || avatar !== this.me).map(({ tile }) => tile),
+      glow: () => this.glows.glow,
+      above: DEPTH_DAYLIGHT + 0.25,
+      ding: (at) => sound.play('town_tram', { at }),
+      toll: (at) => sound.play('town_bell', { at }),
+      power: (of) => this.glows.setPowers(of),
+    });
+    if (id === 'citydown') sound.needTown();
     this.downtown.enter(id);
     this.viewRelayout.push(() => this.downtown?.relayout());
   }
@@ -5301,7 +5320,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (avatar) this.applyPose(avatar, pose);
     }
     // 탈것은 새 방향의 자리로 바로 옮긴다.
-    if (this.transit.locked) this.transit.update();
+    if (this.transit.busy) this.transit.update();
     if (this.otherRides.size) this.otherRides.update();
     if (turnMap(id)) this.keepViewClear();
     this.drawRange();
@@ -6105,7 +6124,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
     if (this.fair) this.fair.update(this.serverNow());
     this.downtown?.update(this.serverNow());
-    if (this.transit.locked) this.transit.update();
+    if (this.transit.busy) this.transit.update();
     if (this.otherRides.size) this.otherRides.update();
     this.cables.update(delta);
     this.updateAim();

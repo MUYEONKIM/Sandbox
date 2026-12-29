@@ -11,6 +11,9 @@ const FADE_MS = 120;
 /** 가리는 것을 다시 찾는 간격. 한 칸을 걷는 시간(120ms)보다 조금 짧으면 충분하다. */
 const CHECK_MS = 100;
 
+/** 나눠 읽을 때 한 프레임에 쓰는 시간(ms) */
+const READ_MS = 1.5;
+
 /** 발에서 위로 몸통과 머리까지의 높이 (아트 픽셀). 발만 가려질 때는 흐리게 하지 않는다. */
 const BODY_HEIGHTS = [16, 30];
 
@@ -28,12 +31,15 @@ export class CoverFader {
   /** 포탈·문·NPC를 덮어 늘 반투명하게 둔 그림(돌린 화면의 맵 소품, keep). 흐리기·밝히기 애니메이션에서 뺀다. */
   private readonly kept = new Set<Phaser.GameObjects.Image>();
   private nextCheckAt = 0;
+  /** 소품이 아주 많은 맵(WIDE_MAPS): 알파를 들어온 뒤 프레임마다 조금씩 읽는다. 그 전에 가리면 그때 읽는다. */
+  spread = false;
+  private readonly unread: Phaser.Textures.Frame[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {}
 
   /** 알파는 여기서 미리 읽어 둔다. 맵에 들어갈 때(화면이 어두운 동안) 읽어야 처음 걸을 때 한 번 튀지 않는다. */
   add(images: Phaser.GameObjects.Image[], under?: () => boolean) {
-    if (!under) for (const image of images) alphaMask(image.frame);
+    if (!under) for (const image of images) this.spread ? this.unread.push(image.frame) : alphaMask(image.frame);
     this.covers.push({ images, under });
   }
 
@@ -89,9 +95,12 @@ export class CoverFader {
     this.covers = [];
     this.faded.clear();
     this.kept.clear();
+    this.unread.length = 0;
+    this.spread = false;
   }
 
   update(time: number, avatar: Phaser.GameObjects.Image) {
+    for (const end = performance.now() + READ_MS; this.unread.length && performance.now() < end; ) alphaMask(this.unread.pop()!);
     if (time < this.nextCheckAt) return;
     this.nextCheckAt = time + CHECK_MS;
 

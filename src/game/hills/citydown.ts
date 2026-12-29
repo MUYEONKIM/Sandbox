@@ -262,11 +262,6 @@ export const CITYDOWN: HillMap = {
     { sprite: 'city/dt-alley-c', x: 17, y: 63, w: 4, d: 5 },
     { sprite: 'city/dt-alley-a', x: 21, y: 63, w: 5, d: 5 },
     { sprite: 'city/dt-alley-a', x: 7, y: 58, w: 5, d: 5 },
-    { sprite: 'city/dt-halt', x: 14, y: 44, w: 3, d: 1 },
-    { sprite: 'city/dt-halt', x: 67, y: 44, w: 3, d: 1 },
-    { sprite: 'city/dt-halt', x: 58, y: 44, w: 3, d: 1 },
-    { sprite: 'city/dt-stop-x', x: 35, y: 22, w: 1, d: 3 },
-    { sprite: 'city/dt-stop-x', x: 35, y: 70, w: 1, d: 3 },
     { sprite: 'city/dt-stall-a', x: 76, y: 64, w: 2, d: 1 },
     { sprite: 'city/dt-bed', x: 35, y: 34, w: 2, d: 1 },
     { sprite: 'city/dt-bed-x', x: 34, y: 35, w: 1, d: 2 },
@@ -549,6 +544,14 @@ export const CITYDOWN: HillMap = {
     { sprite: 'city/dt-casino-x', x: 2, y: 70, w: 9, d: 8, name: '인생한방 도박장', door: { to: 'casino', face: 'x', at: 3, nudge: 8 } },
   ],
   stops: [{ name: '번화가', x: 48, y: 44, stand: [49, 44], sprite: 'city/tw-stop' }],
+  // 전차(game/trams.ts): 때와 길은 그쪽이 정하고, ms는 가장 오래 걸리는 것, to는 다음 정류장(가운데는 떠날 때 정한다)
+  rides: [
+    { id: 'tram-west', name: '백화점 앞 전차', sprite: 'city/dt-halt', x: 14, y: 44, w: 3, d: 1, stand: [19, 43], car: 'city/fr-blank', spin: true, path: [[19, 43, 0], [19, 43, 0]], ms: 16600, to: { at: [63, 43] } },
+    { id: 'tram-east', name: '주택가 쪽 전차', sprite: 'city/dt-halt', x: 67, y: 44, w: 3, d: 1, stand: [72, 43], car: 'city/fr-blank', spin: true, path: [[72, 43, 0], [72, 43, 0]], ms: 8600, to: { at: [63, 43] } },
+    { id: 'tram-mid', name: '분수 광장 전차', sprite: 'city/dt-halt', x: 58, y: 44, w: 3, d: 1, stand: [63, 43], car: 'city/fr-blank', spin: true, path: [[63, 43, 0], [63, 43, 0]], ms: 15400, to: { at: [19, 43] } },
+    { id: 'tram-north', name: '유리 지붕 전차', sprite: 'city/dt-stop-x', x: 35, y: 22, w: 1, d: 3, stand: [36, 19], car: 'city/fr-blank', spin: true, path: [[36, 19, 0], [36, 19, 0]], ms: 24000, to: { at: [36, 75] } },
+    { id: 'tram-south', name: '시장 쪽 전차', sprite: 'city/dt-stop-x', x: 35, y: 70, w: 1, d: 3, stand: [36, 75], car: 'city/fr-blank', spin: true, path: [[36, 75, 0], [36, 75, 0]], ms: 24000, to: { at: [36, 19] } },
+  ],
   trees: [
     { sprite: 'city/dt-sign', x: 32, y: 35 },
     { sprite: 'city/dt-sign', x: 47, y: 35 },
