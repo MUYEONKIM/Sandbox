@@ -81,8 +81,11 @@ export async function signOut() {
   await supabase.auth.signOut();
 }
 
-/** 노동청과 상점에서 쓸 작업장, 자원, 무기, 도구, 스텟 표와 내 자원을 읽어 온다. */
-export async function loadEconomy(profile: Profile): Promise<EconomyData> {
+/** 프로필에서 오는 것(골드, 스텟, 도구, 변경권) */
+type FromProfile = 'gold' | 'renameTickets' | 'myStats' | 'ownedTools';
+
+/** 노동청과 상점에서 쓸 작업장, 자원, 무기, 도구, 스텟 표와 내 자원을 읽어 온다. 프로필과 함께 읽을 수 있게 프로필에서 오는 것은 나중에 합친다(withProfile). */
+export async function loadEconomy(): Promise<Omit<EconomyData, FromProfile>> {
   const [workplaces, loot, stash, weapons, tools, stats] = await Promise.all([
     supabase.from('workplaces').select('id, name, blurb, gather_ms').order('sort'),
     supabase.from('loot').select('item, workplace, name, blurb, price, weight'),
@@ -93,12 +96,7 @@ export async function loadEconomy(profile: Profile): Promise<EconomyData> {
   ]);
   const error = workplaces.error ?? loot.error ?? stash.error ?? weapons.error ?? tools.error ?? stats.error;
   if (error) throw new Error(error.message);
-  const { gold, str, def, agi, luk, max_hp: maxHp, owned_tools: ownedTools, rename_tickets: renameTickets } = profile;
   return {
-    gold: toGold(gold),
-    renameTickets,
-    myStats: { str, def, agi, luk, hp: maxHp - BASE_HP },
-    ownedTools,
     weapons: (weapons.data ?? []).flatMap(({ id, cooldown_ms: cooldownMs, reload_ms: reloadMs, magazine, pellets, ...rest }) =>
       isWeapon(id) ? [{ ...rest, id, cooldownMs, reloadMs, magazine: magazine ?? null, pellets: pellets ?? 1 }] : [],
     ),
@@ -115,6 +113,11 @@ export async function loadEconomy(profile: Profile): Promise<EconomyData> {
       gatherMs,
     })),
   };
+}
+
+export function withProfile(tables: Omit<EconomyData, FromProfile>, profile: Profile): EconomyData {
+  const { gold, str, def, agi, luk, max_hp: maxHp, owned_tools: ownedTools, rename_tickets: renameTickets } = profile;
+  return { ...tables, gold: toGold(gold), renameTickets, myStats: { str, def, agi, luk, hp: maxHp - BASE_HP }, ownedTools };
 }
 
 export async function loadProfile(id: string): Promise<Profile | null> {

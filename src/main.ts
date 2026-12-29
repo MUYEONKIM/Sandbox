@@ -15,10 +15,10 @@ import { resumeMine } from './game/mine';
 import { Inventory } from './game/inventory';
 import { Keys } from './game/keys';
 import { Market } from './game/market';
-import { currentUser, loadDungeons, loadEconomy, loadFarm, loadForge, loadPotions, loadProfile, signOut, type Profile } from './net/auth';
+import { currentUser, loadDungeons, loadEconomy, loadFarm, loadForge, loadPotions, loadProfile, signOut, withProfile, type Profile } from './net/auth';
 import { ForgeTable } from './game/forge';
 import { GameSession, type RenameFail } from './net/session';
-import { isConfigured } from './net/supabase';
+import { isConfigured, supabase } from './net/supabase';
 import { ChatBox } from './ui/chat';
 import { element } from './ui/dom';
 import { Hud } from './ui/hud';
@@ -895,6 +895,38 @@ function signInFirst() {
   return signedIn;
 }
 
+/**
+ * 누구인지만 알면 되는 것은 프로필과 한꺼번에 읽는다(2026-12-30). 프로필을 기다렸다 읽으면 서버까지 한 번 더 다녀온다.
+ * 실시간 연결도 미리 걸어 두어 맵 채널에 드는 때를 앞당긴다.
+ */
+function readMine(id: string) {
+  const profile = loadProfile(id);
+  try {
+    supabase.realtime.connect();
+  } catch {
+    // 맵 채널에 들 때 다시 건다.
+  }
+  // 목장과 과수원이 열렸는지는 맵을 처음 그리기 전에 안다. 못 받으면 닫힌 채로 둔다.
+  const gates = Promise.all([readOrchardGate().catch(() => undefined), readRanchGate().catch(() => undefined)]);
+  const rest = Promise.all([
+    loadEconomy(),
+    loadDungeons(),
+    loadPotions(),
+    loadFarm(),
+    loadForge(),
+    // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
+    loadLookBody(),
+    loadMyLook(id).catch(() => undefined),
+    // 시작마을에서 지운 장식(2026-12-13): 마을을 처음 그리기 전에 받아 지운 것이 잠깐 보였다 사라지지 않게 한다. 못 읽으면 채널에 든 뒤 다시 읽는다.
+    readTownDecor().then((keys) => setDecorRemoved(keys ?? []), () => undefined),
+    // 시작마을에서 지운 깔린 바닥(2026-12-13 PM 덧붙임)도 같다.
+    readTownFloor().then((keys) => setFloorRemoved(keys ?? []), () => undefined),
+  ]);
+  // 삭제된 계정이면 쓰지 않고 버린다.
+  rest.catch(() => undefined);
+  return { profile, gates, rest };
+}
+
 async function main() {
   if (!isConfigured) {
     document.getElementById('game')!.textContent = '서버 설정이 없어 게임을 시작할 수 없습니다.';
@@ -913,35 +945,25 @@ async function main() {
   );
   const user = (await currentUser()) ?? (await signInFirst());
   void prepareEntry();
-  let profile = await loadProfile(user.id);
+  let mine = readMine(user.id);
+  let profile = await mine.profile;
   if (!profile) {
     // 삭제된 계정의 세션이 남아 있으면 다시 로그인하게 한다.
     await signOut();
-    profile = await loadProfile((await signInFirst()).id);
+    mine = readMine((await signInFirst()).id);
+    profile = await mine.profile;
   }
   if (profile) {
-    const myId = profile.id;
     if (profile.map === 'plains') prepareVillageField();
-    const [economy, dungeons, potions, farm, forge] = await Promise.all([
-      loadEconomy(profile),
-      loadDungeons(),
-      loadPotions(),
-      loadFarm(),
-      loadForge(),
+    const [[economy, dungeons, potions, farm, forge]] = await Promise.all([
+      mine.rest,
       // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
       profile.map === 'mine' ? resumeMine() : undefined,
-      // 목장과 과수원이 열렸는지는 맵을 처음 그리기 전에 안다. 못 받으면 닫힌 채로 둔다.
-      Promise.all([loadSprites(), readOrchardGate().catch(() => undefined), readRanchGate().catch(() => undefined)]).then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
-      // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
-      loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
+      Promise.all([loadSprites(), mine.gates]).then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.
       isMapId(profile.map) && isAdventure(profile.map) ? loadAdventureMaps(profile.map).catch(() => null) : null,
-      // 시작마을에서 지운 장식(2026-12-13): 마을을 처음 그리기 전에 받아 지운 것이 잠깐 보였다 사라지지 않게 한다. 못 읽으면 채널에 든 뒤 다시 읽는다.
-      readTownDecor().then((keys) => setDecorRemoved(keys ?? []), () => undefined),
-      // 시작마을에서 지운 깔린 바닥(2026-12-13 PM 덧붙임)도 같다.
-      readTownFloor().then((keys) => setFloorRemoved(keys ?? []), () => undefined),
     ]);
-    enterGame(profile, economy, dungeons, potions, farm, forge);
+    enterGame(profile, withProfile(economy, profile), dungeons, potions, farm, forge);
   }
 }
 

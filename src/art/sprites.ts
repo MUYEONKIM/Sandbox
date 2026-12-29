@@ -4636,15 +4636,25 @@ function loadImage(name: string, file?: Blob) {
 /** 접속할 때 처음 읽는 그림들. 빌드할 때 이 목록을 한 파일로 묶는다(scripts/sprite-pack.ts, 화면을 돌리지 않은 시작마을 기준). */
 export const firstSprites = () => NAMES.filter((name) => !skipped(name));
 
-/** 묶음에서 한 번에 푸는 그림 수. 로그인 칸에 글자를 치는 동안 멈추지 않게 나눈다(제가 정한 것). */
-const UNPACK = 40;
+/** 묶음을 푸는 일을 이만큼(ms) 하고 쉰다. 로그인 칸에 글자를 치는 동안 멈추지 않게 나눈다(제가 정한 것). */
+const UNPACK_MS = 10;
 /** 못 읽은 그림을 다시 읽는 횟수. 사이는 1초, 2초, 3초로 늘린다(제가 정한 것). */
 const FIRST_TRIES = 5;
 
 async function readFirst() {
   const pack = await openSpritePack();
-  const packed = pack ? firstSprites().filter((name) => pack.has(name)) : [];
-  for (let i = 0; i < packed.length; i += UNPACK) await Promise.allSettled(packed.slice(i, i + UNPACK).map((name) => loadImage(name, pack!.get(name))));
+  if (pack) {
+    const loads: Promise<void>[] = [];
+    let t0 = performance.now();
+    for (const name of firstSprites()) {
+      const file = pack.get(name);
+      if (file) loads.push(loadImage(name, file));
+      if (performance.now() - t0 < UNPACK_MS) continue;
+      await new Promise((r) => setTimeout(r));
+      t0 = performance.now();
+    }
+    await Promise.allSettled(loads);
+  }
   for (let tries = 1; ; tries++) {
     const failed = (await Promise.allSettled(firstSprites().filter((name) => !images.has(name)).map((name) => loadImage(name)))).find((t) => t.status === 'rejected');
     if (!failed) return;
