@@ -38,6 +38,8 @@
   box-shadow: none;
   text-shadow: none;
   cursor: pointer;
+  /* #hud는 누르기를 받지 않는다. 단추만 받고 사이의 빈 곳은 맵이 받는다 */
+  pointer-events: auto;
 }
 
 .run-panel button::before {

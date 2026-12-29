@@ -763,7 +763,14 @@ export class RunTrip {
     }
   }
 
-  private async quit() {
+  /** 작은 맵에서 판을 하는 중인지 */
+  get going() {
+    const map = this.host.map();
+    return isRunMap(map) && !isBetweenMap(map) && this.run?.status === 'on';
+  }
+
+  /** 판을 끝내고 깃발로 돌아간다. [귀환하기]와 지도의 [그만두기] */
+  async quit() {
     try {
       await this.j?.quit();
     } catch (e) {

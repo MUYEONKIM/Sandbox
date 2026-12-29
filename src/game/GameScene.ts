@@ -6868,6 +6868,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private askHillReturn() {
     const ready = () => isHillMap(this.mapId) && !this.traveling && !this.down && !this.advBusy;
     if (!ready() || anyModalOpen()) return;
+    // 갈림길에서는 돌아가면 그 판이 끝난다(2026-12-29 사용자 "귀환하기 하면 그 판은 끝인것이다")
+    const { road } = this;
+    if (road?.going) {
+      confirmHillReturn(document.getElementById('hud')!, () => ready() && void road.quit(), '이번 판을 끝낼까요?');
+      return;
+    }
     confirmHillReturn(document.getElementById('hud')!, () => {
       if (ready()) this.travel(DEFAULT_MAP, undefined, isPlainMap(this.mapId) || isRunMap(this.mapId) ? PLAIN_FLAG : arrivalFor(DEFAULT_MAP, 'backhill'));
     });
