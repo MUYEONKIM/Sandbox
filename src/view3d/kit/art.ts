@@ -57,8 +57,12 @@ export function surfaces(kit:Kit,light:ShaderMaterial) {
           vec4 p=modelMatrix*vec4(position,1.);
           #ifdef USE_INSTANCING
             vec3 base=instanceMatrix[3].xyz;
-            vec3 right=normalize(vec3(viewMatrix[0].x,0.,viewMatrix[2].x));
-            p=vec4(base+right*position.x*instanceMatrix[0].x+vec3(0.,uv.y*instanceMatrix[1].y,0.),1.);
+            vec3 eye=normalize(cameraPosition-base);
+            vec3 across=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
+            vec3 up=vec3(viewMatrix[0].y,viewMatrix[1].y,viewMatrix[2].y);
+            vec3 right=normalize(vec3(across.x,0.,across.z)+vec3(.00001,0.,0.));
+            vec3 vertical=normalize(mix(vec3(0.,1.,0.),up,clamp(abs(eye.y)*.85,0.,.87)));
+            p=vec4(base+right*position.x*instanceMatrix[0].x+vertical*uv.y*instanceMatrix[1].y,1.);
             v=(uv*.98+.01+instanceMatrix[2].xy)/4.;
           #endif
           distanceToEye=length(cameraPosition-p.xyz);

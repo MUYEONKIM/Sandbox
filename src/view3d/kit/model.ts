@@ -84,6 +84,7 @@ export function paint(kit: Kit) {
           vec3 ray=v/d;
           c=mix(haze,sky,smoothstep(-.06,.7,ray.y));
           float h=max(0.,dot(ray,normalize(vec3(.7,${kit.phase==='sunset'?'.13':'.45'},-.43))));
+          if(sun.g<.65 && sun.r>.98)c=mix(c,vec3(.34,.23,.51),.67*clamp(.5-ray.x*.65+ray.z*.4,0.,1.));
           c+=sun*(.38*pow(h,22.)+.9*smoothstep(.998,.999,h));
         } else {
           vec3 uv=floor(local*vec3(57.,27.,59.));
