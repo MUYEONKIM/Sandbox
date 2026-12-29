@@ -78,6 +78,8 @@ const DOOR_NEAR = 3;
 const QUIET_MS = 400;
 /** 문을 담을 때 비워 두는 화면의 몫: 위는 체력, 아래는 단추 */
 const DOOR_PAD = { x: 0.01, top: 0.24, bottom: 0.23 };
+/** 문이 솟을 때 내가 화면 밖으로 나가더라도 문을 온전히 비추는 때(ms) */
+const DOOR_SHOW_MS = 1300;
 /** 장막이 덮인 채 맵을 기다리는 가장 긴 때 */
 const VEIL_MAX_MS = 9000;
 /** 장막을 걷기 전에 뒤의 화면을 기다리는 가장 긴 시간: 작은 맵은 미리 구워 두어 짧게 본다 */
@@ -187,6 +189,8 @@ export class RunTrip {
   private facing: SpotKey | null = null;
   private tapped: SpotKey | null = null;
   private wonUntil = 0;
+  /** 이때까지는 솟는 문을 먼저 비춘다 */
+  private showUntil = 0;
   private hud: PlainHud | null = null;
   private open: Win | null = null;
   private veil: Veil | null = null;
@@ -500,7 +504,7 @@ export class RunTrip {
     this.spot = null;
     this.packs.clear();
     this.facing = this.tapped = null;
-    this.wonUntil = 0;
+    this.wonUntil = this.showUntil = 0;
     this.listen(false);
     if (isRunMap(to)) return;
     // 문으로 걷던 가운데 떠났으면 기다리던 일도 끝난 것이다.
@@ -664,7 +668,9 @@ export class RunTrip {
     const x = fit((Math.min(box.left, me.x) + Math.max(box.right, me.x)) / 2, box.right - hw + side, box.left + hw - side);
     const y = fit((Math.min(box.top, me.y - 50) + Math.max(box.bottom, me.y)) / 2 + (bottom - top) / 2, box.bottom - hh + bottom, box.top + hh - top, box.top + hh - top);
     const most = (v: number, max: number) => Math.max(-max, Math.min(max, v));
-    const want = { x: most(x - me.x, hw - 30), y: most(y - me.y, hh - 70) };
+    // 좁은 화면에는 둘이 다 들어오지 않을 때가 있다. 솟는 동안은 문을 보여 주고, 움직이면 바로 나를 담는다.
+    const show = performance.now() < this.showUntil && !host.body().moving;
+    const want = show ? { x: x - me.x, y: y - me.y } : { x: most(x - me.x, hw - 14), y: most(y - me.y, hh - 70) };
     const pull = this.lean ? 1 - Math.exp(-passed / AIM_MS) : 1;
     this.leanTo = { x: this.leanTo.x + (want.x - this.leanTo.x) * pull, y: this.leanTo.y + (want.y - this.leanTo.y) * pull };
   }
@@ -724,7 +730,10 @@ export class RunTrip {
     // 할 일을 막 마쳤을 때만 솟는다. 다시 들어왔거나 싸움이 없는 칸이면 처음부터 서 있다.
     const quiet = performance.now() - this.enteredAt < QUIET_MS || this.run.stage !== 'road';
     const door = (this.door = new RunDoor(host, run.land, this.doorSpot(spots, quiet), quiet));
-    if (!quiet) sound.play('run_rustle');
+    if (!quiet) {
+      this.showUntil = performance.now() + DOOR_SHOW_MS;
+      sound.play('run_rustle');
+    }
     host.addUse({ id: 'run-door', kind: 'camp', name: '', hint: '문 열기', cells: [door.at], stand: door.stand, live: () => this.door === door && !door.dead && !this.held, run: () => void this.pass() });
     // 문이 솟은 자리에 서 있었으면 그 앞으로 비킨다.
     const me = host.tile();
