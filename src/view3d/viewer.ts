@@ -78,7 +78,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     button('+',()=>zoom(1.4));
   }
   function resize() {
-    const ratio = options.dots ? .42 : Math.min(1.5, devicePixelRatio) * scale;
+    const ratio = options.dots ? (scope ? .6 : .42) : Math.min(1.5, devicePixelRatio) * scale;
     renderer!.setSize(innerWidth * ratio, innerHeight * ratio, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();

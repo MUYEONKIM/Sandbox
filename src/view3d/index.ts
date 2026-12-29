@@ -28,6 +28,7 @@ export async function preloadView3D(id: Options['id']) {
 }
 
 export function openView3D(options: Options) {
+  options = { ...options, dots: !(import.meta.env.DEV && new URLSearchParams(location.search).has('clear')) };
   let open = true;
   let dispose: (() => void) | undefined;
   function close() {
@@ -47,7 +48,7 @@ export function preview(id: string) {
   openView3D({
     root: document.querySelector('#hud')!, id: id as Options['id'], since: performance.now(), ms: 70000,
     night: query.get('phase') === 'evening', phase: query.get('phase') as DayPhase,
-    dots: query.has('dots'), onLeave: () => location.replace(location.pathname),
+    onLeave: () => location.replace(location.pathname),
   });
   return true;
 }
