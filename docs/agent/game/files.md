@@ -75,4 +75,5 @@
 - `src/ui/landMap.ts`와 `landMap.css`: 농협 땅 지도(마름모 농장, 2026-11-16). 스타일은 `style.css`가 아니라 이 파일에 있다(디자인 세션 파일을 건드리지 않으려고, 에이전트가 정함).
 - `src/game/casino.ts`: 도박장 게임 셋의 이름, 걸 곳, 배당, 거는 돈 범위. 창에 보여 줄 사본이고 결과와 배당은 SQL `place_bet`이 정한다.
 - `supabase/migrations/`: 서버 규칙. 같은 함수가 여러 번 고쳐졌으므로 가장 최근 파일이 기준이다.
-
+- 접속할 때 읽는 그림 묶음(2026-12-30): 빌드할 때 `scripts/sprite-pack.ts`가 처음 읽는 그림을 `assets/sprites-<해시>.bin` 하나로 묶고 `src/art/spritePack.ts`가 받아 Cache Storage에 둔다. 새 그림은 `NAMES`에 넣으면 저절로 묶음에 든다. `src/art/sprites.ts`의 `skipped`에 걸리는 그림(들어갈 때 따로 읽는 것)만 빠진다. 해시는 묶음에 든 그림의 내용이나 목록이 바뀔 때만 달라지고, 그때 모두가 묶음을 한 번 다시 받는다. 낱장도 `dist`에 그대로 둔다(화면의 `<img>`와 묶음을 못 받을 때 쓴다).
+- 들어가기 전에 해 두는 준비(2026-12-30): 로그인 창이 떠 있는 동안 `src/main.ts`의 `prepareEntry`가 그림을 받고 `src/game/engine.ts`가 Phaser를 장면 없이 켜서 셰이더와 텍스처를 8ms씩 끊어 만든다. 시작할 때 만드는 공통 텍스처는 `GameScene`이 아니라 `src/game/baseTextures.ts`에 넣고 하나마다 `yield`한다.
