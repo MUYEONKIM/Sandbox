@@ -35,7 +35,7 @@ const [ARCH, , TENT, CART, , PIT] = PROPS;
 const ITEMS: readonly (readonly [SpriteName, number, number])[] = [
   ['ruin/tc-brazier', 51, 48],
   ['ruin/tc-brazier', 55, 48],
-  ['ruin/tc-post', 51, 41],
+  ['ruin/tc-post', 55, 41],
   ['ruin/tc-post', 63, 38],
   ['ruin/tc-maps', 56, 42],
   ['ruin/tc-pack', 60, 42],
@@ -53,7 +53,7 @@ const POLE = { gx: 58.5, gy: 40.5, up: 96 };
 /** 천막 그림에서 장대는 가운데보다 이만큼 왼쪽이다(뒤집으면 오른쪽) */
 const poleX = () => (propArt(TENT.sprite, TENT.w, TENT.d).flip ? 8 : -8);
 const LINES = [
-  { to: { gx: 51.5, gy: 41.5, up: 56 }, sag: 15, lamps: 2 },
+  { to: { gx: 55.5, gy: 41.5, up: 56 }, sag: 15, lamps: 2 },
   { to: { gx: 63.5, gy: 38.5, up: 56 }, sag: 17, lamps: 3 },
 ];
 
@@ -78,7 +78,7 @@ const campMap: PlaySpot = { id: 'trip-map', kind: 'trip', name: '', cells: [[57,
 
 /** 원정을 여는 곳(plays.ts): 돌문과 지도 탁자 */
 export const CAMP_SPOTS = [
-  { id: 'trip', kind: 'trip', name: '동료 원정', cells: [[52, 47], [54, 47]], stand: [53, 48], front: [[52, 49], [53, 49], [54, 49]], up: 122 },
+  { id: 'trip', kind: 'trip', name: '동료 원정', cells: [[52, 47], [54, 47]], gate: [[52, 47], [54, 47]], stand: [53, 48], front: [[52, 49], [53, 49], [54, 49]], up: 122 },
   campMap,
 ] as const;
 

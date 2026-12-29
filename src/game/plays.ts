@@ -25,6 +25,8 @@ export interface PlaySpot {
   stand: readonly [number, number];
   /** 맞닿지 않아도 F로 열리는 칸들(돌문 앞 길) */
   front?: readonly (readonly [number, number])[];
+  /** 지나다니는 문(돌문): 두 기둥 칸. 그 사이로 보이는 곳(바닥과 문 안쪽)을 눌러도 이 물건을 누른 것이다. */
+  gate?: readonly [readonly [number, number], readonly [number, number]];
   /** 서가 번호처럼 화면에 넘기는 값 */
   arg?: number;
   /** 극장(replay): 앉은 채로 누르면 열리는 칸들(무대). cells는 의자 칸이고, 그 의자에 앉아 있을 때만 열린다. */
@@ -142,6 +144,9 @@ export interface PlayContext {
 
 const HALF = 14;
 const TALL = 46;
+/** 문 안쪽으로 치는 높이(바닥 선 위 px)와 바닥 선 아래로 치는 만큼(가운데 칸 마름모의 아래끝) */
+const GATE_UP = 88;
+const GATE_DOWN = 16;
 
 export class Plays {
   private list: PlaySpot[] = [];
@@ -306,6 +311,24 @@ export class Plays {
   }
 
   /** 휴대폰에서 칸이나 물건 그림을 눌렀다: 옆에 있으면 바로, 아니면 서는 칸까지 걸어가서 연다. 받았으면 true */
+  /** 화면 점이 그 문의 두 기둥 사이인지. 화면을 돌리면 기둥의 좌우가 바뀐다 */
+  private inGate(s: PlaySpot, wx: number, wy: number) {
+    if (!s.gate) return false;
+    const [a, b] = s.gate.map(([x, y]) => {
+      const at = gridToWorld(x + 0.5, y + 0.5);
+      return { x: at.x, y: at.y - this.host.lift(x, y) };
+    });
+    const [left, right] = a.x < b.x ? [a, b] : [b, a];
+    if (wx < left.x || wx > right.x) return false;
+    const base = left.y + ((right.y - left.y) * (wx - left.x)) / (right.x - left.x);
+    return wy <= base + GATE_DOWN && wy >= base - GATE_UP;
+  }
+
+  /** 문 안쪽을 눌렀는지(GameScene.tap: 문 안에 선 펫보다 문이 먼저다) */
+  onGate(wx: number, wy: number) {
+    return this.list.some((s) => this.inGate(s, wx, wy));
+  }
+
   tap(cell: Tile, wx: number, wy: number) {
     this.goal = null;
     if (this.running) return false;
@@ -337,7 +360,7 @@ export class Plays {
         distance = d;
       }
     }
-    const spot = picked ?? this.list.find((s) => (!s.inspect || !Number.isFinite(wx)) && (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s)));
+    const spot = picked ?? this.list.find((s) => (!s.inspect || !Number.isFinite(wx)) && (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s) || this.inGate(s, wx, wy)));
     if (!spot) return false;
     const near = this.beside(this.host.here());
     // 나란한 포장마차 둘처럼 같은 가게의 다른 칸을 눌러도 바로 연다.
