@@ -2051,11 +2051,37 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const props: GuestHost = {
     prop(what, color, { x, y, w, wait: late = 0, cut: top0 = 0, back }, ms, steps) {
       if (hurry || gone()) return;
-      const p = maskAt(Art.guestProps.indexOf(what), 4, 4);
+      const p = maskAt(Art.guestProps.indexOf(what), 3, 3);
       const clip = top0 ? `;clip-path:inset(${(top0 * 100).toFixed(1)}% 0 0 0)` : '';
       const e = put(`${top0 ? '' : `<i class="gs-prop back" style="${p}"></i>`}<i class="gs-prop" style="${p}${clip};background:${color}"></i>`, x, y, w, w);
       if (back) foes[0].before(e);
       fleeting(e, e.animate(steps.map(([offset, dx, dy, scale, turn, opacity, wide = 1]) => ({ offset, transform: `translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(${scale * wide}, ${scale})`, opacity, easing: 'cubic-bezier(.4,0,.5,1)' })), { duration: ms, delay: late, fill: 'backwards' }));
+    },
+    pic(what, { x, y, w, wait: late = 0, sill, back, ours }, ms, steps, veils = []) {
+      if (hurry || gone()) return;
+      const [who, sx, sy, sw, sh, ratio] = Art.guestUlts[what];
+      const h = w / ratio;
+      const at = `${sw < 1 ? (sx / (1 - sw)) * 100 : 0}% ${sh < 1 ? (sy / (1 - sh)) * 100 : 0}% / ${100 / sw}% ${100 / sh}% no-repeat`;
+      const img = `url(${src(`ult-${who}`)}) ${at}`;
+      const e = put(`<i class="gs-pic" style="background:${img}"></i>${veils.map((v) => `<i class="gs-pic" style="background:${v.color};-webkit-mask:${img};mask:${img}"></i>`).join('')}`, x, y, w, h);
+      let whole = e;
+      if (sill !== undefined) {
+        // 땅이나 물 아래에 잠긴 만큼은 보이지 않는다
+        whole = put('', app.clientWidth / 2, sill / 2, app.clientWidth, sill);
+        whole.style.overflow = 'hidden';
+        whole.append(e);
+      }
+      // 적의 몸보다 앞, 이름과 체력과 예고보다는 뒤
+      if (!ours) {
+        if (!back) whole.style.zIndex = '12';
+        foes[0].before(whole);
+      }
+      const time = { duration: ms, delay: late, fill: 'both' } as const;
+      // 장면의 길이에 따라 때가 엇갈려도 차례는 지킨다
+      const inTurn = () => { let last = 0; return (u: number) => (last = Math.min(1, Math.max(last, u))); };
+      veils.forEach((v, i, _, u = inTurn()) => e.children[i + 1].animate(v.steps.map(([offset, opacity, cut = 0]) => ({ offset: u(offset), opacity, clipPath: `inset(0 0 ${(cut * 100).toFixed(1)}% 0)` })), time));
+      const u = inTurn();
+      fleeting(whole, e.animate(steps.map(([offset, dx, dy, scale, turn, opacity, wide = 1]) => ({ offset: u(offset), transform: `translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(${scale * wide}, ${scale})`, opacity })), time));
     },
   };
   let pops = 0;
@@ -2093,9 +2119,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     anim(lit, [{ opacity: o, visibility: 'visible' }, { opacity: o, visibility: 'visible', offset: 0.99 }, { opacity: 0 }], dim ? 90 : 50);
   }
   /** 큰 기술 동안 뒤가 어두워지고 맞을 적만 앞에 선다 */
-  function spotlight(list: HTMLElement[], ms: number) {
-    const a = anim($('.dark'), [{ opacity: 0 }, { opacity: 0.62, offset: 0.14 }, { opacity: 0.62, offset: 0.66 }, { opacity: 0 }], ms);
+  function spotlight(list: HTMLElement[], ms: number, behind = false) {
+    const dark = $('.dark');
+    const a = anim(dark, [{ opacity: 0 }, { opacity: 0.62, offset: 0.14 }, { opacity: 0.62, offset: 0.66 }, { opacity: 0 }], ms);
     if (!a) return;
+    // 몸과 이름 사이에 그림이 서는 장면에서는 적을 앞으로 빼지 않고 어둠을 적들의 뒤에 깐다
+    dark.classList.toggle('under', behind);
+    if (behind) return;
     for (const f of list) f.classList.add('front');
     a.onfinish = a.oncancel = () => list.forEach((f) => f.classList.remove('front'));
   }
@@ -3164,7 +3194,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             vfx?.free();
             const at = [...new Set(ev.filter((x) => x.e === 'foeHit').slice(0, all + (redraws ? 1 : 0)).flatMap((x) => (x.e === 'foeHit' ? [x.i] : [])))];
             const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' ? [x.who] : [])))];
-            if (heavy) spotlight(at.map((i) => foes[i]), 1250);
+            if (heavy) spotlight(at.map((i) => foes[i]), 1250, isGuest(e.who) && !duet);
             if (guestly) to.by({ who: e.who, all: party.map((p) => mateBox(p.id)), hits: all });
             if (glassy) to.guest.paned(mateBox(e.who));
             const seen = glassy ? (all ? at.map(artBox) : whom.map(mateBox)) : [];

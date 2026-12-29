@@ -753,7 +753,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   Object.assign(casts, paired.casts);
   Object.assign(hits, paired.hits);
   Object.assign(helps, paired.helps);
-  const guest = guestScenes(brush, { DEEP, DUSK, DUST });
+  const guest = guestScenes(brush, { DEEP, DUST });
   Object.assign(casts, guest.casts);
   Object.assign(hits, guest.hits);
   Object.assign(helps, guest.helps);

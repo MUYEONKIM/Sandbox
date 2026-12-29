@@ -9,7 +9,8 @@
 .gs-beast { position: absolute; inset: 0; background: #16324a no-repeat 5% 24% / auto 210%; opacity: 0; transform: scaleX(.2); transition: opacity .16s, transform .22s; } .gs-other .gs-beast { opacity: 1; transform: none; }
 .mate.gs-spent .halo { opacity: 1; --c: #ffcf4a; } .mate.gs-spent .pic::before, .mate.gs-again .pic::before { content: ''; position: absolute; z-index: 1; inset: 0; background: #ffd55a; mix-blend-mode: soft-light; opacity: .75; } .mate.gs-again .halo { opacity: .8; --c: #ffcf4a; }
 .gs-or { flex: 0 0 100%; display: flex; height: 0; } .gs-or ~ .gs-form { display: inline-flex; font-size: 1.15em; color: #9be8c6; }
-.gs-prop { position: absolute; inset: 0; -webkit-mask: var(--img-props-guests) var(--p) / 400% 400% no-repeat; mask: var(--img-props-guests) var(--p) / 400% 400% no-repeat; } .gs-prop.back { background: #120d0b; opacity: .8; transform: translate(1.4%, 2%) scale(1.05); }
+.gs-pic { position: absolute; inset: 0; } .dark.under { z-index: 0; }
+.gs-prop { position: absolute; inset: 0; -webkit-mask: var(--img-props-guests) var(--p) / 300% 300% no-repeat; mask: var(--img-props-guests) var(--p) / 300% 300% no-repeat; } .gs-prop.back { background: #120d0b; opacity: .8; transform: translate(1.4%, 2%) scale(1.05); }
 @media (max-width: 699px) { .gs-or { display: none; } .heroes .told .ws:has(> .gs-form) { column-gap: 5px; } .gs-tower, .gs-well { --gs: 46px; } .gs-seen { left: 1px; } .gs-dots { gap: 4px; } .gs-dots > i { width: 10px; height: 10px; } }
 @media (max-height: 500px) and (min-width: 700px) { .gs-or { display: none; } .gs-tower, .gs-well { --gs: 36px; } .gs-seen { left: 3px; top: 23px; margin: 0; } .gs-dots { gap: 3px; } .gs-dots > i { width: 7px; height: 7px; } }
 @media (min-width: 1500px) { .gs-tower, .gs-well { --gs: 78px; } .gs-dots > i { width: 17px; height: 17px; } }

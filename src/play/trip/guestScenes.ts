@@ -3,7 +3,7 @@ import type { Box } from './scenes';
 
 /**
  * 랜드마크의 손님 여섯의 이펙트(2026-12-29). 사람마다 손에 쥔 것이 보이는 공격, 새 효과, 필살기 하나씩이다. 어느 기술이 어느 장면인지는 guests.ts.
- * 물건은 props-guests.webp의 붓 그림을 전투 화면이 놓아 주고(GuestHost), 튀고 번지는 것은 효과 층의 조각이다.
+ * 손에 쥔 것은 props-guests.webp의 붓 그림(prop), 필살기에 크게 나오는 것은 사람마다의 그린 그림(pic, ult-<사람>.webp)이다. 둘 다 전투 화면이 놓아 주고(GuestHost), 튀고 번지는 것은 효과 층의 조각이다.
  * 우리에게 쓰는 것은 얼굴 칸의 높이에 머문다: 적을 가리지 않는다.
  */
 type Hue = readonly [number, number];
@@ -11,8 +11,13 @@ type Hue = readonly [number, number];
 export type PropStep = readonly [number, number, number, number, number, number, number?];
 /** cut은 위에서부터 잘라 낼 비율(층마다 켜지는 불), back은 적들의 뒤 */
 export interface PropAt { x: number; y: number; w: number; wait?: number; cut?: number; back?: boolean }
+/** 적의 몸보다 앞이고 이름, 체력, 예고보다는 뒤에 선다. sill은 땅이나 물의 높이(이 아래는 보이지 않는다), back은 적들의 뒤, ours는 우리의 칸 위 */
+export interface PicAt { x: number; y: number; w: number; wait?: number; sill?: number; back?: boolean; ours?: boolean }
+/** 그림과 같은 꼴로 덮는 한 가지 색: [때(0~1), 짙기, 아래에서부터 걷어 낼 비율]. 꺼진 불과 번쩍임을 이것으로 그린다 */
+export interface Veil { color: string; steps: readonly (readonly [number, number, number?])[] }
 export interface GuestHost {
   prop(name: string, color: string, at: PropAt, ms: number, steps: readonly PropStep[]): void;
+  pic(name: string, at: PicAt, ms: number, steps: readonly PropStep[], veils?: readonly Veil[]): void;
 }
 export interface GuestCast {
   who: string;
@@ -60,15 +65,18 @@ export const GUEST_DYES: Record<string, readonly [Hue, Hue]> = {
 export const MIRRORED: readonly [Hue, Hue] = [LILAC, PEARL];
 /** 우리 셋의 칸 둘레에 서는 작은 탑의 층마다의 윗변(그림 높이의 비율, 아래층부터) */
 export const STOREYS = [0.705, 0.56, 0.415, 0.262, 0.03];
+/** 그린 탑에서의 같은 자리 */
+const FLOORS = [0.7, 0.55, 0.4, 0.26, 0];
 
-export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue }) {
+export function guestScenes(k: Brush, dark: { DEEP: Hue; DUST: Hue }) {
   const { put, size, footOf, spray, drift, gather, arc, boom, wave, smoke, flare, line } = k;
-  const { DEEP, DUSK, DUST } = dark;
+  const { DEEP, DUST } = dark;
   let host: GuestHost | null = null;
   let us: GuestCast = { who: '', all: [], hits: 1 };
   /** 화면의 거리로 재는 조각은 기술의 크기로 줄지 않게 */
   const true1 = (w: number) => w / k.slim();
   const prop: GuestHost['prop'] = (...a) => host?.prop(...a);
+  const pic: GuestHost['pic'] = (...a) => host?.pic(...a);
   /** 얼굴 셋의 왼쪽 끝, 오른쪽 끝, 높이 */
   const row = () => {
     const [first, last] = [us.all[0], us.all.at(-1)!];
@@ -110,19 +118,32 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
       const { W, floor } = k.view();
       const { a, z, x } = span(t);
       const n = 5;
-      const w = Math.min(floor * 0.34, W * 0.2, 150);
-      const wide = Math.min(W - w * 1.1, Math.max(z - a, w * 3.4));
-      const mid = Math.min(W - w * 0.55 - wide / 2, Math.max(w * 0.55 + wide / 2, x));
-      const all = ms + 460;
+      const w = Math.min(floor * 0.27, W * 0.2, 170);
+      const wide = Math.min(W - w * 1.2, Math.max(z - a, w * 4.1));
+      const mid = Math.min(W - w * 0.6 - wide / 2, Math.max(w * 0.6 + wide / 2, x));
       for (let i = 0; i < n; i++) {
         const px = mid + (i / (n - 1) - 0.5) * wide;
-        const py = floor * 0.33 - Math.sin((i / (n - 1)) * Math.PI) * floor * 0.1;
-        const turn = 170 + i * 92;
-        const tilt = (i - 2) * 5;
-        put('smoke', DUSK, { n: 3, x: px, y: py, w: true1(w * 1.25), h: true1(w * 1.5), ms: all, wait: i * 24, a: 0.7, grow: [0.8, 1], fade: [0.14, 0.24], cover: 1 });
-        prop('visage', '#59408c', { x: px, y: py, w, wait: i * 24 }, turn, [[0, 0, 14, 0.9, tilt, 0, 0.75], [0.5, 0, 0, 1, tilt, 0.95, 0.7], [1, 0, 0, 1, tilt, 0.95, 0.04]]);
-        prop('visage', '#f1e6ff', { x: px, y: py, w, wait: i * 24 + turn }, all - turn, [[0, 0, 0, 1, tilt, 1, 0.04], [0.18, 0, 0, 1.08, tilt, 1], [0.34, 0, 0, 1, tilt, 1], [0.74, 0, 0, 1, tilt, 1], [1, 0, 8, 1.05, tilt, 0]]);
-        flare(LILAC, px, py, w * 0.9, { wait: i * 24 + turn, ms: 240, a: 0.7 });
+        const py = floor * [0.4, 0.27, 0.34, 0.25, 0.42][i];
+        const big = w * [0.84, 1.02, 1.3, 0.94, 0.9][i];
+        const tilt = [-15, 9, -4, 13, 21][i];
+        const side = i % 2 ? -1 : 1;
+        const wait = i * 24;
+        // 도는 때와 쏟아지는 때. 쏟아진 조각은 첫 터짐부터 차례로 닿는다
+        const turn = 150 + i * 88 - wait;
+        const land = ms + i * 46 - wait;
+        const all = land + 40;
+        const b = t[i % t.length];
+        const [dx, dy] = [b.x - px + (i - 2) * 16, b.y - py];
+        const q = (at: number) => Math.min(1, at / all);
+        pic('shard', { x: px, y: py, w: big, wait }, all, [
+          [0, 0, 26, 0.7, tilt * 1.8, 0, 0.8 * side], [q(110), 0, 0, 1, tilt, 1, 0.82 * side], [q(turn), 0, 0, 1, tilt, 1, 0.05 * side], [q(turn + 70), 0, -4, 1.12, tilt, 1, side],
+          [q(turn + 150), 0, 0, 1, tilt, 1, side], [q(land - 130), -dx * 0.05, -10, 1.04, tilt * 1.5, 1, side], [q(land), dx, dy, 0.62, tilt + (i - 2) * 24, 1, side], [1, dx, dy, 0.8, tilt + (i - 2) * 28, 0, side],
+        ], [
+          { color: '#1b0f3a', steps: [[0, 0.9], [q(turn - 1), 0.9], [q(turn + 1), 0], [1, 0]] },
+          { color: '#fff', steps: [[0, 0], [q(turn), 0], [q(turn + 30), 0.75], [q(turn + 170), 0], [q(land - 60), 0], [1, 0.8]] },
+        ]);
+        flare(LILAC, px, py, big * 1.5, { wait: wait + turn, ms: 300, a: 0.8 });
+        spray(5, SHARD, PEARL, px, py, { fast: [120, 420], g: 420, big: [14, 32], wait: wait + turn + 20 });
       }
     },
 
@@ -145,18 +166,21 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
     gs_tower(_c, t, ms) {
       const { W, floor } = k.view();
       const { x, foot } = span(t);
-      const w = Math.min(floor * 0.82, W * 0.62, 400);
-      const y = Math.min(foot + 6, floor * 0.98) - w * 0.48;
-      const px = Math.min(W - w * 0.4, Math.max(w * 0.4, x));
-      const all = ms + 380;
-      put('smoke', DUSK, { n: 3, x: px, y, w: true1(w * 0.86), h: true1(w * 1.12), ms: all, a: 0.6, grow: [0.9, 1.02], fade: [0.16, 0.2], cover: 1 });
-      prop('pagoda', '#35532f', { x: px, y, w }, all, [[0, 0, w * 0.08, 1, 0, 0], [0.13, 0, 0, 1, 0, 1], [0.86, 0, 0, 1, 0, 1], [1, 0, 0, 1, 0, 0]]);
-      STOREYS.forEach((cut, i) => {
-        const at = 150 + i * 105;
-        prop('pagoda', i === 4 ? '#fff3bd' : '#e8c866', { x: px, y, w, wait: at, cut }, all - at, [[0, 0, 0, 1, 0, 0], [0.12, 0, 0, 1, 0, 1], [0.8, 0, 0, 1, 0, 1], [1, 0, 0, 1, 0, 0]]);
-        put('halo', WINDOW, { x: px, y: y - w * 0.5 + w * (cut + 0.09), w: true1(w * 0.55), h: true1(w * 0.2), ms: 260, wait: at, grow: [0.6, 1.1], fade: [0.1, 0.6], a: 0.8 });
-      });
-      ringing(px, Math.max(w * 0.2, y - w * 0.48), w * 0.36, ms - 210);
+      const sill = Math.min(foot + 10, floor * 0.99);
+      const h = Math.min(sill * 0.97, W * 1.3, 640);
+      const w = h * (560 / 841);
+      const px = Math.min(W - w * 0.5, Math.max(w * 0.5, x));
+      const y = sill - h / 2;
+      const all = ms + 360;
+      const lit = FLOORS.map((cut, i) => [(250 + i * 96) / all, cut] as const);
+      pic('tower', { x: px, y, w, sill }, all, [[0, 0, h * 0.8, 1, 0, 1], [0.1, -3, h * 0.36, 1, 0, 1], [0.17, 3, h * 0.08, 1, 0, 1], [0.21, 0, -h * 0.012, 1, 0, 1], [0.25, 0, 0, 1, 0, 1], [0.86, 0, 0, 1, 0, 1], [1, 0, 0, 1.02, 0, 0]], [
+        { color: '#0d1730', steps: [[0, 0.8], ...lit.flatMap(([at, cut], i) => [[at - 0.001, 0.8, i ? 1 - FLOORS[i - 1] : 0], [at, 0.8, 1 - cut]] as [number, number, number][]), [1, 0, 1]] },
+        { color: '#ffe9a6', steps: [[0, 0], [(ms - 40) / all, 0], [ms / all, 0.4], [(ms + 110) / all, 0], [1, 0]] },
+      ]);
+      for (let i = 0; i < 2; i++) put('crest', DUST, { x: px, y: sill, w: true1(w * (1.3 + i * 0.4)), ms: 420, wait: i * 90, wipe: 0.4, fade: [0, 0.5], cover: 0.85 });
+      spray(14, ROCK, DUST, px, sill - 6, { dir: -90, wide: 150, fast: [240, 760], g: 1500, big: [16, 40], wait: 60 });
+      lit.forEach(([at, cut], i) => put('halo', i === 4 ? BAMBOO : WINDOW, { x: px, y: y - h / 2 + h * (cut + 0.1), w: true1(w * 1.15), h: true1(h * 0.24), ms: 280, wait: at * all, grow: [0.6, 1.12], fade: [0.1, 0.6], a: 0.85 }));
+      ringing(px, y - h * 0.3, w * 0.5, ms - 230);
     },
 
     /** 붉은 등이 반원을 그린다 */
@@ -175,35 +199,38 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
       const { a, y, h } = row();
       const b = t[0];
       const w = Math.min(150, h * 1.25);
-      prop('train', '#ffe6a4', { x: b.x, y: y - h * 0.5, w }, ms + 420, [[0, Math.min(a - b.x - 10, -w * 0.8), 0, 0.9, 0, 0], [0.12, Math.min(a - b.x, -w * 0.6), 0, 1, 0, 1], [ms / (ms + 420), 0, 0, 1, 0, 1], [0.76, 0, 0, 1, 0, 1], [1, w * 0.5, 0, 0.98, 0, 0]]);
+      pic('train', { x: b.x, y: y - h * 0.45, w: w * 1.25, ours: true }, ms + 420, [[0, Math.min(a - b.x - 10, -w * 0.8), -w * 0.3, 0.6, 0, 0], [0.12, Math.min(a - b.x, -w * 0.6), -w * 0.2, 0.7, 0, 1], [ms / (ms + 420), 0, 0, 1, 0, 1], [0.76, w * 0.03, w * 0.01, 1.02, 0, 1], [1, w * 0.6, w * 0.16, 1.12, 0, 0]]);
       line(WINDOW, c.x, c.y - h * 0.4, b.x, b.y - h * 0.4, 26, { ms: ms + 60, wipe: 0.5 });
     },
     /** 유리 기차의 칸이 하나씩 들이받고 지난다 */
     gs_train(_c, t, ms) {
       const b = t[0];
       const s = size(b);
-      const w = Math.min(330, s * 0.95);
+      const w = Math.min(400, s * 1.15);
       const all = ms + us.hits * GUEST_GAP.gs_train + 210;
-      const y = footOf(b) - w * 0.3;
-      prop('train', '#eaf0ff', { x: b.x, y, w }, all, [[0, -w * 1.05, 0, 0.94, 0, 0], [0.12, -w * 0.82, 0, 0.98, 0, 1], [0.8, w * 0.42, 0, 1, 0, 1], [1, w * 0.95, 0, 1, 0, 0]]);
+      const y = footOf(b) - w * 0.32;
+      pic('train', { x: b.x, y, w }, all, [[0, -w * 1.1, -w * 0.34, 0.62, 0, 0], [0.12, -w * 0.82, -w * 0.26, 0.7, 0, 1], [ms / all, -w * 0.18, -w * 0.05, 0.96, 0, 1], [0.8, w * 0.36, w * 0.08, 1.06, 0, 1], [1, w * 0.95, w * 0.2, 1.14, 0, 0]]);
       put('crest', DUST, { x: b.x, y: footOf(b), w: true1(w * 1.4), ms: all, wipe: 0.6, fade: [0, 0.4], cover: 0.8 });
       for (let i = 0; i < 4; i++) smoke(STEAM, b.x - w * 0.55 + i * w * 0.32, y - w * 0.26, w * 0.34, { wait: 70 + i * 90, ms: 520, vx: -70, vy: -40, a: 0.6 });
     },
-    /** 밤 열차가 화면 끝에서 달려와 적들 앞에 선다 */
+    /** 밤 열차가 화면 끝에서 달려와 적들의 발치를 지나간다. 앞등의 빛이 먼저 훑는다 */
     gs_arrive(_c, t, ms) {
       const { W, floor } = k.view();
       const { x, foot } = span(t);
-      const w = Math.min(W * 0.72, floor * 1.02, 560);
-      const px = Math.min(W - w * 0.42, Math.max(w * 0.42, x));
-      const y = Math.min(foot + 14, floor * 0.99) - w * 0.27;
-      const all = ms + 460;
-      const stop = (ms - 130) / all;
-      put('smoke', DUSK, { n: 3, x: px, y: y + w * 0.04, w: true1(w * 1.1), h: true1(w * 0.5), ms: all, wait: ms * 0.3, a: 0.6, grow: [0.8, 1], fade: [0.2, 0.2], cover: 1 });
-      prop('train', '#fff0be', { x: px, y, w }, all, [[0, -(px + w * 0.6), 0, 1, 0, 1], [stop * 0.8, -w * 0.16, 0, 1, 0, 1], [stop, w * 0.02, 0, 1, 1.5, 1], [stop + 0.07, 0, 0, 1, 0, 1], [0.84, 0, 0, 1, 0, 1], [1, w * 0.05, 0, 1, 0, 0]]);
-      // 앞등이 먼저 닿고, 멈출 때 바퀴에서 불꽃이 인다
-      line(WINDOW, -W * 0.1, y - w * 0.02, W * 1.02, y + w * 0.02, true1(floor * 0.2), { ms: ms * 0.72, wipe: 0.5, a: 0.55 });
-      spray(16, STREAK, WINDOW, px - w * 0.1, foot, { dir: 200, wide: 50, along: true, fast: [320, 980], g: 700, big: [18, 40], wait: ms * 0.62 });
-      for (let i = 0; i < 3; i++) smoke(STEAM, px + w * (0.18 - i * 0.2), y - w * 0.24, w * 0.24, { wait: ms * 0.7 + i * 60, ms: 640, vx: -40, vy: -50, a: 0.55 });
+      const w = Math.min(W * 1.16, floor * 1.3, 860);
+      const y = Math.min(foot + 10, floor * 0.98) - w * 0.3;
+      const all = ms + 400;
+      const [from, to] = [-(x + w * 0.46), W - x + w * 0.62];
+      // 멀리서 작게 와서 커지며 지나간다. 선로의 기울기를 따라 조금 내려온다
+      const at = (u: number, scale: number, dx: number, seen = 1): PropStep => [u, dx, dx * 0.17, scale, 0, seen];
+      const hit = ms / all;
+      line(WINDOW, -W * 0.1, y - w * 0.12, W * 1.05, y + w * 0.16, true1(floor * 0.34), { ms: ms * 0.62, wipe: 0.5, a: 0.6 });
+      for (const [i, d] of [-0.05, 0.12].entries()) line(BRASS, -W * 0.1, foot - w * 0.1 + d * w * 0.4, W * 1.05, foot + d * w * 0.4, true1(20), { ms: all * 0.9, wait: ms * 0.2 + i * 30, wipe: 0.4, a: 0.7 });
+      pic('train', { x, y, w, sill: floor }, all, [at(0, 0.5, from), at(hit * 0.3, 0.52, from), at(hit * 0.86, 0.86, -w * 0.3), at(hit, 0.96, -w * 0.06), at(hit + 0.1, 1.02, w * 0.12), at(0.97, 1.24, to), at(1, 1.24, to, 0)], [
+        { color: '#ffe9a6', steps: [[0, 0], [hit * 0.95, 0], [hit, 0.3], [hit + 0.07, 0], [1, 0]] },
+      ]);
+      spray(20, STREAK, WINDOW, x - w * 0.1, foot, { dir: 200, wide: 50, along: true, fast: [320, 1080], g: 700, big: [18, 44], wait: ms * 0.8 });
+      for (let i = 0; i < 4; i++) smoke(STEAM, x + w * (0.2 - i * 0.24), y - w * 0.24, w * 0.26, { wait: ms * 0.72 + i * 60, ms: 640, vx: -40, vy: -50, a: 0.55 });
     },
 
     /** 어깨의 포가 푸른 불을 뿜는다. 적이 여럿이면 뱃전의 포가 줄지어 쏜다 */
@@ -234,21 +261,24 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
     gs_ship(_c, t, ms) {
       const { W, floor } = k.view();
       const b = t[0];
-      const w = Math.min(floor * 0.68, W * 0.48, 340);
+      const w = Math.min(floor * 0.94, W * 0.92, 580);
       const left = b.x > W * 0.42;
-      const px = left ? Math.max(w * 0.42, b.x - size(b) * 0.42 - w * 0.36) : Math.min(W - w * 0.42, b.x + size(b) * 0.42 + w * 0.36);
-      const y = Math.min(footOf(b), floor * 0.97) - w * 0.36;
-      const all = ms + us.hits * GUEST_GAP.gs_ship + 260;
       const face = left ? 1 : -1;
-      put('smoke', DEEP, { n: 3, x: px, y: y + w * 0.12, w: true1(w * 1.12), h: true1(w * 1.05), ms: all, a: 0.7, grow: [0.75, 1], fade: [0.24, 0.2], cover: 1 });
-      prop('ship', '#bff5ea', { x: px, y, w }, all, [[0, 0, w * 0.66, 0.92, -9 * face, 0, face], [0.16, 0, w * 0.42, 0.96, -7 * face, 0.9, face], [0.42, 0, -w * 0.05, 1.02, 3 * face, 1, face], [0.54, 0, 0, 1, 0, 1, face], [0.86, 0, 4, 1, 1, 1, face], [1, 0, w * 0.14, 1, 2, 0, face]]);
-      for (let i = 0; i < 3; i++) put('gust', i % 2 ? SEAFIRE : TIDE, { x: 0, y: 0, w: true1(44), h: true1(44), ms: all, wait: i * 50, wipe: 0.2, cover: 0.9, a: 0.9, path: (u, q) => [px + (u - 0.5) * w * 1.35, y + w * (0.36 + i * 0.05) + Math.sin(u * 9 + q * 9 + i * 2) * 9] });
-      spray(16, [DROP, BEAD], SEAFIRE, px, y + w * 0.34, { dir: -90, wide: 110, along: true, fast: [260, 820], g: 1300, big: [18, 42], wait: ms * 0.3 });
+      const px = Math.min(W - w * 0.36, Math.max(w * 0.36, b.x - face * (size(b) * 0.3 + w * 0.2)));
+      const sill = Math.min(footOf(b) + 8, floor * 0.98);
+      const y = sill - w * 0.345;
+      const all = ms + us.hits * GUEST_GAP.gs_ship + 260;
+      const fire = ms / all;
+      pic('ship', { x: px, y, w, sill }, all, [[0, -face * w * 0.12, w * 0.6, 0.9, -20 * face, 0, face], [0.08, -face * w * 0.1, w * 0.46, 0.92, -20 * face, 1, face], [fire * 0.6, 0, -w * 0.05, 1.02, -13 * face, 1, face], [fire * 0.86, 0, w * 0.015, 1, 3 * face, 1, face], [fire, -face * 7, 0, 1, 1.5 * face, 1, face], [0.88, 0, 5, 1, 0, 1, face], [1, 0, w * 0.2, 1, 5 * face, 0, face]], [
+        { color: '#06262c', steps: [[0, 0.85], [fire * 0.3, 0.5], [fire * 0.55, 0], [1, 0]] },
+        { color: '#b8fff0', steps: [[0, 0], [fire * 0.94, 0], ...Array.from({ length: us.hits }, (_, i) => [[Math.min(0.96, fire + (i * GUEST_GAP.gs_ship - 90) / all), 0.3], [Math.min(0.97, fire + (i * GUEST_GAP.gs_ship + 40) / all), 0]] as [number, number][]).flat(), [1, 0]] },
+      ]);
+      spray(22, [DROP, BEAD], SEAFIRE, px, sill - w * 0.06, { dir: -90, wide: 120, along: true, fast: [320, 1000], g: 1300, big: [18, 46], wait: ms * 0.22 });
       for (let i = 0; i < us.hits; i++) {
         const at = ms - 110 + i * GUEST_GAP.gs_ship;
-        const gx = px + face * w * 0.22;
-        const gy = y + w * 0.14;
-        flare(SEAFIRE, gx, gy, w * 0.4, { wait: at - 20, ms: 220 });
+        const gx = px + face * w * (0.1 - (i % 3) * 0.1);
+        const gy = y + w * 0.12;
+        flare(SEAFIRE, gx, gy, w * 0.34, { wait: at - 20, ms: 220 });
         put('comet', SEAFIRE, { x: gx, y: gy, to: [b.x, b.y], along: true, w: true1(170), h: true1(64), ms: 130, wait: at, fade: [0.04, 0.04], cover: 0.8 });
       }
     },
@@ -275,11 +305,18 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
     gs_crown(_c, _t, ms) {
       const { a, z, y, h } = row();
       const x = (a + z) / 2;
-      const w = Math.min(h * 1.6, (z - a) * 0.5, 210);
-      const top = y - h * 0.5;
-      const all = ms + 760;
-      put('smoke', DEEP, { n: 3, x, y: top, w: true1(w * 1.2), h: true1(w * 0.9), ms: all, a: 0.5, grow: [0.7, 1], fade: [0.2, 0.25], cover: 1 });
-      prop('crown', '#8fd0ff', { x, y: top, w }, all, [[0, 0, w * 0.42, 0.55, 0, 0], [0.14, 0, w * 0.2, 0.8, 0, 1], [0.32, 0, -4, 1.06, 0, 1], [0.42, 0, 0, 1, 0, 1], [0.86, 0, -4, 1, 0, 1], [1, 0, w * 0.12, 1.06, 0, 0]]);
+      // 적의 이름과 체력 바로 아래까지만 솟는다
+      const w = Math.min(h * (k.view().W < 700 ? 1.6 : 1.75), (z - a) * 0.86, 330);
+      const sill = y + h * 0.44;
+      const top = sill - w * 0.36;
+      const all = ms + 700;
+      put('smoke', DEEP, { n: 3, x, y: top, w: true1(w * 1.2), h: true1(w * 0.8), ms: all, a: 0.5, grow: [0.7, 1], fade: [0.2, 0.25], cover: 1 });
+      for (const d of [-0.3, 0, 0.3]) put('beam', WATER, { n: 1, x: x + d * w, y: sill, foot: 0.95, w: true1(w * 0.3), h: true1(w * (d ? 0.62 : 0.86)), ms: 380, wait: Math.abs(d) * 160, fade: [0.12, 0.5], cover: 0.8 });
+      pic('crown', { x, y: top, w, sill: sill + w * 0.05, ours: true }, all, [[0, 0, w * 0.62, 0.7, 0, 0, 0.8], [0.1, 0, w * 0.4, 0.82, -3, 1, 0.9], [0.27, 0, -w * 0.1, 1.08, 2, 1], [0.38, 0, 0, 1, 0, 1], [0.6, 0, -4, 1.01, 0, 1], [0.74, 0, 0, 1, 0, 1], [0.86, 0, w * 0.04, 1.16, 0, 0], [1, 0, w * 0.04, 1.16, 0, 0]], [
+        { color: '#eaf8ff', steps: [[0, 0.9], [0.16, 0.7], [0.36, 0], [0.7, 0], [0.84, 0.9], [1, 0.9]] },
+      ]);
+      flare(SUNGOLD, x, top + w * 0.02, w * 0.9, { wait: all * 0.27, ms: 360, a: 0.7 });
+      spray(18, [DROP, BEAD], WATER, x, top, { dir: -90, wide: 260, along: true, fast: [220, 720], g: 1100, big: [18, 40], wait: all * 0.76 });
       for (let i = 0; i < 26; i++) {
         const b = us.all[i % us.all.length];
         const dx = ((i * 41) % 90) / 90 - 0.5;
@@ -304,19 +341,28 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
     gs_wings(_c, t, ms) {
       const { W, floor } = k.view();
       const { x } = span(t);
-      const w = Math.min(W * 0.94, floor * 1.12, 640);
-      const px = Math.min(W - w * 0.46, Math.max(w * 0.46, W < 700 ? W / 2 : (x + W / 2) / 2));
-      const y = Math.max(w * 0.36, floor * 0.42);
+      const w = Math.min(W * (W < 700 ? 1.5 : 1.12), floor * 1.42, 960);
+      // 큰 적 하나면 머리가 그 뒤에 숨지 않게 옆에 선다
+      const tall = t.length === 1 && t[0].h > floor * 0.6;
+      const px = tall ? Math.min(W * 0.84, x + size(t[0]) * 0.56) : W < 700 ? W / 2 : Math.min(W - w * 0.44, Math.max(w * 0.44, (x + W / 2) / 2));
+      const y = Math.max(w * 0.3, floor * (W < 700 ? 0.36 : 0.42));
       const all = ms + 500;
-      for (const [i, color] of ['#123a4a', '#57d6a2', '#d7fff0'].entries()) prop('wings', color, { x: px, y, w: w * (1 - i * 0.045), wait: i * 26, back: true }, all, [[0, 0, w * 0.1, 0.72, 0, 0, 0.16], [0.16, 0, w * 0.05, 0.82, 0, i === 2 ? 0.55 : 0.9, 0.3], [0.4, 0, -w * 0.02, 1.03, 0, i === 2 ? 0.55 : 0.9], [(ms - 60) / all, 0, 0, 1, 0, i === 2 ? 0.55 : 0.9], [0.78, 0, w * 0.02, 0.98, 0, i === 2 ? 0.45 : 0.8, 0.86], [1, 0, w * 0.1, 0.84, 0, 0, 0.2]]);
+      const beat = (ms - 60) / all;
+      flare(AURORA, px, y - w * 0.12, w * 0.9, { wait: 60, ms: 620, a: 0.55 });
+      pic('dragon', { x: px, y, w, back: true }, all, [[0, 0, w * 0.2, 0.66, 0, 0, 0.3], [0.14, 0, w * 0.08, 0.8, 0, 1, 0.4], [0.34, 0, -w * 0.015, 1.03, 0, 1], [beat - 0.1, 0, -w * 0.03, 1.02, 0, 1, 0.9], [beat, 0, w * 0.02, 1.09, 0, 1, 1.03], [0.84, 0, 0, 1.03, 0, 1], [1, 0, -w * 0.05, 1.06, 0, 0]], [
+        { color: '#0c2e40', steps: [[0, 0.9], [0.14, 0.7], [0.36, 0], [1, 0]] },
+        { color: '#eafff6', steps: [[0, 0], [beat - 0.05, 0], [beat, 0.6], [beat + 0.12, 0], [1, 0]] },
+      ]);
       for (const d of [-1, 1]) for (let i = 0; i < 3; i++) put('gust', [AURORA, ROSY, FROST][i], { x: 0, y: 0, w: true1(36), h: true1(36), ms: 620, wait: 200 + i * 60, wipe: 0.4, a: 0.6, cover: 0.4, path: (u) => [px + d * w * (0.06 + u * 0.42), y - w * 0.04 + Math.sin(u * 3.1) * -w * (0.1 + i * 0.05) + u * w * 0.12] });
-      drift(20, [FLAKE, SIX], FROST, { x: W / 2, y: floor * 0.2, w: W * 0.9, h: floor * 0.3 }, { vy: [90, 260], vx: [-60, 60], big: [18, 44], ms: [620, 1000], late: 260, wait: ms * 0.5 });
+      drift(26, [FLAKE, SIX], FROST, { x: W / 2, y: floor * 0.2, w: W * 0.9, h: floor * 0.3 }, { vy: [90, 260], vx: [-60, 60], big: [18, 44], ms: [620, 1000], late: 260, wait: ms * 0.5 });
     },
   };
   /** 종 하나가 흔들리고 고리가 퍼진다 */
   function ringing(x: number, y: number, w: number, wait: number) {
-    prop('bell', '#ffe08a', { x, y, w, wait }, 640, [[0, 0, -8, 0.7, -16, 0], [0.12, 0, 0, 1.12, 16, 1], [0.32, 0, 0, 1.06, -14, 1], [0.52, 0, 0, 1.04, 11, 1], [0.76, 0, 0, 1, -5, 1], [1, 0, 0, 1, 0, 0]]);
-    for (let i = 0; i < 2; i++) put('halo', i ? BRASS : WINDOW, { x, y, w: true1(w * 2.4), h: true1(w * 2), ms: 520, wait: wait + 60 + i * 130, grow: [0.3, 1.15], fade: [0.05, 0.6], a: 0.8 });
+    pic('toller', { x, y, w, wait }, 640, [[0, 0, -w * 0.3, 0.8, -10, 0], [0.12, 0, 0, 1.1, 13, 1], [0.32, 0, 0, 1.05, -11, 1], [0.52, 0, 0, 1.03, 8, 1], [0.76, 0, 0, 1, -4, 1], [1, 0, 0, 1, 0, 0]], [
+      { color: '#fff8d8', steps: [[0, 0.8], [0.12, 0.8], [0.3, 0], [1, 0]] },
+    ]);
+    for (let i = 0; i < 2; i++) put('halo', i ? BRASS : WINDOW, { x, y, w: true1(w * 2.4), h: true1(w * 2), ms: 520, wait: wait + 60 + i * 130, grow: [0.3, 1.15], fade: [0.05, 0.6], a: 0.45 });
   }
 
   const hits: Brush['hits'] = {
@@ -464,9 +510,8 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
     tolled(t: Box[]) {
       const { W, floor } = k.view();
       const { a, z, x } = span(t);
-      const w = Math.min(160, floor * 0.36);
+      const w = Math.min(240, floor * 0.42, W * 0.44);
       const y = Math.max(w * 0.56, floor * 0.2);
-      put('smoke', DUSK, { n: 3, x, y, w: true1(w * 1.5), h: true1(w * 1.3), ms: 620, a: 0.6, grow: [0.8, 1], fade: [0.15, 0.3], cover: 1 });
       ringing(Math.min(W - w * 0.6, Math.max(w * 0.6, x)), y, w, 0);
       for (let i = 0; i < 2; i++) put('ring', i ? BRASS : WINDOW, { n: i, x, y: floor * 0.6, w: true1((z - a) * 1.25 + 80), h: true1(floor * 0.5), ms: 560, wait: 190 + i * 110, grow: [0.15, 1], fade: [0.02, 0.5], cover: 0.6 });
     },
@@ -502,11 +547,9 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUSK: Hue; DUST: Hue })
     },
     /** 날개 그림자가 얼굴 칸 위에서 한 번 펴지거나(on) 접힌다 */
     winged(b: Box, on: boolean) {
-      const w = Math.min(150, b.w * 1.4, b.h * 1.5);
-      const [open, shut] = [1, 0.12];
-      const steps: PropStep[] = [[0, 0, 0, 0.9, 0, 0, on ? shut : open], [0.2, 0, -4, 1, 0, 0.9, on ? 0.5 : open], [0.55, 0, -8, 1.05, 0, 0.9, on ? open : 0.5], [1, 0, on ? -16 : 6, 1, 0, 0, on ? open : shut]];
-      prop('wings', '#0f3040', { x: b.x, y: b.y - b.h * 0.2, w: w * 1.06 }, 480, steps);
-      prop('wings', '#7be8bb', { x: b.x, y: b.y - b.h * 0.2, w }, 480, steps);
+      const w = Math.min(190, b.w * 1.7, b.h * 1.8);
+      const [open, shut] = [1, 0.16];
+      pic('dragon', { x: b.x, y: b.y - b.h * 0.16, w, ours: true }, 480, [[0, 0, 0, 0.9, 0, 0, on ? shut : open], [0.2, 0, -4, 1, 0, 1, on ? 0.5 : open], [0.55, 0, -8, 1.05, 0, 1, on ? open : 0.5], [1, 0, on ? -16 : 6, 1, 0, 0, on ? open : shut]]);
       drift(7, [FLAKE, SIX], on ? AURORA : FROST, b, { vy: [-140, -40], big: [16, 34], ms: [460, 760] });
     },
   };
