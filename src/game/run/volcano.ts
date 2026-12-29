@@ -102,7 +102,7 @@ export const RUN_VOLCANO = {
       ...at('ruin/va-shards', [9, 5]),
     ],
     hues: [{ color: 14707238, power: 0.34, half: 1.3, line: [[7.5, 8.5]] }, { color: 14707238, power: 0.34, half: 1.3, line: [[17.5, 13.5]] }, { color: 14707238, power: 0.36, half: 1.2, line: [[16.5, 14.5]] }],
-    run: { enter: { at: [14, 15], face: [0, -1] }, doors: [{ at: [11, 7], face: [0, 1] }, { at: [12, 14], face: [0, -1] }, { at: [16, 6], face: [0, 1] }], foe: { at: [11, 10], r: 2 }, fuse: { tip: [16, 14], stand: [15, 14], path: [[16, 13], [16, 12], [16, 11], [15, 10], [15, 9]], pod: [14, 8], sprite: 'ruin/va-pod', turned: 'ruin/va-pod-open', loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
+    run: { enter: { at: [14, 15], face: [0, -1] }, doors: [{ at: [11, 7], face: [0, 1] }, { at: [12, 14], face: [0, -1] }, { at: [16, 6], face: [0, 1] }], foe: { at: [11, 10], r: 2, more: [{ at: [9, 14], r: 2 }, { at: [9, 6], r: 1 }] }, fuse: { tip: [16, 14], stand: [15, 14], path: [[16, 13], [16, 12], [16, 11], [15, 10], [15, 9]], pod: [14, 8], sprite: 'ruin/va-pod', turned: 'ruin/va-pod-open', loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
   }),
   /** 여섯모 돌기둥이 계단처럼 솟은 산등성이 */
   volcanorun_rim: ashen('돌기둥 능선', {
@@ -149,7 +149,7 @@ export const RUN_VOLCANO = {
       ...at('ruin/va-tree-b', [5, 6]),
     ],
     hues: [{ color: 14707238, power: 0.36, half: 1.2, line: [[8.5, 13.5]] }],
-    run: { enter: { at: [8, 10], face: [1, 0] }, doors: [{ at: [10, 8], face: [1, 0] }, { at: [17, 9], face: [-1, 0] }, { at: [10, 12], face: [0, -1] }], foe: { at: [13, 9], r: 2 }, fuse: { tip: [8, 13], stand: [8, 12], path: [[9, 13], [10, 13], [11, 13], [12, 13], [13, 12]], pod: [14, 12], sprite: 'ruin/va-pod', turned: 'ruin/va-pod-open', loop: [[12, 7], [13, 7], [14, 7], [15, 8], [15, 9], [15, 10], [14, 11], [13, 11], [12, 11], [11, 10], [11, 9], [11, 8]] } },
+    run: { enter: { at: [8, 10], face: [1, 0] }, doors: [{ at: [10, 8], face: [1, 0] }, { at: [17, 9], face: [-1, 0] }, { at: [10, 12], face: [0, -1] }], foe: { at: [13, 9], r: 2, more: [{ at: [11, 5], r: 1 }, { at: [17, 10], r: 1 }] }, fuse: { tip: [8, 13], stand: [8, 12], path: [[9, 13], [10, 13], [11, 13], [12, 13], [13, 12]], pod: [14, 12], sprite: 'ruin/va-pod', turned: 'ruin/va-pod-open', loop: [[12, 7], [13, 7], [14, 7], [15, 8], [15, 9], [15, 10], [14, 11], [13, 11], [12, 11], [11, 10], [11, 9], [11, 8]] } },
   }),
   /** 굳은 용암의 주름 사이. 좁은 용암 줄기가 터 옆을 가른다 */
   volcanorun_flow: ashen('굳은 용암 마당', {
@@ -197,7 +197,7 @@ export const RUN_VOLCANO = {
       ...at('ruin/va-tree-b', [18, 11]),
     ],
     hues: [{ color: 14707238, power: 0.34, half: 1.4, line: [[15.5, 9.5]] }, { color: 14707238, power: 0.34, half: 1.4, line: [[5.5, 14.5]] }, { color: 14707238, power: 0.3, half: 1.3, line: [[14.5, 9], [14.5, 14]] }],
-    run: { enter: { at: [11, 16], face: [0, -1] }, doors: [{ at: [8, 6], face: [0, 1] }, { at: [10, 13], face: [0, -1] }, { at: [6, 13], face: [1, 0] }], foe: { at: [9, 9], r: 2 }, fuse: { tip: [12, 14], stand: [11, 14], path: [[12, 13], [13, 12], [13, 11], [13, 10], [13, 9], [12, 8]], pod: [12, 7], sprite: 'ruin/va-pod', turned: 'ruin/va-pod-open', loop: [[8, 7], [9, 7], [10, 7], [11, 8], [11, 9], [11, 10], [10, 11], [9, 11], [8, 11], [7, 10], [7, 9], [7, 8]] } },
+    run: { enter: { at: [11, 16], face: [0, -1] }, doors: [{ at: [8, 6], face: [0, 1] }, { at: [10, 13], face: [0, -1] }, { at: [6, 13], face: [1, 0] }], foe: { at: [9, 9], r: 2, more: [{ at: [6, 12], r: 2 }, { at: [5, 8], r: 2 }] }, fuse: { tip: [12, 14], stand: [11, 14], path: [[12, 13], [13, 12], [13, 11], [13, 10], [13, 9], [12, 8]], pod: [12, 7], sprite: 'ruin/va-pod', turned: 'ruin/va-pod-open', loop: [[8, 7], [9, 7], [10, 7], [11, 8], [11, 9], [11, 10], [10, 11], [9, 11], [8, 11], [7, 10], [7, 9], [7, 8]] } },
   }),
   /** 김을 뿜는 구멍이 있는 둥근 돌기둥 단 */
   volcanorun_plug: ashen('김 뿜는 단', {
@@ -243,7 +243,7 @@ export const RUN_VOLCANO = {
       ...at('ruin/va-lump', [13, 4]),
     ],
     hues: [{ color: 14707238, power: 0.42, half: 1.5, line: [[8, 10]] }, { color: 14707238, power: 0.3, half: 1.2, line: [[4.5, 9.5]] }],
-    run: { enter: { at: [12, 15], face: [0, -1] }, doors: [{ at: [9, 10], face: [1, 0] }, { at: [17, 8], face: [0, 1] }, { at: [17, 12], face: [-1, 0] }], foe: { at: [12, 10], r: 0 }, plug: { hole: [7, 9], sprite: 'land/va-hole', shut: 'land/va-hole-shut', stone: [8, 13], ball: 'ruin/va-ball', stand: [8, 14], path: [[8, 12], [8, 11]], hit: [12, 10] } },
+    run: { enter: { at: [12, 15], face: [0, -1] }, doors: [{ at: [9, 10], face: [1, 0] }, { at: [17, 8], face: [0, 1] }, { at: [17, 12], face: [-1, 0] }], foe: { at: [12, 10], r: 0, more: [{ at: [17, 11], r: 2 }] }, plug: { hole: [7, 9], sprite: 'land/va-hole', shut: 'land/va-hole-shut', stone: [8, 13], ball: 'ruin/va-ball', stand: [8, 14], path: [[8, 12], [8, 11]], hit: [12, 10] } },
   }),
   /** 용암의 강이 두 땅을 가른다. 이쪽에 깃털, 건너에 상자 */
   volcanorun_plume: ashen('용암의 강', {

@@ -98,7 +98,7 @@ export const RUN_STAR = {
       ...at('ruin/st-block', [13, 21]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.6, line: [[16.5, 3.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[4.5, 16.5]] }, { color: 15247456, power: 0.42, half: 1.6, line: [[14.5, 20.5]] }],
-    run: { enter: { at: [7, 11], face: [1, 0] }, doors: [{ at: [15, 11], face: [-1, 0] }, { at: [8, 9], face: [1, 0] }, { at: [8, 13], face: [1, 0] }], foe: { at: [12, 11], r: 2 }, tail: { loop: [[11, 9], [12, 9], [13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 13], [11, 13], [10, 12], [10, 11], [10, 10]] } },
+    run: { enter: { at: [7, 11], face: [1, 0] }, doors: [{ at: [15, 11], face: [-1, 0] }, { at: [8, 9], face: [1, 0] }, { at: [8, 13], face: [1, 0] }], foe: { at: [12, 11], r: 2, more: [{ at: [11, 15], r: 1 }, { at: [11, 7], r: 1 }] }, tail: { loop: [[11, 9], [12, 9], [13, 9], [14, 10], [14, 11], [14, 12], [13, 13], [12, 13], [11, 13], [10, 12], [10, 11], [10, 10]] } },
   }),
   /** 천문대로 오르는 넓은 계단참. 양옆 기둥에 별자리가 새겨져 있다 */
   starrun_steps: adrift('별자리 계단참', {
@@ -145,7 +145,7 @@ export const RUN_STAR = {
       ...at('ruin/st-books', [6, 5]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.7, line: [[7.5, 15.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[15.5, 15.5]] }],
-    run: { enter: { at: [11, 14], face: [0, -1] }, doors: [{ at: [11, 6], face: [0, 1] }, { at: [6, 7], face: [1, 0] }, { at: [16, 7], face: [0, 1] }], foe: { at: [11, 9], r: 2 }, tail: { loop: [[10, 7], [11, 7], [12, 7], [13, 8], [13, 9], [13, 10], [12, 11], [11, 11], [10, 11], [9, 10], [9, 9], [9, 8]] } },
+    run: { enter: { at: [11, 14], face: [0, -1] }, doors: [{ at: [11, 6], face: [0, 1] }, { at: [6, 7], face: [1, 0] }, { at: [16, 7], face: [0, 1] }], foe: { at: [11, 9], r: 2, more: [{ at: [16, 10], r: 2 }, { at: [6, 10], r: 2 }] }, tail: { loop: [[10, 7], [11, 7], [12, 7], [13, 8], [13, 9], [13, 10], [12, 11], [11, 11], [10, 11], [9, 10], [9, 9], [9, 8]] } },
   }),
   /** 커다란 놋쇠 고리가 땅에 반쯤 박혀 선 터 */
   starrun_ring: adrift('부서진 고리', {
@@ -189,7 +189,7 @@ export const RUN_STAR = {
       ...at('ruin/st-gear', [4, 11]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.7, line: [[13.5, 5.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[4.5, 13.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[16.5, 15.5]] }],
-    run: { enter: { at: [11, 5], face: [0, 1] }, doors: [{ at: [6, 8], face: [1, 0] }, { at: [6, 12], face: [1, 0] }, { at: [15, 9], face: [0, 1] }], foe: { at: [11, 10], r: 2 }, tail: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
+    run: { enter: { at: [11, 5], face: [0, 1] }, doors: [{ at: [6, 8], face: [1, 0] }, { at: [6, 12], face: [1, 0] }, { at: [15, 9], face: [0, 1] }], foe: { at: [11, 10], r: 2, more: [{ at: [16, 11], r: 2 }, { at: [6, 11], r: 2 }] }, tail: { loop: [[10, 8], [11, 8], [12, 8], [13, 9], [13, 10], [13, 11], [12, 12], [11, 12], [10, 12], [9, 11], [9, 10], [9, 9]] } },
   }),
   /** 둥근 톱니 바닥 위의 멈춘 천구의 */
   starrun_orrery: adrift('멈춘 천구의', {
@@ -237,7 +237,7 @@ export const RUN_STAR = {
       ...at('ruin/st-books', [18, 11]),
     ],
     hues: [{ color: 15247456, power: 0.42, half: 1.7, line: [[8.5, 13.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[16.5, 13.5]] }, { color: 15247456, power: 0.42, half: 1.7, line: [[7.5, 4.5]] }],
-    run: { enter: { at: [10, 14], face: [0, -1] }, doors: [{ at: [10, 5], face: [0, 1] }, { at: [5, 6], face: [1, 0] }, { at: [15, 5], face: [0, 1] }], foe: { at: [10, 8], r: 0 }, orrery: { at: [13, 7], sprite: 'land/st-orrery', turned: 'land/st-orrery-turned', base: 'land/st-orrery-base', rings: 'land/st-orrery-rings', arm: 'land/st-orrery-arm', bar: [14, 9], stand: [14, 10], hit: [10, 8] } },
+    run: { enter: { at: [10, 14], face: [0, -1] }, doors: [{ at: [10, 5], face: [0, 1] }, { at: [5, 6], face: [1, 0] }, { at: [15, 5], face: [0, 1] }], foe: { at: [10, 8], r: 0, more: [{ at: [5, 9], r: 2 }] }, orrery: { at: [13, 7], sprite: 'land/st-orrery', turned: 'land/st-orrery-turned', base: 'land/st-orrery-base', rings: 'land/st-orrery-rings', arm: 'land/st-orrery-arm', bar: [14, 9], stand: [14, 10], hit: [10, 8] } },
   }),
   /** 별 바다 건너 작은 바닥판에 상자 셋 */
   starrun_leap: adrift('별 징검돌', {

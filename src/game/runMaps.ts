@@ -43,10 +43,10 @@ export interface RunThing {
 export interface RunSpots {
   /** 들어서는 칸과 바라보는 쪽(칸 방향) */
   enter: { at: RunCell; face: RunCell };
-  /** 할 일을 마치면 문이 서는 칸과 문이 바라보는 쪽 셋(문 앞에 서는 칸은 at + face). 첫째가 가장 좋은 자리다. 양옆 한 칸까지 문이 차지한다 */
+  /** 문이 설 수 있는 칸과 문이 바라보는 쪽 셋. 할 일을 마친 사람에게서 가까운 하나에 선다(문 앞에 서는 칸은 at + face). 첫째가 가장 좋은 자리다. 양옆 한 칸까지 문이 차지한다 */
   doors?: readonly { at: RunCell; face: RunCell }[];
-  /** 무리, 강적, 군주가 서는 칸과 어슬렁거리는 반지름(0이면 제자리) */
-  foe?: { at: RunCell; r: number };
+  /** 본 무리, 강적, 군주가 서는 칸과 어슬렁거리는 반지름(0이면 제자리). more는 장치 없이 함께 다니는 다른 무리들의 터(전투 맵 둘, 강적 맵 하나) */
+  foe?: { at: RunCell; r: number; more?: readonly { at: RunCell; r: number }[] };
   /** 걸어 들어갈 수 있는 키 큰 풀숲 칸들 */
   grass?: readonly RunCell[];
   /** 바위가 놓인 네 칸, 미는 사람이 서는 칸들, 굴러가며 지나는 칸들(차례대로, 바위의 위쪽 귀퉁이 칸) */
