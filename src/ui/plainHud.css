@@ -110,6 +110,69 @@
   display: none;
 }
 
+#hud .plain-hud .plain-grow {
+  position: relative;
+  z-index: 0;
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0 18px 0 12px;
+  color: #eee4d0;
+  letter-spacing: .055em;
+  font: 400 17px/1 var(--ink-font);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  text-shadow: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#hud .plain-hud .plain-grow::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px -8px 3px -6px;
+  background: #3a2a22;
+  -webkit-mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
+  mask: var(--img-ink-stroke) 0 60% / 100% 600% no-repeat;
+}
+
+#hud .plain-hud .plain-grow:hover::before {
+  background: #7c2118;
+}
+
+/* 얻은 것과 바뀐 숫자는 읽을 만큼 머문다 */
+#hud.in-plain .player-tag > .float-text.heal {
+  color: #cdee9c;
+  font: 400 19px/1.1 var(--ink-font);
+  text-align: center;
+  white-space: pre;
+  animation: plain-float 2.4s ease-out forwards;
+}
+
+/* 말하는 동안에는 말풍선 위로 */
+#hud.in-plain .player-tag:has(> .bubble) > .float-text.heal {
+  bottom: calc(100% + 66px);
+}
+
+@keyframes plain-float {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+
+  8%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -6px);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+}
+
 .plain-gift {
   width: 26px;
   height: 26px;

@@ -83,9 +83,7 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   [{ map: 'downalley', side: 'south', from: 4, width: 2 }, { map: 'citymarket', side: 'north', from: 30, width: 2 }],
   [{ map: 'citymarket', side: 'south', from: 26, width: 2 }, { map: 'marketyard', side: 'north', from: 12, width: 2 }],
   // 놀이동산(2026-12-25): 큰 다리를 건너면 입구 광장, 그 북쪽이 회전목마 마당, 그 북쪽이 관람차 언덕이다.
-  [{ map: 'riverbridge', side: 'north', from: 12, width: 4 }, { map: 'fairgate', side: 'south', from: 12, width: 4 }],
-  [{ map: 'fairgate', side: 'north', from: 12, width: 4 }, { map: 'fairround', side: 'south', from: 12, width: 4 }],
-  [{ map: 'fairround', side: 'north', from: 12, width: 4 }, { map: 'fairwheel', side: 'south', from: 13, width: 4 }],
+  [{ map: 'riverbridge', side: 'north', from: 12, width: 4 }, { map: 'fairgate', side: 'south', from: 48, width: 4 }],
   // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 다리 밑의 남쪽 끝이 광장 북쪽 길과 닿는다.
   [{ map: 'citymarket', side: 'west', from: 17, width: 3 }, { map: 'citygate', side: 'east', from: 14, width: 3 }],
   [{ map: 'riverbridge', side: 'south', from: 12, width: 4 }, { map: 'citygate', side: 'north', from: 18, width: 4 }],

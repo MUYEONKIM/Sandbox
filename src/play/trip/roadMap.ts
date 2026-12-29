@@ -1,5 +1,6 @@
 import type { RunKind, RunNode, RunView } from '../../net/run';
 import type { TripBook } from '../../net/trip';
+import { growthButton } from './growthPage';
 import { ink } from './ink';
 import { maskAt, src, tripKit, type TripKit } from './kit';
 import { bend, brush, type Point } from './roadInk';
@@ -57,7 +58,7 @@ export const crewOf = (view: RoadRun) => ['me', ...view.party.filter((id) => id 
 /** 아래 칸: 나와 둘의 얼굴과 체력, 챙긴 것 */
 export function wayFoot(R: TripRun, { face, low, bar, short, giftIcon }: TripKit, view: RoadRun) {
   return `<div class="way-foot">${ink('pool', 0, '', 'spill')}<div class="way-crew">${crewOf(view).map((p) => `<div class="way-one">${face(p.id, low(p) ? 2 : 0)}<span><small>${short(p.id)}<b>${p.hp}</b></small>${bar(p)}</span></div>`).join('')}</div>
-    <div class="way-bag">${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div></div>`;
+    <div class="way-bag">${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>${growthButton()}</div>`;
 }
 
 export interface RoadMap {
@@ -148,7 +149,9 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     return kept.length > 3 ? kept : all;
   };
   const COLOR = { gone: '#14100e', ahead: '#14100e', open: '#14100e', past: '#a3261b' };
-  const ALPHA = { gone: 0.13, ahead: 0.5, open: 1, past: 1 };
+  // 지금 칸에서 다음 칸으로 가는 줄이 가장 진하고 굵다(2026-12-30). 지나온 길은 그보다 옅게, 갈 수 없는 줄은 흔적만
+  const ALPHA = { gone: 0.08, ahead: 0.38, open: 1, past: 0.8 };
+  const WIDE = { gone: 0.6, ahead: 0.66, open: 1.6, past: 1.05 };
   /** 길을 모두 긋는다. 크기가 바뀔 때만 다시 부른다 */
   function draw(bare = false) {
     const W = Math.min(PAPER, map.clientWidth);
@@ -204,7 +207,7 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
       under.setTransform(ratio, 0, 0, ratio, 0, 0);
       edges.forEach(([from, to, state], i) => {
         if (state !== s || (bare && s === 'past')) return;
-        const w = thick * (s === 'past' ? 1.25 : s === 'open' ? 1.1 : 0.72);
+        const w = thick * WIDE[s];
         brush(under, line(from, to), COLOR[s], w, w * 0.85, i);
       });
       g.save();

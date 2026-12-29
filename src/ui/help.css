@@ -172,6 +172,23 @@
   margin-top: 6px;
 }
 
+/* 설명 위의 단추 하나(처음 안내 다시 보기) */
+.help-more {
+  display: block;
+  min-height: 44px;
+  margin: 2px auto 8px;
+  padding: 4px 14px 6px;
+  color: var(--button-text);
+  font: var(--t-body);
+  text-shadow: 0 1px 0 var(--word);
+  background: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 6px 8px;
+  border-image: url('./skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
+  cursor: pointer;
+}
+
 /* 펫 창 ? 설명 안쪽: 제목 줄 아래 소개·값 줄·덧붙임을 같은 여백으로 */
 .pet-help .pet-help-intro,
 .pet-help .pet-help-rows,

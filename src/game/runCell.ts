@@ -4,6 +4,7 @@ import type { SpotKey } from '../net/plains';
 import type { RunGear, RunView } from '../net/run';
 import { TRIP_ART } from '../play/trip/art';
 import { gearFrame } from '../play/trip/gearArt';
+import { changesOf } from '../play/trip/growth';
 import type { Journey } from '../play/trip/journey';
 import { sound } from '../sound/engine';
 import { RunPanel, type PanelChoice } from '../ui/runPanel';
@@ -12,9 +13,10 @@ import { npcBubbleMs } from './npcs';
 import type { PlainMobs } from './plainMobs';
 import { GLIDE_MS, LAND_AT, PlainGusts } from './plainGusts';
 import type { PlaySpot } from './plays';
+import { CHEST_BIG, Treasure } from './run/treasure';
 import { groundChest, mid, type LandTricks, type Trick } from './run/trick';
 import type { RunCell as Cell, RunMapId, RunSpots, RunThing } from './runMaps';
-import { RunFx, type RunProp } from './runProps';
+import { RunFx, type RunProp, type Shine } from './runProps';
 import type { RunHost } from './runTrip';
 import type { Mate } from './mates';
 
@@ -37,6 +39,10 @@ const ODD_MS = 2300;
 const NEAR = 1.5;
 /** 떨어진 장비를 줍는 거리(칸) */
 const PICK = 0.8;
+/** 키운 상자의 눌리는 반 너비(px) */
+const CHEST_HALF = 22;
+/** 떨어진 장비, 쉼터의 짐, 낯선 곳에 드는 금빛(보물상자를 1로 본 크기) */
+const SMALL = 0.6;
 /** 쉼터에 앉은 뒤 도시락을 나눠 먹기까지(ms) */
 const MEAL_MS = 1100;
 /** 이미 떨어뜨린 장비의 번호. 같은 것을 두 번 보이지 않는다 */
@@ -82,6 +88,7 @@ export class RunCell {
   private rolled = false;
   private readonly trick: Trick | null;
   private readonly gusts: PlainGusts | null = null;
+  private readonly treasure: Treasure | null = null;
   /** 바람에 실려 가는 중, 다음에 탈 바람(spots.lift의 몇째) */
   private air: { landed: boolean } | null = null;
   private leg = 0;
@@ -89,6 +96,8 @@ export class RunCell {
   private asked = false;
   /** 바닥에 떨어져 있는 장비 */
   private lying: { piece: RunGear; x: number; y: number; take: Awaited<ReturnType<RunFx['gear']>> } | null = null;
+  /** 작은 금빛들. live인 동안 켜져 있다 */
+  private readonly glints: { shine: Shine; on: boolean; live: () => boolean }[] = [];
   private readonly parked = new WeakSet<Mate>();
   private readonly seated = new Set<string>();
 
@@ -104,6 +113,8 @@ export class RunCell {
       this.gusts = new PlainGusts({ scene: host.scene, world: host.world(), turning: host.turning, still: host.still }, spots.lift);
       host.onTurn(() => !this.dead && this.gusts?.redraw());
     }
+    // 기믹이 상자의 자리를 재기 전에 키운다. 쇠사슬에 매달린 짐은 도르래와 땅 사이에 꼭 맞아 그대로다.
+    if (kind === 'chest' && !spots.hoist) for (const { at } of spots.chests ?? []) host.prop(...at)?.grow(CHEST_BIG);
     this.trick =
       tricks?.make({
         host,
@@ -121,7 +132,11 @@ export class RunCell {
         alive: () => !this.dead,
       }) ?? null;
     if (kind === 'elite' && spots.rock && this.run?.here?.trick === 'rock') this.raiseRock(spots.rock);
-    if (kind === 'chest' && this.chests) this.raiseChests(this.chests);
+    if (kind === 'chest' && this.chests) {
+      this.raiseChests(this.chests);
+      this.treasure = new Treasure(host, this.fx, this.chests.map(({ at }) => at), !this.trick?.bare);
+      this.treasure.update(0, (i) => this.shines(i));
+    }
     if (kind === 'rest') this.raiseCamp();
     const { odd } = this.run?.here ?? {};
     if (kind === 'odd' && odd && spots.odd?.[odd.id]) this.raiseOdd(spots.odd[odd.id]);
@@ -130,6 +145,16 @@ export class RunCell {
   /** 맵에 선 상자들이나, 모래에 묻혀 있다가 드러나는 상자들 */
   private get chests() {
     return this.spots.chests ?? this.spots.prints?.chests;
+  }
+
+  /** 상자 i가 금빛으로 빛나는지: 아직 고를 수 있고 눈에 보이는 동안 */
+  private shines(i: number) {
+    if (!this.here || this.here.opened) return false;
+    return this.trick?.lit?.(i) ?? !!this.host.prop(...this.chests![i].at)?.images().length;
+  }
+  /** 들어서며 비출 보물상자의 자리(칸, 소수) */
+  get prize() {
+    return this.treasure?.middle ?? null;
   }
 
   private get run(): RunView | null {
@@ -201,8 +226,13 @@ export class RunCell {
     return this.trick?.gaze?.() ?? 0;
   }
 
-  private add(id: string, hint: string, cells: readonly Cell[], stand: Cell, live: () => boolean, run: () => void) {
-    const spot: PlaySpot = { id, kind: 'camp', name: '', hint, cells, stand, live: () => !this.dead && live(), run: () => void (this.trip.held() || run()) };
+  /** 만질 수 있거나 주울 수 있는 것에 드는 작은 금빛(칸, 소수) */
+  private glint(x: number, y: number, size: number, live: () => boolean) {
+    this.glints.push({ shine: this.fx.shine(x, y, size), on: false, live });
+  }
+
+  private add(id: string, hint: string, cells: readonly Cell[], stand: Cell, live: () => boolean, run: () => void, half?: number) {
+    const spot: PlaySpot = { id, kind: 'camp', name: '', hint, cells, half, stand, live: () => !this.dead && live(), run: () => void (this.trip.held() || run()) };
     this.host.addUse(spot);
   }
 
@@ -233,6 +263,12 @@ export class RunCell {
     const now = host.scene.time.now;
     this.trick?.update?.(now, Math.min(100, now - this.lastAt));
     this.lastAt = now;
+    this.treasure?.update(now, (i) => this.shines(i));
+    for (const one of this.glints) {
+      const on = one.live();
+      if (on !== one.on) one.shine.on((one.on = on));
+      if (on) one.shine.turn(now);
+    }
     if (this.gusts) this.waft(this.gusts);
     if (this.panel?.isOpen && this.panelAt && (far(me, this.panelAt) > FAR || !host.free())) this.panel.close();
     if (this.pushing && !host.body().moving) {
@@ -395,7 +431,7 @@ export class RunCell {
           if (ok) this.trip.next();
           else this.asked = false;
         });
-      }),
+      }, CHEST_HALF),
     );
   }
 
@@ -418,6 +454,7 @@ export class RunCell {
     const take = await this.fx.gear(gearFrame(piece.id), TRIP_ART.grades.indexOf(piece.grade), { x: fx + 0.5, y: fy + 0.5 }, { x, y });
     if (this.dead) return;
     this.lying = { piece, x, y, take };
+    this.glint(x, y, SMALL, () => this.lying?.piece === piece);
     if (!now) return;
     await nap(320);
     await this.sweep();
@@ -428,11 +465,14 @@ export class RunCell {
     if (!lying || this.dead) return;
     this.lying = null;
     sound.play('pickup');
-    this.host.float('me', lying.piece.name, 'heal');
+    const { LABEL, pct } = await import('../play/trip/bag');
+    if (this.dead) return;
+    const { name, slot } = lying.piece;
     await lying.take(() => {
       const { x, y } = this.host.at();
       return { x: x + 0.5, y: y + 0.5 };
     });
+    if (!this.dead) this.host.float('me', LABEL[slot] ? `${name} ${LABEL[slot]} ${pct(lying.piece)}` : name, 'heal');
   }
 
   private get boxId() {
@@ -476,6 +516,7 @@ export class RunCell {
     if (fire) this.add('run-fire', '쉬기 · 모닥불', [fire.at], fire.stand, () => !used('fire'), () => void this.rest(fire.at));
     if (fire && this.run?.here?.used?.includes('fire')) this.fx.blaze(...fire.at);
     if (pack) this.add('run-pack', '챙기기 · 짐', [pack.at], pack.stand, () => !used('pack') && !this.panel?.isOpen, () => this.unpack(pack.at));
+    if (pack) this.glint(pack.at[0] + 0.5, pack.at[1] + 0.5, SMALL, () => !used('pack'));
     if (tent) this.add('run-tent', '동료 바꾸기 · 천막', tent.cells, tent.stand, () => !!this.here, () => void this.swap());
     this.seatTalks();
     this.host.onTurn(() => {
@@ -524,12 +565,28 @@ export class RunCell {
   }
 
   private async rest(at: Cell) {
+    const was = this.run?.hp ?? {};
     const got = await this.ask(() => this.trip.j.rest());
     if (!got || this.dead) return;
     this.fx.blaze(...at);
     sound.play('camp_rest');
     this.trip.show();
-    Object.entries(got.healed ?? {}).forEach(([who, n], i) => n > 0 && window.setTimeout(() => !this.dead && this.host.float(who, `+${n}`, 'heal'), 200 + i * 130));
+    this.healed(Object.keys(got.healed ?? {}), was);
+  }
+
+  /** 사람마다 찬 체력 */
+  private healed(crew: readonly string[], was: RunView['hp']) {
+    this.tell(crew.flatMap((who) => {
+      const [a, b] = [was[who]?.hp, this.run?.hp[who]?.hp];
+      return a !== undefined && b !== undefined && b > a ? [[who, `체력 ${a} → ${b}`] as const] : [];
+    }));
+  }
+
+  /** 바뀐 숫자가 내 머리 위에 사람마다 한 줄씩 뜬다. 셋이 붙어 서면 저마다의 머리 위로는 겹친다 */
+  private tell(lines: Iterable<readonly [who: string, line: string]>, name = '') {
+    const { heroes } = this.trip.j.rules;
+    const all = [name, ...[...lines].map(([who, line]) => (heroes[who] ? `${heroes[who].name} ${line}` : line))].filter(Boolean);
+    if (all.length) this.host.float('me', all.join('\n'), 'heal');
   }
 
   /** 챙겨 온 도시락을 나눠 먹는다(판마다 첫 쉼터에서 한 번). 다른 창이 열려 있으면 닫힌 뒤에 */
@@ -549,12 +606,13 @@ export class RunCell {
   private unpack(at: Cell) {
     const items = this.trip.j.rules.items ?? [];
     this.open(at, '챙기기', items.map(({ id, name }) => ({ id, text: name, icon: id })), async (id) => {
+      const had = this.run?.items[id] ?? 0;
       const got = await this.ask(() => this.trip.j.pack(id));
       if (!got || this.dead) return !!got;
       sound.play('item_drop');
       const prop = this.host.prop(...at);
       if (prop) void this.fx.shake(prop, 2, 260);
-      this.host.float('me', items.find((item) => item.id === id)?.name ?? '', 'heal');
+      this.host.float('me', `${items.find((item) => item.id === id)?.name ?? ''} ${had} → ${this.run?.items[id] ?? had}`, 'heal');
       this.trip.show();
       return true;
     });
@@ -599,6 +657,7 @@ export class RunCell {
   private raiseOdd(thing: RunThing) {
     const cells: Cell[] = [];
     for (let y = 0; y < thing.d; y++) for (let x = 0; x < thing.w; x++) cells.push([thing.x + x, thing.y + y]);
+    this.glint(thing.x + thing.w / 2, thing.y + thing.d / 2, (SMALL * (thing.w + thing.d)) / 2, () => !!this.here?.odd);
     this.add('run-odd', '살펴보기', cells, thing.stand, () => !!this.here?.odd && !this.panel?.isOpen, () => this.greet(thing));
   }
 
@@ -610,14 +669,15 @@ export class RunCell {
     sound.play('nook_in');
     this.host.say(odd.who, odd.say, 12_000);
     this.open(thing.stand, '낯선 곳', [{ id: 'a', text: odd.a }, { id: 'b', text: odd.b }], async (pick) => {
+      const was = this.run!;
       const got = await this.ask(() => this.trip.j.odd(pick as 'a' | 'b'));
       if (!got || this.dead) return !!got;
-      void this.answer(thing, odd.who, pick, got.odd);
+      void this.answer(thing, odd.who, pick, got.odd, was);
       return true;
     });
   }
 
-  private async answer(thing: RunThing, who: string, pick: string, got: Awaited<ReturnType<Journey['odd']>>['odd'] | undefined) {
+  private async answer(thing: RunThing, who: string, pick: string, got: Awaited<ReturnType<Journey['odd']>>['odd'] | undefined, was: RunView) {
     const { host, fx } = this;
     this.timer = window.setTimeout(() => this.trip.next(), ODD_MS);
     if (got?.text) host.say(who, got.text, ODD_MS + 800);
@@ -638,11 +698,15 @@ export class RunCell {
         await fx.bundle(x, y);
         if (this.dead) return;
         sound.play('item_drop');
-        host.float('me', this.trip.j.rules.gifts.find(({ id }) => id === got.gift)?.name ?? '', 'heal');
+        const { rules } = this.trip.j;
+        const gift = rules.gifts.find(({ id }) => id === got.gift);
+        const lines = new Map<string, string>();
+        for (const { who: one = '', word, was: a, now: b } of gift ? changesOf(rules, was, gift) : []) lines.set(one, `${lines.has(one) ? `${lines.get(one)}, ` : ''}${word} ${a} → ${b}`);
+        this.tell(lines, gift?.name);
       }
     } else if (got && got.n > 0) {
       sound.play('trip_heal');
-      ['me', ...(this.run?.party ?? [])].forEach((one) => host.float(one, `+${got.n}`, 'heal'));
+      this.healed(['me', ...(this.run?.party ?? [])], was.hp);
     }
     this.trip.show();
   }
@@ -651,6 +715,7 @@ export class RunCell {
     this.dead = true;
     clearTimeout(this.timer);
     this.panel?.close();
+    this.treasure?.destroy();
     this.trick?.destroy?.();
     this.gusts?.destroy();
     this.fx.destroy();

@@ -136,6 +136,7 @@ export interface HillLook {
   street?: StreetLook;
   /** 물 뒤로 드러나는 둑 */
   bank: readonly number[];
+  bankAt?(gx: number, gy: number, h: number): number | undefined;
   /** 얕은 물, 중간, 깊은 물, 물가의 흰 물결과 그 폭(칸) */
   water: {
     shallow: number;

@@ -26,8 +26,6 @@ import { MARKETYARD } from './hills/marketyard';
 import { MARKET_ROOMS } from './rooms/market';
 import { fairSeats } from './rooms/fair';
 import { FAIRGATE } from './hills/fairgate';
-import { FAIRROUND } from './hills/fairround';
-import { FAIRWHEEL } from './hills/fairwheel';
 import { CITYGATE } from './hills/citygate';
 import { GATE_ROOMS, gateSeats } from './rooms/gate';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
@@ -225,8 +223,6 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   riverdock: benchSeats(RIVERDOCK.pieces ?? []),
   riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
   fairgate: benchSeats(FAIRGATE.pieces ?? []),
-  fairround: benchSeats(FAIRROUND.pieces ?? []),
-  fairwheel: benchSeats(FAIRWHEEL.pieces ?? []),
   river_ticket: riverSeats('river_ticket'),
   river_cafe: riverSeats('river_cafe'),
   // 골목길과 빌라촌의 벤치, 그 건물 안의 의자·소파·긴 의자(2026-12-25, rooms/lanes.ts): 가구 이름에서 뽑는다(roomSeats.ts)

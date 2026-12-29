@@ -50,8 +50,9 @@ export interface BagPage {
   destroy(): void;
 }
 
-const LABEL = { weapon: '공격', coat: '체력' } as Record<string, string>;
-const pct = (g: RunGear) => `+${(g.power / 10).toFixed(1).replace(/\.0$/, '')}%`;
+/** 장비가 더하는 것(몫은 pct) */
+export const LABEL = { weapon: '공격', coat: '체력' } as Record<string, string>;
+export const pct = (g: RunGear) => `+${(g.power / 10).toFixed(1).replace(/\.0$/, '')}%`;
 /** 지금 등급에서 듣는 효과만. 둘째는 SSR, 셋째는 SPR부터다. 한 줄짜리(악세서리)는 늘 보인다 */
 const doing = (g: RunGear) => g.description.filter((_, n) => n === 0 || (n === 1 && g.level >= 2) || (n === 2 && g.level >= 5));
 
