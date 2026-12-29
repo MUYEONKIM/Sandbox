@@ -7,7 +7,7 @@ import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMap
 import { HOME_IDS, HOMES, type HomeId } from './homes';
 import { exitCells, HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
 import { edgePortals } from './mapLinks';
-import { barnNo, RANCH_DOOR, ranchOpen } from './ranchGate';
+import { RANCH_DOOR, ranchOpen } from './ranchGate';
 import { CITY_ROOMS, CITY_ROOM_IDS, LIFT, type CityRoomId } from './cityRooms';
 import { ROOM_LOOKS } from '../art/roomLook';
 import { hillDoorPortals } from './cityBuildings';
@@ -940,7 +940,7 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   // 주방(2026-12-24): 문 장은 디자인 세션 15의 house-r-door-frames(0장이 건물 그림의 닫힌 문과 같다)
   villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 16, h: 31 }, { x: 86, y: 66 }, 233),
   // 큰 축사(2026-12-29): 여닫힘 그림 없이 그려진 문 그대로다. 닫혀 있으면 문 포탈만 없다(portalsOf).
-  { to: 'ranch' as TowerId, building: { sprite: BARN.sprite, x: BARN.x, y: BARN.y }, front: RANCH_DOOR, walkIn: { dx: 0, dy: -1 }, old: RANCH_DOOR },
+  { to: 'ranch', building: { sprite: BARN.sprite, x: BARN.x, y: BARN.y }, front: RANCH_DOOR, walkIn: { dx: 0, dy: -1 }, old: RANCH_DOOR },
   // 단독주택 10채(2026-12-18, homes.ts): 여닫힘 그림 없이 걸어서 지나가는 문
   ...HOMES.map((h): VillageDoor => ({ to: h.id, building: { sprite: h.sprite, x: h.x, y: h.y }, front: h.door, walkIn: h.walkIn, old: h.landing })),
 ];
@@ -1089,8 +1089,6 @@ export function arrivalFor(to: MapId, from: MapId) {
   const portals = portalsOf(to);
   const back =
     portals.find((p) => p.to === from) ??
-    // 남의 축사에서 나와도 목장의 축사 문 앞이다.
-    (barnNo(from) ? portals.find((p) => p.door) : undefined) ??
     portals.find((p) => p.to === 'elevator') ??
     (isTower(to) || MAPS[to].work || isHillMap(to) ? portals[0] : undefined);
   // 작업장에서 돌아오면 노동청 출입문 앞 칸(2026-11-28 문으로 바꾸며 예전 도착 칸 (11, 7)에서 옮김. 블록을 못 놓는 칸이다)

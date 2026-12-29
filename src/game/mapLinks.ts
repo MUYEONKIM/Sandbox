@@ -3,7 +3,7 @@ import { PLAINS_SIZE } from '../config';
 import type { HillExit, HillMapId } from './hillMaps';
 import { exitCells, hillMap } from './hillMaps';
 import type { MapId, Portal } from './maps';
-import { ranchOpen, RANCH_DOOR } from './ranchGate';
+import { ranchOpen } from './ranchGate';
 import { PLAIN_FLAG } from './plainMaps';
 
 /**
@@ -157,8 +157,6 @@ function endCells(end: LinkEnd | TownEnd) {
 /** 한쪽으로만 나가는 길 끝: 들판의 북서쪽 끝은 시작마을 야영지의 돌문 앞으로 나온다(들어갈 때는 깃발에서 떠난다, plainTrip.ts) */
 const ONE_WAY: readonly (LinkEnd & { to: MapId; arrive: { x: number; y: number } })[] = [
   { map: 'duskfield', side: 'west', from: 11, width: 4, to: 'plains', arrive: PLAIN_FLAG },
-  // 목장의 길 끝은 시작마을 축사 문 앞으로 나온다.
-  { map: 'ranch', side: 'west', from: 17, width: 2, to: 'plains', arrive: RANCH_DOOR },
 ];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 포탈. 빛기둥은 길 폭의 가운데 칸 하나에만 선다(Portal.light). */

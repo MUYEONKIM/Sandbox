@@ -9,7 +9,6 @@ import type { TowerId } from './tower';
 import { HOME_IDS } from './homes';
 import { HILL_MAP_IDS } from './hillMaps';
 import { CITY_ROOM_IDS } from './cityRooms';
-import { barnLevel, barnNo } from './ranchGate';
 
 /**
  * Q/E 화면 회전 1.5단계(2026-12-06, 공유 노트 plan-rotate-1205.md): 건물 안 층 가운데 돌릴 수 있는 곳.
@@ -25,18 +24,13 @@ export const TURN_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower1', 'tower4
 export const LOBBY_ART = 'villa/lobby';
 
 /**
- * 큰 층(7·8층, 바닥 그림 2272 × 1250px 안팎, 한 장 약 11MB): 들어와서 미리 굽지 않고 Q/E를 누를 때 굽는다.
+ * 큰 층(7·8층, 목장의 큰 축사, 바닥 그림 2272 × 1250px 안팎, 한 장 약 11MB): 들어와서 미리 굽지 않고 Q/E를 누를 때 굽는다.
  * 지금 방향과 바로 앞 방향 두 장만 둔다(계획서 5.2·5.3, 제가 정한 것). 작은 층은 들어오면 나머지 세 방향을 쉬는 프레임에 굽는다.
  */
-export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8']);
+export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8', 'ranch']);
 
 /** 층 그림 텍스처 이름. 회전 0은 예전 이름 그대로다. */
-export const interiorKey = (id: MapId, r: number) => {
-  // 축사 예순 채는 크기만 다르므로 크기마다 한 장을 함께 쓴다.
-  const barn = barnNo(id);
-  const name = barn ? `barn-${barnLevel(barn)}` : id;
-  return r ? `interior-${name}-r${r}` : `interior-${name}`;
-};
+export const interiorKey = (id: MapId, r: number) => (r ? `interior-${id}-r${r}` : `interior-${id}`);
 
 /**
  * Q/E 화면 회전 2단계 2부(2026-12-06, 사용자 "작업장에서도 화면이 돌아가도록 한다", "농장도 같이 돌아가게 해"): 작업장 넷과 농장. 시작마을은 돌리지 않는다(PM 결정).

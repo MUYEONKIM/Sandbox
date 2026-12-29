@@ -265,7 +265,6 @@ function cityLights(): Record<string, FixedLight[]> {
   for (const tone of ['a-red', 'a-blue', 'b-mint', 'b-pink', 'c-yellow', 'd-teal', 'e-coral', 'f-lilac']) add(`hill:houses/${tone}`, 3, 3, [0.5]);
   for (const name of ['land/ct-home', 'city/hm-a-warm', 'city/hm-b-warm', 'city/hm-d-brick']) add(name, 3, 3, [0.5]);
   add('ranch/place/barn', 7, 5, [0.12, 0.85]);
-  add('ranch/place/keeper', 4, 3, [0.7]);
   add('land/ct-shop', 5, 4, [0.3, 0.7]);
   add('hill:villa/house', 8, 6, [0.25, 0.75]);
   // 전망 탑 산: 승강장 둘의 문과 창, 탑의 문(꼭대기 등불은 아래 towerLights)

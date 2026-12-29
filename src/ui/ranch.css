@@ -1,57 +1,12 @@
-#hud .modal.ranch-window {
-  width: min(438px, calc(100vw - 16px));
-  padding-bottom: 10px;
-  color: var(--word);
-  font: var(--t-body);
-}
-.ranch-row, .ranch-preview, .ranch-colors, .ranch-bag {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.ranch-row {
-  padding: 7px 0;
-  border-bottom: 2px solid var(--paper-edge);
-}
-.ranch-feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ranch-row:last-child { border: 0; padding-bottom: 0; }
-.ranch-grow, .ranch-row input { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.ranch-money { margin-left: auto; }
-.ranch-love, .ranch-note { color: var(--red); }
-.ranch-note:not(:empty) { padding-top: 8px; }
-.ranch-row input { height: 32px; padding-inline: 6px; }
-@media (pointer: coarse) { .ranch-row input { height: 42px; } }
-.ranch-kinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
-#hud .ranch-window .modal-button { margin: 0; flex: none; white-space: nowrap; padding-inline: 6px; }
-#hud .ranch-window :is(.ranch-kinds, .ranch-colors) .modal-button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  padding: 0 0 3px;
-  height: auto;
-}
-.ranch-face {
-  width: 48px;
-  height: 40px;
-  flex: none;
-  background-size: 800% 1200%;
-  image-rendering: pixelated;
-}
-.ranch-icon { width: 32px; height: 32px; image-rendering: pixelated; }
-.ranch-preview {
-  justify-content: space-evenly;
-  margin: 10px 0 0;
-  background: var(--paper-low);
-  border-block: 2px solid var(--paper-edge);
-}
-.ranch-name { font: var(--t-title); }
-.ranch-portrait { overflow: hidden; }
-.ranch-portrait .ranch-face { width: 192px; height: 160px; margin: -28px 0 0; }
-.ranch-colors { margin-top: 6px; gap: 4px; }
-@media (max-width: 440px) {
-  .ranch-colors .ranch-face, .ranch-kinds .ranch-face { width: 42px; height: 35px; }
-  .ranch-portrait .ranch-face { width: 144px; height: 120px; margin: -18px 0 0; }
-  .ranch-preview { padding: 5px 0; }
-}
+/* 목장(2026-12-29): 첫 닭을 고르는 창, 내 동물 창, 가게의 동물 그림. 함께 쓰는 것은 yard.css */
+#hud .modal.ranch-window { width: min(300px, calc(100vw - 16px)); padding-bottom: 10px; color: var(--word); font: var(--t-body); }
+.ranch-face { width: 48px; height: 40px; flex: none; background-size: 800% 1200%; image-rendering: pixelated; }
+.ranch-colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding-top: 8px; }
+#hud .ranch-colors .modal-button { display: flex; justify-content: center; height: auto; min-height: 60px; margin: 0; padding: 4px 0 8px; }
+.ranch-colors .ranch-face { width: 72px; height: 60px; margin-top: -8px; }
+.ranch-naming { display: flex; gap: 4px; padding-top: 8px; }
+.ranch-naming .ranch-input { flex: 1; min-width: 0; height: 32px; padding-inline: 6px; }
+.ranch-info { display: flex; align-items: center; gap: 10px; padding-top: 6px; line-height: 1.7; }
+.ranch-portrait { flex: none; width: 96px; height: 76px; overflow: hidden; }
+.ranch-portrait .ranch-face { width: 96px; height: 80px; margin-top: -4px; }
+@media (pointer: coarse) { .ranch-naming .ranch-input { height: 42px; } }

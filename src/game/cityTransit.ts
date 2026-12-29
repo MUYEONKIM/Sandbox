@@ -6,7 +6,7 @@ import { roomBoards } from './cityRooms';
 import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { gateOpen, MAP_LINKS, TOWN_LINKS, type LinkGate } from './mapLinks';
-import { arrivalFor } from './maps';
+import { arrivalFor, type MapId } from './maps';
 import { RideView, type Passenger, type RideHost } from './rideView';
 import { TOWN_STOPS } from './townPlan';
 
@@ -59,7 +59,7 @@ export const walkable = (a: string, b: string) => a === b || (walkGroup(a) !== u
 /** 시작마을(옛 방식 맵)의 정류장은 townPlan.ts TOWN_STOPS다. 표지판 그림은 그쪽 소품으로 선다. */
 const TOWN = 'plains';
 /** 정류장 표지판 없이 들어서는 자리로 바로 가는 곳: 농장 거리의 두 곳. 닫혀 있으면 목록에도 없다. */
-const YARDS: readonly { map: LinkGate & HillMapId; name: string }[] = [
+const YARDS: readonly { map: LinkGate & MapId; name: string }[] = [
   { map: 'ranch', name: '목장' },
   { map: 'orchard', name: '과수원' },
 ];
