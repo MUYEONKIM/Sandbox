@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { hash2 } from './pixels';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW } from '../game/season';
 
 type Border = 'hedge' | 'wall' | 'rose';
 const runs: readonly [number, number, number, 'x' | 'y', Border][] = [
@@ -62,15 +62,15 @@ function paintBorder(ctx: CanvasRenderingContext2D, kind: Border, variant: numbe
       if (wall || kind === 'rose') {
         dot(x, y - h, stone[seam ? 0 : n < 0.43 ? 1 : 2], 1, h);
         dot(x, y - h, stone[seam ? 1 : i === 4 || n > 0.8 ? 4 : 3], 1, 2);
-        if (wall && XMAS) dot(x, y - h - 1, snow[i === 4 ? 1 : 2], 1, 2);
+        if (wall && SNOW) dot(x, y - h - 1, snow[i === 4 ? 1 : 2], 1, 2);
         if (wall) continue;
       }
       if (kind === 'rose' && Math.abs(i) > 2) continue;
       const top = y - (kind === 'rose' ? 7 : 10) - Math.floor(n * 3);
       dot(x, top, leaf[0], 1, y - top - (kind === 'rose' ? 4 : 0));
       dot(x, top + 1, leaf[1], 1, 4);
-      dot(x, top + 1, (XMAS ? snow : leaf)[i === 4 ? 1 : n < 0.38 ? 2 : 3], 2, 2);
-      if (n > 0.72) dot(x, top, XMAS ? snow[3] : leaf[4], 2);
+      dot(x, top + 1, (SNOW ? snow : leaf)[i === 4 ? 1 : n < 0.38 ? 2 : 3], 2, 2);
+      if (n > 0.72) dot(x, top, SNOW ? snow[3] : leaf[4], 2);
       if (kind === 'rose' && n < 0.18) {
         dot(x - 1, top - 2, flowers[(variant + j + 9) % 3], 3, 3);
         dot(x, top - 2, flowers[3], 2);
@@ -81,7 +81,7 @@ function paintBorder(ctx: CanvasRenderingContext2D, kind: Border, variant: numbe
     for (let i = -4; i <= 4; i++) {
       for (let j = -8; j < 8; j++) {
         const n = hash2(i + 9, j + variant);
-        const cap = XMAS ? snow : stone;
+        const cap = SNOW ? snow : stone;
         const shade = (j + 8) % 8 === 0 ? 1 : i === 4 || n > 0.8 ? cap.length - 1 : n < 0.22 ? 2 : 3;
         dot(16 + j - i, 16 + Math.floor((j + i) / 2), cap[shade], 1, 2);
       }

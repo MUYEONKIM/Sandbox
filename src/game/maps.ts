@@ -1,4 +1,4 @@
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 import type { Color } from '../art/pixels';
 import { MAP_SIZE, PLAINS_SIZE } from '../config';
 import { GAMES, isGame, type GameId } from './casino';
@@ -471,7 +471,7 @@ export const MAPS: Record<MapId, MapInfo> = {
     work: true,
     // 맵 바깥 풍경 그림(mapBackdrop.ts) 속 맵 자리 풀밭의 평균색: 바닥 풀밭이 투명해(workGround.ts fishingOverBackdrop) 그림을 읽는 동안·못 읽었을 때
     // 맵 자리에 이 색이 보인다. 그림을 깔면 그림 가장자리 평균색(MAP_BACKDROPS edge)으로 바뀐다(2026-12-03).
-    background: XMAS ? '#d1dcd5' : '#9dbb3f',
+    background: SNOW ? '#d1dcd5' : '#9dbb3f',
   },
   // 던전은 시작마을 아래 "던전 입장" 포탈의 창에서 고른다. 위쪽 귀퉁이 포탈로 시작마을에 돌아간다.
   meadow: {

@@ -1,7 +1,7 @@
 import { affinityStage } from './affinityScale';
 import { CITY_MAPS } from './cityRoam';
 import type { NpcLine, NpcWords } from './npcLines';
-import { XMAS } from './xmasFlag';
+import { SNOW, XMAS } from './season';
 
 /**
  * 신규 주민·행인 대사(2026-12-11, 사용자 "npc들이 전부다 말을 안녕하세요. 밖에 안하는데?", "계속 npc들이 혼잣말이든지 하고 있도록").
@@ -405,7 +405,7 @@ const TAG_TESTS: Readonly<Record<string, (c: LineContext) => boolean>> = {
   '광장 도착': (c) => c.arrivedPlaza,
   '상점 앞': (c) => c.map === 'plains' && c.nearShop,
   '눈 내림': (c) => outdoors(c) && c.snowing,
-  '눈 쌓임': (c) => XMAS && c.map === 'plains',
+  '눈 쌓임': (c) => SNOW && c.map === 'plains',
   // 때(ChatGPT 답 2절, 한국 시각): 아침 06~11, 낮 11~17, 노을 17~19, 밤 19~04, 새벽 04~06
   아침: (c) => c.hour >= 6 && c.hour < 11,
   낮: (c) => c.hour >= 11 && c.hour < 17,

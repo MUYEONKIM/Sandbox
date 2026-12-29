@@ -32,7 +32,7 @@ import { CITYGATE } from './hills/citygate';
 import { GATE_ROOMS, gateSeats } from './rooms/gate';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
@@ -69,9 +69,9 @@ export const VILLAGE_CAMP_PROPS: Building[] = [
 export const VILLAGE_MAILBOX = { sprite: 'xmas/mailbox' as SpriteName, x: 15, y: 22, w: 32, h: 46, front: { x: 15, y: 23 } };
 
 /**
- * 시작마을 바닥 한 장(2026-12-12 B2 바닥으로 다시 구움, art-source/town-b2). 크리스마스 동안은 눈 판.
+ * 시작마을 바닥 한 장(2026-12-12 B2 바닥으로 다시 구움, art-source/town-b2). 겨울에는 눈 판.
  */
-export const VILLAGE_FIELD = (XMAS ? 'village/ground-field-snow' : 'village/ground-field') as SpriteName;
+export const VILLAGE_FIELD = (SNOW ? 'village/ground-field-snow' : 'village/ground-field') as SpriteName;
 
 /** 노란 이름표: '캠프파이어'는 화덕 가운데 땅 점에서 74px 위 */
 export const VILLAGE_CAMP_SIGNS = [{ text: '캠프파이어', gx: 28, gy: 23, lift: 74 }];

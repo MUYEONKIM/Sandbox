@@ -3,7 +3,7 @@ import type { WorkId } from '../game/maps';
 import { builtCells, hillMap, isHillMap, type HillMap, type HillMapId } from '../game/hillMaps';
 import { riftAt } from '../game/rifts';
 import { Hill } from '../game/terrain';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW } from '../game/season';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
 import { fieldAt, fieldPatternSteps, isField, screenStep } from './fieldPattern';
@@ -750,7 +750,7 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
   const data = hillMap(id);
   const { paths, pathHalf, soils = [] } = data;
   const deep = data.deepSnow === true;
-  const snow = deep || (XMAS && !data.snowless);
+  const snow = deep || (SNOW && !data.snowless);
   const warm = data.warmWater === true;
   const look = data.look ? HILL_LOOKS[data.look] : null;
   // 시작마을과 같은 무늬로 칠하는 맵(fieldPattern.ts). 겉모습이 없으면 풀밭의 얼룩과 무늬는 셈하지 않는다.
@@ -1438,7 +1438,7 @@ function* workShaderSteps(id: GroundId, size: number, r = 0): Generator<void, Fl
   const key = `${id}:${size}${isHillMap(id) && hillMap(id).outland?.dune && moonTurns(hillMap(id)) ? `:${r}` : ''}`;
   let shaders = SHADERS.get(key);
   if (!shaders) {
-    shaders = isHillMap(id) ? yield* hills(id, size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS, yield* fieldPatternSteps(XMAS)) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+    shaders = isHillMap(id) ? yield* hills(id, size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, SNOW, yield* fieldPatternSteps(SNOW)) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
     SHADERS.set(key, shaders);
   }
   return shaders;

@@ -1,4 +1,4 @@
-import { XMAS } from '../game/xmasFlag';
+import { SNOW } from '../game/season';
 import { sprite, type SpriteName } from './sprites';
 import { TOWN_TONES } from './townPalette';
 
@@ -62,7 +62,7 @@ export function cropSheet() {
 export function fenceSheet(name: SpriteName) {
   const image = sprite(name);
   const canvas = canvasOf(image.width, image.height);
-  const stone = (XMAS ? TOWN_TONES.snowRocks : TOWN_TONES.rocks)[2];
+  const stone = (SNOW ? TOWN_TONES.snowRocks : TOWN_TONES.rocks)[2];
   repaint(image, [0, 0, image.width, image.height], canvas, 0, (r, g, b) => {
     const l = light(r, g, b);
     if (g > r * 1.15 && g > b * 1.15) return step(HEDGE, (l - 30) / 130);

@@ -1,6 +1,6 @@
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
-import { XMAS } from './xmasFlag';
+import { XMAS } from './season';
 
 /**
  * 주방 안 배치(2026-12-24 다시 꾸미기, 사용자 "좀 넓고 실사처럼 제대로 꾸며져있으면 좋겠다", 자리는 모두 제가 정한 것).

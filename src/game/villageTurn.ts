@@ -1,12 +1,12 @@
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 import type { SpriteName } from '../art/sprites';
 
 /**
  * 시작마을 화면 회전(2026-12-06 3단계, 공유 노트 code-village-rotate-1206.md): 돌린 바닥 그림 이름, 새 건물 그림의 이름표·굴뚝 자리, 문 표시.
  */
 
-/** 시작마을 바닥 그림(방향 r). 크리스마스 판과 평소 판 가운데 하나다(campfire.ts VILLAGE_FIELD와 같은 규칙). */
-export const fieldSprite = (r: number) => `${XMAS ? 'village/ground-field-snow' : 'village/ground-field'}${r ? `-r${r}` : ''}` as SpriteName;
+/** 시작마을 바닥 그림(방향 r). 겨울과 그 밖의 철의 그림을 나눠 쓴다(campfire.ts VILLAGE_FIELD와 같은 규칙). */
+export const fieldSprite = (r: number) => `${SNOW ? 'village/ground-field-snow' : 'village/ground-field'}${r ? `-r${r}` : ''}` as SpriteName;
 /** 시작마을 바닥 텍스처 이름(방향 r). 회전 0은 예전 이름 그대로다. */
 export const fieldKey = (r: number) => (r ? `ground-plains-r${r}` : 'ground-plains');
 

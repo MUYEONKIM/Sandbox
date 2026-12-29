@@ -2,13 +2,13 @@ import { assetUrl } from '../assetUrl';
 import { kstHour, phaseOf } from './daylight';
 import { DEFAULT_MAP, type MapId } from './maps';
 import { SNOW_MAPS } from './xmas';
-import { XMAS } from './xmasFlag';
+import { SNOW, XMAS } from './season';
 
 /**
  * 대화창(미연시 화면, ui/vnScreen.ts) 뒤에 까는 장소 배경(2026-12-24). 그림은 public/sprites/talk-bg/<이름>.webp(1280×853)이고 말을 걸 때만 읽는다.
  * 그림이 없는 맵은 undefined라 대화창이 게임 화면을 어둡게 깐다.
  * - 건물 안(INDOOR): 시간대와 상관없이 한 장. 카페(아이티공간 1층)만 노을에 노을 드는 그림(cafe-evening)을 쓴다.
- * - 시작마을: 낮 그림과 밤 그림. 크리스마스(xmasFlag.ts XMAS)가 켜져 있으면 눈 그림(town-day-snow, town-night-snow)을 쓴다.
+ * - 시작마을: 낮과 밤에 각각 평소, 크리스마스, 겨울 그림을 쓴다.
  * - 바깥 장소(PLACE): 한 장에 노을·새벽·저녁 색을 덮는다. 지금 눈이 쌓이는 맵(xmas.ts SNOW_MAPS)이고 눈 그림이 있으면(SNOWY) <이름>-snow를 쓴다.
  *   호숫가는 저녁에 밤 호수 그림(lake-night), 등대 곶은 새벽에 아침 그림(cape-morning), 캠프파이어는 늘 밤 그림이라 색을 덮지 않는다.
  * - 풀빛 언덕(GRASSY): 풀밭 언덕 그림(hill, 눈이 쌓이면 hill-snow). 사막, 화산, 바닷가 같은 맵은 그림이 생길 때까지 게임 화면을 깐다.
@@ -66,14 +66,18 @@ const url = (name: string) => assetUrl(`sprites/talk-bg/${name}.webp`);
 /** 이름으로 고른 배경 그림의 주소(장면이 장소를 정할 때) */
 export const talkBackdropUrl = url;
 
+export function townTalkBackdropName(base: 'town-day' | 'town-night') {
+  if (!SNOW) return base;
+  return XMAS ? `${base}-snow` : `${base}-winter`;
+}
+
 export function talkBackdrop(map: MapId): { backdrop?: string; tint?: string } {
   const phase = phaseOf(kstHour());
   const indoor = INDOOR[map];
   if (indoor) return { backdrop: url(indoor === 'cafe' && phase === 'sunset' ? 'cafe-evening' : indoor) };
   if (map === DEFAULT_MAP) {
-    const snow = XMAS ? '-snow' : '';
-    if (phase === 'evening') return { backdrop: url(`town-night${snow}`) };
-    return { backdrop: url(`town-day${snow}`), tint: phase === 'morning' ? undefined : (XMAS ? SNOW_TINT : TINT)[phase] };
+    if (phase === 'evening') return { backdrop: url(townTalkBackdropName('town-night')) };
+    return { backdrop: url(townTalkBackdropName('town-day')), tint: phase === 'morning' ? undefined : (SNOW ? SNOW_TINT : TINT)[phase] };
   }
   const snow = SNOW_MAPS.has(map);
   const place = PLACE[map];

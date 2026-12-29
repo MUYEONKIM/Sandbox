@@ -6,15 +6,15 @@ import type { Building } from './map';
 import { HILL_MAP_IDS, hillMap } from './hillMaps';
 import type { DayPhase } from './daylight';
 import { XMAS_ORNAMENT_ART, XMAS_ORNAMENT_LIGHT } from './xmasArt';
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 
 /**
  * 크리스마스 마을(2026-12-04, PM 기획 plan-xmas-friends-1204.md 5·6, 디자인 세션 14 xmas-design-1204.md 2판 안 1).
  * 사용자: "크리스마스 느낌으로 마을을 꾸며줘. 그때만 얻는 가구와 꾸밈은 뺀다.", "마을 한 가운데 커다란 트리를 놓고 사람들이 꾸밀 수 있도록",
  * "마을이랑 작업장에 계속 눈이 내리도록 하고, 작업장에도 눈이 쌓여있도록", "마을 캠프파이어를 없애고 거기에 트리를 놓으면".
- * 켜고 끄기는 XMAS 하나(xmasFlag.ts, 사용자가 끄라고 할 때까지 켬, 끌 때는 배포). 끄면 xmas 그림을 하나도 읽지 않고 모닥불이 돌아온다.
+ * season.ts의 XMAS가 꺼지면 트리 대신 모닥불이 돌아온다. 바닥과 내리는 눈은 SNOW를 따른다.
  */
-export { XMAS } from './xmasFlag';
+export { XMAS } from './season';
 
 // ───────── 광장: 모닥불 대신 1.5배 트리와 둘레 통나무(안 1) ─────────
 
@@ -66,14 +66,14 @@ export const DEEP_SNOW_FLAKE = 0xa6c3e2;
 const SNOWY_HILLS = HILL_MAP_IDS.filter((id) => !hillMap(id).snowless && !hillMap(id).deepSnow);
 
 /**
- * 지금 그림 위쪽에 눈을 얹는 맵: 크리스마스의 시작마을과 작업장 넷, 높낮이가 있는 맵(hillMaps.ts), 그리고 늘 눈이 깊은 맵. 내리는 눈은 2026-12-06부터 모험 맵과 건물 안(maps.ts INDOOR)을 뺀 모든 바깥 맵이다(GameScene.syncSnow).
+ * 그림 위쪽에 눈을 얹는 맵: 겨울의 시작마을과 작업장 넷, 높낮이가 있는 맵(hillMaps.ts), 그리고 늘 눈이 깊은 맵. 내리는 눈은 GameScene.syncSnow에서 정한다.
  */
-export const SNOW_MAPS = new Set<string>([...(XMAS ? ['plains', 'quarry', 'logging', 'gathering', 'fishing', 'farm', ...SNOWY_HILLS] : []), ...DEEP_SNOW_MAPS]);
+export const SNOW_MAPS = new Set<string>([...(SNOW ? ['plains', 'quarry', 'logging', 'gathering', 'fishing', 'farm', ...SNOWY_HILLS] : []), ...DEEP_SNOW_MAPS]);
 /**
  * 지금 바닥 눈 얼룩·서리를 칠하는 맵. 늘 눈이 깊은 맵은 바닥 무늬 자체가 눈이라 들지 않는다. 시작마을은 눈 덮인 들판 바닥 그림(campfire.ts VILLAGE_FIELD -snow 판)에 서리·눈 더미가 이미 있어 빼고,
  * 낚시터는 겨울 배경에서 바닥을 굽으므로 뺀다.
  */
-export const SNOW_GROUND_MAPS = new Set<string>(XMAS ? ['quarry', 'logging', 'gathering', ...SNOWY_HILLS] : []);
+export const SNOW_GROUND_MAPS = new Set<string>(SNOW ? ['quarry', 'logging', 'gathering', ...SNOWY_HILLS] : []);
 
 // ───────── 트리 장식(이미 있는 꾸미기 장식 72종을 줄인 그림, 7판) ─────────
 
