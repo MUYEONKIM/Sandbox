@@ -84,8 +84,8 @@ export interface RunView {
 }
 
 /** fine은 강적과 보물에서 나오는 더 좋은 것 */
-export type RunGift = TripGift & { fine?: true };
-export type RunRules = Omit<TripRules, 'gifts'> & { gifts: RunGift[] };
+export type RunGift = TripGift;
+export type RunRules = TripRules;
 export interface RunLand {
   id: string;
   name: string;

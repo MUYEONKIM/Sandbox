@@ -2,6 +2,7 @@
 //   node scripts/trip-parity.mjs [판 수=300] [조각 번호=1]   같은 시작값과 같은 고른 순서로 둘 다 돌려 중간 모습까지 견준다. 할 수 없는 것을 둘 다 거절하는지도 본다
 //   node scripts/trip-parity.mjs rates [짝마다 판 수=10] [조각 번호=1]   생각하는 사람, 적당히 고르는 사람, 아무거나 누르는 사람의 이긴 비율
 //   node scripts/trip-parity.mjs plain [판 수=300] [조각 번호=1]   평원의 전투(plain_rules, plain_fight). 힘, 자리, 챙긴 것, 남은 체력을 섞어 같은지 본다
+//   FORKS=1 REGION=plain node scripts/trip-parity.mjs plain 300   원정의 갈래와 큰 강화(run_rules, run_fight)
 //   node scripts/trip-parity.mjs balance [맵마다 판 수=40] [조각 번호=1] [사람 번호] [맵]   평원의 균형 표. 스텟 합마다 이긴 비율, 차례, 남은 체력. 사람 번호(0~7)를 주면 그 줄만, 맵을 주면 그 맵만 세므로 나눠 함께 돌린다
 //   node scripts/trip-parity.mjs grade [자리마다 판 수=40] [조각 번호=1] [field|pass|court]   세기 갈래(plain_grade)의 경계: 내 힘 ÷ 무리 힘(백분율)마다 대충 둔 봇과 잘 둔 봇이 이긴 비율. 들판은 아이템 없이 센다
 //   plain, balance, grade는 REGION=<content_plain_regions의 id>로 지역을 고른다(없으면 첫 지역). TRIP_RULES=<파일>이면 그 규칙 파일로 견준다(고치기 전의 것과 새 SQL)
@@ -221,8 +222,24 @@ if (mode === 'grade') {
 } else if (mode === 'plain') {
   const N = +(process.argv[3] ?? 300);
   const ids = ['me', ...R.crew];
-  const pows = Array.from({ length: 12 }, (_, i) => Object.fromEntries(ids.map((id) => [id, i ? { atk: 100 + int(i * 35), hp: 100 + int(i * 35) } : { atk: 100, hp: 100 }])));
-  const [spots, ...rules] = ask(`${spotsSql}\n${pows.map((p) => `select public.plain_rules('${JSON.stringify(p)}', '${REGION}');`).join('\n')}`).map((l) => JSON.parse(l));
+  const forks = process.env.FORKS === '1';
+  const spots = JSON.parse(ask(forks
+    ? `select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'floor',low,'foes',foes,'step',0) order by sort)
+       from public.content_run_packs where enabled and region='${REGION}';`
+    : spotsSql)[0]);
+  const pows = Array.from({ length: forks ? spots.length : 12 }, (_, i) => Object.fromEntries(ids.map((id) => [id, i ? { atk: 100 + int(i * 35), hp: 100 + int(i * 35) } : { atk: 100, hp: 100 }])));
+  if (forks) {
+    const roster = JSON.parse(ask(`select jsonb_object_agg(hero,crew) from (
+      select hero,jsonb_build_object('skills',jsonb_agg(id order by pos) filter(where pos<=4),
+        'traits',jsonb_agg(id order by pos) filter(where act='trait'),'level',4,'gauge',2) crew
+      from public.content_hero_moves where hero=any(array['${ids.join("','")}']) group by hero) x;`)[0]);
+    for (const p of pows) Object.assign(p, { loadout: roster, forks: 1 });
+  }
+  const rulesSql = (prefix = '') => pows.map((p, i) => forks
+    ? `${prefix}select public.run_rules('${JSON.stringify(p)}','${REGION}','${JSON.stringify(spots[i])}');`
+    : `${prefix}select public.plain_rules('${JSON.stringify(p)}','${REGION}');`).join('\n');
+  const rules = ask(rulesSql()).map((l) => JSON.parse(l));
+  const usedForks = new Set();
   const cases = [];
   const tries = [];
   const ends = { true: 0, false: 0 };
@@ -230,18 +247,35 @@ if (mode === 'grade') {
   for (let i = 0; i < N; i++) {
     const w = i % pows.length;
     R = rules[w];
-    const spot = spots[i % spots.length];
+    const spot = forks ? { ...spots[w], power: R.steps[0].early } : spots[i % spots.length];
     const party = one(pairs);
-    const pool = R.gifts.filter((g) => !g.who || g.who === 'me' || party.includes(g.who)).map((g) => g.id);
-    const bag = Array.from({ length: int(5) }, () => pool.splice(int(pool.length), 1)[0]);
+    const bag = [];
+    if (forks) {
+      for (const who of ['me', ...party]) {
+        for (const skill of R.heroes[who].skills) {
+          if (rand() < 0.6) bag.push(one(R.gifts.filter((g) => g.skill === skill && g.fork)).id);
+        }
+      }
+      if (!bag.length) bag.push(one(R.gifts.filter((g) => g.who === 'me' && g.fork)).id);
+      if (i % 2) bag.push(one(R.gifts.filter((g) => !g.skill)).id);
+    } else {
+      const pool = R.gifts.filter((g) => !g.who || g.who === 'me' || party.includes(g.who)).map((g) => g.id);
+      bag.push(...Array.from({ length: int(5) }, () => pool.splice(int(pool.length), 1)[0]));
+    }
     const heroes = Object.fromEntries(['me', ...party].map((id) => [id, { hp: 1 + int(R.heroes[id].hp), max: R.heroes[id].hp, bond: int(2), ...(REGION !== 'plain' && rand() < 0.4 ? { poison: 1 + int(9) } : {}) }]));
+    if (forks) for (const h of Object.values(heroes)) h.bond = 0;
     const seed = i < 3 ? [1, 2, 2147483646][i] : 1 + int(2147483645);
     const left = i % 5 ? { salve: int(4), candy: int(3) } : {};
     const s = plainStart(spot, spot.step, party, seed, heroes, bag, left);
-    const c = { w, spot: spot.id, party, seed, heroes, bag, left, parts: [], states: [copy(s)] };
+    const c = { w, spot: forks ? spot : spot.id, party, seed, heroes, bag, left, parts: [], states: [copy(s)] };
     let part = [];
     let size = 1;
     fightOut(s, [0, 6, 20, 30][i % 4], (st, m) => {
+      if (forks && m.startsWith('a:')) {
+        const skill = m.split(':')[1];
+        const g = R.gifts.find((x) => x.skill === skill && x.fork && bag.includes(x.id));
+        if (g) usedForks.add(g.id);
+      }
       part.push(m);
       if (part.length >= size || st.phase === 'end') {
         c.parts.push(part);
@@ -275,14 +309,16 @@ ${cases.map(line).join('\n')}
 copy tries (c) from stdin;
 ${tries.map(line).join('\n')}
 \\.
-insert into rules (r) select public.plain_rules(p, '${REGION}') from unnest(array[${pows.map((p) => `'${JSON.stringify(p)}'`).join(',')}]::jsonb[]) with ordinality as x (p, n) order by n;
+${rulesSql('insert into rules (r) ')}
 create temp table bad (id integer, what text) on commit drop;
 do $$
 declare x record; r jsonb; s jsonb; ok boolean;
 begin
   for x in select * from cases order by id loop
     select q.r into r from rules q where q.id = (x.c ->> 'w')::integer + 1;
-    s := public.plain_fight(r, x.c ->> 'spot', array(select jsonb_array_elements_text(x.c -> 'party')), (x.c ->> 'seed')::bigint, x.c -> 'heroes', array(select jsonb_array_elements_text(x.c -> 'bag'))) || jsonb_build_object('items', x.c -> 'left');
+    s := ${forks ? `public.run_fight(jsonb_populate_record(null::public.player_runs,jsonb_build_object(
+      'road',jsonb_build_array(x.c->'spot'),'at',0,'party',x.c->'party','hp',x.c->'heroes','bag',x.c->'bag','items',x.c->'left')),
+      r,(x.c->>'seed')::bigint,null)` : `public.plain_fight(r, x.c ->> 'spot', array(select jsonb_array_elements_text(x.c -> 'party')), (x.c ->> 'seed')::bigint, x.c -> 'heroes', array(select jsonb_array_elements_text(x.c -> 'bag'))) || jsonb_build_object('items', x.c -> 'left')`};
     for i in 0..jsonb_array_length(x.c -> 'parts') loop
       if i > 0 then s := public.trip_play(r, s, array(select jsonb_array_elements_text(x.c -> 'parts' -> (i - 1)))); end if;
       if s <> x.c -> 'states' -> i then
@@ -304,6 +340,7 @@ begin
 end $$;
 select jsonb_build_object('bad', count(*), 'first', jsonb_agg(id || ': ' || what)) from bad;`);
   const { bad, first } = JSON.parse(out[0]);
+  if (forks) console.log(`실제로 쓴 갈래(큰 강화 포함) ${usedForks.size}종`);
   console.log(`${REGION} 전투 ${N}판(이긴 판 ${ends.true}, 진 판 ${ends.false}${stuck.length ? `, 60차례에서 멈춘 판 ${stuck.length}: ${stuck.join(', ')}` : ''}), 견준 모습 ${cases.reduce((a, c) => a + c.states.length, 0)}개, 아무거나 보내 본 것 ${tries.length}개(받은 것 ${tries.filter((t) => t.ok).length})`);
   console.log(bad === 0 ? '모두 같음' : `다른 것 ${bad}개\n${first.slice(0, 5).join('\n')}`);
   process.exitCode = bad === 0 ? 0 : 1;

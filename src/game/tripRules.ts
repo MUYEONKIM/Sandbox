@@ -71,6 +71,9 @@ export interface TripEffects {
   recalled?: number;
 }
 export interface TripSkill {
+  /** 고른 갈래와 표시. 큰 강화에도 같은 값이 남는다. */
+  fork?: string;
+  sign?: TripGift['sign'];
   trace?: number;
   recall?: number;
   special?: number;
@@ -157,6 +160,9 @@ export interface TripFoeKind {
 }
 export interface TripGift {
   id: string;
+  fine?: boolean;
+  fork?: string;
+  sign?: '칼' | '방패' | '불' | '물방울' | '별' | '바람' | '하트' | '시계';
   who: string | null;
   name: string;
   text: string;
@@ -469,7 +475,13 @@ export function tripSkill(r: TripRules, s: TripState | null, id: string, ev?: Tr
   if (!s) return k;
   for (const gift of s.gifts) {
     const g = giftOf(r, gift);
-    if (g?.skill === id) Object.assign(k, g.patch);
+    if (g?.skill !== id) continue;
+    // 갈래의 큰 강화는 기존 효과까지 합친 patch 하나로 온다.
+    Object.assign(k, g.patch);
+    if (g.fork) {
+      k.fork = g.fork;
+      k.sign = g.sign;
+    }
   }
   if (k.dmg) k.dmg += tripPerk(r, s, 'dmg');
   if (k.burn) k.burn += tripPerk(r, s, 'burn');
