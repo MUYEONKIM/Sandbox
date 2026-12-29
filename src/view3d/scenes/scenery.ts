@@ -1,3 +1,4 @@
+import { pond } from './pond';
 import { type Object3D, CylinderGeometry, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
 import { canvas, atlas, surfaces, horizon } from '../kit/art';
 import { SNOW } from '../../game/season';
@@ -38,18 +39,7 @@ function ground(night:boolean) {
       }
     }
   }
-  for(const [x,z,r] of [[50,39,13],[79,20,17]]){
-    disc('#995947',x,z,r+1.2);disc('#f1d6a2',x,z,r+.85);disc('#6c493d',x,z,r+.3);
-    disc('#2e9299',x,z,r);
-    for(let i=0;i<3200;i++){
-      const a=rand()*tau,d=rand()*(r-.35);
-      rect(rand()>.5?'#ffffff42':'#104d7647',x+d*Math.cos(a),z+d*Math.sin(a),rand()*.68,.08);
-    }
-    if(night) for(let i=0;i<14;i++){
-      const a=i*tau/14;
-      for(let j=0;j<42;j++) rect('#ffcf7280',x+Math.sin(a)*(r-2)+rand()*.7,z+Math.cos(a)*(r-2)+rand()*2,.33,.09);
-    }
-  }
+  for(const [x,z,r] of [[50,39,13],[79,20,17]]) pond(ctx,x,z,r,rand,night);
   tiles(45,49,10,45,.5,stone);
   tiles(46,49,8,45,.5,brick,true);
   tiles(3,28,6,38,.5,brick,true);
@@ -100,13 +90,15 @@ const sprites=[
   'city/fr-bed.png','city/fr-lamp.png','npc/walker.png','npc/fairticket.png','npc/fairsnack.png',
   'city/fr-balloons.png','city/fr-flagpole.png',
 ];
-const pictures=atlas(sprites);
-const images=['castle','shops','rides'].map(id=>{
-  const image=new Image();
-  image.src=import.meta.env.BASE_URL+'view3d/'+id+'.webp';
-  return image;
-});
+let pictures: ReturnType<typeof atlas>;
+let images: HTMLImageElement[];
 export async function load(){
+  pictures??=atlas(sprites);
+  images??=['castle','shops','rides'].map(id=>{
+    const image=new Image();
+    image.src=import.meta.env.BASE_URL+'view3d/'+id+'.webp';
+    return image;
+  });
   await Promise.all([pictures.load(),...images.map(i=>i.decode())]);
 }
 

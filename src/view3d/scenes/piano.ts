@@ -1,6 +1,6 @@
 import { Vector3, Raycaster, Vector2, Mesh, BoxGeometry, MeshStandardMaterial, HemisphereLight, DirectionalLight, Color } from 'three';
 import type { Kit } from '../viewer';
-import { kitArts, indoor, wood, brass, gold, panel, params, pictures, action, draw } from './arts';
+import { kitArts, indoor, wood, brass, gold, panel, params, pictures, action } from './arts';
 import { KEY_OF, strike, ENOUGH } from '../../play/piano';
 import { sound } from '../../sound/engine';
 
@@ -88,7 +88,7 @@ export function build(kit: Kit) {
     const hammer = new Mesh(block, hammerMat);
     hammer.scale.set(0.18, 0.14, 0.31);
     hammer.position.set(x, 0.56, -0.84);
-    b(brass, x, 0.27, -1.42, 0.034, 0.039, 2.21);
+    b(brass, x, 0.93, -1.72, 0.025, 0.032, 1.92);
     b(wood, x, 0.39, -0.99, 0.09, 0.12, 0.85);
     scene.add(key, hammer);
     targets.push(key);
@@ -109,23 +109,32 @@ export function build(kit: Kit) {
   const tick = finish();
   const score = plane('book', 0, 1.22, -0.85, 3.78, 1.85);
   score.rotation.x = -0.26;
-  const label = draw(384, 68, () => {}),
-    title = panel(label, 2.34, 0.45);
-  title.position.set(0, 0.48, 0.08);
-  score.add(title);
+  // Keep the title at screen resolution, pinned to the top of the score.
+  const title = document.createElement('span');
+  title.className = 'piano-title';
+  title.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;
+    color:#4c241b;text-shadow:0 1px #fff2c9;font:700 16px/1.2 "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+  kit.layer.append(title);
+  const anchor = new Vector3();
+  let titleX = NaN, titleY = NaN;
+  function placeTitle() {
+    camera.updateMatrixWorld();
+    score.localToWorld(anchor.set(0, 0.48, 0.08)).project(camera);
+    const x = Math.round((1 + anchor.x) * innerWidth / 2);
+    const y = Math.round((1 - anchor.y) * innerHeight / 2);
+    if (x === titleX && y === titleY) return;
+    titleX = x;
+    titleY = y;
+    title.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+  }
   let song = 0,
     index = -1,
     turn = 0,
     played = 0,
     page = 0;
   function print() {
-    const c = label.getContext('2d')!;
-    c.clearRect(0, 0, 384, 68);
-    c.fillStyle = '#4c241b';
-    c.font = 'bold 44px sans-serif';
-    c.textAlign = 'center';
-    c.fillText(songs[song][0], 192, 50, 380);
-    title.material.map!.needsUpdate = true;
+    title.textContent = songs[song][0];
+    title.style.fontSize = title.textContent.length > 6 ? 'clamp(12px, min(4.5vw, 2.1vh), 24px)' : 'clamp(16px, 2.7vh, 28px)';
   }
   print();
   const voices = new Map<number, ReturnType<typeof strike>>(),
@@ -148,6 +157,7 @@ export function build(kit: Kit) {
     held.set(id, n);
     if (voices.has(n)) return;
     voices.set(n, strike(n));
+    keys.get(n)!.hammer.userData.age = 0;
     if (++played === ENOUGH) kitArts(kit)?.done?.();
     if (songs[song][1][index] === n) {
       if (++index === songs[song][1].length) {
@@ -167,7 +177,7 @@ export function build(kit: Kit) {
     const down = e.type === 'pointerdown';
     if (!down && !fingers.has(e.pointerId)) return;
     ray.setFromCamera(new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
-    const key = ray.intersectObjects(targets, false).find(hit=>hit.object.visible)?.object;
+    const key = ray.intersectObjects(targets, false).find((hit) => hit.object.visible)?.object;
     if (!key && !fingers.has(e.pointerId)) {
       if (down && ray.intersectObject(score, false).length) {
         index = 0;
@@ -179,7 +189,7 @@ export function build(kit: Kit) {
     }
     e.stopImmediatePropagation();
     if (down) {
-      if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture(e.pointerId);
       fingers.add(e.pointerId);
     }
     if (key) hit('p' + e.pointerId, key.userData.note);
@@ -207,13 +217,16 @@ export function build(kit: Kit) {
   window.addEventListener('keyup', keyboard, true);
   window.addEventListener('blur', silence);
   sound.overlay('quiet');
-  let aspect = 0;
+  let aspect = 0, height = 0;
   return {
     update(_: number, dt: number) {
       tick(dt);
       const small = narrow();
-      if (aspect !== camera.aspect) {
+      if (aspect !== camera.aspect || height !== innerHeight) {
         aspect = camera.aspect;
+        height = innerHeight;
+        // In landscape the top of the score can sit under the leave button.
+        kit.layer.style.justifyContent = aspect > 1 && height < 520 ? 'flex-end' : '';
         camera.fov = (360 / Math.PI) * Math.atan((small ? 2.52 : Math.max(4.64, aspect * 2.84)) / aspect / (small ? 20 : 9.9));
         camera.updateProjectionMatrix();
       }
@@ -221,19 +234,23 @@ export function build(kit: Kit) {
       kit.yaw = Math.max(-0.698, Math.min(0.698, kit.yaw));
       kit.pitch = Math.max(-0.23, Math.min(0.38, kit.pitch));
       camera.position.set(small ? (page ? 1.2 : -1.2) : 0, small ? 11.3 : 5.65, small ? 16.5 : 8.14);
-      camera.rotation.x = kit.pitch - 0.61;
+      camera.rotation.set(kit.pitch - 0.61, kit.yaw, 0, 'YXZ');
       score.position.x = camera.position.x;
       score.scale.setScalar(small ? 1.16 : 0.93);
       reflection.position.x = 1.68 + kit.yaw * 1.8;
       reflection.material.map!.offset.x = kit.yaw * 0.34;
       turn = Math.max(0, turn - dt);
       score.rotation.y = Math.sin(turn * 6.54) * 0.59;
+      placeTitle();
       for (const [n, { key, hammer, base }] of keys) {
         const press = voices.has(n);
         key.visible = !small || (page ? n >= 67 : n <= 72);
         key.position.y += ((press ? base - 0.095 : base) - key.position.y) * Math.min(1, dt * 28);
-        hammer.rotation.x = press ? -0.76 : 0;
-        hammer.position.y = press ? 0.88 : 0.56;
+        const age = hammer.userData.age ?? 1;
+        if (age < 1) hammer.userData.age = age + dt;
+        const swing = Math.max(0, 1 - Math.abs(age - 0.055) / (age < 0.055 ? 0.055 : 0.135));
+        hammer.rotation.x = -0.45 * swing;
+        hammer.position.y = 0.56 + 0.27 * swing;
         key.material.emissive
           .copy(lit)
           .multiplyScalar(songs[song][1][index] === n ? 0.96 + 0.26 * Math.sin(performance.now() * 0.006) : press ? 0.38 : 0);

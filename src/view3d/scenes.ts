@@ -3,17 +3,27 @@ import type { Kit } from './viewer';
 export interface World {
   update(t: number, dt: number): void;
   pause?(): void;
+  /** 재워 둔 장면을 다시 열었다 */
+  enter?(): void;
   dispose(): void;
 }
 
 export interface SceneModule {
   view: 'ride' | 'scope' | 'seat' | 'room';
+  /** 나가는 단추의 글. 빈 글이면 단추를 만들지 않는다(부르는 쪽의 창에 이미 있다) */
   leave?: string;
-  load?(): Promise<void>;
+  /** 도트의 촘촘함(화면 px에 곱한다). 없으면 .42 */
+  grain?: number;
+  /** extra: 부르는 쪽이 preloadView3D에 준 것(어느 지역, 누구) */
+  load?(extra?: unknown): Promise<void>;
   build(kit: Kit): World;
 }
 
 export const scenes = {
+  'city-scope': () => import('./scenes/city-scope'),
+  'cable-car': () => import('./scenes/cable-car'),
+  'river-boat': () => import('./scenes/river-boat'),
+  'park-swan': () => import('./scenes/park-swan'),
   gallery: () => import('./scenes/gallery'),
   piano: () => import('./scenes/piano'),
   theater: () => import('./scenes/theater'),
@@ -35,6 +45,9 @@ export const scenes = {
   'hill-coral': () => import('./scenes/hill-coral'),
   'hill-train': () => import('./scenes/hill-train'),
   'hill-snow': () => import('./scenes/hill-snow'),
+  'trip-camp': () => import('./scenes/trip-camp'),
+  'trip-chest': () => import('./scenes/trip-chest'),
+  'trip-gate': () => import('./scenes/trip-gate'),
   'hill-castle': () => import('./scenes/hill-castle'),
   'hill-ice': () => import('./scenes/hill-ice'),
   'hill-pagoda': () => import('./scenes/hill-pagoda'),

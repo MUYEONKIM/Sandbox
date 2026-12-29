@@ -1,3 +1,4 @@
+import { dropLift } from '../../game/fairRigs';
 import type { ShaderMaterial } from 'three';
 import { Group, Vector3 as V } from 'three';
 import { cream, gold, red, teal, iron, tau } from '../kit/model';
@@ -7,7 +8,7 @@ import { paintwork, loadParts } from './paintwork';
 export const load=loadParts('drop');
 export const view='ride';
 
-export function make(material:ShaderMaterial){
+export function make(material:ShaderMaterial, seatIndex=0){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'drop');
   platform(m,2.41);
@@ -24,8 +25,8 @@ export function make(material:ShaderMaterial){
   canopy(m,14,1.66);
   back.add(m.group());
   m.post(iron,0,.03,0,3.1,.28);
-  for(let i=0;i<10;i++){
-    const a=i*tau/10,x=Math.sin(a),z=Math.cos(a);
+  for(let i=0;i<5;i++){
+    const a=-Math.PI/2+i*tau/10,x=Math.sin(a),z=Math.cos(a);
     art.panel(moving,1,x*1.46,.73,z*1.46,.92,1.45,a);
     art.panel(moving,2,x*1.21,.73,z*1.21,.92,1.45,a);
     m.box(red,x*1.32,.57,z*1.32,.81,1.3,.17,a);
@@ -43,18 +44,16 @@ export function make(material:ShaderMaterial){
   art.panel(seat,3,0,-.49,-.713,1.27,.226);
   art.finish();
   moving.add(m.group());
-  seat.position.set(-1.98,1.17,.11);
-  seat.rotation.y=1.46;
+  const side=-Math.PI/2+seatIndex*tau/10;
+  seat.position.set(Math.sin(side)*1.98,1.17,Math.cos(side)*1.98);
+  seat.rotation.y=side+Math.PI;
   return {back,front,moving,seat,motion:(t:number)=>t*tau,
     frame(a:number){
       const t=a/tau;
-      const rise=Math.min(t/.48,1);
-      const fall=Math.max(0,(t-.57)/.148);
-      const bounce=fall>1?Math.abs(Math.sin((fall-1)*4))*Math.exp(-(fall-1)*1.35)*.31:0;
       bars.scale.x=Math.min(1,innerWidth/innerHeight*.53+.1);
       seat.rotation.order='YXZ';
       seat.rotation.x=-.284*Math.sin(t*Math.PI);
-      moving.position.y=.68+11.6*(.5-.5*Math.cos(Math.PI*rise)-Math.min(1,fall*fall)+bounce);
+      moving.position.y=.68+12.85*dropLift(t);
     }};
 }
 export const build=(kit:Kit)=>onboard(kit,'drop',make);

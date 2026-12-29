@@ -1,6 +1,8 @@
 ﻿# 극장, 피아노, 미술관의 3D 보기
 
-개발 모드에서만 엽니다. 공통 틀은 [view3d.md](view3d.md)를 봅니다.
+`src/view3d/on.ts`의 `VIEW3D_ON`이 켜져 있을 때만 3D로 엽니다. 꺼진 빌드는 기존 피아노, 장면 다시 보기, 전시 그림 넘기기와 도장을 그대로 씁니다.
+
+공통 틀은 [view3d.md](view3d.md)를 봅니다.
 
 ## 극장
 
@@ -20,3 +22,14 @@
 - 양키 두들은 [Yankee Doodle](https://www.gutenberg.org/cache/epub/61009/images/yankeedoodle_music.jpg), 같은 1911년판 45쪽의 옛 노래입니다. 대조 파일은 yankeedoodle.mxl입니다.
 - 생쥐 세 마리는 [Three Blind Mice](https://www.gutenberg.org/cache/epub/61009/images/threeblindmice_music.jpg), 같은 1911년판 15쪽의 전래 동요입니다. 대조 파일은 threeblindmice.mxl입니다.
 - 메리의 어린 양은 [Mary Had a Little Lamb](https://www.gutenberg.org/cache/epub/61009/images/marylamb_music.jpg), 같은 1911년판 7쪽의 옛 동요입니다. 대조 파일은 marylamb.mxl입니다.
+
+## 미술관
+
+`?view3d=gallery&dots&work=0`에서 작품 번호를 0~7로 바꾸면 해당 그림 앞에서 시작합니다. `&hall`은 조각과 창을 보는 자리이고 `&inside`는 그림 속입니다. 원래 그림 여덟 장은 `src/game/sights/arts.ts`의 차례를 따릅니다. 홀에서는 축소본만 쓰고 가까워진 작품의 원화 한 장을 읽습니다. 높이와 수평선에 따라 면의 깊이를 다르게 두고 시선이 바뀔 때만 꼭짓점을 움직입니다. 그림을 누르면 차례로 물고기, 등대, 새 떼, 포자, 구름 사이 섬, 얼음, 온천의 물방울, 불티가 움직입니다.
+
+## 게임에서 열고 닫기
+
+- 스위치가 켜져 있으면 방의 물건 근처에 도착할 때 장면을 미리 받습니다. `src/view3d/artsVisit.ts`는 열려 있는 동안 자판 입력과 뒤로 가기를 맡고 원래 화면을 덮습니다. 장면을 열지 못하면 기존 상영 목록, 피아노 또는 그림 넘기기로 돌아갑니다.
+- 객석에 앉은 채 0.6초가 지나면 해당 칸에서 엽니다. 일어나거나 맵을 옮기면 예약한 열기를 무시합니다. 다른 손님의 자리는 열 때 한 번 읽습니다. 동행은 빈 옆자리에 앉힙니다. 꽃은 던진 사람에게만 보입니다.
+- 음악실을 비롯한 고정 피아노는 방 소품과 가구에서 찾고 설치한 피아노는 붙어 있는 칸의 가구에서 찾습니다. 같은 맵에 소리를 보내지 않습니다.
+- 미술관은 작품 앞의 F나 눌러서 엽니다. 그림 속에서 뒤로 가면 먼저 액자 앞으로 돌아갑니다.

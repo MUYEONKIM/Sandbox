@@ -2,6 +2,7 @@ import { gridToWorld } from '../iso';
 import { openPictures } from '../ui/pictures';
 import { ROOM_AT, isCityRoom } from './cityRooms';
 import { experience } from './experience';
+import { VIEW3D_ON } from '../view3d/on';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SIGHTS } from './sights/arts';
 import { HOMES_SIGHTS } from './sights/homes';
@@ -41,6 +42,8 @@ export interface SightHost {
   walkTo(tile: Tile): void;
   sign(name: string, x: number, y: number, up: number): void;
   night(): boolean;
+  cover(on: boolean): void;
+  now(): number;
   root(): HTMLElement;
 }
 
@@ -79,6 +82,10 @@ export class Sights {
   /** 이 칸에서 F로 열 볼거리의 칸(없으면 undefined). GameScene이 사람과의 거리와 견준다. */
   near(tile: Tile): Tile | undefined {
     return this.beside(tile);
+  }
+
+  nearScope(tile: Tile) {
+    return this.list.some(s => isScope(s) && Math.max(Math.abs(tile.x - s.x), Math.abs(tile.y - s.y)) <= 2);
   }
 
   /** 느낌표를 붙일 곳(pressMarks.ts): 이름표 위 */
@@ -130,7 +137,30 @@ export class Sights {
   private open(sight: Sight) {
     markPressed(sight.id);
     const night = this.host.night();
-    this.shown = openPictures(this.host.root(), sight.name, sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`), sight.start ?? 0, sight.titles);
+    const flat = () =>
+      openPictures(
+        this.host.root(),
+        sight.name,
+        sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`),
+        sight.start ?? 0,
+        sight.titles,
+      );
+    if (VIEW3D_ON && (isScope(sight) || sight.id.startsWith('arts-gallery-'))) {
+      const here = this.list;
+      void import('../view3d/artsVisit')
+        .then(({ visit }) => {
+          if (this.list !== here || this.shown?.isOpen) return;
+          this.shown = visit(this.host.root(), isScope(sight) ? 'city-scope' : 'gallery',
+            { work: sight.start, low: sight.id === 'homes-lookout', now: this.host.now }, this.host.cover, flat);
+        })
+        .catch(() => {
+          if (this.list === here) this.shown = flat();
+        });
+    } else this.shown = flat();
     experience(sight.id);
   }
+}
+
+function isScope(sight: Sight) {
+  return sight.id === 'homes-lookout' || /^tower-(scope|deck)-/.test(sight.id);
 }

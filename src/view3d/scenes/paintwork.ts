@@ -9,13 +9,18 @@ const images = new Map<string,HTMLImageElement>();
 
 type Sheet = Lot | 'floors' | 'ride-detail' | 'fittings';
 export function loadParts(id:Lot,...extras:Sheet[]) {
+  const machine=loadMachine(id,...extras);
+  return async () => { await Promise.all([landscape(),machine()]); };
+}
+
+export function loadMachine(id:Lot,...extras:Sheet[]) {
   return async () => {
-    await Promise.all([landscape(),...[id,...extras].map(key=>{
+    await Promise.all([id,...extras].map(key=>{
       const image=images.get(key) ?? new Image();
       if(!image.src) image.src=import.meta.env.BASE_URL+'view3d/'+key+'.webp';
       images.set(key,image);
       return image.decode();
-    })]);
+    }));
   };
 }
 
@@ -91,7 +96,7 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
         varying vec2 v;
         void main(){
           vec2 t=v;
-          ${flow?'t.y=fract(t.y-phase);':''}
+          ${flow?'t.y=1.-abs(mod(t.y-phase,2.)-1.);':''}
           vec4 c=texture2D(map,(vec2(${cell%cols}.,${rows-1-Math.floor(cell/cols)}.)+t*.93+.035)/vec2(${cols}.,${rows}.));
           gl_FragColor=vec4(c.rgb*(.87*shade+.4*sun),c.a*alpha);
         }`,

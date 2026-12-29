@@ -20,6 +20,7 @@ export interface SeatAt {
 
 /** 탈것에 탄 사람 하나(나, 다른 사람, 데리고 다니는 사람) */
 export interface Passenger {
+  portrait(): Phaser.Textures.Frame | undefined;
   /** 앉은 모습으로 둔다. null이면 일어난다. */
   seat(at: SeatAt | null): void;
   /** 탈것 안에 있어 보이지 않는다(케이블카, 유람선) */
@@ -72,7 +73,7 @@ export class RideView {
     private readonly host: RideHost,
     readonly ride: HillRide,
     /** 첫째가 탄 사람, 둘째는 함께 탄 사람 */
-    private readonly riders: readonly Passenger[],
+    readonly riders: readonly Passenger[],
     /** 도는 놀이 기구에서 잡은 자리 번호(그 밖은 0) */
     readonly n = 0,
   ) {

@@ -128,6 +128,7 @@ export interface TransitHost extends RideHost {
   riders(): readonly Passenger[];
   /** 도는 놀이 기구에서 타는 칸에 가장 가까운 빈자리 번호 */
   pickSeat(ride: HillRide): number;
+  neighbor(ride: HillRide, n: number, wrap: number): Passenger | undefined;
   cover(on: boolean): void;
   serverNow(): number;
   /** 밤에 탈것을 따라가는 빛(HillRide.lit). at은 탈것의 바닥 점(월드 px), null이면 끈다. */
@@ -141,20 +142,29 @@ export interface TransitHost extends RideHost {
 }
 
 const fixed = () => 0;
-const turn = (seat: number) => seat * Math.PI / 4;
-const views: Partial<Record<string, { id: Options['id']; angle(seat: number): number }>> = {
-  'fair-wheel': { id: 'fair-wheel', angle: seat => seat * Math.PI / 6 },
-  'fair-carousel': { id: 'fair-carousel', angle: turn },
-  'fair-swing': { id: 'fair-swing', angle: turn },
-  'fair-cups': { id: 'fair-cups', angle: turn },
-  'fair-bump': { id: 'fair-bump', angle: turn },
+const turn = (count: number) => (seat: number) => seat * 2 * Math.PI / count;
+const views: Partial<Record<string, { map?: string; id: Options['id']; angle(seat: number): number; wrap?: number }>> = {
+  'tower-cable-up': { map: 'citytower', id: 'cable-car', angle: fixed },
+  'tower-cable-down': { map: 'citytower', id: 'cable-car', angle: () => Math.PI },
+  'river-boat': { map: 'riverdock', id: 'river-boat', angle: fixed },
+  'park-swan': { map: 'citypark', id: 'park-swan', angle: fixed },
+  'fair-wheel': { id: 'fair-wheel', wrap: 12, angle: turn(12) },
+  'fair-carousel': { id: 'fair-carousel', wrap: 6, angle: n => (n % 6 + (n >= 6 ? .5 : 0)) * Math.PI / 3 },
+  'fair-swing': { id: 'fair-swing', wrap: 12, angle: turn(12) },
+  'fair-cups': { id: 'fair-cups', wrap: 8, angle: turn(8) },
+  'fair-bump': { id: 'fair-bump', angle: fixed },
   'fair-coaster': { id: 'fair-coaster', angle: fixed },
   'fair-train': { id: 'fair-train', angle: fixed },
-  'fair-flume': { id: 'fair-flume', angle: fixed },
-  'fair-swan': { id: 'fair-swan', angle: fixed },
+  'fair-flume': { id: 'fair-flume', wrap: 4, angle: turn(4) },
+  'fair-swan': { id: 'fair-swan', wrap: 5, angle: turn(5) },
   'fair-ship': { id: 'fair-ship', angle: fixed },
   'fair-drop': { id: 'fair-drop', angle: fixed },
 };
+
+function viewFor(map: string, id: string) {
+  const view = views[id];
+  return view && (view.map ?? 'fairgate') === map ? view : undefined;
+}
 
 interface Riding {
   start: number;
@@ -179,7 +189,9 @@ export class CityTransit {
   private rides: readonly HillRide[] = [];
   private riding: Riding | null = null;
   private inside?: { close(): void; readonly isOpen?: boolean };
-  private warmed = false;
+  private readonly warmed = new Set<Options['id']>();
+  private lastX = -1;
+  private lastY = -1;
   /** 마지막으로 내린 때(performance.now) */
   private offAt = -AGAIN_AFTER_MS;
   /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
@@ -216,6 +228,7 @@ export class CityTransit {
       this.riding = null;
       this.host.follow(null);
     }
+    this.lastX = this.lastY = -1;
     this.stops = [];
     this.rides = [];
     this.boards = [];
@@ -303,6 +316,20 @@ export class CityTransit {
     this.inside = undefined;
   }
 
+  preload({ x, y }: Tile) {
+    if (!VIEW3D_ON || (this.lastX === x && this.lastY === y)) return;
+    this.lastX = x;
+    this.lastY = y;
+    for (const ride of this.rides) {
+      const scene = viewFor(this.host.mapId(), ride.id);
+      if (!scene || this.warmed.has(scene.id)) continue;
+      const dx = x - ride.stand[0], dy = y - ride.stand[1];
+      if (dx * dx + dy * dy > 36) continue;
+      this.warmed.add(scene.id);
+      void import('../view3d').then(m => m.preloadView3D(scene.id)).catch(() => this.warmed.delete(scene.id));
+    }
+  }
+
   private rideBeside(tile: Tile) {
     return this.rides.find((r) => (tile.x === r.stand[0] && tile.y === r.stand[1]) || beside(tile, r.x, r.y, r.w, r.d));
   }
@@ -313,10 +340,6 @@ export class CityTransit {
     const tile = this.host.here();
     if (this.stopBeside(tile)) return '정류장 이용';
     const ride = this.rideBeside(tile) ?? this.boardBeside(tile);
-    if (VIEW3D_ON && !this.warmed && ride && 'id' in ride && ride.id === 'fair-wheel') {
-      this.warmed = true;
-      void import('../view3d').then(m => m.preloadView3D('fair-wheel')).catch(() => {});
-    }
     return ride && `타기 · ${ride.name}`;
   }
 
@@ -414,7 +437,7 @@ export class CityTransit {
     this.host.boarding();
     markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
-    const scene = VIEW3D_ON && this.host.mapId() === 'fairgate' ? views[ride.id] : undefined;
+    const scene = VIEW3D_ON ? viewFor(this.host.mapId(), ride.id) : undefined;
     const riding = this.riding = {
       ride, view, since: performance.now(), start: Math.round(this.host.serverNow()),
       origin: scene ? { ...this.host.here() } : undefined,
@@ -422,13 +445,14 @@ export class CityTransit {
     view.place(0);
     this.host.follow(view.car);
     this.host.boarded();
-    if (!scene) return;
+    if (!VIEW3D_ON || !scene) return;
     const timer = window.setTimeout(() => {
       void import('../view3d').then(({ openView3D, daylight }) => {
         if (this.inside !== pending || this.riding !== riding || performance.now() - riding.since >= ride.ms) return;
         this.inside = openView3D({
           root: this.host.root(), id: scene.id, since: riding.since, ms: ride.ms,
           start: riding.start, seat: view.n, angle: scene.angle(view.n),
+          neighbor: () => view.riders[1]?.portrait() ?? this.host.neighbor(ride, view.n, scene.wrap ?? 0)?.portrait(),
           ...daylight(), cover: on => this.host.cover(on), onLeave: () => this.getOff(),
         });
       }).catch(() => {});
@@ -471,6 +495,6 @@ export class CityTransit {
     experience(riding.ride.id);
     const at = { x: to.at[0], y: to.at[1] };
     if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
-    else this.host.land(riding.origin ?? at);
+    else this.host.land(riding.ride.straight ? at : riding.origin ?? at);
   }
 }
