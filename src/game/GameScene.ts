@@ -880,6 +880,7 @@ const THIN_PARTITIONS: Partial<Record<PartitionKind, ThinWallStyle>> = { wall: O
 const SOLID_PARTITIONS: Partial<Record<PartitionKind, { texture: number; height: number }>> = {
   core: { texture: 16, height: BLOCK_HEIGHT * 2 },
 };
+const HARD_GROUND = new Set(['cliffFoot', 'cliffLedge', 'cliffGap', 'cliffTop', 'star', 'cave', 'abyss', 'hell', 'cinder', 'dragon', 'castle']);
 const WORLD_BACKGROUND = '#2c6f93';
 const INDOOR_BACKGROUND = '#14141c';
 /** 전쟁터처럼 늘 어두운 맵의 맵 바깥 색. 하늘색이면 어둠 밖이 밝게 튀어 보인다. */
@@ -7077,7 +7078,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.steps.set(id, n);
     if (n % 2) return;
     const k = ((n / 2 - 1) % 3) + 1;
-    const key = `step_${isTower(this.mapId) || this.mapId.startsWith('castlerun_') ? 'floor' : 'grass'}_${k}` as SfxKey;
+    const land = isHillMap(this.mapId) ? hillMap(this.mapId) : null;
+    const inside = (x: number, y: number, r: number) => (at.x + 0.5 - x) ** 2 + (at.y + 0.5 - y) ** 2 <= r * r;
+    const hard = isTower(this.mapId) || (land?.look && HARD_GROUND.has(land.look)) ||
+      (land?.look === 'cloud' && (onHillPath(land, at.x, at.y) || land.plazas?.some(({ x, y, r }) => inside(x, y, r)))) ||
+      land?.soils?.some(([kind, x, y, r]) => kind === 'stone' && inside(x, y, r));
+    const key = `step_${hard ? 'floor' : 'grass'}_${k}` as SfxKey;
     sound.play(key, mine ? {} : { at, who: id });
   }
 
