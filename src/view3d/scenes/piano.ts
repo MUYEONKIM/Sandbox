@@ -1,6 +1,6 @@
 import { Vector3, Raycaster, Vector2, Mesh, BoxGeometry, MeshStandardMaterial, HemisphereLight, DirectionalLight, Color } from 'three';
 import type { Kit } from '../viewer';
-import { kitArts, indoor, wood, brass, gold, panel, params, pictures, action, draw } from './arts';
+import { kitArts, indoor, wood, brass, gold, panel, params, pictures, action } from './arts';
 import { KEY_OF, strike, ENOUGH } from '../../play/piano';
 import { sound } from '../../sound/engine';
 
@@ -109,23 +109,32 @@ export function build(kit: Kit) {
   const tick = finish();
   const score = plane('book', 0, 1.22, -0.85, 3.78, 1.85);
   score.rotation.x = -0.26;
-  const label = draw(384, 68, () => {}),
-    title = panel(label, 2.34, 0.45);
-  title.position.set(0, 0.48, 0.08);
-  score.add(title);
+  // Keep the title at screen resolution, pinned to the top of the score.
+  const title = document.createElement('span');
+  title.className = 'piano-title';
+  title.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;
+    color:#4c241b;text-shadow:0 1px #fff2c9;font:700 16px/1.2 "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+  kit.layer.append(title);
+  const anchor = new Vector3();
+  let titleX = NaN, titleY = NaN;
+  function placeTitle() {
+    camera.updateMatrixWorld();
+    score.localToWorld(anchor.set(0, 0.48, 0.08)).project(camera);
+    const x = Math.round((1 + anchor.x) * innerWidth / 2);
+    const y = Math.round((1 - anchor.y) * innerHeight / 2);
+    if (x === titleX && y === titleY) return;
+    titleX = x;
+    titleY = y;
+    title.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+  }
   let song = 0,
     index = -1,
     turn = 0,
     played = 0,
     page = 0;
   function print() {
-    const c = label.getContext('2d')!;
-    c.clearRect(0, 0, 384, 68);
-    c.fillStyle = '#4c241b';
-    c.font = 'bold 44px sans-serif';
-    c.textAlign = 'center';
-    c.fillText(songs[song][0], 192, 50, 380);
-    title.material.map!.needsUpdate = true;
+    title.textContent = songs[song][0];
+    title.style.fontSize = title.textContent.length > 6 ? 'clamp(12px, min(4.5vw, 2.1vh), 24px)' : 'clamp(16px, 2.7vh, 28px)';
   }
   print();
   const voices = new Map<number, ReturnType<typeof strike>>(),
@@ -208,13 +217,16 @@ export function build(kit: Kit) {
   window.addEventListener('keyup', keyboard, true);
   window.addEventListener('blur', silence);
   sound.overlay('quiet');
-  let aspect = 0;
+  let aspect = 0, height = 0;
   return {
     update(_: number, dt: number) {
       tick(dt);
       const small = narrow();
-      if (aspect !== camera.aspect) {
+      if (aspect !== camera.aspect || height !== innerHeight) {
         aspect = camera.aspect;
+        height = innerHeight;
+        // In landscape the top of the score can sit under the leave button.
+        kit.layer.style.justifyContent = aspect > 1 && height < 520 ? 'flex-end' : '';
         camera.fov = (360 / Math.PI) * Math.atan((small ? 2.52 : Math.max(4.64, aspect * 2.84)) / aspect / (small ? 20 : 9.9));
         camera.updateProjectionMatrix();
       }
@@ -229,6 +241,7 @@ export function build(kit: Kit) {
       reflection.material.map!.offset.x = kit.yaw * 0.34;
       turn = Math.max(0, turn - dt);
       score.rotation.y = Math.sin(turn * 6.54) * 0.59;
+      placeTitle();
       for (const [n, { key, hammer, base }] of keys) {
         const press = voices.has(n);
         key.visible = !small || (page ? n >= 67 : n <= 72);

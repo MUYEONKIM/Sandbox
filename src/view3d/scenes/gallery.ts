@@ -311,6 +311,64 @@ export function build(kit: Kit) {
 
   const viewPanel = draw(768, 512, () => {}),
     c = viewPanel.getContext('2d')!;
+  // Paint once at the scale of a single dot. Nearest sampling preserves the
+  // glints on the scales and the light and dark faces of the broken ice.
+  function sprite(colors: string[], rows: string[]) {
+    return draw(Math.max(...rows.map((row) => row.length)), rows.length, (ctx) => {
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          if (row[x] === ' ') continue;
+          ctx.fillStyle = colors[Number(row[x])];
+          ctx.fillRect(x, y, 1, 1);
+        }
+      });
+    });
+  }
+  const fish = sprite(
+    ['#422337', '#974343', '#d66138', '#f79648', '#ffc76f', '#ffe8af', '#fffbde'],
+    [
+      '           2332',
+      '          1223322',
+      '  43      12224434222333',
+      '  343    223344553344444432',
+      '   343  123243343322333455432',
+      '   23221232433432423312355053',
+      '    12222324334343332123500543',
+      '    12334443443433221123455442',
+      '   232 234554433221234344443',
+      '  243   12345532223445555543',
+      ' 343      1243223455555542',
+      ' 43         222 1233342',
+      '                   12',
+    ],
+  );
+  const ice = ['#487fb7', '#659ed2', '#84beeb', '#add8f6', '#d9eeff', '#f5fbff'];
+  const shards = [
+    sprite(ice, [
+      '    55',
+      '   54554',
+      '  54444554',
+      ' 5443344555',
+      ' 4533433221',
+      ' 3424322211',
+      ' 332322121',
+      ' 232321110',
+      '  2221100',
+      '   210',
+    ]),
+    sprite(ice, [
+      '  55554',
+      ' 5454445',
+      ' 5433221',
+      ' 4324211',
+      ' 4332111',
+      '4323210',
+      '3322110',
+      '232110',
+      ' 2210',
+      '  10',
+    ]),
+  ];
   const deep = panel(viewPanel, 2.58, 1.7);
   deep.visible = false;
   deep.position.z = 0.019;
@@ -390,32 +448,18 @@ export function build(kit: Kit) {
       c.save();
       c.globalAlpha = Math.min(1, kick * 4);
       if (i === 0) {
-        c.translate(468 - kick * 184, 308 - Math.sin(t * Math.PI) * 91);
+        const x = 468 - kick * 184, y = 308 - Math.sin(t * Math.PI) * 91;
+        c.imageSmoothingEnabled = false;
+        c.fillStyle = '#c8e7f7bf';
+        for (let j = 0; j < 6; j++) {
+          const lag = t - 0.045 * j;
+          if (lag > 0 && lag < 0.53) {
+            c.fillRect(276 + 146 * lag, 308 - (48 + 18 * Math.sin(j * 4)) * Math.sin(lag * 5.9), 2, 2);
+          }
+        }
+        c.translate(x, y);
         c.rotate(1.32 * (t - 0.5));
-        c.scale(0.75, 0.75);
-        c.fillStyle = '#d74b2c';
-        c.beginPath();
-        c.moveTo(-14, -7);
-        c.lineTo(-12, -18);
-        c.lineTo(8, -7);
-        c.fill();
-        const scales = c.createLinearGradient(0, -12, 0, 11);
-        scales.addColorStop(0, '#b94734');
-        scales.addColorStop(0.58, '#fb8a30');
-        scales.addColorStop(1, '#fff2bc');
-        c.fillStyle = scales;
-        c.beginPath();
-        c.ellipse(0, 0, 24, 11, 0, 0, 7);
-        c.fill();
-        c.beginPath();
-        c.moveTo(-18, 0);
-        c.lineTo(-33, -14);
-        c.lineTo(-33, 14);
-        c.fill();
-        c.fillStyle = '#ffe5b6';
-        circle(14, -3, 3);
-        c.fillStyle = '#42213a';
-        circle(14, -3, 1.7);
+        c.drawImage(fish, -26, -13, 51, 22);
       } else if (i === 1) {
         c.translate(619, 83);
         c.fillStyle = '#ffe398';
@@ -469,12 +513,13 @@ export function build(kit: Kit) {
           const x = 537 + j * 12 - 158 * t + 14 * Math.sin(j * 4),
             y = Math.min(305, 142 + 322 * t * t + j * 6 + Math.cos(j * 5) * 41);
           if (y < 305) {
-            c.fillStyle = j % 2 ? '#80c8fe' : '#deffff';
-            c.beginPath();
-            c.moveTo(x, y - 11);
-            c.lineTo(x + 7 + j, y + 4);
-            c.lineTo(x - 3 - j, y + 10);
-            c.fill();
+            const size = 13 + ((j * 7) % 17);
+            c.save();
+            c.imageSmoothingEnabled = false;
+            c.translate(x, y);
+            c.rotate((j % 2 ? -1 : 1) * (t * 2.4 - 0.4));
+            c.drawImage(shards[j % 2], -size / 2, -size / 2, size, size);
+            c.restore();
           } else {
             c.strokeStyle = '#6baccd';
             c.lineWidth = 2;
