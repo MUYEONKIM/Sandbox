@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   width: min(440px, calc(100vw - 16px));
-  max-height: min(560px, calc(100dvh - 24px));
+  max-height: min(660px, calc(100dvh - 24px));
   overflow: hidden;
   padding-bottom: 8px;
   color: var(--word);
@@ -22,12 +22,20 @@
 .yard-text { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .yard-buy { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 60%; }
 #hud :is(.yard-shop, .yard-window) .modal-button { flex: none; min-width: 0; margin: 0; padding-inline: 7px; white-space: nowrap; }
+/* 개수를 고르는 줄은 단추가 글 아래로 내려가 글이 좁게 꺾이지 않는다. */
+.yard-row:has(.yard-buy button + button) { flex-wrap: wrap; row-gap: 2px; }
+.yard-row:has(.yard-buy button + button) .yard-text { flex-basis: calc(100% - 60px); }
+.yard-row:has(.yard-buy button + button) .yard-buy { max-width: none; margin-left: auto; }
 .yard-all { padding: 6px 0; border-bottom: 2px solid var(--paper-edge); }
 #hud .yard-all .modal-button { width: 100%; }
 .yard-head { padding: 8px 2px 2px; color: var(--red); }
 .yard-empty { padding: 16px 0; text-align: center; }
 .yard-note { color: var(--red); }
 .yard-note:not(:empty) { padding-top: 6px; }
+
+/* 땅과 구역의 이름(nametags.ts lot): 내 것만 금빛 */
+.lot-name { padding: 0 2px; color: var(--paper-light); background: none; border: 0; font: var(--t-small); text-shadow: var(--thick); }
+.lot-name.mine { color: var(--coin); }
 
 /* 처음 한 바퀴: 작은 지도 아래 퀘스트 줄과 같은 판 한 줄 */
 #hud .q-strip.yard-guide { max-height: none; overflow: visible; }

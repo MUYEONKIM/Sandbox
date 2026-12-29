@@ -3,13 +3,15 @@ import { tileCenter, viewTurn } from '../iso';
 
 /**
  * 할 일 표시(2026-12-29): 지금 할 수 있는 일이 있는 물건 위에만 뜨는 도트 말풍선. 목장과 과수원이 함께 쓴다.
- * 그림은 한 장(sprites/ranch/marks.webp, 칸 24×28, 한 줄 여덟)이고 차례는 MARK_ICONS와 같다. 마지막 칸은 처음 한 바퀴의 화살표다.
+ * 그림은 한 장(sprites/ranch/marks.webp, 칸 24×28, 한 줄 여덟)이고 차례는 MARK_ICONS, 처음 한 바퀴의 화살표, 말풍선 없는 작은 그림(BARE)이다.
  * 화면에 드는 것만 그리고, 받은 것이나 화면 방향이 바뀔 때만 자리를 다시 놓는다. 까딱임은 0.6초에 1px이다.
  */
 const MARK_ICONS = [
   'feed', 'water', 'heart', 'star', 'coin', 'flag', 'sprout', 'axe', 'soil', 'egg', 'duck_egg', 'truffle', 'wool', 'goat_milk', 'milk', 'honey',
   'apple', 'tangerine', 'cherry', 'pear', 'peach', 'persimmon', 'star_apple', 'honey_tangerine', 'dew_cherry', 'moon_pear', 'rose_peach', 'dusk_persimmon',
 ] as const;
+/** 말풍선 없이도 그릴 수 있는 것: 동물이 여럿 모여 있으면 말풍선이 서로와 동물을 가린다 */
+const BARE: readonly MarkIcon[] = ['heart', 'star', 'egg', 'duck_egg', 'truffle', 'wool', 'goat_milk', 'milk'];
 export type MarkIcon = (typeof MARK_ICONS)[number];
 
 export interface TodoMark {
@@ -23,6 +25,8 @@ export interface TodoMark {
   icon?: MarkIcon;
   /** 처음 한 바퀴의 지금 할 일: 위에 화살표가 선다 */
   guide?: boolean;
+  /** 말풍선 없이 작은 그림만(BARE에 든 것) */
+  bare?: boolean;
 }
 
 const KEY = 'sprites/ranch/marks.webp';
@@ -80,7 +84,7 @@ export class TodoMarks {
     for (const mark of marks) {
       const old = this.shown.get(mark.id);
       const m = old?.mark;
-      if (m && m.x === mark.x && m.y === mark.y && m.lift === mark.lift && m.icon === mark.icon && !m.guide === !mark.guide) continue;
+      if (m && m.x === mark.x && m.y === mark.y && m.lift === mark.lift && m.icon === mark.icon && !m.guide === !mark.guide && !m.bare === !mark.bare) continue;
       const s: Shown = old ?? { mark, x: 0, y: 0, on: false };
       s.mark = mark;
       this.shown.set(mark.id, s);
@@ -108,9 +112,10 @@ export class TodoMarks {
     let near = Infinity;
     for (const [id, s] of this.shown) {
       if (!s.on) continue;
+      const { bare, guide } = s.mark;
       const dx = Math.abs(s.x - wx);
-      const dy = Math.abs(s.y - 14 - wy);
-      if (dx > 15 || dy > (s.mark.guide ? 26 : 16)) continue;
+      const dy = Math.abs(s.y - (bare ? 6 : 14) - wy);
+      if (dx > (bare ? 10 : 15) || dy > (guide ? 26 : bare ? 10 : 16)) continue;
       if (dx + dy < near) { near = dx + dy; best = id; }
     }
     return best;
@@ -118,14 +123,14 @@ export class TodoMarks {
 
   private put(s: Shown) {
     if (!this.ready) return;
-    const { x, y, lift, icon, guide } = s.mark;
+    const { x, y, lift, icon, guide, bare } = s.mark;
     const c = tileCenter(x, y);
     s.x = Math.round(c.x);
     s.y = Math.round(c.y - lift);
     this.writes++;
     if (icon) {
       s.bubble ??= this.scene.add.image(0, 0, KEY).setOrigin(0.5, TAIL / H).setDepth(DEPTH);
-      s.bubble.setFrame(MARK_ICONS.indexOf(icon));
+      s.bubble.setFrame(bare && BARE.includes(icon) ? ARROW + 1 + BARE.indexOf(icon) : MARK_ICONS.indexOf(icon));
     } else {
       s.bubble?.destroy();
       s.bubble = undefined;
@@ -142,7 +147,7 @@ export class TodoMarks {
   private place(s: Shown) {
     s.bubble?.setPosition(s.x, s.y - this.bob);
     // 화살표는 말풍선과 엇갈려 움직여 먼저 눈에 든다.
-    s.arrow?.setPosition(s.x, s.y - (s.bubble ? TAIL : 0) + (this.bob ? 1 : -1));
+    s.arrow?.setPosition(s.x, s.y - (s.bubble ? (s.mark.bare ? 14 : TAIL) : 0) + (this.bob ? 1 : -1));
   }
 
   private see(s: Shown) {

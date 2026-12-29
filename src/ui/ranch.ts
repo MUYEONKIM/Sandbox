@@ -1,4 +1,4 @@
-import { animalSheet, type RanchColor, type RanchSpecies } from '../art/ranchAnimals';
+import { animalSheet, animalSize, type RanchColor, type RanchSpecies } from '../art/ranchAnimals';
 import { element } from './dom';
 import { Modal } from './modal';
 import './yard.css';
@@ -23,9 +23,9 @@ export const freeName = (species: RanchSpecies, used: readonly string[]) => {
   }
 };
 
-/** 동물 그림 한 칸(가만히 선 앞모습) */
-export function animalFace(root: HTMLElement, species: RanchSpecies, color: RanchColor, young: boolean) {
-  const art = element('ranch-face', root);
+/** 동물 그림 한 칸(가만히 선 앞모습). 게임처럼 두 배로 그리고, 줄 하나에 다 들지 않는 큰 동물만 줄(row)에서 한 배로 줄인다 */
+export function animalFace(root: HTMLElement, species: RanchSpecies, color: RanchColor, young: boolean, row = false) {
+  const art = element(row && animalSize(species, young).height > 19 ? 'ranch-face small' : 'ranch-face', root);
   art.style.backgroundImage = `url("${import.meta.env.BASE_URL}${animalSheet(species, color, young)}")`;
   return art;
 }

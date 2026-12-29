@@ -296,7 +296,7 @@ export class Ranch {
           rows: this.rows(state, animals),
           animals: animals.map((a) => ({
             id: a.id, name: a.name, price: a.price, line: `${this.young(a) ? '새끼' : '다 큼'} · +${a.bonus}%`,
-            icon: (cell: HTMLElement) => void animalFace(cell, a.species, a.color, this.young(a)),
+            icon: (cell: HTMLElement) => void animalFace(cell, a.species, a.color, this.young(a), true),
           })),
         };
       },
@@ -320,8 +320,8 @@ export class Ranch {
       ...shop.species.map((s): ShopRow => ({
         id: s.id,
         name: s.id === 'hen' ? '병아리' : `새끼 ${s.label}`,
-        line: `자라는 데 ${s.days}일 · ${s.hours}시간마다 ${goodsLabel(s.good)} ${s.amount}개`,
-        icon: (cell) => void animalFace(cell, s.id, 'a', true),
+        line: `${s.days}일 자람 · ${s.hours}시간마다 ${goodsLabel(s.good)} ${s.amount}개`,
+        icon: (cell) => void animalFace(cell, s.id, 'a', true, true),
         price: s.price,
         full,
         next: (page, done) => adoptForm(page, {
@@ -347,10 +347,19 @@ export class Ranch {
       const w = this.herd.get(a.id);
       if (!w) continue;
       const at = { x: w.pos.x, y: w.pos.y, args: { animal: a.id } };
-      if (this.due(a.readyAt)) todos.push({ id: `a${a.id}`, verb: 'gather', label: `거두기 · ${a.name}`, icon: this.kind(a.species).good as MarkIcon, ...at });
-      else if (this.due(a.petAt)) todos.push({ id: `a${a.id}`, verb: 'pet', label: `쓰다듬기 · ${a.name}`, icon: 'heart', ...at });
+      const next = this.next(a);
+      if (next === 'gather') todos.push({ id: `a${a.id}`, verb: 'gather', label: `거두기 · ${a.name}`, icon: this.kind(a.species).good as MarkIcon, ...at });
+      else if (next === 'pet') todos.push({ id: `a${a.id}`, verb: 'pet', label: `쓰다듬기 · ${a.name}`, icon: 'heart', ...at });
     }
     return todos;
+  }
+
+  /** 동물 하나에 지금 할 일. 처음 한 바퀴에서는 안내(yardGuide.ts)처럼 쓰다듬기가 먼저다 */
+  private next(a: Animal): 'gather' | 'pet' | null {
+    const pet = this.due(a.petAt);
+    if (!a.mine) return pet ? 'pet' : null;
+    if (this.due(a.readyAt) && !(pet && a.bonus < 3 && !this.state!.me.taught)) return 'gather';
+    return pet ? 'pet' : null;
   }
 
   /** 지금 가진 사료로 먹일 수 있는 동물들 */
@@ -375,6 +384,8 @@ export class Ranch {
       const nearest = [...free].sort((a, b) => near(this.me, a.gate) - near(this.me, b.gate))[0];
       for (const s of free) marks.push({ id: `s${s.no}`, x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, lift: 4, icon: 'flag', guide: s === nearest && step?.target === 'sector' });
     }
+    // 넷까지는 말풍선이고, 더 많으면 동물을 가리지 않게 작은 그림만 띄운다.
+    const bare = !!mine && mine.animals.length > 4;
     let pointed = false;
     for (const t of this.todos) {
       const animal = t.id[0] === 'a' ? Number(t.id.slice(1)) : 0;
@@ -382,11 +393,11 @@ export class Ranch {
       pointed ||= guide;
       const w = animal ? this.herd.get(animal)! : undefined;
       const star = w && this.herd.isFresh(animal) && t.verb === 'pet';
-      marks.push({ id: t.id, x: t.x, y: t.y, lift: w ? this.herd.height(w) + 5 : t.id === 'feed' ? 24 : 18, icon: star ? 'star' : t.icon, guide });
+      marks.push({ id: t.id, x: t.x, y: t.y, lift: w ? this.herd.height(w) + 5 : t.id === 'feed' ? 24 : 18, icon: star ? 'star' : t.icon, guide, bare: bare && !!w });
     }
     for (const w of this.herd.all) {
       if (w.animal.mine && this.herd.isFresh(w.animal.id) && !this.todos.some((t) => t.id === `a${w.animal.id}`)) {
-        marks.push({ id: `a${w.animal.id}`, x: w.pos.x, y: w.pos.y, lift: this.herd.height(w) + 5, icon: 'star' });
+        marks.push({ id: `a${w.animal.id}`, x: w.pos.x, y: w.pos.y, lift: this.herd.height(w) + 5, icon: 'star', bare });
       }
     }
     this.marks.set(marks);
@@ -447,8 +458,8 @@ export class Ranch {
     const a = w.animal;
     this.herd.seen(a.id);
     this.nextCheck = 0;
-    if (a.mine && this.due(a.readyAt)) void this.do({ verb: 'gather', args: { animal: a.id } });
-    else if (this.due(a.petAt)) void this.do({ verb: 'pet', args: { animal: a.id } });
+    const verb = this.next(a);
+    if (verb) void this.do({ verb, args: { animal: a.id } });
     else if (a.mine) this.info(w);
     return true;
   }
@@ -542,7 +553,8 @@ export class Ranch {
       if (!can) this.panel.hide();
     }
     if (now >= this.nextCheck) {
-      this.nextCheck = now + CHECK_MS;
+      // 멈춰 선 뒤에 안내 창이 뜨도록 한 번 더 본다.
+      this.nextCheck = now + (this.scene.time.now - this.stoodAt > 160 ? CHECK_MS : 180);
       this.refresh();
     }
     if (this.herd.update(time, this.now(), me)) {

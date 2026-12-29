@@ -1,12 +1,12 @@
 /* 목장(2026-12-29): 첫 닭을 고르는 창, 내 동물 창, 가게의 동물 그림. 함께 쓰는 것은 yard.css */
 #hud .modal.ranch-window { width: min(300px, calc(100vw - 16px)); padding-bottom: 10px; color: var(--word); font: var(--t-body); }
-.ranch-face { width: 48px; height: 40px; flex: none; background-size: 800% 1200%; image-rendering: pixelated; }
+.ranch-face { width: 96px; height: 80px; flex: none; background-size: 800% 1200%; image-rendering: pixelated; }
+.yard-icon .ranch-face { margin: 0 -24px -10px; }
+.yard-icon .ranch-face.small { width: 48px; height: 40px; margin: 0 0 -4px; }
 .ranch-colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding-top: 8px; }
-#hud .ranch-colors .modal-button { display: flex; justify-content: center; height: auto; min-height: 60px; margin: 0; padding: 4px 0 8px; }
-.ranch-colors .ranch-face { width: 72px; height: 60px; margin-top: -8px; }
+#hud .ranch-colors .modal-button { display: flex; justify-content: center; align-items: flex-end; height: 64px; margin: 0; padding: 0; overflow: hidden; }
 .ranch-naming { display: flex; gap: 4px; padding-top: 8px; }
 .ranch-naming .ranch-input { flex: 1; min-width: 0; height: 32px; padding-inline: 6px; }
 .ranch-info { display: flex; align-items: center; gap: 10px; padding-top: 6px; line-height: 1.7; }
 .ranch-portrait { flex: none; width: 96px; height: 76px; overflow: hidden; }
-.ranch-portrait .ranch-face { width: 96px; height: 80px; margin-top: -4px; }
 @media (pointer: coarse) { .ranch-naming .ranch-input { height: 42px; } }
