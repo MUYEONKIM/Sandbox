@@ -1,5 +1,6 @@
 import { Orchard } from './orchard';
 import { Ranch } from './ranch';
+import { nightScene } from '../ui/nightScene';
 import { goodsCount, goodsLeft } from '../net/goods';
 import { bedFrames } from '../art/fieldLeaves';
 import Phaser from 'phaser';
@@ -3463,8 +3464,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.orchard = new Orchard(this, this.world, this.tags, this.session, this.economy, line => this.hud.toast(line),
         async () => {
           let finished = false;
-          await this.firstDay('orchardist', () => { finished = true; });
-          return finished;
+          let shown = false;
+          await this.firstDay('orchardist', (scene) => { finished = true; shown = scene; });
+          return { finished, shown };
+        }, async (seen) => {
+          const root = document.getElementById('hud');
+          if (!root) return;
+          this.keys.releaseDirections();
+          this.clearRoute();
+          await nightScene(root, seen, (on) => this.cameras.main.setVisible(!on));
         }, (x, y) => {
           const cam = this.cameras.main;
           return { x: (x - cam.worldView.x) * cam.zoom, y: (y - cam.worldView.y) * cam.zoom };
@@ -10244,6 +10252,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.stopWork();
     if (npc.spec.id === 'orchardist' && this.orchard?.first) {
       void this.orchard.meet();
+      return;
+    }
+    const { orchard } = this;
+    if (npc.spec.id === 'orchardist' && orchard?.tale) {
+      void orchard.tell().then((shown) => { if (!shown && this.orchard === orchard) this.openJobTalk(npc); });
       return;
     }
     if (npc.spec.id === 'rancher' && this.ranch?.first) {

@@ -1,4 +1,6 @@
-import { goodsIcon } from '../net/goods';
+import { goodsIcon, nightClosed } from '../net/goods';
+import { nightBook } from '../net/night';
+import { paintNightPage } from './nightPage';
 import './souvenirBook.css';
 import { HILL_MAP_IDS, hillMap, type HillMapId } from '../game/hillMaps';
 import { myMapVisits } from '../net/mapVisits';
@@ -47,6 +49,8 @@ export class SouvenirWindow {
   private body: HTMLElement | null = null;
   private visits: ReadonlySet<string> = new Set();
   private picked: string | null = null;
+  /** 밤손님 묶음에서 펼친 칸 */
+  private night: number | null = null;
   /** 도감과 다녀온 맵을 한 번 읽어 봤는지. 그전에는 비워 둔다. */
   private ready = false;
 
@@ -71,6 +75,7 @@ export class SouvenirWindow {
     stampBook.onChange(() => this.paint());
     landmarkBook.changed.add(() => this.paint());
     tasteBook.onChange(() => this.paint());
+    nightBook.onChange(() => this.paint());
   }
 
   toggle() {
@@ -86,6 +91,7 @@ export class SouvenirWindow {
       this.modal = null;
       this.body = null;
       this.picked = null;
+      this.night = null;
     });
     this.paint();
     void heartBook.load();
@@ -93,6 +99,7 @@ export class SouvenirWindow {
     void stampBook.load();
     void tasteBook.load();
     void landmarkBook.load();
+    if (!nightClosed()) void nightBook.load();
     void Promise.all([souvenirBook.load(), myMapVisits(), fishBook.load()]).then(([, visits]) => {
       this.visits = visits;
       this.ready = true;
@@ -126,6 +133,10 @@ export class SouvenirWindow {
     paintStampPage(list, stampBook.all);
     paintTastePage(list, tasteBook.all);
     paintLandmarks(list);
+    paintNightPage(list, this.night, (no) => {
+      this.night = no;
+      this.paint();
+    });
     if (fish.length) this.paintFish(list, fish);
     for (const map of HILL_MAP_IDS) {
       const items = all.filter((item) => item.map === map);
