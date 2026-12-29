@@ -5,7 +5,7 @@
 | 파일 | 바꾼 이름 | 원본 | 저작권 | 쓰는 크기 |
 | --- | --- | --- | --- | --- |
 | `dot-head-*` | ITS Dot Head | NeoDunggeunmo 1.601, https://github.com/neodgm/neodgm | Copyright (c) 2017-2021, Eunbin Jeong (Dalgona.) | 16px의 배수 |
-| `dot-body-*` | ITS Dot Body | Galmuri14 2.40.4, https://github.com/quiple/galmuri | Copyright (c) 2019-2025 Lee Minseo | 15px의 배수 |
+| `dot-body-*` | ITS Dot Body | Galmuri11 Regular 2.40.4, https://github.com/quiple/galmuri | Copyright (c) 2019-2025 Lee Minseo | 12px의 배수 |
 | `dot-small-*` | ITS Dot Small | Galmuri11 Bold 2.40.4, 같은 곳 | Copyright (c) 2019-2025 Lee Minseo | 12px의 배수 |
 
 바꾼 것: 글자 모양은 그대로이고, 파일을 셋(`common` 게임 글에 나오는 글자, `more` 나머지 흔한 한글, `rare` 그 밖)으로 나누고 합자와 힌팅 표를 뺐다.
