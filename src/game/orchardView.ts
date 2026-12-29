@@ -39,6 +39,8 @@ export interface LotView {
   /** 바닥(내 땅의 환한 풀, 빈 땅의 밧줄, 흙 자리)과 그 위에 선 덤불을 앞뒤 띠로 나눈 것. 모두 이 땅의 그림 한 장에 굽는다. */
   ground: ImageObject;
   bands: ImageObject[];
+  /** 덤불이 든 띠. 빈 띠는 그리지 않는다. */
+  full: Set<ImageObject>;
   /** 지금 보기와 주인대로 구웠는지 */
   baked: boolean;
   /** 빈 땅은 작은 팻말, 주인이 있으면 아치 */
@@ -133,7 +135,7 @@ export class OrchardView {
       const count = Math.ceil(h / BAND);
       for (let i = 0; i < count; i++) texture.add(`band${i}`, 0, 0, h + i * (BAND + RISE), w, BAND + RISE);
       const view: LotView = {
-        lot, look: 'empty', name: '빈 땅', bushes: [], tools: [], baked: false,
+        lot, look: 'empty', name: '빈 땅', bushes: [], tools: [], baked: false, full: new Set(),
         ground: scene.add.image(0, 0, key, 'floor').setDepth(DEPTH_LOT),
         bands: Array.from({ length: count }, (_, i) => scene.add.image(0, 0, key, `band${i}`).setOrigin(0.5, 0)), signX: 0, signY: 0, tagUp: 0, box: { x: 0, y: 0, w, h }, on: true,
       };
@@ -365,7 +367,7 @@ export class OrchardView {
     }
     v.on = true;
     for (const im of this.parts(v)) im.setVisible(true);
-    if (v.growing) for (const band of v.bands) band.setVisible(false);
+    this.bandsOn(v);
   }
 
   /** 덤불이 선 자리: 뜰의 한가운데에서 잰 화면 px */
@@ -411,13 +413,20 @@ export class OrchardView {
       const p = tileCenter(slot.x, slot.y);
       stamp('bed', w / 2 + p.x - mid.x, h / 2 + p.y - mid.y - bed.cutHeight / 2);
     }
+    v.full.clear();
     const spots = v.bushes.map((b) => ({ ...b, ...this.bush(v, b.angle) })).sort((a, b) => a.y - b.y);
     for (const { name, flip, x, y } of spots) {
       const i = Math.max(0, Math.min(v.bands.length - 1, Math.floor((y + h / 2) / BAND)));
+      v.full.add(v.bands[i]);
       const foot = h + i * (BAND + RISE) + RISE + (y + h / 2 - i * BAND);
       stamp(name, w / 2 + x, foot - bits.get(name).cutHeight, flip);
     }
     texture.refresh();
+    this.bandsOn(v);
+  }
+
+  private bandsOn(v: LotView) {
+    for (const band of v.bands) band.setVisible(v.on && !v.growing && v.full.has(band));
   }
 
   private parts(v: LotView) {
@@ -426,7 +435,7 @@ export class OrchardView {
 
   /** 땅의 주인이 생기는 순간: 덤불이 아치에서부터 차례로 피어나고 아치가 솟으며, 흙 자리 넷이 함께 나타난다. */
   private flower(v: LotView) {
-    const { sign, bands } = v;
+    const { sign } = v;
     const base = depthOf(v.lot.x, v.lot.y);
     const bushes = v.bushes.map(({ name, flip, angle }) => {
       const { x, y } = this.bush(v, angle);
@@ -439,7 +448,7 @@ export class OrchardView {
     });
     sign?.setScale(1, 0);
     v.growing = true;
-    for (const band of bands) band.setVisible(false);
+    this.bandsOn(v);
     const spring = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 0.35 * Math.sin(t * Math.PI) - (1 - t) ** 3);
     this.play(0, (ms) => {
       if (sign?.active) sign.setScale(1, spring(ms / 260));
@@ -454,7 +463,6 @@ export class OrchardView {
       if (this.gone) return;
       v.baked = false;
       this.bake(v);
-      for (const band of bands) band.setVisible(v.on);
     });
   }
 
@@ -526,7 +534,8 @@ export class OrchardView {
       const on = x + w / 2 >= view.left && x - w / 2 <= view.right && y + h / 2 + 8 >= view.top && y - h / 2 - 84 <= view.bottom;
       if (v.on !== on) {
         v.on = on;
-        for (const im of this.parts(v)) im.setVisible(on && !(v.growing && v.bands.includes(im)));
+        for (const im of this.parts(v)) im.setVisible(on);
+        this.bandsOn(v);
       }
       if (on) this.bake(v);
       const at = zoom(v.signX, v.signY - v.tagUp);

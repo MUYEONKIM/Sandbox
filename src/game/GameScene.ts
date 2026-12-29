@@ -9254,7 +9254,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private drawRange() {
     this.range.clear();
     for (const rows of this.rangeRows) rows.clear().setVisible(false);
-    if (isBetweenMap(this.mapId)) return;
+    if (isBetweenMap(this.mapId) || this.mapId === 'orchard') return;
     const size = this.world.map.size;
     const me = this.me.tile;
     const far = BUILD_RANGE;
