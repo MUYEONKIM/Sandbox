@@ -71,13 +71,13 @@ export function make(material:ShaderMaterial){
     for(let j=0;j<7;j++){
       const h=1.82+.85*Math.cos(j*1.91),z=1.61-j*.55;
       art.panel(back,3,sign*3.46,.47,z,.65,.79,Math.PI/2);
-      trim.panel(back,1,sign*3.48,.75+h/2,z,h*.86,h,Math.PI/2);
+      for(const turn of [-1,1])trim.panel(back,1,sign*3.48,.75+h/2,z,h*.86,h,turn*Math.PI/4);
     }
   }
   for(let j=0;j<10;j++){
     const x=j*.69-3.12,h=.65+(1+Math.sin(j*2.32))*.47;
     art.panel(back,3,x,.42,1.965,.71,.44);
-    trim.panel(back,1,x,.56+h/2,2.04,1.18,h,Math.PI/4);
+    for(const turn of [-1,1])trim.panel(back,1,x,.56+h/2,2.04,1.18,h,turn*Math.PI/4);
   }
   art.panel(back,5,-1.8,1.51,-.33,2.12,2.51);
   const tops: V[]=[];

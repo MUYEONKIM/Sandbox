@@ -24,7 +24,6 @@ export function make(material:ShaderMaterial, wheel?:Group){
   for(const side of [-1,1]){
     art.panel(moving,3,.58*side,.74,.01,.62*side,.49,-side*.76);
     art.panel(moving,3,.54*side,.58,0,1.55,.65,Math.PI/2);
-    art.panel(back,5,side*1.52,.061,-1,2.8,2.8,0,-Math.PI/2);
   }
   art.panel(moving,0,0,.81,-.14,1.74,1.4,Math.PI/2);
   art.panel(moving,1,0,1.12,-.67,.5,1.07);

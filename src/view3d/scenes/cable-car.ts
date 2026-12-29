@@ -250,7 +250,7 @@ export function build(kit: Kit) {
     if (s === 0 || s === 106) {
       m.box(0x81503a, 0, y - 1.67, z, 12, 0.5, 8, 0, false, 'wood');
       const back = z + (s ? -3.2 : 3.2);
-      m.box(0x794627, 0, y - 3.5, z, 11.72, 3.82, 7.79, 0, false, 'stone');
+      m.box(0x794627, 0, (y - 1.59 + base) / 2, z, 11.72, y - 1.59 - base, 7.79, 0, false, 'stone');
       place(scene, 'panel', 0, y - 0.19, back, 11.92, 2.81);
       place(scene, 'gable', 0, y + 3.39, back + (s ? 0.08 : -0.08), 13, 5.6);
       for (const side of [-1, 1]) {

@@ -1,4 +1,6 @@
 import { pond } from './pond';
+import { onTrack } from './track';
+import { bulbs } from './lamps';
 import { type Object3D, CylinderGeometry, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
 import { canvas, atlas, surfaces, horizon } from '../kit/art';
 import { SNOW } from '../../game/season';
@@ -109,10 +111,16 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   const floor=ground(kit.night);
   const people=pictures.build(kit,light,2240);
   const walkers:{index:number;z:number}[]=[];
+  const lit={at:[] as number[],radius:[] as number[],side:[] as number[]};
   function place(id:number,x:number,z:number,h:number,w=h*.76,moving=false){
     if (kit.id==='fair-train' && (Math.min(x,z,100-x,100-z)<7 && Math.min(x,z,100-x,100-z)>-3))return;
+    if(onTrack(x,z,w/2+.9,h))return;
     const index=people.place(id,x,.08,z,w,h);
     if(moving) walkers.push({index,z});
+    // 가로등 그림(fr-lamp)의 전구 셋 자리
+    if(kit.night && id===5)for(const [dx,dy,r] of [[0,.81,.62],[-.34,.7,.42],[.38,.7,.42]]){
+      lit.at.push(x,.08+h*dy,z);lit.side.push(w*dx);lit.radius.push(r);
+    }
     if(!moving){
       floor.fillStyle='#42323d44';
       floor.beginPath();floor.ellipse(x-h*.19,z+h*.06,w*.53,w*.21,-.38,0,tau);floor.fill();
@@ -153,7 +161,7 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
       if(u>93||v>93)continue;
       if(i%7===0)place(5,u,v,2.9,1.03);
       else if(i%7===1)place(6+i%3,u,v,1.62,.86);
-      else if(i%7===3 || i%7===5)place(i%4,u,v,3.9+rand()*2.4);
+      else if(i%7===3 || i%7===5)place(i%4,x+dx*(r+1.8),z+dz*(r+1.8),3.9+rand()*2.4);
       else place(4,u,v,1.06,1.73);
     }
   }
@@ -168,6 +176,7 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
     const a=i*tau/525,d=61+rand()*18;
     place(i%4,49+Math.cos(a)*d,48+Math.sin(a)*d,4+rand()*6);
   }
+  if(kit.night) scene.add(bulbs(lit.at,lit.radius,lit.side));
   if(kit.night) people.cards.material.uniforms.shade={value:light.uniforms.shade.value.clone().setRGB(.12,.19,.38)};
   const base=new Mesh(new PlaneGeometry(102.4,102.4),surface(floor));
   base.rotation.x=-Math.PI/2;
