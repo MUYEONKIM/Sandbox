@@ -13,6 +13,8 @@
   .vn-bg[src*="/between-fog.webp"] { top: auto; height: 120%; object-position: 70% 100%; }
 }
 .vn-stage { background: var(--vn-tint); }
+/* 키는 그대로 두고 너비만 그림의 비율(vnScreen.ts --ar)에 맞춘다 */
+.talk.one .vn-char.pt { --wide: calc(var(--w) * 1.5 * var(--ar, .6667)); width: var(--wide); aspect-ratio: var(--ar, .6667); margin-left: calc(var(--wide) / -2); }
 .vn-char-dot, .vn-mood { display: none; }
 .vn-mood-on { display: block; position: absolute; overflow: hidden; }
 .vn-mood-art { width: 300%; height: 100%; }
