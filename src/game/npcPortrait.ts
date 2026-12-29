@@ -55,7 +55,7 @@ export function npcPortrait(id: string): NpcTalkPortrait | undefined {
 
 /** 쉼터에서 쓰는 동료 그림과 표정. 마을에만 그림이 있는 사람은 그쪽에서 읽는다. */
 export function storyPortrait(id: string): NpcTalkPortrait | undefined {
-  if (TRIP_ART.undrawn.includes(id) || !(TRIP_ART.crew.includes(id) || TRIP_ART.folk.includes(id))) return npcPortrait(id);
+  if (TRIP_ART.undrawn.includes(id) || ![TRIP_ART.crew, TRIP_ART.folk, TRIP_ART.guests].some((list) => list.includes(id))) return npcPortrait(id);
   return portrait(`trip/${id}`, `trip/mood-${id}`);
 }
 

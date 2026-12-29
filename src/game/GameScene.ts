@@ -383,6 +383,8 @@ import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName, LIGHT_BLOCKS } from '../art/glow';
 import { CableLines } from './cableLine';
 import type { EventRoom } from './landmarkEvents/room';
+import type { GuestSigns } from './landmarkGuests/signs';
+import { landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
 import { Sights } from './sights';
 import { Plays } from './plays';
 import { worldDir } from '../iso';
@@ -460,6 +462,8 @@ const showsPortal = (portal: Portal) => !portal.door && (!portal.secret || porta
 const NEAR_ONLY: readonly MapId[] = ['casino', 'exchange', 'labor'];
 /** 그 건물 바닥에서 내 칸까지 이 칸 수 안이면 가깝다(제가 정한 것) */
 const NEAR_ONLY_TILES = 4;
+/** 소문을 말하는 사람과의 거리(칸) */
+const RUMOR_NEAR = 4;
 
 /** 다인 대화 턴을 보는 간격(ms, 제가 정한 것) */
 const SCENE_CHECK_MS = 200;
@@ -1343,6 +1347,49 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   });
   /** 볼거리: 망원경처럼 옆에서 F를 하면 그림 넘기는 화면이 뜨는 물건(2026-12-25, game/sights.ts) */
   private eventRoom?: EventRoom;
+  /** 랜드마크의 손님(landmarkGuests/): 밖의 신호 */
+  private guestSigns?: GuestSigns;
+  /** 오늘 들을 소문: 그 사람 곁을 지날 때 머리 위에 한 번 */
+  private rumor?: Signs['rumor'];
+
+  private hearRumor() {
+    const { rumor } = this;
+    if (!rumor) return;
+    const key = `guest-rumor-${this.session.profile.id}`;
+    const day = rumor.day;
+    if (localStorage.getItem(key) === day) {
+      this.rumor = undefined;
+      return;
+    }
+    const npc = this.npcs.all.find((n) => talkId(n.spec.id) === rumor.who);
+    const resident = npc ? undefined : this.residents.all.find((w) => w.spec?.id === rumor.who);
+    const who = npc ? { ...(npc.spec.stand ?? { x: npc.spec.x, y: npc.spec.y }), tag: npc.tag } : resident && { ...resident.tile, tag: resident.tag };
+    if (!who || npc === this.talkingNpc || Math.max(Math.abs(who.x - this.me.tile.x), Math.abs(who.y - this.me.tile.y)) > RUMOR_NEAR) return;
+    this.rumor = undefined;
+    localStorage.setItem(key, day);
+    this.tags.say(who.tag, rumor.text, npcBubbleMs(rumor.text));
+  }
+
+  /** 바깥 맵에 들어올 때 한 번: 서버가 준 신호가 있을 때만 그리는 코드를 받는다 */
+  private async enterSigns(id: string) {
+    const news = await landmarkSigns();
+    if (!news || this.mapId !== id) return;
+    this.rumor = news.rumor;
+    if (!news.signs.length) return;
+    const { GuestSigns } = await import('./landmarkGuests/signs');
+    if (this.mapId !== id || this.guestSigns) return;
+    this.guestSigns = new GuestSigns({
+      scene: this,
+      here: () => this.me.tile,
+      lift: (x, y) => this.world.groundLift(x, y),
+      dark: () => (this.daylight.current === 'morning' ? undefined : DEPTH_DAYLIGHT + 0.25),
+      over: (x, y) => {
+        const b = this.world.map.buildings.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d);
+        return b && Math.max(...propStrips(b, propArt(b.sprite as SpriteName, b.w, b.d)).map((spec) => spec.depth));
+      },
+    });
+    this.guestSigns.enter(news.signs);
+  }
   private eventArt = new Map<string, readonly Phaser.GameObjects.Image[]>();
 
   private async enterEvents(id: string) {
@@ -1368,9 +1415,51 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       pair: stand => this.eventPair(id, stand),
       texture: name => this.spriteTexture(name),
       art: tile => this.eventArt.get(tile.x + ',' + tile.y) ?? [],
+      walkable: tile => this.world.isWalkable(tile.x, tile.y),
+      door: tile => this.world.portals.some(p => Math.abs(p.x - tile.x) <= 2 && Math.abs(p.y - tile.y) <= 2),
+      meet: guest => void this.meetGuest(guest),
     }, site);
     await this.eventRoom.enter(id, spots, script, cues);
   }
+
+  /** 랜드마크의 손님에게 말 걸기: 아직 못 만났으면 만남의 이야기, 만난 뒤에는 보통 대화 */
+  private async meetGuest(guest: Guest) {
+    const root = document.getElementById('hud');
+    if (!root || this.npcTalk || this.meetingGuest || anyModalOpen()) return;
+    if (guest.state === 'home') {
+      await this.affinity.load().catch(() => undefined);
+      const line = this.npcs.dialogLine(guest.id, this.affinity.pointsOf(guest.id), false, this.serverNow());
+      this.openTalkWith({ id: guest.id, name: guest.name }, [line], { together: true, intro: true });
+      return;
+    }
+    const world = this.world;
+    this.meetingGuest = true;
+    this.stopWork();
+    this.clearRoute();
+    this.keys.releaseDirections();
+    try {
+      const [scene] = await Promise.all([heartBook.ready(guest.id), storyPortrait(guest.id)?.load]);
+      if (!scene || this.world !== world || this.npcTalk || anyModalOpen()) return;
+      const picks = await new Promise<Record<string, string> | null>((closed) => {
+        openHeartReplay(root, { ...scene, cast: { ...scene.cast, [guest.id]: '???' } }, {
+          still: () => this.talkStill(),
+          me: this.session.profile.nickname,
+          slot: scene.slot === 'any' ? heartBook.slotNow() : scene.slot,
+          portraitOf: storyPortrait,
+          fond: () => true,
+          cover: (on) => this.cameras.main.setVisible(!on),
+          closed,
+        });
+      });
+      if (!picks) return;
+      await heartBook.done(scene, picks);
+      if (this.world === world) await Promise.all([this.eventRoom?.met(), loadNpcContent([guest.id])]);
+    } finally {
+      this.meetingGuest = false;
+    }
+  }
+
+  private meetingGuest = false;
 
   private eventPair(id: string, stand: Tile) {
     const mate = this.mates.mine(this.session.profile.id)[0];
@@ -3412,6 +3501,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.cables.enter(id);
     this.sights.enter(id);
     if (isLandmarkRoom(id)) void this.enterEvents(id);
+    else if (id === DEFAULT_MAP || isHillMap(id)) void this.enterSigns(id);
     this.plays.enter(id);
     // 모험 맵에서 새로고침한 화면도 돌아올 때 야영지의 포탈 앞에 서게 어느 맵에서든 묻는다(답은 한 번만 받아 둔다).
     void tripOn().then((on) => on && setCampStands());
@@ -5240,6 +5330,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.drops.relayout();
     this.souvenirs.relayout();
     this.eventRoom?.relayout();
+    void this.guestSigns?.relayout();
     // 사람·펫: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고르고, 앉은 사람은 자세를 다시 입힌다(앉는 자리는 보이는 그림의 자리).
     this.me.refaceView();
     for (const avatar of this.others.values()) avatar.refaceView();
@@ -5974,6 +6065,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.sights.leave();
     this.eventRoom?.leave();
     this.eventRoom = undefined;
+    this.guestSigns?.leave();
+    this.guestSigns = undefined;
+    this.rumor = undefined;
     this.eventArt.clear();
     this.plays.leave();
     this.stopMonsters();
@@ -6261,6 +6355,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (wasMoving) {
       this.souvenirs.step(this.me.tile);
       this.eventRoom?.waterStep?.(this.me.tile);
+      this.hearRumor();
     }
     if (wasMoving && !this.route.length) this.transit.arrived(this.me.tile);
     if (wasMoving && !this.route.length) {
@@ -11907,7 +12002,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 첫마디는 지금 맵 이야기나 여기서 하고 싶은 것(서버 mate_talk)이고, 업무 창·부탁·장면은 없다. [같이 다니기] 자리에 [헤어지기]가 있다.
    * 접속했을 때 먼저 말을 거는 사람(helloFirst)도 이 창이다. more: 헤어지기(part), 닫은 뒤 할 일, 같이 다니기를 둘지(together)
    */
-  private openTalkWith({ id, name }: { id: string; name: string }, lines: readonly string[], more: { part?: () => void; closed?: () => void; together?: boolean }) {
+  private openTalkWith({ id, name }: { id: string; name: string }, lines: readonly string[], more: { part?: () => void; closed?: () => void; together?: boolean; intro?: boolean }) {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen()) return;
     this.stopWork();
@@ -11933,6 +12028,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       fond: fondOf(id),
       gift: npcGift(this.affinity, this.economy, id, job ? 'job' : 'resident', discounts),
       ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), discounts),
+      intro: more.intro ? this.heartIntro(id) : undefined,
       part: more.part,
       together: more.together ? this.togetherWith(id, start.points) : undefined,
       closed: () => {

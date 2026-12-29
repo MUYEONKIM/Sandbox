@@ -14,7 +14,7 @@ import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen
 
 /**
  * 하트 이벤트 장면을 미연시 화면(vnScreen.ts)에 한 줄씩 보인다(2026-12-24). 대본은 서버 표 content_heart_scenes의 script 그대로다(net/heartScene.ts).
- * 줄의 종류: 말({"글", "표정", "누가"}), 지문({"지문"}), 고르는 말({"고르기": [{"글", "답", "다음", "적기", "조건"}]}), 자리({"여기"}), 건너뛰기({"다음"}), 배경 바꾸기({"배경"}), 둘이 함께 그려진 그림({"짝그림"}, vnDuo.ts).
+ * 줄의 종류: 말({"글", "표정", "누가"}), 지문({"지문"}), 고르는 말({"고르기": [{"글", "답", "다음", "적기", "조건"}]}), 자리({"여기"}), 건너뛰기({"다음"}), 배경 바꾸기({"배경"}), 둘이 함께 그려진 그림({"짝그림"}, vnDuo.ts), 새로 함께하는 사람의 큰 그림({"합류그림"}, joinArt.ts).
  * "조건"은 서버가 준 flags에 참인 것만, "기억"은 앞 장면에서 적어 둔 고른 말(memory)과 같을 때만 나온다. {이름}은 내 닉네임으로 바뀐다.
  * 한 줄이 다 나오면 눌러서 넘긴다. 고르면 고른 말이 잠깐 보이고 답이 이어진다. 말하는 사람이 바뀌면 선 인물도 바뀐다(그림이 없는 사람이면 인물을 감춤).
  * 배경: 그림 이름마다 눈 그림(-snow, 눈이 쌓이는 동안), 그 그림, 대신 쓸 그림의 차례로 있는 것을 쓴다. 아무것도 없으면 바꾸지 않는다(대화창이 깔아 둔 배경이나 어둡게 깐 게임 화면이 남음).
@@ -268,6 +268,12 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       if (!o.alive()) return null;
       continue;
     }
+    if (typeof line.합류그림 === 'string') {
+      if (!scene.join) continue;
+      await (await import('./joinArt')).showJoin(box, scene.join);
+      if (!o.alive()) return null;
+      continue;
+    }
     if (typeof line.다음 === 'string' && line.글 === undefined && line.지문 === undefined) {
       at = labels.get(line.다음) ?? script.length;
       continue;
@@ -294,6 +300,8 @@ export interface HeartReplayOptions extends Omit<HeartPlayOptions, 'alive' | 'pl
   dot?: VnDot | null;
   backdrop?: string;
   tint?: string;
+  /** 뒤에 깔 게임 화면 한 장(vnScreen.ts still) */
+  still?: () => Promise<HTMLCanvasElement | null>;
   cover?: (on: boolean) => void;
   closed?: (picks: Record<string, string> | null) => void;
 }
@@ -323,7 +331,7 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
     backdrop: o.backdrop,
     tint: o.tint,
     portrait: shell && duoOf(scene.script) ? undefined : o.portraitOf(scene.npc),
-    ...(shell ? { camp: { logButton: shell.button('기록', '기록') } } : { cover: o.cover }),
+    ...(shell ? { camp: { logButton: shell.button('기록', '기록') } } : { cover: o.cover, still: o.still }),
     close: () => modal.close(),
     alive: () => modal.isOpen,
   });

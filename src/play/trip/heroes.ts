@@ -145,7 +145,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     }
   };
   /** 온 사람들. 여섯까지는 늘 같은 차례이고, 더 많으면 지난번에 간 둘과 최근에 함께 간 사람이 앞에 선다. 화면을 연 동안에는 차례가 바뀌지 않는다 */
-  const met = [...new Set([...R.rules.crew, ...Art.folk])].filter((id) => book.roster[id] && (!options.swap || options.swap.includes(id)));
+  const met = [...new Set([...R.rules.crew, ...Art.folk, ...Art.guests])].filter((id) => book.roster[id] && (!options.swap || options.swap.includes(id)));
   const last = [...new Set(options.two?.length === 2 ? options.two : saved())].filter((id) => met.includes(id));
   const people = met.length > MANY ? [...new Set([...last, ...saved(LATE_KEY), ...met])].filter((id) => met.includes(id)) : met;
   /** 바꾼 편성은 book에 남아, 지도에 다녀와도 그대로다 */
@@ -157,8 +157,8 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
 
   // ── 함께 갈 둘 ──
   const seal = (id: string) => (book.roster[id].grade ? sealOf(book.roster[id].grade, 'small') : '');
-  /** 지역에서 만난 사람은 하는 일을 작게, 이름을 크게 쓴다. 마을 사람은 하는 일이 곧 이름이다 */
-  const shown = (id: string) => (Art.folk.includes(id) ? titled(name(id)) : name(id));
+  /** 지역이나 랜드마크에서 만난 사람은 하는 일을 작게, 이름을 크게 쓴다. 마을 사람은 하는 일이 곧 이름이다 */
+  const shown = (id: string) => (Art.folk.includes(id) || Art.guests.includes(id) ? titled(name(id)) : name(id));
   const plate = (id: string, n: number, color = 'blood') => `<b class="nm">${ink('stroke', n, `--c:var(--${color})`)}<span>${shown(id)}</span>${id === 'me' ? '' : seal(id)}${options.swap ? '' : `<button type="button" class="look" aria-label="${name(id)} 살펴보기">${markOf('lens')}</button>`}</b>`;
   const EMPTY = '<i class="shade" aria-hidden="true"></i><i class="ask" aria-hidden="true"></i>';
   const mug = (id: string, n: number) => `<button type="button" class="mug" data-id="${id}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${shown(id)}</span></button>`;

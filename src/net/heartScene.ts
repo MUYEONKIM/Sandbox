@@ -1,3 +1,4 @@
+import type { HeroGrade } from './run';
 import { supabase } from './supabase';
 
 /**
@@ -29,6 +30,8 @@ export interface HeartLine {
   배경?: string;
   /** 둘이 함께 쓰는 필살기의 id: 두 사람이 나란히 서는 장면이고, 이 줄에서 둘이 함께 그려진 그림이 뜬다(ui/vnDuo.ts) */
   짝그림?: string;
+  /** 새로 함께하게 된 사람의 id: 그 사람의 큰 그림과 이름이 뜬다(ui/joinArt.ts) */
+  합류그림?: string;
 }
 
 export interface HeartOption {
@@ -56,6 +59,8 @@ export interface HeartScene {
   memory: Record<string, string>;
   /** 나오는 사람의 id → 이름 */
   cast: Record<string, string>;
+  /** 이 장면으로 함께하게 되는 사람 */
+  join?: { id: string; name: string; level: number; grade: HeroGrade };
 }
 
 export type StoryMoment = 'begin' | 'rest' | 'boss' | 'won' | 'town' | 'between';
@@ -215,6 +220,7 @@ export class HeartBook {
       again: d.again === true,
       flags: (d.flags && typeof d.flags === 'object' ? d.flags : {}) as Record<string, boolean>,
       memory: (d.memory && typeof d.memory === 'object' ? d.memory : {}) as Record<string, string>,
+      join: d.join && typeof d.join === 'object' ? (d.join as HeartScene['join']) : undefined,
       cast: (d.cast && typeof d.cast === 'object' ? d.cast : {}) as Record<string, string>,
     };
   }

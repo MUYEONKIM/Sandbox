@@ -8,9 +8,12 @@ import type { ForkOf } from './forkScenes';
 import { delayed, gaugeOf, isFour, likeOf, sawSpecial, seenSpecial, specialOf, vowsOf } from './four';
 import { ink } from './ink';
 import { FEEL, PEAK, PEAK_MS, ZOOM_BACK, ZOOM_IN, type Tier } from './feel';
-import { COMMANDS, commandsOf, GLYPH, hpLine, pictured, loadSoon, maskAt, src, type TripKit } from './kit';
+import { COMMANDS, commandsOf, GLYPH, hpLine, pictured, loadSoon, markOf, maskAt, src, type TripKit } from './kit';
 import { AGAIN, MEET_MS, pairArt, PAIRS, seamHtml, STAND_MS, clashHtml } from './pairs';
 import { PAIR_SOFT, PAIR_SOUND } from './pairScenes';
+import { guestMarks } from './guestMarks';
+import { isGuest } from './guests';
+import { GUEST_VOICE, type GuestHost } from './guestScenes';
 import { paint, press as dab, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
 import { CAST, GAP, scenes, type Box, type Scenes, type Tie } from './scenes';
@@ -46,7 +49,7 @@ export interface FightScreen {
 
 const FX: Record<string, string> = { cut: 'slash', flurry: 'slash', pour: 'fire', hammer: 'thud', forge: 'thud', point: 'star', dose: 'ice', meteor: 'star', ray: 'star', pick: 'ice', gale: 'ice', rope: 'thud', pan: 'thud', flame: 'fire' };
 /** 제 소리가 없는 장면이 빌리는 소리 */
-const VOICE: Record<string, string> = { bloom: 'aid', lantern: 'chart' };
+const VOICE: Record<string, string> = { bloom: 'aid', lantern: 'chart', ...GUEST_VOICE };
 /** 효과마다의 색 */
 const TINT: Record<string, string> = { fire: 'var(--fire)', ice: 'var(--steel)', star: 'var(--glow)', guard: 'var(--steel)', heal: 'var(--leafy)', thud: 'var(--bone)', shatter: 'var(--fire)' };
 /** 적마다의 공격 갈래: 물기, 할퀴기, 칼, 내려치기, 쏘기, 떼의 침, 돌진. 적지 않은 적은 할퀸다 */
@@ -252,6 +255,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (!v || gone()) return;
     vfx = v;
     show = scenes(v, () => ({ W: app.clientWidth, H: app.clientHeight, floor: field.clientHeight }), sea);
+    show.guest.lend(props);
     if (sea) show.deep.heavier(R.press()!.now / 100);
     v.size(app.clientWidth, app.clientHeight);
     if (!manor && !dune && !heat && !nest) return top.prepend(v.canvas);
@@ -286,6 +290,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   };
   const skillsOf = (id: string) => commandsOf(R, id);
   const four = isFour(R);
+  /** 랜드마크의 손님이 함께 있는 판. 없으면 아래의 것은 아무것도 만들지 않는다 */
+  const guestly = party.some((h) => isGuest(h.id));
   /** 함께 간 둘의 열린 필살기. 없으면 화면은 아무것도 달라지지 않는다 */
   const duo = R.rules.pair && party.length === 3 ? R.rules.pair : undefined;
   const duoReady = () => !!duo && R.canUse(duo.id);
@@ -899,6 +905,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (manor) foes.forEach((b, i) => $('.hp > em', lordly(i) ? screen : b).insertAdjacentHTML('beforebegin', `<span class="vl-sip">${ink('bar', i + 2)}<b></b></span>`));
   if (heat) $$('.hp > em').forEach((el, i) => el.insertAdjacentHTML('beforebegin', `<span class="vc-loss">${ink('bar', i % 2)}<b></b></span>`));
   const energy = $('.en');
+  /** 종탑, 우물, 과녁, 다른 모습의 얼굴(guestMarks.ts) */
+  const marks = guestly ? guestMarks(R, mates, foes) : null;
   const pack = $('.list');
   const rows = $('.rows', pack);
   const field = $('.field');
@@ -1025,6 +1033,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       flag(b, 'acted', h.acted);
       flag(b, 'may', pending && mayTake(h.id));
       flag(b, 'to', pending?.at === h.id);
+      if (guestly) flag(b, 'gs-spent', pending && !pending.item && !!R.skill(pending.id).again && h.acted && h.hp > 0 && h.id !== R.skill(pending.id).who);
       const g = four ? gaugeOf(R, h.id) : null;
       if (g === null) return;
       const v = String(h.hp > 0 ? g : 0);
@@ -1076,7 +1085,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const fork = R.forkOf(id);
       const named = fork?.name ?? k.name;
       if (four) b.setAttribute('aria-label', named);
-      set($('.c', b), `${icon(id)}${fork ? signOf(fork.sign!, fork.fine) : ''}<b>${four ? named : COMMANDS[i]}<span class="cost" aria-label="기력 ${k.cost}">${ink('tick').repeat(k.cost - (hero(cur).bound ? 1 : 0) - mired)}${hero(cur).bound ? ink('tick', 0, '--c:#f2fbff', 'more') : ''}${ink('tick', 0, '--c:#ecd29a', 'more bn-tick').repeat(mired)}</span></b>${four ? '' : `<small>${named}</small>`}<span class="v">${v.main}${rest && `<span class="r">${rest}</span>`}</span>`);
+      set($('.c', b), `${icon(id)}${k.mirror ? `<span class="gs-seen">${markOf(`${k.mirror}${R.fight!.fx?.[k.who]?.facet ? 'd' : ''}`)}</span>` : ''}${fork ? signOf(fork.sign!, fork.fine) : ''}<b>${four ? named : COMMANDS[i]}<span class="cost" aria-label="기력 ${k.cost}">${ink('tick').repeat(Math.max(0, k.cost - (hero(cur).bound ? 1 : 0) - mired))}${hero(cur).bound ? ink('tick', 0, '--c:#f2fbff', 'more') : ''}${ink('tick', 0, '--c:#ecd29a', 'more bn-tick').repeat(mired)}</span></b>${four ? '' : `<small>${named}</small>`}<span class="v">${v.main}${rest && `<span class="r">${rest}</span>`}</span>`);
       flag(b, 'no', !can);
       b.setAttribute('aria-disabled', String(!can));
       if (court) flag(b, 'jd-marks', mark1?.who && mark1.who !== R.brand()!.next);
@@ -1199,6 +1208,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (four) vowed.set(b, vowsOf(R, h.id));
       worn(b, h.shield, h.boost, h.poison ?? 0, f.cover === h.id, h.wet ?? 0);
     });
+    marks?.sync();
     spikes();
     if (prism) badges();
     if (!sky && !prism && !storm && !star && !caves && !sea && !court && !manor && !dune && !heat && !nest) return;
@@ -2037,6 +2047,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (i) a.onfinish = a.oncancel = () => e.remove();
     });
   }
+  /** 랜드마크의 손님의 물건: 붓 그림을 놓고 움직임(transform, opacity)만 준다 */
+  const props: GuestHost = {
+    prop(what, color, { x, y, w, wait: late = 0, cut: top0 = 0, back }, ms, steps) {
+      if (hurry || gone()) return;
+      const p = maskAt(Art.guestProps.indexOf(what), 4, 4);
+      const clip = top0 ? `;clip-path:inset(${(top0 * 100).toFixed(1)}% 0 0 0)` : '';
+      const e = put(`${top0 ? '' : `<i class="gs-prop back" style="${p}"></i>`}<i class="gs-prop" style="${p}${clip};background:${color}"></i>`, x, y, w, w);
+      if (back) foes[0].before(e);
+      fleeting(e, e.animate(steps.map(([offset, dx, dy, scale, turn, opacity, wide = 1]) => ({ offset, transform: `translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(${scale * wide}, ${scale})`, opacity, easing: 'cubic-bezier(.4,0,.5,1)' })), { duration: ms, delay: late, fill: 'backwards' }));
+    },
+  };
   let pops = 0;
   /** 먹 얼룩 위로 내려찍히는 숫자. size는 글씨 크기 */
   function pop(at: Element | null, text: string | number, cls = '', size = 44, ms = 620) {
@@ -3064,6 +3085,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     let fork: ForkOf | undefined;
     let hits = 0;
     let all = 0;
+    /** 앞 사람의 기술을 되비추는 중 */
+    let glassy = false;
+    /** 큰 종이나 포탄이 때리는 중: 기술의 터짐이 아니다 */
+    let falling: 'toll' | 'shell' | null = null;
+    let fallen = 0;
     /** 우리에게 하는 기술의 장면이 이미 나왔다(보호막, 회복의 작은 효과를 겹치지 않는다) */
     let helped = false;
     let swung: { i: number; big: boolean; all: boolean; n: number; of: number; again?: boolean; seal?: boolean; drink?: boolean; early?: boolean } | null = null;
@@ -3100,14 +3126,22 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         case 'use':
           tuck(false);
           hits = 0;
-          id = likeOf(e.id);
+          falling = null;
           {
+            // 되비추는 기술이면 비친 기술의 장면을, 모습이 바뀌는 기술이면 바뀌기 전 모습의 장면을 쓴다
+            const seen = ev[at + 1];
+            const turned = guestly ? ev.find((x) => x.e === 'form' && x.who === e.who) : undefined;
+            glassy = seen?.e === 'mirror';
+            id = seen?.e === 'mirror' ? likeOf(seen.id, !!R.fight!.fx?.[e.who]?.facet) : likeOf(e.id, turned?.e === 'form' && !turned.n);
             const g = R.forkOf(e.id);
             fork = g && { id: g.fork!, sign: g.sign!, fine: !!g.fine };
           }
           how = FX[id] ?? null;
           heavy = !!R.skill(e.id).big || !!R.skill(e.id).special;
-          all = ev.filter((x) => x.e === 'foeHit').length;
+          {
+            const toll = ev.findIndex((x) => x.e === 'toll');
+            all = ev.filter((x, n) => x.e === 'foeHit' && (toll < 0 || n < toll)).length;
+          }
           doer = e.who;
           redraws = !!R.skill(e.id).trace && all > R.skill(e.id).hits;
           if (redraws) all--;
@@ -3128,16 +3162,20 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const to = stage();
             if (!to) break;
             vfx?.free();
-            const at = [...new Set(ev.flatMap((x) => (x.e === 'foeHit' ? [x.i] : [])))];
+            const at = [...new Set(ev.filter((x) => x.e === 'foeHit').slice(0, all + (redraws ? 1 : 0)).flatMap((x) => (x.e === 'foeHit' ? [x.i] : [])))];
             const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' ? [x.who] : [])))];
             if (heavy) spotlight(at.map((i) => foes[i]), 1250);
+            if (guestly) to.by({ who: e.who, all: party.map((p) => mateBox(p.id)), hits: all });
+            if (glassy) to.guest.paned(mateBox(e.who));
+            const seen = glassy ? (all ? at.map(artBox) : whom.map(mateBox)) : [];
+            const axis = seen.length ? seen.reduce((n, b) => n + b.x, 0) / seen.length : null;
             if (duet) to.together({ two: [mateBox(duet[0]), mateBox(duet[1])], all: party.map((p) => mateBox(p.id)), hits: R.skill(id).hits });
             if (nest && (id === 'cut' || id === 'flurry')) to.lair.drawSword(mateBox(e.who), artBox(at[0]), id === 'flurry');
-            else to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox), fork);
+            else to.reflect(axis, () => to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox), glassy ? undefined : fork));
             await wait(CAST[id] ?? 120);
             if (all) break;
             helped = true;
-            stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox), fork);
+            stage()?.reflect(axis, () => stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox), glassy ? undefined : fork));
             if (heavy) quake('mid');
             await wait(70);
           }
@@ -3156,13 +3194,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           break;
         case 'foeHit':
           // 적의 차례에 우리가 때린 것: 적이 움직인 뒤면 반격이고, 그 앞이면 부른 것이다
-          if (four && theirs && !rung && ev[at - 1]?.e !== 'gear') {
+          if (falling === 'shell') {
+            // 다음 포탄은 앞의 것이 터지는 사이에 이미 떨어지고 있다
+            stage()?.guest.shell(artBox(e.i), fallen, 170);
+            await wait(170);
+          } else if (four && theirs && !rung && ev[at - 1]?.e !== 'gear') {
             brisk(e.by, swung ? 'counter' : 'summon');
             await wait(110);
           }
           {
             const to = stage();
-            const lastOne = hits === all - 1;
+            const lastOne = !falling && hits === all - 1;
             const redrawn = redraws && hits === all;
             if (redrawn) {
               brisk(e.by, 'trace');
@@ -3170,21 +3212,23 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             }
             /** 크게 들어갔다: 큰 기술의 마지막, 적의 체력의 4분의 1 넘게 */
             const deep = e.n >= max(e.i) * 0.25;
-            const tier: Tier = duet && id === PAIR_SOFT ? 'small' : redrawn ? 'mid' : !lastOne ? 'small' : heavy ? 'big' : 'mid';
+            const tier: Tier = falling ? 'mid' : duet && id === PAIR_SOFT ? 'small' : redrawn ? 'mid' : !lastOne ? 'small' : heavy ? 'big' : 'mid';
             const box = artBox(e.i);
             const veiled = foe!.classList.contains('veiled');
             const cut = e.cut || veiled;
             const next = ev[at + 1]?.e;
-            if (to && redrawn) to.retraced(box);
+            if (to && falling) falling === 'toll' ? to.guest.toll(box) : to.guest.burst(box, fallen);
+            else if (to && redrawn) to.retraced(box);
             else if (to && nest && (id === 'cut' || id === 'flurry')) {
               to.lair.slash(box, hits, id === 'flurry' && lastOne);
               if (fork && !theirs) to.signed(id, box, hits, lastOne, fork);
             }
-            else if (to) to.hit(id, box, hits, lastOne, tier, theirs ? undefined : fork);
+            else if (to) to.reflect(glassy ? box.x : null, () => to.hit(id, box, hits, lastOne, tier, theirs || glassy ? undefined : fork));
             else if (how === 'slash') {
               if (!hurry) slash(spot!, hits, heavy);
             } else fx(spot, how ?? 'thud');
-            hits++;
+            if (falling) fallen++;
+            else hits++;
             if (veiled) {
               to?.rippled(box);
               if (!hurry) play1('trip_hit');
@@ -3254,7 +3298,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
               if (e.n) to?.echoing.flaked(box, deep || heavy);
             }
             // 떨어지거나 깨지는 것은 맞은 순간에 이어진다
-            await wait(next === 'fall' || next === 'crack' || next === 'glow' ? 40 : to ? (lastOne ? (heavy ? 70 : 110) : (GAP[id] ?? 110)) : hits > 1 ? 85 : 130);
+            await wait(next === 'fall' || next === 'crack' || next === 'glow' ? 40 : falling ? (falling === 'toll' ? 60 : 30) : to ? (lastOne ? (heavy ? 70 : 110) : (GAP[id] ?? 110)) : hits > 1 ? 85 : 130);
           }
           break;
         case 'air':
@@ -4153,6 +4197,75 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           else pop(spot, '휘청', 'word', 34);
           await wait(180);
           break;
+        case 'mirror':
+          break;
+        case 'bell': {
+          const tower = marks?.bell(e.who, e.n);
+          if (tower) timed(tower, e.n ? [{ transform: 'rotate(-5deg) scale(1.16)' }, { transform: 'rotate(4deg) scale(1.08)', offset: 0.4 }, STILL] : [{ transform: 'translateY(-22px) scale(1.3)', opacity: 0 }, { transform: 'translateY(2px)', opacity: 1, offset: 0.5 }, STILL], 300);
+          if (tower && e.n) stage()?.guest.chimed(boxOf(tower));
+          if (e.n) cue(`trip_star_${Math.min(3, e.n)}`);
+          await wait(e.n === 5 ? 200 : 60);
+          break;
+        }
+        case 'toll': {
+          falling = 'toll';
+          fallen = 0;
+          const struck = ev.slice(at + 1).flatMap((x) => (x.e === 'foeHit' ? [x.i] : []));
+          if (struck.length) stage()?.guest.tolled([...new Set(struck)].map(artBox));
+          cue('trip_ring');
+          await wait(260);
+          quake('mid');
+          marks?.bell(e.who, 0);
+          break;
+        }
+        case 'encore':
+          marks?.again(e.who, true);
+          who!.classList.remove('acted');
+          cue('trip_glow');
+          timed(who, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.9)', offset: 0.3 }, { filter: 'brightness(1)' }], 460);
+          await wait(220);
+          break;
+        case 'aim': {
+          const ring = marks?.aim(e.i, e.n);
+          if (ring) timed(ring, [{ scale: '1.7', opacity: 0 }, { scale: '.94', opacity: 1, offset: 0.6 }, { scale: '1', opacity: 1 }], 300);
+          cue('trip_sign');
+          await wait(120);
+          break;
+        }
+        case 'round': {
+          const dot = marks?.aim(e.i, e.n)?.querySelectorAll('.gs-dots > i')[e.n - 1];
+          timed(dot, [{ transform: 'scale(2.6)' }, { transform: 'scale(.9)', offset: 0.6 }, STILL], 260);
+          break;
+        }
+        case 'shell':
+          falling = 'shell';
+          fallen = 0;
+          cue('trip_swoop');
+          if (e.n) await wait(120);
+          break;
+        case 'well': {
+          const basin = marks?.well(e.who, e.n);
+          if (!basin) break;
+          const from = boxOf(basin);
+          if (e.n === 3) {
+            timed(basin, [{ transform: 'translateY(16px) scale(.5)', opacity: 0 }, { transform: 'translateY(-3px) scale(1.1)', opacity: 1, offset: 0.6 }, STILL], 340);
+            await wait(80);
+            break;
+          }
+          cue('trip_drop');
+          stage()?.guest.splashed(from, R.up().map((h) => mateBox(h.id)));
+          stage()?.guest.filled(from, boxOf(energy));
+          pop(energy, '+1', 'gold', 30);
+          await wait(260);
+          break;
+        }
+        case 'form':
+          stage()?.guest.winged(mateBox(e.who), !!e.n);
+          cue('trip_wing');
+          await wait(130);
+          marks?.form(e.who, !!e.n);
+          await wait(110);
+          break;
         case 'mark':
           stage()?.marked(artBox(e.i));
           break;
@@ -4176,6 +4289,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           anim(who, [{ transform: 'translateY(12px)' }, { transform: 'translate(4px, -26px) rotate(3deg) scale(1.05)', offset: 0.45 }, STILL], CLIMB_MS);
           break;
         case 'turn':
+          falling = null;
+          marks?.aim(-1, 0);
           drawSand(true);
           rung = null;
           // 돌아가는 박쥐와 걷히는 천이 다 지나간 뒤에 앞으로 나온다. 우리가 먼저 움직이면 그때 나온다(use)

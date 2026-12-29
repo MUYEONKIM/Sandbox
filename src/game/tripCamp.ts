@@ -71,8 +71,8 @@ const PLACES = [
   { x: 57, y: 42, face: '+y' },
 ] as const;
 const COMPANIONS = ['barista', 'smith', 'doctor', 'explorer', 'stargazer', 'chef'];
-/** 함께 떠난 적이 있으면 서는 사람들: 여섯과, 그림이 있는 지역 동료 */
-const KNOWN = [...COMPANIONS, ...TRIP_ART.folk.filter((id) => !TRIP_ART.undrawn.includes(id))];
+/** 함께 떠난 적이 있으면 서는 사람들: 여섯과, 그림이 있는 지역 동료와 손님 */
+const KNOWN = [...COMPANIONS, ...[...TRIP_ART.folk, ...TRIP_ART.guests].filter((id) => !TRIP_ART.undrawn.includes(id))];
 
 const campMap: PlaySpot = { id: 'trip-map', kind: 'trip', name: '', cells: [[57, 43], [58, 43], [57, 44], [58, 44]], stand: [58, 45] };
 

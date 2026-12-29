@@ -574,6 +574,13 @@ const NAMES = [
   'npc/glassblower',
   'npc/gatekeeper',
   'npc/namekeeper',
+  // 랜드마크의 손님(2026-12-29, game/landmarkGuests/). 보일 때 그 사람 것만 읽는다.
+  'npc/visitor_01',
+  'npc/visitor_02',
+  'npc/visitor_03',
+  'npc/visitor_04',
+  'npc/visitor_05',
+  'npc/visitor_06',
   // 펫(2026-11-28, 디자인 세션 12 art-source/pets/out/final·faces, 공유 노트 pets.md): 게임 안 8종 × 18칸(34 × 32, 2026-11-28 7-2에서 갈색 강아지 줄을 더함), 효과(손·하트·밥그릇·공·반짝이),
   // 다른 사람 펫 머리 위 기분 얼굴(도트 40px 시트를 처음 쓸 때 16px로 줄임). 상태 창 얼굴·방석·발바닥·간식 그림은 CSS가 주소로 읽는다(src/ui/petPanel.ts).
   'pets/pets',
