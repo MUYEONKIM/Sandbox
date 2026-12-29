@@ -1142,7 +1142,8 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       }
       const flat = !c.dx && !c.dy;
       // 눈이 깊은 맵은 흰 바닥이 더 밝아질 자리가 없어, 단마다의 밝기를 바닥 무늬가 이미 담고 있다(workGround.ts snowfield).
-      const light = deep ? 1 : 1 + c.level * LEVEL_LIGHT;
+      // 도시 맵의 눈은 두 단까지만 밝힌다. 전망대처럼 높은 곳에서 무늬가 뭉개진다.
+      const light = deep ? 1 : 1 + (field && snow && look?.street ? Math.min(c.level, 2) : c.level) * LEVEL_LIGHT;
       // 비탈 면이 바라보는 쪽(내려가는 쪽)에 따라 밝기가 조금 다르다.
       const tilt = flat ? 1 : c.dy < 0 ? 0.96 : c.dx < 0 ? 0.82 : 0.95;
       const water = c.water ? stream : null;
