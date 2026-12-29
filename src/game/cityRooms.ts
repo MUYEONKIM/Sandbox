@@ -195,6 +195,7 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.walls?.some(([, kind]) => kind === 'dragon')) names.add('city/lm-dragon');
     if (room.windowRow !== undefined) names.add('city/lm-views');
     if (room.look === 'cabin') names.add('city/lm-hull');
+    if (room.look === 'parkTower') names.add('city/bf-view');
     if (room.look === 'balcony') names.add('city/lm-islands');
     if (room.out?.sheet) names.add(room.out.sheet);
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
