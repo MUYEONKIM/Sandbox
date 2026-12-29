@@ -1,7 +1,7 @@
 import { PLAINS_SIZE } from '../config';
 import type { SpriteName } from '../art/sprites';
 import type { BlockId } from '../blocks';
-import { XMAS } from './xmasFlag';
+import { SNOW, XMAS } from './season';
 
 /**
  * 시작마을 B2 배치(2026-12-12, 사용자 "마을을 다시 예쁘게 꾸며줘", ChatGPT와 짠 안에서 사용자가 "안 B"·"B2로 만들기"를 고름).
@@ -41,29 +41,29 @@ const MAP_ROWS = [
   'BBBBBBBBBBBF===FRRRRRRRR==oBBBRRRoRMM==MMMMMMMoo===========MMMMM', // 12
   'BBBBBBBBBBBF===FFRRRRRRR==oBBBRRRRMMM==MMMMMMM=o===o=MMMMMMMMMMM', // 13
   'BBBBBBBBBBBF===FFFRRRRRR==oBBBRRRoMMM==MMMMMMM=o===ooMMMMMMMMMMM', // 14
-  'BBBBBBBBBBB====FoBBBCCCC==oooCCoooMMM==MMMMMMMoo===o=MoMMMMMoMoM', // 15
-  'BBBBBBBBBBB====FFBBBCCCC==ooooooooMMM==MMMMMMM=o===o=MMMMMMMMMMM', // 16
-  'BBBBBBBBBBB====FoBBBCo============oMM==MMMBBBMM====ooMMMMMMMMMMM', // 17
-  'BBBBBBBBBBBo=====================o=MM==MMMBBBMM====o=MMMMMMMMMMM', // 18
-  'BBBBBBBBBBBF==================ooo==MM==MMMBBBMM======MMMMMMMMMMM', // 19
-  'BBBBBBBBBBBo===FFFCCC==============================MoMMMMMMMMMMM', // 20
-  'BBBBBBBBBBBF===FFFCooo====****==o==================MoooMooMMMMMM', // 21
-  'ooTTooTTTFFF===FFFCCC=====****==o==MMMMMMMMM=======MooMMMoMMMMMM', // 22
+  'BBBBBBBBBBB====FoBBBCCCC==oooCCoooMMM==MMMMMMMoo===o=MoMMMMMMMMM', // 15
+  'BBBBBBBBBBB====FFBBBCCCC==ooooooooMMM==MMMMMMM=o===o=MMMBBBBBBBM', // 16
+  'BBBBBBBBBBB====FoBBBCo============oMM==MMMBBBMM====ooMMMBBBBBBBM', // 17
+  'BBBBBBBBBBBo=====================o=MM==MMMBBBMM====o=MoMBBBBBBBM', // 18
+  'BBBBBBBBBBBF==================ooo==MM==MMMBBBMM======MMoBBBBBBBM', // 19
+  'BBBBBBBBBBBo===FFFCCC==============================MoMoMBBBBBBBM', // 20
+  'BBBBBBBBBBBF===FFFCooo====****==o==================MoooMooMMMMoM', // 21
+  'ooTTooTTTFFF===FFFCCC=====****==o==MMMMMMMMM=======MooMMMoMMMMMo', // 22
   'TToTToTTTTFF====FFCCC=====****=====MMMMMMMMM=======MoBBBooMMMMMM', // 23
   'TTTTTTTTTTTF===FFFCCC=====****==o=oMMMBBBBBB=======MoBBBooMMMMMM', // 24
   'TBBBBTTTTTTT===FFFCCC===========o==MoMBBBBBB=======MoBBBooMMMMMM', // 25
   'TBBBB==========WWWWCC==@===========MMMBBBBBB====================', // 26
   'TBBBB==========WoWWCC=======oo=====PMMBBBBBB===================1', // 27
-  'TBBBB==========WWWWCC==============PoMBBBBBB===================g', // 28
+  'TBBBB==========WWWWCC==============PoMBBBBBB==============o====g', // 28
   'TTTTTTTT==WWWWWWWWWCC============o=PPPBBBBBB=======PPPPPPPPPPPPP', // 29
-  'ToTTBBBB==WWWWWWoWWCC============ooPPPBBBBBB=======PPPPPPPPPPPPP', // 30
-  'TooTBBBB==WWWWWWWWWCCCCC==ooooooooCPPPBBBBBB=======PPPPPPPPPPPPo', // 31
-  'TTTTBBBB==WWWWWWWWWCCCCG==ooooooPoPPPPPooPoPPPPP===PPPoPPoPPoPPP', // 32
-  'TTTWBBBB==WWWWWWoWWWCCGG==ooooooPPoPPPPPPPPPPPPP===PPPPPPPPPPPPP', // 33
-  'TTWWWWWWWWoWWWWWWWWWWGGG==ooooooGPPPPPPPPPPPPPPP===PPPPPPPPPPPPP', // 34
+  'ToTTBBBB==WWWWWWoWWCC============ooPPPBBBBBB=======PPPPPPPPPPPPo', // 30
+  'TooTBBBB==WWWWWWWWWCCCCC==ooooooooCPPPBBBBBB=======PPPPPPPPPPPPB', // 31
+  'TTTTBBBB==WWWWWWWWWCCCCG==ooooooPoPPPPPooPoPPPPP===PPPoPPoPPoPPB', // 32
+  'TTTWBBBB==WWWWWWoWWWCCGG==ooooooPPoPPPPPPPPPPPPP===PPPPPPPPPPPPB', // 33
+  'TTWWWWWWWWoWWWWWWWWWWGGG==ooooooGPPPPPPPPPPPPPPP===PPPPPPPPPPPPB', // 34
   'TooWWWWWWWoWWWWWWWWWWGGG==ooooooGGPoPPPPPPPPPPPP===PPPPPPoPPPPPo', // 35
   'WWWWWWWWWWoWWWWWWWWBBBGG==ooooooGGGPPBBBBPPPPPPP===PPPPPPPPPPPPP', // 36
-  'WoooooooWWoWWWWWWWoBBBGG=======GGGGGPBBBBooPPPPP===PPPoPooPPPPPP', // 37
+  'WoooooooWWoWWWWWWWoBBBGG=======GGGGGPBBBBooPPPPP===PPPoPooPPPPPo', // 37
   'WWWWWoWW==WWWWWWWWWBBBGG=======GGGGGGBBBB==========PPPPPooPoPPPP', // 38
   '==========================GGGGGGGGGGGBBBBo=========oPPPPPPPPPPPo', // 39
   'g=========================GGGGGGGGGGGGGPPPPPPPPP===PPPPPoPPPPPPP', // 40
@@ -199,6 +199,7 @@ export function townCell(x: number, y: number): string | null {
  * 2026-12-25 쉼터 다듬기: 우물을 (15, 5)로, 다듬은 나무 둘을 (17, 4), (24, 4)로 옮기고 등 (18, 7), 디딤 바닥 넷 (20..21, 6..7), 벤치 둘의 앞 칸 (18, 6), (23, 6)을 더했다(손으로 고침, 금지 1406칸).
  * 서버 판은 SQL 20261229410000_new_map_h_polish.sql.
  * 2026-12-26 이정표 기둥 다섯과 길 끝 표지 열두 칸(waySigns.ts)을 더했다(손으로 고침, 금지 1416칸). 서버 판은 SQL 20270107100000_way_signs.sql.
+ * 2026-12-29 농장 거리의 축사와 과수원 문을 더했다(금지 1477칸). 서버 판 셋은 SQL 20270310100002_yard_town.sql.
  */
 const RESERVED_ROWS = [
   '0000111111110000000000011100000000000000000000011111100000000100', // 0
@@ -216,29 +217,29 @@ const RESERVED_ROWS = [
   '1111111111100000000011100011111111000011100000110001111100000000', // 12
   '1111111111100000000011100011111111000011100000010001111000000000', // 13
   '1111111111101000000000000011111111000011100000010001111000000000', // 14
-  '1111111111111100111100000011100111000000000000110001001000001010', // 15
-  '1111111111111111111100000011111111000000000000110001000000000000', // 16
-  '1111111111111111111101000000000000100000001111111001100000000000', // 17
-  '1111111111111111111100000000000001000000001111111001000000000000', // 18
-  '1111111111100000111110000000011111000000001111111000000000000000', // 19
-  '1111111111110000011100000000000000000000000000100000100000000000', // 20
-  '1111111111100011111111100011111110000000000111000000111011000000', // 21
-  '1100110000000011100000000011110110000000001111110001110001000000', // 22
-  '0010010000000011100000000011111000000000001111110000111111000000', // 23
+  '1111111111111100111100000011100111000000000000110001001000000000', // 15
+  '1111111111111111111100000011111111000000000000110001000011111110', // 16
+  '1111111111111111111101000000000000100000001111111001100011111110', // 17
+  '1111111111111111111100000000000001000000001111111001001011111110', // 18
+  '1111111111100000111110000000011111000000001111111000000111111110', // 19
+  '1111111111110000011100000000000000000000000000100000101011111110', // 20
+  '1111111111100011111111100011111110000000000111000000111011111010', // 21
+  '1100110000000011100000000011110110000000001111110001110001111001', // 22
+  '0010010000000011100000000011111000000000001111110000111111111000', // 23
   '0001111100000011100000000111111110100011111111110000111111000000', // 24
   '0111111100000011100000111001100110001011111111110000111111111111', // 25
   '0111111111100011100000111000110000000011111111110000011101111111', // 26
   '0111111111100000100000111000110000000011111111110000111111111111', // 27
-  '0111111111100000000000000000000000001011111111110000011100001111', // 28
+  '0111111111100000000000000000000000001011111111110000011100101111', // 28
   '0000000000000000000000000000000001000011111111110000011100001111', // 29
-  '0100111100000000100000010000000001100011111111110000000000000000', // 30
-  '1110111100000000000000000011111111000011111111110000000000000001', // 31
-  '1100111100000000000000000011111101000001101111110000001001001000', // 32
-  '1101111100000000100000000011111100100000000011100000000000000000', // 33
-  '1000111000100000000000000011111100000000000011100000000000000000', // 34
+  '0100111100000000100000010000000001100011111111110000000000000001', // 30
+  '1110111100000000000000000011111111000011111111110000000000000111', // 31
+  '1100111100000000000000000011111101000001101111110000001001001111', // 32
+  '1101111100000000100000000011111100100000000011100000000000000111', // 33
+  '1000111000100000000000000011111100000000000011100000000000000111', // 34
   '0111111100100000000000010011111100010000000000000000000001000001', // 35
   '0000111000100000000111111111111100000111101000000000000001000000', // 36
-  '0111111100100000001111111101110000000111111111100000001111000000', // 37
+  '0111111100100000001111111101110000000111111111100000001111000001', // 37
   '1000010000100000000111111111111000000111111111100000000011110000', // 38
   '1111010000000000000000010001110000000111111111100001000010000001', // 39
   '1111000000000000000000000001110000000000001000000000000010000000', // 40
@@ -273,7 +274,7 @@ export function isTownReserved(x: number, y: number) {
   return RESERVED_ROWS[y].charCodeAt(x) === 49;
 }
 
-/** 블록 금지 칸 목록(1472칸, map.ts가 씀) */
+/** 블록 금지 칸 목록(map.ts가 씀) */
 export const TOWN_RESERVED: readonly { x: number; y: number }[] = (() => {
   const out: { x: number; y: number }[] = [];
   for (let y = 0; y < PLAINS_SIZE; y++) for (let x = 0; x < PLAINS_SIZE; x++) if (isTownReserved(x, y)) out.push({ x, y });
@@ -294,6 +295,7 @@ export const TOWN_RESERVED: readonly { x: number; y: number }[] = (() => {
  * 2026-12-25 쉼터 다듬기: 우물과 다듬은 나무 둘을 옮기고 등 하나와 디딤 바닥 넷을 더했다(조각 323개, 칸 352개).
  * 2026-12-25 번화가로 옮기기: 거래소 36칸과 성형외과 16칸의 '#'을 풀고 분수 마당(분수 9칸은 '#'), 화원 뜰, 주점 앞 조각을 더했다(SQL 20261230100000).
  * 2026-12-26 이정표 기둥 다섯과 길 끝 표지 열두 칸은 지울 수 없는 '#'이다(SQL 20270107100000).
+ * 2026-12-29 축사 35칸, 과수원 문 4칸, 갈림목 이정표 한 칸은 지울 수 없는 '#'이다(SQL 20270310100002).
  */
 const DECOR_ROWS = [
   '0000####000000000000000000000000000000000000000#00#0#00000000a00', // 0
@@ -311,29 +313,29 @@ const DECOR_ROWS = [
   '###########000000000000000a###000A000000000000ad0000000000000000', // 12
   '###########000000000000000a###00000000000000000a000a000000000000', // 13
   '###########000000000000000a###000A0000000000000d000dA00000000000', // 14
-  '###########00000a###000000aaa00Aaa000000000000aa000a00a00000a0a0', // 15
-  '###########000000###000000aaaaaaaa0000000000000d000d000000000000', // 16
-  '###########00000A###0a000000000000a0000000###000000aa00000000000', // 17
-  '###########a000000000000000000000a00000000###000000d000000000000', // 18
-  '###########0000000000000000000aaa000000000###0000000000000000000', // 19
-  '###########a0000000000000000000000000000000000000000a00000000000', // 20
-  '###########00000000Aaa0000####00a0000000000000000000aaa0aa000000', // 21
-  'aa00aa000000000#0000000000####00a000000000000000000#aa000a000000', // 22
+  '###########00000a###000000aaa00Aaa000000000000aa000a00a000000000', // 15
+  '###########000000###000000aaaaaaaa0000000000000d000d0000#######0', // 16
+  '###########00000A###0a000000000000a0000000###000000aa000#######0', // 17
+  '###########a000000000000000000000a00000000###000000d00a0#######0', // 18
+  '###########0000000000000000000aaa000000000###0000000000a#######0', // 19
+  '###########a0000000000000000000000000000000000000000a0a0#######0', // 20
+  '###########00000000Aaa0000####00a0000000000000000000aaa0aa0000a0', // 21
+  'aa00aa000000000#0000000000####00a000000000000000000#aa000a00000a', // 22
   '00a00a00000000000000000000####00000000000000#0000000a###aa000000', // 23
   '00000000000000000000000000####00a0a000######0#000000a###aa000000', // 24
   '0####000000000000000000000000000a000a0######00000000a###aA00000#', // 25
   '0#####00000000000000000000000000000000######00000000000000000000', // 26
   '0####00000000000a00000000000aa00000000######0000000000000000000#', // 27
-  '0####0000000000000000000000000000000a0######00000000000000000000', // 28
+  '0####0000000000000000000000000000000a0######00000000000000#00000', // 28
   '000000000000000000000000000000000a0000#######000000000000000000#', // 29
-  '0a00####00000000a000000#000000000aa000######0#000000000000000000', // 30
-  '#aa0####000000000000000000aaaaaaaa0000######0000000000000000000a', // 31
-  '##00####000000000000000000a###aa0a00000ab0a00000000000a00a00a000', // 32
-  '##00####00000000a000000000a###Aa00a00000000000000000000000000000', // 33
-  '#000000000a000000000000000a###aa00000000000000000000000000000000', // 34
+  '0a00####00000000a000000#000000000aa000######0#00000000000000000a', // 30
+  '#aa0####000000000000000000aaaaaaaa0000######0000000000000000000#', // 31
+  '##00####000000000000000000a###aa0a00000ab0a00000000000a00a00a00#', // 32
+  '##00####00000000a000000000a###Aa00a0000000000000000000000000000#', // 33
+  '#000000000a000000000000000a###aa0000000000000000000000000000000#', // 34
   '0ab0000000a000000000000000aaAaaa000a000000000000000000000a00000a', // 35
   '0000000000a00000000###0000aaaaaa00000####00000000000000000000000', // 36
-  '0abaBAAa00a0000000a###000000000000000####aa00000000000a0ab000000', // 37
+  '0abaBAAa00a0000000a###000000000000000####aa00000000000a0ab00000a', // 37
   '#0000#0000#00000000###000000000000000####000000000000000de0a0000', // 38
   '0000000000000000000000000000000000000####a000000000a00000000000a', // 39
   '00000000000000000000000000000000000000000000000000000000a0000000', // 40
@@ -397,19 +399,19 @@ const FLOOR_ROWS = [
   'ggggggggggggTTTTTTTTTPPPPPPPPPPPPPPggTTggggggdgSSSSSSggggggggggg', // 18
   'ggggggggggggTTTTTTTTTPPPPPPPPPPPPPPggTTggggggdgSSSSSSggggggggggg', // 19
   'ggggggggggggTTTggggggPPPPPPPPPPPPPPSSSSSSSSSSSSSSSSggggggggggggg', // 20
-  'ggggggggggggTTTggggggPPPPPPPPPPPPPPSSSSSSSSSSSSSSSSggggggggggggg', // 21
-  'ggggggggggggTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggggggggg', // 22
-  'ggggggggggggTTTTgggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggggggggg', // 23
-  'ggggggggggggTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggggggggg', // 24
-  'ggggggggggggTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggggggggg', // 25
+  'ggggggggggggTTTggggggPPPPPPPPPPPPPPSSSSSSSSSSSSSSSSgggggggdddggg', // 21
+  'ggggggggggggTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSgggggggdddggg', // 22
+  'ggggggggggggTTTTgggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggggddggg', // 23
+  'ggggggggggggTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggggddggg', // 24
+  'ggggggggggggTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggggddggg', // 25
   'gggggTTTTTTTTTTggggggPPPPPPPPPPPPPPgggggggggmSSSSSSSSSSSSSSSSSSS', // 26
   'gggggTTTTTTTTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSSSSSSSSSSSSSS', // 27
   'gggggTTTTTTTTTTggggggPPPPPPPPPPPPPPgggggggggSSSSSSSSSSSSSSSSSSSS', // 28
   'ggggggggTTgggggggggggPPPPPPPPPPPPPPgggggggggSSSSSSSggggggddggggg', // 29
   'ggggggggTTgggggggggggPPPPPPPPPPPPPPgggggggggSSSSSSSgdddddddddddg', // 30
   'ggggggggTTggggggggggggggTTggggggggggggggggggSSSSSSSgdddddddddddg', // 31
-  'gdddggggTTggggggggggggggTTgggggggfffggggggggggggSSSgddgggggggddg', // 32
-  'gdddggggTTggggggggggggggTTgggggggfffggggggggggggSSSgddgfffffgddg', // 33
+  'gdddggggTTggggggggggggggTTgggggggfffggggggggggggSSSgddgggggggddd', // 32
+  'gdddggggTTggggggggggggggTTgggggggfffggggggggggggSSSgddgfffffgddd', // 33
   'gddddddddddgggggggggggggTTgggggggfffggggggggggggSSSgddgggggggddg', // 34
   'gddddddddddgggggggggggggTTgggggggfffggggggggggggSSSgddgggggggddg', // 35
   'gddddddddddgggggggfgggggTTggggggggggggggggggggggSSSgddgggggggddg', // 36
@@ -481,6 +483,8 @@ export function townZoneOf(x: number, y: number): TownZoneId | null {
  */
 type RawProp = readonly [id: string, x: number, y: number, w: number, d: number, season?: 's' | 'a'];
 const RAW_PROPS: readonly RawProp[] = [
+  // 축사 앞마당(2026-12-29): 건초
+  ['HY', 54, 18, 1, 1], ['HY', 55, 19, 1, 1], ['HY', 54, 20, 1, 1], ['HY', 62, 21, 1, 1], ['HY', 63, 22, 1, 1],
   // 거래소와 성형외과가 번화가로 옮겨 간 두 자리(2026-12-25): 분수 마당(분수, 등 둘), 화원 뜰(작은 온실, 연장, 화분 선반, 물뿌리개), 문이 닫힌 주점 앞(통, 입간판)
   ['FT', 27, 32, 3, 3], ['1', 31, 31, 1, 1], ['1', 26, 36, 1, 1], ['GH', 27, 2, 2, 2], ['GT', 26, 2, 1, 1], ['GS', 29, 3, 1, 1], ['GC', 26, 4, 1, 1], ['64', 41, 37, 1, 1], ['O3', 41, 39, 1, 1],
   // 빌라가 옮겨 간 빈터의 쉼터(2026-12-25): 덩굴 정자, 우물, 가로수 둘, 디딤돌 옆 등
@@ -504,8 +508,8 @@ const RAW_PROPS: readonly RawProp[] = [
   ['SE', 51, 15, 1, 2], ['SF', 51, 17, 1, 2], ['O4-apple', 46, 12, 1, 1], ['62', 46, 15, 1, 1], ['O4-pear', 52, 14, 1, 1], ['61', 52, 17, 1, 1],
   ['1', 52, 20, 1, 1], ['O5', 55, 5, 2, 1], ['R8', 60, 5, 3, 1], ['P4', 56, 3, 1, 1], ['P6', 61, 0, 1, 1], ['15', 63, 1, 1, 1],
   ['O7', 62, 2, 1, 1], ['P4', 53, 22, 1, 1], ['N2', 56, 24, 1, 1], ['O6', 56, 37, 2, 2], ['O7', 54, 32, 1, 1], ['O7', 54, 44, 1, 1],
-  ['O7', 57, 32, 1, 1], ['O7', 57, 44, 1, 1], ['O7', 60, 32, 1, 1], ['O7', 60, 44, 1, 1], ['1', 51, 39, 1, 1], ['P6', 63, 31, 1, 1],
-  ['15', 63, 35, 1, 1], ['P6', 63, 39, 1, 1], ['15', 63, 43, 1, 1], ['P6', 47, 55, 1, 1], ['O7', 45, 56, 1, 1], ['15', 46, 61, 1, 1],
+  ['O7', 57, 32, 1, 1], ['O7', 57, 44, 1, 1], ['O7', 60, 32, 1, 1], ['O7', 60, 44, 1, 1], ['1', 51, 39, 1, 1], ['O4-apple', 63, 30, 1, 1],
+  ['O4-apple', 63, 35, 1, 1], ['15', 63, 37, 1, 1], ['P6', 63, 39, 1, 1], ['15', 63, 43, 1, 1], ['P6', 47, 55, 1, 1], ['O7', 45, 56, 1, 1], ['15', 46, 61, 1, 1],
   ['O7', 44, 61, 1, 1], ['P6', 63, 54, 1, 1], ['O7', 49, 63, 1, 1], ['O7', 63, 62, 1, 1], ['1', 52, 54, 1, 1], ['1', 60, 53, 1, 1],
   // 크리스마스 동안만 광장 남서 귀퉁이 셋, 평소에만 모닥불 둘레 그루터기 넷(campfire.ts STOOL_FACE)
   ['69', 33, 30, 1, 1, 's'], ['70', 32, 31, 1, 1, 's'], ['RE', 33, 31, 1, 1, 's'], ['7', 29, 21, 1, 1, 'a'], ['7', 29, 24, 1, 1, 'a'], ['7', 26, 24, 1, 1, 'a'], ['7', 27, 24, 1, 1, 'a'],
@@ -528,6 +532,7 @@ const PROP_ART: Readonly<Record<string, { sprite: string; snow?: string }>> = {
   GT: { sprite: 'town/nursery-tools' },
   GS: { sprite: 'town/nursery-shelf' },
   GC: { sprite: 'town/nursery-can' },
+  HY: { sprite: 'farm-haystack' },
   HA: { sprite: 'town/rest-arbor', snow: 'town/rest-arbor-snow' },
   HW: { sprite: 'town/rest-well', snow: 'town/rest-well-snow' },
   N2: { sprite: 'town/planter-stone', snow: 'town/planter-stone-snow' },
@@ -574,7 +579,7 @@ export const TOWN_PROPS: readonly { id: string; sprite: SpriteName; x: number; y
   ([, , , , , season]) => !season || (season === 's') === XMAS,
 ).map(([id, x, y, w, d]) => {
   const art = PROP_ART[id];
-  return { id, sprite: ((XMAS && art.snow) || art.sprite) as SpriteName, x, y, w, d };
+  return { id, sprite: ((SNOW && art.snow) || art.sprite) as SpriteName, x, y, w, d };
 });
 
 /**
@@ -701,8 +706,6 @@ export const TOWN_FURNITURE: readonly { id: BlockId; x: number; y: number }[] = 
   { id: 'hd_hydrangea_2', x: 34, y: 33 },
   { id: 'hd_hydrangea_2', x: 55, y: 10 },
   { id: 'hd_persimmon', x: 54, y: 15 },
-  { id: 'hd_persimmon', x: 60, y: 15 },
-  { id: 'hd_persimmon', x: 62, y: 15 },
   { id: 'hd_hydrangea_1', x: 56, y: 23 },
   { id: 'hd_iris', x: 50, y: 55 },
   { id: 'hd_silver_pampas', x: 61, y: 54 },
@@ -716,7 +719,7 @@ export const isTownSnowBlock = (id: string) => id.startsWith('hd_') || id === 'b
 /** 그 가운데 잎의 밝은 자리까지 눈으로 덮는 것(꽃·덤불·다듬은 나무·억새) */
 export const isTownLeafy = (frame: string) => /hydrangea|tulip|lily|lupine|iris|bluebell|camellia|topiary|pampas|marram/.test(frame);
 /** 크리스마스 동안 시작마을에서 두꺼운 눈을 얹는 소품 그림(눈 판이 없던 덤불·과일나무·전나무, GameScene.snowyTexture) */
-const TOWN_DEEP_SNOW = new Set(['camp/bush-a', 'camp/bush-b', 'work-fruittree', 'camp/fir-s', 'camp/fir-m']);
+const TOWN_DEEP_SNOW = new Set(['camp/bush-a', 'camp/bush-b', 'work-fruittree', 'camp/fir-s', 'camp/fir-m', 'town/orchard-arch', 'town/orchard-arch-x']);
 export const isTownDeepSnow = (key: string) => TOWN_DEEP_SNOW.has(key);
 /** 야외 의자 앉는 자리 [x, y, 보는 쪽(기본 보기), 앉으러 가는 칸 x, y](TZ_seats.csv, campfire.ts TOWN_CHAIR_SEATS) */
 export const TOWN_CHAIRS: readonly (readonly [number, number, 'SE' | 'SW' | 'NW' | 'NE', number, number])[] = [

@@ -22,7 +22,7 @@ import { parseMate, type MateNote } from './mates';
 import type { HeldArm } from '../game/weaponGlow';
 import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from '../game/pets';
 import { isPetAct, type PetAct } from './pets';
-import { XMAS } from '../game/xmasFlag';
+import { XMAS } from '../game/season';
 import { noteMapVisit } from './mapVisits';
 import { supabase } from './supabase';
 import { decorRowKey, readTownDecor, readTownFloor, removeTownDecor, removeTownFloor } from './townDecor';
@@ -404,6 +404,8 @@ export interface SessionEvents {
   /** 접속 명단에 실린 다른 사람의 위치와 상태. 맵에 들어오자마자 오며, 아직 안 보이는 사람만 그리면 된다. */
   onPresence(move: PlayerMove): void;
   onOrchard(): void;
+  /** 같은 축사의 누가 구역이나 동물을 바꿨다 */
+  onRanch(): void;
   /** 같은 맵의 다른 사람이 자원을 하나 얻었다. rare면 희귀 자원이다. */
   onHarvest(id: string, rare: boolean): void;
   /** 같은 모험 필드의 다른 사람이 전투를 시작하거나(on) 끝냈다. 머리 위 칼 표시에 쓴다(2026-11-17). 끝날 때는 바뀐 판 레벨도 온다. */
@@ -899,6 +901,11 @@ export class GameSession {
         if (current()) events.onOrchard();
       });
     }
+    if (mapId === 'ranch') {
+      channel.on('broadcast', { event: 'ranch' }, () => {
+        if (current()) events.onRanch();
+      });
+    }
     this.lastSystem = null;
     channel
       .on('system', {}, (payload: { message?: string; status?: string }) => {
@@ -1177,6 +1184,11 @@ export class GameSession {
     if (!this.joined || !this.channel) return;
     this.lastTrack = performance.now();
     void this.channel.track(this.myState(0, 'walk'));
+  }
+
+  sendRanch() {
+    if (this.mapId !== 'ranch' || !this.joined || !this.channel || !this.others) return;
+    void this.channel.send({ type: 'broadcast', event: 'ranch', payload: {} });
   }
 
   sendOrchard() {

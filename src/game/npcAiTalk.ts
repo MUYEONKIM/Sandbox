@@ -8,7 +8,7 @@ import type { NpcTalkAi } from '../ui/npcTalk';
  * 직접 말하기(2026-12-18, 사용자 "선택지+직접 말하기", PM 전달)는 ai.say_on도 1일 때만(sayChars > 0). 쓴 말도 선택지와 같은 점수와 하루 한도로 친밀도를 바꾼다(2026-12-20 사용자 "반영하기").
  * 오늘 오를 만큼 오른 뒤에도 대화는 이어지고 점수만 멈춘다(2026-12-21 사용자 "점수는 5점에서 멈추고 대화는 계속되게 바꿔줘", SQL 20261221100000_ai_talk_past_cap.sql).
  * 거절: 대화 수가 상한에 닿았거나 서버 스위치 ai.gain_cap_refuse가 1일 때 서버가 tired와 대사를 준다. 막는 것은 서버이고, 화면은 오늘 거절한 것만 기억한다(rested, 다시 대화가 되면 잊음).
- * npc는 서버 id(직업 NPC는 talkId, 주민은 resident_NN). snow: 그 맵에 눈이 내림(XMAS && SNOW_MAPS). scored는 고르거나 쓴 말로 점수가 바뀌었을 때.
+ * npc는 서버 id(직업 NPC는 talkId, 주민은 resident_NN). snow: 그 맵에 눈이 내림(SNOW_MAPS). scored는 고르거나 쓴 말로 점수가 바뀌었을 때.
  */
 export function npcAiTalk(ai: AiTalk, affinity: NpcAffinity, npc: string, snow: boolean, scored?: () => void): NpcTalkAi | undefined {
   if (!ai.enabled) return undefined;

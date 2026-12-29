@@ -29,7 +29,7 @@ import type { Tile, World } from './world';
  */
 
 /** NPC가 여는 창(예전 창구 포탈의 to) */
-export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | 'city-grocery' | 'city-gift' | 'kitchen-gear' | 'ranch-care' | `stall-${StallId}` | GameId;
+export type NpcWindow = 'shop' | 'forge-shop' | 'forge-anvil' | 'office' | 'coop' | 'trade' | 'counter' | 'look' | 'city-grocery' | 'city-gift' | 'kitchen-gear' | 'ranch-care' | 'orchard-shop' | `stall-${StallId}` | GameId;
 
 export interface NpcSpec {
   id: string;
@@ -395,6 +395,8 @@ export class NpcCrew {
         else continue;
         npc.silent = false;
         this.tags.add(npc.tag, npc.spec.name, 'npc');
+        // 목장과 과수원의 가게 주인은 멀어도 이름이 보인다(그 맵에서 첫눈에 찾게, 2026-12-29).
+        if (npc.spec.id === 'rancher' || npc.spec.id === 'orchardist') this.tags.ignoreRange(npc.tag);
         if (this.outs.size) this.dressOut(npc);
       }
     });

@@ -3,7 +3,7 @@ import type { WorkId } from '../game/maps';
 import { builtCells, hillMap, isHillMap, type HillMap, type HillMapId } from '../game/hillMaps';
 import { riftAt } from '../game/rifts';
 import { Hill } from '../game/terrain';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW } from '../game/season';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
 import { fieldAt, fieldPatternSteps, isField, screenStep } from './fieldPattern';
@@ -746,17 +746,42 @@ function landCells(hill: Hill) {
 }
 
 /** 처음 한 번 만드는 데 130ms쯤이라 무늬 자료 하나마다 멈춘다(들어가기 전에 나눠 굽는다, GameScene bakeAhead). */
+/** 계단을 받친 통나무의 빛깔(어두운 색부터) */
+const LOGS = [0x3f2a22, 0x6b4530, 0x8d5c35, 0xb07a47, 0xd09c62];
 function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShaders, void> {
   const data = hillMap(id);
   const { paths, pathHalf, soils = [] } = data;
   const deep = data.deepSnow === true;
-  const snow = deep || (XMAS && !data.snowless);
+  const snow = deep || (SNOW && !data.snowless);
   const warm = data.warmWater === true;
   const look = data.look ? HILL_LOOKS[data.look] : null;
   // 시작마을과 같은 무늬로 칠하는 맵(fieldPattern.ts). 겉모습이 없으면 풀밭의 얼룩과 무늬는 셈하지 않는다.
-  const field = isField(id) ? yield* fieldPatternSteps(snow) : null;
+  const field = isField(id) ? yield* fieldPatternSteps(snow && !data.thinSnow) : null;
+  // 눈이 얇게만 앉는 맵(HillMap.thinSnow): 초록 풀밭에 눈밭 무늬를 군데군데 얹는다.
+  const frost = field && snow && data.thinSnow ? yield* fieldPatternSteps(true) : null;
   const plain = field !== null && !look;
   const hill = new Hill(size, data.rows);
+  // 얇은 눈이 쌓인 정도: 바깥 칸 1, 돌담 바로 밑과 나무 그늘은 그보다 옅다. 칸보다 잘게 물결쳐 경계가 곧지 않다.
+  let lie: Field | null = null;
+  if (frost) {
+    const shade = data.thinSnow!;
+    lie = new Field(size, 4, (x, y) => {
+      let v = 0;
+      const [cx, cy] = [Math.floor(x), Math.floor(y)];
+      const here = hill.isOutside(cx, cy) ? 0 : hill.levelAt(cx, cy);
+      for (let j = cy - 3; j <= cy + 3; j++) {
+        for (let i = cx - 3; i <= cx + 3; i++) {
+          const out = hill.isOutside(i, j);
+          if (!out && (hill.levelAt(i, j) <= here || hill.slopeAt(i, j))) continue;
+          const d = Math.hypot(Math.max(i - x, 0, x - i - 1), Math.max(j - y, 0, y - j - 1));
+          v = Math.max(v, out ? 1.12 - d * 0.4 : 0.78 - d * 0.3);
+        }
+      }
+      for (const [tx, ty, r] of shade) v = Math.max(v, 0.82 - (Math.hypot(x - tx, y - ty) / r) * 0.45);
+      return v + (noise(x / 2.6, y / 2.6, 57) - 0.5) * 0.62;
+    });
+    yield;
+  }
   const wet = (x: number, y: number) => hill.isWater(x, y) || (hill.crossingAt(x, y) !== undefined && !hill.isHollow(x, y));
   const dryLand = (x: number, y: number) => !wet(x, y) && !hill.isOutside(x, y) && !hill.isHollow(x, y);
   // 정사각형이 아닌 맵은 땅 칸과 그 둘레 한 칸만 셈한다(맵 밖이 넓어도 굽는 시간이 늘지 않게).
@@ -1134,6 +1159,18 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
     const edge = Math.min(d - pathHalf, -pavedIn(gx, gy), base - 0.16);
     return edge < 0.3 + rag * 0.5 || (leaf && leaf.at(gx, gy) > 0.25 + rag) ? f.verge[at] : f.lawn[at];
   };
+  /** 얇은 눈: 돌담 밑과 나무 그늘, 맵 바깥쪽에 넓게 모이고 가장자리는 옅게 풀린다. 길의 눈은 밟혀 거의 없다. */
+  const frosted: Shader = (gx, gy, sx, sy, back) => {
+    const at = fieldAt(sx, sy);
+    const c = fieldland(gx, gy, sx, sy, back);
+    const path = first.d.at(gx, gy) + field!.rag[at] * 0.5 < pathHalf || (dirt !== null && dirt.at(gx, gy) > 0.3 + field!.rag[at]);
+    const lying = lie!.at(gx, gy) + field!.drift[at] * 0.13 + field!.rag[at] * 0.16 - (path ? 0.4 : 0);
+    const base = path ? mix(c, frost!.soil[at], 0.35) : mix(c, 0x4f7f46, 0.28);
+    if (lying > 0.66) return (path ? frost!.soil : frost!.lawn)[at];
+    if (lying > 0.56) return mix(base, TOWN_TONES.powder[5], 0.68);
+    if (lying > 0.47) return mix(base, TOWN_TONES.powder[4], 0.42);
+    return lying > 0.39 ? mix(base, TOWN_TONES.powder[3], 0.2) : base;
+  };
   const meadowland: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx, sy);
     const w = wave.at(gx, gy);
@@ -1231,7 +1268,7 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
         return mix(shade(snowfield(gx, gy, sx, sy), 1 - t * shadow[0]), shadow[1], t * shadow[2]);
       }
     : null;
-  const ground = deep ? (shadowed ?? snowfield) : look ? looked : field ? fieldland : meadowland;
+  const ground = deep ? (shadowed ?? snowfield) : look ? looked : frost ? frosted : field ? fieldland : meadowland;
   yield;
   const depth = cellDistance(size, 8, 1.5, dryLand, used);
   yield;
@@ -1301,6 +1338,20 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
   // 돌계단: 디딤돌마다 돌빛이 다르고, 앞 모서리가 밝으며 안쪽에 눈이나 이끼가 앉는다.
   const { rocks, snowRocks, powder, herbs } = TOWN_TONES;
   const stones = snow ? snowRocks : rocks;
+  if (data.logStairs) {
+    // 통나무로 받친 흙 계단: 디딤마다 앞에 통나무 하나, 뒤는 다져진 흙
+    const log = (sx: number, sy: number, step: number, climb: number, cross: number, cell: number): Color => {
+      const at = fieldAt(sx, sy);
+      const rag = field.rag[at];
+      if (climb < 0.42) {
+        if (Math.abs(cross - 0.5) > 0.485 && (cell + step) % 2) return LOGS[0];
+        if (snow && climb < 0.3 && field.drift[at] + rag * 0.5 > 0.42) return powder[7];
+        return LOGS[climb < 0.16 ? 4 : climb < 0.3 ? 3 : 2];
+      }
+      return climb > 0.86 ? shade(field.soil[at], 0.76) : field.soil[at];
+    };
+    return { ground, water, bank, over, field: { tread: log, risers: [LOGS[1], LOGS[2]] } };
+  }
   const tread = (sx: number, sy: number, step: number, climb: number, cross: number, cell: number): Color => {
     const at = fieldAt(sx, sy);
     const split = step % 2 ? 0.34 : 0.68;
@@ -1438,7 +1489,7 @@ function* workShaderSteps(id: GroundId, size: number, r = 0): Generator<void, Fl
   const key = `${id}:${size}${isHillMap(id) && hillMap(id).outland?.dune && moonTurns(hillMap(id)) ? `:${r}` : ''}`;
   let shaders = SHADERS.get(key);
   if (!shaders) {
-    shaders = isHillMap(id) ? yield* hills(id, size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS, yield* fieldPatternSteps(XMAS)) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+    shaders = isHillMap(id) ? yield* hills(id, size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, SNOW, yield* fieldPatternSteps(SNOW)) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
     SHADERS.set(key, shaders);
   }
   return shaders;

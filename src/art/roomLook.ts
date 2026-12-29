@@ -1,6 +1,6 @@
 import { spritePixels } from './sprites';
 import { GALLERY_ART } from './galleryArt';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW } from '../game/season';
 import { frac, hash2, shade, type Color } from './pixels';
 
 /**
@@ -1109,7 +1109,7 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
         if (Math.abs(k + 0.5 - w / 2) < 1 || j === h >> 1) return 0xcdbb94;
         if (dark) return hash2(u, v) > 0.98 ? 0xfff3c4 : mix(0x2a3558, 0x18203f, j / h);
         const grass = 5 + Math.sin((u + side * 40) / 6) * 1.5;
-        if (j < grass) return XMAS ? (hash2(u >> 1, v) > 0.6 ? 0xffffff : 0xdce8f3) : hash2(u >> 1, v) > 0.6 ? 0x86ad58 : 0x739a4b;
+        if (j < grass) return SNOW ? (hash2(u >> 1, v) > 0.6 ? 0xffffff : 0xdce8f3) : hash2(u >> 1, v) > 0.6 ? 0x86ad58 : 0x739a4b;
         return (u + v) % 17 < 2 ? 0xffffff : mix(0xf4f6e2, 0xa9d5ec, j / h);
       },
     };

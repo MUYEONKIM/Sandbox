@@ -409,6 +409,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 
 /* 큰 기술과 군주의 등장: 굵은 획 셋 위로 들어온다. 승리와 패배도 여기 */
 #cut { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; display: none; --t: .54s; } #cut.on { display: block; } #cut.lord { --t: 1.7s; }
+/* 우리 큰 기술의 인물 그림: 군주의 등장보다 작게 지나가 적이 가려지지 않는다(2026-12-29) */ #cut.on:not(.lord, .verdict) { overflow: visible; scale: .8; transform-origin: 50% 40%; }
 #cut .w0, #cut .w1, #cut .w2 { inset: 20% -14% auto -14%; height: 58%; animation: band var(--t) both; } #cut .w1 { top: 26%; height: 48%; animation-delay: .04s; } #cut .w2 { top: 33%; height: 36%; animation-delay: .08s; }
 #cut .big { position: absolute; right: 4%; top: 4%; height: 88%; -webkit-mask-image: linear-gradient(#000 80%, transparent 94%); mask-image: linear-gradient(#000 80%, transparent 94%); animation: slide var(--t) both; }
 #cut .txt { position: absolute; left: 7%; top: 40%; animation: name var(--t) both; } #cut .txt > b { display: block; font-size: 112px; line-height: 1; white-space: nowrap; text-shadow: 0 4px 0 var(--ink), 0 0 16px var(--ink); } #cut .txt p, #cut .said { margin-top: 10px; font-size: 22px; line-height: 1.2; text-shadow: var(--shade-text); }

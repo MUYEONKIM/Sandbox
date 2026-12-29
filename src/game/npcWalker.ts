@@ -20,7 +20,7 @@ import { HOME_GATES, isRoomMap, PATH_SPOTS, PLACE_DOORS, PLAZA_SPOTS, ROOM_DOORS
 import type { SceneActor, SceneRun } from './scenes';
 import type { Tile, World } from './world';
 import { snowOn } from './xmas';
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 
 /**
  * 도시 맵(cityRoam.ts, 2026-12-26)도 같은 방식으로 그린다: 땅 높이만큼 올려 그리고, 깊이는 플레이어(avatar.ts)처럼 두 칸 가운데 앞쪽을 따른다.
@@ -998,7 +998,7 @@ export class ResidentCrew {
       arrivedPlaza,
       nearShop,
       lampsOn: phaseOf(hour) !== 'morning',
-      snowing: XMAS && snowOn(),
+      snowing: SNOW && snowOn(),
       othersSeen,
       inPlaza: this.mapId === 'plains' && w.tile.x >= PLAZA_BOX.x0 && w.tile.x <= PLAZA_BOX.x1 && w.tile.y >= PLAZA_BOX.y0 && w.tile.y <= PLAZA_BOX.y1,
     };

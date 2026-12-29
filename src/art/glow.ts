@@ -265,7 +265,6 @@ function cityLights(): Record<string, FixedLight[]> {
   for (const tone of ['a-red', 'a-blue', 'b-mint', 'b-pink', 'c-yellow', 'd-teal', 'e-coral', 'f-lilac']) add(`hill:houses/${tone}`, 3, 3, [0.5]);
   for (const name of ['land/ct-home', 'city/hm-a-warm', 'city/hm-b-warm', 'city/hm-d-brick']) add(name, 3, 3, [0.5]);
   add('ranch/place/barn', 7, 5, [0.12, 0.85]);
-  add('ranch/place/keeper', 4, 3, [0.7]);
   add('land/ct-shop', 5, 4, [0.3, 0.7]);
   add('hill:villa/house', 8, 6, [0.25, 0.75]);
   // 전망 탑 산: 승강장 둘의 문과 창, 탑의 문(꼭대기 등불은 아래 towerLights)
@@ -438,6 +437,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ranch/place/post': [{ look: 'ranch_post', gx: 1.2, gy: -0.2 }],
   'ranch/place/gate': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
   'ranch/place/gate-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
+  'town/orchard-arch': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
+  'town/orchard-arch-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
   'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-lamp': [{ look: 'lake_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-float': [{ look: 'lake_float', gx: 0.5, gy: 0.5 }],

@@ -18,6 +18,10 @@ export const CAST: Record<string, number> = {
 };
 /** 여러 번 때리는 기술에서 다음 터짐까지 */
 export const GAP: Record<string, number> = { flurry: 130, meteor: 120, pick: 130, flame: 90, gale: 70 };
+/** 기술과 적의 공격의 크기(배, 2026-12-29): 적과 배경이 보이게 조금 작게 그린다. 화면을 덮던 기술은 더 줄인다 */
+const SLIM_ONE = 0.84;
+const SLIM_FOE = 0.86;
+const SLIM: Record<string, number> = { flurry: 0.72, shot: 0.74, cup: 0.76, forge: 0.7, dose: 0.7, meteor: 0.72, gale: 0.74, flame: 0.76 };
 
 /** 사람마다의 빛깔: 밝은 곳과 그늘 */
 type Hue = readonly [number, number];
@@ -235,7 +239,12 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   let heft = 1;
   /** 되풀이되는 장면: 켜 둔 동안 그린 조각은 모두 흙빛 그림자가 된다. 어두운 조각은 숯, 밝은 조각은 황토 */
   let past = false;
-  const put = (art: Art, [hot, cool]: Hue, s: Omit<Spark, 'art' | 'hot' | 'cool'>) => {
+  /** 우리 기술을 그리는 동안의 크기(배). 자리는 그대로 두고 조각과 튀는 거리만 줄인다: 땅의 금과 고리는 발밑에 그대로 있다 */
+  let slim = 1;
+  type Piece = Omit<Spark, 'art' | 'hot' | 'cool'>;
+  const slimmed = (s: Piece): Piece => ({ ...s, w: s.w * slim, h: s.h && s.h * slim, vx: s.vx && s.vx * slim, vy: s.vy && s.vy * slim, g: s.g && s.g * slim });
+  const put = (art: Art, [hot, cool]: Hue, piece: Piece) => {
+    const s = slim === 1 || art === 'flat' ? piece : slimmed(piece);
     if (!past) return v.add({ art, hot, cool, ...s });
     const dark = ((hot >> 16) & 255) + ((hot >> 8) & 255) + (hot & 255) < 330;
     const [h, c] = dark ? CHAR : ECHOED;
@@ -317,9 +326,9 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   const smoke = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number; vy?: number; vx?: number; cover?: number } = {}) => put('smoke', murky(hue), { x, y, w, h: w, ms: o.ms ?? 820, wait: o.wait, a: o.a ?? 0.75, vy: o.vy ?? -60, vx: o.vx ?? 0, turn: rnd(-50, 50), spin: rnd(-24, 24), flip: Math.random() < 0.5, grow: [0.7, 1.25], fade: [0.05, 0.5], cover: o.cover ?? 0.7 });
   const flare = (hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number; spin?: number } = {}) => put('star', hue, { x, y, w, h: w, ms: o.ms ?? 320, wait: o.wait, a: o.a ?? 1, turn: rnd(0, 90), spin: o.spin ?? 60, grow: [0.35, 1.1], fade: [0, 0.6] });
   const fire = (hue: Hue, x: number, y: number, w: number, h: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('fire', hue, { x, y, w, h, foot: 0.94, ms: o.ms ?? 620, wait: o.wait, a: o.a, flip: Math.random() < 0.5, fade: [0, 0.2], cover: 0.8 });
-  const beam = (n: number, hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('beam', hue, { n, x, y, w, h: Math.max(200, y * 1.22 + 40), foot: 0.95, ms: o.ms ?? 460, wait: o.wait, a: o.a, grow: [1, 1], fade: [0.08, 0.55], dry: 0.4, cover: 0.8 });
+  const beam = (n: number, hue: Hue, x: number, y: number, w: number, o: { wait?: number; ms?: number; a?: number } = {}) => put('beam', hue, { n, x, y, w, h: Math.max(200, y * 1.22 + 40) / slim, foot: 0.95, ms: o.ms ?? 460, wait: o.wait, a: o.a, grow: [1, 1], fade: [0.08, 0.55], dry: 0.4, cover: 0.8 });
   /** 한 곳에서 한 곳으로 긋는 빛 */
-  const line = (hue: Hue, x: number, y: number, tx: number, ty: number, h: number, o: { wait?: number; ms?: number; wipe?: number; a?: number; art?: Art } = {}) => put(o.art ?? 'lance', hue, { x: (x + tx) / 2, y: (y + ty) / 2, w: Math.hypot(tx - x, ty - y) * 1.08, h, turn: (Math.atan2(ty - y, tx - x) * 180) / Math.PI, ms: o.ms ?? 260, wait: o.wait, wipe: o.wipe ?? 0.4, a: o.a, fade: [0, 0.3] });
+  const line = (hue: Hue, x: number, y: number, tx: number, ty: number, h: number, o: { wait?: number; ms?: number; wipe?: number; a?: number; art?: Art } = {}) => put(o.art ?? 'lance', hue, { x: (x + tx) / 2, y: (y + ty) / 2, w: (Math.hypot(tx - x, ty - y) * 1.08) / slim, h, turn: (Math.atan2(ty - y, tx - x) * 180) / Math.PI, ms: o.ms ?? 260, wait: o.wait, wipe: o.wipe ?? 0.4, a: o.a, fade: [0, 0.3] });
   /** 화면 전체의 옅은 빛. 1초에 세 번을 넘지 않는다(눈 보호) */
   let flashed = -1000;
   function flash([, cool]: Hue, a = 0.3, wait = 0) {
@@ -328,7 +337,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     if (now - flashed < 360) return;
     flashed = now;
     const { W, H } = view();
-    put('flat', [cool, cool], { x: W / 2, y: H / 2, w: W * 1.1, h: H * 1.1, ms: 240, wait, a, cover: 0.1, fade: [0, 0.9] });
+    put('flat', [cool, cool], { x: W / 2, y: H / 2, w: W * 1.1, h: H * 1.1, ms: 240, wait, a: a * slim, cover: 0.1, fade: [0, 0.9] });
   }
 
   // ── 기 모으기: 쓰는 사람(c)에서 맞을 곳(t)까지 ──
@@ -762,7 +771,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   // ── 적의 공격: 보는 사람에게 닿는다 ──
   const front = () => {
     const { W, floor } = view();
-    return { x: W / 2, y: floor * 0.52, z: Math.min(floor * 1.05, W * 1.15) * heft };
+    return { x: W / 2, y: floor * 0.52, z: Math.min(floor * 1.05, W * 1.15) * SLIM_FOE * heft };
   };
   const foes = {
     /** 이빨 두 줄이 맞물린다. k는 히드라의 몇째 머리인지 */
@@ -799,7 +808,8 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     charge(hue: Hue = MOLTEN, from = 0.35) {
       const { W, floor } = view();
       const { x, y, z } = front();
-      put('foe', hue, { n: 4, x, y, w: z * 1.5, h: z * 1.3, ms: 620, grow: [from, 1.25], fade: [0.05, 0.35], cover: 0.85 });
+      // 뿔 그림은 옆이 잘려 있어 화면보다 넓게 둔다
+      put('foe', hue, { n: 4, x, y, w: Math.max(W * 1.2, z * 1.5), h: z * 1.3, ms: 620, grow: [from, 1.25], fade: [0.05, 0.35], cover: 0.85 });
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2 + rnd(-0.1, 0.1);
         line(hue, x + Math.cos(a) * z * 0.24, y + Math.sin(a) * z * 0.2, x + Math.cos(a) * W, y + Math.sin(a) * floor, 30, { ms: 340, wait: i * 9, wipe: 0.5, a: 0.75 });
@@ -4038,7 +4048,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     },
     // 연달아 베어도 흰 빛이 쌓이지 않게 한 획씩 지운다.
     slash(b: Box, n: number, last: boolean) {
-      const w = Math.min(full() * 0.91, size(b) * 1.68);
+      const w = Math.min(full() * 0.91, size(b) * 1.68) * SLIM_ONE;
       const s = n % 2 ? -1 : 1;
       const cross = (d: number, wait: number) => {
         const start: Spot = [b.x - d * w * 0.54, b.y + w * 0.28];
@@ -5114,18 +5124,24 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       drift(14, [LEAF5, LEAF1], MAPLE, b, { art: 'chips', vy: [-40, 130], vx: [-90, 90], big: [20, 44], ms: [620, 1050], spin: 220, late: 160 });
     },
     cast(id: string, c: Box, t: Box[]) {
+      slim = SLIM[id] ?? SLIM_ONE;
       casts[id]?.(c, t, CAST[id] ?? 120);
+      slim = 1;
     },
     hit(id: string, b: Box, n: number, last: boolean, tier: Tier) {
+      slim = SLIM[id] ?? SLIM_ONE;
       dense = FEEL[tier].bits;
       (hits[id] ?? hits.cut)(b, n, last);
       dense = 1;
       if (last) after[id]?.(b);
+      slim = 1;
     },
     help(id: string, t: Box[]) {
       if (!t.length) return;
+      slim = SLIM[id] ?? SLIM_ONE;
       helps[id]?.(t);
       after[id]?.(t[0]);
+      slim = 1;
     },
     foes,
     guard,

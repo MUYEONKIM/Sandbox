@@ -3,7 +3,6 @@ import { ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZo
 import type { BlockId } from '../blocks';
 import type { Area, MapId, Portal } from './maps';
 import { ROOM_SETS } from './rooms';
-import { barnNow } from './rooms/barn';
 
 /**
  * 자료로 더하는 건물 안 방(2026-12-24 건물 틀). 방 하나가 맵 하나이고, 건물 한 채의 방들을 파일 하나(rooms/<건물>.ts)에 적어 rooms/index.ts에 한 줄 넣는다.
@@ -34,7 +33,7 @@ export interface RoomDef {
   spots?: readonly RoomSpot[];
   /** 맵 이름(화면 왼쪽 위와 미니맵) */
   name: string;
-  /** 바닥 칸 수(x, y). 한 변 4~28칸 */
+  /** 바닥 칸 수(x, y). 한 변 4~44칸(28칸을 넘으면 interiorTurn.ts BIG_FLOORS에도 적는다) */
   size: readonly [w: number, d: number];
   look: RoomLookId;
   windowRow?: number;
@@ -81,9 +80,6 @@ export function isCityRoom(id: unknown): id is CityRoomId {
   return typeof id === 'string' && Object.hasOwn(CITY_ROOMS, id);
 }
 
-/** 방의 지금 자료. 축사는 넓힌 정도에 따라 다르다(rooms/barn.ts). */
-const roomNow = (id: CityRoomId): RoomDef => barnNow(id) ?? CITY_ROOMS[id];
-
 const at = (x: number, y: number) => ({ x: ROOM_AT + x, y: ROOM_AT + y });
 
 export function roomArea({ size: [w, d] }: RoomDef): Area {
@@ -92,7 +88,7 @@ export function roomArea({ size: [w, d] }: RoomDef): Area {
 
 /** 방의 겉모습: 겉모습 자료에 그 방의 구역 바닥과 벽 장식을 얹는다. */
 export function roomLook(id: CityRoomId): RoomLook {
-  const { look, zones, walls, closed, windowRow } = roomNow(id);
+  const { look, zones, walls, closed, windowRow } = CITY_ROOMS[id];
   const style: RoomLook = ROOM_LOOKS[look];
   if (closed && style.formation) return { ...style, zones, decor: walls, margins: closed };
   return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls, windowRow } : ROOM_LOOKS[look];
@@ -112,7 +108,7 @@ export function roomReserved(id: unknown): { x: number; y: number }[] {
 /** 그림 없이 막는 칸들(맵 안 좌표) */
 export function roomClosed(id: unknown): { x: number; y: number }[] {
   if (!isCityRoom(id)) return [];
-  return (roomNow(id).closed ?? []).flatMap(([x0, y0, x1, y1]) => {
+  return (CITY_ROOMS[id].closed ?? []).flatMap(([x0, y0, x1, y1]) => {
     const cells = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells.push(at(x, y));
     return cells;
@@ -174,7 +170,7 @@ export function roomBackDoors(id: CityRoomId) {
 
 export function roomProps(id: unknown): { sprite: SpriteName; x: number; y: number; w: number; d: number }[] {
   if (!isCityRoom(id)) return [];
-  return (roomNow(id).props ?? []).map(([sprite, x, y, w, d]) => ({ sprite, ...at(x, y), w, d }));
+  return (CITY_ROOMS[id].props ?? []).map(([sprite, x, y, w, d]) => ({ sprite, ...at(x, y), w, d }));
 }
 
 export function roomBoards(id: unknown): { x: number; y: number; name: string; map: string; ride: string }[] {
@@ -195,7 +191,7 @@ export function roomFlights(id: CityRoomId): { area: Area; up: 'x-' | 'y-' | 'y+
 export function roomSprites(id: unknown): SpriteName[] {
   const names = new Set(roomProps(id).map((p) => p.sprite));
   if (isCityRoom(id)) {
-    const room = roomNow(id);
+    const room = CITY_ROOMS[id];
     if (room.walls?.some(([, kind]) => kind === 'dragon')) names.add('city/lm-dragon');
     if (room.windowRow !== undefined) names.add('city/lm-views');
     if (room.look === 'cabin') names.add('city/lm-hull');
@@ -228,7 +224,7 @@ export function checkCityRooms(isMap: (id: string) => boolean, doorsInto: (map: 
     const [w, d] = room.size;
     const say = (text: string) => problems.push(`방 ${id}: ${text}`);
     if ((id as string).length > 32) say('맵 이름은 32자까지입니다(서버 profiles.map).');
-    if (w < 4 || d < 4 || w > 28 || d > 28) say('한 변은 4~28칸입니다.');
+    if (w < 4 || d < 4 || w > 44 || d > 44) say('한 변은 4~44칸입니다.');
     const blocked = new Set<string>();
     for (const [, x, y, pw, pd] of room.props ?? []) for (let j = y; j < y + pd; j++) for (let i = x; i < x + pw; i++) blocked.add(`${i},${j}`);
     for (const [x0, y0, x1, y1] of room.closed ?? []) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) blocked.add(`${i},${j}`);
@@ -249,7 +245,7 @@ export function checkCityRooms(isMap: (id: string) => boolean, doorsInto: (map: 
     }
     if (room.out) {
       if (!isMap(room.out.to)) say(`나가는 맵 ${room.out.to}가 없습니다.`);
-      else if (!barnNow(id) && !doorsInto(room.out.to, id)) say(`${room.out.to}에 이 방으로 들어오는 건물 문이 없습니다.`);
+      else if (!doorsInto(room.out.to, id)) say(`${room.out.to}에 이 방으로 들어오는 건물 문이 없습니다.`);
       for (const k of [-1, 0, 1]) open(w - 1, room.out.at + k, '나가는 문 앞');
     }
     for (const door of room.doors ?? []) {

@@ -1,0 +1,15 @@
+select
+  not exists(select from public.ranch_barns where fodder>0) as "옛 여물통이 비었음",
+  not has_function_privilege('authenticated','public.ranch_action(uuid,text,jsonb)','execute') as "옛 목장 하는 일 닫힘",
+  not has_function_privilege('authenticated','public.ranch_state(int)','execute') as "옛 목장 상태 닫힘",
+  not has_function_privilege('authenticated','public.orchard_action(uuid,text,jsonb)','execute') as "옛 과수원 하는 일 닫힘",
+  not has_function_privilege('authenticated','public.orchard_state(uuid[])','execute') as "옛 과수원 상태 닫힘",
+  not has_function_privilege('authenticated','public.sell_goods(text,text)','execute') as "농협에 파는 옛 함수 닫힘",
+  not exists(select from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'
+    and p.proname in ('ranch_action','ranch_state','ranch_pasture','orchard_action','orchard_state','sell_goods')
+    and has_function_privilege('anon',p.oid,'execute')) as "로그인 전에도 닫힘",
+  has_function_privilege('authenticated','public.ranch_do(uuid,text,jsonb)','execute')
+    and has_function_privilege('authenticated','public.ranch_hall()','execute') as "새 목장은 열림",
+  has_function_privilege('authenticated','public.orchard_do(uuid,text,jsonb)','execute')
+    and has_function_privilege('authenticated','public.orchard_grove()','execute')
+    and has_function_privilege('authenticated','public.yard_stock()','execute') as "새 과수원은 열림";

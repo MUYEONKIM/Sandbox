@@ -1,6 +1,7 @@
 import './heartScene.css';
 import { assetUrl } from '../assetUrl';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW } from '../game/season';
+import { townTalkBackdropName } from '../game/talkBackdrop';
 import { sceneArt } from '../game/sceneArt';
 import { runBack } from '../play/trip/runBack';
 import { tripShell } from '../play/trip/shell';
@@ -26,7 +27,7 @@ import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen
  */
 const HAVE = new Set([
   'between-fog', 'between-starfall', 'between-harbor', 'between-darktown',
-  'town-day', 'town-day-snow', 'town-night', 'town-night-snow', 'shop', 'hill', 'hill-snow',
+  'town-day', 'town-day-snow', 'town-day-winter', 'town-night', 'town-night-snow', 'town-night-winter', 'shop', 'hill', 'hill-snow',
   'lake-night', 'lake-night-snow', 'kitchen', 'cafe-evening', 'smithy', 'cape-morning',
   'farm', 'farm-snow', 'fishing', 'fishing-snow', 'labor', 'cafe', 'campfire', 'market-lane', 'river-dusk', 'fair-night',
 ]);
@@ -54,8 +55,10 @@ export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tin
   if (name === 'town-dark') name = 'town-night';
   for (const base of [name, INSTEAD[name]]) {
     if (!base) continue;
-    const snow = XMAS && HAVE.has(`${base}-snow`);
-    const file = snow ? `${base}-snow` : base;
+    const snow = SNOW && HAVE.has(`${base}-snow`);
+    const file = base === 'town-day' || base === 'town-night'
+      ? townTalkBackdropName(base)
+      : snow ? `${base}-snow` : base;
     if (!HAVE.has(file)) continue;
     return { url: assetUrl(`sprites/talk-bg/${file}.webp`), tint: DAYLIT.has(base) ? (snow ? SNOW_TINT : TINT)[slot] : undefined };
   }

@@ -1,5 +1,3 @@
-import type { Economy } from '../game/economy';
-import { parseGold } from '../game/gold';
 import { supabase } from './supabase';
 
 interface Product {
@@ -10,7 +8,7 @@ interface Product {
 
 export interface GoodsState {
   catalog: Product[];
-  goods: { item: string; grade: 'normal' | 'good' | 'best'; price: number; count: number }[];
+  goods: { item: string; total: number; count: number }[];
 }
 
 const counts = new Map<string, number>();
@@ -31,14 +29,6 @@ export function rememberGoods(state: GoodsState) {
 }
 
 export async function refreshGoods(): Promise<GoodsState | null> {
-  const { data } = await supabase.rpc('goods_state');
+  const { data } = await supabase.rpc('yard_stock');
   return data ? rememberGoods(data) : null;
-}
-
-export async function sellGoods(economy: Economy, item: string, grade: string) {
-  const { data } = await supabase.rpc('sell_goods', { item, grade });
-  if (!data) return null;
-  const gold = parseGold(data.gold);
-  if (gold !== null) economy.setGold(gold);
-  return { ...rememberGoods(data), earned: Number(data.earned), sold: Number(data.sold) };
 }

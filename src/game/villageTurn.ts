@@ -1,12 +1,12 @@
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 import type { SpriteName } from '../art/sprites';
 
 /**
  * 시작마을 화면 회전(2026-12-06 3단계, 공유 노트 code-village-rotate-1206.md): 돌린 바닥 그림 이름, 새 건물 그림의 이름표·굴뚝 자리, 문 표시.
  */
 
-/** 시작마을 바닥 그림(방향 r). 크리스마스 판과 평소 판 가운데 하나다(campfire.ts VILLAGE_FIELD와 같은 규칙). */
-export const fieldSprite = (r: number) => `${XMAS ? 'village/ground-field-snow' : 'village/ground-field'}${r ? `-r${r}` : ''}` as SpriteName;
+/** 시작마을 바닥 그림(방향 r). 겨울과 그 밖의 철의 그림을 나눠 쓴다(campfire.ts VILLAGE_FIELD와 같은 규칙). */
+export const fieldSprite = (r: number) => `${SNOW ? 'village/ground-field-snow' : 'village/ground-field'}${r ? `-r${r}` : ''}` as SpriteName;
 /** 시작마을 바닥 텍스처 이름(방향 r). 회전 0은 예전 이름 그대로다. */
 export const fieldKey = (r: number) => (r ? `ground-plains-r${r}` : 'ground-plains');
 
@@ -57,6 +57,11 @@ export const VILLAGE_ART: Readonly<Record<string, { sign: { x: number; y: number
   'clinic-x': { sign: { x: 64, y: 2 } },
   'clinic-back': { sign: { x: 64, y: 2 } },
   'clinic-x-back': { sign: { x: 64, y: 2 } },
+  // 큰 축사: 풍향계 옆 용마루 위
+  'ranch/place/barn': { sign: { x: 99, y: 8 } },
+  'ranch/place/barn-x': { sign: { x: 99, y: 8 } },
+  'ranch/place/barn-back': { sign: { x: 99, y: 8 } },
+  'ranch/place/barn-x-back': { sign: { x: 99, y: 8 } },
   // 주방(2026-12-24 다시 그림, ChatGPT 네 방향 그림에서 잰 굴뚝 끝). 문이 x면이라 -x가 회전 0이다. 이름표는 용마루 위(제가 정한 것).
   'kitchen/house-x': { sign: { x: 68, y: 7 }, chimney: { x: 25, y: 6 } },
   'kitchen/house': { sign: { x: 61, y: 10 }, chimney: { x: 42, y: 10 } },

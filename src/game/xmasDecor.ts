@@ -7,7 +7,7 @@ import type { Area, MapId } from './maps';
 import { FLOORS, isVillaRoom, VILLA_HALL, VILLA_HALL_DOORS, VILLA_ROOM, VILLA_ROOM_DOOR, type TowerId } from './tower';
 import { viewSide, wallAlong, type WallCell } from './roomArt';
 import { WALK_DOOR_SIZE, type WalkDoor } from './walkDoor';
-import { XMAS } from './xmasFlag';
+import { XMAS } from './season';
 
 /**
  * 모든 맵 크리스마스 장식(2026-12-06 사용자 "모험을 제외한 모든맵에서 지금처럼 눈이 내리고 있고, 크리스마스 장식이 있어야 된다",

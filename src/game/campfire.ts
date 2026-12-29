@@ -32,7 +32,7 @@ import { CITYGATE } from './hills/citygate';
 import { GATE_ROOMS, gateSeats } from './rooms/gate';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
@@ -69,9 +69,9 @@ export const VILLAGE_CAMP_PROPS: Building[] = [
 export const VILLAGE_MAILBOX = { sprite: 'xmas/mailbox' as SpriteName, x: 15, y: 22, w: 32, h: 46, front: { x: 15, y: 23 } };
 
 /**
- * 시작마을 바닥 한 장(2026-12-12 B2 바닥으로 다시 구움, art-source/town-b2). 크리스마스 동안은 눈 판.
+ * 시작마을 바닥 한 장(2026-12-12 B2 바닥으로 다시 구움, art-source/town-b2). 겨울에는 눈 판.
  */
-export const VILLAGE_FIELD = (XMAS ? 'village/ground-field-snow' : 'village/ground-field') as SpriteName;
+export const VILLAGE_FIELD = (SNOW ? 'village/ground-field-snow' : 'village/ground-field') as SpriteName;
 
 /** 노란 이름표: '캠프파이어'는 화덕 가운데 땅 점에서 74px 위 */
 export const VILLAGE_CAMP_SIGNS = [{ text: '캠프파이어', gx: 28, gy: 23, lift: 74 }];
@@ -194,16 +194,11 @@ function schoolSeats(): Record<string, PropSeat[]> {
 
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   ...schoolSeats(),
+  // 연못가의 소풍 자리
   orchard: [
-    ...seatsOf(19, 24, 3, 2, [[1, 1, 0, 0, 6, 'SW']]),
-    ...seatsOf(22, 25, 1, 1, [[0, 0, 0, 0, 1, 'SE']]),
-    ...seatsOf(23, 24, 1, 1, [[0, 0, 0, 0, 1, 'SW']]),
-  ].map((seat) => ({
-    ...seat, turns: true,
-    over: seat.x === 20
-      ? [{ x: 19, y: 24 }, { x: 21, y: 24 }, { x: 19, y: 25 }, { x: 21, y: 25 }]
-      : [{ x: 22, y: 24 }, { x: 23, y: 24 }, { x: 22, y: 25 }, { x: 23, y: 25 }],
-  })),
+    ...seatsOf(40, 32, 1, 1, [[0, 0, 0, 0, 1, 'SE']]),
+    ...seatsOf(41, 31, 1, 1, [[0, 0, 0, 0, 1, 'SW']]),
+  ].map((seat) => ({ ...seat, turns: true, over: [{ x: 40, y: 31 }, { x: 41, y: 31 }, { x: 40, y: 32 }, { x: 41, y: 32 }] })),
   citypark: benchSeats(CITYPARK.pieces ?? []),
   cityschool: benchSeats(CITYSCHOOL.pieces ?? []),
   schoolyard: benchSeats(SCHOOLYARD.pieces ?? []),

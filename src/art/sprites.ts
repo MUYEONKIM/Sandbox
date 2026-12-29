@@ -1,5 +1,5 @@
 import type { FieldSprite } from './fieldLeaves';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW, XMAS } from '../game/season';
 import { assetUrl } from '../assetUrl';
 import { HOMES } from '../game/homes';
 
@@ -7,40 +7,24 @@ import { HOMES } from '../game/homes';
 const NAMES = [
   'npc/orchardist',
   'orchard/place/basket',
-  'orchard/place/beds',
   'orchard/place/can',
   'orchard/place/cart-back',
   'orchard/place/cart-x-back',
   'orchard/place/cart-x',
   'orchard/place/cart',
-  'orchard/place/hive',
-  'orchard/place/house-back',
-  'orchard/place/house-x-back',
-  'orchard/place/house-x',
-  'orchard/place/house',
-  'orchard/place/ladder-x',
-  'orchard/place/ladder',
-  'orchard/place/lights-x',
-  'orchard/place/lights',
+  'orchard/place/oldtree-back',
+  'orchard/place/oldtree-x-back',
+  'orchard/place/oldtree-x',
+  'orchard/place/oldtree',
   'orchard/place/picnic-back',
   'orchard/place/picnic-x-back',
   'orchard/place/picnic-x',
   'orchard/place/picnic',
-  'orchard/place/pinwheel',
   'orchard/place/press-back',
   'orchard/place/press-x-back',
   'orchard/place/press-x',
   'orchard/place/press',
   'orchard/place/sack',
-  'orchard/place/shed-back',
-  'orchard/place/shed-x-back',
-  'orchard/place/shed-x',
-  'orchard/place/shed',
-  'orchard/place/swing-back',
-  'orchard/place/swing-x-back',
-  'orchard/place/swing-x',
-  'orchard/place/swing',
-  'orchard/place/water',
   'Smoke0000',
   'Smoke0001',
   'Smoke0002',
@@ -842,6 +826,8 @@ const NAMES = [
   'town/bed-2x1-snow',
   'town/bed-2x2',
   'town/bed-2x2-snow',
+  'town/orchard-arch',
+  'town/orchard-arch-x',
   'town/street-tree',
   'town/street-tree-snow',
   'town/bike-rack',
@@ -4450,34 +4436,18 @@ const NAMES = [
   'ranch/place/bench-x',
   'ranch/place/bin',
   'ranch/place/bin-x',
-  'ranch/place/blocked',
-  'ranch/place/blocked-x',
-  'ranch/place/coop',
-  'ranch/place/coop-back',
-  'ranch/place/coop-x',
-  'ranch/place/coop-x-back',
   'ranch/place/crates',
   'ranch/place/crates-x',
   'ranch/place/gate',
   'ranch/place/gate-x',
-  'ranch/place/hayrack',
-  'ranch/place/hayrack-x',
-  'ranch/place/keeper',
-  'ranch/place/keeper-back',
-  'ranch/place/keeper-x',
-  'ranch/place/keeper-x-back',
   'ranch/place/loft',
   'ranch/place/loft-x',
   'ranch/place/milkshelf',
   'ranch/place/milkshelf-x',
   'ranch/place/post',
-  'ranch/place/rocks',
-  'ranch/place/rocks-x',
-  'ranch/place/roost',
-  'ranch/place/roost-x',
   'ranch/place/sign',
-  'ranch/place/stall',
-  'ranch/place/stall-x',
+  'ranch/place/stand',
+  'ranch/place/stand-x',
 ] as const;
 
 export type SpriteName = (typeof NAMES)[number] | FieldSprite;
@@ -4485,10 +4455,10 @@ export type SpriteName = (typeof NAMES)[number] | FieldSprite;
 const images = new Map<string, HTMLImageElement>();
 
 /** png가 아닌 그림(무손실 webp, 2026-12-04 시작마을 들판 바닥 약 145KB, png면 약 500KB) */
-const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field')));
+const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field') || name.startsWith('orchard/place/oldtree')));
 
 export function spriteUrl(name: string) {
-  if (name.startsWith('field/')) return assetUrl(`sprites/field/${XMAS ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
+  if (name.startsWith('field/')) return assetUrl(`sprites/field/${SNOW ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
   return assetUrl(`sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`);
 }
 
@@ -4505,8 +4475,10 @@ const X_FIRST_SUFFIX = ['-x', '', '-x-back', '-back'];
 const HOME_VIEWS = (r: number) => [...new Set(HOMES.map((h) => `${h.art}${(h.face === 'x' ? X_FIRST_SUFFIX : VILLAGE_VIEW_SUFFIX)[r & 3]}`))];
 /** 주방(2026-12-24): 문이 x면이고 네 방향을 모두 따로 그렸다(거울이 아니라 눈 겹침도 방향마다 따로다). */
 const KITCHEN_VIEWS = ['kitchen/house-x', 'kitchen/house', 'kitchen/house-x-back', 'kitchen/house-back'];
+/** 농장 거리의 축사(2026-12-29): 문이 y면이다. */
+const BARN_VIEWS = VILLAGE_VIEW_SUFFIX.map((suffix) => `ranch/place/barn${suffix}`);
 export function villageViewArts(r: number): SpriteName[] {
-  return [...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3], ...HOME_VIEWS(r), KITCHEN_VIEWS[r & 3]] as SpriteName[];
+  return [BARN_VIEWS[r & 3], ...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3], ...HOME_VIEWS(r), KITCHEN_VIEWS[r & 3]] as SpriteName[];
 }
 /** 그림 이름 → 그 그림을 쓰는 방향들 */
 const VILLAGE_VIEW_OF = new Map<string, Set<number>>();
@@ -4537,9 +4509,9 @@ for (const art of new Set(HOMES.map((h) => h.art))) {
 for (const view of KITCHEN_VIEWS) CAPS.set(view, { src: view, flip: false });
 const capFile = (src: string) => `xmas/cap/${src.replace('/', '-')}`;
 
-/** 그림 name(시작마을 건물 한 방향)에 얹을 크리스마스 겹침·밤 빛 그림과 좌우 뒤집기. 크리스마스가 아니거나 건물 그림이 아니면 null */
+/** 시작마을 건물 한 방향에 맞는 크리스마스 겹침과 밤 빛 그림, 좌우 뒤집기 여부. */
 export function villageCap(name: string): { cap: SpriteName; glow: SpriteName; flip: boolean } | null {
-  const found = XMAS ? CAPS.get(name) : undefined;
+  const found = CAPS.get(name);
   if (!found) return null;
   const file = capFile(found.src);
   return { cap: file as SpriteName, glow: `${file}-glow` as SpriteName, flip: found.flip };
@@ -4568,7 +4540,7 @@ export function villageViewFiles(r: number): SpriteName[] {
 }
 
 /**
- * 읽지 않는 그림: 크리스마스(XMAS)가 꺼져 있으면 xmas/ 그림(우편함만 빼고, 늘 쓰는 소품), 들판 바닥은 지금 쓰지 않는 판.
+ * 크리스마스 장식은 XMAS, 겨울 눈은 SNOW일 때 읽는다. 상시 설원의 눈송이는 두 값과 상관없이 읽는다.
  * 우편함 그림은 쪽지 우편함 소품이라 크리스마스와 상관없이 읽는다(campfire.ts VILLAGE_MAILBOX).
  * 시작마을 건물 그림은 회전 0과 기억한 방향 것만 읽고, 나머지 방향은 처음 돌릴 때 읽는다(2026-12-07 시작마을 후속, GameScene.villageArtsReady).
  */
@@ -4576,6 +4548,9 @@ function skipped(name: string) {
   if (name === 'xmas/mailbox' || name === 'xmas/mailbox-back') return false;
   const capViews = CAP_VIEWS.get(name);
   if (capViews) return !XMAS || !(capViews.has(0) || capViews.has(savedVillageTurn()));
+  // 상시 설원에서도 쓰는 눈송이와 겨울 눈 그림은 크리스마스 장식과 따로 읽는다.
+  if (name === 'xmas/snow-far' || name === 'xmas/snow-near') return false;
+  if (name === 'xmas/snow-patches' || name.startsWith('xmas/snow/')) return !SNOW;
   if (name.startsWith('xmas/')) return !XMAS;
   // 단풍 숲은 크리스마스에도 평소 가로수 그림으로 단풍나무를 만든다(mapleLeaf.ts).
   if (name === 'town/street-tree') return false;
@@ -4585,9 +4560,10 @@ function skipped(name: string) {
   // 시작마을 가게 안 소품(2026-12-25, shoproom/)은 그 가게에 들어갈 때 읽는다(game/shopRooms.ts shopRoomSprites).
   if (name.startsWith('shoproom/')) return true;
   // 자료로 더하는 건물과 건물 안 소품(2026-12-24, city/): 그 맵에 들어갈 때만 읽는다(hillMaps.ts hillSprites, cityRooms.ts roomSprites).
+  if (name.startsWith('ranch/place/barn')) return !VILLAGE_VIEW_OF.get(name)?.has(savedVillageTurn());
   if (name.startsWith('orchard/') || name.startsWith('city/') || name.startsWith('ranch/')) return true;
-  // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
-  if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
+  // 시작마을 소품(town/): 겨울에는 눈 판을 우선하고 그 밖의 철에는 눈 판을 읽지 않는다.
+  if (name.startsWith('town/')) return name.endsWith('-snow') ? !SNOW : SNOW && TOWN_SNOW.has(`${name}-snow`);
   // 마을 바닥과 개울은 fieldJob이 들어간 방향만 받는다.
   if (name.startsWith('village/ground-field')) return true;
   const views = VILLAGE_VIEW_OF.get(name);

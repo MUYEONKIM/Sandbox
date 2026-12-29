@@ -1,10 +1,10 @@
 import { PLAINS_SIZE, TILE_H, TILE_W } from '../config';
-import { XMAS } from '../game/xmasFlag';
+import { SNOW } from '../game/season';
 import { TOWN_STEPS } from '../game/waySigns';
 import { ORIGIN_Y, turnPoint } from '../iso';
 
 /** 디딤돌 하나(22 × 12, 바닥 그림에 구운 작은 디딤돌과 같은 꼴에 조금 크다): 어두운 둘레, 윗면, 밝은 윗부분 */
-const STONE = XMAS ? ['#8a8f9c', '#c3c8d2', '#e4e8ee'] : ['#6f7066', '#a9aba0', '#c4c6ba'];
+const STONE = SNOW ? ['#8a8f9c', '#c3c8d2', '#e4e8ee'] : ['#6f7066', '#a9aba0', '#c4c6ba'];
 function paintStone(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   const oval = (rx: number, ry: number, dy: number, color: string) => {
     ctx.fillStyle = color;

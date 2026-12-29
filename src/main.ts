@@ -1,5 +1,5 @@
 import { readOrchardGate } from './net/orchardPlace';
-import { firstRanch } from './net/ranchPlace';
+import { readRanchGate } from './net/ranchPlace';
 import { loadDotFonts } from './ui/dotFont';
 import Phaser from 'phaser';
 import { ensureSprites, kitchenRoomSprites, spriteViews, loadSprites } from './art/sprites';
@@ -89,7 +89,8 @@ import { dressSprites } from './game/roomDress';
 import { hillSprites, isHillMap } from './game/hillMaps';
 import { hillNpcSprites } from './game/hillNpcs';
 import { farmSprites } from './game/farmLand';
-import { DEEP_SNOW_MAPS, setSnowOn, snowOn, XMAS } from './game/xmas';
+import { DEEP_SNOW_MAPS, setSnowOn, snowOn } from './game/xmas';
+import { SNOW } from './game/season';
 import { Mail } from './ui/mail';
 import { SoundPanel } from './ui/soundPanel';
 import { readTownDecor, readTownFloor } from './net/townDecor';
@@ -632,7 +633,7 @@ function enterGame(
   scene.onPersonCard = (person) => mail.openCard(person);
   void mail.start();
   // 내리는 눈 끄기(2026-12-04, 이 기기에 저장): 소리 판 맨 아래 버튼. 늘 눈이 내리는 맵이 있으면 크리스마스가 아니어도 둔다.
-  if (XMAS || DEEP_SNOW_MAPS.size) {
+  if (SNOW || DEEP_SNOW_MAPS.size) {
     const box = side.querySelector<HTMLElement>('.sound-panel');
     if (box) {
       const snowButton = element('sound-mute', box, 'button') as HTMLButtonElement;
@@ -926,8 +927,8 @@ async function main() {
       loadForge(),
       // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
       profile.map === 'mine' ? resumeMine() : undefined,
-      // 농장 양쪽 길의 열림 여부와 축사 크기는 맵을 처음 그리기 전에 안다. 못 받으면 닫힌 채로 둔다.
-      Promise.all([loadSprites(), readOrchardGate().catch(() => undefined), firstRanch(profile.map)]).then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
+      // 목장과 과수원이 열렸는지는 맵을 처음 그리기 전에 안다. 못 받으면 닫힌 채로 둔다.
+      Promise.all([loadSprites(), readOrchardGate().catch(() => undefined), readRanchGate().catch(() => undefined)]).then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
       // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.

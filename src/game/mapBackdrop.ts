@@ -1,4 +1,4 @@
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl';
 import type { BackdropSource } from '../art/backdropFloor';
@@ -62,7 +62,7 @@ const FADE_MS = 2500;
 export const MAP_BACKDROPS: Partial<Record<MapId, MapBackdropArt>> = {
   // 크리스마스 동안은 겨울판(디자인 세션 14 최종: 원본에 같은 덮기를 한 뒤 겨울 색, 1672 557KB·4K 1.3MB)으로 바꿔 낀다.
   // 넓은 화면(2026-12-07): 1672 그림 양옆 400px·위아래 200px을 ChatGPT로 이어 그린 2472×1341 그림(art-source/village-follow/make_fish_wide.py).
-  fishing: XMAS
+  fishing: SNOW
     ? { file: 'sprites/work/bg/fishing-winter.webp', large: { file: 'sprites/work/bg/fishing-winter-4k.webp', width: 3840, height: 2160 }, edge: '#5e8179', wide: FISHING_WIDE }
     : { file: 'sprites/work/bg/fishing.webp', large: { file: 'sprites/work/bg/fishing-4k.webp', width: 3840, height: 2160 }, edge: '#4f775a', wide: FISHING_WIDE },
 };

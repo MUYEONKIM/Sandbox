@@ -67,7 +67,16 @@ const RIDGE = {
     water: streamColors([0x34516d, 0x346281, 0x406b8b, 0x52879e, 0x6394aa, 0x83b5bc, 0x94c5cb, 0xdeeade]),
   },
 };
+/** 쌓은 돌담(HillMap.logStairs)의 빛깔: 갓돌과 돌, 틈, 담쟁이, 잔꽃. 물은 뒷산과 같다. */
+const WALL = {
+  winter: { ...RIDGE.winter, stone: [0x8b8784, 0x9a9591, 0xa9a39c, 0x7f7c80, 0x948b83], cap: 0xbcb6ae, gap: 0x4d4a50 },
+  autumn: { ...RIDGE.autumn, stone: [0x9a9080, 0xa99d8a, 0xb7aa95, 0x8b8276, 0xa0917c], cap: 0xcdc0a8, gap: 0x5a4c3e },
+};
+const IVY = [0x2f4a2c, 0x446b33, 0x5f8c3d, 0x86ab4c];
+const BLOOMS = [0xf6d95c, 0xf3a9b8, 0xfbf3e4];
 type Ridge = keyof typeof RIDGE;
+/** 절벽을 칠하는 법: 뒷산의 바위 비탈, 쌓은 돌담 */
+export type CliffKind = 'crag' | 'wall';
 const TUFT = [0x5d9436, 0x4c7f2c, 0x6ba543];
 const SNOW = [0xf2f7fd, 0xdfe9f5];
 /** 눈이 깊은 맵의 절벽 윗변에 얹힌 눈: 볕 받은 앞면부터 아래 그늘까지, 그 아래로 늘어진 고드름 */
@@ -147,7 +156,8 @@ class FaceArt {
   private readonly boulder: readonly number[];
   private readonly joint: number;
 
-  constructor(side: number, look: HillLook | null = null, readonly ridge?: typeof RIDGE[Ridge]) {
+  constructor(side: number, look: HillLook | null = null, readonly ridge?: typeof RIDGE[Ridge], readonly wallTone?: typeof WALL[Ridge]) {
+    if (wallTone) this.stack(wallTone, side);
     this.soil = ridge?.dirt ?? look?.cliff.dirt ?? DIRT;
     this.rock = ridge?.rock ?? look?.cliff.rock ?? ROCK;
     this.boulder = ridge?.crag ?? look?.cliff.crag ?? CRAG;
@@ -176,6 +186,49 @@ class FaceArt {
         this.crag[at] = broken ? broken[at] : ledge ? this.ledge(x, z, band, width, side, [this.boulder[2], this.boulder[0]]) : this.stone(x, z, side);
       }
     }
+  }
+
+  /** 크기가 들쭉날쭉한 돌을 층층이 쌓은 담. 층마다 높이 5~6px, 돌의 너비 6~13px */
+  private stack({ stone, gap }: typeof WALL[Ridge], side: number) {
+    const art = (this.stones = new Int32Array(FACE_W * FACE_H));
+    for (let row = 0; row * 6 < FACE_H; row++) {
+      for (let x0 = 0, i = 0; x0 < FACE_W; i++) {
+        const w = Math.min(FACE_W - x0, 6 + Math.floor(hash2(i, row + side * 61) * 8));
+        const base = stone[Math.floor(hash2(i + 7, row + side * 67) * stone.length)];
+        for (let k = 0; k < w; k++) {
+          for (let n = 0; n < 6 && row * 6 + n < FACE_H; n++) {
+            const corner = (k === 1 || k === w - 1) && (n === 1 || n === 5);
+            let c = k === 0 || n === 0 || corner ? gap : n === 5 ? mul(base, 1.16) : n === 1 || k === w - 1 ? mul(base, 0.84) : base;
+            if (c === base && hash2(x0 + k, row * 6 + n + side) > 0.9) c = mul(base, 0.92);
+            art[x0 + k + (row * 6 + n) * FACE_W] = c;
+          }
+        }
+        x0 += w;
+      }
+    }
+  }
+  private stones: Int32Array | null = null;
+
+  /** 돌담 면의 한 픽셀: 갓돌, 담쟁이와 잔꽃, 얇은 눈 */
+  masonry(along: number, z: number, down: number, up: number, side: number, snow: boolean) {
+    const x = ((along % FACE_W) + FACE_W) % FACE_W;
+    const tone = this.wallTone!;
+    const clump = ripple(along * 0.55, side + 90) + ripple(along * 1.7, side + 91) * 0.5;
+    const hang = clump > 0.15 ? 4 + (clump - 0.15) * 15 + hash2(along >> 1, side + 92) * 4 : 0;
+    if (down < hang && up > 0) {
+      const h = hash2(along, down + side * 13);
+      if (hash2(along >> 1, (down >> 1) + side * 29) > 0.93) return BLOOMS[Math.floor(hash2(along >> 1, (down >> 1) + 5) * 3)];
+      if (snow && down < 2 && h > 0.35) return SNOW[1];
+      return IVY[h < 0.2 ? 0 : down > hang - 2 ? 0 : h < 0.55 ? 1 : h < 0.85 ? 2 : 3];
+    }
+    if (down < 4) {
+      if (snow && down < 2 && ripple(along * 0.8, side + 95) > -0.35) return SNOW[down];
+      const joint = x % 11 === 0;
+      return down === 3 ? mul(tone.gap, 0.9) : joint ? tone.gap : down === 0 ? mul(tone.cap, 1.1) : down === 2 ? mul(tone.cap, 0.82) : tone.cap;
+    }
+    const c = this.stones![x + Math.max(0, Math.min(FACE_H - 1, z)) * FACE_W];
+    if (up < 3 && hash2(along >> 1, up + side * 7) > 0.35 + up * 0.18) return IVY[1 + (along & 1)];
+    return up < 2 ? mul(c, 0.8) : c;
   }
 
   private ledge(x: number, z: number, band: number, width: number, side: number, colors: readonly number[]) {
@@ -391,15 +444,15 @@ class FaceArt {
 }
 
 /** 겉모습마다 앞 왼쪽 면과 앞 오른쪽 면 */
-const FACES = new Map<HillLookId | Ridge | '', FaceArt[]>();
+const FACES = new Map<string, FaceArt[]>();
 
-export function facesOf(look?: HillLookId, ridge?: Ridge) {
-  const key = ridge ?? look ?? '';
+export function facesOf(look?: HillLookId, ridge?: Ridge, cliff: CliffKind = 'crag') {
+  const key = (ridge && cliff + ridge) ?? look ?? '';
   let faces = FACES.get(key);
   if (!faces) {
     const art = look ? HILL_LOOKS[look] : null;
     const palette = ridge && RIDGE[ridge];
-    FACES.set(key, (faces = [new FaceArt(1, art, palette), new FaceArt(2, art, palette)]));
+    FACES.set(key, (faces = [1, 2].map((side) => new FaceArt(side, art, palette, ridge && cliff === 'wall' ? WALL[ridge] : undefined))));
   }
   return faces;
 }
@@ -422,6 +475,7 @@ export function cragAt(x: number, y: number) {
  * 위쪽 몇 px은 풀(눈이 쌓인 맵은 눈)이 들쭉날쭉 내려온다. deep(눈이 깊은 맵)이면 두꺼운 눈과 고드름이고 바위 빛깔도 차다.
  */
 export function face(art: FaceArt, along: number, z: number, down: number, up: number, side: number, snow: boolean, crag: boolean, deep: boolean, look: HillLook | null, wet = false, built = false) {
+  if (art.wallTone) return art.masonry(along, z, down, up, side, snow);
   const x = ((along % FACE_W) + FACE_W) % FACE_W;
   if (wet && art.crust) {
     const c = art.crust[x + Math.max(0, Math.min(FACE_H - 1, z)) * FACE_W];
@@ -601,7 +655,7 @@ function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly nu
  * brim은 월드 칸이 바깥의 넓은 물인지(outland.ts outlandBrim). 맵의 물과 바깥 물 사이를 4픽셀 틈 없이 잇는다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader, field }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false, walls: StormWalls | null = null, ridge = false): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader, field }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false, walls: StormWalls | null = null, ridge: CliffKind | null = null): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
   const stairStone = field?.risers ?? look?.stairs ?? STONE;
   const season = snow ? 'winter' : 'autumn';
@@ -665,7 +719,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   const sheet = new ImageData(SHEET_W, Math.max(1, sheetY + rowH));
   const cut = new Uint32Array(sheet.data.buffer);
   yield;
-  const faces = facesOf(lookId, ridge ? season : undefined);
+  const faces = facesOf(lookId, ridge ? season : undefined, ridge ?? undefined);
   yield;
 
   const pack = (c: number) => (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255)) >>> 0;

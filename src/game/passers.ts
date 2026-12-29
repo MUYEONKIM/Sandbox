@@ -26,7 +26,7 @@ import {
   type RoomMap,
 } from './residentSchedule';
 import { outdoorGeneralScenes, ROOM_GENERAL_SCENE, sceneLength, sceneLines, sceneRun, type SceneRun } from './scenes';
-import { XMAS } from './xmasFlag';
+import { SNOW } from './season';
 
 /**
  * 시작마을 행인과 다른 맵 익명 방문자(2026-12-11 2c, 같은 날 기획 CHATGPT_REPLY_1211_LIVELY.md 2.5단계 '북적이는 마을'로 다시 씀,
@@ -666,7 +666,7 @@ function villageTrip(area: Area, lane: number, k: number, s0: number, s1: number
   };
   const hour = hourOfMinute(kstMinute(enterAt));
   // 무리 수다 장면: 수다 자리마다 하나, 한 사람 일정 안에서는 겹치지 않게(장면이 다 떨어지면 수다 대신 구경)
-  const sceneList = size < 2 ? [] : outdoorGeneralScenes(hour, monthOf(enterAt), XMAS, true);
+  const sceneList = size < 2 ? [] : outdoorGeneralScenes(hour, monthOf(enterAt), SNOW, true);
   const usedScenes: string[] = [];
   const present = budgetEnd - enterAt;
   const [wlo, whi] = NPC_TUNING.passerWalkShare;
