@@ -5,7 +5,10 @@ import { brass, gold, indoor, ink, panel, params, pictures, wood } from './arts'
 export const view = 'seat',
   leave = '일어나기';
 const art = pictures('theater', ['arch', 'seat', 'balcony', 'wall', 'lustre']);
-export const load = art.load;
+import { paper, loadPaper } from './paper';
+export async function load() {
+  await Promise.all([art.load(), loadPaper()]);
+}
 
 export function build(kit: Kit) {
   const { camera, scene } = kit;
@@ -145,7 +148,8 @@ export function build(kit: Kit) {
   const arch = panel(art.image('arch'), 13.4, 6.94);
   arch.position.set(0, 4.37, 0.5);
   scene.add(arch);
-  const tick = finish();
+  const tick = finish(),
+    play = paper(kit);
   let aspect = 0;
   return {
     update(_: number, dt: number) {
@@ -154,8 +158,10 @@ export function build(kit: Kit) {
         camera.fov = Math.max(60, Math.min(112, (Math.atan(6.5 / (camera.position.z + 1.1) / aspect) * 360) / Math.PI + 13));
         camera.updateProjectionMatrix();
       }
+      const light = play.update(Date.now(), dt);
+      mat.uniforms.shade.value.setRGB(0.59 + light * 0.25, 0.49 + light * 0.22, 0.61 + light * 0.13);
       tick(dt);
     },
-    dispose() {},
+    dispose: play.dispose,
   };
 }
