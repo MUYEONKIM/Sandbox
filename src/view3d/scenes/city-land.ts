@@ -6,7 +6,8 @@ import type { Kit } from '../viewer';
 
 const forest = atlas(['oaktree.png', SNOW ? 'field/snow/oaktree.webp' : 'pinetree.png',
   'city/pk-willow.png', 'field/autumn/city/pk-bigtree.webp', 'city/fr-lamp.png',
-  'city/fr-bed.png', 'npc/walker.png', 'city/fr-balloons.png']);
+  'city/fr-bed.png', 'npc/walker.png', 'city/fr-balloons.png',
+  'city/pk-hydrangea.png', 'city/pk-roses.png', 'city/pk-daisies.png', 'city/pk-marigold.png']);
 export const loadTrees = forest.load;
 
 export function outdoors(kit: Kit) {
