@@ -7,7 +7,7 @@ import { hash2 } from './pixels';
  *   1 광장 돌(크림빛 판석, 네 칸마다 붉은 마름모)   2 붉은 벽돌 길   3 바둑판(청록과 크림)   4 깎은 잔디   5 자갈
  * 값이 0인 칸(적지 않은 칸)은 꽃이 섞인 풀밭이다.
  */
-export const FAIR = { plaza: 1, brick: 2, check: 3, lawn: 4, gravel: 5 } as const;
+export const FAIR = { plaza: 1, brick: 2, check: 3, lawn: 4, gravel: 5, track: 6 } as const;
 
 const shade = (c: number, f: number) =>
   (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);
@@ -30,6 +30,7 @@ const GRAVEL = [0xe2d6ba, 0xd8cbac, 0xebe0c8, 0xcdbf9e];
 
 function meadow(p: LookPoint) {
   const { sx, sy, h } = p;
+  if (h > 0.18 && hash2(sx >> 4, sy >> 3) > 0.87 && hash2(sx >> 2, sy >> 1) > 0.28) return h > 0.48 ? 0xfffdf5 : 0xdbeaf1;
   if (p.foot < 0.2) return GRASS_DARK;
   if (h > 0.99) return pick(BLOOM, hash2(sy, sx));
   if (h < 0.05) return GRASS_DARK;
@@ -65,6 +66,13 @@ function ground(p: LookPoint): number {
     return meadow(p);
   }
   const type = (p.built ?? 0) >> 4;
+  if (type === FAIR.track) {
+    const axis = (p.built ?? 0) & 3;
+    const rail = (v: number) => Math.abs(Math.abs(frac(v) - 0.5) - 0.29);
+    const edge = Math.min(axis & 1 ? rail(gx) : 1, axis & 2 ? rail(gy) : 1);
+    if (edge < 0.065) return edge < 0.032 ? 0xe8d4a8 : 0x544541;
+    return frac((axis & 1 ? gy : gx) * 2) < 0.55 ? 0x896048 : pick(GRAVEL, h);
+  }
   if (type === FAIR.plaza) return plaza(gx, gy, h);
   if (type === FAIR.brick) return brick(gx, gy, h);
   if (type === FAIR.check) {

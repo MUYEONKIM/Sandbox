@@ -73,7 +73,7 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   // 역 대합실의 관광 안내소 창구(2026-12-25, rooms/gate.ts): 도감의 도시 도장 쪽을 본다. 도장은 없다.
   // 음식을 사 먹는 곳(2026-12-26). 방 안에서는 어느 의자에 앉아 있어도 열린다.
   citymarket: [stall('pojang', 29, 16, 2, [29, 17], 5, '포장마차'), stall('pojang', 32, 16, 2, [32, 17], 5, '포장마차')],
-  fairround: [stall('cotton', 5, 9, 2, [5, 10], 4, '솜사탕')],
+  fairgate: [stall('cotton', 25, 62, 2, [25, 63], 24, '솜사탕')],
   mk_noodle: [stall('noodle', 18, 17, 2, [18, 18], 20), stall('noodle', 22, 17, 2, [22, 18], 20)],
   fair_snack: [stall('snack', 21, 16, 3, [21, 17], 20)],
   gate_station: [{ id: 'gate-info', kind: 'stamps', name: '관광 안내소', cells: line(25, 16, 3, 1), stand: [26, 17] }],

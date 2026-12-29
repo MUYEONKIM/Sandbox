@@ -168,9 +168,10 @@ export class CityTransit {
   enter(map: string) {
     this.leave();
     this.stops = stopsOf(map);
-    this.rides = ridesOf(map);
+    const allRides = ridesOf(map);
+    this.rides = allRides.filter((ride) => !ride.closed);
     for (const s of this.stops) this.host.sign(s.sign ?? s.name, s.x + 0.5, s.y + 0.5, 34);
-    for (const r of this.rides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
+    for (const r of allRides) this.host.sign(r.name, r.x + r.w / 2, r.y + r.d / 2, 64);
     this.boards = roomBoards(map);
     for (const b of this.boards) this.host.sign(b.name, b.x + 0.5, b.y + 0.5, 40);
     if (import.meta.env.DEV) {
@@ -247,7 +248,7 @@ export class CityTransit {
    */
   private leaveToBoard(board: ReturnType<typeof roomBoards>[number]) {
     if (!this.host.free() || !isHillMap(board.map)) return;
-    const wanted = (hillMap(board.map).rides ?? []).find((r) => r.id === board.ride);
+    const wanted = (hillMap(board.map).rides ?? []).find((r) => !r.closed && r.id === board.ride);
     if (!wanted) return;
     this.host.go(board.map, { x: wanted.stand[0], y: wanted.stand[1] }, () => {
       const ride = this.host.mapId() === board.map ? this.rides.find((r) => r.id === wanted.id) : undefined;

@@ -1264,7 +1264,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 다른 사람이 탄 탈것(2026-12-26, game/otherRides.ts) */
   private readonly otherRides = new OtherRides(
     this.rideHost,
-    (id) => (isHillMap(this.mapId) ? hillMap(this.mapId).rides?.find((ride) => ride.id === id) : undefined),
+    (id) => (isHillMap(this.mapId) ? hillMap(this.mapId).rides?.find((ride) => !ride.closed && ride.id === id) : undefined),
     () => this.serverNow(),
     (id, at) => this.rideLight(id, at),
   );
@@ -4904,7 +4904,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
-    if (id !== DEFAULT_MAP && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
+    if (id !== DEFAULT_MAP && id !== 'fairgate' && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
@@ -5066,6 +5066,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const before = this.ground.texture.key;
     this.placeGround(key);
+    // 100칸 바닥은 지금과 바로 앞 방향 두 장만 남긴다.
+    if (id === 'fairgate') {
+      for (let k = 0; k < 4; k++) {
+        const other = workGroundKey(id, k);
+        if (other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
+      }
+    }
     // 그림을 읽기 전 바닥은 더 쓰지 않는다(swapGround와 같음).
     if (key === backdrop) removeFloorTexture(this.textures, workGroundKey(id, 0));
     // 배경 그림은 회전 0에서 본 한 장이다: 회전 0이거나 배경 B 바닥일 때만 보인다.

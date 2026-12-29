@@ -26,8 +26,6 @@ import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
 import { FAIRGATE } from './hills/fairgate';
-import { FAIRROUND } from './hills/fairround';
-import { FAIRWHEEL } from './hills/fairwheel';
 import { fairSprites, type FairSet } from './fairRides';
 import { CITYGATE } from './hills/citygate';
 import { CITYPARK } from './hills/citypark';
@@ -169,6 +167,8 @@ export interface HillStop {
  * to.map을 적으면 길 끝에서 그 맵으로 넘어가 to.at에 선다(그 맵도 걸어서 닿는 곳이어야 한다). 내리는 칸은 걸을 수 있는 칸이어야 한다.
  */
 export interface HillRide {
+  /** 이름표만 표시하고 탑승은 받지 않는다. */
+  closed?: true;
   /** 바뀌지 않는 짧은 영문 이름. 다 타고 내릴 때 experience(id)에 넘긴다(game/experience.ts). 화면 이름(name)은 바뀔 수 있어 열쇠로 쓰지 않는다. */
   id: string;
   name: string;
@@ -417,9 +417,7 @@ export const HILL_MAPS = {
   // 시장 골목의 작은 맵 둘(2026-12-25): 골목, 안뜰
   citymarket: withFieldPlants(CITYMARKET),
   marketyard: withFieldPlants(MARKETYARD),
-  fairgate: withFieldPlants(FAIRGATE),
-  fairround: withFieldPlants(FAIRROUND),
-  fairwheel: withFieldPlants(FAIRWHEEL),
+  fairgate: FAIRGATE,
   // 역 앞 광장(2026-12-25)
   citygate: withFieldPlants(CITYGATE),
   citypark: withFieldPlants(CITYPARK),
@@ -523,7 +521,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 성 안의 벽에 붙는 것과 샹들리에
   const hall = outland?.still?.hall;
   if (hall) city.push(...hall.marks.map(([, name]) => name), ...(hall.lamps ?? []).map(([name]) => name));
-  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(field|orchard|land|ruin|city|houses|ranch)\/|^villa\/house/.test(name)));
+  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || name === 'town/street-tree-snow' || /^(field|orchard|land|ruin|city|houses|ranch)\/|^villa\/house/.test(name)));
   if (hillMap(id).fieldBeds) names.add('field/beds');
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }

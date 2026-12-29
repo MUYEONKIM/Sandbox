@@ -5,7 +5,7 @@ import type { RoomDef } from '../cityRooms';
 const ROOM_AT = 15;
 
 /**
- * 놀이동산의 건물 안(2026-12-25, hills/fairgate.ts의 매표소와 hills/fairround.ts의 간식 가게). 자리는 모두 제가 정한 것.
+ * 놀이동산의 건물 안(2026-12-25, hills/fairgate.ts의 매표소와 hills/fairgate.ts의 간식 가게). 자리는 모두 제가 정한 것.
  * 구역마다 바닥이 다르고(zones) 벽에는 깃발 줄, 그림, 창을 칠했다(walls). 문은 앞 오른쪽 변이다.
  *
  * 매표소(10 × 8, 문 y 4): 뒤 오른쪽 벽 앞에 매표 창구(직원 자리 x 6, y 0)와 경품 선반, 뒤 왼쪽 벽 앞에 옛 회전목마 말.
@@ -14,6 +14,9 @@ const ROOM_AT = 15;
  *   뒤 왼쪽 벽 창가에 탁자 둘, 가운데 큰 탁자, 문 옆에 작은 탁자.
  */
 export const FAIR_ROOMS = {
+  fair_castle: { name: '성의 홀', size: [20, 18], look: 'station', out: { at: 10, to: 'fairgate', art: 'wood' } },
+  fair_haunted: { name: '귀신의 집', size: [14, 12], look: 'station', out: { at: 6, to: 'fairgate', art: 'wood' } },
+  fair_gift: { name: '기념품 가게', size: [15, 12], look: 'station', out: { at: 6, to: 'fairgate', art: 'glass' } },
   fair_ticket: {
     name: '매표소',
     size: [10, 8],
@@ -60,7 +63,7 @@ export const FAIR_ROOMS = {
     name: '간식 가게',
     size: [12, 10],
     look: 'diner',
-    out: { at: 5, to: 'fairround', art: 'glass' },
+    out: { at: 5, to: 'fairgate', art: 'glass' },
     zones: [
       [3, 0, 11, 1, 'terra'],
       [0, 0, 2, 9, 'honey'],
@@ -127,6 +130,7 @@ export const FAIR_ROOMS = {
 type SeatSpec = readonly [x: number, y: number, face: PropSeat['face'], z: number, fx: number, fy: number];
 const SEATS: Record<keyof typeof FAIR_ROOMS, SeatSpec[]> = {
   // 대기 의자 한 줄(10), 둥근 의자(9)
+  fair_castle: [], fair_haunted: [], fair_gift: [],
   fair_ticket: [...[2, 3, 4].map((x): SeatSpec => [x, 5, 'SW', 10, x, 6]), [1, 7, 'NE', 9, 2, 7]],
   // 창가 의자 넷, 큰 탁자 의자 넷, 문 옆 의자 둘, 계산대 앞 둥근 의자 둘
   fair_snack: [
