@@ -22,15 +22,30 @@ function surface(kind: string) {
   ctx.fillStyle=moon?'#cec8b7':colors[1];
   ctx.fillRect(0,0,1024,512);
   if(moon){
-    for(let i=0;i<2400;i++){
-      const r=i<24?rand()*54+12:rand()**5*17+1,x=rand()*1024,y=rand()*512;
-      ctx.globalAlpha=i<24?.36:.7;
-      for(const [off,c] of [[.14,'#fff5e4'],[0,'#605e61'],[-.2,'#b3b0a8']] as const){
-        ctx.fillStyle=c;
+    ctx.translate(-512,0);
+    for(const [x,y,w,h] of [[628,177,63,43],[726,219,52,59],[827,180,42,40],[683,320,45,27]]){
+      for(let j=0;j<125;j++){
+        ctx.fillStyle='#5c607521';
         ctx.beginPath();
-        ctx.ellipse(x+off*r,y+off*r,r,r*.92,0,0,tau);
+        ctx.ellipse(x+(rand()-.5)*w*1.6,y+(rand()-.5)*h*1.7,w*(.18+rand()*.4),h*.4,-.35,0,tau);
         ctx.fill();
       }
+    }
+    for(let i=0;i<4500;i++){
+      const x=512+rand()*1024,y=rand()*512,r=.5+rand()**9*7;
+      ctx.fillStyle='#f9efd9a0';
+      ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
+      ctx.fillStyle='#767783bc';
+      ctx.beginPath();ctx.arc(x-r*.19,y-r*.19,r*.83,0,tau);ctx.fill();
+    }
+    for(const [x,y] of [[787,372],[671,252]]){
+      for(let j=0;j<84;j++){
+        const a=rand()*tau,l=rand()**2*133+17;
+        ctx.strokeStyle='#fffbe349';ctx.lineWidth=.4+rand();
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+l*Math.cos(a),y+l*Math.sin(a));ctx.stroke();
+      }
+      ctx.fillStyle='#fffbe3';ctx.beginPath();ctx.arc(x,y,10,0,tau);ctx.fill();
+      ctx.fillStyle='#7f7b73';ctx.beginPath();ctx.arc(x-1,y-2,7,0,tau);ctx.fill();
     }
   }else{
     for(let i=0;i<760;i++){
@@ -130,32 +145,44 @@ export function build(kit:Kit) {
     sizes.push(size);
   }
   const normal=()=>rand()+rand()+rand()-1.5;
-  for(let i=0;i<(kit.night?20000:11500);i++){
+  const band=(a:number)=>Math.sin(a+.19)*.54+.012*Math.sin(a*23);
+  for(let i=0;i<(kit.night?45500:26200);i++){
     const a=rand()*tau-Math.PI;
-    const b=i%2?Math.asin(rand()*2-1):Math.sin(a+.24)*.55+normal()*.21;
-    star(a,b,.53+rand()**5*2.78,[0xffdcad,0x82b5ff,0xd9eaff,0xfffcff][i%4],.46+rand()*.54);
-    if(i%16===0) star(a,b,15,0x559dff,.22);
+    const b=i%2?Math.asin(rand()*2-1):band(a)+normal()*.19;
+    if(i%2===0 && Math.abs(b-band(a))<.014) continue;
+    const color=[0xffb770,0x82b5ff,0xd9eaff,0xfffcff,0xff896f][i%5];
+    star(a,b,.73+rand()**6*2.92,color,.58+rand()*.42);
+    if(i%113===0) star(a,b,-12,color,.94);
   }
-  for(let i=0;i<2000;i++){
+  for(let i=0;i<5600;i++){
     const a=rand()*tau-Math.PI;
-    star(a,Math.sin(a+.24)*.55+normal()*.12,12+rand()*45,i%3?0x5678ca:0x986ea3,.044);
+    const b=normal()*.079;
+    if(Math.abs(b)<.018) continue;
+    star(a,band(a)+b,8+rand()*26,i%3?0x7189d7:0xedba9b,.063);
   }
   for(const [name,x,y,c,d] of [
     ['오리온 성운',-.21,.14,0xee709c,0x4896ff],['장미 성운',.33,.28,0xff6647,0xd53674],
   ] as const){
     names.push({name,pos:direction(x,y)});
-    for(let i=0;i<1400;i++){
-      const a=rand()*tau,r=.058+normal()*.023+.012*Math.sin(a*5)+.006*Math.sin(a*13);
-      const dx=r*Math.sin(a),dy=r*Math.cos(a);
-      star(x+dx+dy*.45,y+dy*.72,4+rand()*16,dx>0?c:d,.07);
-      if(i%8===0) star(x+normal()*.04,y+normal()*.04,1+rand(),0xaedaff,.76);
+    for(let j=0;j<48;j++){
+      const cx=normal()*.07,cy=cx*.46+normal()*.039;
+      for(let i=0;i<37;i++){
+        const dx=cx+normal()*.036,dy=cy+normal()*.022;
+        if(Math.abs(dy-.015*Math.sin(74*dx)-.023)<.006 && dx>.005) continue;
+        star(x+dx,y+dy,4+rand()*13,j%3?c:d,.055);
+      }
+    }
+    for(let i=0;i<130;i++){
+      const dx=normal()*.031,dy=normal()*.021;
+      star(x+dx,y+dy,1+rand()*2,0xfff1d9,.98);
+      if(i%9===0)star(x+dx,y+dy,-13,0xfff1d9,1);
     }
   }
   const lines:Line[]=[];
   function constellation(name:string,x:number,y:number,pts:number[][]) {
     const path=pts.map(([u,v])=>{
       const a=x+u*.025,b=y+v*.025;
-      star(a,b,4.5,0xfffaff,1);star(a,b,24,0x749aff,.36);
+      star(a,b,4.5,0xfffaff,1);star(a,b,-19,0xaad3ff,1);
       return direction(a,b,86);
     });
     const line=new Line(new BufferGeometry().setFromPoints(path), new LineBasicMaterial({color:0x8db8ff,transparent:true}));
@@ -174,14 +201,17 @@ export function build(kit:Kit) {
     vertexShader:`attribute vec4 tint;attribute float size;uniform float zoom,scale;varying vec4 shade;
       void main(){
         shade=tint;
-        if(size<1.)shade.a*=smoothstep(.3,1.6,size*zoom);
-        gl_PointSize=max(1.35,size*scale*(size>6.?zoom:sqrt(zoom)));
+        if(size>0. && size<1.)shade.a*=smoothstep(.35,1.3,size*zoom);
+        if(size<0.)shade.a=-shade.a;
+        gl_PointSize=max(1.55,abs(size)*scale*(size>6.?zoom:sqrt(zoom)));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`varying vec4 shade;
       void main(){
         float f=max(0.,1.-length(gl_PointCoord-.5)*2.);
-        gl_FragColor=vec4(shade.rgb,shade.a*f*(shade.a>.35?1.:f));
+        vec2 uv=abs(gl_PointCoord-.5);
+        float spark=(1.-smoothstep(.0,.08,min(uv.x,uv.y)))*f+pow(f,6.);
+        gl_FragColor=vec4(shade.rgb,shade.a<0.?-shade.a*spark:shade.a*f*(shade.a>.35?1.:f));
       }`,
   });
   scene.add(new Points(geometry,stars));
