@@ -43,6 +43,7 @@ export interface SightHost {
   sign(name: string, x: number, y: number, up: number): void;
   night(): boolean;
   cover(on: boolean): void;
+  now(): number;
   root(): HTMLElement;
 }
 
@@ -81,6 +82,10 @@ export class Sights {
   /** 이 칸에서 F로 열 볼거리의 칸(없으면 undefined). GameScene이 사람과의 거리와 견준다. */
   near(tile: Tile): Tile | undefined {
     return this.beside(tile);
+  }
+
+  nearScope(tile: Tile) {
+    return this.list.some(s => isScope(s) && Math.max(Math.abs(tile.x - s.x), Math.abs(tile.y - s.y)) <= 2);
   }
 
   /** 느낌표를 붙일 곳(pressMarks.ts): 이름표 위 */
@@ -140,11 +145,13 @@ export class Sights {
         sight.start ?? 0,
         sight.titles,
       );
-    if (VIEW3D_ON && sight.id.startsWith('arts-gallery-')) {
+    if (VIEW3D_ON && (isScope(sight) || sight.id.startsWith('arts-gallery-'))) {
       const here = this.list;
       void import('../view3d/artsVisit')
         .then(({ visit }) => {
-          if (this.list === here) this.shown = visit(this.host.root(), 'gallery', { work: sight.start }, this.host.cover, flat);
+          if (this.list !== here || this.shown?.isOpen) return;
+          this.shown = visit(this.host.root(), isScope(sight) ? 'city-scope' : 'gallery',
+            { work: sight.start, low: sight.id === 'homes-lookout', now: this.host.now }, this.host.cover, flat);
         })
         .catch(() => {
           if (this.list === here) this.shown = flat();
@@ -152,4 +159,8 @@ export class Sights {
     } else this.shown = flat();
     experience(sight.id);
   }
+}
+
+function isScope(sight: Sight) {
+  return sight.id === 'homes-lookout' || /^tower-(scope|deck)-/.test(sight.id);
 }

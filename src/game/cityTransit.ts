@@ -143,7 +143,9 @@ export interface TransitHost extends RideHost {
 
 const fixed = () => 0;
 const turn = (count: number) => (seat: number) => seat * 2 * Math.PI / count;
-const views: Partial<Record<string, { id: Options['id']; angle(seat: number): number; wrap?: number }>> = {
+const views: Partial<Record<string, { map?: string; id: Options['id']; angle(seat: number): number; wrap?: number }>> = {
+  'tower-cable-up': { map: 'citytower', id: 'cable-car', angle: fixed },
+  'tower-cable-down': { map: 'citytower', id: 'cable-car', angle: () => Math.PI },
   'fair-wheel': { id: 'fair-wheel', wrap: 12, angle: turn(12) },
   'fair-carousel': { id: 'fair-carousel', wrap: 6, angle: n => (n % 6 + (n >= 6 ? .5 : 0)) * Math.PI / 3 },
   'fair-swing': { id: 'fair-swing', wrap: 12, angle: turn(12) },
@@ -156,6 +158,11 @@ const views: Partial<Record<string, { id: Options['id']; angle(seat: number): nu
   'fair-ship': { id: 'fair-ship', angle: fixed },
   'fair-drop': { id: 'fair-drop', angle: fixed },
 };
+
+function viewFor(map: string, id: string) {
+  const view = views[id];
+  return view && (view.map ?? 'fairgate') === map ? view : undefined;
+}
 
 interface Riding {
   start: number;
@@ -312,7 +319,7 @@ export class CityTransit {
     this.lastX = x;
     this.lastY = y;
     for (const ride of this.rides) {
-      const scene = views[ride.id];
+      const scene = viewFor(this.host.mapId(), ride.id);
       if (!scene || this.warmed.has(scene.id)) continue;
       const dx = x - ride.stand[0], dy = y - ride.stand[1];
       if (dx * dx + dy * dy > 36) continue;
@@ -428,7 +435,7 @@ export class CityTransit {
     this.host.boarding();
     markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
-    const scene = VIEW3D_ON && this.host.mapId() === 'fairgate' ? views[ride.id] : undefined;
+    const scene = VIEW3D_ON ? viewFor(this.host.mapId(), ride.id) : undefined;
     const riding = this.riding = {
       ride, view, since: performance.now(), start: Math.round(this.host.serverNow()),
       origin: scene ? { ...this.host.here() } : undefined,
@@ -486,6 +493,6 @@ export class CityTransit {
     experience(riding.ride.id);
     const at = { x: to.at[0], y: to.at[1] };
     if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
-    else this.host.land(riding.origin ?? at);
+    else this.host.land(riding.ride.straight ? at : riding.origin ?? at);
   }
 }

@@ -133,6 +133,7 @@ export function pictures(id: string, names: string[]) {
 export interface ArtsVisit {
   done?(): void;
   upright?: boolean;
+  low?: boolean;
   work?: number;
   x?: number;
   y?: number;
