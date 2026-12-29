@@ -26,7 +26,7 @@ import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
 import { FAIRGATE } from './hills/fairgate';
-import { fairSprites, type FairSet } from './fairRides';
+import { PARK_ART } from './fairPark';
 import { CITYGATE } from './hills/citygate';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
@@ -356,8 +356,8 @@ export interface HillMap {
   /** 해가 들지 않는 곳: 시간대 색을 덮지 않고 등과 빛은 늘 밤처럼 켜 둔다(바닥이 이미 어두운 맵). */
   sunless?: true;
   bridges?: readonly HillBridge[];
-  /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문). game/fairRides.ts가 그린다. */
-  fair?: FairSet;
+  /** 놀이공원의 기구와 행렬. game/fairRides.ts가 그린다. */
+  fair?: true;
   /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
   fountains?: readonly (readonly [x: number, y: number])[];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
@@ -486,7 +486,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name)] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
-  city.push(...fairSprites(hillMap(id).fair));
+  if (hillMap(id).fair) city.push(...PARK_ART);
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).

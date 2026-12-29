@@ -435,7 +435,7 @@ import { bgmForMap, isBossYard, toggleSfx, weaponSfx, zoneBgm, type SfxKey } fro
 import { BGM_FADE } from '../sound/engine';
 import { FAREWELL_LINE, otherPetLine, talkLine } from './petLines';
 import { AwayCrew } from './awayFriends';
-import { ResidentCrew, type ResidentWalker } from './npcWalker';
+import { guestAtlas, ResidentCrew, type ResidentWalker } from './npcWalker';
 import { DEEP_SNOW_FLAKE, DEEP_SNOW_MAPS, onTree, paintSnowGround, paintTreeGlow, SNOW_GROUND_MAPS, SNOW_MAPS, snowCapTexture, SnowFall, snowOn, XMAS, XMAS_GLOW_ALPHA, XMAS_SNOWY, XMAS_STAND, XMAS_TREE } from './xmas';
 import { SNOW } from './season';
 import { XmasTreeView } from './xmasTree';
@@ -4417,9 +4417,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 놀이동산의 도는 그림들을 세운다. 그 맵에 처음 들어갈 때 만든다. */
-  private showFair({ fair }: HillMap) {
+  private showFair({ fair, rides }: HillMap) {
     if (!fair) return;
     this.fair ??= new FairRides({
+      guestAtlas: () => guestAtlas(this),
+      art: propArt,
       scene: this,
       texture: (name) => this.spriteTexture(name),
       lift: (x, y) => this.world.groundLift(x, y),
@@ -4434,7 +4436,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.time.delayedCall(FAIR_VIEW_MS, () => modal.close());
       },
     });
-    this.fair.enter(fair);
+    this.fair.enter(rides ?? []);
     this.viewRelayout.push(() => this.fair?.relayout());
   }
 
