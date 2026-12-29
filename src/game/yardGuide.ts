@@ -32,14 +32,15 @@ export function ranchGuide(state: Hall | null | undefined, now: number, met: boo
   }
   const pet = mine.animals[0];
   if (!pet) return null;
+  const feed = () => (state.me.feed < (state.shop.species.find((s) => s.id === pet.species)?.ration ?? 1) ? step('보리에게 사료 사기', 'keeper') : step('사료 주기', 'trough'));
   // 돌보기는 저마다 한 번이면 된다: 셋을 다 한 뒤에는 여섯 시간이 지나 또 할 수 있게 되어도 되돌아가지 않는다.
   if (pet.bonus < 3) {
-    if (due(pet.feedAt, now)) return step('사료 주기', 'trough');
+    if (due(pet.feedAt, now)) return feed();
     if (due(pet.waterAt, now)) return step('물 주기', 'water');
     if (due(pet.petAt, now)) return step('닭 쓰다듬기', 'animal');
   }
   if (due(pet.readyAt, now)) return step('달걀 거두기', 'animal');
-  if (due(pet.feedAt, now)) return step('사료 주기', 'trough');
+  if (due(pet.feedAt, now)) return feed();
   return null;
 }
 

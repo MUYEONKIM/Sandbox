@@ -173,7 +173,11 @@ export class Ranch {
       const state = await ranchHall();
       if (this.gone || revision !== this.revision) return;
       if (state) this.sync(state);
-      else if (++this.failures < 5) this.pending = true;
+      else {
+        // 안 되면 간격만 늘려 가며(4초에서 1분까지) 다시 묻는다.
+        this.pending = true;
+        this.retry = performance.now() + Math.min(60000, 4000 * 2 ** this.failures++);
+      }
     } finally {
       this.reading = false;
     }

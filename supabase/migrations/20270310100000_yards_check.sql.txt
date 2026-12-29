@@ -9,6 +9,9 @@ select
    from generate_series(1,5) n) as prices,
  not exists(select from public.ranch_animals where bonus<(hearts+4)/5) as hearts,
  not exists(select from public.ranch_barns where fodder>0) as feed,
+ not exists(select from unnest(array['public.ranch_action(uuid,text,jsonb)','public.ranch_state(int)','public.ranch_pasture()',
+   'public.orchard_action(uuid,text,jsonb)','public.orchard_state(uuid[])','public.sell_goods(text,text)']) f
+   where has_function_privilege('authenticated',f,'EXECUTE') or has_function_privilege('anon',f,'EXECUTE')) as old_closed,
  not exists(select from public.orchard_trees where kind is null or bonus<care*2 or picked not between 0 and 5) as trees,
  not exists(select from public.orchard_history where action='move' group by player having count(*)>1) as once_only,
  not exists(select from public.player_goods where grade<>'normal' and count>0 or extra<0) as stock,

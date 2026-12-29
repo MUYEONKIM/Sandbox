@@ -1,6 +1,10 @@
--- 목장과 과수원. 구 화면도 배포가 끝날 때까지 기존 함수를 쓸 수 있다.
+-- 목장과 과수원. 옛 화면의 함수를 먼저 닫고 옮긴다. 함수와 자료는 지우지 않는다.
 begin;
 set local lock_timeout='3s';
+revoke execute on function
+  public.ranch_action(uuid,text,jsonb), public.ranch_state(int), public.ranch_pasture(),
+  public.orchard_action(uuid,text,jsonb), public.orchard_state(uuid[]), public.sell_goods(text,text)
+  from public, anon, authenticated;
 
 insert into public.content_settings(key,value,min_value,max_value,enabled,note) values
  ('ranch.care_hours',6,1,48,true,'목장과 과수원 돌보기 간격'),
@@ -23,7 +27,8 @@ alter table public.player_goods add column if not exists extra bigint not null d
 create or replace function public.yard_reduce_extra() returns trigger language plpgsql set search_path='' as $$
 begin
  if old.count>new.count and old.extra>0 then
-   new.extra:=round(old.extra::numeric*new.count/old.count);
+   -- 버림이라 여러 번에 나눠 써도 한 번에 쓸 때보다 많이 남지 않는다.
+   new.extra:=floor(old.extra::numeric*new.count/old.count);
  end if;
  return new;
 end $$;
@@ -93,12 +98,15 @@ begin
  insert into public.content_settings(key,value,min_value,max_value,enabled,note)
  values('orchard.migrated',1,0,1,true,'목장과 과수원 이전 완료') on conflict do nothing;
  if not found then return; end if;
+ -- 옛 화면이 하던 일이 끝난 뒤에 옮긴다.
+ lock table public.ranch_barns, public.ranch_animals, public.orchards, public.orchard_trees, public.player_goods in share row exclusive mode;
  with old as (delete from public.player_goods where grade<>'normal' returning *)
  insert into public.player_goods as g(player,item,grade,count,extra)
  select player,item,'normal',sum(count),round(sum(count::numeric*worth*case grade when 'good' then .2 else .5 end))
  from old join public.content_goods on id=item group by player,item
  on conflict(player,item,grade) do update set count=g.count+excluded.count, extra=g.extra+excluded.extra;
- update public.ranch_barns set feed=feed+fodder,fodder=0 where fodder>0;
+ -- 새로 시작하는 사람과 같게 사료 스무 개는 있게 한다.
+ update public.ranch_barns set feed=greatest(feed+fodder,20),fodder=0;
  update public.ranch_animals set bonus=(hearts+4)/5,
    fed_at=fed::timestamp at time zone 'Asia/Seoul', gathered_at=collected::timestamp at time zone 'Asia/Seoul';
  update public.orchard_trees t set kind=case when grafted is null then fruit else f.special end,bonus=care*2
@@ -160,7 +168,8 @@ create or replace view public.ranch_life with (security_invoker=true) as
    coalesce(petted_at+gap,adopted) as pet_at,
    case when fed_at is not null and (gathered_at is null or fed_at>gathered_at)
       then greatest(grown,gathered_at+hours*interval '1 hour') end as ready_at,
-   case when fed_at>=coalesce(birthed_at,grown) then coalesce(birthed_at,grown)+birth_days*interval '24 hours' end as birth_at
+   case when fed_at>birthed_at or birthed_at is null and fed_at>=grown
+      then coalesce(birthed_at,grown)+birth_days*interval '24 hours' end as birth_at
  from base b;
 
 -- 계정 잠금 안에서만 호출한다. 빈자리가 나면 가장 오래 기다린 한 마리부터 낳는다.
@@ -416,6 +425,8 @@ begin
    ord:=public.orchard_next(me);
    if ord is null then raise exception 'full'; end if;
    cost:=public.orchard_setting('lot'||ord);
+   -- 화면이 보여 준 값과 다르면(다른 창에서 먼저 샀다) 사지 않는다.
+   if (args->>'price')::bigint<>cost then raise exception 'moved'; end if;
    insert into public.orchard_lots(lot,owner,nth,paid) values(place,me,ord,cost) on conflict do nothing;
    if not found then raise exception 'taken'; end if;
  when 'resell' then

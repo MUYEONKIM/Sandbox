@@ -1,4 +1,5 @@
 select
+  not exists(select from public.ranch_barns where fodder>0) as "옛 여물통이 비었음",
   not has_function_privilege('authenticated','public.ranch_action(uuid,text,jsonb)','execute') as "옛 목장 하는 일 닫힘",
   not has_function_privilege('authenticated','public.ranch_state(int)','execute') as "옛 목장 상태 닫힘",
   not has_function_privilege('authenticated','public.orchard_action(uuid,text,jsonb)','execute') as "옛 과수원 하는 일 닫힘",
