@@ -5,6 +5,8 @@ import { ink } from './ink';
 import { maskAt, src, tripKit, type TripKit } from './kit';
 import { bend, brush, type Point } from './roadInk';
 import { layPaper } from './roadPaper';
+import { palDot } from './pals';
+import { NOOK_BACKS } from './runBack';
 import { CLEAR, MIDDLE, odd, roadSpots, scrollOf, type Spot } from './roadSpots';
 import { TripRun } from './run';
 
@@ -13,7 +15,7 @@ import { TripRun } from './run';
  * 길은 캔버스에 한 번 긋고(roadInk.ts), 갈 수 있는 칸은 단추다. 가만히 있을 때도 미는 동안에도 아무것도 다시 그리지 않는다(미는 것은 브라우저의 스크롤이다).
  */
 /** 서버가 주는 판에서 지도가 보는 것 */
-export type RoadRun = Pick<RunView, 'land' | 'road' | 'at' | 'path' | 'next' | 'party' | 'hp' | 'bag'>;
+export type RoadRun = Pick<RunView, 'land' | 'road' | 'at' | 'path' | 'next' | 'party' | 'hp' | 'bag' | 'pal'>;
 export type RoadBook = Pick<TripBook, 'rules' | 'words'>;
 
 export const KIND_NAME: Record<RunKind, string> = { fight: '전투', elite: '강적', rest: '쉼터', chest: '보물', odd: '낯선 곳', boss: '군주' };
@@ -55,10 +57,13 @@ export function roadStates({ road, at, path, next }: RoadRun, over = false): Map
 export const bookRun = (book: RoadBook) => new TripRun({ ...book, run: null, teams: [] });
 export const crewOf = (view: RoadRun) => ['me', ...view.party.filter((id) => id !== 'me')].map((id) => ({ id, ...view.hp[id] }));
 
+/** 아래 칸의 얼굴과 체력, 챙긴 것 */
+export const wayCrew = ({ face, low, bar, short }: TripKit, view: RoadRun) => crewOf(view).map((p) => `<div class="way-one" data-id="${p.id}">${face(p.id, low(p) ? 2 : 0)}<span><small>${short(p.id)}<b>${p.hp}</b></small>${bar(p)}</span></div>`).join('');
+export const wayBag = (R: TripRun, { giftIcon }: TripKit, view: RoadRun) => view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('');
 /** 아래 칸: 나와 둘의 얼굴과 체력, 챙긴 것 */
-export function wayFoot(R: TripRun, { face, low, bar, short, giftIcon }: TripKit, view: RoadRun) {
-  return `<div class="way-foot">${ink('pool', 0, '', 'spill')}<div class="way-crew">${crewOf(view).map((p) => `<div class="way-one">${face(p.id, low(p) ? 2 : 0)}<span><small>${short(p.id)}<b>${p.hp}</b></small>${bar(p)}</span></div>`).join('')}</div>
-    <div class="way-bag">${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>${growthButton()}</div>`;
+export function wayFoot(R: TripRun, kit: TripKit, view: RoadRun) {
+  return `<div class="way-foot">${ink('pool', 0, '', 'spill')}<div class="way-crew">${wayCrew(kit, view)}</div>
+    <div class="way-bag">${wayBag(R, kit, view)}</div>${growthButton()}</div>`;
 }
 
 export interface RoadMap {
@@ -72,6 +77,12 @@ export interface RoadMap {
   seek(id: number | null): void;
   /** 그 칸이 보이게 조금만 민다 */
   show(id: number): void;
+  /** 길동무가 from에서 to로 걷는다. 붓보다 반 걸음 늦다. fly면 두 배로 떠서 난다 */
+  walk(from: number | null, to: number, ms: number, fly?: boolean): Promise<void>;
+  /** 이 칸들을 은은하게 밝히고, 누르면 준다. 되돌리는 함수를 준다 */
+  aim(ids: readonly number[], pick: (id: number) => void): () => void;
+  /** 밀어 둔 만큼. 지도를 새로 그린 뒤 그대로 둔다 */
+  top: number;
   /** 위아래로 민다(방향키) */
   push(by: number): void;
   /** 두루마리가 아래로 펼쳐진다 */
@@ -85,7 +96,17 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
   const now = view.at;
   const mark = (kind: RunKind) => `<i class="wm" style="${maskAt(MARK[kind], 3, 2)}"></i>`;
   const lord = (id: string) => `<img src="${src(`foe-${id}`)}" alt="" draggable="false">`;
-  const figure = ({ kind, foes }: RunNode) => (kind === 'boss' && LORD_ART && foes ? lord(foes[0]) : mark(kind));
+  const pal = over ? undefined : view.pal;
+  /** 길동무가 알려 준 칸: 등불에 비친 자리, 내다본 몬스터 */
+  const shown = (n: RunNode) => {
+    const s = states.get(n.id);
+    if (!pal?.used || (s !== 'open' && s !== 'ahead')) return '';
+    if (pal.id === 'fox' && n.event && NOOK_BACKS[n.event]) return `<span class="shone" style="background-image:url(${src(NOOK_BACKS[n.event])})"></span>`;
+    if (pal.id !== 'owl' || (n.kind !== 'fight' && n.kind !== 'elite')) return '';
+    const foes = [...new Set((n.packs ?? [{ foes: n.foes ?? [] }]).flatMap((p) => p.foes))].slice(0, 3);
+    return foes.length ? `<span class="watch" style="--z:${[1.2, 0.96, 0.84][foes.length - 1]}">${foes.map(lord).join('')}</span>${mark(n.kind)}` : '';
+  };
+  const figure = (n: RunNode) => shown(n) || (n.kind === 'boss' && LORD_ART && n.foes ? lord(n.foes[0]) : mark(n.kind));
   const node = (n: RunNode, i: number) => {
     const s = states.get(n.id)!;
     const inside =
@@ -108,9 +129,13 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
   const g = canvas.getContext('2d')!;
   const cells = new Map([...map.querySelectorAll<HTMLElement>('.wn')].map((el) => [+el.dataset.id!, el]));
   const open = [...map.querySelectorAll<HTMLButtonElement>('button.wn')];
+  const friend = pal && palDot(pal, pal.used ? 'lie' : 'idle');
+  if (friend) sheet.append(friend.el);
 
   let spots = new Map<number, Spot>();
   let foot: Point = [0, 0];
+  /** 길동무의 발이 놓인 자리 */
+  let post: Point = [0, 0];
   let thick = 16;
   /** 지금 자리의 얼굴 셋이 덮는 반 너비와 반 높이 */
   let us = { w: 58, h: 23 };
@@ -164,7 +189,8 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    spots = roadSpots(view.road, W, plan);
+    // 길동무가 낸 길은 빼고 자리를 정한다: 길이 나도 칸이 움직이지 않는다
+    spots = roadSpots(view.road.map((n) => (n.led === undefined ? n : { ...n, to: n.to.filter((id) => id !== n.led) })), W, plan);
     foot = [W / 2, -12];
     thick = phone ? 13 : 18;
     us = phone || W < 700 ? { w: 42, h: 20 } : { w: 62, h: 26 };
@@ -176,6 +202,17 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     for (const [id, { at, size }] of spots) {
       const el = cells.get(id)!;
       el.style.cssText = `left:${at[0].toFixed(1)}px;top:${at[1].toFixed(1)}px;--s:${size.toFixed(1)}px`;
+    }
+    if (friend) {
+      if (now === null) post = [W / 2, plan.top - plan.size * 0.96];
+      else {
+        const [x, y] = spots.get(now)!.at;
+        const by = us.w + 30;
+        const side = x + by + 34 < W ? 1 : -1;
+        post = [x + by * side, y + 8];
+        friend.turn(side < 0);
+      }
+      friend.el.style.transform = `translate(${post[0].toFixed(1)}px, ${post[1].toFixed(1)}px)`;
     }
     // 표식 둘레의 먹 그림을 종이 빛으로 걷어 내어, 나무나 기둥 위에서도 표식이 읽힌다
     for (const [id, spot] of spots) {
@@ -196,6 +233,11 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
         edges.push([n.id, to, i >= 0 && view.path[i + 1] === to ? 'past' : n.id === now && !over ? (view.next.length ? 'open' : 'ahead') : s === 'open' || s === 'ahead' ? 'ahead' : 'gone']);
       }
     }
+    // 날아 넘은 길은 이어진 칸이 아니다
+    view.path.forEach((id, i) => {
+      const from = i ? view.path[i - 1] : null;
+      if (from === null ? view.road.find((n) => n.id === id)!.floor > 1 : !view.road.find((n) => n.id === from)!.to.includes(id)) edges.push([from, id, 'past']);
+    });
     // 옅은 길은 진하게 그은 것을 통째로 옅게 얹는다(조각이 겹친 자리가 줄무늬로 보이지 않게)
     const sheetArt = document.createElement('canvas');
     sheetArt.width = canvas.width;
@@ -218,7 +260,69 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     }
     // 밑그림의 메모리는 바로 돌려준다
     sheetArt.width = 0;
+    for (const n of view.road) if (n.led !== undefined) prints(line(n.id, n.led));
   }
+
+  /** 길동무가 낸 길에 남은 발자국: 줄의 양옆에 번갈아 찍힌다 */
+  function prints(path: Point[]) {
+    g.fillStyle = '#14100e';
+    let gone = 0;
+    let foot = 1;
+    for (let i = 1; i < path.length; i++) {
+      const [dx, dy] = [path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]];
+      const far = Math.hypot(dx, dy);
+      gone += far;
+      if (!far || gone < 25) continue;
+      gone = 0;
+      foot = -foot;
+      g.save();
+      g.translate(path[i][0] - (dy / far) * foot * thick * 0.95, path[i][1] + (dx / far) * foot * thick * 0.95);
+      g.rotate(Math.atan2(dy, dx) + Math.PI / 2);
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(side * 3.1, 0, 2.3, 5.4, side * 0.2, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+  }
+
+  const walk = (from: number | null, id: number, ms: number, fly = false) => {
+    if (!friend) return Promise.resolve();
+    const path = line(from, id);
+    const [ax, ay] = path[0];
+    const end = spots.get(id)!.at;
+    friend.pose('walk');
+    friend.turn(end[0] > post[0]);
+    const steps = Array.from({ length: 11 }, (_, i) => {
+      const k = i / 10;
+      const [x, y] = path[Math.round(k * (path.length - 1))];
+      const up = fly ? Math.sin(k * Math.PI) * 64 : 0;
+      return { transform: `translate(${(x + (post[0] - ax) * (1 - k)).toFixed(1)}px, ${(y + (post[1] - ay) * (1 - k) + (end[1] - path.at(-1)![1]) * k * 0.6 - up).toFixed(1)}px)` };
+    });
+    return friend.el.animate(steps, { duration: calm.matches ? 1 : ms, delay: fly || calm.matches ? 0 : 110, easing: fly ? 'ease-in-out' : 'linear', fill: 'forwards' }).finished.then(() => undefined, () => undefined);
+  };
+  const aim = (ids: readonly number[], pick: (id: number) => void) => {
+    const off = new AbortController();
+    for (const id of ids) {
+      const el = cells.get(id)!;
+      el.classList.add('aim');
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      const go = () => pick(id);
+      el.addEventListener('click', go, { signal: off.signal });
+      el.addEventListener('keydown', (e) => e.key === 'Enter' && !e.repeat && go(), { signal: off.signal });
+    }
+    return () => {
+      off.abort();
+      for (const id of ids) {
+        const el = cells.get(id)!;
+        el.classList.remove('aim');
+        el.removeAttribute('tabindex');
+        el.setAttribute('role', 'img');
+      }
+    };
+  };
 
   const reach = (from: number | null, id: number, ms: number, follow = false, stop?: AbortSignal) =>
     new Promise<void>((done) => {
@@ -264,5 +368,13 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     scroll.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], time);
     map.querySelector('.way-rod')!.animate([{ transform: 'translateY(0)', opacity: 1 }, { opacity: 1, offset: 0.9 }, { transform: `translateY(${map.clientHeight}px)`, opacity: 1 }], time);
   }
-  return { el: map, open, draw, reach, seek, show, push, unroll };
+  return {
+    el: map, open, draw, reach, walk, aim, seek, show, push, unroll,
+    get top() {
+      return scroll.scrollTop;
+    },
+    set top(y: number) {
+      scroll.scrollTop = y;
+    },
+  };
 }

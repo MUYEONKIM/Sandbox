@@ -2,6 +2,7 @@ import type { OrchardFruit } from '../art/orchardTrees';
 import type { Economy } from '../game/economy';
 import { parseGold } from '../game/gold';
 import { rememberGoods, type GoodsState } from './goods';
+import type { NightYardState, Seen } from './night';
 import { supabase } from './supabase';
 
 export interface Tree {
@@ -44,7 +45,11 @@ export interface Grove {
     honey: number;
   };
   stock: GoodsState;
-  result?: {
+  /** 밤손님(net/night.ts). 스위치가 꺼져 있으면 null */
+  night: NightYardState | null;
+  result?: Partial<Seen> & {
+    /** 시든 나무를 베어 얻은 마지막 열매 */
+    last?: { slot: number; item: string }[];
     item?: string; count?: number; done?: number; earned?: number; withered?: number[];
     /** 심거나 벤 자리들 */
     slots?: number[];
@@ -59,12 +64,16 @@ export async function orchardGrove(): Promise<Grove | null> {
   return data;
 }
 
+export function orchardDo(economy: Economy, verb: Verb, args: Args = {}) {
+  return groveCall(economy, 'orchard_do', { verb, args });
+}
 
-export async function orchardDo(economy: Economy, verb: Verb, args: Args = {}): Promise<Grove | string> {
-  const key = JSON.stringify([verb, args]);
+/** 과수원의 상태를 돌려주는 함수를 부른다. 응답이 끊긴 요청은 같은 번호로 다시 한다. */
+export async function groveCall(economy: Economy, fn: 'orchard_do' | 'night_lay' | 'night_see', args: Record<string, unknown>): Promise<Grove | string> {
+  const key = JSON.stringify([fn, args]);
   const request = pending.get(key) ?? crypto.randomUUID();
   pending.set(key, request);
-  const { data, error, status } = await supabase.rpc('orchard_do', { request_id: request, verb, args });
+  const { data, error, status } = await supabase.rpc(fn, { request_id: request, ...args });
   if (status > 0 && status < 500 && pending.get(key) === request) pending.delete(key);
   if (error || !data) return errors[error?.message ?? ''] ?? '잠시 뒤에 다시 해 주세요.';
   const state: Grove = data;

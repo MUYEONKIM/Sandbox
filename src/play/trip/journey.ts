@@ -1,6 +1,6 @@
 import { TripError, type TripWords } from '../../net/trip';
 import {
-  runChest, runDone, runGo, runMeet, runMoves, runOdd, runOpen, runPack, runQuit, runRest, runStart, runSwap, runTake, runTalk,
+  runChest, runDone, runGo, runMeet, runMoves, runOdd, runOpen, runPack, runPal, runQuit, runRest, runStart, runSwap, runTake, runTalk,
   type LunchEvent, type RunAnswer, type RunBook, type RunLand, type RunRules, type RunView,
 } from '../../net/run';
 import { helpFour } from '../../ui/helpText';
@@ -105,11 +105,17 @@ export class Journey {
   }
 
   /** 떠난다. 지난 판의 끝 화면을 닫지 않았어도 된다 */
-  start(companions: readonly string[], land: string, heroes = false, food?: string | null) {
-    return this.send(() => () => runStart(companions, land, heroes, food));
+  start(companions: readonly string[], land: string, heroes = false, food?: string | null, pal?: string | null) {
+    return this.send(() => () => runStart(companions, land, heroes, food, pal));
   }
   async go(node: number) {
     const got = await this.step((id, step) => runGo(id, step, node));
+    if (got.lunch) this.meal = got.lunch;
+    return got;
+  }
+  /** 길동무가 한 판에 한 번 하는 일 */
+  async pal(pick: string | null) {
+    const got = await this.step((id, step) => runPal(id, step, pick));
     if (got.lunch) this.meal = got.lunch;
     return got;
   }

@@ -145,8 +145,8 @@ export function openFarewell(root: HTMLElement, kind: PetKind | null, petName: s
 }
 
 /** 이름 바꾸기 창(상태 창 이름을 누름, 값 없음). rename은 바꿨으면 null, 아니면 거절 글 */
-export function openPetRename(root: HTMLElement, current: string, rename: (name: string) => Promise<string | null>) {
-  const modal = new Modal(root, 'pet-rename', '펫 이름');
+export function openPetRename(root: HTMLElement, current: string, rename: (name: string) => Promise<string | null>, title = '펫 이름', done = '바꾸기') {
+  const modal = new Modal(root, 'pet-rename', title);
   const input = nameField(
     modal.box,
     current,
@@ -157,7 +157,7 @@ export function openPetRename(root: HTMLElement, current: string, rename: (name:
   error.hidden = true;
   modal.button('취소', () => undefined);
   const ok = modal.button(
-    '바꾸기',
+    done,
     async () => {
       const name = cleanPetName(input.value);
       if (!name) return false;

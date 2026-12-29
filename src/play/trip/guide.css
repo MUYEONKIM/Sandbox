@@ -11,6 +11,8 @@
 .tutor.lit.press > .tutor-arrow { visibility: visible; }
 .tutor-quit { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); min-height: 44px; padding: 0 12px; color: var(--ash); background: none; border: 0; font: 400 17px/1 var(--head); text-shadow: 0 1px 0 var(--ink), 0 0 6px var(--ink); cursor: pointer; pointer-events: auto; visibility: hidden; }
 .tutor.lit > .tutor-quit { visibility: visible; }
+/* 길동무의 단추는 글 없이 비추기만 한다 */
+.tutor[data-id='pal'] > :is(.tutor-say, .tutor-quit) { display: none; }
 /* 지도는 왼쪽 위에 땅의 이름이 있다 */
 .tutor[data-id='road'] > .tutor-quit { left: 50%; transform: translateX(-50%); }
 .tutor-quit:hover, .tutor-quit:focus-visible { color: var(--bone); }

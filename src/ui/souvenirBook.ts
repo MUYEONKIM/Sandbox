@@ -1,4 +1,8 @@
-import { goodsIcon } from '../net/goods';
+import { goodsIcon, nightClosed } from '../net/goods';
+import { nightBook } from '../net/night';
+import { paintNightPage } from './nightPage';
+import { barnBook, type BarnTalk } from '../net/barn';
+import { paintBarnPage, paintBarnTale } from './barnPage';
 import './souvenirBook.css';
 import { HILL_MAP_IDS, hillMap, type HillMapId } from '../game/hillMaps';
 import { myMapVisits } from '../net/mapVisits';
@@ -47,8 +51,14 @@ export class SouvenirWindow {
   private body: HTMLElement | null = null;
   private visits: ReadonlySet<string> = new Set();
   private picked: string | null = null;
+  /** 밤손님 묶음에서 펼친 칸 */
+  private night: number | null = null;
+  /** 펼쳐 읽는 축사의 이야기 */
+  private tale: BarnTalk | null = null;
   /** 도감과 다녀온 맵을 한 번 읽어 봤는지. 그전에는 비워 둔다. */
   private ready = false;
+  /** 목록을 내려 둔 만큼. 이야기를 읽고 돌아와도 그 자리다 */
+  private kept = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -71,6 +81,8 @@ export class SouvenirWindow {
     stampBook.onChange(() => this.paint());
     landmarkBook.changed.add(() => this.paint());
     tasteBook.onChange(() => this.paint());
+    nightBook.onChange(() => this.paint());
+    barnBook.onChange(() => this.paint());
   }
 
   toggle() {
@@ -86,6 +98,9 @@ export class SouvenirWindow {
       this.modal = null;
       this.body = null;
       this.picked = null;
+      this.night = null;
+      this.tale = null;
+      this.kept = 0;
     });
     this.paint();
     void heartBook.load();
@@ -93,6 +108,8 @@ export class SouvenirWindow {
     void stampBook.load();
     void tasteBook.load();
     void landmarkBook.load();
+    if (!nightClosed()) void nightBook.load();
+    void barnBook.load();
     void Promise.all([souvenirBook.load(), myMapVisits(), fishBook.load()]).then(([, visits]) => {
       this.visits = visits;
       this.ready = true;
@@ -103,9 +120,13 @@ export class SouvenirWindow {
   private paint() {
     const { body } = this;
     if (!body) return;
-    const kept = body.querySelector('.sb-list')?.scrollTop ?? 0;
+    this.kept = body.querySelector('.sb-list')?.scrollTop ?? this.kept;
     body.replaceChildren();
     if (!this.ready) return;
+    if (this.tale) {
+      paintBarnTale(body, this.tale, () => this.read(null));
+      return;
+    }
     if (!souvenirBook.loaded) {
       element('sb-empty', body).textContent = '불러오지 못했습니다.';
       return;
@@ -126,13 +147,23 @@ export class SouvenirWindow {
     paintStampPage(list, stampBook.all);
     paintTastePage(list, tasteBook.all);
     paintLandmarks(list);
+    paintNightPage(list, this.night, (no) => {
+      this.night = no;
+      this.paint();
+    });
+    paintBarnPage(list, (talk) => this.read(talk));
     if (fish.length) this.paintFish(list, fish);
     for (const map of HILL_MAP_IDS) {
       const items = all.filter((item) => item.map === map);
       if (items.length) this.paintMap(list, map, items);
     }
-    list.scrollTop = kept;
+    list.scrollTop = this.kept;
     this.paintDetail(body);
+  }
+
+  private read(talk: BarnTalk | null) {
+    this.tale = talk;
+    this.paint();
   }
 
   private paintMap(list: HTMLElement, map: HillMapId, items: Souvenir[]) {

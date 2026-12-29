@@ -116,6 +116,15 @@ export function giftGrowth(R: TripRun, kit: TripKit, view: GrowthView, g: TripGi
   return `${text}${people}${list.filter((c) => !c.who).map(one).join('')}`;
 }
 
+/** 고를 카드들: 크게 찍은 표식, 이름, 하는 일(road.css의 .lt) */
+export const giftCards = (R: TripRun, kit: TripKit, view: GrowthView, ids: readonly string[]) =>
+  ids
+    .map((id, i) => {
+      const g = R.gift(id) as TripGift;
+      return `<button type="button" class="lt ${g.fine ? 'fine' : ''}${g.fork ? ' forked' : ''}" data-v="${id}"><span class="pic">${ink('splat', i)}${g.fine ? ink('splat', i + 1, '', 'more') : ''}${kit.giftIcon(id)}</span><span class="tx"><b class="nm">${ink('stroke', i + 1)}<span>${g.name}</span></b>${g.fork ? `<small class="from">${R.rules.skills[g.skill!].name}</small>` : ''}${giftGrowth(R, kit, view, g)}</span></button>`;
+    })
+    .join('');
+
 /** 판의 끝: 떠날 때와 지금, 남는 것과 사라지는 것 */
 export function growthEnd(R: TripRun, kit: TripKit, view: GrowthView & Pick<RunView, 'status' | 'end'>) {
   const box = document.createElement('section');

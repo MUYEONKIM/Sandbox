@@ -1,0 +1,55 @@
+/* 도감의 축사에서 들은 이야기(barnPage.ts) */
+.barn-page {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  grid-column: 1 / -1;
+}
+#hud .barn-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+.barn-row-day {
+  flex: none;
+  font: var(--t-body);
+  opacity: 0.75;
+}
+.barn-tale-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.barn-tale-title {
+  flex: 1;
+  font: var(--t-title);
+  text-shadow: var(--thick);
+}
+.barn-tale {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  max-height: 480px;
+  padding: 2px 4px 6px 2px;
+  overflow-y: auto;
+  font: 400 15px/21px var(--font-body);
+  word-break: keep-all;
+}
+.barn-tale-line {
+  display: flex;
+  gap: 10px;
+}
+.barn-face {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background-repeat: no-repeat;
+}
+.barn-face:not([style]) { height: 0; }
+.barn-tale-who {
+  font: var(--t-body);
+  opacity: 0.75;
+}

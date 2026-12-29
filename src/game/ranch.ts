@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import type { RanchSpecies } from '../art/ranchAnimals';
 import { tileCenter, worldToGrid } from '../iso';
-import { goodsLabel } from '../net/goods';
+import { goodsLabel, goodsLeft } from '../net/goods';
+import { nightBook, type Friend } from '../net/night';
 import { ranchDo, ranchHall, type Animal, type Hall, type RanchArgs, type RanchVerb } from '../net/ranch';
 import type { GameSession } from '../net/session';
 import { sound } from '../sound/engine';
@@ -9,12 +10,15 @@ import { orchardSound } from '../sound/orchard';
 import { ranchSound } from '../sound/ranch';
 import type { NameTags } from '../ui/nametags';
 import { adoptForm, askForm, animalFace, animalWindow, firstHenWindow, freeName } from '../ui/ranch';
+import { pickFruit } from '../ui/fruitWindow';
+import { BAD_NAME, openPetRename } from '../ui/petWindows';
 import { YardPanel, type YardAction } from '../ui/yardPanel';
 import { yardShop, type ShopRow, type ShopTab, type YardShop } from '../ui/yardShop';
 import type { BlockChunks } from './blockChunks';
 import type { Economy } from './economy';
 import { goldText, toGold } from './gold';
 import { moments } from './moments';
+import { NightHerd } from './nightHerd';
 import { RanchHerd, type Walker } from './ranchHerd';
 import { RanchPens } from './ranchPens';
 import { KEEPER, SECTORS, sectorNear, STAND, type Sector } from './ranchPlan';
@@ -64,6 +68,8 @@ export class Ranch {
 
   readonly pens: RanchPens;
   readonly herd: RanchHerd;
+  /** 앞마당에서 사는 밤손님. 그 스위치가 켜져 있을 때만 있다 */
+  private guests?: NightHerd;
   private readonly marks: TodoMarks;
   private readonly panel = new YardPanel();
   private state?: Hall;
@@ -88,7 +94,7 @@ export class Ranch {
   /** 구역의 주인이 바뀔 때마다 하나 는다(작은 지도) */
   epoch = 0;
 
-  constructor(private readonly scene: Phaser.Scene, world: World, tags: NameTags, chunks: BlockChunks, private readonly session: GameSession, private readonly economy: Economy,
+  constructor(private readonly scene: Phaser.Scene, world: World, private readonly tags: NameTags, chunks: BlockChunks, private readonly session: GameSession, private readonly economy: Economy,
     private readonly toast: (line: string) => void,
     /** 보리의 첫 이야기. 끝까지 보았거나 이미 본 것이면 finished, 지금 장면이 나왔으면 shown */
     private readonly firstDay: () => Promise<{ finished: boolean; shown: boolean }>,
@@ -133,6 +139,10 @@ export class Ranch {
     const born = this.herd.sync(state.sectors, now, !old);
     if (born.length) this.toast('새끼가 태어났어요.');
     if (old) this.compare(old, state);
+    if (state.stock.catalog.some((c) => c.kind === 'night')) {
+      this.guests ??= new NightHerd(this.scene, this.tags);
+      void nightBook.load();
+    }
     this.remember();
     this.rereadAt = Date.now() + REREAD_MS;
     this.nextCheck = 0;
@@ -409,10 +419,55 @@ export class Ranch {
     this.show();
   }
 
+  // ───────── 앞마당의 밤손님(nightHerd.ts) ─────────
+
+  private guestActions(friend: Friend): YardAction[] {
+    const actions: YardAction[] = [];
+    const fruits = this.state!.stock.goods.filter((g) => {
+      const kind = this.state!.stock.catalog.find((c) => c.id === g.item)?.kind;
+      return g.count > 0 && (kind === 'night' || (kind === 'orchard' && g.item !== 'honey'));
+    });
+    if (fruits.length) actions.push(['열매 주기', () => { this.window = pickFruit('열매 주기', fruits, (item) => void this.treat(friend, item)); }]);
+    actions.push(['이름 짓기', () => {
+      this.window = openPetRename(document.getElementById('hud')!, friend.name ?? friend.label, async (name) => {
+        const error = await nightBook.rename(friend.guest, name);
+        if (error === null) {
+          this.session.sendRanch();
+          this.nextCheck = 0;
+        }
+        return error === false ? BAD_NAME : error;
+      }, '이름 짓기', '짓기');
+    }]);
+    actions.push(['살펴보기', () => this.tags.say(this.session.profile.id, '다른 열매를 먹으면 모습이 달라질지도..?')]);
+    return actions;
+  }
+
+  private async treat({ guest }: Friend, item: string) {
+    if (this.busy) return;
+    this.busy = true;
+    const error = await nightBook.feed(guest, item);
+    this.busy = false;
+    if (this.gone) return;
+    if (error) {
+      this.toast(error);
+      this.changed();
+      return;
+    }
+    const good = this.state!.stock.goods.find((g) => g.item === item);
+    if (good) goodsLeft(item, --good.count);
+    this.guests?.eat(guest);
+    orchardSound('drop');
+    this.session.sendRanch();
+    this.nextCheck = 0;
+  }
+
   /** 곁 안내 창: 선 구역의 이름과 지금 할 수 있는 단추만. 걷는 동안에는 숨긴다 */
   private show() {
     const { state } = this;
-    const s = this.can && this.scene.time.now - this.stoodAt > 160 ? sectorNear(this.me.x, this.me.y) : undefined;
+    const still = this.can && this.scene.time.now - this.stoodAt > 160;
+    const guest = still ? this.guests?.near(this.me) : undefined;
+    if (state && guest) { this.panel.show(guest.name ?? guest.label, '', this.guestActions(guest)); return; }
+    const s = still ? sectorNear(this.me.x, this.me.y) : undefined;
     const pen = s && this.pens.pens[s.no - 1];
     if (!state || !s || !pen) { this.panel.hide(); return; }
     if (pen.look === 'empty') {
@@ -489,12 +544,16 @@ export class Ranch {
   }
 
   hint(me: Tile) {
+    const guest = this.state && this.guests?.near(me);
+    if (guest) return this.guestActions(guest)[0][0];
     return this.closest(me)?.label ?? (this.vacant(me) ? '여기로 정하기' : null);
   }
 
   /** F: 가장 가까운 할 일 하나 */
   key(me: Tile) {
     if (this.busy) return false;
+    const guest = this.state && this.guests?.near(me);
+    if (guest) { this.guestActions(guest)[0][1](); return true; }
     const t = this.closest(me);
     if (t) {
       if (t.id[0] === 'a') this.herd.seen(Number(t.id.slice(1)));
@@ -517,6 +576,9 @@ export class Ranch {
       else this.open();
       return true;
     }
+    const guest = mark ? undefined : this.guests?.at(wx, wy);
+    // 곁의 손님을 누르면 창이 이미 떠 있다. 멀면 그쪽으로 걸어간다.
+    if (guest) return near(me, guest) <= 2;
     const w = (mark?.[0] === 'a' ? this.herd.get(Number(mark.slice(1))) : undefined) ?? (mark ? undefined : this.herd.at(wx, wy));
     if (w) return reach(me, w.sector) && this.touch(w);
     const { gx, gy } = worldToGrid(wx, wy);
@@ -562,12 +624,16 @@ export class Ranch {
       this.nextCheck = now + (this.scene.time.now - this.stoodAt > 160 ? CHECK_MS : 180);
       this.refresh();
     }
+    this.guests?.update(time, this.now(), me);
     if (this.herd.update(time, this.now(), me)) {
       for (const w of this.herd.all) if (w.animal.mine) this.marks.move(`a${w.animal.id}`, w.pos.x, w.pos.y);
     }
   }
 
-  place(place: (tag: string, x: number, y: number) => void) { this.pens.place(place); }
+  place(place: (tag: string, x: number, y: number) => void) {
+    this.pens.place(place);
+    this.guests?.place(place);
+  }
 
   relayout() { this.pens.relayout(); }
 
@@ -577,6 +643,7 @@ export class Ranch {
     this.marks.destroy();
     this.panel.destroy();
     this.herd.destroy();
+    this.guests?.destroy();
     this.pens.destroy();
     if (this.window?.isOpen) this.window.close();
     if (this.store?.isOpen) this.store.close();

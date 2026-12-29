@@ -7,7 +7,7 @@ import { josa } from '../../ui/notice';
  * 처음 안내(2026-12-30): 첫 전투, 첫 지도, 첫 고르기에서 기기마다 한 번. 볼 곳 하나만 밝히고 글 한 줄을 적는다.
  * 판은 건드리지 않는다: 누르는 것은 모두 사람이 하고, 여기서는 밝힌 곳 밖의 누르기를 막을 뿐이다. 할 수 없는 걸음은 건너뛴다.
  */
-const KEYS = { fight: 'trip-guide-fight', road: 'trip-guide-road', gift: 'trip-guide-gift' } as const;
+const KEYS = { fight: 'trip-guide-fight', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal' } as const;
 export type GuideId = keyof typeof KEYS;
 /** 이 기기에서 이미 보았는지. 저장소가 막힌 기기에서는 매번 나오지 않게 본 것으로 친다 */
 export function guided(id: GuideId) {
@@ -29,6 +29,8 @@ const ALL = Object.keys(KEYS) as GuideId[];
 export const GUIDE_AGAIN = 'trip-guide';
 
 interface Step {
+  /** 어디를 눌러도 넘어가지만, 밝힌 곳을 누르면 그 일도 바로 된다 */
+  through?: boolean;
   /** 밝힐 곳. 비면 이 걸음을 건너뛴다 */
   at: () => readonly (Element | null | undefined)[];
   text: string;
@@ -104,6 +106,10 @@ class Lamp {
     const path = e.composedPath();
     if (path.includes(this.el) || (!this.step && !this.shut)) return;
     if (this.step?.until && this.targets().some((t) => path.includes(t))) return;
+    if (this.step?.through && this.targets().some((t) => path.includes(t))) {
+      if (e.type === 'click') this.finish(true);
+      return;
+    }
     e.stopImmediatePropagation();
     e.preventDefault();
     if (e.type === 'click') this.next();
@@ -245,6 +251,13 @@ export async function pickGuide(root: ShadowRoot, id: 'road' | 'gift', list: () 
   else lamp.close();
 }
 
+/** 길동무와 처음 떠난 첫 지도: 글 없이 단추만 한 번 비춘다 */
+export async function palGuide(root: ShadowRoot, button: Element, stop: AbortSignal) {
+  if (guided('pal')) return;
+  const lamp = new Lamp(root, 'pal', stop);
+  if (await lamp.show({ at: () => [button], text: '', through: true })) lamp.done();
+  else lamp.close();
+}
 /** 전투 화면이 안내에 보여 주는 것(fight.ts) */
 export interface FightView {
   R: TripRun;

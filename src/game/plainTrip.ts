@@ -101,7 +101,7 @@ export interface RoadGate {
   lands: ReadonlySet<string>;
   /** 네 기술 편성. 서버에 없으면 null */
   heroes: Promise<HeroBook | null>;
-  go(two: readonly string[], land: string, heroes?: boolean, food?: string | null): Promise<void>;
+  go(two: readonly string[], land: string, heroes?: boolean, food?: string | null, pal?: string | null): Promise<void>;
 }
 
 export class PlainTrip {
@@ -242,9 +242,9 @@ export class PlainTrip {
         const [x, y] = BETWEEN_MAPS[map].run!.enter.at;
         this.host.travel(map, { x, y });
       };
-      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food) => {
+      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food, pal) => {
         const land = region?.id ?? 'plain';
-        if (road?.lands.has(land)) return road.go(two, land, heroes, food);
+        if (road?.lands.has(land)) return road.go(two, land, heroes, food, pal);
         if (region && !canWalkLand(region)) {
           showNewVersion();
           return;

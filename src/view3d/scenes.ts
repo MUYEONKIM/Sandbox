@@ -48,6 +48,7 @@ export const scenes = {
   'trip-camp': () => import('./scenes/trip-camp'),
   'trip-chest': () => import('./scenes/trip-chest'),
   'trip-gate': () => import('./scenes/trip-gate'),
+  'barn-peek': () => import('./scenes/barn-peek'),
   'hill-castle': () => import('./scenes/hill-castle'),
   'hill-ice': () => import('./scenes/hill-ice'),
   'hill-pagoda': () => import('./scenes/hill-pagoda'),

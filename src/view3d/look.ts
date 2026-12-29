@@ -23,6 +23,21 @@ function onBack() {
   close?.();
 }
 
+/** 휴대폰의 뒤로 가기가 이 화면을 닫게 한다. 돌려준 것은 화면이 닫힐 때 부른다 */
+export function closeOnBack(close: () => void) {
+  window.addEventListener('popstate', onBack);
+  shut = close;
+  if (!returning) stack();
+  return () => {
+    if (!shut) return;
+    shut = undefined;
+    if (!returning) {
+      returning = true;
+      history.back();
+    }
+  };
+}
+
 /** seen은 첫 장이 그려졌을 때, closed는 닫힌 뒤, flat은 3D를 열지 못했을 때 부른다 */
 export function lookAround(id: Place, { cover, seen, closed, flat }: { cover(on: boolean): void; seen(): void; closed(): void; flat(): void }) {
   const root = document.getElementById('hud')!, modal = new Modal(root, 'lm-telescope', '', 'paper');
@@ -35,18 +50,10 @@ export function lookAround(id: Place, { cover, seen, closed, flat }: { cover(on:
   };
   modal.whenClosed(() => {
     view?.close();
-    if (shut) {
-      shut = undefined;
-      if (!returning) {
-        returning = true;
-        history.back();
-      }
-    }
+    unhook();
     closed();
   });
-  window.addEventListener('popstate', onBack);
-  shut = () => modal.close();
-  if (!returning) stack();
+  const unhook = closeOnBack(() => modal.close());
   void import('./index').then(({ openView3D, daylight }) => {
     if (!modal.isOpen) return;
     view = openView3D({

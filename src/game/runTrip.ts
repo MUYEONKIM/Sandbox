@@ -235,6 +235,8 @@ export class RunTrip {
   /** 창을 여닫거나 서버의 답을 기다리거나 옮기는 중 */
   busy = false;
   private calmUntil = 0;
+  /** 진 판을 되돌린 뒤: 문이 서면 지도부터 편다 */
+  private woke = false;
   private enteredAt = 0;
   private touchedAt = 0;
   private tagsShown = true;
@@ -304,12 +306,12 @@ export class RunTrip {
     return {
       lands,
       heroes: heartBook.loaded && !heartBook.hasStoryApi ? Promise.resolve(null) : heroBook(),
-      go: async (two, land, heroes, food) => {
+      go: async (two, land, heroes, food, pal) => {
         if (!lands.has(land)) {
           showNewVersion();
           return;
         }
-        await j.start(two, land, heroes, food);
+        await j.start(two, land, heroes, food, pal);
         // 고르는 창이 닫힌 바로 뒤에 지도를 연다.
         setTimeout(() => void this.road());
       },
@@ -785,6 +787,7 @@ export class RunTrip {
     const me = host.tile();
     this.inDoor = door.at[0] === me.x && door.at[1] === me.y;
     if (this.inDoor && !host.body().moving) host.walkTo({ x: door.stand[0], y: door.stand[1] });
+    if (this.woke) void this.road(true);
   }
 
   /** 문이 설 자리: 막히지 않고 걸어서 닿는 곳 가운데, 할 일을 마쳤으면 나와 가장 가까운 곳, 아직이면 첫 자리 */
@@ -862,6 +865,7 @@ export class RunTrip {
       return;
     }
     this.busy = true;
+    this.woke = false;
     const { host } = this;
     host.halt();
     // 첫 전투에 닿기 전에 와 있게 지도가 열릴 때부터 받는다.
@@ -899,7 +903,17 @@ export class RunTrip {
         j,
         run,
         pick,
-        { name: this.landName, quit: () => host.ask('이번 판을 그만둘까요?', '그만두기', () => void this.quit()) },
+        {
+          name: this.landName,
+          quit: () => host.ask('이번 판을 그만둘까요?', '그만두기', () => void this.quit()),
+          pal: async (what) => {
+            await j.pal(what);
+            this.show();
+            const now = j.run!;
+            this.bake(now, now.stage === 'in' && !now.next.length ? [nodeOf(now)!] : now.next.map((id) => now.road.find((n) => n.id === id)!));
+            return now;
+          },
+        },
       );
     } catch (e) {
       this.refused(e);
@@ -1088,16 +1102,30 @@ export class RunTrip {
           if (run.status === 'won') await this.host.story('won', run.id);
         } finally {
           this.busy = false;
-          if (j.run?.id === run.id) void j.done().catch(() => undefined);
+          // 되돌릴 수 있던 판은 닫을 때 비로소 진 판이 된다. 마을의 이야기가 그것을 보게 먼저 알린다.
+          const done = j.run?.id === run.id && j.done().catch(() => undefined);
+          if (run.pal?.can) await Promise.race([done, nap(2000)]);
           if (isRunMap(this.host.map())) void this.home();
         }
       };
-      this.open = w.openRoadEnd(this.frame, j, run, back, { name: this.landName, meeting: heartBook.storyEnabled });
+      this.open = w.openRoadEnd(this.frame, j, run, back, { name: this.landName, meeting: heartBook.storyEnabled, dream: async () => {
+        await j.pal(null);
+        this.woke = true;
+        // 끝 화면이 닫힌 바로 뒤에 들어가기 전의 칸으로 간다
+        setTimeout(() => void this.wake(), 0);
+      } });
     } catch (e) {
       this.refused(e);
     } finally {
       this.busy = false;
     }
+  }
+
+  /** 길동무가 진 판을 되돌렸다: 들어가기 전의 칸으로 돌아가 지도를 편다 */
+  private async wake() {
+    while (this.open?.isOpen) await nap(30);
+    this.show();
+    await this.follow();
   }
 
   private refused(e: unknown) {
