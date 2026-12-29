@@ -61,6 +61,8 @@ button.wn:enabled:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { 
   .way-foot.sum { flex-flow: row wrap; align-items: center; gap: 8px 18px; } .sum h2 { font-size: 26px; padding: 6px 32px 6px 14px; } .sum dl { gap: 18px; } .sum dt { font-size: 15px; } .sum dd { font-size: 19px; } .sum .way-bag { flex: 1 0 100%; } .sum .way-bag:empty { display: none; } .sum .go { padding: 0 24px; font-size: 20px; }
   .loot { grid-template-columns: minmax(0, 1fr); align-content: space-evenly; padding: 62px 12px 10px 4px; } .lt { grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 6px; text-align: left; --s: 88px; } .lt .pic { width: 124px; height: 138px; } .lt .pic > .k { inset: -14px -16px; } .lt .tx { justify-items: start; } .lt .nm { font-size: 21px; } .lt .does { padding: 6px 0 0 8px; font-size: 15px; text-align: left; } .lt .for { padding-left: 12px; --s: 32px; } .lt.fine { --s: 100px; } .lt.fine .pic > .k { inset: -26px -24px; } .lt.fine .pic > .more { inset: -6px -8px; }
 }
+/* 폭이 좁으면 이름 아래에 체력. 한 줄이면 숫자가 옆 사람의 얼굴에 닿는다 */
+@media (max-width: 460px) { .way-one small { flex-direction: column; gap: 3px; font-size: 13px; } }
 /* 가로로 든 휴대폰: 나와 둘은 왼쪽 기둥에 */
 @media (max-height: 520px) and (min-width: 560px) {
   #app[data-at=way] { grid-template: minmax(0, 1fr) / 156px minmax(0, 1fr); } .way-map { grid-area: 1 / 2; } .way-map h1 { left: 8px; top: 6px; padding: 3px 24px 4px 12px; font-size: 20px; }

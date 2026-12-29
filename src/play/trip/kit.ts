@@ -42,12 +42,12 @@ export const commandsOf = (R: TripRun, who: string) => {
 /** 서 있는 그림에서 얼굴의 자리: 가운데, 머리 위, 턱(그림 너비와 높이의 비율) */
 const HEADS: Record<string, [number, number, number]> = {
   me: [0.47, 0.03, 0.27],
-  barista: [0.52, 0.012, 0.285],
+  barista: [0.52, 0, 0.285],
   smith: [0.5, 0.045, 0.285],
-  doctor: [0.48, 0.02, 0.28],
-  stargazer: [0.53, 0.05, 0.295],
-  explorer: [0.54, 0.02, 0.285],
-  chef: [0.52, 0, 0.28],
+  doctor: [0.51, 0.03, 0.285],
+  stargazer: [0.51, 0.045, 0.285],
+  explorer: [0.55, 0.01, 0.285],
+  chef: [0.51, 0, 0.285],
   shepherd: [0.48, 0.032, 0.275],
   trapper: [0.48, 0.061, 0.275],
   lamplighter: [0.50, 0.039, 0.275],
@@ -184,11 +184,11 @@ export function tripKit(R: TripRun, names?: (id: string) => string | undefined) 
   const low = (h: Hp) => h.hp / h.max < 0.35;
   const bar = (h: Hp) => hpLine(h.hp / h.max);
 
-  /** 기술의 숫자: 가장 큰 것 하나(main)와 나머지. sap은 빠진 힘(0 아래)이고 그만큼 준 피해를 보인다. blown이면 이번 차례의 바람까지 셈한다 */
-  function numbers(id: string, sap = 0, blown = false) {
+  /** 기술의 숫자: 가장 큰 것 하나(main)와 나머지. more는 다음 공격에 더해진 힘(0 아래면 빠진 힘)이고 그만큼 바뀐 피해를 보인다. blown이면 이번 차례의 바람까지 셈한다 */
+  function numbers(id: string, more = 0, blown = false) {
     const k = R.skill(id);
-    const still = sap < 0 ? Math.max(1, k.dmg + sap) : k.dmg;
-    return numbersOf(k, blown ? R.gust(still) : still, blown && R.wind()?.now === 'tail' ? 'hit w-tail' : sap < 0 ? 'hit w-less' : 'hit');
+    const still = more && k.dmg ? Math.max(1, k.dmg + more) : k.dmg;
+    return numbersOf(k, blown ? R.gust(still) : still, more > 0 || (blown && R.wind()?.now === 'tail') ? 'hit w-more' : more < 0 ? 'hit w-less' : 'hit');
   }
   const words = (id: string) => {
     const n = numbers(id);
