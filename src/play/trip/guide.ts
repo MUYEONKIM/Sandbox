@@ -186,17 +186,23 @@ class Lamp {
     // 글은 밝힌 곳의 위나 아래, 넓은 쪽에 놓는다
     const top = Math.min(...holes.map((q) => q.y));
     const bottom = Math.max(...holes.map((q) => q.y + q.h));
-    const first = holes[0];
     const press = !!this.step?.until;
     const [aw, ah] = [this.arrow.offsetWidth, this.arrow.offsetHeight];
     const [w, h] = [this.say.offsetWidth, this.say.offsetHeight];
     const up = top > H - bottom;
+    // 화살표는 글 쪽 끝의 것을 가리킨다: 위아래로 쌓인 칸에서 첫 칸을 가리키면 다음 칸을 가린다
+    const first = holes.find((q) => (up ? q.y < top + 12 : q.y + q.h > bottom - 12))!;
     const gap = press ? ah + 14 : 14;
     const ax = Math.min(W - aw - 6, Math.max(6, first.x + first.w / 2 - aw / 2));
-    this.arrow.style.transform = `translate(${ax}px, ${up ? first.y - ah - 6 : first.y + first.h + 6}px)${up ? '' : ' rotate(180deg)'}`;
+    const ay = up ? first.y - ah - 6 : first.y + first.h + 6;
+    // 칸이 화면에 꽉 차 놓을 데가 없으면(눕힌 휴대폰의 고르기) 화살표를 두지 않는다
+    this.arrow.style.opacity = ay < 0 || ay + ah > H ? '0' : '';
+    this.arrow.style.transform = `translate(${ax}px, ${ay}px)${up ? '' : ' rotate(180deg)'}`;
     const x = Math.min(W - w - 16, Math.max(16, (holes.length > 1 ? (Math.min(...holes.map((q) => q.x)) + Math.max(...holes.map((q) => q.x + q.w))) / 2 : first.x + first.w / 2) - w / 2));
-    // 위가 모자라면 그만 보기 단추 아래까지만 올라간다
-    const y = up ? Math.max(54, top - gap - h) : Math.min(H - h - 12, bottom + gap);
+    // 위가 모자라면 화면 위 끝이나, 그만 보기 단추와 겹치면 그 아래까지만 올라간다
+    const quit = this.el.querySelector<HTMLElement>('.tutor-quit')!;
+    const under = x < quit.offsetLeft + quit.offsetWidth + 8 ? 54 : 8;
+    const y = up ? Math.max(under, top - gap - h) : Math.min(H - h - 12, bottom + gap);
     this.say.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
   /** 움직임을 기다리는 동안 누르기를 받을지 */
