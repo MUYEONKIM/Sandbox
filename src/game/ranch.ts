@@ -161,6 +161,9 @@ function ready(scene: Phaser.Scene, key: string, sheet = false) {
   return false;
 }
 
+/** 지금 서 있는 맵의 것. 축사를 받거나 넓히면 맵을 다시 세우므로, 열려 있던 창은 늘 여기에 알린다. */
+let live: Ranch | null = null;
+
 export class Ranch {
   static includes(id: string) {
     return id === 'ranch' || barnNo(id) !== 0;
@@ -189,6 +192,7 @@ export class Ranch {
     private readonly toast: (line: string) => void,
     private readonly resize: () => void,
   ) {
+    live = this;
     this.barn = barnNo(map);
     if (this.barn) {
       for (const at of BARN_TROUGHS) this.props.push({ ...barnTile(at), kind: 'trough' });
@@ -246,7 +250,7 @@ export class Ranch {
   get first() { return !myBarn(); }
 
   open() {
-    ranchWindow(document.getElementById('hud')!, this.economy, 'adopt', (s) => this.sync(s));
+    ranchWindow(document.getElementById('hud')!, this.economy, 'adopt', (s) => live?.sync(s));
   }
 
   private trough(me: Tile, goal?: Tile) {
@@ -276,7 +280,7 @@ export class Ranch {
   use(me: Tile, goal?: Tile, wx?: number, wy?: number) {
     const w = this.near(me, wx, wy);
     if ((!goal || !w) && this.trough(me, goal)) {
-      ranchWindow(document.getElementById('hud')!, this.economy, 'fill', (s) => this.sync(s));
+      ranchWindow(document.getElementById('hud')!, this.economy, 'fill', (s) => live?.sync(s));
       return true;
     }
     if (!w) return false;
@@ -401,6 +405,7 @@ export class Ranch {
 
   destroy() {
     this.gone = true;
+    if (live === this) live = null;
     this.clearAnimals();
     for (const p of this.props) p.image?.destroy();
   }
