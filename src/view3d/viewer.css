@@ -17,6 +17,38 @@
   pointer-events: auto;
   touch-action: none;
 }
+.view3d.scope { background: #03040a; }
+.view3d-lens {
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:94vmin;
+  height:94vmin;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  box-shadow:0 0 0 3px #73553a,0 0 0 8px #19171a,0 0 0 9px #b4864e,0 0 0 100vmax #04050b,inset 0 0 6vmin #000;
+}
+.view3d-lens span {
+  position:absolute;
+  width:100%;
+  text-align:center;
+  bottom:7%;
+  font-size:18px;
+  color:#fff3d2;
+  text-shadow:1px 1px 3px black;
+}
+.view3d-chat {
+  position:absolute;
+  bottom:10px;
+  left:12px;
+  color:white;
+  text-shadow:1px 1px 2px black;
+}
+.view3d-chat div { animation: view3d-fade 6s forwards; }
+@keyframes view3d-fade {
+  80% { opacity:1; }
+  100% { opacity:0; }
+}
 #hud .view3d button {
   position: relative;
   pointer-events: auto;

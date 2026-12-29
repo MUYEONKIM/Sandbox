@@ -1,0 +1,165 @@
+import { CylinderGeometry, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
+import { canvas, atlas, surfaces, horizon } from '../kit/art';
+import { SNOW } from '../../game/season';
+import type { Kit } from '../viewer';
+import { seed, tau } from '../kit/model';
+
+function ground(night:boolean) {
+  const ctx=canvas(2048,2048), rand=seed(382);
+  ctx.scale(20,20);
+  function rect(c:string,x:number,z:number,w:number,d:number) {
+    ctx.fillStyle=c;ctx.fillRect(x,z,w,d);
+  }
+  function disc(c:string,x:number,z:number,r:number){
+    ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fill();
+  }
+  function tiles(x:number,z:number,w:number,h:number,size:number,colors:string[],brick=false){
+    rect('#997e6b',x,z,w,h);
+    const height=brick?size/2:size;
+    for(let j=0;j<h/height;j++)for(let i=0;i<w/size;i++){
+      const u=x+(i+(brick&&j%2?.5:0))*size,v=z+j*height;
+      rect(colors[Math.floor(rand()*colors.length)],u,v,size-.035,height-.035);
+      rect('#fffffc50',u,v,size-.05,.05);
+    }
+  }
+  const stone=['#d9c6ac','#dfc9a9','#ebd9be','#e6ceb4','#dabfa2'];
+  const brick=['#b65a47','#b95544','#cd735b','#d27d5e'];
+  tiles(0,0,102.4,102.4,.8,stone);
+  for(const [x,z,r] of [[16,15,13],[27,45,12],[6,78,15],[80,54,12],[78,81,16],[12,39,7]]){
+    disc('#b8a688',x,z,r+.38);disc('#f5dec0',x,z,r+.28);disc('#749655',x,z,r);
+    for(let i=0;i<r*r*14;i++){
+      const a=rand()*tau,d=rand()*r;
+      rect(rand()<.4&&SNOW?'#e4eddf':'#9bb760',x+d*Math.cos(a),z+d*Math.sin(a),.32,.19);
+    }
+  }
+  for(const [x,z,r] of [[50,39,13],[79,20,17]]){
+    disc('#995947',x,z,r+1.2);disc('#f1d6a2',x,z,r+.85);disc('#6c493d',x,z,r+.3);
+    disc('#2e9299',x,z,r);
+    for(let i=0;i<3200;i++){
+      const a=rand()*tau,d=rand()*(r-.35);
+      rect(rand()>.5?'#ffffff42':'#104d7647',x+d*Math.cos(a),z+d*Math.sin(a),rand()*.68,.08);
+    }
+    if(night) for(let i=0;i<14;i++){
+      const a=i*tau/14;
+      for(let j=0;j<42;j++) rect('#ffcf7280',x+Math.sin(a)*(r-2)+rand()*.7,z+Math.cos(a)*(r-2)+rand()*2,.33,.09);
+    }
+  }
+  tiles(45,49,10,45,.5,stone);
+  tiles(46,49,8,45,.5,brick,true);
+  tiles(3,28,6,38,.5,brick,true);
+  for(const [x,z] of [[31,72],[6,57],[50,91]]){
+    disc('#b66447',x,z,8);disc('#ffe3bc',x,z,7.6);
+    for(let i=0;i<32;i++){
+      ctx.save();ctx.translate(x,z);ctx.rotate(i*tau/32);
+      rect(i%2?'#438682':'#c5744f',-.55,6.2,1.1,1.12);
+      ctx.restore();
+    }
+    disc('#458783',x,z,5.7);disc('#ead8ad',x,z,5.25);
+  }
+  for(let i=0;i<70;i++){
+    const x=i%2?9.45:2.4,z=28+(i>>1);
+    rect('#577243',x,z,1.3,1);
+    for(let j=0;j<30;j++) rect(['#ffad31','#fffff1','#bf3826'][j%3],x+rand(),z+rand(),.16,.16);
+  }
+  for(let i=0;i<45000;i++) rect(rand()>.5?'#fffffc44':'#42231b22',rand()*102,rand()*102,.15,.08);
+  return ctx;
+}
+
+const sprites=[
+  'oaktree.png','field/autumn/city/pk-bigtree.webp','city/pk-willow.png',
+  SNOW?'field/snow/oaktree.webp':'pinetree.png',
+  'city/fr-bed.png','city/fr-lamp.png','npc/walker.png','npc/fairticket.png','npc/fairsnack.png',
+  'city/fr-balloons.png','city/fr-flagpole.png',
+];
+const pictures=atlas(sprites);
+export const load=pictures.load;
+
+function facade(){
+  const ctx=canvas(256,256);
+  ctx.fillStyle='#977562';ctx.fillRect(0,0,256,256);
+  for(let i=0;i<16;i++)for(let j=-1;j<8;j++){
+    ctx.fillStyle=['#ebceb0','#f1dbb6','#fde3bf'][(i+j+2)%3];
+    ctx.fillRect(j*32+(i%2)*16,i*16,31,15);
+  }
+  for(const x of [14,212]){
+    ctx.fillStyle='#503346';ctx.fillRect(x-3,22,36,183);
+    ctx.fillStyle='#ffbc60';ctx.fillRect(x,25,30,177);
+    ctx.fillStyle='#ac2534';ctx.fillRect(x+3,27,24,171);
+    ctx.fillStyle='#ffe5a3';ctx.fillRect(x+12,54,6,33);ctx.fillRect(x+6,68,18,6);
+  }
+  for(const [r,c] of [[70,'#8d5440'],[65,'#ffce74'],[60,'#663630'],[53,'#f4d39e'],[48,'#402331']] as const){
+    ctx.fillStyle=c;ctx.beginPath();ctx.arc(128,161,r,Math.PI,tau);ctx.fill();ctx.fillRect(128-r,160,r*2,96);
+  }
+  for(let j=0;j<10;j++){
+    ctx.fillStyle='#773e2a';ctx.fillRect(85+j*9,143,6,113);
+    ctx.fillStyle='#e29b4d';ctx.fillRect(84+j*9,194,5,5);
+  }
+  for(let i=0;i<5;i++){
+    ctx.fillStyle='#7b3835';ctx.fillRect(55+i*31,34,21,35);
+    ctx.fillStyle='#ffdd88';ctx.fillRect(59+i*31,38,13,25);
+  }
+  ctx.fillStyle='#bf7938';ctx.fillRect(0,18,256,7);ctx.fillRect(0,76,256,6);
+  return ctx;
+}
+
+export function scenery(kit:Kit,light:ShaderMaterial) {
+  const {scene}=kit;
+  const {surface,dispose}=surfaces(kit,light);
+  const rand=seed(451);
+  const floor=ground(kit.night);
+  const people=pictures.build(kit,light,1700);
+  const walkers:{index:number;z:number}[]=[];
+  function place(id:number,x:number,z:number,h:number,w=h*.76,moving=false){
+    const index=people.place(id,x,.08,z,w,h);
+    if(moving) walkers.push({index,z});
+    if(!moving){
+      floor.fillStyle='#42323d44';
+      floor.beginPath();floor.ellipse(x-h*.19,z+h*.06,w*.53,w*.21,-.38,0,tau);floor.fill();
+    }
+  }
+  for(let i=0;i<970;i++){
+    const x=rand()*102,z=rand()*102;
+    if ((x>3&&x<35&&z>27&&z<66) || (x>40&&x<60&&z>50) ||
+      Math.hypot(x-50,z-39)<14 || Math.hypot(x-79,z-20)<17 || Math.hypot(x-31,z-72)<8) continue;
+    place(i%4,x,z,2.3+rand()*3.8);
+  }
+  for(const x of [2.2,10.3,35.5]) for(let i=0;i<19;i++){
+    const z=28+i*2.03;
+    place(i%4,x,z,3+rand()*1.8);
+    place(4,x-.6,z+.6,.94,1.57);
+    if(i%3===0)place(5,x-1,z,2.7,.93);
+  }
+  for(let i=0;i<32;i++){
+    place(6+i%3,47+rand()*6,i,1.66,.91,true);
+    place(4,i%2?45:55,52+i,1.14,1.65);
+    place(5,i%2?45:55,52+i,3,1);
+    place(6+i%3,33+rand()*3,29+rand()*30,1.66,.91);
+    if(i%4===0)place(9,34,29+i,2.25,1.6);
+  }
+  const base=new Mesh(new PlaneGeometry(102.4,102.4),surface(floor));
+  base.rotation.x=-Math.PI/2;
+  base.position.set(51.2,.04,51.2);
+  scene.add(base);
+  const ridge=new Mesh(new CylinderGeometry(142,142,112,96,1,true),surface(horizon(),false,true));
+  ridge.position.set(46,22,46);
+  scene.add(ridge);
+  const wall=surface(facade());
+  function front(x:number,z:number,w:number,h:number,a:number){
+    const f=new Mesh(new PlaneGeometry(w,h),wall);
+    f.position.set(x,h/2+.11,z);
+    f.rotation.y=a;
+    scene.add(f);
+  }
+  front(42.58,39,5.2,7,-Math.PI/2);
+  front(50,44.35,9,7,0);
+  front(50,86,11,6,Math.PI);
+  for(let i=0;i<4;i++)for(const side of [-1,1])front(50+side*6.42,56+i*8,6.6,4,-side*Math.PI/2);
+  return {
+    update(t:number){
+      const matrices=people.cards.instanceMatrix;
+      for(const {index,z} of walkers) matrices.array[index*16+14]=52+(z+t*.7)%32;
+      matrices.needsUpdate=true;
+    },
+    dispose(){people.dispose();dispose();},
+  };
+}

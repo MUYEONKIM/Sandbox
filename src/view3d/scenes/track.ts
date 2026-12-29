@@ -1,18 +1,18 @@
 import { CatmullRomCurve3, Vector3 as V, Matrix4, Quaternion } from 'three';
 
 const path = [[6,1,59],[6,1,54],[6,2,51],[6,14,35],[7,15,32],[10,15,31],
-  [13,14.9,32],[17,12,34],[24,3,38],[28,1.5,41],[32,4,46],[32,7,50],
-  [31,3,55],[30,2,58],[26,5,63],[22,4,63],[18,1.5,58],[18,1.4,53]];
+  [13,14.9,32],[17,12,34],[25,3,34],[31,1.5,39],[32,4,46],[32,7,50],
+  [31,3,55],[30,2,58],[26,5,63],[22,4,63],[20,1.5,58],[20,1.4,54]];
 const loop = path.length;
 for (let i = 0; i <= 24; ++i) {
   const a = i * Math.PI / 12;
-  path.push([18 - i / 8, 5.4 - 4 * Math.cos(a), 49 - 4 * Math.sin(a)]);
+  path.push([20 - i / 8, 5.4 - 4 * Math.cos(a), 51.5 - 4 * Math.sin(a)]);
 }
 for (let i = 0; i <= 36; ++i) {
   const a = i * Math.PI / 12;
-  path.push([22 - 7 * Math.cos(a), 1.4 + Math.sin(i * Math.PI / 36) * 5, 43 - 7 * Math.sin(a)]);
+  path.push([22.5 - 5.5 * Math.cos(a), 2.6 + i * .19, 41 - 5.5 * Math.sin(a)]);
 }
-path.push([27,1.1,50],[23,1,54],[13,1,62],[9,1,63]);
+path.push([27,8,50],[23,5,55],[13,1.4,62],[9,1,63]);
 const curve = new CatmullRomCurve3(path.map(p => new V(...p)), true);
 curve.arcLengthDivisions = 3000;
 const N = 1200;
