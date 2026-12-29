@@ -29,6 +29,12 @@ export const HEART_BLOCKS = {
   he_jaehyuk_watch: prop('재혁의 초시계', [116, 0, 23, 26, 11, 23, 1, 1]),
   he_sohee_notes: prop('소희의 쪽지함', [140, 0, 25, 26, 12, 23, 1, 1]),
   he_labor_drawer: prop('이름 없는 서랍', [166, 0, 26, 22, 13, 19, 1, 1]),
+  // 2026-12-29 다섯 명(공유 노트 heroes-1228/story/decor5/cut.py)
+  he_doctor_shell: prop('하얀 조개 상자', [193, 0, 24, 28, 12, 25, 1, 1]),
+  he_stargazer_scroll: prop('아침이 든 별 그림', [218, 0, 31, 21, 15, 18, 1, 1]),
+  he_explorer_compass: prop('주황 끈 나침반', [250, 0, 23, 28, 11, 25, 1, 1]),
+  he_smith_nail: prop('첫 못을 박은 나무판', [274, 0, 23, 27, 11, 24, 1, 1]),
+  he_chef_spoons: prop('나무 숟가락 한 쌍', [298, 0, 18, 29, 9, 26, 1, 1]),
   he_lm_hill: landmark('양 방울', 0),
   he_lm_wind: landmark('밀 이삭', 1),
   he_lm_tree: landmark('씨앗 화분', 2),
