@@ -228,7 +228,7 @@ import type { OfficeWindow } from '../ui/office';
 import type { ShopWindow } from '../ui/shop';
 import type { ForgeWindow } from '../ui/forge';
 import { alphaMask, opaqueAt } from './alphaMask';
-import { Avatar } from './avatar';
+import { Avatar, HOP_SLOW } from './avatar';
 import { baseTextures, SMOKE_FRAMES } from './baseTextures';
 import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type Look, type LookPose } from './look';
 import { lookCache } from './lookCache';
@@ -2119,6 +2119,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.me.setMoonlight(this.daylight.moonlit);
     this.me.floorLift = this.floorLiftAt;
     this.me.walkLift = this.walkLiftAt;
+    this.me.isLedge = this.isLedgeAt;
     this.me.canStand = this.petWalkable;
     this.me.sounds = (key) => sound.play(key);
     this.tags.add(id, nickname);
@@ -6246,7 +6247,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.landmarkKey() && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
-    if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
+    if (this.keys.takeJump() && this.canAct && !this.me.jumping && !this.me.hopping) {
       if (this.seated) this.standUp();
       else this.jump();
     }
@@ -6747,7 +6748,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const landing = this.jumpLanding(from, dir);
     if (landing.x !== goal.x || landing.y !== goal.y) return false;
     if (!pulling) {
-      const path = findPath(this.world, from, goal);
+      const path = findPath(this.world, from, goal, undefined, undefined, true);
       const last = path[path.length - 1];
       if (last && last.x === goal.x && last.y === goal.y) return false;
     }
@@ -6782,7 +6783,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (!dx && !dy) continue;
         const t = { x: m.x + dx, y: m.y + dy };
         if (!this.world.isWalkable(t.x, t.y)) continue;
-        const path = findPath(this.world, me, t);
+        const path = findPath(this.world, me, t, undefined, undefined, true);
         if (path.length && (!best || path.length < best.length)) best = path;
       }
     }
@@ -6805,7 +6806,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const goal = (this.road && isRunMap(this.mapId) && this.road.via(to)) || to;
     // 평원에서는 몬스터 곁을 되도록 돌아간다(그 몬스터를 눌렀으면 그대로 간다).
     const { trip } = this;
-    const path = trip ? findPath(this.world, this.me.tile, goal, undefined, (x, y) => (trip.crowded(x, y) ? MOB_DETOUR : 0)) : findPath(this.world, this.me.tile, goal);
+    const path = findPath(this.world, this.me.tile, goal, undefined, trip ? (x, y) => (trip.crowded(x, y) ? MOB_DETOUR : 0) : undefined, true);
     this.route = path;
     this.routeGoal = path.length ? path[path.length - 1] : null;
     this.drawRouteMarker();
@@ -6823,7 +6824,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const next = this.route[0];
     const dx = next.x - from.x;
     const dy = next.y - from.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || !this.world.canStep(from, dx, dy)) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || !this.world.canWalk(from, dx, dy)) {
       const goal = this.routeGoal;
       this.clearRoute();
       if (goal && (goal.x !== from.x || goal.y !== from.y)) this.walkTo(goal);
@@ -6900,7 +6901,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 칸 이동을 막 시작했다면 새로 누른 방향으로 바로 튼다. 다음 칸까지 기다리지 않아도 된다. */
   private steer() {
-    if (!this.walk || this.me.progress > TURN_WINDOW || !this.canAct) return;
+    if (!this.walk || this.me.progress > TURN_WINDOW || this.me.hopping || !this.canAct) return;
     const dir = this.keys.takeDirection();
     if (!dir || (dir.dx === this.walk.dir.dx && dir.dy === this.walk.dir.dy)) return;
     this.clearRoute();
@@ -6914,7 +6915,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!this.me.moving) this.bumpMonster({ x: from.x + dir.dx, y: from.y + dir.dy });
       return;
     }
-    const canGo = ({ dx, dy }: Dir) => this.world.canStep(from, dx, dy);
+    const canGo = ({ dx, dy }: Dir) => this.world.canWalk(from, dx, dy);
     // 비탈·계단 앞이나 위에서 화면 방향(대각선)으로 걸으면 오르내리는 쪽으로 먼저 간다.
     const along = this.world.map.hill?.alongSlope(from.x, from.y, dir.dx, dir.dy);
     const step = canGo(dir) ? dir : along && canGo(along) ? along : slideOptions(dir).find(canGo);
@@ -6968,6 +6969,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private moveTo(to: Tile, ms: number, motion: Motion = 'walk') {
+    // 한 단 턱을 넘는 걸음만 조금 길다.
+    if (motion !== 'jump' && this.world.isLedge(this.me.tile, to)) ms *= HOP_SLOW;
     this.stopWork();
     if (motion === 'jump') sound.play('jump');
     else this.footstep(this.session.profile.id, to, true);
@@ -9783,6 +9786,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 칸 (x, y)에 선 캐릭터를 올려 그리는 높이(단·계단). 캐릭터가 걸음마다 읽는다. */
   private readonly floorLiftAt = (x: number, y: number) => this.world.floorLift(x, y);
+  private readonly isLedgeAt = (a: Tile, b: Tile) => this.world.isLedge(a, b);
   private readonly walkLiftAt = (ax: number, ay: number, bx: number, by: number, t: number) => this.world.walkLift(ax, ay, bx, by, t);
 
   /** 칸에 놓인 놓는 벽·문·창문의 높이(아트 px): 놓는 벽은 그 재질, 문·창문은 이어진 옆 벽을 따른다. */
@@ -11519,6 +11523,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       avatar.setMoonlight(this.daylight.moonlit);
       avatar.floorLift = this.floorLiftAt;
       avatar.walkLift = this.walkLiftAt;
+      avatar.isLedge = this.isLedgeAt;
       avatar.canStand = this.petWalkable;
       avatar.setTorch(torch && MAPS[this.mapId].dark !== true);
       avatar.hold(arm && !work ? arm.kind : null, arm?.level ?? 0);
@@ -11852,6 +11857,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     avatar.setMoonlight(this.daylight.moonlit);
     avatar.floorLift = this.floorLiftAt;
     avatar.walkLift = this.walkLiftAt;
+    avatar.isLedge = this.isLedgeAt;
     avatar.canStand = this.petWalkable;
     return avatar;
   }
