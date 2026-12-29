@@ -12,6 +12,7 @@ import type { FxHost } from '../runProps';
 import { Layer, paint } from './layer';
 import { lordOn, peek } from './peek';
 import { isAt, type LandTricks, type Trick, type TrickDesk } from './trick';
+import { CHEST_BIG } from './treasure';
 
 /**
  * 달밤 모래밭 작은 맵의 기믹 넷(2026-12-28): 셋으로 보이는 무리, 모래가 빠지는 마당, 저절로 찍히는 발자국, 자리를 바꾸는 항아리.
@@ -102,7 +103,9 @@ function lay(host: FxHost, image: Image, art: SpriteName, [x, y]: Cell, dx = 0, 
   const off = way(dx, dy);
   const key = host.texture(look.name);
   if (image.texture.key !== key) image.setTexture(key, '__BASE');
-  image.setOrigin(0, 0).setFlipX(look.flip).setPosition(Math.round(first.x - visible + off.x), Math.round(first.y - host.world().groundLift(x, y) + off.y));
+  const c = gridToWorld(x + 0.5, y + 0.5);
+  const at = (v: number, mid: number) => mid + (v - mid) * CHEST_BIG;
+  image.setOrigin(0, 0).setFlipX(look.flip).setScale(CHEST_BIG).setPosition(Math.round(at(first.x - visible, c.x) + off.x), Math.round(at(first.y, c.y) - host.world().groundLift(x, y) + off.y));
   keepDepth(image, Math.round(depthOf(x + dx, y + dy) / 2.5) * 2.5);
 }
 
@@ -828,7 +831,7 @@ function printsOn(desk: TrickDesk, { trails, chests }: Spots<'prints'>): Trick {
     let shown = -1;
     const sand = layer.put(film.at(0), () => ({ x: chest[0] + 0.5, y: chest[1] + 0.5 }), (image) => {
       lay(host, image, CHEST, chest);
-      image.setPosition(image.x - ROOM.x, image.y - ROOM.y).setFlipX(false).setTexture(film.at(Math.max(0, shown)));
+      image.setPosition(image.x - ROOM.x * CHEST_BIG, image.y - ROOM.y * CHEST_BIG).setFlipX(false).setTexture(film.at(Math.max(0, shown)));
     });
     await layer.tween({
       targets: v,
@@ -883,6 +886,7 @@ function printsOn(desk: TrickDesk, { trails, chests }: Spots<'prints'>): Trick {
       }
     },
     lucky: () => true,
+    lit: (i) => !shut && i === pick,
     shut: (i) => shut || i !== pick,
     press: () => {
       if (!box) return;
@@ -919,7 +923,7 @@ const SLIDE_MS = 620;
 const SIDESTEP = 0.62;
 const WISP_UP = 78;
 /** 항아리 아가리의 높이(px) */
-const MOUTH_UP = 27;
+const MOUTH_UP = 27 * CHEST_BIG;
 
 const wispArt = (scene: Scene) =>
   paint(scene, 'bone-wisp', 40, 40, (g) => {
@@ -1087,6 +1091,7 @@ function urnsOn(desk: TrickDesk, urns: Spots<'urns'>, chests: Spots<'chests'>): 
   let begun = false;
   return {
     thing: '항아리',
+    lit: () => true,
     update: (now) => {
       if (begun || desk.held() || !host.free()) return void (from = begun ? from : now);
       from ||= now;
