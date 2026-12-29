@@ -40,9 +40,7 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   orchard: [{ to: 'plains', name: '시작마을', at: [0.5, 25], lift: 66 }],
   farm: [
     { to: 'orchard', name: '과수원', at: [0.5, ORCHARD_FARM_ROW + 1], lift: 86, gate: 'orchard' },
-    { to: 'ranch', name: '목장', at: [45.5, 7], lift: 60, gate: 'ranch', marks: [['ranch/place/sign', 42, 5]] },
   ],
-  ranch: [{ to: 'farm', name: '농장', at: [0.5, 18], lift: 60, gate: 'ranch' }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
   duskfield: [
     { to: 'plains', name: '시작마을', at: [0.5, 13], lift: 60, marks: [['ruin/pl-post', 1, 10], ['ruin/pl-post', 1, 15]] },
@@ -177,8 +175,7 @@ export const wayPosts = (id: MapId): readonly HillSign[] => POSTS[id] ?? [];
 export function waySprites(id: MapId): { sprite: SpriteName; x: number; y: number }[] {
   return [
     ...wayPosts(id).map(({ x, y }) => ({ sprite: POST_SPRITE, x, y })),
-    // 목장이 닫혀 있으면 표지도 세우지 않는다(다른 이음의 표지는 닫혀 있어도 그대로 선다).
-    ...(ENDS[id] ?? []).flatMap(({ marks = [], gate }) => (gate === 'ranch' && !gateOpen(gate) ? [] : marks).map(([sprite, x, y]) => ({ sprite, x, y }))),
+    ...(ENDS[id] ?? []).flatMap(({ marks = [] }) => marks.map(([sprite, x, y]) => ({ sprite, x, y }))),
   ];
 }
 

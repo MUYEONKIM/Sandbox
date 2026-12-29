@@ -84,8 +84,8 @@ export async function orchardState(ids?: ReadonlySet<string>): Promise<OrchardSt
 const errors: Record<string, string> = {
   'not ready': '아직 때가 아니에요.', 'not enough': '가진 것이 모자라요.',
   'not enough goods': '가진 것이 모자라요.', full: '빈자리가 없어요.',
-  moved: '자리가 바뀌었어요.', story: '다래가 기다리고 있어요.', done: '오늘은 벌써 물을 줬어요.',
-  taken: '?? ??? ???.', occupied: '??? ?? ???.',
+  moved: '자리가 바뀌었어요.', story: '다래가 기다리고 있어요.', done: '이미 돌봤어요.',
+  taken: '이미 주인이 있어요.', occupied: '나무가 남아 있어요.',
   empty: '빈 밭이에요.', off: '지금은 과수원이 닫혀 있어요.',
 };
 
@@ -117,7 +117,7 @@ export interface Grove {
   now: string;
   gold: string;
   me: { lots: number[]; nextPrice: number | null; taught: boolean; started: boolean; soil: number };
-  lots: { no: number; mine: boolean; name: string; nth: number; trees: Tree[] }[];
+  lots: { no: number; mine: boolean; name: string; nth: number; refund?: number; trees: Tree[] }[];
   bag: Record<string, number>;
   shop: {
     kinds: {

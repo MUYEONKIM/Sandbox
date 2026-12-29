@@ -1,226 +1,162 @@
-import { animalSheet, type RanchColor, type RanchSpecies } from '../art/ranchAnimals';
-import type { Economy } from '../game/economy';
-import { goldText } from '../game/gold';
-import { goodsIcon, goodsLabel, refreshGoods, sellGoods, type GoodsState } from '../net/goods';
-import { ranchAction, ranchGood, ranchState, type RanchArgs, type RanchState, type RanchVerb } from '../net/ranch';
-import { ranchSound } from '../sound/ranch';
+import { animalSheet, animalSize, type RanchColor, type RanchSpecies } from '../art/ranchAnimals';
 import { element } from './dom';
 import { Modal } from './modal';
+import './yard.css';
 import './ranch.css';
 
-type Page = 'adopt' | 'barn' | 'fill' | 'coop';
-const title = { adopt: '목장지기 보리', barn: '내 축사', fill: '여물통', coop: '농산물' };
+const COLORS = ['a', 'b', 'c'] as const;
+const NAME_MAX = 8;
+/** 이름 칸에 미리 적어 두는 이름들. 이미 쓴 이름은 건너뛴다 */
+const NAMES: Record<RanchSpecies, readonly string[]> = {
+  hen: ['꼬꼬', '구구', '노랑이', '달이', '보리알', '콩이'],
+  duck: ['꽥꽥이', '물결이', '동동이', '버들이', '하양이', '방울이'],
+  pig: ['꿀꿀이', '도토리', '분홍이', '복돌이', '통통이', '감자'],
+  sheep: ['몽실이', '구름이', '솜이', '보들이', '눈송이', '포근이'],
+  goat: ['매애', '바위', '산들이', '뿔이', '들레', '재롱이'],
+  cow: ['누렁이', '얼룩이', '순둥이', '우람이', '여름이', '하늘이'],
+};
+export const freeName = (species: RanchSpecies, used: readonly string[]) => {
+  const names = NAMES[species];
+  for (let n = 1; ; n++) {
+    const found = names.map((name) => (n > 1 ? `${name}${n}` : name)).find((name) => !used.includes(name));
+    if (found) return found;
+  }
+};
 
-function face(root: HTMLElement, species: RanchSpecies, color: RanchColor, young: boolean) {
-  const art = element('ranch-face', root);
-  art.style.backgroundImage = 'url("' + import.meta.env.BASE_URL + animalSheet(species, color, young) + '")';
+/** 동물 그림 한 칸(가만히 선 앞모습). 게임처럼 두 배로 그리고, 줄 하나에 다 들지 않는 큰 동물만 줄(row)에서 한 배로 줄인다 */
+export function animalFace(root: HTMLElement, species: RanchSpecies, color: RanchColor, young: boolean, row = false) {
+  const art = element(row && animalSize(species, young).height > 19 ? 'ranch-face small' : 'ranch-face', root);
+  art.style.backgroundImage = `url("${import.meta.env.BASE_URL}${animalSheet(species, color, young)}")`;
+  return art;
 }
 
-export function ranchWindow(root: HTMLElement, economy: Economy, start: Page, changed?: (s: RanchState) => void, sold?: (item: string, count: number) => void) {
-  const modal = new Modal(root, 'ranch-window', title[start]).help(start === 'coop' ? 'coop' : 'ranch');
-  const body = element('ranch-body', modal.box);
-  const note = element('ranch-note', modal.box);
-  let state: RanchState;
-  let products: GoodsState;
-  let page = start;
-  let species: RanchSpecies = 'hen';
+function nameField(root: HTMLElement, start: string, submit: () => void) {
+  const input = element('ranch-input', root, 'input') as HTMLInputElement;
+  input.type = 'text';
+  input.value = start;
+  input.autocomplete = 'off';
+  input.maxLength = NAME_MAX * 2;
+  input.setAttribute('aria-label', '이름');
+  const trim = () => {
+    const name = Array.from(input.value).slice(0, NAME_MAX).join('');
+    if (input.value !== name) input.value = name;
+  };
+  input.addEventListener('compositionend', trim);
+  input.addEventListener('input', (e) => { if (!(e as InputEvent).isComposing) trim(); });
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) submit(); });
+  return input;
+}
+
+export interface AdoptForm {
+  species: RanchSpecies;
+  young: boolean;
+  name: string;
+  /** 다 되면 undefined, 안 되면 보일 문구 */
+  submit(color: RanchColor, name: string): Promise<string | undefined>;
+}
+
+/** 빛깔 셋에서 고르고 이름을 고친다. 첫 닭과 사 오는 새끼가 같은 모양을 쓴다. */
+export function adoptForm(root: HTMLElement, { species, young, name, submit }: AdoptForm, done: () => void) {
   let color: RanchColor = 'a';
-  let name = '';
-  let editing = 0;
   let busy = false;
-
-  function button(parent: HTMLElement, text: string, action: () => void, primary = false) {
-    const b = element('modal-button' + (primary ? ' primary' : ''), parent, 'button') as HTMLButtonElement;
+  const row = element('ranch-colors', root);
+  const picks = COLORS.map((c) => {
+    const b = element('modal-button', row, 'button') as HTMLButtonElement;
     b.type = 'button';
-    b.textContent = text;
-    b.addEventListener('click', () => {
-      if (!busy) action();
-    });
+    b.setAttribute('aria-label', `빛깔 ${c}`);
+    // 병아리와 새끼 오리는 빛깔이 거의 같아 보여 다 큰 모습을 옆에 둔다.
+    if (young) animalFace(b, species, c, true).classList.toggle('small', animalSize(species, false).height > 19);
+    animalFace(b, species, c, false, young);
+    b.addEventListener('click', () => { color = c; paint(); });
     return b;
-  }
-
-  function nameField(parent: HTMLElement, submit: () => void) {
-    const input = element('ranch-input', parent, 'input') as HTMLInputElement;
-    input.value = name;
-    input.placeholder = '이름';
-    input.autocomplete = 'off';
-    input.maxLength = 16;
-    input.setAttribute('aria-label', '동물 이름');
-    const syncName = () => {
-      name = Array.from(input.value).slice(0, 8).join('');
-      if (input.value !== name) input.value = name;
-    };
-    input.addEventListener('compositionend', syncName);
-    input.addEventListener('input', (e) => {
-      if (!(e as InputEvent).isComposing) syncName();
-    });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.isComposing && !busy) submit();
-    });
-  }
-
-  async function run(verb: RanchVerb, args: RanchArgs) {
-    if (busy) return;
-    busy = true;
-    body.inert = true;
-    note.textContent = '';
-    try {
-      const reply = await ranchAction(economy, verb, args);
-      if (typeof reply === 'string') {
-        note.textContent = reply;
-        return;
-      }
-      state = reply;
-      changed?.(state);
-      if (verb === 'adopt') {
-        ranchSound(species);
-        page = 'barn';
-      }
-      if (verb === 'fill') ranchSound('pour');
-      editing = 0;
-      name = '';
-      if (modal.isOpen) render();
-    } finally {
-      busy = false;
-      body.inert = false;
-    }
-  }
-
-  function adopt() {
-    const list = element('ranch-kinds', body);
-    for (const s of state.species) {
-      const b = button(list, '', () => { species = s.id; render(); }, species === s.id);
-      face(b, s.id, 'a', false);
-      element('', b, 'span').textContent = s.label;
-    }
-    const picked = state.species.find((s) => s.id === species)!;
-    const preview = element('ranch-preview', body);
-    const portrait = element('ranch-portrait', preview);
-    face(portrait, species, color, true);
-    const info = element('', preview);
-    element('ranch-name', info).textContent = species === 'hen' ? '병아리' : '새끼 ' + picked.label;
-    element('', info).textContent = goldText(!state.barn && species === 'hen' ? 0 : picked.price);
-    const row = element('ranch-colors', info);
-    for (const c of ['a', 'b', 'c'] as const) {
-      const b = button(row, '', () => { color = c; render(); }, color === c);
-      b.setAttribute('aria-label', '빛깔 ' + c);
-      face(b, species, c, false);
-    }
-    const form = element('ranch-row', body);
-    const submit = () => void run('adopt', { species, color, name: name.trim() });
-    nameField(form, submit);
-    button(form, '데려오기', submit, true).disabled = !state.barn && species !== 'hen';
-  }
-
-  function barn() {
-    element('ranch-row', body).textContent = '제' + state.barn + '축사　' + state.animals.length + ' / ' + state.level * 4 + '마리　여물 ' + state.fodder;
-    for (const a of state.animals) {
-      const row = element('ranch-row', body);
-      face(row, a.species, a.color, a.young);
-      if (editing === a.id) {
-        const save = () => void run('rename', { animal: a.id, name: name.trim() });
-        nameField(row, save);
-        button(row, '저장', save, true);
-        button(row, '취소', () => { editing = 0; name = ''; render(); });
-      } else {
-        const info = element('ranch-grow', row);
-        element('', info, 'span').textContent = a.name;
-        element('ranch-love', info, 'span').textContent = ' ♥ ' + a.hearts;
-        element('', info).textContent = [a.fed ? '먹음' : '빈속', a.petted && '쓰다듬음', a.collected && '거둠', a.ready && '다 됨'].filter(Boolean).join(' · ');
-        button(row, '이름', () => { editing = a.id; name = a.name; render(); });
-      }
-    }
-    if (state.level < 3) {
-      const row = element('ranch-row', body);
-      element('ranch-grow', row).textContent = '나무 ' + state.level * 20 + ' · 돌 ' + state.level * 15 + ' · ' + goldText(state.upgrade);
-      button(row, '넓히기', () => void run('expand', { level: state.level }));
-    }
-  }
-
-  function trough() {
-    const need = state.animals.reduce((sum, a) => sum + (a.fed ? 0 : state.species.find((s) => s.id === a.species)!.ration - Number(!state.snow)), 0);
-    element('ranch-row', body).textContent = '남은 여물 ' + state.fodder + ' / 120　빈 배 ' + state.animals.filter((a) => !a.fed).length + '마리';
-    const sources = [
-      { id: 'feed', name: '사료', count: state.feed, units: 1 },
-      { id: 'roadside_grass', name: '길가의 풀', count: state.stash.roadside_grass ?? 0, units: 1 },
-      ...state.crops.filter((c) => c.count > 0),
-    ];
-    for (const s of sources) {
-      const row = element('ranch-row', body);
-      element('ranch-grow', row).textContent = s.name + ' ' + s.count + '개';
-      const count = Math.min(s.count, Math.floor((120 - state.fodder) / s.units), Math.max(1, Math.ceil((need - state.fodder) / s.units)));
-      button(row, count ? count + '개 붓기' : '붓기', () => void run('fill', { item: s.id, count })).disabled = !count;
-    }
-  }
-
-  async function sell(item: string, grade: string) {
-    busy = true;
-    body.inert = true;
-    try {
-      const data = await sellGoods(economy, item, grade);
-      if (data) {
-        sold?.(item, data.sold);
-        products = data;
-        render();
-      }
-      note.textContent = data ? goldText(data.earned) + ' 받았어요.' : '다시 확인해 주세요.';
-    } finally {
-      body.inert = false;
-      busy = false;
-    }
-  }
-
-  function feed() {
-    const row = element('ranch-row ranch-feed', body);
-    const bag = element('ranch-bag', row);
-    element('ranch-icon', bag, 'img').setAttribute('src', ranchGood('feed'));
-    element('ranch-grow', bag).textContent = '사료 ' + state.feed + '개';
-    for (const count of [1, 10, 100]) {
-      const price = state.feedPrice * count;
-      button(row, count + '개 ' + goldText(price), () => void run('buy', { count })).disabled = economy.gold < BigInt(price);
-    }
-  }
-
-  function coop() {
-    if (state?.barn) feed();
-    for (const g of products.goods) {
-      const row = element('ranch-row', body);
-      element('ranch-icon', row, 'img').setAttribute('src', goodsIcon(g.item));
-      const grade = { normal: '', good: '좋은 ', best: '최고급 ' }[g.grade];
-      element('ranch-grow', row).textContent = grade + goodsLabel(g.item) + ' ' + g.count + '개';
-      button(row, goldText(g.count * g.price) + '에 판매', () => void sell(g.item, g.grade));
-    }
-  }
-
-  function render() {
-    body.replaceChildren();
-    note.textContent = '';
-    if (start === 'adopt' && state.barn) {
-      const tabs = element('ranch-row', body);
-      for (const id of ['adopt', 'barn'] as const) {
-        button(tabs, id === 'adopt' ? '새 식구' : '내 축사', () => { page = id; editing = 0; name = ''; render(); }, id === page);
-      }
-      element('ranch-money', tabs).textContent = goldText(economy.gold);
-    }
-    ({ adopt, barn, fill: trough, coop })[page]();
-  }
-
-  if (start === 'coop') {
-    void ranchState().then(async (barn) => {
-      const data = barn?.stock ?? await refreshGoods();
-      if (!modal.isOpen) return;
-      if (!data) return modal.close();
-      if (barn) state = barn;
-      products = data;
-      render();
-      if (!barn?.barn && !data.goods.length) note.textContent = '가방이 비었어요.';
-    });
-    return;
-  }
-  void ranchState().then((data) => {
-    if (!modal.isOpen) return;
-    if (!data) return modal.close();
-    state = data;
-    render();
   });
+  const paint = () => picks.forEach((b, i) => {
+    b.classList.toggle('primary', COLORS[i] === color);
+    b.setAttribute('aria-pressed', String(COLORS[i] === color));
+  });
+  paint();
+  const line = element('ranch-naming', root);
+  const note = element('yard-note', root);
+  const go = async () => {
+    if (busy) return;
+    busy = button.disabled = true;
+    note.textContent = '';
+    const error = await submit(color, input.value.trim());
+    busy = button.disabled = false;
+    if (error) note.textContent = error;
+    else done();
+  };
+  const input = nameField(line, name, () => void go());
+  const button = element('modal-button primary', line, 'button') as HTMLButtonElement;
+  button.type = 'button';
+  button.textContent = '데려오기';
+  button.addEventListener('click', () => void go());
+}
+
+/** 큰 값을 치르기 전에 한 번 더 묻는다. */
+export function askForm(root: HTMLElement, text: string, label: string, submit: () => Promise<string | undefined>, done: () => void) {
+  element('yard-text', root).textContent = text;
+  const button = element('modal-button primary', element('ranch-naming', root), 'button') as HTMLButtonElement;
+  button.type = 'button';
+  button.textContent = label;
+  const note = element('yard-note', root);
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    const error = await submit();
+    button.disabled = false;
+    if (error) note.textContent = error;
+    else done();
+  });
+}
+
+/** 구역을 정할 때: 첫 닭을 고르는 작은 창 */
+export function firstHenWindow(form: AdoptForm) {
+  const modal = new Modal(document.getElementById('hud')!, 'yard-window ranch-window', '첫 닭');
+  adoptForm(modal.box, form, () => modal.close());
+  return modal;
+}
+
+export interface AnimalInfo {
+  name: string;
+  species: RanchSpecies;
+  color: RanchColor;
+  young: boolean;
+  lines: readonly string[];
+  rename(name: string): Promise<string | undefined>;
+}
+
+/** 내 동물 하나: 그림과 지금 모습 몇 줄, 이름 바꾸기 */
+export function animalWindow(info: AnimalInfo) {
+  const modal = new Modal(document.getElementById('hud')!, 'yard-window ranch-window', info.name);
+  const body = element('ranch-info', modal.box);
+  animalFace(element('ranch-portrait', body), info.species, info.color, info.young);
+  const text = element('', body);
+  for (const line of info.lines) element('', text).textContent = line;
+  const row = element('ranch-naming', modal.box);
+  const note = element('yard-note', modal.box);
+  const open = element('modal-button', row, 'button') as HTMLButtonElement;
+  open.type = 'button';
+  open.textContent = '이름 바꾸기';
+  open.addEventListener('click', () => {
+    row.replaceChildren();
+    let busy = false;
+    const save = async () => {
+      const name = input.value.trim();
+      if (busy) return;
+      if (name === info.name) { modal.close(); return; }
+      busy = button.disabled = true;
+      const error = await info.rename(name);
+      busy = button.disabled = false;
+      if (error) note.textContent = error;
+      else modal.close();
+    };
+    const input = nameField(row, info.name, () => void save());
+    const button = element('modal-button primary', row, 'button') as HTMLButtonElement;
+    button.type = 'button';
+    button.textContent = '바꾸기';
+    button.addEventListener('click', () => void save());
+    input.focus();
+  });
+  return modal;
 }

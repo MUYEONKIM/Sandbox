@@ -12,14 +12,9 @@ const SNOW = [0xb4c5da, 0xcddaea, 0xe2ebf5, 0xf3f8fd, 0xffffff];
 const ROOFS: Record<string, readonly [number, number]> = { cabin: [40, 40], 'cabin-x': [88, 40], 'cabin-back': [40, 40], 'cabin-x-back': [88, 40] };
 /** 지붕 면(art px 다각형)에 두껍게 쌓이는 집 그림(2026-12-29 목장). 처마 쪽은 군데군데 지붕이 비친다. '-x'는 거울이고 skip은 굴뚝과 탑이 선 네모 자리다. */
 const BARN_ROOF = { face: [[50, 19], [160, 58], [148, 61], [138, 74], [126, 90], [120, 106], [112, 134], [1, 96], [10, 72], [17, 54], [31, 34]], skip: [75, 0, 110, 45] } as const;
-const KEEPER_ROOF = { face: [[37, 6], [72, 18], [88, 34], [90, 38], [82, 52], [70, 72], [1, 50], [9, 32], [24, 20]], skip: [70, 0, 92, 34] } as const;
 const SNOW_ROOFS: Record<string, { face: readonly (readonly [number, number])[]; skip?: readonly [number, number, number, number] }> = {
   barn: BARN_ROOF,
   'barn-back': BARN_ROOF,
-  keeper: KEEPER_ROOF,
-  'keeper-back': KEEPER_ROOF,
-  coop: { face: [[82, 1], [115, 28], [73, 48], [46, 18]] },
-  'coop-back': { face: [[56, 1], [91, 28], [49, 48], [22, 18]] },
 };
 /** 잎에 눈이 얹히는 그림의 이름 */
 const LEAFY = /fir|pine|oak|tree|bush/;
