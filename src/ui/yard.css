@@ -1,0 +1,38 @@
+/* 목장과 과수원이 함께 쓰는 창(2026-12-29): 곁 안내 창, 가게, 처음 한 바퀴의 줄. 색과 글꼴은 wood.css */
+#hud .yard-panel .farm-panel-button { pointer-events: auto; }
+.yard-panel .farm-panel-buttons { margin-top: 4px; gap: 4px; }
+
+#hud .modal.yard-shop {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 16px));
+  max-height: min(560px, calc(100dvh - 24px));
+  overflow: hidden;
+  padding-bottom: 8px;
+  color: var(--word);
+  font: var(--t-body);
+}
+.yard-tabs { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 2px solid var(--paper-edge); }
+.yard-gold { margin-left: auto; font: var(--t-title); }
+.yard-body { overflow-y: auto; min-height: 0; }
+.yard-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-bottom: 2px solid var(--paper-edge); }
+.yard-row:last-child { border-bottom: 0; }
+.yard-icon { display: flex; align-items: flex-end; justify-content: center; flex: none; width: 48px; height: 40px; overflow: hidden; }
+.yard-icon img { width: 32px; height: 32px; margin: auto; object-fit: contain; image-rendering: pixelated; }
+.yard-text { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.yard-buy { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 60%; }
+#hud :is(.yard-shop, .yard-window) .modal-button { flex: none; min-width: 0; margin: 0; padding-inline: 7px; white-space: nowrap; }
+.yard-all { padding: 6px 0; border-bottom: 2px solid var(--paper-edge); }
+#hud .yard-all .modal-button { width: 100%; }
+.yard-head { padding: 8px 2px 2px; color: var(--red); }
+.yard-empty { padding: 16px 0; text-align: center; }
+.yard-note { color: var(--red); }
+.yard-note:not(:empty) { padding-top: 6px; }
+
+/* 처음 한 바퀴: 작은 지도 아래 퀘스트 줄과 같은 판 한 줄 */
+#hud .q-strip.yard-guide { max-height: none; overflow: visible; }
+#hud .yard-guide .q-row { width: 174px; margin-top: 0; border-left-color: var(--coin); cursor: default; font: var(--t-small); color: var(--word); }
+
+@media (pointer: coarse) {
+  #hud :is(.yard-shop, .yard-window, .yard-panel) button { min-height: 42px; }
+}
