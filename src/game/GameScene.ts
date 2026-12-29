@@ -970,20 +970,41 @@ interface HillPost {
   dodge: number;
 }
 /**
- * 길 끝 이름표 하나(waySigns.ts WayEnd). 가까이(WAY_END_NEAR칸) 있으면 길 끝이 화면 밖이어도 화면 안쪽 가장자리에 화살표와 이름이 남는다.
- * w·h는 이름표의 화면 크기(칸이 바뀔 때만 잼), arrow는 지금 단 화살표(없으면 이름만).
+ * 길 끝 이름표 하나(waySigns.ts WayEnd). 나가는 곳이 화면에 보이면 이름은 그곳에 붙고, 화면 밖이면 가까이(WAY_END_NEAR칸) 있는 동안 화면 가장자리에 화살표와 함께 남는다.
+ * foot은 나가는 곳의 땅 점(sign과 lift만큼 떨어짐), w·h는 이름표의 화면 크기(칸이 바뀔 때만 잼), arrow는 지금 단 화살표(없으면 이름만), spot은 지금 붙은 자리(waySpots의 번호).
  */
 interface WayEndTag {
   sign: Sign;
   end: WayEnd;
+  lift: number;
   near: boolean;
   arrow: string;
+  spot: number;
   w: number;
   h: number;
 }
-/** 길 끝 이름이 화면 가장자리에 남는 거리(칸)와, 이름표를 가두는 네모의 화면 가장자리 여유(px, 화면 판이 덮는 만큼. 옆은 이름표 끝, 위아래는 이름표 아래 끝). 제가 정한 것 */
+/** 화면에서 이름표가 차지하는 네모(px): x는 가운데, y는 아래 끝 */
+interface TagBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** 길 끝 이름이 화면 가장자리에 남는 거리(칸), 화면 가장자리 여유(px), 단추와 작은 지도의 자리를 다시 재는 간격(ms). 제가 정한 것 */
 const WAY_END_NEAR = 16;
-const WAY_INSET = { wide: { left: 10, right: 256, top: 122, bottom: 140 }, phone: { left: 6, right: 6, top: 96, bottom: 170 } };
+const WAY_EDGE = 8;
+const WAY_PANEL_MS = 1000;
+/** 나가는 곳에 이름이 붙는 자리(이름표 아래 끝 가운데): 위(표지 높이), 바로 아래, 오른쪽, 왼쪽. 고리에 닿지 않게 띄운다(월드 px). */
+const WAY_RING = { x: 24, y: 12 };
+function waySpots({ w, h, lift }: WayEndTag, x: number, y: number, zoom: number) {
+  const side = w / 2 + WAY_RING.x * zoom;
+  return [
+    [x, y - lift * zoom],
+    [x, y + WAY_RING.y * zoom + h],
+    [x + side, y + h / 2],
+    [x - side, y + h / 2],
+  ] as const;
+}
 /** 샛길 표지의 이름이 보이는 거리(칸, 제가 정한 것) */
 const TRAIL_SIGN_NEAR = 6;
 /** 가까운 이름만 보이게 다시 재는 간격(ms, 제가 정한 것) */
@@ -1100,6 +1121,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private wayEnds: WayEndTag[] = [];
   /** 길 끝 이름이 비켜 설 이름표와 크기(px). 맵에 들어가 길 끝에 처음 가까워질 때 잰다. */
   private wayRocks: { sign: Sign; w: number; h: number }[] = [];
+  /** 길 끝 이름이 피하는 화면 판(단추, 작은 지도)과 내 이름표의 크기, 판을 다시 잴 때 */
+  private wayPanels: TagBox[] = [];
+  private wayPanelAt = 0;
+  private wayMe = { w: 0, h: 0 };
   /** 이정표 이름표를 마지막으로 셈한 내 칸과 배율, 다음에 다른 사람 때문에 다시 셈할 때 */
   private hillPostKey = -1;
   private hillPostAt = 0;
@@ -5651,7 +5676,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       };
       place();
       this.viewRelayout.push(place);
-      return { sign, end, near: false, arrow: '', w: 0, h: 0 };
+      return { sign, end, lift: end.lift, near: false, arrow: '', spot: 0, w: 0, h: 0 };
     });
   }
 
@@ -5663,45 +5688,71 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       way.near = Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= WAY_END_NEAR;
       if (way.near && !way.w) ({ w: way.w, h: way.h } = this.tags.size(way.sign.tag));
     }
+    if (!this.wayEnds.some((way) => way.near)) return;
+    this.wayMe = this.tags.size(this.session.profile.id);
     // 길 끝 이름이 비켜 설 다른 이름표와 이정표(글이 바뀌지 않아 크기는 한 번만 잰다)
-    if (this.wayRocks.length || !this.wayEnds.some((way) => way.near)) return;
+    if (this.wayRocks.length) return;
     const ends = new Set(this.wayEnds.map((way) => way.sign));
     this.wayRocks = this.signs.filter((sign) => !ends.has(sign)).map((sign) => ({ sign, ...this.tags.size(sign.tag) }));
   }
 
-  /** 가까운 길 끝이 화면 밖이거나 화면 판에 덮이면 이름표를 안쪽 네모에 가둔다. 화살표가 바뀔 때만 글을 고친다. */
+  /**
+   * 길 끝 이름의 자리: 나가는 곳이 화면에 보이면 그곳에 붙인다(위, 위가 잘리거나 가리면 아래나 옆).
+   * 화면 밖이면 나에게서 그곳으로 그은 줄이 화면 가장자리와 만나는 곳에 화살표와 함께 두고, 단추나 다른 이름표에 닿으면 그 줄을 따라 안으로 당긴다.
+   * 화살표가 바뀔 때만 글을 고친다.
+   */
   private placeWayEnds(view: { x: number; y: number }) {
-    const cam = this.cameras.main;
-    const inset = cam.width <= MOBILE_WIDTH ? WAY_INSET.phone : WAY_INSET.wide;
-    const held: { x: number; y: number; w: number; h: number }[] = [];
-    if (this.wayEnds.some((way) => way.near)) {
-      for (const { sign, w, h } of this.wayRocks) held.push({ x: (sign.x - view.x) * cam.zoom, y: (sign.y - view.y) * cam.zoom, w, h });
+    if (!this.wayEnds.some((way) => way.near || way.arrow)) return;
+    const { width, height, zoom } = this.cameras.main;
+    const now = performance.now();
+    if (now >= this.wayPanelAt) {
+      this.wayPanelAt = now + WAY_PANEL_MS;
+      this.wayPanels = this.tags.panels();
     }
+    const { sprite } = this.me;
+    const me = { x: (sprite.x - view.x) * zoom, y: (sprite.y - view.y) * zoom };
+    const held: TagBox[] = [...this.wayPanels, { x: me.x, y: me.y - HEAD_HEIGHT * zoom, ...this.wayMe }];
+    for (const { sign, w, h } of this.wayRocks) held.push({ x: (sign.x - view.x) * zoom, y: (sign.y - view.y) * zoom, w, h });
+    const free = (x: number, y: number, { w, h }: WayEndTag, gap: number) =>
+      x - w / 2 >= WAY_EDGE && x + w / 2 <= width - WAY_EDGE && y - h >= WAY_EDGE && y <= height - WAY_EDGE &&
+      !held.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 + gap && y > o.y - o.h - gap && y - h < o.y + gap);
     for (const way of this.wayEnds) {
       if (!way.near && !way.arrow) continue;
-      const x = (way.sign.x - view.x) * cam.zoom;
-      const y = (way.sign.y - view.y) * cam.zoom;
-      let px = x;
-      let py = y;
+      const x = (way.sign.x - view.x) * zoom;
+      const y = (way.sign.y - view.y + way.lift) * zoom;
+      let arrow = '';
       if (way.near) {
-        const left = inset.left + way.w / 2;
-        px = Phaser.Math.Clamp(x, left, Math.max(left, cam.width - inset.right - way.w / 2));
-        py = Phaser.Math.Clamp(y, inset.top, Math.max(inset.top, cam.height - inset.bottom));
-        // 다른 이름표와 겹치면 위로 비킨다. 위 가장자리에 붙은 것은 아래로 비킨다.
-        const down = py === inset.top;
-        for (let k = 0; k < 4; k++) {
-          const hit = held.find((o) => Math.abs(o.x - px) < (o.w + way.w) / 2 + 4 && py > o.y - o.h - 2 && py - way.h < o.y + 2);
-          if (!hit) break;
-          py = down ? hit.y + way.h + 4 : hit.y - hit.h - 4;
+        const seen = x >= 0 && x <= width && y >= 0 && y <= height;
+        // 지금 붙은 자리는 조금 더 버틴다(걷는 동안 오락가락하지 않게).
+        const spots = seen ? waySpots(way, x, y, zoom) : [];
+        const at = spots.findIndex(([sx, sy], i) => free(sx, sy, way, i === way.spot ? 2 : 10));
+        let px: number;
+        let py: number;
+        if (at >= 0) {
+          way.spot = at;
+          [px, py] = spots[at];
+        } else {
+          const dx = x - me.x;
+          const dy = y - me.y;
+          const length = Math.max(1, Math.hypot(dx, dy));
+          const toX = dx > 0 ? (width - WAY_EDGE - way.w / 2 - me.x) / dx : dx < 0 ? (WAY_EDGE + way.w / 2 - me.x) / dx : 1;
+          const toY = dy > 0 ? (height - WAY_EDGE - me.y) / dy : dy < 0 ? (WAY_EDGE + way.h - me.y) / dy : 1;
+          const edge = Math.max(0, Math.min(1, toX, toY));
+          let k = edge;
+          while (k > 0 && !free(me.x + dx * k, me.y + dy * k, way, 4)) k -= 6 / length;
+          if (k <= 0) k = edge;
+          px = me.x + dx * k;
+          py = me.y + dy * k;
+          if (Math.hypot(x - px, y - py) > 40) arrow = screenArrow(dx, dy);
         }
         held.push({ x: px, y: py, w: way.w, h: way.h });
+        this.tags.place(way.sign.tag, px, py);
       }
-      const arrow = Math.hypot(x - px, y - py) > 40 ? screenArrow(x - px, y - py) : '';
       if (arrow !== way.arrow) {
         way.arrow = arrow;
         this.tags.setLabel(way.sign.tag, arrow ? `${arrow} ${way.end.name}` : way.end.name);
+        ({ w: way.w, h: way.h } = this.tags.size(way.sign.tag));
       }
-      if (px !== x || py !== y) this.tags.place(way.sign.tag, px, py);
     }
   }
 
