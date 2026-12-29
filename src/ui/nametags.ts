@@ -82,10 +82,10 @@ export interface SideName {
 /** 이름끼리 이만큼은 떨어져야 읽힌다(px) */
 const NAME_GAP = 3;
 
-/** 글 한 줄의 폭 어림(px): 한글 12, 그 밖 8 */
+/** 글 한 줄의 폭 어림(px): 글자 사이 한 점까지 포함 */
 function lineWidth(line: string) {
   let n = 0;
-  for (let i = 0; i < line.length; i++) n += line.charCodeAt(i) >= 0x1100 ? 12 : 8;
+  for (let i = 0; i < line.length; i++) n += line.charCodeAt(i) >= 0x1100 ? 13 : 9;
   return n;
 }
 
@@ -209,7 +209,19 @@ export class NameTags {
     if (!mine) return;
     const near: { tag: Tag; rank: number }[] = [];
     for (const [id, tag] of this.tags) {
-      if (tag.gone) continue;
+      if (tag.gone) {
+        // 원정 동료는 이름을 숨겨도 말풍선은 보인다. 내 칭호까지 겹치는 만큼만 올린다.
+        if (!tag.bubble.hidden && !mine.gone) {
+          const { w, h } = nameSize(mine);
+          const bottom = tag.y - nameSize(tag).h - 10;
+          // 말풍선 최대 폭 240px, 네 줄 높이와 테두리까지 약 80px.
+          const overlap = Math.abs(tag.x - mine.x) < w / 2 + 120 && bottom - 80 < mine.y;
+          const lift = overlap ? Math.max(0, bottom - (mine.y - h) + 8) : 0;
+          const offset = lift ? `${lift}px` : '';
+          if (tag.bubble.style.bottom !== offset) tag.bubble.style.bottom = offset;
+        }
+        continue;
+      }
       const dx = (tag.x - mine.x) / zoom / (TILE_W / 2);
       const dy = (tag.y - mine.y) / zoom / (TILE_H / 2);
       const tiles = Math.max(Math.abs(dx + dy), Math.abs(dy - dx)) / 2;
@@ -223,10 +235,10 @@ export class NameTags {
       // 나, 가리킨 것, 포탈, 그다음은 가까운 차례
       if (far) this.setFar(tag, true);
       else near.push({ tag, rank: always ? -3 : pointed ? -2 : tag.kind === 'portal' ? tiles / 100 - 1 : tiles });
-      const front = !tag.bubble.hidden ? 300 : pointed || tag === mine ? 200 : Math.max(0, 100 - Math.round(tiles * 2));
+      const front = pointed || tag === mine ? 200 : Math.max(0, 100 - Math.round(tiles * 2));
       if (front !== tag.front) {
         tag.front = front;
-        tag.root.style.zIndex = String(front);
+        if (tag.bubble.hidden) tag.root.style.zIndex = String(front);
       }
     }
     // 바탕이 없는 글자라 겹치면 둘 다 못 읽는다. 앞의 이름에 닿는 뒤의 이름은 숨긴다. 크기는 글자 수로 어림한다(배치를 읽지 않음).
@@ -437,10 +449,14 @@ export class NameTags {
   }
 
   private move(tag: Tag) {
-    const at = `${tag.x},${tag.y}`;
+    const clamp = tag.gone && !tag.bubble.hidden;
+    const at = `${tag.x},${tag.y}${clamp ? 'b' : ''}`;
     if (at === tag.at) return;
     tag.at = at;
-    tag.root.style.left = `${tag.x}px`;
+    // 동료의 말풍선만 화면 안으로 당긴다. 폭은 CSS에서 정해 배치를 읽지 않는다.
+    tag.root.style.left = clamp
+      ? `clamp(var(--bubble-edge, 0px), ${tag.x}px, 100% - var(--bubble-edge, 0px))`
+      : `${tag.x}px`;
     tag.root.style.top = `${tag.y}px`;
   }
 
@@ -450,10 +466,14 @@ export class NameTags {
     if (!tag) return;
     tag.bubble.textContent = text;
     tag.bubble.hidden = false;
+    tag.root.style.zIndex = '300';
     this.move(tag);
     window.clearTimeout(tag.timer);
     tag.timer = window.setTimeout(() => {
       tag.bubble.hidden = true;
+      tag.root.style.zIndex = String(tag.front);
+      tag.bubble.style.bottom = '';
+      if (tag.gone) this.move(tag);
     }, ms);
   }
 
@@ -492,6 +512,8 @@ export class NameTags {
     const tag = this.tags.get(id);
     if (!tag || tag.gone === hidden) return;
     tag.gone = hidden;
+    if (!tag.bubble.hidden) this.move(tag);
+    if (!hidden) tag.bubble.style.bottom = '';
     tag.root.style.visibility = hidden ? 'hidden' : '';
   }
 

@@ -51,6 +51,7 @@ import { fishBook } from '../net/fishing';
 import { cityDecor } from '../net/cityShop';
 import { heartBook, type HeartScene, type StoryMoment } from '../net/heartScene';
 import { favorBook } from '../net/favor';
+import { npcHello } from '../net/npcHello';
 import { heartNote, openHeartReplay, playHeartScene } from '../ui/heartScene';
 import { npcFavor } from './npcFavor';
 import { talkId } from './npcLines';
@@ -716,6 +717,12 @@ const PORTAL_FRAME_MS = 100;
 /** 대화창 뒤에 까는 게임 화면의 가로 크기와 흐린 정도(제가 정한 것) */
 const STILL_WIDTH = 560;
 const STILL_BLUR = 1.2;
+/** 접속했을 때 먼저 말을 거는 사람(helloFirst): 살피는 간격, 가만히 있어야 하는 시간, 한가해지기를 기다리는 시간, 그림을 기다리는 시간, 물은 뒤 다시 한가해지기를 기다리는 시간(ms, 제가 정한 것) */
+const HELLO_STEP_MS = 250;
+const HELLO_CALM_MS = 1500;
+const HELLO_WAIT_MS = 120_000;
+const HELLO_ART_MS = 1500;
+const HELLO_LATE_MS = 8000;
 
 /** 연기가 나는 굴뚝 꼭대기의 위치 (건물 그림 기준 픽셀): 노동청 옥상 배기통, 대장간 벽돌 굴뚝(forge-art.md) */
 const CHIMNEYS: Partial<Record<string, { x: number; y: number }>> = { inn: { x: 91, y: 3 }, smithy: { x: 93, y: 7 } };
@@ -1925,6 +1932,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     void favorBook.load();
     void this.aiTalk.refresh();
     this.showMap(this.mapId);
+    void this.helloFirst();
     this.market.onChange(() => this.paintTickers());
     // 모험 맵: 보스를 처음 잡아 다음 지역이 열리면 포탈을 세우고, 스텟이 바뀌면 입구 맵 포탈 이름표 색을 다시 칠한다.
     this.adventure.onChange(() => this.syncAdventurePortals());
@@ -11503,7 +11511,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 받는 사이에 헤어졌거나 평원으로 들어갔으면 열지 않는다.
     if (this.myMate.note !== note || !this.canAct || this.trip?.mate) return;
     if (line === null) this.openMateCard();
-    else this.openMateTalk(note, line);
+    else this.openTalkWith(note, [line], { part: () => this.myMate.stop(), closed: () => this.myMate.talked() });
   }
 
   private openingMate = false;
@@ -11511,8 +11519,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 같이 다니는 NPC와 대화창(2026-12-27 사용자 "같이 다니기 할때 누르면 캐릭터 대화창뜨도록 업무관련은 없어야된다"). 그 NPC의 맵이 아니어도 열린다.
    * 첫마디는 지금 맵 이야기나 여기서 하고 싶은 것(서버 mate_talk)이고, 업무 창·부탁·장면은 없다. [같이 다니기] 자리에 [헤어지기]가 있다.
+   * 접속했을 때 먼저 말을 거는 사람(helloFirst)도 이 창이다. more: 헤어지기(part), 닫은 뒤 할 일, 같이 다니기를 둘지(together)
    */
-  private openMateTalk({ id, name }: MateNote, line: string) {
+  private openTalkWith({ id, name }: { id: string; name: string }, lines: readonly string[], more: { part?: () => void; closed?: () => void; together?: boolean }) {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen()) return;
     this.stopWork();
@@ -11529,7 +11538,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       title: name,
       me: this.session.profile.nickname,
       points: start.before,
-      lines: [line],
+      lines,
       face: residentFace(this, id),
       portrait: npcPortrait(id),
       ...talkBackdrop(this.mapId),
@@ -11538,13 +11547,42 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       fond: fondOf(id),
       gift: npcGift(this.affinity, this.economy, id, job ? 'job' : 'resident', discounts),
       ai: npcAiTalk(this.aiTalk, this.affinity, id, this.snowing(), discounts),
-      part: () => this.myMate.stop(),
+      part: more.part,
+      together: more.together ? this.togetherWith(id, start.points) : undefined,
       closed: () => {
         this.npcTalk = null;
-        this.myMate.talked();
+        more.closed?.();
       },
     });
     this.npcTalk = handle;
+  }
+
+  /**
+   * 접속하면 가끔 아는 사람이 먼저 말을 건다(net/npcHello.ts). 새 소식 창 같은 것이 모두 닫히고 잠깐 가만히 서 있을 때 서버에 한 번 묻는다.
+   * 원정과 모험 중이거나 누구와 다니는 중이거나 아직 아무와도 이야기해 보지 않았으면 묻지 않는다. HELLO_WAIT_MS 안에 한가해지지 않으면 그 접속에서는 그만둔다.
+   */
+  private async helloFirst() {
+    await this.affinity.load().catch(() => undefined);
+    const away = () => this.inAdventure || isPlainMap(this.mapId) || this.trip !== null || this.myMate.note !== null;
+    if (!this.affinity.metAnyone) return;
+    const free = () => this.canAct && !this.npcTalk && !this.me.moving && !this.fishing.locked && !this.transit.locked && !document.hidden;
+    const calm = async (ms: number, limit: number) => {
+      for (let still = 0, all = 0; all < limit; all += HELLO_STEP_MS) {
+        await new Promise((next) => window.setTimeout(next, HELLO_STEP_MS));
+        still = free() ? still + HELLO_STEP_MS : 0;
+        if (still >= ms) return true;
+      }
+      return false;
+    };
+    if (!(await calm(HELLO_CALM_MS, HELLO_WAIT_MS)) || away()) return;
+    const map = this.mapId;
+    const hello = await npcHello().catch(() => null);
+    if (!hello) return;
+    // 그림이 선 채로 열리게 먼저 읽는다(늦으면 기다리지 않는다).
+    await Promise.race([npcPortrait(hello.npc)?.load, new Promise((late) => window.setTimeout(late, HELLO_ART_MS))]);
+    if (!free() && !(await calm(HELLO_STEP_MS, HELLO_LATE_MS))) return;
+    if (this.mapId !== map || away()) return;
+    this.openTalkWith({ id: hello.npc, name: hello.name }, hello.lines, { together: !hello.visit });
   }
 
   private openMateCard() {
