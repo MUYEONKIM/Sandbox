@@ -15,7 +15,7 @@ on conflict(id) do nothing;
 
 create table if not exists public.content_night_guests(
  id text primary key, label text not null, sort int not null, fruits text[] not null,
- last boolean not null, enabled boolean not null default true
+ last boolean not null, enabled boolean not null default true, hint text not null default ''
 );
 create table if not exists public.content_night_scenes(
  guest text references public.content_night_guests, step int check(step in (4,5)),
@@ -156,8 +156,10 @@ create or replace function public.night_home() returns jsonb language sql stable
       'looks',(select jsonb_agg(l.fruit order by l.at) from public.night_looks l where l.player=f.player and l.guest=f.guest),
       'joined',f.joined_at) order by f.joined_at)
       from public.night_friends f join public.content_night_guests g on g.id=f.guest where f.player=p.id and f.step=5),'[]'),
-   'met',coalesce((select jsonb_agg(jsonb_build_object('guest',f.guest,'step',f.step) order by g.sort)
+   'met',coalesce((select jsonb_agg(jsonb_build_object('guest',f.guest,'step',f.step,'hint',g.hint) order by g.sort)
       from public.night_friends f join public.content_night_guests g on g.id=f.guest where f.player=p.id and f.step<5),'[]'),
+   'unmet',coalesce((select jsonb_agg(jsonb_build_object('hint',g.hint) order by g.sort) from public.content_night_guests g
+      where g.enabled and not exists(select from public.night_friends f where f.player=p.id and f.guest=g.id)),'[]'),
    'others',coalesce((select jsonb_agg(jsonb_build_object('owner',o.nickname,'guest',o.guest,'label',o.label,'name',o.name,
       'fruit',o.fruit) order by o.joined_at desc) from (
         select distinct on (f.player) q.nickname,f.guest,g.label,f.name,f.fruit,f.joined_at
