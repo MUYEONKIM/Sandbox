@@ -25,8 +25,6 @@ interface Book {
   active: Entry[];
   done: Entry[];
   marks: Record<string,string[]>;
-  returns: boolean;
-  hello: string[];
 }
 export interface QuestScene extends HeartScene {
   quest: string;
@@ -62,7 +60,7 @@ class Quests {
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.load(), 350);
   }
-  async open(npc: string, cue: 'talk' | 'hello' | 'return'): Promise<QuestScene | null> {
+  async open(npc: string, cue: 'talk'): Promise<QuestScene | null> {
     const { data } = await supabase.rpc('quest_open', { npc, cue });
     return data;
   }

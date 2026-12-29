@@ -1,4 +1,5 @@
 import './cooking.css';
+import { moments } from '../game/moments';
 import { lockUrl } from '../art/kitchenGearArt';
 import { buffText, foodIcon } from '../game/cooking';
 import { cookBook, type CookError, type CookPlace, type CookStation, type Food } from '../net/cooking';
@@ -125,7 +126,11 @@ export class CookWindow {
     take.type = 'button';
     take.textContent = '꺼내기';
     take.disabled = this.busy;
-    take.addEventListener('click', () => void this.run(() => cookBook.take(this.place)));
+    take.addEventListener('click', () => void this.run(async () => {
+      const error = await cookBook.take(this.place);
+      if (!error) moments.after('cook', () => ({ item: pot.food }), () => !!this.modal);
+      return error;
+    }));
   }
 
   private tick(doneAt: number) {

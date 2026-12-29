@@ -46,7 +46,9 @@ import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
-import { quests, type QuestScene } from '../net/quests';
+import { quests } from '../net/quests';
+import { supabase } from '../net/supabase';
+import { moments, homecoming, type Moment, type MomentScene } from './moments';
 import { cookBook } from '../net/cooking';
 import { fishBook } from '../net/fishing';
 import { cityDecor } from '../net/cityShop';
@@ -1913,6 +1915,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 하트 이벤트와 오늘의 부탁(2026-12-24): 받으면 머리 위 표시를 맞춘다
     heartBook.onChange(() => this.refreshNpcMarks());
     favorBook.onChange(() => this.refreshNpcMarks());
+    moments.host = {
+      available: () => !this.myMate.note && !this.inAdventure && !isRunMap(this.mapId) && !isPlainMap(this.mapId) && !this.trip,
+      free: () => this.canAct && !this.npcTalk && !this.me.moving && !this.fishing.locked && !this.transit.locked && !document.hidden,
+      play: (scene, valid) => this.playQuest(scene, valid),
+    };
     quests.onChange(() => this.refreshNpcMarks());
     const lastStock = new Map<string, number>();
     const stock = (initial = false) => {
@@ -7153,6 +7160,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.hud.toast('정산에 실패했습니다', '잠시 후 다시 시도해 주세요');
       return;
     }
+    moments.sold('loot_sold', this.economy.entries(), this.shop);
     this.economy.setSold(gold);
     this.hud.toast(`+${goldText(gold - before)}`, '수고하셨습니다. 내일도 나오세요.');
   }
@@ -7286,6 +7294,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!rare) sound.play('resource_get');
     this.workFx.finish(this.session.profile.id, rare, true);
     this.session.sendHarvest(rare);
+    if (this.mapId !== 'fishing' && this.mapId === info.workplace) moments.work(result.item, result.count);
     this.economy.add(result.item, result.count);
     const name = result.count > 1 ? `${info.name} ×${result.count}` : info.name;
     this.hud.toast(`${name} 획득 (${info.price}G) · 경험치 +${result.gained}`, info.blurb, this.economy.isRare(info));
@@ -7313,6 +7322,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 레벨이 오르면 정보 칸 막대가 돌고, 그동안 내 이름표 숫자는 막대(showAnimatedLevel)가 맞춘다.
     const animated = this.hud.setLevel(level, exp, leveled);
     if (!leveled) return;
+    moments.after('level', () => ({ level: Number(level) }), () => !this.canAct);
     sound.play('level_up');
     this.session.refreshPresence();
     if (!animated) this.showLevel(this.session.profile.id, level);
@@ -7384,7 +7394,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 걸어 넘어갈 때는 화면 방향도 들고 간다. 맵마다 기억한 방향이 다르면 누르던 키가 온 쪽을 가리켜 길 끝에서 두 맵을 오락가락하기 때문이다.
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false, veiled = false) {
-    const returning = isRunMap(this.mapId) || isPlainMap(this.mapId);
+    const returning = to === 'plains' ? homecoming(isRunMap(this.mapId) ? this.road?.run : null,
+      this.inAdventure ? this.adventure.zoneOfMap(this.mapId)?.id : undefined) : undefined;
+    const leaving: Moment | undefined = this.mapId === 'mine' && to !== 'mine' && this.mine.run
+      ? { moment: 'mine', facts: { floor: this.mine.run.floor } } : moments.leaveWork();
+    moments.reset();
     this.crossing = onFoot;
     this.clearRoute();
     this.workGoal = null;
@@ -7414,10 +7428,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.drawRange();
       const changed = this.session.changeMap(to, tile.x, tile.y);
       if (quests.book) void changed.then(() => quests.changed('visit'));
-      if (to === 'plains') {
+      if (to === 'plains' || leaving) {
         const world = this.world;
         void changed.then(() => {
-          if (this.world === world && !this.traveling) void this.storyAt('town', null, undefined, returning);
+          if (this.world !== world || this.traveling) return;
+          if (to === 'plains') void this.storyAt('town', null, undefined, returning ?? leaving);
+          else moments.arrived(leaving);
         }, () => undefined);
       }
       if (!veiled) cam.fadeIn(FADE_MS);
@@ -10044,7 +10060,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
-  private async storyAt(moment: StoryMoment, voyage: string | null, saved?: (picks: Record<string, string>) => void, returning = false) {
+  private async storyAt(moment: StoryMoment, voyage: string | null, saved?: (picks: Record<string, string>) => void, returning?: Moment) {
     const world = this.world;
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen()) return;
@@ -10065,14 +10081,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       });
     });
     await heartBook.storyAt(moment, voyage, show, saved).catch(() => { shown = true; });
-    if (!returning || shown || this.myMate.note || !quests.book || this.world !== world || this.traveling || anyModalOpen()) return;
-    await quests.load();
-    if (!quests.book?.returns) return;
-    const scene = await quests.open('', 'return');
-    if (scene && this.world === world) await this.playQuest(scene);
+    if (!shown && this.world === world && !this.traveling) moments.arrived(returning);
   }
 
-  private async playQuest(scene: QuestScene) {
+  private async playQuest(scene: MomentScene, valid: () => boolean) {
     const root = document.getElementById('hud');
     const world = this.world;
     if (!root) return;
@@ -10094,9 +10106,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         closed,
       });
     });
+    if (!valid()) return;
     const picks = await show(scene);
-    if (!picks) return;
-    const result = await quests.next(scene, picks);
+    if (!scene.quest) {
+      if (!picks) return;
+      const { data } = await supabase.rpc('moment_done', { ticket: scene.ticket, picks });
+      if (!data) quests.failed?.();
+      else for (const [id, points] of Object.entries<number>(data)) this.affinity.setPoints(id, points);
+      return;
+    }
+    if (!picks) return quests.load();
+    const result = await quests.next({ ...scene, quest: scene.quest }, picks);
     if (result?.script) await show({ ...scene, script: result.script });
   }
 
@@ -11623,12 +11643,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /**
    * 접속하면 가끔 아는 사람이 먼저 말을 건다(net/npcHello.ts). 새 소식 창 같은 것이 모두 닫히고 잠깐 가만히 서 있을 때 서버에 한 번 묻는다.
-   * 원정과 모험 중이거나 누구와 다니는 중이면 묻지 않는다. 퀘스트가 없을 때만 아는 사람이 인사한다. HELLO_WAIT_MS 안에 한가해지지 않으면 그 접속에서는 그만둔다.
+   * 원정과 모험 중이거나 누구와 다니는 중이면 묻지 않는다. HELLO_WAIT_MS 안에 한가해지지 않으면 그 접속에서는 그만둔다.
    */
   private async helloFirst() {
-    await Promise.allSettled([this.affinity.load(), quests.start()]);
+    await this.affinity.load().catch(() => undefined);
     const away = () => this.inAdventure || isRunMap(this.mapId) || isPlainMap(this.mapId) || this.trip !== null || this.myMate.note !== null;
-    if (!this.affinity.metAnyone && !quests.book?.hello.length) return;
+    if (!this.affinity.metAnyone) return;
     const free = () => this.canAct && !this.npcTalk && !this.me.moving && !this.fishing.locked && !this.transit.locked && !document.hidden;
     const calm = async (ms: number, limit: number) => {
       for (let still = 0, all = 0; all < limit; all += HELLO_STEP_MS) {
@@ -11640,16 +11660,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     if (!(await calm(HELLO_CALM_MS, HELLO_WAIT_MS)) || away()) return;
     const map = this.mapId;
-    const starter = quests.book?.hello[0];
-    if (starter) {
-      const scene = await quests.open(starter, 'hello').catch(() => null);
-      if (scene) {
-        if (!free() && !(await calm(HELLO_STEP_MS, HELLO_LATE_MS))) return;
-        if (this.mapId === map && !away()) await this.playQuest(scene);
-        return;
-      }
-    }
-    if (!this.affinity.metAnyone || away() || this.mapId !== map) return;
     const hello = await npcHello().catch(() => null);
     if (!hello) return;
     // 그림이 선 채로 열리게 먼저 읽는다(늦으면 기다리지 않는다).
@@ -12140,6 +12150,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (result.seedCount != null) this.economy.setSeedCount(result.crop, result.seedCount);
       this.farm?.upsert({ ...this.plotNow(plot), crop: null, plantedAt: null, praise: 0, blame: 0 });
       this.toastHarvest([result]);
+      const farm = this.farm;
+      if (farm) moments.harvest(result.crop, result.count, farm.all.some(p => p.owner === this.session.profile.id && farm.isRipe(p)));
       if (sow && this.economy.seedCount(sow) > 0 && this.mapId === 'farm') await this.sendPlant(plot, sow);
     });
   }

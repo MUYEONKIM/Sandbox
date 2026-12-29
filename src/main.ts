@@ -22,6 +22,8 @@ import { element } from './ui/dom';
 import { Hud } from './ui/hud';
 import { showLogin } from './ui/login';
 import { KillBoard } from './ui/killboard';
+import { moments } from './game/moments';
+import { isRegionCrop } from './game/farm';
 import { questHud } from './ui/quests';
 import { Minimap } from './ui/minimap';
 import { ChapterMap } from './ui/chapterMap';
@@ -261,6 +263,8 @@ function enterGame(
         return;
       }
       economy.setGold(sold.gold);
+      moments.sold('crop_sold', economy.cropStock.filter(r => !isRegionCrop(r.crop.id))
+        .map(({ crop, count }) => ({ item: crop.id, count })), coop);
       economy.clearSoldCrops();
       hud.toast(`작물을 모두 팔았습니다 (+${goldText(sold.earned)})`, '');
     },
@@ -317,6 +321,7 @@ function enterGame(
         return result;
       }
       // 강화비는 결과와 상관없이 빠지므로 골드는 바로 맞춘다. 단계와 목록은 연출 뒤 land에서 바꾼다.
+      moments.after('forge', () => ({ item: gear.kind, level: result.level ?? 0, ok: result.result === 'success' }), () => forge.isOpen);
       economy.spendDiscount('forge_fee', result.discount);
       economy.setGold(result.gold);
       return result;
@@ -446,6 +451,7 @@ function enterGame(
       }
       if (amount > 0) sound.play('buy');
       economy.setGold(result.gold);
+      moments.after('trade', () => ({ side: amount > 0 ? 'buy' : 'sell' }), () => exchange.isOpen);
       market.setTraded(stock, result.shares, result.cost, result.price);
       const count = Math.abs(amount).toLocaleString();
       const total = goldText(BigInt(Math.abs(amount)) * BigInt(result.price));
@@ -457,7 +463,11 @@ function enterGame(
   });
   const killBoard = new KillBoard(root, myName, () => session.fetchKillRanking(KILL_BOARD_SIZE));
 
-  const casino = new CasinoWindows(root, economy, (game, pick, amount) => session.placeBet(game, pick, amount));
+  const casino = new CasinoWindows(root, economy, async (game, pick, amount) => {
+    const result = await session.placeBet(game, pick, amount);
+    if (result) moments.bet(result.payout - amount, casino);
+    return result;
+  });
 
   const elevator = new ElevatorWindow(root, {
     onGo: (to) => scene.rideElevator(to),
