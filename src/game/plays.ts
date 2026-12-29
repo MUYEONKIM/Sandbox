@@ -310,7 +310,6 @@ export class Plays {
     return spot !== undefined;
   }
 
-  /** 휴대폰에서 칸이나 물건 그림을 눌렀다: 옆에 있으면 바로, 아니면 서는 칸까지 걸어가서 연다. 받았으면 true */
   /** 화면 점이 그 문의 두 기둥 사이인지. 화면을 돌리면 기둥의 좌우가 바뀐다 */
   private inGate(s: PlaySpot, wx: number, wy: number) {
     if (!s.gate) return false;
@@ -329,6 +328,7 @@ export class Plays {
     return this.list.some((s) => this.inGate(s, wx, wy));
   }
 
+  /** 휴대폰에서 칸이나 물건 그림을 눌렀다: 옆에 있으면 바로, 아니면 서는 칸까지 걸어가서 연다. 받았으면 true */
   tap(cell: Tile, wx: number, wy: number) {
     this.goal = null;
     if (this.running) return false;
