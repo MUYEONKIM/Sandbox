@@ -67,7 +67,7 @@ export interface Vfx {
   ok(): boolean;
   /** 몇몇 적만 쓰는 조각을 그림 아래에 이어 붙인다(다른 것이 있으면 바꾼다). 붙였으면 true */
   grow(more: More): Promise<boolean>;
-  /** 지역 동료의 갈래만 쓰는 조각을 그림의 빈 줄에 얹는다. 못 읽으면 그 조각만 보이지 않는다 */
+  /** 지역 동료의 갈래만 쓰는 조각을 그림 아래, 적의 조각보다 더 아래에 얹는다. 못 읽으면 그 조각만 보이지 않는다 */
   odds(): Promise<void>;
   add(s: Spark): void;
   /** 맞는 순간의 멈춤. after만큼 지나 그림이 커진 때에 멈춘다 */
@@ -166,8 +166,13 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   let grown: { more: More; done: Promise<boolean> } | null = null;
   let odd: Promise<ImageBitmap> | null = null;
   async function odds() {
-    const b = await (odd ??= bitmap('fx-odds'));
-    if (lost) return;
+    const [sheet, b] = await Promise.all([bitmap('fx-sheet'), (odd ??= bitmap('fx-odds'))]);
+    if (lost || gl!.getParameter(gl!.MAX_TEXTURE_SIZE) < SHEET_SIZE * 2) return;
+    if (tall === SHEET_SIZE) {
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.LUMINANCE, SHEET_SIZE, SHEET_SIZE * 2, 0, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, null);
+      gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, 0, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, sheet);
+      tall = SHEET_SIZE * 2;
+    }
     gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, ODDS_Y, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b);
     gl!.generateMipmap(gl!.TEXTURE_2D);
   }

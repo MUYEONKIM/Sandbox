@@ -45,10 +45,20 @@ const INK: Hue = [0x4c4650, 0x0e0a14];
 const CINNABAR: Hue = [0xffa088, 0xb81a18];
 const HIDE: Hue = [0xd8a070, 0x6c3c20];
 const GLOOM: Hue = [0x141824, 0x0a0c14];
+// 그림으로 그린 물건의 색. 어두운 쪽이 깊어야 결이 산다
+const TIMBER: Hue = [0xf8d8a4, 0x54300f];
+const BOULDER: Hue = [0xf4f0e8, 0x46434a];
+const FORGED: Hue = [0xe4eefa, 0x283040];
+const GILT: Hue = [0xffeeb8, 0x74480c];
+const EARTH: Hue = [0xfcd4ac, 0x74381a];
+const LEATHER: Hue = [0xf8c890, 0x4a2010];
+const PIGMENT: Hue = [0xffdca8, 0xa84018];
 
 const GLINT = 0, STREAK = 2, EMBER = 3, ROCK = [4, 5], TRI = 9, DROP = 10, BEAD = 11, CURL = 13, BUBBLE = 14, SPLAT = 15, FEATHER = 17, PETAL = 18, SLIVER = 20, METAL = 21, DOT = 22, CROSS = 23;
 /** fx-odds의 칸 */
 const COG = 0, LINK = 1, KEY = 2, LEAF = 3, PAGE = 4, SCALE = 5;
+/** 통째로 그린 물건: fx-odds의 칸과 너비÷높이 */
+const [LOGS, RAMPART, MUDWALL, BAR, ROCKS, BOOK, JAW, HOOF, POST, HAND, FLASK, LOCK, KNOCKER, SHUTTER, GATE, DOOR, MESSAGE]: readonly (readonly [number, number])[] = [[6, 2.62], [7, 3.1], [8, 2.55], [9, 3.36], [10, 2.61], [11, 2.14], [12, 1.3], [13, 0.86], [14, 0.62], [15, 0.78], [16, 0.66], [17, 0.71], [18, 0.69], [19, 0.69], [20, 0.78], [21, 0.7], [22, 0.52]];
 /** foe 그림의 칸 */
 const FANGS = 0, HORNS = 4, GOO = 5;
 /** slash 그림의 칸 */
@@ -67,6 +77,8 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
   const thick = (art: Art, n: number | undefined, h: number) => (art === 'slash' && n === STROKE ? h * 2.1 : art === 'rope' ? h * 1.6 : h);
   const piece = (art: Art, tint: Hue, n: number, x: number, y: number, w: number, o: Opt = {}) => put(art, tint, { n, x, y, w, ms: 640, grow: [0.7, 1], fade: [0.06, 0.35], cover: 0.95, ...(art === 'bits' || art === 'odds' || art === 'foe' ? { h: w } : {}), ...o, ...(o.h ? { h: thick(art, n, o.h) } : {}) });
   const odd = (n: number, tint: Hue, x: number, y: number, w: number, o?: Opt) => piece('odds', tint, n, x, y, w, o);
+  /** 통째로 그린 물건 하나. w는 너비, 높이는 그림의 비율대로 */
+  const thing = ([n, wide]: readonly [number, number], tint: Hue, x: number, y: number, w: number, o?: Opt) => odd(n, tint, x, y, w, { h: w / wide, cover: 1, ...o });
   const bit = (n: number, tint: Hue, x: number, y: number, w: number, o?: Opt) => piece('bits', tint, n, x, y, w, o);
   /** 한 점에서 한 점으로 */
   const seg = (art: Art, tint: Hue, x: number, y: number, tx: number, ty: number, h: number, o: Opt = {}) => put(art, tint, { x: (x + tx) / 2, y: (y + ty) / 2, w: (Math.hypot(tx - x, ty - y) * 1.08) / k.slim(), h: thick(art, o.n, h), turn: (Math.atan2(ty - y, tx - x) * 180) / Math.PI, ms: 560, wipe: 0.25, fade: [0, 0.3], cover: 0.9, ...o });
@@ -154,31 +166,6 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
   };
   const leaf = (tint: Hue, x: number, y: number, w: number, turn = 0, o?: Opt) => odd(LEAF, tint, x, y, w, { turn, grow: [0.3, 1], ...o });
   const cog = (tint: Hue, x: number, y: number, w: number, spin: number, o?: Opt) => odd(COG, tint, x, y, w, { spin, grow: [0.85, 1], ...o });
-  /** 병: 유리 몸, 목, 마개 */
-  const bottle = (x: number, y: number, w: number, o: Opt = {}) => {
-    const r = real(w);
-    board(SEA, PANE, x, y + r * 0.2, w * 0.56, w * 0.8, { a: 0.45, cover: 0.5, ...o });
-    for (const m of [-1, 1]) {
-      seg('slash', PANE, x + m * r * 0.28, y - r * 0.2, x + m * r * 0.1, y - r * 0.38, w * 0.2, { n: STROKE, wipe: 0, ms: 640, ...o });
-      seg('slash', PANE, x + m * r * 0.1, y - r * 0.36, x + m * r * 0.1, y - r * 0.68, w * 0.16, { n: STROKE, wipe: 0, ms: 640, ...o });
-    }
-    piece('slash', WOOD, STROKE, x, y - r * 0.72, w * 0.36, { h: w * 0.3, ...o });
-  };
-  /** 손자국: 바닥과 손가락 다섯 */
-  const palm = (tint: Hue, x: number, y: number, w: number, o: Opt = {}, near = 1) => {
-    const r = real(w) * near;
-    bit(DOT, tint, x, y + r * 0.2, w * 1.12, { h: w * 1.18, ...o });
-    [-66, -17, -4, 9, 24].forEach((a, i) => {
-      const t = (a * Math.PI) / 180;
-      const l = r * [0.44, 0.52, 0.58, 0.55, 0.46][i];
-      bit(DOT, tint, x + Math.sin(t) * l, y + r * 0.16 - Math.cos(t) * l, w * 0.27, { h: w * 0.92, turn: a, ...o });
-    });
-  };
-  /** 문 한 짝: 널, 가로쇠 둘 */
-  const door = (tint: Hue, x: number, y: number, w: number, h: number, o: Opt = {}) => {
-    board(tint, IRON, x, y, w, h, o);
-    for (const m of [-0.26, 0.26]) piece('slash', BRASS, STROKE, x, y + m * real(h), w * 0.95, { h: h * 0.1, ...o, ...(o.to ? { to: [o.to[0], o.to[1] + m * real(h)] as [number, number] } : {}) });
-  };
   /** 글자 하나: 가로획 둘, 세로획, 삐침 */
   const glyph = (tint: Hue, x: number, y: number, w: number, wait = 0, o: Opt = {}) => {
     const r = real(w);
@@ -272,12 +259,8 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
         const { x, y, z } = stage();
         const r = real(z);
         const [a, d] = [t[0], t[t.length - 1]];
-        // 통나무 둘이 앞을 막고, 가는 가로대 하나가 일행을 잇는다
-        for (const m of [-1, 1]) {
-          board([WOOD[0], 0x8a5c34], CORD, x, y + m * r * 0.15, z * 1.75, z * 0.2, { wait: (m + 1) * 50, ms: 760 });
-          for (const e of [-0.86, 0.86]) hoop(CORD, x + e * r, y + m * r * 0.15, z * 0.2, { wait: 40 + (m + 1) * 50, ms: 640 });
-        }
-        for (const m of [-0.42, 0.42]) rope(CORD, x + m * r - 14, y - r * 0.32, x + m * r + 14, y + r * 0.32, z * 0.13, { wait: 160 });
+        // 밧줄로 묶은 통나무 방책이 앞을 막고, 가는 가로대 하나가 일행을 잇는다
+        thing(LOGS, TIMBER, x, y + r * 0.08, z * 1.56, { ms: 780, grow: [0.9, 1] });
         stroke(WOOD, a.x - 70, a.y - 20, d.x + 70, a.y - 20, 90, { wait: 160, ms: 620, cover: 1 });
         touch(t, GLINT, STRAW, { wait: 220 });
       },
@@ -576,10 +559,9 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
         const { x, y, z } = stage();
         const r = real(z);
         // 이 빠진 돌벽이 서고, 벽 뒤에서 짧은 살이 튄다
-        board(IRON, STONE, x, y + r * 0.22, z * 1.9, z * 0.4, { ms: 760 });
-        for (const i of [-1, 0, 1]) board(IRON, STONE, x + i * r * 0.74, y - r * 0.12, z * 0.42, z * 0.28, { wait: 60, ms: 700 });
         for (const m of [-1, 1]) arrow(STRAW, x + m * r * 0.36, y, x + m * r * 0.62, y - r * 0.6, z * 0.15, { wait: 190, ms: 440 });
-        for (const b of t) stroke(STONE, b.x - 50, b.y, b.x + 50, b.y, 90, { wait: 120, ms: 560 });
+        thing(RAMPART, BOULDER, x, y + r * 0.1, z * 1.76, { ms: 780, grow: [0.9, 1] });
+        for (const b of t) thing(RAMPART, BOULDER, b.x, b.y, 150, { wait: 120, ms: 600 });
       },
     }),
     watcher_3_b: look(CORD, {
@@ -895,11 +877,10 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       hit(b) {
         const s = size(b), r = real(s);
         dim(b, s);
-        // 양쪽에서 집게가 죄고 나사가 돌며 들어간다
-        for (const m of [-1, 1]) board(IRON, STEEL, b.x + m * r * 0.72, b.y, s * 0.16, s * 0.6, { to: [b.x + m * r * 0.42, b.y], ms: 680 });
-        put('coil', BRASS, { x: b.x + r * 0.1, y: b.y, w: s * 0.42, h: s * 1.1, turn: 90, ms: 640, wait: 60, grow: [1.2, 0.85], fade: [0.05, 0.35], cover: 1 });
-        cog(BRASS, b.x + r * 0.76, b.y, s * 0.36, 260, { ms: 660, to: [b.x + r * 0.58, b.y] });
+        // 양쪽에서 죔쇠의 턱이 다가와 물고, 가운데서 쇳가루가 튄다
+        for (const m of [-1, 1]) thing(JAW, FORGED, b.x + m * r * 0.8, b.y, s * 0.62, { to: [b.x + m * r * 0.35, b.y], flip: m > 0, ms: 680, grow: [1, 1] });
         boom(STEEL, b.x, b.y, s * 0.34, { wait: 170, ms: 260 });
+        spray(6, [METAL, STREAK], SUN, b.x, b.y, { wait: 170, along: true });
       },
     }),
     ringsmith_3_b: look(COOL, {
@@ -957,12 +938,10 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
         const s = size(b), r = real(s);
         const y = footOf(b);
         dim(b, s, { a: 0.4 });
-        // 막대가 땅에 꽂히고 팻말 둘, 끝에 별
-        stroke(WOOD, b.x, y - r * 1.02, b.x, y + r * 0.06, s * 0.28, { ms: 760, wipe: 0.12, cover: 1 });
-        board(WOOD, CORD, b.x + r * 0.2, y - r * 0.68, s * 0.5, s * 0.15, { wait: 90, ms: 640, turn: 0 });
-        board(WOOD, CORD, b.x - r * 0.17, y - r * 0.44, s * 0.42, s * 0.14, { wait: 140, ms: 600 });
-        put('crest', SAND, { x: b.x, y, w: s * 0.9, ms: 520, grow: [0.4, 1], fade: [0, 0.6], cover: 0.9 });
-        flare(SUN, b.x, y - r * 1.05, s * 0.48, { wait: 180, ms: 560 });
+        // 이정표가 땅에 꽂히고, 끝에 별
+        thing(POST, [0xfff2d4, 0x6a4626], b.x, y - r * 0.46, s * 0.58, { ms: 760, grow: [0.86, 1] });
+        put('crest', SAND, { x: b.x, y, w: s * 0.66, ms: 520, grow: [0.4, 1], fade: [0, 0.6], cover: 0.9 });
+        flare(SUN, b.x + r * 0.08, y - r * 0.95, s * 0.36, { wait: 180, ms: 560 });
       },
     }),
     duneguide_2_a: look(SAND, {
@@ -1063,10 +1042,10 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       cast: draw(DOT, OCHRE),
       hit(b, n) {
         const s = size(b), r = real(s);
-        smoke(LINEN, b.x, b.y, s * 0.72, { ms: 660, a: 0.5, vy: 0 });
-        smoke(OCHRE, b.x, b.y, s * 0.64, { ms: 700, a: 0.6, vy: 0 });
-        palm(COAL, b.x + (n % 2 ? 8 : -8), b.y, s * 0.78, { ms: 700 });
-        spray(4, DOT, COAL, b.x, b.y + r * 0.3, { dir: 90, wide: 90 });
+        // 바위에 대고 뿜은 듯한 손자국: 어두운 안료가 먼저 번지고 손이 남는다
+        smoke(COAL, b.x, b.y, s * 0.7, { ms: 700, a: 0.6, vy: 0 });
+        thing(HAND, PIGMENT, b.x + (n % 2 ? 8 : -8), b.y, s * 0.66, { ms: 700, turn: n % 2 ? 8 : -8, grow: [1.15, 1] });
+        spray(4, DOT, OCHRE, b.x, b.y + r * 0.3, { dir: 90, wide: 90 });
       },
     }),
     cavepainter_2_a: look(RED, {
@@ -1096,11 +1075,9 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       help(t) {
         const { x, y, z } = stage();
         const r = real(z);
-        // 바른 흙벽 한 장, 덜 마른 자리에 큰 손자국
-        board(CLAY, OCHRE, x, y + r * 0.1, z * 1.36, z * 0.74, { ms: 760 });
-        smoke(OCHRE, x, y + r * 0.1, z * 0.7, { wait: 110, ms: 640, a: 0.5, vy: 0 });
-        palm(COAL, x, y + r * 0.08, z * 0.84, { wait: 150, ms: 600 }, 0.68);
-        for (const b of t) stroke(CLAY, b.x - 50, b.y, b.x + 50, b.y, 100, { wait: 160, ms: 560 });
+        // 바른 흙벽 한 장, 덜 마른 자리에 손자국
+        thing(MUDWALL, EARTH, x, y + r * 0.08, z * 1.5, { ms: 780, grow: [0.9, 1] });
+        for (const b of t) thing(HAND, PIGMENT, b.x, b.y, 90, { wait: 160, ms: 580 });
       },
     }),
     cavepainter_3_b: look(OCHRE, {
@@ -1108,13 +1085,10 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       help(t) {
         const { x, y, z } = stage();
         const r = real(z);
-        // 진흙에 큰 발굽 둘이 찍히고 뿔 난 그림자가 일어선다
-        for (const m of [-1, 1]) {
-          splat(CLAY, x + m * r * 0.4, y + r * 0.22, z * 0.6, { ms: 800, wait: m > 0 ? 90 : 0 });
-          hoof(COAL, x + m * r * 0.4, y + r * 0.22, z * 0.34, 0, { ms: 720, wait: m > 0 ? 130 : 40 });
-        }
+        // 안료로 찍은 큰 발굽 둘, 그 위로 뿔 난 그림자가 일어선다
+        for (const m of [-1, 1]) thing(HOOF, PIGMENT, x + m * r * 0.34, y + r * (0.22 - m * 0.06), z * 0.42, { ms: 760, wait: m > 0 ? 110 : 0, turn: m * 6, grow: [1.2, 1] });
         piece('foe', OCHRE, HORNS, x, y - r * 0.32, z * 0.56, { wait: 170, ms: 580, grow: [0.6, 1] });
-        for (const b of t) hoof(OCHRE, b.x, b.y, 100, 0, { wait: 160 });
+        for (const b of t) thing(HOOF, PIGMENT, b.x, b.y, 90, { wait: 160 });
       },
     }),
     cavepainter_4_a: look(OCHRE, {
@@ -1138,13 +1112,9 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       help(t) {
         const { x, y, z } = stage();
         const r = real(z);
-        // 큰 바위 셋에 이끼가 번진다
-        for (const m of [-1, 1, 0]) {
-          const [px, w] = [x + m * r * 0.42, z * (m ? 0.85 : 1.1)];
-          slab(STONE, px, y + r * (m ? 0.2 : 0.1), w * 0.56, w * 0.46, { ms: 820, turn: m * 14, flip: m < 0 });
-          splat(VINE, px - r * 0.06, y + r * (m ? 0.1 : -0.04), w * 0.46, { wait: 90 + Math.abs(m) * 50, ms: 700 });
-          splat(GREEN, px + r * 0.1, y + r * (m ? 0.2 : 0.12), w * 0.36, { wait: 150 + Math.abs(m) * 50, ms: 640, turn: 70 });
-        }
+        // 이끼 낀 바위 셋, 이끼가 짙어지며 번진다
+        thing(ROCKS, BOULDER, x, y + r * 0.1, z * 1.36, { ms: 820, grow: [0.92, 1] });
+        for (const [dx, dy, w] of [[-0.12, -0.08, 0.36], [0.46, 0.17, 0.24], [-0.52, 0.19, 0.2]]) splat(VINE, x + dx * r, y + dy * r, z * w, { wait: 110, ms: 700, a: 0.75 });
         t.forEach((b, i) => splat(GREEN, b.x, b.y, 170, { wait: 160 + i * 50, ms: 620, turn: i * 50 }));
       },
     }),
@@ -1154,12 +1124,12 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       hit(b) {
         const s = size(b), r = real(s);
         const { x, y, z } = stage();
-        const neck = y - real(z) * 0.2;
+        const neck = y - real(z) * 0.34;
         dim(b, s);
         boom(SEA, b.x, b.y, s * 0.4, { ms: 280 });
         put('ring', SEA, { n: 0, x: b.x, y: b.y, w: s * 0.9, h: s * 0.9, ms: 480, grow: [1.1, 0.3], fade: [0.05, 0.3], cover: 0.8 });
         // 빠져나온 기운이 빈 병의 목으로 빨려 든다
-        bottle(x - real(z) * 0.2, y + real(z) * 0.2, z * 0.56, { ms: 720 });
+        thing(FLASK, SEA, x - real(z) * 0.2, y + real(z) * 0.12, z * 0.47, { ms: 720 });
         for (let i = 0; i < 9; i++) bit(i % 3 ? BEAD : DROP, COOL, b.x + ((i % 3) - 1) * r * 0.24, b.y + ((i % 4) - 1.5) * r * 0.14, s * 0.2, { to: [x - real(z) * 0.2, neck], pull: true, bow: (i % 2 ? 1 : -1) * 70, wait: 40 + i * 24, ms: 420 });
       },
     }),
@@ -1193,7 +1163,7 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       },
     }),
     letterdiver_2_b: look(CINNABAR, {
-      cast: (c, _t, ms) => bottle(c.x + 30, c.y - 110, 100, { ms: ms + 240 }),
+      cast: (c, _t, ms) => thing(MESSAGE, SEA, c.x + 30, c.y - 110, 100, { ms: ms + 240 }),
       hit(b) {
         const s = size(b), r = real(s);
         const c = me();
@@ -1496,11 +1466,8 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       hit(b) {
         const s = size(b), r = real(s);
         dim(b, s);
-        // 네모난 몸 위로 고리가 내려와 채워진다
-        curve(THIN, STEEL, b.x, b.y - r * 0.62, s * 0.56, s * 0.5, 0, { to: [b.x, b.y - r * 0.22], ms: 660, wipe: 0, cover: 1 });
-        board(BRASS, SUN, b.x, b.y + r * 0.16, s * 0.72, s * 0.52, { ms: 680 });
-        bit(DOT, DARK, b.x, b.y + r * 0.1, s * 0.2, { wait: 40, ms: 620 });
-        stroke(DARK, b.x, b.y + r * 0.08, b.x, b.y + r * 0.3, s * 0.14, { wait: 40, ms: 620, wipe: 0 });
+        // 묵직한 자물통이 내려와 철컥 채워진다
+        thing(LOCK, GILT, b.x, b.y - r * 0.3, s * 0.62, { to: [b.x, b.y], ms: 700, grow: [1.1, 1] });
         boom(SUN, b.x, b.y - r * 0.1, s * 0.36, { wait: 150, ms: 260 });
       },
     }),
@@ -1526,9 +1493,7 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
         const s = size(b), r = real(s);
         dim(b, s);
         // 문고리가 손목을 걸고, 붉은 점이 끌려 온다
-        hoop(IRON, b.x, b.y + r * 0.1, s * 0.72, { ms: 700, cover: 1, grow: [1.35, 0.95] });
-        hoop(STEEL, b.x, b.y + r * 0.1, s * 0.58, { ms: 700, grow: [1.35, 0.95] });
-        board(IRON, STEEL, b.x, b.y - r * 0.3, s * 0.3, s * 0.2, { ms: 700 });
+        thing(KNOCKER, FORGED, b.x, b.y, s * 0.6, { ms: 700, grow: [1.3, 0.96] });
         home(9, BEAD, CINNABAR, b, me(), { wait: 90, ms: 480 });
         boom(CINNABAR, b.x, b.y + r * 0.1, s * 0.36, { wait: 60, ms: 280 });
       },
@@ -1538,9 +1503,8 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       hit(b) {
         const s = size(b), r = real(s);
         dim(b, s);
-        // 나무문이 닫히고 그 앞에 쇠문이 한 겹 더 닫힌다
-        for (const m of [-1, 1]) door(WOOD, b.x + m * r * 0.85, b.y, s * 0.46, s * 0.86, { to: [b.x + m * r * 0.23, b.y], ms: 740 });
-        for (const m of [-1, 1]) door(IRON, b.x + m * r * 0.75, b.y + r * 0.12, s * 0.36, s * 0.6, { to: [b.x + m * r * 0.18, b.y + r * 0.12], wait: 130, ms: 600 });
+        // 나무 덧문 두 짝이 양쪽에서 닫힌다
+        for (const m of [-1, 1]) thing(SHUTTER, TIMBER, b.x + m * r * 0.8, b.y, s * 0.54, { to: [b.x + m * r * 0.26, b.y], flip: m > 0, ms: 740, grow: [1, 1] });
         boom(SUN, b.x, b.y, s * 0.34, { wait: 220, ms: 260 });
       },
     }),
@@ -1561,10 +1525,9 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       help(t) {
         const { x, y, z } = stage();
         const r = real(z);
-        // 기둥 둘과 들보, 그 아래에서 초록빛이 오른다
-        for (const m of [-1, 1]) board(WOOD, IRON, x + m * r * 0.5, y + r * 0.02, z * 0.17, z * 0.86, { ms: 800, wait: m > 0 ? 40 : 0 });
-        board(IRON, BRASS, x, y - r * 0.46, z * 1.28, z * 0.15, { wait: 80, ms: 760 });
-        put('wall', GREEN, { x, y: y + r * 0.46, foot: 0.95, w: z * 0.78, h: z * 0.74, wait: 120, ms: 700, grow: [0.8, 1], fade: [0.1, 0.45], cover: 0.6 });
+        // 돌 문틀이 서고, 그 아래에서 초록빛이 오른다
+        thing(GATE, BOULDER, x, y - r * 0.04, z * 0.86, { ms: 800, grow: [0.92, 1] });
+        put('wall', GREEN, { x, y: y + r * 0.48, foot: 0.95, w: z * 0.46, h: z * 0.74, wait: 120, ms: 700, grow: [0.8, 1], fade: [0.1, 0.45], cover: 0.6 });
         for (let i = 0; i < 2; i++) bit(CROSS, GREEN, x + (i - 0.5) * r * 0.36, y + r * 0.34, z * 0.16, { to: [x + (i - 0.5) * r * 0.36, y - r * (0.12 + i * 0.14)], wait: 180 + i * 40, ms: 560 });
         touch(t, CROSS, GREEN, { wait: 200 });
       },
@@ -1574,22 +1537,20 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       hit(b) {
         const s = size(b), r = real(s);
         dim(b, s, { a: 0.35 });
-        // 검은 가로대 하나가 옆에서 밀려 들어와 걸쇠에 걸린다
-        for (const m of [-1, 1]) board(BRASS, SUN, b.x + m * r * 0.56, b.y + r * 0.02, s * 0.14, s * 0.4, { ms: 740 });
-        board(IRON, STEEL, b.x - r * 1.2, b.y, s * 1.5, s * 0.2, { to: [b.x, b.y], ms: 740 });
-        boom(SUN, b.x + r * 0.56, b.y, s * 0.38, { wait: 170, ms: 280 });
-        spray(8, [METAL, STREAK], STEEL, b.x + r * 0.5, b.y, { wait: 170, along: true, dir: -20, wide: 120 });
+        // 빗장이 옆에서 밀려 들어와 걸쇠에 걸린다
+        thing(BAR, FORGED, b.x - r * 0.9, b.y, s * 1.3, { to: [b.x, b.y], ms: 740, grow: [1, 1] });
+        boom(SUN, b.x + r * 0.42, b.y, s * 0.38, { wait: 170, ms: 280 });
+        spray(8, [METAL, STREAK], STEEL, b.x + r * 0.42, b.y, { wait: 170, along: true, dir: -20, wide: 120 });
       },
     }),
     gatekeeper_4_b: look(STEEL, {
       cast: (c, t, ms) => put('shield', STEEL, { x: c.x, y: c.y - 40, to: [t[0].x, t[0].y], pull: true, w: 150, h: 170, ms: ms + 40, fade: [0.08, 0.05], cover: 1 }),
       hit(b) {
-        const s = size(b), r = real(s);
+        const s = size(b);
         dim(b, s);
         // 방패가 넓어져 쇠문이 되어 밀친다
         put('shield', STEEL, { x: b.x, y: b.y, w: s * 0.8, h: s * 0.92, ms: 340, grow: [0.6, 1.2], fade: [0, 0.4], cover: 1 });
-        door(IRON, b.x, b.y, s * 0.86, s * 1.04, { wait: 110, ms: 620, grow: [0.75, 1.02] });
-        for (const m of [-1, 1]) bit(DOT, SUN, b.x + m * r * 0.08, b.y + r * 0.02, s * 0.12, { wait: 140, ms: 560 });
+        thing(DOOR, FORGED, b.x, b.y, s * 0.74, { wait: 110, ms: 620, grow: [0.75, 1.02] });
         put('crest', STONE, { x: b.x, y: footOf(b), w: s * 1.35, ms: 520, wait: 110, grow: [0.4, 1.05], fade: [0, 0.6], cover: 0.8 });
       },
     }),
@@ -1648,12 +1609,10 @@ export function folkLooks(k: Brush, hues: readonly Hue[], at: { front(): Box; st
       help(t) {
         const { x, y, z } = stage();
         const r = real(z);
-        // 책장이 덮이고 가죽 표지 두 짝이 앞을 가린다
-        for (const m of [-1, 1]) odd(PAGE, PAPER, x + m * r * 0.3, y, z * 0.66, { ms: 440, flip: m < 0, w: z * 0.56 });
-        for (const m of [-1, 1]) board(HIDE, BRASS, x + m * r * 0.66, y, z * 0.44, z * 0.72, { to: [x + m * r * 0.23, y], wait: 80, ms: 720 });
-        stroke(WOOD, x, y - r * 0.38, x, y + r * 0.38, z * 0.2, { wait: 180, ms: 600, cover: 1 });
-        glyph(SUN, x + r * 0.23, y, z * 0.2, 240, { ms: 480 });
-        for (const b of t) board(HIDE, BRASS, b.x, b.y, 104, 128, { wait: 180 });
+        // 가죽 표지의 책이 펼쳐져 앞을 가리고, 표지에 글자 하나가 뜬다
+        thing(BOOK, LEATHER, x, y, z * 1.16, { ms: 780, grow: [0.8, 1] });
+        glyph(SUN, x + r * 0.24, y + r * 0.02, z * 0.18, 240, { ms: 480 });
+        for (const b of t) thing(BOOK, LEATHER, b.x, b.y, 130, { wait: 180, ms: 600 });
       },
     }),
     namekeeper_3_b: look(CINNABAR, {
