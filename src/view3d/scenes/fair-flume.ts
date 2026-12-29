@@ -106,7 +106,8 @@ export function make(material:ShaderMaterial){
     }
     if(i%8===0&&i<segments){
       const a=path.getPoint(u);
-      m.post(iron,a.x,a.y*.5,a.z,.145,a.y);
+      const height=a.y-.17;
+      m.post(iron,a.x,height*.5,a.z,.145,height);
     }
   }
   back.add(endGrain(tops,material.uniforms.shade.value.r<.35));
