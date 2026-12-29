@@ -93,8 +93,9 @@ export function build(kit: Kit) {
   for (let i = 0; i < 18; i++) {
     const a = -.35 + i / 18 * (Math.PI + .7), b = -.35 + (i + 1) / 18 * (Math.PI + .7), r = (k: number, z: number) => 2.35 + .25 * Math.sin(k * 7.3 + z * 3) + .16 * Math.sin(k * 15 + z);
     for (const [z0, z1] of [[-1.95, -.6], [-.6, 1], [1, 2.9]]) cave.quad('volcano-stone', [rim(a, r(a, z0), z0), rim(b, r(b, z0), z0), rim(b, r(b, z1) + .25, z1), rim(a, r(a, z1) + .25, z1)], [i * .3, z0 * .5, i * .3 + .3, z1 * .5], z0 < -1 ? 1.75 : 1.3);
-    cave.quad('volcano-stone', [rim(a, 1.98, -1.93), rim(b, 1.98, -1.93), rim(b, 6, -1.9), rim(a, 6, -1.9)], [i * .3, 0, i * .3 + .3, 1.8], 1.2);
+    cave.quad('volcano-stone', [rim(b, 1.98, -1.93), rim(a, 1.98, -1.93), rim(a, 6, -1.9), rim(b, 6, -1.9)], [i * .3 + .3, 0, i * .3, 1.8], 1.2);
   }
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const l = s * 4.4 - 2.4, y = -.2 + i * .8; cave.quad('volcano-stone', [new V(l, y, -1.95), new V(l + 4.8, y, -1.95), new V(l + 4.8, y + .8, -1.95), new V(l, y + .8, -1.95)], [0, i * .4, 2.2, i * .4 + .4], 1.2); }
   for (let i = 0; i < 6; i++) cave.quad('volcano-stone', [new V(-3.4, 0, -1.9 + i * .8 + .8), new V(3.4, 0, -1.9 + i * .8 + .8), new V(3.4, 0, -1.9 + i * .8), new V(-3.4, 0, -1.9 + i * .8)], [0, i * .4, 3.2, i * .4 + .4], 1.5 - i * .1, 1.7 - i * .1);
   scene.add(cave.group(place));
   const door = place.card('white-rock', 5.85, 5.18, { flat: false });
@@ -111,8 +112,8 @@ export function build(kit: Kit) {
   const shimmer = new Mesh(new PlaneGeometry(4.6, 3.6).rotateX(-Math.PI / 2), new ShaderMaterial({
     uniforms: wet, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `${glsl}uniform float gap;uniform vec3 tint;varying vec2 v;void main(){vec2 q=v*vec2(9.,5.);float n=noise(q+vec2(time*.7,time*1.3)),m=noise(q*1.7-vec2(time*.9,-time));
-      float a=smoothstep(.16,.0,abs(n-m))*v.y*v.y*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x);a=floor(a*5.+dither())/5.;gl_FragColor=vec4(tint*a*(.35+gap*.45),1.);}`,
+    fragmentShader: `${glsl}uniform float gap;uniform vec3 tint;varying vec2 v;void main(){vec2 q=v*vec2(24.,17.);q+=(vec2(noise(q*.5+time*.5),noise(q*.5-time*.4+7.))-.5)*1.2;float n=noise(q+vec2(time*.5,time*.8)),m=noise(q*1.15-vec2(time*.6,-time*.5)+3.);
+      float a=smoothstep(.075,.0,abs(n-m))*smoothstep(.55,1.,v.y)*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x)*.42;a=floor(a*5.+dither())/5.;gl_FragColor=vec4(tint*a*(.35+gap*.45),1.);}`,
   }));
   shimmer.position.set(0, .012, -.1);
   scene.add(shimmer);

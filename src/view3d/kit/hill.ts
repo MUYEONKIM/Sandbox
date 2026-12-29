@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group,
   InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh,
-  MirroredRepeatWrapping, NearestFilter, NormalBlending, PlaneGeometry, Points, Quaternion, Raycaster, ShaderMaterial,
+  MirroredRepeatWrapping, RepeatWrapping, NearestFilter, NormalBlending, PlaneGeometry, Points, Quaternion, Raycaster, ShaderMaterial,
   SphereGeometry, Vector2, Vector3 as V, type IUniform, type Object3D, type Texture,
 } from 'three';
 import type { Kit } from '../viewer';
@@ -75,7 +75,8 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     if (!map) {
       map = new CanvasTexture(art.image(name) as unknown as HTMLCanvasElement);
       map.magFilter = NearestFilter;
-      map.wrapS = map.wrapT = MirroredRepeatWrapping;
+      // 스스로 이어지는 바닥 그림은 뒤집지 않고 되풀이한다
+      map.wrapS = map.wrapT = name === 'grass' || name === 'moss' || name === 'tree-bark' ? RepeatWrapping : MirroredRepeatWrapping;
       textures.set(name, map);
     }
     return map;
@@ -176,7 +177,9 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
         varying vec3 ray;
         vec3 look(sampler2D m,vec2 p){
           vec3 c=texture2D(m,vec2(p.x,clamp(p.y,.004,.996))).rgb;
-          c=mix(c,textureLod(m,vec2(p.x,.97),5.).rgb,smoothstep(.9,1.,p.y));
+          // 그림보다 높은 데는 세로줄이 서지 않게 넓게 고른 하늘빛으로 옮아간다
+          vec3 high=mix(textureLod(m,vec2(p.x,.97),5.).rgb,textureLod(m,vec2(p.x,.93),8.).rgb,smoothstep(.95,1.12,p.y));
+          c=mix(c,high,smoothstep(.9,1.,p.y));
           return mix(c,textureLod(m,vec2(p.x,.03),5.).rgb,smoothstep(.1,0.,p.y));
         }
         void main(){
