@@ -22,6 +22,7 @@ import { element } from './ui/dom';
 import { Hud } from './ui/hud';
 import { showLogin } from './ui/login';
 import { KillBoard } from './ui/killboard';
+import { questHud } from './ui/quests';
 import { Minimap } from './ui/minimap';
 import { ChapterMap } from './ui/chapterMap';
 import { WorldMap } from './ui/worldMap';
@@ -495,6 +496,7 @@ function enterGame(
       showUi();
       scene.toggleChapterMap();
     },
+    onQuests: () => { showUi(); toggleQuests(); },
     onBook: () => {
       showUi();
       book.toggle();
@@ -551,6 +553,7 @@ function enterGame(
 
   // 언덕 맵 기념품 도감(2026-12-24): 찾은 것은 인벤토리 장식품 탭에도 나온다.
   const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account-more')!, () => !scene.inAdventure, (npc, seq) => void scene.replayHeart(npc, seq));
+  const toggleQuests = questHud(root, side, profile.id, economy);
   inventory.souvenirFound = (id) => souvenirBook.found(id);
   souvenirBook.onChange(() => hud.refreshCounts());
   // 하트 이벤트의 결말로 받은 장식품도 장식품 탭에 나온다(2026-12-24)
@@ -660,6 +663,7 @@ function enterGame(
       toggleWorldMap: () => scene.toggleWorldMap(),
       worldMapOpen: () => worldMap.isOpen,
       worldMapHere: () => scene.worldMapHere,
+      toggleQuests,
       toggleBook: () => book.toggle(),
       toggleBag: () => hud.toggle(),
       bagOpen: () => hud.isOpen,

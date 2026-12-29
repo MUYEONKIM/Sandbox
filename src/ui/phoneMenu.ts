@@ -1,3 +1,4 @@
+import { quests } from '../net/quests';
 import { element } from './dom';
 import { sound } from '../sound/engine';
 import { helpButton } from './help';
@@ -68,6 +69,7 @@ export interface PhoneMenuHost {
   /** 이 맵에서 여는 지도의 이름(대륙 지도나 도시 지도). 없으면 null */
   worldMapHere(): string | null;
   /** 기념품 도감(2026-12-24) */
+  toggleQuests(): void;
   toggleBook(): void;
   toggleBag(): void;
   bagOpen(): boolean;
@@ -151,6 +153,12 @@ export class PhoneMenu {
       host.toggleBag();
       this.setList(false);
     });
+    const quest = item('quests', '퀘스트', () => {
+      this.setList(false);
+      host.toggleQuests();
+    });
+    quest.hidden = !quests.book;
+    quests.onChange(() => { quest.hidden = !quests.book; });
     item('book', '도감', () => {
       this.setList(false);
       host.toggleBook();

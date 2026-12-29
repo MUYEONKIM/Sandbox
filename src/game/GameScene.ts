@@ -45,7 +45,11 @@ import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
-import { heartBook, type StoryMoment } from '../net/heartScene';
+import { quests } from '../net/quests';
+import { cookBook } from '../net/cooking';
+import { fishBook } from '../net/fishing';
+import { cityDecor } from '../net/cityShop';
+import { heartBook, type HeartScene, type StoryMoment } from '../net/heartScene';
 import { favorBook } from '../net/favor';
 import { heartNote, openHeartReplay, playHeartScene } from '../ui/heartScene';
 import { npcFavor } from './npcFavor';
@@ -408,7 +412,7 @@ import { paintAdventureGround } from '../art/adventureGround';
 import { FIGHT_GAP_MS } from './adventureRules';
 import { BattleIntro, LEAVE_MS, swirlKind } from './battleIntro';
 import { bigText } from './adventure';
-import { cropStateText, FARM_DO_LABEL, FarmField, GRADE_NAME, isPlot, leftTick, ownerWord, plotAction, plotCardLines, plotSecond, registerFarmTextures, ripeAt, sectorOf, showsCard, showsSeeds, votesText, type CropId, type Grade, type Plot, type PlotSituation } from './farm';
+import { isCropId, cropStateText, FARM_DO_LABEL, FarmField, GRADE_NAME, isPlot, leftTick, ownerWord, plotAction, plotCardLines, plotSecond, registerFarmTextures, ripeAt, sectorOf, showsCard, showsSeeds, votesText, type CropId, type Grade, type Plot, type PlotSituation } from './farm';
 import type { CoopWindow } from '../ui/coop';
 import { Modal } from '../ui/modal';
 import { mapHelp } from '../ui/helpText';
@@ -1897,6 +1901,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 하트 이벤트와 오늘의 부탁(2026-12-24): 받으면 머리 위 표시를 맞춘다
     heartBook.onChange(() => this.refreshNpcMarks());
     favorBook.onChange(() => this.refreshNpcMarks());
+    quests.onChange(() => this.refreshNpcMarks());
+    const stock = () => quests.changed('item');
+    this.economy.onChange(stock);
+    cookBook.onChange(stock);
+    fishBook.onChange(() => { stock(); quests.changed('work'); });
+    quests.apply = changes => {
+      const rewards = new Set<string>();
+      for (const { kind, item, left, left_stack, label, gain } of changes) {
+        if (kind === 'crop' && isCropId(item)) this.economy.setCropCount(item, 'normal', left, left_stack ?? null);
+        if (kind === 'stash') this.economy.setStashCount(item, left);
+        if (kind === 'seed' && isCropId(item)) this.economy.setSeedCount(item, left);
+        if (kind === 'potion' && isPotion(item)) this.economy.setPotionCount(item, left);
+        if (kind === 'fish') fishBook.setCount(item, left);
+        if (kind === 'food') cookBook.setCount(item, left);
+        if (kind === 'affinity') this.affinity.setPoints(item, left);
+        if (kind === 'decor') void cityDecor.load();
+        if (label && gain) rewards.add(label + ' +' + gain);
+      }
+      if (rewards.size) this.hud.toast([...rewards].join(' · '));
+    };
     void heartBook.load();
     void favorBook.load();
     void this.aiTalk.refresh();
@@ -2962,6 +2986,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.minimap.setHelp(mapHelp(id));
     // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
     this.hillReturn ??= new HillReturn(document.getElementById('hud')!, () => this.askHillReturn(), () => this.road?.toggleRoad());
+    document.getElementById('hud')?.classList.toggle('q-run', isRunMap(id));
     this.hillReturn.show(isHillMap(id), isRunMap(id));
     this.souvenirs.enter(isHillMap(id) ? id : null);
     this.fishing.enter(id);
@@ -7313,6 +7338,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 걸어 넘어갈 때는 화면 방향도 들고 간다. 맵마다 기억한 방향이 다르면 누르던 키가 온 쪽을 가리켜 길 끝에서 두 맵을 오락가락하기 때문이다.
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false, veiled = false) {
+    const returning = isRunMap(this.mapId) || isPlainMap(this.mapId);
     this.crossing = onFoot;
     this.clearRoute();
     this.workGoal = null;
@@ -7341,10 +7367,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!onFoot) this.keys.releaseDirections();
       this.drawRange();
       const changed = this.session.changeMap(to, tile.x, tile.y);
+      if (quests.book) void changed.then(() => quests.changed('visit'));
       if (to === 'plains') {
         const world = this.world;
         void changed.then(() => {
-          if (this.world === world && !this.traveling) void this.storyAt('town', null);
+          if (this.world === world && !this.traveling) void this.storyAt('town', null, undefined, returning);
         }, () => undefined);
       }
       if (!veiled) cam.fadeIn(FADE_MS);
@@ -9934,7 +9961,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.npcMarksAt = time + NPC_MARK_MS;
     const mark = (id: string) => {
       const heart = heartBook.markOf(id, this.affinity.pointsOf(id));
-      return heart === 'heart' ? heart : favorBook.open(id) ? 'favor' : heart;
+      return heart === 'heart' ? heart : (!this.myMate.note && quests.book?.marks[id]) || favorBook.open(id) ? 'favor' : heart;
     };
     for (const npc of this.npcs.all) this.tags.setMark(npc.tag, mark(talkId(npc.spec.id)));
     for (const resident of this.residents.all) if (resident.spec) this.tags.setMark(resident.tag, mark(resident.spec.id));
@@ -9970,11 +9997,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
-  private async storyAt(moment: StoryMoment, voyage: string | null, saved?: (picks: Record<string, string>) => void) {
+  private async storyAt(moment: StoryMoment, voyage: string | null, saved?: (picks: Record<string, string>) => void, returning = false) {
     const world = this.world;
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen()) return;
-    await heartBook.storyAt(moment, voyage, (scene) => new Promise((closed) => {
+    let shown = false;
+    const show = (scene: HeartScene) => new Promise<Record<string,string> | null>((closed) => {
+      shown = true;
       if (this.world !== world || this.traveling || this.npcTalk || anyModalOpen()) return closed(null);
       this.keys.releaseDirections();
       this.clearRoute();
@@ -9987,12 +10016,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         cover: (on) => this.cameras.main.setVisible(!on),
         closed,
       });
-    }), saved).catch(() => undefined);
+    });
+    await heartBook.storyAt(moment, voyage, show, saved).catch(() => { shown = true; });
+    if (!returning || shown || this.myMate.note || !quests.book || this.world !== world || this.traveling || anyModalOpen()) return;
+    await quests.load();
+    if (!quests.book?.returns) return;
+    const scene = await quests.open('', 'return');
+    if (!scene) return;
+    const picks = await show(scene);
+    if (!picks) return;
+    const result = await quests.next(scene, picks);
+    if (result?.script) await show({ ...scene, script: result.script });
   }
 
   /** 대화창에 넘기는 하트 이벤트 장면: 머리 위에 하트가 뜬 NPC면 평소 대화보다 먼저 장면을 보이고, 끝까지 보면 서버에 적는다 */
   private heartIntro(id: string): NpcTalkOptions['intro'] {
-    if (heartBook.markOf(id, this.affinity.pointsOf(id)) !== 'heart') return undefined;
+    if (heartBook.markOf(id, this.affinity.pointsOf(id)) !== 'heart') {
+      if (this.myMate.note || !quests.book?.marks[id]) return undefined;
+      return async (screen, box, alive, place) => {
+        await this.affinity.settled(id);
+        const scene = await quests.open(id, 'talk');
+        if (!scene || !alive()) return;
+        const options = { me: this.session.profile.nickname, slot: heartBook.slotNow(), portraitOf: storyPortrait,
+          fond: (npc: string) => fondOf(npc)(), alive, place };
+        const picks = await playHeartScene(screen, box, scene, options);
+        if (!picks) return;
+        const result = await quests.next(scene, picks);
+        if (result?.script && alive()) await playHeartScene(screen, box, { ...scene, script: result.script }, options);
+      };
+    }
     return async (screen, box, alive, place) => {
       const scene = await heartBook.ready(id);
       if (!scene || !alive()) return;

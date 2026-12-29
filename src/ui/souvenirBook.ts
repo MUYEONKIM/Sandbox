@@ -5,6 +5,7 @@ import { souvenirBook, type Souvenir } from '../net/souvenirs';
 import { fishBook, type Fish } from '../net/fishing';
 import { fishIcon, fishShade, seenIcon } from '../art/fishArt';
 import { heartBook, type HeartSeen } from '../net/heartScene';
+import { quests } from '../net/quests';
 import { favorBook } from '../net/favor';
 import { stampBook } from '../net/stamps';
 import { paintStampPage } from './stampPage';
@@ -62,6 +63,7 @@ export class SouvenirWindow {
     souvenirBook.onChange(() => this.paint());
     fishBook.onChange(() => this.paint());
     heartBook.onChange(() => this.paint());
+    quests.onChange(() => this.paint());
     favorBook.onChange(() => this.paint());
     stampBook.onChange(() => this.paint());
     tasteBook.onChange(() => this.paint());
@@ -154,7 +156,7 @@ export class SouvenirWindow {
 
   /** 오늘의 부탁: 표시, 부탁한 사람, 물건과 수. 부탁이 없으면 줄이 없다 */
   private paintFavor(body: HTMLElement) {
-    const favor = favorBook.today;
+    const favor = quests.book ? null : favorBook.today;
     if (!favor) return;
     const line = element(favor.done ? 'sb-favor done' : 'sb-favor', body);
     paintTagMark(element('', line, 'canvas') as HTMLCanvasElement, 'favor');

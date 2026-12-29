@@ -39,7 +39,7 @@ function giftName(e: Economy, b: GiftBundle) {
 
 const icons = new Map<string, string>();
 /** 물건 그림: 작물은 다 자란 모습, 자원은 상점 도구처럼 일터 그림, 포션·펫 간식은 가방 그림(모두 이미 쓰던 그림) */
-function giftIcon(e: Economy, b: GiftBundle) {
+export function giftIcon(e: Economy, b: Pick<GiftBundle, 'kind' | 'item'>) {
   if (b.kind === 'souvenir') return souvenirIcon(b.item);
   if (b.kind === 'food') return foodIconUrl(b.item);
   let url = icons.get(b.item);

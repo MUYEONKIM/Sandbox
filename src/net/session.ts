@@ -1,3 +1,4 @@
+import { quests } from './quests';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { isCropId, REGION_CROPS, type CropId, type Grade, type Plot } from '../game/farm';
 import type { Economy } from '../game/economy';
@@ -1278,6 +1279,7 @@ export class GameSession {
 
   async harvestPlot(x: number, y: number): Promise<{ seedCount?: number; crop: CropId; grade: Grade; count: number; stack: number } | string> {
     const { data, error } = await supabase.rpc('harvest_plot', { px: x, py: y });
+    if (!error) quests.changed('work');
     if (error) return farmFail(error.message);
     const d = data as { seed_count?: number; crop: CropId; grade: Grade; count: number; stack: unknown };
     return { seedCount: d.seed_count, crop: d.crop, grade: d.grade, count: Number(d.count), stack: Number(d.stack) || 0 };

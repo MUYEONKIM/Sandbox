@@ -1,3 +1,4 @@
+import { quests } from './quests';
 import { supabase } from './supabase';
 import type { Meal } from './cooking';
 import type { TripAct, TripEvent, TripGift, TripRules } from '../game/tripRules';
@@ -109,6 +110,11 @@ const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not op
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw new TripError(REFUSED.find((text) => error.message === text) ?? 'failed');
+  if (name === 'run_go') quests.changed('run');
+  if (name === 'run_moves' && data?.run) {
+    quests.changed('hunt');
+    quests.changed('run');
+  }
   return data as T;
 }
 

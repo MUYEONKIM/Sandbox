@@ -1,0 +1,121 @@
+import './quests.css';
+import { storyPortrait } from '../game/npcPortrait';
+import { giftIcon } from '../game/npcGift';
+import { fishIcon } from '../art/fishArt';
+import type { Economy } from '../game/economy';
+import { MAPS, isMapId } from '../game/maps';
+import { assetUrl } from '../assetUrl';
+import { quests, type Entry, type Goal } from '../net/quests';
+import { TOUCH } from './touch';
+import { element } from './dom';
+import { anyModalOpen, Modal } from './modal';
+
+function button(parent: HTMLElement, cls: string, label: string, action: () => void) {
+  const b = element(cls, parent, 'button');
+  b.textContent = label;
+  b.onclick = action;
+  return b;
+}
+export function task(g: Goal) {
+  if (g.kind === 'visit' && isMapId(g.map)) return MAPS[g.map].name + ' ' + g.have + '/1';
+  if (g.kind === 'run' && g.floor) return g.label.replace(/ 층$/, '') + ' ' + g.have + '/' + g.count + '층';
+  return g.label + (['talk','carry'].includes(g.kind) ? '' : ' ' + g.have + '/' + g.count);
+}
+
+export function questHud(root: HTMLElement, side: HTMLElement, player: string, economy: Economy) {
+  const key = 'quest-fold:' + player + ':' + TOUCH;
+  let folded = (localStorage.getItem(key) ?? String(TOUCH)) === 'true';
+  const strip = element('q-strip', side);
+  side.querySelector('.minimap')?.after(strip);
+  const menu = button(side.querySelector('.account-more')!, 'account-sound', '퀘스트', () => toggle());
+  let modal: Modal | null = null;
+  let done = false;
+  let selected = '';
+  let confirm = '';
+  function toggle(id = '') {
+    if (modal) return modal.close();
+    if (!quests.book || anyModalOpen()) return;
+    selected = id;
+    done = false;
+    confirm = '';
+    modal = new Modal(root, 'q-book', '퀘스트', 'paper').whenClosed(() => { modal = null; });
+    paint();
+    void quests.load();
+  }
+  async function icon(parent: HTMLElement, q: Entry) {
+    const g = q.goals[0];
+    const box = element('q-icon', parent);
+    if (q.ready || !g || g.kind === 'talk' || g.kind === 'carry') {
+      const image = await storyPortrait(q.ready ? q.next : g?.to ?? Object.keys(q.cast)[0])?.load;
+      if (image) {
+        box.classList.add('portrait');
+        (element('', box, 'img') as HTMLImageElement).src = image.src;
+      }
+    } else if (g.kind === 'hunt' || g.kind === 'run') {
+      box.style.mask = 'url(' + assetUrl('sprites/trip/way-marks.webp') + ') 0 0 / 300% 200% no-repeat';
+      box.style.background = 'currentColor';
+    } else if (g.kind === 'visit' || g.kind === 'work') {
+      box.style.mask = 'url(' + assetUrl('sprites/trip/way-marks.webp') + ') 0 100% / 300% 200% no-repeat';
+      box.style.background = 'currentColor';
+    } else if (g.kind === 'item' && g.id) {
+      if (g.what === 'fish') {
+        box.append(fishIcon(g.id));
+      } else if (g.what === 'crop' || g.what === 'stash' || g.what === 'food') {
+        const url = giftIcon(economy, { kind: g.what, item: g.id });
+        if (url) (element('', box, 'img') as HTMLImageElement).src = url;
+      }
+    }
+  }
+  function row(parent: HTMLElement, q: Entry) {
+    const b = button(parent, 'q-row' + (q.ready ? ' ready' : '') + (q.id === selected && modal ? ' q-selected' : ''), '', () => {
+      if (!modal) return toggle(q.id);
+      selected = q.id;
+      confirm = '';
+      paint();
+    });
+    b.classList.toggle('hunt', q.goals.some(g => g.kind === 'hunt'));
+    if (parent !== strip || !folded || b.classList.contains('hunt')) void icon(b, q);
+    element('q-name', b).textContent = q.title;
+    if (q.goals.length) element('q-count', b).textContent = q.ready ? q.cast[q.next] : q.goals.map(task).join(' · ');
+    if (parent === strip && b.classList.contains('hunt')) element('q-hunt-count', b).textContent = q.goals.filter(g => g.kind === 'hunt').map(task).join(' · ');
+  }
+  function paint() {
+    const book = quests.book;
+    menu.hidden = !book;
+    strip.hidden = !book?.active.length;
+    strip.replaceChildren();
+    if (!book) return modal?.close();
+    strip.classList.toggle('fold', folded);
+    button(strip, 'q-fold', '퀘스트 ' + book.active.length + (folded ? ' ▼' : ' ▲'), () => {
+      folded = !folded;
+      localStorage.setItem(key, String(folded));
+      paint();
+    });
+    for (const q of book.active) row(strip, q);
+    if (!modal) return;
+    modal.box.querySelector('.q-pages')?.remove();
+    const pages = element('q-pages', modal.box);
+    const tabs = element('q-tabs', pages);
+    for (const end of [false,true]) button(tabs, end === done ? 'q-selected' : '', (end ? '끝낸 것 ' + book.done.length : '하는 중 ' + book.active.length), () => {
+      done = end;
+      selected = confirm = '';
+      paint();
+    });
+    const list = done ? book.done : book.active;
+    const current = list.find(q => q.id === selected) ?? list[0];
+    if (!current) return;
+    selected = current.id;
+    const cards = element('q-list', pages);
+    for (const q of list) row(cards, q);
+    void import('./questDetail').then(({ questDetail }) => {
+      if (pages.isConnected) questDetail(pages, current, done, confirm === selected, () => {
+        if (confirm === selected) void quests.quit(selected);
+        else { confirm = selected; paint(); }
+      });
+    });
+  }
+  quests.onChange(paint);
+  paint();
+  void quests.load();
+  return toggle;
+}
