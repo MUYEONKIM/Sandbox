@@ -209,6 +209,8 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     image.draggable = false;
     (portrait ?? dot).replaceWith(image);
     portrait = image;
+    // 원정의 틀은 동료 그림(2:3)에 맞춰져 있다. 마을 사람 그림은 더 좁아서 그림의 비율을 넘겨 늘어나지 않게 한다(story.css --ar).
+    if (camp && image.naturalHeight) figure.style.setProperty('--ar', String(image.naturalWidth / image.naturalHeight));
     moodBox?.remove();
     moodBox = null;
     const from = cast;

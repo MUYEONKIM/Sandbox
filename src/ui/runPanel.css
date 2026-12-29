@@ -30,7 +30,7 @@
   min-height: 50px;
   padding: 0 26px 0 18px;
   color: #eee4d0;
-  font: 400 24px/1.2 var(--ink-font);
+  font: 400 21px/1.2 var(--ink-font);
   text-align: left;
   word-break: keep-all;
   background: none;
@@ -80,7 +80,7 @@
   }
 
   #hud .run-panel button {
-    font-size: 22px;
+    font-size: 19px;
   }
 }
 
@@ -109,7 +109,7 @@
   #hud.phone-menu.in-plain .hill-return:has(.adv-hud-button:nth-child(2):not([hidden])) .adv-hud-button {
     margin: 0 1px;
     padding: 0 7px 0 6px;
-    font-size: 18px;
+    font-size: 15px;
   }
 
   #hud.phone-menu.in-plain .hill-return:has(.adv-hud-button:nth-child(2):not([hidden])) .adv-hud-button::before {

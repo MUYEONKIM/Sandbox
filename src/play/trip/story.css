@@ -13,6 +13,8 @@
   .vn-bg[src*="/between-fog.webp"] { top: auto; height: 120%; object-position: 70% 100%; }
 }
 .vn-stage { background: var(--vn-tint); }
+/* 키는 그대로 두고 너비만 그림의 비율(vnScreen.ts --ar)에 맞춘다 */
+.talk.one .vn-char.pt { --wide: calc(var(--w) * 1.5 * var(--ar, .6667)); width: var(--wide); aspect-ratio: var(--ar, .6667); margin-left: calc(var(--wide) / -2); }
 .vn-char-dot, .vn-mood { display: none; }
 .vn-mood-on { display: block; position: absolute; overflow: hidden; }
 .vn-mood-art { width: 300%; height: 100%; }
@@ -39,7 +41,7 @@
   z-index: 3;
   padding: 6px 24px;
   color: var(--glow);
-  font: 400 24px/1.3 var(--head);
+  font: 400 21px/1.3 var(--head);
   text-align: center;
   width: max-content;
   max-width: 90%;
@@ -78,9 +80,9 @@
   height: 100%;
   padding: calc(16px + env(safe-area-inset-top)) 24px calc(26px + env(safe-area-inset-bottom));
 }
-.vn-log-title { color: var(--honey); font: 400 32px/44px var(--head); }
+.vn-log-title { color: var(--honey); font: 400 28px/44px var(--head); }
 .vn-log-list { overflow-y: auto; overscroll-behavior: contain; outline: none; }
-.vn-log-line { margin-top: 20px; font-size: clamp(20px, 3vw, 25px); overflow-wrap: anywhere; }
+.vn-log-line { margin-top: 20px; font-size: clamp(17px, 2.6vw, 22px); overflow-wrap: anywhere; }
 .vn-log-who { color: var(--honey); }
 .vn-log-mine { text-align: right; }
 .vn-close { position: absolute; right: 20px; top: calc(16px + env(safe-area-inset-top)); width: 44px; height: 44px; }
@@ -93,7 +95,7 @@
   transform: rotate(45deg);
 }
 .vn-close::after { transform: rotate(-47deg); }
-.vn-say { display: flex; gap: 12px; padding: 12px 0; font-size: 23px; }
+.vn-say { display: flex; gap: 12px; padding: 12px 0; font-size: 20px; }
 .vn-say-input { min-width: 0; width: min(320px, 70%); padding: 6px; color: var(--cream); font: inherit; background: var(--ink); border: 0; border-bottom: 2px solid var(--honey); }
 .vn-say-send { color: var(--honey); }
 @media (prefers-reduced-motion: reduce) {

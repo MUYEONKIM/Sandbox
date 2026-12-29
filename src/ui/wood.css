@@ -38,11 +38,12 @@
   --t-title: 400 16px/22px var(--font-head);
   /* 이름, 층수, 연출의 큰 글자: 제목의 두 배 */
   --t-big: 400 32px/36px var(--font-head);
-  --t-body: 400 15px/21px var(--font-body);
+  --t-body: 400 12px/18px var(--font-body);
   --t-small: 400 12px/16px var(--font-small);
   --t-num: 400 12px/14px var(--font-small);
-  /* 본문의 굵기: 한 점 오른쪽에 한 번 더(제목과 작은 글에는 쓰지 않는다) */
-  --thick: 1px 0 currentColor;
+  /* 글자 사이: 원래 글꼴의 한 점에 한 점을 더한다. 굵게 덧그리면 이 틈이 메워진다(2026-12-29 사용자 "글자끼리 너무 붙어있어서") */
+  --gap: 1px;
+  --thick: 0 0 transparent;
   --outline: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 1px 1px var(--ink), -1px 1px var(--ink), 1px -1px var(--ink), -1px -1px var(--ink);
 
   /* 맵 위의 이름: 눈밭처럼 밝은 바닥에서도 읽히게 바깥을 두 점으로 */
@@ -62,9 +63,13 @@
 #hud {
   --bar-top: var(--bottom-bar);
   font: var(--t-body);
-  /* 본문은 한 점 굵게(휴대폰에서 또렷하게), 작은 글은 굵은 글꼴 그대로 */
+  letter-spacing: var(--gap);
   text-shadow: var(--thick);
   font-synthesis: none;
+}
+
+#hud :is(button, input, textarea, select) {
+  letter-spacing: inherit;
 }
 
 /* ── 단추 ── */
