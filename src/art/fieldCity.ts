@@ -1,5 +1,5 @@
 import { CITY } from './cityLook';
-import { ARCADE, AVENUE_HALF, COURT, DOWN, FOUNTAIN, HUB, RING_R, railAt, trackAt } from './downLook';
+import { ARCADE, AVENUE_HALF, COURT, DOWN, FOUNTAIN, HUB, PUDDLES, RING_R, railAt, trackAt } from './downLook';
 import { FAIR } from './fairLook';
 import type { FieldPattern } from './fieldPattern';
 import { aim, APRICOT, at, boards, cobble, DARK, f, flowers, GREY, gx, gy, IVORY, kerb, MIXED, n, PALE, rag, RED, ROSE, round, SLATE, slab, snow, snowed, STONES, TEAL, UMBER, WARM } from './fieldBrush';
@@ -216,7 +216,7 @@ const inlaid = (): Color => {
   if (u < 0.25 || v < 0.25) return slab(0.5, 0.5, ROSE, 1);
   return slab(1, 0.5, IVORY, 1);
 };
-const floor = (type: number): Color => {
+const floor = (type: number, p: LookPoint): Color => {
   const dx = gx - HUB;
   const dy = gy - HUB;
   const ax = Math.abs(dx);
@@ -269,6 +269,18 @@ const floor = (type: number): Color => {
       return (Math.floor(gx) + Math.floor(gy)) & 1 ? tile(TEAL, 1) : tile(IVORY, 1);
     }
     case DOWN.alley: {
+      for (const [x, y, a, b] of PUDDLES) {
+        const u = (gx - x) / a;
+        const v = (gy - y) / b;
+        // 가장자리가 고르지 않은 얕은 물
+        const r = Math.hypot(u, v) + n * 0.42 + Math.sin(Math.atan2(v, u) * 3 + x) * 0.1 + rag * 0.04;
+        if (r > 1) continue;
+        if (r > 0.94) return 0x3a383e;
+        // 머리 위의 등 둘이 물결에 끊겨 비친다.
+        const near = Math.min(Math.hypot(gx - x - 0.45, gy - y + 0.3), Math.hypot(gx - x + 0.4, gy - y - 0.35));
+        if (near < 0.34 && Math.floor(p.sy) % 4 !== 1 && r < 0.86) return near < 0.13 ? 0xffd08a : near < 0.24 ? 0xf47a48 : 0xc24a34;
+        return rag > 0.38 ? 0x93a5b2 : r > 0.8 ? 0x4a545e : n + rag * 0.2 > 0.05 ? 0x64727e : 0x57646f;
+      }
       // 젖은 돌바닥: 얕게 고인 물에 하늘과 붉은 등이 비친다
       const wet = n + rag * 0.12;
       if (wet > 0.72) return wet < 0.76 ? 0x3b3a3e : rag > 0.36 ? 0x9fb0bb : wet > 0.98 ? 0x74858f : wet > 0.86 ? 0x5f6f79 : 0x525d66;
@@ -287,10 +299,14 @@ const down: Painter = (p, type) => {
     const ay = Math.abs(gy - HUB);
     const u = Math.min(ax, ay);
     if (u < AVENUE_HALF) return avenue(u, ax < ay ? gy : gx);
-    return u < AVENUE_HALF + 1.6 ? slab(1, 0.5, IVORY, 1) : u < AVENUE_HALF + 1.83 ? kerb(u - AVENUE_HALF - 1.6) : meadow(p);
+    if (u < AVENUE_HALF + 1.6) return slab(1, 0.5, IVORY, 1);
+    // 울타리 밖의 길과 보도(townEdge.ts)
+    if (type === DOWN.street) return cobble(SLATE);
+    if (type === DOWN.path) return slab(1, 0.5, IVORY, 1);
+    return u < AVENUE_HALF + 1.83 ? kerb(u - AVENUE_HALF - 1.6) : meadow(p);
   }
   const lawn = type === DOWN.lawn || !type;
-  if (!lawn) return floor(type);
+  if (!lawn) return floor(type, p);
   // 풀밭에 군데군데 옅게 남은 첫눈
   const s = p.foot > 0.2 ? snowed(n + rag * 0.3 - 0.8) : -1;
   return s >= 0 ? s : meadow(p);

@@ -160,6 +160,8 @@ export const GLOW_LOOKS = {
   // 번화가(2026-12-30): 등이 많아 웅덩이와 구멍이 작다. 높이는 그림에서 잰 값
   down_lamp: { color: 0xffd890, pool: 60, halo: 36, head: 66, flicker: 0.02, fire: false, soft: 0.6, holeSize: 4 },
   down_vault: { color: 0xffe0a8, pool: 84, halo: 8, head: 90, flicker: 0, fire: false, soft: 0.45, holeSize: 5 },
+  down_string: { color: 0xff6a44, pool: 40, halo: 40, head: 34, flicker: 0.04, fire: false, soft: 0.5, holeSize: 4 },
+  down_puddle: { color: 0xff8a5a, pool: 44, halo: 20, head: 0, flicker: 0.08, fire: false, soft: 0.8, holeSize: 3 },
   down_red: { color: 0xff5a3c, pool: 50, halo: 28, head: 44, flicker: 0.05, fire: false, soft: 0.7, holeSize: 3 },
   // 문화 거리(2026-12-25): 건물 정면과 조각상을 아래에서 비추는 바닥 등. 바닥 웅덩이는 옅고 빛무리가 벽 높이에 뜬다(색, 크기는 제가 정한 것)
   arts_uplight: { color: 0xffe2a8, pool: 34, halo: 30, head: 30, flicker: 0.02, fire: false, soft: 0.5, holeSize: 3 },
@@ -481,6 +483,9 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/dt-lamp': [{ look: 'down_lamp', gx: 0.5, gy: 0.5 }],
   'city/dt-lamp-flag': [{ look: 'down_lamp', gx: 0.5, gy: 0.5 }],
   'city/dt-redpost': [{ look: 'down_red', gx: 0.5, gy: 0.5 }],
+  // 등 기둥 사이의 등 줄과 그 등이 비치는 물웅덩이(game/downTown.ts)
+  'dt-string': [{ look: 'down_string', gx: 0.5, gy: 0.5 }],
+  'dt-puddle': [{ look: 'down_puddle', gx: 0.5, gy: 0.5 }],
   // 유리 지붕 한 칸마다 그 밑의 바닥을 밝히는 빛
   'city/dt-vault': [{ look: 'down_vault', gx: 2, gy: 3 }],
   'city/dt-vault-x': [{ look: 'down_vault', gx: 3, gy: 2 }],

@@ -11,6 +11,8 @@ import type { LinkGate } from './mapLinks';
 import type { MapInfo } from './maps';
 import { RUN_MAPS, type RunSpots } from './runMaps';
 import type { Outland } from './outland';
+import { downGlows } from '../art/downLook';
+import { TOWN_SPRITES } from './townEdge';
 import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
@@ -337,7 +339,9 @@ export interface HillMap {
   /** 따뜻한 물: 크리스마스에도 물가에는 눈이 쌓이지 않고 살얼음도 끼지 않는다. */
   warmWater?: true;
   /** 김이 피어오르는 칸들(art/steam.ts) */
-  steams?: readonly (readonly [x: number, y: number])[];
+  steams?: readonly (readonly [x: number, y: number, up?: number])[];
+  /** 번화가: 시계 바늘과 등 줄처럼 스스로 움직이는 것들(downTown.ts) */
+  downtown?: true;
   /** 윤슬이 반짝이는 물 칸들(art/glint.ts). 빛깔은 시간대를 따른다. */
   glints?: readonly (readonly [x: number, y: number])[];
   /** 맵 위에 얹는 옅은 안개(art/mist.ts). 방향마다 작은 그림 한 장을 들어갈 때 굽고 매 프레임 하는 일은 없다. */
@@ -483,7 +487,7 @@ export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsW
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
   const { deepSnow, trees, tall = [], props = [], run, outland, buildings = [], stops = [], rides = [], cables = [] } = hillMap(id);
-  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name)] : [];
+  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name), ...(outland.town ? TOWN_SPRITES : [])] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
   if (hillMap(id).fair) city.push(...PARK_ART);
@@ -603,7 +607,7 @@ export function hillGlows(id: string): { sprite: string; x: number; y: number; a
       return { x: foot.x + (turn % 2 ? 156 - lx : lx - 156), y: foot.y - 302 + ly - Number(hillMap(id).rows[y][x]) * TERRACE };
     },
   })));
-  return [...lanterns, ...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
+  return [...(hillMap(id).downtown ? downGlows() : []), ...lanterns, ...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
 }
 const LANTERNS = {
   front: [[51, 165], [66, 174], [85, 178], [103, 176]],

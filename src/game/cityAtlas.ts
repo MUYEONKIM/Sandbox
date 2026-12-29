@@ -51,7 +51,7 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   { map: 'citymarket', col: -0.2, row: 2.0, sights: ['city/mk-noodle'] },
   { map: 'marketyard', col: -0.12, row: 2.39, sights: ['city/mk-pottery'] },
   // 놀이동산은 강 건너 북쪽으로 한 줄
-  { map: 'fairgate', col: -0.72, row: 0.08, sights: ['city/bf-castle', 'city/fr-ticket'] },
+  { map: 'fairgate', col: -0.72, row: 0.03, sights: ['city/bf-castle', 'city/fr-ticket'] },
   // 역 앞 광장은 시장 골목 서쪽
   { map: 'citygate', col: -0.86, row: 2.02, sights: ['city/gt-clock'] },
 ];

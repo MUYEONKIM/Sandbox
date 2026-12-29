@@ -118,6 +118,7 @@ import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
 import { CityTransit, openPickList } from './cityTransit';
 import { FairRides } from './fairRides';
+import { DownTown } from './downTown';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
@@ -1639,6 +1640,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private rideLamps: { map: string; all: { id: string | null; light: SteadyLight }[] } = { map: '', all: [] };
   /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문. game/fairRides.ts) */
   private fair: FairRides | null = null;
+  /** 번화가에서 스스로 움직이는 것들(game/downTown.ts) */
+  private downtown: DownTown | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
   private sprays: Phaser.GameObjects.Image[] = [];
   private sprayFrame = -1;
@@ -3248,6 +3251,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.glints = [];
     this.rideLamps = { map: '', all: [] };
     this.fair?.leave();
+    this.downtown?.leave();
     this.sprays = [];
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
@@ -3398,6 +3402,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showAbyssSea(hillMap(id));
       this.boneWind.enter(hillMap(id), (image) => this.mapImages.push(image));
       this.showFair(hillMap(id));
+      this.showDowntown(hillMap(id));
       this.showFountains(hillMap(id));
     }
     if (id === 'kitchen' || id === 'campfire') {
@@ -4298,9 +4303,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private showSteams({ steams = [] }: HillMap) {
     if (!steams.length) return;
     for (let i = 0; i < STEAM_FRAMES; i++) if (!this.textures.exists(`__steam${i}`)) this.textures.addCanvas(`__steam${i}`, steamArt(i));
-    steams.forEach(([x, y], i) => {
+    steams.forEach(([x, y, up = 0], i) => {
       const c = this.standPoint(x, y);
-      const image = this.add.image(c.x, c.y, `__steam${i % STEAM_FRAMES}`).setOrigin(0.5, 1).setDepth(depthOf(x, y));
+      const image = this.add.image(c.x, c.y, `__steam${i % STEAM_FRAMES}`).setDepth(depthOf(x, y));
+      image.setOrigin(0.5, 1 + up / image.height);
       this.mapImages.push(image);
       this.steams.push(image);
       this.anchorToCell(image, x, y);
@@ -4462,6 +4468,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     this.fair.enter(rides ?? []);
     this.viewRelayout.push(() => this.fair?.relayout());
+  }
+
+  /** 번화가의 시계 바늘과 등 줄을 세운다. 그 맵에 처음 들어갈 때 만든다. */
+  private showDowntown({ downtown }: HillMap) {
+    if (!downtown) return;
+    this.downtown ??= new DownTown({ scene: this, texture: (name) => this.spriteTexture(name), keep: (image) => this.mapImages.push(image) });
+    this.downtown.enter();
+    this.viewRelayout.push(() => this.downtown?.relayout());
   }
 
   private tintGlints() {
@@ -6088,6 +6102,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.mine.inside) this.mine.update(delta);
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
     if (this.fair) this.fair.update(this.serverNow());
+    this.downtown?.update(this.serverNow());
     if (this.transit.locked) this.transit.update();
     if (this.otherRides.size) this.otherRides.update();
     this.cables.update(delta);
