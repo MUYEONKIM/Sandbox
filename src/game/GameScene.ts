@@ -384,7 +384,6 @@ import { CableLines } from './cableLine';
 import type { EventRoom } from './landmarkEvents/room';
 import { Sights } from './sights';
 import { Plays } from './plays';
-import { VIEW3D_ON } from '../view3d/on';
 import { markPressed, PressMarks, type Press } from './pressMarks';
 import { worldDir } from '../iso';
 import {
