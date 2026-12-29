@@ -7222,7 +7222,7 @@ canvas {
 /* ───────── 인터페이스 숨기기(U, 2026-11-27 사용자 "특정키 누르면 인터페이스들 다 안보이게") ─────────
  * #hud에 .ui-hidden을 붙이면 단축칸·정보·미니맵·순위·계정 줄·채팅·알림·이름표까지 숨겨 게임 장면만 남긴다(제가 정한 것: 이름표·말풍선도 숨김).
  * 포탈·가구로 여는 창(.office)과 확인 창(.modal-backdrop)은 숨기지 않는다. 다시 켜는 단추(.ui-toggle)는 옅게 남는다. display만 바꿔 다시 그리는 비용이 작다. */
-#hud.ui-hidden > :not(.office):not(.modal-backdrop):not(.ui-toggle) {
+#hud.ui-hidden > :not(.office):not(.modal-backdrop):not(.ui-toggle):not(.view3d) {
   display: none !important;
 }
 

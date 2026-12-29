@@ -592,7 +592,7 @@ export class EventRoom {
       };
       if (import.meta.env.DEV && this.map === 'sky_dome' && event === 0) {
         const root = document.getElementById('hud')!;
-        const modal = this.modal = new Modal(root,'lm-stage','','paper');
+        const modal = this.modal = new Modal(root,'lm-telescope','','paper');
         modal.box.parentElement!.hidden = true;
         void import('../../view3d').then(({openView3D, daylight}) => {
           if (!modal.isOpen) return;
