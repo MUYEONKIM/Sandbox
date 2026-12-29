@@ -1,4 +1,3 @@
-import { orchardOpen, ORCHARD_FARM_ROW } from './orchardGate';
 import type { WorkProp } from './workLayouts';
 
 /**
@@ -162,7 +161,7 @@ export function farmFences(): FenceEdge[] {
   // 맵 뒤쪽 두 변 경계 울타리(포탈 쪽 y 42~45는 비움)
   for (let i = 0; i < FARM_SIZE; i++) {
     out.push({ x: i, y: 0, side: 'top' });
-    if (i < 42 && (!orchardOpen() || i < ORCHARD_FARM_ROW || i > ORCHARD_FARM_ROW + 1)) out.push({ x: 0, y: i, side: 'left' });
+    if (i < 42) out.push({ x: 0, y: i, side: 'left' });
   }
   return out;
 }

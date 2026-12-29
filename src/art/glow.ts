@@ -438,6 +438,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ranch/place/post': [{ look: 'ranch_post', gx: 1.2, gy: -0.2 }],
   'ranch/place/gate': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
   'ranch/place/gate-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
+  'town/orchard-arch': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
+  'town/orchard-arch-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
   'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-lamp': [{ look: 'lake_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-float': [{ look: 'lake_float', gx: 0.5, gy: 0.5 }],

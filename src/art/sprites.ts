@@ -841,6 +841,8 @@ const NAMES = [
   'town/bed-2x1-snow',
   'town/bed-2x2',
   'town/bed-2x2-snow',
+  'town/orchard-arch',
+  'town/orchard-arch-x',
   'town/street-tree',
   'town/street-tree-snow',
   'town/bike-rack',
@@ -4429,8 +4431,10 @@ const X_FIRST_SUFFIX = ['-x', '', '-x-back', '-back'];
 const HOME_VIEWS = (r: number) => [...new Set(HOMES.map((h) => `${h.art}${(h.face === 'x' ? X_FIRST_SUFFIX : VILLAGE_VIEW_SUFFIX)[r & 3]}`))];
 /** 주방(2026-12-24): 문이 x면이고 네 방향을 모두 따로 그렸다(거울이 아니라 눈 겹침도 방향마다 따로다). */
 const KITCHEN_VIEWS = ['kitchen/house-x', 'kitchen/house', 'kitchen/house-x-back', 'kitchen/house-back'];
+/** 농장 거리의 축사(2026-12-29): 문이 y면이다. */
+const BARN_VIEWS = VILLAGE_VIEW_SUFFIX.map((suffix) => `ranch/place/barn${suffix}`);
 export function villageViewArts(r: number): SpriteName[] {
-  return [...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3], ...HOME_VIEWS(r), KITCHEN_VIEWS[r & 3]] as SpriteName[];
+  return [BARN_VIEWS[r & 3], ...VILLAGE_BUILDINGS.map((name) => `${name}${VILLAGE_VIEW_SUFFIX[r & 3]}`), CAVE_VIEWS[r & 3], ...HOME_VIEWS(r), KITCHEN_VIEWS[r & 3]] as SpriteName[];
 }
 /** 그림 이름 → 그 그림을 쓰는 방향들 */
 const VILLAGE_VIEW_OF = new Map<string, Set<number>>();
@@ -4509,6 +4513,7 @@ function skipped(name: string) {
   // 시작마을 가게 안 소품(2026-12-25, shoproom/)은 그 가게에 들어갈 때 읽는다(game/shopRooms.ts shopRoomSprites).
   if (name.startsWith('shoproom/')) return true;
   // 자료로 더하는 건물과 건물 안 소품(2026-12-24, city/): 그 맵에 들어갈 때만 읽는다(hillMaps.ts hillSprites, cityRooms.ts roomSprites).
+  if (name.startsWith('ranch/place/barn')) return !VILLAGE_VIEW_OF.get(name)?.has(savedVillageTurn());
   if (name.startsWith('orchard/') || name.startsWith('city/') || name.startsWith('ranch/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);

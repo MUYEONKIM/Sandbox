@@ -5,15 +5,10 @@ import { XMAS } from '../game/xmasFlag';
 type Border = 'hedge' | 'wall' | 'rose';
 const runs: readonly [number, number, number, 'x' | 'y', Border][] = [
   [55, 14, 9, 'x', 'wall'],
-  [53, 18, 11, 'x', 'wall'],
-  [63, 15, 3, 'y', 'wall'],
   [53, 15, 3, 'y', 'wall'],
   [52, 8, 3, 'x', 'rose'],
   [55, 8, 2, 'x', 'hedge'],
   [56, 7, 1, 'y', 'hedge'],
-  [56, 20, 2, 'x', 'rose'],
-  [58, 20, 1, 'x', 'hedge'],
-  [58, 21, 4, 'y', 'hedge'],
   [41, 16, 4, 'y', 'hedge'],
   [42, 16, 2, 'x', 'rose'],
   [44, 16, 2, 'x', 'hedge'],

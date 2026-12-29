@@ -1,12 +1,14 @@
 /**
  * 목장이 열렸는지, 내 축사가 몇 번인지, 축사마다 얼마나 넓은지(2026-12-29). 서버가 준 값만 들고 있고 다른 파일을 부르지 않는다.
- * 닫혀 있으면 농장의 흙길, 나무 문, 표지판, 포탈, 정류장 이름이 모두 없다.
+ * 닫혀 있으면 시작마을의 축사는 서 있고 문만 열리지 않는다. 정류장 이름도 없다.
  */
 export const BARN_COUNT = 60;
+/** 시작마을 축사의 문 앞 칸(maps.ts VILLAGE_DOORS). 나오면 여기에 선다. */
+export const RANCH_DOOR = { x: 59, y: 21 } as const;
 export type BarnLevel = 1 | 2 | 3;
 
 let open = false;
-/** 열렸는지는 접속할 때 한 번 정한다: 이미 구운 농장 바닥과 바깥 그림이 도중에 어긋나지 않게 한다. */
+/** 열렸는지는 접속할 때 한 번 정한다: 문과 정류장이 도중에 어긋나지 않게 한다. */
 let settled = false;
 let mine = 0;
 const levels = new Map<number, BarnLevel>();

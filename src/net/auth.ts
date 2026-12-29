@@ -4,6 +4,7 @@ import { isCropId, type CropId, type CropInfo, type Grade } from '../game/farm';
 import { DUNGEON_IDS, type DungeonId } from '../game/maps';
 import type { EconomyData, PotionInfo } from '../game/economy';
 import { DEFAULT_MAP, isMapId, type WorkId } from '../game/maps';
+import { RANCH_DOOR } from '../game/ranchGate';
 import { BASE_HP } from '../config';
 import { toGold } from '../game/gold';
 import { isStat } from '../game/stats';
@@ -124,6 +125,8 @@ export async function loadProfile(id: string): Promise<Profile | null> {
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
+  // 사람마다의 옛 축사에 있던 사람은 농장 거리의 축사 문 앞에서 시작한다.
+  if (!isMapId(data.map) && /^barn\d+$/.test(data.map)) return { ...data, map: DEFAULT_MAP, ...RANCH_DOOR };
   // 없어진 맵(행복 아파트 등)에 저장된 플레이어는 시작마을에서 시작한다.
   return isMapId(data.map) ? data : { ...data, map: DEFAULT_MAP };
 }
