@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { TILE_W } from '../config';
 import { ORCHARD_FRUITS, type OrchardFruit } from './orchardTrees';
 
 /**
@@ -27,19 +28,21 @@ interface Look {
   shadowH: number;
   /** 걷기 한 장의 시간(ms) */
   step: number;
+  /** 그 한 장에 딛은 발이 몸 밑으로 밀리는 거리(px). 이만큼 나아가야 발이 미끄러지지 않는다 */
+  stride: number;
   /** 제 빛. 없으면 먹은 열매의 빛이 난다 */
   glow?: number;
   radius: number;
 }
 const LOOKS: Record<GuestId, Look> = {
-  deer: { height: 54, shadowW: 36, shadowH: 13, step: 150, glow: 0xcfdcff, radius: 46 },
-  fox: { height: 36, shadowW: 32, shadowH: 11, step: 120, radius: 44 },
-  bear: { height: 50, shadowW: 44, shadowH: 17, step: 210, glow: 0xc6e58a, radius: 46 },
-  owl: { height: 34, shadowW: 22, shadowH: 10, step: 170, glow: 0x9db4ff, radius: 38 },
-  otter: { height: 30, shadowW: 22, shadowH: 9, step: 130, glow: 0x7ff0ea, radius: 38 },
-  turtle: { height: 46, shadowW: 42, shadowH: 17, step: 280, glow: 0xffe08a, radius: 46 },
-  tapir: { height: 29, shadowW: 38, shadowH: 14, step: 180, radius: 48 },
-  bird: { height: 44, shadowW: 34, shadowH: 13, step: 160, glow: 0xffa58c, radius: 46 },
+  deer: { height: 54, shadowW: 36, shadowH: 13, step: 260, stride: 13, glow: 0xcfdcff, radius: 46 },
+  fox: { height: 36, shadowW: 32, shadowH: 11, step: 140, stride: 5.5, radius: 44 },
+  bear: { height: 50, shadowW: 44, shadowH: 17, step: 220, stride: 6, glow: 0xc6e58a, radius: 46 },
+  owl: { height: 34, shadowW: 22, shadowH: 10, step: 170, stride: 5, glow: 0x9db4ff, radius: 38 },
+  otter: { height: 30, shadowW: 22, shadowH: 9, step: 130, stride: 3.5, glow: 0x7ff0ea, radius: 38 },
+  turtle: { height: 46, shadowW: 42, shadowH: 17, step: 330, stride: 6, glow: 0xffe08a, radius: 46 },
+  tapir: { height: 29, shadowW: 38, shadowH: 14, step: 200, stride: 4.5, radius: 48 },
+  bird: { height: 44, shadowW: 34, shadowH: 13, step: 200, stride: 7, glow: 0xffa58c, radius: 46 },
 };
 
 /** 열매의 빛깔: 등불, 별빛 */
@@ -51,6 +54,12 @@ const LIGHT: Record<OrchardFruit, number> = {
 export function guestFrame(guest: GuestId, motion: GuestMotion, screenFacing: number, elapsedMs: number): number {
   const [first, count, ms] = MOTIONS[motion];
   return (screenFacing >= 2 ? COLUMNS : 0) + first + Math.floor(elapsedMs / (ms || LOOKS[guest].step)) % count;
+}
+
+/** 한 칸을 걷는 시간(ms). 이 빠르기로 옮기면 발이 바닥에 붙는다 */
+export function guestPace(guest: GuestId): number {
+  const { step, stride } = LOOKS[guest];
+  return Math.round((step * TILE_W) / 2 / stride);
 }
 
 export function guestSize(guest: GuestId): { height: number; shadowW: number; shadowH: number } {
