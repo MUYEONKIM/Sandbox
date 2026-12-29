@@ -125,6 +125,8 @@ export interface TransitHost extends RideHost {
   riders(): readonly Passenger[];
   /** 도는 놀이 기구에서 타는 칸에 가장 가까운 빈자리 번호 */
   pickSeat(ride: HillRide): number;
+  cover(on: boolean): void;
+  serverNow(): number;
   /** 밤에 탈것을 따라가는 빛(HillRide.lit). at은 탈것의 바닥 점(월드 px), null이면 끈다. */
   lamp?(at: { x: number; y: number } | null): void;
   /** 화면이 따라갈 것. null이면 다시 나를 따라간다. */
@@ -154,6 +156,8 @@ export class CityTransit {
   private stops: readonly HillStop[] = [];
   private rides: readonly HillRide[] = [];
   private riding: Riding | null = null;
+  private inside?: { close(): void };
+  private warmed = false;
   /** 마지막으로 내린 때(performance.now) */
   private offAt = -AGAIN_AFTER_MS;
   /** 휴대폰에서 눌러 걸어가는 중인 정류장이나 탈것 */
@@ -219,6 +223,7 @@ export class CityTransit {
   getOff() {
     if (!this.riding || !this.canGetOff) return;
     const [x, y] = this.riding.ride.stand;
+    this.closeView();
     this.host.getOff({ x, y });
   }
 
@@ -256,6 +261,11 @@ export class CityTransit {
     });
   }
 
+  closeView() {
+    this.inside?.close();
+    this.inside = undefined;
+  }
+
   private rideBeside(tile: Tile) {
     return this.rides.find((r) => (tile.x === r.stand[0] && tile.y === r.stand[1]) || beside(tile, r.x, r.y, r.w, r.d));
   }
@@ -266,6 +276,10 @@ export class CityTransit {
     const tile = this.host.here();
     if (this.stopBeside(tile)) return '정류장 이용';
     const ride = this.rideBeside(tile) ?? this.boardBeside(tile);
+    if (import.meta.env.DEV && !this.warmed && ride && 'id' in ride && ride.id === 'fair-wheel') {
+      this.warmed = true;
+      void import('../view3d').then(m => m.preloadView3D('fair-wheel')).catch(() => {});
+    }
     return ride && `타기 · ${ride.name}`;
   }
 
@@ -366,6 +380,17 @@ export class CityTransit {
     view.place(0);
     this.host.follow(view.car);
     this.host.boarded();
+    if (import.meta.env.DEV && ride.id === 'fair-wheel') {
+      const riding = this.riding;
+      const angle = ((this.host.serverNow() % ride.ms) / ride.ms + view.n / 12) * 2 * Math.PI;
+      void import('../view3d').then(({openView3D, daylight}) => {
+        if (riding !== this.riding) return;
+        this.inside = openView3D({
+          root: this.host.root(), id: 'fair-wheel', since: riding.since, ms: ride.ms, angle,
+          ...daylight(), cover: on => this.host.cover(on), onLeave: () => this.getOff(),
+        });
+      }).catch(() => {});
+    }
   }
 
   /** 지금 탄 것과 탄 시간(남에게 알리는 값). 타지 않았으면 null */
@@ -381,6 +406,7 @@ export class CityTransit {
 
   /** 탈것 그림을 치우고 캐릭터를 다시 세운다. */
   private unseat(riding: Riding) {
+    this.closeView();
     riding.view.destroy();
     if (riding.ride.lit) this.host.lamp?.(null);
   }
