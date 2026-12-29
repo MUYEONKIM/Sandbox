@@ -7785,7 +7785,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const floorReady = ahead.art && this.textures.exists(ahead.key);
     // 큰 공원의 건물과 기구를 한 프레임에 전부 올리지 않는다.
     if (ahead.art && ahead.warm.length) {
-      for (const t0 = performance.now(); ahead.warm.length && performance.now() - t0 < AHEAD_BUDGET_MS; ) {
+      const t0 = performance.now();
+      if (ahead.to === 'fairgate') guestAtlas(this);
+      while (ahead.warm.length && performance.now() - t0 < AHEAD_BUDGET_MS) {
         const name = ahead.warm.pop()!;
         if (hasSprite(name)) this.spriteTexture(name);
       }

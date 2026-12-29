@@ -36,7 +36,7 @@ function meadow(p: LookPoint) {
   return pick(GRASS, p.wide * 0.6 + p.fine * 0.3 + h * 0.1);
 }
 
-function plaza(gx: number, gy: number, h: number) {
+export function plaza(gx: number, gy: number, h: number) {
   if (frac(gx * 2) < 0.07 || frac(gy * 2) < 0.07) return PAVE_GAP;
   const c = pick(PAVE, hash2(Math.floor(gx * 2) + 11, Math.floor(gy * 2) + 5) * 0.999);
   return h > 0.965 ? shade(c, 0.92) : c;

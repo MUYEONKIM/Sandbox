@@ -1,3 +1,4 @@
+import { paintFairBanks } from './fairWater';
 import { TOWN_TONES } from './townPalette';
 import type { StormWalls } from '../game/cliffWall';
 import { TILE_H, TILE_W } from '../config';
@@ -1160,6 +1161,8 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       const c = view.at(vx, sum - vx);
       const top = c ? view.floorTop(c) : 0;
       if (!c || (!top && !c.deck && !isles)) continue;
+      // 성의 섬과 다리는 칸별 절벽 대신 같은 곡선을 따라 한 번에 세운다.
+      if (lookId === 'fair' && c.x >= 36 && c.x <= 63 && c.y >= 26 && c.y <= 52) continue;
       const p = projectView(c.vx, c.vy);
       const X0 = p.x - left - 16;
       let slot = -1;
@@ -1336,6 +1339,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       }
     }
   }
+  if (lookId === 'fair') yield* paintFairBanks(dst, W, left, view.r, pack);
   if (look?.openSea === 'river') {
     // 바깥 강으로 이어지는 물 칸의 뒤쪽 귀퉁이에 남은 검은 점을 물빛으로 바꾼다(맵 끝의 물 칸만 훑는다).
     const mid = pack(look.water.mid);
