@@ -928,6 +928,10 @@ function readMine(id: string) {
 }
 
 async function main() {
+  if (import.meta.env.DEV) {
+    const id = new URLSearchParams(location.search).get('view3d');
+    if (id === 'fair-coaster') return (await import('./view3d')).preview(id);
+  }
   if (!isConfigured) {
     document.getElementById('game')!.textContent = '서버 설정이 없어 게임을 시작할 수 없습니다.';
     return;

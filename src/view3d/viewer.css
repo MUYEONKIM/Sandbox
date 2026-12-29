@@ -1,0 +1,31 @@
+.view3d {
+  position: fixed;
+  inset: 0;
+  z-index: 15000;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  padding: max(env(safe-area-inset-top), 10px) 4px;
+}
+.view3d canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+#hud .view3d button {
+  position: relative;
+  pointer-events: auto;
+  min-height: 56px;
+  min-width: 56px;
+  padding: 6px 14px;
+  font-size: 20px;
+  color: #fff2cc;
+  text-shadow: 1px 2px #4b2b1a;
+  border: 2px solid #713d21;
+  border-image: url('../ui/skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
+}
