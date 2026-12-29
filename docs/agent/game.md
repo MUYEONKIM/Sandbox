@@ -12,6 +12,7 @@
 - [game/blocks.md](game/blocks.md): 블록과 방. 블록, 벽지, 놓는 벽, 인벤토리, 보기 회전, 등과 횃불.
 - [game/economy.md](game/economy.md): 돈과 물건. 골드, 무기, 강화, 도박장, 거래소, 던전, 농장, 요리, 광산, 음식 가게.
 - [game/lands.md](game/lands.md): 땅과 맵. 맵 설계 원칙, 높낮이 맵, 뒷산과 언덕 맵들, 전쟁터, 대륙 지도, 맵 바깥 풍경.
+- [game/yards.md](game/yards.md): 목장과 과수원. 벌이의 기준, 함께 쓰는 가방, 자리, 여는 스위치.
 - [game/town.md](game/town.md): 시작마을. 광장, 건물 안, 대장간, 성형외과, 아이티공간, 크리스마스, 캠프파이어, 배치.
 - [game/city.md](game/city.md): 도시. 주택가, 번화가, 학교, 강변, 시장, 놀이동산, 문화 거리, 정류장, 체험과 도장.
 - [game/adventure.md](game/adventure.md): 예전 모험. 모험 맵, 몬스터, 장신구, 밝기와 등불.
