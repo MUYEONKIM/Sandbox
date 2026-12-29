@@ -1,3 +1,4 @@
+import { barnNo } from './ranchGate';
 import { fieldProp } from '../art/fieldLeaves';
 import { Rng } from '../art/pixels';
 import { BLOCKS, footprintOf, isFlat, type BlockId } from '../blocks';
@@ -386,7 +387,7 @@ export function generateMap(id: MapId): GameMap {
   const reserved: Tile[] = id === 'plains' ? plainsReserved() : [...(kept?.cells ?? []), ...roamers.map(({ x, y }) => ({ x, y }))];
   const tileOpen: ReadonlySet<number> = kept?.tileOpen ?? new Set();
   const fences = id === 'farm' ? farmFences() : [];
-  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen, ...(isRunMap(id) && { noBlocks: true as const }) };
+  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen, ...((isRunMap(id) || id === 'ranch' || barnNo(id) > 0) && { noBlocks: true as const }) };
 }
 
 /**

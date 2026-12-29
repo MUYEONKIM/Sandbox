@@ -1,5 +1,6 @@
+import { ranchOpen } from '../game/ranchGate';
 import { isPlot } from '../game/farm';
-import { FARM_KNOLL, FARM_MAX_LEVEL, FARM_PAD, FARM_POND, FARM_ROADS, FARM_SPAN, FARM_STREAM, FARM_STREAM_HALF, FARM_ZONES, Zone } from '../game/farmLand';
+import { FARM_KNOLL, FARM_MAX_LEVEL, FARM_PAD, FARM_POND, farmRoads, FARM_SPAN, FARM_STREAM, FARM_STREAM_HALF, FARM_ZONES, Zone } from '../game/farmLand';
 import { FARM_PROPS, isGate, plotFenceStyle } from '../game/farmLayout';
 import { TILE_W } from '../config';
 import { ORIGIN_X } from '../iso';
@@ -84,6 +85,7 @@ export function farmGround(size: number, snow: boolean, f: FieldPattern): (gx: n
   for (const { sprite, x, y } of FARM_PROPS) if (BEDS.test(sprite) && kinds[x + y * size] === K_MEADOW) kinds[x + y * size] = K_BED;
 
   const earth = TRACK[snow ? 1 : 0];
+  const ranchPath = ranchOpen();
   /** 심을 수 있는 땅: 이랑이 진 묵은 밭. 칸마다 가는 고랑으로 나뉘고 모서리 넷에 하나꼴로 말뚝이 선다. */
   const plot = (gx: number, gy: number, at: number, style: number): Color => {
     const fx = frac(gx);
@@ -177,6 +179,12 @@ export function farmGround(size: number, snow: boolean, f: FieldPattern): (gx: n
       const row = frac(gx * 4);
       return d > 0.39 || row < 0.24 ? 0x553529 : row > 0.72 ? 0x9f7048 : 0x795034;
     }
+    // 목장으로 가는 두 줄: 둘레 길에서 맵 끝까지 밟힌 흙길
+    if (ranchPath && gx > 42 && gy > 5.4 && gy < 8.6) {
+      const deep = 0.98 + rag * 0.5 - Math.abs(gy - 7 - Math.sin(gx * 1.3) * 0.07);
+      if (deep >= 0) return dirt(deep);
+      if (deep > -0.24) return f.verge[at];
+    }
     if (kind === K_BORDER) return !snow && rag > 0.4 ? petals[f.drift[at] > 0 ? 3 : 2] : f.verge[at];
     return soft();
   };
@@ -232,6 +240,7 @@ export function* farmBeyondSteps(snow: boolean): Generator<void, FarmBeyond, voi
   if (had) return had;
   const f = yield* fieldPatternSteps(snow);
   const earth = TRACK[snow ? 1 : 0];
+  const roads = farmRoads();
   const roadF = new Float32Array(N * N);
   const waterF = new Float32Array(N * N);
   let t0 = performance.now();
@@ -240,7 +249,7 @@ export function* farmBeyondSteps(snow: boolean): Generator<void, FarmBeyond, voi
     for (let i = 0; i < N; i++) {
       const x = LO + i / RES;
       let road = 99;
-      for (const { points, half } of FARM_ROADS) {
+      for (const { points, half } of roads) {
         const d = segDist(x, y, points) - half;
         if (d < road) road = d;
       }

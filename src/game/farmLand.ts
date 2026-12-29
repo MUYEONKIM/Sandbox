@@ -1,6 +1,7 @@
 import { fieldPlant } from '../art/fieldLeaves';
 import type { SpriteName } from '../art/sprites';
 import { FARM_FENCE_SHEET, FARM_PROPS, farmFences } from './farmLayout';
+import { ranchOpen } from './ranchGate';
 
 /**
  * 농장 바깥의 들판(2026-12-24 농장 다시 디자인, 사용자 "지금 농장도 디자인이나 배경같은 부분을 좀 업그레이드 하면 좋을텐데").
@@ -29,6 +30,12 @@ export const FARM_ROADS: readonly { points: readonly Pt[]; half: number }[] = [
   { half: 0.45, points: [[-7.1, 28], [-8.6, 27.6]] },
   { half: 0.6, points: [[19.5, 52.4], [19.8, 55.6]] },
 ];
+
+/** 목장이 열려 있을 때만 있는 것(2026-12-29): 동쪽 띠의 빈 두 줄에서 나무 문을 지나 북동쪽으로 가는 흙길과 그 문, 길가의 등 */
+const RANCH_ROAD: { points: readonly Pt[]; half: number } = { half: 0.95, points: [[45, 7], [48.9, 7.1], [55, 7], [58.4, 4.6], [60.4, -3], [62.6, -14], [66, -28], [74, -52]] };
+export const FARM_RANCH_GATE = { sprite: 'ranch/place/gate' as SpriteName, x: 53, y: 5, w: 1, d: 4, face: [1, 0] as Pt, side: 'right' as const };
+export const FARM_RANCH_LAMPS: readonly Pt[] = [[50.6, 5.4], [57.4, 3.4]];
+export const farmRoads = () => (ranchOpen() ? [...FARM_ROADS, RANCH_ROAD] : FARM_ROADS);
 
 /** 냇물(가운데 선): 북동쪽에서 내려와 물레방아를 돌리고 동쪽 변을 따라 흐른 뒤 다리 밑을 지나 연못에 든다. */
 export const FARM_STREAM: readonly Pt[] = [[88, -52], [74, -22], [65.5, 0], [62.5, 13], [60.4, 19.4], [56.5, 20.9], [52.8, 21.6], [51.3, 25.5], [51.5, 34], [52.7, 43], [53, 49.2], [54.2, 53], [51, 60], [44, 66.5], [30, 70.5], [10, 72.5], [-12, 78], [-44, 96]];
@@ -107,6 +114,9 @@ export const FARM_WINDOWS: Readonly<Record<string, readonly (readonly [number, n
   'land/fm-mill-back': [[43, 77]],
   'land/fm-mill-x-back': [[57, 77]],
   'land/fm-water': [[92, 79]],
+  // 목장으로 가는 나무 문에 건 등
+  'ranch/place/gate': [[5, 40]],
+  'ranch/place/gate-x': [[87, 40]],
   'land/fm-house': [[20, 75], [40, 82]],
   'land/fm-house-x': [[79, 75], [60, 82]],
   'land/fm-house-back': [[29, 74]],
@@ -155,6 +165,7 @@ export function farmSprites(): SpriteName[] {
   const names = new Set<SpriteName>([FARM_FENCE_SHEET as SpriteName, FARM_SAILS.sheet, FARM_BRIDGE.sprite]);
   for (const { sprite } of FARM_PROPS) names.add(sprite);
   for (const { sprite } of FARM_SITES) names.add(sprite);
+  if (ranchOpen()) names.add(FARM_RANCH_GATE.sprite).add('ranch/place/gate-x').add('ranch/place/sign');
   for (const name of Object.values(FARM_WOODS)) names.add(name);
-  return [...names].map(fieldPlant).filter((name) => /^(field|land|ruin)\//.test(name));
+  return [...names].map(fieldPlant).filter((name) => /^(field|land|ruin|ranch)\//.test(name));
 }

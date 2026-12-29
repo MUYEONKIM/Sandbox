@@ -9,6 +9,7 @@ import type { TowerId } from './tower';
 import { HOME_IDS } from './homes';
 import { HILL_MAP_IDS } from './hillMaps';
 import { CITY_ROOM_IDS } from './cityRooms';
+import { barnLevel, barnNo } from './ranchGate';
 
 /**
  * Q/E 화면 회전 1.5단계(2026-12-06, 공유 노트 plan-rotate-1205.md): 건물 안 층 가운데 돌릴 수 있는 곳.
@@ -30,7 +31,12 @@ export const LOBBY_ART = 'villa/lobby';
 export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8']);
 
 /** 층 그림 텍스처 이름. 회전 0은 예전 이름 그대로다. */
-export const interiorKey = (id: MapId, r: number) => (r ? `interior-${id}-r${r}` : `interior-${id}`);
+export const interiorKey = (id: MapId, r: number) => {
+  // 축사 예순 채는 크기만 다르므로 크기마다 한 장을 함께 쓴다.
+  const barn = barnNo(id);
+  const name = barn ? `barn-${barnLevel(barn)}` : id;
+  return r ? `interior-${name}-r${r}` : `interior-${name}`;
+};
 
 /**
  * Q/E 화면 회전 2단계 2부(2026-12-06, 사용자 "작업장에서도 화면이 돌아가도록 한다", "농장도 같이 돌아가게 해"): 작업장 넷과 농장. 시작마을은 돌리지 않는다(PM 결정).

@@ -73,6 +73,7 @@ import { SNOWFIELD } from './hills/snowfield';
 import { VOLCANO } from './hills/volcano';
 import { WINDISLE } from './hills/windisle';
 import { WRECKBEACH } from './hills/wreckbeach';
+import { RANCH } from './hills/ranch';
 import { waySprites } from './waySigns';
 
 /**
@@ -106,7 +107,7 @@ export interface HillRoad {
 }
 
 /** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임), glow 땅과 물에 스민 불빛(늪의 겉모습만). 늪의 겉모습에서 gravel은 고인 웅덩이를 비우고 물가의 진흙을 좁히는 자리다 */
-export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass' | 'glow';
+export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass' | 'glow' | 'mud';
 
 /**
  * 문으로 드나드는 건물(2026-12-24 건물 틀). 시작마을 건물과 같은 방식으로 선다: 네 방향 그림, 이름표, 굴뚝 연기, 문 앞에서 걸어 들어가는 문.
@@ -421,6 +422,7 @@ export const HILL_MAPS = {
   cityarts: withFieldPlants(CITYARTS),
   artsway: withFieldPlants(ARTSWAY),
   schoolback: withFieldPlants(SCHOOLBACK),
+  ranch: withFieldPlants(RANCH),
   // 평원 맵 넷(2026-12-27)
   duskfield: DUSKFIELD,
   goldpath: GOLDPATH,
@@ -480,6 +482,8 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   city.push(...fairSprites(hillMap(id).fair));
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
+  // 목장 풍차의 도는 날개(ranchView.ts)
+  if (id === 'ranch') city.push('land/fm-sails');
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
   city.push(...trees.map(({ sprite }) => capOff(sprite)).filter((name): name is SpriteName => name !== null));
   // 물막이를 연 뒤의 그림과 물이 빠진 자리의 진흙(ruin/ms-mud: 한 칸)
@@ -514,7 +518,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 성 안의 벽에 붙는 것과 샹들리에
   const hall = outland?.still?.hall;
   if (hall) city.push(...hall.marks.map(([, name]) => name), ...(hall.lamps ?? []).map(([name]) => name));
-  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(field|land|ruin|city|houses)\/|^villa\/house/.test(name)));
+  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(field|land|ruin|city|houses|ranch)\/|^villa\/house/.test(name)));
   if (hillMap(id).fieldBeds) names.add('field/beds');
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
