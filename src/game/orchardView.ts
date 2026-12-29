@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { lawnSize, paintAim, paintCare, paintCount, paintLawn, paintPlus, paintRope, paintSign, SIGN_ART, type LotLook } from '../art/orchardLots';
+import { nightGlow } from '../art/nightGlow';
 import { ORCHARD_BITS, type OrchardBits } from '../art/orchardBits';
 import { fruitPoints, TREE_FRAME, TREE_HEIGHT, treeFrame, WILD_FRAME, type OrchardFruit, type OrchardStage } from '../art/orchardTrees';
 import { depthOf, gridToWorld, tileCenter, viewTurn } from '../iso';
@@ -49,6 +50,8 @@ export interface LotView {
   bushes: { name: OrchardBits; flip: boolean; angle: number }[];
   /** 나무가 있는 땅의 사다리와 바구니 */
   tools: ImageObject[];
+  /** 한가운데의 돌과 그 위의 열매(nightYard.ts) */
+  night: ImageObject[];
   /** 팻말이나 아치의 발(월드 px)과 이름이 놓이는 높이 */
   signX: number;
   signY: number;
@@ -72,6 +75,8 @@ export interface Spot {
   glow?: ImageObject;
   wet?: ImageObject;
   rich?: ImageObject;
+  /** 시든 나무 꼭대기에 남은 마지막 열매와 그 빛 */
+  crown?: ImageObject[];
   height: number;
   /** 이만큼 옆까지는 뒤에 선 사람을 가린다(px) */
   half: number;
@@ -138,7 +143,7 @@ export class OrchardView {
       const count = Math.ceil(h / BAND);
       for (let i = 0; i < count; i++) texture.add(`band${i}`, 0, 0, h + i * (BAND + RISE), w, BAND + RISE);
       const view: LotView = {
-        lot, look: 'empty', name: '빈 땅', bushes: [], tools: [], baked: false, full: new Set(),
+        lot, look: 'empty', name: '빈 땅', bushes: [], tools: [], night: [], baked: false, full: new Set(),
         ground: scene.add.image(0, 0, key, 'floor').setDepth(DEPTH_LOT),
         bands: Array.from({ length: count }, (_, i) => scene.add.image(0, 0, key, `band${i}`).setOrigin(0.5, 0)), signX: 0, signY: 0, tagUp: 0, box: { x: 0, y: 0, w, h }, on: true,
       };
@@ -181,7 +186,7 @@ export class OrchardView {
   private unbaked = true;
   private nextBake = 0;
 
-  private bit(name: OrchardBits) {
+  bit(name: OrchardBits) {
     return this.scene.add.image(0, 0, BITS, name).setOrigin(0.5, 1);
   }
 
@@ -219,7 +224,7 @@ export class OrchardView {
     v.bushes.sort((a, b) => Math.abs(a.angle) - Math.abs(b.angle));
   }
 
-  private load(key: string, sheet?: { width: number; height: number }) {
+  load(key: string, sheet?: { width: number; height: number }) {
     const { textures } = this.scene;
     if (textures.exists(key)) return true;
     if (!this.pending.has(key)) {
@@ -314,6 +319,7 @@ export class OrchardView {
     if (!t || !stage) {
       for (const im of [s.image, s.glow, s.wet, s.rich]) im?.destroy();
       s.image = s.glow = s.wet = s.rich = undefined;
+      this.uncrown(s);
       this.size(s);
       return;
     }
@@ -330,6 +336,10 @@ export class OrchardView {
       else if (Number(image.frame.name) !== frame) image.setFrame(frame);
       image.setFlipX(withered && s.slot % 2 === 1);
     }
+    const drop = path('drops', t.kind);
+    if (withered && this.grove?.night && s.image) {
+      if (!s.crown && this.load(drop)) s.crown = [nightGlow(this.scene, LAST_LIGHT, 17), this.scene.add.image(0, 0, drop)];
+    } else this.uncrown(s);
     const growing = stage === 'sapling' || stage === 'young';
     s.wet = this.care(s.wet, 'orchard-wet', growing && Date.parse(t.waterAt) > this.now);
     s.rich = this.care(s.rich, 'orchard-rich', growing && Date.parse(t.soilAt) > this.now);
@@ -337,6 +347,11 @@ export class OrchardView {
     if (glow && this.load(glow)) {
       s.glow ??= this.scene.add.image(s.x, s.y, glow).setOrigin(0.5, TREE_FRAME.footY / TREE_FRAME.height).setBlendMode(Phaser.BlendModes.ADD);
     } else if (s.glow) { s.glow.destroy(); s.glow = undefined; }
+  }
+
+  private uncrown(s: Spot) {
+    for (const im of s.crown ?? []) im.destroy();
+    s.crown = undefined;
   }
 
   private care(old: ImageObject | undefined, key: string, on: boolean) {
@@ -376,17 +391,13 @@ export class OrchardView {
       v.sign?.setOrigin(0.5, 1).setPosition(gate.x, gate.y + 8);
     } else v.sign?.setPosition(gate.x, gate.y);
     v.sign?.setDepth(gate.depth + 4);
-    const grown = this.spots.filter((s) => s.lot === v && s.tree && Date.parse(s.tree.grown) <= this.now);
-    if (!!grown.length !== !!v.tools.length || (v.tools.length && !this.ready)) {
+    const spots = this.toolSpots(v);
+    if (!!spots !== !!v.tools.length || (v.tools.length && !this.ready)) {
       for (const tool of v.tools) tool.destroy();
-      v.tools = grown.length && this.ready ? [this.bit('ladder'), this.bit('basket')] : [];
+      v.tools = spots && this.ready ? [this.bit('ladder'), this.bit('basket')] : [];
     }
-    if (v.tools.length) {
-      const slot = grown[lot.no % grown.length].tile;
-      const [ix, iy] = [lot.x - slot.x, lot.y - slot.y];
-      const inward = Math.abs(ix) > Math.abs(iy) ? { x: Math.sign(ix), y: 0 } : { x: 0, y: Math.sign(iy) };
-      const ladder = at(slot.x + 0.5 + inward.y * 0.9, slot.y + 0.5 + inward.x * 0.9);
-      const basket = at(slot.x + 0.5 + inward.x * 1.1 - inward.y * 0.6, slot.y + 0.5 + inward.y * 1.1 - inward.x * 0.6);
+    if (spots && v.tools.length) {
+      const [ladder, basket] = spots.map(({ x, y }) => at(x, y));
       v.tools[0].setPosition(ladder.x, ladder.y + 4).setDepth(ladder.depth + 3);
       v.tools[1].setPosition(basket.x, basket.y + 4).setDepth(basket.depth + 3);
     }
@@ -395,8 +406,22 @@ export class OrchardView {
     this.bandsOn(v);
   }
 
+  /** 사다리와 바구니가 놓인 자리(칸 좌표). 다 자란 나무가 없으면 없다 */
+  toolSpots(v: LotView) {
+    const { lot } = v;
+    const grown = this.spots.filter((s) => s.lot === v && s.tree && Date.parse(s.tree.grown) <= this.now);
+    if (!grown.length) return undefined;
+    const slot = grown[lot.no % grown.length].tile;
+    const [ix, iy] = [lot.x - slot.x, lot.y - slot.y];
+    const inward = Math.abs(ix) > Math.abs(iy) ? { x: Math.sign(ix), y: 0 } : { x: 0, y: Math.sign(iy) };
+    return [
+      { x: slot.x + 0.5 + inward.y * 0.9, y: slot.y + 0.5 + inward.x * 0.9 },
+      { x: slot.x + 0.5 + inward.x * 1.1 - inward.y * 0.6, y: slot.y + 0.5 + inward.y * 1.1 - inward.x * 0.6 },
+    ];
+  }
+
   /** 덤불이 선 자리: 뜰의 한가운데에서 잰 화면 px */
-  private bush(v: LotView, angle: number) {
+  bush(v: LotView, angle: number) {
     const { lot } = v;
     const a = lot.gate.angle + angle;
     const r = lotRadius(lot, a);
@@ -455,7 +480,7 @@ export class OrchardView {
   }
 
   private parts(v: LotView) {
-    return [v.ground, v.sign, ...v.bands, ...v.tools].filter((im): im is ImageObject => !!im);
+    return [v.ground, v.sign, ...v.bands, ...v.tools, ...v.night].filter((im): im is ImageObject => !!im);
   }
 
   /** 땅의 주인이 생기는 순간: 덤불이 아치에서부터 차례로 피어나고 아치가 솟으며, 흙 자리들이 함께 나타난다. */
@@ -509,27 +534,30 @@ export class OrchardView {
       if (!this.busy.has(s)) this.look(s, night);
       s.image?.setPosition(s.x, s.y).setDepth(s.depth);
       s.glow?.setPosition(s.x, s.y).setDepth(s.depth + 1);
+      s.crown?.forEach((im) => im.setPosition(s.x + (s.slot % 2 ? -CROWN.x : CROWN.x), s.y + CROWN.y));
+      s.crown?.[1].setDepth(s.depth + 1);
       s.wet?.setPosition(s.x, s.y);
       s.rich?.setPosition(s.x, s.y);
     }
     if (this.ring) this.ring.image.setPosition(this.ring.spot.x, this.ring.spot.y);
   }
 
-  update(time: number, me: Tile, zoom: (x: number, y: number) => { x: number; y: number }) {
+  /** focus: 나무가 가리면 안 되는 자리들, version은 그 자리가 달라졌는지 */
+  update(time: number, me: Tile, zoom: (x: number, y: number) => { x: number; y: number }, night: { version: number; focus(me: Tile): Focus[] }) {
     const view = this.scene.cameras.main.worldView;
     const turn = viewTurn();
     if (turn !== this.turn) this.finish();
-    const night = phaseOf(kstHour(this.now || Date.now())) === 'evening';
+    const evening = phaseOf(kstHour(this.now || Date.now())) === 'evening';
     if (this.dirty || turn !== this.turn) {
       this.turn = turn;
       this.dirty = false;
-      this.layout(night);
+      this.layout(evening);
       this.seen = '';
     }
-    const seen = `${view.left},${view.top},${view.width},${view.height},${me.x},${me.y}`;
+    const seen = `${view.left},${view.top},${view.width},${view.height},${me.x},${me.y},${night.version}`;
     if (seen !== this.seen) {
       this.seen = seen;
-      this.show(me, night, zoom);
+      this.show(me, evening, zoom, night.focus(me));
     }
     if (this.bees.length && time >= this.beeTick) this.fly(time, me);
     // 화면 밖의 땅은 걸어서 닿기 전에 하나씩 미리 구워 둔다.
@@ -550,7 +578,7 @@ export class OrchardView {
   }
 
   /** 화면에 드는 것만 보이고, 나를 가리는 나무는 비친다. */
-  private show(me: Tile, night: boolean, zoom: (x: number, y: number) => { x: number; y: number }) {
+  private show(me: Tile, night: boolean, zoom: (x: number, y: number) => { x: number; y: number }, focus: Focus[]) {
     const view = this.scene.cameras.main.worldView;
     const player = tileCenter(me.x, me.y);
     player.y -= this.world.groundLift(me.x, me.y);
@@ -569,8 +597,9 @@ export class OrchardView {
     }
     const veil = (s: { x: number; y: number; depth: number; height: number; half: number }, ...images: (ImageObject | undefined)[]) => {
       const on = s.x >= view.left - 52 && s.x <= view.right + 52 && s.y >= view.top - 8 && s.y <= view.bottom + 132;
-      const hides = depth < s.depth && Math.abs(player.x - s.x) < s.half && s.y - player.y < s.height && player.y <= s.y;
-      const alpha = hides ? 0.45 : 1;
+      const hides = (p: { x: number; y: number }, wide: number) => Math.abs(p.x - s.x) < s.half + wide && s.y - p.y < s.height && p.y <= s.y;
+      let alpha = depth < s.depth && hides(player, 0) ? 0.45 : 1;
+      for (const p of focus) if (p.alpha < alpha && p.depth < s.depth && hides(p, 14)) alpha = p.alpha;
       for (const im of images) {
         if (!im) continue;
         if (im.visible !== on) im.setVisible(on);
@@ -582,7 +611,7 @@ export class OrchardView {
     let count = 0;
     for (const s of this.spots) {
       if (!s.image) continue;
-      const on = veil(s, s.image, s.glow);
+      const on = veil(s, s.image, s.glow, ...(s.crown ?? []));
       if (!on || s.stage !== 'bloom' || night || count >= 4) continue;
       const bee = this.bees[count++];
       if (bee) bee.spot = s;
@@ -860,6 +889,17 @@ export class OrchardView {
     const old = s.image;
     s.image = undefined;
     const lean = s.slot % 2 ? -1 : 1;
+    // 꼭대기의 마지막 열매가 먼저 떨어진다.
+    const [light, last] = s.crown ?? [];
+    s.crown = undefined;
+    if (last) {
+      this.play(delay, (ms) => {
+        const x = last.x;
+        const y = Math.round(s.y + fall(ms - 160, CROWN.y, 8));
+        for (const im of [light, last]) im.setPosition(x, y).setAlpha(ms < 1500 ? 1 : 1 - (ms - 1500) / 400);
+        return ms >= 1900;
+      }, () => { light.destroy(); last.destroy(); });
+    }
     this.play(delay, (ms) => {
       const t = Math.min(1, ms / 480);
       old.setRotation(lean * t * t * 1.5).setAlpha(ms < 480 ? 1 : 1 - (ms - 480) / 260);
@@ -930,15 +970,22 @@ export class OrchardView {
       this.scene.textures.remove(`orchard-lot-${v.lot.no}`);
       this.tags.remove(`lot-${v.lot.no}`);
     }
-    for (const s of this.spots) for (const im of [s.image, s.glow, s.wet, s.rich]) im?.destroy();
+    for (const s of this.spots) for (const im of [s.image, s.glow, s.wet, s.rich, ...(s.crown ?? [])]) im?.destroy();
     for (const t of this.wild) t.image?.destroy();
     for (const b of this.bees) { b.body.destroy(); b.wing.destroy(); }
   }
 }
 
 const BITS = 'orchard-bits';
+/** 나무가 가리면 안 되는 자리(월드 px)와 그 앞에 선 나무의 진하기 */
+export interface Focus { x: number; y: number; depth: number; alpha: number }
+
 /** 덤불의 발은 뜰의 가장자리보다 조금 아래에 온다(px) */
-const BUSH_FOOT = 6;
+export const BUSH_FOOT = 6;
+/** 마지막 열매의 빛 */
+export const LAST_LIGHT = 0xffe08a;
+/** 시든 나무의 발에서 꼭대기 열매까지 */
+const CROWN = { x: -5, y: -76 };
 const SWAY_MS = 900;
 
 /** 열매가 매달린 자리에서 땅까지 떨어져 두 번 튄다. ms는 떨어지기 시작한 뒤의 시각 */

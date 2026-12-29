@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 
 interface Product {
   id: string;
-  kind: 'ranch' | 'orchard';
+  kind: 'ranch' | 'orchard' | 'night';
   label: string;
 }
 
@@ -16,6 +16,8 @@ const catalog = new Map<string, Product>();
 export const goodsCount = (id: string) => counts.get(id) ?? 0;
 export const goodsLabel = (id: string) => catalog.get(id)?.label ?? id;
 export const goodsIcon = (id: string) => import.meta.env.BASE_URL + 'sprites/' + catalog.get(id)?.kind + '/goods/' + id + '.webp';
+/** 서버가 준 물건 목록에 밤손님의 것이 없다: 스위치가 꺼져 있다. 목록을 아직 받지 않았으면 모른다(false) */
+export const nightClosed = () => catalog.size > 0 && ![...catalog.values()].some((p) => p.kind === 'night');
 export function goodsLeft(id: string, count: number) {
   counts.set(id, count);
 }
