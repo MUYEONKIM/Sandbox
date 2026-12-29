@@ -1349,13 +1349,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.myMate.arrived(this.transit.now?.id ?? null);
     },
     riders: () => this.ridersOf(this.session.profile.id, this.me),
-    neighbor: (ride, n) => {
+    neighbor: (ride, n, wrap) => {
       if (!this.otherRides.size) return;
       for (const id of this.others.keys()) {
         const other = this.otherRides.of(id);
         if (other?.ride.id !== ride.id) continue;
         const gap = Math.abs(n - other.n);
-        if (gap === 1 || gap === (ride.id === 'fair-wheel' ? 11 : 7)) return other.riders[0];
+        if (ride.id === 'fair-carousel' && Math.floor(n / 6) !== Math.floor(other.n / 6)) continue;
+        if (ride.id === 'fair-train' && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
+        if (gap === 1 || gap === wrap - 1) return other.riders[0];
       }
     },
     pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
@@ -9121,7 +9123,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private nextUse(): string | null {
     if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
-    if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
+    if (this.transit.locked) return !this.transit.viewing && this.transit.canGetOff ? '내리기' : null;
     const door = this.landmarkDoor();
     if (door) return this.exitDoor?.portals.includes(door) ? '나가기' : '들어가기';
     const event = this.eventRoom?.hint();

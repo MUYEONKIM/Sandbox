@@ -179,26 +179,28 @@ const smooth = (t: number) => {
   return f * f * (3 - 2 * f);
 };
 
+export function dropLift(t: number) {
+  if (t < 0.56) return smooth((t - 0.1) / 0.46);
+  if (t < 0.63) return 1;
+  if (t < 0.665) return 1 - ((t - 0.63) / 0.035) ** 2;
+  const hop = (from: number, long: number, high: number) => {
+    const f = (t - from) / long;
+    return f > 0 && f < 1 ? 4 * high * f * (1 - f) : 0;
+  };
+  return hop(0.665, 0.03, 0.07) + hop(0.695, 0.02, 0.025);
+}
+
 /** 자이로드롭: 천천히 올라가 멈췄다가 떨어지고 두 번 튄다. */
 export function dropRig(cx: number, cz: number): Rig {
   const LOW = 24;
   const TRAVEL = 252;
   // 왼쪽부터 차례로 앉는다.
   const seats = [[-40.7, -1.4], [-25.3, 11.6], [0.1, 13.7], [25.6, 11.6], [40.8, -1.4]] as const;
-  const lift = (t: number) => {
-    if (t < 0.56) return smooth((t - 0.1) / 0.46);
-    if (t < 0.63) return 1;
-    if (t < 0.665) return 1 - ((t - 0.63) / 0.035) ** 2;
-    const hop = (from: number, long: number, high: number) => {
-      const f = (t - from) / long;
-      return f > 0 && f < 1 ? 4 * high * f * (1 - f) : 0;
-    };
-    return hop(0.665, 0.03, 0.07) + hop(0.695, 0.02, 0.025);
-  };
+
   return (t, time, pen) => {
     const o = gridToWorld(cx, cz);
     const y = o.y - 8;
-    const at = y - LOW - TRAVEL * lift(t);
+    const at = y - LOW - TRAVEL * dropLift(t);
     pen.put('base', o.x, y);
     pen.put('ring', o.x, at);
     pen.put('tower', o.x, y);
@@ -370,6 +372,13 @@ export function carouselRig(cx: number, cz: number): Rig {
   };
 }
 
+export function bumperAt(n: number, t: number) {
+  const inner = n > 4;
+  const a = inner ? -(4 * t + n / 2) * TAU : (3 * t + n / 5) * TAU + 0.3 * Math.sin((5 * t + n * 0.37) * TAU);
+  const r = inner ? 0.36 : 1 - 0.09 * (1 + Math.sin((7 * t + n * 0.61) * TAU));
+  return { x: 4.4 * r * Math.cos(a), z: 0.6 + 3.2 * r * Math.sin(a) };
+}
+
 /** 범퍼카: 앞에서는 홀 안을 도는 차가 보인다. 뒤에서는 벽에 가려 타는 사람도 보이지 않는다. */
 export function bumpRig(cx: number, cz: number): Rig {
   const CARS = 7;
@@ -384,15 +393,9 @@ export function bumpRig(cx: number, cz: number): Rig {
       pen.put(part, x, y, flip, [-16, 200], 8);
     };
     const cars = Array.from({ length: CARS }, (_, n) => {
-      const inner = n > 4;
-      const at = (s: number) => {
-        const a = inner ? -(4 * s + n / 2) * TAU : (3 * s + n / 5) * TAU + 0.3 * Math.sin((5 * s + n * 0.37) * TAU);
-        const r = inner ? 0.36 : 1 - 0.09 * (1 + Math.sin((7 * s + n * 0.61) * TAU));
-        return { x: cx + 4.4 * r * Math.cos(a), z: cz + 0.6 + 3.2 * r * Math.sin(a) };
-      };
-      const p = at(t);
-      const q = at(t + 0.002);
-      return { n, ...gridToWorld(p.x, p.z), face: heading(Math.atan2(q.z - p.z, q.x - p.x)) };
+      const p = bumperAt(n, t);
+      const q = bumperAt(n, t + 0.002);
+      return { n, ...gridToWorld(cx + p.x, cz + p.z), face: heading(Math.atan2(q.z - p.z, q.x - p.x)) };
     }).sort((a, b) => a.y - b.y);
     if (!front) for (const car of cars) pen.seat(car.n, car.x, car.y, false, false, [0, 0], -14);
     if (front) {

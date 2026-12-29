@@ -128,7 +128,7 @@ export interface TransitHost extends RideHost {
   riders(): readonly Passenger[];
   /** 도는 놀이 기구에서 타는 칸에 가장 가까운 빈자리 번호 */
   pickSeat(ride: HillRide): number;
-  neighbor(ride: HillRide, n: number): Passenger | undefined;
+  neighbor(ride: HillRide, n: number, wrap: number): Passenger | undefined;
   cover(on: boolean): void;
   serverNow(): number;
   /** 밤에 탈것을 따라가는 빛(HillRide.lit). at은 탈것의 바닥 점(월드 px), null이면 끈다. */
@@ -142,17 +142,17 @@ export interface TransitHost extends RideHost {
 }
 
 const fixed = () => 0;
-const turn = (seat: number) => seat * Math.PI / 4;
-const views: Partial<Record<string, { id: Options['id']; angle(seat: number): number }>> = {
-  'fair-wheel': { id: 'fair-wheel', angle: seat => seat * Math.PI / 6 },
-  'fair-carousel': { id: 'fair-carousel', angle: turn },
-  'fair-swing': { id: 'fair-swing', angle: turn },
-  'fair-cups': { id: 'fair-cups', angle: turn },
-  'fair-bump': { id: 'fair-bump', angle: turn },
+const turn = (count: number) => (seat: number) => seat * 2 * Math.PI / count;
+const views: Partial<Record<string, { id: Options['id']; angle(seat: number): number; wrap?: number }>> = {
+  'fair-wheel': { id: 'fair-wheel', wrap: 12, angle: turn(12) },
+  'fair-carousel': { id: 'fair-carousel', wrap: 6, angle: n => (n % 6 + (n >= 6 ? .5 : 0)) * Math.PI / 3 },
+  'fair-swing': { id: 'fair-swing', wrap: 12, angle: turn(12) },
+  'fair-cups': { id: 'fair-cups', wrap: 8, angle: turn(8) },
+  'fair-bump': { id: 'fair-bump', angle: fixed },
   'fair-coaster': { id: 'fair-coaster', angle: fixed },
   'fair-train': { id: 'fair-train', angle: fixed },
-  'fair-flume': { id: 'fair-flume', angle: fixed },
-  'fair-swan': { id: 'fair-swan', angle: fixed },
+  'fair-flume': { id: 'fair-flume', wrap: 4, angle: turn(4) },
+  'fair-swan': { id: 'fair-swan', wrap: 5, angle: turn(5) },
   'fair-ship': { id: 'fair-ship', angle: fixed },
   'fair-drop': { id: 'fair-drop', angle: fixed },
 };
@@ -443,7 +443,7 @@ export class CityTransit {
         this.inside = openView3D({
           root: this.host.root(), id: scene.id, since: riding.since, ms: ride.ms,
           start: riding.start, seat: view.n, angle: scene.angle(view.n),
-          neighbor: () => view.riders[1]?.portrait() ?? this.host.neighbor(ride, view.n)?.portrait(),
+          neighbor: () => view.riders[1]?.portrait() ?? this.host.neighbor(ride, view.n, scene.wrap ?? 0)?.portrait(),
           ...daylight(), cover: on => this.host.cover(on), onLeave: () => this.getOff(),
         });
       }).catch(() => {});
