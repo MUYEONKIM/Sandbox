@@ -1,4 +1,3 @@
-import { paintOrchardFloor } from '../art/orchardFloor';
 import { Orchard } from './orchard';
 import { Ranch } from './ranch';
 import { goodsCount, goodsLeft } from '../net/goods';
@@ -2225,7 +2224,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 농장은 바깥 들판이 이어져 앞쪽 블록 옆면을 지운다(2026-12-24, farmLand.ts).
     if (id === 'farm') trimGroundSides(canvas, map.size, 1);
     if (map.hill && isHillMap(id)) {
-      if (id === 'orchard') paintOrchardFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillView(map.hill, r), SNOW_MAPS.has(id));
       paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), SNOW_MAPS.has(id));
       yield;
     }
@@ -3307,14 +3305,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.ranch = new Ranch(this, id, this.world, this.tags, this.economy, (line) => this.hud.toast(line), () => this.ranchChanged());
     }
     if (Orchard.includes(id)) {
-      this.orchard = new Orchard(this, this.world, this.session, this.economy, line => this.hud.toast(line),
+      this.orchard = new Orchard(this, this.world, this.tags, this.session, this.economy, line => this.hud.toast(line),
         async () => {
           let finished = false;
           await this.firstDay('orchardist', () => { finished = true; });
           return finished;
-        }, () => {
-          const npc = this.npcs.all.find(n => n.spec.id === 'orchardist');
-          if (npc) this.openJobTalk(npc);
+        }, (x, y) => {
+          const cam = this.cameras.main;
+          return { x: (x - cam.worldView.x) * cam.zoom, y: (y - cam.worldView.y) * cam.zoom };
         });
     }
     this.npcs.show(id);
@@ -5876,7 +5874,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateWalkDoor(time);
     this.npcs.watch(this.me.tile);
     if (this.orchard && !this.turnMotion.busy) {
-      this.orchard.update(time, this.me.tile, this.canAct && !this.traveling, this.keys.workHeldSince);
+      this.orchard.update(time, this.me.tile, this.canAct && !this.traveling);
     }
     if (this.ranch && !this.turnMotion.busy) this.ranch.update(time, this.me.tile, this.canAct && !this.traveling);
     this.npcs.update(time, this.cameras.main.worldView);
@@ -6072,7 +6070,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key(this.keys.workHeldSince) && !this.ranch?.use(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.use(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -7948,11 +7946,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       n++;
     };
     see(this.minimapEpoch);
-    const orchardWater = this.orchard?.water;
-    if (orchardWater) {
-      see(orchardWater.x);
-      see(orchardWater.y);
-    }
+    if (this.orchard) see(this.orchard.epoch);
     see(this.world.version);
     see(this.me.tile.x);
     see(this.me.tile.y);
@@ -7973,7 +7967,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       others,
       blocks: [...this.world.blockTiles(), ...this.world.map.walls, ...this.world.map.partitions],
       portals: this.minimapPortals(),
-      orchardWater,
+      yards: this.orchard?.yards,
       bosses: this.advField?.bossDots ?? [],
     });
   }
@@ -9852,6 +9846,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (to === 'office') this.office.open();
     else if (to === 'coop') this.coop.open();
     else if (to === 'ranch-care') this.ranch?.open();
+    else if (to === 'orchard-shop') this.orchard?.shop();
     else if (to === 'shop') this.shop.open();
     else if (to === 'forge-shop') this.forge.openAt('buy');
     else if (to === 'forge-anvil') this.forge.openAt('anvil');
@@ -10074,8 +10069,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkTo(npc: Npc) {
     this.npcGoal = null;
     this.stopWork();
-    if (npc.spec.id === 'orchardist' && this.orchard) {
-      void this.orchard.talk();
+    if (npc.spec.id === 'orchardist' && this.orchard?.first) {
+      void this.orchard.meet();
       return;
     }
     if (npc.spec.id === 'rancher' && this.ranch && (this.ranch.first || !npc.spec.opens)) {
@@ -12827,7 +12822,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 접속자 명단이 바뀜(main.ts가 세션에서 넘김): 들어온 친구는 일어나고, 나간 친구는 앉는다. */
   setOnlineIds(ids: ReadonlySet<string>) {
-    this.orchard?.presence();
     this.away.setOnline(ids);
   }
 

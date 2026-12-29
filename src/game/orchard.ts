@@ -1,282 +1,526 @@
 import type Phaser from 'phaser';
-import { goodsLabel, rememberGoods } from '../net/goods';
-import { orchardAction, orchardState, stage, type Act, type Args, type OrchardState, type Verb } from '../net/orchard';
+import type { OrchardFruit } from '../art/orchardTrees';
+import { goodsLabel } from '../net/goods';
+import { orchardDo, orchardGrove, type Args, type Grove, type Tree, type Verb } from '../net/orchard';
 import type { GameSession } from '../net/session';
+import { sound } from '../sound/engine';
 import { orchardSound } from '../sound/orchard';
-import { OrchardPanel, orchardWindow } from '../ui/orchard';
+import type { NameTags } from '../ui/nametags';
+import { pickSapling } from '../ui/orchard';
+import { YardPanel, type YardAction } from '../ui/yardPanel';
+import { yardShop, type ShopTab, type YardShop } from '../ui/yardShop';
 import type { Economy } from './economy';
+import { goldText, toGold } from './gold';
 import { moments } from './moments';
-import { ORCHARD_PLOTS } from './orchardPlan';
-import { OrchardView, type Spot } from './orchardView';
+import { lotAt, ORCHARD_STALL, ORCHARDIST } from './orchardPlan';
+import { onStall, OrchardView, PICKS, treeStage, type LotView, type Spot } from './orchardView';
+import { josa } from './pets';
+import { TodoMarks, type MarkIcon, type TodoMark } from './todoMarks';
 import type { Tile, World } from './world';
+import { orchardGuide, showYardStep } from './yardGuide';
 
-const distance = (a: Tile, b: Tile) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-const KST = 9 * 3600000;
-const day = (now: number) => new Date(now + KST).toISOString().slice(0, 10);
-const nextTick = (now: number) => Math.min(30000, 86400000 - (now + KST) % 86400000);
+const HOUR = 3600000;
+const CHECK_MS = 30000;
+/** 땅 하나에 나무 네 자리 */
+const TREES = 4;
+const GOODS_ROOT = import.meta.env.BASE_URL + 'sprites/orchard/goods/';
+const sapling = (kind: string) => `${GOODS_ROOT}${kind}_sapling.webp`;
+const special = (kind: string) => kind.includes('_');
+const gap = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const after = (at: string, now: number) => Date.parse(at) > now;
 
+/** 남은 시간: 3시간 뒤, 12분 뒤 */
+function later(ms: number) {
+  const minutes = Math.max(1, Math.ceil(ms / 60000));
+  if (minutes < 60) return `${minutes}분 뒤`;
+  return minutes < 48 * 60 ? `${Math.round(minutes / 60)}시간 뒤` : `${Math.round(minutes / 1440)}일 뒤`;
+}
+
+/** 눌러서 고른 것과 되묻는 것. 걸음을 옮기면 사라진다. */
+type Pick = { lot: LotView; tree?: Spot; ask?: 'buy' | 'resell' | 'cut' };
+
+/**
+ * 과수원의 하는 일(2026-12-29 다시 만듦): 사고파는 것은 다래의 가판대에서, 나머지는 모두 땅에서 한다.
+ * 할 일 표시, 곁 안내 창, F, 그림 누르기가 같은 일을 한다. 규칙은 서버(orchard_do)가 정하고 여기는 상태를 보여 주기만 한다.
+ */
 export class Orchard {
   static includes(id: string) { return id === 'orchard'; }
 
   private readonly view: OrchardView;
-  private readonly panel = new OrchardPanel();
-  private state?: OrchardState;
+  private readonly marks: TodoMarks;
+  private readonly panel = new YardPanel();
+  private state?: Grove;
+  private store?: YardShop;
+  private window?: { close(): void };
   private busy = false;
   private reading = false;
-  private revision = 0;
-  private readFailures = 0;
-  private pending = false;
+  private pending = true;
   private gone = false;
+  private failures = 0;
   private retry = 0;
-  private waitForSeat = 0;
+  private revision = 0;
   private nextCheck = 0;
   private offset = 0;
-  private focus?: Spot;
-  private held?: { spot: Spot; since: number };
-  private lastX = -1;
-  private lastY = -1;
-  private lastCan = false;
-  private oldDay = '';
-  private nextMoment?: { item: string; after: number };
-  private dialog?: ReturnType<typeof orchardWindow>;
+  private me: Tile = { x: -1, y: -1 };
+  private can = false;
+  private stale = true;
+  private pick?: Pick;
+  private sold: { item: string; count: number }[] = [];
 
-  constructor(scene: Phaser.Scene, world: World, private readonly session: GameSession,
-    private readonly economy: Economy, private readonly toast: (line: string) => void,
-    private readonly firstDay: () => Promise<boolean>, private readonly chat: () => void) {
-    this.view = new OrchardView(scene, world);
+  constructor(scene: Phaser.Scene, world: World, tags: NameTags, private readonly session: GameSession, private readonly economy: Economy,
+    private readonly toast: (line: string) => void, private readonly firstDay: () => Promise<boolean>,
+    private readonly screen: (x: number, y: number) => { x: number; y: number }) {
+    this.view = new OrchardView(scene, world, tags);
+    this.marks = new TodoMarks(scene);
   }
 
-  get water(): Tile | undefined {
-    const plot = this.state?.plot;
-    return plot ? ORCHARD_PLOTS[plot - 1].water : undefined;
+  /** 다래의 첫 이야기를 아직 보지 않았는지 */
+  get first() { return !this.state?.me.started; }
+
+  /** 작은 지도에 칠할 땅들 */
+  get yards() {
+    return this.view.lots.map(({ lot, look }) => ({ x: lot.x, y: lot.y, w: 6, h: 6, look }));
   }
+
+  /** 땅의 주인이 바뀔 때마다 하나 는다(작은 지도) */
+  epoch = 0;
 
   private now() { return Date.now() + this.offset; }
 
-  private sync(state: OrchardState) {
+  private kind(id: string) { return this.state!.shop.kinds.find((k) => k.id === id); }
+
+  private stage(t: Tree) { return treeStage(t, this.now(), this.kind(t.kind)?.hours ?? 12); }
+
+  /** 내 나무 자리들(내 땅 전부) */
+  private own() { return this.view.spots.filter((s) => s.lot.look === 'mine'); }
+
+  private sync(state: Grove) {
+    const old = this.state;
     this.state = state;
-    this.readFailures = 0;
+    this.failures = 0;
     this.offset = Date.parse(state.now) - Date.now();
-    this.oldDay = state.day;
+    const lots = (s?: Grove) => s?.lots.map((l) => `${l.no}${l.mine}`).join();
+    if (lots(old) !== lots(state)) this.epoch++;
     this.view.sync(state, this.now());
-    this.lastX = -1;
-    this.nextCheck = performance.now() + nextTick(this.now());
-    this.waitForSeat = state.wakeMs ? performance.now() + Math.max(1000, state.wakeMs + 100) : 0;
-    if (state.assigned) this.session.sendOrchard();
+    if (old) this.compare(old);
+    this.stale = true;
+    this.nextCheck = 0;
+    this.store?.refresh();
+  }
+
+  /** 지난 상태와 달라진 만큼 움직임을 보인다. 이웃이 내 나무에 물을 준 것도 여기서 보인다. */
+  private compare(old: Grove) {
+    const now = this.now();
+    let n = 0;
+    for (const s of this.view.spots) {
+      const t = s.tree;
+      const was = old.lots.find((l) => l.no === s.lot.lot.no)?.trees.find((o) => o.slot === t?.slot && o.planted === t.planted);
+      if (!t || !was) continue;
+      const delay = Math.min(n, 12) * 60;
+      if (t.waterAt !== was.waterAt && after(t.waterAt, now)) this.view.pour(s, delay);
+      if (t.soilAt !== was.soilAt && after(t.soilAt, now)) this.view.feed(s, delay);
+      if (t.bonus > was.bonus) { this.view.rise(s, t.bonus - was.bonus, delay + 260); n++; }
+      // 눈앞에서 다 자란 나무: 첫 묘목은 물과 거름을 받는 순간 열매가 달린다.
+      if (Date.parse(was.grown) - Date.parse(t.grown) > HOUR && !after(t.grown, now)) this.view.grow(s);
+    }
   }
 
   private async read() {
-    if (this.gone || this.busy || this.reading) return;
-    const ids = !this.state?.plot ? this.session.onlineIds() : undefined;
-    if (ids === null || ids && !ids.has(this.session.profile.id)) return;
     this.pending = false;
     this.reading = true;
-    const revision = this.revision;
+    const { revision } = this;
     try {
-      const state = await orchardState(ids);
+      const state = await orchardGrove();
       if (this.gone || revision !== this.revision) return;
-      if (state) {
-        rememberGoods(state.stock);
-        this.sync(state);
-      } else if (++this.readFailures < 3) this.pending = true;
+      if (state) this.sync(state);
+      else if (++this.failures < 5) this.pending = true;
     } finally {
       this.reading = false;
     }
   }
 
-  presence() {
-    if (!this.state?.plot) this.changed();
-  }
-
+  /** 같은 맵의 누가 땅이나 나무를 바꿨다. */
   changed() {
     if (!this.pending) this.retry = performance.now() + 180;
     this.pending = true;
   }
 
-  private readonly act: Act = async (verb, args) => {
+  /** 서버에 한 가지를 맡긴다. 되면 undefined, 안 되면 보일 문구 */
+  private async act(verb: Verb, args: Args = {}): Promise<string | undefined> {
     if (this.busy || this.gone) return '잠시만요.';
-    ++this.revision;
     this.busy = true;
+    ++this.revision;
     try {
-      const state = await orchardAction(this.economy, verb, args);
-      if (this.gone) return;
+      const state = await orchardDo(this.economy, verb, args);
+      if (this.gone) return undefined;
       if (typeof state === 'string') {
         this.changed();
         return state;
       }
-      const result = state.result;
-      if (result?.drops?.length) {
-        this.view.shake(state);
-        const item = result.drops[0].item;
-        const label = result.drops.every(d => d.item === item) ? goodsLabel(item) : '열매';
-        this.toast(label + ' +' + result.drops.reduce((total, d) => total + d.count, 0));
-      }
-      if (verb === 'water') orchardSound('water');
-      if (verb === 'cut') orchardSound('cut');
-      if (verb === 'plant' || verb === 'graft') orchardSound('leaves');
-      if (result?.honey) { orchardSound('drop'); this.toast('꿀 +' + result.honey); }
-      this.sync(state);
-      if (verb !== 'starter') this.session.sendOrchard();
-      if (result?.fruit) moments.after('fruit', () => ({ item: result.fruit! }), undefined, 1550);
-      if (result?.graft) {
-        const item = result.graft;
-        // 첫 수확이 접붙인 열매라면 첫 장면이 닫힌 뒤 둘째 순간을 알린다.
-        if (result.fruit) this.nextMoment = { item, after: performance.now() + 4200 };
-        else moments.after('graft', () => ({ item }), undefined, 1550);
-      }
+      this.done(verb, args, state);
+      if (!['start', 'shop', 'sell'].includes(verb)) this.session.sendOrchard();
+      return undefined;
     } finally {
       this.busy = false;
     }
-  };
-
-  private async do(verb: Verb, args: Args) {
-    if (this.busy) return;
-    const error = await this.act(verb, args);
-    if (error) this.toast(error);
   }
 
-  async talk() {
-    if (this.busy || this.gone || this.dialog?.isOpen) return;
+  /** 하고 난 뒤의 소리, 토스트, 움직임. 베기와 거두기는 새 상태로 바꾸기 전의 그림으로 움직인다. */
+  private done(verb: Verb, args: Args, state: Grove) {
+    const { result = {} } = state;
+    const stock = this.state?.stock.goods ?? [];
+    if (verb === 'cut') {
+      const s = this.view.mine(Number(args.slot));
+      if (s) this.view.fell(s);
+      orchardSound('cut');
+    }
+    if (verb === 'pick' && result.drops?.length) this.view.shake(result.drops, this.me, result.withered);
+    this.sync(state);
+    switch (verb) {
+      case 'start':
+        this.toast('사과나무 묘목 +1');
+        break;
+      case 'buy':
+        sound.play('buy');
+        break;
+      case 'resell':
+      case 'sell':
+        sound.play('buy');
+        if (result.earned) this.toast('+' + goldText(result.earned));
+        if (verb === 'sell') this.sold.push(...stock.filter((g) => !args.item || g.item === args.item).map(({ item, count }) => ({ item, count })));
+        break;
+      case 'shop':
+        sound.play('buy');
+        break;
+      case 'plant': {
+        orchardSound('leaves');
+        const s = this.view.mine(Number(args.slot));
+        if (s) this.view.planted(s);
+        break;
+      }
+      case 'water':
+        orchardSound('water');
+        break;
+      case 'soil':
+        orchardSound('leaves');
+        break;
+      case 'pick': {
+        const drops = result.drops ?? [];
+        const sums = new Map<OrchardFruit, number>();
+        for (const d of drops) sums.set(d.item, (sums.get(d.item) ?? 0) + d.count);
+        const rows = [...sums];
+        if (rows.length) this.toast(rows.length < 3 ? rows.map(([item, n]) => `${goodsLabel(item)} +${n}`).join(', ') : `열매 +${rows.reduce((all, [, n]) => all + n, 0)}`);
+        if (result.withered?.length) this.toast('나무가 시들었습니다');
+        const item = rows.find(([id]) => special(id))?.[0] ?? rows[0]?.[0];
+        if (item) moments.after(special(item) ? 'graft' : 'fruit', () => ({ item }), undefined, 1550);
+      }
+    }
+  }
+
+  private async do(verb: Verb, args: Args = {}) {
+    if (this.busy) return;
+    this.pick = undefined;
+    const error = await this.act(verb, args);
+    if (error) this.toast(error);
+    this.stale = true;
+  }
+
+  /** 다래의 첫 이야기. 끝까지 보면 첫 묘목과 거름을 받는다. */
+  async meet() {
+    if (this.busy || this.gone) return;
     if (!this.state) {
       this.changed();
       this.toast('잠시만요.');
       return;
     }
-    if (this.state.starter === 'new' && this.state.plot) {
-      this.busy = true;
-      try {
-        if (!await this.firstDay() || this.gone) return;
-      } finally {
-        this.busy = false;
-      }
-      const error = await this.act('starter', {});
-      if (this.gone) return;
-      if (error) { this.toast(error); return; }
+    this.busy = true;
+    try {
+      if (!await this.firstDay() || this.gone) return;
+    } finally {
+      this.busy = false;
     }
-    this.open(this.state.starter === 'given' ? 'plant' : 'home');
+    await this.do('start');
   }
 
-  private open(start: 'home' | 'plant' | 'cut', slot?: number) {
-    if (this.state && !this.dialog?.isOpen && !this.busy) {
-      this.dialog = orchardWindow(this.state, this.now(), this.act, this.chat, start, slot);
+  /** 다래의 가게. 팔 것이 있으면 파는 쪽부터 연다. */
+  shop(tab?: ShopTab) {
+    if (!this.state || this.store?.isOpen) return;
+    if (this.first) { void this.meet(); return; }
+    this.sold = [];
+    const store = yardShop({
+      title: '다래의 가판대',
+      help: 'orchard',
+      view: () => {
+        const { shop, stock, gold } = this.state!;
+        const each = [1, 4];
+        return {
+          gold: toGold(gold),
+          goods: stock.goods.filter((g) => stock.catalog.find((c) => c.id === g.item)?.kind === 'orchard'),
+          rows: [
+            ...shop.kinds.map((k) => ({
+              id: k.id, name: `${k.label}나무 묘목`, icon: sapling(k.id), price: k.price, counts: each,
+              line: [`자라는 데 ${k.days}일`, `${k.hours}시간마다 ${k.amount}개`, `하나 ${goldText(k.worth)}`].map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· '),
+            })),
+            { id: 'soil', name: '거름', icon: GOODS_ROOT + 'soil.webp', price: shop.soil, counts: [5, 20], line: `가방에 ${this.state!.me.soil}개` },
+            { id: 'honey', name: '꿀', icon: GOODS_ROOT + 'honey.webp', price: shop.honey },
+          ],
+        };
+      },
+      buy: (item, count) => this.act('shop', { item, count }),
+      sell: (item) => this.act('sell', item ? { item } : {}),
+      closed: () => {
+        if (this.sold.length) moments.sold('crop_sold', this.sold, { isOpen: false });
+        this.sold = [];
+        this.stale = true;
+      },
+    }, tab ?? (this.wares() ? 'sell' : 'buy'));
+    this.store = store;
+  }
+
+  /** 가방에 다래에게 팔 것이 있는지 */
+  private wares() {
+    const { goods, catalog } = this.state!.stock;
+    return goods.some((g) => g.count > 0 && catalog.find((c) => c.id === g.item)?.kind === 'orchard');
+  }
+
+  /** 가방의 묘목을 심는다. 한 가지뿐이면 바로, 여럿이면 고르는 창 */
+  private plant(at?: Spot) {
+    const s = at ?? this.own().find((o) => !o.tree);
+    if (!s || !this.state) return;
+    const bag = this.saplings();
+    if (!bag.length) return;
+    if (bag.length === 1) { void this.do('plant', { slot: s.slot, kind: bag[0].id }); return; }
+    this.window = pickSapling(bag.map((k) => ({ ...k, icon: sapling(k.id) })), (kind) => this.do('plant', { slot: s.slot, kind }));
+  }
+
+  private saplings() {
+    const { bag, shop } = this.state!;
+    return shop.kinds.filter((k) => (bag[k.id] ?? 0) > 0).map((k) => ({ id: k.id, label: k.label, count: bag[k.id] }));
+  }
+
+  /** 나무 하나에 지금 할 수 있는 일(표시 그림과 같다) */
+  private todo(s: Spot): MarkIcon | null {
+    const t = s.tree;
+    const now = this.now();
+    if (!t) return this.saplings().length ? 'sprout' : null;
+    const stage = this.stage(t);
+    if (stage === 'withered') return 'axe';
+    if (stage === 'ripe') return t.kind;
+    if (!after(t.grown, now)) return null;
+    if (!after(t.waterAt, now)) return 'water';
+    return this.state!.me.soil > 0 && !after(t.soilAt, now) ? 'soil' : null;
+  }
+
+  private work(s: Spot) {
+    switch (this.todo(s)) {
+      case null: return false;
+      case 'sprout': this.plant(s); break;
+      case 'axe': void this.do('cut', { slot: s.slot, planted: s.tree!.planted }); break;
+      case 'water': void this.do('water'); break;
+      case 'soil': void this.do('soil'); break;
+      default: void this.do('pick', { slot: s.slot });
     }
-  }
-
-  private actions(s: Spot): [string, () => void][] {
-    const state = this.state!;
-    const own = s.plot.plot === state.plot;
-    const actions: [string, () => void][] = [];
-    if (s.kind === 'water') {
-      if (s.plot.trees.length && (own ? s.plot.watered : state.helped) !== this.oldDay) {
-        actions.push(['물 주기', () => void this.do('water', { plot: s.plot.plot, owner: s.plot.owner! })]);
-      }
-    } else if (own && s.kind === 'hive') {
-      if (Date.parse(s.plot.hives[s.index - 12]) <= this.now()) {
-        actions.push(['꿀 거두기', () => void this.do('honey', { hive: s.index - 11 })]);
-      }
-    } else if (own) {
-      if (!s.tree) {
-        if (state.starter !== 'new') actions.push(['심기', () => this.open('plant', s.index)]);
-      } else {
-        if (stage(s.tree, this.now()) === 'ripe') actions.push(['흔들기', () => void this.do('shake', { slot: s.index })]);
-        if (s.plot.trees.some(t => Date.parse(t.ripe) <= this.now())) actions.push(['모두 흔들기', () => void this.do('all', {})]);
-        actions.push(['베기', () => this.open('cut', s.index)]);
-      }
-    }
-    return actions;
-  }
-
-  private show(s: Spot) {
-    const title = s.kind === 'water' ? '물통' : s.kind === 'hive' ? '벌통 ' + (s.index - 11)
-      : s.tree ? goodsLabel(s.fruit ?? s.tree.fruit) + '나무' : (s.index + 1) + '번 자리';
-    const name = s.plot.plot === this.state?.plot ? '내 밭' : s.plot.name + '의 밭';
-    const care = s.tree ? ' · 정성 ' + s.tree.care : '';
-    this.panel.show(name + ' · ' + title + care, this.actions(s));
-  }
-
-  private use(s: Spot) {
-    if (this.busy) return;
-    const actions = this.actions(s);
-    if (actions.length && actions[0][0] !== '모두 흔들기' && actions[0][0] !== '베기') actions[0][1]();
-    else this.show(s);
-  }
-
-  key(since: number | null) {
-    const s = this.focus;
-    if (!s) return false;
-    if (since !== null && s.tree && s.plot.plot === this.state?.plot) this.held = { spot: s, since };
-    else this.use(s);
     return true;
   }
 
+  // ───────── 표시와 창 ─────────
+
+  private mark() {
+    const { state } = this;
+    if (!state) return;
+    const step = orchardGuide(state, this.now());
+    showYardStep(step);
+    const marks: TodoMark[] = [];
+    const keeper = step?.target === 'keeper';
+    const icon: MarkIcon | undefined = !state.me.started ? 'star' : this.wares() ? 'coin' : undefined;
+    if (icon || keeper) marks.push({ id: 'keeper', ...ORCHARDIST, lift: 56, icon, guide: keeper });
+    if (state.me.started && !state.me.lots.length) {
+      const free = this.view.lots.filter((v) => v.look === 'empty');
+      const near = [...free].sort((a, b) => gap(this.me, a.lot) - gap(this.me, b.lot))[0];
+      for (const v of free) marks.push({ id: 'lot' + v.lot.no, ...this.view.signTile(v), lift: 26, icon: 'flag', guide: v === near && step?.target === 'lot' });
+    }
+    let pointed = step?.target === 'slot' || step?.target === 'tree';
+    for (const s of this.own()) {
+      const what = this.todo(s);
+      if (!what) continue;
+      marks.push({ id: 'spot' + s.key, ...s.tile, lift: s.tree ? this.height(s) + 4 : 10, icon: what, guide: pointed });
+      pointed = false;
+    }
+    this.marks.set(marks);
+  }
+
+  private height(s: Spot) {
+    const stage = this.stage(s.tree!);
+    return stage === 'sapling' ? 24 : stage === 'young' ? 47 : stage === 'withered' ? 74 : 82;
+  }
+
+  private treeLine(t: Tree) {
+    const now = this.now();
+    const bonus = t.bonus ? ` · +${t.bonus}%` : '';
+    if (after(t.grown, now)) return `${later(Date.parse(t.grown) - now)} 열매${bonus}`;
+    const worth = Math.round((this.kind(t.kind)?.worth ?? 0) * (100 + t.bonus) / 100);
+    return `하나 ${goldText(worth)} · 거두기 ${t.picked}/${PICKS}${after(t.ripe, now) ? ` · ${later(Date.parse(t.ripe) - now)}` : ''}`;
+  }
+
+  private ask(ask: Pick['ask'], pick: Pick) {
+    this.pick = { ...pick, ask };
+    this.stale = true;
+  }
+
+  /** 곁 안내 창: 선 땅(없으면 고른 땅)의 이름과 지금 할 수 있는 단추만 */
+  private show() {
+    const { state } = this;
+    const here = this.can ? lotAt(this.me.x, this.me.y) : undefined;
+    const lot = this.pick?.lot ?? (here && this.view.lots[here.no - 1]);
+    if (!state || !lot || !this.can) { this.panel.hide(); return; }
+    const pick: Pick = this.pick ?? { lot };
+    const no = () => { this.pick = undefined; this.stale = true; };
+    if (lot.look === 'empty') {
+      const price = state.me.nextPrice;
+      if (price === null || !state.me.started) this.panel.show('빈 땅');
+      else if (pick.ask === 'buy') {
+        this.panel.show('빈 땅', price ? `${goldText(price)}에 살까요?` : '이 땅으로 할까요?', [[price ? '사기' : '받기', () => void this.do('buy', { lot: lot.lot.no })], ['취소', no]]);
+      } else this.panel.show('빈 땅', '', [[price ? `사기 ${goldText(price)}` : '받기', () => this.ask('buy', pick)]]);
+      return;
+    }
+    const now = this.now();
+    if (lot.look === 'other') {
+      const dry = lot.owned!.trees.some((t) => after(t.grown, now) && !after(t.waterAt, now));
+      this.panel.show(`${lot.name}의 땅`, '', dry ? [['물 주기', () => void this.do('water', { lot: lot.lot.no })]] : []);
+      return;
+    }
+    const near = pick.tree ?? this.near((s) => s.lot === lot && !!s.tree, 1);
+    const t = near?.tree;
+    const label = t ? `${this.kind(t.kind)?.label ?? ''}나무` : '';
+    if (pick.ask === 'cut' && t) {
+      this.panel.show(label, `${label}${josa(label, '를', '을')} 벨까요?`, [['베기', () => void this.do('cut', { slot: t.slot, planted: t.planted })], ['취소', no]]);
+      return;
+    }
+    if (pick.ask === 'resell') {
+      this.panel.show('내 땅', '이 땅을 내놓을까요?', [['내놓기', () => void this.do('resell', { lot: lot.lot.no })], ['취소', no]]);
+      return;
+    }
+    // 단추는 이 땅(나무를 골랐으면 그 나무)의 할 일만. 누르면 물, 거름, 거두기는 내 땅 모두에 한다.
+    const spots = pick.tree ? [pick.tree] : this.view.spots.filter((s) => s.lot === lot);
+    const todo = spots.map((s) => this.todo(s));
+    const isRipe = (s: Spot) => !!s.tree && this.stage(s.tree) === 'ripe';
+    const growing = spots.filter((s) => s.tree && after(s.tree.grown, now));
+    const actions: YardAction[] = [];
+    if (spots.some(isRipe)) actions.push([`거두기 ${this.own().filter(isRipe).length}`, () => void this.do('pick')]);
+    if (t && t.picked >= PICKS) actions.push(['베기', () => void this.do('cut', { slot: t.slot, planted: t.planted })]);
+    if (todo.includes('sprout')) actions.push(['심기', () => this.plant(spots.find((s) => !s.tree))]);
+    if (growing.some((s) => !after(s.tree!.waterAt, now))) actions.push(['물 주기', () => void this.do('water')]);
+    if (state.me.soil > 0 && growing.some((s) => !after(s.tree!.soilAt, now))) actions.push(['거름 주기', () => void this.do('soil')]);
+    if (pick.tree && t && t.picked < PICKS) actions.push(['베기', () => this.ask('cut', pick)]);
+    if (!lot.owned!.trees.length && state.me.taught) actions.push(['내놓기', () => this.ask('resell', pick)]);
+    if (!t) this.panel.show('내 땅', `나무 ${lot.owned!.trees.length}/${TREES}`, actions);
+    else if (t.picked >= PICKS) this.panel.show(label, '나무가 시들었습니다', actions);
+    else this.panel.show(label, this.treeLine(t), actions);
+  }
+
+  private near(ok: (s: Spot) => boolean, reach: number) {
+    let best: Spot | undefined;
+    let least = Infinity;
+    for (const s of this.view.spots) {
+      if (gap(this.me, s.tile) > reach || !ok(s)) continue;
+      const d = (s.tile.x - this.me.x) ** 2 + (s.tile.y - this.me.y) ** 2;
+      if (d < least) { least = d; best = s; }
+    }
+    return best;
+  }
+
+  // ───────── 누르기 ─────────
+
+  /** F: 가까운 할 일 하나. 할 일이 없으면 false */
+  key() {
+    if (!this.state || this.busy) return false;
+    const s = this.near((o) => o.lot.look === 'mine' && !!this.todo(o), 2);
+    if (s) return this.work(s);
+    const here = lotAt(this.me.x, this.me.y);
+    const lot = here && this.view.lots[here.no - 1];
+    if (lot?.look === 'empty' && this.state.me.nextPrice !== null && this.state.me.started) {
+      if (this.pick?.ask === 'buy') void this.do('buy', { lot: here!.no });
+      else this.ask('buy', { lot });
+      return true;
+    }
+    return false;
+  }
+
+  /** 맵을 눌렀다(월드 px). 여기서 쓴 누르기면 true */
   click(me: Tile, wx: number, wy: number) {
-    let hit: Spot | undefined;
-    for (const s of this.view.spots.values()) {
-      if (!s.image?.visible || distance(me, s.tile) > 5 || (hit && hit.depth > s.depth)) continue;
-      if (Math.abs(s.x - wx) <= (s.height > 50 ? 30 : 14) && wy >= s.y - s.height && wy <= s.y + 6) hit = s;
+    if (!this.state) return false;
+    const id = this.marks.at(wx, wy);
+    if (id === 'keeper') { this.shop(); return true; }
+    if (id?.startsWith('lot')) { this.choose(this.view.lots[Number(id.slice(3)) - 1]); return true; }
+    if (id) { const s = this.view.spots.find((o) => 'spot' + o.key === id); if (s) return this.work(s); }
+    if (onStall(wx, wy, ORCHARD_STALL)) { this.shop(); return true; }
+    const tree = this.view.treeAt(wx, wy);
+    if (tree && tree.lot.look === 'mine') {
+      if (['axe', 'water', 'soil', null].includes(this.todo(tree)) && this.todo(tree) !== 'axe') {
+        // 자라거나 열매를 기다리는 나무는 고르기만 한다. 멀면 걸어가게 둔다.
+        if (gap(me, tree.tile) > 6) return false;
+        this.pick = { lot: tree.lot, tree };
+        this.stale = true;
+        return true;
+      }
+      return this.work(tree);
     }
-    if (!hit) return false;
-    this.focus = hit;
-    this.show(hit);
-    this.use(hit);
-    return true;
+    const sign = this.view.signAt(wx, wy);
+    if (sign) { this.choose(sign); return true; }
+    const slot = this.own().find((s) => !s.tree && Math.hypot((wx - s.x) / 14, (wy - s.y) / 8) <= 1);
+    if (slot && this.todo(slot)) return this.work(slot);
+    return false;
   }
 
-  update(time: number, me: Tile, can: boolean, since: number | null) {
+  private choose(lot: LotView) {
+    this.pick = { lot };
+    this.stale = true;
+  }
+
+  update(time: number, me: Tile, can: boolean) {
     const clock = performance.now();
-    if (can && this.nextMoment && clock >= this.nextMoment.after) {
-      const { item } = this.nextMoment;
-      this.nextMoment = undefined;
-      moments.after('graft', () => ({ item }));
-    }
-    if (this.waitForSeat && clock >= this.waitForSeat) {
-      this.waitForSeat = 0;
-      this.changed();
-    }
-    if (((!this.state && !this.readFailures) || this.pending) && !this.reading && !this.busy && clock >= this.retry) {
+    if (this.pending && !this.reading && !this.busy && clock >= this.retry) {
       this.retry = clock + 1200;
       void this.read();
     }
-    const state = this.state;
-    if (!state) return;
-    if (clock >= this.nextCheck) {
-      this.nextCheck = clock + nextTick(this.now());
-      this.oldDay = day(this.now());
-      this.view.sync(state, this.now());
-      this.lastX = -1;
+    if (me.x !== this.me.x || me.y !== this.me.y || can !== this.can) {
+      if (me.x !== this.me.x || me.y !== this.me.y) this.pick = undefined;
+      this.me = { x: me.x, y: me.y };
+      this.can = can;
+      this.show();
     }
-    this.view.update(time, me);
-    if (me.x !== this.lastX || me.y !== this.lastY || can !== this.lastCan) {
-      this.lastX = me.x;
-      this.lastY = me.y;
-      this.lastCan = can;
-      this.focus = undefined;
-      let best = 6;
-      if (can) for (const s of this.view.spots.values()) {
-        const d = distance(me, s.tile);
-        if (d >= best) continue;
-        this.focus = s;
-        best = d;
-      }
-      if (this.focus) this.show(this.focus);
-      else this.panel.hide();
+    if (this.state && (this.stale || clock >= this.nextCheck)) {
+      // 때가 된 것이 있을 때만 나무를 다시 놓는다. 창의 남은 시간은 30초마다 고친다.
+      if (!this.stale) this.view.sync(this.state, this.now());
+      this.stale = false;
+      this.nextCheck = clock + this.wait();
+      this.mark();
+      this.show();
     }
-    if (this.held) {
-      const h = this.held;
-      if (!can || this.focus !== h.spot) this.held = undefined;
-      else if (clock - h.since >= 560 && since === h.since) {
-        this.held = undefined;
-        void this.do('all', {});
-      } else if (since !== h.since) {
-        this.held = undefined;
-        this.use(h.spot);
+    this.view.update(time, me, this.screen);
+  }
+
+  /** 다음에 모습이 바뀔 때까지. 길어도 30초 */
+  private wait() {
+    const now = this.now();
+    let left = CHECK_MS;
+    for (const l of this.state!.lots) {
+      for (const t of l.trees) {
+        for (const at of [t.grown, t.ripe, t.waterAt, t.soilAt]) {
+          const ms = Date.parse(at) - now;
+          if (ms > 0 && ms < left) left = ms;
+        }
       }
     }
+    return left + 50;
   }
 
   destroy() {
     this.gone = true;
-    this.dialog?.close();
+    showYardStep(null);
+    this.store?.close();
+    this.window?.close();
+    this.marks.destroy();
     this.view.destroy();
     this.panel.destroy();
   }

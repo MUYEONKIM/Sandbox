@@ -22,6 +22,10 @@
 .yard-text { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .yard-buy { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 60%; }
 #hud :is(.yard-shop, .yard-window) .modal-button { flex: none; min-width: 0; margin: 0; padding-inline: 7px; white-space: nowrap; }
+/* 개수를 고르는 줄은 단추가 글 아래로 내려가 글이 좁게 꺾이지 않는다. */
+.yard-row:has(.yard-buy button + button) { flex-wrap: wrap; row-gap: 2px; }
+.yard-row:has(.yard-buy button + button) .yard-text { flex-basis: calc(100% - 60px); }
+.yard-row:has(.yard-buy button + button) .yard-buy { max-width: none; margin-left: auto; }
 .yard-all { padding: 6px 0; border-bottom: 2px solid var(--paper-edge); }
 #hud .yard-all .modal-button { width: 100%; }
 .yard-head { padding: 8px 2px 2px; color: var(--red); }

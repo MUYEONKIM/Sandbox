@@ -1,4 +1,4 @@
-import { ORCHARD_BLOCKS } from './orchardPlan';
+import { LOTS } from './orchardPlan';
 import { barnNo } from './ranchGate';
 import { fieldProp } from '../art/fieldLeaves';
 import { Rng } from '../art/pixels';
@@ -308,7 +308,7 @@ export function generateMap(id: MapId): GameMap {
     battleWalls = dungeon.walls;
     for (const { x, y } of battleWalls) solid[x + y * size] = 1;
   } else if (isHillMap(id)) {
-    if (id === 'orchard') for (const { x, y } of ORCHARD_BLOCKS) solid[x + y * size] = 1;
+    if (id === 'orchard') for (const { slots } of LOTS) for (const { x, y } of slots) solid[x + y * size] = 1;
     const { trees, props = [], pieces: decor = [], rails = [], stops = [], rides = [] } = hillMap(id);
     scenery.trees.push(...trees.map((t) => ({ ...t })));
     buildings.push(...props.map((p) => ({ ...p })));

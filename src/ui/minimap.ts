@@ -48,12 +48,23 @@ export interface BossDot extends Tile {
   kind: 'boss' | 'mini';
 }
 
+/** 주인이 갈리는 네모난 자리(칸) */
+export interface MapYard {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  look: 'mine' | 'other' | 'empty';
+}
+const YARD_COLORS = { mine: COLOR_ME, other: '#8d5c35', empty: '#d9cfa2' } as const;
+
 export interface MinimapState {
   me: Tile;
   others: Tile[];
   blocks: Tile[];
   portals: Tile[];
-  orchardWater?: Tile;
+  /** 과수원의 땅과 목장의 구역: 내 것은 노랑, 남의 것은 나무빛, 빈 것은 옅은 빛 */
+  yards?: readonly MapYard[];
   /** 모험 맵의 보스·중간 보스·수문장(이번 판에 이긴 것은 빠짐) */
   bosses: BossDot[];
 }
@@ -421,25 +432,21 @@ export class Minimap {
     }
   }
 
-  /** 돌아올 때 내 밭이 다른 자리일 수 있어 물통에 작은 사과를 찍는다. */
-  private apple(tile: Tile) {
-    const at = this.toScreen(tile);
-    const x = Math.round(at.x), y = Math.round(at.y);
+  /** 땅이나 구역 하나를 맵과 같은 마름모로 칠한다. */
+  private yard({ x, y, w, h, look }: MapYard) {
     const { ctx } = this;
-    ctx.fillStyle = COLOR_EDGE;
-    ctx.fillRect(x - 4, y - 2, 9, 5);
-    ctx.fillRect(x - 3, y - 3, 7, 7);
-    ctx.fillRect(x, y - 5, 4, 3);
-    ctx.fillStyle = '#83c449';
-    ctx.fillRect(x + 1, y - 4, 2, 1);
-    ctx.fillStyle = '#ec6438';
-    ctx.fillRect(x - 3, y - 1, 7, 3);
-    ctx.fillRect(x - 2, y - 2, 5, 5);
-    ctx.fillStyle = '#fff5c7';
-    ctx.fillRect(x - 2, y - 1, 2, 1);
+    const inset = 0.5;
+    ctx.beginPath();
+    for (const [gx, gy] of [[x + inset, y + inset], [x + w - inset, y + inset], [x + w - inset, y + h - inset], [x + inset, y + h - inset]]) {
+      const p = this.project(gx, gy);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = YARD_COLORS[look];
+    ctx.fill();
   }
 
-  draw({ me, others, blocks, portals, bosses, orchardWater }: MinimapState) {
+  draw({ me, others, blocks, portals, bosses, yards }: MinimapState) {
     const { ctx } = this;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (this.ways.length) this.placeWays();
@@ -480,7 +487,7 @@ export class Minimap {
       const { x, y } = this.toScreen(block);
       ctx.fillRect(x - 1, y, 2, 1);
     }
-    if (orchardWater) this.apple(orchardWater);
+    if (yards) for (const yard of yards) this.yard(yard);
     this.drawDots(portals, bosses, others, me);
   }
 

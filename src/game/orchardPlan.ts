@@ -8,8 +8,8 @@ export const LOT = 6;
 export const ORCHARD_SIZE = { w: 52, h: 50 } as const;
 /** 들어서는 칸(서쪽 변의 길 끝 바로 안쪽) */
 export const ORCHARD_ENTRY = { x: 1, y: 25 } as const;
-/** 다래가 서는 칸. 네 방향 어디서 보아도 가리는 것이 없게 둘레를 비워 둔다. */
-export const ORCHARDIST = { x: 7, y: 25 } as const;
+/** 다래가 서는 칸. 네 방향 어디서 보아도 가리는 것이 없게 둘레를 비워 두고, 폭 375 화면에서도 어귀에서 보이게 가까이 세운다. */
+export const ORCHARDIST = { x: 5, y: 25 } as const;
 /** 다래의 가판대(두 칸)와 그 앞에 서는 칸 */
 export const ORCHARD_STALL = { x: 6, y: 22, w: 2, d: 1 } as const;
 
