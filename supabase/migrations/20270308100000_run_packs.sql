@@ -7,6 +7,28 @@ alter table public.content_run_floors
   add column if not exists small_part integer not null default 50 check (small_part between 1 and 100),
   add column if not exists main_part integer not null default 100 check (main_part between 1 and 100);
 
+-- 지역 순서별 본 무리의 몫과 1~7층 작은 무리의 몫. 군주와 기존 한 무리 판에는 쓰이지 않는다.
+update public.content_run_floors f
+set main_part=v.main_part, small_part=v.small_parts[f.floor]
+from public.content_plain_regions g join (values
+  ( 1,  91, array[90, 85, 78, 75, 73, 72, 72]),
+  ( 2,  92, array[90, 88, 83, 82, 80, 79, 79]),
+  ( 3,  97, array[90, 85, 77, 75, 73, 72, 72]),
+  ( 4,  97, array[90, 87, 82, 80, 80, 80, 80]),
+  ( 5,  96, array[86, 80, 68, 66, 65, 64, 64]),
+  ( 6, 100, array[90, 85, 78, 76, 74, 74, 74]),
+  ( 7, 100, array[90, 85, 76, 75, 74, 73, 72]),
+  ( 8,  98, array[82, 74, 59, 58, 56, 55, 54]),
+  ( 9,  92, array[87, 80, 65, 64, 64, 64, 64]),
+  (10, 100, array[85, 78, 65, 65, 64, 63, 63]),
+  (11,  91, array[90, 88, 82, 80, 79, 78, 77]),
+  (12,  97, array[86, 81, 72, 72, 71, 70, 70]),
+  (13,  95, array[90, 85, 73, 72, 71, 70, 69]),
+  (14,  98, array[90, 87, 82, 80, 79, 78, 78])
+) v(position,main_part,small_parts) on g.sort=v.position
+where f.region=g.id and f.floor between 1 and 7
+  and (f.main_part,f.small_part) is distinct from (v.main_part,v.small_parts[f.floor]);
+
 -- 1~2층과 강적은 늘 둘. 나머지 전투는 third_pct에 따라 셋째가 붙는다.
 create or replace function public.run_packs(road jsonb, land text, seed bigint)
 returns jsonb language plpgsql stable set search_path = '' as $$
