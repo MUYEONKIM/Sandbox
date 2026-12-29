@@ -21,4 +21,9 @@ export const places: Partial<Record<string, keyof typeof scenes>> = {
   maple: 'hill-maple',
   lake: 'hill-lake',
   tree: 'hill-tree',
+  buried: 'hill-buried',
+  bone: 'hill-bone',
+  old: 'hill-old',
+  wreck: 'hill-wreck',
+  tea: 'hill-tea',
 };
