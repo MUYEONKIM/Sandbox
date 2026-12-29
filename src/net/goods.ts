@@ -10,7 +10,7 @@ interface Product {
 
 export interface GoodsState {
   catalog: Product[];
-  goods: { item: string; grade: 'normal' | 'good' | 'best'; price: number; count: number }[];
+  goods: { item: string; total: number; grade: 'normal' | 'good' | 'best'; price: number; count: number }[];
 }
 
 const counts = new Map<string, number>();
@@ -31,7 +31,7 @@ export function rememberGoods(state: GoodsState) {
 }
 
 export async function refreshGoods(): Promise<GoodsState | null> {
-  const { data } = await supabase.rpc('goods_state');
+  const { data } = await supabase.rpc('yard_stock');
   return data ? rememberGoods(data) : null;
 }
 
