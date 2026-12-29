@@ -2,6 +2,7 @@
 //   node scripts/trip-parity.mjs [판 수=300] [조각 번호=1]   같은 시작값과 같은 고른 순서로 둘 다 돌려 중간 모습까지 견준다. 할 수 없는 것을 둘 다 거절하는지도 본다
 //   node scripts/trip-parity.mjs rates [짝마다 판 수=10] [조각 번호=1]   생각하는 사람, 적당히 고르는 사람, 아무거나 누르는 사람의 이긴 비율
 //   node scripts/trip-parity.mjs plain [판 수=300] [조각 번호=1]   평원의 전투(plain_rules, plain_fight). 힘, 자리, 챙긴 것, 남은 체력을 섞어 같은지 본다
+//   PAIRS=1 REGION=plain node scripts/trip-parity.mjs plain 300   둘의 필살기와 개인 필살기, 갈래
 //   FORKS=1 REGION=plain node scripts/trip-parity.mjs plain 300   원정의 갈래와 큰 강화(run_rules, run_fight)
 //   node scripts/trip-parity.mjs balance [맵마다 판 수=40] [조각 번호=1] [사람 번호] [맵]   평원의 균형 표. 스텟 합마다 이긴 비율, 차례, 남은 체력. 사람 번호(0~7)를 주면 그 줄만, 맵을 주면 그 맵만 세므로 나눠 함께 돌린다
 //   node scripts/trip-parity.mjs grade [자리마다 판 수=40] [조각 번호=1] [field|pass|court]   세기 갈래(plain_grade)의 경계: 내 힘 ÷ 무리 힘(백분율)마다 대충 둔 봇과 잘 둔 봇이 이긴 비율. 들판은 아이템 없이 센다
@@ -44,7 +45,8 @@ const pairs = R.crew.flatMap((a, i) => R.crew.slice(i + 1).map((b) => [a, b]));
 const items = (s) => (R.items ?? []).flatMap((it) => (it.heal ? s.party.filter((p) => tripCanItem(R, s, it.id, p.id)).map((p) => `i:${it.id}:${p.id}`) : tripCanItem(R, s, it.id) ? [`i:${it.id}`] : []));
 const acts = (s) => [...items(s), ...skills(s)];
 const skills = (s) =>
-  s.party.flatMap((h) => R.heroes[h.id].skills).filter((id) => tripCanUse(R, s, id)).flatMap((id) => {
+  s.party.flatMap((h) => R.pair ? R.heroes[h.id].skills.concat(R.heroes[h.id].special ?? []) : R.heroes[h.id].skills)
+    .concat(R.pair ? [R.pair.id] : []).filter((id) => tripCanUse(R, s, id)).flatMap((id) => {
     const to = tripSkill(R, s, id).to;
     return to === 'foe' ? tripReach(s).map((x) => `a:${id}:${x.i}`) : to === 'ally' ? tripUp(s).map((p) => `a:${id}:${p.id}`) : [`a:${id}`];
   });
@@ -84,6 +86,10 @@ function think(s, tries) {
 /** 다음에 고를 것들. how: 떠올려 보는 횟수, 0이면 아무거나 */
 function choose(s, how) {
   if (s.phase === 'fight') {
+    if (R.pair && tripCanUse(R, s, R.pair.id)) {
+      const id = R.pair.id;
+      return [R.skills[id].to === 'foe' ? `a:${id}:${one(tripReach(s)).i}` : `a:${id}`];
+    }
     if (how) return [...think(s, how), 't'];
     const list = acts(s);
     return [list.length && rand() < 0.93 ? one(list) : 't'];
@@ -222,24 +228,51 @@ if (mode === 'grade') {
 } else if (mode === 'plain') {
   const N = +(process.argv[3] ?? 300);
   const ids = ['me', ...R.crew];
-  const forks = process.env.FORKS === '1';
+  const paired = process.env.PAIRS === '1';
+  const forks = paired || process.env.FORKS === '1';
   const spots = JSON.parse(ask(forks
     ? `select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'floor',low,'foes',foes,'step',0) order by sort)
        from public.content_run_packs where enabled and region='${REGION}';`
     : spotsSql)[0]);
+  const duos = paired ? JSON.parse(ask(`select jsonb_agg(jsonb_build_object(
+    'id',id,'name',name,'who',array[a,b],'need',4,'effect',effect,'growth',public.run_setting('pair_heart_pct',0)) order by id)
+    from public.content_hero_pairs where enabled;`)[0]) : [];
+  // 짧은 전투만 나오는 곳도 모든 짝이 충전할 수 있게 긴 전투를 섞는다.
+  if (paired) {
+    const ordinary = [...spots];
+    for (let i = 0; i < duos.length; i++) spots.push({ ...ordinary[i % ordinary.length], part: 360 });
+  }
   const pows = Array.from({ length: forks ? spots.length : 12 }, (_, i) => Object.fromEntries(ids.map((id) => [id, i ? { atk: 100 + int(i * 35), hp: 100 + int(i * 35) } : { atk: 100, hp: 100 }])));
   if (forks) {
     const roster = JSON.parse(ask(`select jsonb_object_agg(hero,crew) from (
       select hero,jsonb_build_object('skills',jsonb_agg(id order by pos) filter(where pos<=4),
-        'traits',jsonb_agg(id order by pos) filter(where act='trait'),'level',4,'gauge',2) crew
+        'traits',jsonb_agg(id order by pos) filter(where act='trait'),'level',4,'gauge',2
+        ${paired ? ", 'special',max(id) filter(where act='special')" : ''}) crew
       from public.content_hero_moves where hero=any(array['${ids.join("','")}']) group by hero) x;`)[0]);
-    for (const p of pows) Object.assign(p, { loadout: roster, forks: 1 });
+    for (const [i, p] of pows.entries()) {
+      Object.assign(p, { loadout: roster, forks: 1 });
+      if (paired) {
+        const { growth, ...pair } = duos[i % duos.length];
+        p.pair = { ...pair, pct: 100 + growth * (i % 7) };
+        if (spots[i].part) {
+          p.loadout = copy(roster);
+          p.lunch = { eaten: true, stat: 'all', pct: 3 };
+          for (const id of ids) {
+            p[id] = { atk: 95, hp: 900 };
+            const strength = id === p.pair.who[0] ? 160 : 320;
+            const keys = ['charge', 'skillDmg', 'counter', 'drain', 'heal', 'shield', 'extraBoost'];
+            p.loadout[id].gear = { effects: Object.fromEntries(keys.map((key) => [key, { id: key, strength, wide: true, level: 4 }])) };
+          }
+        }
+      }
+    }
   }
   const rulesSql = (prefix = '') => pows.map((p, i) => forks
     ? `${prefix}select public.run_rules('${JSON.stringify(p)}','${REGION}','${JSON.stringify(spots[i])}');`
     : `${prefix}select public.plain_rules('${JSON.stringify(p)}','${REGION}');`).join('\n');
   const rules = ask(rulesSql()).map((l) => JSON.parse(l));
   const usedForks = new Set();
+  const usedPairs = {};
   const cases = [];
   const tries = [];
   const ends = { true: 0, false: 0 };
@@ -248,7 +281,7 @@ if (mode === 'grade') {
     const w = i % pows.length;
     R = rules[w];
     const spot = forks ? { ...spots[w], power: R.steps[0].early } : spots[i % spots.length];
-    const party = one(pairs);
+    const party = R.pair ? R.crew.filter((id) => R.pair.who.includes(id)) : one(pairs);
     const bag = [];
     if (forks) {
       for (const who of ['me', ...party]) {
@@ -262,7 +295,11 @@ if (mode === 'grade') {
       const pool = R.gifts.filter((g) => !g.who || g.who === 'me' || party.includes(g.who)).map((g) => g.id);
       bag.push(...Array.from({ length: int(5) }, () => pool.splice(int(pool.length), 1)[0]));
     }
-    const heroes = Object.fromEntries(['me', ...party].map((id) => [id, { hp: 1 + int(R.heroes[id].hp), max: R.heroes[id].hp, bond: int(2), ...(REGION !== 'plain' && rand() < 0.4 ? { poison: 1 + int(9) } : {}) }]));
+    const heroes = Object.fromEntries(['me', ...party].map((id) => {
+      const max = R.heroes[id].hp;
+      const hp = paired && spot.part ? max : 1 + int(max);
+      return [id, { hp, max, bond: int(2), ...(REGION !== 'plain' && rand() < 0.4 ? { poison: 1 + int(9) } : {}) }];
+    }));
     if (forks) for (const h of Object.values(heroes)) h.bond = 0;
     const seed = i < 3 ? [1, 2, 2147483646][i] : 1 + int(2147483645);
     const left = i % 5 ? { salve: int(4), candy: int(3) } : {};
@@ -270,9 +307,11 @@ if (mode === 'grade') {
     const c = { w, spot: forks ? spot : spot.id, party, seed, heroes, bag, left, parts: [], states: [copy(s)] };
     let part = [];
     let size = 1;
-    fightOut(s, [0, 6, 20, 30][i % 4], (st, m) => {
+    const how = paired ? 2 + i % 3 : [0, 6, 20, 30][i % 4];
+    fightOut(s, how, (st, m) => {
       if (forks && m.startsWith('a:')) {
         const skill = m.split(':')[1];
+        if (skill === R.pair?.id) usedPairs[skill] = (usedPairs[skill] ?? 0) + 1;
         const g = R.gifts.find((x) => x.skill === skill && x.fork && bag.includes(x.id));
         if (g) usedForks.add(g.id);
       }
@@ -282,6 +321,13 @@ if (mode === 'grade') {
         c.states.push(copy(st));
         part = [];
         size = 1 + int(10);
+      }
+      if (paired && st.phase === 'fight' && rand() < 0.15) {
+        const after = copy(st);
+        const move = 'a:' + R.pair.id + (R.skills[R.pair.id].to === 'foe' ? ':0' : '');
+        let ok = true;
+        try { tripPlay(R, after, move); } catch { ok = false; }
+        tries.push({ w, s: copy(st), m: move, ok, after: ok ? after : null });
       }
       if (rand() < 0.1) {
         const m2 = one([...Object.keys(R.skills).map((k) => `a:${k}${one(['', ':0', ':1', ':me', `:${party[0]}`])}`), 't', 'w:boss', 'g:whet', 'e:a', `c:${party[0]}:0`, 'i', 'i:', 'i:none', 'i:salve', 'i:salve:0', 'i:salve:me', `i:salve:${party[0]}`, 'i:salve:nobody', 'i:candy', 'i:candy', 'i:candy:me', 'i:candy:me:1']);
@@ -295,7 +341,7 @@ if (mode === 'grade') {
         tries.push({ w, s: copy(st), m: m2, ok, after: ok ? after : null });
       }
     });
-    if (s.phase === 'fight') stuck.push(`${spot.id} 봇 ${[0, 6, 20, 30][i % 4]} ${s.party.map((p) => `${p.id} ${p.hp}`)} 적 ${s.fight.foes.map((f) => `${f.kind} ${f.hp} 힘 ${f.up}`)} 피해 ${pows[w].me.atk} 체력 ${pows[w].me.hp}`);
+    if (s.phase === 'fight') stuck.push(`${spot.id} 봇 ${how} ${s.party.map((p) => `${p.id} ${p.hp}`)} 적 ${s.fight.foes.map((f) => `${f.kind} ${f.hp} 힘 ${f.up}`)} 피해 ${pows[w].me.atk} 체력 ${pows[w].me.hp}`);
     else ends[s.won] += 1;
     cases.push(c);
   }
@@ -340,6 +386,7 @@ begin
 end $$;
 select jsonb_build_object('bad', count(*), 'first', jsonb_agg(id || ': ' || what)) from bad;`);
   const { bad, first } = JSON.parse(out[0]);
+  if (paired) console.log(JSON.stringify(usedPairs));
   if (forks) console.log(`실제로 쓴 갈래(큰 강화 포함) ${usedForks.size}종`);
   console.log(`${REGION} 전투 ${N}판(이긴 판 ${ends.true}, 진 판 ${ends.false}${stuck.length ? `, 60차례에서 멈춘 판 ${stuck.length}: ${stuck.join(', ')}` : ''}), 견준 모습 ${cases.reduce((a, c) => a + c.states.length, 0)}개, 아무거나 보내 본 것 ${tries.length}개(받은 것 ${tries.filter((t) => t.ok).length})`);
   console.log(bad === 0 ? '모두 같음' : `다른 것 ${bad}개\n${first.slice(0, 5).join('\n')}`);
