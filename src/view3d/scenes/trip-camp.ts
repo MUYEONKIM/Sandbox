@@ -373,6 +373,7 @@ export function build(kit: Kit) {
         const tall = aspect < 0.8;
         camera.position.z = tall ? 0.55 : 0;
         wide.fit(Math.min(1, frame(kit, 0.76, 54, 82) * (tall ? 1.34 : 1)));
+        if (tall) pile.position.x = -0.62;
         // 좁은 화면에서는 류트가 동료를 가리지 않게 앞의 빈 땅에 놓는다
         instrument.position.set(tall ? -0.32 : instrument.position.x, 0, tall ? -1.12 : -2.32);
         instrument.scale.setScalar(tall ? 0.52 : 1);
