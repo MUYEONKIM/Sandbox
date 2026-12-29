@@ -1,4 +1,5 @@
 import type { SpriteName } from '../art/sprites';
+import { RANCH_KEEPER } from './ranchPlan';
 import { ROOM_AT } from './cityRooms';
 import type { MapId } from './maps';
 import type { NpcSpec } from './npcs';
@@ -40,6 +41,7 @@ const room = (id: string, x: number, y: number, face: NpcSpec['face'], frames: r
 const WIDE = { wide: true } as const;
 
 export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
+  ranch: [spot('rancher', ...RANCH_KEEPER, '+x', [2, 3, 4, 3], 240, { opens: 'ranch-care', workLabel: '목장' })],
   cape: [spot('lightkeeper', 10, 22, '+x', [2, 3, 4, 3, 4], 240, WIDE)],
   hotspring: [spot('teahouse', 14, 49, '+x', [2, 3, 4, 3], 240)],
   glacier: [spot('explorer', 40, 77, '+y', [2, 3, 2, 4], 240, WIDE)],

@@ -1,3 +1,4 @@
+import { goodsIcon } from '../net/goods';
 import './souvenirBook.css';
 import { HILL_MAP_IDS, hillMap, type HillMapId } from '../game/hillMaps';
 import { myMapVisits } from '../net/mapVisits';
@@ -162,6 +163,7 @@ export class SouvenirWindow {
     paintTagMark(element('', line, 'canvas') as HTMLCanvasElement, 'favor');
     element('sb-favor-name', line, 'span').textContent = favor.name;
     // 음식 부탁은 음식 그림을 함께 보인다(2026-12-27 요리)
+    if (favor.kind === 'goods') element('ranch-icon', line, 'img').setAttribute('src', goodsIcon(favor.item));
     if (favor.kind === 'food') foodIcon(line, favor.item);
     element('sb-favor-what', line, 'span').textContent = favor.what;
   }
