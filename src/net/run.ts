@@ -79,8 +79,10 @@ export interface RunView {
   talked: string[];
   here: RunHere | null;
   fight: { run: TripRunRow } | null;
-  /** 끝난 판에만. ms는 실제로 한 시간, opened는 이번에 처음 이겨 열린 지역 */
-  end: { ms: number; turns: number; wins: number; gains: Record<string, number>; opened: { id: string; name: string } | null } | null;
+  /** 사람마다 공격과 체력의 비율 [장비를 넣기 전, 넣은 뒤](백분율). 전투 중에는 오지 않는다 */
+  pow?: Record<string, { atk: [number, number]; hp: [number, number] }>;
+  /** 끝난 판에만. ms는 실제로 한 시간, opened는 이번에 처음 이겨 열린 지역, gear는 이번에 얻은 장비 */
+  end: { ms: number; turns: number; wins: number; gains: Record<string, number>; opened: { id: string; name: string } | null; gear?: RunGear[] } | null;
 }
 
 /** fine은 강적과 보물에서 나오는 더 좋은 것 */

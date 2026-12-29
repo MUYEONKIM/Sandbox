@@ -20,7 +20,7 @@
 .wn .cross { left: -6%; top: 30%; width: 112%; height: 44%; --c: var(--blood); rotate: -24deg; }
 .wn .us { position: absolute; left: 50%; top: calc(92% - 10px); display: flex; transform: translate(-50%, -50%); } /* roadMap.ts US_UP */ .wn .us .face { --s: 46px; } .wn .us .face + .face { margin-left: -9px; }
 .wn > .nm { position: absolute; z-index: 1; left: 50%; top: 100%; translate: -50% 0; padding: 3px 18px 3px 12px; font-size: 18px; line-height: 1.15; white-space: nowrap; color: var(--bone); } .wn > .nm > span { position: relative; } .wn > .nm > .k { inset: -4px -12px -4px -8px; --c: var(--ink); }
-.wn[data-s=ahead] { opacity: .84; } .wn[data-s=past] { opacity: .62; } .wn[data-s=gone] { opacity: .16; }
+.wn[data-s=ahead] { opacity: .68; } .wn[data-s=past] { opacity: .56; } .wn[data-s=gone] { opacity: .12; }
 button.wn { z-index: 2; color: var(--bone); outline: 0; } button.wn .fig { transition: scale .14s; }
 button.wn:enabled:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1.12; } button.wn:enabled:hover > .nm > .k, button.wn:focus-visible > .nm > .k, button.wn.on > .nm > .k { --c: var(--blood); }
 .chosen button.wn:not(.on) { opacity: .35; }

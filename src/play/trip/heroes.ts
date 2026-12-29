@@ -100,7 +100,6 @@ const TRAITS: Record<string, (n: number) => string> = {
   clearWet: () => '회복할 때 젖음 털기',
   reclaim: () => '적의 흡혈 절반',
   extraPack: (n) => `쉼터 소모품 <b>+${n}</b>`,
-  extraDoor: (n) => `갈림길 문 <b>+${n}</b>`,
 };
 
 export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroScreen {
