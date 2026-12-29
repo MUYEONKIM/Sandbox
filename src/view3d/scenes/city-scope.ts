@@ -119,12 +119,28 @@ function display(kit: Kit) {
         ctx.fillRect(240 + (x - 240) * age / 650, 223 + (y - 223) * age / 650, 3, 8);
         continue;
       }
-      const k = (age - 650) / 2350, r = (45 + n % 4 * 8) * (1 - (1 - k) ** 4);
-      ctx.globalAlpha = 1 - k * k;
-      for (let j = 0; j < 48; j++) {
-        const a = j * Math.PI / 16 + n + k * 0.2, length = j < 32 ? r : r * 0.55;
-        ctx.fillStyle = j % 5 ? colors[n % 6] : '#ffffc8';
-        ctx.fillRect(x + Math.cos(a) * length, y + Math.sin(a) * length + 44 * k * k, 3, 3);
+      const k = (age - 650) / 2350;
+      const radius = 52 + n % 4 * 8;
+      ctx.strokeStyle = colors[n % 6];
+      ctx.lineWidth = 2.2;
+      for (let j = 0; j < 21; j++) {
+        const a = j * 2.4 + n, speed = radius * (0.49 + 0.51 * ((j * 17 + n) % 23) / 22);
+        const dx = speed * Math.cos(a), dy = speed * Math.sin(a);
+        let px = x, py = y;
+        for (let step = 0; step <= 4; step++) {
+          const f = Math.max(0, k - (4 - step) * 0.085), distance = 1 - (1 - f) ** 4;
+          const tx = x + dx * distance, ty = y + dy * distance + 72 * f * f;
+          if (step) {
+            ctx.globalAlpha = (1 - k * k) * step / 4;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(tx, ty);
+            ctx.stroke();
+          }
+          px = tx; py = ty;
+        }
+        ctx.fillStyle = '#fffacb';
+        ctx.fillRect(px - 1.6, py - 1.6, 3.2, 3.2);
       }
     }
     sparks.material.map!.needsUpdate = true;
@@ -156,6 +172,8 @@ export function build(kit: Kit) {
   // Angular widths keep the painted roofs and nearby railing in proportion.
   const ring = new Group();
   scene.add(ring);
+  const railing = new Group();
+  ring.add(railing);
   function position(a: number, v: number, radius: number, mesh: Mesh) {
     mesh.position.set(Math.sin(a) * radius, (0.5 - v) * height * radius, -Math.cos(a) * radius);
     mesh.rotation.y = -a;
@@ -173,7 +191,8 @@ export function build(kit: Kit) {
     prop('gable', a - 0.34, low ? 0.74 : 0.84, 14, 0.46);
     prop('terrace', a + 0.3, low ? 0.79 : 0.87, 12.5, 0.48);
     for (const d of [-0.5236, 0, 0.5236]) {
-      prop(low ? 'maple' : 'rail', a + d, low ? 0.975 : 0.94, 6.8, 0.556, low ? 0.5 : 0.33);
+      const near = prop(low ? 'maple' : 'rail', a + d, low ? 0.975 : 0.94, 6.8, 0.556, low ? 0.5 : 0.33);
+      if (!low) railing.add(near);
     }
   }
   const wheel = prop('wheel', -0.344, 0.238, 66, 0.137);
@@ -258,6 +277,8 @@ export function build(kit: Kit) {
     update(_t: number, dt: number) {
       elapsed += dt * kit.motion;
       const z = kit.zoom, a = -kit.yaw;
+      railing.position.y = -10 * (z - 1);
+      railing.visible = z < 1.5;
       const max = 0.52 - 0.48 / z;
       kit.pitch = Math.max(-max, Math.min(max, kit.pitch));
       camera.fov = 360 / Math.PI * Math.atan(0.616 * Math.max(1, 1 / camera.aspect) / z);
