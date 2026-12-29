@@ -1,4 +1,7 @@
-import {CatmullRomCurve3,Group,PlaneGeometry,Vector3 as V,type ShaderMaterial} from 'three';
+import {
+  CanvasTexture, CatmullRomCurve3, CircleGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial,
+  NearestFilter, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 as V, type ShaderMaterial,
+} from 'three';
 import {cream,iron,gold,tau} from '../kit/model';
 import type { Kit } from '../viewer';
 import {chassis,onboard} from './midway';
@@ -19,6 +22,38 @@ function channel(t:number) {
 }
 const up=new V(0,1,0);
 const banks=(u:number)=>path.getTangent(u).cross(up).normalize();
+function endGrain(tops: V[], night: boolean) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 48;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#e1ac69';
+  c.fillRect(0,0,48,48);
+  c.lineWidth = 2;
+  for (let i=1;i<=4;i++) {
+    c.beginPath();
+    for (let j=0;j<=48;j++) {
+      const a=j*tau/48, r=4.8*i+Math.sin(3*a+i)+.6*Math.sin(7*a);
+      c.lineTo(22+r*Math.cos(a),25+r*.94*Math.sin(a));
+    }
+    c.strokeStyle='#9c5731';
+    c.stroke();
+  }
+  c.beginPath();
+  c.moveTo(6,6); c.lineTo(14,13); c.lineTo(12,14); c.lineTo(18,19);
+  c.strokeStyle='#68351f';
+  c.stroke();
+  const map=new CanvasTexture(canvas);
+  map.colorSpace=SRGBColorSpace;
+  map.magFilter=NearestFilter;
+  const face=new MeshBasicMaterial({map,color:night?0x857898:0xffffff});
+  face.addEventListener('dispose',()=>map.dispose());
+  const caps=new InstancedMesh(new CircleGeometry(.063,12),face,tops.length);
+  const matrix=new Matrix4();
+  tops.forEach((p,i)=>caps.setMatrixAt(i,matrix.makeRotationY(i*2.4)
+    .multiply(new Matrix4().makeRotationX(-Math.PI/2)).setPosition(p)));
+  return caps;
+}
+
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'flume');
@@ -45,6 +80,7 @@ export function make(material:ShaderMaterial){
     trim.panel(back,1,x,.56+h/2,2.04,1.18,h,Math.PI/4);
   }
   art.panel(back,5,-1.8,1.51,-.33,2.12,2.51);
+  const tops: V[]=[];
   const segments=144;
   const bed=new PlaneGeometry(1,1,1,segments);
   const edge=(u:number,d:number,h:number)=>path.getPoint(u).addScaledVector(banks(u),d).addScaledVector(up,h);
@@ -63,7 +99,9 @@ export function make(material:ShaderMaterial){
       if(i%4===0){
         const post=edge(u,side*.54,.16);
         m.post(0x813821,post.x,post.y,post.z,.104,.44);
-        m.ball(gold,post.x,post.y+.242,post.z,.119,true);
+        m.post(0x482719,post.x,post.y+.203,post.z,.126,.028);
+        m.post(0x884122,post.x,post.y+.253,post.z,.142,.08);
+        tops.push(post.addScaledVector(up,.294));
       }
     }
     if(i%8===0&&i<segments){
@@ -71,6 +109,7 @@ export function make(material:ShaderMaterial){
       m.post(iron,a.x,a.y*.5,a.z,.145,a.y);
     }
   }
+  back.add(endGrain(tops,material.uniforms.shade.value.r<.35));
   const stream=trim.effect(back,3,bed,true);
   const spray=Array.from({length:3},()=>trim.effect(moving,2,new PlaneGeometry(1,1)));
   trim.finish();
@@ -85,8 +124,18 @@ export function make(material:ShaderMaterial){
   }
   m.box(0x953a23,0,.436,.46,.63,.18,.249);
   for(const sign of [-1,1]){
-    m.box(gold,sign*.359,.683,-.46,.167,.026,.045);
-    m.box(gold,sign*.359,.683,.46,.167,.026,.045);
+    const x=sign*.359;
+    for(const z of [-.46,.46]){
+      for(const foot of [x-.05,x+.05]){
+        m.post(0x693415,foot,.686,z,.051,.014);
+        m.post(0xd4832d,foot,.697,z,.045,.012);
+        m.post(0xae6320,foot,.718,z,.024,.045);
+        m.ball(0xffcb6c,foot,.742,z,.032);
+      }
+      const axis=new Quaternion().setFromAxisAngle(new V(0,0,1),Math.PI/2);
+      m.add('post',gold,new V(x,.742,z),.027,.102,.027,axis);
+      m.add('post',0xffedaa,new V(x,.752,z+.006),.006,.084,.006,axis);
+    }
   }
   m.box(cream,0,.41,-.651,.83,.26,.13,0,false,'wood');
   art.panel(moving,0,0,.41,-.578,.81,.31);
