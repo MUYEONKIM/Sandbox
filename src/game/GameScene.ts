@@ -10313,6 +10313,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const show = (scene: HeartScene) => new Promise<Record<string,string> | null>((closed) => {
       shown = true;
       if (this.world !== world || this.traveling || this.npcTalk || anyModalOpen()) return closed(null);
+      this.told = true;
       this.keys.releaseDirections();
       this.clearRoute();
       openHeartReplay(root, scene, {
@@ -10360,6 +10361,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     await Promise.all([storyPortrait(scene.npc)?.load, background.backdrop && image.decode().catch(() => undefined)]);
     const show = (page: HeartScene) => new Promise<Record<string, string> | null>(closed => {
       if (this.world !== world || this.traveling || this.npcTalk || this.myMate.note || anyModalOpen()) return closed(null);
+      this.told = true;
       this.keys.releaseDirections();
       this.clearRoute();
       openHeartReplay(root, page, {
@@ -11946,7 +11948,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /**
    * 접속하면 가끔 아는 사람이 먼저 말을 건다(net/npcHello.ts). 새 소식 창 같은 것이 모두 닫히고 잠깐 가만히 서 있을 때 서버에 한 번 묻는다.
    * 원정과 모험 중이거나 누구와 다니는 중이면 묻지 않는다. HELLO_WAIT_MS 안에 한가해지지 않으면 그 접속에서는 그만둔다.
+   * 그사이 이야기를 보았어도(told) 그만둔다: 장면을 닫자마자 다른 사람이 말을 걸지 않게.
    */
+  private told = false;
+
   private async helloFirst() {
     await this.affinity.load().catch(() => undefined);
     const away = () => this.inAdventure || isRunMap(this.mapId) || isPlainMap(this.mapId) || this.trip !== null || this.myMate.note !== null;
@@ -11960,14 +11965,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       return false;
     };
-    if (!(await calm(HELLO_CALM_MS, HELLO_WAIT_MS)) || away()) return;
+    if (!(await calm(HELLO_CALM_MS, HELLO_WAIT_MS)) || away() || this.told) return;
     const map = this.mapId;
     const hello = await npcHello().catch(() => null);
     if (!hello) return;
     // 그림이 선 채로 열리게 먼저 읽는다(늦으면 기다리지 않는다).
     await Promise.race([npcPortrait(hello.npc)?.load, new Promise((late) => window.setTimeout(late, HELLO_ART_MS))]);
     if (!free() && !(await calm(HELLO_STEP_MS, HELLO_LATE_MS))) return;
-    if (this.mapId !== map || away()) return;
+    if (this.mapId !== map || away() || this.told) return;
     this.openTalkWith({ id: hello.npc, name: hello.name }, hello.lines, { together: !hello.visit });
   }
 
