@@ -6088,6 +6088,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workFx.update(delta);
     if (this.fishing.active) this.fishing.update(delta);
     if (this.mine.inside) this.mine.update(delta);
+    // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
+    if (this.fair) {
+      this.fair.update(this.serverNow());
+      if (VIEW3D_ON && this.mapId === 'fairgate' && !this.transit.locked) this.transit.preload(this.me.tile);
+    }
     if (this.transit.locked) this.transit.update();
     if (this.otherRides.size) this.otherRides.update();
     this.cables.update(delta);
@@ -6151,7 +6156,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (!at) return avatar.setPosture(null);
         const frame = at.back ? 'sitBack' : 'sit';
         const { w, h, ax, ay } = lookBody().frames[frame];
-        avatar.setPosture({ kind: 'sit', frame, x: Math.round(at.x), y: Math.round(at.y), originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
+        avatar.setPosture({ kind: 'sit', frame, x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2, originX: (at.flip ? w - ax : ax) / w, originY: ay / h, flip: at.flip, depth: at.depth });
       },
       hide: (hidden) => {
         if (!avatar.sprite.scene) return;
@@ -7867,10 +7872,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.hellAir.update(time);
     this.ashAir.update(time);
     this.denAir.update(time);
-    if (this.fair) {
-      this.fair.update(this.serverNow());
-      if (VIEW3D_ON && this.mapId === 'fairgate' && !this.transit.locked) this.transit.preload(this.me.tile);
-    }
     if (this.glints.length) {
       const glint = Math.floor(time / GLINT_MS) % GLINT_FRAMES;
       if (glint !== this.glintFrame) {
