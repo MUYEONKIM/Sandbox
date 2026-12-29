@@ -1,6 +1,6 @@
 import { STOP_MOST } from './feel';
 import { TRIP_ART } from './art';
-import { ABYSS, VOLCANO, BONE, CASTLE, CAVE, CLIFF, CLOUD, DRAGON, HELL, MORE, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
+import { ABYSS, VOLCANO, BONE, CASTLE, CAVE, CLIFF, CLOUD, DRAGON, HELL, MORE, ODDS, ODDS_Y, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
 import { src } from './kit';
 
 /**
@@ -9,8 +9,8 @@ import { src } from './kit';
  * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
  * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
  */
-export type Art = keyof typeof SHEET | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE | keyof typeof ABYSS | keyof typeof HELL | keyof typeof CASTLE | keyof typeof BONE | keyof typeof DRAGON | keyof typeof VOLCANO;
-const CELLS = { ...SHEET, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS, ...HELL, ...CASTLE, ...BONE, ...DRAGON, ...VOLCANO };
+export type Art = keyof typeof SHEET | keyof typeof ODDS | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE | keyof typeof ABYSS | keyof typeof HELL | keyof typeof CASTLE | keyof typeof BONE | keyof typeof DRAGON | keyof typeof VOLCANO;
+const CELLS = { ...SHEET, ...ODDS, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS, ...HELL, ...CASTLE, ...BONE, ...DRAGON, ...VOLCANO };
 /** 몇몇 적만 쓰는 그림. 한 번에 한 장만 앞의 그림 아래에 붙는다 */
 export type More = 'fx-wood' | 'fx-cliff' | 'fx-prism' | 'fx-cloud' | 'fx-star' | 'fx-cave' | 'fx-abyss' | 'fx-hell' | 'fx-castle' | 'fx-bone' | 'fx-dragon' | 'fx-volcano';
 export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : foes.some((f) => TRIP_ART.prism.includes(f.kind)) ? 'fx-prism' : foes.some((f) => TRIP_ART.cloud.includes(f.kind)) ? 'fx-cloud' : foes.some((f) => TRIP_ART.star.includes(f.kind)) ? 'fx-star' : foes.some((f) => TRIP_ART.cave.includes(f.kind)) ? 'fx-cave' : foes.some((f) => TRIP_ART.abyss.includes(f.kind)) ? 'fx-abyss' : foes.some((f) => TRIP_ART.hell.includes(f.kind)) ? 'fx-hell' : foes.some((f) => TRIP_ART.castle.includes(f.kind)) ? 'fx-castle' : foes.some((f) => TRIP_ART.bone.includes(f.kind)) ? 'fx-bone' : foes.some((f) => TRIP_ART.dragon.includes(f.kind)) ? 'fx-dragon' : foes.some((f) => TRIP_ART.volcano.includes(f.kind)) ? 'fx-volcano' : undefined);
@@ -67,6 +67,8 @@ export interface Vfx {
   ok(): boolean;
   /** 몇몇 적만 쓰는 조각을 그림 아래에 이어 붙인다(다른 것이 있으면 바꾼다). 붙였으면 true */
   grow(more: More): Promise<boolean>;
+  /** 지역 동료의 갈래만 쓰는 조각을 그림의 빈 줄에 얹는다. 못 읽으면 그 조각만 보이지 않는다 */
+  odds(): Promise<void>;
   add(s: Spark): void;
   /** 맞는 순간의 멈춤. after만큼 지나 그림이 커진 때에 멈춘다 */
   hold(ms: number, after?: number): void;
@@ -162,6 +164,13 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   /** 지금 그림의 높이. grow가 두 배로 늘린다 */
   let tall = SHEET_SIZE;
   let grown: { more: More; done: Promise<boolean> } | null = null;
+  let odd: Promise<ImageBitmap> | null = null;
+  async function odds() {
+    const b = await (odd ??= bitmap('fx-odds'));
+    if (lost) return;
+    gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, ODDS_Y, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b);
+    gl!.generateMipmap(gl!.TEXTURE_2D);
+  }
   async function grow(more: More) {
     const both = await Promise.all([bitmap('fx-sheet'), bitmap(more)]);
     // 읽는 사이에 다른 그림을 부탁했으면 그것이 붙는다
@@ -171,6 +180,8 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     both.forEach((b, i) => gl!.texSubImage2D(gl!.TEXTURE_2D, 0, 0, i * SHEET_SIZE, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b));
     gl!.generateMipmap(gl!.TEXTURE_2D);
     tall = SHEET_SIZE * 2;
+    // 앞의 그림을 다시 올렸으니 얹은 조각도 다시 얹는다
+    if (odd) await odds().catch(() => undefined);
     return true;
   }
 
@@ -365,6 +376,10 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       }
       return grown.done;
     },
+    odds: () =>
+      odds().catch(() => {
+        odd = null;
+      }),
     add(s) {
       if (lost) return;
       live.push({ ...s, t0: clock + (s.wait ?? 0) });
