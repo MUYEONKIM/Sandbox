@@ -66,7 +66,10 @@ const river: Painter = (p, type, sub) => {
 
 const market: Painter = (p, type, sub) => {
   // 잡풀이 섞인 흙바닥
-  const earth = () => (n * 0.7 + rag < -0.5 || p.foot < 0.25 + rag * 0.3 ? f.verge[at] : f.track[at]);
+  const earth = () => {
+    if (snow && n + rag * 0.3 > 0.02) return f.lawn[at];
+    return n * 0.7 + rag < -0.5 || p.foot < 0.25 + rag * 0.3 ? f.verge[at] : f.track[at];
+  };
   if (p.out) return away(p) < 1.25 ? cobble(STONES) : earth();
   switch (type) {
     case MARKET.lane:
@@ -78,7 +81,7 @@ const market: Painter = (p, type, sub) => {
     case MARKET.slab:
       return slab(1, 1, MIXED, 1);
     case MARKET.earth:
-      return f.track[at];
+      return snow && n + rag * 0.3 > 0.25 ? f.lawn[at] : f.track[at];
     case MARKET.moss:
       return f.verge[at];
     default:
