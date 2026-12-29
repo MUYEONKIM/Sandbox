@@ -1,10 +1,11 @@
+import { hash2 } from './pixels';
 import type Phaser from 'phaser';
 import { addLight } from './lightTexture';
 
 /**
  * 등과 조명의 빛 그림(2026-11-16 사용자 "가로등 장식품은 많이 있는데 빛이 나지 않는다", 설계는 디자인 세션 lantern-glow.md).
  * 실시간 조명 대신 미리 그린 두 장을 가산 혼합으로 얹는다: 바닥 빛 웅덩이(아이소 타원)와 빛무리(원).
- * 도트 그림처럼 알파를 4계단으로 끊고 계단 사이는 4×4 바이어 무늬로 섞는다. 그림은 처음 쓸 때 아틀라스 한 장으로 만든다.
+ * 도트 그림처럼 빛의 세기를 나누고 가장자리를 조금씩 흐트러뜨린다. 그림은 처음 쓸 때 아틀라스 한 장으로 만든다.
  * 색, 크기, 높이, 깜빡임 깊이는 디자인 세션이 정했다(lantern-glow.md 7-1).
  */
 
@@ -38,11 +39,15 @@ export const GLOW_LOOKS = {
   lava: { color: 0xff5a2a, pool: 40, halo: 12, head: 12, flicker: 0.1, fire: true },
   lamp_arc: { color: 0xffd890, pool: 52, halo: 16, head: 11, flicker: 0.05, fire: false },
   lamp_small: { color: 0xffd890, pool: 36, halo: 12, head: 5, flicker: 0.05, fire: false },
+  // 천막 안의 등(2026-12-28): 장대에 매단 것, 받침에 올린 것, 바닥에 놓은 것
+  tent_hung: { color: 0xffa552, pool: 74, halo: 26, head: 80, flicker: 0.07, fire: false, soft: 0.5 },
+  tent_stand: { color: 0xffa552, pool: 52, halo: 18, head: 27, flicker: 0.07, fire: false, soft: 0.5 },
+  tent_low: { color: 0xffa552, pool: 42, halo: 15, head: 9, flicker: 0.07, fire: false, soft: 0.5 },
   lamp_simple: { color: 0xffd890, pool: 36, halo: 12, head: 8, flicker: 0.05, fire: false },
   heater_round: { color: 0xff8a3a, pool: 48, halo: 14, head: 18, flicker: 0.15, fire: true },
   heater_rect: { color: 0xff8a3a, pool: 48, halo: 14, head: 14, flicker: 0.1, fire: true },
   // 맵에 고정된 소품(작업장·농장 등 기둥, 벌목장 모닥불)
-  lantern: { color: 0xffc070, pool: 72, halo: 24, head: 37, flicker: 0.08, fire: false },
+  lantern: { color: 0xffa34f, pool: 72, halo: 24, head: 37, flicker: 0.08, fire: false },
   campfire: { color: 0xff8a3a, pool: 84, halo: 28, head: 16, flicker: 0.2, fire: true },
   // 시작마을 동굴 횃불(2026-11-17): 색과 크기는 등 기둥과 같고, 빛무리를 불꽃 가운데(땅에서 21px)에 두고 불처럼 깜빡인다(에이전트가 정함).
   torch: { color: 0xffc070, pool: 72, halo: 24, head: 21, flicker: 0.15, fire: true },
@@ -50,11 +55,17 @@ export const GLOW_LOOKS = {
   campfire2: { color: 0xff8a3a, pool: 104, halo: 34, head: 18, flicker: 0.22, fire: true },
   arch_lantern: { color: 0xffd890, pool: 40, halo: 14, head: 35, flicker: 0.08, fire: false },
   // 시작마을 상점 새 입구 양옆 벽등 둘(2026-11-28 안 A, shop-fix.json lamps 높이 15px). 모양은 작은 등(lamp_small)에 높이만 15(제가 정한 것).
-  shop_lamp: { color: 0xffd890, pool: 36, halo: 12, head: 15, flicker: 0.05, fire: false },
+  shop_lamp: { color: 0xffa853, pool: 36, halo: 12, head: 15, flicker: 0.05, fire: false },
   // 언덕 맵 다시 디자인(2026-12-23): 붉은 협곡의 나무 기둥 등, 하늘 폭포의 수정 등. 높이는 그림에서 잰 값, 색과 크기는 에이전트가 정함.
   canyon_lantern: { color: 0xffc070, pool: 60, halo: 20, head: 26, flicker: 0.08, fire: false },
   crystal_lamp: { color: 0xa8ecff, pool: 60, halo: 22, head: 44, flicker: 0.04, fire: false },
   // 다시 디자인 첫 묶음(2026-12-23): 옛 신전 터의 돌 화로, 난파선 해변의 유목 등과 신호 불, 온천 계곡의 종이 등, 하늘 섬의 별 등
+  // 시작마을 원정대 야영지(2026-12-28, tripCamp.ts): 돌문 앞 화로, 솥 건 모닥불, 천막 안 등, 등줄의 작은 등
+  camp_brazier: { color: 0xff9a4a, pool: 70, halo: 24, head: 29, flicker: 0.18, fire: true, soft: 0.5, holeSize: 4 },
+  camp_pit: { color: 0xff8a3a, pool: 88, halo: 28, head: 12, flicker: 0.2, fire: true, soft: 0.55, holeSize: 5 },
+  camp_tent: { color: 0xffc070, pool: 58, halo: 26, head: 46, flicker: 0.06, fire: false, soft: 0.5, holeSize: 3 },
+  camp_string: { color: 0xffd08a, pool: 30, halo: 13, head: -14, flicker: 0.05, fire: false, soft: 0, hole: false },
+  camp_silver: { color: 0xc2eafa, pool: 34, halo: 19, head: 0, flicker: 0.03, fire: false, soft: 0, hole: false },
   temple_brazier: { color: 0xff9a4a, pool: 60, halo: 20, head: 34, flicker: 0.18, fire: true },
   drift_lantern: { color: 0xffc070, pool: 60, halo: 18, head: 35, flicker: 0.08, fire: false },
   // 수정 골짜기(2026-12-24): 수정이 은은하게 낸 빛. 깜빡임이 거의 없다.
@@ -81,6 +92,11 @@ export const GLOW_LOOKS = {
   slate_lamp: { color: 0xffb870, pool: 58, halo: 18, head: 26, flicker: 0.06, fire: false, soft: 0.7 },
   slate_star: { color: 0xbcd2ff, pool: 78, halo: 26, head: 9, flicker: 0.03, fire: false, soft: 0.6 },
   slate_post: { color: 0xffb870, pool: 54, halo: 18, head: 17, flicker: 0.06, fire: false, soft: 0.7 },
+  // 물속의 옥빛 등과 말미잘, 조개등(2026-12-28)
+  jade_post: { color: 0x5fe0b0, pool: 58, halo: 20, head: 30, flicker: 0.04, fire: false, soft: 0.6 },
+  jade_lamp: { color: 0x5fe0b0, pool: 60, halo: 20, head: 34, flicker: 0.04, fire: false, soft: 0.6 },
+  jade_bloom: { color: 0x5fe0b0, pool: 40, halo: 16, head: 9, flicker: 0.05, fire: false, soft: 0.5 },
+  shell_lamp: { color: 0xffb870, pool: 48, halo: 18, head: 11, flicker: 0.05, fire: false, soft: 0.6 },
   /** 밝은 돌바닥 위의 모닥불(HillMap.pale): 줄눈이 보이게 웅덩이가 옅고 더 붉다 */
   campfire_pale: { color: 0xff6a1c, pool: 92, halo: 26, head: 16, flicker: 0.2, fire: true, soft: 0.42 },
   // 늪 맵(2026-12-27): 낡은 기둥에 매단 등, 배 밑 쉼터의 불빛
@@ -90,6 +106,29 @@ export const GLOW_LOOKS = {
   // 숲 맵(2026-12-27): 무릎 높이의 푸른 빛버섯
   forest_cap: { color: 0x5fb8ff, pool: 58, halo: 22, head: 12, flicker: 0.03, fire: false },
   // 벼랑 맵(2026-12-27): 쇠기둥에 매단 등과 창살 등, 망루 방과 돌집의 창
+  // 옛 성의 흰 촛불: 은촛대, 낮은 받침
+  castle_stand: { color: 0xffc168, pool: 54, halo: 15, head: 38, flicker: 0.07, fire: false, soft: 0.5, day: 0.7 },
+  castle_dais: { color: 0xffc168, pool: 48, halo: 15, head: 52, flicker: 0.07, fire: false, soft: 0.4, day: 0.7 },
+  castle_candles: { color: 0xffc168, pool: 40, halo: 11, head: 24, flicker: 0.07, fire: false, soft: 0.4, day: 0.7 },
+  cave_lamp: { color: 0xffa84c, pool: 62, halo: 20, head: 6, flicker: 0.14, fire: false, day: 0.6 },
+  cave_flame: { color: 0xffa84c, pool: 74, halo: 22, head: 12, flicker: 0.14, fire: false, day: 0.6 },
+  cave_open: { color: 0xffa84c, pool: 84, halo: 24, head: 23, flicker: 0.14, fire: false, day: 0.7 },
+  cave_post: { color: 0xffa84c, pool: 66, halo: 21, head: 25, flicker: 0.14, fire: false, day: 0.6 },
+  // 잿빛 도시(2026-12-28): 돌화로와 붉은 종이등의 진홍빛. 높이는 그림에서 잰 값이다.
+  crimson_bowl: { color: 0xf02a22, pool: 78, halo: 24, head: 24, flicker: 0.2, fire: true, day: 0.45, soft: 0.8 },
+  crimson_low: { color: 0xf02a22, pool: 60, halo: 18, head: 11, flicker: 0.2, fire: true, day: 0.45, soft: 0.8 },
+  crimson_lantern: { color: 0xf03228, pool: 54, halo: 17, head: 30, flicker: 0.06, fire: false, day: 0.6, soft: 0.7 },
+  crimson_box: { color: 0xf03228, pool: 44, halo: 14, head: 9, flicker: 0.06, fire: false, day: 0.6, soft: 0.7 },
+  crimson_great: { color: 0xf02a22, pool: 130, halo: 46, head: 46, flicker: 0.2, fire: true, day: 0.45, soft: 0.7 },
+  hearth_box: { color: 0xffa050, pool: 52, halo: 15, head: 9, flicker: 0.06, fire: false, day: 0.6, soft: 0.7 },
+  hearth_bed: { color: 0xffb060, pool: 62, halo: 26, head: 24, flicker: 0.06, fire: false, day: 0.6, soft: 0.7 },
+  glass_flower: { color: 0x8a5a34, pool: 60, halo: 22, head: 52, flicker: 0.04, fire: false, day: 0.6, soft: 0.5 },
+  hearth_post: { color: 0xffa050, pool: 64, halo: 18, head: 38, flicker: 0.06, fire: false, day: 0.6, soft: 0.7 },
+  // 얼음 굴(2026-12-28): 낡은 놋쇠 등과 돌화로의 묵은 금빛. 높이는 그림에서 잰 값이다.
+  brass_bowl: { color: 0xffa850, pool: 70, halo: 22, head: 17, flicker: 0.16, fire: true, day: 0.5, soft: 0.7 },
+  brass_low: { color: 0xffb860, pool: 46, halo: 14, head: 6, flicker: 0.08, fire: false, day: 0.6, soft: 0.7 },
+  brass_post: { color: 0xffb860, pool: 58, halo: 18, head: 30, flicker: 0.06, fire: false, day: 0.6, soft: 0.7 },
+  stone_hearth: { color: 0xff8a3a, pool: 92, halo: 30, head: 13, flicker: 0.2, fire: true, day: 0.6, soft: 0.8 },
   cliff_lamp: { color: 0xffb45c, pool: 70, halo: 22, head: 26, flicker: 0.08, fire: false, day: 0.42 },
   cliff_window: { color: 0xffb45c, pool: 64, halo: 26, head: 24, flicker: 0.05, fire: false, day: 0.42 },
   statue_lantern: { color: 0xffb860, pool: 60, halo: 18, head: 90, flicker: 0.08, fire: false },
@@ -139,6 +178,9 @@ export const GLOW_LOOKS = {
   root_window: { color: 0xffd890, pool: 34, halo: 14, head: 22, flicker: 0.05, fire: false },
   // 농장 다시 디자인(2026-12-24): 길가의 등, 온실과 바깥 건물의 창, 울타리 기둥의 작은 등. 높이는 그림에서 잰 값, 색과 크기는 에이전트가 정함.
   farm_lamp: { color: 0xffc878, pool: 64, halo: 20, head: 44, flicker: 0.06, fire: false },
+  // 목장(2026-12-29): 기둥 등과 나무 문에 건 등
+  ranch_post: { color: 0xffc878, pool: 60, halo: 18, head: 68, flicker: 0.06, fire: false },
+  ranch_gate: { color: 0xffc878, pool: 56, halo: 18, head: 48, flicker: 0.06, fire: false },
   farm_window: { color: 0xffc46a, pool: 56, halo: 18, head: 18, flicker: 0.03, fire: false },
   farm_post: { color: 0xffd08a, pool: 34, halo: 11, head: 24, flicker: 0.07, fire: false },
   // 전망 탑 산(2026-12-25): 탑 꼭대기 등불(맵에서 가장 밝은 한 점)과 전망층 창, 탑과 승강장의 문, 길가의 등
@@ -222,6 +264,8 @@ function cityLights(): Record<string, FixedLight[]> {
   };
   for (const tone of ['a-red', 'a-blue', 'b-mint', 'b-pink', 'c-yellow', 'd-teal', 'e-coral', 'f-lilac']) add(`hill:houses/${tone}`, 3, 3, [0.5]);
   for (const name of ['land/ct-home', 'city/hm-a-warm', 'city/hm-b-warm', 'city/hm-d-brick']) add(name, 3, 3, [0.5]);
+  add('ranch/place/barn', 7, 5, [0.12, 0.85]);
+  add('ranch/place/keeper', 4, 3, [0.7]);
   add('land/ct-shop', 5, 4, [0.3, 0.7]);
   add('hill:villa/house', 8, 6, [0.25, 0.75]);
   // 전망 탑 산: 승강장 둘의 문과 창, 탑의 문(꼭대기 등불은 아래 towerLights)
@@ -291,6 +335,35 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/ms-lamp-b': [{ look: 'marsh_lantern', gx: 0.875, gy: 0.125 }],
   // 등불을 든 석상: 네 방향 모두 같은 그림이라 등불도 늘 왼쪽이다
   'land/ms-statue': [{ look: 'statue_lantern', gx: 0.15, gy: 1.85 }],
+  'ruin/kc-stand': [{ look: 'castle_stand', gx: 0.5, gy: 0.5 }],
+  'ruin/kc-table': [{ look: 'castle_candles', gx: 0.42, gy: 0.5 }],
+  // 큰 가구 위의 촛불: 자리는 hallGlows(game/castleAir.ts)가 준다
+  'glow/castle-table': [{ look: 'castle_candles', gx: 0.5, gy: 0.5 }],
+  'glow/castle-dais': [{ look: 'castle_dais', gx: 0.5, gy: 0.5 }],
+  'ruin/kc-pedestal': [{ look: 'castle_candles', gx: 0.5, gy: 0.5 }],
+  'ruin/cv-lamp': [{ look: 'cave_lamp', gx: 0.5, gy: 0.5 }],
+  'ruin/cv-post-lamp': [{ look: 'cave_post', gx: 0.5, gy: 0.5 }],
+  'ruin/cv-burning': [{ look: 'cave_flame', gx: 0.5, gy: 0.5 }],
+  // 덮인 채 놓이고(hillMaps.ts lampShut), 뚜껑을 열면 켜진다
+  'ruin/cv-covered': [{ look: 'cave_open', gx: 0.5, gy: 0.5 }],
+  'ruin/hl-bowl': [{ look: 'crimson_bowl', gx: 0.5, gy: 0.5 }],
+  'ruin/hl-basket': [{ look: 'crimson_low', gx: 0.5, gy: 0.5 }],
+  'ruin/hl-lantern': [{ look: 'crimson_lantern', gx: 0.8, gy: 0.2 }],
+  'ruin/hl-lantern2': [{ look: 'crimson_lantern', gx: 0.5, gy: 0.5 }],
+  'ruin/hl-boxlamp': [{ look: 'crimson_box', gx: 0.5, gy: 0.5 }],
+  'ruin/hl-warmlamp': [{ look: 'hearth_box', gx: 0.5, gy: 0.5 }],
+  'land/hl-greatbowl': [{ look: 'crimson_great', gx: 1, gy: 1 }],
+  'land/hl-bed': [{ look: 'hearth_bed', gx: 2.5, gy: 1.2 }],
+  'ruin/va-lantern': [{ look: 'hearth_box', gx: 0.5, gy: 0.5 }],
+  'ruin/va-post-lamp': [{ look: 'hearth_post', gx: 0.8, gy: 0.2 }],
+  'glow/mouth': [{ look: 'hearth_bed', gx: 0.5, gy: 0.5 }],
+  'glow/pane': [{ look: 'cliff_window', gx: 0.5, gy: 0.5 }],
+  'land/va-glassflower': [{ look: 'glass_flower', gx: 1, gy: 1 }],
+  'ruin/dr-bowl': [{ look: 'brass_bowl', gx: 0.5, gy: 0.5 }],
+  'ruin/dr-candles': [{ look: 'brass_low', gx: 0.5, gy: 0.5 }],
+  'ruin/dr-oillamp': [{ look: 'brass_low', gx: 0.5, gy: 0.5 }],
+  'ruin/dr-post-lamp': [{ look: 'brass_post', gx: 0.76, gy: 0.24 }],
+  'land/dr-hearth': [{ look: 'stone_hearth', gx: 1, gy: 1 }],
   'ruin/cl-lamp-a': [{ look: 'cliff_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/cl-lamp-b': [{ look: 'cliff_lamp', gx: 0.5, gy: 0.5 }],
   'land/cl-watch': [{ look: 'cliff_window', gx: 3, gy: 3 }, { look: 'cliff_window', gx: 4, gy: 1.2 }],
@@ -306,9 +379,18 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/gd-post-lamp': [{ look: 'garden_post', gx: 0.5, gy: 0.5 }],
   'land/gd-pavilion': [{ look: 'garden_hook', gx: 0.1, gy: 1.9 }, { look: 'garden_hook', gx: 5, gy: 2 }],
   'land/gd-pavilion-x': [{ look: 'garden_hook', gx: 1.9, gy: 0.1 }, { look: 'garden_hook', gx: 2, gy: 5 }],
+  'ruin/ab-post-lamp': [{ look: 'jade_post', gx: 0.5, gy: 0.5 }],
+  'ruin/ab-lamp': [{ look: 'jade_lamp', gx: 0.6, gy: 0.4 }],
+  'ruin/ab-anemone': [{ look: 'jade_bloom', gx: 0.5, gy: 0.5 }],
+  'ruin/ab-shell-lamp': [{ look: 'shell_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/st-lamp': [{ look: 'slate_lamp', gx: 0.72, gy: 0.28 }],
   'land/st-fallenstar': [{ look: 'slate_star', gx: 1, gy: 1 }],
   'ruin/st-post-lamp': [{ look: 'slate_post', gx: 0.5, gy: 0.5 }],
+  'ruin/tc-brazier': [{ look: 'camp_brazier', gx: 0.5, gy: 0.5 }],
+  'land/tc-pit': [{ look: 'camp_pit', gx: 1, gy: 1 }],
+  'land/tc-tent': [{ look: 'camp_tent', gx: 2.5, gy: 1.5 }],
+  'ruin/tc-lantern': [{ look: 'camp_string', gx: 0.5, gy: 0.5 }],
+  'camp-silver': [{ look: 'camp_silver', gx: 0.5, gy: 0.5 }],
   'work-campfire': [{ look: 'campfire', gx: 0.5, gy: 0.5 }],
   'work-campfire:pale': [{ look: 'campfire_pale', gx: 0.5, gy: 0.5 }],
   'ruin/c-lantern': [{ look: 'canyon_lantern', gx: 0.5, gy: 0.5 }],
@@ -319,6 +401,9 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ruin/h-lantern': [{ look: 'paper_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/y-lamp': [{ look: 'star_lamp', gx: 0.5, gy: 0.5 }],
   'ruin/l-torch': [{ look: 'tiki_torch', gx: 0.5, gy: 0.5 }],
+  'ruin/bn-pole-lamp': [{ look: 'tent_hung', gx: 0.5, gy: 0.5 }],
+  'ruin/bn-stand-lamp': [{ look: 'tent_stand', gx: 0.5, gy: 0.5 }],
+  'ruin/bn-lamp': [{ look: 'tent_low', gx: 0.5, gy: 0.5 }],
   'ruin/d-lamp': [{ look: 'brass_lantern', gx: 0.5, gy: 0.5 }],
   'ruin/b-lamp': [{ look: 'bamboo_lamp', gx: 0.5, gy: 0.5 }],
   'city/tw-lamp': [{ look: 'park_lamp', gx: 0.5, gy: 0.5 }],
@@ -349,6 +434,10 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/i-igloo-x': [{ look: 'igloo_door', gx: 2.8, gy: 1.3 }],
   'ruin/u-lamp': [{ look: 'salt_lamp', gx: 0.5, gy: 0.5 }],
   // 농장: 길가 등, 호박 등, 온실. 'fm-window'와 'fm-post'는 그림이 아니라 빛만 놓는 자리다(farmLand.ts farmGlows: 바깥 건물의 창, 울타리의 작은 등).
+  // 기둥 등은 어느 방향에서나 그림 오른쪽에 달렸다. 나무 문의 등은 뒤쪽 기둥에 달렸다.
+  'ranch/place/post': [{ look: 'ranch_post', gx: 1.2, gy: -0.2 }],
+  'ranch/place/gate': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
+  'ranch/place/gate-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
   'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-lamp': [{ look: 'lake_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-float': [{ look: 'lake_float', gx: 0.5, gy: 0.5 }],
@@ -434,24 +523,16 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
 
 export const GLOW_TEXTURE = 'glow-atlas';
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-/** 알파 계단 */
-const STEPS = [0, 0.18, 0.36, 0.6, 0.9];
-
-function stepped(t: number, x: number, y: number) {
-  const f = t * (STEPS.length - 1);
-  const i = Math.floor(f);
-  const pick = f - i > BAYER[(x & 3) + (y & 3) * 4] ? i + 1 : i;
-  return STEPS[Math.min(STEPS.length - 1, pick)];
-}
+const STEPS = [0, 0.095, 0.185, 0.28, 0.38, 0.48];
 
 /** (left, top)부터 w×h 칸에 빛 한 장을 칠한다. dist는 가운데에서의 거리(0~1, 1 이상이면 칠하지 않음), power는 가장자리로 갈수록 옅어지는 정도. */
 function paint(data: ImageData, left: number, top: number, w: number, h: number, color: number, power: number, dist: (x: number, y: number) => number) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const d = dist(x + 0.5, y + 0.5);
+      const grain = (hash2(x >> 2, y >> 1) - 0.5) * 0.073 + (hash2(x >> 3, y >> 2) - 0.5) * 0.054;
+      const d = Math.max(0, dist(x + 0.5, y + 0.5) + grain);
       if (d >= 1) continue;
-      const a = stepped((1 - d) ** power, x, y);
+      const a = STEPS[Math.round((1 - d) ** power * (STEPS.length - 1))];
       const i = ((top + y) * data.width + left + x) * 4;
       data.data[i] = (color >> 16) & 255;
       data.data[i + 1] = (color >> 8) & 255;

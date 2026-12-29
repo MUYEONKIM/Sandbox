@@ -30,10 +30,13 @@ export function inRoomTalk(v: Visit, [me, mate]: string[], closePair?: () => voi
   const modal = new Modal(root(),'vn-talk','');
   modal.box.parentElement!.classList.add('vn-talk-layer','lm-dialogue');
   const screen = createVnScreen(root(),modal.box,{ close: () => modal.close(), alive: () => modal.isOpen });
-  screen.put(closePair ? mate : v.name, closePair ? v.lines[5] : v.events[9][1], false);
+  const question = closePair && /[?？]/.test(v.lines[5]);
+  const greeting = question ? v.lines.slice(0, 5).find(line => !/[?？]/.test(line)) : v.lines[5];
+  screen.put(closePair ? mate : v.name, closePair ? greeting ?? '…' : v.events[9][1], false);
   if (closePair) {
     const start = modal.button('대화하기', () => {
       start.remove();
+      if (question) screen.put(mate, v.lines[5], false, 'instant');
       const list = element('vn-choice-list',screen.choices);
       for (const i of [0,1]) {
         const choice = element('vn-choice',list,'button');

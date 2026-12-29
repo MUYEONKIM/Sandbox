@@ -1,3 +1,7 @@
+import { fieldAt, fieldPatternSteps, isField, type FieldPattern } from './fieldPattern';
+import { cityGround } from './fieldCity';
+import { TOWN_TONES } from './townPalette';
+import { streetBeyond } from './fieldStreet';
 import { TILE_H, TILE_W } from '../config';
 import { StormWalls } from '../game/cliffWall';
 import { OUT_LOW, OUT_PAD, planOutland, type Outland, type OutlandPlan } from '../game/outland';
@@ -12,6 +16,13 @@ import { frac, hash2 } from './pixels';
 import { groundPoint, sprite, spritePixels, type SpriteName } from './sprites';
 import { FAR_LIT_KINDS, farLitBase, farLitWindows, farWindowCount, farWindowPixels } from './farWindows';
 import { cragAt, face, facesOf, fall, FACE_LEFT, FACE_RIGHT, LEVEL_LIGHT, mix, mul, wallDark } from './terrainArt';
+import { paintDeepSteps } from './abyssDeep';
+import { paintDuneSteps } from './duneSea';
+import { paintCitySteps } from './hellCity';
+import { paintAshSteps } from './ashField';
+import { paintDenSteps } from './iceDen';
+import { paintCaveSteps } from './stillCave';
+import { paintHallSteps } from './stillHall';
 import { paintStillSteps, type StillThing } from './stillSea';
 import { DEEP, HILL_MEADOW, MID, noise, PEBBLES, SHALLOW } from './workGround';
 
@@ -115,6 +126,15 @@ interface Kit {
   fogB: number;
   keep: number;
   snow: boolean;
+  /** 시작마을과 같은 무늬로 칠하는 맵의 무늬 */
+  field?: FieldPattern | null;
+  /** 맵 바닥 그림의 왼쪽 끝까지(월드 px): 무늬가 맵 가장자리에서 이어진다. */
+  shift: number;
+  /** 들판 무늬 맵의 바깥 길이 흙길이다(outland.ts dirtRoad) */
+  dirtRoad?: boolean;
+  /** 보기를 월드로 되돌리는 회전 수와 맵 한 변 */
+  back: number;
+  size: number;
   grain: Float32Array;
   wobble: Float32Array;
   dirt: Int32Array;
@@ -180,7 +200,7 @@ function tone(kit: Kit, rgb: number, f: number) {
  * (나눠 굽는 generator 안에서 바로 돌리면 세 배 넘게 걸렸다).
  */
 function plainTop(kit: Kit, cell: TopCell) {
-  const { dst, W, H, grain, leaf, dry, snow, keep } = kit;
+  const { dst, W, H, grain, leaf, dry, snow, keep, field } = kit;
   const { px, Y0, wx, wy, light, shady, riseA, riseB, dropL, dropR } = cell;
   const addR = kit.fogR * (1 - keep);
   const addG = kit.fogG * (1 - keep);
@@ -193,6 +213,7 @@ function plainTop(kit: Kit, cell: TopCell) {
   const parkX = ((wx % PARK_W) + PARK_W) % PARK_W;
   const parkY = ((wy % PARK_H) + PARK_H) % PARK_H;
   const [M0, M1, M2] = HILL_MEADOW;
+  const ground = field ? (shady ? field.verge : field.lawn) : null;
   for (let i = 0; i < n; i++) {
     const col = cols[i];
     const row = rows[i];
@@ -209,7 +230,8 @@ function plainTop(kit: Kit, cell: TopCell) {
       if ((col < 16 ? riseA : riseB) < 0) f *= down[i] ? 1.14 : 1.34;
     } else if (!up[i] && (col < 16 ? dropL : dropR)) f *= 1.14;
     let c: number;
-    if (shady && h < 0.75) {
+    if (ground) c = ground[fieldAt(wx + kit.shift + col, wy + row)];
+    else if (shady && h < 0.75) {
       c = leaf[x + y * PARK_W];
       f *= 0.9;
     } else {
@@ -228,7 +250,7 @@ function plainTop(kit: Kit, cell: TopCell) {
     let R = (c >> 16) & 255;
     let G = (c >> 8) & 255;
     let B = c & 255;
-    if (snow) {
+    if (snow && !field) {
       R = R * 0.8 + 47.6;
       G = G * 0.8 + 49.2;
       B = B * 0.8 + 51;
@@ -299,7 +321,21 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
       point.path = pathHalf - path;
       point.wide = wideHere;
       point.fine = fineHere;
-      c = look.ground(point);
+      if (kit.field && look.street) {
+        const g = turnPoint(point.gx, point.gy, kit.back, kit.size);
+        point.gx = g.x;
+        point.gy = g.y;
+        point.sx += kit.shift;
+        c = look.street.kind ? cityGround(look.street.kind, kit.field, point, snow, kit.back) : streetBeyond(kit.field, point, look.street, snow, kit.back);
+      } else c = look.ground(point);
+    } else if (kit.field) {
+      const at = fieldAt(sx + kit.shift, sy);
+      const rag = kit.field.rag[at];
+      const f = kit.field;
+      // 큰길은 맵 안과 같은 자연석이 이어지고, 가장자리는 밟은 흙이다.
+      if (water < 0.4 + rag * 0.3) c = water < 0.14 ? mul(f.soil[at], 0.8) : f.verge[at];
+      else if (path < pathHalf + rag * 0.4) c = !kit.dirtRoad && path < pathHalf * 0.8 && f.stoneId[at] ? f.stone[at] : f.soil[at];
+      else c = base < 0.24 || shady || path < pathHalf + 0.35 + rag * 0.5 ? f.verge[at] : f.lawn[at];
     } else if (water < 0.34) c = h > 0.9 ? PEBBLES[Math.floor(h * 997) % 3] : mul(dirt, water < 0.12 ? 0.82 : 0.94);
     else if (path < pathHalf) c = kit.deep ? (path > pathHalf - 0.14 ? 0x929bab : TRODDEN[Math.floor(h * 2.99)]) : path > pathHalf - 0.14 && h > 0.4 ? (snow ? 0x9d8f80 : 0x8a6a40) : dirt;
     else if (base < 0.24 + blur) c = h > 0.82 ? PEBBLES[Math.floor(h * 997) % 3] : mul(dirt, 0.86);
@@ -307,10 +343,13 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
     else if (arid[0] * ka + arid[1] * kb + arid[2] * kc + arid[3] * kd + arid0 > blur * 0.6) c = kit.dry[park];
     else if (h < 0.06) c = 0x548834;
     else c = fineHere > 0.72 ? 0x5c963a : HILL_MEADOW[Math.min(2, Math.floor(wideHere * 3))];
-    if (snow) c = mix(c, FROST, 0.2);
+    if (snow && !kit.field) c = mix(c, FROST, 0.2);
     // 눈 덮인 이웃 쪽: 성기게 시작해 멀수록 다 덮인다.
     if (white > 0 && path > pathHalf - 0.2 && white + (wideHere - 0.5) * 0.7 + wob * 0.25 + blur > 0.42) {
-      if (kit.deep) {
+      if (kit.field) {
+        const at = fieldAt(sx + kit.shift, sy);
+        c = snow ? kit.field.lawn[at] : TOWN_TONES.powder[Math.max(3, Math.min(8, Math.round(5.5 + kit.field.drift[at] * 2 + kit.field.rag[at])))];
+      } else if (kit.deep) {
         const g = cell.world;
         const ripple = frac((g[0] + u * g[2] + v * g[4]) * 0.75 - (g[1] + u * g[3] + v * g[5]) * 1.35 + fineHere * 2.4);
         const drift = wideHere * 1.5 - 0.25 + (h - 0.5) * 0.14 + (ripple < 0.1 ? -0.2 : ripple < 0.24 ? 0.16 : 0);
@@ -1189,7 +1228,7 @@ function* paintSkySteps(data: HillMap, plan: OutlandPlan, out: Outland, view: Hi
   const fog = outlandFog(out, snow);
   const [fogR, fogG, fogB] = [(fog >> 16) & 255, (fog >> 8) & 255, fog & 255];
   const empty = new Int32Array(0);
-  const kit: Kit = { dst, W, H, fogR, fogG, fogB, keep: FAR_KEEP, snow, grain, wobble, dirt: empty, leaf: empty, dry: empty, look: null, tint: { shallow: 0, mid: 0, deep: 0, foam: 0, foamWide: 0 }, pathHalf: 0, deep: false, icy: false };
+  const kit: Kit = { dst, W, H, fogR, fogG, fogB, keep: FAR_KEEP, snow, grain, wobble, dirt: empty, leaf: empty, dry: empty, look: null, tint: { shallow: 0, mid: 0, deep: 0, foam: 0, foamWide: 0 }, pathHalf: 0, deep: false, icy: false, shift: 0, back: 0, size };
   yield;
   // 먼 대륙: 화면 픽셀에서 그 단의 월드 자리로(한 줄 안에서는 곧게 변한다)
   const back = (4 - r) % 4;
@@ -1372,14 +1411,19 @@ const litOf = new WeakMap<HTMLCanvasElement, FarLit[]>();
 export const outlandLit = (canvas: HTMLCanvasElement): readonly FarLit[] => litOf.get(canvas) ?? [];
 
 /** data.outland의 땅을 view가 보는 방향으로 frame 크기에 칠한다. snow: 크리스마스 눈이 쌓인 맵 */
-export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean, things: readonly StillThing[] = []): Generator<void, HTMLCanvasElement, void> {
+export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, frame: OutlandFrame, snow: boolean, things: readonly StillThing[] = [], id = ''): Generator<void, HTMLCanvasElement, void> {
   const { hill, r } = view;
   const { size } = hill;
   if (out.still) {
     const { width: W, height: H } = frame;
     const [fogR, fogG, fogB] = [(out.fog >> 16) & 255, (out.fog >> 8) & 255, out.fog & 255];
-    return yield* paintStillSteps(data, out, view, frame, things, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+    if (out.still.city) return yield* paintCitySteps(data, out, view, frame, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+    if (out.still.ash) return yield* paintAshSteps(data, out, view, frame, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+    if (out.still.den) return yield* paintDenSteps(data, out, view, frame, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
+    return yield* (out.still.hall ? paintHallSteps : out.still.cave ? paintCaveSteps : paintStillSteps)(data, out, view, frame, things, (dst, y) => fadeRow({ dst, W, H, ...tables(), fogR, fogG, fogB }, y));
   }
+  if (out.deep) return yield* paintDeepSteps(out, view, frame, (dst, y) => fadeRow({ dst, W: frame.width, H: frame.height, ...tables(), fogR: (out.fog >> 16) & 255, fogG: (out.fog >> 8) & 255, fogB: out.fog & 255 }, y));
+  if (out.dune) return yield* paintDuneSteps(data, out, view, frame, (dst, y) => fadeRow({ dst, W: frame.width, H: frame.height, ...tables(), fogR: (out.fog >> 16) & 255, fogG: (out.fog >> 8) & 255, fogB: out.fog & 255 }, y));
   let plan = plans.get(data);
   if (!plan) plans.set(data, (plan = yield* planOutland(data, hill, out, tallOf)));
   if (out.sky) return yield* paintSkySteps(data, plan, out, view, frame, snow);
@@ -1393,22 +1437,31 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
   const { span, land, away, levels } = plan;
   const look = data.look ? HILL_LOOKS[data.look] : null;
   const { grain, wobble } = tables();
-  const tex = { dirt: parkPattern('dirt', snow), leaf: parkPattern('leaf', snow), dry: parkPattern('dry', snow) };
+  // 땅을 시작마을과 같은 무늬로 칠하는 맵(fieldPattern.ts)
+  const field = isField(id) ? yield* fieldPatternSteps(snow) : null;
+  const none = new Int32Array(0);
+  const tex = field ? { dirt: none, leaf: none, dry: none } : { dirt: parkPattern('dirt', snow), leaf: parkPattern('leaf', snow), dry: parkPattern('dry', snow) };
   yield;
-  const stamps = new Map<string, Stamp>();
+  const stamps = new Map<number, Stamp>();
   const stamp = (thing: number, capped: boolean, tone: number) => {
-    const key = `${thing}:${capped ? 1 : 0}:${thing > 200 ? tone : 0}`;
+    const key = (thing * 2 + Number(capped)) * LEAVES.length + (thing > 200 ? tone : 0);
     let s = stamps.get(key);
     if (!s) {
       const at = (thing - 1) % 100;
       const name = thing > 200 ? out.autumnWoods![at][0] : thing > 100 ? out.brush[at] : out.woods[at][0];
       const leaf = thing > 200 ? LEAVES[tone] : thing > 100 ? undefined : out.woods[at][2];
+      if (name.startsWith('field/')) capped = false;
       s = leaf ? stampOf(leafArt(name, { tone: leaf }), leafFoot(name, { tone: leaf }), capped) : stampOf(sprite(name), groundPoint(name), capped);
       stamps.set(key, s);
+      if (name.startsWith('field/')) {
+        // 이미 구운 잎은 눈이나 단풍 색이 달라도 같은 그림 한 장이다.
+        const start = thing * 2 * LEAVES.length;
+        for (let i = 0; i < 2 * LEAVES.length; i++) stamps.set(start + i, s);
+      }
     }
     return s;
   };
-  const faces = facesOf(data.look);
+  const faces = facesOf(data.look, id === 'backhill' ? snow ? 'winter' : 'autumn' : undefined);
   yield;
 
   const w1 = span + 1;
@@ -1440,6 +1493,11 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     grain,
     wobble,
     ...tex,
+    field,
+    shift: size * 16,
+    back: (4 - r) % 4,
+    size,
+    dirtRoad: out.dirtRoad,
     look,
     tint: look?.water ?? { shallow: SHALLOW, mid: MID, deep: DEEP, foam: 0xbfe0ea, foamWide: 0.07 },
     pathHalf: data.pathHalf,
@@ -1594,7 +1652,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           // 0단 칸 뒤의 넓은 물은 같은 높이라 누르지 않는다.
           const flat = view.floorTop(c) <= 0;
           // 맵의 물이 같은 높이의 바깥 강으로 이어지는 자리도 마찬가지다.
-          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || (out.thicket && levels[n] === c.level);
+          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || ((out.thicket || out.dirtRoad) && levels[n] === c.level);
           lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !same(l), b >= 0 && !land[b] && !same(b));
           // 맵의 물 윗면은 4픽셀 낮아 뒤쪽 네 줄이 빈다. 이어지는 바깥 강의 물빛으로 채운다.
           if (out.bank && c.water && flat) {
@@ -1635,7 +1693,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         const b = cellAt(vx, vy - 1);
         const heightOf = (n: number) => {
           if (n < 0 || !land[n]) return n < 0 ? level : levels[n];
-          return out.thicket ? hill.levelAt((n % span) - OUT_PAD, Math.floor(n / span) - OUT_PAD) : 0;
+          return out.thicket || out.dirtRoad ? hill.levelAt((n % span) - OUT_PAD, Math.floor(n / span) - OUT_PAD) : 0;
         };
         const riseA = heightOf(a) - level;
         const riseB = heightOf(b) - level;
@@ -1680,7 +1738,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           richTop(kit, cell, hasRoad, hasRiver);
         } else plainTop(kit, cell);
         lip(px, py, level * TERRACE, riseA < 0, riseB < 0);
-        if (patches && !thing && !hasRiver) {
+        if (patches && !thing && !hasRiver && !field) {
           const { x, y } = turnPoint(vx, vy, back, size - 1);
           if (hash2(x + 13, y + 57) < (hasRoad ? PATCHES * 0.4 : PATCHES)) {
             const f = Math.floor(hash2(x + 3, y + 71) * 4) * 32;

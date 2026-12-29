@@ -1,3 +1,4 @@
+import { hash2 } from './pixels';
 import type Phaser from 'phaser';
 import { addLight } from './lightTexture';
 import { sprite } from './sprites';
@@ -42,7 +43,6 @@ const WARM_TILES = 5;
 const WARM_ALPHA = 0.24;
 export const TORCH_WARM_COLOR = 0xffc070;
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 /** 등 빛과 같은 알파 계단(glow.ts STEPS) */
 const GLOW_STEPS = [0, 0.18, 0.36, 0.6, 0.9];
 
@@ -82,13 +82,13 @@ function paintHole(scene: Phaser.Scene, key: string, clear: number, edge: number
   const data = ctx.createImageData(w, h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const r = tilesFrom(x + 0.5, y + 0.5, w / 2, h / 2);
+      const jitter = (hash2(x >> 2, y >> 1) - 0.5) * 0.25 + (hash2(x >> 3, y >> 2) - 0.5) * 0.16;
+      const r = tilesFrom(x + 0.5, y + 0.5, w / 2, h / 2) + jitter;
       if (r >= edge) continue;
       let cover = 0;
       if (r > clear) {
-        const f = ((r - clear) / (edge - clear)) * 4;
-        const i = Math.floor(f);
-        cover = Math.min(4, f - i > BAYER[(x & 3) + (y & 3) * 4] ? i + 1 : i) / 4;
+        const f = ((r - clear) / (edge - clear)) * 6;
+        cover = Math.round(f) / 6;
       }
       const k = (y * w + x) * 4;
       data.data[k] = data.data[k + 1] = data.data[k + 2] = 255;
@@ -110,8 +110,7 @@ export function ensureTorchWarm(scene: Phaser.Scene) {
       const d = tilesFrom(x + 0.5, y + 0.5, w / 2, h / 2) / WARM_TILES;
       if (d >= 1) continue;
       const f = (1 - d) ** 1.4 * (GLOW_STEPS.length - 1);
-      const i = Math.floor(f);
-      const a = GLOW_STEPS[Math.min(GLOW_STEPS.length - 1, f - i > BAYER[(x & 3) + (y & 3) * 4] ? i + 1 : i)];
+      const a = GLOW_STEPS[Math.round(f)];
       const k = (y * w + x) * 4;
       data.data[k] = (TORCH_WARM_COLOR >> 16) & 255;
       data.data[k + 1] = (TORCH_WARM_COLOR >> 8) & 255;

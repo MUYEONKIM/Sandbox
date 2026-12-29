@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { farmSailsAt } from '../art/farmOutland';
+import { fenceSheet } from '../art/farmSoil';
 import { sprite, type SpriteName } from '../art/sprites';
 import { FARM_SAILS } from './farmLand';
 import { FARM_FENCE_SHEET } from './farmLayout';
@@ -11,7 +12,7 @@ import { FARM_FENCE_SHEET } from './farmLayout';
 /** 울타리 시트(land/fm-fences): 한 칸 32 × 40, 가로로 꾸밈 셋 × 방향 둘, 세로로 종류 다섯. 프레임 이름은 `${look}-${orient}`(orient 0 = 뒤-오른쪽 변, 1 = 뒤-왼쪽 변). */
 export function farmFenceSheet(scene: Phaser.Scene) {
   if (!scene.textures.exists(FARM_FENCE_SHEET)) {
-    const texture = scene.textures.addImage(FARM_FENCE_SHEET, sprite(FARM_FENCE_SHEET as SpriteName))!;
+    const texture = scene.textures.addCanvas(FARM_FENCE_SHEET, fenceSheet(FARM_FENCE_SHEET as SpriteName))!;
     for (let style = 0; style < 5; style++) {
       for (let variant = 0; variant < 3; variant++) {
         for (let orient = 0; orient < 2; orient++) texture.add(`${style * 3 + variant}-${orient}`, 0, (variant * 2 + orient) * 33, style * 41, 32, 40);

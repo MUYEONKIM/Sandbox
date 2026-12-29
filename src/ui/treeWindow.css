@@ -51,7 +51,8 @@
 
 .tree-title .modal-title {
   color: #fff3dc;
-  font-size: 26px;
+  font: var(--t-big);
+  text-shadow: none;
 }
 
 .tree-sprig {
@@ -63,8 +64,8 @@
 
 .tree-note {
   color: #f3dcc0;
-  font-size: 15px;
-  line-height: 1.45;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
   white-space: nowrap;
 }
@@ -136,7 +137,8 @@
 
 .tree-count {
   color: #f3dcc0;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
   opacity: 0.85;
 }
@@ -161,11 +163,13 @@
   }
 
   .tree-title .modal-title {
-    font-size: 22px;
+    font: var(--t-big);
+  text-shadow: none;
   }
 
   .tree-note {
-    font-size: 13px;
+    font: var(--t-body);
+  text-shadow: var(--thick);
   }
 
   .tree-side {

@@ -1,7 +1,6 @@
 import './play.css';
 import { element } from '../ui/dom';
 import { Modal } from '../ui/modal';
-import { byInput } from '../ui/touch';
 import type { PlayContext, PlayWindow } from '../game/plays';
 
 /**
@@ -20,12 +19,6 @@ export interface Shell extends PlayWindow {
 
 export function playShell(ctx: PlayContext, kind: string, title: string): Shell {
   const modal = new Modal(ctx.root, `play play-${kind}`, title);
-  const shut = element('play-shut', modal.box, 'button') as HTMLButtonElement;
-  shut.type = 'button';
-  shut.textContent = '×';
-  shut.title = byInput('닫기 (Esc)', '닫기');
-  shut.setAttribute('aria-label', '닫기');
-  shut.addEventListener('click', () => modal.close());
   const body = element('play-body', modal.box);
   let handler: ((code: string, down: boolean, e: KeyboardEvent) => void) | null = null;
   const closers: (() => void)[] = [];

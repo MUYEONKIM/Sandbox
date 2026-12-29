@@ -89,11 +89,102 @@ export const TRIP_ART = {
     armillar: [548, 640, 1.18],
     gemini: [552, 640, 1.12],
     centaur: [1200, 810, 1.3],
+    olm: [640, 633, 0.94],
+    cricket: [640, 634, 0.96],
+    whipspider: [640, 530, 0.92],
+    starmole: [640, 611, 0.96],
+    tortoise: [639, 640, 1.02],
+    wormveil: [546, 640, 1],
+    aurochs: [640, 580, 1.04],
+    clayman: [614, 640, 1.04],
+    torchman: [427, 640, 0.98],
+    chanter: [483, 640, 1.02],
+    sabertooth: [640, 598, 1.14],
+    bigshadow: [553, 640, 1.2],
+    mammoth: [1200, 825, 1.3],
+    angler: [640, 578, 0.98],
+    isopod: [640, 640, 1],
+    mantisprawn: [593, 640, 1],
+    nautilus: [624, 640, 1.02],
+    urchin: [636, 640, 0.92],
+    lionfish: [640, 631, 0.94],
+    seahorse: [619, 640, 1.08],
+    captain: [525, 640, 1.04],
+    netcaster: [620, 640, 1],
+    tidepriest: [314, 640, 1.04],
+    siren: [413, 640, 1.2],
+    armorshark: [640, 635, 1.16],
+    kraken: [1400, 945, 1.3],
+    hellcrow: [633, 640, 0.9],
+    emberimp: [494, 640, 0.72],
+    jailer: [560, 640, 1.02],
+    chainbound: [629, 640, 0.98],
+    burden: [562, 640, 1.08],
+    skullheap: [640, 570, 0.86],
+    cauldron: [607, 640, 0.96],
+    headless: [575, 640, 1.1],
+    scribe: [399, 640, 1],
+    reaper: [414, 640, 1.08],
+    cerberus: [625, 640, 1.18],
+    executioner: [537, 640, 1.2],
+    yama: [1400, 939, 1.3],
+    bloodbats: [640, 619, 0.96],
+    walkarmor: [480, 640, 1.08],
+    bitebook: [545, 640, 0.78],
+    candelabra: [433, 640, 1.04],
+    chandspider: [627, 640, 1.06],
+    porcelain: [526, 640, 1],
+    veilghost: [440, 640, 1.06],
+    framed: [543, 640, 1.06],
+    butler: [388, 640, 1.02],
+    housekeeper: [592, 640, 1.02],
+    werewolf: [575, 640, 1.22],
+    countess: [640, 640, 1.16],
+    vampire: [1400, 933, 1.3],
+    censer: [639, 640, 1.04],
+    jackal: [611, 640, 0.94],
+    scarab: [631, 640, 0.84],
+    antlion: [640, 611, 1],
+    wrapped: [620, 640, 1.02],
+    sandworm: [558, 640, 1.12],
+    dustdevil: [578, 640, 1.02],
+    hoodsnake: [539, 640, 0.96],
+    tombguard: [442, 640, 1.12],
+    dunerunner: [498, 640, 1.02],
+    oldking: [381, 640, 1.18],
+    bonecolossus: [640, 619, 1.22],
+    sphinx: [1400, 942, 1.3],
+    cinderhound: [640, 593, 1],
+    sparkflock: [640, 625, 0.8],
+    magmacrab: [640, 627, 1.02],
+    lavaslug: [637, 640, 0.93],
+    glassblade: [547, 640, 1],
+    smokewraith: [553, 640, 1.05],
+    basaltape: [577, 640, 1.14],
+    ashwalker: [524, 640, 1.02],
+    emberdancer: [578, 640, 1.02],
+    boltcatcher: [463, 640, 1.05],
+    lavagiant: [621, 640, 1.23],
+    thunderbeast: [636, 640, 1.18],
+    phoenix: [1400, 913, 1.3],
+    whelp: [640, 639, 0.94],
+    kobold: [579, 640, 0.9],
+    chestmaw: [640, 599, 0.86],
+    icewolf: [640, 615, 0.92],
+    snowape: [640, 637, 1.08],
+    iceserpent: [604, 640, 1],
+    relicblade: [482, 640, 1],
+    frozenknight: [411, 640, 1.09],
+    wyrmkeeper: [484, 640, 1],
+    slayer: [640, 632, 1.06],
+    wyvern: [640, 625, 1.21],
+    frostgiant: [498, 640, 1.26],
+    blackdragon: [1400, 935, 1.3],
   } as Record<string, [number, number, number]>,
   /** 물에 잠겼을 때 물 위로 남는 높이(그림 높이의 비율, 눈까지) */
   peek: { leech: 0.3, snake: 0.37, drowned: 0.22, banshee: 0.26 } as Record<string, number>,
   /** 떠 있는 적과 그 높이(그림 높이의 비율) */
-  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1, ringeye: 0.1, armillar: 0.06, cometbird: 0.17 } as Record<string, number>,
+  hover: { swarm: 0.16, moth: 0.2, skyray: 0.17, boltjelly: 0.13, cloudeel: 0.1, ringeye: 0.1, armillar: 0.06, cometbird: 0.17, wormveil: 0.1, scarab: 0.12, dustdevil: 0.05, angler: 0.1, nautilus: 0.09, lionfish: 0.12, seahorse: 0.1, siren: 0.07, armorshark: 0.09 } as Record<string, number>,
   /** 머리 하나가 처지는 그림: 잘라 돌릴 자리(그림의 백분율), 도는 가운데, 각도 */
   droop: { hydra: { cut: [[0, 13], [31, 13], [35.5, 17.5], [36.5, 20.5], [39, 25], [40, 30], [36, 34.5], [33, 38.5], [28, 38.5], [22, 35], [14, 47], [0, 47]], at: [32, 37], turn: -34 } } as Record<string, { cut: [number, number][]; at: [number, number]; turn: number }>,
   /** 거미줄, 덩굴, 가시 조각(fx-wood.webp, snare.webp, briar.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
@@ -106,6 +197,67 @@ export const TRIP_ART = {
   cloud: ['stormmass', 'skyray', 'boltjelly', 'cloudeel', 'topiary', 'gardener', 'weeper', 'rainpriest', 'lancer', 'drummer', 'stormgiant', 'chimera', 'leviathan'],
   /** 별빛과 톱니 조각(fx-star.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
   star: ['gnawer', 'panther', 'domecrab', 'ringeye', 'diver', 'hourkeeper', 'starcaller', 'moonhare', 'weigher', 'cometbird', 'armillar', 'gemini', 'centaur'],
+  /** 돌과 물감 조각(fx-cave.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  cave: ['olm', 'cricket', 'whipspider', 'starmole', 'tortoise', 'wormveil', 'aurochs', 'clayman', 'torchman', 'chanter', 'sabertooth', 'bigshadow', 'mammoth'],
+  /** 물과 다리 조각(fx-abyss.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  abyss: ['angler', 'isopod', 'mantisprawn', 'nautilus', 'urchin', 'lionfish', 'seahorse', 'captain', 'netcaster', 'tidepriest', 'siren', 'armorshark', 'kraken'],
+  /** 불과 쇠와 종이 조각(fx-hell.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  hell: ['hellcrow', 'emberimp', 'jailer', 'chainbound', 'burden', 'skullheap', 'cauldron', 'headless', 'scribe', 'reaper', 'cerberus', 'executioner', 'yama'],
+  /** 박쥐와 천과 촛불 조각(fx-castle.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  castle: ['bloodbats', 'walkarmor', 'bitebook', 'candelabra', 'chandspider', 'porcelain', 'veilghost', 'framed', 'butler', 'housekeeper', 'werewolf', 'countess', 'vampire'],
+  /** scales-dragon.webp(4×4)는 이 순서로 물들인 비늘 열셋, 닫힌 비늘, 입김이다. */
+  dragon: ['whelp', 'kobold', 'chestmaw', 'icewolf', 'snowape', 'iceserpent', 'relicblade', 'frozenknight', 'wyrmkeeper', 'slayer', 'wyvern', 'frostgiant', 'blackdragon'],
+  /** 몸에 붙는 비늘, 눈, 입의 중심(원화의 왼쪽 위에서부터 %). */
+  lair: {
+    whelp: [51, 54, 16, 64, 15, 72],
+    kobold: [49, 48, 34, 29, 35, 34],
+    wyvern: [44, 52, 31, 42.5, 29, 49],
+    icewolf: [42, 47, 15.8, 45.1, 13, 55.5],
+    chestmaw: [39, 26, 41, 40, 46, 47],
+    frostgiant: [55, 35, 46.8, 9.7, 45.4, 13],
+    blackdragon: [44, 52, 40.7, 17.2, 37.8, 26],
+    snowape: [55, 50, 40.3, 31, 37, 37.5],
+    iceserpent: [63, 43, 37, 26, 39, 34],
+    relicblade: [51, 57, 50, 29, 48, 36],
+    frozenknight: [52, 36, 51, 13, 50, 18],
+    wyrmkeeper: [55, 31, 57, 12.4, 54.5, 15.2],
+    slayer: [67, 30, 61, 7.3, 60, 11],
+  } as Record<string, [number, number, number, number, number, number]>,
+  volcano: ['cinderhound', 'sparkflock', 'magmacrab', 'lavaslug', 'glassblade', 'smokewraith', 'basaltape', 'ashwalker', 'emberdancer', 'boltcatcher', 'lavagiant', 'thunderbeast', 'phoenix'],
+  /** 모래와 뼈와 돌 조각(fx-bone.webp)을 쓰는 적. 이 적이 있는 전투에서만 그 그림을 받는다 */
+  bone: ['censer', 'jackal', 'scarab', 'antlion', 'wrapped', 'sandworm', 'dustdevil', 'hoodsnake', 'tombguard', 'dunerunner', 'oldking', 'bonecolossus', 'sphinx'],
+  /** 모래늪이 있는 곳의 몸: 맞고 쓰러질 때 튀는 것. 마른 뼈와 붕대는 마른 소리가 함께 난다 */
+  dry: { jackal: 'bone', bonecolossus: 'bone', wrapped: 'linen', oldking: 'linen', scarab: 'shell', antlion: 'shell', tombguard: 'stone', sphinx: 'stone', censer: 'clay' } as Record<string, 'bone' | 'linen' | 'shell' | 'stone' | 'clay'>,
+  /** 흡혈이 있는 곳의 몸: 맞고 쓰러질 때 튀는 것. 도자기와 액자는 깨지는 소리가 함께 난다 */
+  stuff: { bloodbats: 'bats', walkarmor: 'iron', bitebook: 'pages', candelabra: 'iron', chandspider: 'iron', porcelain: 'white', framed: 'gilt', vampire: 'bats' } as Record<string, 'bats' | 'iron' | 'pages' | 'white' | 'gilt'>,
+  /** 군주의 방에서 촛불이 모인 곳: 가운데와 반지름(그림의 백분율), 켜지는 차례 */
+  candles: [[32.6, 45.6, 5.5, 13], [69, 45.6, 5.5, 13], [22.2, 18, 7, 12], [80.4, 18, 7, 12], [15.8, 55, 5, 22], [84.2, 55, 5, 22], [11, 44, 5, 16], [89.8, 44, 5, 16], [2, 56, 5, 14], [98.4, 56, 5, 14]] as [number, number, number, number][],
+  /** 맞으면 쇳소리와 뼈 소리가 함께 나는 몸 */
+  made: { jailer: 'iron', headless: 'iron', cauldron: 'iron', skullheap: 'bone' } as Record<string, 'iron' | 'bone'>,
+  /** 껍데기를 두른 적: 맞으면 딱딱한 소리가 함께 난다 */
+  shelled: ['isopod', 'mantisprawn', 'nautilus', 'armorshark'],
+  /** 등불이 켜진 자리(그림의 백분율) */
+  lure: { angler: [6, 50] } as Record<string, [number, number]>,
+  /** 여러 다리가 따로 말렸다 펴지는 군주(<적>-body와 <적>-arms 한 장): 두 눈과, 다리마다 [몸의 앞인지, 몸 위의 자리와 크기, 장의 크기와 자리, 도는 가운데](백분율) */
+  armed: {
+    kraken: {
+      eyes: [[43.2, 32.4], [57.6, 31]],
+      arms: [
+        [0, 4.29, 3.28, 19.43, 34.71, 551.47, 368.6, 75.98, 59.82, 60.29, 75.54],
+        [0, 0.0, 34.6, 24.43, 28.99, 438.6, 441.24, 0.0, 100.0, 85.96, 63.45],
+        [0, 71.21, 10.37, 27.43, 37.88, 390.62, 337.71, 48.84, 61.93, 19.27, 87.45],
+        [0, 85.43, 38.1, 14.29, 25.61, 750.0, 499.59, 26.62, 96.69, 15.2, 79.29],
+        [1, 67.57, 44.44, 32.43, 55.34, 330.4, 231.17, 0.0, 0.0, 12.11, 17.27],
+        [1, 23.64, 46.56, 29.21, 53.44, 366.75, 239.41, 41.98, 0.0, 78.24, 10.18],
+        [1, 49.07, 44.76, 20.86, 49.74, 513.7, 257.23, 72.1, 0.0, 33.22, 8.52],
+        [1, 2.5, 53.65, 38.64, 42.75, 277.26, 299.26, 0.0, 65.47, 92.9, 9.24],
+      ],
+    },
+  } as Record<string, { eyes: [number, number][]; arms: number[][] }>,
+  /** 벽화의 짐승: 맞으면 돌 조각과 물감 가루가 떨어지고, 쓰러지면 벽에서 떨어지듯 깨진다 */
+  painted: ['aurochs', 'sabertooth', 'mammoth'],
+  /** 머리와 코와 엄니가 따로 뜬 군주(<적>-body, -head)와 몸의 금에서 새는 빛(-glow): 도는 목, 두 엄니의 끝, 든 앞발(그림의 백분율) */
+  tusked: { mammoth: { neck: [51, 27], tips: [[14, 27], [52, 31]], foot: [64, 82] } } as Record<string, { neck: [number, number]; tips: [number, number][]; foot: [number, number] }>,
   /** 활을 당긴 군주: 옆구리의 별들(그림의 백분율, 꺼지는 차례)과 갈라진 짧은 선, 화살을 쥔 손과 화살 끝, 활의 위아래 끝. 망토와 꼬리는 따로 뜬 그림(<적>-cape, -tail, -body)이라 at을 가운데로 조금씩 눕는다 */
   archer: { centaur: { flank: [[57.4, 66.2], [59.7, 61.8], [63.5, 60.9], [64.3, 61.8], [69.2, 58.2], [71.8, 52.2], [75.7, 56.2], [75.1, 58.8], [74.1, 61.4], [75.2, 64.3], [74.4, 67.5], [75.6, 69.4]], twigs: [[[59.7, 61.8], [58.5, 58.8]], [[63.5, 60.9], [65, 56.1]]], hand: [50.6, 23.1], tip: [1.6, 34.7], bow: [[31.2, 3.4], [30.2, 57.6]], cape: [61.1, 29.3], tail: [78.2, 47.9] } } as Record<string, { flank: [number, number][]; twigs: [number, number][][]; hand: [number, number]; tip: [number, number]; bow: [number, number][]; cape: [number, number]; tail: [number, number] }>,
   /** 등의 판 사이의 빛(그림의 백분율, 꼬리부터 켜지는 차례)과 그 빛이 모이는 입. 이 표에 있는 군주는 공중에서 물결치고, 그림 높이의 lift만큼 떠 있다 */
@@ -140,8 +292,51 @@ export const TRIP_ART = {
   storms: { bolt: 0, rain: 1, drum: 2, discharge: 3, volt: 4, wet: 5, back: 6, steam: 7 } as Record<string, number>,
   /** marks-star.webp(4×2)의 칸: 별자리가 뜨는 전투에서만 받는다. 할 일(comet, rewind, hour), 켜진 별과 꺼진 별, 튼 별, 별빛, 멎은 톱니 */
   signs: { comet: 0, rewind: 1, hour: 2, lit: 3, unlit: 4, swerve: 5, needle: 6, jam: 7 } as Record<string, number>,
+  /** marks-cave.webp(2×2)의 칸: 메아리가 울리는 전투에서만 받는다. 메아리, 되돌아온 메아리, 되풀이, 발 구르기 */
+  echoes: { echo: 0, echoed: 1, twice: 2, stomp: 3 } as Record<string, number>,
+  /** marks-abyss.webp(2×2)의 칸: 수압이 있는 전투에서만 받는다. 더 깊게, 납추, 줄의 매듭, 휩쓰는 다리 */
+  depths: { deepen: 0, lead: 1, knot: 2, sweep: 3 } as Record<string, number>,
+  /** 앉은 군주: 좁은 화면에서도 보여야 하는 가로 구간(그림 너비의 백분율). 얼굴과 판결봉이 든다 */
+  seated: { yama: [12, 64], vampire: [15, 87], sphinx: [0, 60], phoenix: [17, 75] } as Record<string, [number, number]>,
+  /** marks-castle.webp(2×2)의 칸: 흡혈이 있는 전투에서만 받는다. 기울인 잔, 감긴 실, 끊어진 실, 박쥐 떼 */
+  sips: { goblet: 0, thread: 1, snapped: 2, swarm: 3 } as Record<string, number>,
+  /** marks-volcano.webp의 불 돋우기, 분출, 불깃, 마른번개 */
+  embers: { stoke: 0, eruption: 1, pinion: 2, ashbolt: 3 } as Record<string, number>,
+  scales: { coil: 0 } as Record<string, number>,
+  /** marks-bone.webp(2×2)의 칸: 모래늪이 있는 전투에서만 받는다. 꺼지는 모래, 빠진 발, 모래바람, 앞발 */
+  mires: { sinkhole: 0, boot: 1, gale9: 2, paw: 3 } as Record<string, number>,
+  /** marks-hell.webp(2×2)의 칸: 낙인이 찍히는 전투에서만 받는다. 판결봉, 쇠도장, 눌린 자국, 사슬 */
+  seals: { gavel: 0, stamp: 1, seal: 2, chains: 3 } as Record<string, number>,
   /** starfall.webp에서 머리의 한가운데(0~1)와, 꼬리를 눕히는 각도 */
   starfall: [0.257, 0.787, 14],
+  /** marks-more.webp(6×9)의 칸: 새 기술(사람마다 한 줄), 도발과 반격 같은 새 상태, 장비의 자리와 할 일 */
+  more: {
+    parry: 0, push: 1, breathe: 2, bash: 3, clearway: 4, united: 5, steam: 6, orderup: 7, icecup: 8, tray: 9, groupcup: 10, closing: 11, ram: 12, spark: 13, clang: 14, temper: 15, bellows: 16, smash: 17,
+    needle: 18, sample: 19, rounds: 20, wrap: 21, care: 22, surgery: 23, gather: 24, beam: 25, guide: 26, halo: 27, bird: 28, shower: 29, hawk: 30, hook: 31, snare: 32, windcoat: 33, leap: 34, avalanche: 35,
+    sear: 36, chop: 37, simmer: 38, lid: 39, taste: 40, feast: 41, taunt: 42, counter: 43, delay: 44, summon: 45, drain: 46, convert: 47, weapon: 48, coat: 49, accessory: 50, lock: 51, melt: 52, lunchbox: 53,
+  } as Record<string, number>,
+  /** marks-folk.webp(12×7)의 칸: 지역 동료의 기술과 그들만 쓰는 상태 셋(trace, recall, cool). 지역 동료가 화면에 나올 때만 받는다 */
+  own: Object.fromEntries(
+    [
+      'shepherd_1 shepherd_2 shepherd_5 shepherd_8 shepherd_9 trapper_1 trapper_2 trapper_4 trapper_8 trapper_9 lamplighter_2 lamplighter_5',
+      'lamplighter_9 watcher_1 watcher_2 watcher_3 watcher_5 watcher_6 watcher_8 watcher_9 mirrorkeeper_4 mirrorkeeper_5 mirrorkeeper_8 mirrorkeeper_9',
+      'rosekeeper_1 rosekeeper_2 rosekeeper_3 rosekeeper_4 rosekeeper_5 rosekeeper_6 rosekeeper_7 rosekeeper_8 rosekeeper_9 ringsmith_1 ringsmith_2 ringsmith_3',
+      'ringsmith_5 ringsmith_6 duneguide_1 duneguide_3 duneguide_9 cavepainter_1 cavepainter_2 cavepainter_3 cavepainter_4 cavepainter_5 cavepainter_7 cavepainter_8',
+      'cavepainter_9 letterdiver_4 letterdiver_6 letterdiver_7 letterdiver_9 eggkeeper_2 eggkeeper_3 eggkeeper_4 eggkeeper_6 eggkeeper_8 glassblower_1 glassblower_2',
+      'glassblower_4 glassblower_5 glassblower_6 glassblower_8 glassblower_9 gatekeeper_1 gatekeeper_2 gatekeeper_5 gatekeeper_6 gatekeeper_7 gatekeeper_8 gatekeeper_9',
+      'namekeeper_1 namekeeper_2 namekeeper_3 namekeeper_4 namekeeper_5 namekeeper_6 namekeeper_7 namekeeper_8 namekeeper_9 trace recall cool',
+    ].flatMap((row) => row.split(' ')).map((id, i) => [id, i]),
+  ) as Record<string, number>,
+  /** gear-32.png, gear-96.png(8×7)의 지역 차례. 지역마다 무기 둘, 옷 둘 */
+  gear: ['plain', 'forest', 'marsh', 'cliff', 'prism', 'cloud', 'star', 'bone', 'cave', 'abyss', 'dragon', 'volcano', 'hell', 'castle'],
+  /** 마을의 여섯: faces.webp(6×3)의 세로줄 차례 */
+  crew: ['barista', 'smith', 'doctor', 'stargazer', 'explorer', 'chef'],
+  /** 지역의 열넷: faces-folk.webp(14×3)의 세로줄 차례 */
+  folk: ['shepherd', 'trapper', 'lamplighter', 'watcher', 'mirrorkeeper', 'rosekeeper', 'ringsmith', 'duneguide', 'cavepainter', 'letterdiver', 'eggkeeper', 'glassblower', 'gatekeeper', 'namekeeper'],
+  /** 그림이 아직 없는 사람. 화면에는 이름만 나오고 파일도 부르지 않는다. <id>, mood-<id>, <id>-great, sit-<id>.webp와 faces-folk의 칸을 넣으면 여기서 지운다 */
+  undrawn: [] as string[],
+  /** seals.webp(3×2)의 칸: 등급의 봉인 */
+  grades: ['R', 'SR', 'SSR', 'UR', 'UIR', 'SPR'],
   iconCols: 6,
   iconRows: 6,
   /** ink-fx.webp(3×3)의 칸 */

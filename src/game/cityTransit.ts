@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
-import { byInput } from '../ui/touch';
 import type { Tile } from './world';
 import { roomBoards } from './cityRooms';
 import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { MAP_LINKS, TOWN_LINKS } from './mapLinks';
+import { ranchOpen } from './ranchGate';
 import { RideView, type Passenger, type RideHost } from './rideView';
 import { TOWN_STOPS } from './townPlan';
 
@@ -37,7 +37,7 @@ function walkGroup(map: string) {
   if (!groups) {
     groups = new Map();
     const next = new Map<string, string[]>();
-    for (const [a, b] of [...MAP_LINKS, ...TOWN_LINKS]) {
+    for (const [a, b] of [...MAP_LINKS, ...TOWN_LINKS, ...(ranchOpen() ? [[{ map: 'plains' }, { map: 'ranch' }]] : [])]) {
       next.set(a.map, [...(next.get(a.map) ?? []), b.map]);
       next.set(b.map, [...(next.get(b.map) ?? []), a.map]);
     }
@@ -94,7 +94,6 @@ export function openPickList(root: HTMLElement, title: string, items: readonly {
     });
     list.append(button);
   });
-  modal.button(byInput('닫기 (Esc)', '닫기'), () => undefined);
   return modal;
 }
 

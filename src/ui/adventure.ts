@@ -13,7 +13,7 @@ import { element } from './dom';
 import { Modal } from './modal';
 import { sound } from '../sound/engine';
 import type { SfxKey } from '../sound/catalog';
-import { helpButton } from './help';
+import { windowHead } from './windowHead';
 import type { HelpId } from './helpText';
 
 /**
@@ -394,7 +394,6 @@ function editPreset(from: HTMLElement, adventure: Adventure, slot: number, prese
     },
     true,
   );
-  modal.button('닫기', () => undefined);
   for (const input of [name, ...inputs])
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') save.click();
@@ -454,15 +453,13 @@ export class AdventureWindow {
   ) {
     this.root = element('office adv-window', parent);
     this.root.hidden = true;
-    element('office-title', this.root).textContent = '모험';
     // 콘텐츠 설명 ?(2026-12-05): 지금 고른 탭의 글
-    helpButton(this.root, () => TAB_HELP[this.tab]);
+    windowHead(this.root, '모험', () => TAB_HELP[this.tab], () => this.close());
     this.status = element('adv-status', this.root);
     const bar = element('adv-tabs', this.root);
     for (const [id, label] of TABS) this.tabs.set(id, button('adv-tab', bar, label, () => this.show(id)));
     this.message = element('adv-message', this.root);
     this.body = element('', this.root);
-    button('office-close', this.root, '나가기 (Esc)', () => this.close());
     // 모험 맵 꾸밈 그림 출처(디자인 세션 adventure-maps.md 2절)
     element('adv-credit', this.root).textContent = '모험 맵 그림 일부: Infernus by PVGames (Pioneer Valley Games)';
     adventure.onChange(() => {

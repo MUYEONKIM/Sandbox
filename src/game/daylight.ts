@@ -1,3 +1,4 @@
+import { XMAS } from './xmasFlag';
 import type Phaser from 'phaser';
 import { ensureLightHole, ensureTorchHole, TORCH_HOLE } from '../art/torch';
 import type { LightHole } from './lights';
@@ -30,9 +31,11 @@ export interface Point {
 const LOOK: Record<DayPhase, { color: number; alpha: number }> = {
   morning: { color: 0x000000, alpha: 0 },
   sunset: { color: 0xff6a2a, alpha: 0.22 },
-  evening: { color: 0x0a1030, alpha: 0.45 },
+  evening: { color: 0x101959, alpha: 0.46 },
   dawn: { color: 0x2e4a8c, alpha: 0.25 },
 };
+/** 시작마을과 같은 무늬의 바닥(fieldPattern.ts)이 깔린 맵의 밤: 눈과 풀이 보랏빛이 아니라 마을의 달빛처럼 푸르게 가라앉는다. */
+const FIELD_NIGHT = XMAS ? { color: 0x0a2850, alpha: 0.48 } : { color: 0x04304f, alpha: 0.56 };
 
 /** 창의 배경에 얹을 색(CSS). 바깥 맵에 덮는 것과 같다. 아침이면 빈 글 */
 export function daylightShade(phase: DayPhase) {
@@ -72,6 +75,8 @@ export class Daylight {
   lampHoles = 0;
   private phase: DayPhase = phaseOf(kstHour());
   private outdoor = false;
+  private town = false;
+  private field = false;
   /** 실제 시각 대신 쓰는 시간대(불을 끈 방은 'evening'). 있으면 건물 안이어도 바깥 맵처럼 덮고 횃불 구멍을 낸다. */
   private forced: DayPhase | null = null;
   /** 시간대 대신 늘 덮는 색(지옥 던전처럼 분위기가 정해진 맵) */
@@ -91,7 +96,9 @@ export class Daylight {
   holeArtMs = -1;
 
   /** 맵에 들어갈 때 부른다. outdoor면 그 맵 범위(월드 좌표)를 시간대 색으로, mood가 있으면 그 색으로 덮는다. */
-  setMap(outdoor: boolean, left: number, top: number, width: number, height: number, mood: { color: number; alpha: number } | null = null) {
+  setMap(outdoor: boolean, left: number, top: number, width: number, height: number, mood: { color: number; alpha: number } | null = null, town = false, field = false) {
+    this.town = town;
+    this.field = field;
     if (this.holeArtMs < 0) {
       const started = performance.now();
       ensureTorchHole(this.scene);
@@ -114,6 +121,10 @@ export class Daylight {
   }
 
   /** 지금 화면에 쓰는 시간대(정해 둔 것이 있으면 그것) */
+  get moonlit() {
+    return this.outdoor && !this.mood && !this.forced && this.current === 'evening';
+  }
+
   get current() {
     return this.forced ?? this.phase;
   }
@@ -128,8 +139,8 @@ export class Daylight {
   private paint(fade: boolean) {
     const phase = this.current;
     this.onPhase?.(phase, fade);
-    const { color, alpha } = this.mood ?? LOOK[phase];
-    const target = this.mood ? alpha : this.outdoor || this.forced ? alpha : 0;
+    const { color, alpha } = this.mood ?? (this.field && phase === 'evening' ? FIELD_NIGHT : LOOK[phase]);
+    const target = this.moonlit && this.town ? alpha * 0.5 : this.mood ? alpha : this.outdoor || this.forced ? alpha : 0;
     this.color = color;
     this.holeImage?.setTint(color);
     this.cover.setFillStyle(color, 1);

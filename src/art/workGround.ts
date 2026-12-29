@@ -6,10 +6,17 @@ import { Hill } from '../game/terrain';
 import { XMAS } from '../game/xmasFlag';
 import { ORIGIN_X, ORIGIN_Y, turnPoint } from '../iso';
 import { farmGround } from './farmLook';
+import { fieldAt, fieldPatternSteps, isField, screenStep } from './fieldPattern';
+import { cityGround, softCells } from './fieldCity';
+import { streetGround } from './fieldStreet';
+import { duneShade } from './duneSea';
 import { hueField } from './hueField';
+import { moonTurns } from './moonShade';
+import { rugAt } from './rugs';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
 import { paintGround, worldRect } from './ground';
 import { HILL_LOOKS, type LookPoint, type WaterPoint } from './hillLook';
+import { TOWN_TONES } from './townPalette';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
 import { clamp01, frac, hash2, shade, type Color } from './pixels';
 
@@ -21,7 +28,8 @@ import { clamp01, frac, hash2, shade, type Color } from './pixels';
  */
 
 type Point = readonly [number, number];
-export type Shader = (gx: number, gy: number, sx: number, sy: number) => Color;
+/** back: 보기를 월드로 되돌리는 회전 수(0~3). 화면 빛을 맞추는 무늬만 본다. */
+export type Shader = (gx: number, gy: number, sx: number, sy: number, back?: number) => Color;
 
 /** 물 타일 윗면은 땅보다 이만큼 낮다(tiles.png 물 타일이 4픽셀 아래에서 시작한다). */
 const WATER_DROP = 4;
@@ -738,11 +746,16 @@ function landCells(hill: Hill) {
 }
 
 /** 처음 한 번 만드는 데 130ms쯤이라 무늬 자료 하나마다 멈춘다(들어가기 전에 나눠 굽는다, GameScene bakeAhead). */
-function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void> {
+function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShaders, void> {
+  const data = hillMap(id);
   const { paths, pathHalf, soils = [] } = data;
   const deep = data.deepSnow === true;
   const snow = deep || (XMAS && !data.snowless);
   const warm = data.warmWater === true;
+  const look = data.look ? HILL_LOOKS[data.look] : null;
+  // 시작마을과 같은 무늬로 칠하는 맵(fieldPattern.ts). 겉모습이 없으면 풀밭의 얼룩과 무늬는 셈하지 않는다.
+  const field = isField(id) ? yield* fieldPatternSteps(snow) : null;
+  const plain = field !== null && !look;
   const hill = new Hill(size, data.rows);
   const wet = (x: number, y: number) => hill.isWater(x, y) || (hill.crossingAt(x, y) !== undefined && !hill.isHollow(x, y));
   const dryLand = (x: number, y: number) => !wet(x, y) && !hill.isOutside(x, y) && !hill.isHollow(x, y);
@@ -765,19 +778,21 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const roadSpan = size * 8;
   const roadAt = (gx: number, gy: number) => (gx < 0 || gy < 0 || gx >= size || gy >= size ? -9 : roadIn![((gy * 8) | 0) * roadSpan + ((gx * 8) | 0)]);
   yield;
-  const tex = { dry: parkPattern('dry', snow), leaf: parkPattern('leaf', snow), dirt: parkPattern('dirt', snow), stone: parkPattern('stone', snow) };
+  const none = new Int32Array(0);
+  const tex = plain ? { dry: none, leaf: none, dirt: none, stone: none } : { dry: parkPattern('dry', snow), leaf: parkPattern('leaf', snow), dirt: parkPattern('dirt', snow), stone: parkPattern('stone', snow) };
   const left = worldRect(size).left - ORIGIN_X;
   const sample = (t: Int32Array, sx: number, sy: number) => t[(((sx + left) % PARK_W) + PARK_W) % PARK_W + ((((sy - ORIGIN_Y) % PARK_H) + PARK_H) % PARK_H) * PARK_W];
   yield;
-  const meadow = new Field(size, 4, (x, y) => noise(x / 3.2, y / 3.2, 31), used);
+  const blank = new Field(1, 1, () => 0);
+  const meadow = plain ? blank : new Field(size, 4, (x, y) => noise(x / 3.2, y / 3.2, 31), used);
   yield;
-  const clover = new Field(size, 4, (x, y) => noise(x / 2, y / 2, 32), used);
+  const clover = plain ? blank : new Field(size, 4, (x, y) => noise(x / 2, y / 2, 32), used);
   yield;
   // 길과 재질 얼룩의 가장자리가 자로 그은 듯 곧지 않게 흔든다.
   const wave = new Field(size, 4, (x, y) => (noise(x * 1.1, y * 1.1, 34) - 0.5) * 0.5, used);
   yield;
   // 마른 풀이 덮는 정도(0.5 넘으면 덮음)
-  const dryness = new Field(size, 4, (x, y) => {
+  const dryness = field ? blank : new Field(size, 4, (x, y) => {
     const top = hill.levelAt(Math.floor(x), Math.floor(y)) + (hill.slopeAt(Math.floor(x), Math.floor(y)) ? 0.5 : 0);
     return top * 0.19 + (noise(x / 4.2, y / 4.2, 35) - 0.5) * 0.62 + 0.08;
   }, used);
@@ -806,11 +821,12 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   yield;
   const stone = soilAt('stone');
   yield;
-  const dry = soilAt('dry');
+  const dry = field ? null : soilAt('dry');
   yield;
   const sand = soilAt('sand');
   const gravel = soilAt('gravel');
   if (sand || gravel) yield;
+  const mud = field ? soilAt('mud') : null;
   const ember = soilAt('glow');
   if (ember) yield;
   /** 모래밭의 한 픽셀(모래도 자갈도 아니면 −1). 물에 닿는 자리는 젖어 어둡다. */
@@ -822,7 +838,6 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     const c = hash2(sx >> 1, sy + 7) > (stony ? 0.74 : 0.97) ? SAND_STONES[(hash2(sy, sx >> 1) * 3) | 0] : SAND[(h * SAND.length) | 0];
     return near < 0.3 ? shade(c, near < 0.12 ? 0.74 : 0.85) : c;
   };
-  const look = data.look ? HILL_LOOKS[data.look] : null;
   const lawn = look ? soilAt('grass') : null;
   const shore = cellDistance(size, 8, 1, wet, used);
   // 둘레의 땅 비율: 반지름 1.2칸 안의 스물네 점에서 잰다(맵 밖은 세지 않음).
@@ -1083,6 +1098,42 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     else if (snow && h > 0.95 - drift * 0.2) c = 0xe1e9f3;
     return c;
   };
+  /** 판석 길 안쪽으로 들어온 깊이(칸). 광장도 센다. */
+  const pavedIn = (gx: number, gy: number) => {
+    let deep = roadIn ? roadAt(gx, gy) : -9;
+    for (const p of plazas) deep = Math.max(deep, p.r - Math.hypot(gx - p.x, gy - p.y));
+    return deep;
+  };
+  const fieldland: Shader = (gx, gy, sx, sy, back = 0) => {
+    const f = field!;
+    const at = fieldAt(sx, sy);
+    const rag = f.rag[at];
+    const id = f.stoneId[at];
+    const step = id ? screenStep(f.toX[at], f.toY[at], back) : { x: 0, y: 0 };
+    // 돌은 가운데가 길 위에 있으면 통째로 놓이고, 틈은 길 안쪽에만 보인다.
+    if (pavedIn(gx + step.x, gy + step.y) > (id ? 0.1 : 0.25)) return f.stone[at];
+    const x = Math.max(0, Math.min(size - 0.01, gx + step.x));
+    const y = Math.max(0, Math.min(size - 0.01, gy + step.y));
+    if (stone && stone.at(x, y) > 0.3) return f.stone[at];
+    const near = shore.at(gx, gy) + rag * 0.4;
+    if (near < 0.4) return near < 0.14 ? shade(f.soil[at], 0.8) : f.verge[at];
+    const base = foot.at(gx, gy) + rag * 0.4;
+    if (base < 0.16) return shade(f.verge[at], 0.84);
+    const d = first.d.at(gx, gy) + rag * 0.5;
+    if (mud) {
+      // 진흙: 짓이겨진 테두리, 젖은 가운데, 하늘이 비친 고인 물
+      const wet = mud.at(gx, gy) + rag * 0.5;
+      if (wet > 0.3) {
+        const c = shade(f.soil[at], wet < 0.46 ? 0.8 : 0.62);
+        if (wet > 0.8 && f.drift[at] > 0.12) return snow ? (rag > 0.3 ? 0xdfeaf2 : 0xa9bccb) : rag > 0.34 ? 0xa9b7b4 : rag < -0.3 ? 0x5d5148 : 0x74746c;
+        return rag > 0.38 ? shade(c, 1.22) : c;
+      }
+    }
+    if (gravel && gravel.at(gx, gy) > 0.3 + rag * 0.5) return f.track[at];
+    if (d < pathHalf || (dirt && dirt.at(gx, gy) > 0.3 + rag)) return f.soil[at];
+    const edge = Math.min(d - pathHalf, -pavedIn(gx, gy), base - 0.16);
+    return edge < 0.3 + rag * 0.5 || (leaf && leaf.at(gx, gy) > 0.25 + rag) ? f.verge[at] : f.lawn[at];
+  };
   const meadowland: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx, sy);
     const w = wave.at(gx, gy);
@@ -1112,8 +1163,11 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
   const hues = data.hues ? hueField(data, size) : null;
   const hue = [0, 0, 0];
   if (hues) point.hue = hue;
+  const casts = data.outland?.dune ? yield* duneShade(data, hill, r) : null;
+  const tent = data.outland?.dune?.tent;
   const walled = builtCells(data, size);
-  const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean) => {
+  const soft = field && look?.street ? softCells(look.street) : null;
+  const lookedAt = (gx: number, gy: number, sx: number, sy: number, over: boolean, back = 0) => {
     const h = hash2(sx, sy);
     const w = look!.slab ? 0 : wave.at(gx, gy);
     const blur = (h - 0.5) * 0.16;
@@ -1138,14 +1192,37 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (ember) point.warm = Math.max(0, Math.min(1, ember.at(gx, gy) / 2));
     if (landShare) point.land = over ? 1 : landShare.at(gx, gy);
     if (plazas.length) point.court = plazas.find((p) => Math.hypot(gx - p.x, gy - p.y) < p.r) ?? null;
-    if (walled) point.built = walled[Math.floor(gx) + Math.floor(gy) * size];
+    if (walled) {
+      const own = walled[Math.floor(gx) + Math.floor(gy) * size];
+      point.built = own;
+      if (soft?.has(own)) {
+        // 흙과 풀이 만나는 자리는 칸 모서리를 따라 곧지 않게 이웃 칸의 바닥과 섞는다.
+        const at = fieldAt(sx, sy);
+        const x = Math.floor(gx + field!.rag[at] * 0.9);
+        const y = Math.floor(gy + field!.rag[fieldAt(sx + 97, sy + 61)] * 0.9);
+        const other = x < 0 || y < 0 || x >= size || y >= size ? own : walled[x + y * size];
+        if (soft.has(other)) point.built = other;
+      }
+    }
     if (hues) point.glow = hues.read(gx, gy, hue);
+    if (casts) {
+      point.cast = casts.read(gx, gy);
+      if (tent) {
+        point.rug = rugAt(tent.rugs, gx, gy);
+        point.dirt = gx >= tent.box[0] && gy >= tent.box[1] && gx < tent.box[2] && gy < tent.box[3];
+      }
+    }
+    if (field && look!.street) {
+      const street = look!.street;
+      const c = street.kind ? cityGround(street.kind, field, point, snow, back) : streetGround(field, point, street, snow, back);
+      if (c >= 0) return c;
+    }
     const c = look!.ground(point);
     if (warm && point.near < 1) return c;
     // 크리스마스: 눈은 얼룩으로 따로 얹히고(GameScene), 바닥은 조금 차게 바랜다.
     return snow ? mix(c, 0xe6eef6, 0.16) : c;
   };
-  const looked: Shader = (gx, gy, sx, sy) => lookedAt(gx, gy, sx, sy, false);
+  const looked: Shader = (gx, gy, sx, sy, back) => lookedAt(gx, gy, sx, sy, false, back);
   // 늘 눈인 맵의 겉모습이 정하면 낮은 단의 눈을 그늘지게 한다(빙하 골짜기: 바닥이 얼음 벽 사이로 낮아 보이게).
   const shadow = deep ? look?.snowShadow : undefined;
   const shadowed: Shader | null = shadow
@@ -1154,7 +1231,7 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
         return mix(shade(snowfield(gx, gy, sx, sy), 1 - t * shadow[0]), shadow[1], t * shadow[2]);
       }
     : null;
-  const ground = deep ? (shadowed ?? snowfield) : look ? looked : meadowland;
+  const ground = deep ? (shadowed ?? snowfield) : look ? looked : field ? fieldland : meadowland;
   yield;
   const depth = cellDistance(size, 8, 1.5, dryLand, used);
   yield;
@@ -1219,7 +1296,24 @@ function* hills(data: HillMap, size: number): Generator<void, FloorShaders, void
     if (beach(gx, gy, sx, sy, 0, 1) >= 0) return h > 0.6 ? 0xb89f6c : 0xa58d5d;
     return h > 0.8 ? 0x8e8270 : h > 0.4 ? 0x74573a : 0x664b31;
   };
-  return { ground, water, bank, over: look ? (gx, gy, sx, sy) => lookedAt(gx, gy, sx, sy, true) : ground };
+  const over: Shader = look ? (gx, gy, sx, sy, back) => lookedAt(gx, gy, sx, sy, true, back) : ground;
+  if (!field) return { ground, water, bank, over };
+  // 돌계단: 디딤돌마다 돌빛이 다르고, 앞 모서리가 밝으며 안쪽에 눈이나 이끼가 앉는다.
+  const { rocks, snowRocks, powder, herbs } = TOWN_TONES;
+  const stones = snow ? snowRocks : rocks;
+  const tread = (sx: number, sy: number, step: number, climb: number, cross: number, cell: number): Color => {
+    const at = fieldAt(sx, sy);
+    const split = step % 2 ? 0.34 : 0.68;
+    const block = hash2(step + cell * 7, cross < split ? 3 : 8);
+    const ramp = stones[Math.floor(block * 4)];
+    const rag = field.rag[at];
+    if (snow && field.drift[at] + (climb > 0.6 ? 0.5 : 0) + rag * 0.3 > 0.5) return powder[climb > 0.6 ? 6 : 7];
+    if (Math.abs(cross - split) < 0.035) return ramp[1];
+    if (climb < 0.24) return ramp[6];
+    if (climb > 0.8) return !snow && rag > 0.05 ? herbs[2] : ramp[2];
+    return ramp[rag > 0.36 ? 5 : rag < -0.36 ? 3 : 4];
+  };
+  return { ground, water, bank, over, field: { tread, risers: [stones[2][3], stones[0][3]] } };
 }
 
 /** 바닥 픽셀마다 칠할 셰이더. 땅 칸, 물 칸(땅보다 WATER_DROP 낮음), 물 뒤로 드러나는 땅 옆면(둑) */
@@ -1230,6 +1324,8 @@ export interface FloorShaders {
   bank?: Shader;
   /** 천연 돌다리의 윗면(밑의 물에 젖지 않은 땅) */
   over?: Shader;
+  /** 시작마을과 같은 무늬(fieldPattern.ts)의 맵: 눈이 무늬에 들어 있어 서리를 덧칠하지 않는다. 돌계단의 디딤면과 앞면 빛깔 */
+  field?: { tread: (sx: number, sy: number, step: number, climb: number, cross: number, cell: number) => Color; risers: readonly Color[] };
 }
 
 /**
@@ -1306,7 +1402,7 @@ class FloorPainter {
           else if (top === Terrain.Water && low === Terrain.Ground) paint = bank;
         }
         if (!paint) continue;
-        const c = paint(gx, gy, sx, sy);
+        const c = paint(gx, gy, sx, sy, back);
         if (c < 0) continue;
         const i = (sy * width + sx) * 4;
         data[i] = (c >> 16) & 255;
@@ -1338,11 +1434,11 @@ export function workShaders(id: GroundId, size: number): FloorShaders {
   }
 }
 
-function* workShaderSteps(id: GroundId, size: number): Generator<void, FloorShaders, void> {
-  const key = `${id}:${size}`;
+function* workShaderSteps(id: GroundId, size: number, r = 0): Generator<void, FloorShaders, void> {
+  const key = `${id}:${size}${isHillMap(id) && hillMap(id).outland?.dune && moonTurns(hillMap(id)) ? `:${r}` : ''}`;
   let shaders = SHADERS.get(key);
   if (!shaders) {
-    shaders = isHillMap(id) ? yield* hills(hillMap(id), size) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
+    shaders = isHillMap(id) ? yield* hills(id, size, r) : id === 'fishing' ? fishing(size) : { ground: id === 'farm' ? farmGround(size, XMAS, yield* fieldPatternSteps(XMAS)) : id === 'quarry' ? quarry(size) : id === 'logging' ? logging(size) : gathering(size) };
     SHADERS.set(key, shaders);
   }
   return shaders;
@@ -1370,7 +1466,7 @@ export function* paintWorkGroundSteps(map: GameMap, id: GroundId, r = 0): Genera
     yield;
   }
   // 칠한 픽셀만 불투명한 덧그림을 따로 만들어 위에 얹는다(바닥 그림을 읽어 오는 getImageData는 느리다).
-  const shaders = yield* workShaderSteps(id, size);
+  const shaders = yield* workShaderSteps(id, size, r);
   yield;
   // 다리·징검돌 칸은 걷는 땅이지만 바닥에는 물을 칠한다(그 위에 hillFloor.ts가 다리를 놓음).
   const terrain = hill ? bare.map((t, i) => (t !== Terrain.Void && hill.crossingAt(i % size, Math.floor(i / size)) ? Terrain.Water : t)) : map.terrain;

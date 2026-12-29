@@ -1,8 +1,10 @@
-import type { RunView } from '../../net/run';
+import { heroBook, type RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { roadHelp } from '../../ui/helpText';
 import { ink } from './ink';
-import { tripKit } from './kit';
+import { arrival, arrived, envelope } from './letters';
+import letters from './letters.css?inline';
+import { called, tripKit } from './kit';
 import { paint, stamp } from './motion';
 import { arrows, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
 import { readyBrush } from './roadInk';
@@ -11,18 +13,22 @@ import { tripShell } from './shell';
 
 /** 이긴 길이 아래에서 군주까지 그어지는 시간 */
 const WALK_MS = 900;
-export type RoadEndRun = RoadRun & Pick<RunView, 'status' | 'end'>;
+export type RoadEndRun = RoadRun & Pick<RunView, 'id' | 'status' | 'end' | 'people'>;
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
 /** 판의 끝(2026-12-27): 지나온 길이 지도에 붉게 그어진다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
-export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '' }: { name?: string } = {}): RoadWindow {
+export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '', meeting = false }: { name?: string; meeting?: boolean } = {}): RoadWindow {
   const won = view.status === 'won';
   const shell = tripShell(host.parent, won ? '승리' : '패배', { help: roadHelp(view.land), cover: host.cover });
   const { root, modal } = shell;
   const R = bookRun(book);
+  // 만남 이야기가 이어지면 여기서는 초대장만 보인다. 이름은 그 뒤 깃발에서 편성을 새로 읽을 때 받는다.
+  const { joined: newcomers = [], earned = 0 } = (won && view.people) || {};
+  const joined = meeting ? [] : newcomers;
+  const met = joined.length ? heroBook().then((mine) => joined.flatMap((id) => (mine?.roster[id]?.name ? [{ id, name: mine.roster[id].name! }] : []))) : Promise.resolve([]);
   const { giftIcon, face } = tripKit(R);
   const map = roadMap(R, { ...view, next: [], ...(won && { at: null }) }, name);
   const skip = new AbortController();
@@ -43,6 +49,10 @@ export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, ba
     <div class="way-bag">${up.map(([who, n]) => `<span class="up">${face(who, 1)}<b>+${n}</b></span>`).join('')}${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>
     <button type="button" class="go">돌아가기</button></div>`;
   app.prepend(map.el);
+  if (earned) app.querySelector('.way-bag')!.insertAdjacentHTML('beforeend', `<span class="up">${envelope()}<b>+${earned}</b></span>`);
+  const style = document.createElement('style');
+  style.textContent = letters;
+  app.append(style);
   const go = app.querySelector<HTMLButtonElement>('.go')!;
   go.onclick = () => {
     sound.play('ui_click');
@@ -67,6 +77,12 @@ export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, ba
     if (!won || !modal.isOpen) return;
     lord.insertAdjacentHTML('beforeend', ink('slash', 1, '', 'fell'));
     paint(lord.lastElementChild!, 180);
+    const came = await met;
+    if (!modal.isOpen) return;
+    const bag = app.querySelector('.way-bag')!;
+    const kit = tripKit(R, (id) => came.find((p) => p.id === id)?.name);
+    for (const p of came) bag.insertAdjacentHTML('afterbegin', `<span class="up">${kit.face(p.id, 1)}<b>${called(p.name)}</b></span>`);
+    if ((came.length || earned) && !arrived(view.id)) await arrival(app, view.id, came, earned, R);
   });
   return windowOf(shell);
 }

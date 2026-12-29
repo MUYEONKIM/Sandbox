@@ -1,3 +1,8 @@
+import { isCityMap } from '../game/cityRoam';
+import { residentCityLeg, residentLeg, residentRoomLeg, isRoomMap } from '../game/residentSchedule';
+import { quests } from '../net/quests';
+import { paintTagMark } from './nametags';
+import { dotFont } from './dotFont';
 import { noise } from '../art/workGround';
 import { chartHere, CHART_NAMES, cityAtlas, cityPlace, citySights } from '../game/cityAtlas';
 import { continent, TOWN, type Continent, type ContinentId, type ContinentSpot } from '../game/continent';
@@ -23,7 +28,6 @@ import './worldMap.css';
  */
 
 const PHONE_QUERY = '(max-width: 620px)';
-const FONT = "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 
 /**
  * 지도 두 장(2026-12-25): 대륙 지도와 도시 지도. 창, 끌기, 미리 굽기, 이름 달기, 노란 네모는 함께 쓰고 자리표와 밑그림만 다르다.
@@ -171,6 +175,10 @@ export class WorldMap {
   onToggle: ((open: boolean) => void) | null = null;
 
   constructor(parent: HTMLElement) {
+    quests.onChange(() => {
+      this.baseKey = '';
+      if (this.open && this.state) this.render(this.state, false);
+    });
     // 창 틀·머리·닫기 단추는 지역 전체지도(.chapter-map)와 같은 모양과 자리다.
     this.root = element('chapter-map world-map', parent);
     this.root.hidden = true;
@@ -221,6 +229,7 @@ export class WorldMap {
     if (!home) return;
     const opening = !this.open;
     if (opening) {
+      if (quests.book && Object.keys(quests.book.marks).some(id => id.startsWith('resident_'))) this.baseKey = '';
       this.view = home;
       this.open = true;
       sound.play('ui_open');
@@ -474,6 +483,18 @@ export class WorldMap {
     g.globalAlpha = 1;
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
+    // 주민은 여러 맵을 오간다. 지도를 펼치거나 표시가 달라졌을 때 시간표를 한 번 본다.
+    const marked = new Set<string>();
+    const ms = Date.now();
+    for (const [id, maps] of Object.entries(quests.book?.marks ?? {})) {
+      for (const map of maps) {
+        if (id.startsWith('resident_')) {
+          const leg = map === TOWN ? residentLeg(id, ms) : isCityMap(map) ? residentCityLeg(id, map, ms) : isRoomMap(map) ? residentRoomLeg(id, map, ms) : null;
+          if (!leg || !(leg.to.kind === 'spot' || leg.to.kind === 'seat' || leg.through)) continue;
+        }
+        marked.add(cityPlace(map, {x:0,y:0})?.map ?? (isHillMap(map) ? map : TOWN));
+      }
+    }
     const spots = [...visited].map((id) => land.spots.get(id)).filter((s): s is ContinentSpot => s !== undefined);
     let avoid: [number, number, number, number][] = [];
     if (this.view === 'city') {
@@ -492,7 +513,7 @@ export class WorldMap {
         lap,
       });
     } else this.paintLand(g, land, f, spots, visited, lap);
-    this.placeNames(spots, f, now, g, avoid);
+    this.placeNames(spots, f, now, g, avoid, marked);
     this.over.getContext('2d')!.clearRect(0, 0, w, h);
     lap('names');
     this.lastBakeMs = performance.now() - t0;
@@ -644,9 +665,9 @@ export class WorldMap {
   }
 
   /** 다녀온 맵의 이름: 맵 위, 아래, 안쪽 위 차례로 다른 이름과 겹치지 않는 자리에 단다. 지금 맵은 진한 빨강. */
-  private placeNames(spots: ContinentSpot[], f: Frame, now: string, g: CanvasRenderingContext2D, avoid: readonly [number, number, number, number][]) {
-    const size = f.small ? 12 : 13;
-    g.font = `bold ${size}px ${FONT}`;
+  private placeNames(spots: ContinentSpot[], f: Frame, now: string, g: CanvasRenderingContext2D, avoid: readonly [number, number, number, number][], marked: Set<string>) {
+    const { px: size, font } = dotFont(12);
+    g.font = font;
     const taken: [number, number, number, number][] = [...avoid];
     const hit = (b: [number, number, number, number]) => taken.some((t) => b[0] < t[2] && t[0] < b[2] && b[1] < t[3] && t[1] < b[3]);
     const list = document.createElement('div');
@@ -663,9 +684,9 @@ export class WorldMap {
       taken.push([cx - tw / 2 - 3, base - size - 2, cx + tw / 2 + 3, base + 3]);
       const label = element(`world-map-name${s.id === now ? ' now' : ''}`, list, 'span');
       label.textContent = name;
-      label.style.left = `${Math.round(cx)}px`;
+      if (marked.has(s.id)) paintTagMark(element('', label, 'canvas') as HTMLCanvasElement, 'favor');
+      label.style.left = `${Math.round(cx - g.measureText(name).width / 2)}px`;
       label.style.top = `${Math.round(base - size)}px`;
-      label.style.fontSize = `${size}px`;
     }
     this.placeWays(spots, f, g, hit, taken, list);
     this.names.replaceChildren(...list.childNodes);
@@ -675,8 +696,8 @@ export class WorldMap {
   private placeWays(spots: ContinentSpot[], f: Frame, g: CanvasRenderingContext2D, hit: (b: [number, number, number, number]) => boolean, taken: [number, number, number, number][], list: HTMLElement) {
     const town = spots.find((s) => s.id === TOWN);
     if (!town) return;
-    const size = 11;
-    g.font = `bold ${size}px ${FONT}`;
+    const { px: size, font } = dotFont(12);
+    g.font = font;
     // 이웃한 맵 그림도 덮지 않는다.
     for (const s of spots) {
       if (s === town) continue;
@@ -718,9 +739,8 @@ export class WorldMap {
       taken.push(box(cy));
       const label = element('world-map-name way', list, 'span');
       label.textContent = name;
-      label.style.left = `${Math.round(cx)}px`;
+      label.style.left = `${Math.round(cx - g.measureText(name).width / 2)}px`;
       label.style.top = `${Math.round(cy - size / 2)}px`;
-      label.style.fontSize = `${size}px`;
     }
   }
 

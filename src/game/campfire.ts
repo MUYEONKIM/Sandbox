@@ -194,6 +194,16 @@ function schoolSeats(): Record<string, PropSeat[]> {
 
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   ...schoolSeats(),
+  orchard: [
+    ...seatsOf(19, 24, 3, 2, [[1, 1, 0, 0, 6, 'SW']]),
+    ...seatsOf(22, 25, 1, 1, [[0, 0, 0, 0, 1, 'SE']]),
+    ...seatsOf(23, 24, 1, 1, [[0, 0, 0, 0, 1, 'SW']]),
+  ].map((seat) => ({
+    ...seat, turns: true,
+    over: seat.x === 20
+      ? [{ x: 19, y: 24 }, { x: 21, y: 24 }, { x: 19, y: 25 }, { x: 21, y: 25 }]
+      : [{ x: 22, y: 24 }, { x: 23, y: 24 }, { x: 22, y: 25 }, { x: 23, y: 25 }],
+  })),
   citypark: benchSeats(CITYPARK.pieces ?? []),
   cityschool: benchSeats(CITYSCHOOL.pieces ?? []),
   schoolyard: benchSeats(SCHOOLYARD.pieces ?? []),

@@ -9,7 +9,7 @@ export interface Favor {
   day: string;
   npc: string;
   name: string;
-  kind: 'crop' | 'stash' | 'fish' | 'food';
+  kind: 'crop' | 'stash' | 'fish' | 'food' | 'goods';
   item: string;
   count: number;
   /** "당근 4개" */
@@ -20,7 +20,7 @@ export interface Favor {
 }
 
 export interface FavorTaken {
-  kind: 'crop' | 'stash' | 'fish' | 'food';
+  kind: 'crop' | 'stash' | 'fish' | 'food' | 'goods';
   item: string;
   left: number;
   leftStack?: number;
@@ -41,7 +41,7 @@ export interface FavorGiven {
 export type FavorError = 'not enough' | 'not here' | 'done' | 'failed';
 
 /** food: 만든 음식(2026-12-27 요리, SQL 20261227300000_food_links.sql) */
-const KINDS: readonly string[] = ['crop', 'stash', 'fish', 'food'];
+const KINDS: readonly string[] = ['crop', 'stash', 'fish', 'food', 'goods'];
 /** 받지 못했을 때 다시 받기까지(ms, 제가 정한 것) */
 const RELOAD_GAP_MS = 30_000;
 

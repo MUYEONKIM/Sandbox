@@ -108,6 +108,7 @@ function ground(p: LookPoint): number {
 export const river: HillLook = {
   ground,
   straightRoads: true,
+  street: { brick: false, kind: 'river' },
   bank: [0xcfc8b8, 0xbdb6a6, 0xa9a394],
   // 큰 다리: 밝은 화강암 상판과 잿빛 교각
   archBridge: { deck: [0xd9d6cf, 0xcfccc4, 0xe2dfd9], stone: [0xbfbab0, 0xb3aea3, 0xc9c5bc], joint: 0x7f7a70, cap: 0xeeebe5 },

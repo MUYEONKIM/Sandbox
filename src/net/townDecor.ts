@@ -14,11 +14,24 @@ export function decorRowKey(row: unknown): string | null {
   return `${x},${y}`;
 }
 
-/** 시작마을에서 지운 장식 모두("x,y"). 장식은 450개 남짓이라 한 번에 읽는다(Supabase 1,000줄 상한 안). 실패하면 null */
+/** 담을 설치할 때 블록이 있어 비워 둔 칸. 서버 답이 오기 전에는 담을 그리지 않는다. */
+let skipped: Set<number> | undefined;
+export function borderInstalled(x: number, y: number) {
+  return skipped !== undefined && !skipped.has(x + 64 * y);
+}
+
+/** 지운 장식과 설치 때 비워 둔 칸을 한 번에 받는다(20270215100000_town_cells). */
 export async function readTownDecor(): Promise<string[] | null> {
-  const { data, error } = await supabase.from('town_decor_removed').select('x, y').eq('map', 'plains').limit(1000);
-  if (error || !Array.isArray(data)) return null;
-  return data.flatMap((row) => decorRowKey(row) ?? []);
+  const { data, error } = await supabase.rpc('town_decor_snapshot');
+  if (error?.code === 'PGRST202') {
+    // 담을 설치하기 전 서버에서도 이미 지운 장식은 되살리지 않는다.
+    skipped = undefined;
+    const old = await supabase.from('town_decor_removed').select('x, y').eq('map', 'plains').limit(1000);
+    return old.error || !old.data ? null : old.data.flatMap((row) => decorRowKey(row) ?? []);
+  }
+  if (error || !Array.isArray(data?.removed) || !Array.isArray(data?.skipped)) return null;
+  skipped = new Set(data.skipped);
+  return data.removed;
 }
 
 /** 장식 하나를 지운다. 이미 누가 지운 자리(기본 키 겹침)도 지워진 것이라 true, 그 밖의 실패는 false */

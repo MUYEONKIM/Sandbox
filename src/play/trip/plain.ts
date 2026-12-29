@@ -1,13 +1,19 @@
+import type { BetweenMap } from '../../game/run/betweenMaps';
 import type { PlainBook, PlainMapId, PlainMe, PlainPlace, PlainRegion, SpotKey } from '../../net/plains';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
-import { roadHelp, type HelpId } from '../../ui/helpText';
+import { helpLetters, roadHelp, type HelpId } from '../../ui/helpText';
+import { TRIP_ART as Art } from './art';
 import { ink, INK_ART } from './ink';
-import { GLYPH, load, src, tripKit } from './kit';
+import { GLYPH, load, seat, seated, src, tripKit } from './kit';
 import { paint, rise, stamp } from './motion';
 import { TripRun } from './run';
+import { lettersScreen, mailOn } from './letters';
+import { heroScreen, type HeroScreen } from './heroes';
+import type { HeroBook } from '../../net/run';
 import { runBack } from './runBack';
 import { tripShell, type TripShell } from './shell';
+import { tripMap, type TripMap } from './tripMap';
 import { tripScreen, type TripScreen } from './ui';
 
 /**
@@ -38,7 +44,7 @@ const nothing = () => undefined;
 
 /** 전투로 넘어가는 동안 비어 보이지 않게 그림을 미리 읽는다 */
 export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
-  return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
+  return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...(party.some((id) => Art.folk.includes(id)) ? ['marks-folk'] : []), ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
 /** 갈림길의 전투(배경 이름을 바로 준다) */
 export function warmRunFight(back: string, party: readonly string[], foes: readonly string[]) {
@@ -52,7 +58,7 @@ const landBack = ({ id, entry }: PlainRegion) => (BACKS as Readonly<Record<strin
 const CAMP_BACKS: Partial<Record<PlainPlace, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh', gladeway: 'bg-camp-forest', thornway: 'bg-camp-forest', ledgepath: 'bg-camp-cliff', windgap: 'bg-camp-cliff', raypath: 'bg-camp-prism', halomere: 'bg-camp-prism' };
 const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp';
 /** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk' };
+const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk', handwall: 'nook-handwall', clearpool: 'nook-clearpool', nichelamp: 'nook-nichelamp', emptythrone: 'nook-emptythrone', letterbottles: 'nook-letterbottles', waterclock: 'nook-waterclock', blankbook: 'nook-blankbook', openshackle: 'nook-openshackle', offertable: 'nook-offertable', stoppedorgan: 'nook-stoppedorgan', rainwindow: 'nook-rainwindow', emptycoffin: 'nook-emptycoffin', buriedgate: 'nook-buriedgate', emptysaddle: 'nook-emptysaddle', singingbone: 'nook-singingbone', brokenlance: 'nook-brokenlance', emptyshell: 'nook-emptyshell', warmhollow: 'nook-warmhollow', glassflower: 'nook-glassflower', ashhut: 'nook-ashhut', obsidianchime: 'nook-obsidianchime' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(map: PlainMapId, party: readonly string[]) {
   for (const n of [campOf(map), ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
@@ -69,24 +75,45 @@ function drawIn(screen: HTMLElement, first = true) {
   screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
 }
 
-/** 떠나기: 갈 수 있는 지역이 둘 이상이면 먼저 지역을, 이어서 동료 둘을 고른다. 하나뿐이면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError) */
-export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion) => Promise<void>): PlainWindow {
+/** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError).
+ * heroes는 갈림길로 하는 지역들과 네 기술 편성이다. 편성이 null이면(서버에 없으면) 예전 고르기가 나온다 */
+export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean, food?: string | null) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null>; visit?: (map: BetweenMap) => void }): PlainWindow {
+  const visit = heroes?.visit;
   const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
-  const lands = (book.regions ?? []).filter(({ id }) => book.me.open?.includes(id));
-  let screen: TripScreen | null = null;
-  let app: HTMLElement | null = null;
-  const back = shell.button('돌아가기', '떠날 곳 고르기로 돌아가기', () => places());
+  const lands = book.regions ?? [];
+  let screen: TripScreen | HeroScreen | null = null;
+  let map: TripMap | null = null;
+  let last: string | undefined;
+  let reading: ReturnType<typeof lettersScreen> | null = null;
+  const back = shell.button('돌아가기', '돌아가기', () => {
+    if (!(screen && 'back' in screen && screen.back())) places();
+  });
   back.hidden = true;
   const clear = () => {
     screen?.destroy();
     screen = null;
-    app?.remove();
-    app = null;
   };
-  const crew = (region?: PlainRegion) => {
+  const crew = async (region?: PlainRegion) => {
     clear();
     back.hidden = !region;
-    screen = tripScreen(shell.root, viewOf(book), {
+    const mine = heroes?.lands.has(region?.id ?? 'plain') ? await heroes.book : null;
+    // 기다리는 사이에 닫거나 지도로 돌아갔다
+    if (!shell.modal.isOpen || screen || (region && back.hidden)) return;
+    if (mine) {
+      screen = heroScreen(shell.root, {
+        R: viewOf(book),
+        book: mine,
+        back: region ? landBack(region) : 'bg-day',
+        two: book.me.party,
+        onPlace: (at) => (back.hidden = !region && at === 'team'),
+        leave: async (two, food) => {
+          await go(two, region, true, food);
+          shell.modal.close();
+        },
+      });
+      return;
+    }
+    const old = tripScreen(shell.root, viewOf(book), {
       onPlace: nothing,
       onGains: nothing,
       two: book.me.party,
@@ -96,31 +123,52 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
         shell.modal.close();
       },
     });
-    screen.open();
+    screen = old;
+    old.open();
+  };
+  /** 가진 초대장을 지도 한쪽에 놓는다. 열고 돌아오면 남은 만큼 다시 놓는다 */
+  const mail = async (on: TripMap) => {
+    const mine = await heroes?.book;
+    helpLetters(!!mine?.draw);
+    if (!mine || on !== map || !shell.modal.isOpen) return;
+    const el = mailOn(mine, () => {
+      sound.play('ui_click');
+      const letters = lettersScreen(shell.root, viewOf(book), mine, () => {
+        reading = null;
+        el?.remove();
+        if (shell.modal.isOpen) void mail(on);
+      });
+      reading = letters;
+    });
+    if (el) on.lay(el);
   };
   const places = () => {
     clear();
+    map?.destroy();
     back.hidden = true;
-    app = document.createElement('div');
-    app.id = 'app';
-    app.dataset.at = 'lands';
-    app.innerHTML = `<main id="screen"><section class="lands"><h1>동료 원정</h1><div class="views"${lands.length > 7 ? ' data-many' : ''}>${lands
-      .map((land, n) => `<button class="land" data-v="${land.id}"><span class="view" style="--n:${n % 2}"><img src="${src(landBack(land))}" alt="" draggable="false"></span><b class="nm">${ink('stroke', n + 1)}<span>${land.name}</span></b></button>`)
-      .join('')}</div></section></main>`;
-    shell.root.append(app);
-    // 다 들어가지 않으면 가장 뒤의 지역부터 보인다
-    const views = app.querySelector('.views')!;
-    views.scrollTop = views.scrollHeight;
-    for (const b of app.querySelectorAll<HTMLButtonElement>('.land'))
-      b.onclick = () => {
-        sound.play('ui_click');
-        crew(lands.find(({ id }) => id === b.dataset.v));
-      };
-    app.querySelectorAll('.land .nm').forEach((b, n) => paint(b, 240, 120 + n * 90));
+    const landOf = (id: string) => lands.find((l) => l.id === id)!;
+    map = tripMap(shell.root, {
+      lands: lands.map(({ id, name }) => ({ id, name, open: !!book.me.open?.includes(id), beaten: !!book.me.beaten?.includes(id) })),
+      view: (id) => landBack(landOf(id)),
+      at: last,
+      visit: visit && ((map) => {
+        shell.modal.close();
+        visit(map);
+      }),
+      pick: (id) => {
+        last = id;
+        void crew(landOf(id));
+      },
+    });
+    void mail(map);
   };
-  shell.whenClosed(clear);
-  if (lands.length > 1) places();
-  else crew();
+  shell.whenClosed(() => {
+    clear();
+    reading?.close();
+    map?.destroy();
+  });
+  if (lands.length) places();
+  else void crew();
   return windowOf(shell);
 }
 
@@ -216,15 +264,6 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
   /** 고를 것 한 줄: 불씨와 글(camp.css) */
   const lit = (v: string, text: string, off = false) => `<button class="ember" data-v="${v}" ${off ? 'disabled' : ''}><i class="seed"></i><span>${text}</span></button>`;
   const MIST = '<i class="mist"></i>';
-  const seat = (id: string, at: string) => `<div class="sit ${at}" data-id="${id}"><img src="${src(`sit-${id}`)}" alt="" draggable="false"></div>`;
-  /** 앉은 그림은 다 읽힌 뒤에만 보인다. 못 읽으면 자리를 비운다 */
-  const seated = () => {
-    for (const img of screen.querySelectorAll<HTMLImageElement>('.sit img')) {
-      const show = () => img.classList.add('seen');
-      if (img.complete && img.naturalWidth) show();
-      else img.onload = show;
-    }
-  };
   const on = (q: string, run: (v: string) => void) => {
     for (const b of screen.querySelectorAll<HTMLButtonElement>(q))
       b.addEventListener('click', () => {
@@ -263,7 +302,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
     screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}</div>
       ${note ? `<div class="mend">${note}</div>` : ''}${bag.length ? `<div class="bag">${bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>` : ''}
       <div class="menu">${MIST}${lit('talk', '이야기')}${lit('swap', '동료 바꾸기')}${lit('gift', '물건 챙기기', !offer.length)}</div></section>`;
-    seated();
+    seated(screen);
     on('.menu button', (v) => (v === 'talk' ? who() : v === 'swap' ? swap() : gifts()));
   }
 
@@ -272,7 +311,7 @@ export function openPlainCamp(host: PlainWindowHost, book: PlainBook, map: Plain
     const { party } = act.me();
     screen.innerHTML = `<section class="camp"><div class="ring">${seat(party[0], 'left')}${seat(party[1], 'right')}</div>
       <div class="menu">${MIST}${party.map((id) => lit(id, name(id))).join('')}</div></section>`;
-    seated();
+    seated(screen);
     on('.menu button', (id) => void talk(id));
   }
 

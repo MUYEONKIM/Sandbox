@@ -17,6 +17,7 @@ import { XMAS } from './xmasFlag';
  * 하트 이벤트처럼 장면이 그림을 직접 고를 때는 talkBackdropUrl(이름)을 쓴다(lake-night, lake-night-snow, kitchen, cafe-evening, smithy, cape-morning 등).
  */
 const INDOOR: Partial<Record<MapId, string>> = {
+  kitchen: 'kitchen',
   mart: 'shop',
   tower1: 'cafe',
   smithy: 'smithy',

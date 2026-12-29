@@ -1,8 +1,10 @@
+import { TOWN_TONES } from './townPalette';
 import type { StormWalls } from '../game/cliffWall';
 import { TILE_H, TILE_W } from '../config';
 import { MAX_LEVEL, STAIR_STEPS, TERRACE, type HillView, type HillViewCell } from '../game/terrain';
 import { ORIGIN_X, ORIGIN_Y, projectView, turnPoint } from '../iso';
 import { HILL_LOOKS, type HillLook, type HillLookId } from './hillLook';
+import { flowSide } from './caveLook';
 import { hash2 } from './pixels';
 import type { FloorShaders } from './workGround';
 
@@ -44,6 +46,28 @@ const CRAG = [0x96938c, 0x8a8780, 0xa29f97, 0x7f7c76];
 const CRAG_JOINT = 0x615d57;
 const VINE = [0x4c7f2c, 0x3f6f28, 0x62973a];
 const FALL = [0x7fc0d8, 0xa8dced, 0xe9f8ff, 0x93cfe3];
+// 원래 물 그림의 녹색 채널을 수심·물결·살얼음의 여덟 단계로 나눈다.
+function streamColors(colors: readonly number[]) {
+  const water = new Uint32Array(256);
+  [0, 94, 116, 138, 159, 179, 201, 226].forEach((start, i) => water.fill(colors[i], start));
+  return water;
+}
+
+const RIDGE = {
+  winter: {
+    dirt: [0x998579, 0x907a72, 0x86726a], rock: [0xaca7a4, 0x9d9798], crag: [0x8e97a5, 0x7b8393, 0xa4acb7, 0x777380], joint: 0x535b6f,
+    tuft: [0x54716a, 0x395557, 0x718995], vine: [0x33494b, 0x42645d, 0x628372],
+    fall: [0x6799b8, 0xa4d0e4, 0xe4f2fa, 0x81b6d1],
+    water: streamColors([0x305978, 0x396c8d, 0x4782a2, 0x5896b2, 0x75a9c0, 0x9dcbd7, 0xc8e2ed, 0xe4f2fa]),
+  },
+  autumn: {
+    dirt: [0x907157, 0xa27853, 0x84634b], rock: [0xbca58e, 0xa99580], crag: [0xa39787, 0x94897c, 0xb2a999, 0x85735f], joint: 0x655646,
+    tuft: [0x70712b, 0x546029, 0x939637], vine: [0x414927, 0x637328, 0x879234],
+    fall: [0x5989a6, 0x94c5cb, 0xdeeade, 0x75a9b2],
+    water: streamColors([0x34516d, 0x346281, 0x406b8b, 0x52879e, 0x6394aa, 0x83b5bc, 0x94c5cb, 0xdeeade]),
+  },
+};
+type Ridge = keyof typeof RIDGE;
 const TUFT = [0x5d9436, 0x4c7f2c, 0x6ba543];
 const SNOW = [0xf2f7fd, 0xdfe9f5];
 /** 눈이 깊은 맵의 절벽 윗변에 얹힌 눈: 볕 받은 앞면부터 아래 그늘까지, 그 아래로 늘어진 고드름 */
@@ -123,11 +147,11 @@ class FaceArt {
   private readonly boulder: readonly number[];
   private readonly joint: number;
 
-  constructor(side: number, look: HillLook | null = null) {
-    this.soil = look?.cliff.dirt ?? DIRT;
-    this.rock = look?.cliff.rock ?? ROCK;
-    this.boulder = look?.cliff.crag ?? CRAG;
-    this.joint = look?.cliff.joint ?? CRAG_JOINT;
+  constructor(side: number, look: HillLook | null = null, readonly ridge?: typeof RIDGE[Ridge]) {
+    this.soil = ridge?.dirt ?? look?.cliff.dirt ?? DIRT;
+    this.rock = ridge?.rock ?? look?.cliff.rock ?? ROCK;
+    this.boulder = ridge?.crag ?? look?.cliff.crag ?? CRAG;
+    this.joint = ridge?.joint ?? look?.cliff.joint ?? CRAG_JOINT;
     const masonry = look?.cliff.masonry ?? false;
     const strata = look?.cliff.strata;
     const broken = look?.cliff.broken ? this.broken(side) : null;
@@ -367,13 +391,15 @@ class FaceArt {
 }
 
 /** 겉모습마다 앞 왼쪽 면과 앞 오른쪽 면 */
-const FACES = new Map<HillLookId | '', FaceArt[]>();
+const FACES = new Map<HillLookId | Ridge | '', FaceArt[]>();
 
-export function facesOf(look?: HillLookId) {
-  let faces = FACES.get(look ?? '');
+export function facesOf(look?: HillLookId, ridge?: Ridge) {
+  const key = ridge ?? look ?? '';
+  let faces = FACES.get(key);
   if (!faces) {
     const art = look ? HILL_LOOKS[look] : null;
-    FACES.set(look ?? '', (faces = [new FaceArt(1, art), new FaceArt(2, art)]));
+    const palette = ridge && RIDGE[ridge];
+    FACES.set(key, (faces = [new FaceArt(1, art, palette), new FaceArt(2, art, palette)]));
   }
   return faces;
 }
@@ -418,10 +444,15 @@ export function face(art: FaceArt, along: number, z: number, down: number, up: n
     return down < 4 || up < 2 ? mul(c, 0.78) : c;
   }
   if (snow && down < tuft - 1) return SNOW[down ? 1 : 0];
-  const grass = look?.cliff.tuft ?? TUFT;
+  const tones = art.ridge ?? (look?.street ? RIDGE[snow ? 'winter' : 'autumn'] : null);
+  const grass = tones?.tuft ?? look?.cliff.tuft ?? TUFT;
   if (down < tuft) return grass[Math.floor(hash2(along, down + side * 13) * grass.length)];
-  const vine = look ? look.cliff.vine : VINE;
-  if (vine && down < art.vine[x] && up > 3) return vine[Math.floor(hash2(x, down) * vine.length)];
+  const vine = look && !look.cliff.vine ? null : tones?.vine ?? look?.cliff.vine ?? VINE;
+  if (tones && vine && up > 3 && down < art.vine[x & ~1]) {
+    const lit = ((x + (down >> 1)) & 1) === 0;
+    return vine[lit ? (down % 4 === 0 ? 2 : 1) : 0];
+  }
+  if (!tones && vine && down < art.vine[x] && up > 3) return vine[Math.floor(hash2(x, down) * vine.length)];
   let c = (crag ? art.crag : art.dirt)[x + Math.max(0, Math.min(FACE_H - 1, z)) * FACE_W];
   if (down < tuft + 2) c = mul(c, 0.8);
   return up < 2 ? mul(c, 0.78) : c;
@@ -431,6 +462,7 @@ export function face(art: FaceArt, along: number, z: number, down: number, up: n
 export const SLAB_DROP = 8;
 /** 돌판의 옆면 한 픽셀. down: 윗변에서 내려온 px, thick: 옆면의 높이. 밝은 윗돌 아래로 두 칸 너비의 큰 돌이 이어지고, 한 단 넘게 높으면 놋쇠 띠가 지난다. 물에 닿는 두 줄은 젖어 어둡다. */
 export function slabSide(look: HillLook, along: number, down: number, thick: number) {
+  if (look.cliff.side) return look.cliff.side(along, down);
   const { colors, joint, cap } = look.cliff.built!;
   if (down < 1) return cap;
   if (down < 4) return mul(cap, down < 3 ? 0.62 : 0.5);
@@ -569,10 +601,12 @@ function* paintClouds(dst: Uint32Array, W: number, H: number, tones: readonly nu
  * brim은 월드 칸이 바깥의 넓은 물인지(outland.ts outlandBrim). 맵의 물과 바깥 물 사이를 4픽셀 틈 없이 잇는다.
  * yield마다 몇 ms씩 나눠 칠한다(FloorBaker).
  */
-export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false, walls: StormWalls | null = null): Generator<void, HillCovers, void> {
+export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: HillView, { ground: shader, over = shader, field }: FloorShaders, snow: boolean, deep = false, lookId?: HillLookId, bare = false, brim: ((x: number, y: number) => boolean) | null = null, built: Uint8Array | null = null, flush = false, walls: StormWalls | null = null, ridge = false): Generator<void, HillCovers, void> {
   const look = lookId ? HILL_LOOKS[lookId] : null;
-  const stairStone = look?.stairs ?? STONE;
-  const falls = look?.water.fall;
+  const stairStone = field?.risers ?? look?.stairs ?? STONE;
+  const season = snow ? 'winter' : 'autumn';
+  const falls = ridge ? RIDGE[season].fall : look?.water.fall;
+  const stream = ridge ? RIDGE[season].water : null;
   const { size } = view.hill;
   const back = (4 - view.r) % 4;
   const ctx = canvas.getContext('2d')!;
@@ -631,7 +665,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
   const sheet = new ImageData(SHEET_W, Math.max(1, sheetY + rowH));
   const cut = new Uint32Array(sheet.data.buffer);
   yield;
-  const faces = facesOf(lookId);
+  const faces = facesOf(lookId, ridge ? season : undefined);
   yield;
 
   const pack = (c: number) => (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255)) >>> 0;
@@ -811,8 +845,11 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     const length = before + after + 1;
     const far = !same(0, -1);
     const near = !same(0, 1);
-    const light = 1 + c.deck * LEVEL_LIGHT;
-    const made = look?.archBridge;
+    // 눈은 더 밝아지면 무늬가 뭉개진다.
+    const light = field && snow ? 1 : 1 + c.deck * LEVEL_LIGHT;
+    // 시작마을의 돌빛으로 칠하는 맵: 윗면은 바닥 무늬가 이어진다.
+    const grey = (snow ? TOWN_TONES.snowRocks : TOWN_TONES.rocks)[0];
+    const made = field && look?.archBridge && look.archBridge.garden === undefined ? { deck: grey, stone: [grey[4], grey[3], grey[5]], joint: grey[0], cap: grey[6], garden: undefined } : look?.archBridge;
     for (let col = 0; col < TILE_W; col++) {
       const sx = col - 15.5;
       const r0 = Math.floor(Math.abs(sx) / 2 + 0.5);
@@ -825,15 +862,15 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const u = (sx / 16 + (row + 0.5) / 8) / 2;
         const v = ((row + 0.5) / 8 - sx / 16) / 2;
         const w = turnPoint(c.vx + u, c.vy + v, back, size);
-        let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row);
-        if (made && made.garden === undefined) {
+        let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row, back);
+        if (made && made.garden === undefined && !field) {
           // 지은 다리의 윗면: 반 칸짜리 판석
           const fx = w.x * 2 - Math.floor(w.x * 2);
           const fy = w.y * 2 - Math.floor(w.y * 2);
           rgb = made.deck[Math.floor(hash2(Math.floor(w.x * 2), Math.floor(w.y * 2) + 5) * made.deck.length)];
           if (fx < 0.09 || fy < 0.09) rgb = mul(rgb, 0.87);
         }
-        if (snow) rgb = mix(rgb, FROST, FROST_ALPHA);
+        if (snow && !field) rgb = mix(rgb, FROST, FROST_ALPHA);
         if (far && back2 && row <= r0 + 1) rgb = mul(rgb, row === r0 ? 1.3 : 1.12);
         else if (near && !back2 && row === TILE_H - r0 - 1) rgb = mul(rgb, 1.14);
         put(col, p.y + row - high, mul(rgb, light));
@@ -913,16 +950,16 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
 
   /** 하늘에 뜬 섬의 앞 변 한 줄: 윗변에서 흙과 바위가 내려오고 아래는 뾰족하게 끝난다. 물 칸이면 물줄기가 더 길게 떨어지다 흩어진다. */
   const hang = (c: HillViewCell, col: number, Y: number, level: number, along: number, leftSide: boolean, put: Put, slotEnd: number, pit: boolean) => {
-    if (look?.slab) {
-      // 물 위의 돌판: 옆면은 그 단만큼만 보이고 바로 물이다. 물에 닿는 두 줄은 젖어 어둡다.
-      const thick = level * TERRACE + SLAB_DROP;
+    if (look?.slab || look?.flow) {
+      // 물 위의 돌판: 옆면은 그 단만큼만 보이고 바로 물이다. 물에 닿는 두 줄은 젖어 어둡다. 흘러내린 석회(flow)는 0단까지만 칠한다.
+      const thick = level * TERRACE + (look.slab && !look.melt ? SLAB_DROP : 0);
       const X0 = projectView(c.vx, c.vy).x - 16 + col - left;
       for (let k = 0; k < thick && Y + k < H; k++) {
         const gu = (X0 + left + 0.5 - ORIGIN_X) / 16;
         const gv = (Y + k + 0.5 - ORIGIN_Y) / 8;
         const over = view.at(Math.floor((gu + gv) / 2), Math.floor((gv - gu) / 2));
         if (over && !over.hollow && view.floorTop(over) === 0) continue;
-        const rgb = mul(slabSide(look, along, k, thick), leftSide ? FACE_LEFT : FACE_RIGHT);
+        const rgb = mul(look.flow ? (look.flow === true ? flowSide : look.flow)(along, k, thick) : slabSide(look, along, k, thick), leftSide ? FACE_LEFT : FACE_RIGHT);
         if (Y + k < slotEnd) put(col, Y + k, rgb);
         else if (X0 >= 0 && X0 < W) dst[X0 + (Y + k) * W] = pack(rgb);
       }
@@ -1016,7 +1053,18 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       const r0 = Math.floor(Math.abs(sx) / 2 + 0.5);
       for (let row = r0; row < TILE_H - r0; row++) {
         const at = p.x - left - 16 + col + (p.y + row - view.floorTop(c)) * W;
-        if (dst[at] >>> 24) dst[at] = pack(mul(unpack(dst[at]), 0.74));
+        if (!(dst[at] >>> 24)) continue;
+        if (field) {
+          // 물에 지는 다리 그늘은 옅고, 가장자리와 물결마다 끊긴다.
+          const X = p.x - left - 16 + col;
+          const Y = p.y + row;
+          const u = (sx / 16 + (row + 0.5) / 8) / 2;
+          const v = ((row + 0.5) / 8 - sx / 16) / 2;
+          const across = alongU ? v : u;
+          const rim = Math.min(far ? across : 1, near ? 1 - across : 1) + Math.sin(Y * 0.9 + (X >> 2) * 0.35) * 0.14;
+          if (rim < 0.16 || hash2(X >> 3, Y) > 0.8) continue;
+          dst[at] = pack(mul(unpack(dst[at]), rim < 0.34 ? 0.93 : 0.87));
+        } else dst[at] = pack(mul(unpack(dst[at]), 0.74));
       }
       for (let row = r0; row < TILE_H - r0; row++) {
         const u = (sx / 16 + (row + 0.5) / 8) / 2;
@@ -1094,9 +1142,11 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
       }
       const flat = !c.dx && !c.dy;
       // 눈이 깊은 맵은 흰 바닥이 더 밝아질 자리가 없어, 단마다의 밝기를 바닥 무늬가 이미 담고 있다(workGround.ts snowfield).
-      const light = deep ? 1 : 1 + c.level * LEVEL_LIGHT;
+      // 도시 맵의 눈은 두 단까지만 밝힌다. 전망대처럼 높은 곳에서 무늬가 뭉개진다.
+      const light = deep ? 1 : 1 + (field && snow && look?.street ? Math.min(c.level, 2) : c.level) * LEVEL_LIGHT;
       // 비탈 면이 바라보는 쪽(내려가는 쪽)에 따라 밝기가 조금 다르다.
       const tilt = flat ? 1 : c.dy < 0 ? 0.96 : c.dx < 0 ? 0.82 : 0.95;
+      const water = c.water ? stream : null;
       const behindL = view.at(c.vx - 1, c.vy);
       const behindR = view.at(c.vx, c.vy - 1);
       for (let col = 0; col < TILE_W; col++) {
@@ -1143,7 +1193,8 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
             let f = light * shadow(c, u, v);
             if (rim && row <= r0 + 1) f *= row === r0 ? 1.34 : 1.14;
             else if (!onto && edge - next > 4 && row === TILE_H - r0 - 1) f *= 1.14;
-            put(col, p.y + row - top, mul(unpack(s), f));
+            const color = water ? water[(s >> 8) & 255] : unpack(s);
+            put(col, p.y + row - top, mul(color, f));
           }
           last = TILE_H - r0 - top;
         } else {
@@ -1164,15 +1215,17 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
             if (y >= last || last === -Infinity || y < last - 1) {
               let rgb: number;
               if (c.stairs) {
-                const step = Math.floor((c.dx ? (c.dx > 0 ? u : 1 - u) : c.dy > 0 ? v : 1 - v) * STAIR_STEPS);
+                const climb = (c.dx ? (c.dx > 0 ? u : 1 - u) : c.dy > 0 ? v : 1 - v) * STAIR_STEPS;
+                const step = Math.floor(climb);
                 const cross = c.dx ? v : u;
                 const joint = Math.abs(cross - (step % 2 ? 0.34 : 0.68)) < 0.035;
                 rgb = joint ? 0x8f8777 : stairStone[Math.floor(hash2((X0 + col) >> 1, p.y + y) * stairStone.length)];
-                if (snow) rgb = mix(rgb, FROST, hash2(X0 + col, p.y + y) > 0.75 ? 0.65 : 0.25);
+                if (field) rgb = field.tread(X0 + col, p.y + y, step, climb - step, cross, c.x + c.y * 31);
+                else if (snow) rgb = mix(rgb, FROST, hash2(X0 + col, p.y + y) > 0.75 ? 0.65 : 0.25);
               } else {
                 const w = turnPoint(c.vx + u, c.vy + v, back, size);
-                rgb = shader(w.x, w.y, X0 + col, p.y + y);
-                if (snow && !deep) rgb = mix(rgb, FROST, FROST_ALPHA);
+                rgb = shader(w.x, w.y, X0 + col, p.y + y, back);
+                if (snow && !deep && !field) rgb = mix(rgb, FROST, FROST_ALPHA);
                 rgb = mul(rgb, tilt);
                 // 오르막 결: 네 줄의 옅은 턱(위는 어둡게, 바로 아래는 밝게)
                 const climb = (c.dx ? (c.dx > 0 ? u : 1 - u) : c.dy > 0 ? v : 1 - v) * 4;
@@ -1196,8 +1249,8 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
           hang(c, col, p.y + last, c.level, along, leftSide, put, slotEnd, holes!.has(c.vx + (leftSide ? 0 : 1) + (c.vy + (leftSide ? 1 : 0)) * size));
           continue;
         }
-        if (look?.slab) {
-          for (let y = start; y < bottom; y++) put(col, p.y + y, mul(slabSide(look, along, y - start, bottom - start + 3), f));
+        if (look?.slab || look?.flow) {
+          for (let y = start; y < bottom; y++) put(col, p.y + y, mul(look.flow ? (look.flow === true ? flowSide : look.flow)(along, y - start, bottom - start) : slabSide(look, along, y - start, bottom - start + 3), f));
           continue;
         }
         // 바위벽인 자리는 월드 칸으로 정해 이웃 칸과 이어진다.

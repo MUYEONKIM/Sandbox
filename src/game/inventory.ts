@@ -105,8 +105,12 @@ function isSlot(value: unknown): value is Stack {
   );
 }
 
-/** 처음 단축키 칸에 놓는 블록. 그 뒤 8번 칸에 기본 권총, 9번 칸에 횃불이 들어간다(2026-11-24 꽃을 빼고 횃불을 넣음, PM이 정함). */
-const HOTBAR_BLOCKS: readonly BlockId[] = ['stone', 'brick', 'wood', 'hedge', 'glass', 'grass', 'pine'];
+/**
+ * 처음 단축키 칸에 놓는 것. 그 뒤 8번 칸에 기본 권총, 9번 칸에 횃불이 들어간다(2026-11-24 횃불, PM이 정함).
+ * 2026-12-29 첫 화면 정리: 꾸미기에 먼저 손이 가게 벽 블록 일곱을 꽃·벤치·가로등 같은 것으로 바꿨다(고른 것과 차례는 제가 정한 것).
+ * 새 계정은 씨앗이 없고 낚시는 도구 없이 물가에서 F라 농사·낚시 것은 넣지 않는다. 저장된 칸이 있는 계정에는 닿지 않는다.
+ */
+const HOTBAR_BLOCKS: readonly BlockId[] = ['flower', 'planter_fence', 'rd_bench_wood_1', 'street_lamp', 'cafe_table', 'wood', 'stone'];
 /** 횃불이 들어가는 단축키 칸(9번 키) */
 export const TORCH_SLOT = 8;
 /**
@@ -125,7 +129,7 @@ export function sortGear(list: Gear[]) {
  * 저장된 목록의 앞 9칸이 단축키 칸이다(예전에는 가방 칸까지 저장했고, 그 앞 9칸도 단축키 칸이었다).
  * 같은 것이 두 칸에 있으면 하나만 남기고, 자루는 서버가 아는 내 자루일 때만 둔다(저장된 인벤토리는 위조할 수 있으므로).
  * 대장간 배포(2026-11-16) 전의 저장은 무기 종류('sword', 'machinegun')를 담고 있어서 그 종류의 첫 자루로 바꿔 읽는다.
- * 저장된 것이 없으면(처음 가입) 기본 블록과 기본 권총, 가진 자루로 채운다.
+ * 저장된 것이 없으면(처음 가입) 처음 놓는 것과 기본 권총, 가진 자루로 채운다.
  */
 function readHotbar(saved: unknown, gear: ReadonlyMap<number, Gear>): { hotbar: Slot[]; changed: boolean } {
   const hotbar: Slot[] = Array.from({ length: HOTBAR_SIZE }, () => null);

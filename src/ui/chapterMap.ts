@@ -1,3 +1,4 @@
+import { dotFont } from './dotFont';
 import { advMap, loadChapterLayout, type AdvMapData, type ChapterLayout } from '../game/adventureMaps';
 import type { Tile } from '../game/world';
 import { element } from './dom';
@@ -11,7 +12,6 @@ import { sound } from '../sound/engine';
  */
 
 const PHONE_QUERY = '(max-width: 620px)';
-const FONT = "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 const C = {
   edge: '#1f1510',
   dim: '#d8c6a8',
@@ -318,8 +318,7 @@ export class ChapterMap {
     }
 
     // 맵 이름 자리(배치표 label, 없으면 상자 위 가운데). 아래 화살표 글이 이름을 덮지 않게 먼저 셈해 둔다.
-    const nameSize = small ? 11 : 13;
-    const nameFont = `bold ${nameSize}px ${FONT}`;
+    const { px: nameSize, font: nameFont } = dotFont(12);
     g.font = nameFont;
     const names = maps.map((m) => {
       const L = f.layout.maps[m.id];
@@ -368,8 +367,8 @@ export class ChapterMap {
         g.closePath();
         g.fill();
         const label = advMap(p.to)?.zoneName ?? '';
-        const size = small ? 10 : 12;
-        g.font = `bold ${size}px ${FONT}`;
+        const { px: size, font } = dotFont(12);
+        g.font = font;
         const w = g.measureText(label).width;
         const vertical = Math.abs(uy) > Math.abs(ux);
         const side = small ? 6 : 9;

@@ -1,6 +1,5 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
-import type { SpriteName } from '../art/sprites';
 import { ARTS_SPOTS } from './rooms/arts';
 import type { StallId } from '../net/stalls';
 
@@ -18,10 +17,14 @@ export interface PlaySpot {
   kind: PlayKind;
   /** 물건 위에 뜨는 이름표 */
   name: string;
+  /** 이름표 높이(px). 없으면 종류마다 정한 높이 */
+  up?: number;
   /** 물건의 칸들(맞닿으면 F로 열린다) */
   cells: readonly (readonly [number, number])[];
   /** 그 앞에 서는 칸(휴대폰에서 물건을 누르면 여기로 걸어간다) */
   stand: readonly [number, number];
+  /** 맞닿지 않아도 F로 열리는 칸들(돌문 앞 길) */
+  front?: readonly (readonly [number, number])[];
   /** 서가 번호처럼 화면에 넘기는 값 */
   arg?: number;
   /** 극장(replay): 앉은 채로 누르면 열리는 칸들(무대). cells는 의자 칸이고, 그 의자에 앉아 있을 때만 열린다. */
@@ -35,6 +38,10 @@ export interface PlaySpot {
   hint?: string;
   /** 지금 쓸 수 있는지. 없으면 늘 쓸 수 있다 */
   live?: () => boolean;
+  /** 입구를 쓰는 동안 따로 받아 두는 개인 소품. */
+  nearby?: Promise<PlaySpot[]>;
+  /** 말을 걸 사람을 가리지 않는 소품. 그림이 칸보다 높아도 직접 누를 수 있다. */
+  inspect?: { line: string; left: number; top: number; right: number; bottom: number };
 }
 
 const line = (x: number, y: number, w: number, d: number) => {
@@ -85,12 +92,6 @@ const PLAY_HINTS: Readonly<Record<PlayKind, string>> = {
   camp: '쉬기',
   nook: '살펴보기',
 };
-
-/** 동료 원정 입구: 시작마을 모험하기 길가의 붉은 깃발. 서버 설정이 켜져 있을 때만 GameScene이 세운다(그래서 PLAY_SPOTS에 없다). */
-export const TRIP_GATE = {
-  sprite: 'ruin/bv-flag',
-  spot: { id: 'trip', kind: 'trip', name: '동료 원정', cells: [[57, 48]], stand: [57, 49] },
-} as const satisfies { sprite: SpriteName; spot: PlaySpot };
 
 interface Tile {
   x: number;
@@ -146,6 +147,7 @@ export class Plays {
   private list: PlaySpot[] = [];
   private goal: PlaySpot | null = null;
   private current: PlayWindow | null = null;
+  private note?: HTMLElement;
   private opening = false;
 
   constructor(private readonly host: PlayHost) {}
@@ -167,6 +169,9 @@ export class Plays {
   add(spot: PlaySpot) {
     this.list.push(spot);
     this.signUp([spot]);
+    void spot.nearby?.then((more) => {
+      if (this.list.includes(spot)) this.list.push(...more);
+    });
   }
 
   private signUp(spots: readonly PlaySpot[]) {
@@ -185,12 +190,14 @@ export class Plays {
         continue;
       }
       const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-      this.host.sign(s.name, x + 0.5, y + 0.5, s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50);
+      this.host.sign(s.name, x + 0.5, y + 0.5, s.up ?? (s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50));
     }
   }
 
   leave() {
     this.shut();
+    this.note?.remove();
+    this.note = undefined;
     this.list = [];
     this.goal = null;
   }
@@ -223,6 +230,10 @@ export class Plays {
   private beside(tile: Tile) {
     const first = this.list.find((s) => this.at(s, tile));
     if (!first?.hint) return first;
+    if (first.inspect) {
+      const stand = this.list.find((s) => s.inspect && s.stand[0] === tile.x && s.stand[1] === tile.y);
+      if (stand) return stand;
+    }
     const { dx, dy } = this.host.facing();
     return this.list.find((s) => this.at(s, tile) && s.cells.some(([x, y]) => x === tile.x + dx && y === tile.y + dy)) ?? first;
   }
@@ -235,7 +246,7 @@ export class Plays {
         ? this.host.seated() && s.cells.some(([x, y]) => tile.x === x && tile.y === y)
         : s.kind === 'stall' && this.host.seated()
         ? s.cells.some(([x, y]) => Math.max(Math.abs(tile.x - x), Math.abs(tile.y - y)) <= (s.seats ?? 1))
-        : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1)
+        : (tile.x === s.stand[0] && tile.y === s.stand[1]) || s.front?.some(([x, y]) => tile.x === x && tile.y === y) || s.cells.some(([x, y]) => Math.abs(tile.x - x) <= 1 && Math.abs(tile.y - y) <= 1)
     );
   }
 
@@ -257,6 +268,10 @@ export class Plays {
     return spot && PLAY_HINTS[spot.kind];
   }
 
+  atTripGate() {
+    return this.beside(this.host.here())?.id === 'trip';
+  }
+
   hint(): string | undefined {
     if (this.running) return '그만두기';
     const spot = this.beside(this.host.here());
@@ -272,7 +287,7 @@ export class Plays {
   /** 옆에 있는 물건에서 내게 가장 가까운 칸(사람과 어느 쪽이 가까운지 견줄 때 쓴다, GameScene.handier) */
   near(tile: Tile): Tile | undefined {
     const spot = this.beside(tile);
-    if (!spot) return undefined;
+    if (!spot || spot.inspect) return undefined;
     const far = ([x, y]: readonly [number, number]) => Math.abs(x - tile.x) + Math.abs(y - tile.y);
     const [x, y] = spot.cells.reduce((best, cell) => (far(cell) < far(best) ? cell : best));
     return { x, y };
@@ -308,7 +323,21 @@ export class Plays {
       this.open(show);
       return true;
     }
-    const spot = this.list.find((s) => (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s)));
+    // 돌린 화면에서는 작은 그림 뒤에 다른 물건의 바닥 칸이 올 수 있다.
+    // 그림을 직접 눌렀을 때만 가까운 그림부터 본다. F는 원래 차례대로다.
+    let picked: PlaySpot | undefined;
+    let distance = Infinity;
+    for (const s of this.list) {
+      if (!s.inspect) continue;
+      const { left, right, top, bottom } = s.inspect;
+      if (wx < left || wx > right || wy < top || wy > bottom) continue;
+      const d = Math.hypot(wx - (left + right) / 2, wy - (top + bottom) / 2);
+      if (d < distance) {
+        picked = s;
+        distance = d;
+      }
+    }
+    const spot = picked ?? this.list.find((s) => (!s.inspect || !Number.isFinite(wx)) && (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s)));
     if (!spot) return false;
     const near = this.beside(this.host.here());
     // 나란한 포장마차 둘처럼 같은 가게의 다른 칸을 눌러도 바로 연다.
@@ -346,6 +375,16 @@ export class Plays {
   }
 
   private open(spot: PlaySpot) {
+    if (spot.inspect) {
+      this.note?.remove();
+      const note = document.createElement('div');
+      note.className = 'toast camp-note';
+      note.textContent = spot.inspect.line;
+      this.host.root().append(note);
+      this.note = note;
+      window.setTimeout(() => note.remove(), 3500);
+      return;
+    }
     if (spot.stall) {
       this.host.stall(spot.stall);
       return;

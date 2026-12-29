@@ -973,9 +973,9 @@ export class Mine {
     if (this.moving) return;
     this.moving = true;
     this.state = (await mineLeave()) ?? this.state;
-    current = null;
     this.hudBox?.hide();
     this.hooks.travel('quarry', MINE_OUT);
+    current = null;
   }
 
   /** 대장간 [광석]: 팔기와 만들기 */

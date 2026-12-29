@@ -26,6 +26,8 @@ const LEAP_AFTER_MS = 90;
 const LEAP_MS = 460;
 /** 발판에 올라서는 걸음(ms) */
 const BOARD_MS = 220;
+/** 멀리 돌아오는 동안 한 걸음에 걸리는 때의 배수 */
+const HURRY = 0.62;
 
 export interface MatesHost {
   tags(): NameTags;
@@ -59,6 +61,8 @@ export class Mate {
   /** 주인을 따라 뛸 돌들(떠난 차례대로)과 다음에 뛸 때 */
   private stones: Tile[] = [];
   private chain = false;
+  /** 돌아오는 길이라 걸음을 서두른다 */
+  private hurry = false;
   private leapAt = 0;
   private settled = false;
   private pose: unknown;
@@ -126,7 +130,7 @@ export class Mate {
   beside() {
     this.glideAt = 0;
     this.stones = [];
-    this.chain = false;
+    this.chain = this.hurry = false;
     this.avatar.teleport(this.spot(null) ?? { ...this.owner.tile });
     this.ox = this.owner.tile.x;
     this.oy = this.owner.tile.y;
@@ -166,6 +170,17 @@ export class Mate {
     return this.tagHeight;
   }
 
+  /** 주인이 이미 가 있는 곳까지 이 칸들로 걸어간다(얼음판을 돌아서) */
+  detour(cells: readonly Tile[]) {
+    if (this.parked) return;
+    this.stones = [...cells];
+    this.chain = this.hurry = true;
+    this.settled = false;
+    this.ox = this.owner.tile.x;
+    this.oy = this.owner.tile.y;
+    this.movedAt = this.leapAt = this.host.now();
+  }
+
   private look() {
     const { dx, dy } = this.owner.gridFacing;
     const mine = this.avatar.gridFacing;
@@ -180,7 +195,8 @@ export class Mate {
     pose(this.avatar);
   }
 
-  unpark() {
+  /** 앉혀 둔 자리에서 일어나 다시 따라온다 */
+  rise() {
     if (!this.parked) return;
     this.parked = false;
     this.avatar.setPosture(null);
@@ -240,7 +256,7 @@ export class Mate {
       const raft = this.host.raft(tile);
       if (owner.ferried) {
         const { x, y } = avatar.tile;
-        const to = this.host.raft({ x, y }) ? { x: x + tile.x - this.ox, y: y + tile.y - this.oy } : this.boardAt(raft ?? []);
+        const to = this.host.raft({ x, y }) ? { x: x + tile.x - this.ox, y: y + tile.y - this.oy } : raft ? this.boardAt(raft) : (this.spot(null) ?? { ...tile });
         this.ox = tile.x;
         this.oy = tile.y;
         this.settled = true;
@@ -268,11 +284,11 @@ export class Mate {
         const last = !this.stones.length && still ? (this.spot(avatar.tile) ?? this.spot(null)) : null;
         const to = this.stones.shift() ?? last;
         if (last) {
-          this.chain = false;
+          this.chain = this.hurry = false;
           this.settled = true;
         }
         if (to && cheb(to, avatar.tile) > 1) avatar.glideTo(to, LEAP_MS, false, true);
-        else if (to && cheb(to, avatar.tile)) avatar.stepTo(to, STEP_MS);
+        else if (to && cheb(to, avatar.tile)) avatar.stepTo(to, STEP_MS * (this.hurry && this.stones.length ? HURRY : 1));
       }
       avatar.update(delta);
       return;
@@ -287,7 +303,7 @@ export class Mate {
       if (this.host.now() >= this.glideAt) {
         this.glideAt = 0;
         this.settled = true;
-        avatar.glideTo(this.spot(null) ?? { ...tile }, GLIDE_MS);
+        avatar.glideTo(this.spot(null) ?? { ...tile }, owner.drifting ? owner.stepMs : GLIDE_MS, false, false, owner.drifting);
       }
       avatar.update(delta);
       return;

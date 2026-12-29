@@ -1,3 +1,4 @@
+import { goodsLeft } from './goods';
 import { supabase } from './supabase';
 
 /**
@@ -177,7 +178,9 @@ export class CookBook {
     const toolName = (id: string) => (typeof names[id] === 'string' ? (names[id] as string) : (TOOLS[id] ?? id));
     this.foods = (Array.isArray(d.foods) ? (d.foods as Record<string, unknown>[]) : []).flatMap((f) => {
       if (typeof f.id !== 'string' || typeof f.name !== 'string' || !STATIONS.includes(f.station as string) || !STATS.includes(f.stat as string)) return [];
-      const needs = (Array.isArray(f.needs) ? (f.needs as Record<string, unknown>[]) : []).map((n) => ({
+      const ingredients = Array.isArray(f.needs) ? (f.needs as Record<string, unknown>[]) : [];
+      for (const n of ingredients) if (n.k === 'goods' && typeof n.id === 'string') goodsLeft(n.id, int(n.have));
+      const needs = ingredients.map((n) => ({
         name: typeof n.name === 'string' ? n.name : '',
         n: int(n.n),
         have: int(n.have),

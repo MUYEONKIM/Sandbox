@@ -3,12 +3,14 @@ import { FURNITURE_KIND_IDS, FURNITURE_KINDS, type FurnitureKind } from '../game
 import { HOTBAR_SIZE, MEMO_SLOT, TABS, type Inventory, type TabId } from '../game/inventory';
 import { formatNumber, levelNeed } from '../game/level';
 import { goldText, type Gold } from '../game/gold';
-import { isPotion, isSeed, isWeapon, paintItem, paintWeaponIcon, type GearRef, type ItemId, type PotionId, type SeedId } from '../items';
+import { isRegionCrop } from '../game/farm';
+import { cropOfSeed, isPotion, isSeed, isWeapon, paintItem, paintWeaponIcon, type GearRef, type ItemId, type PotionId, type SeedId } from '../items';
 import { goldTier } from '../art/goldArt';
 import { element } from './dom';
 import { foldButton } from './fold';
 import { helpButton } from './help';
 import type { MyStatus } from './info';
+import { pixelIcon } from './pixelIcon';
 import { COUNT, countUp, type Counting } from './countUp';
 import { LevelBar, type LevelPlayOptions } from './levelUpAnim';
 import './touch.css';
@@ -57,7 +59,7 @@ const HELP_ROWS: [string, string[], string?][] = [
   ['이 안내 닫기', ['H']],
 ];
 
-/** 조작 안내를 닫아 두었는지 브라우저에 남기는 이름(2026-11-13 사용자 요청 "단축키 화면은 H로 여닫기") */
+/** 조작 안내를 한 번 보였는지 브라우저에 남기는 이름(2026-11-13 사용자 요청 "단축키 화면은 H로 여닫기") */
 const HELP_CLOSED_KEY = 'help-closed';
 
 /** 인벤토리 창의 작은 탭: 블록과 무기 탭(inventory.ts의 TABS)과 주운 메모 탭 */
@@ -102,7 +104,7 @@ export class Hud {
   /** 화면 왼쪽 위에 세로로 쌓는 칸(조작 안내, 현상범 명단) */
   readonly topLeft: HTMLElement;
   private help!: HTMLElement;
-  private helpClosed!: HTMLElement;
+  private helpClosed!: HTMLButtonElement;
   /** 정보창 탭의 내용이 들어가는 칸. 그리는 것은 InfoView다. */
   readonly infoPane: HTMLElement;
   private readonly bagPane: HTMLElement;
@@ -167,6 +169,11 @@ export class Hud {
   seedCount: (id: SeedId) => number = () => 0;
   /** 휴대폰에서 고른 포션 칸을 한 번 더 눌렀다 */
   onUsePotion?: () => void;
+  /** 아래 막대를 쓰는 중(칸을 고름, 놓기, 싸움, 다침): 접혀 있으면 잠깐 편다(barFold.ts) */
+  onBarUse?: () => void;
+  /** 놓을 자리를 고르거나 물건을 끄는 중: 펴진 아래 막대를 펴 둔다(접힌 것을 펴지는 않음) */
+  onBarKeep?: () => void;
+  private shownSelected = -1;
   /** 고른 칸을 한 번 더 눌렀을 때(포션 말고): 총은 재장전, 가구는 돌리기. 없으면 가구만 돌린다. */
   onReselect?: () => void;
   /** 인벤토리의 골드 '버리기' 버튼을 누르면 부른다(main.ts가 정한다). */
@@ -198,13 +205,17 @@ export class Hud {
     nickname: string,
     onSignOut: () => void,
   ) {
+    // 계정 줄(2026-12-28 평소 화면 비우기): 골드와 접속 수만 두고, 닉네임과 단추들은 메뉴 단추로 여는 판(.account-more)에 둔다.
+    // 휴대폰에서는 휴대폰 메뉴가 통째로 가져가 한 줄로 편다(phoneMenu.css).
     const account = element('account', side);
-    this.accountName = element('account-name', account, 'span');
-    this.accountName.textContent = nickname;
     this.gold = element('account-gold', account, 'span');
     this.online = element('account-online', account, 'span');
     this.online.hidden = true;
-    const signOut = element('account-signout', account, 'button') as HTMLButtonElement;
+    const more = element('account-more', account);
+    this.accountName = element('account-name', more, 'span');
+    this.accountName.textContent = nickname;
+    accountMenu(account, more);
+    const signOut = element('account-signout', more, 'button') as HTMLButtonElement;
     signOut.type = 'button';
     signOut.textContent = '로그아웃';
     signOut.addEventListener('click', onSignOut);
@@ -232,18 +243,24 @@ export class Hud {
     // 열린 안내 오른쪽 위의 접기 버튼(2026-11-16 창 접기, ui-minimize.md). H와 같은 일을 한다.
     help.classList.add('foldable');
     foldButton(help, () => this.toggleHelp());
-    // 닫아 두면 다시 여는 키만 작게 보인다.
-    this.helpClosed = element('help help-closed', this.topLeft);
-    element('help-label', this.helpClosed, 'span').textContent = '조작 안내';
-    element('help-key', element('help-keys', this.helpClosed, 'span'), 'kbd').textContent = 'H';
+    // 닫아 두면 화면 표시 단추 옆의 '?' 하나만 남는다.
+    this.helpClosed = element('help-open', this.topLeft, 'button') as HTMLButtonElement;
+    this.helpClosed.type = 'button';
+    this.helpClosed.tabIndex = -1;
+    this.helpClosed.textContent = '?';
+    this.helpClosed.title = '조작 안내 (H)';
+    this.helpClosed.setAttribute('aria-label', '조작 안내');
+    this.helpClosed.addEventListener('pointerdown', (e) => e.preventDefault());
     this.helpClosed.addEventListener('click', () => this.toggleHelp());
-    let closed = false;
+    // 처음 온 사람에게 한 번만 열린다(2026-12-28). 연 것을 바로 남겨 다음부터는 닫힌 채로 시작한다.
+    let first = false;
     try {
-      closed = localStorage.getItem(HELP_CLOSED_KEY) === '1';
+      first = localStorage.getItem(HELP_CLOSED_KEY) === null;
+      if (first) localStorage.setItem(HELP_CLOSED_KEY, '1');
     } catch {
-      // 저장소를 못 쓰면 늘 열린 채로 시작한다.
+      // 저장소를 못 쓰면 닫힌 채로 시작한다.
     }
-    this.showHelp(!closed);
+    this.showHelp(first);
 
     this.panel = element('panel', root);
     this.panel.hidden = true;
@@ -392,12 +409,25 @@ export class Hud {
   }
 
   setHp(hp: number, max: number) {
+    if (hp < this.status.hp) this.onBarUse?.();
     this.status.hp = hp;
     this.status.maxHp = max;
     this.refreshInfo();
     if (this.run) return;
     this.hpFill.style.width = `${Math.min(hp / max, 1) * 100}%`;
-    this.hpText.textContent = `HP ${hp} / ${max}`;
+    this.writeHp(formatNumber(hp), formatNumber(max));
+  }
+
+  /** 숫자가 길면 한 줄의 글씨를 줄이고, 일곱 자리부터는 현재와 최대를 두 줄로 나눈다. */
+  private writeHp(hp: string, max = '') {
+    const pair = max.length > 7;
+    const line = hp ? `HP ${hp}` : '';
+    const text = max ? line + (pair ? '\n/ ' : ' / ') + max : line;
+    const length = pair ? Math.max(line.length, max.length + 2) : text.length;
+    const size = length > 21 ? 9 : length > 18 ? 10 : 11;
+    this.hpText.parentElement!.classList.toggle('hp-pair', pair);
+    this.hpText.style.font = pair || length > 16 ? `700 ${size}px/${pair ? 11 : 12}px 'Malgun Gothic', sans-serif` : '';
+    this.hpText.textContent = text;
   }
 
   /**
@@ -418,7 +448,7 @@ export class Hud {
     this.expCount?.finish();
     this.expCount = null;
     // 같은 레벨에서 경험치가 늘면(일·노동) EXP 글도 450ms 동안 오른다(PM 2026-11-18 "마을 일·노동으로 얻는 골드·경험치에도 같은 오르기").
-    this.expText.style.fontSize = expFontSize(expText(BigInt(exp)));
+    this.expText.style.font = expFont(expText(BigInt(exp)));
     if (grew) this.expCount = countUp([{ el: this.expText, from: BigInt(fromExp), to: BigInt(exp), fmt: expText }], COUNT.gold);
     else this.expText.textContent = expText(BigInt(exp));
     return this.showBar('town', level, Math.min(exp / need, 1), leveled, options);
@@ -453,15 +483,15 @@ export class Hud {
       this.labelFor('none');
       this.bar.set(0);
       this.expText.textContent = '';
-      this.expText.style.fontSize = '';
+      this.expText.style.font = '';
       this.hpFill.style.width = '0%';
-      this.hpText.textContent = '';
+      this.writeHp('');
       return false;
     }
     this.expText.textContent = `EXP ${run.exp} / ${run.need}`;
-    this.expText.style.fontSize = expFontSize(this.expText.textContent);
+    this.expText.style.font = expFont(this.expText.textContent);
     this.hpFill.style.width = '100%';
-    this.hpText.textContent = `HP ${run.hp}`;
+    this.writeHp(run.hp);
     let level = 1n;
     try {
       level = BigInt(run.level);
@@ -492,7 +522,7 @@ export class Hud {
     this.shownBar = { level, ratio };
     this.bar.finish();
     this.labelFor(mode);
-    this.levelText.style.fontSize = levelFontSize(formatNumber(level));
+    this.levelText.style.font = levelFont(formatNumber(level));
     if (leveled && before && level > before.level) {
       this.bar.play(before.level, level, before.ratio, ratio, { label: this.levelNum, fmt: formatNumber }, options);
       return true;
@@ -506,7 +536,7 @@ export class Hud {
   private labelFor(mode: 'town' | 'run' | 'none') {
     if (this.labelMode === mode) return;
     this.labelMode = mode;
-    this.levelText.style.fontSize = '';
+    this.levelText.style.font = '';
     this.levelText.replaceChildren();
     this.levelText.classList.toggle('empty', mode === 'none');
     if (mode !== 'town') {
@@ -688,15 +718,9 @@ export class Hud {
     this.bagButton.classList.remove('chosen');
   }
 
-  /** H: 왼쪽 위 조작 안내를 열고 닫는다. 닫은 상태는 이 브라우저에 남긴다. */
+  /** H: 왼쪽 위 조작 안내를 열고 닫는다. */
   toggleHelp() {
-    const open = this.help.hidden === true;
-    this.showHelp(open);
-    try {
-      localStorage.setItem(HELP_CLOSED_KEY, open ? '0' : '1');
-    } catch {
-      // 저장하지 못해도 지금 화면에서는 바뀐다.
-    }
+    this.showHelp(this.help.hidden === true);
   }
 
   private showHelp(open: boolean) {
@@ -756,6 +780,7 @@ export class Hud {
 
   private moveDragIcon(e: PointerEvent) {
     if (this.drag === null) return;
+    this.onBarKeep?.();
     this.dragIcon.style.left = `${e.clientX}px`;
     this.dragIcon.style.top = `${e.clientY}px`;
   }
@@ -829,6 +854,7 @@ export class Hud {
       return;
     }
     for (const id of kinds ? this.inventory.furnitureOf(this.kind) : this.inventory.catalog(this.tab)) {
+      if (isSeed(id) && isRegionCrop(cropOfSeed(id)) && !this.seedCount(id)) continue;
       const cell = element('slot', this.bag);
       cell.dataset.item = id;
       cell.title = this.inventory.nameOf(id);
@@ -849,6 +875,10 @@ export class Hud {
   }
 
   private render() {
+    if (this.inventory.selected !== this.shownSelected) {
+      if (this.shownSelected >= 0) this.onBarUse?.();
+      this.shownSelected = this.inventory.selected;
+    }
     this.bagButton.classList.toggle('chosen', this.isOpen);
     for (const [id, button] of this.viewButtons) button.classList.toggle('chosen', id === this.view);
     this.infoPane.hidden = this.view !== 'info';
@@ -905,18 +935,43 @@ export class Hud {
   }
 }
 
+/** 메뉴 단추의 막대 셋(칸 하나가 2px) */
+const MENU_ICON = ['########', '........', '........', '########', '........', '........', '########'];
+
+/** 계정 줄의 메뉴 단추: 닉네임, 도감, 우편함, 소리, 로그아웃이 든 판을 여닫는다. 판 밖을 누르면 닫힌다. */
+function accountMenu(account: HTMLElement, more: HTMLElement) {
+  const button = element('account-menu', account, 'button') as HTMLButtonElement;
+  button.type = 'button';
+  button.tabIndex = -1;
+  button.setAttribute('aria-label', '메뉴');
+  button.innerHTML = pixelIcon(MENU_ICON);
+  const set = (open: boolean) => {
+    more.classList.toggle('open', open);
+    button.classList.toggle('chosen', open);
+  };
+  button.addEventListener('pointerdown', (e) => e.preventDefault());
+  button.addEventListener('click', () => set(!more.classList.contains('open')));
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (more.classList.contains('open') && e.target instanceof Node && !account.contains(e.target)) set(false);
+    },
+    { capture: true },
+  );
+}
+
 /**
  * 정보 칸(190px)의 EXP 글과 레벨 글은 숫자를 줄여 쓰지 않아(2026-11-18 사용자 "Lv. 15,000 이렇게 표기로") 모험 레벨 B안(2026-11-21, 판 레벨 120억대)에서
  * 한 줄을 넘는다. 글자 수로 글씨를 줄여 한 줄에 넣는다(제가 정한 것). 글이 바뀔 때만 부른다.
- * - EXP: 12px에서 8px까지. tabular-nums 굵은 12px 글에서 잰 한 글자 폭 약 0.52em로, 막대 안 186px에 들어가는 크기(37자 9px, 41자 8px).
- * - 레벨: CSS 19px 그대로 11자(999,999,999)까지, 13자 17px, 15자 15px, 그보다 길면 14px("모험" 표와 "Lv. "를 더해 190px 안).
+ * - EXP: 도트 글꼴 12px로 EXP_DOTS자까지. 그보다 길면 도트를 줄일 수 없어 맑은 고딕 8~11px로 바꾼다(37자 9px, 41자 8px).
+ * - 레벨: 본문 크기로 15자까지, 그보다 길면 작은 글("모험" 표와 "Lv. "를 더해 190px 안).
  */
 const EXP_FIT = 354;
-function expFontSize(text: string) {
-  const size = Math.max(8, Math.min(12, Math.floor(EXP_FIT / Math.max(1, text.length))));
-  return size === 12 ? '' : `${size}px`;
+const EXP_DOTS = 24;
+function expFont(text: string) {
+  if (text.length <= EXP_DOTS) return '';
+  return `700 ${Math.max(8, Math.min(11, Math.floor(EXP_FIT / text.length)))}px/12px 'Malgun Gothic', sans-serif`;
 }
-function levelFontSize(num: string) {
-  const n = num.length;
-  return n <= 11 ? '' : n <= 13 ? '17px' : n <= 15 ? '15px' : '14px';
+function levelFont(num: string) {
+  return num.length <= 15 ? '' : 'var(--t-small)';
 }

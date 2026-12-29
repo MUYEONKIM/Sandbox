@@ -1,4 +1,5 @@
 import { maxAffinity, setAffinityScale } from '../game/affinityScale';
+import { refreshGoods } from './goods';
 import { supabase } from './supabase';
 
 /**
@@ -52,7 +53,7 @@ export function kstDay(ms: number) {
 /** 선물 묶음 하나(서버 content_gift_bundles의 켜진 줄, 2026-12-18 SQL 20261218000000_npc_gift.sql) */
 export interface GiftBundle {
   id: string;
-  kind: 'stash' | 'crop' | 'potion' | 'treat' | 'souvenir' | 'food';
+  kind: 'stash' | 'crop' | 'potion' | 'treat' | 'souvenir' | 'food' | 'goods';
   item: string;
   count: number;
 }
@@ -80,7 +81,7 @@ export interface GiftResult {
 /** npc_gift가 거절한 까닭(서버 오류 글). 그 밖(끊김 등)은 'failed' */
 export type GiftError = 'limit' | 'not enough' | 'not here' | 'off' | 'failed';
 
-const GIFT_KINDS: readonly GiftBundle['kind'][] = ['stash', 'crop', 'potion', 'treat', 'souvenir', 'food'];
+const GIFT_KINDS: readonly GiftBundle['kind'][] = ['stash', 'crop', 'potion', 'treat', 'souvenir', 'food', 'goods'];
 
 function parseMenu(data: unknown): GiftMenu | null {
   if (!data || typeof data !== 'object') return null;
@@ -119,6 +120,7 @@ export class NpcAffinity {
     this.menuLoading = (async () => {
       const { data, error } = await supabase.rpc('npc_gift_menu');
       if (!error) this.giftMenu = parseMenu(data);
+      if (this.giftMenu?.bundles.some((b) => b.kind === 'goods')) await refreshGoods();
     })().finally(() => {
       this.menuLoading = null;
     });
@@ -145,6 +147,11 @@ export class NpcAffinity {
       this.loading = null;
     });
     return this.loading;
+  }
+
+  /** 이야기해 본 사람이 있나(받기 전에는 false) */
+  get metAnyone() {
+    return this.rows.size > 0;
   }
 
   /** 서버 시각(ms). 받기 전에는 기기 시각 + fallback */

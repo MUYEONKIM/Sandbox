@@ -3,6 +3,7 @@ import { ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZo
 import type { BlockId } from '../blocks';
 import type { Area, MapId, Portal } from './maps';
 import { ROOM_SETS } from './rooms';
+import { barnNow } from './rooms/barn';
 
 /**
  * 자료로 더하는 건물 안 방(2026-12-24 건물 틀). 방 하나가 맵 하나이고, 건물 한 채의 방들을 파일 하나(rooms/<건물>.ts)에 적어 rooms/index.ts에 한 줄 넣는다.
@@ -15,8 +16,8 @@ import { ROOM_SETS } from './rooms';
  * 방이 늘어도 처음 접속 때 읽는 것은 이 글자 자료뿐이다. 소품 그림(city/로 시작하는 이름)은 그 방에 들어갈 때 읽는다(roomSprites).
  */
 
-/** 바깥으로 나가는 문 그림(doors/exit-doors의 줄): 나무 두 짝, 흰 유리, 가게 유리, 쇠, 관청, 헛간 */
-const EXIT_ROWS = { wood: 648, glass: 486, shop: 0, iron: 81, office: 162, barn: 243 } as const;
+/** 바깥으로 나가는 문 그림(doors/exit-doors의 줄): 나무 두 짝, 흰 유리, 가게 유리, 쇠, 관청, 헛간, 축사의 널문 */
+const EXIT_ROWS = { wood: 648, glass: 486, shop: 0, iron: 81, office: 162, barn: 243, plank: 729 } as const;
 /** 나가는 문 그림 한 장의 높이(tower.ts EXIT_DOOR_FRAME.h) */
 const EXIT_H = 81;
 
@@ -80,6 +81,9 @@ export function isCityRoom(id: unknown): id is CityRoomId {
   return typeof id === 'string' && Object.hasOwn(CITY_ROOMS, id);
 }
 
+/** 방의 지금 자료. 축사는 넓힌 정도에 따라 다르다(rooms/barn.ts). */
+const roomNow = (id: CityRoomId): RoomDef => barnNow(id) ?? CITY_ROOMS[id];
+
 const at = (x: number, y: number) => ({ x: ROOM_AT + x, y: ROOM_AT + y });
 
 export function roomArea({ size: [w, d] }: RoomDef): Area {
@@ -88,7 +92,7 @@ export function roomArea({ size: [w, d] }: RoomDef): Area {
 
 /** 방의 겉모습: 겉모습 자료에 그 방의 구역 바닥과 벽 장식을 얹는다. */
 export function roomLook(id: CityRoomId): RoomLook {
-  const { look, zones, walls, closed, windowRow } = CITY_ROOMS[id];
+  const { look, zones, walls, closed, windowRow } = roomNow(id);
   const style: RoomLook = ROOM_LOOKS[look];
   if (closed && style.formation) return { ...style, zones, decor: walls, margins: closed };
   return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls, windowRow } : ROOM_LOOKS[look];
@@ -108,7 +112,7 @@ export function roomReserved(id: unknown): { x: number; y: number }[] {
 /** 그림 없이 막는 칸들(맵 안 좌표) */
 export function roomClosed(id: unknown): { x: number; y: number }[] {
   if (!isCityRoom(id)) return [];
-  return (CITY_ROOMS[id].closed ?? []).flatMap(([x0, y0, x1, y1]) => {
+  return (roomNow(id).closed ?? []).flatMap(([x0, y0, x1, y1]) => {
     const cells = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells.push(at(x, y));
     return cells;
@@ -117,7 +121,7 @@ export function roomClosed(id: unknown): { x: number; y: number }[] {
 
 /** 밖이 보이는 방들(통유리 벽이거나 벽 장식에 창·아치가 있음): 밤낮이 바뀌면 방 그림을 다시 굽는다. */
 export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter(
-  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji'),
+  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji' || kind === 'pane'),
 );
 
 /** 엘리베이터 포탈이 여는 창 이름(maps.ts Portal.to) */
@@ -170,7 +174,7 @@ export function roomBackDoors(id: CityRoomId) {
 
 export function roomProps(id: unknown): { sprite: SpriteName; x: number; y: number; w: number; d: number }[] {
   if (!isCityRoom(id)) return [];
-  return (CITY_ROOMS[id].props ?? []).map(([sprite, x, y, w, d]) => ({ sprite, ...at(x, y), w, d }));
+  return (roomNow(id).props ?? []).map(([sprite, x, y, w, d]) => ({ sprite, ...at(x, y), w, d }));
 }
 
 export function roomBoards(id: unknown): { x: number; y: number; name: string; map: string; ride: string }[] {
@@ -191,7 +195,7 @@ export function roomFlights(id: CityRoomId): { area: Area; up: 'x-' | 'y-' | 'y+
 export function roomSprites(id: unknown): SpriteName[] {
   const names = new Set(roomProps(id).map((p) => p.sprite));
   if (isCityRoom(id)) {
-    const room = CITY_ROOMS[id];
+    const room = roomNow(id);
     if (room.walls?.some(([, kind]) => kind === 'dragon')) names.add('city/lm-dragon');
     if (room.windowRow !== undefined) names.add('city/lm-views');
     if (room.look === 'cabin') names.add('city/lm-hull');
@@ -200,7 +204,7 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
   }
   if (names.has('land/st-orrery-base')) names.add('land/st-orrery-rings');
-  return [...names].filter((name) => /^(city|kroom|shoproom|land|ruin)\//.test(name));
+  return [...names].filter((name) => /^(city|kroom|shoproom|ranch|land|ruin)\//.test(name));
 }
 
 /** 이 방 엘리베이터가 서는 방들(자료에 적은 차례)과 그 방에서 내려 서는 칸. 엘리베이터가 없는 방이면 빈 배열 */
@@ -245,7 +249,7 @@ export function checkCityRooms(isMap: (id: string) => boolean, doorsInto: (map: 
     }
     if (room.out) {
       if (!isMap(room.out.to)) say(`나가는 맵 ${room.out.to}가 없습니다.`);
-      else if (!doorsInto(room.out.to, id)) say(`${room.out.to}에 이 방으로 들어오는 건물 문이 없습니다.`);
+      else if (!barnNow(id) && !doorsInto(room.out.to, id)) say(`${room.out.to}에 이 방으로 들어오는 건물 문이 없습니다.`);
       for (const k of [-1, 0, 1]) open(w - 1, room.out.at + k, '나가는 문 앞');
     }
     for (const door of room.doors ?? []) {

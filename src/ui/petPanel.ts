@@ -16,7 +16,7 @@ import { PET_HELP_INTRO } from './helpText';
  * 펫 상태 창(오른쪽 아래, 디자인 세션 12 시안 pets.md 8-5·9-3·9-5, 규칙 pet-care-1127.md 3·4·8·9장).
  * 얼굴·이름(누르면 이름 바꾸기)·친밀도 하트·단계 숫자·기회 발바닥·막대 넷·돌보기 넷·마지막 말·말 칸.
  * 접으면 얼굴·이름·단계와 친밀도·작은 막대 셋(배부름·기운·함께함, 2026-11-28 코드 묶음 7-1). 잃은 뒤에는 빈 방석과 [입양하기].
- * 얼굴은 부드러운 그림(⑦), 처음 모양은 PC 펼침·휴대폰 접음(⑧) — 2026-11-28 사용자 결정.
+ * 얼굴은 부드러운 그림(⑦), 처음 모양은 접힘(PC도 2026-12-28부터, 평소에는 얼굴만).
  * DOM은 값이 바뀔 때만 고친다(put이 앞 값과 견줌). 매 프레임 하는 일은 없다.
  */
 export interface PetFoodRow {
@@ -53,7 +53,6 @@ export interface PetPanelHost {
 }
 
 const FOLD_KEY = 'pet-folded';
-const PHONE_QUERY = '(max-width: 620px)';
 const BIG_MS = 2000;
 const LAST_FOOD_KEY = 'pet-last-food';
 const ACTS = [
@@ -125,7 +124,7 @@ function readFolded() {
   } catch {
     // 저장소를 못 쓰면 기본값
   }
-  return matchMedia(PHONE_QUERY).matches;
+  return true;
 }
 
 export class PetPanel {
@@ -231,17 +230,13 @@ export class PetPanel {
     this.food.hidden = true;
 
     // ── 접은 칸(2026-11-28 사용자 "+ 버튼과 함께 내 펫의 사진, 친밀도, 펫 상태 간략히"): 얼굴 · 이름과 단계·친밀도 · 작은 막대 셋 ──
-    // 얼굴을 누르면 쓰다듬기, 그 밖을 누르면 펼친다.
+    // 평소에는 얼굴만 보이고(2026-12-28) 누르면 펼친다. 쓰다듬기는 펼친 창의 얼굴이나 맵 위 펫으로 한다.
     this.chip = element('pet-skin pet-chip', root);
     const chipFold = foldButton(this.chip, () => this.setFolded(false));
     showFoldButton(chipFold, true);
     this.helpButton(this.chip);
     this.chip.addEventListener('click', () => this.setFolded(false));
     this.chipFace = petFace(this.chip, 44);
-    this.chipFace.addEventListener('click', (e) => {
-      e.stopPropagation();
-      void this.doAct('pat');
-    });
     const col = element('pet-chip-col', this.chip);
     this.chipName = element('pet-chip-name', col);
     const chipBars = element('pet-chip-bars', col);
@@ -566,29 +561,35 @@ export class PetPanel {
     button.addEventListener('click', (e) => {
       // 접은 칸은 누르면 펼쳐지므로 그쪽으로 넘기지 않는다.
       e.stopPropagation();
-      if (this.help.hidden) this.openHelp(parent);
+      if (this.help.hidden) this.openHelp();
       else this.closeHelp();
     });
     this.helpButtons.push(button);
   }
 
-  private openHelp(panel: HTMLElement) {
+  private openHelp() {
     this.closeFood();
     closeContentHelp(true);
+    this.help.hidden = false;
+    this.placeHelp();
+    window.addEventListener('resize', this.placeHelp);
+    sound.play('ui_open');
+  }
+
+  private readonly placeHelp = () => {
     const hud = this.root.getBoundingClientRect();
-    const at = panel.getBoundingClientRect();
+    const at = (this.folded ? this.chip : this.box).getBoundingClientRect();
     this.help.style.right = `${Math.max(8, hud.right - at.right)}px`;
     this.help.style.maxHeight = `${hud.height - 16}px`;
-    this.help.hidden = false;
     // 창 위로 단추 높이만큼 띄운다. 위가 모자라면(휴대폰) 화면 안에 다 들어오게 펫 창 위에 겹쳐 둔다.
     const above = hud.bottom - at.top + 10;
     const fits = above + this.help.offsetHeight <= hud.height - 8;
     this.help.style.bottom = `${fits ? above : Math.max(8, hud.height - 8 - this.help.offsetHeight)}px`;
-    sound.play('ui_open');
-  }
+  };
 
   private closeHelp() {
     if (this.help.hidden) return;
+    window.removeEventListener('resize', this.placeHelp);
     this.help.hidden = true;
     sound.play('ui_close');
   }

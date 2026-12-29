@@ -1,4 +1,5 @@
 import type { LeafTone } from '../art/mapleLeaf';
+import type { Rug } from '../art/rugs';
 import type { SpriteName } from '../art/sprites';
 import { hash2 } from '../art/pixels';
 import type { StormWall } from './cliffWall';
@@ -30,6 +31,87 @@ export interface OutlandNeighbor {
 
 /** 넓은 물: 호수(가운데 칸과 반지름), 바다(그쪽 변 너머 at줄부터 그림 끝까지. reach를 적으면 맵 테두리를 따라 도는 물은 그 줄에서 이만큼 안쪽까지만) */
 export type OutlandWater = { lake: readonly [x: number, y: number]; r: number } | { sea: OutlandSide; at: number; reach?: number };
+
+/** 동굴 벽 하나: 방의 side 쪽 변(칸 금 at)을 따라 from에서 to까지 선다. high는 높이(px), marks는 벽화 [그림, 변을 따라 잰 자리(칸), 밑에서 높이(px), 뒤집기] */
+export interface CaveWall {
+  side: OutlandSide;
+  at: number;
+  from: number;
+  to: number;
+  high: number;
+  marks: readonly (readonly [name: SpriteName, t: number, z: number, flip?: 1])[];
+}
+
+/** 별 대신 검은 지하 강이다(art/stillCave.ts). far는 강 건너 먼 돌기둥 [칸 x, 칸 y, 모습](0 등잔 없음, 1 등잔 있음, 2 가는 기둥과 등잔) */
+export interface CaveWater {
+  walls: readonly CaveWall[];
+  far: readonly (readonly [x: number, y: number, kind: 0 | 1 | 2])[];
+  /** 강 위의 어둠에 빛벌레의 가는 실이 드문드문 드리운다 */
+  worms?: true;
+}
+
+/**
+ * 물 대신 옛 성 안의 방이다(art/stillHall.ts). rooms는 방의 칸 사각형 [x0, y0, x1, y1](끝 금까지, 여럿이면 이어 붙임), round는 둥근 방 [가운데 x, y, 반지름]이다.
+ * marks는 벽에 붙는 것 [변, 정면 그림, 변을 따라 잰 자리(칸, 둥근 방은 도), 밑에서 높이(px), 튀어나온 두께(px)]. 이름에 -door가 든 그림의 뚫린 자리에는 복도가, 나머지에는 비 오는 밤이 보인다.
+ * lamps는 매단 샹들리에 [그림, 칸 x, 칸 y, 바닥에서 높이(px)], beam은 천장이 낮아 벽이 들보로 끝나는 방이다(적지 않으면 벽 위가 어둠에 묻힌다).
+ */
+export interface CastleHall {
+  rooms: readonly (readonly [x0: number, y0: number, x1: number, y1: number])[];
+  round?: readonly [x: number, y: number, r: number];
+  high: number;
+  cover: 'damask' | 'green' | 'oak' | 'marble' | 'stone' | 'cellar';
+  beam?: true;
+  marks: readonly (readonly [side: OutlandSide | 'round', name: SpriteName, t: number, z?: number, deep?: number])[];
+  lamps?: readonly (readonly [name: SpriteName, x: number, y: number, z: number])[];
+}
+
+/** 담 하나: 마당의 side 쪽 변(칸 금 at)을 따라 from에서 to까지. high는 높이(px), marks는 담에 붙는 것 [모습, 변을 따라 잰 자리(칸)](art/hellCity.ts) */
+export interface CityWall {
+  side: OutlandSide;
+  at: number;
+  from: number;
+  to: number;
+  high: number;
+  /** 붙는 것, 벽을 따라 놓인 자리(칸), 바닥에서 올린 높이(px) */
+  marks: readonly (readonly [kind: 'gate' | 'ajar' | 'great' | 'bars' | 'shelf' | 'stack' | 'lamp', t: number, up?: number])[];
+}
+
+/** 별 대신 붉은 안개가 찬 틈과 그 밑의 지붕들이다(art/hellCity.ts). ways는 맵 밖으로 이어지는 길의 끝 [칸 네모 x0, y0, x1, y1, 나가는 쪽], chains는 하늘에서 드리운 사슬의 칸(맵 밖이어도 됨, game/hellAir.ts) */
+export interface CityYard {
+  walls: readonly CityWall[];
+  ways: readonly (readonly [x0: number, y0: number, x1: number, y1: number, side: OutlandSide])[];
+  chains: readonly (readonly [x: number, y: number])[];
+  /** 밑이 홍예로 뚫린 돌다리다 */
+  bridge?: true;
+}
+
+/** 별 대신 검은 껍질이 덮인 용암이다(art/ashField.ts, 움직임은 game/ashAir.ts) */
+export interface AshGround {
+  /** 바닥에서 용암까지 내려간 만큼(px) */
+  deep: number;
+  /** 높은 돌기둥이 모여 선 자리 [칸 x, 칸 y, 반지름, 높이(px)](맵 밖이어도 됨). 걷는 땅을 가리는 방향에서는 저절로 낮아진다 */
+  peaks?: readonly (readonly [x: number, y: number, r: number, high: number])[];
+  /** 둘레가 트인 용암 호수다: 솟은 섬이 없고 바닥 끝의 계단이 좁다 */
+  lake?: true;
+  /** 뜨거운 용암 줄기마다 지나는 점들(칸) */
+  streams?: readonly (readonly (readonly [x: number, y: number])[])[];
+  /** 큰 바위 지붕 밑의 칸 네모. 이 위에는 재가 내리지 않고, 둘레의 높은 기둥은 위쪽이 어둠에 묻힌다 */
+  roof?: readonly [x0: number, y0: number, x1: number, y1: number];
+  /** 바닥을 기는 덩굴 줄기마다 지나는 칸들(차례대로) */
+  vines?: readonly (readonly (readonly [x: number, y: number])[])[];
+}
+
+/** 굴벽 하나: 방의 side 쪽 변(칸 금 at)을 따라 from에서 to까지 선다. high는 높이(px), gold는 벽에 기대어 쌓인 금화 언덕 [변을 따라 잰 가운데(칸), 반너비(칸), 높이(px), 한쪽으로 흘러내린 정도(-1~1)] */
+export type IceWall = Omit<CaveWall, 'marks'> & { gold?: readonly (readonly [t: number, half: number, high: number, lean?: number])[] };
+
+/** 별 대신 찬 안개가 고인 깊은 얼음 틈이다(art/iceDen.ts, 움직임은 game/denAir.ts) */
+export interface IceDen {
+  walls: readonly IceWall[];
+  /** 김이 느리게 오르는 칸들 */
+  steam?: readonly (readonly [x: number, y: number])[];
+  /** 위가 뚫려 눈이 드문드문 내리는 자리 [칸 x, 칸 y, 반지름] */
+  open?: readonly [x: number, y: number, r: number];
+}
 
 export interface Outland {
   /** 멀리 흐려지는 안개. 그림 밖(카메라 바탕)도 이 색이다. */
@@ -71,7 +153,14 @@ export interface Outland {
    * sky와 함께 쓴다. 구름 대신 거울처럼 잔잔한 검은 물이 0단 높이로 깔리고 별과 바닥판과 물건이 비친다(art/stillSea.ts, 겉모습은 slab).
    * eclipse는 물에 비친 개기일식의 가운데 칸과 반지름(칸), thick은 별이 더 촘촘히 비친 물이다.
    */
-  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true };
+  still?: { eclipse?: readonly [x: number, y: number, r: number]; thick?: true; cave?: CaveWater; city?: CityYard; ash?: AshGround; hall?: CastleHall; den?: IceDen };
+  /** sky와 함께 쓴다. 구름 대신 물속 골짜기가 층층이 꺼져 내려간다(art/abyssDeep.ts, 겉모습은 slab). ruins는 턱에 서는 물건들(그림, 칸의 너비와 깊이, 나오는 비율), steep은 턱 없이 바로 꺼지는 쪽 */
+  deep?: { ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; steep?: OutlandSide; /** 옥빛이 희미하게 새는 검은 구덩이 [칸 x, 칸 y, 반지름] */ pit?: readonly [x: number, y: number, r: number]; /** 공기가 찬 자리 [칸 x, 칸 y, 반지름]: 둘레에 옅은 테가 보인다(game/abyssSea.ts) */ air?: readonly [x: number, y: number, r: number] };
+  /**
+   * sky와 함께 쓴다. 구름 대신 달밤의 모래밭이다: 모래가 비탈로 흘러내려 달안개에 잠긴다(art/duneSea.ts, 겉모습은 melt). hills는 맵 밖에 솟은 언덕 [칸 x, 칸 y, 반지름, 높이 px],
+   * ruins는 먼 모래에 묻힌 것들(deep과 같은 꼴), tent는 이 맵이 천막 안일 때의 벽이다(달그림자가 없다).
+   */
+  dune?: { hills?: readonly (readonly [x: number, y: number, r: number, tall: number])[]; ruins: readonly (readonly [sprite: SpriteName, w: number, d: number, share: number])[]; tent?: TentWall };
   /** 이 변 너머를 구름이 덮는다(2026-12-24 세계수 언덕: 하늘에서 내려오는 북쪽 턱). at줄부터 바깥으로 갈수록 빈틈이 없고, 그쪽 길 끝에서는 땅으로 길을 내지 않는다. */
   clouds?: { side: OutlandSide; at: number };
   /** 하늘 섬(sky)의 큰 폭포 밑 구름에 걸리는 무지개(2026-12-22 하늘 폭포): 폭포가 떨어지는 섬 끝 칸(그 칸의 남쪽 변), 그 칸의 단, 폭포가 보이는 보기(r) */
@@ -94,6 +183,8 @@ export interface Outland {
   stillWaters?: true;
   /** flat과 함께 쓴다. 바깥 땅을 네 칸 네모 단위로 높이고 넓은 물가는 높이지 않는다. 적지 않으면 대각으로 이어진 칸들이 곧은 기둥처럼 솟아 보일 수 있다(2026-12-27 늪의 작은 맵). */
   smooth?: true;
+  /** 들판 무늬 맵(art/fieldPattern.ts)에서 맵 밖으로 이어지는 길이 자연석이 아니라 흙길이다(2026-12-29 목장). */
+  dirtRoad?: true;
   /** 바깥 땅의 단과 숲이 놓이는 모양을 맵마다 다르게 하는 값(적지 않으면 0). 크기와 자료가 비슷한 작은 맵들이 같은 자리로 보이지 않게 한다(2026-12-27). */
   seed?: number;
   /**
@@ -105,6 +196,15 @@ export interface Outland {
   rifts?: readonly Rift[];
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
+}
+
+/** 천막의 네 변(칸 [x0, y0, x1, y1])과 드나드는 트인 변. 벽은 보는 방향에서 뒤에 오는 변만 높이 선다 */
+export interface TentWall {
+  box: readonly [x0: number, y0: number, x1: number, y1: number];
+  open: OutlandSide;
+  /** 트인 자리(그 변을 따라 잰 월드 칸의 처음과 끝) */
+  door: readonly [from: number, to: number];
+  rugs: readonly Rug[];
 }
 
 /** 틀에서 이만큼(칸) 더 나간 데까지 셈한다. 배율 1의 2560 × 1440 화면을 네 방향 모두 덮는다. */

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { fishIcon } from '../../art/fishArt';
-import { ensureSprites, type SpriteName } from '../../art/sprites';
+import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
 import { gridToWorld, depthOf, viewDir } from '../../iso';
 import { landmarkBook, landmarkVisit, type Visit } from '../../net/landmarkEvents';
 import { SOUVENIR_SHEET, souvenirFrame } from '../../souvenirDecor';
@@ -141,10 +141,10 @@ export class EventRoom {
       const name = ('npc/' + visit.visitor) as SpriteName;
       await ensureSprites([name]);
       if (this.stopped || revision !== this.revision) return;
-      const scene = this.host.scene, key = this.host.texture(name);
-      const sheet = scene.textures.get(key);
-      if (!sheet.has('visit')) sheet.add('visit',0,0,0,22,40);
-      this.visitor = scene.add.image(0,0,key,'visit').setOrigin(.5,.93);
+      const scene = this.host.scene;
+      // 같은 주민이 밖에서 움직일 때도 이 텍스처의 프레임을 쓴다.
+      if (!scene.textures.exists(name)) scene.textures.addSpriteSheet(name, sprite(name), { frameWidth: 22, frameHeight: 40 });
+      this.visitor = scene.add.image(0,0,name,0).setOrigin(.5,.93);
       this.relayout();
     }
   }

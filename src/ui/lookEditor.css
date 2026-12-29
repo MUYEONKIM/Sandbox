@@ -49,8 +49,8 @@
   height: 34px;
   min-width: 0;
   padding: 0 4px;
-  font: inherit;
-  font-size: 14px;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
@@ -77,7 +77,7 @@
   flex: none;
   width: 290px;
   min-height: 204px;
-  background: #2c2223;
+  background: var(--ink);
   border: 2px solid var(--slot-sunken);
 }
 
@@ -104,7 +104,7 @@
   flex: none;
   height: 2px;
   margin: 4px 0;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
 }
 
 /* 앞에서 가져오기는 판 아래 끝에 맞춘다. 앞 판에서는 자리를 둔 채 숨겨 탭을 바꿔도 단추가 움직이지 않는다. */
@@ -130,7 +130,7 @@
   justify-content: center;
   min-width: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 90%, #4a3a2c 0 30%, var(--panel-edge) 70%);
+  background: var(--wood-dark);
   border: 2px solid var(--slot-sunken);
 }
 
@@ -173,7 +173,7 @@
 }
 
 #hud .look-swatch.on {
-  border-color: #fff;
+  border-color: var(--paper-light);
   box-shadow: 0 0 0 2px var(--gold);
 }
 
@@ -190,8 +190,8 @@
   align-items: center;
   gap: 8px;
   color: var(--gold);
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 18px;
   white-space: nowrap;
 }
@@ -200,7 +200,7 @@
   content: '';
   flex: 1;
   height: 2px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
 }
 
 .look-heads,
@@ -242,8 +242,9 @@
 
 .look-status {
   min-height: 1.2em;
-  color: #ff9a8a;
-  font-size: 14px;
+  color: var(--coral);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: right;
 }
 
@@ -293,10 +294,6 @@
 @media (min-width: 601px) and (min-height: 500px) and (max-height: 740px) {
   .modal.look-editor {
     gap: 6px;
-  }
-
-  .modal.look-editor > .modal-title {
-    line-height: 1.2;
   }
 
   .look-work {

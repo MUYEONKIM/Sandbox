@@ -1,6 +1,10 @@
 import './heartScene.css';
 import { assetUrl } from '../assetUrl';
 import { XMAS } from '../game/xmasFlag';
+import { sceneArt } from '../game/sceneArt';
+import { runBack } from '../play/trip/runBack';
+import { tripShell } from '../play/trip/shell';
+import storyStyle from '../play/trip/story.css?inline';
 import type { HeartLine, HeartOption, HeartScene, HeartSlot } from '../net/heartScene';
 import { element } from './dom';
 import { Modal } from './modal';
@@ -21,6 +25,7 @@ import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen
  * 2026-12-25 여섯 명: farm, fishing, labor, cafe, campfire, hill, market-lane, river-dusk, fair-night
  */
 const HAVE = new Set([
+  'between-fog', 'between-starfall', 'between-harbor', 'between-darktown',
   'town-day', 'town-day-snow', 'town-night', 'town-night-snow', 'shop', 'hill', 'hill-snow',
   'lake-night', 'lake-night-snow', 'kitchen', 'cafe-evening', 'smithy', 'cape-morning',
   'farm', 'farm-snow', 'fishing', 'fishing-snow', 'labor', 'cafe', 'campfire', 'market-lane', 'river-dusk', 'fair-night',
@@ -40,6 +45,17 @@ const SNOW_TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 122 60 / 
 
 /** 그 이름의 배경 그림 주소와 덮을 색. 쓸 그림이 없으면 null */
 export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tint?: string } | null {
+  if (sceneArt.has(`talk-bg/${name}`) && !HAVE.has(name)) return { url: assetUrl(`sprites/talk-bg/${name}.webp`) };
+  const place = /^(land|camp)-([a-z]+)$/.exec(name);
+  if (place) {
+    const camp = place[1] === 'camp', region = place[2];
+    const exact = `bg-${camp ? 'camp-' : ''}${region}`;
+    const near: Record<string, string> = { star: 'bg-night', abyss: 'bg-night', cave: 'bg-crag', bone: 'bg-dusk', dragon: 'bg-cloud', volcano: 'bg-cragtop', hell: 'bg-dusk', castle: 'bg-night' };
+    const fallback = camp ? 'bg-camp' : near[region];
+    const file = [exact, fallback, runBack(region, { kind: camp ? 'rest' : 'fight' })].find((key) => sceneArt.has(`trip/${key}`));
+    if (file) return { url: assetUrl(`sprites/trip/${file}.webp`) };
+  }
+  if (name === 'town-dark') name = 'town-night';
   for (const base of [name, INSTEAD[name]]) {
     if (!base) continue;
     const snow = XMAS && HAVE.has(`${base}-snow`);
@@ -58,9 +74,49 @@ const TITLE_MS = 2200;
 /** 대본이 돌고 도는 것을 막는 걸음 수 */
 const STEP_MAX = 2000;
 
+function companionText(line: HeartLine, who: string) {
+  const tone = ['smith', 'doctor', 'labor', 'resident_04', 'resident_10', 'duneguide'].includes(who)
+    ? '합쇼' : ['cavepainter', 'eggkeeper'].includes(who) ? '반말' : '해요';
+  return line.사람별?.[who] ?? line.말투별?.[tone] ?? line.글;
+}
+
 const sleep = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
 
+/** 평소 대화창의 입력 줄을 선택지 자리에 놓는다. 빈 이름도 한 가지 대답이다. */
+function chooseName(screen: VnScreen, place: () => void) {
+  return new Promise<string>((done) => {
+    const list = element('vn-choice-list hs-name', screen.choices);
+    const row = element('vn-say', list, 'form') as HTMLFormElement;
+    const input = element('vn-say-input', row, 'input') as HTMLInputElement;
+    input.autocomplete = 'off';
+    input.maxLength = 12;
+    input.placeholder = '이름지기';
+    input.setAttribute('aria-label', '이름지기의 이름');
+    const button = element('vn-say-send', row, 'button') as HTMLButtonElement;
+    button.type = 'submit';
+    button.textContent = '부르기';
+    row.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = input.value.trim();
+      if (name && ([...name].length < 2 || /\p{Cc}/u.test(name))) {
+        input.setCustomValidity('이름은 두 글자에서 열두 글자까지 적어 주세요.');
+        input.reportValidity();
+        return;
+      }
+      list.remove();
+      screen.focus();
+      place();
+      done(name);
+    });
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    input.focus({ preventScroll: true });
+    place();
+  });
+}
+
 export interface HeartPlayOptions {
+  /** 원정 이야기는 쉼터와 같은 말 칸과 불씨를 쓴다. */
+  camp?: boolean;
   /** 내 닉네임 */
   me: string;
   /** 장면의 때(배경 색) */
@@ -86,7 +142,9 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   });
   const memory: Record<string, string> = { ...scene.memory };
   const picks: Record<string, string> = {};
-  const text = (value: string) => value.replaceAll('{이름}', o.me);
+  const cast = { ...scene.cast };
+  let given = scene.call;
+  const text = (value: string) => value.replace(/\{이름(지기)?\}/g, (_, keeper) => keeper ? given || '이름지기' : o.me);
   const pair = (value: string) => {
     const at = value.indexOf('=');
     return at > 0 ? ([value.slice(0, at), value.slice(at + 1)] as const) : null;
@@ -115,10 +173,11 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   /** 말이나 지문 한 줄을 보이고 눌러 넘기기를 기다린다. 닫혔으면 false */
   const say = async (line: HeartLine) => {
     const aside = typeof line.지문 === 'string';
-    const value = aside ? line.지문 : line.글;
+    const companion = line.누가 === '동료' && scene.companion;
+    const value = aside ? line.지문 : companion ? companionText(line, companion) : line.글;
     if (typeof value !== 'string' || !value) return true;
     if (!aside) {
-      const who = line.누가 || scene.npc;
+      const who = companion || line.누가 || scene.npc;
       if (who !== speaker) {
         speaker = who;
         screen.setPortrait(o.portraitOf(who));
@@ -128,7 +187,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       screen.setMood(mood === 'fond' && !o.fond(speaker) ? 'smile' : mood);
     }
     screen.panel.classList.toggle('hs-aside', aside);
-    screen.put(aside ? '' : (scene.cast[speaker] ?? ''), text(value), false, 'replace');
+    screen.put(aside ? '' : (cast[speaker] ?? '???'), text(value), false, 'replace');
     await screen.read();
     if (!o.alive()) return false;
     await screen.next();
@@ -138,11 +197,12 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   const choose = (options: HeartOption[]) =>
     new Promise<HeartOption>((done) => {
       const list = document.createElement('div');
-      list.className = 'vn-choice-list';
+      list.className = o.camp ? 'vn-choice-list opts' : 'vn-choice-list';
       for (const option of options) {
-        const button = element('vn-choice', list, 'button') as HTMLButtonElement;
+        const button = element(o.camp ? 'vn-choice ember' : 'vn-choice', list, 'button') as HTMLButtonElement;
         button.type = 'button';
-        button.textContent = text(option.글);
+        if (o.camp) element('seed', button, 'i');
+        (o.camp ? element('', button, 'span') : button).textContent = text(option.글);
         button.addEventListener('click', () => {
           list.remove();
           done(option);
@@ -155,7 +215,19 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   let at = 0;
   for (let step = 0; at < script.length && step < STEP_MAX; step++) {
     const line = script[at++];
-    if (!line || typeof line !== 'object' || typeof line.여기 === 'string') continue;
+    if (!line || typeof line !== 'object' || typeof line.여기 === 'string' || !shown(line)) continue;
+    if (line.이름앎 && scene.reveal) {
+      cast[line.이름앎] = scene.reveal;
+      continue;
+    }
+    if (line.지어부르기 === 'namekeeper') {
+      given = await chooseName(screen, o.place);
+      if (!o.alive()) return null;
+      picks.이름지기 = given;
+      memory.지은이름 = given ? '있음' : '없음';
+      cast.namekeeper = given ? `이름지기 ${given}` : '이름지기';
+      continue;
+    }
     if (Array.isArray(line.고르기)) {
       const options = line.고르기.filter((option) => option && typeof option.글 === 'string' && shown(option));
       if (!options.length) continue;
@@ -184,7 +256,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       at = labels.get(line.다음) ?? script.length;
       continue;
     }
-    if (shown(line) && !(await say(line))) return null;
+    if (!(await say(line))) return null;
   }
   screen.panel.classList.remove('hs-aside');
   return picks;
@@ -204,35 +276,65 @@ export interface HeartReplayOptions extends Omit<HeartPlayOptions, 'alive' | 'pl
   slot: HeartSlot;
   /** 일러스트가 없을 때 세울 도트 그림 */
   dot?: VnDot | null;
+  backdrop?: string;
+  tint?: string;
   cover?: (on: boolean) => void;
-  closed?: () => void;
+  closed?: (picks: Record<string, string> | null) => void;
 }
 
-/** 도감 '추억'의 다시 보기: 화면을 따로 열어 장면을 보이고 끝나면 닫는다. 아무것도 적지 않는다 */
+/** 도감의 다시 보기와 원정 이야기. 대본 진행은 같고, 다 읽었을 때 고른 말만 돌려준다. */
 export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartReplayOptions) {
   const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const modal = new Modal(root, 'vn-talk hs-replay', scene.title);
-  const box = modal.box;
-  box.parentElement!.classList.add('vn-talk-layer');
+  let finished: Record<string, string> | null = null;
+  const shell = o.camp ? tripShell(root, scene.title, { cover: o.cover }) : null;
+  const modal = shell?.modal ?? new Modal(root, 'vn-talk hs-replay', scene.title);
+  let box = modal.box;
+  if (shell) {
+    // 안쪽만 쉼터로 하고 바깥의 기록·닫기는 원정의 붓 단추를 남긴다.
+    shell.root.host.classList.add('calm');
+    const style = document.createElement('style');
+    style.textContent = storyStyle;
+    const app = document.createElement('div');
+    app.id = 'app';
+    app.dataset.at = 'camp';
+    const main = element('', app, 'main');
+    main.id = 'screen';
+    box = element('talk one hs-replay', main, 'section');
+    shell.root.append(style, app);
+  } else box.parentElement!.classList.add('vn-talk-layer');
   const screen = createVnScreen(root, box, {
     dot: o.dot,
+    backdrop: o.backdrop,
+    tint: o.tint,
     portrait: o.portraitOf(scene.npc),
-    cover: o.cover,
+    ...(shell ? { camp: { logButton: shell.button('기록', '기록') } } : { cover: o.cover }),
     close: () => modal.close(),
     alive: () => modal.isOpen,
   });
-  const place = () => screen.place(null);
+  // 평소 대화처럼 휴대폰 자판이 올라온 동안 보이는 높이를 쓴다.
+  const view = scene.script.some((line) => line?.지어부르기) ? window.visualViewport : null;
+  const place = () => {
+    const keyboard = view && window.innerHeight - view.height * view.scale > 120 && box.querySelector('.hs-name input:focus');
+    screen.place(view && keyboard ? { top: view.offsetTop, height: view.height } : null);
+  };
   place();
   window.addEventListener('resize', place);
+  view?.addEventListener('resize', place);
+  view?.addEventListener('scroll', place);
   screen.focus();
-  modal.whenClosed(() => {
+  (shell ?? modal).whenClosed(() => {
     window.removeEventListener('resize', place);
+    view?.removeEventListener('resize', place);
+    view?.removeEventListener('scroll', place);
     screen.destroy();
     if (before?.isConnected) before.focus({ preventScroll: true });
-    o.closed?.();
+    o.closed?.(finished);
   });
   void playHeartScene(screen, box, scene, { ...o, alive: () => modal.isOpen, place }).then((picks) => {
-    if (picks && modal.isOpen) modal.close();
+    if (picks && modal.isOpen) {
+      finished = picks;
+      modal.close();
+    }
   });
   return modal;
 }

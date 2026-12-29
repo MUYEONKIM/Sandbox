@@ -1,9 +1,12 @@
 import type { Economy } from '../game/economy';
-import { formatGrow, formatLeft, GRADE_NAME, landPrice, ripeAt, type CropId, type Plot } from '../game/farm';
+import { formatGrow, formatLeft, GRADE_NAME, isRegionCrop, landPrice, ripeAt, type CropId, type Plot } from '../game/farm';
 import type { PlacedBlock } from '../net/session';
 import { LandMap } from './landMap';
 import { paintItem, type SeedId } from '../items';
 import { element } from './dom';
+import { moments } from '../game/moments';
+import { refreshGoods } from '../net/goods';
+import { ranchWindow } from './ranch';
 import { Modal } from './modal';
 import { PurchaseWindow } from './purchase';
 import { goldText } from '../game/gold';
@@ -27,6 +30,7 @@ const SEED_MAX = 1000;
  * 내 땅 수와 땅 사고팔기 지도, 씨앗 사기(1, 10, 100개), 거둔 작물 전부 팔기. 값은 서버가 정한다.
  */
 export class CoopWindow extends PurchaseWindow {
+  private readonly tradeRow: HTMLElement;
   private readonly landLine: HTMLElement;
   /** 내 밭 숫자 한 줄(2026-11-28 농장 UX 5번): 다 자람·자라는 중·빈 땅 칸 수와 다음 다 자라는 때 */
   private readonly fieldLine: HTMLElement;
@@ -55,10 +59,21 @@ export class CoopWindow extends PurchaseWindow {
     mapButton.textContent = '지도 열기';
     mapButton.addEventListener('click', () => void this.openLandMap());
 
+    const ranch = element('shop-stat', this.root);
+    this.tradeRow = ranch;
+    ranch.style.display = 'none';
+    element('shop-stat-name', ranch).textContent = '농산물';
+    const trade = element('shop-buy', ranch, 'button');
+    trade.textContent = '사료와 생산물';
+    trade.addEventListener('click', () => ranchWindow(parent, economy, 'coop', undefined, (item, count) => {
+      moments.sold('crop_sold', [{ item, count }], this);
+    }));
+
     element('office-section', this.root).textContent = '씨앗';
     const seedList = element('shop-stats', this.root);
     if (!economy.crops.length) element('office-empty', seedList).textContent = '농협 정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.';
     for (const crop of economy.crops) {
+      if (isRegionCrop(crop.id)) continue;
       const row = element('shop-stat', seedList);
       const icon = element('shop-tool-icon', row, 'img') as HTMLImageElement;
       icon.src = paintItem(`seed_${crop.id}` as SeedId).toDataURL();
@@ -131,6 +146,9 @@ export class CoopWindow extends PurchaseWindow {
 
   override open() {
     super.open();
+    void refreshGoods().then((data) => {
+      this.tradeRow.style.display = data?.catalog.length ? '' : 'none';
+    });
     void this.refreshLand();
   }
 
@@ -169,7 +187,7 @@ export class CoopWindow extends PurchaseWindow {
 
   private showCrops() {
     this.cropList.replaceChildren();
-    const rows = this.economy.cropStock;
+    const rows = this.economy.cropStock.filter(({ crop }) => !isRegionCrop(crop.id));
     if (!rows.length) element('office-empty', this.cropList).textContent = '거둔 작물이 없습니다.';
     let total = 0;
     for (const { crop, grade, count, value } of rows) {
@@ -243,7 +261,6 @@ export class CoopWindow extends PurchaseWindow {
       },
       true,
     );
-    modal.button('닫기', () => undefined);
     modal.whenClosed(() => {
       map.destroy();
       this.render();

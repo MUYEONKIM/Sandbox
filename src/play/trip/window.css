@@ -46,7 +46,7 @@
   height: 44px;
   padding: 0;
   color: #eee4d0;
-  font: 400 32px/1 var(--ink-font);
+  font: 400 28px/1 var(--ink-font);
   background: none;
   border: 0;
   border-radius: 0;
@@ -74,7 +74,7 @@
 #hud .trip-corner .trip-wide {
   margin-right: 14px;
   padding: 0 26px 0 14px;
-  font-size: 23px;
+  font-size: 20px;
 }
 
 #hud .trip-corner .trip-wide::before {
@@ -122,7 +122,7 @@
   left: 50%;
   padding: 6px 30px 6px 20px;
   color: #ffd7a6;
-  font: 400 21px/1.3 var(--ink-font);
+  font: 400 18px/1.3 var(--ink-font);
   white-space: nowrap;
   transform: translateX(-50%);
   pointer-events: none;

@@ -23,7 +23,7 @@
 .ring { position: absolute; inset: 0; --h: min(66vh, 62vw); --low: 92px; }
 .sit { position: absolute; bottom: var(--low); width: calc(var(--h) * .667); height: var(--h); } .sit img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; visibility: hidden; } .sit img.seen { visibility: visible; }
 .sit.left { right: calc(50% + var(--h) * .13); } .sit.right { left: calc(50% + var(--h) * .13); } .sit.right img { transform: scaleX(-1); }
-.menu { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 26px; padding: 0 30px calc(16px + env(safe-area-inset-bottom)); } .menu .mist { height: 230px; } .menu .ember { min-width: 170px; font-size: 27px; white-space: nowrap; }
+.menu { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 26px; padding: 0 30px calc(16px + env(safe-area-inset-bottom)); } .menu .mist { height: 230px; } .menu .ember { min-width: 170px; font-size: 23px; white-space: nowrap; }
 .camp > .bag { position: absolute; left: 22px; top: 16px; z-index: 3; }
 
 /* 얻은 것과 찬 체력: 바탕 없이 천천히 나타난다 */
@@ -31,12 +31,12 @@
 
 /* 이야기 */
 :host(.calm) .box { z-index: 2; } :host(.calm) .box .mist { top: -96px; }
-:host(.calm) .box > .nm { margin-bottom: 8px; padding: 0; font-size: 33px; line-height: 1.4; color: var(--honey); transform: none; text-shadow: 0 0 8px var(--bark), 0 1px 3px var(--bark); } :host(.calm) .box p { color: var(--cream); }
+:host(.calm) .box > .nm { margin-bottom: 8px; padding: 0; line-height: 1.4; color: var(--honey); transform: none; text-shadow: 0 0 8px var(--bark), 0 1px 3px var(--bark); } :host(.calm) .box p { color: var(--cream); }
 :host(.calm) .opts { gap: 6px 26px; padding: 10px 0 0; margin-left: -12px; } :host(.calm) .opts button { padding: 4px 16px 4px 12px; min-height: 62px; transform: none; }
 
 /* 물건 챙기기 */
 .camp.taking { display: grid; place-items: center; background: linear-gradient(rgb(43 29 24 / .35), rgb(43 29 24 / .82) 30%, rgb(43 29 24 / .82) 75%, rgb(43 29 24 / .5)); animation: appear .4s ease-in-out; } .camp.taking .shelf { width: min(560px, 100%); padding: 60px 30px 24px; }
-:host(.calm) .shelf h2 { margin: 0 0 12px 12px; color: var(--honey); text-shadow: none; } :host(.calm) .gifts { gap: 10px; } .ember.thing { gap: 18px; min-height: 100px; --s: 74px; } .thing .pic { flex: none; width: 76px; line-height: 0; } .thing .t { flex: 1; min-width: 0; font-size: 20px; line-height: 1.35; color: #e3cfae; } .thing .t b { display: block; font-size: 28px; line-height: 1.3; color: var(--cream); } .thing > .face { --s: 44px; }
+:host(.calm) .shelf h2 { margin: 0 0 12px 12px; color: var(--honey); text-shadow: none; } :host(.calm) .gifts { gap: 10px; } .ember.thing { gap: 18px; min-height: 100px; --s: 74px; } .thing .pic { flex: none; width: 76px; line-height: 0; } .thing .t { flex: 1; min-width: 0; font-size: 17px; line-height: 1.35; color: #e3cfae; } .thing .t b { display: block; font-size: 24px; line-height: 1.3; color: var(--cream); } .thing > .face { --s: 44px; }
 
 /* 표식은 꿀빛 한 색, 얼굴은 붓으로 오리지 않고 둥글게 */
 :host(.calm) .thing .pic, :host(.calm) .bag { color: var(--honey); } :host(.calm) .face { -webkit-mask: none; mask: none; border-radius: 50%; }
@@ -47,16 +47,22 @@
 :host(.calm) .kit > .k { background: var(--bark); -webkit-mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; mask: var(--img-ink-mist) 0 0 / 100% 100% no-repeat; }
 :host(.calm) .go::before { background: radial-gradient(closest-side, rgb(255 176 92 / .7), rgb(255 170 86 / .3) 60%, transparent); -webkit-mask: none; mask: none; inset: -14px -20px; transform: none; opacity: .75; transition: opacity .4s ease-in-out; } :host(.calm) .go:hover::before { opacity: 1; } :host(.calm) .go:disabled::before { opacity: 0; }
 
-@media (min-height: 900px) and (min-width: 1200px) { .menu { gap: 60px; padding-bottom: 28px; } .menu .ember { min-width: 210px; font-size: 33px; } .menu .mist { height: 290px; } .ring { --low: 118px; } }
+@media (min-height: 900px) and (min-width: 1200px) { .menu { gap: 60px; padding-bottom: 28px; } .menu .ember { min-width: 210px; font-size: 28px; } .menu .mist { height: 290px; } .ring { --low: 118px; } }
 @media (max-width: 699px) {
   .ring { --h: min(54vh, 112vw); --low: 128px; } .sit.left { right: calc(50% + var(--h) * .01); } .sit.right { left: calc(50% + var(--h) * .01); }
-  .menu { gap: 0; padding: 0 8px calc(20px + env(safe-area-inset-bottom)); justify-content: space-evenly; } .menu .ember { min-width: 0; gap: 9px; padding: 4px 6px; font-size: 22px; } .menu .ember::before { left: -24px; right: -18px; } .menu .seed { width: 9px; height: 9px; }
-  .camp > .bag { top: 60px; left: 14px; --s: 32px; } .camp.taking .shelf { align-self: center; padding: 62px 18px 16px; } .ember.thing { gap: 14px; min-height: 88px; --s: 60px; } .thing .pic { width: 62px; } .thing .t { font-size: 17.5px; } .thing .t b { font-size: 24px; } .thing > .face { --s: 38px; }
-  :host(.calm) .box .mist { top: -120px; } :host(.calm) .box > .nm { font-size: 29px; } :host(.calm) .opts { gap: 4px; margin-left: -10px; } :host(.calm) .opts button { min-height: 58px; font-size: 23px; }
+  .menu { gap: 0; padding: 0 8px calc(20px + env(safe-area-inset-bottom)); justify-content: space-evenly; } .menu .ember { min-width: 0; gap: 9px; padding: 4px 6px; font-size: 19px; } .menu .ember::before { left: -24px; right: -18px; } .menu .seed { width: 9px; height: 9px; }
+  .camp > .bag { top: 60px; left: 14px; --s: 32px; } .camp.taking .shelf { align-self: center; padding: 62px 18px 16px; } .ember.thing { gap: 14px; min-height: 88px; --s: 60px; } .thing .pic { width: 62px; } .thing .t { font-size: 15px; } .thing .t b { font-size: 21px; } .thing > .face { --s: 38px; }
+  :host(.calm) .box .mist { top: -120px; } :host(.calm) .opts { gap: 4px; margin-left: -10px; } :host(.calm) .opts button { min-height: 52px; font-size: 18px; }
 }
 @media (max-height: 520px) and (min-width: 560px) {
-  .ring { --h: 72vh; --low: 56px; } .menu { padding-bottom: 6px; } .menu .mist { height: 150px; } .menu .ember { min-height: 50px; font-size: 24px; } .ember::before { height: 90px; margin-top: -45px; }
-  :host(.calm) .box .mist { top: -60px; left: -42vw; } :host(.calm) .box > .nm { margin-bottom: 4px; font-size: 26px; } :host(.calm) .opts { gap: 2px 14px; padding-top: 6px; } :host(.calm) .opts button { min-height: 50px; font-size: 21px; }
-  .camp.taking .shelf { padding: 6px 30px; } :host(.calm) .shelf h2 { margin-bottom: 2px; } :host(.calm) .gifts { gap: 2px; } .ember.thing { min-height: 80px; --s: 56px; } .thing .pic { width: 58px; } .thing .t { font-size: 17.5px; } .thing .t b { font-size: 23px; }
+  .ring { --h: 72vh; --low: 56px; } .menu { padding-bottom: 6px; } .menu .mist { height: 150px; } .menu .ember { min-height: 50px; font-size: 21px; } .ember::before { height: 90px; margin-top: -45px; }
+  :host(.calm) .box .mist { top: -60px; left: -42vw; } :host(.calm) .box > .nm { margin-bottom: 4px; } :host(.calm) .opts { gap: 2px 14px; padding-top: 6px; } :host(.calm) .opts button { min-height: 50px; font-size: 18px; }
+  .camp.taking .shelf { padding: 6px 30px; } :host(.calm) .shelf h2 { margin-bottom: 2px; } :host(.calm) .gifts { gap: 2px; } .ember.thing { min-height: 80px; --s: 56px; } .thing .pic { width: 58px; } .thing .t { font-size: 15px; } .thing .t b { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .blaze, .seed { animation: none; } .motes { display: none; } }
+/* 도시락은 말 아래에 놓는다. 얼굴을 가리지 않는다 */
+:host(.calm) .box .mend { position: relative; top: auto; justify-content: flex-start; flex-wrap: wrap; gap: 4px 26px; margin-left: -6px; } :host(.calm) .box p:has(+ .mend) { min-height: 0; }
+/* 도시락을 나눠 먹는 둘: 글 위로 얼굴과 손이 나오게 조금 올리고, 듣는 사람은 어둡게 */
+.meal .ring { --low: 150px; } .meal .hush { filter: brightness(.62); }
+@media (max-width: 699px) { .meal .ring { --low: 200px; } }
+@media (max-height: 520px) and (min-width: 560px) { .meal .ring { --low: 92px; } .meal .box { left: 0; padding-left: max(34px, calc(50% - 300px)); } :host(.calm) .meal .box .mist { left: -40px; } }

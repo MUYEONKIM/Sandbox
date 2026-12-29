@@ -1,3 +1,6 @@
+import { ORCHARD, orchardLights } from './hills/orchard';
+import { withFieldPlants } from '../art/fieldLeaves';
+import { gridToWorld } from '../iso';
 import type { GlowLookId } from '../art/glow';
 import type { HillLookId } from '../art/hillLook';
 import type { Leaf } from '../art/mapleLeaf';
@@ -71,6 +74,7 @@ import { SNOWFIELD } from './hills/snowfield';
 import { VOLCANO } from './hills/volcano';
 import { WINDISLE } from './hills/windisle';
 import { WRECKBEACH } from './hills/wreckbeach';
+import { RANCH } from './hills/ranch';
 import { waySprites } from './waySigns';
 
 /**
@@ -104,7 +108,7 @@ export interface HillRoad {
 }
 
 /** 바닥에 얼룩으로 번지는 재질: leaf 낙엽, dirt 마른 흙, stone 돌바닥, dry 마른 풀, sand 모래, gravel 자갈 섞인 모래(물가까지 이어지고 흙길 위에도 덮임), ice 걸을 수 있는 얼음(deepSnow 맵만, 길 위에도 덮임), glow 땅과 물에 스민 불빛(늪의 겉모습만). 늪의 겉모습에서 gravel은 고인 웅덩이를 비우고 물가의 진흙을 좁히는 자리다 */
-export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass' | 'glow';
+export type HillSoil = 'leaf' | 'dirt' | 'stone' | 'dry' | 'sand' | 'gravel' | 'ice' | 'grass' | 'glow' | 'mud';
 
 /**
  * 문으로 드나드는 건물(2026-12-24 건물 틀). 시작마을 건물과 같은 방식으로 선다: 네 방향 그림, 이름표, 굴뚝 연기, 문 앞에서 걸어 들어가는 문.
@@ -300,6 +304,8 @@ export interface HillMap {
   exits: readonly HillExit[];
   /** info.links의 포탈 자리와 거기서 나와 서는 칸. 적지 않으면 46칸 맵의 귀퉁이 자리(maps.ts portalAt) */
   portal?: { x: number; y: number; landing: { x: number; y: number } };
+  /** 맵 전용 화단 시트를 읽는 곳 */
+  fieldBeds?: boolean;
   /** 한 칸을 막고 서는 나무·덤불·바위. leaf를 적으면 잎을 가을 빛깔로 물들인다(art/mapleLeaf.ts). */
   trees: readonly { sprite: SpriteName; x: number; y: number; leaf?: Leaf }[];
   /** 칸을 막지 않는 키 큰 풀. 걸어 들어가면 다리가 풀에 가린다. */
@@ -368,7 +374,8 @@ export interface HillMap {
 }
 
 export const HILL_MAPS = {
-  backhill: BACKHILL,
+  backhill: withFieldPlants(BACKHILL),
+  orchard: withFieldPlants(ORCHARD),
   lakeside: LAKESIDE,
   maplewood: MAPLEWOOD,
   snowfield: SNOWFIELD,
@@ -392,33 +399,34 @@ export const HILL_MAPS = {
   worldtree: WORLDTREE,
   oldcastle: OLDCASTLE,
   crystal: CRYSTAL,
-  cityhomes: CITYHOMES,
-  citytower: CITYTOWER,
+  cityhomes: withFieldPlants(CITYHOMES),
+  citytower: withFieldPlants(CITYTOWER),
   // 번화가의 작은 맵 넷(2026-12-25): 사거리, 가게 거리, 작은 광장, 뒷골목
-  citydown: CITYDOWN,
-  downshops: DOWNSHOPS,
-  downplaza: DOWNPLAZA,
-  downalley: DOWNALLEY,
+  citydown: withFieldPlants(CITYDOWN),
+  downshops: withFieldPlants(DOWNSHOPS),
+  downplaza: withFieldPlants(DOWNPLAZA),
+  downalley: withFieldPlants(DOWNALLEY),
   // 강변의 작은 맵 셋(2026-12-25): 산책로, 선착장, 다리 밑
-  cityriver: CITYRIVER,
-  riverdock: RIVERDOCK,
-  riverbridge: RIVERBRIDGE,
+  cityriver: withFieldPlants(CITYRIVER),
+  riverdock: withFieldPlants(RIVERDOCK),
+  riverbridge: withFieldPlants(RIVERBRIDGE),
   // 시장 골목의 작은 맵 둘(2026-12-25): 골목, 안뜰
-  citymarket: CITYMARKET,
-  marketyard: MARKETYARD,
-  fairgate: FAIRGATE,
-  fairround: FAIRROUND,
-  fairwheel: FAIRWHEEL,
+  citymarket: withFieldPlants(CITYMARKET),
+  marketyard: withFieldPlants(MARKETYARD),
+  fairgate: withFieldPlants(FAIRGATE),
+  fairround: withFieldPlants(FAIRROUND),
+  fairwheel: withFieldPlants(FAIRWHEEL),
   // 역 앞 광장(2026-12-25)
-  citygate: CITYGATE,
-  citypark: CITYPARK,
-  cityschool: CITYSCHOOL,
-  schoolyard: SCHOOLYARD,
-  homealley: HOMEALLEY,
-  homevilla: HOMEVILLA,
-  cityarts: CITYARTS,
-  artsway: ARTSWAY,
-  schoolback: SCHOOLBACK,
+  citygate: withFieldPlants(CITYGATE),
+  citypark: withFieldPlants(CITYPARK),
+  cityschool: withFieldPlants(CITYSCHOOL),
+  schoolyard: withFieldPlants(SCHOOLYARD),
+  homealley: withFieldPlants(HOMEALLEY),
+  homevilla: withFieldPlants(HOMEVILLA),
+  cityarts: withFieldPlants(CITYARTS),
+  artsway: withFieldPlants(ARTSWAY),
+  schoolback: withFieldPlants(SCHOOLBACK),
+  ranch: withFieldPlants(RANCH),
   // 평원 맵 넷(2026-12-27)
   duskfield: DUSKFIELD,
   goldpath: GOLDPATH,
@@ -462,6 +470,8 @@ export function builtCells({ built }: Pick<HillMap, 'built'>, size: number): Uin
 export const hillSize = ({ rows }: Pick<HillMap, 'rows'>) => Math.max(rows.length, ...rows.map((row) => row.length));
 
 /** 빛버섯의 꺼진 그림. 빛버섯이 아니면 null */
+/** 꺼진 채 서 있다가 기믹이 켜는 등(PlainHost.light) */
+export const lampShut = (sprite: string) => sprite === 'ruin/cv-covered';
 export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsWith('ruin/fo-glow-') ? (`${sprite}-off` as SpriteName) : null);
 
 /**
@@ -473,9 +483,12 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name)] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
+  if (id === 'orchard') city.push('orchard/place/beds');
   city.push(...fairSprites(hillMap(id).fair));
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
+  // 목장 풍차의 도는 날개(ranchView.ts)
+  if (id === 'ranch') city.push('land/fm-sails');
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
   city.push(...trees.map(({ sprite }) => capOff(sprite)).filter((name): name is SpriteName => name !== null));
   // 물막이를 연 뒤의 그림과 물이 빠진 자리의 진흙(ruin/ms-mud: 한 칸)
@@ -487,7 +500,31 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   if (run?.bloom) city.push(run.bloom.big, run.bloom.small, run.bloom.open);
   // 멈춘 천구의의 돌아간 모습과 돌릴 때 쓰는 조각
   if (run?.orrery) city.push(run.orrery.turned, run.orrery.base, run.orrery.arm, 'land/st-orrery-bar');
-  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
+  // 덮개를 연 등잔, 끈 등잔
+  if (run?.hunt) city.push(run.hunt.turned);
+  if (run?.worms) city.push(run.worms.turned);
+  // 줄지어 걷는 그림자, 실눈을 뜬 개, 접시에 얹힌 추
+  if (run?.march) city.push('ruin/hl-marchers');
+  if (run?.doze) city.push(run.doze.awake, 'land/hl-dog-ear');
+  if (run?.scale) city.push('ruin/hl-weights', 'ruin/hl-weight');
+  if (run?.fuse || run?.plug || run?.vents || run?.plume) city.push('ruin/va-smoke');
+  if (run?.plume) city.push('ruin/va-raft');
+  if (run?.fuse) city.push(run.fuse.turned, 'ruin/va-ball');
+  if (run?.plug) city.push(run.plug.shut);
+  if (run?.vents) city.push(run.vents.turned, 'land/va-chest', 'land/va-chest-open', 'ruin/va-boulder');
+  // 시위를 건 쇠뇌와 깨진 얼음 턱, 새끼 용과 금 간 알, 서리가 걷힌 얼음 덩이
+  if (run?.ballista) city.push(run.ballista.drawn, run.ballista.spent, run.ballista.wall.low);
+  if (run?.hatch) city.push('ruin/dr-hatchling', 'ruin/dr-egg-crack', 'ruin/dr-shards');
+  if (run?.frost) city.push('ruin/dr-clear');
+  if (run?.hatch || run?.frost) city.push('land/dr-chest', 'land/dr-chest-open');
+  // 동굴 벽의 그림과 먼 돌기둥
+  const cave = outland?.still?.cave;
+  if (cave) city.push('land/cv-pillar', 'land/cv-pillar-thin', ...cave.walls.flatMap(({ marks }) => marks.map(([name]) => name)));
+  // 성 안의 벽에 붙는 것과 샹들리에
+  const hall = outland?.still?.hall;
+  if (hall) city.push(...hall.marks.map(([, name]) => name), ...(hall.lamps ?? []).map(([name]) => name));
+  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(field|orchard|land|ruin|city|houses|ranch)\/|^villa\/house/.test(name)));
+  if (hillMap(id).fieldBeds) names.add('field/beds');
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 
@@ -547,6 +584,15 @@ export function exitCells({ rows }: Pick<HillMap, 'rows'>, { side, from, width }
 }
 
 /** 이 맵의 먼 불빛을 등 빛 목록(lights.ts enter)에 넣을 꼴로 준다. */
-export function hillGlows(id: string): { sprite: string; x: number; y: number }[] {
-  return isHillMap(id) ? (hillMap(id).farLights ?? []).map(([x, y]) => ({ sprite: 'glow/far', x, y })) : [];
+export function hillGlows(id: string): { sprite: string; x: number; y: number; at?: () => { x: number; y: number } | null }[] {
+  if (!isHillMap(id)) return [];
+  if (id === 'orchard') return orchardLights();
+  const { farLights = [], props = [] } = hillMap(id);
+  // 불이 앞면(그림의 왼쪽 아래)에만 있는 물건: 그 면이 보이는 방향에서만 켠다.
+  const faces = props.flatMap(({ sprite, x, y, d }) => {
+    const lamp = FACE_LIGHTS[sprite];
+    return lamp ? [{ sprite: lamp[0], x, y, at: () => (gridToWorld(x, y + d).y > gridToWorld(x, y).y ? gridToWorld(x + lamp[1], y + lamp[2]) : null) }] : [];
+  });
+  return [...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
 }
+const FACE_LIGHTS: Readonly<Record<string, readonly [glow: string, x: number, y: number] | undefined>> = { 'land/va-oven': ['glow/mouth', 0.8, 1.8], 'land/va-ashhut': ['glow/pane', 3.3, 2.8] };

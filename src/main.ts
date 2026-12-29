@@ -1,3 +1,6 @@
+import { readOrchardGate } from './net/orchardPlace';
+import { firstRanch } from './net/ranchPlace';
+import { loadDotFonts } from './ui/dotFont';
 import Phaser from 'phaser';
 import { ensureSprites, kitchenRoomSprites, spriteViews, loadSprites } from './art/sprites';
 import { loadLookBody } from './game/look';
@@ -6,7 +9,7 @@ import { isAdventure, isMapId } from './game/maps';
 import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
 import { goldText, parseGold } from './game/gold';
-import { GameScene } from './game/GameScene';
+import { GameScene, prepareVillageField } from './game/GameScene';
 import { installQuickImages } from './game/quickImage';
 import { resumeMine } from './game/mine';
 import { Inventory } from './game/inventory';
@@ -21,6 +24,9 @@ import { element } from './ui/dom';
 import { Hud } from './ui/hud';
 import { showLogin } from './ui/login';
 import { KillBoard } from './ui/killboard';
+import { moments } from './game/moments';
+import { isRegionCrop } from './game/farm';
+import { questHud } from './ui/quests';
 import { Minimap } from './ui/minimap';
 import { ChapterMap } from './ui/chapterMap';
 import { WorldMap } from './ui/worldMap';
@@ -58,7 +64,7 @@ import { anyModalOpen, closeTopModal } from './ui/modal';
 import { openRenameDialog } from './ui/rename';
 import { showWhatsNew } from './ui/whatsNew';
 import { byInput, TOUCH } from './ui/touch';
-import { foldPhoneBar } from './ui/phoneBar';
+import { foldBar } from './ui/barFold';
 import { PhoneMenu } from './ui/phoneMenu';
 import { SouvenirWindow } from './ui/souvenirBook';
 import { souvenirBook } from './net/souvenirs';
@@ -87,7 +93,10 @@ import { DEEP_SNOW_MAPS, setSnowOn, snowOn, XMAS } from './game/xmas';
 import { Mail } from './ui/mail';
 import { SoundPanel } from './ui/soundPanel';
 import { readTownDecor, readTownFloor } from './net/townDecor';
+import './ui/wood.css';
 import { setDecorRemoved, setFloorRemoved } from './game/townDecor';
+
+loadDotFonts();
 
 /** 탭·고르기 버튼(누르면 ui_tab): 인벤토리 큰·작은 탭, I 창 보기, 게시판·모험 탭, 고르는 칸(대장간 탭·수량), 도박 걸 곳 */
 const TAB_BUTTONS = '.bag-tab, .panel-view, .board-tab, .adv-tab, .shop-amount, .casino-pick';
@@ -129,7 +138,7 @@ function enterGame(
   const hud = new Hud(root, side, inventory, profile.nickname, leave);
   session.onOnline = (count) => hud.setOnline(count);
   // 소리 설정(2026-11-27): 계정 줄의 '소리' 버튼
-  const soundPanel = new SoundPanel(side.querySelector<HTMLElement>('.account')!);
+  const soundPanel = new SoundPanel(side.querySelector<HTMLElement>('.account-more')!);
   hud.setHp(profile.hp, profile.max_hp);
   hud.setLevel(BigInt(profile.level), profile.exp);
 
@@ -257,7 +266,9 @@ function enterGame(
         return;
       }
       economy.setGold(sold.gold);
-      economy.clearCrops();
+      moments.sold('crop_sold', economy.cropStock.filter(r => !isRegionCrop(r.crop.id))
+        .map(({ crop, count }) => ({ item: crop.id, count })), coop);
+      economy.clearSoldCrops();
       hud.toast(`작물을 모두 팔았습니다 (+${goldText(sold.earned)})`, '');
     },
     loadFarm: () => session.readFarm(),
@@ -313,6 +324,7 @@ function enterGame(
         return result;
       }
       // 강화비는 결과와 상관없이 빠지므로 골드는 바로 맞춘다. 단계와 목록은 연출 뒤 land에서 바꾼다.
+      moments.after('forge', () => ({ item: gear.kind, level: result.level ?? 0, ok: result.result === 'success' }), () => forge.isOpen);
       economy.spendDiscount('forge_fee', result.discount);
       economy.setGold(result.gold);
       return result;
@@ -442,6 +454,7 @@ function enterGame(
       }
       if (amount > 0) sound.play('buy');
       economy.setGold(result.gold);
+      moments.after('trade', () => ({ side: amount > 0 ? 'buy' : 'sell' }), () => exchange.isOpen);
       market.setTraded(stock, result.shares, result.cost, result.price);
       const count = Math.abs(amount).toLocaleString();
       const total = goldText(BigInt(Math.abs(amount)) * BigInt(result.price));
@@ -453,7 +466,11 @@ function enterGame(
   });
   const killBoard = new KillBoard(root, myName, () => session.fetchKillRanking(KILL_BOARD_SIZE));
 
-  const casino = new CasinoWindows(root, economy, (game, pick, amount) => session.placeBet(game, pick, amount));
+  const casino = new CasinoWindows(root, economy, async (game, pick, amount) => {
+    const result = await session.placeBet(game, pick, amount);
+    if (result) moments.bet(result.payout - amount, casino);
+    return result;
+  });
 
   const elevator = new ElevatorWindow(root, {
     onGo: (to) => scene.rideElevator(to),
@@ -473,7 +490,10 @@ function enterGame(
   const showUi = () => setUiHidden(false);
   const keys = new Keys({
     onScoreboard: (open) => (open ? void killBoard.show() : killBoard.hide()),
-    onSlot: (index) => inventory.select(index),
+    onSlot: (index) => {
+      hud.onBarUse?.();
+      inventory.select(index);
+    },
     // 모험 맵에서는 I가 스텟 판과 장비창을 연다(2026-11-21 사용자 "인벤토리는 모험에서 어차피 안쓰니깐 p 대신 i 로 통일한다"). 마을 인벤토리는 모험에서 열지 않는다.
     onInventory: () => {
       showUi();
@@ -489,6 +509,7 @@ function enterGame(
       showUi();
       scene.toggleChapterMap();
     },
+    onQuests: () => { showUi(); toggleQuests(); },
     onBook: () => {
       showUi();
       book.toggle();
@@ -544,7 +565,8 @@ function enterGame(
   });
 
   // 언덕 맵 기념품 도감(2026-12-24): 찾은 것은 인벤토리 장식품 탭에도 나온다.
-  const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account')!, () => !scene.inAdventure, (npc, seq) => void scene.replayHeart(npc, seq));
+  const book = new SouvenirWindow(root, side.querySelector<HTMLElement>('.account-more')!, () => !scene.inAdventure, (npc, seq) => void scene.replayHeart(npc, seq));
+  const toggleQuests = questHud(root, side, profile.id, economy);
   inventory.souvenirFound = (id) => souvenirBook.found(id);
   souvenirBook.onChange(() => hud.refreshCounts());
   // 하트 이벤트의 결말로 받은 장식품도 장식품 탭에 나온다(2026-12-24)
@@ -594,7 +616,7 @@ function enterGame(
   const petPanel = wirePets(root, scene, hud, economy, info, adventure, petCare, chat, () => session.profile.nickname);
 
   // 부재 중 친구와 쪽지·선물 우편함(2026-12-04, PM 기획 plan-xmas-friends-1204.md 1·2)
-  const mail = new Mail(root, side.querySelector<HTMLElement>('.account')!, {
+  const mail = new Mail(root, side.querySelector<HTMLElement>('.account-more')!, {
     economy,
     titleName: (id) => titles.nameOf(id),
     canOpen: () => scene.canCareOtherPet,
@@ -656,6 +678,7 @@ function enterGame(
       toggleWorldMap: () => scene.toggleWorldMap(),
       worldMapOpen: () => worldMap.isOpen,
       worldMapHere: () => scene.worldMapHere,
+      toggleQuests,
       toggleBook: () => book.toggle(),
       toggleBag: () => hud.toggle(),
       bagOpen: () => hud.isOpen,
@@ -668,13 +691,15 @@ function enterGame(
       turning: () => scene.turning,
     });
     scene.onTurnable = (on) => menu.setTurnable(on);
-    foldPhoneBar(root);
     chat.onPeople = (author, text, everyone) => menu.chatLine(author, text, everyone);
     mail.onUnread = (count) => menu.setMail(count);
     wanted.onChange((karma) => menu.setWanted(karma.size));
     phoneMenu = menu;
   }
 
+  const bar = foldBar(root);
+  hud.onBarUse = bar.use;
+  hud.onBarKeep = bar.keep;
   hud.onUsePotion = () => scene.drinkSelectedPotion();
   hud.onReselect = () => scene.reloadOrRotate();
   void session.announceJoin();
@@ -892,6 +917,7 @@ async function main() {
   }
   if (profile) {
     const myId = profile.id;
+    if (profile.map === 'plains') prepareVillageField();
     const [economy, dungeons, potions, farm, forge] = await Promise.all([
       loadEconomy(profile),
       loadDungeons(),
@@ -900,7 +926,8 @@ async function main() {
       loadForge(),
       // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
       profile.map === 'mine' ? resumeMine() : undefined,
-      loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
+      // 농장 양쪽 길의 열림 여부와 축사 크기는 맵을 처음 그리기 전에 안다. 못 받으면 닫힌 채로 둔다.
+      Promise.all([loadSprites(), readOrchardGate().catch(() => undefined), firstRanch(profile.map)]).then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
       // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.

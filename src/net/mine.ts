@@ -1,3 +1,4 @@
+import { quests } from './quests';
 import { supabase } from './supabase';
 
 /**
@@ -222,6 +223,7 @@ export async function mineState(): Promise<MineState | null> {
 
 export async function mineEnter(floor: number): Promise<{ ok: true; run: MineRun } | MineFail> {
   const { data, error } = await supabase.rpc('mine_enter', { at_floor: floor });
+  if (!error) quests.changed('work');
   const run = error ? null : parseRun(data);
   return run ? { ok: true, run } : fail(error);
 }

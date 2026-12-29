@@ -1,11 +1,11 @@
 :root {
-  --panel: #3b2a20;
-  --panel-edge: #1f1510;
-  --slot: #5b4331;
-  --slot-sunken: #2c1e16;
-  --gold: #f2cf6a;
-  --text: #f7ecd6;
-  --text-dim: #d8c6a8;
+  --panel: var(--word);
+  --panel-edge: var(--ink);
+  --slot: var(--wood-dark);
+  --slot-sunken: var(--ink);
+  --gold: var(--coin);
+  --text: var(--paper-light);
+  --text-dim: var(--paper-low);
   --slot-size: 56px;
 }
 
@@ -20,12 +20,17 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #2c6f93;
+  background: var(--wood-dark);
 }
 
 canvas {
   display: block;
   image-rendering: pixelated;
+}
+
+#game.waiting-field canvas,
+#game.waiting-field + #hud {
+  visibility: hidden;
 }
 
 #hud {
@@ -34,7 +39,8 @@ canvas {
   overflow: hidden;
   pointer-events: none;
   color: var(--text);
-  font: 15px/1.6 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   user-select: none;
 }
 
@@ -55,7 +61,7 @@ canvas {
 
 .help {
   padding: 8px 12px;
-  background: rgb(31 21 16 / 72%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
   color: var(--text-dim);
 }
@@ -67,8 +73,8 @@ canvas {
   column-gap: 10px;
   row-gap: 3px;
   align-items: center;
-  font-size: 14px;
-  line-height: 1.3;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .help-label {
@@ -87,10 +93,9 @@ canvas {
   min-width: 20px;
   padding: 1px 5px 2px;
   color: var(--text);
-  background: #f3e2c0;
+  background: var(--paper-light);
   border: 1px solid var(--panel-edge);
   border-bottom-width: 2px;
-  border-radius: 3px;
   font: inherit;
   text-align: center;
 }
@@ -102,7 +107,8 @@ canvas {
 .help-note {
   margin-left: 3px;
   color: var(--text-dim);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 휴대폰에는 키보드가 없고 화면이 좁아 다른 상자를 가리므로 조작 안내를 숨긴다. */
@@ -126,7 +132,7 @@ canvas {
   padding: 8px 10px;
   background: var(--panel);
   border: 3px solid var(--panel-edge);
-  box-shadow: inset 0 0 0 2px #6d4f39;
+  box-shadow: inset 0 0 0 2px var(--wood);
   transform: translateX(-50%);
   pointer-events: auto;
 }
@@ -141,9 +147,8 @@ canvas {
 
 .status-level {
   color: var(--gold);
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.2;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   overflow-wrap: anywhere;
 }
 
@@ -151,7 +156,7 @@ canvas {
   position: relative;
   width: 100%;
   height: 14px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -159,7 +164,7 @@ canvas {
 .exp-fill {
   width: 100%;
   height: 100%;
-  background: #3f8fd6;
+  background: var(--blue);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 0.15s ease-out;
@@ -168,15 +173,11 @@ canvas {
 .exp-text {
   position: absolute;
   inset: 0;
-  font-size: 12px;
-  font-weight: 700;
+  font: var(--t-small);
   line-height: 10px;
   text-align: center;
   text-shadow:
-    1px 0 #000,
-    0 1px #000,
-    -1px 0 #000,
-    0 -1px #000;
+    1px 0 var(--ink), 0 1px var(--ink), -1px 0 var(--ink), 0 -1px var(--ink);
   transition: opacity 0.12s;
 }
 
@@ -196,7 +197,7 @@ canvas {
 .exp .lv-flash {
   position: absolute;
   inset: 0;
-  background: #ffffff;
+  background: var(--paper-light);
   opacity: 0;
   pointer-events: none;
 }
@@ -225,7 +226,7 @@ canvas {
   align-items: center;
   justify-content: center;
   width: 92px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -236,8 +237,8 @@ canvas {
 }
 
 .picked-name {
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
 }
 
@@ -250,47 +251,43 @@ canvas {
   position: relative;
   width: 100%;
   height: 20px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
 .hp-fill {
   height: 100%;
-  background: #d8413b;
+  background: var(--red);
   transition: width 0.15s;
 }
 
 .hp-text {
   position: absolute;
   inset: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
   line-height: 16px;
   text-align: center;
   text-shadow:
-    1px 0 #000,
-    0 1px #000,
-    -1px 0 #000,
-    0 -1px #000;
+    1px 0 var(--ink), 0 1px var(--ink), -1px 0 var(--ink), 0 -1px var(--ink);
 }
 
 .player-hp {
   width: 36px;
   height: 4px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 1px solid var(--panel-edge);
 }
 
 .player-hp-fill {
   width: 100%;
   height: 100%;
-  background: #e0524c;
+  background: var(--red);
 }
 
 .player-work {
   width: 36px;
   height: 4px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 1px solid var(--panel-edge);
 }
 
@@ -302,7 +299,6 @@ canvas {
 
 .account-gold {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .toasts {
@@ -319,9 +315,21 @@ canvas {
 
 .toast {
   padding: 4px 12px;
-  background: rgb(31 21 16 / 86%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
   text-align: center;
+}
+
+#hud .toast.camp-note {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  bottom: calc(var(--bottom-bar) + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  word-break: keep-all;
 }
 
 .toast.rare {
@@ -329,13 +337,10 @@ canvas {
   color: var(--gold);
 }
 
-.toast-title {
-  font-weight: 700;
-}
-
 .toast-detail {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .office {
@@ -349,14 +354,14 @@ canvas {
   overflow-y: auto;
   background: var(--panel);
   border: 3px solid var(--panel-edge);
-  box-shadow: inset 0 0 0 2px #6d4f39;
+  box-shadow: inset 0 0 0 2px var(--wood);
   transform: translate(-50%, -50%);
   pointer-events: auto;
 }
 
 .office-title {
-  font-size: 20px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .office-subtitle {
@@ -392,31 +397,32 @@ canvas {
 }
 
 .office-place-name {
-  font-size: 17px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .office-place-blurb {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .office-place-rate {
   margin-top: 4px;
   color: var(--gold);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .office-section {
   margin: 14px 0 6px;
-  font-weight: 700;
 }
 
 .office-stash {
   max-height: 150px;
   padding: 6px 10px;
   overflow-y: auto;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -434,21 +440,16 @@ canvas {
   color: var(--gold);
 }
 
-.office-sell,
-.office-close {
+.office-sell {
   display: block;
   width: 100%;
   margin-top: 8px;
   padding: 8px 10px;
-  font: inherit;
+  font: var(--t-title);
   cursor: pointer;
-}
-
-.office-sell {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border: 2px solid var(--panel-edge);
-  font-weight: 700;
 }
 
 .office-sell:disabled {
@@ -456,16 +457,11 @@ canvas {
   cursor: default;
 }
 
-.office-close {
-  color: var(--text-dim);
-  background: none;
-  border: 0;
-}
 
 .shop-wallet {
   color: var(--gold);
-  font-size: 17px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .shop-weapons {
@@ -489,20 +485,22 @@ canvas {
 }
 
 .shop-weapon-name {
-  font-size: 17px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .shop-weapon-blurb {
   flex: 1;
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .shop-weapon-spec {
   margin: 4px 0 6px;
   color: var(--gold);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .shop-amounts {
@@ -515,7 +513,8 @@ canvas {
 
 .shop-amounts-label {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .shop-amount {
@@ -527,7 +526,6 @@ canvas {
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
   font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 
@@ -536,7 +534,7 @@ canvas {
 }
 
 .shop-amount.chosen {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border-color: var(--panel-edge);
 }
@@ -577,14 +575,13 @@ canvas {
 
 .shop-stat-id {
   color: var(--gold);
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .shop-stat-value {
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.2;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .shop-stat-text {
@@ -592,13 +589,10 @@ canvas {
   min-width: 0;
 }
 
-.shop-stat-name {
-  font-weight: 700;
-}
-
 .shop-stat-blurb {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 사람이 지키는 가게 줄(2026-12-25, ui/cityShop.ts): 긴 이름은 낱말 사이에서만 꺾고, 휴대폰에서는 재료 그림을 그린 크기 그대로(24px) 보인다 */
@@ -620,11 +614,10 @@ canvas {
 
 .shop-buy {
   padding: 6px 10px;
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border: 2px solid var(--panel-edge);
   font: inherit;
-  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -684,7 +677,7 @@ canvas {
   color: var(--text);
   background: var(--panel);
   border: 3px solid var(--gold);
-  box-shadow: 0 0 0 3px var(--panel-edge), 0 10px 30px rgb(0 0 0 / 50%);
+  box-shadow: 0 0 0 3px var(--panel-edge), 0 10px 0 var(--wood-shade);
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: pointer;
@@ -693,8 +686,8 @@ canvas {
 
 .popup-text {
   color: var(--gold);
-  font-size: 26px;
-  font-weight: 700;
+  font: var(--t-big);
+  text-shadow: none;
   text-align: center;
   word-break: keep-all;
 }
@@ -704,8 +697,8 @@ canvas {
   color: var(--text);
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 16px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   cursor: pointer;
 }
 
@@ -730,11 +723,11 @@ canvas {
   max-width: calc(100% - 32px);
   padding: 12px 22px;
   color: var(--gold);
-  font-size: 22px;
-  font-weight: 700;
+  font: var(--t-big);
+  text-shadow: none;
   text-align: center;
   word-break: keep-all;
-  background: rgb(31 21 16 / 88%);
+  background: var(--ink);
   border: 2px solid var(--gold);
   opacity: 0;
   transform: translateX(-50%);
@@ -769,7 +762,8 @@ canvas {
 
 @media (max-width: 620px) {
   .announce {
-    font-size: 19px;
+    font: var(--t-body);
+    text-shadow: var(--thick);
   }
 }
 
@@ -778,10 +772,10 @@ canvas {
   top: 40%;
   left: 50%;
   padding: 10px 18px;
-  background: rgb(31 21 16 / 86%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
-  font-size: 18px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   transform: translate(-50%, -50%);
 }
 
@@ -791,7 +785,7 @@ canvas {
   padding: 8px;
   background: var(--panel);
   border: 3px solid var(--panel-edge);
-  box-shadow: inset 0 0 0 2px #6d4f39;
+  box-shadow: inset 0 0 0 2px var(--wood);
   pointer-events: auto;
 }
 
@@ -815,35 +809,33 @@ canvas {
   flex: 1;
   padding: 5px 8px;
   color: var(--text-dim);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--slot-sunken);
   font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 
 .bag-tab.chosen {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border-color: var(--panel-edge);
 }
-
 
 .bag-hint {
   max-width: calc(var(--slot-size) * 9 + 32px);
   margin-top: 6px;
   color: var(--text-dim);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 단축키 칸에 이미 들어 있는 것: 칸 번호를 붙이고 테두리를 금색으로 */
 .bag .slot.in-hotbar {
-  border-color: #8a6a3a;
+  border-color: var(--wood-light);
 }
 
 .bag .slot.in-hotbar .slot-key {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .bag {
@@ -888,7 +880,8 @@ canvas {
   position: absolute;
   top: 0;
   left: 4px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   color: var(--text-dim);
 }
 
@@ -896,13 +889,9 @@ canvas {
   position: absolute;
   right: 3px;
   bottom: -1px;
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
   text-shadow:
-    1px 0 #000,
-    0 1px #000,
-    -1px 0 #000,
-    0 -1px #000;
+    1px 0 var(--ink), 0 1px var(--ink), -1px 0 var(--ink), 0 -1px var(--ink);
 }
 
 .panel {
@@ -913,7 +902,7 @@ canvas {
   padding: 12px 16px 16px;
   background: var(--panel);
   border: 3px solid var(--panel-edge);
-  box-shadow: inset 0 0 0 2px #6d4f39;
+  box-shadow: inset 0 0 0 2px var(--wood);
   transform: translateX(-50%);
   pointer-events: auto;
 }
@@ -931,16 +920,15 @@ canvas {
   flex: 1;
   padding: 6px 8px;
   color: var(--text-dim);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   cursor: pointer;
 }
 
 .panel-view.chosen {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border-color: var(--panel-edge);
 }
@@ -967,13 +955,12 @@ canvas {
 }
 
 .info-name {
-  font-size: 20px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .info-level {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .info-rename {
@@ -983,7 +970,8 @@ canvas {
   gap: 10px;
   margin-bottom: 8px;
   color: var(--text-dim);
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .info-rename-button {
@@ -992,8 +980,8 @@ canvas {
   color: inherit;
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 15px;
+  font: var(--t-title);
+  text-shadow: none;
   cursor: pointer;
 }
 
@@ -1016,14 +1004,9 @@ canvas {
   color: var(--text-dim);
 }
 
-.info-value {
-  font-weight: 700;
-}
-
 .info-section {
   margin: 12px 0 4px;
   color: var(--gold);
-  font-weight: 700;
 }
 
 .info-stats {
@@ -1039,11 +1022,9 @@ canvas {
 
 .info-stat-id {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .info-stat-value {
-  font-weight: 700;
   text-align: right;
 }
 
@@ -1053,7 +1034,7 @@ canvas {
 
 .info-list {
   padding: 4px 8px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -1073,7 +1054,6 @@ canvas {
 .info-stock-icon {
   width: 24px;
   height: 24px;
-  border-radius: 4px;
 }
 
 .info-row-count {
@@ -1088,7 +1068,8 @@ canvas {
 
 #hud .info-row-drop {
   padding: 0 8px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .info-row-value {
@@ -1121,22 +1102,22 @@ canvas {
 }
 
 .info-title-row.fixed {
-  font-weight: 700;
   cursor: default;
 }
 
 .info-title-effect {
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
 /* 주가와 손익: 한국 시장처럼 오르면 빨강, 내리면 파랑 */
 .tone-up {
-  color: #ff7b6e !important;
+  color: var(--coral) !important;
 }
 
 .tone-down {
-  color: #7fb2ff !important;
+  color: var(--sky) !important;
 }
 
 .tone-flat {
@@ -1151,7 +1132,8 @@ canvas {
 .exchange-note {
   margin-top: 2px;
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .exchange-amount {
@@ -1194,7 +1176,6 @@ canvas {
   flex: none;
   width: 48px;
   height: 48px;
-  border-radius: 6px;
   border: 2px solid var(--panel-edge);
 }
 
@@ -1212,37 +1193,35 @@ canvas {
 }
 
 .stock-name {
-  font-size: 17px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .stock-price {
-  font-size: 18px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
 .stock-blurb {
   min-width: 0;
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .stock-change {
   flex: none;
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
 .stock-mine {
   margin-top: 2px;
   color: var(--text-dim);
-  font-size: 14px;
-}
-
-.stock-profit {
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .stock-actions {
@@ -1259,13 +1238,13 @@ canvas {
 }
 
 .stock-buy {
-  color: #fff !important;
-  background: #c8483c !important;
+  color: var(--paper-light) !important;
+  background: var(--red) !important;
 }
 
 .stock-sell {
-  color: #fff !important;
-  background: #3f6fc4 !important;
+  color: var(--paper-light) !important;
+  background: var(--blue) !important;
 }
 
 @media (max-width: 620px) {
@@ -1294,7 +1273,7 @@ canvas {
   max-height: 168px;
   padding: 6px 10px;
   overflow-y: auto;
-  background: rgb(31 21 16 / 72%);
+  background: var(--ink);
   overflow-wrap: anywhere;
   /* 화면 위 UI는 마우스를 게임에 넘기지만, 채팅 기록은 휠로 올려 볼 수 있어야 한다. */
   pointer-events: auto;
@@ -1319,13 +1298,12 @@ canvas {
   position: relative;
   padding: 1px 12px 2px;
   color: var(--text-dim);
-  background: rgb(20 14 10 / 82%);
+  background: var(--ink);
   border: 0;
   border-bottom: 2px solid transparent;
   border-image: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 18px;
   cursor: pointer;
 }
@@ -1342,8 +1320,8 @@ canvas {
   right: 4px;
   width: 6px;
   height: 6px;
-  background: #e8566e;
-  border-radius: 50%;
+  background: var(--red);
+
 }
 
 .chat-tab.unread .chat-tab-dot {
@@ -1357,15 +1335,15 @@ canvas {
 /* [펫] 탭 줄: 펫 이름은 분홍, 내가 한 말은 사람 채팅처럼 금색 닉네임 */
 .chat-pet-name {
   margin-right: 6px;
-  color: #ffb3c4;
-  font-weight: 700;
+  color: var(--coral);
 }
 
 /* 손가락 화면: 탭을 누르기 쉽게 키운다. */
 @media (pointer: coarse) {
   #hud .chat-tab {
     padding: 3px 14px 4px;
-    font-size: 14px;
+    font: var(--t-small);
+    text-shadow: none;
     line-height: 20px;
   }
 }
@@ -1373,7 +1351,6 @@ canvas {
 .chat-author {
   margin-right: 6px;
   color: var(--gold);
-  font-weight: 700;
 }
 
 .chat-entry {
@@ -1389,22 +1366,21 @@ canvas {
 .chat-mode {
   flex: none;
   padding: 0 8px;
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border: 2px solid var(--gold);
   font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 
 .chat-mode.all {
-  color: #10283a;
-  background: #7fd4ff;
-  border-color: #7fd4ff;
+  color: var(--ink);
+  background: var(--sky);
+  border-color: var(--sky);
 }
 
 .chat-entry.all .chat-input {
-  border-color: #7fd4ff;
+  border-color: var(--sky);
 }
 
 .chat-input {
@@ -1414,7 +1390,7 @@ canvas {
   width: 100%;
   padding: 6px 10px;
   color: var(--text);
-  background: rgb(31 21 16 / 92%);
+  background: var(--ink);
   border: 2px solid var(--gold);
   outline: 0;
   font: inherit;
@@ -1459,9 +1435,9 @@ canvas {
 
 .player-name {
   padding: 0 6px;
-  background: rgb(31 21 16 / 62%);
-  font-size: 14px;
-  font-weight: 700;
+  background: var(--wood-shade);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .bubble {
@@ -1469,10 +1445,9 @@ canvas {
   max-width: 240px;
   margin-bottom: 8px;
   padding: 4px 10px;
-  color: #2a1d16;
-  background: #fff8e8;
+  color: var(--ink);
+  background: var(--paper-light);
   border: 2px solid var(--panel-edge);
-  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
@@ -1483,7 +1458,7 @@ canvas {
   bottom: -8px;
   width: 8px;
   height: 8px;
-  background: #fff8e8;
+  background: var(--paper-light);
   border-right: 2px solid var(--panel-edge);
   border-bottom: 2px solid var(--panel-edge);
   transform: translateX(-50%) rotate(45deg) scale(0.8);
@@ -1504,20 +1479,19 @@ canvas {
   align-items: center;
   gap: 10px;
   padding: 6px 10px;
-  background: rgb(31 21 16 / 72%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
   pointer-events: auto;
 }
 
 .minimap {
   padding: 6px 8px 8px;
-  background: rgb(31 21 16 / 78%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
 }
 
 .minimap-title {
   margin-bottom: 2px;
-  font-weight: 700;
   text-align: center;
 }
 
@@ -1529,14 +1503,12 @@ canvas {
 
 .rank-row.mine {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .rank-place {
   flex: none;
   min-width: 18px;
   color: var(--gold);
-  font-weight: 700;
   text-align: right;
 }
 
@@ -1557,7 +1529,8 @@ canvas {
   flex-direction: column;
   gap: 4px;
   margin: 10px 0;
-  font-size: 16px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .office .rank-row {
@@ -1592,12 +1565,11 @@ canvas {
 .minimap-ways > span {
   position: absolute;
   overflow: visible;
-  color: #fff6dc;
-  font-size: 11px;
-  font-weight: 700;
+  color: var(--paper-light);
+  font: var(--t-small);
   line-height: 13px;
   text-align: center;
-  text-shadow: 1px 0 #1f1510, -1px 0 #1f1510, 0 1px #1f1510, 0 -1px #1f1510, 1px 1px #1f1510, -1px -1px #1f1510;
+  text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink), 1px 1px var(--ink), -1px -1px var(--ink);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -1606,7 +1578,8 @@ canvas {
   display: flex;
   justify-content: center;
   gap: 10px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   color: var(--text-dim);
 }
 
@@ -1629,8 +1602,9 @@ canvas {
 }
 
 .portal-name {
-  color: #5fe3ff;
-  font-size: 12px;
+  color: var(--sky);
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 /* 거래소 안 시세판 글씨. 검은 전광판은 벽 그림에 있고, 글씨만 띄운다. */
@@ -1641,17 +1615,16 @@ canvas {
   gap: 2px;
   padding: 0;
   background: none;
-  font-family: Consolas, 'Courier New', monospace;
-  line-height: 1.1;
-  text-shadow: 0 0 4px rgb(0 0 0 / 80%);
+  text-shadow: none;
 }
 
 .ticker-price {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #ffd36b;
-  font-size: 17px;
+  color: var(--coin);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .ticker-icon {
@@ -1660,12 +1633,13 @@ canvas {
 }
 
 .ticker-change {
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 건물 안 NPC 이름표(2026-11-28, 디자인 세션 13 doors-npc.json talk.nameTag): 플레이어 이름표와 같은 모양, 글자만 연노랑 */
 .npc-name {
-  color: #ffe9a8;
+  color: var(--paper);
 }
 
 /* 이름 없는 NPC(시작마을 행인, 2026-12-11 npcWalker.ts): 이름 칸은 숨기되 자리는 두어 말풍선이 주민과 같은 높이에 뜬다. */
@@ -1682,10 +1656,10 @@ canvas {
 .sign-name {
   padding: 0 6px 1px;
   color: var(--gold);
-  background: rgb(31 21 16 / 80%);
+  background: var(--ink);
   border: 1px solid var(--gold);
-  font-size: 12px;
-  line-height: 1.35;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 /* 갈림길 이정표의 판(2026-12-26, GameScene wayPlank): 판마다 화살표와 이름이 있고 가리키는 쪽 끝이 뾰족하다. 바깥 조각이 테두리, 안쪽 조각이 나무 면이다. */
@@ -1700,18 +1674,16 @@ canvas {
 
 .way-plank {
   padding: 2px;
-  background: #3a2415;
+  background: var(--word);
 }
 
 .way-plank > span {
   display: block;
   padding: 0 8px 1px;
-  color: #fff4d8;
-  background: linear-gradient(#a06a3c, #8a5830 55%, #774a27);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-shadow: 0 1px #3a2415;
+  color: var(--paper-light);
+  background: var(--wood);
+  font: var(--t-small);
+  text-shadow: 0 1px var(--word);
   white-space: pre;
 }
 
@@ -1736,12 +1708,11 @@ canvas {
 /* 샛길 어귀의 작은 표지(2026-12-25). 제가 정한 것 */
 .trail-name {
   padding: 0 6px;
-  color: #f6efd9;
-  background: rgb(74 52 34 / 90%);
-  border: 1px solid #8d7446;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.35;
+  color: var(--paper-light);
+  background: var(--wood-dark);
+  border: 1px solid var(--wood-light);
+  font: var(--t-small);
+  text-shadow: none;
   text-align: left;
   white-space: pre;
 }
@@ -1749,34 +1720,30 @@ canvas {
 /* 빌라 복도 명패 위 '닉네임네 집'(2026-11-27, 디자인 세션 11 villa.json plates.style) */
 .plate-name {
   padding: 0 6px;
-  color: #f6efd9;
-  background: rgb(63 43 30 / 92%);
-  border: 1px solid #c9a24e;
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--paper-light);
+  background: var(--word);
+  border: 1px solid var(--wood-edge);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .float-text {
   position: absolute;
   bottom: 100%;
   left: 50%;
-  font-size: 16px;
-  font-weight: 700;
+  font: var(--t-body);
   text-shadow:
-    1px 0 #000,
-    0 1px #000,
-    -1px 0 #000,
-    0 -1px #000;
+    1px 0 var(--ink), 0 1px var(--ink), -1px 0 var(--ink), 0 -1px var(--ink);
   white-space: nowrap;
   animation: float-up 0.8s ease-out forwards;
 }
 
 .float-text.damage {
-  color: #ff8a7a;
+  color: var(--coral);
 }
 
 .float-text.dodge {
-  color: #8fe9ff;
+  color: var(--sky);
 }
 
 @keyframes float-up {
@@ -1789,10 +1756,6 @@ canvas {
     opacity: 0;
     transform: translate(-50%, -28px);
   }
-}
-
-.account-name {
-  font-weight: 700;
 }
 
 /* 접속자 수(2026-11-24): 이름·골드보다 옅게, 숫자 폭이 흔들리지 않게 */
@@ -1829,10 +1792,9 @@ canvas {
   top: 16px;
   left: 50%;
   padding: 4px 12px;
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border: 2px solid var(--panel-edge);
-  font-weight: 700;
   transform: translateX(-50%);
 }
 
@@ -1843,9 +1805,10 @@ canvas {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: #2c6f93;
+  background: var(--wood-dark);
   color: var(--text);
-  font: 16px/1.6 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .login-panel {
@@ -1856,12 +1819,13 @@ canvas {
   padding: 24px;
   background: var(--panel);
   border: 3px solid var(--panel-edge);
-  box-shadow: inset 0 0 0 2px #6d4f39;
+  box-shadow: inset 0 0 0 2px var(--wood);
 }
 
 .login-title {
   margin: 0 0 4px;
-  font-size: 24px;
+  font: var(--t-big);
+  text-shadow: none;
   text-align: center;
 }
 
@@ -1882,7 +1846,7 @@ canvas {
 .login-input {
   padding: 8px 10px;
   color: var(--text);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
   outline: 0;
   font: inherit;
@@ -1900,7 +1864,7 @@ canvas {
   height: 88px;
   padding: 2px 0;
   overflow: hidden;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
   cursor: pointer;
 }
@@ -1922,7 +1886,7 @@ canvas {
 
 .login-message {
   min-height: 22px;
-  color: #ffc9a8;
+  color: var(--paper);
 }
 
 .login-submit,
@@ -1933,10 +1897,9 @@ canvas {
 }
 
 .login-submit {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border: 2px solid var(--panel-edge);
-  font-weight: 700;
 }
 
 .login-submit:disabled {
@@ -2008,20 +1971,19 @@ canvas {
   justify-content: center;
   gap: 8px;
   padding: 14px 0;
-  background: #2f343b;
+  background: var(--word);
   border: 2px solid var(--panel-edge);
 }
 
 .elevator-button {
   width: 48px;
   height: 48px;
-  color: #e9edf1;
-  background: radial-gradient(circle at 40% 35%, #8a929c, #5b626c);
-  border: 3px solid #1d2229;
-  border-radius: 50%;
-  font: inherit;
-  font-size: 20px;
-  font-weight: 700;
+  color: var(--paper-light);
+  background: var(--paper-low);
+  border: 3px solid var(--ink);
+
+  font: var(--t-title);
+  text-shadow: none;
   cursor: pointer;
 }
 
@@ -2030,15 +1992,14 @@ canvas {
 }
 
 .elevator-button.here {
-  color: #2a1d16;
-  background: radial-gradient(circle at 40% 35%, #ffe9a0, #ffb84d);
+  color: var(--ink);
+  background: var(--coin);
 }
 
 .elevator-message {
   min-height: 22px;
   margin-top: 8px;
-  color: #ff8a7a;
-  font-weight: 700;
+  color: var(--coral);
   text-align: center;
 }
 
@@ -2056,7 +2017,6 @@ canvas {
 
 .casino-message {
   min-height: 22px;
-  font-weight: 700;
   text-align: center;
 }
 
@@ -2065,7 +2025,7 @@ canvas {
 }
 
 .casino-message.lose {
-  color: #ff8a7a;
+  color: var(--coral);
 }
 
 .casino-picks {
@@ -2097,7 +2057,7 @@ canvas {
 }
 
 .casino-pick.chosen {
-  background: #7a5a2a;
+  background: var(--wood);
   border-color: var(--gold);
 }
 
@@ -2106,13 +2066,10 @@ canvas {
   cursor: default;
 }
 
-.casino-pick-label {
-  font-weight: 700;
-}
-
 .casino-pick-odds {
   color: var(--gold);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .casino-amount {
@@ -2128,7 +2085,7 @@ canvas {
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--gold);
   cursor: text;
 }
@@ -2139,7 +2096,8 @@ canvas {
 
 .casino-field-label {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
@@ -2151,16 +2109,14 @@ canvas {
   background: none;
   border: 0;
   outline: none;
-  font: inherit;
-  font-size: 18px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: right;
   user-select: text;
 }
 
 .casino-input::placeholder {
   color: var(--text-dim);
-  font-weight: 400;
 }
 
 .casino-input:disabled {
@@ -2169,7 +2125,6 @@ canvas {
 
 .casino-unit {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .casino-chip {
@@ -2199,24 +2154,23 @@ canvas {
 
   .casino-chip {
     padding: 6px 2px;
-    font-size: 14px;
+    font: var(--t-small);
+    text-shadow: none;
   }
 }
 
 .chat-system {
-  color: #9fd8ff;
-  font-weight: 700;
+  color: var(--sky);
 }
 
 /* 모든 맵에 보낸 전체 채팅 */
 .chat-all .chat-tag {
   margin-right: 4px;
-  color: #7fd4ff;
-  font-weight: 700;
+  color: var(--sky);
 }
 
 .chat-all .chat-text {
-  color: #d9f1ff;
+  color: var(--paper-light);
 }
 
 /* 화면 위쪽 가운데의 전체 알림(입장, 처치) */
@@ -2234,30 +2188,29 @@ canvas {
 
 .notice {
   padding: 4px 14px;
-  background: rgb(31 21 16 / 86%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
-  font-weight: 700;
   white-space: nowrap;
   animation: notice-in 0.2s ease-out;
 }
 
 .notice-join {
-  color: #9fd8ff;
+  color: var(--sky);
 }
 
 .notice-kill {
-  color: #ff8a7a;
-  border-color: #7a2a22;
+  color: var(--coral);
+  border-color: var(--wood);
 }
 
 /* 서버에서 처음 나온 +30 이상(모두에게)과 내 칭호 얻음·잃음(나에게만), 2026-11-28 */
 .notice-forge_first {
-  color: #f2cf6a;
-  border-color: #8a6a1c;
+  color: var(--coin);
+  border-color: var(--wood-light);
 }
 
 .notice-title {
-  color: #f3dd94;
+  color: var(--paper);
 }
 
 @keyframes notice-in {
@@ -2275,17 +2228,17 @@ canvas {
   left: 50%;
   width: min(360px, calc(100% - 32px));
   padding: 12px 16px 14px;
-  background: rgb(31 21 16 / 94%);
+  background: var(--ink);
   border: 3px solid var(--panel-edge);
-  box-shadow: inset 0 0 0 2px #6d4f39;
+  box-shadow: inset 0 0 0 2px var(--wood);
   transform: translate(-50%, -50%);
 }
 
 .killboard-title {
   margin-bottom: 8px;
   color: var(--gold);
-  font-size: 18px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
   text-align: center;
 }
 
@@ -2302,14 +2255,14 @@ canvas {
 
 .killboard-head {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   border-bottom: 1px solid var(--slot);
 }
 
 .killboard-row.me {
   color: var(--gold);
-  background: rgb(242 207 106 / 12%);
-  font-weight: 700;
+  background: var(--paper-light);
 }
 
 .killboard-empty {
@@ -2322,19 +2275,20 @@ canvas {
 .office-place-roster {
   margin-top: 2px;
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   overflow-wrap: anywhere;
 }
 
 .office-place-roster.busy {
-  color: #9fd8ff;
-  font-weight: 700;
+  color: var(--sky);
 }
 
 .office-note {
   margin-top: 8px;
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 아무말 게시판 */
@@ -2352,16 +2306,15 @@ canvas {
   flex: 1;
   padding: 6px 4px;
   color: var(--text-dim);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--slot-sunken);
   font: inherit;
-  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .board-tab.chosen {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border-color: var(--panel-edge);
 }
@@ -2388,16 +2341,17 @@ canvas {
 
 .board-category-label {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-category-button {
   padding: 2px 10px;
   color: var(--text-dim);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 14px;
+  font: var(--t-small);
+  text-shadow: none;
   cursor: pointer;
 }
 
@@ -2408,15 +2362,15 @@ canvas {
 
 .board-post-category {
   padding: 0 5px;
-  color: #10283a;
-  background: #7fd4ff;
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--ink);
+  background: var(--sky);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-notice {
   margin-bottom: 12px;
-  background: #3d2c1f;
+  background: var(--word);
   border: 2px solid var(--gold);
 }
 
@@ -2425,26 +2379,26 @@ canvas {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background: #5a4128;
+  background: var(--wood-dark);
   border-bottom: 2px solid var(--panel-edge);
 }
 
 .board-notice-badge {
   padding: 0 6px;
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-notice-title {
   flex: 1;
-  font-weight: 700;
 }
 
 .board-notice-date {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-notice-body {
@@ -2457,28 +2411,30 @@ canvas {
 .board-update + .board-update {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px dashed #6d4f39;
+  border-top: 1px dashed var(--wood);
 }
 
 .board-update-date {
   color: var(--gold);
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-update.latest .board-update-date::after {
   content: 'NEW';
   margin-left: 6px;
   padding: 0 4px;
-  color: #fff;
-  background: #d8413b;
-  font-size: 12px;
+  color: var(--paper-light);
+  background: var(--red);
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .board-update-items {
   margin: 2px 0 0;
   padding-left: 18px;
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-form {
@@ -2492,7 +2448,7 @@ canvas {
   box-sizing: border-box;
   padding: 8px 10px;
   color: var(--text);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
   font: inherit;
   resize: vertical;
@@ -2513,16 +2469,16 @@ canvas {
 
 .board-counter {
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-submit {
   padding: 6px 18px;
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border: 2px solid var(--panel-edge);
   font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 
@@ -2533,8 +2489,9 @@ canvas {
 
 .board-message {
   min-height: 1.6em;
-  color: #ff9b8f;
-  font-size: 14px;
+  color: var(--coral);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-posts {
@@ -2554,17 +2511,13 @@ canvas {
 }
 
 .board-post.mine {
-  border-color: #8a6a3a;
+  border-color: var(--wood-light);
 }
 
 .board-post-head {
   display: flex;
   align-items: baseline;
   gap: 8px;
-}
-
-.board-post-author {
-  font-weight: 700;
 }
 
 .board-post.mine .board-post-author {
@@ -2574,7 +2527,8 @@ canvas {
 .board-post-time {
   flex: 1;
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .board-post-delete {
@@ -2582,8 +2536,8 @@ canvas {
   color: var(--text-dim);
   background: none;
   border: 1px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   cursor: pointer;
 }
 
@@ -2606,10 +2560,9 @@ canvas {
   max-width: calc(100% - 32px);
   padding: 8px 12px;
   color: var(--text);
-  background: rgb(31 21 16 / 94%);
-  border: 2px solid #7fd4ff;
+  background: var(--ink);
+  border: 2px solid var(--sky);
   box-shadow: 0 0 0 2px var(--panel-edge);
-  font-weight: 700;
   transform: translateX(-50%);
   pointer-events: auto;
 }
@@ -2621,8 +2574,8 @@ canvas {
 .new-version-button {
   flex: none;
   padding: 4px 12px;
-  color: #10283a;
-  background: #7fd4ff;
+  color: var(--ink);
+  background: var(--sky);
   border: 2px solid var(--panel-edge);
   font: inherit;
   cursor: pointer;
@@ -2632,8 +2585,8 @@ canvas {
 .wanted {
   min-width: 180px;
   padding: 6px 10px 8px;
-  background: rgb(40 10 10 / 82%);
-  border: 2px solid #8a1f1f;
+  background: var(--ink);
+  border: 2px solid var(--red);
   pointer-events: auto;
 }
 
@@ -2643,50 +2596,46 @@ canvas {
 
 .wanted-title {
   margin-bottom: 2px;
-  color: #ff8a80;
-  font-weight: 700;
+  color: var(--coral);
 }
 
 .wanted-row {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 14px;
-}
-
-.wanted-name {
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .wanted-row.mine .wanted-name::after {
   content: ' (나)';
   color: var(--text-dim);
-  font-weight: 400;
 }
 
 .wanted-level {
   color: var(--text-dim);
 }
 
-.karma-1 { color: #ffc4c4; }
-.karma-2 { color: #ff9c9c; }
-.karma-3 { color: #ff7070; }
-.karma-4 { color: #ff4646; }
-.karma-5 { color: #ff1f1f; }
+.karma-1 { color: var(--paper-light); }
+.karma-2 { color: var(--coral); }
+.karma-3 { color: var(--coral); }
+.karma-4 { color: var(--red); }
+.karma-5 { color: var(--red); }
 
-.wanted-row.karma-1 .wanted-name { color: #ffc4c4; }
-.wanted-row.karma-2 .wanted-name { color: #ff9c9c; }
-.wanted-row.karma-3 .wanted-name { color: #ff7070; }
-.wanted-row.karma-4 .wanted-name { color: #ff4646; }
-.wanted-row.karma-5 .wanted-name { color: #ff1f1f; }
+.wanted-row.karma-1 .wanted-name { color: var(--paper-light); }
+.wanted-row.karma-2 .wanted-name { color: var(--coral); }
+.wanted-row.karma-3 .wanted-name { color: var(--coral); }
+.wanted-row.karma-4 .wanted-name { color: var(--red); }
+.wanted-row.karma-5 .wanted-name { color: var(--red); }
 
 .player-name.karma-4,
 .player-name.karma-5 {
-  text-shadow: 0 0 4px rgb(255 0 0 / 60%);
+  text-shadow: none;
 }
 
 .player-wanted {
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .player-wanted[hidden] {
@@ -2702,7 +2651,7 @@ canvas {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgb(0 0 0 / 35%);
+  background: var(--wood-shade);
   pointer-events: auto;
 }
 
@@ -2717,14 +2666,14 @@ canvas {
   color: var(--text);
   background: var(--panel);
   border: 3px solid var(--gold);
-  box-shadow: 0 0 0 3px var(--panel-edge), 0 10px 30px rgb(0 0 0 / 50%);
+  box-shadow: 0 0 0 3px var(--panel-edge), 0 10px 0 var(--wood-shade);
   animation: modal-in 0.25s ease-out;
 }
 
 .modal-title {
   color: var(--gold);
-  font-size: 20px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
   text-align: center;
 }
 
@@ -2739,16 +2688,15 @@ canvas {
   color: var(--text);
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 16px;
+  font: var(--t-title);
+  text-shadow: none;
   cursor: pointer;
 }
 
 .modal-button.primary {
   color: var(--panel-edge);
   background: var(--gold);
-  border-color: #b8923a;
-  font-weight: 700;
+  border-color: var(--paper-edge);
 }
 
 .modal-button:disabled {
@@ -2800,19 +2748,19 @@ canvas {
 
 .whats-new-date {
   color: var(--gold);
-  font-size: 16px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .whats-new-items {
   margin: 0 0 6px;
   padding-left: 18px;
-  line-height: 1.5;
 }
 
 .whats-new-more {
   color: var(--text-dim);
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 업데이트 항목의 자세한 줄(2026-11-30 사용자가 고른 모양: 제목 줄 아래 '- 자세한 줄'을 작은 줄로). 게시판 공지와 새 소식 창이 같이 쓴다. */
@@ -2820,8 +2768,8 @@ canvas {
   margin: 1px 0 4px;
   padding: 0;
   color: var(--text-dim);
-  font-size: 13px;
-  line-height: 1.45;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   list-style: none;
 }
 
@@ -2837,8 +2785,8 @@ canvas {
 /* 0번 메모장 칸: 다른 칸과 조금 띄우고 종이색 테두리 */
 .hotbar .memo-slot {
   margin-left: 4px;
-  background: #6b5a3a;
-  border-color: #c9a640;
+  background: var(--wood);
+  border-color: var(--wood-edge);
 }
 
 .hotbar .memo-slot.selected {
@@ -2860,9 +2808,8 @@ canvas {
   background: var(--panel);
   border: 2px solid var(--gold);
   box-shadow: 0 0 0 2px var(--panel-edge);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
   transform: translateX(-50%);
   pointer-events: auto;
@@ -2882,8 +2829,9 @@ canvas {
   height: 24px;
   color: var(--panel-edge);
   background: var(--gold);
-  border: 2px solid #b8923a;
-  font-size: 16px;
+  border: 2px solid var(--paper-edge);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 농장에서 작물 곁에 서면 캐릭터 발밑에 뜨는 안내 창(docs/balance/farm.md 9.3). 줍기 안내와 같은 자리다.
@@ -2901,11 +2849,11 @@ canvas {
   max-width: min(360px, calc(100vw - 24px));
   padding: 8px 12px;
   color: var(--text);
-  background: rgb(31 21 16 / 88%);
+  background: var(--ink);
   border: 2px solid var(--gold);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
-  font-size: 14px;
-  line-height: 1.35;
+  box-shadow: 0 4px 0 var(--wood-shade);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
   transform: translateX(-50%);
   pointer-events: none;
@@ -2918,7 +2866,6 @@ canvas {
 
 .farm-panel-title {
   color: var(--gold);
-  font-weight: 700;
 }
 
 /* 바탕과 테두리는 게임 버튼 그림(#hud button)을 쓴다. 줍기 안내와 같다.
@@ -2937,7 +2884,6 @@ canvas {
   gap: 6px;
   padding: 2px 12px;
   font: inherit;
-  font-weight: 700;
   pointer-events: auto;
   cursor: pointer;
 }
@@ -2955,7 +2901,8 @@ canvas {
 
 .farm-panel-tend .farm-panel-button {
   padding: 2px 6px;
-  font-size: 12px;
+  font: var(--t-small);
+  text-shadow: none;
   white-space: nowrap;
 }
 
@@ -2978,9 +2925,8 @@ canvas {
   align-items: center;
   min-width: 40px;
   padding: 0 2px;
-  font: inherit;
-  font-size: 11px;
-  line-height: 1.1;
+  font: var(--t-small);
+  text-shadow: none;
   pointer-events: auto;
   cursor: pointer;
 }
@@ -2994,7 +2940,8 @@ canvas {
 .farm-panel .pickup-key {
   width: 20px;
   height: 20px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 휴대폰에는 F 키가 없어 버튼 글만 쓴다. */
@@ -3024,10 +2971,10 @@ canvas {
   z-index: 7;
   padding: 3px 8px;
   color: var(--gold);
-  background: rgb(31 21 16 / 92%);
+  background: var(--ink);
   border: 2px solid var(--gold);
-  font-size: 16px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
   transform: translate(12px, -130%);
   pointer-events: none;
@@ -3043,7 +2990,6 @@ canvas {
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  font-weight: 700;
 }
 
 .bag-gold-label {
@@ -3060,8 +3006,8 @@ canvas {
   color: var(--text);
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   cursor: pointer;
 }
 
@@ -3103,7 +3049,6 @@ canvas {
 .memo-row-author {
   flex: none;
   color: var(--gold);
-  font-weight: 700;
 }
 
 .memo-row-body {
@@ -3121,13 +3066,15 @@ canvas {
 /* 메모 쓰기, 읽기, 골드 버리기 창의 내용 */
 .modal-note {
   color: var(--text-dim);
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .modal-error {
   min-height: 1em;
-  color: #ff8a7a;
-  font-size: 15px;
+  color: var(--coral);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .memo-input,
@@ -3135,15 +3082,16 @@ canvas {
 .rename-input {
   width: 100%;
   padding: 8px;
-  color: #2b2118;
-  background: #fffbea;
+  color: var(--ink);
+  background: var(--paper-light);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 17px;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .box-window .box-count {
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   opacity: 0.8;
 }
 
@@ -3177,16 +3125,16 @@ canvas {
 
 .box-memo-select {
   padding: 8px;
-  color: #2b2118;
-  background: #fffbea;
+  color: var(--ink);
+  background: var(--paper-light);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .memo-input {
   resize: vertical;
-  background-image: repeating-linear-gradient(transparent 0 23px, #c9d6ea 23px 24px);
+  background-image: none;
   line-height: 24px;
 }
 
@@ -3199,15 +3147,17 @@ canvas {
 .memo-count {
   flex: none;
   color: var(--text-dim);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .memo-body {
   padding: 12px 14px;
-  color: #2b2118;
-  background: #fffbea repeating-linear-gradient(transparent 0 23px, #c9d6ea 23px 24px);
+  color: var(--ink);
+  background: var(--paper-light);
   border: 2px solid var(--slot-sunken);
-  font-size: 18px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 24px;
   white-space: pre-wrap;
   word-break: break-word;
@@ -3241,15 +3191,15 @@ canvas {
  * ─────────────────────────────────────────────────────────────────────────── */
 
 :root {
-  --panel: #e5d6a1;
-  --panel-edge: #603928;
-  --slot: #cda677;
-  --slot-sunken: #b8926a;
+  --panel: var(--paper);
+  --panel-edge: var(--wood-dark);
+  --slot: var(--wood-edge);
+  --slot-sunken: var(--paper-edge);
   /* 강조 글자: 사용자가 보낸 미니맵 제목 "아이티공간 7층"의 글자색 */
-  --gold: #3e1f1d;
-  --text: #3e1f1d;
-  --text-dim: #6b4a32;
-  --button-text: #fbf3dc;
+  --gold: var(--word);
+  --text: var(--word);
+  --text-dim: var(--wood-dark);
+  --button-text: var(--paper-light);
 }
 
 /* 어두운 바탕 위의 것은 밝은 글자 색을 쓴다: 게임 화면 위에 바로 뜨는 것과 갈색 아래 막대 */
@@ -3264,10 +3214,10 @@ canvas {
 .connection,
 .drag-icon,
 .bottom {
-  --gold: #f2cf6a;
-  --text: #f7ecd6;
-  --text-dim: #d8c6a8;
-  --panel-edge: #1f1510;
+  --gold: var(--coin);
+  --text: var(--paper-light);
+  --text-dim: var(--paper-low);
+  --panel-edge: var(--ink);
   /* 글자색은 #hud에서 계산된 값이 물려 오므로 여기서 다시 정해야 밝은 글자가 된다. */
   color: var(--text);
 }
@@ -3291,8 +3241,8 @@ canvas {
   background: none;
   border-style: solid;
   border-color: transparent;
-  border-width: 10px;
-  border-image: url('./ui/skin/panel.png') 5 fill / 10px / 0 stretch;
+  border-width: 12px;
+  border-image: url('./ui/skin/frame.png') 6 fill / 12px / 0 repeat;
   box-shadow: none;
   color: var(--text);
   image-rendering: pixelated;
@@ -3303,8 +3253,8 @@ canvas {
   background: none;
   border-style: solid;
   border-color: transparent;
-  border-width: 8px;
-  border-image: url('./ui/skin/panel-dark.png') 4 fill / 8px / 0 stretch;
+  border-width: 6px;
+  border-image: url('./ui/skin/plate.png') 3 fill / 6px / 0 repeat;
   box-shadow: none;
   image-rendering: pixelated;
 }
@@ -3318,31 +3268,29 @@ canvas {
 
 .slot {
   background: var(--slot);
-  border: 2px solid #9d775d;
-  border-radius: 3px;
+  border: 2px solid var(--wood-light);
 }
 
 /* 갈색 아래 막대 안의 경험치·체력 막대와 고른 것 표시는 더 어두운 바탕에 밝은 글자 */
 .bottom {
-  --slot-sunken: #4a2c20;
+  --slot-sunken: var(--wood-dark);
 }
 
 .picked {
-  background: #603928;
-  border-color: #3e1f1d;
-  border-radius: 3px;
+  background: var(--wood-dark);
+  border-color: var(--word);
 }
 
 .hotbar .memo-slot {
   background: var(--slot);
-  border-color: #9d775d;
+  border-color: var(--wood-light);
 }
 
 .hotbar .slot.selected,
 .hotbar .memo-slot.selected {
-  background: #f2e3b4;
-  border-color: #3e1f1d;
-  box-shadow: 0 0 0 2px #f2cf6a;
+  background: var(--paper);
+  border-color: var(--word);
+  box-shadow: 0 0 0 2px var(--coin);
 }
 
 /* 버튼: 보통은 초록, 주 버튼은 밝은 초록, 고른 탭은 밝은 초록이 눌린 모양, 누르는 동안은 눌린 그림 */
@@ -3353,7 +3301,7 @@ canvas {
   border-style: solid;
   border-color: transparent;
   border-width: 6px 6px 8px;
-  border-image: url('./ui/skin/button.png') 4 4 5 fill / 6px 6px 8px / 0 stretch;
+  border-image: url('./ui/skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
   box-shadow: none;
   image-rendering: pixelated;
 }
@@ -3361,7 +3309,7 @@ canvas {
 #hud button:active:not(:disabled),
 .login button:active:not(:disabled) {
   border-width: 8px 6px 6px;
-  border-image: url('./ui/skin/button-down.png') 4 fill / 8px 6px 6px / 0 stretch;
+  border-image: url('./ui/skin/button-down.png') 4 3 3 3 fill / 8px 6px 6px / 0 stretch;
 }
 
 #hud button:disabled,
@@ -3371,9 +3319,8 @@ canvas {
 
 #hud button.chosen {
   color: var(--button-text);
-  font-weight: 700;
   border-width: 8px 6px 6px;
-  border-image: url('./ui/skin/button-light-down.png') 4 fill / 8px 6px 6px / 0 stretch;
+  border-image: url('./ui/skin/button-on.png') 4 3 3 3 fill / 8px 6px 6px / 0 stretch;
 }
 
 #hud .modal-button.primary,
@@ -3384,9 +3331,8 @@ canvas {
 
 /* 엘리베이터가 서 있는 층 버튼 */
 #hud .elevator-button.here {
-  font-weight: 700;
   border-width: 8px 6px 6px;
-  border-image: url('./ui/skin/button-light-down.png') 4 fill / 8px 6px 6px / 0 stretch;
+  border-image: url('./ui/skin/button-on.png') 4 3 3 3 fill / 8px 6px 6px / 0 stretch;
 }
 
 #hud ::placeholder {
@@ -3396,7 +3342,7 @@ canvas {
 
 /* 칸 안의 작은 숫자는 황토색 칸 위라 늘 진한 색 */
 .slot-key {
-  color: #3e1f1d;
+  color: var(--word);
 }
 
 @media (max-width: 620px) {
@@ -3427,18 +3373,17 @@ canvas {
 
 .help-label {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .wanted-title {
-  color: #8a1410;
+  color: var(--red);
 }
 
-.wanted-row.karma-1 .wanted-name { color: #8a4a2a; }
-.wanted-row.karma-2 .wanted-name { color: #9a3a22; }
-.wanted-row.karma-3 .wanted-name { color: #aa2a1a; }
-.wanted-row.karma-4 .wanted-name { color: #b81810; }
-.wanted-row.karma-5 .wanted-name { color: #c80000; }
+.wanted-row.karma-1 .wanted-name { color: var(--wood); }
+.wanted-row.karma-2 .wanted-name { color: var(--red); }
+.wanted-row.karma-3 .wanted-name { color: var(--red); }
+.wanted-row.karma-4 .wanted-name { color: var(--red); }
+.wanted-row.karma-5 .wanted-name { color: var(--red); }
 
 .wanted-row.mine .wanted-name::after {
   color: var(--text);
@@ -3446,7 +3391,7 @@ canvas {
 
 /* 채팅 기록은 어두운 바탕을 더 진하게 */
 .chat-log {
-  background: rgb(20 14 10 / 82%);
+  background: var(--ink);
 }
 
 /* 가운데 창: 폭과 여백을 줄이고 아래 막대 위쪽 공간 안에 들어오게 한다. */
@@ -3482,11 +3427,13 @@ canvas {
 .elevator-button {
   width: 40px;
   height: 40px;
-  font-size: 18px;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .office-title {
-  font-size: 19px;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .modal-backdrop {
@@ -3583,13 +3530,13 @@ canvas {
 .elevator-button {
   width: 34px;
   height: 34px;
-  font-size: 16px;
+  font: var(--t-title);
+  text-shadow: none;
   line-height: 1;
   padding: 0;
 }
 
-.office-sell,
-.office-close {
+.office-sell {
   margin-top: 6px;
   padding: 3px 10px;
 }
@@ -3601,11 +3548,11 @@ canvas {
 }
 
 .board-notice-head {
-  background: var(--slot-sunken);
+  background: var(--paper-low);
 }
 
 .board-notice-badge {
-  color: #fff3d6;
+  color: var(--paper-light);
   background: var(--gold);
 }
 
@@ -3618,27 +3565,28 @@ canvas {
 
   .bag-tab {
     padding: 4px 2px;
-    font-size: 13px;
+    font: var(--t-small);
+    text-shadow: none;
   }
 }
 
 /* 오름·내림 색: 크림색 창에서는 진하게, 어두운 이름표(거래소 전광판) 위에서는 예전 밝은 색 */
 .tone-up {
-  color: #c8281c !important;
+  color: var(--red) !important;
 }
 
 .tone-down {
-  color: #1f5fc4 !important;
+  color: var(--blue) !important;
 }
 
 .player-tag .tone-up,
 .ticker-name .tone-up {
-  color: #ff7b6e !important;
+  color: var(--coral) !important;
 }
 
 .player-tag .tone-down,
 .ticker-name .tone-down {
-  color: #7fb2ff !important;
+  color: var(--sky) !important;
 }
 
 /* 조작 안내를 닫아 두었을 때 보이는 작은 상자. 누르거나 H를 치면 다시 열린다. */
@@ -3661,7 +3609,7 @@ canvas {
 }
 
 #hud .office-place .office-place-roster.busy {
-  color: #ffe27a;
+  color: var(--coin);
 }
 
 /* 지옥 던전처럼 분위기가 정해진 맵: 화면 가장자리를 검붉게 어둡게 한다(src/game/gloom.ts가 #game에 gloom을 붙임). */
@@ -3684,7 +3632,7 @@ canvas {
 
 /* 포션으로 찬 체력 */
 .float-text.heal {
-  color: #8ff0a0;
+  color: var(--leaf);
 }
 
 /* 인벤토리 탭이 여섯 개라(포션 탭이 늘어남) 이름이 두 줄로 꺾이지 않게 한다. */
@@ -3712,12 +3660,9 @@ canvas {
 .land-tip,
 .land-summary {
   min-height: 1.4em;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
-}
-
-.land-summary {
-  font-weight: 700;
 }
 
 /* 농협 씨앗: 이름 아래 한 줄에 1·10·100개 버튼, 그 아래 줄에 직접 입력 칸 */
@@ -3889,8 +3834,7 @@ canvas {
   gap: 8px;
   width: max-content;
   padding: 3px 4px 3px 10px;
-  background: rgb(20 14 10 / 82%);
-  font-weight: 700;
+  background: var(--ink);
   pointer-events: auto;
   cursor: pointer;
 }
@@ -3913,10 +3857,10 @@ canvas {
 .chat-unread {
   min-width: 20px;
   padding: 0 5px;
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
-  border-radius: 3px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 18px;
   text-align: center;
 }
@@ -3943,8 +3887,8 @@ canvas {
 /* 게임 판: 두꺼운 검은 테와 금색 바깥 줄 */
 .casino .casino-stage {
   margin: 10px 0 8px;
-  border: 3px solid #1c120c;
-  box-shadow: 0 0 0 2px #c8962e;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 2px var(--wood-edge);
   image-rendering: pixelated;
 }
 
@@ -3955,7 +3899,6 @@ canvas {
   justify-content: center;
   min-height: 30px;
   padding: 2px 8px;
-  border-radius: 3px;
 }
 
 .casino .casino-message:empty {
@@ -3963,14 +3906,14 @@ canvas {
 }
 
 .casino .casino-message.win {
-  color: #3e1f1d;
-  background: #f2cf6a;
-  box-shadow: inset 0 0 0 2px #b8862b;
+  color: var(--word);
+  background: var(--coin);
+  box-shadow: inset 0 0 0 2px var(--paper-edge);
 }
 
 .casino .casino-message.lose {
-  color: #f7ecd6;
-  background: #6b4a32;
+  color: var(--paper-light);
+  background: var(--wood);
 }
 
 /* 금액 칸은 입력 칸 기본 폭(글자 20개) 아래로 줄지 못해 휴대폰에서 창보다 18px 넓었다(가로 스크롤, 전부터). 창 폭에 맞춰 줄게 한다. */
@@ -3980,7 +3923,7 @@ canvas {
 
 /* 걸 곳: 색 점 + 큰 이름, 아래에 금색 배당 딱지 */
 #hud .casino-pick {
-  --pick: #f2cf6a;
+  --pick: var(--coin);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3993,26 +3936,26 @@ canvas {
 #hud .casino-pick[data-pick='L'],
 #hud .casino-pick[data-pick='L3'],
 #hud .casino-pick[data-pick='L4'] {
-  --pick: #e0453a;
+  --pick: var(--red);
 }
 
 #hud .casino-pick[data-pick='even'],
 #hud .casino-pick[data-pick='R'],
 #hud .casino-pick[data-pick='R3'],
 #hud .casino-pick[data-pick='R4'] {
-  --pick: #4a82e8;
+  --pick: var(--blue);
 }
 
 #hud .casino-picks-snail .casino-pick[data-pick='1'] {
-  --pick: #ff9a3c;
+  --pick: var(--orange);
 }
 
 #hud .casino-picks-snail .casino-pick[data-pick='2'] {
-  --pick: #9a6adf;
+  --pick: var(--violet);
 }
 
 #hud .casino-picks-snail .casino-pick[data-pick='3'] {
-  --pick: #3ab0d8;
+  --pick: var(--sky);
 }
 
 #hud .casino-pick-label {
@@ -4020,8 +3963,8 @@ canvas {
   align-items: center;
   gap: 6px;
   color: var(--button-text);
-  font-size: 17px;
-  line-height: 1.2;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 #hud .casino-pick-label::before {
@@ -4030,23 +3973,23 @@ canvas {
   width: 10px;
   height: 10px;
   background: var(--pick);
-  border: 2px solid #1c120c;
+  border: 2px solid var(--ink);
   border-radius: 50%;
 }
 
 #hud .casino-pick-odds {
   padding: 0 6px;
-  color: #3e1f1d;
-  background: #f2cf6a;
-  border-radius: 3px;
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--word);
+  background: var(--coin);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 18px;
 }
 
 /* 사다리 8칸은 이름을 한 줄로 */
 #hud .casino-picks-ladder .casino-pick-label {
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
@@ -4056,53 +3999,53 @@ canvas {
 }
 
 #hud .casino-picks-oddeven .casino-pick-label {
-  font-size: 22px;
+  font: var(--t-big);
+  text-shadow: none;
 }
 
 /* 고른 곳: 밝은 눌린 버튼 + 금색 테 */
 #hud .casino-pick.chosen {
-  box-shadow: 0 0 0 2px #f2cf6a;
+  box-shadow: 0 0 0 2px var(--coin);
 }
 
 #hud .casino-pick.chosen .casino-pick-label {
-  color: #ffffff;
+  color: var(--paper-light);
 }
 
 /* 금액 칩: +100(흰), +1,000(빨강), +10,000(파랑)은 둥근 칩, 최대·지우기는 작은 버튼 */
 #hud .casino-amount .casino-chip:nth-of-type(-n + 3) {
-  --chip: #e8e2d4;
-  --chip-edge: #8a7a6a;
-  --chip-text: #3e1f1d;
+  --chip: var(--paper-light);
+  --chip-edge: var(--wood-light);
+  --chip-text: var(--word);
   border: 0;
   border-image: none;
-  border-radius: 999px;
   padding: 6px 4px;
   color: var(--chip-text);
   background: var(--chip);
-  box-shadow: inset 0 0 0 3px var(--chip), inset 0 0 0 5px var(--chip-edge), 0 0 0 2px #1c120c, 0 3px 0 0 #1c120c;
-  font-weight: 700;
+  box-shadow: inset 0 0 0 3px var(--chip), inset 0 0 0 5px var(--chip-edge), 0 0 0 2px var(--ink), 0 3px 0 0 var(--ink);
 }
 
 #hud .casino-amount .casino-chip:nth-of-type(2) {
-  --chip: #c8382f;
-  --chip-edge: #f7ecd6;
-  --chip-text: #ffffff;
+  --chip: var(--red);
+  --chip-edge: var(--paper-light);
+  --chip-text: var(--paper-light);
 }
 
 #hud .casino-amount .casino-chip:nth-of-type(3) {
-  --chip: #2f5fb8;
-  --chip-edge: #f7ecd6;
-  --chip-text: #ffffff;
+  --chip: var(--blue);
+  --chip-edge: var(--paper-light);
+  --chip-text: var(--paper-light);
 }
 
 #hud .casino-amount .casino-chip:nth-of-type(-n + 3):active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: inset 0 0 0 3px var(--chip), inset 0 0 0 5px var(--chip-edge), 0 0 0 2px #1c120c;
+  box-shadow: inset 0 0 0 3px var(--chip), inset 0 0 0 5px var(--chip-edge), 0 0 0 2px var(--ink);
 }
 
 #hud .casino-amount .casino-chip:nth-of-type(n + 4) {
   flex: 0 0 auto;
-  font-size: 14px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 /* 걸기 버튼: 밝은 큰 버튼 */
@@ -4110,8 +4053,8 @@ canvas {
   width: 100%;
   margin-top: 8px;
   padding: 8px 10px;
-  font-size: 17px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 #hud .casino .office-sell:not(:disabled) {
@@ -4126,7 +4069,8 @@ canvas {
   }
 
   #hud .casino-picks-ladder .casino-pick-label {
-    font-size: 14px;
+    font: var(--t-body);
+    text-shadow: var(--thick);
     gap: 3px;
   }
 
@@ -4136,13 +4080,15 @@ canvas {
   }
 
   #hud .casino-pick-odds {
-    font-size: 12px;
+    font: var(--t-small);
+    text-shadow: none;
     padding: 0 4px;
   }
 
   #hud .casino-amount .casino-chip:nth-of-type(-n + 3) {
     padding: 6px 2px;
-    font-size: 13px;
+    font: var(--t-small);
+    text-shadow: none;
   }
 }
 
@@ -4151,28 +4097,28 @@ canvas {
    색: 판 금화는 마을 골드(진한 갈색 글자)와 다른 청록, BP는 주황, 칸 색은 초록·노랑·빨강.
    창(크림 바탕) 안은 진한 색, 필드 HUD(어두운 반투명 바탕)는 밝은 색을 쓴다. 버튼은 게임의 #hud button 스킨을 그대로 쓴다. */
 :root {
-  --adv-coin: #13766a;
-  --adv-bp: #d0602a;
-  --adv-easy: #2e8a2a;
-  --adv-even: #9a6c00;
-  --adv-hard: #c0392b;
-  --adv-hero: #5fc85a;
-  --adv-foe: #e8503c;
-  --adv-input: #f6ecc8;
+  --adv-coin: var(--green);
+  --adv-bp: var(--orange);
+  --adv-easy: var(--green);
+  --adv-even: var(--wood-light);
+  --adv-hard: var(--red);
+  --adv-hero: var(--leaf);
+  --adv-foe: var(--red);
+  --adv-input: var(--paper-light);
 }
 
 .adv-hud-row,
 .adv-hud .adv-badge {
-  --adv-coin: #7fe8d8;
-  --adv-bp: #ff9a5a;
-  --adv-easy: #7fe07a;
-  --adv-even: #ffd85a;
-  --adv-hard: #ff6b5a;
-  --gold: #f2cf6a;
-  --text: #f7ecd6;
-  --text-dim: #d8c6a8;
-  --panel-edge: #1f1510;
-  --slot-sunken: #2c1e16;
+  --adv-coin: var(--sky);
+  --adv-bp: var(--coral);
+  --adv-easy: var(--leaf);
+  --adv-even: var(--coin);
+  --adv-hard: var(--coral);
+  --gold: var(--coin);
+  --text: var(--paper-light);
+  --text-dim: var(--paper-low);
+  --panel-edge: var(--ink);
+  --slot-sunken: var(--ink);
   color: var(--text);
 }
 
@@ -4195,36 +4141,34 @@ canvas {
   height: 9px;
   background: var(--adv-bp);
   border: 1px solid var(--panel-edge);
-  box-shadow: inset -1px -1px 0 rgb(0 0 0 / 30%);
+  box-shadow: inset -1px -1px 0 var(--wood-shade);
 }
 
 .adv-bp-dot.spent {
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   box-shadow: none;
 }
 
 .adv-bp-text {
   margin-left: 4px;
   color: var(--adv-bp);
-  font-weight: 700;
 }
 
 .adv-coin {
   color: var(--adv-coin);
-  font-weight: 700;
 }
 
 .adv-gold {
   color: var(--gold);
-  font-weight: 700;
 }
 
 .adv-chip {
   display: inline-block;
   padding: 0 6px;
   border: 1px solid var(--panel-edge);
-  background: var(--slot-sunken);
-  font-size: 13px;
+  background: var(--paper-low);
+  font: var(--t-small);
+  text-shadow: none;
   white-space: nowrap;
 }
 
@@ -4239,7 +4183,7 @@ canvas {
 }
 
 .adv-battle.boss {
-  box-shadow: inset 0 0 0 2px #8a3a2a, 0 0 0 2px #f2cf6a;
+  box-shadow: inset 0 0 0 2px var(--wood), 0 0 0 2px var(--coin);
 }
 
 /* 자리 글("그늘 동굴 보스 · Lv. 450,000", 숫자를 줄이지 않은 뒤 길어짐)이 BP 점 옆에 들어가지 않으면 BP 점이 다음 줄 오른쪽으로 내려간다(휴대폰, 에이전트가 정함) */
@@ -4250,7 +4194,6 @@ canvas {
   align-items: center;
   gap: 2px 8px;
   margin-bottom: 6px;
-  font-weight: 700;
 }
 
 .adv-battle-head .adv-bp {
@@ -4279,8 +4222,8 @@ canvas {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 14px;
-  line-height: 1.3;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-fighter-name b {
@@ -4302,7 +4245,7 @@ canvas {
   position: relative;
   height: 12px;
   margin-top: 3px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -4313,13 +4256,13 @@ canvas {
 }
 
 .adv-hp-lag {
-  background: #fff3c4;
+  background: var(--paper-light);
   transition: width 0.35s ease-out 0.15s;
 }
 
 .adv-hp-fill {
   background: var(--adv-hero);
-  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 22%), inset 0 2px 0 rgb(255 255 255 / 25%);
+
 }
 
 .adv-fighter.foe .adv-hp-lag,
@@ -4334,8 +4277,8 @@ canvas {
 .adv-hp-text {
   margin-top: 1px;
   color: var(--text-dim);
-  font-size: 12px;
-  line-height: 1.2;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .adv-fighter.foe .adv-hp-text {
@@ -4363,25 +4306,25 @@ canvas {
 /* 머리 위 숫자: 필드의 float-text와 같은 글꼴·외곽선. 자리는 % (무대 기준) */
 .adv-float {
   position: absolute;
-  font-size: 18px;
-  font-weight: 800;
+  font: var(--t-body);
   line-height: 1;
-  text-shadow: 2px 0 #000, 0 2px #000, -2px 0 #000, 0 -2px #000, 1px 1px #000, -1px -1px #000;
+  text-shadow: 2px 0 var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 0 -2px var(--ink), 1px 1px var(--ink), -1px -1px var(--ink);
   white-space: nowrap;
   transform: translate(-50%, 0);
   animation: adv-float 0.75s ease-out forwards;
 }
 
-.adv-float.to-foe { color: #ffffff; }
-.adv-float.to-hero { color: #ff8a7a; }
-.adv-float.crit { color: #ffe14d; font-size: 24px; }
-.adv-float.heal { color: #8ff0a0; font-size: 15px; }
-.adv-float.note { color: #fff3c4; font-size: 14px; }
+.adv-float.to-foe { color: var(--paper-light); }
+.adv-float.to-hero { color: var(--coral); }
+.adv-float.crit { color: var(--coin); font: var(--t-big); text-shadow: none; }
+.adv-float.heal { color: var(--leaf); font: var(--t-body); text-shadow: var(--thick); }
+.adv-float.note { color: var(--paper-light); font: var(--t-body); text-shadow: var(--thick); }
 
 .adv-float .combo {
   margin-left: 2px;
-  font-size: 13px;
-  color: #ffd27a;
+  font: var(--t-body);
+  text-shadow: var(--thick);
+  color: var(--coin);
 }
 
 @keyframes adv-float {
@@ -4398,9 +4341,10 @@ canvas {
   min-height: 52px;
   margin-top: 8px;
   padding: 6px 8px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-result[hidden] {
@@ -4419,9 +4363,10 @@ canvas {
   margin: 6px 0 0;
   padding: 3px 8px;
   overflow: hidden;
-  background: #241812;
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 18px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -4430,7 +4375,7 @@ canvas {
 .adv-log-line {
   margin: 0;
   overflow: hidden;
-  color: #f7ecd6;
+  color: var(--paper-light);
   white-space: nowrap;
   text-overflow: ellipsis;
   animation: adv-log-in 0.1s ease-out;
@@ -4440,17 +4385,16 @@ canvas {
 .adv-log-line:nth-last-child(2) { opacity: 0.72; }
 .adv-log-line:nth-last-child(3) { opacity: 0.45; }
 
-.adv-log-line b { color: #ffffff; font-weight: 700; }
-.adv-log-line .combo { color: #ffd27a; }
-.adv-log-line .heal { color: #8ff0a0; }
+.adv-log-line b { color: var(--paper-light); }
+.adv-log-line .combo { color: var(--coin); }
+.adv-log-line .heal { color: var(--leaf); }
 .adv-log-line.crit,
-.adv-log-line.crit b { color: #ffe14d; }
-.adv-log-line.crit .tag { font-weight: 700; }
+.adv-log-line.crit b { color: var(--coin); }
 .adv-log-line.take,
-.adv-log-line.take b { color: #ff8a7a; }
-.adv-log-line.note { color: #fff3c4; }
-.adv-log-line.win { color: #f2cf6a; font-weight: 700; }
-.adv-log-line.lose { color: #ff6b5a; font-weight: 700; }
+.adv-log-line.take b { color: var(--coral); }
+.adv-log-line.note { color: var(--paper-light); }
+.adv-log-line.win { color: var(--coin); }
+.adv-log-line.lose { color: var(--coral); }
 
 @keyframes adv-log-in {
   from { opacity: 0; transform: translateY(4px); }
@@ -4460,15 +4404,16 @@ canvas {
   .adv-log {
     height: calc(3 * 17px + 8px);
     padding: 3px 6px;
-    font-size: 12px;
+    font: var(--t-small);
+    text-shadow: none;
     line-height: 17px;
   }
 }
 
 .adv-result-word {
   margin-right: 4px;
-  font-size: 20px;
-  font-weight: 800;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .adv-result.win .adv-result-word { color: var(--gold); }
@@ -4477,17 +4422,17 @@ canvas {
 .adv-result-next {
   flex-basis: 100%;
   color: var(--text-dim);
-  font-size: 12px;
+  font: var(--t-small);
+  text-shadow: none;
 }
-
 
 .adv-new {
   margin-left: 3px;
   padding: 0 3px;
-  color: #fff;
-  background: #c0392b;
-  font-size: 11px;
-  font-weight: 800;
+  color: var(--paper-light);
+  background: var(--red);
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 /* ───────── 판 결과 화면 ───────── */
@@ -4495,14 +4440,14 @@ canvas {
   position: absolute;
   inset: 0;
   z-index: 6;
-  background: rgb(12 6 8 / 78%);
+  background: var(--ink);
   pointer-events: auto;
 }
 
 .adv-end {
   width: min(460px, calc(100% - 32px));
   text-align: center;
-  box-shadow: inset 0 0 0 2px #6d4f39, 0 0 0 2px #5a1c18;
+  box-shadow: inset 0 0 0 2px var(--wood), 0 0 0 2px var(--wood-dark);
 }
 
 .adv-end canvas {
@@ -4514,10 +4459,9 @@ canvas {
 }
 
 .adv-end-title {
-  color: #a8281a;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: 1px;
+  color: var(--red);
+  font: var(--t-big);
+  text-shadow: none;
 }
 
 .adv-end-sub {
@@ -4531,7 +4475,7 @@ canvas {
   gap: 4px 12px;
   padding: 8px 12px;
   text-align: left;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -4542,13 +4486,14 @@ canvas {
 
 .adv-end-take {
   display: block;
-  font-size: 17px;
-  font-weight: 800;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-end-from {
   color: var(--text-dim);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-weapons {
@@ -4578,21 +4523,19 @@ canvas {
   left: 1px;
   bottom: 0;
   color: var(--gold);
-  font-size: 10px;
-  font-weight: 800;
+  font: var(--t-small);
   line-height: 1;
-  text-shadow: 1px 1px #000;
+  text-shadow: 1px 1px var(--ink);
 }
 
 .adv-weapon-plus {
   position: absolute;
   right: 1px;
   top: 0;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 800;
+  color: var(--paper-light);
+  font: var(--t-small);
   line-height: 1;
-  text-shadow: 1px 1px #000;
+  text-shadow: 1px 1px var(--ink);
 }
 
 .adv-weapon.new {
@@ -4604,8 +4547,8 @@ canvas {
 }
 
 .adv-weapon.chosen {
-  border-color: #7fe8d8;
-  box-shadow: 0 0 0 1px #7fe8d8;
+  border-color: var(--sky);
+  box-shadow: 0 0 0 1px var(--sky);
 }
 
 /* ───────── 모험 창 ───────── */
@@ -4621,7 +4564,8 @@ canvas {
   padding: 6px 10px;
   background: var(--slot);
   border: 2px solid var(--panel-edge);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-status-right {
@@ -4637,8 +4581,8 @@ canvas {
   margin: 8px 0 0;
   padding: 6px 10px;
   color: var(--text-dim);
-  font-size: 13px;
-  line-height: 1.5;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: pre-line;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -4649,8 +4593,8 @@ canvas {
 @media (max-width: 520px) {
   .adv-intro {
     padding: 5px 8px;
-    font-size: 12.5px;
-    line-height: 1.45;
+    font: var(--t-body);
+    text-shadow: var(--thick);
   }
 }
 
@@ -4665,16 +4609,15 @@ canvas {
   flex: 1;
   padding: 6px 2px;
   color: var(--text-dim);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--slot-sunken);
   font: inherit;
-  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .adv-tab.chosen {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border-color: var(--panel-edge);
 }
@@ -4685,10 +4628,11 @@ canvas {
   right: -4px;
   min-width: 18px;
   padding: 0 4px;
-  color: #fff;
-  background: #d8432f;
+  color: var(--paper-light);
+  background: var(--red);
   border: 1px solid var(--panel-edge);
-  font-size: 11px;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 15px;
 }
 
@@ -4727,17 +4671,19 @@ canvas {
 }
 
 .adv-zone-name {
-  font-size: 17px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .adv-zone-line {
   color: var(--text-dim);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-zone-boss {
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-go {
@@ -4745,18 +4691,17 @@ canvas {
   width: 100%;
   margin-top: 10px;
   padding: 10px;
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border: 2px solid var(--panel-edge);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 800;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   cursor: pointer;
 }
 
 .adv-go:disabled {
   color: var(--text-dim);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   cursor: default;
 }
 
@@ -4775,14 +4720,13 @@ canvas {
   align-items: baseline;
   gap: 8px;
   padding: 2px 6px;
-  font: inherit;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   cursor: pointer;
 }
 
 .adv-start-name {
   flex: 1;
-  font-weight: 700;
   text-align: left;
   white-space: nowrap;
 }
@@ -4790,7 +4734,8 @@ canvas {
 .adv-note {
   margin-top: 6px;
   color: var(--text-dim);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 스텟 */
@@ -4802,8 +4747,8 @@ canvas {
 }
 
 .adv-points-left {
-  font-size: 17px;
-  font-weight: 800;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-points-left b {
@@ -4825,18 +4770,15 @@ canvas {
   border: 2px solid var(--slot-sunken);
 }
 
-.adv-stat-key {
-  font-weight: 800;
-}
-
 .adv-stat-value {
-  font-size: 16px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-stat-desc {
   color: var(--text-dim);
-  font-size: 12px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-stat-add {
@@ -4850,17 +4792,17 @@ canvas {
   height: 28px;
   padding: 0;
   color: var(--text);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
   font: inherit;
-  font-weight: 800;
   cursor: pointer;
 }
 
 .adv-step.wide {
   width: auto;
   padding: 0 6px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-add-input {
@@ -4872,7 +4814,6 @@ canvas {
   background: var(--adv-input);
   border: 2px solid var(--panel-edge);
   font: inherit;
-  font-weight: 700;
 }
 
 .adv-row {
@@ -4889,12 +4830,11 @@ canvas {
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
   font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 
 .adv-btn.gold {
-  color: #2a1d16;
+  color: var(--ink);
   background: var(--gold);
   border-color: var(--panel-edge);
 }
@@ -4908,7 +4848,8 @@ canvas {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   cursor: pointer;
 }
 
@@ -4928,9 +4869,10 @@ canvas {
   margin-top: 8px;
   padding: 6px 8px;
   color: var(--text-dim);
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 상점, 장신구 */
@@ -4944,7 +4886,6 @@ canvas {
 
 .adv-section {
   margin: 10px 0 4px;
-  font-weight: 800;
 }
 
 .adv-items {
@@ -4967,14 +4908,14 @@ canvas {
 }
 
 .adv-item.owned {
-  border-color: #8a6a3a;
+  border-color: var(--wood-light);
 }
 
 .adv-item-icon {
   grid-row: span 3;
   width: 36px;
   height: 36px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -4987,15 +4928,14 @@ canvas {
 }
 
 .adv-item-name {
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-item-effect {
-  color: #2e7a2a;
-  font-size: 13px;
-  line-height: 1.3;
+  color: var(--green);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-item-foot {
@@ -5003,12 +4943,14 @@ canvas {
   justify-content: space-between;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-item-foot .adv-btn {
   padding: 1px 8px;
-  font-size: 13px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .adv-gear {
@@ -5042,11 +4984,12 @@ canvas {
   display: grid;
   place-items: center;
   color: var(--text-dim);
-  font-size: 11px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .adv-gear-slot.locked {
-  background: repeating-linear-gradient(45deg, var(--slot-sunken) 0 4px, #a8845e 4px 8px);
+  background: var(--paper-edge);
 }
 
 .adv-gear-slot.locked::after {
@@ -5056,7 +4999,8 @@ canvas {
   display: grid;
   place-items: center;
   color: var(--text-dim);
-  font-size: 11px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 /* 컬렉션 */
@@ -5066,12 +5010,13 @@ canvas {
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-bar {
   height: 10px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
@@ -5108,7 +5053,7 @@ canvas {
   align-items: center;
   gap: 8px;
   padding: 4px 10px;
-  background: rgb(31 21 16 / 82%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
   white-space: nowrap;
 }
@@ -5117,27 +5062,27 @@ canvas {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-gauge-bar {
   position: relative;
   width: 150px;
   height: 12px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
   border: 2px solid var(--panel-edge);
 }
 
 .adv-gauge-bar span {
   display: block;
   height: 100%;
-  background: linear-gradient(#ffb36a, #e8743a);
+  background: var(--orange);
 }
 
 .adv-gauge.full .adv-gauge-bar {
-  border-color: #ffd27a;
-  box-shadow: 0 0 0 1px #ffd27a;
+  border-color: var(--coin);
+  box-shadow: 0 0 0 1px var(--coin);
 }
 
 .adv-hud-button {
@@ -5146,9 +5091,8 @@ canvas {
   color: var(--text);
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-small);
+  text-shadow: none;
   cursor: pointer;
 }
 
@@ -5165,8 +5109,8 @@ canvas {
   padding: 6px 10px 10px;
   border-style: solid;
   border-color: transparent;
-  border-width: 10px;
-  border-image: url('./ui/skin/panel.png') 5 fill / 10px / 0 stretch;
+  border-width: 12px;
+  border-image: url('./ui/skin/frame.png') 6 fill / 12px / 0 repeat;
   color: var(--text);
   image-rendering: pixelated;
   pointer-events: auto;
@@ -5211,30 +5155,31 @@ canvas {
 
 @media (max-width: 520px) {
   .adv-fighters { gap: 8px; }
-  .adv-float { font-size: 15px; }
-  .adv-float.crit { font-size: 19px; }
+  .adv-float { font: var(--t-body); text-shadow: var(--thick); }
+  .adv-float.crit { font: var(--t-body); text-shadow: var(--thick); }
   .adv-zone { grid-template-columns: 88px 1fr; }
   .adv-zone canvas { width: 88px; }
-  .adv-tab { font-size: 14px; }
+  .adv-tab { font: var(--t-small); text-shadow: none; }
   .adv-stat { grid-template-columns: 40px 1fr; }
   .adv-stat-add { grid-column: span 2; justify-content: flex-end; }
   .adv-gauge-bar { width: 96px; }
-  .adv-hud-row { gap: 6px; padding: 3px 6px; font-size: 13px; }
+  .adv-hud-row { gap: 6px; padding: 3px 6px; font: var(--t-body); text-shadow: var(--thick); }
   .adv-stat-panel { top: auto; bottom: 90px; right: 50%; transform: translateX(50%); }
 }
 
 /* 지역 카드는 게임의 버튼 스킨(갈색) 위라 글자를 밝게: 던전 입장 창의 장소 버튼과 같은 모양 */
 #hud .adv-zone {
   --text: var(--button-text);
-  --text-dim: #ead9b6;
-  --adv-easy: #a8f08a;
+  --text-dim: var(--paper);
+  --adv-easy: var(--leaf);
   color: var(--text);
   background: none;
 }
 
 #hud .adv-zone.chosen .adv-zone-name::after {
   content: ' ✓ 고름';
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 보석: 단계마다 다섯 칸 한 줄 */
@@ -5253,8 +5198,8 @@ canvas {
   text-align: center;
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
-  font-size: 13px;
-  line-height: 1.25;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-gem.locked { opacity: 0.5; }
@@ -5267,19 +5212,20 @@ canvas {
 }
 
 .adv-gem-stat {
-  color: #2e7a2a;
-  font-weight: 700;
+  color: var(--green);
 }
 
 .adv-gem-own {
   color: var(--text-dim);
-  font-size: 12px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 /* 보석 가격(카드마다, 2026-12-01): 좁은 칸에서 "100,000,000G"가 넘치지 않게 줄여 한 줄로 */
 .adv-gem-price {
   max-width: 100%;
-  font-size: 12px;
+  font: var(--t-small);
+  text-shadow: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5287,21 +5233,22 @@ canvas {
 
 #hud .adv-gem button {
   padding: 0 8px;
-  font-size: 13px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 @media (max-width: 520px) {
   /* 보석이 고정 수치가 되어 글이 길다("HP +3,750,000", 2026-11-19): 칸 폭을 고르게 두고 스텟 이름과 숫자 사이에서 줄을 바꾼다 */
   .adv-gems { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
-  .adv-gem { font-size: 11px; min-width: 0; }
-  .adv-gem-stat { font-size: 10px; }
-  .adv-gem-price { font-size: 10px; white-space: normal; }
+  .adv-gem { font: var(--t-small); text-shadow: none; min-width: 0; }
+  .adv-gem-stat { font: var(--t-small); text-shadow: none; }
+  .adv-gem-price { font: var(--t-small); text-shadow: none; white-space: normal; }
 }
 
 /* 휴대폰: 상태 칸은 한 줄씩, 필드 스텟 창은 HUD 아래에 폭 가득 */
 @media (max-width: 520px) {
   /* 상태 칸은 휴대폰도 두 칸(디자인 21-2절): [BP | 금화] [모험 줄 또는 베이스 레벨 | 마을 골드] */
-  .adv-status { grid-template-columns: 1fr auto; gap: 1px 8px; padding: 5px 8px; font-size: 13px; }
+  .adv-status { grid-template-columns: 1fr auto; gap: 1px 8px; padding: 5px 8px; font: var(--t-body); text-shadow: var(--thick); }
   .adv-status-right { text-align: right; }
   /* 아래 끝은 모험 HUD(아래 166px + 줄 높이) 위에서 멈추고 안을 스크롤한다: HUD의 [스텟] 버튼을 다시 눌러 닫을 수 있게(에이전트가 정함) */
   .adv-stat-panel {
@@ -5335,13 +5282,13 @@ canvas {
   position: absolute;
   inset: 0;
   z-index: 8;
-  background: #120c0a;
+  background: var(--ink);
   pointer-events: auto;
   animation: adv-veil-in 0.12s ease-out backwards;
 }
 
 .adv-battle-veil.boss {
-  background: #2a0806;
+  background: var(--ink);
 }
 
 .adv-battle-veil.leave {
@@ -5435,30 +5382,31 @@ canvas {
   display: inline-block;
   margin-right: 6px;
   padding: 0 5px;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
+  color: var(--paper-light);
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 18px;
   vertical-align: 3px;
-  background: #6a4bb5;
-  border: 1px solid #2a1a4a;
+  background: var(--violet);
+  border: 1px solid var(--ink);
 }
 
 .status.adv-run .status-level {
-  color: #c9b3ff;
+  color: var(--lilac);
 }
 
 .status.adv-run .status-level.empty {
   color: var(--text-dim);
-  font-size: 16px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .status.adv-run .exp-fill {
-  background: #8a63e0;
+  background: var(--violet);
 }
 
 .player-level.adv-run {
-  color: #c9b3ff;
+  color: var(--lilac);
 }
 
 /* 들어가기 탭: 최고 레벨 순위(10명 + 내 순위, 디자인 세션 시안 rank-board.png). 창은 크림색이라 진한 글자. */
@@ -5476,42 +5424,40 @@ canvas {
   gap: 8px;
   min-height: 26px;
   padding: 2px 10px;
-  font-size: 14px;
-  background: rgb(184 146 106 / 35%);
+  font: var(--t-body);
+  text-shadow: var(--thick);
+  background: var(--paper-low);
 }
 
 .adv-rank-row:nth-child(even) {
-  background: rgb(184 146 106 / 20%);
+  background: var(--paper);
 }
 
 .adv-rank-n {
   color: var(--text-dim);
-  font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.adv-rank-n.top1 { color: #a86f00; }
-.adv-rank-n.top2 { color: #5f6b78; }
-.adv-rank-n.top3 { color: #9a5426; }
+.adv-rank-n.top1 { color: var(--red); }
+.adv-rank-n.top2 { color: var(--wood); }
+.adv-rank-n.top3 { color: var(--wood); }
 
 .adv-rank-name {
   overflow: hidden;
-  font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .adv-rank-lv {
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 /* 내 줄: 금빛 바탕과 테 */
 .adv-rank-row.me,
 .adv-rank-row.me:nth-child(even) {
-  background: rgb(242 207 106 / 55%);
-  box-shadow: inset 0 0 0 2px #a86f00;
+  background: var(--paper-light);
+  box-shadow: inset 0 0 0 2px var(--wood-light);
 }
 
 .adv-rank-row.me.none .adv-rank-lv,
@@ -5533,9 +5479,9 @@ canvas {
 .adv-message {
   min-height: 1.2em;
   margin-bottom: 4px;
-  color: #a8281a;
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--red);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-message:empty {
@@ -5566,21 +5512,22 @@ canvas {
   margin: 0 -2px 6px;
   padding: 4px 34px; /* 오른쪽 위 ? 단추에 포인트 수가 가려지지 않게(2026-12-24, 양쪽 같게 해서 가운데 맞춤) */
   color: var(--text);
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
-  background: rgb(242 207 106 / 16%);
-  border-bottom: 1px solid rgb(242 207 106 / 45%);
+  background: var(--wood);
+  border-bottom: 2px solid var(--ink);
 }
 
 .adv-levelup-head b {
   color: var(--gold);
-  font-size: 18px;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .adv-levelup-head em {
   color: var(--gold);
   font-style: normal;
-  font-weight: 700;
 }
 
 .adv-levelup-buttons {
@@ -5592,8 +5539,8 @@ canvas {
 #hud .adv-levelup-buttons .adv-btn {
   flex: 1;
   min-height: 44px;
-  font-size: 15px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
   white-space: normal;
 }
 
@@ -5606,6 +5553,7 @@ canvas {
    고른 무기 카드를 보이게 밀 때 버튼 줄에 가리지 않게 그만큼 띄운다(scroll-padding). 휴대폰에서만 하던 것을 PC에도(에이전트가 정함). */
 .adv-stat-panel.levelup {
   scroll-padding-bottom: 100px; /* 버튼 줄 높이 92px(큰 버튼 글이 두 줄) + 여유 */
+;
 }
 
 .adv-stat-panel.levelup .adv-levelup-buttons {
@@ -5613,14 +5561,15 @@ canvas {
   bottom: -10px;
   margin: 8px -10px -10px;
   padding: 8px 10px 10px;
-  background-color: #e5d6a1;
-  box-shadow: 0 -2px 0 rgb(96 57 40 / 40%);
+  background-color: var(--paper);
+  box-shadow: 0 -2px 0 var(--wood-shade);
 }
 
 @media (max-width: 520px) {
   #hud .adv-levelup-buttons .adv-btn {
     min-height: 48px;
-    font-size: 14px;
+    font: var(--t-small);
+    text-shadow: none;
   }
 }
 
@@ -5711,10 +5660,10 @@ canvas {
   border-width: 1px;
 }
 .adv-bp-dot.extra {
-  background: #f2c94c;
+  background: var(--coin);
 }
 .adv-bp-dot.extra.spent {
-  background: var(--slot-sunken);
+  background: var(--paper-low);
 }
 
 /* 스텟 버튼: 스텟마다 [+1] [+10] [+100] [절반] [전부], 위에 [추천대로] [고르게] */
@@ -5730,7 +5679,8 @@ canvas {
   min-width: 40px;
   height: 30px;
   padding: 0 6px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 .adv-step:disabled {
@@ -5757,9 +5707,6 @@ canvas {
 .adv-zone-row.locked {
   opacity: 0.55;
 }
-.adv-zone-row .adv-zone-name {
-  font-weight: 800;
-}
 
 /* 필드 HUD 귀환 버튼과 확인 창 */
 .adv-hud-button.adv-return {
@@ -5771,12 +5718,13 @@ canvas {
   text-align: center;
 }
 .adv-confirm-title {
-  font-size: 18px;
-  font-weight: 800;
+  font: var(--t-title);
+  text-shadow: none;
 }
 .adv-confirm-text {
   margin: 8px 0 12px;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 .adv-confirm .adv-row {
   justify-content: center;
@@ -5790,18 +5738,17 @@ canvas {
   gap: 6px;
   margin-top: 4px;
   padding: 2px 10px;
-  color: #fbf3dc;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  color: var(--paper-light);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
-  background: rgb(31 21 16 / 82%);
+  background: var(--ink);
   border: 2px solid var(--panel-edge);
 }
 .adv-light-dot {
   width: 10px;
   height: 10px;
-  border: 1px solid #fbf3dc;
+  border: 1px solid var(--paper-light);
 }
 
 @media (max-width: 520px) {
@@ -5860,15 +5807,15 @@ canvas {
   justify-content: center;
   gap: 4px;
   color: var(--text-dim);
-  font-size: 12px;
+  font: var(--t-small);
+  text-shadow: none;
   white-space: nowrap;
 }
 
 #hud .adv-preset-edit {
   padding: 0 4px;
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.3;
+  font: var(--t-small);
+  text-shadow: none;
   border-width: 3px 3px 4px;
   border-image-width: 3px 3px 4px;
   cursor: pointer;
@@ -5883,7 +5830,6 @@ canvas {
 @media (max-width: 620px) {
   #hud .adv-quick .adv-btn {
     white-space: normal;
-    line-height: 1.2;
   }
 }
 
@@ -5892,7 +5838,6 @@ canvas {
    필드 판(compact)은 줄바꿈되는 세 줄. */
 .adv-combat-head {
   margin: 8px 0 4px;
-  font-weight: 800;
 }
 
 .adv-combat {
@@ -5915,20 +5860,20 @@ canvas {
 .adv-cb .adv-cb-key {
   flex: none;
   min-width: 5.4em;
-  font-weight: 800;
   white-space: nowrap;
 }
 
 .adv-cb-val {
-  font-size: 16px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
 }
 
 .adv-cb-sub,
 .adv-cb-paren {
   color: var(--text-dim);
-  font-size: 12px;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .adv-cb-sub {
@@ -5953,18 +5898,14 @@ canvas {
 .adv-combat-lines {
   margin-top: 6px;
   padding: 3px 6px;
-  font-size: 13px;
-  line-height: 1.45;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   background: var(--slot);
   border: 2px solid var(--slot-sunken);
 }
 
 .adv-cb-item {
   white-space: nowrap;
-}
-
-.adv-cb-line .adv-cb-key {
-  font-weight: 800;
 }
 
 /* 저절로 나누기 줄: 켜기 상자 + [추천대로] [나누기 1~3](고른 것은 #hud button.chosen 모양). 넘치면 버튼 묶음이 다음 줄로.
@@ -5985,7 +5926,8 @@ canvas {
 
 #hud .adv-auto-pick {
   padding: 1px 6px;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   border-width: 4px 4px 5px;
   border-image-width: 4px 4px 5px;
 }
@@ -5998,7 +5940,8 @@ canvas {
 
 /* 필드 판(420px)에서 켜기 글과 고르기 넷이 한 줄에 들게 글을 한 단계 작게 */
 .adv-stat-panel .adv-auto .adv-toggle {
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-auto-num,
@@ -6031,7 +5974,6 @@ canvas {
   display: grid;
   gap: 2px;
   min-width: 0;
-  font-weight: 700;
   text-align: center;
 }
 
@@ -6052,11 +5994,11 @@ canvas {
   width: 100%;
   min-width: 0;
   padding: 6px;
-  color: #2b2118;
-  background: #fffbea;
+  color: var(--ink);
+  background: var(--paper-light);
   border: 2px solid var(--slot-sunken);
-  font: inherit;
-  font-size: 16px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-preset-nums .adv-preset-input {
@@ -6067,8 +6009,9 @@ canvas {
 /* 입구 맵 지역 포탈 이름표 둘째 줄(레벨 범위, 흐린 크림 #d8c6a8 디자인). 이길 확률 색은 없앴다(2026-11-18 사용자). */
 .portal-line2 {
   display: block;
-  color: #d8c6a8;
-  font-size: 11px;
+  color: var(--paper-low);
+  font: var(--t-small);
+  text-shadow: none;
   text-align: center;
 }
 /* 귀환 확인 창(Modal) */
@@ -6089,7 +6032,8 @@ canvas {
 .adv-credit {
   margin-top: 6px;
   color: var(--text-dim);
-  font-size: 11px;
+  font: var(--t-small);
+  text-shadow: none;
   text-align: right;
 }
 /* 입구 맵에서는 조우 게이지를 숨긴다(조우 없음). */
@@ -6110,8 +6054,8 @@ canvas {
 }
 
 .adv-wcard.on {
-  border-color: #a86f00;
-  box-shadow: inset 0 0 0 1px rgb(242 207 106 / 70%);
+  border-color: var(--wood-light);
+  box-shadow: inset 0 0 0 1px var(--coin);
 }
 
 .adv-wcard-icon {
@@ -6119,7 +6063,7 @@ canvas {
   place-items: center;
   width: 52px;
   height: 52px;
-  background: var(--slot-sunken);
+  background: var(--paper-low);
 }
 
 .adv-wcard-icon canvas {
@@ -6133,34 +6077,33 @@ canvas {
 }
 
 .adv-wcard-name {
-  font-size: 16px;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .adv-wcard-tag {
   padding: 0 5px;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  background: #a86f00;
+  color: var(--paper-light);
+  font: var(--t-small);
+  text-shadow: none;
+  background: var(--wood-light);
 }
 
 .adv-wcard-meta {
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-wcard-star {
-  color: #a86f00;
-  letter-spacing: -1px;
+  color: var(--wood-light);
 }
 
 .adv-wcard-plus {
   color: var(--text);
-  font-weight: 700;
 }
 
 .adv-wcard-kind {
-  color: #9a3a2a;
-  font-weight: 700;
+  color: var(--red);
 }
 
 .adv-wcard-fx {
@@ -6168,8 +6111,8 @@ canvas {
   flex-wrap: wrap;
   gap: 2px 10px;
   margin-top: 2px;
-  font-size: 15px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6186,8 +6129,8 @@ canvas {
 
 /* 낀 무기 칸: 금빛 테와 작은 E */
 .adv-weapon.equipped {
-  border-color: #a86f00;
-  box-shadow: 0 0 0 1px rgb(242 207 106 / 90%);
+  border-color: var(--wood-light);
+  box-shadow: 0 0 0 1px var(--coin);
 }
 
 .adv-weapon-on {
@@ -6196,13 +6139,13 @@ canvas {
   bottom: -4px;
   width: 13px;
   height: 13px;
-  color: #fff;
-  font-size: 9px;
-  font-weight: 800;
+  color: var(--paper-light);
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 13px;
   text-align: center;
-  background: #a86f00;
-  border: 1px solid #3e1f1d;
+  background: var(--wood-light);
+  border: 1px solid var(--word);
 }
 
 /* 스텟 판 맨 위 장착 칸 */
@@ -6225,13 +6168,14 @@ canvas {
   place-items: center;
   width: 46px;
   height: 46px;
-  background: var(--slot-sunken);
-  border: 2px solid #a86f00;
+  background: var(--paper-low);
+  border: 2px solid var(--wood-light);
 }
 
 .adv-equip-head {
   overflow: hidden;
-  font-size: 15px;
+  font: var(--t-title);
+  text-shadow: none;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -6240,14 +6184,13 @@ canvas {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   font-variant-numeric: tabular-nums;
 }
 
 .adv-equip-fx.dim {
   color: var(--text-dim);
-  font-weight: 400;
 }
 
 /* 낀 무기 칸의 E(오른쪽 아래 −4px)와 고른 칸 테가 스크롤 격자 밖으로 나가 스크롤 막대가 생기지 않게 여백을 둔다(에이전트가 정함). */
@@ -6292,7 +6235,8 @@ canvas {
 
 /* 모험 중 금화(2026-11-18 사용자 "보이게 하기", 위 HUD 줄 BP 점 옆, 디자인 adventure.css .adv-hud-gold). 숫자는 청록(.adv-coin). */
 .adv-hud-gold {
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -6304,7 +6248,8 @@ canvas {
 /* 휴대폰: HUD 줄 다른 글(13px)과 같게. 큰 금화(999.9만)에도 375px 안에 들게(에이전트가 정함). */
 @media (max-width: 520px) {
   .adv-hud-gold {
-    font-size: 13px;
+    font: var(--t-body);
+    text-shadow: var(--thick);
   }
 }
 
@@ -6334,9 +6279,9 @@ canvas {
 
 .adv-res-lvwrap {
   position: relative;
-  color: #5b3aa8;
-  font-size: 20px;
-  font-weight: 800;
+  color: var(--violet);
+  font: var(--t-title);
+  text-shadow: none;
   white-space: nowrap;
 }
 
@@ -6350,9 +6295,9 @@ canvas {
 /* 들어온 경험치: 막대가 차는 만큼 줄어 0이 된다(0이면 글을 비움) */
 .adv-res-gain {
   margin-left: auto;
-  color: #5b3aa8;
-  font-size: 16px;
-  font-weight: 800;
+  color: var(--violet);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6362,12 +6307,13 @@ canvas {
 }
 
 .adv-res-bar .exp-fill {
-  background: #8a63e0;
+  background: var(--violet);
 }
 
 .adv-res-exp {
   color: var(--text-dim);
-  font-size: 12px;
+  font: var(--t-small);
+  text-shadow: none;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -6387,13 +6333,13 @@ canvas {
   left: 50%;
   bottom: 0;
   padding: 0 6px;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 800;
+  color: var(--paper-light);
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 18px;
   white-space: nowrap;
-  background: #6a4bb5;
-  border: 1px solid #2a1a4a;
+  background: var(--violet);
+  border: 1px solid var(--ink);
   transform: translate(calc(-50% + var(--dx, 0px)), var(--dy, 0px));
   animation: lvup-rise 0.5s ease-out forwards;
 }
@@ -6452,7 +6398,7 @@ canvas {
   width: max-content;
   max-width: min(280px, calc(100vw - 150px));
   pointer-events: none;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
+  box-shadow: 0 4px 0 var(--wood-shade);
 }
 .adv-res-tip[hidden] { display: none; }
 .adv-wcard.view { grid-template-columns: 52px 1fr; text-align: left; }
@@ -6460,15 +6406,15 @@ canvas {
 /* 이긴 전투 요약(2026-11-19 사용자): "이겼습니다"와 요약 세 줄, 상자는 네 줄 높이로 늘고 줄을 흐리게 하지 않는다 */
 .adv-log.summary { height: calc(4 * 18px + 8px); }
 .adv-log.summary .adv-log-line { opacity: 1; }
-.adv-log-line.sum { color: #f7ecd6; }
+.adv-log-line.sum { color: var(--paper-light); }
 @media (max-width: 520px) {
   .adv-log.summary { height: calc(4 * 17px + 8px); }
 }
 
 .adv-res-star {
-  color: #a86f00;
-  font-size: 11px;
-  letter-spacing: -1px;
+  color: var(--wood-light);
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 13px;
 }
 
@@ -6501,8 +6447,8 @@ canvas {
 .adv-trinkets-key {
   flex: none;
   color: var(--text-dim);
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-trinkets-row {
@@ -6514,8 +6460,8 @@ canvas {
 .adv-trinket {
   width: 34px;
   height: 34px;
-  background: var(--slot-sunken);
-  border: 1px solid #8a6a3a;
+  background: var(--paper-low);
+  border: 1px solid var(--wood-light);
   cursor: pointer;
 }
 
@@ -6528,15 +6474,15 @@ canvas {
 
 /* 빈 칸(열렸는데 낀 것 없음): 점선 테, 글 없음, 누를 수 없음 */
 .adv-trinket.empty {
-  background: rgb(184 146 106 / 45%);
-  border: 1px dashed rgb(62 31 29 / 35%);
+  background: var(--paper-low);
+  border: 1px dashed var(--wood-shade);
   cursor: default;
 }
 
 /* 마우스를 올린 칸 · 터치로 연 칸 */
 .adv-trinket.on {
-  border-color: #a86f00;
-  box-shadow: 0 0 0 1px #a86f00;
+  border-color: var(--wood-light);
+  box-shadow: 0 0 0 1px var(--wood-light);
 }
 
 /* 뜨는 칸: 띠 바로 아래, 띠 폭 가득. 위 꼬리는 올린 칸 가운데(--ax). 이름·단계(12px 옅게) + 효능 숫자(15px 굵게). */
@@ -6549,7 +6495,7 @@ canvas {
   padding: 4px 8px 5px;
   background: var(--slot);
   border: 2px solid var(--panel-edge);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+  box-shadow: 0 4px 0 var(--wood-shade);
   pointer-events: none;
 }
 
@@ -6567,15 +6513,14 @@ canvas {
 
 .adv-trinket-tip-name {
   color: var(--text-dim);
-  font-size: 12px;
-  line-height: 1.3;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .adv-trinket-tip-stat {
   color: var(--text);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.3;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6586,8 +6531,8 @@ canvas {
 }
 
 .adv-trinket.picked {
-  border-color: #a86f00;
-  box-shadow: 0 0 0 2px #a86f00;
+  border-color: var(--wood-light);
+  box-shadow: 0 0 0 2px var(--wood-light);
 }
 
 .adv-trinket-pick {
@@ -6601,7 +6546,7 @@ canvas {
   padding: 4px 6px;
   background: var(--slot);
   border: 2px solid var(--panel-edge);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+  box-shadow: 0 4px 0 var(--wood-shade);
 }
 
 .adv-pick-row {
@@ -6612,7 +6557,7 @@ canvas {
 }
 
 .adv-pick-row + .adv-pick-row {
-  border-top: 1px solid rgb(62 31 29 / 20%);
+  border-top: 2px solid var(--paper-edge);
 }
 
 .adv-pick-row canvas {
@@ -6634,15 +6579,14 @@ canvas {
 
 .adv-pick-name {
   color: var(--text-dim);
-  font-size: 12px;
-  line-height: 1.3;
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .adv-pick-stat {
   color: var(--text);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6663,8 +6607,8 @@ canvas {
 
   .adv-trinkets-key {
     flex-basis: 100%;
-    font-size: 12px;
-    line-height: 1.2;
+    font: var(--t-small);
+    text-shadow: none;
   }
 }
 
@@ -6698,8 +6642,8 @@ canvas {
   padding: 6px 10px 10px;
   border-style: solid;
   border-color: transparent;
-  border-width: 10px;
-  border-image: url('./ui/skin/panel.png') 5 fill / 10px / 0 stretch;
+  border-width: 12px;
+  border-image: url('./ui/skin/frame.png') 6 fill / 12px / 0 repeat;
   color: var(--text);
   image-rendering: pixelated;
 }
@@ -6728,16 +6672,16 @@ canvas {
 }
 
 .adv-gear-tabs .adv-chip.on {
-  color: #fff;
-  background: #a86f00;
-  border-color: #6b4400;
+  color: var(--paper-light);
+  background: var(--wood-light);
+  border-color: var(--wood);
 }
 
 .adv-gear-count {
   margin-left: auto;
   color: var(--text-dim);
-  font-size: 13px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6759,8 +6703,8 @@ canvas {
 
 /* 못 모은 무기: 그림 없이 점선 빈 칸 + ? (그림자도 보이지 않음) */
 .adv-weapon.q {
-  background: rgb(184 146 106 / 40%);
-  border: 2px dashed rgb(62 31 29 / 28%);
+  background: var(--paper-low);
+  border: 2px dashed var(--paper-edge);
 }
 
 .adv-weapon-q {
@@ -6768,9 +6712,9 @@ canvas {
   inset: 0;
   display: grid;
   place-items: center;
-  color: rgb(62 31 29 / 45%);
-  font-size: 16px;
-  font-weight: 800;
+  color: var(--wood-shade);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .adv-gearwin .adv-equip-sel {
@@ -6789,7 +6733,7 @@ canvas {
   max-width: min(380px, 100%);
   word-break: keep-all;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
+  box-shadow: 0 4px 0 var(--wood-shade);
 }
 
 #hud .adv-wtip[hidden] {
@@ -6805,7 +6749,6 @@ canvas {
   /* 300px 판에서는 [추천대로 (3 : 3 : 1 : 1)]이 한 줄에 들지 않아 두 줄로 꺾는다 */
   #hud .adv-sheet:not(.levelup) .adv-stat-panel .adv-quick .adv-btn {
     white-space: normal;
-    line-height: 1.2;
   }
 
   .adv-gearwin {
@@ -6864,27 +6807,27 @@ canvas {
 
 /* 큰 탭 색(제가 정한 것): g = 칩·받침 색, g-deep = 테두리·진한 글자, g-pale = 고르지 않은 칩 바탕 */
 #hud [data-group='build'] {
-  --g: #3f6b97;
-  --g-deep: #22405f;
-  --g-pale: #c9d6df;
+  --g: var(--blue);
+  --g-deep: var(--blue);
+  --g-pale: var(--paper-light);
 }
 
 #hud [data-group='battle'] {
-  --g: #a84639;
-  --g-deep: #642119;
-  --g-pale: #edc9a4;
+  --g: var(--red);
+  --g-deep: var(--wood-dark);
+  --g-pale: var(--paper);
 }
 
 #hud [data-group='farm'] {
-  --g: #5b8430;
-  --g-deep: #334d17;
-  --g-pale: #d5dc9f;
+  --g: var(--green);
+  --g-deep: var(--wood-dark);
+  --g-pale: var(--paper);
 }
 
 #hud [data-group='memo'] {
-  --g: #a5751a;
-  --g-deep: #5e410a;
-  --g-pale: #f0d68f;
+  --g: var(--wood-light);
+  --g-deep: var(--wood);
+  --g-pale: var(--paper);
 }
 
 /* 큰 탭 줄: 칩은 아래 끝을 맞춘다. 고른 칩만 4px 더 내려와 받침에 붙는다. */
@@ -6902,11 +6845,10 @@ canvas {
   color: var(--g-deep);
   background: var(--g-pale);
   border: 2px solid var(--g);
-  border-radius: 6px;
   border-image: none;
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 12%);
-  font-size: 15px;
-  font-weight: 700;
+
+  font: var(--t-title);
+  text-shadow: none;
   line-height: 28px;
   white-space: nowrap;
   image-rendering: auto;
@@ -6918,13 +6860,12 @@ canvas {
   /* 받침 위 테두리 2px를 덮고 내려와 칩과 받침이 한 면으로 이어진다. */
   height: 38px;
   margin-bottom: -2px;
-  color: #fbf3dc;
+  color: var(--paper-light);
   background: var(--g);
   border-color: var(--g-deep);
   border-width: 2px 2px 0;
-  border-radius: 6px 6px 0 0;
   border-image: none;
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 18%);
+
   /* 글자 높이를 고르지 않은 칩과 맞춘다(칩이 4px 길어진 만큼 아래로 내려가지 않게). */
   line-height: 30px;
 }
@@ -6938,15 +6879,6 @@ canvas {
   padding: 4px;
   background: var(--g);
   border: 2px solid var(--g-deep);
-  border-radius: 6px;
-}
-
-.bag-groups:has(> .bag-group:first-child.chosen) + .bag-subtabs {
-  border-top-left-radius: 0;
-}
-
-.bag-groups:has(> .bag-group:last-child.chosen) + .bag-subtabs {
-  border-top-right-radius: 0;
 }
 
 /* 작은 탭이 없는 큰 탭(농사·메모): 받침은 띠만 남는다. 지금 코드의 hidden 대신 .bare를 붙인다. */
@@ -6954,7 +6886,6 @@ canvas {
   height: 6px;
   padding: 0;
   border-top: 0;
-  border-radius: 0 0 4px 4px;
 }
 
 .bag-subtabs.bare > * {
@@ -6967,14 +6898,13 @@ canvas {
   height: 28px;
   margin: 0;
   padding: 0 4px;
-  color: #fbf3dc;
+  color: var(--paper-light);
   background: none;
   border: 2px solid transparent;
-  border-radius: 4px;
   border-image: none;
   box-shadow: none;
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 24px;
   white-space: nowrap;
   image-rendering: auto;
@@ -6982,11 +6912,11 @@ canvas {
 
 #hud button.bag-subtab.chosen {
   color: var(--g-deep);
-  background: #fbf3dc;
+  background: var(--paper-light);
   border-width: 2px;
   border-color: var(--g-deep);
   border-image: none;
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 10%);
+
 }
 
 /* 누르는 동안: 스킨의 눌린 버튼 그림(#hud button:active)을 쓰지 않고 테두리 두께를 그대로 둔다. */
@@ -7007,7 +6937,7 @@ canvas {
   }
 
   #hud button.bag-subtab:not(.chosen):hover {
-    background: rgb(0 0 0 / 14%);
+    background: var(--paper-low);
   }
 }
 
@@ -7020,7 +6950,8 @@ canvas {
   #hud button.bag-group {
     height: 30px;
     padding: 0 2px;
-    font-size: 14px;
+    font: var(--t-small);
+    text-shadow: none;
     line-height: 26px;
   }
 
@@ -7038,7 +6969,8 @@ canvas {
   #hud button.bag-subtab {
     height: 28px;
     padding: 0 2px;
-    font-size: 13px;
+    font: var(--t-small);
+    text-shadow: none;
   }
 }
 
@@ -7048,8 +6980,6 @@ canvas {
  * 그림 파일 없음, 움직임 없음. 바뀌는 것은 누를 때 class 하나뿐이다. */
 .bag-subtabs.with-kinds {
   margin-bottom: 0;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
 }
 
 .bag-kinds {
@@ -7061,7 +6991,6 @@ canvas {
   background: var(--g-pale);
   border: 2px solid var(--g-deep);
   border-top: 0;
-  border-radius: 0 0 6px 6px;
 }
 
 .bag-kinds[hidden] {
@@ -7076,23 +7005,22 @@ canvas {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--g-deep);
-  background: rgb(255 255 255 / 55%);
-  border: 2px solid rgb(0 0 0 / 0%);
-  border-radius: 12px;
+  background: none;
+  border: 2px solid transparent;
   border-image: none;
   box-shadow: none;
-  font-size: 12px;
-  font-weight: 700;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 20px;
   white-space: nowrap;
   image-rendering: auto;
 }
 
 #hud button.bag-kind.chosen {
-  color: #fbf3dc;
+  color: var(--paper-light);
   background: var(--g);
   border-color: var(--g-deep);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 18%);
+
 }
 
 #hud button.bag-kind:active:not(:disabled) {
@@ -7117,9 +7045,9 @@ canvas {
   #hud button.bag-kind {
     height: 26px;
     padding: 0 1px;
-    font-size: 11px;
+    font: var(--t-small);
+    text-shadow: none;
     line-height: 22px;
-    letter-spacing: -0.6px;
   }
 }
 
@@ -7142,7 +7070,7 @@ canvas {
 #hud .minimap-mapbtn:active,
 #hud .minimap-mapbtn.pressed {
   border-width: 8px 6px 6px;
-  border-image: url('./ui/skin/button-down.png') 4 fill / 8px 6px 6px / 0 stretch;
+  border-image: url('./ui/skin/button-down.png') 4 3 3 3 fill / 8px 6px 6px / 0 stretch;
 }
 
 #hud .minimap-mapbtn::before,
@@ -7198,9 +7126,9 @@ canvas {
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  background: rgb(31 21 16 / 96%);
-  border: 2px solid #1f1510;
-  color: #f7ecd6;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  color: var(--paper-light);
   pointer-events: auto;
   z-index: 6;
 }
@@ -7209,11 +7137,11 @@ canvas {
   position: relative;
   flex: none;
   height: 40px;
-  line-height: 40px;
   text-align: center;
-  font-size: 20px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
   white-space: pre;
+  line-height: 40px;
 }
 
 #hud .chapter-map-close {
@@ -7262,13 +7190,14 @@ canvas {
     right: 8px;
     max-width: none;
     height: auto;
-    background: rgb(31 21 16 / 97%);
+    background: var(--ink);
   }
 
   .chapter-map-head {
     height: 30px;
+    font: var(--t-title);
+    text-shadow: none;
     line-height: 30px;
-    font-size: 16px;
   }
 
   #hud .chapter-map-close {
@@ -7319,21 +7248,21 @@ canvas {
 
 /* 등급을 모르는 칸(칭호 표를 받기 전의 채팅 줄 등): 옅은 금색, 아이콘 없음(제가 정한 것). :where라 아래 등급 class가 늘 이긴다 */
 :where(.player-title, .chat-title, .rank-title, .info-title-chip, .info-title-card) {
-  --t1: #fff3c8;
-  --t2: #f3dd94;
-  --t3: #d8b45c;
-  --edge: #9a7a48;
-  --glow: rgb(243 221 148 / 30%);
+  --t1: var(--paper-light);
+  --t2: var(--paper);
+  --t3: var(--paper-low);
+  --edge: var(--wood-light);
+  --glow: var(--wood-dark);
 }
 
 /* 등급 색: --t1~3 글자 위→아래, --edge 테두리, --glow 빛 */
-.tg-gold { --t1: #fffbe0; --t2: #ffd84a; --t3: #f0a020; --edge: #ffcf40; --glow: rgb(255 196 40 / 75%); }
-.tg-silver { --t1: #ffffff; --t2: #e4eaf4; --t3: #a3b1c6; --edge: #d3dceb; --glow: rgb(205 225 255 / 65%); }
-.tg-bronze { --t1: #ffe9cf; --t2: #f2a868; --t3: #c26c34; --edge: #e08e4e; --glow: rgb(255 150 70 / 60%); }
-.tg-rich { --t1: #fffbd0; --t2: #ffe066; --t3: #86e08e; --edge: #a6e682; --glow: rgb(170 255 140 / 55%); }
-.tg-forge { --t1: #ffecc8; --t2: #ffa64e; --t3: #ff6a36; --edge: #ff8c3e; --glow: rgb(255 120 40 / 60%); }
-.tg-legend { --t1: #ffffff; --t2: #ecceff; --t3: #b27eff; --edge: #cba2ff; --glow: rgb(195 145 255 / 75%); }
-.tg-week { --t1: #f8ffd8; --t2: #c9f08c; --t3: #64cc76; --edge: #93de6c; --glow: rgb(150 240 120 / 60%); }
+.tg-gold { --t1: var(--paper-light); --t2: var(--coin); --t3: var(--orange); --edge: var(--coin); --glow: var(--coin); }
+.tg-silver { --t1: var(--paper-light); --t2: var(--paper-light); --t3: var(--paper-low); --edge: var(--paper-light); --glow: var(--wood-dark); }
+.tg-bronze { --t1: var(--paper-light); --t2: var(--wood-edge); --t3: var(--orange); --edge: var(--orange); --glow: var(--wood-dark); }
+.tg-rich { --t1: var(--paper-light); --t2: var(--coin); --t3: var(--leaf); --edge: var(--leaf); --glow: var(--wood-dark); }
+.tg-forge { --t1: var(--paper-light); --t2: var(--orange); --t3: var(--coral); --edge: var(--orange); --glow: var(--wood-dark); }
+.tg-legend { --t1: var(--paper-light); --t2: var(--lilac); --t3: var(--violet); --edge: var(--lilac); --glow: var(--lilac); }
+.tg-week { --t1: var(--paper-light); --t2: var(--leaf); --t3: var(--leaf); --edge: var(--leaf); --glow: var(--wood-dark); }
 
 /* 아이콘: 9×9 칸 일곱(crown_gold·crown_silver·crown_bronze·coin·hammer·hammer_legend·laurel)을 2배(18px)로, 정보창 카드는 4배(36px) */
 .title-icon {
@@ -7370,22 +7299,21 @@ canvas {
 
 /* 그라데이션 글자(멈춘 그림). 이름표·채팅은 블러 없는 1px 어두운 그림자만 */
 .title-text {
-  color: transparent;
-  background: linear-gradient(180deg, var(--t1) 10%, var(--t2) 55%, var(--t3) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  text-shadow: 0 1px 0 rgb(0 0 0 / 55%);
-  font-weight: 800;
+  color: var(--t2);
+
+
+
+  text-shadow: none;
   white-space: nowrap;
 }
 
 .info-title-card .title-text,
 .fame .title-text {
-  text-shadow: 0 0 4px var(--glow);
+  text-shadow: none;
 }
 
 .title-sep {
-  color: rgb(255 255 255 / 55%);
+  color: var(--paper-low);
 }
 
 /* 단 칭호 뒤에 붙는 [금화][갑부] */
@@ -7405,11 +7333,11 @@ canvas {
   padding: 0 6px 0 2px;
   overflow: hidden;
   color: inherit;
-  background: linear-gradient(180deg, rgb(52 32 18 / 92%), rgb(22 12 8 / 92%));
+  background: var(--word);
   border: 1px solid var(--edge);
-  box-shadow: 0 0 0 1px var(--glow), inset 0 1px 0 rgb(255 255 255 / 22%);
-  font-size: 12px;
-  font-weight: 700;
+
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 18px;
   white-space: nowrap;
 }
@@ -7432,7 +7360,7 @@ canvas {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 70%) 50%, transparent 62%);
+  background: linear-gradient(105deg, transparent 44%, var(--paper-light) 44% 54%, transparent 54%);
   transform: translateX(-110%);
   animation: title-shine 4s linear infinite;
   animation-delay: var(--shine-delay, 0s);
@@ -7455,9 +7383,8 @@ canvas {
   width: 7px;
   height: 7px;
   background:
-    linear-gradient(#fff, #fff) center / 1px 100% no-repeat,
-    linear-gradient(#fff, #fff) center / 100% 1px no-repeat;
-  filter: drop-shadow(0 0 1px #fff6b0);
+    linear-gradient(var(--paper-light), var(--paper-light)) center / 1px 100% no-repeat,
+    linear-gradient(var(--paper-light), var(--paper-light)) center / 100% 1px no-repeat;
   opacity: 0;
   transform: scale(0.2);
   animation: title-twinkle 2s ease-in-out infinite;
@@ -7484,7 +7411,6 @@ canvas {
   align-items: center;
   gap: 2px;
   margin-right: 4px;
-  font-weight: 700;
 }
 
 /* ---- 명예의 전당: 1·2·3위 줄(같은 순위가 둘이면 둘 다)은 금·은·동 바탕, 메달, 굵은 글자. 1위 줄만 반짝임 띠 ---- */
@@ -7493,25 +7419,24 @@ canvas {
 .fame .rank-row.top-3 {
   position: relative;
   overflow: hidden;
-  font-weight: 800;
 }
 
 .fame .rank-row.top-1 {
-  background: linear-gradient(90deg, #fff4bf 0%, #f8d466 45%, #e8ad2e 100%);
-  border-color: #a8700c;
-  box-shadow: inset 0 0 0 1px #fff8d8, 0 0 8px rgb(255 196 40 / 70%);
+  background: var(--coin);
+  border-color: var(--wood-light);
+  box-shadow: inset 0 0 0 1px var(--paper-light), 0 0 0 2px var(--coin);
 }
 
 .fame .rank-row.top-2 {
-  background: linear-gradient(90deg, #ffffff 0%, #e4e9f1 45%, #b9c3d2 100%);
-  border-color: #7c889c;
-  box-shadow: inset 0 0 0 1px #ffffff, 0 0 6px rgb(200 220 255 / 60%);
+  background: var(--paper-light);
+  border-color: var(--paper-edge);
+
 }
 
 .fame .rank-row.top-3 {
-  background: linear-gradient(90deg, #ffe7cc 0%, #f0b27a 45%, #c97a42 100%);
-  border-color: #8a4a1c;
-  box-shadow: inset 0 0 0 1px #fff0de, 0 0 6px rgb(255 150 70 / 55%);
+  background: var(--wood-edge);
+  border-color: var(--wood);
+
 }
 
 /* 순위 숫자 자리에 1·2·3 메달(12×12 칸 셋을 2배, 24px). 숫자 글은 남겨 두고 투명하게 */
@@ -7536,7 +7461,7 @@ canvas {
 
 .fame .rank-row.top-1 .rank-name,
 .fame .rank-row.top-1 .rank-level {
-  color: #3e1f00;
+  color: var(--word);
 }
 
 /* 줄의 칭호(이름 앞): 이름표와 같은 칸, 움직임 없음. 좁으면 칭호 칸이 잘린다 */
@@ -7549,11 +7474,11 @@ canvas {
   max-width: 45%;
   padding: 0 6px 0 2px;
   overflow: hidden;
-  background: linear-gradient(180deg, rgb(52 32 18 / 94%), rgb(22 12 8 / 94%));
+  background: var(--word);
   border: 1px solid var(--edge);
-  box-shadow: 0 0 4px var(--glow);
-  font-size: 13px;
-  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--glow);
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 18px;
   white-space: nowrap;
 }
@@ -7573,10 +7498,10 @@ canvas {
   overflow: hidden;
   text-align: left;
   font: inherit;
-  background: linear-gradient(180deg, #3a2414, #1c100a);
+  background: var(--word);
   border: 2px solid var(--edge);
   border-image: none;
-  box-shadow: 0 0 10px var(--glow), inset 0 1px 0 rgb(255 255 255 / 20%);
+
   cursor: pointer;
 }
 
@@ -7589,11 +7514,11 @@ canvas {
 /* 칭호가 없으면 '없음'만: 아이콘·반짝임 없이 옅은 갈색 테두리(제가 정한 것) */
 #hud .info-title-card.empty {
   grid-template-columns: 1fr;
-  --t1: #efe2c8;
-  --t2: #d8c6a8;
-  --t3: #b49a78;
-  --edge: #8a6e52;
-  --glow: rgb(0 0 0 / 0%);
+  --t1: var(--paper-light);
+  --t2: var(--paper-low);
+  --t3: var(--paper-edge);
+  --edge: var(--wood-light);
+  --glow: transparent;
 }
 
 .info-title-card.empty::after {
@@ -7607,24 +7532,27 @@ canvas {
 }
 
 .info-title-card .card-label {
-  color: #d8c6a8;
-  font-size: 12px;
-  font-weight: 700;
+  color: var(--paper-low);
+  font: var(--t-small);
+  text-shadow: none;
 }
 
 .info-title-card .title-text.big {
-  font-size: 20px;
+  font: var(--t-title);
+  text-shadow: none;
   line-height: 24px;
 }
 
 .info-title-card .card-rich {
   margin-left: 6px;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .info-title-card .card-effect {
-  color: #f7ecd6;
-  font-size: 13px;
+  color: var(--paper-light);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 목록 줄의 칭호 이름: 이름표와 같은 칸. 단 칭호 줄은 금색 테두리 */
@@ -7633,14 +7561,15 @@ canvas {
   align-items: center;
   gap: 2px;
   padding: 0 6px 0 2px;
-  background: linear-gradient(180deg, rgb(52 32 18 / 94%), rgb(22 12 8 / 94%));
+  background: var(--word);
   border: 1px solid var(--edge);
-  font-size: 13px;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 18px;
 }
 
 .info-title-row.chosen {
-  outline: 2px solid #f2cf6a;
+  outline: 2px solid var(--coin);
   outline-offset: -2px;
 }
 
@@ -7661,7 +7590,8 @@ canvas {
 
 /* 결과 칸·판 결과 창에 얻은 장신구·보석(2026-12-01) */
 .adv-res-item {
-  font-size: 11px;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 13px;
   white-space: nowrap;
 }
@@ -7695,18 +7625,18 @@ canvas {
   max-height: min(420px, 100%);
   padding: 16px;
   overflow: hidden;
-  color: #3e1f1d;
-  background: #e5d6a1;
-  border: 1px solid #603928;
+  color: var(--word);
+  background: var(--paper);
+  border: 1px solid var(--wood-dark);
   border-image: none;
-  box-shadow: inset 0 0 0 2px #70492a, inset 0 0 0 3px #cda677;
+  box-shadow: inset 0 0 0 2px var(--wood), inset 0 0 0 3px var(--wood-edge);
   image-rendering: auto;
-  font-family: 'Malgun Gothic', sans-serif;
 }
 
 #hud .npc-gift .modal-title {
-  color: #3e1f1d;
-  font-size: 18px;
+  color: var(--word);
+  font: var(--t-title);
+  text-shadow: none;
   line-height: 24px;
   text-align: left;
 }
@@ -7720,17 +7650,18 @@ canvas {
   overflow-y: auto;
   outline: none;
   scrollbar-width: thin;
-  scrollbar-color: #a87b49 #d8c38e;
+  scrollbar-color: var(--wood-light) var(--paper-low);
 }
 
 .npc-gift-error,
 .npc-gift-empty {
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 22px;
 }
 
 .npc-gift-error {
-  color: #8a2b1d;
+  color: var(--wood);
 }
 
 #hud .npc-gift .npc-gift-row,
@@ -7744,14 +7675,14 @@ canvas {
   min-height: 44px;
   margin: 0;
   padding: 4px 10px;
-  color: #3e1f1d;
-  background: #f1e5bd;
+  color: var(--word);
+  background: var(--paper-light);
   border: 1px solid;
-  border-color: #fff6dc #b58f5f #b58f5f #fff6dc;
+  border-color: var(--paper-light) var(--paper-edge) var(--paper-edge) var(--paper-light);
   border-image: none;
   box-shadow: none;
-  font-family: inherit;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   line-height: 20px;
   text-align: left;
   word-break: keep-all;
@@ -7760,12 +7691,12 @@ canvas {
 }
 
 #hud .npc-gift .npc-gift-row:active:not(:disabled) {
-  border-color: #b58f5f #fff6dc #fff6dc #b58f5f;
+  border-color: var(--paper-edge) var(--paper-light) var(--paper-light) var(--paper-edge);
 }
 
 #hud .npc-gift .npc-gift-row:disabled {
-  color: #857250;
-  background: #d8c38e;
+  color: var(--wood-light);
+  background: var(--paper-low);
   opacity: 1;
   cursor: default;
 }
@@ -7775,7 +7706,7 @@ canvas {
 }
 
 #hud .npc-gift .npc-gift-row:focus-visible {
-  outline: 2px solid #603928;
+  outline: 2px solid var(--wood-dark);
   outline-offset: -3px;
 }
 
@@ -7786,13 +7717,10 @@ canvas {
   image-rendering: pixelated;
 }
 
-.npc-gift-name {
-  font-weight: 700;
-}
-
 .npc-gift-have {
-  color: #7a5a3a;
-  font-size: 13px;
+  color: var(--wood);
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .npc-gift-row:disabled .npc-gift-have {
@@ -7810,8 +7738,8 @@ canvas {
   right: 38px;
   height: 24px;
   padding: 0 6px;
-  font-size: 12px;
-  font-weight: 700;
+  font: var(--t-small);
+  text-shadow: none;
   line-height: 10px;
   pointer-events: auto;
   cursor: pointer;
@@ -7826,7 +7754,8 @@ canvas {
     right: 44px;
     height: 30px;
     padding: 0 8px;
-    font-size: 14px;
+    font: var(--t-body);
+    text-shadow: var(--thick);
     line-height: 14px;
   }
 }
@@ -7857,8 +7786,7 @@ canvas {
   position: relative;
   display: flex;
   justify-content: center;
-  background: #10131c;
-  border-radius: 6px;
+  background: var(--ink);
   overflow: hidden;
   touch-action: pan-y;
 }
@@ -7880,10 +7808,10 @@ canvas {
   height: 56px;
   margin-top: -28px;
   border: 0;
-  border-radius: 6px;
-  background: rgb(16 19 28 / 55%);
-  color: #fff;
-  font-size: 28px;
+  background: var(--wood-shade);
+  color: var(--paper-light);
+  font: var(--t-big);
+  text-shadow: none;
   line-height: 1;
   cursor: pointer;
 }
@@ -7900,6 +7828,7 @@ canvas {
   min-height: 18px;
   margin-top: 6px;
   text-align: center;
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   opacity: 0.75;
 }

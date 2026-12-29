@@ -1,7 +1,7 @@
 import './help.css';
 import { element } from './dom';
 import { sound } from '../sound/engine';
-import { HELP_TEXT, type HelpId } from './helpText';
+import { helpOf, type HelpId } from './helpText';
 
 /**
  * 콘텐츠 '?' 단추와 설명 판(2026-12-05, 공유 노트 plan-help-1205.md). 글은 helpText.ts 한 파일이다.
@@ -48,6 +48,11 @@ function ensurePanel() {
   bodyEl = element('help-panel-body', panel);
   // 휴대폰에서는 설명이 ? 단추를 덮을 수 있어 설명을 눌러도 닫힌다(펫 창 ?와 같음).
   panel.addEventListener('click', () => closeHelp());
+  window.addEventListener('resize', () => {
+    if (!panel || panel.hidden || !shownBy || !anchorEl) return;
+    if (!anchorEl.getClientRects().length) return closeHelp(true);
+    place(panel, shownBy.isConnected ? shownBy : anchorEl, anchorEl);
+  });
   document.addEventListener(
     'pointerdown',
     (e) => {
@@ -108,7 +113,7 @@ function place(p: HTMLElement, button: HTMLElement, anchor: HTMLElement) {
 function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement) {
   const p = ensurePanel();
   for (const close of others) close();
-  const text = HELP_TEXT[id];
+  const text = helpOf(id);
   titleEl!.textContent = text.title;
   bodyEl!.replaceChildren(
     ...text.lines.map((line) => {

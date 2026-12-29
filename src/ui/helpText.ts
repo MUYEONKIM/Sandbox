@@ -19,6 +19,13 @@ export type HelpId =
   | 'crossPrism'
   | 'crossCloud'
   | 'crossStar'
+  | 'crossCave'
+  | 'crossAbyss'
+  | 'crossHell'
+  | 'crossCastle'
+  | 'crossDragon'
+  | 'crossBone'
+  | 'crossVolcano'
   | 'stall'
   | 'cooking'
   | 'kitchenGear'
@@ -43,7 +50,9 @@ export type HelpId =
   | 'ladder'
   | 'oddeven'
   | 'snail'
+  | 'orchard'
   | 'farm'
+  | 'ranch'
   | 'coop'
   | 'landMap'
   | 'advEnter'
@@ -100,6 +109,19 @@ const RULE = {
   rewind: '되감기: 되감는 적은 움직일 때 체력을 그 차례가 시작될 때로 되돌립니다. 다른 적을 되감는 적도 있습니다. 체력 줄의 옅은 금빛이 돌아갈 자리입니다. 끊기 칸을 다 채우면 되감지 못합니다.',
   wet: '젖음: 젖으면 번개의 피해가 절반만큼 늘어납니다. 불은 붙지 않고, 붙어 있던 불은 꺼집니다. 세 차례 뒤에 마릅니다. 우리와 적 모두 젖습니다.',
   charge: '충전: 맞을 때마다 번개 칸이 하나씩 찹니다. 불과 번개로는 차지 않습니다. 다 차면 다음에 하려던 일 대신 모두에게 방전하고, 칸이 비며 틈이 생깁니다.',
+  echo: '메아리: 차례마다 마지막으로 쓴 명령이 그 차례 끝에 한 번 더 울립니다. 피해, 방패, 회복, 힘 모으기가 절반만큼 울리고, 기력은 들지 않습니다. 같은 적에게 가고, 그 적이 쓰러졌으면 체력이 가장 많은 적에게 갑니다. 명령을 쓴 사람의 얼굴에 고리가 남고, 울릴 곳에 숫자가 보입니다. 아이템은 울리지 않습니다.',
+  again: '되풀이: 앞 차례에 한 공격을 되풀이하는 적이 있습니다. 같은 사람을 같은 횟수만큼 때리고 피해는 줄어듭니다. 큰 공격을 끊으면 그 공격은 되풀이하지 못합니다.',
+  press: '수압: 차례마다 20%씩 올라 100%에서 멈추고, 그만큼 우리와 적의 때림이 모두 커집니다. 다음 차례의 수압을 더 올리는 적이 있습니다. 불, 방패, 회복은 커지지 않습니다.',
+  brand: '낙인: 차례를 마칠 때, 그 차례에 기술로 준 피해의 합이 가장 큰 사람에게 찍힙니다. 다음 차례에는 한 사람을 노리는 적이 모두 그 사람을 노립니다. 불과 아이템은 세지 않고, 합이 같으면 앞사람입니다. 아무도 때리지 않으면 찍히지 않습니다.',
+  verdict: '판결: 낙인 찍힌 사람만 치는 센 공격입니다. 다른 사람이 앞에 서도 대신 맞지 못하고, 방패는 막습니다. 큰 공격처럼 끊을 수 있고, 낙인 찍힌 사람이 없으면 빗나갑니다.',
+  sip: '흡혈: 적의 공격이 끝나면, 그 공격으로 우리에게서 실제로 닳은 체력만큼 그 적이 체력을 되찾습니다. 방패로 막은 만큼은 되찾지 못하고, 불과 독으로 닳은 것은 세지 않습니다. 적의 체력 줄에 이어진 옅은 획과 숫자가 이번 차례에 되찾을 양입니다.',
+  drink: '들이켜기: 잔 표식이 붙은 센 공격입니다. 닳은 체력의 두 배를 되찾습니다. 큰 공격처럼 끊을 수 있습니다.',
+  heat: '열기: 때리는 기술은 한 칸 올리고, 때리지 않는 기술은 한 칸 내립니다. 한 칸마다 양쪽의 공격이 12%씩 세집니다. 적이 모두 움직인 뒤 금이 다 달아올랐으면 땅이 터져 양쪽 모두 최대 체력의 20%를 잃고 열기는 사라집니다. 방패로 막을 수 있습니다.',
+  stoke: '불 돋우기: 불씨를 부는 적이 열기를 두 칸 올립니다. 큰 공격처럼 끊을 수 있습니다. 차례가 끝날 때 땅이 터지면 체력 줄의 잿빛 획만큼 더 다칩니다.',
+  scale: '역린: 금빛으로 벌어진 비늘을 때리면 피해가 커집니다. 살아남은 적은 성이 나서 다음 공격이 한 번 세집니다. 성은 겹치지 않으며, 공격을 끊어도 남습니다. 닫힌 비늘이 보이는 적이 다음 차례에 벌어집니다. 혼자 남으면 한 차례씩 쉽니다.',
+  coil: '몸 말기: 둥글게 감긴 꼬리는 몸을 말겠다는 표시입니다. 적이 몸을 말면 다음 차례에는 어느 적의 비늘도 벌어지지 않습니다.',
+  mire: '모래늪: 한 차례 동안 기술을 한 번도 쓰지 않은 사람은 다음 차례에 발이 빠집니다. 빠진 사람의 다음 기술은 기력이 1 더 들고, 한 번 쓰면 빠져나옵니다. 아이템은 기술로 세지 않습니다. 첫 차례에는 빠지지 않습니다.',
+  bury: '파묻기: 꺼지는 모래 표식 옆의 사람은 기술을 썼어도 다음 차례에 발이 빠집니다. 피해는 없고, 다른 사람이 앞에 서도 대신하지 못합니다.',
 } as const;
 
 /** 갈림길 한 판. rules는 그 지역의 전투 규칙(평원에는 없다) */
@@ -112,7 +134,7 @@ const crossroad = (...rules: string[]): HelpText => ({
     '체력은 칸을 옮겨도 이어집니다. 쉼터의 모닥불에서 쉬면 찹니다. 쓰러진 사람은 이기면 조금 회복하고 일어납니다.',
     '지면 그 판이 끝나고 마을로 돌아옵니다. 골드와 경험치, 가진 물건은 잃지 않습니다.',
     '군주를 이기면 다음 지역이 열립니다.',
-    '창을 닫거나 접속이 끊기거나 마을로 돌아가도 판은 남습니다. 깃발에서 이어 합니다. 그만두기를 누르면 그 판이 끝납니다.',
+    '창을 닫거나 접속이 끊겨도 판은 남습니다. 깃발에서 이어 합니다. 귀환하기나 그만두기를 누르면 그 판이 끝납니다.',
     '이야기는 한 사람과 하루에 한 번입니다.',
     '지도: M이나 지도 단추로 언제든 봅니다. 쉼터, 보물, 낯선 곳에서는 바로 다음 칸을 고를 수 있습니다.',
     ...tripFight('떠날 때 상처약 둘과 기운 사탕 하나를 갖고, 쉼터의 짐에서 하나를 더 챙깁니다.'),
@@ -170,6 +192,13 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossPrism: crossroad(RULE.light, RULE.veil, RULE.split),
   crossCloud: crossroad(RULE.bolt, RULE.wet, RULE.charge),
   crossStar: crossroad(RULE.sign, RULE.comet, RULE.rewind),
+  crossCave: crossroad(RULE.echo, RULE.again),
+  crossAbyss: crossroad(RULE.press),
+  crossHell: crossroad(RULE.brand, RULE.verdict),
+  crossCastle: crossroad(RULE.sip, RULE.drink),
+  crossDragon: crossroad(RULE.scale, RULE.coil),
+  crossVolcano: crossroad(RULE.heat, RULE.stoke),
+  crossBone: crossroad(RULE.mire, RULE.bury),
   // ── 동료 원정(2026-12-26) ──
   trip: {
     title: '동료 원정',
@@ -439,6 +468,16 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   },
 
   // ── 농사 ──
+  orchard: {
+    title: '과수원',
+    lines: [
+      '다래와 이야기하고 첫 사과나무를 심습니다. 미니맵의 작은 사과는 내 밭 물통 자리입니다.',
+      '나무 곁에서 F를 누르거나 나무를 누르면 익은 열매가 떨어집니다. F를 길게 누르면 내 밭을 한꺼번에 흔듭니다.',
+      '물통에서 내 밭과 다른 사람의 밭에 하루 한 번씩 물을 줄 수 있습니다. 벌통에서는 꿀을 거둡니다.',
+      '다 자란 나무는 열매를 거둔 뒤 다래에게 접붙이기를 맡길 수 있습니다.',
+      '열매와 꿀은 농협에서 팔거나 선물하고 요리에 씁니다.',
+    ],
+  },
   farm: {
     title: '농장',
     lines: [
@@ -448,6 +487,16 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
       '자라는 작물에는 칭찬이나 비난을 누를 수 있습니다. 받은 칭찬은 작물을 팔 때 값을 올리고, 비난은 내립니다.',
       '거둔 작물은 농협에서 팔고, 펫 먹이로도 씁니다.',
       '농장에서는 내 땅에만 블록을 놓을 수 있습니다.',
+    ],
+  },
+  ranch: {
+    title: '목장',
+    lines: [
+      '보리에게 첫 병아리를 받아요. 이름은 한 글자에서 여덟 글자까지예요.',
+      '여물통에 풀이나 작물, 농협 사료를 부으면 함께 먹어요. 풀밭에 나가면 한 몫씩 덜 먹어요.',
+      '하루 한 번 쓰다듬으면 더 친해져요. 먹지 못한 날에만 하트가 조금 줄어요.',
+      '자란 동물이 남긴 것은 다가가면 거둬요. 오래 비워도 한 번 거둘 만큼 남아요.',
+      '보리에게서 나무와 돌로 축사를 넓힐 수 있어요. 농협에서 생산물을 팔아요.',
     ],
   },
   coop: {
@@ -716,10 +765,39 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 };
 
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
-const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar' };
+const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon', volcano: 'crossVolcano' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 
+/** 네 기술로 떠난 판에서 달라지는 줄. 앞머리가 같은 줄을 바꾸고, 새 줄은 명령 뒤에 놓는다 */
+const FOUR: Readonly<Record<string, readonly string[]>> = {
+  '명령:': [
+    '명령: 얼굴을 눌러 사람을 고르고 기술 넷 가운데 하나를 누릅니다. 한 사람이 움직이면 다음 사람으로 넘어가고, 셋이 다 움직이면 차례가 끝납니다. 적은 눌러서 고릅니다.',
+    '필살기: 기술을 한 번 쓸 때마다 얼굴이 차오릅니다. 다 찬 얼굴을 고르고 한 번 더 누르면 필살기를 씁니다. 싸움이 끝나면 비워집니다.',
+    '도발은 한 사람을 노린 공격을 대신 받습니다. 반격은 맞은 뒤 되돌려 때립니다. 부른 것은 차례가 끝날 때 때립니다. 미루기는 적의 공격을 한 차례 늦추고, 큰 공격은 늦추지 못합니다.',
+    '덧그리기는 직전에 다른 사람이 준 피해에 표시된 비율을 곱한 만큼 피해를 줍니다. 일으키기는 한 싸움에 한 번, 쓰러진 동료 한 사람을 일으킵니다.',
+  ],
+  '자판:': ['자판: 1, 2, 3, 4는 기술, 5는 필살기, 6은 아이템, Tab은 다음 사람, 왼쪽과 오른쪽 화살표는 상대 고르기, Space는 차례 마치기입니다.'],
+  '전투에서 이기거나 상자를 열면': [
+    '전투에서 이기거나 상자를 열면 셋 가운데 하나를 챙깁니다. 챙긴 것은 그 판이 끝날 때까지 듣습니다.',
+    '장비: 전투나 상자에서 장비가 떨어질 때가 있습니다. 다가가면 줍고, 두고 떠나도 짐에 들어옵니다. 판이 끝나도 남습니다.',
+  ],
+};
+let four = false;
+/** 하고 있는 판이 네 기술인지(play/trip/journey.ts가 알린다) */
+export const helpFour = (on: boolean) => void (four = on);
+const LETTERS = '초대장: 군주를 이기면 얻을 때가 있습니다. 지도에 놓인 편지를 열면 만난 지역 동료 한 사람의 조각이 하나 나옵니다. SSR 이상으로 시작한 동료를 만난 뒤에는 열 장 안에 SSR 이상인 동료의 조각이 한 번 나옵니다.';
+let letters = false;
+/** 서버에 초대장이 켜져 있는지(play/trip/plain.ts가 알린다) */
+export const helpLetters = (on: boolean) => void (letters = on);
+export const helpOf = (id: HelpId): HelpText => {
+  const text = HELP_TEXT[id];
+  if (letters && id === 'plains') return { ...text, lines: [...text.lines, LETTERS] };
+  if (!four || !id.startsWith('cross')) return text;
+  return { ...text, lines: text.lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]) };
+};
+
 export function mapHelp(id: MapId): HelpId | null {
+  if (id === 'orchard') return 'orchard';
   if (id.startsWith('adv_')) return 'advMap';
   if (/^villa2\d\d$/.test(id)) return 'villa';
   if (isRunMap(id)) return roadHelp(runRegion(id));

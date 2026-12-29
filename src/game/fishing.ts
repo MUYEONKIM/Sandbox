@@ -12,6 +12,7 @@ import {
   type RodArt,
 } from '../art/fishArt';
 import { depthOf, gridToWorld, tileCenter, viewDir } from '../iso';
+import { moments } from './moments';
 import { fishBook, type FishCast, type FishLanded } from '../net/fishing';
 import { experience } from './experience';
 import { sound } from '../sound/engine';
@@ -570,6 +571,7 @@ export class Fishing {
       this.host.toast('놓쳤습니다', first ? '도감에 그림자가 남았습니다' : '');
       return;
     }
+    moments.fish(fish.id, fish.caught === 1, () => this.phase !== 'idle');
     const key = `fish-icon-${fish.id}`;
     if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, fishIcon(fish.id));
     const from = this.spot(0);

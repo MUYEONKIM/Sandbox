@@ -13,7 +13,8 @@
 
 .sb-count,
 .sb-empty {
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   text-align: center;
 }
 
@@ -29,8 +30,8 @@
 
 .sb-map-name {
   margin-bottom: 3px;
-  font-size: 14px;
-  font-weight: 700;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .sb-row {
@@ -58,7 +59,7 @@
 }
 
 #hud .sb-cell.rare {
-  border-color: #b8923a;
+  border-color: var(--paper-edge);
 }
 
 #hud .sb-cell.chosen {
@@ -76,11 +77,10 @@
   position: absolute;
   right: 2px;
   bottom: 0;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
+  color: var(--paper-light);
+  font: var(--t-small);
   line-height: 15px;
-  text-shadow: 1px 1px 0 #1f1510, -1px 1px 0 #1f1510, 1px -1px 0 #1f1510, -1px -1px 0 #1f1510;
+  text-shadow: 1px 1px 0 var(--ink), -1px 1px 0 var(--ink), 1px -1px 0 var(--ink), -1px -1px 0 var(--ink);
 }
 
 .sb-detail {
@@ -99,18 +99,20 @@
 }
 
 .sb-name {
-  font-size: 16px;
-  font-weight: 700;
+  font: var(--t-title);
+  text-shadow: none;
 }
 
 .sb-note {
-  font-size: 13px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
   word-break: keep-all;
 }
 
 .sb-left {
   flex: none;
-  font-size: 15px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 /* 물고기 묶음(2026-12-24 직접 하는 낚시): 목록 맨 위 한 줄, 칸은 넘치면 다음 줄로 */
@@ -182,16 +184,13 @@
   gap: 8px;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 .sb-favor .npc-mark {
   flex: none;
   margin: 0;
-}
-
-.sb-favor-name {
-  font-weight: 700;
 }
 
 .sb-favor.done {
@@ -214,15 +213,17 @@
 .sb-memory-who {
   flex: none;
   min-width: 64px;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 #hud .sb-memory {
   min-height: 32px;
   padding: 2px 10px;
-  font-size: 14px;
+  font: var(--t-body);
+  text-shadow: var(--thick);
 }
 
 #hud .sb-memory.ending {
-  border-color: #c96a8c;
+  border-color: var(--red);
 }

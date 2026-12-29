@@ -18,18 +18,18 @@
   background:transparent center/contain no-repeat; padding:0; display:grid; place-items:center;
   text-align:center; position:relative; overflow:visible;
 }
-.lm-writing { color:#432918; width:76%; line-height:1.85; white-space:pre-line; word-break:keep-all; font-family:serif; font-size:clamp(13px,2.6vw,18px); font-weight:600 }
+.lm-writing { color:#432918; width:76%; font:var(--t-body); white-space:pre-line; word-break:keep-all }
 .lm-paper .modal-title,.lm-incident .modal-title { display:none }
-#hud .lm-paper .lm-close { position:absolute; top:3%; right:4%; font-size:20px }
+#hud .lm-paper .lm-close { position:absolute; top:3%; right:4%; font:var(--t-title); min-width:44px; min-height:44px }
 #hud .lm-incident { position:absolute; bottom:12%; width:auto }
 #hud .modal-backdrop.lm-dialogue { background:rgb(10 13 28 / 12%) }
 #hud .lm-dialogue .vn-stage { background:none }
 #hud .lm-dialogue .vn-choices { justify-content:flex-start; padding-top:10vh }
 @keyframes lm-open { from { clip-path:inset(49% 30%) } to { clip-path:inset(0) } }
 .lm-stage button { font:inherit; padding:12px 16px; background:#121b2dea; color:#fff6db; border:1px solid #b89c66; cursor:pointer }
-.lm-stage .lm-close { position:absolute; right:12px; top:12px; z-index:2; font-size:22px; line-height:1 }
+.lm-stage .lm-close { position:absolute; right:12px; top:12px; z-index:2; font:var(--t-title); min-width:44px; min-height:44px }
 .lm-line { position:relative; max-width:min(450px,80vw); padding:22px; white-space:pre-line; line-height:2; text-align:center; word-break:keep-all; background:#111c2eea; border-block:2px solid #ba9961 }
-.lm-choices { position:absolute; bottom:12%; display:flex; gap:8px; justify-content:center; flex-wrap:wrap }.lm-left .lm-writing,.lm-right .lm-writing { width:38%; font-size:clamp(12px,2.7vw,17px) }
+.lm-choices { position:absolute; bottom:12%; display:flex; gap:8px; justify-content:center; flex-wrap:wrap }.lm-left .lm-writing,.lm-right .lm-writing { width:38% }
 .lm-left .lm-writing { margin-right:49% }
 .lm-right .lm-writing { margin-left:48% }
 #hud:has(.lm-stage,.lm-paper) > :not(.modal-backdrop) { visibility:hidden }
