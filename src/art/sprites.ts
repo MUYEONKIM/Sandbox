@@ -2,6 +2,7 @@ import type { FieldSprite } from './fieldLeaves';
 import { SNOW, XMAS } from '../game/season';
 import { assetUrl } from '../assetUrl';
 import { HOMES } from '../game/homes';
+import { openSpritePack } from './spritePack';
 
 /** public/sprites 폴더의 이미지를 게임 시작 전에 한 번에 읽어 둔다. */
 const NAMES = [
@@ -4457,10 +4458,13 @@ const images = new Map<string, HTMLImageElement>();
 /** png가 아닌 그림(무손실 webp, 2026-12-04 시작마을 들판 바닥 약 145KB, png면 약 500KB) */
 const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field') || name.startsWith('orchard/place/oldtree')));
 
-export function spriteUrl(name: string) {
-  if (name.startsWith('field/')) return assetUrl(`sprites/field/${SNOW ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
-  return assetUrl(`sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`);
+/** public 폴더 안의 그림 파일 */
+export function spriteFile(name: string) {
+  if (name.startsWith('field/')) return `sprites/field/${SNOW ? 'snow' : 'autumn'}/${name.slice(6)}.webp`;
+  return `sprites/${name}.${WEBP.has(name) ? 'webp' : 'png'}`;
 }
+
+export const spriteUrl = (name: string) => assetUrl(spriteFile(name));
 
 /**
  * 시작마을 새 건물 그림(2026-12-06 3단계, 네 방향) 가운데 방향 r에 쓰는 열 장(interiorTurn.ts propArt 규칙: 기본 = 회전 0, -x-back = 1, -back = 2, -x = 3,
@@ -4611,25 +4615,36 @@ export function loadSpriteLater(name: SpriteName): Promise<void> {
 }
 const later = new Map<string, Promise<void>>();
 
-function loadImage(name: string) {
+/** file은 묶음에 든 그림(spritePack.ts). 없으면 제 주소에서 읽는다. */
+function loadImage(name: string, file?: Blob) {
   return new Promise<void>((resolve, reject) => {
     const image = new Image();
+    const url = file && URL.createObjectURL(file);
     image.onload = () => {
+      if (url) URL.revokeObjectURL(url);
       images.set(name, image);
       resolve();
     };
-    image.onerror = () => reject(new Error(`이미지를 읽지 못했습니다: ${name}`));
-    image.src = spriteUrl(name);
+    image.onerror = () => {
+      if (url) URL.revokeObjectURL(url);
+      reject(new Error(`이미지를 읽지 못했습니다: ${name}`));
+    };
+    image.src = url || spriteUrl(name);
   });
 }
 
-/** 접속할 때 처음 읽는 그림들. */
-const firstSprites = () => NAMES.filter((name) => !skipped(name));
+/** 접속할 때 처음 읽는 그림들. 빌드할 때 이 목록을 한 파일로 묶는다(scripts/sprite-pack.ts, 화면을 돌리지 않은 시작마을 기준). */
+export const firstSprites = () => NAMES.filter((name) => !skipped(name));
 
+/** 묶음에서 한 번에 푸는 그림 수. 로그인 칸에 글자를 치는 동안 멈추지 않게 나눈다(제가 정한 것). */
+const UNPACK = 40;
 /** 못 읽은 그림을 다시 읽는 횟수. 사이는 1초, 2초, 3초로 늘린다(제가 정한 것). */
 const FIRST_TRIES = 5;
 
 async function readFirst() {
+  const pack = await openSpritePack();
+  const packed = pack ? firstSprites().filter((name) => pack.has(name)) : [];
+  for (let i = 0; i < packed.length; i += UNPACK) await Promise.allSettled(packed.slice(i, i + UNPACK).map((name) => loadImage(name, pack!.get(name))));
   for (let tries = 1; ; tries++) {
     const failed = (await Promise.allSettled(firstSprites().filter((name) => !images.has(name)).map((name) => loadImage(name)))).find((t) => t.status === 'rejected');
     if (!failed) return;
