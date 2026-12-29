@@ -2997,6 +2997,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 7, 8층처럼 넓은 맵은 월드 범위가 왼쪽 아래로 더 나가서 바닥 그림과 카메라 범위를 맵마다 맞춘다.
     const rect = worldRect(this.world.map.size);
     const groundKey = this.groundTexture(id);
+    // 첫 바닥은 여러 프레임에 나눠 준비한다. 그동안 마을 물건만 먼저 보이지 않게 한다.
+    this.game.canvas.parentElement?.classList.toggle('waiting-field', id === DEFAULT_MAP && groundKey === '__DEFAULT');
     const groundAt = this.groundOffsets.get(groundKey);
     this.ground.setTexture(groundKey).setPosition(groundAt ? groundAt.x : rect.left, groundAt ? groundAt.y : 0).setScale(groundAt?.scale ?? 1);
     this.hills.enter(id, this.world.map.hill);
@@ -4954,6 +4956,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const before = this.ground.texture.key;
     this.setFieldOffset(key);
     this.placeGround(key);
+    this.game.canvas.parentElement?.classList.remove('waiting-field');
     this.trimFields(key, before);
     return bakeMs;
   }
