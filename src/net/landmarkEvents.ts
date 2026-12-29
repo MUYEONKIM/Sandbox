@@ -1,6 +1,24 @@
 import { supabase } from './supabase';
 
+/** 랜드마크의 손님. at은 그 사람이 서는(또는 비치는) 자리의 사건 번호다. */
+export type Guest =
+  /** 아직 못 만났고 지금 나타난다. 말을 걸면 heartSceneReady(id) */
+  | { id: string; state: 'here'; at: number }
+  /** 이미 만나서 늘 있다 */
+  | { id: string; state: 'home'; at: number; name: string }
+  /** 하루에 한 걸음씩 가까워진다. today면 오늘 몫은 끝났다 */
+  | { id: string; state: 'step'; at: number; step: number; of: number; today: boolean };
+
+export type SignKind = 'beam' | 'bell' | 'window' | 'ghost' | 'spring' | 'breath';
+
+export interface Signs {
+  signs: { x: number; y: number; kind: SignKind }[];
+  rumor?: { who: string; name: string; text: string; day: string };
+}
+
 export interface Visit {
+  /** 지금 이 계정에게 보일 때만 있다 */
+  guest?: Guest;
   seen: number[];
   allowed: number[];
   events: [string, string][];
@@ -33,5 +51,11 @@ export const landmarkBook = {
 
 export async function landmarkVisit(site: string, mark?: number): Promise<Visit | null> {
   const { data, error } = await supabase.rpc('landmark_visit', { site, mark: mark ?? null });
+  return error ? null : data;
+}
+
+/** 맵에 들어올 때 한 번: 이 맵의 신호와(시작마을이면) 오늘의 소문. 없으면 null */
+export async function landmarkSigns(): Promise<Signs | null> {
+  const { data, error } = await supabase.rpc('landmark_signs');
   return error ? null : data;
 }
