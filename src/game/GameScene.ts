@@ -716,6 +716,8 @@ interface OtherPetTag {
   covered: boolean;
 }
 const PORTAL_TAG_HEIGHT = 44;
+/** 나가는 문 앞 고리의 이름은 그 위에 선 내 이름표보다 위에 단다(제가 정한 것) */
+const EXIT_TAG_HEIGHT = 58;
 /** 데리고 다니는 사람의 이름표를 주인 이름표 위에 쌓는 거리(맵 px) */
 const MATE_TAG_NEAR = { x: 48, y: 32 };
 /** 갈림길 쉼터의 통나무(land/pl-log)에 앉는 높이(px) */
@@ -954,6 +956,8 @@ interface PortalSprite {
   portal: Portal;
   image: Phaser.GameObjects.Image;
   tag: string;
+  /** 건물 안에서 밖으로 나가는 문 앞의 고리면 그 문. portal의 x·y는 문 앞 칸이다 */
+  exit?: WalkDoor;
 }
 
 /** 건물에 붙은 이름표 */
@@ -1719,6 +1723,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private doorTile = { x: -1, y: -1 };
   /** 이 맵의 걸어서 지나가는 문(빈방·발코니의 발코니 문, 4층 발코니 문, 빌라 현관문, 2026-11-27, 마을 건물 문·건물 안 나가는 문, 2026-11-28). 빌라 복도는 열 개, 시작마을은 여덟 개다. */
   private walkDoors: WalkDoor[] = [];
+  /** 이 방에서 나가는 문: 문 앞 칸에 고리와 이름이 선다 */
+  private exitDoor?: WalkDoor;
   /** 빌라 방 주인(호수 → 주인 id·닉네임). 복도에 들어올 때 서버에서 한 번 읽는다(null이면 아직 못 읽음). */
   private villaOwners: Map<number, { owner: string; nickname: string }> | null = null;
   /** 빌라 '내 방으로 하기' 창이 떠 있는 동안의 문(그동안 그 문은 열지 않음) */
@@ -3035,6 +3041,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.mapImages.push(image);
     this.walkDoors.push(new WalkDoor([image], portals, (f) => `${id}:${f}`, EXIT_DOOR_FRAME));
     if (TURN_FLOORS.has(id)) this.anchorExitDoor(id, image, portals);
+    this.covers.add([image]);
   }
 
   /**
@@ -3397,6 +3404,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     // 걸어서 지나가는 문(Portal.door)과 그림 없는 칸(Portal.secret)은 포탈 그림·이름표가 없다. 길 끝은 가운데 칸 하나에 빛기둥이 선다(Portal.light).
     this.portalSprites = this.world.portals.filter(showsPortal).map((portal) => this.addPortalSprite(portal));
+    // 건물 안에서 나가는 문은 문 앞 칸에 같은 고리와 이름이 선다. 밖으로 나가는 문도 포탈도 없는 방(교실, 빌라 방)은 그 방의 문이 나가는 문이다.
+    this.exitDoor = this.walkDoors.find((door) => door.portals[0]?.front) ?? (isTower(id) && !this.portalSprites.length ? this.walkDoors[0] : undefined);
+    if (this.exitDoor?.portals[0]) {
+      const [middle] = this.exitDoor.portals;
+      const sprite: PortalSprite = { ...this.addPortalSprite({ ...middle, ...middle.landing }), exit: this.exitDoor };
+      this.tags.ignoreRange(sprite.tag);
+      this.portalSprites.push(sprite);
+    }
     if (turnFloor) {
       this.viewRelayout.push(() => {
         for (const { portal, image } of this.portalSprites) {
@@ -7774,7 +7789,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const frame = Math.floor(time / PORTAL_FRAME_MS) % PORTAL_FRAMES;
     if (frame === this.portalFrame) return;
     this.portalFrame = frame;
-    for (const { portal, image } of this.portalSprites) image.setTexture(this.portalTexture(portal, frame));
+    for (const { portal, image, exit } of this.portalSprites) {
+      image.setTexture(this.portalTexture(portal, frame));
+      if (!exit) continue;
+      // 나가는 문의 고리는 문 그림보다 앞이다. 내가 문 뒤에 서서 문이 비치는 동안은 발밑으로 내린다.
+      const [door] = exit.images;
+      const low = depthOf(portal.x, portal.y);
+      image.setDepth(door.alpha < 1 ? low : Math.max(low, door.depth + 0.5));
+    }
   }
 
   /**
@@ -7846,7 +7868,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         place(mate.tag, body.x, (close ? Math.min(body.y, lead.y - mate.overOwner / cam.zoom) : body.y) - HEAD_HEIGHT);
       }
     }
-    for (const { image, tag } of this.portalSprites) place(tag, image.x, image.y - PORTAL_TAG_HEIGHT);
+    for (const { image, tag, exit } of this.portalSprites) place(tag, image.x, image.y - (exit ? EXIT_TAG_HEIGHT : PORTAL_TAG_HEIGHT));
     for (const { tag, x, y } of this.signs) place(tag, x, y);
     if (this.wayEnds.length) this.placeWayEnds(view);
     this.npcs.placeTags(place, HEAD_HEIGHT);
@@ -8987,7 +9009,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
     if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
     const door = this.landmarkDoor();
-    if (door) return door.front ? '나가기' : '들어가기';
+    if (door) return this.exitDoor?.portals.includes(door) ? '나가기' : '들어가기';
     const event = this.eventRoom?.hint();
     if (event) return event;
     const npc = this.npcToTalk();
@@ -10614,7 +10636,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 휴대폰에서 문 그림을 눌렀다: 그 문 칸(누른 곳에 가까운 쪽)의 문 앞 칸으로 걸어가 넘어간다. 이미 문 앞 칸이면 바로 넘어간다. 문을 눌렀으면 true
    */
   private tapWalkDoor(wx: number, wy: number, landmarkOnly = false) {
-    const door = this.walkDoors.find((d) => d.contains(wx, wy) && (!landmarkOnly || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to)));
+    const door = this.exitAt(wx, wy) ?? this.walkDoors.find((d) => d.contains(wx, wy) && (!landmarkOnly || d === this.exitDoor || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to)));
     if (!door) return false;
     const here = door.portalInFront(this.me.tile);
     if (here) {
@@ -10628,10 +10650,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return true;
   }
 
+  /** 맵 좌표가 나가는 문 앞의 고리나 그 위 이름이면 그 문. 이름은 화면 크기 그대로라 배율로 나눠 본다 */
+  private exitAt(wx: number, wy: number) {
+    const { zoom } = this.cameras.main;
+    return this.portalSprites.find(({ exit, image, tag }) => {
+      if (!exit || !image.visible) return false;
+      const dx = Math.abs(wx - image.x);
+      if (dx < 24 && wy > image.y - 22 && wy < image.y + 13) return true;
+      const { w, h } = this.tags.size(tag);
+      const up = image.y - EXIT_TAG_HEIGHT - wy;
+      return dx < w / 2 / zoom + 4 && up > -8 && up < h / zoom + 6;
+    })?.exit;
+  }
+
   private landmarkDoor() {
     if (!this.walkDoors.length) return undefined;
     const portal = this.doorInFront(this.me.tile);
-    return portal && (isLandmarkRoom(this.mapId) || isLandmarkRoom(portal.to)) ? portal : undefined;
+    return portal && (this.exitDoor?.portals.includes(portal) || isLandmarkRoom(this.mapId) || isLandmarkRoom(portal.to)) ? portal : undefined;
   }
 
   private landmarkKey() {
