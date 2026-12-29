@@ -1,412 +1,567 @@
 import type Phaser from 'phaser';
-import { animalFrame, animalSheet, animalSize, type RanchAction, type RanchSpecies } from '../art/ranchAnimals';
-import { depthOf, tileCenter, viewTurn } from '../iso';
+import type { RanchSpecies } from '../art/ranchAnimals';
+import { tileCenter, worldToGrid } from '../iso';
 import { goodsLabel } from '../net/goods';
-import { pasture, ranchAction, ranchState, type Animal, type RanchState } from '../net/ranch';
+import { ranchDo, ranchHall, type Animal, type Hall, type RanchArgs, type RanchVerb } from '../net/ranch';
+import type { GameSession } from '../net/session';
+import { sound } from '../sound/engine';
+import { orchardSound } from '../sound/orchard';
 import { ranchSound } from '../sound/ranch';
 import type { NameTags } from '../ui/nametags';
-import { ranchWindow } from '../ui/ranch';
-import { kstHour } from './daylight';
-import { moments } from './moments';
+import { adoptForm, animalFace, animalWindow, firstHenWindow, freeName } from '../ui/ranch';
+import { YardPanel, type YardAction } from '../ui/yardPanel';
+import { yardShop, type ShopRow, type ShopTab, type YardShop } from '../ui/yardShop';
+import type { BlockChunks } from './blockChunks';
 import type { Economy } from './economy';
-import { barnNo, myBarn, setRanch } from './ranchGate';
-import {
-  BARN_STALLS, BARN_TROUGHS, BARN_WATER, barnTile, RANCH_FIELDS, RANCH_MUD, RANCH_PERCHES,
-  RANCH_SWIM, RANCH_TROUGHS,
-} from './ranchPlan';
+import { goldText, toGold } from './gold';
+import { moments } from './moments';
+import { RanchHerd, type Walker } from './ranchHerd';
+import { RanchPens } from './ranchPens';
+import { KEEPER, SECTORS, sectorNear, STAND, type Sector } from './ranchPlan';
+import { ROOM_AT } from './cityRooms';
+import { TodoMarks, type MarkIcon, type TodoMark } from './todoMarks';
 import type { Tile, World } from './world';
-import { XMAS } from './xmasFlag';
+import { ranchGuide, showYardStep } from './yardGuide';
 
-interface Route {
-  from: Tile;
-  to: Tile;
-  swim?: number;
-  up?: number;
-  special?: boolean;
+const CHECK_MS = 1000;
+/** 새끼가 태어났는지 다시 묻는 간격 */
+const REREAD_MS = 600000;
+/** 구역에서 이만큼 떨어져도 손이 닿는다(통로에서도) */
+const REACH = 3;
+/** 가판대를 눌러 가게를 여는 거리 */
+const STAND_REACH = 6;
+const DAY = 86400000;
+const KST = 9 * 3600000;
+const FEED_ART = `${import.meta.env.BASE_URL}sprites/ranch/goods/feed.webp`;
+const PEN_ART = `${import.meta.env.BASE_URL}sprites/ranch/place/bales.png`;
+const keeperAt = { x: ROOM_AT + KEEPER.x, y: ROOM_AT + KEEPER.y };
+const near = (me: Tile, at: { x: number; y: number }) => Math.max(Math.abs(me.x - at.x), Math.abs(me.y - at.y));
+const reach = (me: Tile, s: Sector) => Math.max(s.x0 - me.x, me.x - s.x1, s.y0 - me.y, me.y - s.y1) <= REACH;
+
+function later(ms: number) {
+  const minutes = Math.max(1, Math.ceil(ms / 60000));
+  return minutes < 60 ? `${minutes}분 뒤` : `${Math.round(minutes / 60)}시간 뒤`;
+}
+/** 오늘, 내일, 3일 뒤 */
+function dayText(at: number, now: number) {
+  const days = Math.floor((at + KST) / DAY) - Math.floor((now + KST) / DAY);
+  return days < 1 ? '오늘' : days === 1 ? '내일' : `${days}일 뒤`;
 }
 
-interface Walker {
-  animal: Animal;
-  route: Route;
-  pos: Tile;
-  image?: Phaser.GameObjects.Image;
-  shadow?: Phaser.GameObjects.Ellipse;
-  tag?: string;
-  seen?: boolean;
-  joy: number;
-  step: number;
-}
+const memory = {
+  has(key: string) { try { return localStorage.getItem(key) !== null; } catch { return false; } },
+  put(key: string) { try { localStorage.setItem(key, '1'); } catch { /* 저장 공간이 없어도 접속한 동안은 이어진다 */ } },
+};
 
-interface Prop extends Tile {
-  kind: string;
-  image?: Phaser.GameObjects.Image;
-}
+type Todo = { id: string; verb: RanchVerb; args?: RanchArgs; label: string; icon: MarkIcon; x: number; y: number };
 
-const distance = (a: Tile, b: Tile) => Math.hypot(a.x - b.x, a.y - b.y);
-const stride = { hen: 70, duck: 85, pig: 100, sheep: 110, goat: 90, cow: 135 };
-const propKey = (name: string) => 'sprites/ranch/props/' + name + '.webp';
-
-// 번호 순서로 서로 다른 짧은 길을 하나씩 맡긴다. 길 끝도 다른 길의 칸에서 떨어져 있다.
-function routes(world: World, species: RanchSpecies): Route[] {
-  const paths: Route[] = [];
-  if (species === 'duck') {
-    for (let i = 0; i < 4; i++) {
-      const from = { x: RANCH_SWIM[0][0], y: RANCH_SWIM[0][1] };
-      paths.push({ from, to: from, swim: i * RANCH_SWIM.length / 4 });
-    }
-  }
-  if (species === 'goat') {
-    for (const { at: [x, y], up } of RANCH_PERCHES) paths.push({ from: { x, y }, to: { x, y }, up, special: true });
-  }
-  const [x0, y0, x1, y1] = RANCH_FIELDS[species].graze;
-  const large = species === 'cow' || species === 'sheep';
-  const clear = (x: number, y: number) => world.isWalkable(x, y) &&
-    (species !== 'duck' || RANCH_SWIM.every(([u, v]) => Math.hypot(u - x, v - y) >= 2)) &&
-    (species !== 'goat' || RANCH_PERCHES.every(({ at: [u, v] }) => Math.hypot(u - x, v - y) >= 2));
-  for (let y = y0; y <= y1; y += large ? 3 : 2) {
-    for (let x = x0; x <= x1; x += large ? 4 : 3) {
-      const from = { x, y };
-      if (!clear(x, y)) continue;
-      const to = x < x1 && clear(x + 1, y) && !world.crossesFence(from, { x: x + 1, y }) ? { x: x + 1, y } : from;
-      const special = species === 'pig' && Math.hypot(to.x - RANCH_MUD.x, y - RANCH_MUD.y) < RANCH_MUD.r;
-      paths.push({ from, to, special });
-    }
-  }
-  if (species === 'pig') paths.sort((a, b) => Number(b.special) - Number(a.special));
-  return paths;
-}
-
-function move(w: Walker, now: number, inside: boolean, night: boolean, me: Tile, elapsed: number) {
-  const { animal: a, route: r, pos } = w;
-  const ms = now + a.id * 1777;
-  let action: RanchAction = 'idle';
-  let facing = a.id % 4;
-  let clock = ms;
-  if (r.swim !== undefined) {
-    const t = (now / 1800 + r.swim) % RANCH_SWIM.length;
-    const i = Math.floor(t);
-    const [x, y] = RANCH_SWIM[i];
-    const [u, v] = RANCH_SWIM[(i + 1) % RANCH_SWIM.length];
-    pos.x = x + (u - x) * (t - i);
-    pos.y = y + (v - y) * (t - i);
-    facing = u !== x ? (u > x ? 1 : 3) : v > y ? 0 : 2;
-    action = 'special';
-  } else {
-    const len = distance(r.from, r.to);
-    const pace = stride[a.species] * 8 / ((a.species === 'cow' ? .75 : .5) - (a.young ? .25 : 0));
-    const half = len * pace + 4100 + (a.id % 5) * 520;
-    const t = ms % (2 * half);
-    const outward = t < half;
-    const delta = Math.min(len, (t % half) / pace);
-    let d = outward ? delta : len - delta;
-    let walking = delta < len;
-    if (inside) {
-      const greet = a.mine && distance(me, r.to) < 5;
-      const goal = greet ? len : night ? 0 : d;
-      const step = Math.min(elapsed / pace, Math.abs(goal - w.step));
-      walking = step > 0;
-      facing = (r.to.y > r.from.y) === (goal > w.step) ? 0 : 2;
-      w.step += Math.sign(goal - w.step) * step;
-      d = w.step;
-      if (!walking) facing = r.to.y > r.from.y ? 0 : 2;
-      if (!greet && night && !walking) action = 'sleep';
-    } else if (len) facing = outward ? 1 : 3;
-    const fraction = len ? d / len : 0;
-    pos.x = r.from.x + (r.to.x - r.from.x) * fraction;
-    pos.y = r.from.y + (r.to.y - r.from.y) * fraction;
-    if (walking) {
-      action = 'walk';
-      clock = d * pace;
-    } else if (action !== 'sleep') {
-      if (r.special || (!inside && ['hen', 'sheep', 'cow'].includes(a.species) && !outward)) action = 'special';
-      else if (t % half > half - 2700) action = 'eat';
-    }
-  }
-  if (w.joy > now) action = 'happy';
-  return { facing: (facing + 4 - viewTurn()) % 4, action, clock };
-}
-
-const grown = new Set<number>();
-
-function firstGrown(a: Animal) {
-  if (grown.has(a.id)) return;
-  grown.add(a.id);
-  const key = 'ranch.grown.' + a.id;
-  try {
-    if (localStorage.getItem(key)) return;
-    localStorage.setItem(key, '1');
-  } catch {
-    // 저장 공간이 없어도 접속한 동안은 한 번만 알린다.
-  }
-  moments.after('grown', () => ({ item: a.species }));
-}
-
-const loading = new Set<string>();
-// 화면에 들어온 그림만 읽는다. 맵을 떠나도 이미 읽은 같은 빛깔의 시트를 다시 올리지 않는다.
-function ready(scene: Phaser.Scene, key: string, sheet = false) {
-  const textures = scene.textures;
-  if (textures.exists(key)) return true;
-  if (!loading.has(key)) {
-    loading.add(key);
-    const source = new Image();
-    source.onload = () => {
-      loading.delete(key);
-      if (textures.exists(key)) return;
-      if (sheet) textures.addSpriteSheet(key, source, { frameWidth: 48, frameHeight: 40 });
-      else textures.addImage(key, source);
-    };
-    source.onerror = () => loading.delete(key);
-    source.src = import.meta.env.BASE_URL + key;
-  }
-  return false;
-}
-
-/** 지금 서 있는 맵의 것. 축사를 받거나 넓히면 맵을 다시 세우므로, 열려 있던 창은 늘 여기에 알린다. */
-let live: Ranch | null = null;
-
+/**
+ * 큰 축사에서 하는 일(2026-12-29): 사고파는 것은 보리의 가판대에서, 나머지는 모두 구역에서 한다.
+ * 할 일 표시, 곁 안내 창, F, 그림 누르기가 같은 일을 한다. 규칙은 서버(ranch_do)가 정하고 여기는 상태를 보여 주기만 한다.
+ */
 export class Ranch {
-  static includes(id: string) {
-    return id === 'ranch' || barnNo(id) !== 0;
-  }
+  static includes(id: string) { return id === 'ranch'; }
 
-  private readonly walkers: Walker[] = [];
-  private readonly props: Prop[] = [];
+  readonly pens: RanchPens;
+  readonly herd: RanchHerd;
+  private readonly marks: TodoMarks;
+  private readonly panel = new YardPanel();
+  private state?: Hall;
+  private store?: YardShop;
+  private window?: { close(): void; readonly isOpen: boolean };
   private busy = false;
+  private reading = false;
+  private pending = true;
   private gone = false;
-  private filled = false;
-  private last = 0;
-  private lastTurn = -1;
-  private nextCheck = 0;
-  private day = -1;
-  private night = false;
+  private failures = 0;
   private retry = 0;
-  private version = 0;
-  private readonly barn: number;
+  private revision = 0;
+  private nextCheck = 0;
+  private rereadAt = 0;
+  private offset = 0;
+  private me: Tile = { x: -1, y: -1 };
+  private stoodAt = 0;
+  private can = false;
+  private met: boolean;
+  private todos: Todo[] = [];
+  private sold: { item: string; count: number }[] = [];
+  /** 구역의 주인이 바뀔 때마다 하나 는다(작은 지도) */
+  epoch = 0;
 
-  constructor(
-    private readonly scene: Phaser.Scene,
-    map: string,
-    private readonly world: World,
-    private readonly tags: NameTags,
-    private readonly economy: Economy,
+  constructor(private readonly scene: Phaser.Scene, world: World, tags: NameTags, chunks: BlockChunks, private readonly session: GameSession, private readonly economy: Economy,
     private readonly toast: (line: string) => void,
-    private readonly resize: () => void,
-  ) {
-    live = this;
-    this.barn = barnNo(map);
-    if (this.barn) {
-      for (const at of BARN_TROUGHS) this.props.push({ ...barnTile(at), kind: 'trough' });
-      this.props.push({ ...barnTile(BARN_WATER), kind: 'water' });
-    } else {
-      for (const { kind, at: [x, y] } of RANCH_TROUGHS) this.props.push({ kind, x, y });
-    }
-    for (const p of this.props) {
-      world.block(p.x, p.y);
-      if (p.kind === 'trough') world.block(p.x + 1, p.y);
-    }
-    ready(scene, propKey('heart'));
+    /** 보리의 첫 이야기. 끝까지 보았거나 이미 본 것이면 finished, 지금 장면이 나왔으면 shown */
+    private readonly firstDay: () => Promise<{ finished: boolean; shown: boolean }>,
+    private readonly talk: () => void,
+    private readonly body: () => { x: number; y: number }) {
+    this.pens = new RanchPens(scene, world, tags, chunks);
+    this.herd = new RanchHerd(scene);
+    this.marks = new TodoMarks(scene);
+    this.met = memory.has(this.metKey);
   }
 
-  private async refresh() {
-    const ticket = ++this.version;
-    const state = this.barn ? await ranchState(this.barn) : null;
-    const animals = this.barn ? state?.animals ?? [] : this.night ? [] : await pasture();
-    if (this.gone || ticket !== this.version) return;
-    if (state && 'fodder' in state) this.filled = Number(state.fodder) > 0;
-    this.clearAnimals();
-    const paths = new Map<RanchSpecies, Route[]>();
-    for (const a of animals) {
-      let route: Route | undefined;
-      if (this.barn) {
-        const stall = BARN_STALLS[this.walkers.length];
-        if (stall) route = { from: barnTile(stall.bed), to: barnTile(stall.out) };
-      } else {
-        if (!paths.has(a.species)) paths.set(a.species, routes(this.world, a.species));
-        route = paths.get(a.species)!.shift();
+  private get metKey() { return `ranch.met.${this.session.profile.id}`; }
+
+  get yards() {
+    return this.pens.pens.map(({ sector: { x0, y0, x1, y1 }, look }) => ({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, look }));
+  }
+
+  /** 보리의 첫 이야기를 아직 보지 않았는지 */
+  get first() { return !this.met && !this.mine; }
+
+  private get mine() { return this.state?.sectors.find((s) => s.mine); }
+
+  private now() { return Date.now() + this.offset; }
+
+  private due(at: string | null) { return at !== null && Date.parse(at) <= this.now(); }
+
+  private young(a: Animal) { return Date.parse(a.grownAt) > this.now(); }
+
+  private kind(id: RanchSpecies) { return this.state!.shop.species.find((s) => s.id === id)!; }
+
+  // ───────── 서버 ─────────
+
+  private sync(state: Hall) {
+    const old = this.state;
+    this.state = state;
+    this.failures = 0;
+    this.offset = Date.parse(state.now) - Date.now();
+    const now = this.now();
+    const owners = (s?: Hall) => s?.sectors.map((o) => `${o.no}${o.mine}`).join();
+    if (owners(old) !== owners(state)) this.epoch++;
+    this.pens.sync(state.sectors, (no) => !!state.sectors.find((s) => s.no === no)?.animals.some((a) => !this.due(a.feedAt)));
+    const born = this.herd.sync(state.sectors, now, !old);
+    if (born.length) this.toast('새끼가 태어났어요.');
+    if (old) this.compare(old, state);
+    this.remember();
+    this.rereadAt = Date.now() + REREAD_MS;
+    this.nextCheck = 0;
+    this.store?.refresh();
+  }
+
+  /** 정성이 오른 동물마다 +1%가 떠오른다. 남이 쓰다듬은 것도 여기서 보인다. */
+  private compare(old: Hall, state: Hall) {
+    const was = new Map(old.sectors.flatMap((s) => s.animals).map((a) => [a.id, a]));
+    let n = 0;
+    for (const a of state.sectors.flatMap((s) => s.animals)) {
+      const b = was.get(a.id);
+      if (!b || a.bonus <= b.bonus) continue;
+      const pet = a.petAt !== b.petAt;
+      const wait = pet ? 0 : 1300;
+      const delay = Math.min(n++, 12) * 60;
+      this.scene.time.delayedCall(wait + delay, () => { if (!this.gone) this.herd.rise(a.id, 0, pet); });
+    }
+  }
+
+  /** 새끼로 보았던 동물이 다 자란 것을 처음 보면 이야기 거리로 남긴다. */
+  private remember() {
+    for (const a of this.mine?.animals ?? []) {
+      const key = `ranch.young.${a.id}`;
+      if (this.young(a)) memory.put(key);
+      else if (memory.has(key) && !memory.has(`ranch.grown.${a.id}`)) {
+        memory.put(`ranch.grown.${a.id}`);
+        moments.after('grown', () => ({ item: a.species }));
       }
-      if (route) this.walkers.push({ animal: a, route, pos: { ...route.from }, joy: 0, step: 0 });
     }
-    // 자리를 다 정한 다음에만 화면에 보일 순서를 바꾼다.
-    if (!this.barn) this.walkers.sort((a, b) => Number(b.animal.mine) - Number(a.animal.mine));
   }
 
-  private sync(state: RanchState) {
-    if (this.gone) return;
-    const changed = setRanch({ on: true, barn: state.barn, level: state.level }, true);
-    if (changed) {
-      this.resize();
+  private async read() {
+    this.pending = false;
+    this.reading = true;
+    const { revision } = this;
+    try {
+      const state = await ranchHall();
+      if (this.gone || revision !== this.revision) return;
+      if (state) this.sync(state);
+      else if (++this.failures < 5) this.pending = true;
+    } finally {
+      this.reading = false;
+    }
+  }
+
+  /** 같은 맵의 누가 구역이나 동물을 바꿨다. */
+  changed() {
+    if (!this.pending) this.retry = performance.now() + 180 + Math.random() * 400;
+    this.pending = true;
+  }
+
+  /** 서버에 한 가지를 맡긴다. 되면 undefined, 안 되면 보일 문구 */
+  private async act(verb: RanchVerb, args: RanchArgs = {}): Promise<string | undefined> {
+    if (this.busy || this.gone) return '잠시만요.';
+    this.busy = true;
+    ++this.revision;
+    try {
+      const state = await ranchDo(this.economy, verb, args);
+      if (this.gone) return undefined;
+      if (typeof state === 'string') {
+        this.changed();
+        return state;
+      }
+      this.done(verb, args, state);
+      if (verb !== 'buy' && verb !== 'sell') this.session.sendRanch();
+      return undefined;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** 하고 난 뒤의 소리, 토스트, 움직임 */
+  private done(verb: RanchVerb, args: RanchArgs, state: Hall) {
+    const { result = {} } = state;
+    const stock = this.state?.stock.goods ?? [];
+    if (verb === 'gather' && result.drops) this.herd.fly(result.drops, this.body);
+    this.sync(state);
+    switch (verb) {
+      case 'choose':
+        ranchSound('hen');
+        break;
+      case 'adopt':
+        ranchSound(args.species as RanchSpecies);
+        break;
+      case 'feed':
+        ranchSound('pour');
+        break;
+      case 'water':
+        orchardSound('water');
+        break;
+      case 'pet': {
+        const w = args.animal ? this.herd.get(Number(args.animal)) : undefined;
+        const species = w?.animal.species ?? this.mine?.animals[0]?.species;
+        if (species) ranchSound(species);
+        break;
+      }
+      case 'gather': {
+        const sums = new Map<string, number>();
+        for (const { item, count } of result.drops ?? []) sums.set(item, (sums.get(item) ?? 0) + count);
+        if (sums.has('milk') || sums.has('goat_milk')) ranchSound('milk');
+        else sound.play('pickup');
+        this.toast([...sums].map(([item, n]) => `${goodsLabel(item)} +${n}`).join(', '));
+        break;
+      }
+      case 'part':
+      case 'sell':
+        sound.play('buy');
+        if (result.earned) this.toast('+' + goldText(result.earned));
+        if (verb === 'sell') this.sold.push(...stock.filter((g) => this.ware(g.item) && (!args.item || g.item === args.item)).map(({ item, count }) => ({ item, count })));
+        break;
+      case 'buy':
+      case 'expand':
+        sound.play('buy');
+    }
+  }
+
+  private async do({ verb, args = {} }: Pick<Todo, 'verb' | 'args'>) {
+    if (this.busy) return;
+    const error = await this.act(verb, args);
+    if (error) this.toast(error);
+    this.nextCheck = 0;
+  }
+
+  // ───────── 보리 ─────────
+
+  /** 첫 이야기. 전에 본 사람에게는 장면이 없으므로 보통 대화를 연다. */
+  async meet() {
+    if (this.busy || this.gone) return;
+    this.busy = true;
+    let seen = { finished: false, shown: false };
+    try {
+      seen = await this.firstDay();
+    } finally {
+      this.busy = false;
+    }
+    if (this.gone || !seen.finished) return;
+    this.met = true;
+    memory.put(this.metKey);
+    this.nextCheck = 0;
+    if (!seen.shown) this.talk();
+  }
+
+  private ware(item: string) { return this.state!.stock.catalog.find((c) => c.id === item)?.kind === 'ranch'; }
+
+  private wares() { return this.state!.stock.goods.some((g) => g.count > 0 && this.ware(g.item)); }
+
+  /** 보리의 가게. 팔 것이 있으면 파는 쪽부터 연다. */
+  open(tab?: ShopTab) {
+    if (!this.state || this.store?.isOpen) return;
+    this.sold = [];
+    this.store = yardShop({
+      title: '보리의 가판대',
+      help: 'ranch',
+      view: () => {
+        const state = this.state!;
+        const animals = this.mine?.animals ?? [];
+        return {
+          gold: toGold(state.gold),
+          goods: state.stock.goods.filter((g) => this.ware(g.item)),
+          rows: this.rows(state, animals),
+          animals: animals.map((a) => ({
+            id: a.id, name: a.name, price: a.price, line: `${this.young(a) ? '새끼' : '다 큼'} · +${a.bonus}%`,
+            icon: (cell: HTMLElement) => void animalFace(cell, a.species, a.color, this.young(a)),
+          })),
+        };
+      },
+      buy: (id, count) => (id === 'expand' ? this.act('expand', { level: this.state!.me.level }) : this.act('buy', { count })),
+      sell: (item) => this.act('sell', item ? { item } : {}),
+      part: (animal) => this.act('part', { animal }),
+      closed: () => {
+        if (this.sold.length) moments.sold('crop_sold', this.sold, { isOpen: false });
+        this.sold = [];
+        this.nextCheck = 0;
+      },
+    }, tab ?? (this.wares() ? 'sell' : 'buy'));
+  }
+
+  private rows({ me, shop }: Hall, animals: readonly Animal[]): ShopRow[] {
+    const most = me.level * 4;
+    const none = this.mine ? undefined : '구역 없음';
+    const full = none ?? (animals.length >= most ? `${animals.length}/${most}` : undefined);
+    return [
+      { id: 'feed', name: '사료', icon: FEED_ART, price: shop.feed, counts: [10, 50, 100], line: `가방에 ${me.feed}개`, full: none },
+      ...shop.species.map((s): ShopRow => ({
+        id: s.id,
+        name: s.id === 'hen' ? '병아리' : `새끼 ${s.label}`,
+        line: `자라는 데 ${s.days}일 · ${s.hours}시간마다 ${goodsLabel(s.good)} ${s.amount}개`,
+        icon: (cell) => void animalFace(cell, s.id, 'a', true),
+        price: s.price,
+        full,
+        next: (page, done) => adoptForm(page, {
+          species: s.id, young: true, name: freeName(s.id, animals.map((a) => a.name)),
+          submit: (color, name) => this.act('adopt', { species: s.id, color, name }),
+        }, done),
+      })),
+      ...(shop.upgrade === null ? [] : [{ id: 'expand', name: '구역 넓히기', line: `동물 ${most}마리에서 ${most + 4}마리로`, icon: PEN_ART, price: shop.upgrade, full: none }]),
+    ];
+  }
+
+  // ───────── 할 일 ─────────
+
+  /** 지금 할 수 있는 일들. 동물 하나에는 하나만: 거둘 것이 먼저다 */
+  private list(): Todo[] {
+    const { state, mine } = this;
+    if (!state || !mine) return [];
+    const s = SECTORS[mine.no - 1];
+    const todos: Todo[] = [];
+    if (this.hungry().length) todos.push({ id: 'feed', verb: 'feed', label: '사료 주기', icon: 'feed', x: s.trough.x + 0.5, y: s.trough.y });
+    if (mine.animals.some((a) => this.due(a.waterAt))) todos.push({ id: 'water', verb: 'water', label: '물 주기', icon: 'water', ...s.water });
+    for (const a of mine.animals) {
+      const w = this.herd.get(a.id);
+      if (!w) continue;
+      const at = { x: w.pos.x, y: w.pos.y, args: { animal: a.id } };
+      if (this.due(a.readyAt)) todos.push({ id: `a${a.id}`, verb: 'gather', label: `거두기 · ${a.name}`, icon: this.kind(a.species).good as MarkIcon, ...at });
+      else if (this.due(a.petAt)) todos.push({ id: `a${a.id}`, verb: 'pet', label: `쓰다듬기 · ${a.name}`, icon: 'heart', ...at });
+    }
+    return todos;
+  }
+
+  /** 지금 가진 사료로 먹일 수 있는 동물들 */
+  private hungry() {
+    const feed = this.state!.me.feed;
+    return this.mine!.animals.filter((a) => this.due(a.feedAt) && this.kind(a.species).ration <= feed);
+  }
+
+  private refresh() {
+    const { state, mine } = this;
+    if (!state) return;
+    this.todos = this.list();
+    const step = ranchGuide(state, this.now(), this.met);
+    showYardStep(step);
+    const marks: TodoMark[] = [];
+    const keeper = step?.target === 'keeper';
+    const starved = !!mine && !this.hungry().length && mine.animals.some((a) => this.due(a.feedAt));
+    const icon: MarkIcon | undefined = this.first ? 'star' : this.wares() ? 'coin' : starved ? 'feed' : undefined;
+    if (icon || keeper) marks.push({ id: 'keeper', ...keeperAt, lift: 56, icon, guide: keeper });
+    if (!mine && this.met) {
+      const free = this.pens.pens.filter((p) => p.look === 'empty').map((p) => p.sector);
+      const nearest = [...free].sort((a, b) => near(this.me, a.gate) - near(this.me, b.gate))[0];
+      for (const s of free) marks.push({ id: `s${s.no}`, x: (s.x0 + s.x1) / 2, y: (s.y0 + s.y1) / 2, lift: 4, icon: 'flag', guide: s === nearest && step?.target === 'sector' });
+    }
+    let pointed = false;
+    for (const t of this.todos) {
+      const animal = t.id[0] === 'a' ? Number(t.id.slice(1)) : 0;
+      const guide: boolean = !pointed && !!step && (animal ? step.target === 'animal' : step.target === (t.id === 'feed' ? 'trough' : t.id));
+      pointed ||= guide;
+      const w = animal ? this.herd.get(animal)! : undefined;
+      const star = w && this.herd.isFresh(animal) && t.verb === 'pet';
+      marks.push({ id: t.id, x: t.x, y: t.y, lift: w ? this.herd.height(w) + 5 : t.id === 'feed' ? 24 : 18, icon: star ? 'star' : t.icon, guide });
+    }
+    for (const w of this.herd.all) {
+      if (w.animal.mine && this.herd.isFresh(w.animal.id) && !this.todos.some((t) => t.id === `a${w.animal.id}`)) {
+        marks.push({ id: `a${w.animal.id}`, x: w.pos.x, y: w.pos.y, lift: this.herd.height(w) + 5, icon: 'star' });
+      }
+    }
+    this.marks.set(marks);
+    this.show();
+  }
+
+  /** 곁 안내 창: 선 구역의 이름과 지금 할 수 있는 단추만. 걷는 동안에는 숨긴다 */
+  private show() {
+    const { state } = this;
+    const s = this.can && this.scene.time.now - this.stoodAt > 160 ? sectorNear(this.me.x, this.me.y) : undefined;
+    const pen = s && this.pens.pens[s.no - 1];
+    if (!state || !s || !pen) { this.panel.hide(); return; }
+    if (pen.look === 'empty') {
+      this.panel.show('빈 구역', '', this.mine || !this.met ? [] : [['여기로 정하기', () => this.choose(s)]]);
       return;
     }
-    this.filled = state.fodder > 0;
-    for (const w of this.walkers) {
-      const a = state.animals.find((a) => a.id === w.animal.id);
-      if (!a) continue;
-      if (w.tag && a.name !== w.animal.name) this.tags.setLabel(w.tag, a.name);
-      w.animal = a;
-    }
-    if (!this.barn && state.animals.some((a) => !this.walkers.some((w) => w.animal.id === a.id))) void this.refresh();
+    if (pen.look === 'other') { this.panel.show(pen.name); return; }
+    const count = (verb: RanchVerb) => this.todos.filter((t) => t.verb === verb).length;
+    const pets = this.mine!.animals.filter((a) => this.due(a.petAt)).length;
+    const actions: YardAction[] = [];
+    if (count('feed')) actions.push(['사료 주기', () => void this.do({ verb: 'feed' })]);
+    if (count('water')) actions.push(['물 주기', () => void this.do({ verb: 'water' })]);
+    if (pets) actions.push([`쓰다듬기 ${pets}`, () => void this.do({ verb: 'pet' })]);
+    if (count('gather')) actions.push([`거두기 ${count('gather')}`, () => void this.do({ verb: 'gather' })]);
+    this.panel.show('내 구역', `동물 ${this.mine!.animals.length}/${state.me.level * 4} · 사료 ${state.me.feed}`, actions);
   }
 
-  get first() { return !myBarn(); }
-
-  open() {
-    ranchWindow(document.getElementById('hud')!, this.economy, 'adopt', (s) => live?.sync(s));
+  /** 빈 구역을 내 것으로. 전에 구역이 있던 사람은 데리고 있던 동물이 그대로 온다. */
+  private choose(s: Sector) {
+    if (this.window?.isOpen || this.busy || this.mine) return;
+    if (this.state!.me.owned) { void this.do({ verb: 'choose', args: { sector: s.no } }); return; }
+    this.window = firstHenWindow({
+      species: 'hen', young: false, name: freeName('hen', []),
+      submit: (color, name) => this.act('choose', { sector: s.no, color, name }),
+    });
   }
 
-  private trough(me: Tile, goal?: Tile) {
-    return this.barn && myBarn() === 'barn' + this.barn && this.props.some((p) =>
-      p.kind === 'trough' && Math.abs(me.y - p.y) <= 2 && me.x >= p.x - 2 && me.x <= p.x + 3 &&
-      (!goal || (goal.x === p.x || goal.x === p.x + 1) && Math.abs(goal.y - p.y) <= 1));
+  private info(w: Walker) {
+    if (this.window?.isOpen) return;
+    const a = w.animal;
+    const now = this.now();
+    const young = this.young(a);
+    const { good } = this.kind(a.species);
+    this.window = animalWindow({
+      name: a.name, species: a.species, color: a.color, young,
+      lines: [
+        young ? `새끼 · ${dayText(Date.parse(a.grownAt), now)} 다 자람` : '다 큼',
+        `정성 +${a.bonus}%`,
+        `지금 팔면 ${goldText(a.price)}`,
+        ...(!young && a.readyAt ? [`${goodsLabel(good)} · ${later(Date.parse(a.readyAt) - now)}`] : []),
+      ],
+      rename: (name) => this.act('rename', { animal: a.id, name }),
+    });
   }
 
-  private near(me: Tile, wx?: number, wy?: number) {
-    let best: Walker | undefined;
-    let range = Infinity;
-    for (const w of this.walkers) {
-      if (!w.animal.mine || w.animal.petted || !w.image?.visible || distance(me, w.pos) > 2.4) continue;
-      const d = wx === undefined || wy === undefined ? distance(me, w.pos) : Math.hypot(w.image.x - wx, w.image.y - 9 - wy);
-      if (wx !== undefined && d > 15) continue;
-      if (d < range) { best = w; range = d; }
+  /** 동물 하나를 눌렀다: 거두기, 쓰다듬기, 할 일이 없으면 내 동물은 작은 창 */
+  private touch(w: Walker) {
+    const a = w.animal;
+    this.herd.seen(a.id);
+    this.nextCheck = 0;
+    if (a.mine && this.due(a.readyAt)) void this.do({ verb: 'gather', args: { animal: a.id } });
+    else if (this.due(a.petAt)) void this.do({ verb: 'pet', args: { animal: a.id } });
+    else if (a.mine) this.info(w);
+    return true;
+  }
+
+  private closest(me: Tile): Todo | null {
+    const { mine } = this;
+    if (!mine || !reach(me, SECTORS[mine.no - 1])) return null;
+    let best: Todo | null = null;
+    let least = Infinity;
+    for (const t of this.todos) {
+      const w = t.id[0] === 'a' ? this.herd.get(Number(t.id.slice(1))) : undefined;
+      const at = w?.pos ?? t;
+      const far = Math.hypot(at.x - me.x, at.y - me.y);
+      if (far < least) { least = far; best = t; }
     }
     return best;
   }
 
-  hint(me: Tile) {
-    if (this.trough(me)) return '여물통';
-    const w = this.near(me);
-    return w ? '쓰다듬기 · ' + w.animal.name : null;
+  private vacant(me: Tile) {
+    const s = !this.mine && this.met ? sectorNear(me.x, me.y) : undefined;
+    return s && this.pens.pens[s.no - 1].look === 'empty' ? s : undefined;
   }
 
-  use(me: Tile, goal?: Tile, wx?: number, wy?: number) {
-    const w = this.near(me, wx, wy);
-    if ((!goal || !w) && this.trough(me, goal)) {
-      ranchWindow(document.getElementById('hud')!, this.economy, 'fill', (s) => live?.sync(s));
+  hint(me: Tile) {
+    return this.closest(me)?.label ?? (this.vacant(me) ? '여기로 정하기' : null);
+  }
+
+  /** F: 가장 가까운 할 일 하나 */
+  key(me: Tile) {
+    if (this.busy) return false;
+    const t = this.closest(me);
+    if (t) {
+      if (t.id[0] === 'a') this.herd.seen(Number(t.id.slice(1)));
+      void this.do(t);
       return true;
     }
-    if (!w) return false;
-    if (!this.busy) void this.act(w, 'pet');
+    const s = this.vacant(me);
+    if (s) this.choose(s);
+    return !!s;
+  }
+
+  /** 그림이나 표시를 눌렀다. 손이 닿지 않으면 false를 주어 그쪽으로 걸어가게 한다. */
+  click(me: Tile, wx: number, wy: number) {
+    if (!this.state) return false;
+    const mark = this.marks.at(wx, wy);
+    const stand = tileCenter(STAND.x, STAND.y + 0.5);
+    if (mark === 'keeper' || (Math.abs(wx - stand.x) < 26 && wy < stand.y + 10 && wy > stand.y - 46)) {
+      if (near(me, keeperAt) > STAND_REACH) return false;
+      if (this.first) void this.meet();
+      else this.open();
+      return true;
+    }
+    const w = (mark?.[0] === 'a' ? this.herd.get(Number(mark.slice(1))) : undefined) ?? (mark ? undefined : this.herd.at(wx, wy));
+    if (w) return reach(me, w.sector) && this.touch(w);
+    const { gx, gy } = worldToGrid(wx, wy);
+    const hit = (at: { x: number; y: number }, wide: number) => {
+      const c = tileCenter(at.x + wide / 2, at.y);
+      return Math.abs(wx - c.x) < (wide ? 24 : 16) && wy < c.y + 9 && wy > c.y - 24;
+    };
+    const own = this.mine && SECTORS[this.mine.no - 1];
+    if (own && reach(me, own)) {
+      const t = this.todos.find((o) => o.id === mark) ?? this.todos.find((o) => (o.id === 'feed' && hit(own.trough, 1)) || (o.id === 'water' && hit(own.water, 0)));
+      if (t) { void this.do(t); return true; }
+      if (hit(own.trough, 1) && !this.state.me.feed && this.mine!.animals.some((a) => this.due(a.feedAt))) {
+        this.toast('사료가 없어요.');
+        return true;
+      }
+    }
+    const s = !this.mine && this.met ? SECTORS.find((o) => mark === `s${o.no}` || (gx >= o.x0 && gx < o.x1 + 1 && gy >= o.y0 && gy < o.y1 + 1)) : undefined;
+    if (!s || this.pens.pens[s.no - 1].look !== 'empty' || !reach(me, s)) return false;
+    this.choose(s);
     return true;
   }
 
-  private async act(w: Walker, verb: 'gather' | 'pet') {
-    this.busy = true;
-    try {
-      const state = await ranchAction(this.economy, verb, { animal: w.animal.id });
-      if (this.gone) return;
-      if (typeof state === 'string') {
-        this.retry = Date.now() + 8000;
-        this.toast(state);
-        if (verb === 'gather') void this.refresh();
-        return;
-      }
-      this.sync(state);
-      const { species } = w.animal;
-      if (verb === 'pet') {
-        w.joy = Date.now() + 1050;
-        ranchSound(species);
-        const key = propKey('heart');
-        if (w.image && ready(this.scene, key)) {
-          const heart = this.scene.add.image(w.image.x, w.image.y - animalSize(species, w.animal.young).height, key).setDepth(w.image.depth + 1);
-          this.scene.tweens.add({ targets: heart, y: heart.y - 17, duration: 840, alpha: 0, onComplete: () => heart.destroy() });
-        }
-      } else if (state.result?.item) {
-        if (species === 'cow' || species === 'goat') ranchSound('milk');
-        this.toast(goodsLabel(state.result.item) + ' +' + state.result.count);
-      }
-    } finally { this.busy = false; }
-  }
+  // ───────── 매 프레임 ─────────
 
-  update(time: number, me: Tile, canAct: boolean) {
-    const turn = viewTurn();
-    if (time - this.last < 40 && turn === this.lastTurn) return;
-    const elapsed = Math.min(150, time - this.last);
-    this.last = time;
+  update(time: number, me: Tile, can: boolean) {
     const now = Date.now();
+    if (!this.reading && !this.busy && ((this.pending && performance.now() >= this.retry) || (this.rereadAt && now >= this.rereadAt))) {
+      this.retry = performance.now() + 4000;
+      this.rereadAt = now + REREAD_MS;
+      void this.read();
+    }
+    const moved = me.x !== this.me.x || me.y !== this.me.y;
+    if (moved || can !== this.can) {
+      this.me = { x: me.x, y: me.y };
+      this.can = can;
+      this.stoodAt = this.scene.time.now;
+      this.nextCheck = Math.min(this.nextCheck, now + 180);
+      if (moved && !this.mine) this.nextCheck = 0;
+      if (!can) this.panel.hide();
+    }
     if (now >= this.nextCheck) {
-      const day = Math.floor((now + 9 * 3600000) / 86400000);
-      const hour = kstHour(now);
-      const night = hour >= 22 || hour < 5;
-      const refresh = day !== this.day || (!this.barn && night !== this.night);
-      this.day = day;
-      this.night = night;
-      this.nextCheck = now + 1000;
-      if (refresh) void this.refresh();
+      this.nextCheck = now + CHECK_MS;
+      this.refresh();
     }
-    for (const p of this.props) {
-      const full = this.barn && this.filled && p.kind === 'trough';
-      const key = propKey((full ? 'trough_full' : p.kind) + (!this.barn && XMAS ? '-snow' : ''));
-      if (p.image && p.image.texture.key === key && turn === this.lastTurn) continue;
-      if (!ready(this.scene, key)) continue;
-      const c = tileCenter(p.x + (p.kind === 'trough' ? .5 : 0), p.y);
-      p.image ??= this.scene.add.image(c.x, c.y, key).setOrigin(.5, 1);
-      p.image.setTexture(key).setPosition(c.x, c.y + 7 - this.world.groundLift(p.x, p.y))
-        .setFlipX(turn % 2 === 1).setDepth(depthOf(p.x, p.y) + 1);
-    }
-    this.lastTurn = turn;
-    const view = this.scene.cameras.main.worldView;
-    let shown = 0;
-    for (const w of this.walkers) {
-      const { facing, action, clock } = move(w, now, !!this.barn, this.night, me, elapsed);
-      const { x, y } = w.pos;
-      const c = tileCenter(x, y);
-      const foot = c.y - this.world.groundLift(x, y) - (w.route.up ?? 0);
-      const a = w.animal;
-      if (shown >= 30 || c.x < view.left - 24 || c.x > view.right + 24 || foot < view.top - 8 || foot > view.bottom + 34) {
-        w.image?.setVisible(false);
-        w.shadow?.setVisible(false);
-        if (w.tag) this.tags.setHidden(w.tag, true);
-        continue;
-      }
-      shown++;
-      const key = animalSheet(a.species, a.color, a.young);
-      if (!ready(this.scene, key, true)) continue;
-      const size = animalSize(a.species, a.young);
-      if (!w.image) {
-        w.image = this.scene.add.image(c.x, foot, key).setOrigin(.5, .85);
-        if (w.route.swim === undefined) w.shadow = this.scene.add.ellipse(c.x, foot, size.shadowW, size.shadowH, 0x392719, .28);
-      }
-      const depth = depthOf(x, y) + 2;
-      const frame = animalFrame(a.species, action, facing, clock);
-      w.image.setVisible(true).setPosition(c.x, foot).setFlipX(facing === 1 || facing === 2);
-      if (w.image.depth !== depth) w.image.setDepth(depth);
-      if (Number(w.image.frame.name) !== frame) w.image.setFrame(frame);
-      w.shadow?.setVisible(true).setPosition(c.x, foot);
-      if (w.shadow && w.shadow.depth !== depth - 1) w.shadow.setDepth(depth - 1);
-      if (!w.seen && a.mine && !a.young && canAct) {
-        w.seen = true;
-        firstGrown(a);
-      }
-      const d = distance(me, w.pos);
-      if (d <= 3) {
-        if (!w.tag) {
-          w.tag = 'ranch-' + a.id;
-          this.tags.add(w.tag, a.name, 'npc');
-        }
-        this.tags.setHidden(w.tag, false);
-      } else if (w.tag) this.tags.setHidden(w.tag, true);
-      if (canAct && !this.busy && now >= this.retry && a.mine && a.ready && d <= 2) void this.act(w, 'gather');
+    if (this.herd.update(time, this.now(), me)) {
+      for (const w of this.herd.all) if (w.animal.mine) this.marks.move(`a${w.animal.id}`, w.pos.x, w.pos.y);
     }
   }
 
-  place(place: (tag: string, x: number, y: number) => void) {
-    for (const w of this.walkers) {
-      if (w.tag && w.image?.visible) place(w.tag, w.image.x, w.image.y - animalSize(w.animal.species, w.animal.young).height - 3);
-    }
-  }
+  place(place: (tag: string, x: number, y: number) => void) { this.pens.place(place); }
 
-  private clearAnimals() {
-    for (const w of this.walkers) {
-      w.image?.destroy();
-      w.shadow?.destroy();
-      if (w.tag) this.tags.remove(w.tag);
-    }
-    this.walkers.length = 0;
-  }
+  relayout() { this.pens.relayout(); }
 
   destroy() {
     this.gone = true;
-    if (live === this) live = null;
-    this.clearAnimals();
-    for (const p of this.props) p.image?.destroy();
+    showYardStep(null);
+    this.marks.destroy();
+    this.panel.destroy();
+    this.herd.destroy();
+    this.pens.destroy();
+    if (this.window?.isOpen) this.window.close();
+    if (this.store?.isOpen) this.store.close();
   }
 }

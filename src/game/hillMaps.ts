@@ -74,7 +74,6 @@ import { SNOWFIELD } from './hills/snowfield';
 import { VOLCANO } from './hills/volcano';
 import { WINDISLE } from './hills/windisle';
 import { WRECKBEACH } from './hills/wreckbeach';
-import { RANCH } from './hills/ranch';
 import { waySprites } from './waySigns';
 
 /**
@@ -424,7 +423,6 @@ export const HILL_MAPS = {
   cityarts: withFieldPlants(CITYARTS),
   artsway: withFieldPlants(ARTSWAY),
   schoolback: withFieldPlants(SCHOOLBACK),
-  ranch: withFieldPlants(RANCH),
   // 평원 맵 넷(2026-12-27)
   duskfield: DUSKFIELD,
   goldpath: GOLDPATH,
@@ -485,8 +483,6 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   city.push(...fairSprites(hillMap(id).fair));
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
-  // 목장 풍차의 도는 날개(ranchView.ts)
-  if (id === 'ranch') city.push('land/fm-sails');
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
   city.push(...trees.map(({ sprite }) => capOff(sprite)).filter((name): name is SpriteName => name !== null));
   // 물막이를 연 뒤의 그림과 물이 빠진 자리의 진흙(ruin/ms-mud: 한 칸)

@@ -17,13 +17,13 @@ function shineDelay(id: string) {
 }
 
 /** npc: 건물 안 NPC 이름표(2026-11-28, 플레이어 이름표와 같은 모양에 글자만 연노랑) */
-export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc' | 'post' | 'trail';
+export type TagKind = 'player' | 'portal' | 'sign' | 'ticker' | 'plate' | 'npc' | 'post' | 'trail' | 'lot';
 
 /**
  * 이름이 보이는 거리(칸, 2026-12-28 "멀리 있는 사람과 장소의 이름은 숨기고 가까이 가거나 가리키면 보인다"). 거리는 제가 정한 것.
  * 말풍선과 떠오르는 글자는 멀어도 보인다. 시세판과 길 끝 이름(way-, 스스로 가까운 것만 화면 안에 붙듦)은 늘 보인다.
  */
-const NAME_RANGE: Record<TagKind, number> = { player: 8, npc: 6, portal: 10, sign: 8, post: 10, plate: 6, trail: Infinity, ticker: Infinity };
+const NAME_RANGE: Record<TagKind, number> = { player: 8, npc: 6, portal: 10, sign: 8, post: 10, plate: 6, lot: 7, trail: Infinity, ticker: Infinity };
 /** 가리킨 것으로 치는 자리: 이름표 자리에서 옆으로, 위로, 아래로(월드 px) */
 const POINT = { side: 20, up: 16, down: 60 };
 
@@ -506,6 +506,14 @@ export class NameTags {
   ignoreRange(id: string) {
     const tag = this.tags.get(id);
     if (tag) tag.anyRange = true;
+  }
+
+  /** 과수원의 내 땅: 금빛 이름이고 멀어도 보인다. */
+  setMine(id: string, mine: boolean) {
+    const tag = this.tags.get(id);
+    if (!tag || tag.kind !== 'lot') return;
+    tag.anyRange = mine;
+    tag.label.classList.toggle('mine', mine);
   }
 
   setHidden(id: string, hidden: boolean) {

@@ -143,7 +143,6 @@ export interface FarmEnd extends HillExit {
 /** 농장 양쪽 끝에서 두 칸씩 잇는다. 닫혀 있으면 길도 표지도 없다. */
 export const FARM_LINKS: readonly (readonly [FarmEnd, LinkEnd, { gate: LinkGate }])[] = [
   [{ map: 'farm', side: 'west', from: ORCHARD_FARM_ROW, width: 2 }, { map: 'orchard', side: 'east', from: 27, width: 2 }, { gate: 'orchard' }],
-  [{ map: 'farm', side: 'east', from: 6, width: 2 }, { map: 'ranch', side: 'west', from: 17, width: 2 }, { gate: 'ranch' }],
 ];
 
 /** 개발 서버에서 길 이음을 시험할 때 쓰는 짝(주소에 ?townlink=<맵>,<변>,<첫 칸>). 배포판에서는 늘 빈 배열이다. */

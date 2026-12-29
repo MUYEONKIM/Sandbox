@@ -88,6 +88,20 @@ export class TodoMarks {
     }
   }
 
+  /** 걸어 다니는 것 위의 표시를 따라 옮긴다. 그림은 그대로 두고 자리만 고친다 */
+  move(id: string, x: number, y: number) {
+    const s = this.shown.get(id);
+    if (!s || (s.mark.x === x && s.mark.y === y)) return;
+    s.mark = { ...s.mark, x, y };
+    const c = tileCenter(x, y);
+    const nx = Math.round(c.x);
+    const ny = Math.round(c.y - s.mark.lift);
+    if (nx === s.x && ny === s.y) return;
+    s.x = nx;
+    s.y = ny;
+    if (s.on) this.place(s);
+  }
+
   /** 월드 좌표에 있는 표시. 손가락으로도 눌리게 말풍선보다 조금 넓게 본다 */
   at(wx: number, wy: number): string | null {
     let best: string | null = null;

@@ -1,95 +1,103 @@
 /**
- * 목장(2026-12-29)의 자리표. 그림과 맵(hills/ranch.ts, rooms/barn.ts)과 동물(규칙)이 함께 읽는다. 다른 파일을 부르지 않는 자료뿐이다.
- * 칸 좌표는 모두 그 맵의 칸이다. 축사 안은 방 안쪽 (0, 0)부터 세고, 맵의 칸은 거기에 15(cityRooms.ts ROOM_AT)를 더한 것이다(barnTile).
+ * 큰 축사(맵 ranch, 2026-12-29)의 자리표. 방(rooms/ranch.ts)과 동물과 할 일(ranch.ts)이 함께 읽는다. 다른 파일을 부르지 않는 자료뿐이다.
+ * 방 안쪽 (0, 0)부터 센 칸으로 적고, 맵의 칸은 거기에 15(cityRooms.ts ROOM_AT)를 더한 것이다. SECTORS와 STAND, KEEPER는 이미 더한 맵의 칸이다.
+ *
+ * x 0~2 건초 자리 · x 3~34 구역 넷 · x 35~43 앞마당 칸(문은 x 끝 변의 가운데)
+ * y 0~5 구역 · y 6~9 통로 · y 10~15 구역 · y 16 기둥 줄 · y 17~22 구역 · y 23~26 통로 · y 27~32 구역
  */
-export type Cell = readonly [x: number, y: number];
-/** 끝 칸까지 드는 칸 사각형 */
-export type Rect = readonly [x0: number, y0: number, x1: number, y1: number];
+export const HALL_SIZE = [44, 33] as const;
+export const HALL_DOOR = 16;
+const AT = 15;
 
-export type RanchKind = 'hen' | 'duck' | 'pig' | 'sheep' | 'goat' | 'cow';
-
-export interface RanchField {
-  /** 동물이 다니는 칸 사각형(울타리 안쪽). 그 안의 막힌 칸(나무, 구유, 물)은 World.isWalkable로 거른다. */
-  graze: Rect;
-  /** 울타리의 열린 자리(칸들) */
-  gate: readonly Cell[];
+export interface Cell {
+  x: number;
+  y: number;
 }
 
-/** 동물마다 낮에 나와 있는 자리 */
-export const RANCH_FIELDS: Readonly<Record<RanchKind, RanchField>> = {
-  hen: { graze: [15, 12, 24, 14], gate: [] },
-  duck: { graze: [34, 28, 45, 37], gate: [[38, 27], [39, 27]] },
-  pig: { graze: [19, 19, 24, 23], gate: [[21, 18], [22, 18]] },
-  sheep: { graze: [18, 28, 29, 37], gate: [[17, 31], [17, 32]] },
-  goat: { graze: [32, 1, 36, 7], gate: [] },
-  cow: { graze: [29, 15, 40, 23], gate: [[28, 19], [28, 20]] },
+export interface Sector {
+  /** 1~16. 문에서 가까운 차례다. 서버의 ranch_barns.barn과 같다 */
+  no: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** 통로에서 안쪽으로 가는 y의 쪽 */
+  deep: 1 | -1;
+  /** 통로 쪽 줄의 y */
+  front: number;
+  /** 늘 열린 문 한 칸(구역 안쪽 칸) */
+  gate: Cell;
+  /** 여물통(x축으로 두 칸)의 첫 칸과 물통 칸 */
+  trough: Cell;
+  water: Cell;
+}
+
+export const SECTOR_W = 8;
+export const SECTOR_D = 6;
+
+/** 문에서 가까운 차례: 안쪽으로 한 열씩, 열마다 가운데 두 줄이 먼저다. */
+export const SECTORS: readonly Sector[] = [3, 2, 1, 0].flatMap((column) =>
+  ([[10, 1], [17, -1], [0, -1], [27, 1]] as const).map(([row, deep]) => {
+    const x0 = AT + 3 + column * SECTOR_W;
+    const y0 = AT + row;
+    const front = deep === 1 ? y0 : y0 + SECTOR_D - 1;
+    return { x0, y0, deep, front };
+  }),
+).map(({ x0, y0, deep, front }, i) => ({
+  no: i + 1, x0, y0, x1: x0 + SECTOR_W - 1, y1: y0 + SECTOR_D - 1, deep, front,
+  trough: { x: x0 + 1, y: front }, water: { x: x0 + 4, y: front }, gate: { x: x0 + 6, y: front },
+}));
+
+/** 가판대가 막는 칸(y로 두 칸)과 그 앞에 문을 보고 선 보리 */
+export const STAND = { x: AT + 37, y: AT + 15, w: 1, d: 2 } as const;
+/** 방 안쪽 칸(hillNpcs.ts room) */
+export const KEEPER = { x: 39, y: 16 } as const;
+
+/** 동물의 자리 열둘: 가로 넷 × 안쪽으로 셋. 한 자리는 두 칸 폭이라 서로 겹쳐 서지 않는다. 여물통과 물통이 있는 통로 쪽 줄은 비운다. */
+export const HOMES: readonly (readonly [along: number, depth: number])[] = [1.5, 3.1, 4.6].flatMap((depth) => [2.5, 4.5, 0.5, 6.5].map((along) => [along, depth] as const));
+export const homeAt = (s: Sector, i: number): Cell => {
+  const [along, depth] = HOMES[i % HOMES.length];
+  return { x: s.x0 + along, y: s.front + s.deep * depth };
 };
+/** 먹거나 마실 때 모이는 자리: 여물통이나 물통의 안쪽으로 네 마리씩 줄을 선다. */
+export const crowdAt = (s: Sector, at: 'trough' | 'water', i: number): Cell => ({
+  x: s.x0 + (at === 'trough' ? 0 : 2.6) + (i % 4) * 1.05,
+  y: s.front + s.deep * (1 + Math.floor(i / 4) * 0.95),
+});
 
-/** 연못의 물 칸을 도는 길(오리가 헤엄치는 차례, 끝에서 처음으로 이어진다) */
-export const RANCH_SWIM: readonly Cell[] = [[38, 32], [39, 31], [40, 31], [41, 31], [42, 32], [43, 33], [42, 34], [41, 35], [40, 35], [39, 34], [38, 33]];
-/** 진흙 자리의 가운데와 반지름(칸). 돼지가 눕는 곳 */
-export const RANCH_MUD = { x: 22, y: 21.4, r: 2.3 } as const;
-/** 염소가 올라서는 자리: 칸(소품이 막는 칸)과 그 위의 높이(px) */
-export const RANCH_PERCHES: readonly { at: Cell; up: number }[] = [
-  { at: [32, 5], up: 14 },
-  { at: [33, 4], up: 24 },
-  { at: [34, 3], up: 36 },
-  { at: [45, 9], up: 38 },
-];
-/** 닭이 드나드는 바깥 닭장의 문 앞 칸 */
-export const RANCH_COOP_DOOR: Cell = [17, 12];
-/** 목장지기 보리가 서는 칸 */
-export const RANCH_KEEPER: Cell = [4, 16];
-/** 축사 문 앞 칸 */
-export const RANCH_BARN_FRONT: Cell = [10, 13];
-/** 바깥 여물통과 물통이 놓일 빈 칸(그림은 규칙이 놓음) */
-export const RANCH_TROUGHS: readonly { kind: 'trough' | 'water'; at: Cell }[] = [
-  { kind: 'trough', at: [32, 22] },
-  { kind: 'water', at: [36, 22] },
-  { kind: 'trough', at: [24, 23] },
-  { kind: 'water', at: [26, 36] },
-];
-
-/** 목장의 울타리: 칸 사각형의 둘레에 서고 gate 칸만 비운다. */
-export const RANCH_PENS: readonly { ring: Rect; gate: readonly Cell[] }[] = [
-  { ring: [28, 14, 41, 24], gate: RANCH_FIELDS.cow.gate },
-  { ring: [17, 27, 30, 38], gate: RANCH_FIELDS.sheep.gate },
-  { ring: [33, 27, 46, 38], gate: RANCH_FIELDS.duck.gate },
-  { ring: [18, 18, 25, 24], gate: RANCH_FIELDS.pig.gate },
-];
-
-/* ── 축사 안(barn1~barn60) ── */
-
-export const BARN_SIZE = [26, 22] as const;
-/** 방 안쪽 칸 → 맵의 칸 */
-export const barnTile = ([x, y]: Cell): { x: number; y: number } => ({ x: x + 15, y: y + 15 });
-
-export interface BarnStall {
-  /** 이 우리가 열리는 축사의 크기 */
-  level: 1 | 2 | 3;
-  /** 우리 안쪽 칸들 */
-  area: Rect;
-  /** 자고 쉬는 칸 */
-  bed: Cell;
-  /** 우리에서 통로로 나오는 칸 */
-  out: Cell;
+/** 이 칸이 든 구역. 통로에서는 가까운 쪽 구역이고, 그 밖이면 undefined */
+export function sectorNear(x: number, y: number, reach = 2): Sector | undefined {
+  return SECTORS.find((s) => x >= s.x0 && x <= s.x1 && (s.deep === 1 ? y >= s.front - reach && y <= s.y1 : y <= s.front + reach && y >= s.y0));
 }
 
-/**
- * 우리 열두 자리: 뒤 오른쪽 벽(y 0)을 따라 여섯, 앞 왼쪽 벽(y 21)을 따라 여섯. 문(x 25)에서 가까운 넷이 1, 그 안쪽 넷이 2, 가장 안쪽 넷이 3이다.
- * 한 자리는 두 칸 폭 네 칸 깊이이고, 칸막이는 자리와 자리 사이의 칸(x + 2)에 선다. 문 앞 여덟 칸(x 18~25)은 우유 선반과 작업대, 닭 자리다.
- */
-const stall = (level: 1 | 2 | 3, x: number, back: boolean): BarnStall =>
-  back ? { level, area: [x, 0, x + 1, 3], bed: [x, 1], out: [x, 5] } : { level, area: [x, 18, x + 1, 21], bed: [x, 20], out: [x, 16] };
-export const BARN_STALLS: readonly BarnStall[] = ([[1, 15], [1, 12], [2, 9], [2, 6], [3, 3], [3, 0]] as const).flatMap(([level, x]) => [stall(level, x, true), stall(level, x, false)]);
-export const barnStalls = (level: number) => BARN_STALLS.filter((s) => s.level <= level);
-/** 크기마다 열린 바닥의 가장 안쪽 x. 이보다 안쪽은 판자와 짐으로 막혀 있다. */
-export const BARN_OPEN_X = { 1: 12, 2: 6, 3: 0 } as const;
-/** 가운데 통로에서 동물이 다니는 칸 사각형 */
-export const barnAisle = (level: 1 | 2 | 3): Rect => [level === 3 ? 3 : BARN_OPEN_X[level], 5, 23, 16];
-/** 닭의 홰(횃대에 앉는 칸, 소품이 막는 칸)와 둥지 */
-export const BARN_ROOSTS: readonly Cell[] = [[19, 18], [20, 18], [21, 18]];
-export const BARN_NESTS: readonly Cell[] = [[19, 21], [20, 21], [21, 21]];
-/** 긴 여물통(x축으로 긺, 두 칸씩 두 개)과 물통. 그림은 규칙이 놓고 칸도 규칙이 막는다. */
-export const BARN_TROUGHS: readonly Cell[] = [[14, 10], [16, 10]];
-export const BARN_WATER: Cell = [19, 10];
+export interface PenEdge extends Cell {
+  /** 칸의 위쪽 변(y가 작은 쪽)이나 왼쪽 변(x가 작은 쪽). 농장 울타리(farmLayout.ts FenceEdge)와 같다 */
+  side: 'top' | 'left';
+  /** 늘 열린 문이면 지나간다 */
+  gate: boolean;
+  /** 이 변을 나눠 쓰는 구역들의 번호 */
+  of: number[];
+}
+
+/** 구역을 두르는 울타리의 변들. 방의 벽에 닿는 쪽에는 없다. */
+export const PEN_EDGES: readonly PenEdge[] = (() => {
+  const edges = new Map<string, PenEdge>();
+  const add = (s: Sector, x: number, y: number, side: PenEdge['side'], gate = false) => {
+    const key = `${x},${y},${side}`;
+    const old = edges.get(key);
+    if (old) old.of.push(s.no);
+    else edges.set(key, { x, y, side, gate, of: [s.no] });
+  };
+  for (const s of SECTORS) {
+    const aisle = s.deep === 1 ? s.y0 : s.y1 + 1;
+    const back = s.deep === 1 ? s.y1 + 1 : s.y0;
+    for (let x = s.x0; x <= s.x1; x++) {
+      add(s, x, aisle, 'top', x === s.gate.x);
+      if (back > AT && back < AT + HALL_SIZE[1]) add(s, x, back, 'top');
+    }
+    for (let y = s.y0; y <= s.y1; y++) for (const x of [s.x0, s.x1 + 1]) add(s, x, y, 'left');
+  }
+  return [...edges.values()];
+})();
+/** 걸음을 막는 변(map.ts fences) */
+export const penFences = () => PEN_EDGES.filter((e) => !e.gate).map(({ x, y, side }) => ({ x, y, side }));

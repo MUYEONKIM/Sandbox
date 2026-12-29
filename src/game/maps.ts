@@ -7,7 +7,6 @@ import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMap
 import { HOME_IDS, HOMES, type HomeId } from './homes';
 import { exitCells, HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
 import { edgePortals } from './mapLinks';
-import { barnNo } from './ranchGate';
 import { CITY_ROOMS, CITY_ROOM_IDS, LIFT, type CityRoomId } from './cityRooms';
 import { ROOM_LOOKS } from '../art/roomLook';
 import { hillDoorPortals } from './cityBuildings';
@@ -1084,8 +1083,6 @@ export function arrivalFor(to: MapId, from: MapId) {
   const portals = portalsOf(to);
   const back =
     portals.find((p) => p.to === from) ??
-    // 남의 축사에서 나와도 목장의 축사 문 앞이다.
-    (barnNo(from) ? portals.find((p) => p.door) : undefined) ??
     portals.find((p) => p.to === 'elevator') ??
     (isTower(to) || MAPS[to].work || isHillMap(to) ? portals[0] : undefined);
   // 작업장에서 돌아오면 노동청 출입문 앞 칸(2026-11-28 문으로 바꾸며 예전 도착 칸 (11, 7)에서 옮김. 블록을 못 놓는 칸이다)
