@@ -415,7 +415,19 @@ export class Hud {
     this.refreshInfo();
     if (this.run) return;
     this.hpFill.style.width = `${Math.min(hp / max, 1) * 100}%`;
-    this.hpText.textContent = `HP ${hp} / ${max}`;
+    this.writeHp(formatNumber(hp), formatNumber(max));
+  }
+
+  /** 숫자가 길면 한 줄의 글씨를 줄이고, 일곱 자리부터는 현재와 최대를 두 줄로 나눈다. */
+  private writeHp(hp: string, max = '') {
+    const pair = max.length > 7;
+    const line = hp ? `HP ${hp}` : '';
+    const text = max ? line + (pair ? '\n/ ' : ' / ') + max : line;
+    const length = pair ? Math.max(line.length, max.length + 2) : text.length;
+    const size = length > 21 ? 9 : length > 18 ? 10 : 11;
+    this.hpText.parentElement!.classList.toggle('hp-pair', pair);
+    this.hpText.style.font = pair || length > 16 ? `700 ${size}px/${pair ? 11 : 12}px 'Malgun Gothic', sans-serif` : '';
+    this.hpText.textContent = text;
   }
 
   /**
@@ -473,13 +485,13 @@ export class Hud {
       this.expText.textContent = '';
       this.expText.style.font = '';
       this.hpFill.style.width = '0%';
-      this.hpText.textContent = '';
+      this.writeHp('');
       return false;
     }
     this.expText.textContent = `EXP ${run.exp} / ${run.need}`;
     this.expText.style.font = expFont(this.expText.textContent);
     this.hpFill.style.width = '100%';
-    this.hpText.textContent = `HP ${run.hp}`;
+    this.writeHp(run.hp);
     let level = 1n;
     try {
       level = BigInt(run.level);

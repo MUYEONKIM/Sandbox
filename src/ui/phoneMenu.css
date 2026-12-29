@@ -242,7 +242,7 @@
 
 #hud.bar-folded .status {
   display: grid;
-  grid-template-columns: minmax(0, auto) 112px;
+  grid-template-columns: minmax(0, auto) 144px;
   align-items: center;
   gap: 3px 8px;
   width: auto;
