@@ -843,7 +843,7 @@ export class RunTrip {
         { ...this.frame, leave: () => this.move(nodeOf(this.run!)!.map) },
         j,
         run,
-        pick as NonNullable<typeof pick>,
+        pick,
         { name: this.landName, quit: () => host.ask('이번 판을 그만둘까요?', '그만두기', () => void this.quit()) },
       );
     } catch (e) {

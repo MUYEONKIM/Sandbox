@@ -48,12 +48,8 @@ export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tin
   if (sceneArt.has(`talk-bg/${name}`) && !HAVE.has(name)) return { url: assetUrl(`sprites/talk-bg/${name}.webp`) };
   const place = /^(land|camp)-([a-z]+)$/.exec(name);
   if (place) {
-    const camp = place[1] === 'camp', region = place[2];
-    const exact = `bg-${camp ? 'camp-' : ''}${region}`;
-    const near: Record<string, string> = { star: 'bg-night', abyss: 'bg-night', cave: 'bg-crag', bone: 'bg-dusk', dragon: 'bg-cloud', volcano: 'bg-cragtop', hell: 'bg-dusk', castle: 'bg-night' };
-    const fallback = camp ? 'bg-camp' : near[region];
-    const file = [exact, fallback, runBack(region, { kind: camp ? 'rest' : 'fight' })].find((key) => sceneArt.has(`trip/${key}`));
-    if (file) return { url: assetUrl(`sprites/trip/${file}.webp`) };
+    const file = runBack(place[2], { kind: place[1] === 'camp' ? 'rest' : 'fight' });
+    if (sceneArt.has(`trip/${file}`)) return { url: assetUrl(`sprites/trip/${file}.webp`) };
   }
   if (name === 'town-dark') name = 'town-night';
   for (const base of [name, INSTEAD[name]]) {
