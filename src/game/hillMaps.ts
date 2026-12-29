@@ -1,6 +1,7 @@
 import { ORCHARD } from './hills/orchard';
 import { withFieldPlants } from '../art/fieldLeaves';
-import { gridToWorld } from '../iso';
+import { gridToWorld, viewTurn } from '../iso';
+import { TERRACE } from './terrain';
 import type { GlowLookId } from '../art/glow';
 import type { HillLookId } from '../art/hillLook';
 import type { Leaf } from '../art/mapleLeaf';
@@ -328,6 +329,10 @@ export interface HillMap {
   look?: HillLookId;
   /** 크리스마스에도 바닥·나무·놓은 것에 눈을 얹지 않는 맵(내리는 눈은 다른 바깥 맵과 같음, xmas.ts SNOW_MAPS) */
   snowless?: true;
+  /** 크리스마스 눈이 군데군데 얇게만 앉고 풀이 초록으로 보인다(시작마을과 같은 무늬의 맵에서만) */
+  thinSnow?: true;
+  /** 돌계단 대신 통나무로 받친 흙 계단, 절벽 대신 담쟁이가 붙은 낮은 돌담 */
+  logStairs?: true;
   /** 따뜻한 물: 크리스마스에도 물가에는 눈이 쌓이지 않고 살얼음도 끼지 않는다. */
   warmWater?: true;
   /** 김이 피어오르는 칸들(art/steam.ts) */
@@ -585,6 +590,21 @@ export function hillGlows(id: string): { sprite: string; x: number; y: number; a
     const lamp = FACE_LIGHTS[sprite];
     return lamp ? [{ sprite: lamp[0], x, y, at: () => (gridToWorld(x, y + d).y > gridToWorld(x, y).y ? gridToWorld(x + lamp[1], y + lamp[2]) : null) }] : [];
   });
-  return [...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
+  // 늙은 사과나무(5 × 5칸)의 가지에 매단 등불 넷. 보기마다 그림에서 등불이 놓인 자리다.
+  const lanterns = props.filter(({ sprite }) => sprite === 'orchard/place/oldtree').flatMap(({ x, y, w, d }) => LANTERNS.front.map((_, i) => ({
+    sprite: 'glow/pane', x, y,
+    at: () => {
+      const turn = viewTurn();
+      const [lx, ly] = (turn === 1 || turn === 2 ? LANTERNS.back : LANTERNS.front)[i];
+      const corners = [[x, y], [x + w, y], [x, y + d], [x + w, y + d]].map(([gx, gy]) => gridToWorld(gx, gy));
+      const foot = corners.reduce((a, b) => (b.y > a.y ? b : a));
+      return { x: foot.x + (turn % 2 ? 156 - lx : lx - 156), y: foot.y - 302 + ly - Number(hillMap(id).rows[y][x]) * TERRACE };
+    },
+  })));
+  return [...lanterns, ...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
 }
+const LANTERNS = {
+  front: [[51, 165], [66, 174], [85, 178], [103, 176]],
+  back: [[225, 176], [243, 179], [258, 174], [268, 165]],
+} as const;
 const FACE_LIGHTS: Readonly<Record<string, readonly [glow: string, x: number, y: number] | undefined>> = { 'land/va-oven': ['glow/mouth', 0.8, 1.8], 'land/va-ashhut': ['glow/pane', 3.3, 2.8] };

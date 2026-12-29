@@ -55,6 +55,8 @@ export interface MapYard {
   w: number;
   h: number;
   look: 'mine' | 'other' | 'empty';
+  /** 둥근 뜰(과수원) */
+  round?: true;
 }
 const YARD_COLORS = { mine: COLOR_ME, other: '#8d5c35', empty: '#d9cfa2' } as const;
 
@@ -433,11 +435,14 @@ export class Minimap {
   }
 
   /** 땅이나 구역 하나를 맵과 같은 마름모로 칠한다. */
-  private yard({ x, y, w, h, look }: MapYard) {
+  private yard({ x, y, w, h, look, round }: MapYard) {
     const { ctx } = this;
     const inset = 0.5;
     ctx.beginPath();
-    for (const [gx, gy] of [[x + inset, y + inset], [x + w - inset, y + inset], [x + w - inset, y + h - inset], [x + inset, y + h - inset]]) {
+    const corners = round
+      ? Array.from({ length: 14 }, (_, i) => [x + w / 2 + Math.cos((i / 7) * Math.PI) * (w / 2 - inset), y + h / 2 + Math.sin((i / 7) * Math.PI) * (h / 2 - inset)])
+      : [[x + inset, y + inset], [x + w - inset, y + inset], [x + w - inset, y + h - inset], [x + inset, y + h - inset]];
+    for (const [gx, gy] of corners) {
       const p = this.project(gx, gy);
       ctx.lineTo(p.x, p.y);
     }

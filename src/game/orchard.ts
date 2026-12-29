@@ -19,6 +19,8 @@ import { TodoMarks, type MarkIcon, type TodoMark } from './todoMarks';
 import type { Tile, World } from './world';
 import { orchardGuide, showYardStep } from './yardGuide';
 
+/** 밖에서 하나만 띄울 때의 차례: 거두기, 베기, 물, 거름, 심기 */
+const urgency = (what: MarkIcon) => ['sprout', 'soil', 'water', 'axe'].indexOf(what) + 1 || 9;
 const HOUR = 3600000;
 const CHECK_MS = 30000;
 /** 땅 하나에 나무 네 자리 */
@@ -69,7 +71,9 @@ export class Orchard {
 
   constructor(scene: Phaser.Scene, world: World, tags: NameTags, private readonly session: GameSession, private readonly economy: Economy,
     private readonly toast: (line: string) => void, private readonly firstDay: () => Promise<boolean>,
-    private readonly screen: (x: number, y: number) => { x: number; y: number }) {
+    private readonly screen: (x: number, y: number) => { x: number; y: number },
+    /** 걸어가기, 걷고 있는지, 나무를 잡는 몸짓 */
+    private readonly legs: { walk(to: Tile): void; walking(): boolean; grip(wx: number, wy: number): void }) {
     this.view = new OrchardView(scene, world, tags);
     this.marks = new TodoMarks(scene);
   }
@@ -79,7 +83,7 @@ export class Orchard {
 
   /** 작은 지도에 칠할 땅들 */
   get yards() {
-    return this.view.lots.map(({ lot, look }) => ({ x: lot.x, y: lot.y, w: 6, h: 6, look }));
+    return this.view.lots.map(({ lot, look }) => ({ x: lot.x + 0.5 - lot.rx, y: lot.y + 0.5 - lot.ry, w: lot.rx * 2, h: lot.ry * 2, look, round: true }));
   }
 
   /** 땅의 주인이 바뀔 때마다 하나 는다(작은 지도) */
@@ -174,7 +178,7 @@ export class Orchard {
       if (s) this.view.fell(s);
       orchardSound('cut');
     }
-    if (verb === 'pick' && result.drops?.length) this.view.shake(result.drops, this.me, result.withered);
+    if (verb === 'pick' && result.drops?.length) this.view.shake(result.drops, result.withered);
     this.sync(state);
     switch (verb) {
       case 'start':
@@ -212,7 +216,7 @@ export class Orchard {
         if (rows.length) this.toast(rows.length < 3 ? rows.map(([item, n]) => `${goodsLabel(item)} +${n}`).join(', ') : `열매 +${rows.reduce((all, [, n]) => all + n, 0)}`);
         if (result.withered?.length) this.toast('나무가 시들었습니다');
         const item = rows.find(([id]) => special(id))?.[0] ?? rows[0]?.[0];
-        if (item) moments.after(special(item) ? 'graft' : 'fruit', () => ({ item }), undefined, 1550);
+        if (item) moments.after(special(item) ? 'graft' : 'fruit', () => ({ item }), undefined, 2300);
       }
     }
   }
@@ -311,8 +315,21 @@ export class Orchard {
     return this.state!.me.soil > 0 && !after(t.soilAt, now) ? 'soil' : null;
   }
 
+  /** 거두러 걸어가는 나무 */
+  private reach?: Spot;
+
   private work(s: Spot) {
-    switch (this.todo(s)) {
+    const todo = this.todo(s);
+    // 익은 나무는 곁으로 가서 둥치를 잡고 흔든다.
+    if (s.tree && this.stage(s.tree) === 'ripe') {
+      if (gap(this.me, s.tile) > 1) {
+        this.reach = s;
+        this.legs.walk(s.tile);
+        return true;
+      }
+      this.legs.grip(s.x, s.y);
+    }
+    switch (todo) {
       case null: return false;
       case 'sprout': this.plant(s); break;
       case 'axe': void this.do('cut', { slot: s.slot, planted: s.tree!.planted }); break;
@@ -336,22 +353,33 @@ export class Orchard {
     if (icon || keeper) marks.push({ id: 'keeper', ...ORCHARDIST, lift: 56, icon, guide: keeper });
     if (state.me.started && !state.me.lots.length) {
       const free = this.view.lots.filter((v) => v.look === 'empty');
-      const near = [...free].sort((a, b) => gap(this.me, a.lot) - gap(this.me, b.lot))[0];
-      for (const v of free) marks.push({ id: 'lot' + v.lot.no, ...this.view.signTile(v), lift: 26, icon: 'flag', guide: v === near && step?.target === 'lot' });
+      const near = [...free].sort((a, b) => gap(this.me, a.lot) - gap(this.me, b.lot) || a.lot.no - b.lot.no)[0];
+      for (const v of free) marks.push({ id: 'lot' + v.lot.no, ...this.view.signSpot(v), icon: 'flag', guide: v === near && step?.target === 'lot' });
     }
     let pointed = step?.target === 'slot' || step?.target === 'tree';
-    for (const s of this.own()) {
-      const what = this.todo(s);
-      if (!what) continue;
-      marks.push({ id: 'spot' + s.key, ...s.tile, lift: s.tree ? this.height(s) + 4 : 10, icon: what, guide: pointed });
-      pointed = false;
+    // 땅 안에서는 그 땅의 나무마다, 밖에서는 땅마다 가장 급한 일 하나만 아치 위에 띄운다.
+    const inside = lotAt(this.me.x, this.me.y)?.no;
+    for (const lot of this.view.lots) {
+      if (lot.look !== 'mine') continue;
+      let sprout = false;
+      const jobs = this.view.spots.flatMap((s) => {
+        const what = s.lot === lot ? this.todo(s) : null;
+        if (!what || (what === 'sprout' && sprout)) return [];
+        sprout ||= what === 'sprout';
+        return [{ s, what }];
+      });
+      if (lot.lot.no === inside) {
+        for (const { s, what } of jobs) {
+          marks.push({ id: 'spot' + s.key, ...s.tile, lift: this.view.ground(s) + (s.tree ? s.height + 4 : 10), icon: what, guide: pointed });
+          pointed = false;
+        }
+      } else if (jobs.length) {
+        const { s, what } = jobs.reduce((a, b) => (urgency(b.what) > urgency(a.what) ? b : a));
+        marks.push({ id: 'spot' + s.key, ...this.view.signSpot(lot), icon: what, guide: pointed });
+        pointed = false;
+      }
     }
     this.marks.set(marks);
-  }
-
-  private height(s: Spot) {
-    const stage = this.stage(s.tree!);
-    return stage === 'sapling' ? 24 : stage === 'young' ? 47 : stage === 'withered' ? 74 : 82;
   }
 
   private treeLine(t: Tree) {
@@ -485,6 +513,8 @@ export class Orchard {
     }
     if (me.x !== this.me.x || me.y !== this.me.y || can !== this.can) {
       if (me.x !== this.me.x || me.y !== this.me.y) this.pick = undefined;
+      // 뜰을 드나들면 표시가 바뀐다.
+      if (lotAt(me.x, me.y) !== lotAt(this.me.x, this.me.y)) this.stale = true;
       this.me = { x: me.x, y: me.y };
       this.can = can;
       this.show();
@@ -496,6 +526,12 @@ export class Orchard {
       this.nextCheck = clock + this.wait();
       this.mark();
       this.show();
+    }
+    const { reach } = this;
+    if (reach) {
+      const there = gap(this.me, reach.tile) <= 1;
+      if (there || !this.legs.walking()) this.reach = undefined;
+      if (there && !this.busy) this.work(reach);
     }
     this.view.update(time, me, this.screen);
   }

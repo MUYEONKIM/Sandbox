@@ -18,6 +18,10 @@ const NAMES = [
   'orchard/place/house',
   'orchard/place/ladder-x',
   'orchard/place/ladder',
+  'orchard/place/oldtree-back',
+  'orchard/place/oldtree-x-back',
+  'orchard/place/oldtree-x',
+  'orchard/place/oldtree',
   'orchard/place/picnic-back',
   'orchard/place/picnic-x-back',
   'orchard/place/picnic-x',
@@ -4389,7 +4393,7 @@ export type SpriteName = (typeof NAMES)[number] | FieldSprite;
 const images = new Map<string, HTMLImageElement>();
 
 /** png가 아닌 그림(무손실 webp, 2026-12-04 시작마을 들판 바닥 약 145KB, png면 약 500KB) */
-const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field')));
+const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field') || name.startsWith('orchard/place/oldtree')));
 
 export function spriteUrl(name: string) {
   if (name.startsWith('field/')) return assetUrl(`sprites/field/${XMAS ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);
