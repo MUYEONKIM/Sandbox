@@ -11,6 +11,7 @@ import { FEEL, PEAK, PEAK_MS, ZOOM_BACK, ZOOM_IN, type Tier } from './feel';
 import { COMMANDS, commandsOf, GLYPH, hpLine, pictured, loadSoon, maskAt, src, type TripKit } from './kit';
 import { AGAIN, MEET_MS, pairArt, PAIRS, seamHtml, STAND_MS, clashHtml } from './pairs';
 import { PAIR_SOFT, PAIR_SOUND } from './pairScenes';
+import { fightGuide, forgetGuides, GUIDE_AGAIN, guided } from './guide';
 import { paint, press as dab, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
 import { CAST, GAP, scenes, type Box, type Scenes, type Tie } from './scenes';
@@ -4671,6 +4672,46 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (fresh && !boss) window.setTimeout(() => !gone() && turnSign('내 차례'), 900);
   if (scalesNow?.now != null && !(fresh && boss)) cue('trip_scale');
   if (fresh && boss) void arrive();
+  // ── 처음 안내(guide.ts): 기기마다 한 번, 또는 ? 안의 다시 보기 ──
+  let tutor: { close(): void } | null = null;
+  const teach = (delay: number) => {
+    tutor?.close();
+    pending = null;
+    list = tied = false;
+    board();
+    tutor = fightGuide(
+      {
+        R,
+        root,
+        stop,
+        still: () => !busy && !theirs,
+        cur: () => cur,
+        pick: choose,
+        canMove,
+        asking: () => pending?.at,
+        skills: skillsOf,
+        name,
+        plan: planOf,
+        aim: (i) => aimAt(R.fight!.foes[i]),
+        mate: (id) => mates.find((m) => m.dataset.hero === id)!,
+        sore: (id) => +($('.in', mates.find((m) => m.dataset.hero === id)!).textContent ?? '').replace(/\D/g, ''),
+        energy,
+        cmds,
+        end: $('.end'),
+      },
+      delay,
+    );
+  };
+  root.addEventListener(
+    GUIDE_AGAIN,
+    () => {
+      forgetGuides();
+      teach(0);
+    },
+    { signal: stop },
+  );
+  // 들어오는 움직임과 '내 차례'가 지나간 뒤에
+  if (!guided('fight')) teach(fresh && !boss ? 1600 : 500);
   if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, bodies, clash, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });
 
   return {

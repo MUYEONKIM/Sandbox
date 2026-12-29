@@ -2,6 +2,7 @@ import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
 import roadSkin from './road.css?inline';
 import { roadHelp } from '../../ui/helpText';
+import { guided, pickGuide } from './guide';
 import { INK_ART } from './ink';
 import { load, tripKit } from './kit';
 import { paint, press, stamp } from './motion';
@@ -74,7 +75,9 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: ((
   if (quit) shell.button('그만두기', '이번 판 그만두기', quit);
   const R = bookRun(book);
   const map = roadMap(R, view, name);
+  const ends = new AbortController();
   const app = roadApp(shell, 'way', {
+    onClose: () => ends.abort(),
     onSize: () => {
       map.draw();
       map.seek(view.at);
@@ -149,6 +152,8 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: ((
       stamp(b.querySelector('.fig')!, 200, UNROLL_MS * 0.6 + i * 50);
       paint(b.querySelector('.nm')!, 220, UNROLL_MS * 0.6 + 100 + i * 50, i % 2 === 1);
     });
+    // 첫 지도: 두루마리가 펴진 뒤에 갈 수 있는 칸을 밝힌다
+    if (pick && !guided('road')) window.setTimeout(() => void pickGuide(root, 'road', () => map.open, () => busy, ends.signal), UNROLL_MS + 200);
   });
   return windowOf(shell);
 }

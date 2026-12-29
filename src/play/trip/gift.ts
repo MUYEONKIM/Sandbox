@@ -2,6 +2,7 @@ import type { RunGift, RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { roadHelp } from '../../ui/helpText';
 import { changesOf } from './forks';
+import { guided, pickGuide } from './guide';
 import { ink } from './ink';
 import { load, src, tripKit } from './kit';
 import { paint, stamp } from './motion';
@@ -19,7 +20,8 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
   const { root, modal } = shell;
   const R = bookRun(book);
   const kit = tripKit(R);
-  const app = roadApp(shell, 'loot');
+  const ends = new AbortController();
+  const app = roadApp(shell, 'loot', { onClose: () => ends.abort() });
   app.innerHTML = `<div class="loot"><img class="loot-back" src="${src(back)}" alt="">${view.offer
     .map((id, i) => {
       const g = R.gift(id) as RunGift;
@@ -77,6 +79,7 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
       stamp(b.querySelector('.pic')!, 210, 40 + i * 70, (i - 1) * 3);
       paint(b.querySelector('.tx')!, 220, 120 + i * 70);
     });
+    if (!guided('gift')) window.setTimeout(() => void pickGuide(root, 'gift', () => list, () => busy, ends.signal), 560);
   });
   return windowOf(shell);
 }
