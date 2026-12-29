@@ -1,4 +1,4 @@
-﻿import {
+import {
   AdditiveBlending,
   BufferGeometry,
   CanvasTexture,
@@ -131,8 +131,14 @@ export function pictures(id: string, names: string[]) {
 }
 
 export interface ArtsVisit {
- done?():void;
- upright?:boolean;
+  done?(): void;
+  upright?: boolean;
+  work?: number;
+  x?: number;
+  y?: number;
+  now?(): number;
+  people?(): { x: number; y: number; image: HTMLCanvasElement }[];
+  replay?(): void;
+  back?(): boolean;
 }
-export const kitArts=(kit:Kit)=>(kit as Kit & {arts?:ArtsVisit}).arts;
-
+export const kitArts = (kit: Kit) => (kit as Kit & { arts?: ArtsVisit }).arts;

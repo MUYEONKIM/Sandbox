@@ -50,16 +50,20 @@ export function paper(kit: Kit) {
     const actor = new Group();
     g.add(actor);
     actor.position.set(x, 1.4, z);
-    if(name==='whale')for(const dx of [-1,1])rod(actor,dx,3.8,-.018,.024,5.5);
-    else if(name!=='fire')rod(actor,0,-.91,-.018,.043,2);
+    if (name === 'whale') for (const dx of [-1, 1]) rod(actor, dx, 3.8, -0.018, 0.024, 5.5);
+    else if (name !== 'fire') rod(actor, 0, -0.91, -0.018, 0.043, 2);
     prop(actor, name, 0, 0, 0, w, h);
     return actor;
   }
   const [field, cave, night] = acts;
   for (const [i, act] of acts.entries()) {
-    const back = panel(backdrops[i], 18, 8);
+    const back = panel(backdrops[i], 34, 8);
     back.position.set(0, 4, -4.73);
     act.add(back);
+    const roof = new Mesh(new PlaneGeometry(34, 5.4), new MeshBasicMaterial({ color: [0x27335f, 0x21152e, 0x0e1030][i] }));
+    roof.rotation.x = Math.PI / 2;
+    roof.position.set(0, 7.96, -2.21);
+    act.add(roof);
   }
   const hills = prop(field, 'castle', 1.2, 0.93, -3.45, 9.3, 4.19);
   const mill = prop(field, 'mill', -2, 1.05, -2.49, 3.65, 2.84);
@@ -204,7 +208,8 @@ export function paper(kit: Kit) {
   );
   scene.add(flower);
   flower.visible = false;
-  let flight = 0;
+  let flight = 0,
+    thank = 0;
   const start = new Vector3(),
     end = new Vector3();
   action(kit, '꽃 던지기', () => {
@@ -248,7 +253,7 @@ export function paper(kit: Kit) {
       u = t % 240;
     const curtain = Math.min(1, Math.max(0, 1 - u / 4, (u - 176) / 4));
     if (active !== act || (prev < 180 && u >= 180)) {
-      sound.overlay(u >= 180 ? 'quiet' : music[act]);
+      sound.overlay(u >= 180 ? 'quiet' : music[act],.7,.36);
       active = act;
     }
     if (prev >= 0 && prev < 169 && u >= 169) fx(true);
@@ -275,13 +280,15 @@ export function paper(kit: Kit) {
     } else frame = -1;
     if (flight > 0) {
       flight = Math.max(0, flight - dt);
+      if (!flight) thank = 1;
       flower.position.lerpVectors(end, start, flight);
       flower.position.y += Math.sin(flight * Math.PI) * 2.65;
       flower.rotation.z = flight * 6.28 + 1.06;
     }
     const beat = Math.floor(u / 34),
       f = (u % 34) / 34;
-    const bow = u >= 170 ? 0.46 * Math.sin((u - 170) * 2) : 0;
+    thank = Math.max(0, thank - dt * 0.78);
+    const bow = u >= 170 ? 0.46 * Math.sin((u - 170) * 2) : Math.sin(Math.PI * thank) * 0.61;
     if (act === 0) {
       // Setting out, meeting the slimes, crossing, the windmill, home and curtain call.
       hills.position.x = 2.6 - 4 * Math.min(1, u / 150);
@@ -313,17 +320,18 @@ export function paper(kit: Kit) {
         g.rotation.z = 0.12 * Math.cos(u + i) + bow;
       });
     } else {
-      const voyage=Math.min(1,u/170);
-      boat.position.x = -4+8*voyage+Math.sin(u*.08);
-      boat.position.y=1.1+.14*Math.cos(u);
-      boat.rotation.z=bow;
+      const voyage = Math.min(1, u / 170);
+      boat.position.x = -4 + 8 * voyage + Math.sin(u * 0.08);
+      boat.position.y = 1.1 + 0.14 * Math.cos(u);
+      boat.rotation.z = bow;
       boat.rotation.z += 0.065 * Math.sin(u);
       whale.position.x = 4 * Math.cos(u * 0.071);
-      whale.position.y = 2.38+Math.min(1,u/34)*.38 + 0.51 * Math.sin(0.4 * u);
-      whale.rotation.z = 0.12 * Math.sin(0.52 * u) + bow; whale.scale.setScalar([.45,.68,.96,.74,.55,.5][beat]);
+      whale.position.y = 2.38 + Math.min(1, u / 34) * 0.38 + 0.51 * Math.sin(0.4 * u);
+      whale.rotation.z = 0.12 * Math.sin(0.52 * u) + bow;
+      whale.scale.setScalar([0.45, 0.68, 0.96, 0.74, 0.55, 0.5][beat]);
       stars.position.x = 0.6 * Math.sin(u * 0.27);
     }
-    return curtain;
+    return { curtain, u, act };
   }
   return {
     update,

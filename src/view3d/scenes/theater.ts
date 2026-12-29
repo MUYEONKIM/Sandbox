@@ -1,10 +1,10 @@
 import { InstancedMesh, Object3D, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
-import { brass, gold, indoor, ink, panel, params, pictures, wood } from './arts';
+import { action, kitArts, draw, brass, gold, indoor, ink, panel, params, pictures, wood } from './arts';
 
 export const view = 'seat',
   leave = '일어나기';
-const art = pictures('theater', ['arch', 'seat', 'balcony', 'wall', 'lustre']);
+const art = pictures('theater', ['arch', 'seat', 'balcony', 'wall', 'lustre', ...Array.from({ length: 6 }, (_, i) => 'guest' + i)]);
 import { paper, loadPaper } from './paper';
 export async function load() {
   await Promise.all([art.load(), loadPaper()]);
@@ -22,8 +22,8 @@ export function build(kit: Kit) {
   }
   const crimson = 0xb52434;
   const q = params(),
-    col = +(q.get('x') || 5),
-    row = (+(q.get('y') || 10) - 4) / 2;
+    col = kitArts(kit)?.x ?? +(q.get('x') || 5),
+    row = ((kitArts(kit)?.y ?? +(q.get('y') || 10)) - 4) / 2;
   const seatX = (x: number) => Math.sign(x - 7) * (Math.abs(x - 7) - 0.45);
   camera.position.set(seatX(col), 1.47 + row * 0.22, 4.5 + row * 1.57);
   camera.lookAt(camera.position.x * 0.18, 2.6, -1.45);
@@ -74,15 +74,22 @@ export function build(kit: Kit) {
         }
       for (let j = 0; j < 5; j++) {
         const x = seatX(7 + s * (j + 2));
-        b(ink, x, y + 0.39, z, 0.92, 0.64, 0.67);
+        b(ink, x, y + 0.23, z + 0.16, 0.72, 0.42, 0.26);
+        b(wood, x, y + 0.46, z - 0.1, 0.86, 0.1, 0.65);
+        b(brass, x, y + 0.505, z - 0.1, 0.84, 0.018, 0.69);
+        b(0x8c1928, x, y + 0.82, z + 0.21, 0.77, 0.48, 0.09, 0, false, 'cloth');
         b(crimson, x, y + 0.59, z - 0.1, 0.89, 0.18, 0.68, 0, false, 'cloth');
         b(0x8c1928, x, y + 0.77, z + 0.35, 0.85, 0.72, 0.19, 0, false, 'cloth');
         backs.add(x, y + 0.64, z + 0.46);
         for (const side of [-1, 1]) {
           const a = x + 0.447 * side;
-          b(wood, a, y + 0.38, z, 0.09, 0.71, 0.84);
+          b(wood, a, y + 0.38, z - 0.26, 0.09, 0.71, 0.09);
+          b(wood, a, y + 0.38, z + 0.29, 0.09, 0.71, 0.09);
+          b(wood, a, y + 0.66, z, 0.11, 0.12, 0.85, 0, false, 'wood');
+          m.ball(gold, a, y + 0.67, z - 0.43, 0.083);
           b(brass, a, y + 0.72, z, 0.1, 0.035, 0.85);
-          b(crimson, a, y + 0.77, z, 0.11, 0.084, 0.86);
+          b(0x904834, a, y + 0.77, z, 0.13, 0.08, 0.88);
+          b(crimson, a, y + 0.82, z, 0.1, 0.045, 0.68);
         }
       }
     }
@@ -107,6 +114,9 @@ export function build(kit: Kit) {
     }
   }
   wall.add(9.54, 2.57, 0.03);
+  wall.add(9.54, 7.24, 0.03);
+  for (const x of [7.51, 11.57]) m.post(gold, x, 4.45, 0.16, 0.18, 8.9);
+  for (const h of [4.89, 5.08]) b(brass, 9.54, h, 0.22, 5.85, 0.09, 0.18);
   lamp(9.54, 2.87, 0.21, 0.25);
   b(wood, 9.54, 1.63, 0.02, 2.24, 3.26, 0.27);
   for (const x of [7.32, 11.76]) m.post(brass, x, 4, 0.09, 0.27, 8);
@@ -148,8 +158,53 @@ export function build(kit: Kit) {
   const arch = panel(art.image('arch'), 13.4, 6.94);
   arch.position.set(0, 4.37, 0.5);
   scene.add(arch);
+  const visitors: { sprite: ReturnType<typeof panel>; base: number; clap: ReturnType<typeof panel>[] }[] = [];
+  const locations = [
+    [2, 0],
+    [10, 0],
+    [4, 1],
+    [12, 2],
+    [9, 3],
+    [3, 4],
+  ];
+  const palm = draw(20, 28, (c) => {
+    c.fillStyle = '#cb8657';
+    c.beginPath();
+    c.ellipse(10, 14, 8, 12, 0.12, 0, 7);
+    c.fill();
+    c.fillStyle = '#533438';
+    c.fillRect(2, 20, 17, 8);
+  });
+  const arrived = kitArts(kit)?.people?.() ?? [];
+  const occupied = new Set(arrived.map((p) => p.x + ',' + p.y));
+  function sit(x: number, i: number, image: HTMLImageElement | HTMLCanvasElement, player = false) {
+    if (x === col && i === row) return;
+    const base = 1.14 + i * 0.22;
+    const sprite = panel(image, player ? 0.99 : 0.84, player ? 1.13 : 1.03);
+    sprite.position.set(seatX(x), base, 4.45 + 1.57 * i);
+    sprite.material.color.setHex(player ? 0xffffff : 0xba9a96);
+    const clap = player
+      ? []
+      : [-1, 1].map((s) => {
+          const hand = panel(palm, 0.12, 0.18);
+          hand.position.set(0.29 * s, 0.22, -0.11);
+          sprite.add(hand);
+          return hand;
+        });
+    visitors.push({ sprite, base, clap });
+    scene.add(sprite);
+  }
+  arrived.forEach((p) => sit(p.x, p.y, p.image, true));
+  locations.forEach(([x, y], i) => {
+    if (!occupied.has(x + ',' + y)) sit(x, y, art.image('guest' + i));
+  });
   const tick = finish(),
     play = paper(kit);
+  const visit = kitArts(kit);
+  if (visit?.replay) {
+    const replay = action(kit, '다시 보기', visit.replay);
+    Object.assign(replay.style, { position: 'absolute', right: '10px', bottom: '12px' });
+  }
   let aspect = 0;
   return {
     update(_: number, dt: number) {
@@ -158,7 +213,19 @@ export function build(kit: Kit) {
         camera.fov = Math.max(60, Math.min(112, (Math.atan(6.5 / (camera.position.z + 1.1) / aspect) * 360) / Math.PI + 13));
         camera.updateProjectionMatrix();
       }
-      const light = play.update(Date.now(), dt);
+      const { curtain: light, u, act } = play.update(visit?.now?.() ?? Date.now(), dt);
+      visitors.forEach(({ sprite, base, clap }, i) => {
+        const applause = u >= 170 && u < 180;
+        const laugh = act === 0 && u > 34 && u < 150 && u % 13 < 2;
+        const v = Math.sin(u * 14 + i);
+        sprite.position.y = base + (applause || laugh ? 0.03 * v : 0.007 * Math.sin(u * 1.8 + i));
+        sprite.rotation.z = 0.018 * Math.cos(u * 0.8 + i);
+        clap.forEach((hand, j) => {
+          hand.visible = applause;
+          hand.position.x = (j ? 1 : -1) * (0.22 + 0.18 * v);
+          hand.rotation.z = (j ? 1 : -1) * v * 0.4;
+        });
+      });
       mat.uniforms.shade.value.setRGB(0.59 + light * 0.25, 0.49 + light * 0.22, 0.61 + light * 0.13);
       tick(dt);
     },
