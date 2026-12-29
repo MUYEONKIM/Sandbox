@@ -49,7 +49,10 @@ const CHESTS: Readonly<Record<string, string>> = { wood: '나무 상자', iron: 
 export interface CellTrip {
   j: Journey;
   mobs(): PlainMobs | null;
+  /** 본 무리의 자리. 장치는 이 무리에만 듣고, 이긴 뒤에는 null이다 */
   spot(): SpotKey | null;
+  /** 무리들 가운데 화면이 함께 담을 자리. first는 장치가 먼저 보이려는 자리 */
+  toward(first: { x: number; y: number } | null): { x: number; y: number };
   /** 체력과 챙긴 것을 새로 그린다 */
   show(): void;
   /** 판의 모습대로 다음 것을 연다 */
@@ -109,7 +112,8 @@ export class RunCell {
         kind,
         name: this.here?.trick ?? null,
         opened: !!this.run?.here?.opened,
-        mobs: trip.mobs,
+        // 본 무리를 이긴 뒤 남은 무리에는 장치가 닿지 않는다.
+        mobs: () => (trip.spot() ? trip.mobs() : null),
         spot: trip.spot,
         use: (...use) => this.add(...use),
         hold: trip.hold,
@@ -179,13 +183,14 @@ export class RunCell {
     const { chests } = this;
     if (!this.run || this.run.stage === 'road') return null;
     // 아직 타지 않은 바람이 있으면 그것부터 보인다.
-    const next = this.here && this.spots.lift?.[this.leg];
-    const first = (this.here && this.trick?.focus?.()) || (next && mid(next.low));
+    const here = !foe || this.trip.spot() ? this.here : null;
+    const next = here && this.spots.lift?.[this.leg];
+    const first = (here && this.trick?.focus?.()) || (next && mid(next.low)) || null;
+    if (foe) return this.trip.toward(first);
     if (first) return first;
-    if (foe) return { x: foe.at[0] + 0.5, y: foe.at[1] + 0.5 };
     const box = chests?.[chests.length >> 1];
     if (box) return { x: box.at[0] + 0.5, y: box.at[1] + 0.5 };
-    // 불을 쬔 뒤에는 문들을 본다.
+    // 불을 쬔 뒤에는 문을 본다.
     if (fire) return this.run.here?.used?.includes('fire') ? null : { x: fire.at[0] + 0.5, y: fire.at[1] + 0.5 };
     const thing = odd && this.run.here?.odd && odd[this.run.here.odd.id];
     return thing ? { x: thing.x + thing.w / 2, y: thing.y + thing.d / 2 } : null;

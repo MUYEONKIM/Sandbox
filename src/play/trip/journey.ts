@@ -8,7 +8,7 @@ import { TripRun } from './run';
 
 const RETRY_MS = [1000, 2000, 4000, 8000];
 /** 서버의 판이 내가 아는 것과 다르다는 거절: 다시 받아야 한다 */
-const STALE = ['out of step', 'no run', 'run over', 'not now', 'already on'];
+const STALE = ['out of step', 'no run', 'run over', 'not now', 'already on', 'bad pack'];
 
 /** 도움말이 이 판의 명령 수에 맞게 바뀐다 */
 const heard = (rules: RunRules) => (helpFour(Object.values(rules.heroes).some((h) => h.skills.length === 4)), rules);
@@ -152,9 +152,9 @@ export class Journey {
     });
   }
 
-  /** 무리에 닿았다. trick은 한 장치(run.here.trick)나 null. 전투 화면에 넣을 TripRun을 준다 */
-  async meet(trick: string | null = null) {
-    await this.step((id, step) => runMeet(id, step, trick));
+  /** 무리에 닿았다. trick은 한 장치(run.here.trick, 본 무리에만)나 null, pack은 그 무리의 번호. 전투 화면에 넣을 TripRun을 준다 */
+  async meet(trick: string | null = null, pack?: number) {
+    await this.step((id, step) => runMeet(id, step, trick, pack));
     return this.fight();
   }
   /** 하던 전투 */

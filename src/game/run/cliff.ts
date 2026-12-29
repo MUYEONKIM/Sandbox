@@ -105,7 +105,7 @@ export const RUN_CLIFF = {
     tall: [
       ...at('ruin/cl-grass-b', [14, 4], [16, 4], [9, 5], [8, 7], [17, 7], [16, 8], [20, 8], [16, 13], [19, 14], [15, 15], [9, 16], [7, 17], [9, 19]),
     ],
-    run: { enter: { at: [8, 11], face: [1, 0] }, doors: [{ at: [12, 8], face: [0, 1] }, { at: [10, 16], face: [1, 0] }, { at: [14, 16], face: [0, -1] }], foe: { at: [12, 11], r: 2 }, dive: { spots: [[10, 9], [13, 11], [10, 13]] } },
+    run: { enter: { at: [8, 11], face: [1, 0] }, doors: [{ at: [12, 8], face: [0, 1] }, { at: [10, 16], face: [1, 0] }, { at: [14, 16], face: [0, -1] }], foe: { at: [12, 11], r: 2, more: [{ at: [13, 6], r: 2 }, { at: [17, 10], r: 2 }] }, dive: { spots: [[10, 9], [13, 11], [10, 13]] } },
     storm: { glow: [[30, -6, 18]], walls: [{ side: 'west', from: -22, to: 7 }, { side: 'west', from: 15, to: 44 }] },
   }),
   /** 벽을 파낸 망루 방 밑, 구름 위의 좁은 턱 */
@@ -155,7 +155,7 @@ export const RUN_CLIFF = {
     tall: [
       ...at('ruin/cl-grass-b', [8, 3], [3, 4], [14, 8], [15, 12], [17, 12], [7, 13], [8, 13], [6, 14]),
     ],
-    run: { enter: { at: [15, 10], face: [-1, 0] }, doors: [{ at: [16, 9], face: [0, 1] }, { at: [6, 8], face: [0, 1] }, { at: [12, 9], face: [0, 1] }], foe: { at: [11, 10], r: 2 }, dive: { spots: [[13, 8], [10, 10], [13, 12]] } },
+    run: { enter: { at: [15, 10], face: [-1, 0] }, doors: [{ at: [16, 9], face: [0, 1] }, { at: [6, 8], face: [0, 1] }, { at: [12, 9], face: [0, 1] }], foe: { at: [11, 10], r: 2, more: [{ at: [7, 12], r: 2 }, { at: [7, 7], r: 2 }] }, dive: { spots: [[13, 8], [10, 10], [13, 12]] } },
     storm: { glow: [[14, 34, 18]], walls: [{ side: 'north', from: -26, to: 34 }, { side: 'west', from: -10, to: 22 }] },
   }),
   /** 구름 골 가운데 바위턱. 곁에 무너진 다리의 다릿발 */
@@ -209,7 +209,7 @@ export const RUN_CLIFF = {
     tall: [
       ...at('ruin/cl-grass-b', [11, 5], [5, 10], [3, 11]),
     ],
-    run: { enter: { at: [11, 14], face: [0, -1] }, doors: [{ at: [10, 6], face: [0, 1] }, { at: [11, 13], face: [0, -1] }, { at: [7, 13], face: [1, 0] }], foe: { at: [11, 10], r: 2 }, dive: { spots: [[9, 12], [11, 9], [13, 12]] } },
+    run: { enter: { at: [11, 14], face: [0, -1] }, doors: [{ at: [10, 6], face: [0, 1] }, { at: [11, 13], face: [0, -1] }, { at: [7, 13], face: [1, 0] }], foe: { at: [11, 10], r: 2, more: [{ at: [7, 8], r: 2 }, { at: [11, 5], r: 2 }] }, dive: { spots: [[9, 12], [11, 9], [13, 12]] } },
     storm: { glow: [[34, 20, 18]], walls: [{ side: 'west', from: -24, to: 13 }, { side: 'north', from: -30, to: 14 }] },
   }),
   /** 맞은편 큰 벽을 보고 선 옛 돌종 */
@@ -262,7 +262,7 @@ export const RUN_CLIFF = {
     tall: [
       ...at('ruin/cl-grass-b', [9, 1], [7, 3], [12, 3], [13, 4], [15, 4], [16, 5], [17, 5], [1, 9], [3, 10], [17, 12], [17, 14], [15, 15], [17, 15], [16, 16], [14, 17], [17, 17], [0, 18], [5, 18], [8, 19]),
     ],
-    run: { enter: { at: [12, 11], face: [-1, 0] }, doors: [{ at: [12, 9], face: [0, 1] }, { at: [8, 9], face: [0, 1] }, { at: [10, 16], face: [0, -1] }], foe: { at: [7, 11], r: 0 }, knell: { at: [16, 10], sprite: 'land/cl-bell', struck: 'land/cl-bell-struck', stand: [15, 11], wall: [[5, 10], [5, 11], [5, 12]] } },
+    run: { enter: { at: [12, 11], face: [-1, 0] }, doors: [{ at: [12, 9], face: [0, 1] }, { at: [8, 9], face: [0, 1] }, { at: [10, 16], face: [0, -1] }], foe: { at: [7, 11], r: 0, more: [{ at: [14, 5], r: 2 }] }, knell: { at: [16, 10], sprite: 'land/cl-bell', struck: 'land/cl-bell-struck', stand: [15, 11], wall: [[5, 10], [5, 11], [5, 12]] } },
     storm: { glow: [[20, -20, 18]], walls: [{ side: 'west', from: -26, to: 48 }] },
   }),
   /** 솟는 바람을 두 번 갈아타고 오르는 높은 턱의 상자 */

@@ -1,8 +1,8 @@
 import type { RunKind } from '../../net/run';
 
-/** 갈림길의 지역마다의 배경: 전투(field), 군주(lord), 쉼터의 창(camp). 낯선 곳은 전투와 같다 */
-const LANDS: Readonly<Record<string, { field: string; lord: string; camp: string }>> = {
-  plain: { field: 'bg-day', lord: 'bg-dusk', camp: 'bg-camp' },
+/** 갈림길의 지역마다의 배경: 전투(field), 강적(strong, 없으면 전투와 같다), 군주(lord), 쉼터의 창(camp). 낯선 곳은 전투와 같다 */
+const LANDS: Readonly<Record<string, { field: string; strong?: string; lord: string; camp: string }>> = {
+  plain: { field: 'bg-ruin', strong: 'bg-ruinwind', lord: 'bg-ruincourt', camp: 'bg-camp-ruin' },
   marsh: { field: 'bg-marsh', lord: 'bg-fen', camp: 'bg-camp-marsh' },
   forest: { field: 'bg-wood', lord: 'bg-grove', camp: 'bg-camp-forest' },
   cliff: { field: 'bg-crag', lord: 'bg-cragtop', camp: 'bg-camp-cliff' },
@@ -21,7 +21,6 @@ const LANDS: Readonly<Record<string, { field: string; lord: string; camp: string
 const DUSK = 'plainrun_dusk';
 
 export function runBack(land: string, { kind, map }: { kind: RunKind; map?: string }): string {
-  if (map === DUSK) return 'bg-dusk';
-  const { field, lord, camp } = LANDS[land] ?? LANDS.plain;
-  return kind === 'boss' ? lord : kind === 'rest' ? camp : field;
+  const { field, strong = field, lord, camp } = LANDS[land] ?? LANDS.plain;
+  return kind === 'boss' ? lord : kind === 'rest' ? camp : kind === 'elite' || map === DUSK ? strong : field;
 }

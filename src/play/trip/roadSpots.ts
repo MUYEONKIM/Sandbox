@@ -2,7 +2,7 @@ import type { RunNode } from '../../net/run';
 import type { Point } from './roadInk';
 
 /**
- * 갈림길 지도에서 칸의 자리(2026-12-27). 층마다 왼쪽이나 오른쪽으로 조금씩 밀어, 그림끼리 겹치지 않고 이어진 길이 모두 보이는 자리를 찾는다.
+ * 갈림길 지도에서 칸의 자리(2026-12-27). 맨 위가 첫 층, 맨 아래가 군주다(2026-12-29). 층마다 왼쪽이나 오른쪽으로 조금씩 밀어, 그림끼리 겹치지 않고 이어진 길이 모두 보이는 자리를 찾는다.
  * 층의 차례대로 밀 자리의 값을 셈해 가장 나은 것을 고른다. 다 맞는 자리가 없으면 그림을 줄여 다시 찾는다.
  */
 export interface Spot {
@@ -13,8 +13,6 @@ export interface Spot {
 }
 /** 표식이 차지하는 너비(높이에 견준 비율) */
 const WIDE = 1.1;
-/** 군주의 이름이 차지하는 높이 */
-export const lordName = (H: number) => (H < 430 ? 22 : 36);
 /** 그림의 가운데(발에서 위로) */
 export const MIDDLE = 0.42;
 /** 길의 끝이 그림에서 떨어지는 거리 */
@@ -23,7 +21,7 @@ export const CLEAR = 0.52;
 const SEEN = 24;
 const SHIFTS = [0, -0.12, 0.12, -0.2, 0.2, -0.28, 0.28];
 const SQUEEZE = [1, 0.8];
-const SIZES = [1.15, 1, 0.86, 0.76, 0.68, 0.6, 0.54];
+const SIZES = [1, 0.9, 0.8, 0.7, 0.6];
 
 /** 칸마다 늘 같은 어긋남(0~1) */
 export const odd = (id: number, salt = 0) => {
@@ -45,13 +43,13 @@ export const apart = (a: Spot, b: Spot) => Math.abs(a.at[0] - b.at[0]) >= ((a.si
 export const seen = (a: Spot, b: Spot) => Math.hypot(mid(a)[0] - mid(b)[0], mid(a)[1] - mid(b)[1]) - (a.size + b.size) * CLEAR;
 
 type Row = { spots: Spot[]; cost: number };
-/** 두 층 사이의 값: 겹치거나 길이 안 보이면 크게, 길이 다른 칸을 스치면 조금 */
-function between(low: readonly RunNode[], a: Row, up: readonly RunNode[], b: Row): number {
+/** 이어지는 두 층(from에서 next로) 사이의 값: 겹치거나 길이 안 보이면 크게, 길이 다른 칸을 스치면 조금 */
+function between(from: readonly RunNode[], a: Row, next: readonly RunNode[], b: Row): number {
   let cost = 0;
   for (const p of a.spots) for (const q of b.spots) if (!apart(p, q)) cost += 1000;
-  low.forEach((n, i) => {
+  from.forEach((n, i) => {
     for (const to of n.to) {
-      const j = up.findIndex((u) => u.id === to);
+      const j = next.findIndex((u) => u.id === to);
       if (j < 0) continue;
       const p = a.spots[i];
       const q = b.spots[j];
@@ -65,33 +63,38 @@ function between(low: readonly RunNode[], a: Row, up: readonly RunNode[], b: Row
   return cost;
 }
 
-export function roadSpots(road: readonly RunNode[], W: number, H: number): Map<number, Spot> {
-  const short = H < 430;
-  const phone = W < 600;
-  const top = short ? 4 : phone ? 58 : 12;
-  const bossH = Math.min(Math.max(H * 0.2, 78), 200);
-  const y0 = H - (short ? 30 : 56);
-  const room = y0 - top - bossH - lordName(H) - (short ? 4 : 16);
-  const spread = Math.min(W * 0.94, H * 1.55);
+/** 두루마리의 크기: 너비에 따라 칸의 높이, 층 사이, 첫 층의 자리, 군주의 발밑이 정해진다. 높이는 화면과 상관없다 */
+export interface Scroll {
+  size: number;
+  step: number;
+  top: number;
+  boss: number;
+  /** 군주의 발이 닿는 높이. 그림의 둥근 바닥이 여기에 온다 */
+  court: number;
+}
+export function scrollOf(W: number): Scroll {
+  const [size, step, top, boss] = W < 600 ? [76, 164, 172, 132] : W < 700 ? [88, 172, 150, 146] : W < 900 ? [100, 198, 172, 176] : [108, 208, 176, 190];
+  return { size, step, top, boss, court: top + step * 6 + boss + step * 0.62 };
+}
+
+export function roadSpots(road: readonly RunNode[], W: number, { size: most, step, top, boss, court }: Scroll): Map<number, Spot> {
+  const spread = W * (W < 600 ? 0.94 : W < 900 ? 0.86 : 0.78);
   const floors = Array.from({ length: 7 }, (_, f) => road.filter((n) => n.floor === f + 1).sort((a, b) => a.col - b.col));
   let best: Row[] = [];
   let least = Infinity;
   for (const k of SIZES) {
-    const step = room / (6 + k * 0.9);
-    const size = Math.min(short ? 44 : 92, step * k);
-    if (size < 34 && best.length) break;
+    const size = most * k;
     const rows = floors.map((row, f) => {
-      const t = f / 6;
-      const y = y0 - step * 6 * t;
+      const y = top + step * f;
       const gap = spread / row.length;
       const out: Row[] = [];
       for (const q of row.length === 2 ? SQUEEZE : [1])
         for (const s of SHIFTS) {
           const spots = row.map((n, i): Spot => {
-            const own = Math.min(size, gap / WIDE) * (n.kind === 'elite' ? 1.12 : 1);
+            const own = Math.min(size, gap / WIDE) * (n.kind === 'elite' ? 1.1 : 1);
             const x = W / 2 + gap * q * (i + 0.5 - row.length / 2) + gap * (s + (odd(n.id) - 0.5) * 0.08);
             const edge = own * 0.66;
-            return { at: [Math.min(W - edge, Math.max(edge, x)), y + (short ? 0 : (odd(n.id, 3) - 0.5) * step * 0.1)], size: own };
+            return { at: [Math.min(W - edge, Math.max(edge, x)), y + (odd(n.id, 3) - 0.5) * step * 0.16], size: own };
           });
           let cost = Math.abs(s) * 6 + (1 - q) * 10;
           for (let i = 1; i < spots.length; i++) if (!apart(spots[i - 1], spots[i])) cost += 1000;
@@ -99,7 +102,7 @@ export function roadSpots(road: readonly RunNode[], W: number, H: number): Map<n
         }
       return out;
     });
-    // 아래층부터 차례로: 이 자리에 오는 가장 싼 길
+    // 위층부터 차례로: 이 자리에 오는 가장 싼 길
     let ways = rows[0].map((r) => ({ cost: r.cost, all: [r] }));
     for (let f = 1; f < 7; f++)
       ways = rows[f].map((r) => {
@@ -117,6 +120,6 @@ export function roadSpots(road: readonly RunNode[], W: number, H: number): Map<n
   }
   const out = new Map<number, Spot>();
   floors.forEach((row, f) => row.forEach((n, i) => out.set(n.id, best[f].spots[i])));
-  for (const n of road) if (n.floor === 8) out.set(n.id, { at: [W / 2, top + bossH], size: bossH });
+  for (const n of road) if (n.floor === 8) out.set(n.id, { at: [W / 2, court], size: boss });
   return out;
 }

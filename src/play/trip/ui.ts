@@ -95,7 +95,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
       backs[shown ^ 1].classList.remove('on');
     });
   }
-  const placeBack = (step: number) => (step >= 7 ? 'bg-night' : step >= 3 ? 'bg-dusk' : 'bg-day');
+  const placeBack = (step: number) => (step >= 7 ? 'bg-night' : step >= 3 ? 'bg-ruinwind' : 'bg-ruin');
   const choose = (q: string) =>
     new Promise<string>((r) => {
       const list = $$<HTMLButtonElement>(q, screen);
@@ -123,7 +123,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   };
   const teamOf = (two: readonly string[]) => R.teams.find((t) => two.includes(t.a) && two.includes(t.b));
   function pick() {
-    go('pick', options.back ?? 'bg-day');
+    go('pick', options.back ?? 'bg-ruin');
     let on = options.two?.length === 2 ? [...options.two] : savedTwo();
     screen.innerHTML = `<section class="pick"><h1>${options.label ? '동료 바꾸기' : '동료 원정'}</h1><div class="lineup">${CREW.map((id, n) => `<button class="who" data-id="${id}" data-tone="${id}" aria-pressed="false"><span class="plate" style="--n:${n % 3}">${stand(id)}<i class="dusk" style="-webkit-mask-image:url(${src(id)});mask-image:url(${src(id)})"></i></span><b class="nm">${ink('stroke', n, `--c:var(--blood);transform:rotate(${n % 2 ? 1.2 : -1.4}deg)`)}<span>${name(id)}</span></b></button>`).join('')}</div>
       <div class="kit">${ink('pool')}${[0, 1].map(() => '<div class="set"></div>').join('')}<div class="leave"><p class="rec" role="status"></p><button class="go">${options.label ?? '떠나기'}</button></div></div></section>`;
@@ -250,8 +250,8 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
   }
   async function camp(rest: { id: string; n: number }[]) {
     const two = R.s.party.slice(1).map((p) => p.id);
-    go('talk', 'bg-camp');
-    await Promise.all(['bg-camp', ...two].map(load));
+    go('talk', 'bg-camp-ruin');
+    await Promise.all(['bg-camp-ruin', ...two].map(load));
     if (dead) return;
     play1(rest.some((p) => p.n) ? 'camp_rest' : 'camp_in');
     screen.innerHTML = `<section class="talk two"><div class="mend">${rest.filter((p) => p.n).map((p) => `<span>${face(p.id)}<b class="good">+${p.n}</b></span>`).join('')}</div><div class="cast">${two.map((id) => `<button data-v="${id}" data-tone="${id}">${stand(id)}<b class="nm">${name(id)}</b></button>`).join('')}</div></section>`;

@@ -480,9 +480,6 @@ const DECOR_HIT_REACH = 6;
 const ZOOM_STEP_MS = 120;
 const ZOOM_KEY = 'camera-zoom';
 
-/** 문을 담을 때만 1.5배 아래를 칸 높이의 절반(8px)이 정수로 그려지는 간격으로 나눈다. */
-const DOOR_ZOOMS = [1, 1.125, 1.25, 1.375, ...ZOOM_LEVELS.slice(1)];
-const WIDEN_MS = 420;
 function nearestZoom(zoom: number) {
   return ZOOM_LEVELS.reduce((best, level) => (Math.abs(level - zoom) < Math.abs(best - zoom) ? level : best));
 }
@@ -6454,30 +6451,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     cam.setBounds(b.x + (b.width - width) / 2, b.y + (b.height - height) / 2, width, height);
   }
 
-  /**
-   * 갈림길의 문들이 다 들어오게 배율을 잠깐 내린다(2026-12-28): 지금 배율부터 한 단계씩 내려 처음 맞는 단계로 간다. null이면 저장해 둔 배율로 바로 돌아온다.
-   * 저장하지 않으므로 그사이에 직접 바꾼 배율은 그대로 남는다.
-   */
-  private widen(fits: ((zoom: number) => boolean) | null) {
-    const cam = this.cameras.main;
-    const { zoomEffect } = cam;
-    const now = zoomEffect.isRunning ? zoomEffect.destination : cam.zoom;
-    const levels = DOOR_ZOOMS.filter((level) => level <= now);
-    const next = fits ? (levels.reverse().find(fits) ?? levels.at(-1) ?? now) : savedZoom();
-    if (next === now) return;
-    const done = () => {
-      this.fitMapBounds();
-      this.applyBackdropFilter();
-    };
-    if (fits) {
-      cam.zoomTo(next, WIDEN_MS, 'Sine.easeInOut', true, (_, progress) => (progress === 1 ? done() : this.fitMapBounds()));
-      return;
-    }
-    zoomEffect.reset();
-    cam.setZoom(next);
-    done();
-  }
-
   /** 화면 배율을 정해 둔 단계(ZOOM_LEVELS)로 한 칸 올리거나(1) 내린다(-1). 도트가 뭉개지지 않게 단계로만 바꾸고 이 브라우저에 기억한다. 바꿀 차례였으면 true */
   private stepZoom(step: 1 | -1) {
     if (performance.now() < this.nextZoomAt) return false;
@@ -6844,11 +6817,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private mobGoal: (() => Tile | undefined) | null = null;
 
   /** 평원의 몬스터를 눌렀다: 그 몬스터에게 걸어간다(당기기에서도 같다) */
-  /** 갈림길의 문(마우스): 몬스터와 달리 놓기와 공격보다 먼저 받는다 */
+  /** 갈림길의 문과 무리(마우스): 놓기와 공격보다 먼저 받는다 */
   private clickDoor(wx: number, wy: number) {
-    const stand = isRunMap(this.mapId) && this.road?.doorAt(wx, wy);
-    if (stand) this.walkTo(stand);
-    return !!stand;
+    if (!isRunMap(this.mapId)) return false;
+    const stand = this.road?.doorAt(wx, wy);
+    if (!stand) return this.tapMob(wx, wy);
+    this.walkTo(stand);
+    return true;
   }
 
   private tapMob(wx: number, wy: number) {
@@ -8743,7 +8718,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
             this.releaseTurnCamera();
             return from;
           },
-          widen: (fits) => this.widen(fits),
           gale: this.gale,
           leap: (to, ms) => this.glideTo(to, ms, false, true),
           drift: (to, ms) => this.glideTo(to, ms, false, false, true),

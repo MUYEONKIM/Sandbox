@@ -13,7 +13,7 @@ import type { TripRun } from './run';
 import css from './heroes.css?inline';
 
 /**
- * 네 기술 원정의 편성(2026-12-29): 함께 갈 둘(team)과 한 사람(soul). 화면을 이끄는 것은 사람의 큰 그림이고 나머지는 먹과 가죽 위에 작게 놓는다.
+ * 네 기술 원정의 편성(2026-12-29): 함께 갈 둘(team)과 한 사람(soul). 두 칸은 빈 채로 열리고, 칸을 누르면 들일 사람의 목록이 펼쳐진다. 화면을 이끄는 것은 사람의 큰 그림이고 나머지는 먹과 가죽 위에 작게 놓는다.
  * 값은 모두 서버의 heroOpen이고, 바꾼 것은 서버가 돌려준 목록으로 다시 그린다. 가만히 있을 때 도는 것은 CSS의 transform과 opacity뿐이다.
  */
 export interface HeroScreen {
@@ -36,9 +36,9 @@ export interface HeroScreenOptions {
 }
 
 const TWO_KEY = 'trip-two';
-/** 함께 떠난 사람들(최근 차례). 사람이 많을 때 얼굴 줄의 앞에 선다 */
+/** 함께 떠난 사람들(최근 차례). 사람이 많을 때 목록의 앞에 선다 */
 const LATE_KEY = 'trip-late';
-/** 이보다 많으면 최근에 함께 간 사람이 앞에 서고, 모두를 펼치는 단추가 나온다 */
+/** 이보다 많으면 최근에 함께 간 사람이 목록의 앞에 선다 */
 const MANY = 6;
 const ERRORS: Record<string, string> = {
   off: '지금은 떠날 수 없습니다.',
@@ -104,11 +104,12 @@ const TRAITS: Record<string, (n: number) => string> = {
 
 export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroScreen {
   const { R, book } = options;
-  const { name, short, face, stand, setMood } = tripKit(R, (id) => book.roster[id]?.name);
+  const { name, face, stand, setMood } = tripKit(R, (id) => book.roster[id]?.name);
   const app = document.createElement('div');
   app.id = 'app';
   app.className = 'heroes';
   app.innerHTML = `<style>${css}</style><div id="back" aria-hidden="true"><img class="on" src="${src(options.back)}" alt=""></div><div id="veil" aria-hidden="true"></div><main id="screen"></main>`;
+  for (const n of ['shade', 'ask']) app.style.setProperty(`--img-${n}`, `url(${new URL(src(`team-${n}`), location.href).href})`);
   app.style.setProperty('--paper', `url(${new URL(src('map/paper'), location.href).href})`);
   root.append(app);
   const screen = app.querySelector<HTMLElement>('#screen')!;
@@ -142,89 +143,119 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       return [];
     }
   };
-  /** 온 사람들. 여섯까지는 늘 같은 차례이고, 더 많으면 지금 고른 둘과 최근에 함께 간 사람이 앞에 선다. 화면을 연 동안에는 차례가 바뀌지 않는다 */
+  /** 온 사람들. 여섯까지는 늘 같은 차례이고, 더 많으면 지난번에 간 둘과 최근에 함께 간 사람이 앞에 선다. 화면을 연 동안에는 차례가 바뀌지 않는다 */
   const met = [...new Set([...R.rules.crew, ...Art.folk])].filter((id) => book.roster[id] && (!options.swap || options.swap.includes(id)));
-  const people = met.length > MANY ? [...new Set([...(options.two?.length === 2 ? options.two : saved()), ...saved(LATE_KEY), ...met])].filter((id) => met.includes(id)) : met;
+  const last = [...new Set(options.two?.length === 2 ? options.two : saved())].filter((id) => met.includes(id));
+  const people = met.length > MANY ? [...new Set([...last, ...saved(LATE_KEY), ...met])].filter((id) => met.includes(id)) : met;
   /** 바꾼 편성은 book에 남아, 지도에 다녀와도 그대로다 */
   const keep = (roster: HeroRoster) => void (book.roster = roster);
-  /** 서 있는 둘의 자리. 바꿔도 남은 사람은 제자리에 있다 */
-  const pair: (string | null)[] = [null, null];
-  const first = [...new Set([...(options.two?.length === 2 ? options.two : saved()), ...people])].filter((id) => people.includes(id));
-  [pair[0], pair[1]] = [first[0] ?? null, first[1] ?? null];
-  /** 다음에 비켜 줄 자리 */
-  let older = 0;
-  let rowAt = 0;
+  /** 두 칸. 빈 채로 열리고, 쉼터에서 바꿀 때만 지금의 둘이 서 있다 */
+  const pair: (string | null)[] = options.swap ? [last[0] ?? null, last[1] ?? null] : [null, null];
+  /** 목록을 펼친 칸 */
+  let picking: 0 | 1 | null = null;
 
   // ── 함께 갈 둘 ──
   const seal = (id: string) => (book.roster[id].grade ? sealOf(book.roster[id].grade, 'small') : '');
-  const plate = (id: string, n: number) => `${stand(id)}<b class="nm">${ink('stroke', n, '--c:var(--blood)')}<span>${titled(name(id))}</span>${seal(id)}</b>`;
-  const mug = (id: string, n: number) => `<button type="button" class="mug" data-id="${id}" aria-pressed="false" aria-label="${name(id)}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${short(id)}</span></button>`;
+  /** 지역에서 만난 사람은 하는 일을 작게, 이름을 크게 쓴다. 마을 사람은 하는 일이 곧 이름이다 */
+  const shown = (id: string) => (Art.folk.includes(id) ? titled(name(id)) : name(id));
+  const plate = (id: string, n: number, color = 'blood') => `<b class="nm">${ink('stroke', n, `--c:var(--${color})`)}<span>${shown(id)}</span>${id === 'me' ? '' : seal(id)}${options.swap ? '' : `<button type="button" class="look" aria-label="${name(id)} 살펴보기">${markOf('lens')}</button>`}</b>`;
+  const EMPTY = '<i class="shade" aria-hidden="true"></i><i class="ask" aria-hidden="true"></i>';
+  const mug = (id: string, n: number) => `<button type="button" class="mug" data-id="${id}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${shown(id)}</span></button>`;
   function team() {
     app.dataset.at = 'team';
     options.onPlace?.('team');
-    screen.innerHTML = `<section class="team"><h1>${options.swap ? '동료 바꾸기' : '동료 원정'}</h1><div class="stage"><button type="button" class="fig f0"></button><button type="button" class="fig me" data-id="me" data-tone="me" aria-label="나">${stand('me')}<b class="nm">${ink('stroke', 2, '--c:var(--umber)')}<span>나</span></b></button><button type="button" class="fig f1"></button></div>
-      <div class="deck">${ink('pool', 0, '', 'floor')}<div class="row" role="group" aria-label="동료">${people.map(mug).join('')}</div>
-      <div class="leave"><p class="rec" role="status"></p>${met.length > MANY ? '<button type="button" class="every" aria-expanded="false">모두</button>' : ''}<button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">${options.swap ? '바꾸기' : '떠나기'}</button></div></div></section>`;
-    const row = $('.row');
-    row.scrollLeft = rowAt;
-    row.addEventListener('scroll', () => (rowAt = row.scrollLeft), { passive: true });
-    // 마우스로도 옆으로 민다
-    row.addEventListener('wheel', (e) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || row.scrollWidth <= row.clientWidth) return;
-      e.preventDefault();
-      row.scrollLeft += e.deltaY;
-    });
-    for (const b of $$<HTMLButtonElement>('.mug')) b.onclick = () => choose(b.dataset.id!);
-    for (const b of $$<HTMLButtonElement>('.fig')) b.onclick = () => b.dataset.id && !options.swap && soul(b.dataset.id);
+    picking = null;
+    screen.innerHTML = `<section class="team"><h1>${options.swap ? '동료 바꾸기' : '동료 원정'}</h1><div class="stage"><div class="fig f0"><button type="button" class="hit"></button><div class="stand"></div></div><div class="fig me" data-id="me" data-tone="me"><button type="button" class="hit" aria-label="나" ${options.swap ? 'disabled' : ''}></button><div class="stand">${stand('me')}${plate('me', 2, 'umber')}</div></div><div class="fig f1"><button type="button" class="hit"></button><div class="stand"></div></div></div>
+      <div class="deck">${ink('pool', 0, '', 'floor')}<button type="button" class="br again" hidden>${ink('stroke', 3)}<span>지난번 둘</span></button><div class="leave"><p class="rec" role="status"></p><button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">${options.swap ? '바꾸기' : '떠나기'}</button></div></div></section>`;
+    for (const n of [0, 1] as const) $<HTMLButtonElement>(`.f${n} .hit`).onclick = () => (picking === n ? (play('ui_tab'), fold(true)) : spreadPeople(n));
+    if (!options.swap) for (const el of [$('.me .hit'), $('.me .look')]) el.onclick = () => soul('me');
     $<HTMLButtonElement>('.go').onclick = () => void go();
-    $<HTMLButtonElement>('.lunch').onclick = () => spreadLunch(!screen.querySelector('.dishes:not(.all)'));
-    const every = screen.querySelector<HTMLButtonElement>('.every');
-    if (every) every.onclick = () => spreadAll(!screen.querySelector('.dishes.all'));
+    $<HTMLButtonElement>('.lunch').onclick = () => spreadLunch(!screen.querySelector('.dishes'));
+    $<HTMLButtonElement>('.again').onclick = () => {
+      play('trip_pick');
+      [pair[0], pair[1]] = last;
+      drawPair([0, 1]);
+      $<HTMLButtonElement>('.go').focus({ preventScroll: true });
+    };
+    // 목록 밖을 누르면 목록만 접힌다
+    $('.team').addEventListener('click', (e) => picking !== null && !(e.target as Element).closest('.people, .hit, .look') && fold(true));
     drawLunch();
     drawPair();
     rise($('.floor'), 300);
-    $$('.fig > .nm').forEach((el, n) => paint(el, 240, 160 + n * 70));
+    $$('.fig .nm').forEach((el, n) => paint(el, 240, 160 + n * 70));
   }
-  function drawPair(came?: number) {
+  /** 두 칸을 그린다. came은 방금 들어온 칸들이다 */
+  function drawPair(came: readonly number[] = []) {
     for (const n of [0, 1] as const) {
-      const el = $<HTMLButtonElement>(`.f${n}`);
+      const el = $(`.f${n}`);
       const id = pair[n];
-      el.disabled = !id;
-      if ((el.dataset.id ?? '') === (id ?? '')) continue;
-      el.innerHTML = id ? plate(id, n) : '';
+      $('.hit', el).setAttribute('aria-label', id ? `${name(id)} 바꾸기` : '동료 고르기');
+      if (el.dataset.id === (id ?? '')) continue;
+      el.dataset.id = id ?? '';
+      el.classList.toggle('empty', !id);
+      const at = $('.stand', el);
       if (!id) {
-        delete el.dataset.id;
+        delete el.dataset.tone;
+        at.innerHTML = EMPTY;
         continue;
       }
-      el.dataset.id = el.dataset.tone = id;
-      el.setAttribute('aria-label', name(id));
-      if (came !== n) continue;
-      setMood($('.pt', el), 'smile');
+      el.dataset.tone = id;
+      at.innerHTML = stand(id) + plate(id, n);
+      const look = at.querySelector<HTMLButtonElement>('.look');
+      if (look) look.onclick = () => soul(id);
+      if (!came.includes(n)) continue;
+      const body = $('.pt', at);
+      const plateAt = $('.nm', at);
+      setMood(body, 'smile');
+      body.style.visibility = 'hidden';
+      paint(plateAt, 240, 60);
       void load(id).then(() => {
-        if (dead || pair[n] !== id || !el.isConnected) return;
-        $('.pt', el).animate([{ transform: `translateX(${n ? 14 : -14}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' });
-        paint($('.nm', el), 240, 120);
+        if (dead || pair[n] !== id || !body.isConnected) return;
+        body.style.visibility = '';
+        body.animate([{ transform: `translateX(${n ? 14 : -14}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' });
       });
     }
-    for (const b of $$('.mug')) {
-      const on = pair.includes(b.dataset.id!);
-      if (on && !b.classList.contains('on')) paint($('.under', b), 220);
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-    }
     $<HTMLButtonElement>('.go').disabled = pair.includes(null);
+    $('.again').hidden = !!options.swap || last.length < 2 || pair.some((id) => id);
   }
-  function choose(id: string) {
-    play('trip_pick');
-    const at = pair.indexOf(id);
-    if (at >= 0) {
-      pair[at] = null;
-      return drawPair();
+  /** n번 칸에 들일 사람의 목록. 다른 칸에 선 사람은 흐리고 고를 수 없다 */
+  function spreadPeople(n: 0 | 1) {
+    play('ui_tab');
+    fold();
+    picking = n;
+    const other = pair[1 - n];
+    const el = document.createElement('div');
+    el.className = `people p${n}`;
+    el.innerHTML = `${ink('pool', 0, '', 'floor')}<button type="button" class="shut" aria-label="접기">${ink('tick')}${ink('tick')}</button><div class="faces" role="group" aria-label="동료">${people.map(mug).join('')}</div>`;
+    for (const b of $$<HTMLButtonElement>('.mug', el)) {
+      const id = b.dataset.id!;
+      b.disabled = id === other;
+      b.setAttribute('aria-pressed', String(id === pair[n]));
+      b.onclick = () => choose(n, id);
     }
-    const to = pair.includes(null) ? pair.indexOf(null) : older;
-    pair[to] = id;
-    older = 1 - to;
-    drawPair(to);
+    $<HTMLButtonElement>('.shut', el).onclick = () => void back();
+    $('.team').append(el);
+    $('.team').dataset.pick = String(n);
+    rise(el, 260);
+    const first = el.querySelector<HTMLElement>('.mug[aria-pressed=true]') ?? el.querySelector<HTMLElement>('.mug:not(:disabled)');
+    first?.focus({ preventScroll: true });
+    if (first) reveal(first);
+  }
+  /** 목록만 밀어 그 얼굴이 보이게 한다(scrollIntoView는 올라오는 중인 창까지 민다) */
+  function reveal(el: HTMLElement) {
+    const list = el.parentElement!;
+    const top = el.offsetTop - list.offsetTop;
+    list.scrollTop = Math.min(top - 8, Math.max(list.scrollTop, top + el.offsetHeight + 24 - list.clientHeight));
+  }
+  function choose(n: 0 | 1, id: string) {
+    play('trip_pick');
+    fold(true);
+    if (pair[n] === id) return;
+    pair[n] = id;
+    drawPair([n]);
+    // 자판으로 이어 고르기: 빈 칸이 남았으면 그 칸으로, 다 찼으면 떠나기로
+    const next = pair.indexOf(null);
+    $<HTMLButtonElement>(next < 0 ? '.go' : `.f${next} .hit`).focus({ preventScroll: true });
   }
   /** 음식 그림은 묶음을 읽은 뒤에 뜬다 */
   const dish = (id: string) => {
@@ -252,25 +283,17 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     b.append(at);
     if (came) stamp(at, 240);
   }
-  /** 펼친 천(요리나 모든 사람)을 걷는다 */
-  function fold() {
+  /** 펼친 것(요리나 사람)을 걷는다. slow면 사람의 목록이 내려가는 것을 보인다 */
+  function fold(slow = false) {
     screen.querySelector('.dishes')?.remove();
-    for (const b of $$('.leave [aria-expanded]')) b.setAttribute('aria-expanded', 'false');
-  }
-  /** 모든 사람을 한 장의 천에 펼친다. 고르는 동안 열려 있다 */
-  function spreadAll(on: boolean) {
-    play('ui_tab');
-    fold();
-    if (!on) return;
-    $('.every').setAttribute('aria-expanded', 'true');
-    const el = document.createElement('div');
-    el.className = 'dishes cloth all';
-    el.innerHTML = `<div class="plates" role="group" aria-label="모든 동료">${met.map(mug).join('')}</div>`;
-    for (const b of el.querySelectorAll<HTMLButtonElement>('.mug')) b.onclick = () => choose(b.dataset.id!);
-    $('.team').append(el);
-    drawPair();
-    paint(el, 220);
-    el.querySelector<HTMLButtonElement>('.mug')?.focus({ preventScroll: true });
+    $('.lunch').setAttribute('aria-expanded', 'false');
+    const list = screen.querySelector<HTMLElement>('.people:not(.gone)');
+    picking = null;
+    delete $('.team').dataset.pick;
+    if (!list) return;
+    if (!slow) return list.remove();
+    list.classList.add('gone');
+    list.animate([{ transform: 'none' }, { transform: 'translateY(110%)' }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 170, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).onfinish = () => list.remove();
   }
   function spreadLunch(on: boolean) {
     play('ui_tab');
@@ -551,11 +574,17 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
 
   // ── 자판과 뒤로 ──
   const back = () => {
+    if (picking !== null) {
+      const n = picking;
+      play('ui_tab');
+      fold(true);
+      $(`.f${n} .hit`).focus({ preventScroll: true });
+      return true;
+    }
     if (screen.querySelector('.dishes')) {
-      const last = $('.leave [aria-expanded=true]');
       play('ui_tab');
       fold();
-      last.focus({ preventScroll: true });
+      $('.lunch').focus({ preventScroll: true });
       return true;
     }
     if (app.dataset.at === 'team') return false;
@@ -574,7 +603,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       return true;
     }
     team();
-    ($$('.fig').find((el) => el.dataset.id === who) ?? $$('.mug').find((el) => el.dataset.id === who))?.focus({ preventScroll: true });
+    $$('.fig').find((el) => el.dataset.id === who)?.querySelector<HTMLElement>('.look')?.focus({ preventScroll: true });
     return true;
   };
   window.addEventListener(
@@ -586,6 +615,42 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     },
     { capture: true, signal: off.signal },
   );
+  /** 방향키: 목록이 열려 있으면 얼굴 사이를, 아니면 위의 셋과 아래의 단추 사이를 옮긴다. Enter는 초점이 없을 때만 여기서 받는다 */
+  function step(e: KeyboardEvent) {
+    const now = root.activeElement as HTMLElement | null;
+    const to = (el?: HTMLElement) => {
+      if (!el) return;
+      e.preventDefault();
+      el.focus({ preventScroll: true });
+      if (el.matches('.mug')) reveal(el);
+    };
+    const side = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const up = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (picking !== null) {
+      const all = $$<HTMLButtonElement>('.people:not(.gone) .mug');
+      if (!side && !up) return;
+      const wide = all.findIndex((b) => b.offsetTop > all[0].offsetTop);
+      const by = side || up * (wide < 0 ? all.length : wide);
+      const at = all.indexOf(now as HTMLButtonElement);
+      if (at < 0) return to(all.find((b) => !b.disabled));
+      // 고를 수 없는 사람은 건너뛴다
+      for (let i = at + by; i >= 0 && i < all.length; i += by) if (!all[i].disabled) return to(all[i]);
+      return e.preventDefault();
+    }
+    if (screen.querySelector('.dishes')) {
+      const all = $$('.plate');
+      return void ((side || up) && to(all[(all.indexOf(now!) + (side || up) + all.length) % all.length]));
+    }
+    const top = [$('.f0 .hit'), ...(options.swap ? [] : [$('.me .hit')]), $('.f1 .hit')];
+    const low = $$<HTMLButtonElement>('.again, .lunch, .go').filter((b) => !b.hidden && !b.disabled);
+    const empty = pair.indexOf(null);
+    if (e.key === 'Enter') return void (now ?? (to(empty < 0 ? $('.go') : $(`.f${empty} .hit`)), 0));
+    if (!side && !up) return;
+    const row = low.includes(now as HTMLButtonElement) ? low : top;
+    const at = row.indexOf(now!);
+    if (up) return to(up > 0 ? (row === top ? low.at(-1) : undefined) : row === low ? top[0] : undefined);
+    to(at < 0 ? top[side > 0 ? 0 : top.length - 1] : row[(at + side + row.length) % row.length]);
+  }
   // 나머지는 초점이 어디에 있든 shell.ts가 보낸다
   root.addEventListener(
     'trip-key',
@@ -595,19 +660,17 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
         e.preventDefault();
         return bag.step(e.key);
       }
+      // 누르고 있는 Enter가 펼친 목록의 첫 사람까지 고르지 않게 한다
+      if (e.key === 'Enter' && e.repeat) return e.preventDefault();
+      if (app.dataset.at === 'team') return step(e);
       const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (!by) return;
       if (app.dataset.at === 'soul') return void $<HTMLButtonElement>(by > 0 ? '.next' : '.prev').click();
-      const mugs = $$(screen.querySelector('.dishes.all') ? '.all .mug' : '.row .mug');
-      const at = mugs.indexOf(root.activeElement as HTMLElement);
-      const to = mugs[at < 0 ? (by > 0 ? 0 : mugs.length - 1) : (at + by + mugs.length) % mugs.length];
-      to.focus({ preventScroll: true });
-      to.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     },
     { signal: off.signal },
   );
 
-  for (const n of ['marks', 'marks-more', 'states', 'faces', 'seals', 'seals-small']) void load(n);
+  for (const n of ['marks', 'marks-more', 'states', 'faces', 'seals', 'seals-small', 'team-shade', 'team-ask']) void load(n);
   team();
   return {
     back,

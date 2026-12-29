@@ -21,9 +21,11 @@ export interface RunNode {
   map: string;
   /** 이어진 위층 칸 */
   to: number[];
-  /** 무리. 첫째가 맵에 보이는 몬스터 */
+  /** 본 무리. 첫째가 맵에 보이는 몬스터 */
   foes?: string[];
-  /** 이 칸에서 얻는 것(문 위의 그림). 모르는 이름이 올 수 있고, 전에 만든 판에는 없다 */
+  /** 전투와 강적 칸의 무리들(첫째가 본 무리). part는 힘(백분율). 전에 만든 판에는 없다 */
+  packs?: { foes: string[]; part: number }[];
+  /** 이 칸에서 얻는 것. 모르는 이름이 올 수 있고, 전에 만든 판에는 없다 */
   gain?: string;
   /** 이 칸의 장비 상자. 장치가 있는 곳은 lucky로 열어도 된다. */
   gearChest?: string;
@@ -33,8 +35,12 @@ export interface RunNode {
 
 /** 지금 칸에서 할 일 */
 export interface RunHere {
-  /** 이 맵의 장치. 아직 싸우지 않은 전투와 강적에만 */
+  /** 이 맵의 장치. 본 무리와 아직 싸우지 않은 전투와 강적에만 */
   trick?: string;
+  /** 아직 이기지 않은 무리의 번호(packs의 몇째). 전에 만든 판에는 없고, 그때는 본 무리 하나다 */
+  left?: number[];
+  /** 싸우고 있는 무리의 번호 */
+  pack?: number;
   chests?: string[];
   /** 연 상자 */
   opened?: string;
@@ -103,7 +109,7 @@ export interface RunOdd {
   text: string;
 }
 
-const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick',
+const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick', 'bad pack',
   'bad grade', 'bad skills', 'not charged', 'not enough shards', 'bad slot', 'bad piece', 'not enough scrap',
   'no gift', 'no item', 'bad food', 'bad reply', 'bad move', 'too long', 'bad request', 'no invite', 'no companion'];
 
@@ -210,16 +216,17 @@ export interface LunchEvent extends Meal {
   line: string;
 }
 export const runLunches = () => call<(Meal & { count: number })[]>('run_lunches');
-/** 네 기술을 표시할 수 있는 화면에서만 heroes를 켜고 도시락을 고른다. */
+/** 네 기술을 표시할 수 있는 화면에서만 heroes를 켜고 도시락을 고른다. packs는 한 칸에 무리가 여럿인 길이다. */
 export const runStart = (companions: readonly string[], land: string, heroes = false, food?: string | null) =>
   call<RunAnswer<{ rules: RunRules }>>('run_start', {
-    companions, land, ...(food != null ? { heroes, food } : heroes ? { heroes } : {}),
+    companions, land, heroes, food: food ?? null, packs: true,
   });
 /** 첫 쉼터에 도착한 응답에만 식사 사건이 온다. 바뀐 체력은 run.hp를 쓴다. */
 export const runGo = (run: string, step: number, node: number) =>
   call<RunAnswer<{ rules: RunRules; lunch?: LunchEvent }>>('run_go', { run, step, node });
-export const runMeet = (run: string, step: number, trick: string | null) =>
-  call<RunAnswer<{ gearEvents?: Extract<TripEvent, { e: 'gear' }>[] }>>('run_meet', { run, step, trick });
+/** pack은 닿은 무리의 번호. 무리가 하나뿐인 예전 판이면 적지 않는다 */
+export const runMeet = (run: string, step: number, trick: string | null, pack?: number) =>
+  call<RunAnswer<{ rules?: RunRules; gearEvents?: Extract<TripEvent, { e: 'gear' }>[] }>>('run_meet', { run, step, trick, ...(pack !== undefined && { pack }) });
 /** 전투에서 고른 것들(plain_moves와 같은 꼴). run은 전투가 끝난 묶음에만 온다 */
 export const runMoves = (fight: string, after: number, picks: readonly string[]) => call<{ row: TripRunRow; run: RunView | null }>('run_moves', { fight, after, picks });
 export const runTake = (run: string, step: number, gift: string) => call<RunAnswer>('run_take', { run, step, gift });

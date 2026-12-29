@@ -3,12 +3,13 @@ import type { TripBook } from '../../net/trip';
 import { ink } from './ink';
 import { maskAt, src, tripKit, type TripKit } from './kit';
 import { bend, brush, type Point } from './roadInk';
-import { CLEAR, lordName, MIDDLE, odd, roadSpots, type Spot } from './roadSpots';
+import { layPaper } from './roadPaper';
+import { CLEAR, MIDDLE, odd, roadSpots, scrollOf, type Spot } from './roadSpots';
 import { TripRun } from './run';
 
 /**
- * 갈림길 지도의 그림(2026-12-27): 여덟 층이 아래에서 위로 이어지고 맨 위가 군주다. 지도(road.ts)와 판의 끝(roadEnd.ts)이 같이 쓴다.
- * 길은 캔버스에 한 번 긋고(roadInk.ts), 갈 수 있는 칸은 단추다. 가만히 있을 때는 아무것도 다시 그리지 않는다.
+ * 갈림길 지도의 그림(2026-12-27, 두루마리는 2026-12-29): 여덟 층이 위에서 아래로 이어지고 맨 아래가 군주다. 화면보다 길어 밀어서 본다. 지도(road.ts)와 판의 끝(roadEnd.ts)이 같이 쓴다.
+ * 길은 캔버스에 한 번 긋고(roadInk.ts), 갈 수 있는 칸은 단추다. 가만히 있을 때도 미는 동안에도 아무것도 다시 그리지 않는다(미는 것은 브라우저의 스크롤이다).
  */
 /** 서버가 주는 판에서 지도가 보는 것 */
 export type RoadRun = Pick<RunView, 'land' | 'road' | 'at' | 'path' | 'next' | 'party' | 'hp' | 'bag'>;
@@ -17,15 +18,24 @@ export type RoadBook = Pick<TripBook, 'rules' | 'words'>;
 export const KIND_NAME: Record<RunKind, string> = { fight: '전투', elite: '강적', rest: '쉼터', chest: '보물', odd: '낯선 곳', boss: '군주' };
 /** way-marks.webp(3×2)의 칸 */
 const MARK: Record<RunKind, number> = { fight: 0, elite: 1, boss: 2, rest: 3, chest: 4, odd: 5 };
-/** 맨 위의 군주를 표식 대신 그 몬스터의 그림으로 보이려면 true */
+/** 맨 아래의 군주를 표식 대신 그 몬스터의 그림으로 보이려면 true */
 const LORD_ART: boolean = false;
+/** 두루마리의 가장 넓은 너비. 화면이 더 넓으면 양옆은 어두운 먹빛이다 */
+const PAPER = 1000;
+export const UNROLL_MS = 520;
 /** 얼굴 셋의 가운데가 칸의 아래에서 올라온 높이 */
 const US_UP = 10;
+/** 캔버스 한 장의 점 수. 넘으면 비율을 낮춘다(휴대폰의 한계와 메모리) */
+const DOTS = 4e6;
+/** 지금 자리가 오는 높이(보이는 칸의 비율) */
+const AT = 0.3;
+/** 이만큼 넘게 끌었으면 누른 것이 아니다(px) */
+const SLIP = 8;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export type NodeState = 'past' | 'now' | 'open' | 'ahead' | 'gone';
-/** 칸마다의 상태: 지나온, 지금, 갈 수 있는, 앞에 남은, 갈 수 없게 된 */
-export function roadStates({ road, at, path, next }: RoadRun): Map<number, NodeState> {
+/** 칸마다의 상태: 지나온, 지금, 갈 수 있는, 앞에 남은, 갈 수 없게 된. 아직 이 칸의 할 일이 남았으면(next가 빔) 이어진 길은 앞에 남은 것이다. over면 끝난 판이다 */
+export function roadStates({ road, at, path, next }: RoadRun, over = false): Map<number, NodeState> {
   const by = new Map(road.map((n) => [n.id, n]));
   const out = new Map<number, NodeState>(road.map((n) => [n.id, 'gone']));
   const walk = (id: number) => {
@@ -33,7 +43,8 @@ export function roadStates({ road, at, path, next }: RoadRun): Map<number, NodeS
     out.set(id, 'ahead');
     by.get(id)?.to.forEach(walk);
   };
-  next.forEach(walk);
+  if (next.length) next.forEach(walk);
+  else if (at !== null && !over) by.get(at)?.to.forEach(walk);
   for (const id of next) out.set(id, 'open');
   for (const id of path) out.set(id, 'past');
   if (at !== null) out.set(at, 'now');
@@ -54,15 +65,22 @@ export interface RoadMap {
   readonly open: readonly HTMLButtonElement[];
   /** 자리를 잡고 길을 모두 긋는다. 처음과 크기가 바뀔 때만 부른다. bare면 지나온 길을 긋지 않는다 */
   draw(bare?: boolean): void;
-  /** from에서 to까지 붉은 획을 긋는다. stop이 끝나면 남은 것을 바로 긋는다 */
-  reach(from: number | null, to: number, ms: number, stop?: AbortSignal): Promise<void>;
+  /** from에서 to까지 붉은 획을 긋는다. follow면 화면이 붓을 따라 내려간다. stop이 끝나면 남은 것을 바로 긋는다 */
+  reach(from: number | null, to: number, ms: number, follow?: boolean, stop?: AbortSignal): Promise<void>;
+  /** 그 칸(없으면 맨 위)이 위에서 30%쯤에 오게 민다 */
+  seek(id: number | null): void;
+  /** 그 칸이 보이게 조금만 민다 */
+  show(id: number): void;
+  /** 위아래로 민다(방향키) */
+  push(by: number): void;
+  /** 두루마리가 아래로 펼쳐진다 */
+  unroll(): void;
 }
 
-export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
+export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): RoadMap {
   const { face, low } = tripKit(R);
   const crew = crewOf(view);
-  const by = new Map(view.road.map((n) => [n.id, n]));
-  const states = roadStates(view);
+  const states = roadStates(view, over);
   const now = view.at;
   const mark = (kind: RunKind) => `<i class="wm" style="${maskAt(MARK[kind], 3, 2)}"></i>`;
   const lord = (id: string) => `<img src="${src(`foe-${id}`)}" alt="" draggable="false">`;
@@ -78,7 +96,13 @@ export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
   };
   const map = document.createElement('div');
   map.className = 'way-map';
-  map.innerHTML = `<div class="way-ground" aria-hidden="true"><img src="${src(`road-${view.land}`)}" alt=""></div><canvas aria-hidden="true"></canvas><h1${land.length > 5 ? ' class="long"' : ''}>${land}</h1>${view.road.map(node).join('')}`;
+  map.innerHTML = `<div class="way-roll"><div class="way-scroll" tabindex="-1"><div class="way-sheet"><div class="way-ground" aria-hidden="true"></div><canvas aria-hidden="true"></canvas>${view.road.map(node).join('')}<i class="way-edge" aria-hidden="true"></i><i class="way-edge right" aria-hidden="true"></i></div></div></div><i class="way-rod" aria-hidden="true"></i><h1>${ink('stroke', 1)}<span>${land}</span></h1>`;
+  map.style.setProperty('--img-paper', `url(${new URL(src('map-paper'), location.href).href})`);
+  map.style.setProperty('--img-edge', `url(${new URL(src('map-edge'), location.href).href})`);
+  const roll = map.querySelector<HTMLElement>('.way-roll')!;
+  const scroll = map.querySelector<HTMLElement>('.way-scroll')!;
+  const sheet = map.querySelector<HTMLElement>('.way-sheet')!;
+  const ground = map.querySelector<HTMLElement>('.way-ground')!;
   const canvas = map.querySelector('canvas')!;
   const g = canvas.getContext('2d')!;
   const cells = new Map([...map.querySelectorAll<HTMLElement>('.wn')].map((el) => [+el.dataset.id!, el]));
@@ -89,36 +113,58 @@ export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
   let thick = 16;
   /** 지금 자리의 얼굴 셋이 덮는 반 너비와 반 높이 */
   let us = { w: 58, h: 23 };
+  // 마우스로도 끌어서 민다(손가락과 휠은 브라우저가 한다). 끌고 난 뒤의 누르기는 버린다
+  let grab: { y: number; x: number; top: number; far: boolean } | null = null;
+  scroll.addEventListener('pointerdown', (e) => (grab = { x: e.clientX, y: e.clientY, top: scroll.scrollTop, far: false }));
+  scroll.addEventListener('pointermove', (e) => {
+    if (!grab || (e.pointerType === 'mouse' && !(e.buttons & 1))) return;
+    if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) > SLIP) grab.far = true;
+    if (!grab.far || e.pointerType !== 'mouse') return;
+    if (!scroll.hasPointerCapture(e.pointerId)) scroll.setPointerCapture(e.pointerId);
+    scroll.scrollTop = grab.top + grab.y - e.clientY;
+  });
+  scroll.addEventListener(
+    'click',
+    (e) => {
+      // 자판으로 누른 것(detail 0)은 끈 적이 없다
+      if (e.detail && grab?.far) e.stopPropagation();
+    },
+    true,
+  );
+
+  const mid = ({ at: [x, y], size }: Spot): Point => [x, y - size * MIDDLE];
   /** 칸의 가운데끼리 잇고, 그림에 닿지 않게 양 끝을 자른다 */
   const line = (from: number | null, to: number) => {
-    const mid = ({ at: [x, y], size }: Spot): Point => [x, y - size * MIDDLE];
     const low = from !== null ? spots.get(from)! : null;
     const up = spots.get(to)!;
-    const boss = by.get(to)!.kind === 'boss';
     const here = from !== null && from === now;
     const a: Point = here ? [low!.at[0], low!.at[1] - US_UP] : low ? mid(low) : foot;
-    const b: Point = boss ? [up.at[0] + (a[0] - up.at[0]) * 0.22, up.at[1] + lordName(map.clientHeight) + 4] : mid(up);
+    const b: Point = mid(up);
     const all = bend(a, b, (odd((from ?? 90) * 31 + to, 5) - 0.5) * 30);
     const far = ([x, y]: Point, [cx, cy]: Point, r: number) => Math.hypot(x - cx, (y - cy) * 1.1) > r;
     // 지나온 길은 그림 가까이까지 이어진다
     const walked = states.get(to) === 'past' || to === now ? 0.42 : CLEAR;
-    const kept = all.filter((p) => (!low || (here ? Math.abs(p[0] - a[0]) > us.w || Math.abs(p[1] - a[1]) > us.h : far(p, a, low.size * walked))) && (boss || far(p, b, up.size * walked)));
+    const kept = all.filter((p) => (!low || (here ? Math.abs(p[0] - a[0]) > us.w || Math.abs(p[1] - a[1]) > us.h : far(p, a, low.size * walked))) && far(p, b, up.size * walked));
     return kept.length > 3 ? kept : all;
   };
   const COLOR = { gone: '#14100e', ahead: '#14100e', open: '#14100e', past: '#a3261b' };
   const ALPHA = { gone: 0.13, ahead: 0.5, open: 1, past: 1 };
   /** 길을 모두 긋는다. 크기가 바뀔 때만 다시 부른다 */
   function draw(bare = false) {
-    const W = map.clientWidth;
-    const H = map.clientHeight;
-    const ratio = Math.min(2, devicePixelRatio || 1);
+    const W = Math.min(PAPER, map.clientWidth);
+    const phone = W < 600;
+    const plan = scrollOf(W);
+    const H = layPaper(ground, view.land, W, plan);
+    sheet.style.height = `${H}px`;
+    map.classList.toggle('wide', map.clientWidth > PAPER);
+    const ratio = Math.min(2, devicePixelRatio || 1, Math.sqrt(DOTS / (W * H)));
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    spots = roadSpots(view.road, W, H);
-    foot = [W / 2, H + 12];
-    thick = H < 430 ? 11 : 17;
-    us = W < 600 || H < 430 ? { w: 36, h: 17 } : { w: 58, h: 23 };
+    spots = roadSpots(view.road, W, plan);
+    foot = [W / 2, -12];
+    thick = phone ? 13 : 18;
+    us = phone || W < 700 ? { w: 42, h: 20 } : { w: 62, h: 26 };
     // 얼굴 셋은 칸보다 넓다: 가장자리에서 잘리지 않게 안으로 들인다. 길도 여기서 나온다
     if (now !== null) {
       const { at, size } = spots.get(now)!;
@@ -128,23 +174,33 @@ export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
       const el = cells.get(id)!;
       el.style.cssText = `left:${at[0].toFixed(1)}px;top:${at[1].toFixed(1)}px;--s:${size.toFixed(1)}px`;
     }
+    // 표식 둘레의 먹 그림을 종이 빛으로 걷어 내어, 나무나 기둥 위에서도 표식이 읽힌다
+    for (const [id, spot] of spots) {
+      const [x, y] = mid(spot);
+      const r = id === now ? us.w * 1.25 : spot.size * 0.84;
+      const clear = g.createRadialGradient(x, y, r * 0.45, x, y, r);
+      clear.addColorStop(0, 'rgb(203 189 159 / .86)');
+      clear.addColorStop(1, 'rgb(203 189 159 / 0)');
+      g.fillStyle = clear;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
     const edges: [number | null, number, keyof typeof COLOR][] = [];
     for (const n of view.road) {
       if (n.floor === 1) edges.push([null, n.id, !view.path.length ? 'open' : view.path[0] === n.id ? 'past' : 'gone']);
       for (const to of n.to) {
         const i = view.path.indexOf(n.id);
         const s = states.get(n.id);
-        edges.push([n.id, to, i >= 0 && view.path[i + 1] === to ? 'past' : n.id === now && view.next.length ? 'open' : s === 'open' || s === 'ahead' ? 'ahead' : 'gone']);
+        edges.push([n.id, to, i >= 0 && view.path[i + 1] === to ? 'past' : n.id === now && !over ? (view.next.length ? 'open' : 'ahead') : s === 'open' || s === 'ahead' ? 'ahead' : 'gone']);
       }
     }
     // 옅은 길은 진하게 그은 것을 통째로 옅게 얹는다(조각이 겹친 자리가 줄무늬로 보이지 않게)
-    const sheet = document.createElement('canvas');
-    sheet.width = canvas.width;
-    sheet.height = canvas.height;
-    const under = sheet.getContext('2d')!;
+    const sheetArt = document.createElement('canvas');
+    sheetArt.width = canvas.width;
+    sheetArt.height = canvas.height;
+    const under = sheetArt.getContext('2d')!;
     for (const s of ['gone', 'ahead', 'open', 'past'] as const) {
       under.setTransform(1, 0, 0, 1, 0, 0);
-      under.clearRect(0, 0, sheet.width, sheet.height);
+      under.clearRect(0, 0, sheetArt.width, sheetArt.height);
       under.setTransform(ratio, 0, 0, ratio, 0, 0);
       edges.forEach(([from, to, state], i) => {
         if (state !== s || (bare && s === 'past')) return;
@@ -154,30 +210,56 @@ export function roadMap(R: TripRun, view: RoadRun, land: string): RoadMap {
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = ALPHA[s];
-      g.drawImage(sheet, 0, 0);
+      g.drawImage(sheetArt, 0, 0);
       g.restore();
     }
+    // 밑그림의 메모리는 바로 돌려준다
+    sheetArt.width = 0;
   }
 
-  const reach = (from: number | null, id: number, ms: number, stop?: AbortSignal) =>
+  const reach = (from: number | null, id: number, ms: number, follow = false, stop?: AbortSignal) =>
     new Promise<void>((done) => {
       const path = line(from, id);
       const w = thick * 1.35;
       if (calm.matches || stop?.aborted) {
         brush(g, path, COLOR.past, w, w, 1);
+        if (follow) seek(id);
         return done();
       }
       const start = performance.now();
       let drawn = 0;
       const frame = (t: number) => {
         const k = stop?.aborted ? 1 : Math.min(1, Math.max(0, (t - start) / ms));
-        const to = 1 - (1 - k) ** 2;
+        const to = follow ? k : 1 - (1 - k) ** 2;
         brush(g, path, COLOR.past, w, w, 1, drawn, to);
         drawn = to;
+        // 붓끝이 가운데 조금 아래에 오면 그때부터 함께 내려간다
+        if (follow) scroll.scrollTop = Math.max(scroll.scrollTop, path[Math.round(to * (path.length - 1))][1] - scroll.clientHeight * 0.55);
         if (k < 1) requestAnimationFrame(frame);
         else done();
       };
       requestAnimationFrame(frame);
     });
-  return { el: map, open, draw, reach };
+  const seek = (id: number | null) => {
+    if (id === null) return void (scroll.scrollTop = 0);
+    const y = spots.get(id)!.at[1];
+    // 낮은 화면에서는 갈 수 있는 칸의 이름까지 보이게 조금 더 내린다
+    const low = Math.max(0, ...view.next.map((n) => spots.get(n)!.at[1])) + 48;
+    scroll.scrollTop = Math.max(y - scroll.clientHeight * AT, Math.min(y - 64, low - scroll.clientHeight));
+  };
+  const show = (id: number) => {
+    const { at, size } = spots.get(id)!;
+    const top = Math.min(at[1] - size - 40, Math.max(scroll.scrollTop, at[1] + 60 - scroll.clientHeight));
+    if (top !== scroll.scrollTop) scroll.scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' });
+  };
+  const push = (by: number) => scroll.scrollBy({ top: by * Math.min(220, scroll.clientHeight * 0.5), behavior: calm.matches ? 'auto' : 'smooth' });
+  /** 겉은 내려오고 속은 그만큼 올라가, 그림은 제자리에 있고 보이는 곳만 넓어진다(transform만 쓴다) */
+  function unroll() {
+    if (calm.matches) return;
+    const time = { duration: UNROLL_MS, easing: 'cubic-bezier(.3,.1,.2,1)' };
+    roll.animate([{ transform: 'translateY(-100%)' }, { transform: 'none' }], time);
+    scroll.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], time);
+    map.querySelector('.way-rod')!.animate([{ transform: 'translateY(0)', opacity: 1 }, { opacity: 1, offset: 0.9 }, { transform: `translateY(${map.clientHeight}px)`, opacity: 1 }], time);
+  }
+  return { el: map, open, draw, reach, seek, show, push, unroll };
 }
