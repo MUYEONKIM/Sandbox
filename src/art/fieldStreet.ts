@@ -1,38 +1,27 @@
 import { CITY, OUT_HALF } from './cityLook';
-import { fieldAt, screenStep, type FieldPattern } from './fieldPattern';
+import { fieldAt, type FieldPattern } from './fieldPattern';
+import { aim, APRICOT, at, BRICKS, cobble, DARK, f, flowers, GREY, gx, gy, kerb, MIXED, n, PALE, rag, round, sideOf, slab, snow, snowed, STONES, WARM } from './fieldBrush';
 import type { LookPoint, StreetLook } from './hillLook';
-import { frac, hash2, type Color } from './pixels';
+import { frac, type Color } from './pixels';
+import { SCHOOL, TRACK } from './schoolLook';
 import { TOWN_TONES } from './townPalette';
 
 /**
- * 포장한 거리를 시작마을과 같은 색과 도트로 칠한다(2026-12-29). 칸의 종류는 cityLook.ts의 CITY와 같다.
- * 아스팔트는 넓은 얼룩과 금으로, 보도 돌은 한 장마다 왼쪽 위 테와 오른쪽 아래 그늘로 칠한다. 눈은 연석 밑과 얼룩진 자리에 쌓인다.
+ * 포장한 거리를 시작마을과 같은 색과 도트로 칠한다(2026-12-29). 칸의 종류는 cityLook.ts의 CITY, schoolLook.ts의 SCHOOL과 같다.
+ * 아스팔트는 넓은 얼룩과 금으로, 보도 돌은 fieldBrush.ts의 붓으로 칠한다. 눈은 연석 밑과 얼룩진 자리에 쌓인다.
  */
-const { rocks, snowRocks, powder, herbs, petals } = TOWN_TONES;
+const { herbs, petals } = TOWN_TONES;
 const ROAD = [0x575154, 0x635d5f, 0x6e6869, 0x7c7575];
 const ICY_ROAD = [0x5b5f6c, 0x676b77, 0x737783, 0x858995];
-const BRICK = [0x6f4a40, 0x8f6151, 0xa87460, 0xb98570, 0xc99a82, 0xdab496];
-const ICY_BRICK = [0x68505a, 0x856a70, 0x9a7c7f, 0xab8d8d, 0xbda09d, 0xd2b9b3];
-const LINE = 0xe9e0cc;
+/** 달리기 트랙의 붉은 흙 */
+const CINDER = [0x8a4434, 0xa85845, 0xb96852, 0xc97a61];
+const ICY_CINDER = [0x7d4f4c, 0x99645e, 0xaa756d, 0xba877e];
+export const roadLine = 0xe9e0cc;
+const LINE = roadLine;
 
-/** 돌 한 장이 빛을 받는 변: 화면 위쪽이 월드의 어느 쪽인지 */
-const ups = [0, 1, 2, 3].map((back) => screenStep(0, -8, back));
-
-// 지금 칠하는 픽셀(픽셀마다 새로 만들지 않게 하나를 돌려쓴다)
-let f: FieldPattern;
-let snow = false;
-let at = 0;
-let n = 0;
-let rag = 0;
-let gx = 0;
-let gy = 0;
-let up = ups[0];
-
-/** 쌓인 눈. deep이 클수록 두껍고, 얇은 가장자리에는 푸른 그늘이 진다. */
-const snowed = (deep: number) => (deep < 0 ? -1 : powder[deep < 0.05 ? 3 : deep < 0.13 ? 4 : deep < 0.4 ? 6 : 7]);
 let drifted = false;
 /** 아스팔트. curb는 길 가장자리까지의 거리(칸)다. 눈이 덮었으면 drifted를 켠다(그 위에는 줄을 긋지 않음). */
-function road(curb: number, sx: number, sy: number): Color {
+export function road(curb: number, sx: number, sy: number): Color {
   drifted = false;
   if (snow) {
     const c = snowed(n * 0.8 + rag * 0.25 - 0.62 + Math.max(0, 0.75 - curb) * 0.95);
@@ -48,70 +37,60 @@ function road(curb: number, sx: number, sy: number): Color {
   if (rag > 0.44) return tones[3];
   return tones[n < -0.45 ? 0 : n < 0.35 ? 1 : 2];
 }
-/** 보도 돌: 긴 쪽이 x인 돌을 어긋나게 깐다. */
-function slab(long: number, short: number, ramps: readonly (readonly Color[])[], lift = 0): Color {
-  const v = gy / short;
-  const row = Math.floor(v);
-  const u = gx / long + (row & 1) * 0.5;
-  const col = Math.floor(u);
-  const a = (u - col) * long * 16;
-  const b = (v - row) * short * 16;
-  const wide = long * 16;
-  const tall = short * 16;
-  const one = hash2(col + 37, row + 5);
-  const ramp = ramps[Math.floor(hash2(col + 5, row + 71) * ramps.length)];
-  // 화면 위쪽을 보는 두 변이 밝고, 아래쪽 두 변이 틈이다.
-  const litX = up.x < 0 ? a : wide - a;
-  const litY = up.y < 0 ? b : tall - b;
-  const low = Math.min(wide - litX, tall - litY);
-  const high = Math.min(litX, litY);
+const walk = (look: StreetLook): Color => {
+  switch (look.pave) {
+    case 'pale':
+      return slab(1, 0.5, WARM, 1);
+    case 'grey':
+      return slab(1, 0.5, GREY, 1);
+    case 'apricot':
+      return slab(1, 0.5, APRICOT);
+    case 'warm':
+      return slab(1, 1, WARM, 1);
+    case 'dark':
+      return slab(1, 1, DARK);
+    default:
+      return look.brick ? slab(1, 0.5, BRICKS) : slab(1, 1, STONES, 1);
+  }
+};
+/** 운동장: 모래 위의 세 줄 트랙과 안쪽 잔디 */
+function track(): Color {
+  const [ax, ay] = TRACK.a;
+  const [bx] = TRACK.b;
+  const r = Math.hypot(gx - Math.max(ax, Math.min(bx, gx)), gy - ay);
+  if (r > TRACK.outer + 0.08) return f.soil[at];
+  const chalk = rag < 0.36 && !(snow && n > 0.42);
+  const mid = (ax + bx) / 2;
+  if (r < TRACK.inner - 0.08) {
+    if (chalk && (Math.abs(gx - mid) < 0.06 || Math.abs(Math.hypot(gx - mid, gy - ay) - 1.8) < 0.06)) return LINE;
+    return f.lawn[at];
+  }
   if (snow) {
-    const c = snowed(n + (one - 0.5) * 0.5 + (low < 1 ? 0.12 : 0) - 0.34);
+    const c = snowed(n * 0.8 + rag * 0.25 - 0.5);
     if (c >= 0) return c;
   }
-  if (low < 0.95) return !snow && rag > 0.24 ? herbs[rag > 0.36 ? 3 : 1] : ramp[0];
+  const lane = frac(r - TRACK.inner);
+  const line = r > TRACK.outer || r < TRACK.inner || (lane < 0.08 && r > TRACK.inner + 0.5) || (gy > ay && Math.abs(gx - mid) < 0.09);
+  if (line && chalk) return LINE;
   if (f.litter[at] >= 0) return f.litter[at];
-  const base = lift + (one < 0.3 ? 2 : one < 0.8 ? 3 : 4);
-  if (high < 0.95) return ramp[Math.min(ramp.length - 1, base + 1)];
-  if (low < 1.9) return ramp[base - 1];
-  return rag > 0.42 ? ramp[Math.min(ramp.length - 1, base + 1)] : rag < -0.42 ? ramp[base - 1] : ramp[base];
-}
-// 도시의 돌은 네 가지 돌빛을 섞어 한 가지 회색으로 보이지 않게 한다.
-const walk = (brick: boolean) => (brick ? slab(1, 0.5, snow ? COLD_BRICKS : BRICKS) : slab(1, 1, snow ? snowRocks : rocks, 1));
-const BRICKS = [BRICK];
-const COLD_BRICKS = [ICY_BRICK];
-const PLAZA = [rocks[0]];
-const COLD_PLAZA = [snowRocks[1]];
-const ALLEY = [rocks[0], rocks[2]];
-const COLD_ALLEY = [snowRocks[1], snowRocks[0]];
-/** 차도와 만나는 경계석. 보도 안쪽이면 −1 */
-const curbstone = (edge: number): Color => {
-  const pale = snow ? snowRocks[0] : rocks[2];
-  if (edge < 0.07) return pale[1];
-  if (edge < 0.17) return snow && n > -0.2 ? powder[7] : pale[6];
-  return edge < 0.23 ? pale[2] : -1;
-};
-function aim(pattern: FieldPattern, p: LookPoint, cold: boolean, back: number) {
-  f = pattern;
-  snow = cold;
-  at = fieldAt(p.sx, p.sy);
-  n = f.drift[at];
-  rag = f.rag[at];
-  gx = p.gx;
-  gy = p.gy;
-  up = ups[back];
+  return (snow ? ICY_CINDER : CINDER)[rag > 0.42 ? 3 : rag < -0.42 ? 0 : n < 0 ? 1 : 2];
 }
 /** 풀이 자란 빈 땅. 거리가 모두 포장된 동네는 보도 돌로 잇는다. */
-const spare = (foot: number, look: StreetLook) => (look.paved ? walk(look.brick) : foot < 0.3 + rag * 0.3 ? f.verge[at] : f.lawn[at]);
+const spare = (foot: number, look: StreetLook) => (look.paved ? walk(look) : foot < 0.3 + rag * 0.3 ? f.verge[at] : f.lawn[at]);
 
 /** 맵 밖으로 나가는 길과 그 둘레. p.path = OUT_HALF − 길 가운데까지의 거리(칸) */
 export function streetBeyond(pattern: FieldPattern, p: LookPoint, look: StreetLook, cold: boolean, back: number): Color {
   aim(pattern, p, cold, back);
   const d = OUT_HALF - p.path;
-  if (look.walkOut) return d < 1.5 ? slab(1, 0.5, snow ? COLD_PLAZA : PLAZA, 1) : walk(look.brick);
+  if (look.outside && (look.outside.gate === undefined || (gx < look.outside.gate && gy < 1) || gy > look.outside.south!)) {
+    // 돌 깔린 길
+    const half = gy > (look.outside.south ?? Infinity) ? 1 : look.outside.half;
+    return d < half ? slab(1, 0.5, WARM, 1) : d < half + 0.23 ? kerb(half + 0.23 - d) : spare(p.foot, look);
+  }
+  if (look.walkOut) return d < 1.5 ? slab(1, 0.5, PALE, 1) : walk(look);
   if (look.walkEast !== undefined && gx >= look.walkEast) {
-    if (d < 1) return walk(look.brick);
-    const c = curbstone(1.23 - d);
+    if (d < 1) return walk(look);
+    const c = kerb(1.23 - d);
     return d < 1.23 && c >= 0 ? c : spare(p.foot, look);
   }
   const slim = look.slimEast !== undefined && gx >= look.slimEast;
@@ -122,9 +101,9 @@ export function streetBeyond(pattern: FieldPattern, p: LookPoint, look: StreetLo
     if (half - d < 0.07) return (snow ? ICY_ROAD : ROAD)[0];
     return !slim && d > 0.05 && d < 0.14 && rag < 0.3 ? petals[2] : c;
   }
-  const c = curbstone(d - half);
+  const c = kerb(d - half);
   if (c >= 0) return c;
-  return d < half + (slim ? 1 : 1.4) ? walk(look.brick) : spare(p.foot, look);
+  return d < half + (slim ? 1 : 1.4) ? walk(look) : spare(p.foot, look);
 }
 
 /** 거리의 한 픽셀. 다루지 않는 바닥이면 −1 */
@@ -136,7 +115,6 @@ export function streetGround(pattern: FieldPattern, p: LookPoint, look: StreetLo
   const sub = kind & 15;
   const fx = frac(gx);
   const fy = frac(gy);
-  const sideOf = () => Math.min(sub & 1 ? fx : 9, sub & 2 ? 1 - fx : 9, sub & 4 ? fy : 9, sub & 8 ? 1 - fy : 9);
 
   switch (type) {
     case CITY.roadX:
@@ -178,8 +156,8 @@ export function streetGround(pattern: FieldPattern, p: LookPoint, look: StreetLo
       return !ends && frac(across * 2 + 0.2) < 0.56 && rag < 0.36 ? LINE : c;
     }
     case CITY.walk: {
-      const c = curbstone(sideOf());
-      return c >= 0 ? c : walk(look.brick);
+      const c = kerb(sideOf(sub));
+      return c >= 0 ? c : walk(look);
     }
     case CITY.tactile: {
       const dot = Math.hypot(frac(gx * 4) - 0.5, frac(gy * 4) - 0.5) < 0.3;
@@ -187,18 +165,36 @@ export function streetGround(pattern: FieldPattern, p: LookPoint, look: StreetLo
       return dot ? 0xc08a30 : 0xe0b04a;
     }
     case CITY.alley:
-      if (sideOf() < 0.12 + rag * 0.2) return f.verge[at];
-      return slab(1, 1, snow ? COLD_ALLEY : ALLEY);
+      if (sideOf(sub) < 0.12 + rag * 0.2) return f.verge[at];
+      return look.lane === 'cobble' ? cobble(MIXED) : slab(1, look.lane === 'wet' ? 0.5 : 1, look.lane === 'wet' ? DARK : MIXED);
+    case CITY.ring:
+      if (look.rings) {
+        // 고리 돌바닥: 가운데는 별 무늬, 세 고리마다 붉은 돌
+        const dx = gx - look.rings[0];
+        const dy = gy - look.rings[1];
+        const r = Math.hypot(dx, dy);
+        if (r < 1.9) {
+          const star = Math.abs(frac((Math.atan2(dy, dx) / (Math.PI * 2)) * 8) - 0.5) * 2;
+          return slab(0.5, 0.5, r < 0.35 || star > r / 1.9 ? APRICOT : PALE, r > 1.78 ? 0 : 1);
+        }
+        return round(dx, dy, 1, (ring) => ring * 5, (ring) => (ring % 3 === 0 ? APRICOT : PALE));
+      }
+      return slab(1, 0.5, PALE, 1);
     case CITY.plaza:
-      return slab(1, 0.5, snow ? COLD_PLAZA : PLAZA, 1);
+      return look.lane === 'wet' ? slab(1, 1, GREY) : slab(1, 0.5, PALE, 1);
+    case SCHOOL.bed:
+      return flowers(sub, 5, 1);
+    case SCHOOL.field:
+      return look.track ? track() : f.soil[at];
     case CITY.yard:
       if (sub === 1) {
         const row = frac(gy * 3);
         if (snow && n > 0.3) return snowed(n - 0.3);
         return row < 0.24 ? 0x4d3120 : row > 0.72 ? 0x87603f : 0x6b4630;
       }
-      return sub === 2 ? f.soil[at] : f.lawn[at];
+      return sub === 2 ? (look.lane === 'wet' ? f.track[at] : f.soil[at]) : f.lawn[at];
     case 0:
+      if (p.stone && !look.paved && f.stoneId[at]) return f.stone[at];
       if (p.near < 0.3) return p.near < 0.14 ? f.soil[at] : f.verge[at];
       return spare(p.foot, look);
     default:

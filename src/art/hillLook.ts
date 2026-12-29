@@ -1,3 +1,4 @@
+import type { CityKind } from './fieldCity';
 import { arts, artsway, downalley, downplaza, downtown, downwalk, homes, lanes, newtown, school, schoolback, schoolyard, towerhill, villas } from './cityLook';
 import { park } from './parkLook';
 import { river } from './riverLook';
@@ -103,6 +104,18 @@ export interface WaterPoint {
 
 /** 포장한 거리의 생김새(fieldStreet.ts, 값은 cityLook.ts의 빛깔표에서 온다) */
 export interface StreetLook {
+  /** 저마다 바닥이 있는 맵(fieldCity.ts). 적지 않으면 거리(fieldStreet.ts) */
+  kind?: CityKind;
+  /** 보도의 돌빛. 적지 않으면 붉은 벽돌(brick)이나 마을의 돌 */
+  pave?: 'pale' | 'grey' | 'apricot' | 'warm' | 'dark';
+  /** 골목 바닥: 닳은 조약돌, 젖은 돌. 적지 않으면 큰 판석 */
+  lane?: 'cobble' | 'wet';
+  /** 둥근 광장의 가운데(칸) */
+  rings?: readonly [number, number];
+  /** 맵 밖으로 나가는 길이 돌길이다: 반폭(칸). gate와 south를 적으면 북쪽의 x가 gate보다 작은 길과 y가 south보다 큰 길만 */
+  outside?: { half: number; gate?: number; south?: number };
+  /** 운동장에 트랙이 있다 */
+  track?: true;
   /** 보도가 붉은 벽돌인지 */
   brick: boolean;
   /** 빈 땅도 풀이 아니라 보도 돌인지 */

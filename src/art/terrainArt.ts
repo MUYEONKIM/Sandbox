@@ -1,3 +1,4 @@
+import { TOWN_TONES } from './townPalette';
 import type { StormWalls } from '../game/cliffWall';
 import { TILE_H, TILE_W } from '../config';
 import { MAX_LEVEL, STAIR_STEPS, TERRACE, type HillView, type HillViewCell } from '../game/terrain';
@@ -844,8 +845,11 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
     const length = before + after + 1;
     const far = !same(0, -1);
     const near = !same(0, 1);
-    const light = 1 + c.deck * LEVEL_LIGHT;
-    const made = look?.archBridge;
+    // 눈은 더 밝아지면 무늬가 뭉개진다.
+    const light = field && snow ? 1 : 1 + c.deck * LEVEL_LIGHT;
+    // 시작마을의 돌빛으로 칠하는 맵: 윗면은 바닥 무늬가 이어진다.
+    const grey = (snow ? TOWN_TONES.snowRocks : TOWN_TONES.rocks)[0];
+    const made = field && look?.archBridge && look.archBridge.garden === undefined ? { deck: grey, stone: [grey[4], grey[3], grey[5]], joint: grey[0], cap: grey[6], garden: undefined } : look?.archBridge;
     for (let col = 0; col < TILE_W; col++) {
       const sx = col - 15.5;
       const r0 = Math.floor(Math.abs(sx) / 2 + 0.5);
@@ -859,7 +863,7 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const v = ((row + 0.5) / 8 - sx / 16) / 2;
         const w = turnPoint(c.vx + u, c.vy + v, back, size);
         let rgb = over(w.x, w.y, p.x - left - 16 + col, p.y + row, back);
-        if (made && made.garden === undefined) {
+        if (made && made.garden === undefined && !field) {
           // 지은 다리의 윗면: 반 칸짜리 판석
           const fx = w.x * 2 - Math.floor(w.x * 2);
           const fy = w.y * 2 - Math.floor(w.y * 2);

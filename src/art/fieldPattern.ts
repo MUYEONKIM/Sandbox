@@ -12,7 +12,10 @@ const SIZE = FIELD_W * FIELD_H;
 const { mus, herbs, gravel, autumn, petals, rocks, snowRocks, powder, straw, trace, thaw } = TOWN_TONES;
 
 /** 바닥을 이 무늬로 칠하는 맵. 눈도 무늬에 들어 있어 서리나 눈 얼룩을 따로 얹지 않는다. */
-const FIELD_MAPS: ReadonlySet<string> = new Set(['farm', 'backhill', 'cityhomes', 'citydown']);
+const FIELD_MAPS: ReadonlySet<string> = new Set([
+  'farm', 'backhill', 'cityhomes', 'citydown', 'downshops', 'downplaza', 'downalley', 'citytower', 'cityriver', 'riverdock', 'riverbridge', 'citymarket', 'marketyard',
+  'fairgate', 'fairround', 'fairwheel', 'citygate', 'citypark', 'cityschool', 'schoolyard', 'schoolback', 'homealley', 'homevilla', 'cityarts', 'artsway',
+]);
 export const isField = (id: string) => FIELD_MAPS.has(id);
 
 export interface FieldPattern {

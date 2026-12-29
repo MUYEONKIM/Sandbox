@@ -10,7 +10,7 @@ import { hash2 } from './pixels';
  */
 export const GATE = { plaza: 1, road: 2, deck: 3, grass: 4, bed: 5, lane: 6 } as const;
 /** 찻길이 맵 밖으로 이어지는 줄(칸 y). 이 겉모습을 쓰는 맵의 찻길 자리와 같아야 한다 */
-const ROAD_ROWS: readonly [number, number] = [25, 28];
+export const ROAD_ROWS: readonly [number, number] = [25, 28];
 
 const shade = (c: number, f: number) =>
   (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);
@@ -97,6 +97,7 @@ function ground(p: LookPoint): number {
 export const gate: HillLook = {
   ground,
   straightRoads: true,
+  street: { brick: false, kind: 'gate' },
   bank: [0xcfc8b8, 0xbdb6a6, 0xa9a394],
   water: { shallow: 0x9ad0cf, mid: 0x5aa3b8, deep: 0x4f98b2, foam: 0xeef8f5, foamWide: 0.06 },
   cliff: {

@@ -12,15 +12,17 @@ import { hash2 } from './pixels';
 export const PARK = { tile: 1, deck: 3, sand: 4, bed: 5 } as const;
 
 /** 둥근 광장: 가운데 (칸 좌표)와 반지름 */
-const ROUNDS: readonly (readonly [number, number, number])[] = [
+export const ROUNDS: readonly (readonly [number, number, number])[] = [
   [32.5, 47.5, 5.4],
   [32.5, 39.5, 3.5],
 ];
 /** 두 광장과 남문, 다리를 잇는 곧은 길: 가운데 x와 반폭, y 범위 */
-const AXIS = { x: 32.5, half: 1.5, from: 34 };
+export const AXIS = { x: 32.5, half: 1.5, from: 34 };
 /** 맵의 pathHalf와 그 안에서 자갈을 까는 반폭 */
 const HALF = 1.5;
 const SEEN = 1.05;
+/** 길(LookPoint.path)에서 자갈이 시작되는 값 */
+export const PATH_SEEN = HALF - SEEN;
 
 const shade = (c: number, f: number) =>
   (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);
@@ -148,6 +150,7 @@ function ground(p: LookPoint): number {
 
 export const park: HillLook = {
   ground,
+  street: { brick: false, kind: 'park' },
   bank: [0xcfc8b8, 0xbdb6a6, 0xa9a394],
   archBridge: { deck: [0xe6e1d6, 0xdcd6c9, 0xeeeae1], stone: [0xd9d3c5, 0xcdc6b7, 0xe3ded2], joint: 0x8f8778, cap: 0xf6f3ec },
   water: { shallow: 0x9fdcd2, mid: 0x5fb0c8, deep: 0x3f86b6, foam: 0xeefaf6, foamWide: 0.07 },
