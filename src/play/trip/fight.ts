@@ -1122,15 +1122,20 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 쓴 점이 그 사람에게 날아가 사라진다. 판이 바뀌기 전에 부른다 */
   function spend(n: number, who: string) {
     if (!n) return;
+    // 자리를 먼저 다 읽고 나서 놓는다
     const to = mateBox(who);
-    const all = $$('.dot:not(.off)', energy);
-    all.slice(-n).forEach((el, i) => {
-      const at = boxOf(el);
-      const e = put(ink('dot', 0, '--c:var(--fire)'), at.x, at.y, at.h, at.h);
-      const by = `translate(${to.x - at.x}px, ${to.y - at.y}px)`;
-      fleeting(e, anim(e.firstElementChild, [{ transform: 'scale(1.5)' }, { transform: `translate(${(to.x - at.x) * 0.3}px, ${(to.y - at.y) * 0.3 - 26}px) scale(1.7)`, offset: 0.4 }, { transform: `${by} scale(.7)`, opacity: 1, offset: 0.92 }, { transform: `${by} scale(.3)`, opacity: 0 }], 380 + i * 60));
+    const from = $$('.dot:not(.off)', energy).slice(-n).map(boxOf);
+    const less = keep(`-${n}`, () => {
+      const b = boxOf($('b', energy));
+      return put(`${ink('splat', n)}<b class="num gold" style="font-size:30px">-${n}</b>`, b.x + b.w * 0.1, b.y - b.h * 0.06 - 34, 90, 90, n % 2 ? 6 : -4);
     });
-    pop($('b', energy), `-${n}`, 'gold', 30, 620, 34);
+    from.forEach((at, i) => {
+      const e = keep(`dot${i}`, () => put(ink('dot', 0, '--c:var(--fire)'), at.h / 2, at.h / 2, at.h, at.h));
+      const go = (k: number, up = 0) => `translate(${at.x - at.h / 2 + (to.x - at.x) * k}px, ${at.y - at.h / 2 + (to.y - at.y) * k - up}px)`;
+      e.style.transform = go(0);
+      anim(e, [{ transform: `${go(0)} scale(1.5)`, opacity: 1 }, { transform: `${go(0.3, 26)} scale(1.7)`, opacity: 1, offset: 0.4 }, { transform: `${go(1)} scale(.7)`, opacity: 1, offset: 0.92 }, { transform: `${go(1)} scale(.3)`, opacity: 0 }], 380 + i * 60);
+    });
+    blot(less, 620);
   }
   /** 얼굴 옆의 빛: 노린 적에게 이미 남긴 사람의 것은 어둡다 */
   function badges() {
@@ -1435,6 +1440,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const w = Math.max(back.clientWidth, back.clientHeight * 1.5);
       room.style.cssText = `width:${Math.ceil(w)}px;height:${Math.ceil(w / 1.5)}px`;
     }
+    restock();
     vfx?.size(app.clientWidth, app.clientHeight);
     const W = app.clientWidth;
     const all = app.clientHeight;
@@ -2046,12 +2052,19 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 누구의 차례인지 붓글씨 한 줄. 누르기를 막지 않고 스스로 치운다 */
   function turnSign(text: string, foe = false) {
-    const w = Math.min(app.clientWidth * 0.72, 430);
-    const e = put(`${ink('stroke', foe ? 3 : 1, `--c:${foe ? 'var(--clot)' : 'var(--ink)'}`)}<b class="turn-sign">${text}</b>`, app.clientWidth / 2, field.clientHeight * 0.5, w, w * 0.2, -2);
-    paint(e.firstElementChild!, 170, 0, foe);
-    stamp(e.lastElementChild!, 150, 50);
-    const a = e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.74 }, { opacity: 0 }], 640);
-    a.onfinish = a.oncancel = () => e.remove();
+    const e = keep(text, () => {
+      const w = Math.min(app.clientWidth * 0.72, 430);
+      return put(`<i class="stroke-in"><i>${ink('stroke', foe ? 3 : 1, `--c:${foe ? 'var(--clot)' : 'var(--ink)'}`)}</i></i><b class="turn-sign">${text}</b>`, app.clientWidth / 2, field.clientHeight * 0.5, w, w * 0.2, -2);
+    });
+    // 획은 바깥 창과 안의 그림을 서로 반대로 밀어 긋는다. 자르는 자리를 움직이는 것(paint)과 모습이 같고 다시 칠하지 않는다
+    const [out, word] = e.children;
+    const from = foe ? 100 : -100;
+    if (!calm.matches) {
+      anim(out, [{ transform: `translateX(${from}%)` }, { transform: 'none' }], 170);
+      anim(out.firstElementChild, [{ transform: `translateX(${-from}%)` }, { transform: 'none' }], 170);
+    }
+    stamp(word, 150, 50);
+    e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.74 }, { opacity: 0 }], 640);
   }
   /** 승리와 패배: 넓은 획 위에 글씨 한 번. 그대로 두고 창이 닫힌다 */
   async function verdict(won: boolean) {
@@ -2093,6 +2106,23 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const b = el.getBoundingClientRect();
     return { x: b.left + b.width / 2 - a.left, y: b.top + b.height / 2 - a.top, w: b.width, h: b.height };
   };
+  /** 차례마다, 기술마다 나오는 조각: 한 번 놓아 두고 움직일 때만 보인다(style.css의 .stock). 놓고 치울 때마다 배치와 칠이 다시 되지 않는다 */
+  const stock = new Map<string, HTMLElement>();
+  function keep(key: string, make: () => HTMLElement) {
+    let e = stock.get(key);
+    if (!e) {
+      e = make();
+      e.classList.add('stock');
+      stock.set(key, e);
+    }
+    for (const a of e.getAnimations({ subtree: true })) a.cancel();
+    return e;
+  }
+  /** 화면의 크기가 바뀌면 자리가 달라지니 버린다 */
+  function restock() {
+    for (const e of stock.values()) e.remove();
+    stock.clear();
+  }
   /** 잠깐 보이고 사라지는 조각을 화면 위에 놓는다 */
   function put(html: string, x: number, y: number, w: number, h: number, turn = 0) {
     const e = document.createElement('div');
@@ -2112,8 +2142,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     });
   }
   let pops = 0;
+  /** 얼룩이 번지고 숫자가 내려찍혔다가 떨어진다 */
+  function blot(e: HTMLElement, ms: number) {
+    anim(e.firstElementChild, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 0.88, offset: 0.16 }, { transform: 'none', opacity: 0.88, offset: 0.68 }, { transform: 'scale(1.1)', opacity: 0 }], ms);
+    return anim(e.lastElementChild, [{ transform: 'scale(2.5)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.17 }, { transform: 'translateY(-4px)', opacity: 1, offset: 0.68 }, { transform: 'translateY(24px)', opacity: 0 }], ms);
+  }
   /** 먹 얼룩 위로 내려찍히는 숫자. size는 글씨 크기 */
-  function pop(at: Element | null, text: string | number, cls = '', size = 44, ms = 620, up = 0) {
+  function pop(at: Element | null, text: string | number, cls = '', size = 44, ms = 620) {
     if (!at || hurry) return;
     const b = boxOf(at);
     const n = pops++;
@@ -2122,9 +2157,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const turn = [-9, 8, -4, 6, -7][n % 5];
     const word = cls.includes('word');
     const r = size * (word ? 1.9 : cls === 'white' ? 2.3 : 3);
-    const e = put(`${ink('splat', n)}<b class="num ${cls}" style="font-size:${size}px">${text}</b>`, b.x + (mate ? 0 : b.w * side), b.y + (mate ? -b.h * 0.12 : b.h * [-0.12, -0.02, 0.1, -0.16, 0.04][n % 5]) - up, r, r, turn);
-    anim(e.firstElementChild, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 0.88, offset: 0.16 }, { transform: 'none', opacity: 0.88, offset: 0.68 }, { transform: 'scale(1.1)', opacity: 0 }], ms);
-    fleeting(e, anim(e.lastElementChild, [{ transform: 'scale(2.5)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.17 }, { transform: 'translateY(-4px)', opacity: 1, offset: 0.68 }, { transform: 'translateY(24px)', opacity: 0 }], ms));
+    const e = put(`${ink('splat', n)}<b class="num ${cls}" style="font-size:${size}px">${text}</b>`, b.x + (mate ? 0 : b.w * side), b.y + (mate ? -b.h * 0.12 : b.h * [-0.12, -0.02, 0.1, -0.16, 0.04][n % 5]), r, r, turn);
+    fleeting(e, blot(e, ms));
   }
   /** 그 사람의 얼굴 위에 잠깐 찍히는 표식 */
   function brisk(who: string | undefined, g: string) {
