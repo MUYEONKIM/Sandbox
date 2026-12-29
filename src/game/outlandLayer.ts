@@ -4,7 +4,8 @@ import { type FarLit, outlandFog, outlandLit, outlandTownLit, type OutlandFrame,
 import { ensureFarLit, FAR_LIT_TEXTURE, farLitFrame } from '../art/farWindows';
 import { farmFog, paintFarmOutlandSteps } from '../art/farmOutland';
 import { generateMap } from './map';
-import { hillMap, hillSize, isHillMap, WIDE_MAPS, type HillMapId } from './hillMaps';
+import { TOUCH } from '../ui/touch';
+import { hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
 import { type FloorBaker, propArt, removeFloorTexture } from './interiorTurn';
 import { turnPoint } from '../iso';
 import type { StillThing } from '../art/stillSea';
@@ -19,6 +20,12 @@ const TOWN_LIT_TEXTURE = 'town-lit';
 const LIT_FADE_MS = 2500;
 /** 농장(2026-12-24, farmLand.ts): 맵 틀에서 카메라가 더 나가는 만큼(px). 바깥 들판이 보이게 다른 맵보다 넓다(제가 정한 것). */
 export const FARM_VIEW_PAD = { x: 160, y: 200 };
+
+/**
+ * 네 방향의 바닥을 다 두기에는 무거운 맵인지: 휴대폰의 놀이공원(한 방향 45 MiB)과 강변(39 MiB)은 지금 방향과 양옆 방향만 둔다.
+ * 다른 맵은 넷을 합쳐 142 MiB 아래라 모두 두고, 그래서 화면을 연달아 돌려도 기다리지 않는다.
+ */
+export const threeSided = (id: string) => TOUCH && (id === 'fairgate' || id === 'cityriver');
 
 /** 맵 바깥의 땅(outland.ts) 그림 한 장을 바닥 밑에 깐다. 방향마다 한 장이고, 맵을 떠나면 그 맵의 것을 모두 내린다(한 번에 지금 맵 하나의 것만 남음). */
 export class OutlandLayer {
@@ -140,9 +147,9 @@ export class OutlandLayer {
     const { width, height } = this.scene.textures.get(key).getSourceImage();
     // 화면 크기가 바뀌기 전에 구운 그림도 가운데가 같다.
     const now = frameOf();
-    // 큰 맵(WIDE_MAPS)은 마주 보는 방향을 두지 않는다(GameScene.applyWorkGround).
+    // 마주 보는 방향은 두지 않는 맵(threeSided, GameScene.applyWorkGround와 같음)
     const far = this.key(id, (r + 2) % 4);
-    if (WIDE_MAPS.has(id) && far !== this.image.texture.key) {
+    if (threeSided(id) && far !== this.image.texture.key) {
       this.lit.delete(far);
       this.townLit.delete(far);
       removeFloorTexture(this.scene.textures, far);

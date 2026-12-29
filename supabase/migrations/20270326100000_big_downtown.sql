@@ -131,7 +131,7 @@ update public.content_mate_places set maps=array['citydown'] where id='down';
 update public.content_mate_places set maps=array['citydown','down_arcade','down_photo','down_wear','down_depart','down_roof','down_clock','down_record'] where id='talk-down';
 delete from public.content_mate_maps where map in ('downshops','downplaza','downalley');
 insert into public.content_mate_maps (map,place,name,see) values
-  ('citydown','talk-down','번화가','시계탑, 전차, 백화점, 유리 지붕 상가, 분수 광장, 붉은 등 뒷골목'),
+  ('citydown','talk-down','번화가','시계탑, 전차, 백화점, 유리 지붕 상가, 분수 광장, 등불 뒷골목'),
   ('down_depart','talk-down','백화점','둥근 천창, 큰 계단, 진열대'),
   ('down_roof','talk-down','백화점 옥상','회전목마, 망원경, 온실, 시내 지붕'),
   ('down_clock','talk-down','시계탑 안','돌아가는 톱니, 큰 종, 문자판 창'),

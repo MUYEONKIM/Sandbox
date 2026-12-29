@@ -19,7 +19,7 @@
   - **맵 자료**: 공유 노트 `big-town-1230\tools\gen_down.py`가 맵, 그림 옮기기, `sprites.ts`의 `city/dt-*` 줄을 함께 만든다(손으로 고치지 않음). `preview.py`가 네 방향의 배치와 가림을 브라우저 없이 보여 주고, `roam.py`가 `cityRoamData.ts`의 `citydown`을 쓴다. 자리를 옮기면 셋을 차례로 돌린다.
   - **바닥**: 종류와 선로의 자리는 `art/downLook.ts`, 무늬는 `art/fieldCity.ts`의 `down`. 땅과 나무는 철이 바뀌어도 같다(`snowless`, `withFieldPlants`를 쓰지 않음).
   - **유리 지붕**: `city/dt-vault` 일곱 칸과 양 끝. `HillMap.glassRoof` 안에 들어서면 지붕이 함께 옅어진다(`covers.ts`의 `under`).
-  - **큰 맵**: `hillMaps.ts WIDE_MAPS`에 적은 맵은 바닥과 바깥 땅을 지금 방향과 양옆 방향만 두고(마주 보는 방향은 버림), 서 있는 동안 양옆을 미리 굽는다(`GameScene.warmSides`). 네 방향을 다 두면 그래픽 메모리가 넘치고, 두 방향만 두면 돌릴 때마다 1~2초를 기다린다. 들어가기 전에 그림을 나눠 올린다. 탈것처럼 방향마다 그림이 따로인 것은 돌기 전에 다 받는다(`FairRides.warm`, `turnFloorsReady`가 기다림).
+  - **큰 맵**: `hillMaps.ts WIDE_MAPS`에 적은 맵은 들어가기 전에 그림을 나눠 올리고 굽는 묶음을 짧게 끊는다. 바닥과 바깥 땅은 다른 맵처럼 네 방향을 모두 서 있는 동안 미리 굽는다. 넷을 합쳐 142 MiB를 넘는 맵만 `outlandLayer.ts`의 `threeSided`에 적어 지금 방향과 양옆 방향만 둔다(지금은 휴대폰의 놀이공원 하나. 한 방향 45 MiB). 거기서는 이어서 두 번 돌리면 1~2초를 기다린다. 탈것처럼 방향마다 그림이 따로인 것은 돌기 전에 다 받는다(`FairRides.warm`, `turnFloorsReady`가 기다림).
   - **옮겨 온 가게 셋**: `downSite.ts DOWN_SITE`가 거래소(`exchange`), 성형외과(`clinic`), 도박장(`casino`)의 문이 서는 곳(모두 `citydown`)과 나가는 맵(`downOutMap`)을 정한다. 방 이름, 방 안의 블록, 저장된 자리는 그대로다. 끄려면 `townPlan.ts`의 두 빈자리 꾸밈과 서버 `plains_decor_code`도 되돌린다. 세 곳에 들르는 주민은 시작마을 정류장의 서는 칸을 문으로 쓴다(`residentSchedule.ts BUS_STOP`).
   - **방 일곱**: `rooms/down.ts`. 옛 방 셋은 `tower.ts`의 방에 `OLD_ROOM_DRESS`(구역 바닥, 벽 장식, 소품)를 얹고(`roomDress.ts`), 새 방 넷(`down_arcade`, `down_photo`, `down_cafe`, `down_wear`)은 `DOWN_ROOMS`다. 앉는 소품은 `DOWN_SEATS`, 직원과 해 보는 자리는 `DOWN_SPOTS`. 거래소 10칸과 성형외과 8칸에 플레이어 블록이 있어 그 칸에 가구를 놓지 않는다.
   - 도시 지도의 작은 맵은 `CITY_SPOTS`에 소수 칸으로 놓는다. 먼 건물의 밤 창은 `farWindows.ts`가 읽어 둔 그림만 모은다.

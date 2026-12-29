@@ -458,7 +458,7 @@ export const HILL_MAPS = {
 export type HillMapId = keyof typeof HILL_MAPS;
 export const HILL_MAP_IDS = Object.keys(HILL_MAPS) as HillMapId[];
 
-/** 바닥 그림이 아주 큰 맵: 바닥은 지금과 바로 앞 방향 두 장만 남기고, 들어가기 전에 그림을 나눠 올리며, 굽는 묶음을 짧게 끊는다. */
+/** 아주 큰 맵: 들어가기 전에 그림을 나눠 올리고, 굽는 묶음을 짧게 끊는다. 바닥을 몇 방향 두는지는 outlandLayer.ts의 threeSided가 정한다. */
 export const WIDE_MAPS: ReadonlySet<string> = new Set(['fairgate', 'citydown', 'cityriver']);
 
 export function isHillMap(id: string): id is HillMapId {

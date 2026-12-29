@@ -422,7 +422,7 @@ import type { Adventure } from './adventure';
 import { AdventureBackdrop, backdropRegion, bitmapFlipWorks } from './adventureBackdrop';
 import { hasMapBackdrop, MapBackdrop, setBackdropFilter } from './mapBackdrop';
 import { outlandBrim } from './outland';
-import { FARM_VIEW_PAD, OutlandLayer } from './outlandLayer';
+import { FARM_VIEW_PAD, OutlandLayer, threeSided } from './outlandLayer';
 import { AdventureField } from './adventureField';
 import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
@@ -4867,7 +4867,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.blockChunks.hold(false);
     // 도는 동안 내려 둔 먼 건물의 창 불빛을 새 방향 자리에 다시 놓는다.
     this.outland.showLit();
-    if (WIDE_MAPS.has(this.mapId)) this.warmSides(this.mapId, viewTurn());
+    if (threeSided(this.mapId)) this.warmSides(this.mapId, viewTurn());
     // 낚시터: 회전 0으로 돌아왔으면 불투명 사본을 배경 그림이 비치는 -bd 바닥으로 바꿔 끼고(보이는 것은 같음), 도는 사이 다 구운 배경 B 바닥이 있으면 그것으로 바꾼다.
     if (hasBackdropFloor(this.mapId)) this.applyWorkGround(viewTurn());
     this.turnHold = { x: this.me.focus.x, y: this.me.focus.y, moved: false };
@@ -5147,7 +5147,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.outland.show(id, r);
   }
 
-  /** 큰 맵(WIDE_MAPS): 바닥 한 장이 커서 네 방향을 다 두지 않고, 서 있는 동안 양옆 방향만 미리 굽는다(누르고 1~2초 기다리지 않게). */
+  /** 네 방향을 다 두지 않는 맵(outlandLayer.ts threeSided): 서 있는 동안 양옆 방향만 미리 굽는다(누르고 1~2초 기다리지 않게). */
   private warmSides(id: MapId, r: number) {
     this.floorBaker.forget(floorKey(id, (r + 2) % 4));
     this.floorBaker.forget(this.outland.key(id, (r + 2) % 4));
@@ -5161,7 +5161,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
-    if (WIDE_MAPS.has(id)) this.warmSides(id, r);
+    if (threeSided(id)) this.warmSides(id, r);
     else if (id !== DEFAULT_MAP && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
@@ -5326,9 +5326,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const before = this.ground.texture.key;
     this.placeGround(key);
-    // 큰 맵(WIDE_MAPS)의 바닥은 지금 방향과 양옆 방향만 남긴다.
+    // 네 방향을 다 두기에는 무거운 맵이면 지금 방향과 양옆 방향만 남긴다.
     const far = workGroundKey(id, (r + 2) % 4);
-    if (WIDE_MAPS.has(id) && far !== before) removeFloorTexture(this.textures, far);
+    if (threeSided(id) && far !== before) removeFloorTexture(this.textures, far);
     // 그림을 읽기 전 바닥은 더 쓰지 않는다(swapGround와 같음).
     if (key === backdrop) removeFloorTexture(this.textures, workGroundKey(id, 0));
     // 배경 그림은 회전 0에서 본 한 장이다: 회전 0이거나 배경 B 바닥일 때만 보인다.
@@ -6797,12 +6797,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const g = this.groundAtPoint(wx, wy);
       if (this.eventRoom.tap({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, wx, wy)) return;
     }
-    // 문 앞에 펫이 서 있어도 문이 눌린다(마우스로 누를 때와 같은 차례). 야영지의 돌문 안쪽도 같다.
-    if (!this.walkDoors.some((d) => d.contains(wx, wy)) && !this.plays.onGate(wx, wy) && this.clickPet(wx, wy)) return;
-    if (this.clickFriend(wx, wy)) return;
-    if (this.tapRoomSwitch(wx, wy)) return;
     const g = this.groundAtPoint(wx, wy);
     const goal = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
+    // 문이나 길 끝에 펫이 서 있어도 나가는 쪽이 먼저 눌린다. 야영지의 돌문 안쪽도 같다.
+    const leaves = this.walkDoors.some((d) => d.contains(wx, wy)) || this.plays.onGate(wx, wy) || this.world.portalAt(goal.x, goal.y) !== undefined;
+    if (!leaves && this.clickPet(wx, wy)) return;
+    if (this.clickFriend(wx, wy)) return;
+    if (this.tapRoomSwitch(wx, wy)) return;
     this.advPending = null;
     // 메모장을 들고 내 칸을 누르면 메모를 쓴다.
     if (this.inventory.memoSelected && goal.x === this.me.tile.x && goal.y === this.me.tile.y) {
