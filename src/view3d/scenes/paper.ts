@@ -62,7 +62,7 @@ export function paper(kit: Kit) {
     act.add(back);
     const roof = new Mesh(new PlaneGeometry(34, 5.4), new MeshBasicMaterial({ color: [0x27335f, 0x21152e, 0x0e1030][i] }));
     roof.rotation.x = Math.PI / 2;
-    roof.position.set(0, 7.96, -2.21);
+    roof.position.set(0, 7.96, -2.77);
     act.add(roof);
   }
   const hills = prop(field, 'castle', 1.2, 0.93, -3.45, 9.3, 4.19);
@@ -253,7 +253,7 @@ export function paper(kit: Kit) {
       u = t % 240;
     const curtain = Math.min(1, Math.max(0, 1 - u / 4, (u - 176) / 4));
     if (active !== act || (prev < 180 && u >= 180)) {
-      sound.overlay(u >= 180 ? 'quiet' : music[act],.7,.36);
+      sound.overlay(u >= 180 ? 'quiet' : music[act], 0.7, 0.36);
       active = act;
     }
     if (prev >= 0 && prev < 169 && u >= 169) fx(true);
