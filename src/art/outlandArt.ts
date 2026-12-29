@@ -128,6 +128,8 @@ interface Kit {
   field?: FieldPattern | null;
   /** 맵 바닥 그림의 왼쪽 끝까지(월드 px): 무늬가 맵 가장자리에서 이어진다. */
   shift: number;
+  /** 들판 무늬 맵의 바깥 길이 흙길이다(outland.ts dirtRoad) */
+  dirtRoad?: boolean;
   /** 보기를 월드로 되돌리는 회전 수와 맵 한 변 */
   back: number;
   size: number;
@@ -330,7 +332,7 @@ function richTop(kit: Kit, cell: TopCell, hasRoad: boolean, hasRiver: boolean) {
       const f = kit.field;
       // 큰길은 맵 안과 같은 자연석이 이어지고, 가장자리는 밟은 흙이다.
       if (water < 0.4 + rag * 0.3) c = water < 0.14 ? mul(f.soil[at], 0.8) : f.verge[at];
-      else if (path < pathHalf + rag * 0.4) c = path < pathHalf * 0.8 && f.stoneId[at] ? f.stone[at] : f.soil[at];
+      else if (path < pathHalf + rag * 0.4) c = !kit.dirtRoad && path < pathHalf * 0.8 && f.stoneId[at] ? f.stone[at] : f.soil[at];
       else c = base < 0.24 || shady || path < pathHalf + 0.35 + rag * 0.5 ? f.verge[at] : f.lawn[at];
     } else if (water < 0.34) c = h > 0.9 ? PEBBLES[Math.floor(h * 997) % 3] : mul(dirt, water < 0.12 ? 0.82 : 0.94);
     else if (path < pathHalf) c = kit.deep ? (path > pathHalf - 0.14 ? 0x929bab : TRODDEN[Math.floor(h * 2.99)]) : path > pathHalf - 0.14 && h > 0.4 ? (snow ? 0x9d8f80 : 0x8a6a40) : dirt;
@@ -1490,6 +1492,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     shift: size * 16,
     back: (4 - r) % 4,
     size,
+    dirtRoad: out.dirtRoad,
     look,
     tint: look?.water ?? { shallow: SHALLOW, mid: MID, deep: DEEP, foam: 0xbfe0ea, foamWide: 0.07 },
     pathHalf: data.pathHalf,
@@ -1644,7 +1647,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           // 0단 칸 뒤의 넓은 물은 같은 높이라 누르지 않는다.
           const flat = view.floorTop(c) <= 0;
           // 맵의 물이 같은 높이의 바깥 강으로 이어지는 자리도 마찬가지다.
-          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || (out.thicket && levels[n] === c.level);
+          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || ((out.thicket || out.dirtRoad) && levels[n] === c.level);
           lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !same(l), b >= 0 && !land[b] && !same(b));
           // 맵의 물 윗면은 4픽셀 낮아 뒤쪽 네 줄이 빈다. 이어지는 바깥 강의 물빛으로 채운다.
           if (out.bank && c.water && flat) {
@@ -1685,7 +1688,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         const b = cellAt(vx, vy - 1);
         const heightOf = (n: number) => {
           if (n < 0 || !land[n]) return n < 0 ? level : levels[n];
-          return out.thicket ? hill.levelAt((n % span) - OUT_PAD, Math.floor(n / span) - OUT_PAD) : 0;
+          return out.thicket || out.dirtRoad ? hill.levelAt((n % span) - OUT_PAD, Math.floor(n / span) - OUT_PAD) : 0;
         };
         const riseA = heightOf(a) - level;
         const riseB = heightOf(b) - level;

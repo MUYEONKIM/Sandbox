@@ -2,6 +2,7 @@ import { PLAINS_SIZE } from '../config';
 import type { HillExit, HillMapId } from './hillMaps';
 import { exitCells, hillMap } from './hillMaps';
 import type { MapId, Portal } from './maps';
+import { ranchOpen } from './ranchGate';
 import { PLAIN_FLAG } from './plainMaps';
 
 /**
@@ -17,9 +18,10 @@ export interface LinkEnd extends HillExit {
  * 아무나 지나지 못하는 이음의 이름. 짝의 셋째 자리에 적는다. 닫혀 있으면 길 끝에 포탈도 이름표도 없다(길과 표지 그림은 그대로 서 있다).
  * 여는 것은 서버가 준 갈 수 있는 지역(PlainMe.open)이다. 여정을 받을 때마다 plainTrip.ts가 setGates로 알리고, 받기 전에는 닫혀 있다.
  */
-export type LinkGate = 'marsh' | 'forest' | 'cliff';
+export type LinkGate = 'marsh' | 'forest' | 'cliff' | 'ranch';
 const opened = new Set<string>();
-export const gateOpen = (gate: LinkGate): boolean => opened.has(gate);
+/** 목장은 여정이 아니라 목장 스위치가 연다(ranchGate.ts). */
+export const gateOpen = (gate: LinkGate): boolean => (gate === 'ranch' ? ranchOpen() : opened.has(gate));
 /** 열린 이음을 통째로 바꾼다. 달라졌으면 true */
 export function setGates(open: readonly string[]): boolean {
   if (open.length === opened.size && open.every((id) => opened.has(id))) return false;
@@ -132,6 +134,16 @@ export const TOWN_LINKS: readonly (readonly [TownEnd, LinkEnd])[] = [
   [{ map: 'plains', side: 'west', from: 39, width: 2 }, { map: 'cityhomes', side: 'east', from: 29, width: 2 }],
 ];
 
+/** 농장(46 × 46칸 옛 방식 맵)의 길 끝. 시작마을처럼 네모라 그 줄의 끝 칸이다. */
+export interface FarmEnd extends HillExit {
+  map: 'farm';
+}
+
+/** 농장 동쪽 풀밭 띠의 빈 두 줄에서 목장 서쪽 문으로(2026-12-29). 목장이 닫혀 있으면 길도 표지도 없다. */
+export const FARM_LINKS: readonly (readonly [FarmEnd, LinkEnd, { gate: LinkGate }])[] = [
+  [{ map: 'farm', side: 'east', from: 6, width: 2 }, { map: 'ranch', side: 'west', from: 17, width: 2 }, { gate: 'ranch' }],
+];
+
 /** 개발 서버에서 길 이음을 시험할 때 쓰는 짝(주소에 ?townlink=<맵>,<변>,<첫 칸>). 배포판에서는 늘 빈 배열이다. */
 function trialLinks(): readonly (readonly [TownEnd, LinkEnd])[] {
   if (!import.meta.env.DEV || typeof location === 'undefined') return [];
@@ -142,8 +154,10 @@ function trialLinks(): readonly (readonly [TownEnd, LinkEnd])[] {
 /** 시작마을의 길 끝 짝(시험용 짝 포함). 도시 지도(cityAtlas.ts)도 이것으로 길을 잇는다. */
 export const TOWN_ENDS = [...TOWN_LINKS, ...trialLinks()];
 
+const FARM_SIZE = 46;
 /** 길 끝의 가장자리 칸들과 맵 안쪽 방향. 시작마을은 네모라 그 줄의 끝 칸이다. */
-function endCells(end: LinkEnd | TownEnd) {
+function endCells(end: LinkEnd | TownEnd | FarmEnd) {
+  if (end.map === 'farm') return exitCells({ rows: Array.from({ length: FARM_SIZE }, () => '.'.repeat(FARM_SIZE)) }, end);
   if (end.map !== 'plains') return exitCells(hillMap(end.map), end);
   // 글자 지도 대신 64 × 64칸이 모두 땅인 틀로 같은 셈을 한다.
   return exitCells({ rows: Array.from({ length: PLAINS_SIZE }, () => '.'.repeat(PLAINS_SIZE)) }, end);
@@ -153,7 +167,7 @@ function endCells(end: LinkEnd | TownEnd) {
 const ONE_WAY: readonly (LinkEnd & { to: MapId; arrive: { x: number; y: number } })[] = [{ map: 'duskfield', side: 'west', from: 11, width: 4, to: 'plains', arrive: PLAIN_FLAG }];
 
 /** 이 맵의 길 끝 칸마다 상대 맵으로 넘어가는 포탈. 빛기둥은 길 폭의 가운데 칸 하나에만 선다(Portal.light). */
-export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | TownEnd, LinkEnd, { gate: LinkGate }?])[] = [...MAP_LINKS, ...TOWN_ENDS]): Portal[] {
+export function edgePortals(id: MapId, links: readonly (readonly [LinkEnd | TownEnd | FarmEnd, LinkEnd, { gate: LinkGate }?])[] = [...MAP_LINKS, ...TOWN_ENDS, ...FARM_LINKS]): Portal[] {
   const portals: Portal[] = [];
   for (const [a, b, lock] of links) {
     if (lock && !gateOpen(lock.gate)) continue;

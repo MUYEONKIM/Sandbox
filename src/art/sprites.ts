@@ -4325,6 +4325,47 @@ const NAMES = [
   'ruin/y-petals',
   'ruin/y-sapling',
   'ruin/y-star',
+  // 목장의 건물과 축사 안 가구(2026-12-29, ChatGPT 그림). 목장이나 축사에 들어갈 때만 읽는다(skipped).
+  'ranch/place/bales',
+  'ranch/place/bales-x',
+  'ranch/place/barn',
+  'ranch/place/barn-back',
+  'ranch/place/barn-x',
+  'ranch/place/barn-x-back',
+  'ranch/place/barrow',
+  'ranch/place/barrow-x',
+  'ranch/place/bench',
+  'ranch/place/bench-x',
+  'ranch/place/bin',
+  'ranch/place/bin-x',
+  'ranch/place/blocked',
+  'ranch/place/blocked-x',
+  'ranch/place/coop',
+  'ranch/place/coop-back',
+  'ranch/place/coop-x',
+  'ranch/place/coop-x-back',
+  'ranch/place/crates',
+  'ranch/place/crates-x',
+  'ranch/place/gate',
+  'ranch/place/gate-x',
+  'ranch/place/hayrack',
+  'ranch/place/hayrack-x',
+  'ranch/place/keeper',
+  'ranch/place/keeper-back',
+  'ranch/place/keeper-x',
+  'ranch/place/keeper-x-back',
+  'ranch/place/loft',
+  'ranch/place/loft-x',
+  'ranch/place/milkshelf',
+  'ranch/place/milkshelf-x',
+  'ranch/place/post',
+  'ranch/place/rocks',
+  'ranch/place/rocks-x',
+  'ranch/place/roost',
+  'ranch/place/roost-x',
+  'ranch/place/sign',
+  'ranch/place/stall',
+  'ranch/place/stall-x',
 ] as const;
 
 export type SpriteName = (typeof NAMES)[number] | FieldSprite;
@@ -4432,7 +4473,7 @@ function skipped(name: string) {
   // 시작마을 가게 안 소품(2026-12-25, shoproom/)은 그 가게에 들어갈 때 읽는다(game/shopRooms.ts shopRoomSprites).
   if (name.startsWith('shoproom/')) return true;
   // 자료로 더하는 건물과 건물 안 소품(2026-12-24, city/): 그 맵에 들어갈 때만 읽는다(hillMaps.ts hillSprites, cityRooms.ts roomSprites).
-  if (name.startsWith('city/')) return true;
+  if (name.startsWith('city/') || name.startsWith('ranch/')) return true;
   // 시작마을 B2 소품(town/): 크리스마스 동안은 -snow 짝이 있는 것의 평소 판을, 평소에는 -snow 판을 읽지 않는다.
   if (name.startsWith('town/')) return name.endsWith('-snow') ? !XMAS : XMAS && TOWN_SNOW.has(`${name}-snow`);
   // 마을 바닥과 개울은 fieldJob이 들어간 방향만 받는다.
@@ -4564,8 +4605,8 @@ export function groundPoint(name: SpriteName) {
     // 시작마을 B2 소품(town/, 2026-12-12)도 같다: 작은 소품은 받침 가운데가 칸 가운데에 오게 아래에 빈 줄을 두었다(make_town_props.py).
     const base = name.replace(/^field\//, '');
     const image =
-      base.startsWith('campfire/') || base.startsWith('camp/') || base.startsWith('xmas/') || base.startsWith('town/') || base.startsWith('land/') || base.startsWith('ruin/') || base.startsWith('kroom/') || base.startsWith('shoproom/') || base.startsWith('city/') ? sprite(name) : null;
-    point = image ? { x: image.width / 2, y: image.height - (base.startsWith('ruin/') || base.startsWith('city/pk-') || base.startsWith('city/sc-') || base.startsWith('city/ln-') || base.startsWith('city/ar-') ? 9 : 1) } : findGroundPoint(name);
+      base.startsWith('campfire/') || base.startsWith('camp/') || base.startsWith('xmas/') || base.startsWith('town/') || base.startsWith('land/') || base.startsWith('ruin/') || base.startsWith('kroom/') || base.startsWith('shoproom/') || base.startsWith('city/') || base.startsWith('ranch/') ? sprite(name) : null;
+    point = image ? { x: image.width / 2, y: image.height - (base.startsWith('ruin/') || base === 'ranch/place/sign' || base === 'ranch/place/post' || base.startsWith('city/pk-') || base.startsWith('city/sc-') || base.startsWith('city/ln-') || base.startsWith('city/ar-') ? 9 : 1) } : findGroundPoint(name);
     groundPoints.set(name, point);
   }
   return point;

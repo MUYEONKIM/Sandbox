@@ -1,5 +1,6 @@
 import { fieldPlant } from './fieldLeaves';
-import { FARM_WINDOWS, FARM_BRIDGE, FARM_FOG, FARM_FOG_SNOW, FARM_KNOLL, FARM_MAX_LEVEL, FARM_MILL, FARM_PAD, FARM_POND, FARM_ROADS, FARM_SAILS, FARM_SITES, FARM_SPAN, FARM_STEP, FARM_WOODS, siteView, Zone, type FarmSite } from '../game/farmLand';
+import { ranchOpen } from '../game/ranchGate';
+import { FARM_RANCH_GATE, FARM_RANCH_LAMPS, FARM_WINDOWS, FARM_BRIDGE, FARM_FOG, FARM_FOG_SNOW, FARM_KNOLL, FARM_MAX_LEVEL, FARM_MILL, FARM_PAD, FARM_POND, FARM_ROADS, FARM_SAILS, FARM_SITES, FARM_SPAN, FARM_STEP, FARM_WOODS, siteView, Zone, type FarmSite } from '../game/farmLand';
 import { ORIGIN_X, ORIGIN_Y, turnPoint, viewTurn } from '../iso';
 import { farmBeyondSteps, type FarmBeyond } from './farmLook';
 import { hash2 } from './pixels';
@@ -135,7 +136,7 @@ interface Thing {
 /** 틀 밖으로 나간 거리 가운데 큰 쪽(칸): 이 값 × 16px까지는 서 있어도 맵에 걸리지 않는다. */
 const clear = (x: number, y: number) => Math.max(x < 0 ? -x : x > FARM_SPAN ? x - FARM_SPAN : 0, y < 0 ? -y : y > FARM_SPAN ? y - FARM_SPAN : 0);
 
-const nearSite = (x: number, y: number, pad: number) => [...FARM_SITES, FARM_BRIDGE].some((s) => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.d + pad);
+const nearSite = (x: number, y: number, pad: number) => [...FARM_SITES, FARM_BRIDGE, ...(ranchOpen() ? [FARM_RANCH_GATE] : [])].some((s) => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.d + pad);
 
 let planned: Thing[] | null = null;
 
@@ -224,6 +225,7 @@ function planThings(land: FarmBeyond): Thing[] {
     [W.boat, FARM_POND.x - 1.6, FARM_POND.y + 1.4],
     [W.lamp, 54.6, 20.2],
   ];
+  if (ranchOpen()) for (const [x, y] of FARM_RANCH_LAMPS) out.push({ name: W.lamp, x, y, flip: false });
   for (const [name, x, y] of hand) if (fits(name, x, y)) out.push({ name, x, y, flip: false });
   return (planned = out);
 }
@@ -361,6 +363,7 @@ export function* paintFarmOutlandSteps(r: number, frame: FarmFrame, snow: boolea
     draws.push(d);
   }
   draws.push(site(FARM_BRIDGE, r % 2 ? '-x' : ''));
+  if (ranchOpen()) draws.push(site(FARM_RANCH_GATE, r % 2 ? '' : '-x'));
   draws.sort((a, b) => a.depth - b.depth);
   yield;
   t0 = performance.now();
@@ -454,7 +457,7 @@ const WINDOW_HEAD = 18;
  */
 export function farmSiteGlows(): { sprite: string; x: number; y: number; at: () => { x: number; y: number } | null }[] {
   const out: { sprite: string; x: number; y: number; at: () => { x: number; y: number } | null }[] = [];
-  for (const st of FARM_SITES) {
+  for (const st of ranchOpen() ? [...FARM_SITES, FARM_RANCH_GATE] : FARM_SITES) {
     for (let k = 0; k < 2; k++) {
       out.push({
         sprite: 'fm-window',
@@ -462,7 +465,7 @@ export function farmSiteGlows(): { sprite: string; x: number; y: number; at: () 
         y: st.y,
         at: () => {
           const r = viewTurn();
-          const name = viewArt(st.sprite, siteView(st, r).tail);
+          const name = viewArt(st.sprite, st === FARM_RANCH_GATE ? (r % 2 ? '' : '-x') : siteView(st, r).tail);
           const spot = FARM_WINDOWS[name]?.[k];
           if (!spot) return null;
           const a = turnPoint(st.x, st.y, r, FARM_SPAN);

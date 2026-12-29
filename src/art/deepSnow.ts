@@ -10,6 +10,17 @@ import { hash2 } from './pixels';
 const SNOW = [0xb4c5da, 0xcddaea, 0xe2ebf5, 0xf3f8fd, 0xffffff];
 /** 지붕을 통째로 덮는 집 그림: 지붕 안의 한 점. 여기서 이어진 이엉 빛깔을 모두 눈으로 바꾼다(들보에서 멈춰 벽과 박공은 그대로). */
 const ROOFS: Record<string, readonly [number, number]> = { cabin: [40, 40], 'cabin-x': [88, 40], 'cabin-back': [40, 40], 'cabin-x-back': [88, 40] };
+/** 지붕 면(art px 다각형)에 두껍게 쌓이는 집 그림(2026-12-29 목장). 처마 쪽은 군데군데 지붕이 비친다. '-x'는 거울이고 skip은 굴뚝과 탑이 선 네모 자리다. */
+const BARN_ROOF = { face: [[50, 19], [160, 58], [148, 61], [138, 74], [126, 90], [120, 106], [112, 134], [1, 96], [10, 72], [17, 54], [31, 34]], skip: [75, 0, 110, 45] } as const;
+const KEEPER_ROOF = { face: [[37, 6], [72, 18], [88, 34], [90, 38], [82, 52], [70, 72], [1, 50], [9, 32], [24, 20]], skip: [70, 0, 92, 34] } as const;
+const SNOW_ROOFS: Record<string, { face: readonly (readonly [number, number])[]; skip?: readonly [number, number, number, number] }> = {
+  barn: BARN_ROOF,
+  'barn-back': BARN_ROOF,
+  keeper: KEEPER_ROOF,
+  'keeper-back': KEEPER_ROOF,
+  coop: { face: [[82, 1], [115, 28], [73, 48], [46, 18]] },
+  'coop-back': { face: [[56, 1], [91, 28], [49, 48], [22, 18]] },
+};
 /** 잎에 눈이 얹히는 그림의 이름 */
 const LEAFY = /fir|pine|oak|tree|bush/;
 
@@ -85,6 +96,38 @@ export function deepSnowArt(source: CanvasImageSource, width: number, height: nu
         if ([-2, -1, 1, 2].filter((i) => at(x + i, y) - at(x + i, y - 1) > 14).length < 2) continue;
         put(x, y, 4);
         if (solid(x, y + 1)) put(x, y + 1, 2);
+      }
+    }
+  }
+
+  const place = name.startsWith('ranch/place/') ? name.slice(12) : '';
+  const cover = SNOW_ROOFS[place.replace('-x', '')];
+  if (cover) {
+    const { face, skip } = cover;
+    const mirror = place.includes('-x');
+    const inside = (x: number, y: number) => {
+      let on = false;
+      for (let i = 0, j = face.length - 1; i < face.length; j = i++) {
+        const [ax, ay] = face[i];
+        const [bx, by] = face[j];
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) on = !on;
+      }
+      return on;
+    };
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const px = mirror ? width - 1 - x : x;
+        const i = (y * width + x) * 4;
+        if (from[i + 3] < 129 || !inside(px, y)) continue;
+        // 탑과 굴뚝 자리에서는 지붕 빛깔(붉은 기와, 짚)만 덮는다.
+        if (skip && px >= skip[0] && px <= skip[2] && y < skip[3] && (y < skip[3] * 0.5 || !(from[i] > from[i + 1] * 1.18 && from[i] - from[i + 2] > 44))) continue;
+        // 처마까지 남은 길이: 가까울수록 듬성듬성하다.
+        let eave = 0;
+        while (eave < 14 && inside(px, y + eave)) eave += 2;
+        const clump = hash2(px >> 3, (y - (px >> 1)) >> 2) * 0.6 + hash2(px >> 1, y >> 1) * 0.4;
+        if (eave < 12 && clump > 0.42 + eave * 0.035) continue;
+        const l = light(i);
+        put(x, y, l < 60 ? 1 : l < 92 ? 2 : hash2(px >> 2, y >> 1) > 0.8 ? 2 : 3, l < 60 ? 0.7 : 0.95);
       }
     }
   }

@@ -373,6 +373,9 @@ import { farmGlows, farmSprites } from './farmLand';
 import { isField } from '../art/fieldPattern';
 import { prepareField } from '../art/fieldReady';
 import { farmFenceSheet, FarmSails } from './farmView';
+import { barnNo } from './ranchGate';
+import { RANCH_MILL, RanchSails } from './ranchView';
+import { readRanch } from '../net/ranchPlace';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName, LIGHT_BLOCKS } from '../art/glow';
@@ -1670,6 +1673,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 농장 바깥 언덕의 풍차 날개(2026-12-24, farmView.ts). 농장에 있을 때만 있다. */
   private ranch: Ranch | null = null;
   private farmSails: FarmSails | null = null;
+  private ranchSails: RanchSails | null = null;
   /** 바닥 그림을 놓을 월드 자리와 배율(배경 위 바닥: 칠한 곳만 잘라 배경 그림 격자에 놓음). 없으면 worldRect 왼쪽 위, 1배 */
   private groundOffsets = new Map<string, { x: number; y: number; scale: number }>();
   /** 배경 위 바닥(낚시터) 굽기: 여러 프레임에 나눠 하고(update), 다 구우면 ImageBitmap으로 바꿔 다음 프레임에 올려 바꿔 낀다. upload: 올릴 그림(바꾸는 중이면 null) */
@@ -3169,6 +3173,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (id === 'farm') this.showFences();
     if (id === 'farm') this.farmSails = new FarmSails(this, DEPTH_GROUND - 0.5);
+    if (id === 'ranch') {
+      this.ranchSails = new RanchSails(this, this.world.map.size, this.world.groundLift(RANCH_MILL.x, RANCH_MILL.y));
+      this.viewRelayout.push(() => this.ranchSails?.relayout());
+    }
     if (id === DEFAULT_MAP) {
       this.showTownFurniture();
       this.showBorders();
@@ -5795,6 +5803,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.farm = null;
     this.farmSails?.destroy();
     this.farmSails = null;
+    this.ranchSails?.destroy();
+    this.ranchSails = null;
     this.advField?.destroy();
     this.advField = null;
     this.groundUi.setHint(null);
@@ -5825,6 +5835,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.updateVision();
     this.bullets.update(delta);
     this.monsters?.update(delta);
+    this.ranchSails?.update(time, !this.turnMotion.busy);
     this.farmSails?.update(time, !this.turnMotion.busy && this.outland.showing === this.outland.key('farm', viewTurn()), viewTurn());
     if (this.farm) {
       this.farm.update(time);
@@ -7376,6 +7387,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.session.refreshPresence();
   }
 
+  /** 목장이나 축사의 서버 값이 바뀌었다(축사를 받았거나 넓혔다): 지금 그 맵이면 선 자리에서 다시 그린다. */
+  ranchChanged() {
+    if (this.traveling || (this.mapId !== 'ranch' && !barnNo(this.mapId))) return;
+    this.travel(this.mapId, undefined, this.me.tile, false);
+  }
+
   /** 자료로 더한 건물의 엘리베이터 칸(cityRooms.ts lift): 그 엘리베이터가 서는 층 이름만 뜨고 고르면 그 층 엘리베이터 앞에 선다. */
   private openLift() {
     const stops = liftStops(this.mapId);
@@ -7417,8 +7434,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (onFoot && canTurn(to)) saveTurn(to, viewTurn());
     this.bakeAhead(to);
     // 자료로 더한 방의 소품 그림(city/)은 처음에 읽지 않으므로 어두워지는 동안 읽는다(cityRooms.ts roomSprites).
+    // 축사는 넓힌 정도에 따라 안이 다르므로 어두워지는 동안 크기를 먼저 받는다(오래 걸리면 알고 있는 크기로 들어간다).
+    const barn = barnNo(to);
+    const sized = barn ? Promise.race([readRanch(barn).catch(() => false), new Promise((done) => setTimeout(done, 1500))]) : null;
     const roomArt = [...roomSprites(to).flatMap(spriteViews), ...dressSprites(to).flatMap(spriteViews), ...(isCityRoom(to) ? hillNpcSprites(to) : [])].filter((name) => !hasSprite(name));
-    const roomReady = roomArt.length ? ensureSprites(roomArt) : null;
+    const roomReady = sized ? sized.then(() => ensureSprites(roomSprites(to).flatMap(spriteViews))) : roomArt.length ? ensureSprites(roomArt) : null;
     const arrive = () => {
       if (riding) sound.play('elevator');
       const tile = arrival ?? arrivalFor(to, this.mapId);
@@ -12808,7 +12828,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private snowyTexture(key: string, rule: boolean, map = this.mapId): string | null {
     if (key.startsWith('field/')) return null;
     // 대표 장소와 유적(land/, ruin/)은 어두운 돌이라 얇은 눈 테두리는 보이지 않아 어느 맵에서나 두껍게 얹는다.
-    if (DEEP_SNOW_MAPS.has(map) || /^(land|ruin)\//.test(key) || (map === DEFAULT_MAP && isTownDeepSnow(key))) return this.deepSnowTexture(key);
+    if (DEEP_SNOW_MAPS.has(map) || /^(land|ruin|ranch)\//.test(key) || (map === DEFAULT_MAP && isTownDeepSnow(key))) return this.deepSnowTexture(key);
     if ((XMAS_SNOWY as readonly string[]).includes(key)) {
       const snowy = `${key}@snow`;
       if (!this.textures.exists(snowy)) {

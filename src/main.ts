@@ -1,3 +1,4 @@
+import { firstRanch } from './net/ranchPlace';
 import { loadDotFonts } from './ui/dotFont';
 import Phaser from 'phaser';
 import { ensureSprites, kitchenRoomSprites, spriteViews, loadSprites } from './art/sprites';
@@ -921,7 +922,8 @@ async function main() {
       loadForge(),
       // 늘 눈이 깊은 맵에서 새로고침했으면 처음에 읽지 않는 눈 그림도 맵을 올리기 전에 읽는다.
       profile.map === 'mine' ? resumeMine() : undefined,
-      loadSprites().then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
+      // 목장이 열렸는지와 축사 크기는 맵을 처음 그리기 전에 안다(ranchGate.ts). 못 받으면 닫힌 채로 둔다.
+      Promise.all([loadSprites(), firstRanch(profile.map)]).then(() => (isHillMap(profile.map) ? ensureSprites([...hillSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : profile.map === 'farm' ? ensureSprites(farmSprites().flatMap(spriteViews)) : profile.map === 'kitchen' ? ensureSprites(kitchenRoomSprites()) : shopRoomSprites(profile.map).length ? ensureSprites(shopRoomSprites(profile.map).flatMap(spriteViews)) : isCityRoom(profile.map) ? ensureSprites([...roomSprites(profile.map).flatMap(spriteViews), ...hillNpcSprites(profile.map)]) : dressSprites(profile.map).length ? ensureSprites(dressSprites(profile.map).flatMap(spriteViews)) : undefined)),
       // 사람 그림 틀(2026-12-06 캐릭터 도트 꾸미기 2단계, body.png·body.json)과 그 뒤 내 꾸밈(3단계, 못 읽으면 localStorage에 남은 것)
       loadLookBody().then(() => loadMyLook(myId).catch(() => undefined)),
       // 모험 맵에서 새로고침했으면 맵 자료를 먼저 읽는다(맵을 올리기 전에 있어야 함). 못 읽으면 GameScene이 시작마을로 보낸다.
