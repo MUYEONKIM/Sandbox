@@ -1,14 +1,16 @@
-import { Vector3 as V, type ShaderMaterial } from 'three';
+import { LinearFilter, PlaneGeometry, Vector3 as V, type ShaderMaterial } from 'three';
 import { teal, red, gold, iron, tau } from '../kit/model';
 import { chassis, onboard, canopy, platform } from './midway';
 import { loadParts, paintwork } from './paintwork';
 import type { Kit } from '../viewer';
-export const load=loadParts('swing');
+export const load=loadParts('swing','fittings');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat,spin}=chassis(material);
   const art=paintwork(material,'swing');
+  const chains=paintwork(material,'fittings');
+  chains.map.minFilter=LinearFilter;
   platform(m,3.88);
   art.panel(back,5,0,.455,0,7.63,7.63,0,-Math.PI/2);
   m.post(teal,0,3.31,0,1.48,6.59);
@@ -23,10 +25,14 @@ export function make(material:ShaderMaterial){
     for(const s of [-1,1]){
       const u=s*.31*x,v=s*.31*z;
       const upper=new V(x*2.47+u,6.31,z*2.47+v),lower=new V(x*3.29+u,3.66,z*3.29+v);
-      m.beam(iron,upper,lower,.019);
-      if(!i)for(let j=0;j<65;j++){
-        const p=lower.clone().lerp(upper,j/65);
-        m.add('ball',j%2?gold:iron,p,.034,.065,.031);
+      if(i)m.beam(iron,upper,lower,.019);
+      else {
+        upper.x=lower.x=s<0?.095:.284;
+        for(let j=0;j<8;j++){
+          const p=lower.clone().lerp(upper,(j+.5)/8);
+          const strip=new PlaneGeometry(.039,.35).rotateY(s<0?.49:1.94);
+          chains.piece(moving,5,strip,p.x,p.y,p.z,0,-.3);
+        }
       }
       art.panel(moving,4,x*3.29+u,3.62,z*3.29+v,.71,.59,a);
     }
@@ -37,6 +43,7 @@ export function make(material:ShaderMaterial){
   moving.add(m.group());
   art.panel(moving,8,.438,3.835,3.052,1.19,.342,1.353);
   art.finish();
+  chains.finish();
   seat.position.set(-.135,4.204,3.225);
   seat.rotation.y=-1.125;
   return {back,front,moving,seat,motion:spin,frame(a:number){moving.rotation.y=a;}};
