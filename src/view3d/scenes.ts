@@ -31,4 +31,6 @@ export const scenes = {
   telescope: () => import('./scenes/telescope'),
   'hill-wind': () => import('./scenes/hill-wind'),
   'hill-cliff': () => import('./scenes/hill-cliff'),
+  'hill-coral': () => import('./scenes/hill-coral'),
+  'hill-train': () => import('./scenes/hill-train'),
 } satisfies Record<string, () => Promise<SceneModule>>;
