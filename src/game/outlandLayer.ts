@@ -4,7 +4,7 @@ import { type FarLit, outlandFog, outlandLit, type OutlandFrame, paintOutlandSte
 import { ensureFarLit, FAR_LIT_TEXTURE, farLitFrame } from '../art/farWindows';
 import { farmFog, paintFarmOutlandSteps } from '../art/farmOutland';
 import { generateMap } from './map';
-import { hillMap, hillSize, isHillMap, type HillMapId } from './hillMaps';
+import { hillMap, hillSize, isHillMap, WIDE_MAPS, type HillMapId } from './hillMaps';
 import { type FloorBaker, propArt, removeFloorTexture } from './interiorTurn';
 import { turnPoint } from '../iso';
 import type { StillThing } from '../art/stillSea';
@@ -135,7 +135,7 @@ export class OutlandLayer {
     const { width, height } = this.scene.textures.get(key).getSourceImage();
     // 화면 크기가 바뀌기 전에 구운 그림도 가운데가 같다.
     const now = frameOf();
-    if (id === 'fairgate') {
+    if (WIDE_MAPS.has(id)) {
       for (let k = 0; k < 4; k++) {
         const other = this.key(id, k);
         if (other === key || other === this.image.texture.key) continue;

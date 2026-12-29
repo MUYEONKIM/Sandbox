@@ -31,6 +31,7 @@ import { GATE_ROOMS, gateSeats } from './rooms/gate';
 import { PLAZA_BENCH_COUNT, TOWN_BENCHES, TOWN_CHAIRS, TOWN_STOOLS } from './townPlan';
 import { decorGoneAt } from './townDecor';
 import { SNOW } from './season';
+import { CITYDOWN } from './hills/citydown';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
@@ -222,6 +223,12 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   cityriver: benchSeats(CITYRIVER.pieces ?? []),
   riverdock: benchSeats(RIVERDOCK.pieces ?? []),
   riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
+  // 번화가의 벤치 두 가지: dt-bench는 +y를, dt-seat는 −y(무대)를 본다. 한 칸에 한 사람
+  citydown: (CITYDOWN.props ?? []).flatMap(({ sprite, x, y }) =>
+    sprite === 'city/dt-bench' || sprite === 'city/dt-seat'
+      ? seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 11, sprite === 'city/dt-bench' ? 'SW' : 'NE']]).map((seat) => ({ ...seat, turns: true, over: [{ x, y }] }))
+      : [],
+  ),
   fairgate: benchSeats(FAIRGATE.pieces ?? []),
   river_ticket: riverSeats('river_ticket'),
   river_cafe: riverSeats('river_cafe'),

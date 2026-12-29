@@ -17,9 +17,6 @@ import { CAPE } from './hills/cape';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYTOWER } from './hills/citytower';
 import { CITYDOWN } from './hills/citydown';
-import { DOWNSHOPS } from './hills/downshops';
-import { DOWNPLAZA } from './hills/downplaza';
-import { DOWNALLEY } from './hills/downalley';
 import { CITYRIVER } from './hills/cityriver';
 import { RIVERDOCK } from './hills/riverdock';
 import { RIVERBRIDGE } from './hills/riverbridge';
@@ -360,6 +357,8 @@ export interface HillMap {
   fair?: true;
   /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
   fountains?: readonly (readonly [x: number, y: number])[];
+  /** 유리 지붕(city/dt-vault) 밑의 칸 [x0, y0, x1, y1]. 이 안에 들어서면 지붕이 옅어진다(covers.ts under). */
+  glassRoof?: readonly [number, number, number, number];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
   deepSnow?: true;
   /** 이름 붙인 자리(hillSpots.ts). 그림과 걷는 규칙에는 쓰지 않는다. */
@@ -407,11 +406,9 @@ export const HILL_MAPS = {
   crystal: CRYSTAL,
   cityhomes: withFieldPlants(CITYHOMES),
   citytower: withFieldPlants(CITYTOWER),
-  // 번화가의 작은 맵 넷(2026-12-25): 사거리, 가게 거리, 작은 광장, 뒷골목
-  citydown: withFieldPlants(CITYDOWN),
-  downshops: withFieldPlants(DOWNSHOPS),
-  downplaza: withFieldPlants(DOWNPLAZA),
-  downalley: withFieldPlants(DOWNALLEY),
+  // 번화가(2026-12-30: 작은 맵 넷을 큰 맵 하나로)
+  // 땅과 나무가 철마다 바뀌지 않는다: 가을 나무와 옅은 첫눈이 늘 같다.
+  citydown: CITYDOWN,
   // 강변의 작은 맵 셋(2026-12-25): 산책로, 선착장, 다리 밑
   cityriver: withFieldPlants(CITYRIVER),
   riverdock: withFieldPlants(RIVERDOCK),
@@ -454,6 +451,9 @@ export const HILL_MAPS = {
 
 export type HillMapId = keyof typeof HILL_MAPS;
 export const HILL_MAP_IDS = Object.keys(HILL_MAPS) as HillMapId[];
+
+/** 바닥 그림이 아주 큰 맵: 바닥은 지금과 바로 앞 방향 두 장만 남기고, 들어가기 전에 그림을 나눠 올리며, 굽는 묶음을 짧게 끊는다. */
+export const WIDE_MAPS: ReadonlySet<string> = new Set(['fairgate', 'citydown']);
 
 export function isHillMap(id: string): id is HillMapId {
   return Object.hasOwn(HILL_MAPS, id);

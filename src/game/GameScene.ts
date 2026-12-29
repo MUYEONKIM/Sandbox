@@ -258,7 +258,7 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillShade, type HillSign } from './hillMaps';
+import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillShade, type HillSign, WIDE_MAPS } from './hillMaps';
 import { GaleSky } from './galeSky';
 import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
@@ -2980,6 +2980,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
       : spot.sprite === 'land/tc-arch' ? () => viewTurn() === 3 : null; // 이 방향에서는 돌문이 지도 탁자를 가린다.
     let art = { name: spot.sprite, left: 0, top: 0, flip: false };
+    const roof = spot.sprite.startsWith('city/dt-vault') && isHillMap(this.mapId) ? hillMap(this.mapId).glassRoof : undefined;
+    const under = roof && (() => this.me.tile.x >= roof[0] && this.me.tile.y >= roof[1] && this.me.tile.x <= roof[2] && this.me.tile.y <= roof[3]);
     const lift = this.world.groundLift(spot.x, spot.y) + (spot.sprite === 'land/kc-chandelier' ? 94 : 0);
     const lay = () => {
       // 지운 시작마을 소품(2026-12-13, townDecor.ts)은 띠를 모두 거둔다(아래 removed 길).
@@ -3000,7 +3002,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           image = this.add.image(spec.x, spec.y, spec.name, spec.frame).setOrigin(0, 0);
           strips.push(image);
           this.mapImages.push(image);
-          this.viewCovers.push(image);
+          if (!under) this.viewCovers.push(image);
           // 도는 애니메이션: 띠마다 따로 옮기면 소품이 찢어지므로 모든 띠를 소품 가운데 땅 점으로 같이 옮긴다.
           const strip = image;
           this.turnRigs.set(strip, () => ({ kind: 'stand', obj: strip, at: gridToWorld(spot.x + spot.w / 2, spot.y + spot.d / 2) }));
@@ -3032,7 +3034,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (const image of strips) image.setScale(k).setPosition(c.x + (image.x - c.x) * k, c.y - lift + (image.y - c.y + lift) * k);
     };
     lay();
-    this.covers.add(group);
+    this.covers.add(group, under);
     this.viewRelayout.push(lay);
     return { left: art.left, top: art.top, doorPieces: [] as Phaser.GameObjects.Image[], art: () => art, strips: strips as readonly Phaser.GameObjects.Image[], relay: lay };
   }
@@ -4964,7 +4966,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private enterTurnMap(id: MapId) {
     const r = viewTurn();
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
-    if (id !== DEFAULT_MAP && id !== 'fairgate' && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
+    if (id !== DEFAULT_MAP && !WIDE_MAPS.has(id) && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
     if (r) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
@@ -5128,8 +5130,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const before = this.ground.texture.key;
     this.placeGround(key);
-    // 100칸 바닥은 지금과 바로 앞 방향 두 장만 남긴다.
-    if (id === 'fairgate') {
+    // 큰 맵의 바닥은 지금과 바로 앞 방향 두 장만 남긴다.
+    if (WIDE_MAPS.has(id)) {
       for (let k = 0; k < 4; k++) {
         const other = workGroundKey(id, k);
         if (other !== key && other !== before && !this.floorBaker.pendingKey(other)) removeFloorTexture(this.textures, other);
@@ -7740,7 +7742,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.floorBaker.drop(workGroundKey(to, r), this.outland.key(to, r));
     this.floorBaker.want(to, r, 0, true);
     const capped = () => (!isHillMap(to) ? [] : hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
-    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), warm: to === 'fairgate' ? hillSprites(to) : [], snow: [] as SpriteName[], to, waitFrom: 0 };
+    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), warm: isHillMap(to) && WIDE_MAPS.has(to) ? hillSprites(to) : [], snow: [] as SpriteName[], to, waitFrom: 0 };
     this.ahead = ahead;
     // 대표 장소·유적 그림과 늘 눈이 깊은 맵의 눈 그림은 처음에 읽지 않으므로 이때 읽는다. 눈을 얹을 그림은 다 읽은 뒤에 고른다.
     const ready = () => {
@@ -7824,7 +7826,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
     }
     const floorReady = ahead.art && this.textures.exists(ahead.key);
-    // 큰 공원의 건물과 기구를 한 프레임에 전부 올리지 않는다.
+    // 큰 맵의 건물과 기구를 한 프레임에 전부 올리지 않는다.
     if (ahead.art && ahead.warm.length) {
       const t0 = performance.now();
       if (ahead.to === 'fairgate') guestAtlas(this);
@@ -7843,8 +7845,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const waited = ahead.arrive !== null && performance.now() - ahead.waitFrom >= OUTLAND_WAIT_MS;
     // 맵을 펼치는 프레임에는 굽지 않는다(둘이 겹치면 한 프레임이 40ms쯤 더 길어짐).
     if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) {
-      // 공원의 큰 바닥은 느린 기기에서도 긴 한 묶음(140ms)으로 굽지 않는다.
-      const dark = ahead.to === 'fairgate' ? 18 : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS;
+      // 큰 맵의 바닥은 느린 기기에서도 긴 한 묶음(140ms)으로 굽지 않는다.
+      const dark = WIDE_MAPS.has(ahead.to) ? 18 : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS;
       return this.floorBaker.step(ahead.arrive ? dark : AHEAD_BUDGET_MS);
     }
     this.ahead = null;

@@ -302,7 +302,7 @@ export const DOWN_ROOMS = {
     name: '오락실',
     size: [18, 14],
     look: 'arcade',
-    out: { at: 7, to: 'downshops', art: 'shop' },
+    out: { at: 7, to: 'citydown', art: 'shop' },
     zones: [
       [3, 3, 8, 9, 'violet_rug'],
       [9, 3, 12, 7, 'black_check'],
@@ -379,7 +379,7 @@ export const DOWN_ROOMS = {
     name: '사진관',
     size: [14, 12],
     look: 'studio',
-    out: { at: 6, to: 'downshops', art: 'shop' },
+    out: { at: 6, to: 'citydown', art: 'shop' },
     zones: [
       [1, 1, 4, 4, 'paper'],
       [0, 9, 4, 11, 'black_check'],
@@ -507,7 +507,7 @@ export const DOWN_ROOMS = {
     name: '옷 가게',
     size: [16, 12],
     look: 'boutique',
-    out: { at: 6, to: 'downshops', art: 'shop' },
+    out: { at: 6, to: 'citydown', art: 'shop' },
     zones: [
       [0, 1, 1, 7, 'paper'],
       [4, 3, 10, 8, 'rose_rug'],
