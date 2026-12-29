@@ -314,7 +314,7 @@ export class SoundEngine {
   private applyBuses() {
     if (!this.ctx || !this.bgmBus || !this.sfxBus) return;
     const now = this.ctx.currentTime;
-    this.bgmBus.gain.setTargetAtTime(curve(this.settings.bgm), now, 0.03);
+    this.bgmBus.gain.setTargetAtTime(curve(this.settings.bgm) * this.overlayLevel, now, 0.03);
     this.sfxBus.gain.setTargetAtTime(curve(this.settings.sfx), now, 0.03);
   }
 
@@ -471,11 +471,16 @@ export class SoundEngine {
     this.syncBgm();
   }
 
+  private overlayLevel = 1;
   /**
    * 맵 곡 위에 곡을 얹는다(전투, 쉼터). 'quiet'은 조용히, null은 걷어 내고 맵 곡이 멈춘 자리부터 이어진다.
    * 얹은 동안에 맵 곡이 바뀌어도(낮밤, 맵 이동) 걷은 뒤에 들린다.
    */
-  overlay(key: BgmKey | 'quiet' | null, fade = BGM_FADE) {
+  overlay(key: BgmKey | 'quiet' | null, fade = BGM_FADE, level = 1) {
+    if (this.overlayLevel !== level) {
+      this.overlayLevel = level;
+      this.applyBuses();
+    }
     if (this.over === key) return;
     if (import.meta.env.DEV) this.count(`over:${key}`);
     this.over = key;

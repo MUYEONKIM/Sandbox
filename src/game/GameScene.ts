@@ -1306,6 +1306,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     mapId: () => this.mapId,
     here: () => this.me.tile,
     ...this.rideHost,
+    cover: on => { this.cameras.main.setVisible(!on); },
+    serverNow: () => this.serverNow(),
     hold: (ride, n, on) => this.fair?.hold(ride.id, n, on, true),
     free: () => this.canAct && !this.me.moving,
     isWalkable: (x, y) => this.world.isWalkable(x, y),
@@ -6050,7 +6052,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workBackdrop.step();
     this.stepFloorJob();
     this.stepFloorBaker();
-    this.snow.update(time);
+    if (this.cameras.main.visible) this.snow.update(time);
     if (this.stick?.live) this.watchStick(this.stick);
     this.advancePlayer(delta);
     this.easeTurnCamera(delta);
@@ -7637,6 +7639,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 걸어 넘어갈 때는 화면 방향도 들고 간다. 맵마다 기억한 방향이 다르면 누르던 키가 온 쪽을 가리켜 길 끝에서 두 맵을 오락가락하기 때문이다.
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false, veiled = false) {
+    if (import.meta.env.DEV) {
+      this.transit.closeView();
+      this.eventRoom?.closeView();
+    }
     const returning = to === 'plains' ? homecoming(isRunMap(this.mapId) ? this.road?.run : null,
       this.inAdventure ? this.adventure.zoneOfMap(this.mapId)?.id : undefined) : undefined;
     const leaving: Moment | undefined = this.mapId === 'mine' && to !== 'mine' && this.mine.run
