@@ -3,7 +3,7 @@ import { SNOW } from '../../game/season';
 import { seed, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { draw, kitArts, panel, params } from './arts';
-import { cutouts, sheet } from './city-art';
+import { cutouts, sheet, windows } from './city-art';
 
 export const view = 'scope';
 const sides = [...'nesw'];
@@ -52,19 +52,12 @@ function quadrant(kit: Kit, i: number, random: () => number, lit: number[]) {
         c.fillStyle = k % 3 ? '#a7cbf482' : '#ffffda';
         c.fillRect(random() * width, random() * h * 0.16, 1.5, 1.5);
       }
-      // A little dark recess surrounded by pale plaster can hold a window.
-      for (let y = 140; y < h * 0.83; y += 4) for (let x = 4; x < width - 4; x += 4) {
-        const p = (x + y * width) * 4;
-        if (pixels[p] > 114 || pixels[p - 16] < 178 || pixels[p + 16] < 170 || random() > 0.52) continue;
-        c.fillStyle = '#ffbd4433';
-        c.fillRect(x - 3, y - 3, 7, 9);
-        c.fillStyle = random() > 0.35 ? '#ffbc53' : '#fff0ab';
-        c.fillRect(x - 1, y - 1, 2.5, y > 210 ? 4 : 2);
+      windows(c, pixels, random, false, (x, y) => {
         if (random() < 0.17) {
           const a = arc * (i + x / width - 0.5), r = depth(y / h) - 1;
           lit.push(Math.sin(a) * r, (0.5 - y / h) * height * r, -Math.cos(a) * r);
         }
-      }
+      });
     }
     if (kit.night && i === 0) {
       for (const x of [0.29, 0.41, 0.58, 0.715]) {
