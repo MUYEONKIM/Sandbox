@@ -1,5 +1,5 @@
+import { penFences } from './ranchPlan';
 import { ORCHARD_BLOCKS } from './orchardPlan';
-import { barnNo } from './ranchGate';
 import { fieldProp } from '../art/fieldLeaves';
 import { Rng } from '../art/pixels';
 import { BLOCKS, footprintOf, isFlat, type BlockId } from '../blocks';
@@ -93,7 +93,7 @@ export interface GameMap extends Scenery {
   reserved: Tile[];
   /** 전쟁터 전용 장애물과 포탄 구덩이 */
   battleProps: BattleProp[];
-  /** 칸 사이 변을 막는 울타리(농장만, farmLayout.ts). 걸음(World.canStep)과 점프가 넘지 못한다. */
+  /** 칸 사이 변을 막는 울타리(농장 farmLayout.ts, 목장의 구역 ranchPlan.ts). 걸음(World.canStep)과 점프가 넘지 못한다. */
   fences: FenceEdge[];
   /** 모험 맵의 Infernus 조각(infernus.png). (x, y)가 맨 앞 칸이고 막는 칸은 이미 solid에 넣었다. */
   pieces: { id: string; x: number; y: number }[];
@@ -388,8 +388,8 @@ export function generateMap(id: MapId): GameMap {
   const kept = hill ? hillReserved(id as HillMapId, hill) : null;
   const reserved: Tile[] = id === 'plains' ? plainsReserved() : [...(kept?.cells ?? []), ...roomReserved(id), ...roamers.map(({ x, y }) => ({ x, y }))];
   const tileOpen: ReadonlySet<number> = kept?.tileOpen ?? new Set();
-  const fences = id === 'farm' ? farmFences() : [];
-  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen, ...((isRunMap(id) || id === 'orchard' || id === 'ranch' || barnNo(id) > 0) && { noBlocks: true as const }) };
+  const fences = id === 'farm' ? farmFences() : id === 'ranch' ? penFences() : [];
+  return { ...scenery, size, floor, floorTop, terrain, solid, spots, buildings, buildZones, bounds, railings, walls, partitions, reserved, battleProps, fences, pieces, decoTiles, decoPieces, hill, tileOpen, ...((isRunMap(id) || id === 'orchard' || id === 'ranch') && { noBlocks: true as const }) };
 }
 
 /**

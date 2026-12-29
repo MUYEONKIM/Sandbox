@@ -1,0 +1,14 @@
+begin read only;
+select
+ (select count(*)=2 and bool_and(enabled and public.heart_script_problem(scene) is null)
+   from public.content_moment_scenes where id in ('first_ranch','first_orchard')) as first_days,
+ (select scene::text like '%암탉%' and scene::text like '%빈 우리%' from public.content_moment_scenes where id='first_ranch') as hen,
+ (select scene::text like '%거름%' and scene::text like '%빈 땅%' from public.content_moment_scenes where id='first_orchard') as apple,
+ not exists(select from public.content_moment_scenes where moment='graft' and enabled) as graft_off,
+ (select count(*)=2 from public.content_npcs where (id,place) in (('rancher','마을 목장'),('orchardist','마을 과수원'))) as places,
+ not exists(select from public.content_quest_steps q where quest_id in ('gnawed_branch','duck_boat','after_bloom')
+   and q::text~'다시 붙이|붙인 지|벌통|연못') as quests,
+ not exists(select from public.content_npc_cards c where npc_id in ('rancher','orchardist')
+   and c::text~'접붙|농장 (동|서)쪽|연못|풍차|벌통') as cards,
+ not exists(select from public.content_lines where speaker in ('rancher','orchardist') and text~'풀밭|연못|풍차|붙인 가지') as lines;
+rollback;

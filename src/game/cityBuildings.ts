@@ -1,7 +1,6 @@
 import { hillMap, isHillMap, type HillBuilding, type HillMapId } from './hillMaps';
 import type { MapId, Portal, VillageDoor } from './maps';
 import type { TowerId } from './tower';
-import { barnNo, myBarn } from './ranchGate';
 import { VILLAGE_ART } from './villageTurn';
 import { villaSite } from './villaSite';
 
@@ -32,9 +31,6 @@ export function hillBuildings(id: MapId | string): HillBuilding[] {
   return site?.map === id ? [...own, VILLA_AWAY(site.x, site.y)] : [...own];
 }
 
-/** 문이 들어가는 맵. 목장의 축사 문은 내 축사로 간다(ranchGate.ts). */
-const doorTo = (to: string) => (barnNo(to) ? (myBarn() ?? to) : to);
-
 /** 문 앞 칸과 거기서 문 칸으로 들어가는 쪽 */
 export function doorSpot({ x, y, w, d, door }: HillBuilding) {
   if (!door) return null;
@@ -47,9 +43,8 @@ export function doorSpot({ x, y, w, d, door }: HillBuilding) {
 export function hillDoorPortals(id: HillMapId): Portal[] {
   return hillBuildings(id).flatMap((b): Portal[] => {
     const spot = doorSpot(b);
-    // 받은 축사가 없으면 목장의 축사 문은 아직 닫혀 있다.
-    if (!spot || !b.door || (barnNo(b.door.to) && !myBarn())) return [];
-    return [{ x: spot.front.x + spot.walkIn.dx, y: spot.front.y + spot.walkIn.dy, to: doorTo(b.door.to) as MapId, door: true, landing: spot.front }];
+    if (!spot || !b.door) return [];
+    return [{ x: spot.front.x + spot.walkIn.dx, y: spot.front.y + spot.walkIn.dy, to: b.door.to as MapId, door: true, landing: spot.front }];
   });
 }
 
@@ -70,7 +65,7 @@ export function buildingSpec(id: MapId, at: { sprite: string; x: number; y: numb
   const door: VillageDoor | undefined =
     spot && b.door
       ? {
-          to: doorTo(b.door.to) as TowerId,
+          to: b.door.to as TowerId,
           building: { sprite: b.sprite, x: b.x, y: b.y },
           front: spot.front,
           walkIn: spot.walkIn,
