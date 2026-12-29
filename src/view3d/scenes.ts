@@ -35,4 +35,7 @@ export const scenes = {
   'fair-bump': () => import('./scenes/fair-bump'),
   'fair-train': () => import('./scenes/fair-train'),
   telescope: () => import('./scenes/telescope'),
+  'trip-camp': () => import('./scenes/trip-camp'),
+  'trip-chest': () => import('./scenes/trip-chest'),
+  'trip-gate': () => import('./scenes/trip-gate'),
 } satisfies Record<string, () => Promise<SceneModule>>;
