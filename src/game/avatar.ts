@@ -165,6 +165,40 @@ const DRIFT_LEAN = 0.07;
 const SLIP_LEAN = 0.17;
 const LEAP_LAND = 0.9;
 
+/** 한 단 턱을 넘는 걸음(2026-12-30): 오를 때는 이만큼까지 뛰어올라 있고, 내릴 때는 이때부터 내려서기 시작해 끝난다(0~1). 폴짝 뜨는 높이(px). 제가 정한 것 */
+const HOP_UP = 0.4;
+const HOP_DOWN = [0.42, 0.86] as const;
+const HOP_ARC = 5;
+/** 넘는 한 걸음이 길어지는 만큼 */
+export const HOP_SLOW = 1.35;
+
+/** 턱을 넘는 걸음 하나: 떠난 땅과 내릴 땅의 높이(px)와 두 칸의 깊이 */
+export interface Ledge {
+  a: number;
+  b: number;
+  from: number;
+  to: number;
+}
+/** 턱을 넘는 동안(t 0~1)의 몸 높이. 두 칸의 경계(0.5)를 지날 때는 늘 높은 쪽 땅 위에 있다. */
+function hopLift({ a, b }: Ledge, t: number) {
+  if (b > a) return a + (b - a) * Math.sin((Math.min(1, t / HOP_UP) * Math.PI) / 2) + HOP_ARC * 4 * t * (1 - t);
+  const k = Math.min(1, Math.max(0, (t - HOP_DOWN[0]) / (HOP_DOWN[1] - HOP_DOWN[0])));
+  return a + (b - a) * k * k;
+}
+/** 턱을 넘는 동안의 깊이: 앞쪽 칸이 높으면 그 위에 올라선 동안에만 그 칸 앞에 그린다(절벽에 가린 발이 튀어나오지 않게). 아니면 걷는 자리(walk) 그대로다. */
+function hopDepth(ledge: Ledge, lift: number, walk: number) {
+  const { a, b, from, to } = ledge;
+  if (!frontHigh(ledge)) return walk;
+  return lift >= Math.max(a, b) ? Math.max(from, to) : Math.min(from, to);
+}
+const frontHigh = ({ a, b, from, to }: Ledge) => from !== to && b > a === to > from;
+/** 턱을 넘는 동안 그림자가 깔리는 땅의 높이. 앞쪽 칸이 높으면 올라선 동안 그 위에 깔린다(벽면에 찍히지 않게). */
+function hopGround(ledge: Ledge, lift: number, t: number) {
+  const { a, b } = ledge;
+  if (frontHigh(ledge)) return lift >= Math.max(a, b) ? Math.max(a, b) : Math.min(a, b);
+  return t < 0.5 ? a : b;
+}
+
 /** 맵 위의 캐릭터 하나. 내 캐릭터와 다른 플레이어가 함께 쓴다. */
 export class Avatar {
   private readonly image: Phaser.GameObjects.Image;
@@ -215,10 +249,33 @@ export class Avatar {
   floorLift: ((x: number, y: number) => number) | null = null;
   /** 걷는 동안(칸 a → b, t 0~1) 올려 그리는 높이(World.walkLift). floorLift와 같이 넣는다. */
   walkLift: ((ax: number, ay: number, bx: number, by: number, t: number) => number) | null = null;
+  /** 칸 a에서 b로 걸을 때 턱을 넘는지(World.isLedge). floorLift와 같이 넣는다. */
+  isLedge: ((a: Tile, b: Tile) => boolean) | null = null;
+  /** 넘고 있는 턱. 이어진 땅을 걸으면 null */
+  private ledge: Ledge | null = null;
+  private dusted = true;
+
+  /** 칸 a에서 b로 가는 걸음의 턱(없으면 null). 펫도 이것으로 넘는다. */
+  ledgeOf(a: Tile, b: Tile): Ledge | null {
+    if (!Avatar.onHills || !this.floorLift || !this.isLedge?.(a, b)) return null;
+    return { a: this.floorLift(a.x, a.y), b: this.floorLift(b.x, b.y), from: depthOf(a.x, a.y), to: depthOf(b.x, b.y) };
+  }
+
+  /** 턱을 넘는 중인지 */
+  get hopping() {
+    return this.ledge !== null && this.t < 1;
+  }
+
   /** 펫이 내 옆에 설 수 있는 칸인지. 언덕 맵은 나와 같은 높이의 칸만(절벽 아래에 서지 않게) */
   petCanStand(x: number, y: number) {
     if (this.canStand && !this.canStand(x, y)) return false;
     return !Avatar.onHills || !this.floorLift || this.floorLift(x, y) === this.floorLift(this.tile.x, this.tile.y);
+  }
+
+  /** 펫이 턱을 넘는 동안의 높이와 깊이 */
+  petHop(ledge: Ledge, t: number, walk: number) {
+    const lift = hopLift(ledge, t);
+    return { lift, depth: hopDepth(ledge, lift, walk) };
   }
 
   /** 펫이 칸 a → b로 걷는 동안의 깊이. 언덕 맵은 옆걸음에 앞의 절벽 위로 나오지 않게 두 칸 가운데 앞쪽 칸까지만이다. */
@@ -480,6 +537,8 @@ export class Avatar {
     if (to.x !== this.tile.x || to.y !== this.tile.y) this.stopEating();
     this.face(to.x - this.tile.x, to.y - this.tile.y);
     this.from = this.position();
+    this.ledge = this.ledgeOf({ x: Math.round(this.from.x), y: Math.round(this.from.y) }, to);
+    this.dusted = !this.ledge;
     this.tile = to;
     this.t = ms > 0 ? 0 : 1;
     this.ms = ms;
@@ -500,6 +559,7 @@ export class Avatar {
     this.t = ms > 0 ? 0 : 1;
     this.ms = ms;
     this.airborne = false;
+    this.ledge = null;
     if (leap || drift) this.face(Math.sign(to.x - Math.round(from.x)), Math.sign(to.y - Math.round(from.y)));
     const { dx, dy } = this.dir;
     this.glide = { a, b, flat, leap, drift, slip, arc: drift ? DRIFT_ARC : leap ? LEAP_ARC : flat ? 0 : b > a + 4 ? 34 : b < a - 4 ? 10 : 46, dir: Math.max(0, SPIN.findIndex((d) => d.dx === (dy ? 0 : dx) && d.dy === dy)), turned: 0 };
@@ -587,6 +647,7 @@ export class Avatar {
     this.tile = to;
     this.t = 1;
     this.airborne = false;
+    this.ledge = null;
     this.endGlide();
   }
 
@@ -850,6 +911,11 @@ export class Avatar {
       done?.();
     }
     this.sync();
+    // 턱을 넘어 발이 닿는 때 먼지 한 번
+    if (!this.dusted && this.ledge && this.t >= (this.ledge.b > this.ledge.a ? HOP_UP : HOP_DOWN[1])) {
+      this.dusted = true;
+      if (!this.hidden) this.puff();
+    }
     this.pet?.wait(this.petSpot);
     this.pet?.update(delta);
   }
@@ -899,11 +965,13 @@ export class Avatar {
     const { glide } = this;
     // 바람에 실려 가는 동안: 오를 때는 먼저 솟고, 내려올 때는 늦게 가라앉는다.
     const rise = glide && (glide.b > glide.a ? 1 - (1 - this.t) ** 2 : this.t * this.t);
-    const ground = glide ? glide.a + (glide.b - glide.a) * rise! : this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
+    const ledge = this.t < 1 && !this.airborne ? this.ledge : null;
+    const ground = glide ? glide.a + (glide.b - glide.a) * rise! : ledge ? hopLift(ledge, this.t) : this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
     const air = glide?.leap ? this.eased : this.t;
     const float = !glide ? 0 : glide.drift ? glide.arc * (air < DRIFT_TOP ? Math.sin((air / DRIFT_TOP) * (Math.PI / 2)) : (1 + Math.cos(((air - DRIFT_TOP) / (1 - DRIFT_TOP)) * Math.PI)) / 2) : glide.arc * 4 * air * (1 - air);
     this.focus.x = pos.x;
-    this.focus.y = Avatar.onHills ? pos.y - ground - float * 0.4 : pos.y;
+    // 턱을 넘을 때 화면은 폴짝거리지 않고 두 높이 사이를 고르게 잇는다.
+    this.focus.y = Avatar.onHills ? pos.y - (ledge ? ledge.a + (ledge.b - ledge.a) * this.t * this.t * (3 - 2 * this.t) : ground) - float * 0.4 : pos.y;
 
     const walking = this.t < 1 && !this.airborne && !glide;
     const hop = walking ? STEP_HOP * Math.sin(Math.PI * this.t) : 0;
@@ -922,14 +990,14 @@ export class Avatar {
       ? GLIDE_DEPTH
       : this.airborne
       ? (Avatar.onHills ? Math.max(depthOf(this.from.x, this.from.y), depthOf(this.tile.x, this.tile.y)) : stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y)) + 1
-      : depthOf(x, y) + 1;
+      : (ledge ? hopDepth(ledge, ground, depthOf(x, y)) : depthOf(x, y)) + 1;
     this.showFrame(frame);
     this.image
       .setPosition(drawX, drawY)
       .setFlipX(this.flip)
       .setRotation(this.knockX * KNOCK_LEAN * knock + this.poseLean + (glide && !glide.flat && !glide.leap ? Math.sin(this.t * Math.PI * 2) * (glide.drift ? DRIFT_LEAN : 0.14) : 0) + (glide?.slip ? -Math.sign(gridToWorld(this.tile.x, this.tile.y).x - gridToWorld(this.from.x, this.from.y).x) * SLIP_LEAN * Math.min(1, this.t * 7, (1 - this.t) * 4) : 0));
     keepDepth(this.image, depth);
-    keepDepth(this.shadow.setPosition(pos.x, pos.y - ground), depthOf(x, y));
+    keepDepth(this.shadow.setPosition(pos.x, pos.y - (ledge ? hopGround(ledge, ground, this.t) : ground)), ledge ? depth - 1 : depthOf(x, y));
     if (glide?.leap) this.shadow.setAlpha(1 - 0.7 * Math.sin(Math.PI * air));
     else if (glide && !glide.flat) this.shadow.setAlpha(this.t < 0.08 || this.t > 0.92 ? 1 : 0);
 

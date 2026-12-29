@@ -1,5 +1,5 @@
 import { fetchLooks, myLook, type LookRow } from '../net/look';
-import { lookBody, parseLook, presetKey, type Look } from './look';
+import { loadLookBody, lookBody, parseLook, presetKey, type Look } from './look';
 
 /**
  * 꾸민 사람의 꾸밈 자료 받기와 캐시(2026-12-06 캐릭터 도트 꾸미기 3단계, 계획서 plan-avatar-1205.md 6.3절 4번).
@@ -174,8 +174,8 @@ class LookCache {
 
 export const lookCache = new LookCache();
 
-/** 접속할 때 내 꾸밈을 한 번 읽는다(틀을 읽은 뒤). 못 읽으면 localStorage에 남은 것을 쓴다. */
+/** 접속할 때 내 꾸밈을 한 번 읽는다(틀과 함께 읽고, 틀이 온 뒤에 넣는다). 못 읽으면 localStorage에 남은 것을 쓴다. */
 export async function loadMyLook(id: string) {
-  const row = await myLook(id);
+  const [row] = await Promise.all([myLook(id), loadLookBody()]);
   if (row) lookCache.put(row);
 }

@@ -9,7 +9,7 @@ import { element } from './dom';
 import './plainHud.css';
 
 /**
- * 평원을 걷는 동안의 체력과 챙긴 물건(2026-12-27): 얼굴 셋과 붓으로 그은 체력 줄, 물건 그림. PC는 아래 막대 위 한 줄, 휴대폰은 왼쪽 위에 세로로 선다. 누르는 것이 없고 바뀔 때만 고친다.
+ * 평원을 걷는 동안의 체력과 챙긴 물건(2026-12-27): 얼굴 셋과 붓으로 그은 체력 줄, 물건 그림. PC는 아래 막대 위 한 줄, 휴대폰은 왼쪽 위에 세로로 선다. 누르는 것은 갈림길의 [내 성장]뿐이고 바뀔 때만 고친다.
  * #hud의 바로 아래라 화면 표시 끄기(.ui-hidden)로 같이 숨는다.
  */
 export class PlainHud {
@@ -22,6 +22,8 @@ export class PlainHud {
   constructor(
     private readonly root: HTMLElement,
     private readonly rules: TripRules,
+    /** 있으면 챙긴 것 곁에 [내 성장]이 선다 */
+    private readonly onGrow?: () => void,
   ) {
     this.box = element('plain-hud', root);
     root.classList.add('in-plain');
@@ -52,6 +54,14 @@ export class PlainHud {
       row.setAttribute('aria-label', this.rules.heroes[id]?.name ?? '');
     }
     this.box.append(this.bag);
+    if (!this.onGrow) return;
+    const grow = element('plain-grow', this.box, 'button') as HTMLButtonElement;
+    grow.type = 'button';
+    grow.textContent = '내 성장';
+    grow.addEventListener('click', () => {
+      grow.blur(); // 닫은 뒤의 스페이스가 다시 열지 않게
+      this.onGrow?.();
+    });
   }
 
   show(me: Pick<PlainMe, 'party' | 'hp' | 'bag'>) {

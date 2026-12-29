@@ -7,6 +7,7 @@ import { TripError } from '../net/trip';
 import { Journey } from '../play/trip/journey';
 import { runBack } from '../play/trip/runBack';
 import { dropVeil, type Veil } from '../play/trip/veil';
+import { dropNear, nearOf, readyNear, type NearId } from '../play/trip/view3d';
 import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import { showNewVersion } from '../ui/newVersion';
@@ -63,6 +64,9 @@ const LEAN_MAX = { x: 0.33, y: 0.2 };
 const LEAN_MS = 600;
 /** 보는 할 일이 바뀌었을 때 옮겨 가는 빠르기(ms) */
 const AIM_MS = 220;
+/** 들어선 뒤 보물상자를 가운데에 비추는 때와, 나에게 다 돌아온 때(ms) */
+const GLANCE_MS = 560;
+const GLANCED_MS = 1100;
 /** 다른 무리가 이만큼(칸) 더 가까워야 보는 쪽을 바꾼다 */
 const TURN_NEAR = 1.5;
 /** 문을 누른 뒤 그 앞까지 걷기를 기다리는 가장 긴 때, 길이 막혀 선 것으로 보는 때, 문 안으로 한 걸음 들어서는 때, 문 그림을 기다리는 때(ms) */
@@ -70,6 +74,7 @@ const WALK_MAX_MS = 9000;
 const STUCK_MS = 500;
 const STEP_IN_MS = 160;
 const DOOR_ART_MS = 2500;
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 /** 지도가 화면을 덮은 뒤 나를 문 앞으로 옮기는 때(ms) */
 const STEP_OUT_MS = 320;
 /** 막 할 일을 마친 사람에게서 이만큼(걸음)은 떨어진 문이 먼저다. 곁의 동료를 가리지 않는다 */
@@ -97,6 +102,10 @@ const sheetOf = (land: string): Sheet => SHEETS[land] ?? 'field';
 
 /** 맵 위 몬스터의 자리(plainMobs.ts). 이름표의 크기와 곡도 이 이름으로 갈린다 */
 const PLACE: Partial<Record<RunNode['kind'], 'field' | 'pass' | 'court'>> = { fight: 'field', elite: 'pass', boss: 'court' };
+/** 3D로 보는 순간이 있는 칸(play/trip/view3d.ts) */
+const NEAR: Partial<Record<RunNode['kind'], NearId>> = { rest: 'trip-camp', chest: 'trip-chest', boss: 'trip-gate' };
+/** 싸움이 있는 칸에서 이어진 칸의 3D를 받기 시작하는 때: 맵이 다 선 뒤(ms) */
+const NEAR_MS = 1500;
 const SONG: Partial<Record<RunNode['kind'], BgmKey>> = { fight: 'trip_battle', elite: 'trip_elite', boss: 'trip_lord' };
 
 export interface RunHost extends PlainHost {
@@ -115,6 +124,8 @@ export interface RunHost extends PlainHost {
   ask(title: string, yes: string, act: () => void): void;
   /** 자료의 위쪽 귀퉁이 칸으로 찾는 맵의 물건 */
   prop(x: number, y: number): RunProp | undefined;
+  /** 이 자리들(월드 px)을 덮는 맵의 물건을 늘 반투명하게 둔다. 부를 때와 화면을 돌릴 때 한 번씩 본다. 빈 채로 부르면 다시 보고, null이면 거둔다 */
+  keepClear(boxes?: (() => readonly { x: number; y: number; w: number; h: number; depth: number }[]) | null): void;
   /** 맵 자료의 trees에 적은 한 칸 소품의 그림 */
   tree(x: number, y: number): Phaser.GameObjects.Image | undefined;
   texture(name: SpriteName): string;
@@ -168,7 +179,7 @@ function stepsFrom(world: World, from: Tile) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const to = { x: at.x + dx, y: at.y + dy };
-        if (steps.has(cellKey(to.x, to.y)) || !world.canStep(at, dx, dy)) continue;
+        if (steps.has(cellKey(to.x, to.y)) || !world.canWalk(at, dx, dy)) continue;
         steps.set(cellKey(to.x, to.y), next);
         line.push(to);
       }
@@ -194,6 +205,8 @@ export class RunTrip {
   private hud: PlainHud | null = null;
   private open: Win | null = null;
   private veil: Veil | null = null;
+  /** 먹 장막 대신 군주의 문이 덮고 있다. 다 열릴 때까지 맵을 그리지 않는다 */
+  private gated = false;
   private party = '';
   private cell: RunCell | null = null;
   /** 다음 칸을 고르러 가는 문 */
@@ -217,6 +230,8 @@ export class RunTrip {
   private aim = { x: 0, y: 0 };
   private leaned = '0,0';
   private lastAt = 0;
+  /** 보물상자를 비추기 시작한 때 */
+  private glanceAt = -Infinity;
   /** 창을 여닫거나 서버의 답을 기다리거나 옮기는 중 */
   busy = false;
   private calmUntil = 0;
@@ -260,7 +275,7 @@ export class RunTrip {
 
   /** 화면들은 처음 쓸 때 읽는다 */
   private screens() {
-    return Promise.all([import('../play/trip/road'), import('../play/trip/gift'), import('../play/trip/roadEnd'), import('../play/trip/plain')]).then(([a, b, c, d]) => ({ ...a, ...b, ...c, ...d }));
+    return Promise.all([import('../play/trip/road'), import('../play/trip/gift'), import('../play/trip/roadEnd'), import('../play/trip/plain'), import('../play/trip/growthPage')]).then(([a, b, c, d, e]) => ({ ...a, ...b, ...c, ...d, ...e }));
   }
   private get frame() {
     return { parent: this.host.root(), cover: (on: boolean) => this.host.cover(on), shade: () => this.host.shade() };
@@ -325,7 +340,7 @@ export class RunTrip {
   }
 
   /** 장막을 덮고 그 작은 맵으로 간다. 다 덮이면 끝나고, 장막은 맵에 닿은 뒤 enter가 걷는다 */
-  private async move(map: string): Promise<void> {
+  private async move(map: string, picked = false): Promise<void> {
     if (!isRunMap(map)) {
       showNewVersion();
       return;
@@ -339,7 +354,11 @@ export class RunTrip {
     const face = door ? ([-door.face[0], -door.face[1]] as const) : enter.face;
     const tale = this.run?.here?.odd?.id;
     if (tale) dressRun(map, tale);
-    const veil = (this.veil = dropVeil(host.root()));
+    const { run } = this;
+    // 지도에서 군주의 칸을 골랐을 때만 문이 열린다. 다시 들어온 것이면 먹 장막이다.
+    const near = picked && run && nodeOf(run)?.kind === 'boss' ? nearOf('trip-gate', run.land, run.party) : null;
+    const veil = (this.veil = near ? near.openGate({ parent: host.root(), cover: (on) => host.cover(on) }, run!.land, run!.party, run!.id) : dropVeil(host.root()));
+    this.gated = !!near;
     host.halt();
     host.swift(map, { x, y }, () => host.face(...face));
     setTimeout(() => this.veil === veil && this.unveil(), VEIL_MAX_MS);
@@ -347,8 +366,9 @@ export class RunTrip {
   }
 
   private unveil() {
-    void this.veil?.lift(UNVEIL_MS);
+    const { veil } = this;
     this.veil = null;
+    return veil?.lift(UNVEIL_MS);
   }
 
   /** 마을의 깃발 앞으로 */
@@ -396,14 +416,24 @@ export class RunTrip {
       const { enter } = hillMap(map).run!;
       if (!this.veil && run?.stage === 'in') this.host.stand({ x: enter.at[0], y: enter.at[1] }, enter.face);
       if (run?.status === 'on' && at?.map === map) this.raise(map, world, at, run);
-      this.unveil();
+      const lifted = this.unveil();
+      if (this.gated) {
+        await lifted;
+        this.gated = false;
+        // 문이 열리지 못해 먹 장막이 이어받았으면 아직 가려져 있다
+        this.host.cover(false);
+        if (!here()) return;
+        this.calmUntil = performance.now() + ENTER_CALM_MS;
+      }
       if (run?.stage === 'in' && at?.kind === 'rest') await this.host.story('rest', run.id);
       this.busy = false;
       await this.follow();
     } catch {
       // 받지 못했으면 잠시 뒤 다시 한다(그동안 맵은 그냥 걷는다).
       this.busy = false;
-      this.unveil();
+      if (this.gated) this.host.cover(false);
+      this.gated = false;
+      void this.unveil();
       window.setTimeout(() => here() && void this.enter(), 4000);
     }
   }
@@ -446,6 +476,8 @@ export class RunTrip {
     }
     // 갈 곳을 아는 가장 이른 때부터 굽는다: 싸움이 없는 칸은 들어서자마자, 전투는 이긴 순간(fight).
     if (!place) this.ahead();
+    // 바로 이 칸에서 접속했을 때. 군주의 문은 이미 지나왔다.
+    if (node.kind !== 'boss') this.near(run, [node]);
     this.cell = new RunCell(
       host,
       {
@@ -468,12 +500,22 @@ export class RunTrip {
     if (this.cell.nameless) this.showTags(this.tagsShown);
     this.lean = 1;
     this.leaned = '';
-    Object.assign(this.aim, this.cell.focus);
-    this.hud ??= new PlainHud(host.root(), this.j!.rules);
+    // 보물상자를 한 번 비추고 돌아온다. 장치가 스스로 비추는 맵은 그대로 둔다. 걸음은 막지 않는다.
+    const prize = this.cell.gaze || CALM.matches ? null : this.cell.prize;
+    this.glanceAt = prize ? performance.now() : -Infinity;
+    Object.assign(this.aim, prize ?? this.cell.focus);
+    this.hud ??= new PlainHud(host.root(), this.j!.rules, () => void this.growth());
     this.party = '';
     this.show();
     this.enteredAt = performance.now();
     this.calmUntil = this.enteredAt + ENTER_CALM_MS;
+    const { cell } = this;
+    if (place) window.setTimeout(() => this.cell === cell && this.near(run, run.road.filter(({ id }) => node.to.includes(id))), NEAR_MS);
+  }
+
+  /** 이 칸들에서 가까이 볼 것(3D)을 미리 받는다 */
+  private near({ land }: RunView, nodes: readonly RunNode[]) {
+    for (const { kind } of nodes) if (NEAR[kind] && this.run) readyNear(NEAR[kind], land, this.run.party);
   }
 
   /** 판이 바뀐 뒤: 체력과 챙긴 것, 함께 걷는 둘 */
@@ -511,6 +553,7 @@ export class RunTrip {
     this.busy = false;
     this.hud?.destroy();
     this.hud = null;
+    dropNear();
   }
 
   /** 작은 맵에 있는 동안만 조작을 듣는다 */
@@ -591,7 +634,8 @@ export class RunTrip {
     const passed = Math.min(100, now - this.lastAt);
     this.lastAt = now;
     // 돌린 뒤 문이나 군주가 화면 밖에 남지 않게 보던 자리에서부터 옮겨 간다.
-    const goal = this.cell?.focus;
+    const since = now - this.glanceAt;
+    const goal = (since < GLANCE_MS && this.cell?.prize) || this.cell?.focus;
     const door = goal ? null : this.door;
     const tag = goal && this.cell?.kind === 'boss' && this.spot && this.mobs?.nameTag(this.spot);
     const from = host.held() && (door || tag) ? host.letGo() : null;
@@ -615,7 +659,8 @@ export class RunTrip {
       this.aim.x += (goal.x - this.aim.x) * pull;
       this.aim.y += (goal.y - this.aim.y) * pull;
       const b = gridToWorld(this.aim.x, this.aim.y);
-      const gaze = this.cell!.gaze;
+      const back = Math.max(0, Math.min(1, (GLANCED_MS - since) / (GLANCED_MS - GLANCE_MS)));
+      const gaze = Math.max(this.cell!.gaze, back * back * (3 - 2 * back));
       const most = (v: number, max: number) => {
         const lean = Math.max(-max, Math.min(max, v * LEAN));
         return lean + (v - lean) * gaze;
@@ -702,6 +747,7 @@ export class RunTrip {
   private bake(run: RunView, next: readonly RunNode[]) {
     const all = next.map(({ map }) => map).filter(isRunMap);
     this.host.prepare(all);
+    this.near(run, next);
     void this.screens().then((w) => {
       for (const n of next) if (n.foes && isRunMap(n.map)) void w.warmRunFight(runBack(run.land, n), run.party, n.foes);
     });
@@ -849,12 +895,27 @@ export class RunTrip {
         }
       };
       this.open = w.openRoad(
-        { ...this.frame, leave: () => this.move(nodeOf(this.run!)!.map) },
+        { ...this.frame, cover: (on) => host.cover(on || this.gated), leave: () => this.move(nodeOf(this.run!)!.map, true) },
         j,
         run,
         pick,
         { name: this.landName, quit: () => host.ask('이번 판을 그만둘까요?', '그만두기', () => void this.quit()) },
       );
+    } catch (e) {
+      this.refused(e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** 작은 맵의 [내 성장] */
+  private async growth() {
+    if (this.busy || this.open?.isOpen || this.run?.status !== 'on') return;
+    this.busy = true;
+    this.host.halt();
+    try {
+      const w = await this.screens();
+      if (this.j && this.run?.status === 'on') this.open = w.openGrowth(this.frame, this.j, this.run);
     } catch (e) {
       this.refused(e);
     } finally {

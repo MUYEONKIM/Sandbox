@@ -406,7 +406,7 @@ function leapOn(desk: TrickDesk, leap: Spots<'leap'>): Trick {
     for (const at of line)
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const key = keyOf(at.x + dx, at.y + dy);
-        if ((!dx && !dy) || seen.has(key) || !world.canStep(at, dx, dy)) continue;
+        if ((!dx && !dy) || seen.has(key) || !world.canWalk(at, dx, dy)) continue;
         seen.add(key);
         line.push({ x: at.x + dx, y: at.y + dy });
       }
@@ -545,7 +545,7 @@ const DRAW_FIRST_MS = 700;
 const DRAW_MS = 430;
 /** 별지도와 상자 위에 뜨는 높이(px) */
 const PLATE_UP = 44;
-const CHEST_UP = 44;
+const CHEST_UP = 54;
 const CHAIN_MS = 210;
 const CHAIN_GAP_MS = 100;
 /** 별자리 셋(너비 48, 높이 36): 지그재그로 열린 것, 둥글게 닫힌 것, 엇갈린 십자. 별은 켜지는 차례대로이고 선은 양 끝이 켜지면 이어진다 */

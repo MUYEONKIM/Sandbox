@@ -74,8 +74,6 @@ export interface Vfx {
   hold(ms: number, after?: number): void;
   /** 멈춰 있으면 바로 푼다(다음 기술이 시작될 때) */
   free(): void;
-  /** 건너뛰기: 남은 것은 빨리 감고, 아직 나오지 않은 것은 버린다 */
-  rush(): void;
   size(w: number, h: number): void;
   /** 큰 조각이 모두 옅어질 때까지 남은 시간. 흩어지는 부스러기는 세지 않는다 */
   left(): number;
@@ -151,7 +149,6 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   /** 이어서 멈춰 있던 동안과 다음에 멈출 때 */
   let stuck = 0;
   let next: { at: number; ms: number } | null = null;
-  let rate = 1;
   let before = 0;
   let frame = 0;
   let lost = false;
@@ -316,7 +313,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     const stay = Math.min(held, dt);
     held -= stay;
     stuck = stay ? stuck + stay : 0;
-    let go = (dt - stay) * rate;
+    let go = dt - stay;
     if (next && clock + go >= next.at) {
       go = Math.max(0, next.at - clock);
       held = Math.max(held, Math.min(next.ms, STOP_MOST - stuck));
@@ -346,7 +343,6 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     cancelAnimationFrame(frame);
     frame = before = slow = held = stuck = 0;
     next = null;
-    rate = 1;
     canvas.style.visibility = 'hidden';
   }
   const wake = () => {
@@ -396,11 +392,6 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     free() {
       held = 0;
       next = null;
-    },
-    rush() {
-      live = live.filter((s) => s.t0 <= clock);
-      rate = 2.4;
-      this.free();
     },
     size(w, h) {
       if (w === W && h === H) return;

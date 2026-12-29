@@ -29,7 +29,7 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   plains: [
     { to: 'backhill', name: '뒷산', at: [49.5, 0.5], lift: 66, marks: [['town/way-hill', 47, 0], ['town/way-hill', 52, 0]] },
     { to: 'farm', name: '농장', at: [63.5, 27.5], lift: 66, marks: [['town/way-farm', 63, 25], ['town/way-farm', 63, 29]] },
-    { to: 'orchard', name: '과수원', at: [63.5, 33], lift: 92, gate: 'orchard' },
+    { to: 'orchard', name: '과수원', at: [63.5, 33], lift: 58, gate: 'orchard' },
     { to: 'adventure', name: '모험하기', at: [63.5, 49.5], lift: 66, marks: [['town/way-adv', 63, 47], ['town/way-adv', 63, 52]] },
     { to: 'forest', name: '전쟁터', at: [10.5, 63.5], lift: 66, marks: [['town/way-war', 8, 63], ['town/way-war', 12, 63]] },
     { to: 'cityhomes', name: '주택가', at: [0.5, 40], lift: 60, marks: [['town/way-homes', 0, 38], ['town/way-homes', 0, 41]] },
@@ -37,6 +37,12 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   ],
   backhill: [{ to: 'plains', name: '시작마을', at: [46.5, 72.5], lift: 66, marks: [['town/way-town', 48, 71]] }],
   cityhomes: [{ to: 'plains', name: '시작마을', at: [49.5, 30], lift: 66, marks: [['town/way-town', 49, 28], ['town/way-town', 49, 31]] }],
+  citydown: [
+    { to: 'cityhomes', name: '주택가', at: [79.5, 40], lift: 60, marks: [['city/dt-post', 78, 37], ['city/dt-post', 78, 42]] },
+    { to: 'cityriver', name: '강변 산책로', at: [0.5, 40], lift: 60, marks: [['city/dt-post', 1, 37], ['city/dt-post', 1, 42]] },
+    { to: 'citytower', name: '타워 산', at: [40.5, 0.5], lift: 60, marks: [['city/dt-post', 38, 1], ['city/dt-post', 42, 1]] },
+    { to: 'citymarket', name: '시장 골목', at: [40, 79.5], lift: 60, marks: [['city/dt-post', 38, 78], ['city/dt-post', 41, 78]] },
+  ],
   orchard: [{ to: 'plains', name: '시작마을', at: [0.5, 25], lift: 66, gate: 'orchard' }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
   duskfield: [

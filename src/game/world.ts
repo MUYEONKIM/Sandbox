@@ -390,7 +390,7 @@ export class World {
    * 울타리(농장)는 칸 사이 변을 막는다: 가로·세로는 그 변에 울타리가 없어야 가고, 대각선은 꺾는 칸이 걸을 수 있고
    * 두 변 모두 울타리가 없는 꺾인 길이 하나라도 있어야 간다(farm-decor.md 2-3). 울타리 없는 맵은 예전 규칙과 같다.
    * 언덕 맵은 단이 같아야 가고, 비탈·계단은 오르는 방향으로만 들고 난다(terrain.ts canStep).
-   * 내 걸음과 길찾기(path.ts)가 모두 여기를 거친다.
+   * 몬스터와 주민은 이 규칙이고, 사람은 여기에 한 단 넘기를 더한 canWalk를 쓴다.
    */
   canStep(from: Tile, dx: number, dy: number) {
     const tx = from.x + dx;
@@ -405,6 +405,26 @@ export class World {
     const okX = this.isWalkable(tx, from.y) && !this.fenceBetween(from.x, from.y, tx, from.y) && !this.fenceBetween(tx, from.y, tx, ty);
     const okY = this.isWalkable(from.x, ty) && !this.fenceBetween(from.x, from.y, from.x, ty) && !this.fenceBetween(from.x, ty, tx, ty);
     return okX || okY;
+  }
+
+  /** 사람(나, 같이 다니는 사람)이 한 칸 갈 수 있는지: canStep이거나 한 단 턱을 넘는 걸음 */
+  canWalk(from: Tile, dx: number, dy: number) {
+    return this.canStep(from, dx, dy) || this.canHop(from, dx, dy);
+  }
+
+  /** 한 단 턱을 가로나 세로로 넘는 걸음인지(terrain.ts canHop). 막힌 칸과 울타리는 넘지 못한다. */
+  canHop(from: Tile, dx: number, dy: number) {
+    const tx = from.x + dx;
+    const ty = from.y + dy;
+    return !!this.map.hill?.canHop(from.x, from.y, dx, dy) && this.isWalkable(tx, ty) && !this.isLaid(tx, ty) && !this.isLaid(from.x, from.y) && !this.fenceBetween(from.x, from.y, tx, ty);
+  }
+
+  /** a에서 b로 걸을 때 땅 높이가 이어지지 않고 턱이 지는지(걷는 모습, avatar.ts) */
+  isLedge(a: Tile, b: Tile) {
+    const { hill } = this.map;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    return !!hill && Math.max(Math.abs(dx), Math.abs(dy)) === 1 && !hill.canStep(a.x, a.y, dx, dy) && this.groundLift(a.x, a.y) !== this.groundLift(b.x, b.y);
   }
 
   /** 디딤이 놓인 칸을 끼고 대각선으로 가는지: 언덕 규칙은 바닥이 없는 칸을 늘 막으므로, 네 칸이 모두 땅이거나 디딤이고 높이가 같으면 간다 */

@@ -9,6 +9,30 @@ export interface AlphaMask {
 
 const masks = new Map<string, AlphaMask | null>();
 
+/** 이 넓이(픽셀)까지의 그림은 한 번에 다 읽어 두고 칸마다 잘라 쓴다. 더 큰 시트는 칸만 읽는다(제가 정한 것). */
+const WHOLE_MAX = 512 * 512;
+const wholes = new WeakMap<HTMLImageElement, Uint8Array>();
+
+function readAlpha(source: CanvasImageSource, x: number, y: number, width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(source, x, y, width, height, 0, 0, width, height);
+  const data = context.getImageData(0, 0, width, height).data;
+  const alpha = new Uint8Array(width * height);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3] > 0 ? 1 : 0;
+  return alpha;
+}
+
+/** 파일에서 읽은 작은 그림의 알파를 통째로 읽어 둔다(건물 하나가 띠 열 장 넘게 나뉘어, 띠마다 읽으면 맵에 들어갈 때 오래 걸렸다). 그 밖에는 null */
+export function wholeAlpha(source: unknown): Uint8Array | null {
+  if (!(source instanceof HTMLImageElement) || !source.width || source.width * source.height > WHOLE_MAX) return null;
+  let alpha = wholes.get(source);
+  if (!alpha) wholes.set(source, (alpha = readAlpha(source, 0, 0, source.width, source.height)));
+  return alpha;
+}
+
 /**
  * 그림의 알파 값을 처음 한 번만 캔버스에 그려 읽어 두고 다시 쓴다. 가리기 검사(covers.ts)와 포탈 지키기(keepClear.ts)가 함께 쓴다.
  * Phaser의 textures.getPixelAlpha는 부를 때마다 캔버스에 그려 읽어 한 번에 1ms가 넘게 걸렸다
@@ -23,14 +47,13 @@ export function alphaMask(frame: Phaser.Textures.Frame): AlphaMask | null {
   const source = frame.source.image as CanvasImageSource | undefined;
   let mask: AlphaMask | null = null;
   if (width && height && source) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext('2d', { willReadFrequently: true })!;
-    context.drawImage(source, frame.cutX, frame.cutY, width, height, 0, 0, width, height);
-    const data = context.getImageData(0, 0, width, height).data;
-    const alpha = new Uint8Array(width * height);
-    for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3] > 0 ? 1 : 0;
+    const whole = wholeAlpha(source);
+    let alpha: Uint8Array;
+    if (whole) {
+      const w = (source as HTMLImageElement).width;
+      alpha = new Uint8Array(width * height);
+      for (let y = 0; y < height; y++) alpha.set(whole.subarray((frame.cutY + y) * w + frame.cutX, (frame.cutY + y) * w + frame.cutX + width), y * width);
+    } else alpha = readAlpha(source, frame.cutX, frame.cutY, width, height);
     mask = { width, height, alpha };
   }
   masks.set(key, mask);

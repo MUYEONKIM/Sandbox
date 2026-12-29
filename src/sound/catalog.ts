@@ -55,6 +55,8 @@ export interface SfxDef {
 export const SFX_SPRITES: readonly string[] = ['sfx'];
 /** 원정의 효과음 묶음. 깃발 창을 열거나 원정 맵에 들어올 때 받는다(engine.ts needTrip) */
 export const TRIP_SPRITE = 'trip';
+/** 번화가의 종과 전차 소리 묶음. 그 맵에 들어올 때 받는다(engine.ts needTown) */
+export const TOWN_SPRITE = 'town';
 /** 그 지역에서만 나는 소리의 묶음. 그 지역의 갈림길 지도나 맵이 열릴 때 받는다. 두 지역에서 나는 소리는 TRIP_SPRITE에 둔다 */
 export const LAND_SPRITES: Readonly<Record<string, string>> = { marsh: 'trip_marsh', forest: 'trip_forest', cliff: 'trip_cliff', prism: 'trip_prism', cloud: 'trip_cloud', star: 'trip_star', cave: 'trip_cave', abyss: 'trip_abyss', hell: 'trip_hell', bone: 'trip_dune', castle: 'trip_castle', dragon: 'trip_dragon', volcano: 'trip_volcano' };
 
@@ -348,6 +350,9 @@ const SFX_LIST = {
   run_glint: { max: 1, gap: 1500, vary: true },
   // 돌판을 침, 그림자들이 달려가 찌름, 등잔이 꺼짐, 빛벌레가 켜짐, 작은 울림과 큰 울림, 물방울
   run_gong: { max: 1, duck: 0.6 },
+  // 번화가: 시계탑의 종 한 번, 정류장을 떠나는 전차의 종
+  town_bell: { max: 3, range: 60, otherScale: 1.5 },
+  town_tram: { max: 1, range: 12 },
   run_hunt: ONE,
   run_snuff: ONE,
   run_worms: { max: 3, gap: 60, takes: 3 },

@@ -20,6 +20,7 @@ export interface SeatAt {
 
 /** 탈것에 탄 사람 하나(나, 다른 사람, 데리고 다니는 사람) */
 export interface Passenger {
+  portrait(): Phaser.Textures.Frame | undefined;
   /** 앉은 모습으로 둔다. null이면 일어난다. */
   seat(at: SeatAt | null): void;
   /** 탈것 안에 있어 보이지 않는다(케이블카, 유람선) */
@@ -65,12 +66,16 @@ export class RideView {
   /** 물 위 칸의 높이와 깊이는 칸이나 보는 방향이 바뀔 때만 다시 묻는다. */
   private waterKey = '';
   private water: ReturnType<RideHost['afloat']> | null = null;
+  /** 자리에 앉은 모습이 보이는 놀이 기구에 앉혔는지 */
+  private sitting = false;
+  /** 앉아 있지만 지금은 보이지 않는지(굴 안, 뒤집힌 칸) */
+  private unseen = true;
 
   constructor(
     private readonly host: RideHost,
     readonly ride: HillRide,
     /** 첫째가 탄 사람, 둘째는 함께 탄 사람 */
-    private readonly riders: readonly Passenger[],
+    readonly riders: readonly Passenger[],
     /** 도는 놀이 기구에서 잡은 자리 번호(그 밖은 0) */
     readonly n = 0,
   ) {
@@ -96,8 +101,8 @@ export class RideView {
     this.rim?.destroy();
     if (this.ride.spin) this.host.hold(this.ride, this.n, false);
     for (const rider of this.riders) {
-      if (this.ride.seat) rider.seat(null);
-      else rider.hide(false);
+      if (this.ride.seat || this.sitting) rider.seat(null);
+      if (!this.ride.seat) rider.hide(false);
     }
   }
 
@@ -113,6 +118,22 @@ export class RideView {
     });
   }
 
+  /** 놀이공원의 기구: 자리와 앞뒤를 그쪽에서 받아 앉힌다. 둘이면 한자리에 나란히(side), 아니면 둘째는 다음 자리에. */
+  private settle(s: FairSpot, { back, side, hidden = false }: NonNullable<FairSpot['sit']>) {
+    if (this.unseen !== hidden) for (const rider of this.riders) rider.hide(hidden);
+    this.unseen = hidden;
+    this.sitting = true;
+    this.riders.forEach((rider, i) => {
+      if (i && !side) {
+        const next = this.host.spin(this.ride, this.n + i);
+        if (next?.sit) rider.seat({ x: next.x, y: next.y, back: next.sit.back, flip: next.flip, depth: next.depth });
+        return;
+      }
+      const k = side && this.riders.length > 1 ? (i ? 1 : -1) : 0;
+      rider.seat({ x: s.x + k * (side?.[0] ?? 0), y: s.y + k * (side?.[1] ?? 0), back, flip: s.flip, depth: s.depth + (k * (side?.[1] ?? 0) > 0 ? 0.001 : 0) });
+    });
+  }
+
   /** t(0~1)의 자리와 깊이에 그린다. */
   place(t: number) {
     const { ride, car, rim, ends, host } = this;
@@ -122,6 +143,7 @@ export class RideView {
       if (!s) return;
       this.flip = s.flip;
       car.setPosition(s.x, s.y).setDepth(s.depth).setFlipX(s.flip);
+      if (s.sit) return this.settle(s, s.sit);
       this.sit(s.x, s.y, s.depth - 0.009);
       // 한 자리짜리 기구(회전목마)는 함께 탄 사람이 옆자리의 원래 그림 위에 앉는다.
       if (ride.seat && !ride.pair && this.riders.length > 1) {

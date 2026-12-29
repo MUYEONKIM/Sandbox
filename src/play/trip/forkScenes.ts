@@ -33,8 +33,10 @@ interface Bits {
 /** scenes.ts가 빌려주는 붓과 본디 장면 */
 export interface Brush {
   view(): { W: number; H: number; floor: number };
-  /** 지금 기술의 크기(배). 화면의 거리로 재는 조각은 이만큼 나눈다 */
+  /** 지금 기술의 크기(배). 이미 알맞게 잰 조각은 이만큼 나누어 기술마다의 줄임을 되돌린다. 넓은 화면의 크기는 put이 따로 곱한다 */
   slim(): number;
+  /** 두 점 사이를 잇는 조각의 길이: 줄이지 않고 그대로 닿는다 */
+  far(w: number): number;
   put(art: Art, hue: Hue, s: Piece): void;
   size(b: Box): number;
   footOf(b: Box): number;

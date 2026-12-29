@@ -437,7 +437,7 @@ function wormsOn(desk: TrickDesk, way: Spots<'worms'>): Trick {
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) {
           const key = keyOf(at.x + dx, at.y + dy);
-          if ((!dx && !dy) || seen.has(key) || !world.canStep(at, dx, dy)) continue;
+          if ((!dx && !dy) || seen.has(key) || !world.canWalk(at, dx, dy)) continue;
           seen.add(key);
           line.push({ x: at.x + dx, y: at.y + dy });
         }

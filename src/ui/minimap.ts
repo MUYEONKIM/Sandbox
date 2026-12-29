@@ -19,6 +19,8 @@ const HEIGHT = MAP_SIZE * STEP_Y * 2 + PADDING * 2;
 const COLOR_ME = '#ffe14d';
 const COLOR_OTHER = '#ff4d4d';
 const COLOR_PORTAL = '#5fe3ff';
+/** 아직 안 해 본 것(느낌표, game/pressMarks.ts) */
+const COLOR_PRESS = '#ffc83c';
 const COLOR_BLOCK = '#d7d9dd';
 /** 모험 보스·중간 보스 점(2026-11-23 사용자 "모험 미니맵에 보스들 위치 표시되게 해라."). 색은 맵 바닥 고리·이름표 테두리와 같다(제가 정한 것). */
 const COLOR_BOSS = '#ff3b30';
@@ -65,6 +67,8 @@ export interface MinimapState {
   others: Tile[];
   blocks: Tile[];
   portals: Tile[];
+  /** 아직 안 해 본 것의 칸 */
+  presses: Tile[];
   /** 과수원의 땅과 목장의 구역: 내 것은 노랑, 남의 것은 나무빛, 빈 것은 옅은 빛 */
   yards?: readonly MapYard[];
   /** 모험 맵의 보스·중간 보스·수문장(이번 판에 이긴 것은 빠짐) */
@@ -451,7 +455,7 @@ export class Minimap {
     ctx.fill();
   }
 
-  draw({ me, others, blocks, portals, bosses, yards }: MinimapState) {
+  draw({ me, others, blocks, portals, presses, bosses, yards }: MinimapState) {
     const { ctx } = this;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (this.ways.length) this.placeWays();
@@ -459,7 +463,7 @@ export class Minimap {
     if (this.outline) {
       // 모험 맵: 구워 둔 윤곽만 붙이고 막힌 칸 점은 그리지 않는다(윤곽과 겹쳐 지저분함, 디자인 세션 6).
       ctx.drawImage(this.outline, 0, 0);
-      this.drawDots(portals, bosses, others, me);
+      this.drawDots(portals, presses, bosses, others, me);
       return;
     }
 
@@ -493,11 +497,12 @@ export class Minimap {
       ctx.fillRect(x - 1, y, 2, 1);
     }
     if (yards) for (const yard of yards) this.yard(yard);
-    this.drawDots(portals, bosses, others, me);
+    this.drawDots(portals, presses, bosses, others, me);
   }
 
-  private drawDots(portals: Tile[], bosses: BossDot[], others: Tile[], me: Tile) {
+  private drawDots(portals: Tile[], presses: Tile[], bosses: BossDot[], others: Tile[], me: Tile) {
     for (const portal of portals) this.dot(portal, COLOR_PORTAL, 4);
+    for (const press of presses) this.dot(press, COLOR_PRESS, 3);
     for (const boss of bosses) {
       if (boss.kind === 'boss') this.diamond(boss, COLOR_BOSS, 4);
       else this.diamond(boss, COLOR_MINI, 3);

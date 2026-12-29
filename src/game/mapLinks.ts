@@ -59,12 +59,9 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   // 도시 구역(대륙 지도 밖, offMap): 공원 남문과 주택 동네의 북쪽 끝. 동네 겉모습이 다른 안으로 정해지면 맵 이름만 바꾼다.
   [{ map: 'citypark', side: 'south', from: 31, width: 3 }, { map: 'cityhomes', side: 'north', from: 28, width: 3 }],
   [{ map: 'citypark', side: 'west', from: 27, width: 2 }, { map: 'citytower', side: 'east', from: 45, width: 2 }],
-  // 번화가(2026-12-25): 사거리가 가운데이고 주택가 서쪽, 가게 거리, 뒷골목과 닿는다. 가게 거리는 전망 탑 산 남쪽, 작은 광장과 닿는다.
-  [{ map: 'citydown', side: 'east', from: 15, width: 4 }, { map: 'cityhomes', side: 'west', from: 28, width: 4 }],
-  [{ map: 'citydown', side: 'north', from: 16, width: 4 }, { map: 'downshops', side: 'south', from: 18, width: 4 }],
-  [{ map: 'citydown', side: 'south', from: 6, width: 2 }, { map: 'downalley', side: 'north', from: 6, width: 2 }],
-  [{ map: 'downshops', side: 'north', from: 18, width: 3 }, { map: 'citytower', side: 'south', from: 23, width: 3 }],
-  [{ map: 'downshops', side: 'east', from: 12, width: 4 }, { map: 'downplaza', side: 'west', from: 12, width: 4 }],
+  // 번화가(2026-12-30 큰 맵 하나): 두 큰길의 네 끝이 주택가, 전망 탑 산, 강변, 시장 골목과 닿는다.
+  [{ map: 'citydown', side: 'east', from: 38, width: 4 }, { map: 'cityhomes', side: 'west', from: 28, width: 4 }],
+  [{ map: 'citydown', side: 'north', from: 39, width: 3 }, { map: 'citytower', side: 'south', from: 23, width: 3 }],
   // 학교 구역(작은 맵 셋): 주택 동네의 남쪽 끝 ~ 정문 앞 거리 ~ 운동장 ~ 뒤뜰
   [{ map: 'cityhomes', side: 'south', from: 28, width: 3 }, { map: 'cityschool', side: 'north', from: 26, width: 3 }],
   [{ map: 'cityschool', side: 'north', from: 6, width: 4 }, { map: 'schoolyard', side: 'south', from: 21, width: 4 }],
@@ -75,17 +72,15 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   [{ map: 'homevilla', side: 'north', from: 14, width: 2 }, { map: 'cityschool', side: 'south', from: 15, width: 2 }],
   [{ map: 'citypark', side: 'north', from: 31, width: 3 }, { map: 'cityarts', side: 'south', from: 16, width: 3 }],
   [{ map: 'cityarts', side: 'east', from: 19, width: 3 }, { map: 'artsway', side: 'west', from: 12, width: 3 }],
-  // 강변(2026-12-25): 산책로의 둑 위 길이 사거리 서쪽과, 물가 자전거길의 두 끝이 선착장, 다리 밑과 닿는다.
-  [{ map: 'citydown', side: 'west', from: 15, width: 4 }, { map: 'cityriver', side: 'east', from: 22, width: 4 }],
+  // 강변(2026-12-25): 산책로의 둑 위 길이 번화가 서쪽 끝과, 물가 자전거길의 두 끝이 선착장, 다리 밑과 닿는다.
+  [{ map: 'citydown', side: 'west', from: 38, width: 4 }, { map: 'cityriver', side: 'east', from: 22, width: 4 }],
   [{ map: 'cityriver', side: 'west', from: 13, width: 2 }, { map: 'riverdock', side: 'east', from: 17, width: 2 }],
   [{ map: 'cityriver', side: 'east', from: 13, width: 2 }, { map: 'riverbridge', side: 'west', from: 14, width: 2 }],
-  // 시장 골목(2026-12-25): 뒷골목의 남쪽 끝이 시장 골목 북쪽 어귀와, 골목 남쪽 샛길이 안뜰과 닿는다.
-  [{ map: 'downalley', side: 'south', from: 4, width: 2 }, { map: 'citymarket', side: 'north', from: 30, width: 2 }],
+  // 시장 골목(2026-12-25): 번화가의 남쪽 끝이 시장 골목 북쪽 어귀와, 골목 남쪽 샛길이 안뜰과 닿는다.
+  [{ map: 'citydown', side: 'south', from: 39, width: 2 }, { map: 'citymarket', side: 'north', from: 30, width: 2 }],
   [{ map: 'citymarket', side: 'south', from: 26, width: 2 }, { map: 'marketyard', side: 'north', from: 12, width: 2 }],
   // 놀이동산(2026-12-25): 큰 다리를 건너면 입구 광장, 그 북쪽이 회전목마 마당, 그 북쪽이 관람차 언덕이다.
-  [{ map: 'riverbridge', side: 'north', from: 12, width: 4 }, { map: 'fairgate', side: 'south', from: 12, width: 4 }],
-  [{ map: 'fairgate', side: 'north', from: 12, width: 4 }, { map: 'fairround', side: 'south', from: 12, width: 4 }],
-  [{ map: 'fairround', side: 'north', from: 12, width: 4 }, { map: 'fairwheel', side: 'south', from: 13, width: 4 }],
+  [{ map: 'riverbridge', side: 'north', from: 12, width: 4 }, { map: 'fairgate', side: 'south', from: 48, width: 4 }],
   // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 다리 밑의 남쪽 끝이 광장 북쪽 길과 닿는다.
   [{ map: 'citymarket', side: 'west', from: 17, width: 3 }, { map: 'citygate', side: 'east', from: 14, width: 3 }],
   [{ map: 'riverbridge', side: 'south', from: 12, width: 4 }, { map: 'citygate', side: 'north', from: 18, width: 4 }],

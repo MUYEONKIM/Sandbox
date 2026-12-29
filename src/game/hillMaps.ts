@@ -11,24 +11,21 @@ import type { LinkGate } from './mapLinks';
 import type { MapInfo } from './maps';
 import { RUN_MAPS, type RunSpots } from './runMaps';
 import type { Outland } from './outland';
+import { downGlows } from '../art/downLook';
+import { TOWN_SPRITES } from './townEdge';
 import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
 import { CAPE } from './hills/cape';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYTOWER } from './hills/citytower';
 import { CITYDOWN } from './hills/citydown';
-import { DOWNSHOPS } from './hills/downshops';
-import { DOWNPLAZA } from './hills/downplaza';
-import { DOWNALLEY } from './hills/downalley';
 import { CITYRIVER } from './hills/cityriver';
 import { RIVERDOCK } from './hills/riverdock';
 import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
 import { FAIRGATE } from './hills/fairgate';
-import { FAIRROUND } from './hills/fairround';
-import { FAIRWHEEL } from './hills/fairwheel';
-import { fairSprites, type FairSet } from './fairRides';
+import { PARK_ART } from './fairPark';
 import { CITYGATE } from './hills/citygate';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
@@ -169,6 +166,8 @@ export interface HillStop {
  * to.map을 적으면 길 끝에서 그 맵으로 넘어가 to.at에 선다(그 맵도 걸어서 닿는 곳이어야 한다). 내리는 칸은 걸을 수 있는 칸이어야 한다.
  */
 export interface HillRide {
+  /** 이름표만 표시하고 탑승은 받지 않는다. */
+  closed?: true;
   /** 바뀌지 않는 짧은 영문 이름. 다 타고 내릴 때 experience(id)에 넘긴다(game/experience.ts). 화면 이름(name)은 바뀔 수 있어 열쇠로 쓰지 않는다. */
   id: string;
   name: string;
@@ -293,6 +292,8 @@ export interface HillMap {
    * 미니맵과 대륙 지도에도 따로 보인다. 걷는 규칙은 바꾸지 않으므로 글자 지도에서 이 선을 따라 같은 단의 땅이 이어져 있어야 한다. 적지 않은 맵은 예전과 한 픽셀도 다르지 않다.
    */
   roads?: readonly HillRoad[];
+  /** 바닥 무늬로 길을 직접 칠한 맵의 작은 지도용 중심선. */
+  miniRoads?: readonly HillRoad[];
   /** 큰길이 만나는 광장: 가운데 (x, y)에서 반지름 r칸까지 판석을 둥글게 깐다(바닥 그림만). */
   plazas?: readonly { x: number; y: number; r: number }[];
   /**
@@ -338,7 +339,9 @@ export interface HillMap {
   /** 따뜻한 물: 크리스마스에도 물가에는 눈이 쌓이지 않고 살얼음도 끼지 않는다. */
   warmWater?: true;
   /** 김이 피어오르는 칸들(art/steam.ts) */
-  steams?: readonly (readonly [x: number, y: number])[];
+  steams?: readonly (readonly [x: number, y: number, up?: number])[];
+  /** 번화가: 시계 바늘과 등 줄처럼 스스로 움직이는 것들(downTown.ts) */
+  downtown?: true;
   /** 윤슬이 반짝이는 물 칸들(art/glint.ts). 빛깔은 시간대를 따른다. */
   glints?: readonly (readonly [x: number, y: number])[];
   /** 맵 위에 얹는 옅은 안개(art/mist.ts). 방향마다 작은 그림 한 장을 들어갈 때 굽고 매 프레임 하는 일은 없다. */
@@ -354,10 +357,12 @@ export interface HillMap {
   /** 해가 들지 않는 곳: 시간대 색을 덮지 않고 등과 빛은 늘 밤처럼 켜 둔다(바닥이 이미 어두운 맵). */
   sunless?: true;
   bridges?: readonly HillBridge[];
-  /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문). game/fairRides.ts가 그린다. */
-  fair?: FairSet;
+  /** 놀이공원의 기구와 행렬. game/fairRides.ts가 그린다. */
+  fair?: true;
   /** 물줄기가 움직이는 3 × 3칸 분수 소품의 위쪽 귀퉁이 칸들(art/spray.ts). 소품 그림은 props에 따로 적는다. */
   fountains?: readonly (readonly [x: number, y: number])[];
+  /** 유리 지붕(city/dt-vault) 밑의 칸 [x0, y0, x1, y1]. 이 안에 들어서면 지붕이 옅어진다(covers.ts under). */
+  glassRoof?: readonly [number, number, number, number];
   /** 크리스마스와 상관없이 늘 눈이 내리고 깊게 쌓인 맵: 바닥은 눈밭과 다져진 눈길(workGround.ts), 나무와 꾸밈에는 두꺼운 눈(art/deepSnow.ts) */
   deepSnow?: true;
   /** 이름 붙인 자리(hillSpots.ts). 그림과 걷는 규칙에는 쓰지 않는다. */
@@ -405,11 +410,9 @@ export const HILL_MAPS = {
   crystal: CRYSTAL,
   cityhomes: withFieldPlants(CITYHOMES),
   citytower: withFieldPlants(CITYTOWER),
-  // 번화가의 작은 맵 넷(2026-12-25): 사거리, 가게 거리, 작은 광장, 뒷골목
-  citydown: withFieldPlants(CITYDOWN),
-  downshops: withFieldPlants(DOWNSHOPS),
-  downplaza: withFieldPlants(DOWNPLAZA),
-  downalley: withFieldPlants(DOWNALLEY),
+  // 번화가(2026-12-30: 작은 맵 넷을 큰 맵 하나로)
+  // 땅과 나무가 철마다 바뀌지 않는다: 가을 나무와 옅은 첫눈이 늘 같다.
+  citydown: CITYDOWN,
   // 강변의 작은 맵 셋(2026-12-25): 산책로, 선착장, 다리 밑
   cityriver: withFieldPlants(CITYRIVER),
   riverdock: withFieldPlants(RIVERDOCK),
@@ -417,9 +420,7 @@ export const HILL_MAPS = {
   // 시장 골목의 작은 맵 둘(2026-12-25): 골목, 안뜰
   citymarket: withFieldPlants(CITYMARKET),
   marketyard: withFieldPlants(MARKETYARD),
-  fairgate: withFieldPlants(FAIRGATE),
-  fairround: withFieldPlants(FAIRROUND),
-  fairwheel: withFieldPlants(FAIRWHEEL),
+  fairgate: FAIRGATE,
   // 역 앞 광장(2026-12-25)
   citygate: withFieldPlants(CITYGATE),
   citypark: withFieldPlants(CITYPARK),
@@ -455,6 +456,9 @@ export const HILL_MAPS = {
 export type HillMapId = keyof typeof HILL_MAPS;
 export const HILL_MAP_IDS = Object.keys(HILL_MAPS) as HillMapId[];
 
+/** 바닥 그림이 아주 큰 맵: 바닥은 지금과 바로 앞 방향 두 장만 남기고, 들어가기 전에 그림을 나눠 올리며, 굽는 묶음을 짧게 끊는다. */
+export const WIDE_MAPS: ReadonlySet<string> = new Set(['fairgate', 'citydown']);
+
 export function isHillMap(id: string): id is HillMapId {
   return Object.hasOwn(HILL_MAPS, id);
 }
@@ -483,10 +487,11 @@ export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsW
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
   const { deepSnow, trees, tall = [], props = [], run, outland, buildings = [], stops = [], rides = [], cables = [] } = hillMap(id);
-  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name)] : [];
+  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name), ...(outland.town ? TOWN_SPRITES : [])] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
-  city.push(...fairSprites(hillMap(id).fair));
+  if (hillMap(id).fair) city.push(...PARK_ART);
+  if (hillMap(id).downtown) city.push('city/dt-r-tram', 'city/dt-r-tram-light', 'city/dt-r-windows', 'city/dt-pigeon-stand', 'city/dt-pigeon-peck', 'city/dt-pigeon-fly');
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
   // 빛버섯은 꺼진 그림도 쓴다(plainCaps.ts).
@@ -523,7 +528,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 성 안의 벽에 붙는 것과 샹들리에
   const hall = outland?.still?.hall;
   if (hall) city.push(...hall.marks.map(([, name]) => name), ...(hall.lamps ?? []).map(([name]) => name));
-  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(field|orchard|land|ruin|city|houses|ranch)\/|^villa\/house/.test(name)));
+  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || name === 'town/street-tree-snow' || /^(field|orchard|land|ruin|city|houses|ranch)\/|^villa\/house/.test(name)));
   if (hillMap(id).fieldBeds) names.add('field/beds');
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
@@ -603,7 +608,7 @@ export function hillGlows(id: string): { sprite: string; x: number; y: number; a
       return { x: foot.x + (turn % 2 ? 156 - lx : lx - 156), y: foot.y - 302 + ly - Number(hillMap(id).rows[y][x]) * TERRACE };
     },
   })));
-  return [...lanterns, ...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
+  return [...(hillMap(id).downtown ? downGlows() : []), ...lanterns, ...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
 }
 const LANTERNS = {
   front: [[51, 165], [66, 174], [85, 178], [103, 176]],

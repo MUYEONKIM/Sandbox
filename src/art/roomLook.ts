@@ -31,6 +31,9 @@ export interface RoomLook {
   low?: true;
   slope?: number;
   balcony?: boolean;
+  park?: boolean;
+  /** 옥상(번화가 백화점): 벽 대신 돌난간이 서고 그 밖으로 시내 지붕들이 보인다. 밤에는 밤 그림이다 */
+  roof?: true;
   margins?: readonly (readonly [number, number, number, number])[];
   formation?: 'bark' | 'ice' | 'quartz' | 'bone';
   windowView?: 'sky' | 'sea';
@@ -110,6 +113,9 @@ export const ROOM_FLOORS = {
   bedding: { floor: 'hay', tones: [0xcfa755, 0xdcb968, 0xb98d42, 0xeacb82], grout: 0x9a7436 },
   barn_walk: { floor: 'plank', tones: [0x8a6644, 0x805d3c, 0x94704c], grout: 0x553c26 },
   barn_dim: { floor: 'hay', tones: [0x6f5a3c, 0x7a6340, 0x5f4c34, 0x8a7048], grout: 0x4a3b2a },
+  // 백화점 옥상(2026-12-30): 잔디밭, 나무 널 자리
+  lawn: { floor: 'hay', tones: [0x6f9a4c, 0x7fab58, 0x5c8540, 0x9cc070], grout: 0x55793a, border: 0xe6d6ba },
+  deck: { floor: 'plank', tones: [0xb98a5c, 0xae7f52, 0xc59868], grout: 0x7c5836, border: 0x6e4c2e },
   steel_tile: { floor: 'tile', tones: [0xd9dde0, 0xcfd4d8, 0xe2e6e8], grout: 0xa9b0b6, border: 0x7d868e },
 } as const satisfies Record<string, FloorStyle>;
 
@@ -130,9 +136,9 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - sash 커튼을 단 네모 창(수 = 폭 칸) · door 닫힌 안쪽 문(수 = 0 나무 문, 1 작은 창이 난 흰 문) · shoji 창호지 미닫이(수 = 폭 칸) · post 짙은 나무 기둥
  * - chalk 칠판(수 = 폭 칸, 글자 없이 분필 선과 도형) · cork 알림판(수 = 폭 칸, 빈 색종이들) · hoop 농구 골대 · bars 벽에 붙은 사다리 틀(수 = 폭 칸) · curtain 무대 막(수 = 폭 칸)
  * - beam 굵은 나무 기둥과 버팀목 · pane 네모난 헛간 창(수 = 폭 칸, 창턱에 볕) · tack 벽에 건 밧줄과 굴레, 말굽
- * - dart 다트판(주점, 2026-12-25)
+ * - dart 다트판(주점, 2026-12-25) · dial 안에서 본 시계탑의 큰 시계판
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'dragon' | 'breach' | 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'beam' | 'pane' | 'tack' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'dial' | 'dragon' | 'breach' | 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'beam' | 'pane' | 'tack' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 축사(2026-12-29, rooms/barn.ts): 다져진 흙에 짚이 흩어진 바닥, 꿀빛 세로 널 벽과 막돌 밑단, 굵은 들보
@@ -178,11 +184,19 @@ export const ROOM_LOOKS = {
   cloudstone: { floor: 'stone', tones: [0xdeecfa, 0xf9f9ef, 0xeef6ff], grout: 0xb3ccdc, wall: 0xb7d1e5, panel: 0x8aabc4, base: 0x68789c, trim: 0xffe5a3, edge: [0x8aabc4, 0x68789c] },
   frost: { formation: 'ice', floor: 'stone', tones: [0x88bcd9, 0xa1d5e5, 0x9cc9e1], grout: 0x749fc1, wall: 0x598db9, panel: 0x4571a1, base: 0x355c82, trim: 0xbfeaff, edge: [0x4571a1, 0x355c82] },
   amethyst: { formation: 'quartz', floor: 'stone', tones: [0x594a72, 0x51466b, 0x5e537d], grout: 0x403653, wall: 0x47375e, panel: 0x37324f, base: 0x282039, trim: 0x926dc4, edge: [0x37324f, 0x282039] },
+  palace: { floor: 'stone', tones: [0xeedab5, 0xe5cda3, 0xf9edcd], grout: 0xb99464, wall: 0xf6e6c4, panel: 0xa43338, base: 0x79412c, trim: 0xeabc62, mould: true, edge: [0xc29555, 0x916745] },
   ivory: { formation: 'bone', floor: 'stone', tones: [0xb69b79, 0xbba17e, 0xc2a886], grout: 0x926b50, wall: 0xd6bc90, panel: 0xad8967, base: 0x87664e, trim: 0xf4dfb3, edge: [0xad8967, 0x87664e] },
   basalt: { brick: 0x493d3c, floor: 'stone', tones: [0x4c4950, 0x565155, 0x5b5557], grout: 0x343038, wall: 0x675653, panel: 0x493d3c, base: 0x352c2b, trim: 0xbf7145, edge: [0x493d3c, 0x352c2b] },
   coast: { windowView: 'sea', floor: 'plank', tones: [0xb98452, 0xc5925d, 0xd9a775], grout: 0x85572f, wall: 0xe1c79d, panel: 0x437e7a, base: 0x513721, trim: 0x996038, edge: [0x437e7a, 0x513721] },
   clay: { brick: 0xb35f3d, floor: 'stone', tones: [0xcb8a59, 0xc17c4b, 0xd08c5a], grout: 0x995836, wall: 0xe1aa78, panel: 0xb35f3d, base: 0x7c3f2e, trim: 0x915134, edge: [0xb35f3d, 0x7c3f2e] },
   cabin: { slope: 0.065, windowView: 'sea', floor: 'plank', tones: [0x946344, 0x845539, 0xa16f49], grout: 0x44271f, wall: 0xb48561, panel: 0x61382a, base: 0x39201b, trim: 0x583322, mould: true, edge: [0x513123, 0x39201b] },
+  haunted: { floor: 'plank', tones: [0x413544, 0x524051, 0x493342], grout: 0x26192d, wall: 0x493c5b, panel: 0x3c3048, base: 0x211a2b, trim: 0xb79166, edge: [0x372d43, 0x262137] },
+  parkTower: { park: true, floor: 'stone', tones: [0xeddcc3, 0xe1d0b8], grout: 0xb8a382, wall: 0xbc9669, base: 0x967653, trim: 0xffda80, edge: [0x99805e, 0x88684a] },
+  // 큰 번화가의 새 방 넷(2026-12-30, rooms/down.ts): 백화점(크림 대리석과 청록 판), 그 옥상(돌난간), 시계탑 안(따뜻한 돌벽), 음반 가게(붉은 널과 청록 판)
+  salon: { floor: 'check', tones: [0xf5eddc, 0xe3cfb4], grout: 0xc4ab88, wall: 0xf6eddb, panel: 0x3f716f, base: 0x274c4c, trim: 0xe6b860, mould: true, edge: [0xa88a62, 0x8c7050] },
+  rooftop: { roof: true, floor: 'stone', tones: [0xd6c8b2, 0xcabba4, 0xe0d4c0], grout: 0xa4937c, wall: 0xf0e4cc, base: 0xc2ab8a, trim: 0xe0b058, edge: [0xe6d6ba, 0xc8b492] },
+  belfry: { brick: 0x9a7f62, floor: 'plank', tones: [0xa9794c, 0x9f6f43, 0xb38456], grout: 0x664420, wall: 0xd2b592, panel: 0xa58868, base: 0x6a4a30, trim: 0xe6b860, edge: [0x8a6c4c, 0x72583c] },
+  records: { floor: 'plank', tones: [0xb07a50, 0xa67046, 0xbb865c], grout: 0x70462a, wall: 0xf3e6cc, panel: 0x2f6468, base: 0x1f4448, trim: 0xe6b860, mould: true, edge: [0x66462c, 0x553a24] },
   balcony: { balcony: true, floor: 'stone', tones: [0x53658d, 0x4e5d7f, 0x5b7093], grout: 0x243152, wall: 0x40577e, base: 0x263155, trim: 0xf1ce84, edge: [0x52648a, 0x364468] },
   dome: { windowView: 'sky', floor: 'stone', tones: [0xd4dcea, 0xc4cde3, 0xe3e5f3], grout: 0x9ca8c6, wall: 0x435683, panel: 0x27365d, base: 0xb58e54, trim: 0xffe2a0, mould: true, edge: [0x52648a, 0x364468] },
   tavern: { floor: 'plank', tones: [0x7a5234, 0x70492d, 0x845b3b], grout: 0x3f2916, wall: 0xd9bf94, panel: 0x6a4428, base: 0x3f2716, trim: 0x8a6238, mould: true, edge: [0x4a3020, 0x3c2618] },
@@ -532,6 +546,35 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
       return mix(facet, trim, (rock === 'ice' ? 0.22 : 0.1) + hash2(k, side) * 0.29);
     };
   }
+  if (look.park) {
+    const view = spritePixels('city/bf-view');
+    return (u, v) => {
+      if (v < 5) return base;
+      if (v === 22 || v === 23 || v === 28 || (v < 28 && u % 32 < 3)) return trim;
+      if (v < 28 && u % 8 === 0) return wall;
+      const x = Math.floor((u + length * side) * view.width / (length * 4)) % view.width;
+      const y = Math.max(0, view.height - 1 - Math.floor(v * view.height / height));
+      const i = (y * view.width + x) * 4;
+      return (view.data[i] << 16) | (view.data[i + 1] << 8) | view.data[i + 2];
+    };
+  }
+  if (look.roof) {
+    const { width, height: h, data } = spritePixels(night ? 'city/dt-r-view-night' : 'city/dt-r-view');
+    return (u, v) => {
+      // 돌난간: 받침, 배가 부른 기둥들, 갓돌. 여섯 칸마다 굵은 기둥이 갓돌 위로 솟는다.
+      const post = u % 96;
+      if (post < 11 && v < 33) return v > 29 ? (v === 30 ? shade(base, 0.8) : trim) : post === 0 || post === 10 || v === 5 ? shade(base, 0.86) : post < 4 ? 0xfaf1de : wall;
+      if (v < 6) return v === 5 ? wall : base;
+      if (v >= 22 && v < 27) return v === 22 ? shade(base, 0.8) : v === 26 ? 0xfaf1de : wall;
+      const k = (u % 8) - 3.5;
+      const belly = v < 9 || v > 19 ? 2.6 : 1.4 + Math.sin(((v - 9) / 10) * Math.PI) * 1.9;
+      if (v < 22 && Math.abs(k) < belly) return k < -0.6 ? 0xfaf1de : k > 1 ? base : wall;
+      const x = (u + side * 416) % width;
+      const i = (Math.max(0, h - 1 - v) * width + x) * 4;
+      const c = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      return v < 22 ? shade(c, 0.82) : c;
+    };
+  }
   if (look.slope || look.balcony) {
     const { width, height: h, data } = spritePixels(look.balcony ? 'city/lm-islands' : 'city/lm-hull');
     const sample = (u: number, v: number) => {
@@ -768,6 +811,26 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
         if ((Math.abs(du) < 1 && dv > 0 && dv < 5) || (Math.abs(dv) < 1 && du > 0 && du < 4)) return 0x3a3028;
         if (r > 4.6 && (Math.abs(du) < 1 || Math.abs(dv) < 1)) return 0x6b5a48;
         return 0xfaf5e8;
+      },
+    };
+  }
+  if (kind === 'dial') {
+    // 시계탑 안에서 본 큰 시계판: 우윳빛 유리로 밖의 빛이 들고 숫자 자리와 바늘은 뒤집혀 비친다.
+    const cv = 55;
+    const R = 19;
+    return {
+      u0: c - R - 1, u1: c + R + 1, v0: cv - R, v1: cv + R + 1,
+      color: (u, v) => {
+        const du = u + 0.5 - c;
+        const dv = v + 0.5 - cv;
+        const r = Math.hypot(du, dv);
+        if (r > R) return null;
+        if (r > R - 3) return r > R - 1 ? BRASS[1] : r > R - 2 ? BRASS[2] : BRASS[0];
+        if (Math.abs(du) < 0.8 || Math.abs(dv) < 0.8 || Math.abs(r - 9) < 0.6) return shade(BRASS[1], 0.7);
+        const a = (Math.atan2(dv, du) / (Math.PI / 6) + 12.5) % 1;
+        if (r > R - 6 && Math.abs(a - 0.5) < 0.16) return 0x6b5038;
+        const glow = 1 - r / R;
+        return dark ? mix(0xe8b25a, 0xfff0b8, glow) : mix(0xcfe6ee, 0xfffbe8, glow);
       },
     };
   }

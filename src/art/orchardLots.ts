@@ -172,6 +172,18 @@ export function paintCare(kind: 'wet' | 'rich') {
   return p.done();
 }
 
+/** 묘목을 심을 흙 자리를 두르는 고리 */
+export function paintAim() {
+  const p = painter(40, 22);
+  for (let y = 0; y < 22; y++) {
+    for (let x = 0; x < 40; x++) {
+      const r = Math.hypot((x - 19.5) / 19.5, (y - 10.5) / 10.5);
+      if (r <= 1 && r > 0.72) p.dot(x, y, r > 0.93 || r <= 0.78 ? 0x3a2418 : 0xffe14d);
+    }
+  }
+  return p.done();
+}
+
 /** 정성이 오를 때 떠오르는 +2% */
 export const paintPlus = (percent: number) => paintCount(`+${percent}%`);
 
