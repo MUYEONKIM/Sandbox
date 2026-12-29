@@ -7,8 +7,8 @@ export const ORCHARD_FRUITS = [
   'star_apple', 'honey_tangerine', 'dew_cherry', 'moon_pear', 'rose_peach', 'dusk_persimmon',
 ] as const;
 export type OrchardFruit = typeof ORCHARD_FRUITS[number];
-export const TREE_FRAME = { width: 80, height: 96, footX: 40, footY: 90 } as const;
-export const TREE_HEIGHT = { sapling: 23, young: 46, leaf: 84, bloom: 84, small: 84, ripe: 84 };
+export const TREE_FRAME = { width: 128, height: 144, footX: 64, footY: 136 } as const;
+export const TREE_HEIGHT = { sapling: 32, young: 67, leaf: 128, bloom: 128, small: 128, ripe: 128 };
 
 export function treeFrame(stage: OrchardStage, snow: boolean) {
   return ORCHARD_STAGES.indexOf(stage) + (snow ? 6 : 0);
