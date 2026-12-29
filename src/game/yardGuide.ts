@@ -53,7 +53,7 @@ export function orchardGuide(state: Grove | null | undefined, now: number): Yard
   if (fruit) return step(`다래에게 ${label(fruit.item)} 팔기`, 'keeper');
   if (!state.me.lots.length) return step('빈 땅 고르기', 'lot');
   const trees = state.lots.filter((l) => l.mine).flatMap((l) => l.trees).filter((t) => t.picked < 5);
-  if (!trees.length) return Object.values(state.bag).some((n) => n > 0) ? step('사과나무 심기', 'slot') : null;
+  if (!trees.length) return Object.values(state.bag).some((n) => n > 0) ? step('사과나무 심기', 'slot') : step('다래에게 묘목 사기', 'keeper');
   const ripe = trees.find((t) => due(t.grown, now) && due(t.ripe, now));
   if (ripe) return step(`${label(ripe.kind)} 거두기`, 'tree');
   const young = trees.filter((t) => !due(t.grown, now));

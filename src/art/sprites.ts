@@ -7,40 +7,24 @@ import { HOMES } from '../game/homes';
 const NAMES = [
   'npc/orchardist',
   'orchard/place/basket',
-  'orchard/place/beds',
   'orchard/place/can',
   'orchard/place/cart-back',
   'orchard/place/cart-x-back',
   'orchard/place/cart-x',
   'orchard/place/cart',
-  'orchard/place/hive',
-  'orchard/place/house-back',
-  'orchard/place/house-x-back',
-  'orchard/place/house-x',
-  'orchard/place/house',
-  'orchard/place/ladder-x',
-  'orchard/place/ladder',
-  'orchard/place/lights-x',
-  'orchard/place/lights',
+  'orchard/place/oldtree-back',
+  'orchard/place/oldtree-x-back',
+  'orchard/place/oldtree-x',
+  'orchard/place/oldtree',
   'orchard/place/picnic-back',
   'orchard/place/picnic-x-back',
   'orchard/place/picnic-x',
   'orchard/place/picnic',
-  'orchard/place/pinwheel',
   'orchard/place/press-back',
   'orchard/place/press-x-back',
   'orchard/place/press-x',
   'orchard/place/press',
   'orchard/place/sack',
-  'orchard/place/shed-back',
-  'orchard/place/shed-x-back',
-  'orchard/place/shed-x',
-  'orchard/place/shed',
-  'orchard/place/swing-back',
-  'orchard/place/swing-x-back',
-  'orchard/place/swing-x',
-  'orchard/place/swing',
-  'orchard/place/water',
   'Smoke0000',
   'Smoke0001',
   'Smoke0002',
@@ -4471,7 +4455,7 @@ export type SpriteName = (typeof NAMES)[number] | FieldSprite;
 const images = new Map<string, HTMLImageElement>();
 
 /** png가 아닌 그림(무손실 webp, 2026-12-04 시작마을 들판 바닥 약 145KB, png면 약 500KB) */
-const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field')));
+const WEBP = new Set<string>(NAMES.filter((name) => name.startsWith('village/ground-field') || name.startsWith('orchard/place/oldtree')));
 
 export function spriteUrl(name: string) {
   if (name.startsWith('field/')) return assetUrl(`sprites/field/${SNOW ? 'snow' : 'autumn'}/${name.slice(6)}.webp`);

@@ -37,7 +37,7 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   ],
   backhill: [{ to: 'plains', name: '시작마을', at: [46.5, 72.5], lift: 66, marks: [['town/way-town', 48, 71]] }],
   cityhomes: [{ to: 'plains', name: '시작마을', at: [49.5, 30], lift: 66, marks: [['town/way-town', 49, 28], ['town/way-town', 49, 31]] }],
-  orchard: [{ to: 'plains', name: '시작마을', at: [0.5, 25], lift: 60, gate: 'orchard' }],
+  orchard: [{ to: 'plains', name: '시작마을', at: [0.5, 25], lift: 66, gate: 'orchard' }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
   duskfield: [
     { to: 'plains', name: '시작마을', at: [0.5, 13], lift: 60, marks: [['ruin/pl-post', 1, 10], ['ruin/pl-post', 1, 15]] },

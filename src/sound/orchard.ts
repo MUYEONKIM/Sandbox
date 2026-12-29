@@ -1,6 +1,6 @@
 import { sound } from './engine';
 
-type Sound = 'leaves' | 'drop' | 'water' | 'bee' | 'cut';
+type Sound = 'leaves' | 'drop' | 'water' | 'bee' | 'cut' | 'grown';
 
 export function orchardSound(kind: Sound) {
   const bus = sound.synth();
@@ -53,6 +53,11 @@ export function orchardSound(kind: Sound) {
     case 'bee':
       voice(0, .48, 225, 272, .013, 'sawtooth');
       voice(.25, .38, 268, 200, .01, 'sawtooth');
+      break;
+    case 'grown':
+      // 열매가 달리는 순간: 잎 소리 위로 맑은 음 넷이 오른다.
+      voice(0, .3, 2800, 1200, .1);
+      [523, 659, 784, 1047].forEach((f, i) => voice(i * .085, .5, f, f, .07, 'triangle'));
       break;
     case 'cut':
       voice(0, .18, 1100, 180, .24);
