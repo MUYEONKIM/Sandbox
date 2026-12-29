@@ -129,3 +129,10 @@ export function pictures(id: string, names: string[]) {
     image: (name: string) => images.get(name)!,
   };
 }
+
+export interface ArtsVisit {
+ done?():void;
+ upright?:boolean;
+}
+export const kitArts=(kit:Kit)=>(kit as Kit & {arts?:ArtsVisit}).arts;
+
