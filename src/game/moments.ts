@@ -4,7 +4,7 @@ import type { RunView } from '../net/run';
 
 type Facts = Record<string, string | number | boolean>;
 type Kind = 'run_win' | 'run_back' | 'crop_sold' | 'loot_sold' | 'harvest' | 'fish' | 'mine' | 'work'
-  | 'cook' | 'forge' | 'bet' | 'trade' | 'level' | 'adventure';
+  | 'cook' | 'forge' | 'bet' | 'trade' | 'level' | 'adventure' | 'grown' | 'fruit' | 'graft';
 export type Moment = { moment: Kind; facts: Facts; since?: number };
 export type MomentScene = Omit<QuestScene, 'quest'> & { quest?: string };
 type Host = {

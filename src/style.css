@@ -28,6 +28,11 @@ canvas {
   image-rendering: pixelated;
 }
 
+#game.waiting-field canvas,
+#game.waiting-field + #hud {
+  visibility: hidden;
+}
+
 #hud {
   position: fixed;
   inset: 0;

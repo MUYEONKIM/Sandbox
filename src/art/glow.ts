@@ -178,6 +178,9 @@ export const GLOW_LOOKS = {
   root_window: { color: 0xffd890, pool: 34, halo: 14, head: 22, flicker: 0.05, fire: false },
   // 농장 다시 디자인(2026-12-24): 길가의 등, 온실과 바깥 건물의 창, 울타리 기둥의 작은 등. 높이는 그림에서 잰 값, 색과 크기는 에이전트가 정함.
   farm_lamp: { color: 0xffc878, pool: 64, halo: 20, head: 44, flicker: 0.06, fire: false },
+  // 목장(2026-12-29): 기둥 등과 나무 문에 건 등
+  ranch_post: { color: 0xffc878, pool: 60, halo: 18, head: 68, flicker: 0.06, fire: false },
+  ranch_gate: { color: 0xffc878, pool: 56, halo: 18, head: 48, flicker: 0.06, fire: false },
   farm_window: { color: 0xffc46a, pool: 56, halo: 18, head: 18, flicker: 0.03, fire: false },
   farm_post: { color: 0xffd08a, pool: 34, halo: 11, head: 24, flicker: 0.07, fire: false },
   // 전망 탑 산(2026-12-25): 탑 꼭대기 등불(맵에서 가장 밝은 한 점)과 전망층 창, 탑과 승강장의 문, 길가의 등
@@ -261,6 +264,8 @@ function cityLights(): Record<string, FixedLight[]> {
   };
   for (const tone of ['a-red', 'a-blue', 'b-mint', 'b-pink', 'c-yellow', 'd-teal', 'e-coral', 'f-lilac']) add(`hill:houses/${tone}`, 3, 3, [0.5]);
   for (const name of ['land/ct-home', 'city/hm-a-warm', 'city/hm-b-warm', 'city/hm-d-brick']) add(name, 3, 3, [0.5]);
+  add('ranch/place/barn', 7, 5, [0.12, 0.85]);
+  add('ranch/place/keeper', 4, 3, [0.7]);
   add('land/ct-shop', 5, 4, [0.3, 0.7]);
   add('hill:villa/house', 8, 6, [0.25, 0.75]);
   // 전망 탑 산: 승강장 둘의 문과 창, 탑의 문(꼭대기 등불은 아래 towerLights)
@@ -429,6 +434,10 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'land/i-igloo-x': [{ look: 'igloo_door', gx: 2.8, gy: 1.3 }],
   'ruin/u-lamp': [{ look: 'salt_lamp', gx: 0.5, gy: 0.5 }],
   // 농장: 길가 등, 호박 등, 온실. 'fm-window'와 'fm-post'는 그림이 아니라 빛만 놓는 자리다(farmLand.ts farmGlows: 바깥 건물의 창, 울타리의 작은 등).
+  // 기둥 등은 어느 방향에서나 그림 오른쪽에 달렸다. 나무 문의 등은 뒤쪽 기둥에 달렸다.
+  'ranch/place/post': [{ look: 'ranch_post', gx: 1.2, gy: -0.2 }],
+  'ranch/place/gate': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
+  'ranch/place/gate-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
   'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-lamp': [{ look: 'lake_lamp', gx: 0.5, gy: 0.5 }],
   'city/pk-float': [{ look: 'lake_float', gx: 0.5, gy: 0.5 }],

@@ -820,7 +820,7 @@ export const FLOORS: Record<TowerId, FloorPlan> = {
   ...(Object.fromEntries(
     CITY_ROOM_IDS.map((id): [CityRoomId, FloorPlan] => [
       id,
-      { ...plain, number: null, style: 'plain', area: roomArea(CITY_ROOMS[id]), doorways: [], flights: roomFlights(id), portals: roomPortals(id), look: roomLook(id) },
+      { ...plain, number: null, style: 'plain', area: roomArea(CITY_ROOMS[id]), doorways: [], flights: roomFlights(id), portals: roomPortals(id), get look() { return roomLook(id); } },
     ]),
   ) as Record<CityRoomId, FloorPlan>),
   elevator: {

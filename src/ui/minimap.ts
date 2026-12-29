@@ -53,6 +53,7 @@ export interface MinimapState {
   others: Tile[];
   blocks: Tile[];
   portals: Tile[];
+  orchardWater?: Tile;
   /** 모험 맵의 보스·중간 보스·수문장(이번 판에 이긴 것은 빠짐) */
   bosses: BossDot[];
 }
@@ -420,7 +421,25 @@ export class Minimap {
     }
   }
 
-  draw({ me, others, blocks, portals, bosses }: MinimapState) {
+  /** 돌아올 때 내 밭이 다른 자리일 수 있어 물통에 작은 사과를 찍는다. */
+  private apple(tile: Tile) {
+    const at = this.toScreen(tile);
+    const x = Math.round(at.x), y = Math.round(at.y);
+    const { ctx } = this;
+    ctx.fillStyle = COLOR_EDGE;
+    ctx.fillRect(x - 4, y - 2, 9, 5);
+    ctx.fillRect(x - 3, y - 3, 7, 7);
+    ctx.fillRect(x, y - 5, 4, 3);
+    ctx.fillStyle = '#83c449';
+    ctx.fillRect(x + 1, y - 4, 2, 1);
+    ctx.fillStyle = '#ec6438';
+    ctx.fillRect(x - 3, y - 1, 7, 3);
+    ctx.fillRect(x - 2, y - 2, 5, 5);
+    ctx.fillStyle = '#fff5c7';
+    ctx.fillRect(x - 2, y - 1, 2, 1);
+  }
+
+  draw({ me, others, blocks, portals, bosses, orchardWater }: MinimapState) {
     const { ctx } = this;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (this.ways.length) this.placeWays();
@@ -461,6 +480,7 @@ export class Minimap {
       const { x, y } = this.toScreen(block);
       ctx.fillRect(x - 1, y, 2, 1);
     }
+    if (orchardWater) this.apple(orchardWater);
     this.drawDots(portals, bosses, others, me);
   }
 

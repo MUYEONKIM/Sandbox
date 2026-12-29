@@ -559,7 +559,7 @@
 
 .pet-help {
   position: absolute;
-  z-index: 3;
+  z-index: 18;
   width: min(300px, calc(100vw - 16px));
   padding: 2px 4px;
   overflow-y: auto;

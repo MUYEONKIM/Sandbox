@@ -50,7 +50,9 @@ export type HelpId =
   | 'ladder'
   | 'oddeven'
   | 'snail'
+  | 'orchard'
   | 'farm'
+  | 'ranch'
   | 'coop'
   | 'landMap'
   | 'advEnter'
@@ -466,6 +468,16 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   },
 
   // ── 농사 ──
+  orchard: {
+    title: '과수원',
+    lines: [
+      '다래와 이야기하고 첫 사과나무를 심습니다. 미니맵의 작은 사과는 내 밭 물통 자리입니다.',
+      '나무 곁에서 F를 누르거나 나무를 누르면 익은 열매가 떨어집니다. F를 길게 누르면 내 밭을 한꺼번에 흔듭니다.',
+      '물통에서 내 밭과 다른 사람의 밭에 하루 한 번씩 물을 줄 수 있습니다. 벌통에서는 꿀을 거둡니다.',
+      '다 자란 나무는 열매를 거둔 뒤 다래에게 접붙이기를 맡길 수 있습니다.',
+      '열매와 꿀은 농협에서 팔거나 선물하고 요리에 씁니다.',
+    ],
+  },
   farm: {
     title: '농장',
     lines: [
@@ -475,6 +487,16 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
       '자라는 작물에는 칭찬이나 비난을 누를 수 있습니다. 받은 칭찬은 작물을 팔 때 값을 올리고, 비난은 내립니다.',
       '거둔 작물은 농협에서 팔고, 펫 먹이로도 씁니다.',
       '농장에서는 내 땅에만 블록을 놓을 수 있습니다.',
+    ],
+  },
+  ranch: {
+    title: '목장',
+    lines: [
+      '보리에게 첫 병아리를 받아요. 이름은 한 글자에서 여덟 글자까지예요.',
+      '여물통에 풀이나 작물, 농협 사료를 부으면 함께 먹어요. 풀밭에 나가면 한 몫씩 덜 먹어요.',
+      '하루 한 번 쓰다듬으면 더 친해져요. 먹지 못한 날에만 하트가 조금 줄어요.',
+      '자란 동물이 남긴 것은 다가가면 거둬요. 오래 비워도 한 번 거둘 만큼 남아요.',
+      '보리에게서 나무와 돌로 축사를 넓힐 수 있어요. 농협에서 생산물을 팔아요.',
     ],
   },
   coop: {
@@ -775,6 +797,7 @@ export const helpOf = (id: HelpId): HelpText => {
 };
 
 export function mapHelp(id: MapId): HelpId | null {
+  if (id === 'orchard') return 'orchard';
   if (id.startsWith('adv_')) return 'advMap';
   if (/^villa2\d\d$/.test(id)) return 'villa';
   if (isRunMap(id)) return roadHelp(runRegion(id));

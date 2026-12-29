@@ -826,6 +826,7 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
   const sand = soilAt('sand');
   const gravel = soilAt('gravel');
   if (sand || gravel) yield;
+  const mud = field ? soilAt('mud') : null;
   const ember = soilAt('glow');
   if (ember) yield;
   /** 모래밭의 한 픽셀(모래도 자갈도 아니면 −1). 물에 닿는 자리는 젖어 어둡다. */
@@ -1119,6 +1120,15 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
     const base = foot.at(gx, gy) + rag * 0.4;
     if (base < 0.16) return shade(f.verge[at], 0.84);
     const d = first.d.at(gx, gy) + rag * 0.5;
+    if (mud) {
+      // 진흙: 짓이겨진 테두리, 젖은 가운데, 하늘이 비친 고인 물
+      const wet = mud.at(gx, gy) + rag * 0.5;
+      if (wet > 0.3) {
+        const c = shade(f.soil[at], wet < 0.46 ? 0.8 : 0.62);
+        if (wet > 0.8 && f.drift[at] > 0.12) return snow ? (rag > 0.3 ? 0xdfeaf2 : 0xa9bccb) : rag > 0.34 ? 0xa9b7b4 : rag < -0.3 ? 0x5d5148 : 0x74746c;
+        return rag > 0.38 ? shade(c, 1.22) : c;
+      }
+    }
     if (gravel && gravel.at(gx, gy) > 0.3 + rag * 0.5) return f.track[at];
     if (d < pathHalf || (dirt && dirt.at(gx, gy) > 0.3 + rag)) return f.soil[at];
     const edge = Math.min(d - pathHalf, -pavedIn(gx, gy), base - 0.16);

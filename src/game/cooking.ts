@@ -75,13 +75,24 @@ const FOOD_ORDER = [
   'wheat_sweetfish',
 ];
 const ICON = 16;
+const ranchFoods = new Set(['omelet', 'milk_soup', 'cream_stew', 'truffle_omelet', 'pudding', 'ranch_meal']);
+const orchardFoods = new Set(['apple_pie', 'tangerine_tea', 'cherry_cake', 'pear_salad', 'peach_tart', 'dried_persimmon']);
+
+function productIcon(id: string) {
+  const kind = ranchFoods.has(id) ? 'ranch' : orchardFoods.has(id) ? 'orchard' : '';
+  return kind && import.meta.env.BASE_URL + 'sprites/' + kind + '/goods/' + id + '.webp';
+}
 
 /** 음식 그림을 보이는 칸(배경 한 장에서 자리만 옮긴다). 모르는 음식이면 빈 칸 */
 export function foodIcon(parent: HTMLElement, id: string) {
   const icon = document.createElement('i');
   icon.className = 'food-icon';
   const at = FOOD_ORDER.indexOf(id);
-  if (at >= 0) {
+  const product = productIcon(id);
+  if (product) {
+    icon.style.backgroundImage = 'url("' + product + '")';
+    icon.style.backgroundSize = '100%';
+  } else if (at >= 0) {
     icon.style.backgroundImage = `url(${spriteUrl('kitchen/foods')})`;
     icon.style.backgroundPosition = `${(at * 100) / (FOOD_ORDER.length - 1)}% 0`;
   }
@@ -100,6 +111,8 @@ export function loadFoodIcons() {
 
 /** 음식 그림 한 칸을 img 주소로(선물 창). 그림을 아직 읽지 못했으면 빈 글 */
 export function foodIconUrl(id: string) {
+  const product = productIcon(id);
+  if (product) return product;
   const at = FOOD_ORDER.indexOf(id);
   if (at < 0) return '';
   const known = urls.get(id);
