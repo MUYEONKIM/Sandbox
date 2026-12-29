@@ -13,4 +13,8 @@ export const places: Partial<Record<string, keyof typeof scenes>> = {
   ice: 'hill-ice',
   pagoda: 'hill-pagoda',
   volcano: 'hill-volcano',
+  white: 'hill-white',
+  mist: 'hill-mist',
+  geode: 'hill-geode',
+  mush: 'hill-mush',
 };
