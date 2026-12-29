@@ -3,6 +3,7 @@ import { openPictures } from '../ui/pictures';
 import { ROOM_AT, isCityRoom } from './cityRooms';
 import { experience } from './experience';
 import { VIEW3D_ON } from '../view3d/on';
+import { loadSoon } from '../view3d/look';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SIGHTS } from './sights/arts';
 import { DOWN_SIGHTS } from './sights/down';
@@ -148,14 +149,18 @@ export class Sights {
       );
     if (VIEW3D_ON && (isScope(sight) || sight.id.startsWith('arts-gallery-'))) {
       const here = this.list;
-      void import('../view3d/artsVisit')
-        .then(({ visit }) => {
-          if (this.list !== here || this.shown?.isOpen) return;
-          this.shown = visit(this.host.root(), isScope(sight) ? 'city-scope' : 'gallery',
+      const { x, y } = this.host.here();
+      // 받는 사이에 다른 칸으로 걸어갔으면 열지 않는다.
+      const still = () => this.list === here && !this.shown?.isOpen && this.host.here().x === x && this.host.here().y === y;
+      const id = isScope(sight) ? 'city-scope' : 'gallery';
+      void Promise.all([import('../view3d/artsVisit'), loadSoon(id)])
+        .then(([{ visit }]) => {
+          if (!still()) return;
+          this.shown = visit(this.host.root(), id,
             { work: sight.start, low: sight.id === 'homes-lookout', now: this.host.now }, this.host.cover, flat);
         })
         .catch(() => {
-          if (this.list === here) this.shown = flat();
+          if (still()) this.shown = flat();
         });
     } else this.shown = flat();
     experience(sight.id);

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { VIEW3D_ON } from '../view3d/on';
+import { closeOnBack } from '../view3d/look';
 import type { Options } from '../view3d';
 import { gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
@@ -195,6 +196,7 @@ export class CityTransit {
   /** 때맞춰 오는 탈것을 기다리는 중: 이 칸에 그대로 서 있으면 왔을 때 탄다 */
   private wait: { ride: HillRide; at: Tile } | null = null;
   private inside?: { close(): void; readonly isOpen?: boolean };
+  private unhook?: () => void;
   private readonly warmed = new Set<Options['id']>();
   private lastX = -1;
   private lastY = -1;
@@ -326,6 +328,13 @@ export class CityTransit {
   closeView() {
     this.inside?.close();
     this.inside = undefined;
+    this.unhook?.();
+    this.unhook = undefined;
+  }
+
+  /** 3D로 타는 동안 휴대폰의 뒤로 가기는 내리기다. 아직 내릴 수 없는 때였으면 다시 건다. */
+  private hookBack() {
+    this.unhook = closeOnBack(() => (this.canGetOff ? this.getOff() : this.hookBack()));
   }
 
   preload({ x, y }: Tile) {
@@ -467,6 +476,7 @@ export class CityTransit {
     this.host.follow(view.car);
     this.host.boarded();
     if (!VIEW3D_ON || !scene) return;
+    this.hookBack();
     const timer = window.setTimeout(() => {
       void import('../view3d').then(({ openView3D, daylight }) => {
         if (this.inside !== pending || this.riding !== riding || performance.now() - riding.since >= ride.ms) return;
