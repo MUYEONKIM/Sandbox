@@ -6,7 +6,7 @@ import { pasture, ranchAction, ranchState, type Animal, type RanchState } from '
 import { ranchSound } from '../sound/ranch';
 import type { NameTags } from '../ui/nametags';
 import { ranchWindow } from '../ui/ranch';
-import { kstHour, phaseOf } from './daylight';
+import { kstHour } from './daylight';
 import { moments } from './moments';
 import type { Economy } from './economy';
 import { barnNo, myBarn, setRanch } from './ranchGate';
@@ -320,7 +320,8 @@ export class Ranch {
     const now = Date.now();
     if (now >= this.nextCheck) {
       const day = Math.floor((now + 9 * 3600000) / 86400000);
-      const night = phaseOf(kstHour(now)) === 'evening';
+      const hour = kstHour(now);
+      const night = hour >= 22 || hour < 5;
       const refresh = day !== this.day || (!this.barn && night !== this.night);
       this.day = day;
       this.night = night;
