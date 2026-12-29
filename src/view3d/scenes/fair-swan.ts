@@ -2,7 +2,8 @@ import { Vector3 as V, type ShaderMaterial } from 'three';
 import { red,gold,cream,iron,tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { chassis,onboard } from './midway';
-export {load} from './scenery';
+import {loadParts,paintwork} from './paintwork';
+export const load=loadParts('swan');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
@@ -12,18 +13,30 @@ export function make(material:ShaderMaterial){
     m.post(iron,x,.56,.6,.15,1.1);m.ball(gold,x,1.16,.6,.26,true);
   }
   back.add(m.group());
+  const art=paintwork(material,'swan');
   m.add('ball',cream,new V(0,.37,0),1.36,.76,1.95);
   m.box(red,0,.69,.21,.81,.16,.85);
   for(const x of [-.48,.48]){
     m.add('ball',0xfffcf0,new V(x,.54,.05),.41,.51,1.3);
     m.box(gold,x,.64,0,.11,.05,1.32);
   }
-  m.beam(cream,new V(0,.46,-.68),new V(0,1.02,-.63),.23);
-  m.ball(cream,0,1.1,-.7,.48);
-  m.box(gold,0,1.05,-.93,.25,.11,.34);
-  for(const x of [-.186,.186])m.ball(iron,x,1.15,-.785,.066);
+  for(const side of [-1,1]){
+    art.panel(moving,3,.58*side,.74,.01,.62*side,.49,-side*.76);
+    art.panel(moving,3,.54*side,.58,0,1.55,.65,Math.PI/2);
+    art.panel(back,5,side*1.52,.061,-1,2.8,2.8,0,-Math.PI/2);
+  }
+  art.panel(moving,0,0,.81,-.14,1.74,1.4,Math.PI/2);
+  art.panel(moving,1,0,1.12,-.67,.5,1.07);
+  art.panel(moving,2,0,1.12,-.72,.5,1.07);
+  art.panel(moving,4,0,.72,-.42,.98,.42);
+  for(let j=0;j<12;j++){
+    const a=tau*j/12;
+    m.ball(gold,.129*Math.sin(a),.87+.129*Math.cos(a),-.379,.05);
+  }
+  m.ball(gold,0,.87,-.37,.095);
+  art.finish();
   moving.add(m.group());
-  seat.position.set(.26,1.39,.41);
+  seat.position.set(0,1.34,.5);
   return {back,front,moving,seat,motion:(t:number)=>t*tau,frame(a:number){
     moving.position.set(5*Math.sin(a),.12+.025*Math.sin(a*12),4*Math.cos(a)-4.8);
     moving.rotation.y=a-Math.PI/2;
