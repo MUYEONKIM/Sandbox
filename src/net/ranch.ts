@@ -73,9 +73,9 @@ export async function pasture(): Promise<Animal[]> {
 
 const errors: Record<string, string> = {
   'bad name': '이름을 한 글자에서 여덟 글자로 지어 주세요.',
-  'first hen': '보리가 병아리를 안고 기다리고 있어요.',
-  taken: '?? ??? ???.', duplicate: '?? ?? ? ?????.', moved: '??? ?????.',
-  full: '빈자리가 없어요.', 'not enough': '가진 것이 모자라요.', done: '오늘은 벌써 쓰다듬었어요.',
+  'first hen': '보리가 기다리고 있어요.',
+  taken: '이미 주인이 있어요.', duplicate: '이미 붙여 준 이름이에요.', moved: '자리가 바뀌었어요.',
+  full: '빈자리가 없어요.', 'not enough': '가진 것이 모자라요.', done: '이미 돌봤어요.',
   'not ready': '아직 없어요.', off: '지금은 목장이 닫혀 있어요.',
 };
 
@@ -101,7 +101,7 @@ export async function ranchAction(economy: Economy, verb: RanchVerb, args: Ranch
 export interface Hall {
   now: string;
   gold: string;
-  me: { sector: number; level: 1 | 2 | 3; feed: number; taught: boolean };
+  me: { sector: number; owned: boolean; level: 1 | 2 | 3; feed: number; taught: boolean };
   sectors: { no: number; mine: boolean; name: string; level: 1 | 2 | 3; animals: Animal[] }[];
   shop: {
     feed: number;
