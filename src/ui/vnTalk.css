@@ -442,6 +442,11 @@
   pointer-events: none;
 }
 
+/* 단추 줄이 있으면 그 위, 대사 끝줄 옆에 둔다(단추와 겹치지 않게) */
+.vn-panel:has(.modal-button) .vn-mark {
+  bottom: 60px;
+}
+
 .vn-more .vn-mark {
   display: flex;
 }
