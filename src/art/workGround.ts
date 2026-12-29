@@ -14,7 +14,7 @@ import { hueField } from './hueField';
 import { moonTurns } from './moonShade';
 import { rugAt } from './rugs';
 import { CLEAR, cutStamps, stampAt, Swatch, type BackdropSource, type Box } from './backdropFloor';
-import { paintGround, worldRect } from './ground';
+import { paintTileRows, worldRect } from './ground';
 import { HILL_LOOKS, type LookPoint, type WaterPoint } from './hillLook';
 import { TOWN_TONES } from './townPalette';
 import { PARK_H, PARK_W, parkPattern } from './parkPattern';
@@ -1509,7 +1509,7 @@ export function* paintWorkGroundSteps(map: GameMap, id: GroundId, r = 0): Genera
   // 빈 하늘 위에 걸린 다리 칸은 바닥을 칠하지 않는다(다리는 terrainArt.ts가 세움).
   const { hill, size } = map;
   const bare = hill && hill.ragged ? map.terrain.map((t, i) => (hill.isHollow(i % size, Math.floor(i / size)) ? Terrain.Void : t)) : map.terrain;
-  const canvas = paintGround(hill ? { ...map, terrain: bare } : map, undefined, r, isHillMap(id));
+  const canvas = yield* paintTileRows(hill ? { ...map, terrain: bare } : map, undefined, r, isHillMap(id));
   yield;
   if (isHillMap(id)) {
     // 밀린 칸 그리기를 여기서 끝내 둔다(나중에 읽을 때 한 프레임에 몰리지 않게).

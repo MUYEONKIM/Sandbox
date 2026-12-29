@@ -293,6 +293,8 @@ export interface HillMap {
    * 미니맵과 대륙 지도에도 따로 보인다. 걷는 규칙은 바꾸지 않으므로 글자 지도에서 이 선을 따라 같은 단의 땅이 이어져 있어야 한다. 적지 않은 맵은 예전과 한 픽셀도 다르지 않다.
    */
   roads?: readonly HillRoad[];
+  /** 바닥 무늬로 길을 직접 칠한 맵의 작은 지도용 중심선. */
+  miniRoads?: readonly HillRoad[];
   /** 큰길이 만나는 광장: 가운데 (x, y)에서 반지름 r칸까지 판석을 둥글게 깐다(바닥 그림만). */
   plazas?: readonly { x: number; y: number; r: number }[];
   /**

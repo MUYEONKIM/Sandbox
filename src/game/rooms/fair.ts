@@ -4,19 +4,110 @@ import type { RoomDef } from '../cityRooms';
 /** 방 바닥의 뒤 모서리 칸(cityRooms.ts ROOM_AT과 같은 값. 서로 불러오지 않게 여기 따로 적는다) */
 const ROOM_AT = 15;
 
-/**
- * 놀이동산의 건물 안(2026-12-25, hills/fairgate.ts의 매표소와 hills/fairgate.ts의 간식 가게). 자리는 모두 제가 정한 것.
- * 구역마다 바닥이 다르고(zones) 벽에는 깃발 줄, 그림, 창을 칠했다(walls). 문은 앞 오른쪽 변이다.
- *
- * 매표소(10 × 8, 문 y 4): 뒤 오른쪽 벽 앞에 매표 창구(직원 자리 x 6, y 0)와 경품 선반, 뒤 왼쪽 벽 앞에 옛 회전목마 말.
- *   앞 왼쪽이 기다리는 자리(크림빛 깔개, 의자 한 줄과 둥근 의자)다.
- * 간식 가게(12 × 10, 문 y 5): 뒤 오른쪽 벽 앞에 계산대(주인 자리 x 7, y 0)와 아이스크림 통, 음료 기계, 사탕 선반. 앞 왼쪽 벽 앞에 팝콘 기계.
- *   뒤 왼쪽 벽 창가에 탁자 둘, 가운데 큰 탁자, 문 옆에 작은 탁자.
- */
+/** 성의 홀과 탑, 귀신의 집 세 방, 정문과 큰길의 가게들. */
 export const FAIR_ROOMS = {
-  fair_castle: { name: '성의 홀', size: [20, 18], look: 'station', out: { at: 10, to: 'fairgate', art: 'wood' } },
-  fair_haunted: { name: '귀신의 집', size: [14, 12], look: 'station', out: { at: 6, to: 'fairgate', art: 'wood' } },
-  fair_gift: { name: '기념품 가게', size: [15, 12], look: 'station', out: { at: 6, to: 'fairgate', art: 'glass' } },
+  fair_castle: {
+    name: '성의 홀',
+    size: [22, 20],
+    look: 'ivory',
+    out: { at: 10, to: 'fairgate', art: 'wood' },
+    zones: [
+      [1, 1, 20, 18, 'marble'], [1, 6, 6, 13, 'stage'], [2, 7, 5, 12, 'red_rug'],
+      [6, 8, 21, 11, 'runner'], [7, 3, 15, 4, 'red_rug'], [7, 15, 15, 16, 'red_rug'],
+    ],
+    walls: [
+      ['right', 'arch', 1, 4], ['right', 'pillar', 6], ['right', 'banner', 8],
+      ['right', 'arch', 10, 4], ['right', 'pillar', 15], ['right', 'banner', 17],
+      ['left', 'lamp', 3], ['left', 'pillar', 6], ['left', 'drape', 8, 4], ['left', 'pillar', 13], ['left', 'lamp', 16],
+      ['frontLeft', 'arch', 1, 4], ['frontLeft', 'banner', 7], ['frontLeft', 'arch', 10, 4], ['frontLeft', 'banner', 17],
+      ['frontRight', 'banner', 4], ['frontRight', 'banner', 15],
+    ],
+    steps: [
+      { x: 2, y: 3, to: 'fair_tower', label: '성의 탑', stand: [6, 9] },
+      { x: 2, y: 16, to: 'fair_tower', label: '성의 탑', stand: [6, 9] },
+    ],
+    flights: [{ area: [2, 2, 6, 5], up: 'x-' }, { area: [2, 14, 6, 17], up: 'x-' }],
+    props: [
+      ['land/kc-throne-x', 2, 8, 3, 4], ['land/kc-armor', 5, 6, 1, 1], ['land/kc-armor', 5, 13, 1, 1],
+      ['land/oc-knight', 16, 4, 2, 2], ['land/oc-knight', 16, 14, 2, 2],
+      ['land/kc-chandelier', 10, 6, 1, 1], ['land/kc-chandelier', 10, 13, 1, 1],
+    ],
+    furniture: [
+      ['rd_candle', 4, 7], ['rd_candle', 4, 12], ['rd_plant_tall', 0, 0], ['rd_plant_tall', 0, 19],
+      ['rd_bench_wood_2', 12, 4], ['rd_bench_wood_2', 12, 15], ['rd_lamp_floor', 20, 7], ['rd_lamp_floor', 20, 12],
+    ],
+  },
+  fair_tower: {
+    name: '성의 탑',
+    size: [16, 14],
+    look: 'parkTower',
+    steps: [{ x: 6, y: 11, to: 'fair_castle', label: '성의 홀', stand: [7, 3] }],
+    flights: [{ area: [5, 10, 7, 12], up: 'y-' }],
+    zones: [[1, 1, 14, 12, 'marble'], [4, 3, 10, 8, 'compass']],
+    props: [['land/y-scope', 2, 2, 2, 2], ['land/y-scope', 12, 2, 2, 2], ['land/y-seat', 11, 10, 2, 1]],
+    furniture: [['rd_lamp_floor', 1, 6], ['rd_lamp_floor', 14, 6], ['rd_plant_round', 2, 11], ['rd_plant_round', 13, 11]],
+  },
+  fair_haunted: {
+    name: '귀신의 집',
+    size: [15, 13],
+    look: 'haunted',
+    out: { at: 6, to: 'fairgate', art: 'wood' },
+    steps: [{ x: 2, y: 1, to: 'fair_gallery', label: '어두운 복도', stand: [15, 6] }],
+    zones: [[2, 5, 14, 7, 'runner'], [1, 1, 3, 4, 'runner']],
+    walls: [['left', 'drape', 3, 3], ['right', 'drape', 6, 4], ['right', 'banner', 12]],
+    props: [
+      ['land/kc-armor', 4, 4, 1, 1], ['land/kc-frame', 9, 3, 2, 1], ['land/kc-sofa', 6, 10, 3, 1],
+      ['land/kc-shroud', 1, 10, 1, 1], ['land/kc-armor2', 13, 10, 1, 1], ['land/kc-chest', 3, 10, 1, 1],
+    ],
+    furniture: [['rd_candle', 1, 1], ['rd_candle', 8, 3], ['rd_candle', 12, 9]],
+  },
+  fair_gallery: {
+    name: '어두운 복도',
+    size: [18, 10],
+    look: 'haunted',
+    steps: [
+      { x: 16, y: 6, to: 'fair_haunted', label: '귀신의 집', stand: [2, 2] },
+      { x: 1, y: 5, to: 'fair_organ', label: '오르간 방', stand: [12, 7] },
+    ],
+    zones: [[1, 4, 16, 6, 'runner']],
+    walls: [['right', 'drape', 1, 3], ['right', 'pillar', 7], ['right', 'drape', 13, 3], ['left', 'banner', 2]],
+    props: [
+      ['land/kc-chest', 5, 3, 1, 1], ['land/kc-musicbox', 12, 3, 2, 1],
+      ['land/kc-armor2', 2, 8, 1, 1], ['land/kc-armor2', 8, 8, 1, 1], ['land/kc-armor2', 14, 8, 1, 1],
+      ['land/kc-frame', 2, 1, 2, 1], ['land/kc-frame', 8, 1, 2, 1], ['land/kc-frame', 14, 1, 2, 1],
+    ],
+    furniture: [['rd_candle', 1, 3], ['rd_candle', 9, 3], ['rd_candle', 16, 3]],
+  },
+  fair_organ: {
+    name: '오르간 방',
+    size: [15, 14],
+    look: 'haunted',
+    steps: [
+      { x: 13, y: 7, to: 'fair_gallery', label: '어두운 복도', stand: [2, 5] },
+      { x: 1, y: 11, to: 'fair_haunted', label: '입구 홀', stand: [12, 6] },
+    ],
+    zones: [[4, 1, 10, 4, 'stage'], [5, 5, 9, 10, 'red_rug']],
+    walls: [['right', 'drape', 3, 8], ['left', 'pillar', 2], ['left', 'drape', 7, 3]],
+    props: [
+      ['land/kc-organ', 6, 2, 3, 2], ['land/kc-coffin', 2, 6, 3, 2],
+      ['land/kc-shroud', 11, 3, 1, 1], ['land/kc-shroud', 12, 11, 1, 1], ['land/kc-armor', 5, 2, 1, 1],
+    ],
+    furniture: [['rd_candle', 2, 10], ['rd_candle', 4, 4], ['rd_candle', 10, 4], ['rd_candle', 11, 10]],
+  },
+  fair_gift: {
+    name: '기념품 가게',
+    size: [15, 12],
+    look: 'boutique',
+    out: { at: 6, to: 'fairgate', art: 'shop' },
+    zones: [[1, 1, 13, 10, 'honey'], [4, 4, 10, 8, 'teal_rug'], [11, 5, 14, 7, 'runner']],
+    walls: [['right', 'flags', 1, 8], ['right', 'clock', 11], ['left', 'window', 2, 3], ['left', 'shelf', 7, 3]],
+    props: [
+      ['city/fr-r-prizes', 2, 0, 2, 1], ['city/fr-r-prizes', 5, 0, 2, 1], ['city/fr-r-counter', 9, 2, 3, 1],
+      ['city/fr-r-pony-x', 1, 5, 1, 2], ['city/fr-r-pony-x', 1, 8, 1, 2], ['city/fr-bunch', 12, 2, 1, 1],
+      ['city/fr-r-prizes', 6, 6, 2, 1], ['city/fr-r-prizes', 6, 9, 2, 1], ['city/fr-bunch', 5, 6, 1, 1],
+    ],
+    furniture: [['rd_plant_tall', 0, 0], ['rd_plant_monstera', 13, 10], ['rd_lamp_floor', 13, 4], ['rd_doormat_2', 13, 6]],
+  },
   fair_ticket: {
     name: '매표소',
     size: [10, 8],
@@ -60,8 +151,8 @@ export const FAIR_ROOMS = {
     ],
   },
   fair_snack: {
-    name: '간식 가게',
-    size: [12, 10],
+    name: '과자 가게',
+    size: [17, 14],
     look: 'diner',
     out: { at: 5, to: 'fairgate', art: 'glass' },
     zones: [
@@ -69,6 +160,7 @@ export const FAIR_ROOMS = {
       [0, 0, 2, 9, 'honey'],
       [5, 4, 8, 7, 'mustard_rug'],
       [9, 7, 11, 9, 'teal_rug'],
+      [0, 10, 16, 13, 'honey'], [12, 1, 15, 3, 'teal_rug'], [12, 4, 16, 6, 'runner'],
     ],
     walls: [
       ['right', 'menu', 6.4],
@@ -95,7 +187,9 @@ export const FAIR_ROOMS = {
       ['city/fr-r-freezer', 9, 1, 2, 1],
       ['city/fr-r-soda', 10, 0, 2, 1],
       ['city/fr-r-candy', 3, 0, 2, 1],
-      ['city/fr-r-popper', 5, 9, 2, 1],
+      ['city/fr-r-popper', 5, 12, 2, 1],
+      ['city/fr-r-candy', 8, 12, 2, 1], ['city/fr-r-candy', 11, 12, 2, 1],
+      ['city/fr-r-freezer', 13, 1, 2, 1], ['city/fr-bunch', 15, 2, 1, 1],
     ],
     furniture: [
       // 창가 자리 둘
@@ -122,6 +216,8 @@ export const FAIR_ROOMS = {
       ['rd_plant_palm', 11, 9],
       ['rd_plant_round', 5, 0],
       ['rd_lamp_floor', 3, 9],
+      ['rd_table_cafe', 14, 9], ['rd_stool_round', 13, 9], ['rd_stool_round', 15, 9],
+      ['rd_plant_tall', 1, 12], ['rd_lamp_floor', 15, 12], ['rd_doormat_2', 15, 5],
     ],
   },
 } satisfies Record<string, RoomDef>;
@@ -130,10 +226,11 @@ export const FAIR_ROOMS = {
 type SeatSpec = readonly [x: number, y: number, face: PropSeat['face'], z: number, fx: number, fy: number];
 const SEATS: Record<keyof typeof FAIR_ROOMS, SeatSpec[]> = {
   // 대기 의자 한 줄(10), 둥근 의자(9)
-  fair_castle: [], fair_haunted: [], fair_gift: [],
+  fair_castle: [], fair_tower: [], fair_haunted: [], fair_gallery: [], fair_organ: [], fair_gift: [],
   fair_ticket: [...[2, 3, 4].map((x): SeatSpec => [x, 5, 'SW', 10, x, 6]), [1, 7, 'NE', 9, 2, 7]],
   // 창가 의자 넷, 큰 탁자 의자 넷, 문 옆 의자 둘, 계산대 앞 둥근 의자 둘
   fair_snack: [
+    [13, 9, 'SE', 9, 13, 10], [15, 9, 'NW', 9, 15, 10],
     ...[1, 5].flatMap((y): SeatSpec[] => [[1, y, 'SW', 11, 2, y], [1, y + 2, 'NE', 11, 2, y + 2]]),
     [6, 4, 'SW', 11, 5, 4],
     [7, 4, 'SW', 11, 8, 4],

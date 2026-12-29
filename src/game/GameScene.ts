@@ -1614,7 +1614,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private portalFrame = 0;
   private traveling = false;
   /** 높낮이가 있는 맵으로 가는 중: 그 바닥의 텍스처 이름, 화면이 다 어두워진 뒤 바닥이 구워지면 할 일, 그 맵의 그림을 다 읽었는지, 눈을 얹을 남은 그림과 그 맵(bakeAhead) */
-  private ahead: { key: string; r: number; arrive: (() => void) | null; art: boolean; snow: SpriteName[]; to: MapId; waitFrom: number } | null = null;
+  private ahead: { key: string; r: number; arrive: (() => void) | null; art: boolean; warm: SpriteName[]; snow: SpriteName[]; to: MapId; waitFrom: number } | null = null;
   private down = false;
   /** 지금 들고 있는 무기의 단축키 칸 id(기본 권총 'pistol', 자루 'gear:<id>'). 없으면 null */
   private armedWith: ItemId | null = null;
@@ -2940,7 +2940,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
       : spot.sprite === 'land/tc-arch' ? () => viewTurn() === 3 : null; // 이 방향에서는 돌문이 지도 탁자를 가린다.
     let art = { name: spot.sprite, left: 0, top: 0, flip: false };
-    const lift = this.world.groundLift(spot.x, spot.y);
+    const lift = this.world.groundLift(spot.x, spot.y) + (spot.sprite === 'land/kc-chandelier' ? 94 : 0);
     const lay = () => {
       // 지운 시작마을 소품(2026-12-13, townDecor.ts)은 띠를 모두 거둔다(아래 removed 길).
       const specs = gone?.() ? [] : propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
@@ -3129,7 +3129,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const outline = adventureMap ? { cells: this.world.map.terrain, size: this.world.map.size, ground: Terrain.Ground } : undefined;
     this.minimap.setMap(info.name, info.color, this.world.map.bounds, adventureMap, outline, adventureMap && advMap(id)?.zone ? '전체지도' : worldMapHere(id));
     if (isHillMap(id)) this.addVisits([id]);
-    this.minimap.setRelief(this.world.map.hill, isHillMap(id) ? (hillMap(id).roads ?? null) : null);
+    this.minimap.setRelief(this.world.map.hill, isHillMap(id) ? (hillMap(id).miniRoads ?? hillMap(id).roads ?? null) : null);
     this.showMapWays(id);
     this.minimap.setHelp(mapHelp(id));
     // 언덕 맵이면 [귀환하기](맵 이름을 적지 않고 hillMaps.ts에 있는 맵 모두)
@@ -7645,7 +7645,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.floorBaker.drop(workGroundKey(to, r), this.outland.key(to, r));
     this.floorBaker.want(to, r, 0, true);
     const capped = () => (!isHillMap(to) ? [] : hillMap(to).deepSnow ? art.filter((name) => !name.startsWith('xmas/snow-')) : SNOW_MAPS.has(to) ? this.snowedArt(hillMap(to)) : []);
-    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), snow: [] as SpriteName[], to, waitFrom: 0 };
+    const ahead = { key: workGroundKey(to, r), r, arrive: null, art: load.every(hasSprite), warm: to === 'fairgate' ? hillSprites(to) : [], snow: [] as SpriteName[], to, waitFrom: 0 };
     this.ahead = ahead;
     // 대표 장소·유적 그림과 늘 눈이 깊은 맵의 눈 그림은 처음에 읽지 않으므로 이때 읽는다. 눈을 얹을 그림은 다 읽은 뒤에 고른다.
     const ready = () => {
@@ -7729,6 +7729,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return this.floorBaker.step(FLOOR_JOB_BUDGET_MS);
     }
     const floorReady = ahead.art && this.textures.exists(ahead.key);
+    // 큰 공원의 건물과 기구를 한 프레임에 전부 올리지 않는다.
+    if (ahead.art && ahead.warm.length) {
+      for (const t0 = performance.now(); ahead.warm.length && performance.now() - t0 < AHEAD_BUDGET_MS; ) {
+        const name = ahead.warm.pop()!;
+        if (hasSprite(name)) this.spriteTexture(name);
+      }
+      return;
+    }
     if (floorReady && ahead.snow.length) {
       // 눈 얹은 사본도 맵을 펼치는 프레임에 몰리지 않게 여기서 나눠 만든다.
       for (const t0 = performance.now(); ahead.snow.length && performance.now() - t0 < AHEAD_BUDGET_MS; ) this.snowyTexture(this.spriteTexture(ahead.snow.pop()!), true, ahead.to);
@@ -7737,7 +7745,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (floorReady) ahead.waitFrom ||= performance.now();
     const waited = ahead.arrive !== null && performance.now() - ahead.waitFrom >= OUTLAND_WAIT_MS;
     // 맵을 펼치는 프레임에는 굽지 않는다(둘이 겹치면 한 프레임이 40ms쯤 더 길어짐).
-    if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) return this.floorBaker.step(!ahead.arrive ? AHEAD_BUDGET_MS : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS);
+    if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) {
+      // 공원의 큰 바닥은 느린 기기에서도 긴 한 묶음(140ms)으로 굽지 않는다.
+      const dark = ahead.to === 'fairgate' ? 18 : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS;
+      return this.floorBaker.step(ahead.arrive ? dark : AHEAD_BUDGET_MS);
+    }
     this.ahead = null;
     ahead.arrive?.();
   }

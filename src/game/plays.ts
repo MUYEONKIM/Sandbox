@@ -59,6 +59,40 @@ const stall = (id: StallId, x: number, y: number, w: number, stand: readonly [nu
 
 const wheel = (x: number): PlaySpot => ({ id: 'market-pottery', kind: 'pottery', name: '물레', cells: line(x, 20, 2, 1), stand: [x, 21] });
 
+// 방 안 좌표에서 물건과 그 앞 칸을 잡는다. 눌렀을 때만 한 번 나타났다가 사라진다.
+function hauntedObject(name: string, x: number, y: number, w: number, d: number, face: number): PlaySpot {
+  return {
+    id: `haunted-${face}`, kind: 'nook', name: `!  ${name}`, hint: '살펴보기',
+    cells: line(x + 15, y + 15, w, d), stand: [x + 15 + Math.floor(w / 2), y + 15 + d],
+    run: () => {
+      document.getElementById('fair-shadow')?.remove();
+      const shadow = document.createElement('div');
+      shadow.id = 'fair-shadow';
+      shadow.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:80;display:grid;place-items:center;background:#13102370';
+      const mask = document.createElement('canvas');
+      mask.width = mask.height = 32;
+      mask.style.cssText = 'width:min(44vmin,256px);image-rendering:pixelated';
+      const g = mask.getContext('2d')!;
+      g.fillStyle = ['#403247', '#dfdfdc', '#54334c', '#c4ebea', '#171c31', '#e7d1a4'][face];
+      for (let y = 2; y < 30; y++) {
+        const r = Math.floor(Math.sqrt(Math.max(0, 169 - (Math.max(0, 15 - y)) ** 2)));
+        for (let x = 16 - r; x < 16 + r; x++) if (y < 26 + (x >> 2) % 2 * 4) g.fillRect(x, y, 1, 1);
+      }
+      g.fillStyle = face % 2 ? '#251b37' : '#ffca75';
+      for (const a of [8, 20]) {
+        g.fillRect(a, 10, 5, 6);
+        g.fillRect(a + (a === 8 ? 3 : -1), 12, 3, 4);
+      }
+      g.fillRect(13, 19, 6, face % 3 + 3);
+      shadow.append(mask);
+      document.body.append(shadow);
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const pop = reduced ? 'none' : `scale(1.2) rotate(${face % 2 ? 7 : -7}deg)`;
+      shadow.animate([{ opacity: 0, transform: reduced ? 'none' : 'scale(.6)' }, { opacity: 1, transform: pop, offset: .23 }, { opacity: 0 }], 850).onfinish = () => shadow.remove();
+    },
+  };
+}
+
 export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   down_arcade: [{ id: 'down-arcade', kind: 'beat', name: '박자 놀이', cells: [[15, 17]], stand: [16, 17] }],
   // 사진기와 서는 칸이 세 칸 떨어져 마주 본다: 배경지 위 서는 칸에서도 열린다.
@@ -73,6 +107,9 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   // 역 대합실의 관광 안내소 창구(2026-12-25, rooms/gate.ts): 도감의 도시 도장 쪽을 본다. 도장은 없다.
   // 음식을 사 먹는 곳(2026-12-26). 방 안에서는 어느 의자에 앉아 있어도 열린다.
   citymarket: [stall('pojang', 29, 16, 2, [29, 17], 5, '포장마차'), stall('pojang', 32, 16, 2, [32, 17], 5, '포장마차')],
+  fair_haunted: [hauntedObject('갑옷', 4, 4, 1, 1, 0), hauntedObject('초상화', 9, 3, 2, 1, 1)],
+  fair_gallery: [hauntedObject('상자', 5, 3, 1, 1, 2), hauntedObject('오르골', 12, 3, 2, 1, 3)],
+  fair_organ: [hauntedObject('오르간', 6, 2, 3, 2, 4), hauntedObject('관', 2, 6, 3, 2, 5)],
   fairgate: [stall('cotton', 25, 62, 2, [25, 63], 24, '솜사탕')],
   mk_noodle: [stall('noodle', 18, 17, 2, [18, 18], 20), stall('noodle', 22, 17, 2, [22, 18], 20)],
   fair_snack: [stall('snack', 21, 16, 3, [21, 17], 20)],

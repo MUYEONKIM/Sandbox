@@ -31,6 +31,7 @@ export interface RoomLook {
   low?: true;
   slope?: number;
   balcony?: boolean;
+  park?: boolean;
   margins?: readonly (readonly [number, number, number, number])[];
   formation?: 'bark' | 'ice' | 'quartz' | 'bone';
   windowView?: 'sky' | 'sea';
@@ -183,6 +184,8 @@ export const ROOM_LOOKS = {
   coast: { windowView: 'sea', floor: 'plank', tones: [0xb98452, 0xc5925d, 0xd9a775], grout: 0x85572f, wall: 0xe1c79d, panel: 0x437e7a, base: 0x513721, trim: 0x996038, edge: [0x437e7a, 0x513721] },
   clay: { brick: 0xb35f3d, floor: 'stone', tones: [0xcb8a59, 0xc17c4b, 0xd08c5a], grout: 0x995836, wall: 0xe1aa78, panel: 0xb35f3d, base: 0x7c3f2e, trim: 0x915134, edge: [0xb35f3d, 0x7c3f2e] },
   cabin: { slope: 0.065, windowView: 'sea', floor: 'plank', tones: [0x946344, 0x845539, 0xa16f49], grout: 0x44271f, wall: 0xb48561, panel: 0x61382a, base: 0x39201b, trim: 0x583322, mould: true, edge: [0x513123, 0x39201b] },
+  haunted: { floor: 'plank', tones: [0x413544, 0x524051, 0x493342], grout: 0x26192d, wall: 0x493c5b, panel: 0x3c3048, base: 0x211a2b, trim: 0xb79166, edge: [0x372d43, 0x262137] },
+  parkTower: { park: true, floor: 'stone', tones: [0xeddcc3, 0xe1d0b8], grout: 0xb8a382, wall: 0xbc9669, base: 0x967653, trim: 0xffda80, edge: [0x99805e, 0x88684a] },
   balcony: { balcony: true, floor: 'stone', tones: [0x53658d, 0x4e5d7f, 0x5b7093], grout: 0x243152, wall: 0x40577e, base: 0x263155, trim: 0xf1ce84, edge: [0x52648a, 0x364468] },
   dome: { windowView: 'sky', floor: 'stone', tones: [0xd4dcea, 0xc4cde3, 0xe3e5f3], grout: 0x9ca8c6, wall: 0x435683, panel: 0x27365d, base: 0xb58e54, trim: 0xffe2a0, mould: true, edge: [0x52648a, 0x364468] },
   tavern: { floor: 'plank', tones: [0x7a5234, 0x70492d, 0x845b3b], grout: 0x3f2916, wall: 0xd9bf94, panel: 0x6a4428, base: 0x3f2716, trim: 0x8a6238, mould: true, edge: [0x4a3020, 0x3c2618] },
@@ -530,6 +533,18 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
       if (v > peak - 2 || f < 0.04) return trim;
       const facet = f > 0.25 + v / 150 ? wall : look.panel ?? base;
       return mix(facet, trim, (rock === 'ice' ? 0.22 : 0.1) + hash2(k, side) * 0.29);
+    };
+  }
+  if (look.park) {
+    const view = spritePixels('city/bf-view');
+    return (u, v) => {
+      if (v < 5) return base;
+      if (v === 22 || v === 23 || v === 28 || (v < 28 && u % 32 < 3)) return trim;
+      if (v < 28 && u % 8 === 0) return wall;
+      const x = Math.floor((u + length * side) * view.width / (length * 4)) % view.width;
+      const y = Math.max(0, view.height - 1 - Math.floor(v * view.height / height));
+      const i = (y * view.width + x) * 4;
+      return (view.data[i] << 16) | (view.data[i + 1] << 8) | view.data[i + 2];
     };
   }
   if (look.slope || look.balcony) {
