@@ -229,7 +229,7 @@ export class TripRun {
   rewinds() {
     return this.state ? tripRewinds(this.rules, this.state) : [];
   }
-  /** 메아리: 지금 차례를 마치면 다음 차례의 첫머리에 울릴 것. 울리는 판이 아니면 null, 이번 차례에 쓴 명령이 없으면 last가 null */
+  /** 메아리: 지금 차례 끝에 울릴 것. 울리는 판이 아니면 null, 이번 차례에 쓴 명령이 없으면 last가 null */
   echo() {
     return this.state ? tripEcho(this.rules, this.state) : null;
   }

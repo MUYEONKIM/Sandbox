@@ -476,8 +476,8 @@ const DECOR_HIT_REACH = 6;
 const ZOOM_STEP_MS = 120;
 const ZOOM_KEY = 'camera-zoom';
 
-/** 문들을 담으려고 스스로 내리는 가장 낮은 단계와 내리는 때(ms) */
-const WIDEST_ZOOM = 1.5;
+/** 문을 담을 때만 1.5배 아래를 칸 높이의 절반(8px)이 정수로 그려지는 간격으로 나눈다. */
+const DOOR_ZOOMS = [1, 1.125, 1.25, 1.375, ...ZOOM_LEVELS.slice(1)];
 const WIDEN_MS = 420;
 function nearestZoom(zoom: number) {
   return ZOOM_LEVELS.reduce((best, level) => (Math.abs(level - zoom) < Math.abs(best - zoom) ? level : best));
@@ -887,6 +887,7 @@ const THIN_PARTITIONS: Partial<Record<PartitionKind, ThinWallStyle>> = { wall: O
 const SOLID_PARTITIONS: Partial<Record<PartitionKind, { texture: number; height: number }>> = {
   core: { texture: 16, height: BLOCK_HEIGHT * 2 },
 };
+const HARD_GROUND = new Set(['cliffFoot', 'cliffLedge', 'cliffGap', 'cliffTop', 'star', 'cave', 'abyss', 'hell', 'cinder', 'dragon', 'castle']);
 const WORLD_BACKGROUND = '#2c6f93';
 const INDOOR_BACKGROUND = '#14141c';
 /** 전쟁터처럼 늘 어두운 맵의 맵 바깥 색. 하늘색이면 어둠 밖이 밝게 튀어 보인다. */
@@ -2842,7 +2843,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           const v = viewDir(out.dx, out.dy);
           return v.dx > 0 || v.dy > 0;
         }
-      : null;
+      : spot.sprite === 'land/tc-arch' ? () => viewTurn() === 3 : null; // 이 방향에서는 돌문이 지도 탁자를 가린다.
     let art = { name: spot.sprite, left: 0, top: 0, flip: false };
     const lift = this.world.groundLift(spot.x, spot.y);
     const lay = () => {
@@ -3013,6 +3014,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 7, 8층처럼 넓은 맵은 월드 범위가 왼쪽 아래로 더 나가서 바닥 그림과 카메라 범위를 맵마다 맞춘다.
     const rect = worldRect(this.world.map.size);
     const groundKey = this.groundTexture(id);
+    // 첫 바닥은 여러 프레임에 나눠 준비한다. 그동안 마을 물건만 먼저 보이지 않게 한다.
+    this.game.canvas.parentElement?.classList.toggle('waiting-field', id === DEFAULT_MAP && groundKey === '__DEFAULT');
     const groundAt = this.groundOffsets.get(groundKey);
     this.ground.setTexture(groundKey).setPosition(groundAt ? groundAt.x : rect.left, groundAt ? groundAt.y : 0).setScale(groundAt?.scale ?? 1);
     this.hills.enter(id, this.world.map.hill);
@@ -4977,6 +4980,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const before = this.ground.texture.key;
     this.setFieldOffset(key);
     this.placeGround(key);
+    this.game.canvas.parentElement?.classList.remove('waiting-field');
     this.trimFields(key, before);
     return bakeMs;
   }
@@ -6283,7 +6287,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const cam = this.cameras.main;
     const { zoomEffect } = cam;
     const now = zoomEffect.isRunning ? zoomEffect.destination : cam.zoom;
-    const levels = ZOOM_LEVELS.filter((level) => level <= now && level >= WIDEST_ZOOM);
+    const levels = DOOR_ZOOMS.filter((level) => level <= now);
     const next = fits ? (levels.reverse().find(fits) ?? levels.at(-1) ?? now) : savedZoom();
     if (next === now) return;
     const done = () => {
@@ -7105,7 +7109,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.steps.set(id, n);
     if (n % 2) return;
     const k = ((n / 2 - 1) % 3) + 1;
-    const key = `step_${isTower(this.mapId) || this.mapId.startsWith('castlerun_') ? 'floor' : 'grass'}_${k}` as SfxKey;
+    const land = isHillMap(this.mapId) ? hillMap(this.mapId) : null;
+    const inside = (x: number, y: number, r: number) => (at.x + 0.5 - x) ** 2 + (at.y + 0.5 - y) ** 2 <= r * r;
+    const hard = isTower(this.mapId) || (land?.look && HARD_GROUND.has(land.look)) ||
+      (land?.look === 'cloud' && (onHillPath(land, at.x, at.y) || land.plazas?.some(({ x, y, r }) => inside(x, y, r)))) ||
+      land?.soils?.some(([kind, x, y, r]) => kind === 'stone' && inside(x, y, r));
+    const key = `step_${hard ? 'floor' : 'grass'}_${k}` as SfxKey;
     sound.play(key, mine ? {} : { at, who: id });
   }
 
@@ -8478,6 +8487,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         .finally(() => (coming = false));
     };
     for (const spot of camp.CAMP_SPOTS) this.plays.add({ ...spot, run });
+    if (viewTurn() === 3) this.keepViewClear();
   }
 
   // ───────── 평원 여정(2026-12-27, plainTrip.ts) ─────────
@@ -11560,8 +11570,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private syncMate(id: string, avatar: Avatar, note: MateNote | null, live: boolean) {
     if (!note && !this.mates.of(id)) return;
-    // 내 모습이 남을 따라다니는 것은 내 화면에 그리지 않는다. 나는 원래 자리에 있다.
-    const shown = note && this.matesHere && note.id !== this.session.profile.id ? note : null;
+    // 내 모습도 동행으로 그린다. 실제 내 위치와 조작은 그대로 둔다.
+    const shown = this.matesHere ? note : null;
     this.mates.sync(id, avatar, shown, live);
   }
 
@@ -13004,6 +13014,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.mapId === DEFAULT_MAP && tile.x === VILLAGE_MAILBOX.x && tile.y === VILLAGE_MAILBOX.y) return { hint: '우편함 열기', open: () => this.onMailbox?.() };
       const friend = this.away.friendOn(tile);
       if (friend) {
+        if (facing && this.plays.atTripGate()) return undefined;
         const { id, nickname, title, seenAt } = friend;
         return { hint: `보기 · ${nickname}`, open: () => this.onPersonCard?.({ id, nickname, title, seenAt }) };
       }
@@ -13011,6 +13022,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.inventory.selectedArm) continue;
       for (const [id, avatar] of this.others) {
         if (avatar.tile.x !== tile.x || avatar.tile.y !== tile.y || !avatar.sprite.visible) continue;
+        if (facing && this.plays.atTripGate()) return undefined;
         const nickname = this.tags.nameOf(id);
         if (nickname) return { hint: `보기 · ${nickname}`, open: () => this.onPersonCard?.({ id, nickname, title: null, seenAt: null }) };
       }
