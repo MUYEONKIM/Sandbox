@@ -1,8 +1,7 @@
-import { NIGHT_BITS, nightBit } from '../art/nightGuests';
+import { NIGHT_BITS, nightArt, nightBit } from '../art/nightGuests';
 import { ORCHARD_FRUITS } from '../art/orchardTrees';
 import { nightBook, type NightHome } from '../net/night';
 import { element } from './dom';
-import { nightArt } from './nightScene';
 import './night.css';
 
 const COLUMNS = 4;

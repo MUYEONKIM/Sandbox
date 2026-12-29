@@ -1,11 +1,9 @@
-import { assetUrl } from '../assetUrl';
+import { nightArt } from '../art/nightGuests';
 import type { Seen } from '../net/night';
 import { element } from './dom';
 import { openHeartReplay } from './heartScene';
 import { Modal } from './modal';
 import './night.css';
-
-export const nightArt = (kind: 'near' | 'card' | 'looks', guest: string) => assetUrl(`${import.meta.env.BASE_URL}sprites/night/${kind}/${guest}.webp`);
 
 /** 따라온 손님의 카드 한 장과 이름. 한 번 누르면 닫힌다. */
 function card(root: HTMLElement, { guest, label = '' }: Seen) {

@@ -1,6 +1,8 @@
 import { quests } from './quests';
 import { supabase } from './supabase';
 import type { Meal } from './cooking';
+import type { GuestId } from '../art/nightGuests';
+import type { OrchardFruit } from '../art/orchardTrees';
 import type { TripAct, TripEvent, TripGift, TripRules } from '../game/tripRules';
 import { TripError, type TripRunRow, type TripWords } from './trip';
 
@@ -31,6 +33,25 @@ export interface RunNode {
   gearChest?: string;
   /** 더 좋은 것이 나온다 */
   fine?: true;
+  /** 길동무가 낸 길. to에도 들어 있다 */
+  led?: number;
+  /** 낯선 곳의 이름. 길동무가 비춘 뒤에만 온다 */
+  event?: string;
+}
+
+/** 함께 떠나는 손님. fruit은 먹은 열매 */
+export interface Pal {
+  id: GuestId;
+  fruit: OrchardFruit;
+  name: string;
+}
+/** 이 판의 길동무(20270330100000_run_pals.sql) */
+export interface RunPal extends Pal {
+  used: boolean;
+  /** 지금 쓸 수 있다 */
+  can: boolean;
+  /** 고를 것들: 칸의 번호, 사람, 챙길 것. 고를 것이 없는 손님은 빈다 */
+  picks: string[];
 }
 
 /** 지금 칸에서 할 일 */
@@ -57,6 +78,8 @@ export interface RunView {
   /** 군주를 이긴 뒤 합류한 사람과 받은 초대장 */
   people?: HeroInvites & { joined: string[]; earned: number };
   lunch?: (Meal & { eaten: false }) | LunchEvent;
+  /** 길동무와 함께 떠난 판에만 */
+  pal?: RunPal;
   /** 방금 끝난 싸움이나 연 상자에서 얻은 한 점 */
   gear?: RunGear;
   /** 지금까지 바꾼 횟수. 다음 부름에 함께 보낸다 */
@@ -113,7 +136,7 @@ export interface RunOdd {
 
 const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'not open', 'bad party', 'already on', 'no run', 'run over', 'out of step', 'not now', 'bad node', 'bad trick', 'bad pack',
   'bad grade', 'bad skills', 'not charged', 'not enough shards', 'bad slot', 'bad piece', 'not enough scrap',
-  'no gift', 'no item', 'bad food', 'bad reply', 'bad move', 'too long', 'bad request', 'no invite', 'no companion'];
+  'no gift', 'no item', 'bad food', 'bad reply', 'bad move', 'too long', 'bad request', 'no invite', 'no companion', 'bad pal', 'bad pick'];
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args);
@@ -220,10 +243,14 @@ export interface LunchEvent extends Meal {
 }
 export const runLunches = () => call<(Meal & { count: number })[]>('run_lunches');
 /** 네 기술을 표시할 수 있는 화면에서만 heroes를 켜고 도시락을 고른다. packs는 한 칸에 무리가 여럿인 길이다. */
-export const runStart = (companions: readonly string[], land: string, heroes = false, food?: string | null) =>
+export const runStart = (companions: readonly string[], land: string, heroes = false, food?: string | null, pal?: string | null) =>
   call<RunAnswer<{ rules: RunRules }>>('run_start', {
-    companions, land, heroes, food: food ?? null, packs: true,
+    companions, land, heroes, food: food ?? null, packs: true, ...(pal && { pal }),
   });
+/** 데려갈 수 있는 손님들. 없거나 꺼져 있으면 null */
+export const runPals = () => call<Pal[] | null>('run_pals');
+/** 길동무가 한 판에 한 번 하는 일. pick은 pal.picks에서 고른 것 */
+export const runPal = (run: string, step: number, pick: string | null) => call<RunAnswer<{ rules: RunRules; lunch?: LunchEvent }>>('run_pal', { run, step, pick });
 /** 첫 쉼터에 도착한 응답에만 식사 사건이 온다. 바뀐 체력은 run.hp를 쓴다. */
 export const runGo = (run: string, step: number, node: number) =>
   call<RunAnswer<{ rules: RunRules; lunch?: LunchEvent }>>('run_go', { run, step, node });

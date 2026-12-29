@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { assetUrl } from '../assetUrl';
 import { TILE_W } from '../config';
 import { ORCHARD_FRUITS, type OrchardFruit } from './orchardTrees';
 
@@ -140,6 +141,13 @@ export async function guestTexture(scene: Phaser.Scene, guest: GuestId, fruit: O
   for (let i = 0; i < COLUMNS * 2; i++) texture.add(i, 0, (i % COLUMNS) * width, i < COLUMNS ? 0 : height, width, height);
   return key;
 }
+
+/** 창에서 움직이는 그림에 쓰는 시트 한 장(열 칸, 앞모습과 뒷모습) */
+export function guestSheet(guest: GuestId, fruit: OrchardFruit): Promise<HTMLCanvasElement> {
+  return paint(guest, fruit, GUEST_FRAME.width * COLUMNS, GUEST_FRAME.height * 2);
+}
+/** 크게 그린 그림: 곁에 누운 모습(near), 카드(card), 열매마다의 얼굴(looks, 3×4칸이고 ORCHARD_FRUITS의 차례) */
+export const nightArt = (kind: 'near' | 'card' | 'looks', guest: string) => assetUrl(`${import.meta.env.BASE_URL}sprites/night/${kind}/${guest}.webp`);
 
 /** 도감의 작은 그림: 앞을 보고 선 한 장 */
 export function guestPicture(guest: GuestId, fruit: OrchardFruit): Promise<HTMLCanvasElement> {

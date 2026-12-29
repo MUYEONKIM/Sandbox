@@ -241,7 +241,8 @@ begin
  p.pal_used:=clock_timestamp(); was:=p.pal_was; p.pal_was:=null;
  case p.pal
  when 'deer' then
-  p.road:=(select jsonb_agg(case when (n.v->>'id')::int=p.at then jsonb_set(n.v,'{to}',(select jsonb_agg(t order by t) from (select jsonb_array_elements_text(n.v->'to')::int union select run_pal.pick::int) q(t))) else n.v end order by n.i)
+  -- led: 길동무가 낸 길. 지도의 자리는 이 길을 빼고 정해, 길이 나도 칸이 움직이지 않는다
+  p.road:=(select jsonb_agg(case when (n.v->>'id')::int=p.at then jsonb_set(n.v,'{to}',(select jsonb_agg(t order by t) from (select jsonb_array_elements_text(n.v->'to')::int union select run_pal.pick::int) q(t)))||jsonb_build_object('led',run_pal.pick::int) else n.v end order by n.i)
    from jsonb_array_elements(p.road) with ordinality n(v,i));
   update public.player_runs x set road=p.road where x.id=p.id;
  when 'bear' then

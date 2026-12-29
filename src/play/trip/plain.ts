@@ -11,7 +11,7 @@ import { TripRun } from './run';
 import { lettersScreen, mailOn } from './letters';
 import { heroScreen, type HeroScreen } from './heroes';
 import type { HeroBook } from '../../net/run';
-import { runBack } from './runBack';
+import { NOOK_BACKS, runBack } from './runBack';
 import { tripShell, type TripShell } from './shell';
 import { tripMap, type TripMap } from './tripMap';
 import { tripScreen, type TripScreen } from './ui';
@@ -57,8 +57,6 @@ const landBack = ({ id, entry }: PlainRegion) => (BACKS as Readonly<Record<strin
 /** 쉼터의 배경. 적지 않은 맵은 평원의 것이다 */
 const CAMP_BACKS: Partial<Record<PlainPlace, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh', gladeway: 'bg-camp-forest', thornway: 'bg-camp-forest', ledgepath: 'bg-camp-cliff', windgap: 'bg-camp-cliff', raypath: 'bg-camp-prism', halomere: 'bg-camp-prism' };
 const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp-ruin';
-/** 낯선 곳마다의 배경(words.events의 id) */
-const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk', handwall: 'nook-handwall', clearpool: 'nook-clearpool', nichelamp: 'nook-nichelamp', emptythrone: 'nook-emptythrone', letterbottles: 'nook-letterbottles', waterclock: 'nook-waterclock', blankbook: 'nook-blankbook', openshackle: 'nook-openshackle', offertable: 'nook-offertable', stoppedorgan: 'nook-stoppedorgan', rainwindow: 'nook-rainwindow', emptycoffin: 'nook-emptycoffin', buriedgate: 'nook-buriedgate', emptysaddle: 'nook-emptysaddle', singingbone: 'nook-singingbone', brokenlance: 'nook-brokenlance', emptyshell: 'nook-emptyshell', warmhollow: 'nook-warmhollow', glassflower: 'nook-glassflower', ashhut: 'nook-ashhut', obsidianchime: 'nook-obsidianchime' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
 export function warmCamp(map: PlainMapId, party: readonly string[]) {
   for (const n of [campOf(map), ...INK_ART, ...party.map((id) => `sit-${id}`)]) void load(n);
@@ -77,7 +75,7 @@ function drawIn(screen: HTMLElement, first = true) {
 
 /** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError).
  * heroes는 갈림길로 하는 지역들과 네 기술 편성이다. 편성이 null이면(서버에 없으면) 예전 고르기가 나온다 */
-export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean, food?: string | null) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null>; visit?: (map: BetweenMap) => void }): PlainWindow {
+export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean, food?: string | null, pal?: string | null) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null>; visit?: (map: BetweenMap) => void }): PlainWindow {
   const visit = heroes?.visit;
   const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
   const lands = book.regions ?? [];
@@ -106,8 +104,8 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
         back: region ? landBack(region) : 'bg-ruin',
         two: book.me.party,
         onPlace: (at) => (back.hidden = !region && at === 'team'),
-        leave: async (two, food) => {
-          await go(two, region, true, food);
+        leave: async (two, food, pal) => {
+          await go(two, region, true, food, pal);
           shell.modal.close();
         },
       });

@@ -1,9 +1,8 @@
-import type { RunGift, RunView } from '../../net/run';
+import type { RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { roadHelp } from '../../ui/helpText';
 import { guided, pickGuide } from './guide';
-import { giftGrowth, growthOver, type GrowthView } from './growthPage';
-import { ink } from './ink';
+import { giftCards, growthOver, type GrowthView } from './growthPage';
 import { load, src, tripKit } from './kit';
 import { paint, stamp } from './motion';
 import { arrows, failText, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
@@ -22,12 +21,7 @@ export function openGift(host: RoadHost, book: RoadBook, view: GrowthView & Pick
   const kit = tripKit(R);
   const ends = new AbortController();
   const app = roadApp(shell, 'loot', { onClose: () => ends.abort() });
-  app.innerHTML = `<div class="loot"><img class="loot-back" src="${src(back)}" alt="">${view.offer
-    .map((id, i) => {
-      const g = R.gift(id) as RunGift;
-      return `<button type="button" class="lt ${g.fine ? 'fine' : ''}${g.fork ? ' forked' : ''}" data-v="${id}"><span class="pic">${ink('splat', i)}${g.fine ? ink('splat', i + 1, '', 'more') : ''}${kit.giftIcon(id)}</span><span class="tx"><b class="nm">${ink('stroke', i + 1)}<span>${g.name}</span></b>${g.fork ? `<small class="from">${R.rules.skills[g.skill!].name}</small>` : ''}${giftGrowth(R, kit, view, g)}</span></button>`;
-    })
-    .join('')}</div>${wayFoot(R, kit, view)}`;
+  app.innerHTML = `<div class="loot"><img class="loot-back" src="${src(back)}" alt="">${giftCards(R, kit, view, view.offer)}</div>${wayFoot(R, kit, view)}`;
   shell.whenClosed(growthOver(app, root, R, view));
   const list = [...app.querySelectorAll<HTMLButtonElement>('.lt')];
   const bag = app.querySelector<HTMLElement>('.way-bag')!;
