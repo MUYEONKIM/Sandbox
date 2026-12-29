@@ -1,9 +1,9 @@
-import { CatmullRomCurve3,Quaternion,Vector3 as V,type ShaderMaterial } from 'three';
+import { CatmullRomCurve3,PlaneGeometry,Quaternion,Vector3 as V,type ShaderMaterial } from 'three';
 import { red,teal,cream,iron,gold,tau } from '../kit/model';
 import { chassis,onboard } from './midway';
 import type { Kit } from '../viewer';
 import {loadParts,paintwork} from './paintwork';
-export const load=loadParts('train','floors');
+export const load=loadParts('train','floors','fittings');
 export const view='ride';
 
 const route=new CatmullRomCurve3([[35,96],[12,96],[4,92],[3,80],[3,18],[4,8],[12,3],[86,3],[95,7],[96,17],[96,83],[94,93],[85,96]].map(([x,z])=>new V(x-35,0,z-93)),true,'catmullrom',.15);
@@ -33,13 +33,11 @@ export function make(material:ShaderMaterial){
       m.ball(0xe8aa4d,Math.sin(a)*.499,1+Math.cos(a)*.499,z,.037);
     }
   }
-  m.post(iron,0,1.73,-1.01,.267,.65);
-  m.post(gold,0,2.05,-1.01,.39,.072);
-  m.post(gold,0,1.52,-.33,.23,.245);
-  m.ball(gold,0,1.63,-.33,.25);
-  m.post(gold,-.37,1.52,-.57,.216,.196,true);
-  m.post(iron,-.37,1.35,-.57,.054,.34);
-  m.ball(0xffeb9a,.37,1.48,-.63,.23,true);
+  const fittings=paintwork(material,'fittings');
+  fittings.panel(moving,2,0,1.79,-1.02,.429,.763);
+  fittings.panel(moving,0,-.343,1.605,-.52,.275,.328);
+  fittings.panel(moving,1,.354,1.561,-.59,.244,.315);
+  fittings.finish();
   for(const x of [-.62,.62]){
     for(const z of [-.12,1.14])m.post(gold,x,1.63,z,.08,1.82);
     for(const z of [-.92,0,.91])m.ball(red,x,.33,z,.54);
@@ -57,20 +55,16 @@ export function make(material:ShaderMaterial){
   moving.add(m.group());
   seat.position.set(0,2.05,1.12);
   seat.rotation.x=-.065;
-  const smoke=Array.from({length:6},()=>{
-    m.ball(0xfff9db,0,0,0,.17,true);
-    m.ball(0xe4dfd9,.046,.047,0,.126,true);
-    const puff=m.group();
-    moving.add(puff);
-    return puff;
-  });
+  const smoke=Array.from({length:3},()=>fittings.effect(moving,3,new PlaneGeometry(1,1)));
   return {back,front,moving,seat,motion:(t:number)=>t*tau,frame(a:number){
     const u=a/tau;
     moving.position.copy(route.getPointAt(u));
     for(let j=0;j<smoke.length;j++){
-      const life=(u*26+j/6)%1;
-      smoke[j].position.set(life*.36,2.16+life*.79,-1.01+life*.48);
-      smoke[j].scale.setScalar(.18+Math.sin(Math.PI*life)*1.31);
+      const life=(u*23+j/3)%1,puff=smoke[j];
+      puff.position.set(life*.39,2.175+life*.778,-1.02+life*.37);
+      puff.rotation.z=.35*Math.sin(j*4+life*2);
+      puff.scale.setScalar(.136+life*.69);
+      puff.material.uniforms.alpha.value=.83*(1-life)*Math.min(1,life*12);
     }
     const dir=route.getTangentAt(u);
     moving.rotation.y=Math.atan2(-dir.x,-dir.z);
