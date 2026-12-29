@@ -2122,13 +2122,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     else if (blow === 'shot') to.foes.shot(from, big);
     else if (blow === 'sting') to.foes.sting(k);
     else to.foes.slash(big, blow === 'blade');
-    // 이어지는 공격에서는 붉은 가장자리를 1초에 세 번 넘게 켜지 않는다
+    return true;
+  }
+  // 이어지는 공격에서는 붉은 가장자리를 1초에 세 번 넘게 켜지 않는다
+  function flashHurt(big: boolean, again = false) {
     const now = performance.now();
     if (now - reddened >= BLINK_MS) {
       reddened = now;
       anim($('.hurt', top), [{ opacity: again ? 0.5 : big ? 1 : 0.75 }, { opacity: 0 }], big ? 620 : 380);
     }
-    return true;
   }
   /** 앞서 내는 소리: 닿기까지 ms가 남았을 때 부른다 */
   const lead = (kind: string, how: 'hit' | 'all' | 'big', ms: number) => {
@@ -3599,6 +3601,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             quake('small');
           }
           if (storm && swung && acts[swung.i]?.volt) stage()?.jolted(mateBox(e.who));
+          // 전체 공격은 앞사람이 막았어도 처음으로 체력이 닳은 사람에게서 한 번만 켠다.
+          if (e.n && swung && !swung.seal && raked && (!swung.all || !drained.length)) flashHurt(swung.big, swung.again);
           if (e.n) drained.push(e.who);
           if (e.n) {
             if (!raked && !hurry) {
