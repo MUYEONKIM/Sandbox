@@ -1900,13 +1900,13 @@ export class PlainMobs {
     this.place(m, 0);
   }
 
-  /** 내 그림(칸, 소수)에 닿은 몬스터. more는 더 멀리서 닿는 만큼(칸) */
-  touching(x: number, y: number, more = 0): PlainMob | undefined {
+  /** 내 그림(칸, 소수)에 닿은 몬스터. more는 더 멀리서 닿는 만큼(칸)이고, only를 주면 그 무리만 본다 */
+  touching(x: number, y: number, more = 0, only?: SpotKey): PlainMob | undefined {
     let best: Mob | undefined;
     let near = Infinity;
     const now = this.host.scene.time.now;
     for (const m of this.all.values()) {
-      if (m.busy || (m.lurk && !this.reached(m, m.lurk, x, y, now)) || (m.hunt && !m.hunt.daze && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || (!m.perch.caught && now - m.perch.at < PERCH_TOUCH_MS)))) continue;
+      if ((only && m.spot !== only) || m.busy || (m.lurk && !this.reached(m, m.lurk, x, y, now)) || (m.hunt && !m.hunt.daze && (m.hunt.mood !== 'up' || now - m.hunt.at < HUNT_TOUCH_MS)) || (m.perch && (m.perch.mood !== 'sit' || (!m.perch.caught && now - m.perch.at < PERCH_TOUCH_MS)))) continue;
       const far = Math.hypot(m.x - x, m.y - y);
       if (far < m.touch + more && far < near) {
         near = far;

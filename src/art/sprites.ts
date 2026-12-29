@@ -2134,8 +2134,6 @@ const NAMES = [
   'land/door-volcano',
   'land/door-hell',
   'land/door-castle',
-  'land/door-gains',
-  'land/door-kinds',
   'land/pl-tent',
   'land/pl-tent-x',
   'land/pl-tent-back',

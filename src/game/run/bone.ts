@@ -107,7 +107,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-thorn', [11, 18]),
     ],
     hues: [],
-    run: { enter: { at: [7, 10], face: [1, 0] }, doors: [{ at: [12, 7], face: [0, 1] }, { at: [7, 8], face: [1, 0] }, { at: [17, 8], face: [0, 1] }], foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [14, 14], [18, 11]] } },
+    run: { enter: { at: [7, 10], face: [1, 0] }, doors: [{ at: [12, 7], face: [0, 1] }, { at: [7, 8], face: [1, 0] }, { at: [17, 8], face: [0, 1] }], foe: { at: [12, 10], r: 2, more: [{ at: [13, 5], r: 2 }, { at: [19, 8], r: 2 }] }, mirage: { spots: [[12, 10], [14, 14], [18, 11]] } },
   }),
   /** 달빛을 받은 모래 언덕 사이의 빈터 */
   bonerun_dunes: sands('모래 언덕 사이', {
@@ -154,7 +154,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-vertebra', [17, 14]),
     ],
     hues: [],
-    run: { enter: { at: [10, 15], face: [0, -1] }, doors: [{ at: [10, 7], face: [0, 1] }, { at: [5, 8], face: [0, 1] }, { at: [15, 7], face: [0, 1] }], foe: { at: [10, 10], r: 2 }, mirage: { spots: [[10, 10], [14, 8], [6, 9]] } },
+    run: { enter: { at: [10, 15], face: [0, -1] }, doors: [{ at: [10, 7], face: [0, 1] }, { at: [5, 8], face: [0, 1] }, { at: [15, 7], face: [0, 1] }], foe: { at: [10, 10], r: 2, more: [{ at: [15, 11], r: 2 }, { at: [11, 5], r: 2 }] }, mirage: { spots: [[10, 10], [14, 8], [6, 9]] } },
   }),
   /** 머리만 나온 석상이 양쪽에 선 옛 길 */
   bonerun_avenue: sands('석상의 길', {
@@ -198,7 +198,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-shards', [17, 4]),
     ],
     hues: [],
-    run: { enter: { at: [7, 10], face: [1, 0] }, doors: [{ at: [8, 9], face: [1, 0] }, { at: [10, 15], face: [1, 0] }, { at: [6, 15], face: [1, 0] }], foe: { at: [12, 10], r: 2 }, mirage: { spots: [[12, 10], [17, 12], [16, 8]] } },
+    run: { enter: { at: [7, 10], face: [1, 0] }, doors: [{ at: [8, 9], face: [1, 0] }, { at: [10, 15], face: [1, 0] }, { at: [6, 15], face: [1, 0] }], foe: { at: [12, 10], r: 2, more: [{ at: [13, 15], r: 2 }, { at: [19, 9], r: 2 }] }, mirage: { spots: [[12, 10], [17, 12], [16, 8]] } },
   }),
   /** 바닥이 모래로 찬 신전 마당 */
   bonerun_drain: sands('신전 마당', {
@@ -248,7 +248,7 @@ export const RUN_BONE = {
       ...at('ruin/bn-pebbles', [19, 15]),
     ],
     hues: [],
-    run: { enter: { at: [11, 15], face: [0, -1] }, doors: [{ at: [11, 7], face: [0, 1] }, { at: [9, 15], face: [1, 0] }, { at: [6, 8], face: [1, 0] }], foe: { at: [11, 10], r: 0 }, drain: { plug: [14, 13], sprite: 'land/bn-plug', pulled: 'land/bn-plug-out', stand: [14, 14], at: [11, 10], r: 2.5 } },
+    run: { enter: { at: [11, 15], face: [0, -1] }, doors: [{ at: [11, 7], face: [0, 1] }, { at: [9, 15], face: [1, 0] }, { at: [6, 8], face: [1, 0] }], foe: { at: [11, 10], r: 0, more: [{ at: [17, 11], r: 2 }] }, drain: { plug: [14, 13], sprite: 'land/bn-plug', pulled: 'land/bn-plug-out', stand: [14, 14], at: [11, 10], r: 2.5 } },
   }),
   /** 바람이 잔 매끈한 모래밭 */
   bonerun_prints: sands('매끈한 모래밭', {
