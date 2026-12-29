@@ -1,9 +1,15 @@
-/* 과수원: 심을 묘목 고르는 작은 창과 땅의 이름 */
-#hud .modal.orchard-plant { width: min(312px, calc(100vw - 16px)); padding-bottom: 10px; color: var(--word); font: var(--t-body); }
-.orchard-saplings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding-top: 8px; }
-#hud .orchard-saplings .modal-button { position: relative; display: grid; justify-items: center; height: auto; padding: 4px 0; white-space: nowrap; }
-.orchard-saplings img { width: 32px; height: 32px; image-rendering: pixelated; }
-.orchard-saplings .orchard-count { position: absolute; top: 2px; right: 5px; }
+/* 과수원: 묘목을 고르는 작은 창(아래 막대 바로 위)과 땅의 이름 */
+#hud .farm-panel.orchard-plant { top: auto; bottom: 66px; align-items: stretch; width: min(324px, calc(100vw - 16px)); max-width: none; padding: 0 6px 6px; pointer-events: auto; text-align: left; }
+.orchard-saplings { max-height: min(164px, 30dvh); overflow-y: auto; touch-action: pan-y; }
+.orchard-sapling { display: flex; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 2px solid var(--paper-edge); }
+.orchard-sapling:last-child { border-bottom: 0; }
+.orchard-sapling img { width: 32px; height: 32px; image-rendering: pixelated; }
+.orchard-kind { flex: 1; min-width: 0; white-space: nowrap; }
+.orchard-count { margin-inline: 4px; }
+#hud .orchard-sapling .farm-panel-button { min-width: 0; padding: 2px 7px; white-space: nowrap; }
+@media (pointer: coarse) {
+  #hud .orchard-sapling .farm-panel-button { min-height: 40px; }
+}
 
 .lot-name { padding: 0 2px; color: var(--paper-light); background: none; border: 0; font: var(--t-small); text-shadow: var(--thick); }
 .lot-name.mine { color: var(--coin); }

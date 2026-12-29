@@ -47,6 +47,12 @@ export function paint(kit: Kit) {
   const pattern=new CanvasTexture(patterns);
   pattern.magFilter=NearestFilter;
   const uniforms = { fog:{value:1}, pattern:{value:pattern}, sky: rgb(sky), haze: rgb(haze), sun: rgb(sun), shade: rgb(shade) };
+  const scale=kit.id.startsWith('fair-')?`
+        vec3 span=vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz));
+        vec2 size=abs(normal.y)>.94 ? span.xz :
+          vec2(abs(normal.x)>.94 ? span.z : span.x,span.y);
+        tile.xy*=max(vec2(.24),size*.25);
+      `:'';
   const finish = kit.dots ? 'c=floor(c*24.+.5)/24.;' : '';
   const material=new ShaderMaterial({
     uniforms,
@@ -67,6 +73,7 @@ export function paint(kit: Kit) {
           albedo.g-=2.*(kind+1.);
         }
         tile=vec3(uv,kind);
+        ${scale}
         if(instanceColor.r>1.1 || (length(m[1].xyz)<.18 && instanceColor.g<2.)) tile.z=-1.;
         float l=max(0.,dot(n,normalize(vec3(.7,.65,-.43))));
         vec3 light=shade*(.79+.21*n.y)+sun*l*.69;
@@ -90,7 +97,7 @@ export function paint(kit: Kit) {
           vec3 uv=floor(local*vec3(57.,27.,59.));
           float grain=fract(52.982*fract(dot(uv,vec3(.06711,.00584,.037))));
           c*=1.+(grain-.5)*.075;
-          if(tile.z>=0.)c*=.38+.77*texture2D(pattern,vec2(tile.x,(4.-tile.z+tile.y*.99)/5.)).rgb;
+          if(tile.z>=0.)c*=.38+.77*texture2D(pattern,vec2(fract(tile.x),(4.-tile.z+fract(tile.y)*.99)/5.)).rgb;
           c=mix(c,haze,smoothstep(3.,165.,d)*.84*fog);
         }
         ${finish}

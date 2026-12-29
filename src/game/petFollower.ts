@@ -4,7 +4,7 @@ import { depthOf, gridToWorld, keepDepth, viewDir, worldToGrid } from '../iso';
 import { sprite } from '../art/sprites';
 import { NO_BED, NO_LAP, PET_CELL, PET_FX, PET_KINDS, PET_MOODS, petFrameIndex, type PetFrame, type PetFx, type PetKind, type SentMood } from './pets';
 import { ashOf, warmAsh } from './ashTextures';
-import type { Avatar } from './avatar';
+import type { Avatar, Ledge } from './avatar';
 import type { Tile } from './world';
 
 /**
@@ -409,7 +409,9 @@ export class PetFollower {
       const fy = this.from.y + (this.tile.y - this.from.y) * k;
       const p = gridToWorld(fx + 0.5, fy + 0.5);
       // 언덕 맵은 밟는 자리의 땅 높이를 따라 오르내린다. 그 밖에는 예전처럼 도착 칸 높이다.
-      const lift = this.owner.petLift(this.from.x, this.from.y, this.tile.x, this.tile.y, k);
+      const hopped = this.ledge && k < 1 ? this.owner.petHop(this.ledge, k, depthOf(fx, fy)) : null;
+      if (this.ledge) this.depth = (hopped?.depth ?? depthOf(this.tile.x, this.tile.y)) + 0.95;
+      const lift = hopped?.lift ?? this.owner.petLift(this.from.x, this.from.y, this.tile.x, this.tile.y, k);
       const hop = this.arc ? this.arc * 4 * k * (1 - k) : Math.sin(Math.PI * k);
       this.x = p.x;
       this.y = p.y - lift - hop;
@@ -562,6 +564,9 @@ export class PetFollower {
     this.stepTo(to, base * dist * (d > 3 ? 0.6 : 1) * (this.weak ? 2 : 1), to.jump || dist >= 2 ? JUMP_HOP : 0);
   }
 
+  /** 넘고 있는 한 단 턱 */
+  private ledge: Ledge | null = null;
+
   private stepTo(to: Tile, ms: number, arc: number) {
     const dx = to.x - this.tile.x;
     const dy = to.y - this.tile.y;
@@ -575,6 +580,7 @@ export class PetFollower {
     this.arc = arc;
     this.stepFrame = 1 - this.stepFrame;
     this.depth = this.owner.petDepth(this.from, this.tile) + 0.95;
+    this.ledge = this.owner.ledgeOf(this.from, this.tile);
     const walk = this.weak ? (this.stepFrame ? 'droopA' : 'droopB') : this.stepFrame ? 'walkA' : 'walkB';
     this.frame = (this.back ? `${walk}Back` : walk) as PetFrame;
   }

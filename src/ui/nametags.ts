@@ -531,6 +531,18 @@ export class NameTags {
     return root ? { w: root.offsetWidth, h: root.offsetHeight } : { w: 0, h: 0 };
   }
 
+  /** 이름표 층 위에 놓인 화면 판(단추, 작은 지도, 아래 막대)의 네모: x는 가운데, y는 아래 끝. 화면을 거의 덮는 창과 잠깐 뜨는 알림은 뺀다. 배치를 읽으므로 드물게만 부른다. */
+  panels() {
+    const boxes: { x: number; y: number; w: number; h: number }[] = [];
+    const layer = this.parent;
+    for (const el of layer.parentElement?.children ?? []) {
+      if (el === layer || el.matches('.announce, .notices')) continue;
+      const { x, bottom, width: w, height: h } = el.getBoundingClientRect();
+      if (w && h && w * h < (innerWidth * innerHeight) / 4) boxes.push({ x: x + w / 2, y: bottom, w, h });
+    }
+    return boxes;
+  }
+
   remove(id: string) {
     const tag = this.tags.get(id);
     if (!tag) return;

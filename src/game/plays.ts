@@ -1,5 +1,7 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
+import { VIEW3D_ON } from '../view3d/on';
+import { markPressed, type Press } from './pressMarks';
 import { ARTS_SPOTS } from './rooms/arts';
 import type { StallId } from '../net/stalls';
 
@@ -129,6 +131,8 @@ export interface PlayHost {
   coverArts(on: boolean): void;
   now(): number;
   people(): { x: number; y: number; image: HTMLCanvasElement }[];
+  /** 의자까지 걸어가 앉는다 */
+  sit(tile: Tile): void;
   replay(npc: string, seq: number): void;
   /** 음식을 사 먹는 가게의 차림표를 연다 */
   stall(id: StallId): void;
@@ -146,6 +150,11 @@ export interface PlayContext {
   done(): void;
 }
 
+/** 느낌표를 붙이지 않는 것: 갈림길 작은 맵의 문과 상자와 싸움 장치, 앉은 동료(쉼터와 낯선 곳만 붙인다) */
+const UNMARKED = /^run-(?!fire$|pack$|tent$|odd$)/;
+/** 한 번 쓰면 없어져 볼 때마다 새것인 것 */
+const ONCE = /^(run-(fire|pack|odd)|between-talk)$/;
+
 const HALF = 14;
 const TALL = 46;
 /** 문 안쪽으로 치는 높이(바닥 선 위 px)와 바닥 선 아래로 치는 만큼(가운데 칸 마름모의 아래끝) */
@@ -158,11 +167,13 @@ export class Plays {
   private current: PlayWindow | null = null;
   private note?: HTMLElement;
   private opening = false;
+  private map = '';
 
   constructor(private readonly host: PlayHost) {}
 
   enter(map: string) {
     this.shut();
+    this.map = map;
     this.goal = null;
     this.list = [...(PLAY_SPOTS[map] ?? [])];
     this.signUp(this.list);
@@ -195,12 +206,16 @@ export class Plays {
         // 극장의 이름표는 무대 위에 세운다.
         const tx = s.touch.map((c) => c[0]);
         const ty = s.touch.map((c) => c[1]);
-        this.host.sign(s.name, (Math.min(...tx) + Math.max(...tx)) / 2 + 0.5, (Math.min(...ty) + Math.max(...ty)) / 2 + 0.5, 30);
+        this.host.sign(s.name, (Math.min(...tx) + Math.max(...tx)) / 2 + 0.5, (Math.min(...ty) + Math.max(...ty)) / 2 + 0.5, this.signUpOf(s));
         continue;
       }
       const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-      this.host.sign(s.name, x + 0.5, y + 0.5, s.up ?? (s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50));
+      this.host.sign(s.name, x + 0.5, y + 0.5, this.signUpOf(s));
     }
+  }
+
+  private signUpOf(s: PlaySpot) {
+    return s.up ?? (s.kind === 'replay' ? 30 : s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50);
   }
 
   leave() {
@@ -285,6 +300,40 @@ export class Plays {
     return spot?.kind === 'replay' || spot?.kind === 'stall' ? spot : undefined;
   }
 
+  private nameOf(s: PlaySpot) {
+    return `${this.map}:${s.id}${s.arg ?? ''}`;
+  }
+
+  /** 느낌표를 붙일 곳(pressMarks.ts). 물레 셋처럼 같은 것이 여럿이면 하나에만 붙인다 */
+  presses(): Press[] {
+    if (this.running || this.isOpen) return [];
+    const list = new Map<string, Press>();
+    for (const s of this.list) {
+      const id = this.nameOf(s);
+      if (list.has(id) || UNMARKED.test(s.id) || (s.live && !s.live())) continue;
+      const cells = s.kind === 'replay' && s.touch ? s.touch : s.kind === 'photo' ? s.cells.slice(0, 1) : s.cells;
+      const mid = (i: 0 | 1) => (Math.min(...cells.map((c) => c[i])) + Math.max(...cells.map((c) => c[i]))) / 2;
+      const [x, y] = [mid(0), mid(1)];
+      const ground = this.host.lift(Math.floor(x), Math.floor(y));
+      const up = s.inspect ? gridToWorld(x + 0.5, y + 0.5).y - s.inspect.top : ground + (s.name ? this.signUpOf(s) + 14 : s.id === 'run-pack' ? 28 : 44);
+      list.set(id, { id, x, y, lift: up, seen: s.kind === 'nook' || ONCE.test(s.id) ? false : undefined, press: () => this.pressMark(s) });
+    }
+    return [...list.values()];
+  }
+
+  /** 느낌표를 눌렀다. 극장은 의자에 앉아야 열리므로 먼저 앉힌다 */
+  private pressMark(s: PlaySpot) {
+    if (s.kind === 'replay' && !this.host.seated()) {
+      const me = this.host.here();
+      const far = ([x, y]: readonly [number, number]) => Math.hypot(x - me.x, y - me.y);
+      const [x, y] = s.cells.reduce((best, cell) => (far(cell) < far(best) ? cell : best));
+      this.host.sit({ x, y });
+      return;
+    }
+    const [x, y] = (s.touch ?? s.cells)[0];
+    this.tap({ x, y }, NaN, NaN);
+  }
+
   /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse): seatKey가 받는 것과 key가 받는 것 */
   seatHint(): string | undefined {
     const spot = this.seatSpot();
@@ -359,7 +408,7 @@ export class Plays {
       });
     // 극장: 의자에 앉은 채 무대를 누르면 연다. 앉지 않았으면 받지 않는다(의자 누르기는 앉기가 받는다).
     const show = this.list.find((s) => s.kind === 'replay');
-    if (show && (!import.meta.env.DEV || this.host.seated())) {
+    if (show && (!VIEW3D_ON || this.host.seated())) {
       if (this.beside(this.host.here()) !== show || !show.touch?.some(([x, y]) => x === cell.x && y === cell.y)) return false;
       this.open(show);
       return true;
@@ -416,6 +465,7 @@ export class Plays {
   }
 
   private open(spot: PlaySpot) {
+    if (!UNMARKED.test(spot.id) && !ONCE.test(spot.id) && spot.kind !== 'nook') markPressed(this.nameOf(spot));
     if (spot.inspect) {
       this.note?.remove();
       const note = document.createElement('div');
@@ -444,7 +494,7 @@ export class Plays {
     const ctx: PlayContext = { root: this.host.root(), spot, host: this.host, done: () => experience(spot.id) };
     const here = this.list;
     const startWindow = load(spot.kind as Exclude<PlayKind, 'stall' | 'camp' | 'nook'>);
-    if (import.meta.env.DEV && (spot.kind === 'piano' || spot.kind === 'replay')) {
+    if (VIEW3D_ON && (spot.kind === 'piano' || spot.kind === 'replay')) {
       const tile = this.host.here();
       void Promise.all([startWindow, import('../view3d/artsVisit')])
         .then(([start, { visit }]) => {

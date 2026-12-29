@@ -2,6 +2,8 @@ import { gridToWorld } from '../iso';
 import { openPictures } from '../ui/pictures';
 import { ROOM_AT, isCityRoom } from './cityRooms';
 import { experience } from './experience';
+import { VIEW3D_ON } from '../view3d/on';
+import { markPressed, type Press } from './pressMarks';
 import { ARTS_SIGHTS } from './sights/arts';
 import { HOMES_SIGHTS } from './sights/homes';
 import { TOWER_SIGHTS } from './sights/tower';
@@ -81,6 +83,11 @@ export class Sights {
     return this.beside(tile);
   }
 
+  /** 느낌표를 붙일 곳(pressMarks.ts): 이름표 위 */
+  presses(): Press[] {
+    return this.list.map((s) => ({ id: s.id, x: s.x, y: s.y, lift: this.host.lift(s.x, s.y) + 60, press: () => void this.tap(s, NaN, NaN) }));
+  }
+
   /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse) */
   hint(): string | undefined {
     const sight = this.beside(this.host.here());
@@ -123,6 +130,7 @@ export class Sights {
   }
 
   private open(sight: Sight) {
+    markPressed(sight.id);
     const night = this.host.night();
     const flat = () =>
       openPictures(
@@ -132,7 +140,7 @@ export class Sights {
         sight.start ?? 0,
         sight.titles,
       );
-    if (import.meta.env.DEV && sight.id.startsWith('arts-gallery-')) {
+    if (VIEW3D_ON && sight.id.startsWith('arts-gallery-')) {
       const here = this.list;
       void import('../view3d/artsVisit')
         .then(({ visit }) => {

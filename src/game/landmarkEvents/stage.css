@@ -21,7 +21,7 @@
 .lm-writing { color:#432918; width:76%; font:var(--t-body); white-space:pre-line; word-break:keep-all }
 .lm-paper .modal-title,.lm-incident .modal-title { display:none }
 #hud .lm-paper .lm-close { position:absolute; top:3%; right:4%; font:var(--t-title); min-width:44px; min-height:44px }
-#hud .lm-incident { position:absolute; bottom:12%; width:auto }
+#hud .lm-incident { position:absolute; width:auto }
 #hud .modal-backdrop.lm-dialogue { background:rgb(10 13 28 / 12%) }
 #hud .lm-dialogue .vn-stage { background:none }
 #hud .lm-dialogue .vn-choices { justify-content:flex-start; padding-top:10vh }
