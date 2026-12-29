@@ -1,0 +1,25 @@
+/* 3D로 보는 원정의 순간(view3d.ts). 창의 바깥만 고친다 */
+#hud .trip.near .trip-close {
+  display: none;
+}
+
+#hud .trip.near .trip-corner .trip-wide {
+  height: 56px;
+  margin-right: 4px;
+  padding: 0 24px;
+  font-size: 22px;
+}
+
+/* 군주의 문: 빛에 잠긴 채 옅어지며 뒤의 맵이 드러난다 */
+.modal-backdrop:has(> .trip.gate),
+.modal.trip.gate {
+  background: none;
+}
+
+.trip.gate {
+  transition: opacity 0.36s ease-out;
+}
+
+.trip.gate.gone {
+  opacity: 0;
+}

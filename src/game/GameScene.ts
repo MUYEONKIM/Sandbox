@@ -116,6 +116,7 @@ import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomB
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
+import { VIEW3D_ON } from '../view3d/on';
 import { CityTransit, openPickList } from './cityTransit';
 import { FairRides } from './fairRides';
 import { openPictures } from '../ui/pictures';
@@ -383,7 +384,6 @@ import { CableLines } from './cableLine';
 import type { EventRoom } from './landmarkEvents/room';
 import { Sights } from './sights';
 import { Plays } from './plays';
-import { VIEW3D_ON } from '../view3d/on';
 import { markPressed, PressMarks, type Press } from './pressMarks';
 import { worldDir } from '../iso';
 import {
@@ -1349,6 +1349,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.myMate.arrived(this.transit.now?.id ?? null);
     },
     riders: () => this.ridersOf(this.session.profile.id, this.me),
+    neighbor: (ride, n, wrap) => {
+      if (!this.otherRides.size) return;
+      for (const id of this.others.keys()) {
+        const other = this.otherRides.of(id);
+        if (other?.ride.id !== ride.id) continue;
+        const gap = Math.abs(n - other.n);
+        if (ride.id === 'fair-carousel' && Math.floor(n / 6) !== Math.floor(other.n / 6)) continue;
+        if (ride.id === 'fair-train' && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
+        if (gap === 1 || gap === wrap - 1) return other.riders[0];
+      }
+    },
     pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
     lamp: (at) => this.rideLight(this.session.profile.id, at),
     follow: (target) => {
@@ -6121,8 +6132,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.fishing.active) this.fishing.update(delta);
     if (this.mine.inside) this.mine.update(delta);
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
-    if (this.fair) this.fair.update(this.serverNow());
+    this.fair?.update(this.serverNow());
     if (this.transit.locked) this.transit.update();
+    else if (VIEW3D_ON && this.me) this.transit.preload(this.me.tile);
     if (this.otherRides.size) this.otherRides.update();
     this.cables.update(delta);
     this.updateAim();
@@ -6175,6 +6187,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 탈것에 탄 사람(rideView.ts Passenger): 앉히거나 숨긴다. 숨은 남의 이름표는 탈것 위에 둔다(placeNameTags). */
   private passenger(avatar: Avatar, tag: string | null): Passenger {
     return {
+      portrait: () => {
+        const image = avatar.sprite;
+        return image.scene && image.texture.has('sitBack') ? image.texture.get('sitBack') : undefined;
+      },
       seat: (at) => {
         // 타고 있는 동안 치운 사람(헤어짐, 맵을 떠남)은 건드리지 않는다.
         if (!avatar.sprite.scene) return;
@@ -9175,7 +9191,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private nextUse(): string | null {
     if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
-    if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
+    if (this.transit.locked) return !this.transit.viewing && this.transit.canGetOff ? '내리기' : null;
     const door = this.landmarkDoor();
     if (door) return this.exitDoor?.portals.includes(door) ? '나가기' : '들어가기';
     const event = this.eventRoom?.hint();

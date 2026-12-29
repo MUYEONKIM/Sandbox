@@ -25,5 +25,9 @@ export function build(kit: Kit): World {
 - `kit/model.ts`의 `paint(kit)`은 시간대별 빛과 안개, `Model`은 같은 모형을 모아 그린다. 상자의 마지막 인자는 stone, brick, wood, cloth, snow 중 하나다. 1칸은 1단위다.
 - `kit/art.ts`에서 `atlas(['oaktree.png'])`로 게임 그림을 최대 16개씩 준비한다. 경로는 public/sprites 기준이다. 장면의 `export async function load()`에서 `await images.load()`, build에서 `const batch = images.build(kit, paint(kit), 개수)`와 `batch.place(번호, x, 높이, z, 폭, 키)`를 쓴다. `horizon()`은 산과 구름 띠를 그린다.
 - `update(t, dt)`의 t는 탑승 진행률 0~1, dt는 초다. `dispose()`에서 만든 텍스처와 소리, 타이머 등을 돌려준다. 그림 묶음은 `batch.dispose()`로 돌려준다. 장면 트리에 둔 geometry, material, InstancedMesh는 틀이 정리한다. 밖에서 보는 동안 소리를 끄려면 `pause()`를 둔다.
+- **끌기**: `kit.grab(물건, { start, move(dx, dy, e), end(moved) })`. 쥐고 있는 동안 화면은 돌지 않는다. `moved`가 false면 누르기만 한 것이다.
+- **나가는 단추 없이**: `leave = ''`이면 단추를 만들지 않는다(부르는 쪽의 창에 이미 있을 때). 도트의 촘촘함은 `export const grain`(기본 .42)으로 바꾼다.
+- **넘길 것이 있는 장면**: `preloadView3D(id, extra)`의 extra가 `load(extra)`로 간다. 어느 지역, 누구인지에 따라 그림을 다르게 받는다.
+- **재우고 다시 쓰기**: `viewer.mount(...)`가 준 것의 `rest()`는 그리기를 멈추고 화면에서 떼며, `wake(바뀐 것)`은 새 root에 붙여 바로 다시 그린다. 이때 장면의 `enter()`가 불린다. 다 쓰면 받은 것을 그대로 불러 버린다. 쓰는 곳은 `play/trip/view3d.ts`다.
 - 개발 주소는 `?view3d=my-room&phase=evening&clear`다. 시간대와 도트는 생략할 수 있다. 브라우저에서 PC·휴대폰과 닫기, 맵 복귀를 확인한다. 화면에는 조작법이나 조건을 적지 않는다.
 - 그리기 120회, 삼각형 18만, 텍스처 48MB 이내. 실시간 그림자와 후처리는 쓰지 않는다. GT 730에서 1920×1080 50fps, 812×794 배율 2.5 55fps가 목표다.

@@ -6,7 +6,7 @@ import { loadParts,paintwork } from './paintwork';
 export const load=loadParts('carousel','floors','ride-detail');
 export const view='ride';
 
-export function make(material:ShaderMaterial){
+export function make(material:ShaderMaterial, seatIndex=6){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'carousel');
   const floor=paintwork(material,'floors');
@@ -19,18 +19,18 @@ export function make(material:ShaderMaterial){
   m.post(gold,0,2.87,0,5.5,.064);
   art.ring(moving,4,2.94,4.81,.56);
   art.ring(moving,4,2.76,2.74,.32);
+  const level=seatIndex<6?0:1;
   const horses=[new Group(),new Group()];
   moving.add(...horses);
   for(let j=0;j<12;j++){
     const a=tau*j/12,x=Math.sin(a),z=Math.cos(a);
     art.panel(moving,5,x*1.54,4.768,z*1.54,1.53,2.8,a,Math.PI/2);
-    const near=j===0||j===1||j===11;
-    m.post(gold,x*2,near?1.48:2.62,z*2,.057,near?2.18:4.43);
-    if(!near)art.panel(moving,7,x*2.031,2.62,z*2.031,.072,4.43,a);
-    for(const y of [1.53,3.77]){
-      if(near&&y>2)continue;
-      art.panel(horses[j%2],j%4,x*2,y,z*2,1.44,1.37,a);
-    }
+    const floorIndex=(j+level)%2;
+    const y=1.53+floorIndex*2.24;
+    if(j===0) continue;
+    m.post(gold,x*2,y,z*2,.057,2.17);
+    art.panel(moving,7,x*2.031,y,z*2.031,.072,2.18,a);
+    art.panel(horses[Math.floor(j/2)%2],(Math.floor(j/2)+floorIndex)%4,x*2,y,z*2,1.44,1.37,a);
   }
   moving.add(m.group());
   floor.piece(moving,0,new CircleGeometry(2.7,32),0,2.906,0,0,-Math.PI/2);
@@ -41,7 +41,7 @@ export function make(material:ShaderMaterial){
   mane.panel(seat,0,0,-.422,-.673,.414,.672);
   mane.finish();
   horses[0].add(seat);
-  seat.position.set(-.66,4.23,2.49);
+  seat.position.set(-.66,1.99+level*2.24,2.49);
   seat.rotation.y=-1.028;
   return {back,front,moving,seat,motion:(t:number)=>4*t*tau,frame(a:number){
     moving.rotation.y=a;

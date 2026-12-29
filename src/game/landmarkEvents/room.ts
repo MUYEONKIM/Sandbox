@@ -1,4 +1,7 @@
 import type Phaser from 'phaser';
+import { VIEW3D_ON } from '../../view3d/on';
+import { lookAround, warmPlace } from '../../view3d/look';
+import { places } from '../../view3d/places';
 import { fishIcon } from '../../art/fishArt';
 import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
 import { gridToWorld, depthOf, viewDir, viewTurn } from '../../iso';
@@ -605,15 +608,19 @@ export class EventRoom {
   }
 
   closeView() {
-    if (this.map === 'sky_dome') this.modal?.close();
+    this.modal?.close();
   }
 
   private warmed = false;
   hint() {
     const a = this.beside();
-    if (import.meta.env.DEV && !this.warmed && this.map === 'sky_dome' && a?.event === 0) {
-      this.warmed = true;
-      void import('../../view3d').then(m => m.preloadView3D('telescope')).catch(() => {});
+    // 전경 자리에서 여섯 칸 안에 들면 그 장면을 미리 받는다
+    if (VIEW3D_ON && !this.warmed) {
+      const me = this.host.here(), place = places[this.site];
+      if (place && this.actions.some(b => b.event === 0 && Math.max(Math.abs(b.x-me.x),Math.abs(b.y-me.y)) <= 6)) {
+        this.warmed = true;
+        warmPlace(place);
+      }
     }
     const name = a && this.title(a.event);
     return name ? `${a.verb} · ${name}` : a?.verb;
@@ -697,23 +704,9 @@ export class EventRoom {
       const stage = () => {
         if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed);
       };
-      if (import.meta.env.DEV && this.map === 'sky_dome' && event === 0) {
-        const root = document.getElementById('hud')!;
-        const modal = this.modal = new Modal(root,'lm-telescope','','paper');
-        modal.box.parentElement!.hidden = true;
-        void import('../../view3d').then(({openView3D, daylight}) => {
-          if (!modal.isOpen) return;
-          let recorded = false;
-          const view = openView3D({
-            root, id: 'telescope', since: performance.now(), ms: Infinity, ...daylight(),
-            cover: on => this.host.scene.cameras.main.setVisible(!on),
-            ready: () => { recorded = true; end(); },
-            onLeave: () => modal.close(),
-            failed: () => { modal.close(); if (!recorded) stage(); },
-          });
-          modal.whenClosed(() => { view.close(); closed(); });
-        }).catch(() => { if (modal.isOpen) { modal.close(); stage(); } });
-      } else stage();
+      const place = VIEW3D_ON && event === 0 ? places[this.site] : undefined;
+      if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage });
+      else stage();
       return;
     }
     if (event === 7 || event === 8 || event === 9) {

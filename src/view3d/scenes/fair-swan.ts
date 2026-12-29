@@ -42,9 +42,14 @@ export function make(material:ShaderMaterial, wheel?:Group){
   art.finish();
   moving.add(m.group());
   seat.position.set(0,1.34,.5);
-  return {back,front,moving,seat,motion:(t:number)=>t*tau,frame(a:number){
-    moving.position.set(5*Math.sin(a),.12+.025*Math.sin(a*12),4*Math.cos(a)-4.8);
-    moving.rotation.y=a-Math.PI/2;
+  const boats=[moving,...Array.from({length:4},()=>moving.clone())];
+  back.add(...boats.slice(1));
+  return {back,front,moving,seat,boats,motion:(t:number)=>t*tau,frame(a:number){
+    boats.forEach((boat,i)=>{
+      const u=a+i*tau/5;
+      boat.position.set(5*Math.sin(u),.12+.025*Math.sin(u*12),3*Math.cos(u)-5.2);
+      boat.rotation.y=Math.atan2(-5*Math.cos(u),3*Math.sin(u));
+    });
   }};
 }
-export const build=(kit:Kit)=>onboard(kit,'swan',make);
+export const build=(kit:Kit)=>onboard(kit,'swan',material=>make(material));

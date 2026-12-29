@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { SNOW } from '../../game/season';
 import { canvas, surfaces } from '../kit/art';
 import { tau } from '../kit/model';
@@ -15,7 +15,7 @@ const art = sheet('park-swan', 'dome', {
   kiosk: 'sprites/city/pk-kiosk.png', lilies: 'sprites/city/pk-lotus.png',
   gate: 'sprites/city/pk-arch.png', boathouse: 'sprites/city/pk-boathouse.png',
   clock: 'sprites/city/pk-clock.png', reeds: 'sprites/city/pk-reeds.png',
-  fountain: 'sprites/city/pk-fountain.png', swan: 'sprites/city/pk-swan.png',
+  fountain: 'sprites/city/pk-fountain.png',
 });
 const machine = loadMachine('swan', 'floors', 'fittings');
 export async function load() { await Promise.all([art.load(), loadTrees(), machine()]); }
@@ -82,8 +82,6 @@ export function build(kit: Kit) {
     ground.fill();
   }
   land.finish();
-  const eye = new Vector3();
-  const companion = place(scene, 'swan', 0, 0.65, 0, 1.98, 1.48);
   const wake = panel(draw(144, 96, c => {
     c.fillStyle = '#0c455cd0';
     c.beginPath();
@@ -99,11 +97,12 @@ export function build(kit: Kit) {
   wake.material.alphaTest = 0;
   wake.material.depthWrite = false;
   wake.rotation.x = -Math.PI / 2;
-  scene.add(wake);
   const helm = new Group();
   helm.name = 'helm';
   const ride = make(light, helm);
   scene.add(ride.back, ride.front, ride.moving);
+  const ripples = ride.boats.map((_, i) => i ? wake.clone() : wake);
+  scene.add(...ripples);
   ride.seat.add(camera);
   const target = new Mesh(new PlaneGeometry(1, 0.75), new MeshBasicMaterial({ visible: false }));
   target.position.set(0, 0.96, -0.22);
@@ -123,13 +122,12 @@ export function build(kit: Kit) {
       ride.moving.rotation.y -= turn * 0.51;
       ride.moving.rotation.z = (turn * 0.055 + Math.sin(a * 11) * 0.016) * kit.motion;
       camera.rotation.set(kit.pitch - 0.16, kit.yaw, 0, 'YXZ');
-      companion.position.set(8.7 * Math.sin(a + 1.1), 0.645 + Math.sin(19 * a) * 0.04, 5.2 * Math.cos(a + 1.1) - 6.4);
-      camera.getWorldPosition(eye);
-      eye.y = companion.position.y;
-      companion.lookAt(eye);
-      wake.position.copy(companion.position).y = 0.022;
-      wake.rotation.z = companion.rotation.y;
-      wake.scale.x = 1 + 0.07 * Math.sin(17 * a);
+      for (let i = 0; i < ripples.length; i++) {
+        const boat = ride.boats[i], ripple = ripples[i];
+        ripple.position.copy(boat.position).y = 0.022;
+        ripple.rotation.z = boat.rotation.y + Math.PI / 2;
+        ripple.scale.x = 1 + 0.07 * Math.sin(17 * a + i);
+      }
     },
     dispose() { sheets.dispose(); dispose(); land.dispose(); },
   };
