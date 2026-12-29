@@ -7,17 +7,20 @@ import type { Lot } from './midway';
 
 const images = new Map<string,HTMLImageElement>();
 
-export function loadParts(id:Lot) {
+type Sheet = Lot | 'floors';
+export function loadParts(id:Lot,...extras:Sheet[]) {
   return async () => {
-    const image=images.get(id) ?? new Image();
-    if(!image.src) image.src=import.meta.env.BASE_URL+'view3d/'+id+'.webp';
-    images.set(id,image);
-    await Promise.all([landscape(),image.decode()]);
+    await Promise.all([landscape(),...[id,...extras].map(key=>{
+      const image=images.get(key) ?? new Image();
+      if(!image.src) image.src=import.meta.env.BASE_URL+'view3d/'+key+'.webp';
+      images.set(key,image);
+      return image.decode();
+    })]);
   };
 }
 
 // 한 덩어리로 움직이는 부품끼리 합친다.
-export function paintwork(light:ShaderMaterial,id:Lot) {
+export function paintwork(light:ShaderMaterial,id:Sheet) {
   const map=new Texture(images.get(id));
   map.magFilter=NearestFilter;
   map.needsUpdate=true;
@@ -45,7 +48,7 @@ export function paintwork(light:ShaderMaterial,id:Lot) {
       }`,
   });
   material.addEventListener('dispose',()=>map.dispose());
-  const cols=id==='carousel'?4:3, rows=['ship','swing','cups','bump','drop','wheel'].includes(id)?4:2;
+  const cols=id==='carousel'?4:id==='floors'?2:3, rows=['ship','swing','cups','bump','drop','wheel'].includes(id)?4:2;
   const batches=new Map<Group,{points:number[],normals:number[],uv:number[]}>();
   function piece(parent:Group,cell:number,geo:BufferGeometry,x:number,y:number,z:number,yaw=0,pitch=0,roll=0) {
     if(!batches.has(parent)) batches.set(parent,{points:[],normals:[],uv:[]});

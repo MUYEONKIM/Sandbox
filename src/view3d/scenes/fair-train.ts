@@ -3,13 +3,14 @@ import { red,teal,cream,iron,gold,tau } from '../kit/model';
 import { chassis,onboard } from './midway';
 import type { Kit } from '../viewer';
 import {loadParts,paintwork} from './paintwork';
-export const load=loadParts('train');
+export const load=loadParts('train','floors');
 export const view='ride';
 
 const route=new CatmullRomCurve3([[35,96],[12,96],[4,92],[3,80],[3,18],[4,8],[12,3],[86,3],[95,7],[96,17],[96,83],[94,93],[85,96]].map(([x,z])=>new V(x-35,0,z-93)),true,'catmullrom',.15);
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'train');
+  const floor=paintwork(material,'floors');
   for(const sign of [-1,1])art.panel(back,5,0,1.85,sign*2.08,6.06,3.7);
   m.box(0x895438,0,.21,0,5.9,.41,3.8);
   for(const x of [-2.5,2.5])for(const z of [-1.56,1.56])m.post(red,x,1.71,z,.24,3.11);
@@ -49,6 +50,9 @@ export function make(material:ShaderMaterial){
     m.box(i%4===0?0xb24228:red,i*.14,2.63-.006*i*i,.49,.15,.14,1.72,0,false,'wood');
   }
   for(const z of [-.33,1.31])m.box(gold,0,2.63,z,1.49,.06,.042);
+  floor.panel(moving,3,0,1.225,.53,1.15,1.27,0,-Math.PI/2);
+  floor.panel(moving,3,0,1.02,-.111,1.15,.43);
+  floor.finish();
   art.finish();
   moving.add(m.group());
   seat.position.set(0,2.05,1.12);

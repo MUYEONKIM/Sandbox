@@ -1,14 +1,15 @@
-import { Group, type ShaderMaterial } from 'three';
+import { CircleGeometry, Group, type ShaderMaterial } from 'three';
 import { gold, red, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { canopy,chassis,onboard,platform } from './midway';
 import { loadParts,paintwork } from './paintwork';
-export const load=loadParts('carousel');
+export const load=loadParts('carousel','floors');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'carousel');
+  const floor=paintwork(material,'floors');
   platform(m,2.94);
   m.post(red,0,2.47,0,1.22,4.5);
   for(const y of [1.55,3.88])art.ring(back,6,.666,y,1.95,8);
@@ -30,6 +31,9 @@ export function make(material:ShaderMaterial){
     }
   }
   moving.add(m.group());
+  floor.piece(moving,0,new CircleGeometry(2.7,32),0,2.906,0,0,-Math.PI/2);
+  floor.piece(back,0,new CircleGeometry(2.7,32),0,.456,0,0,-Math.PI/2);
+  floor.finish();
   art.finish();
   horses[0].add(seat);
   seat.position.set(-.66,4.23,2.49);

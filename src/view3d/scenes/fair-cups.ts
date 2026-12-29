@@ -1,14 +1,15 @@
-import { Group, TorusGeometry, Vector3, type ShaderMaterial } from 'three';
+import { CircleGeometry, Group, TorusGeometry, Vector3, type ShaderMaterial } from 'three';
 import { red, teal, cream, gold, tau } from '../kit/model';
 import { chassis, onboard, platform } from './midway';
 import { loadParts, paintwork } from './paintwork';
 import type { Kit } from '../viewer';
-export const load=loadParts('cups');
+export const load=loadParts('cups','floors');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat,spin}=chassis(material);
   const art=paintwork(material,'cups');
+  const floor=paintwork(material,'floors');
   platform(m,4.36);
   art.panel(back,5,0,.455,0,8.57,8.57,0,-Math.PI/2);
   m.post(teal,0,.74,0,1.24,.52);
@@ -36,6 +37,8 @@ export function make(material:ShaderMaterial){
     cups.push(cup);
     moving.add(cup);
   }
+  for(const cup of cups)floor.piece(cup,2,new CircleGeometry(.72,32),0,.964,0,0,-Math.PI/2);
+  floor.finish();
   art.finish();
   cups[0].add(seat);
   seat.position.set(0,2.027,.694);

@@ -3,7 +3,7 @@ import { red,gold,cream,iron,tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { chassis,onboard } from './midway';
 import {loadParts,paintwork} from './paintwork';
-export const load=loadParts('swan');
+export const load=loadParts('swan','floors');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
@@ -14,6 +14,7 @@ export function make(material:ShaderMaterial){
   }
   back.add(m.group());
   const art=paintwork(material,'swan');
+  const floor=paintwork(material,'floors');
   m.add('ball',cream,new V(0,.37,0),1.36,.76,1.95);
   m.box(red,0,.69,.21,.81,.16,.85);
   for(const x of [-.48,.48]){
@@ -34,6 +35,8 @@ export function make(material:ShaderMaterial){
     m.ball(gold,.129*Math.sin(a),.87+.129*Math.cos(a),-.379,.05);
   }
   m.ball(gold,0,.87,-.37,.095);
+  floor.panel(moving,1,0,.775,.204,.814,.858,0,-Math.PI/2);
+  floor.finish();
   art.finish();
   moving.add(m.group());
   seat.position.set(0,1.34,.5);

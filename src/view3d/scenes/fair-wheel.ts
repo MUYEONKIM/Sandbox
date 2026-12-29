@@ -1,5 +1,5 @@
 import { loadParts, paintwork } from './paintwork';
-export const load=loadParts('wheel');
+export const load=loadParts('wheel','floors');
 export const view = 'ride';
 import { Group, Vector3 as V, type ShaderMaterial } from 'three';
 import type { Kit } from '../viewer';
@@ -10,6 +10,7 @@ export function build(kit:Kit) {
   const material=paint(kit);
   const animate=park(kit,material);
   const art=paintwork(material,'wheel');
+  const floor=paintwork(material,'floors');
   const m=new Model(material);
   for(const side of [-1,1]){
     m.post(cream,side*.83,0,-.8,.084,2.2);
@@ -24,6 +25,8 @@ export function build(kit:Kit) {
   art.panel(gondola,3,0,-.03,-.746,1.96,1.48);
   m.post(gold,0,.67,-.75,.018,.45);
   art.panel(gondola,9,0,.345,-.719,.118,.195);
+  floor.panel(gondola,1,0,-.94,0,1.855,1.855,0,-Math.PI/2);
+  floor.finish();
   art.finish();
   gondola.add(m.group());
   kit.scene.add(gondola);
