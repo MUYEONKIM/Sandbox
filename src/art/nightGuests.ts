@@ -5,6 +5,7 @@ import { ORCHARD_FRUITS, type OrchardFruit } from './orchardTrees';
  * 밤손님의 도트(2026-12-30). 손님마다 한 장(sprites/night/<id>.webp, 칸 72×64)이고 앞모습 한 줄, 뒷모습 한 줄이다.
  * 몸은 꽃과 열매가 없는 채로 그려 두고, 먹은 열매에 따라 도장(sprites/night/stamps.webp)을 찍어 텍스처를 만든다.
  * 찍을 자리는 그림 안에 점 하나로 들어 있다: 빨강 1, 파랑 254인 점이고 초록 값이 도장의 줄이다(STAMP_ROWS).
+ * 초록 값에 STAMP_ROWS를 더한 점의 도장은 몸 뒤에 놓인다.
  * 빨강, 초록, 파랑이 똑같은 회색 점은 별빛이라 열매의 빛깔로 물들인다. 그림을 고칠 때 이 두 약속을 지킨다.
  */
 export type GuestId = 'deer' | 'fox' | 'bear' | 'owl' | 'otter' | 'turtle' | 'tapir' | 'bird';
@@ -35,10 +36,10 @@ const LOOKS: Record<GuestId, Look> = {
   fox: { height: 36, shadowW: 32, shadowH: 11, step: 120, radius: 44 },
   bear: { height: 50, shadowW: 44, shadowH: 17, step: 210, glow: 0xc6e58a, radius: 46 },
   owl: { height: 34, shadowW: 22, shadowH: 10, step: 170, glow: 0x9db4ff, radius: 38 },
-  otter: { height: 26, shadowW: 22, shadowH: 9, step: 130, glow: 0x7ff0ea, radius: 38 },
+  otter: { height: 30, shadowW: 22, shadowH: 9, step: 130, glow: 0x7ff0ea, radius: 38 },
   turtle: { height: 46, shadowW: 42, shadowH: 17, step: 280, glow: 0xffe08a, radius: 46 },
-  tapir: { height: 28, shadowW: 38, shadowH: 14, step: 180, radius: 48 },
-  bird: { height: 38, shadowW: 26, shadowH: 10, step: 160, glow: 0xffa58c, radius: 46 },
+  tapir: { height: 29, shadowW: 38, shadowH: 14, step: 180, radius: 48 },
+  bird: { height: 44, shadowW: 34, shadowH: 13, step: 160, glow: 0xffa58c, radius: 46 },
 };
 
 /** 열매의 빛깔: 등불, 별빛 */
@@ -94,7 +95,7 @@ async function paint(guest: GuestId, fruit: OrchardFruit, width: number, height:
   for (let i = 0; i < data.length; i += 4) {
     if (!data[i + 3]) continue;
     const g = data[i + 1];
-    if (data[i] === 1 && data[i + 2] === 254 && g < STAMP_ROWS) {
+    if (data[i] === 1 && data[i + 2] === 254 && g < STAMP_ROWS * 2) {
       data[i + 3] = 0;
       spots.push([g, (i / 4) % width, Math.floor(i / 4 / width)]);
     } else if (data[i] === g && g === data[i + 2]) {
@@ -110,7 +111,10 @@ async function paint(guest: GuestId, fruit: OrchardFruit, width: number, height:
   // 꽃을 먼저, 열매를 그 위에
   spots.sort((a, b) => a[0] - b[0]);
   const column = ORCHARD_FRUITS.indexOf(fruit) * STAMP;
-  for (const [row, x, y] of spots) ctx.drawImage(stamps, column, row * STAMP, STAMP, STAMP, x - 8, y - 8, STAMP, STAMP);
+  for (const [row, x, y] of spots) {
+    ctx.globalCompositeOperation = row < STAMP_ROWS ? 'source-over' : 'destination-over';
+    ctx.drawImage(stamps, column, (row % STAMP_ROWS) * STAMP, STAMP, STAMP, x - 8, y - 8, STAMP, STAMP);
+  }
   return canvas;
 }
 
