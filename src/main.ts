@@ -33,6 +33,7 @@ import { WorldMap } from './ui/worldMap';
 import { NoticeBar, noticeText } from './ui/notice';
 import { Titles } from './game/titles';
 import { watchNewVersion } from './ui/newVersion';
+import { lockZoom } from './ui/zoomLock';
 import { mapTagLayer, NameTags } from './ui/nametags';
 import { CasinoWindows } from './ui/casino';
 import { BoardWindow } from './ui/board';
@@ -98,6 +99,7 @@ import './ui/wood.css';
 import { setDecorRemoved, setFloorRemoved } from './game/townDecor';
 
 loadDotFonts();
+lockZoom();
 
 /** 탭·고르기 버튼(누르면 ui_tab): 인벤토리 큰·작은 탭, I 창 보기, 게시판·모험 탭, 고르는 칸(대장간 탭·수량), 도박 걸 곳 */
 const TAB_BUTTONS = '.bag-tab, .panel-view, .board-tab, .adv-tab, .shop-amount, .casino-pick';
@@ -690,6 +692,8 @@ function enterGame(
       signOut: () => void leave(),
       turn: () => scene.turnView(1),
       turning: () => scene.turning,
+      zoom: (step) => scene.stepZoom(step),
+      canZoom: (step) => scene.canZoom(step),
     });
     scene.onTurnable = (on) => menu.setTurnable(on);
     chat.onPeople = (author, text, everyone) => menu.chatLine(author, text, everyone);

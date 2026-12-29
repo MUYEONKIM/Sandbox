@@ -3,7 +3,7 @@ import { gold, red, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { canopy,chassis,onboard,platform } from './midway';
 import { loadParts,paintwork } from './paintwork';
-export const load=loadParts('carousel','floors');
+export const load=loadParts('carousel','floors','ride-detail');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
@@ -24,9 +24,11 @@ export function make(material:ShaderMaterial){
   for(let j=0;j<12;j++){
     const a=tau*j/12,x=Math.sin(a),z=Math.cos(a);
     art.panel(moving,5,x*1.54,4.768,z*1.54,1.53,2.8,a,Math.PI/2);
-    m.post(gold,x*2,2.62,z*2,.057,4.43);
-    art.panel(moving,7,x*2.031,2.62,z*2.031,.072,4.43,a);
+    const near=j===0||j===1||j===11;
+    m.post(gold,x*2,near?1.48:2.62,z*2,.057,near?2.18:4.43);
+    if(!near)art.panel(moving,7,x*2.031,2.62,z*2.031,.072,4.43,a);
     for(const y of [1.53,3.77]){
+      if(near&&y>2)continue;
       art.panel(horses[j%2],j%4,x*2,y,z*2,1.44,1.37,a);
     }
   }
@@ -35,9 +37,12 @@ export function make(material:ShaderMaterial){
   floor.piece(back,0,new CircleGeometry(2.7,32),0,.456,0,0,-Math.PI/2);
   floor.finish();
   art.finish();
+  const mane=paintwork(material,'ride-detail');
+  mane.panel(seat,0,0,-.422,-.673,.414,.672);
+  mane.finish();
   horses[0].add(seat);
   seat.position.set(-.66,4.23,2.49);
-  seat.rotation.y=-1.113;
+  seat.rotation.y=-1.028;
   return {back,front,moving,seat,motion:(t:number)=>4*t*tau,frame(a:number){
     moving.rotation.y=a;
     horses[0].position.y=.115*Math.sin(a*4);

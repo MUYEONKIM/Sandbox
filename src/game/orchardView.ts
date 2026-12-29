@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { lawnSize, paintCare, paintCount, paintLawn, paintPlus, paintRope, paintSign, SIGN_ART, type LotLook } from '../art/orchardLots';
+import { lawnSize, paintAim, paintCare, paintCount, paintLawn, paintPlus, paintRope, paintSign, SIGN_ART, type LotLook } from '../art/orchardLots';
 import { ORCHARD_BITS, type OrchardBits } from '../art/orchardBits';
 import { fruitPoints, TREE_FRAME, TREE_HEIGHT, treeFrame, WILD_FRAME, type OrchardFruit, type OrchardStage } from '../art/orchardTrees';
 import { depthOf, gridToWorld, tileCenter, viewTurn } from '../iso';
@@ -127,6 +127,7 @@ export class OrchardView {
     add('orchard-sign', () => paintSign(SNOW));
     add('orchard-wet', () => paintCare('wet'));
     add('orchard-rich', () => paintCare('rich'));
+    add('orchard-aim', paintAim);
     this.lots = LOTS.map((lot) => {
       const { w, h } = lawnSize(lot.rx, lot.ry);
       const key = `orchard-lot-${lot.no}`;
@@ -290,6 +291,20 @@ export class OrchardView {
   /** 내 나무 자리(주인 기준 번호) */
   mine(slot: number) {
     return this.spots.find((s) => s.lot.look === 'mine' && s.slot === slot);
+  }
+
+  private ring?: { image: ImageObject; spot: Spot };
+
+  /** 묘목을 심을 흙 자리에 고리를 두른다. 없으면 지운다. */
+  aim(spot?: Spot) {
+    if (spot === this.ring?.spot) return;
+    if (!spot) {
+      this.ring!.image.destroy();
+      this.ring = undefined;
+      return;
+    }
+    const image = this.ring?.image ?? this.scene.add.image(0, 0, 'orchard-aim').setDepth(DEPTH_CARE);
+    this.ring = { image: image.setPosition(spot.x, spot.y), spot };
   }
 
   private look(s: Spot, night: boolean) {
@@ -497,6 +512,7 @@ export class OrchardView {
       s.wet?.setPosition(s.x, s.y);
       s.rich?.setPosition(s.x, s.y);
     }
+    if (this.ring) this.ring.image.setPosition(this.ring.spot.x, this.ring.spot.y);
   }
 
   update(time: number, me: Tile, zoom: (x: number, y: number) => { x: number; y: number }) {
@@ -908,6 +924,7 @@ export class OrchardView {
   destroy() {
     this.gone = true;
     this.finish();
+    this.aim();
     for (const v of this.lots) {
       for (const im of this.parts(v)) im.destroy();
       this.scene.textures.remove(`orchard-lot-${v.lot.no}`);

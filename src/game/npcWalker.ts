@@ -102,6 +102,11 @@ const isDoor = (end: Endpoint): end is Extract<Endpoint, { kind: 'door' | 'gate'
 
 const ATLAS = 'residents-look';
 
+export function guestAtlas(scene: Phaser.Scene) {
+  ensureAtlas(scene);
+  return ATLAS;
+}
+
 function ensureAtlas(scene: Phaser.Scene) {
   if (scene.textures.exists(ATLAS)) return;
   const body = lookBody();

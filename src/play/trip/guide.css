@@ -1,0 +1,22 @@
+/* 처음 안내(guide.ts): 볼 곳 하나만 남기고 어둡게 덮는다. 구멍의 가장자리는 붓 자국(lamp-wide, lamp-round)이다 */
+.tutor { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+.tutor-dark { position: absolute; inset: 0; background: rgba(13, 9, 8, .86); opacity: 0; transition: opacity .16s linear; }
+.tutor.lit > .tutor-dark { opacity: 1; }
+.tutor-say { position: absolute; left: 0; top: 0; width: max-content; max-width: min(560px, calc(100% - 32px)); color: var(--bone); font: 400 27px/1.35 var(--head); text-align: center; word-break: keep-all; text-wrap: balance; text-shadow: 0 2px 0 var(--ink), 0 0 12px var(--ink), 0 0 5px var(--ink); visibility: hidden; }
+.tutor.lit > .tutor-say { visibility: visible; }
+/* 누르면 다음으로 가는 글: 끝에서 붓 자국 하나가 숨 쉰다 */
+.tutor.next > .tutor-say::after { content: ''; display: inline-block; width: .5em; height: .5em; margin-left: .4em; background: var(--fire); -webkit-mask: var(--img-ink-dot) 0 0 / 100% 200% no-repeat; mask: var(--img-ink-dot) 0 0 / 100% 200% no-repeat; animation: tutor-wait .9s ease-in-out infinite alternate; }
+.tutor-arrow { position: absolute; left: 0; top: 0; width: 42px; height: 56px; visibility: hidden; }
+.tutor-arrow > i { position: absolute; inset: 0; background: var(--fire); -webkit-mask: var(--lamp-arrow) 0 0 / 100% 100% no-repeat; mask: var(--lamp-arrow) 0 0 / 100% 100% no-repeat; animation: tutor-tap .62s cubic-bezier(.5, 0, .7, 1) infinite alternate; }
+.tutor.lit.press > .tutor-arrow { visibility: visible; }
+.tutor-quit { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); min-height: 44px; padding: 0 12px; color: var(--ash); background: none; border: 0; font: 400 17px/1 var(--head); text-shadow: 0 1px 0 var(--ink), 0 0 6px var(--ink); cursor: pointer; pointer-events: auto; visibility: hidden; }
+.tutor.lit > .tutor-quit { visibility: visible; }
+/* 지도는 왼쪽 위에 땅의 이름이 있다 */
+.tutor[data-id='road'] > .tutor-quit { left: 50%; transform: translateX(-50%); }
+.tutor-quit:hover, .tutor-quit:focus-visible { color: var(--bone); }
+@keyframes tutor-tap { from { transform: translateY(-9px); } to { transform: translateY(5px); } }
+@keyframes tutor-wait { from { opacity: .35; } to { opacity: 1; } }
+@media (max-width: 699px) { .tutor-say { font-size: 22px; } }
+@media (min-width: 1500px) { .tutor-say { font-size: 34px; max-width: 760px; } .tutor-quit { font-size: 20px; } .tutor-arrow { width: 54px; height: 72px; } }
+@media (max-height: 500px) and (min-width: 700px) { .tutor-say { font-size: 20px; } .tutor-arrow { width: 30px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .tutor-arrow > i { animation: none; } .tutor.next > .tutor-say::after { animation: none; } }

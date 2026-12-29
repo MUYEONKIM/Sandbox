@@ -110,7 +110,13 @@ function place(p: HTMLElement, button: HTMLElement, anchor: HTMLElement) {
   p.style.top = `${Math.round(top)}px`;
 }
 
-function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement) {
+/** 설명 위에 두는 단추 하나. 설명이 길어도 찾을 수 있게 맨 위에 둔다 */
+export interface HelpMore {
+  text: string;
+  run: () => void;
+}
+
+function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement, more?: HelpMore) {
   const p = ensurePanel();
   for (const close of others) close();
   const text = helpOf(id);
@@ -122,6 +128,15 @@ function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement) {
       return row;
     }),
   );
+  if (more) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'help-more';
+    b.textContent = more.text;
+    // 누른 것이 판까지 올라가 판도 함께 닫힌다
+    b.addEventListener('click', more.run);
+    bodyEl!.prepend(b);
+  }
   const wasHidden = p.hidden;
   p.hidden = false;
   p.scrollTop = 0;
@@ -142,7 +157,7 @@ function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement) {
  * '?' 단추를 parent 끝에 단다. anchor는 설명 판 자리를 잴 창(없으면 parent).
  * 눌러도 초점을 가져가지 않아 Space(점프)·Enter(채팅)가 단추를 다시 누르지 않는다(접기 단추와 같음).
  */
-export function helpButton(parent: HTMLElement, source: HelpSource, { place: at = 'corner', anchor }: { place?: HelpPlace; anchor?: HTMLElement } = {}) {
+export function helpButton(parent: HTMLElement, source: HelpSource, { place: at = 'corner', anchor, more }: { place?: HelpPlace; anchor?: HTMLElement; more?: HelpMore } = {}) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = `help-btn help-${at}`;
@@ -161,7 +176,7 @@ export function helpButton(parent: HTMLElement, source: HelpSource, { place: at 
       closeHelp();
       return;
     }
-    open(button, id, target);
+    open(button, id, target, more);
   });
   parent.append(button);
   return button;

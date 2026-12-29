@@ -7,7 +7,7 @@ import type { Lot } from './midway';
 
 const images = new Map<string,HTMLImageElement>();
 
-type Sheet = Lot | 'floors';
+type Sheet = Lot | 'floors' | 'ride-detail' | 'fittings';
 export function loadParts(id:Lot,...extras:Sheet[]) {
   return async () => {
     await Promise.all([landscape(),...[id,...extras].map(key=>{
@@ -76,6 +76,30 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
       panel(parent,cell,p.x,y,p.z,2*r*Math.tan(Math.PI/n),h,a,inset);
     }
   }
+  function effect(parent:Group,cell:number,geometry:BufferGeometry,flow=false){
+    const surface=new ShaderMaterial({
+      uniforms:{map:{value:map}, phase:{value:0}, alpha:{value:1}, sun:light.uniforms.sun,shade:light.uniforms.shade},
+      side:DoubleSide,transparent:!flow,depthWrite:flow,
+      vertexShader:`
+        varying vec2 v;
+        void main(){
+          v=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`
+        uniform sampler2D map;uniform float phase,alpha;uniform vec3 sun,shade;
+        varying vec2 v;
+        void main(){
+          vec2 t=v;
+          ${flow?'t.y=fract(t.y-phase);':''}
+          vec4 c=texture2D(map,(vec2(${cell%cols}.,${rows-1-Math.floor(cell/cols)}.)+t*.93+.035)/vec2(${cols}.,${rows}.));
+          gl_FragColor=vec4(c.rgb*(.87*shade+.4*sun),c.a*alpha);
+        }`,
+    });
+    const mesh=new Mesh(geometry,surface);
+    parent.add(mesh);
+    return mesh;
+  }
   function finish(){
     for(const [parent,data] of batches){
       const geo=new BufferGeometry();
@@ -86,5 +110,5 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
     }
     batches.clear();
   }
-  return {panel,piece,vessel,ring,finish};
+  return {map,panel,piece,vessel,ring,effect,finish};
 }

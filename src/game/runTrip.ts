@@ -63,6 +63,9 @@ const LEAN_MAX = { x: 0.33, y: 0.2 };
 const LEAN_MS = 600;
 /** 보는 할 일이 바뀌었을 때 옮겨 가는 빠르기(ms) */
 const AIM_MS = 220;
+/** 들어선 뒤 보물상자를 가운데에 비추는 때와, 나에게 다 돌아온 때(ms) */
+const GLANCE_MS = 560;
+const GLANCED_MS = 1100;
 /** 다른 무리가 이만큼(칸) 더 가까워야 보는 쪽을 바꾼다 */
 const TURN_NEAR = 1.5;
 /** 문을 누른 뒤 그 앞까지 걷기를 기다리는 가장 긴 때, 길이 막혀 선 것으로 보는 때, 문 안으로 한 걸음 들어서는 때, 문 그림을 기다리는 때(ms) */
@@ -70,6 +73,7 @@ const WALK_MAX_MS = 9000;
 const STUCK_MS = 500;
 const STEP_IN_MS = 160;
 const DOOR_ART_MS = 2500;
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 /** 지도가 화면을 덮은 뒤 나를 문 앞으로 옮기는 때(ms) */
 const STEP_OUT_MS = 320;
 /** 막 할 일을 마친 사람에게서 이만큼(걸음)은 떨어진 문이 먼저다. 곁의 동료를 가리지 않는다 */
@@ -115,6 +119,8 @@ export interface RunHost extends PlainHost {
   ask(title: string, yes: string, act: () => void): void;
   /** 자료의 위쪽 귀퉁이 칸으로 찾는 맵의 물건 */
   prop(x: number, y: number): RunProp | undefined;
+  /** 이 자리들(월드 px)을 덮는 맵의 물건을 늘 반투명하게 둔다. 부를 때와 화면을 돌릴 때 한 번씩 본다. 빈 채로 부르면 다시 보고, null이면 거둔다 */
+  keepClear(boxes?: (() => readonly { x: number; y: number; w: number; h: number; depth: number }[]) | null): void;
   /** 맵 자료의 trees에 적은 한 칸 소품의 그림 */
   tree(x: number, y: number): Phaser.GameObjects.Image | undefined;
   texture(name: SpriteName): string;
@@ -168,7 +174,7 @@ function stepsFrom(world: World, from: Tile) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const to = { x: at.x + dx, y: at.y + dy };
-        if (steps.has(cellKey(to.x, to.y)) || !world.canStep(at, dx, dy)) continue;
+        if (steps.has(cellKey(to.x, to.y)) || !world.canWalk(at, dx, dy)) continue;
         steps.set(cellKey(to.x, to.y), next);
         line.push(to);
       }
@@ -217,6 +223,8 @@ export class RunTrip {
   private aim = { x: 0, y: 0 };
   private leaned = '0,0';
   private lastAt = 0;
+  /** 보물상자를 비추기 시작한 때 */
+  private glanceAt = -Infinity;
   /** 창을 여닫거나 서버의 답을 기다리거나 옮기는 중 */
   busy = false;
   private calmUntil = 0;
@@ -260,7 +268,7 @@ export class RunTrip {
 
   /** 화면들은 처음 쓸 때 읽는다 */
   private screens() {
-    return Promise.all([import('../play/trip/road'), import('../play/trip/gift'), import('../play/trip/roadEnd'), import('../play/trip/plain')]).then(([a, b, c, d]) => ({ ...a, ...b, ...c, ...d }));
+    return Promise.all([import('../play/trip/road'), import('../play/trip/gift'), import('../play/trip/roadEnd'), import('../play/trip/plain'), import('../play/trip/growthPage')]).then(([a, b, c, d, e]) => ({ ...a, ...b, ...c, ...d, ...e }));
   }
   private get frame() {
     return { parent: this.host.root(), cover: (on: boolean) => this.host.cover(on), shade: () => this.host.shade() };
@@ -468,8 +476,11 @@ export class RunTrip {
     if (this.cell.nameless) this.showTags(this.tagsShown);
     this.lean = 1;
     this.leaned = '';
-    Object.assign(this.aim, this.cell.focus);
-    this.hud ??= new PlainHud(host.root(), this.j!.rules);
+    // 보물상자를 한 번 비추고 돌아온다. 장치가 스스로 비추는 맵은 그대로 둔다. 걸음은 막지 않는다.
+    const prize = this.cell.gaze || CALM.matches ? null : this.cell.prize;
+    this.glanceAt = prize ? performance.now() : -Infinity;
+    Object.assign(this.aim, prize ?? this.cell.focus);
+    this.hud ??= new PlainHud(host.root(), this.j!.rules, () => void this.growth());
     this.party = '';
     this.show();
     this.enteredAt = performance.now();
@@ -591,7 +602,8 @@ export class RunTrip {
     const passed = Math.min(100, now - this.lastAt);
     this.lastAt = now;
     // 돌린 뒤 문이나 군주가 화면 밖에 남지 않게 보던 자리에서부터 옮겨 간다.
-    const goal = this.cell?.focus;
+    const since = now - this.glanceAt;
+    const goal = (since < GLANCE_MS && this.cell?.prize) || this.cell?.focus;
     const door = goal ? null : this.door;
     const tag = goal && this.cell?.kind === 'boss' && this.spot && this.mobs?.nameTag(this.spot);
     const from = host.held() && (door || tag) ? host.letGo() : null;
@@ -615,7 +627,8 @@ export class RunTrip {
       this.aim.x += (goal.x - this.aim.x) * pull;
       this.aim.y += (goal.y - this.aim.y) * pull;
       const b = gridToWorld(this.aim.x, this.aim.y);
-      const gaze = this.cell!.gaze;
+      const back = Math.max(0, Math.min(1, (GLANCED_MS - since) / (GLANCED_MS - GLANCE_MS)));
+      const gaze = Math.max(this.cell!.gaze, back * back * (3 - 2 * back));
       const most = (v: number, max: number) => {
         const lean = Math.max(-max, Math.min(max, v * LEAN));
         return lean + (v - lean) * gaze;
@@ -855,6 +868,21 @@ export class RunTrip {
         pick,
         { name: this.landName, quit: () => host.ask('이번 판을 그만둘까요?', '그만두기', () => void this.quit()) },
       );
+    } catch (e) {
+      this.refused(e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** 작은 맵의 [내 성장] */
+  private async growth() {
+    if (this.busy || this.open?.isOpen || this.run?.status !== 'on') return;
+    this.busy = true;
+    this.host.halt();
+    try {
+      const w = await this.screens();
+      if (this.j && this.run?.status === 'on') this.open = w.openGrowth(this.frame, this.j, this.run);
     } catch (e) {
       this.refused(e);
     } finally {

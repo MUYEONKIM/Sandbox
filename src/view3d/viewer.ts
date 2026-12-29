@@ -99,7 +99,9 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
         camera.rotation.set(kit.pitch,kit.yaw,0,'YXZ');
         pick.step(dt);
       }
-      world!.update(Math.min(1, (now - kit.since) / kit.ms), dt);
+      const elapsed = now - kit.since;
+      const phase = kit.start === undefined ? Math.min(1, elapsed / kit.ms) : ((kit.start + elapsed) % kit.ms) / kit.ms;
+      world!.update(phase, dt);
       renderer!.render(scene, camera);
       if (renderer!.info.render.frame === 1) options.ready?.();
       if (++count >= 45 && !options.dots) {

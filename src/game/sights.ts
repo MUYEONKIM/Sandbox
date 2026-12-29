@@ -2,6 +2,7 @@ import { gridToWorld } from '../iso';
 import { openPictures } from '../ui/pictures';
 import { ROOM_AT, isCityRoom } from './cityRooms';
 import { experience } from './experience';
+import { markPressed, type Press } from './pressMarks';
 import { ARTS_SIGHTS } from './sights/arts';
 import { HOMES_SIGHTS } from './sights/homes';
 import { TOWER_SIGHTS } from './sights/tower';
@@ -80,6 +81,11 @@ export class Sights {
     return this.beside(tile);
   }
 
+  /** 느낌표를 붙일 곳(pressMarks.ts): 이름표 위 */
+  presses(): Press[] {
+    return this.list.map((s) => ({ id: s.id, x: s.x, y: s.y, lift: this.host.lift(s.x, s.y) + 60, press: () => void this.tap(s, NaN, NaN) }));
+  }
+
   /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse) */
   hint(): string | undefined {
     const sight = this.beside(this.host.here());
@@ -122,6 +128,7 @@ export class Sights {
   }
 
   private open(sight: Sight) {
+    markPressed(sight.id);
     const night = this.host.night();
     this.shown = openPictures(this.host.root(), sight.name, sight.pictures.map((p) => `${import.meta.env.BASE_URL}${(night && p.night) || p.day}`), sight.start ?? 0, sight.titles);
     experience(sight.id);

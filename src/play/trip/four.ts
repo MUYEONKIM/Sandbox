@@ -31,7 +31,7 @@ export const vowsOf = (R: TripRun, who: string): [string, number | string][] => 
 /** 이번 차례를 미룬 적 */
 export const delayed = (R: TripRun, i: number) => !!R.fight?.fx?.[i]?.delay;
 
-/** 필살기의 장면은 처음 한 번은 끝까지 보인다. 이 기기에서 본 것은 누르면 건너뛴다 */
+/** 이 기기에서 본 둘의 필살기. 두 번째부터는 부딪치는 장면이 짧다 */
 const SEEN = 'trip-specials';
 const read = () => {
   try {
@@ -45,6 +45,6 @@ export const sawSpecial = (id: string) => {
   try {
     localStorage.setItem(SEEN, [...read().add(id)].filter(Boolean).join(' '));
   } catch {
-    // 저장소가 막힌 기기에서는 매번 끝까지 보인다
+    // 저장소가 막힌 기기에서는 매번 처음처럼 보인다
   }
 };

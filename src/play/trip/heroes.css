@@ -2,7 +2,7 @@
 .heroes { --thread: #d9b98a; }
 .heroes[data-at=team] #veil { opacity: .22; } .heroes[data-at=soul] #veil { opacity: .5; }
 .heroes h1 { position: relative; z-index: 4; font-size: 33px; line-height: 1.1; text-shadow: var(--shade-text); pointer-events: none; }
-.heroes .cost { display: inline-flex; margin-left: 10px; } .heroes .cost .k { position: relative; inset: auto; width: 13px; height: 6px; margin-right: -3px; --c: var(--fire); transform: rotate(-68deg); }
+.heroes .cost { display: inline-flex; margin-left: 10px; } .heroes .cost { gap: 1px; --d: 13px; }
 .heroes .rec:empty { display: none; }
 
 /* ── 함께 갈 둘 ── */

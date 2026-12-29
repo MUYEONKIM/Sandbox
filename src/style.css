@@ -13,6 +13,11 @@
   box-sizing: border-box;
 }
 
+/* 두 손가락과 두 번 누르기로 화면을 키우지 못하게 한다(ui/zoomLock.ts). */
+html {
+  touch-action: pan-x pan-y;
+}
+
 html,
 body,
 #game {

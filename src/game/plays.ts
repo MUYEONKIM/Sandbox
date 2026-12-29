@@ -1,5 +1,6 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
+import { markPressed, type Press } from './pressMarks';
 import { ARTS_SPOTS } from './rooms/arts';
 import type { StallId } from '../net/stalls';
 
@@ -21,6 +22,8 @@ export interface PlaySpot {
   up?: number;
   /** 물건의 칸들(맞닿으면 F로 열린다) */
   cells: readonly (readonly [number, number])[];
+  /** 눌리는 그림의 반 너비(px). 없으면 HALF */
+  half?: number;
   /** 그 앞에 서는 칸(휴대폰에서 물건을 누르면 여기로 걸어간다) */
   stand: readonly [number, number];
   /** 맞닿지 않아도 F로 열리는 칸들(돌문 앞 길) */
@@ -59,6 +62,40 @@ const stall = (id: StallId, x: number, y: number, w: number, stand: readonly [nu
 
 const wheel = (x: number): PlaySpot => ({ id: 'market-pottery', kind: 'pottery', name: '물레', cells: line(x, 20, 2, 1), stand: [x, 21] });
 
+// 방 안 좌표에서 물건과 그 앞 칸을 잡는다. 눌렀을 때만 한 번 나타났다가 사라진다.
+function hauntedObject(name: string, x: number, y: number, w: number, d: number, face: number): PlaySpot {
+  return {
+    id: `haunted-${face}`, kind: 'nook', name: `!  ${name}`, hint: '살펴보기',
+    cells: line(x + 15, y + 15, w, d), stand: [x + 15 + Math.floor(w / 2), y + 15 + d],
+    run: () => {
+      document.getElementById('fair-shadow')?.remove();
+      const shadow = document.createElement('div');
+      shadow.id = 'fair-shadow';
+      shadow.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:80;display:grid;place-items:center;background:#13102370';
+      const mask = document.createElement('canvas');
+      mask.width = mask.height = 32;
+      mask.style.cssText = 'width:min(44vmin,256px);image-rendering:pixelated';
+      const g = mask.getContext('2d')!;
+      g.fillStyle = ['#403247', '#dfdfdc', '#54334c', '#c4ebea', '#171c31', '#e7d1a4'][face];
+      for (let y = 2; y < 30; y++) {
+        const r = Math.floor(Math.sqrt(Math.max(0, 169 - (Math.max(0, 15 - y)) ** 2)));
+        for (let x = 16 - r; x < 16 + r; x++) if (y < 26 + (x >> 2) % 2 * 4) g.fillRect(x, y, 1, 1);
+      }
+      g.fillStyle = face % 2 ? '#251b37' : '#ffca75';
+      for (const a of [8, 20]) {
+        g.fillRect(a, 10, 5, 6);
+        g.fillRect(a + (a === 8 ? 3 : -1), 12, 3, 4);
+      }
+      g.fillRect(13, 19, 6, face % 3 + 3);
+      shadow.append(mask);
+      document.body.append(shadow);
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const pop = reduced ? 'none' : `scale(1.2) rotate(${face % 2 ? 7 : -7}deg)`;
+      shadow.animate([{ opacity: 0, transform: reduced ? 'none' : 'scale(.6)' }, { opacity: 1, transform: pop, offset: .23 }, { opacity: 0 }], 850).onfinish = () => shadow.remove();
+    },
+  };
+}
+
 export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   down_arcade: [{ id: 'down-arcade', kind: 'beat', name: '박자 놀이', cells: [[15, 17]], stand: [16, 17] }],
   // 사진기와 서는 칸이 세 칸 떨어져 마주 본다: 배경지 위 서는 칸에서도 열린다.
@@ -73,7 +110,10 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   // 역 대합실의 관광 안내소 창구(2026-12-25, rooms/gate.ts): 도감의 도시 도장 쪽을 본다. 도장은 없다.
   // 음식을 사 먹는 곳(2026-12-26). 방 안에서는 어느 의자에 앉아 있어도 열린다.
   citymarket: [stall('pojang', 29, 16, 2, [29, 17], 5, '포장마차'), stall('pojang', 32, 16, 2, [32, 17], 5, '포장마차')],
-  fairround: [stall('cotton', 5, 9, 2, [5, 10], 4, '솜사탕')],
+  fair_haunted: [hauntedObject('갑옷', 4, 4, 1, 1, 0), hauntedObject('초상화', 9, 3, 2, 1, 1)],
+  fair_gallery: [hauntedObject('상자', 5, 3, 1, 1, 2), hauntedObject('오르골', 12, 3, 2, 1, 3)],
+  fair_organ: [hauntedObject('오르간', 6, 2, 3, 2, 4), hauntedObject('관', 2, 6, 3, 2, 5)],
+  fairgate: [stall('cotton', 25, 62, 2, [25, 63], 24, '솜사탕')],
   mk_noodle: [stall('noodle', 18, 17, 2, [18, 18], 20), stall('noodle', 22, 17, 2, [22, 18], 20)],
   fair_snack: [stall('snack', 21, 16, 3, [21, 17], 20)],
   gate_station: [{ id: 'gate-info', kind: 'stamps', name: '관광 안내소', cells: line(25, 16, 3, 1), stand: [26, 17] }],
@@ -125,6 +165,8 @@ export interface PlayHost {
   riding(): boolean;
   /** 극장이 쓰는 것: 앉아 있는지, 본 하트 장면 다시 보기(아무것도 바꾸지 않는다) */
   seated(): boolean;
+  /** 의자까지 걸어가 앉는다 */
+  sit(tile: Tile): void;
   replay(npc: string, seq: number): void;
   /** 음식을 사 먹는 가게의 차림표를 연다 */
   stall(id: StallId): void;
@@ -142,6 +184,11 @@ export interface PlayContext {
   done(): void;
 }
 
+/** 느낌표를 붙이지 않는 것: 갈림길 작은 맵의 문과 상자와 싸움 장치, 앉은 동료(쉼터와 낯선 곳만 붙인다) */
+const UNMARKED = /^run-(?!fire$|pack$|tent$|odd$)/;
+/** 한 번 쓰면 없어져 볼 때마다 새것인 것 */
+const ONCE = /^(run-(fire|pack|odd)|between-talk)$/;
+
 const HALF = 14;
 const TALL = 46;
 /** 문 안쪽으로 치는 높이(바닥 선 위 px)와 바닥 선 아래로 치는 만큼(가운데 칸 마름모의 아래끝) */
@@ -154,11 +201,13 @@ export class Plays {
   private current: PlayWindow | null = null;
   private note?: HTMLElement;
   private opening = false;
+  private map = '';
 
   constructor(private readonly host: PlayHost) {}
 
   enter(map: string) {
     this.shut();
+    this.map = map;
     this.goal = null;
     this.list = [...(PLAY_SPOTS[map] ?? [])];
     this.signUp(this.list);
@@ -191,12 +240,16 @@ export class Plays {
         // 극장의 이름표는 무대 위에 세운다.
         const tx = s.touch.map((c) => c[0]);
         const ty = s.touch.map((c) => c[1]);
-        this.host.sign(s.name, (Math.min(...tx) + Math.max(...tx)) / 2 + 0.5, (Math.min(...ty) + Math.max(...ty)) / 2 + 0.5, 30);
+        this.host.sign(s.name, (Math.min(...tx) + Math.max(...tx)) / 2 + 0.5, (Math.min(...ty) + Math.max(...ty)) / 2 + 0.5, this.signUpOf(s));
         continue;
       }
       const [x, y] = s.kind === 'photo' ? s.cells[0] : [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-      this.host.sign(s.name, x + 0.5, y + 0.5, s.up ?? (s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50));
+      this.host.sign(s.name, x + 0.5, y + 0.5, this.signUpOf(s));
     }
+  }
+
+  private signUpOf(s: PlaySpot) {
+    return s.up ?? (s.kind === 'replay' ? 30 : s.kind === 'book' ? 58 : s.kind === 'track' || s.kind === 'pottery' ? 40 : 50);
   }
 
   leave() {
@@ -265,6 +318,40 @@ export class Plays {
   private seatSpot() {
     const spot = this.host.seated() ? this.beside(this.host.here()) : this.facedStall();
     return spot?.kind === 'replay' || spot?.kind === 'stall' ? spot : undefined;
+  }
+
+  private nameOf(s: PlaySpot) {
+    return `${this.map}:${s.id}${s.arg ?? ''}`;
+  }
+
+  /** 느낌표를 붙일 곳(pressMarks.ts). 물레 셋처럼 같은 것이 여럿이면 하나에만 붙인다 */
+  presses(): Press[] {
+    if (this.running || this.isOpen) return [];
+    const list = new Map<string, Press>();
+    for (const s of this.list) {
+      const id = this.nameOf(s);
+      if (list.has(id) || UNMARKED.test(s.id) || (s.live && !s.live())) continue;
+      const cells = s.kind === 'replay' && s.touch ? s.touch : s.kind === 'photo' ? s.cells.slice(0, 1) : s.cells;
+      const mid = (i: 0 | 1) => (Math.min(...cells.map((c) => c[i])) + Math.max(...cells.map((c) => c[i]))) / 2;
+      const [x, y] = [mid(0), mid(1)];
+      const ground = this.host.lift(Math.floor(x), Math.floor(y));
+      const up = s.inspect ? gridToWorld(x + 0.5, y + 0.5).y - s.inspect.top : ground + (s.name ? this.signUpOf(s) + 14 : s.id === 'run-pack' ? 28 : 44);
+      list.set(id, { id, x, y, lift: up, seen: s.kind === 'nook' || ONCE.test(s.id) ? false : undefined, press: () => this.pressMark(s) });
+    }
+    return [...list.values()];
+  }
+
+  /** 느낌표를 눌렀다. 극장은 의자에 앉아야 열리므로 먼저 앉힌다 */
+  private pressMark(s: PlaySpot) {
+    if (s.kind === 'replay' && !this.host.seated()) {
+      const me = this.host.here();
+      const far = ([x, y]: readonly [number, number]) => Math.hypot(x - me.x, y - me.y);
+      const [x, y] = s.cells.reduce((best, cell) => (far(cell) < far(best) ? cell : best));
+      this.host.sit({ x, y });
+      return;
+    }
+    const [x, y] = (s.touch ?? s.cells)[0];
+    this.tap({ x, y }, NaN, NaN);
   }
 
   /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse): seatKey가 받는 것과 key가 받는 것 */
@@ -337,7 +424,7 @@ export class Plays {
       s.cells.some(([x, y]) => {
         const at = gridToWorld(x + 0.5, y + 0.5);
         const foot = at.y - this.host.lift(x, y);
-        return Math.abs(wx - at.x) <= HALF && wy <= foot + 8 && wy >= foot - TALL;
+        return Math.abs(wx - at.x) <= (s.half ?? HALF) && wy <= foot + 8 && wy >= foot - TALL;
       });
     // 극장: 의자에 앉은 채 무대를 누르면 연다. 앉지 않았으면 받지 않는다(의자 누르기는 앉기가 받는다).
     const show = this.list.find((s) => s.kind === 'replay');
@@ -398,6 +485,7 @@ export class Plays {
   }
 
   private open(spot: PlaySpot) {
+    if (!UNMARKED.test(spot.id) && !ONCE.test(spot.id) && spot.kind !== 'nook') markPressed(this.nameOf(spot));
     if (spot.inspect) {
       this.note?.remove();
       const note = document.createElement('div');

@@ -1,5 +1,5 @@
 /* 갈림길 지도(2026-12-27, 위에서 아래로 미는 두루마리는 2026-12-29, road.ts). 이름은 모두 way- 나 .wn으로 시작한다. 길은 캔버스(roadInk.ts), 조각은 ink.css */
-#app[data-at=way] { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--ink); image-rendering: auto; }
+#app[data-at=way] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; background: var(--ink); image-rendering: auto; }
 /* 겉(.way-map)은 그대로 있고 .way-scroll만 민다. 종이는 이어 붙인 조각, 먹은 띠마다 하나씩(roadPaper.ts) */
 .way-map { position: relative; min-height: 0; overflow: hidden; background: #0f0c0a; } .way-roll { position: absolute; inset: 0; overflow: hidden; }
 .way-scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; outline: 0; cursor: grab; } .way-scroll::-webkit-scrollbar { display: none; } .way-scroll:active { cursor: grabbing; }
@@ -20,7 +20,7 @@
 .wn .cross { left: -6%; top: 30%; width: 112%; height: 44%; --c: var(--blood); rotate: -24deg; }
 .wn .us { position: absolute; left: 50%; top: calc(92% - 10px); display: flex; transform: translate(-50%, -50%); } /* roadMap.ts US_UP */ .wn .us .face { --s: 46px; } .wn .us .face + .face { margin-left: -9px; }
 .wn > .nm { position: absolute; z-index: 1; left: 50%; top: 100%; translate: -50% 0; padding: 3px 18px 3px 12px; font-size: 18px; line-height: 1.15; white-space: nowrap; color: var(--bone); } .wn > .nm > span { position: relative; } .wn > .nm > .k { inset: -4px -12px -4px -8px; --c: var(--ink); }
-.wn[data-s=ahead] { opacity: .84; } .wn[data-s=past] { opacity: .62; } .wn[data-s=gone] { opacity: .16; }
+.wn[data-s=ahead] { opacity: .68; } .wn[data-s=past] { opacity: .56; } .wn[data-s=gone] { opacity: .12; }
 button.wn { z-index: 2; color: var(--bone); outline: 0; } button.wn .fig { transition: scale .14s; }
 button.wn:enabled:hover .fig, button.wn:focus-visible .fig, button.wn.on .fig { scale: 1.12; } button.wn:enabled:hover > .nm > .k, button.wn:focus-visible > .nm > .k, button.wn.on > .nm > .k { --c: var(--blood); }
 .chosen button.wn:not(.on) { opacity: .35; }

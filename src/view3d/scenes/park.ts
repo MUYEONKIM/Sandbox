@@ -119,7 +119,10 @@ export function park(kit: Kit, material: ShaderMaterial) {
     lamp(x,1.26,z,.36);
     m.box(red,x-.6*Math.sin(a),.64,z+.6*Math.cos(a),.15,.22,1.27,-a);
   }
-  for (const x of [72,78]) m.beam(red,new V(x,0,13),new V(75,14,13),.55);
+  const wheelScale=kit.id==='fair-swan'?4.5/12:1;
+  for (const side of [-1,1]){
+    m.beam(red,new V(75+side*3*wheelScale,0,13),new V(75,14*wheelScale,13),.55*wheelScale);
+  }
   if(kit.id!=='fair-coaster'){
     for(let i=0;i<196;i++){
       const a=pose(i/196),b=pose((i+1)/196);
@@ -187,12 +190,14 @@ export function park(kit: Kit, material: ShaderMaterial) {
     }
   }
   const cabins=m.group();
-  cabins.position.set(75,14,13);
+  cabins.scale.setScalar(wheelScale);
+  cabins.position.set(75,14*wheelScale,13);
   kit.scene.add(cabins);
   const rows=cabins.children.flatMap(obj=>obj instanceof InstancedMesh
     ? [{obj,base:obj.instanceMatrix.array.slice()}] : []);
   for(const {obj} of rows)obj.frustumCulled=false;
-  wheel.position.set(75,14,13);
+  wheel.scale.setScalar(wheelScale);
+  wheel.position.copy(cabins.position);
   kit.scene.add(wheel);
   m.post(red,0,3,0,3,6);
   for(const y of [.4,3.3,6.2]) m.post(gold,0,y,0,11,.3);

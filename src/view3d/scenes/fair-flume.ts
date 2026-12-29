@@ -1,47 +1,72 @@
-import {CatmullRomCurve3,Vector3 as V,type ShaderMaterial} from 'three';
-import {cream,iron,gold,teal,tau} from '../kit/model';
+import {CatmullRomCurve3,PlaneGeometry,Vector3 as V,type ShaderMaterial} from 'three';
+import {cream,iron,gold,tau} from '../kit/model';
 import type { Kit } from '../viewer';
 import {chassis,onboard} from './midway';
 import { loadParts, paintwork } from './paintwork';
-export const load=loadParts('flume');
+export const load=loadParts('flume','ride-detail');
 export const view='ride';
-const path=new CatmullRomCurve3([[0,.47,1.24],[-2.28,.61,1.13],[-2.41,2.35,-.15],[-1.54,4.36,-1.24],[.78,4.32,-1.25],[2.25,1.36,-.31],[2.43,.55,.89],[1.2,.47,1.23]].map(p=>new V(...p)),true);
+const path=new CatmullRomCurve3([
+  [0,.27,1.12],[-1.91,.3,1.06],[-2.61,1.54,.43],[-2.54,3.21,-.52],
+  [-1.99,3.66,-.91],[-1.31,3.46,-.98],[-.15,2.18,-.98],[1.22,.66,-.98],
+  [2.04,.28,-.88],[2.68,.27,-.31],[2.56,.27,.62],[1.79,.27,1.08],
+].map(p=>new V(...p)),true);
+const up=new V(0,1,0);
+const banks=(u:number)=>path.getTangent(u).cross(up).normalize();
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'flume');
-  m.box(0x307b87,0,.08,0,6.88,.12,3.96);
-  for(let j=0;j<11;j++){
-    const x=j*.56-2.8,z=-2.51;
-    const h=1.36+1.96*Math.cos(.52*j)**2;
-    m.add('ball',j%2?0x8d7766:0x6c7263,new V(x,h*.48,z),1.52,h,.8);
-    art.panel(back,3,x,h*.47,z+.37,1.18,h*.9);
-    for(let n=0;n<3;n++)m.post(teal,x,h+n*.43,z,1.23-n*.3,1.47,true);
-    if(j%4===0)art.panel(back,4,x,h*.47,z+.395,.64,h*.91);
+  const trim=paintwork(material,'ride-detail');
+  m.box(0x307b87,0,.11,0,6.98,.2,3.97);
+  for(let j=0;j<2;j++)trim.panel(back,4,3.46*j-1.73,.237,0,3.46,3.96,0,-Math.PI/2);
+  for(let j=0;j<12;j++){
+    const x=j*.56-3.09,h=1+1.22*(1+Math.cos(.42*j));
+    trim.panel(back,1,x,h*.77,-2.12,h*.88,h*1.54,-Math.PI/4);
+    trim.panel(back,1,x,h*.71,-2.16,h*.77,h*1.42,Math.PI/4);
+    art.panel(back,3,x,.36,-1.83,.68,.66);
+    if(j%4===0)art.panel(back,4,x,.33,-1.79,.31,.6);
   }
-  for(const s of [-1,1]){
-    for(let j=0;j<6;j++){
-      const h=j*.57+1,z=1.63-j*.54;
-      art.panel(back,3,s*3.21,h/2,z,.84,h,Math.PI/2);
-      for(let n=0;n<3;n++)m.post(teal,s*3.69,h+n*.39,z,.85-n*.22,1.41,true);
+  for(const sign of [-1,1]){
+    for(let j=0;j<7;j++){
+      const h=1.82+.85*Math.cos(j*1.91),z=1.61-j*.55;
+      art.panel(back,3,sign*3.46,.47,z,.65,.79,Math.PI/2);
+      trim.panel(back,1,sign*3.48,.75+h/2,z,h*.86,h,Math.PI/2);
     }
-    art.panel(back,5,s*1.76,1.5,-.62,1.73,2.85);
   }
-  for(let i=0;i<84;i++){
-    const a=path.getPointAt(i/84),b=path.getPointAt((i+1)/84);
-    const side=path.getTangentAt(i/84).cross(new V(0,1,0)).normalize();
-    for(let k=0;k<2;k++){
-      m.beam(0x91572f,a.clone().addScaledVector(side,.51),b.clone().addScaledVector(side,.51),.21);
-      side.negate();
-      m.beam(0x3cb5c0,a.clone().addScaledVector(side,.18),b.clone().addScaledVector(side,.18),.4);
-    }
-    if(i%3===0)for(const sign of [-1,1]){
-      const p=a.clone().addScaledVector(side,sign*.51);
-      m.post(0x91572f,p.x,p.y+.29,p.z,.09,.53);
-      m.ball(gold,p.x,p.y+.59,p.z,.1,true);
-    }
-    if(!(i%7))m.post(iron,a.x,a.y/2,a.z,.2,a.y);
-    if(i%9===0)m.ball(0xffe59a,a.x,a.y+.23,a.z,.15,true);
+  for(let j=0;j<10;j++){
+    const x=j*.69-3.12,h=.65+(1+Math.sin(j*2.32))*.47;
+    art.panel(back,3,x,.42,1.965,.71,.44);
+    trim.panel(back,1,x,.56+h/2,2.04,1.18,h,Math.PI/4);
   }
+  art.panel(back,5,-1.8,1.51,-.33,2.12,2.51);
+  const segments=144;
+  const bed=new PlaneGeometry(1,1,1,segments);
+  const edge=(u:number,d:number,h:number)=>path.getPoint(u).addScaledVector(banks(u),d).addScaledVector(up,h);
+  for(let i=0;i<=segments;i++){
+    const u=i/segments,v=(i+1)/segments;
+    for(let j=0;j<2;j++){
+      const side=j*2-1;
+      const p=edge(u,side*.497,0);
+      bed.attributes.position.setXYZ(i*2+j,p.x,p.y,p.z);
+      bed.attributes.uv.setXY(i*2+j,j,12*u);
+      if(i===segments||u>.642&&u<.903)continue;
+      const a=edge(u,side*.527,.037),b=edge(v,side*.527,.037);
+      m.beam(0x744428,a,b,.16);
+      m.beam(0x984827,edge(u,side*.54,.146),edge(v,side*.54,.146),.115);
+      m.beam(0xc68a43,edge(u,side*.54,.222),edge(v,side*.54,.222),.067);
+      if(i%4===0){
+        const post=edge(u,side*.54,.16);
+        m.post(0x813821,post.x,post.y,post.z,.104,.44);
+        m.ball(gold,post.x,post.y+.242,post.z,.119,true);
+      }
+    }
+    if(i%8===0&&i<segments){
+      const a=path.getPoint(u);
+      m.post(iron,a.x,a.y*.5,a.z,.145,a.y);
+    }
+  }
+  const stream=trim.effect(back,3,bed,true);
+  const spray=Array.from({length:3},()=>trim.effect(moving,2,new PlaneGeometry(1,1)));
+  trim.finish();
   back.add(m.group());
   art.vessel(moving,0,0,.18,0,[[.1,0],[.36,.13],[.42,.36]]);
   for(const sign of [-1,1]){
@@ -62,13 +87,25 @@ export function make(material:ShaderMaterial){
   art.panel(moving,2,0,.613,-.566,.44,.35);
   art.finish();
   moving.add(m.group());
-  seat.position.set(0,1.16,.36);
+  moving.scale.setScalar(.68);
+  seat.position.set(0,1.34,.32);
   return {back,front,moving,seat,motion:(t:number)=>t*tau,
     frame(a:number){
-      const u=a/tau;
-      moving.position.copy(path.getPointAt(u));
-      const tangent=path.getTangentAt(u);
+      const t=a/tau;
+      const u=t<.5?t*2/3:t<.63?1/3+((t-.5)/.13)**1.6/3:2/3+(t-.63)/1.11;
+      stream.material.uniforms.phase.value=t*43;
+      seat.rotation.x=-.15+.17*Math.exp(-(((u-.52)*8)**2));
+      moving.position.copy(path.getPoint(u));
+      const tangent=path.getTangent(u);
       moving.rotation.set(Math.asin(tangent.y),Math.atan2(-tangent.x,-tangent.z),0,'YXZ');
+      spray.forEach((mesh,i)=>{
+        const life=Math.max(0,Math.min(1,(t-.614-i*.004)/.032));
+        const strength=Math.sin(Math.PI*life);
+        mesh.position.set((i-1)*(.54+.36*life),.48+.75*strength,-.86-.32*life);
+        mesh.scale.set(1.13+life,.34+strength*.84,1);
+        mesh.material.uniforms.alpha.value=strength*(i===1?.59:.91);
+        mesh.visible=strength>.005;
+      });
     }};
 }
 export const build=(kit:Kit)=>onboard(kit,'flume',make);

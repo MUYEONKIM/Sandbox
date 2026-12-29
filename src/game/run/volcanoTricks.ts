@@ -6,6 +6,7 @@ import type { RunCell as Cell, RunSpots } from '../runMaps';
 import { Layer, paint } from './layer';
 import { above, lordOn, peek } from './peek';
 import { mid, type LandTricks, type Trick, type TrickDesk } from './trick';
+import { CHEST_BIG } from './treasure';
 
 type Image = Phaser.GameObjects.Image;
 type Pt = { x: number; y: number };
@@ -368,7 +369,7 @@ function ventsOn(desk: TrickDesk, vents: At<'vents'>): Trick {
   const notes = ['run_vent1', 'run_vent2', 'run_vent3'] as const;
   const order = desk.opened ? [0, 1, 2] : ventOrder();
   const capped = new Set<number>();
-  const chest = fx.pin(host.texture('land/va-chest'), at, 17, 8).setVisible(false);
+  const chest = fx.pin(host.texture('land/va-chest'), at, 17, 8).setScale(CHEST_BIG).setVisible(false);
   const cover = fx.pin(host.texture(vents.sprite), at, 16, 10).setCrop(5, 0, 50, 27).setVisible(false);
   let note = 0, next = 0, lifted = -1, ready = false, right = true, heard = false;
   function blow(i: number) {
@@ -430,6 +431,7 @@ function ventsOn(desk: TrickDesk, vents: At<'vents'>): Trick {
       next = now + (note === 3 ? 4200 : 900);
     },
     shut: () => !ready,
+    lit: () => ready,
     lucky: () => right,
     choose(_i, lid, quiet) {
       if (quiet) chest.setTexture(host.texture('land/va-chest-open'));

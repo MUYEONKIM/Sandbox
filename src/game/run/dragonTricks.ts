@@ -8,6 +8,7 @@ import type { Tile } from '../world';
 import { Layer, paint } from './layer';
 import { above, lordOn, peek } from './peek';
 import type { LandTricks, Trick, TrickDesk } from './trick';
+import { CHEST_BIG } from './treasure';
 
 /**
  * 얼어붙은 굴의 기믹 넷(2026-12-28): 미끄러지는 얼음판, 시위를 걸어 쏘는 큰 쇠뇌, 화로 곁으로 미는 알, 입김에 서리가 걷히는 얼음 덩이.
@@ -49,7 +50,7 @@ function roads({ host }: TrickDesk, from: Tile, open: (t: Tile) => boolean) {
   for (const t of list) {
     for (const [dx, dy] of SIDES) {
       const to = { x: t.x + dx, y: t.y + dy };
-      if (was.has(id(to)) || !open(to) || !world.canStep(t, dx, dy)) continue;
+      if (was.has(id(to)) || !open(to) || !world.canWalk(t, dx, dy)) continue;
       was.set(id(to), t);
       list.push(to);
     }
@@ -921,7 +922,7 @@ function frostOn(desk: TrickDesk, frost: Spots<'frost'>): Trick {
     const box = layer.put(host.texture(name), () => foot, (image) => {
       const art = propArt(name, 1, 1);
       const to = layer.ground(foot.x, foot.y);
-      image.setTexture(host.texture(art.name)).setFlipX(art.flip).setOrigin(0.5, 1).setPosition(Math.round(to.x), Math.round(to.y) + 11).setDepth(depthOf(...(b.chest as [number, number])));
+      image.setTexture(host.texture(art.name)).setFlipX(art.flip).setOrigin(0.5, 1).setScale(CHEST_BIG).setPosition(Math.round(to.x), Math.round(to.y) + 11 * CHEST_BIG).setDepth(depthOf(...(b.chest as [number, number])));
     });
     return () => {
       name = 'land/dr-chest-open';
@@ -962,6 +963,7 @@ function frostOn(desk: TrickDesk, frost: Spots<'frost'>): Trick {
       }
     },
     lucky: (i) => i === real,
+    lit: () => true,
     thing: '얼음 덩이',
     press: (i) => {
       pressedAt = performance.now();
