@@ -23,6 +23,8 @@ create table if not exists public.content_landmark_guests (
   sort integer not null,
   enabled boolean not null default true
 );
+-- 살펴보면 나오는 귀띔. 글은 저장소 밖에서 넣는다. 열쇠: out·out_wait 건물 앞, 일의 번호, tomorrow, wait
+alter table public.content_landmark_guests add column if not exists hints jsonb not null default '{}' check (jsonb_typeof(hints)='object');
 create table if not exists public.player_landmark_guests (
   player uuid not null references public.profiles(id) on delete cascade,
   guest text not null references public.content_landmark_guests(id),
@@ -93,6 +95,34 @@ begin
   return jsonb_build_object('id',g.id,'state','here','at',spot);
 end $$;
 
+-- 방 안에서 살펴보면 나올 귀띔 하나와 그 자리. 이미 만났거나 지금 나타나 있으면 없고, 누구인지는 주지 않는다.
+create or replace function public.guest_look(who uuid, g public.content_landmark_guests) returns jsonb
+language plpgsql stable set search_path='' as $$
+declare
+  p public.player_landmark_guests;
+  spot int:=coalesce((g.needs->>'at')::int,4);
+  todo int;
+  word text;
+begin
+  if not public.guest_live(g) then return null; end if;
+  select x.* into p from public.player_landmark_guests x where x.player=who and x.guest=g.id;
+  if p.met_at is not null then return null; end if;
+  select e.v::int into todo from jsonb_array_elements_text(coalesce(g.needs->'events','[]')) with ordinality e(v,n)
+    where not exists(select from public.player_landmark_events h where h.player=who and h.place=g.place and h.event=e.v::int)
+    order by e.n limit 1;
+  if todo is not null then
+    word:=todo::text;
+    -- 둘이서 하는 일은 다른 방에 있을 수 있어 서는 자리에서 귀띔한다.
+    if todo<>12 then spot:=todo; end if;
+  elsif coalesce(p.steps,0)<coalesce((g.needs->>'days')::int,0) then
+    spot:=(g.needs->>'look')::int;
+    word:=case when p.step_day=public.plain_day() then 'tomorrow' else spot::text end;
+  elsif not public.guest_hour(g) then word:='wait';
+  end if;
+  if g.hints->>word is null then return null; end if;
+  return jsonb_build_object('at',spot,'text',g.hints->>word);
+end $$;
+
 CREATE OR REPLACE FUNCTION public.landmark_visit(site text, mark integer DEFAULT NULL::integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -112,6 +142,7 @@ declare
   v_seen int[];
   v_guest public.content_landmark_guests;
   v_found jsonb;
+  v_look jsonb;
 begin
   select x.* into v_c from public.content_landmark_events x join public.profiles p on p.map=any(x.rooms)
     where p.id=v_me and x.place=site and x.enabled;
@@ -140,14 +171,16 @@ begin
           where h.met_at is null and h.step_day is distinct from v_today and h.steps<(v_guest.needs->>'days')::int;
     end if;
     v_found:=public.guest_state(v_me,v_guest);
+    v_look:=public.guest_look(v_me,v_guest);
   end if;
   select coalesce(array_agg(event),'{}') into v_seen from public.player_landmark_events where player=v_me and place=site;
   return jsonb_build_object('seen',v_seen,'allowed',v_allowed,'day',v_today,'events',v_c.events,'lines',v_c.lines,'visitor',v_c.visitor,
     'name',(select name from public.content_npcs where id=v_c.visitor))
-    || case when v_found is null then '{}' else jsonb_build_object('guest',v_found) end;
+    || case when v_found is null then '{}' else jsonb_build_object('guest',v_found) end
+    || case when v_look is null then '{}' else jsonb_build_object('look',v_look) end;
 end $function$;
 
--- 맵에 들어올 때 한 번: 이 맵의 신호, 시작마을이면 오늘의 소문 한 줄. 아무것도 없으면 null.
+-- 맵에 들어올 때 한 번: 이 맵의 신호와 건물 앞의 귀띔, 시작마을이면 오늘의 소문 한 줄. 아무것도 없으면 null.
 create or replace function public.landmark_signs() returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare
@@ -155,14 +188,22 @@ declare
   here text;
   today date:=public.plain_day();
   signs jsonb;
+  looks jsonb;
   rumor jsonb;
 begin
   if me is null or public.run_setting('guests',0)<>1 then return null; end if;
   select p.map into here from public.profiles p where p.id=me;
-  select jsonb_agg(jsonb_build_object('x',g.sign_x,'y',g.sign_y,'kind',g.sign_kind) order by g.sort) into signs
+  -- 신호가 없는 때에도 아직 못 만난 손님의 건물 앞은 살펴볼 수 있다.
+  with mine as (
+    select g.*,public.guest_hour(g) and (p.step_day is distinct from today or p.steps>=(g.needs->>'days')::int) as lit
     from public.content_landmark_guests g left join public.player_landmark_guests p on p.player=me and p.guest=g.id
-    where g.sign_map=here and p.met_at is null and public.guest_live(g) and public.guest_hour(g)
-      and (p.step_day is distinct from today or p.steps>=(g.needs->>'days')::int);
+    where g.sign_map=here and p.met_at is null and public.guest_live(g)
+  ), told as (
+    select m.*,m.hints->>case when m.lit then 'out' else 'out_wait' end as hint from mine m
+  )
+  select jsonb_agg(jsonb_build_object('x',t.sign_x,'y',t.sign_y,'kind',t.sign_kind) order by t.sort) filter(where t.lit),
+      jsonb_agg(jsonb_build_object('x',t.sign_x,'y',t.sign_y,'text',t.hint) order by t.sort) filter(where t.hint is not null)
+    into signs,looks from told t;
   if here='plains' and not exists(select from public.player_landmark_guests p
       where p.player=me and (p.met_at at time zone 'Asia/Seoul')::date=today) then
     with waiting as (
@@ -176,8 +217,8 @@ begin
     select jsonb_build_object('who',n.id,'name',n.name,'text',s.r->>'text','day',today) into rumor
       from said s join public.content_npcs n on n.id=s.r->>'who' and n.enabled;
   end if;
-  if signs is null and rumor is null then return null; end if;
-  return jsonb_strip_nulls(jsonb_build_object('signs',coalesce(signs,'[]'),'rumor',rumor));
+  if signs is null and looks is null and rumor is null then return null; end if;
+  return jsonb_strip_nulls(jsonb_build_object('signs',coalesce(signs,'[]'),'looks',looks,'rumor',rumor));
 end $$;
 
 -- 만나지 않은 손님은 사람을 읽는 길마다 없는 사람이다.
@@ -2370,5 +2411,6 @@ $function$;
 revoke all on function public.guest_hidden(uuid),public.guests_hidden(),public.guest_unmet(uuid,text),
  public.guest_live(public.content_landmark_guests),public.guest_solved(uuid,public.content_landmark_guests),
  public.guest_hour(public.content_landmark_guests),public.guest_state(uuid,public.content_landmark_guests),
+ public.guest_look(uuid,public.content_landmark_guests),
  public.landmark_signs() from public,anon,authenticated;
 grant execute on function public.guests_hidden(),public.landmark_signs() to authenticated;

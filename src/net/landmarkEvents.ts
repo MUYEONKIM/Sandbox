@@ -13,12 +13,16 @@ export type SignKind = 'beam' | 'bell' | 'window' | 'ghost' | 'spring' | 'breath
 
 export interface Signs {
   signs: { x: number; y: number; kind: SignKind }[];
+  /** 건물 앞에서 살펴보면 나오는 귀띔. 신호가 없는 때에도 있다 */
+  looks?: { x: number; y: number; text: string }[];
   rumor?: { who: string; name: string; text: string; day: string };
 }
 
 export interface Visit {
   /** 지금 이 계정에게 보일 때만 있다 */
   guest?: Guest;
+  /** 이 방에서 살펴볼 자리(사건 번호)와 귀띔 */
+  look?: { at: number; text: string };
   seen: number[];
   allowed: number[];
   events: [string, string][];

@@ -383,6 +383,7 @@ import { Lights, type SteadyLight } from './lights';
 import { GLOW_LOOKS, hillLightName, LIGHT_BLOCKS } from '../art/glow';
 import { CableLines } from './cableLine';
 import type { EventRoom } from './landmarkEvents/room';
+import type { GuestLooks } from './landmarkGuests/looks';
 import type { GuestSigns } from './landmarkGuests/signs';
 import { landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
 import { Sights } from './sights';
@@ -1349,6 +1350,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private eventRoom?: EventRoom;
   /** 랜드마크의 손님(landmarkGuests/): 밖의 신호 */
   private guestSigns?: GuestSigns;
+  /** 랜드마크의 손님: 건물 앞의 살펴보기 */
+  private guestLooks?: GuestLooks;
+  /** 살펴보기의 귀띔: 내 머리 위 말풍선 */
+  private readonly tellMe = (text: string) => this.tags.say(this.session.profile.id, text, npcBubbleMs(text));
   /** 오늘 들을 소문: 그 사람 곁을 지날 때 머리 위에 한 번 */
   private rumor?: Signs['rumor'];
 
@@ -1375,6 +1380,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const news = await landmarkSigns();
     if (!news || this.mapId !== id) return;
     this.rumor = news.rumor;
+    const { looks } = news;
+    if (looks) {
+      const { GuestLooks } = await import('./landmarkGuests/looks');
+      if (this.mapId !== id || this.guestLooks) return;
+      this.guestLooks = new GuestLooks({ scene: this, depth: DEPTH_DAYLIGHT + 0.25, lift: (x, y) => this.world.groundLift(x, y), tell: this.tellMe }, looks,
+        looks.filter((l) => !news.signs.some((s) => s.x === l.x && s.y === l.y)));
+    }
     if (!news.signs.length) return;
     const { GuestSigns } = await import('./landmarkGuests/signs');
     if (this.mapId !== id || this.guestSigns) return;
@@ -1407,6 +1419,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       face: tile => this.me.face(Math.sign(tile.x - this.me.tile.x), Math.sign(tile.y - this.me.tile.y)),
       nap: tile => this.sitOn(tile, 'lie'),
       say: line => this.tags.say(mateTag(this.session.profile.id), line, npcBubbleMs(line)),
+      tell: this.tellMe,
       mate: () => this.myMate.note?.id,
       names: () => [this.session.profile.nickname, this.myMate.note?.name ?? ''],
       now: () => this.serverNow(),
@@ -5331,6 +5344,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.souvenirs.relayout();
     this.eventRoom?.relayout();
     void this.guestSigns?.relayout();
+    this.guestLooks?.relayout();
     // 사람·펫: 보던 월드 방향 그대로 화면 좌우·앞뒤를 다시 고르고, 앉은 사람은 자세를 다시 입힌다(앉는 자리는 보이는 그림의 자리).
     this.me.refaceView();
     for (const avatar of this.others.values()) avatar.refaceView();
@@ -6067,6 +6081,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.eventRoom = undefined;
     this.guestSigns?.leave();
     this.guestSigns = undefined;
+    this.guestLooks?.leave();
+    this.guestLooks = undefined;
     this.rumor = undefined;
     this.eventArt.clear();
     this.plays.leave();
@@ -6324,7 +6340,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.landmarkKey() && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.guestLooks?.key(this.me.tile) && !this.landmarkKey() && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping) {
       if (this.seated) this.standUp();
@@ -6354,7 +6370,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (wasMoving) {
       this.souvenirs.step(this.me.tile);
-      this.eventRoom?.waterStep?.(this.me.tile);
+      this.eventRoom?.step(this.me.tile);
+      this.guestLooks?.step(this.me.tile);
       this.hearRumor();
     }
     if (wasMoving && !this.route.length) this.transit.arrived(this.me.tile);
@@ -9116,6 +9133,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private nextUse(): string | null {
     if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
     if (this.transit.locked) return this.transit.canGetOff ? '내리기' : null;
+    const look = this.guestLooks?.hint(this.me.tile);
+    if (look) return look;
     const door = this.landmarkDoor();
     if (door) return door.front ? '나가기' : '들어가기';
     const event = this.eventRoom?.hint();
