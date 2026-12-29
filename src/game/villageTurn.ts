@@ -57,6 +57,11 @@ export const VILLAGE_ART: Readonly<Record<string, { sign: { x: number; y: number
   'clinic-x': { sign: { x: 64, y: 2 } },
   'clinic-back': { sign: { x: 64, y: 2 } },
   'clinic-x-back': { sign: { x: 64, y: 2 } },
+  // 큰 축사: 풍향계 옆 용마루 위
+  'ranch/place/barn': { sign: { x: 99, y: 8 } },
+  'ranch/place/barn-x': { sign: { x: 99, y: 8 } },
+  'ranch/place/barn-back': { sign: { x: 99, y: 8 } },
+  'ranch/place/barn-x-back': { sign: { x: 99, y: 8 } },
   // 주방(2026-12-24 다시 그림, ChatGPT 네 방향 그림에서 잰 굴뚝 끝). 문이 x면이라 -x가 회전 0이다. 이름표는 용마루 위(제가 정한 것).
   'kitchen/house-x': { sign: { x: 68, y: 7 }, chimney: { x: 25, y: 6 } },
   'kitchen/house': { sign: { x: 61, y: 10 }, chimney: { x: 42, y: 10 } },

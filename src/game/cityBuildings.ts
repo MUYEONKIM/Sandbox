@@ -1,5 +1,5 @@
 import { hillMap, isHillMap, type HillBuilding, type HillMapId } from './hillMaps';
-import type { MapId, Portal, VillageDoor } from './maps';
+import { VILLAGE_DOORS, type MapId, type Portal, type VillageDoor } from './maps';
 import type { TowerId } from './tower';
 import { VILLAGE_ART } from './villageTurn';
 import { villaSite } from './villaSite';
@@ -78,7 +78,7 @@ export function buildingSpec(id: MapId, at: { sprite: string; x: number; y: numb
 }
 
 /** 이 맵에서 room으로 들어가는 건물 문의 수(cityRooms.ts checkCityRooms) */
-export const doorsInto = (map: string, room: string) => hillBuildings(map).filter((b) => b.door?.to === room).length;
+export const doorsInto = (map: string, room: string) => (map === 'plains' ? VILLAGE_DOORS.filter((d) => d.to === room) : hillBuildings(map).filter((b) => b.door?.to === room)).length;
 
 /**
  * 건물 자료가 맞는지 본다(개발 서버에서만 부름): 들어가는 맵이 있는지, 그 맵에 나오는 문이 있는지, 같은 방으로 가는 문이 한 맵에 둘이 아닌지,

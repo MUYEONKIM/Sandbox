@@ -7,6 +7,7 @@ import { advEntry, advMap, advArrival, type AdvPortalSpot } from './adventureMap
 import { HOME_IDS, HOMES, type HomeId } from './homes';
 import { exitCells, HILL_MAP_IDS, hillMap, isHillMap, type HillMapId } from './hillMaps';
 import { edgePortals } from './mapLinks';
+import { RANCH_DOOR, ranchOpen } from './ranchGate';
 import { CITY_ROOMS, CITY_ROOM_IDS, LIFT, type CityRoomId } from './cityRooms';
 import { ROOM_LOOKS } from '../art/roomLook';
 import { hillDoorPortals } from './cityBuildings';
@@ -908,6 +909,9 @@ export interface VillageDoor {
   nudge?: number;
 }
 
+/** 농장 거리의 큰 축사(동쪽 큰길 북쪽 빈터). 목장으로 들어간다. */
+export const BARN = { sprite: 'ranch/place/barn', name: '목장', x: 56, y: 16, w: 7, d: 5 } as const;
+
 const villageDoor = (
   to: TowerId,
   building: { sprite: string; x: number; y: number; door: { x: number; y: number }; landing: { x: number; y: number } },
@@ -935,6 +939,8 @@ export const VILLAGE_DOORS: readonly VillageDoor[] = [
   ...(downMoved() ? [] : [villageDoor('clinic', CLINIC, { dx: 0, dy: -1 }, { w: 14, h: 25 }, { x: 24, y: 62 }, 266)]),
   // 주방(2026-12-24): 문 장은 디자인 세션 15의 house-r-door-frames(0장이 건물 그림의 닫힌 문과 같다)
   villageDoor('kitchen', KITCHEN, { dx: -1, dy: 0 }, { w: 16, h: 31 }, { x: 86, y: 66 }, 233),
+  // 큰 축사(2026-12-29): 여닫힘 그림 없이 그려진 문 그대로다. 닫혀 있으면 문 포탈만 없다(portalsOf).
+  { to: 'ranch', building: { sprite: BARN.sprite, x: BARN.x, y: BARN.y }, front: RANCH_DOOR, walkIn: { dx: 0, dy: -1 }, old: RANCH_DOOR },
   // 단독주택 10채(2026-12-18, homes.ts): 여닫힘 그림 없이 걸어서 지나가는 문
   ...HOMES.map((h): VillageDoor => ({ to: h.id, building: { sprite: h.sprite, x: h.x, y: h.y }, front: h.door, walkIn: h.walkIn, old: h.landing })),
 ];
@@ -1029,10 +1035,10 @@ export function portalsOf(id: MapId): Portal[] {
   if (isHillMap(id)) portals.push(...edgePortals(id), ...hillDoorPortals(id));
   if (id === 'farm') portals.push(...edgePortals(id));
   if (id === 'plains') {
-    // 걸어서 이어지는 길 끝(mapLinks.ts TOWN_LINKS). 지금은 비어 있다.
+    // 걸어서 이어지는 길 끝(mapLinks.ts TOWN_LINKS). 집이 있는 동네와 과수원으로 간다.
     portals.push(...edgePortals(id));
     // 건물 아홉 곳은 걸어서 지나가는 출입문이다(2026-11-28, VILLAGE_DOORS, 2026-12-06 성형외과를 더함). 창을 여는 간판·동굴·모험하기는 그대로 포탈이다.
-    for (const door of VILLAGE_DOORS) portals.push(villageDoorPortal(door));
+    for (const door of VILLAGE_DOORS) if (door.front !== RANCH_DOOR || ranchOpen()) portals.push(villageDoorPortal(door));
     portals.push({ ...FAME.door, to: 'fame', landing: FAME.landing });
     portals.push({ ...BOARD.door, to: 'board', landing: BOARD.landing });
     portals.push({ ...ADVENTURE_GATE.door, to: 'adventure', landing: ADVENTURE_GATE.landing, gate: PLAINS_GATES.adventure });

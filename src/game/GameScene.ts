@@ -307,6 +307,7 @@ import {
   SMITHY,
   TAVERN,
   CLINIC,
+  BARN,
   KITCHEN,
   COOP,
   isAdventure,
@@ -769,6 +770,8 @@ const PLAIN_SIGNS: Partial<Record<string, { name: string; x: number; y: number; 
   smithy: { name: SMITHY.name, x: 64, y: 27 },
   // 동굴 언덕 꼭대기(디자인 세션 adventure-cave.md 1장이 권한 자리, 글은 에이전트가 정함)
   'cave-x': { name: '던전', x: 64, y: 4 },
+  // 농장 거리의 큰 축사: 앞 지붕 처마 위(방향마다 자리는 villageTurn.ts VILLAGE_ART)
+  [BARN.sprite]: { name: BARN.name, x: 99, y: 8 },
   // 빌라 옥탑 위(디자인 세션 11 villa.json sign)
   'villa/house': { name: '빌라', x: 92, y: 5 },
   // 성형외과(2026-12-06): 지붕 위 가운데

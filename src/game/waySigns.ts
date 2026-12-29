@@ -1,4 +1,3 @@
-import { ORCHARD_FARM_ROW } from './orchardGate';
 import type { SpriteName } from '../art/sprites';
 import type { HillSign } from './hillMaps';
 import { gateOpen, type LinkGate } from './mapLinks';
@@ -30,6 +29,7 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   plains: [
     { to: 'backhill', name: '뒷산', at: [49.5, 0.5], lift: 66, marks: [['town/way-hill', 47, 0], ['town/way-hill', 52, 0]] },
     { to: 'farm', name: '농장', at: [63.5, 27.5], lift: 66, marks: [['town/way-farm', 63, 25], ['town/way-farm', 63, 29]] },
+    { to: 'orchard', name: '과수원', at: [63.5, 33], lift: 92, gate: 'orchard' },
     { to: 'adventure', name: '모험하기', at: [63.5, 49.5], lift: 66, marks: [['town/way-adv', 63, 47], ['town/way-adv', 63, 52]] },
     { to: 'forest', name: '전쟁터', at: [10.5, 63.5], lift: 66, marks: [['town/way-war', 8, 63], ['town/way-war', 12, 63]] },
     { to: 'cityhomes', name: '주택가', at: [0.5, 40], lift: 60, marks: [['town/way-homes', 0, 38], ['town/way-homes', 0, 41]] },
@@ -37,10 +37,7 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   ],
   backhill: [{ to: 'plains', name: '시작마을', at: [46.5, 72.5], lift: 66, marks: [['town/way-town', 48, 71]] }],
   cityhomes: [{ to: 'plains', name: '시작마을', at: [49.5, 30], lift: 66, marks: [['town/way-town', 49, 28], ['town/way-town', 49, 31]] }],
-  orchard: [{ to: 'farm', name: '농장', at: [51.5, 28], lift: 86, gate: 'orchard' }],
-  farm: [
-    { to: 'orchard', name: '과수원', at: [0.5, ORCHARD_FARM_ROW + 1], lift: 86, gate: 'orchard' },
-  ],
+  orchard: [{ to: 'plains', name: '시작마을', at: [0.5, 25], lift: 60, gate: 'orchard' }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
   duskfield: [
     { to: 'plains', name: '시작마을', at: [0.5, 13], lift: 60, marks: [['ruin/pl-post', 1, 10], ['ruin/pl-post', 1, 15]] },
@@ -127,9 +124,11 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
 const POSTS: Partial<Record<MapId, readonly HillSign[]>> = {
   plains: [
     // 광장 남서쪽(접속해서 서는 칸 (21, 27) 곁)
-    post(23, 30, [[1, -1], '뒷산 · 농장'], [[0, 1], '모험하기 · 전쟁터'], [[-1, 1], '주택가 · 캠프파이어']),
+    post(23, 30, [[1, -1], '뒷산'], [[1, 0], '농장 · 목장 · 과수원'], [[0, 1], '모험하기 · 전쟁터'], [[-1, 1], '주택가 · 캠프파이어']),
     // 광장 동쪽 길과 장터 큰길이 만나는 곳
-    post(51, 22, [[0, -1], '뒷산'], [[0, 1], '농장 · 모험하기'], [[-1, 0], '광장']),
+    post(51, 22, [[0, -1], '뒷산'], [[1, 0.4], '농장 · 목장 · 과수원'], [[0, 1], '모험하기'], [[-1, 0], '광장']),
+    // 농장 거리의 갈림목: 축사, 과수원 문, 농장으로 갈라진다.
+    { ...post(58, 28, [[0, -1], '목장'], [[1, 0], '농장'], [[0.5, 1], '과수원']), lift: 30 },
     // 광장 남쪽 길과 서쪽 길이 만나는 곳
     post(23, 41, [[-1, 0], '주택가 · 캠프파이어'], [[0, 1], '모험하기 · 전쟁터'], [[0, -1], '광장']),
     // 광장 남쪽 길과 남쪽 큰길이 만나는 곳
