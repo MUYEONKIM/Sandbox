@@ -1,3 +1,4 @@
+import { XMAS } from './xmasFlag';
 import type Phaser from 'phaser';
 import { ensureLightHole, ensureTorchHole, TORCH_HOLE } from '../art/torch';
 import type { LightHole } from './lights';
@@ -34,7 +35,7 @@ const LOOK: Record<DayPhase, { color: number; alpha: number }> = {
   dawn: { color: 0x2e4a8c, alpha: 0.25 },
 };
 /** 시작마을과 같은 무늬의 바닥(fieldPattern.ts)이 깔린 맵의 밤: 눈과 풀이 보랏빛이 아니라 마을의 달빛처럼 푸르게 가라앉는다. */
-const FIELD_NIGHT = { color: 0x0a2850, alpha: 0.48 };
+const FIELD_NIGHT = XMAS ? { color: 0x0a2850, alpha: 0.48 } : { color: 0x04304f, alpha: 0.56 };
 
 /** 창의 배경에 얹을 색(CSS). 바깥 맵에 덮는 것과 같다. 아침이면 빈 글 */
 export function daylightShade(phase: DayPhase) {
