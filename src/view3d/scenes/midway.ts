@@ -37,20 +37,6 @@ export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial)=>Machine
   const origin=new Group();
   origin.position.set(x,0,z);
   origin.add(back,moving,front);
-  if(id==='carousel'){
-    for(let i=0;i<12;i++){
-      const a=i*tau/12;
-      const trim=surroundings.panel(2,0,1.45,.34,moving);
-      trim.position.set(2.72*Math.sin(a),2.73,2.72*Math.cos(a));
-      trim.rotation.y=a;
-    }
-    for(let i=0;i<8;i++)for(const y of [1.13,3.53]){
-      const a=i*tau/8;
-      const horse=surroundings.panel(2,1,1.27,1.17,moving);
-      horse.position.set(2.23*Math.sin(a),y,2.23*Math.cos(a));
-      horse.rotation.y=a;
-    }
-  }
   kit.scene.add(origin);
   seat.add(kit.camera);
   const lights=kit.night?[back,front,moving].map(obj=>lamps(obj,true)):[];
@@ -60,7 +46,9 @@ export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial)=>Machine
       surroundings.update(time);
       for(const light of lights) light(time);
       ride.frame(ride.motion(t));
-      kit.camera.rotation.set(kit.pitch-.16,kit.yaw,0,'YXZ');
+      const bank=id==='swing'?.19*Math.sin(Math.PI*t)*kit.motion:0;
+      const pitch=id==='ship'?-.1:id==='drop'?-.15:id==='swing'?-.09:id==='carousel'?-.17:-.16;
+      kit.camera.rotation.set(kit.pitch+pitch,kit.yaw,bank,'YXZ');
     },
     dispose:surroundings.dispose,
   };

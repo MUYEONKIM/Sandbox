@@ -115,7 +115,7 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   const {surface,dispose}=surfaces(kit,light);
   const rand=seed(451);
   const floor=ground(kit.night);
-  const people=pictures.build(kit,light,1700);
+  const people=pictures.build(kit,light,2240);
   const walkers:{index:number;z:number}[]=[];
   function place(id:number,x:number,z:number,h:number,w=h*.76,moving=false){
     if (kit.id==='fair-train' && (Math.min(x,z,100-x,100-z)<7 && Math.min(x,z,100-x,100-z)>-3))return;
@@ -153,6 +153,24 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   for(let i=0;i<14;i++){
     const a=rand()*tau;
     place(6+i%3,29+4.3*Math.sin(a),76+4.3*Math.cos(a),1.66,.91);
+  }
+  for(const [x,z,r] of [[72,64,6],[84.5,72.5,6.4],[75,85,8.7],[87,52.5,6.6],[76,44,4.3],[29,76,6.4]]){
+    for(let i=0;i<26;i++){
+      const a=tau*i/26,dx=Math.sin(a),dz=Math.cos(a);
+      const u=x+dx*r,v=z+dz*r;
+      if(u>93||v>93)continue;
+      if(i%7===0)place(5,u,v,2.9,1.03);
+      else if(i%7===1)place(6+i%3,u,v,1.62,.86);
+      else if(i%7===3 || i%7===5)place(i%4,u,v,3.9+rand()*2.4);
+      else place(4,u,v,1.06,1.73);
+    }
+  }
+  for(let j=0;j<84;j++){
+    const u=7+j;
+    for(const [x,z] of [[u,5.23],[5.23,u],[u,93.35],[93.35,u]]){
+      if(j%9===0)place(5,x,z,2.95,1);
+      else if(j%3!==0)place(4,x,z,.9,1.48);
+    }
   }
   for(let i=0;i<525;i++){
     const a=i*tau/525,d=61+rand()*18;

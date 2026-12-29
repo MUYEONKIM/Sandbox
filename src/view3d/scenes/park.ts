@@ -1,7 +1,7 @@
 import { pose } from './track';
 import { lamps } from './lamps';
 import { scenery } from './scenery';
-import { Vector3 as V, type ShaderMaterial } from 'three';
+import { InstancedMesh, Vector3 as V, type ShaderMaterial } from 'three';
 import { SNOW } from '../../game/season';
 import type { Kit } from '../viewer';
 import { Model, cream, gold, red, iron, seed, tau } from '../kit/model';
@@ -169,15 +169,29 @@ export function park(kit: Kit, material: ShaderMaterial) {
     m.beam(red,p(a,12),p(b,12),.38);
     m.beam(gold,p(a,10.8),p(b,10.8),.16,glow);
     m.beam(cream,p(a,0),p(a,12),.09,glow);
-    if(!(j%2)) {
-      const v=p(a,12);
-      m.ball(red,v.x,v.y,v.z,2.15);
-      lamp(.81,v.y,v.z,1.1);
-      lamp(-.81,v.y,v.z,1.1);
-    }
   }
   m.ball(gold,0,0,0,2.6,true);
   const wheel=m.group();
+  // ?? ???? ? ???? ??? ??? ?? ??? ???.
+  for(let j=0;j<16;j++){
+    const color=j%2?red:0x11665f;
+    m.post(color,0,-.46,0,1.83,.76);
+    m.post(gold,0,-.12,0,1.88,.08);
+    m.post(color,0,1.01,0,2.03,.55,true);
+    m.post(gold,0,.78,0,2.05,.09);
+    lamp(0,1.32,0,.22);
+    for(let k=0;k<8;k++){
+      const u=k*tau/8,x=Math.cos(u)*.804,z=Math.sin(u)*.804;
+      m.post(cream,x,.31,z,.073,.89);
+      lamp(x,.74,z,.112);
+    }
+  }
+  const cabins=m.group();
+  cabins.position.set(75,14,13);
+  kit.scene.add(cabins);
+  const rows=cabins.children.flatMap(obj=>obj instanceof InstancedMesh
+    ? [{obj,base:obj.instanceMatrix.array.slice()}] : []);
+  for(const {obj} of rows)obj.frustumCulled=false;
   wheel.position.set(75,14,13);
   kit.scene.add(wheel);
   m.post(red,0,3,0,3,6);
@@ -220,6 +234,18 @@ export function park(kit: Kit, material: ShaderMaterial) {
     wheelLights?.(time);horseLights?.(time);
     art.update(time);
     wheel.rotation.x=time*tau/120;
+    for(const {obj,base} of rows){
+      const matrices=obj.instanceMatrix;
+      for(let i=0;i<16;i++){
+        const a=i*tau/16+wheel.rotation.x;
+        const dy=12*Math.cos(a),dz=12*Math.sin(a);
+        for(let j=i*obj.count/16;j<(i+1)*obj.count/16;j++){
+          matrices.array[j*16+13]=base[j*16+13]+dy;
+          matrices.array[j*16+14]=base[j*16+14]+dz;
+        }
+      }
+      matrices.needsUpdate=true;
+    }
     carousel.rotation.y=time*tau/60;
   }};
 }
