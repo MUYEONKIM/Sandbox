@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { VIEW3D_ON } from '../../view3d/on';
 import { fishIcon } from '../../art/fishArt';
 import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
 import { gridToWorld, depthOf, viewDir, viewTurn } from '../../iso';
@@ -611,7 +612,7 @@ export class EventRoom {
   private warmed = false;
   hint() {
     const a = this.beside();
-    if (import.meta.env.DEV && !this.warmed && this.map === 'sky_dome' && a?.event === 0) {
+    if (VIEW3D_ON && !this.warmed && this.map === 'sky_dome' && a?.event === 0) {
       this.warmed = true;
       void import('../../view3d').then(m => m.preloadView3D('telescope')).catch(() => {});
     }
@@ -697,7 +698,7 @@ export class EventRoom {
       const stage = () => {
         if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed);
       };
-      if (import.meta.env.DEV && this.map === 'sky_dome' && event === 0) {
+      if (VIEW3D_ON && this.map === 'sky_dome' && event === 0) {
         const root = document.getElementById('hud')!;
         const modal = this.modal = new Modal(root,'lm-telescope','','paper');
         modal.box.parentElement!.hidden = true;

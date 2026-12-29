@@ -28,11 +28,11 @@ export function chassis(material:ShaderMaterial) {
   return {model,back,front,moving,seat,spin};
 }
 
-export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial)=>Machine) {
+export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:number)=>Machine) {
   const [x,z,,,seconds]=lots[id];
   const material=paint(kit);
   const surroundings=park(kit,material);
-  const ride=make(material);
+  const ride=make(material,kit.seat);
   const {back,front,moving,seat}=ride;
   const origin=new Group();
   origin.position.set(x,0,z);
@@ -46,7 +46,7 @@ export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial)=>Machine
       surroundings.update(time);
       for(const light of lights) light(time);
       const phase = ride.motion(t);
-      ride.frame(id === 'bump' ? phase + (kit.angle ?? 0) : phase);
+      ride.frame(id === 'flume' || id === 'swan' ? (phase + (kit.angle ?? 0)) % tau : phase);
       if (kit.angle !== undefined && (id === 'carousel' || id === 'swing' || id === 'cups')) {
         moving.rotation.y = Math.PI / 2 - phase - kit.angle;
       }

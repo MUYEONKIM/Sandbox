@@ -1,3 +1,4 @@
+import { bumperAt } from '../../game/fairRigs';
 import { Group, type ShaderMaterial } from 'three';
 import { red,teal,cream,iron,gold,tau } from '../kit/model';
 import { chassis,onboard } from './midway';
@@ -6,7 +7,7 @@ import {loadParts,paintwork} from './paintwork';
 export const load=loadParts('bump');
 export const view='ride';
 
-export function make(material:ShaderMaterial){
+export function make(material:ShaderMaterial, seatIndex=0){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'bump');
   for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
@@ -31,9 +32,9 @@ export function make(material:ShaderMaterial){
   }
   back.add(m.group());
   const cars:Group[]=[];
-  for(let j=0;j<5;j++){
+  for(let j=0;j<7;j++){
     m.post(iron,0,.41,0,1.84,.38);
-    m.post([red,teal,gold,0x785889,0x2e5b9a][j],0,.68,0,1.64,.32);
+    m.post([red,teal,gold,0x785889,0x2e5b9a,0xae4a59,0x498498][j],0,.68,0,1.64,.32);
     for(const x of [-.41,.41]){
       m.ball(0xffdc67,x,.86,-.62,.162,true);
       m.post(gold,x,.76,-.62,.18,.12);
@@ -58,14 +59,15 @@ export function make(material:ShaderMaterial){
   art.finish();
   cars[0].add(seat);
   seat.position.set(0,1.54,.26);
-  return {back,front,moving,seat,motion:(t:number)=>3*t*tau,frame(a:number){
+  return {back,front,moving,seat,motion:(t:number)=>t*tau,frame(a:number){
     cars.forEach((car,j)=>{
-      const angle=a+j*tau/5;
+      const n=(seatIndex+j)%7;
+      const p=bumperAt(n,a/tau), q=bumperAt(n,a/tau+.002);
       sparks[j].position.set(0,4.09,.69);
       sparks[j].scale.setScalar(Math.max(0,Math.sin(43*a+7*j)));
       sparks[j].rotation.y=a*21;
-      car.position.set(Math.sin(angle)*3.98,0,Math.sin(angle*2)*2.93);
-      car.rotation.y=Math.atan2(-3.98*Math.cos(angle),-5.86*Math.cos(angle*2));
+      car.position.set(p.x,0,p.z);
+      car.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);
     });
   }};
 }

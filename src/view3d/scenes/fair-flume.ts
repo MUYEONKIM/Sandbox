@@ -1,4 +1,4 @@
-import {CatmullRomCurve3,PlaneGeometry,Vector3 as V,type ShaderMaterial} from 'three';
+import {CatmullRomCurve3,Group,PlaneGeometry,Vector3 as V,type ShaderMaterial} from 'three';
 import {cream,iron,gold,tau} from '../kit/model';
 import type { Kit } from '../viewer';
 import {chassis,onboard} from './midway';
@@ -10,6 +10,13 @@ const path=new CatmullRomCurve3([
   [-1.99,3.66,-.91],[-1.31,3.46,-.98],[-.15,2.18,-.98],[1.22,.66,-.98],
   [2.04,.28,-.88],[2.68,.27,-.31],[2.56,.27,.62],[1.79,.27,1.08],
 ].map(p=>new V(...p)),true);
+const stages=[[0,.08],[.10,.08],[.16,.16],[.42,1/3],[.5,.42],[.525,.48],[.56,.66],[.6,.72],[.71,.84],[.93,1.08],[1,1.08]];
+function channel(t:number) {
+  let i=1;
+  while(i<stages.length-1 && t>stages[i][0]) i++;
+  const [from,u]=stages[i-1], [to,v]=stages[i];
+  return (u+(v-u)*(t-from)/(to-from))%1;
+}
 const up=new V(0,1,0);
 const banks=(u:number)=>path.getTangent(u).cross(up).normalize();
 export function make(material:ShaderMaterial){
@@ -89,17 +96,27 @@ export function make(material:ShaderMaterial){
   moving.add(m.group());
   moving.scale.setScalar(.68);
   seat.position.set(0,1.34,.32);
+  const logs=[moving];
+  for(let i=1;i<4;i++){
+    const log=new Group();
+    for(const part of moving.children) if(part!==seat && !spray.some(s=>s===part)) log.add(part.clone());
+    log.scale.copy(moving.scale);
+    back.add(log);
+    logs.push(log);
+  }
   return {back,front,moving,seat,motion:(t:number)=>t*tau,
     frame(a:number){
       const t=a/tau;
-      const u=t<.5?t*2/3:t<.63?1/3+((t-.5)/.13)**1.6/3:2/3+(t-.63)/1.11;
       stream.material.uniforms.phase.value=t*43;
-      seat.rotation.x=-.15+.17*Math.exp(-(((u-.52)*8)**2));
-      moving.position.copy(path.getPoint(u));
-      const tangent=path.getTangent(u);
-      moving.rotation.set(Math.asin(tangent.y),Math.atan2(-tangent.x,-tangent.z),0,'YXZ');
+      logs.forEach((log,i)=>{
+        const u=channel((t+i/4)%1);
+        if(i===0)seat.rotation.x=-.15+.17*Math.exp(-(((u-.52)*8)**2));
+        log.position.copy(path.getPoint(u));
+        const tangent=path.getTangent(u);
+        log.rotation.set(Math.asin(tangent.y),Math.atan2(-tangent.x,-tangent.z),0,'YXZ');
+      });
       spray.forEach((mesh,i)=>{
-        const life=Math.max(0,Math.min(1,(t-.614-i*.004)/.032));
+        const life=Math.max(0,Math.min(1,(t-.553-i*.004)/.032));
         const strength=Math.sin(Math.PI*life);
         mesh.position.set((i-1)*(.54+.36*life),.48+.75*strength,-.86-.32*life);
         mesh.scale.set(1.13+life,.34+strength*.84,1);
