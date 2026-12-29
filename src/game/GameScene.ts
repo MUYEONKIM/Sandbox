@@ -469,8 +469,8 @@ const DECOR_HIT_REACH = 6;
 const ZOOM_STEP_MS = 120;
 const ZOOM_KEY = 'camera-zoom';
 
-/** 문들을 담으려고 스스로 내리는 가장 낮은 단계와 내리는 때(ms) */
-const WIDEST_ZOOM = 1.5;
+/** 문을 담을 때만 1.5배 아래를 칸 높이의 절반(8px)이 정수로 그려지는 간격으로 나눈다. */
+const DOOR_ZOOMS = [1, 1.125, 1.25, 1.375, ...ZOOM_LEVELS.slice(1)];
 const WIDEN_MS = 420;
 function nearestZoom(zoom: number) {
   return ZOOM_LEVELS.reduce((best, level) => (Math.abs(level - zoom) < Math.abs(best - zoom) ? level : best));
@@ -6258,7 +6258,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const cam = this.cameras.main;
     const { zoomEffect } = cam;
     const now = zoomEffect.isRunning ? zoomEffect.destination : cam.zoom;
-    const levels = ZOOM_LEVELS.filter((level) => level <= now && level >= WIDEST_ZOOM);
+    const levels = DOOR_ZOOMS.filter((level) => level <= now);
     const next = fits ? (levels.reverse().find(fits) ?? levels.at(-1) ?? now) : savedZoom();
     if (next === now) return;
     const done = () => {
