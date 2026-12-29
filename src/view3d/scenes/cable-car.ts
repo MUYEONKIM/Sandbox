@@ -1,9 +1,12 @@
-import { Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 as V } from 'three';
+import {
+  BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry,
+  Points, PointsMaterial, Vector3 as V,
+} from 'three';
 import { SNOW } from '../../game/season';
-import { Model, gold, iron } from '../kit/model';
+import { Model, gold, iron, seed } from '../kit/model';
 import type { Kit } from '../viewer';
 import { draw, panel } from './arts';
-import { cutouts, sheet } from './city-art';
+import { cutouts, sheet, windows } from './city-art';
 import { loadTrees, outdoors, progress } from './city-land';
 import { rideSound } from './city-sound';
 
@@ -149,11 +152,50 @@ export function build(kit: Kit) {
       const s = rand() * 76, x = side * (6 + rand() * 41);
       const g = ground(s) + 2;
       place(scene, i % 4 ? 'row' : 'spire', x, g, 53 - s, 13.2, 8.4);
-      if (kit.night) for (let j = -3; j <= 3; j++) m.ball(0xffc775, x + j * 1.45, g, 53.2 - s, 0.28, true);
+      if (kit.night || kit.phase === 'sunset') for (let j = -3; j <= 3; j += kit.night ? 1 : 2) {
+        m.ball(0xffc775, x + j * 1.45, g, 52.87 - s, 0.28, true);
+      }
     }
   }
+  const bulbs: number[] = [];
+  const bulb = (x: number, y: number) => bulbs.push((x / 1088 - 0.5) * 248, (0.5 - y / 622) * 83, 0.1);
   const city = panel(draw(1088, 622, c => {
     c.drawImage(art.image('south'), 0, 0);
+    if (kit.night || kit.phase === 'sunset') {
+      const pixels = c.getImageData(0, 0, 1088, 622).data;
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = placeColor.getStyle();
+      c.fillRect(0, 0, 1088, 622);
+      c.globalCompositeOperation = 'source-over';
+      windows(c, pixels, seed(1230), !kit.night, (x, y) => {
+        if (x > 150 && x < 938) bulb(x, y);
+      });
+      // Light spills through the arched market hall, along its glass roof and avenue.
+      c.globalCompositeOperation = 'screen';
+      c.fillStyle = kit.night ? '#ffac465c' : '#ffb85432';
+      c.beginPath();
+      c.moveTo(710, 325);
+      c.lineTo(710, 270);
+      c.bezierCurveTo(719, 217, 906, 169, 957, 180);
+      c.lineTo(979, 213);
+      c.lineTo(791, 292);
+      c.lineTo(759, 320);
+      c.fill();
+      for (const [x, y] of [[461, 325], [730, 348], [861, 263]]) {
+        const lamp = c.createRadialGradient(x, y, 0, x, y, 58);
+        lamp.addColorStop(0, kit.night ? '#ffbf4899' : '#ffbf4844');
+        lamp.addColorStop(1, 'transparent');
+        c.fillStyle = lamp;
+        c.fillRect(x - 58, y - 58, 116, 116);
+      }
+      for (let x = 75; x < 1040; x += kit.night ? 48 : 96) {
+        c.fillStyle = '#ffb13955';
+        c.fillRect(x - 5, 380, 12, 15);
+        c.fillStyle = '#ffe688';
+        c.fillRect(x - 2, 384, 6, 6);
+        if (x > 150 && x < 938) bulb(x, 387);
+      }
+    }
     // Trace the skyline of the southern panorama. The sky comes from the shared horizon.
     c.globalCompositeOperation = 'destination-in';
     c.beginPath();
@@ -174,10 +216,16 @@ export function build(kit: Kit) {
   city.rotation.y = Math.PI;
   city.material.transparent = true;
   city.material.alphaTest = 0.025;
-  city.material.color.copy(placeColor);
+  if (!kit.night && kit.phase !== 'sunset') city.material.color.copy(placeColor);
   city.renderOrder = -5;
   city.material.depthWrite = false;
   scene.add(city);
+  // Keep the light at each window legible after the distant roofs are minified.
+  if (bulbs.length) {
+    const lights = new BufferGeometry();
+    lights.setAttribute('position', new Float32BufferAttribute(bulbs, 3));
+    city.add(new Points(lights, new PointsMaterial({ color: 0xffd375, size: 0.76 })));
+  }
   place(scene, 'tower', 0, 37, -68, 13, 26);
   const stations = [0, 17, 48, 79, 106];
   for (const s of stations) {
@@ -202,7 +250,7 @@ export function build(kit: Kit) {
     if (s === 0 || s === 106) {
       m.box(0x81503a, 0, y - 1.67, z, 12, 0.5, 8, 0, false, 'wood');
       const back = z + (s ? -3.2 : 3.2);
-      m.box(0x794627, 0, y - 3.5, z, 11.72, 3.82, 7.79, 0, false, 'stone');
+      m.box(0x794627, 0, (y - 1.59 + base) / 2, z, 11.72, y - 1.59 - base, 7.79, 0, false, 'stone');
       place(scene, 'panel', 0, y - 0.19, back, 11.92, 2.81);
       place(scene, 'gable', 0, y + 3.39, back + (s ? 0.08 : -0.08), 13, 5.6);
       for (const side of [-1, 1]) {

@@ -1,6 +1,7 @@
 import {
-  AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh,
-  MirroredRepeatWrapping, NearestFilter, NormalBlending, PlaneGeometry, Points, Quaternion, Raycaster, ShaderMaterial,
+  AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group,
+  InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh,
+  MirroredRepeatWrapping, RepeatWrapping, NearestFilter, NormalBlending, PlaneGeometry, Points, Quaternion, Raycaster, ShaderMaterial,
   SphereGeometry, Vector2, Vector3 as V, type IUniform, type Object3D, type Texture,
 } from 'three';
 import type { Kit } from '../viewer';
@@ -74,7 +75,8 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     if (!map) {
       map = new CanvasTexture(art.image(name) as unknown as HTMLCanvasElement);
       map.magFilter = NearestFilter;
-      map.wrapS = map.wrapT = MirroredRepeatWrapping;
+      // 스스로 이어지는 바닥 그림은 뒤집지 않고 되풀이한다
+      map.wrapS = map.wrapT = name === 'grass' || name === 'moss' || name === 'tree-bark' ? RepeatWrapping : MirroredRepeatWrapping;
       textures.set(name, map);
     }
     return map;
@@ -175,7 +177,9 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
         varying vec3 ray;
         vec3 look(sampler2D m,vec2 p){
           vec3 c=texture2D(m,vec2(p.x,clamp(p.y,.004,.996))).rgb;
-          c=mix(c,textureLod(m,vec2(p.x,.97),5.).rgb,smoothstep(.9,1.,p.y));
+          // 그림보다 높은 데는 세로줄이 서지 않게 넓게 고른 하늘빛으로 옮아간다
+          vec3 high=mix(textureLod(m,vec2(p.x,.97),5.).rgb,textureLod(m,vec2(p.x,.93),8.).rgb,smoothstep(.95,1.12,p.y));
+          c=mix(c,high,smoothstep(.9,1.,p.y));
           return mix(c,textureLod(m,vec2(p.x,.03),5.).rgb,smoothstep(.1,0.,p.y));
         }
         void main(){
@@ -250,6 +254,46 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     return mesh;
   }
 
+  /** 오려 낸 그림을 줄마다 둥글게 부풀린 앞면(종, 등불, 기둥). 발끝이 원점이고 빛은 둥근 면대로 받는다. soft: 두께를 위아래 몇 줄과 고르게 섞는다 */
+  function puff(name: string, h: number, { depth = 1, rows = 34, seg = 10, soft = 0, ...options }: Skin & { depth?: number; rows?: number; seg?: number; soft?: number } = {}) {
+    const image = art.image(name), { width: iw, height: ih } = image, k = h / ih, draw = document.createElement('canvas');
+    draw.width = iw; draw.height = ih;
+    const ctx = draw.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(image as CanvasImageSource, 0, 0);
+    const data = ctx.getImageData(0, 0, iw, ih).data, pos: number[] = [], uv: number[] = [], index: number[] = [];
+    let left = iw / 2, right = iw / 2;
+    const lines: [number, number, number][] = [];
+    for (let j = 0; j <= rows; j++) {
+      const row = Math.min(ih - 1, Math.round(ih * (1 - j / rows)));
+      let l = iw, r = -1;
+      for (let x = 0; x < iw; x++) if (data[(row * iw + x) * 4 + 3] > 128) { l = Math.min(l, x); r = x; }
+      if (r >= l) { left = l; right = r + 1; }
+      lines.push([row, (left + right) / 2, (right - left) / 2]);
+    }
+    for (let j = 0; j <= rows; j++) {
+      const [row, mid, half] = lines[j], near = lines.slice(Math.max(0, j - soft), j + soft + 1), thick = near.reduce((n, l) => n + l[2], 0) / near.length;
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg - .5) * Math.PI, x = mid + Math.sin(a) * half;
+        pos.push((x - iw / 2) * k, (ih - row) * k, Math.cos(a) * thick * k * depth);
+        uv.push(x / iw, 1 - row / ih);
+        if (j < rows && i < seg) { const o = j * (seg + 1) + i; index.push(o, o + 1, o + seg + 2, o, o + seg + 2, o + seg + 1); }
+      }
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    geo.setAttribute('paint', new Float32BufferAttribute(pos.map(() => 1), 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    return new Mesh(geo, skin(name, options));
+  }
+
+  /** 화면의 한 점(-1~1)에서 나간 눈길이 z = depth 면과 만나는 곳 */
+  function reachTo(p: Vector2, depth: number, out = new V()) {
+    out.set(p.x, p.y, .5).unproject(kit.camera).sub(kit.camera.position);
+    return out.multiplyScalar((depth - kit.camera.position.z) / out.z).add(kit.camera.position);
+  }
+
   /** 같은 그림을 여러 자리에(나무, 바위). 늘 이쪽으로 돌아서고 한 번에 그린다. at: 발끝, h: 키, flip: 좌우 뒤집기 */
   function crowd(name: string, items: { at: V; h: number; flip?: boolean }[], options: Skin = {}) {
     const image = art.image(name), ratio = image.width / image.height, pos: number[] = [], uv: number[] = [], spot: number[] = [];
@@ -266,6 +310,36 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     mesh.frustumCulled = false;
     kit.scene.add(mesh);
     return mesh;
+  }
+
+  /** 그림 한 장(여러 칸)을 수백 자리에 한 번에 그린다(잎, 물고기, 새). 자리는 매번 spot·pose에 적고 push()로 올린다 */
+  function flock(name: string, count: number, cols: number, rows: number, { outside = true, wag = 0 } = {}) {
+    const image = art.image(name), wide = image.width / cols / (image.height / rows), geo = new InstancedBufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    geo.instanceCount = count;
+    // spot: 자리와 키, pose: 도는 각, 좌우(-1~1), 칸, 누운 정도(0 이쪽을 봄, 1 바닥에 누움)
+    const spot = new InstancedBufferAttribute(new Float32Array(count * 4), 4), pose = new InstancedBufferAttribute(new Float32Array(count * 4), 4), lit = new InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
+    for (const a of [spot, pose, lit]) a.setUsage(DynamicDrawUsage);
+    geo.setAttribute('spot', spot); geo.setAttribute('pose', pose); geo.setAttribute('lit', lit);
+    const uniforms: Uniforms = { ...u, map: { value: texture(name) }, grid: { value: new Vector2(cols, rows) }, wide: { value: wide }, wag: { value: wag }, out_: { value: outside ? 1 : 0 }, glow: { value: 0 } };
+    const mesh = new Mesh(geo, new ShaderMaterial({
+      uniforms, side: DoubleSide,
+      vertexShader: `attribute vec4 spot,pose;attribute float lit;uniform vec2 grid;uniform float wide,wag,time;varying vec2 v;varying float k,d;
+        void main(){
+          vec2 p=vec2(position.x*wide,position.y)*spot.w;p.y+=wag*spot.w*sin(time*11.+spot.x*9.+position.x*4.)*(.5-position.x);
+          p.x*=pose.y;float c=cos(pose.x),s=sin(pose.x);p=mat2(c,s,-s,c)*p;
+          vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+          right=normalize(mix(right,vec3(1.,0.,0.),pose.w));up=normalize(mix(up,vec3(0.,.12,-1.),pose.w));
+          vec4 q=viewMatrix*vec4(spot.xyz+right*p.x+up*p.y,1.);d=-q.z;k=lit;gl_Position=projectionMatrix*q;
+          v=vec2((mod(pose.z,grid.x)+position.x+.5)/grid.x,1.-(floor(pose.z/grid.x)+.5-position.y)/grid.y);
+        }`,
+      fragmentShader: `${common}uniform sampler2D map;uniform vec3 haze;uniform float reach,thick,out_,glow;varying vec2 v;varying float k,d;
+        void main(){vec4 t=texture2D(map,v);if(t.a<.5)discard;vec3 c=t.rgb*k;if(out_>.5)c=mix(grade(c),haze,thick*(1.-exp(-d/reach)));gl_FragColor=vec4(c+t.rgb*glow,1.);}`,
+    }));
+    mesh.frustumCulled = false;
+    kit.scene.add(mesh);
+    return { mesh, uniforms, spot: spot.array as Float32Array, pose: pose.array as Float32Array, lit: lit.array as Float32Array, push() { spot.needsUpdate = pose.needsUpdate = lit.needsUpdate = true; } };
   }
 
   /** 둥근 빛무리. 늘 이쪽을 본다 */
@@ -451,7 +525,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
 
   const moving: ((dt: number) => void)[] = [];
   return {
-    phase, night, u, skin, texture, dome, ground, crowd, card, stand, glow, motes, handle, noise, note, bell, canvas,
+    phase, night, u, skin, texture, dome, ground, crowd, flock, card, stand, puff, reachTo, glow, motes, handle, noise, note, bell, canvas,
     grab(object: Object3D | null, hold: Hold) { holds.push([object, hold]); },
     get holding() { return !!held; },
     get touched() { return touched; },
