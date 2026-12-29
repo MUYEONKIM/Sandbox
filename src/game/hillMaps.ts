@@ -12,6 +12,7 @@ import type { MapInfo } from './maps';
 import { RUN_MAPS, type RunSpots } from './runMaps';
 import type { Outland } from './outland';
 import { downGlows } from '../art/downLook';
+import { RIVER_ART, riverGlows } from '../art/riverLook';
 import { TOWN_SPRITES } from './townEdge';
 import { BACKHILL } from './hills/backhill';
 import { BAMBOO } from './hills/bamboo';
@@ -190,6 +191,11 @@ export interface HillRide {
   seat?: readonly [dx: number, dy: number];
   /** 둘이 탈 때의 두 자리(2026-12-26, seat과 같은 셈). 첫째가 탄 사람이다. 적지 않은 도는 놀이 기구는 둘째가 옆자리(다음 번호)에 앉는다. */
   pair?: readonly [readonly [dx: number, dy: number], readonly [dx: number, dy: number]];
+  /**
+   * 배 옆의 물갈퀴 바퀴(2026-12-30 외륜 유람선): 여덟 장짜리 그림 이름의 앞부분과, 배 그림 안에서 축의 자리(px). 앞모습은 7에서 0으로, 뒷모습은 0에서 7로 넘긴다.
+   * 배를 뒤집으면 바퀴도 함께 뒤집는다.
+   */
+  paddle?: { front: string; at: readonly [number, number]; back: string; backAt: readonly [number, number] };
   /** 밤에 불을 켜고 가는 탈것(2026-12-25 유람선): 탈것을 따라가는 빛 하나 */
   lit?: true;
   /** 제자리에서 도는 놀이 기구(2026-12-25 놀이동산): 탈것 자리는 game/fairRides.ts가 준다. path에는 타는 칸을 두 번 적는다. */
@@ -487,6 +493,7 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
   if (hillMap(id).fair) city.push(...PARK_ART);
+  if (id === 'cityriver') city.push(...RIVER_ART, 'city/rg-steamer-x', 'city/rg-steamer-back');
   if (hillMap(id).downtown) city.push('city/dt-r-tram', 'city/dt-r-tram-light', 'city/dt-r-windows', 'city/dt-pigeon-stand', 'city/dt-pigeon-peck', 'city/dt-pigeon-fly');
   // 이정표와 길 끝 표지(waySigns.ts)
   city.push(...waySprites(id).map(({ sprite }) => sprite));
@@ -585,7 +592,7 @@ export function exitCells({ rows }: Pick<HillMap, 'rows'>, { side, from, width }
 }
 
 /** 이 맵의 먼 불빛을 등 빛 목록(lights.ts enter)에 넣을 꼴로 준다. */
-export function hillGlows(id: string): { sprite: string; x: number; y: number; at?: () => { x: number; y: number } | null }[] {
+export function hillGlows(id: string): { sprite: string; x: number; y: number; over?: boolean; at?: () => { x: number; y: number } | null }[] {
   if (!isHillMap(id)) return [];
   const { farLights = [], props = [] } = hillMap(id);
   // 불이 앞면(그림의 왼쪽 아래)에만 있는 물건: 그 면이 보이는 방향에서만 켠다.
@@ -604,7 +611,7 @@ export function hillGlows(id: string): { sprite: string; x: number; y: number; a
       return { x: foot.x + (turn % 2 ? 156 - lx : lx - 156), y: foot.y - 302 + ly - Number(hillMap(id).rows[y][x]) * TERRACE };
     },
   })));
-  return [...(hillMap(id).downtown ? downGlows() : []), ...lanterns, ...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
+  return [...(hillMap(id).downtown ? downGlows() : []), ...(id === 'cityriver' ? riverGlows() : []), ...lanterns, ...farLights.map(([x, y]) => ({ sprite: 'glow/far', x, y })), ...faces];
 }
 const LANTERNS = {
   front: [[51, 165], [66, 174], [85, 178], [103, 176]],

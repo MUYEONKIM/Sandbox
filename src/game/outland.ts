@@ -199,6 +199,8 @@ export interface Outland {
   town?: true;
   /** flat과 함께 쓴다. 남쪽 울타리 밖만 줄집이 늘어선 시내이고 나머지는 보통의 바깥 땅이다(2026-12-30 강변). */
   townSouth?: TownSouth;
+  /** 같은 나무끼리 무리 짓고 무리 사이에 덤불 있는 빈터를 둔다(2026-12-30 강변). 적지 않으면 자리마다 따로 고른다. */
+  groves?: true;
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
 }
@@ -349,6 +351,11 @@ function flood({ span, land, away, wet }: WaterGrid, data: HillMap, hill: Hill, 
       }
     }
   }
+  // 번지지 않는 물이 맵의 땅에 바로 닿으면 그 사이의 벽이 비어 보인다: 땅 옆 한 칸은 땅으로 남긴다.
+  if (out.groves)
+    for (let k = span; k < span * (span - 1); k++) {
+      if (wet[k] && [1, -1, span, -span].some((s) => land[k + s] && hill.levelAt(((k + s) % span) - OUT_PAD, Math.floor((k + s) / span) - OUT_PAD) > 0 && !hill.isWater(((k + s) % span) - OUT_PAD, Math.floor((k + s) / span) - OUT_PAD))) wet[k] = 0;
+    }
   const lanes = [
     ...data.exits.filter(({ side }) => side !== out.clouds?.side).map((exit) => {
       const { cells, inward } = exitCells(data, exit);
@@ -759,7 +766,9 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const over = base ? levels[k] - base[k] : levels[k];
       const wood = noise((x + du) / 6.5, (y + dv) / 6.5, 76) + (d >= 2 && d <= 7 ? 0.22 : 0) - (rd < 3.2 ? 0.1 : 0);
       const h = hash2((x + du) * 3 + 11, (y + dv) * 5 + 7);
-      const which = hash2(x + du + 301, y + dv + 17);
+      const lone = hash2(x + du + 301, y + dv + 17);
+      const which = out.groves ? Math.min(0.999, Math.max(0, 0.5 + (noise((x + du) / 5.5, (y + dv) / 5.5, 131) - 0.5) * 1.9) * 0.74 + lone * 0.26) : lone;
+      const glade = out.groves && noise((x + du) / 7, (y + dv) / 7, 57) > 0.57;
       if (out.thicket) {
         const thick = Math.min(1, d / 6);
         if (h < 0.3 + thick * 0.3) {
@@ -768,7 +777,7 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
         } else if (brush.length && h > 0.68 + thick * 0.2) plan.things[k] = 101 + Math.floor(which * brush.length);
         continue;
       }
-      if (wood > 0.44 && h < (0.5 + (wood - 0.44) * 1.6) * (out.cover ?? 1)) {
+      if (!glade && wood > 0.44 && h < (0.5 + (wood - 0.44) * 1.6) * (out.cover ?? 1)) {
         const red = autumnWoods.length > 0 && hash2(x + 77, y + 91) < plan.autumn[k] / 255;
         const list = red ? autumnWoods : woods;
         // 이 자리에 서도 되는 키의 나무 가운데서 비율대로 고른다.
@@ -784,8 +793,8 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
         }
         if (plan.things[k]) continue;
       }
-      if (brush.length && h > 0.955) {
-        const c = Math.floor(which * brush.length);
+      if (brush.length && h > (glade ? 0.84 : 0.955)) {
+        const c = Math.floor(lone * brush.length);
         if (keepsClear(d, over, brush[c])) plan.things[k] = 101 + c;
       }
     }

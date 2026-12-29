@@ -1,5 +1,6 @@
 import type { HillLook, LookPoint, WaterPoint } from './hillLook';
 import { hash2 } from './pixels';
+import type { SpriteName } from './sprites';
 
 /**
  * 강변의 겉모습(2026-12-30 큰 맵 하나). hillLook.ts에서는 타입만 가져온다. 칸 값(hillMaps.ts built)은 종류 × 16 + 덧값이고 맵 생성기(공유 노트의 gen_river.py)와 같다.
@@ -78,3 +79,28 @@ export const river: HillLook = {
   stairs: [0xddd5c3, 0xd1c8b5, 0xe6dfd0],
   rim: [MEADOW[0], MEADOW[1]],
 };
+
+/** 야시장과 야영장의 전등 줄: 기둥에서 기둥까지 [x, y, x, y] 칸(맵 생성기의 STRINGS와 같다) */
+export const RIVER_STRINGS = [
+  [40, 55, 46, 55], [46, 55, 51, 55], [40, 59, 46, 59], [46, 59, 51, 59], [40, 63, 46, 63], [46, 63, 51, 63],
+  [67, 9, 72, 6], [72, 6, 77, 6], [77, 6, 83, 10], [83, 10, 82, 17], [82, 17, 68, 17], [68, 17, 67, 9],
+] as const;
+
+/** 스스로 움직이는 것들(game/riverSide.ts)이 쓰는 그림. 맵을 그리기 전에 읽는다 */
+export const RIVER_ART = [
+  ...Array.from({ length: 8 }, (_, i) => [`city/rg-wheel-${i}`, `city/rg-wheel-x-${i}`, `city/rg-paddle-${i}`, `city/rg-paddle-x-${i}`]).flat(),
+  ...['crane', 'gazebo-top', 'lantern-a', 'lantern-b', 'lantern-c', 'lantern-d', 'kite-a', 'kite-b', 'kite-c', 'bike', 'bike-back', 'bike-over', 'bike-over-back', 'shut'].map((name) => `city/rg-${name}`),
+  'campfire/flame2',
+] as SpriteName[];
+
+/**
+ * 밤에 켜는 빛(hillMaps.ts hillGlows). deck은 다리 상판을 비추는 빛이다: 상판 그림이 바닥보다 앞이라 웅덩이를 밤 덮개 위에 깐다(over).
+ */
+export const riverGlows = () => [
+  ...RIVER_STRINGS.map(([x, y, u, v]) => ({ sprite: 'rg-string', x: Math.round((x + u) / 2), y: Math.round((y + v) / 2) })),
+  ...[[31, 33], [31, 38], [31, 45]].map(([x, y]) => ({ sprite: 'rg-deck', x, y, over: true })),
+  { sprite: 'rg-gazebo', x: 18, y: 74 },
+  // 방앗간과 등대의 문 앞
+  { sprite: 'rg-door', x: 57, y: 17 },
+  { sprite: 'rg-door', x: 89, y: 37 },
+];

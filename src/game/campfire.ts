@@ -101,6 +101,8 @@ export const SPARKS: FlameArt = { sprite: 'camp/sparks', w: 80, h: 80, ax: 40, a
 
 /** 불이 서는 땅 점(칸 좌표)과 그 점에서 그림 기준점까지 올림(px). 캠프파이어 맵 불티는 같은 땅 점에서 embersLift 위 */
 export const VILLAGE_FIRE = { gx: 28, gy: 23, lift: 3, art: FLAME2 };
+/** 강변 야영장의 모닥불(가운데 땅 점) */
+export const RIVER_FIRE = [75, 12] as const;
 export const CAMP_FIRE = { gx: 23.5, gy: 23.5, lift: 3, art: BLAZE, embers: EMBERS, embersLift: 8 };
 
 // ───────── 소품 자리에 앉기(통나무·캠핑 의자) ─────────
@@ -213,6 +215,10 @@ function riverSitting(map: HillMap): PropSeat[] {
       const cells = Array.from({ length: Math.max(w, d) }, (_, i) => (w > d ? { x: x + i, y } : { x, y: y + i }));
       return cells.flatMap((c) => seatsOf(c.x, c.y, 1, 1, [[0, 0, 0, 0, 7, log]]).map((seat) => ({ ...seat, turns: true, over: cells })));
     }),
+    // 정자 마루: 난간을 등지고 안쪽을 보며 앉는 네 자리
+    ...props.filter(({ sprite }) => sprite === 'city/rg-gazebo-base').flatMap(({ x, y }) =>
+      ([[1, 0, 'SW'], [2, 0, 'SW'], [0, 1, 'SE'], [0, 2, 'SE']] as const).flatMap(([i, j, face]) =>
+        seatsOf(x + i, y + j, 1, 1, [[0, 0, 0, 0, 5, face]]).map((seat) => ({ ...seat, turns: true, over: [{ x: x + i, y: y + j }] })))),
     ...map.trees.filter(({ sprite }) => sprite === 'city/pk-mat').flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 1, 'SW']]).map((seat) => ({ ...seat, turns: true, over: [{ x, y }] }))),
   ];
 }
@@ -255,6 +261,9 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   fairgate: benchSeats(FAIRGATE.pieces ?? []),
   river_ticket: riverSeats('river_ticket'),
   river_cafe: riverSeats('river_cafe'),
+  river_boathouse: riverSeats('river_boathouse'),
+  river_mill: riverSeats('river_mill'),
+  river_light: riverSeats('river_light'),
   // 골목길과 빌라촌의 벤치, 그 건물 안의 의자·소파·긴 의자(2026-12-25, rooms/lanes.ts): 가구 이름에서 뽑는다(roomSeats.ts)
   homealley: benchSeats(HOMEALLEY.pieces ?? []),
   homevilla: benchSeats(HOMEVILLA.pieces ?? []),

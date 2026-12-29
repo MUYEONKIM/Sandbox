@@ -86,7 +86,7 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   river_cafe: [room('rivercafe', 11, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 11, y: 2 } })],
   cityriver: [
     spot('walker', 52, 56, '+y', [2, 3, 4, 3], 260, { roam: [[52, 53], [48, 53], [56, 53]] }),
-    spot('angler', 75, 32, '+x', [2, 3, 4, 3], 320, { roam: [[75, 31], [75, 33]] }),
+    spot('angler', 75, 31, '+x', [2, 3, 4, 3], 320, { roam: [[74, 31], [74, 32]] }),
   ],
   citydown: [
     spot('shoeshiner', 53, 51, '+y', [2, 3, 4, 3], 220, { pace: [[54, 52], [53, 53]] }),

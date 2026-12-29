@@ -115,11 +115,15 @@ import { isLandmarkRoom } from './rooms/landmarks';
 import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomProps, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
-import type { Passenger, RideHost } from './rideView';
+import { RideView, type Passenger, type RideHost } from './rideView';
 import { VIEW3D_ON } from '../view3d/on';
 import { CityTransit, openPickList, ridesOf } from './cityTransit';
 import { FairRides } from './fairRides';
 import { DownTown } from './downTown';
+import { RiverPlay } from './riverPlay';
+import { RiverSide } from './riverSide';
+import type { RiverNote } from '../net/river';
+import { RIVER_SONG } from './riverSong';
 import { tramDue } from './trams';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
@@ -408,6 +412,8 @@ import {
   SPARKS,
   VILLAGE_CAMP_SIGNS,
   VILLAGE_FIRE,
+  FLAME2,
+  RIVER_FIRE,
   VILLAGE_MAILBOX,
   type FlameArt,
 } from './campfire';
@@ -1547,6 +1553,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     cover: (on) => this.cameras.main.setVisible(!on),
     affinityChanged: () => void this.affinity.load(),
   });
+  /** 강변의 놀이: 자전거, 등불, 물수제비, 연, 야시장(2026-12-30, game/riverPlay.ts) */
+  private readonly riverPlay = new RiverPlay({
+    root: () => document.getElementById('hud')!,
+    now: () => this.serverNow(),
+    me: () => this.me,
+    other: (id) => this.others.get(id),
+    busy: () => this.seated !== null || this.transit.busy || this.fishing.active || this.down || this.traveling,
+    add: (spot) => this.plays.add(spot),
+    texture: (name) => this.spriteTexture(name),
+    side: () => this.riverside,
+    tell: () => this.session.sendMove(this.me.tile.x, this.me.tile.y, 0),
+    send: (note) => this.session.sendRiver(note),
+    held: () => this.keys.workHeldSince !== null,
+    toast: (title, detail) => void this.hud.toast(title, detail ?? ''),
+    float: (text, x, y) => this.floatGold(text, x, y),
+    stall: (id) => this.openNpcWindow(`stall-${id}`, null),
+    save: () => this.session.flush(),
+  });
   /** 공중에 걸린 줄과 빈 객차(2026-12-25, game/cableLine.ts) */
   private readonly cables = new CableLines({
     lift: (x, y) => this.world.groundLift(x, y),
@@ -1570,7 +1594,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     walkable: (x, y) => this.world.isWalkable(x, y),
     level: (x, y) => {
       const { hill } = this.world.map;
-      return hill ? (hill.slopeAt(x, y) ? -1 : hill.levelAt(x, y)) : 0;
+      if (!hill) return 0;
+      if (hill.slopeAt(x, y)) return -1;
+      // 강변의 낚시 다리는 물보다 한 단 높은 널다리라, 강물을 다리와 같은 단으로 센다.
+      const raised = this.mapId === 'cityriver' && this.world.map.terrain[x + y * this.world.map.size] === Terrain.Water;
+      return hill.levelAt(x, y) + (raised ? 1 : 0);
     },
     lift: (x, y) => this.world.groundLift(x, y),
     idleNear: (tile) => this.world.spotNear(tile) !== undefined,
@@ -3013,12 +3041,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       : spot.sprite === 'land/tc-arch' ? () => viewTurn() === 3 : null; // 이 방향에서는 돌문이 지도 탁자를 가린다.
     let art = { name: spot.sprite, left: 0, top: 0, flip: false };
     const roof = spot.sprite.startsWith('city/dt-vault') && isHillMap(this.mapId) ? hillMap(this.mapId).glassRoof : undefined;
-    const under = roof && (() => this.me.tile.x >= roof[0] && this.me.tile.y >= roof[1] && this.me.tile.x <= roof[2] && this.me.tile.y <= roof[3]);
+    // 강변 정자의 바닥은 사람보다 늘 뒤라 옅어지지 않는다(지붕은 riverSide.ts가 옅게 한다).
+    const under = spot.sprite === 'city/rg-gazebo-base' ? () => false : roof && (() => this.me.tile.x >= roof[0] && this.me.tile.y >= roof[1] && this.me.tile.x <= roof[2] && this.me.tile.y <= roof[3]);
     const lift = this.world.groundLift(spot.x, spot.y) + (spot.sprite === 'land/kc-chandelier' ? 94 : 0);
     const lay = () => {
       // 지운 시작마을 소품(2026-12-13, townDecor.ts)은 띠를 모두 거둔다(아래 removed 길).
       const specs = gone?.() ? [] : propStrips(spot, propArt(spot.sprite as SpriteName, spot.w, spot.d));
       if (lift) for (const spec of specs) spec.y -= lift;
+      // 정자 마루는 네 귀퉁이 가운데 가장 뒤 칸의 깊이로 깔아 위에 선 사람이 앞에 보인다.
+      if (spot.sprite === 'city/rg-gazebo-base') {
+        const [r, d] = [spot.x + spot.w - 1, spot.y + spot.d - 1];
+        const back = Math.min(depthOf(spot.x, spot.y), depthOf(r, spot.y), depthOf(spot.x, d), depthOf(r, d)) - 1;
+        for (const spec of specs) spec.depth = back;
+      }
       // 지금 방향 그림과 그 왼쪽 위 월드 자리(시작마을 이름표·굴뚝·문 자리, showVillageBuilding)
       const first = specs[0];
       if (first) {
@@ -3281,6 +3316,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.rideLamps = { map: '', all: [] };
     this.fair?.leave();
     this.downtown?.leave();
+    this.riverside?.leave();
     this.sprays = [];
     const tintFrom = this.mapImages.length;
     // 크리스마스 트리(2026-12-04): 장식을 구운 캔버스 텍스처를 트리 그림 이름으로 먼저 둔다(건물 띠가 그 텍스처를 씀).
@@ -3435,11 +3471,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.boneWind.enter(hillMap(id), (image) => this.mapImages.push(image));
       if (hillMap(id).fair) this.showFair(ridesOf(id));
       if (hillMap(id).downtown) this.showDowntown(id);
+      if (id === 'cityriver') this.showRiverside(id);
       this.showFountains(hillMap(id));
     }
     if (isCityRoom(id)) {
       if (ridesOf(id).length) this.showFair(ridesOf(id), false);
       if (id === 'down_clock') this.showDowntown(id);
+      if (id === 'river_mill') this.showRiverside(id);
     }
     if (id === 'kitchen' || id === 'campfire') {
       const steam = (this.cookSteam ??= new CookSteam(this));
@@ -3464,6 +3502,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.sights.enter(id);
     if (isLandmarkRoom(id)) void this.enterEvents(id);
     this.plays.enter(id);
+    if (id === 'cityriver') this.riverPlay.enter(this.session.profile.id);
     if (VIEW3D_ON) {
       const add = (x: number, y: number, w: number, h: number, upright: boolean) => {
         this.plays.add({
@@ -4546,6 +4585,68 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.downtown.enter(id);
     this.viewRelayout.push(() => this.downtown?.relayout());
   }
+
+  /** 강변에서 스스로 움직이는 것들과 놀이의 그림(riverSide.ts). 방앗간 안의 톱니도 맡는다. */
+  private showRiverside(id: MapId) {
+    this.riverside ??= new RiverSide({
+      scene: this,
+      texture: (name) => this.spriteTexture(name),
+      keep: (image) => this.mapImages.push(image),
+      cover: (images) => this.covers.add(images),
+      seen: this.rideHost.seen,
+      lift: (x, y) => this.world.groundLift(x, y),
+      water: (x, y) => this.waterUnder(x, y),
+      here: () => this.me.tile,
+      people: () => [this.me, ...this.others.values()].filter((avatar) => !this.transit.locked || avatar !== this.me).map(({ tile }) => tile),
+      glow: () => this.glows.glow,
+      above: DEPTH_DAYLIGHT + 0.25,
+      power: (of) => this.glows.setPowers(of),
+      song: (from) => sound.overlay(from ? RIVER_SONG : null, 1.5, 1, from),
+      label: (text, x, y) => this.lanternName(text, x, y),
+      ferry: () => {
+        const ride = ridesOf('cityriver').find(({ paddle }) => paddle);
+        return ride ? new RideView(this.rideHost, ride, []) : null;
+      },
+      sailing: () => this.transit.now?.id === 'river-boat' || (this.otherRides.size > 0 && this.otherRides.riding('river-boat')),
+    });
+    this.riverside.enter(id);
+    this.viewRelayout.push(() => this.riverside?.relayout());
+    if (id === 'cityriver') this.showRiverFire();
+  }
+
+  /** 야영장의 모닥불 */
+  private showRiverFire() {
+    const [gx, gy] = RIVER_FIRE;
+    this.showCampFlame(FLAME2, gx, gy, 3);
+    const flame = this.campFlame;
+    if (!flame) return;
+    const place = () => {
+      const g = gridToWorld(gx, gy);
+      flame.at = { x: g.x, y: g.y - 3 - this.world.groundLift(gx, gy) };
+      flame.image.setPosition(flame.at.x, flame.at.y).setDepth(areaDepth(gx - 1, gy - 1, 2, 2) + 0.01);
+    };
+    place();
+    this.viewRelayout.push(place);
+    this.turnRigs.set(flame.image, () => ({ kind: 'stand', obj: flame.image, at: gridToWorld(gx, gy) }));
+  }
+
+  /** 가까운 등불을 띄운 사람의 이름 */
+  private lanternName(text: string | null, x: number, y: number) {
+    const tag = 'sign-river-lantern';
+    let sign = this.signs.find((s) => s.tag === tag);
+    if (!sign) {
+      if (text === null) return;
+      this.tags.add(tag, text, 'sign');
+      sign = { tag, x, y };
+      this.signs.push(sign);
+    }
+    if (text !== null && text !== this.lanternOwner) this.tags.setName(tag, text);
+    this.lanternOwner = text ?? '';
+    Object.assign(sign, { x: text === null ? -9999 : x, y: text === null ? -9999 : y });
+  }
+
+  private lanternOwner = '';
+  private riverside: RiverSide | null = null;
 
   private tintGlints() {
     const tone = GLINT_TONES[this.dayPhase];
@@ -6127,6 +6228,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.eventRoom = undefined;
     this.eventArt.clear();
     this.plays.leave();
+    this.riverPlay.leave();
     this.pressMarks?.clear();
     this.stopMonsters();
     this.orchard?.destroy();
@@ -6180,6 +6282,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
     this.fair?.update(this.serverNow());
     this.downtown?.update(this.serverNow());
+    this.riverside?.update(this.serverNow());
+    this.riverPlay.update(this.serverNow());
     if (this.transit.busy) this.transit.update();
     else if (VIEW3D_ON && this.me) this.transit.preload(this.me.tile);
     if (this.otherRides.size) this.otherRides.update();
@@ -6392,11 +6496,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.tryPickUp() && !this.landmarkKey() && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.riverPlay.key() && !this.tryPickUp() && !this.landmarkKey() && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping && !this.me.hopping) {
       if (this.seated) this.standUp();
-      else this.jump();
+      else if (!this.me.cycling) this.jump();
     }
 
     if (this.me.moving) {
@@ -6996,7 +7100,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 휴대폰(손가락 화면, ui/touch.ts TOUCH)에서 눌러 가는 길은 늘 달린다(2026-12-06 사용자 "모바일에서는 언제나 마우스클릭해서 이동하는것은
     // shift 즉 달리기를 이동하도록 한다"). PC는 예전처럼 걷는다(Shift 달리기는 키보드 이동만).
     const run = TOUCH;
-    this.moveTo(next, (STEP_MS * this.treadSlow * Math.hypot(dx, dy)) / (run ? RUN_SPEED : 1), run ? 'run' : 'walk');
+    const cycling = this.me.cycling;
+    this.moveTo(next, (STEP_MS * this.treadSlow * Math.hypot(dx, dy)) / (cycling ? this.riverPlay.speed : run ? RUN_SPEED : 1), run && !cycling ? 'run' : 'walk');
     this.me.face(dx, dy);
     this.walk = { from, dir: { dx, dy } };
     if (!this.route.length) this.clearRoute();
@@ -7084,8 +7189,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.me.face(dir.dx, dir.dy);
       return;
     }
-    const running = this.keys.running;
-    const ms = (STEP_MS * this.treadSlow * Math.hypot(step.dx, step.dy)) / (running ? RUN_SPEED : 1);
+    const cycling = this.me.cycling;
+    const running = this.keys.running && !cycling;
+    const ms = (STEP_MS * this.treadSlow * Math.hypot(step.dx, step.dy)) / (cycling ? this.riverPlay.speed : running ? RUN_SPEED : 1);
     this.moveTo({ x: from.x + step.dx, y: from.y + step.dy }, ms, running ? 'run' : 'walk');
     this.me.face(step.dx, step.dy);
     this.walk = { from, dir };
@@ -7134,7 +7240,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (motion !== 'jump' && this.world.isLedge(this.me.tile, to)) ms *= HOP_SLOW;
     this.stopWork();
     if (motion === 'jump') sound.play('jump');
-    else this.footstep(this.session.profile.id, to, true);
+    else if (!this.me.cycling) this.footstep(this.session.profile.id, to, true);
     if (motion === 'jump') this.me.jumpTo(to, ms);
     else if (motion === 'run') this.me.runTo(to, ms);
     else this.me.stepTo(to, ms);
@@ -9239,6 +9345,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private nextUse(): string | null {
     if (this.uiHidden || !this.canAct || this.doorPass || this.fishing.locked) return null;
     if (this.transit.locked) return !this.transit.viewing && this.transit.canGetOff ? '내리기' : null;
+    const river = this.riverPlay.hint();
+    if (river !== undefined) return river || null;
     const door = this.landmarkDoor();
     if (door) return this.exitDoor?.portals.includes(door) ? '나가기' : '들어가기';
     const event = this.eventRoom?.hint();
@@ -10269,7 +10377,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!line || this.mapId !== map) return;
       if (keeper) this.npcs.sceneSay(keeper, line, npcBubbleMs(line));
       else {
-        const sign = this.plays.stallSign;
+        const sign = this.plays.stallSign ?? this.riverPlay.cart;
         if (sign) this.tags.say(`sign-${sign}`, line, npcBubbleMs(line));
       }
     });
@@ -11725,6 +11833,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.transit.now;
   }
 
+  /** 강변에서 자전거를 탔거나 연을 날리는지(이동 알림·접속 명단) */
+  currentPlay() {
+    return this.riverPlay.act;
+  }
+
+  onRiver(note: RiverNote) {
+    this.riverPlay.onNote(note);
+  }
+
   /** 데리고 다니는 사람(이동 알림·접속 명단, 2026-12-26). 없으면 null */
   currentMate(): MateNote | null {
     return this.trip?.mate ?? this.myMate.note;
@@ -11828,7 +11945,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.level;
   }
 
-  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, look, work, run, torch, arm, pose, title, rich, pet, petMood, petName, ride, mate }: PlayerMove, live = true) {
+  onMove({ id, nickname, x, y, ms, hp, maxHp, level, motion, skin, look, work, run, torch, arm, pose, title, rich, pet, petMood, petName, ride, mate, play }: PlayerMove, live = true) {
     // 갈림길의 작은 맵은 혼자 하는 곳이다: 같은 맵에 있는 사람을 그리지 않는다.
     if (isRunMap(this.mapId)) return;
     let avatar = this.others.get(id);
@@ -11878,10 +11995,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.outs.has(id)) this.hideOriginal(id, true);
       this.syncMate(id, avatar, mate, live);
       this.syncRide(id, avatar, ride, live);
+      this.riverPlay.sync(id, play);
       return;
     }
     this.syncMate(id, avatar, mate, live);
     this.syncRide(id, avatar, ride, live);
+    this.riverPlay.sync(id, play);
     if (avatar.maxHp !== maxHp) {
       avatar.maxHp = maxHp;
       this.tags.setHp(id, avatar.hp, maxHp);
@@ -11922,7 +12041,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     else {
       if (motion === 'run') avatar.runTo({ x, y }, ms);
       else avatar.stepTo({ x, y }, ms);
-      this.footstep(id, { x, y }, false);
+      if (!avatar.cycling) this.footstep(id, { x, y }, false);
     }
   }
 
@@ -12424,6 +12543,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.workFx.stop(id);
       this.fishing.hideOther(id);
       this.otherRides.drop(id);
+      this.riverPlay.sync(id, null);
       this.mates.drop(id);
       avatar.destroy();
       this.others.delete(id);
