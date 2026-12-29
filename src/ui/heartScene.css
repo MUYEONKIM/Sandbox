@@ -10,38 +10,40 @@
   font-style: italic;
 }
 
-/* 장면 제목: 화면 위쪽 가운데에 잠깐 떴다 사라진다(heartScene.ts TITLE_MS) */
+/* 장면 제목: 화면 왼쪽 위에 잠깐 떴다 사라진다(heartScene.ts TITLE_MS) */
 .hs-title {
   position: absolute;
-  top: 18%;
-  left: 50%;
+  top: 10px;
+  left: 10px;
   z-index: 3;
-  padding: 6px 28px;
+  padding: 5px 8px;
+  max-width: min(42%, 230px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--paper-light);
   background: var(--wood-shade);
-  font: var(--t-big);
+  font: var(--t-small);
   text-shadow: none;
   white-space: nowrap;
   pointer-events: none;
-  transform: translateX(-50%);
   animation: hs-title 2.2s ease-in-out forwards;
 }
 
 @keyframes hs-title {
   0% {
     opacity: 0;
-    transform: translate(-50%, 6px);
+    transform: translateY(4px);
   }
 
   18%,
   75% {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 
@@ -68,12 +70,5 @@
   .hs-title {
     animation-duration: 2.2s;
     animation-timing-function: step-end;
-  }
-}
-
-@media (max-width: 640px) {
-  .hs-title {
-    font: var(--t-title);
-    text-shadow: none;
   }
 }

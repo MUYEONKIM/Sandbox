@@ -276,6 +276,8 @@ export interface HeartReplayOptions extends Omit<HeartPlayOptions, 'alive' | 'pl
   slot: HeartSlot;
   /** 일러스트가 없을 때 세울 도트 그림 */
   dot?: VnDot | null;
+  backdrop?: string;
+  tint?: string;
   cover?: (on: boolean) => void;
   closed?: (picks: Record<string, string> | null) => void;
 }
@@ -302,6 +304,8 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
   } else box.parentElement!.classList.add('vn-talk-layer');
   const screen = createVnScreen(root, box, {
     dot: o.dot,
+    backdrop: o.backdrop,
+    tint: o.tint,
     portrait: o.portraitOf(scene.npc),
     ...(shell ? { camp: { logButton: shell.button('기록', '기록') } } : { cover: o.cover }),
     close: () => modal.close(),

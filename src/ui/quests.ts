@@ -86,11 +86,15 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
     strip.replaceChildren();
     if (!book) return modal?.close();
     strip.classList.toggle('fold', folded);
-    button(strip, 'q-fold', '퀘스트 ' + book.active.length + (folded ? ' ▼' : ' ▲'), () => {
+    const fold = button(strip, 'q-fold', '', () => {
       folded = !folded;
       localStorage.setItem(key, String(folded));
       paint();
     });
+    element('q-caption', fold, 'span').textContent = '퀘스트 ';
+    fold.append(book.active.length + (folded ? ' ▼' : ' ▲'));
+    fold.setAttribute('aria-label', '퀘스트 ' + book.active.length);
+    fold.setAttribute('aria-expanded', String(!folded));
     for (const q of book.active) row(strip, q);
     if (!modal) return;
     modal.box.querySelector('.q-pages')?.remove();
@@ -116,6 +120,6 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
   }
   quests.onChange(paint);
   paint();
-  void quests.load();
+  void quests.start();
   return toggle;
 }

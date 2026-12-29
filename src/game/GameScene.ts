@@ -45,7 +45,7 @@ import { KEEPERS } from './stalls';
 import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
-import { quests } from '../net/quests';
+import { quests, type QuestScene } from '../net/quests';
 import { cookBook } from '../net/cooking';
 import { fishBook } from '../net/fishing';
 import { cityDecor } from '../net/cityShop';
@@ -1909,7 +1909,25 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     heartBook.onChange(() => this.refreshNpcMarks());
     favorBook.onChange(() => this.refreshNpcMarks());
     quests.onChange(() => this.refreshNpcMarks());
-    const stock = () => quests.changed('item');
+    const lastStock = new Map<string, number>();
+    const stock = (initial = false) => {
+      if (initial) lastStock.clear();
+      if (!quests.book) return;
+      for (const q of quests.book.active) for (const { kind, what, id } of q.goals) {
+        if (kind !== 'item' || !id) continue;
+        const n = what === 'stash' ? this.economy.stashCount(id)
+          : what === 'crop' && isCropId(id) ? this.economy.cropGradeCount(id, 'normal')
+          : what === 'food' ? cookBook.count(id) : fishBook.get(id)?.count ?? 0;
+        const key = what + ':' + id;
+        if (!initial && lastStock.get(key) !== n) quests.changed('item');
+        lastStock.set(key, n);
+      }
+    };
+    quests.onChange(() => stock(true));
+    stock(true);
+    quests.failed = () => {
+      if (!this.npcTalk) this.hud.toast('저장하지 못했습니다');
+    };
     this.economy.onChange(stock);
     cookBook.onChange(stock);
     fishBook.onChange(() => { stock(); quests.changed('work'); });
@@ -10030,7 +10048,31 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     await quests.load();
     if (!quests.book?.returns) return;
     const scene = await quests.open('', 'return');
-    if (!scene) return;
+    if (scene && this.world === world) await this.playQuest(scene);
+  }
+
+  private async playQuest(scene: QuestScene) {
+    const root = document.getElementById('hud');
+    const world = this.world;
+    if (!root) return;
+    const background = talkBackdrop(this.mapId);
+    const image = new Image();
+    if (background.backdrop) image.src = background.backdrop;
+    await Promise.all([storyPortrait(scene.npc)?.load, background.backdrop && image.decode().catch(() => undefined)]);
+    const show = (page: HeartScene) => new Promise<Record<string, string> | null>(closed => {
+      if (this.world !== world || this.traveling || this.npcTalk || this.myMate.note || anyModalOpen()) return closed(null);
+      this.keys.releaseDirections();
+      this.clearRoute();
+      openHeartReplay(root, page, {
+        ...background,
+        me: this.session.profile.nickname,
+        slot: heartBook.slotNow(),
+        portraitOf: storyPortrait,
+        fond: id => fondOf(id)(),
+        cover: on => this.cameras.main.setVisible(!on),
+        closed,
+      });
+    });
     const picks = await show(scene);
     if (!picks) return;
     const result = await quests.next(scene, picks);
@@ -10050,6 +10092,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const picks = await playHeartScene(screen, box, scene, options);
         if (!picks) return;
         const result = await quests.next(scene, picks);
+        if (!result && alive()) await heartNote(screen, '저장하지 못했습니다', alive);
         if (result?.script && alive()) await playHeartScene(screen, box, { ...scene, script: result.script }, options);
       };
     }
@@ -11559,12 +11602,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /**
    * 접속하면 가끔 아는 사람이 먼저 말을 건다(net/npcHello.ts). 새 소식 창 같은 것이 모두 닫히고 잠깐 가만히 서 있을 때 서버에 한 번 묻는다.
-   * 원정과 모험 중이거나 누구와 다니는 중이거나 아직 아무와도 이야기해 보지 않았으면 묻지 않는다. HELLO_WAIT_MS 안에 한가해지지 않으면 그 접속에서는 그만둔다.
+   * 원정과 모험 중이거나 누구와 다니는 중이면 묻지 않는다. 퀘스트가 없을 때만 아는 사람이 인사한다. HELLO_WAIT_MS 안에 한가해지지 않으면 그 접속에서는 그만둔다.
    */
   private async helloFirst() {
-    await this.affinity.load().catch(() => undefined);
-    const away = () => this.inAdventure || isPlainMap(this.mapId) || this.trip !== null || this.myMate.note !== null;
-    if (!this.affinity.metAnyone) return;
+    await Promise.allSettled([this.affinity.load(), quests.start()]);
+    const away = () => this.inAdventure || isRunMap(this.mapId) || isPlainMap(this.mapId) || this.trip !== null || this.myMate.note !== null;
+    if (!this.affinity.metAnyone && !quests.book?.hello.length) return;
     const free = () => this.canAct && !this.npcTalk && !this.me.moving && !this.fishing.locked && !this.transit.locked && !document.hidden;
     const calm = async (ms: number, limit: number) => {
       for (let still = 0, all = 0; all < limit; all += HELLO_STEP_MS) {
@@ -11576,6 +11619,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     if (!(await calm(HELLO_CALM_MS, HELLO_WAIT_MS)) || away()) return;
     const map = this.mapId;
+    const starter = quests.book?.hello[0];
+    if (starter) {
+      const scene = await quests.open(starter, 'hello').catch(() => null);
+      if (scene) {
+        if (!free() && !(await calm(HELLO_STEP_MS, HELLO_LATE_MS))) return;
+        if (this.mapId === map && !away()) await this.playQuest(scene);
+        return;
+      }
+    }
+    if (!this.affinity.metAnyone || away() || this.mapId !== map) return;
     const hello = await npcHello().catch(() => null);
     if (!hello) return;
     // 그림이 선 채로 열리게 먼저 읽는다(늦으면 기다리지 않는다).

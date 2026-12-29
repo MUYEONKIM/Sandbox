@@ -150,7 +150,11 @@ begin
   end loop;
   for row_data in select * from public.quest_offers(me) loop
     person:=row_data.starter;
-    if 'talk'=any(row_data.cue) then marks:=marks||jsonb_build_object(person,public.npc_maps(person)); end if;
+    if 'talk'=any(row_data.cue) or exists(
+      select from public.player_quests a where a.player=me and a.quest_id=row_data.id
+        and a.step=0 and a.ticket is not null and a.quit_at is null
+        and a.offered_at>=date_trunc('day',now(),'Asia/Seoul')
+    ) then marks:=marks||jsonb_build_object(person,public.npc_maps(person)); end if;
     if 'hello'=any(row_data.cue) then greetings:=array_append(greetings,person); end if;
     if 'return'=any(row_data.cue) then home:=true; end if;
   end loop;
@@ -181,13 +185,15 @@ begin
       then return null; end if;
   end if;
   if p.quest_id is null then
-    select * into q from public.quest_offers(me) o where quest_open.cue=any(o.cue)
-      and (quest_open.cue='return' or o.starter=npc) limit 1;
+    select * into q from public.quest_offers(me) o where (quest_open.cue=any(o.cue) or (quest_open.cue='talk' and exists(
+        select from public.player_quests a where a.player=me and a.quest_id=o.id
+          and a.step=0 and a.ticket is not null and a.quit_at is null and a.offered_at>=today
+      ))) and (quest_open.cue='return' or o.starter=npc) limit 1;
     if not found then return null; end if;
     update public.player_quests a set quit_at=now() where a.player=me and a.quest_id=q.id and a.step=0
       and a.quit_at is null and a.offered_at<today;
     insert into public.player_quests(player,quest_id,cue) values(me,q.id,quest_open.cue)
-      on conflict(player,quest_id) where done_at is null and quit_at is null do update set cue=excluded.cue returning * into p;
+      on conflict(player,quest_id) where done_at is null and quit_at is null do update set cue=player_quests.cue returning * into p;
   else
     select * into strict q from public.content_quests where id=p.quest_id;
   end if;
@@ -303,28 +309,33 @@ begin
     when 'mine_runs' then me:=new.player; event:='mine'; amount:=new.floor;
     when 'profiles' then me:=new.id; event:='visit'; place:=new.map;
   end case;
-  for p in select * from public.player_quests where player=me and step>0 and done_at is null and quit_at is null for update loop
-    previous:=p.counts; i:=0;
-    for g in select jsonb_array_elements(goals) from public.content_quest_steps where quest_id=p.quest_id and seq=p.step loop
-      n:=coalesce((p.counts->>i::text)::int,0);
-      if event='run' and region=g->>'region' then
-        if g->>'kind'='hunt' and won then
-          n:=n+(select count(*) from jsonb_array_elements_text(node->'foes') f where g->>'foe' is null or g->>'foe'=f);
-        elsif g->>'kind'='run' then
-          if g ? 'floor' then n:=greatest(n,(node->>'floor')::int);
-          elsif won and node->>'kind'='boss' then n:=1; end if;
+  if not exists(select from public.player_quests where player=me and step>0 and done_at is null and quit_at is null) then return new; end if;
+  begin
+    for p in select * from public.player_quests where player=me and step>0 and done_at is null and quit_at is null for update loop
+      previous:=p.counts; i:=0;
+      for g in select jsonb_array_elements(goals) from public.content_quest_steps where quest_id=p.quest_id and seq=p.step loop
+        n:=coalesce((p.counts->>i::text)::int,0);
+        if event='run' and region=g->>'region' then
+          if g->>'kind'='hunt' and won then
+            n:=n+(select count(*) from jsonb_array_elements_text(node->'foes') f where g->>'foe' is null or g->>'foe'=f);
+          elsif g->>'kind'='run' then
+            if g ? 'floor' then n:=greatest(n,(node->>'floor')::int);
+            elsif won and node->>'kind'='boss' then n:=1; end if;
+          end if;
+        elsif event='visit' and g->>'kind'='visit' and g->>'map'=place then n:=1;
+        elsif g->>'kind'='work' and event=coalesce(g->>'what',g->>'id') then
+          n:=case when event='mine' then greatest(n,amount) else n+amount end;
         end if;
-      elsif event='visit' and g->>'kind'='visit' and g->>'map'=place then n:=1;
-      elsif g->>'kind'='work' and event=coalesce(g->>'what',g->>'id') then
-        n:=case when event='mine' then greatest(n,amount) else n+amount end;
+        if n>0 then p.counts:=p.counts||jsonb_build_object(i::text,least(n,coalesce((g->>'count')::int,(g->>'floor')::int,1))); end if;
+        i:=i+1;
+      end loop;
+      if previous<>p.counts then
+        update public.player_quests set counts=p.counts where player=me and quest_id=p.quest_id and offered_at=p.offered_at;
       end if;
-      if n>0 then p.counts:=p.counts||jsonb_build_object(i::text,least(n,coalesce((g->>'count')::int,(g->>'floor')::int,1))); end if;
-      i:=i+1;
     end loop;
-    if previous<>p.counts then
-      update public.player_quests set counts=p.counts where player=me and quest_id=p.quest_id and offered_at=p.offered_at;
-    end if;
-  end loop;
+  exception when others then
+    raise warning 'quest_progress: % (%)',tg_table_name,sqlstate;
+  end;
   return new;
 end;
 $$;

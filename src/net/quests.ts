@@ -36,6 +36,10 @@ export interface QuestScene extends HeartScene {
 class Quests {
   book: Book | null = null;
   private listeners = new Set<() => void>();
+  private started?: Promise<void>;
+  start() {
+    return this.started ??= this.load();
+  }
   private version = 0;
   private timer = 0;
   private dayTimer = 0;
@@ -43,6 +47,7 @@ class Quests {
     this.listeners.add(fn);
   }
   async load() {
+    clearTimeout(this.timer);
     const version = ++this.version;
     const { data, error } = await supabase.rpc('quest_book');
     if (version !== this.version || error) return;
@@ -61,9 +66,11 @@ class Quests {
     const { data } = await supabase.rpc('quest_open', { npc, cue });
     return data;
   }
+  failed?: () => void;
   apply?: (changes: Array<{ kind: string; item: string; left: number; left_stack?: number; label?: string; gain?: number }>) => void;
   async next(scene: QuestScene, picks: Record<string,string>) {
     const { data } = await supabase.rpc('quest_next', { quest: scene.quest, picks: { ...picks, _ticket: scene.ticket } });
+    if (!data) this.failed?.();
     if (data?.changes) this.apply?.(data.changes);
     await this.load();
     return data;
