@@ -19,7 +19,7 @@ export function coaster(material: ShaderMaterial, night: boolean) {
     for(const x of [-.43,.43]){
       along(x,0,.115,red);
       along(x,.06,.042,0xffbc80);
-      if (night && !(i%3)) m.add('ball',0xffde79,at(x*1.28,0),.085,.085,.085,undefined,true);
+      if (night && !(i%2)) m.add('ball',0xffde79,at(x*1.28,0),.115,.115,.115,undefined,true);
     }
     m.add('box',i%4 ? 0x843334 : 0xa5442c,at(0,-.105),1.19,.13,.145,q);
     along(0,-.23,.18,iron);
@@ -71,8 +71,10 @@ function car(material:ShaderMaterial) {
   const m=new Model(material);
   const horizontal=new Quaternion().setFromAxisAngle(new V(0,0,1),Math.PI/2);
   for(const [y,c,w] of [[-.68,red,1.29],[-.51,cream,1.3],[-.48,gold,1.32],[-.447,red,1.25]]) {
-    m.add('post',c,new V(0,y,-.79),w,y===-.68?.32:.037,.51);
+    m.add('post',c,new V(0,y,-.79),w,y===-.68?.32:.037,.51,undefined,false,'wood');
   }
+  m.box(0xe88a59,0,-.423,-.96,.72,.008,.018);
+  m.box(gold,0,-.422,-.668,1,.009,.035);
   for(const x of [-.51,.51]){
     m.box(red,x,-.72,-.18,.16,.51,1.2);
     m.box(cream,x,-.49,-.18,.17,.055,1.2);
@@ -84,7 +86,7 @@ function car(material:ShaderMaterial) {
   m.add('post',iron,new V(0,-.275,-.52),.056,.78,.056,horizontal);
   for(const x of [-.36,.36]) m.add('post',gold,new V(x,-.275,-.52),.07,.073,.07,horizontal);
   const body=m.group();
-  body.position.set(0,-.165,.022);
+  body.position.set(0,-.176,.022);
   return body;
 }
 

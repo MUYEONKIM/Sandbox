@@ -27,9 +27,15 @@ function ground(night:boolean) {
   tiles(0,0,102.4,102.4,.8,stone);
   for(const [x,z,r] of [[16,15,13],[27,45,12],[6,78,15],[80,54,12],[78,81,16],[12,39,7]]){
     disc('#b8a688',x,z,r+.38);disc('#f5dec0',x,z,r+.28);disc('#749655',x,z,r);
-    for(let i=0;i<r*r*14;i++){
+    for(let i=0;i<r*r*3;i++){
       const a=rand()*tau,d=rand()*r;
-      rect(rand()<.4&&SNOW?'#e4eddf':'#9bb760',x+d*Math.cos(a),z+d*Math.sin(a),.32,.19);
+      const u=x+d*Math.cos(a),v=z+d*Math.sin(a);
+      if(!SNOW || rand()>.36) { disc('#99b763',u,v,.09); continue; }
+      for(let j=0;j<7;j++){
+        const off=rand()*.69,p=rand()*.35;
+        disc('#bfd3dc',u+off,v+p+.05,.14);
+        disc('#f3f3de',u+off,v+p,.14);
+      }
     }
   }
   for(const [x,z,r] of [[50,39,13],[79,20,17]]){
@@ -130,11 +136,17 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
     if(i%3===0)place(5,x-1,z,2.7,.93);
   }
   for(let i=0;i<32;i++){
-    place(6+i%3,47+rand()*6,i,1.66,.91,true);
+    place(6+i%3,46.5+rand()*7,Math.floor(i/3)*3+rand()*1.8,1.66,.91,true);
     place(4,i%2?45:55,52+i,1.14,1.65);
     place(5,i%2?45:55,52+i,3,1);
-    place(6+i%3,33+rand()*3,29+rand()*30,1.66,.91);
+    const a=Math.floor(i/3)*tau/11+rand()*.1;
+    const radius=14.4+rand()*1.6;
+    place(6+i%3,50+Math.cos(a)*radius,39+Math.sin(a)*radius,1.66,.91);
     if(i%4===0)place(9,34,29+i,2.25,1.6);
+  }
+  for(let i=0;i<525;i++){
+    const a=i*tau/525,d=61+rand()*18;
+    place(i%4,49+Math.cos(a)*d,48+Math.sin(a)*d,4+rand()*6);
   }
   const base=new Mesh(new PlaneGeometry(102.4,102.4),surface(floor));
   base.rotation.x=-Math.PI/2;

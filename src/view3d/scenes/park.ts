@@ -2,7 +2,7 @@ import { scenery } from './scenery';
 import { Vector3 as V, type ShaderMaterial } from 'three';
 import { SNOW } from '../../game/season';
 import type { Kit } from '../viewer';
-import { Model, cream, gold, red, iron, teal, seed, tau } from '../kit/model';
+import { Model, cream, gold, red, iron, seed, tau } from '../kit/model';
 
 export function park(kit: Kit, material: ShaderMaterial) {
   const m = new Model(material), rand = seed(300);
@@ -16,15 +16,29 @@ export function park(kit: Kit, material: ShaderMaterial) {
       for (let j=0;j<6;j++) m.ball(0xe4eaff,x,15+rand()*100,z+rand()*15,.1+rand()*.25,true);
     }
   }
-  m.box(SNOW?0xcbd4bb:0x83b265,45,-.3,45,300,.55,300);
+  m.box(SNOW?0xb0c7b7:0x83b265,45,-.3,45,300,.55,300);
+  for(let i=0;i<65;i++){
+    const a=i*tau/65,x=50+94*Math.cos(a),z=50+94*Math.sin(a);
+    m.add('ball',SNOW?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);
+  }
+  for(const side of [-1,1]) {
+    m.box(0xc1a889,50+side*55,0,50,2,.05,124);
+    m.box(0xc1a889,50,0,50+side*55,124,.05,2);
+  }
   const art=scenery(kit,material);
   function tower(x:number,z:number,r:number,h:number) {
     m.post(cream,x,h/2,z,r,h);
     for(const y of [.45,h*.65,h-.5,h]) m.post(y===h?gold:0xb96c44,x,y,z,r*1.1,.24);
-    m.post(teal,x,h+r*.79,z,r*1.28,r*1.58,true);
-    m.post(gold,x,h+r*1.6,z,.11,1.5);
-    lamp(x,h+r*1.6+.8,z,.4);
-    m.box(red,x+.52,h+r*1.6+.35,z,1,.5,.08);
+    const roofHeight=r*1.17;
+    m.post(0x185461,x,h+roofHeight*.5,z,r*1.28,roofHeight,true);
+    for(let j=0;j<8;j++){
+      const a=tau*j/8;
+      m.beam(gold,new V(x+r*.644*Math.sin(a),h,z+r*.644*Math.cos(a)),new V(x,h+roofHeight,z),.046);
+    }
+    m.post(gold,x,h+roofHeight,z,.31,.33);
+    m.post(gold,x,h+roofHeight,z,.11,1.5);
+    lamp(x,h+roofHeight+.8,z,.4);
+    m.box(red,x+.52,h+roofHeight+.35,z,1,.5,.08);
     for(let y=1;y<h-1;y+=1.15) m.post(0xd9ad84,x,y,z,r*1.012,.054);
     for(let j=0;j<8;j++){
       const a=(j+.5)*tau/8, u=x+Math.sin(a)*r*.47, v=z+Math.cos(a)*r*.47;
@@ -35,17 +49,46 @@ export function park(kit: Kit, material: ShaderMaterial) {
   }
   m.post(0xb99479,50,.5,39,18,1);
   m.box(cream,50,4,39,11,7,9);
-  tower(50,39,5,15);
+  m.box(0x234955,50,7.92,39,11.3,1.1,9.25);
+  m.box(gold,50,7.43,39,11.5,.18,9.4);
+  for(let j=0;j<10;j++) {
+    m.box(cream,44.44,7.15,35+j*.86,.42,.62,.52);
+    m.box(cream,46+j*.86,7.15,43.5,.52,.62,.42);
+  }
+  tower(50,39,4,12);
   tower(44,86,3,7);tower(56,86,3,7);
-  for(const x of [45,55]) for (const z of [35,43]) tower(x,z,3.2,10);
-  for(const z of [37,41]) tower(43,z,2.1,7);
+  for(const x of [45,55]) for (const z of [35,43]) tower(x,z,3,8);
+  for(const z of [37,41]) tower(43,z,1.62,6);
   m.box(iron,42.85,2.8,39,.4,4,2.2);
   m.box(red,39,1,39,8,.35,3);
+  for(const z of [35.35,42.65]){
+    m.box(gold,43.33,4.6,z,.16,3.95,1.13);
+    m.box(red,43.21,4.6,z,.13,3.78,1.01);
+    m.box(gold,43.1,5,z,.09,.87,.14);
+    m.box(cream,43.08,5,z,.09,.14,.64);
+  }
+  m.box(cream,13,4,81,12,8,9);
+  m.box(0x382e43,13,8.75,81,12.7,1.65,9.4);
+  for(const x of [8,18]) for(const z of [77,85]){
+    m.post(0xaf624a,x,5,z,2.2,10);
+    m.post(0x572f3c,x,11.7,z,3,3.6,true);
+    lamp(x,13.6,z,.35);
+  }
+  for(let j=0;j<7;j++) for(const y of [2,5.6])m.box(bulb,8+j*1.6,y,76.4,.76,1.65,.17,0,glow);
+  for(const [w,y] of [[6,.5],[3.4,1.4],[1.85,2.35]]){
+    m.post(cream,50,y,91,w,.45);
+    m.post(0x46bec4,50,y+.25,91,w*.92,.12);
+    m.post(gold,50,y+.53,91,.5,.95);
+  }
+  lamp(50,3.34,91,.5);
   for(const side of [-1,1]){
     for(let i=0;i<4;i++){
       const x=50+side*9,z=56+i*8;
       m.box(cream,x,2,z,5,4,6.6);
-      m.post(i%2 ? red:teal,x,5,z,8,2.6,true);
+      for(let j=0;j<5;j++) m.box(i%2?red:0x28525c,x,4+j*.35,z,6-j*.82,.39,7.3-j*.26);
+      m.box(gold,x,5.83,z,1.65,.19,6.5);
+      m.box(cream,x,3.92,z,6.15,.25,7.39);
+      for(const t of [-2.83,2.83]) m.post(gold,x,5.92,z+t,.15,.61);
       if(glow)m.box(0xffde92,x-side*3.5,2.47,z,.12,.12,7,0,true);
       m.box(red,x-side*2.6,2.5,z,1.7,.25,7);
       for(let j=-3;j<=3;j++){
@@ -90,6 +133,11 @@ export function park(kit: Kit, material: ShaderMaterial) {
   m.post(red,0,3,0,3,6);
   for(const y of [.4,3.3,6.2]) m.post(gold,0,y,0,11,.3);
   m.post(red,0,7.6,0,12,2.7,true);
+  lamp(0,9.17,0,.58);
+  for (const y of [1,3.93,6.34]) for(let j=0;j<32;j++){
+    const a=tau*j/32,b=tau*(j+1)/32;
+    m.beam(gold,new V(5.25*Math.sin(a),y,5.25*Math.cos(a)),new V(5.25*Math.sin(b),y,5.25*Math.cos(b)),.115,glow);
+  }
   for(let i=0;i<24;i++){
     const a=tau*i/24,x=4.7*Math.sin(a),z=4.7*Math.cos(a);
     m.post(gold,x,3.25,z,.1,6);
