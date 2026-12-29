@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 export interface Visit {
   seen: number[];
   allowed: number[];
-  events: [string, string][];
+  events: [string, string, string?][];
   day: string;
   visitor: string;
   name: string;

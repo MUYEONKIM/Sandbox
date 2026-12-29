@@ -36,6 +36,7 @@ interface Host {
 
 const near = (a: Tile,b: Tile) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) <= 1;
 const at = (a: Tile,b: Tile) => a.x === b.x && a.y === b.y;
+const KINDS = ['새벽','밤','입장','봄','여름','가을','겨울','둘이서','두 번째 사건'];
 const center = (a: Tile) => gridToWorld(a.x + .5, a.y + .5);
 
 export class EventRoom {
@@ -511,7 +512,17 @@ export class EventRoom {
     return this.actions.find(a => at(a.stand,me)) ?? this.actions.find(a => near(me,a));
   }
 
-  hint() { return this.beside()?.verb; }
+  hint() {
+    const a = this.beside();
+    const name = a && this.title(a.event);
+    return name ? `${a.verb} · ${name}` : a?.verb;
+  }
+
+  /** 도감 이름, 없으면 첫째 칸. 때와 갈래를 뜻하는 말은 이름이 아니다 */
+  private title(event: number) {
+    const [kind, , name] = this.visit?.events[event] ?? [];
+    return (name ?? (kind && !KINDS.includes(kind) ? kind : '')).replace(/^✎ /,'');
+  }
 
   key() {
     const a = this.beside();

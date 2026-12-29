@@ -59,9 +59,10 @@ class Heap {
  * 남은 거리(대각선 √2) 어림으로 가까운 칸부터 본다(A*, 2026-12-11: 주민·행인이 많아져 길 찾기 한 번이 길게는 6ms였다). 찾는 길의 값은 그대로다.
  * to에 갈 수 없으면 갈 수 있는 칸 중 to에 가장 가까운 칸까지 간다.
  * avoid가 있으면 그 칸은 밟지 않는다(작업장 몬스터: 쉼터). extra가 있으면 그 칸을 밟는 데 그만큼 더 친다(주민·행인: 건물 뒤 가려지는 칸).
+ * hop이면 한 단 턱도 넘는다(사람만, World.canWalk). 넘는 걸음은 두 걸음 값이라 계단이 곁에 있으면 계단으로 간다.
  */
-export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean, extra?: (x: number, y: number) => number): Tile[] {
-  const steps = pathSteps(world, from, to, avoid, extra);
+export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean, extra?: (x: number, y: number) => number, hop = false): Tile[] {
+  const steps = pathSteps(world, from, to, avoid, extra, hop);
   for (;;) {
     const { done, value } = steps.next();
     if (done) return value;
@@ -72,7 +73,7 @@ export function findPath(world: World, from: Tile, to: Tile, avoid?: (x: number,
 const SLICE = 24;
 
 /** findPath와 같은 길을 조금씩 찾는다: SLICE칸마다 한 번 쉰다(도시 맵의 긴 길은 휴대폰에서 한 번에 수십 ms가 걸려 여러 프레임에 나눈다, npcWalker.ts). */
-export function* pathSteps(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean, extra?: (x: number, y: number) => number): Generator<undefined, Tile[], void> {
+export function* pathSteps(world: World, from: Tile, to: Tile, avoid?: (x: number, y: number) => boolean, extra?: (x: number, y: number) => number, hop = false): Generator<undefined, Tile[], void> {
   const { size } = world.map;
   const key = (x: number, y: number) => x + y * size;
   const cost = new Float64Array(size * size).fill(Infinity);
@@ -112,10 +113,11 @@ export function* pathSteps(world: World, from: Tile, to: Tile, avoid?: (x: numbe
       const nx = x + dx;
       const ny = y + dy;
       const next = key(nx, ny);
-      if (!world.canStep({ x, y }, dx, dy)) continue;
+      const level = world.canStep({ x, y }, dx, dy);
+      if (!level && !(hop && world.canHop({ x, y }, dx, dy))) continue;
       if (next !== goal && world.crossingAt(nx, ny)) continue;
       if (avoid?.(nx, ny)) continue;
-      const total = spent + Math.hypot(dx, dy) + (extra ? extra(nx, ny) : 0);
+      const total = spent + (level ? Math.hypot(dx, dy) : 2) + (extra ? extra(nx, ny) : 0);
       if (total >= cost[next]) continue;
       cost[next] = total;
       came[next] = here;
