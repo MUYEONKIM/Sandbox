@@ -20,8 +20,6 @@ import { CITYHOMES } from './hills/cityhomes';
 import { CITYTOWER } from './hills/citytower';
 import { CITYDOWN } from './hills/citydown';
 import { CITYRIVER } from './hills/cityriver';
-import { RIVERDOCK } from './hills/riverdock';
-import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
 import { FAIRGATE } from './hills/fairgate';
@@ -414,9 +412,7 @@ export const HILL_MAPS = {
   // 땅과 나무가 철마다 바뀌지 않는다: 가을 나무와 옅은 첫눈이 늘 같다.
   citydown: CITYDOWN,
   // 강변의 작은 맵 셋(2026-12-25): 산책로, 선착장, 다리 밑
-  cityriver: withFieldPlants(CITYRIVER),
-  riverdock: withFieldPlants(RIVERDOCK),
-  riverbridge: withFieldPlants(RIVERBRIDGE),
+  cityriver: CITYRIVER,
   // 시장 골목의 작은 맵 둘(2026-12-25): 골목, 안뜰
   citymarket: withFieldPlants(CITYMARKET),
   marketyard: withFieldPlants(MARKETYARD),
@@ -457,7 +453,7 @@ export type HillMapId = keyof typeof HILL_MAPS;
 export const HILL_MAP_IDS = Object.keys(HILL_MAPS) as HillMapId[];
 
 /** 바닥 그림이 아주 큰 맵: 바닥은 지금과 바로 앞 방향 두 장만 남기고, 들어가기 전에 그림을 나눠 올리며, 굽는 묶음을 짧게 끊는다. */
-export const WIDE_MAPS: ReadonlySet<string> = new Set(['fairgate', 'citydown']);
+export const WIDE_MAPS: ReadonlySet<string> = new Set(['fairgate', 'citydown', 'cityriver']);
 
 export function isHillMap(id: string): id is HillMapId {
   return Object.hasOwn(HILL_MAPS, id);
@@ -487,7 +483,7 @@ export const capOff = (sprite: SpriteName): SpriteName | null => (sprite.startsW
  */
 export function hillSprites(id: HillMapId): SpriteName[] {
   const { deepSnow, trees, tall = [], props = [], run, outland, buildings = [], stops = [], rides = [], cables = [] } = hillMap(id);
-  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name), ...(outland.town ? TOWN_SPRITES : [])] : [];
+  const beyond = outland ? [...[...outland.woods, ...(outland.autumnWoods ?? [])].map(([name]) => name), ...outland.brush, ...(outland.night?.trees ?? []).map(([name]) => name), ...(outland.town || outland.townSouth ? TOWN_SPRITES : [])] : [];
   // 건물, 정류장 표지판, 탈것은 land/·ruin/·city/ 그림과 시작마을 집·빌라 그림일 때만 여기서 읽는다(다른 이름은 처음에 읽어 둔 그림).
   const city = [...buildings.map((b) => b.sprite), ...stops.map((s) => s.sprite ?? STOP_SPRITE), ...rides.flatMap((r) => [r.sprite, r.car, ...[r.carBack, r.rim, r.rimBack].filter((name): name is SpriteName => name !== undefined)]), ...cables.flatMap((c) => (c.car ? [c.car] : []))];
   if (hillMap(id).fair) city.push(...PARK_ART);

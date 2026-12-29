@@ -5,7 +5,7 @@ import type { RoomDef } from '../cityRooms';
 const ROOM_AT = 15;
 
 /**
- * 강변의 건물 안(2026-12-25, hills/riverdock.ts의 매표소와 hills/cityriver.ts의 강변 카페). 자리는 모두 제가 정한 것.
+ * 강변의 건물 안(2026-12-25, hills/cityriver.ts의 매표소와 유리 온실 카페). 자리는 모두 제가 정한 것.
  * 구역마다 바닥이 다르고(zones) 벽에는 창, 깃발 줄, 구명환, 지도, 키를 칠했다(walls). 문은 앞 오른쪽 변이다.
  *
  * 매표소(14 × 12, 문 y 6): 뒤 오른쪽 벽 앞에 매표 창구(직원 자리 x 9, y 0)와 시간표 판, 강 지도, 구명환 걸이.
@@ -18,8 +18,8 @@ export const RIVER_ROOMS = {
     name: '매표소',
     size: [14, 12],
     look: 'station_high',
-    out: { at: 6, to: 'riverdock', art: 'wood' },
-    boards: [{ x: 12, y: 2, name: '유람선', map: 'riverdock', ride: 'river-boat' }],
+    out: { at: 6, to: 'cityriver', art: 'wood' },
+    boards: [{ x: 12, y: 2, name: '유람선', map: 'cityriver', ride: 'river-boat' }],
     zones: [
       [6, 0, 13, 1, 'walnut'],
       [3, 3, 8, 6, 'compass'],

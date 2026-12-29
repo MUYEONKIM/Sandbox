@@ -18,9 +18,8 @@ import { HOMEVILLA } from './hills/homevilla';
 import { CITYARTS } from './hills/cityarts';
 import { ARTSWAY } from './hills/artsway';
 import { ARTS_ROOMS } from './rooms/arts';
+import type { HillMap } from './hillMaps';
 import { CITYRIVER } from './hills/cityriver';
-import { RIVERDOCK } from './hills/riverdock';
-import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
 import { BIG_TOWN_ROOMS } from './rooms/down';
@@ -200,6 +199,24 @@ function townBenches(props: readonly { sprite: string; x: number; y: number }[])
   );
 }
 
+/** 강변: 네 방향 벤치, 모닥불 둘레 통나무(한 칸에 한 사람, 불을 본다), 돗자리 */
+function riverSitting(map: HillMap): PropSeat[] {
+  const props = map.props ?? [];
+  const facing = { 'city/dt-bench': 'SW', 'city/dt-seat': 'NE', 'city/dt-bench-x': 'SE', 'city/dt-seat-x': 'NW' } as const;
+  const fire = props.find(({ sprite }) => sprite === 'campfire/pit2') ?? { x: 0, y: 0 };
+  return [
+    ...props.flatMap(({ sprite, x, y, w, d }) => {
+      const bench = facing[sprite as keyof typeof facing];
+      if (bench) return seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 11, bench]]).map((seat) => ({ ...seat, turns: true, over: [{ x, y }] }));
+      if (!sprite.startsWith('city/rg-log')) return [];
+      const log = w > d ? (y < fire.y ? 'SW' : 'NE') : x < fire.x ? 'SE' : 'NW';
+      const cells = Array.from({ length: Math.max(w, d) }, (_, i) => (w > d ? { x: x + i, y } : { x, y: y + i }));
+      return cells.flatMap((c) => seatsOf(c.x, c.y, 1, 1, [[0, 0, 0, 0, 7, log]]).map((seat) => ({ ...seat, turns: true, over: cells })));
+    }),
+    ...map.trees.filter(({ sprite }) => sprite === 'city/pk-mat').flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 1, 'SW']]).map((seat) => ({ ...seat, turns: true, over: [{ x, y }] }))),
+  ];
+}
+
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   ...schoolSeats(),
   // 연못가의 소풍 자리
@@ -228,13 +245,11 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   // 빌라 로비와 2층 복도의 소파·의자·벤치(2026-12-25, villaRooms.ts)
   villa1: furnitureSeats(villaFurniture('villa1'), [15, 15, 24, 24], [{ x: 21, y: 24 }, { x: 22, y: 24 }]),
   villa2: furnitureSeats(villaFurniture('villa2'), [3, 20, 35, 23]),
-  // 강변(2026-12-25): 세 맵의 나무 벤치, 매표소와 카페의 의자
-  cityriver: benchSeats(CITYRIVER.pieces ?? []),
-  riverdock: benchSeats(RIVERDOCK.pieces ?? []),
-  riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
   // 큰 번화가의 새 방 넷(2026-12-30): 가구 이름에서 뽑고, 옥상은 거리와 같은 벤치 둘을 더한다
   ...Object.fromEntries(Object.entries(BIG_TOWN_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
   down_roof: townBenches(BIG_TOWN_ROOMS.down_roof.props.map(([sprite, x, y]) => ({ sprite, x: x + 15, y: y + 15 }))),
+  // 강변(2026-12-30): 물가와 다리 위의 벤치, 야영장의 통나무, 잔디밭의 돗자리
+  cityriver: riverSitting(CITYRIVER),
   // 번화가의 벤치 두 가지: dt-bench는 +y를, dt-seat는 −y(무대)를 본다. 한 칸에 한 사람
   citydown: townBenches(CITYDOWN.props ?? []),
   fairgate: benchSeats(FAIRGATE.pieces ?? []),

@@ -5,7 +5,7 @@ import { hash2 } from '../art/pixels';
 import type { StormWall } from './cliffWall';
 import { exitCells, type HillMap } from './hillMaps';
 import type { Rift } from './rifts';
-import { townFloor } from './townEdge';
+import { townFloor, type TownSouth } from './townEdge';
 import { Hill, TERRACE } from './terrain';
 
 /**
@@ -197,6 +197,8 @@ export interface Outland {
   rifts?: readonly Rift[];
   /** 맵 밖이 숲이 아니라 줄집이 늘어선 도시다(townEdge.ts). 맵 끝과 같은 높이로 고르고, woods와 brush는 쓰지 않는다. */
   town?: true;
+  /** flat과 함께 쓴다. 남쪽 울타리 밖만 줄집이 늘어선 시내이고 나머지는 보통의 바깥 땅이다(2026-12-30 강변). */
+  townSouth?: TownSouth;
   /** 밤에 먼 건물(art/farWindows.ts에 창 자리를 적은 그림)의 창 몇에 불을 켠다(game/outlandLayer.ts) */
   lit?: true;
 }
@@ -262,6 +264,8 @@ export class OutlandPlan {
   readonly dry: Uint8Array;
   /** 도시(town)의 바닥 종류(art/downLook.ts DOWN) */
   readonly floor: Uint8Array;
+  /** 남쪽 울타리 밖만 시내인 맵(Outland.townSouth) */
+  south?: TownSouth;
 
   constructor(
     readonly hill: Hill,
@@ -417,6 +421,7 @@ export function outlandBrim(data: HillMap, hill: Hill): ((x: number, y: number) 
 export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (name: SpriteName) => number): Generator<void, OutlandPlan, void> {
   const { size } = hill;
   const plan = new OutlandPlan(hill, size);
+  plan.south = out.townSouth;
   const { span, land, away, levels } = plan;
   const [x0, y0, x1, y1] = hill.bounds;
   // flat: 칸마다 가장 가까운 맵 칸들의 가장 낮은 단(맵에서 한 칸씩 바깥으로 번짐)
@@ -591,6 +596,11 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const x = i - OUT_PAD;
       const y = j - OUT_PAD;
       const d = away[k];
+      if (out.townSouth && y >= out.townSouth.at) {
+        levels[k] = base ? base[k] : 0;
+        plan.floor[k] = townFloor(x, y, size, out.townSouth);
+        continue;
+      }
       beyond.north = clamp01((y0 + 5 - y) / 22);
       beyond.south = clamp01((y - y1 + 5) / 22);
       beyond.west = clamp01((x0 + 5 - x) / 22);
@@ -740,6 +750,8 @@ export function* planOutland(data: HillMap, hill: Hill, out: Outland, tallOf: (n
       const x = i - OUT_PAD;
       const y = j - OUT_PAD;
       const d = away[k];
+      // 시내의 집은 숲보다 나중에 그리므로, 시내와 가까운 자리에는 나무를 세우지 않는다.
+      if (out.townSouth && y >= out.townSouth.at - 6) continue;
       const rd = mid(plan.road, k, j);
       const vr = mid(plan.river, k, j);
       if (rd < (out.thicket ? 2.5 : out.flat ? 3.9 : 2.1) || vr < 1 || wet[k]) continue;

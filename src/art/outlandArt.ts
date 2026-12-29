@@ -1431,7 +1431,7 @@ export const outlandTownLit = (canvas: HTMLCanvasElement) => townLitOf.get(canva
 function* townSteps(kit: Kit, plan: OutlandPlan, r: number, left: number, top: number, things: readonly StillThing[]): Generator<void, TownLit, void> {
   const { dst, W, H } = kit;
   const { size } = plan;
-  const views = townThings(size, OUT_PAD - 2).map((thing: TownThing) => {
+  const views = townThings(size, OUT_PAD - 2, plan.south).map((thing: TownThing) => {
     const a = turnPoint(thing.x, thing.y, r, size);
     const b = turnPoint(thing.x + thing.w, thing.y + thing.d, r, size);
     const [vx, vy, w, d] = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
@@ -1785,7 +1785,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
           // 0단 칸 뒤의 넓은 물은 같은 높이라 누르지 않는다.
           const flat = view.floorTop(c) <= 0;
           // 맵의 물이 같은 높이의 바깥 강으로 이어지는 자리도 마찬가지다.
-          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || ((out.thicket || out.dirtRoad || out.town) && levels[n] === c.level);
+          const same = (n: number) => flat && (plan.wet[n] || (out.bank && c.water && levels[n] === 0)) || ((out.thicket || out.dirtRoad || out.town || out.townSouth) && levels[n] === c.level);
           lip(px, py, view.floorTop(c), l >= 0 && !land[l] && !same(l), b >= 0 && !land[b] && !same(b));
           // 맵의 물 윗면은 4픽셀 낮아 뒤쪽 네 줄이 빈다. 이어지는 바깥 강의 물빛으로 채운다.
           if (out.bank && c.water && flat) {
@@ -1804,7 +1804,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
       const level = levels[k];
       const Y0 = py - level * TERRACE;
       const d = away[k];
-      setHaze(hazeAt(d));
+      setHaze(plan.floor[k] && out.townSouth ? townHaze(d) : hazeAt(d));
       if (plan.wet[k]) {
         if (Y0 < H && Y0 + TILE_H + WATER_DROP > 0) {
           cell.px = px;
@@ -1826,7 +1826,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
         const b = cellAt(vx, vy - 1);
         const heightOf = (n: number) => {
           if (n < 0 || !land[n]) return n < 0 ? level : levels[n];
-          return out.thicket || out.dirtRoad ? hill.levelAt((n % span) - OUT_PAD, Math.floor(n / span) - OUT_PAD) : 0;
+          return out.thicket || out.dirtRoad || out.townSouth ? hill.levelAt((n % span) - OUT_PAD, Math.floor(n / span) - OUT_PAD) : 0;
         };
         const riseA = heightOf(a) - level;
         const riseB = heightOf(b) - level;
@@ -1992,7 +1992,7 @@ export function* paintOutlandSteps(data: HillMap, out: Outland, view: HillView, 
     }
   }
 
-  const townLit = out.town ? yield* townSteps(kit, plan, r, left, top, things) : null;
+  const townLit = out.town || out.townSouth ? yield* townSteps(kit, plan, r, left, top, things) : null;
 
   // 창마다 그대로 남았는지 보고, 남은 창만으로 되는 모습을 고른다(섞은 모습이 먼저, 안 되면 창 하나).
   const lit: FarLit[] = [];
