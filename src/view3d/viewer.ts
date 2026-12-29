@@ -104,7 +104,13 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
       const phase = kit.start === undefined ? Math.min(1, elapsed / kit.ms) : ((kit.start + elapsed) % kit.ms) / kit.ms;
       world!.update(phase, dt);
       renderer!.render(scene, camera);
-      if (fresh) { fresh = false; options.ready?.(); }
+      if (fresh) {
+        // 첫 장을 그린 뒤에 게임 화면을 덮는다. 먼저 덮으면 장면을 짓는 동안 까맣게 빈다.
+        fresh = false;
+        canvas.style.visibility = '';
+        options.cover?.(true);
+        options.ready?.();
+      }
       if (++count >= 45 && !options.dots) {
         const avg = (now - sample) / count;
         const next = Math.max(.5, Math.min(1, scale + (avg > 18 ? -.12 : avg < 17 ? .04 : 0)));
@@ -118,9 +124,11 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   function show() {
     cancelAnimationFrame(raf);
     canvas.hidden = outside;
-    if (outside) world?.pause?.();
     toggle.textContent = outside ? '안에서 보기' : '밖에서 보기';
-    if (!outside) {
+    if (outside) {
+      world?.pause?.();
+      options.cover?.(false);
+    } else {
       try {
         if (!renderer) {
           if (!canvas.getContext('webgl2', { alpha: false })) return fail();
@@ -131,10 +139,11 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
         resize();
         sample = last = performance.now();
         count = 0;
+        fresh = true;
+        canvas.style.visibility = 'hidden';
         raf = requestAnimationFrame(frame);
-      } catch { fail(); return; }
+      } catch { fail(); }
     }
-    options.cover?.(!outside);
   }
   const log = options.root.querySelector('.chat-log');
   const chat = document.createElement('div');
@@ -169,7 +178,6 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     Object.assign(options, next);
     Object.assign(kit, next, { yaw: 0, pitch: 0 });
     options.root.append(layer);
-    fresh = true;
     world?.enter?.();
     show();
   }

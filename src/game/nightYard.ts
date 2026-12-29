@@ -125,6 +125,7 @@ export class NightYard {
     for (const plot of this.plots.values()) {
       const { lot, tile, guest } = plot;
       if (guest && guest.turn !== this.turn) {
+        this.view.center(lot);
         guest.destroy();
         plot.guest = guest.leaving || !plot.stone ? undefined : new NightGuest(this.scene, this.view, lot, plot.stone, false);
       }

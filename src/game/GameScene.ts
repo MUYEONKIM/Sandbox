@@ -7638,6 +7638,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 모험 맵(입구 맵 포함)인지. 그 맵에서는 I가 마을 인벤토리 대신 스텟 판과 장비창을 연다. */
+  /** 3D로 타는 화면이 게임을 덮고 있는지 */
+  get rideCovers() {
+    return this.transit.viewing && !this.cameras.main.visible;
+  }
+
+  /** Esc: 3D로 타는 중이면 내린다. 받았으면 true */
+  leaveRideView() {
+    if (!this.transit.viewing) return false;
+    if (this.canAct) this.transit.getOff();
+    return true;
+  }
+
   get inAdventure() {
     return isAdventure(this.mapId);
   }

@@ -297,9 +297,9 @@ export function openRoad(host: RoadHost, book: RoadBook, seen: GrowthView, pick:
       stamp(b.querySelector('.fig')!, 200, UNROLL_MS * 0.6 + i * 50);
       paint(b.querySelector('.nm')!, 220, UNROLL_MS * 0.6 + 100 + i * 50, i % 2 === 1);
     });
-    // 첫 지도: 두루마리가 펴진 뒤에 갈 수 있는 칸을 밝힌다
+    // 두루마리가 펴진 뒤에 한 번씩: 길동무의 단추(쓸 수 있는 첫 지도에서), 갈 수 있는 칸
     window.setTimeout(async () => {
-      if (palGo && !view.path.length) await palGuide(root, palGo, ends.signal);
+      if (palGo && !palGo.disabled) await palGuide(root, palGo, ends.signal);
       if (pick && !guided('road')) void pickGuide(root, 'road', () => map.open, () => busy, ends.signal);
     }, UNROLL_MS + 200);
   });

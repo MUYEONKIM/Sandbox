@@ -5,7 +5,11 @@ import type { scenes } from './scenes';
 
 type Place = keyof typeof scenes;
 
-export const warmPlace = (id: Place) => void import('./index').then(m => m.preloadView3D(id)).catch(() => {});
+const load = (id: Place) => import('./index').then(async m => { await m.preloadView3D(id); return m; });
+export const warmPlace = (id: Place) => void load(id).catch(() => {});
+/** 이만큼(ms) 기다려도 다 받지 못하면 예전 화면으로 간다. 받던 것은 이어서 받아 다음에는 바로 열린다. 개발 서버는 파일이 많아 더 기다린다 */
+const SLOW_MS = import.meta.env.DEV ? 20000 : 4000;
+export const loadSoon = (id: Place) => Promise.race([load(id), new Promise<never>((_, late) => setTimeout(late, SLOW_MS))]);
 
 // 뒤로 가기 기록 한 칸. 되돌리는 신호는 늦게 오므로 그사이 다시 열면 신호를 받은 뒤에 쌓는다
 let shut: (() => void) | undefined, returning = false;
@@ -54,7 +58,7 @@ export function lookAround(id: Place, { cover, seen, closed, flat }: { cover(on:
     closed();
   });
   const unhook = closeOnBack(() => modal.close());
-  void import('./index').then(({ openView3D, daylight }) => {
+  void loadSoon(id).then(({ openView3D, daylight }) => {
     if (!modal.isOpen) return;
     view = openView3D({
       root, id, since: performance.now(), ms: Infinity, ...daylight(), cover,
