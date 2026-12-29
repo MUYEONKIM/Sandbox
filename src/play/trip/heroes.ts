@@ -66,7 +66,7 @@ const GEAR = [
 ] as const;
 
 /** 특성이 하는 일 한 줄 */
-const TRAITS: Record<string, (n: number) => string> = {
+export const TRAITS: Record<string, (n: number) => string> = {
   firstShield: (n) => `첫 차례 ${word('guard', n)}`,
   firstBoost: (n) => `첫 차례 ${word('boost', `+${n}`)}`,
   firstEnergy: (n) => `첫 차례 ${word('energy', `+${n}`)}`,

@@ -268,7 +268,7 @@ export class RunTrip {
 
   /** 화면들은 처음 쓸 때 읽는다 */
   private screens() {
-    return Promise.all([import('../play/trip/road'), import('../play/trip/gift'), import('../play/trip/roadEnd'), import('../play/trip/plain')]).then(([a, b, c, d]) => ({ ...a, ...b, ...c, ...d }));
+    return Promise.all([import('../play/trip/road'), import('../play/trip/gift'), import('../play/trip/roadEnd'), import('../play/trip/plain'), import('../play/trip/growthPage')]).then(([a, b, c, d, e]) => ({ ...a, ...b, ...c, ...d, ...e }));
   }
   private get frame() {
     return { parent: this.host.root(), cover: (on: boolean) => this.host.cover(on), shade: () => this.host.shade() };
@@ -480,7 +480,7 @@ export class RunTrip {
     const prize = this.cell.gaze || CALM.matches ? null : this.cell.prize;
     this.glanceAt = prize ? performance.now() : -Infinity;
     Object.assign(this.aim, prize ?? this.cell.focus);
-    this.hud ??= new PlainHud(host.root(), this.j!.rules);
+    this.hud ??= new PlainHud(host.root(), this.j!.rules, () => void this.growth());
     this.party = '';
     this.show();
     this.enteredAt = performance.now();
@@ -868,6 +868,21 @@ export class RunTrip {
         pick,
         { name: this.landName, quit: () => host.ask('이번 판을 그만둘까요?', '그만두기', () => void this.quit()) },
       );
+    } catch (e) {
+      this.refused(e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** 작은 맵의 [내 성장] */
+  private async growth() {
+    if (this.busy || this.open?.isOpen || this.run?.status !== 'on') return;
+    this.busy = true;
+    this.host.halt();
+    try {
+      const w = await this.screens();
+      if (this.j && this.run?.status === 'on') this.open = w.openGrowth(this.frame, this.j, this.run);
     } catch (e) {
       this.refused(e);
     } finally {

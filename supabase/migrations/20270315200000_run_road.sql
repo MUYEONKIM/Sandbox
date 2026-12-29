@@ -2,7 +2,7 @@
 -- run_next: 줄이 그어진 칸(to)만 준다. 탐험가의 길눈과 장비가 다음 층의 칸을 하나 더 열어 주던 갈래를 없앤다. 하고 있는 판에도 바로 듣고, 이미 줄 없는 칸에 들어간 판은 그 칸의 to로 이어서 간다.
 -- 길눈(explorer_9)은 이름을 그대로 두고 첫 차례의 공격 보정을 준다. 특성의 효과는 판을 셀 때마다 표에서 읽으므로 하고 있는 판에도 든다.
 -- run_view: 두 칸을 더한다. 셈은 바꾸지 않고 읽어 주기만 한다.
---   pow: 사람마다 공격과 체력의 비율 [장비를 넣기 전, 넣은 뒤](백분율). 전투 중에는 싣지 않는다.
+--   pow: 사람마다 공격과 체력의 비율 [장비를 넣기 전, 넣은 뒤](백분율). 체력의 셋째는 비율을 곱하기 전의 표의 값이다. 전투 중에는 싣지 않는다.
 --   end.gear: 끝난 판에서 얻은 장비의 목록.
 create or replace function public.run_next(p public.player_runs)
  returns integer[]
@@ -38,6 +38,6 @@ AS $function$
     || case when p.last#>'{more,gear}' is not null then jsonb_build_object('gear',p.last#>'{more,gear}') else '{}' end
     || case when p.status <> 'on' or p.stage <> 'fight' then jsonb_build_object('pow',
         (select jsonb_object_agg(h.id, jsonb_build_object('atk', jsonb_build_array(least((b.v #>> array[h.id, 'atk'])::integer, (p.pow #>> array[h.id, 'atk'])::integer), (p.pow #>> array[h.id, 'atk'])::integer),
-          'hp', jsonb_build_array(least((b.v #>> array[h.id, 'hp'])::integer, (p.pow #>> array[h.id, 'hp'])::integer), (p.pow #>> array[h.id, 'hp'])::integer)))
+          'hp', jsonb_build_array(least((b.v #>> array[h.id, 'hp'])::integer, (p.pow #>> array[h.id, 'hp'])::integer), (p.pow #>> array[h.id, 'hp'])::integer, (select t.hp from public.content_trip_heroes t where t.id = h.id))))
           from (select case when p.pow ? 'loadout' then public.hero_pow(p.player, (select jsonb_object_agg(l.key, l.value) from jsonb_each(p.pow -> 'loadout') l where l.key = any (p.party))) else p.pow end as v offset 0) b, unnest(array['me'] || p.party) as h (id) where p.pow ? h.id)) else '{}' end;
 $function$;

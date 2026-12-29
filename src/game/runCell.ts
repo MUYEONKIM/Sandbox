@@ -4,6 +4,7 @@ import type { SpotKey } from '../net/plains';
 import type { RunGear, RunView } from '../net/run';
 import { TRIP_ART } from '../play/trip/art';
 import { gearFrame } from '../play/trip/gearArt';
+import { changesOf } from '../play/trip/growth';
 import type { Journey } from '../play/trip/journey';
 import { sound } from '../sound/engine';
 import { RunPanel, type PanelChoice } from '../ui/runPanel';
@@ -464,11 +465,14 @@ export class RunCell {
     if (!lying || this.dead) return;
     this.lying = null;
     sound.play('pickup');
-    this.host.float('me', lying.piece.name, 'heal');
+    const { LABEL, pct } = await import('../play/trip/bag');
+    if (this.dead) return;
+    const { name, slot } = lying.piece;
     await lying.take(() => {
       const { x, y } = this.host.at();
       return { x: x + 0.5, y: y + 0.5 };
     });
+    if (!this.dead) this.host.float('me', LABEL[slot] ? `${name} ${LABEL[slot]} ${pct(lying.piece)}` : name, 'heal');
   }
 
   private get boxId() {
@@ -561,12 +565,28 @@ export class RunCell {
   }
 
   private async rest(at: Cell) {
+    const was = this.run?.hp ?? {};
     const got = await this.ask(() => this.trip.j.rest());
     if (!got || this.dead) return;
     this.fx.blaze(...at);
     sound.play('camp_rest');
     this.trip.show();
-    Object.entries(got.healed ?? {}).forEach(([who, n], i) => n > 0 && window.setTimeout(() => !this.dead && this.host.float(who, `+${n}`, 'heal'), 200 + i * 130));
+    this.healed(Object.keys(got.healed ?? {}), was);
+  }
+
+  /** 사람마다 찬 체력 */
+  private healed(crew: readonly string[], was: RunView['hp']) {
+    this.tell(crew.flatMap((who) => {
+      const [a, b] = [was[who]?.hp, this.run?.hp[who]?.hp];
+      return a !== undefined && b !== undefined && b > a ? [[who, `체력 ${a} → ${b}`] as const] : [];
+    }));
+  }
+
+  /** 바뀐 숫자가 내 머리 위에 사람마다 한 줄씩 뜬다. 셋이 붙어 서면 저마다의 머리 위로는 겹친다 */
+  private tell(lines: Iterable<readonly [who: string, line: string]>, name = '') {
+    const { heroes } = this.trip.j.rules;
+    const all = [name, ...[...lines].map(([who, line]) => (heroes[who] ? `${heroes[who].name} ${line}` : line))].filter(Boolean);
+    if (all.length) this.host.float('me', all.join('\n'), 'heal');
   }
 
   /** 챙겨 온 도시락을 나눠 먹는다(판마다 첫 쉼터에서 한 번). 다른 창이 열려 있으면 닫힌 뒤에 */
@@ -586,12 +606,13 @@ export class RunCell {
   private unpack(at: Cell) {
     const items = this.trip.j.rules.items ?? [];
     this.open(at, '챙기기', items.map(({ id, name }) => ({ id, text: name, icon: id })), async (id) => {
+      const had = this.run?.items[id] ?? 0;
       const got = await this.ask(() => this.trip.j.pack(id));
       if (!got || this.dead) return !!got;
       sound.play('item_drop');
       const prop = this.host.prop(...at);
       if (prop) void this.fx.shake(prop, 2, 260);
-      this.host.float('me', items.find((item) => item.id === id)?.name ?? '', 'heal');
+      this.host.float('me', `${items.find((item) => item.id === id)?.name ?? ''} ${had} → ${this.run?.items[id] ?? had}`, 'heal');
       this.trip.show();
       return true;
     });
@@ -648,14 +669,15 @@ export class RunCell {
     sound.play('nook_in');
     this.host.say(odd.who, odd.say, 12_000);
     this.open(thing.stand, '낯선 곳', [{ id: 'a', text: odd.a }, { id: 'b', text: odd.b }], async (pick) => {
+      const was = this.run!;
       const got = await this.ask(() => this.trip.j.odd(pick as 'a' | 'b'));
       if (!got || this.dead) return !!got;
-      void this.answer(thing, odd.who, pick, got.odd);
+      void this.answer(thing, odd.who, pick, got.odd, was);
       return true;
     });
   }
 
-  private async answer(thing: RunThing, who: string, pick: string, got: Awaited<ReturnType<Journey['odd']>>['odd'] | undefined) {
+  private async answer(thing: RunThing, who: string, pick: string, got: Awaited<ReturnType<Journey['odd']>>['odd'] | undefined, was: RunView) {
     const { host, fx } = this;
     this.timer = window.setTimeout(() => this.trip.next(), ODD_MS);
     if (got?.text) host.say(who, got.text, ODD_MS + 800);
@@ -676,11 +698,15 @@ export class RunCell {
         await fx.bundle(x, y);
         if (this.dead) return;
         sound.play('item_drop');
-        host.float('me', this.trip.j.rules.gifts.find(({ id }) => id === got.gift)?.name ?? '', 'heal');
+        const { rules } = this.trip.j;
+        const gift = rules.gifts.find(({ id }) => id === got.gift);
+        const lines = new Map<string, string>();
+        for (const { who: one = '', word, was: a, now: b } of gift ? changesOf(rules, was, gift) : []) lines.set(one, `${lines.has(one) ? `${lines.get(one)}, ` : ''}${word} ${a} → ${b}`);
+        this.tell(lines, gift?.name);
       }
     } else if (got && got.n > 0) {
       sound.play('trip_heal');
-      ['me', ...(this.run?.party ?? [])].forEach((one) => host.float(one, `+${got.n}`, 'heal'));
+      this.healed(['me', ...(this.run?.party ?? [])], was.hp);
     }
     this.trip.show();
   }

@@ -79,8 +79,8 @@ export interface RunView {
   talked: string[];
   here: RunHere | null;
   fight: { run: TripRunRow } | null;
-  /** 사람마다 공격과 체력의 비율 [장비를 넣기 전, 넣은 뒤](백분율). 전투 중에는 오지 않는다 */
-  pow?: Record<string, { atk: [number, number]; hp: [number, number] }>;
+  /** 사람마다 공격과 체력의 비율 [장비를 넣기 전, 넣은 뒤](백분율). 체력의 셋째는 비율을 곱하기 전의 값이다. 전투 중에는 오지 않는다 */
+  pow?: Record<string, { atk: [number, number]; hp: [number, number, number] }>;
   /** 끝난 판에만. ms는 실제로 한 시간, opened는 이번에 처음 이겨 열린 지역, gear는 이번에 얻은 장비 */
   end: { ms: number; turns: number; wins: number; gains: Record<string, number>; opened: { id: string; name: string } | null; gear?: RunGear[] } | null;
 }

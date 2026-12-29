@@ -1,5 +1,6 @@
 import type { RunKind, RunNode, RunView } from '../../net/run';
 import type { TripBook } from '../../net/trip';
+import { growthButton } from './growthPage';
 import { ink } from './ink';
 import { maskAt, src, tripKit, type TripKit } from './kit';
 import { bend, brush, type Point } from './roadInk';
@@ -57,7 +58,7 @@ export const crewOf = (view: RoadRun) => ['me', ...view.party.filter((id) => id 
 /** 아래 칸: 나와 둘의 얼굴과 체력, 챙긴 것 */
 export function wayFoot(R: TripRun, { face, low, bar, short, giftIcon }: TripKit, view: RoadRun) {
   return `<div class="way-foot">${ink('pool', 0, '', 'spill')}<div class="way-crew">${crewOf(view).map((p) => `<div class="way-one">${face(p.id, low(p) ? 2 : 0)}<span><small>${short(p.id)}<b>${p.hp}</b></small>${bar(p)}</span></div>`).join('')}</div>
-    <div class="way-bag">${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div></div>`;
+    <div class="way-bag">${view.bag.map((g) => `<span title="${R.gift(g).name}">${giftIcon(g)}</span>`).join('')}</div>${growthButton()}</div>`;
 }
 
 export interface RoadMap {
