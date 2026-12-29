@@ -27,24 +27,24 @@ alter table public.content_hero_pairs enable row level security;
 revoke all on public.content_hero_pairs from public, anon, authenticated;
 
 insert into public.content_story_scenes(id,section,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled) values
- ('pair.plate','pair','pair-plate',1,1100,'plain','pair','달군 철판','any','campfire','','[]',false),
- ('pair.crack','pair','pair-crack',1,1101,'plain','pair','얼음 깨기','any','campfire','','[]',false),
- ('pair.ridge','pair','pair-ridge',1,1102,'plain','pair','산마루의 별','any','campfire','','[]',false),
- ('pair.shift','pair','pair-shift',1,1103,'plain','pair','밤샘 교대','any','campfire','','[]',false),
- ('pair.morning','pair','pair-morning',1,1104,'plain','pair','아침 장사','any','campfire','','[]',false),
- ('pair.splint','pair','pair-splint',1,1105,'plain','pair','무쇠 붕대','any','campfire','','[]',false),
- ('pair.lull','pair','pair-lull',1,1106,'plain','pair','잠드는 별자리','any','campfire','','[]',false),
- ('pair.kettle','pair','pair-kettle',1,1107,'plain','pair','별빛 한 주전자','any','campfire','','[]',false)
+ ('pair.crack','pair','pair-crack',1,1100,'plain','pair','얼음 깨기','any','campfire','','[]',false),
+ ('pair.kettle','pair','pair-kettle',1,1101,'plain','pair','별빛 한 주전자','any','campfire','','[]',false),
+ ('pair.lull','pair','pair-lull',1,1102,'plain','pair','잠드는 별자리','any','campfire','','[]',false),
+ ('pair.morning','pair','pair-morning',1,1103,'plain','pair','아침 장사','any','campfire','','[]',false),
+ ('pair.plate','pair','pair-plate',1,1104,'plain','pair','달군 철판','any','campfire','','[]',false),
+ ('pair.ridge','pair','pair-ridge',1,1105,'plain','pair','산마루의 별','any','campfire','','[]',false),
+ ('pair.shift','pair','pair-shift',1,1106,'plain','pair','밤샘 교대','any','campfire','','[]',false),
+ ('pair.splint','pair','pair-splint',1,1107,'plain','pair','무쇠 붕대','any','campfire','','[]',false)
 on conflict (id) do nothing;
 insert into public.content_hero_pairs(id,a,b,name,effect,scene) values
- ('plate','smith','chef','달군 철판','{"to":"foes","dmg":20,"burn":5}','pair.plate'),
- ('crack','smith','explorer','얼음 깨기','{"to":"foe","dmg":43,"brk":5}','pair.crack'),
- ('ridge','explorer','stargazer','산마루의 별','{"to":"random","dmg":10,"hits":5}','pair.ridge'),
- ('shift','barista','doctor','밤샘 교대','{"to":"allies","heal":15,"energy":2}','pair.shift'),
- ('morning','barista','chef','아침 장사','{"to":"allies","boost":14,"heal":6}','pair.morning'),
- ('splint','smith','doctor','무쇠 붕대','{"to":"allies","shield":16,"counter":23}','pair.splint'),
- ('lull','doctor','stargazer','잠드는 별자리','{"to":"foes","dmg":12,"weak":2,"delay":1}','pair.lull'),
- ('kettle','barista','stargazer','별빛 한 주전자','{"to":"foes","dmg":17,"drain":100}','pair.kettle')
+ ('crack','smith','explorer','얼음 깨기','{"to":"foe","brk":5,"dmg":50}','pair.crack'),
+ ('kettle','barista','stargazer','별빛 한 주전자','{"to":"foes","dmg":36,"drain":100}','pair.kettle'),
+ ('lull','doctor','stargazer','잠드는 별자리','{"to":"foes","dmg":14,"weak":2,"delay":1}','pair.lull'),
+ ('morning','barista','chef','아침 장사','{"to":"allies","heal":9,"boost":18}','pair.morning'),
+ ('plate','smith','chef','달군 철판','{"to":"foes","dmg":36,"burn":7}','pair.plate'),
+ ('ridge','explorer','stargazer','산마루의 별','{"to":"random","dmg":12,"hits":5}','pair.ridge'),
+ ('shift','barista','doctor','밤샘 교대','{"to":"allies","heal":22,"energy":2}','pair.shift'),
+ ('splint','smith','doctor','무쇠 붕대','{"to":"allies","shield":16,"counter":28}','pair.splint')
 on conflict (id) do update set a=excluded.a,b=excluded.b,name=excluded.name,effect=excluded.effect,scene=excluded.scene;
 
 CREATE OR REPLACE FUNCTION public.hero_list(uid uuid)
@@ -131,6 +131,43 @@ begin
   end loop;
   p.hp := fit;
   return p;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.run_swap(run uuid, step integer, companions text[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  call text := 'swap:' || coalesce(array_to_string(run_swap.companions, ','), '');
+  p public.player_runs := public.run_enter(run_swap.run, run_swap.step, call);
+  two text[];
+  gone text[];
+  came text[];
+  was jsonb;
+begin
+  -- 교대 뒤와 같은 요청의 재시도에도 바뀐 짝을 바로 보여 준다.
+  if p.step <> run_swap.step then
+    return public.run_answer(p) || case when p.pow ? 'pairs'
+      then jsonb_build_object('rules',public.run_rules(p.pow,p.land,null)) else '{}'::jsonb end;
+  end if;
+  perform public.run_at(p, array['rest']);
+  two := case when p.pow ? 'loadout' then public.people_two(run_swap.companions,p.pow->'loadout')
+    else public.plain_two(run_swap.companions) end;
+  gone := array(select x.id from unnest(p.party) with ordinality as x (id, n) where x.id <> all (two) order by x.n);
+  came := array(select x.id from unnest(two) with ordinality as x (id, n) where x.id <> all (p.party) order by x.n);
+  was := p.hp;
+  p.party := two;
+  p.hp := (select jsonb_object_agg(h.key, h.value) from jsonb_each(was) h where h.key = 'me' or h.key = any (two));
+  p := public.run_fit(p, false);
+  -- 새로 온 사람은 바뀐 사람과 같은 비율의 체력으로 온다(다친 사람을 바꿔 채우지 못한다)
+  for i in 1..cardinality(came) loop
+    p.hp := jsonb_set(p.hp, array[came[i], 'hp'], to_jsonb(greatest(1, ((p.hp -> came[i] ->> 'max')::integer * (was -> gone[i] ->> 'hp')::integer / (was -> gone[i] ->> 'max')::integer))));
+  end loop;
+  return public.run_save(p, call, null) || case when p.pow ? 'pairs'
+    then jsonb_build_object('rules',public.run_rules(p.pow,p.land,null)) else '{}'::jsonb end;
 end;
 $function$;
 
