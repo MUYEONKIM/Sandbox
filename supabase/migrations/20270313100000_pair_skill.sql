@@ -2,7 +2,7 @@
 begin;
 insert into public.content_settings(key,value,min_value,max_value,note) values
  ('run.pairs',0,0,1,'둘의 필살기'),
- ('run.pair_heart_pct',5,0,50,'여는 데 필요한 하트 이후 한 칸마다 늘어나는 비율')
+ ('run.pair_heart_pct',2,0,50,'여는 데 필요한 하트 이후 한 칸마다 늘어나는 비율')
 on conflict (key) do nothing;
 
 alter table public.content_story_scenes
@@ -37,14 +37,14 @@ insert into public.content_story_scenes(id,section,series,seq,sort,region,cue,ti
  ('pair.splint','pair','pair-splint',1,1107,'plain','pair','무쇠 붕대','any','campfire','','[]',false)
 on conflict (id) do nothing;
 insert into public.content_hero_pairs(id,a,b,name,effect,scene) values
- ('crack','smith','explorer','얼음 깨기','{"to":"foe","brk":5,"dmg":50}','pair.crack'),
- ('kettle','barista','stargazer','별빛 한 주전자','{"to":"foes","dmg":36,"drain":100}','pair.kettle'),
- ('lull','doctor','stargazer','잠드는 별자리','{"to":"foes","dmg":14,"weak":2,"delay":1}','pair.lull'),
- ('morning','barista','chef','아침 장사','{"to":"allies","heal":9,"boost":18}','pair.morning'),
+ ('crack','smith','explorer','얼음 깨기','{"to":"foe","brk":5,"dmg":46}','pair.crack'),
+ ('kettle','barista','stargazer','별빛 한 주전자','{"to":"foes","dmg":22,"drain":100}','pair.kettle'),
+ ('lull','doctor','stargazer','잠드는 별자리','{"to":"foes","dmg":16,"weak":1,"delay":1}','pair.lull'),
+ ('morning','barista','chef','아침 장사','{"to":"allies","heal":9,"boost":15}','pair.morning'),
  ('plate','smith','chef','달군 철판','{"to":"foes","dmg":36,"burn":7}','pair.plate'),
- ('ridge','explorer','stargazer','산마루의 별','{"to":"random","dmg":12,"hits":5}','pair.ridge'),
- ('shift','barista','doctor','밤샘 교대','{"to":"allies","heal":22,"energy":2}','pair.shift'),
- ('splint','smith','doctor','무쇠 붕대','{"to":"allies","shield":16,"counter":28}','pair.splint')
+ ('ridge','explorer','stargazer','산마루의 별','{"to":"random","dmg":14,"hits":4}','pair.ridge'),
+ ('shift','barista','doctor','밤샘 교대','{"to":"allies","heal":24,"energy":2}','pair.shift'),
+ ('splint','smith','doctor','무쇠 붕대','{"to":"allies","shield":16,"counter":30}','pair.splint')
 on conflict (id) do update set a=excluded.a,b=excluded.b,name=excluded.name,effect=excluded.effect,scene=excluded.scene;
 
 CREATE OR REPLACE FUNCTION public.hero_list(uid uuid)
@@ -104,7 +104,7 @@ declare
 begin
   if fresh and p.pow ? 'loadout' and not (p.pow ? 'me') and public.run_setting('pairs',0)=1 then
     select jsonb_agg(jsonb_build_object('id',z.id,'who',array[z.a,z.b],'name',z.name,'need',4,'effect',z.effect,
-      'pct',100+public.run_setting('pair_heart_pct',5) * (
+      'pct',100+public.run_setting('pair_heart_pct',2) * (
         greatest(0,(p.pow->'loadout'->z.a->>'hearts')::int-z.hearts)
        +greatest(0,(p.pow->'loadout'->z.b->>'hearts')::int-z.hearts))) order by z.id)
     into pairs from public.content_hero_pairs z
@@ -131,6 +131,40 @@ begin
   end loop;
   p.hp := fit;
   return p;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.run_fight(p player_runs, r jsonb, seed bigint, trick text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$
+#variable_conflict use_variable
+declare
+  node jsonb := public.run_pack_node(p);
+  one jsonb := r || jsonb_build_object('packs', jsonb_build_object(node ->> 'kind', jsonb_build_array(node -> 'foes')));
+  talked text[] := array(select t.who from public.player_plain_tales t where t.player = p.player and t.day = public.plain_day());
+  s jsonb := public.trip_new(one, p.party, seed, '{}'::jsonb);
+  t public.content_run_tricks%rowtype;
+begin
+  -- 오늘 이야기한 사람은 방패를 얻고 시작한다(여정과 같다)
+  s := s || jsonb_build_object('gifts', to_jsonb(p.bag), 'party', (select jsonb_agg(x.v || (p.hp -> (x.v ->> 'id')) || jsonb_build_object('bond', case when x.v ->> 'id' = any (talked) then 1 else 0 end) order by x.n)
+    from jsonb_array_elements(s -> 'party') with ordinality as x (v, n)));
+  s := public.trip_play(one, s, array['w:' || (node ->> 'kind')]) || jsonb_build_object('road', '[]'::jsonb, 'items', p.items);
+  -- run_go가 방마다 used를 비우고 run_meet이 이번 무리를 이미 넣었다.
+  -- 직전 승리 때의 칸만 이어받고 기력과 개인 필살기는 새 전투의 값을 쓴다.
+  if r ? 'pair' and cardinality(p.used)>1 and p.fight_state->>'won'='true'
+     and p.fight_state#>>'{party,1,id}'=p.party[1] and p.fight_state#>>'{party,2,id}'=p.party[2]
+     and p.fight_state#>'{fight,pair}' is not null then
+    s := jsonb_set(s,'{fight,pair}',p.fight_state#>'{fight,pair}');
+  end if;
+  if trick is not null then
+    select * into strict t from public.content_run_tricks x where x.id = trick;
+    s := jsonb_set(jsonb_set(s, '{fight,energy}', to_jsonb((s #>> '{fight,energy}')::integer + t.energy + public.gear_bonus(p,'trick'))), '{fight,foes}',
+      (select jsonb_agg(x.v || jsonb_build_object('hp', greatest(1, ((x.v ->> 'max')::integer * (t.foe_hp-public.gear_bonus(p,'trap')) + 50) / 100)) order by x.n) from jsonb_array_elements(s #> '{fight,foes}') with ordinality as x (v, n)));
+  end if;
+  return s;
 end;
 $function$;
 
