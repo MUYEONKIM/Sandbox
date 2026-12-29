@@ -4579,7 +4579,7 @@ function skipped(name: string) {
 const TOWN_SNOW = new Set<string>(NAMES.filter((name) => name.startsWith('town/') && name.endsWith('-snow')));
 
 /** 시작마을 바닥은 이 브라우저에 기억한 시작마을 화면 회전(GameScene TURN_KEY 'view-turn:plains') 방향 한 장만 처음에 읽는다. */
-function savedVillageTurn() {
+export function savedVillageTurn() {
   try {
     return (Number(localStorage.getItem('view-turn:plains')) || 0) & 3;
   } catch {

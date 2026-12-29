@@ -1,6 +1,6 @@
-import { hash2 } from './pixels';
 import type Phaser from 'phaser';
 import { addLight } from './lightTexture';
+import { paint, paintAtlas, type GlowPlan } from './glowPaint';
 
 /**
  * 등과 조명의 빛 그림(2026-11-16 사용자 "가로등 장식품은 많이 있는데 빛이 나지 않는다", 설계는 디자인 세션 lantern-glow.md).
@@ -524,25 +524,6 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
 
 export const GLOW_TEXTURE = 'glow-atlas';
 
-const STEPS = [0, 0.095, 0.185, 0.28, 0.38, 0.48];
-
-/** (left, top)부터 w×h 칸에 빛 한 장을 칠한다. dist는 가운데에서의 거리(0~1, 1 이상이면 칠하지 않음), power는 가장자리로 갈수록 옅어지는 정도. */
-function paint(data: ImageData, left: number, top: number, w: number, h: number, color: number, power: number, dist: (x: number, y: number) => number) {
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const grain = (hash2(x >> 2, y >> 1) - 0.5) * 0.073 + (hash2(x >> 3, y >> 2) - 0.5) * 0.054;
-      const d = Math.max(0, dist(x + 0.5, y + 0.5) + grain);
-      if (d >= 1) continue;
-      const a = STEPS[Math.round((1 - d) ** power * (STEPS.length - 1))];
-      const i = ((top + y) * data.width + left + x) * 4;
-      data.data[i] = (color >> 16) & 255;
-      data.data[i + 1] = (color >> 8) & 255;
-      data.data[i + 2] = color & 255;
-      data.data[i + 3] = Math.round(a * 255);
-    }
-  }
-}
-
 /**
  * 빛 한 모양만 담은 작은 텍스처(프레임 'pool', 'halo')를 만든다. 모험 맵 등불(2026-11-24)은 지역에 들어갈 때 그 지역 것만 만든다
  * (열다섯을 아틀라스에 다 넣으면 폭이 약 3,000px, 디자인 adv-lights.md 7절). 이미 있으면 그대로 둔다.
@@ -566,38 +547,68 @@ export function ensureLookTexture(scene: Phaser.Scene, key: string, look: { colo
  */
 const ATLAS_W = 2048;
 
-/** 빛 아틀라스를 한 번 만들어 등록한다. 프레임 이름은 `pool:<모양>`, `halo:<모양>`이다. */
-export function ensureGlowTexture(scene: Phaser.Scene) {
-  if (scene.textures.exists(GLOW_TEXTURE)) return;
+let plan: (GlowPlan & { names: string[] }) | null = null;
+/** 아틀라스에 놓을 빛들의 자리. 프레임 이름은 `pool:<모양>`, `halo:<모양>`이다. */
+function glowPlan() {
+  if (plan) return plan;
   const GAP = 2;
-  const parts: { name: string; w: number; h: number; look: GlowLook; pool: boolean }[] = [];
+  const parts: { name: string; w: number; h: number; color: number; pool: boolean }[] = [];
   for (const [id, look] of Object.entries(GLOW_LOOKS) as [GlowLookId, GlowLook][]) {
-    parts.push({ name: `pool:${id}`, w: look.pool * 2, h: Math.round(look.pool / 2) * 2, look, pool: true });
-    parts.push({ name: `halo:${id}`, w: look.halo * 2, h: look.halo * 2, look, pool: false });
+    parts.push({ name: `pool:${id}`, w: look.pool * 2, h: Math.round(look.pool / 2) * 2, color: look.color, pool: true });
+    parts.push({ name: `halo:${id}`, w: look.halo * 2, h: look.halo * 2, color: look.color, pool: false });
   }
   // 키가 비슷한 것끼리 한 줄에 놓아 빈 곳을 줄인다.
   parts.sort((a, b) => b.h - a.h);
-  const frames: { part: (typeof parts)[number]; x: number; y: number }[] = [];
+  plan = { width: ATLAS_W, height: 0, spots: [], names: [] };
   let x = 0;
   let y = 0;
   let rowH = 0;
-  for (const part of parts) {
-    if (x + part.w > ATLAS_W) {
+  for (const { name, w, h, color, pool } of parts) {
+    if (x + w > ATLAS_W) {
       x = 0;
       y += rowH + GAP;
       rowH = 0;
     }
-    frames.push({ part, x, y });
-    x += part.w + GAP;
-    rowH = Math.max(rowH, part.h);
+    plan.spots.push({ x, y, w, h, color, pool });
+    plan.names.push(name);
+    x += w + GAP;
+    rowH = Math.max(rowH, h);
   }
-  const data = new ImageData(ATLAS_W, y + rowH);
-  for (const { part, x: left, y: top } of frames) {
-    const { w, h, look } = part;
-    if (!w || !h) continue;
-    if (part.pool) paint(data, left, top, w, h, look.color, 1.4, (px, py) => Math.hypot((px - w / 2) / (w / 2), (py - h / 2) / (h / 2)));
-    else paint(data, left, top, w, h, look.color, 1.8, (px, py) => Math.hypot(px - w / 2, py - h / 2) / (w / 2));
-  }
-  const texture = addLight(scene, GLOW_TEXTURE, data);
-  for (const { part, x: left, y: top } of frames) texture.add(part.name, 0, left, top, part.w, part.h);
+  plan.height = y + rowH;
+  return plan;
+}
+
+/** 작업 스레드가 칠해 둔 아틀라스. 텍스처로 올리면 놓아준다. */
+let painted: ImageData | null = null;
+let painting: Promise<void> | null = null;
+/** 빛 아틀라스를 로그인 창에서 미리 칠해 둔다(2026-12-30). 작업 스레드를 쓸 수 없거나 다 되기 전에 들어가면 그 자리에서 칠한다. */
+export function prepareGlow() {
+  painting ??= new Promise((done) => {
+    try {
+      const worker = new Worker(new URL('./glowWorker.ts', import.meta.url), { type: 'module' });
+      const finish = () => {
+        worker.terminate();
+        done();
+      };
+      worker.onmessage = ({ data }: MessageEvent<ImageData>) => {
+        painted = data;
+        finish();
+      };
+      worker.onerror = finish;
+      const { width, height, spots } = glowPlan();
+      worker.postMessage({ width, height, spots } satisfies GlowPlan);
+    } catch {
+      done();
+    }
+  });
+  return painting;
+}
+
+/** 빛 아틀라스를 한 번 만들어 등록한다. */
+export function ensureGlowTexture(scene: Phaser.Scene) {
+  if (scene.textures.exists(GLOW_TEXTURE)) return;
+  const { spots, names } = glowPlan();
+  const texture = addLight(scene, GLOW_TEXTURE, painted ?? paintAtlas(glowPlan()));
+  painted = null;
+  spots.forEach(({ x, y, w, h }, i) => texture.add(names[i], 0, x, y, w, h));
 }

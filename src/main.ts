@@ -1,7 +1,6 @@
 import { readOrchardGate } from './net/orchardPlace';
 import { readRanchGate } from './net/ranchPlace';
 import { loadDotFonts } from './ui/dotFont';
-import Phaser from 'phaser';
 import { ensureSprites, kitchenRoomSprites, spriteViews, loadSprites } from './art/sprites';
 import { loadLookBody } from './game/look';
 import { loadMyLook, lookCache } from './game/lookCache';
@@ -10,7 +9,8 @@ import { loadAdventureMaps } from './game/adventureMaps';
 import { Economy, type EconomyData } from './game/economy';
 import { goldText, parseGold } from './game/gold';
 import { GameScene, prepareVillageField } from './game/GameScene';
-import { installQuickImages } from './game/quickImage';
+import { prepareEngine, startGame } from './game/engine';
+import { prepareField } from './art/fieldReady';
 import { resumeMine } from './game/mine';
 import { Inventory } from './game/inventory';
 import { Keys } from './game/keys';
@@ -707,19 +707,7 @@ function enterGame(
   watchNewVersion(root);
   showWhatsNew(root, profile.id);
 
-  installQuickImages();
-  new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: 'game',
-    width: window.innerWidth,
-    height: window.innerHeight,
-    backgroundColor: '#2c6f93',
-    pixelArt: true,
-    scale: { mode: Phaser.Scale.RESIZE },
-    // 소리는 src/sound/engine.ts가 맡는다. Phaser가 오디오를 따로 만들지 않게 끈다.
-    audio: { noAudio: true },
-    scene,
-  });
+  startGame(scene);
 
   // 개발 중 브라우저 콘솔에서 상태를 확인하기 위한 통로
   if (import.meta.env.DEV) {
@@ -893,13 +881,17 @@ function wirePets(root: HTMLElement, scene: GameScene, hud: Hud, economy: Econom
   return panel;
 }
 
-/** 처음 읽는 그림은 누가 들어오든 같아서 기다리지 않고 먼저 읽는다. 못 읽은 것은 들어갈 때 loadSprites가 알린다. */
-const prepareSprites = () => void loadSprites().catch(() => undefined);
+/** 누가 들어오든 같은 것은 기다리지 않고 먼저 한다. 못 읽은 그림은 들어갈 때 loadSprites가 알린다. */
+function prepareEntry() {
+  prepareEngine();
+  prepareField(SNOW);
+  return loadSprites().catch(() => undefined);
+}
 
-/** 로그인 창. 창이 그려진 다음에 그림을 읽기 시작한다. */
+/** 로그인 창. 창이 그려진 다음에 들어갈 준비를 한다. 시작마을 바닥은 그림을 다 받은 뒤에 받는다. */
 function signInFirst() {
   const signedIn = showLogin(document.body);
-  requestAnimationFrame(() => setTimeout(prepareSprites));
+  requestAnimationFrame(() => setTimeout(() => void prepareEntry().then(prepareVillageField)));
   return signedIn;
 }
 
@@ -920,7 +912,7 @@ async function main() {
     { capture: true, passive: true },
   );
   const user = (await currentUser()) ?? (await signInFirst());
-  prepareSprites();
+  void prepareEntry();
   let profile = await loadProfile(user.id);
   if (!profile) {
     // 삭제된 계정의 세션이 남아 있으면 다시 로그인하게 한다.

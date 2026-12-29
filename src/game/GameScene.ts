@@ -3,8 +3,7 @@ import { Ranch } from './ranch';
 import { goodsCount, goodsLeft } from '../net/goods';
 import { bedFrames } from '../art/fieldLeaves';
 import Phaser from 'phaser';
-import { paintJumpShadow, paintSmoke } from '../art/effects';
-import { DECOR_LIFT, groundPieces, paintGround, TILE_CELL, trimGroundSides, worldRect } from '../art/ground';
+import { DECOR_LIFT, groundPieces, paintGround, trimGroundSides, worldRect } from '../art/ground';
 import { paintVillageField } from '../art/villageField';
 import { bareBox, type BareRow, bareRows, type CurbBack, curbBackBox, curbNeighbours, curbRows, drawRows, paintBare, paintCurbs, warmBare, warmCurb } from '../art/bareGround';
 import { BackdropFloorJob, type FloorFrame, type FloorShaders, hasBackdropFloor, paintBackdropPlaceholder, paintBackdropTurn, paintWorkGround, paintWorkGroundSteps, workShaders } from '../art/workGround';
@@ -64,7 +63,6 @@ import { talkId } from './npcLines';
 import type { BoxUi } from '../ui/box';
 import { CUBE_ORIGIN_X, CUBE_ORIGIN_Y, cubeOriginY, paintCube } from '../art/cube';
 import { GLASS_RAIL, NEIGHBOR, OFFICE_WALL, paintThinWall, thinWallOriginY, type ThinWallStyle } from '../art/partition';
-import { paintBullet } from '../art/weapons';
 import {
   blockArt,
   blockTile,
@@ -89,7 +87,6 @@ import {
   tileSheet,
   outdoorFrame,
   outdoorVariant,
-  paintBlock,
   topOf,
   wallAxisMask,
   wallFrame,
@@ -124,7 +121,7 @@ import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
 import { hillNpcSprites } from './hillNpcs';
 import { inTalkRange, npcBubbleMs, NpcCrew, NPCS, type Npc, type NpcWindow } from './npcs';
-import { BALCONY_RAIL_ART, POSE_FRAMES, USE_SEATS, type SeatInfo } from '../roomUse';
+import { BALCONY_RAIL_ART, USE_SEATS, type SeatInfo } from '../roomUse';
 import type { DayPhase } from './daylight';
 import {
   backWallHang,
@@ -192,7 +189,7 @@ import {
   townCellOpen,
   type TownDecor,
 } from './townDecor';
-import { cropOfSeed, isBlockItem, isGearRef, isPotion, isSeed, itemName, WEAPON_IDS, WEAPONS, type ItemId, type PotionId, type WeaponId } from '../items';
+import { cropOfSeed, isBlockItem, isGearRef, isPotion, isSeed, itemName, WEAPONS, type ItemId, type PotionId, type WeaponId } from '../items';
 import type {
   Bounty,
   ChatMessage,
@@ -231,7 +228,8 @@ import type { OfficeWindow } from '../ui/office';
 import type { ShopWindow } from '../ui/shop';
 import type { ForgeWindow } from '../ui/forge';
 import { alphaMask, opaqueAt } from './alphaMask';
-import { Avatar, TEAM_H, TEAM_W } from './avatar';
+import { Avatar } from './avatar';
+import { baseTextures, SMOKE_FRAMES } from './baseTextures';
 import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type Look, type LookPose } from './look';
 import { lookCache } from './lookCache';
 import { Mates, mateTag } from './mates';
@@ -367,7 +365,7 @@ import { paintCrater, paintHedgehog, paintSandbags } from '../art/battlefield';
 import { inBuildReach, inReach, World, type Tile } from './world';
 import { HUSH_HOLD_MS, openHush } from './hush';
 import { inSafeZone, spawnCandidates, type MonsterKind } from './dungeon';
-import { isMonsterTarget, MonsterField, registerMonsterAnims } from './monsters';
+import { isMonsterTarget, MonsterField } from './monsters';
 import { inWorkSafeZone, workOpenArea, workSpawnCandidates } from './workMonsters';
 import { Chatter, CHATTER_CHECK_MS, CrowdChatter, type ChatterSpeaker, type CrowdSpeaker } from './chatter';
 import { npcScenes, SceneStage } from './scenes';
@@ -376,7 +374,6 @@ import type { MonsterMessage } from '../net/session';
 import { isGate, type FenceEdge } from './farmLayout';
 import { farmGlows, farmSprites } from './farmLand';
 import { isField } from '../art/fieldPattern';
-import { prepareField } from '../art/fieldReady';
 import { farmFenceSheet, FarmSails } from './farmView';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
@@ -426,7 +423,7 @@ import { paintAdventureGround } from '../art/adventureGround';
 import { FIGHT_GAP_MS } from './adventureRules';
 import { BattleIntro, LEAVE_MS, swirlKind } from './battleIntro';
 import { bigText } from './adventure';
-import { isCropId, cropStateText, FARM_DO_LABEL, FarmField, GRADE_NAME, isPlot, leftTick, ownerWord, plotAction, plotCardLines, plotSecond, registerFarmTextures, ripeAt, sectorOf, showsCard, showsSeeds, votesText, type CropId, type Grade, type Plot, type PlotSituation } from './farm';
+import { isCropId, cropStateText, FARM_DO_LABEL, FarmField, GRADE_NAME, isPlot, leftTick, ownerWord, plotAction, plotCardLines, plotSecond, ripeAt, sectorOf, showsCard, showsSeeds, votesText, type CropId, type Grade, type Plot, type PlotSituation } from './farm';
 import type { CoopWindow } from '../ui/coop';
 import { Modal } from '../ui/modal';
 import { mapHelp } from '../ui/helpText';
@@ -737,7 +734,6 @@ const HELLO_LATE_MS = 8000;
 
 /** 연기가 나는 굴뚝 꼭대기의 위치 (건물 그림 기준 픽셀): 노동청 옥상 배기통, 대장간 벽돌 굴뚝(forge-art.md) */
 const CHIMNEYS: Partial<Record<string, { x: number; y: number }>> = { inn: { x: 91, y: 3 }, smithy: { x: 93, y: 7 } };
-const SMOKE_FRAMES = ['Smoke0000', 'Smoke0001', 'Smoke0002'] as const;
 const SMOKE_FRAME_MS = 240;
 /** 클릭을 연달아 해도 안내가 쌓이지 않게 하는 간격 */
 const NOTICE_MS = 2000;
@@ -906,8 +902,6 @@ const FLOOR_JOB_BUDGET_MS = 6;
 const BAKE_STILL_MS = 500;
 /** 느린 기기(FloorBaker.slow)는 이만큼 서 있어야 굽는다: 잠깐씩 설 때마다 느려지지 않게. 그 전에 화면을 돌리면 그때 굽는다(제가 정한 것) */
 const BAKE_STILL_SLOW_MS = 3000;
-/** 휴대폰에서 한 번에 묶어 그리는 그림 수(batchOnPhone, 제가 정한 것) */
-const PHONE_BATCH_TEXTURES = 8;
 /** Q·E를 눌러 그 방향 그림을 기다리는 동안 한 프레임에 굽는 시간 */
 const TURN_BUDGET_MS = 24;
 /** 높낮이가 있는 맵에 처음 들어갈 때 그 바닥을 한 프레임에 굽는 시간: 화면이 어두워지는 동안과 다 어두워진 뒤 */
@@ -1942,18 +1936,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     void myMapVisits().then((list) => this.addVisits(list));
   }
 
-  /**
-   * 휴대폰에서 그림을 한 번에 여덟 장까지 묶어 그린다(2026-12-26). Phaser는 휴대폰이면 한 장마다 따로 그려서(autoMobileTextures),
-   * 서로 다른 집과 소품이 섞인 주택가는 한 프레임에 200번, 시작마을은 390번을 그렸다. 묶으면 30번, 40번이다. PC는 처음부터 묶어 그린다.
-   */
-  private batchOnPhone() {
-    const { renderer } = this.game;
-    if (this.game.device.os.desktop || !(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
-    renderer.renderNodes.setMaxParallelTextureUnits(PHONE_BATCH_TEXTURES);
-  }
-
   create() {
-    prepareField(SNOW);
     onExperience((id) => this.myMate.did(id));
     startTicker(WORK_TICK_MS, () => this.updateWork());
     // 화면 회전 애니메이션(2026-12-06 회전 2단계): 첫 맵을 그리기(showMap) 전에 만든다.
@@ -1963,8 +1946,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       placed: () => this.placeTurnTags(),
       done: () => this.endTurn(),
     });
-    this.batchOnPhone();
-    this.createTextures();
+    for (const _ of baseTextures(this));
     this.ground = this.add.image(0, 0, this.groundTexture(this.mapId)).setOrigin(0, 0).setDepth(DEPTH_GROUND);
     this.daylight = new Daylight(this, DEPTH_DAYLIGHT);
     // 등 빛무리는 밤 덮개 바로 위, 지옥 던전 Gloom(+0.5)보다 아래다. 진하기는 시간대를 따른다.
@@ -2222,25 +2204,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isAdventure(this.mapId)) return advEntry(this.mapId);
     const { x, y } = this.session.profile;
     return this.world.isWalkable(x, y) ? { x, y } : respawnTile(this.mapId);
-  }
-
-  private createTextures() {
-    for (const id of CUBE_IDS) this.textures.addCanvas(`block-${id}`, paintBlock(id));
-    for (const id of WEAPON_IDS) this.textures.addCanvas(id, WEAPONS[id].art.paint());
-    this.textures.addCanvas('bullet', paintBullet());
-    this.textures.addCanvas('smoke', paintSmoke());
-    this.textures.addCanvas('jump-shadow', paintJumpShadow());
-    this.textures.addSpriteSheet('team', sprite('team'), { frameWidth: TEAM_W, frameHeight: TEAM_H });
-    this.textures.addSpriteSheet('team-back', sprite('team-back'), { frameWidth: TEAM_W, frameHeight: TEAM_H });
-    // 앉은·누운 자세(2026-11-27): 프레임 이름은 '스킨 번호:자세'
-    const poses = this.textures.addImage('poses', sprite('room/poses'))!;
-    POSE_FRAMES.forEach((skin, n) => {
-      for (const [pose, [x, y, w, h]] of Object.entries(skin)) poses.add(`${n}:${pose}`, 0, x, y, w, h);
-    });
-    this.textures.addSpriteSheet('tiles', sprite('tiles'), { frameWidth: TILE_CELL, frameHeight: TILE_CELL });
-    for (const name of SMOKE_FRAMES) this.spriteTexture(name);
-    registerMonsterAnims(this, (id) => sprite(`monsters/${id}` as SpriteName));
-    registerFarmTextures(this);
   }
 
   /** 가구 그림(furniture.png와 뒷모습 furniture-back.png)을 등록하고 가구마다 그 안의 자리를 프레임으로 나눈다. 블록 id가 프레임 이름이다. */
@@ -7746,6 +7709,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { ahead } = this;
     if (!ahead) {
       if (this.me?.moving) this.bakeRestFrom = performance.now();
+      // 시작마을 바닥이 올라올 때까지는 화면을 숨겨 두므로 다른 준비보다 먼저 한 번에 많이 굽는다.
+      if (this.mapId === DEFAULT_MAP && this.ground.texture.key === '__DEFAULT') return this.floorBaker.step(DARK_SLOW_BUDGET_MS, false);
       // 돌리기를 누르고 기다리는 동안: 느린 기기는 한 번에 더 많이 구워 기다리는 시간을 줄인다.
       if (this.turnPending) return this.floorBaker.step(this.floorBaker.slow ? DARK_BUDGET_MS * 2 : TURN_BUDGET_MS);
       // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다. 돌릴 때만 쓰는 그림 준비는 그 뒤 서 있을 때 한다(2026-12-26: 휴대폰에서 주택가에 접속하면
