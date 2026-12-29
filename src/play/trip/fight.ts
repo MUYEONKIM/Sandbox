@@ -4,6 +4,7 @@ import { tripGuard, tripPlay, tripVenom, type TripEvent, type TripFoe, type Trip
 import { aimAlly, aimFoe, aimHurt } from './aim';
 import { TRIP_ART as Art } from './art';
 import { signOf } from './forks';
+import { folkScene } from './folk';
 import type { ForkOf } from './forkScenes';
 import { delayed, gaugeOf, isFour, likeOf, sawSpecial, seenSpecial, specialOf, vowsOf } from './four';
 import { ink } from './ink';
@@ -251,6 +252,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (!calm.matches) void warmVfx(moreOf(f0.foes)).then((v) => {
     if (!v || gone()) return;
     vfx = v;
+    // 지역 동료의 갈래가 있는 판에서만 그 조각을 받는다
+    if (R.s.party.some((h) => R.rules.heroes[h.id].skills.some((k) => folkScene(k) && R.forkOf(k)))) void v.odds();
     show = scenes(v, () => ({ W: app.clientWidth, H: app.clientHeight, floor: field.clientHeight }), sea);
     if (sea) show.deep.heavier(R.press()!.now / 100);
     v.size(app.clientWidth, app.clientHeight);
