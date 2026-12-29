@@ -33,3 +33,5 @@ export function clashHtml(id: string, name: string, art: string, says: readonly 
 /** 부딪칠 때까지와, 그림이 서 있는 동안(ms). pair.css의 때와 같다 */
 export const MEET_MS = 240;
 export const STAND_MS = 600;
+/** 두 번째부터의 길이(처음의 몇 배) */
+export const AGAIN = 0.62;

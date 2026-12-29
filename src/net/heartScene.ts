@@ -27,6 +27,8 @@ export interface HeartLine {
   여기?: string;
   다음?: string;
   배경?: string;
+  /** 둘이 함께 쓰는 필살기의 id: 두 사람이 나란히 서는 장면이고, 이 줄에서 둘이 함께 그려진 그림이 뜬다(ui/vnDuo.ts) */
+  짝그림?: string;
 }
 
 export interface HeartOption {

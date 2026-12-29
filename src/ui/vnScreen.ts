@@ -163,8 +163,8 @@ const CHOICE_GAP = 14;
 /** 도트 그림의 가장 큰 배율 */
 const DOT_MAX = 10;
 /** 표정 조각이 놓이는 자리(그림 폭과 높이에 대한 몫). 조각 시트는 이 칸 셋(웃음, 설렘이나 흐뭇함, 시무룩)을 가로로 이은 그림이다 */
-const MOOD_BOX = { left: 0.25, top: 0.03, width: 0.5, height: 0.3 };
-const MOODS: readonly VnMood[] = ['smile', 'fond', 'sad'];
+export const MOOD_BOX = { left: 0.25, top: 0.03, width: 0.5, height: 0.3 };
+export const MOODS: readonly VnMood[] = ['smile', 'fond', 'sad'];
 /** 떠오르는 글이 보이는 시간(ms, vnTalk.css와 같음) */
 const FLOAT_MS = 1400;
 /** 배경이 서서히 다 보이기까지(ms, vnTalk.css와 같음) */

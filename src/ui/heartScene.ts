@@ -9,11 +9,12 @@ import storyStyle from '../play/trip/story.css?inline';
 import type { HeartLine, HeartOption, HeartScene, HeartSlot } from '../net/heartScene';
 import { element } from './dom';
 import { Modal } from './modal';
+import { createDuo, duoOf } from './vnDuo';
 import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen } from './vnScreen';
 
 /**
  * 하트 이벤트 장면을 미연시 화면(vnScreen.ts)에 한 줄씩 보인다(2026-12-24). 대본은 서버 표 content_heart_scenes의 script 그대로다(net/heartScene.ts).
- * 줄의 종류: 말({"글", "표정", "누가"}), 지문({"지문"}), 고르는 말({"고르기": [{"글", "답", "다음", "적기", "조건"}]}), 자리({"여기"}), 건너뛰기({"다음"}), 배경 바꾸기({"배경"}).
+ * 줄의 종류: 말({"글", "표정", "누가"}), 지문({"지문"}), 고르는 말({"고르기": [{"글", "답", "다음", "적기", "조건"}]}), 자리({"여기"}), 건너뛰기({"다음"}), 배경 바꾸기({"배경"}), 둘이 함께 그려진 그림({"짝그림"}, vnDuo.ts).
  * "조건"은 서버가 준 flags에 참인 것만, "기억"은 앞 장면에서 적어 둔 고른 말(memory)과 같을 때만 나온다. {이름}은 내 닉네임으로 바뀐다.
  * 한 줄이 다 나오면 눌러서 넘긴다. 고르면 고른 말이 잠깐 보이고 답이 이어진다. 말하는 사람이 바뀌면 선 인물도 바뀐다(그림이 없는 사람이면 인물을 감춤).
  * 배경: 그림 이름마다 눈 그림(-snow, 눈이 쌓이는 동안), 그 그림, 대신 쓸 그림의 차례로 있는 것을 쓴다. 아무것도 없으면 바꾸지 않는다(대화창이 깔아 둔 배경이나 어둡게 깐 게임 화면이 남음).
@@ -162,7 +163,10 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   screen.clear();
   screen.setWaiting(false);
   screen.setMood(null);
-  screen.setPortrait(o.portraitOf(speaker));
+  /** 둘의 장면이면 두 사람이 나란히 선다. 그림의 이름은 장면의 제목이다 */
+  const both = o.camp ? duoOf(script) : null;
+  const duo = both ? createDuo(box, both, scene.title, o.portraitOf) : null;
+  screen.setPortrait(duo ? undefined : o.portraitOf(speaker));
   if (scene.backdrop) setBackdrop(scene.backdrop);
   // 장면 제목이 화면 위쪽에 잠깐 떴다 사라진다
   const title = element('hs-title', box);
@@ -179,12 +183,14 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       const who = companion || line.누가 || scene.npc;
       if (who !== speaker) {
         speaker = who;
-        screen.setPortrait(o.portraitOf(who));
+        if (!duo) screen.setPortrait(o.portraitOf(who));
         o.place();
       }
       const mood = (line.표정 && MOODS[line.표정]) || null;
-      screen.setMood(mood === 'fond' && !o.fond(speaker) ? 'smile' : mood);
-    }
+      const now = mood === 'fond' && !o.fond(speaker) ? 'smile' : mood;
+      if (duo) duo.speak(speaker, now);
+      else screen.setMood(now);
+    } else duo?.speak(null);
     screen.panel.classList.toggle('hs-aside', aside);
     screen.put(aside ? '' : (cast[speaker] ?? '???'), text(value), false, 'replace');
     await screen.read();
@@ -251,6 +257,12 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       setBackdrop(line.배경);
       continue;
     }
+    if (typeof line.짝그림 === 'string') {
+      if (!duo) continue;
+      await duo.joint();
+      if (!o.alive()) return null;
+      continue;
+    }
     if (typeof line.다음 === 'string' && line.글 === undefined && line.지문 === undefined) {
       at = labels.get(line.다음) ?? script.length;
       continue;
@@ -305,7 +317,7 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
     dot: o.dot,
     backdrop: o.backdrop,
     tint: o.tint,
-    portrait: o.portraitOf(scene.npc),
+    portrait: shell && duoOf(scene.script) ? undefined : o.portraitOf(scene.npc),
     ...(shell ? { camp: { logButton: shell.button('기록', '기록') } } : { cover: o.cover }),
     close: () => modal.close(),
     alive: () => modal.isOpen,

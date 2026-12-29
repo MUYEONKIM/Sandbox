@@ -15,6 +15,21 @@
 .vn-stage { background: var(--vn-tint); }
 /* 키는 그대로 두고 너비만 그림의 비율(vnScreen.ts --ar)에 맞춘다 */
 .talk.one .vn-char.pt { --wide: calc(var(--w) * 1.5 * var(--ar, .6667)); width: var(--wide); aspect-ratio: var(--ar, .6667); margin-left: calc(var(--wide) / -2); }
+/* 둘이 나란히 서는 장면(ui/vnDuo.ts): 말하는 사람은 앞에 밝게, 듣는 사람은 뒤에 어둡게. 바뀔 때만 움직인다 */
+.talk.one .vn-char.duo { --w: min(60vh, 50vw, 640px); left: 28%; transition: translate .18s, scale .18s; transform-origin: 50% 90%; }
+.talk.one .vn-char.duo.d1 { left: 72%; }
+.vn-char.duo.says-now { z-index: 1; scale: 1.04; translate: 3% 0; }
+.vn-char.duo.d1.says-now { translate: -3% 0; }
+.vn-char.duo.hears { scale: .95; }
+.vn-char.duo.hears > * { filter: brightness(.48); }
+@media (max-width: 699px) {
+  .talk.one .vn-char.duo { --w: min(52vh, 92vw); left: 25%; }
+  .talk.one .vn-char.duo.d1 { left: 75%; }
+}
+@media (min-width: 700px) and (max-height: 520px) {
+  .talk.one .vn-char.duo { --w: 60vh; left: 11%; }
+  .talk.one .vn-char.duo.d1 { left: 29%; }
+}
 .vn-char-dot, .vn-mood { display: none; }
 .vn-mood-on { display: block; position: absolute; overflow: hidden; }
 .vn-mood-art { width: 300%; height: 100%; }

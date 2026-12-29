@@ -11,6 +11,8 @@ export interface PairCast {
   two: [Box, Box];
   /** 우리 셋의 칸 */
   all: Box[];
+  /** 때리는 수(규칙 표의 hits) */
+  hits: number;
 }
 type Hue = readonly [number, number];
 type Names = 'SILVER' | 'CREAM' | 'STEAM' | 'MOLTEN' | 'GLASS' | 'MINT' | 'NIGHT' | 'GOLD' | 'FROST' | 'HEMP' | 'FLAME' | 'IRON' | 'DUST' | 'DEEP' | 'DUSK';
@@ -31,7 +33,7 @@ const REDHOT: Hue = [0xffd07a, 0xd42a0c];
 export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
   const { put, size, footOf, shade, spray, drift, gather, boom, wave, smoke, flare, fire, line } = k;
   const { SILVER, CREAM, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, DEEP, DUSK } = hue;
-  let us: PairCast = { two: [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: 1, h: 1 }], all: [] };
+  let us: PairCast = { two: [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: 1, h: 1 }], all: [], hits: 1 };
   /** 화면의 거리로 재는 너비 */
   const true1 = (w: number) => w / k.slim();
   /** 적들의 발치에 눕는 띠: 왼쪽 끝, 오른쪽 끝, 높이 */
@@ -81,10 +83,10 @@ export function pairScenes(k: Brush, hue: Record<Names, Hue>) {
       put('rope', DEEP, { x: 0, y: 0, w: 60, h: true1(54), ms: 1050, wipe: 0.16, a: 0.6, cover: 1, path: (u, q) => at(1 - u, q) });
       put('rope', HEMP, { x: 0, y: 0, w: 60, h: true1(46), ms: 1050, wipe: 0.16, cover: 0.95, path: (u, q) => at(1 - u, q) });
       flare(NIGHT, ...at(0.03, 1), 190, { wait: 90, ms: 380 });
-      // 별 다섯: 하나가 줄 끝에 닿을 때마다 떨어진다(때림의 사이는 PAIR_GAP.ridge)
-      for (let i = 0; i < 5; i++) {
+      // 별은 때리는 수만큼: 하나가 줄 끝에 닿을 때마다 떨어진다(때림의 사이는 PAIR_GAP.ridge)
+      for (let i = 0; i < us.hits; i++) {
         const [x, y] = at(0.02, 1);
-        put('bits', i % 2 ? NIGHT : GOLD, { n: SIX, x, y, to: at(DROPS[i], 1), bow: 26, w: 104, ms: 230, wait: 30 + i * PAIR_GAP.ridge, spin: 300, grow: [0.5, 1], fade: [0.1, 0.05], cover: 0.6 });
+        put('bits', i % 2 ? NIGHT : GOLD, { n: SIX, x, y, to: at(DROPS[i % 5], 1), bow: 26, w: 104, ms: 230, wait: 30 + i * PAIR_GAP.ridge, spin: 300, grow: [0.5, 1], fade: [0.1, 0.05], cover: 0.6 });
       }
     },
     /** 금빛 김과 푸른 약빛이 두 갈래로 돌아 우리 셋의 칸으로 스민다 */

@@ -9,7 +9,7 @@ import { delayed, gaugeOf, isFour, likeOf, sawSpecial, seenSpecial, specialOf, v
 import { ink } from './ink';
 import { FEEL, PEAK, PEAK_MS, ZOOM_BACK, ZOOM_IN, type Tier } from './feel';
 import { COMMANDS, commandsOf, GLYPH, hpLine, pictured, load, maskAt, src, type TripKit } from './kit';
-import { MEET_MS, pairArt, PAIRS, seamHtml, STAND_MS, clashHtml } from './pairs';
+import { AGAIN, MEET_MS, pairArt, PAIRS, seamHtml, STAND_MS, clashHtml } from './pairs';
 import { PAIR_SOFT, PAIR_SOUND } from './pairScenes';
 import { paint, press as dab, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
@@ -2866,12 +2866,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (hurry || gone()) return clearCut();
     cut.className = 'on pair';
     held = !seenSpecial(id);
-    await wait(MEET_MS);
+    // 두 번째부터는 같은 장면이 짧고 가볍게 지나간다
+    const pace = held ? 1 : AGAIN;
+    if (!held) for (const a of cut.getAnimations({ subtree: true })) a.playbackRate = 1 / pace;
+    await wait(MEET_MS * pace);
     if (!hurry) {
       play1('trip_great');
-      quake(id === PAIR_SOFT ? 'small' : 'big');
+      quake(id === PAIR_SOFT || !held ? 'small' : 'big');
     }
-    await wait(STAND_MS + 50);
+    await wait((STAND_MS + 50) * pace);
     if (held) sawSpecial(id);
     held = false;
     clearCut();
@@ -3127,7 +3130,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const at = [...new Set(ev.flatMap((x) => (x.e === 'foeHit' ? [x.i] : [])))];
             const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' ? [x.who] : [])))];
             if (heavy) spotlight(at.map((i) => foes[i]), 1250);
-            if (duet) to.together({ two: [mateBox(duet[0]), mateBox(duet[1])], all: party.map((p) => mateBox(p.id)) });
+            if (duet) to.together({ two: [mateBox(duet[0]), mateBox(duet[1])], all: party.map((p) => mateBox(p.id)), hits: R.skill(id).hits });
             if (nest && (id === 'cut' || id === 'flurry')) to.lair.drawSword(mateBox(e.who), artBox(at[0]), id === 'flurry');
             else to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox), fork);
             await wait(CAST[id] ?? 120);

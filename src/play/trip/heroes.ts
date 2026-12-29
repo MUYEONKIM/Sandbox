@@ -9,6 +9,7 @@ import { bagPage, gearPic, readGear, wornBy, type BagPage, type GearStore } from
 import { ink } from './ink';
 import { load, markOf, numbersOf, sealOf, src, titled, tripKit, word } from './kit';
 import { paint, rise, shake, stamp } from './motion';
+import { KNOT } from './pairs';
 import type { TripRun } from './run';
 import css from './heroes.css?inline';
 
@@ -161,6 +162,8 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   const plate = (id: string, n: number, color = 'blood') => `<b class="nm">${ink('stroke', n, `--c:var(--${color})`)}<span>${shown(id)}</span>${id === 'me' ? '' : seal(id)}${options.swap ? '' : `<button type="button" class="look" aria-label="${name(id)} 살펴보기">${markOf('lens')}</button>`}</b>`;
   const EMPTY = '<i class="shade" aria-hidden="true"></i><i class="ask" aria-hidden="true"></i>';
   const mug = (id: string, n: number) => `<button type="button" class="mug" data-id="${id}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${shown(id)}</span></button>`;
+  /** 두 사람이 함께 쓰는 필살기. 서버가 열린 것만 보내므로, 아직 없는 둘에는 아무 표시도 없다 */
+  const bond = (a: string | null, b: string | null) => (a && b && book.roster[a]?.pairs?.find((p) => p.with === b)) || null;
   function team() {
     app.dataset.at = 'team';
     options.onPlace?.('team');
@@ -215,8 +218,24 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
         body.animate([{ transform: `translateX(${n ? 14 : -14}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' });
       });
     }
+    drawBond();
     $<HTMLButtonElement>('.go').disabled = pair.includes(null);
     $('.again').hidden = !!options.swap || last.length < 2 || pair.some((id) => id);
+  }
+  /** 함께 쓰는 필살기가 있는 둘이 나란히 서면 그 이름을 둘 사이에 한 번 긋는다 */
+  function drawBond() {
+    const one = bond(pair[0], pair[1]);
+    const old = screen.querySelector<HTMLElement>('.bond');
+    if (old?.dataset.id === one?.id) return;
+    old?.remove();
+    if (!one) return;
+    const el = document.createElement('b');
+    el.className = 'bond';
+    el.dataset.id = one.id;
+    el.innerHTML = `${ink('stroke', 4, '--c:var(--clot)')}${KNOT}<span>${one.name}</span>`;
+    $('.stage').append(el);
+    paint(el, 300, 220);
+    stamp($('.knot-mark', el), 220, 420);
   }
   /** n번 칸에 들일 사람의 목록. 다른 칸에 선 사람은 흐리고 고를 수 없다 */
   function spreadPeople(n: 0 | 1) {
@@ -230,6 +249,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     for (const b of $$<HTMLButtonElement>('.mug', el)) {
       const id = b.dataset.id!;
       b.disabled = id === other;
+      if (bond(other, id)) $('.face', b).insertAdjacentHTML('afterend', `<i class="kin-mark">${ink('splat', 1, '--c:var(--clot)')}${KNOT}</i>`);
       b.setAttribute('aria-pressed', String(id === pair[n]));
       b.onclick = () => choose(n, id);
     }
@@ -465,7 +485,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     });
     told.classList.toggle('many', open !== null);
     if (open === null) {
-      told.innerHTML = `${PLACES.map(({ label }, n) => `<button type="button" class="tell" data-n="${n}" tabindex="-1">${line(h.skills[n], label)}</button>`).join('')}${h.special ? `<div class="tell">${line(h.special, '필살기')}</div>` : ''}`;
+      told.innerHTML = `${PLACES.map(({ label }, n) => `<button type="button" class="tell" data-n="${n}" tabindex="-1">${line(h.skills[n], label)}</button>`).join('')}${h.special ? `<div class="tell">${line(h.special, '필살기')}</div>` : ''}${h.pairs?.length ? `<div class="bonds">${h.pairs.map((p) => `<span>${KNOT}${face(p.with)}<b>${p.name}</b></span>`).join('')}</div>` : ''}`;
       for (const b of $$<HTMLButtonElement>('button.tell')) b.onclick = () => unfold(+b.dataset.n!);
       return;
     }
