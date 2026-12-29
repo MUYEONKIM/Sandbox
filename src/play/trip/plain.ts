@@ -51,12 +51,12 @@ export function warmRunFight(back: string, party: readonly string[], foes: reado
   return Promise.all([load(back), warmFight(null, party, foes)]);
 }
 /** 맵마다 다른 전투 배경 */
-const BACKS: Record<PlainPlace, string> = { duskfield: 'bg-dusk', goldpath: 'bg-day', bramble: 'bg-day', beasthill: 'bg-dusk', marshgate: 'bg-marsh', isleway: 'bg-marsh', blackpool: 'bg-fen', wraithfen: 'bg-fen', rootgate: 'bg-wood', gladeway: 'bg-wood', thornway: 'bg-wood', oldgrove: 'bg-grove', cragfoot: 'bg-crag', ledgepath: 'bg-crag', windgap: 'bg-crag', cragtop: 'bg-cragtop', prismgate: 'bg-prism', raypath: 'bg-prism', halomere: 'bg-prism', sevenaltar: 'bg-altar' };
+const BACKS: Record<PlainPlace, string> = { duskfield: 'bg-ruinwind', goldpath: 'bg-ruin', bramble: 'bg-ruin', beasthill: 'bg-ruincourt', marshgate: 'bg-marsh', isleway: 'bg-marsh', blackpool: 'bg-fen', wraithfen: 'bg-fen', rootgate: 'bg-wood', gladeway: 'bg-wood', thornway: 'bg-wood', oldgrove: 'bg-grove', cragfoot: 'bg-crag', ledgepath: 'bg-crag', windgap: 'bg-crag', cragtop: 'bg-cragtop', prismgate: 'bg-prism', raypath: 'bg-prism', halomere: 'bg-prism', sevenaltar: 'bg-altar' };
 /** 지역을 고를 때의 그림. 큰 맵이 없는 지역은 갈림길의 배경을 쓴다 */
 const landBack = ({ id, entry }: PlainRegion) => (BACKS as Readonly<Record<string, string | undefined>>)[entry] ?? runBack(id, { kind: 'fight' });
 /** 쉼터의 배경. 적지 않은 맵은 평원의 것이다 */
 const CAMP_BACKS: Partial<Record<PlainPlace, string>> = { isleway: 'bg-camp-marsh', blackpool: 'bg-camp-marsh', gladeway: 'bg-camp-forest', thornway: 'bg-camp-forest', ledgepath: 'bg-camp-cliff', windgap: 'bg-camp-cliff', raypath: 'bg-camp-prism', halomere: 'bg-camp-prism' };
-const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp';
+const campOf = (map: PlainMapId) => CAMP_BACKS[map] ?? 'bg-camp-ruin';
 /** 낯선 곳마다의 배경(words.events의 id) */
 const NOOK_BACKS: Readonly<Record<string, string>> = { pillar: 'nook-pillar', well: 'nook-well', thorn: 'nook-thorn', sunkboat: 'nook-boat', lampstone: 'nook-statue', sunkbell: 'nook-bell', webpack: 'nook-web', rootspring: 'nook-spring', vineshrine: 'nook-shrine', winch: 'nook-winch', oldnest: 'nook-nest', bellcairn: 'nook-bells', sundial: 'nook-sundial', glasstree: 'nook-glasstree', lostmirror: 'nook-mirror', cloudwell: 'nook-cloudwell', emptyswing: 'nook-emptyswing', opencage: 'nook-opencage', oldscope: 'nook-oldscope', fallenstar: 'nook-fallenstar', stardesk: 'nook-stardesk', handwall: 'nook-handwall', clearpool: 'nook-clearpool', nichelamp: 'nook-nichelamp', emptythrone: 'nook-emptythrone', letterbottles: 'nook-letterbottles', waterclock: 'nook-waterclock', blankbook: 'nook-blankbook', openshackle: 'nook-openshackle', offertable: 'nook-offertable', stoppedorgan: 'nook-stoppedorgan', rainwindow: 'nook-rainwindow', emptycoffin: 'nook-emptycoffin', buriedgate: 'nook-buriedgate', emptysaddle: 'nook-emptysaddle', singingbone: 'nook-singingbone', brokenlance: 'nook-brokenlance', emptyshell: 'nook-emptyshell', warmhollow: 'nook-warmhollow', glassflower: 'nook-glassflower', ashhut: 'nook-ashhut', obsidianchime: 'nook-obsidianchime' };
 /** 쉼터가 있는 맵에 들어오면 앉은 그림을 미리 읽는다 */
@@ -103,7 +103,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
       screen = heroScreen(shell.root, {
         R: viewOf(book),
         book: mine,
-        back: region ? landBack(region) : 'bg-day',
+        back: region ? landBack(region) : 'bg-ruin',
         two: book.me.party,
         onPlace: (at) => (back.hidden = !region && at === 'team'),
         leave: async (two, food) => {
@@ -400,7 +400,7 @@ export function openPlainNook(
   const app = document.createElement('div');
   app.id = 'app';
   app.dataset.at = 'talk';
-  app.innerHTML = `<div id="back" class="found" aria-hidden="true"><img class="on" src="${src(NOOK_BACKS[book.nooks[spot] ?? ''] ?? 'bg-day')}" alt=""></div><main id="screen"></main>`;
+  app.innerHTML = `<div id="back" class="found" aria-hidden="true"><img class="on" src="${src(NOOK_BACKS[book.nooks[spot] ?? ''] ?? 'bg-ruin')}" alt=""></div><main id="screen"></main>`;
   shell.root.append(app);
   const screen = app.querySelector<HTMLElement>('#screen')!;
   const show = (text: string, opts: string[], extra = '') => {

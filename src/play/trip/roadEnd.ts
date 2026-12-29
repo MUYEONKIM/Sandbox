@@ -4,22 +4,22 @@ import { roadHelp } from '../../ui/helpText';
 import { ink } from './ink';
 import { arrival, arrived, envelope } from './letters';
 import letters from './letters.css?inline';
-import { called, tripKit } from './kit';
+import { called, load, tripKit } from './kit';
 import { paint, stamp } from './motion';
 import { arrows, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
 import { readyBrush } from './roadInk';
-import { bookRun, roadMap, type RoadBook, type RoadRun } from './roadMap';
+import { bookRun, roadMap, UNROLL_MS, type RoadBook, type RoadRun } from './roadMap';
 import { tripShell } from './shell';
 
-/** 이긴 길이 아래에서 군주까지 그어지는 시간 */
-const WALK_MS = 900;
+/** 한 층의 길이 그어지는 시간 */
+const STEP_MS = 230;
 export type RoadEndRun = RoadRun & Pick<RunView, 'id' | 'status' | 'end' | 'people'>;
 const clock = (ms: number) => {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** 판의 끝(2026-12-27): 지나온 길이 지도에 붉게 그어진다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
+/** 판의 끝(2026-12-27): 지나온 길을 위에서부터 붓이 따라 내려가고 화면도 함께 내려간다. 끝난 자리에서 멈추면 아래 칸에 결과가 적힌다. 누르면 바로 끝으로 간다. 돌아가기, 닫기, 뒤로 가기가 모두 back으로 이어진다 */
 export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, back: () => void, { name = '', meeting = false }: { name?: string; meeting?: boolean } = {}): RoadWindow {
   const won = view.status === 'won';
   const shell = tripShell(host.parent, won ? '승리' : '패배', { help: roadHelp(view.land), cover: host.cover });
@@ -30,12 +30,14 @@ export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, ba
   const joined = meeting ? [] : newcomers;
   const met = joined.length ? heroBook().then((mine) => joined.flatMap((id) => (mine?.roster[id]?.name ? [{ id, name: mine.roster[id].name! }] : []))) : Promise.resolve([]);
   const { giftIcon, face } = tripKit(R);
-  const map = roadMap(R, { ...view, next: [], ...(won && { at: null }) }, name);
+  const map = roadMap(R, { ...view, next: [], ...(won && { at: null }) }, name, true);
   const skip = new AbortController();
+  const end = view.path.at(-1) ?? null;
   const app = roadApp(shell, 'way', {
     onSize: () => {
       skip.abort();
       map.draw();
+      map.seek(end);
     },
     onClose: () => {
       skip.abort();
@@ -63,17 +65,25 @@ export function openRoadEnd(host: RoadHost, book: RoadBook, view: RoadEndRun, ba
   root.addEventListener('trip-key', () => skip.abort());
   const lord = map.el.querySelector<HTMLElement>('.wn[data-k=boss]')!;
 
-  void readyBrush().then(async () => {
+  void Promise.all([readyBrush(), load(`ink-map-${view.land}`), load('map-paper')]).then(async () => {
     if (!modal.isOpen) return;
     map.draw(true);
     app.classList.add('ready');
-    stamp(app.querySelector('h2')!, 220, 80);
-    const each = WALK_MS / Math.max(1, view.path.length);
+    map.unroll();
+    if (view.path.length) await Promise.race([new Promise((r) => setTimeout(r, UNROLL_MS * 0.7)), new Promise((r) => skip.signal.addEventListener('abort', r))]);
     let from: number | null = null;
     for (const id of view.path) {
-      await map.reach(from, id, each, skip.signal);
+      await map.reach(from, id, STEP_MS, true, skip.signal);
       from = id;
     }
+    if (!modal.isOpen) return;
+    // 바로 끝으로 왔을 때도 끝난 자리가 보인다
+    if (skip.signal.aborted) map.seek(end);
+    app.classList.add('told');
+    stamp(app.querySelector('h2')!, 220);
+    paint(app.querySelector('dl')!, 260, 140);
+    paint(app.querySelector('.way-bag')!, 260, 240);
+    paint(go, 240, 320);
     if (!won || !modal.isOpen) return;
     lord.insertAdjacentHTML('beforeend', ink('slash', 1, '', 'fell'));
     paint(lord.lastElementChild!, 180);
