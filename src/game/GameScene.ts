@@ -360,7 +360,8 @@ import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate, type FenceEdge } from './farmLayout';
 import { farmGlows, farmSprites } from './farmLand';
-import { fieldSample } from '../art/fieldPattern';
+import { isField } from '../art/fieldPattern';
+import { prepareField } from '../art/fieldReady';
 import { farmFenceSheet, FarmSails } from './farmView';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
@@ -481,11 +482,8 @@ const turnMap = (id: MapId) => TURN_FLOORS.has(id) || TURN_WORKS.has(id) || id =
 
 /** 작업장 바닥 눈 얼룩(xmas.ts paintSnowGround)을 칠할 칸: 막히지 않은 땅만. 채석장은 흙길 눈이다. */
 function snowKindOf(id: MapId, map: GameMap) {
-  // 견본 자리의 바닥 무늬에는 눈이 이미 들어 있다(fieldPattern.ts).
-  const painted = fieldSample(id);
   return (x: number, y: number): 'grass' | 'path' | null => {
     if (x < 0 || y < 0 || x >= map.size || y >= map.size) return null;
-    if (painted?.(x + 0.5, y + 0.5)) return null;
     const i = x + y * map.size;
     // 언덕 맵은 나무 밑도 같은 서리를 얹는다(칸 모양 풀빛 얼룩이 남지 않게).
     if (map.hill && isHillMap(id)) {
@@ -1833,6 +1831,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   create() {
+    prepareField(XMAS);
     onExperience((id) => this.myMate.did(id));
     startTicker(WORK_TICK_MS, () => this.updateWork());
     // 화면 회전 애니메이션(2026-12-06 회전 2단계): 첫 맵을 그리기(showMap) 전에 만든다.
@@ -2159,7 +2158,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       yield;
     }
     // 크리스마스: 바닥 눈 얼룩. 낚시터는 회전 0이 겨울 배경 그림이라 돌린 방향 바닥에만 얹는다(제가 정한 것).
-    if (SNOW_GROUND_MAPS.has(id) || (XMAS && hasBackdropFloor(id))) {
+    if ((SNOW_GROUND_MAPS.has(id) && !isField(id)) || (XMAS && hasBackdropFloor(id))) {
       // 언덕 맵은 바닥 픽셀을 다시 읽는다: 밀린 그리기를 눈 얼룩 앞에서 한 번 끝내 두어 한 프레임에 몰리지 않게 한다.
       if (map.hill) canvas.getContext('2d')!.getImageData(0, 0, 1, 1);
       yield;
@@ -3010,6 +3009,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       rect.height + DAYLIGHT_PAD * 2,
       info.mood ?? (sunless ? { color: 0, alpha: 0 } : null),
       id === DEFAULT_MAP,
+      isField(id),
     );
     if (sunless) this.daylight.force('evening', false);
     if (isTower(id)) this.showInterior(id);

@@ -11,16 +11,9 @@ export const FIELD_H = 256;
 const SIZE = FIELD_W * FIELD_H;
 const { mus, herbs, gravel, autumn, petals, rocks, snowRocks, powder, straw, trace, thaw } = TOWN_TONES;
 
-/** 견본을 칠하는 맵과 그 가운데 칸. 여기 없는 맵과 견본 밖은 예전 그대로다. */
-const SAMPLES: Record<string, readonly [number, number]> = { farm: [16, 17], backhill: [39, 58], cityhomes: [23, 30], citydown: [21, 21] };
-/** 견본 안인지(칸). 회전 0의 화면 한두 개 넓이다. */
-export function fieldSample(id: string): ((gx: number, gy: number) => boolean) | null {
-  const at = SAMPLES[id];
-  if (!at) return null;
-  if (id === 'farm') return () => true;
-  const [cx, cy] = at;
-  return (gx, gy) => Math.abs(gx - gy - cx + cy) < 17 && Math.abs(gx + gy - cx - cy) < 31;
-}
+/** 바닥을 이 무늬로 칠하는 맵. 눈도 무늬에 들어 있어 서리나 눈 얼룩을 따로 얹지 않는다. */
+const FIELD_MAPS: ReadonlySet<string> = new Set(['farm', 'backhill', 'cityhomes', 'citydown']);
+export const isField = (id: string) => FIELD_MAPS.has(id);
 
 export interface FieldPattern {
   /** 풀밭(겨울에는 풀이 솟은 눈밭) */
@@ -69,6 +62,8 @@ const FALLEN = ['........3.....', '.......44.....', '...3...54.4...', '...43.554
 export const TRACK = ['78634a 937c60 a98f70 bba182 ccb496 decbae', '5d5047 786757 8d7b69 a08e7a b3a28e c9bba8'].map((t) => t.split(' ').map((c) => parseInt(c, 16)));
 
 const made = new Map<boolean, FieldPattern>();
+/** 작업 스레드가 만든 무늬를 넣어 둔다(fieldReady.ts). */
+export const keepField = (snow: boolean, pattern: FieldPattern) => void (made.has(snow) || made.set(snow, pattern));
 
 /** 무늬 한 벌(계절마다 한 번 만들어 둔다). 만드는 데 드는 시간은 여러 번에 나눠 쓴다. */
 export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern, void> {
@@ -159,8 +154,8 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
         const spot = (s: number) => [x + Math.round((quick(col, row, s) - quick(col, row, s + 40)) * 16), y + Math.round((quick(col, row, s) + quick(col, row, s + 40) - 1) * 8)] as const;
         if (snow) {
           const [dx, dy] = spot(21);
-          if (quick(col, row, 80) < 0.2) snowBank(t, dx, dy, quick(col, row, 18));
-          if (seed < (thick ? 0.8 : 0.3)) {
+          if (quick(col, row, 80) < 0.24) snowBank(t, dx, dy, quick(col, row, 18));
+          if (seed < (thick ? 0.8 : 0.42)) {
             const count = 2 + Math.floor(quick(col, row, 22) * (thick ? 5 : 4));
             for (let a = 0; a < count; a++) {
               const [ax, ay] = spot(a + 2);
@@ -171,7 +166,7 @@ export function* fieldPatternSteps(snow: boolean): Generator<void, FieldPattern,
             }
           }
           if (seed > (thick ? 0.95 : 0.965)) boulder(t, dx, dy, quick(col, row, 1));
-          else if (seed > 0.9 && !thick) mark(t, dx, dy + 2, FALLEN, [straw[0], straw[1], straw[2], autumn[2], autumn[3], autumn[4]], seed > 0.93);
+          else if (seed > 0.935 && !thick) mark(t, dx, dy + 2, FALLEN, [straw[0], straw[1], straw[2], autumn[2], autumn[3], autumn[4]], seed > 0.95);
           continue;
         }
         for (let h = 0; h < (thick ? 9 : 6); h++) {

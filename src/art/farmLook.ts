@@ -337,7 +337,7 @@ export function* farmBeyondSteps(snow: boolean): Generator<void, FarmBeyond, voi
       const fy = frac(gy * 2) - 0.5;
       const d = fx * fx + fy * fy + rag * 0.03;
       if (d < 0.09) return snow && d < 0.04 ? powder[7] : d < 0.02 ? 0xd3d88a : d < 0.05 ? 0xa3b45a : 0x6f8440;
-      return snow && n > -0.2 ? white : frac(gy * 2) < 0.14 ? 0x553529 : rag > 0.3 ? 0x9f7048 : 0x795034;
+      return snow && n > -0.7 ? white : frac(gy * 2) < 0.14 ? 0x553529 : rag > 0.3 ? 0x9f7048 : 0x795034;
     }
     // 해바라기밭
     const fx = frac(gx * 2 + (Math.floor(gy * 2) & 1) * 0.5) - 0.5;
