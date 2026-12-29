@@ -1,5 +1,6 @@
 import { lamps } from './lamps';
-export { load } from './scenery';
+import { load as loadPark } from './scenery';
+import { cutouts, sheet } from './city-art';
 export const view = 'ride';
 import { Group, Quaternion, Vector3 as V, type ShaderMaterial } from 'three';
 import type { Kit } from '../viewer';
@@ -7,6 +8,10 @@ import { pose, ride } from './track';
 import { Model, paint, red, cream, teal, gold, iron } from '../kit/model';
 import { park } from './park';
 import { rolling } from './rolling';
+
+// 맨 앞 칸의 용머리와 등. 뒤에서 본 그림이다.
+const figure = sheet('coaster', 'dragon lamp');
+export async function load() { await Promise.all([loadPark(), figure.load()]); }
 
 export function coaster(material: ShaderMaterial, night: boolean) {
   const m = new Model(material);
@@ -84,8 +89,6 @@ function car(material:ShaderMaterial) {
   for(const x of [-.51,.51]){
     m.box(red,x,-.72,-.18,.16,.51,1.2);
     m.box(cream,x,-.49,-.18,.17,.055,1.2);
-    m.ball(gold,x,-.456,-.8,.141);
-    m.ball(0xffefac,x,-.412,-.79,.119,true);
     m.beam(gold,new V(x,-.53,-.4),new V(x*.72,-.275,-.52),.045);
     for(let i=1;i<=5;i++) m.ball(gold,x*i/6,-.49,-.55,.028);
   }
@@ -108,6 +111,16 @@ export function build(kit: Kit) {
   const hood=animate.panel(2,3,1.01,.335,head);
   hood.rotation.x=-Math.PI/2;
   hood.position.set(0,-.592,-.764);
+  const carved=cutouts(kit,figure.image);
+  const crest=(name:string,x:number,foot:number,z:number,w:number)=>{
+    const image=figure.image(name),h=w*image.height/image.width;
+    return carved.place(head,name,x,foot+h/2,z,w,h);
+  };
+  crest('dragon',0,-.64,-.96,.25);
+  for(const x of [-.51,.51]) {
+    const lamp=crest('lamp',x,-.6,-.8,.17);
+    if(kit.night)lamp.material.color.setHex(0xffffff);
+  }
   for(let i=0;i<10;i++){
     const {p,q}=pose(.939+i*.0031);
     for(const side of [-1,1]){
@@ -133,6 +146,6 @@ export function build(kit: Kit) {
       audio.update(speed,idx>1 && idx<5,dt);
     },
     pause: audio.dispose,
-    dispose(){audio.dispose();animate.dispose();},
+    dispose(){audio.dispose();animate.dispose();carved.dispose();},
   };
 }

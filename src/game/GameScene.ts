@@ -1356,7 +1356,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (other?.ride.id !== ride.id) continue;
         const gap = Math.abs(n - other.n);
         if (ride.id === 'fair-carousel' && Math.floor(n / 6) !== Math.floor(other.n / 6)) continue;
-        if (ride.id === 'fair-train' && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
+        if ((ride.id === 'fair-train' || ride.id === 'fair-coaster') && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
         if (gap === 1 || gap === wrap - 1) return other.riders[0];
       }
     },

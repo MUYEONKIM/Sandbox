@@ -11,9 +11,9 @@ import { loadMachine } from './paintwork';
 import { pond } from './pond';
 
 export const view = 'ride';
-const art = sheet('park-swan', 'dome', {
-  kiosk: 'sprites/city/pk-kiosk.png', lilies: 'sprites/city/pk-lotus.png',
-  gate: 'sprites/city/pk-arch.png', boathouse: 'sprites/city/pk-boathouse.png',
+const art = sheet('park-swan', 'dome kiosk boathouse', {
+  lilies: 'sprites/city/pk-lotus.png',
+  gate: 'sprites/city/pk-arch.png',
   clock: 'sprites/city/pk-clock.png', reeds: 'sprites/city/pk-reeds.png',
   fountain: 'sprites/city/pk-fountain.png',
 });
@@ -58,20 +58,29 @@ export function build(kit: Kit) {
     ground.fill();
     tree(i % 4, x, 0, z, h, h);
   }
+  // Round flowering shrubs look the same from every side, so they also hide the feet of the flat cutouts.
+  let kind = 0;
+  const shrub = (x: number, z: number, size: number) => tree(8 + kind++ % 4, x, -0.05, z, size, size * 0.94);
   for (let n = 0; n < 48; n++) {
     const a = n * tau / 48, x = Math.sin(a), z = Math.cos(a);
-    if (n % 4 === 0) {
+    // Every eighth step faces a building or the pier, so it stays open.
+    if (n % 8 === 0) continue;
+    if (n % 4 === 2) {
       tree(4, x * 16.7, 0, z * 16.7, 1.16, 3.1);
       if (kit.night) m.ball(0xffda7d, x * 16.7, 2.82, z * 16.7, 0.45, true);
     } else {
-      tree(n % 3 ? 5 : 6, x * 17.2, 0, z * 17.2, n % 3 ? 2 : 0.85, n % 3 ? 0.77 : 1.6);
+      if (n % 3 === 0) tree(6, x * 17.2, 0, z * 17.2, 0.85, 1.6);
+      else for (let i = -1; i <= 1; i++) {
+        const b = a + i * 0.045, r = 17.2 + (i ? 0 : 0.35);
+        shrub(Math.sin(b) * r, Math.cos(b) * r, 0.9 + rand() * 0.35);
+      }
     }
     if (n % 3 === 0) place(scene, 'reeds', x * 14.9, 0.37, z * 14.9, 1.36, 0.79, a);
     if (n % 5 === 1) place(scene, 'lilies', x * 11.7, 0.14, z * 11.7, 1.4, 0.35, a);
   }
   for (const [i, name] of ['dome', 'gate', 'clock', 'kiosk', 'boathouse', 'fountain'].entries()) {
     const a = tau * i / 6;
-    const w = [6.8, 3, 4.6, 4.3, 5.25, 5.3][i];
+    const w = [6.8, 3, 4.6, 5.2, 5.4, 5.3][i];
     const artImage = art.image(name);
     const h = w * artImage.height / artImage.width;
     const x = 18.7 * Math.sin(a), z = 18.7 * Math.cos(a);
@@ -80,6 +89,14 @@ export function build(kit: Kit) {
     ground.beginPath();
     ground.ellipse(x + 25.6, z + 25.6, w * 0.54, w * 0.18, -a, 0, tau);
     ground.fill();
+    // The clock and the fountain were drawn from above. A hedge covers their lower rims.
+    const low = name === 'clock' || name === 'fountain';
+    const count = low ? 9 : 4;
+    for (let j = 0; j < count; j++) {
+      const s = low ? (j / (count - 1) - 0.5) * (w + 0.5) : (j < 2 ? -1 : 1) * (w / 2 + (j % 2) * 0.75);
+      const r = 18.2 - (j % 2) * 0.3;
+      shrub(r * Math.sin(a) + s * Math.cos(a), r * Math.cos(a) - s * Math.sin(a), low ? 1.45 : 1.05);
+    }
   }
   land.finish();
   const wake = panel(draw(144, 96, c => {
