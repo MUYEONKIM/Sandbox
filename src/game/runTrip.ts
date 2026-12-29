@@ -174,7 +174,7 @@ function stepsFrom(world: World, from: Tile) {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const to = { x: at.x + dx, y: at.y + dy };
-        if (steps.has(cellKey(to.x, to.y)) || !world.canStep(at, dx, dy)) continue;
+        if (steps.has(cellKey(to.x, to.y)) || !world.canWalk(at, dx, dy)) continue;
         steps.set(cellKey(to.x, to.y), next);
         line.push(to);
       }

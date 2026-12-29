@@ -7,6 +7,7 @@ import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { gateOpen, MAP_LINKS, TOWN_LINKS, type LinkGate } from './mapLinks';
 import { arrivalFor, type MapId } from './maps';
+import { markPressed, type Press } from './pressMarks';
 import { RideView, type Passenger, type RideHost } from './rideView';
 import { TOWN_STOPS } from './townPlan';
 
@@ -233,6 +234,16 @@ export class CityTransit {
     return { x: clamp(tile.x, ride.x, ride.w), y: clamp(tile.y, ride.y, ride.d) };
   }
 
+  /** 느낌표를 붙일 곳(pressMarks.ts): 타는 곳의 이름표 위. 정류장에는 붙이지 않는다 */
+  presses(): Press[] {
+    const at = (x: number, y: number, id: string, up: number, cell: Tile): Press =>
+      ({ id, x, y, lift: this.host.lift(Math.floor(x), Math.floor(y)) + up, press: () => void this.tap(cell, NaN, NaN) });
+    return [
+      ...this.rides.map((r) => at(r.x + (r.w - 1) / 2, r.y + (r.d - 1) / 2, `${this.host.mapId()}:${r.id}`, 78, r)),
+      ...this.boards.map((b) => at(b.x, b.y, `${b.map}:${b.ride}`, 54, b)),
+    ];
+  }
+
   private stopBeside(tile: Tile) {
     return this.stops.find((s) => beside(tile, s.x, s.y));
   }
@@ -361,6 +372,7 @@ export class CityTransit {
   private board(ride: HillRide) {
     if (this.riding || !this.host.free() || performance.now() - this.offAt < AGAIN_AFTER_MS) return;
     this.host.boarding();
+    markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
     this.riding = { ride, view, since: performance.now() };
     view.place(0);

@@ -50,7 +50,7 @@ function roads({ host }: TrickDesk, from: Tile, open: (t: Tile) => boolean) {
   for (const t of list) {
     for (const [dx, dy] of SIDES) {
       const to = { x: t.x + dx, y: t.y + dy };
-      if (was.has(id(to)) || !open(to) || !world.canStep(t, dx, dy)) continue;
+      if (was.has(id(to)) || !open(to) || !world.canWalk(t, dx, dy)) continue;
       was.set(id(to), t);
       list.push(to);
     }
