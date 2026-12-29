@@ -25,13 +25,14 @@ export function worldRect(size: number) {
 /**
  * 맵 앞쪽 두 변(왼쪽 아래·오른쪽 아래) 아래로 보이는 블록 옆면을 바닥 그림에서 지운다(2026-12-03, 맵 바깥에 풍경 그림이 이어지는 맵:
  * 떠 있는 판처럼 보이지 않게, mapBackdrop.ts). 윗면 마름모(격자 꼭짓점 넷)는 그대로 두고, 그 아래를 투명하게 한다.
+ * inset(px)만큼 안쪽부터 지운다: 바깥 그림이 같은 무늬로 이어지는 맵은 변에 남는 옆면 점까지 지운다.
  */
-export function trimGroundSides(canvas: HTMLCanvasElement, size: number) {
+export function trimGroundSides(canvas: HTMLCanvasElement, size: number, inset = 0) {
   const rect = worldRect(size);
   const ctx = canvas.getContext('2d')!;
   const at = (gx: number, gy: number) => {
     const p = gridToWorld(gx, gy);
-    return { x: p.x - rect.left, y: p.y };
+    return { x: p.x - rect.left, y: p.y - inset };
   };
   const left = at(0, size);
   const bottom = at(size, size);

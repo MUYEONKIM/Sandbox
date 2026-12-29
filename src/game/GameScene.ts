@@ -2153,7 +2153,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const canvas = yield* paintWorkGroundSteps(map, id as WorkId, r);
     // 농장은 바깥 들판이 이어져 앞쪽 블록 옆면을 지운다(2026-12-24, farmLand.ts).
-    if (id === 'farm') trimGroundSides(canvas, map.size);
+    if (id === 'farm') trimGroundSides(canvas, map.size, 1);
     if (map.hill && isHillMap(id)) {
       paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), SNOW_MAPS.has(id));
       yield;
