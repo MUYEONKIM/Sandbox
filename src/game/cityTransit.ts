@@ -4,7 +4,7 @@ import type { Options } from '../view3d';
 import { gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
 import type { Tile } from './world';
-import { roomBoards } from './cityRooms';
+import { roomBoards, roomRides } from './cityRooms';
 import { experience } from './experience';
 import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { gateOpen, MAP_LINKS, TOWN_LINKS, type LinkGate } from './mapLinks';
@@ -67,7 +67,7 @@ const YARDS: readonly { map: LinkGate & MapId; name: string }[] = [
   { map: 'orchard', name: '과수원' },
 ];
 const stopsOf = (map: string): readonly HillStop[] => (isHillMap(map) ? (hillMap(map).stops ?? []) : map === TOWN ? TOWN_STOPS : []);
-const ridesOf = (map: string): readonly HillRide[] => (isHillMap(map) ? (hillMap(map).rides ?? []) : []);
+export const ridesOf = (map: string): readonly HillRide[] => (isHillMap(map) ? (hillMap(map).rides ?? []) : roomRides(map));
 
 /** from 맵의 정류장 here에서 갈 수 있는 정류장들: 걸어서도 닿는 맵의 것만, 시작마을을 앞에 두고 맵 자료에 적은 차례로 */
 export function busStopsFrom(from: string, here: HillStop, maps: readonly HillMapId[]): BusStop[] {

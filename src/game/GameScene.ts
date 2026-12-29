@@ -116,7 +116,7 @@ import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomB
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
-import { CityTransit, openPickList } from './cityTransit';
+import { CityTransit, openPickList, ridesOf } from './cityTransit';
 import { FairRides } from './fairRides';
 import { DownTown } from './downTown';
 import { openPictures } from '../ui/pictures';
@@ -259,7 +259,7 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillShade, type HillSign, WIDE_MAPS } from './hillMaps';
+import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillRide, type HillShade, type HillSign, WIDE_MAPS } from './hillMaps';
 import { GaleSky } from './galeSky';
 import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
@@ -1296,7 +1296,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 다른 사람이 탄 탈것(2026-12-26, game/otherRides.ts) */
   private readonly otherRides = new OtherRides(
     this.rideHost,
-    (id) => (isHillMap(this.mapId) ? hillMap(this.mapId).rides?.find((ride) => !ride.closed && ride.id === id) : undefined),
+    (id) => ridesOf(this.mapId).find((ride) => !ride.closed && ride.id === id),
     () => this.serverNow(),
     (id, at) => this.rideLight(id, at),
   );
@@ -3401,9 +3401,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.showStarSea(hillMap(id));
       this.showAbyssSea(hillMap(id));
       this.boneWind.enter(hillMap(id), (image) => this.mapImages.push(image));
-      this.showFair(hillMap(id));
-      this.showDowntown(hillMap(id));
+      if (hillMap(id).fair) this.showFair(ridesOf(id));
+      if (hillMap(id).downtown) this.showDowntown(id);
       this.showFountains(hillMap(id));
+    }
+    if (isCityRoom(id)) {
+      if (ridesOf(id).length) this.showFair(ridesOf(id), false);
+      if (id === 'down_clock') this.showDowntown(id);
     }
     if (id === 'kitchen' || id === 'campfire') {
       const steam = (this.cookSteam ??= new CookSteam(this));
@@ -4446,8 +4450,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 놀이동산의 도는 그림들을 세운다. 그 맵에 처음 들어갈 때 만든다. */
-  private showFair({ fair, rides }: HillMap) {
-    if (!fair) return;
+  private showFair(rides: readonly HillRide[], crowd = true) {
     this.fair ??= new FairRides({
       guestAtlas: () => guestAtlas(this),
       art: propArt,
@@ -4466,15 +4469,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.time.delayedCall(FAIR_VIEW_MS, () => modal.close());
       },
     });
-    this.fair.enter(rides ?? []);
+    this.fair.enter(rides, crowd);
     this.viewRelayout.push(() => this.fair?.relayout());
   }
 
   /** 번화가의 시계 바늘과 등 줄을 세운다. 그 맵에 처음 들어갈 때 만든다. */
-  private showDowntown({ downtown }: HillMap) {
-    if (!downtown) return;
+  private showDowntown(id: MapId) {
     this.downtown ??= new DownTown({ scene: this, texture: (name) => this.spriteTexture(name), keep: (image) => this.mapImages.push(image) });
-    this.downtown.enter();
+    this.downtown.enter(id);
     this.viewRelayout.push(() => this.downtown?.relayout());
   }
 

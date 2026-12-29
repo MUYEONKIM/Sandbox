@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { spritePixels, sprite, type SpriteName } from '../art/sprites';
 import { DOWN_STRINGS } from '../art/downLook';
-import { depthOf, gridToWorld } from '../iso';
+import { depthOf, gridToWorld, viewTurn } from '../iso';
 import { KST_OFFSET_MS } from './residentSchedule';
 
 /** 큰 번화가에서 스스로 움직이는 것들(2026-12-30): 시계탑의 바늘, 뒷골목 마당을 가로지르는 붉은 등 줄 */
@@ -31,7 +31,20 @@ const LANTERN = [0, 13, 15, 25] as const;
 /** 등과 등 사이(화면 px) */
 const EVERY = 27;
 
+/** 시계탑 안의 톱니 그림(tools gen_rooms.py): 네 장씩 세 줄, 장 크기, 가운데 땅 점의 높이, 놓는 가운데(맵 칸) */
+const GEARS: SpriteName = 'city/dt-r-gears';
+const GEAR_FRAMES = 12;
+const GEAR_W = 184;
+const GEAR_H = 208;
+const GEAR_FOOT = 156;
+const GEAR_AT = [15 + 13, 15 + 8.5] as const;
+const GEAR_MS = 130;
+
 export class DownTown {
+  private clockRoom = false;
+  private gears: Phaser.GameObjects.Image[] = [];
+  private step = -1;
+  private reversed = false;
   private on = false;
   private minute = -1;
   private clock: Phaser.Textures.Texture | null = null;
@@ -39,13 +52,15 @@ export class DownTown {
 
   constructor(private readonly host: DownHost) {}
 
-  enter() {
-    this.on = true;
+  enter(map: string) {
+    this.on = map === 'citydown';
+    this.clockRoom = !this.on;
     this.relayout();
   }
 
   leave() {
-    this.on = false;
+    this.on = this.clockRoom = false;
+    this.gears = [];
     this.strings = [];
     if (this.host.scene.textures.exists(STRINGS)) this.host.scene.textures.remove(STRINGS);
   }
@@ -53,10 +68,44 @@ export class DownTown {
   /** 들어왔을 때와 방향이 바뀌었을 때 */
   relayout() {
     if (this.on) this.hang();
+    if (this.clockRoom) this.mesh();
   }
 
   update(now: number) {
     if (this.on) this.tellTime(now);
+    if (!this.clockRoom) return;
+    const step = Math.floor(now / GEAR_MS) % GEAR_FRAMES;
+    if (step === this.step) return;
+    this.step = step;
+    this.gears.forEach((image, i) => image.setFrame(`${this.reversed ? GEAR_FRAMES - 1 - step : step}|${i}`, false, false));
+  }
+
+  /** 시계탑 안의 톱니 셋: 한 장을 16px 띠로 잘라 띠마다 그 칸의 깊이로 놓는다. 뒤에서 볼 때는 거꾸로 돈다. */
+  private mesh() {
+    const { scene } = this.host;
+    const texture = scene.textures.get(this.host.texture(GEARS));
+    const strips = Math.ceil(GEAR_W / 16);
+    if (!texture.has('0|0'))
+      for (let n = 0; n < GEAR_FRAMES; n++) for (let i = 0; i < strips; i++) texture.add(`${n}|${i}`, 0, (n % 4) * GEAR_W + i * 16, Math.floor(n / 4) * GEAR_H, Math.min(16, GEAR_W - i * 16), GEAR_H);
+    for (const image of this.gears) image.destroy();
+    const [cx, cy] = GEAR_AT;
+    const o = gridToWorld(cx, cy);
+    const along = gridToWorld(cx + 1, cy);
+    const side = Math.sign(along.x - o.x);
+    // 칸 x가 커지는 쪽이 화면에서 오른쪽 아래면 그림 그대로, 왼쪽 아래나 오른쪽 위면 뒤집는다.
+    const flip = side !== Math.sign(along.y - o.y);
+    this.reversed = viewTurn() === 1 || viewTurn() === 2;
+    this.gears = Array.from({ length: strips }, (_, i) => {
+      const from = i * 16 - GEAR_W / 2;
+      const wide = Math.min(16, GEAR_W - i * 16);
+      const left = flip ? -from - wide : from;
+      const cell = cx + ((left + wide / 2) / 16) * side;
+      const x = Math.max(cx - 5, Math.min(cx + 4, Math.floor(cell)));
+      const image = scene.add.image(o.x + left, o.y - GEAR_FOOT, GEARS, `0|${i}`).setOrigin(0, 0).setFlipX(flip).setDepth(depthOf(x, Math.floor(cy)) + 0.4);
+      this.host.keep(image);
+      return image;
+    });
+    this.step = -1;
   }
 
   /** 시계 그림에 바늘을 그려 넣는다. 그림을 다시 올리는 것은 분이 바뀔 때 한 번이다(네 방향이 같은 그림이라 돌려도 그대로). */

@@ -4,6 +4,7 @@ import { ROOM_AT, isCityRoom } from './cityRooms';
 import { experience } from './experience';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SIGHTS } from './sights/arts';
+import { DOWN_SIGHTS } from './sights/down';
 import { HOMES_SIGHTS } from './sights/homes';
 import { TOWER_SIGHTS } from './sights/tower';
 
@@ -27,7 +28,7 @@ export interface Sight {
   titles?: readonly string[];
 }
 
-const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS, ...ARTS_SIGHTS };
+const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS, ...ARTS_SIGHTS, ...DOWN_SIGHTS };
 
 interface Tile {
   x: number;

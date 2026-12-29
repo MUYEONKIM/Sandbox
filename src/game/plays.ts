@@ -1,5 +1,6 @@
 import { gridToWorld } from '../iso';
 import { experience } from './experience';
+import { openGramophone, stopGramophone } from './gramophone';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SPOTS } from './rooms/arts';
 import type { StallId } from '../net/stalls';
@@ -99,6 +100,7 @@ function hauntedObject(name: string, x: number, y: number, w: number, d: number,
 export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   down_arcade: [{ id: 'down-arcade', kind: 'beat', name: '박자 놀이', cells: [[15, 17]], stand: [16, 17] }],
   // 사진기와 서는 칸이 세 칸 떨어져 마주 본다: 배경지 위 서는 칸에서도 열린다.
+  down_record: [{ id: 'down-gramophone', kind: 'nook', name: '축음기', hint: '음악 고르기', up: 74, cells: [[25, 23]], stand: [25, 24], run: openGramophone }],
   down_photo: [{ id: 'down-photo', kind: 'photo', name: '사진기', cells: [[17, 20], [17, 17]], stand: [17, 17] }],
   school_music: [{ id: 'school-piano', kind: 'piano', name: '피아노', cells: line(17, 17, 3, 2), stand: [18, 19] }],
   school_lib: [shelf(0, 18, 18), shelf(1, 22, 18), shelf(2, 18, 23), shelf(3, 22, 23)],
@@ -254,6 +256,7 @@ export class Plays {
 
   leave() {
     this.shut();
+    stopGramophone();
     this.note?.remove();
     this.note = undefined;
     this.list = [];

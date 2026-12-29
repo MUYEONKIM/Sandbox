@@ -415,6 +415,7 @@ const PLANS: Record<string, Plan> = {
 };
 
 export class FairRides {
+  private on = false;
   private park: FairPark | null = null;
   private rides = new Map<string, FairRide>();
   private now = 0;
@@ -425,12 +426,14 @@ export class FairRides {
 
   constructor(private readonly host: FairHost) {}
 
-  enter(rides: readonly HillRide[]) {
+  /** crowd: 놀이공원 둘레의 것(풍선, 행렬)도 세운다. 다른 곳(백화점 옥상)에서는 탈것만 세우고 가운데를 그 자리에 맞춘다. */
+  enter(rides: readonly HillRide[], crowd = true) {
     this.leave();
-    this.park = new FairPark(this.host);
+    this.on = true;
+    if (crowd) this.park = new FairPark(this.host);
     for (const r of rides) {
       const name = r.id.slice(5);
-      const plan = PLANS[name];
+      const plan = PLANS[name] && (crowd ? PLANS[name] : { ...PLANS[name], x: r.x + r.w / 2, z: r.y + r.d / 2 });
       if (plan) this.rides.set(r.id, new Assembly(this.host, name, r.ms, plan));
       else if (name === 'coaster') this.rides.set(r.id, new Coaster(this.host, r.ms));
     }
@@ -438,6 +441,7 @@ export class FairRides {
   }
 
   leave() {
+    this.on = false;
     this.park?.destroy();
     this.park = null;
     for (const ride of this.rides.values()) ride.clear();
@@ -457,11 +461,11 @@ export class FairRides {
   }
 
   update(time: number) {
-    if (!this.park) return;
+    if (!this.on) return;
     this.now = time;
     const tick = Math.floor(time / TICK_MS);
     if (this.tick === tick) return void this.mine?.update(time);
-    this.park.update(time, this.tick < 0);
+    this.park?.update(time, this.tick < 0);
     this.tick = tick;
     for (const ride of this.rides.values()) ride.update(time);
     if (this.cabin >= 0 && Math.sin((time / 120000 + this.cabin / 12) * TAU) > 0.995) {
