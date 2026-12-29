@@ -410,11 +410,20 @@
 /* ── F 안내(ground.ts): 휴대폰은 캐릭터 둘레를 눌러 걷으므로 발밑 대신 아래 막대 바로 위 가운데에 띄운다 ── */
 #hud.phone-menu .pickup-hint {
   top: auto;
-  bottom: calc(var(--bar-top) + 6px);
+  bottom: calc(var(--bar-top) + 10px);
+  justify-content: center;
+  min-width: 150px;
   max-width: calc(100% - 16px);
-  padding: 2px 12px;
-  font: var(--t-body);
-  text-shadow: var(--thick);
+  height: 56px;
+  padding: 0 14px;
+  border-width: 9px 9px 15px !important;
+  border-image-width: 9px 9px 15px !important;
+  font: 400 20px/26px var(--font-head);
+}
+
+#hud .pickup-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── 채팅 창이 닫혀 있을 때 들어온 남의 말: 아래 막대 바로 위 왼쪽에 두 줄까지 5초 ── */
@@ -494,7 +503,7 @@
   #hud.phone-menu .pet-status:not(.pet-guest, .pet-none) {
     display: grid;
     right: 64px;
-    bottom: min(calc(var(--bar-top) + 52px), calc(100% - 208px));
+    bottom: min(calc(var(--bar-top) + 74px), calc(100% - 208px));
     width: 464px;
     grid-template-columns: 1fr 1fr;
     column-gap: 16px;
@@ -616,17 +625,13 @@
 
   /* 채팅 창과 채팅 띄우기는 F 안내 한 줄 위로 */
   #hud.phone-menu .chat,
-  #hud.phone-menu .pm-flash {
-    bottom: calc(var(--bar-top) + 50px);
+  #hud.phone-menu .pm-flash,
+  #hud.phone-menu .pet-status,
+  #hud.phone-menu .pet-chip {
+    bottom: calc(var(--bar-top) + 72px);
   }
 
-  /* 펫 창을 열어 두면 F 안내는 왼쪽으로 비키고, 채팅 띄우기도 채팅 창처럼 펫 창 왼쪽까지만 쓴다(넘치는 말은 …로 줄임). */
-  #hud.phone-menu.pm-open-pet .pickup-hint {
-    left: 8px;
-    max-width: calc(100% - 250px);
-    transform: none;
-  }
-
+  /* 펫 창을 열어 두면 채팅 띄우기도 채팅 창처럼 펫 창 왼쪽까지만 쓴다(넘치는 말은 …로 줄임). */
   #hud.phone-menu.pm-open-pet .pm-flash {
     max-width: min(320px, calc(100% - 256px));
   }
