@@ -1,3 +1,4 @@
+import { orchardOpen, ORCHARD_FARM_ROAD } from './orchardGate';
 import { fieldPlant } from '../art/fieldLeaves';
 import type { SpriteName } from '../art/sprites';
 import { FARM_FENCE_SHEET, FARM_PROPS, farmFences } from './farmLayout';
@@ -35,7 +36,10 @@ export const FARM_ROADS: readonly { points: readonly Pt[]; half: number }[] = [
 const RANCH_ROAD: { points: readonly Pt[]; half: number } = { half: 0.95, points: [[45, 7], [48.9, 7.1], [55, 7], [58.4, 4.6], [60.4, -3], [62.6, -14], [66, -28], [74, -52]] };
 export const FARM_RANCH_GATE = { sprite: 'ranch/place/gate' as SpriteName, x: 53, y: 5, w: 1, d: 4, face: [1, 0] as Pt, side: 'right' as const };
 export const FARM_RANCH_LAMPS: readonly Pt[] = [[50.6, 5.4], [57.4, 3.4]];
-export const farmRoads = () => (ranchOpen() ? [...FARM_ROADS, RANCH_ROAD] : FARM_ROADS);
+export function farmRoads() {
+  const roads = ranchOpen() ? [...FARM_ROADS, RANCH_ROAD] : FARM_ROADS;
+  return orchardOpen() ? [...roads, ORCHARD_FARM_ROAD] : roads;
+}
 
 /** 냇물(가운데 선): 북동쪽에서 내려와 물레방아를 돌리고 동쪽 변을 따라 흐른 뒤 다리 밑을 지나 연못에 든다. */
 export const FARM_STREAM: readonly Pt[] = [[88, -52], [74, -22], [65.5, 0], [62.5, 13], [60.4, 19.4], [56.5, 20.9], [52.8, 21.6], [51.3, 25.5], [51.5, 34], [52.7, 43], [53, 49.2], [54.2, 53], [51, 60], [44, 66.5], [30, 70.5], [10, 72.5], [-12, 78], [-44, 96]];

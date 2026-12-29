@@ -1,3 +1,4 @@
+import { orchardOpen, ORCHARD_FARM_ROW } from '../game/orchardGate';
 import { ranchOpen } from '../game/ranchGate';
 import { isPlot } from '../game/farm';
 import { FARM_KNOLL, FARM_MAX_LEVEL, FARM_PAD, FARM_POND, farmRoads, FARM_SPAN, FARM_STREAM, FARM_STREAM_HALF, FARM_ZONES, Zone } from '../game/farmLand';
@@ -85,6 +86,7 @@ export function farmGround(size: number, snow: boolean, f: FieldPattern): (gx: n
   for (const { sprite, x, y } of FARM_PROPS) if (BEDS.test(sprite) && kinds[x + y * size] === K_MEADOW) kinds[x + y * size] = K_BED;
 
   const earth = TRACK[snow ? 1 : 0];
+  const orchardPath = orchardOpen();
   const ranchPath = ranchOpen();
   /** 심을 수 있는 땅: 이랑이 진 묵은 밭. 칸마다 가는 고랑으로 나뉘고 모서리 넷에 하나꼴로 말뚝이 선다. */
   const plot = (gx: number, gy: number, at: number, style: number): Color => {
@@ -138,6 +140,9 @@ export function farmGround(size: number, snow: boolean, f: FieldPattern): (gx: n
     const soft = () => (bank < 0.42 + rag * 0.5 && !open ? f.verge[at] : f.lawn[at]);
     /** 길 안쪽으로 들어온 깊이. 풀이 삐져나온 가장자리 밑에는 가는 그늘이 진다. */
     const dirt = (deep: number) => (deep < 0 ? soft() : deep < 0.07 ? earth[1] : f.track[at]);
+    if (orchardPath && gx < 2.1 && Math.abs(gy - ORCHARD_FARM_ROW - 1) < 1.3) {
+      return dirt(1 + rag * 0.4 - Math.abs(gy - ORCHARD_FARM_ROW - 1));
+    }
     if (kind === K_LANE) {
       const lx = laneOf(cx);
       const ly = laneOf(cy);

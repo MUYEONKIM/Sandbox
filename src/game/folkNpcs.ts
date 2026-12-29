@@ -12,6 +12,7 @@ export const FOLK_NPCS: readonly NpcSpec[] = TRIP_ART.folk.map((id) => ({
 
 /** 뒷모습의 윗옷 색. 앞모습에서 뽑으면 소매나 든 물건의 색이 되는 사람만 적는다 */
 export const FOLK_BACKS: Readonly<Record<string, readonly [number, number, number]>> = {
+  orchardist: [74, 89, 42],
   trapper: [176, 64, 48],
   rosekeeper: [236, 208, 96],
   ringsmith: [44, 54, 112],

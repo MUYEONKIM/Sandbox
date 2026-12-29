@@ -1,3 +1,4 @@
+import { orchardOpen, ORCHARD_FARM_ROW } from './orchardGate';
 import { PLAINS_SIZE } from '../config';
 import type { HillExit, HillMapId } from './hillMaps';
 import { exitCells, hillMap } from './hillMaps';
@@ -18,10 +19,10 @@ export interface LinkEnd extends HillExit {
  * 아무나 지나지 못하는 이음의 이름. 짝의 셋째 자리에 적는다. 닫혀 있으면 길 끝에 포탈도 이름표도 없다(길과 표지 그림은 그대로 서 있다).
  * 여는 것은 서버가 준 갈 수 있는 지역(PlainMe.open)이다. 여정을 받을 때마다 plainTrip.ts가 setGates로 알리고, 받기 전에는 닫혀 있다.
  */
-export type LinkGate = 'marsh' | 'forest' | 'cliff' | 'ranch';
+export type LinkGate = 'marsh' | 'forest' | 'cliff' | 'ranch' | 'orchard';
 const opened = new Set<string>();
-/** 목장은 여정이 아니라 목장 스위치가 연다(ranchGate.ts). */
-export const gateOpen = (gate: LinkGate): boolean => (gate === 'ranch' ? ranchOpen() : opened.has(gate));
+/** 농장에서 나가는 길은 각 장소의 스위치가 연다. */
+export const gateOpen = (gate: LinkGate): boolean => gate === 'orchard' ? orchardOpen() : gate === 'ranch' ? ranchOpen() : opened.has(gate);
 /** 열린 이음을 통째로 바꾼다. 달라졌으면 true */
 export function setGates(open: readonly string[]): boolean {
   if (open.length === opened.size && open.every((id) => opened.has(id))) return false;
@@ -139,8 +140,9 @@ export interface FarmEnd extends HillExit {
   map: 'farm';
 }
 
-/** 농장 동쪽 풀밭 띠의 빈 두 줄에서 목장 서쪽 문으로(2026-12-29). 목장이 닫혀 있으면 길도 표지도 없다. */
+/** 농장 양쪽 끝에서 두 칸씩 잇는다. 닫혀 있으면 길도 표지도 없다. */
 export const FARM_LINKS: readonly (readonly [FarmEnd, LinkEnd, { gate: LinkGate }])[] = [
+  [{ map: 'farm', side: 'west', from: ORCHARD_FARM_ROW, width: 2 }, { map: 'orchard', side: 'east', from: 27, width: 2 }, { gate: 'orchard' }],
   [{ map: 'farm', side: 'east', from: 6, width: 2 }, { map: 'ranch', side: 'west', from: 17, width: 2 }, { gate: 'ranch' }],
 ];
 

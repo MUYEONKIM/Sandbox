@@ -1,3 +1,4 @@
+import { paintOrchardFloor } from '../art/orchardFloor';
 import { Ranch } from './ranch';
 import { goodsCount, goodsLeft } from '../net/goods';
 import { bedFrames } from '../art/fieldLeaves';
@@ -2221,6 +2222,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 농장은 바깥 들판이 이어져 앞쪽 블록 옆면을 지운다(2026-12-24, farmLand.ts).
     if (id === 'farm') trimGroundSides(canvas, map.size, 1);
     if (map.hill && isHillMap(id)) {
+      if (id === 'orchard') paintOrchardFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillView(map.hill, r), SNOW_MAPS.has(id));
       paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), SNOW_MAPS.has(id));
       yield;
     }
@@ -10635,6 +10637,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const propPose = `sit${prop.z <= 5 ? 'Floor' : ''}${back ? 'Back' : ''}` as const;
       const propFlip = face === 'SE' || face === 'NE';
       const c = gridToWorld(prop.cx, prop.cy);
+      if (this.mapId === 'orchard') c.y -= this.world.groundLift(x, y);
       const { w: pw, h: ph, ax: pax, ay: pay } = lookBody().frames[propPose];
       const person = { x: Math.round(c.x + prop.dx), y: Math.round(c.y + prop.dy - prop.z), depth: propSeatDepth(this.mapId, x, y, back) };
       avatar.setPosture({
@@ -12828,7 +12831,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private snowyTexture(key: string, rule: boolean, map = this.mapId): string | null {
     if (key.startsWith('field/')) return null;
     // 대표 장소와 유적(land/, ruin/)은 어두운 돌이라 얇은 눈 테두리는 보이지 않아 어느 맵에서나 두껍게 얹는다.
-    if (DEEP_SNOW_MAPS.has(map) || /^(land|ruin|ranch)\//.test(key) || (map === DEFAULT_MAP && isTownDeepSnow(key))) return this.deepSnowTexture(key);
+    if (DEEP_SNOW_MAPS.has(map) || /^(orchard|land|ruin|ranch)\//.test(key) || (map === DEFAULT_MAP && isTownDeepSnow(key))) return this.deepSnowTexture(key);
     if ((XMAS_SNOWY as readonly string[]).includes(key)) {
       const snowy = `${key}@snow`;
       if (!this.textures.exists(snowy)) {
