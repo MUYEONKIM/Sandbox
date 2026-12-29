@@ -4,23 +4,28 @@ import type { RoomDef } from '../cityRooms';
 /** 방 바닥의 뒤 모서리 칸(cityRooms.ts ROOM_AT과 같은 값. 서로 불러오지 않게 여기 따로 적는다) */
 const ROOM_AT = 15;
 
+// 장식은 벽면에만 그려 계단과 문 앞을 비워 둔다.
+function hallWall(side: 'left' | 'right' | 'frontLeft' | 'frontRight') {
+  return [
+    [side, 'pillar', 0], [side, 'tallwin', 1, 4], [side, 'lamp', 5], [side, 'pillar', 6],
+    [side, 'drape', 7, 5], [side, 'pillar', 13], [side, 'lamp', 14], [side, 'tallwin', 15, 4],
+    [side, 'pillar', 19],
+  ] as const;
+}
+
 /** 성의 홀과 탑, 귀신의 집 세 방, 정문과 큰길의 가게들. */
 export const FAIR_ROOMS = {
   fair_castle: {
     name: '성의 홀',
     size: [22, 20],
-    look: 'ivory',
+    look: 'palace',
     out: { at: 10, to: 'fairgate', art: 'wood' },
     zones: [
       [1, 1, 20, 18, 'marble'], [1, 6, 6, 13, 'stage'], [2, 7, 5, 12, 'red_rug'],
       [6, 8, 21, 11, 'runner'], [7, 3, 15, 4, 'red_rug'], [7, 15, 15, 16, 'red_rug'],
     ],
     walls: [
-      ['right', 'arch', 1, 4], ['right', 'pillar', 6], ['right', 'banner', 8],
-      ['right', 'arch', 10, 4], ['right', 'pillar', 15], ['right', 'banner', 17],
-      ['left', 'lamp', 3], ['left', 'pillar', 6], ['left', 'drape', 8, 4], ['left', 'pillar', 13], ['left', 'lamp', 16],
-      ['frontLeft', 'arch', 1, 4], ['frontLeft', 'banner', 7], ['frontLeft', 'arch', 10, 4], ['frontLeft', 'banner', 17],
-      ['frontRight', 'banner', 4], ['frontRight', 'banner', 15],
+      ...hallWall('right'), ...hallWall('left'), ...hallWall('frontLeft'), ...hallWall('frontRight'),
     ],
     steps: [
       { x: 2, y: 3, to: 'fair_tower', label: '성의 탑', stand: [6, 9] },

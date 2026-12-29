@@ -1329,7 +1329,7 @@ function* hills(id: HillMapId, size: number, r = 0): Generator<void, FloorShader
   const bank: Shader = (gx, gy, sx, sy) => {
     const h = hash2(sx >> 1, sy);
     if (deep) return h > 0.6 ? 0xc3d7e6 : 0xa9c4d9;
-    if (look) return look.bank[h > 0.75 ? 0 : h > 0.35 ? 1 : 2];
+    if (look) return look.bankAt?.(gx, gy, h) ?? look.bank[h > 0.75 ? 0 : h > 0.35 ? 1 : 2];
     if (beach(gx, gy, sx, sy, 0, 1) >= 0) return h > 0.6 ? 0xb89f6c : 0xa58d5d;
     return h > 0.8 ? 0x8e8270 : h > 0.4 ? 0x74573a : 0x664b31;
   };
