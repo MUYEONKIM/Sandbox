@@ -142,6 +142,10 @@ export class TripRun {
   gift(id: string) {
     return this.rules.gifts.find((g) => g.id === id)!;
   }
+  /** 이 기술에 고른 갈래(표시, 이름, 큰 강화인지). 고르지 않았으면 undefined */
+  forkOf(skill: string) {
+    return this.state?.gifts.map((id) => this.gift(id)).find((g) => g?.fork && g.skill === skill);
+  }
   up() {
     return tripUp(this.s);
   }

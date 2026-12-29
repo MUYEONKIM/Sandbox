@@ -4,7 +4,7 @@
 
 배포마다 맨 위에 한 덩이를 더하고, 여덟 덩이가 넘으면 오래된 것을 [history/status-to-1229.md](history/status-to-1229.md)로 옮긴다. 이 문서는 지금 상태만 담는다.
 
-**미배포(2026-12-29, 기술 갈래, `MUYEONKIM/skill-forks`)** 나와 첫 동료 여섯의 기본 기술 28개에 갈래를 둘씩 넣었다. SQL `20270311100000_skill_forks`의 `run.forks`는 처음에 0이다. 고르는 창과 전투 표시, 이펙트를 마친 뒤 켠다. 새 판에서만 `pow.forks`가 1이 된다. 끄면 이미 시작한 판은 그대로 끝난다. 전투 비교는 `FORKS=1 REGION=plain node scripts/trip-parity.mjs plain 300`에서 지역을 바꿔 가며 한다.
+**미배포(2026-12-29, 기술 갈래, `MUYEONKIM/skill-forks`)** 나와 첫 동료 여섯의 기본 기술 28개에 갈래를 둘씩 넣었다. SQL `20270311100000_skill_forks`의 `run.forks`는 처음에 0이다. 고르는 창, 기술 칸, 이펙트(`forks.ts`, `forkScenes.ts`, `marks-forks.webp`)도 끝나 합치고 SQL을 넣은 뒤 켜면 된다. 규칙은 [game/trip.md](game/trip.md)의 "기술의 갈래". 새 판에서만 `pow.forks`가 1이 된다. 끄면 이미 시작한 판은 그대로 끝난다. 전투 비교는 `FORKS=1 REGION=plain node scripts/trip-parity.mjs plain 300`에서 지역을 바꿔 가며 한다.
 **이어받는 세션에게(2026-12-29 백예순여섯째 배포, 목장과 과수원 다시 만들기, 총괄 세션, 가지 `MUYEONKIM/yards2-release`, 백예순다섯째 배포 `1477b176` 위)**: 사용자 "모든 컨텐츠는 직관적이고 간단해야 한다", "아주 큰 축사가 있고, 거기서 각자 구역 섹터가 나뉘어 지는 식이다", "내가 원하는 땅을 살 수 있도록 한다", "(과수원이) 너무 작업장 처럼 되어있다. 농장이랑 별 차이를 못 느끼겠다". 큰 축사, 과수원 언덕, 마을 입구는 사용자가 사진을 보고 확정했다. 규칙은 [game/yards.md](game/yards.md), 마을의 자리는 [game/town.md](game/town.md)의 "농장 거리".
 - **SQL**: `20270310100000_yards` → `20270310100001_yard_scenes` → `20270310100002_yard_town` → `20270310100004_orchard_hill` → `20270310100005_yards_close_old`. 차례로 넣는다. 저장소의 `100003`번은 없다.
 - **옮긴 것**: 동물과 나무는 그대로 남고, 옛 여물통의 사료와 벌통의 꿀은 가방으로, 감나무처럼 묘목 값이 달라진 나무는 차액을 돌려주었다. 나무는 주인이 땅을 고르면 그 땅에 선다.

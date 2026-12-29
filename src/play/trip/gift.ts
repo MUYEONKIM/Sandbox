@@ -1,6 +1,7 @@
 import type { RunGift, RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { roadHelp } from '../../ui/helpText';
+import { changesOf } from './forks';
 import { ink } from './ink';
 import { load, src, tripKit } from './kit';
 import { paint, stamp } from './motion';
@@ -22,7 +23,7 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
   app.innerHTML = `<div class="loot"><img class="loot-back" src="${src(back)}" alt="">${view.offer
     .map((id, i) => {
       const g = R.gift(id) as RunGift;
-      return `<button type="button" class="lt ${g.fine ? 'fine' : ''}" data-v="${id}"><span class="pic">${ink('splat', i)}${g.fine ? ink('splat', i + 1, '', 'more') : ''}${kit.giftIcon(id)}</span><span class="tx"><b class="nm">${ink('stroke', i + 1)}<span>${g.name}</span></b><span class="does">${g.text}</span><span class="for">${(g.who ? [g.who] : ['me', ...view.party]).map((who) => kit.face(who)).join('')}</span></span></button>`;
+      return `<button type="button" class="lt ${g.fine ? 'fine' : ''}${g.fork ? ' forked' : ''}" data-v="${id}"><span class="pic">${ink('splat', i)}${g.fine ? ink('splat', i + 1, '', 'more') : ''}${kit.giftIcon(id)}</span><span class="tx"><b class="nm">${ink('stroke', i + 1)}<span>${g.name}</span></b>${g.fork ? `<small class="from">${R.rules.skills[g.skill!].name}</small>` : ''}<span class="does">${g.fork && g.fine ? changesOf(R.rules, view.bag, g) : g.text}</span><span class="for">${(g.who ? [g.who] : ['me', ...view.party]).map((who) => kit.face(who)).join('')}</span></span></button>`;
     })
     .join('')}</div>${wayFoot(R, kit, view)}`;
   const list = [...app.querySelectorAll<HTMLButtonElement>('.lt')];
@@ -68,7 +69,8 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
       }
     };
   arrows(root, () => list);
-  void Promise.all(['marks', 'states', 'ink-splat', 'ink-stroke'].map(load)).then(() => {
+  const forked = [...view.offer, ...view.bag].some((id) => R.gift(id).fork);
+  void Promise.all(['marks', 'states', 'ink-splat', 'ink-stroke', ...(forked ? ['marks-more', 'marks-forks'] : [])].map(load)).then(() => {
     if (!modal.isOpen) return;
     app.classList.add('ready');
     list.forEach((b, i) => {

@@ -1,4 +1,5 @@
 import { FEEL, type Tier } from './feel';
+import { forkLooks, type ForkOf } from './forkScenes';
 import type { Art, Spark, Vfx } from './vfx';
 
 /**
@@ -243,7 +244,10 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   let slim = 1;
   type Piece = Omit<Spark, 'art' | 'hot' | 'cool'>;
   const slimmed = (s: Piece): Piece => ({ ...s, w: s.w * slim, h: s.h && s.h * slim, vx: s.vx && s.vx * slim, vy: s.vy && s.vy * slim, g: s.g && s.g * slim });
-  const put = (art: Art, [hot, cool]: Hue, piece: Piece) => {
+  /** 고른 갈래의 색: 본디 색 → 갈래의 색 */
+  let dye: Map<Hue, Hue> | undefined;
+  const put = (art: Art, hue: Hue, piece: Piece) => {
+    const [hot, cool] = dye?.get(hue) ?? hue;
     const s = slim === 1 || art === 'flat' ? piece : slimmed(piece);
     if (!past) return v.add({ art, hot, cool, ...s });
     const dark = ((hot >> 16) & 255) + ((hot >> 8) & 255) + (hot & 255) < 330;
@@ -331,8 +335,9 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   const line = (hue: Hue, x: number, y: number, tx: number, ty: number, h: number, o: { wait?: number; ms?: number; wipe?: number; a?: number; art?: Art } = {}) => put(o.art ?? 'lance', hue, { x: (x + tx) / 2, y: (y + ty) / 2, w: (Math.hypot(tx - x, ty - y) * 1.08) / slim, h, turn: (Math.atan2(ty - y, tx - x) * 180) / Math.PI, ms: o.ms ?? 260, wait: o.wait, wipe: o.wipe ?? 0.4, a: o.a, fade: [0, 0.3] });
   /** 화면 전체의 옅은 빛. 1초에 세 번을 넘지 않는다(눈 보호) */
   let flashed = -1000;
-  function flash([, cool]: Hue, a = 0.3, wait = 0) {
+  function flash(hue: Hue, a = 0.3, wait = 0) {
     if (past) return;
+    const [, cool] = dye?.get(hue) ?? hue;
     const now = performance.now() + wait;
     if (now - flashed < 360) return;
     flashed = now;
@@ -733,6 +738,17 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   function guard(b: Box, hue: Hue = SILVER, wait = 0) {
     const w = Math.min(330, Math.max(150, Math.min(b.w, b.h) * 1.25));
     put('shield', hue, { x: b.x, y: b.y, w, h: w * 1.15, ms: 460, wait, grow: [1.35, 1], fade: [0.12, 0.5], dry: 0.4, cover: 0.8 });
+  }
+
+  /** 판마다 고른 기술의 갈래(forkScenes.ts) */
+  const forked = forkLooks({ view, slim: () => slim, put, size, footOf, shade, spray, drift, gather, arc, boom, wave, smoke, flare, fire, beam, line, casts, hits, helps }, { SILVER, CREAM, COFFEE, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, LEAF, DEEP, DUSK, SOIL });
+  /** 갈래의 크기와 색으로 그린다. 큰 강화는 조금 크다 */
+  function inFork(id: string, f: ForkOf | undefined, draw: () => void) {
+    slim = (SLIM[id] ?? SLIM_ONE) * (f?.fine ? 1.05 : 1);
+    dye = f && forked.look(f).dye;
+    draw();
+    dye = undefined;
+    slim = 1;
   }
 
   // ── 여운: 보통 기술 열넷이 터진 뒤에 남는 두 번째 조각. 다음 명령은 기다리지 않는다 ──
@@ -5123,25 +5139,34 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       smoke(SOOT, b.x, b.y + b.h * 0.2, Math.max(150, b.w * 1.3), { ms: 760, a: 0.7, cover: 1, vy: -40 });
       drift(14, [LEAF5, LEAF1], MAPLE, b, { art: 'chips', vy: [-40, 130], vx: [-90, 90], big: [20, 44], ms: [620, 1050], spin: 220, late: 160 });
     },
-    cast(id: string, c: Box, t: Box[]) {
+    /** fork는 이 기술에 고른 갈래 */
+    cast(id: string, c: Box, t: Box[], fork?: ForkOf) {
+      forked.aim(c, t);
+      inFork(id, fork, () => (fork ? forked.cast(fork, id, c, t, CAST[id] ?? 120) : casts[id]?.(c, t, CAST[id] ?? 120)));
+    },
+    hit(id: string, b: Box, n: number, last: boolean, tier: Tier, fork?: ForkOf) {
+      inFork(id, fork, () => {
+        dense = FEEL[tier].bits;
+        if (fork) forked.hit(fork, id, b, n, last);
+        else (hits[id] ?? hits.cut)(b, n, last);
+        dense = 1;
+        if (last) after[id]?.(b);
+      });
+      if (fork) this.signed(id, b, n, last, fork);
+    },
+    /** 갈래의 표시만 덧그린다 */
+    signed(id: string, b: Box, n: number, last: boolean, fork: ForkOf) {
       slim = SLIM[id] ?? SLIM_ONE;
-      casts[id]?.(c, t, CAST[id] ?? 120);
+      forked.signed(fork, b, n, last);
       slim = 1;
     },
-    hit(id: string, b: Box, n: number, last: boolean, tier: Tier) {
-      slim = SLIM[id] ?? SLIM_ONE;
-      dense = FEEL[tier].bits;
-      (hits[id] ?? hits.cut)(b, n, last);
-      dense = 1;
-      if (last) after[id]?.(b);
-      slim = 1;
-    },
-    help(id: string, t: Box[]) {
+    help(id: string, t: Box[], fork?: ForkOf) {
       if (!t.length) return;
-      slim = SLIM[id] ?? SLIM_ONE;
-      helps[id]?.(t);
-      after[id]?.(t[0]);
-      slim = 1;
+      inFork(id, fork, () => {
+        if (fork) forked.help(fork, id, t);
+        else helps[id]?.(t);
+        after[id]?.(t[0]);
+      });
     },
     foes,
     guard,

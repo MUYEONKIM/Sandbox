@@ -1,6 +1,7 @@
 import { assetUrl } from '../../assetUrl';
 import { TRIP_ART as Art } from './art';
 import { folkMark } from './folk';
+import { signOf } from './forks';
 import { ink } from './ink';
 import type { TripRun } from './run';
 import type { TripSkill } from '../../game/tripRules';
@@ -154,7 +155,7 @@ export function tripKit(R: TripRun, names?: (id: string) => string | undefined) 
   const icon = markOf;
   const giftIcon = (id: string) => {
     const g = R.gift(id);
-    return g.skill ? `<span class="plus">${icon(g.skill)}${GLYPH.boost}</span>` : icon(id.replace(/^r_/, ''));
+    return g.skill ? `<span class="plus">${icon(g.skill)}${g.sign ? signOf(g.sign, g.fine) : GLYPH.boost}</span>` : icon(id.replace(/^r_/, ''));
   };
   const itemIcon = (id: string) => `<i class="ic st" style="${maskAt(Art.states[id] ?? Art.states.salve, 5, 6)}"></i>`;
   /** mood: 0 보통, 1 웃음, 2 힘듦. 나는 전투 아래 칸과 같은 그림에서 머리만 보인다 */

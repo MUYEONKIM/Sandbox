@@ -3,6 +3,8 @@ import { SFX, type SfxKey } from '../../sound/catalog';
 import { tripGuard, tripPlay, tripVenom, type TripEvent, type TripFoe, type TripMove } from '../../game/tripRules';
 import { aimAlly, aimFoe, aimHurt } from './aim';
 import { TRIP_ART as Art } from './art';
+import { signOf } from './forks';
+import type { ForkOf } from './forkScenes';
 import { delayed, gaugeOf, isFour, likeOf, sawSpecial, seenSpecial, specialOf, vowsOf } from './four';
 import { ink } from './ink';
 import { FEEL, PEAK, PEAK_MS, ZOOM_BACK, ZOOM_IN, type Tier } from './feel';
@@ -1015,8 +1017,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const back1 = caves && can ? R.echoes(id, takes(id)) : null;
       const mark1 = court && can ? R.brands(id, takes(id)) : null;
       const rest = v.all + v.rest + (mark1?.who && mark1.who !== R.brand()!.next ? `<span class="w jd-w${mark1.sure ? '' : ' jd-dim'}">${GLYPH.stamp}${face(mark1.who)}</span>` : '') + (back1 ? `<span class="w cv-w">${GLYPH.echo}<b>${said(back1)}</b></span>` : '') + (storm && !off && !R.storm()!.bolt?.held && guards(id) ? `<span class="w w-back">${GLYPH.back}<b>${R.storm()!.bolt!.back}</b></span>` : '');
-      if (four) b.setAttribute('aria-label', k.name);
-      set($('.c', b), `${icon(id)}<b>${four ? k.name : COMMANDS[i]}<span class="cost" aria-label="기력 ${k.cost}">${ink('tick').repeat(k.cost - (hero(cur).bound ? 1 : 0) - mired)}${hero(cur).bound ? ink('tick', 0, '--c:#f2fbff', 'more') : ''}${ink('tick', 0, '--c:#ecd29a', 'more bn-tick').repeat(mired)}</span></b>${four ? '' : `<small>${k.name}</small>`}<span class="v">${v.main}${rest && `<span class="r">${rest}</span>`}</span>`);
+      const fork = R.forkOf(id);
+      const named = fork?.name ?? k.name;
+      if (four) b.setAttribute('aria-label', named);
+      set($('.c', b), `${icon(id)}${fork ? signOf(fork.sign!, fork.fine) : ''}<b>${four ? named : COMMANDS[i]}<span class="cost" aria-label="기력 ${k.cost}">${ink('tick').repeat(k.cost - (hero(cur).bound ? 1 : 0) - mired)}${hero(cur).bound ? ink('tick', 0, '--c:#f2fbff', 'more') : ''}${ink('tick', 0, '--c:#ecd29a', 'more bn-tick').repeat(mired)}</span></b>${four ? '' : `<small>${named}</small>`}<span class="v">${v.main}${rest && `<span class="r">${rest}</span>`}</span>`);
       flag(b, 'no', !can);
       b.setAttribute('aria-disabled', String(!can));
       if (court) flag(b, 'jd-marks', mark1?.who && mark1.who !== R.brand()!.next);
@@ -2762,7 +2766,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     await load(`${who}-great`);
     if (hurry || gone()) return;
     cut.dataset.tone = who;
-    cut.innerHTML = `${BANDS}${pictured(who) ? `<img class="big" src="${src(`${who}-great`)}" alt="">` : ''}<div class="txt"><b>${R.skill(id).name}</b><p>${R.line(who, 'cry')}</p></div>`;
+    cut.innerHTML = `${BANDS}${pictured(who) ? `<img class="big" src="${src(`${who}-great`)}" alt="">` : ''}<div class="txt"><b>${R.forkOf(id)?.name ?? R.skill(id).name}</b><p>${R.line(who, 'cry')}</p></div>`;
     // 큰 그림은 다 푼 뒤에 보인다: 들어오는 순간에 걸리지 않게
     await cut.querySelector<HTMLImageElement>('.big')?.decode().catch(() => undefined);
     if (hurry || gone()) return clearCut();
@@ -2954,6 +2958,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     let redraws = false;
     /** 지금 보이는 기술과 그 터짐의 수 */
     let id = '';
+    /** 그 기술에 고른 갈래 */
+    let fork: ForkOf | undefined;
     let hits = 0;
     let all = 0;
     /** 우리에게 하는 기술의 장면이 이미 나왔다(보호막, 회복의 작은 효과를 겹치지 않는다) */
@@ -2992,6 +2998,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           tuck(false);
           hits = 0;
           id = likeOf(e.id);
+          {
+            const g = R.forkOf(e.id);
+            fork = g && { id: g.fork!, sign: g.sign!, fine: !!g.fine };
+          }
           how = FX[id] ?? null;
           heavy = !!R.skill(e.id).big || !!R.skill(e.id).special;
           all = ev.filter((x) => x.e === 'foeHit').length;
@@ -3016,11 +3026,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' ? [x.who] : [])))];
             if (heavy) spotlight(at.map((i) => foes[i]), 1250);
             if (nest && (id === 'cut' || id === 'flurry')) to.lair.drawSword(mateBox(e.who), artBox(at[0]), id === 'flurry');
-            else to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox));
+            else to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox), fork);
             await wait(CAST[id] ?? 120);
             if (all) break;
             helped = true;
-            stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox));
+            stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox), fork);
             if (heavy) quake('mid');
             await wait(70);
           }
@@ -3059,8 +3069,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const cut = e.cut || veiled;
             const next = ev[at + 1]?.e;
             if (to && redrawn) to.retraced(box);
-            else if (to && nest && (id === 'cut' || id === 'flurry')) to.lair.slash(box, hits, id === 'flurry' && lastOne);
-            else if (to) to.hit(id, box, hits, lastOne, tier);
+            else if (to && nest && (id === 'cut' || id === 'flurry')) {
+              to.lair.slash(box, hits, id === 'flurry' && lastOne);
+              if (fork && !theirs) to.signed(id, box, hits, lastOne, fork);
+            }
+            else if (to) to.hit(id, box, hits, lastOne, tier, theirs ? undefined : fork);
             else if (how === 'slash') {
               if (!hurry) slash(spot!, hits, heavy);
             } else fx(spot, how ?? 'thud');
