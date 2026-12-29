@@ -268,6 +268,10 @@ export class Plays {
     return spot && PLAY_HINTS[spot.kind];
   }
 
+  atTripGate() {
+    return this.beside(this.host.here())?.id === 'trip';
+  }
+
   hint(): string | undefined {
     if (this.running) return '그만두기';
     const spot = this.beside(this.host.here());

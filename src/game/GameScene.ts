@@ -2826,7 +2826,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           const v = viewDir(out.dx, out.dy);
           return v.dx > 0 || v.dy > 0;
         }
-      : null;
+      : spot.sprite === 'land/tc-arch' ? () => viewTurn() === 3 : null; // 이 방향에서는 돌문이 지도 탁자를 가린다.
     let art = { name: spot.sprite, left: 0, top: 0, flip: false };
     const lift = this.world.groundLift(spot.x, spot.y);
     const lay = () => {
@@ -8428,6 +8428,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         .finally(() => (coming = false));
     };
     for (const spot of camp.CAMP_SPOTS) this.plays.add({ ...spot, run });
+    if (viewTurn() === 3) this.keepViewClear();
   }
 
   // ───────── 평원 여정(2026-12-27, plainTrip.ts) ─────────
@@ -12917,6 +12918,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.mapId === DEFAULT_MAP && tile.x === VILLAGE_MAILBOX.x && tile.y === VILLAGE_MAILBOX.y) return { hint: '우편함 열기', open: () => this.onMailbox?.() };
       const friend = this.away.friendOn(tile);
       if (friend) {
+        if (facing && this.plays.atTripGate()) return undefined;
         const { id, nickname, title, seenAt } = friend;
         return { hint: `보기 · ${nickname}`, open: () => this.onPersonCard?.({ id, nickname, title, seenAt }) };
       }
@@ -12924,6 +12926,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.inventory.selectedArm) continue;
       for (const [id, avatar] of this.others) {
         if (avatar.tile.x !== tile.x || avatar.tile.y !== tile.y || !avatar.sprite.visible) continue;
+        if (facing && this.plays.atTripGate()) return undefined;
         const nickname = this.tags.nameOf(id);
         if (nickname) return { hint: `보기 · ${nickname}`, open: () => this.onPersonCard?.({ id, nickname, title: null, seenAt: null }) };
       }
