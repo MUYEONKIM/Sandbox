@@ -1691,6 +1691,14 @@
   }
 }
 
+/* 아이폰은 글자가 16px보다 작은 칸에 글을 쓰면 화면을 키운다. */
+@media (pointer: coarse) {
+  #hud#hud :is(input:not([type='range'], [type='checkbox']), textarea, select),
+  .login .login-field input {
+    font: var(--t-title);
+  }
+}
+
 @media (max-width: 370px) {
   .look-tools {
     grid-template-columns: repeat(3, minmax(0, 1fr));
