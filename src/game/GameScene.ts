@@ -110,9 +110,9 @@ import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
 import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, type CityArt } from './cityViews';
 import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from './cityBuildings';
-import { bakesAhead, dressFurniture, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
+import { bakesAhead, dressFurniture, dressProps, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
 import { isLandmarkRoom } from './rooms/landmarks';
-import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomSprites, VIEW_ROOMS } from './cityRooms';
+import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomProps, roomSprites, VIEW_ROOMS } from './cityRooms';
 import { setRoomNight } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
@@ -1481,6 +1481,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private readonly sights = new Sights({
+    cover: (on) => this.coverArts(on),
     here: () => this.me.tile,
     lift: (x, y) => this.world.groundLift(x, y),
     isWalkable: (x, y) => this.world.isWalkable(x, y),
@@ -1498,6 +1499,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     night: () => this.dayPhase === 'evening' || this.dayPhase === 'dawn',
     root: () => document.getElementById('hud')!,
   });
+  private viewingArts = false;
+  private coverArts(on: boolean) {
+    this.viewingArts = on;
+    if (on) this.keys.releaseDirections();
+    this.cameras.main.setVisible(!on);
+  }
+  private readonly artsReady = new Set<string>();
+
   /** 해 보는 것: 놀이 기계, 사진기, 피아노, 서가, 출발선 옆에서 F를 하면 그 화면이 열린다(2026-12-25, game/plays.ts) */
   private readonly plays = new Plays({
     here: () => this.me.tile,
@@ -1520,6 +1529,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     portrait: (opts) => this.playPortrait(opts),
     riding: () => this.transit.locked,
     seated: () => this.seated !== null,
+    coverArts: (on) => this.coverArts(on),
+    standUp: () => this.standUp(),
+    now: () => this.serverNow(),
+    people: () => this.audience(),
     sit: (tile) => {
       this.walkTo(tile);
       this.seatGoal = tile;
@@ -2966,7 +2979,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 화면을 돌리면 같은 그림 물체에 그림·프레임·자리·깊이·좌우만 바꿔 끼운다(띠 수가 달라지면 더하거나 지움). 회전 0이면 showBuilding과 같은 그림이다.
    * extras(시작마을 건물 문 조각, 2026-12-07)는 띠와 같은 덮개에 넣어 함께 흐려지고 함께 반투명하게 남는다. 자리는 부른 쪽이 정한다.
    */
-  private showTurnProp(spot: Building, extras: readonly Phaser.GameObjects.Image[] = [], gone?: () => boolean) {
+  private showTurnProp(spot: Building, extras: readonly Phaser.GameObjects.Image[] = [], gone?: () => boolean, big?: () => number) {
     this.turnProps.push(spot);
     const strips: Phaser.GameObjects.Image[] = [];
     /** 덮개 한 묶음(띠 + extras). 띠 수가 바뀌면 다시 채운다(CoverFader는 이 배열을 그대로 들고 있다). */
@@ -3038,6 +3051,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         this.viewCovers = this.viewCovers.filter((image) => image !== extra);
         extra.destroy();
       }
+      const k = big?.() ?? 1;
+      if (k === 1) return;
+      const c = gridToWorld(spot.x + spot.w / 2, spot.y + spot.d / 2);
+      for (const image of strips) image.setScale(k).setPosition(c.x + (image.x - c.x) * k, c.y - lift + (image.y - c.y + lift) * k);
     };
     lay();
     this.covers.add(group);
@@ -3429,6 +3446,27 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.sights.enter(id);
     if (isLandmarkRoom(id)) void this.enterEvents(id);
     this.plays.enter(id);
+    if (VIEW3D_ON) {
+      const add = (x: number, y: number, w: number, h: number, upright: boolean) => {
+        this.plays.add({
+          id: 'school-piano',
+          name: '',
+          kind: 'piano',
+          arg: upright ? 1 : 0,
+          stand: [x, y + h],
+          cells: Array.from({ length: w * h }, (_, i) => [x + (i % w), y + Math.floor(i / w)] as const),
+        });
+      };
+      for (const p of [...roomProps(id), ...dressProps(id)]) {
+        if (p.sprite.startsWith('city/sc-r-stagepiano') || p.sprite === 'city/dr-piano') add(p.x, p.y, p.w, p.d, false);
+      }
+      for (const p of [...roomFurniture(id), ...homeFurniture(id), ...villaFurniture(id)]) {
+        if (String(p.id).startsWith('rd_piano_upright')) {
+          const { x0, y0, a, b } = footprintOf(p.id, p.x, p.y);
+          add(x0, y0, a, b, true);
+        }
+      }
+    }
     // 모험 맵에서 새로고침한 화면도 돌아올 때 야영지의 포탈 앞에 서게 어느 맵에서든 묻는다(답은 한 번만 받아 둔다).
     void tripOn().then((on) => on && setCampStands());
     this.campComing = id === 'plains' ? this.raiseTripGate() : null;
@@ -5078,11 +5116,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           return { image, box: { x: Math.round(c.x) - TILE_W / 2, y: Math.round(c.y) - TILE_H / 2 - SPOT_GUARD_LIFT, w: TILE_W, h: TILE_H + SPOT_GUARD_LIFT } };
         });
     const spotSet = new Set(this.spotImages.values());
+    const boxes = this.clearBoxes?.() ?? [];
     const kept = new Set<Phaser.GameObjects.Image>();
     for (const image of this.viewCovers) {
       const front = this.frontEdgeProps.get(image)?.() ?? false;
       // 숨긴 그림(문이 안 보이는 방향의 시작마을 문 조각)은 덮개 묶음으로만 따라간다.
       const keep =
+        (image.visible && image.scaleX === 1 && boxes.some((box) => image.depth > box.depth && this.keepClear.coversBox(image, box))) ||
         r !== 0 &&
         image.visible &&
         (front ||
@@ -6248,6 +6288,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private get canAct() {
+    if (VIEW3D_ON && this.viewingArts) return false;
     const windowOpen =
       this.hud.isOpen ||
       this.office.isOpen ||
@@ -6341,6 +6382,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (wasMoving && !this.route.length) {
       this.sights.arrived(this.me.tile);
       this.eventRoom?.arrived(this.me.tile);
+    }
+    if (VIEW3D_ON && wasMoving) {
+      const nearby = this.plays.artsNear();
+      const near =
+        nearby === 'piano'
+          ? 'piano'
+          : nearby === 'replay'
+            ? 'theater'
+            : this.mapId === 'arts_gallery' && (this.me.tile.x <= 18 || this.me.tile.y <= 18)
+              ? 'gallery'
+              : isTower(this.mapId) && this.tilesInReach().some((t) => this.placedPiano(t))
+                ? 'piano'
+                : undefined;
+      if (near && !this.artsReady.has(near)) {
+        this.artsReady.add(near);
+        void import('../view3d').then((api) => api.preloadView3D(near)).catch(() => this.artsReady.delete(near));
+      }
     }
     if (wasMoving && !this.route.length) this.plays.arrived(this.me.tile);
     if (wasMoving && !this.route.length) this.mine.arrived(this.me.tile);
@@ -8822,6 +8880,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           ask: (title, yes, act) => confirmHillReturn(document.getElementById('hud')!, act, title, yes),
           prop: (x, y) => this.runProps.get(`${x},${y}`),
           tree: (x, y) => this.runTrees.get(`${x},${y}`),
+          keepClear: (boxes) => {
+            if (boxes !== undefined) this.clearBoxes = boxes;
+            this.keepViewClear();
+          },
           texture: (name) => this.spriteTexture(name),
           walkTo: (tile) => this.walkTo(tile),
           mates: () => this.mates.mine(this.session.profile.id),
@@ -8876,16 +8938,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly runProps = new Map<string, RunProp>();
   /** 갈림길의 작은 맵에 선 한 칸 소품의 그림(칸 'x,y'). 징검돌을 가라앉힐 때 쓴다 */
   private readonly runTrees = new Map<string, Phaser.GameObjects.Image>();
+  /** 갈림길의 보물상자가 선 자리들(월드 px). 덮는 소품을 비치게 둔다(keepViewClear) */
+  private clearBoxes: (() => readonly { x: number; y: number; w: number; h: number; depth: number }[]) | null = null;
   private showRunProp(building: Building) {
     const spot = { ...building };
     let gone = false;
-    const { strips, relay } = this.showTurnProp(spot, [], () => gone);
+    let big = 1;
+    const { strips, relay } = this.showTurnProp(spot, [], () => gone, () => big);
     this.runProps.set(`${spot.x},${spot.y}`, {
       images: () => strips,
       relay,
       art: (name) => {
         gone = name === null;
         if (name) spot.sprite = name;
+        relay();
+      },
+      grow: (to) => {
+        big = to;
         relay();
       },
     });
@@ -10869,6 +10938,49 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
   }
 
+  private audience() {
+    const guests: { x: number; y: number; image: HTMLCanvasElement }[] = [];
+    const draw = (person: Avatar, x: number, y: number) => {
+      const frame = this.textures.getFrame(person.sprite.texture.key, 'sitFloorBack');
+      if (!frame) return;
+      const image = document.createElement('canvas');
+      image.width = frame.cutWidth;
+      image.height = frame.cutHeight;
+      image
+        .getContext('2d')!
+        .drawImage(
+          frame.source.image as CanvasImageSource,
+          frame.cutX,
+          frame.cutY,
+          image.width,
+          image.height,
+          0,
+          0,
+          image.width,
+          image.height,
+        );
+      guests.push({ x, y, image });
+    };
+    const seats = [1, 2, 3, 4, 5, 9, 10, 11, 12, 13];
+    for (const person of this.others.values()) {
+      const x = person.tile.x - 15,
+        y = (person.tile.y - 19) / 2;
+      if (seats.includes(x) && Number.isInteger(y) && y >= 0 && y < 6) draw(person, x, y);
+    }
+    const me = this.me.tile.x - 15,
+      row = (this.me.tile.y - 19) / 2;
+    for (const { avatar } of this.mates.mine(this.session.profile.id)) {
+      const beside = [me + 1, me - 1].find((x) => seats.includes(x) && !guests.some((g) => g.x === x && g.y === row));
+      if (beside !== undefined) draw(avatar, beside, row);
+    }
+    return guests;
+  }
+
+  private placedPiano(tile: Tile) {
+    const owner = this.world.ownerOf(tile.x, tile.y) ?? { ...tile, z: this.world.heightAt(tile.x, tile.y) - 1 };
+    return owner.z >= 0 && String(this.world.blockAtLevel(owner.x, owner.y, owner.z)).startsWith('rd_piano_upright');
+  }
+
   /**
    * 맞닿은 칸(여덟 칸과 내 칸 위 천장)의 가구를 쓴다(room-rules.md 2절): 앉기·눕기, 등 켜고 끄기, 커튼 여닫기, 상자 열기.
    * 여럿이면 바라보는 쪽, 그다음 가까운 것(가로·세로가 대각선보다 먼저). only를 주면 그 칸만 본다(휴대폰 누르기).
@@ -10881,6 +10993,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (this.me.moving) return false;
     const tiles = this.tilesInReach();
+    if (VIEW3D_ON) {
+      if (!only && this.plays.pianoKey()) return true;
+      if (isTower(this.mapId)) {
+        const piano = tiles.find((t) => (!only || (only.x === t.x && only.y === t.y)) && this.placedPiano(t));
+        if (piano) {
+          this.plays.show({
+            id: 'school-piano',
+            kind: 'piano',
+            name: '피아노',
+            cells: [[piano.x, piano.y]],
+            stand: [piano.x, piano.y],
+            arg: 1,
+          });
+          return true;
+        }
+      }
+    }
     for (const tile of only ? [only] : tiles) if (this.freePropSeat(tile)) return this.sitOn(tile, 'sit');
     if (!isTower(this.mapId)) return false;
     for (const tile of only ? [only] : tiles) {
@@ -10916,6 +11045,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.seated) return '일어나기';
     if (this.me.moving) return undefined;
     const tiles = this.tilesInReach();
+    if (VIEW3D_ON && isTower(this.mapId) && tiles.some((t) => this.placedPiano(t))) return '피아노 치기';
     if (tiles.some((tile) => this.freePropSeat(tile))) return '앉기';
     if (!isTower(this.mapId)) return undefined;
     for (const tile of tiles) {
@@ -10973,6 +11103,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.stopWork();
     this.clearRoute();
     this.seated = { kind, from: { ...this.me.tile }, seat: { ...seat } };
+    if (VIEW3D_ON && this.mapId === 'arts_stage' && kind === 'sit') {
+      const token = this.seated;
+      this.time.delayedCall(600, () => {
+        if (this.seated === token && this.canAct && !this.plays.isOpen) this.plays.seatKey();
+      });
+    }
     this.me.face(seat.x - this.me.tile.x, seat.y - this.me.tile.y);
     this.me.teleport(seat);
     sound.play('sit');

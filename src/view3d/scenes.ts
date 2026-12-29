@@ -14,6 +14,9 @@ export interface SceneModule {
 }
 
 export const scenes = {
+  gallery: () => import('./scenes/gallery'),
+  piano: () => import('./scenes/piano'),
+  theater: () => import('./scenes/theater'),
   'fair-coaster': () => import('./scenes/fair-coaster'),
   'fair-wheel': () => import('./scenes/fair-wheel'),
   'fair-ship': () => import('./scenes/fair-ship'),
@@ -26,4 +29,10 @@ export const scenes = {
   'fair-bump': () => import('./scenes/fair-bump'),
   'fair-train': () => import('./scenes/fair-train'),
   telescope: () => import('./scenes/telescope'),
+  'hill-cape': () => import('./scenes/hill-cape'),
+  'hill-wind': () => import('./scenes/hill-wind'),
+  'hill-cliff': () => import('./scenes/hill-cliff'),
+  'hill-coral': () => import('./scenes/hill-coral'),
+  'hill-train': () => import('./scenes/hill-train'),
+  'hill-snow': () => import('./scenes/hill-snow'),
 } satisfies Record<string, () => Promise<SceneModule>>;

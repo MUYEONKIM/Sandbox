@@ -1,12 +1,13 @@
 import type { RunGift, RunView } from '../../net/run';
 import { sound } from '../../sound/engine';
 import { roadHelp } from '../../ui/helpText';
-import { changesOf } from './forks';
+import { guided, pickGuide } from './guide';
+import { giftGrowth, growthOver, type GrowthView } from './growthPage';
 import { ink } from './ink';
 import { load, src, tripKit } from './kit';
 import { paint, stamp } from './motion';
 import { arrows, failText, roadApp, windowOf, type RoadHost, type RoadWindow } from './road';
-import { bookRun, wayFoot, type RoadBook, type RoadRun } from './roadMap';
+import { bookRun, wayFoot, type RoadBook } from './roadMap';
 import { tripShell } from './shell';
 
 /** 챙긴 것이 아래 칸으로 날아가는 시간 */
@@ -14,18 +15,20 @@ const FLY_MS = 300;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** 챙기기(2026-12-27): 셋 중 하나. back은 뒤에 어둡게 깔리는 그림. take는 누르자마자 부르고, 끝나면 장막 없이 닫는다(바로 지도가 열린다) */
-export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<RunView, 'offer'>, take: (gift: string) => Promise<void>, { back = 'bg-ruin' }: { back?: string } = {}): RoadWindow {
+export function openGift(host: RoadHost, book: RoadBook, view: GrowthView & Pick<RunView, 'offer'>, take: (gift: string) => Promise<void>, { back = 'bg-ruin' }: { back?: string } = {}): RoadWindow {
   const shell = tripShell(host.parent, '챙기기', { help: roadHelp(view.land), cover: host.cover });
   const { root, modal } = shell;
   const R = bookRun(book);
   const kit = tripKit(R);
-  const app = roadApp(shell, 'loot');
+  const ends = new AbortController();
+  const app = roadApp(shell, 'loot', { onClose: () => ends.abort() });
   app.innerHTML = `<div class="loot"><img class="loot-back" src="${src(back)}" alt="">${view.offer
     .map((id, i) => {
       const g = R.gift(id) as RunGift;
-      return `<button type="button" class="lt ${g.fine ? 'fine' : ''}${g.fork ? ' forked' : ''}" data-v="${id}"><span class="pic">${ink('splat', i)}${g.fine ? ink('splat', i + 1, '', 'more') : ''}${kit.giftIcon(id)}</span><span class="tx"><b class="nm">${ink('stroke', i + 1)}<span>${g.name}</span></b>${g.fork ? `<small class="from">${R.rules.skills[g.skill!].name}</small>` : ''}<span class="does">${g.fork && g.fine ? changesOf(R.rules, view.bag, g) : g.text}</span><span class="for">${(g.who ? [g.who] : ['me', ...view.party]).map((who) => kit.face(who)).join('')}</span></span></button>`;
+      return `<button type="button" class="lt ${g.fine ? 'fine' : ''}${g.fork ? ' forked' : ''}" data-v="${id}"><span class="pic">${ink('splat', i)}${g.fine ? ink('splat', i + 1, '', 'more') : ''}${kit.giftIcon(id)}</span><span class="tx"><b class="nm">${ink('stroke', i + 1)}<span>${g.name}</span></b>${g.fork ? `<small class="from">${R.rules.skills[g.skill!].name}</small>` : ''}${giftGrowth(R, kit, view, g)}</span></button>`;
     })
     .join('')}</div>${wayFoot(R, kit, view)}`;
+  shell.whenClosed(growthOver(app, root, R, view));
   const list = [...app.querySelectorAll<HTMLButtonElement>('.lt')];
   const bag = app.querySelector<HTMLElement>('.way-bag')!;
 
@@ -77,6 +80,7 @@ export function openGift(host: RoadHost, book: RoadBook, view: RoadRun & Pick<Ru
       stamp(b.querySelector('.pic')!, 210, 40 + i * 70, (i - 1) * 3);
       paint(b.querySelector('.tx')!, 220, 120 + i * 70);
     });
+    if (!guided('gift')) window.setTimeout(() => void pickGuide(root, 'gift', () => list, () => busy, ends.signal), 560);
   });
   return windowOf(shell);
 }

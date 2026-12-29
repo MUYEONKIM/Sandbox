@@ -2,11 +2,13 @@ import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
 import roadSkin from './road.css?inline';
 import { roadHelp } from '../../ui/helpText';
+import { guided, pickGuide } from './guide';
+import { growthOver, type GrowthView } from './growthPage';
 import { INK_ART } from './ink';
 import { load, tripKit } from './kit';
 import { paint, press, stamp } from './motion';
 import { readyBrush } from './roadInk';
-import { bookRun, roadMap, UNROLL_MS, wayFoot, type RoadBook, type RoadRun } from './roadMap';
+import { bookRun, roadMap, UNROLL_MS, wayFoot, type RoadBook } from './roadMap';
 import { tripShell, type TripShell } from './shell';
 
 /** 갈림길의 창들(2026-12-27): 지도(여기), 챙기기(gift.ts), 판의 끝(roadEnd.ts). 받은 판을 그리기만 하고 고른 것을 부른 쪽에 넘긴다. */
@@ -68,19 +70,25 @@ export function arrows(root: ShadowRoot, list: () => readonly HTMLButtonElement[
 }
 
 /** 지도를 연다. pick은 누르자마자 부르고(서버에 부탁), 끝나면 장막을 덮고 닫는다. 거절되면 다시 고를 수 있다. pick이 null이면 보기만 한다 */
-export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: ((id: number) => Promise<void>) | null, { name = '', quit }: { name?: string; quit?: () => void } = {}): RoadWindow {
+export function openRoad(host: RoadHost, book: RoadBook, view: GrowthView, pick: ((id: number) => Promise<void>) | null, { name = '', quit }: { name?: string; quit?: () => void } = {}): RoadWindow {
   const shell = tripShell(host.parent, '갈림길', { help: roadHelp(view.land), cover: host.cover });
   const { root, modal } = shell;
   if (quit) shell.button('그만두기', '이번 판 그만두기', quit);
   const R = bookRun(book);
   const map = roadMap(R, view, name);
+  const ends = new AbortController();
   const app = roadApp(shell, 'way', {
     onSize: () => {
       map.draw();
       map.seek(view.at);
     },
+    onClose: () => {
+      ends.abort();
+      shut();
+    },
   });
   app.innerHTML = wayFoot(R, tripKit(R), view);
+  const shut = growthOver(app, root, R, view);
   app.prepend(map.el);
 
   let busy = false;
@@ -149,6 +157,8 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: ((
       stamp(b.querySelector('.fig')!, 200, UNROLL_MS * 0.6 + i * 50);
       paint(b.querySelector('.nm')!, 220, UNROLL_MS * 0.6 + 100 + i * 50, i % 2 === 1);
     });
+    // 첫 지도: 두루마리가 펴진 뒤에 갈 수 있는 칸을 밝힌다
+    if (pick && !guided('road')) window.setTimeout(() => void pickGuide(root, 'road', () => map.open, () => busy, ends.signal), UNROLL_MS + 200);
   });
   return windowOf(shell);
 }

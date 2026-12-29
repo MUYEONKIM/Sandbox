@@ -7,6 +7,7 @@ import type { RunSpots } from '../runMaps';
 import type { FxHost, RunProp } from '../runProps';
 import { Layer as Base, paint } from './layer';
 import { mid, type LandTricks, type Trick, type TrickDesk } from './trick';
+import { CHEST_BIG } from './treasure';
 
 /**
  * 일곱 빛 작은 맵의 장치 넷(2026-12-28): 거울에 비친 셋, 도는 큰 거울, 빛다리, 비친 상자 셋.
@@ -403,7 +404,7 @@ export class GlassTrick {
       const at = this.layer.ground(x + 0.5, y + 0.5);
       image.setPosition(at.x, at.y + 3).setDepth(depthOf(x, y) - 0.3);
     });
-    glow.setBlendMode('ADD').setTint(0xffe2a0).setScale(2.6, 1.3).setAlpha(0.12);
+    glow.setBlendMode('ADD').setTint(0xffe2a0).setScale(2.6 * CHEST_BIG, 1.3 * CHEST_BIG).setAlpha(0.12);
     host.scene.tweens.add({ targets: glow, alpha: 0.42, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
@@ -533,6 +534,7 @@ function glassOn(desk: TrickDesk, chests: NonNullable<RunSpots['chests']>): Tric
     if (i !== trick.real) desk.use(`run-glass-${i}`, '열기 · 상자', [at], stand, () => trick.clean, () => trick.crack(true));
   });
   return {
+    bare: true,
     lucky: () => trick.clean,
     shut: (i) => i !== trick.real,
     choose: (_, lid) => {

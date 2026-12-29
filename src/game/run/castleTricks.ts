@@ -11,6 +11,7 @@ import type { Tile } from '../world';
 import { Layer, paint } from './layer';
 import { above, lordOn, peek } from './peek';
 import type { LandTricks, Trick, TrickDesk } from './trick';
+import { CHEST_BIG } from './treasure';
 
 /**
  * 옛 성의 작은 맵의 기믹 넷(2026-12-28): 서로 이어진 두 그림, 태엽 악기가 부른 왈츠, 미늘창을 내렸다 올리는 갑옷들, 바닥에 비치는 상자 하나.
@@ -829,7 +830,7 @@ function polishOn(desk: TrickDesk, chests: Spots<'chests'>): Trick {
     if (now === shown) return;
     shown = now;
     const at = layer.ground(spot.x, spot.y);
-    glass.setTexture(chestGlass(scene, strip.texture.key, strip.flipX)).setOrigin(0.5, 0).setPosition(Math.round(at.x), Math.round(at.y) + 8 - GLASS_TOP).setVisible(true);
+    glass.setTexture(chestGlass(scene, strip.texture.key, strip.flipX)).setOrigin(0.5, 0).setScale(CHEST_BIG).setPosition(Math.round(at.x), Math.round(at.y) + (8 - GLASS_TOP) * CHEST_BIG).setVisible(true);
   };
 
   // 사람과 펫의 비침
