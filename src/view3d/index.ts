@@ -45,8 +45,12 @@ export function openView3D(options: Options) {
 export function preview(id: string) {
   if (!Object.hasOwn(scenes,id)) return false;
   const query = new URLSearchParams(location.search);
+  const seconds: Partial<Record<Options['id'],number>> = {
+    'fair-wheel':120, 'fair-ship':45, 'fair-swing':45, 'fair-cups':45, 'fair-drop':40,
+    'fair-swan':60, 'fair-flume':60, 'fair-carousel':60, 'fair-bump':45, 'fair-train':30,
+  };
   openView3D({
-    root: document.querySelector('#hud')!, id: id as Options['id'], since: performance.now(), ms: 70000,
+    root: document.querySelector('#hud')!, id: id as Options['id'], since: performance.now(), ms: (seconds[id as Options['id']] ?? 70)*1000,
     night: query.get('phase') === 'evening', phase: query.get('phase') as DayPhase,
     onLeave: () => location.replace(location.pathname),
   });
