@@ -242,7 +242,7 @@
 
 #hud.bar-folded .status {
   display: grid;
-  grid-template-columns: minmax(0, auto) 112px;
+  grid-template-columns: minmax(0, auto) 144px;
   align-items: center;
   gap: 3px 8px;
   width: auto;
@@ -487,6 +487,38 @@
 #hud.phone-menu .pet-status,
 #hud.phone-menu .pet-chip {
   bottom: var(--bar-top);
+}
+
+/* 낮은 가로 화면에서는 상태와 돌보기를 나란히 놓고 오른쪽 메뉴 자리를 비운다. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 480px) {
+  #hud.phone-menu .pet-status:not(.pet-guest, .pet-none) {
+    display: grid;
+    right: 64px;
+    bottom: min(calc(var(--bar-top) + 52px), calc(100% - 208px));
+    width: 464px;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+  }
+
+  .phone-menu .pet-head,
+  .phone-menu .pet-bars,
+  .phone-menu .pet-favorite {
+    grid-column: 2;
+  }
+
+  .phone-menu .pet-acts {
+    grid-area: 1 / 1;
+  }
+
+  .phone-menu .pet-talk {
+    grid-area: 2 / 1 / 4;
+  }
+
+  .phone-menu .pet-food {
+    right: 50%;
+    bottom: 0;
+    max-height: calc(100% + 8px);
+  }
 }
 
 /* 모험 맵 줄과 [귀환하기]는 화면 위로(계정 줄과 미니맵이 메뉴로 들어가 위가 비었다) */

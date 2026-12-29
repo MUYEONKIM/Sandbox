@@ -31,4 +31,4 @@
 ## 더 볼 문서
 
 - [docs/agent/workflow.md](docs/agent/workflow.md): 로컬 실행과 시험, SQL 적용과 실제 DB 확인, 배포 순서. 코드를 바꾸거나 배포할 때.
-- [docs/agent/game.md](docs/agent/game.md): 파일별 역할, 함께 바꿔야 하는 곳, 게임 규칙의 이유. 맵, 건물, 전투, 경제를 바꿀 때.
+- [docs/agent/game.md](docs/agent/game.md): 게임 규칙의 이유와 주제별 문서 목록. 맵, 건물, 전투, 경제를 바꿀 때 목록에서 그 주제의 문서(`docs/agent/game/`)만 읽는다.

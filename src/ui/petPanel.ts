@@ -561,29 +561,35 @@ export class PetPanel {
     button.addEventListener('click', (e) => {
       // 접은 칸은 누르면 펼쳐지므로 그쪽으로 넘기지 않는다.
       e.stopPropagation();
-      if (this.help.hidden) this.openHelp(parent);
+      if (this.help.hidden) this.openHelp();
       else this.closeHelp();
     });
     this.helpButtons.push(button);
   }
 
-  private openHelp(panel: HTMLElement) {
+  private openHelp() {
     this.closeFood();
     closeContentHelp(true);
+    this.help.hidden = false;
+    this.placeHelp();
+    window.addEventListener('resize', this.placeHelp);
+    sound.play('ui_open');
+  }
+
+  private readonly placeHelp = () => {
     const hud = this.root.getBoundingClientRect();
-    const at = panel.getBoundingClientRect();
+    const at = (this.folded ? this.chip : this.box).getBoundingClientRect();
     this.help.style.right = `${Math.max(8, hud.right - at.right)}px`;
     this.help.style.maxHeight = `${hud.height - 16}px`;
-    this.help.hidden = false;
     // 창 위로 단추 높이만큼 띄운다. 위가 모자라면(휴대폰) 화면 안에 다 들어오게 펫 창 위에 겹쳐 둔다.
     const above = hud.bottom - at.top + 10;
     const fits = above + this.help.offsetHeight <= hud.height - 8;
     this.help.style.bottom = `${fits ? above : Math.max(8, hud.height - 8 - this.help.offsetHeight)}px`;
-    sound.play('ui_open');
-  }
+  };
 
   private closeHelp() {
     if (this.help.hidden) return;
+    window.removeEventListener('resize', this.placeHelp);
     this.help.hidden = true;
     sound.play('ui_close');
   }

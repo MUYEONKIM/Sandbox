@@ -821,8 +821,17 @@
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  width: 112px;
+  width: 144px;
   min-width: 0;
+}
+
+#hud .status .hp.hp-pair {
+  height: 26px;
+}
+
+#hud .status .hp-pair .hp-text {
+  white-space: pre;
+  text-shadow: none;
 }
 
 #hud.bar-folded .status-level {
@@ -1407,11 +1416,14 @@
 
   #hud.phone-menu:not(.bar-folded) .bottom {
     flex-wrap: nowrap;
+    /* 폭 700px에서도 한 줄을 쓸 때는 채팅 옆에 둔다. */
+    left: 76px;
+    bottom: 12px;
     max-width: calc(100% - 84px);
   }
 
   #hud:not(.bar-folded) .status {
-    width: 130px;
+    width: 144px;
     gap: 2px;
   }
 
@@ -1421,14 +1433,10 @@
   }
 
   #hud:not(.bar-folded) .hotbar {
-    --slot-size: 40px;
+    /* 체력과 손에 든 것, 채팅 단추와 여백을 빼고 남은 자리를 열 칸에 나눈다. */
+    --slot-size: min(40px, 10vw - 36px);
     align-content: center;
     gap: 3px;
-  }
-
-  #hud:not(.bar-folded) .hotbar .slot {
-    width: 40px;
-    height: 40px;
   }
 }
 
@@ -1628,7 +1636,6 @@
   }
 
   #hud.bar-folded .status {
-    width: 100px;
     gap: 0;
   }
 }
