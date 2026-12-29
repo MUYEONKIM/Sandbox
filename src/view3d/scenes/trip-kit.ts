@@ -237,6 +237,8 @@ export class Heap {
     }
     return this;
   }
+  /** 담은 점의 수. 0이면 빈 그릇이다 */
+  get size() { return this.at.length / 3; }
   mesh(material: Lit) {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.at, 3));

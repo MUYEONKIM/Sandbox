@@ -1,9 +1,9 @@
 import { sound } from '../../sound/engine';
 
 /** 원정 세 장면의 작은 소리들. 받는 파일 없이 그 자리에서 만든다. 소리가 꺼져 있으면 아무 일도 없다 */
-type Out = NonNullable<ReturnType<typeof sound.synth>>;
+export interface Out { ctx: AudioContext; tone: AudioNode }
 
-function clip({ ctx, tone }: Out, seconds: number, fill: (data: Float32Array, rate: number) => void, level: number, at = 0) {
+export function clip({ ctx, tone }: Out, seconds: number, fill: (data: Float32Array, rate: number) => void, level: number, at = 0) {
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
   fill(buffer.getChannelData(0), ctx.sampleRate);
   const source = ctx.createBufferSource();

@@ -46,4 +46,5 @@ export const scenes = {
   'trip-camp': () => import('./scenes/trip-camp'),
   'trip-chest': () => import('./scenes/trip-chest'),
   'trip-gate': () => import('./scenes/trip-gate'),
+  'barn-peek': () => import('./scenes/barn-peek'),
 } satisfies Record<string, () => Promise<SceneModule>>;

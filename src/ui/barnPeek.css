@@ -1,0 +1,121 @@
+/* 축사의 문틈(barnPeek.ts): 3D 화면 위의 어둠, 글, 나가는 단추 */
+#hud .barn-peek {
+  position: fixed;
+  inset: 0;
+  z-index: 15001;
+  pointer-events: none;
+}
+.barn-veil {
+  position: absolute;
+  inset: 0;
+  background: #040307;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: auto;
+}
+.barn-veil.on { opacity: 1; }
+.barn-veil.off { pointer-events: none; }
+/* 말이 놓이는 아래쪽만 부드럽게 어둡다 */
+.barn-words {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 72px 20px max(env(safe-area-inset-bottom), 26px);
+  color: #fff3d8;
+  text-align: center;
+  text-shadow: 1px 1px 0 #0b0709, 0 0 6px #0b0709;
+  word-break: keep-all;
+  background: linear-gradient(transparent, rgb(6 4 8 / 62%) 46%, rgb(6 4 8 / 86%));
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.barn-words.on { opacity: 1; }
+.barn-who {
+  color: #ffd76a;
+  font: 400 16px/24px var(--font-body);
+}
+.barn-line {
+  max-width: 620px;
+  min-height: 64px;
+  margin: 2px auto 0;
+  font: 400 20px/32px var(--font-body);
+}
+#hud .barn-peek button {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 10px);
+  left: 50%;
+  min-height: 56px;
+  padding: 6px 16px;
+  font-size: 20px;
+  color: #fff2cc;
+  text-shadow: 1px 2px #4b2b1a;
+  border: 2px solid #713d21;
+  border-image: url('./skin/button.png') 3 3 4 3 fill / 6px 6px 8px / 0 stretch;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.view3d.barn .view3d-chat { top: 76px; bottom: auto; }
+@media (max-width: 600px), (max-height: 460px) {
+  .barn-who { font-size: 20px; line-height: 28px; }
+}
+@media (max-height: 460px) {
+  .barn-words { padding-top: 40px; padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+  .barn-line { min-height: 30px; }
+}
+
+/* 3D를 열 수 없는 기기: 같은 그림을 쌓는다(barnFlat.ts) */
+.barn-flat {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0b0709;
+  pointer-events: auto;
+  touch-action: none;
+}
+.barn-flat > * { position: absolute; }
+.barn-flat-room {
+  inset: 0;
+  transition: filter 0.3s;
+}
+.barn-flat-room > * { position: absolute; }
+.barn-flat-back {
+  left: 50%;
+  bottom: 0;
+  height: 100%;
+  aspect-ratio: 1024 / 560;
+  background: center / 100% 100% no-repeat;
+  transform: translateX(-50%);
+}
+.barn-flat-crowd { inset: 0; }
+.barn-flat-crowd > * { position: absolute; }
+.barn-flat.dark .barn-flat-room { filter: brightness(0.42) saturate(0.6); }
+.barn-flat-one {
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  transform-origin: 50% 100%;
+  transition: transform 0.2s, filter 0.25s;
+}
+.barn-flat-glow { background: radial-gradient(closest-side, rgb(255 178 82 / 62%), rgb(255 150 60 / 24%) 45%, transparent); }
+.dark .barn-flat-glow { display: none; }
+.barn-flat-door {
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: #17110f no-repeat;
+  background-size: 200% 100%;
+  filter: brightness(0.5);
+  transition: transform 1.1s cubic-bezier(0.3, 0, 0.2, 1), filter 0.3s;
+}
+.barn-flat.dark .barn-flat-door {
+  filter: brightness(0.2);
+  transition-duration: 0.45s, 0.3s;
+}
+.barn-flat::after {
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1px);
+  width: 3px;
+  background: #ffc56a;
+  box-shadow: 0 0 22px 6px rgb(255 160 60 / 55%);
+  opacity: 0;
+  content: '';
+}
+.barn-flat.shut::after { opacity: 1; }
