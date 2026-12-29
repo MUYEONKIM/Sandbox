@@ -3,7 +3,7 @@ import { tileCenter, viewTurn } from '../iso';
 
 /**
  * 할 일 표시(2026-12-29): 지금 할 수 있는 일이 있는 물건 위에만 뜨는 도트 말풍선. 목장과 과수원이 함께 쓴다.
- * 그림은 한 장(sprites/ranch/marks.webp, 칸 24×28, 한 줄 여덟)이고 차례는 MARK_ICONS, 처음 한 바퀴의 화살표, 말풍선 없는 작은 그림(BARE)이다.
+ * 그림은 한 장(sprites/ranch/marks.webp, 칸 24×28, 한 줄 여덟)이고 차례는 MARK_ICONS, 처음 한 바퀴의 화살표, 말풍선 없는 작은 그림(BARE), 나중에 더한 말풍선(MORE_ICONS)이다.
  * 화면에 드는 것만 그리고, 받은 것이나 화면 방향이 바뀔 때만 자리를 다시 놓는다. 까딱임은 0.6초에 1px이다.
  */
 const MARK_ICONS = [
@@ -12,7 +12,9 @@ const MARK_ICONS = [
 ] as const;
 /** 말풍선 없이도 그릴 수 있는 것: 동물이 여럿 모여 있으면 말풍선이 서로와 동물을 가린다 */
 const BARE: readonly MarkIcon[] = ['heart', 'star', 'egg', 'duck_egg', 'truffle', 'wool', 'goat_milk', 'milk'];
-export type MarkIcon = (typeof MARK_ICONS)[number];
+/** 앞의 번호가 밀리지 않게 끝에 더한 말풍선: 돌 위의 열매, 발자국 */
+const MORE_ICONS = ['offer', 'paw'] as const;
+export type MarkIcon = (typeof MARK_ICONS)[number] | (typeof MORE_ICONS)[number];
 
 export interface TodoMark {
   id: string;
@@ -35,6 +37,10 @@ const H = 28;
 /** 꼬리 끝의 y. 이 점이 물건 위에 온다 */
 const TAIL = 26;
 const ARROW = MARK_ICONS.length;
+const ICON_FRAMES = new Map<MarkIcon, number>([
+  ...MARK_ICONS.map((icon, i) => [icon, i] as const),
+  ...MORE_ICONS.map((icon, i) => [icon, ARROW + 1 + BARE.length + i] as const),
+]);
 /** 이름표(DOM)보다 아래, 맵의 모든 그림보다 위 */
 const DEPTH = 90000;
 const TICK_MS = 100;
@@ -130,7 +136,7 @@ export class TodoMarks {
     this.writes++;
     if (icon) {
       s.bubble ??= this.scene.add.image(0, 0, KEY).setOrigin(0.5, TAIL / H).setDepth(DEPTH);
-      s.bubble.setFrame(bare && BARE.includes(icon) ? ARROW + 1 + BARE.indexOf(icon) : MARK_ICONS.indexOf(icon));
+      s.bubble.setFrame(bare && BARE.includes(icon) ? ARROW + 1 + BARE.indexOf(icon) : ICON_FRAMES.get(icon)!);
     } else {
       s.bubble?.destroy();
       s.bubble = undefined;
