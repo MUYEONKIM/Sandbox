@@ -41,13 +41,18 @@ const INSTEAD: Record<string, string> = {
   smithy: 'shop',
 };
 /** 낮 풍경 그림: 장면의 때에 맞춰 색을 덮는다(talkBackdrop.ts와 같은 색) */
-const DAYLIT = new Set(['town-day', 'hill', 'farm', 'fishing', 'labor', 'market-lane']);
+const DAYLIT = new Set(['town-day', 'hill', 'farm', 'fishing', 'labor', 'market-lane', 'glacier', 'skyisle']);
 const TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 106 42 / 20%)', night: 'rgb(10 16 48 / 46%)' };
 const SNOW_TINT: Partial<Record<HeartSlot, string>> = { dusk: 'rgb(255 122 60 / 13%)', night: 'rgb(10 16 48 / 46%)' };
 
 /** 그 이름의 배경 그림 주소와 덮을 색. 쓸 그림이 없으면 null */
 export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tint?: string } | null {
-  if (sceneArt.has(`talk-bg/${name}`) && !HAVE.has(name)) return { url: assetUrl(`sprites/talk-bg/${name}.webp`) };
+  if (sceneArt.has(`talk-bg/${name}`) && !HAVE.has(name)) {
+    // 그때의 그림(<이름>-night, <이름>-dusk)이 있으면 그것을, 없으면 낮 그림에 그때의 색을 덮는다
+    const timed = `talk-bg/${name}-${slot}`;
+    if (sceneArt.has(timed)) return { url: assetUrl(`sprites/${timed}.webp`) };
+    return { url: assetUrl(`sprites/talk-bg/${name}.webp`), tint: DAYLIT.has(name) ? TINT[slot] : undefined };
+  }
   const place = /^(land|camp)-([a-z]+)$/.exec(name);
   if (place) {
     const file = runBack(place[2], { kind: place[1] === 'camp' ? 'rest' : 'fight' });

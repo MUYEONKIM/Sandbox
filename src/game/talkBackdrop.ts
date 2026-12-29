@@ -10,7 +10,7 @@ import { SNOW, XMAS } from './season';
  * - 건물 안(INDOOR): 시간대와 상관없이 한 장. 카페(아이티공간 1층)만 노을에 노을 드는 그림(cafe-evening)을 쓴다.
  * - 시작마을: 낮과 밤에 각각 평소, 크리스마스, 겨울 그림을 쓴다.
  * - 바깥 장소(PLACE): 한 장에 노을·새벽·저녁 색을 덮는다. 지금 눈이 쌓이는 맵(xmas.ts SNOW_MAPS)이고 눈 그림이 있으면(SNOWY) <이름>-snow를 쓴다.
- *   호숫가는 저녁에 밤 호수 그림(lake-night), 등대 곶은 새벽에 아침 그림(cape-morning), 캠프파이어는 늘 밤 그림이라 색을 덮지 않는다.
+ *   호숫가는 저녁에 밤 호수 그림(lake-night), 등대 곶은 새벽에 아침 그림(cape-morning), 하늘 섬은 노을과 저녁 그림(skyisle-dusk, skyisle-night), 캠프파이어는 늘 밤 그림이라 색을 덮지 않는다.
  * - 풀빛 언덕(GRASSY): 풀밭 언덕 그림(hill, 눈이 쌓이면 hill-snow). 사막, 화산, 바닷가 같은 맵은 그림이 생길 때까지 게임 화면을 깐다.
  * 시간대는 daylight.ts와 같은 구간이다.
  * 새 배경을 넣을 때: 그림을 그 폴더에 두고 건물 안이면 INDOOR, 바깥이면 PLACE에 맵을 더한다. 눈 그림도 그렸으면 SNOWY에 이름을 더한다.
@@ -84,6 +84,7 @@ export function talkBackdrop(map: MapId): { backdrop?: string; tint?: string } {
   if (place === 'campfire') return { backdrop: url(place) };
   if (place === 'cape' && phase === 'dawn') return { backdrop: url('cape-morning') };
   if (map === 'lakeside' && phase === 'evening') return { backdrop: url(snow ? 'lake-night-snow' : 'lake-night') };
+  if (place === 'skyisle' && (phase === 'evening' || phase === 'sunset')) return { backdrop: url(phase === 'evening' ? 'skyisle-night' : 'skyisle-dusk') };
   if (place) {
     const white = snow && SNOWY.has(place);
     return { backdrop: url(white ? `${place}-snow` : place), tint: phase === 'morning' ? undefined : (white || WHITE.has(place) ? SNOW_TINT : TINT)[phase] };
