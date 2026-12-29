@@ -161,6 +161,7 @@ export interface HeroRosterEntry {
   level: number;
   grade?: HeroGrade;
   hearts: number;
+  pairs?: { id: string; with: string; name: string }[];
   shards: number;
   cost: number;
   learned: string[];

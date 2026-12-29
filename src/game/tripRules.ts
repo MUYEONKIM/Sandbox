@@ -45,6 +45,7 @@
  *
  * 고른 것(move)은 짧은 글자로 적는다:
  *   w:<갈 곳>  a:<기술>[:<적 번호나 사람>]  t(차례 마치기)  g:<챙길 것>  e:a|b(낯선 곳)  c:<사람>:<0|1>(쉼터)
+ *   둘의 필살기도 a:<기술>이다. 두 사람의 움직임을 함께 쓴다.
  *   i:<아이템>[:<사람>](평원의 전투에서만, 한 차례에 하나, 기력과 움직임을 쓰지 않음)
  */
 /** 화면의 명령 셋: 공격, 스킬, 방어 */
@@ -77,6 +78,7 @@ export interface TripSkill {
   trace?: number;
   recall?: number;
   special?: number;
+  pair?: number;
   convert?: number;
   counter?: number;
   drain?: number;
@@ -184,6 +186,7 @@ export interface TripGear {
   wide: boolean;
 }
 export interface TripRules {
+  pair?: { id: string; name: string; who: [string, string]; need: number };
   /** 첫 쉼터에서 먹은 뒤의 보정(만분율). 최대 체력은 서버가 이미 더했다. */
   lunch?: Record<string, { dmg: number; shield: number }>;
   gear?: Record<string, Record<string, TripGear>>;
@@ -289,7 +292,7 @@ export interface TripState {
   kinds: string[];
   party: TripHero[];
   gifts: string[];
-  fight: { fx?: Record<string, TripEffects>; kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[]; /** 이번 차례에 아이템을 썼다 */ used?: true; /** 이번 차례의 바람(바람이 부는 곳에만) */ wind?: TripWind; /** 먹구름이 모인 사람, 막아 두었는지(낙뢰가 치는 곳에만) */ bolt?: string; held?: true; /** 이번 별자리와 켜진 수, 떨어지는 별: 부른 적, 피해, 남은 차례(별자리가 뜨는 곳에만) */ stars?: TripAct[]; lit?: number; comet?: { by: number; n: number; in: number }; /** 이번 차례에 마지막으로 쓴 명령(메아리가 울리는 곳에만) */ last?: TripLast; /** 이번 차례의 수압: 늘어나는 백분율(수압이 있는 곳에만) */ press?: number; /** 이번 차례에 낙인 찍힌 사람(낙인이 찍히는 곳에만) */ brand?: string; /** 비늘이 벌어진 적(이번 차례에 없으면 없다)과 마지막으로 벌어졌던 적(역린이 있는 곳에만) */ scale?: number; scaled?: number; /** 열기의 칸(열기가 있는 곳에만) */ heat?: number } | null;
+  fight: { pair?: number; fx?: Record<string, TripEffects>; kind: string; turn: number; energy: number; cover: string | null; foes: TripFoe[]; /** 이번 차례에 아이템을 썼다 */ used?: true; /** 이번 차례의 바람(바람이 부는 곳에만) */ wind?: TripWind; /** 먹구름이 모인 사람, 막아 두었는지(낙뢰가 치는 곳에만) */ bolt?: string; held?: true; /** 이번 별자리와 켜진 수, 떨어지는 별: 부른 적, 피해, 남은 차례(별자리가 뜨는 곳에만) */ stars?: TripAct[]; lit?: number; comet?: { by: number; n: number; in: number }; /** 이번 차례에 마지막으로 쓴 명령(메아리가 울리는 곳에만) */ last?: TripLast; /** 이번 차례의 수압: 늘어나는 백분율(수압이 있는 곳에만) */ press?: number; /** 이번 차례에 낙인 찍힌 사람(낙인이 찍히는 곳에만) */ brand?: string; /** 비늘이 벌어진 적(이번 차례에 없으면 없다)과 마지막으로 벌어졌던 적(역린이 있는 곳에만) */ scale?: number; scaled?: number; /** 열기의 칸(열기가 있는 곳에만) */ heat?: number } | null;
   offer: string[];
   left: number;
   event: { id: string; who: string } | null;
@@ -307,7 +310,7 @@ export interface TripState {
 /** 화면이 차례로 보여 줄 일 */
 export type TripEvent =
   | { e: 'gear'; who: string; id: string; key: string; n: number }
-  | { e: 'use'; who: string; id: string }
+  | { e: 'use'; who: string; with?: string; id: string }
   | { e: 'foeHit'; i: number; n: number; block: number; hp: number; by: string; /** 껍질이 깎은 양 */ cut?: number; /** 벌어진 비늘을 맞힘 */ reverse?: true }
   | { e: 'foeDown' | 'break' | 'mark' | 'weak' | 'stun'; i: number }
   | { e: 'burn' | 'foeShield' | 'foeUp'; i: number; n: number }
@@ -530,7 +533,11 @@ export function tripCanUse(r: TripRules, s: TripState, id: string) {
   const k = r.skills[id];
   const h = k && s.party.find((p) => p.id === k.who);
   if (!h || s.phase !== 'fight' || !s.fight || h.hp <= 0 || h.acted) return false;
-  if (k.special && (s.fight.fx?.[h.id]?.gauge ?? 0) < (r.heroes[h.id].gauge ?? Infinity)) return false;
+  if (k.pair) {
+    const pair = r.pair;
+    if (!pair || pair.id !== id || (s.fight.pair ?? 0) < pair.need) return false;
+    if (!s.party.some((p) => p.id === pair.who[1] && p.hp > 0 && !p.acted)) return false;
+  } else if (k.special && (s.fight.fx?.[h.id]?.gauge ?? 0) < (r.heroes[h.id].gauge ?? Infinity)) return false;
   const now = tripSkill(r, s, id);
   return now.cost <= s.fight.energy && ((now.to !== 'foe' && now.to !== 'random') || tripReach(s).length > 0);
 }
@@ -607,9 +614,12 @@ export function tripBrands(r: TripRules, s: TripState, id: string, at?: string):
   if (k.to === 'random') {
     const foes = tripReach(s);
     if (foes.length > 1) {
-      const was = s.party.find((p) => p.id === k.who)!.dealt ?? 0;
       const high = Math.max(...foes.map(({ i }) => tripStrike(r, s, id, i).hits.reduce((sum, n) => sum + n, 0)));
-      const who = branded(s.party.map((p) => (p.id === k.who ? { ...p, dealt: was + high } : p)));
+      const half = k.pair ? Math.floor(high / 2) : 0;
+      const who = branded(s.party.map((p) => {
+        const add = p.id === k.who ? high - half : p.id === r.pair?.who[1] ? half : 0;
+        return add ? { ...p, dealt: (p.dealt ?? 0) + add } : p;
+      }));
       // 어느 적이 남느냐에 따라 적 차례와 살아남는 동료가 달라진다.
       return { who: who ?? null, sure: false };
     }
@@ -1163,6 +1173,7 @@ function startFight(r: TripRules, s: TripState, kind: string, ev: TripEvent[]) {
   s.phase = 'fight';
   s.fight = {
     kind,
+    ...(r.pair ? { pair: 0 } : {}),
     turn: 0,
     energy: 0,
     cover: null,
@@ -1495,7 +1506,20 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   if (k.to === 'foes') targets = tripFoes(s).map((x) => x.i);
   f.energy += k.energy - k.cost;
   h.acted = true;
-  ev.push({ e: 'use', who: h.id, id });
+  const partner = k.pair ? s.party.find((p) => p.id === r.pair!.who[1]) : undefined;
+  if (partner) {
+    partner.acted = true;
+    f.pair = 0;
+    ev.push({ e: 'use', who: h.id, with: partner.id, id });
+    if (partner.sunk) {
+      delete partner.sunk;
+      ev.push({ e: 'climb', who: partner.id });
+    }
+    free(partner, ev);
+  } else {
+    if (r.pair?.who.includes(h.id)) f.pair = Math.min(r.pair.need, (f.pair ?? 0) + 1);
+    ev.push({ e: 'use', who: h.id, id });
+  }
   if (marks) ev.push(...marks);
   if (h.sunk) {
     delete h.sunk;
@@ -1503,20 +1527,21 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   }
   free(h, ev);
   // 메아리에 쓸 것: 한 번의 피해와 마지막에 맞은 적
+  const beforeDealt = h.dealt ?? 0;
   const power = k.dmg ? Math.max(1, k.dmg + h.boost) : 0;
   let struck = 0;
   let drained = 0;
   const perks = r.heroes[h.id].perks;
   const fx = f.fx?.[h.id];
   const gauge = r.heroes[h.id].gauge;
-  if (fx && gauge) fx.gauge = k.special ? 0 : Math.min(gauge, (fx.gauge ?? 0) + 1);
+  if (fx && gauge && !partner) fx.gauge = k.special ? 0 : Math.min(gauge, (fx.gauge ?? 0) + 1);
   if (fx && r.gear) {
     fx.branch = r.acts![id];
     if (k.dmg) {
       for (const p of s.party) delete f.fx![p.id].lastHit;
       fx.lastHit = 1;
     }
-    if (gear?.charge?.wide && k.special && !fx.charged && !s.party.some((p) => f.fx![p.id].recharged)) {
+    if (gear?.charge?.wide && k.special && !partner && !fx.charged && !s.party.some((p) => f.fx![p.id].recharged)) {
       fx.gauge = fx.charged = fx.recharged = 1;
       gearEvent(ev, h.id, 'charge', gear.charge);
     }
@@ -1587,7 +1612,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
         f.fx![i] = { delay: 1 };
         gearEvent(ev, h.id, 'hush', gear.hush);
       }
-      if (k.delay && f.fx && !f.fx[i]?.waited && !foe.broken && r.foes[foe.kind].moves[foe.move].t === 'hit') f.fx[i] = { delay: 1 };
+      if (k.delay && f.fx && !f.fx[i]?.waited && !foe.broken && (k.pair || r.foes[foe.kind].moves[foe.move].t === 'hit')) f.fx[i] = { delay: 1 };
       if (k.burn && foe.wet) ev.push({ e: 'fizz', i });
       else if (k.burn) {
         foe.burn += k.burn;
@@ -1602,6 +1627,12 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
         ev.push({ e: 'weak', i });
       }
     }
+  }
+  // 낙인은 타격마다 버리지 않고 합계를 나눈다. 홀수의 한 점은 첫 사람 몫이다.
+  if (partner && h.dealt) {
+    const half = Math.floor((h.dealt - beforeDealt) / 2);
+    h.dealt -= half;
+    if (half) partner.dealt = (partner.dealt ?? 0) + half;
   }
   if (k.trace && fx?.sketch) indirect(r, s, targets[0], h.id, pct(fx.sketch, k.trace), ev);
   // 밑그림은 바로 앞 사람의 한 적 몫만 기억한다. 덧그림 자체와 소모품은 제외한다.
@@ -1624,6 +1655,7 @@ function act(r: TripRules, s: TripState, id: string, at: string | undefined, ev:
   }
   const friends = k.to === 'ally' ? s.party.filter((p) => p.id === at) : k.to === 'allies' ? s.party.filter((p) => p.hp || p === recall) : [h];
   for (const p of friends) {
+    if (k.pair && k.counter && f.fx) f.fx[p.id].counter = k.counter;
     if (k.shield) {
       p.shield += k.shield;
       ev.push({ e: 'shield', who: p.id, n: k.shield });
