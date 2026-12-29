@@ -18,7 +18,7 @@ insert into public.content_settings(key,value,min_value,max_value,enabled,note) 
  ('orchard.lot3',200000,0,1000000,true,'셋째 땅'),
  ('orchard.lot4',350000,0,1000000,true,'넷째 땅'),
  ('orchard.lot5',550000,0,1000000,true,'다섯째 땅'),
- ('orchard.soil',200,1,10000,true,'거름'),
+ ('orchard.soil',100,1,10000,true,'거름'),
  ('orchard.honey',4500,4000,100000,true,'꿀')
 on conflict(key) do nothing;
 
@@ -62,8 +62,8 @@ create table if not exists public.orchard_kinds(
 );
 insert into public.orchard_kinds
  select case when rare then f.special else f.id end,f.id,case when rare then p*3/2 else p end,d,h,n
- from (values ('cherry',15000,1,8,12),('tangerine',10000,1,12,8),('apple',12000,2,12,8),
-              ('pear',14000,2,20,4),('peach',20000,3,20,5),('persimmon',24000,3,24,5)) v(id,p,d,h,n)
+ from (values ('cherry',7500,1,8,6),('tangerine',5000,1,12,4),('apple',6000,2,12,4),
+              ('pear',7000,2,20,2),('peach',15000,3,24,3),('persimmon',20000,3,24,3)) v(id,p,d,h,n)
  join public.orchard_fruits f using(id) cross join (values(true),(false)) r(rare)
 on conflict do nothing;
 create table if not exists public.orchard_lots(
@@ -78,7 +78,7 @@ create table if not exists public.orchard_saplings(
 alter table public.orchards add column if not exists started boolean not null default false,
  add column if not exists gift boolean not null default false;
 alter table public.orchard_trees drop constraint if exists orchard_trees_slot_check,
- add constraint orchard_trees_slot_check check(slot between 0 and 19),
+ add constraint orchard_trees_slot_check check(slot between 0 and 39),
  add column if not exists kind text references public.orchard_kinds,
  add column if not exists picked int not null default 0 check(picked between 0 and 5),
  add column if not exists bonus int not null default 0 check(bonus>=0),
@@ -375,9 +375,9 @@ create or replace function public.orchard_grove() returns jsonb language sql sta
    select p.id,p.gold,coalesce(o.started,false) started,public.orchard_next(p.id) as next
    from public.profiles p left join public.orchards o on o.player=p.id where p.id=auth.uid() and public.orchard_enabled()
  ), trees as (
-   select player,slot/4+1 nth,jsonb_agg(jsonb_build_object('slot',slot,'kind',kind,'planted',planted,'grown',grown,
+   select player,slot/8+1 nth,jsonb_agg(jsonb_build_object('slot',slot,'kind',kind,'planted',planted,'grown',grown,
      'ripe',ripe,'picked',picked,'bonus',bonus,'waterAt',water_at,'soilAt',soil_at,'harvested',harvested) order by slot) items
-   from public.orchard_life group by player,slot/4
+   from public.orchard_life group by player,slot/8
  )
  select jsonb_build_object('now',now(),'gold',m.gold::text,
    'me',jsonb_build_object('lots',coalesce((select jsonb_agg(lot order by nth) from public.orchard_lots where owner=m.id),'[]'),
@@ -404,7 +404,7 @@ declare
  me uuid:=auth.uid(); here text; place int:=(args->>'lot')::int; pos int:=(args->>'slot')::int;
  what text:=args->>'item'; qty int:=(args->>'count')::int; cost bigint:=0; outcome jsonb;
  ord int; owner_id uuid:=me; k public.orchard_kinds; t public.orchard_life;
- done int:=0; drops jsonb:='[]'; withered jsonb:='[]'; first_tree boolean; step int:=public.orchard_setting('bonus');
+ done int:=0; drops jsonb:='[]'; withered jsonb:='[]'; slots jsonb; first_tree boolean; step int:=public.orchard_setting('bonus');
 begin
  if me is null or not public.orchard_enabled() then raise exception 'off'; end if;
  select map into strict here from public.profiles where id=me for update;
@@ -432,7 +432,7 @@ begin
  when 'resell' then
    select nth,paid/2 into ord,cost from public.orchard_lots where owner=me and lot=place for update;
    if not found then raise exception 'moved'; end if;
-   if exists(select from public.orchard_trees where player=me and slot/4+1=ord) then raise exception 'occupied'; end if;
+   if exists(select from public.orchard_trees where player=me and slot/8+1=ord) then raise exception 'occupied'; end if;
    delete from public.orchard_lots where lot=place;
    update public.profiles set gold=gold+cost where id=me;
    outcome:=jsonb_build_object('earned',cost);
@@ -450,25 +450,41 @@ begin
    end if;
    outcome:=jsonb_build_object('item',what,'count',qty);
  when 'plant' then
-   if not exists(select from public.orchard_lots where owner=me and nth=pos/4+1) then raise exception 'moved'; end if;
+   -- 자리를 주면 그 자리에만, 땅을 주면 그 땅의 빈자리마다 묘목이 있는 만큼 심는다.
+   select nth into ord from public.orchard_lots where owner=me and case when place is null then nth=pos/8+1 else lot=place end;
+   if not found then raise exception 'moved'; end if;
    select * into strict k from public.orchard_kinds where id=args->>'kind';
-   update public.orchard_saplings set count=count-1 where player=me and kind=k.id and count>0;
+   select count into qty from public.orchard_saplings where player=me and kind=k.id and count>0 for update;
    if not found then raise exception 'not enough'; end if;
    update public.orchards set gift=false where player=me and gift and k.id='apple';
    first_tree:=found;
-   insert into public.orchard_trees(player,slot,fruit,kind,gift) values(me,pos,k.base,k.id,first_tree) on conflict do nothing;
-   if not found then raise exception 'moved'; end if;
+   with planted as (
+     insert into public.orchard_trees(player,slot,fruit,kind,gift)
+     select me,n,k.base,k.id,first_tree and row_number() over(order by n)=1 from generate_series((ord-1)*8,ord*8-1) n
+     where (place is not null or n=pos) and not exists(select from public.orchard_trees x where x.player=me and x.slot=n)
+     order by n limit qty returning slot)
+   select count(*),jsonb_agg(slot order by slot) into done,slots from planted;
+   if done=0 then raise exception 'moved'; end if;
+   update public.orchard_saplings set count=count-done where player=me and kind=k.id;
+   outcome:=jsonb_build_object('done',done,'slots',slots);
  when 'cut' then
-   delete from public.orchard_trees where player=me and slot=pos and planted=(args->>'planted')::timestamptz;
-   if not found then raise exception 'moved'; end if;
+   -- 나무 하나를 베거나, 땅을 주면 그 땅의 시든 나무를 모두 벤다.
+   with gone as (
+     delete from public.orchard_trees x where x.player=me and case when place is null
+       then x.slot=pos and x.planted=(args->>'planted')::timestamptz
+       else x.picked=5 and x.slot/8+1=(select nth from public.orchard_lots where owner=me and lot=place) end
+     returning x.slot)
+   select count(*),jsonb_agg(slot order by slot) into done,slots from gone;
+   if done=0 then raise exception 'moved'; end if;
+   outcome:=jsonb_build_object('done',done,'slots',slots);
  when 'water','soil','pick' then
    if verb='water' and place is not null then
      select owner,nth into owner_id,ord from public.orchard_lots where lot=place for share;
      if not found then raise exception 'moved'; end if;
    end if;
    -- 다른 사람이 동시에 물을 주어도 잠금을 얻은 뒤의 시각으로 검사한다.
-   perform 1 from public.orchard_trees where player=owner_id and (ord is null or slot/4+1=ord) order by slot for update;
-   for t in select x.* from public.orchard_life x join public.orchard_lots l on l.owner=x.player and l.nth=x.slot/4+1
+   perform 1 from public.orchard_trees where player=owner_id and (ord is null or slot/8+1=ord) order by slot for update;
+   for t in select x.* from public.orchard_life x join public.orchard_lots l on l.owner=x.player and l.nth=x.slot/8+1
      where x.player=owner_id and (ord is null or l.nth=ord) order by x.slot loop
      if verb='water' and t.grown>now() and t.water_at<=now() then
        update public.orchard_trees set watered_at=now(),bonus=bonus+step where player=owner_id and slot=t.slot;

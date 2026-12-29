@@ -1,7 +1,7 @@
 begin read only;
 select
  (select count(*)=6 from public.ranch_terms) as species,
- (select count(*)=12 from public.orchard_kinds) as saplings,
+ (select count(*)=12 and sum(price)=151250 and sum(amount)=44 from public.orchard_kinds) and public.orchard_setting('soil')=100 as saplings,
  public.ranch_setting('care_hours')=6 and public.ranch_setting('bonus')=1 and public.ranch_setting('limit')=100
    and public.orchard_setting('bonus')=2 as care,
  public.ranch_setting('sectors')=16 and public.orchard_setting('lots') in (20,32) as sizes,
@@ -12,6 +12,7 @@ select
  not exists(select from unnest(array['public.ranch_action(uuid,text,jsonb)','public.ranch_state(int)','public.ranch_pasture()',
    'public.orchard_action(uuid,text,jsonb)','public.orchard_state(uuid[])','public.sell_goods(text,text)']) f
    where has_function_privilege('authenticated',f,'EXECUTE') or has_function_privilege('anon',f,'EXECUTE')) as old_closed,
+ (select pg_get_constraintdef(oid) ~ '39' from pg_constraint where conname='orchard_trees_slot_check') as eight,
  not exists(select from public.orchard_trees where kind is null or bonus<care*2 or picked not between 0 and 5) as trees,
  not exists(select from public.orchard_history where action='move' group by player having count(*)>1) as once_only,
  not exists(select from public.player_goods where grade<>'normal' and count>0 or extra<0) as stock,

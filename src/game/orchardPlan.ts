@@ -1,7 +1,7 @@
 import type { Tile } from './world';
 
 /**
- * 과수원의 자리표(2026-12-29 "언덕의 과일 숲"): 세 단 언덕 위에 둥근 뜰(땅)이 스물 놓이고, 뜰마다 나무 네 자리가 가운데에서 세 칸씩 떨어져 선다.
+ * 과수원의 자리표(2026-12-29 "언덕의 과일 숲"): 세 단 언덕 위에 둥근 뜰(땅)이 스물 놓이고, 뜰마다 나무 여덟 자리가 둘레를 따라 선다.
  * 땅 번호는 어귀에서 가까운 차례이고 서버 표(orchard_lots)도 같은 번호를 쓰므로 차례를 바꾸지 않는다.
  */
 export const ORCHARD_SIZE = { w: 56, h: 54 } as const;
@@ -13,6 +13,13 @@ export const ORCHARDIST = { x: 5, y: 25 } as const;
 export const ORCHARD_STALL = { x: 6, y: 22, w: 2, d: 1 } as const;
 /** 꼭대기의 늙은 사과나무와 나무집이 차지하는 칸 */
 export const ORCHARD_OLDTREE = { x: 23, y: 3, w: 5, d: 5 } as const;
+
+/** 땅 하나에 심는 나무. 서버(orchard_do)도 나무 번호를 여덟씩 끊어 몇째 땅인지 안다. */
+export const LOT_TREES = 8;
+/**
+ * 가운데에서 본 나무 여덟 자리. 네 축을 비우고 두 그루씩 서서, 아치에서 가운데로 곧게 걸어 들어가고 어느 방향에서 보아도 한가운데에 선 사람이 덜 가린다.
+ */
+const RING = [[-3, -1], [-1, -3], [1, -3], [3, -1], [3, 1], [1, 3], [-1, 3], [-3, 1]] as const;
 
 /** 누가 심지 않아도 늘 서 있는 큰 과일나무. 땅의 나무와 섞이지 않게 흙 자리와 꽃덤불을 두르지 않는다. */
 export const ORCHARD_WILD: readonly (readonly [x: number, y: number, kind: 'apple' | 'tangerine' | 'cherry' | 'pear' | 'peach' | 'persimmon'])[] = [
@@ -32,33 +39,33 @@ export interface OrchardLot extends Tile {
   ry: number;
   /** 아치가 선 자리(칸 좌표, 뜰의 가장자리)와 아치가 보는 방향, 가운데에서 본 각도 */
   gate: { x: number; y: number; dx: number; dy: number; angle: number };
-  /** 나무가 서는 네 칸 */
+  /** 나무가 서는 칸들 */
   slots: readonly Tile[];
 }
 
-/** [가운데 x, y, 아치가 보는 방향, 그 옆으로 비킨 쪽, 두 반지름] 어귀에서 가까운 차례 */
+/** [가운데 x, y, 아치가 보는 방향, 두 반지름] 어귀에서 가까운 차례 */
 type Side = 'n' | 's' | 'w' | 'e';
-const PLOTS: readonly (readonly [x: number, y: number, side: Side, shift: 1 | -1, rx: number, ry: number])[] = [
-  [6, 11, 's', 1, 4.4, 4.2],
-  [6, 36, 'e', -1, 4.3, 4.6],
-  [17, 27, 'n', 1, 4.7, 4.2],
-  [7, 45, 'e', -1, 4.2, 4.2],
-  [16, 9, 'e', 1, 4.2, 4.5],
-  [17, 38, 's', -1, 4.5, 4.3],
-  [24, 16, 'w', -1, 4.4, 4.2],
-  [15, 49, 'n', 1, 4.2, 4.2],
-  [27, 29, 'n', -1, 4.4, 4.3],
-  [26, 39, 's', 1, 4.3, 4.3],
-  [24, 49, 'n', 1, 4.3, 4.2],
-  [33, 9, 'w', 1, 4.3, 4.5],
-  [33, 49, 'n', 1, 4.3, 4.2],
-  [38, 25, 'n', -1, 4.1, 4.5],
-  [38, 38, 's', 1, 4.5, 4.2],
-  [42, 49, 'n', 1, 4.3, 4.2],
-  [50, 17, 'w', -1, 4.1, 4.1],
-  [48, 8, 'w', 1, 4.1, 4.2],
-  [50, 26, 'w', -1, 4.1, 4.1],
-  [50, 44, 'w', -1, 4.1, 4.2],
+const PLOTS: readonly (readonly [x: number, y: number, side: Side, rx: number, ry: number])[] = [
+  [6, 11, 's', 4.4, 4.2],
+  [6, 36, 'e', 4.3, 4.6],
+  [17, 27, 'n', 4.7, 4.2],
+  [7, 45, 'e', 4.2, 4.2],
+  [16, 9, 'e', 4.2, 4.5],
+  [17, 38, 's', 4.5, 4.3],
+  [24, 16, 'w', 4.4, 4.2],
+  [15, 49, 'n', 4.2, 4.2],
+  [27, 29, 'n', 4.4, 4.3],
+  [26, 39, 's', 4.3, 4.3],
+  [24, 49, 'n', 4.3, 4.2],
+  [33, 9, 'w', 4.3, 4.5],
+  [33, 49, 'n', 4.3, 4.2],
+  [38, 25, 'n', 4.1, 4.5],
+  [38, 38, 's', 4.5, 4.2],
+  [42, 49, 'n', 4.3, 4.2],
+  [50, 17, 'w', 4.1, 4.1],
+  [48, 8, 's', 4.1, 4.2],
+  [50, 26, 'w', 4.1, 4.1],
+  [50, 44, 'w', 4.1, 4.2],
 ];
 
 const FACING: Record<Side, Point> = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
@@ -68,15 +75,14 @@ export function lotRadius({ rx, ry }: Pick<OrchardLot, 'rx' | 'ry'>, angle: numb
   return (rx * ry) / Math.hypot(ry * Math.cos(angle), rx * Math.sin(angle));
 }
 
-export const LOTS: readonly OrchardLot[] = PLOTS.map(([x, y, side, shift, rx, ry], i) => {
+export const LOTS: readonly OrchardLot[] = PLOTS.map(([x, y, side, rx, ry], i) => {
   const [dx, dy] = FACING[side];
-  // 나무가 네 축 위에 서므로 아치는 두 나무 사이로 비켜 세운다.
-  const angle = Math.atan2(dy + (dx ? shift * 0.62 : 0), dx + (dy ? shift * 0.62 : 0));
+  const angle = Math.atan2(dy, dx);
   const r = lotRadius({ rx, ry }, angle);
   return {
     no: i + 1, x, y, rx, ry,
     gate: { x: x + 0.5 + Math.cos(angle) * r, y: y + 0.5 + Math.sin(angle) * r, dx, dy, angle },
-    slots: [{ x: x - 3, y }, { x, y: y - 3 }, { x: x + 3, y }, { x, y: y + 3 }],
+    slots: RING.map(([ox, oy]) => ({ x: x + ox, y: y + oy })),
   };
 });
 

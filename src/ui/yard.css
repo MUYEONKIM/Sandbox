@@ -1,6 +1,12 @@
 /* 목장과 과수원이 함께 쓰는 창(2026-12-29): 곁 안내 창, 가게, 처음 한 바퀴의 줄. 색과 글꼴은 wood.css */
 #hud .yard-panel .farm-panel-button { pointer-events: auto; }
 .yard-panel .farm-panel-buttons { margin-top: 4px; gap: 4px; }
+/* 단추 다섯까지 한 줄에 선다. 좁은 화면에서는 하나만 아랫줄로 떨어지지 않게 넷은 둘씩, 다섯은 셋과 둘로 나눈다. */
+#hud .yard-panel { max-width: min(540px, calc(100vw - 24px)); }
+@media (max-width: 560px) {
+  .yard-panel .farm-panel-buttons:has(> :nth-child(4):last-child) { max-width: 236px; }
+  .yard-panel .farm-panel-buttons:has(> :nth-child(5)) { max-width: 300px; }
+}
 
 #hud .modal.yard-shop {
   display: flex;

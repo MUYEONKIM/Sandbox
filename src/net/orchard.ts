@@ -46,6 +46,8 @@ export interface Grove {
   stock: GoodsState;
   result?: {
     item?: string; count?: number; done?: number; earned?: number; withered?: number[];
+    /** 심거나 벤 자리들 */
+    slots?: number[];
     drops?: { slot: number; item: OrchardFruit; count: number }[];
   };
 }

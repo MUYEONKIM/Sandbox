@@ -12,7 +12,7 @@ import { yardShop, type ShopTab, type YardShop } from '../ui/yardShop';
 import type { Economy } from './economy';
 import { goldText, toGold } from './gold';
 import { moments } from './moments';
-import { lotAt, ORCHARD_STALL, ORCHARDIST } from './orchardPlan';
+import { LOT_TREES, lotAt, ORCHARD_STALL, ORCHARDIST } from './orchardPlan';
 import { onStall, OrchardView, PICKS, treeStage, type LotView, type Spot } from './orchardView';
 import { josa } from './pets';
 import { TodoMarks, type MarkIcon, type TodoMark } from './todoMarks';
@@ -20,11 +20,10 @@ import type { Tile, World } from './world';
 import { orchardGuide, showYardStep } from './yardGuide';
 
 /** 밖에서 하나만 띄울 때의 차례: 거두기, 베기, 물, 거름, 심기 */
-const urgency = (what: MarkIcon) => ['sprout', 'soil', 'water', 'axe'].indexOf(what) + 1 || 9;
+const RIPE = 9;
+const urgency = (what: MarkIcon) => ['sprout', 'soil', 'water', 'axe'].indexOf(what) + 1 || RIPE;
 const HOUR = 3600000;
 const CHECK_MS = 30000;
-/** 땅 하나에 나무 네 자리 */
-const TREES = 4;
 const GOODS_ROOT = import.meta.env.BASE_URL + 'sprites/orchard/goods/';
 const sapling = (kind: string) => `${GOODS_ROOT}${kind}_sapling.webp`;
 const special = (kind: string) => kind.includes('_');
@@ -42,7 +41,7 @@ function later(ms: number) {
 type Pick = { lot: LotView; tree?: Spot; ask?: 'buy' | 'resell' | 'cut' };
 
 /** 다 자란 나무의 할 일 표시는 잎 가운데쯤에 뜬다. 땅 한가운데에 서면 낮은 화면에서도 뒤쪽 나무의 표시가 보인다. */
-const CROWN = 88;
+const CROWN = 60;
 
 /**
  * 과수원의 하는 일(2026-12-29 다시 만듦): 사고파는 것은 다래의 가판대에서, 나머지는 모두 땅에서 한다.
@@ -190,9 +189,9 @@ export class Orchard {
   private done(verb: Verb, args: Args, state: Grove) {
     const { result = {} } = state;
     const stock = this.state?.stock.goods ?? [];
+    const spots = (result.slots ?? []).flatMap((slot) => this.view.mine(slot) ?? []);
     if (verb === 'cut') {
-      const s = this.view.mine(Number(args.slot));
-      if (s) this.view.fell(s);
+      spots.forEach((s, i) => this.view.fell(s, i * 90));
       orchardSound('cut');
     }
     if (verb === 'pick' && result.drops?.length) this.view.shake(result.drops, result.withered);
@@ -213,12 +212,10 @@ export class Orchard {
       case 'shop':
         sound.play('buy');
         break;
-      case 'plant': {
+      case 'plant':
         orchardSound('leaves');
-        const s = this.view.mine(Number(args.slot));
-        if (s) this.view.planted(s);
+        spots.forEach((s, i) => this.view.planted(s, i * 60));
         break;
-      }
       case 'water':
         orchardSound('water');
         break;
@@ -286,7 +283,7 @@ export class Orchard {
       help: 'orchard',
       view: () => {
         const { shop, stock, gold } = this.state!;
-        const each = [1, 4];
+        const each = [1, LOT_TREES];
         return {
           gold: toGold(gold),
           goods: stock.goods.filter((g) => stock.catalog.find((c) => c.id === g.item)?.kind === 'orchard'),
@@ -295,7 +292,7 @@ export class Orchard {
               id: k.id, name: `${k.label}나무 묘목`, icon: sapling(k.id), price: k.price, counts: each,
               line: [`자라는 데 ${k.days}일`, `${k.hours}시간마다 ${k.amount}개`, `하나 ${goldText(k.worth)}`].map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· '),
             })),
-            { id: 'soil', name: '거름', icon: GOODS_ROOT + 'soil.webp', price: shop.soil, counts: [5, 20], line: `가방에 ${this.state!.me.soil}개` },
+            { id: 'soil', name: '거름', icon: GOODS_ROOT + 'soil.webp', price: shop.soil, counts: [10, 40], line: `가방에 ${this.state!.me.soil}개` },
             { id: 'honey', name: '꿀', icon: GOODS_ROOT + 'honey.webp', price: shop.honey },
           ],
         };
@@ -317,14 +314,13 @@ export class Orchard {
     return goods.some((g) => g.count > 0 && catalog.find((c) => c.id === g.item)?.kind === 'orchard');
   }
 
-  /** 가방의 묘목을 심는다. 한 가지뿐이면 바로, 여럿이면 고르는 창 */
-  private plant(at?: Spot) {
-    const s = at ?? this.own().find((o) => !o.tree);
-    if (!s || !this.state) return;
+  /** 가방의 묘목을 심는다: 고른 자리 하나에, 또는 그 땅의 빈자리마다. 한 가지뿐이면 바로, 여럿이면 고르는 창 */
+  private plant(where: { slot: number } | { lot: number }) {
     const bag = this.saplings();
     if (!bag.length) return;
-    if (bag.length === 1) { void this.do('plant', { slot: s.slot, kind: bag[0].id }); return; }
-    this.window = pickSapling(bag.map((k) => ({ ...k, icon: sapling(k.id) })), (kind) => this.do('plant', { slot: s.slot, kind }));
+    const go = (kind: string) => void this.do('plant', { ...where, kind });
+    if (bag.length === 1) go(bag[0].id);
+    else this.window = pickSapling(bag.map((k) => ({ ...k, icon: sapling(k.id) })), go);
   }
 
   private saplings() {
@@ -361,7 +357,7 @@ export class Orchard {
     }
     switch (todo) {
       case null: return false;
-      case 'sprout': this.plant(s); break;
+      case 'sprout': this.plant({ slot: s.slot }); break;
       case 'axe': void this.do('cut', { slot: s.slot, planted: s.tree!.planted }); break;
       case 'water': void this.do('water'); break;
       case 'soil': void this.do('soil'); break;
@@ -387,15 +383,16 @@ export class Orchard {
       for (const v of free) marks.push({ id: 'lot' + v.lot.no, ...this.view.signSpot(v), icon: 'flag', guide: v === near && step?.target === 'lot' });
     }
     let pointed = step?.target === 'slot' || step?.target === 'tree';
-    // 땅 안에서는 그 땅의 나무마다, 밖에서는 땅마다 가장 급한 일 하나만 아치 위에 띄운다.
+    // 땅 안에서는 하는 일마다 하나씩(여덟 그루에 다 띄우면 나무가 가린다), 밖에서는 땅마다 가장 급한 일 하나만 아치 위에 띄운다.
     const inside = lotAt(this.me.x, this.me.y)?.no;
     for (const lot of this.view.lots) {
       if (lot.look !== 'mine') continue;
-      let sprout = false;
+      const seen = new Set<string>();
       const jobs = this.view.spots.flatMap((s) => {
         const what = s.lot === lot ? this.todo(s) : null;
-        if (!what || (what === 'sprout' && sprout)) return [];
-        sprout ||= what === 'sprout';
+        const job = what && (urgency(what) === RIPE ? 'ripe' : what);
+        if (!what || !job || seen.has(job)) return [];
+        seen.add(job);
         return [{ s, what }];
       });
       if (lot.lot.no === inside) {
@@ -458,20 +455,24 @@ export class Orchard {
       this.panel.show('내 땅', '이 땅을 내놓을까요?', [['내놓기', () => void this.do('resell', { lot: lot.lot.no })], ['취소', no]]);
       return;
     }
-    // 단추는 이 땅(나무를 골랐으면 그 나무)의 할 일만. 누르면 물, 거름, 거두기는 내 땅 모두에 한다.
+    // 단추는 이 땅(나무를 골랐으면 그 나무)의 할 일만. 누르면 물, 거름, 거두기는 내 땅 모두에, 심기와 베기는 이 땅에 한다.
     const spots = pick.tree ? [pick.tree] : this.view.spots.filter((s) => s.lot === lot);
     const todo = spots.map((s) => this.todo(s));
     const isRipe = (s: Spot) => !!s.tree && this.stage(s.tree) === 'ripe';
     const growing = spots.filter((s) => s.tree && after(s.tree.grown, now));
     const actions: YardAction[] = [];
     if (spots.some(isRipe)) actions.push([`거두기 ${this.own().filter(isRipe).length}`, () => void this.do('pick')]);
-    if (t && t.picked >= PICKS) actions.push(['베기', () => void this.do('cut', { slot: t.slot, planted: t.planted })]);
-    if (todo.includes('sprout')) actions.push(['심기', () => this.plant(spots.find((s) => !s.tree))]);
+    const dead = todo.filter((what) => what === 'axe').length;
+    if (dead) actions.push(pick.tree && t ? ['베기', () => void this.do('cut', { slot: t.slot, planted: t.planted })] : [`베기 ${dead}`, () => void this.do('cut', { lot: lot.lot.no })]);
+    if (todo.includes('sprout')) {
+      const room = Math.min(spots.filter((s) => !s.tree).length, this.saplings().reduce((all, k) => all + k.count, 0));
+      actions.push([`심기 ${room}`, () => this.plant({ lot: lot.lot.no })]);
+    }
     if (growing.some((s) => !after(s.tree!.waterAt, now))) actions.push(['물 주기', () => void this.do('water')]);
     if (state.me.soil > 0 && growing.some((s) => !after(s.tree!.soilAt, now))) actions.push(['거름 주기', () => void this.do('soil')]);
     if (pick.tree && t && t.picked < PICKS) actions.push(['베기', () => this.ask('cut', pick)]);
     if (!lot.owned!.trees.length && state.me.taught) actions.push(['내놓기', () => this.ask('resell', pick)]);
-    if (!t) this.panel.show('내 땅', `나무 ${lot.owned!.trees.length}/${TREES}`, actions);
+    if (!t) this.panel.show('내 땅', `나무 ${lot.owned!.trees.length}/${LOT_TREES}`, actions);
     else if (t.picked >= PICKS) this.panel.show(label, '나무가 시들었습니다', actions);
     else this.panel.show(label, this.treeLine(t), actions);
   }
