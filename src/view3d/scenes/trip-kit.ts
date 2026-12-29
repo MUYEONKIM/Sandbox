@@ -19,7 +19,7 @@ export interface TripVisit {
   may?(): boolean;
   /** 상자: 뚜껑이 열리기 시작했다 */
   opened?(): void;
-  /** 상자: 떠오를 장비의 그림(sprites/trip/gear-96.png의 칸). 없으면 빛 셋 */
+  /** 상자: 떠오를 장비의 그림(gear.webp의 칸. sprites/trip/gear-96.png를 줄인 것이라 자리가 같다). 없으면 빛 셋 */
   gear?(): readonly [x: number, y: number, w: number, h: number] | null;
   /** 문: 맵을 다 불러왔는지 */
   there?(): boolean;

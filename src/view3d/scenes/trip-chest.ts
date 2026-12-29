@@ -13,7 +13,7 @@ export const leave = '';
 export const grain = 0.6;
 
 const wall = (land: string) => `trip/${runBack(land, { kind: 'chest' })}`;
-export const load = (extra?: unknown) => want(['chest', 'flags', wall(visitOf(extra).land), 'trip/gear-96.png']);
+export const load = (extra?: unknown) => want(['chest', 'flags', wall(visitOf(extra).land), 'gear']);
 
 /** 상자에 씌우는 빛깔과, 석상과 기둥이 어울리는 곳인지 */
 const LOOK: Readonly<Record<string, readonly [tint: readonly [number, number, number], ruin: boolean]>> = {
@@ -193,7 +193,7 @@ export function build(kit: Kit) {
 
   // ── 떠오르는 것 ──
   const prize = new Group();
-  const bag = lit(kit, all, texture(pic('trip/gear-96.png')));
+  const bag = lit(kit, all, texture(pic('gear')));
   const gear = figure(bag, [0, 0, 1, 1], 0.62, 0.62, [1, 1, 1, 0.8]);
   gear.position.y = -0.31;
   const crown = blur(1.5, 1.5, 0xffc55e, 0.65);
@@ -230,7 +230,7 @@ export function build(kit: Kit) {
     gear.visible = !!at;
     for (const orb of orbs) orb.visible = !at;
     if (!at) return;
-    const { naturalWidth: w, naturalHeight: h } = pic('trip/gear-96.png');
+    const { naturalWidth: w, naturalHeight: h } = pic('gear');
     show(gear, [at[0] / w, 1 - (at[1] + at[3]) / h, (at[0] + at[2]) / w, 1 - at[1] / h]);
   }
   const may = () => trip.may?.() ?? true;
