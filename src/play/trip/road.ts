@@ -6,7 +6,7 @@ import { INK_ART } from './ink';
 import { load, tripKit } from './kit';
 import { paint, press, stamp } from './motion';
 import { readyBrush } from './roadInk';
-import { bookRun, roadMap, wayFoot, type RoadBook, type RoadRun } from './roadMap';
+import { bookRun, roadMap, UNROLL_MS, wayFoot, type RoadBook, type RoadRun } from './roadMap';
 import { tripShell, type TripShell } from './shell';
 
 /** 갈림길의 창들(2026-12-27): 지도(여기), 챙기기(gift.ts), 판의 끝(roadEnd.ts). 받은 판을 그리기만 하고 고른 것을 부른 쪽에 넘긴다. */
@@ -67,21 +67,26 @@ export function arrows(root: ShadowRoot, list: () => readonly HTMLButtonElement[
   });
 }
 
-/** 지도를 연다. pick은 누르자마자 부르고(서버에 부탁), 끝나면 장막을 덮고 닫는다. 거절되면 다시 고를 수 있다 */
-export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (id: number) => Promise<void>, { name = '', quit }: { name?: string; quit?: () => void } = {}): RoadWindow {
+/** 지도를 연다. pick은 누르자마자 부르고(서버에 부탁), 끝나면 장막을 덮고 닫는다. 거절되면 다시 고를 수 있다. pick이 null이면 보기만 한다 */
+export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: ((id: number) => Promise<void>) | null, { name = '', quit }: { name?: string; quit?: () => void } = {}): RoadWindow {
   const shell = tripShell(host.parent, '갈림길', { help: roadHelp(view.land), cover: host.cover });
   const { root, modal } = shell;
   if (quit) shell.button('그만두기', '이번 판 그만두기', quit);
   const R = bookRun(book);
   const map = roadMap(R, view, name);
-  const app = roadApp(shell, 'way', { onSize: () => map.draw() });
+  const app = roadApp(shell, 'way', {
+    onSize: () => {
+      map.draw();
+      map.seek(view.at);
+    },
+  });
   app.innerHTML = wayFoot(R, tripKit(R), view);
   app.prepend(map.el);
 
   let busy = false;
   async function choose(b: HTMLButtonElement) {
     // 붓이 아직 오지 않아 칸이 제자리에 놓이기 전이면 받지 않는다.
-    if (busy || !app.classList.contains('ready')) return;
+    if (!pick || busy || !app.classList.contains('ready')) return;
     busy = true;
     const id = +b.dataset.id!;
     sound.play('run_brush');
@@ -114,15 +119,35 @@ export function openRoad(host: RoadHost, book: RoadBook, view: RoadRun, pick: (i
       app.classList.remove('late');
     }
   }
-  for (const b of map.open) b.onclick = () => void choose(b);
-  arrows(root, () => map.open);
-  void readyBrush().then(() => {
+  for (const b of map.open) {
+    b.disabled = !pick;
+    b.onclick = () => void choose(b);
+  }
+  // 위아래는 두루마리를 밀고, 왼쪽과 오른쪽은 갈 수 있는 칸 사이를 옮긴다
+  root.addEventListener('trip-key', (event) => {
+    const e = (event as CustomEvent<KeyboardEvent>).detail;
+    const up = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    const side = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (up) {
+      e.preventDefault();
+      return map.push(up);
+    }
+    const at = map.open.indexOf(root.activeElement as HTMLButtonElement);
+    if (!pick || !map.open.length || (!side && (e.key !== 'Enter' || e.repeat || at >= 0))) return;
+    e.preventDefault();
+    const to = map.open[at < 0 ? (side < 0 ? map.open.length - 1 : 0) : (at + side + map.open.length) % map.open.length];
+    to.focus({ preventScroll: true });
+    map.show(+to.dataset.id!);
+  });
+  void Promise.all([readyBrush(), load(`ink-map-${view.land}`), load('map-paper')]).then(() => {
     if (!modal.isOpen) return;
     map.draw();
     app.classList.add('ready');
+    map.seek(view.at);
+    map.unroll();
     map.open.forEach((b, i) => {
-      stamp(b.querySelector('.fig')!, 200, 60 + i * 50);
-      paint(b.querySelector('.nm')!, 220, 160 + i * 50, i % 2 === 1);
+      stamp(b.querySelector('.fig')!, 200, UNROLL_MS * 0.6 + i * 50);
+      paint(b.querySelector('.nm')!, 220, UNROLL_MS * 0.6 + 100 + i * 50, i % 2 === 1);
     });
   });
   return windowOf(shell);
