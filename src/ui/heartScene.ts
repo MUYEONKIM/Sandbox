@@ -29,7 +29,7 @@ const HAVE = new Set([
   'between-fog', 'between-starfall', 'between-harbor', 'between-darktown',
   'town-day', 'town-day-snow', 'town-day-winter', 'town-night', 'town-night-snow', 'town-night-winter', 'shop', 'hill', 'hill-snow',
   'lake-night', 'lake-night-snow', 'kitchen', 'cafe-evening', 'smithy', 'cape-morning',
-  'farm', 'farm-snow', 'fishing', 'fishing-snow', 'labor', 'cafe', 'campfire', 'market-lane', 'river-dusk', 'fair-night',
+  'farm', 'farm-snow', 'fishing', 'fishing-snow', 'labor', 'cafe', 'campfire', 'campfire-snow', 'market-lane', 'river-dusk', 'fair-night',
 ]);
 /** 그 그림이 아직 없을 때 대신 쓰는 그림(제가 정한 것) */
 const INSTEAD: Record<string, string> = {
