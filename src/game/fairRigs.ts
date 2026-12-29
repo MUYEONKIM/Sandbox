@@ -554,13 +554,13 @@ export function coasterRig(cx: number, cz: number, path: readonly Point[], train
         pen.put('m' + p, x, y, flip, 0, shift);
         if (!i) pen.put('h' + p, x, y, flip, 0, shift);
       }
-      const pair = pen.busy(i) && pen.busy(i + 4);
-      for (const n of [i, i + 4]) {
-        const k = pair ? (n === i ? -1 : 1) : 0;
+      const pair = pen.busy(2 * i) && pen.busy(2 * i + 1);
+      for (const n of [2 * i, 2 * i + 1]) {
+        const k = pair ? (n % 2 ? 1 : -1) : 0;
         pen.seat(n, x + m * (sx + k * dx), y + sy + k * dy * m, !!back, m * face > 0, pair ? [0, 0] : [m * dx, dy], shift, gone || over);
       }
       if (gone) continue;
-      if (pen.busy(i) || pen.busy(i + 4)) {
+      if (pen.busy(2 * i) || pen.busy(2 * i + 1)) {
         const guest = (i ? 'm' : 'h') + p + '-g' + (pair ? 2 : 1);
         if (over) {
           if (pen.has(guest)) pen.put(guest, x, y, flip, 0, shift);
