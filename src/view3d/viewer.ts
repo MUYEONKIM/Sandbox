@@ -6,6 +6,7 @@ import './viewer.css';
 
 export interface Kit extends Options {
   press: ReturnType<typeof picking>['press'];
+  grab: ReturnType<typeof picking>['grab'];
   scene: Scene;
   camera: PerspectiveCamera;
   layer: HTMLElement;
@@ -25,14 +26,14 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   const camera = new PerspectiveCamera(70, 1, .025, 320);
   scene.add(camera);
   const pick = picking(camera,module.view);
-  const kit: Kit = { press: pick.press, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1,
+  const kit: Kit = { press: pick.press, grab: pick.grab, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1,
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? .5 : 1 };
   let renderer: WebGLRenderer | undefined;
   let world: World | undefined;
   let raf = 0, last = performance.now(), sample = last, count = 0, scale = .72;
   const scope = module.view === 'scope', ride = module.view === 'ride', seat = module.view === 'seat';
   let outside = ride && localStorage.getItem('view3d.outside') === '1';
-  let released = 0;
+  let released = 0, fresh = true;
   const fingers = new Map<number, PointerEvent>();
   function zoom(factor: number) { kit.zoom = Math.max(1,Math.min(10,kit.zoom * factor)); }
   if (scope) canvas.onwheel = e => { e.preventDefault(); zoom(Math.exp(-e.deltaY*.002)); };
@@ -58,7 +59,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     kit.pitch = Math.max(-limit, Math.min(limit, kit.pitch + (e.clientY - drag.clientY) * factor));
   };
   canvas.onpointerup = pick.up;
-  canvas.onlostpointercapture = e => { fingers.delete(e.pointerId); released = performance.now(); };
+  canvas.onlostpointercapture = e => { pick.cancel(); fingers.delete(e.pointerId); released = performance.now(); };
   function button(text: string, click: () => void) {
     const b = document.createElement('button');
     b.textContent = text;
@@ -66,7 +67,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     layer.append(b);
     return b;
   }
-  button(module.leave ?? (scope ? '그만 보기' : '내리기'), options.onLeave);
+  if (module.leave !== '') button(module.leave ?? (scope ? '그만 보기' : '내리기'), () => options.onLeave());
   const toggle = button('', () => {
     outside = !outside;
     localStorage.setItem('view3d.outside', outside ? '1' : '0');
@@ -78,7 +79,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     button('+',()=>zoom(1.4));
   }
   function resize() {
-    const ratio = options.dots ? (scope ? .6 : .42) : Math.min(1.5, devicePixelRatio) * scale;
+    const ratio = options.dots ? (module.grain ?? (scope ? .6 : .42)) : Math.min(1.5, devicePixelRatio) * scale;
     renderer!.setSize(innerWidth * ratio, innerHeight * ratio, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -103,7 +104,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
       const phase = kit.start === undefined ? Math.min(1, elapsed / kit.ms) : ((kit.start + elapsed) % kit.ms) / kit.ms;
       world!.update(phase, dt);
       renderer!.render(scene, camera);
-      if (renderer!.info.render.frame === 1) options.ready?.();
+      if (fresh) { fresh = false; options.ready?.(); }
       if (++count >= 45 && !options.dots) {
         const avg = (now - sample) / count;
         const next = Math.max(.5, Math.min(1, scale + (avg > 18 ? -.12 : avg < 17 ? .04 : 0)));
@@ -156,7 +157,23 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   window.addEventListener('resize', resized);
   function resized() { if (!outside && renderer) resize(); }
   raf = requestAnimationFrame(show);
-  return () => {
+  function rest() {
+    cancelAnimationFrame(raf);
+    pick.cancel();
+    world?.pause?.();
+    layer.remove();
+    options.cover?.(false);
+  }
+  /** 재워 둔 장면을 다시 연다. next는 바뀐 것만 */
+  function wake(next: Partial<Options> = {}) {
+    Object.assign(options, next);
+    Object.assign(kit, next, { yaw: 0, pitch: 0 });
+    options.root.append(layer);
+    fresh = true;
+    world?.enter?.();
+    show();
+  }
+  return Object.assign(() => {
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resized);
     canvas.removeEventListener('webglcontextlost', fail);
@@ -173,5 +190,5 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     });
     renderer?.dispose();
     renderer?.forceContextLoss();
-  };
+  }, { rest, wake });
 }

@@ -25,9 +25,9 @@ export function daylight() {
   return { phase, night: phase === 'evening' };
 }
 
-export async function preloadView3D(id: Options['id']) {
+export async function preloadView3D(id: Options['id'], extra?: unknown) {
   const [viewer, module]: [typeof import('./viewer'), SceneModule] = await Promise.all([import('./viewer'), scenes[id]()]);
-  await module.load?.();
+  await module.load?.(extra);
   return { viewer, module };
 }
 
