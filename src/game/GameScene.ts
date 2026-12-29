@@ -1470,6 +1470,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private readonly sights = new Sights({
+    now: () => this.serverNow(),
     cover: (on) => this.coverArts(on),
     here: () => this.me.tile,
     lift: (x, y) => this.world.groundLift(x, y),
@@ -6376,7 +6377,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
               ? 'gallery'
               : isTower(this.mapId) && this.tilesInReach().some((t) => this.placedPiano(t))
                 ? 'piano'
-                : undefined;
+                : this.sights.nearScope(this.me.tile) ? 'city-scope' : undefined;
       if (near && !this.artsReady.has(near)) {
         this.artsReady.add(near);
         void import('../view3d').then((api) => api.preloadView3D(near)).catch(() => this.artsReady.delete(near));
