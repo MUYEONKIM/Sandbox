@@ -100,7 +100,7 @@ export class OutlandLayer {
   /** 그 방향 그림을 나눠 굽는 일(FloorBaker). 맵에 들어가는 프레임에 네 방향을 줄에 넣으므로 셈은 굽기 시작할 때 한다. */
   *job(id: HillMapId, r: number, snow: boolean): Generator<void, HTMLCanvasElement, void> {
     const data = hillMap(id);
-    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow, data.outland!.still ? this.things(id, r) : undefined);
+    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow, data.outland!.still ? this.things(id, r) : undefined, id);
     const lit = outlandLit(canvas);
     if (lit.length) this.lit.set(this.key(id, r), lit);
     return canvas;

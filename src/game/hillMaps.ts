@@ -1,3 +1,4 @@
+import { withFieldPlants } from '../art/fieldLeaves';
 import { gridToWorld } from '../iso';
 import type { GlowLookId } from '../art/glow';
 import type { HillLookId } from '../art/hillLook';
@@ -299,6 +300,8 @@ export interface HillMap {
   exits: readonly HillExit[];
   /** info.links의 포탈 자리와 거기서 나와 서는 칸. 적지 않으면 46칸 맵의 귀퉁이 자리(maps.ts portalAt) */
   portal?: { x: number; y: number; landing: { x: number; y: number } };
+  /** 맵 전용 화단 시트를 읽는 곳 */
+  fieldBeds?: boolean;
   /** 한 칸을 막고 서는 나무·덤불·바위. leaf를 적으면 잎을 가을 빛깔로 물들인다(art/mapleLeaf.ts). */
   trees: readonly { sprite: SpriteName; x: number; y: number; leaf?: Leaf }[];
   /** 칸을 막지 않는 키 큰 풀. 걸어 들어가면 다리가 풀에 가린다. */
@@ -367,7 +370,7 @@ export interface HillMap {
 }
 
 export const HILL_MAPS = {
-  backhill: BACKHILL,
+  backhill: withFieldPlants(BACKHILL),
   lakeside: LAKESIDE,
   maplewood: MAPLEWOOD,
   snowfield: SNOWFIELD,
@@ -391,33 +394,33 @@ export const HILL_MAPS = {
   worldtree: WORLDTREE,
   oldcastle: OLDCASTLE,
   crystal: CRYSTAL,
-  cityhomes: CITYHOMES,
-  citytower: CITYTOWER,
+  cityhomes: withFieldPlants(CITYHOMES),
+  citytower: withFieldPlants(CITYTOWER),
   // 번화가의 작은 맵 넷(2026-12-25): 사거리, 가게 거리, 작은 광장, 뒷골목
-  citydown: CITYDOWN,
-  downshops: DOWNSHOPS,
-  downplaza: DOWNPLAZA,
-  downalley: DOWNALLEY,
+  citydown: withFieldPlants(CITYDOWN),
+  downshops: withFieldPlants(DOWNSHOPS),
+  downplaza: withFieldPlants(DOWNPLAZA),
+  downalley: withFieldPlants(DOWNALLEY),
   // 강변의 작은 맵 셋(2026-12-25): 산책로, 선착장, 다리 밑
-  cityriver: CITYRIVER,
-  riverdock: RIVERDOCK,
-  riverbridge: RIVERBRIDGE,
+  cityriver: withFieldPlants(CITYRIVER),
+  riverdock: withFieldPlants(RIVERDOCK),
+  riverbridge: withFieldPlants(RIVERBRIDGE),
   // 시장 골목의 작은 맵 둘(2026-12-25): 골목, 안뜰
-  citymarket: CITYMARKET,
-  marketyard: MARKETYARD,
-  fairgate: FAIRGATE,
-  fairround: FAIRROUND,
-  fairwheel: FAIRWHEEL,
+  citymarket: withFieldPlants(CITYMARKET),
+  marketyard: withFieldPlants(MARKETYARD),
+  fairgate: withFieldPlants(FAIRGATE),
+  fairround: withFieldPlants(FAIRROUND),
+  fairwheel: withFieldPlants(FAIRWHEEL),
   // 역 앞 광장(2026-12-25)
-  citygate: CITYGATE,
-  citypark: CITYPARK,
-  cityschool: CITYSCHOOL,
-  schoolyard: SCHOOLYARD,
-  homealley: HOMEALLEY,
-  homevilla: HOMEVILLA,
-  cityarts: CITYARTS,
-  artsway: ARTSWAY,
-  schoolback: SCHOOLBACK,
+  citygate: withFieldPlants(CITYGATE),
+  citypark: withFieldPlants(CITYPARK),
+  cityschool: withFieldPlants(CITYSCHOOL),
+  schoolyard: withFieldPlants(SCHOOLYARD),
+  homealley: withFieldPlants(HOMEALLEY),
+  homevilla: withFieldPlants(HOMEVILLA),
+  cityarts: withFieldPlants(CITYARTS),
+  artsway: withFieldPlants(ARTSWAY),
+  schoolback: withFieldPlants(SCHOOLBACK),
   // 평원 맵 넷(2026-12-27)
   duskfield: DUSKFIELD,
   goldpath: GOLDPATH,
@@ -511,7 +514,8 @@ export function hillSprites(id: HillMapId): SpriteName[] {
   // 성 안의 벽에 붙는 것과 샹들리에
   const hall = outland?.still?.hall;
   if (hall) city.push(...hall.marks.map(([, name]) => name), ...(hall.lamps ?? []).map(([name]) => name));
-  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(land|ruin|city|houses)\/|^villa\/house/.test(name)));
+  const names = new Set<SpriteName>([...[...trees, ...tall, ...props, ...Object.values(run?.odd ?? {}), ...(run?.log ? [run.log.hung, run.log.bare, run.log.swing].map((sprite) => ({ sprite })) : []), ...(run?.lamp ? [{ sprite: run.lamp.turned }] : [])].map(({ sprite }) => sprite), ...(run?.knell ? [run.knell.struck] : []), ...(run?.hoist ? [run.hoist.link] : []), ...city, ...beyond].filter((name) => deepSnow || /^(field|land|ruin|city|houses)\/|^villa\/house/.test(name)));
+  if (hillMap(id).fieldBeds) names.add('field/beds');
   return deepSnow ? ['xmas/snow-far', 'xmas/snow-near', ...names] : [...names];
 }
 

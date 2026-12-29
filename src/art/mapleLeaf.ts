@@ -30,11 +30,13 @@ const STREET_FOOT = 77;
 const YOUNG_FROM = 52;
 const YOUNG_CUT = 15;
 
+const streetTree = (name: SpriteName) => name === 'town/street-tree' || name === 'field/town/street-tree';
+
 export const leafKey = (name: SpriteName, { tone, young }: Leaf) => `${name}@${tone}${young ? '-young' : ''}`;
 
 /** 물들인 그림에서 땅에 닿는 점 */
 export function leafFoot(name: SpriteName, { young }: Leaf) {
-  return name === 'town/street-tree' ? { x: sprite(name).width / 2, y: STREET_FOOT - (young ? YOUNG_CUT : 0) } : groundPoint(name);
+  return streetTree(name) ? { x: sprite(name).width / 2, y: STREET_FOOT - (young ? YOUNG_CUT : 0) } : groundPoint(name);
 }
 
 export function leafArt(name: SpriteName, { tone, young }: Leaf) {
@@ -46,7 +48,8 @@ export function leafArt(name: SpriteName, { tone, young }: Leaf) {
   ctx.drawImage(image, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const { data, width, height } = pixels;
-  const street = name === 'town/street-tree';
+  const baked = name.startsWith('field/');
+  const street = streetTree(name);
   // 잎: 초록 나무는 초록이 가장 센 색, 가로수는 위쪽의 주황·노랑
   const isLeaf = (i: number, y: number) => {
     const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
@@ -62,7 +65,7 @@ export function leafArt(name: SpriteName, { tone, young }: Leaf) {
       const i = (x + y * width) * 4;
       if (!data[i + 3]) continue;
       if (trunk && (x < trunk[1] || x > trunk[2])) data[i + 3] = 0;
-      else if (isLeaf(i, y)) {
+      else if (!baked && isLeaf(i, y)) {
         leaves.push(i);
         low = Math.min(low, light(i));
         high = Math.max(high, light(i));

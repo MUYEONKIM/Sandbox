@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { sprite } from '../art/sprites';
+import { cropSheet, SOIL_CELL, soilSheet } from '../art/farmSoil';
 import { depthOf, tileCenter, tileCorner } from '../iso';
 import { CROP_ART, CROP_CELL } from './cropArt';
 
@@ -227,7 +227,11 @@ const key = (x: number, y: number) => x + y * 1000;
 /** 작물 그림(public/sprites/farm/crops.png)과 칭찬·비난 표시를 등록한다. */
 export function registerFarmTextures(scene: Phaser.Scene) {
   if (!scene.textures.exists('farm-crops')) {
-    scene.textures.addSpriteSheet('farm-crops', sprite('farm/crops'), { frameWidth: CROP_CELL.width, frameHeight: CROP_CELL.height });
+    scene.textures.addSpriteSheet('farm-crops', cropSheet() as unknown as HTMLImageElement, { frameWidth: CROP_CELL.width, frameHeight: CROP_CELL.height });
+  }
+  if (!scene.textures.exists('farm-soil')) {
+    const soil = scene.textures.addCanvas('farm-soil', soilSheet(FARMLAND_TILES))!;
+    FARMLAND_TILES.forEach((tile, i) => soil.add(String(tile), 0, i * SOIL_CELL, 0, SOIL_CELL, SOIL_CELL));
   }
   if (!scene.textures.exists('farm-heart')) scene.textures.addCanvas('farm-heart', markCanvas('heart'));
   if (!scene.textures.exists('farm-cloud')) scene.textures.addCanvas('farm-cloud', markCanvas('cloud'));
@@ -358,7 +362,7 @@ export class FarmField {
       if (!this.soil.has(k)) {
         const corner = tileCorner(x, y, 'top');
         const tile = FARMLAND_TILES[(x * 7 + y * 13) % FARMLAND_TILES.length];
-        this.soil.set(k, this.scene.add.image(corner.x, corner.y - FLOOR_TOP, 'tiles', tile).setOrigin(0.5, 0).setDepth(0.55));
+        this.soil.set(k, this.scene.add.image(corner.x, corner.y - FLOOR_TOP, 'farm-soil', String(tile)).setOrigin(0.5, 0).setDepth(0.55));
       }
       return;
     }

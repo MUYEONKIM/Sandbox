@@ -1,3 +1,4 @@
+import { fieldPlant } from '../art/fieldLeaves';
 import type { SpriteName } from '../art/sprites';
 import { FARM_FENCE_SHEET, FARM_PROPS, farmFences } from './farmLayout';
 
@@ -155,5 +156,5 @@ export function farmSprites(): SpriteName[] {
   for (const { sprite } of FARM_PROPS) names.add(sprite);
   for (const { sprite } of FARM_SITES) names.add(sprite);
   for (const name of Object.values(FARM_WOODS)) names.add(name);
-  return [...names].filter((name) => /^(land|ruin)\//.test(name));
+  return [...names].map(fieldPlant).filter((name) => /^(field|land|ruin)\//.test(name));
 }

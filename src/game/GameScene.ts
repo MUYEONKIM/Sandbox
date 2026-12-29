@@ -1,3 +1,4 @@
+import { bedFrames } from '../art/fieldLeaves';
 import Phaser from 'phaser';
 import { paintJumpShadow, paintSmoke } from '../art/effects';
 import { DECOR_LIFT, groundPieces, paintGround, TILE_CELL, trimGroundSides, worldRect } from '../art/ground';
@@ -365,6 +366,8 @@ import type { DungeonWindow } from '../ui/dungeon';
 import type { MonsterMessage } from '../net/session';
 import { isGate, type FenceEdge } from './farmLayout';
 import { farmGlows, farmSprites } from './farmLand';
+import { isField } from '../art/fieldPattern';
+import { prepareField } from '../art/fieldReady';
 import { farmFenceSheet, FarmSails } from './farmView';
 import { farmSiteGlows } from '../art/farmOutland';
 import { Lights, type SteadyLight } from './lights';
@@ -1840,6 +1843,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   create() {
+    prepareField(XMAS);
     onExperience((id) => this.myMate.did(id));
     startTicker(WORK_TICK_MS, () => this.updateWork());
     // 화면 회전 애니메이션(2026-12-06 회전 2단계): 첫 맵을 그리기(showMap) 전에 만든다.
@@ -2199,13 +2203,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const canvas = yield* paintWorkGroundSteps(map, id as WorkId, r);
     // 농장은 바깥 들판이 이어져 앞쪽 블록 옆면을 지운다(2026-12-24, farmLand.ts).
-    if (id === 'farm') trimGroundSides(canvas, map.size);
+    if (id === 'farm') trimGroundSides(canvas, map.size, 1);
     if (map.hill && isHillMap(id)) {
       paintHillFloor(canvas.getContext('2d')!, worldRect(map.size).left, hillMap(id), hillView(map.hill, r), SNOW_MAPS.has(id));
       yield;
     }
     // 크리스마스: 바닥 눈 얼룩. 낚시터는 회전 0이 겨울 배경 그림이라 돌린 방향 바닥에만 얹는다(제가 정한 것).
-    if (SNOW_GROUND_MAPS.has(id) || (XMAS && hasBackdropFloor(id))) {
+    if ((SNOW_GROUND_MAPS.has(id) && !isField(id)) || (XMAS && hasBackdropFloor(id))) {
       // 언덕 맵은 바닥 픽셀을 다시 읽는다: 밀린 그리기를 눈 얼룩 앞에서 한 번 끝내 두어 한 프레임에 몰리지 않게 한다.
       if (map.hill) canvas.getContext('2d')!.getImageData(0, 0, 1, 1);
       yield;
@@ -2215,7 +2219,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (map.hill && isHillMap(id)) {
       yield;
       const snow = SNOW_MAPS.has(id);
-      const covers = yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill), builtCells(hillMap(id), map.size), hillMap(id).outland?.flat === true, hillMap(id).outland?.storm ? new StormWalls(hillMap(id), hillView(map.hill, r)) : null);
+      const covers = yield* paintHillSteps(canvas, worldRect(map.size).left, hillView(map.hill, r), workShaders(id, map.size), snow, DEEP_SNOW_MAPS.has(id), hillMap(id).look, hillMap(id).outland !== undefined && !hillMap(id).outland?.sky, outlandBrim(hillMap(id), map.hill), builtCells(hillMap(id), map.size), hillMap(id).outland?.flat === true, hillMap(id).outland?.storm ? new StormWalls(hillMap(id), hillView(map.hill, r)) : null, id === 'backhill');
       if (hillMap(id).shade) {
         yield;
         yield* shadeCovers(covers, hillMap(id), map.hill, map.size, r);
@@ -3057,6 +3061,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       rect.height + DAYLIGHT_PAD * 2,
       info.mood ?? (sunless ? { color: 0, alpha: 0 } : null),
       id === DEFAULT_MAP,
+      isField(id),
     );
     if (sunless) this.daylight.force('evening', false);
     if (isTower(id)) this.showInterior(id);
@@ -3163,7 +3168,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 건물 안은 플레이어가 놓은 등만 늘 같은 진하기로 켠다(2026-11-27 room-rules.md 6절).
     // 언덕 맵의 한 칸짜리 등(glow.ts FIXED_LIGHTS의 ruin/*)은 나무 목록에 있어 함께 넘긴다.
     const { buildings } = this.world.map;
-    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id), ...hallGlows(buildings)].map((b) => ({ ...b, sprite: hillLightName(b.sprite, isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null || lampShut(b.sprite) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
+    this.glows.enter(!info.dark && !info.mood, this.world.map.hill ? [...buildings, ...this.world.map.trees, ...hillGlows(id), ...hallGlows(buildings)].map((b) => ({ ...b, sprite: hillLightName(b.sprite.replace(/^field\//, ''), isHillMap(id) && hillMap(id).pale), lift: this.world.groundLift(b.x, b.y), off: capOff(b.sprite as SpriteName) !== null || lampShut(b.sprite) })) : id === 'farm' ? [...buildings, ...farmGlows(), ...farmSiteGlows()] : [...buildings, ...waySprites(id)], isTower(id));
     if (id === 'annex') this.showRoomSwitch();
     // 캠프파이어 맵은 늘 밤이라 고정 빛을 늘 세기 1로 켠다(건물 안 꼴 맵이어도, 2026-11-28 camp-map.json fire.lights).
     if (id === 'campfire') {
@@ -4007,7 +4012,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 높낮이가 있는 맵에 붙은 꾸밈(2026-12-19, hillMaps.ts pieces·rails): 시작마을 가구(showTownFurniture)와 같은 길로 블록 그림을 세우되 그 칸의 땅 높이에 놓는다.
    * 빛나는 것은 놓은 조명과 같이 빛난다. 난간은 이웃 난간 쪽으로 저절로 이어진다.
    */
-  private showHillPieces({ pieces = [], rails = [] }: HillMap) {
+  private showHillPieces({ pieces = [], rails = [], fieldBeds }: HillMap) {
     const add = (image: Phaser.GameObjects.Image, dress: () => void, x: number, y: number, at: () => Point) => {
       dress();
       this.mapImages.push(image);
@@ -4022,7 +4027,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const lift = this.world.groundLift(x, y);
       const dress = () => {
         this.dressBlock(image, id, x, y);
-        if (!isFlat(id) && !isRug(id)) this.snowOver(image);
+        const bed = fieldBeds && bedFrames[image.frame.name.replace(/-snow$/, '')];
+        if (bed) {
+          const { name, width, height } = image.frame;
+          const key = this.spriteTexture('field/beds');
+          addFrameOnce(this.textures.get(key), name, [bed[0], bed[1], width, height]);
+          image.setTexture(key, name);
+        } else if (!isFlat(id) && !isRug(id)) this.snowOver(image);
         this.glows.removeBlock(x, y, 0);
         this.glows.addBlock(id, x, y, 0, image.depth, lift, lift, look);
       };
@@ -12729,6 +12740,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 그림 key에 눈을 얹은 사본 텍스처(그림이 있으면 그것, rule이면 위쪽 가장자리를 칠한 것). 눈을 얹지 않는 그림이면 null */
   private snowyTexture(key: string, rule: boolean, map = this.mapId): string | null {
+    if (key.startsWith('field/')) return null;
     // 대표 장소와 유적(land/, ruin/)은 어두운 돌이라 얇은 눈 테두리는 보이지 않아 어느 맵에서나 두껍게 얹는다.
     if (DEEP_SNOW_MAPS.has(map) || /^(land|ruin)\//.test(key) || (map === DEFAULT_MAP && isTownDeepSnow(key))) return this.deepSnowTexture(key);
     if ((XMAS_SNOWY as readonly string[]).includes(key)) {

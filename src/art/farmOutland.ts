@@ -1,3 +1,4 @@
+import { fieldPlant } from './fieldLeaves';
 import { FARM_WINDOWS, FARM_BRIDGE, FARM_FOG, FARM_FOG_SNOW, FARM_KNOLL, FARM_MAX_LEVEL, FARM_MILL, FARM_PAD, FARM_POND, FARM_ROADS, FARM_SAILS, FARM_SITES, FARM_SPAN, FARM_STEP, FARM_WOODS, siteView, Zone, type FarmSite } from '../game/farmLand';
 import { ORIGIN_X, ORIGIN_Y, turnPoint, viewTurn } from '../iso';
 import { farmBeyondSteps, type FarmBeyond } from './farmLook';
@@ -93,6 +94,8 @@ function readStamp(image: CanvasImageSource & { width: number; height: number },
 }
 
 function stampOf(name: SpriteName, snowy: boolean) {
+  name = fieldPlant(name);
+  if (name.startsWith('field/')) snowy = false;
   const key = `${name}|${snowy ? 1 : 0}`;
   let s = stamps.get(key);
   if (!s) stamps.set(key, (s = readStamp(sprite(name), groundPoint(name), snowy)));

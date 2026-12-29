@@ -22,3 +22,19 @@ export function moonColors(area: ImageData) {
     if (color !== undefined) pixels[i] = color;
   }
 }
+
+/** 시작마을 땅을 구울 때 쓴 색표의 재질(어두운 색부터). 다른 바깥 맵의 바닥 무늬(fieldPattern.ts)도 이 색만 쓴다. */
+const tones = (list: string) => list.split(' ').map((c) => parseInt(c, 16));
+export const TOWN_TONES = {
+  mus: tones('72612d 84702b 96832c a89634 b8a23b cbb24d dec45b ead276'),
+  herbs: tones('546029 70712b 84852e 939637 a9a33f c0b34b e2cd64 f1df7f'),
+  gravel: tones('9a7045 b88c58 cd9e65 d9ad74 e6bd89 f1d5a4'),
+  autumn: tones('75512b 915226 ae5326 c96223 dd8125 ffa235 f7c653'),
+  petals: tones('9c402e d45e2d f59b3a f9d76e'),
+  rocks: ['6e573f 907358 a78d72 b69d80 c4ae94 d9c6a7 e4cfb1', '645443 85735f 998775 a99580 bca58e d0bba4 e3ceb8', '655646 7e7467 94897c a39787 b2a999 c5bdaa dbd1bb', '73563d 907157 a8886c b89a7e c7ac8e dec2a4 e8d0af'].map(tones),
+  snowRocks: ['626174 777380 8a858b 9d9798 aca7a4 c2bdb9 d6d5d2', '635e66 746d73 867b7a 9b908e b2a6a1 c5bbb4 d8d3ca', '535b6f 656e80 7b8393 8e97a5 a4acb7 b8bec8 d0d2d9', '635e66 746d73 867b7a 9b908e b2a6a1 c5bbb4 d8d3ca'].map(tones),
+  powder: tones('788ba9 90a2bf a4b7d1 b2c6de c5d5e5 d1dfee e0ebf6 edf4f9 f9faf9'),
+  straw: tones('66533d 8a673e a38153 c49f63 dabb7e ecd9a9'),
+  trace: tones('887a73 a29384 b3a395 c7b8a7 d2c8bc dfdbd3'),
+  thaw: tones('61614a 827750 9f8c54 b8a577 cbc7a0 e5dbbd'),
+} as const;

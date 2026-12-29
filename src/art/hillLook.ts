@@ -101,12 +101,26 @@ export interface WaterPoint {
   dry?: boolean;
 }
 
+/** 포장한 거리의 생김새(fieldStreet.ts, 값은 cityLook.ts의 빛깔표에서 온다) */
+export interface StreetLook {
+  /** 보도가 붉은 벽돌인지 */
+  brick: boolean;
+  /** 빈 땅도 풀이 아니라 보도 돌인지 */
+  paved?: true;
+  scramble?: readonly [number, number];
+  walkOut?: true;
+  walkEast?: number;
+  slimEast?: number;
+}
+
 export interface HillLook {
   ground(p: LookPoint): number;
   /** 물가를 칸 모서리 대신 둘레의 땅 비율(LookPoint.land, WaterPoint.land)로 그린다 */
   softShore?: true;
   /** 맵 밖으로 나가는 길의 가장자리를 흔들지 않는다(포장한 차도) */
   straightRoads?: true;
+  /** 포장한 거리(fieldStreet.ts): 맵 안과 밖의 길 */
+  street?: StreetLook;
   /** 물 뒤로 드러나는 둑 */
   bank: readonly number[];
   /** 얕은 물, 중간, 깊은 물, 물가의 흰 물결과 그 폭(칸) */
