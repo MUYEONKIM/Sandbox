@@ -9,4 +9,8 @@ export const places: Partial<Record<string, keyof typeof scenes>> = {
   coral: 'hill-coral',
   train: 'hill-train',
   snow: 'hill-snow',
+  castle: 'hill-castle',
+  ice: 'hill-ice',
+  pagoda: 'hill-pagoda',
+  volcano: 'hill-volcano',
 };
