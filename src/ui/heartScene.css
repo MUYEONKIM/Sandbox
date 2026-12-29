@@ -29,6 +29,11 @@
   animation: hs-title 2.2s ease-in-out forwards;
 }
 
+/* 일을 마친 뒤의 짧은 대화에는 제목이 없다. */
+.hs-title:empty {
+  display: none;
+}
+
 @keyframes hs-title {
   0% {
     opacity: 0;

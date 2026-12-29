@@ -65,7 +65,8 @@ begin
       marks:=marks||jsonb_build_object(person,public.npc_maps(person)); room:=room-1;
     end if;
   end loop;
-  return jsonb_build_object('active',active,'done',finished,'marks',marks);
+  -- returns와 hello는 새로고침하기 전의 예전 화면이 읽는 칸이라 빈 값으로 남긴다.
+  return jsonb_build_object('active',active,'done',finished,'marks',marks,'returns',false,'hello','[]'::jsonb);
 end;
 $$;
 
