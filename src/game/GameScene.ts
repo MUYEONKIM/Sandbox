@@ -6693,7 +6693,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (VIEW3D_ON && wasMoving) {
       const nearby = this.plays.artsNear();
       const near =
-        nearby === 'piano'
+        nearby === 'pottery' ? 'wheel' : nearby === 'piano'
           ? 'piano'
           : nearby === 'replay'
             ? 'theater'

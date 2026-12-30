@@ -885,3 +885,21 @@
   outline: 2px solid var(--paper-low);
   outline-offset: 0;
 }
+
+.view3d.wheel .pottery-canvas {
+  opacity: 0;
+}
+.view3d.wheel .pottery-canvas[hidden],
+.view3d.wheel [data-phase="glaze"] .pottery-row:first-child {
+  display: none;
+}
+.view3d.wheel .pottery-tools {
+  margin: 0;
+}
+#hud .view3d.wheel button {
+  white-space: nowrap;
+  padding-inline: clamp(5px, 2vw, 14px);
+}
+#hud .view3d.wheel button:disabled {
+  filter: brightness(.7);
+}
