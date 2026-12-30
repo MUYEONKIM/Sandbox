@@ -58,7 +58,7 @@
   min-height: 56px;
   min-width: 56px;
   padding: 6px 14px;
-  font-size: 20px;
+  font: 400 20px/26px var(--font-head);
   color: #fff2cc;
   text-shadow: 1px 2px #4b2b1a;
   border: 2px solid #713d21;

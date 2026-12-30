@@ -20,11 +20,15 @@ export function make(material:ShaderMaterial, seatIndex=6){
   art.ring(moving,4,2.94,4.81,.56);
   art.ring(moving,4,2.76,2.74,.32);
   const level=seatIndex<6?0:1;
+  // 맵의 목마는 위에서 볼 때 시계 방향으로 돈다. 말 그림은 반대로 달리는 모습이라 좌우를 뒤집어 단다.
+  const ring=new Group();
+  ring.scale.x=-1;
+  moving.add(ring);
   const horses=[new Group(),new Group()];
-  moving.add(...horses);
+  ring.add(...horses);
   for(let j=0;j<12;j++){
     const a=tau*j/12,x=Math.sin(a),z=Math.cos(a);
-    art.panel(moving,5,x*1.54,4.768,z*1.54,1.53,2.8,a,Math.PI/2);
+    art.panel(ring,5,x*1.54,4.768,z*1.54,1.53,2.8,a,Math.PI/2);
     const floorIndex=(j+level)%2;
     const y=1.53+floorIndex*2.24;
     if(j===0) continue;
@@ -37,16 +41,17 @@ export function make(material:ShaderMaterial, seatIndex=6){
   floor.piece(back,0,new CircleGeometry(2.7,32),0,.456,0,0,-Math.PI/2);
   floor.finish();
   art.finish();
+  const eye=1.99+level*2.24;
   const mane=paintwork(material,'ride-detail');
   mane.panel(seat,0,0,-.422,-.673,.414,.672);
   mane.finish();
-  horses[0].add(seat);
-  seat.position.set(-.66,1.99+level*2.24,2.49);
-  seat.rotation.y=-1.028;
+  seat.position.set(.66,eye,2.49);
+  seat.rotation.y=1.028;
   return {back,front,moving,seat,motion:(t:number)=>4*t*tau,frame(a:number){
     moving.rotation.y=a;
     horses[0].position.y=.115*Math.sin(a*4);
     horses[1].position.y=-horses[0].position.y;
+    seat.position.y=eye+horses[0].position.y;
   }};
 }
 export const build=(kit:Kit)=>onboard(kit,'carousel',make);

@@ -1,4 +1,4 @@
-import { LinearFilter, PlaneGeometry, Vector3 as V, type ShaderMaterial } from 'three';
+import { Group, LinearFilter, PlaneGeometry, Vector3 as V, type ShaderMaterial } from 'three';
 import { teal, red, gold, iron, tau } from '../kit/model';
 import { chassis, onboard, canopy, platform } from './midway';
 import { loadParts, paintwork } from './paintwork';
@@ -18,6 +18,10 @@ export function make(material:ShaderMaterial){
   for(const y of [2.25,4.9])art.ring(back,2,.79,y,2.43,8);
   back.add(m.group());
   canopy(m,6.51,2.93);
+  // 맵의 그네가 도는 쪽(위에서 볼 때 시계 방향)을 보도록 의자를 좌우로 뒤집어 단다.
+  const ring=new Group();
+  ring.scale.x=-1;
+  moving.add(ring);
   art.ring(moving,0,2.96,6.154,.76,12);
   for(let i=0;i<12;i++){
     const a=i*tau/12,x=Math.sin(a),z=Math.cos(a);
@@ -31,21 +35,21 @@ export function make(material:ShaderMaterial){
         for(let j=0;j<8;j++){
           const p=lower.clone().lerp(upper,(j+.5)/8);
           const strip=new PlaneGeometry(.039,.35).rotateY(s<0?.49:1.94);
-          chains.piece(moving,5,strip,p.x,p.y,p.z,0,-.3);
+          chains.piece(ring,5,strip,p.x,p.y,p.z,0,-.3);
         }
       }
-      art.panel(moving,4,x*3.29+u,3.62,z*3.29+v,.71,.59,a);
+      art.panel(ring,4,x*3.29+u,3.62,z*3.29+v,.71,.59,a);
     }
     m.box(i%2?red:teal,x*3.29,3.43,z*3.29,.66,.11,.61,a);
-    art.panel(moving,3,x*3.29-.32*z,3.67,z*3.29+.32*x,.72,.65,a+Math.PI/2);
-    if(i)m.box(gold,x*3.29+.36*z,3.83,z*3.29-.36*x,.055,.07,.71,a);
+    art.panel(ring,3,x*3.29-.32*z,3.67,z*3.29+.32*x,.72,.65,a+Math.PI/2);
+    if(i)m.box(gold,x*3.29-.36*z,3.83,z*3.29+.36*x,.055,.07,.71,a);
   }
   moving.add(m.group());
-  art.panel(moving,8,.438,3.835,3.052,1.19,.342,1.353);
+  art.panel(ring,8,.438,3.835,3.052,1.19,.342,1.353);
   art.finish();
   chains.finish();
-  seat.position.set(-.135,4.204,3.225);
-  seat.rotation.y=-1.125;
+  seat.position.set(.135,4.204,3.225);
+  seat.rotation.y=1.125;
   return {back,front,moving,seat,motion:spin,frame(a:number){moving.rotation.y=a;}};
 }
 export const build=(kit:Kit)=>onboard(kit,'swing',make);

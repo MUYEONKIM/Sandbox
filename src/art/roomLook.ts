@@ -516,6 +516,11 @@ function nearView(x: number, t: number, dark: boolean): Color {
 const VIEW = { v0: 13, v1: 67, every: 32 };
 const VIEW_FRAME = 0x6a5236;
 
+/** roomWall이 벽에 옮겨 그리는 그림들. 다 읽기 전에 벽을 구우면 오류가 나므로 방에 들어갈 때 이 그림부터 기다린다(GameScene.travel). */
+export const WALL_ART: ReadonlySet<string> = new Set([
+  'city/bf-view', 'city/dt-r-view', 'city/dt-r-view-night', 'city/lm-breach', 'city/lm-dragon', 'city/lm-hull', 'city/lm-islands', 'city/lm-views',
+]);
+
 /** 벽 한 점의 색. u는 벽을 따라 잰 px, v는 바닥에서 위로 잰 px, height는 벽 높이, length는 벽 길이, side는 벽마다 다른 수(통유리 풍경의 쪽)다. */
 export function roomWall(look: RoomLook, height: number, length: number, side = 0): (u: number, v: number) => Color | null {
   const { wall, base, trim } = look;
