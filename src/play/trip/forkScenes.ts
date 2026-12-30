@@ -1,5 +1,6 @@
 import type { TripGift } from '../../game/tripRules';
 import { folkLooks } from './forkFolk';
+import { toolLooks } from './forkTools';
 import type { Art, Spark } from './vfx';
 import type { Box } from './scenes';
 
@@ -14,6 +15,7 @@ export interface ForkOf {
   id: string;
   sign: NonNullable<TripGift['sign']>;
   fine: boolean;
+  other?: boolean;
 }
 export type Hue = readonly [number, number];
 type Piece = Omit<Spark, 'art' | 'hot' | 'cool'>;
@@ -67,7 +69,7 @@ export interface Look {
   /** 모든 적에게 넓어진 때림: 표시도 적마다 작게(칼과 바람은 한 번 넓게) 붙는다 */
   wide?: true;
   /** 장면 안에 표시의 그림이 이미 있다 */
-  own?: true;
+  own?: true | 'both';
 }
 
 /** 갈래의 색: 밝은 곳과 그늘 */
@@ -914,26 +916,28 @@ const pulse = [[-0.85, 0], [-0.5, 0], [-0.34, -0.42], [-0.16, 0.34], [0.02, -0.2
   };
 
   Object.assign(looks, folkLooks(k, Object.values(hue), { front, stage, home, me: () => me, aims: () => aims, wide: true1 }));
+  const tools = toolLooks(k, stage);
+  const find = (f: ForkOf): Look | undefined => looks[f.id] ?? tools(f);
 
   /** 갈래의 장면. base는 본디 장면의 이름 */
   return {
-    look: (f: ForkOf): Look => looks[f.id] ?? {},
+    look: (f: ForkOf): Look => find(f) ?? {},
     aim(c: Box, t: Box[]) {
       me = c;
       aims = t.length ? t : [c];
     },
     cast(f: ForkOf, base: string, c: Box, t: Box[], ms: number) {
-      (looks[f.id]?.cast ?? casts[base])?.(c, t, ms);
+      (find(f)?.cast ?? casts[base])?.(c, t, ms);
     },
     hit(f: ForkOf, base: string, b: Box, n: number, last: boolean) {
-      (looks[f.id]?.hit ?? hits[base] ?? hits.cut)(b, n, last);
+      (find(f)?.hit ?? hits[base] ?? hits.cut)(b, n, last);
     },
     /** 때림에 덧붙는 표시의 층 */
     signed(f: ForkOf, b: Box, n: number, last: boolean) {
-      const { wide, own } = looks[f.id] ?? {};
+      const { wide, own } = find(f) ?? {};
       const draw = signs[f.sign];
       const s = size(b);
-      if (own && !f.fine) return;
+      if (own === 'both' || (own && !f.fine)) return;
       if (f.sign === '하트') return void (last && draw(b, s, f.fine));
       if (f.sign === '방패') {
         const { x, y, z } = stage();
@@ -944,9 +948,9 @@ const pulse = [[-0.85, 0], [-0.5, 0], [-0.34, -0.42], [-0.16, 0.34], [0.02, -0.2
       draw(b, s * 0.72, f.fine);
     },
     help(f: ForkOf, base: string, t: Box[]) {
-      const l = looks[f.id];
+      const l = find(f);
       (l?.help ?? helps[base])?.(t);
-      if (l?.own && !f.fine) return;
+      if (l?.own === 'both' || (l?.own && !f.fine)) return;
       const { x, y, z } = stage();
       // 들판의 가운데에 한 번 크게, 받은 사람마다 작게
       if (f.sign !== '하트') signs[f.sign]({ x, y: y - z * 0.06, w: z, h: z * 0.8 }, true1(z * 0.6), f.fine);
