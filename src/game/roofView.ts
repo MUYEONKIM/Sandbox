@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { spriteUrl, type SpriteName } from '../art/sprites';
+import { hasSprite, sprite, spriteUrl, type SpriteName } from '../art/sprites';
 import { assetUrl } from '../assetUrl';
 import { gridToWorld, viewDir, viewRect, viewTurn } from '../iso';
 import type { DayPhase } from './daylight';
@@ -50,11 +50,11 @@ const hash = (x: number, y: number, k = 0) => {
 };
 const css = ([r, g, b]: Rgb, a = 1) => `rgba(${r},${g},${b},${a})`;
 
-function canvasOf(w: number, h: number) {
+function canvasOf(w: number, h: number, read = false) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w));
   canvas.height = Math.max(1, Math.round(h));
-  return [canvas, canvas.getContext('2d')!] as const;
+  return [canvas, canvas.getContext('2d', { willReadFrequently: read })!] as const;
 }
 
 async function picture(url: string) {
@@ -97,20 +97,36 @@ export interface RoofHost {
   scene: Phaser.Scene;
   phase(): DayPhase;
   depth: number;
+  district?: RoofDistrict;
 }
 
-let pictures: Promise<Map<string, HTMLImageElement>> | null = null;
-/** 배경에 쓰는 그림을 읽는다. 백화점 3층에 들어서면 미리 부른다. */
-export function loadRoofView() {
-  const names: SpriteName[] = [...new Set(HOUSES)].flatMap((name) => [name, `${name}-back`] as SpriteName[]);
-  names.push('city/dt-clock', 'city/dt-exchange', 'city/dt-exchange-back', 'city/dt-casino', 'city/dt-casino-back', 'city/dt-tree', 'city/dt-lamp', 'city/dt-stall-a', 'city/dt-stall-a-back', 'city/dt-stall-c', 'city/dt-stall-c-back');
-  pictures ??= Promise.all([
-    picture(assetUrl('sprites/city/st-far.webp')).then((image) => ['far', image] as const),
-    ...names.map((name) => picture(spriteUrl(name)).then((image) => [name as string, image] as const)),
-  ]).then((all) => new Map(all));
-  pictures.catch(() => (pictures = null));
-  return pictures;
+/** 옥상마다 다른 먼 풍경과 가까운 지붕. 하늘과 안개, 불빛, 굽는 시점은 공통이다. */
+export interface RoofDistrict {
+  load(): Promise<Map<string, HTMLImageElement>>;
+  paint(view: {
+    ctx: CanvasRenderingContext2D; w: number; h: number; foot: number; back: number;
+    phase: DayPhase; air: Air; stamps: ReadonlyMap<string, Stamp>; hash: typeof hash;
+  }): void;
 }
+
+export function roofPictures(far: string, names: readonly SpriteName[]) {
+  let pictures: Promise<Map<string, HTMLImageElement>> | null = null;
+  return () => {
+    if (!pictures) {
+      pictures = Promise.all([
+        picture(assetUrl(far)).then((image) => ['far', image] as const),
+        ...names.map(async (name) => [name as string, hasSprite(name) ? sprite(name) : await picture(spriteUrl(name))] as const),
+      ]).then((all) => new Map(all));
+      pictures.catch(() => (pictures = null));
+    }
+    return pictures;
+  };
+}
+
+/** 백화점 3층에 들어서면 미리 부른다. */
+const names: SpriteName[] = [...new Set(HOUSES)].flatMap((name) => [name, `${name}-back`] as SpriteName[]);
+names.push('city/dt-clock', 'city/dt-exchange', 'city/dt-exchange-back', 'city/dt-casino', 'city/dt-casino-back', 'city/dt-tree', 'city/dt-lamp', 'city/dt-stall-a', 'city/dt-stall-a-back', 'city/dt-stall-c', 'city/dt-stall-c-back');
+export const loadRoofView = roofPictures('sprites/city/st-far.webp', names);
 
 export class RoofView {
   private view: Phaser.GameObjects.Image | null = null;
@@ -132,7 +148,7 @@ export class RoofView {
     const visit = ++this.serial;
     this.host.scene.cameras.main.setBackgroundColor(css(AIR[this.host.phase()].haze));
     this.host.scene.scale.on('resize', this.refresh, this);
-    void loadRoofView().then((art) => {
+    void (this.host.district?.load() ?? loadRoofView()).then((art) => {
       if (visit !== this.serial) return;
       this.art = art;
       // 맵을 펼치는 프레임에 겹치지 않게 다음 프레임에 굽는다
@@ -208,7 +224,7 @@ export class RoofView {
     const { shade } = AIR[phase];
     for (const [name, image] of this.art) {
       const k = name === 'far' ? 1 : S;
-      const [canvas, ctx] = canvasOf(image.width * k, image.height * k);
+      const [canvas, ctx] = canvasOf(image.width * k, image.height * k, !!shade);
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
       if (shade) shadeInto(ctx, canvas.width, canvas.height, shade, phase === 'evening');
@@ -230,7 +246,8 @@ export class RoofView {
     ctx.fillStyle = air.street;
     ctx.fillRect(0, foot - 30, w, h - foot + 30);
     this.far(ctx, r, w, foot);
-    this.city(ctx, air, w, h, foot, back);
+    if (this.host.district) this.host.district.paint({ ctx, w, h, foot, back, phase, air, stamps: this.stamps, hash });
+    else this.city(ctx, air, w, h, foot, back);
     // 멀수록 흐려진다
     const mist = ctx.createLinearGradient(0, foot - FAR.h, 0, foot + 300);
     mist.addColorStop(0, css(air.haze, 0));
@@ -448,25 +465,27 @@ export class RoofView {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  /** 바닥 앞 두 변 아래로 보이는 백화점 바깥벽. 아래로 갈수록 흐려져 길에 묻힌다. */
+  /** 바닥 앞 두 변 아래로 보이는 바깥벽. 아래로 갈수록 흐려져 길에 묻힌다. */
   private paintFront(phase: DayPhase, a: number, b: number) {
     const w = (a + b) * 16;
-    const h = (a + b) * 8 + FACADE + 8;
+    const campus = !!this.host.district;
+    const height = campus ? 134 : FACADE;
+    const h = (a + b) * 8 + height + 8;
     const [canvas, ctx] = canvasOf(w, h);
     const image = ctx.createImageData(w, h);
     const p = image.data;
     const { shade } = AIR[phase];
-    const lit = phase === 'evening' || phase === 'dawn';
+    const lit = phase === 'evening' || phase === 'dawn' || (campus && phase === 'sunset');
     for (let x = 0; x < w; x++) {
       // 왼쪽 앞 변은 왼쪽 모서리(b칸 내려온 곳)에서 앞 모서리로 내려오고, 오른쪽 앞 변은 거기서 다시 올라간다.
       const u = x < a * 16 ? x : x - a * 16;
       const side = x < a * 16;
       const edge = side ? b * 8 + Math.floor(x / 2) : (a + b) * 8 - Math.floor((x - a * 16) / 2);
-      for (let v = 0; v < FACADE; v++) {
+      for (let v = 0; v < height; v++) {
         const y = edge + v;
         if (y >= h) break;
-        const [red, green, blue, glow] = facade(u, v, side);
-        const fade = v < FACADE - 14 ? 1 : (FACADE - v) / 14;
+        const [red, green, blue, glow] = facade(u, v, side, campus, lit);
+        const fade = v < height - 14 ? 1 : (height - v) / 14;
         const k = (y * w + x) * 4;
         const on = shade && !(lit && glow);
         p[k] = red * (on ? shade[0] : 1);
@@ -481,11 +500,12 @@ export class RoofView {
 }
 
 /** 바깥벽 한 점의 색: 갓돌 아래로 아치 창이 층마다 있고 네 칸마다 벽기둥이 선다. */
-function facade(u: number, v: number, side: boolean): readonly [number, number, number, boolean] {
+function facade(u: number, v: number, side: boolean, school: boolean, lit: boolean): readonly [number, number, number, boolean] {
   const tone = (r: number, g: number, b: number, k = 1): readonly [number, number, number, boolean] => {
     const m = k * (side ? 1 : 0.88);
     return [r * m, g * m, b * m, false];
   };
+  if (school && v < 8) return tone(60, 105, 86, v < 5 ? 1 : 0.74);
   if (v < 8) return tone(196, 176, 146);
   if (v < 14) return v === 13 ? tone(172, 136, 78) : tone(246, 236, 216);
   if (v < 18) return tone(206, 188, 160);
@@ -518,10 +538,14 @@ function facade(u: number, v: number, side: boolean): readonly [number, number, 
   const frame = Math.abs(x) <= 10 && (arch >= 8 ? arch < 32 : arch >= -3 && x * x + (8 - arch) * (8 - arch) <= 118);
   if (inside) {
     if (x === 0 || arch === 14) return tone(120, 84, 48);
+    if (school && (!lit || (Math.floor(u / 64) + Math.floor(v / 58) * 3 + (side ? 1 : 0)) % 5 === 0)) {
+      const reflection = x + arch;
+      return arch < 14 || (reflection >= 17 && reflection < 21) ? tone(177, 214, 222) : tone(103, 159, 186);
+    }
     return arch < 14 ? [255, 226, 132, true] : [250, 200, 92, true];
   }
   if (frame && arch >= 30) return x % 4 === 0 ? tone(206, 62, 58) : tone(74, 122, 66);
   if (frame) return tone(214, 178, 112);
   const brick = (v % 9 === 0 || (u + (Math.floor(v / 9) % 2) * 9) % 18 === 0) ? 0.93 : 1;
-  return tone(232, 214, 188, brick);
+  return school ? tone(183, 106, 82, brick) : tone(232, 214, 188, brick);
 }

@@ -4748,6 +4748,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!this.school) {
       const { SchoolPlays } = await import('./schoolPlays');
       this.school ??= new SchoolPlays({
+        phase: () => this.dayPhase,
         snowman: (stage) => this.session.sendSnowman(stage),
         guestAtlas: () => guestAtlas(this),
         lift: (x, y) => this.world.groundLift(x, y),
@@ -8216,7 +8217,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
     // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts)도 같은 길이다.
-    if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to) || StoreLife.owns(to)) {
+    const largeRoom = StoreLife.owns(to) || (to.startsWith('school_') && BIG_FLOORS.has(to));
+    if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to) || largeRoom) {
       const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
       // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
       if (roomReady && roomArt.some((name) => WALL_ART.has(name) || wellProps(to).length > 0)) void roomReady.then(bake);
@@ -8226,7 +8228,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
       else if (shopArt.length && !shopArt.every(hasSprite)) void ensureSprites(shopArt).then(arrive);
-      else if (StoreLife.owns(to)) void Promise.resolve(roomReady).then(() => this.storeBaked(to)).then(arrive);
+      else if (largeRoom) void Promise.resolve(roomReady).then(() => this.largeRoomBaked(to)).then(arrive);
       else if (roomReady) void roomReady.then(arrive);
       else arrive();
     };
@@ -8235,8 +8237,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     cam.fadeOut(FADE_MS);
   }
 
-  /** 백화점의 넓은 층: 어두운 동안 손님 그림과 바닥을 프레임마다 나눠 다 구운 뒤에 들어간다(한 프레임에 하면 130~240ms 멈췄다). */
-  private storeBaked(to: MapId) {
+  /** 백화점과 학교의 큰 방은 어두운 동안 손님 그림과 바닥을 여러 프레임에 나눠 다 구운 뒤 들어간다. */
+  private largeRoomBaked(to: MapId) {
     guestAtlas(this);
     const key = interiorKey(to, savedTurn(to));
     const until = performance.now() + 4000;
@@ -8360,7 +8362,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 큰 맵의 건물과 기구를 한 프레임에 전부 올리지 않는다.
     if (ahead.art && ahead.warm.length) {
       const t0 = performance.now();
-      if (ahead.to === 'fairgate') guestAtlas(this);
+      if (ahead.to === 'fairgate' || ahead.to === 'schoolyard') guestAtlas(this);
       while (ahead.warm.length && performance.now() - t0 < AHEAD_BUDGET_MS) {
         const name = ahead.warm.pop()!;
         if (hasSprite(name)) this.spriteTexture(name);
@@ -8381,7 +8383,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return this.floorBaker.step(ahead.arrive ? dark : AHEAD_BUDGET_MS);
     }
     this.ahead = null;
-    ahead.arrive?.();
+    // 교정은 맵 준비와 첫 화면 그리기가 같은 프레임에 몰리면 100ms를 넘는다.
+    // 사라지는 화면의 갱신이 끝나고 카메라가 어두운 동안 맵을 교체한다.
+    if (ahead.to === 'schoolyard' && ahead.arrive) window.setTimeout(ahead.arrive, 0);
+    else ahead.arrive?.();
   }
 
   private animatePortals(time: number) {
@@ -10566,6 +10571,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.tintGlints();
     this.fair?.phase();
     this.store?.dusk();
+    this.school?.dusk();
     this.tintFloor();
     for (const key of this.windows) {
       const [x, y, z] = key.split(',').map(Number);

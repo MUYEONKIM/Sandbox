@@ -1,3 +1,6 @@
+import { RoofView } from './roofView';
+import { campus } from './schoolRoof';
+import type { DayPhase } from './daylight';
 import { SNOW } from './season';
 import { ensureSprites } from '../art/sprites';
 import { SchoolLife, hasVisitors } from './schoolLife';
@@ -11,7 +14,7 @@ import { lookAround } from '../view3d/look';
 import type { BgmKey } from '../sound/catalog';
 import type { Avatar } from './avatar';
 import { openPickList } from './cityTransit';
-import { ROOM_AT } from './cityRooms';
+import { CITY_ROOMS, ROOM_AT } from './cityRooms';
 import { experience } from './experience';
 import type { PlaySpot } from './plays';
 
@@ -34,6 +37,7 @@ export interface SchoolHost {
   art(x: number, y: number): readonly Phaser.GameObjects.Image[];
   lie(x: number, y: number): void;
   say(line: string): void;
+  phase(): DayPhase;
   now(): number;
   /** 화면을 다 덮는 것이 열려 있는 동안 게임 화면을 그리지 않는다 */
   cover(on: boolean): void;
@@ -98,9 +102,11 @@ export class SchoolPlays {
   private snow?: Phaser.GameObjects.Image;
   private snowStage = 0;
   private readonly life: SchoolLife;
+  private readonly roof: RoofView;
 
   constructor(private readonly host: SchoolHost) {
     this.life = new SchoolLife(host);
+    this.roof = new RoofView({ scene: host.scene, phase: host.phase, depth: -1, district: campus });
   }
 
   /** 어느 맵이든 들어올 때 부른다: 학교를 벗어나면 방송이 그친다 */
@@ -113,6 +119,8 @@ export class SchoolPlays {
       return;
     }
     if (this.song) sound.overlay(this.song, 1.2);
+    if (map === 'school_f3') void campus.load().catch(() => undefined);
+    if (map === 'school_roof') this.roof.enter(ROOM_AT, ROOM_AT, ...CITY_ROOMS[map].size);
     if (hasVisitors(map)) {
       const token = this.timers;
       void ensureSprites(['city/sg-tools']).then(() => {
@@ -130,6 +138,7 @@ export class SchoolPlays {
   }
 
   leave() {
+    this.roof.leave();
     this.life.leave();
     this.snow = this.crest = undefined;
     this.snowStage = 0;
@@ -146,6 +155,10 @@ export class SchoolPlays {
     this.map = '';
   }
 
+  dusk() {
+    if (this.map === 'school_roof') this.roof.refresh();
+  }
+
   /** 방향이 바뀌었을 때 */
   relayout() {
     this.life.relayout();
@@ -154,7 +167,10 @@ export class SchoolPlays {
       this.perch();
       this.forecourt();
     }
-    if (this.map === 'school_roof') this.hangFlags();
+    if (this.map === 'school_roof') {
+      this.roof.refresh();
+      this.hangFlags();
+    }
   }
 
   spots(map: string): PlaySpot[] {
@@ -210,7 +226,10 @@ export class SchoolPlays {
         }),
         sky(41, 1, 2, 2, [41, 3]),
       ];
-      case 'school_roof': return [bell(32, 9, [32, 11]), sky(31, 4, 3, 2, [31, 6])];
+      case 'school_roof': return [
+        bell(32, 9, [32, 11]), sky(31, 4, 3, 2, [31, 6]),
+        room('school-rooftop-stage', cells(20, 2, 5, 3), [22, 5], '박수 치기', () => this.celebrate(22, 4)),
+      ];
       case 'school_radio': return [room('school-air', cells(3, 4, 3, 1), [5, 5], '방송하기', () => this.air())];
       case 'school_class1': return [board([[0, 4], [0, 5], [0, 6], [0, 7]])];
       case 'school_class3': return [board([[0, 4], [0, 5], [0, 6]])];
