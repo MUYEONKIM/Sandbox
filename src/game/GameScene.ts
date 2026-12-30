@@ -2283,6 +2283,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     void favorBook.load();
     void this.aiTalk.refresh();
     this.showMap(this.mapId);
+    if (this.mapId === DEFAULT_MAP || isHillMap(this.mapId)) void this.enterSigns(this.mapId);
     void this.helloFirst();
     this.market.onChange(() => this.paintTickers());
     // 모험 맵: 보스를 처음 잡아 다음 지역이 열리면 포탈을 세우고, 스텟이 바뀌면 입구 맵 포탈 이름표 색을 다시 칠한다.
@@ -3635,7 +3636,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.barnGap.enter(id);
     if (id === 'plains') this.viewRelayout.push(() => this.barnGap.relayout());
     if (isLandmarkRoom(id)) void this.enterEvents(id);
-    else if (id === DEFAULT_MAP || isHillMap(id)) void this.enterSigns(id);
     this.plays.enter(id);
     if (id === 'cityriver') this.riverPlay.enter(this.session.profile.id);
     if (VIEW3D_ON) {
@@ -8082,6 +8082,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!onFoot) this.keys.releaseDirections();
       this.drawRange();
       const changed = this.session.changeMap(to, tile.x, tile.y);
+      // 서버는 저장한 지도에서 표시를 찾는다. 기다리는 동안 화면 전환은 그대로 진행한다.
+      if (to === DEFAULT_MAP || isHillMap(to)) {
+        const world = this.world;
+        void changed.then(() => {
+          if (this.world === world) void this.enterSigns(to);
+        }, () => undefined);
+      }
       if (quests.book) void changed.then(() => quests.changed('visit'));
       if (to === 'plains' || leaving) {
         const world = this.world;
