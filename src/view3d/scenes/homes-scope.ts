@@ -61,12 +61,14 @@ export function build(kit: Kit) {
         c.save();
         if (key === 'a') {
           c.beginPath();
-          c.rect(0, 0, w, 320);
+          c.rect(0, 0, w, (320 * h) / 704);
           c.clip();
         }
         windows(c, pixels, rand, dawn);
         c.restore();
         if (key === 'a') {
+          c.save();
+          c.scale(w / 1056, h / 704);
           for (const [x, y] of [
             [132, 386],
             [140, 386],
@@ -85,6 +87,7 @@ export function build(kit: Kit) {
             c.fillStyle = '#ffe597ab';
             c.fillRect(x, y, 5, 13);
           }
+          c.restore();
         }
       }
       // Feather the sky colour into the snowy ridge. The tower rises above it.
@@ -116,8 +119,10 @@ export function build(kit: Kit) {
         }
       }
       if (key === 'a' && (night || sunset)) {
-        const x = 0.61 * w,
-          y = 0.153 * h;
+        c.save();
+        c.scale(w / 1056, h / 704);
+        const x = 0.61 * 1056,
+          y = 0.153 * 704;
         const halo = c.createRadialGradient(x, y, 0, x, y, 83);
         halo.addColorStop(0, '#ffea9eba');
         halo.addColorStop(1, '#ffe6aa00');
@@ -127,14 +132,18 @@ export function build(kit: Kit) {
         c.beginPath();
         c.arc(x, y, night ? 16 : 23, 0, tau);
         c.fill();
+        c.restore();
       }
       if (key === 'a') {
+        c.save();
+        c.scale(1, h / 704);
         for (const y of [480, 489]) {
           c.fillStyle = '#351a2677';
           c.fillRect(0, y, w, 2);
           c.fillStyle = '#fbd7a580';
           c.fillRect(0, y, w, 1);
         }
+        c.restore();
       }
       if (i > 0) {
         c.globalCompositeOperation = 'destination-in';
