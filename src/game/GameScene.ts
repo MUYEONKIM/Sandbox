@@ -121,6 +121,7 @@ import { VIEW3D_ON } from '../view3d/on';
 import { CityTransit, openPickList, ridesOf } from './cityTransit';
 import { FairRides } from './fairRides';
 import { DownTown } from './downTown';
+import type { SchoolPlays } from './schoolPlays';
 import { tramDue } from './trams';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
@@ -837,6 +838,8 @@ const CAMP_ONLY_TEXTURES = [
 const DEPTH_DECAL = 0.6;
 /** 시간대 색과 전쟁터 어둠은 모든 월드 그림 위에 덮는다(이름표, 창 같은 화면 UI는 그 위의 HTML이라 덮이지 않는다). */
 const DEPTH_DAYLIGHT = 50_000;
+/** 학교에서 눕거나 흔드는 소품(schoolPlays.ts) */
+const SCHOOL_ART: ReadonlySet<string> = new Set(['city/sg-r-bed', 'city/sc-r-skeleton', 'city/dt-r-bell']);
 /** 숲의 그늘(art/shade.ts): 바닥과 바닥에 깐 것 위, 빛 웅덩이와 사람 아래 */
 const DEPTH_SHADE = 0.65;
 /** 사람 앞에 한 번 더 까는 달빛 줄기의 진하기. 빛 안에 선 사람이 살짝 밝아지는 만큼만 둔다. */
@@ -1793,6 +1796,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private fair: FairRides | null = null;
   /** 번화가에서 스스로 움직이는 것들(game/downTown.ts) */
   private downtown: DownTown | null = null;
+  private school: SchoolPlays | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
   private sprays: Phaser.GameObjects.Image[] = [];
   private sprayFrame = -1;
@@ -3443,7 +3447,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       const shown = this.showBuilding(building, door);
       const { left, top, doorPieces } = shown;
-      if (isLandmarkRoom(id) && 'strips' in shown) {
+      if ((isLandmarkRoom(id) || (SCHOOL_ART.has(building.sprite) && id.startsWith('school'))) && 'strips' in shown) {
         for (let i = 0; i < building.w; i++) for (let j = 0; j < building.d; j++)
           this.eventArt.set((building.x+i) + ',' + (building.y+j), shown.strips);
       }
@@ -3589,6 +3593,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isLandmarkRoom(id)) void this.enterEvents(id);
     else if (id === DEFAULT_MAP || isHillMap(id)) void this.enterSigns(id);
     this.plays.enter(id);
+    void this.showSchool(id);
     if (VIEW3D_ON) {
       const add = (x: number, y: number, w: number, h: number, upright: boolean) => {
         this.plays.add({
@@ -4677,6 +4682,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === 'citydown') sound.needTown();
     this.downtown.enter(id);
     this.viewRelayout.push(() => this.downtown?.relayout());
+  }
+
+  /** 학교에서 해 보는 것(game/schoolPlays.ts). 학교 맵에 처음 들어갈 때 받는다 */
+  private async showSchool(id: MapId) {
+    if (!this.school && id !== 'schoolyard' && !id.startsWith('school_')) return;
+    if (!this.school) {
+      const { SchoolPlays } = await import('./schoolPlays');
+      this.school ??= new SchoolPlays({
+        scene: this,
+        me: () => this.me,
+        texture: (name) => this.spriteTexture(name),
+        keep: (image) => this.mapImages.push(image as Phaser.GameObjects.Image),
+        art: (x, y) => this.eventArt.get(x + ',' + y) ?? [],
+        lie: (x, y) => void this.sitOn({ x, y }, 'lie'),
+        say: this.tellMe,
+        now: () => this.serverNow(),
+        cover: (on) => this.cameras.main.setVisible(!on),
+        above: DEPTH_DAYLIGHT + 0.25,
+      });
+      if (this.mapId !== id) return;
+    }
+    if (id === 'schoolyard') {
+      await ensureSprites(['city/dt-pigeon-stand', 'city/dt-pigeon-fly']);
+      if (this.mapId !== id) return;
+    }
+    const school = this.school;
+    school.enter(id);
+    for (const spot of school.spots(id)) this.plays.add(spot);
+    this.viewRelayout.push(() => school.relayout());
   }
 
   private tintGlints() {
@@ -6265,6 +6299,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.rumor = undefined;
     this.eventArt.clear();
     this.plays.leave();
+    this.school?.leave();
     this.pressMarks?.clear();
     this.stopMonsters();
     this.orchard?.destroy();
@@ -11445,6 +11480,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       at = { x: p.x, y: p.y - 14 };
       pose = 'lieHeadUp';
       flip = dir.dy !== 0;
+    }
+    // 보건실 침대(2 × 2, 베개가 x가 작은 쪽)
+    if (kind === 'lie' && this.mapId === 'school_nurse') {
+      const c = gridToWorld(ROOM_AT + 1, y);
+      const foot = viewDir(1, 0);
+      const up = foot.dx + foot.dy > 0;
+      const left = foot.dx - foot.dy > 0;
+      at = { x: c.x, y: c.y - 15 };
+      pose = up ? 'lieHeadUp' : 'lieHeadDown';
+      flip = up ? !left : left;
     }
     const behind = pose.endsWith('Back') && !(id && /^rd_(sofa_corner|drum_set)_/.test(id));
     const support = this.eventArt.get(x + ',' + y);

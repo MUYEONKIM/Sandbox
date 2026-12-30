@@ -1,0 +1,99 @@
+.modal.school-board-window,
+.modal.school-potion-window,
+.modal.school-lunch-window {
+  width: min(560px, calc(100vw - 24px));
+}
+
+.school-board-canvas,
+.school-potion-canvas,
+.school-lunch-canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  touch-action: none;
+}
+
+.school-board-canvas {
+  border: 6px solid #7d5637;
+  cursor: crosshair;
+}
+
+.school-potion-canvas {
+  max-height: 52vh;
+  object-fit: contain;
+}
+
+.school-lunch-canvas {
+  max-height: 46vh;
+  object-fit: contain;
+}
+
+.school-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.modal .school-chalk {
+  width: 46px;
+  height: 46px;
+  border: 3px solid #6b5140;
+  border-image: none !important;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.school-tools .on {
+  outline: 3px solid #e0a23c;
+  outline-offset: 2px;
+}
+
+.school-tools .school-rub {
+  min-height: 46px;
+  letter-spacing: 0.04em;
+}
+
+.school-vial {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 66px;
+  padding: 8px 0 6px;
+  border: 2px solid #a98a68;
+  border-radius: 10px;
+  background: #fff8ea;
+  color: #4d3a2c;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.school-vial i {
+  width: 22px;
+  height: 30px;
+  border: 2px solid #6e7f8c;
+  border-top-width: 5px;
+  border-radius: 3px 3px 10px 10px;
+  background: linear-gradient(#e9f1f5 30%, var(--vial) 30%);
+}
+
+.school-lunch-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  margin: 12px 0 4px;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+}
+
+#hud .modal.school-lunch-window .modal-button.school-eat {
+  min-width: 180px;
+  min-height: 52px;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+}
