@@ -90,7 +90,7 @@ export function build(kit: Kit) {
       uniforms: { ...u, ...own }, transparent: true, depthWrite: false, side: DoubleSide,
       vertexShader: 'varying vec2 v;varying vec3 w;void main(){v=uv;w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
       fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 lamp,lampAt,hue;uniform float power,soak,glow,fall;varying vec2 v;varying vec3 w;
-        void main(){vec4 t=texture2D(map,v);if(t.a<.5)discard;float n=noise(w.xy*26.+w.z*9.)*.6+noise(w.xy*60.)*.4;if(n>soak*1.25)discard;
+        void main(){vec4 t=cut(map,v);t.a=edgeOf(t.a,.5);if(t.a<=0.)discard;float n=noise(w.xy*26.+w.z*9.)*.6+noise(w.xy*60.)*.4;if(n>soak*1.25)discard;
           float r=distance(w,lampAt);vec3 light=lamp*.6/(1.+r*r*fall)+.16;
           vec3 c=hue*(.62+.75*dot(t.rgb,vec3(.4,.4,.2)));vec3 k=c*light+vec3(1.1,.52,.16)*glow*(.5+t.g);gl_FragColor=vec4(k,power*(.8+.2*n));}`,
     }));

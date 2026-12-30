@@ -56,7 +56,6 @@ export function visit(
     id,
     arts,
     ...daylight(),
-    dots: true,
     since: performance.now(),
     ms: 1,
     cover,

@@ -58,7 +58,7 @@ export function build(kit: Kit) {
         float y=.2+o*.2+.12*sin(v.x*7.+time*.11+o*2.)+.09*noise(vec2(v.x*9.+time*.07,o)),d=v.y-y;
         float a=smoothstep(0.,.03,d)*exp(-d*5.5)*(.45+.55*noise(vec2(v.x*70.+time*.5,o*9.)))*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x);
         c+=mix(vec3(.25,1.,.72),vec3(.62,.42,1.),clamp(d*2.6+o*.2,0.,1.))*a;}
-        gl_FragColor=vec4(floor(c*14.+.5)/14.*power*.8,1.);}`,
+        gl_FragColor=vec4((c)*power*.8,1.);}`,
   }));
   curtain.position.set(0, 47, -140);
   curtain.renderOrder = -8;
@@ -126,7 +126,7 @@ export function build(kit: Kit) {
         float gone=texture2D(mask,v).r;
         // 세 폭의 창마다 서리꽃이 네 귀에서 핀다
         vec2 q=vec2(fract(v.x*3.),v.y);vec2 e=min(q,1.-q);
-        vec4 f=texture2D(fern,vec2(q.x,fract(v.y*1.7)));
+        vec4 f=cut(fern,vec2(q.x,fract(v.y*1.7)));
         float grain=noise(v*vec2(34.,40.))*.5+noise(v*vec2(90.,96.))*.3+noise(v*vec2(170.,180.))*.2;
         float vein=smoothstep(.46,.5,noise(v*17.+grain))*smoothstep(.56,.5,noise(v*17.+grain));
         float keep=1.-gone+(grain-.5)*.42*smoothstep(0.,.3,gone)*smoothstep(1.,.6,gone);

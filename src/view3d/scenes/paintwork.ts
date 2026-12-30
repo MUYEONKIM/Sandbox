@@ -1,7 +1,8 @@
 import {
   BufferGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, Mesh,
-  NearestFilter, PlaneGeometry, ShaderMaterial, Texture, Vector2, Vector3, type Group,
+  PlaneGeometry, ShaderMaterial, Texture, Vector2, Vector3, type Group,
 } from 'three';
+import { CUT, cutout } from '../kit/clear';
 import { load as landscape } from './scenery';
 import type { Lot } from './midway';
 
@@ -26,11 +27,11 @@ export function loadMachine(id:Lot,...extras:Sheet[]) {
 
 // 한 덩어리로 움직이는 부품끼리 합친다.
 export function paintwork(light:ShaderMaterial,id:Sheet) {
-  const map=new Texture(images.get(id));
-  map.magFilter=NearestFilter;
+  const map=cutout(new Texture(images.get(id)));
+  map.anisotropy=8;
   map.needsUpdate=true;
   const material=new ShaderMaterial({
-    side:DoubleSide,
+    side:DoubleSide,alphaToCoverage:true,
     uniforms:{...light.uniforms,map:{value:map}},
     vertexShader:`
       varying vec2 st; varying float d; varying vec3 light;
@@ -43,13 +44,14 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
         light=shade*.93+sun*(.25+.29*abs(dot(n,normalize(vec3(.7,.65,-.43)))));
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:`${CUT}
       varying vec2 st; varying float d; varying vec3 light;
       uniform sampler2D map; uniform vec3 haze;
       void main(){
-        vec4 c=texture2D(map,st);
-        if(c.a<.46)discard;
-        gl_FragColor=vec4(mix(c.rgb*light,haze,.83*smoothstep(3.,157.,d)),1.);
+        vec4 c=cut(map,st);
+        float a=edgeOf(c.a,.46);
+        if(a<=0.)discard;
+        gl_FragColor=vec4(mix(c.rgb*light,haze,.83*smoothstep(3.,157.,d)),a);
       }`,
   });
   material.addEventListener('dispose',()=>map.dispose());

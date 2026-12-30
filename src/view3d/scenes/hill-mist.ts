@@ -80,7 +80,7 @@ export function build(kit: Kit) {
           float low=smoothstep(.75,-.55,d.y);
           float cover=mix(1.45,-.55,clear)+low*.32-near*.42;
           float k=smoothstep(.25,.95,n*.9+cover*.62);
-          k*=mix(1.,.86,near);k=floor(k*10.+dither())/10.;
+          k*=mix(1.,.86,near);
           vec3 c=mix(bright*.86,bright*1.1,n+d.y*.35);
           gl_FragColor=vec4(c,k*(near>.5?.5:.97));}`,
     }));

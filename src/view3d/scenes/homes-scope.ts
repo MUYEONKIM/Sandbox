@@ -5,8 +5,7 @@ import { seed, tau } from '../kit/model';
 import { cutouts, sheet, windows } from './city-art';
 import { draw, panel, params } from './arts';
 
-export const view = 'scope',
-  grain = 0.76;
+export const view = 'scope';
 const art = sheet('city-scope', 'tram pines maple', {
   a: 'view3d/homes-scope/town-a.avif',
   b: 'view3d/homes-scope/town-b.avif',

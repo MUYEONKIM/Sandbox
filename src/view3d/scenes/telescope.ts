@@ -203,7 +203,7 @@ export function build(kit:Kit) {
         shade=tint;
         if(size>0. && size<1.)shade.a*=smoothstep(.35,1.3,size*zoom);
         if(size<0.)shade.a=-shade.a;
-        gl_PointSize=max(1.55,abs(size)*scale*(size>6.?zoom:sqrt(zoom)));
+        gl_PointSize=max(1.8,abs(size)*scale*(size>6.?zoom:sqrt(zoom)));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`varying vec4 shade;

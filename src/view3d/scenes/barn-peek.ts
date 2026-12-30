@@ -12,7 +12,6 @@ import { around, blur, ease, figure, flicker, Group, Heap, light, lit, Motes, pu
  */
 export const view = 'seat';
 export const leave = '';
-export const grain = 0.6;
 
 export interface BarnVisit { stage: BarnStage; tap(): void }
 
@@ -100,7 +99,7 @@ export function build(kit: Kit): World {
   all.fog.value.set(5, 13);
   all.reach.value = 0.55;
 
-  const back = around(kit, all, backdrop(kit.phase), { eye: EYE, span: 1.72, level: (0.464 * 560 + ROOF) / (560 + ROOF), far: 7 });
+  const back = around(all, backdrop(kit.phase), { eye: EYE, span: 1.72, level: (0.464 * 560 + ROOF) / (560 + ROOF), far: 7 });
   const wall = back.material as Lit;
   scene.add(back);
 
@@ -110,13 +109,13 @@ export function build(kit: Kit): World {
   const ground = new Heap();
   const size = 7;
   ground.quad([new V(-size, 0, size), new V(size, 0, size), new V(size, 0, -size), new V(-size, 0, -size)], [0, 0, size * 0.9, size * 0.9], [0.86, 0.82, 0.8, 0]);
-  const soil = lit(kit, all, texture(barnPic('floor')!, RepeatWrapping), { edge: [3.8, 5.8] });
+  const soil = lit(all, texture(barnPic('floor')!, RepeatWrapping), { edge: [3.8, 5.8] });
   const land = ground.mesh(soil);
   land.renderOrder = -1;
   room.add(land);
 
   const sheet = texture(barnPic('parts')!);
-  const paper = lit(kit, all, sheet);
+  const paper = lit(all, sheet);
   const things = new Heap();
   const put = (name: keyof typeof PARTS, x: number, z: number, h: number, yaw = 0, y = 0, tint = WHITE) => {
     const at = PARTS[name];
@@ -134,7 +133,7 @@ export function build(kit: Kit): World {
   // ── 등불 ──
   const [, , lw, lh] = PARTS.lamp;
   const lampH = 0.6;
-  const lampSkin = lit(kit, all, sheet);
+  const lampSkin = lit(all, sheet);
   const lamp = figure(lampSkin, uvOf(PARTS.lamp), (lampH * lw) / lh, lampH, [1, 1, 1, 0.55]);
   lamp.position.copy(LAMP);
   const halo = blur(1.5, 1.5, 0xffa64a, 0.5);
@@ -145,7 +144,7 @@ export function build(kit: Kit): World {
   pool.position.set(LAMP.x, 0.02, LAMP.z - 0.3);
   pool.renderOrder = 2;
   room.add(lamp, halo, pool, shadow(LAMP.x, LAMP.z, 0.62, 0.3, 0.6));
-  const dust = new Motes(kit, 26, 0xffd9a0, { drag: 0.1, sway: 0.12 });
+  const dust = new Motes(26, 0xffd9a0, { drag: 0.1, sway: 0.12 });
   room.add(dust.points);
   let nextDust = 0;
 
@@ -153,7 +152,7 @@ export function build(kit: Kit): World {
   const doors = new Group();
   doors.position.y = EYE;
   scene.add(doors);
-  const doorSkin = lit(kit, all, texture(barnPic('door')!), { plain: true });
+  const doorSkin = lit(all, texture(barnPic('door')!), { plain: true });
   const [dw, dh] = [0.86, 1.18];
   const leaves = ([[7, 2, 371, 509], [389, 2, 372, 509]] as const).map((at, side) => {
     const [u0, v0, u1, v1] = uvOf(at, 768, 512);
@@ -200,14 +199,14 @@ export function build(kit: Kit): World {
       for (const x of [a + 0.1, b - 0.1]) wood.quad([v(x - 0.07, 0, -0.02), v(x + 0.07, 0, -0.02), v(x + 0.07, y - 0.02, -0.02), v(x - 0.07, y - 0.02, -0.02)], uv, [1.1, 1, 0.95, 0], true);
     }
     const bales = perches.map((p, i) => p === 'hay' || (i === 2 && p === 'floor') ? SEATS[i] : null);
-    if (wood.size) room.add((beam = wood.mesh(lit(kit, all, doorSkin.uniforms.map.value))));
+    if (wood.size) room.add((beam = wood.mesh(lit(all, doorSkin.uniforms.map.value))));
 
     ones = stage.cast.flatMap((actor, i) => {
       const picture = barnPic(artName(actor));
       if (!picture) return [];
       const { high, left, perch } = figureOf(actor);
       const wide = (high * picture.naturalWidth) / 2 / picture.naturalHeight;
-      const skin = lit(kit, all, texture(picture));
+      const skin = lit(all, texture(picture));
       const mesh = figure(skin, half(false), wide, high);
       const spot = new Group();
       spot.position.copy(SEATS[i] ?? SEATS[2]);

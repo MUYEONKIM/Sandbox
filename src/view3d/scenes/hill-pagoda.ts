@@ -43,7 +43,7 @@ export function build(kit: Kit) {
           float d=length(w.xz)-wave*62.,push=wave<0.?0.:exp(-d*d*.012)*(1.-wave);
           float open=wave<0.?0.:smoothstep(6.,-8.,d)*smoothstep(1.,.55,wave)*.75;
           float a=smoothstep(.34,.74,n+push*.4)*smoothstep(0.,.32,v.y)*smoothstep(1.,.5,v.y)*smoothstep(0.,.08,v.x)*smoothstep(1.,.92,v.x);
-          a=floor((a*(1.-open)*.8+push*.12)*9.+dither())/9.;
+          a=((a*(1.-open)*.8+push*.12));
           gl_FragColor=vec4(mix(haze,vec3(1.),.3+push*.3)*mix(vec3(1.),tone,.6),a*.78);}`,
     }));
     m.position.set(0, y, z);
@@ -116,7 +116,7 @@ export function build(kit: Kit) {
     const m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
       uniforms: { power, size }, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
       vertexShader: 'uniform float size;varying vec2 v;void main(){v=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*size;gl_Position=projectionMatrix*p;}',
-      fragmentShader: 'uniform float power,size;varying vec2 v;void main(){float r=length(v),a=smoothstep(1.-.24/size,1.-.06/size,r)*smoothstep(1.,1.-.04/size,r);a=floor(a*5.+.5)/5.;gl_FragColor=vec4(vec3(1.,.86,.52)*a*power,1.);}',
+      fragmentShader: 'uniform float power,size;varying vec2 v;void main(){float r=length(v),a=smoothstep(1.-.24/size,1.-.06/size,r)*smoothstep(1.,1.-.04/size,r);gl_FragColor=vec4(vec3(1.,.86,.52)*a*power,1.);}',
     }));
     m.position.set(bellX, beam - 1.35, back + .1);
     m.frustumCulled = false;
@@ -134,12 +134,12 @@ export function build(kit: Kit) {
   const cranes = Array.from({ length: 9 }, (_, i) => {
     const beat = { value: 0 }, size = { value: 1 }, bank = { value: 0 };
     const m = new Mesh(bird, new ShaderMaterial({
-      uniforms: { ...u, map: { value: place.texture('pagoda-crane') }, beat, size, bank }, side: DoubleSide,
+      uniforms: { ...u, map: { value: place.texture('pagoda-crane') }, beat, size, bank }, side: DoubleSide, alphaToCoverage: true,
       vertexShader: `uniform float beat,size,bank;varying vec2 v;varying float d,up;
         void main(){v=uv;float x=position.x,a=abs(x),f=sin(beat);vec2 p=vec2(x*(1.-.12*abs(f)*a),position.y*.58+a*a*f*.3);up=f*a;
           p=mat2(cos(bank),sin(bank),-sin(bank),cos(bank))*p*size;vec4 q=modelViewMatrix*vec4(0.,0.,0.,1.);q.xy+=p;d=-q.z;gl_Position=projectionMatrix*q;}`,
       fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 haze;uniform float reach,thick;varying vec2 v;varying float d,up;
-        void main(){vec4 t=texture2D(map,v);if(t.a<.5)discard;gl_FragColor=vec4(mix(grade(t.rgb*(1.02-.16*up)),haze,thick*(1.-exp(-d/reach))),1.);}`,
+        void main(){vec4 t=cut(map,v);t.a=edgeOf(t.a,.5);if(t.a<=0.)discard;gl_FragColor=vec4(mix(grade(t.rgb*(1.02-.16*up)),haze,thick*(1.-exp(-d/reach))),t.a);}`,
     }));
     m.frustumCulled = false;
     m.visible = false;

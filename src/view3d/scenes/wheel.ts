@@ -24,8 +24,7 @@ import { draw } from './arts';
 import { sheet, cutouts } from './city-art';
 
 export const view = 'seat',
-  leave = '일어나기',
-  grain = 0.72;
+  leave = '일어나기';
 const art = sheet('wheel', 'workshop wood hand tools', { palm: 'view3d/lanterns/hand.webp' }, 'avif');
 export const load = art.load;
 

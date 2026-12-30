@@ -1,5 +1,6 @@
-import { CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, SRGBColorSpace, type Object3D } from 'three';
+import { CanvasTexture, Color, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace, type Object3D } from 'three';
 import type { Kit } from '../viewer';
+import { cutout, cutoutPaint } from '../kit/clear';
 
 // Only decoded images are shared between visits. Textures live for one WebGL context.
 export function sheet(folder: string, names: string, extra: Record<string, string> = {}, extension = 'webp') {
@@ -46,13 +47,13 @@ export function cutouts(kit: Kit, image: (name: string) => HTMLImageElement) {
   function place(parent: Object3D, name: string, x: number, y: number, z: number, w: number, h?: number, angle = 0) {
     let map = textures.get(name);
     if (!map) {
-      map = new CanvasTexture(image(name));
+      map = cutout(new CanvasTexture(image(name)));
       map.colorSpace = SRGBColorSpace;
-      map.magFilter = NearestFilter;
+      map.anisotropy = 8;
       textures.set(name, map);
     }
     const g = new PlaneGeometry(w, h ?? w * map.image.height / map.image.width);
-    const mesh = new Mesh(g, new MeshBasicMaterial({ map, color: shade, alphaTest: 0.43, side: DoubleSide }));
+    const mesh = new Mesh(g, cutoutPaint({ map, color: shade, side: DoubleSide }));
     mesh.position.set(x, y, z);
     mesh.rotation.y = angle;
     parent.add(mesh);

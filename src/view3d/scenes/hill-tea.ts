@@ -87,7 +87,7 @@ export function build(kit: Kit) {
         vec3 sky=grade(texture2D(map,vec2(p.x,clamp(p.y,.02,.98))).rgb),leaf=mix(vec3(.34,.3,.08),vec3(.62,.6,.2),noise(q*3.+time*.1)*.5+.3)*(.45+.55*tone);
         vec3 k=mix(leaf,sky*vec3(1.02,1.,.86)+vec3(.04,.04,0.),(.3+.62*still)*(1.-smoothstep(.86,1.,r)*.6));
         k+=vec3(1.,.95,.8)*crest*.5;k*=mix(.7,1.,smoothstep(1.,.86,r));
-        gl_FragColor=vec4(floor(k*30.+dither())/30.,1.);}`,
+        gl_FragColor=vec4((k),1.);}`,
   }));
   scene.add(tea);
   const shimmer = place.glow(0xffdca0, .62, new V(cup.x, cup.y + .3, cup.z + .02), scene, .5);

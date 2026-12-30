@@ -17,8 +17,7 @@ import { draw } from './arts';
 import { cutouts, sheet } from './city-art';
 
 export const view = 'seat',
-  leave = '그만두기',
-  grain = 0.68;
+  leave = '그만두기';
 const art = sheet('beat-stage', 'stage audience', {}, 'avif');
 export const load = art.load;
 

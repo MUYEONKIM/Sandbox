@@ -87,7 +87,7 @@ export function build(kit: Kit) {
           float foam=smoothstep(.72,1.,v.y);
           float need=.2+.42*smoothstep(.5,1.2,k)+.2*foam*noise(vec2(x*1.4,y*1.1+time*1.6))+.12*smoothstep(.1,0.,v.y);
           if(k>1.35||strand+(dither()-.5)*.1<need)discard;
-          float light=floor(smoothstep(need,need+.34,strand)*5.+.5)/5.;
+          float light=(smoothstep(need,need+.34,strand));
           vec3 c=mix(vec3(.5,.41,.6),vec3(.98,.94,1.),light);
           c=mix(grade(c),haze,thick*.7*(1.-exp(-d/reach)));c=mix(c,vec3(.13,.15,.3),dim);
           gl_FragColor=vec4(c,1.);
