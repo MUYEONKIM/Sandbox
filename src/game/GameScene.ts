@@ -736,6 +736,10 @@ interface OtherPetTag {
   covered: boolean;
 }
 const PORTAL_TAG_HEIGHT = 44;
+/** 길 끝 고리의 바닥 자리(월드 px)와, 나무가 이만큼(px 수) 가리면 비치게 둔다 */
+const RING = { w: 44, h: 22, least: 80 };
+/** 이 칸 수까지는 나무나 작은 소품, 넘으면 건물로 친다 */
+const SMALL_PROP = 4;
 /** 나가는 문 앞 고리의 이름은 그 위에 선 내 이름표보다 위에 단다(제가 정한 것) */
 const EXIT_TAG_HEIGHT = 58;
 /** 축사 너머로 비치는 고리의 진하기와, 지금 방향에서 축사의 맨 앞 */
@@ -3214,6 +3218,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         let image = strips[i];
         if (!image) {
           image = this.add.image(spec.x, spec.y, spec.name, spec.frame).setOrigin(0, 0);
+          if (spot.w * spot.d > SMALL_PROP) image.setData('large', true);
           strips.push(image);
           this.mapImages.push(image);
           // 시작마을의 나무 문은 제 안에 고리가 있으니 고리를 덮어도 흐리게 하지 않는다.
@@ -5379,7 +5384,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 낚시터도 7·8층처럼 누를 때만 굽는다(배경 B 바닥 한 장이 4K 그림에서 약 18MB, PM 결정: 지금 방향과 바로 전 방향 두 장).
     if (threeSided(id)) this.warmSides(id, r);
     else if (id !== DEFAULT_MAP && !BIG_FLOORS.has(id) && !hasBackdropFloor(id)) for (const k of [1, 3, 2]) this.turnFloorReady(id, (r + k) % 4);
-    if (r) this.keepViewClear();
+    if (r || this.portalSprites.some(({ portal }) => portal.light)) this.keepViewClear();
     // 다른 방향의 벽 가랜드 그림과 소품 띠(프레임, 덮는지 볼 알파 값)도 쉬는 프레임에 미리 만든다(도는 애니메이션 중간에 멈추지 않게).
     this.floorBaker.addTask(this.xmasDecor.warmTurns());
     this.floorBaker.addTask(this.turnMotion.warmShaders());
@@ -5485,12 +5490,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         });
     const spotSet = new Set(this.spotImages.values());
     const boxes = this.clearBoxes?.() ?? [];
+    // 길 끝의 고리(2026-12-30): 나무와 작은 소품이 바닥의 고리를 가리면 어느 방향에서나 비치게 둔다. 건물은 통째로 비쳐 보이므로 그대로 둔다.
+    const rings = this.portalSprites.flatMap(({ portal, image }) =>
+      portal.light && image.visible ? [{ depth: image.depth, x: Math.round(image.x) - RING.w / 2, y: Math.round(image.y) - RING.h / 2, w: RING.w, h: RING.h }] : [],
+    );
     const kept = new Set<Phaser.GameObjects.Image>();
     for (const image of this.viewCovers) {
       const front = this.frontEdgeProps.get(image)?.() ?? false;
       // 숨긴 그림(문이 안 보이는 방향의 시작마을 문 조각)은 덮개 묶음으로만 따라간다.
       const keep =
         (image.visible && image.scaleX === 1 && boxes.some((box) => image.depth > box.depth && this.keepClear.coversBox(image, box))) ||
+        (image.visible && !image.getData('large') && rings.some((ring) => image.depth > ring.depth && this.keepClear.coversBox(image, ring, RING.least))) ||
         r !== 0 &&
         image.visible &&
         (front ||
