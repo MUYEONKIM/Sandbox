@@ -341,6 +341,10 @@ export class Plays {
   }
 
   private seatSpot() {
+    if (this.map === 'down_record' && !this.host.seated()) {
+      const { x, y } = this.host.here();
+      return this.list.find((s) => s.run === openGramophone && x === s.stand[0] && y === s.stand[1]);
+    }
     const spot = this.host.seated() ? this.beside(this.host.here()) : this.facedStall();
     return spot?.kind === 'replay' || spot?.kind === 'stall' ? spot : undefined;
   }
@@ -382,7 +386,7 @@ export class Plays {
   /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse): seatKey가 받는 것과 key가 받는 것 */
   seatHint(): string | undefined {
     const spot = this.seatSpot();
-    return spot && PLAY_HINTS[spot.kind];
+    return spot && (spot.hint ?? PLAY_HINTS[spot.kind]);
   }
 
   atTripGate() {
