@@ -3,6 +3,7 @@ import { ensureGlowTexture, prepareGlow } from '../art/glow';
 import { loadSprites, savedVillageTurn } from '../art/sprites';
 import { baseTextures, villageTextures } from './baseTextures';
 import { installQuickImages } from './quickImage';
+import { installQuickSort } from './quickSort';
 import { installQuickTextures } from './quickTexture';
 
 /**
@@ -25,6 +26,7 @@ const nap = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
 export function prepareEngine() {
   if (game) return;
   installQuickImages();
+  installQuickSort();
   installQuickTextures();
   const made = new Phaser.Game({
     type: Phaser.AUTO,

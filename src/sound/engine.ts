@@ -478,11 +478,14 @@ export class SoundEngine {
   }
 
   private overlayLevel = 1;
+  /** 얹은 곡을 트는 자리(초). 곡을 다 받은 때에 물어, 듣는 사람 모두의 자리가 같다(강변의 음악 분수). 없으면 멈췄던 자리다 */
+  private overFrom: (() => number) | null = null;
   /**
    * 맵 곡 위에 곡을 얹는다(전투, 쉼터). 'quiet'은 조용히, null은 걷어 내고 맵 곡이 멈춘 자리부터 이어진다.
    * 얹은 동안에 맵 곡이 바뀌어도(낮밤, 맵 이동) 걷은 뒤에 들린다.
    */
-  overlay(key: BgmKey | 'quiet' | null, fade = BGM_FADE, level = 1) {
+  overlay(key: BgmKey | 'quiet' | null, fade = BGM_FADE, level = 1, from: (() => number) | null = null) {
+    this.overFrom = from;
     if (this.overlayLevel !== level) {
       this.overlayLevel = level;
       this.applyBuses();
@@ -539,7 +542,7 @@ export class SoundEngine {
     if (!key) return;
     // 막 줄이던 같은 곡이면 그 자리에서 다시 키운다(가게에 들어갔다 바로 나올 때).
     const back = this.fading.find((d) => d.key === key);
-    if (back && !BGM[key].fresh) {
+    if (back && !BGM[key].fresh && !(key === this.over && this.overFrom)) {
       this.fading = this.fading.filter((d) => d !== back);
       window.clearTimeout(back.stopTimer);
       this.ramp(back.gain, back.volume, fade);
@@ -573,7 +576,8 @@ export class SoundEngine {
     gain.connect(bus);
     // 처음이면 반복 구간 앞에서, 들었던 곡이면 멈췄던 자리에서 튼다.
     const saved = BGM[key].fresh ? undefined : this.resumeAt.get(key);
-    const offset = saved !== undefined && saved >= loopStart && saved < loopEnd ? saved : (info?.start ?? loopStart);
+    const tuned = key === this.over ? this.overFrom?.() : undefined;
+    const offset = tuned !== undefined ? loopStart + (((tuned % (loopEnd - loopStart)) + loopEnd - loopStart) % (loopEnd - loopStart)) : saved !== undefined && saved >= loopStart && saved < loopEnd ? saved : (info?.start ?? loopStart);
     source.start(now, offset);
     return { key, source, gain, startedAt: now, offset, loopStart, loopEnd, volume, stopTimer: 0 };
   }

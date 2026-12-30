@@ -2,14 +2,14 @@ import { CITY } from './cityLook';
 import { ARCADE, AVENUE_HALF, COURT, DOWN, FOUNTAIN, HUB, PUDDLES, RING_R, railAt, trackAt } from './downLook';
 import { FAIR } from './fairLook';
 import type { FieldPattern } from './fieldPattern';
-import { aim, APRICOT, at, boards, cobble, DARK, f, flowers, GREY, gx, gy, IVORY, kerb, MIXED, n, PALE, rag, RED, ROSE, round, SLATE, slab, snow, snowed, STONES, TEAL, UMBER, WARM } from './fieldBrush';
+import { aim, APRICOT, at, boards, cobble, DARK, f, flowers, GREY, gx, gy, IVORY, kerb, MIXED, n, NAVY, PALE, rag, RED, ROSE, round, SLATE, slab, snow, snowed, STONES, TEAL, UMBER, WARM } from './fieldBrush';
 import { road, roadLine } from './fieldStreet';
 import { GATE, ROAD_ROWS } from './gateLook';
 import type { LookPoint, StreetLook } from './hillLook';
 import { MARKET } from './marketLook';
 import { AXIS, PARK, PATH_SEEN, ROUNDS } from './parkLook';
 import { frac, type Color } from './pixels';
-import { RIVER } from './riverLook';
+import { PLAZA, RIVER, ROAD, SOUTH } from './riverLook';
 import { SCHOOL } from './schoolLook';
 import { TOWN_TONES } from './townPalette';
 
@@ -29,10 +29,62 @@ const meadow = (p: LookPoint): Color => {
 /** 억새가 섞인 거친 풀밭 */
 const rough = (p: LookPoint): Color => (n + rag < -0.42 ? f.verge[at] : meadow(p));
 
+/** 물결 한 줄: 가운데 (cx, cy)에서 span칸마다 퍼지는 둥근 띠. 띠 안이면 0(가장자리)~1(가운데), 밖이면 −1 */
+const swell = (cx: number, cy: number, span: number, half: number) => {
+  const r = Math.hypot(gx - cx, gy - cy) + Math.sin(Math.atan2(gy - cy, gx - cx) * 9) * 0.16;
+  const k = Math.abs(frac(r / span) - 0.5) * span;
+  return k < half ? 1 - k / half : -1;
+};
+/** 다리 앞 마당: 다리 가운데에서 둥글게 번지는 물결 무늬 */
+const waves = (): Color => {
+  const dx = gx - PLAZA[0];
+  const dy = gy - PLAZA[1];
+  const r = Math.hypot(dx, dy);
+  if (r < 3.2) {
+    const side = star(dx, dy, 1.1, 2.7);
+    if (side) return cobble(side === 1 ? IVORY : NAVY, side === 1 ? 1 : 0);
+    return round(dx, dy, 0.5, (ring) => Math.max(6, ring * 5), (ring) => (ring === 5 ? NAVY : IVORY));
+  }
+  const w = swell(PLAZA[0], PLAZA[1], 2.6, 0.42);
+  if (w >= 0) return slab(0.5, 0.25, NAVY, w > 0.6 ? 1 : 0);
+  return slab(0.5, 0.5, frac(r / 5.2) < 0.5 ? IVORY : WARM, 1);
+};
+/** 다리 윗면과 남북 큰길: 상아빛 큰 판석, 양 가의 남색 띠, 세 칸마다 가로줄. u는 길의 왼쪽 끝에서 잰 칸 */
+const causeway = (u: number): Color => {
+  const edge = Math.min(u, 4 - u);
+  if (edge < 0.3) return slab(0.5, 0.25, NAVY);
+  if (edge < 0.5) return slab(0.5, 0.5, IVORY, 1);
+  if (Math.abs(frac(gy / 3) - 0.5) > 0.46) return slab(0.5, 0.25, ROSE);
+  return slab(1, 0.5, IVORY, 1);
+};
+/** 산책로: 상아빛 판석, 두 가의 남색 겹줄, 네 칸마다 물결 마름모. v는 산책로 윗변에서 잰 칸(폭 3) */
+const promenade = (v: number): Color => {
+  const edge = Math.min(v, 3 - v);
+  if (edge < 0.14) return slab(1, 0.5, IVORY, 1);
+  if (edge < 0.38) return slab(0.5, 0.25, NAVY);
+  if (edge > 0.52 && edge < 0.62) return NAVY[0][0][rag > 0 ? 4 : 3];
+  const a = Math.abs(frac(gx / 4) * 4 - 2);
+  const d = a * 0.62 + Math.abs(v - 1.5);
+  if (d < 0.66) return d > 0.5 ? NAVY[0][0][rag > 0.1 ? 4 : 2] : d < 0.2 ? NAVY[0][0][3] : slab(0.5, 0.25, ROSE, 1);
+  return slab(1, 0.5, IVORY, 1);
+};
+/** 옅게 남은 첫눈 */
+const firstSnow = (p: LookPoint, more = 0): Color => (p.foot > 0.2 && p.near > 0.3 ? snowed(n + rag * 0.3 - 0.86 + more) : -1);
+
 const river: Painter = (p, type, sub) => {
   if (p.out) {
     const d = away(p);
-    return d < 1.5 ? slab(1, 0.5, WARM, 1) : d < 1.73 ? kerb(1.73 - d) : rough(p);
+    if (gy >= SOUTH) {
+      // 남쪽 울타리 밖의 시내(townEdge.ts)
+      if (Math.abs(gx - ROAD) < 2.6) return causeway(Math.max(0, Math.min(4, gx - ROAD + 2)));
+      if (type === DOWN.street) return cobble(SLATE);
+      if (type === DOWN.path) return slab(1, 0.5, IVORY, 1);
+      return meadow(p);
+    }
+    if (d < 1.5) return slab(1, 0.5, IVORY, 1);
+    if (d < 1.73) return kerb(1.73 - d);
+    const s = firstSnow(p);
+    return s >= 0 ? s : rough(p);
   }
   switch (type) {
     case RIVER.deck:
@@ -40,30 +92,64 @@ const river: Painter = (p, type, sub) => {
     case RIVER.bike: {
       const a = sub + frac(gy);
       const edge = Math.min(a, 2 - a);
-      if (snow) {
-        const s = snowed(n * 0.8 + rag * 0.25 - 0.55 + Math.max(0, 0.6 - edge) * 0.8);
-        if (s >= 0) return s;
-      }
-      const c = (snow ? RED[1] : RED[0])[0];
+      const c = RED[0][0];
       if (edge < 0.08) return c[0];
       if (Math.abs(a - 1) < 0.05 && frac(gx / 1.5) < 0.6 && rag < 0.34) return roadLine;
       if (f.litter[at] >= 0) return f.litter[at];
       return c[rag > 0.4 ? 4 : rag < -0.42 ? 1 : n < -0.1 ? 2 : 3];
     }
     case RIVER.walk:
-      return slab(1, 0.5, WARM, 1);
-    case RIVER.quay:
-      return slab(1, 1, STONES, 1);
-    case RIVER.shade:
-      return slab(1, 1, GREY);
-    case RIVER.sand:
+      return promenade(sub + frac(gy));
+    case RIVER.court:
+      return waves();
+    case RIVER.street: {
+      // 가게 거리: 장밋빛 벽돌 헤링본 사이로 상아빛 줄
+      const u = Math.abs(frac(gx / 6) * 6 - 3);
+      const v = Math.abs(frac(gy / 5) * 5 - 2.5);
+      if (u < 0.2 || v < 0.2) return slab(0.5, 0.5, IVORY, 1);
+      return (Math.floor(gx * 2) + Math.floor(gy * 2)) & 1 ? slab(0.5, 0.25, ROSE) : slab(0.25, 0.5, ROSE, n > 0.1 ? 1 : 0);
+    }
+    case RIVER.bridge:
+      return causeway(gx - ROAD + 2);
+    case RIVER.quay: {
+      // 물에 젖은 큰 판석: 물에 가까울수록 짙다
+      const wet = p.near + rag * 0.16;
+      return wet < 0.34 ? slab(1, 1, SLATE) : wet < 0.62 ? slab(1, 1, GREY) : slab(1, 1, STONES, 1);
+    }
+    case RIVER.sand: {
+      const wet = p.near + rag * 0.3;
+      if (wet < 0.3) return wet < 0.1 ? 0x7c7768 : cobble(DARK);
+      if (rag > 0.33) return cobble(MIXED, 1);
       return f.soil[at];
-    case RIVER.lawn:
-      return meadow(p);
-    default:
-      return rough(p);
+    }
+    case RIVER.rock:
+      return n + rag * 0.6 > 0.05 ? cobble(MIXED) : n + rag < -0.5 ? f.verge[at] : cobble(GREY);
+    case RIVER.trail: {
+      if (n * 0.7 + rag < -0.62) return f.verge[at];
+      const s = firstSnow(p, -0.1);
+      return s >= 0 ? s : rag > 0.44 ? 0xb06a34 : f.soil[at];
+    }
+    case RIVER.leaf: {
+      // 떨어진 잎이 덮은 숲 바닥
+      const k = n * 0.6 + rag;
+      if (k < -0.34) return f.verge[at];
+      if (k < 0) return meadow(p);
+      return LEAF[Math.min(LEAF.length - 1, Math.floor((frac(k * 7.3 + rag * 3) * 0.75 + (n > 0 ? 0.2 : 0)) * LEAF.length))];
+    }
+    case RIVER.lawn: {
+      // 깎은 결: 두 칸마다 밝기가 번갈아 드는 띠
+      const c = f.lawn[at];
+      if (p.foot < 0.3 || p.near < 0.3) return meadow(p);
+      const s = firstSnow(p, -0.1);
+      return s >= 0 ? s : frac((gx + gy) / 4) < 0.5 ? c : (((c >> 16) * 0.93) << 16) | ((((c >> 8) & 255) * 0.95) << 8) | ((c & 255) * 0.9);
+    }
+    default: {
+      const s = firstSnow(p);
+      return s >= 0 ? s : rough(p);
+    }
   }
 };
+const LEAF = [0x7a4424, 0x9a552a, 0xb86a2e, 0xc98234, 0xd89a42, 0xa8452c] as const;
 
 const market: Painter = (p, type, sub) => {
   // 잡풀이 섞인 흙바닥
@@ -324,7 +410,7 @@ export function cityGround(kind: CityKind, pattern: FieldPattern, p: LookPoint, 
 
 /** 서로 만나는 경계를 뜯어 섞는 자연 바닥(칸 값): 풀, 흙, 자갈, 모래 */
 const SOFT: Record<CityKind, readonly number[]> = {
-  river: [0, RIVER.lawn * 16, RIVER.sand * 16],
+  river: [0, RIVER.lawn * 16, RIVER.sand * 16, RIVER.trail * 16, RIVER.leaf * 16, RIVER.rock * 16],
   market: [0, MARKET.earth * 16, MARKET.moss * 16],
   fair: [0, FAIR.lawn * 16, FAIR.gravel * 16],
   gate: [GATE.grass * 16, GATE.bed * 16],

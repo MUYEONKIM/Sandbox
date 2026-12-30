@@ -39,9 +39,14 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   cityhomes: [{ to: 'plains', name: '시작마을', at: [49.5, 30], lift: 66, marks: [['town/way-town', 49, 28], ['town/way-town', 49, 31]] }],
   citydown: [
     { to: 'cityhomes', name: '주택가', at: [79.5, 40], lift: 60, marks: [['city/dt-post', 78, 37], ['city/dt-post', 78, 42]] },
-    { to: 'cityriver', name: '강변 산책로', at: [0.5, 40], lift: 60, marks: [['city/dt-post', 1, 37], ['city/dt-post', 1, 42]] },
+    { to: 'cityriver', name: '강변', at: [0.5, 40], lift: 60, marks: [['city/dt-post', 1, 37], ['city/dt-post', 1, 42]] },
     { to: 'citytower', name: '타워 산', at: [40.5, 0.5], lift: 60, marks: [['city/dt-post', 38, 1], ['city/dt-post', 42, 1]] },
     { to: 'citymarket', name: '시장 골목', at: [40, 79.5], lift: 60, marks: [['city/dt-post', 38, 78], ['city/dt-post', 41, 78]] },
+  ],
+  cityriver: [
+    { to: 'citydown', name: '번화가', at: [91.5, 52], lift: 60, marks: [['city/dt-post', 90, 49], ['city/dt-post', 90, 54]] },
+    { to: 'fairgate', name: '놀이공원', at: [32, 0.5], lift: 60, marks: [['city/dt-post', 29, 1], ['city/dt-post', 34, 1]] },
+    { to: 'citygate', name: '역 앞 광장', at: [32, 83.5], lift: 60, marks: [['city/dt-post', 29, 82], ['city/dt-post', 34, 82]] },
   ],
   orchard: [{ to: 'plains', name: '시작마을', at: [0.5, 25], lift: 66, gate: 'orchard' }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],

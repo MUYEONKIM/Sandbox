@@ -171,6 +171,9 @@ export interface HillLook {
     /** slab과 함께 쓴다. 옆면 한 픽셀을 이 함수가 고른다(along: 변을 따라 간 px, down: 윗변에서 내려온 px). */
     side?(along: number, down: number): number;
     built?: { kind: 'bark' | 'ashlar'; colors: readonly number[]; joint: number; cap: number };
+    /** 칸 종류(built 값 ÷ 16)별로 다른 면: posts는 물 위로 말뚝을 박은 나무 마루, earthy는 쌓은 벽이 아니라 흙과 바위(2026-12-30 강변) */
+    posts?: number;
+    earthy?: readonly number[];
   };
   stairs: readonly number[];
   /** 맵 가장자리에 남는 바탕 타일의 풀을 바꿀 색 */

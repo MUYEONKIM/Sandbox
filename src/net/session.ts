@@ -24,6 +24,7 @@ import { cleanPetName, isPetKind, isSentMood, type PetKind, type SentMood } from
 import { isPetAct, type PetAct } from './pets';
 import { XMAS } from '../game/season';
 import { noteMapVisit } from './mapVisits';
+import { isRiverAct, parseRiverNote, type RiverAct, type RiverNote, type RiverSent } from './river';
 import { supabase } from './supabase';
 import { decorRowKey, readTownDecor, readTownFloor, removeTownDecor, removeTownFloor } from './townDecor';
 
@@ -196,6 +197,8 @@ export interface PlayerMove {
   petName: string | null;
   /** 탄 탈것(2026-12-26). 타지 않았거나 옛 화면이면 null이다. 모르는 탈것이면 그리지 않는다. */
   ride: RideNote | null;
+  /** 강변의 놀이: 자전거를 탔거나 연을 날린다(riverPlay.ts). 옛 화면은 이 칸을 모른다 */
+  play: RiverAct | null;
   /** 데리고 다니는 사람(2026-12-26). 없거나 옛 화면이면 null이다. */
   mate: MateNote | null;
 }
@@ -385,6 +388,8 @@ export interface SessionEvents {
   currentPet(): { kind: PetKind; mood: SentMood; name: string | null } | null;
   /** 지금 탄 탈것(이동 알림과 접속 명단에 싣는다). 타지 않았으면 null */
   currentRide(): RideNote | null;
+  /** 강변에서 자전거를 탔거나 연을 날리는지 */
+  currentPlay(): RiverAct | null;
   /** 데리고 다니는 사람(이동 알림과 접속 명단에 싣는다). 없으면 null */
   currentMate(): MateNote | null;
   /** 이 사람(id)이 쉬다가 돌아왔거나 막았다: 그 사람을 데리고 다니던 모습은 모두 끝난다. */
@@ -414,6 +419,8 @@ export interface SessionEvents {
   onFuel(id: string): void;
   /** 같은 맵 사람이 가게에서 음식을 사 먹기 시작했다(2026-12-26). 모르는 음식이면 아무것도 그리지 않는다. */
   onSnack(id: string, food: string): void;
+  /** 강변에서 다른 사람이 돌을 던졌거나, 연을 올리고 내리거나, 등불을 띄웠다 */
+  onRiver(note: RiverNote): void;
   /** 서버가 알려 주는 레벨과 경험치 변화 */
   onLevel(id: string, level: bigint, exp: number): void;
   /** 지금 같은 맵에 접속 중인 플레이어 id 목록 */
@@ -546,6 +553,7 @@ export function parseMove(value: unknown): PlayerMove | null {
     arm: parseArm((m as { arm?: unknown }).arm),
     ...parsePet((m as { pet?: unknown }).pet, (m as { petMood?: unknown }).petMood, (m as { petName?: unknown }).petName),
     ride: parseRide((m as { ride?: unknown }).ride),
+    play: ((v) => (isRiverAct(v) ? v : null))((m as { play?: unknown }).play),
     mate: parseMate((m as { mate?: unknown }).mate),
   };
 }
@@ -949,6 +957,10 @@ export class GameSession {
       .on('broadcast', { event: 'snack' }, ({ payload }) => {
         if (current() && typeof payload?.id === 'string' && payload.id !== this.profile.id && typeof payload.food === 'string') events.onSnack(payload.id, payload.food);
       })
+      .on('broadcast', { event: 'river' }, ({ payload }) => {
+        const note = parseRiverNote(payload);
+        if (current() && note && note.id !== this.profile.id) events.onRiver(note);
+      })
       .on('broadcast', { event: 'petcare' }, ({ payload }) => {
         const act = payload?.act;
         if (current() && typeof payload?.id === 'string' && payload.id !== this.profile.id && typeof payload.owner === 'string' && payload.owner !== payload.id && isPetAct(act))
@@ -1135,6 +1147,7 @@ export class GameSession {
       rich: this.rich,
       // 타지 않았으면 싣지 않는다(알림 크기를 늘리지 않게).
       ride: this.events.currentRide() ?? undefined,
+      play: this.events.currentPlay() ?? undefined,
       mate: this.events.currentMate() ?? undefined,
     };
   }
@@ -1215,6 +1228,12 @@ export class GameSession {
   sendSnack(food: string) {
     if (!this.joined || !this.channel || this.others === 0) return;
     void this.channel.send({ type: 'broadcast', event: 'snack', payload: { id: this.profile.id, food } });
+  }
+
+  /** 강변의 놀이를 같은 맵 사람에게 한 번 알린다(돌 하나, 연을 올리거나 내리기 시작함, 등불을 띄움) */
+  sendRiver(note: RiverSent) {
+    if (!this.joined || !this.channel || this.others === 0) return;
+    void this.channel.send({ type: 'broadcast', event: 'river', payload: { id: this.profile.id, ...note } });
   }
 
   /**

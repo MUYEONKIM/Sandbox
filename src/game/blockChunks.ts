@@ -3,12 +3,12 @@ import Phaser from 'phaser';
 /** 덩어리 한 변의 칸 수. 46칸 맵이면 12 × 12 = 144덩어리다. */
 const CHUNK = 4;
 /** 카메라가 이만큼(월드 픽셀) 움직일 때마다 덩어리를 다시 본다. */
-const STEP = 32;
+const STEP = 16;
 /** 화면 밖 이만큼까지는 미리 그린다. STEP보다 넉넉히 커야 다시 보기 전에 화면에 들어온 덩어리가 비지 않는다. */
-const MARGIN = 64;
+const MARGIN = 32;
 
 /** 그림마다 따로 볼 때 화면 밖 이만큼까지는 그린다. STEP보다 커야 다시 보기 전에 화면에 들어온 그림이 비지 않는다. */
-const IMAGE_MARGIN = 48;
+const IMAGE_MARGIN = 24;
 
 /**
  * 그림이 화면(view)에서 벗어나 있으면 이 카메라에서 그리지 않게 하고, 들어와 있으면 그리게 한다(2026-12-26). 표시 목록은 건드리지 않아 정렬이 없다.
@@ -38,6 +38,8 @@ interface Chunk {
   right: number;
   bottom: number;
   shown: boolean;
+  /** 화면 안에 다 들어 있어 뺀 그림이 하나도 없는지. 계속 그러면 그림마다 다시 보지 않는다 */
+  whole: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ interface Chunk {
  * 매 프레임 블록마다 보지 않는다. 카메라가 STEP만큼 움직였거나 화면 크기가 바뀌었거나 덩어리가 새로 생기거나 넓어졌을 때만
  * 덩어리 사각형을 화면과 견준다. 빠진 그림은 지우지 않으므로 다시 넣으면 그대로 그려진다(깊이는 Phaser가 다시 정렬한다).
  * 보이는 덩어리 안에서도 화면 밖 그림은 그리기에서만 뺀다(skipOutside, 2026-12-26): 휴대폰은 화면이 좁아 그리는 328장 가운데 212장이 화면 밖이었다.
+ * 화면 안에 다 든 덩어리는 그림마다 다시 보지 않고, 그만큼 자주 보아 화면 밖으로 미리 그리는 폭을 줄였다(2026-12-30, 강변).
  */
 export class BlockChunks {
   private readonly chunks = new Map<number, Chunk>();
@@ -61,7 +64,7 @@ export class BlockChunks {
     const key = Math.floor(x / CHUNK) * 1000 + Math.floor(y / CHUNK);
     let chunk = this.chunks.get(key);
     if (!chunk) {
-      chunk = { images: new Map(), left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity, shown: true };
+      chunk = { images: new Map(), left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity, shown: true, whole: true };
       this.chunks.set(key, chunk);
     }
     chunk.images.set(image, layer);
@@ -117,7 +120,10 @@ export class BlockChunks {
       }
     }
     added?.scene.children.depthSort();
-    for (const chunk of this.chunks.values()) for (const image of chunk.images.keys()) skipOutside(image, null);
+    for (const chunk of this.chunks.values()) {
+      chunk.whole = true;
+      for (const image of chunk.images.keys()) skipOutside(image, null);
+    }
   }
 
   /** 맵을 떠날 때 부른다(그림은 부르는 쪽이 지운다). */
@@ -151,7 +157,13 @@ export class BlockChunks {
     }
     // Phaser는 이 프레임의 깊이 정렬을 카메라 준비(이 함수)보다 먼저 끝낸다. 다시 넣은 그림이 목록 끝에서 맨 앞에 그려지지 않게 바로 정렬한다.
     added?.scene.children.depthSort();
-    for (const chunk of this.chunks.values()) if (chunk.shown) for (const image of chunk.images.keys()) skipOutside(image, view);
+    for (const chunk of this.chunks.values()) {
+      if (!chunk.shown) continue;
+      const whole = chunk.left >= view.x && chunk.top >= view.y && chunk.right <= view.x + view.width && chunk.bottom <= view.y + view.height;
+      if (whole && chunk.whole) continue;
+      chunk.whole = whole;
+      for (const image of chunk.images.keys()) skipOutside(image, view);
+    }
     this.onView?.(view);
   }
 }
