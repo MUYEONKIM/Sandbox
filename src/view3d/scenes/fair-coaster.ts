@@ -1,3 +1,4 @@
+import { mineTunnel } from './mine-tunnel';
 import { lamps } from './lamps';
 import { load as loadPark } from './scenery';
 import { cutouts, sheet } from './city-art';
@@ -10,7 +11,7 @@ import { park } from './park';
 import { rolling } from './rolling';
 
 // 맨 앞 칸의 용머리와 등. 뒤에서 본 그림이다.
-const figure = sheet('coaster', 'dragon lamp');
+const figure = sheet('fair', 'dragon lamp basalt');
 export async function load() { await Promise.all([loadPark(), figure.load()]); }
 
 export function coaster(material: ShaderMaterial, night: boolean) {
@@ -37,7 +38,7 @@ export function coaster(material: ShaderMaterial, night: boolean) {
         if(!(i%3)) m.add('box',cream,at(x,.24),.065,.9,.065,q);
       }
     }
-    if(!(i%9) && !(idx>18 && idx<42)){
+    if(!(i%9) && !(idx>18 && idx<42) && !(i/steps>.93&&i/steps<.98)){
       const top=at(0,-.31);
       // 다른 구간을 가로지르는 기둥은 세우지 않는다.
       if(samples.some((s,j)=>Math.abs(i-j)>6 && Math.abs(i-j)<steps-6 && s.p.y<top.y-.35 && Math.hypot(top.x-s.p.x,top.z-s.p.z)<1.18)) continue;
@@ -45,18 +46,6 @@ export function coaster(material: ShaderMaterial, night: boolean) {
       for(const y of [.23,top.y-.22]) m.post(gold,top.x,y,top.z,.4,.19);
       m.box(0x927363,top.x,.15,top.z,.62,.28,.62);
       m.box(0xb99479,top.x-.45,.035,top.z+.25,1.8,.01,.73,.52);
-    }
-    if(idx>81.7&&idx<83.15){
-      for(let j=0;j<=8;j++){
-        const angle=Math.PI*j/8;
-        const r=1.56+.14*Math.sin(i*5+j);
-        m.add('ball',(i+j)%3?0x635b52:0x52623a,at(r*Math.cos(angle),.45+r*Math.sin(angle)),.91,1.06,.94,q);
-      }
-      for(const x of [-1.13,1.13]){
-        m.add('box',i%4?0x443931:0x905839,at(x,.8),.15,2.6,.54,q);
-        if(!(i%4)) m.add('ball',0xffd778,at(x*.89,1.4),.15,.15,.15,undefined,true);
-      }
-      m.add('box',i%4?0x443931:0x905839,at(0,2),2.4,.2,.55,q);
     }
   }
   for(const x of [4.55,7.45]){
@@ -92,8 +81,8 @@ function car(material:ShaderMaterial) {
     m.beam(gold,new V(x,-.53,-.4),new V(x*.72,-.275,-.52),.045);
     for(let i=1;i<=5;i++) m.ball(gold,x*i/6,-.49,-.55,.028);
   }
-  m.add('post',iron,new V(0,-.275,-.52),.056,.78,.056,horizontal);
-  for(const x of [-.36,.36]) m.add('post',gold,new V(x,-.275,-.52),.07,.073,.07,horizontal);
+  m.add('tube',iron,new V(0,-.275,-.52),.056,.78,.056,horizontal);
+  for(const x of [-.36,.36]) m.add('tube',gold,new V(x,-.275,-.52),.07,.073,.07,horizontal);
   const body=m.group();
   body.position.set(0,-.176,.022);
   return body;
@@ -106,7 +95,7 @@ export function build(kit: Kit) {
   if(kit.night)lamps(track);
   const head=new Group();
   scene.remove(camera);
-  scene.add(track,head);
+  scene.add(track,head,mineTunnel(material,figure.image('basalt')));
   head.add(camera,car(material));
   const hood=animate.panel(2,3,1.01,.335,head);
   hood.rotation.x=-Math.PI/2;
@@ -120,15 +109,6 @@ export function build(kit: Kit) {
   for(const x of [-.51,.51]) {
     const lamp=crest('lamp',x,-.6,-.8,.17);
     if(kit.night)lamp.material.color.setHex(0xffffff);
-  }
-  for(let i=0;i<10;i++){
-    const {p,q}=pose(.939+i*.0031);
-    for(const side of [-1,1]){
-      const wall=animate.panel(2,2,.83,2.21);
-      wall.position.set(side*1.04,.79,0).applyQuaternion(q).add(p);
-      wall.quaternion.copy(q);
-      wall.rotateY(Math.PI/2);
-    }
   }
   const audio=rolling();
   return {

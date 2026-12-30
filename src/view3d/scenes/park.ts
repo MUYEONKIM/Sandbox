@@ -26,7 +26,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
       for (let j=0;j<6;j++) m.ball(0xe4eaff,x,15+rand()*100,z+rand()*15,.1+rand()*.25,true);
     }
   }
-  m.box(parkSnow?0xb0c7b7:0x83b265,45,-.3,45,300,.55,300);
+  m.box(parkSnow?0xb0c7b7:0x5a7c42,45,-.3,45,300,.55,300);
   for(let i=0;i<65;i++){
     const a=i*tau/65,x=50+94*Math.cos(a),z=50+94*Math.sin(a);
     m.add('ball',parkSnow?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);

@@ -1,35 +1,51 @@
 import {
   BufferGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, Mesh,
-  NearestFilter, PlaneGeometry, ShaderMaterial, Texture, Vector2, Vector3, type Group,
+  PlaneGeometry, ShaderMaterial, Texture, Vector2, Vector3, type Group,
 } from 'three';
 import { load as landscape } from './scenery';
+import { rideParts } from './ride-parts';
 import { fogGLSL } from '../kit/model';
 import type { Lot } from './midway';
 
-const images = new Map<string,HTMLImageElement>();
+const images=new Map<Lot,HTMLImageElement>();
+const maps=new WeakMap<ShaderMaterial,Map<Lot,Texture>>();
+type Section='base'|'actors'|'crew'|'floors'|'detail'|'fittings';
 
-type Sheet = Lot | 'floors' | 'ride-detail' | 'fittings';
-export function loadParts(id:Lot,...extras:Sheet[]) {
-  const machine=loadMachine(id,...extras);
+export function loadParts(id:Lot) {
+  const machine=loadMachine(id);
   return async () => { await Promise.all([landscape(),machine()]); };
 }
 
-export function loadMachine(id:Lot,...extras:Sheet[]) {
+// 한 기구에서 실제로 쓰는 부품만 같은 장에 모았다. 기존 호출의 추가 장 이름도 받는다.
+export function loadMachine(id:Lot,..._extras:string[]) {
   return async () => {
-    await Promise.all([id,...extras].map(key=>{
-      const image=images.get(key) ?? new Image();
-      if(!image.src) image.src=import.meta.env.BASE_URL+'view3d/'+key+'.webp';
-      images.set(key,image);
-      return image.decode();
-    }));
+    const image=images.get(id) ?? new Image();
+    if(!image.src)image.src=import.meta.env.BASE_URL+'view3d/fair/'+id+'-kit.webp';
+    images.set(id,image);
+    await image.decode();
   };
 }
 
-// 한 덩어리로 움직이는 부품끼리 합친다.
-export function paintwork(light:ShaderMaterial,id:Sheet) {
-  const map=new Texture(images.get(id));
-  map.magFilter=NearestFilter;
-  map.needsUpdate=true;
+function texture(light:ShaderMaterial,id:Lot){
+  let set=maps.get(light);
+  if(!set)maps.set(light,set=new Map());
+  let map=set.get(id);
+  if(!map){
+    map=new Texture(images.get(id));
+    map.needsUpdate=true;
+    set.set(id,map);
+  }
+  return map;
+}
+
+// 부품마다 해상도를 다르게 쓰되 한 덩어리로 움직이는 부품끼리 합친다.
+export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
+  const map=texture(light,id);
+  const cells=rideParts[id][section];
+  function rect(cell:number) {
+    const [x,y,w,h]=cells[cell],image=images.get(id)!;
+    return [x/image.width,1-(y+h)/image.height,w/image.width,h/image.height];
+  }
   const material=new ShaderMaterial({
     side:DoubleSide,
     uniforms:{...light.uniforms,map:{value:map}},
@@ -55,18 +71,18 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
       }`,
   });
   material.addEventListener('dispose',()=>map.dispose());
-  const cols=id==='carousel'?4:id==='floors'?2:3, rows=['ship','swing','cups','bump','drop','wheel'].includes(id)?4:2;
   const batches=new Map<Group,{points:number[],normals:number[],uv:number[]}>();
   function piece(parent:Group,cell:number,geo:BufferGeometry,x:number,y:number,z:number,yaw=0,pitch=0,roll=0) {
     if(!batches.has(parent)) batches.set(parent,{points:[],normals:[],uv:[]});
     const data=batches.get(parent)!;
+    const [u,v,w,h]=rect(cell);
     geo.rotateZ(roll).rotateX(pitch).rotateY(yaw);
     const {position,normal,uv}=geo.attributes, index=geo.index;
     for(let j=0;j<(index?.count??position.count);j++){
       const i=index?index.getX(j):j;
       data.points.push(position.getX(i)+x,position.getY(i)+y,position.getZ(i)+z);
       data.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i));
-      data.uv.push((cell%cols+.032+.936*uv.getX(i))/cols,1-(Math.floor(cell/cols)+.032+.936*(1-uv.getY(i)))/rows);
+      data.uv.push(u+w*uv.getX(i),v+h*uv.getY(i));
     }
     geo.dispose();
   }
@@ -85,7 +101,7 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
   }
   function effect(parent:Group,cell:number,geometry:BufferGeometry,flow=false){
     const surface=new ShaderMaterial({
-      uniforms:{map:{value:map}, phase:{value:0}, alpha:{value:1}, sun:light.uniforms.sun,shade:light.uniforms.shade},
+      uniforms:{map:{value:map},area:{value:rect(cell)}, phase:{value:0}, alpha:{value:1}, sun:light.uniforms.sun,shade:light.uniforms.shade},
       side:DoubleSide,transparent:!flow,depthWrite:flow,
       vertexShader:`
         varying vec2 v;
@@ -94,12 +110,12 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader:`
-        uniform sampler2D map;uniform float phase,alpha;uniform vec3 sun,shade;
+        uniform sampler2D map;uniform vec4 area;uniform float phase,alpha;uniform vec3 sun,shade;
         varying vec2 v;
         void main(){
           vec2 t=v;
           ${flow?'t.y=1.-abs(mod(t.y-phase,2.)-1.);':''}
-          vec4 c=texture2D(map,(vec2(${cell%cols}.,${rows-1-Math.floor(cell/cols)}.)+t*.93+.035)/vec2(${cols}.,${rows}.));
+          vec4 c=texture2D(map,area.xy+t*area.zw);
           gl_FragColor=vec4(c.rgb*(.87*shade+.4*sun),c.a*alpha);
         }`,
     });

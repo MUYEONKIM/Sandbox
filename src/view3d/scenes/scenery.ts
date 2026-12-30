@@ -8,7 +8,7 @@ import { type Object3D, CylinderGeometry, Mesh, PlaneGeometry, type ShaderMateri
 import { canvas, atlas, surfaces, horizon } from '../kit/art';
 import { SNOW } from '../../game/season';
 import type { Kit } from '../viewer';
-import { seed, tau } from '../kit/model';
+import { Model, seed, tau } from '../kit/model';
 
 /** 땅 한 단의 높이. 맵의 한 단은 16px이고 여기의 1은 19.6px이다. */
 export const STEP=16/19.6;
@@ -37,9 +37,32 @@ const TILES:Record<number,string[]>={
 };
 const SEAM:Record<number,string>={0:'',1:'#997e6b',2:'#8d4a3a',7:'#5d3b20',8:'#7d6748',9:'#bfdbe6',10:'#d58c98',11:'#2f2c3a',12:'#2a3049'};
 
-function ground(night:boolean) {
-  const ctx=canvas(2048,2048), rand=seed(382);
-  ctx.scale(20,20);
+// 칸 경계의 중점을 잇는다. 모서리마다 반 칸씩 깎아 돌을 놓고 수면 쪽에는 낮은 옆면을 남긴다.
+function embankment(ctx:CanvasRenderingContext2D, stone:Model) {
+  const water=(x:number,z:number)=>cell(x,z)==='~';
+  for(let z=1;z<100;z++)for(let x=1;x<100;x++){
+    if(keep(x,z)||step(x,z)||step(x-1,z)||step(x,z-1)||step(x-1,z-1))continue;
+    const tiles=[water(x-1,z-1),water(x,z-1),water(x,z),water(x-1,z)];
+    if(!tiles.some(Boolean)||tiles.every(Boolean))continue;
+    const sides=[[0,-.5],[.5,0],[0,.5],[-.5,0]];
+    const edge=sides.filter((_,i)=>tiles[i]!==tiles[(i+1)%4]);
+    for(let i=0;i<edge.length;i+=2){
+      const [ax,az]=edge[i],[bx,bz]=edge[i+1];
+      const u=x+(ax+bx)/2,v=z+(az+bz)/2;
+      if(ax+bx&&az+bz){
+        ctx.fillStyle=tiles.filter(Boolean).length===1?'#dbc9a6':'#2e9299';
+        ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x+ax,z+az);ctx.lineTo(x+bx,z+bz);ctx.fill();
+      }
+      const a=Math.atan2(az-bz,bx-ax),length=Math.hypot(ax-bx,az-bz);
+      stone.box(0x916956,u,.091,v,length+.06,.161,.29,a);
+      stone.box((x+z)%3?0xffe2b0:0xe6c395,u,.196,v,length-.019,.093,.34,a);
+    }
+  }
+}
+
+function ground(night:boolean,stone:Model) {
+  const ctx=canvas(1280,1280), rand=seed(382);
+  ctx.scale(12.5,12.5);
   function rect(c:string,x:number,z:number,w:number,d:number) {
     ctx.fillStyle=c;ctx.fillRect(x,z,w,d);
   }
@@ -78,6 +101,7 @@ function ground(night:boolean) {
   for(const r of [14.2,17.4]){
     ctx.beginPath();ctx.arc(50,39.5,r,Math.PI,0);ctx.lineTo(50+r,62.5);ctx.arc(50,62.5,r,0,Math.PI);ctx.closePath();ctx.stroke();
   }
+  embankment(ctx,stone);
   pond(ctx,50,39.5,13,rand,night);
   disc('#c5ab84',50,39.5,10.9);
   for(let z=29;z<51;z++)for(let x=39;x<61;x++)if(Math.hypot(x+.5-50,z+.5-39.5)<10.3)for(const [u,v] of [[0,0],[.5,0],[0,.5],[.5,.5]])rect(TILES[1][Math.floor(rand()*5)],x+u,z+v,.465,.465);
@@ -107,73 +131,123 @@ function ground(night:boolean) {
   return ctx;
 }
 
-// 바깥 숲과 사람
-const sprites=[
-  'oaktree.png','field/autumn/city/pk-bigtree.webp','city/pk-willow.png',
-  parkSnow?'field/snow/oaktree.webp':'pinetree.png',
-  'npc/walker.png','npc/fairticket.png','npc/fairsnack.png',
-];
-/** 맵에 선 것 가운데 세워 그릴 그림. 오른쪽은 이 그림으로 대신하는 비슷한 것이다. */
-const STANDS:Record<string,string[]>={
-  'city/hm-tree-a':['town/street-tree-snow'],'city/hm-tree-b':[],'pinetree':[],'ruin/mp-pine-a':[],'ruin/mp-pine-s':['ruin/mp-bush'],
-  'ruin/fo-tree-b':['ruin/fo-tree-c'],'ruin/fo-tree-a':[],'ruin/cl-tree-c':['ruin/cl-tree-a','ruin/cl-tree-b','ruin/bn-dead-a'],
-  'city/pk-willow':[],'ruin/y-cherry':['ruin/y-sapling'],'land/y-weep':[],'land/m-oak':['land/m-house'],'land/m-tall':[],'ruin/m-red':['ruin/m-stool'],
-  'ruin/w-lean':['ruin/w-lean-b'],'ruin/w-pampas':['city/pk-reeds'],
-  'city/dn-bulbtree':[],'city/pk-topiary':[],'city/pk-roses':['city/pk-hydrangea','city/pk-tulips'],'city/pk-marigold':['city/pk-daisies'],
-  'city/bf-lamp':[],'city/rv-lamp':[],'ruin/k-lantern':[],'ruin/f-lamp':['ruin/fo-glow-d'],'city/fr-lamp':['ruin/m-lamp','ruin/w-lamp'],'city/fr-flagpole':['ruin/w-flag','ruin/w-flag-b'],
-  'ruin/w-pin':['ruin/w-pin-b'],'city/bf-planter-a':[],'city/fr-bed':[],'city/bf-parasol-teal':[],'city/bf-parasol-red':[],
-  'ruin/cl-boulder':['ruin/c-rocks-a','ruin/mp-rock'],'land/fm-woodpile':[],'land/c-mine':[],'land/u-car':['land/u-loco','land/fm-wagon','land/tc-cart'],
-  'city/fr-stall':['city/fr-popcorn'],'city/fr-balloons':['city/fr-bunch'],'city/bf-cart-a':['city/bf-cart-b','city/bf-cart-c','city/bf-cart-d'],
-  'land/n-light':[],'land/n-crane':['land/k-haul'],'city/rv-bollard':['city/rv-buoy','city/fr-barrel'],
-  'city/pg-sky':[],'land/tc-arch-x':[],'city/fr-arch-x':[],'city/pg-candy-x':[],'city/pg-harbor-x':[],'city/pg-bell':[],'city/pg-bolt':[],'land/cl-gate-x':[],'land/oc-well':[],'land/f-fountain':[],
-};
-const names=Object.keys(STANDS);
-const standOf=new Map(names.flatMap((name,i)=>[name,...STANDS[name]].map(n=>[n,i] as const)));
+// 정면에서 그린 세 장의 그림에 있는 칸 번호와 실제 폭, 높이. 맵의 발자리는 그대로 쓴다.
+const stands=new Map<string,[number,number,number]>();
+function prop(cell:number,w:number,h:number,...names:string[]){
+  for(const name of names)stands.set(name,[cell,w,h]);
+}
+prop(0,2.84,6.13,'pinetree','ruin/mp-pine-a');
+prop(1,2.64,3.47,'city/hm-tree-a','town/street-tree-snow');
+prop(2,1.89,3.71,'ruin/mp-pine-s','ruin/mp-bush');
+prop(3,2.93,3.79,'city/hm-tree-b');
+prop(4,4.32,5.1,'city/pk-willow','land/y-weep');
+prop(5,3.58,4.41,'ruin/y-cherry','ruin/y-sapling');
+prop(6,2.91,4.6,'ruin/fo-tree-a');
+prop(7,3.24,4.28,'ruin/w-lean','ruin/w-lean-b');
+prop(8,3.44,4.11,'ruin/cl-tree-c','ruin/cl-tree-a','ruin/cl-tree-b','ruin/bn-dead-a');
+prop(11,2.49,5.36,'ruin/fo-tree-b','ruin/fo-tree-c');
+prop(12,2.06,3.34,'city/dn-bulbtree');
+prop(13,1.93,1.72,'city/pk-roses','city/pk-hydrangea','city/pk-tulips');
+prop(14,1.67,1.43,'city/pk-marigold','city/pk-daisies');
+prop(15,1.52,2.09,'ruin/w-pampas','city/pk-reeds');
+prop(16,1.53,3.58,'city/bf-lamp','city/fr-lamp','ruin/m-lamp','ruin/w-lamp');
+prop(17,1.29,3.64,'city/rv-lamp');
+prop(18,1.17,3.41,'ruin/k-lantern');
+prop(19,1.26,3.26,'ruin/f-lamp','ruin/fo-glow-d');
+prop(20,2.29,5.22,'land/n-light');
+prop(21,1.61,3.53,'city/fr-flagpole','ruin/w-flag','ruin/w-flag-b');
+prop(22,1.43,2.83,'ruin/w-pin','ruin/w-pin-b');
+prop(23,1.06,1.56,'city/rv-bollard','city/rv-buoy','city/fr-barrel');
+prop(24,2.38,2.66,'city/bf-parasol-teal');
+prop(25,2.38,2.66,'city/bf-parasol-red');
+prop(26,1.88,1.42,'ruin/cl-boulder','ruin/c-rocks-a','ruin/mp-rock');
+prop(27,4.21,4.37,'land/f-fountain');
+prop(28,2.04,3.65,'city/pg-bell');
+prop(29,2.27,3.4,'city/pg-bolt');
+prop(30,5.63,5.32,'land/cl-gate-x');
+prop(31,5.85,6.32,'land/m-oak','land/m-house');
+prop(31,1.96,2.79,'ruin/m-red','ruin/m-stool','land/m-tall');
+prop(32,1.48,1.27,'city/bf-planter-a');
+prop(33,2.1,1.51,'city/fr-bed');
+prop(34,2.15,1.81,'land/fm-woodpile');
+prop(35,2.51,2.33,'land/u-car','land/u-loco','land/fm-wagon','land/tc-cart');
+prop(36,3.1,3.43,'city/fr-stall','city/fr-popcorn');
+prop(37,2.18,2.55,'city/bf-cart-a','city/bf-cart-b','city/bf-cart-c','city/bf-cart-d');
+prop(38,2.96,3.16,'land/oc-well');
+prop(39,4.6,4.37,'land/c-mine');
+prop(40,1.4,1.84,'city/pk-topiary');
+prop(41,2.27,2.55,'city/fr-balloons','city/fr-bunch');
+prop(42,2.97,2.87,'land/n-crane','land/k-haul');
+prop(43,5.6,5.07,'city/pg-sky');
+prop(44,4.98,5.21,'land/tc-arch-x');
+prop(45,5.23,4.99,'city/fr-arch-x');
+prop(46,5.2,5.12,'city/pg-candy-x');
+prop(47,5.36,5.1,'city/pg-harbor-x');
+
+const blank=atlas([]);
 const LIT=/lamp|lantern|bulbtree|n-light/;
-const files=names.map(name=>name+'.png');
-let stands: ReturnType<typeof atlas>[];
-let pictures: ReturnType<typeof atlas>;
-let images: HTMLImageElement[];
+let images:HTMLImageElement[];
 export async function load(){
-  pictures??=atlas(sprites);
-  stands??=Array.from({length:Math.ceil(files.length/16)},(_,i)=>atlas(files.slice(i*16,i*16+16)));
-  images??=['castle','shops','rides'].map(id=>{
+  images??=['grove','streets','props','guests','facades'].map(id=>{
     const image=new Image();
-    image.src=import.meta.env.BASE_URL+'view3d/'+id+'.webp';
+    image.src=import.meta.env.BASE_URL+'view3d/fair/'+id+'.webp';
     return image;
   });
-  await Promise.all([pictures.load(),...stands.map(sheet=>sheet.load()),...images.map(i=>i.decode())]);
+  await Promise.all(images.map(image=>image.decode()));
 }
 
 export function scenery(kit:Kit,light:ShaderMaterial) {
   const {scene}=kit;
   const {surface,dispose}=surfaces(kit,light);
   const rand=seed(451);
-  const floor=ground(kit.night);
-  const people=pictures.build(kit,light,900);
-  const walkers:{index:number;z:number}[]=[];
+  const stones=new Model(light);
+  const floor=ground(kit.night,stones);
+  scene.add(stones.group());
+  const cards=images.slice(0,4).map((image,i)=>{
+    const page=canvas(image.width,image.height);
+    page.drawImage(image,0,0);
+    return blank.build(kit,light,[1800,720,560,240][i],page);
+  });
+  const [forest,,,people]=cards;
+  const looks=new Int8Array(10000).fill(-1);
+  const walkers:{index:number;z:number;speed:number}[]=[];
+  const promenade:{index:number;x:number;z:number}[]=[];
   const lit={at:[] as number[],radius:[] as number[]};
   const taken=new Set<number>();
   function clear(x:number,z:number,w:number,h:number){
-    return !(kit.id==='fair-train'&&railGap(x,z)<w/2+1.3)&&!onTrack(x,z,w/2+.9,h);
+    if(kit.id==='fair-train'&&railGap(x,z)<w/2+1.48)return false;
+    if(kit.id==='fair-wheel'&&Math.hypot(x-72,z-13)<w/2+2.6)return false;
+    if(kit.id==='fair-drop'&&Math.hypot(x-57.5,z-10.5)<w/2+4.8)return false;
+    if(kit.id==='fair-flume'&&Math.abs(x-26.5)<3.65+w/2&&Math.abs(z-23)<2.2+w/2)return false;
+    return !onTrack(x,z,w/2+(kit.id==='fair-coaster'?1.85:.9),h);
   }
   function shade(x:number,z:number,w:number,h:number){
     floor.fillStyle='#42323d44';
     floor.beginPath();floor.ellipse(x-h*.12,z+h*.05,w*.4,w*.17,-.38,0,tau);floor.fill();
   }
-  function place(id:number,x:number,z:number,h:number,w=h*.76,moving=false){
-    if(!clear(x,z,w,h))return;
-    const index=people.place(id,x,.08+height(x,z),z,w,h);
-    if(moving) walkers.push({index,z});
+  function guest(id:number,x:number,z:number,moving=false){
+    if(!clear(x,z,.84,2.12))return;
+    if(kit.id==='fair-coaster'&&onTrack(x,z,3.55,4.9))return;
+    const at=Math.floor(x)+Math.floor(z)*100;
+    let nearby=0;
+    for(let dz=-4;dz<=4;dz++)for(let dx=-4;dx<=4;dx++){
+      const other=looks[at+dz*100+dx];
+      if(other>=0)nearby|=1<<other;
+    }
+    for(let i=0;i<16&&(nearby&(1<<id));i++)id=(id+5)%16;
+    looks[at]=id;
+    const h=1.65+(id%4)*.049;
+    const index=people.place(id,x,.041+height(x,z),z,h*.54,h);
+    if(moving)walkers.push({index,z,speed:(id%4===1||id%4===2?-1:1)*(.54+id*.017)});
+    else shade(x,z,.73,1.5);
   }
-  const cards=stands.map(sheet=>sheet.build(kit,light,1400));
   function stand(sprite:string,x:number,y:number,wide=1,deep=1){
     for(let j=0;j<deep;j++)for(let i=0;i<wide;i++)taken.add(x+i+(y+j)*100);
-    const id=standOf.get(sprite);
-    if(id===undefined)return;
-    const {w,h}=stands[id>>4].size(id&15);
-    const u=x+wide/2,v=y+deep/2,W=w/22.6,H=h/19.6;
-    if(!w||!clear(u,v,Math.min(W,3),H))return;
+    const u=x+wide/2,v=y+deep/2;
+    const info=stands.get(sprite);
+    if(!info)return;
+    const [id,W,H]=info;
+    if(!clear(u,v,Math.min(W,3),H))return;
     cards[id>>4].place(id&15,u,.05+height(u,v),v,W,H);
     shade(u,v,W,H);
     if(kit.night&&LIT.test(sprite)){lit.at.push(u,height(u,v)+H*.8,v);lit.radius.push(.7);}
@@ -189,20 +263,28 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   // 탈것이 선 자리와 그 둘레 한 칸 반에는 손님이 서지 않는다.
   for(const {x,z,w,d} of Object.values(FAIR_LOTS))for(let v=Math.floor(z-d/2-1.5);v<z+d/2+1.5;v++)for(let u=Math.floor(x-w/2-1.5);u<x+w/2+1.5;u++)taken.add(u+v*100);
   // 손님: 성으로 가는 길을 걷는 사람과, 바닥이 깔린 빈 칸에 선 사람
-  for(let i=0;i<32;i++)place(4+i%3,47.5+rand()*5,Math.floor(i/3)*3+rand()*1.8,1.66,.91,true);
+  for(let i=0;i<32;i++)guest(i*7%16,47.5+rand()*5,52+Math.floor(i/3)*3+rand()*1.8,true);
   for(let i=0,n=0;i<4000&&n<190;i++){
     const x=5+Math.floor(rand()*90),z=5+Math.floor(rand()*90),at=x+z*100;
     if(!floors[at]||floors[at]===6||taken.has(at)||cell(x,z)==='~'||keep(x,z))continue;
     taken.add(at);n++;
-    place(4+n%3,x+.5,z+.5,1.66,.91);
+    guest((n*11+x+z*3)%16,x+.5,z+.5);
+  }
+  if(kit.id==='fair-drop'){
+    // 높은 단의 산책로에 있는 사람들. 앉은 쪽마다 다른 행인이 지나간다.
+    for(const [i,x,z] of [[3,50.5,12.5],[8,52.5,14.5],[1,55.5,16.5],[12,59.5,16.5],[6,62.5,13.5]]){
+      const index=people.place(i,x,.04+height(x,z),z,.91,1.74);
+      promenade.push({index,x,z});
+    }
   }
   for(let i=0;i<640;i++){
     const a=i*tau/640,d=58+rand()*22,x=50+Math.cos(a)*d,z=50+Math.sin(a)*d;
     if(x>-1&&x<101&&z>-1&&z<101||z>95&&x>46&&x<54)continue;
-    place(i%4,x,z,4+rand()*6);
+    const h=4+rand()*6;
+    if(clear(x,z,h*.76,h))forest.place([1,10,4,11,9,0][i%6],x,.05,z,h*.76,h);
   }
   if(kit.night) scene.add(bulbs(lit.at,lit.radius));
-  if(kit.night) for(const sheet of [people,...cards]) sheet.cards.material.uniforms.shade={value:light.uniforms.shade.value.clone().setRGB(.12,.19,.38)};
+  if(kit.night) for(const sheet of cards) sheet.cards.material.uniforms.shade={value:light.uniforms.shade.value.clone().setRGB(.12,.19,.38)};
   // 땅의 단: 칸의 모서리마다 둘레 네 칸 가운데 가장 높은 단에 맞춰 올린다.
   const land=new PlaneGeometry(100,100,100,100),spots=land.getAttribute('position'),uv=land.getAttribute('uv');
   for(let j=0;j<=100;j++)for(let i=0;i<=100;i++){
@@ -212,22 +294,23 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   }
   const base=new Mesh(land,surface(floor));
   scene.add(base);
-  const ridge=new Mesh(new CylinderGeometry(142,142,112,96,1,true),surface(horizon(),false,true));
+  const sky=canvas(3072,384);
+  sky.imageSmoothingEnabled=true;
+  sky.drawImage(horizon().canvas,0,0,3072,384);
+  const ridge=new Mesh(new CylinderGeometry(142,142,112,96,1,true),surface(sky,false,true));
   ridge.position.set(46,22,46);
   scene.add(ridge);
-  const walls=images.map(image=>{
-    const sheet=canvas(image.width,image.height);
-    sheet.drawImage(image,0,0);
-    const mat=surface(sheet);
-    mat.uniforms.shade={value:light.uniforms.shade.value.clone().multiplyScalar(kit.night?1.36:1.13)};
-    return mat;
-  });
+  const faces=images[4],sheet=canvas(faces.width,faces.height);
+  sheet.drawImage(faces,0,0);
+  const walls=surface(sheet);
+  walls.uniforms.shade={value:light.uniforms.shade.value.clone().multiplyScalar(kit.night?1.36:1.13)};
   function panel(id:number,cell:number,w:number,h:number,parent:Object3D=scene){
-    const plane=new PlaneGeometry(w,h),uv=plane.getAttribute('uv'),rows=id===1?3:2;
+    const idx=id===0?cell:id===1?3+cell:cell===3?11:9+cell;
+    const plane=new PlaneGeometry(w,h),uv=plane.getAttribute('uv');
     for(let i=0;i<4;i++){
-      uv.setXY(i,(cell%2+.012+uv.getX(i)*.976)/2,1-((cell>>1)+.012+(1-uv.getY(i))*.976)/rows);
+      uv.setXY(i,(idx%4+.012+uv.getX(i)*.976)/4,1-((idx>>2)+.012+(1-uv.getY(i))*.976)/3);
     }
-    const f=new Mesh(plane,walls[id]);
+    const f=new Mesh(plane,walls);
     parent.add(f);
     return f;
   }
@@ -239,9 +322,14 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   return { panel,front,
     update(t:number){
       const matrices=people.cards.instanceMatrix;
-      for(const {index,z} of walkers) matrices.array[index*16+14]=52+(z+t*.7)%32;
+      for(const {index,z,speed} of walkers)matrices.array[index*16+14]=52+((z-52+t*speed)%32+32)%32;
+      for(const {index,x,z} of promenade){
+        const u=x+1.03*Math.sin(t*.51+index);
+        matrices.array[index*16+12]=u;
+        matrices.array[index*16+13]=.04+height(u,z);
+      }
       matrices.needsUpdate=true;
     },
-    dispose(){people.dispose();for(const sheet of cards)sheet.dispose();dispose();},
+    dispose(){for(const sheet of cards)sheet.dispose();dispose();},
   };
 }

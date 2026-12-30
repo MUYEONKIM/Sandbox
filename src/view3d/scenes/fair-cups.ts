@@ -1,22 +1,26 @@
-import { CircleGeometry, Group, TorusGeometry, Vector3, type ShaderMaterial } from 'three';
+import { CircleGeometry, Group, LatheGeometry, TorusGeometry, Vector2, Vector3, type ShaderMaterial } from 'three';
 import { red, teal, cream, gold, tau } from '../kit/model';
 import { chassis, onboard, platform } from './midway';
 import { loadParts, paintwork } from './paintwork';
 import type { Kit } from '../viewer';
-export const load=loadParts('cups','floors');
+export const load=loadParts('cups');
 export const view='ride';
 
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat,spin}=chassis(material);
   const art=paintwork(material,'cups');
-  const floor=paintwork(material,'floors');
+  const floor=paintwork(material,'cups','floors');
   platform(m,4.36);
   art.panel(back,5,0,.455,0,8.57,8.57,0,-Math.PI/2);
   m.post(teal,0,.74,0,1.24,.52);
   m.post(gold,0,.99,0,1.41,.09);
-  art.vessel(back,0,0,1.02,0,[[.39,0],[.62,.12],[.77,.38],[.81,.71],[.71,1.12],[.53,1.24],[.58,1.32]]);
+  // 테두리의 투명한 여백은 빼고 꽃무늬를 거울처럼 두 번 감아 이음매를 닫는다.
+  const pot=new LatheGeometry([[.39,0],[.62,.12],[.77,.38],[.81,.71],[.71,1.12],[.53,1.24],[.58,1.32]].map(([r,h])=>new Vector2(r,h)),48);
+  const uv=pot.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,.049+.902*Math.abs(uv.getX(i)*2-1),.015+.97*uv.getY(i));
+  art.piece(back,0,pot,0,1.02,0);
   m.post(red,0,2.46,0,1.15,.34,true);
-  m.ball(gold,0,2.66,0,.22);
+  m.add('orb',gold,new Vector3(0,2.66,0),.22,.22,.22);
   art.panel(back,4,0,1.89,.06,2.64,1.92);
   back.add(m.group());
   const cups:Group[]=[];
@@ -30,7 +34,13 @@ export function make(material:ShaderMaterial){
     art.panel(cup,3,0,.605,0,2.05,2.05,0,-Math.PI/2);
     art.vessel(cup,(i+1)%3,0,.67,0,[[.39,0],[.58,.13],[.73,.32],[.84,.57],[.86,.78],[.89,.82]]);
     art.vessel(cup,0,0,.67,0,[[.84,.82],[.79,.57],[.69,.32],[.49,.13],[.39,0]]);
-    art.piece(cup,0,new TorusGeometry(.27,.059,8,22),.88,1.17,0);
+    const handle=new TorusGeometry(.246,.046,12,24,Math.PI);
+    handle.rotateZ(-Math.PI/2);
+    const positions=handle.attributes.position;
+    for(let j=0;j<positions.count;j++){
+      positions.setX(j,positions.getX(j)+.348*positions.getY(j));
+    }
+    art.piece(cup,0,handle,.767,1.181,0);
     art.piece(cup,0,new TorusGeometry(.862,.033,8,32),0,1.49,0,0,Math.PI/2);
     art.panel(cup,7,0,1.42,.03,.48,.4);
     cup.position.set(2.88*Math.sin(a),0,2.88*Math.cos(a));

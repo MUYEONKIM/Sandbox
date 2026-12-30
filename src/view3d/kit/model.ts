@@ -117,12 +117,15 @@ export function paint(kit: Kit) {
 }
 
 export type Pattern = 'stone' | 'brick' | 'wood' | 'cloth' | 'snow';
-type Shape = 'box' | 'post' | 'roof' | 'ball' | 'sky';
+type Shape = 'box' | 'post' | 'roof' | 'ball' | 'sky' | 'tube' | 'orb';
 const shapes: Record<Shape, () => BufferGeometry> = {
   box: () => new BoxGeometry(),
   post: () => new CylinderGeometry(.5,.5,1,8),
   roof: () => new CylinderGeometry(.025,.5,1,8),
   ball: () => new IcosahedronGeometry(.5),
+  // 손에 닿는 손잡이와 장식만 곡면의 꼭짓점 법선을 촘촘하게 둔다.
+  tube: () => new CylinderGeometry(.5,.5,1,24),
+  orb: () => new IcosahedronGeometry(.5,2),
   sky: () => new BoxGeometry().scale(-1,1,1),
 };
 
