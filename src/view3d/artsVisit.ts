@@ -2,7 +2,7 @@
 import type { ArtsVisit } from './scenes/arts';
 import type { PlayWindow } from '../game/plays';
 
-type Id = 'theater' | 'gallery' | 'piano' | 'city-scope';
+type Id = 'theater' | 'gallery' | 'piano' | 'city-scope' | 'roof-scope';
 export function visit(
   root: HTMLElement,
   id: Id,

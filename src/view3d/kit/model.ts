@@ -47,7 +47,7 @@ export function paint(kit: Kit) {
   const pattern=new CanvasTexture(patterns);
   pattern.magFilter=NearestFilter;
   const uniforms = { fog:{value:1}, pattern:{value:pattern}, sky: rgb(sky), haze: rgb(haze), sun: rgb(sun), shade: rgb(shade) };
-  const scale=kit.id.startsWith('fair-')?`
+  const scale=/^(fair|roof)-/.test(kit.id)?`
         vec3 span=vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz));
         vec2 size=abs(normal.y)>.94 ? span.xz :
           vec2(abs(normal.x)>.94 ? span.z : span.x,span.y);

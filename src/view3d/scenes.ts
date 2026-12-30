@@ -21,6 +21,7 @@ export interface SceneModule {
 
 export const scenes = {
   'city-scope': () => import('./scenes/city-scope'),
+  'roof-scope': () => import('./scenes/roof-scope'),
   'cable-car': () => import('./scenes/cable-car'),
   'river-boat': () => import('./scenes/river-boat'),
   'park-swan': () => import('./scenes/park-swan'),
@@ -35,6 +36,7 @@ export const scenes = {
   'fair-drop': () => import('./scenes/fair-drop'),
   'fair-swan': () => import('./scenes/fair-swan'),
   'fair-carousel': () => import('./scenes/fair-carousel'),
+  'roof-carousel': () => import('./scenes/roof-carousel'),
   'fair-flume': () => import('./scenes/fair-flume'),
   'fair-bump': () => import('./scenes/fair-bump'),
   'fair-train': () => import('./scenes/fair-train'),

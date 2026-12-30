@@ -28,10 +28,13 @@ export function chassis(material:ShaderMaterial) {
   return {model,back,front,moving,seat,spin};
 }
 
-export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:number)=>Machine) {
-  const [x,z,,,seconds]=lots[id];
+type Surroundings=(kit:Kit,material:ShaderMaterial)=>{update(t:number):void;dispose():void};
+/** around을 주면 놀이공원이 아닌 곳에 선 기구다. 기구가 그 장면의 (0, 0)에 선다. */
+export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:number)=>Machine, around?:Surroundings) {
+  const [px,pz,,,seconds]=lots[id];
+  const x=around?0:px,z=around?0:pz;
   const material=paint(kit);
-  const surroundings=park(kit,material);
+  const surroundings=(around??park)(kit,material);
   const ride=make(material,kit.seat);
   const {back,front,moving,seat}=ride;
   const origin=new Group();
