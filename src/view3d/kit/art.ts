@@ -11,7 +11,7 @@ export function canvas(w:number,h:number) {
   return ctx;
 }
 
-export function horizon() {
+export function horizon(paintHills?: (ctx: CanvasRenderingContext2D) => void) {
   const ctx=canvas(4096,512),rand=seed(416);
   for(let i=0;i<60;i++){
     const x=rand()*4096,y=rand()*252+28;
@@ -20,6 +20,10 @@ export function horizon() {
       ctx.fillStyle='rgba(255,247,224,.24)';
       ctx.beginPath();ctx.ellipse(x+dx,y+rand()*14,15+rand()*42,(1-Math.abs(dx)/112)*rand()*33,0,0,tau);ctx.fill();
     }
+  }
+  if (paintHills) {
+    paintHills(ctx);
+    return ctx;
   }
   for(let layer=0;layer<3;layer++){
     let noise=0;
@@ -92,9 +96,8 @@ export function atlas(paths: readonly string[]) {
     return image;
   });
   const load=async()=>{ await Promise.all(images.map(img=>img.decode().catch(()=>{}))); };
-  function build(kit:Kit,light:ShaderMaterial,capacity:number) {
+  function build(kit:Kit,light:ShaderMaterial,capacity:number,sheet=canvas(512,512)) {
     const sheets=surfaces(kit,light);
-    const sheet=canvas(512,512);
     images.forEach((image,i)=>{
       if(!image.naturalWidth)return;
       const w=paths[i].startsWith('npc/')?image.width/5:image.width;
