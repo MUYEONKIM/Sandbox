@@ -903,3 +903,59 @@
 #hud .view3d.wheel button:disabled {
   filter: brightness(.7);
 }
+
+/* The full stage takes touches, including two simultaneous thumbs. */
+.view3d.concert > button { z-index: 2; }
+.view3d.concert .beat-stage {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  aspect-ratio: auto;
+  border: none;
+  box-shadow: none;
+  background: none;
+  pointer-events: auto;
+}
+.view3d.concert .beat-canvas { display: none; }
+.view3d.concert .beat-pick,
+.view3d.concert .beat-result {
+  inset: 10% 0 1%;
+  margin: auto;
+  width: min(354px, 93%);
+  height: fit-content;
+  max-height: 85%;
+  padding: 12px;
+  overflow: auto;
+  justify-content: safe center;
+}
+.view3d.concert .beat-result { border-block: 3px solid var(--tint); }
+#hud .view3d.concert button.beat-card {
+  color: #fff3dc;
+  background: #21132d;
+  border: 2px solid var(--tint);
+  border-image: none;
+  padding: 12px 16px;
+}
+#hud .view3d.concert button.beat-card:hover { background: #392848; }
+.view3d.concert .beat-card-name { font: 400 24px/1.15 var(--font-head); }
+.view3d.concert .beat-top {
+  inset: max(env(safe-area-inset-top), 10px) 3% auto;
+  line-height: 56px;
+  color: #fff6cd;
+}
+.view3d.concert .beat-judge,
+.view3d.concert .beat-combo {
+  top: 20%;
+  text-shadow: 2px 3px #130928, -2px -1px #130928;
+}
+.view3d.concert .beat-combo { top: 12%; }
+.view3d.concert .beat-pads {
+  margin: auto;
+  inset: 92% 0 auto;
+  width: var(--span);
+}
+@media (max-width: 460px) {
+  .view3d.concert .beat-top { top: 9%; line-height: 28px; }
+  .view3d.concert .beat-combo { top: 14%; }
+  .view3d.concert .beat-judge { top: 22%; }
+}

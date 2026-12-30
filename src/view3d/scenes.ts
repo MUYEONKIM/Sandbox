@@ -22,6 +22,7 @@ export interface SceneModule {
 }
 
 export const scenes = {
+  'beat-stage': () => import('./scenes/beat-stage'),
   wheel: () => import('./scenes/wheel'),
   tram: () => import('./scenes/tram'),
   lanterns: () => import('./scenes/lanterns'),

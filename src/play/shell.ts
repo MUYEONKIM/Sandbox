@@ -56,7 +56,7 @@ export function playShell(ctx: PlayContext, kind: string, title: string): Shell 
 }
 
 /** Keep the modal in charge of keys, Esc and map changes, including while the scene loads. */
-export function playView(ctx: PlayContext, shell: Shell, id: 'wheel', desk: object, flat: () => void) {
+export function playView(ctx: PlayContext, shell: Shell, id: 'wheel' | 'beat-stage', desk: object, flat: () => void) {
   if (!VIEW3D_ON) return flat();
   const backdrop = shell.modal.box.parentElement!;
   backdrop.hidden = true;
