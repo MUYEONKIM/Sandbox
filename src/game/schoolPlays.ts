@@ -447,13 +447,22 @@ export class SchoolPlays {
       me.face(run < 19 ? -1 : 1, 0);
       me.pose(Math.round(p.x - home.x), Math.round(p.y - home.y + 17 + bob), 0);
       cam.setFollowOffset(aside.x - (p.x - home.x), aside.y - (p.y - home.y));
-      const depth = depthOf(gx, gy) + 40;
-      water.setDepth(depth).clear();
-      // 가슴 아래를 덮는 물과 물결
-      water.fillStyle(0x4aa9cc, 1).fillEllipse(p.x, p.y + 11, 40, 22).fillRect(p.x - 17, p.y + 9, 34, 14);
+      water.setDepth((me.sprite?.depth ?? depthOf(gx, gy)) + 0.5).clear();
+      // 가슴 아래를 덮는 물과, 몸 앞으로 도는 물결 반쪽
+      const line = p.y + 1 + bob / 2;
+      water.fillStyle(0x46a5c9, 0.88).fillEllipse(p.x, line + 3, 30, 9).fillRect(p.x - 13, line + 3, 26, 22);
+      water.fillStyle(0x46a5c9, 0.5).fillEllipse(p.x, line + 25, 26, 8);
       const wave = 8 + ((past / 60) % 12);
-      water.lineStyle(1, 0xd8f3f8, 0.9).strokeEllipse(p.x, p.y + 3, 26 + wave, 8 + wave / 3);
-      water.lineStyle(1, 0xffffff, 0.5).strokeEllipse(p.x, p.y + 3, 38 + wave, 13 + wave / 3);
+      const ring = (rx: number, ry: number, color: number, alpha: number) => {
+        water.lineStyle(1, color, alpha).beginPath();
+        for (let k = 0; k <= 16; k++) {
+          const a = (k / 16) * Math.PI;
+          water[k ? 'lineTo' : 'moveTo'](p.x + Math.cos(a) * rx, line + Math.sin(a) * ry);
+        }
+        water.strokePath();
+      };
+      ring(13 + wave / 2, 5 + wave / 6, 0xd8f3f8, 0.9);
+      ring(19 + wave / 2, 8 + wave / 6, 0xffffff, 0.5);
       const beat = Math.floor(past / 620);
       if (beat !== stroke) {
         stroke = beat;
