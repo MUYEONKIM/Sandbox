@@ -1502,18 +1502,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private async meetGuest(guest: Guest) {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || this.meetingGuest || anyModalOpen()) return;
-    if (guest.state === 'home') {
-      await this.affinity.load().catch(() => undefined);
-      const line = this.npcs.dialogLine(guest.id, this.affinity.pointsOf(guest.id), false, this.serverNow());
-      this.openTalkWith({ id: guest.id, name: guest.name }, [line], { together: true, intro: true });
-      return;
-    }
     const world = this.world;
     this.meetingGuest = true;
     this.stopWork();
     this.clearRoute();
     this.keys.releaseDirections();
     try {
+      if (guest.state === 'home') {
+        await Promise.all([this.affinity.load().catch(() => undefined), loadNpcContent([guest.id]), heartBook.load()]);
+        if (this.world !== world || this.npcTalk || anyModalOpen()) return;
+        const line = this.npcs.dialogLine(guest.id, this.affinity.pointsOf(guest.id), false, this.serverNow());
+        this.openTalkWith({ id: guest.id, name: guest.name }, [line], { together: true, intro: true });
+        return;
+      }
       const [scene] = await Promise.all([heartBook.ready(guest.id), storyPortrait(guest.id)?.load]);
       if (!scene || this.world !== world || this.npcTalk || anyModalOpen()) return;
       const picks = await new Promise<Record<string, string> | null>((closed) => {
