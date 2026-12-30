@@ -78,17 +78,17 @@ export function build(kit: Kit) {
   all.fog.value.set(3, 8);
   all.reach.value = 0.5;
   all.fire.value.set(0, 1.05, FRONT + 0.2);
-  scene.add(around(kit, all, back, { eye: EYE, span: 2.3, level: 0.86, far: 8, dim: 0.5 }));
+  scene.add(around(all, back, { eye: EYE, span: 2.3, level: 0.86, far: 8, dim: 0.5 }));
   const floor = new Heap();
   const size = 6;
   const stone = [0, 1, 2].map((j) => 0.62 + (tone[j] / most) * 0.5) as [number, number, number];
   floor.quad([new V(-size, 0, size), new V(size, 0, size), new V(size, 0, -size), new V(-size, 0, -size)], [0.18, 0, 0.18 + size * 1.1, size * 1.1], [...stone, 0]);
-  const land = floor.mesh(lit(kit, all, tiled('flags'), { edge: [3.6, 5.4] }));
+  const land = floor.mesh(lit(all, tiled('flags'), { edge: [3.6, 5.4] }));
   land.renderOrder = -1;
   scene.add(land);
 
   // ── 방의 돌과 덩굴 ──
-  const paper = lit(kit, all, texture(pic('chest')));
+  const paper = lit(all, texture(pic('chest')));
   const c = (n: Parameters<typeof part<'chest'>>[1]) => part('chest', n);
   const room = new Heap();
   const put = (n: Parameters<typeof part<'chest'>>[1], x: number, z: number, h: number, { yaw = 0, y = 0, flip = false, dim = 0.85 } = {}) => {
@@ -113,7 +113,7 @@ export function build(kit: Kit) {
   scene.add(coins.mesh(paper));
 
   // ── 상자 ──
-  const skin = lit(kit, all, texture(pic('chest')));
+  const skin = lit(all, texture(pic('chest')));
   const wood = [tint[0], tint[1], tint[2], 0] as const;
   const chest = new Group();
   chest.position.set(0, 0, FRONT);
@@ -188,12 +188,12 @@ export function build(kit: Kit) {
   pool.rotation.x = -Math.PI / 2;
   pool.position.set(0, 0.02, FRONT + 0.65);
   scene.add(lock, gleam, pool, ...rays);
-  const dust = new Motes(kit, 120, 0xffd377, { drag: 0.7, sway: 0.7 });
+  const dust = new Motes(120, 0xffd377, { drag: 0.7, sway: 0.7 });
   scene.add(dust.points);
 
   // ── 떠오르는 것 ──
   const prize = new Group();
-  const bag = lit(kit, all, texture(pic('gear')));
+  const bag = lit(all, texture(pic('gear')));
   const gear = figure(bag, [0, 0, 1, 1], 0.62, 0.62, [1, 1, 1, 0.8]);
   gear.position.y = -0.31;
   const crown = blur(1.5, 1.5, 0xffc55e, 0.65);

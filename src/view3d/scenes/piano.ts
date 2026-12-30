@@ -1,6 +1,6 @@
 import {
   BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, NearestFilter, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, Vector2, Vector3,
+  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
 import type { Kit } from '../viewer';
 import { daylight } from '../index';
@@ -127,7 +127,6 @@ function scoreInk() {
     c.ellipse(5.5, 17, 5.5, 4, -0.4, 0, 2 * Math.PI);
     c.fill();
   }));
-  map.magFilter = NearestFilter;
   const material = new MeshBasicMaterial({ map, alphaTest: 0.35 });
   material.addEventListener('dispose', () => map.dispose());
   const capacity = 24;
@@ -212,7 +211,6 @@ export function build(kit: Kit) {
       map = new Texture(image);
       map.needsUpdate = true;
       map.colorSpace = SRGBColorSpace;
-      map.magFilter = NearestFilter;
       views.set(sky, map);
     }
     return map;

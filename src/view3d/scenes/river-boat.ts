@@ -52,7 +52,7 @@ export function build(kit: Kit) {
       float reflection=mix(nearGlow,.39*farGlow,farBank)*(1.-smoothstep(8.,19.,travel/max(d,.2)));
       water+=vec3(.98,.58,.23)*reflection*(.14+.86*dusk)*(.45+fleck);
       water*=.57+.43*smoothstep(2.,5.,abs(p.z));
-      gl_FragColor=vec4(floor(water*45.)/45.,.79);
+      gl_FragColor=vec4((water),.79);
     }`,
     transparent: true, depthWrite: false,
   }));

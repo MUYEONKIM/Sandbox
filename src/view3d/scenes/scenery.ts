@@ -106,7 +106,7 @@ export async function load(){
 
 export function scenery(kit:Kit,light:ShaderMaterial) {
   const {scene}=kit;
-  const {surface,dispose}=surfaces(kit,light);
+  const {surface,dispose}=surfaces(light);
   const rand=seed(451);
   const floor=ground(kit.night);
   const people=pictures.build(kit,light,2240);

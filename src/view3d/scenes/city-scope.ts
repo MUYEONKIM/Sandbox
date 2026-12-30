@@ -87,6 +87,7 @@ function quadrant(kit: Kit, i: number, random: () => number, lit: number[]) {
 function display(kit: Kit) {
   const canvas = draw(480, 230, () => {}), ctx = canvas.getContext('2d')!;
   const sparks = panel(canvas, 33, 15.8);
+  sparks.material.alphaToCoverage = false;
   sparks.material.alphaTest = 0;
   sparks.material.transparent = true;
   sparks.material.depthWrite = false;

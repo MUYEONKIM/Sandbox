@@ -1,5 +1,6 @@
-import { CanvasTexture, DoubleSide, InstancedMesh, Matrix4, NearestFilter, PlaneGeometry, ShaderMaterial, type Texture } from 'three';
+import { CanvasTexture, DoubleSide, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, type Texture } from 'three';
 import type { Kit } from '../viewer';
+import { CUT, cutout } from './clear';
 import { seed, tau } from './model';
 
 export function canvas(w:number,h:number) {
@@ -7,7 +8,7 @@ export function canvas(w:number,h:number) {
   sheet.width=w;
   sheet.height=h;
   const ctx=sheet.getContext('2d')!;
-  ctx.imageSmoothingEnabled=false;
+  ctx.imageSmoothingQuality='high';
   return ctx;
 }
 
@@ -45,15 +46,14 @@ export function horizon(paintHills?: (ctx: CanvasRenderingContext2D) => void) {
   return ctx;
 }
 
-export function surfaces(kit:Kit,light:ShaderMaterial) {
+export function surfaces(light:ShaderMaterial) {
   const maps: Texture[]=[];
   function surface(ctx:CanvasRenderingContext2D,billboard=false,far=false){
-    const map=new CanvasTexture(ctx.canvas);
+    const map=cutout(new CanvasTexture(ctx.canvas));
     maps.push(map);
-    map.magFilter=NearestFilter;
     return new ShaderMaterial({
       uniforms:{ ...light.uniforms, map:{value:map}},
-      side:DoubleSide,transparent:far,depthWrite:!far,
+      side:DoubleSide,transparent:far,depthWrite:!far,alphaToCoverage:!far,
       vertexShader:`
         varying vec2 v;varying float distanceToEye;
         void main(){
@@ -72,16 +72,16 @@ export function surfaces(kit:Kit,light:ShaderMaterial) {
           distanceToEye=length(cameraPosition-p.xyz);
           gl_Position=projectionMatrix*viewMatrix*p;
         }`,
-      fragmentShader:`
+      fragmentShader:`${CUT}
         uniform sampler2D map;uniform vec3 shade,sun,haze;
         varying vec2 v;varying float distanceToEye;
         void main(){
-          vec4 t=texture2D(map,v);
-          if(t.a<${far?'.02':'.46'})discard;
+          vec4 t=cut(map,v);
+          float a=${far?'t.a':'edgeOf(t.a,.46)'};
+          if(a<=.01)discard;
           vec3 c=t.rgb*(shade*.88+sun*.39)*${billboard?'(.76+.24*fract(v.y*4.))':'1.'};
           c=mix(c,haze,${far?'.36':'smoothstep(4.,151.,distanceToEye)*.81'});
-          ${kit.dots?'c=floor(c*24.+.5)/24.;':''}
-          gl_FragColor=vec4(c,t.a);
+          gl_FragColor=vec4(c,a);
         }`,
     });
   }
@@ -96,12 +96,12 @@ export function atlas(paths: readonly string[]) {
     return image;
   });
   const load=async()=>{ await Promise.all(images.map(img=>img.decode().catch(()=>{}))); };
-  function build(kit:Kit,light:ShaderMaterial,capacity:number,sheet=canvas(512,512)) {
-    const sheets=surfaces(kit,light);
+  function build(kit:Kit,light:ShaderMaterial,capacity:number,sheet=canvas(1024,1024)) {
+    const sheets=surfaces(light), cell=sheet.canvas.width/4;
     images.forEach((image,i)=>{
       if(!image.naturalWidth)return;
       const w=paths[i].startsWith('npc/')?image.width/5:image.width;
-      sheet.drawImage(image,0,0,w,image.height,(i%4)*128,(i>>2)*128,128,128);
+      sheet.drawImage(image,0,0,w,image.height,(i%4)*cell,(i>>2)*cell,cell,cell);
     });
     const sprite=sheets.surface(sheet,true);
     const cards=new InstancedMesh(new PlaneGeometry(),sprite,capacity);

@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Points, ShaderMaterial, Vector3, type Group } from 'three';
+import { tall } from '../kit/clear';
 
 /** 전구의 빛무리. sides는 보는 쪽에서 오른쪽으로 비킨 거리 */
 export function bulbs(locations:number[], radii:number[], sides:number[]=radii.map(()=>0), chase=false) {
@@ -7,14 +8,14 @@ export function bulbs(locations:number[], radii:number[], sides:number[]=radii.m
   geo.setAttribute('radius',new Float32BufferAttribute(radii,1));
   geo.setAttribute('side',new Float32BufferAttribute(sides,1));
   const light=new ShaderMaterial({
-    uniforms:{time:{value:0}},transparent:true,depthWrite:false,blending:AdditiveBlending,
+    uniforms:{time:{value:0},tall},transparent:true,depthWrite:false,blending:AdditiveBlending,
     vertexShader:`
-      attribute float radius;attribute float side;varying vec3 color;uniform float time;
+      attribute float radius;attribute float side;varying vec3 color;uniform float time,tall;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         float w=sin(float(gl_VertexID)*1.3+time*4.);
         color=${chase?'mix(vec3(1.,.21,.07),vec3(.42,.77,1.),smoothstep(-.4,.6,w))*(.55+.45*w)':'vec3(1.,.55,.12)'};
-        gl_PointSize=clamp(radius*755./max(1.,-p.z),5.,${chase?'36.':'120.'});
+        gl_PointSize=clamp(radius*tall*2./max(1.,-p.z),tall*.012,tall*${chase?'.095':'.32'});
         p.x+=side;
         p.z+=radius*.5;
         gl_Position=projectionMatrix*p;

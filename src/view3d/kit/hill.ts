@@ -1,13 +1,14 @@
 import {
   AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group,
   InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh,
-  MirroredRepeatWrapping, RepeatWrapping, NearestFilter, NormalBlending, PlaneGeometry, Points, Quaternion, Raycaster, ShaderMaterial,
+  MirroredRepeatWrapping, RepeatWrapping, NormalBlending, PlaneGeometry, Points, Quaternion, Raycaster, ShaderMaterial,
   SphereGeometry, Vector2, Vector3 as V, type IUniform, type Object3D, type Texture,
 } from 'three';
 import type { Kit } from '../viewer';
 import type { DayPhase } from '../../game/daylight';
 import type { pictures } from '../scenes/arts';
 import { sound } from '../../sound/engine';
+import { CUT, cutout, tall } from './clear';
 import { seed } from './model';
 
 /** 뒷산의 전경이 함께 쓰는 것: 먼 겹(dome), 오려 낸 그림(card), 모형(Solid), 떠다니는 것(motes), 손(grab), 소리 */
@@ -33,7 +34,7 @@ const common = `
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
   vec3 grade(vec3 c){return mix(vec3(dot(c,vec3(.3,.59,.11))),c,sat)*tone;}
-  float dither(){vec2 p=mod(floor(gl_FragCoord.xy),2.);return (p.x*2.+p.y*3.-4.*p.x*p.y)*.25+.125;}`;
+  float dither(){return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));}${CUT}`;
 export const glsl = common;
 
 export interface Skin {
@@ -73,8 +74,8 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
   function texture(name: string) {
     let map = textures.get(name);
     if (!map) {
-      map = new CanvasTexture(art.image(name) as unknown as HTMLCanvasElement);
-      map.magFilter = NearestFilter;
+      map = cutout(new CanvasTexture(art.image(name) as unknown as HTMLCanvasElement));
+      map.anisotropy = 8;
       // 스스로 이어지는 바닥 그림은 뒤집지 않고 되풀이한다
       map.wrapS = map.wrapT = name === 'grass' || name === 'moss' || name === 'tree-bark' ? RepeatWrapping : MirroredRepeatWrapping;
       textures.set(name, map);
@@ -90,7 +91,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     const image = art.image(name);
     (uniforms.px.value as Vector2).set(1.5 / image.width, 1.5 / image.height);
     return new ShaderMaterial({
-      uniforms, side: DoubleSide, transparent: blend, depthWrite: !blend,
+      uniforms, side: DoubleSide, transparent: blend, depthWrite: !blend, alphaToCoverage: !blend,
       defines: { ...(blend && { BLEND: 1 }), ...(flat && { FLAT: 1 }), ...(outside && { OUTSIDE: 1 }), ...(crowd && { CROWD: 1 }) },
       vertexShader: `
         attribute vec3 paint;
@@ -123,16 +124,17 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
         uniform float reach,thick,fall,lit,glow,ember,rim,alpha;
         varying vec2 v;varying vec3 c,n,w;
         void main(){
-          vec4 t=texture2D(map,v);
+          vec4 t=cut(map,v);
           float edge=0.;
           if(rim>0.){
             float a=min(min(texture2D(map,v+vec2(px.x,0.)).a,texture2D(map,v-vec2(px.x,0.)).a),min(texture2D(map,v+vec2(0.,px.y)).a,texture2D(map,v-vec2(0.,px.y)).a));
             edge=(1.-a)*rim;
           }
+          float seen=edgeOf(t.a,.5);
           #ifdef BLEND
-            if(t.a<.5)discard;
+            if(seen<=0.)discard;
           #else
-            if(t.a<.5||alpha<dither())discard;
+            if(seen<=0.||alpha<dither())discard;
           #endif
           vec3 k=t.rgb*c*tint;
           vec3 eye=w-cameraPosition;float d=length(eye);
@@ -141,8 +143,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
             vec3 l=lampAt-w;float r=length(l);l/=r;
             float s=max(0.,dot(m,sunDir)),a=max(0.,dot(m,l)*.75+.25)/(1.+r*r*fall);
             if(spokes.x>0.)a*=.62+.38*smoothstep(-.25,.3,cos(spokes.x*(atan(w.x-lampAt.x,w.z-lampAt.z)-spokes.y)));
-            float e=.5+(dither()-.5)*.35;
-            k*=amb+sun*floor(s*12.+e)/12.+lamp*floor(a*36.+e)/36.;
+            k*=amb+sun*s+lamp*a;
           #endif
           k*=lit;
           #ifdef OUTSIDE
@@ -153,9 +154,9 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
           k=mix(k,t.rgb,fire*ember);
           k+=t.rgb*c*glow+vec3(1.,.83,.46)*edge;
           #ifdef BLEND
-            gl_FragColor=vec4(k,alpha);
+            gl_FragColor=vec4(k,alpha*seen);
           #else
-            gl_FragColor=vec4(k,1.);
+            gl_FragColor=vec4(k,seen);
           #endif
         }`,
     });
@@ -167,20 +168,20 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     const uniforms: Uniforms = {
       time: u.time, tone: u.tone, sat: u.sat, haze: u.haze, map: { value: texture(name) }, next: { value: texture(other ?? name) }, mixed: { value: 0 },
       span: { value: new Vector2(1 / arc, image.width / image.height / arc) }, lift: { value: lift }, turn: { value: 0 },
-      stars: { value: night }, storm: { value: 0 }, veil: { value: 0 }, plain: { value: 0 },
+      blur: { value: Math.max(0, Math.log2(image.width / 1152)) }, stars: { value: night }, storm: { value: 0 }, veil: { value: 0 }, plain: { value: 0 },
     };
     const mesh = new Mesh(new SphereGeometry(200, 24, 16), new ShaderMaterial({
       uniforms, side: DoubleSide, depthTest: false, depthWrite: false,
       vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
       fragmentShader: `${common}
-        uniform sampler2D map,next;uniform vec2 span;uniform vec3 haze;uniform float lift,turn,stars,storm,veil,mixed,plain;
+        uniform sampler2D map,next;uniform vec2 span;uniform vec3 haze;uniform float lift,turn,stars,storm,veil,mixed,plain,blur;
         varying vec3 ray;
         vec3 look(sampler2D m,vec2 p){
           vec3 c=texture2D(m,vec2(p.x,clamp(p.y,.004,.996))).rgb;
           // 그림보다 높은 데는 세로줄이 서지 않게 넓게 고른 하늘빛으로 옮아간다
-          vec3 high=mix(textureLod(m,vec2(p.x,.97),5.).rgb,textureLod(m,vec2(p.x,.93),8.).rgb,smoothstep(.95,1.12,p.y));
+          vec3 high=mix(textureLod(m,vec2(p.x,.97),5.+blur).rgb,textureLod(m,vec2(p.x,.93),8.+blur).rgb,smoothstep(.95,1.12,p.y));
           c=mix(c,high,smoothstep(.9,1.,p.y));
-          return mix(c,textureLod(m,vec2(p.x,.03),5.).rgb,smoothstep(.1,0.,p.y));
+          return mix(c,textureLod(m,vec2(p.x,.03),5.+blur).rgb,smoothstep(.1,0.,p.y));
         }
         void main(){
           vec3 r=normalize(ray);
@@ -324,7 +325,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     geo.setAttribute('spot', spot); geo.setAttribute('pose', pose); geo.setAttribute('lit', lit);
     const uniforms: Uniforms = { ...u, map: { value: texture(name) }, grid: { value: new Vector2(cols, rows) }, wide: { value: wide }, wag: { value: wag }, out_: { value: outside ? 1 : 0 }, glow: { value: 0 } };
     const mesh = new Mesh(geo, new ShaderMaterial({
-      uniforms, side: DoubleSide,
+      uniforms, side: DoubleSide, alphaToCoverage: true,
       vertexShader: `attribute vec4 spot,pose;attribute float lit;uniform vec2 grid;uniform float wide,wag,time;varying vec2 v;varying float k,d;
         void main(){
           vec2 p=vec2(position.x*wide,position.y)*spot.w;p.y+=wag*spot.w*sin(time*11.+spot.x*9.+position.x*4.)*(.5-position.x);
@@ -335,7 +336,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
           v=vec2((mod(pose.z,grid.x)+position.x+.5)/grid.x,1.-(floor(pose.z/grid.x)+.5-position.y)/grid.y);
         }`,
       fragmentShader: `${common}uniform sampler2D map;uniform vec3 haze;uniform float reach,thick,out_,glow;varying vec2 v;varying float k,d;
-        void main(){vec4 t=texture2D(map,v);if(t.a<.5)discard;vec3 c=t.rgb*k;if(out_>.5)c=mix(grade(c),haze,thick*(1.-exp(-d/reach)));gl_FragColor=vec4(c+t.rgb*glow,1.);}`,
+        void main(){vec4 t=cut(map,v);float seen=edgeOf(t.a,.5);if(seen<=0.)discard;vec3 c=t.rgb*k;if(out_>.5)c=mix(grade(c),haze,thick*(1.-exp(-d/reach)));gl_FragColor=vec4(c+t.rgb*glow,seen);}`,
     }));
     mesh.frustumCulled = false;
     kit.scene.add(mesh);
@@ -349,7 +350,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
       uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending,
       vertexShader: `uniform vec2 size;varying vec2 v;void main(){v=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*size;p.z+=min(.3,-p.z*.04);gl_Position=projectionMatrix*p;}`,
       fragmentShader: `uniform vec3 color;uniform float power;varying vec2 v;
-        void main(){float a=max(0.,1.-length(v));a=floor(a*a*9.+.5)/9.;gl_FragColor=vec4(color*a*power,a);}`,
+        void main(){float a=max(0.,1.-length(v));a*=a;gl_FragColor=vec4(color*a*power,a);}`,
     }));
     mesh.frustumCulled = false;
     mesh.position.copy(at);
@@ -365,7 +366,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
     const uniforms: Uniforms = {
       time: u.time, box: { value: box }, at: { value: o.at ?? new V() }, drift: { value: new V() }, sway: { value: o.sway ?? .3 },
-      size: { value: o.size ?? .03 }, tall: { value: 1 }, color: { value: rgb(o.color ?? 0xffffff) }, alpha: { value: o.alpha ?? .8 },
+      size: { value: o.size ?? .03 }, tall, color: { value: rgb(o.color ?? 0xffffff) }, alpha: { value: o.alpha ?? .8 },
       map: { value: o.name ? texture(o.name) : null },
     };
     const speed = o.speed ?? new V();
@@ -378,18 +379,18 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
           vec4 q=viewMatrix*vec4(p,1.);
           k=smoothstep(.15,.9,-q.z);spin=sin(time+position.x*50.)*.6;
           gl_Position=projectionMatrix*q;
-          gl_PointSize=clamp(size*(.6+.8*position.z)*projectionMatrix[1][1]*tall*.5/max(.1,-q.z),1.,90.);
+          gl_PointSize=clamp(size*(.6+.8*position.z)*projectionMatrix[1][1]*tall*.5/max(.1,-q.z),1.5,tall*.22);
         }`,
-      fragmentShader: `uniform vec3 color;uniform float alpha;uniform sampler2D map;varying float k;varying float spin;
+      fragmentShader: `${CUT}uniform vec3 color;uniform float alpha;uniform sampler2D map;varying float k;varying float spin;
         void main(){
           #ifdef PICTURE
             vec2 p=gl_PointCoord-.5;p=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*p*1.3+.5;
             if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)discard;
-            vec4 t=texture2D(map,vec2(p.x,1.-p.y));if(t.a<.4)discard;
-            gl_FragColor=vec4(t.rgb*color,alpha*k);
+            vec4 t=cut(map,vec2(p.x,1.-p.y));float seen=edgeOf(t.a,.4);if(seen<=0.)discard;
+            gl_FragColor=vec4(t.rgb*color,alpha*k*seen);
           #else
-            if(length(gl_PointCoord-.5)>.5)discard;
-            gl_FragColor=vec4(color,alpha*k);
+            float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
+            gl_FragColor=vec4(color,alpha*k*smoothstep(1.,.6,r));
           #endif
         }`,
     }));
@@ -397,7 +398,6 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     kit.scene.add(points);
     moving.push(dt => {
       (uniforms.drift.value as V).addScaledVector(speed, dt);
-      uniforms.tall.value = canvas.height;
       if (o.follow) (uniforms.at.value as V).copy(kit.camera.position);
     });
     return { points, uniforms, speed };

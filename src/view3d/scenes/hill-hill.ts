@@ -55,7 +55,7 @@ export function build(kit: Kit) {
     Object.assign(mat.uniforms, fur);
     mat.vertexShader = mat.vertexShader.replace('attribute vec3 paint;', 'attribute vec3 paint;uniform vec3 hand;uniform float press;uniform vec2 nap;varying float near;')
       .replace('vec4 q=modelMatrix*vec4(p,1.);', 'vec2 o=p.xy-hand.xy;near=exp(-dot(o,o)*26.)*press;p-=normal*near*.055;p.xy+=nap*near*.06;vec4 q=modelMatrix*vec4(p,1.);');
-    mat.fragmentShader = mat.fragmentShader.replace('varying vec2 v;', 'varying vec2 v;varying float near;uniform vec2 nap;').replace('vec4 t=texture2D(map,v);', 'vec4 t=texture2D(map,v-nap*near*.012);').replace('k*=lit;', 'k*=lit*(1.-near*.1);');
+    mat.fragmentShader = mat.fragmentShader.replace('varying vec2 v;', 'varying vec2 v;varying float near;uniform vec2 nap;').replace('vec4 t=cut(map,v);', 'vec4 t=cut(map,v-nap*near*.012);').replace('k*=lit;', 'k*=lit*(1.-near*.1);');
   };
   soften(sheep);
   sheep.position.copy(home);

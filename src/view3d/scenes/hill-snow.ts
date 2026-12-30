@@ -126,14 +126,14 @@ export function build(kit: Kit) {
   spine.setAttribute('own', new Float32BufferAttribute(own, 4));
   const spineU = { time: u.time, tone: u.tone, sat: u.sat, haze: u.haze, map: { value: place.texture('snow-ridge') }, stir: { value: -1 } };
   const back = new Mesh(spine, new ShaderMaterial({
-    uniforms: spineU, side: DoubleSide,
+    uniforms: spineU, side: DoubleSide, alphaToCoverage: true,
     vertexShader: `attribute vec4 own;uniform float stir;varying vec2 v;
       void main(){v=uv;vec3 c=own.xyz;float k=stir*1.5-own.w,a=k>0.&&k<.62?pow(sin(k/.62*3.1416),2.):0.;
         c.y+=a*10.;c.x+=a*4.*sin(own.w*9.);
         gl_Position=projectionMatrix*viewMatrix*vec4(c+vec3(0.,position.y*(1.+a*.3),0.),1.);}`,
     fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 haze;varying vec2 v;
-      void main(){float x=abs(mod(v.x,2.)-1.);vec4 t=texture2D(map,vec2(.01+x*.98,.03+v.y*.95));
-        if(t.a<.5||v.y<.3*dither())discard;gl_FragColor=vec4(mix(grade(t.rgb),haze,.2+.5*(1.-v.y)*(1.-v.y)),1.);}`,
+      void main(){float x=abs(mod(v.x,2.)-1.);vec4 t=cut(map,vec2(.01+x*.98,.03+v.y*.95));
+        t.a=edgeOf(t.a,.5);if(t.a<=0.||v.y<.3*dither())discard;gl_FragColor=vec4(mix(grade(t.rgb),haze,.2+.5*(1.-v.y)*(1.-v.y)),t.a);}`,
   }));
   back.frustumCulled = false;
   scene.add(back);

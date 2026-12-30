@@ -17,7 +17,6 @@ export interface Options {
   phase?: DayPhase;
   onLeave(): void;
   cover?(on: boolean): void;
-  dots?: boolean;
 }
 
 export function daylight() {
@@ -32,7 +31,6 @@ export async function preloadView3D(id: Options['id'], extra?: unknown) {
 }
 
 export function openView3D(options: Options) {
-  options = { ...options, dots: !(import.meta.env.DEV && new URLSearchParams(location.search).has('clear')) };
   let open = true;
   let dispose: (() => void) | undefined;
   function close() {

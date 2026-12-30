@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CanvasTexture, NearestFilter, BufferGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry,
+  BoxGeometry, CanvasTexture, BufferGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry,
   InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3 as V, SRGBColorSpace,
 } from 'three';
 import type { Kit } from '../viewer';
@@ -21,9 +21,10 @@ export function paint(kit: Kit) {
   }[kit.phase || (kit.night ? 'evening' : 'morning')];
   const rgb = (c: number) => ({value: new Color().setHex(c,SRGBColorSpace).convertLinearToSRGB()});
   const patterns=document.createElement('canvas');
-  patterns.width=128;
-  patterns.height=640;
+  patterns.width=512;
+  patterns.height=2560;
   const ctx=patterns.getContext('2d')!;
+  ctx.scale(4,4);
   const rand=seed(823);
   for(let j=0;j<5;j++) {
     ctx.fillStyle='#666';ctx.fillRect(0,j*128,128,128);
@@ -45,7 +46,7 @@ export function paint(kit: Kit) {
     ctx.fillRect(rand()*128,512+rand()*128,2,2);
   }
   const pattern=new CanvasTexture(patterns);
-  pattern.magFilter=NearestFilter;
+  pattern.anisotropy=8;
   const uniforms = { fog:{value:1}, pattern:{value:pattern}, sky: rgb(sky), haze: rgb(haze), sun: rgb(sun), shade: rgb(shade) };
   const scale=kit.id.startsWith('fair-')?`
         vec3 span=vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz));
@@ -53,18 +54,16 @@ export function paint(kit: Kit) {
           vec2(abs(normal.x)>.94 ? span.z : span.x,span.y);
         tile.xy*=max(vec2(.24),size*.25);
       `:'';
-  const finish = kit.dots ? 'c=floor(c*24.+.5)/24.;' : '';
   const material=new ShaderMaterial({
     uniforms,
     vertexShader: `
       uniform vec3 sun, shade;
-      varying vec3 tint, v, local;varying vec3 tile;
+      varying vec3 tint, v;varying vec3 tile;
       void main(){
         mat4 m=modelMatrix*instanceMatrix;
         vec3 p=(m*vec4(position,1.)).xyz;
         vec3 n=normalize(mat3(m)*normal);
         v=p-cameraPosition;
-        local=position;
         float kind=instanceColor.g>instanceColor.r*1.65 ? 1. :
           instanceColor.r>.89 && instanceColor.g>.75 ? 0. : 2.;
         vec3 albedo=instanceColor;
@@ -82,7 +81,7 @@ export function paint(kit: Kit) {
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
-      varying vec3 tint,v,local;varying vec3 tile;
+      varying vec3 tint,v;varying vec3 tile;
       uniform vec3 sky,haze,sun;uniform sampler2D pattern;uniform float fog;
       void main(){
         float d=length(v);
@@ -94,13 +93,11 @@ export function paint(kit: Kit) {
           if(sun.g<.65 && sun.r>.98)c=mix(c,vec3(.34,.23,.51),.67*clamp(.5-ray.x*.65+ray.z*.4,0.,1.));
           c+=sun*(.38*pow(h,22.)+.9*smoothstep(.998,.999,h));
         } else {
-          vec3 uv=floor(local*vec3(57.,27.,59.));
-          float grain=fract(52.982*fract(dot(uv,vec3(.06711,.00584,.037))));
-          c*=1.+(grain-.5)*.075;
-          if(tile.z>=0.)c*=.38+.77*texture2D(pattern,vec2(fract(tile.x),(4.-tile.z+fract(tile.y)*.99)/5.)).rgb;
+          // 되풀이하는 이음매에서 흐린 겹이 뽑히지 않게 기울기를 따로 준다
+          vec2 a=dFdx(tile.xy)*vec2(1.,.2),b=dFdy(tile.xy)*vec2(1.,.2);
+          if(tile.z>=0.)c*=.38+.77*textureGrad(pattern,vec2(fract(tile.x),(4.-tile.z+.004+fract(tile.y)*.992)/5.),a,b).rgb;
           c=mix(c,haze,smoothstep(3.,165.,d)*.84*fog);
         }
-        ${finish}
         gl_FragColor=vec4(c,1.);
       }`,
   });
@@ -112,9 +109,9 @@ export type Pattern = 'stone' | 'brick' | 'wood' | 'cloth' | 'snow';
 type Shape = 'box' | 'post' | 'roof' | 'ball' | 'sky';
 const shapes: Record<Shape, () => BufferGeometry> = {
   box: () => new BoxGeometry(),
-  post: () => new CylinderGeometry(.5,.5,1,8),
-  roof: () => new CylinderGeometry(.025,.5,1,8),
-  ball: () => new IcosahedronGeometry(.5),
+  post: () => new CylinderGeometry(.5,.5,1,16),
+  roof: () => new CylinderGeometry(.025,.5,1,16),
+  ball: () => new IcosahedronGeometry(.5,2),
   sky: () => new BoxGeometry().scale(-1,1,1),
 };
 

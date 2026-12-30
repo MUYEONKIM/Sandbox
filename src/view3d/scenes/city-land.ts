@@ -17,7 +17,7 @@ export function outdoors(kit: Kit, scenery?: {
 }) {
   const { scene } = kit;
   const light = paint(kit), m = new Model(light);
-  const air = surfaces(kit, light);
+  const air = surfaces(light);
   const sky = new Mesh(new CylinderGeometry(149, 149, 126, 100, 1, true), air.surface(horizon(scenery?.paintHills), false, true));
   sky.position.y = 27;
   sky.renderOrder = -10; // Behind other transparent surfaces, especially water and haze.

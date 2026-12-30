@@ -113,6 +113,7 @@ export function build(kit: Kit) {
   function glow(x: number, y: number, z: number, w: number, d: number, lit = false) {
     const spot = panel(soft, w, d);
     spot.material.transparent = true;
+    spot.material.alphaToCoverage = false;
     spot.material.alphaTest = 0;
     spot.material.depthWrite = false;
     spot.material.color.setHex(lit ? 0xffedbf : 0x482232);
@@ -244,6 +245,7 @@ export function build(kit: Kit) {
     wash.material.color.setHex(0xffce79);
     wash.material.transparent = true;
     wash.material.depthWrite = false;
+    wash.material.alphaToCoverage = false;
     wash.material.alphaTest = 0;
     wash.material.opacity = 0.15;
     g.add(wash);
@@ -449,7 +451,6 @@ export function build(kit: Kit) {
       c.globalAlpha = Math.min(1, kick * 4);
       if (i === 0) {
         const x = 468 - kick * 184, y = 308 - Math.sin(t * Math.PI) * 91;
-        c.imageSmoothingEnabled = false;
         c.fillStyle = '#c8e7f7bf';
         for (let j = 0; j < 6; j++) {
           const lag = t - 0.045 * j;
@@ -515,7 +516,6 @@ export function build(kit: Kit) {
           if (y < 305) {
             const size = 13 + ((j * 7) % 17);
             c.save();
-            c.imageSmoothingEnabled = false;
             c.translate(x, y);
             c.rotate((j % 2 ? -1 : 1) * (t * 2.4 - 0.4));
             c.drawImage(shards[j % 2], -size / 2, -size / 2, size, size);

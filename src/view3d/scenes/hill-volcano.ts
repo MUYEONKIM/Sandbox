@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, Points, ShaderMaterial, Vector3 as V, type IUniform } from 'three';
+import { tall } from '../kit/clear';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
@@ -81,12 +82,12 @@ export function build(kit: Kit) {
   const spray = new BufferGeometry();
   spray.setAttribute('position', new Float32BufferAttribute(birth, 3));
   spray.setAttribute('shot', new Float32BufferAttribute(shot, 3));
-  const burst: Record<string, IUniform> = { age: { value: 99 }, tall: { value: 1 } };
+  const burst: Record<string, IUniform> = { age: { value: 99 }, tall };
   const fountain = new Points(spray, new ShaderMaterial({
     uniforms: burst, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: `attribute vec3 shot;uniform float age,tall;varying float k;
       void main(){float t=age-position.x;k=t<0.||t>3.?0.:1.-t/3.;vec4 q=modelViewMatrix*vec4(shot.x*t,shot.y*t-2.5*t*t,0.,1.);
-        gl_Position=projectionMatrix*q;gl_PointSize=k<=0.?0.:clamp((.42+.5*shot.z)*projectionMatrix[1][1]*tall*.5/-q.z,1.5,20.);}`,
+        gl_Position=projectionMatrix*q;gl_PointSize=k<=0.?0.:clamp((.42+.5*shot.z)*projectionMatrix[1][1]*tall*.5/-q.z,1.5,tall*.05);}`,
     fragmentShader: 'varying float k;void main(){if(k<=0.)discard;gl_FragColor=vec4(mix(vec3(1.,.2,.04),vec3(1.,.82,.4),k)*min(1.,k*2.),1.);}',
   }));
   fountain.position.copy(around(crater, 100, 1.65 + 8.2));
@@ -156,7 +157,7 @@ export function build(kit: Kit) {
       uniforms: { power, time: u.time, id: { value: i } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `${glsl}uniform float power,id;varying vec2 v;void main(){float d=1.-v.y,a=exp(-d*2.6)*smoothstep(0.,.05,v.x)*smoothstep(1.,.95,v.x)*(.55+.45*noise(vec2(v.x*7.+time*.12+id*4.,d*2.-time*.2)));
-        a=floor(a*power*9.+dither())/9.;gl_FragColor=vec4(vec3(1.,.42,.16)*a*.3,1.);}`,
+        a=(a*power);gl_FragColor=vec4(vec3(1.,.42,.16)*a*.3,1.);}`,
     }));
     m.geometry.translate(0, -2.1, 0);
     m.rotation.x = -1.12;

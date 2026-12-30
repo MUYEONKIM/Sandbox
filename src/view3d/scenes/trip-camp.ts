@@ -91,7 +91,7 @@ export function build(kit: Kit) {
   all.amb.value.setRGB(0.36 + (floor[0] / cool) * 0.16, 0.36 + (floor[1] / cool) * 0.16, 0.42 + (floor[2] / cool) * 0.2, '');
 
   // ── 뒤 그림과 땅 ──
-  scene.add(around(kit, all, canvas, { eye: EYE, span: SPAN, level: LEVEL / CROP }));
+  scene.add(around(all, canvas, { eye: EYE, span: SPAN, level: LEVEL / CROP }));
   const name = groundOf(trip.land);
   const base = mean(pic(name), 0, 0, 256, 256);
   const bright = 0.62;
@@ -99,13 +99,13 @@ export function build(kit: Kit) {
   const ground = new Heap();
   const size = 6;
   ground.quad([new V(-size, 0, size), new V(size, 0, size), new V(size, 0, -size), new V(-size, 0, -size)], [0, 0, size * 0.92, size * 0.92], [...tint, 0]);
-  const land = ground.mesh(lit(kit, all, tiled(name), { edge: [3.4, 5.2] }));
+  const land = ground.mesh(lit(all, tiled(name), { edge: [3.4, 5.2] }));
   land.renderOrder = -1;
   scene.add(land);
 
   // ── 불가 ──
   const sheet = texture(pic('camp'));
-  const paper = lit(kit, all, sheet);
+  const paper = lit(all, sheet);
   const wide = new Spread();
   const things = new Heap();
   const c = (n: Parameters<typeof part<'camp'>>[1]) => part('camp', n);
@@ -116,7 +116,7 @@ export function build(kit: Kit) {
   }
   things.card(c('embers').uv, 0, 0.02, FIRE.z + 0.24, 0.94, 0.47, 0, [1.1, 1, 0.95, 0.35]);
   scene.add(things.mesh(paper));
-  const bark = lit(kit, all, tiled('bark'));
+  const bark = lit(all, tiled('bark'));
   const wood = new Heap();
   const apex = new V(0, 1.86, FIRE.z);
   for (const [x, z] of [[-0.74, 0.34], [0.78, 0.3], [0.05, -0.72]]) {
@@ -183,7 +183,7 @@ export function build(kit: Kit) {
   scene.add(gear.mesh(paper));
 
   // ── 불꽃 ──
-  const flames = lit(kit, all, texture(pic('fire')), { plain: true });
+  const flames = lit(all, texture(pic('fire')), { plain: true });
   const blaze = [0, 1, 2, 3].map((i) => part('fire', `blaze${i}` as 'blaze0'));
   const big = figure(flames, blaze[0].uv, 1, 1, [1, 1, 1, 1]);
   const small = figure(flames, blaze[2].uv, 1, 1, [1, 0.94, 0.86, 1]);
@@ -204,14 +204,14 @@ export function build(kit: Kit) {
   potPic.position.y = -1.02;
   pot.add(potPic);
   scene.add(pot);
-  const sparks = new Motes(kit, 90, 0xffb347, { drag: 0.5, sway: 1.6 });
-  const steam = new Motes(kit, 36, 0xd9d4d6, { add: false, drag: 0.4, sway: 0.25, grow: 2.4 });
+  const sparks = new Motes(90, 0xffb347, { drag: 0.5, sway: 1.6 });
+  const steam = new Motes(36, 0xd9d4d6, { add: false, drag: 0.4, sway: 0.25, grow: 2.4 });
   scene.add(sparks.points, steam.points);
 
   // ── 만지는 것: 누를 수 있는 것은 천천히 밝아졌다 어두워진다 ──
   const glows: { material: ReturnType<typeof lit>; at: number }[] = [];
   const touch = (map: ReturnType<typeof texture>) => {
-    const material = lit(kit, all, map);
+    const material = lit(all, map);
     glows.push({ material, at: glows.length * 1.7 });
     return material;
   };
@@ -329,7 +329,7 @@ export function build(kit: Kit) {
       const make = (n: string) => {
         const image = pic(n);
         const w = (TALL * image.naturalWidth) / image.naturalHeight;
-        return figure(lit(kit, all, texture(image)), i ? [1, 0, 0, 1] : FULL, w, TALL);
+        return figure(lit(all, texture(image)), i ? [1, 0, 0, 1] : FULL, w, TALL);
       };
       const body = make(`trip/sit-${id}`);
       const glad = make(`smile-${id}`);

@@ -56,7 +56,7 @@ export function build(kit: Kit) {
     const power = { value: 0 }, m = new Mesh(new PlaneGeometry(.95, 3.4), new ShaderMaterial({
       uniforms: { power, time: u.time }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `${glsl}uniform float power;varying vec2 v;void main(){float a=smoothstep(0.,.3,v.x)*smoothstep(1.,.7,v.x)*v.y*(.6+.4*noise(vec2(v.x*6.,v.y*2.-time*.2)));a=floor(a*7.+dither())/7.;gl_FragColor=vec4(vec3(1.,.86,.55)*a*power,1.);}`,
+      fragmentShader: `${glsl}uniform float power;varying vec2 v;void main(){float a=smoothstep(0.,.3,v.x)*smoothstep(1.,.7,v.x)*v.y*(.6+.4*noise(vec2(v.x*6.,v.y*2.-time*.2)));gl_FragColor=vec4(vec3(1.,.86,.55)*a*power,1.);}`,
     }));
     m.geometry.translate(0, -1.7, 0);
     m.position.copy(around(h.a, wall * .95, h.y + .5));
