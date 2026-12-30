@@ -1,5 +1,5 @@
 import { loadParts, paintwork } from './paintwork';
-export const load=loadParts('wheel','floors');
+export const load=loadParts('wheel');
 export const view = 'ride';
 import { Group, Vector3 as V, type ShaderMaterial } from 'three';
 import type { Kit } from '../viewer';
@@ -10,20 +10,23 @@ export function build(kit:Kit) {
   const material=paint(kit);
   const animate=park(kit,material);
   const art=paintwork(material,'wheel');
-  const floor=paintwork(material,'floors');
+  const floor=paintwork(material,'wheel','floors');
   const m=new Model(material);
   for(const side of [-1,1]){
     m.post(cream,side*.83,0,-.8,.084,2.2);
-    m.box(gold,side*.83,-.38,0,.11,.075,1.7);
+    m.box(0x985226,side*.83,-.38,0,.11,.075,1.7,0,false,'wood');
+    m.box(gold,side*.776,-.377,0,.012,.019,1.7);
   }
-  m.box(0x673622,0,-.79,-.82,1.8,.67,.065,0,false,'wood');
-  m.box(gold,0,-.52,-.82,1.8,.04,.06);
+  m.box(0x673622,0,-.86,-.82,1.8,.59,.065,0,false,'wood');
+  m.box(gold,0,-.565,-.82,1.8,.025,.06);
   m.box(teal,0,.93,0,1.87,.14,1.88);
   m.box(red,0,-1.02,0,1.87,.14,1.88);
   const gondola=new Group();
+  gondola.renderOrder=-4;
   gondola.add(m.group(),kit.camera);
   art.panel(gondola,3,0,-.03,-.746,1.96,1.48);
   m.post(gold,0,.67,-.75,.018,.45);
+  art.panel(gondola,11,0,-.651,-.705,1.71,.482);
   art.panel(gondola,9,0,.345,-.719,.118,.195);
   floor.panel(gondola,1,0,-.94,0,1.855,1.855,0,-Math.PI/2);
   floor.finish();

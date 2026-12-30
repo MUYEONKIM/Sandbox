@@ -48,7 +48,7 @@ export function build(kit: Kit) {
     uniforms: { power: bow }, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float power;varying vec2 v;void main(){vec2 p=vec2(v.x*2.-1.,v.y);float r=length(p),k=(r-.78)/.17;if(k<0.||k>1.)discard;
-      k=floor(k*7.)/7.;vec3 c=clamp(abs(mod((.8-k*.8)*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);gl_FragColor=vec4(c*power*smoothstep(0.,.3,v.y)*.34,1.);}`,
+      vec3 c=clamp(abs(mod((.8-k*.8)*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);gl_FragColor=vec4(c*power*smoothstep(0.,.3,v.y)*.34,1.);}`,
   }));
   arc.position.set(.8, 4, -15);
   arc.renderOrder = 2;
@@ -78,7 +78,7 @@ export function build(kit: Kit) {
         float cover=.93-.18*smoothstep(.55,.2,line)-thin*.5*smoothstep(.75,.35,line);
         cover*=smoothstep(-.03,.05,gap);
         if(gap<0.){float drip=step(.9,noise(vec2(p.x*34.,p.y*2.4+fall*2.2)));cover=drip*.55*smoothstep(-.5,-.02,gap);k=vec3(.9,.97,1.)*shade;}
-        cover=floor(cover*9.+dither())/9.;
+        
         if(cover<.03)discard;gl_FragColor=vec4(k,cover);
       }`,
   }));
@@ -113,7 +113,7 @@ export function build(kit: Kit) {
     uniforms: wet, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `${glsl}uniform float gap;uniform vec3 tint;varying vec2 v;void main(){vec2 q=v*vec2(24.,17.);q+=(vec2(noise(q*.5+time*.5),noise(q*.5-time*.4+7.))-.5)*1.2;float n=noise(q+vec2(time*.5,time*.8)),m=noise(q*1.15-vec2(time*.6,-time*.5)+3.);
-      float a=smoothstep(.075,.0,abs(n-m))*smoothstep(.55,1.,v.y)*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x)*.42;a=floor(a*5.+dither())/5.;gl_FragColor=vec4(tint*a*(.35+gap*.45),1.);}`,
+      float a=smoothstep(.075,.0,abs(n-m))*smoothstep(.55,1.,v.y)*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x)*.42;gl_FragColor=vec4(tint*a*(.35+gap*.45),1.);}`,
   }));
   shimmer.position.set(0, .012, -.1);
   scene.add(shimmer);

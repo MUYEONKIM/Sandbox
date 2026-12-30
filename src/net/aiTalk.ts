@@ -77,7 +77,39 @@ function parseSay(d: Record<string, unknown>): AiSay | Wait {
   return parseRest(d);
 }
 
+/** Supabase가 text/event-stream일 때 돌려주는 Response. 한글과 사건 구분이 조각 사이에서 갈릴 수 있다. */
+async function readEvents(response: Response, end: number, early?: (d: Record<string, unknown>) => void) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('empty stream');
+  const decoder = new TextDecoder();
+  const timer = window.setTimeout(() => void reader.cancel().catch(() => {}), Math.max(0, end - performance.now()));
+  let buffer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error('incomplete stream');
+      buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, '\n');
+      let at;
+      while ((at = buffer.indexOf('\n\n')) !== -1) {
+        const block = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        const event = /^event: *(.*)$/m.exec(block)?.[1];
+        const line = /^data: *(.*)$/m.exec(block)?.[1];
+        if (!line) continue;
+        const data = JSON.parse(line);
+        if (event === 'early') early?.(data);
+        if (event === 'done' || event === 'fail') return data;
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+    void reader.cancel().catch(() => {});
+  }
+}
+
 export class AiTalk {
+  /** 먼저 보인 턴은 끝 사건을 받은 뒤에만 고를 수 있다. 창을 닫아도 턴마다 따로 끝난다. */
+  private readonly pending = new Map<string, Promise<AiAsk>>();
   private on = false;
   private say1 = 0;
   /** 대화를 거절한 NPC와 그 한국 날짜(다시 대화가 되면 지움). 다시 눌렀을 때 쓰는 줄을 펴지 않고 거절 대사만 보이려고 적어 둔다(npcAiTalk.ts) */
@@ -116,7 +148,16 @@ export class AiTalk {
    * 턴 하나를 부탁한다. shown: 지금 보이는 고정 대사(이 창의 첫 부탁에만), first: 이 창의 첫 부탁, snow: 그 맵에 눈이 내림.
    */
   ask(npc: string, shown: readonly string[], first: boolean, snow: boolean, alive: () => boolean): Promise<AiAsk> {
-    return this.invoke({ npc, shown: shown.slice(0, 3), first, snow }, parseAsk, alive);
+    return new Promise((show) => {
+      const done = this.invoke({ npc, shown: shown.slice(0, 3), first, snow }, parseAsk, alive, (data) => {
+        const turn = parseAsk(data);
+        if (turn.state !== 'turn') return;
+        this.pending.set(turn.turn, done);
+        void done.then(() => this.pending.delete(turn.turn));
+        show(turn);
+      });
+      void done.then(show);
+    });
   }
 
   /** 직접 쓴 말을 보내고 NPC 대답을 받는다. 떠 있던 선택지 턴은 대답이 오면 서버에서 넘어간 턴이 된다(실패하면 그대로). */
@@ -132,18 +173,28 @@ export class AiTalk {
     ask: Record<string, unknown>,
     parse: (d: Record<string, unknown>) => T | Wait,
     alive: () => boolean,
+    early?: (data: Record<string, unknown>) => void,
   ): Promise<Exclude<T, Wait> | { state: 'fail' }> {
     const request = crypto.randomUUID();
     const end = performance.now() + ASK_LIMIT_MS;
+    let started = false;
     while (alive()) {
       const left = end - performance.now();
       if (left <= 0) break;
       let result: T | Wait | { state: 'fail' };
       try {
-        const { data, error } = await supabase.functions.invoke('ai-talk', { body: { ...ask, request }, timeout: Math.ceil(left) });
+        const response = await supabase.functions.invoke('ai-talk', { body: { ...ask, request, stream: true }, timeout: Math.ceil(left) });
+        const { error } = response;
+        const data = response.data instanceof Response
+          ? await readEvents(response.data, end, (d) => {
+              started = true;
+              early?.(d);
+            })
+          : response.data;
         result = error || !data || typeof data !== 'object' ? { state: 'fail' } : parse(data as Record<string, unknown>);
       } catch {
-        result = { state: 'fail' };
+        // 선택지가 나온 뒤 연결만 끊기면 같은 부탁 id로 저장 상태를 다시 본다.
+        result = started ? { state: 'wait', ms: WAIT_MS[0] } : { state: 'fail' };
       }
       if (result.state !== 'wait') return result as Exclude<T, Wait> | { state: 'fail' };
       const ms = Math.min(WAIT_MS[1], Math.max(WAIT_MS[0], (result as Wait).ms));
@@ -155,6 +206,8 @@ export class AiTalk {
 
   /** 선택지를 고른다(choice는 보이는 차례 1~3). 두 번 눌러도 서버는 한 번만 적용하고 같은 대답을 준다. */
   async pick(turn: string, choice: number): Promise<AiPick> {
+    const pending = this.pending.get(turn);
+    if (pending) await pending;
     const { data, error } = await supabase.rpc('ai_talk_pick', { turn, choice });
     if (error) return error.message === 'expired' || error.message === 'no turn' || error.message === 'bad choice' ? 'gone' : 'failed';
     const d = (data ?? {}) as Record<string, unknown>;

@@ -1,4 +1,4 @@
-import type { HillRide } from './hillMaps';
+import { rideKey, type HillRide } from './hillMaps';
 import { RideView, type Passenger, type RideHost } from './rideView';
 
 /**
@@ -58,7 +58,7 @@ export class OtherRides {
 
   /** 도는 놀이 기구에서 남이 앉은 자리 번호들 */
   taken(ride: string) {
-    return [...this.list.values()].filter(({ note }) => note.id === ride).map(({ note }) => note.n);
+    return [...this.list.values()].filter(({ view }) => rideKey(view.ride) === ride).map(({ note }) => note.n);
   }
 
   /**

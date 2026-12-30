@@ -4,6 +4,7 @@
 //   node scripts/trip-parity.mjs plain [판 수=300] [조각 번호=1]   평원의 전투(plain_rules, plain_fight). 힘, 자리, 챙긴 것, 남은 체력을 섞어 같은지 본다
 //   PAIRS=1 REGION=plain node scripts/trip-parity.mjs plain 300   둘의 필살기와 개인 필살기, 갈래
 //   FORKS=1 REGION=plain node scripts/trip-parity.mjs plain 300   원정의 갈래와 큰 강화(run_rules, run_fight)
+//   FORKS=3 REGION=plain node scripts/trip-parity.mjs plain 300   랜드마크의 손님과 자리 5~8. 자료를 먼저 넣은 시험 DB에서 쓴다.
 //   node scripts/trip-parity.mjs balance [맵마다 판 수=40] [조각 번호=1] [사람 번호] [맵]   평원의 균형 표. 스텟 합마다 이긴 비율, 차례, 남은 체력. 사람 번호(0~7)를 주면 그 줄만, 맵을 주면 그 맵만 세므로 나눠 함께 돌린다
 //   node scripts/trip-parity.mjs grade [자리마다 판 수=40] [조각 번호=1] [field|pass|court]   세기 갈래(plain_grade)의 경계: 내 힘 ÷ 무리 힘(백분율)마다 대충 둔 봇과 잘 둔 봇이 이긴 비율. 들판은 아이템 없이 센다
 //   plain, balance, grade는 REGION=<content_plain_regions의 id>로 지역을 고른다(없으면 첫 지역). TRIP_RULES=<파일>이면 그 규칙 파일로 견준다(고치기 전의 것과 새 SQL)
@@ -227,13 +228,15 @@ if (mode === 'grade') {
   }
 } else if (mode === 'plain') {
   const N = +(process.argv[3] ?? 300);
-  // FORKS=2는 판마다 지역 동료를 한 명 이상 넣는다.
+  // FORKS=2는 지역 동료, 3은 랜드마크의 손님과 배운 기술을 섞는다.
+  const third = process.env.FORKS === '3';
   const more = process.env.FORKS === '2';
-  const extra = more ? JSON.parse(ask(`select coalesce(jsonb_agg(hero order by hero),'[]') from public.content_hero_people;`)[0]) : [];
+  const extra = third ? Array.from({ length: 6 }, (_, i) => 'visitor_0' + (i + 1))
+    : more ? JSON.parse(ask(`select coalesce(jsonb_agg(hero order by hero),'[]') from public.content_hero_people;`)[0]) : [];
   if (more && extra.length !== 14) throw new Error('지역 동료 명단 확인 필요');
   const ids = ['me', ...R.crew, ...extra];
   const paired = process.env.PAIRS === '1';
-  const forks = paired || more || process.env.FORKS === '1';
+  const forks = paired || more || third || process.env.FORKS === '1';
   const spots = JSON.parse(ask(forks
     ? `select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'floor',low,'foes',foes,'step',0) order by sort)
        from public.content_run_packs where enabled and region='${REGION}';`
@@ -248,13 +251,27 @@ if (mode === 'grade') {
   }
   const pows = Array.from({ length: forks ? spots.length : 12 }, (_, i) => Object.fromEntries(ids.map((id) => [id, i ? { atk: 100 + int(i * 35), hp: 100 + int(i * 35) } : { atk: 100, hp: 100 }])));
   if (forks) {
+    const slots = third ? "case when hero like 'visitor%' then pos<=4 else pos between 5 and 8 end" : 'pos<=4';
     const roster = JSON.parse(ask(`select jsonb_object_agg(hero,crew) from (
-      select hero,jsonb_build_object('skills',jsonb_agg(id order by pos) filter(where pos<=4),
+      select hero,jsonb_build_object('skills',jsonb_agg(id order by pos) filter(where ${slots}),
         'traits',jsonb_agg(id order by pos) filter(where act='trait'),'level',4,'gauge',2
         ${paired ? ", 'special',max(id) filter(where act='special')" : ''}) crew
       from public.content_hero_moves where hero=any(array['${ids.join("','")}']) group by hero) x;`)[0]);
+    const mixed = copy(roster);
+    if (third) {
+      if (ids.some((id) => roster[id]?.skills?.length !== 4)) throw new Error('셋째 묶음 기술과 랜드마크의 손님 명단 확인 필요');
+      // 처음 공격과 스킬 하나, 배운 방어와 스킬 하나를 같이 든 판도 견준다.
+      const sets = JSON.parse(ask(`select jsonb_object_agg(hero,skills) from (
+        select hero,jsonb_build_array(min(id) filter(where pos=1),min(id) filter(where pos=2),
+          min(id) filter(where pos between 5 and 8 and act='skill'),min(id) filter(where pos between 5 and 8 and act='guard')) skills
+        from public.content_hero_moves where hero=any(array['${['me', ...R.crew].join("','")}']) group by hero) x;`)[0]);
+      for (const [id, skills] of Object.entries(sets)) {
+        if (skills.some((skill) => !skill)) throw new Error(`처음 기술과 배운 기술 확인 필요 (${id})`);
+        mixed[id].skills = skills;
+      }
+    }
     for (const [i, p] of pows.entries()) {
-      Object.assign(p, { loadout: roster, forks: more ? 2 : 1 });
+      Object.assign(p, { loadout: third && i % 3 === 2 ? mixed : roster, forks: third ? 3 : more ? 2 : 1 });
       if (paired) {
         const { growth, ...pair } = duos[i % duos.length];
         p.pair = { ...pair, pct: 100 + growth * (i % 7) };
@@ -285,9 +302,9 @@ if (mode === 'grade') {
     const w = i % pows.length;
     R = rules[w];
     const spot = forks ? { ...spots[w], power: R.steps[0].early } : spots[i % spots.length];
-    const mate = more && extra[i % extra.length];
+    const mate = (more || third) && extra[i % extra.length];
     const party = R.pair ? R.crew.filter((id) => R.pair.who.includes(id))
-      : more ? [mate, one(R.crew.filter((id) => id !== mate))] : one(pairs);
+      : mate ? [mate, one(R.crew.filter((id) => id !== mate))] : one(pairs);
     const bag = [];
     if (forks) {
       for (const who of ['me', ...party]) {

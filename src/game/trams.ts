@@ -114,7 +114,7 @@ function along(way: Way, a0: number, a1: number, q: number): Spot {
 const local = (way: Way, now: number) => (((now - LINES[way].late) % ROUND) + ROUND) % ROUND;
 
 /** 지금 전차가 있는 자리와, 몇 번째 정류장을 떠났거나 서 있는지(짝수는 서 있음) */
-function where(way: Way, now: number): Spot & { step: number } {
+export function tramAt(way: Way, now: number): Spot & { step: number; doors: number } {
   const { calls } = LINES[way];
   let t = local(way, now);
   for (let i = 0; ; i++) {
@@ -124,10 +124,11 @@ function where(way: Way, now: number): Spot & { step: number } {
     if (t < wait) {
       const before = HALTS[calls[(i + calls.length - 1) % calls.length][0]].a;
       // 끝 정류장에서는 반쯤 쉬었을 때 앞뒤가 바뀐다.
-      return { ...(t < wait / 2 ? along(way, before, a, 1) : along(way, a, next, 0)), step: i * 2 };
+      const doors = Math.min(1, t / 350, (wait - t) / DOORS_MS);
+      return { ...(t < wait / 2 ? along(way, before, a, 1) : along(way, a, next, 0)), step: i * 2, doors };
     }
     t -= wait;
-    if (t < run) return { ...along(way, a, next, ease(t / run)), step: i * 2 + 1 };
+    if (t < run) return { ...along(way, a, next, ease(t / run)), step: i * 2 + 1, doors: 0 };
     t -= run;
   }
 }
@@ -175,7 +176,7 @@ class Tram {
   }
 
   move(now: number) {
-    const at = where(this.way, now);
+    const at = tramAt(this.way, now);
     this.at = at;
     const p = gridToWorld(at.x, at.y);
     this.world = { x: Math.round(p.x), y: Math.round(p.y) };

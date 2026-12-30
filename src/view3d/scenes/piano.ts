@@ -1,16 +1,16 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, NearestFilter, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, Vector2, Vector3,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
 import type { Kit } from '../viewer';
 import { daylight } from '../index';
 import { SNOW } from '../../game/season';
 import type { DayPhase } from '../../game/daylight';
 import { Model } from '../kit/model';
-import { kitArts, indoor, wood, brass, gold, panel, params, pictures } from './arts';
+import { kitArts, indoor, wood, brass, gold, draw, fine, panel, params, pictures, tiled } from './arts';
 import { TOUCH } from '../../ui/touch';
 import { pianoBar } from '../../play/pianoBar';
-import { HIGH, LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, whiteOf } from '../../play/pianoDesk';
+import { HIGH, LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, touchVelocity, whiteOf } from '../../play/pianoDesk';
 
 /**
  * 앉아서 치는 피아노(2026-12-30 다섯 옥타브로). 건반의 크기는 화면 크기에서 거꾸로 셈한다: solve()가 흰 건반의 너비(keyPx)와
@@ -19,6 +19,7 @@ import { HIGH, LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, 
 export const view = 'seat',
   leave = '일어나기';
 const art = pictures('piano', ['book', 'shelf', 'inside']);
+const papers = pictures('gallery', ['ivory']);
 /** 창밖: 시간과 계절을 따르고, 곡을 저절로 치는 동안은 그 곡의 창밖이 된다(곡의 차례대로) */
 type Sky = 'day' | 'dawn' | 'sunset' | 'night' | 'snow' | 'snownight' | 'rain';
 function skyNow(given?: DayPhase | null): Sky {
@@ -28,6 +29,16 @@ function skyNow(given?: DayPhase | null): Sky {
   return phase;
 }
 const SONG_SKY: readonly Sky[] = ['snow', 'rain', 'sunset', 'night', 'dawn', 'day'];
+/** 창에서 오는 빛과 벽의 반사광 */
+const MOOD: Record<Sky, [number, number]> = {
+  day: [0xffe5c8, 0xdbcfd3],
+  snow: [0xe0eeff, 0xc0cde5],
+  rain: [0xc4daff, 0x9999c3],
+  sunset: [0xffba83, 0xde98a0],
+  night: [0xa4baff, 0x7877aa],
+  snownight: [0xb3cdff, 0x8189b6],
+  dawn: [0xffd6aa, 0xe3bbbd],
+};
 const skies = new Map<Sky, ReturnType<typeof pictures>>();
 async function skyImage(sky: Sky) {
   const picture = skies.get(sky) ?? pictures('piano', [`win-${sky}`]);
@@ -36,7 +47,7 @@ async function skyImage(sky: Sky) {
   return picture.image(`win-${sky}`);
 }
 export const load = async () => {
-  await Promise.all([art.load(), skyImage(skyNow())]);
+  await Promise.all([art.load(), papers.load(), skyImage(skyNow())]);
 };
 /** 창밖이 바뀌는 시간(초) */
 const SKY_S = 3;
@@ -108,6 +119,40 @@ function solve(w: number, h: number) {
   return { ...at(lo), tall };
 }
 
+/** 책의 위쪽은 제목에 남겨 둔다. 아래 두 줄에는 친 음의 높낮이를 먹색으로 찍는다. */
+function scoreInk() {
+  const map = new CanvasTexture(fine(12, 22, 6, (c) => {
+    c.fillStyle = '#fff';
+    c.fillRect(8.8, 0, 1.6, 17);
+    c.beginPath();
+    c.ellipse(5.5, 17, 5.5, 4, -0.4, 0, 2 * Math.PI);
+    c.fill();
+  }));
+  const material = new MeshBasicMaterial({ map, alphaTest: 0.35 });
+  material.addEventListener('dispose', () => map.dispose());
+  const capacity = 24;
+  const marks = new InstancedMesh(new PlaneGeometry(0.09, 0.16), material, capacity);
+  marks.frustumCulled = false;
+  marks.count = 0;
+  const ink = new Color(0x653824);
+  const fresh = new Color(0xb42f18);
+  const pos = new Matrix4();
+  let head = 0;
+  function mark(note: number) {
+    if (marks.count) marks.setColorAt((head + capacity - 1) % capacity, ink);
+    const line = Math.floor(head / 6);
+    const x = (line < 2 ? -0.85 : 0.10) + (head % 6) * 0.14;
+    const y = 0.12 - (line % 2) * 0.265 + (note - 66) * 0.003;
+    marks.setMatrixAt(head, pos.makeTranslation(x, y, 0.012));
+    marks.setColorAt(head, fresh);
+    marks.count = Math.min(capacity, marks.count + 1);
+    marks.instanceMatrix.needsUpdate = true;
+    marks.instanceColor!.needsUpdate = true;
+    head = (head + 1) % capacity;
+  }
+  return { marks, mark, clear() { marks.count = head = 0; } };
+}
+
 export function build(kit: Kit) {
   const { scene, camera, layer } = kit;
   const arts = kitArts(kit);
@@ -126,9 +171,11 @@ export function build(kit: Kit) {
     into.add(p);
     return p;
   };
-  // 벽지는 두 색의 세로 줄, 아래는 나무 판
-  const paper = upright ? [0xc49066, 0xba845c] : [0xe9bf9c, 0xdfb08d];
-  for (let i = -32; i <= 32; i++) b(paper[i & 1], i * 1.25, 14, WALL - 0.3, 1.25, 34, 0.3);
+  // 벽지, 아래는 나무 판
+  const paper = tiled(papers.image('ivory'), 80, 16, 5);
+  paper.position.set(0, 6.4, WALL - 0.1);
+  room.add(paper);
+  const paperTone = new Color(upright ? 0xc99a72 : 0xf2cfb0);
   for (let i = -9; i <= 9; i++) {
     b(wood, i * 4, -3.6, WALL - 0.1, 4, 3.9, 0.3, 0, false, 'wood');
     b(0x8a4a2e, i * 4, -3.6, WALL + 0.1, 2.9, 3, 0.1, 0, false, 'wood');
@@ -149,10 +196,13 @@ export function build(kit: Kit) {
   plane(room, 'shelf', 0, -0.4, WALL + 0.4, 7.4, 7.4);
   // 창은 두 겹이다. 앞의 것이 서서히 나타난 뒤 뒤의 것과 바뀐다.
   const pane = new PlaneGeometry(9.6, 9.9);
+  const rightPane = pane.clone();
+  const uv = rightPane.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 1);
   const panes = [0, 1].map((k) => {
     const material = new MeshBasicMaterial({ transparent: k === 1, alphaTest: k ? 0.01 : 0.45 });
     const meshes = [-9, 9].map((x) => {
-      const mesh = new Mesh(pane, material);
+      const mesh = new Mesh(x < 0 ? pane : rightPane, material);
       mesh.position.set(x, WINDOW_Y, WALL + 0.2 + k * 0.03);
       mesh.visible = false;
       room.add(mesh);
@@ -164,15 +214,33 @@ export function build(kit: Kit) {
   const viewOf = (sky: Sky, image: HTMLImageElement) => {
     let map = views.get(sky);
     if (!map) {
-      map = new Texture(image);
+      // 두 창은 같은 그림을 반복하되 해나 달이 있는 때만 오른쪽 창에 옆 하늘을 잇는다.
+      if (sky === 'night' || sky === 'dawn') {
+        const w = image.naturalWidth;
+        // 덮을 자리는 너비 316인 그림에서 잰 값이다.
+        const k = w / 316;
+        map = new CanvasTexture(draw(w * 2, image.naturalHeight, (c) => {
+          c.drawImage(image, 0, 0);
+          c.drawImage(image, w, 0);
+          const [x, y, wide, tall, to] = sky === 'night' ? [142, 63, 19, 18, 189] : [137, 153, 42, 48, 86];
+          c.drawImage(image, x * k, y * k, wide * k, tall * k, w + to * k, y * k, wide * k, tall * k);
+        }));
+        map.repeat.x = 0.5;
+      } else map = new Texture(image);
+      map.wrapS = RepeatWrapping;
       map.needsUpdate = true;
       map.colorSpace = SRGBColorSpace;
-      map.magFilter = NearestFilter;
       views.set(sky, map);
     }
     return map;
   };
   const home = skyNow(kit.phase);
+  const sun = new Color();
+  const shade = new Color();
+  const wall = mat.uniforms.shade.value;
+  const baseline = mat.uniforms.sun.value.clone();
+  /** 벽지는 빛을 스스로 받지 않아서 방의 빛에 맞춰 물들인다 */
+  const dyePaper = () => paper.material.color.copy(light.color).multiplyScalar(0.45).addScalar(0.55).multiply(paperTone);
   let sky: Sky | null = null;
   let fading = 0;
   let closed = false;
@@ -187,6 +255,9 @@ export function build(kit: Kit) {
     if (sky === next) return;
     const first = sky === null;
     sky = next;
+    const [direct, ambient] = MOOD[next];
+    sun.setHex(direct);
+    shade.setHex(ambient).convertLinearToSRGB();
     void skyImage(next).then((image) => {
       if (closed || sky !== next) return;
       if (fading) settleSky();
@@ -302,6 +373,8 @@ export function build(kit: Kit) {
   scene.add(hammers);
 
   const score = plane(room, 'book', 0, 0, 0, 3.78, 1.85);
+  const ink = scoreInk();
+  score.add(ink.marks);
   scene.add(score);
   // 제목은 화면의 해상도 그대로, 악보 위쪽에 붙인다.
   const title = document.createElement('span');
@@ -390,6 +463,7 @@ export function build(kit: Kit) {
 
   // ---- 그리기 ----
   const down = new Float32Array(NOTES.length);
+  const glow = new Float32Array(NOTES.length);
   const looks = new Uint8Array(NOTES.length);
   const seen = new Uint32Array(NOTES.length);
   const swing = new Float32Array(NOTES.length).fill(1);
@@ -406,19 +480,40 @@ export function build(kit: Kit) {
   const axis = new Vector3(1, 0, 0);
   let dirty = true;
   let clock = 0;
+  let piece = desk.playing;
+  let keyRevision = -1;
+  let moving = false;
+  let cue: number | null = null;
   function drawKeys(dt: number) {
     const next = desk.nextNote;
+    if (piece !== desk.playing) {
+      piece = desk.playing;
+      ink.clear();
+    }
+    if (!dirty && !moving && keyRevision === desk.revision && !next && !cue) return;
+    cue = next;
+    moving = false;
+    keyRevision = desk.revision;
+    let high = 0;
     for (const { notes, mesh } of rows) {
       let moved = false;
       let painted = false;
       notes.forEach((note, i) => {
         const k = note - LOW;
-        const force = desk.mine[k] || desk.auto[k];
+        const hit = seen[k] !== desk.struck[k];
+        if (hit) {
+          seen[k] = desk.struck[k];
+          high = Math.max(high, note);
+          swing[k] = 0;
+          glow[k] = 1;
+        }
+        const force = desk.mine[k] || desk.auto[k] || (hit ? Math.abs(desk.attack[k]) : 0);
         const goal = force ? 0.55 + 0.45 * Math.min(1, force * 1.2) : 0;
         const dark = isBlack(note);
         if (dirty || Math.abs(goal - down[k]) > 0.002) {
           down[k] += (goal - down[k]) * Math.min(1, dt * (goal ? 45 : 22));
           if (Math.abs(goal - down[k]) <= 0.002) down[k] = goal;
+          moving = true;
           const length = dark ? long * BLACK_LONG : long;
           turn.setFromAxisAngle(axis, (down[k] * 0.2) / length);
           at.set(xOf(note), dark ? BLACK_TOP : TOP, 0);
@@ -427,12 +522,15 @@ export function build(kit: Kit) {
           moved = true;
         }
         const look = desk.mine[k] ? 1 : desk.auto[k] ? 2 : next === note ? 3 : 0;
-        if (dirty || look !== looks[k] || look === 3) {
+        if (dirty || look !== looks[k] || look === 3 || glow[k]) {
           looks[k] = look;
           tint.copy(dark ? black : ivory);
-          if (look === 1) tint.lerp(mineColor, 0.8);
-          if (look === 2) tint.lerp(autoColor, 0.88);
+          if (!hit) glow[k] = Math.max(0, glow[k] - dt * 4);
+          if (look === 1) tint.lerp(mineColor, 0.52 + 0.36 * force + 0.16 * glow[k]);
+          if (look === 2) tint.lerp(autoColor, 0.62 + 0.28 * force + 0.12 * glow[k]);
           if (look === 3) tint.lerp(nextColor, 0.55 + 0.35 * Math.sin(clock * 5));
+          if (!look && glow[k]) tint.lerp(desk.attack[k] < 0 ? autoColor : mineColor, glow[k] ** 2 * 0.75);
+          if (glow[k]) moving = true;
           mesh.setColorAt(i, tint);
           painted = true;
         }
@@ -440,13 +538,10 @@ export function build(kit: Kit) {
       if (moved) mesh.instanceMatrix.needsUpdate = true;
       if (painted && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    if (high) ink.mark(high);
     if (upright) return;
     let struck = dirty;
     NOTES.forEach((note, k) => {
-      if (seen[k] !== desk.struck[k]) {
-        seen[k] = desk.struck[k];
-        swing[k] = 0;
-      }
       if (swing[k] >= 1 && !dirty) return;
       swing[k] = Math.min(1, swing[k] + dt * 5);
       const lift = Math.sin(Math.min(1, swing[k] * 1.6) * Math.PI) * (swing[k] < 0.63 ? 1 : 0);
@@ -499,7 +594,7 @@ export function build(kit: Kit) {
       fingers.add(e.pointerId);
     }
     e.stopImmediatePropagation();
-    if (key) desk.press(`p${e.pointerId}`, key[0], 0.46 + 0.32 * key[1]);
+    if (key) desk.press(`p${e.pointerId}`, key[0], touchVelocity(key[1]));
   }
   function lift(e: PointerEvent) {
     if (fingers.delete(e.pointerId)) desk.release(`p${e.pointerId}`);
@@ -509,8 +604,9 @@ export function build(kit: Kit) {
   canvas.addEventListener('pointermove', pointer, true);
   canvas.addEventListener('lostpointercapture', lift);
   const keyboard = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
-    if (e.repeat ? !desk.key(e.code, true) : !desk.key(e.code, e.type === 'keydown')) return;
+    if (bar.editKey(e)) return;
+    if (e.type === 'keydown' && (e.ctrlKey || e.altKey || e.metaKey)) return;
+    if (!desk.key(e.code, e.type === 'keydown', e)) return;
     e.stopImmediatePropagation();
     e.preventDefault();
   };
@@ -542,9 +638,21 @@ export function build(kit: Kit) {
       const song = desk.playing?.kind === 'song';
       const idle = song && nowS - desk.touched > IDLE;
       away = Math.min(1, Math.max(0, away + (idle ? dt / AWAY_S : -dt / BACK_S)));
-      layer.classList.toggle('away', idle && nowS - stirred > IDLE);
+      const hidden = idle && nowS - stirred > IDLE;
+      layer.classList.toggle('away', hidden);
 
       lookOut(song ? SONG_SKY[desk.playing!.index] : home);
+      if (!light.color.equals(sun)) {
+        const mix = Math.min(1, dt * 1.6);
+        light.color.lerp(sun, mix);
+        wall.lerp(shade, mix);
+        if (Math.abs(light.color.r - sun.r) + Math.abs(light.color.g - sun.g) + Math.abs(light.color.b - sun.b) < 0.001) {
+          light.color.copy(sun);
+          wall.copy(shade);
+        }
+        mat.uniforms.sun.value.copy(baseline).multiply(light.color);
+        dyePaper();
+      }
       if (fading) {
         fading = Math.min(1, fading + dt / SKY_S);
         panes[1].material.opacity = fading;
@@ -593,7 +701,7 @@ export function build(kit: Kit) {
 
       const name = desk.playing?.title ?? (desk.lesson ? LESSONS[desk.lesson.song][0] : '');
       if (title.textContent !== name) title.textContent = name;
-      const seenFrom = `${camera.position.x.toFixed(3)} ${camera.position.z.toFixed(3)} ${kit.yaw.toFixed(4)} ${kit.pitch.toFixed(4)} ${sized} ${desk.base}`;
+      const seenFrom = `${camera.position.x.toFixed(3)} ${camera.position.z.toFixed(3)} ${kit.yaw.toFixed(4)} ${kit.pitch.toFixed(4)} ${sized} ${desk.base} ${hidden}`;
       if (seenFrom !== camKey) {
         camKey = seenFrom;
         score.updateMatrixWorld();
@@ -605,6 +713,7 @@ export function build(kit: Kit) {
         const font = Math.max(12, Math.min(34, (top - spot.y) * innerHeight * 0.075));
         title.style.fontSize = `${Math.round(font)}px`;
         for (const { up, el } of labels) {
+          if (hidden) break;
           const note = desk.base + up;
           el.hidden = note > HIGH;
           const dark = isBlack(note);

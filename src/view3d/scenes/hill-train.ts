@@ -161,6 +161,7 @@ export function build(kit: Kit) {
     up(tapped) { if (tapped) goal = goal > .5 ? 0 : 1; else if (goal > .85) goal = 1; else if (goal < .15) goal = 0; },
   });
   const whistle = () => {
+    kit.acted?.();
     if (blow > 0) return;
     blow = 2.4;
     for (const [f, d, l] of [[311, 0, .55], [311, .75, 1.5]]) for (const k of [1, 1.26, 1.5]) place.note(f * k, { to: f * k * .985, long: l, gain: .045, wave: 'sawtooth', delay: d, rise: .06 });
@@ -248,7 +249,7 @@ export function build(kit: Kit) {
       const jolt = (Math.sin(went * 1.9) * .004 + Math.sin(went * 5.3) * .0016) * kit.motion;
       camera.position.set(tall ? .04 : .2, 1.46 + jolt, tall ? 1.72 : 1.72);
       car.rotation.z = Math.sin(t * .8) * .004 * kit.motion;
-      place.look([-1.05, 1.05], [-.44, .44], 64, 48, tall ? 0 : .1, -.05, jolt * .6);
+      place.look([-1.05, 1.05], [-.44, .44], 64, 48, kit.acted ? -.12 : tall ? 0 : .1, kit.acted ? .09 : -.05, jolt * .6);
 
       rumble(.1 + open * .1, 110 + speed * 5 + open * 60);
       air(open * .045 * (speed / 13), 620 + 160 * Math.sin(t * .9));

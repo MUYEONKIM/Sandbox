@@ -5,6 +5,7 @@ import { aimAlly, aimFoe, aimHurt } from './aim';
 import { TRIP_ART as Art } from './art';
 import { signOf } from './forks';
 import { folkScene } from './folk';
+import { hasTool } from './forkTools';
 import type { ForkOf } from './forkScenes';
 import { delayed, gaugeOf, isFour, likeOf, sawSpecial, seenSpecial, specialOf, vowsOf } from './four';
 import { dot, ink } from './ink';
@@ -241,8 +242,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (!calm.matches) void warmVfx(moreOf(f0.foes)).then((v) => {
     if (!v || gone()) return;
     vfx = v;
-    // 지역 동료의 갈래가 있는 판에서만 그 조각을 받는다
+    // 함께 싸우는 사람이 실제로 고른 갈래의 조각만 받는다.
     if (R.s.party.some((h) => R.rules.heroes[h.id].skills.some((k) => folkScene(k) && R.forkOf(k)))) void v.odds();
+    if (R.s.party.some((h) => R.rules.heroes[h.id].skills.some((k) => hasTool(k) && R.forkOf(k)))) void v.tools();
     show = scenes(v, () => ({ W: app.clientWidth, H: app.clientHeight, floor: field.clientHeight }), sea);
     show.guest.lend(props);
     if (sea) show.deep.heavier(R.press()!.now / 100);
@@ -3207,6 +3209,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     let id = '';
     /** 그 기술에 고른 갈래 */
     let fork: ForkOf | undefined;
+    let drawSword = false;
     let hits = 0;
     let all = 0;
     /** 앞 사람의 기술을 되비추는 중 */
@@ -3258,7 +3261,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             glassy = seen?.e === 'mirror';
             id = seen?.e === 'mirror' ? likeOf(seen.id, !!R.fight!.fx?.[e.who]?.facet) : likeOf(e.id, turned?.e === 'form' && !turned.n);
             const g = R.forkOf(e.id);
-            fork = g && { id: g.fork!, sign: g.sign!, fine: !!g.fine };
+            fork = g && { id: g.fork!, sign: g.sign!, fine: !!g.fine, other: turned?.e === 'form' && !turned.n };
+            drawSword = nest && (id === 'cut' || id === 'flurry') && (!fork || !hasTool(e.id));
           }
           how = FX[id] ?? null;
           heavy = !!R.skill(e.id).big || !!R.skill(e.id).special;
@@ -3290,16 +3294,18 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' ? [x.who] : [])))];
             if (heavy) spotlight(at.map((i) => foes[i]), 1250, isGuest(e.who) && !duet);
             if (guestly) to.by({ who: e.who, all: party.map((p) => mateBox(p.id)), hits: all });
-            if (glassy) to.guest.paned(mateBox(e.who));
+            if (glassy && !fork) to.guest.paned(mateBox(e.who));
             const seen = glassy ? (all ? at.map(artBox) : whom.map(mateBox)) : [];
             const axis = seen.length ? seen.reduce((n, b) => n + b.x, 0) / seen.length : null;
             if (duet) to.together({ two: [mateBox(duet[0]), mateBox(duet[1])], all: party.map((p) => mateBox(p.id)), hits: R.skill(id).hits });
-            if (nest && (id === 'cut' || id === 'flurry')) to.lair.drawSword(mateBox(e.who), artBox(at[0]), id === 'flurry');
-            else to.reflect(axis, () => to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox), glassy ? undefined : fork));
+            // 비친 장면의 좌우를 바꾸기 전에 쓴 사람 쪽에만 갈래를 그린다.
+            if (glassy && fork) to.cast(likeOf(e.id), mateBox(e.who), [], fork);
+            if (drawSword) to.lair.drawSword(mateBox(e.who), artBox(at[0]), id === 'flurry');
+            else to.reflect(axis, () => to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox), glassy ? undefined : fork), glassy && !!fork);
             await wait(CAST[id] ?? 120);
             if (all) break;
             helped = true;
-            stage()?.reflect(axis, () => stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox), glassy ? undefined : fork));
+            stage()?.reflect(axis, () => stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox), glassy ? undefined : fork), glassy && !!fork);
             if (heavy) quake('mid');
             await wait(70);
           }
@@ -3343,11 +3349,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const next = ev[at + 1]?.e;
             if (to && falling) falling === 'toll' ? to.guest.toll(box) : to.guest.burst(box, fallen);
             else if (to && redrawn) to.retraced(box);
-            else if (to && nest && (id === 'cut' || id === 'flurry')) {
+            else if (to && drawSword) {
               to.lair.slash(box, hits, id === 'flurry' && lastOne);
               if (fork && !theirs) to.signed(id, box, hits, lastOne, fork);
             }
-            else if (to) to.reflect(glassy ? box.x : null, () => to.hit(id, box, hits, lastOne, tier, theirs || glassy ? undefined : fork));
+            else if (to) to.reflect(glassy ? box.x : null, () => to.hit(id, box, hits, lastOne, tier, theirs || glassy ? undefined : fork), glassy && !!fork);
             else if (how === 'slash') {
               slash(spot!, hits, heavy);
             } else fx(spot, how ?? 'thud');

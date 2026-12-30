@@ -3,7 +3,7 @@ import { TOUCH } from '../ui/touch';
 import { sound } from '../sound/engine';
 import { beatBests, beatScore } from '../net/playBeat';
 import type { PlayContext, PlayWindow } from '../game/plays';
-import { playShell } from './shell';
+import { playShell, playView } from './shell';
 import { COMBO_CAP, LEAD_BEATS, POINTS, SONGS, beatOf, chartOf, degree, leadOf, lengthOf, maxScore, type ChartNote, type Song } from './beatSongs';
 import { SongClock, hat, kick, outlet, snare, tick, tone, type Outlet } from './synth';
 
@@ -116,6 +116,13 @@ function eventsOf(song: Song): Run['events'] {
 }
 
 const comma = (n: number) => n.toLocaleString('ko-KR');
+
+export interface BeatDesk {
+  stage: HTMLElement;
+  span: number;
+  wake?: () => void;
+  step(): (Pick<Run, 'song' | 'notes' | 'held' | 'pressedAt' | 'combo'> & { time: number }) | null;
+}
 
 export function openBeat(ctx: PlayContext): PlayWindow {
   const shell = playShell(ctx, 'beat', ctx.spot.name);
@@ -312,9 +319,10 @@ export function openBeat(ctx: PlayContext): PlayWindow {
     r.combo++;
     r.best = Math.max(r.best, r.combo);
     r.score += POINTS[grade] + Math.min(r.combo, COMBO_CAP);
-    r.sparks.push({ lane, at: t, grade });
-    showJudge(r, grade, t);
+    if (!desk.wake) r.sparks.push({ lane, at: t, grade });
     if (r.out && r.bus) tick(r.out.ctx, r.out.tone, r.out.ctx.currentTime, note.note + 12, grade === 0 ? 0.1 : 0.06);
+    // Schedule the sound before restarting the CSS animation forces layout.
+    showJudge(r, grade, t);
     return grade;
   };
 
@@ -330,17 +338,26 @@ export function openBeat(ctx: PlayContext): PlayWindow {
       if (ev.at < t) r.late++;
     }
   };
-  const loop = () => {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
+  const step = () => {
     const r = run;
-    if (!r || closed) return;
+    if (!r || closed) return null;
     // 소리 걸기는 따로 도는 시계가 맡지만, 그 시계가 밀릴 때를 대비해 그릴 때도 한 번 본다.
     schedule(r);
     const t = now(r);
     sweep(r, t);
-    draw(t);
-    if (t >= r.length) return finish(r);
+    if (t >= r.length) {
+      finish(r);
+      return null;
+    }
+    return { time: t, song: r.song, notes: r.notes, held: r.held, pressedAt: r.pressedAt, combo: r.combo };
+  };
+  const desk: BeatDesk = { stage, span: 0, step };
+  const loop = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    const data = step();
+    if (!data) return;
+    draw(data.time);
     frame = requestAnimationFrame(loop);
   };
   const stopSound = (r: Run) => {
@@ -397,7 +414,8 @@ export function openBeat(ctx: PlayContext): PlayWindow {
     comboText.textContent = '';
     schedule(r);
     pump = window.setInterval(() => schedule(r), PUMP_MS);
-    if (!frame) frame = requestAnimationFrame(loop);
+    if (desk.wake) desk.wake();
+    else if (!frame) frame = requestAnimationFrame(loop);
   }
   function finish(r: Run) {
     if (run !== r) return;
@@ -406,7 +424,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
     stage.classList.remove('playing');
     judgeText.textContent = '';
     comboText.textContent = '';
-    draw(-1);
+    if (!desk.wake) draw(-1);
     const total = r.notes.length;
     const ratio = r.score / maxScore(total);
     const rank = ratio >= 0.95 ? 'S' : ratio >= 0.85 ? 'A' : ratio >= 0.7 ? 'B' : ratio >= 0.5 ? 'C' : 'D';
@@ -459,6 +477,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
     if (down) press(lane, now(run, e.timeStamp));
   });
   const laneAt = (e: PointerEvent) => {
+    if (desk.wake) return Math.min(LANES - 1, Math.max(0, Math.floor(((e.clientX - innerWidth / 2) / desk.span + .5) * LANES)));
     const box = canvas.getBoundingClientRect();
     const x = ((e.clientX - box.left) / box.width) * W;
     return Math.min(LANES - 1, Math.max(0, Math.floor((x - LEFT) / LANE_W)));
@@ -468,6 +487,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
     if (!run || e.target instanceof HTMLButtonElement) return;
     e.preventDefault();
     const lane = laneAt(e);
+    if (e.isTrusted) stage.setPointerCapture(e.pointerId);
     touching.set(e.pointerId, lane);
     run.held[lane] = true;
     press(lane, now(run, e.timeStamp));
@@ -479,6 +499,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
   };
   stage.addEventListener('pointerup', lift);
   stage.addEventListener('pointercancel', lift);
+  stage.addEventListener('lostpointercapture', lift);
 
   shell.onClose(() => {
     closed = true;
@@ -488,7 +509,12 @@ export function openBeat(ctx: PlayContext): PlayWindow {
     sound.hush(false);
     if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).__beat;
   });
-  draw(-1);
+  playView(ctx, shell, 'beat-stage', desk, () => {
+    desk.wake = undefined;
+    shell.body.append(stage);
+    if (run) loop();
+    else draw(-1);
+  });
   showBests();
 
   // 개발 확인용: 자동 입력과 프레임 넘기기
@@ -499,7 +525,7 @@ export function openBeat(ctx: PlayContext): PlayWindow {
       time: () => (run ? now(run) : null),
       state: () => (run ? { score: run.score, combo: run.combo, counts: run.counts, notes: run.notes.length, length: run.length, audio: !!run.out, next: run.next, late: run.late, held: [...run.held], drift: run.out ? run.clock.at() - run.out.ctx.currentTime : 0 } : null),
       chart: () => run?.notes.map((n) => [n.at, n.lane, n.hit]),
-      frame: () => loop(),
+      frame: () => desk.wake ? desk.wake() : loop(),
       /** 시험에서 곡을 빨리 끝내려고 시작 때를 당긴다. */
       skip: (seconds: number) => run && (run.startAt -= seconds),
       bests: () => bests,

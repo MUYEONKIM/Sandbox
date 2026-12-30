@@ -12,7 +12,6 @@ import { around, blur, ease, figure, flicker, Group, Heap, light, lit, Motes, pu
  */
 export const view = 'seat';
 export const leave = '';
-export const grain = 0.6;
 
 export interface BarnVisit { stage: BarnStage; tap(): void }
 
@@ -33,6 +32,7 @@ function demo(): BarnVisit {
   return { stage, tap: () => stage.next() };
 }
 
+/** 물건 그림의 자리(PARTS)는 768×512로 적는다. 그림은 그 두 배다 */
 const [PW, PH] = [768, 512];
 const uvOf = ([x, y, w, h]: readonly [number, number, number, number], W = PW, H = PH): Rect => [(x + 0.5) / W, 1 - (y + h - 0.5) / H, (x + w - 0.5) / W, 1 - (y + 0.5) / H];
 const EYE = 1.02;
@@ -43,17 +43,21 @@ const FAR = 3.9;
 const DOOR = [0.62, 0.4] as const;
 const LIMIT = [0.209, 0.087] as const;
 const SEATS = [new V(-0.92, 0, -2.7), new V(0.92, 0, -2.7), new V(0.04, 0, -3.45)] as const;
-/** 축사 그림 위로 더 그리는 지붕 밑(px) */
+/** 축사 그림의 자리는 너비 1024로 적는다. 그 위로 더 그리는 지붕 밑의 높이 */
+const BACK_W = 1024;
 const ROOF = 300;
 const LAMP = new V(0, 0, -2.02);
 
 function backdrop(phase: string | undefined) {
   const image = barnPic('back')!;
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight + ROOF];
+  const k = image.naturalWidth / BACK_W;
+  [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight + ROOF * k];
   const c = canvas.getContext('2d')!;
+  c.imageSmoothingQuality = 'high';
+  c.scale(k, k);
   // 세로로 긴 화면에서만 보이는 지붕 밑: 어둠 속의 널과 들보
-  for (let x = 0; x < canvas.width; x += 32) {
+  for (let x = 0; x < BACK_W; x += 32) {
     c.fillStyle = x % 64 ? '#17101a' : '#1b131c';
     c.fillRect(x, 0, 32, ROOF);
     c.fillStyle = '#0f0a12';
@@ -67,20 +71,24 @@ function backdrop(phase: string | undefined) {
   c.fillRect(x, 0, w, h);
   if (phase === 'evening') {
     c.fillStyle = '#e9ecff';
-    for (const [sx, sy, s] of [[14, 20, 2], [38, 58, 2], [62, 12, 3], [92, 70, 2], [124, 80, 2], [30, 88, 2]]) c.fillRect(x + sx, sy, s, s);
+    for (const [sx, sy, s] of [[14, 20, 2], [38, 58, 2], [62, 12, 3], [92, 70, 2], [124, 80, 2], [30, 88, 2]]) {
+      c.beginPath();
+      c.arc(x + sx, sy, s * 0.5, 0, Math.PI * 2);
+      c.fill();
+    }
     c.fillStyle = '#fff3c9';
     c.beginPath();
     c.arc(x + 112, 36, 13, 0, Math.PI * 2);
     c.fill();
   }
-  c.drawImage(image, 0, 0);
+  c.drawImage(image, 0, 0, BACK_W, image.naturalHeight / k);
   for (const [y, h] of [[-26, 26], [-150, 20]]) {
     c.fillStyle = '#3a241f';
-    c.fillRect(0, y, canvas.width, h);
+    c.fillRect(0, y, BACK_W, h);
     c.fillStyle = '#54332a';
-    c.fillRect(0, y + h - 6, canvas.width, 3);
+    c.fillRect(0, y + h - 6, BACK_W, 3);
     c.fillStyle = '#150d10';
-    c.fillRect(0, y + h - 3, canvas.width, 3);
+    c.fillRect(0, y + h - 3, BACK_W, 3);
   }
   return canvas;
 }
@@ -100,7 +108,7 @@ export function build(kit: Kit): World {
   all.fog.value.set(5, 13);
   all.reach.value = 0.55;
 
-  const back = around(kit, all, backdrop(kit.phase), { eye: EYE, span: 1.72, level: (0.464 * 560 + ROOF) / (560 + ROOF), far: 7 });
+  const back = around(all, backdrop(kit.phase), { eye: EYE, span: 1.72, level: (0.464 * 560 + ROOF) / (560 + ROOF), far: 7 });
   const wall = back.material as Lit;
   scene.add(back);
 
@@ -110,13 +118,13 @@ export function build(kit: Kit): World {
   const ground = new Heap();
   const size = 7;
   ground.quad([new V(-size, 0, size), new V(size, 0, size), new V(size, 0, -size), new V(-size, 0, -size)], [0, 0, size * 0.9, size * 0.9], [0.86, 0.82, 0.8, 0]);
-  const soil = lit(kit, all, texture(barnPic('floor')!, RepeatWrapping), { edge: [3.8, 5.8] });
+  const soil = lit(all, texture(barnPic('floor')!, RepeatWrapping), { edge: [3.8, 5.8] });
   const land = ground.mesh(soil);
   land.renderOrder = -1;
   room.add(land);
 
   const sheet = texture(barnPic('parts')!);
-  const paper = lit(kit, all, sheet);
+  const paper = lit(all, sheet);
   const things = new Heap();
   const put = (name: keyof typeof PARTS, x: number, z: number, h: number, yaw = 0, y = 0, tint = WHITE) => {
     const at = PARTS[name];
@@ -134,7 +142,7 @@ export function build(kit: Kit): World {
   // ── 등불 ──
   const [, , lw, lh] = PARTS.lamp;
   const lampH = 0.6;
-  const lampSkin = lit(kit, all, sheet);
+  const lampSkin = lit(all, sheet);
   const lamp = figure(lampSkin, uvOf(PARTS.lamp), (lampH * lw) / lh, lampH, [1, 1, 1, 0.55]);
   lamp.position.copy(LAMP);
   const halo = blur(1.5, 1.5, 0xffa64a, 0.5);
@@ -145,7 +153,7 @@ export function build(kit: Kit): World {
   pool.position.set(LAMP.x, 0.02, LAMP.z - 0.3);
   pool.renderOrder = 2;
   room.add(lamp, halo, pool, shadow(LAMP.x, LAMP.z, 0.62, 0.3, 0.6));
-  const dust = new Motes(kit, 26, 0xffd9a0, { drag: 0.1, sway: 0.12 });
+  const dust = new Motes(26, 0xffd9a0, { drag: 0.1, sway: 0.12 });
   room.add(dust.points);
   let nextDust = 0;
 
@@ -153,7 +161,7 @@ export function build(kit: Kit): World {
   const doors = new Group();
   doors.position.y = EYE;
   scene.add(doors);
-  const doorSkin = lit(kit, all, texture(barnPic('door')!), { plain: true });
+  const doorSkin = lit(all, texture(barnPic('door')!), { plain: true });
   const [dw, dh] = [0.86, 1.18];
   const leaves = ([[7, 2, 371, 509], [389, 2, 372, 509]] as const).map((at, side) => {
     const [u0, v0, u1, v1] = uvOf(at, 768, 512);
@@ -200,14 +208,14 @@ export function build(kit: Kit): World {
       for (const x of [a + 0.1, b - 0.1]) wood.quad([v(x - 0.07, 0, -0.02), v(x + 0.07, 0, -0.02), v(x + 0.07, y - 0.02, -0.02), v(x - 0.07, y - 0.02, -0.02)], uv, [1.1, 1, 0.95, 0], true);
     }
     const bales = perches.map((p, i) => p === 'hay' || (i === 2 && p === 'floor') ? SEATS[i] : null);
-    if (wood.size) room.add((beam = wood.mesh(lit(kit, all, doorSkin.uniforms.map.value))));
+    if (wood.size) room.add((beam = wood.mesh(lit(all, doorSkin.uniforms.map.value))));
 
     ones = stage.cast.flatMap((actor, i) => {
       const picture = barnPic(artName(actor));
       if (!picture) return [];
       const { high, left, perch } = figureOf(actor);
       const wide = (high * picture.naturalWidth) / 2 / picture.naturalHeight;
-      const skin = lit(kit, all, texture(picture));
+      const skin = lit(all, texture(picture));
       const mesh = figure(skin, half(false), wide, high);
       const spot = new Group();
       spot.position.copy(SEATS[i] ?? SEATS[2]);

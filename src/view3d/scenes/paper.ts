@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import type { Kit } from '../viewer';
-import { action, draw, panel, params, pictures } from './arts';
+import { action, draw, fine, panel, params, pictures } from './arts';
 import { sound } from '../../sound/engine';
 
 const cast = ['barista', 'chef', 'doctor', 'smith', 'stargazer', 'explorer'];
@@ -8,15 +8,17 @@ const art = pictures('theater', [...cast, 'tree', 'castle', 'bush', 'mill', 'sli
 export const loadPaper = art.load;
 
 function sky(top: string, base: string) {
-  return draw(512, 256, (c) => {
+  return fine(512, 256, 2, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, top);
     g.addColorStop(1, base);
     c.fillStyle = g;
     c.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 11500; i++) {
-      c.fillStyle = i % 2 ? '#ffffff0e' : '#26184210';
-      c.fillRect((i * 71) % 512, (i * i * 137 + i * 193) % 251, 1, 2);
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = i % 2 ? '#ffffff06' : '#26184208';
+      c.beginPath();
+      c.ellipse((i * 71) % 512, (i * i * 137 + i * 193) % 251, 18 + (i % 7) * 7, 3 + (i % 5) * 2, 0, 0, 7);
+      c.fill();
     }
   });
 }
@@ -58,7 +60,10 @@ export function paper(kit: Kit) {
   const [field, cave, night] = acts;
   for (const [i, act] of acts.entries()) {
     const back = panel(backdrops[i], 34, 8);
+    back.material.alphaTest = 0;
+    back.material.alphaToCoverage = false;
     back.position.set(0, 4, -4.73);
+    back.renderOrder = 2;
     act.add(back);
     const roof = new Mesh(new PlaneGeometry(34, 5.4), new MeshBasicMaterial({ color: [0x27335f, 0x21152e, 0x0e1030][i] }));
     roof.rotation.x = Math.PI / 2;
@@ -75,7 +80,7 @@ export function paper(kit: Kit) {
   const hero = puppet(field, 'explorer', 0, -0.59, 1.06, 1.95);
   const blobs = [0, 1, 2].map((i) => puppet(field, 'slime', 0, -0.29 - i * 0.065, 1.36 - i * 0.2, 1.04 - i * 0.13));
   const moon = panel(
-    draw(96, 96, (c) => {
+    fine(96, 96, 3, (c) => {
       c.fillStyle = '#ffe4a7';
       c.beginPath();
       c.arc(48, 48, 44, 0, Math.PI * 2);
@@ -92,7 +97,7 @@ export function paper(kit: Kit) {
   field.add(moon);
   rod(field, 0.22, 6.49, -2.87, 0.014, 2.2);
   const cloud = panel(
-    draw(144, 50, (c) => {
+    fine(144, 50, 3, (c) => {
       c.fillStyle = '#dbc4bd';
       c.strokeStyle = '#fff1ce';
       c.lineWidth = 3;
@@ -118,7 +123,7 @@ export function paper(kit: Kit) {
   });
 
   const rocks = panel(
-    draw(480, 220, (c) => {
+    fine(480, 220, 3, (c) => {
       for (let i = 0; i < 32; i++) {
         const x = i * 16;
         c.fillStyle = i % 2 ? '#542a36' : '#784237';
@@ -151,12 +156,12 @@ export function paper(kit: Kit) {
   const boat = puppet(night, 'boat', 0, -0.2, 3.42, 1.3);
   for (const [i, name] of ['barista', 'stargazer'].entries()) prop(boat, name, i - 0.5, 0.7, -0.14, 0.74, 1.26);
   const stars = panel(
-    draw(500, 218, (c) => {
+    fine(500, 218, 3, (c) => {
       for (let i = 0; i < 43; i++) {
         const x = (i * 139) % 500,
           y = 16 + ((i * 157) % 114);
         c.fillStyle = '#ffdc89';
-        c.fillRect(x, 0, 1, y);
+        c.fillRect(x - 0.3, 0, 0.6, y);
         c.beginPath();
         for (let k = 0; k <= 10; k++) {
           const r = (k % 2 ? 2 : 5) * (1 + (i % 3) * 0.42);
@@ -166,7 +171,11 @@ export function paper(kit: Kit) {
       }
       for (let i = 0; i < 4; i++) {
         c.fillStyle = ['#5379ac', '#315c8b', '#214675', '#152d58'][i];
-        for (let x = 0; x < 500; x++) c.fillRect(x, 180 + i * 10 + 6 * Math.sin(x / 15 + i), 1, 50);
+        c.beginPath();
+        c.moveTo(0, 218);
+        for (let x = 0; x <= 500; x += 2) c.lineTo(x, 180 + i * 10 + 6 * Math.sin(x / 15 + i));
+        c.lineTo(500, 218);
+        c.fill();
       }
     }),
     15,
@@ -175,13 +184,13 @@ export function paper(kit: Kit) {
   stars.position.set(0, 4.15, -3.78);
   night.add(stars);
   const drape = panel(
-    draw(480, 256, (c) => {
-      for (let i = 0; i < 480; i++) {
+    fine(480, 256, 3, (c) => {
+      for (let i = 0; i < 480; i += 1 / 3) {
         const a = 0.56 + 0.33 * Math.sin(i * 0.31) + 0.13 * Math.sin(i * 0.62);
         c.fillStyle = 'rgb(' + Math.floor(46 + 132 * a) + ' ' + Math.floor(11 + 16 * a) + ' ' + Math.floor(31 + 20 * a) + ')';
-        c.fillRect(i, 0, 1, 256);
+        c.fillRect(i, 0, 0.4, 256);
         c.fillStyle = '#d69443';
-        c.fillRect(i, 245, 1, 3);
+        c.fillRect(i, 243.4 + Math.abs(Math.sin(i * 0.155)) * 2, 0.4, 4);
       }
     }),
     12.86,
@@ -190,10 +199,12 @@ export function paper(kit: Kit) {
   scene.add(drape);
 
   const flower = panel(
-    draw(36, 50, (c) => {
+    fine(36, 50, 4, (c) => {
       c.fillStyle = '#84b34a';
-      c.fillRect(16, 14, 3, 35);
-      c.fillRect(8, 29, 10, 5);
+      c.fillRect(16.6, 14, 2, 35);
+      c.beginPath();
+      c.ellipse(12, 31, 6.5, 2.6, 0.45, 0, 7);
+      c.fill();
       c.fillStyle = '#ff5170';
       for (let i = 0; i < 6; i++) {
         c.beginPath();
@@ -201,7 +212,9 @@ export function paper(kit: Kit) {
         c.fill();
       }
       c.fillStyle = '#ffdf55';
-      c.fillRect(14, 12, 8, 8);
+      c.beginPath();
+      c.arc(18, 16, 4.6, 0, 7);
+      c.fill();
     }),
     0.35,
     0.52,
@@ -239,7 +252,7 @@ export function paper(kit: Kit) {
     src.start();
   }
 
-  const screen = draw(512, 270, () => {});
+  const screen = draw(1024, 540, () => {});
   const slide = panel(screen, 9.7, 4.78);
   scene.add(slide);
   let frame = -1,
@@ -271,7 +284,7 @@ export function paper(kit: Kit) {
         const image = new Image();
         image.onload = () => {
           if (!closed && frame === index) {
-            screen.getContext('2d')!.drawImage(image, 0, 0, 512, 270);
+            screen.getContext('2d')!.drawImage(image, 0, 0, 1024, 540);
             slide.material.map!.needsUpdate = true;
           }
         };

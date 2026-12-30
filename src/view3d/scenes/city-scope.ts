@@ -4,6 +4,7 @@ import { seed, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { draw, kitArts, panel, params } from './arts';
 import { cutouts, sheet, windows } from './city-art';
+import { flake } from './river-light';
 
 export const view = 'scope';
 const sides = [...'nesw'];
@@ -50,7 +51,9 @@ function quadrant(kit: Kit, i: number, random: () => number, lit: number[]) {
       c.fillRect(0, 0, width, h);
       for (let k = 0; k < 140; k++) {
         c.fillStyle = k % 3 ? '#a7cbf482' : '#ffffda';
-        c.fillRect(random() * width, random() * h * 0.16, 1.5, 1.5);
+        c.beginPath();
+        c.arc(random() * width, random() * h * 0.16, 0.9 + random() * 0.9, 0, tau);
+        c.fill();
       }
       windows(c, pixels, random, false, (x, y) => {
         if (random() < 0.17) {
@@ -63,7 +66,7 @@ function quadrant(kit: Kit, i: number, random: () => number, lit: number[]) {
       for (const x of [0.29, 0.41, 0.58, 0.715]) {
         for (let j = 0; j < 58; j++) {
           c.fillStyle = j % 4 ? '#ffbc544a' : '#ffe59a99';
-          c.fillRect(width * x + random() * 16 - 8, h * 0.56 + random() * 94, 1 + random() * 6, 1);
+          c.fillRect(width * x + (random() * 16 - 8) * h / 622, h * 0.56 + random() * 94 * h / 622, (1 + random() * 6) * h / 622, 1.2);
         }
       }
     }
@@ -85,8 +88,9 @@ function quadrant(kit: Kit, i: number, random: () => number, lit: number[]) {
 
 // Same half-second launch schedule, pauses, colors and start time as fairPark.
 function display(kit: Kit) {
-  const canvas = draw(480, 230, () => {}), ctx = canvas.getContext('2d')!;
+  const canvas = draw(960, 460, c => c.scale(2, 2)), ctx = canvas.getContext('2d')!;
   const sparks = panel(canvas, 33, 15.8);
+  sparks.material.alphaToCoverage = false;
   sparks.material.alphaTest = 0;
   sparks.material.transparent = true;
   sparks.material.depthWrite = false;
@@ -133,7 +137,9 @@ function display(kit: Kit) {
           px = tx; py = ty;
         }
         ctx.fillStyle = '#fffacb';
-        ctx.fillRect(px - 1.6, py - 1.6, 3.2, 3.2);
+        ctx.beginPath();
+        ctx.arc(px, py, 1.9, 0, tau);
+        ctx.fill();
       }
     }
     sparks.material.map!.needsUpdate = true;
@@ -151,16 +157,17 @@ export function build(kit: Kit) {
   layer.insertBefore(lens, layer.querySelector('button'));
   scene.background = new Color(kit.night ? 0x14245b : 0x7abcef);
   for (let i = 0; i < 4; i++) quadrant(kit, i, random, lights);
-  const geometry = new BufferGeometry();
+  const bulb = flake(), geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(lights, 3));
-  const glow = new Points(geometry, new PointsMaterial({ size: 0.31, color: 0xffef9a }));
+  const glow = new Points(geometry, new PointsMaterial({ size: 0.4, color: 0xffef9a, map: bulb, transparent: true, depthWrite: false }));
   scene.add(glow);
   const { place, dispose } = cutouts(kit, town.image);
   const displayFire = display(kit);
   const look = new Vector3();
   const direction = opts?.work ?? (Number(query.get('start')) || 0);
   kit.yaw = -direction * arc + (direction === 0 ? 0.235 : 0);
-  kit.zoom = Math.max(1, Math.min(10, Number(query.get('zoom')) || 1));
+  kit.zoomMax = 6;
+  kit.zoom = Math.max(1, Math.min(kit.zoomMax, Number(query.get('zoom')) || 1));
 
   // Angular widths keep the painted roofs and nearby railing in proportion.
   const ring = new Group();
@@ -189,7 +196,8 @@ export function build(kit: Kit) {
     }
   }
   const wheel = prop('wheel', -0.344, 0.238, 66, 0.137);
-  const frame = panel(draw(112, 108, c => {
+  const frame = panel(draw(448, 432, c => {
+    c.scale(4, 4);
     for (const side of [-1, 1]) {
       c.beginPath();
       c.moveTo(56, 48);
@@ -208,10 +216,13 @@ export function build(kit: Kit) {
   scene.add(frame);
   if (kit.night) wheel.material.color.set(0xffdfa5);
   const boat = prop('boat', 0, 0.68, 43, 0.124);
-  const wake = panel(draw(152, 36, c => {
+  const wake = panel(draw(456, 108, c => {
+    c.scale(3, 3);
     for (let n = 0; n < 84; n++) {
       c.fillStyle = kit.night ? '#ffd27c' : '#d7f6fa';
-      c.fillRect(random() * 142, random() * 31, 1 + random() * 10, 2);
+      c.beginPath();
+      c.ellipse(5 + random() * 142, 2 + random() * 31, 1 + random() * 6, 0.8, 0, 0, tau);
+      c.fill();
     }
   }), 6.6, 0.87);
   boat.add(wake);
@@ -292,6 +303,6 @@ export function build(kit: Kit) {
       for (const step of secrets) step();
       displayFire(elapsed);
     },
-    dispose,
+    dispose() { bulb.dispose(); dispose(); },
   };
 }

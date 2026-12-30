@@ -2,14 +2,12 @@ import { Group, Vector3 as V, type ShaderMaterial } from 'three';
 import { Model, gold, red, cream, iron, teal, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { paint } from '../kit/model';
+import { FAIR_LOTS } from '../../game/fairLots';
 import { park } from './park';
+import { STEP } from './scenery';
 import { lamps } from './lamps';
 
-export const lots = {
-  ship:[87,52.5,10,7,45], swing:[72,64,8,8,45], cups:[84.5,72.5,9,9,45],
-  drop:[76.5,44.5,5,5,40], flume:[26.5,23,7,4,60], swan:[75.5,28,5,2,60],
-  carousel:[29,76,6,6,60], bump:[75,85,12,10,45], train:[35,93,6,4,30], wheel:[75,13,4,2,120],
-} as const;
+export const lots = FAIR_LOTS;
 export type Lot = keyof typeof lots;
 export interface Machine {
   back: Group;
@@ -30,17 +28,20 @@ export function chassis(material:ShaderMaterial) {
 
 type Surroundings=(kit:Kit,material:ShaderMaterial)=>{update(t:number):void;dispose():void};
 /** around을 주면 놀이공원이 아닌 곳에 선 기구다. 기구가 그 장면의 (0, 0)에 선다. */
-export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:number)=>Machine, around?:Surroundings) {
-  const [px,pz,,,seconds]=lots[id];
-  const x=around?0:px,z=around?0:pz;
+export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:number, angle?:number)=>Machine, around?:Surroundings) {
+  const lot=lots[id];
+  const {x,z,level,seconds}=around?{...lot,x:0,z:0,level:0}:lot;
   const material=paint(kit);
   const surroundings=(around??park)(kit,material);
-  const ride=make(material,kit.seat);
+  const ride=make(material,kit.seat,kit.angle);
   const {back,front,moving,seat}=ride;
   const origin=new Group();
-  origin.position.set(x,0,z);
+  origin.position.set(x,level*STEP,z);
   origin.add(back,moving,front);
   kit.scene.add(origin);
+  // 눈앞의 객차를 먼저 그려 덮이는 받침대와 풍경에 들어갈 픽셀 계산을 덜어낸다.
+  moving.traverse(child=>{if(child instanceof Group&&child.renderOrder===0)child.renderOrder=-2;});
+  seat.renderOrder=-5;
   seat.add(kit.camera);
   const lights=kit.night?[back,front,moving].map(obj=>lamps(obj,true)):[];
   return {

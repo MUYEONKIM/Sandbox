@@ -1,11 +1,13 @@
 import {
-  CanvasTexture, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
+  CanvasTexture, Mesh, type MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from 'three';
+import { cutout, cutoutPaint } from '../kit/clear';
 import type { Kit } from '../viewer';
 import { seatPortrait, type SeatFrame } from './seatPortrait';
 
 // 눈에서 좌석까지의 앞쪽 거리. 안전바와 창 안에 둔다.
 const distances: Partial<Record<Kit['id'], number>> = {
+  tram: .46,
   'fair-ship': .64, 'fair-wheel': .49, 'fair-swing': 1.34, 'fair-carousel': 1.48, 'roof-carousel': 1.48,
   'fair-drop': .32, 'fair-cups': .53, 'fair-bump': .49, 'fair-swan': .42,
   'fair-flume': .39, 'fair-train': .75, 'fair-coaster': .42,
@@ -43,11 +45,10 @@ export function seatmate(kit: Kit) {
         if (person) person.visible = false;
         if (frame?.source.image) {
           aspect = frame.cutWidth / frame.cutHeight;
-          const map = new CanvasTexture(seatPortrait(frame));
-          map.magFilter = NearestFilter;
+          const map = cutout(new CanvasTexture(seatPortrait(frame)));
           map.colorSpace = SRGBColorSpace;
           if (!person) {
-            const material = new MeshBasicMaterial({ alphaTest: .45, color: kit.night ? 0xc3bade : 0xffffff });
+            const material = cutoutPaint({ color: kit.night ? 0xc3bade : 0xffffff });
             material.addEventListener('dispose', () => material.map?.dispose());
             person = new Mesh(new PlaneGeometry(), material);
             camera.parent!.add(person);

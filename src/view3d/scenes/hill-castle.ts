@@ -58,7 +58,7 @@ export function build(kit: Kit) {
         float y=.2+o*.2+.12*sin(v.x*7.+time*.11+o*2.)+.09*noise(vec2(v.x*9.+time*.07,o)),d=v.y-y;
         float a=smoothstep(0.,.03,d)*exp(-d*5.5)*(.45+.55*noise(vec2(v.x*70.+time*.5,o*9.)))*smoothstep(0.,.2,v.x)*smoothstep(1.,.8,v.x);
         c+=mix(vec3(.25,1.,.72),vec3(.62,.42,1.),clamp(d*2.6+o*.2,0.,1.))*a;}
-        gl_FragColor=vec4(floor(c*14.+.5)/14.*power*.8,1.);}`,
+        gl_FragColor=vec4((c)*power*.8,1.);}`,
   }));
   curtain.position.set(0, 47, -140);
   curtain.renderOrder = -8;
@@ -126,17 +126,17 @@ export function build(kit: Kit) {
         float gone=texture2D(mask,v).r;
         // 세 폭의 창마다 서리꽃이 네 귀에서 핀다
         vec2 q=vec2(fract(v.x*3.),v.y);vec2 e=min(q,1.-q);
-        vec4 f=texture2D(fern,vec2(q.x,fract(v.y*1.7)));
+        vec4 f=cut(fern,vec2(q.x,fract(v.y*1.7)));
         float grain=noise(v*vec2(34.,40.))*.5+noise(v*vec2(90.,96.))*.3+noise(v*vec2(170.,180.))*.2;
         float vein=smoothstep(.46,.5,noise(v*17.+grain))*smoothstep(.56,.5,noise(v*17.+grain));
         float keep=1.-gone+(grain-.5)*.42*smoothstep(0.,.3,gone)*smoothstep(1.,.6,gone);
         float a=smoothstep(.3,.62,keep);
         vec3 k=mix(vec3(.38,.46,.74),vec3(.66,.76,.98),grain*.75+.18*smoothstep(.3,0.,min(e.x,e.y)));
-        k=mix(k,vec3(.95,.98,1.),f.a>.5?.72:vein*.35);
+        k=mix(k,vec3(.95,.98,1.),mix(vein*.35,.72,edgeOf(f.a,.5)));
         float rim=smoothstep(.3,.42,keep)*smoothstep(.62,.45,keep);k=mix(k,vec3(.93,.97,1.),rim*.8);
         k*=mix(vec3(.62,.66,.84),vec3(1.),dot(tone,vec3(.33))*.5);
         float d=distance(w,lampAt);k+=lamp*.24*exp(-d*d*.9)*(.6+.6*grain);
-        k+=step(.985,hash(floor(v*150.)))*(.5+.5*sin(time*2.+hash(floor(v*150.)+3.)*40.))*.5;
+        k+=sparkle(v*vec2(110.,100.),.965)*.75;
         a*=.9+.08*grain;
         if(a<.02)discard;gl_FragColor=vec4(k,a);
       }`,
@@ -196,6 +196,7 @@ export function build(kit: Kit) {
         look = .15;
         for (const o of homes) if (!o.on && place.touched && clear(o) > .5) {
           o.on = true;
+          kit.acted?.();
           const n = homes.filter(q => q.on).length;
           place.note([392, 440, 523, 587, 659, 784, 880, 1047, 1175][n - 1], { long: 1.5, gain: .045, wave: 'triangle', rise: .03 });
           if (n >= homes.length - 2 && !done) {

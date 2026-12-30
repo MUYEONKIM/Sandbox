@@ -45,7 +45,7 @@ export function build(kit: Kit) {
         vec2 p=c.xy/c.w;p.x*=size.x/size.y;vec2 l=vec2((p.x-lens.x)/wide,(p.y-lens.y)/lens.z);l=pow(abs(l),vec2(2.5));
         float r=pow(l.x+l.y,.4),in_=smoothstep(1.02,.96,r);
         cover=mix(cover,(.02+.22*smoothstep(.45,.75,n))*(1.-.35*worn),in_*step(.001,lens.z));
-        float k=clamp(cover*amount,0.,.97);k=floor(k*12.+dither())/12.;
+        float k=clamp(cover*amount,0.,.97);
         vec3 col=haze*(.74+n*.55);
         col=mix(col,vec3(.98,.66,.26)*(.6+.4*haze),in_*.35);
         gl_FragColor=vec4(col,k+in_*.05);}`,
@@ -76,7 +76,7 @@ export function build(kit: Kit) {
     down() { held = true; place.note(240, { to: 190, long: .08, gain: .035, wave: 'triangle' }); },
     move(_dx, dy) { want = clamp(want + dy * 2.6); },
     // 반쯤 끌면 제자리에 척 걸린다. 톡 눌러도 쓰거나 올린다
-    up(tapped) { held = false; const on = tapped ? want < .5 : want > .4; want = on ? 1 : 0; place.note(on ? 150 : 210, { to: on ? 90 : 260, long: .12, gain: .07, wave: 'triangle' }); },
+    up(tapped) { held = false; const on = tapped ? want < .5 : want > .4; want = on ? 1 : 0; if (on) kit.acted?.(); place.note(on ? 150 : 210, { to: on ? 90 : 260, long: .12, gain: .07, wave: 'triangle' }); },
   });
   place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.8; kit.pitch += dy * 1.6; } });
   const gale = place.noise('bandpass', 420, .6), hiss = place.noise('highpass', 3000, .5), low = place.noise('lowpass', 120, .8);

@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, Points, ShaderMaterial, Vector3 as V, type IUniform } from 'three';
+import { tall } from '../kit/clear';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
@@ -81,18 +82,21 @@ export function build(kit: Kit) {
   const spray = new BufferGeometry();
   spray.setAttribute('position', new Float32BufferAttribute(birth, 3));
   spray.setAttribute('shot', new Float32BufferAttribute(shot, 3));
-  const burst: Record<string, IUniform> = { age: { value: 99 }, tall: { value: 1 } };
+  const burst: Record<string, IUniform> = { age: { value: 99 }, tall };
   const fountain = new Points(spray, new ShaderMaterial({
     uniforms: burst, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: `attribute vec3 shot;uniform float age,tall;varying float k;
       void main(){float t=age-position.x;k=t<0.||t>3.?0.:1.-t/3.;vec4 q=modelViewMatrix*vec4(shot.x*t,shot.y*t-2.5*t*t,0.,1.);
-        gl_Position=projectionMatrix*q;gl_PointSize=k<=0.?0.:clamp((.42+.5*shot.z)*projectionMatrix[1][1]*tall*.5/-q.z,1.5,20.);}`,
-    fragmentShader: 'varying float k;void main(){if(k<=0.)discard;gl_FragColor=vec4(mix(vec3(1.,.2,.04),vec3(1.,.82,.4),k)*min(1.,k*2.),1.);}',
+        gl_Position=projectionMatrix*q;gl_PointSize=k<=0.?0.:clamp((.42+.5*shot.z)*projectionMatrix[1][1]*tall*.5/-q.z,1.5,tall*.05);}`,
+    fragmentShader: 'varying float k;void main(){if(k<=0.)discard;float r=smoothstep(1.,.55,length(gl_PointCoord-.5)*2.);gl_FragColor=vec4(mix(vec3(1.,.2,.04),vec3(1.,.82,.4),k)*min(1.,k*2.)*r,1.);}',
   }));
   fountain.position.copy(around(crater, 100, 1.65 + 8.2));
   fountain.frustumCulled = false;
   scene.add(fountain);
   const flash = place.glow(0xff7a2a, 17, fountain.position);
+
+  // 바깥은 창틀과 덧문을 그린 뒤에 그려 가린 자리를 셈하지 않는다
+  scene.traverse(m => { if (m instanceof Mesh && !m.renderOrder) m.renderOrder = 2; });
 
   // 전망대: 검은 돌방과 창틀
   const pitch = (head - sill) / slats, room = new Solid(), z0 = front - .04;
@@ -115,7 +119,9 @@ export function build(kit: Kit) {
   room.box('volcano-stone', px, .1, pz, .86, .2, .56, { scale: .9, tint: 1.5, bevel: .03 });
   room.box('volcano-stone', px, .46, pz, .66, .56, .4, { scale: .9, tint: 1.35 });
   room.box('volcano-stone', px, py - .07, pz, .82, .14, .52, { scale: .9, tint: 1.6, bevel: .03 });
-  scene.add(room.group(place));
+  const stones = room.group(place);
+  stones.traverse(m => { m.renderOrder = 1; }); // 창틀이 가린 돌벽도 셈하지 않는다
+  scene.add(stones);
   const frame = place.card('volcano-frame', 4.67, 4.4, { flat: false, ember: 1, glow: .05 });
   frame.geometry = frame.geometry.clone();
   frame.geometry.setAttribute('paint', new Float32BufferAttribute(Array.from({ length: frame.geometry.getAttribute('position').count * 3 }, () => 1.35), 3));
@@ -150,15 +156,15 @@ export function build(kit: Kit) {
   arm.add(knob);
   const shine = ((arm.children[0] as Group).children as Mesh<BufferGeometry, ShaderMaterial>[]).map(m => m.material.uniforms);
 
-  // 덧문 사이로 드는 빛줄기
-  const beams = blades.map((g, i) => {
-    const power = { value: 0 }, m = new Mesh(new PlaneGeometry(half * 1.96, 4.2), new ShaderMaterial({
+  // 덧문 사이로 드는 빛줄기. 화면을 넓게 덮어 비싸므로 한 장 걸러 세 장만 둔다
+  const beams = blades.filter((_, i) => i % 2 === 0).map((g, i) => {
+    const power = { value: 0 }, m = new Mesh(new PlaneGeometry(half * 1.96, 3), new ShaderMaterial({
       uniforms: { power, time: u.time, id: { value: i } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `${glsl}uniform float power,id;varying vec2 v;void main(){float d=1.-v.y,a=exp(-d*2.6)*smoothstep(0.,.05,v.x)*smoothstep(1.,.95,v.x)*(.55+.45*noise(vec2(v.x*7.+time*.12+id*4.,d*2.-time*.2)));
-        a=floor(a*power*9.+dither())/9.;gl_FragColor=vec4(vec3(1.,.42,.16)*a*.3,1.);}`,
+      fragmentShader: `${glsl}uniform float power,id;varying vec2 v;void main(){float d=(1.-v.y)*.714,a=(exp(-d*2.6)-.156)*1.18*smoothstep(0.,.05,v.x)*smoothstep(1.,.95,v.x)*(.55+.45*noise(vec2(v.x*7.+time*.12+id*4.,d*2.-time*.2)));
+        a=(a*power);gl_FragColor=vec4(vec3(1.,.42,.16)*a*.5,1.);}`,
     }));
-    m.geometry.translate(0, -2.1, 0);
+    m.geometry.translate(0, -1.5, 0);
     m.rotation.x = -1.12;
     m.position.set(0, g.position.y - pitch * .3, front - .1);
     m.renderOrder = 6;

@@ -5,7 +5,7 @@ import { around, clamp, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
 
 export const view = 'seat', leave = '그만 보기';
-const art = pictures('hill', [...['far', 'bell', 'gate', 'bamboo', 'crane'].map(n => 'pagoda-' + n), 'coral-bench', 'wind-beam', 'cliff-rope', 'ice-lantern', 'cape-brass']);
+const art = pictures('hill', [...['far', 'bell', 'gate', 'bamboo', 'crane'].map(n => 'pagoda-' + n), 'pagoda-floor', 'wind-beam', 'cliff-rope', 'ice-lantern', 'cape-brass']);
 export const load = art.load;
 
 const beam = 3.42, back = -1.75, bellX = -.92, rest = .34, knock = -.06;
@@ -43,7 +43,7 @@ export function build(kit: Kit) {
           float d=length(w.xz)-wave*62.,push=wave<0.?0.:exp(-d*d*.012)*(1.-wave);
           float open=wave<0.?0.:smoothstep(6.,-8.,d)*smoothstep(1.,.55,wave)*.75;
           float a=smoothstep(.34,.74,n+push*.4)*smoothstep(0.,.32,v.y)*smoothstep(1.,.5,v.y)*smoothstep(0.,.08,v.x)*smoothstep(1.,.92,v.x);
-          a=floor((a*(1.-open)*.8+push*.12)*9.+dither())/9.;
+          a=((a*(1.-open)*.8+push*.12));
           gl_FragColor=vec4(mix(haze,vec3(1.),.3+push*.3)*mix(vec3(1.),tone,.6),a*.78);}`,
     }));
     m.position.set(0, y, z);
@@ -54,7 +54,8 @@ export function build(kit: Kit) {
 
   // 종루: 이끼 낀 마루, 기둥, 들보와 서까래
   const hall = new Solid();
-  for (let i = 0; i < 13; i++) hall.box('coral-bench', 0, -.06, 1.7 - i * .42, 6.6, .12, .4, { scale: .62, tint: 1.55 - (i % 3) * .1, bevel: .02 });
+  hall.quad('pagoda-floor', [new V(-3.3, 0, 1.9), new V(3.3, 0, 1.9), new V(3.3, 0, -3.54), new V(-3.3, 0, -3.54)], [0, 0, 6.6 / 2.4, 5.44 / 2.4], 1.12);
+  hall.box('wind-beam', 0, -.07, -3.52, 6.7, .14, .1, { scale: .7, turn: true });
   for (const s of [-1, 1]) {
     for (const z of [-3, .6]) hall.box('wind-beam', s * 2.75, 1.75, z, .3, 3.9, .3, { scale: .7, tint: .92, bevel: .05 });
     hall.box('wind-beam', s * 2.75, .82, -1.2, .1, .1, 3.4, { scale: .8, turn: true, tint: 1.1 });
@@ -64,10 +65,10 @@ export function build(kit: Kit) {
   }
   for (const z of [-3, back, .6]) hall.box('wind-beam', 0, z === back ? beam + .1 : 3.72, z, 6.4, z === back ? .3 : .26, z === back ? .34 : .26, { scale: .7, turn: true, tint: z === back ? 1.1 : .85, bevel: .05 });
   for (let i = 0; i < 9; i++) hall.beam('wind-beam', new V(-3.6 + i * .9, 3.8, -4.1), new V(-3.6 + i * .9, 4.7, 1.8), .12, .16, { tint: .8, scale: .8 });
-  hall.quad('coral-bench', [new V(-4, 3.92, -4.1), new V(4, 3.92, -4.1), new V(4, 4.86, 1.8), new V(-4, 4.86, 1.8)], [0, 0, 5, 3.4], .85);
+  hall.quad('pagoda-floor', [new V(-4, 3.92, -4.1), new V(4, 3.92, -4.1), new V(4, 4.86, 1.8), new V(-4, 4.86, 1.8)], [0, 0, 3.6, 2.6], .62);
   hall.box('wind-beam', 0, 3.86, -4.16, 8, .16, .12, { scale: .7, turn: true, tint: 1.15 });
   hall.tube('cliff-rope', [new V(2.12, beam, back), new V(2.12, 2.9, back)], .018, { sides: 5, scale: 1.4 });
-  hall.lathe('cape-brass', [[.02, beam - .02], [.13, beam - .06], [.13, beam - .16], [.02, beam - .2]], { seg: 10 });
+  hall.lathe('cape-brass', [[.02, beam - .02], [.1, beam - .05], [.13, beam - .1], [.13, beam - .14], [.09, beam - .19], [.02, beam - .21]], { seg: 24, around: .12, up: .25 });
   scene.add(hall.group(place));
   const gate = place.card('pagoda-gate', 4.5, 4.67, { sway: 0 });
   gate.position.set(0, -.18, -3.2);
@@ -116,7 +117,7 @@ export function build(kit: Kit) {
     const m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
       uniforms: { power, size }, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
       vertexShader: 'uniform float size;varying vec2 v;void main(){v=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*size;gl_Position=projectionMatrix*p;}',
-      fragmentShader: 'uniform float power,size;varying vec2 v;void main(){float r=length(v),a=smoothstep(1.-.24/size,1.-.06/size,r)*smoothstep(1.,1.-.04/size,r);a=floor(a*5.+.5)/5.;gl_FragColor=vec4(vec3(1.,.86,.52)*a*power,1.);}',
+      fragmentShader: 'uniform float power,size;varying vec2 v;void main(){float r=length(v),a=smoothstep(1.-.24/size,1.-.06/size,r)*smoothstep(1.,1.-.04/size,r);gl_FragColor=vec4(vec3(1.,.86,.52)*a*power,1.);}',
     }));
     m.position.set(bellX, beam - 1.35, back + .1);
     m.frustumCulled = false;
@@ -134,12 +135,12 @@ export function build(kit: Kit) {
   const cranes = Array.from({ length: 9 }, (_, i) => {
     const beat = { value: 0 }, size = { value: 1 }, bank = { value: 0 };
     const m = new Mesh(bird, new ShaderMaterial({
-      uniforms: { ...u, map: { value: place.texture('pagoda-crane') }, beat, size, bank }, side: DoubleSide,
+      uniforms: { ...u, map: { value: place.texture('pagoda-crane') }, beat, size, bank }, side: DoubleSide, alphaToCoverage: true,
       vertexShader: `uniform float beat,size,bank;varying vec2 v;varying float d,up;
         void main(){v=uv;float x=position.x,a=abs(x),f=sin(beat);vec2 p=vec2(x*(1.-.12*abs(f)*a),position.y*.58+a*a*f*.3);up=f*a;
           p=mat2(cos(bank),sin(bank),-sin(bank),cos(bank))*p*size;vec4 q=modelViewMatrix*vec4(0.,0.,0.,1.);q.xy+=p;d=-q.z;gl_Position=projectionMatrix*q;}`,
       fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 haze;uniform float reach,thick;varying vec2 v;varying float d,up;
-        void main(){vec4 t=texture2D(map,v);if(t.a<.5)discard;gl_FragColor=vec4(mix(grade(t.rgb*(1.02-.16*up)),haze,thick*(1.-exp(-d/reach))),1.);}`,
+        void main(){vec4 t=cut(map,v);t.a=edgeOf(t.a,.5);if(t.a<=0.)discard;gl_FragColor=vec4(mix(grade(t.rgb*(1.02-.16*up)),haze,thick*(1.-exp(-d/reach))),t.a);}`,
     }));
     m.frustumCulled = false;
     m.visible = false;
@@ -156,6 +157,7 @@ export function build(kit: Kit) {
     swayV -= force * .55;
     shake = force;
     strikes++;
+    kit.acted?.();
     asleep = 0;
     // 낮은 종: 어긋난 두 음이 서로 밀며 길게 운다
     for (const [k, g, long] of [[1, .2, 7], [1.012, .15, 7], [2.02, .1, 5], [2.74, .06, 3.4], [4.1, .035, 2.2], [5.6, .02, 1.2]]) place.note(98 * k, { long: long * (.5 + force * .5), gain: g * (.35 + force * .65), rise: .006 });

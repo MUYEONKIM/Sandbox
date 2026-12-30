@@ -45,6 +45,7 @@ interface Room {
   /** 낮은 음, 가운데, 높은 음이 들어가는 곳(왼쪽에서 오른쪽) */
   into: AudioNode[];
   nodes: AudioNode[];
+  prepare: number;
 }
 
 /** 방의 울림: 정해진 수열로 만든 1.5초의 잦아드는 소리 */
@@ -74,7 +75,6 @@ function build({ ctx, tone }: Outlet): Room {
   wet.gain.value = 0.2;
   const hall = ctx.createConvolver();
   hall.normalize = false;
-  hall.buffer = echo(ctx);
   hall.connect(wet).connect(tone);
   const into = [-0.22, 0, 0.22].map((pan) => {
     const node = ctx.createStereoPanner();
@@ -83,7 +83,9 @@ function build({ ctx, tone }: Outlet): Room {
     node.connect(hall);
     return node;
   });
-  return { ctx, into, nodes: [...into, hall, wet] };
+  // 첫 음에서는 직접음만으로도 바로 시작할 수 있게 잔향 계산을 분리한다.
+  const prepare = window.setTimeout(() => { hall.buffer = echo(ctx); }, 0);
+  return { ctx, into, nodes: [...into, hall, wet], prepare };
 }
 
 export class Grand {
@@ -95,6 +97,8 @@ export class Grand {
   private gone = false;
 
   constructor() {
+    const out = outlet();
+    if (out) this.room = build(out);
     void this.load();
   }
 
@@ -121,7 +125,10 @@ export class Grand {
   strike(note: number, vel: number, at = 0, auto = false): Voice | null {
     const out = outlet();
     if (!out || this.gone) return null;
-    if (this.room?.ctx !== out.ctx) this.room = build(out);
+    if (this.room?.ctx !== out.ctx) {
+      if (this.room) window.clearTimeout(this.room.prepare);
+      this.room = build(out);
+    }
     const { ctx, into } = this.room;
     const from = Math.max(at, ctx.currentTime);
     const again = this.voices.find((v) => v.note === note && v.at <= from);
@@ -189,7 +196,10 @@ export class Grand {
     const room = this.room;
     this.room = null;
     // 남은 울림이 잦아든 뒤에 뗀다.
-    if (room) window.setTimeout(() => room.nodes.forEach((n) => n.disconnect()), 1800);
+    if (room) {
+      window.clearTimeout(room.prepare);
+      window.setTimeout(() => room.nodes.forEach((n) => n.disconnect()), 1800);
+    }
   }
 }
 

@@ -54,8 +54,8 @@ export function build(kit: Kit) {
         k+=t*vec3(1.25,.86,.5)*halo*facet*.95;
         k+=vec3(1.,.84,.55)*pow(g,4.)*halo*.8;
         float ring=smoothstep(.16,.0,abs(d-.98))*.24;k+=vec3(1.,.74,.42)*ring*g;
-        vec2 c=floor(v*92.);float s=hash(c);k+=step(.988,s)*(.5+.5*sin(time*3.+s*400.))*vec3(1.,.92,.75)*(halo*1.4+.14+all*.4);
-        k=floor(k*26.+dither())/26.;
+        k+=sparkle(v*70.,.97)*1.3*vec3(1.,.92,.75)*(halo*1.4+.14+all*.4);
+        
         gl_FragColor=vec4(k,mix(.92,.03+.42*pow(g,2.),near));
       }`,
   }));
@@ -173,7 +173,7 @@ export function build(kit: Kit) {
         const d = o.at.distanceTo(spot);
         o.lit = ease(o.lit, smooth(1.15, .4, d), 7, dt);
         o.seen = o.lit > .7 && place.touched ? o.seen + dt : 0;
-        if (!o.found && o.seen > .3) { o.found = true; const n = things.filter(q => q.found).length; place.bell([523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760][n - 1], .045); }
+        if (!o.found && o.seen > .3) { o.found = true; kit.acted?.(); const n = things.filter(q => q.found).length; place.bell([523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760][n - 1], .045); }
         if (o.found) found++;
         o.card.material.uniforms.lit.value = .1 + o.lit * 1.25 + (o.found ? .16 + .05 * Math.sin(t * 1.6 + o.at.x) : 0) + done * .25;
         o.mark.power.value = ease(o.mark.power.value === 1 ? 0 : o.mark.power.value, o.found ? .3 + .08 * Math.sin(t * 1.6 + o.at.x) + done * .2 : 0, 2, dt);

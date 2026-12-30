@@ -543,6 +543,13 @@ function mirrored(r: TripRules, s: TripState, k: TripSkill, fx: TripEffects): Tr
   const m = grown(r, s, fx.mirror!, !!fx.facet);
   for (const key of CLEAR) delete m[key];
   for (const key of SHADE) if (m[key]) m[key] = Math.max(1, pct(m[key]!, k.echo!));
+  // 비춘 기술의 성장과 배율을 먼저 적용하고, 지금 쓴 기술의 갈래만 남긴다.
+  if (k.fork) {
+    m.shield += k.shield;
+    m.boost += k.boost;
+    m.fork = k.fork;
+    m.sign = k.sign;
+  }
   return { ...m, id: k.id, who: k.who, name: k.name, cost: k.cost, big: k.big, echo: k.echo, mirror: fx.mirror };
 }
 /** 챙긴 것까지 더한 기술 값. cost에는 묶이거나 모래에 빠져서 더 쓰는 기력도 들어 있다. 되비침과 두 모습은 지금 할 일로 바뀌므로 to도 여기서 읽는다 */

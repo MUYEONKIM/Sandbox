@@ -1,4 +1,6 @@
 import './play.css';
+import { closeOnBack, loadSoon } from '../view3d/look';
+import { VIEW3D_ON } from '../view3d/on';
 import { element } from '../ui/dom';
 import { Modal } from '../ui/modal';
 import type { PlayContext, PlayWindow } from '../game/plays';
@@ -24,6 +26,7 @@ export function playShell(ctx: PlayContext, kind: string, title: string): Shell 
   const closers: (() => void)[] = [];
 
   const onDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement && body.contains(e.target)) return;
     if (e.key === 'Escape') return;
     // 브라우저 단축키(새로 고침, 개발 도구)는 그대로 둔다.
     if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
@@ -50,4 +53,30 @@ export function playShell(ctx: PlayContext, kind: string, title: string): Shell 
       return modal.isOpen;
     },
   };
+}
+
+/** Keep the modal in charge of keys, Esc and map changes, including while the scene loads. */
+export function playView(ctx: PlayContext, shell: Shell, id: 'wheel' | 'beat-stage', desk: object, flat: () => void) {
+  if (!VIEW3D_ON) return flat();
+  const backdrop = shell.modal.box.parentElement!;
+  backdrop.hidden = true;
+  let view: { close(): void } | undefined;
+  const unhook = closeOnBack(shell.close);
+  shell.onClose(() => {
+    unhook();
+    view?.close();
+  });
+  const failed = () => {
+    if (!shell.isOpen) return;
+    backdrop.hidden = false;
+    flat();
+  };
+  void loadSoon(id).then(({ openView3D, daylight }) => {
+    if (!shell.isOpen) return;
+    const options = {
+      root: ctx.root, id, desk, ...daylight(), since: performance.now(), ms: Infinity,
+      cover: ctx.host.coverArts, onLeave: shell.close, failed,
+    };
+    view = openView3D(options);
+  }).catch(failed);
 }

@@ -43,14 +43,14 @@ export function closeOnBack(close: () => void) {
 }
 
 /** seen은 첫 장이 그려졌을 때, closed는 닫힌 뒤, flat은 3D를 열지 못했을 때 부른다 */
-export function lookAround(id: Place, { cover, seen, closed, flat }: { cover(on: boolean): void; seen(): void; closed(): void; flat(): void }) {
+export function lookAround(id: Place, { cover, seen, closed, flat, acted }: { acted?(): void; cover(on: boolean): void; seen(): void; closed(): void; flat(): void }) {
   const root = document.getElementById('hud')!, modal = new Modal(root, 'lm-telescope', '', 'paper');
   modal.box.parentElement!.hidden = true;
   let shown = false, view: { close(): void } | undefined;
   const fail = () => {
     if (!modal.isOpen) return;
     modal.close();
-    if (!shown) flat();
+    if (!shown || acted) flat();
   };
   modal.whenClosed(() => {
     view?.close();
@@ -61,7 +61,7 @@ export function lookAround(id: Place, { cover, seen, closed, flat }: { cover(on:
   void loadSoon(id).then(({ openView3D, daylight }) => {
     if (!modal.isOpen) return;
     view = openView3D({
-      root, id, since: performance.now(), ms: Infinity, ...daylight(), cover,
+      root, id, since: performance.now(), ms: Infinity, ...daylight(), cover, acted,
       ready: () => { shown = true; seen(); }, onLeave: () => modal.close(), failed: fail,
     });
   }).catch(fail);

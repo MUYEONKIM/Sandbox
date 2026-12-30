@@ -84,6 +84,10 @@ export class BlockChunks {
     this.chunks.get(Math.floor(x / CHUNK) * 1000 + Math.floor(y / CHUNK))?.images.delete(image);
   }
 
+  *images() {
+    for (const chunk of this.chunks.values()) yield* chunk.images.keys();
+  }
+
   /** 화면 회전(Q/E)으로 그림 자리가 모두 바뀐 뒤 한 번 부른다: 덩어리 사각형을 새로 세고 다음 update에서 화면과 다시 견준다. */
   rebound() {
     for (const chunk of this.chunks.values()) {

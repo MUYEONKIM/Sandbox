@@ -152,9 +152,10 @@
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%));
 }
 
-/* 좁은 화면: 제목·두 줄이 맨 위, 그 아래 트리와 장식 칸(3열) */
-@media (max-width: 600px) {
+/* 트리 185 + 장식 408 + 간격 84 + 틀 64 + 안팎 여백 48보다 좁으면 장식을 세 열로 둔다. */
+@media (max-width: 788px) {
   .tree-body {
+    --tree-compact: 1;
     grid-template-areas:
       'head head'
       'tree side';
@@ -173,7 +174,7 @@
   }
 
   .tree-side {
-    width: 108px;
+    width: 120px;
   }
 
   .tree-palette {

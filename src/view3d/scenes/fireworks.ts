@@ -5,7 +5,7 @@ const colors = [0xffbd4c, 0xf96f86, 0x6de9ec, 0xffefa6, 0xd6a3ff, 0x88ffad].map(
 const gold = new Color(0xffe89c), white = new Color(0xfff9cf);
 
 // 맵의 Fireworks와 같은 발사 시각, 색, 쉬는 간격. 3분을 지나가는 탑승에만 만든다.
-export function fireworks(kit: Kit) {
+export function fireworks(kit: Kit, offset?: readonly [number, number, number]) {
   if (kit.start === undefined) return;
   const start = (kit.start + 9 * 3600000) % 86400000 - 21 * 3600000;
   if (start >= 180000 || start + kit.ms <= 0) return;
@@ -19,6 +19,7 @@ export function fireworks(kit: Kit) {
     size: .52, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending,
   }));
   sparks.frustumCulled = false;
+  if (offset) sparks.position.set(...offset);
   kit.scene.add(sparks);
   let index = 0;
   function dot(x: number, y: number, z: number, color: Color, alpha: number) {

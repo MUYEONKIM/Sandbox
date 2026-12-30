@@ -13,6 +13,13 @@ const PLEASED = new Set(['smith', 'resident_01', 'resident_02', 'resident_12', '
 let romance: ReadonlySet<string> | null = null;
 let pending: Promise<void> | null = null;
 
+/** 접속 뒤 만난 손님은 앞서 받아 둔 명단에 없다. 대사와 함께 새로 확인한 값을 우선한다. */
+const known = new Map<string, boolean>();
+
+export function rememberRomance(id: string, enabled: boolean) {
+  known.set(id, enabled);
+}
+
 function load() {
   if (romance || pending) return;
   pending = (async () => {
@@ -28,6 +35,6 @@ function load() {
 
 /** 대화창에 넘기는 물음: 이 NPC에게 표정 시트의 둘째 칸(설렘이나 흐뭇함)을 써도 되는가 */
 export function fondOf(id: string): () => boolean {
-  load();
-  return () => PLEASED.has(id) || (romance?.has(id) ?? false);
+  if (!known.has(id)) load();
+  return () => PLEASED.has(id) || (known.get(id) ?? romance?.has(id) ?? false);
 }
