@@ -493,6 +493,15 @@ export class NameTags {
     return tag ? this.lifted(tag) : 0;
   }
 
+  /** 화면 점 (x, y)가 지금 보이는 이 이름표 위인지 */
+  hit(id: string, x: number, y: number) {
+    const tag = this.tags.get(id);
+    if (!tag || tag.far || tag.gone) return false;
+    const { w, h } = this.size(id);
+    const bottom = tag.y - this.lifted(tag) + (tag.hung ? h : 0);
+    return w > 0 && Math.abs(x - tag.x) < w / 2 + 6 && y < bottom + 6 && y > bottom - h - 6;
+  }
+
   /** 머리 위 말풍선. ms가 지나면 숨는다(NPC 말은 npcs.ts npcBubbleMs). */
   say(id: string, text: string, ms = BUBBLE_MS) {
     const tag = this.tags.get(id);

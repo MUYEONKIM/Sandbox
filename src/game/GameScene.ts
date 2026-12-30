@@ -1148,6 +1148,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private signs: Sign[] = [];
   private hillPosts: HillPost[] = [];
   private wayEnds: WayEndTag[] = [];
+  /** 문이 있는 건물의 이름표와 그 문(tapWalkDoor) */
+  private doorSigns: { tag: string; door: WalkDoor }[] = [];
   /** 길 끝 이름이 비켜 설 이름표와 크기(px). 맵에 들어가 길 끝에 처음 가까워질 때 잰다. */
   private wayRocks: { sign: Sign; w: number; h: number }[] = [];
   /** 길 끝 이름이 피하는 화면 판(단추, 작은 지도)과 내 이름표의 크기, 판을 다시 잴 때 */
@@ -2411,6 +2413,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (this.tapMark(at.x, at.y, false)) return;
         if (this.orchard?.click(this.me.tile, at.x, at.y) || this.clickRanch(at.x, at.y)) return;
         if (this.clickDoor(at.x, at.y) || this.tapWalkDoor(at.x, at.y, true)) return;
+        // 들고 있는 블록을 놓을 수 있는 칸이면 놓기가 먼저다. 아니면 문, 문의 이름, 고리를 누른 것은 그리로 간다.
+        const held = this.inventory.selectedStack;
+        const placing = !!held && isBlockItem(held.id) && this.placementSpot(placedBlock(held.id)) !== null;
+        if (!placing && (this.tapWalkDoor(at.x, at.y) || this.tapRing(at.x, at.y, false))) return;
         if (this.eventRoom) {
           const g = this.groundAtPoint(at.x, at.y);
           if (this.eventRoom.tap({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y)) return;
@@ -2968,6 +2974,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       walk = new WalkDoor([mark], portals, () => face.frame, DOOR_MARK);
       walk.decor = paintDoor;
       this.walkDoors.push(walk);
+      if (sign) this.doorSigns.push({ tag: sign.tag, door: walk });
     }
     const place = () => {
       const now = art();
@@ -6406,6 +6413,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.signs = [];
     this.hillPosts = [];
     this.wayEnds = [];
+    this.doorSigns = [];
     this.wayRocks = [];
     this.hillPostKey = -1;
     this.covers.clear();
@@ -7062,7 +7070,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 요리 설비(주방 화구·오븐·조리대, 캠프파이어 석쇠): 맞닿은 칸에 서서 설비를 누르면 요리 창
     if (this.cookKey(goal)) return;
     this.workGoal = null;
-    if (this.tapWalkDoor(wx, wy)) return;
+    if (this.tapWalkDoor(wx, wy) || this.tapRing(wx, wy, true)) return;
     if (this.tapJump(goal)) return;
     // 손이 닿지 않는 앉을 자리를 눌렀으면 옆 칸까지 걸어가서 앉는다.
     if (propSeatAt(this.mapId, goal.x, goal.y) || (isTower(this.mapId) && this.usableAt(goal)?.kind === 'seat')) this.seatGoal = goal;
@@ -7070,7 +7078,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.walkTo(goal);
   }
 
-  /** 당기기에서 짧게 눌러 걸어가는 칸: 문과 포탈, 우편함, 떨어진 물건. 빈 땅과 길 끝은 당겨서 간다. */
+  /** 당기기에서 짧게 눌러 걸어가는 칸: 문과 포탈, 우편함, 떨어진 물건. 빈 땅은 당겨서 가고, 길 끝은 고리와 이름만 누른다(tapRing). */
   private walksTo({ x, y }: Tile) {
     const portal = this.world.portalAt(x, y);
     return (portal !== undefined && !portal.edge) || this.away.isMailbox({ x, y }) || this.drops.at(x, y).length > 0;
@@ -11258,10 +11266,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 휴대폰에서 문 그림을 눌렀다: 그 문 칸(누른 곳에 가까운 쪽)의 문 앞 칸으로 걸어가 넘어간다. 이미 문 앞 칸이면 바로 넘어간다. 문을 눌렀으면 true
    */
   private tapWalkDoor(wx: number, wy: number, landmarkOnly = false) {
-    const door = this.exitAt(wx, wy) ?? this.walkDoors.find((d) => d.contains(wx, wy) && (!landmarkOnly || d === this.exitDoor || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to)));
+    const door =
+      this.exitAt(wx, wy) ??
+      this.walkDoors.find((d) => d.contains(wx, wy) && (!landmarkOnly || d === this.exitDoor || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to))) ??
+      // 건물의 이름: 문이 안 보이는 방향에서도 들어갈 수 있다.
+      (landmarkOnly ? undefined : this.doorSigns.find(({ tag }) => this.tagAt(tag, wx, wy))?.door);
     if (!door) return false;
+    if (this.seated) this.standUp();
     this.goDoor(door, wx);
     return true;
+  }
+
+  /** 맵 좌표에 이름표가 보이는지. 이름표는 화면 크기 그대로라 화면 자리로 본다 */
+  private tagAt(tag: string, wx: number, wy: number) {
+    const { worldView, zoom } = this.cameras.main;
+    return this.tags.hit(tag, (wx - worldView.x) * zoom, (wy - worldView.y) * zoom);
+  }
+
+  /** 포탈과 길 끝의 고리나 그 이름을 눌렀다: 그 칸까지 걸어가 넘어간다. 무기를 들고 싸우는 맵의 마우스는 공격이 먼저다. */
+  private tapRing(wx: number, wy: number, touch: boolean) {
+    if (!touch && this.inventory.selectedArm && (this.mapId === 'forest' || isAdventure(this.mapId))) return false;
+    const ring = this.portalSprites.find(
+      ({ portal, image, tag, exit }) =>
+        !exit && image.visible && ((Math.abs(wx - image.x) < 24 && wy > image.y - 22 && wy < image.y + 13) || this.tagAt(tag, wx, wy) || this.tagAt(`way-${portal.to}`, wx, wy)),
+    );
+    if (!ring) return false;
+    if (this.seated) this.standUp();
+    const { x, y } = ring.portal;
+    this.walkTo({ x, y });
+    return this.route.length > 0;
   }
 
   /** 문 앞 칸이면 지나가고, 아니면 wx에 가까운 문 앞 칸까지 걸어가서 지나간다 */
