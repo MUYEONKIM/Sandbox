@@ -55,11 +55,16 @@ export class KeepClear {
    * 자원 그림 전체(밀밭처럼 넓음)가 아니라 그 칸 자리만 본다. least만큼 덮어야 친다.
    */
   coversBox(image: Phaser.GameObjects.Image, box: { x: number; y: number; w: number; h: number }, least = 1) {
+    return this.hiddenIn(image, box, least) >= least;
+  }
+
+  /** 이 그림이 box를 덮는 픽셀 수. enough까지 세면 멈춘다 */
+  hiddenIn(image: Phaser.GameObjects.Image, box: { x: number; y: number; w: number; h: number }, enough = Infinity) {
     const ax = Math.round(image.x - image.displayOriginX);
     const ay = Math.round(image.y - image.displayOriginY);
-    if (ax >= box.x + box.w || box.x >= ax + image.width || ay >= box.y + box.h || box.y >= ay + image.height) return false;
+    if (ax >= box.x + box.w || box.x >= ax + image.width || ay >= box.y + box.h || box.y >= ay + image.height) return 0;
     const mask = alphaMask(image.frame);
-    if (!mask) return false;
+    if (!mask) return 0;
     const left = Math.max(ax, box.x);
     const top = Math.max(ay, box.y);
     const right = Math.min(ax + mask.width, box.x + box.w);
@@ -69,10 +74,10 @@ export class KeepClear {
       const row = (y - ay) * mask.width;
       for (let x = left; x < right; x++) {
         const column = image.flipX ? ax + mask.width - 1 - x : x - ax;
-        if (mask.alpha[row + column] && ++hidden >= least) return true;
+        if (mask.alpha[row + column] && ++hidden >= enough) return hidden;
       }
     }
-    return false;
+    return hidden;
   }
 
   /** rows가 있으면 b의 위 rows줄만 본다. b가 그림이 바뀌는 지킬 그림이면 그 그림 모두 가운데 하나라도 겹치면 덮는 것이다. */
