@@ -26,6 +26,7 @@ export const scenes = {
   wheel: () => import('./scenes/wheel'),
   tram: () => import('./scenes/tram'),
   lanterns: () => import('./scenes/lanterns'),
+  'homes-scope': () => import('./scenes/homes-scope'),
   'river-scope': () => import('./scenes/river-scope'),
   'city-scope': () => import('./scenes/city-scope'),
   'cable-car': () => import('./scenes/cable-car'),
