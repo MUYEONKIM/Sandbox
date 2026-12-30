@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace, type Object3D } from 'three';
+import { CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from 'three';
 import type { Kit } from '../viewer';
 import { cutout, cutoutPaint } from '../kit/clear';
 
@@ -59,5 +59,17 @@ export function cutouts(kit: Kit, image: (name: string) => HTMLImageElement) {
     parent.add(mesh);
     return mesh;
   }
-  return { place, dispose: () => textures.forEach(t => t.dispose()) };
+  // Draw solid scenery after the things in front. Hidden fragments can skip
+  // the texture sample, and no alpha coverage or cutout correction is needed.
+  function solid(parent: Object3D, name: string, x: number, y: number, z: number, w: number, h: number) {
+    const map = new CanvasTexture(image(name));
+    map.colorSpace = SRGBColorSpace;
+    const face = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, color: shade }));
+    face.material.addEventListener('dispose', () => map.dispose());
+    face.position.set(x, y, z);
+    face.renderOrder = 8;
+    parent.add(face);
+    return face;
+  }
+  return { place, solid, dispose: () => textures.forEach(t => t.dispose()) };
 }

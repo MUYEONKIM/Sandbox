@@ -36,7 +36,7 @@ function material(w: number, h: number, paint: (g: CanvasRenderingContext2D) => 
     }),
   );
   map.colorSpace = SRGBColorSpace;
-  const m = new MeshBasicMaterial({ map, alphaTest: 0.45 });
+  const m = new MeshBasicMaterial({ map });
   m.addEventListener('dispose', () => map.dispose());
   return m;
 }
@@ -51,7 +51,7 @@ export function build(kit: Kit) {
   }
   const paper = cutouts(kit, art.image);
   scene.background = new Color(0x110e2a);
-  const backdrop = paper.place(scene, 'stage', 0, 0, -30, 1, 1);
+  const backdrop = paper.solid(scene, 'stage', 0, 0, -30, 1, 1);
   // Leave the crescent round on a wide screen. Extra width falls on the
   // clouds between the moon and the two towers.
   backdrop.geometry.dispose();
@@ -81,9 +81,11 @@ export function build(kit: Kit) {
       4,
     ),
   );
+  floor.renderOrder = 7;
   scene.add(floor);
   const crowd = Array.from({ length: 6 }, (_, i) => {
     const people = paper.place(scene, 'audience', 0, 0, -23 + i * 0.6, 1, 1);
+    people.renderOrder = 5 - Math.floor(i / 2);
     people.material.color.setHex(0x514291);
     return people;
   });
@@ -215,10 +217,11 @@ export function build(kit: Kit) {
       c.fillStyle = '#fffada';
       c.fillRect(-10, -10, 20, 20);
     });
+    note.alphaTest = 0.45;
     note.depthTest = false;
     const notes = Array.from({ length: 10 }, () => {
       const mesh = new Mesh(new PlaneGeometry(0.89, 0.29), note);
-      mesh.renderOrder = 2;
+      mesh.renderOrder = 9;
       scene.add(mesh);
       return mesh;
     });
