@@ -15,7 +15,7 @@
   min-width: 72px;
   min-height: 44px;
   padding: 4px 14px;
-  font: var(--t-body);
+  font: 400 20px/26px var(--font-head);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
