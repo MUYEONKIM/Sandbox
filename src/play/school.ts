@@ -1,10 +1,11 @@
 import './school.css';
+import { assetUrl } from '../assetUrl';
 import { element } from '../ui/dom';
 import { Modal } from '../ui/modal';
 import { sound } from '../sound/engine';
 import { kick, tone } from './synth';
 
-/** 학교에서 여는 작은 창 셋(2026-12-30): 칠판에 그리기, 물약 섞기, 오늘의 급식. 그림은 모두 여기서 점으로 찍고, 창이 닫히면 하는 일이 없다. */
+/** 학교에서 여는 작은 창 셋(2026-12-30): 칠판에 그리기, 물약 섞기, 오늘의 급식. 창이 닫히면 하는 일이 없다. */
 
 /** 벽 칠판의 높이(roomLook.ts chalk의 30px) */
 export const BOARD_H = 30;
@@ -360,96 +361,28 @@ function pop(effect: Effect) {
 }
 
 // ───────── 급식 ─────────
-type Dish = readonly [name: string, look: 'rice' | 'soup' | 'heap' | 'slabs' | 'balls' | 'cup', base: string, bit: string];
-/** 요일마다의 급식(월요일부터). 밥, 국, 반찬 둘, 후식. 모두 제가 정한 것 */
-const LUNCHES: readonly (readonly [food: string, ...Dish[]])[] = [
-  ['st_bibim', ['보리밥', 'rice', '#e9dcc0', '#c9a878'], ['미역국', 'soup', '#6f8a56', '#3f5f3a'], ['불고기', 'heap', '#8a5236', '#d9b27a'], ['깍두기', 'balls', '#e06a4a', '#f3e2d2'], ['사과', 'slabs', '#f2e6b8', '#d9483c']],
-  ['st_mandu', ['쌀밥', 'rice', '#f8f5ec', '#e2dccb'], ['된장국', 'soup', '#b98a4e', '#f0e6d0'], ['군만두', 'slabs', '#e5b56a', '#b97a38'], ['콩나물무침', 'heap', '#f0e0a4', '#d9553f'], ['요구르트', 'cup', '#f6d9a8', '#e0786a']],
-  ['st_bibim', ['비빔밥', 'rice', '#f0c86a', '#d9553f'], ['달걀국', 'soup', '#f2dc8c', '#fff6d6'], ['두부부침', 'slabs', '#f6e8c4', '#d9a24e'], ['시금치나물', 'heap', '#4f8a4a', '#83b86a'], ['귤', 'balls', '#f29a3a', '#f8c46a']],
-  ['st_kalguksu', ['주먹밥', 'balls', '#f8f5ec', '#3a4038'], ['칼국수', 'soup', '#f2e4c0', '#8fb06a'], ['호박전', 'slabs', '#f0c04e', '#8fb04e'], ['배추김치', 'heap', '#d9553f', '#f2d9a8'], ['포도', 'balls', '#7a4a9a', '#a87ac8']],
-  ['st_tteokbokki', ['카레밥', 'rice', '#d9983a', '#8a5a2a'], ['맑은국', 'soup', '#e8e2c4', '#8fb06a'], ['떡볶이', 'heap', '#d9482e', '#f2a27a'], ['어묵볶음', 'slabs', '#d9a86a', '#6f9a5a'], ['아이스크림', 'cup', '#f8e6ee', '#f2a9b8']],
-  ['st_hotdog', ['볶음밥', 'rice', '#e8b86a', '#6fa05a'], ['토마토국', 'soup', '#d9603a', '#f2c86a'], ['소시지', 'balls', '#c85a42', '#e08a68'], ['옥수수', 'heap', '#f6cf4e', '#e0a83a'], ['딸기', 'balls', '#e04a4a', '#f8d9a8']],
-  ['st_janchi', ['유부초밥', 'balls', '#d99a4a', '#f8f0dc'], ['잔치국수', 'soup', '#f4ead0', '#e0a04a'], ['달걀말이', 'slabs', '#f8d45a', '#8fb06a'], ['오이무침', 'heap', '#7aa85a', '#d9553f'], ['식혜', 'cup', '#e8d6b0', '#fff6e0']],
-];
-/** 식판의 다섯 자리: 왼쪽 위와 크기 */
-const TRAY = [[6, 40, 46, 30], [58, 40, 44, 30], [6, 6, 34, 28], [44, 6, 34, 28], [82, 6, 36, 28]] as const;
+/** 한국 시각 월요일부터. 첫 칸은 먹는 동작에 쓸 음식이다. */
+const LUNCHES = [
+  ['st_bibim', '보리밥', '미역국', '불고기', '깍두기', '사과'],
+  ['st_mandu', '쌀밥', '된장국', '군만두', '콩나물무침', '요구르트'],
+  ['st_bibim', '비빔밥', '달걀국', '두부부침', '시금치나물', '귤'],
+  ['st_kalguksu', '주먹밥', '칼국수', '호박전', '배추김치', '포도'],
+  ['st_tteokbokki', '카레밥', '맑은국', '떡볶이', '어묵볶음', '아이스크림'],
+  ['st_hotdog', '볶음밥', '토마토국', '소시지', '옥수수', '딸기'],
+  ['st_janchi', '유부초밥', '잔치국수', '달걀말이', '오이무침', '식혜'],
+] as const;
 
 export function openLunch(root: HTMLElement, now: number, eat: (food: string) => void) {
   const day = (new Date(now + 9 * 3_600_000).getUTCDay() + 6) % 7;
   const [food, ...dishes] = LUNCHES[day];
   const modal = new Modal(root, 'school-lunch-window', `${'월화수목금토일'[day]}요일 급식`);
-  const canvas = element('school-lunch-canvas', modal.box, 'canvas') as HTMLCanvasElement;
-  canvas.width = 124;
-  canvas.height = 76;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = '#8d99a6';
-  g.fillRect(0, 0, 124, 76);
-  g.fillStyle = '#c3ccd4';
-  g.fillRect(1, 1, 122, 73);
-  dishes.forEach(([, look, base, bit], n) => {
-    const [x, y, w, h] = TRAY[n];
-    g.fillStyle = '#98a4b0';
-    g.fillRect(x, y, w, h);
-    g.fillStyle = '#dbe2e8';
-    g.fillRect(x + 1, y + 2, w - 2, h - 3);
-    const [cx, cy] = [x + w / 2, y + h / 2 + 1];
-    const oval = (ox: number, oy: number, rx: number, ry: number, c: string) => {
-      g.fillStyle = c;
-      for (let j = -ry; j <= ry; j++) {
-        const half = Math.round(rx * Math.sqrt(1 - (j / (ry + 0.5)) ** 2));
-        g.fillRect(Math.round(ox - half), Math.round(oy + j), half * 2 + 1, 1);
-      }
-    };
-    const bits = (count: number, rx: number, ry: number, c: string, s = 2) => {
-      g.fillStyle = c;
-      for (let i = 0; i < count; i++) {
-        const a = i * 2.39996;
-        const r = Math.sqrt((i + 0.5) / count);
-        g.fillRect(Math.round(cx + Math.cos(a) * r * rx), Math.round(cy + Math.sin(a) * r * ry), s, i % 2 ? 1 : 2);
-      }
-    };
-    if (look === 'soup') {
-      oval(cx, cy + 1, w / 2 - 4, h / 2 - 3, '#7f8b97');
-      oval(cx, cy, w / 2 - 4, h / 2 - 4, '#eef2f4');
-      oval(cx, cy, w / 2 - 7, h / 2 - 6, base);
-      bits(16, w / 2 - 10, h / 2 - 8, bit);
-    } else if (look === 'rice' || look === 'heap') {
-      oval(cx, cy + 2, w / 2 - 6, h / 2 - 5, 'rgba(70,50,40,.35)');
-      oval(cx, cy, w / 2 - 6, h / 2 - 5, base);
-      oval(cx - 2, cy - 3, w / 2 - 11, h / 2 - 9, base);
-      bits(look === 'rice' ? 30 : 38, w / 2 - 8, h / 2 - 7, bit, look === 'rice' ? 1 : 3);
-      g.globalAlpha = 0.35;
-      oval(cx - 4, cy - 4, w / 5, 2, '#ffffff');
-      g.globalAlpha = 1;
-    } else if (look === 'slabs') {
-      for (let i = 0; i < 4; i++) {
-        const sx = x + 5 + i * ((w - 14) / 4) + (i % 2);
-        g.fillStyle = 'rgba(70,50,40,.35)';
-        g.fillRect(sx, y + 9 + (i % 2) * 3, 9, h - 16);
-        g.fillStyle = bit;
-        g.fillRect(sx, y + 7 + (i % 2) * 3, 9, h - 16);
-        g.fillStyle = base;
-        g.fillRect(sx + 1, y + 8 + (i % 2) * 3, 7, h - 19);
-      }
-    } else if (look === 'balls') {
-      for (let i = 0; i < 6; i++) {
-        const [bx, by] = [cx - 9 + (i % 3) * 9, cy - 4 + Math.floor(i / 3) * 8];
-        oval(bx, by + 1, 4, 4, 'rgba(70,50,40,.4)');
-        oval(bx, by, 4, 4, base);
-        g.fillStyle = bit;
-        g.fillRect(bx - 2, by - 2, 2, 2);
-      }
-    } else {
-      oval(cx, cy + 6, 9, 4, '#7f8b97');
-      g.fillStyle = '#f4f6f8';
-      g.fillRect(cx - 8, cy - 5, 17, 11);
-      oval(cx, cy + 6, 8, 3, '#f4f6f8');
-      oval(cx, cy - 5, 8, 4, base);
-      oval(cx - 1, cy - 7, 4, 2, bit);
-    }
-  });
+  const tray = element('school-lunch-canvas', modal.box, 'img') as HTMLImageElement;
+  tray.alt = dishes.join(', ');
+  tray.width = 176;
+  tray.height = 108;
+  tray.src = assetUrl(`${import.meta.env.BASE_URL}school/lunch${day}.png`);
   const list = element('school-lunch-list', modal.box);
-  for (const [name] of dishes) element('', list, 'span').textContent = name;
+  for (const name of dishes) element('', list, 'span').textContent = name;
   modal.button('먹기', () => eat(food), true).classList.add('school-eat');
   return modal;
 }

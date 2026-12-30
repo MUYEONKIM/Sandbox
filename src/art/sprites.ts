@@ -1134,6 +1134,7 @@ const NAMES = [
   'city/sg-library-back',
   'city/sg-library-x',
   'city/sg-library-x-back',
+  'city/sg-tools',
   'city/sg-main',
   'city/sg-main-back',
   'city/sg-main-x',

@@ -25,6 +25,7 @@
 }
 
 .school-lunch-canvas {
+  height: auto;
   max-height: 46vh;
   object-fit: contain;
 }

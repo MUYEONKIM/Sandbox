@@ -1942,7 +1942,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 범위 밖 NPC를 눌러 범위 안으로 걸어가는 중이면 그 NPC(닿으면 말을 건다) */
   private npcGoal: Npc | null = null;
   /** 휴대폰에서 누른 앉을 자리(손이 닿지 않아 걸어가는 중). 옆 칸에 닿으면 앉는다. */
-  private seatGoal: Tile | null = null;
+  private seatGoal: (Tile & { lunch?: string }) | null = null;
   /** PC 마우스가 NPC 위인지(손가락 커서를 바뀔 때만 바꿈) */
   private npcHover = false;
   /** 발코니 맵 밖의 밤 도시 야경. 그 맵에서만 그린다. */
@@ -4691,6 +4691,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!this.school) {
       const { SchoolPlays } = await import('./schoolPlays');
       this.school ??= new SchoolPlays({
+        guestAtlas: () => guestAtlas(this),
+        lift: (x, y) => this.world.groundLift(x, y),
+        lunch: (food) => {
+          // 배식대에서 가까운 식탁부터 빈 의자를 찾는다. 이동을 취소하면 식사도 취소한다.
+          for (const x of [25, 21, 26, 20, 27, 19]) {
+            const seat = { x, y: 24 };
+            if (!this.freePropSeat(seat)) continue;
+            this.walkTo(seat);
+            this.seatGoal = { ...seat, lunch: food };
+            return;
+          }
+          this.me.eat(food, eatSound);
+        },
         scene: this,
         me: () => this.me,
         texture: (name) => this.spriteTexture(name),
@@ -6665,7 +6678,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.seatGoal && !this.route.length && !this.me.moving) {
       const seat = this.seatGoal;
       this.seatGoal = null;
-      if (this.canAct && inReach(this.me.tile, seat) && this.useFurniture(seat)) return;
+      if (this.canAct && inReach(this.me.tile, seat) && this.useFurniture(seat)) {
+        if (seat.lunch && this.mapId === 'school_canteen' && this.seated) {
+          this.me.eat(seat.lunch, eatSound);
+          this.session.sendSnack(seat.lunch);
+        }
+        return;
+      }
     }
     // 누른 주민 쪽으로 걸어 범위 안에 닿았다: 인사한다(주민이 그사이 멀어졌으면 하지 않음).
     if (this.residentGoal && !this.route.length) {

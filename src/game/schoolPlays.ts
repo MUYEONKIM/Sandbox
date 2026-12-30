@@ -1,3 +1,5 @@
+import { ensureSprites } from '../art/sprites';
+import { SchoolLife, hasVisitors } from './schoolLife';
 import type Phaser from 'phaser';
 import type { SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, viewDir } from '../iso';
@@ -6,7 +8,6 @@ import { boardLines, openBoard, openLunch, openPotions, paintBoard, BOARD_H } fr
 import { sound } from '../sound/engine';
 import { lookAround } from '../view3d/look';
 import type { BgmKey } from '../sound/catalog';
-import { eatSound } from '../sound/eat';
 import type { Avatar } from './avatar';
 import { openPickList } from './cityTransit';
 import { ROOM_AT } from './cityRooms';
@@ -21,6 +22,9 @@ import type { PlaySpot } from './plays';
 export interface SchoolHost {
   scene: Phaser.Scene;
   me(): Avatar;
+  guestAtlas(): string;
+  lunch(food: string): void;
+  lift(x: number, y: number): number;
   texture(name: SpriteName): string;
   /** 맵을 떠날 때 함께 치우는 그림 */
   keep(image: Phaser.GameObjects.GameObject): void;
@@ -88,7 +92,11 @@ export class SchoolPlays {
   private swimming = false;
   private timers: Phaser.Time.TimerEvent[] = [];
 
-  constructor(private readonly host: SchoolHost) {}
+  private readonly life: SchoolLife;
+
+  constructor(private readonly host: SchoolHost) {
+    this.life = new SchoolLife(host);
+  }
 
   /** 어느 맵이든 들어올 때 부른다: 학교를 벗어나면 방송이 그친다 */
   enter(map: string) {
@@ -100,6 +108,12 @@ export class SchoolPlays {
       return;
     }
     if (this.song) sound.overlay(this.song, 1.2);
+    if (hasVisitors(map)) {
+      const token = this.timers;
+      void ensureSprites(['city/sg-tools']).then(() => {
+        if (token === this.timers) this.life.enter(map);
+      });
+    }
     if (map === 'schoolyard' || map === 'school_hall' || map === 'school_roof') sound.needTown();
     const board = BOARDS[map];
     if (board) this.hang('school-board', board, 28, BOARD_H, (g, w) => boardLines(map) && paintBoard(g, w, map), true);
@@ -111,6 +125,7 @@ export class SchoolPlays {
   }
 
   leave() {
+    this.life.leave();
     this.stopNow?.();
     this.stopNow = null;
     this.endShot();
@@ -126,6 +141,7 @@ export class SchoolPlays {
 
   /** 방향이 바뀌었을 때 */
   relayout() {
+    this.life.relayout();
     for (const w of this.walls) w.draw();
     if (this.map === 'schoolyard') this.perch();
     if (this.map === 'school_roof') this.hangFlags();
@@ -171,7 +187,7 @@ export class SchoolPlays {
       case 'school_star': return [sky(7, 5, 3, 3, [7, 8])];
       case 'school_canteen': return [room('school-lunch', cells(2, 4, 15, 1), [8, 5], '급식 받기', () => openLunch(this.root(), this.host.now(), (food) => {
         experience('school-lunch');
-        this.host.me().eat(food, eatSound);
+        this.host.lunch(food);
       }))];
       case 'school_gym': return [
         room('school-stage', [[10, 4]], [10, 3], '무대에 서기', () => this.stage()),
