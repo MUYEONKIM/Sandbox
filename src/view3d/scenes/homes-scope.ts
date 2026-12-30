@@ -6,12 +6,7 @@ import { cutouts, sheet, windows } from './city-art';
 import { draw, panel, params } from './arts';
 
 export const view = 'scope';
-const art = sheet('city-scope', 'tram pines maple', {
-  a: 'view3d/homes-scope/town-a.avif',
-  b: 'view3d/homes-scope/town-b.avif',
-  c: 'view3d/homes-scope/town-c.avif',
-  walker: 'sprites/npc/walker.png',
-});
+const art = sheet('homes-scope', 'train fir maple visitor town-a town-b town-c', {}, 'avif');
 export const load = art.load;
 const arc = tau / 4,
   high = 1.16;
@@ -44,7 +39,7 @@ export function build(kit: Kit) {
     return arc * (index - 0.5 + (u - overlap / 2) / (1 - overlap));
   }
   for (const [i, key] of ['c', 'a', 'b'].entries()) {
-    const source = art.image(key);
+    const source = art.image('town-' + key);
     const { width: w, height: h } = source;
     const canvas = draw(w, h, (c) => {
       c.drawImage(source, 0, 0);
@@ -178,16 +173,15 @@ export function build(kit: Kit) {
   };
   for (const side of [-1, 1]) {
     for (let i = -2; i <= 2; i++) {
-      place('pines', (side * arc) / 2 + i * 0.054, 0.69 + Math.abs(i) * 0.073, 21 + i, 0.229);
+      place('fir', (side * arc) / 2 + i * 0.054, 0.69 + Math.abs(i) * 0.073, 21 + i, 0.229);
     }
     for (let i = 0; i < 10; i++) {
-      place(i % 3 ? 'pines' : 'maple', side * (0.26 + 0.22 * i), 0.973 + rand() * 0.08, 8 + rand() * 6, 0.36);
+      place(i % 3 ? 'fir' : 'maple', side * (0.26 + 0.22 * i), 0.973 + rand() * 0.08, 8 + rand() * 6, 0.36);
     }
   }
-  const tram = place('tram', 0, 0.66, 34, 0.098);
-  const person = place('walker', angle(390 / 1056), 410 / 704, 43, 0.082);
-  person.material.map!.repeat.x = 0.2;
-  person.scale.x = 0.2;
+  const tram = place('train', 0, 0.66, 34, 0.098);
+  const visitor = art.image('visitor');
+  const person = place('visitor', angle(390 / 1056), 410 / 704, 43, 0.03 * visitor.width / visitor.height);
   const cloud = panel(
     draw(40, 40, (c) => {
       const g = c.createRadialGradient(20, 20, 0, 20, 20, 20);
@@ -202,6 +196,9 @@ export function build(kit: Kit) {
   const wisps = Array.from({ length: 10 }, (_, i) => {
     const dot = i ? cloud.clone() : cloud;
     if (i) dot.material = cloud.material.clone();
+    // Wisps fade continuously. Material.clone drops the cutout shader hook.
+    dot.material.onBeforeCompile = cloud.material.onBeforeCompile;
+    dot.material.alphaToCoverage = false;
     dot.material.transparent = true;
     dot.material.depthWrite = false;
     dot.material.alphaTest = 0;
@@ -241,13 +238,13 @@ export function build(kit: Kit) {
       const a = angle(1 - ((elapsed / 22 + 0.36) % 1));
       xyz(a, 0.667, 34, tram.position);
       tram.rotation.y = -a;
-      person.material.map!.offset.x = 0.2 * (Math.floor(elapsed * 1.8) % 5);
+      person.rotation.y = -angle(390 / 1056) + Math.sin(elapsed * 1.1) * 0.14;
       wisps.forEach((dot, i) => {
         const t = (elapsed * 0.34 + i / 10) % 1;
         const a = angle(674 / 1056) + t * t * 0.053 + Math.sin(t * 9 + elapsed) * 0.006;
         xyz(a, 377 / 704 - t * 0.125, 41, dot.position);
         dot.scale.setScalar(0.54 + t * 1.6);
-        dot.material.opacity = (1 - t) * 0.71;
+        dot.material.opacity = (1 - t) * 0.88;
         dot.rotation.y = -a;
       });
       if (snow.visible) {
