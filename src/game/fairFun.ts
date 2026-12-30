@@ -71,11 +71,11 @@ export const FAIR_FUN: Readonly<Record<string, readonly PlaySpot[]>> = {
   fairgate: [
     outside('balloon', '풍선', '날리기', 58, 72, 2, 1, [58, 73], 74),
     outside('hammer', '힘자랑 종', '치기', 24, 51, 2, 1, [25, 52], 96),
-    outside('squirt', '물총 과녁', '쏘기', 73, 36, 2, 2, [74, 38], 84),
+    outside('squirt', '물총 과녁', '쏘기', 76, 35, 2, 2, [77, 37], 84),
     outside('plane', '종이비행기', '날리기', 59, 14, 2, 1, [59, 15], 44),
     outside('bolt', '번개 구슬', '손대기', 74, 81, 2, 2, [74, 83], 92),
     outside('well', '우물', '들여다보기', 22, 77, 2, 2, [23, 79], 74),
-    outside('bubble', '비눗방울', '불기', 75, 60, 1, 1, [76, 60], 58),
+    outside('bubble', '비눗방울', '불기', 78, 55, 1, 1, [78, 56], 58),
   ],
 };
 
@@ -157,7 +157,7 @@ export class FairFun {
   private worn: Image | null = null;
   private heads = new Map<string, number>();
   private throned = false;
-  private board: Graphics | null = null;
+  private discs: Image[] = [];
   private down = 0;
   private swing = 0;
   private score: Phaser.GameObjects.Text | null = null;
@@ -178,7 +178,7 @@ export class FairFun {
       this.dolls = Array.from({ length: 16 }, (_, i) => this.add(`city/fc-doll-${'abcd'[(i >> 1) % 2 * 2 + (i % 2)]}` as SpriteName));
     } else if (map === 'fair_mirror') this.glasses = MIRRORS.map((_, i) => this.glass(i));
     else if (map === 'fair_treasure') this.crown = this.add('city/fc-crown');
-    else if (map === 'fairgate') this.board = this.draw();
+    else if (map === 'fairgate') this.discs = [0, 1, 2, 3, 4].map(() => this.disc());
     this.relayout();
   }
 
@@ -186,16 +186,16 @@ export class FairFun {
     if (live === this) live = null;
     for (const stop of this.quiet) stop();
     for (const t of this.timers) window.clearTimeout(t);
-    for (const g of [this.g, this.flames, this.veil, this.pools, this.board, this.score]) g?.destroy();
+    for (const g of [this.g, this.flames, this.veil, this.pools, this.score]) g?.destroy();
     for (const { parts, key } of this.glasses) {
       for (const image of parts) image.destroy();
       this.host.scene.textures.remove(key);
     }
     this.worn?.destroy();
     this.map = '';
-    this.g = this.flames = this.veil = this.pools = this.board = null;
+    this.g = this.flames = this.veil = this.pools = null;
     this.crown = this.worn = this.score = null;
-    this.armors = this.lamps = this.dolls = [];
+    this.armors = this.lamps = this.dolls = this.discs = [];
     this.glasses = [];
     this.bits = [];
     this.jobs = [];
@@ -349,7 +349,7 @@ export class FairFun {
       },
       bubble: () => {
         sound.play('run_bubble');
-        const at = this.at(75, 60, 44);
+        const at = this.at(78, 55, 44);
         this.every(4200, 110, () => this.bit('bubble', at.x + random(-6, 6), at.y, { vx: random(-26, 26), vy: random(-34, -14), life: random(2.4, 4), size: random(2, 7), color: 0xd8f6ff, n: Math.random() * 9 }));
       },
     };
@@ -595,18 +595,31 @@ export class FairFun {
 
   /* ---------- 공원 ---------- */
 
-  /** 물총 과녁: 다섯 개가 가게 앞에 떠 있고 맞으면 넘어간다. 바뀔 때만 그린다. */
+  /** 물총 과녁: 다섯 개가 가게 앞에 떠 있고 맞으면 넘어간다. */
   private targets() {
-    const g = this.board?.clear().setDepth(depthOf(74.5, 37.5) + 2);
-    if (!g || this.map !== 'fairgate') return;
-    for (let i = this.down; i < 5; i++) {
+    this.discs.forEach((disc, i) => {
       const at = this.target(i);
-      g.fillStyle(0x5a2a22).fillCircle(at.x, at.y, 5).fillStyle(0xffffff).fillCircle(at.x, at.y, 4).fillStyle(0xe04848).fillCircle(at.x, at.y, 2.5);
+      disc.setPosition(at.x, at.y).setDepth(depthOf(77.5, 36.5) + 2).setVisible(i >= this.down);
+    });
+  }
+
+  private disc() {
+    const { scene } = this.host, key = 'fair-disc';
+    if (!scene.textures.exists(key)) {
+      const texture = scene.textures.createCanvas(key, 11, 11)!;
+      for (const [r, color] of [[5.4, '#5a2a22'], [4.3, '#ffffff'], [2.5, '#e04848'], [0.8, '#ffffff']] as const) {
+        texture.context.fillStyle = color;
+        for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) if (Math.hypot(x, y) <= r) texture.context.fillRect(x + 5, y + 5, 1, 1);
+      }
+      texture.refresh();
     }
+    const image = scene.add.image(0, 0, key);
+    this.host.keep(image);
+    return image;
   }
 
   private target(i: number) {
-    return this.at(73 + i * 0.4 - 0.2, 38, 30);
+    return this.at(76 + i * 0.4 - 0.2, 37, 30);
   }
 
   private squirt() {

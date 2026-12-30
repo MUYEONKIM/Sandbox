@@ -22,9 +22,11 @@ type Image = Phaser.GameObjects.Image;
 
 export class FairPark {
   private props: Image[];
-  private flags: Phaser.GameObjects.Graphics[];
+  private flags: Image[];
   private guests: Image[];
   private tick = -1;
+  private sort = -1;
+  private sorting = true;
   private floats: Image[];
   private band: Image[];
   private instruments: Phaser.GameObjects.Graphics[];
@@ -33,7 +35,7 @@ export class FairPark {
 
   constructor(private host: FairHost) {
     this.props = PROPS.map(([name]) => this.add(host.texture(name)).setOrigin(0.5, 1));
-    this.flags = FLAGS.map(() => host.scene.add.graphics());
+    this.flags = FLAGS.map(() => this.add(host.guestAtlas()).setOrigin(0, 0));
     this.show = new Fireworks(host);
     this.floats = FLOATS.map(name => this.add(host.texture(name)).setOrigin(0.5, 1).setVisible(false));
     this.band = Array.from({ length: 6 }, (_, i) => this.person(12 + i % 4));
@@ -52,8 +54,12 @@ export class FairPark {
   }
 
   destroy() {
-    for (const g of [...this.flags, ...this.instruments]) g.destroy();
+    for (const g of this.instruments) g.destroy();
     this.show.destroy();
+    // 그림은 맵이 지우고(host.keep), 깃발 줄의 텍스처는 그다음에 지운다.
+    const { textures } = this.host.scene;
+    for (const image of this.flags) image.setVisible(false).setTexture(this.host.guestAtlas());
+    FLAGS.forEach((_, i) => textures.exists(`fair-flags-${i}`) && textures.remove(`fair-flags-${i}`));
   }
 
   relayout() {
@@ -67,20 +73,29 @@ export class FairPark {
       this.props[i].setTexture(this.host.texture(art.name)).setFlipX(art.flip)
         .setPosition(p.x, p.y + (w + 1) * 4).setDepth(depthOf(x + (w - 1) / 2, y) + 1);
     });
+    // 깃발 줄은 방향이 바뀔 때 한 번 그려 그림으로 둔다. 도형(Graphics)으로 두면 화면 밖에 있어도 프레임마다 다시 짜 맞춘다.
     FLAGS.forEach(([x, y, u, v], i) => {
       const a = gridToWorld(x + 0.5, y + 0.5);
       const b = gridToWorld(u + 0.5, v + 0.5);
-      const g = this.flags[i].clear().setDepth(depthOf((x + u) / 2, (y + v) / 2) + 2);
-      const colors = [0xd54343, 0xffd256, 0x299d97, 0xfff7cc];
-      for (let j = 0; j <= 32; j++) {
-        const t = j / 32;
-        const px = Math.round(a.x + t * (b.x - a.x));
-        const py = Math.round(a.y + t * (b.y - a.y) - 52 + 40 * t * (1 - t));
-        if (j === 0) g.lineStyle(1, 0x855237).beginPath().moveTo(px, py);
-        else g.lineTo(px, py);
-        if (j % 2) g.fillStyle(colors[(j >> 1) % 4]).fillTriangle(px - 4, py - 2, px + 4, py + 2, px, py + 9);
+      const left = Math.min(a.x, b.x) - 6, top = Math.min(a.y, b.y) - 56;
+      const width = Math.ceil(Math.abs(a.x - b.x)) + 12, height = Math.ceil(Math.abs(a.y - b.y)) + 30;
+      const { textures } = this.host.scene, key = `fair-flags-${i}`;
+      if (textures.exists(key)) textures.remove(key);
+      const texture = textures.createCanvas(key, width, height)!, c = texture.context;
+      const at = (t: number) => [Math.round(a.x + t * (b.x - a.x) - left), Math.round(a.y + t * (b.y - a.y) - 52 + 40 * t * (1 - t) - top)] as const;
+      const steps = Math.max(width, height) * 2;
+      c.fillStyle = '#855237';
+      for (let j = 0; j <= steps; j++) c.fillRect(...at(j / steps), 1, 1);
+      for (let j = 1; j <= 31; j += 2) {
+        const [px, py] = at(j / 32);
+        c.fillStyle = ['#d54343', '#ffd256', '#299d97', '#fff7cc'][(j >> 1) % 4];
+        for (let row = 0; row < 9; row++) {
+          const half = Math.round(4 * (1 - row / 9));
+          c.fillRect(px - half, py + row, half * 2 + 1, 1);
+        }
       }
-      g.strokePath();
+      texture.refresh();
+      this.flags[i].setTexture(key).setPosition(left, top).setDepth(depthOf((x + u) / 2, (y + v) / 2) + 2);
     });
   }
 
@@ -93,14 +108,25 @@ export class FairPark {
     }
     const dir = viewDir(dx, dy);
     const pose = (dir.dx + dir.dy < 0 ? 'b-' : 'f-') + (moving ? 'walk' + (Math.floor(time / 160) % 4) : 'idle0');
-    img.setVisible(true).setFrame('passer_' + id + ':' + pose).setFlipX(dir.dx > dir.dy)
-      .setPosition(p.x, p.y - this.host.lift(Math.round(x), Math.round(y))).setDepth(depthOf(x, y) + 3);
+    const frame = 'passer_' + id + ':' + pose;
+    if (img.frame.name !== frame) img.setFrame(frame, false, false);
+    img.setFlipX(dir.dx > dir.dy).setPosition(p.x, p.y - this.host.lift(Math.round(x), Math.round(y)));
+    if (this.sorting || !img.visible) {
+      const depth = depthOf(x, y) + 3;
+      if (img.depth !== depth) img.setDepth(depth);
+    }
+    if (!img.visible) img.setVisible(true);
   }
 
-  update(time: number, force: boolean) {
-    const tick = Math.floor(time / 60);
+  /** pace: 탈것을 옮기는 간격(ms). 손님은 그보다 조금 느리게 옮긴다. */
+  update(time: number, force: boolean, pace = 40) {
+    const tick = Math.floor(time / (pace * 1.5));
     if (this.tick === tick && !force) return;
     this.tick = tick;
+    // 앞뒤 차례는 1초에 다섯 번만 바꾼다: 바꿀 때마다 맵의 그림 전부를 다시 줄 세운다(fairRides.ts SORT_MS와 같은 때).
+    const sort = Math.floor(time / 200);
+    this.sorting = force || sort !== this.sort;
+    this.sort = sort;
     this.show.update(time);
     const hour = time % 3600000;
     const parade = hour < 120000;
