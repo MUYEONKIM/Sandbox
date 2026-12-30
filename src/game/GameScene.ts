@@ -1482,6 +1482,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       walk: tile => { this.workGoal = null; this.walkTo(tile); },
       face: tile => this.me.face(Math.sign(tile.x - this.me.tile.x), Math.sign(tile.y - this.me.tile.y)),
       nap: tile => this.sitOn(tile, 'lie'),
+      lying: () => this.seated?.kind === 'lie',
       say: line => this.tags.say(mateTag(this.session.profile.id), line, npcBubbleMs(line)),
       tell: this.tellMe,
       mate: () => this.myMate.note?.id,

@@ -31,6 +31,7 @@ interface Host {
   walk(tile: Tile): void;
   face(tile: Tile): void;
   nap(tile: Tile): void;
+  lying(): boolean;
   say(text: string): void;
   /** 내 머리 위의 귀띔 */
   tell(text: string): void;
@@ -688,6 +689,7 @@ export class EventRoom {
   }
 
   private beside() {
+    if (this.host.lying()) return undefined;
     const me = this.host.here();
     return this.live.find(a => at(a.stand,me)) ?? this.live.find(a => near(me,a));
   }
