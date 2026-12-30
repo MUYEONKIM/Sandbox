@@ -3601,7 +3601,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         });
       };
       for (const p of [...roomProps(id), ...dressProps(id)]) {
-        if (p.sprite.startsWith('city/sc-r-stagepiano') || p.sprite === 'city/dr-piano') add(p.x, p.y, p.w, p.d, false);
+        if (p.sprite.startsWith('city/sc-r-stagepiano') || p.sprite.startsWith('city/dr-piano')) add(p.x, p.y, p.w, p.d, false);
       }
       for (const p of [...roomFurniture(id), ...homeFurniture(id), ...villaFurniture(id)]) {
         if (String(p.id).startsWith('rd_piano_upright')) {
