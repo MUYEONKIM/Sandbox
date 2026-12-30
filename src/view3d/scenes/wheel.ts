@@ -8,6 +8,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshPhongMaterial,
+  MirroredRepeatWrapping,
   PlaneGeometry,
   RingGeometry,
   SphereGeometry,
@@ -25,12 +26,13 @@ import { sheet, cutouts } from './city-art';
 export const view = 'seat',
   leave = '일어나기',
   grain = 0.72;
-const art = sheet('wheel', 'workshop wood hand tools', { palm: 'view3d/lanterns/hand.webp' });
+const art = sheet('wheel', 'workshop wood hand tools', { palm: 'view3d/lanterns/hand.webp' }, 'avif');
 export const load = art.load;
 
 function texture(clay: boolean) {
   const rand = seed(54);
-  const image = draw(512, 192, (c) => {
+  const image = draw(1024, 384, (c) => {
+    c.scale(2, 2);
     c.fillStyle = '#f4ede7';
     c.fillRect(0, 0, 512, 192);
     if (clay) {
@@ -156,6 +158,10 @@ export function build(kit: Kit) {
   const wall = paper.place(scene, 'workshop', 0, 0, -160, 1, 1);
   const desk = paper.place(scene, 'wood', 0, -17, -26, 1300, 425);
   desk.rotation.x = -Math.PI / 2;
+  const planks = desk.material.map!;
+  planks.wrapS = planks.wrapT = MirroredRepeatWrapping;
+  planks.repeat.set(7, 2);
+  planks.anisotropy = 4;
   desk.material.color.setHex(kit.night ? 0xbb9caa : 0xe4ba96);
   const sun = new DirectionalLight(kit.phase === 'sunset' ? 0xffb678 : 0xffe2c7, 2.05);
   sun.position.set(-5, 7, 4);
@@ -355,8 +361,12 @@ export function build(kit: Kit) {
   });
   // Draw the slip in the same transparent pass as the fingers.
   const slip = new MeshPhongMaterial({
-    color: 0xb76339, specular: 0xfcd5ab, shininess: 14,
-    transparent: true, depthTest: false, depthWrite: false,
+    color: 0xb76339,
+    specular: 0xfcd5ab,
+    shininess: 14,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
   });
   const drips = Array.from({ length: 10 }, (_, i) => {
     const drop = new Mesh(new SphereGeometry(0.62 + rand() * 0.76, 7, 5), slip);
