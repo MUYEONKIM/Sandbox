@@ -132,11 +132,11 @@ export function build(kit: Kit) {
         float keep=1.-gone+(grain-.5)*.42*smoothstep(0.,.3,gone)*smoothstep(1.,.6,gone);
         float a=smoothstep(.3,.62,keep);
         vec3 k=mix(vec3(.38,.46,.74),vec3(.66,.76,.98),grain*.75+.18*smoothstep(.3,0.,min(e.x,e.y)));
-        k=mix(k,vec3(.95,.98,1.),f.a>.5?.72:vein*.35);
+        k=mix(k,vec3(.95,.98,1.),mix(vein*.35,.72,edgeOf(f.a,.5)));
         float rim=smoothstep(.3,.42,keep)*smoothstep(.62,.45,keep);k=mix(k,vec3(.93,.97,1.),rim*.8);
         k*=mix(vec3(.62,.66,.84),vec3(1.),dot(tone,vec3(.33))*.5);
         float d=distance(w,lampAt);k+=lamp*.24*exp(-d*d*.9)*(.6+.6*grain);
-        k+=step(.985,hash(floor(v*150.)))*(.5+.5*sin(time*2.+hash(floor(v*150.)+3.)*40.))*.5;
+        k+=sparkle(v*vec2(110.,100.),.965)*.75;
         a*=.9+.08*grain;
         if(a<.02)discard;gl_FragColor=vec4(k,a);
       }`,

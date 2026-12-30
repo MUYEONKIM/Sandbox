@@ -9,9 +9,7 @@ import { loadTrees, outdoors, progress } from './city-land';
 import { rideSound } from './city-sound';
 
 export const view = 'ride';
-const art = sheet('river-boat', 'hull fence ring bell wall mooring row shops spire bridge trees cafe', {
-  birds: 'sprites/land/cv-m-birds.png',
-});
+const art = sheet('river-boat', 'hull fence ring bell wall mooring row shops spire bridge trees cafe birds');
 export async function load() { await Promise.all([art.load(), loadTrees()]); }
 
 // The bank runs along both sides of a local channel. Its scale and route do not

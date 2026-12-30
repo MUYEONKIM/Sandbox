@@ -46,7 +46,7 @@ const LAY = `
           kind=r>.7&&g>r*.5&&r-b>.3 || r<b+.03&&r<.7 || g>r ? -1. : g<r*.42 ? 3. : r>.89&&g>.75 ? 0. : 2.;
           if(sphere||min(face.x,face.y)<.04)kind=-1.;
           // 금빛 쇠는 둘레를 비춘다
-          if(r>.6&&g>r*.42&&g<r*.85&&b<r*.42)kind=-2.;
+          if(r>.6&&g>r*.42&&g<r*.85&&b<r*.42||r<.3&&abs(r-b)<.08&&g<r)kind=-2.;
         }
         float near=step(4.5,kind);
         if(near>0.)kind=6.-kind;
@@ -151,7 +151,7 @@ export function paint(kit: Kit) {
           if(sun.g<.65 && sun.r>.98)c=mix(c,vec3(.34,.23,.51),.67*clamp(.5-ray.x*.65+ray.z*.4,0.,1.));
           c+=sun*(.38*pow(h,22.)+.9*smoothstep(.998,.999,h));
         } else {
-          ${painted ? 'if(tile.z<-1.5)c=c*(.8+.75*smoothstep(-.25,.75,tile.y))+vec3(.34,.25,.12)*sun*(exp(-30.*pow(tile.y-.42,2.))+.5*exp(-60.*pow(tile.y+.3,2.)));else if(tile.z>=0.)c*=mix(vec3(1.),texture(pattern,vec3(tile.xy,tile.z)).rgb*1.614,rough);' : `// 되풀이하는 이음매에서 흐린 겹이 뽑히지 않게 기울기를 따로 준다
+          ${painted ? 'if(tile.z<-1.5)c=c*vec3(1.,.92,.84)*(.82+.45*smoothstep(-.25,.75,tile.y))+vec3(.3,.2,.1)*min(1.,tint.r*1.6)*sun*(exp(-30.*pow(tile.y-.42,2.))+.5*exp(-60.*pow(tile.y+.3,2.)));else if(tile.z>=0.)c*=mix(vec3(1.),texture(pattern,vec3(tile.xy,tile.z)).rgb*1.614,rough);' : `// 되풀이하는 이음매에서 흐린 겹이 뽑히지 않게 기울기를 따로 준다
           vec2 a=dFdx(tile.xy)*vec2(1.,.2),b=dFdy(tile.xy)*vec2(1.,.2);
           if(tile.z>=0.)c*=.38+.77*textureGrad(pattern,vec2(fract(tile.x),(4.-tile.z+.004+fract(tile.y)*.992)/5.),a,b).rgb;`}
           c=mix(c,haze,smoothstep(3.,165.,d)*.84*fog);

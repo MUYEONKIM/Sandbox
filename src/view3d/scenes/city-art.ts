@@ -26,17 +26,20 @@ export function sheet(folder: string, names: string, extra: Record<string, strin
 // A dark recess surrounded by light plaster can hold a window.
 export function windows(c: CanvasRenderingContext2D, pixels: Uint8ClampedArray, random: () => number,
   half: boolean, glow?: (x: number, y: number) => void) {
-  const { width, height } = c.canvas;
+  // Sizes are given for a panorama 622 pixels high.
+  const { width, height } = c.canvas, k = height / 622, step = Math.round(4 * k), beside = step * 4;
   let index = 0;
-  for (let y = 140; y < height * 0.83; y += 4) for (let x = 4; x < width - 4; x += 4) {
+  for (let y = Math.round(140 * k); y < height * 0.83; y += step) for (let x = step; x < width - step; x += step) {
     const p = (x + y * width) * 4;
-    if (pixels[p] > 114 || pixels[p - 16] < 178 || pixels[p + 16] < 170 || random() > 0.52) continue;
+    if (pixels[p] > 114 || pixels[p - beside] < 178 || pixels[p + beside] < 170 || random() > 0.52) continue;
     const color = random() > 0.35 ? '#ffbc53' : '#fff0ab';
     if (half && index++ % 2) continue;
     c.fillStyle = '#ffbd4433';
-    c.fillRect(x - 3, y - 3, 7, 9);
+    c.beginPath();
+    c.ellipse(x + 0.5 * k, y + 1.5 * k, 4 * k, 5 * k, 0, 0, Math.PI * 2);
+    c.fill();
     c.fillStyle = color;
-    c.fillRect(x - 1, y - 1, 2.5, y > 210 ? 4 : 2);
+    c.fillRect(x - k, y - k, 2.5 * k, (y > 210 * k ? 4 : 2) * k);
     glow?.(x, y);
   }
 }
