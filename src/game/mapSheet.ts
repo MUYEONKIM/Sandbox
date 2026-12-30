@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sheetDraw } from './mapSheetDraw';
 import { forgetMasks } from './alphaMask';
 
 /** 한 장의 폭과 가장 큰 높이(px). 놀이공원의 한 방향은 높이 1000쯤이다. 넘치면 남은 것만 제 그림으로 그린다. */
@@ -18,6 +19,7 @@ const STEP_MS = 2;
  */
 export class MapSheet {
   private key = '';
+  private ungroup?: () => void;
   private count = 0;
   /** 조각의 이름 → 원래 텍스처와 프레임 */
   private origins = new Map<string, readonly [string, string]>();
@@ -29,6 +31,8 @@ export class MapSheet {
   pack(images: Iterable<Phaser.GameObjects.Image>, skip: ReadonlySet<Phaser.GameObjects.Image>, now: boolean) {
     const { textures } = this.scene;
     const list = [...images];
+    this.ungroup?.();
+    this.ungroup = undefined;
     if (this.key) {
       for (const image of list) {
         const from = image.active && image.texture.key === this.key ? this.origins.get(image.frame.name) : undefined;
@@ -102,6 +106,7 @@ export class MapSheet {
     this.key = key;
     this.origins = origins;
     yield;
+    this.ungroup = sheetDraw(this.scene, made);
     let done = 0;
     for (const [image, name] of wanted) {
       // 만드는 동안 지우거나 다시 입힌 그림은 그대로 둔다.
@@ -114,6 +119,8 @@ export class MapSheet {
   /** 맵을 떠날 때. 그림을 모두 지운 뒤에 부른다. */
   clear() {
     this.work = null;
+    this.ungroup?.();
+    this.ungroup = undefined;
     if (!this.key) return;
     this.scene.textures.remove(this.key);
     forgetMasks(this.key);
