@@ -2,6 +2,8 @@ import type { Kit } from './viewer';
 
 export interface World {
   update(t: number, dt: number): void;
+  /** Stop after this frame until an input or resize calls kit.invalidate(). */
+  idle?(): boolean;
   pause?(): void;
   /** 재워 둔 장면을 다시 열었다 */
   enter?(): void;
