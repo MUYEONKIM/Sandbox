@@ -88,7 +88,8 @@ export class Sights {
   }
 
   nearScope(tile: Tile) {
-    return this.list.some(s => isScope(s) && Math.max(Math.abs(tile.x - s.x), Math.abs(tile.y - s.y)) <= 2);
+    const sight = this.list.find(s => scopeScene(s) && Math.max(Math.abs(tile.x - s.x), Math.abs(tile.y - s.y)) <= 2);
+    return sight && scopeScene(sight);
   }
 
   /** 느낌표를 붙일 곳(pressMarks.ts): 이름표 위 */
@@ -148,17 +149,17 @@ export class Sights {
         sight.start ?? 0,
         sight.titles,
       );
-    if (VIEW3D_ON && (isScope(sight) || sight.id.startsWith('arts-gallery-'))) {
+    if (VIEW3D_ON && (scopeScene(sight) || sight.id.startsWith('arts-gallery-'))) {
       const here = this.list;
       const { x, y } = this.host.here();
       // 받는 사이에 다른 칸으로 걸어갔으면 열지 않는다.
       const still = () => this.list === here && !this.shown?.isOpen && this.host.here().x === x && this.host.here().y === y;
-      const id = sight.id === 'river-scope' ? 'river-scope' : isScope(sight) ? 'city-scope' : 'gallery';
+      const id = scopeScene(sight) ?? 'gallery';
       void Promise.all([import('../view3d/artsVisit'), loadSoon(id)])
         .then(([{ visit }]) => {
           if (!still()) return;
           this.shown = visit(this.host.root(), id,
-            { work: sight.start, low: sight.id === 'homes-lookout', now: this.host.now }, this.host.cover, flat);
+            { work: sight.start, now: this.host.now }, this.host.cover, flat);
         })
         .catch(() => {
           if (still()) this.shown = flat();
@@ -168,6 +169,8 @@ export class Sights {
   }
 }
 
-function isScope(sight: Sight) {
-  return sight.id === 'river-scope' || sight.id === 'homes-lookout' || /^tower-(scope|deck)-/.test(sight.id);
+function scopeScene(sight: Sight) {
+  if (sight.id === 'river-scope') return 'river-scope';
+  if (sight.id === 'homes-lookout') return 'homes-scope';
+  return /^tower-(scope|deck)-/.test(sight.id) ? 'city-scope' : undefined;
 }

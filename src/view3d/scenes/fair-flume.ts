@@ -6,7 +6,7 @@ import {cream,iron,gold,tau} from '../kit/model';
 import type { Kit } from '../viewer';
 import {chassis,onboard} from './midway';
 import { loadParts, paintwork } from './paintwork';
-export const load=loadParts('flume','ride-detail');
+export const load=loadParts('flume');
 export const view='ride';
 const path=new CatmullRomCurve3([
   [0,.27,1.12],[-1.91,.3,1.06],[-2.61,1.54,.43],[-2.54,3.21,-.52],
@@ -57,9 +57,26 @@ function endGrain(tops: V[], night: boolean) {
 export function make(material:ShaderMaterial){
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'flume');
-  const trim=paintwork(material,'ride-detail');
-  m.box(0x307b87,0,.11,0,6.98,.2,3.97);
-  for(let j=0;j<2;j++)trim.panel(back,4,3.46*j-1.73,.237,0,3.46,3.96,0,-Math.PI/2);
+  const trim=paintwork(material,'flume','detail');
+  // 물길의 양 끝을 둥글게 꺾고 수면과 바위 둑을 같은 곡선에 붙인다.
+  const pool=new CircleGeometry(1,64),surface=pool.attributes.position;
+  const rounded=(v:number)=>Math.sign(v)*Math.pow(Math.abs(v),.48);
+  const edgePoint=(i:number)=>{
+    const a=Math.PI*i/32;
+    return new V(3.52*rounded(Math.cos(a)),.237,2.05*rounded(Math.sin(a)));
+  };
+  surface.setXYZ(0,0,.237,0);
+  for(let i=0;i<=64;i++){
+    const p=edgePoint(i);
+    surface.setXYZ(i+1,p.x,p.y,p.z);
+    pool.attributes.uv.setXY(i+1,.5+p.x/7.1,.5-p.z/4.16);
+    if(i===64)break;
+    const next=edgePoint(i+1);
+    m.beam(0x8c6856,p,next,.286);
+    m.beam(i%3?0xddb783:cream,p.addScaledVector(up,.139),next.addScaledVector(up,.139),.153);
+  }
+  pool.computeVertexNormals();
+  trim.piece(back,4,pool,0,0,0);
   for(let j=0;j<12;j++){
     const x=j*.56-3.09,h=1+1.22*(1+Math.cos(.42*j));
     trim.panel(back,1,x,h*.77,-2.12,h*.88,h*1.54,-Math.PI/4);
@@ -71,13 +88,13 @@ export function make(material:ShaderMaterial){
     for(let j=0;j<7;j++){
       const h=1.82+.85*Math.cos(j*1.91),z=1.61-j*.55;
       art.panel(back,3,sign*3.46,.47,z,.65,.79,Math.PI/2);
-      for(const turn of [-1,1])trim.panel(back,1,sign*3.48,.75+h/2,z,h*.86,h,turn*Math.PI/4);
+      for(const turn of [-1,1])trim.panel(back,1,sign*4.86,.56+h/2,z,h*.68,h,turn*Math.PI/5);
     }
   }
   for(let j=0;j<10;j++){
     const x=j*.69-3.12,h=.65+(1+Math.sin(j*2.32))*.47;
     art.panel(back,3,x,.42,1.965,.71,.44);
-    for(const turn of [-1,1])trim.panel(back,1,x,.56+h/2,2.04,1.18,h,turn*Math.PI/4);
+    for(const turn of [-1,1])trim.panel(back,1,x,.53+h/2,2.61,1.01,h,turn*Math.PI/5);
   }
   art.panel(back,5,-1.8,1.51,-.33,2.12,2.51);
   const tops: V[]=[];
@@ -131,10 +148,10 @@ export function make(material:ShaderMaterial){
         m.post(0x693415,foot,.686,z,.051,.014);
         m.post(0xd4832d,foot,.697,z,.045,.012);
         m.post(0xae6320,foot,.718,z,.024,.045);
-        m.ball(0xffcb6c,foot,.742,z,.032);
+        m.add('orb',0xffcb6c,new V(foot,.742,z),.032,.032,.032);
       }
       const axis=new Quaternion().setFromAxisAngle(new V(0,0,1),Math.PI/2);
-      m.add('post',gold,new V(x,.742,z),.027,.102,.027,axis);
+      m.add('tube',gold,new V(x,.742,z),.027,.102,.027,axis);
       m.add('post',0xffedaa,new V(x,.752,z+.006),.006,.084,.006,axis);
     }
   }

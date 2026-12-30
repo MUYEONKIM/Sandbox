@@ -12,6 +12,13 @@ export function seed(n: number) {
   return () => ((n = Math.imul(n,1664525) + 1013904223 >>> 0) / 4294967296);
 }
 
+// 같은 지점의 땅, 세운 그림, 입체 모형이 같은 만큼 멀어지도록 픽셀마다 거리를 잰다.
+export const fogGLSL = `
+  uniform float fog;
+  float hazeAt(float distanceToEye) {
+    return smoothstep(3.,165.,distanceToEye)*.84*fog;
+  }`;
+
 /** 돌, 벽돌, 나무, 천, 눈의 그린 무늬. 512×512 다섯 장을 세로로 이은 그림이고 저마다 네 변이 이어진다. 회색 158이 제 색이다 */
 let sheet: HTMLImageElement | undefined;
 export async function loadGrain() {
@@ -140,7 +147,8 @@ export function paint(kit: Kit) {
       }`,
     fragmentShader: `
       varying vec3 tint,v;varying vec3 tile;
-      uniform vec3 sky,haze,sun;uniform ${painted ? 'sampler2DArray' : 'sampler2D'} pattern;uniform float fog,rough;
+      uniform vec3 sky,haze,sun;uniform ${painted ? 'sampler2DArray' : 'sampler2D'} pattern;uniform float rough;
+      ${fogGLSL}
       void main(){
         float d=length(v);
         vec3 c=tint;
@@ -154,7 +162,7 @@ export function paint(kit: Kit) {
           ${painted ? 'if(tile.z<-1.5)c=c*vec3(1.,.92,.84)*(.82+.45*smoothstep(-.25,.75,tile.y))+vec3(.3,.2,.1)*min(1.,tint.r*1.6)*sun*(exp(-30.*pow(tile.y-.42,2.))+.5*exp(-60.*pow(tile.y+.3,2.)));else if(tile.z>=0.)c*=mix(vec3(1.),texture(pattern,vec3(tile.xy,tile.z)).rgb*1.614,rough);' : `// 되풀이하는 이음매에서 흐린 겹이 뽑히지 않게 기울기를 따로 준다
           vec2 a=dFdx(tile.xy)*vec2(1.,.2),b=dFdy(tile.xy)*vec2(1.,.2);
           if(tile.z>=0.)c*=.38+.77*textureGrad(pattern,vec2(fract(tile.x),(4.-tile.z+.004+fract(tile.y)*.992)/5.),a,b).rgb;`}
-          c=mix(c,haze,smoothstep(3.,165.,d)*.84*fog);
+          c=mix(c,haze,hazeAt(d));
         }
         gl_FragColor=vec4(c,1.);
       }`,
@@ -165,13 +173,14 @@ export function paint(kit: Kit) {
 
 /** pave와 slab은 눈앞에 놓이는 촘촘한 brick과 stone */
 export type Pattern = 'stone' | 'brick' | 'wood' | 'cloth' | 'snow' | 'pave' | 'slab';
-type Shape = 'box' | 'post' | 'roof' | 'ball' | 'sky' | 'tube';
+type Shape = 'box' | 'post' | 'roof' | 'ball' | 'sky' | 'tube' | 'orb';
 const shapes: Record<Shape, () => BufferGeometry> = {
   box: () => new BoxGeometry(),
   post: () => new CylinderGeometry(.5,.5,1,16),
   roof: () => new CylinderGeometry(.025,.5,1,16),
   tube: () => new CylinderGeometry(.5,.5,1,24),
   ball: () => new IcosahedronGeometry(.5,2),
+  orb: () => new IcosahedronGeometry(.5,2),
   sky: () => new BoxGeometry().scale(-1,1,1),
 };
 
@@ -204,10 +213,14 @@ export class Model {
     const q = new Quaternion().setFromUnitVectors(yAxis,b.clone().sub(a).normalize());
     this.add('tube',c,a.clone().lerp(b,.5),w,a.distanceTo(b)+w*.16,w,q);
   }
-  group() {
+  group(distant=false) {
     const g = new Group();
     for (const [shape,items] of this.batches) {
-      const mesh = new InstancedMesh(shapes[shape](),this.material,items.length);
+      // 배경용 원기둥과 작은 전구는 가까운 부품처럼 잘게 나눌 필요가 없다.
+      const geo = distant && shape==='ball' ? new IcosahedronGeometry(.5)
+        : distant && (shape==='roof'||shape==='post') ? new CylinderGeometry(shape==='roof'?.025:.5,.5,1,8)
+        : shapes[shape]();
+      const mesh = new InstancedMesh(geo,this.material,items.length);
       items.forEach(([m,c],i) => { mesh.setMatrixAt(i,m); mesh.setColorAt(i,c); });
       if (shape === 'sky') mesh.renderOrder = 10; // 가린 자리를 셈하지 않게 맨 뒤에 그린다
       g.add(mesh);

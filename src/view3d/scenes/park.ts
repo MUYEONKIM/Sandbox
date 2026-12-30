@@ -2,9 +2,9 @@ import { fireworks } from './fireworks';
 import { seatmate } from './seatmate';
 import { pose } from './track';
 import { lamps } from './lamps';
-import { scenery } from './scenery';
+import { scenery, STEP, parkSnow } from './scenery';
+import { FAIR_LOTS as lots } from '../../game/fairLots';
 import { InstancedMesh, Vector3 as V, type ShaderMaterial } from 'three';
-import { SNOW } from '../../game/season';
 import type { Kit } from '../viewer';
 import { Model, cream, gold, red, iron, seed, tau } from '../kit/model';
 
@@ -20,21 +20,24 @@ export function park(kit: Kit, material: ShaderMaterial) {
   const bulb = glow ? 0xffec99 : gold;
   const lamp = (x:number,y:number,z:number,r=.22) => m.ball(bulb,x,y,z,r,glow);
   m.add('sky',0xffffff,new V(40,0,40),350,350,350);
+  const sky=m.group();
+  sky.renderOrder=6;
+  kit.scene.add(sky);
   for (let i=0;i<58;i++) {
     const a = i*tau/58, x=45+115*Math.sin(a), z=45+115*Math.cos(a);
     if (kit.night) {
       for (let j=0;j<6;j++) m.ball(0xe4eaff,x,15+rand()*100,z+rand()*15,.1+rand()*.25,true);
     }
   }
-  m.box(SNOW?0xb0c7b7:0x83b265,45,-.3,45,300,.55,300);
+  m.box(parkSnow?0xb0c7b7:0x5a7c42,45,-.075,45,300,.1,300);
   for(let i=0;i<65;i++){
     const a=i*tau/65,x=50+94*Math.cos(a),z=50+94*Math.sin(a);
-    m.add('ball',SNOW?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);
+    m.add('ball',parkSnow?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);
   }
-  for(const side of [-1,1]) {
-    m.box(0xc1a889,50+side*55,0,50,2,.05,124);
-    m.box(0xc1a889,50,0,50+side*55,124,.05,2);
-  }
+  // 가까운 객차와 건물이 가린 자리에서 먼 숲과 하늘을 다시 칠하지 않도록 한다.
+  const outskirts=m.group(true);
+  outskirts.renderOrder=5;
+  kit.scene.add(outskirts);
   const art=scenery(kit,material);
   function tower(x:number,z:number,r:number,h:number) {
     m.post(cream,x,h/2,z,r,h);
@@ -58,68 +61,86 @@ export function park(kit: Kit, material: ShaderMaterial) {
       m.box(cream,u,h+.17,v,.5,.43,.3,a);
     }
   }
-  m.post(0xb99479,50,.5,39,18,1);
-  m.box(cream,50,4,39,11,7,9);
-  m.box(0x234955,50,7.92,39,11.3,1.1,9.25);
-  m.box(gold,50,7.43,39,11.5,.18,9.4);
-  for(let j=0;j<10;j++) {
-    m.box(cream,44.44,7.15,35+j*.86,.42,.62,.52);
-    m.box(cream,46+j*.86,7.15,43.5,.52,.62,.42);
+  // 성: 돌단 위에 서고 문은 정문 쪽(+z)을 본다.
+  m.post(0xb99479,50,.42,39.5,21.6,.84);
+  m.box(0xc5ab84,50,.42,51,5.6,.84,3.4);
+  m.box(0xb99479,50,.2,53,5.6,.4,.7);
+  m.box(cream,50,4.6,37.5,15,7.6,11);
+  m.box(0x234955,50,8.92,37.5,15.3,1.1,11.25);
+  m.box(gold,50,8.33,37.5,15.5,.18,11.4);
+  for(let j=0;j<15;j++) for(const z of [32.1,42.9]) m.box(cream,43+j,8.1,z,.62,.62,.42);
+  for(let j=0;j<11;j++) for(const x of [42.6,57.4]) m.box(cream,x,8.1,32.5+j,.42,.62,.62);
+  tower(50,37,4,14);
+  for(const x of [43,57]) for (const z of [32.5,42.5]) tower(x,z,3,9.4);
+  for(const x of [47,53]) tower(x,43.2,1.62,7);
+  m.box(iron,50,3,43.05,2.2,4.3,.4);
+  m.box(red,50,.88,46.5,2.4,.05,6.6);
+  for(const x of [45.2,54.8]){
+    m.box(gold,x,5,43.1,1.13,3.95,.16);
+    m.box(red,x,5,43.21,1.01,3.78,.13);
+    m.box(gold,x,5.4,43.3,.14,.87,.09);
   }
-  tower(50,39,4,12);
-  tower(44,84,3,7);tower(56,84,3,7);
-  for(const x of [45,55]) for (const z of [35,43]) tower(x,z,3,8);
-  for(const z of [37,41]) tower(43,z,1.62,6);
-  m.box(iron,42.85,2.8,39,.4,4,2.2);
-  m.box(red,39,1,39,8,.35,3);
-  for(const z of [35.35,42.65]){
-    m.box(gold,43.33,4.6,z,.16,3.95,1.13);
-    m.box(red,43.21,4.6,z,.13,3.78,1.01);
-    m.box(gold,43.1,5,z,.09,.87,.14);
-    m.box(cream,43.08,5,z,.09,.14,.64);
-  }
-  m.box(cream,13,4,81,12,8,9);
-  m.box(0x382e43,13,8.75,81,12.7,1.65,9.4);
-  for(const x of [8,18]) for(const z of [77,85]){
-    m.post(0xaf624a,x,5,z,2.2,10);
-    m.post(0x572f3c,x,11.7,z,3,3.6,true);
-    lamp(x,13.6,z,.35);
-  }
-  for(let j=0;j<7;j++) for(const y of [2,5.6])m.box(bulb,8+j*1.6,y,76.4,.76,1.65,.17,0,glow);
-  for(const [w,y] of [[6,.5],[3.4,1.4],[1.85,2.35]]){
-    m.post(cream,50,y,91,w,.45);
-    m.post(0x46bec4,50,y+.25,91,w*.92,.12);
-    m.post(gold,50,y+.53,91,.5,.95);
-  }
-  lamp(50,3.34,91,.5);
-  for(const side of [-1,1]){
-    for(let i=0;i<3;i++){
-      const x=50+side*8,z=60.5+i*9;
-      m.box(cream,x,2,z,5,4,6.6);
-      for(let j=0;j<5;j++) m.box(i%2?red:0x28525c,x,4+j*.35,z,6-j*.82,.39,7.3-j*.26);
-      m.box(gold,x,5.83,z,1.65,.19,6.5);
-      m.box(cream,x,3.92,z,6.15,.25,7.39);
-      for(const t of [-2.83,2.83]) m.post(gold,x,5.92,z+t,.15,.61);
-      if(glow)m.box(0xffde92,x-side*3.5,2.47,z,.12,.12,7,0,true);
-      m.box(red,x-side*2.6,2.5,z,1.7,.25,7);
-      for(let j=-3;j<=3;j++){
-        m.box(cream,x-side*2.6,2.53,z+j,1.75,.29,.45);
-        m.box(bulb,x-side*2.52,1.4,z+j,.14,1.45,.6,0,glow);
-      }
+  art.front(0,0,50,43.32,7,7.4,0,.8);
+  for(const a of [-1,1])art.front(0,1,50+a*7.6,37.5,9,7,a*Math.PI/2,.8);
+  art.front(0,1,50,31.9,11,7,Math.PI,.8);
+  // 정문의 두 탑과 문
+  tower(44.5,86.5,3,7);tower(54.5,86.5,3,7);
+  for(const a of [0,Math.PI])art.front(0,2,49.5,86.5+(a?-.05:.05),7.6,6,a);
+  // 가게: 맵의 발자리 그대로 서고 앞은 +z다.
+  function house(x:number,z:number,w:number,d:number,face:number,tall=4.2){
+    const u=x+w/2,v=z+d/2,W=w-1,D=d-1;
+    m.box(cream,u,tall/2,v,W,tall,D);
+    for(let j=0;j<5;j++) m.box(j%2?red:0x28525c,u,tall+.15+j*.32,v,W+.5-j*.5,.36,D+.6-j*.72);
+    m.box(gold,u,tall+1.72,v,W-1.4,.17,.5);
+    for(const t of [-1,1]){
+      for(const k of [-1,1])m.box(bulb,u+t*W/2,tall*.5,v+k*D*.24,.12,1.5,.9,0,glow);
+      m.box(cream,u,tall*.93,v+t*D/2,W+.3,.24,.3);
     }
-    for(let i=0;i<14;i++){
-      const x=50+side*4.5,z=50+i*3;
-      m.post(iron,x,1.6,z,.14,2.9);
-      m.post(gold,x,.55,z,.43,.9);
-      lamp(x,3,z,.55);
-    }
+    if(glow)m.box(0xffde92,u,2.5,v+D/2+.35,W,.12,.12,0,true);
+    art.front(1,face,u,v+D/2+.08,W,tall,0);
+    art.front(1,face,u,v-D/2-.08,W,tall,Math.PI);
   }
+  house(37,80,6,5,0);house(57,80,6,5,3);house(69,47,6,5,1);house(69,64,6,5,2);
+  house(38,88,4,3,4,3.2);house(58,88,4,3,5,3.2);
+  // 귀신의 집
+  const lift=STEP;
+  m.box(0xcdb79b,12,4+lift,76.5,8.6,8,7.4);
+  m.box(0x382e43,12,8.6+lift,76.5,9.3,1.5,7.9);
+  m.post(0x572f3c,12,10.6+lift,76.5,6,3.4,true);
+  for(const x of [8,16]) for(const z of [73,80]){
+    m.post(0xaf624a,x,5+lift,z,2.2,10);
+    m.post(0x572f3c,x,11.7+lift,z,3,3.6,true);
+    lamp(x,13.6+lift,z,.35);
+  }
+  for(const y of [2.6,6]){
+    for(let j=0;j<4;j++)for(const z of [72.75,80.25])if(!(y<3&&(j===1||j===2)))m.box(bulb,9.6+j*1.6,y+lift,z,.76,1.65,.17,0,glow);
+    for(let j=0;j<3;j++)for(const x of [7.65,16.35])m.box(bulb,x,y+lift,74.7+j*1.8,.17,1.65,.76,0,glow);
+  }
+  m.box(0x53312b,12,1.5+lift,80.25,1.9,3,.2);
+  // 기차역 셋(정문 쪽 것은 기차가 스스로 그린다)
+  for(const [x,z] of [[35,93],[89,89],[36,8]] as const){
+    if(kit.id==='fair-train'&&x===35)continue;
+    m.box(0x895438,x,.21,z,5.9,.41,3.6);
+    for(const dx of [-2.5,2.5])for(const dz of [-1.4,1.4])m.post(red,x+dx,1.71,z+dz,.24,3.11);
+    m.box(cream,x,1.6,z,3.4,2.4,1.5);
+    for(const t of [-1,1])m.box(bulb,x+t,1.8,z,.7,1,1.6,0,glow);
+    m.box(0x185461,x,3.24,z,6,.34,3.8);
+    m.box(gold,x,3.06,z,5.97,.09,3.8);
+    m.post(cream,x,4.1,z,1.1,1.5);m.post(0x185461,x,5.2,z,1.5,.9,true);
+  }
+  // 광장의 분수
+  for(const [w,y] of [[4.8,.4],[2.8,1.3],[1.5,2.15]]){
+    m.post(cream,59.5,y,65.5,w,.42);
+    m.post(0x46bec4,59.5,y+.23,65.5,w*.92,.12);
+    m.post(gold,59.5,y+.5,65.5,.45,.86);
+  }
+  lamp(59.5,3.1,65.5,.4);
   for(let i=0;i<65;i++){
-    const a=i*tau/65, x=50+12.6*Math.cos(a),z=39+12.6*Math.sin(a);
-    if(Math.abs(x-37)<1&&Math.abs(z-39)<2)continue;
-    m.post(cream,x,.57,z,.38,1.06);
-    lamp(x,1.26,z,.36);
-    m.box(red,x-.6*Math.sin(a),.64,z+.6*Math.cos(a),.15,.22,1.27,-a);
+    const a=i*tau/65, x=50+10.5*Math.cos(a),z=39.5+10.5*Math.sin(a);
+    if(Math.abs(x-50)<3&&z>45)continue;
+    m.post(cream,x,1.35,z,.3,1);
+    lamp(x,1.95,z,.26);
+    m.box(gold,x-.5*Math.sin(a),1.5,z+.5*Math.cos(a),.1,.14,1.06,-a);
   }
   const wheelScale=kit.id==='fair-swan'?5.5/12:1;
   for (const side of [-1,1]){
@@ -133,38 +154,52 @@ export function park(kit: Kit, material: ShaderMaterial) {
     }
   }
   if(kit.id!=='fair-drop'){
-    m.post(0x237378,76.5,7,44.5,1.54,14);
-    m.post(red,76.5,15,44.5,3.25,2,true);
-    for(const y of [.72,2,13.8])m.post(gold,76.5,y,44.5,2.24,.23);
-    lamp(76.5,16,44.5,.56);
+    m.post(0x237378,lots.drop.x,7+STEP,lots.drop.z,1.54,14);
+    m.post(red,lots.drop.x,15+STEP,lots.drop.z,3.25,2,true);
+    for(const y of [.72,2,13.8])m.post(gold,lots.drop.x,y+STEP,lots.drop.z,2.24,.23);
+    lamp(lots.drop.x,16+STEP,lots.drop.z,.56);
   }
   if(kit.id!=='fair-ship'){
     for(const side of [-1,1])for(const x of [83,91]){
-      m.beam(0x2f7163,new V(x,0,52.5+side*1.56),new V(87,6,52.5+side*1.56),.33);
+      m.beam(0x2f7163,new V(x,0,lots.ship.z+side*1.56),new V(87,6,lots.ship.z+side*1.56),.33);
     }
-    m.add('ball',red,new V(87,1,52.5),7,1.81,2.3);
-    for(const x of [84,90])m.beam(gold,new V(x,1,52.5),new V(87,6,52.5),.16);
+    m.add('ball',red,new V(87,1,lots.ship.z),7,1.81,2.3);
+    for(const x of [84,90])m.beam(gold,new V(x,1,lots.ship.z),new V(87,6,lots.ship.z),.16);
   }
   if(kit.id!=='fair-bump'){
-    for(let i=0;i<15;i++)m.box(i%2?cream:red,69.4+i*.8,4.2,85,.8,.32,10);
-    for(const x of [69.5,80.5])for(const z of [80.5,89.5])m.post(red,x,2,z,.39,4.4);
+    for(let i=0;i<15;i++)m.box(i%2?cream:red,lots.bump.x-5.6+i*.8,4.2,lots.bump.z,.8,.32,10);
+    for(const x of [-5.5,5.5])for(const z of [-4.5,4.5])m.post(red,lots.bump.x+x,2,lots.bump.z+z,.39,4.4);
   }
   if(kit.id!=='fair-swing'){
-    m.post(red,72,2.6,64,1.34,5.2);
-    m.post(cream,72,5.9,64,6.8,1.75,true);
+    const {x:cx,z:cz}=lots.swing;
+    m.post(red,cx,2.6+STEP,cz,1.34,5.2);
+    m.post(cream,cx,5.9+STEP,cz,6.8,1.75,true);
+    m.post(0x165657,cx,4.96+STEP,cz,6.92,.19);
+    for(const y of [.3,.48,4.48,4.77])m.post(gold,cx,y+STEP,cz,1.53,.09);
     for(let i=0;i<12;i++){
-      const a=i*tau/12,x=72+Math.sin(a)*2.95,z=64+Math.cos(a)*2.95;
-      m.post(gold,x,3,z,.07,4.1);m.box(red,x,1,z,.76,.46,.85,a);
+      const a=i*tau/12,s=Math.sin(a),c=Math.cos(a),x=cx+s*2.95,z=cz+c*2.95;
+      const seat=i%2?red:0x1e7773;
+      m.beam(gold,new V(cx,4.86+STEP,cz),new V(cx+3.4*s,4.86+STEP,cz+3.4*c),.051);
+      lamp(cx+3.37*s,4.79+STEP,cz+3.37*c,.18);
+      for(const t of [-.32,.32]){
+        m.post(gold,x+c*t,2.94+STEP,z-s*t,.036,3.9);
+        m.box(gold,x+c*t,1.24+STEP,z-s*t,.04,.048,.64,a);
+      }
+      m.box(seat,x,1+STEP,z,.71,.13,.71,a);
+      m.box(gold,x,.927+STEP,z,.73,.038,.72,a);
+      m.box(seat,x-s*.31,1.265+STEP,z-c*.31,.69,.48,.09,a);
+      m.box(gold,x-s*.31,1.5+STEP,z-c*.31,.71,.05,.095,a);
     }
   }
   if(kit.id!=='fair-cups'){
-    m.post(cream,84.5,.24,72.5,8.6,.43);
+    m.post(cream,84.5,.24,lots.cups.z,8.6,.43);
     for(let i=0;i<8;i++){
       const a=i*tau/8;
-      m.post(i%2?red:0x278c89,84.5+3*Math.sin(a),.88,72.5+3*Math.cos(a),1.51,.82);
+      m.post(i%2?red:0x278c89,84.5+3*Math.sin(a),.88,lots.cups.z+3*Math.cos(a),1.51,.82);
     }
   }
-  const streets=m.group();
+  const streets=m.group(true);
+  streets.renderOrder=1;
   kit.scene.add(streets);
   if(kit.night)lamps(streets);
   for(let j=0;j<32;j++){
@@ -191,7 +226,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
       lamp(x,.74,z,.112);
     }
   }
-  const cabins=m.group();
+  const cabins=m.group(kit.id!=='fair-wheel');
   cabins.scale.setScalar(wheelScale);
   cabins.position.set(75,14*wheelScale,13);
   kit.scene.add(cabins);
@@ -219,7 +254,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
       m.ball(cream,x+.65*Math.cos(a),y+.42,z-.65*Math.sin(a),.63);
     }
   }
-  const carousel=m.group();
+  const carousel=m.group(true);
   for(let i=0;i<12;i++){
     const a=tau*i/12;
     const trim=art.panel(2,0,2.94,.72,carousel);
@@ -231,7 +266,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
       horse.rotation.y=a;
     }
   }
-  carousel.position.set(29,0,76);
+  carousel.position.set(lots.carousel.x,0,lots.carousel.z);
   carousel.scale.setScalar(.5);
   carousel.visible=kit.id!=='fair-carousel';
   kit.scene.add(carousel);
