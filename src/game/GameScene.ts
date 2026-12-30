@@ -234,7 +234,7 @@ import type { FameWindow } from '../ui/fame';
 import type { OfficeWindow } from '../ui/office';
 import type { ShopWindow } from '../ui/shop';
 import type { ForgeWindow } from '../ui/forge';
-import { alphaMask, opaqueAt } from './alphaMask';
+import { alphaMask, opaqueAt, wholeAlpha } from './alphaMask';
 import { Avatar, HOP_SLOW } from './avatar';
 import { baseTextures, SMOKE_FRAMES } from './baseTextures';
 import { lookBody, myBattleSheet, presetIndex, presetKey, presetLook, setMyLook, type Look, type LookPose } from './look';
@@ -8066,8 +8066,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     guestAtlas(this);
     const key = interiorKey(to, savedTurn(to));
     const until = performance.now() + 4000;
+    // 소품 그림 올리기와 가리기 검사에 쓰는 알파 읽기도 들어가는 프레임에 몰리지 않게 여기서 나눠 한다.
+    const warm = roomSprites(to).flatMap((name) => (savedTurn(to) ? spriteViews(name) : [name])).filter(hasSprite);
     return new Promise<void>((done) => {
       const look = () => {
+        const t0 = performance.now();
+        if (warm.length) {
+          while (warm.length && performance.now() - t0 < AHEAD_BUDGET_MS) wholeAlpha(this.textures.get(this.spriteTexture(warm.pop()!)).getSourceImage());
+          requestAnimationFrame(look);
+          return;
+        }
         if (this.floorBaker.want(to, savedTurn(to), mapSize(to), true) || this.textures.exists(key) || performance.now() > until) return done();
         this.floorBaker.step(DARK_BUDGET_MS, false);
         requestAnimationFrame(look);
