@@ -1,13 +1,5 @@
 /* 하트 이벤트 장면(ui/heartScene.ts)이 미연시 화면(vnTalk.css) 위에 더하는 것. 움직임은 opacity와 transform만 쓴다. */
 
-/* 랜드마크의 손님 */
-.vn-talk.hs-guest:is(.hs-on, .hs-replay) .vn-text,
-#hud .vn-talk.hs-guest:is(.hs-on, .hs-replay) .vn-choice {
-  font-size: clamp(15px, 2vw, 16px);
-  line-height: 1.8;
-  letter-spacing: .04em;
-}
-
 /* 지문: 이름표를 감추고 글을 한 톤 옅게 기울인다 */
 #hud .vn-talk .vn-panel.hs-aside .vn-name {
   visibility: hidden;
@@ -63,7 +55,6 @@
 /* 장면이 나오는 동안: 친밀도 하트, 아래 단추 줄, [배경](장면은 늘 자기 배경을 쓴다)을 감춘다(npcTalk.ts가 장면 뒤에 되돌림) */
 .vn-talk.hs-on .vn-affinity,
 .vn-talk.hs-on .modal-buttons,
-.vn-talk.hs-on .vn-say,
 #hud .vn-talk.hs-on .vn-bg-toggle,
 .vn-talk.hs-replay .modal-buttons {
   display: none;

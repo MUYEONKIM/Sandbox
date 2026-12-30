@@ -51,12 +51,12 @@ const PLAINS_PORTALS = {
 } as const;
 
 /**
- * 시작마을 길 끝에서 포탈과 함께 밟히는 칸(2026-12-26, 총괄이 정함): 두 표지(waySigns.ts marks) 사이의 나머지 칸이다. 길은 폭이 세 칸 안팎인데 포탈은 한 칸이라,
+ * 시작마을 길 끝에서 포탈과 함께 밟히는 칸(2026-12-26, 총괄이 정함): 두 표지(waySigns.ts marks)나 나무 문의 기둥(village.ts) 사이의 나머지 칸이다. 길은 폭이 세 칸 안팎인데 포탈은 한 칸이라,
  * 옆줄로 걸어가면 맵 끝에 서기만 했다. 모두 블록 금지 칸이다(townPlan.ts RESERVED_ROWS).
  */
 const PLAINS_GATES: Partial<Record<Portal['to'], readonly { x: number; y: number }[]>> = {
   backhill: [48, 49, 51].map((x) => ({ x, y: 0 })),
-  farm: [26, 28].map((y) => ({ x: PLAINS_END, y })),
+  farm: [{ x: PLAINS_END, y: 28 }],
   adventure: [48, 50, 51].map((y) => ({ x: PLAINS_END, y })),
   forest: [9, 11].map((x) => ({ x, y: PLAINS_END })),
 };

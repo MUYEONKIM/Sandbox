@@ -4,14 +4,13 @@ import { SNOW } from '../game/season';
 import { townTalkBackdropName } from '../game/talkBackdrop';
 import { sceneArt } from '../game/sceneArt';
 import { runBack } from '../play/trip/runBack';
-import { TRIP_ART } from '../play/trip/art';
 import { tripShell } from '../play/trip/shell';
 import storyStyle from '../play/trip/story.css?inline';
 import type { HeartLine, HeartOption, HeartScene, HeartSlot } from '../net/heartScene';
 import { element } from './dom';
 import { Modal } from './modal';
 import { createDuo, duoOf } from './vnDuo';
-import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen } from './vnScreen';
+import { BRISK_MINE_MS, createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen } from './vnScreen';
 
 /**
  * 하트 이벤트 장면을 미연시 화면(vnScreen.ts)에 한 줄씩 보인다(2026-12-24). 대본은 서버 표 content_heart_scenes의 script 그대로다(net/heartScene.ts).
@@ -20,6 +19,7 @@ import { createVnScreen, type VnDot, type VnMood, type VnPortrait, type VnScreen
  * 한 줄이 다 나오면 눌러서 넘긴다. 고르면 고른 말이 잠깐 보이고 답이 이어진다. 말하는 사람이 바뀌면 선 인물도 바뀐다(그림이 없는 사람이면 인물을 감춤).
  * 배경: 그림 이름마다 눈 그림(-snow, 눈이 쌓이는 동안), 그 그림, 대신 쓸 그림의 차례로 있는 것을 쓴다. 아무것도 없으면 바꾸지 않는다(대화창이 깔아 둔 배경이나 어둡게 깐 게임 화면이 남음).
  * 평소 대화창에서는 npcTalk.ts가 대화보다 먼저 이것을 부르고(intro), 도감 '추억'의 다시 보기는 openHeartReplay가 화면을 따로 연다.
+ * 일을 마친 뒤의 말과 퀘스트는 빠른 흐름(brisk)으로 보인다(2026-12-30): 글이 빨리 나오고 읽을 만큼 지나면 저절로 넘어가며(누르면 바로), [건너뛰기]가 있다.
  */
 
 /**
@@ -75,6 +75,8 @@ export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tin
 const MOODS: Record<string, VnMood> = { 웃음: 'smile', 설렘: 'fond', 시무룩: 'sad' };
 /** 고른 말이 보이는 시간(ms, vnScreen.ts의 내 말 시간보다 조금 길게: 제가 정한 것) */
 const MINE_MS = 750;
+/** 빠른 흐름에서 한 줄이 다 나온 뒤 저절로 넘어가기까지(ms, 제가 정한 것): 글자 수에 따라 1.5~5초 */
+const flowMs = (text: string) => Math.min(5000, Math.max(1500, 900 + text.length * 62));
 /** 장면 제목이 떠 있는 시간(ms, heartScene.css와 같음) */
 const TITLE_MS = 2200;
 /** 대본이 돌고 도는 것을 막는 걸음 수 */
@@ -123,6 +125,10 @@ function chooseName(screen: VnScreen, place: () => void) {
 export interface HeartPlayOptions {
   /** 원정 이야기는 쉼터와 같은 말 칸과 불씨를 쓴다. */
   camp?: boolean;
+  /** 빠른 흐름: 일을 마친 뒤의 말과 퀘스트. [건너뛰기]도 둔다 */
+  brisk?: boolean;
+  /** [건너뛰기]만 둔다(눌러서 넘기는 원정 이야기) */
+  skip?: boolean;
   /** 내 닉네임 */
   me: string;
   /** 장면의 때(배경 색) */
@@ -166,9 +172,6 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   };
 
   let speaker = scene.npc;
-  // 랜드마크의 손님 하트 장면은 한 번 누르면 바로 다음 말로 넘어간다.
-  const quick = scene.seq > 0 && TRIP_ART.guests.includes(scene.npc);
-  box.classList.toggle('hs-guest', quick);
   screen.clear();
   screen.setWaiting(false);
   screen.setMood(null);
@@ -181,6 +184,20 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   const title = element('hs-title', box);
   title.textContent = scene.title;
   window.setTimeout(() => title.remove(), TITLE_MS);
+
+  /** [건너뛰기]를 눌렀다. 남은 말은 기록에만 남기고, 서버에 남는 고르기(적기, 다음)에서만 멈춘다 */
+  let skipping = false;
+  let wake: (() => void) | undefined;
+  /** 기다리다가 [건너뛰기]를 누르면 곧바로 풀린다 */
+  const canSkip = o.brisk || o.skip;
+  const orSkip = <T>(wait: Promise<T>) => (canSkip ? Promise.race([wait, new Promise<undefined>((done) => { wake = () => done(undefined); })]) : wait);
+  if (o.brisk) screen.setBrisk(true);
+  if (canSkip) {
+    screen.setSkip(() => {
+      skipping = true;
+      wake?.();
+    });
+  }
 
   /** 말이나 지문 한 줄을 보이고 눌러 넘기기를 기다린다. 닫혔으면 false */
   const say = async (line: HeartLine) => {
@@ -201,10 +218,11 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       else screen.setMood(now);
     } else duo?.speak(null);
     screen.panel.classList.toggle('hs-aside', aside);
-    screen.put(aside ? '' : (cast[speaker] ?? '???'), text(value), false, quick ? 'instant' : 'replace');
-    await screen.read();
+    screen.put(aside ? '' : (cast[speaker] ?? '???'), text(value), false, 'replace');
+    if (skipping) return o.alive();
+    await orSkip(screen.read());
     if (!o.alive()) return false;
-    await screen.next();
+    if (!skipping) await orSkip(screen.next(o.brisk ? flowMs(value) : undefined));
     return o.alive();
   };
   /** 고르는 말을 띄우고 고른 것을 준다. 닫히면 풀리지 않는다 */
@@ -245,8 +263,16 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
     if (Array.isArray(line.고르기)) {
       const options = line.고르기.filter((option) => option && typeof option.글 === 'string' && shown(option));
       if (!options.length) continue;
-      const picked = await choose(options);
+      const lasting = options.some((option) => option.적기 || option.다음);
+      if (skipping && !lasting) continue;
+      const asked = choose(options);
+      const picked = lasting ? await asked : await orSkip(asked);
       if (!o.alive()) return null;
+      if (!picked) {
+        screen.choices.replaceChildren();
+        o.place();
+        continue;
+      }
       const kept = picked.적기 ? pair(picked.적기) : null;
       if (kept) picks[kept[0]] = memory[kept[0]] = kept[1];
       screen.panel.classList.remove('hs-aside');
@@ -254,7 +280,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       screen.put(o.me, text(picked.글), true);
       screen.focus();
       o.place();
-      await sleep(quick ? 300 : MINE_MS);
+      if (!skipping) await sleep(o.brisk ? BRISK_MINE_MS : MINE_MS);
       if (!o.alive()) return null;
       for (const reply of picked.답 ?? []) {
         if (reply && shown(reply) && !(await say(reply))) return null;
@@ -285,6 +311,8 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
     if (!(await say(line))) return null;
   }
   screen.panel.classList.remove('hs-aside');
+  if (o.brisk) screen.setBrisk(false);
+  if (canSkip) screen.setSkip(null);
   return picks;
 }
 
@@ -335,7 +363,9 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
     backdrop: o.backdrop,
     tint: o.tint,
     portrait: shell && duoOf(scene.script) ? undefined : o.portraitOf(scene.npc),
-    ...(shell ? { camp: { logButton: shell.button('기록', '기록') } } : { cover: o.cover, still: o.still }),
+    ...(shell
+      ? { camp: { logButton: shell.button('기록', '기록'), skipButton: o.skip ? shell.button('건너뛰기', '건너뛰기') : undefined } }
+      : { cover: o.cover, still: o.still }),
     close: () => modal.close(),
     alive: () => modal.isOpen,
   });
