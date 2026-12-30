@@ -3592,7 +3592,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (VIEW3D_ON) {
       const add = (x: number, y: number, w: number, h: number, upright: boolean) => {
         this.plays.add({
-          id: 'school-piano',
+          id: id === 'school_music' ? 'school-piano' : 'piano',
           name: '',
           kind: 'piano',
           arg: upright ? 1 : 0,
@@ -11211,7 +11211,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const piano = tiles.find((t) => (!only || (only.x === t.x && only.y === t.y)) && this.placedPiano(t));
         if (piano) {
           this.plays.show({
-            id: 'school-piano',
+            id: this.mapId === 'school_music' ? 'school-piano' : 'piano',
             kind: 'piano',
             name: '피아노',
             cells: [[piano.x, piano.y]],

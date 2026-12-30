@@ -1,7 +1,7 @@
 import './piano.css';
 import { assetUrl } from '../assetUrl';
 import { element } from '../ui/dom';
-import { HIGH, LESSONS, LOW, NOTES, WHITES, clockText, isBlack, loadSongs, takeName, whiteOf, type PianoDesk } from './pianoDesk';
+import { HIGH, LESSONS, LOW, WHITES, clockText, isBlack, loadSongs, takeName, whiteOf, type PianoDesk } from './pianoDesk';
 
 /**
  * 피아노의 단추(2026-12-30): 녹음, 듣기, 곡, 건반 위의 작은 건반 띠와 좌우, 페달, 펼친 악보. 두 화면이 함께 쓴다.
@@ -11,6 +11,7 @@ export interface PianoBar {
   readonly row: HTMLElement;
   /** 펼친 악보가 있으면 덮고 true */
   back(): boolean;
+  editKey(event: KeyboardEvent): boolean;
   refresh(): void;
 }
 
@@ -34,16 +35,53 @@ export function pianoBar(desk: PianoDesk, top: HTMLElement, root: HTMLElement): 
   };
   const record = button(top, '녹음', () => {
     shut();
+    if (desk.store.extra) return openSlots();
     desk.record();
-    if (desk.store.extra) openSlots();
   });
   const hear = button(top, '듣기', () => {
+    if (canRewind()) return desk.rewind();
     if (desk.playing) return desk.stop();
     const saved = desk.store.slots.flatMap((take, i) => (take ? [i] : []));
     if (book || saved.length > 1 || desk.store.extra) return openSlots();
     if (saved.length) desk.listen(saved[0]);
   });
   const undo = button(top, '되돌리기', () => desk.undo());
+  let saveName: (() => void) | null = null;
+  function editKey(event: KeyboardEvent) {
+    if (!saveName || !(event.target instanceof HTMLInputElement) || !book?.contains(event.target)) return false;
+    if (event.type === 'keydown' && !event.isComposing) {
+      if (event.key === 'Enter') saveName();
+      if (event.key === 'Escape') shut();
+    }
+    event.stopImmediatePropagation();
+    return true;
+  }
+  const rename = button(top, '이름', () => {
+    if (desk.playing?.kind !== 'take') return;
+    const slot = desk.playing.index;
+    desk.stop();
+    desk.letGo();
+    const pages = element('piano-pages', open('rename'));
+    const page = element('', pages);
+    const side = element('piano-side', pages);
+    const take = desk.store.slots[slot]!;
+    element('', page, 'h3').textContent = '녹음 이름';
+    const input = element('piano-input', page, 'input') as HTMLInputElement;
+    input.setAttribute('aria-label', '녹음 이름');
+    input.maxLength = 10;
+    input.value = take.name ?? '';
+    input.placeholder = takeName({ ...take, name: '' });
+    const save = () => {
+      shut();
+      desk.rename(slot, input.value);
+    };
+    saveName = save;
+    input.addEventListener('keydown', editKey);
+    button(side, '저장', save);
+    button(side, '취소', shut);
+    input.focus();
+    input.select();
+  });
   const more = button(top, '다음 곡', () => void desk.perform(desk.playing!.index + 1).catch(() => undefined));
   const list = button(top, '곡', openSongs);
 
@@ -53,10 +91,15 @@ export function pianoBar(desk: PianoDesk, top: HTMLElement, root: HTMLElement): 
   const upper = button(row, '›', () => desk.shift(1));
   const pedal = button(row, '페달');
 
+  function canRewind() {
+    const rec = desk.recording;
+    return rec && rec.over !== null && rec.from !== null && !rec.tones.length;
+  }
+
   let pressed = 0;
   pedal.addEventListener('pointerdown', (e) => {
     pedal.setPointerCapture(e.pointerId);
-    pressed = desk.pedalDown ? -1 : e.timeStamp;
+    pressed = desk.pedalLatched ? -1 : e.timeStamp;
     desk.pedal(pressed >= 0);
   });
   pedal.addEventListener('lostpointercapture', (e) => {
@@ -77,15 +120,21 @@ export function pianoBar(desk: PianoDesk, top: HTMLElement, root: HTMLElement): 
   });
   strip.addEventListener('pointermove', slide);
 
-  let drawn = '';
+  let revision = -1;
+  let center = -1;
+  let shown = -1;
+  let width = 0;
+  let ratio = 0;
   function drawStrip() {
+    if (revision === desk.revision && center === desk.center && shown === desk.shown && width === innerWidth && ratio === devicePixelRatio) return;
     const w = Math.round(strip.clientWidth * devicePixelRatio);
     const h = Math.round(strip.clientHeight * devicePixelRatio);
     if (!w || !h) return;
-    let key = `${w} ${h} ${desk.center.toFixed(2)} ${desk.shown.toFixed(2)} `;
-    for (let i = 0; i < NOTES.length; i++) key += desk.mine[i] ? 'm' : desk.auto[i] ? 'a' : '.';
-    if (key === drawn) return;
-    drawn = key;
+    revision = desk.revision;
+    center = desk.center;
+    shown = desk.shown;
+    width = innerWidth;
+    ratio = devicePixelRatio;
     if (strip.width !== w || strip.height !== h) {
       strip.width = w;
       strip.height = h;
@@ -113,6 +162,7 @@ export function pianoBar(desk: PianoDesk, top: HTMLElement, root: HTMLElement): 
 
   // ---- 펼친 악보 ----
   function shut() {
+    saveName = null;
     book?.remove();
     book = null;
   }
@@ -181,6 +231,7 @@ export function pianoBar(desk: PianoDesk, top: HTMLElement, root: HTMLElement): 
     button(side, '그만두기', openSlots);
   }
 
+  let pending: typeof desk.store.extra = null;
   let second = -1;
   function sync() {
     const { playing, recording } = desk;
@@ -189,22 +240,28 @@ export function pianoBar(desk: PianoDesk, top: HTMLElement, root: HTMLElement): 
     record.hidden = song;
     record.disabled = !desk.canRecord;
     record.classList.toggle('rec', !!recording);
-    const time = recording ? clockText(second) : desk.unsaved ? '저장하지 못했어요' : '녹음';
+    let time = desk.unsaved ? '저장하지 못했어요' : playing ? '겹치기' : '녹음';
+    if (recording) time = recording.from === null && playing ? '대기' : clockText(second);
     if (record.textContent !== time) record.textContent = time;
-    hear.textContent = playing ? '멈추기' : '듣기';
+    hear.textContent = canRewind() ? '처음부터' : playing ? '멈추기' : '듣기';
     hear.disabled = !playing && (!!recording || !(desk.store.extra || desk.store.slots.some(Boolean)));
     undo.hidden = playing?.kind !== 'take' || !!recording || (desk.store.slots[playing.index]?.layers.length ?? 0) < 2;
+    rename.hidden = playing?.kind !== 'take' || !!recording;
+    top.classList.toggle('piano-listening', !rename.hidden);
     more.hidden = !song;
     list.hidden = !!playing || !!recording;
     lower.disabled = desk.atLow;
     upper.disabled = desk.atHigh;
     pedal.classList.toggle('on', desk.pedalDown);
+    if (desk.store.extra && !book && !recording && !playing && !pending) openSlots();
+    pending = desk.store.extra;
   }
   desk.onChange(sync);
   sync();
 
   return {
     row,
+    editKey,
     back() {
       if (!book) return false;
       shut();
