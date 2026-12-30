@@ -8108,7 +8108,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
     // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts)도 같은 길이다.
-    if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
+    if (BIG_FLOORS.has(to) || to === 'tower1') {
+      // 큰 층은 다 그리기 전에 들어가면 남은 바닥을 한 프레임에 다시 그리게 된다.
+      const r = savedTurn(to);
+      const key = interiorKey(to, r);
+      if (!this.textures.exists(key)) {
+        this.floorBaker.drop(key);
+        const ahead = { key, r, to, arrive: null, art: false, warm: [], snow: [], waitFrom: 0 };
+        this.ahead = ahead;
+        const bake = () => {
+          if (this.ahead !== ahead) return;
+          this.floorBaker.want(to, r, mapSize(to), true);
+          ahead.art = true;
+        };
+        if (roomReady) void roomReady.then(bake);
+        else bake();
+      }
+    } else if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
       const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
       // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
       if (roomReady && roomArt.some((name) => WALL_ART.has(name))) void roomReady.then(bake);
