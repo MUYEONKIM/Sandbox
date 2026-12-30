@@ -97,9 +97,11 @@ function inside(p: LookPoint, track: boolean) {
 }
 
 /** 정문 앞 거리: 맵 밖에서 x가 gate보다 작은 북쪽은 학교 안으로 들어가는 돌길이고 나머지는 거리 그대로다. half는 맵의 pathHalf */
-export const streetExtra = (gate: number, half: number, south = Infinity) => (p: LookPoint) => {
+export const streetExtra = (gate: number, half: number, south = Infinity, west = Infinity) => (p: LookPoint) => {
   // 맵 밖 남쪽(gy가 south보다 큰 곳)으로 나가는 길은 폭 두 칸의 돌길이다(빌라촌으로 내려가는 길).
   if (p.out && p.gy > south) return half - p.path < 1.14 ? walkOut(p, half - p.path, 1) : undefined;
+  // 서쪽의 산책 둑 길(시장 골목으로)은 폭 세 칸의 돌길이다.
+  if (p.out && p.gx < 0 && p.gy > west) return half - p.path < 1.64 ? walkOut(p, half - p.path, 1.5) : undefined;
   if (p.out) return p.gx < gate && p.gy < 1 ? walkOut(p, half - p.path, 2) : undefined;
   return inside(p, false);
 };

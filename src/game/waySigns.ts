@@ -43,6 +43,8 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
     { to: 'citytower', name: '타워 산', at: [40.5, 0.5], lift: 60, marks: [['city/dt-post', 38, 1], ['city/dt-post', 42, 1]] },
     { to: 'citymarket', name: '시장 골목', at: [40, 79.5], lift: 60, marks: [['city/dt-post', 38, 78], ['city/dt-post', 41, 78]] },
   ],
+  citymarket: [{ to: 'cityschool', name: '학교 정문 앞', at: [39.5, 18.5], lift: 60, marks: [['city/dt-post', 38, 16], ['city/dt-post', 38, 20]] }],
+  cityschool: [{ to: 'citymarket', name: '시장 골목', at: [0.5, 18.5], lift: 60, marks: [['city/dt-post', 2, 16], ['city/dt-post', 2, 20]] }],
   orchard: [{ to: 'plains', name: '시작마을', at: [0.5, 25], lift: 66, gate: 'orchard' }],
   campfire: [{ to: 'plains', name: '시작마을', at: [23, 37.5], lift: 76 }],
   duskfield: [
@@ -128,6 +130,8 @@ const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
 
 /** 갈림길 이정표. 판마다 화살표와 이름이 있고 화살표는 to(칸 방향)가 화면에 놓이는 쪽을 가리킨다. */
 const POSTS: Partial<Record<MapId, readonly HillSign[]>> = {
+  citymarket: [post(24, 20, [[1, 0], '학교 정문 앞'], [[-1, 0], '역 앞 광장'], [[0.4, 1], '시장 안뜰'])],
+  cityschool: [post(9, 16, [[-1, 0.4], '시장 골목'], [[0, -1], '학교'], [[1, 0.4], '빌라촌'], [[1, -1], '주택가'])],
   plains: [
     // 광장 남서쪽(접속해서 서는 칸 (21, 27) 곁)
     post(23, 30, [[1, -1], '뒷산'], [[1, 0], '농장 · 목장 · 과수원'], [[0, 1], '모험하기 · 전쟁터'], [[-1, 1], '주택가 · 캠프파이어']),

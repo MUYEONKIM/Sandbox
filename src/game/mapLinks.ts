@@ -79,6 +79,8 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   // 시장 골목(2026-12-25): 번화가의 남쪽 끝이 시장 골목 북쪽 어귀와, 골목 남쪽 샛길이 안뜰과 닿는다.
   [{ map: 'citydown', side: 'south', from: 39, width: 2 }, { map: 'citymarket', side: 'north', from: 30, width: 2 }],
   [{ map: 'citymarket', side: 'south', from: 26, width: 2 }, { map: 'marketyard', side: 'north', from: 12, width: 2 }],
+  // 시장 아래 골목의 동쪽 끝이 정문 앞 산책 둑의 서쪽 끝과 닿는다(2026-12-30 사용자 "시장골목과 학교 정문앞을 이어라")
+  [{ map: 'citymarket', side: 'east', from: 17, width: 3 }, { map: 'cityschool', side: 'west', from: 17, width: 3 }],
   // 놀이동산(2026-12-25): 큰 다리를 건너면 입구 광장, 그 북쪽이 회전목마 마당, 그 북쪽이 관람차 언덕이다.
   [{ map: 'riverbridge', side: 'north', from: 12, width: 4 }, { map: 'fairgate', side: 'south', from: 48, width: 4 }],
   // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 다리 밑의 남쪽 끝이 광장 북쪽 길과 닿는다.

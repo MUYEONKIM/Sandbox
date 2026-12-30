@@ -112,8 +112,8 @@ export interface StreetLook {
   lane?: 'cobble' | 'wet';
   /** 둥근 광장의 가운데(칸) */
   rings?: readonly [number, number];
-  /** 맵 밖으로 나가는 길이 돌길이다: 반폭(칸). gate와 south를 적으면 북쪽의 x가 gate보다 작은 길과 y가 south보다 큰 길만 */
-  outside?: { half: number; gate?: number; south?: number };
+  /** 맵 밖으로 나가는 길이 돌길이다: 반폭(칸). gate와 south를 적으면 북쪽의 x가 gate보다 작은 길과 y가 south보다 큰 길만. west는 서쪽(x가 0보다 작은 곳)에서 y가 이보다 큰 길(반폭 1.5) */
+  outside?: { half: number; gate?: number; south?: number; west?: number };
   /** 운동장에 트랙이 있다 */
   track?: true;
   /** 보도가 붉은 벽돌인지 */

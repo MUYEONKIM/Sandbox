@@ -82,9 +82,9 @@ const spare = (foot: number, look: StreetLook) => (look.paved ? walk(look) : foo
 export function streetBeyond(pattern: FieldPattern, p: LookPoint, look: StreetLook, cold: boolean, back: number): Color {
   aim(pattern, p, cold, back);
   const d = OUT_HALF - p.path;
-  if (look.outside && (look.outside.gate === undefined || (gx < look.outside.gate && gy < 1) || gy > look.outside.south!)) {
+  if (look.outside && (look.outside.gate === undefined || (gx < look.outside.gate && gy < 1) || gy > look.outside.south! || (gx < 0 && gy > look.outside.west!))) {
     // 돌 깔린 길
-    const half = gy > (look.outside.south ?? Infinity) ? 1 : look.outside.half;
+    const half = gy > (look.outside.south ?? Infinity) ? 1 : gx < 0 && gy > (look.outside.west ?? Infinity) ? 1.5 : look.outside.half;
     return d < half ? slab(1, 0.5, WARM, 1) : d < half + 0.23 ? kerb(half + 0.23 - d) : spare(p.foot, look);
   }
   if (look.walkOut) return d < 1.5 ? slab(1, 0.5, PALE, 1) : walk(look);

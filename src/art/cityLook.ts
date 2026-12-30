@@ -470,7 +470,7 @@ const SCHOOL_WALL = {
   vine: [0x5f8a34, 0x537c2e, 0x74a044],
 };
 /** 정문 앞 거리: 맵 밖 북쪽의 x 14 서쪽은 학교로 들어가는 돌길 */
-export const school = city({ ...SCHOOL_TONES, extra: streetExtra(14, OUT_HALF, 21.5), street: { pave: 'pale', outside: { half: 2, gate: 14, south: 21.5 } } }, SCHOOL_WALL);
+export const school = city({ ...SCHOOL_TONES, extra: streetExtra(14, OUT_HALF, 22.5, 16.2), street: { pave: 'pale', outside: { half: 2, gate: 14, south: 22.5, west: 16.2 } } }, SCHOOL_WALL);
 /** 운동장: 트랙이 있다 */
 export const schoolyard = city({ ...SCHOOL_TONES, extra: groundsExtra(true, OUT_HALF, 2), street: { pave: 'pale', outside: { half: 2 }, track: true } }, SCHOOL_WALL);
 /** 뒤뜰 */
