@@ -11203,7 +11203,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const dx = Math.abs(wx - image.x);
       if (dx < 24 && wy > image.y - 22 && wy < image.y + 13) return true;
       const { w, h } = this.tags.size(tag);
-      const up = image.y - EXIT_TAG_HEIGHT - wy;
+      const up = image.y - EXIT_TAG_HEIGHT - this.tags.rise(tag) / zoom - wy;
       return dx < w / 2 / zoom + 4 && up > -8 && up < h / zoom + 6;
     })?.exit;
   }
