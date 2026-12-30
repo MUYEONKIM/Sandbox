@@ -24,7 +24,7 @@ export function build(kit: Kit) {
   const { scene, camera } = kit;
   const land = outdoors(kit), { m, light, tree, rand } = land;
   const { place, dispose } = cutouts(kit, art.image);
-  const sheets = surfaces(kit, light);
+  const sheets = surfaces(light);
   const ground = canvas(1024, 1024);
   ground.scale(20, 20);
   ground.fillStyle = SNOW ? '#e1e7e5' : '#91a859';
@@ -111,6 +111,7 @@ export function build(kit: Kit) {
     }
   }), 2.8, 1.63);
   wake.material.transparent = true;
+  wake.material.alphaToCoverage = false;
   wake.material.alphaTest = 0;
   wake.material.depthWrite = false;
   wake.rotation.x = -Math.PI / 2;

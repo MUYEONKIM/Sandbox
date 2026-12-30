@@ -1,4 +1,5 @@
-import { BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, MeshBasicMaterial, NearestFilter, SRGBColorSpace, Vector3 } from 'three';
+import { BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, MeshBasicMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { cutout, cutoutPaint } from '../kit/clear';
 import { kitArts, draw, panel } from './arts';
 import { cutouts, sheet } from './city-art';
 import { riverBank, loadBank } from './river-bank';
@@ -60,13 +61,13 @@ export function build(kit: Kit) {
     hand.material.color.setHex(0xffd5b0);
     return arm;
   });
-  const texture = new CanvasTexture(art.image('lantern'));
-  texture.magFilter = NearestFilter;
+  const texture = cutout(new CanvasTexture(art.image('lantern')));
+  texture.anisotropy = 8;
   texture.colorSpace = SRGBColorSpace;
   // Keep the transparent corners outside the joins between the paper panels.
   texture.offset.set(0.044, 0.086);
   texture.repeat.set(0.912, 0.904);
-  const paperLight = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ map: texture, alphaTest: 0.37 }), list.length);
+  const paperLight = new InstancedMesh(new BoxGeometry(1, 1, 1), cutoutPaint({ map: texture }), list.length);
   const base = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0x773220 }), list.length);
   const mat = new Matrix4(),
     xyz = new Vector3();

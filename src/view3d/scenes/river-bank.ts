@@ -53,7 +53,7 @@ export function riverBank(kit: Kit, high: boolean) {
         float crest=length(p.xz-ripple)-age*1.14;
         c+=vec3(.47,.69,.73)*max(0.,1.-age*.49)*(1.-smoothstep(.0,.036,abs(crest+.012*wave)));
         c*=.74+.26*smoothstep(0.,4.,abs(p.z+33.));
-        gl_FragColor=vec4(floor(c*54.)/54.,1.);
+        gl_FragColor=vec4((c),1.);
       }`,
     }),
   );

@@ -215,6 +215,7 @@ export function build(kit: Kit) {
   city.position.set(0, -8, 92);
   city.rotation.y = Math.PI;
   city.material.transparent = true;
+  city.material.alphaToCoverage = false;
   city.material.alphaTest = 0.025;
   if (!kit.night && kit.phase !== 'sunset') city.material.color.copy(placeColor);
   city.renderOrder = -5;
@@ -274,6 +275,7 @@ export function build(kit: Kit) {
   }), 10, 5);
   veil.material.color.copy(mist);
   veil.material.transparent = true;
+  veil.material.alphaToCoverage = false;
   veil.material.alphaTest = 0;
   veil.material.depthWrite = false;
   veil.position.z = -2.1;

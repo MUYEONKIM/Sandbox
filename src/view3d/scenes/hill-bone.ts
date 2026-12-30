@@ -45,7 +45,7 @@ export function build(kit: Kit) {
         vec2 p=c.xy/c.w;p.x*=size.x/size.y;vec2 l=vec2((p.x-lens.x)/wide,(p.y-lens.y)/lens.z);l=pow(abs(l),vec2(2.5));
         float r=pow(l.x+l.y,.4),in_=smoothstep(1.02,.96,r);
         cover=mix(cover,(.02+.22*smoothstep(.45,.75,n))*(1.-.35*worn),in_*step(.001,lens.z));
-        float k=clamp(cover*amount,0.,.97);k=floor(k*12.+dither())/12.;
+        float k=clamp(cover*amount,0.,.97);
         vec3 col=haze*(.74+n*.55);
         col=mix(col,vec3(.98,.66,.26)*(.6+.4*haze),in_*.35);
         gl_FragColor=vec4(col,k+in_*.05);}`,

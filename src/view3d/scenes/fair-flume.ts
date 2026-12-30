@@ -24,8 +24,9 @@ const up=new V(0,1,0);
 const banks=(u:number)=>path.getTangent(u).cross(up).normalize();
 function endGrain(tops: V[], night: boolean) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 48;
+  canvas.width = canvas.height = 192;
   const c = canvas.getContext('2d')!;
+  c.scale(4,4);
   c.fillStyle = '#e1ac69';
   c.fillRect(0,0,48,48);
   c.lineWidth = 2;

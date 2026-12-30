@@ -55,7 +55,7 @@ export function build(kit: Kit) {
         k+=vec3(1.,.84,.55)*pow(g,4.)*halo*.8;
         float ring=smoothstep(.16,.0,abs(d-.98))*.24;k+=vec3(1.,.74,.42)*ring*g;
         vec2 c=floor(v*92.);float s=hash(c);k+=step(.988,s)*(.5+.5*sin(time*3.+s*400.))*vec3(1.,.92,.75)*(halo*1.4+.14+all*.4);
-        k=floor(k*26.+dither())/26.;
+        
         gl_FragColor=vec4(k,mix(.92,.03+.42*pow(g,2.),near));
       }`,
   }));

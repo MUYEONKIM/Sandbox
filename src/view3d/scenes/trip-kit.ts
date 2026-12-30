@@ -1,9 +1,10 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MirroredRepeatWrapping, NearestFilter,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MirroredRepeatWrapping,
   PlaneGeometry, Points, RepeatWrapping, ShaderMaterial, Texture, Vector2, Vector3 as V, type Wrapping,
 } from 'three';
 import { assetUrl } from '../../assetUrl';
 import type { Kit } from '../viewer';
+import { CUT, cutout, tall } from '../kit/clear';
 import { ATLAS } from './trip-atlas';
 
 /** 원정의 세 장면(모닥불, 상자, 군주의 문)이 함께 쓰는 것: 그림 받기, 불빛을 받는 재질, 면을 모아 한 번에 그리는 그릇, 불꽃과 불티 */
@@ -62,8 +63,8 @@ export const pic = (name: string) => {
   return image;
 };
 export function texture(source: HTMLImageElement | HTMLCanvasElement, wrap?: Wrapping) {
-  const map = new Texture(source);
-  map.magFilter = NearestFilter;
+  const map = cutout(new Texture(source));
+  map.anisotropy = 8;
   if (wrap) map.wrapS = map.wrapT = wrap;
   map.needsUpdate = true;
   return map;
@@ -94,12 +95,13 @@ export function light() {
 export type Light = ReturnType<typeof light>;
 
 /** 그림에 빛을 입힌다. edge는 이만큼 떨어진 땅부터 옅어져 뒤 그림과 이어진다 */
-export function lit(kit: Kit, all: Light, map: Texture, { clear = false, edge, plain = false }: { clear?: boolean; edge?: readonly [number, number]; plain?: boolean } = {}) {
+export function lit(all: Light, map: Texture, { clear = false, edge, plain = false }: { clear?: boolean; edge?: readonly [number, number]; plain?: boolean } = {}) {
   const material = new ShaderMaterial({
     uniforms: { ...all, map: { value: map }, lift: { value: 0 }, fade: { value: 1 }, edge: { value: new Vector2(...(edge ?? [1e4, 2e4])) } },
     side: DoubleSide,
     transparent: clear || !!edge,
     depthWrite: !clear,
+    alphaToCoverage: !clear && !edge,
     vertexShader: `
       attribute vec4 paint;
       varying vec2 u;varying vec4 p;varying vec3 at,n;
@@ -109,22 +111,19 @@ export function lit(kit: Kit, all: Light, map: Texture, { clear = false, edge, p
         at=w.xyz;n=mat3(modelMatrix)*normal;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
-    fragmentShader: `
+    fragmentShader: `${CUT}
       uniform sampler2D map;uniform vec3 amb,fire,glow,haze;uniform vec2 fog,edge;uniform float reach,lift,fade;
       varying vec2 u;varying vec4 p;varying vec3 at,n;
-      float grid(vec2 q){q=floor(mod(q,4.));vec2 a=floor(q*.5),b=mod(q,2.);
-        return (mod(3.*b.x+2.*b.y-4.*b.x*b.y,4.)*4.+mod(3.*a.x+2.*a.y-4.*a.x*a.y,4.)+.5)/16.;}
       void main(){
-        vec4 t=texture2D(map,u);
-        ${clear ? 'if(t.a<.02)discard;' : 'if(t.a<.5)discard;'}
-        float dot4=grid(gl_FragCoord.xy);
+        vec4 t=cut(map,u);
+        ${clear ? '' : 't.a=edgeOf(t.a,.5);'}
+        if(t.a<.01)discard;
         float rim=1.-smoothstep(edge.x,edge.y,length(at.xz));
         vec3 l=fire-at;float d=length(l);
         float size=length(n);
         float k=size>.1?.22+.78*max(0.,dot(n/size,l/d)):.72;
         vec3 c=t.rgb*p.rgb*mix(amb+glow*k/(1.+d*d*reach),vec3(1.),p.a)*(1.+lift);
         ${plain ? '' : 'c=mix(c,haze,smoothstep(fog.x,fog.y,distance(cameraPosition,at)));'}
-        ${kit.dots ? 'c=floor(c*36.+dot4)/36.;' : ''}
         gl_FragColor=vec4(c,t.a*fade*rim);
       }`,
   });
@@ -262,7 +261,7 @@ export function mean(source: CanvasImageSource, sx: number, sy: number, sw: numb
   return sum;
 }
 /** 뒤 그림을 둥글게 두른다. span은 그림 한 장이 차지하는 각, level은 눈높이에 오는 자리(위에서부터의 몫). 옆과 뒤는 뒤집어 잇고 어둡게 잦아든다 */
-export function around(kit: Kit, all: Light, canvas: HTMLCanvasElement, { eye, span, level, far = 9, dim = 1 }: { eye: number; span: number; level: number; far?: number; dim?: number }) {
+export function around(all: Light, canvas: HTMLCanvasElement, { eye, span, level, far = 9, dim = 1 }: { eye: number; span: number; level: number; far?: number; dim?: number }) {
   const heap = new Heap();
   const px = (span / canvas.width) * far;
   const low = eye - canvas.height * (1 - level) * px;
@@ -277,7 +276,7 @@ export function around(kit: Kit, all: Light, canvas: HTMLCanvasElement, { eye, s
     heap.quad([p(a, low), p(b, low), p(b, high), p(a, high)], [u, 0.002, v, 0.998], [tint(s), tint(t), tint(t), tint(s)], true);
     heap.quad([p(a, high), p(b, high), p(b, high + 7, 1.5), p(a, high + 7, 1.5)], [u, 0.997, v, 0.998], [tint(s), tint(t), tint(t * 0.45), tint(s * 0.45)], true);
   }
-  return heap.mesh(lit(kit, all, texture(canvas, MirroredRepeatWrapping), { plain: true }));
+  return heap.mesh(lit(all, texture(canvas, MirroredRepeatWrapping), { plain: true }));
 }
 /** 따로 움직이는 그림 하나. 자리는 아래 가운데 */
 export function figure(material: Lit, uv: Rect, w: number, h: number, tint: Tint = WHITE) {
@@ -326,9 +325,8 @@ export class Motes {
   private list: Mote[] = [];
   private readonly at: BufferAttribute;
   private readonly look: BufferAttribute;
-  private readonly size = { value: 400 };
   readonly points: Points<BufferGeometry, ShaderMaterial>;
-  constructor(private readonly kit: Kit, private readonly max: number, color: number, { add = true, drag = 0.6, sway = 0.5, grow = 0 }: { add?: boolean; drag?: number; sway?: number; grow?: number } = {}) {
+  constructor(private readonly max: number, color: number, { add = true, drag = 0.6, sway = 0.5, grow = 0 }: { add?: boolean; drag?: number; sway?: number; grow?: number } = {}) {
     this.at = new BufferAttribute(new Float32Array(max * 3), 3);
     this.look = new BufferAttribute(new Float32Array(max * 2), 2);
     const g = new BufferGeometry();
@@ -336,9 +334,9 @@ export class Motes {
     g.setAttribute('look', this.look);
     this.points = new Points(g, new ShaderMaterial({
       transparent: true, depthWrite: false, ...(add && { blending: AdditiveBlending }),
-      uniforms: { size: this.size, color: { value: new Color().setHex(color, '') } },
+      uniforms: { size: tall, color: { value: new Color().setHex(color, '') } },
       vertexShader: 'attribute vec2 look;uniform float size;varying float a;void main(){a=look.x;vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=max(1.,look.y*size/max(.3,-v.z));}',
-      fragmentShader: `uniform vec3 color;varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;${add ? 'if(r>1.)discard;' : ''}gl_FragColor=vec4(color,a*${add ? '1.' : 'max(0.,1.-r)'});}`,
+      fragmentShader: `uniform vec3 color;varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(color,a*${add ? 'smoothstep(1.,.6,r)' : 'max(0.,1.-r)'});}`,
     }));
     this.points.frustumCulled = false;
     this.points.renderOrder = 6;
@@ -353,7 +351,6 @@ export class Motes {
     if (this.list.length < this.max) this.list.push({ x, y, z, vx, vy, vz, life, age: 0, size });
   }
   update(dt: number) {
-    this.size.value = this.kit.layer.querySelector('canvas')!.height;
     this.list = this.list.filter((m) => (m.age += dt) < m.life);
     this.list.forEach((m, i) => {
       const k = Math.exp(-this.drag * dt);

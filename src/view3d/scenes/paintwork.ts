@@ -2,6 +2,7 @@ import {
   BufferGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, Mesh,
   PlaneGeometry, ShaderMaterial, Texture, Vector2, Vector3, type Group,
 } from 'three';
+import { CUT, cutout } from '../kit/clear';
 import { load as landscape } from './scenery';
 import { rideParts } from './ride-parts';
 import { fogGLSL } from '../kit/model';
@@ -31,7 +32,8 @@ function texture(light:ShaderMaterial,id:Lot){
   if(!set)maps.set(light,set=new Map());
   let map=set.get(id);
   if(!map){
-    map=new Texture(images.get(id));
+    map=cutout(new Texture(images.get(id)));
+    map.anisotropy=8;
     map.needsUpdate=true;
     set.set(id,map);
   }
@@ -47,7 +49,7 @@ export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
     return [x/image.width,1-(y+h)/image.height,w/image.width,h/image.height];
   }
   const material=new ShaderMaterial({
-    side:DoubleSide,
+    side:DoubleSide,alphaToCoverage:true,
     uniforms:{...light.uniforms,map:{value:map}},
     vertexShader:`
       varying vec2 st; varying vec3 offset; varying vec3 light;
@@ -60,14 +62,15 @@ export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
         light=shade*.93+sun*(.25+.29*abs(dot(n,normalize(vec3(.7,.65,-.43)))));
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:`${CUT}
       varying vec2 st; varying vec3 offset; varying vec3 light;
       uniform sampler2D map; uniform vec3 haze;
       ${fogGLSL}
       void main(){
-        vec4 c=texture2D(map,st);
-        if(c.a<.46)discard;
-        gl_FragColor=vec4(mix(c.rgb*light,haze,hazeAt(length(offset))),1.);
+        vec4 c=cut(map,st);
+        float a=edgeOf(c.a,.46);
+        if(a<=0.)discard;
+        gl_FragColor=vec4(mix(c.rgb*light,haze,hazeAt(length(offset))),a);
       }`,
   });
   material.addEventListener('dispose',()=>map.dispose());
@@ -109,13 +112,13 @@ export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
           v=uv;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
-      fragmentShader:`
+      fragmentShader:`${CUT}
         uniform sampler2D map;uniform vec4 area;uniform float phase,alpha;uniform vec3 sun,shade;
         varying vec2 v;
         void main(){
           vec2 t=v;
           ${flow?'t.y=1.-abs(mod(t.y-phase,2.)-1.);':''}
-          vec4 c=texture2D(map,area.xy+t*area.zw);
+          vec4 c=cut(map,area.xy+t*area.zw);
           gl_FragColor=vec4(c.rgb*(.87*shade+.4*sun),c.a*alpha);
         }`,
     });

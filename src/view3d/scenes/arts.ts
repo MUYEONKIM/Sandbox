@@ -4,14 +4,13 @@ import {
   CanvasTexture,
   Float32BufferAttribute,
   Mesh,
-  MeshBasicMaterial,
-  NearestFilter,
   PlaneGeometry,
   Points,
   ShaderMaterial,
   SRGBColorSpace,
   Vector3,
 } from 'three';
+import { cutout, cutoutPaint, tall } from '../kit/clear';
 import { Model, paint, seed } from '../kit/model';
 import type { Kit } from '../viewer';
 
@@ -41,14 +40,14 @@ export function indoor(kit: Kit, bright = false) {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { time: { value: 0 }, size: { value: 1 } },
-      vertexShader: `uniform float time,size;
+      uniforms: { time: { value: 0 }, tall },
+      vertexShader: `uniform float time,tall;
         void main(){vec3 p=position;
           ${glow ? '' : 'p.xy+=vec2(sin(p.z+time),cos(p.x+time*.7))*.26;'}
           vec4 v=modelViewMatrix*vec4(p,1.);
           v.z+=.12;
           gl_Position=projectionMatrix*v;
-          gl_PointSize=${glow ? 'size/max(1.,-v.z)' : '1.5'};}`,
+          gl_PointSize=${glow ? 'tall*.94/max(1.,-v.z)' : 'max(1.5,tall*.003)'};}`,
       fragmentShader: `void main(){float t=max(0.,1.-length(gl_PointCoord-.5)*2.);
         gl_FragColor=vec4(1.,.53,.17,${glow ? 't*t*.74' : 't*.52'});}`,
     });
@@ -58,11 +57,9 @@ export function indoor(kit: Kit, bright = false) {
   function finish() {
     kit.scene.add(m.group());
     for (let i = 0; i < 350; i++) dust.push(rand() * 16 - 8, rand() * 7, rand() * 18 - 4);
-    const halo = points(lights, true),
-      air = points(dust, false);
-    const canvas = kit.layer.querySelector('canvas')!;
+    points(lights, true);
+    const air = points(dust, false);
     return (dt: number) => {
-      halo.size.value = canvas.height * 0.94;
       air.time.value += dt * kit.motion;
     };
   }
@@ -70,10 +67,10 @@ export function indoor(kit: Kit, bright = false) {
 }
 
 export function panel(canvas: HTMLCanvasElement | HTMLImageElement, w: number, h: number) {
-  const map = new CanvasTexture(canvas);
+  const map = cutout(new CanvasTexture(canvas));
   map.colorSpace = SRGBColorSpace;
-  map.magFilter = NearestFilter;
-  const material = new MeshBasicMaterial({ map, alphaTest: 0.45 });
+  map.anisotropy = 8;
+  const material = cutoutPaint({ map });
   material.addEventListener('dispose', () => map.dispose());
   return new Mesh(new PlaneGeometry(w, h), material);
 }

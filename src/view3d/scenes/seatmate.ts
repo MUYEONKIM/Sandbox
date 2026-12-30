@@ -1,6 +1,7 @@
 import {
-  CanvasTexture, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
+  CanvasTexture, Mesh, type MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from 'three';
+import { cutout, cutoutPaint } from '../kit/clear';
 import type { Kit } from '../viewer';
 import { seatPortrait, type SeatFrame } from './seatPortrait';
 
@@ -44,11 +45,10 @@ export function seatmate(kit: Kit) {
         if (person) person.visible = false;
         if (frame?.source.image) {
           aspect = frame.cutWidth / frame.cutHeight;
-          const map = new CanvasTexture(seatPortrait(frame));
-          map.magFilter = NearestFilter;
+          const map = cutout(new CanvasTexture(seatPortrait(frame)));
           map.colorSpace = SRGBColorSpace;
           if (!person) {
-            const material = new MeshBasicMaterial({ alphaTest: .45, color: kit.night ? 0xc3bade : 0xffffff });
+            const material = cutoutPaint({ color: kit.night ? 0xc3bade : 0xffffff });
             material.addEventListener('dispose', () => material.map?.dispose());
             person = new Mesh(new PlaneGeometry(), material);
             camera.parent!.add(person);
