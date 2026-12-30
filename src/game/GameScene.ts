@@ -9473,7 +9473,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 그것이 먼저이고, 여럿이면 맨 나중에 놓인 것부터 줍는다. 주울 것을 띄웠으면 true
    */
   private updateUseHint(time: number) {
-    const items = this.traveling || this.down || this.me.moving || this.transit.locked ? [] : this.drops.at(this.me.tile.x, this.me.tile.y);
+    const items = this.traveling || this.down || this.me.moving || this.transit.locked || this.riverPlay.hint() !== undefined ? [] : this.drops.at(this.me.tile.x, this.me.tile.y);
     this.updateMemoPeek(items);
     const [top] = items;
     if (!top) {

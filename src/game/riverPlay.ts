@@ -134,6 +134,7 @@ export class RiverPlay {
     return this.stone !== null || kiteOf(this.act) >= 0;
   }
 
+  /** 지금 F로 할 일의 이름. 내리기는 큰 행동 단추(ui/ground.ts) 하나로만 보인다. 이 놀이의 것이 아니면 undefined, 보일 말이 없으면 '' */
   hint() {
     return this.act === 'bike' ? '내리기' : this.stone || this.act ? '' : undefined;
   }
@@ -145,7 +146,6 @@ export class RiverPlay {
     this.act = 'bike';
     this.host.me().setBike(this.host.texture);
     this.host.tell();
-    this.panel([['내리기', () => this.drop()]]);
     sound.play('ui_open');
     experience('river-bike');
   }

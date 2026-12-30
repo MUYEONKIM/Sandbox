@@ -103,6 +103,8 @@ insert into public.map_closed_rows (map,y,cells) values
   ('cityriver', 81, '11010000011111111111111110001111111100110000111101110000000110011100101000010001100000100001'),
   ('cityriver', 82, '11111010001111111111111111111111111100100000001000000111101100111111100101111111111110010111'),
   ('cityriver', 83, '11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111');
+-- 없앤 맵은 한 줄로 모두 막는다. 줄이 하나도 없는 맵은 모든 칸이 열린 것으로 보기 때문이다.
+insert into public.map_closed_rows (map,y,cells) values ('riverdock',0,'1'), ('riverbridge',0,'1');
 
 do $$
 begin
@@ -346,6 +348,10 @@ insert into public.content_mate_wishes (id,map,name,acts,kind,sort) values
   ('cityriver.5','cityriver','연 날리기',array['river-kite'],'play',5),
   ('river_light.1','river_light','망원경으로 강 보기',array['river-scope'],'scope',1)
 on conflict (id) do update set map=excluded.map, name=excluded.name, acts=excluded.acts, kind=excluded.kind, sort=excluded.sort;
+
+-- AI가 읽는 마을 설명의 강변 줄. 정한 줄이 있을 때만 바꾼다. version은 트리거가 올린다.
+update public.content_ai_texts set text=replace(text, '- 강변: 둑 위 산책로와 강변 카페, 선착장의 매표소와 유람선, 큰 돌다리와 다리 밑 낚시 자리', '- 강변: 물가 산책로와 강변 카페, 선착장의 매표소와 유람선, 등대, 큰 돌다리와 나무 낚시 다리, 배 창고, 물레방앗간, 강 가운데의 음악 분수, 수레가 모인 야시장'), updated_at=now()
+where key='world' and position('- 강변: 둑 위 산책로와 강변 카페, 선착장의 매표소와 유람선, 큰 돌다리와 다리 밑 낚시 자리' in text)>0;
 
 notify pgrst, 'reload schema';
 commit;
