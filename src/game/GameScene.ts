@@ -730,6 +730,9 @@ interface OtherPetTag {
 const PORTAL_TAG_HEIGHT = 44;
 /** 나가는 문 앞 고리의 이름은 그 위에 선 내 이름표보다 위에 단다(제가 정한 것) */
 const EXIT_TAG_HEIGHT = 58;
+/** 축사 너머로 비치는 고리의 진하기와, 지금 방향에서 축사의 맨 앞 */
+const BEHIND_ALPHA = 0.6;
+const BARN_FRONT = () => Math.max(...[BARN.x, BARN.x + BARN.w - 1].flatMap((x) => [depthOf(x, BARN.y), depthOf(x, BARN.y + BARN.d - 1)])) + 1;
 /** 데리고 다니는 사람의 이름표를 주인 이름표 위에 쌓는 거리(맵 px) */
 const MATE_TAG_NEAR = { x: 48, y: 32 };
 /** 갈림길 쉼터의 통나무(land/pl-log)에 앉는 높이(px) */
@@ -3158,7 +3161,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           image = this.add.image(spec.x, spec.y, spec.name, spec.frame).setOrigin(0, 0);
           strips.push(image);
           this.mapImages.push(image);
-          if (!under) this.viewCovers.push(image);
+          // 시작마을의 나무 문은 제 안에 고리가 있으니 고리를 덮어도 흐리게 하지 않는다.
+          if (!under && !(this.mapId === DEFAULT_MAP && spot.open)) this.viewCovers.push(image);
           // 도는 애니메이션: 띠마다 따로 옮기면 소품이 찢어지므로 모든 띠를 소품 가운데 땅 점으로 같이 옮긴다.
           const strip = image;
           this.turnRigs.set(strip, () => ({ kind: 'stand', obj: strip, at: gridToWorld(spot.x + spot.w / 2, spot.y + spot.d / 2) }));
@@ -3645,6 +3649,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.tags.ignoreRange(sprite.tag);
       this.portalSprites.push(sprite);
     }
+    // 시작마을 축사의 문 앞에도 농장, 과수원과 같은 고리를 놓는다(2026-12-30). 이름은 건물 위에 있다.
+    const barn = id === DEFAULT_MAP ? this.walkDoors.find((door) => door.portals[0]?.to === 'ranch') : undefined;
+    if (barn) {
+      const [door] = barn.portals;
+      this.portalSprites.push({ ...this.addPortalSprite({ ...door, ...door.landing, quiet: true }), exit: barn });
+    }
     if (turnFloor) {
       this.viewRelayout.push(() => {
         for (const { portal, image } of this.portalSprites) {
@@ -3703,7 +3713,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const entrances = this.walkDoors.filter((door) => door.portals.some((p) => id === DEFAULT_MAP || p.to === DEFAULT_MAP || p.front || isHillMap(id))).flatMap((door) => door.images);
     // 길 끝 빛기둥은 지키지 않는다: 돌린 화면에서 그 앞에 선 건물이 통째로 비쳐 보이고, 이름표는 건물 위에도 보인다(2026-12-27 에이전트가 정함).
     this.keepClear.guard(
-      [...this.portalSprites.flatMap(({ portal, image }) => (portal.light ? [] : [image])), ...boards, ...entrances, ...this.mailboxStrips, ...this.npcs.all.map(({ image }) => image)],
+      [...this.portalSprites.flatMap(({ portal, image, exit }) => (portal.light || (exit && exit === barn) ? [] : [image])), ...boards, ...entrances, ...this.mailboxStrips, ...this.npcs.all.map(({ image }) => image)],
       this.portalFrameSets(),
     );
     this.clearAdventurePortals();
@@ -8170,7 +8180,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       // 나가는 문의 고리는 문 그림보다 앞이다. 내가 문 뒤에 서서 문이 비치는 동안은 발밑으로 내린다.
       const [door] = exit.images;
       const low = depthOf(portal.x, portal.y);
-      image.setDepth(door.alpha < 1 ? low : Math.max(low, door.depth + 0.5));
+      // 시작마을 축사를 뒤에서 보는 방향에서는 고리가 건물 너머로 비친다.
+      const behind = this.mapId === DEFAULT_MAP && !door.visible;
+      image.setAlpha(behind ? BEHIND_ALPHA : 1);
+      image.setDepth(behind ? BARN_FRONT() : door.alpha < 1 ? low : Math.max(low, door.depth + 0.5));
     }
   }
 

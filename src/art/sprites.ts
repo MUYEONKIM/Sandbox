@@ -802,7 +802,6 @@ const NAMES = [
   // 갈림길 이정표 기둥과 길 끝 표지(2026-12-26, waySigns.ts)
   'town/way-post',
   'town/way-hill',
-  'town/way-farm',
   'town/way-war',
   'town/way-adv',
   'town/way-homes',
@@ -834,6 +833,8 @@ const NAMES = [
   'town/bed-2x1-snow',
   'town/bed-2x2',
   'town/bed-2x2-snow',
+  'town/farm-arch',
+  'town/farm-arch-x',
   'town/orchard-arch',
   'town/orchard-arch-x',
   'town/street-tree',

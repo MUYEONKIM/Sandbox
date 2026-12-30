@@ -28,7 +28,7 @@ export interface WayEnd {
 const ENDS: Partial<Record<MapId, readonly WayEnd[]>> = {
   plains: [
     { to: 'backhill', name: '뒷산', at: [49.5, 0.5], lift: 66, marks: [['town/way-hill', 47, 0], ['town/way-hill', 52, 0]] },
-    { to: 'farm', name: '농장', at: [63.5, 27.5], lift: 66, marks: [['town/way-farm', 63, 25], ['town/way-farm', 63, 29]] },
+    { to: 'farm', name: '농장', at: [63.5, 28], lift: 58 },
     { to: 'orchard', name: '과수원', at: [63.5, 33], lift: 58, gate: 'orchard' },
     { to: 'adventure', name: '모험하기', at: [63.5, 49.5], lift: 66, marks: [['town/way-adv', 63, 47], ['town/way-adv', 63, 52]] },
     { to: 'forest', name: '전쟁터', at: [10.5, 63.5], lift: 66, marks: [['town/way-war', 8, 63], ['town/way-war', 12, 63]] },
