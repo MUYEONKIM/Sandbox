@@ -3709,7 +3709,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!isLandmarkRoom(id) && this.walkDoors.some((door) => isLandmarkRoom(door.portals[0]?.to))) {
       void import('./landmarkEvents').then(({ locations }) => (this.landmarkSites = locations));
     }
-    this.pressMarks ??= new PressMarks(this, () => this.presses());
+    this.pressMarks ??= new PressMarks(this, () => this.presses(), () => {
+      if (this.me.moving) return null;
+      const { zoom } = this.cameras.main;
+      const { w, h } = this.tags.size(this.session.profile.id);
+      const bottom = this.me.sprite.y - HEAD_HEIGHT;
+      return { x: this.me.sprite.x, bottom, top: bottom - h / zoom, half: w / 2 / zoom };
+    });
     if (this.exitDoor?.portals[0]) {
       const [middle] = this.exitDoor.portals;
       const sprite: PortalSprite = { ...this.addPortalSprite({ ...middle, ...middle.landing }), exit: this.exitDoor };
