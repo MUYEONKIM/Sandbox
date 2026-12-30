@@ -1,0 +1,20 @@
+begin read only;
+with f(sig) as (values ('public.ai_talk_begin(uuid, text, text[], boolean, boolean, uuid, boolean)'),
+  ('public.ai_say_begin(uuid, text, text, boolean, uuid, boolean)'),
+  ('public.ai_talk_system(public.content_npc_cards, jsonb, boolean)'),
+  ('public.ai_talk_early(uuid, jsonb)'),
+  ('public.ai_talk_finish(uuid, text, jsonb, jsonb)'),
+  ('public.ai_talk_fail(uuid, text, jsonb, boolean)')),
+p as (select public.ai_talk_system(k, '{}') as normal, public.ai_talk_system(k, '{}', true) as quick
+  from public.content_npc_cards k limit 1)
+select
+  (select count(*) = 1 from public.content_settings where key = 'ai.quick' and value in (0,1) and enabled) as "설정",
+  (select normal ->> 'versions' like '%format%' and normal ->> 'versions' not like '%format_quick%'
+    and quick ->> 'versions' like '%format_quick%' and quick -> 'system' ->> 0 like '%"replies"%'
+    and position('remember_from' in quick -> 'system' ->> 0)>0 and normal -> 'system' -> 2 = quick -> 'system' -> 2 from p) as "형식과_판단",
+  (select bool_and(to_regprocedure(sig) is not null and has_function_privilege('service_role',sig,'execute')
+    and not has_function_privilege('anon',sig,'execute') and not has_function_privilege('authenticated',sig,'execute')) from f) as "함수_권한",
+  not has_function_privilege('service_role','public.ai_talk_complete_early(public.player_ai_turns, jsonb, text, boolean)','execute') as "내부함수",
+  not exists (select 1 from public.content_npc_cards k where k.enabled and not exists
+    (select 1 from public.content_lines l where l.speaker=k.npc_id and l.slot='talk_dodge' and l.enabled)) as "대신할_말";
+rollback;

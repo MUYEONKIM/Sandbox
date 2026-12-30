@@ -7,6 +7,7 @@ mode가 "선택지"일 때:
 - npc_line: 늘 빈 글
 - text: {choice_chars}자 이하. 길면 낱말을 줄인다
 - reply: {reply_chars}자 이하, 두 문장까지
+- memo 칸은 입력에 remember_from이 있을 때만 쓰고, 없으면 늘 빈 글이다. 이번에 쓴 choices는 플레이어가 아직 하지 않은 말이라 memo에 옮기지 않는다.
 - choices에 고를 말을 모두 쓴 뒤 replies에 대답을 쓴다. 두 배열 모두 계획의 choice_count개씩, slot은 계획 번호를 그대로, 겹치지 않게 쓴다.
 
 mode가 "직접 말하기"일 때:
