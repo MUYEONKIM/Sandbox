@@ -38,6 +38,7 @@ export const scenes = {
   'fair-flume': () => import('./scenes/fair-flume'),
   'fair-bump': () => import('./scenes/fair-bump'),
   'fair-train': () => import('./scenes/fair-train'),
+  'fair-scope': () => import('./scenes/fair-scope'),
   telescope: () => import('./scenes/telescope'),
   'hill-cape': () => import('./scenes/hill-cape'),
   'hill-wind': () => import('./scenes/hill-wind'),

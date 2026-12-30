@@ -119,6 +119,7 @@ import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
 import { VIEW3D_ON } from '../view3d/on';
 import { CityTransit, openPickList, ridesOf } from './cityTransit';
+import { FAIR_FUN, FairFun } from './fairFun';
 import { FairRides } from './fairRides';
 import { DownTown } from './downTown';
 import { tramDue } from './trams';
@@ -1791,6 +1792,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private rideLamps: { map: string; all: { id: string | null; light: SteadyLight }[] } = { map: '', all: [] };
   /** 놀이동산의 도는 그림들(회전목마, 관람차, 아치 문. game/fairRides.ts) */
   private fair: FairRides | null = null;
+  /** 놀이공원에서 누르면 그 자리에서 일어나는 일(성 안과 구역마다 하나. game/fairFun.ts) */
+  private fairFun: FairFun | null = null;
   /** 번화가에서 스스로 움직이는 것들(game/downTown.ts) */
   private downtown: DownTown | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
@@ -3402,6 +3405,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.glints = [];
     this.rideLamps = { map: '', all: [] };
     this.fair?.leave();
+    this.fairFun?.leave();
     this.downtown?.leave();
     this.sprays = [];
     const tintFrom = this.mapImages.length;
@@ -3568,6 +3572,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       steam.enter(id);
       this.viewRelayout.push(() => steam.relayout());
     }
+    if (FAIR_FUN[id]) this.showFairFun(id);
     this.showWaySigns(id);
     if (import.meta.env.DEV) this.showSpotMarks(spotsWanted());
     if (id === 'tower1') this.showCafeFurniture(CAFE_FURNITURE);
@@ -4323,7 +4328,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (isCityRoom(id)) {
       // 자료로 더한 방의 방 문(2026-12-24 건물 틀, cityRooms.ts): 빌라 방 현관문과 같은 그림·같은 셈으로 뒤 오른쪽 벽에 붙인다.
-      const name = ensureWalkDoorTexture(this, 'villa/door-room-frames');
+      const name = ensureWalkDoorTexture(this, (isCityRoom(id) && CITY_ROOMS[id].doorArt) || 'villa/door-room-frames');
       const area = FLOORS[id as TowerId].area;
       for (const door of roomBackDoors(id)) {
         const image = this.add.image(0, 0, name, '0').setOrigin(0, 0).setDepth(DEPTH_FLOOR_TILE - 0.01);
@@ -4658,6 +4663,38 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.fair.enter(rides, crowd);
     this.viewRelayout.push(() => this.fair?.relayout());
   }
+
+  private showFairFun(id: MapId) {
+    const hud = document.getElementById('hud')!;
+    this.fairFun ??= new FairFun({
+      scene: this,
+      texture: (name) => this.spriteTexture(name),
+      lift: (x, y) => this.world.groundLift(x, y),
+      keep: (image) => this.mapImages.push(image),
+      me: () => ({ tile: this.me.tile, sprite: this.me.sprite, facing: this.me.gridFacing, seated: this.seated !== null }),
+      sit: (tile) => {
+        this.walkTo(tile);
+        this.seatGoal = tile;
+      },
+      above: DEPTH_DAYLIGHT + 0.25,
+      picture: (title, url) => openPictures(hud, title, [url]),
+      scope: () => {
+        if (this.fairScope?.isOpen) return;
+        const flat = () => {
+          const night = this.dayPhase === 'evening' || this.dayPhase === 'dawn';
+          openPictures(hud, '성의 탑', ['s', 'w', 'n', 'e'].map((side) => `${import.meta.env.BASE_URL}sights/tw-${side}-${night ? 'night' : 'day'}.png`));
+        };
+        if (!VIEW3D_ON) return flat();
+        void import('../view3d/look').then(({ lookAround }) => {
+          if (this.mapId !== id || this.fairScope?.isOpen) return;
+          this.fairScope = lookAround('fair-scope', { cover: (on) => this.coverArts(on), seen: () => {}, closed: () => {}, flat });
+        });
+      },
+    });
+    this.fairFun.enter(id);
+    this.viewRelayout.push(() => this.fairFun?.relayout());
+  }
+  private fairScope?: { readonly isOpen: boolean };
 
   /** 번화가의 시계 바늘과 등 줄을 세운다. 그 맵에 처음 들어갈 때 만든다. */
   private showDowntown(id: MapId) {
@@ -6317,6 +6354,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.mine.inside) this.mine.update(delta);
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
     this.fair?.update(this.serverNow());
+    this.fairFun?.update(time);
     this.downtown?.update(this.serverNow());
     if (this.transit.busy) this.transit.update();
     else if (VIEW3D_ON && this.me) this.transit.preload(this.me.tile);

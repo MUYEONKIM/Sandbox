@@ -2,6 +2,7 @@ import { gridToWorld } from '../iso';
 import { experience } from './experience';
 import { VIEW3D_ON } from '../view3d/on';
 import { loadSoon } from '../view3d/look';
+import { FAIR_FUN } from './fairFun';
 import { openGramophone, stopGramophone } from './gramophone';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SPOTS } from './rooms/arts';
@@ -117,7 +118,8 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   fair_haunted: [hauntedObject('갑옷', 4, 4, 1, 1, 0), hauntedObject('초상화', 9, 3, 2, 1, 1)],
   fair_gallery: [hauntedObject('상자', 5, 3, 1, 1, 2), hauntedObject('오르골', 12, 3, 2, 1, 3)],
   fair_organ: [hauntedObject('오르간', 6, 2, 3, 2, 4), hauntedObject('관', 2, 6, 3, 2, 5)],
-  fairgate: [stall('cotton', 40, 57, 2, [40, 58], 24, '솜사탕')],
+  ...FAIR_FUN,
+  fairgate: [stall('cotton', 40, 57, 2, [40, 58], 24, '솜사탕'), ...FAIR_FUN.fairgate],
   mk_noodle: [stall('noodle', 18, 17, 2, [18, 18], 20), stall('noodle', 22, 17, 2, [22, 18], 20)],
   fair_snack: [stall('snack', 21, 16, 3, [21, 17], 20)],
   gate_station: [{ id: 'gate-info', kind: 'stamps', name: '관광 안내소', cells: line(25, 16, 3, 1), stand: [26, 17] }],

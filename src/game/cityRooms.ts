@@ -1,5 +1,5 @@
 import type { SpriteName } from '../art/sprites';
-import { ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZone } from '../art/roomLook';
+import { HANGINGS, ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZone } from '../art/roomLook';
 import type { BlockId } from '../blocks';
 import type { HillRide } from './hillMaps';
 import type { Area, MapId, Portal } from './maps';
@@ -47,6 +47,8 @@ export interface RoomDef {
   out?: { at: number; to: string; art?: keyof typeof EXIT_ROWS; sheet?: SpriteName };
   /** 뒤 오른쪽 벽(y 0 변)에 난 방 문: 문 두 칸의 첫 x와 가는 방. 그 방에도 이 방으로 오는 문이 있어야 한다. */
   doors?: readonly { at: number; to: string }[];
+  /** 방 문의 여닫는 그림(네 장). 없으면 villa/door-room-frames */
+  doorArt?: SpriteName;
   /** 밟으면 넘어가는 칸(계단 끝): 가는 방과 이름표, 그 방에서 넘어와 서는 칸 */
   steps?: readonly { x: number; y: number; to: string; label: string; stand: readonly [number, number] }[];
   /** 계단 무늬를 칠하는 칸 사각형과 오르는 쪽(tower.ts Flight) */
@@ -62,6 +64,8 @@ export interface RoomDef {
   rides?: readonly HillRide[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음): 그림, 위쪽 귀퉁이 칸, 칸 수 */
   props?: readonly (readonly [sprite: SpriteName, x: number, y: number, w: number, d: number])[];
+  /** 소품으로 놓지 않고 코드가 세우는 그림(2026-12-30 성의 인형과 갑옷, fairFun.ts): 들어가기 전에 함께 읽는다 */
+  art?: readonly SpriteName[];
   /** 방 꾸미기 블록 그림으로 놓는 가구(치울 수 없음, 납작한 깔개는 밟고 지나감) */
   furniture?: readonly (readonly [id: string, x: number, y: number])[];
   /** 구역마다 다른 바닥(2026-12-25): 칸 사각형과 바닥 이름(art/roomLook.ts ROOM_FLOORS). 뒤에 적은 것이 위에 깔린다. */
@@ -203,6 +207,8 @@ export function roomSprites(id: unknown): SpriteName[] {
   if (isCityRoom(id)) {
     const room = CITY_ROOMS[id];
     if (room.walls?.some(([, kind]) => kind === 'dragon')) names.add('city/lm-dragon');
+    for (const [, kind, , n = 0] of room.walls ?? []) if (kind === 'art') names.add(HANGINGS[n][0]);
+    for (const name of room.art ?? []) names.add(name);
     if (room.windowRow !== undefined) names.add('city/lm-views');
     if (room.look === 'cabin') names.add('city/lm-hull');
     if (room.look === 'parkTower') names.add('city/bf-view');
