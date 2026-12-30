@@ -1,20 +1,20 @@
-import { CircleGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector2 } from 'three';
+import { CircleGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector2 } from 'three';
 import { Model } from '../kit/model';
 import type { Kit } from '../viewer';
 import { cutouts, sheet } from './city-art';
-import { loadTrees, outdoors } from './city-land';
+import { loadStreet, street } from './street';
 import { flurries, lights } from './river-light';
 
-const art = sheet('lanterns', 'bridge market shore', {
+const art = sheet('lanterns', 'bridge market', {
   row: 'view3d/river-boat/row.webp',
   shops: 'view3d/river-boat/shops.webp',
 });
 export async function loadBank() {
-  await Promise.all([art.load(), loadTrees()]);
+  await Promise.all([art.load(), loadStreet()]);
 }
 
 export function riverBank(kit: Kit, high: boolean) {
-  const land = outdoors(kit);
+  const land = street(kit);
   const { m, tree, rand } = land,
     { scene } = kit;
   const paper = cutouts(kit, art.image);
@@ -60,6 +60,16 @@ export function riverBank(kit: Kit, high: boolean) {
   water.rotation.x = -Math.PI / 2;
   water.position.z = -24;
   scene.add(water);
+  const shadows = new InstancedMesh(
+    new CircleGeometry(1, 18).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ color: 0x240f29, transparent: true, depthWrite: false, opacity: 0.31 }),
+    180,
+  );
+  shadows.count = 0;
+  scene.add(shadows);
+  function shadow(x: number, z: number, w: number, d: number) {
+    shadows.setMatrixAt(shadows.count++, new Matrix4().makeScale(w, 1, d).setPosition(x, 1.105, z));
+  }
   const spark: number[] = [];
   function lamp(x: number, y: number, z: number, h = 2.8) {
     m.post(0x3a3033, x, y + h * 0.5, z, 0.104, h);
@@ -77,12 +87,20 @@ export function riverBank(kit: Kit, high: boolean) {
       if (night) house.material.color.setHex(0xb3988a);
       for (let k = 0; k < 5; k++) {
         tree(k % 3, s * (19 + rand() * 3), 1, z + rand() * 9 - 4.5, 4, 4 + rand() * 6);
-        tree(8 + (k % 4), s * 16, 1.13, z + rand() * 9 - 4.5, 1.46, 1.1);
+        const flower = z + rand() * 9 - 4.5;
+        if (j % 2 || Math.abs(flower - z - 3) > 2.1) {
+          tree(8 + (k % 4), s * 16, 1.1, flower, 1.46, 1.1);
+          shadow(s * 16, flower, 0.68, 0.56);
+        }
       }
-      if (j % 2 === 0) tree(6, s * 16.7, 1.16, z + 3, 0.92, 1.66);
+      if (j % 2 === 0) {
+        tree(s < 0 ? 4 : 5, s * 16.7, 1.1, z + 3, 0.99, 1.91);
+        shadow(s * 16.7, z + 3, 0.44, 0.36);
+      }
       lamp(s * 15.1, 1.19, z);
       if (j < 1 && j > -6) {
         const stall = paper.place(scene, 'market', s * 18, 2.76, z, 4.8, 3.42, -s * 1.18);
+        shadow(s * 18, z, 1.38, 2.36);
         stall.material.color.setHex(0xffdbb6);
         spark.push(s * 17.6, 3.5, z);
       }
@@ -93,16 +111,17 @@ export function riverBank(kit: Kit, high: boolean) {
       r = 64 + rand() * 32;
     const x = Math.sin(a) * r,
       z = Math.cos(a) * r;
-    m.post(0x44605d, x, 2, z, 15, 8 + rand() * 20, true);
-    tree(i % 3, x, 0, z, 9, 14 + rand() * 5);
+    if (Math.abs(x) > 17) tree(i % 3, x, 0, z, 9, 8 + rand() * 6);
   }
+  m.box(0x41634b, 0, 0.2, -96, 52, 1.8, 15, 0, false, 'stone');
+  for (let i = -5; i <= 5; i++) tree(Math.abs(i) % 3, i * 4.2, 0.99, -93 + (i % 2) * 1.5, 8, 7 + rand() * 4);
   const bridge = paper.place(scene, 'bridge', 0, 4.24, -32, 34, 8.6);
   bridge.material.color.setHex(night ? 0xd2b79f : 0xffdfc4);
   m.box(0x846852, 0, 4.04, -33.2, 34, 0.36, 2.25, 0, false, 'stone');
   for (const x of [-16.2, -5, 5, 16.2]) m.post(0x947562, x, 2, -33.1, 1.82, 4);
   for (const x of [-14.8, -6.1, 0, 6.1, 14.8]) spark.push(x, 5.57, -31.89);
   const moon = new Mesh(new CircleGeometry(3.85, 40), new MeshBasicMaterial({ color: night ? 0xffedb7 : 0xffd079 }));
-  moon.position.set(high ? 3 : 25, high ? 18 : 27, -92);
+  moon.position.set(high ? 3 : 25, high ? 25 : 27, -92);
   scene.add(moon);
   lights(kit, [moon.position.x, moon.position.y, -91], 26);
   const glow = lights(kit, spark, 4.3).points;

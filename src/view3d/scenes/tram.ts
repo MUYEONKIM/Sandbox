@@ -5,7 +5,8 @@ import { sound } from '../../sound/engine';
 import { Model, iron, gold, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { cutouts, sheet } from './city-art';
-import { outdoors, loadTrees } from './city-land';
+import { brassGrip } from './brass';
+import { loadStreet, street } from './street';
 import { lights, weather } from './river-light';
 import { seatmate } from './seatmate';
 
@@ -15,6 +16,8 @@ const art = sheet('tram', 'fronts');
 // Pixel bounds of each front in the sheet, with a four-pixel gutter for mipmaps.
 const tiles: Record<string, readonly [number, number, number, number]> = {
   clock: [4, 4, 207, 386],
+  nose: [802, 212, 120, 166],
+  side: [792, 798, 200, 134],
   driver: [219, 4, 237, 295],
   depart: [464, 4, 330, 258],
   'alley-a': [802, 4, 164, 192],
@@ -37,7 +40,7 @@ const tiles: Record<string, readonly [number, number, number, number]> = {
   arch: [432, 964, 540, 79],
 };
 export async function load() {
-  await Promise.all([art.load(), loadTrees()]);
+  await Promise.all([art.load(), loadStreet()]);
 }
 const wood = 0x994c28,
   dark = 0x57261f,
@@ -45,7 +48,7 @@ const wood = 0x994c28,
 
 export function build(kit: Kit) {
   const { scene, camera } = kit;
-  const land = outdoors(kit),
+  const land = street(kit),
     { m, light, tree, rand } = land;
   const paper = cutouts(kit, art.image),
     { dispose } = paper;
@@ -203,30 +206,37 @@ export function build(kit: Kit) {
   }
   const lamps: number[][] = [];
   for (const b of CITYDOWN.trees) {
-    const x = b.x + 0.5,
-      z = b.y + 0.5;
-    if (b.sprite === 'city/dt-tree') tree(0, x, 0, z, 4.2, 5.2);
+    const dx = b.x + 0.5 - 40,
+      dz = b.y + 0.5 - 40;
+    // The four corner lamps belong on the island, clear of the eight-unit turning circle.
+    const island = Math.hypot(dx, dz) < 8;
+    const x = 40 + (island ? Math.sign(dx) * 3.75 : dx),
+      z = 40 + (island ? Math.sign(dz) * 3.75 : dz);
+    if (b.sprite === 'city/dt-tree') {
+      const alongX = Math.abs(z - 40) < Math.abs(x - 40);
+      tree(0, x + (alongX ? 0 : Math.sign(x - 40)), 0, z + (alongX ? Math.sign(z - 40) : 0), 3.42, 3.82);
+    }
     if (!b.sprite.startsWith('city/dt-lamp')) continue;
     m.post(0x284740, x, 1.68, z, 0.13, 3.36);
     m.post(0x223a3b, x, 0.35, z, 0.38, 0.7);
     for (const y of [0.7, 2.99, 3.5]) m.post(brass, x, y, z, 0.37, 0.08);
     m.box(0xffcc73, x, 3.24, z, 0.32, 0.47, 0.32);
     m.post(iron, x, 3.68, z, 0.65, 0.33, true);
-    lamps.push([x + (x < 40 ? 0.22 : -0.22), 3.24, z + (z < 40 ? 0.22 : -0.22)]);
+    lamps.push([x, 3.24, z]);
     const a = Math.abs(x - 40) < 6 ? Math.PI / 2 : 0;
     if (b.sprite.endsWith('flag')) {
       m.box(0xa62427, x + 0.36 * Math.cos(a), 2.1, z - 0.36 * Math.sin(a), 0.59, 1.26, 0.05, a, false, 'cloth');
       m.box(gold, x + 0.36 * Math.cos(a), 2.1, z - 0.36 * Math.sin(a), 0.21, 0.36, 0.06, a);
     }
-    const px = x + (a ? 0 : 1),
-      pz = z + (a ? 1 : 0);
+    const px = island ? 40 + Math.sign(dx) * 2.55 : x + (a ? 0 : 1),
+      pz = island ? 40 + Math.sign(dz) * 4.54 : z + (a ? 1 : 0);
     m.box(0xab8058, px, 0.28, pz, 0.87, 0.56, 0.87, 0, false, 'stone');
     tree(8 + Math.floor(rand() * 4), px, 0.46, pz, 1.15, 0.88);
-    if (rand() > 0.56) tree(6, px + 0.9, 0, pz + 0.6, 0.89, 1.57);
+    if (rand() > 0.56 && !island) tree(x + z > 80 ? 4 : 5, px + (a ? 0 : 1.28), 0, pz + (a ? 1.28 : 0), 0.91, 1.78);
   }
   const distance = ([x, , z]: number[]) => Math.hypot(x - 40, z - 40);
   lamps.sort((a, b) => distance(a) - distance(b));
-  const glow = lights(kit, lamps.flat(), 2.45).points;
+  const { points: glow, positions: bulbs } = lights(kit, lamps.flat(), 2.45);
   for (const r of CITYDOWN.rides!) {
     const x = r.x + r.w / 2,
       z = r.y + r.d / 2,
@@ -238,23 +248,14 @@ export function build(kit: Kit) {
   }
   // The other line keeps its 13-second offset even outside the cab.
   const train = new Model(light);
-  train.box(0xac2423, 0, 0.57, 0, 1.84, 1.08, 4.8);
-  train.box(0xffd694, 0, 1.54, 0, 1.8, 1, 4.72);
-  train.box(0x593932, 0, 2.05, 0, 1.92, 0.11, 4.88);
-  train.box(0xffdda6, 0, 2.18, 0, 1.94, 0.19, 4.89);
-  for (const z of [-1.55, 0, 1.55]) train.box(brass, 0, 2.31, z, 0.56, 0.11, 0.32);
-  for (const y of [0.29, 1.04, 1.98]) train.box(gold, 0, y, 0, 1.86, 0.047, 4.84);
-  for (const s of [-1, 1]) {
-    train.box(0xffcc64, 0, 1.56, 2.37 * s, 1.5, 0.73, 0.04, 0, true);
-    train.ball(0xffdf7e, 0, 0.81, 2.42 * s, 0.31, true);
-    for (let j = -2; j <= 2; j++) {
-      train.box(0x883f25, s * 0.91, 1.58, j * 0.88, 0.03, 0.75, 0.82);
-      train.box(0xffcc64, s * 0.933, 1.58, j * 0.88, 0.03, 0.65, 0.73, 0, true);
-      train.box(brass, s * 0.928, 0.68, j * 0.88, 0.03, 0.53, 0.78);
-      train.box(0xa22922, s * 0.948, 0.68, j * 0.88, 0.03, 0.45, 0.7);
-    }
-  }
+  train.box(0x802627, 0, 1.2, 0, 1.79, 1.72, 4.7, 0, false, 'wood');
+  train.box(0x50342d, 0, 2.04, 0, 1.85, 0.08, 4.72);
+  train.box(0xe7be88, 0, 2.14, 0, 1.84, 0.15, 4.72);
   const other = train.group();
+  for (const s of [-1, 1]) {
+    place(other, 'nose', 0, 1.51, s * 2.38, 2, 3.02, s < 0 ? Math.PI : 0).material.side = FrontSide;
+    place(other, 'side', s * 0.93, 1.47, 0, 4.82, 2.94, s * Math.PI / 2).material.side = FrontSide;
+  }
   scene.add(other);
   land.finish();
 
@@ -325,22 +326,20 @@ export function build(kit: Kit) {
   cab.box(brass, 0, 0.988, -2.12, 1.76, 0.028, 0.36);
   place(car, 'arch', 0, 1.954, -2.24, 1.95, 0.32);
   place(car, 'dash', 0, 0.893, -1.926, 1.56, 0.328);
-  place(car, 'driver', -0.433, 1.131, -1.919, 0.608, 0.81);
-  cab.box(0x9d3428, -0.6, 0.762, -1.74, 0.55, 0.42, 0.11, 0, false, 'cloth');
-  for (const s of [-1, 1]) cab.post(brass, -0.6 + s * 0.24, 0.772, -1.74, 0.03, 0.46);
+  const driver = place(car, 'driver', -0.433, 1.131, -1.919, 0.608, 0.81);
   car.add(cab.group());
 
   const cord = new Model(light);
   cord.post(brass, 0, 0, 0, 0.014, 0.4);
-  cord.ball(0xffc958, 0, -0.2, 0, 0.076, true);
   cord.post(wood, 0, -0.16, 0, 0.043, 0.08);
   const bell = cord.group();
+  brassGrip(bell, light, 0, -0.2, 0, 0.039).rotation.z = Math.PI;
   car.add(bell);
   const knob = new Model(light);
   knob.post(brass, 0, 0.09, 0, 0.035, 0.18);
-  knob.ball(gold, 0, 0.18, 0, 0.1, true);
   knob.post(dark, 0, 0.024, 0, 0.13, 0.05);
   const handle = knob.group();
+  brassGrip(handle, light, 0, 0.18, 0, 0.051);
   car.add(handle);
   const blade = new Model(light);
   blade.box(0x30262e, 0, 0.394, 0, 0.022, 0.72, 0.026);
@@ -419,8 +418,22 @@ export function build(kit: Kit) {
         camera.updateProjectionMatrix();
       }
       const bump = at.step % 2 ? Math.sin(now * 0.022) * 0.004 * kit.motion : 0;
+      driver.scale.y = portrait ? 1.25 : 1;
+      driver.position.set(portrait ? -0.365 : -0.433, portrait ? 1.03 : 1.131, -1.919);
       camera.position.set(0, 1.405 + bump, portrait ? -1.22 : -1.175);
       camera.rotation.set(kit.pitch - 0.046, kit.yaw, bump, 'YXZ');
+      // Place the glow on the near side of each lamp along the passenger's sightline.
+      if (lit) {
+        for (let i = 0; i < glow.geometry.drawRange.count; i++) {
+          const [x, y, z] = lamps[i];
+          const dx = at.x - at.dx * camera.position.z - x;
+          const dz = at.y - at.dy * camera.position.z - z;
+          const dy = camera.position.y - y;
+          const shift = 0.29 / Math.hypot(dx, dy, dz);
+          bulbs.setXYZ(i, x + shift * dx, y + shift * dy, z + shift * dz);
+        }
+        bulbs.needsUpdate = true;
+      }
       mate?.();
       for (const panel of doors) panel.position.z = -1.8 + at.doors * 0.9;
       for (const strap of straps) strap.rotation.z = Math.sin(elapsed * 3.7 + strap.position.z) * 0.105 * kit.motion;

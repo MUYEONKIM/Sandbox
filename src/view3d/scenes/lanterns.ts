@@ -42,14 +42,14 @@ export function build(kit: Kit) {
       const x = s * (1.1 + i * 0.65),
         z = -0.4 - i * 0.69;
       m.ball(0x735e57, x, 0.08, z, 0.95 + rand() * 0.61);
-      if (i % 3 === 0) paper.place(scene, 'shore', x, 0.39, z, 1.76, 1.12);
-      if (i > 4 && i % 2 === 0) tree(i % 3, x + s, 0, z, 5, 5 + rand() * 3);
+      if (i > 0 && i % 3 === 0) paper.place(scene, 'shore', x, 0.39, z, 1.76, 1.12);
+      if (i === 10 || i === 13) tree(i === 10 ? 0 : 1, x + s * 1.4, 0, z, 3.7, 3.6 + rand());
     }
     for (let i = 0; i < 11; i++) {
       m.box(0x9f846b, s * 12.6, 0.06 + i * 0.1, -10 - i, 5, 0.21 + i * 0.2, 1.1, 0, false, 'stone');
+      if (i % 3 === 1) paper.place(scene, 'shore', s * 10, 0.4, -10 - i, 2.3, 1.36, -s * 1.04);
     }
   }
-  tree(0, -5.3, 0, -5.2, 8, 10);
   bank.finish();
 
   const hands = [-1, 1].map((s) => {
