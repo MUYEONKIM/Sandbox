@@ -2458,6 +2458,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** public/sprites 이미지를 게임에서 쓸 수 있게 등록한다. */
   private spriteTexture(name: SpriteName) {
     if (!this.textures.exists(name)) this.textures.addImage(name, sprite(name));
+    // 띠나 장으로 나눈 그림도 이름만 부르면 늘 전체다. Phaser는 처음 나눈 조각을 기본으로 삼아, 다른 맵을 거쳐 오면 소품이 잘려 보였다.
+    this.textures.get(name).firstFrame = '__BASE';
     return name;
   }
 
