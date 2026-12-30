@@ -68,6 +68,8 @@ export interface LitProp {
   lift?: number;
   at?: () => { x: number; y: number } | null;
   off?: boolean;
+  /** 웅덩이를 밤 덮개 위에 깐다: 바닥보다 앞에 그리는 다리 상판을 비춘다 */
+  over?: boolean;
 }
 
 /** 늘 켠 고정 빛 하나의 손잡이(Lights.addSteady) */
@@ -221,7 +223,7 @@ export class Lights {
   /** 고정 등을 더 놓는다(맵에 들어온 뒤에 서는 것도). 시간대를 따르고, 화면을 돌리면 함께 옮긴다. */
   add(props: readonly LitProp[]) {
     if (!this.enabled) return;
-    for (const { sprite, x, y, w = 1, d = 1, lift = 0, at, off } of props) {
+    for (const { sprite, x, y, w = 1, d = 1, lift = 0, at, off, over } of props) {
       const spots = FIXED_LIGHTS[sprite];
       if (!spots) continue;
       ensureGlowTexture(this.scene);
@@ -230,7 +232,7 @@ export class Lights {
         const ground = at ? (at() ?? FAR) : fixedGround(x, y, w, d, spot, lift);
         // 웅덩이 진하기(GlowLook.soft)가 0이면 웅덩이를 두지 않고, hole이 false면 밤 덮개에 구멍도 내지 않는다.
         const soft: number = look.soft ?? 1;
-        const pool = soft > 0 ? this.image(`pool:${spot.look}`, ground.x, ground.y, DEPTH_POOL) : null;
+        const pool = soft > 0 ? this.image(`pool:${spot.look}`, ground.x, ground.y, over ? this.haloDepth : DEPTH_POOL) : null;
         const halo = this.image(`halo:${spot.look}`, ground.x, ground.y - look.head, this.haloDepth);
         this.fixed.push({ look, phase: phaseOf(x, y, i), pool, halo, poolAlpha: soft, level: -1, ...(off && { power: 0 }) });
         this.fixedAt.push({ x, y, w, d, spot, lift, at });
@@ -499,7 +501,7 @@ export class Lights {
     if (this.blocks.delete(`${x},${y},${z}`)) this.queueChoose();
   }
 
-  /** 블록 덩어리가 화면 범위를 다시 볼 때(카메라가 32px 넘게 움직였거나 화면 크기가 바뀜) 부른다. */
+  /** 블록 덩어리가 화면 범위를 다시 볼 때(카메라가 16px 넘게 움직였거나 화면 크기가 바뀜) 부른다. */
   setView(view: Phaser.Geom.Rectangle) {
     this.view.setTo(view.x, view.y, view.width, view.height);
     this.hasView = true;

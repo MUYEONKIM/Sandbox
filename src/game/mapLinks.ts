@@ -72,18 +72,16 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   [{ map: 'homevilla', side: 'north', from: 14, width: 2 }, { map: 'cityschool', side: 'south', from: 15, width: 2 }],
   [{ map: 'citypark', side: 'north', from: 31, width: 3 }, { map: 'cityarts', side: 'south', from: 16, width: 3 }],
   [{ map: 'cityarts', side: 'east', from: 19, width: 3 }, { map: 'artsway', side: 'west', from: 12, width: 3 }],
-  // 강변(2026-12-25): 산책로의 둑 위 길이 번화가 서쪽 끝과, 물가 자전거길의 두 끝이 선착장, 다리 밑과 닿는다.
-  [{ map: 'citydown', side: 'west', from: 38, width: 4 }, { map: 'cityriver', side: 'east', from: 22, width: 4 }],
-  [{ map: 'cityriver', side: 'west', from: 13, width: 2 }, { map: 'riverdock', side: 'east', from: 17, width: 2 }],
-  [{ map: 'cityriver', side: 'east', from: 13, width: 2 }, { map: 'riverbridge', side: 'west', from: 14, width: 2 }],
+  // 강변(2026-12-30 큰 맵 하나): 산책로의 동쪽 끝이 번화가 서쪽 끝과 닿는다.
+  [{ map: 'citydown', side: 'west', from: 38, width: 4 }, { map: 'cityriver', side: 'east', from: 50, width: 4 }],
   // 시장 골목(2026-12-25): 번화가의 남쪽 끝이 시장 골목 북쪽 어귀와, 골목 남쪽 샛길이 안뜰과 닿는다.
   [{ map: 'citydown', side: 'south', from: 39, width: 2 }, { map: 'citymarket', side: 'north', from: 30, width: 2 }],
   [{ map: 'citymarket', side: 'south', from: 26, width: 2 }, { map: 'marketyard', side: 'north', from: 12, width: 2 }],
   // 놀이동산(2026-12-25): 큰 다리를 건너면 입구 광장, 그 북쪽이 회전목마 마당, 그 북쪽이 관람차 언덕이다.
-  [{ map: 'riverbridge', side: 'north', from: 12, width: 4 }, { map: 'fairgate', side: 'south', from: 48, width: 4 }],
-  // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 다리 밑의 남쪽 끝이 광장 북쪽 길과 닿는다.
+  [{ map: 'cityriver', side: 'north', from: 30, width: 4 }, { map: 'fairgate', side: 'south', from: 48, width: 4 }],
+  // 역 앞 광장(2026-12-25): 시장 골목의 서쪽 끝이 광장 동쪽 길과, 강변의 남쪽 끝이 광장 북쪽 길과 닿는다.
   [{ map: 'citymarket', side: 'west', from: 17, width: 3 }, { map: 'citygate', side: 'east', from: 14, width: 3 }],
-  [{ map: 'riverbridge', side: 'south', from: 12, width: 4 }, { map: 'citygate', side: 'north', from: 18, width: 4 }],
+  [{ map: 'cityriver', side: 'south', from: 30, width: 4 }, { map: 'citygate', side: 'north', from: 18, width: 4 }],
   // 평원 맵 넷(2026-12-27)
   [{ map: 'duskfield', side: 'east', from: 26, width: 4 }, { map: 'goldpath', side: 'west', from: 26, width: 4 }],
   [{ map: 'duskfield', side: 'north', from: 34, width: 4 }, { map: 'bramble', side: 'south', from: 20, width: 4 }],

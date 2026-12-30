@@ -595,31 +595,6 @@
   }
 }
 
-/* PC: 쓰는 줄과 단추 줄을 한 줄에 */
-@media (min-width: 621px) {
-  .vn-ai-on .vn-panel {
-    display: grid;
-    grid-template-columns: 1fr auto;
-  }
-
-  .vn-ai-on .vn-text {
-    grid-column: 1 / -1;
-  }
-
-  .vn-ai-on .vn-panel .modal-buttons:first-of-type:not(:nth-last-child(1 of .vn-say, .modal-buttons)) {
-    grid-column: auto;
-  }
-
-  /* 쓰는 줄이 없으면(직접 말하기가 꺼졌거나 그만 이야기함) 단추 줄이 창 폭을 쓴다 */
-  .vn-ai-on .vn-panel:not(:has(.vn-say)) .modal-buttons {
-    grid-column: 1 / -1;
-  }
-
-  .vn-ai-on .vn-panel:has(.vn-say):not(:has(.modal-buttons)) .vn-say {
-    grid-column: 1 / -1;
-  }
-}
-
 /* 선택지: 대사 창 위 빈 곳의 가운데에 세로로 */
 .vn-choices {
   position: absolute;
@@ -696,6 +671,23 @@
 #hud .vn-talk .vn-choice.vn-more-button {
   width: auto;
   min-width: 140px;
+}
+
+/* 셋째 자리의 [직접 답하기]와, 누르면 그 자리에 놓이는 쓰는 줄(둘은 폭과 높이가 같다) */
+#hud .vn-talk .vn-choice.vn-own:not(:active) {
+  color: var(--vn-pink-deep);
+  font-weight: 700;
+}
+
+#hud .vn-talk .vn-choice-list .vn-say-input,
+#hud .vn-talk .vn-choice-list .vn-say-send {
+  height: 52px;
+  box-shadow: 0 3px 0 rgb(217 75 120 / 22%);
+}
+
+#hud .vn-talk .vn-choice-list .vn-say-input {
+  padding: 0 24px;
+  background: var(--vn-paper);
 }
 
 @media (hover: hover) {
@@ -921,6 +913,15 @@
     padding: 8px 18px;
     font-size: 15px;
     line-height: 22px;
+  }
+
+  #hud .vn-talk .vn-choice-list .vn-say-input,
+  #hud .vn-talk .vn-choice-list .vn-say-send {
+    height: 46px;
+  }
+
+  #hud .vn-talk .vn-choice-list .vn-say-input {
+    padding: 0 18px;
   }
 
   .vn-gain {

@@ -5,7 +5,8 @@ import './vnTalk.css';
  * 미연시 화면(2026-12-24): 장소 배경, 크게 선 인물과 표정, 아래 대사 창과 이름표, 가운데 선택지 칸, 기록. 누가 무슨 말을 할지는 모른다.
  * 말을 정하는 쪽이 이 화면에 말과 표정과 선택지를 넣는다. 지금은 NPC 대화창(npcTalk.ts: AI 대화, 친밀도, 선물)이 쓰고,
  * 정해 둔 대본(배경, 표정, 대사, 고르는 말의 차례)을 이어서 보이는 것도 같은 함수(setBackdrop, setMood, put, read, choices)로 만들 수 있게 나눠 두었다.
- * 모양은 vnTalk.css. 렉: 움직임은 transform과 opacity만 쓰고, 글자는 TYPE_MS마다 한 자씩 글 두 조각만 바꾼다(매 프레임 도는 코드 없음).
+ * 모양은 vnTalk.css. 렉: 움직임은 transform과 opacity만 쓰고, 글자는 TYPE_MS마다 두어 자씩 글 두 조각만 바꾼다(매 프레임 도는 코드 없음).
+ * 일을 마친 뒤의 말과 퀘스트는 빠른 흐름(setBrisk, next의 flow, setSkip)으로 보인다(2026-12-30 사용자 "대화가 빨리 진행될 수 있게 한다 … 정해진 대로 대사가 흘러가도 된다").
  */
 
 /** 표정 조각: 웃음, 설렘(연애 상대가 아닌 인물은 흐뭇함), 시무룩 */
@@ -47,7 +48,7 @@ export type VnHow = 'after' | 'replace' | 'instant';
 
 export interface VnScreenOptions {
   /** 원정 이야기는 바깥 단추 줄과 쉼터의 인물·말 칸을 쓴다. */
-  camp?: { logButton: HTMLButtonElement };
+  camp?: { logButton: HTMLButtonElement; skipButton?: HTMLButtonElement };
   dot?: VnDot | null;
   portrait?: VnPortrait;
   /** 장소 배경 그림의 주소(없으면 게임 화면을 어둡게 깖) */
@@ -91,8 +92,15 @@ export interface VnScreen {
   read(): Promise<void>;
   /** 밀린 말을 건너뛰고 마지막 말을 다 보인다 */
   skipToLast(): void;
-  /** 지금 말이 다 나온 뒤 한 번 더 눌러 넘길 때 풀린다(정해 둔 대본을 한 줄씩 넘길 때, ui/heartScene.ts). 기다리는 동안 다음 말 표시가 뜬다 */
-  next(): Promise<void>;
+  /**
+   * 지금 말이 다 나온 뒤 한 번 더 눌러 넘길 때 풀린다(정해 둔 대본을 한 줄씩 넘길 때, ui/heartScene.ts). 기다리는 동안 다음 말 표시가 뜬다.
+   * flow를 주면 그만큼(ms) 지나 저절로 넘어간다. 기록을 펼쳤거나 다른 창을 보는 동안은 세지 않는다
+   */
+  next(flow?: number): Promise<void>;
+  /** 빠른 흐름: 글이 더 빨리 나오고 내 말이 짧게 머문다 */
+  setBrisk(on: boolean): void;
+  /** 오른쪽 위에 [건너뛰기]를 두거나(누르면 부름) 거둔다. 원정 이야기에서는 camp.skipButton을 쓴다 */
+  setSkip(skip: (() => void) | null): void;
   setMood(mood: VnMood | null): void;
   /** 선 인물을 바꾼다(대본에서 다른 사람이 말할 때). 일러스트가 없는 사람이면 인물을 감춘다 */
   setPortrait(portrait: VnPortrait | undefined): void;
@@ -139,10 +147,15 @@ const STILL_TINT = 'rgb(30 22 40 / 26%)';
 
 /** 기록에 남기는 말 수(제가 정한 것) */
 const LOG_MAX = 60;
-/** 글자 하나가 나오는 간격(ms, 제가 정한 것: 1초에 약 36자) */
+/** 글이 나오는 간격(ms)과 한 번에 나오는 글자 수(제가 정한 것): 평소 1초에 약 70자, 빠른 흐름은 약 140자 */
 const TYPE_MS = 28;
-/** 내 말이 대사 창에 머무는 가장 짧은 시간(ms, 제가 정한 것) */
-const MINE_MS = 700;
+const TYPE_STEP = 2;
+const BRISK_STEP = 4;
+/** 내 말이 대사 창에 머무는 가장 짧은 시간(ms, 제가 정한 것). 빠른 흐름은 BRISK_MINE_MS */
+const MINE_MS = 450;
+export const BRISK_MINE_MS = 300;
+/** 저절로 넘어가기까지 남은 시간을 보는 간격(ms) */
+const FLOW_STEP_MS = 100;
 /**
  * 인물 그림 자리(제가 정한 것). 그림은 머리끝 위 여유부터 허벅지까지이고 턱이 그림 높이의 CHAR_CHIN쯤에 있다(npcPortrait.ts: 720×1300, 예전 그림은 400×1040).
  * 가로로 긴 화면(PC 1280×800)은 화면 높이의 CHAR_H_PART에 맞춰 머리부터 허벅지까지 서고(아래는 대사 창 뒤), 세로로 긴 화면(휴대폰 375×812)은
@@ -277,6 +290,13 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   let typeTimer = 0;
   let mineTimer = 0;
   let shownAt = 0;
+  let brisk = false;
+  /** 저절로 넘어가기를 세는 타이머(next의 flow) */
+  let flowTimer = 0;
+  const stopFlow = () => {
+    window.clearInterval(flowTimer);
+    flowTimer = 0;
+  };
   const waiters: (() => void)[] = [];
   /** 다 나온 말에서 한 번 더 누르기를 기다리는 것(next) */
   const nexters: (() => void)[] = [];
@@ -303,7 +323,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
           mineTimer = 0;
           nextPage();
         },
-        Math.max(0, shownAt + MINE_MS - performance.now()),
+        Math.max(0, shownAt + (brisk ? BRISK_MINE_MS : MINE_MS) - performance.now()),
       );
     }
     settle();
@@ -318,7 +338,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     panel.classList.remove('vn-more');
     typeTimer = window.setInterval(() => {
       const full = page?.entry.text.length ?? 0;
-      typed = Math.min(full, typed + 1);
+      typed = Math.min(full, typed + (brisk ? BRISK_STEP : TYPE_STEP));
       paintText();
       // 대사 칸보다 긴 말은 나오는 글자를 따라 내려간다
       const over = text.scrollHeight - text.clientHeight;
@@ -331,6 +351,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   };
   const showPage = (next: VnPage, instant = false) => {
     stopTyping();
+    stopFlow();
     window.clearTimeout(mineTimer);
     mineTimer = 0;
     page = next;
@@ -357,6 +378,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
       typedOut();
     } else if (queue.length && !mineTimer) nextPage();
     else if (nexters.length && !mineTimer) {
+      stopFlow();
       for (const wake of nexters.splice(0)) wake();
       settle();
     }
@@ -578,6 +600,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
   home();
 
   let floating: HTMLElement | null = null;
+  let skipButton: HTMLButtonElement | null = null;
   return {
     panel,
     head,
@@ -592,6 +615,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     extend,
     clear: () => {
       stopTyping();
+      stopFlow();
       window.clearTimeout(mineTimer);
       mineTimer = 0;
       queue.length = 0;
@@ -602,11 +626,43 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     },
     read: () => new Promise<void>((done) => (idle() ? done() : waiters.push(done))),
     skipToLast,
-    next: () =>
+    next: (flow) =>
       new Promise<void>((done) => {
         nexters.push(done);
         settle();
+        if (flow === undefined) return;
+        stopFlow();
+        let left = flow;
+        flowTimer = window.setInterval(() => {
+          if (logBox || document.hidden) return;
+          left -= FLOW_STEP_MS;
+          if (left <= 0) advance();
+        }, FLOW_STEP_MS);
       }),
+    setBrisk: (on) => {
+      brisk = on;
+    },
+    setSkip: (skip) => {
+      if (!skip) {
+        stopFlow();
+        nexters.length = 0;
+        settle();
+        skipButton?.remove();
+        skipButton = null;
+        return;
+      }
+      skipButton ??= camp?.skipButton ?? null;
+      if (!skipButton && tools) {
+        skipButton = element('vn-log-open vn-skip', tools, 'button') as HTMLButtonElement;
+        skipButton.type = 'button';
+        skipButton.textContent = '건너뛰기';
+        tools.prepend(skipButton);
+      }
+      skipButton?.addEventListener('click', () => {
+        skip();
+        text.focus({ preventScroll: true });
+      });
+    },
     setMood: (next) => {
       mood = next;
       paintMood();
@@ -643,6 +699,7 @@ export function createVnScreen(root: HTMLElement, box: HTMLElement, options: VnS
     focus: () => text.focus({ preventScroll: true }),
     destroy: () => {
       stopTyping();
+      stopFlow();
       window.clearTimeout(mineTimer);
       if (covered) options.cover?.(false);
     },

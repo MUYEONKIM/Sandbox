@@ -53,11 +53,16 @@ const TURN_MIN = 1;
 /** 물 위 탈것의 깊이: 그 칸에 선 것보다 조금 앞, 다리 칸에서는 다리 상판 조각(hillLayer.ts COVER_DEPTH -8)보다 뒤 */
 const AFLOAT_DEPTH = 1;
 const UNDER_DEPTH = -8.5;
+/** 외륜: 한 칸 가는 동안 넘기는 장 수(한 바퀴는 64장이라 여덟 칸에 한 바퀴) */
+const PADDLE_STEPS = 8;
 
 export class RideView {
   readonly car: Phaser.GameObjects.Image;
   /** 탄 사람 위에 덧그리는 앞 테두리(없으면 null) */
   private readonly rim: Phaser.GameObjects.Image | null;
+  /** 배 옆에서 도는 바퀴(HillRide.paddle) */
+  private readonly paddle: Phaser.GameObjects.Image | null;
+  private turn = -1;
   /** 지금 그림: 뒷모습인지, 뒤집었는지. 화면에서 가는 쪽이 바뀔 때만 바꾼다. */
   private back = false;
   private flip = false;
@@ -86,19 +91,21 @@ export class RideView {
     }
     this.car = host.image(ride.car).setOrigin(0.5, 1);
     this.rim = ride.seat && ride.rim ? host.image(ride.rim).setOrigin(0.5, 1) : null;
+    this.paddle = ride.paddle ? host.image(`${ride.paddle.front}0` as SpriteName) : null;
     if (ride.spin) host.hold(ride, n, true);
     if (!ride.seat) for (const rider of riders) rider.hide(true);
   }
 
   /** 탈것 그림들(화면을 돌리는 동안 함께 옮길 것) */
   get parts() {
-    return this.rim ? [this.car, this.rim] : [this.car];
+    return [this.car, ...(this.rim ? [this.rim] : []), ...(this.paddle ? [this.paddle] : [])];
   }
 
   /** 그림을 치우고 탄 사람들을 다시 세운다. */
   destroy() {
     this.car.destroy();
     this.rim?.destroy();
+    this.paddle?.destroy();
     if (this.ride.spin) this.host.hold(this.ride, this.n, false);
     for (const rider of this.riders) {
       if (this.ride.seat || this.sitting) rider.seat(null);
@@ -132,6 +139,23 @@ export class RideView {
       const k = side && this.riders.length > 1 ? (i ? 1 : -1) : 0;
       rider.seat({ x: s.x + k * (side?.[0] ?? 0), y: s.y + k * (side?.[1] ?? 0), back, flip: s.flip, depth: s.depth + (k * (side?.[1] ?? 0) > 0 ? 0.001 : 0) });
     });
+  }
+
+  /** 바퀴를 배의 축에 맞추고, 간 길이만큼 돌린다. */
+  private row(gone: number, depth: number) {
+    const { paddle, car } = this;
+    const spec = this.ride.paddle;
+    if (!paddle || !spec) return;
+    const step = Math.floor(gone * PADDLE_STEPS) % 8;
+    const look = this.back ? step : 7 - step;
+    const key = look + (this.back ? 8 : 0);
+    if (key !== this.turn) {
+      this.turn = key;
+      paddle.setTexture(this.host.texture(`${this.back ? spec.back : spec.front}${look}` as SpriteName));
+    }
+    const [ax, ay] = this.back ? spec.backAt : spec.at;
+    const dx = ax - car.width / 2;
+    paddle.setFlipX(this.flip).setPosition(car.x + (this.flip ? -dx : dx), car.y - car.height + ay).setDepth(depth + 0.03);
   }
 
   /** t(0~1)의 자리와 깊이에 그린다. */
@@ -178,6 +202,7 @@ export class RideView {
     const rough = host.lift(cx, cy) + up;
     if (!host.seen(world.x, world.y - rough)) {
       car.setPosition(Math.round(world.x), Math.round(world.y - rough));
+      this.paddle?.setPosition(car.x, car.y);
       rim?.setPosition(car.x, car.y);
       this.sit(car.x, car.y, car.depth);
       return;
@@ -215,5 +240,6 @@ export class RideView {
     car.setPosition(Math.round(world.x), Math.round(world.y - lift - up)).setDepth(depth);
     this.sit(car.x, car.y, depth);
     rim?.setPosition(car.x, car.y).setDepth(depth + 0.02);
+    this.row(at, depth);
   }
 }

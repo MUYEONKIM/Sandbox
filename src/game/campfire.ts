@@ -18,9 +18,8 @@ import { HOMEVILLA } from './hills/homevilla';
 import { CITYARTS } from './hills/cityarts';
 import { ARTSWAY } from './hills/artsway';
 import { ARTS_ROOMS } from './rooms/arts';
+import type { HillMap } from './hillMaps';
 import { CITYRIVER } from './hills/cityriver';
-import { RIVERDOCK } from './hills/riverdock';
-import { RIVERBRIDGE } from './hills/riverbridge';
 import { CITYMARKET } from './hills/citymarket';
 import { MARKETYARD } from './hills/marketyard';
 import { BIG_TOWN_ROOMS } from './rooms/down';
@@ -102,6 +101,8 @@ export const SPARKS: FlameArt = { sprite: 'camp/sparks', w: 80, h: 80, ax: 40, a
 
 /** 불이 서는 땅 점(칸 좌표)과 그 점에서 그림 기준점까지 올림(px). 캠프파이어 맵 불티는 같은 땅 점에서 embersLift 위 */
 export const VILLAGE_FIRE = { gx: 28, gy: 23, lift: 3, art: FLAME2 };
+/** 강변 야영장의 모닥불(가운데 땅 점) */
+export const RIVER_FIRE = [75, 12] as const;
 export const CAMP_FIRE = { gx: 23.5, gy: 23.5, lift: 3, art: BLAZE, embers: EMBERS, embersLift: 8 };
 
 // ───────── 소품 자리에 앉기(통나무·캠핑 의자) ─────────
@@ -200,6 +201,28 @@ function townBenches(props: readonly { sprite: string; x: number; y: number }[])
   );
 }
 
+/** 강변: 네 방향 벤치, 모닥불 둘레 통나무(한 칸에 한 사람, 불을 본다), 돗자리 */
+function riverSitting(map: HillMap): PropSeat[] {
+  const props = map.props ?? [];
+  const facing = { 'city/dt-bench': 'SW', 'city/dt-seat': 'NE', 'city/dt-bench-x': 'SE', 'city/dt-seat-x': 'NW' } as const;
+  const fire = props.find(({ sprite }) => sprite === 'campfire/pit2') ?? { x: 0, y: 0 };
+  return [
+    ...props.flatMap(({ sprite, x, y, w, d }) => {
+      const bench = facing[sprite as keyof typeof facing];
+      if (bench) return seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 11, bench]]).map((seat) => ({ ...seat, turns: true, over: [{ x, y }] }));
+      if (!sprite.startsWith('city/rg-log')) return [];
+      const log = w > d ? (y < fire.y ? 'SW' : 'NE') : x < fire.x ? 'SE' : 'NW';
+      const cells = Array.from({ length: Math.max(w, d) }, (_, i) => (w > d ? { x: x + i, y } : { x, y: y + i }));
+      return cells.flatMap((c) => seatsOf(c.x, c.y, 1, 1, [[0, 0, 0, 0, 7, log]]).map((seat) => ({ ...seat, turns: true, over: cells })));
+    }),
+    // 정자 마루: 난간을 등지고 안쪽을 보며 앉는 네 자리
+    ...props.filter(({ sprite }) => sprite === 'city/rg-gazebo-base').flatMap(({ x, y }) =>
+      ([[1, 0, 'SW'], [2, 0, 'SW'], [0, 1, 'SE'], [0, 2, 'SE']] as const).flatMap(([i, j, face]) =>
+        seatsOf(x + i, y + j, 1, 1, [[0, 0, 0, 0, 5, face]]).map((seat) => ({ ...seat, turns: true, over: [{ x: x + i, y: y + j }] })))),
+    ...map.trees.filter(({ sprite }) => sprite === 'city/pk-mat').flatMap(({ x, y }) => seatsOf(x, y, 1, 1, [[0, 0, 0, 0, 1, 'SW']]).map((seat) => ({ ...seat, turns: true, over: [{ x, y }] }))),
+  ];
+}
+
 export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   ...schoolSeats(),
   // 연못가의 소풍 자리
@@ -228,18 +251,19 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   // 빌라 로비와 2층 복도의 소파·의자·벤치(2026-12-25, villaRooms.ts)
   villa1: furnitureSeats(villaFurniture('villa1'), [15, 15, 24, 24], [{ x: 21, y: 24 }, { x: 22, y: 24 }]),
   villa2: furnitureSeats(villaFurniture('villa2'), [3, 20, 35, 23]),
-  // 강변(2026-12-25): 세 맵의 나무 벤치, 매표소와 카페의 의자
-  cityriver: benchSeats(CITYRIVER.pieces ?? []),
-  riverdock: benchSeats(RIVERDOCK.pieces ?? []),
-  riverbridge: benchSeats(RIVERBRIDGE.pieces ?? []),
   // 큰 번화가의 새 방 넷(2026-12-30): 가구 이름에서 뽑고, 옥상은 거리와 같은 벤치 둘을 더한다
   ...Object.fromEntries(Object.entries(BIG_TOWN_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
   down_roof: townBenches(BIG_TOWN_ROOMS.down_roof.props.map(([sprite, x, y]) => ({ sprite, x: x + 15, y: y + 15 }))),
+  // 강변(2026-12-30): 물가와 다리 위의 벤치, 야영장의 통나무, 잔디밭의 돗자리
+  cityriver: riverSitting(CITYRIVER),
   // 번화가의 벤치 두 가지: dt-bench는 +y를, dt-seat는 −y(무대)를 본다. 한 칸에 한 사람
   citydown: townBenches(CITYDOWN.props ?? []),
   fairgate: benchSeats(FAIRGATE.pieces ?? []),
   river_ticket: riverSeats('river_ticket'),
   river_cafe: riverSeats('river_cafe'),
+  river_boathouse: riverSeats('river_boathouse'),
+  river_mill: riverSeats('river_mill'),
+  river_light: riverSeats('river_light'),
   // 골목길과 빌라촌의 벤치, 그 건물 안의 의자·소파·긴 의자(2026-12-25, rooms/lanes.ts): 가구 이름에서 뽑는다(roomSeats.ts)
   homealley: benchSeats(HOMEALLEY.pieces ?? []),
   homevilla: benchSeats(HOMEVILLA.pieces ?? []),
