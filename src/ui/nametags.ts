@@ -126,6 +126,7 @@ interface Tag {
   x: number;
   y: number;
   at: string;
+  rise?: number;
   /** 멀어서 이름을 숨김 */
   far: boolean;
   /** 가까울수록 앞(z-index) */
@@ -207,6 +208,7 @@ export class NameTags {
   range(me: string, zoom: number, pointer: { x: number; y: number } | null, sides: readonly SideName[] = []) {
     const mine = this.tags.get(me);
     if (!mine) return;
+    const own = nameSize(mine);
     const near: { tag: Tag; rank: number }[] = [];
     for (const [id, tag] of this.tags) {
       if (tag.gone) {
@@ -246,12 +248,22 @@ export class NameTags {
     const taken: { x0: number; x1: number; y0: number; y1: number }[] = [];
     const covered = (b: { x0: number; x1: number; y0: number; y1: number }) => taken.some((o) => o.x0 < b.x1 + NAME_GAP && b.x0 < o.x1 + NAME_GAP && o.y0 < b.y1 + NAME_GAP && b.y0 < o.y1 + NAME_GAP);
     for (const { tag, rank } of near) {
-      const { w, h } = nameSize(tag);
+      const { w, h } = tag === mine ? own : nameSize(tag);
       if (!w) {
         this.setFar(tag, false);
         continue;
       }
-      const top = tag.hung ? tag.y : tag.y - h;
+      let top = tag.hung ? tag.y : tag.y - h;
+      if (tag.kind === 'portal') {
+        // 도착 칸에서 고리의 이름이 내 머리나 이름표를 덮지 않게 한다.
+        const nearHead = Math.abs(tag.x - mine.x) < (w + own.w) / 2 + NAME_GAP && top < mine.y + 38 * zoom;
+        const rise = nearHead ? Math.max(0, tag.y - mine.y + own.h + NAME_GAP + 2) : 0;
+        if (rise !== (tag.rise ?? 0)) {
+          tag.rise = rise;
+          this.move(tag);
+        }
+        top -= rise;
+      }
       const box = { x0: tag.x - w / 2, x1: tag.x + w / 2, y0: top, y1: top + h };
       const hit = rank > -1 && covered(box);
       this.setFar(tag, hit);
@@ -450,14 +462,19 @@ export class NameTags {
 
   private move(tag: Tag) {
     const clamp = tag.gone && !tag.bubble.hidden;
-    const at = `${tag.x},${tag.y}${clamp ? 'b' : ''}`;
+    const y = tag.y - (tag.rise ?? 0);
+    const at = `${tag.x},${y}${clamp ? 'b' : ''}`;
     if (at === tag.at) return;
     tag.at = at;
     // 동료의 말풍선만 화면 안으로 당긴다. 폭은 CSS에서 정해 배치를 읽지 않는다.
     tag.root.style.left = clamp
       ? `clamp(var(--bubble-edge, 0px), ${tag.x}px, 100% - var(--bubble-edge, 0px))`
       : `${tag.x}px`;
-    tag.root.style.top = `${tag.y}px`;
+    tag.root.style.top = `${y}px`;
+  }
+
+  rise(id: string) {
+    return this.tags.get(id)?.rise ?? 0;
   }
 
   /** 머리 위 말풍선. ms가 지나면 숨는다(NPC 말은 npcs.ts npcBubbleMs). */

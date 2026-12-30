@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { OrchardFruit } from '../art/orchardTrees';
+import { tileCenter, viewTurn } from '../iso';
 import { goodsLabel } from '../net/goods';
 import { nightLay, nightSee, type Seen } from '../net/night';
 import { orchardDo, orchardGrove, type Args, type Grove, type Tree, type Verb } from '../net/orchard';
@@ -65,6 +66,8 @@ export class Orchard {
   private readonly view: OrchardView;
   private readonly night: NightYard;
   private readonly marks: TodoMarks;
+  private markList?: TodoMark[];
+  private markPosition?: { tile: Tile; turn: number; zoom: number };
   private readonly panel = new YardPanel();
   private state?: Grove;
   private store?: YardShop;
@@ -87,7 +90,7 @@ export class Orchard {
   private nightSeen = 0;
   private sold: { item: string; count: number }[] = [];
 
-  constructor(private readonly scene: Phaser.Scene, world: World, private readonly tags: NameTags, private readonly session: GameSession, private readonly economy: Economy,
+  constructor(private readonly scene: Phaser.Scene, private readonly world: World, private readonly tags: NameTags, private readonly session: GameSession, private readonly economy: Economy,
     private readonly toast: (line: string) => void, private readonly firstDay: () => Promise<{ finished: boolean; shown: boolean }>,
     /** 넷째와 다섯째 걸음의 큰 그림과 글. 닫으면 풀린다 */
     private readonly story: (seen: Seen) => Promise<void>,
@@ -543,7 +546,31 @@ export class Orchard {
         pointed = false;
       }
     }
-    this.marks.set(marks);
+    this.markPosition = undefined;
+    this.markList = marks.some((mark) => mark.id.startsWith('spot')) ? marks : undefined;
+    if (!this.markList) this.marks.set(marks);
+  }
+
+  /** 나무 표시가 내 이름표에 닿으면 그 위로 올린다. 누르는 자리도 함께 옮긴다. */
+  private placeMarks() {
+    if (!this.markList) return;
+    const zoom = this.scene.cameras.main.zoom;
+    const turn = viewTurn();
+    const last = this.markPosition;
+    if (last?.tile === this.me && last.turn === turn && last.zoom === zoom) return;
+    this.markPosition = { tile: this.me, turn, zoom };
+    const { x, y } = this.me;
+    const me = tileCenter(x, y);
+    const bottom = me.y - this.world.groundLift(x, y) - 40;
+    const { w, h } = this.tags.size(this.session.profile.id);
+    const top = bottom - (h + 4) / zoom;
+    this.marks.set(this.markList.map((mark) => {
+      if (!mark.id.startsWith('spot')) return mark;
+      const p = tileCenter(mark.x, mark.y);
+      const foot = p.y - mark.lift;
+      if (Math.abs(p.x - me.x) > 14 + w / (2 * zoom) || foot <= top - 2 || foot - (mark.guide ? 54 : 28) > bottom) return mark;
+      return { ...mark, lift: Math.ceil(p.y - top + 2) };
+    }));
   }
 
   private treeLine(t: Tree) {
@@ -716,6 +743,7 @@ export class Orchard {
       this.sow();
       this.show();
     }
+    this.placeMarks();
     const { reach } = this;
     if (reach) {
       const there = gap(this.me, reach.tile) <= 1;

@@ -25,9 +25,11 @@ const TUNES: readonly (readonly [BgmKey, string])[] = [
 ];
 
 let playing: BgmKey | null = null;
+let picker: ReturnType<typeof openPickList> | undefined;
 
 export function openGramophone() {
-  openPickList(
+  picker?.close();
+  picker = openPickList(
     document.getElementById('hud')!,
     '축음기',
     TUNES.map(([key, label]) => ({ label, here: key === (playing ?? 'indoor') })),
@@ -36,10 +38,11 @@ export function openGramophone() {
       playing = key === 'indoor' ? null : key;
       sound.overlay(playing, 1.2);
     },
-  );
+  ).whenClosed(() => { picker = undefined; });
 }
 
 export function stopGramophone() {
+  picker?.close();
   if (!playing) return;
   playing = null;
   sound.overlay(null);

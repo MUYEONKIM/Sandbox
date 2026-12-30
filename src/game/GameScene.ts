@@ -934,8 +934,6 @@ const TURN_BUDGET_MS = 24;
 /** 높낮이가 있는 맵에 처음 들어갈 때 그 바닥을 한 프레임에 굽는 시간: 화면이 어두워지는 동안과 다 어두워진 뒤 */
 const AHEAD_BUDGET_MS = 12;
 const DARK_BUDGET_MS = 40;
-/** 느린 기기에서 다 어두워진 뒤: 화면이 바뀌지 않는 동안이라 프레임을 길게 써서 그리는 품을 줄인다(2026-12-27, 작은 맵이 1.5초 안에 열리게) */
-const DARK_SLOW_BUDGET_MS = 140;
 /** 들어갈 준비가 다 된 뒤 맵 바깥 땅 그림을 어두운 화면에서 더 기다리는 시간. 넘으면 맵부터 보여 주고 이어서 굽는다(PC는 이 안에 끝나고 느린 휴대폰은 넘는다). */
 const OUTLAND_WAIT_MS = 600;
 const CAMERA_PAD_X = 80;
@@ -1485,6 +1483,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       walk: tile => { this.workGoal = null; this.walkTo(tile); },
       face: tile => this.me.face(Math.sign(tile.x - this.me.tile.x), Math.sign(tile.y - this.me.tile.y)),
       nap: tile => this.sitOn(tile, 'lie'),
+      lying: () => this.seated?.kind === 'lie',
       say: line => this.tags.say(mateTag(this.session.profile.id), line, npcBubbleMs(line)),
       tell: this.tellMe,
       mate: () => this.myMate.note?.id,
@@ -2287,6 +2286,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     void favorBook.load();
     void this.aiTalk.refresh();
     this.showMap(this.mapId);
+    if (this.mapId === DEFAULT_MAP || isHillMap(this.mapId)) void this.enterSigns(this.mapId);
     void this.helloFirst();
     this.market.onChange(() => this.paintTickers());
     // 모험 맵: 보스를 처음 잡아 다음 지역이 열리면 포탈을 세우고, 스텟이 바뀌면 입구 맵 포탈 이름표 색을 다시 칠한다.
@@ -3644,7 +3644,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.barnGap.enter(id);
     if (id === 'plains') this.viewRelayout.push(() => this.barnGap.relayout());
     if (isLandmarkRoom(id)) void this.enterEvents(id);
-    else if (id === DEFAULT_MAP || isHillMap(id)) void this.enterSigns(id);
     this.plays.enter(id);
     if (id === 'cityriver') this.riverPlay.enter(this.session.profile.id);
     if (VIEW3D_ON) {
@@ -8144,6 +8143,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!onFoot) this.keys.releaseDirections();
       this.drawRange();
       const changed = this.session.changeMap(to, tile.x, tile.y);
+      // 서버는 저장한 지도에서 표시를 찾는다. 기다리는 동안 화면 전환은 그대로 진행한다.
+      if (to === DEFAULT_MAP || isHillMap(to)) {
+        const world = this.world;
+        void changed.then(() => {
+          if (this.world === world) void this.enterSigns(to);
+        }, () => undefined);
+      }
       if (quests.book) void changed.then(() => quests.changed('visit'));
       if (to === 'plains' || leaving) {
         const world = this.world;
@@ -8165,7 +8171,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
     // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts)도 같은 길이다.
-    if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
+    if (BIG_FLOORS.has(to) || to === 'tower1') {
+      // 큰 층은 다 그리기 전에 들어가면 남은 바닥을 한 프레임에 다시 그리게 된다.
+      const r = savedTurn(to);
+      const key = interiorKey(to, r);
+      if (!this.textures.exists(key)) {
+        this.floorBaker.drop(key);
+        const ahead = { key, r, to, arrive: null, art: false, warm: [], snow: [], waitFrom: 0 };
+        this.ahead = ahead;
+        const bake = () => {
+          if (this.ahead !== ahead) return;
+          this.floorBaker.want(to, r, mapSize(to), true);
+          ahead.art = true;
+        };
+        if (roomReady) void roomReady.then(bake);
+        else bake();
+      }
+    } else if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
       const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
       // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
       if (roomReady && roomArt.some((name) => WALL_ART.has(name))) void roomReady.then(bake);
@@ -8270,7 +8292,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!ahead) {
       if (this.me?.moving) this.bakeRestFrom = performance.now();
       // 시작마을 바닥이 올라올 때까지는 화면을 숨겨 두므로 다른 준비보다 먼저 한 번에 많이 굽는다.
-      if (this.mapId === DEFAULT_MAP && this.ground.texture.key === '__DEFAULT') return this.floorBaker.step(DARK_SLOW_BUDGET_MS, false);
+      if (this.mapId === DEFAULT_MAP && this.ground.texture.key === '__DEFAULT') return this.floorBaker.step(DARK_BUDGET_MS, false);
       // 돌리기를 누르고 기다리는 동안: 느린 기기는 한 번에 더 많이 구워 기다리는 시간을 줄인다.
       if (this.turnPending) return this.floorBaker.step(this.floorBaker.slow ? DARK_BUDGET_MS * 2 : TURN_BUDGET_MS);
       // 바깥 땅이 아직 안개색 바탕뿐이면 조금 더 많이 굽는다. 돌릴 때만 쓰는 그림 준비는 그 뒤 서 있을 때 한다(2026-12-26: 휴대폰에서 주택가에 접속하면
@@ -8301,8 +8323,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const waited = ahead.arrive !== null && performance.now() - ahead.waitFrom >= OUTLAND_WAIT_MS;
     // 맵을 펼치는 프레임에는 굽지 않는다(둘이 겹치면 한 프레임이 40ms쯤 더 길어짐).
     if (!floorReady || !(this.outland.ready(ahead.to, ahead.r) || waited)) {
-      // 큰 맵의 바닥은 느린 기기에서도 긴 한 묶음(140ms)으로 굽지 않는다.
-      const dark = WIDE_MAPS.has(ahead.to) ? 18 : this.floorBaker.slow ? DARK_SLOW_BUDGET_MS : DARK_BUDGET_MS;
+      const dark = WIDE_MAPS.has(ahead.to) ? 18 : DARK_BUDGET_MS;
       return this.floorBaker.step(ahead.arrive ? dark : AHEAD_BUDGET_MS);
     }
     this.ahead = null;
@@ -11258,7 +11279,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const dx = Math.abs(wx - image.x);
       if (dx < 24 && wy > image.y - 22 && wy < image.y + 13) return true;
       const { w, h } = this.tags.size(tag);
-      const up = image.y - EXIT_TAG_HEIGHT - wy;
+      const up = image.y - EXIT_TAG_HEIGHT - this.tags.rise(tag) / zoom - wy;
       return dx < w / 2 / zoom + 4 && up > -8 && up < h / zoom + 6;
     })?.exit;
   }
