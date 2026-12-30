@@ -139,7 +139,7 @@ export type RoomWall = 'right' | 'left' | 'frontRight' | 'frontLeft';
  * - beam 굵은 나무 기둥과 버팀목 · pane 네모난 헛간 창(수 = 폭 칸, 창턱에 볕) · tack 벽에 건 밧줄과 굴레, 말굽
  * - dart 다트판(주점, 2026-12-25) · dial 안에서 본 시계탑의 큰 시계판
  */
-export type RoomDecor = readonly [wall: RoomWall, kind: 'dial' | 'dragon' | 'breach' | 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'beam' | 'pane' | 'tack' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
+export type RoomDecor = readonly [wall: RoomWall, kind: 'schoolFrame' | 'dial' | 'dragon' | 'breach' | 'pillar' | 'window' | 'view' | 'arch' | 'frame' | 'clock' | 'lamp' | 'banner' | 'wheel' | 'map' | 'menu' | 'shelf' | 'paint' | 'oars' | 'ring' | 'flags' | 'fish' | 'sash' | 'door' | 'shoji' | 'post' | 'neon' | 'drape' | 'chalk' | 'cork' | 'hoop' | 'bars' | 'curtain' | 'beam' | 'pane' | 'tack' | 'dart' | 'canvas' | 'screen' | 'tallwin', at: number, n?: number];
 
 export const ROOM_LOOKS = {
   // 축사(2026-12-29, rooms/barn.ts): 다져진 흙에 짚이 흩어진 바닥, 꿀빛 세로 널 벽과 막돌 밑단, 굵은 들보
@@ -535,6 +535,7 @@ const VIEW_FRAME = 0x6a5236;
 
 /** roomWall이 벽에 옮겨 그리는 그림들. 다 읽기 전에 벽을 구우면 오류가 나므로 방에 들어갈 때 이 그림부터 기다린다(GameScene.travel). */
 export const WALL_ART: ReadonlySet<string> = new Set([
+  'city/sg-gallery',
   'city/bf-view', 'city/dt-r-view', 'city/dt-r-view-night', 'city/lm-breach', 'city/lm-dragon', 'city/lm-hull', 'city/lm-islands', 'city/lm-views',
 ]);
 
@@ -714,6 +715,25 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
   const dark = night;
   const stone = [shade(look.trim, 0.9), look.trim, shade(look.trim, 0.72)];
   const foot = look.panel === undefined ? 6 : 28;
+  if (kind === 'schoolFrame') {
+    // 3×3. 마지막 줄은 창 너머의 트랙과 연못, 시계탑이다.
+    const { data, width } = spritePixels('city/sg-gallery');
+    const x = n % 3 * 48;
+    const y = Math.floor(n / 3) * 32;
+    const window = n >= 6;
+    const v0 = window ? 26 : 34;
+    return {
+      u0: c, u1: c + 48, v0, v1: v0 + 32,
+      color: (u, v) => {
+        const i = u - c;
+        const j = v - v0;
+        if (window && (i === 15 || i === 31 || j === 22)) return 0xf1e5ce;
+        const k = ((y + 31 - j) * width + x + i) * 4;
+        const color = (data[k] << 16) | (data[k + 1] << 8) | data[k + 2];
+        return window && dark ? shade(color, 0.46) : color;
+      },
+    };
+  }
   if (kind === 'dragon') {
     const {width, height: h, data} = spritePixels('city/lm-dragon');
     // 밝은 얼음 틈 양쪽으로 같은 그림자가 이어지면 얇은 푸른 막만 남긴다.

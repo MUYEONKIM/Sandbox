@@ -1,3 +1,4 @@
+import { SNOW } from './season';
 import { ensureSprites } from '../art/sprites';
 import { SchoolLife, hasVisitors } from './schoolLife';
 import type Phaser from 'phaser';
@@ -17,11 +18,12 @@ import type { PlaySpot } from './plays';
 /**
  * 학교에서 해 보는 것(2026-12-30): 종, 방송, 칠판, 물약, 뼈대, 농구, 수영, 급식, 침대, 무대, 별 비추는 기계, 하늘 보기.
  * 자리는 PlaySpot(plays.ts)이라 느낌표와 큰 단추가 다른 놀이와 같다. 학교 맵에 처음 들어올 때 이 파일을 받는다.
- * 움직이는 것은 누른 뒤 잠깐뿐이다: 끝나면 매 프레임 하는 일이 없다.
+ * 행인은 schoolLife.ts에서, 놀이의 움직임은 누른 뒤 잠깐만 처리한다.
  */
 export interface SchoolHost {
   scene: Phaser.Scene;
   me(): Avatar;
+  snowman(stage: number): void;
   guestAtlas(): string;
   lunch(food: string): void;
   lift(x: number, y: number): number;
@@ -92,6 +94,9 @@ export class SchoolPlays {
   private swimming = false;
   private timers: Phaser.Time.TimerEvent[] = [];
 
+  private crest?: Phaser.GameObjects.Image;
+  private snow?: Phaser.GameObjects.Image;
+  private snowStage = 0;
   private readonly life: SchoolLife;
 
   constructor(private readonly host: SchoolHost) {
@@ -126,6 +131,8 @@ export class SchoolPlays {
 
   leave() {
     this.life.leave();
+    this.snow = this.crest = undefined;
+    this.snowStage = 0;
     this.stopNow?.();
     this.stopNow = null;
     this.endShot();
@@ -143,7 +150,10 @@ export class SchoolPlays {
   relayout() {
     this.life.relayout();
     for (const w of this.walls) w.draw();
-    if (this.map === 'schoolyard') this.perch();
+    if (this.map === 'schoolyard') {
+      this.perch();
+      this.forecourt();
+    }
     if (this.map === 'school_roof') this.hangFlags();
   }
 
@@ -168,9 +178,38 @@ export class SchoolPlays {
         return [
           { id: 'school-bell', kind: 'nook', name: '', tried: true, hint: '종 치기', cells: cells(YARD_BELL[0], YARD_BELL[1], 2, 2), stand: [YARD_BELL[0] + 1, YARD_BELL[1] + 2], run: () => this.ring(...YARD_BELL) },
           hoop(54, 1), hoop(68, -1),
+          ...(SNOW ? [{
+            id: 'school-snow', kind: 'nook', name: '', tried: true, hint: '눈 굴리기',
+            cells: [[39, 46]], stand: [39, 47], up: 42,
+            run: () => {
+              const stage = this.snowStage % 3 + 1;
+              this.snowman(stage);
+              this.host.snowman(stage);
+            },
+          } satisfies PlaySpot] : []),
         ];
       }
-      case 'school_hall': return [bell(28, 9, [28, 8])];
+      case 'school_hall': return [
+        room('school-fish', cells(9, 8, 2, 1), [9, 7], '먹이 주기', () => this.bubbles(9.5, 8)),
+        bell(28, 9, [28, 8]),
+        room('school-cups', cells(39, 0, 3, 1), [40, 1], '축하하기', () => this.celebrate(40, 1)),
+      ];
+      case 'school_f2': return [
+        room('school-fish', cells(16, 10, 2, 1), [16, 9], '먹이 주기', () => this.bubbles(16.5, 10)),
+        room('school-paint', cells(28, 10, 2, 1), [28, 9], '그림 그리기', () => openBoard(this.root(), map, 96, () => undefined)),
+        room('school-music', cells(34, 0, 2, 1), [34, 1], '악기 울리기', () => {
+          this.puffs(ROOM_AT + 34, ROOM_AT, 26);
+          this.notes([[60, 0, 0.45], [64, 0, 0.45], [67, 0, 0.45]]);
+        }),
+      ];
+      case 'school_f3': return [
+        bones(2, 0),
+        room('school-ship', cells(28, 0, 2, 1), [28, 1], '배 띄우기', () => {
+          this.swing(this.host.art(ROOM_AT + 28, ROOM_AT), 4, 8);
+          this.bubbles(28.5, 0);
+        }),
+        sky(41, 1, 2, 2, [41, 3]),
+      ];
       case 'school_roof': return [bell(32, 9, [32, 11]), sky(31, 4, 3, 2, [31, 6])];
       case 'school_radio': return [room('school-air', cells(3, 4, 3, 1), [5, 5], '방송하기', () => this.air())];
       case 'school_class1': return [board([[0, 4], [0, 5], [0, 6], [0, 7]])];
@@ -283,6 +322,40 @@ export class SchoolPlays {
     });
   }
 
+  private forecourt() {
+    if (!this.crest) {
+      this.crest = this.host.scene.add.image(0, 0, this.host.texture('city/sg-crest')).setDepth(0.4).setAlpha(0.82);
+      this.host.keep(this.crest);
+    }
+    const p = gridToWorld(44, 46);
+    this.crest.setPosition(p.x, p.y);
+    if (!SNOW) return;
+    if (!this.snow) {
+      this.snow = this.host.scene.add.image(0, 0, this.host.texture('xmas/snowman')).setOrigin(0.5, 35 / 43);
+      this.host.keep(this.snow);
+    }
+    this.snowman(this.snowStage, false);
+  }
+
+  snowman(stage: number, roll = true) {
+    const image = this.snow;
+    if (!image) return;
+    this.snowStage = stage;
+    const { scene } = this.host;
+    scene.tweens.killTweensOf(image);
+    const p = gridToWorld(39.5, 46.5);
+    const scale = [0.6, 1, 1.4, 1.5][stage];
+    image.setPosition(p.x, p.y + 3).setDepth(depthOf(39, 46) + 2).setScale(scale).setAngle(0);
+    if (stage === 3) image.setCrop();
+    else image.setCrop(0, 22, 32, 15);
+    if (roll) {
+      const start = gridToWorld(39.5, 47.3);
+      image.setPosition(start.x, start.y).setScale(0.7 * scale).setAngle(-25);
+      scene.tweens.add({ targets: image, x: p.x, y: p.y + 3, angle: 0, scaleX: scale, scaleY: scale,
+        duration: 380, ease: 'Sine.Out' });
+    }
+  }
+
   private perch() {
     const { scene } = this.host;
     if (!this.birds.length) {
@@ -313,6 +386,23 @@ export class SchoolPlays {
       put(0);
       if (strips[0].active) strips[0].setData('swing', false);
     } });
+  }
+
+  private celebrate(x: number, y: number) {
+    const p = gridToWorld(ROOM_AT + x + 0.5, ROOM_AT + y + 0.5);
+    this.confetti(p.x, p.y - 32);
+    this.clap();
+  }
+
+  private bubbles(x: number, y: number) {
+    const { scene } = this.host;
+    const p = gridToWorld(ROOM_AT + x + 0.5, ROOM_AT + y + 0.5);
+    for (let i = 0; i < 11; i++) {
+      const bubble = scene.add.circle(p.x + i * 11 % 26 - 13, p.y - 14, 1 + i % 3, 0xa6efff, 0.72)
+        .setStrokeStyle(1, 0xe8ffff).setDepth(depthOf(ROOM_AT + x, ROOM_AT + y) + 25).setAlpha(0);
+      scene.tweens.add({ targets: bubble, y: p.y - 45, alpha: { from: 1, to: 0 }, delay: i * 74,
+        duration: 750, onComplete: () => bubble.destroy() });
+    }
   }
 
   private rattle(x: number, y: number) {

@@ -839,7 +839,7 @@ const DEPTH_DECAL = 0.6;
 /** 시간대 색과 전쟁터 어둠은 모든 월드 그림 위에 덮는다(이름표, 창 같은 화면 UI는 그 위의 HTML이라 덮이지 않는다). */
 const DEPTH_DAYLIGHT = 50_000;
 /** 학교에서 눕거나 흔드는 소품(schoolPlays.ts) */
-const SCHOOL_ART: ReadonlySet<string> = new Set(['city/sg-r-bed', 'city/sc-r-skeleton', 'city/dt-r-bell']);
+const SCHOOL_ART: ReadonlySet<string> = new Set(['city/rv-r-model', 'city/sg-r-bed', 'city/sc-r-skeleton', 'city/dt-r-bell']);
 /** 숲의 그늘(art/shade.ts): 바닥과 바닥에 깐 것 위, 빛 웅덩이와 사람 아래 */
 const DEPTH_SHADE = 0.65;
 /** 사람 앞에 한 번 더 까는 달빛 줄기의 진하기. 빛 안에 선 사람이 살짝 밝아지는 만큼만 둔다. */
@@ -4691,6 +4691,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!this.school) {
       const { SchoolPlays } = await import('./schoolPlays');
       this.school ??= new SchoolPlays({
+        snowman: (stage) => this.session.sendSnowman(stage),
         guestAtlas: () => guestAtlas(this),
         lift: (x, y) => this.world.groundLift(x, y),
         lunch: (food) => {
@@ -4718,7 +4719,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.mapId !== id) return;
     }
     if (id === 'schoolyard') {
-      await ensureSprites(['city/dt-pigeon-stand', 'city/dt-pigeon-fly']);
+      await ensureSprites(['city/dt-pigeon-stand', 'city/dt-pigeon-fly', 'city/sg-crest', ...(SNOW ? ['xmas/snowman' as const] : [])]);
       if (this.mapId !== id) return;
     }
     const school = this.school;
@@ -10491,7 +10492,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.session.sendSnack(food.id);
   }
 
-  /** 다른 사람이 가게에서 음식을 사 먹는다 */
+  onSnowman(stage: number) {
+    if (this.mapId === 'schoolyard') this.school?.snowman(stage);
+  }
+
+  /** 다른 사람이 음식을 먹는다 */
   onSnack(id: string, food: string) {
     this.others.get(id)?.eat(food);
     this.mates.of(id)?.avatar.eat(food);

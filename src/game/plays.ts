@@ -107,6 +107,8 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   down_record: [{ id: 'down-gramophone', kind: 'nook', name: '축음기', hint: '음악 고르기', up: 74, cells: [[25, 23]], stand: [25, 24], run: openGramophone }],
   down_photo: [{ id: 'down-photo', kind: 'photo', name: '사진기', cells: [[17, 20], [17, 17]], stand: [17, 17] }],
   school_music: [{ id: 'school-piano', kind: 'piano', name: '피아노', cells: line(17, 17, 3, 2), stand: [18, 19] }],
+  school_f2: [{ id: 'school-browse', kind: 'book', name: '그림책', cells: [[20, 24], [21, 24]], stand: [20, 23], arg: 1 }],
+  school_f3: [{ id: 'school-science', kind: 'book', name: '새 책', cells: [[48, 24], [49, 24]], stand: [48, 23], arg: 2 }],
   school_lib: [shelf(0, 18, 18), shelf(1, 22, 18), shelf(2, 18, 23), shelf(3, 22, 23)],
   schoolyard: [{ id: 'school-track', kind: 'track', name: '출발선', cells: [[19, 70]], stand: [19, 70] }],
   // 그릇 공방의 물레 셋(2026-12-25, rooms/market.ts): 가운데 것이 먼저라 이름표는 가운데 물레 위에 뜬다.

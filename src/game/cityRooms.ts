@@ -202,6 +202,7 @@ export function roomSprites(id: unknown): SpriteName[] {
   const names = new Set(roomProps(id).map((p) => p.sprite));
   if (isCityRoom(id)) {
     const room = CITY_ROOMS[id];
+    if (room.walls?.some(([, kind]) => kind === 'schoolFrame')) names.add('city/sg-gallery');
     if (room.walls?.some(([, kind]) => kind === 'dragon')) names.add('city/lm-dragon');
     if (room.windowRow !== undefined) names.add('city/lm-views');
     if (room.look === 'cabin') names.add('city/lm-hull');

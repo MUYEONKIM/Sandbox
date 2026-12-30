@@ -412,6 +412,7 @@ export interface SessionEvents {
   onFight(id: string, on: boolean, run: string | null): void;
   /** 같은 맵 사람이 캠프파이어에 장작을 넣었다(2026-11-28). 그 사람 자리에서 던지기와 큰 불꽃을 보인다. */
   onFuel(id: string): void;
+  onSnowman(stage: number): void;
   /** 같은 맵 사람이 가게에서 음식을 사 먹기 시작했다(2026-12-26). 모르는 음식이면 아무것도 그리지 않는다. */
   onSnack(id: string, food: string): void;
   /** 서버가 알려 주는 레벨과 경험치 변화 */
@@ -896,6 +897,11 @@ export class GameSession {
         if (plot) events.onFarmPlot(plot);
       });
     }
+    if (mapId === 'schoolyard') {
+      channel.on('broadcast', { event: 'snowman' }, ({ payload }) => {
+        if (current() && Number.isInteger(payload?.stage) && payload.stage >= 1 && payload.stage <= 3) events.onSnowman(payload.stage);
+      });
+    }
     if (mapId === 'orchard') {
       channel.on('broadcast', { event: 'orchard' }, () => {
         if (current()) events.onOrchard();
@@ -1209,6 +1215,11 @@ export class GameSession {
   sendFuel() {
     if (!this.joined || !this.channel || this.others === 0) return;
     void this.channel.send({ type: 'broadcast', event: 'fuel', payload: { id: this.profile.id } });
+  }
+
+  sendSnowman(stage: number) {
+    if (!this.joined || !this.channel || !this.others) return;
+    void this.channel.send({ type: 'broadcast', event: 'snowman', payload: { stage } });
   }
 
   /** 음식을 먹기 시작했다고 같은 맵 사람에게 한 번 알린다(2026-12-26). 끝나는 때는 보내지 않는다(받는 쪽이 같은 시간 동안 보이고, 움직이면 끝난다). */
