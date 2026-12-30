@@ -79,6 +79,10 @@ export interface SideName {
   hide: (hidden: boolean) => void;
 }
 
+/** 휴대폰의 화면 돌리기 단추(ui/phoneMenu.css .pm-turn)가 누르는 자리: 가운데에서 옆으로, 화면 위에서 아래로(px) */
+const TURN_SIDE = 32;
+const TURN_BOTTOM = 60;
+
 /** 이름끼리 이만큼은 떨어져야 읽힌다(px) */
 const NAME_GAP = 3;
 
@@ -127,6 +131,8 @@ interface Tag {
   y: number;
   at: string;
   rise?: number;
+  /** 화면 위 가운데의 단추에 닿는 동안 이보다 위로 올라가지 않는다(화면 px) */
+  floor?: number;
   /** 멀어서 이름을 숨김 */
   far: boolean;
   /** 가까울수록 앞(z-index) */
@@ -209,6 +215,7 @@ export class NameTags {
     const mine = this.tags.get(me);
     if (!mine) return;
     const own = nameSize(mine);
+    const turnable = this.parent.parentElement?.matches('.phone-menu.can-turn') ?? false;
     const near: { tag: Tag; rank: number }[] = [];
     for (const [id, tag] of this.tags) {
       if (tag.gone) {
@@ -258,11 +265,13 @@ export class NameTags {
         // 도착 칸에서 고리의 이름이 내 머리나 이름표를 덮지 않게 한다.
         const nearHead = Math.abs(tag.x - mine.x) < (w + own.w) / 2 + NAME_GAP && top < mine.y + 38 * zoom;
         const rise = nearHead ? Math.max(0, tag.y - mine.y + own.h + NAME_GAP + 2) : 0;
-        if (rise !== (tag.rise ?? 0)) {
+        const floor = turnable && !rise && Math.abs(tag.x - innerWidth / 2) < w / 2 + TURN_SIDE ? TURN_BOTTOM + h : undefined;
+        if (rise !== (tag.rise ?? 0) || floor !== tag.floor) {
           tag.rise = rise;
+          tag.floor = floor;
           this.move(tag);
         }
-        top -= rise;
+        top -= this.lifted(tag);
       }
       const box = { x0: tag.x - w / 2, x1: tag.x + w / 2, y0: top, y1: top + h };
       const hit = rank > -1 && covered(box);
@@ -462,7 +471,7 @@ export class NameTags {
 
   private move(tag: Tag) {
     const clamp = tag.gone && !tag.bubble.hidden;
-    const y = tag.y - (tag.rise ?? 0);
+    const y = tag.y - this.lifted(tag);
     const at = `${tag.x},${y}${clamp ? 'b' : ''}`;
     if (at === tag.at) return;
     tag.at = at;
@@ -473,8 +482,24 @@ export class NameTags {
     tag.root.style.top = `${y}px`;
   }
 
+  /** 제자리에서 올린 만큼(px). 단추 아래로 내렸으면 음수 */
+  private lifted(tag: Tag) {
+    if (tag.floor !== undefined && tag.y > 0 && tag.y < tag.floor) return tag.y - tag.floor;
+    return tag.rise ?? 0;
+  }
+
   rise(id: string) {
-    return this.tags.get(id)?.rise ?? 0;
+    const tag = this.tags.get(id);
+    return tag ? this.lifted(tag) : 0;
+  }
+
+  /** 화면 점 (x, y)가 지금 보이는 이 이름표 위인지 */
+  hit(id: string, x: number, y: number) {
+    const tag = this.tags.get(id);
+    if (!tag || tag.far || tag.gone) return false;
+    const { w, h } = this.size(id);
+    const bottom = tag.y - this.lifted(tag) + (tag.hung ? h : 0);
+    return w > 0 && Math.abs(x - tag.x) < w / 2 + 6 && y < bottom + 6 && y > bottom - h - 6;
   }
 
   /** 머리 위 말풍선. ms가 지나면 숨는다(NPC 말은 npcs.ts npcBubbleMs). */
