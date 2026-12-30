@@ -320,6 +320,8 @@ async function make(b: Begin, said: boolean, early?: (data: unknown) => void): P
   const started = Date.now();
   let saving: Promise<void> | undefined;
   let rejected = false;
+  /** 선택지를 화면에 보낸 때(ms). 기록에만 남긴다 */
+  let early_ms: number | undefined;
   const progress: Progress = {
     partial: null,
     text(snapshot) {
@@ -328,8 +330,10 @@ async function make(b: Begin, said: boolean, early?: (data: unknown) => void): P
       if (!options) return;
       // 모델은 계속 쓰게 두고, 완료와 실패 모두 이 저장이 끝난 뒤 처리한다.
       saving = rpc<Begin>('ai_talk_early', { turn, options }).then((view) => {
-        if (view.state === 'turn') early(view);
-        else rejected = true;
+        if (view.state === 'turn') {
+          early(view);
+          early_ms = Date.now() - started;
+        } else rejected = true;
       }).catch(() => console.log(JSON.stringify({ fn: 'ai-talk', turn, result: 'early-error' })));
     },
   };
@@ -348,7 +352,7 @@ async function make(b: Begin, said: boolean, early?: (data: unknown) => void): P
   }
   await saving;
   const usage = usageOf(res, started);
-  console.log(JSON.stringify({ fn: 'ai-talk', said, turn, stop: res.stop_reason, ...usage }));
+  console.log(JSON.stringify({ fn: 'ai-talk', said, turn, stop: res.stop_reason, early_ms, ...usage }));
   let out: unknown = null;
   let why: string | null = null;
   if (res.stop_reason === 'refusal') why = `refusal ${res.stop_details?.category ?? 'none'}`;
