@@ -381,7 +381,7 @@ export class Orchard {
           rows: [
             ...shop.kinds.map((k) => ({
               id: k.id, name: `${k.label}나무 묘목`, icon: sapling(k.id), price: k.price, counts: each,
-              line: [`자라는 데 ${k.days}일`, `${k.hours}시간마다 ${k.amount}개`, `하나 ${goldText(k.worth)}`].map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· '),
+              line: [`자라는 데 ${k.grow}시간`, `${k.hours}시간마다 ${k.amount}개`, `하나 ${goldText(k.worth)}`].map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· '),
             })),
             { id: 'soil', name: '거름', icon: GOODS_ROOT + 'soil.webp', price: shop.soil, counts: [10, 40], line: `가방에 ${this.state!.me.soil}개` },
             { id: 'honey', name: '꿀', icon: GOODS_ROOT + 'honey.webp', price: shop.honey },
