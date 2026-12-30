@@ -4,6 +4,7 @@ import { SNOW } from '../game/season';
 import { townTalkBackdropName } from '../game/talkBackdrop';
 import { sceneArt } from '../game/sceneArt';
 import { runBack } from '../play/trip/runBack';
+import { TRIP_ART } from '../play/trip/art';
 import { tripShell } from '../play/trip/shell';
 import storyStyle from '../play/trip/story.css?inline';
 import type { HeartLine, HeartOption, HeartScene, HeartSlot } from '../net/heartScene';
@@ -165,6 +166,9 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   };
 
   let speaker = scene.npc;
+  // 랜드마크의 손님 하트 장면은 한 번 누르면 바로 다음 말로 넘어간다.
+  const quick = scene.seq > 0 && TRIP_ART.guests.includes(scene.npc);
+  box.classList.toggle('hs-guest', quick);
   screen.clear();
   screen.setWaiting(false);
   screen.setMood(null);
@@ -197,7 +201,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       else screen.setMood(now);
     } else duo?.speak(null);
     screen.panel.classList.toggle('hs-aside', aside);
-    screen.put(aside ? '' : (cast[speaker] ?? '???'), text(value), false, 'replace');
+    screen.put(aside ? '' : (cast[speaker] ?? '???'), text(value), false, quick ? 'instant' : 'replace');
     await screen.read();
     if (!o.alive()) return false;
     await screen.next();
@@ -250,7 +254,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       screen.put(o.me, text(picked.글), true);
       screen.focus();
       o.place();
-      await sleep(MINE_MS);
+      await sleep(quick ? 300 : MINE_MS);
       if (!o.alive()) return null;
       for (const reply of picked.답 ?? []) {
         if (reply && shown(reply) && !(await say(reply))) return null;

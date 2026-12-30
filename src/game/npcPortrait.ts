@@ -48,6 +48,7 @@ function moodSheet(id: string) {
 
 /** 그 NPC(서버 id)의 일러스트를 읽는다. 그림이 없는 NPC면 undefined */
 export function npcPortrait(id: string): NpcTalkPortrait | undefined {
+  if (TRIP_ART.guests.includes(id) && !TRIP_ART.undrawn.includes(id)) return tripPortrait(id);
   if (!PORTRAITS.has(id) && !isHillNpc(id) && !sceneArt.has(`npc-talk/${id}`)) return undefined;
   const sheet = `npc-talk/mood/${id}`;
   return portrait(`npc-talk/${id}`, sceneArt.has(sheet) ? sheet : undefined);
@@ -56,6 +57,10 @@ export function npcPortrait(id: string): NpcTalkPortrait | undefined {
 /** 쉼터에서 쓰는 동료 그림과 표정. 마을에만 그림이 있는 사람은 그쪽에서 읽는다. */
 export function storyPortrait(id: string): NpcTalkPortrait | undefined {
   if (TRIP_ART.undrawn.includes(id) || ![TRIP_ART.crew, TRIP_ART.folk, TRIP_ART.guests].some((list) => list.includes(id))) return npcPortrait(id);
+  return tripPortrait(id);
+}
+
+function tripPortrait(id: string) {
   return portrait(`trip/${id}`, `trip/mood-${id}`);
 }
 

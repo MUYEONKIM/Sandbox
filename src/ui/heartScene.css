@@ -1,5 +1,13 @@
 /* 하트 이벤트 장면(ui/heartScene.ts)이 미연시 화면(vnTalk.css) 위에 더하는 것. 움직임은 opacity와 transform만 쓴다. */
 
+/* 랜드마크의 손님 */
+.vn-talk.hs-guest:is(.hs-on, .hs-replay) .vn-text,
+#hud .vn-talk.hs-guest:is(.hs-on, .hs-replay) .vn-choice {
+  font-size: clamp(15px, 2vw, 16px);
+  line-height: 1.8;
+  letter-spacing: .04em;
+}
+
 /* 지문: 이름표를 감추고 글을 한 톤 옅게 기울인다 */
 #hud .vn-talk .vn-panel.hs-aside .vn-name {
   visibility: hidden;
