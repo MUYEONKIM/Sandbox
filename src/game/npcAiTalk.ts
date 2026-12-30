@@ -2,6 +2,20 @@ import type { AiTalk } from '../net/aiTalk';
 import { kstDay, type NpcAffinity } from '../net/npcAffinity';
 import type { NpcTalkAi } from '../ui/npcTalk';
 
+/** 이 날수 안에 이야기한 NPC면 창을 열 때 첫 턴을 미리 부탁한다(제가 정한 것). 만들어 두고 안 쓴 턴은 서버가 그날 안에 다시 준다 */
+const EAGER_DAYS = 14;
+/** 이 기기에서 NPC마다 [대화하기]를 마지막으로 누른 때 */
+const LAST_KEY = 'ai-talk-last';
+
+function lastTalks(): Record<string, number> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}');
+    return saved && typeof saved === 'object' ? (saved as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /**
  * 대화창 AI 대화(2026-12-18, 사용자 "4. NPC와 대화하기에서, 현재 Claude api 를 이용해서 대화할 수 있도록 한다.", PM 전달).
  * 서버에서 꺼져 있으면(ai.talk_on 0) undefined라 대화창은 고정 대사만 보인다.
@@ -25,6 +39,14 @@ export function npcAiTalk(ai: AiTalk, affinity: NpcAffinity, npc: string, snow: 
   };
   return {
     rested: () => ai.rested.get(npc) === today(),
+    eager: () => Date.now() - (lastTalks()[npc] ?? 0) < EAGER_DAYS * 86_400_000,
+    began: () => {
+      try {
+        localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastTalks(), [npc]: Date.now() }));
+      } catch {
+        // 저장하지 못하면 다음에도 누른 뒤에 부탁한다
+      }
+    },
     ask: async (shown, first, alive) => {
       // 처음 만난 날은 npc_talk가 줄을 만든 뒤에 부탁한다
       await affinity.settled(npc);
