@@ -1,16 +1,16 @@
 import { STOP_MOST } from './feel';
 import { TRIP_ART } from './art';
-import { ABYSS, VOLCANO, BONE, CASTLE, CAVE, CLIFF, CLOUD, DRAGON, HELL, MORE, ODDS, ODDS_Y, PRISM, SHEET, SHEET_SIZE, STAR } from './vfxSheet';
+import { ABYSS, VOLCANO, BONE, CASTLE, CAVE, CLIFF, CLOUD, DRAGON, HELL, MORE, ODDS, ODDS_Y, PRISM, SHEET, SHEET_SIZE, STAR, TOOLS, TOOL_SIZE } from './vfxSheet';
 import { src } from './kit';
 
 /**
  * 전투의 효과 층(2026-12-27): 캔버스 하나에 붓으로 그린 조각(fx-sheet.webp, 회색 한 장)을 색을 입혀 겹친다.
- * 그림 한 장, 그리기 호출 한 번이다. 보일 조각이 없으면 캔버스를 감추고 한 프레임도 돌지 않는다.
+ * 셋째 묶음의 물건이 보일 때만 맨 앞에 한 번 더 그린다. 보일 조각이 없으면 캔버스를 감추고 한 프레임도 돌지 않는다.
  * 조각의 자리는 나이만으로 셈하므로(쌓아 가지 않는다) 멈추거나 빨리 감아도 어긋나지 않는다.
  * WebGL이 안 되거나 그림을 못 읽으면 warmVfx가 null을 주고 fight.ts는 전의 붓 효과로 그린다.
  */
-export type Art = keyof typeof SHEET | keyof typeof ODDS | keyof typeof MORE | keyof typeof CLIFF | keyof typeof PRISM | keyof typeof CLOUD | keyof typeof STAR | keyof typeof CAVE | keyof typeof ABYSS | keyof typeof HELL | keyof typeof CASTLE | keyof typeof BONE | keyof typeof DRAGON | keyof typeof VOLCANO;
-const CELLS = { ...SHEET, ...ODDS, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS, ...HELL, ...CASTLE, ...BONE, ...DRAGON, ...VOLCANO };
+export type Art = keyof typeof CELLS;
+const CELLS = { ...SHEET, ...TOOLS, ...ODDS, ...MORE, ...CLIFF, ...PRISM, ...CLOUD, ...STAR, ...CAVE, ...ABYSS, ...HELL, ...CASTLE, ...BONE, ...DRAGON, ...VOLCANO };
 /** 몇몇 적만 쓰는 그림. 한 번에 한 장만 앞의 그림 아래에 붙는다 */
 export type More = 'fx-wood' | 'fx-cliff' | 'fx-prism' | 'fx-cloud' | 'fx-star' | 'fx-cave' | 'fx-abyss' | 'fx-hell' | 'fx-castle' | 'fx-bone' | 'fx-dragon' | 'fx-volcano';
 export const moreOf = (foes: readonly { kind: string }[]): More | undefined => (foes.some((f) => TRIP_ART.wood.includes(f.kind)) ? 'fx-wood' : foes.some((f) => TRIP_ART.cliff.includes(f.kind)) ? 'fx-cliff' : foes.some((f) => TRIP_ART.prism.includes(f.kind)) ? 'fx-prism' : foes.some((f) => TRIP_ART.cloud.includes(f.kind)) ? 'fx-cloud' : foes.some((f) => TRIP_ART.star.includes(f.kind)) ? 'fx-star' : foes.some((f) => TRIP_ART.cave.includes(f.kind)) ? 'fx-cave' : foes.some((f) => TRIP_ART.abyss.includes(f.kind)) ? 'fx-abyss' : foes.some((f) => TRIP_ART.hell.includes(f.kind)) ? 'fx-hell' : foes.some((f) => TRIP_ART.castle.includes(f.kind)) ? 'fx-castle' : foes.some((f) => TRIP_ART.bone.includes(f.kind)) ? 'fx-bone' : foes.some((f) => TRIP_ART.dragon.includes(f.kind)) ? 'fx-dragon' : foes.some((f) => TRIP_ART.volcano.includes(f.kind)) ? 'fx-volcano' : undefined);
@@ -69,6 +69,8 @@ export interface Vfx {
   grow(more: More): Promise<boolean>;
   /** 지역 동료의 갈래만 쓰는 조각을 그림 아래, 적의 조각보다 더 아래에 얹는다. 못 읽으면 그 조각만 보이지 않는다 */
   odds(): Promise<void>;
+  /** 셋째 묶음에서만 쓰는 물건. 본디 그림과 한 번에 올리지 않아도 된다. */
+  tools(): Promise<void>;
   add(s: Spark): void;
   /** 맞는 순간의 멈춤. after만큼 지나 그림이 커진 때에 멈춘다 */
   hold(ms: number, after?: number): void;
@@ -115,7 +117,8 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
   gl.useProgram(prog);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  const main = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, main);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, sheet);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
@@ -162,6 +165,25 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
   let tall = SHEET_SIZE;
   let grown: { more: More; done: Promise<boolean> } | null = null;
   let odd: Promise<ImageBitmap> | null = null;
+  // 지역의 적과 동료 그림이 함께 오면 기존 그림에는 빈자리가 없다.
+  let tools: WebGLTexture | null = null;
+  let loading: Promise<void> | undefined;
+  async function loadTools() {
+    const b = await bitmap('fx-tools');
+    try {
+      if (lost) return;
+      const sheet = gl!.createTexture();
+      if (!sheet) return;
+      gl!.bindTexture(gl!.TEXTURE_2D, sheet);
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.LUMINANCE, gl!.LUMINANCE, gl!.UNSIGNED_BYTE, b);
+      gl!.generateMipmap(gl!.TEXTURE_2D);
+      gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR_MIPMAP_NEAREST);
+      tools = sheet;
+    } finally {
+      gl!.bindTexture(gl!.TEXTURE_2D, main);
+      b.close();
+    }
+  }
   async function odds() {
     const [sheet, b] = await Promise.all([bitmap('fx-sheet'), (odd ??= bitmap('fx-odds'))]);
     if (lost || gl!.getParameter(gl!.MAX_TEXTURE_SIZE) < SHEET_SIZE * 2) return;
@@ -207,7 +229,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     F[o + 8] = head;
     F[o + 9] = tail;
   };
-  function draw(s: Spark, age: number) {
+  function draw(s: Spark, age: number, width = SHEET_SIZE, height = tall) {
     const t = age / s.ms;
     const { cell, frames } = CELLS[s.art];
     const [sx, sy, sw, sh, ox, oy, ow, oh] = frames[s.n === undefined ? Math.min(frames.length - 1, Math.floor(t * frames.length)) : s.n % frames.length];
@@ -225,10 +247,10 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       head = out(Math.min(1, t / s.wipe)) * 1.1;
       tail = t > s.wipe ? ((t - s.wipe) / (1 - s.wipe)) ** 1.6 * 1.3 - 0.3 : -1;
     }
-    const u0 = sx / SHEET_SIZE;
-    const v0 = sy / tall;
-    const u1 = (sx + sw) / SHEET_SIZE;
-    const v1 = (sy + sh) / tall;
+    const u0 = sx / width;
+    const v0 = sy / height;
+    const u1 = (sx + sw) / width;
+    const v1 = (sy + sh) / height;
     if (s.path) {
       const half = ((s.h ?? s.w) * k) / 2;
       let [px, py] = s.path(0, t);
@@ -298,6 +320,7 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
     put(3, x + xr * c - dn * n, y + xr * n + dn * c, ur, v1, hot, cool, 1, dry, head, tail);
     quads++;
   }
+  const front: typeof live = [];
   function tick(now: number) {
     frame = 0;
     if (lost) return;
@@ -326,13 +349,25 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       const age = clock - s.t0;
       if (age >= s.ms) continue;
       live[n++] = s;
-      if (age >= 0) draw(s, age);
+      if (age < 0) continue;
+      if (s.art === 'tools') front.push(s);
+      else draw(s, age);
     }
     live.length = n;
+    const base = quads;
+    if (front.length) {
+      if (tools) for (const s of front) draw(s, clock - s.t0, TOOL_SIZE, TOOL_SIZE);
+      front.length = 0;
+    }
     gl!.clear(gl!.COLOR_BUFFER_BIT);
     if (quads) {
       gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, new Uint8Array(bytes, 0, quads * 4 * STRIDE));
-      gl!.drawElements(gl!.TRIANGLES, quads * 6, gl!.UNSIGNED_SHORT, 0);
+      if (base) gl!.drawElements(gl!.TRIANGLES, base * 6, gl!.UNSIGNED_SHORT, 0);
+      if (quads > base) {
+        gl!.bindTexture(gl!.TEXTURE_2D, tools);
+        gl!.drawElements(gl!.TRIANGLES, (quads - base) * 6, gl!.UNSIGNED_SHORT, base * 6 * Uint16Array.BYTES_PER_ELEMENT);
+        gl!.bindTexture(gl!.TEXTURE_2D, main);
+      }
     }
     stats.frames++;
     stats.most = Math.max(stats.most, quads);
@@ -377,6 +412,9 @@ function build(canvas: HTMLCanvasElement, sheet: ImageBitmap | HTMLImageElement)
       }
       return grown.done;
     },
+    tools: () => (loading ??= loadTools().catch(() => {
+      loading = undefined;
+    })),
     odds: () =>
       odds().catch(() => {
         odd = null;

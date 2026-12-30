@@ -7,7 +7,9 @@ import { gridToWorld } from '../iso';
 import { Modal } from '../ui/modal';
 import type { Avatar } from './avatar';
 import { experience } from './experience';
-import type { PlaySpot } from './plays';
+import type { PlaySpot, PlayWindow } from './plays';
+import { VIEW3D_ON } from '../view3d/on';
+import { loadSoon } from '../view3d/look';
 import { LANTERNS, lanternTime, marketOpen, type Lantern, type RiverSide } from './riverSide';
 
 /**
@@ -15,6 +17,7 @@ import { LANTERNS, lanternTime, marketOpen, type Lantern, type RiverSide } from 
  * 자전거와 연은 이동 알림의 play 한 칸으로, 돌과 연의 오르내림과 등불은 방송 하나로 남에게 보인다.
  */
 export interface RiverPlayHost {
+  cover(on: boolean): void;
   root(): HTMLElement;
   now(): number;
   me(): Avatar;
@@ -85,7 +88,7 @@ export class RiverPlay {
   private lanterns: Lantern[] = [];
   private mine = '';
   private asking = 0;
-  private window: Modal | null = null;
+  private window: PlayWindow | null = null;
 
   constructor(private readonly host: RiverPlayHost) {}
 
@@ -271,7 +274,7 @@ export class RiverPlay {
   private pick() {
     this.drop();
     if (!lanternTime(this.host.now())) return this.host.toast('닫혀 있습니다', '18:00 ~ 05:00');
-    if (this.lanterns.some(({ id }) => id === this.mine)) return this.host.toast('오늘 밤의 등불은 이미 띄웠습니다');
+    if (this.hasLight()) return this.sit(false);
     const modal = new Modal(this.host.root(), 'river-lanterns', '등불');
     this.window = modal;
     const row = document.createElement('div');
@@ -294,6 +297,7 @@ export class RiverPlay {
     for (const button of row.querySelectorAll('button')) button.disabled = true;
     await this.host.save();
     const got = await launchLantern(tint);
+    const watching = modal.isOpen && this.window === modal;
     modal.close();
     if (!this.on) return;
     if (!Array.isArray(got)) {
@@ -301,9 +305,35 @@ export class RiverPlay {
       if (got === 'done') this.readLanterns();
       return;
     }
+    window.clearTimeout(this.asking);
+    this.asking = 0;
     this.show(got);
     this.host.send({ act: 'lantern' });
     experience('river-lantern');
+    if (watching) this.sit(true);
+  }
+
+  private hasLight() {
+    // The night begins at 18:00 KST (09:00 UTC), even for a visit after midnight.
+    const night = (ms: number) => Math.floor((ms - 9 * 3600000) / 86400000);
+    return this.lanterns.some(l => l.id === this.mine && night(l.at) === night(this.host.now()));
+  }
+
+  private sit(launch: boolean) {
+    const flat = () => {
+      if (!launch) this.host.toast('오늘 밤의 등불은 이미 띄웠습니다');
+      return { isOpen: false, close() {} };
+    };
+    if (!VIEW3D_ON) { flat(); return; }
+    const { x, y } = this.host.me().tile, previous = this.window;
+    const still = () => this.on && this.window === previous && !previous?.isOpen && !this.host.busy()
+      && this.host.me().tile.x === x && this.host.me().tile.y === y && lanternTime(this.host.now()) && this.hasLight();
+    void Promise.all([import('../view3d/artsVisit'), loadSoon('lanterns')]).then(([{ visit }]) => {
+      if (!still()) return;
+      this.window = visit(this.host.root(), 'lanterns', {
+        lanterns: { list: this.lanterns, mine: this.mine, launch }, now: this.host.now,
+      }, this.host.cover, flat);
+    }).catch(() => { if (still()) flat(); });
   }
 
   private show(list: Lantern[]) {
@@ -314,9 +344,9 @@ export class RiverPlay {
   /** 오늘 밤 등불을 다시 읽는다. 여러 사람이 한꺼번에 읽지 않게 조금 엇갈린다 */
   private readLanterns(wait = 0) {
     window.clearTimeout(this.asking);
-    this.asking = window.setTimeout(async () => {
+    const request = this.asking = window.setTimeout(async () => {
       const list = await lanternsTonight();
-      if (list && this.on) this.show(list);
+      if (list && this.on && this.asking === request) this.show(list);
     }, wait);
   }
 

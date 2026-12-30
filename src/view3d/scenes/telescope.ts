@@ -12,10 +12,11 @@ const direction = (a:number,b:number,r=1) =>
 
 function surface(kind: string) {
   const canvas = document.createElement('canvas');
-  canvas.width=1024;
-  canvas.height=512;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true})!;
+  canvas.width=2048;
+  canvas.height=1024;
+  const ctx=canvas.getContext('2d')!;
   const rand=seed(573);
+  ctx.scale(2,2);
   const moon=kind==='달';
   const colors=kind==='토성' ? ['#af8867','#ffebc5','#bea37c','#e6ca99','#fff0c4'] :
     ['#cf9875','#f9dbae','#b57252','#f5cfa6','#fae6c8','#b67e69','#fde8c2'];
@@ -53,7 +54,7 @@ function surface(kind: string) {
       ctx.globalAlpha=.2+rand()*.5;
       ctx.fillStyle=colors[Math.floor(y/18+rand()*.7)%colors.length];
       ctx.beginPath();
-      for(let x=0;x<=1024;x+=4) ctx.lineTo(x,y+2*Math.sin(x*.032+y*.09)+rand());
+      for(let x=0;x<=1024;x+=4) ctx.lineTo(x,y+2*Math.sin(x*.0307+y*.09)+.9*Math.sin(x*.0982+y));
       ctx.lineTo(1024,y+6);ctx.lineTo(0,y+6);ctx.fill();
     }
     if(kind==='목성') for(let j=0;j<12;j++){
@@ -61,14 +62,9 @@ function surface(kind: string) {
       ctx.beginPath();ctx.ellipse(780,305,41-j*3,22-j*1.5,-.1,0,tau);ctx.fill();
     }
   }
-  const image=ctx.getImageData(0,0,1024,512);
-  for(let i=0;i<image.data.length;i+=4){
-    const d=rand()*22-11;
-    for(let k=0;k<3;k++) image.data[i+k]+=d;
-  }
-  ctx.putImageData(image,0,0);
   const map=new CanvasTexture(canvas);
   map.colorSpace=SRGBColorSpace;
+  map.anisotropy=8;
   return map;
 }
 
@@ -99,10 +95,11 @@ function planet(name:string,r:number) {
       fragmentShader:`varying vec2 v;
         void main(){
           float d=length(v-.5)*2.;
-          float a=.65+.11*sin(292.*d)+.1*cos(510.*d)+.12*sin(70.*d);
-          if(d>.823 && d<.852)a=.06;
-          if(d<.643)a*=.29;
-          if(d>.97)a*=.44;
+          float w=fwidth(d);
+          float a=.65+.11*sin(292.*d)*smoothstep(1.6,.5,w*292.)+.1*cos(510.*d)*smoothstep(1.6,.5,w*510.)+.12*sin(70.*d);
+          a=mix(a,.06,smoothstep(.823-w,.823,d)*smoothstep(.852+w,.852,d));
+          a*=mix(.29,1.,smoothstep(.643-w,.643+w,d))*mix(1.,.44,smoothstep(.97-w,.97+w,d));
+          a*=smoothstep(1.,1.-2.*w,d)*smoothstep(.5336,.5336+2.*w,d);
           gl_FragColor=vec4(mix(vec3(.68,.49,.39),vec3(1.,.94,.79),a),a);
         }`,
     }));
@@ -203,7 +200,7 @@ export function build(kit:Kit) {
         shade=tint;
         if(size>0. && size<1.)shade.a*=smoothstep(.35,1.3,size*zoom);
         if(size<0.)shade.a=-shade.a;
-        gl_PointSize=max(1.55,abs(size)*scale*(size>6.?zoom:sqrt(zoom)));
+        gl_PointSize=max(1.8,abs(size)*scale*(size>6.?zoom:sqrt(zoom)));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`varying vec4 shade;
@@ -237,6 +234,7 @@ export function build(kit:Kit) {
       camera.getWorldDirection(center);
       const name=names.find(n=>center.dot(n.pos)>1-.002/kit.zoom)?.name??'';
       if(label.textContent!==name) label.textContent=name;
+      if (kit.acted && kit.zoom > 1.1) kit.acted();
     },
     dispose(){ textures.forEach(t=>t.dispose()); },
   };

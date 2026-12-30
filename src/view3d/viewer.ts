@@ -1,5 +1,6 @@
 import { Scene, PerspectiveCamera, WebGLRenderer, Mesh, Line, Points, InstancedMesh } from 'three';
 import type { Options } from './index';
+import { tall } from './kit/clear';
 import { picking } from './kit/press';
 import type { SceneModule, World } from './scenes';
 import './viewer.css';
@@ -11,31 +12,62 @@ export interface Kit extends Options {
   camera: PerspectiveCamera;
   layer: HTMLElement;
   motion: number;
+  invalidate(): void;
   yaw: number;
   pitch: number;
   zoom: number;
+  /** 망원경의 최대 배율. 그림이 뭉개지지 않는 데까지만 장면이 정한다 */
+  zoomMax: number;
+}
+
+/** 화면의 점 하나에 이만큼까지 그린다. 휴대폰의 세 배 화면도 두 배면 충분히 선명하다 */
+const FINE = 2;
+/** 밀리는 기기에서만 1보다 낮아진다. 다음 장면은 한 단 위에서 시작한다(가벼운 장면일 수 있다) */
+let quality = 1;
+
+/** 몇 장마다 걸린 시간을 보고 그리는 크기를 정한다. 두 단을 낮춰도 그대로면 크기 탓이 아니니(초당 장수가 묶인 기기) 되돌리고 그만둔다 */
+function pacer(resize: () => void) {
+  const times: number[] = [];
+  let skip = 24, settled = false, from: { ms: number; quality: number } | undefined;
+  function set(next: number) {
+    quality = next;
+    skip = 6;
+    resize();
+  }
+  return (ms: number) => {
+    if (settled || ms > 400 || skip-- > 0) return;
+    skip = 0;
+    if (times.push(ms) < 36) return;
+    const mid = times.sort((a, b) => a - b)[18];
+    times.length = 0;
+    if (mid < 20) { from = undefined; return; }
+    if (from && mid < from.ms * .85) from = undefined;
+    if (from && quality < from.quality * .7) { settled = true; set(from.quality); return; }
+    if (quality <= .5) { settled = true; return; }
+    from ??= { ms: mid, quality };
+    set(Math.max(.5, quality * .8));
+  };
 }
 
 export function mount(options: Options, close: () => void, module: SceneModule) {
   const layer = document.createElement('div');
   layer.className = 'view3d';
   const canvas = document.createElement('canvas');
-  canvas.style.imageRendering = options.dots ? 'pixelated' : 'auto';
   layer.append(canvas);
   const scene = new Scene();
   const camera = new PerspectiveCamera(70, 1, .025, 320);
   scene.add(camera);
   const pick = picking(camera,module.view);
-  const kit: Kit = { press: pick.press, grab: pick.grab, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1,
+  const kit: Kit = { invalidate, press: pick.press, grab: pick.grab, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1, zoomMax: 10,
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? .5 : 1 };
   let renderer: WebGLRenderer | undefined;
   let world: World | undefined;
-  let raf = 0, last = performance.now(), sample = last, count = 0, scale = .72;
+  let raf = 0, last = performance.now();
   const scope = module.view === 'scope', ride = module.view === 'ride', seat = module.view === 'seat';
   let outside = ride && localStorage.getItem('view3d.outside') === '1';
   let released = 0, fresh = true;
   const fingers = new Map<number, PointerEvent>();
-  function zoom(factor: number) { kit.zoom = Math.max(1,Math.min(10,kit.zoom * factor)); }
+  function zoom(factor: number) { kit.zoom = Math.max(1,Math.min(kit.zoomMax,kit.zoom * factor)); }
   if (scope) canvas.onwheel = e => { e.preventDefault(); zoom(Math.exp(-e.deltaY*.002)); };
   canvas.onpointerdown = e => {
     pick.down(e,fingers.size>0);
@@ -79,18 +111,28 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     button('+',()=>zoom(1.4));
   }
   function resize() {
-    const ratio = options.dots ? (module.grain ?? (scope ? .6 : .42)) : Math.min(1.5, devicePixelRatio) * scale;
+    const ratio = Math.min(FINE, devicePixelRatio) * quality;
     renderer!.setSize(innerWidth * ratio, innerHeight * ratio, false);
+    tall.value = canvas.height;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
+  quality = Math.min(1, quality / .8);
+  const pace = pacer(resize);
   function fail() {
     close();
     options.failed?.();
   }
+  function invalidate() {
+    if (!raf && renderer && !outside && layer.isConnected) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
   function frame() {
     try {
       const now = performance.now(), dt = Math.min(.1, (now - last) / 1000);
+      pace(now - last);
       last = now;
       if (ride && !fingers.size && now - released > 2000) {
         kit.yaw *= Math.exp(-dt * 4);
@@ -111,14 +153,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
         options.cover?.(true);
         options.ready?.();
       }
-      if (++count >= 45 && !options.dots) {
-        const avg = (now - sample) / count;
-        const next = Math.max(.5, Math.min(1, scale + (avg > 18 ? -.12 : avg < 17 ? .04 : 0)));
-        if (next !== scale) { scale = next; resize(); }
-        sample = now;
-        count = 0;
-      }
-      raf = requestAnimationFrame(frame);
+      raf = world!.idle?.() ? 0 : requestAnimationFrame(frame);
     } catch { fail(); }
   }
   function show() {
@@ -131,14 +166,15 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     } else {
       try {
         if (!renderer) {
-          if (!canvas.getContext('webgl2', { alpha: false })) return fail();
+          if (!canvas.getContext('webgl2', { alpha: false, antialias: true })) return fail();
           renderer = new WebGLRenderer({ canvas });
+          // 가까운 것부터 그려 가린 자리를 다시 셈하지 않는다
+          renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
           world = module.build(kit);
           if (import.meta.env.DEV) Object.assign(layer, { renderer, kit });
         }
         resize();
-        sample = last = performance.now();
-        count = 0;
+        last = performance.now();
         fresh = true;
         canvas.style.visibility = 'hidden';
         raf = requestAnimationFrame(frame);
@@ -164,7 +200,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   options.root.append(layer);
   canvas.addEventListener('webglcontextlost', fail);
   window.addEventListener('resize', resized);
-  function resized() { if (!outside && renderer) resize(); }
+  function resized() { if (!outside && renderer) { resize(); invalidate(); } }
   raf = requestAnimationFrame(show);
   function rest() {
     cancelAnimationFrame(raf);

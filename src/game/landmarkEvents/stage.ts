@@ -1,3 +1,4 @@
+import { closeOnBack } from '../../view3d/look';
 import { activity, mechanism } from './activities';
 import { fishIcon } from '../../art/fishArt';
 import { element } from '../../ui/dom';
@@ -310,6 +311,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     complete();
   }
   draw(start);
-  modal.whenClosed(() => { cancelAnimationFrame(frame); closed(); });
+  const back = closeOnBack(() => modal.close());
+  modal.whenClosed(() => { back(); cancelAnimationFrame(frame); closed(); });
   return modal;
 }

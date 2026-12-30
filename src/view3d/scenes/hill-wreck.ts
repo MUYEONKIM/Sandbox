@@ -42,7 +42,7 @@ export function build(kit: Kit) {
         for(int i=0;i<4;i++){vec3 a=foam[i];if(a.z>7.)continue;float l=length((w.xz-a.xy)*vec2(1.,1.5)),r=1.2+a.z*1.6,n=noise(w.xz*2.4+a.z*.5)*.6+noise(w.xz*6.)*.4;k=mix(k,vec3(.9,1.,1.),smoothstep(r,r*.6,l)*smoothstep(.4+a.z*.07,.62+a.z*.07,n)*smoothstep(7.,3.,a.z)*.9);}
         float crest=smoothstep(.17,.3,up+noise(w.xz*1.3+time*.3)*.12)*smoothstep(.45,.7,noise(w.xz*3.2+time*.4));k=mix(k,vec3(.86,.98,1.),crest*.5);
         k=mix(grade(k),haze,thick*(1.-exp(-d/reach)));
-        gl_FragColor=vec4(floor(k*30.+dither())/30.,smoothstep(98.,50.,length(w.xz)));}`,
+        gl_FragColor=vec4((k),smoothstep(98.,50.,length(w.xz)));}`,
   }));
   water.position.y = sea;
   water.frustumCulled = false;
@@ -82,7 +82,7 @@ export function build(kit: Kit) {
   const hue = { power: { value: 0 } }, arc = new Mesh(new PlaneGeometry(22, 11), new ShaderMaterial({
     uniforms: hue, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform float power;varying vec2 v;void main(){vec2 p=vec2(v.x*2.-1.,v.y);float k=(length(p)-.8)/.15;if(k<0.||k>1.)discard;k=floor(k*7.)/7.;vec3 c=clamp(abs(mod((.8-k*.8)*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);gl_FragColor=vec4(c*power*smoothstep(0.,.35,v.y)*.3,1.);}`,
+    fragmentShader: `uniform float power;varying vec2 v;void main(){vec2 p=vec2(v.x*2.-1.,v.y);float k=(length(p)-.8)/.15;if(k<0.||k>1.)discard;vec3 c=clamp(abs(mod((.8-k*.8)*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);gl_FragColor=vec4(c*power*smoothstep(0.,.35,v.y)*.3,1.);}`,
   }));
   scene.add(arc);
   const gulls = place.flock('wreck-gulls', N, 3, 1), birds = Array.from({ length: N }, () => ({ a: rand() * 6.28, r: 7 + rand() * 12, y: 3 + rand() * 6, s: .16 + rand() * .12, f: rand() * 9 }));
@@ -112,7 +112,7 @@ export function build(kit: Kit) {
       held = false;
       if (jump >= 0) return;
       const d = Math.hypot(whale.x - hand.x, whale.y - hand.z);
-      if (hold > .7 && d < 5.5) { jump = 0; last.set(whale.x, 0, whale.y); plunge(whale.x, whale.y, .16); answer(); }
+      if (hold > .7 && d < 5.5) { jump = 0; last.set(whale.x, 0, whale.y); plunge(whale.x, whale.y, .16); answer(); kit.acted?.(); }
       else if (seen > .3) { blow = 1; place.note(900, { to: 400, long: .5, gain: .02 }); }
     },
   });

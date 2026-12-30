@@ -1,3 +1,4 @@
+import { guestTasks } from '../net/landmarkEvents';
 import { quests } from '../net/quests';
 import { element } from './dom';
 import { sound } from '../sound/engine';
@@ -161,8 +162,10 @@ export class PhoneMenu {
       this.setList(false);
       host.toggleQuests();
     });
-    quest.hidden = !quests.book;
-    quests.onChange(() => { quest.hidden = !quests.book; });
+    const updateQuests = () => { quest.hidden = !quests.book && !guestTasks.lines.length; };
+    updateQuests();
+    quests.onChange(updateQuests);
+    guestTasks.addEventListener('change', updateQuests);
     item('book', '도감', () => {
       this.setList(false);
       host.toggleBook();

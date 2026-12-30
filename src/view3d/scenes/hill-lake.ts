@@ -31,7 +31,7 @@ export function build(kit: Kit) {
     vertexShader: 'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `${glsl}uniform float power;varying vec3 w;void main(){vec2 p=w.xz*1.15;p+=.35*vec2(noise(p+time*.35),noise(p.yx-time*.3));
       float a=noise(p*1.4+vec2(time*.22,0.)),b=noise(p*1.4-vec2(0.,time*.26)+5.),k=smoothstep(.12,0.,abs(a-b));k+=.5*smoothstep(.1,0.,abs(noise(p*2.6+time*.3)-b));
-      k*=exp(-dot(w.xz,w.xz)*.012);k=floor(k*5.+dither())/5.;gl_FragColor=vec4(vec3(.75,1.,.72)*k*power,1.);}`,
+      k*=exp(-dot(w.xz,w.xz)*.012);gl_FragColor=vec4(vec3(.75,1.,.72)*k*power,1.);}`,
   }));
   const at = caustic.geometry.getAttribute('position');
   for (let i = 0; i < at.count; i++) { const x = at.getX(i), z = at.getZ(i) - 5; at.setXYZ(i, x, floor(x, z) + .03, z); }
@@ -52,7 +52,7 @@ export function build(kit: Kit) {
     const m = new Mesh(new PlaneGeometry(1.1 + rand() * 1.4, 11), new ShaderMaterial({
       uniforms: { time: u.time, power: { value: 0 }, id: { value: i * 3.1 } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
       vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `${glsl}uniform float power,id;varying vec2 v;void main(){float a=smoothstep(0.,.5,v.x)*smoothstep(1.,.5,v.x)*smoothstep(0.,.75,v.y)*(.5+.5*noise(vec2(v.x*7.+id,time*.35+id)));a=floor(a*7.+dither())/7.;gl_FragColor=vec4(vec3(.8,1.,.66)*a*power,1.);}`,
+      fragmentShader: `${glsl}uniform float power,id;varying vec2 v;void main(){float a=smoothstep(0.,.5,v.x)*smoothstep(1.,.5,v.x)*smoothstep(0.,.75,v.y)*(.5+.5*noise(vec2(v.x*7.+id,time*.35+id)));gl_FragColor=vec4(vec3(.8,1.,.66)*a*power,1.);}`,
     }));
     m.position.set(-6 + i * 2.5, 4.2, -4.5 - (i % 3) * 2.2);
     m.rotation.z = -.28;

@@ -88,7 +88,7 @@ export function build(kit: Kit) {
           k+=hues[i]*o.w*exp(-d*d*1.6)*exp(-o.z*2.4)*.5;}
         vec2 q=vec2(w.x*1.4,w.z*3.4);float s=smoothstep(.13,.0,abs(noise(q+vec2(time*.3,time*.5))-noise(q*1.6-vec2(time*.35,0.))));
         k+=vec3(.42,.32,.72)*s*.16*smoothstep(26.,3.,far);
-        k=(1.-exp(-k*1.1))*.72;k=floor(k*9.+dither())/9.;gl_FragColor=vec4(k*smoothstep(34.,16.,far),1.);}`,
+        k=(1.-exp(-k*1.1))*.72;gl_FragColor=vec4(k*smoothstep(34.,16.,far),1.);}`,
   }));
   pond.position.y = surface;
   pond.renderOrder = 2;
@@ -128,6 +128,7 @@ export function build(kit: Kit) {
       rest = place.touched ? 0 : rest + dt;
       quiet += dt;
       if (quiet > 1.7 && song.length > 2 && !place.holding) {
+        kit.acted?.();
         let at = 0;
         song.forEach((s, k) => { if (k) at += Math.min(.7, Math.max(.14, s.t - song[k - 1].t)); reply.push({ i: s.i, wait: at }); });
         song.length = 0;

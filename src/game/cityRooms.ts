@@ -1,5 +1,5 @@
 import type { SpriteName } from '../art/sprites';
-import { ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZone } from '../art/roomLook';
+import { HANGINGS, ROOM_LOOKS, type RoomDecor, type RoomLook, type RoomLookId, type RoomZone } from '../art/roomLook';
 import type { BlockId } from '../blocks';
 import type { HillRide } from './hillMaps';
 import type { Area, MapId, Portal } from './maps';
@@ -46,7 +46,9 @@ export interface RoomDef {
    */
   out?: { at: number; to: string; art?: keyof typeof EXIT_ROWS; sheet?: SpriteName };
   /** 뒤 오른쪽 벽(y 0 변)에 난 방 문: 문 두 칸의 첫 x와 가는 방. 그 방에도 이 방으로 오는 문이 있어야 한다. */
-  doors?: readonly { at: number; to: string }[];
+  doors?: readonly { at: number; to: string; sheet?: SpriteName }[];
+  /** 방 문의 여닫는 그림(네 장). 없으면 villa/door-room-frames */
+  doorArt?: SpriteName;
   /** 밟으면 넘어가는 칸(계단 끝): 가는 방과 이름표, 그 방에서 넘어와 서는 칸 */
   steps?: readonly { x: number; y: number; to: string; label: string; stand: readonly [number, number] }[];
   /** 계단 무늬를 칠하는 칸 사각형과 오르는 쪽(tower.ts Flight) */
@@ -66,6 +68,8 @@ export interface RoomDef {
   rides?: readonly HillRide[];
   /** 여러 칸 소품(건물처럼 놓고 칸을 막음): 그림, 위쪽 귀퉁이 칸, 칸 수 */
   props?: readonly (readonly [sprite: SpriteName, x: number, y: number, w: number, d: number])[];
+  /** 소품으로 놓지 않고 코드가 세우는 그림(2026-12-30 성의 인형과 갑옷, fairFun.ts): 들어가기 전에 함께 읽는다 */
+  art?: readonly SpriteName[];
   /** 방 꾸미기 블록 그림으로 놓는 가구(치울 수 없음, 납작한 깔개는 밟고 지나감) */
   furniture?: readonly (readonly [id: string, x: number, y: number])[];
   /** 구역마다 다른 바닥(2026-12-25): 칸 사각형과 바닥 이름(art/roomLook.ts ROOM_FLOORS). 뒤에 적은 것이 위에 깔린다. */
@@ -124,7 +128,7 @@ export function roomClosed(id: unknown): { x: number; y: number }[] {
 
 /** 밖이 보이는 방들(통유리 벽이거나 벽 장식에 창·아치가 있음): 밤낮이 바뀌면 방 그림을 다시 굽는다. */
 export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter(
-  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || 'roof' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji' || kind === 'pane' || kind === 'dial' || kind === 'tallwin'),
+  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || ['parkTower', 'palace', 'ballroom'].includes(CITY_ROOMS[id].look) || 'roof' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji' || kind === 'pane' || kind === 'dial' || kind === 'tallwin'),
 );
 
 /** 엘리베이터 포탈이 여는 창 이름(maps.ts Portal.to) */
@@ -172,7 +176,7 @@ export function roomExitArt(id: CityRoomId): { u: number; v: number; row: number
 
 /** 뒤 오른쪽 벽의 방 문들: 문 그림 자리(GameScene.placeBackDoor의 x·u·top)와 그 문의 포탈이 가는 방 */
 export function roomBackDoors(id: CityRoomId) {
-  return (CITY_ROOMS[id].doors ?? []).map((door) => ({ to: door.to, x: [ROOM_AT + door.at, ROOM_AT + door.at + 1] as const, u: door.at * 16 + 1, top: 50 }));
+  return (CITY_ROOMS[id].doors ?? []).map((door) => ({ to: door.to, sheet: door.sheet, x: [ROOM_AT + door.at, ROOM_AT + door.at + 1] as const, u: door.at * 16 + 1, top: 50 }));
 }
 
 export function roomProps(id: unknown): { sprite: SpriteName; x: number; y: number; w: number; d: number }[] {
@@ -217,6 +221,8 @@ export function roomSprites(id: unknown): SpriteName[] {
     const room = CITY_ROOMS[id];
     if (room.walls?.some(([, kind]) => kind === 'schoolFrame')) names.add('city/sg-gallery');
     if (room.walls?.some(([, kind]) => kind === 'dragon')) names.add('city/lm-dragon');
+    for (const [, kind, , n = 0] of room.walls ?? []) if (kind === 'art') names.add(HANGINGS[n][0]);
+    for (const name of room.art ?? []) names.add(name);
     if (room.windowRow !== undefined) names.add('city/lm-views');
     if (room.look === 'cabin') names.add('city/lm-hull');
     if (room.look === 'parkTower') names.add('city/bf-view');
@@ -228,6 +234,7 @@ export function roomSprites(id: unknown): SpriteName[] {
     for (const { sprite } of wellProps(id)) names.add(sprite);
     for (const { kind } of room.escalators ?? []) names.add(kind === 'up' ? 'city/st-r-esc-up' : 'city/st-r-esc-dn');
     if (room.zones?.some(([, , , , floor]) => floor === 'track')) names.add('city/st-r-train');
+    for (const door of room.doors ?? []) if (door.sheet) names.add(door.sheet);
     if (room.out?.sheet) names.add(room.out.sheet);
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
   }

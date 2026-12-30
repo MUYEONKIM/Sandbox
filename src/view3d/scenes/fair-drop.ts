@@ -38,10 +38,10 @@ export function make(material:ShaderMaterial, seatIndex=0){
   const bars=new Group();
   seat.add(bars);
   for(const s of [-1,1]){
-    art.panel(bars,6,s*.379,-.16,-.463,-s*.24,.73);
-    art.panel(bars,1,s*.89,-.32,-.58,.58,.99,-s*.72);
+    art.panel(bars,6,s*.398,-.16,-.463,-s*.23,.73);
+    art.panel(seat,1,s*.89,-.32,-.58,.58,.99,-s*.72);
   }
-  art.panel(seat,3,0,-.49,-.713,1.27,.226);
+  art.panel(bars,3,0,-.49,-.713,1.27,.226);
   art.finish();
   moving.add(m.group());
   const side=-Math.PI/2+seatIndex*tau/10;
@@ -52,7 +52,10 @@ export function make(material:ShaderMaterial, seatIndex=0){
       const t=a/tau;
       bars.scale.x=Math.min(1,innerWidth/innerHeight*.53+.1);
       seat.rotation.order='YXZ';
-      seat.rotation.x=-.284*Math.sin(t*Math.PI);
+      const settling=Math.max(0,t-.715)*40;
+      const release=Math.max(0,Math.min(1,(t-.812)/.107));
+      bars.rotation.x=1.64*release*release*(3-2*release);
+      seat.rotation.x=-.284*Math.sin(t*Math.PI)+.051*Math.sin(7.4*settling)*Math.exp(-.91*settling);
       moving.position.y=.68+12.85*dropLift(t);
     }};
 }

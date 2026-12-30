@@ -1,4 +1,5 @@
 import './quests.css';
+import { guestTasks, guestTodos } from '../net/landmarkEvents';
 import { storyPortrait } from '../game/npcPortrait';
 import { giftIcon } from '../game/npcGift';
 import { fishIcon } from '../art/fishArt';
@@ -34,7 +35,7 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
   let confirm = '';
   function toggle(id = '') {
     if (modal) return modal.close();
-    if (!quests.book || anyModalOpen()) return;
+    if ((!quests.book && !guestTasks.lines.length) || anyModalOpen()) return;
     selected = id;
     done = false;
     confirm = '';
@@ -79,10 +80,14 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
     if (q.goals.length) element('q-count', b).textContent = q.ready ? q.cast[q.next] : q.goals.map(task).join(' · ');
     if (parent === strip && b.classList.contains('hunt')) element('q-hunt-count', b).textContent = q.goals.filter(g => g.kind === 'hunt').map(task).join(' · ');
   }
+  function extras(parent: HTMLElement) {
+    for (const line of guestTasks.lines) element('q-name', element('q-row', parent)).textContent = line;
+  }
   function paint() {
-    const book = quests.book;
+    const book = quests.book ?? (guestTasks.lines.length ? { active: [], done: [] } : null);
     menu.hidden = !book;
-    strip.hidden = !book?.active.length;
+    const count = (book?.active.length ?? 0) + guestTasks.lines.length;
+    strip.hidden = !count;
     strip.replaceChildren();
     if (!book) return modal?.close();
     strip.classList.toggle('fold', folded);
@@ -92,24 +97,26 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
       paint();
     });
     element('q-caption', fold, 'span').textContent = '퀘스트 ';
-    fold.append(book.active.length + (folded ? ' ▼' : ' ▲'));
-    fold.setAttribute('aria-label', '퀘스트 ' + book.active.length);
+    fold.append(count + (folded ? ' ▼' : ' ▲'));
+    fold.setAttribute('aria-label', '퀘스트 ' + count);
     fold.setAttribute('aria-expanded', String(!folded));
+    extras(strip);
     for (const q of book.active) row(strip, q);
     if (!modal) return;
     modal.box.querySelector('.q-pages')?.remove();
     const pages = element('q-pages', modal.box);
     const tabs = element('q-tabs', pages);
-    for (const end of [false,true]) button(tabs, end === done ? 'q-selected' : '', (end ? '끝낸 것 ' + book.done.length : '하는 중 ' + book.active.length), () => {
+    for (const end of [false,true]) button(tabs, end === done ? 'q-selected' : '', (end ? '끝낸 것 ' + book.done.length : '하는 중 ' + count), () => {
       done = end;
       selected = confirm = '';
       paint();
     });
     const list = done ? book.done : book.active;
     const current = list.find(q => q.id === selected) ?? list[0];
+    const cards = element('q-list', pages);
+    if (!done) extras(cards);
     if (!current) return;
     selected = current.id;
-    const cards = element('q-list', pages);
     for (const q of list) row(cards, q);
     void import('./questDetail').then(({ questDetail }) => {
       if (pages.isConnected) questDetail(pages, current, done, confirm === selected, () => {
@@ -118,6 +125,8 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
       });
     });
   }
+  guestTasks.addEventListener('change', paint);
+  void guestTodos();
   quests.onChange(paint);
   paint();
   void quests.start();

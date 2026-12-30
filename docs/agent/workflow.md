@@ -76,7 +76,8 @@
   ```
   함수는 `curl -s -X POST ".../rest/v1/rpc/<함수>" -H "apikey: <공개 키>" -H "Content-Type: application/json" -d '{<인자>}'`.
   `42501`이면 있음(공개 키에 권한 없음), `42703` 열 없음, `PGRST205` 표 없음, `PGRST202` 함수 없음. 공개 키에 읽기 권한이 있고 행 보안이 걸러 내는 표는 오류 없이 `[]`가 온다.
-- **Edge Function(`supabase/functions/ai-talk/index.ts`, NPC AI 대화)**: 운영 컨테이너는 `supabase-edge-functions`다(2026-12-18부터). 푸시로는 올라가지 않는다. 저장소 파일을 고치면 운영 `prod\volumes\functions\ai-talk\index.ts`에 복사하고 `docker compose restart functions`를 해야 한다. 운영 폴더를 바꾸는 일이라 사용자가 맡길 때만 한다. 두 파일이 같은지는 md5로 본다.
+- **Edge Function(`supabase/functions/ai-talk/`, NPC AI 대화)**: 운영 컨테이너는 `supabase-edge-functions`다(2026-12-18부터). 푸시로는 올라가지 않는다. 저장소의 `quick.ts`와 `index.ts`를 모두 운영 `prod\volumes\functions\ai-talk\`에 복사하고 `docker compose restart functions`를 해야 한다. 운영 폴더를 바꾸는 일이라 사용자가 맡길 때만 한다. 두 곳의 파일이 같은지는 각각 md5로 본다.
+  - 가짜 함수로 시험할 때 로컬의 기본 함수에도 실제 키가 있을 수 있다. 브라우저에서 기본 함수 주소를 먼저 차단하고, 차단과 가짜 함수로의 전환을 둘 다 확인한 뒤에만 `ai.talk_on`을 켠다. 시험 뒤에는 0으로 돌린다.
   - SQL과 함수가 함께 바뀌면 SQL → 함수 → 화면 차례로 넣는다.
   - Claude 키는 운영 `prod\.env`에만 있고 사용자가 직접 넣는다. 로컬은 `supabase/functions/.env.local`(커밋 안 됨)이다. 두 파일 모두 열어 보거나 출력하지 않는다.
   - 켜고 끄기: 사용자가 Studio에서 `content_settings`의 `ai.talk_on`(전체), `ai.say_on`(직접 말하기)을 1이나 0으로 바꾼다. 푸시나 함수를 다시 켤 필요가 없다. 새로고침하면 바로 보이고, 접속해 있던 화면은 1분쯤 뒤 대화창을 다시 열면 따라온다.

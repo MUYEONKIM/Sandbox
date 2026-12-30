@@ -1,4 +1,4 @@
-import { Vector3 as V, type ShaderMaterial } from 'three';
+import { Group, Vector3 as V, type ShaderMaterial } from 'three';
 import { gold, red, iron, teal, tau } from '../kit/model';
 import { chassis, onboard } from './midway';
 import { loadParts, paintwork } from './paintwork';
@@ -34,9 +34,9 @@ export function make(material:ShaderMaterial){
     m.box(0x632a19,x,y,0,.52,.47,1.64,0,false,'wood');
     for(const side of [-1,1]){
       m.box(red,x,y+.38,side*.8,.53,.36,.1,0,false,'wood');
-      m.box(gold,x,y+.57,side*.8,.53,.063,.1);
+      m.box(0xd2933c,x,y+.57,side*.8,.53,.063,.1,0,false,'wood');
       m.post(0x834328,x,y+.52,side*.78,.086,.47);
-      m.ball(gold,x,y+.78,side*.78,.13,true);
+      if(i!==3&&i!==4)m.ball(gold,x,y+.78,side*.78,.13,true);
     }
   }
   for(const side of [-1,1]){
@@ -46,14 +46,31 @@ export function make(material:ShaderMaterial){
     art.panel(moving,2,side*2.97,-3.01,0,.61,1.54,-side*Math.PI/2);
     for(const z of [-.86,.86])m.beam(0x744225,new V(0,0,z),new V(side*2.42,-3.87,z),.069);
   }
+  const guests=paintwork(material,'ship','crew');
+  const rows=Array.from({length:2},()=>[new Group(),new Group(),new Group()]);
+  for(const row of rows)moving.add(...row);
   for(let j=-3;j<=3;j++){
     const x=j*.62,y=-4.44+.14*x*x;
     m.box(0x692e1b,x,y,0,.09,.42,1.42,0,false,'wood');
-    m.box(gold,x,y+.21,0,.11,.04,1.42);
+    m.box(0x9d5829,x,y+.21,0,.112,.043,1.42,0,false,'wood');
+    m.box(gold,x+.057,y+.198,0,.015,.025,1.42);
     art.panel(moving,3,x+.057,y,0,1.39,.5,Math.PI/2);
+    art.panel(moving,11,x+.069,y+.204,0,1.42,.114,Math.PI/2);
     if(j<3 && j!==0)for(const side of [-1,1]){
-      art.panel(moving,6+(j+3+(side>0?2:0))%6,x-.23,y+.36,side*.34,.63,.87,Math.PI/2);
+      const row=rows[side>0?1:0];
+      row.forEach((group,pose)=>guests.panel(group,pose*4+(j+4+(side>0?2:0))%4,x-.23,y+.36,side*.34,.66,.79,Math.PI/2));
     }
+  }
+  guests.finish();
+  // 앉은 자리의 난간은 짙은 나무에 놋쇠 테와 둥근 마개를 씌운다.
+  for(const z of [-.67,.67]){
+    const x=1.86;
+    m.add('tube',0x80401d,new V(x,-3.77,z),.09,.39,.09,undefined,false,'wood');
+    for(const y of [-3.91,-3.65,-3.61])m.add('tube',gold,new V(x,y,z),.104,.027,.104);
+    m.add('orb',0x914927,new V(x,-3.553,z),.131,.126,.131,undefined,false,'wood');
+    m.add('tube',0xf7b53e,new V(x,-3.53,z),.133,.025,.133);
+    m.add('orb',0x9a5430,new V(x,-3.50,z),.101,.051,.101);
+    m.add('orb',0xffd986,new V(x,-3.48,z),.055,.032,.055);
   }
   moving.add(m.group());
   art.finish();
@@ -62,7 +79,16 @@ export function make(material:ShaderMaterial){
   seat.rotation.y=Math.PI/2;
   return {back,front,moving,seat,
     frame(a:number){moving.rotation.z=a;},
-    motion:(t:number)=>1.02*Math.sin(t*tau*8)*Math.sin(Math.PI*t)**.58,
+    motion(t:number){
+      const phase=t*tau*8;
+      // 배가 꼭대기를 지날 때 두 줄의 손님은 조금씩 다른 때에 손을 든다.
+      rows.forEach((row,i)=>{
+        const falling=-Math.sin(phase*2-i*.38);
+        const pose=t<.024||t>.975||falling<-.3?0:falling<.4?1:2;
+        row.forEach((group,j)=>group.visible=j===pose);
+      });
+      return 1.02*Math.sin(phase)*Math.sin(Math.PI*t)**.58;
+    },
   };
 }
 export const build=(kit:Kit)=>onboard(kit,'ship',make);

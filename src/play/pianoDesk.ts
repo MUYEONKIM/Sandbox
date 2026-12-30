@@ -27,6 +27,8 @@ export const LETTERS = Object.entries(KEY_OF).map(([code, up]) => [up, SIGN[code
 export const ENOUGH = 11;
 /** 흰 건반 하나의 너비(px). 손가락 하나가 옆 건반에 닿지 않게 */
 export const keyPx = (w: number) => (w < 600 ? 48 : Math.max(65, w * 0.0595));
+/** 건반 뒤쪽은 여리게, 앞쪽은 세게. 녹음과 같은 한 눈금으로 친다. */
+export const touchVelocity = (depth: number) => (34 + Math.round(46 * Math.max(0, Math.min(1, depth)))) / 100;
 
 // 첫머리의 가락만 적었다. 출처는 docs/agent/game/arts3d.md의 연습곡의 출처.
 export const LESSONS: readonly (readonly [string, readonly number[]])[] = [
@@ -51,8 +53,11 @@ interface Tone {
 interface Layer {
   notes: number[];
   pedal: number[];
+  /** 덧입히기 전의 길이. 예전 녹음에는 없다. */
+  before?: number;
 }
 export interface Take {
+  name?: string;
   /** 녹음한 때(ms) */
   at: number;
   /** 길이(초) */
@@ -83,6 +88,7 @@ const TICK_MS = 20;
 
 export const clockText = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export function takeName(take: Take) {
+  if (typeof take.name === 'string' && take.name) return take.name;
   const d = new Date(take.at);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
@@ -196,6 +202,9 @@ export class PianoDesk {
   readonly auto = new Float32Array(NOTES.length);
   /** 건반마다 친 횟수(망치를 움직일 때 본다) */
   readonly struck = new Uint32Array(NOTES.length);
+  /** 한 장 사이에 눌렀다 뗀 짧은 음도 화면에는 남긴다. 자동 연주는 음수다. */
+  readonly attack = new Float32Array(NOTES.length);
+  revision = 0;
   /** 보이는 가운데(흰 건반 수)와 보이는 너비 */
   center = -1;
   private span = 11;
@@ -210,6 +219,11 @@ export class PianoDesk {
   /** 마지막으로 손을 댄 때(초) */
   touched = now();
   pedalDown = false;
+  private space = false;
+  private latched = false;
+  get pedalLatched() {
+    return this.latched;
+  }
 
   private readonly holders = new Map<string, number>();
   private readonly voices = new Map<number, Voice | null>();
@@ -291,7 +305,9 @@ export class PianoDesk {
     this.holders.set(who, note);
     if (held) return;
     this.mine[note - LOW] = vel;
+    this.attack[note - LOW] = vel;
     this.struck[note - LOW]++;
+    this.revision++;
     this.voices.set(note, this.grand.strike(note, vel));
     this.write(note, vel);
     if (++this.played === ENOUGH) this.done();
@@ -307,8 +323,9 @@ export class PianoDesk {
     const note = this.holders.get(who);
     if (note === undefined) return;
     this.holders.delete(who);
-    if ([...this.holders.values()].includes(note)) return;
+    for (const held of this.holders.values()) if (held === note) return;
     this.mine[note - LOW] = 0;
+    this.revision++;
     const voice = this.voices.get(note) ?? null;
     this.voices.delete(note);
     if (this.pedalDown) this.sustained.push(voice);
@@ -318,8 +335,11 @@ export class PianoDesk {
     this.sounding.delete(note);
   }
 
-  pedal(on: boolean) {
+  pedal(down: boolean, space = false) {
     this.touched = now();
+    if (space) this.space = down;
+    else this.latched = down;
+    const on = this.space || this.latched;
     if (this.pedalDown === on) return;
     this.pedalDown = on;
     if (!on) for (const voice of this.sustained.splice(0)) voice?.stop();
@@ -330,13 +350,15 @@ export class PianoDesk {
   /** 쥐고 있던 것을 모두 놓는다(창이 뒤로 갔을 때) */
   readonly letGo = () => {
     for (const who of [...this.holders.keys()]) this.release(who);
+    this.space = false;
     this.pedal(false);
   };
 
   /** 자판. 쓴 키면 true */
-  key(code: string, down: boolean) {
+  key(code: string, down: boolean, event?: KeyboardEvent) {
+    if (event?.repeat) return code === 'Space' || code === 'KeyZ' || code === 'KeyX' || KEY_OF[code] !== undefined;
     if (code === 'Space') {
-      this.pedal(down);
+      this.pedal(down, true);
       return true;
     }
     if (code === 'KeyZ' || code === 'KeyX') {
@@ -345,7 +367,7 @@ export class PianoDesk {
     }
     const up = KEY_OF[code];
     if (up === undefined) return false;
-    if (down) this.press(code, this.base + up, 0.62);
+    if (down) this.press(code, this.base + up, event?.shiftKey ? 0.42 : 0.62);
     else this.release(code);
     return true;
   }
@@ -363,7 +385,7 @@ export class PianoDesk {
   // ---- 녹음 ----
 
   private recordAt() {
-    return this.recording?.from == null ? 0 : (this.pausedAt ?? now()) - this.recording.from;
+    return this.recording?.from == null ? 0 : Math.max(0, (this.pausedAt ?? now()) - this.recording.from);
   }
   /** 녹음한 시간(초). 첫 음을 기다리는 동안은 0 */
   get recorded() {
@@ -376,19 +398,34 @@ export class PianoDesk {
   private write(note: number, vel: number) {
     const rec = this.recording;
     if (!rec) return;
-    if (rec.from === null) {
+    const first = rec.from === null;
+    if (first) {
       rec.from = now();
       if (this.pedalDown) rec.pedal.push(0);
-      this.changed();
+      if (rec.over !== null) {
+        this.start = rec.from;
+        this.tick();
+      }
     }
-    const tone = { t: this.recordAt(), note, vel, hold: 0 };
+    const tone = { t: first ? 0 : this.recordAt(), note, vel, hold: 0 };
     rec.tones.push(tone);
     this.sounding.set(note, tone);
+    if (rec.tones.length === 1) this.changed();
+  }
+
+  /** 이미 들으며 겹치는 중에도 첫 음 전에는 바탕을 첫 박으로 되감을 수 있다. */
+  rewind() {
+    const rec = this.recording;
+    if (!rec || rec.over === null || rec.tones.length) return;
+    rec.from = null;
+    rec.pedal.length = 0;
+    this.clearPlayback();
+    this.changed();
   }
 
   record() {
     if (this.recording) return this.endRecord();
-    if (!this.canRecord) return;
+    if (!this.canRecord || (!this.playing && this.store.extra)) return;
     this.lesson = null;
     this.recording = { over: this.playing ? this.playing.index : null, from: this.playing ? this.start : null, tones: [], pedal: [] };
     if (this.playing && this.pedalDown) this.recording.pedal.push(this.recordAt());
@@ -414,6 +451,7 @@ export class PianoDesk {
       const layer: Layer = { notes, pedal: rec.pedal.map((t) => Math.round(t * 1000)) };
       const under = rec.over === null ? null : this.store.slots[rec.over];
       if (under) {
+        layer.before = under.length;
         under.layers.push(layer);
         under.length = Math.max(under.length, length);
         this.stop();
@@ -424,6 +462,8 @@ export class PianoDesk {
         else this.store.slots[free] = take;
       }
       this.save();
+    } else if (rec.over !== null && rec.from === null) {
+      this.stop();
     }
     this.changed();
   }
@@ -436,12 +476,21 @@ export class PianoDesk {
     this.changed();
   }
 
+  rename(slot: number, name: string) {
+    const take = this.store.slots[slot];
+    if (!take) return;
+    take.name = name.trim();
+    this.save();
+    this.changed();
+  }
+
   /** 듣고 있는 녹음의 마지막 겹을 걷고 처음부터 다시 들려준다 */
   undo() {
     const slot = this.playing?.kind === 'take' ? this.playing.index : -1;
     const take = this.store.slots[slot];
     if (!take || take.layers.length < 2 || this.recording) return;
-    take.layers.pop();
+    const last = take.layers.pop();
+    if (typeof last?.before === 'number' && Number.isFinite(last.before)) take.length = last.before;
     this.save();
     this.listen(slot);
   }
@@ -489,14 +538,21 @@ export class PianoDesk {
     if (this.recording) this.endRecord();
     if (!this.playing) return;
     this.playing = null;
+    this.clearPlayback();
+    this.changed();
+  }
+
+  private clearPlayback() {
+    this.nextTone = this.nextSeen = 0;
     this.active = [];
     this.auto.fill(0);
+    this.revision++;
     this.grand.hush();
-    this.changed();
   }
 
   /** 지금까지 친 시간(초) */
   get position() {
+    if (this.recording?.over != null && this.recording.from === null) return 0;
     return (this.pausedAt ?? now()) - this.start;
   }
 
@@ -506,6 +562,7 @@ export class PianoDesk {
 
   private readonly tick = () => {
     if (this.pausedAt !== null) return;
+    if (this.recording?.over != null && this.recording.from === null) return;
     if (this.recording && this.recordAt() > LONGEST) this.endRecord();
     const { playing } = this;
     if (playing) {
@@ -519,14 +576,22 @@ export class PianoDesk {
         const at = ctx.currentTime + Math.max(0, n.t - pos);
         this.grand.strike(n.note, n.vel, at, true)?.stop(at + n.ring);
       }
+      const seen = this.nextSeen;
+      const count = this.active.length;
       while (this.nextSeen < tones.length && tones[this.nextSeen].t <= pos) {
         const n = tones[this.nextSeen++];
         this.active.push(n);
+        this.attack[n.note - LOW] = -n.vel;
         this.struck[n.note - LOW]++;
       }
-      this.auto.fill(0);
-      this.active = this.active.filter((n) => n.t + n.hold > pos);
-      for (const n of this.active) this.auto[n.note - LOW] = n.vel;
+      let held = 0;
+      for (const n of this.active) if (n.t + n.hold > pos) this.active[held++] = n;
+      this.active.length = held;
+      if (seen !== this.nextSeen || count !== held) {
+        this.auto.fill(0);
+        for (const n of this.active) this.auto[n.note - LOW] = n.vel;
+        this.revision++;
+      }
       // 얹어 녹음하는 동안은 바탕이 끝나도 이어서 적는다.
       if (pos > playing.length && !this.recording) this.stop();
     }
@@ -542,6 +607,8 @@ export class PianoDesk {
       this.letGo();
       this.pausedAt = now();
       this.grand.hush();
+      // 미리 걸었다가 지금 거둔 음은 돌아왔을 때 다시 건다.
+      this.nextTone = this.nextSeen;
     } else if (this.pausedAt !== null) {
       const gone = now() - this.pausedAt;
       this.start += gone;

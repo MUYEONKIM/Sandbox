@@ -27,7 +27,7 @@ export const LOBBY_ART = 'villa/lobby';
  * 큰 층(7·8층, 목장의 큰 축사, 바닥 그림 2272 × 1250px 안팎, 한 장 약 11MB): 들어와서 미리 굽지 않고 Q/E를 누를 때 굽는다.
  * 지금 방향과 바로 앞 방향 두 장만 둔다(계획서 5.2·5.3, 제가 정한 것). 작은 층은 들어오면 나머지 세 방향을 쉬는 프레임에 굽는다.
  */
-export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8', 'ranch', 'school_hall', 'school_f2', 'school_f3', 'school_roof', 'school_lib', 'school_gym', 'school_canteen', 'school_pool']);
+export const BIG_FLOORS: ReadonlySet<MapId> = new Set<MapId>(['tower7', 'tower8', 'ranch', 'fair_castle', 'school_hall', 'school_f2', 'school_f3', 'school_roof', 'school_lib', 'school_gym', 'school_canteen', 'school_pool']);
 
 /** 층 그림 텍스처 이름. 회전 0은 예전 이름 그대로다. */
 export const interiorKey = (id: MapId, r: number) => (r ? `interior-${id}-r${r}` : `interior-${id}`);

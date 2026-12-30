@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
 import { depthOf, tileCenter } from '../../iso';
 import type { Guest } from '../../net/landmarkEvents';
@@ -40,6 +40,7 @@ export class GuestRoom {
   private back?: Phaser.GameObjects.Image;
   private face?: Phaser.GameObjects.Image;
   private seat: Tile = { x: 0, y: 0 };
+  private approach?: Tile;
   private spot: Tile = { x: 0, y: 0 };
   private stopped = false;
   private playing = false;
@@ -48,19 +49,23 @@ export class GuestRoom {
   private timer?: Phaser.Time.TimerEvent;
   private keys = new Set<string>();
   private revision = 0;
+  private outline?: Phaser.GameObjects.Image;
+  private sparks = new Set<Phaser.GameObjects.Rectangle>();
 
   constructor(private readonly host: Host) {}
 
   /** 서버가 준 모습대로 맞춘다. spot은 그 사람이 곁에 서는 물건의 칸, big은 방의 가장 큰 볼거리의 칸 */
-  async set(guest: Guest | undefined, spot: Tile, big = spot) {
-    const same = guest && this.guest?.id === guest.id && this.guest.state === guest.state && ('step' in guest ? 'step' in this.guest && this.guest.step === guest.step && this.guest.today === guest.today : true);
+  async set(guest: Guest | undefined, spot: Tile, big = spot, approach?: Tile) {
+    const same = guest && (guest.state !== 'act' || (this.guest?.state === 'act' && guest.seq === this.guest.seq)) && this.guest?.id === guest.id && this.guest.state === guest.state && ('step' in guest ? 'step' in this.guest && this.guest.step === guest.step && this.guest.today === guest.today : true);
+    if (!same && this.guest?.state === 'act') this.clear();
     this.guest = guest;
     if (same) return;
     const revision = ++this.revision;
     this.face?.destroy();
     this.face = undefined;
     if (!guest) return this.clear();
-    this.spot = this.look.onSpot ? big : spot;
+    this.approach = approach;
+    this.spot = guest.state !== 'act' && this.look?.onSpot ? big : spot;
     const { scene } = this.host;
     const alive = () => !this.stopped && revision === this.revision;
     if (guest.state === 'step') {
@@ -81,14 +86,20 @@ export class GuestRoom {
     if (!alive()) return;
     if (!scene.textures.exists(name)) scene.textures.addSpriteSheet(name, sprite(name), { frameWidth: 22, frameHeight: 40 });
     this.body = scene.add.image(0, 0, name, 0).setOrigin(0.5, 0.93).setVisible(false);
-    if (guest.state === 'home') {
+    if (guest.state === 'act') {
+      this.shown = true;
+      this.outline = scene.add.image(0, 0, name, 0).setOrigin(.5,.93).setScale(1.1,1.06).setTint(0xffefaa).setTintMode(Phaser.TintModes.FILL).setAlpha(0);
+      scene.tweens.add({ targets: this.outline, alpha: (1 - guest.clear/100) * .42, duration: 550 });
+      this.body.setVisible(true).setAlpha(0);
+      scene.tweens.add({ targets: this.body, alpha: guest.clear / 100, duration: 550 });
+    } else if (guest.state === 'home' || !this.look) {
       this.shown = true;
       this.dress(0);
       this.body.setVisible(true);
     }
     this.relayout();
     this.timer = scene.time.addEvent({ delay: 260, loop: true, callback: () => this.tick() });
-    if (guest.state === 'here') {
+    if (guest.state === 'here' && this.look) {
       const { look } = this;
       const made = await bakeSheet(scene, `appear-${guestKind(guest.id)}`, look.w, look.h, Math.round((look.ms / 1000) * APPEAR_FPS), ['appear', guestKind(guest.id)!], alive);
       if (!made || !alive()) return;
@@ -100,27 +111,50 @@ export class GuestRoom {
   }
 
   private get look() {
-    return APPEAR[guestKind(this.guest!.id)!];
+    const kind = this.guest && guestKind(this.guest.id);
+    return kind && APPEAR[kind];
   }
 
   /** 앉은 사람은 다리 아래를 접어 그만큼 내려 앉힌다 */
   private dress(frame: number) {
     this.body!.setFrame(frame);
-    if (this.look.sits) this.body!.setCrop(0, 0, 22, 40 - SIT);
+    this.outline?.setFrame(frame);
+    if (this.guest?.state !== 'act' && this.look?.sits) this.body!.setCrop(0, 0, 22, 40 - SIT);
   }
 
   private get low() {
-    return this.look.sits ? SIT : 0;
+    return this.guest?.state !== 'act' && this.look?.sits ? SIT : 0;
   }
 
   private tick() {
     if (!this.guest || !this.body) return;
     if (!this.shown) {
-      if (this.back && !this.playing && this.host.watching() && near(this.host.here(), this.seat, NEAR)) this.play(this.look);
+      if (this.back && !this.playing && this.host.watching() && near(this.host.here(), this.seat, NEAR) && this.look) this.play(this.look);
       return;
     }
     this.beat = (this.beat + 1) % IDLE.length;
     this.dress(IDLE[this.beat]);
+    if (this.guest.state === 'act' && this.beat % 3 === 0 && this.host.watching()) {
+      const { scene } = this.host;
+      const p = scene.add.rectangle(this.body.x + Math.round(Math.random() * 24) - 12, this.body.y - 4, 1.5, 1.5, 0xffefbd)
+        .setDepth(this.body.depth + .1).setAlpha(0);
+      this.sparks.add(p);
+      scene.tweens.add({ targets: p, y: p.y - 26, alpha: { from: .85, to: 0 }, duration: 1350,
+        onComplete: () => { this.sparks.delete(p); p.destroy(); } });
+    }
+  }
+
+  async brighten() {
+    const body = this.body;
+    if (!body || this.guest?.state !== 'act') return;
+    const scene = this.host.scene;
+    this.shown = false;
+    if (this.outline) scene.tweens.add({ targets: this.outline, alpha: .63, yoyo: true, duration: 320 });
+    scene.tweens.add({ targets: body, alpha: Math.min(1, body.alpha + .15), duration: 360 });
+    await new Promise(resolve => setTimeout(resolve, 930));
+    if (this.body !== body) return;
+    scene.tweens.add({ targets: [body, this.outline], alpha: 0, duration: 390 });
+    await new Promise(resolve => setTimeout(resolve, 410));
   }
 
   private play(look: Appear) {
@@ -168,9 +202,20 @@ export class GuestRoom {
   /** 서는 칸: 네 방향에서 다 보이게 골라 둔 자리. 방이 바뀌어 막혔으면 가장 가까운 빈 칸 */
   private pick(): Tile {
     const { spot } = this;
-    const [sx, sy] = this.look.seat;
-    const free = (tile: Tile) => this.host.walkable(tile) && !this.host.kept(tile);
+    const [sx, sy] = this.approach ? [0, 1] : this.look?.seat ?? [0, 1];
+    const free = (tile: Tile) => (this.guest?.state !== 'act' || !near(this.host.here(), tile, 0)) && this.host.walkable(tile) && !this.host.kept(tile);
     const want = { x: spot.x + sx, y: spot.y + sy };
+    if (this.approach) {
+      // 물건 뒤의 고립된 칸을 고르지 않게, 방에서 정한 손 닿는 칸 곁에 선다.
+      const front = this.approach;
+      const choices: Tile[] = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const tile = { x: front.x + dx, y: front.y + dy };
+        if (free(tile)) choices.push(tile);
+      }
+      const cost = (tile: Tile) => Math.hypot(tile.x-want.x, tile.y-want.y);
+      return choices.sort((a,b) => cost(a)-cost(b))[0] ?? spot;
+    }
     if (free(want)) return want;
     const around: Tile[] = [];
     for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) around.push({ x: spot.x + dx, y: spot.y + dy });
@@ -185,8 +230,9 @@ export class GuestRoom {
     }
     const depth = depthOf(this.seat.x, this.seat.y);
     this.body?.setDepth(depth + 0.1);
+    if (this.outline && this.body) this.outline.setPosition(this.body.x, this.body.y + 1).setDepth(depth + .09);
     if (this.back) {
-      const parts = this.look.onSpot ? this.host.art(this.spot) : [];
+      const parts = this.look?.onSpot ? this.host.art(this.spot) : [];
       if (parts.length) {
         const boxes = parts.map((part) => part.getBounds());
         const x = (Math.min(...boxes.map((b) => b.x)) + Math.max(...boxes.map((b) => b.right))) / 2;
@@ -226,6 +272,7 @@ export class GuestRoom {
     const hit = (tile.x === this.seat.x && tile.y === this.seat.y) || (Math.abs(x - at.x) < 12 && y > at.y - 42 && y < at.y + 5);
     if (!hit) return undefined;
     if (this.key()) return 'met';
+    if (this.approach) return this.approach;
     const me = this.host.here();
     return [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]
       .map(([dx, dy]) => ({ x: this.seat.x + dx, y: this.seat.y + dy }))
@@ -246,6 +293,17 @@ export class GuestRoom {
   private clear() {
     this.timer?.remove();
     this.timer = undefined;
+    for (const spark of this.sparks) {
+      this.host.scene.tweens.killTweensOf(spark);
+      spark.destroy();
+    }
+    this.sparks.clear();
+    if (this.outline) {
+      this.host.scene.tweens.killTweensOf(this.outline);
+      this.outline.destroy();
+      this.outline = undefined;
+    }
+    if (this.body) this.host.scene.tweens.killTweensOf(this.body);
     this.body?.destroy();
     this.back?.destroy();
     this.face?.destroy();

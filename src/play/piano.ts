@@ -3,7 +3,7 @@ import { TOUCH } from '../ui/touch';
 import type { PlayContext, PlayWindow } from '../game/plays';
 import { playShell } from './shell';
 import { pianoBar } from './pianoBar';
-import { LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, whiteOf } from './pianoDesk';
+import { LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, touchVelocity, whiteOf } from './pianoDesk';
 
 /**
  * 3D를 열 수 없는 기기의 피아노(2026-12-25, 음악실). 소리와 녹음, 곡은 pianoDesk.ts, 단추는 pianoBar.ts가 맡고 여기는 건반만 그린다.
@@ -55,11 +55,16 @@ export function openPiano(ctx: PlayContext): PlayWindow {
   watch.observe(board);
 
   const was: string[] = [];
+  let revision = -1;
+  let cue: number | null = null;
   let raf = 0;
   const frame = () => {
     raf = requestAnimationFrame(frame);
     bar.refresh();
     const next = desk.nextNote;
+    if (revision === desk.revision && cue === next) return;
+    revision = desk.revision;
+    cue = next;
     keys.forEach((key, i) => {
       const look = desk.mine[i] ? 'mine' : desk.auto[i] ? 'auto' : next === i + LOW ? 'next' : '';
       if (look === (was[i] ?? '')) return;
@@ -70,7 +75,7 @@ export function openPiano(ctx: PlayContext): PlayWindow {
   };
   raf = requestAnimationFrame(frame);
 
-  shell.keys((code, down) => void desk.key(code, down));
+  shell.keys((code, down, event) => void desk.key(code, down, event));
 
   // 손가락과 마우스: 누른 채 옆 건반으로 미끄러지면 그 건반이 울린다.
   const fingers = new Set<number>();
@@ -79,7 +84,7 @@ export function openPiano(ctx: PlayContext): PlayWindow {
     const key = el instanceof Element ? el.closest<HTMLElement>('.piano-key') : null;
     if (!key || !board.contains(key)) return;
     const r = key.getBoundingClientRect();
-    desk.press(`p${e.pointerId}`, Number(key.dataset.note), 0.48 + 0.3 * ((e.clientY - r.top) / r.height));
+    desk.press(`p${e.pointerId}`, Number(key.dataset.note), touchVelocity((e.clientY - r.top) / r.height));
   };
   board.addEventListener('pointerdown', (e) => {
     e.preventDefault();

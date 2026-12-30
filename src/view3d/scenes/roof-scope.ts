@@ -40,12 +40,12 @@ export function build(kit: Kit) {
     const m = new Model(material), [x, y, z] = eye.at;
     for (let k = 0; k < 4; k++) {
       const a = eye.yaw + Math.PI / 4 + k * tau / 4;
-      m.box(0xf0e2c8, x + Math.sin(a) * 3.2, y, z + Math.cos(a) * 3.2, 0.5, 6, 0.5, eye.yaw);
+      m.box(0xf0e2c8, x + Math.sin(a) * 3.2, y, z + Math.cos(a) * 3.2, 0.5, 6, 0.5, eye.yaw, false, 'slab');
       m.box(gold, x + Math.sin(a) * 3.2, y + 1.7, z + Math.cos(a) * 3.2, 0.66, 0.3, 0.66, eye.yaw);
     }
     for (let k = 0; k < 4; k++) {
       const a = eye.yaw + k * tau / 4, dx = Math.sin(a) * 2.26, dz = Math.cos(a) * 2.26;
-      m.box(0xf6ead2, x + dx, y - 1.15, z + dz, 4.5, 0.2, 0.4, a);
+      m.box(0xf6ead2, x + dx, y - 1.15, z + dz, 4.5, 0.2, 0.4, a, false, 'slab');
       m.box(0x2f6a68, x + dx * 1.1, y + 2.3, z + dz * 1.1, 5.2, 0.5, 0.6, a);
       for (let j = -5; j <= 5; j++) m.box(gold, x + dx + Math.cos(a) * j * 0.4, y - 1.7, z + dz - Math.sin(a) * j * 0.4, 0.09, 0.95, 0.09, a);
     }
@@ -53,7 +53,9 @@ export function build(kit: Kit) {
     scene.add(m.group());
   }
   kit.yaw = eye.yaw;
-  kit.zoom = Math.max(1, Math.min(10, Number(query.get('zoom')) || 1));
+  layer.classList.add('scope');
+  kit.zoomMax = 5;
+  kit.zoom = Math.max(1, Math.min(kit.zoomMax, Number(query.get('zoom')) || 1));
 
   const { place, dispose } = cutouts(kit, small.image);
   const tram = place(scene, 'tram', 0, STREET + 2, 0, 9);

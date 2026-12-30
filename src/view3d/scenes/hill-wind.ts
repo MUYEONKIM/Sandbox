@@ -185,7 +185,7 @@ export function build(kit: Kit) {
         for (const m of g.children as Mesh<BufferGeometry, ShaderMaterial>[]) m.material.uniforms.lit.value = 1 + glow;
       }
       const top = Math.exp(-((off / .5) ** 2)) * (riding >= 0 ? 1 : 0);
-      if (top > .8 && !chord) { chord = true; [523, 659, 784, 1047].forEach((n, i) => place.note(n, { long: 2.6, gain: .035, wave: 'triangle', delay: i * .2, rise: .2 })); }
+      if (top > .8 && !chord) { chord = true; kit.acted?.(); [523, 659, 784, 1047].forEach((n, i) => place.note(n, { long: 2.6, gain: .035, wave: 'triangle', delay: i * .2, rise: .2 })); }
       seeds.uniforms.alpha.value = ease(seeds.uniforms.alpha.value, clamp(.25 + top * .8 + s * .25), 1.2, dt);
       seeds.speed.set(1.6 + top * 1.6, .35 + top * .5, .5);
       place.look([-1.05, 1.05], [-.44, .44], 64, 46, Math.sin(f) * .34 * s, (-.05 - .3 * smooth(-.4, 1, Math.cos(f))) * s, (Math.sin(f) * .05 + Math.sin(t * .9) * .012) * s);

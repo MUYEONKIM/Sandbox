@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Mesh, Points, ShaderMaterial, Vector3 as V } from 'three';
+import { tall } from '../kit/clear';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { ease, hill, smooth, Solid } from '../kit/hill';
@@ -79,7 +80,7 @@ export function build(kit: Kit) {
   const cloud = new BufferGeometry();
   cloud.setAttribute('position', new Float32BufferAttribute(dirs, 3));
   const puffs = Array.from({ length: 10 }, () => {
-    const uniforms = { time: u.time, age: { value: 99 }, at: { value: new V() }, size: { value: 1 }, tall: { value: 1 }, color: { value: new V(1, .8, .5) } };
+    const uniforms = { time: u.time, age: { value: 99 }, at: { value: new V() }, size: { value: 1 }, tall, color: { value: new V(1, .8, .5) } };
     const m = new Points(cloud, new ShaderMaterial({
       uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending,
       vertexShader: `uniform float age,size,tall,time;uniform vec3 at;varying float k,s;
@@ -87,7 +88,7 @@ export function build(kit: Kit) {
           vec3 p=at+vec3(position.x*(size*1.05*o+age*.2),(position.y*size*.95)*o-max(0.,age-.7)*.2*(.6+s*.8),position.z*(size*.8*o+age*.12));
           p+=vec3(sin(time*1.1+s*40.),sin(time*.8+s*70.)*.6,cos(time*.9+s*50.))*.14*o;
           k=smoothstep(7.5,3.5,age)*smoothstep(0.,.12,age);vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;
-          gl_PointSize=k<=0.?0.:clamp((.022+.034*s)*projectionMatrix[1][1]*tall*.5/max(.2,-q.z),1.2,26.);}`,
+          gl_PointSize=k<=0.?0.:clamp((.022+.034*s)*projectionMatrix[1][1]*tall*.5/max(.2,-q.z),1.5,tall*.064);}`,
       fragmentShader: `uniform vec3 color;uniform float time;varying float k,s;void main(){vec2 p=gl_PointCoord-.5;if(length(p)>.5)discard;float c=length(p)<.26?1.:.42;gl_FragColor=vec4(mix(color,vec3(1.,.95,.8),s*.5)*c*k*(.65+.35*sin(time*4.+s*60.)),1.);}`,
     }));
     m.frustumCulled = false;
@@ -147,7 +148,7 @@ export function build(kit: Kit) {
       }
       if (grown === buds.length && !bloom) { bloom = true; [262, 330, 392, 523, 659].forEach((f, i) => place.note(f, { long: 3.2, gain: .045, wave: 'triangle', delay: .4 + i * .2, rise: .12 })); }
       joy = ease(joy, bloom ? 1 : 0, .7, dt);
-      for (const p of puffs) { p.uniforms.age.value += dt * kit.motion; p.uniforms.tall.value = place.canvas.height; p.m.visible = p.uniforms.age.value < 7.5; }
+      for (const p of puffs) { p.uniforms.age.value += dt * kit.motion; p.m.visible = p.uniforms.age.value < 7.5; }
       roof.material.uniforms.glow.value = joy * .22 + .04 * Math.sin(t * .8);
       roof.rotation.z = Math.sin(t * .4) * .006;
       warm.power.value = .32 + joy * .3 + .04 * Math.sin(t * .9);

@@ -2,7 +2,7 @@
 import type { ArtsVisit } from './scenes/arts';
 import type { PlayWindow } from '../game/plays';
 
-type Id = 'theater' | 'gallery' | 'piano' | 'city-scope' | 'roof-scope';
+type Id = 'theater' | 'gallery' | 'piano' | 'city-scope' | 'homes-scope' | 'river-scope' | 'roof-scope' | 'lanterns';
 export function visit(
   root: HTMLElement,
   id: Id,
@@ -56,7 +56,6 @@ export function visit(
     id,
     arts,
     ...daylight(),
-    dots: true,
     since: performance.now(),
     ms: 1,
     cover,

@@ -208,8 +208,15 @@ export interface HillRide {
   straight?: true;
   path: readonly (readonly [number, number, number])[];
   ms: number;
+  /** 한 탈것에 타는 곳이 여럿일 때 본래 탈것의 id(2026-12-30 놀이공원 기차역 셋). 그림, 자리, 도장은 본래 것을 함께 쓴다. */
+  as?: string;
+  /** 맵을 한 바퀴 도는 탈것에서 이 타는 곳이 가는 구간: 한 바퀴를 1로 본 [떠나는 곳, 내리는 곳]. 적으면 to에 내린다. */
+  leg?: readonly [number, number];
   to: { map?: string; at: readonly [number, number] };
 }
+
+/** 그림, 자리, 도장을 함께 쓰는 탈것의 이름 */
+export const rideKey = (ride: HillRide) => ride.as ?? ride.id;
 
 /**
  * 공중에 걸린 줄(2026-12-25, cableLine.ts): 두 가닥의 줄이 points를 곧게 잇는다. 점은 [칸 x, 칸 y(소수 가능), 그 칸의 땅에서 줄까지 px]이고,
