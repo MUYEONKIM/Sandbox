@@ -745,6 +745,8 @@ const HELLO_CALM_MS = 1500;
 const HELLO_WAIT_MS = 120_000;
 const HELLO_ART_MS = 1500;
 const HELLO_LATE_MS = 8000;
+/** 일을 마친 뒤의 말과 퀘스트: 인물과 배경 그림을 기다리는 가장 긴 시간(ms) */
+const TALK_ART_MS = 250;
 
 /** 연기가 나는 굴뚝 꼭대기의 위치 (건물 그림 기준 픽셀): 노동청 옥상 배기통, 대장간 벽돌 굴뚝(forge-art.md) */
 const CHIMNEYS: Partial<Record<string, { x: number; y: number }>> = { inn: { x: 91, y: 3 }, smithy: { x: 93, y: 7 } };
@@ -10702,6 +10704,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.clearRoute();
       openHeartReplay(root, scene, {
         camp: true,
+        skip: true,
         me: this.session.profile.nickname,
         slot: scene.slot === 'any' ? heartBook.slotNow() : scene.slot,
         portraitOf: storyPortrait,
@@ -10742,7 +10745,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const background = talkBackdrop(this.mapId);
     const image = new Image();
     if (background.backdrop) image.src = background.backdrop;
-    await Promise.all([storyPortrait(scene.npc)?.load, background.backdrop && image.decode().catch(() => undefined)]);
+    // 함께 나오는 사람의 그림도 미리 읽는다. 그림은 잠깐만 기다리고 창부터 연다(오는 대로 선다)
+    for (const id of Object.keys(scene.cast)) storyPortrait(id);
+    await Promise.race([
+      Promise.all([storyPortrait(scene.npc)?.load, background.backdrop && image.decode().catch(() => undefined)]),
+      new Promise((done) => window.setTimeout(done, TALK_ART_MS)),
+    ]);
     const show = (page: HeartScene) => new Promise<Record<string, string> | null>(closed => {
       if (this.world !== world || this.traveling || this.npcTalk || this.myMate.note || anyModalOpen()) return closed(null);
       this.told = true;
@@ -10750,6 +10758,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.clearRoute();
       openHeartReplay(root, page, {
         ...background,
+        brisk: true,
         me: this.session.profile.nickname,
         slot: heartBook.slotNow(),
         portraitOf: storyPortrait,
@@ -10784,10 +10793,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (heartBook.markOf(id, this.affinity.pointsOf(id)) !== 'heart') {
       if (this.myMate.note || !quests.book?.marks[id]) return undefined;
       return async (screen, box, alive, place) => {
-        await this.affinity.settled(id);
+        // 처음 말을 건 사람만 친밀도 줄이 생기기를 기다린다
+        if (this.affinity.pointsOf(id) === null) await this.affinity.settled(id);
         const scene = await quests.open(id, 'talk');
         if (!scene || !alive()) return;
-        const options = { me: this.session.profile.nickname, slot: heartBook.slotNow(), portraitOf: storyPortrait,
+        for (const other of Object.keys(scene.cast)) storyPortrait(other);
+        const options = { brisk: true, me: this.session.profile.nickname, slot: heartBook.slotNow(), portraitOf: storyPortrait,
           fond: (npc: string) => fondOf(npc)(), alive, place };
         const picks = await playHeartScene(screen, box, scene, options);
         if (!picks) return;

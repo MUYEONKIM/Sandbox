@@ -35,6 +35,13 @@ class Pile {
   }
 }
 
+/** 일이 끝난 뒤 말을 걸기까지(ms, 제가 정한 것, 2026-12-30 빠른 대화): 창을 닫고 숨 돌릴 만큼만 */
+const CALM_MS = 250;
+/** 이어서 또 할 수 있는 일(거두기, 낚시)은 조금 더 본다 */
+const CALM_WORK_MS = 900;
+/** 장면을 받는 사이 걷기 시작했으면 멈추기를 기다리는 시간. 서버가 그날 몫을 이미 쓴 장면이라 바로 버리지 않는다 */
+const HOLD_MS = 4000;
+
 /** 일하는 동안만 모은다. 대기 중에는 한 차례만 남기고 맵이 바뀌거나 다른 창이 열리면 버린다. */
 class Moments {
   host?: Host;
@@ -87,7 +94,7 @@ class Moments {
 
   harvest(item: string, count: number, more: boolean) {
     this.crops.add(item, count);
-    if (!more) this.after('harvest', () => this.crops.take(), undefined, 2000);
+    if (!more) this.after('harvest', () => this.crops.take(), undefined, CALM_WORK_MS);
   }
 
   fish(item: string, first: boolean, casting: () => boolean) {
@@ -97,17 +104,17 @@ class Moments {
       const catchOfDay = this.fishing;
       this.fishing = undefined;
       if (catchOfDay && (catchOfDay.first || catchOfDay.count >= 3)) return catchOfDay;
-    }, casting, 1500);
+    }, casting, CALM_WORK_MS);
   }
 
   arrived(event?: Moment) {
     if (!event) return;
     // 원정·모험은 결과 창을 닫고 마을로 건너오는 시간도 기다린 시간에 넣는다.
-    const delay = event.since === undefined ? 600 : Math.max(0, 600 - (performance.now() - event.since));
+    const delay = event.since === undefined ? CALM_MS : Math.max(0, CALM_MS - (performance.now() - event.since));
     this.after(event.moment, () => event.facts, undefined, delay);
   }
 
-  after(moment: Kind, facts: () => Facts | undefined, busy?: () => boolean, delay = 600) {
+  after(moment: Kind, facts: () => Facts | undefined, busy?: () => boolean, delay = CALM_MS) {
     const host = this.host;
     if (this.pending && this.pending.kind !== moment) this.pending.take();
     this.pending = { kind: moment, take: facts };
@@ -121,7 +128,12 @@ class Moments {
     const valid = () => this.serial === id && host.available() && host.free();
     const ask = async (data: Facts) => {
       const { data: scene } = await supabase.rpc('moment_open', { moment, facts: data });
-      if (scene && valid()) await host.play(scene, valid);
+      if (!scene) return;
+      for (const end = performance.now() + HOLD_MS; !valid();) {
+        if (this.serial !== id || performance.now() > end) return;
+        await new Promise((done) => setTimeout(done, 100));
+      }
+      await host.play(scene, valid);
     };
     const wait = () => {
       if (id !== this.serial) return;

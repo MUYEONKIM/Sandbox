@@ -29,6 +29,8 @@ const WITHERED = '꼭대기에 열매가 하나 남았다. 나무를 베면 떨�
 /** 다래의 밤 이야기가 저절로 열린 적이 있는지(접속마다 한 번) */
 let told = false;
 const TALE_MS = 2300;
+/** 거둔 열매가 바구니에 모이고 개수가 뜬 뒤 말을 걸기까지(ms) */
+const FRUIT_MS = 1700;
 const HOUR = 3600000;
 const CHECK_MS = 30000;
 const GOODS_ROOT = import.meta.env.BASE_URL + 'sprites/orchard/goods/';
@@ -260,7 +262,7 @@ export class Orchard {
         if (result.withered?.length) this.toast('나무가 시들었습니다');
         const item = rows.find(([id]) => special(id))?.[0] ?? rows[0]?.[0];
         if (state.night?.tale && !told) this.scene.time.delayedCall(TALE_MS, () => { if (this.can) void this.tell(true); });
-        else if (item) moments.after(special(item) ? 'graft' : 'fruit', () => ({ item }), undefined, 2300);
+        else if (item) moments.after(special(item) ? 'graft' : 'fruit', () => ({ item }), undefined, FRUIT_MS);
       }
     }
   }
