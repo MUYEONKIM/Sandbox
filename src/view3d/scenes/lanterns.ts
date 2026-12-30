@@ -10,7 +10,6 @@ import { kstHour, phaseOf } from '../../game/daylight';
 
 export const view = 'seat';
 export const leave = '일어나기';
-export const grain = 0.62;
 const art = sheet('lanterns', 'hand lantern shore');
 export async function load() {
   await Promise.all([loadBank(), art.load()]);

@@ -10,7 +10,6 @@ import type { Kit } from '../viewer';
  */
 export const view = 'seat';
 export const leave = '';
-export const grain = 0.6;
 
 const backOf = (land: string) => `trip/bg-camp-${land === 'plain' ? 'ruin' : land}`;
 const GROUND: Readonly<Record<string, 'earth' | 'flags' | 'sand' | 'plank'>> = { plain: 'flags', cliff: 'flags', cloud: 'flags', star: 'plank', bone: 'sand', cave: 'sand', abyss: 'sand', dragon: 'flags', hell: 'flags', castle: 'flags', volcano: 'earth' };

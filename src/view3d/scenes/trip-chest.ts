@@ -10,7 +10,6 @@ import { around, blur, ease, figure, frame, GEAR_K, Group, Heap, light, lit, mea
  */
 export const view = 'seat';
 export const leave = '';
-export const grain = 0.6;
 
 const wall = (land: string) => `trip/${runBack(land, { kind: 'chest' })}`;
 export const load = (extra?: unknown) => want(['chest', 'flags', wall(visitOf(extra).land), 'gear']);

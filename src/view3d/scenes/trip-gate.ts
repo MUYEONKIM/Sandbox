@@ -10,7 +10,6 @@ import { blur, ease, figure, flicker, FULL, frame, Group, Heap, light, lit, Mote
  */
 export const view = 'seat';
 export const leave = '';
-export const grain = 0.6;
 
 /** 지역마다: 군주, 문틀이 휘기 시작하는 높이의 몫, 문 안의 빛, 횃불 빛깔, 돌과 깃발의 빛깔 */
 type Look = readonly [lord: string, bend: number, glow: number, fire: readonly [number, number, number], stone: readonly [number, number, number], cloth: readonly [number, number, number]];

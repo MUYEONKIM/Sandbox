@@ -80,7 +80,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     let map = textures.get(name);
     if (!map) {
       map = cutout(new CanvasTexture(art.image(name) as unknown as HTMLCanvasElement));
-      map.anisotropy = 8;
+      map.anisotropy = 4;
       map.wrapS = map.wrapT = loops.has(name) ? RepeatWrapping : MirroredRepeatWrapping;
       textures.set(name, map);
     }
