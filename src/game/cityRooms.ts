@@ -215,6 +215,7 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.look === 'balcony') names.add('city/lm-islands');
     if (room.look === 'rooftop') names.add('city/dt-r-view').add('city/dt-r-view-night');
     if (id === 'down_clock') names.add('city/dt-r-gears');
+    if (id === 'river_mill') names.add('city/rg-r-millgears');
     if (room.rides) names.add('city/fr-blank');
     for (const door of room.doors ?? []) if (door.sheet) names.add(door.sheet);
     if (room.out?.sheet) names.add(room.out.sheet);

@@ -26,8 +26,11 @@
  *   AI_TALK_ORIGINS    부를 수 있는 화면 주소(쉼표로, 없으면 GitHub Pages와 로컬 5173)
  *   AI_TALK_FAKE       로컬 시험용 가짜 답(1 정상, fail API 오류, slow 시간 넘김, refusal 거절, bad 긴 글, ban 금지 낱말). 운영에는 넣지 않는다.
  *   AI_TALK_FAKE_DELAY_MS  가짜 답이 걸리는 시간(ms, 없으면 1200)
+ *   AI_TALK_FAKE_FIRST_MS, AI_TALK_FAKE_CPS  첫 조각까지 ms와 초당 글자 수. 끊김은 cut, 대답 하나 탈락은 badreply.
+ *   AI_TALK_FAKE_QUICK_CPS  빠른 형식의 글자 속도를 따로 재었을 때만 지정
  *   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY  함수 실행기가 넣어 줌
  */
+import { earlyChoices, quickSchema } from './quick.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.22.0';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
@@ -38,6 +41,9 @@ const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || SERVICE_KEY;
 const MODEL = Deno.env.get('AI_TALK_MODEL') || 'claude-sonnet-5-5';
 const FAKE = Deno.env.get('AI_TALK_FAKE') ?? '';
 const FAKE_DELAY_MS = Number(Deno.env.get('AI_TALK_FAKE_DELAY_MS') ?? '1200') || 0;
+const FAKE_FIRST_MS = Number(Deno.env.get('AI_TALK_FAKE_FIRST_MS') ?? '1000');
+const FAKE_CPS = Number(Deno.env.get('AI_TALK_FAKE_CPS') ?? '0');
+const FAKE_QUICK_CPS = Number(Deno.env.get('AI_TALK_FAKE_QUICK_CPS') ?? FAKE_CPS);
 const ORIGINS = (Deno.env.get('AI_TALK_ORIGINS') || 'https://muyeonkim.github.io,http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
   .map((s) => s.trim())
@@ -76,6 +82,7 @@ const MEMO_SCHEMA = {
 } as const;
 
 interface Begin {
+  quick?: boolean;
   state: string;
   turn?: string;
   timeout_ms?: number;
@@ -138,6 +145,7 @@ async function signedIn(req: Request): Promise<string | null> {
 }
 
 interface Ask {
+  stream: boolean;
   npc: string;
   /** 직접 쓴 말. 없으면 선택지 턴 */
   say: string | null;
@@ -159,7 +167,7 @@ function parseAsk(text: string): Ask | null {
   if (say !== undefined && typeof say !== 'string') return null;
   if (typeof npc !== 'string' || !NPC_RE.test(npc) || typeof request !== 'string' || !UUID_RE.test(request)) return null;
   const lines = Array.isArray(shown) ? shown.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 120).slice(0, 3) : [];
-  return { npc, say: say ?? null, shown: lines, first: first === true, snow: snow === true, request };
+  return { stream: b.stream === true, npc, say: say ?? null, shown: lines, first: first === true, snow: snow === true, request };
 }
 
 interface Turn {
@@ -181,17 +189,36 @@ function shapeOk(v: unknown, memo: boolean): v is Turn {
   });
 }
 
+/** 빠른 형식의 자리 번호로 대답을 붙인다. 빈 대답과 중복 자리는 SQL에서 걸러낸다. */
+function joinReplies(value: unknown, said: boolean): unknown {
+  if (!value || typeof value !== 'object') return null;
+  const { replies, ...head } = value as Record<string, unknown>;
+  if (!Array.isArray(replies) || !Array.isArray(head.choices)) return null;
+  if (said && replies.length) return null;
+  if (!replies.every((r) => r && Number.isInteger(r.slot) && typeof r.reply === 'string' && Object.keys(r).length === 2)) return null;
+  const choices = head.choices.map((c) => {
+    if (!c || Object.keys(c).length !== 2 || typeof c.text !== 'string') return null;
+    const found = replies.filter((r) => r.slot === c.slot);
+    return { ...c, reply: found.length === 1 ? found[0].reply : '' };
+  });
+  return { ...head, choices };
+}
+
+type Progress = { text: (snapshot: string) => void; partial: Reply | null };
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** 로컬 시험용 가짜 답(AI_TALK_FAKE). 계획의 slot과 화제로 정해진 글을 만든다. 직접 한 말은 '좋'이 있으면 like, '싫'이 있으면 dislike로 판단한다. 기억 메모를 켰으면 '좋아'나 '싫어'가 든 말을 그대로 적는다. */
-async function fakeReply(b: Begin): Promise<Reply> {
+async function fakeReply(b: Begin, progress: Progress): Promise<Reply> {
   const user = JSON.parse(b.user ?? '{}') as { player_said?: string; remember_from?: string; flow?: string; plan?: { slots?: { slot: number; effect: string; topic?: string; reply_style?: string }[] } };
   const slots = (user.plan?.slots ?? []).map((s) => ({ ...s, topic: s.topic ?? `${s.slot}번 이어서 할 말` }));
   if (FAKE === 'slow') {
     await sleep((b.timeout_ms ?? 15000) + 500);
     throw new Error('fake timeout');
   }
-  await sleep(FAKE_DELAY_MS);
+  const start = Date.now();
+  const cps = b.quick ? FAKE_QUICK_CPS : FAKE_CPS;
+  await sleep(cps > 0 ? FAKE_FIRST_MS : FAKE_DELAY_MS);
   if (FAKE === 'fail') throw new Error('fake api error');
   const usage = { input_tokens: 700, output_tokens: 300, cache_read_input_tokens: 2500, cache_creation_input_tokens: 0 };
   if (FAKE === 'refusal') return { stop_reason: 'refusal', stop_details: { category: 'general_harms' }, model: 'fake', content: [], usage };
@@ -206,14 +233,34 @@ async function fakeReply(b: Begin): Promise<Reply> {
         : slots.map((s) => ({
             slot: s.slot,
             text: FAKE === 'bad' ? s.topic.repeat(3).slice(0, 30) : s.topic.slice(0, 18),
-            reply: `${s.effect} 쪽 대답입니다.${s.reply_style === '묻기' ? ' 어떠세요?' : ''}`,
+            reply: FAKE === 'badreply' && s.slot === 1 ? '긴 글 '.repeat(30)
+              : `${s.effect} 쪽 대답입니다.${cps > 0 ? ' 오늘은 해가 지기 전에 하던 일을 마치려고 해요.' : ''}${s.reply_style === '묻기' ? ' 어떠세요?' : ''}`,
           })),
     ...(b.memo ? { memo: /좋아|싫어/.test(heard ?? user.remember_from ?? '') ? (heard ?? user.remember_from ?? '').slice(0, 30) : '' } : {}),
   };
-  return { stop_reason: 'end_turn', model: 'fake', content: [{ type: 'text', text: JSON.stringify(out) }], usage };
+  const text = JSON.stringify(b.quick ? {
+    npc_line: out.npc_line,
+    choices: out.choices.map(({ slot, text }) => ({ slot, text })),
+    replies: heard === undefined ? out.choices.map(({ slot, reply }) => ({ slot, reply })) : [],
+    memo: out.memo,
+  } : out);
+  // 속도를 지정하지 않으면 기존 시험의 총 대기 시간을 지킨다.
+  const step = cps > 0 ? Math.max(1, Math.round(cps / 25)) : 8;
+  for (let i = 1; i < text.length; i += step) {
+    if (cps > 0) {
+      const due = FAKE_FIRST_MS + (i - 1) * 1000 / cps;
+      if (due > (b.timeout_ms ?? 15000)) throw new Error('fake timeout');
+      await sleep(Math.max(0, start + due - Date.now()));
+    }
+    const part = text.slice(0, i);
+    if (b.quick) progress.text(part);
+    if (FAKE === 'cut' && earlyChoices(part)) throw new Error('fake disconnect');
+  }
+  if (b.quick) progress.text(text);
+  return { stop_reason: 'end_turn', model: 'fake', content: [{ type: 'text', text }], usage };
 }
 
-async function callClaude(b: Begin, said: boolean): Promise<Reply> {
+async function callClaude(b: Begin, said: boolean, progress: Progress): Promise<Reply> {
   const [common = '', card = '', judge] = b.system ?? [];
   // 생각 끔(between_tools), effort low, 구조화 출력, system 블록 캐시(정리본 6-3). 앞의 둘은 두 가지 부르기가 같은 글이라 캐시를 함께 쓴다. fallbacks는 cyber·frontier_llm 거절일 때만 Claude Sonnet 5로 다시 돈다.
   const params = {
@@ -222,10 +269,30 @@ async function callClaude(b: Begin, said: boolean): Promise<Reply> {
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     thinking: { type: 'between_tools' },
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: b.memo ? MEMO_SCHEMA : TURN_SCHEMA } },
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: b.quick ? quickSchema(b.memo) : b.memo ? MEMO_SCHEMA : TURN_SCHEMA } },
     system: (said && judge ? [common, card, judge] : [common, card]).map((text) => ({ type: 'text', text, cache_control: { type: 'ephemeral' } })),
     messages: [{ role: 'user', content: b.user ?? '{}' }],
   };
+  if (b.quick) {
+    const timeout = b.timeout_ms ?? 15000;
+    // SDK의 요청 제한과 별도로, 첫 응답 뒤 조각이 끊겼을 때도 전체 시간을 제한한다.
+    // deno-lint-ignore no-explicit-any
+    const stream = claude().beta.messages.stream(params as any, { timeout, maxRetries: 0 });
+    const timer = setTimeout(() => stream.abort(), timeout);
+    let stopped = false;
+    try {
+      stream.on('text', (_, snapshot) => progress.text(snapshot));
+      stream.on('streamEvent', (event, snapshot) => {
+        progress.partial = snapshot as unknown as Reply;
+        if (event.type === 'message_stop') stopped = true;
+      });
+      const message = await stream.finalMessage();
+      if (!stopped) throw new Error('incomplete stream');
+      return message as unknown as Reply;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   // deno-lint-ignore no-explicit-any
   const res = await claude().beta.messages.create(params as any, { timeout: b.timeout_ms ?? 15000, maxRetries: 0 });
   return res as unknown as Reply;
@@ -248,33 +315,56 @@ function reasonOf(e: unknown) {
 }
 
 /** pending 하나(선택지 턴 또는 직접 한 말)를 끝낸다. 화면에 돌려줄 모양을 돌려준다. */
-async function make(b: Begin, said: boolean): Promise<unknown> {
+async function make(b: Begin, said: boolean, early?: (data: unknown) => void): Promise<unknown> {
   const turn = b.turn!;
   const started = Date.now();
+  let saving: Promise<void> | undefined;
+  let rejected = false;
+  /** 선택지를 화면에 보낸 때(ms). 기록에만 남긴다 */
+  let early_ms: number | undefined;
+  const progress: Progress = {
+    partial: null,
+    text(snapshot) {
+      if (!early || said || saving) return;
+      const options = earlyChoices(snapshot);
+      if (!options) return;
+      // 모델은 계속 쓰게 두고, 완료와 실패 모두 이 저장이 끝난 뒤 처리한다.
+      saving = rpc<Begin>('ai_talk_early', { turn, options }).then((view) => {
+        if (view.state === 'turn') {
+          early(view);
+          early_ms = Date.now() - started;
+        } else rejected = true;
+      }).catch(() => console.log(JSON.stringify({ fn: 'ai-talk', turn, result: 'early-error' })));
+    },
+  };
   let res: Reply;
   try {
-    res = FAKE ? await fakeReply(b) : await callClaude(b, said);
+    res = FAKE ? await fakeReply(b, progress) : await callClaude(b, said, progress);
   } catch (e) {
     // API 오류, 키 오류, 한도, 시간 넘김: 서버 잇단 실패로 센다
-    const reason = reasonOf(e);
-    const usage = usageOf(null, started);
+    await saving;
+    const reason = b.quick && !(e instanceof Anthropic.APIError) ? 'stream error' : reasonOf(e);
+    const usage = usageOf(progress.partial, started);
     console.log(JSON.stringify({ fn: 'ai-talk', said, turn, result: 'api-fail', reason, ms: Date.now() - started }));
     return said
       ? await rpc('ai_say_fail', { say: turn, reason, usage, api_error: true })
       : await rpc('ai_talk_fail', { turn, reason, usage, api_error: true });
   }
+  await saving;
   const usage = usageOf(res, started);
-  console.log(JSON.stringify({ fn: 'ai-talk', said, turn, stop: res.stop_reason, ...usage }));
+  console.log(JSON.stringify({ fn: 'ai-talk', said, turn, stop: res.stop_reason, early_ms, ...usage }));
   let out: unknown = null;
   let why: string | null = null;
   if (res.stop_reason === 'refusal') why = `refusal ${res.stop_details?.category ?? 'none'}`;
   else if (res.stop_reason !== 'end_turn') why = `stop ${res.stop_reason}`;
+  else if (rejected) why = 'check choices';
   else {
     try {
       out = JSON.parse(res.content.find((c) => c.type === 'text')?.text ?? '');
     } catch {
       // 아래에서 모양 탈락
     }
+    if (b.quick) out = joinReplies(out, said);
     if (!shapeOk(out, b.memo === true)) why = 'check json';
   }
   const ok = why === null ? (out as Turn) : null;
@@ -283,7 +373,8 @@ async function make(b: Begin, said: boolean): Promise<unknown> {
   const done = said
     ? await rpc('ai_say_finish', { say: turn, answer: ok?.npc_line ?? null, usage, why, judge: ok?.choices[0]?.text ?? null })
     : await rpc('ai_talk_finish', { turn, said: ok!.npc_line, options: ok!.choices, usage });
-  if (ok?.memo) later(note(turn, ok.memo));
+  // 선택지 턴에서는 앞서 실제로 고른 말이 있어야 기억한다. 새 선택지는 아직 하지 않은 말이다.
+  if (ok?.memo && (said || JSON.parse(b.user ?? '{}').remember_from)) later(note(turn, ok.memo));
   return done;
 }
 
@@ -301,6 +392,32 @@ async function note(turn: string, memo: string) {
   }
 }
 
+/** 연결이 닫혀도 저장을 멈추지 않는다. 모델의 원문 대신 SQL이 검사한 화면용 값만 쓴다. */
+function streamTurn(b: Begin, said: boolean, origin: string | null) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (event: string, data: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch { /* 창을 닫음 */ }
+      };
+      later(make(b, said, (view) => send('early', view)).then((view) => {
+        send((view as Begin).state === 'fail' ? 'fail' : 'done', view);
+      }).catch(() => {
+        console.log(JSON.stringify({ fn: 'ai-talk', turn: b.turn, result: 'error' }));
+        send('fail', { state: 'fail' });
+      }).finally(() => {
+        try { controller.close(); } catch { /* 창을 닫음 */ }
+      }));
+    },
+  });
+  return new Response(body, { headers: {
+    ...cors(origin), 'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no',
+  } });
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
@@ -314,16 +431,18 @@ Deno.serve(async (req) => {
     if (!who) return reply({ error: 'not signed in' }, 401, origin);
     const said = ask.say !== null;
     const begin = said
-      ? await rpc<Begin>('ai_say_begin', { who, target_npc: ask.npc, said: ask.say, snow: ask.snow, request: ask.request })
+      ? await rpc<Begin>('ai_say_begin', { who, target_npc: ask.npc, said: ask.say, quick: ask.stream, snow: ask.snow, request: ask.request })
       : await rpc<Begin>('ai_talk_begin', {
           who,
           target_npc: ask.npc,
+          quick: ask.stream,
           shown: ask.shown,
           first_in_window: ask.first,
           snow: ask.snow,
           request: ask.request,
         });
     if (begin.state !== 'make') return reply(begin, 200, origin);
+    if (ask.stream && begin.quick) return streamTurn(begin, said, origin);
     const work = make(begin, said).catch((e) => {
       console.log(JSON.stringify({ fn: 'ai-talk', turn: begin.turn, result: 'error', reason: reasonOf(e) }));
       return { state: 'fail' };

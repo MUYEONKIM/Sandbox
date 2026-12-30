@@ -513,6 +513,17 @@ export function face(art: FaceArt, along: number, z: number, down: number, up: n
   return up < 2 ? mul(c, 0.78) : c;
 }
 
+const STILT = [0x5a3d28, 0x7a5638, 0x946b46, 0x6b4a30] as const;
+/** 물 위에 말뚝을 박은 나무 마루의 앞면: 널 끝, 가로보, 반 칸마다 선 말뚝, 그 사이 어두운 물 */
+function stilts(along: number, down: number, up: number): number {
+  if (down < 3) return along % 4 === 0 ? STILT[0] : down ? 0xa67a50 : 0xc79a6a;
+  if (down < 6) return down === 3 ? 0x4a3222 : along % 32 === 9 ? STILT[0] : 0x84603e;
+  const x = along & 15;
+  if (x < 4) return up < 2 ? 0x3c3a34 : mul(STILT[x === 0 ? 3 : x === 1 ? 2 : x === 2 ? 1 : 0], down === 6 ? 0.7 : 1);
+  if (up < 1) return hash2(along >> 1, 3) > 0.4 ? 0x9cc7d0 : 0x3d7089;
+  return hash2(along >> 2, down) > 0.9 ? 0x35627a : down < 9 ? 0x1d3646 : 0x28495c;
+}
+
 /** 물 위의 돌판(HillLook.slab)이 물에서 떠 있는 높이(px). 0단의 바닥도 이만큼 옆면이 보인다. */
 export const SLAB_DROP = 8;
 /** 돌판의 옆면 한 픽셀. down: 윗변에서 내려온 px, thick: 옆면의 높이. 밝은 윗돌 아래로 두 칸 너비의 큰 돌이 이어지고, 한 단 넘게 높으면 놋쇠 띠가 지난다. 물에 닿는 두 줄은 젖어 어둡다. */
@@ -1314,7 +1325,9 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
         const w = turnPoint(c.vx + eu, c.vy + ev, back, size);
         const crag = cragAt(w.x, w.y) + (hash2(along >> 1, 23) - 0.5) * 0.06 > 0.54;
         // 물에 닿은 턱. 맵 밖으로 떨어지는 절벽은 아니다.
-        const walled = built !== null && built[c.x + c.y * size] > 0;
+        const kind = built ? built[c.x + c.y * size] : 0;
+        const walled = kind > 0 && !look?.cliff.earthy?.includes(kind >> 4);
+        const posts = kind > 0 && look?.cliff.posts === kind >> 4 && !c.water && !c.stairs;
         const wet = look?.cliff.crust !== undefined && front !== undefined && front !== null && (front.water || view.hill.isNearWater(c.x, c.y, 1));
         for (let y = start; y < bottom; y++) {
           const z = TILE_H - r0 - y - 1;
@@ -1324,6 +1337,10 @@ export function* paintHillSteps(canvas: HTMLCanvasElement, left: number, view: H
             const X = X0 + col;
             const Y = p.y + y;
             if (X >= 0 && X < W && Y >= 0 && Y < H) dst[X + Y * W] = pack(mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag, deep, look, false, walled), f * 0.5));
+            continue;
+          }
+          if (posts) {
+            put(col, p.y + y, mul(stilts(along, y - start, up), f));
             continue;
           }
           put(col, p.y + y, c.water ? mul(fall(along, z, y - start, up, falls), leftSide ? 1 : 0.88) : mul(face(faces[side - 1], along, z, y - start, up, side, snow, crag, deep, look, wet, walled), wet ? f * 1.08 : f));

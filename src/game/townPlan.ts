@@ -719,7 +719,7 @@ export const isTownSnowBlock = (id: string) => id.startsWith('hd_') || id === 'b
 /** 그 가운데 잎의 밝은 자리까지 눈으로 덮는 것(꽃·덤불·다듬은 나무·억새) */
 export const isTownLeafy = (frame: string) => /hydrangea|tulip|lily|lupine|iris|bluebell|camellia|topiary|pampas|marram/.test(frame);
 /** 크리스마스 동안 시작마을에서 두꺼운 눈을 얹는 소품 그림(눈 판이 없던 덤불·과일나무·전나무, GameScene.snowyTexture) */
-const TOWN_DEEP_SNOW = new Set(['camp/bush-a', 'camp/bush-b', 'work-fruittree', 'camp/fir-s', 'camp/fir-m', 'town/orchard-arch', 'town/orchard-arch-x']);
+const TOWN_DEEP_SNOW = new Set(['camp/bush-a', 'camp/bush-b', 'work-fruittree', 'camp/fir-s', 'camp/fir-m', 'town/farm-arch', 'town/farm-arch-x', 'town/orchard-arch', 'town/orchard-arch-x']);
 export const isTownDeepSnow = (key: string) => TOWN_DEEP_SNOW.has(key);
 /** 야외 의자 앉는 자리 [x, y, 보는 쪽(기본 보기), 앉으러 가는 칸 x, y](TZ_seats.csv, campfire.ts TOWN_CHAIR_SEATS) */
 export const TOWN_CHAIRS: readonly (readonly [number, number, 'SE' | 'SW' | 'NW' | 'NE', number, number])[] = [

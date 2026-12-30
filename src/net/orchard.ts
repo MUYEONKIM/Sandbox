@@ -38,7 +38,9 @@ export interface Grove {
   bag: Record<string, number>;
   shop: {
     kinds: {
-      id: OrchardFruit; label: string; price: number; days: number; hours: number;
+      id: OrchardFruit; label: string; price: number;
+      /** 심어서 첫 열매까지, 거둔 뒤 다시 열리기까지(시간) */
+      grow: number; hours: number;
       amount: number; worth: number; special: boolean;
     }[];
     soil: number;

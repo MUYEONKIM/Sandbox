@@ -199,11 +199,15 @@ export class FairPark {
 const COLORS = [0xffbd4c, 0xf96f86, 0x6de9ec, 0xffefa6, 0xd6a3ff, 0x88ffad];
 const GLOW = 'fair-firework-glow';
 
-class Fireworks {
+/** 놀이공원의 불꽃. at을 주면 그 자리(월드 px, 솟는 곳)의 하늘에 띄운다(강변의 북쪽 하늘). null이면 보이지 않는다 */
+export class Fireworks {
   private sparks: Phaser.GameObjects.Graphics;
   private lights: Image[] = [];
 
-  constructor(private host: FairHost) {
+  constructor(
+    private host: Pick<FairHost, 'scene' | 'keep' | 'above'>,
+    private at?: () => { x: number; y: number } | null,
+  ) {
     this.sparks = host.scene.add.graphics().setDepth(host.above + 0.1).setVisible(false);
   }
 
@@ -233,9 +237,9 @@ class Fireworks {
   update(time: number) {
     const ms = (time + 9 * 3600000) % 86400000 - 21 * 3600000;
     const g = this.sparks;
-    const p = gridToWorld(50, 38);
+    const p = this.at ? this.at() : gridToWorld(50, 38);
     const v = this.host.scene.cameras.main.worldView;
-    if (ms < 0 || ms >= 180000 || p.x < v.left - 275 || p.x > v.right + 275 || p.y < v.top - 180 || p.y > v.bottom + 550) {
+    if (!p || ms < 0 || ms >= 180000 || p.x < v.left - 275 || p.x > v.right + 275 || p.y < v.top - 180 || p.y > v.bottom + 550) {
       if (g.visible) {
         g.clear().setVisible(false);
         for (const light of this.lights) light.setVisible(false);
@@ -258,7 +262,7 @@ class Fireworks {
       if (age < 650) {
         for (let j = 0; j < 9; j++) {
           const t = Math.max(0, (age - 14 * j) / 650);
-          g.fillStyle(0xffe89c, 1 - j * 0.1).fillRect(p.x + (x - p.x) * t, p.y - 116 + (y - p.y + 116) * t, 2, 3);
+          g.fillStyle(0xffe89c, 1 - j * 0.1).fillRect(p.x + (x - p.x) * t, p.y - (this.at ? 40 : 116) + (y - p.y + (this.at ? 40 : 116)) * t, 2, 3);
         }
         continue;
       }
@@ -285,6 +289,6 @@ class Fireworks {
     const floor = gridToWorld(50, 51);
     this.lights[0].setPosition(p.x, p.y - 166).setDisplaySize(440, 270);
     this.lights[1].setPosition(floor.x, floor.y).setDisplaySize(300, 140);
-    for (const light of this.lights) light.setVisible(flash > 0).setTint(tint).setAlpha(flash * 0.38);
+    for (const light of this.lights) light.setVisible(flash > 0 && !(this.at && light === this.lights[1])).setTint(tint).setAlpha(flash * 0.38);
   }
 }

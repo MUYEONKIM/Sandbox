@@ -1,0 +1,15 @@
+select
+ (select count(*)=12 and bool_and(k.grow_hours=v.hours) from public.orchard_kinds k join
+   (values ('tangerine',1),('apple',4),('pear',8),('cherry',8),('peach',12),('persimmon',24)) v(base,hours) on v.base=k.base) hours,
+ (select bool_and(k.price=v.price and k.hours=v.every and k.amount=v.amount) and count(*)=12 from public.orchard_kinds k join
+   (values ('apple',6000,12,4),('cherry',7500,8,6),('dew_cherry',11250,8,6),('dusk_persimmon',30000,24,3),('honey_tangerine',7500,12,4),('moon_pear',10500,20,2),
+    ('peach',15000,24,3),('pear',7000,20,2),('persimmon',20000,24,3),('rose_peach',22500,24,3),('star_apple',9000,12,4),('tangerine',5000,12,4)) v(id,price,every,amount) on v.id=k.id) prices_same,
+ (select coalesce(bool_and(l.grown=t.planted+k.grow_hours*interval '1 hour' or t.gift),true) from public.orchard_life l join public.orchard_trees t using(player,slot) join public.orchard_kinds k on k.id=l.kind) trees_grown,
+ (select coalesce(bool_and(l.water_at=coalesce(t.watered_at+k.grow_hours*interval '15 minutes',t.planted) and l.soil_at=coalesce(t.soiled_at+k.grow_hours*interval '15 minutes',t.planted)),true)
+   from public.orchard_life l join public.orchard_trees t using(player,slot) join public.orchard_kinds k on k.id=l.kind) trees_care,
+ (select count(*) from public.orchard_life)=(select count(*) from public.orchard_trees) trees_all,
+ (select coalesce('security_invoker=true'=any(reloptions),false) from pg_class where oid='public.orchard_life'::regclass) invoker,
+ pg_get_functiondef('public.orchard_grove()'::regprocedure) like '%''grow'',grow_hours%' grove,
+ (select prosecdef and provolatile='s' and has_function_privilege('authenticated',oid,'execute') from pg_proc where oid='public.orchard_grove()'::regprocedure) grove_open,
+ not has_table_privilege('authenticated','public.orchard_life','select') and not has_table_privilege('anon','public.orchard_kinds','select') closed,
+ public.ranch_setting('care_hours')=6 ranch_same;

@@ -1,0 +1,5 @@
+select
+ (select value=100 and enabled from public.content_settings where key='ai.choice2_weight') two,
+ (select value=0 and enabled from public.content_settings where key='ai.choice3_weight') three,
+ (select count(*)>=1 from public.content_ai_patterns where choice_count=2 and enabled and weight>0) patterns,
+ (select count(*)=0 from public.content_settings where key ~ '^ai\.' and key not in ('ai.choice2_weight','ai.choice3_weight') and updated_at>now()-interval '2 minutes') others_same;

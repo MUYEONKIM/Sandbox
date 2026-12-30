@@ -1,6 +1,7 @@
 import { addNpcWords, type NpcLine, type NpcWords } from '../game/npcLines';
 import { addResidentWords } from '../game/residentLines';
 import { RESIDENTS, setResidentNames } from '../game/residents';
+import { rememberRomance } from './npcRomance';
 import { supabase } from './supabase';
 
 /**
@@ -47,13 +48,14 @@ function wordsOf(rows: readonly Row[]): NpcWords | null {
 async function read(ids: readonly string[]) {
   try {
     const [npcs, lines] = await Promise.all([
-      supabase.from('content_npcs').select('id, name').in('id', ids).eq('enabled', true),
+      supabase.from('content_npcs').select('id, name, romance').in('id', ids).eq('enabled', true),
       supabase.from('content_lines').select('speaker, slot, text, tag').in('speaker', ids).eq('enabled', true).order('sort'),
     ]);
     if (npcs.error || lines.error) return false;
-    for (const { id, name } of npcs.data as { id: string; name: string }[]) {
+    for (const { id, name, romance } of npcs.data as { id: string; name: string; romance: boolean }[]) {
       const words = wordsOf((lines.data as Row[]).filter((r) => r.speaker === id));
       if (!words) continue;
+      rememberRomance(id, romance);
       addNpcWords(id, words);
       addResidentWords(id, words);
       loaded.set(id, name);

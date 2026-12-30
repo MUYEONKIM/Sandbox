@@ -7,6 +7,7 @@ import { loadSoon } from '../view3d/look';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SIGHTS } from './sights/arts';
 import { DOWN_SIGHTS } from './sights/down';
+import { RIVER_SIGHTS } from './sights/river';
 import { HOMES_SIGHTS } from './sights/homes';
 import { TOWER_SIGHTS } from './sights/tower';
 
@@ -30,7 +31,7 @@ export interface Sight {
   titles?: readonly string[];
 }
 
-const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS, ...ARTS_SIGHTS, ...DOWN_SIGHTS };
+const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS, ...ARTS_SIGHTS, ...DOWN_SIGHTS, ...RIVER_SIGHTS };
 
 interface Tile {
   x: number;
@@ -152,7 +153,7 @@ export class Sights {
       const { x, y } = this.host.here();
       // 받는 사이에 다른 칸으로 걸어갔으면 열지 않는다.
       const still = () => this.list === here && !this.shown?.isOpen && this.host.here().x === x && this.host.here().y === y;
-      const id = isScope(sight) ? 'city-scope' : 'gallery';
+      const id = sight.id === 'river-scope' ? 'river-scope' : isScope(sight) ? 'city-scope' : 'gallery';
       void Promise.all([import('../view3d/artsVisit'), loadSoon(id)])
         .then(([{ visit }]) => {
           if (!still()) return;
@@ -168,5 +169,5 @@ export class Sights {
 }
 
 function isScope(sight: Sight) {
-  return sight.id === 'homes-lookout' || /^tower-(scope|deck)-/.test(sight.id);
+  return sight.id === 'river-scope' || sight.id === 'homes-lookout' || /^tower-(scope|deck)-/.test(sight.id);
 }

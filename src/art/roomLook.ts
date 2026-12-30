@@ -29,6 +29,8 @@ export interface RoomLook {
   mould?: true;
   /** 창밖 풍경(view, 벽 장식의 창과 아치)이 높은 데서 내려다본 것이 아니라 산기슭에서 올려다본 것이다 */
   low?: true;
+  /** 창밖과 열린 문밖이 강이다(강변의 배 창고, 물레방앗간, 등대): 물결, 건너편 둑의 단풍나무, 하늘 */
+  river?: true;
   slope?: number;
   balcony?: boolean;
   park?: boolean;
@@ -61,6 +63,8 @@ interface FloorStyle {
 export const ROOM_FLOORS = {
   flood: { floor: 'pool', tones: [0x234659, 0x2a5362, 0x609ba2], grout: 0x4f4239 },
   drift: { floor: 'stone', tones: [0xc7e7f4, 0xd7f1fb, 0xcce7f3], grout: 0xb7d9e9 },
+  // 배 창고 안으로 들어온 강물(2026-12-30)
+  slip: { floor: 'pool', tones: [0x3a7388, 0x44809a, 0x8cc2cc], grout: 0x4f4239 },
   bilge: { floor: 'pool', tones: [0x285064, 0x325d69, 0x4d838a], grout: 0x4f4239 },
   waterlight: { floor: 'glow', tones: [0x83f4ff], grout: 0 },
   walnut: { floor: 'plank', tones: [0x9a6a42, 0x8f6039, 0xa5744a], grout: 0x5e3d22 },
@@ -204,6 +208,10 @@ export const ROOM_LOOKS = {
   rooftop: { roof: true, floor: 'stone', tones: [0xd6c8b2, 0xcabba4, 0xe0d4c0], grout: 0xa4937c, wall: 0xf0e4cc, base: 0xc2ab8a, trim: 0xe0b058, edge: [0xe6d6ba, 0xc8b492] },
   belfry: { brick: 0x9a7f62, floor: 'plank', tones: [0xa9794c, 0x9f6f43, 0xb38456], grout: 0x664420, wall: 0xd2b592, panel: 0xa58868, base: 0x6a4a30, trim: 0xe6b860, edge: [0x8a6c4c, 0x72583c] },
   records: { floor: 'plank', tones: [0xb07a50, 0xa67046, 0xbb865c], grout: 0x70462a, wall: 0xf3e6cc, panel: 0x2f6468, base: 0x1f4448, trim: 0xe6b860, mould: true, edge: [0x66462c, 0x553a24] },
+  // 큰 강변의 새 방 셋(2026-12-30, rooms/river.ts): 배 창고(꿀빛 세로 널과 막돌 밑단), 물레방앗간(크림 회벽과 돌바닥), 등대의 등실(흰 벽과 남색 판)
+  boatshed: { river: true, floor: 'plank', tones: [0xa67c52, 0x9c7249, 0xb0865c], grout: 0x64462c, wall: 0xc39a68, boards: 0x7c5836, base: 0x6a4a2e, trim: 0x4f6a92, edge: [0x5e4730, 0x4e3a26] },
+  millhouse: { river: true, floor: 'stone', tones: [0xcbbda2, 0xc0b196, 0xd6c9b0], grout: 0x94866c, wall: 0xf1e4c8, panel: 0xb98a58, base: 0x6e4a2c, trim: 0x8a6238, mould: true, edge: [0x857456, 0x706146] },
+  lamproom: { river: true, floor: 'plank', tones: [0xc29463, 0xb7895a, 0xcc9f70], grout: 0x7c5836, wall: 0xf6f2e8, panel: 0x4a6490, base: 0x2f4468, trim: 0xe6b860, mould: true, edge: [0x5c6c86, 0x4a5870] },
   balcony: { balcony: true, floor: 'stone', tones: [0x53658d, 0x4e5d7f, 0x5b7093], grout: 0x243152, wall: 0x40577e, base: 0x263155, trim: 0xf1ce84, edge: [0x52648a, 0x364468] },
   dome: { windowView: 'sky', floor: 'stone', tones: [0xd4dcea, 0xc4cde3, 0xe3e5f3], grout: 0x9ca8c6, wall: 0x435683, panel: 0x27365d, base: 0xb58e54, trim: 0xffe2a0, mould: true, edge: [0x52648a, 0x364468] },
   tavern: { floor: 'plank', tones: [0x7a5234, 0x70492d, 0x845b3b], grout: 0x3f2916, wall: 0xd9bf94, panel: 0x6a4428, base: 0x3f2716, trim: 0x8a6238, mould: true, edge: [0x4a3020, 0x3c2618] },
@@ -307,12 +315,13 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
     };
   }
   if (style.floor === 'pool') {
+    const full = id === 'flood' || id === 'slip';
     return (gx, gy, sx, sy) => {
       if (!inside(gx, gy)) return null;
       const depth = 1 - (gy - y0) / (y1 + 1 - y0) - Math.abs((gx - x0) / (x1 + 1 - x0) - 0.5);
       const edge = depth + hash2(Math.floor(gx * 3), Math.floor(gy * 4)) * 0.18;
-      if (id !== 'flood' && edge < 0.16) return null;
-      if (id !== 'flood' && edge < 0.22) return grout;
+      if (!full && edge < 0.16) return null;
+      if (!full && edge < 0.22) return grout;
       const glint = hash2(Math.floor(sx / 5), sy);
       return glint > 0.95 ? tones[2] : glint > 0.69 ? tones[1] : tones[0];
     };
@@ -459,6 +468,29 @@ const mix = (a: Color, b: Color, t: number): Color =>
   (Math.round(((a >> 16) & 255) + ((((b >> 16) & 255) - ((a >> 16) & 255)) * t)) << 16) |
   (Math.round(((a >> 8) & 255) + ((((b >> 8) & 255) - ((a >> 8) & 255)) * t)) << 8) |
   Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+
+/** 강변의 방에서 보이는 강: x는 벽을 따라 잰 px, t는 아래에서 위로 0~1 */
+function riverView(x: number, t: number, dark: boolean): Color {
+  const bank = 0.5 + Math.sin(x / 37) * 0.012;
+  if (t < bank) {
+    // 물결은 가까울수록 굵다. 밤에는 건너편 등불이 길게 비친다.
+    const row = Math.floor(Math.sqrt(t / bank) * 22);
+    const wave = hash2(Math.floor((x + row * 5) / (13 - row / 2.5)), row);
+    if (dark) return Math.abs((x % 58) - 20) < 2 && row % 2 ? 0xe0b06a : wave > 0.84 ? 0x3a5478 : mix(0x1b2f50, 0x263f63, t / bank);
+    return wave > 0.86 ? 0xc6e4e6 : wave < 0.12 ? 0x3f8196 : mix(0x4b90a5, 0x86bfc9, t / bank);
+  }
+  if (t < bank + 0.035) return dark ? 0x4a4860 : 0xe2d6bc;
+  const crown = bank + 0.16 + Math.abs(Math.sin(x / 9.5 + Math.sin(x / 31) * 2)) * 0.07;
+  if (t < crown) {
+    if (dark) return Math.abs((x % 58) - 20) < 1.5 && t < bank + 0.09 ? 0xffd88a : 0x232c48;
+    const tree = hash2(Math.floor(x / 19), 5);
+    const leaf = tree > 0.72 ? 0x4f7b56 : tree > 0.46 ? 0xd98f3a : tree > 0.24 ? 0xb9523a : 0xe2b250;
+    return hash2(x >> 1, Math.floor(t * 60)) > 0.62 ? shade(leaf, 1.14) : t < bank + 0.07 ? shade(leaf, 0.76) : leaf;
+  }
+  const k = (t - bank) / (1 - bank);
+  if (dark) return hash2(x, Math.floor(t * 70)) > 0.99 ? 0xfff3c4 : mix(0x344268, 0x18203f, k);
+  return Math.sin(x / 23) + Math.sin(x / 9) * 0.4 - Math.abs(t - 0.86) * 14 > 0.6 ? 0xfafdff : mix(0xe2f1f6, 0x92c8ea, k);
+}
 
 /**
  * 통유리 밖의 먼 풍경 한 점. 아래에서 위로 숲, 집들, 강이나 못(쪽마다 다름), 먼 산, 하늘이다. side는 벽마다 다른 수(0~3)다.
@@ -821,11 +853,12 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
           const sea = mix(0x145279, 0x77e4ea, j / h);
           return (u + v) % 23 < 2 ? mix(sea, 0xffffff, 0.5) : sea;
         }
-        if (kind === 'window' || look.windowView === 'sky') {
+        if ((kind === 'window' && !look.river) || look.windowView === 'sky') {
           if (dark || look.windowView === 'sky') return hash2(u, v) > 0.985 ? 0xfff3c4 : mix(0x2a3558, 0x141a36, j / h);
           const g = mix(0xdff3fb, 0x8fc6ea, j / h);
           return (u + v) % 23 < 2 ? mix(g, 0xffffff, 0.5) : g;
         }
+        if (look.river) return riverView(u + side * 311, open ? j / h : 0.28 + (j / h) * 0.72, dark);
         // 아치로는 하늘이 더 보이게 풍경을 조금 내려 잡는다.
         const far = farView(side, u, open ? 0.22 + (j / h) * 0.78 : j / h, dark, look.low);
         return !open && (u + v) % 41 < 2 && !dark ? mix(far, 0xffffff, 0.35) : far;

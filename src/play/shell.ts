@@ -24,6 +24,7 @@ export function playShell(ctx: PlayContext, kind: string, title: string): Shell 
   const closers: (() => void)[] = [];
 
   const onDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement && body.contains(e.target)) return;
     if (e.key === 'Escape') return;
     // 브라우저 단축키(새로 고침, 개발 도구)는 그대로 둔다.
     if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;

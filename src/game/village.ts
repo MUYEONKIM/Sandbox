@@ -31,7 +31,8 @@ const BUILDINGS: Building[] = [
   ...(downMoved() ? [] : [{ sprite: CLINIC.sprite, x: CLINIC.x, y: CLINIC.y, w: CLINIC.w, d: CLINIC.d }]),
   { sprite: KITCHEN.sprite, x: KITCHEN.x, y: KITCHEN.y, w: KITCHEN.w, d: KITCHEN.d },
   { sprite: BARN.sprite, x: BARN.x, y: BARN.y, w: BARN.w, d: BARN.d },
-  // 과수원으로 나가는 나무 문: 기둥 사이 두 칸은 지나다닌다.
+  // 농장과 과수원으로 나가는 나무 문: 기둥 사이 칸은 지나다닌다.
+  { sprite: 'town/farm-arch-x', x: 63, y: 26, w: 1, d: 4, open: [63, 27, 63, 28] },
   { sprite: 'town/orchard-arch-x', x: 63, y: 31, w: 1, d: 4, open: [63, 32, 63, 33] },
   // 단독주택 10채(2026-12-18, homes.ts)
   ...HOMES.map(({ sprite, x, y, w, d }) => ({ sprite, x, y, w, d })),
