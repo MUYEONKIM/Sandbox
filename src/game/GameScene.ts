@@ -114,7 +114,7 @@ import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from '
 import { bakesAhead, dressFurniture, dressProps, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
 import { isLandmarkRoom } from './rooms/landmarks';
 import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomProps, roomSprites, VIEW_ROOMS } from './cityRooms';
-import { setRoomNight } from '../art/roomLook';
+import { setRoomNight, WALL_ART } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
 import { VIEW3D_ON } from '../view3d/on';
@@ -7979,12 +7979,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const shopArt = shopRoomSprites(to).flatMap(spriteViews);
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
-    if (isShopRoom(to) || bakesAhead(to)) this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
     // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts)도 같은 길이다.
-    else if (Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
+    if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
       const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
       // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
-      if (roomReady && roomArt.some((sprite) => sprite === 'city/lm-views' || sprite === 'city/lm-dragon' || sprite === 'city/lm-breach' || sprite === 'city/lm-hull' || sprite === 'city/lm-islands')) void roomReady.then(bake);
+      if (roomReady && roomArt.some((name) => WALL_ART.has(name))) void roomReady.then(bake);
       else bake();
     }
     const dark = () => {

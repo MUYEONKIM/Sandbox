@@ -40,6 +40,7 @@ export function prepareEngine() {
     render: { skipUnreadyShaders: true },
   });
   game = made;
+  keepRunning(made);
   made.canvas.style.visibility = 'hidden';
   made.events.once(Phaser.Core.Events.READY, () => {
     if (made.input.keyboard) made.input.keyboard.enabled = entered;
@@ -50,6 +51,32 @@ export function prepareEngine() {
     batchOnPhone(made);
     void warmUp(made);
   });
+}
+
+/** 같은 오류를 콘솔에 다시 적는 간격(ms) */
+const ERROR_LOG_MS = 5000;
+
+/**
+ * 한 프레임에서 오류가 나도 다음 프레임을 그린다(2026-12-30). Phaser(dom/RequestAnimationFrame.js)는 콜백이 던지면 다음 프레임을 부르지 않아
+ * 그림 하나가 늦게 온 것만으로도 게임 전체가 멈췄다. 오류는 콘솔에 그대로 남긴다.
+ */
+function keepRunning({ loop }: Phaser.Game) {
+  const { raf } = loop;
+  const start = raf.start.bind(raf);
+  let last = '';
+  let at = -Infinity;
+  raf.start = (callback, ...rest) =>
+    start((time: number) => {
+      try {
+        callback(time);
+      } catch (error) {
+        const text = String(error);
+        if (text === last && time - at < ERROR_LOG_MS) return;
+        last = text;
+        at = time;
+        reportError(error);
+      }
+    }, ...rest);
 }
 
 /** 준비한 엔진에 장면을 얹어 시작한다. */
