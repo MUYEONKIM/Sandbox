@@ -52,7 +52,7 @@ export interface RoomLook {
 
 /** 구역 바닥의 꼴: 방 바닥 꼴 다섯에 가운데 무늬(medallion), 탈것이 서는 낮은 바닥(pit), 승강장 끝의 노란 선(line)을 더했다. border는 구역 테두리 줄이다. */
 interface FloorStyle {
-  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun' | 'glow' | 'pool' | 'lantern';
+  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun' | 'glow' | 'pool' | 'lanes' | 'lantern';
   tones: readonly Color[];
   grout: Color;
   border?: Color;
@@ -61,6 +61,7 @@ interface FloorStyle {
 export const ROOM_FLOORS = {
   flood: { floor: 'pool', tones: [0x234659, 0x2a5362, 0x609ba2], grout: 0x4f4239 },
   drift: { floor: 'stone', tones: [0xc7e7f4, 0xd7f1fb, 0xcce7f3], grout: 0xb7d9e9 },
+  pool_water: { floor: 'lanes', tones: [0x46a5c9, 0x55b3d4, 0xa9e3ef], grout: 0xf2f4ec, border: 0x2c7ea6 },
   bilge: { floor: 'pool', tones: [0x285064, 0x325d69, 0x4d838a], grout: 0x4f4239 },
   waterlight: { floor: 'glow', tones: [0x83f4ff], grout: 0 },
   walnut: { floor: 'plank', tones: [0x9a6a42, 0x8f6039, 0xa5744a], grout: 0x5e3d22 },
@@ -298,6 +299,22 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
       if (id !== 'flood' && edge < 0.22) return grout;
       const glint = hash2(Math.floor(sx / 5), sy);
       return glint > 0.95 ? tones[2] : glint > 0.69 ? tones[1] : tones[0];
+    };
+  }
+  if (style.floor === 'lanes') {
+    // 수영장: 흰 테두리와 안쪽 벽 그늘, 두 칸마다 붉고 흰 줄, 물길 가운데의 짙은 바닥 줄
+    return (gx, gy, sx, sy) => {
+      if (!inside(gx, gy)) return null;
+      const u = gx - x0;
+      const v = gy - y0;
+      const edge = Math.min(u, v, x1 + 1 - gx, y1 + 1 - gy);
+      if (edge < 0.22) return grout;
+      if (u < 0.6 || v < 0.75) return border ?? grout;
+      const lane = v % 2;
+      if (v > 1 && y1 + 1 - gy > 1 && Math.min(lane, 2 - lane) < 0.07) return Math.floor(u * 1.5) % 2 ? 0xf4f0e6 : 0xd9553f;
+      if (Math.abs(lane - 1) < 0.1 && u > 1.6 && x1 + 1 - gx > 1.6) return border ?? grout;
+      const glint = hash2(Math.floor((sx + sy) / 6), sy);
+      return glint > 0.94 ? tones[2] : glint > 0.6 ? tones[1] : tones[0];
     };
   }
   if (style.floor === 'medallion') {

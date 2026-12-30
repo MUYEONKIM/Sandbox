@@ -1,9 +1,9 @@
 import { CITY, OUT_HALF } from './cityLook';
 import { fieldAt, type FieldPattern } from './fieldPattern';
-import { aim, APRICOT, at, BRICKS, cobble, DARK, f, flowers, GREY, gx, gy, kerb, MIXED, n, PALE, rag, round, sideOf, slab, snow, snowed, STONES, WARM } from './fieldBrush';
+import { aim, APRICOT, at, boards, BRICKS, cobble, DARK, f, flowers, GREY, gx, gy, kerb, MIXED, n, PALE, rag, round, sideOf, slab, snow, snowed, STONES, WARM } from './fieldBrush';
 import type { LookPoint, StreetLook } from './hillLook';
 import { frac, type Color } from './pixels';
-import { SCHOOL, TRACK } from './schoolLook';
+import { COURTS, FIELD, SCHOOL, TRACK } from './schoolLook';
 import { TOWN_TONES } from './townPalette';
 
 /**
@@ -62,8 +62,9 @@ function track(): Color {
   const chalk = rag < 0.36 && !(snow && n > 0.42);
   const mid = (ax + bx) / 2;
   if (r < TRACK.inner - 0.08) {
-    if (chalk && (Math.abs(gx - mid) < 0.06 || Math.abs(Math.hypot(gx - mid, gy - ay) - 1.8) < 0.06)) return LINE;
-    return f.lawn[at];
+    if (chalk && (Math.abs(gx - mid) < 0.06 || Math.abs(Math.hypot(gx - mid, gy - ay) - 1.8) < 0.06 || pitch(Math.abs(gx - mid), Math.abs(gy - ay)))) return LINE;
+    // 엇갈려 깎은 잔디 줄
+    return (Math.floor(gx / 2) & 1) && rag > 0.18 ? f.verge[at] : f.lawn[at];
   }
   if (snow) {
     const c = snowed(n * 0.8 + rag * 0.25 - 0.5);
@@ -74,6 +75,79 @@ function track(): Color {
   if (line && chalk) return LINE;
   if (f.litter[at] >= 0) return f.litter[at];
   return (snow ? ICY_CINDER : CINDER)[rag > 0.42 ? 3 : rag < -0.42 ? 0 : n < 0 ? 1 : 2];
+}
+/** 축구장의 금: 바깥 금과 골대 앞의 두 네모. (u, v)는 가운데에서의 거리(칸) */
+const pitch = (u: number, v: number) => {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.06;
+  if (u > 10.06 || v > 4.36) return false;
+  return near(u, 10) || near(v, 4.3) || (u > 7.4 && near(v, 2.4)) || (v < 2.4 && near(u, 7.4)) || (u > 9 && near(v, 1.3)) || (v < 1.3 && near(u, 9));
+};
+/** 칠한 코트 바닥: 넓은 얼룩과 닳은 자리. 눈은 얼룩진 자리에 얇게 앉는다. */
+const paint = (c: readonly Color[], deep: number): Color => {
+  if (snow) {
+    const s = snowed(n * 0.8 + rag * 0.25 - deep);
+    if (s >= 0) return s;
+  }
+  if (f.litter[at] >= 0) return f.litter[at];
+  return c[rag > 0.43 ? 3 : rag < -0.43 ? 0 : n < -0.1 ? 1 : 2];
+};
+const TEAL_FLOOR = [0x47676c, 0x52767a, 0x5b8185, 0x6e9396];
+const CLAY_FLOOR = [0x8f5340, 0xa6644c, 0xb27058, 0xc6866c];
+const GREEN_FLOOR = [0x3f6650, 0x4a765c, 0x548266, 0x6a977a];
+const RUBBER = [
+  [0xa0654a, 0xb77a58, 0xc28664, 0xd49b78],
+  [0x557f80, 0x64908f, 0x6f9c9a, 0x86b0ac],
+  [0xb08a45, 0xc59f56, 0xd0ab63, 0xdfc07e],
+] as const;
+/** 농구장: 바깥은 청록, 문 앞은 붉은 칠 */
+function hoops(): Color {
+  const [x0, y0, x1, y1] = COURTS.hoops;
+  const u = Math.abs(gx - (x0 + x1) / 2);
+  const v = Math.abs(gy - (y0 + y1) / 2);
+  const long = (x1 - x0) / 2 - 0.55;
+  const wide = (y1 - y0) / 2 - 0.45;
+  const ring = Math.hypot(gx - (x0 + x1) / 2, gy - (y0 + y1) / 2);
+  const hoop = Math.hypot(long - 0.6 - u, v);
+  const key = u > long - 3 && u < long && v < 1.35;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.06;
+  if (rag < 0.36 && u < long + 0.06 && v < wide + 0.06) {
+    if (near(u, long) || near(v, wide) || u < 0.06 || near(ring, 1.3)) return LINE;
+    if ((key && (v > 1.29 || u < long - 2.94)) || (near(Math.hypot(long - 3 - u, v), 1.3) && u < long - 3) || (near(hoop, 3.9) && u < long)) return LINE;
+  }
+  return paint(key || ring < 1.3 ? CLAY_FLOOR : TEAL_FLOOR, 0.72);
+}
+/** 테니스장: 초록 둘레 안에 붉은 흙빛 코트 */
+function tennis(): Color {
+  const [x0, y0, x1, y1] = COURTS.tennis;
+  const u = Math.abs(gx - (x0 + x1) / 2);
+  const v = Math.abs(gy - (y0 + y1) / 2);
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.055;
+  if (rag < 0.36 && u < 6.06 && v < 2.86) {
+    if (near(u, 6) || near(v, 2.8) || near(v, 2.1) || (near(u, 3.2) && v < 2.1) || (v < 0.055 && u < 3.2)) return LINE;
+  }
+  return paint(u < 6 && v < 2.8 ? CLAY_FLOOR : GREEN_FLOOR, 0.72);
+}
+/** 놀이터: 세 빛깔의 둥근 자리가 겹친 고무 바닥 */
+function rubber(): Color {
+  const a = Math.hypot(gx - 24, gy - 79) < 3.4;
+  const b = Math.hypot(gx - 28.5, gy - 82.5) < 2.9;
+  return paint(RUBBER[a ? 1 : b ? 2 : 0], 0.6);
+}
+function field(sub: number, look: StreetLook): Color {
+  switch (sub) {
+    case FIELD.hoops:
+      return hoops();
+    case FIELD.tennis:
+      return tennis();
+    case FIELD.play:
+      return rubber();
+    case FIELD.stand:
+      return slab(1, 1, GREY, 1);
+    case FIELD.deck:
+      return boards(false, 3);
+    default:
+      return look.track ? track() : f.soil[at];
+  }
 }
 /** 풀이 자란 빈 땅. 거리가 모두 포장된 동네는 보도 돌로 잇는다. */
 const spare = (foot: number, look: StreetLook) => (look.paved ? walk(look) : foot < 0.3 + rag * 0.3 ? f.verge[at] : f.lawn[at]);
@@ -185,7 +259,7 @@ export function streetGround(pattern: FieldPattern, p: LookPoint, look: StreetLo
     case SCHOOL.bed:
       return flowers(sub, 5, 1);
     case SCHOOL.field:
-      return look.track ? track() : f.soil[at];
+      return field(sub, look);
     case CITY.yard:
       if (sub === 1) {
         const row = frac(gy * 3);

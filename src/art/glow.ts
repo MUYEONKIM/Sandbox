@@ -305,6 +305,12 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/pk-stage', 5, 3, [0.15, 0.85], 'paper_lantern');
   // 학교: 밤에는 본관 창 몇 칸과 정문 앞 가게의 창만 켠다(체육관, 온실은 꺼 둔다)
   add('city/sc-main', 16, 5, [0.16, 0.47, 0.84]);
+  add('city/sg-main', 31, 5, [0.06, 0.22, 0.5, 0.72, 0.94]);
+  add('city/sg-library', 11, 5, [0.14, 0.86]);
+  add('city/sg-science', 6, 6, [0.5]);
+  add('city/sg-canteen', 6, 4, [0.5]);
+  add('city/sg-kiosk', 4, 3, [0.25, 0.7]);
+  add('city/sg-pool', 8, 7, [0.5]);
   add('city/sc-snack', 5, 4, [0.3, 0.75]);
   add('city/sc-shop', 4, 3, [0.7]);
   // 골목길과 빌라촌: 가게와 담장 집의 창, 빌라의 창 몇 칸

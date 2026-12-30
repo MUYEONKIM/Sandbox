@@ -1,25 +1,30 @@
 import './play.css';
 import { element } from '../ui/dom';
 import type { PlayContext, PlayWindow } from '../game/plays';
+import { TRACK } from '../art/schoolLook';
 import { outlet, tone } from './synth';
 
 /**
  * 운동장 한 바퀴(2026-12-25): 출발선에서 F를 하면 셋을 센 뒤 시간이 가고, 트랙을 한 바퀴 돌아 출발선을 다시 지나면 멈춘다.
  * 창이 아니라 화면 위쪽의 작은 시계다(걸어야 하므로 게임 조작을 막지 않는다). 트랙을 가로지르지 못하게 지나야 할 자리 넷을 차례로 본다.
  * 어느 쪽으로 돌아도 된다. 내 가장 빠른 기록은 이 기기에만 남는다(localStorage). 끝까지 돌면 도장이다.
- * 트랙의 자리는 운동장 맵과 같은 값이다(가운데 선 (16.5, 24.5)~(28.5, 24.5), 반지름 3.5~6.5, 출발선 x 22.5의 남쪽 곧은 줄).
+ * 트랙의 자리는 바닥 그림과 같은 값이다(art/schoolLook.ts TRACK). 출발선은 남쪽 곧은 줄의 가운데다.
  */
-const BEST_KEY = 'track-best';
+/** 트랙이 커져(2026-12-30) 새 이름으로 적는다. 작은 트랙의 기록(track-best)은 지우지 않고 둔다. */
+const BEST_KEY = 'track-best-2';
 type Box = readonly [x0: number, y0: number, x1: number, y1: number];
 /** 지나야 할 자리 넷(칸 사각형): 동쪽 굽이 끝, 북쪽 곧은 줄의 동쪽과 서쪽, 서쪽 굽이 끝 */
+const [AX, AY] = TRACK.a;
+const [BX] = TRACK.b;
+const { inner, outer } = TRACK;
 const GATES: readonly Box[] = [
-  [32, 22, 35, 26],
-  [25, 17, 27, 21],
-  [18, 17, 20, 21],
-  [10, 22, 13, 26],
+  [BX + inner - 1, AY - 3, BX + outer + 1, AY + 3],
+  [BX - 3, AY - outer - 1, BX, AY - inner + 1],
+  [AX, AY - outer - 1, AX + 3, AY - inner + 1],
+  [AX - outer - 1, AY - 3, AX - inner + 1, AY + 3],
 ];
 /** 출발선이자 결승선: 남쪽 곧은 줄의 가운데 */
-const LINE: Box = [21, 27, 23, 31];
+const LINE: Box = [(AX + BX) / 2 - 1.5, AY + inner - 0.6, (AX + BX) / 2 + 1.5, AY + outer];
 const COUNT_MS = 1000;
 /** 이만큼 지나도 못 돌면 그만둔다(ms) */
 const GIVE_UP_MS = 5 * 60_000;

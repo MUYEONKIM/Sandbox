@@ -62,10 +62,9 @@ export const MAP_LINKS: readonly (readonly [LinkEnd, LinkEnd, { gate: LinkGate }
   // 번화가(2026-12-30 큰 맵 하나): 두 큰길의 네 끝이 주택가, 전망 탑 산, 강변, 시장 골목과 닿는다.
   [{ map: 'citydown', side: 'east', from: 38, width: 4 }, { map: 'cityhomes', side: 'west', from: 28, width: 4 }],
   [{ map: 'citydown', side: 'north', from: 39, width: 3 }, { map: 'citytower', side: 'south', from: 23, width: 3 }],
-  // 학교 구역(작은 맵 셋): 주택 동네의 남쪽 끝 ~ 정문 앞 거리 ~ 운동장 ~ 뒤뜰
+  // 학교 구역: 주택 동네의 남쪽 끝 ~ 정문 앞 거리 ~ 학교(2026-12-30 큰 맵 하나)
   [{ map: 'cityhomes', side: 'south', from: 28, width: 3 }, { map: 'cityschool', side: 'north', from: 26, width: 3 }],
-  [{ map: 'cityschool', side: 'north', from: 6, width: 4 }, { map: 'schoolyard', side: 'south', from: 21, width: 4 }],
-  [{ map: 'schoolyard', side: 'north', from: 34, width: 2 }, { map: 'schoolback', side: 'south', from: 12, width: 2 }],
+  [{ map: 'cityschool', side: 'north', from: 6, width: 4 }, { map: 'schoolyard', side: 'south', from: 42, width: 4 }],
   // 골목길과 빌라촌(2026-12-25): 정문 앞 거리 서쪽 끝 ~ 골목길 ~ 빌라촌 ~ 정문 앞 거리 남쪽 끝으로 한 바퀴 돈다.
   [{ map: 'cityschool', side: 'west', from: 10, width: 4 }, { map: 'homealley', side: 'east', from: 6, width: 4 }],
   [{ map: 'homealley', side: 'east', from: 24, width: 2 }, { map: 'homevilla', side: 'west', from: 14, width: 2 }],

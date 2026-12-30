@@ -5,7 +5,7 @@ import type { GlowLook } from '../art/glow';
 import type { Building } from './map';
 import { CAFE_SEATS, cafeSeatDepth } from './cafe';
 import { shopSeats } from './shopRooms';
-import { roomProps } from './cityRooms';
+import { roomProps, type RoomDef } from './cityRooms';
 import { dressProps, dressSeats } from './roomDress';
 import { furnitureSeats, roomSeats } from './roomSeats';
 import { villaFurniture } from './villaRooms';
@@ -36,10 +36,10 @@ import { CITYDOWN } from './hills/citydown';
 import { CITYHOMES } from './hills/cityhomes';
 import { CITYPARK } from './hills/citypark';
 import { CITYSCHOOL } from './hills/cityschool';
-import { SCHOOLBACK } from './hills/schoolback';
 import { SCHOOLYARD } from './hills/schoolyard';
 import { npcSeatedAt } from './hillNpcs';
 import { SCHOOL_ROOMS } from './rooms/school';
+import { SCHOOL_HALLS } from './rooms/schoolHalls';
 
 /**
  * 캠프파이어(2026-11-28, 사용자 결정 "캠프파이어존은 중앙에 자그만하게"(2×2칸 안), 캠프파이어 맵 "산속 캠핑에서 모닥불과 함께
@@ -182,14 +182,27 @@ function benchSeats(pieces: readonly { id: string; x: number; y: number }[]): Pr
  */
 function schoolSeats(): Record<string, PropSeat[]> {
   const out: Record<string, PropSeat[]> = {};
-  for (const [id, room] of Object.entries(SCHOOL_ROOMS)) {
+  for (const [id, room] of Object.entries<RoomDef>({ ...SCHOOL_ROOMS, ...SCHOOL_HALLS })) {
     const benches = benchSeats((room.furniture ?? []).map(([piece, x, y]) => ({ id: piece, x: x + 15, y: y + 15 })));
     const stools = (room.props ?? [])
       .filter(([sprite]) => sprite === 'city/sc-r-stool')
       .flatMap(([, x, y]) => seatsOf(x + 15, y + 15, 1, 1, [[0, 0, 0, 0, 13, 'NE']]).map((seat) => ({ ...seat, turns: true, over: [{ x: seat.x, y: seat.y }] })));
-    if (benches.length || stools.length) out[id] = [...benches, ...stools];
+    // 강당 객석(무대 쪽을 본다), 급식실 긴 식탁의 앞쪽 의자, 옥상의 긴 의자
+    const rows = (room.props ?? []).flatMap(([sprite, x, y]) =>
+      sprite === 'city/ar-r-seats' ? theaterSeats(x + 15, y + 15) : sprite === 'city/sg-r-table' ? tableSeats(x + 15, y + 15) : townBenches([{ sprite, x: x + 15, y: y + 15 }]),
+    );
+    if (benches.length || stools.length || rows.length) out[id] = [...benches, ...stools, ...rows];
   }
   return out;
+}
+
+/** 극장 의자 한 줄(다섯 자리)의 칸마다 한 사람, 무대 쪽(−y)을 본다. 앉는 판 높이는 그림에서 잰 값 */
+const theaterSeats = (x: number, y: number): PropSeat[] => [0, 1, 2, 3, 4].flatMap((i) => seatsOf(x + i, y, 1, 1, [[0, 0, 0, 0, 10, 'NE']])).map((seat) => ({ ...seat, turns: true }));
+
+/** 급식실 긴 식탁(3 × 2)의 앞쪽 긴 의자 세 자리 */
+function tableSeats(x: number, y: number): PropSeat[] {
+  const over = [0, 1, 2].flatMap((i) => [0, 1].map((j) => ({ x: x + i, y: y + j })));
+  return [0, 1, 2].flatMap((i) => seatsOf(x + i, y + 1, 1, 1, [[0, 0, 0, 0, 7, 'NE']])).map((seat) => ({ ...seat, turns: true, over }));
 }
 
 function townBenches(props: readonly { sprite: string; x: number; y: number }[]): PropSeat[] {
@@ -209,8 +222,7 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   ].map((seat) => ({ ...seat, turns: true, over: [{ x: 40, y: 31 }, { x: 41, y: 31 }, { x: 40, y: 32 }, { x: 41, y: 32 }] })),
   citypark: benchSeats(CITYPARK.pieces ?? []),
   cityschool: benchSeats(CITYSCHOOL.pieces ?? []),
-  schoolyard: benchSeats(SCHOOLYARD.pieces ?? []),
-  schoolback: benchSeats(SCHOOLBACK.pieces ?? []),
+  schoolyard: townBenches(SCHOOLYARD.props ?? []),
   // 전망 쉼터와 공터의 나무 벤치. 어르신이 앉은 벤치 (7, 9)는 뺀다(hillNpcs.ts)
   cityhomes: benchSeats((CITYHOMES.pieces ?? []).filter(({ x, y }) => !(x === 7 && y === 9))),
   // 1층 카페 25자리(2026-12-12 안 B2, cafe.ts CAFE_SEATS 차례)
@@ -258,7 +270,7 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
     ...roomSeats(ARTS_ROOMS.arts_stage),
     ...(ARTS_ROOMS.arts_stage.props ?? [])
       .filter(([sprite]) => sprite === 'city/ar-r-seats')
-      .flatMap(([, x, y]) => [0, 1, 2, 3, 4].flatMap((i) => seatsOf(x + 15 + i, y + 15, 1, 1, [[0, 0, 0, 0, 10, 'NE']])).map((seat) => ({ ...seat, turns: true }))),
+      .flatMap(([, x, y]) => theaterSeats(x + 15, y + 15)),
   ],
   // 역 앞 광장(2026-12-25): 광장의 벤치, 두 대합실의 줄 의자(소품)와 가구 의자
   citygate: benchSeats(CITYGATE.pieces ?? []),

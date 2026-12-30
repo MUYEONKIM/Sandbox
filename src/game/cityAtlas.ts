@@ -36,8 +36,7 @@ export const CITY_SPOTS: readonly CitySpotDef[] = [
   // 한 구역의 작은 맵들은 구역 칸 둘레에 소수 칸으로 놓는다. 이웃과 겹치지 않게 맵 크기의 반과 틈을 본다.
   { map: 'citydown', col: 0, row: 0.87, sights: ['city/dt-clock', 'city/dt-depart'] },
   { map: 'cityschool', col: 1.05, row: 1.62, sights: ['city/sc-shop'] },
-  { map: 'schoolyard', col: 0.42, row: 1.9, sights: ['city/sc-main'] },
-  { map: 'schoolback', col: 0.42, row: 1.38, sights: ['city/sc-greenhouse'] },
+  { map: 'schoolyard', col: 0.42, row: 1.9, sights: ['city/sg-main'] },
   { map: 'homealley', col: 0.72, row: 2.42, sights: ['city/ln-books'] },
   { map: 'homevilla', col: 1.2, row: 2.3, sights: ['city/ln-villa-a'] },
   // 문화 거리는 중앙공원 (1, 0)의 북쪽

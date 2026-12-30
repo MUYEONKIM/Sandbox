@@ -33,7 +33,6 @@ import { HOMEALLEY } from './hills/homealley';
 import { HOMEVILLA } from './hills/homevilla';
 import { CITYARTS } from './hills/cityarts';
 import { ARTSWAY } from './hills/artsway';
-import { SCHOOLBACK } from './hills/schoolback';
 import { SCHOOLYARD } from './hills/schoolyard';
 import { DESERT } from './hills/desert';
 import { GLACIER } from './hills/glacier';
@@ -430,7 +429,6 @@ export const HILL_MAPS = {
   homevilla: withFieldPlants(HOMEVILLA),
   cityarts: withFieldPlants(CITYARTS),
   artsway: withFieldPlants(ARTSWAY),
-  schoolback: withFieldPlants(SCHOOLBACK),
   // 평원 맵 넷(2026-12-27)
   duskfield: DUSKFIELD,
   goldpath: GOLDPATH,
@@ -457,7 +455,7 @@ export type HillMapId = keyof typeof HILL_MAPS;
 export const HILL_MAP_IDS = Object.keys(HILL_MAPS) as HillMapId[];
 
 /** 아주 큰 맵: 들어가기 전에 그림을 나눠 올리고, 굽는 묶음을 짧게 끊는다. 바닥을 몇 방향 두는지는 outlandLayer.ts의 threeSided가 정한다. */
-export const WIDE_MAPS: ReadonlySet<string> = new Set(['fairgate', 'citydown']);
+export const WIDE_MAPS: ReadonlySet<string> = new Set(['fairgate', 'citydown', 'schoolyard']);
 
 export function isHillMap(id: string): id is HillMapId {
   return Object.hasOwn(HILL_MAPS, id);

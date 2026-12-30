@@ -473,8 +473,6 @@ const SCHOOL_WALL = {
 export const school = city({ ...SCHOOL_TONES, extra: streetExtra(14, OUT_HALF, 22.5, 16.2), street: { pave: 'pale', outside: { half: 2, gate: 14, south: 22.5, west: 16.2 } } }, SCHOOL_WALL);
 /** 운동장: 트랙이 있다 */
 export const schoolyard = city({ ...SCHOOL_TONES, extra: groundsExtra(true, OUT_HALF, 2), street: { pave: 'pale', outside: { half: 2 }, track: true } }, SCHOOL_WALL);
-/** 뒤뜰 */
-export const schoolback = city({ ...SCHOOL_TONES, extra: groundsExtra(false, OUT_HALF, 1), street: { pave: 'pale', outside: { half: 1 } } }, SCHOOL_WALL);
 // ---- 골목길과 빌라촌(2026-12-25): 학교 구역의 빛깔을 바탕으로, 골목은 잔돌 바닥과 흰 회벽 축대, 빌라촌은 살구빛 보도다. 맵 밖으로 나가는 길은 돌길이다.
 const LANE_WALL = {
   ...SCHOOL_WALL,

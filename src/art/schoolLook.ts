@@ -8,8 +8,12 @@ import { hash2 } from './pixels';
  */
 export const SCHOOL = { field: 15, bed: 12 } as const;
 
-/** 트랙: 곧은 두 줄을 잇는 가운데 선의 두 끝(칸)과 안쪽·바깥쪽 반지름. 맵 자료(hills/schoolyard.ts)의 출발선 칸과 같은 값이다. */
-export const TRACK = { a: [16.5, 24.5], b: [28.5, 24.5], inner: 3.5, outer: 6.5 } as const;
+/** 트랙: 곧은 두 줄을 잇는 가운데 선의 두 끝(칸)과 안쪽·바깥쪽 반지름. 맵 자료(hills/schoolyard.ts)와 달리기(play/track.ts)가 같은 값을 쓴다. */
+export const TRACK = { a: [13.5, 62], b: [25.5, 62], inner: 6, outer: 10 } as const;
+/** 운동장 칸(field)의 덧값: 0 흙과 트랙, 1 농구장, 2 테니스장, 3 놀이터의 고무 바닥, 4 관람석의 돌, 5 물가의 널 마루 */
+export const FIELD = { earth: 0, hoops: 1, tennis: 2, play: 3, stand: 4, deck: 5 } as const;
+/** 농구장과 테니스장의 칸 네모 [x0, y0, x1, y1](끝 금까지). 둘 다 긴 쪽이 x다. 맵 자료와 같은 값이다. */
+export const COURTS = { hoops: [54, 54, 69, 63], tennis: [3, 76, 18, 84] } as const;
 
 const shade = (c: number, f: number) =>
   (Math.min(255, ((c >> 16) & 255) * f) << 16) | (Math.min(255, ((c >> 8) & 255) * f) << 8) | Math.min(255, (c & 255) * f);

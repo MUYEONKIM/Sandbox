@@ -46,6 +46,8 @@ export interface PlaySpot {
   hint?: string;
   /** 지금 쓸 수 있는지. 없으면 늘 쓸 수 있다 */
   live?: () => boolean;
+  /** 해 본 뒤에는 느낌표가 옅어진다(nook은 이것이 없으면 늘 금색이다) */
+  tried?: boolean;
   /** 입구를 쓰는 동안 따로 받아 두는 개인 소품. */
   nearby?: Promise<PlaySpot[]>;
   /** 말을 걸 사람을 가리지 않는 소품. 그림이 칸보다 높아도 직접 누를 수 있다. */
@@ -106,7 +108,7 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   down_photo: [{ id: 'down-photo', kind: 'photo', name: '사진기', cells: [[17, 20], [17, 17]], stand: [17, 17] }],
   school_music: [{ id: 'school-piano', kind: 'piano', name: '피아노', cells: line(17, 17, 3, 2), stand: [18, 19] }],
   school_lib: [shelf(0, 18, 18), shelf(1, 22, 18), shelf(2, 18, 23), shelf(3, 22, 23)],
-  schoolyard: [{ id: 'school-track', kind: 'track', name: '출발선', cells: [[22, 30]], stand: [22, 30] }],
+  schoolyard: [{ id: 'school-track', kind: 'track', name: '출발선', cells: [[19, 70]], stand: [19, 70] }],
   // 그릇 공방의 물레 셋(2026-12-25, rooms/market.ts): 가운데 것이 먼저라 이름표는 가운데 물레 위에 뜬다.
   mk_pottery: [wheel(21), wheel(18), wheel(24)],
   // 작은 극장 객석: 의자(rooms/arts.ts ARTS_SPOTS)에 앉아 F를 하거나 무대를 누르면 본 장면 목록이 열린다.
@@ -358,8 +360,8 @@ export class Plays {
       const mid = (i: 0 | 1) => (Math.min(...cells.map((c) => c[i])) + Math.max(...cells.map((c) => c[i]))) / 2;
       const [x, y] = [mid(0), mid(1)];
       const ground = this.host.lift(Math.floor(x), Math.floor(y));
-      const up = s.inspect ? gridToWorld(x + 0.5, y + 0.5).y - s.inspect.top : ground + (s.name ? this.signUpOf(s) + 14 : s.id === 'run-pack' ? 28 : 44);
-      list.set(id, { id, x, y, lift: up, seen: s.kind === 'nook' || ONCE.test(s.id) ? false : undefined, press: () => this.pressMark(s) });
+      const up = s.inspect ? gridToWorld(x + 0.5, y + 0.5).y - s.inspect.top : ground + (s.name ? this.signUpOf(s) + 14 : s.id === 'run-pack' ? 28 : (s.up ?? 44));
+      list.set(id, { id, x, y, lift: up, seen: (s.kind === 'nook' && !s.tried) || ONCE.test(s.id) ? false : undefined, press: () => this.pressMark(s) });
     }
     return [...list.values()];
   }
@@ -508,7 +510,7 @@ export class Plays {
   }
 
   private open(spot: PlaySpot) {
-    if (!UNMARKED.test(spot.id) && !ONCE.test(spot.id) && spot.kind !== 'nook') markPressed(this.nameOf(spot));
+    if (!UNMARKED.test(spot.id) && !ONCE.test(spot.id) && (spot.kind !== 'nook' || spot.tried)) markPressed(this.nameOf(spot));
     if (spot.inspect) {
       this.note?.remove();
       const note = document.createElement('div');
