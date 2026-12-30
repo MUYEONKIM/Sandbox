@@ -106,6 +106,16 @@ function reshape(geo: LatheGeometry, r: number[]) {
   }
   position.needsUpdate = true;
   geo.computeVertexNormals();
+  // The two ends of the UV strip share the same physical edge.
+  const normal = geo.attributes.normal;
+  const v = new Vector3(),
+    end = new Vector3();
+  for (let i = 0; i < stride; i++) {
+    const k = 72 * stride + i;
+    v.fromBufferAttribute(normal, i).add(end.fromBufferAttribute(normal, k)).normalize();
+    normal.setXYZ(i, v.x, v.y, v.z);
+    normal.setXYZ(k, v.x, v.y, v.z);
+  }
   geo.boundingSphere = null;
 }
 function vessel(r: number[]) {
@@ -343,10 +353,16 @@ export function build(kit: Kit) {
     scene.add(pot);
     return pot;
   });
+  // Draw the slip in the same transparent pass as the fingers.
+  const slip = new MeshPhongMaterial({
+    color: 0xb76339, specular: 0xfcd5ab, shininess: 14,
+    transparent: true, depthTest: false, depthWrite: false,
+  });
   const drips = Array.from({ length: 10 }, (_, i) => {
-    const drop = new Mesh(new SphereGeometry(0.5 + rand() * 0.65, 7, 5), clay.material);
+    const drop = new Mesh(new SphereGeometry(0.62 + rand() * 0.76, 7, 5), slip);
+    drop.renderOrder = 4;
     scene.add(drop);
-    return { drop, s: i % 2 ? 1 : -1, v: rand() * 8 + 6 };
+    return { drop, s: i % 2 ? 1 : -1, v: rand() * 11 + 9 };
   });
   const tray = new Group();
   scene.add(tray);
@@ -463,7 +479,7 @@ export function build(kit: Kit) {
         drop.visible = shaping && !!hand?.down;
         if (!drop.visible) return;
         const t = (elapsed * 2.4 + i * 0.13) % 1;
-        drop.position.set(s * (edge + v * t), y + 19 * t - 32 * t * t, 6 + v * t);
+        drop.position.set(s * (edge + v * t), y + 49 * t - 55 * t * t, 6 + v * t);
         drop.scale.setScalar(1 - t);
       });
       palms.forEach((obj, i) => {
