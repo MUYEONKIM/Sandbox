@@ -7,7 +7,7 @@ import { daylight } from '../index';
 import { SNOW } from '../../game/season';
 import type { DayPhase } from '../../game/daylight';
 import { Model } from '../kit/model';
-import { kitArts, indoor, wood, brass, gold, fine, panel, params, pictures, tiled } from './arts';
+import { kitArts, indoor, wood, brass, gold, draw, fine, panel, params, pictures, tiled } from './arts';
 import { TOUCH } from '../../ui/touch';
 import { pianoBar } from '../../play/pianoBar';
 import { HIGH, LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, touchVelocity, whiteOf } from '../../play/pianoDesk';
