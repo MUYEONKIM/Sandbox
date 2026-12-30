@@ -101,12 +101,12 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   mk_noodle: [room('noodlecook', 6, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 6, y: 3 } })],
   mk_pantry: [room('pantrykeeper', 7, 2, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 3 } })],
   mk_pottery: [room('potter', 7, 3, '+y', [2, 3, 4, 3], 280, { stand: { x: 7, y: 4 } })],
-  // 솜사탕 장수는 솜사탕 수레(5~6, 9)의 앞 왼쪽에 선다. 수레 바로 앞 칸은 비워 둔다(2026-12-26)
+  // 솜사탕 장수는 솜사탕 수레(40~41, 57)의 앞 왼쪽에 선다. 수레 바로 앞 칸은 비워 둔다(2026-12-30)
   fairgate: [
-    spot('carouselkeeper', 30, 80, '+y', [2, 3, 4, 3], 260, { pace: [[31, 80], [31, 81]] }),
-    spot('cottoncandy', 24, 63, '+y', [2, 3, 4, 3], 300, { pace: [[24, 62], [23, 63]] }),
+    spot('carouselkeeper', 42, 69, '+y', [2, 3, 4, 3], 260, { pace: [[43, 69], [43, 70]] }),
+    spot('cottoncandy', 39, 58, '+y', [2, 3, 4, 3], 300, { pace: [[38, 58], [39, 59]] }),
     spot('wheelkeeper', 78, 15, '+y', [2, 3, 4, 3], 280, { roam: [[79, 15]] }),
-    spot('balloonseller', 54, 93, '+y', [2, 3, 4, 3], 300, { roam: [[54, 94], [55, 93]] }),
+    spot('balloonseller', 56, 93, '+y', [2, 3, 4, 3], 300, { roam: [[56, 94], [55, 93]] }),
   ],
   fair_snack: [room('fairsnack', 7, 0, '+y', [2, 3, 4, 3], 240, { stand: { x: 7, y: 2 } })],
   fair_ticket: [room('fairticket', 8, 1, '+y', [2, 3, 4, 3], 280, { stand: { x: 8, y: 2 } })],

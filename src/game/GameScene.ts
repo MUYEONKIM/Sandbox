@@ -262,7 +262,7 @@ import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
 import { drawSpots, spotsWanted } from './hillSpots';
 import { isTownRoad, wayEnds, wayPosts, waySprites, type WayEnd } from './waySigns';
-import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, type HillMap, type HillRide, type HillShade, type HillSign, WIDE_MAPS } from './hillMaps';
+import { type HillMapId, builtCells, capOff, HILL_MAP_IDS, hillGlows, hillMap, hillSprites, isHillMap, lampShut, onHillPath, rideKey, type HillMap, type HillRide, type HillShade, type HillSign, WIDE_MAPS } from './hillMaps';
 import { GaleSky } from './galeSky';
 import { StarSea } from './starSea';
 import { AbyssSea } from './abyssSea';
@@ -1292,8 +1292,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly rideHost: RideHost = {
     lift: (x, y) => this.world.groundLift(x, y),
     afloat: (x, y) => this.waterUnder(x, y),
-    spin: (ride, n) => this.fair?.spot(ride.id, n) ?? this.downtown?.spot(ride.id) ?? null,
-    hold: (ride, n, on) => this.fair?.hold(ride.id, n, on),
+    spin: (ride, n) => this.fair?.spot(rideKey(ride), n) ?? this.downtown?.spot(ride.id) ?? null,
+    hold: (ride, n, on) => this.fair?.hold(rideKey(ride), n, on),
     // 치우는 것은 탈것이 스스로 한다(맵을 떠날 때도 transit.leave와 otherRides.clear가 부름).
     image: (name) => this.add.image(0, 0, this.spriteTexture(name)),
     texture: (name) => this.spriteTexture(name),
@@ -1316,7 +1316,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     ...this.rideHost,
     cover: on => { this.cameras.main.setVisible(!on); },
     serverNow: () => this.serverNow(),
-    hold: (ride, n, on) => this.fair?.hold(ride.id, n, on, true),
+    hold: (ride, n, on) => this.fair?.hold(rideKey(ride), n, on, true),
     free: () => this.canAct && !this.me.moving,
     isWalkable: (x, y) => this.world.isWalkable(x, y),
     go: (map, at, then) => this.travel(map as MapId, then, at),
@@ -1362,14 +1362,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!this.otherRides.size) return;
       for (const id of this.others.keys()) {
         const other = this.otherRides.of(id);
-        if (other?.ride.id !== ride.id) continue;
+        if (!other || rideKey(other.ride) !== rideKey(ride)) continue;
         const gap = Math.abs(n - other.n);
         if (ride.id === 'fair-carousel' && Math.floor(n / 6) !== Math.floor(other.n / 6)) continue;
-        if ((ride.id === 'fair-train' || ride.id === 'fair-coaster') && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
+        if ((rideKey(ride) === 'fair-train' || ride.id === 'fair-coaster') && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
         if (gap === 1 || gap === wrap - 1) return other.riders[0];
       }
     },
-    pickSeat: (ride) => this.fair?.pick(ride.id, ride.stand, this.otherRides.taken(ride.id)) ?? 0,
+    pickSeat: (ride) => this.fair?.pick(rideKey(ride), ride.stand, this.otherRides.taken(rideKey(ride))) ?? 0,
     lamp: (at) => this.rideLight(this.session.profile.id, at),
     due: (ride) => (this.mapId === 'citydown' ? tramDue(ride, this.serverNow()) : undefined),
     waiting: (name, seconds) => void this.hud.toast(name, `${seconds}초 뒤 도착`),

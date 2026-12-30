@@ -1550,6 +1550,7 @@ const NAMES = [
   'city/rv-r-beans-x-back',
   // 놀이동산(2026-12-25)
   'city/fr-arch',
+  'city/fr-arch-x',
   'city/fr-carousel',
   'city/fr-horse-a',
   'city/fr-horse-b',
@@ -3634,6 +3635,8 @@ const NAMES = [
   'land/buoys-x',
   'land/buoys',
   'land/tc-arch',
+  'land/tc-arch-x',
+  'land/tc-arch-x-back',
   'land/tc-arch-back',
   'land/tc-cart',
   'land/tc-cart-back',

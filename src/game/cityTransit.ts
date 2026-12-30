@@ -7,7 +7,7 @@ import { Modal } from '../ui/modal';
 import type { Tile } from './world';
 import { roomBoards, roomRides } from './cityRooms';
 import { experience } from './experience';
-import { hillMap, isHillMap, type HillMapId, type HillRide, type HillStop } from './hillMaps';
+import { hillMap, isHillMap, rideKey, type HillMapId, type HillRide, type HillStop } from './hillMaps';
 import { gateOpen, MAP_LINKS, TOWN_LINKS, type LinkGate } from './mapLinks';
 import { arrivalFor, type MapId } from './maps';
 import { markPressed, type Press } from './pressMarks';
@@ -342,7 +342,7 @@ export class CityTransit {
     this.lastX = x;
     this.lastY = y;
     for (const ride of this.rides) {
-      const scene = viewFor(this.host.mapId(), ride.id);
+      const scene = viewFor(this.host.mapId(), rideKey(ride));
       if (!scene || this.warmed.has(scene.id)) continue;
       const dx = x - ride.stand[0], dy = y - ride.stand[1];
       if (dx * dx + dy * dy > 36) continue;
@@ -467,7 +467,7 @@ export class CityTransit {
     this.host.boarding();
     markPressed(`${this.host.mapId()}:${ride.id}`);
     const view = new RideView(this.host, ride, this.host.riders(), ride.spin ? this.host.pickSeat(ride) : 0);
-    const scene = VIEW3D_ON ? viewFor(this.host.mapId(), ride.id) : undefined;
+    const scene = VIEW3D_ON ? viewFor(this.host.mapId(), rideKey(ride)) : undefined;
     const riding = this.riding = {
       ride, view, since: performance.now(), start: Math.round(this.host.serverNow()),
       origin: scene ? { ...this.host.here() } : undefined,
@@ -482,7 +482,7 @@ export class CityTransit {
         if (this.inside !== pending || this.riding !== riding || performance.now() - riding.since >= ride.ms) return;
         this.inside = openView3D({
           root: this.host.root(), id: scene.id, since: riding.since, ms: ride.ms,
-          start: riding.start, seat: view.n, angle: scene.angle(view.n),
+          start: riding.start, seat: view.n, angle: ride.leg ? ride.leg[0] * 2 * Math.PI : scene.angle(view.n),
           neighbor: () => view.riders[1]?.portrait() ?? this.host.neighbor(ride, view.n, scene.wrap ?? 0)?.portrait(),
           ...daylight(), cover: on => this.host.cover(on), onLeave: () => this.getOff(),
         });
@@ -529,9 +529,9 @@ export class CityTransit {
     this.offAt = performance.now();
     this.unseat(riding);
     this.host.follow(null);
-    experience(riding.ride.id);
+    experience(rideKey(riding.ride));
     const at = { x: to.at[0], y: to.at[1] };
     if (to.map && to.map !== this.host.mapId()) this.host.go(to.map, at);
-    else this.host.land(riding.ride.straight ? at : riding.origin ?? at);
+    else this.host.land(riding.ride.straight || riding.ride.leg ? at : riding.origin ?? at);
   }
 }

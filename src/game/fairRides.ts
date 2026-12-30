@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
+import { BLOCK_HEIGHT } from '../config';
 import type { SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, setView, viewTurn } from '../iso';
 import { FairPark } from './fairPark';
+import { FAIR_LOTS, type FairLot } from './fairLots';
 import { FAIR_SHEETS } from './fairSheets';
 import {
   bumpRig, carouselRig, coasterRig, cupsRig, dropRig, flumeRig, shipRig, swanRig, swingRig, trainRig, wheelRig,
@@ -164,11 +166,13 @@ class Assembly implements FairRide, Pen {
   private readonly held = new Map<number, number>();
   private center = { x: 0, y: 0 };
   private depth = 0;
+  private readonly rise: number;
   private posed = -1;
   private lastSeen = 0;
   readonly inOrder: boolean;
 
   constructor(private readonly host: FairHost, private readonly name: string, private readonly ms: number, private readonly plan: Plan) {
+    this.rise = plan.level * BLOCK_HEIGHT;
     this.inOrder = !!plan.turned;
     this.sheets = [new Sheet(host, name)];
     if (!plan.roam && !plan.turned) this.rig = plan.rig(plan.x, plan.z, []);
@@ -244,6 +248,7 @@ class Assembly implements FairRide, Pen {
       }
     }
     this.center = gridToWorld(this.plan.x, this.plan.z);
+    this.center.y -= this.rise;
     this.depth = depthOf(this.plan.x - 0.5, this.plan.z - 0.5) + 1;
     this.posed = -1;
   }
@@ -260,14 +265,14 @@ class Assembly implements FairRide, Pen {
     const part = (list[i] ??= { name, x, y, flip, cut, extra });
     part.name = name;
     part.x = snap(x);
-    part.y = snap(y);
+    part.y = snap(y) - this.rise;
     part.flip = flip;
     part.cut = cut;
     part.extra = extra;
   }
 
   seat(n: number, x: number, y: number, back: boolean, flip: boolean, side?: readonly [number, number], shift = 0, hidden = false) {
-    this.places.set(n, { x: snap(x), y: snap(y), flip, depth: this.depth + shift + (this.used - 0.5) * STEP, sit: { back, side, hidden } });
+    this.places.set(n, { x: snap(x), y: snap(y) - this.rise, flip, depth: this.depth + shift + (this.used - 0.5) * STEP, sit: { back, side, hidden } });
   }
 
   busy(n: number) {
@@ -393,6 +398,8 @@ class Assembly implements FairRide, Pen {
 interface Plan {
   x: number;
   z: number;
+  /** 선 땅의 단 */
+  level: number;
   size: Size;
   /** 길(path.json)을 따라 맵을 돈다. 길이 온 뒤에 움직인다. */
   roam?: true;
@@ -401,18 +408,20 @@ interface Plan {
   rig: (x: number, z: number, path: readonly Point[], train?: Train) => Rig;
 }
 
+const lot = (id: FairLot) => ({ x: FAIR_LOTS[id].x, z: FAIR_LOTS[id].z, level: FAIR_LOTS[id].level });
+/** 자리는 맵과 함께 만들어지는 fairLots.ts에서 읽는다. */
 const PLANS: Record<string, Plan> = {
-  bump: { x: 75, z: 85, size: [400, 300, 200], rig: bumpRig },
-  carousel: { x: 29, z: 76, size: [180, 210, 175], rig: carouselRig },
-  coaster: { x: 19, z: 47, size: [1112, 890, 612], turned: true, rig: (x, z, path, train) => coasterRig(x, z, path, train!) },
-  cups: { x: 84.5, z: 72.5, size: [230, 190, 110], rig: cupsRig },
-  drop: { x: 76.5, z: 44.5, size: [130, 410, 375], rig: dropRig },
-  flume: { x: 26.5, z: 23, size: [210, 210, 155], rig: flumeRig },
-  ship: { x: 87, z: 52.5, size: [370, 370, 310], rig: shipRig },
-  swan: { x: 75.5, z: 28, size: [430, 340, 210], rig: swanRig },
-  swing: { x: 72, z: 64, size: [280, 260, 195], rig: swingRig },
-  train: { x: 35, z: 93, size: [0, 0, 0], roam: true, rig: trainRig },
-  wheel: { x: 75, z: 13, size: [250, 350, 300], rig: wheelRig },
+  bump: { ...lot('bump'), size: [400, 300, 200], rig: bumpRig },
+  carousel: { ...lot('carousel'), size: [180, 210, 175], rig: carouselRig },
+  coaster: { ...lot('coaster'), size: [1112, 890, 612], turned: true, rig: (x, z, path, train) => coasterRig(x, z, path, train!) },
+  cups: { ...lot('cups'), size: [230, 190, 110], rig: cupsRig },
+  drop: { ...lot('drop'), size: [130, 410, 375], rig: dropRig },
+  flume: { ...lot('flume'), size: [210, 210, 155], rig: flumeRig },
+  ship: { ...lot('ship'), size: [370, 370, 310], rig: shipRig },
+  swan: { ...lot('swan'), size: [430, 340, 210], rig: swanRig },
+  swing: { ...lot('swing'), size: [280, 260, 195], rig: swingRig },
+  train: { ...lot('train'), size: [0, 0, 0], roam: true, rig: trainRig },
+  wheel: { ...lot('wheel'), size: [250, 350, 300], rig: wheelRig },
 };
 
 export class FairRides {
@@ -433,9 +442,10 @@ export class FairRides {
     this.on = true;
     if (crowd) this.park = new FairPark(this.host);
     for (const r of rides) {
+      if (r.as) continue;
       const name = r.id.slice(5);
-      const plan = PLANS[name] && (crowd ? PLANS[name] : { ...PLANS[name], x: r.x + r.w / 2, z: r.y + r.d / 2 });
-      if (plan) this.rides.set(r.id, new Assembly(this.host, name, r.ms, plan));
+      const plan = PLANS[name] && (crowd ? PLANS[name] : { ...PLANS[name], x: r.x + r.w / 2, z: r.y + r.d / 2, level: 0 });
+      if (plan) this.rides.set(r.id, new Assembly(this.host, name, FAIR_LOTS[name as FairLot].seconds * 1000, plan));
     }
     this.relayout();
   }

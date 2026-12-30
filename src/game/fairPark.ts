@@ -3,25 +3,19 @@ import type { SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, viewDir } from '../iso';
 import type { FairHost } from './fairRides';
 
-const FLAGS = [[24, 71, 34, 71], [25, 82, 35, 82], [67, 73, 77, 73], [79, 59, 79, 67]] as const;
-const PROPS: [SpriteName, number, number, number?][] = [
-  ['city/fr-balloons', 34, 77, 2], ['city/fr-balloons', 70, 75, 2],
-  ['city/fr-bed', 21, 76, 2], ['city/fr-bed', 23, 76, 2], ['city/fr-bed', 35, 81, 2],
-  ['city/fr-bed', 65, 70, 2], ['city/fr-bed', 77, 75, 2], ['city/fr-bed', 81, 65, 2],
-  ['city/fr-bed', 68, 77, 2], ['city/fr-bed', 70, 77, 2], ['city/fr-bed', 77, 78, 2],
-  ['city/hm-tree-b', 23, 74], ['city/bf-bench', 23, 75], ['city/hm-tree-a', 36, 72], ['city/bf-bench', 36, 73],
-  ['city/hm-tree-a', 67, 70], ['city/bf-bench', 67, 71], ['city/hm-tree-b', 78, 76], ['city/bf-bench', 78, 77],
-  ['city/hm-tree-a', 81, 61], ['city/bf-bench', 81, 62],
-];
+// 두 기둥 사이의 깃발 줄. 정문에서 성까지 트인 길은 가로지르지 않는다.
+const FLAGS = [[38, 71, 45, 71], [56, 58, 62, 58], [74, 51, 74, 57], [72, 81, 80, 81]] as const;
+const PROPS: [SpriteName, number, number, number?][] = [];
 for (const [x, y, u, v] of FLAGS) PROPS.push(['city/bf-string-post', x, y], ['city/bf-string-post', u, v]);
 const FLOATS = ['city/bf-float-castle', 'city/bf-float-carousel', 'city/bf-float-moon'] as const;
 export const PARK_ART = [...new Set(PROPS.map(([name]) => name)), ...FLOATS];
 
 // 양 끝에서 잠시 멈추는 산책길. 큰길 양편의 손님은 행렬을 향해 돌아선다.
 const PATHS = [
-  [22, 70, 33, 70], [25, 73, 25, 81], [33, 73, 33, 81], [24, 66, 34, 66],
-  [68, 72, 78, 72], [76, 67, 76, 78], [74, 74, 79, 74], [80, 59, 80, 66],
-  [46, 58, 46, 68], [53, 64, 53, 74], [46, 71, 46, 81], [53, 75, 53, 82],
+  [45, 57, 45, 69], [54, 57, 54, 69], [45, 73, 45, 82], [54, 75, 54, 82],
+  [36, 63, 36, 66], [38, 58, 43, 58], [48, 58, 48, 70], [51, 73, 51, 84],
+  [66, 48, 66, 60], [69, 78, 76, 78], [33, 38, 33, 59], [75, 48, 86, 48],
+  [21, 73, 31, 73], [50, 13, 60, 13], [69, 34, 80, 34], [18, 40, 18, 56],
 ] as const;
 
 type Image = Phaser.GameObjects.Image;
@@ -116,13 +110,13 @@ export class FairPark {
       const length = u - x + v - y;
       const duration = length * (610 + 21 * i) + 1600;
       // 행렬 동안 멈췄다가 그 자리에서 다시 걷는다. 접속 시각과 무관하게 같은 지점이다.
-      const watcher = x === 46 || x === 53;
+      const watcher = x === 45 || x === 54;
       const clock = watcher ? time - Math.floor(time / 3600000) * 120000 - Math.min(hour, 120000) : time;
       const phase = (clock + i * 3149) % (duration * 2) / duration;
       const sign = phase < 1 ? 1 : -1;
       const t = Math.min(1, (phase < 1 ? phase : 2 - phase) * duration / (duration - 1600));
       if (watcher && parade) {
-        this.walk(this.guests[i], i, x, y + t * (v - y), x === 46 ? 1 : -1, 0, time, false);
+        this.walk(this.guests[i], i, x, y + t * (v - y), x === 45 ? 1 : -1, 0, time, false);
         return;
       }
       this.walk(this.guests[i], i, x + t * (u - x), y + t * (v - y), sign * (u - x), sign * (v - y), time + i * 97, t < 1);
@@ -130,7 +124,7 @@ export class FairPark {
   }
 
   private march(ms: number) {
-    // 선두가 성문을 나선 뒤 2분에 마지막 악사가 분수에 닿는다.
+    // 선두가 성문을 나선 뒤 2분에 마지막 악사가 정문 앞에 닿는다.
     const head = 45 + ms * 59 / 120000;
     const lane = (y: number) => 49.5 + Math.max(0, 1 - (y - 45) / 3) * 1.5;
     const alpha = (y: number) => Math.min(1, y - 45, 88 - y);
