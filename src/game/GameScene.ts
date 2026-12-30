@@ -1375,6 +1375,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const other = this.otherRides.of(id);
         if (other?.ride.id !== ride.id) continue;
         const gap = Math.abs(n - other.n);
+        if (ride.id.startsWith('tram-')) return other.riders[0];
         if (ride.id === 'fair-carousel' && Math.floor(n / 6) !== Math.floor(other.n / 6)) continue;
         if ((ride.id === 'fair-train' || ride.id === 'fair-coaster') && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
         if (gap === 1 || gap === wrap - 1) return other.riders[0];
@@ -1683,6 +1684,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   });
   /** 강변의 놀이: 자전거, 등불, 물수제비, 연, 야시장(2026-12-30, game/riverPlay.ts) */
   private readonly riverPlay = new RiverPlay({
+    cover: (on) => this.coverArts(on),
     root: () => document.getElementById('hud')!,
     now: () => this.serverNow(),
     me: () => this.me,
@@ -6699,7 +6701,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
               ? 'gallery'
               : isTower(this.mapId) && this.tilesInReach().some((t) => this.placedPiano(t))
                 ? 'piano'
-                : this.sights.nearScope(this.me.tile) ? 'city-scope' : undefined;
+                : this.mapId === 'cityriver' && Math.hypot(this.me.tile.x - 18, this.me.tile.y - 47) <= 6 ? 'lanterns'
+                : this.sights.nearScope(this.me.tile) ? this.mapId === 'river_light' ? 'river-scope' : 'city-scope' : undefined;
       if (near && !this.artsReady.has(near)) {
         this.artsReady.add(near);
         void import('../view3d').then((api) => api.preloadView3D(near)).catch(() => this.artsReady.delete(near));
