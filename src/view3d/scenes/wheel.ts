@@ -25,7 +25,7 @@ import { sheet, cutouts } from './city-art';
 
 export const view = 'seat',
   leave = '일어나기';
-const art = sheet('wheel', 'workshop wood hand tools', { palm: 'view3d/lanterns/hand.webp' }, 'avif');
+const art = sheet('wheel', 'workshop wood hand tools palm', {}, 'avif');
 export const load = art.load;
 
 function texture(clay: boolean) {
@@ -154,8 +154,9 @@ export function build(kit: Kit) {
   camera.near = 10;
   camera.far = 800;
   const paper = cutouts(kit, art.image);
-  const wall = paper.place(scene, 'workshop', 0, 0, -160, 1, 1);
-  const desk = paper.place(scene, 'wood', 0, -17, -26, 1300, 425);
+  const wall = paper.solid(scene, 'workshop', 0, 0, -160, 1, 1);
+  const desk = paper.solid(scene, 'wood', 0, -17, -26, 1300, 425);
+  desk.renderOrder = 7;
   desk.rotation.x = -Math.PI / 2;
   const planks = desk.material.map!;
   planks.wrapS = planks.wrapT = MirroredRepeatWrapping;
@@ -338,6 +339,7 @@ export function build(kit: Kit) {
     hand.material.color.setHex(0xffeee2);
     hand.material.depthTest = false;
     hand.material.transparent = true;
+    hand.material.forceSinglePass = true;
     hand.renderOrder = 3;
     return hand;
   });
@@ -347,6 +349,7 @@ export function build(kit: Kit) {
     palm.material.color.setHex(0xffead9);
     palm.material.depthTest = false;
     palm.material.transparent = true;
+    palm.material.forceSinglePass = true;
     palm.material.depthWrite = false;
     palm.renderOrder = 2;
     return palm;
