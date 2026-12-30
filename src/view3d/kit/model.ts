@@ -103,7 +103,7 @@ function blocks() {
 }
 
 export function paint(kit: Kit) {
-  const painted = sheet && !kit.id.startsWith('fair-') ? layers(sheet) : undefined;
+  const painted = sheet ? layers(sheet) : undefined;
   const [sky,haze,sun,shade] = {
     morning: [0x348ad6,0xfff1db,0xffe2ac,0x8995b3],
     dawn: [0x383c89,0xf6bbc0,0xe4bccc,0x777fb1],
@@ -113,7 +113,7 @@ export function paint(kit: Kit) {
   const rgb = (c: number) => ({value: new Color().setHex(c,SRGBColorSpace).convertLinearToSRGB()});
   const pattern=painted ?? blocks();
   const uniforms = { fog:{value:1}, rough:{value:.85}, pattern:{value:pattern}, sky: rgb(sky), haze: rgb(haze), sun: rgb(sun), shade: rgb(shade) };
-  const scale=kit.id.startsWith('fair-')?`
+  const scale=!painted&&kit.id.startsWith('fair-')?`
         vec3 span=vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz));
         vec2 size=abs(normal.y)>.94 ? span.xz :
           vec2(abs(normal.x)>.94 ? span.z : span.x,span.y);
@@ -159,7 +159,7 @@ export function paint(kit: Kit) {
           if(sun.g<.65 && sun.r>.98)c=mix(c,vec3(.34,.23,.51),.67*clamp(.5-ray.x*.65+ray.z*.4,0.,1.));
           c+=sun*(.38*pow(h,22.)+.9*smoothstep(.998,.999,h));
         } else {
-          ${painted ? 'if(tile.z<-1.5)c=c*vec3(1.,.92,.84)*(.82+.45*smoothstep(-.25,.75,tile.y))+vec3(.3,.2,.1)*min(1.,tint.r*1.6)*sun*(exp(-30.*pow(tile.y-.42,2.))+.5*exp(-60.*pow(tile.y+.3,2.)));else if(tile.z>=0.)c*=mix(vec3(1.),texture(pattern,vec3(tile.xy,tile.z)).rgb*1.614,rough);' : `// 되풀이하는 이음매에서 흐린 겹이 뽑히지 않게 기울기를 따로 준다
+          ${painted ? 'if(tile.z<-1.5)c=min(vec3(1.,.86,.56),c*vec3(1.,.92,.84)*(.82+.45*smoothstep(-.25,.75,tile.y))+vec3(.3,.2,.1)*min(1.,tint.r*1.6)*sun*(exp(-30.*pow(tile.y-.42,2.))+.5*exp(-60.*pow(tile.y+.3,2.))));else if(tile.z>=0.)c*=mix(vec3(1.),texture(pattern,vec3(tile.xy,tile.z)).rgb*1.614,rough);' : `// 되풀이하는 이음매에서 흐린 겹이 뽑히지 않게 기울기를 따로 준다
           vec2 a=dFdx(tile.xy)*vec2(1.,.2),b=dFdy(tile.xy)*vec2(1.,.2);
           if(tile.z>=0.)c*=.38+.77*textureGrad(pattern,vec2(fract(tile.x),(4.-tile.z+.004+fract(tile.y)*.992)/5.),a,b).rgb;`}
           c=mix(c,haze,hazeAt(d));

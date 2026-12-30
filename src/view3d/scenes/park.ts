@@ -18,6 +18,10 @@ export function park(kit: Kit, material: ShaderMaterial) {
   const m = new Model(material), rand = seed(300);
   const glow = kit.night || kit.phase === 'sunset';
   const bulb = glow ? 0xffec99 : gold;
+  // 벽과 탑은 쌓은 돌, 지붕은 기와 무늬를 입힌다.
+  const wall = (c:number,x:number,y:number,z:number,w:number,h:number,d:number,a=0) => m.box(c,x,y,z,w,h,d,a,false,'stone');
+  const round = (c:number,x:number,y:number,z:number,w:number,h:number) => m.add('post',c,new V(x,y,z),w,h,w,undefined,false,'stone');
+  const roof = (c:number,x:number,y:number,z:number,w:number,h:number) => m.add('roof',c,new V(x,y,z),w,h,w,undefined,false,'slab');
   const lamp = (x:number,y:number,z:number,r=.22) => m.ball(bulb,x,y,z,r,glow);
   m.add('sky',0xffffff,new V(40,0,40),350,350,350);
   const sky=m.group();
@@ -29,7 +33,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
       for (let j=0;j<6;j++) m.ball(0xe4eaff,x,15+rand()*100,z+rand()*15,.1+rand()*.25,true);
     }
   }
-  m.box(parkSnow?0xb0c7b7:0x5a7c42,45,-.075,45,300,.1,300);
+  m.add('box',parkSnow?0xb0c7b7:0x6f8b4e,new V(45,-.075,45),300,.1,300,undefined,false,parkSnow?'snow':'grass');
   for(let i=0;i<65;i++){
     const a=i*tau/65,x=50+94*Math.cos(a),z=50+94*Math.sin(a);
     m.add('ball',parkSnow?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);
@@ -40,10 +44,10 @@ export function park(kit: Kit, material: ShaderMaterial) {
   kit.scene.add(outskirts);
   const art=scenery(kit,material);
   function tower(x:number,z:number,r:number,h:number) {
-    m.post(cream,x,h/2,z,r,h);
+    round(cream,x,h/2,z,r,h);
     for(const y of [.45,h*.65,h-.5,h]) m.post(y===h?gold:0xb96c44,x,y,z,r*1.1,.24);
     const roofHeight=r*1.17;
-    m.post(0x185461,x,h+roofHeight*.5,z,r*1.28,roofHeight,true);
+    roof(0x185461,x,h+roofHeight*.5,z,r*1.28,roofHeight);
     for(let j=0;j<8;j++){
       const a=tau*j/8;
       m.beam(gold,new V(x+r*.644*Math.sin(a),h,z+r*.644*Math.cos(a)),new V(x,h+roofHeight,z),.046);
@@ -62,14 +66,14 @@ export function park(kit: Kit, material: ShaderMaterial) {
     }
   }
   // 성: 돌단 위에 서고 문은 정문 쪽(+z)을 본다.
-  m.post(0xb99479,50,.42,39.5,21.6,.84);
-  m.box(0xc5ab84,50,.42,51,5.6,.84,3.4);
-  m.box(0xb99479,50,.2,53,5.6,.4,.7);
-  m.box(cream,50,4.6,37.5,15,7.6,11);
-  m.box(0x234955,50,8.92,37.5,15.3,1.1,11.25);
+  round(0xb99479,50,.42,39.5,21.6,.84);
+  wall(0xc5ab84,50,.42,51,5.6,.84,3.4);
+  wall(0xb99479,50,.2,53,5.6,.4,.7);
+  wall(cream,50,4.6,37.5,15,7.6,11);
+  m.box(0x234955,50,8.92,37.5,15.3,1.1,11.25,0,false,'slab');
   m.box(gold,50,8.33,37.5,15.5,.18,11.4);
-  for(let j=0;j<15;j++) for(const z of [32.1,42.9]) m.box(cream,43+j,8.1,z,.62,.62,.42);
-  for(let j=0;j<11;j++) for(const x of [42.6,57.4]) m.box(cream,x,8.1,32.5+j,.42,.62,.62);
+  for(let j=0;j<15;j++) for(const z of [32.1,42.9]) wall(cream,43+j,8.1,z,.62,.62,.42);
+  for(let j=0;j<11;j++) for(const x of [42.6,57.4]) wall(cream,x,8.1,32.5+j,.42,.62,.62);
   tower(50,37,4,14);
   for(const x of [43,57]) for (const z of [32.5,42.5]) tower(x,z,3,9.4);
   for(const x of [47,53]) tower(x,43.2,1.62,7);
@@ -89,8 +93,8 @@ export function park(kit: Kit, material: ShaderMaterial) {
   // 가게: 맵의 발자리 그대로 서고 앞은 +z다.
   function house(x:number,z:number,w:number,d:number,face:number,tall=4.2){
     const u=x+w/2,v=z+d/2,W=w-1,D=d-1;
-    m.box(cream,u,tall/2,v,W,tall,D);
-    for(let j=0;j<5;j++) m.box(j%2?red:0x28525c,u,tall+.15+j*.32,v,W+.5-j*.5,.36,D+.6-j*.72);
+    wall(cream,u,tall/2,v,W,tall,D);
+    for(let j=0;j<5;j++) m.box(j%2?red:0x28525c,u,tall+.15+j*.32,v,W+.5-j*.5,.36,D+.6-j*.72,0,false,'slab');
     m.box(gold,u,tall+1.72,v,W-1.4,.17,.5);
     for(const t of [-1,1]){
       for(const k of [-1,1])m.box(bulb,u+t*W/2,tall*.5,v+k*D*.24,.12,1.5,.9,0,glow);
@@ -104,12 +108,12 @@ export function park(kit: Kit, material: ShaderMaterial) {
   house(38,88,4,3,4,3.2);house(58,88,4,3,5,3.2);
   // 귀신의 집
   const lift=STEP;
-  m.box(0xcdb79b,12,4+lift,76.5,8.6,8,7.4);
-  m.box(0x382e43,12,8.6+lift,76.5,9.3,1.5,7.9);
-  m.post(0x572f3c,12,10.6+lift,76.5,6,3.4,true);
+  wall(0xcdb79b,12,4+lift,76.5,8.6,8,7.4);
+  m.box(0x382e43,12,8.6+lift,76.5,9.3,1.5,7.9,0,false,'slab');
+  roof(0x572f3c,12,10.6+lift,76.5,6,3.4);
   for(const x of [8,16]) for(const z of [73,80]){
-    m.post(0xaf624a,x,5+lift,z,2.2,10);
-    m.post(0x572f3c,x,11.7+lift,z,3,3.6,true);
+    round(0xaf624a,x,5+lift,z,2.2,10);
+    roof(0x572f3c,x,11.7+lift,z,3,3.6);
     lamp(x,13.6+lift,z,.35);
   }
   for(const y of [2.6,6]){
@@ -122,15 +126,15 @@ export function park(kit: Kit, material: ShaderMaterial) {
     if(kit.id==='fair-train'&&x===35)continue;
     m.box(0x895438,x,.21,z,5.9,.41,3.6);
     for(const dx of [-2.5,2.5])for(const dz of [-1.4,1.4])m.post(red,x+dx,1.71,z+dz,.24,3.11);
-    m.box(cream,x,1.6,z,3.4,2.4,1.5);
+    m.box(cream,x,1.6,z,3.4,2.4,1.5,0,false,'wood');
     for(const t of [-1,1])m.box(bulb,x+t,1.8,z,.7,1,1.6,0,glow);
-    m.box(0x185461,x,3.24,z,6,.34,3.8);
+    m.box(0x185461,x,3.24,z,6,.34,3.8,0,false,'slab');
     m.box(gold,x,3.06,z,5.97,.09,3.8);
     m.post(cream,x,4.1,z,1.1,1.5);m.post(0x185461,x,5.2,z,1.5,.9,true);
   }
   // 광장의 분수
   for(const [w,y] of [[4.8,.4],[2.8,1.3],[1.5,2.15]]){
-    m.post(cream,59.5,y,65.5,w,.42);
+    round(cream,59.5,y,65.5,w,.42);
     m.post(0x46bec4,59.5,y+.23,65.5,w*.92,.12);
     m.post(gold,59.5,y+.5,65.5,.45,.86);
   }
@@ -138,7 +142,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
   for(let i=0;i<65;i++){
     const a=i*tau/65, x=50+10.5*Math.cos(a),z=39.5+10.5*Math.sin(a);
     if(Math.abs(x-50)<3&&z>45)continue;
-    m.post(cream,x,1.35,z,.3,1);
+    round(cream,x,1.35,z,.3,1);
     lamp(x,1.95,z,.26);
     m.box(gold,x-.5*Math.sin(a),1.5,z+.5*Math.cos(a),.1,.14,1.06,-a);
   }

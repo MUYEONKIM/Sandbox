@@ -1,14 +1,16 @@
 import { FAIRGATE } from '../../game/hills/fairgate';
 import { pond } from './pond';
 import { onTrack } from './track';
-import { railGap } from './rail';
+import { railGap, route } from './rail';
 import { FAIR_LOTS } from '../../game/fairLots';
 import { bulbs } from './lamps';
-import { type Object3D, Group, CylinderGeometry, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
+import { CanvasTexture, type Object3D, Group, CylinderGeometry, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
 import { canvas, atlas, surfaces, horizon } from '../kit/art';
 import { SNOW } from '../../game/season';
 import type { Kit } from '../viewer';
-import { Model, seed, tau } from '../kit/model';
+import { loadGrain, Model, seed, tau } from '../kit/model';
+import { cutout } from '../kit/clear';
+import { floorPaint, WET } from './park-floor';
 
 /** 땅 한 단의 높이. 맵의 한 단은 16px이고 여기의 1은 19.6px이다. */
 export const STEP=16/19.6;
@@ -81,7 +83,7 @@ function terrain(){
   return land;
 }
 
-function ground(night:boolean,stone:Model) {
+function ground({night,id}:Kit,stone:Model) {
   const ctx=canvas(1280,1280), rand=seed(382);
   ctx.scale(12.5,12.5);
   function rect(c:string,x:number,z:number,w:number,d:number) {
@@ -136,17 +138,20 @@ function ground(night:boolean,stone:Model) {
     }
     disc('#c99a4c',x,z,r*.17);
   }
-  for(const side of [3.5,96.5]){
-    rect('#866349',side-.64,4,1.28,92);
-    rect('#866349',4,side-.64,92,1.28);
-    for(let i=4;i<96;i+=.6){
-      rect('#423332',side-.68,i,1.36,.15);
-      rect('#423332',i,side-.68,.15,1.36);
+  // 꼬마기차가 도는 길. 기차를 탔을 때는 진짜 선로가 놓이니 자갈길만 깐다.
+  const line=route.getSpacedPoints(400).map(p=>[p.x+FAIR_LOTS.train.x,p.z+FAIR_LOTS.train.z]);
+  function trace(color:string,width:number,shift=0){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+    for(let i=0;i<line.length-1;i++){
+      const [x,z]=line[i],[u,v]=line[i+1],d=Math.hypot(u-x,v-z);
+      ctx.lineTo(x+(z-v)/d*shift,z+(u-x)/d*shift);
     }
-    for(const d of [-.45,.45]){
-      rect('#b2ae9c',side+d,4,.09,92);
-      rect('#b2ae9c',4,side+d,92,.09);
-    }
+    ctx.closePath();ctx.stroke();
+  }
+  trace('#a58f6c',1.9);
+  if(id!=='fair-train'){
+    ctx.setLineDash([.17,.43]);trace('#5b3d2e',1.36);ctx.setLineDash([]);
+    for(const d of [-.45,.45])trace('#d8ceb0',.11,d);
   }
   for(let i=0;i<22000;i++) rect(rand()>.5?'#fffffc44':'#42231b22',rand()*102,rand()*102,.15,.08);
   return ctx;
@@ -216,7 +221,7 @@ export async function load(){
     image.src=import.meta.env.BASE_URL+'view3d/'+id+'.webp';
     return image;
   });
-  pending=Promise.all(images.map(image=>image.decode()));
+  pending=Promise.all([...images.map(image=>image.decode()),loadGrain()]);
   try { await pending; } catch(error){ pending=undefined; throw error; }
 }
 
@@ -249,7 +254,7 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   const {surface,dispose}=surfaces(light);
   const rand=seed(451);
   const stones=new Model(light);
-  const floor=ground(kit.night,stones);
+  const floor=ground(kit,stones);
   scene.add(stones.group());
   const trees=canopySheet(kit,images[0]);
   const cards=images.slice(0,4).map((image,i)=>{
@@ -341,7 +346,11 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   }
   if(kit.night) scene.add(bulbs(lit.at,lit.radius));
   if(kit.night) for(const sheet of cards) sheet.cards.material.uniforms.shade={value:light.uniforms.shade.value.clone().setRGB(.12,.19,.38)};
-  const base=new Mesh(terrain(),surface(floor,false,false,true));
+  const kinds=floors.slice();
+  for(let i=0;i<10000;i++)if(cell(i%100,Math.floor(i/100))==='~')kinds[i]=WET;
+  const colors=cutout(new CanvasTexture(floor.canvas));
+  const paving=floorPaint(kinds,colors,light,[50,39.5,10.9,13,14.2],kit.night);
+  const base=new Mesh(terrain(),paving.material);
   base.renderOrder=2;
   garden.add(base);
   const sky=canvas(2304,288);
@@ -372,6 +381,7 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   }
   return { panel,front,
     update(t:number){
+      paving.time.value=t;
       const matrices=people.cards.instanceMatrix;
       for(const {index,z,speed} of walkers)matrices.array[index*16+14]=52+((z-52+t*speed)%32+32)%32;
       for(const {index,x,z} of promenade){
@@ -381,6 +391,6 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
       }
       matrices.needsUpdate=true;
     },
-    dispose(){for(const sheet of cards)sheet.dispose();dispose();},
+    dispose(){for(const sheet of cards)sheet.dispose();colors.dispose();dispose();},
   };
 }
