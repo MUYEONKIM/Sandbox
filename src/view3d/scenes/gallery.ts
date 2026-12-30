@@ -1,5 +1,9 @@
 import {
   CanvasTexture,
+  CylinderGeometry,
+  MeshLambertMaterial,
+  RepeatWrapping,
+  LinearFilter,
   SRGBColorSpace,
   DoubleSide,
   Group,
@@ -14,13 +18,13 @@ import {
   DirectionalLight,
 } from 'three';
 import { ARTS_SIGHTS } from '../../game/sights/arts';
-import { indoor, wood, brass, gold, panel, params, pictures, draw, kitArts } from './arts';
+import { indoor, wood, brass, gold, panel, params, pictures, draw, fine, tiled, kitArts } from './arts';
 import type { Kit } from '../viewer';
 
 export const view = 'room',
   leave = '그만 보기';
 const works = ARTS_SIGHTS.arts_gallery;
-const art = pictures('gallery', ['frame', 'light', 'vase', 'bust', ...works.map((_, i) => 'art' + i)]);
+const art = pictures('gallery', ['frame', 'light', 'vase', 'bust', 'ivory', 'marble', 'parquet', ...works.map((_, i) => 'art' + i)]);
 export const load = art.load;
 
 export function build(kit: Kit) {
@@ -34,37 +38,21 @@ export function build(kit: Kit) {
   mat.uniforms.sun.value.setRGB(
     ...(night ? ([0.32, 0.28, 0.31] as const) : late ? ([0.58, 0.49, 0.41] as const) : ([0.57, 0.55, 0.54] as const)),
   );
-  mat.fragmentShader = mat.fragmentShader.replace('c*=.38+.77', 'c*=.72+.36').replace('(grain-.5)*.075', '(grain-.5)*.006');
+  mat.uniforms.rough.value = 0.6;
   const query = params();
   const grain = (seed: number) => {
     let state = seed;
     return () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
   };
   const rand = grain(6);
-  const maple = draw(1024, 768, (c) => {
-    c.fillStyle = '#956a54';
-    c.fillRect(0, 0, 1024, 768);
-    for (let j = 0; j < 48; j++)
-      for (let x = -146 + ((j * 73) % 146); x < 1024; x += 146) {
-        const y = 16 * j;
-        c.fillStyle = ['#d6ac88', '#dbb18b', '#d8ac85', '#dfb68e'][Math.floor(rand() * 4)];
-        c.fillRect(x, y, 145, 15);
-        c.fillStyle = '#fff0da59';
-        c.fillRect(x, y, 145, 1);
-        for (let k = 0; k < 20; k++) {
-          c.fillStyle = rand() > 0.5 ? '#9753281d' : '#ffe0be54';
-          c.fillRect(x + rand() * 113, y + rand() * 13, rand() * 36, 1);
-        }
-      }
-  });
   camera.fov = 60;
   camera.updateProjectionMatrix();
   const start = Math.min(7, Math.max(0, kitArts(kit)?.work ?? (Number(query.get('work')) || 0)));
   const origin = new Vector3();
 
   const previous = new Vector3();
-  const floor = panel(maple, 22, 16);
-  floor.material.color.setHex(night ? 0x77719a : late ? 0xffddbb : 0xffffff);
+  const floor = tiled(art.image('parquet'), 22, 16, 1.7);
+  floor.material.color.setHex(night ? 0x77719a : late ? 0xffddbb : 0xffffff).multiplyScalar(1.45);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(11, 0.016, 8);
   scene.add(floor);
@@ -90,13 +78,36 @@ export function build(kit: Kit) {
       b(0xeacdab, s * 22, y, 8, 0.49, 0.13, 16);
     }
   }
+  // Damask above the panelling, on the four walls.
+  for (let k = 0; k < 4; k++) {
+    const along = k % 2 ? 16 : 22;
+    const paper = tiled(art.image('ivory'), along, 5.4, 2.2);
+    paper.material.color.setHex(night ? 0x8b86a6 : late ? 0xfae2cc : 0xfdf6ea);
+    paper.position.set([11, 0.14, 11, 21.86][k], 3.72, [0.14, 8, 15.86, 8][k]);
+    paper.rotation.y = [0, Math.PI / 2, Math.PI, -Math.PI / 2][k];
+    scene.add(paper);
+  }
+  const veins = new CanvasTexture(art.image('marble'));
+  veins.colorSpace = SRGBColorSpace;
+  veins.wrapS = veins.wrapT = RepeatWrapping;
+  veins.repeat.set(1, 4);
+  veins.anisotropy = 8;
+  const marble = new MeshLambertMaterial({ map: veins, color: night ? 0x8a86ac : late ? 0xf0d2bc : 0xf0e8de });
+  marble.addEventListener('dispose', () => veins.dispose());
+  const pillar = new CylinderGeometry(0.2, 0.215, 7, 36);
   for (let i = 0; i <= 5; i++) {
     for (const side of [0, 1]) {
       const x = side ? 0.3 : 3.5 + 4 * i,
         z = side ? 1.55 + i * 4 : 0.3;
       if (x > 22 || z > 16) continue;
-      m.post(0xffebcf, x, 3.5, z, 0.43, 7);
-      for (const y of [0.24, 0.55, 4.2, 4.44, 6.55]) m.post(0xe6c8a3, x, y, z, 0.62, 0.18);
+      const column = new Mesh(pillar, marble);
+      column.position.set(x, 3.5, z);
+      column.rotation.y = i * 1.9 + side;
+      scene.add(column);
+      for (const y of [0.24, 0.55, 4.2, 4.44, 6.55]) {
+        m.add('tube', 0xe6c8a3, new Vector3(x, y, z), 0.62, 0.12, 0.62);
+        m.add('tube', 0xf3dcbc, new Vector3(x, y + 0.09, z), 0.53, 0.07, 0.53);
+      }
     }
   }
   b(night ? 0x303660 : late ? 0xffbd75 : 0xcde9ff, 11, 7, 8, 22, 0.17, 16, 0, true);
@@ -143,7 +154,7 @@ export function build(kit: Kit) {
       m.post(brass, x + s, 0.09, 3, 0.34, 0.15);
     }
     const path = (u: number) => new Vector3(x + u * 2, 1 - 0.29 * Math.sin(u * Math.PI), 3);
-    for (let j = 0; j < 12; j++) m.beam(0xb12c32, path(j / 12), path((j + 1) / 12), 0.072);
+    for (let j = 0; j < 12; j++) m.rope(0xb12c32, path(j / 12), path((j + 1) / 12), 0.072);
   }
   for (const x of [6, 14]) {
     b(wood, x, 0.45, 10.5, 3.12, 0.21, 1);
@@ -178,12 +189,14 @@ export function build(kit: Kit) {
     for (const y of [0.1, 1.18]) b(0xfff0de, x, y, z, 1.53, 0.13, 1.53);
     if (i === 0) {
       const patina = new CanvasTexture(
-        draw(256, 96, (c) => {
+        fine(256, 96, 3, (c) => {
           c.fillStyle = '#548576';
           c.fillRect(0, 0, 256, 96);
           for (let j = 0; j < 4100; j++) {
             c.fillStyle = rand() > 0.52 ? '#1d443b68' : '#9ac8ae39';
-            c.fillRect(rand() * 256, rand() * 96, rand() * 12, rand() * 4);
+            c.beginPath();
+            c.ellipse(rand() * 256, rand() * 96, 0.5 + rand() * 6, 0.5 + rand() * 2, 0, 0, 7);
+            c.fill();
           }
           for (let j = 0; j < 180; j++) {
             c.fillStyle = '#ecc57c97';
@@ -193,8 +206,8 @@ export function build(kit: Kit) {
       );
       patina.colorSpace = SRGBColorSpace;
       const bronze = new Mesh(
-        new TorusKnotGeometry(0.66, 0.19, 96, 9, 2, 3),
-        new MeshStandardMaterial({ map: patina, roughness: 0.38, metalness: 0.32, flatShading: true }),
+        new TorusKnotGeometry(0.66, 0.19, 180, 20, 2, 3),
+        new MeshStandardMaterial({ map: patina, roughness: 0.38, metalness: 0.32 }),
       );
       bronze.material.addEventListener('dispose', () => patina.dispose());
       bronze.scale.y = 1.66;
@@ -233,8 +246,8 @@ export function build(kit: Kit) {
     const side = x === 0;
     g.position.set(side ? 0.24 : x + 0.5, 2.15, side ? y + 0.5 : 0.24);
     g.rotation.y = side ? Math.PI / 2 : 0;
-    const border = panel(art.image('frame'), 3.34, 2.18);
-    border.position.z = 0.06;
+    const border = panel(art.image('frame'), 3.02, 2.31);
+    border.position.set(0, 0.005, 0.06);
     const picture = panel(art.image('art' + i), 2.58, 1.7);
     const lampHead = panel(art.image('light'), 1.43, 0.57);
     lampHead.position.set(0, 1.46, 0.32);
@@ -311,67 +324,63 @@ export function build(kit: Kit) {
     if (!back()) kit.onLeave();
   };
 
-  const viewPanel = draw(768, 512, () => {}),
+  const viewPanel = fine(768, 512, 1.5, () => {}),
     c = viewPanel.getContext('2d')!;
-  // Paint once at the scale of a single dot. Nearest sampling preserves the
-  // glints on the scales and the light and dark faces of the broken ice.
-  function sprite(colors: string[], rows: string[]) {
-    return draw(Math.max(...rows.map((row) => row.length)), rows.length, (ctx) => {
-      rows.forEach((row, y) => {
-        for (let x = 0; x < row.length; x++) {
-          if (row[x] === ' ') continue;
-          ctx.fillStyle = colors[Number(row[x])];
-          ctx.fillRect(x, y, 1, 1);
-        }
-      });
-    });
-  }
-  const fish = sprite(
-    ['#422337', '#974343', '#d66138', '#f79648', '#ffc76f', '#ffe8af', '#fffbde'],
-    [
-      '           2332',
-      '          1223322',
-      '  43      12224434222333',
-      '  343    223344553344444432',
-      '   343  123243343322333455432',
-      '   23221232433432423312355053',
-      '    12222324334343332123500543',
-      '    12334443443433221123455442',
-      '   232 234554433221234344443',
-      '  243   12345532223445555543',
-      ' 343      1243223455555542',
-      ' 43         222 1233342',
-      '                   12',
-    ],
-  );
-  const ice = ['#487fb7', '#659ed2', '#84beeb', '#add8f6', '#d9eeff', '#f5fbff'];
+  const fish = fine(52, 24, 5, (f) => {
+    const body = f.createLinearGradient(0, 3, 0, 22);
+    ['#ffe0a0', '#f79648', '#d8582f', '#8f3340'].forEach((color, i) => body.addColorStop(i / 3, color));
+    f.fillStyle = '#e2703a';
+    for (const [x, y, u, v, w, h] of [[13, 12, 6, 3, 1, 3], [13, 12, 7, 20, 2, 22], [24, 6, 21, 0, 34, 4], [27, 18, 22, 23, 33, 20]]) {
+      f.beginPath();
+      f.moveTo(x, y);
+      f.quadraticCurveTo(u, v, w, h);
+      f.quadraticCurveTo((x + w) / 2 + 3, (y + h) / 2, x + 7, y);
+      f.fill();
+    }
+    f.fillStyle = body;
+    f.beginPath();
+    f.moveTo(10, 12);
+    f.bezierCurveTo(20, 1, 42, 2, 50, 12);
+    f.bezierCurveTo(42, 22, 20, 21, 10, 12);
+    f.fill();
+    f.strokeStyle = '#ffeec566';
+    f.lineWidth = 0.7;
+    for (let j = 0; j < 5; j++)
+      for (let k = 0; k < 3; k++) {
+        f.beginPath();
+        f.arc(18 + j * 4.4, 8.4 + k * 3.4, 2.1, -1.2, 1.2);
+        f.stroke();
+      }
+    f.fillStyle = '#fff6d8';
+    f.beginPath();
+    f.arc(43.4, 10.2, 1.9, 0, 7);
+    f.fill();
+    f.fillStyle = '#422337';
+    f.beginPath();
+    f.arc(43.8, 10.2, 1.1, 0, 7);
+    f.fill();
+  });
+  // Each splinter is a fan of flat faces around an off-centre ridge.
   const shards = [
-    sprite(ice, [
-      '    55',
-      '   54554',
-      '  54444554',
-      ' 5443344555',
-      ' 4533433221',
-      ' 3424322211',
-      ' 332322121',
-      ' 232321110',
-      '  2221100',
-      '   210',
-    ]),
-    sprite(ice, [
-      '  55554',
-      ' 5454445',
-      ' 5433221',
-      ' 4324211',
-      ' 4332111',
-      '4323210',
-      '3322110',
-      '232110',
-      ' 2210',
-      '  10',
-    ]),
-  ];
+    [[4, 1], [10, 3], [12, 8], [6, 12], [1, 8], [1, 4]],
+    [[3, 1], [9, 0], [10, 5], [7, 11], [2, 12], [0, 6]],
+  ].map((rim, n) =>
+    fine(13, 13, 5, (f) => {
+      rim.forEach(([x, y], j) => {
+        const [u, v] = rim[(j + 1) % rim.length];
+        f.fillStyle = ['#f5fbff', '#add8f6', '#659ed2', '#487fb7', '#84beeb', '#d9eeff'][j];
+        f.beginPath();
+        f.moveTo(x, y);
+        f.lineTo(u, v);
+        f.lineTo(5 + n, 5);
+        f.fill();
+      });
+    }),
+  );
   const deep = panel(viewPanel, 2.58, 1.7);
+  // It is repainted many times a second, so it goes up without smaller copies.
+  deep.material.map!.generateMipmaps = false;
+  deep.material.map!.minFilter = LinearFilter;
   deep.visible = false;
   deep.position.z = 0.019;
   // The far sky stays nearly fixed. Land and the foreground edge have their own
@@ -455,7 +464,7 @@ export function build(kit: Kit) {
         for (let j = 0; j < 6; j++) {
           const lag = t - 0.045 * j;
           if (lag > 0 && lag < 0.53) {
-            c.fillRect(276 + 146 * lag, 308 - (48 + 18 * Math.sin(j * 4)) * Math.sin(lag * 5.9), 2, 2);
+            circle(276 + 146 * lag, 308 - (48 + 18 * Math.sin(j * 4)) * Math.sin(lag * 5.9), 1.3);
           }
         }
         c.translate(x, y);

@@ -1,10 +1,10 @@
 import { InstancedMesh, Object3D, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
-import { action, kitArts, draw, brass, gold, indoor, ink, panel, params, pictures, wood } from './arts';
+import { action, kitArts, fine, brass, gold, indoor, ink, panel, params, pictures, tiled, trimmed, wood } from './arts';
 
 export const view = 'seat',
   leave = '일어나기';
-const art = pictures('theater', ['arch', 'seat', 'balcony', 'wall', 'lustre', ...Array.from({ length: 6 }, (_, i) => 'guest' + i)]);
+const art = pictures('theater', ['arch', 'seat', 'balcony', 'wall', 'lustre', 'damask', ...Array.from({ length: 6 }, (_, i) => 'guest' + i)]);
 import { paper, loadPaper } from './paper';
 export async function load() {
   await Promise.all([art.load(), loadPaper()]);
@@ -43,7 +43,9 @@ export function build(kit: Kit) {
       },
       done() {
         const mesh = new InstancedMesh(plane.geometry, plane.material, list.length);
-        list.forEach((o, i) => mesh.setMatrixAt(i, o.matrix));
+        // 가까운 것부터 그려 겹친 자리를 아낀다
+        const gap = (o: Object3D) => o.position.distanceToSquared(camera.position);
+        list.sort((a, c) => gap(a) - gap(c)).forEach((o, i) => mesh.setMatrixAt(i, o.matrix));
         scene.add(mesh);
       },
     };
@@ -68,9 +70,9 @@ export function build(kit: Kit) {
       m.post(gold, edge, y + 0.065, z, 0.21, 0.08);
       m.ball(gold, edge, y + 0.82, z, 0.18);
       if (i < 5)
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < 10; k++) {
           const end = (t: number) => new V(edge, y + 0.71 + 0.22 * t - 0.24 * Math.sin(Math.PI * t), z + t * 1.57);
-          m.beam(crimson, end(k / 6), end((k + 1) / 6), 0.054);
+          m.rope(crimson, end(k / 10), end((k + 1) / 10), 0.054);
         }
       for (let j = 0; j < 5; j++) {
         const x = seatX(7 + s * (j + 2));
@@ -96,10 +98,18 @@ export function build(kit: Kit) {
   }
   b(ink, 0, 0.43, 13.86, 0.56, 1.98, 0.5);
   b(0x302637, 0, 1.75, 13.86, 0.6, 0.75, 1);
+  function damask(x: number, y: number, z: number, w: number, h: number, a = 0) {
+    const paper = tiled(art.image('damask'), w, h, 2.2);
+    paper.material.color.setHex(0xa8909c);
+    paper.position.set(x, y, z);
+    paper.rotation.y = a;
+    paper.renderOrder = 2;
+    scene.add(paper);
+  }
   for (const x of [-7.6, 12.6]) {
     const s = Math.sign(x),
       a = (-s * Math.PI) / 2;
-    b(0x482333, x, 4.5, 6, 0.25, 9, 18, 0, false, 'cloth');
+    damask(x - s * 0.13, 4.5, 6, 18, 9, a);
     for (let i = 0; i < 5; i++) {
       const z = i * 4 - 2;
       m.post(brass, x - s * 0.21, 4.5, z, 0.34, 9);
@@ -148,14 +158,13 @@ export function build(kit: Kit) {
   b(wood, -6.65, 0.85, 2.15, 1, 1.7, 2.34);
   b(0xffebc2, -6.02, 0.86, 2.15, 0.32, 0.08, 2.19);
   for (let i = 0; i < 30; i++) if (i % 7 !== 2 && i % 7 !== 6) b(ink, -6.04, 0.94, 1.09 + i * 0.073, 0.22, 0.08, 0.042);
-  b(0x232239, 2, 4.5, -5, 22, 9, 0.3, 0, false, 'wood');
   for (const s of [-1, 1]) {
-    b(0x552032, s * 8.9, 4.5, -0.2, 6, 9, 0.35, 0, false, 'cloth');
+    damask(s * 8.9, 4.5, -0.02, 6, 9);
     m.post(brass, s * 6.5, 4, 0.18, 0.62, 8);
     for (const y of [1, 1.3, 6.9, 7.2]) m.post(gold, s * 6.5, y, 0.18, 0.83, 0.17);
   }
   b(0x572431, 0, 7.9, 0, 13, 2.4, 0.3);
-  const arch = panel(art.image('arch'), 13.4, 6.94);
+  const arch = trimmed(art.image('arch'), 13.4, 6.94, 26, 14);
   arch.position.set(0, 4.37, 0.5);
   scene.add(arch);
   const visitors: { sprite: ReturnType<typeof panel>; base: number; clap: ReturnType<typeof panel>[] }[] = [];
@@ -167,7 +176,7 @@ export function build(kit: Kit) {
     [9, 3],
     [3, 4],
   ];
-  const palm = draw(20, 28, (c) => {
+  const palm = fine(20, 28, 4, (c) => {
     c.fillStyle = '#cb8657';
     c.beginPath();
     c.ellipse(10, 14, 8, 12, 0.12, 0, 7);
