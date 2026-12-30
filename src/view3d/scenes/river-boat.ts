@@ -1,6 +1,7 @@
 import {
   Group, Mesh, PlaneGeometry, ShaderMaterial,
 } from 'three';
+import { gritMap, RIPPLE } from '../kit/clear';
 import { iron, gold, Model, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { cutouts, sheet } from './city-art';
@@ -8,9 +9,7 @@ import { loadTrees, outdoors, progress } from './city-land';
 import { rideSound } from './city-sound';
 
 export const view = 'ride';
-const art = sheet('river-boat', 'hull fence ring bell wall mooring row shops spire bridge trees cafe', {
-  birds: 'sprites/land/cv-m-birds.png',
-});
+const art = sheet('river-boat', 'hull fence ring bell wall mooring row shops spire bridge trees cafe birds');
 export async function load() { await Promise.all([art.load(), loadTrees()]); }
 
 // The bank runs along both sides of a local channel. Its scale and route do not
@@ -25,20 +24,21 @@ export function build(kit: Kit) {
   scene.add(boat);
   boat.add(camera);
   const river = new Mesh(new PlaneGeometry(96, 167), new ShaderMaterial({
-    uniforms: { time: { value: 0 }, dusk: { value: night ? 1 : kit.phase === 'sunset' ? 0.5 : 0 } },
+    uniforms: { grit: { value: gritMap() }, time: { value: 0 }, dusk: { value: night ? 1 : kit.phase === 'sunset' ? 0.5 : 0 } },
     vertexShader: `varying vec3 p;
     void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `varying vec3 p;uniform float time,dusk;
-    float noise(vec2 q){return fract(sin(dot(q,vec2(42.15,71.63)))*4375.14);}
+    ${RIPPLE}
     void main(){
       vec2 toEye=cameraPosition.xz-p.xz;
       float d=length(toEye);
       vec2 dir=toEye/max(d,.02);
       float r=sin(p.x*1.3+time)*.32+sin(p.z*.9-time)*.25;
-      float fleck=noise(floor(vec2((p.x+r)*2.,p.z*13.+time*1.8)));
+      vec2 wave=ripples(p.xz+r*.3,time);
+      float fleck=wave.x;
       vec3 water=mix(vec3(.11,.418,.64),vec3(.045,.103,.246),dusk);
       water+=vec3(.069,.071,.067)*(r+fleck);
-      water+=vec3(.2,.24,.25)*step(.944,fleck)*(.85-.52*dusk);
+      water+=vec3(.2,.24,.25)*wave.y*(.85-.52*dusk);
       float side=(sign(dir.x)*23.+p.x)/(dir.x+0.0001);
       float end=(sign(dir.y)*65.+p.z)/(dir.y+0.0001);
       float travel=min(side,end);
@@ -74,7 +74,7 @@ export function build(kit: Kit) {
       for (let n = 0; n < 6; n++) {
         const x = side * (25.6 + rand() * 2.5);
         tree((n + j + 12) % 4, x, 1.28, z + rand() * 9 - 4.5, 3.3, 4 + rand() * 2.3);
-        tree(6, side * 24.3, 1.3, z + rand() * 10 - 5, 0.9, 1.65);
+        tree(4 + (n % 2), side * 24.3, 1.3, z + rand() * 10 - 5, 0.9, 1.65);
       }
       for (let n = -4.5; n < 6; n += 3) {
         m.ball(0xffb75c, side * 23.35, 2.85, z + n, 0.4, true);

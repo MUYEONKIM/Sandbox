@@ -1,6 +1,7 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { CircleGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial } from 'three';
 import { SNOW } from '../../game/season';
 import { canvas, surfaces } from '../kit/art';
+import { gritMap, RIPPLE } from '../kit/clear';
 import { tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { draw, panel } from './arts';
@@ -11,12 +12,7 @@ import { loadMachine } from './paintwork';
 import { pond } from './pond';
 
 export const view = 'ride';
-const art = sheet('park-swan', 'dome kiosk boathouse', {
-  lilies: 'sprites/city/pk-lotus.png',
-  gate: 'sprites/city/pk-arch.png',
-  clock: 'sprites/city/pk-clock.png', reeds: 'sprites/city/pk-reeds.png',
-  fountain: 'sprites/city/pk-fountain.png',
-});
+const art = sheet('park-swan', 'dome kiosk boathouse lilies gate clock reeds fountain');
 const machine = loadMachine('swan', 'floors', 'fittings');
 export async function load() { await Promise.all([art.load(), loadTrees(), machine()]); }
 
@@ -49,6 +45,28 @@ export function build(kit: Kit) {
   const plane = new Mesh(new PlaneGeometry(51.2, 51.2), sheets.surface(ground));
   plane.rotation.x = -Math.PI / 2;
   scene.add(plane);
+  const dusk = kit.night || kit.phase === 'dawn' ? 1 : kit.phase === 'sunset' ? 0.5 : 0;
+  const water = new Mesh(new CircleGeometry(15.4, 96), new ShaderMaterial({
+    uniforms: { grit: { value: gritMap() }, time: { value: 0 }, dusk: { value: dusk } },
+    vertexShader: `varying vec3 p;
+    void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `varying vec3 p;uniform float time,dusk;
+    ${RIPPLE}
+    void main(){
+      float r=length(p.xz);
+      vec2 wave=ripples(p.xz*1.5,time);
+      vec3 c=mix(vec3(.15,.5,.55),vec3(.06,.17,.31),dusk)*(.84+.32*wave.x);
+      c+=vec3(.2,.26,.25)*wave.y*(1.-.45*dusk);
+      // The lamps around the pond stretch over the water after dusk.
+      float a=fract(atan(p.x,p.z)*1.9099+.5+.05*(wave.x-.5))-.5;
+      c+=vec3(1.,.66,.28)*dusk*(1.-smoothstep(.02,.13,abs(a)))*smoothstep(7.,14.,r)*(.25+wave.x*.5);
+      c*=1.-.35*smoothstep(14.6,15.4,r);
+      gl_FragColor=vec4(c,1.);
+    }`,
+  }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.015;
+  scene.add(water);
   for (let i = 0; i < 240; i++) {
     const a = rand() * tau, r = 21 + rand() * 12, h = 3.2 + rand() * 7;
     const x = r * Math.sin(a), z = r * Math.cos(a);
@@ -66,10 +84,14 @@ export function build(kit: Kit) {
     // Every eighth step faces a building or the pier, so it stays open.
     if (n % 8 === 0) continue;
     if (n % 4 === 2) {
-      tree(4, x * 16.7, 0, z * 16.7, 1.16, 3.1);
-      if (kit.night) m.ball(0xffda7d, x * 16.7, 2.82, z * 16.7, 0.45, true);
+      const u = x * 16.7, v = z * 16.7;
+      m.post(0x284740, u, 1.3, v, 0.11, 2.6);
+      m.post(0x223a3b, u, 0.25, v, 0.34, 0.5);
+      for (const y of [0.52, 2.36, 2.9]) m.post(0xd58b37, u, y, v, 0.3, 0.07);
+      m.box(0xffcc73, u, 2.63, v, 0.28, 0.44, 0.28, a, kit.night);
+      m.post(0x223a3b, u, 3.05, v, 0.54, 0.28, true);
     } else {
-      if (n % 3 === 0) tree(6, x * 17.2, 0, z * 17.2, 0.85, 1.6);
+      if (n % 3 === 0) tree(4 + (n % 2), x * 17.2, 0, z * 17.2, 0.85, 1.6);
       else for (let i = -1; i <= 1; i++) {
         const b = a + i * 0.045, r = 17.2 + (i ? 0 : 0.35);
         shrub(Math.sin(b) * r, Math.cos(b) * r, 0.9 + rand() * 0.35);
@@ -99,15 +121,18 @@ export function build(kit: Kit) {
     }
   }
   land.finish();
-  const wake = panel(draw(144, 96, c => {
-    c.fillStyle = '#0c455cd0';
+  const wake = panel(draw(576, 384, c => {
+    c.scale(4, 4);
+    c.fillStyle = '#0c455c90';
     c.beginPath();
     c.ellipse(72, 48, 44, 21, 0, 0, tau);
     c.fill();
     for (let i = 0; i < 85; i++) {
       const a = rand() * tau, r = 0.66 + rand() * 0.34;
       c.fillStyle = i % 3 ? '#9fe2d7ad' : '#f0ffffdb';
-      c.fillRect(69 + 65 * Math.cos(a) * r, 47 + 39 * Math.sin(a) * r, 2 + rand() * 7, 2);
+      c.beginPath();
+      c.ellipse(72 + 65 * Math.cos(a) * r, 48 + 39 * Math.sin(a) * r, 1.5 + rand() * 3.5, 0.8, 0, 0, tau);
+      c.fill();
     }
   }), 2.8, 1.63);
   wake.material.transparent = true;
@@ -133,6 +158,7 @@ export function build(kit: Kit) {
   return {
     update(_t: number, dt: number) {
       const t = progress(kit), a = ride.motion(t);
+      water.material.uniforms.time.value = _t;
       ride.frame(a);
       steering = Math.min(3, steering + dt);
       const turn = Math.sin(steering * Math.PI / 3) * direction;

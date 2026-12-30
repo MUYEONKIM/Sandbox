@@ -9,12 +9,12 @@ import { draw, panel } from './arts';
 import { cutouts, sheet, windows } from './city-art';
 import { loadTrees, outdoors, progress } from './city-land';
 import { rideSound } from './city-sound';
+import { flake } from './river-light';
 
 export const view = 'ride';
-const art = sheet('cable-car', 'cab panel seat other oak lamp', {
+const art = sheet('cable-car', 'cab panel seat other oak lamp tower', {
   row: 'view3d/river-boat/row.webp', spire: 'view3d/river-boat/spire.webp',
   gable: 'view3d/city-scope/gable.webp', south: 'view3d/city-scope/s.avif',
-  tower: 'sprites/city/tw-tower.png',
 });
 export async function load() { await Promise.all([art.load(), loadTrees()]); }
 
@@ -64,8 +64,7 @@ export function build(kit: Kit) {
     inside.post(gold, x, -0.459, -1.46, 0.033, 0.164);
     inside.ball(0xffdc86, x, -0.39, -1.46, 0.062, true);
   }
-  inside.box(0xd18635, 0, -0.391, -1.46, 0.285, 0.041, 0.046);
-  inside.box(0xffdf92, 0, -0.377, -1.432, 0.269, 0.009, 0.01, 0, true);
+  inside.rope(0xd18635, new V(-0.14, -0.391, -1.46), new V(0.14, -0.391, -1.46), 0.046);
   sash.add(inside.group());
   const tap = new Mesh(pane.geometry, new MeshBasicMaterial({ visible: false }));
   tap.position.set(0, 0.06, -1.44);
@@ -82,12 +81,14 @@ export function build(kit: Kit) {
     p.setXYZ(i, x, y, z);
   }
   const trail = (j: number) => 512 + 29 * Math.sin(j * 0.051) + 6 * Math.cos(j * 0.017);
-  const snow = draw(1024, 1024, c => {
+  const snow = draw(2048, 2048, c => {
+    c.scale(2, 2);
+    const fleck = (x: number, y: number, w: number, h: number) => { c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); };
     c.fillStyle = SNOW ? '#b4ccdc' : '#85a56b';
     c.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 8000; i++) {
       c.fillStyle = i % 2 ? '#f4f8ff40' : '#384b7224';
-      c.fillRect(rand() * 1024, rand() * 1024, 3 + rand() * 17, 1 + rand() * 4);
+      fleck(rand() * 1024, rand() * 1024, 3 + rand() * 17, 1 + rand() * 4);
     }
     for (let j = 0; j < 1024; j += 2) {
       const x = trail(j);
@@ -104,17 +105,17 @@ export function build(kit: Kit) {
       const z = rand() * 1024, x = 512 + (rand() - 0.5) * 420;
       if (Math.abs(x - trail(z)) < 10) continue;
       c.fillStyle = '#46557d42';
-      c.fillRect(x - 4, z, 9, 3);
+      fleck(x - 4, z, 9, 3);
       if (i % 4) {
         c.fillStyle = SNOW ? '#92784b' : '#516339';
         for (let j = -2; j < 3; j++) c.fillRect(x + j, z, 1, -1 - rand() * 4);
       } else {
         c.fillStyle = '#676c81';
-        c.fillRect(x - 2, z - 4, 8, 6);
+        fleck(x - 2, z - 4, 8, 6);
         c.fillStyle = '#949eb0';
-        c.fillRect(x - 3, z - 5, 6, 5);
+        fleck(x - 3, z - 5, 6, 5);
         c.fillStyle = SNOW ? '#ecf4ff' : '#b4b2a3';
-        c.fillRect(x - 2, z - 6, 7, 3);
+        fleck(x - 2, z - 6, 7, 3);
       }
     }
   });
@@ -157,19 +158,23 @@ export function build(kit: Kit) {
       }
     }
   }
-  const bulbs: number[] = [];
+  const bulbs: number[] = [], glint = flake();
   const bulb = (x: number, y: number) => bulbs.push((x / 1088 - 0.5) * 248, (0.5 - y / 622) * 83, 0.1);
-  const city = panel(draw(1088, 622, c => {
-    c.drawImage(art.image('south'), 0, 0);
+  const south = art.image('south'), k = south.width / 1088;
+  const city = panel(draw(south.width, south.height, c => {
+    c.scale(k, k);
+    c.drawImage(south, 0, 0, 1088, 622);
     if (kit.night || kit.phase === 'sunset') {
-      const pixels = c.getImageData(0, 0, 1088, 622).data;
+      const pixels = c.getImageData(0, 0, south.width, south.height).data;
       c.globalCompositeOperation = 'multiply';
       c.fillStyle = placeColor.getStyle();
       c.fillRect(0, 0, 1088, 622);
       c.globalCompositeOperation = 'source-over';
+      c.setTransform(1, 0, 0, 1, 0, 0);
       windows(c, pixels, seed(1230), !kit.night, (x, y) => {
-        if (x > 150 && x < 938) bulb(x, y);
+        if (x > 150 * k && x < 938 * k) bulb(x / k, y / k);
       });
+      c.scale(k, k);
       // Light spills through the arched market hall, along its glass roof and avenue.
       c.globalCompositeOperation = 'screen';
       c.fillStyle = kit.night ? '#ffac465c' : '#ffb85432';
@@ -225,7 +230,7 @@ export function build(kit: Kit) {
   if (bulbs.length) {
     const lights = new BufferGeometry();
     lights.setAttribute('position', new Float32BufferAttribute(bulbs, 3));
-    city.add(new Points(lights, new PointsMaterial({ color: 0xffd375, size: 0.76 })));
+    city.add(new Points(lights, new PointsMaterial({ color: 0xffd375, size: 0.95, map: glint, transparent: true, depthWrite: false })));
   }
   place(scene, 'tower', 0, 37, -68, 13, 26);
   const stations = [0, 17, 48, 79, 106];
@@ -301,6 +306,6 @@ export function build(kit: Kit) {
       audio.air(0.055 + sash.position.y * 0.12, 240 + sash.position.y * 320 + cloud * 70);
     },
     pause: audio.stop,
-    dispose() { audio.stop(); dispose(); landscape.dispose(); },
+    dispose() { glint.dispose(); audio.stop(); dispose(); landscape.dispose(); },
   };
 }

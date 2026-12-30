@@ -42,7 +42,8 @@ export function build(kit: Kit) {
     for (let i = 0; i < 14; i++) {
       const x = s * (1.1 + i * 0.65),
         z = -0.4 - i * 0.69;
-      m.ball(0x735e57, x, 0.08, z, 0.95 + rand() * 0.61);
+      const size = 0.95 + rand() * 0.61;
+      m.add('ball', 0x735e57, new Vector3(x, 0.08, z), size, size, size, undefined, false, 'stone');
       if (i > 0 && i % 3 === 0) paper.place(scene, 'shore', x, 0.39, z, 1.76, 1.12);
       if (i === 10 || i === 13) tree(i === 10 ? 0 : 1, x + s * 1.4, 0, z, 3.7, 3.6 + rand());
     }
