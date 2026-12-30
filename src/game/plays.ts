@@ -329,7 +329,7 @@ export class Plays {
   artsNear() {
     const t = this.host.here();
     return this.list.find(
-      (s) => (s.kind === 'piano' || s.kind === 'replay') && s.cells.some(([x, y]) => Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= 2),
+      (s) => (s.kind === 'piano' || s.kind === 'replay' || s.kind === 'pottery' || s.kind === 'beat') && s.cells.some(([x, y]) => Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) <= 2),
     )?.kind;
   }
 

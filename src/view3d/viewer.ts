@@ -12,6 +12,7 @@ export interface Kit extends Options {
   camera: PerspectiveCamera;
   layer: HTMLElement;
   motion: number;
+  invalidate(): void;
   yaw: number;
   pitch: number;
   zoom: number;
@@ -55,7 +56,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   const camera = new PerspectiveCamera(70, 1, .025, 320);
   scene.add(camera);
   const pick = picking(camera,module.view);
-  const kit: Kit = { press: pick.press, grab: pick.grab, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1,
+  const kit: Kit = { invalidate, press: pick.press, grab: pick.grab, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1,
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? .5 : 1 };
   let renderer: WebGLRenderer | undefined;
   let world: World | undefined;
@@ -120,6 +121,12 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
     close();
     options.failed?.();
   }
+  function invalidate() {
+    if (!raf && renderer && !outside && layer.isConnected) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
   function frame() {
     try {
       const now = performance.now(), dt = Math.min(.1, (now - last) / 1000);
@@ -144,7 +151,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
         options.cover?.(true);
         options.ready?.();
       }
-      raf = requestAnimationFrame(frame);
+      raf = world!.idle?.() ? 0 : requestAnimationFrame(frame);
     } catch { fail(); }
   }
   function show() {
@@ -189,7 +196,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   options.root.append(layer);
   canvas.addEventListener('webglcontextlost', fail);
   window.addEventListener('resize', resized);
-  function resized() { if (!outside && renderer) resize(); }
+  function resized() { if (!outside && renderer) { resize(); invalidate(); } }
   raf = requestAnimationFrame(show);
   function rest() {
     cancelAnimationFrame(raf);

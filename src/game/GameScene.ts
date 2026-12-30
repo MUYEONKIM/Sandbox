@@ -6755,7 +6755,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (VIEW3D_ON && wasMoving) {
       const nearby = this.plays.artsNear();
       const near =
-        nearby === 'piano'
+        nearby === 'beat' ? 'beat-stage' : nearby === 'pottery' ? 'wheel' : nearby === 'piano'
           ? 'piano'
           : nearby === 'replay'
             ? 'theater'
@@ -6764,7 +6764,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
               : isTower(this.mapId) && this.tilesInReach().some((t) => this.placedPiano(t))
                 ? 'piano'
                 : this.mapId === 'cityriver' && Math.hypot(this.me.tile.x - 18, this.me.tile.y - 47) <= 6 ? 'lanterns'
-                : this.sights.nearScope(this.me.tile) ? this.mapId === 'river_light' ? 'river-scope' : 'city-scope' : undefined;
+                : this.sights.nearScope(this.me.tile);
       if (near && !this.artsReady.has(near)) {
         this.artsReady.add(near);
         void import('../view3d').then((api) => api.preloadView3D(near)).catch(() => this.artsReady.delete(near));

@@ -1,6 +1,6 @@
 import { element } from '../ui/dom';
 import type { PlayContext, PlayWindow } from '../game/plays';
-import { playShell } from './shell';
+import { playShell, playView } from './shell';
 import { outlet, tone } from './synth';
 
 /**
@@ -17,7 +17,7 @@ const CX = 80;
 /** 물레 윗면의 높이(그릇 밑) */
 const BASE = 150;
 /** 켜 하나의 높이(px)와 켜 수의 끝 */
-const SL = 3;
+export const SL = 3;
 const MIN_N = 8;
 const MAX_N = 34;
 const MIN_R = 7;
@@ -52,7 +52,7 @@ export interface Pot {
   glaze: string;
 }
 
-function startShape(): number[] {
+export function startShape(): number[] {
   // 처음 흙덩이: 아래가 통통한 낮은 덩이
   const r: number[] = [];
   for (let i = 0; i < 14; i++) r.push(Math.round((30 - i * 0.9 - (i > 10 ? (i - 10) * 2.2 : 0)) * 10) / 10);
@@ -153,6 +153,19 @@ function keep(pots: Pot[]) {
 
 const glazeOf = (id: string) => GLAZES.find((g) => g.id === id) ?? GLAZES[0];
 
+export interface WheelDesk {
+  tools: HTMLElement;
+  canvas: HTMLCanvasElement;
+  point?: (e: PointerEvent) => { d: number; h: number };
+  step(dt: number): void;
+  choose(i: number): void;
+  hand: { d: number; h: number; down: boolean; shown: boolean };
+  readonly phase: 'shape' | 'glaze' | 'done';
+  readonly r: number[];
+  readonly glaze: number;
+  readonly pots: Pot[];
+}
+
 export function open(ctx: PlayContext): PlayWindow {
   const shell = playShell(ctx, 'pottery', ctx.spot.name);
   const view = element('pottery-view', shell.body);
@@ -169,6 +182,7 @@ export function open(ctx: PlayContext): PlayWindow {
   let glaze = 0;
   let touched = 0;
   let closed = false;
+  let flat = false;
   let spin = 0;
   let raf = 0;
   let last = 0;
@@ -324,6 +338,11 @@ export function open(ctx: PlayContext): PlayWindow {
     if (closed || phase !== 'shape') return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
+    stepHand(dt);
+    paint();
+    raf = requestAnimationFrame(frame);
+  };
+  const stepHand = (dt: number) => {
     spin = (spin + dt * 1.4) % 1;
     // 자판으로 손 옮기기
     const step = dt * 70;
@@ -332,11 +351,10 @@ export function open(ctx: PlayContext): PlayWindow {
     if (held.has('KeyA') || held.has('ArrowLeft')) hand.d = Math.max(0, hand.d - step);
     if (held.has('KeyD') || held.has('ArrowRight')) hand.d = Math.min(MAX_R + 12, hand.d + step);
     if (hand.down) shape(dt);
-    paint();
-    raf = requestAnimationFrame(frame);
+    if (watch?.disabled && touched >= 0.4) watch.disabled = false;
   };
   const run = () => {
-    if (!raf && !closed && phase === 'shape') {
+    if (flat && !raf && !closed && phase === 'shape') {
       last = 0;
       raf = requestAnimationFrame(frame);
     }
@@ -344,6 +362,10 @@ export function open(ctx: PlayContext): PlayWindow {
 
   // ---- 손가락과 마우스 ----
   const at = (e: PointerEvent) => {
+    if (desk.point) {
+      Object.assign(hand, desk.point(e), { shown: true });
+      return;
+    }
     const box = canvas.getBoundingClientRect();
     const x = ((e.clientX - box.left) / box.width) * W;
     const y = ((e.clientY - box.top) / box.height) * H;
@@ -382,6 +404,7 @@ export function open(ctx: PlayContext): PlayWindow {
   };
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('lostpointercapture', lift);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   shell.keys((code, down) => {
@@ -430,7 +453,21 @@ export function open(ctx: PlayContext): PlayWindow {
     }
   };
 
+  const desk: WheelDesk = {
+    tools, canvas, hand, step: stepHand,
+    get phase() { return phase; }, get r() { return r; },
+    get glaze() { return glaze; }, get pots() { return pots; },
+    choose(i) {
+      if (phase !== 'glaze') return;
+      glaze = i;
+      tools.querySelectorAll('.pottery-chip').forEach((b,j) => b.classList.toggle('chosen', j === i));
+      paint();
+    },
+  };
+
   const tool = () => {
+    finger = null;
+    hand.shown = false;
     tools.replaceChildren();
     if (phase === 'shape') {
       const row = element('pottery-row', tools);
@@ -462,11 +499,7 @@ export function open(ctx: PlayContext): PlayWindow {
         const dot = element('pottery-swatch', b, 'span');
         dot.style.background = `linear-gradient(135deg, ${gl.tones[4]}, ${gl.tones[2]} 55%, ${gl.tones[0]})`;
         b.append(gl.name);
-        b.addEventListener('click', () => {
-          glaze = i;
-          mark();
-          paint();
-        });
+        b.addEventListener('click', () => desk.choose(i));
         return b;
       });
       const mark = () => chips.forEach((b, i) => b.classList.toggle('chosen', i === glaze));
@@ -522,15 +555,11 @@ export function open(ctx: PlayContext): PlayWindow {
     }
   };
   let watch: HTMLButtonElement | null = null;
-  // 빚기 시작하면 '다 빚었다'가 켜진다(고리 안에서 단추를 건드리지 않게 가끔만 본다)
-  const poll = window.setInterval(() => {
-    if (phase === 'shape' && watch && watch.disabled && touched >= 0.4) watch.disabled = false;
-  }, 200);
 
   shell.onClose(() => {
     closed = true;
     if (raf) cancelAnimationFrame(raf);
-    window.clearInterval(poll);
+    if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).__pottery;
     humStop();
   });
   // 탭을 떠나면 누르던 것을 놓는다
@@ -544,8 +573,15 @@ export function open(ctx: PlayContext): PlayWindow {
 
   tool();
   showShelf();
-  paint();
-  run();
+  playView(ctx, shell, 'wheel', desk, () => {
+    flat = true;
+    desk.point = undefined;
+    canvas.hidden = false;
+    view.prepend(canvas);
+    shell.body.insertBefore(tools, shelf);
+    paint();
+    run();
+  });
   if (import.meta.env.DEV) {
     (window as unknown as Record<string, unknown>).__pottery = {
       hand,
