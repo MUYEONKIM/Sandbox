@@ -222,6 +222,7 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.look === 'balcony') names.add('city/lm-islands');
     if (id === 'down_clock') names.add('city/dt-r-gears');
     if (id === 'down_depart') names.add('city/st-r-chandelier');
+    if (id === 'river_mill') names.add('city/rg-r-millgears');
     if (room.rides) names.add('city/fr-blank');
     for (const { sprite } of wellProps(id)) names.add(sprite);
     for (const { kind } of room.escalators ?? []) names.add(kind === 'up' ? 'city/st-r-esc-up' : 'city/st-r-esc-dn');

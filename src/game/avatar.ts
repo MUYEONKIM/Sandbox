@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { brightenBody } from '../art/moonlight';
+import type { SpriteName } from '../art/sprites';
 import { BASE_HP } from '../config';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir } from '../iso';
 import { WEAPONS, type WeaponId } from '../items';
@@ -42,6 +43,13 @@ const IDLE_FRAME_MS = 500;
  * 0이 아니면 예전처럼 걸음마다 뛴다.
  */
 const STEP_HOP = 0;
+
+/** 자전거 그림(48px 폭) 안에서 두 바퀴가 땅에 닿는 가운데와 안장 위(px). 앞모습은 오른쪽 아래, 뒷모습은 왼쪽 위로 달린다 */
+const BIKE = {
+  f: { name: 'city/rg-bike', over: 'city/rg-bike-over', ground: [23, 30], seat: [18, 5] },
+  b: { name: 'city/rg-bike-back', over: 'city/rg-bike-over-back', ground: [24, 32], seat: [30, 12] },
+} as const;
+const BIKE_W = 48;
 
 /** 서기·걷기 장 이름(앞 f, 뒤 b). 프레임마다 글자를 만들지 않으려고 표로 둔다. */
 const IDLE_FRAMES: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-idle0', 'f-idle1'], b: ['b-idle0', 'b-idle1'] };
@@ -320,6 +328,8 @@ export class Avatar {
   private muzzleFrame = -1;
   /** 성능 확인용: 모든 사람의 금빛 그림(손에 든 것, 빛, 칼자국, 총구) 칸을 바꾼 횟수 */
   static goldFrameSets = 0;
+  /** 타고 있는 자전거(강변, riverPlay.ts): 몸 뒤의 그림과 몸 앞의 조각. 타지 않으면 null */
+  private bike: { back: Phaser.GameObjects.Image; over: Phaser.GameObjects.Image; texture: (name: SpriteName) => string } | null = null;
   /** 가게에서 산 음식을 먹는 모습(2026-12-26, eating.ts). 먹지 않으면 null */
   private eating: Eating | null = null;
   private onAte: (() => void) | null = null;
@@ -373,6 +383,7 @@ export class Avatar {
     if (this.goldSlash) parts.push(this.goldSlash.box);
     if (this.muzzle) parts.push(this.muzzle);
     if (this.eating) parts.push(...this.eating.parts);
+    if (this.bike) parts.push(this.bike.back, this.bike.over);
     return parts;
   }
 
@@ -433,6 +444,48 @@ export class Avatar {
       this.hideGoldLights();
     }
     return true;
+  }
+
+  get cycling() {
+    return this.bike !== null;
+  }
+
+  /** 자전거에 태운다. texture는 그림의 텍스처 이름을 주는 함수, null이면 내린다 */
+  setBike(texture: ((name: SpriteName) => string) | null) {
+    if ((texture !== null) === this.cycling) return;
+    this.stopEating();
+    if (texture) {
+      const make = (name: SpriteName) => this.scene.add.image(0, 0, texture(name)).setOrigin(0, 0);
+      this.bike = { back: make(BIKE.f.name), over: make(BIKE.f.over), texture };
+    } else {
+      this.bike?.back.destroy();
+      this.bike?.over.destroy();
+      this.bike = null;
+      this.image.setOrigin(0.5, TEAM_FOOT_Y / TEAM_H);
+    }
+    this.sync();
+  }
+
+  /** 자전거와 안장에 앉은 몸을 (x, y) 땅 점에 맞춘다. */
+  private syncBike(x: number, y: number, depth: number) {
+    const { back, over, texture } = this.bike!;
+    const art = this.back ? BIKE.b : BIKE.f;
+    const mirrored = this.back === this.flip;
+    const side = (px: number) => (mirrored ? BIKE_W - px : px);
+    const left = Math.round(x) - side(art.ground[0]);
+    const top = Math.round(y) - art.ground[1];
+    for (const [image, name, d] of [[back, art.name, depth - 0.02], [over, art.over, depth + 0.02]] as const) {
+      const key = texture(name);
+      if (image.texture.key !== key) image.setTexture(key);
+      image.setVisible(!this.hidden).setFlipX(mirrored).setPosition(left, top);
+      keepDepth(image, d);
+    }
+    const frame = this.back ? 'sitBack' : 'sit';
+    const { w, h, ax, ay } = lookBody().frames[frame];
+    this.showFrame(frame);
+    const bob = this.t < 1 && this.stepFrame ? 1 : 0;
+    this.image.setFlipX(this.flip).setOrigin((this.flip ? w - ax : ax) / w, ay / h).setRotation(0).setPosition(left + side(art.seat[0]), top + art.seat[1] - bob);
+    keepDepth(this.image, depth);
   }
 
   /** 가구에 앉히거나 눕힌다. null이면 일어난다. */
@@ -1004,10 +1057,11 @@ export class Avatar {
     else if (glide?.leap) this.shadow.setAlpha(1 - 0.7 * Math.sin(Math.PI * air));
     else if (glide && !glide.flat) this.shadow.setAlpha(this.t < 0.08 || this.t > 0.92 ? 1 : 0);
 
+    if (this.bike) this.syncBike(drawX, drawY, depth);
     if (this.eating) this.syncEating(drawX, drawY - 8, depth, this.back, this.flip);
 
     if (this.torch) {
-      const lit = this.torchLit;
+      const lit = this.torchLit && !this.bike;
       this.torch.setVisible(lit);
       if (lit) {
         // 손잡이 칸을 그 장의 손 칸에(body.json hand, 뒤집으면 거울 자리). 점프는 drawY에 들어 있다.
@@ -1025,7 +1079,7 @@ export class Avatar {
 
     // 겨누는 중이면 겨눈 쪽, 아니면 고른 무기를 내려 든 자세(모든 맵, 2026-11-28 weapon-glow.md 14-1). 쓰러지면 숨긴다.
     const aiming = this.aimAngle !== null;
-    const armed = (aiming || this.carryKind !== null) && !this.isDown && !this.hidden && !this.eating;
+    const armed = (aiming || this.carryKind !== null) && !this.isDown && !this.hidden && !this.eating && !this.bike;
     this.gun.setVisible(armed);
     if (armed) {
       let angle: number;
@@ -1105,6 +1159,7 @@ export class Avatar {
 
   destroy() {
     this.stopEating();
+    this.setBike(null);
     this.pet?.destroy();
     this.pet = null;
     this.image.destroy();

@@ -106,12 +106,12 @@ const CAR_GAP = 1.16;
 const CHANDELIER = [19.5, 15.5, 150] as const;
 
 /** 누르면 일어나는 일의 길이(ms) */
-const ACTS = { perfume: 2600, piano: 15_000, jewels: 2600, coin: 1700, clocks: 3400, bread: 3400, fruit: 2600, candy: 2400, soda: 2200, mirror: 2200, stage: 6000, shoes: 1500, music: 11_000, plush: 2600, lamps: 7000, band: 12_000, pond: 2600, taste: 5000 } as const;
+const ACTS = { perfume: 2600, jewels: 2600, coin: 1700, clocks: 3400, bread: 3400, fruit: 2600, candy: 2400, soda: 2200, mirror: 2200, stage: 6000, shoes: 1500, music: 11_000, plush: 2600, lamps: 7000, band: 12_000, pond: 2600, taste: 5000 } as const;
 type Act = keyof typeof ACTS;
 
 let life: StoreLife | null = null;
 
-/** 저절로 연주되는 곡과 오르골(직접 지은 짧은 가락): [때(반 박), 음] */
+/** 음악대의 곡과 오르골의 가락(직접 지은 것): [때(반 박), 음] */
 const WALTZ = [
   [0, 48], [1, 64], [1, 67], [2, 64], [2, 67], [0, 76], [3, 43], [4, 62], [4, 65], [5, 62], [5, 65], [3, 74], [5, 71], [6, 45], [7, 60], [7, 64], [8, 60], [8, 64], [6, 72], [9, 41], [10, 60], [10, 65], [11, 60], [11, 65], [9, 69], [10.5, 72],
   [12, 48], [13, 64], [13, 67], [14, 64], [14, 67], [12, 79], [15, 43], [16, 62], [16, 67], [17, 62], [17, 67], [15, 77], [16.5, 74], [18, 41], [19, 65], [19, 69], [20, 65], [20, 69], [18, 76], [19.5, 72], [21, 43], [22, 62], [22, 65], [23, 59], [21, 74], [22, 71], [24, 48], [24, 64], [24, 72],
@@ -127,7 +127,7 @@ const spot = (act: Act | 'fitting' | 'train', name: string, hint: string, at: re
 /** 층마다 누르는 것(plays.ts PLAY_SPOTS) */
 export const STORE_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
   down_depart: [
-    spot('perfume', '향수', '뿌리기', [5, 4, 2, 1], [5, 5], 40), spot('piano', '피아노', '연주 듣기', [3, 13, 3, 2], [4, 15], 60), spot('jewels', '보석', '불 켜기', [18, 4, 2, 1], [18, 5], 40),
+    spot('perfume', '향수', '뿌리기', [5, 4, 2, 1], [5, 5], 40), spot('jewels', '보석', '불 켜기', [18, 4, 2, 1], [18, 5], 40),
     spot('coin', '분수', '동전 던지기', [17, 13, 5, 5], [19, 18], 120), spot('clocks', '시계', '종 울리기', [29, 0, 2, 1], [29, 1], 50),
   ],
   down_depart_b1: [
@@ -465,7 +465,7 @@ export class StoreLife {
     this.act = { kind: act, from: now, played: 0 };
     const opening = { perfume: 'run_puff', jewels: 'run_glint', coin: 'run_coin', bread: 'box_open', fruit: 'strike_gather', candy: 'box_open', soda: 'run_squirt', mirror: 'curtain', stage: 'switch_on', shoes: 'step_floor_1', plush: 'run_pop', lamps: 'switch_on', pond: 'run_bubble' } as const;
     if (act in opening) sound.play(opening[act as keyof typeof opening]);
-    if ((act === 'piano' || act === 'music' || act === 'band') && !this.strike) void import('../play/piano').then((api) => (this.strike = api.strike));
+    if ((act === 'music' || act === 'band') && !this.strike) void import('../play/chime').then((api) => (this.strike = api.chime));
   }
 
   /** 입어 보는 방: 기본 캐릭터의 옷을 이 자리에서만 입는다. 층을 떠나면 내 옷으로 돌아온다. */
@@ -548,10 +548,6 @@ export class StoreLife {
         if (t > 0.3) turnMe(260);
         break;
       }
-      case 'piano':
-        this.tune(WALTZ, 560, age);
-        notes(4.5, 14, 56);
-        break;
       case 'jewels':
         for (const [x, y] of [[15, 4], [18, 4], [21, 4], [15, 6], [21, 6], [18, 1]] as const) {
           const p = world(x + 1, y + 0.5);

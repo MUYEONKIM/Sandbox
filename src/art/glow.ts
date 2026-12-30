@@ -190,6 +190,12 @@ export const GLOW_LOOKS = {
   farm_window: { color: 0xffc46a, pool: 56, halo: 18, head: 18, flicker: 0.03, fire: false },
   farm_post: { color: 0xffd08a, pool: 34, halo: 11, head: 24, flicker: 0.07, fire: false },
   // 전망 탑 산(2026-12-25): 탑 꼭대기 등불(맵에서 가장 밝은 한 점)과 전망층 창, 탑과 승강장의 문, 길가의 등
+  // 큰 강변(2026-12-30): 전등 줄 밑, 다리 상판, 등대 꼭대기, 천막 안
+  river_string: { color: 0xffcf86, pool: 58, halo: 8, head: 40, flicker: 0.03, fire: false, soft: 0.62, holeSize: 4 },
+  river_deck: { color: 0xffcb84, pool: 66, halo: 8, head: 0, flicker: 0.02, fire: false, soft: 0.42, holeSize: 5 },
+  river_door: { color: 0xffc46a, pool: 88, halo: 10, head: 40, flicker: 0.03, fire: false, soft: 0.85, holeSize: 6 },
+  river_beacon: { color: 0xffedb0, pool: 150, halo: 58, head: 172, flicker: 0.03, fire: false, soft: 0, hole: false },
+  river_tent: { color: 0xffc070, pool: 40, halo: 20, head: 20, flicker: 0.06, fire: false, soft: 0.5, holeSize: 3 },
   tower_beacon: { color: 0xffedb0, pool: 190, halo: 84, head: 236, flicker: 0.03, fire: false, soft: 0, hole: false },
   tower_deck: { color: 0xffd27a, pool: 120, halo: 50, head: 196, flicker: 0.03, fire: false, soft: 0, hole: false },
   tower_door: { color: 0xffc46a, pool: 56, halo: 20, head: 22, flicker: 0.03, fire: false, soft: 0.45 },
@@ -317,6 +323,17 @@ function cityLights(): Record<string, FixedLight[]> {
   add('city/ln-villa-c', 5, 4, [0.5]);
   // 강변: 카페와 매표소의 창
   add('city/rv-cafe', 5, 4, [0.2, 0.5, 0.8]);
+  add('city/rg-cafe', 8, 5, [0.2, 0.5, 0.8]);
+  add('city/rg-boathouse', 8, 6, [0.28, 0.76]);
+  out['city/rg-boathouse'].push({ look: 'cottage_window', gx: 7.9, gy: 3.5 });
+  out['city/rg-boathouse-x'].push({ look: 'cottage_window', gx: 3.5, gy: 7.9 });
+  add('city/rg-mill', 5, 5, [0.5]);
+  add('city/rg-tower', 2, 2, [0.5]);
+  add('city/rg-light', 4, 4, [0.5]);
+  for (const view of ['', '-x', '-back', '-x-back']) out[`city/rg-light${view}`].push({ look: 'river_beacon', gx: 2, gy: 2 });
+  for (const shop of ['shop-a', 'shop-b', 'shop-c', 'bikeshop']) add(`city/rg-${shop}`, 5, 4, [0.5]);
+  add('city/rg-tent-a', 3, 3, [0.5], 'river_tent');
+  add('city/rg-tent-b', 3, 2, [0.5], 'river_tent');
   add('city/rv-ticket', 4, 3, [0.3, 0.7]);
   // 시장 골목: 가게 셋의 창과 포장마차의 알전구
   add('city/mk-noodle', 5, 4, [0.3, 0.7]);
@@ -458,6 +475,8 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'ranch/place/post': [{ look: 'ranch_post', gx: 1.2, gy: -0.2 }],
   'ranch/place/gate': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
   'ranch/place/gate-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
+  'town/farm-arch': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
+  'town/farm-arch-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
   'town/orchard-arch': [{ look: 'ranch_gate', gx: 0.1, gy: 0.9 }],
   'town/orchard-arch-x': [{ look: 'ranch_gate', gx: 0.9, gy: 0.1 }],
   'ruin/fm-lamp': [{ look: 'farm_lamp', gx: 0.5, gy: 0.5 }],
@@ -485,6 +504,10 @@ export const FIXED_LIGHTS: Readonly<Record<string, readonly FixedLight[]>> = {
   'city/dt-redpost': [{ look: 'down_red', gx: 0.5, gy: 0.5 }],
   // 등 기둥 사이의 등 줄과 그 등이 비치는 물웅덩이(game/downTown.ts)
   'dt-string': [{ look: 'down_string', gx: 0.5, gy: 0.5 }],
+  'rg-string': [{ look: 'river_string', gx: 0.5, gy: 0.5 }],
+  'rg-deck': [{ look: 'river_deck', gx: 1, gy: 0.5 }],
+  'rg-door': [{ look: 'river_door', gx: 0.5, gy: 0.5 }],
+  'rg-gazebo': [{ look: 'homes_lantern', gx: 1, gy: 1 }],
   'dt-puddle': [{ look: 'down_puddle', gx: 0.5, gy: 0.5 }],
   // 유리 지붕 한 칸마다 그 밑의 바닥을 밝히는 빛
   'city/dt-vault': [{ look: 'down_vault', gx: 2, gy: 3 }],
