@@ -98,8 +98,13 @@ function panorama(kit: Kit) {
   // 시계탑은 앞에 따로 세우므로 먼 그림에서는 옆의 집들로 덮는다
   const flat = canvas(w, h * 4);
   flat.drawImage(image, 0, 0);
-  flat.clearRect(494, 0, 80, h);
-  flat.drawImage(image, 408, 0, 80, h, 494, 0, 80, h);
+  const patch = canvas(136, h);
+  const veil = patch.createLinearGradient(0, 0, 136, 0);
+  veil.addColorStop(0, '#0000'); veil.addColorStop(0.2, '#000'); veil.addColorStop(0.8, '#000'); veil.addColorStop(1, '#0000');
+  patch.fillStyle = veil; patch.fillRect(0, 0, 136, h);
+  flat.globalCompositeOperation = 'destination-out'; flat.drawImage(patch.canvas, 466, 0);
+  patch.globalCompositeOperation = 'source-in'; patch.drawImage(image, 326, 0, 136, h, 0, 0, 136, h);
+  flat.globalCompositeOperation = 'lighter'; flat.drawImage(patch.canvas, 466, 0);
   const soft = 40;
   for (let i = 0; i < 4; i++) {
     const strip = canvas(w + soft, h);
