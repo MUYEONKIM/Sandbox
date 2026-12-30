@@ -1,6 +1,6 @@
 import {
   BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, NearestFilter, PlaneGeometry, Quaternion, SRGBColorSpace, Texture, Vector2, Vector3,
+  MeshBasicMaterial, MeshStandardMaterial, NearestFilter, PlaneGeometry, Quaternion, RepeatWrapping, SRGBColorSpace, Texture, Vector2, Vector3,
 } from 'three';
 import type { Kit } from '../viewer';
 import { daylight } from '../index';
@@ -194,10 +194,13 @@ export function build(kit: Kit) {
   plane(room, 'shelf', 0, -0.4, WALL + 0.4, 7.4, 7.4);
   // 창은 두 겹이다. 앞의 것이 서서히 나타난 뒤 뒤의 것과 바뀐다.
   const pane = new PlaneGeometry(9.6, 9.9);
+  const rightPane = pane.clone();
+  const uv = rightPane.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 1);
   const panes = [0, 1].map((k) => {
     const material = new MeshBasicMaterial({ transparent: k === 1, alphaTest: k ? 0.01 : 0.45 });
     const meshes = [-9, 9].map((x) => {
-      const mesh = new Mesh(pane, material);
+      const mesh = new Mesh(x < 0 ? pane : rightPane, material);
       mesh.position.set(x, WINDOW_Y, WALL + 0.2 + k * 0.03);
       mesh.visible = false;
       room.add(mesh);
@@ -209,7 +212,18 @@ export function build(kit: Kit) {
   const viewOf = (sky: Sky, image: HTMLImageElement) => {
     let map = views.get(sky);
     if (!map) {
-      map = new Texture(image);
+      // 두 창은 같은 그림을 반복하되 해나 달이 있는 때만 오른쪽 창에 옆 하늘을 잇는다.
+      if (sky === 'night' || sky === 'dawn') {
+        const w = image.naturalWidth;
+        map = new CanvasTexture(draw(w * 2, image.naturalHeight, (c) => {
+          c.drawImage(image, 0, 0);
+          c.drawImage(image, w, 0);
+          if (sky === 'night') c.drawImage(image, 142, 63, 19, 18, w + 189, 63, 19, 18);
+          else c.drawImage(image, 137, 153, 42, 48, w + 86, 153, 42, 48);
+        }));
+        map.repeat.x = 0.5;
+      } else map = new Texture(image);
+      map.wrapS = RepeatWrapping;
       map.needsUpdate = true;
       map.colorSpace = SRGBColorSpace;
       map.magFilter = NearestFilter;
