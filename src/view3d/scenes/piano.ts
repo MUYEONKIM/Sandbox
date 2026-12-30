@@ -7,7 +7,7 @@ import { daylight } from '../index';
 import { SNOW } from '../../game/season';
 import type { DayPhase } from '../../game/daylight';
 import { Model } from '../kit/model';
-import { kitArts, indoor, wood, brass, gold, draw, panel, params, pictures } from './arts';
+import { kitArts, indoor, wood, brass, gold, draw, fine, panel, params, pictures, tiled } from './arts';
 import { TOUCH } from '../../ui/touch';
 import { pianoBar } from '../../play/pianoBar';
 import { HIGH, LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, touchVelocity, whiteOf } from '../../play/pianoDesk';
@@ -19,6 +19,7 @@ import { HIGH, LESSONS, LETTERS, LOW, NOTES, PianoDesk, WHITES, isBlack, keyPx, 
 export const view = 'seat',
   leave = '일어나기';
 const art = pictures('piano', ['book', 'shelf', 'inside']);
+const papers = pictures('gallery', ['ivory']);
 /** 창밖: 시간과 계절을 따르고, 곡을 저절로 치는 동안은 그 곡의 창밖이 된다(곡의 차례대로) */
 type Sky = 'day' | 'dawn' | 'sunset' | 'night' | 'snow' | 'snownight' | 'rain';
 function skyNow(given?: DayPhase | null): Sky {
@@ -46,7 +47,7 @@ async function skyImage(sky: Sky) {
   return picture.image(`win-${sky}`);
 }
 export const load = async () => {
-  await Promise.all([art.load(), skyImage(skyNow())]);
+  await Promise.all([art.load(), papers.load(), skyImage(skyNow())]);
 };
 /** 창밖이 바뀌는 시간(초) */
 const SKY_S = 3;
@@ -120,9 +121,9 @@ function solve(w: number, h: number) {
 
 /** 책의 위쪽은 제목에 남겨 둔다. 아래 두 줄에는 친 음의 높낮이를 먹색으로 찍는다. */
 function scoreInk() {
-  const map = new CanvasTexture(draw(12, 22, (c) => {
+  const map = new CanvasTexture(fine(12, 22, 6, (c) => {
     c.fillStyle = '#fff';
-    c.fillRect(8, 0, 3, 18);
+    c.fillRect(8.8, 0, 1.6, 17);
     c.beginPath();
     c.ellipse(5.5, 17, 5.5, 4, -0.4, 0, 2 * Math.PI);
     c.fill();
@@ -170,9 +171,11 @@ export function build(kit: Kit) {
     into.add(p);
     return p;
   };
-  // 벽지는 두 색의 세로 줄, 아래는 나무 판
-  const paper = upright ? [0xc49066, 0xba845c] : [0xe9bf9c, 0xdfb08d];
-  for (let i = -32; i <= 32; i++) b(paper[i & 1], i * 1.25, 14, WALL - 0.3, 1.25, 34, 0.3);
+  // 벽지, 아래는 나무 판
+  const paper = tiled(papers.image('ivory'), 80, 16, 5);
+  paper.position.set(0, 6.4, WALL - 0.1);
+  room.add(paper);
+  const paperTone = new Color(upright ? 0xc99a72 : 0xf2cfb0);
   for (let i = -9; i <= 9; i++) {
     b(wood, i * 4, -3.6, WALL - 0.1, 4, 3.9, 0.3, 0, false, 'wood');
     b(0x8a4a2e, i * 4, -3.6, WALL + 0.1, 2.9, 3, 0.1, 0, false, 'wood');
@@ -236,6 +239,8 @@ export function build(kit: Kit) {
   const shade = new Color();
   const wall = mat.uniforms.shade.value;
   const baseline = mat.uniforms.sun.value.clone();
+  /** 벽지는 빛을 스스로 받지 않아서 방의 빛에 맞춰 물들인다 */
+  const dyePaper = () => paper.material.color.copy(light.color).multiplyScalar(0.45).addScalar(0.55).multiply(paperTone);
   let sky: Sky | null = null;
   let fading = 0;
   let closed = false;
@@ -646,6 +651,7 @@ export function build(kit: Kit) {
           wall.copy(shade);
         }
         mat.uniforms.sun.value.copy(baseline).multiply(light.color);
+        dyePaper();
       }
       if (fading) {
         fading = Math.min(1, fading + dt / SKY_S);

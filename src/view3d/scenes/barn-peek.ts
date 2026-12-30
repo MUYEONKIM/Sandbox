@@ -32,6 +32,7 @@ function demo(): BarnVisit {
   return { stage, tap: () => stage.next() };
 }
 
+/** 물건 그림의 자리(PARTS)는 768×512로 적는다. 그림은 그 두 배다 */
 const [PW, PH] = [768, 512];
 const uvOf = ([x, y, w, h]: readonly [number, number, number, number], W = PW, H = PH): Rect => [(x + 0.5) / W, 1 - (y + h - 0.5) / H, (x + w - 0.5) / W, 1 - (y + 0.5) / H];
 const EYE = 1.02;
@@ -42,17 +43,21 @@ const FAR = 3.9;
 const DOOR = [0.62, 0.4] as const;
 const LIMIT = [0.209, 0.087] as const;
 const SEATS = [new V(-0.92, 0, -2.7), new V(0.92, 0, -2.7), new V(0.04, 0, -3.45)] as const;
-/** 축사 그림 위로 더 그리는 지붕 밑(px) */
+/** 축사 그림의 자리는 너비 1024로 적는다. 그 위로 더 그리는 지붕 밑의 높이 */
+const BACK_W = 1024;
 const ROOF = 300;
 const LAMP = new V(0, 0, -2.02);
 
 function backdrop(phase: string | undefined) {
   const image = barnPic('back')!;
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight + ROOF];
+  const k = image.naturalWidth / BACK_W;
+  [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight + ROOF * k];
   const c = canvas.getContext('2d')!;
+  c.imageSmoothingQuality = 'high';
+  c.scale(k, k);
   // 세로로 긴 화면에서만 보이는 지붕 밑: 어둠 속의 널과 들보
-  for (let x = 0; x < canvas.width; x += 32) {
+  for (let x = 0; x < BACK_W; x += 32) {
     c.fillStyle = x % 64 ? '#17101a' : '#1b131c';
     c.fillRect(x, 0, 32, ROOF);
     c.fillStyle = '#0f0a12';
@@ -66,20 +71,24 @@ function backdrop(phase: string | undefined) {
   c.fillRect(x, 0, w, h);
   if (phase === 'evening') {
     c.fillStyle = '#e9ecff';
-    for (const [sx, sy, s] of [[14, 20, 2], [38, 58, 2], [62, 12, 3], [92, 70, 2], [124, 80, 2], [30, 88, 2]]) c.fillRect(x + sx, sy, s, s);
+    for (const [sx, sy, s] of [[14, 20, 2], [38, 58, 2], [62, 12, 3], [92, 70, 2], [124, 80, 2], [30, 88, 2]]) {
+      c.beginPath();
+      c.arc(x + sx, sy, s * 0.5, 0, Math.PI * 2);
+      c.fill();
+    }
     c.fillStyle = '#fff3c9';
     c.beginPath();
     c.arc(x + 112, 36, 13, 0, Math.PI * 2);
     c.fill();
   }
-  c.drawImage(image, 0, 0);
+  c.drawImage(image, 0, 0, BACK_W, image.naturalHeight / k);
   for (const [y, h] of [[-26, 26], [-150, 20]]) {
     c.fillStyle = '#3a241f';
-    c.fillRect(0, y, canvas.width, h);
+    c.fillRect(0, y, BACK_W, h);
     c.fillStyle = '#54332a';
-    c.fillRect(0, y + h - 6, canvas.width, 3);
+    c.fillRect(0, y + h - 6, BACK_W, 3);
     c.fillStyle = '#150d10';
-    c.fillRect(0, y + h - 3, canvas.width, 3);
+    c.fillRect(0, y + h - 3, BACK_W, 3);
   }
   return canvas;
 }

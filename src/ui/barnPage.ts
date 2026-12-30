@@ -52,7 +52,7 @@ export function paintBarnTale(body: HTMLElement, { title, day, cast, lines }: Ba
       Object.assign(face.style, { backgroundImage: `url("${barnArt(artName(actor))}")`, backgroundSize: `auto ${SHEET_H * k}px` });
       // 두 모습이 나란한 그림이라 왼쪽 모습의 가운데는 전체 폭의 4분의 1이다
       const image = new Image();
-      image.onload = () => { face.style.backgroundPosition = `${-(image.naturalWidth / 4 - CUT / 2) * k}px ${-faceTop(actor) * k}px`; };
+      image.onload = () => { face.style.backgroundPosition = `${-((image.naturalWidth / image.naturalHeight / 4) * SHEET_H - CUT / 2) * k}px ${-faceTop(actor) * k}px`; };
       image.src = barnArt(artName(actor));
       element('barn-tale-who', words).textContent = actor.name;
     }

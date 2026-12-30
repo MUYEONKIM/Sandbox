@@ -4,14 +4,16 @@ import {
   CanvasTexture,
   Float32BufferAttribute,
   Mesh,
+  MeshBasicMaterial,
   PlaneGeometry,
   Points,
+  RepeatWrapping,
   ShaderMaterial,
   SRGBColorSpace,
   Vector3,
 } from 'three';
 import { cutout, cutoutPaint, tall } from '../kit/clear';
-import { Model, paint, seed } from '../kit/model';
+import { loadGrain, Model, paint, seed } from '../kit/model';
 import type { Kit } from '../viewer';
 
 export const params = () => new URLSearchParams(location.search);
@@ -55,7 +57,10 @@ export function indoor(kit: Kit, bright = false) {
     return shader.uniforms;
   }
   function finish() {
-    kit.scene.add(m.group());
+    const solid = m.group(false, kit.camera.position);
+    // 무늬 있는 면이 가장 비싸다. 오린 그림이 가린 자리를 빼고 그린다
+    for (const mesh of solid.children) mesh.renderOrder = 1;
+    kit.scene.add(solid);
     for (let i = 0; i < 350; i++) dust.push(rand() * 16 - 8, rand() * 7, rand() * 18 - 4);
     points(lights, true);
     const air = points(dust, false);
@@ -66,8 +71,13 @@ export function indoor(kit: Kit, bright = false) {
   return { m, b: m.box.bind(m), lamp, finish, mat };
 }
 
+/** 같은 그림을 쓰는 판은 그래픽카드에 올린 그림 하나를 나눠 쓴다 */
+const sources = new WeakMap<object, CanvasTexture<HTMLCanvasElement | HTMLImageElement>['source']>();
 export function panel(canvas: HTMLCanvasElement | HTMLImageElement, w: number, h: number) {
   const map = cutout(new CanvasTexture(canvas));
+  const shared = sources.get(canvas);
+  if (shared) map.source = shared;
+  else sources.set(canvas, map.source);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
   const material = cutoutPaint({ map });
@@ -80,6 +90,43 @@ export function draw(w: number, h: number, fn: (c: CanvasRenderingContext2D) => 
   canvas.height = h;
   fn(canvas.getContext('2d')!);
   return canvas;
+}
+/** draw와 같되 k배로 촘촘하다. fn은 w×h의 자리로 그린다 */
+export const fine = (w: number, h: number, k: number, fn: (c: CanvasRenderingContext2D) => void) =>
+  draw(w * k, h * k, (c) => {
+    c.scale(k, k);
+    fn(c);
+  });
+/** 이어지는 무늬를 한 장에 size칸으로 깐 벽이나 바닥 */
+export function tiled(image: HTMLImageElement, w: number, h: number, size: number) {
+  const mesh = panel(image, w, h);
+  const map = mesh.material.map!;
+  mesh.material.dispose();
+  mesh.material = new MeshBasicMaterial({ map });
+  mesh.material.addEventListener('dispose', () => map.dispose());
+  map.anisotropy = 4;
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.set(w / size, h / size);
+  return mesh;
+}
+/** 가운데가 뚫린 큰 그림은 빈 칸을 버리고 있는 자리만 그린다 */
+export function trimmed(image: HTMLImageElement, w: number, h: number, nx: number, ny: number) {
+  const mesh = panel(image, w, h);
+  const k = 12;
+  const seen = draw(nx * k, ny * k, (c) => c.drawImage(image, 0, 0, nx * k, ny * k)).getContext('2d')!.getImageData(0, 0, nx * k, ny * k).data;
+  const grid = new PlaneGeometry(w, h, nx, ny);
+  const all = grid.index!.array;
+  const kept: number[] = [];
+  for (let i = 0; i < nx * ny; i++) {
+    const [x, y] = [(i % nx) * k, Math.floor(i / nx) * k];
+    let some = false;
+    for (let j = 0; j < k * k && !some; j++) some = seen[((y + Math.floor(j / k)) * nx * k + x + (j % k)) * 4 + 3] > 40;
+    if (some) for (let j = 0; j < 6; j++) kept.push(all[i * 6 + j]);
+  }
+  grid.setIndex(kept);
+  mesh.geometry.dispose();
+  mesh.geometry = grid;
+  return mesh;
 }
 export function action(kit: Kit, name: string, click: () => void) {
   const el = document.createElement('button');
@@ -121,7 +168,7 @@ export function pictures(id: string, names: string[]) {
     ));
   return {
     load: async () => {
-      await load();
+      await Promise.all([load(), loadGrain()]);
     },
     image: (name: string) => images.get(name)!,
   };
