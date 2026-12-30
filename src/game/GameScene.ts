@@ -544,15 +544,21 @@ function fieldFiles(name: SpriteName) {
   return files;
 }
 
+/** 시작마을 바닥을 푸는 작업 스레드를 기다리는 시간(개발 PC는 0.05~0.2초) */
+const FIELD_WAIT_MS = 6000;
+
 async function fieldBitmap(name: SpriteName, moon: boolean) {
   const [field, bank] = await fieldFiles(name);
   if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined') {
     const bitmap = await new Promise<ImageBitmap | null>((resolve) => {
       const worker = new Worker(new URL('../art/townMoon.ts', import.meta.url), { type: 'module' });
       const finish = (image: ImageBitmap | null) => {
+        clearTimeout(late);
         worker.terminate();
         resolve(image);
       };
+      // 답이 오지 않으면 바닥이 끝내 비므로 아래에서 직접 푼다.
+      const late = window.setTimeout(() => finish(null), FIELD_WAIT_MS);
       worker.onmessage = ({ data }) => finish(data);
       worker.onerror = () => finish(null);
       worker.postMessage({ field, bank, moon });
