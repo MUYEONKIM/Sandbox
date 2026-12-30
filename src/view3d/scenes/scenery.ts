@@ -12,6 +12,7 @@ import { seed, tau } from '../kit/model';
 
 /** 땅 한 단의 높이. 맵의 한 단은 16px이고 여기의 1은 19.6px이다. */
 export const STEP=16/19.6;
+export const parkSnow=SNOW&&!FAIRGATE.snowless;
 /** 맵(hills/fairgate.ts)의 바닥 종류(art/fairLook.ts FAIR) */
 const floors=new Uint8Array(10000);
 for(const [x0,y0,x1,y1,v] of FAIRGATE.built??[])for(let y=y0;y<=y1;y++)floors.fill(v>>4,x0+y*100,x1+1+y*100);
@@ -59,7 +60,7 @@ function ground(night:boolean) {
     if(!colors||kind===0||kind===4||kind===13){
       for(let i=0;i<9;i++)disc(rand()>.5?'#99b763':'#6d8f4c',x+rand(),z+rand(),.09);
       if(kind===13)for(let i=0;i<12;i++)rect(['#f28ba0','#ffd45e','#ffffff','#c48ae0'][i%4],x+rand(),z+rand(),.16,.16);
-      if(SNOW&&kind===0&&rand()<.3)for(let i=0;i<5;i++)disc('#f3f3de',x+rand()*.7,z+rand()*.5,.14);
+      if(parkSnow&&kind===0&&rand()<.3)for(let i=0;i<5;i++)disc('#f3f3de',x+rand()*.7,z+rand()*.5,.14);
       continue;
     }
     rect(SEAM[kind],x,z,1,1);
@@ -109,7 +110,7 @@ function ground(night:boolean) {
 // 바깥 숲과 사람
 const sprites=[
   'oaktree.png','field/autumn/city/pk-bigtree.webp','city/pk-willow.png',
-  SNOW?'field/snow/oaktree.webp':'pinetree.png',
+  parkSnow?'field/snow/oaktree.webp':'pinetree.png',
   'npc/walker.png','npc/fairticket.png','npc/fairsnack.png',
 ];
 /** 맵에 선 것 가운데 세워 그릴 그림. 오른쪽은 이 그림으로 대신하는 비슷한 것이다. */

@@ -12,6 +12,13 @@ export function seed(n: number) {
   return () => ((n = Math.imul(n,1664525) + 1013904223 >>> 0) / 4294967296);
 }
 
+// 같은 지점의 땅, 세운 그림, 입체 모형이 같은 만큼 멀어지도록 픽셀마다 거리를 잰다.
+export const fogGLSL = `
+  uniform float fog;
+  float hazeAt(float distanceToEye) {
+    return smoothstep(3.,165.,distanceToEye)*.84*fog;
+  }`;
+
 export function paint(kit: Kit) {
   const [sky,haze,sun,shade] = {
     morning: [0x348ad6,0xfff1db,0xffe2ac,0x8995b3],
@@ -83,7 +90,8 @@ export function paint(kit: Kit) {
       }`,
     fragmentShader: `
       varying vec3 tint,v,local;varying vec3 tile;
-      uniform vec3 sky,haze,sun;uniform sampler2D pattern;uniform float fog;
+      uniform vec3 sky,haze,sun;uniform sampler2D pattern;
+      ${fogGLSL}
       void main(){
         float d=length(v);
         vec3 c=tint;
@@ -98,9 +106,9 @@ export function paint(kit: Kit) {
           float grain=fract(52.982*fract(dot(uv,vec3(.06711,.00584,.037))));
           c*=1.+(grain-.5)*.075;
           if(tile.z>=0.)c*=.38+.77*texture2D(pattern,vec2(fract(tile.x),(4.-tile.z+fract(tile.y)*.99)/5.)).rgb;
-          c=mix(c,haze,smoothstep(3.,165.,d)*.84*fog);
+          c=mix(c,haze,hazeAt(d));
+          ${finish}
         }
-        ${finish}
         gl_FragColor=vec4(c,1.);
       }`,
   });

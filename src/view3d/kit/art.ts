@@ -1,6 +1,6 @@
-import { CanvasTexture, DoubleSide, InstancedMesh, Matrix4, NearestFilter, PlaneGeometry, ShaderMaterial, type Texture } from 'three';
+import { CanvasTexture, DoubleSide, InstancedMesh, Matrix4, NearestFilter, PlaneGeometry, RepeatWrapping, ShaderMaterial, type Texture } from 'three';
 import type { Kit } from '../viewer';
-import { seed, tau } from './model';
+import { fogGLSL, seed, tau } from './model';
 
 export function canvas(w:number,h:number) {
   const sheet=document.createElement('canvas');
@@ -18,7 +18,14 @@ export function horizon(paintHills?: (ctx: CanvasRenderingContext2D) => void) {
     for(let j=0;j<40;j++){
       const dx=rand()*194-97;
       ctx.fillStyle='rgba(255,247,224,.24)';
-      ctx.beginPath();ctx.ellipse(x+dx,y+rand()*14,15+rand()*42,(1-Math.abs(dx)/112)*rand()*33,0,0,tau);ctx.fill();
+      const u=(x+dx+4096)%4096,v=y+rand()*14,rx=15+rand()*42,ry=(1-Math.abs(dx)/112)*rand()*33;
+      ctx.beginPath();
+      ctx.ellipse(u,v,rx,ry,0,0,tau);
+      if(u<rx||u+rx>4096){
+        const other=u<rx?u+4096:u-4096;
+        ctx.moveTo(other+rx,v);ctx.ellipse(other,v,rx,ry,0,0,tau);
+      }
+      ctx.fill();
     }
   }
   if (paintHills) {
@@ -51,36 +58,39 @@ export function surfaces(kit:Kit,light:ShaderMaterial) {
     const map=new CanvasTexture(ctx.canvas);
     maps.push(map);
     map.magFilter=NearestFilter;
+    if(far)map.wrapS=RepeatWrapping;
     return new ShaderMaterial({
       uniforms:{ ...light.uniforms, map:{value:map}},
       side:DoubleSide,transparent:far,depthWrite:!far,
       vertexShader:`
-        varying vec2 v;varying float distanceToEye;
+        varying vec2 v;varying vec3 offset;
         void main(){
           v=uv;
           vec4 p=modelMatrix*vec4(position,1.);
           #ifdef USE_INSTANCING
             vec3 base=instanceMatrix[3].xyz;
             vec3 eye=normalize(cameraPosition-base);
-            vec3 across=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
-            vec3 up=vec3(viewMatrix[0].y,viewMatrix[1].y,viewMatrix[2].y);
-            vec3 right=normalize(vec3(across.x,0.,across.z)+vec3(.00001,0.,0.));
-            vec3 vertical=normalize(mix(vec3(0.,1.,0.),up,clamp(abs(eye.y)*.85,0.,.87)));
+            // 카메라가 좌우로 기울어도 나무는 세계의 수직을 따른다.
+            vec3 back=vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z);
+            vec3 right=length(back.xz)>.0001 ? normalize(vec3(back.z,0.,-back.x)) : vec3(1.,0.,0.);
+            vec3 up=cross(back,right);
+            vec3 vertical=normalize(mix(vec3(0.,1.,0.),up,abs(eye.y)*.32));
             p=vec4(base+right*position.x*instanceMatrix[0].x+vertical*uv.y*instanceMatrix[1].y,1.);
             v=(uv*.98+.01+instanceMatrix[2].xy)/4.;
           #endif
-          distanceToEye=length(cameraPosition-p.xyz);
+          offset=cameraPosition-p.xyz;
           gl_Position=projectionMatrix*viewMatrix*p;
         }`,
       fragmentShader:`
         uniform sampler2D map;uniform vec3 shade,sun,haze;
-        varying vec2 v;varying float distanceToEye;
+        ${fogGLSL}
+        varying vec2 v;varying vec3 offset;
         void main(){
           vec4 t=texture2D(map,v);
           if(t.a<${far?'.02':'.46'})discard;
           vec3 c=t.rgb*(shade*.88+sun*.39)*${billboard?'(.76+.24*fract(v.y*4.))':'1.'};
-          c=mix(c,haze,${far?'.36':'smoothstep(4.,151.,distanceToEye)*.81'});
-          ${kit.dots?'c=floor(c*24.+.5)/24.;':''}
+          c=mix(c,haze,${far?'.36':'hazeAt(length(offset))'});
+          ${kit.dots&&!far?'c=floor(c*24.+.5)/24.;':''}
           gl_FragColor=vec4(c,t.a);
         }`,
     });

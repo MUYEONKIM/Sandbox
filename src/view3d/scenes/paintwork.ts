@@ -3,6 +3,7 @@ import {
   NearestFilter, PlaneGeometry, ShaderMaterial, Texture, Vector2, Vector3, type Group,
 } from 'three';
 import { load as landscape } from './scenery';
+import { fogGLSL } from '../kit/model';
 import type { Lot } from './midway';
 
 const images = new Map<string,HTMLImageElement>();
@@ -33,23 +34,24 @@ export function paintwork(light:ShaderMaterial,id:Sheet) {
     side:DoubleSide,
     uniforms:{...light.uniforms,map:{value:map}},
     vertexShader:`
-      varying vec2 st; varying float d; varying vec3 light;
+      varying vec2 st; varying vec3 offset; varying vec3 light;
       uniform vec3 sun,shade;
       void main(){
         st=uv;
         vec4 p=modelMatrix*vec4(position,1.);
-        d=length(p.xyz-cameraPosition);
+        offset=p.xyz-cameraPosition;
         vec3 n=normalize(mat3(modelMatrix)*normal);
         light=shade*.93+sun*(.25+.29*abs(dot(n,normalize(vec3(.7,.65,-.43)))));
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader:`
-      varying vec2 st; varying float d; varying vec3 light;
+      varying vec2 st; varying vec3 offset; varying vec3 light;
       uniform sampler2D map; uniform vec3 haze;
+      ${fogGLSL}
       void main(){
         vec4 c=texture2D(map,st);
         if(c.a<.46)discard;
-        gl_FragColor=vec4(mix(c.rgb*light,haze,.83*smoothstep(3.,157.,d)),1.);
+        gl_FragColor=vec4(mix(c.rgb*light,haze,hazeAt(length(offset))),1.);
       }`,
   });
   material.addEventListener('dispose',()=>map.dispose());

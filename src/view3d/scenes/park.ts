@@ -2,10 +2,9 @@ import { fireworks } from './fireworks';
 import { seatmate } from './seatmate';
 import { pose } from './track';
 import { lamps } from './lamps';
-import { scenery, STEP } from './scenery';
+import { scenery, STEP, parkSnow } from './scenery';
 import { FAIR_LOTS as lots } from '../../game/fairLots';
 import { InstancedMesh, Vector3 as V, type ShaderMaterial } from 'three';
-import { SNOW } from '../../game/season';
 import type { Kit } from '../viewer';
 import { Model, cream, gold, red, iron, seed, tau } from '../kit/model';
 
@@ -27,10 +26,10 @@ export function park(kit: Kit, material: ShaderMaterial) {
       for (let j=0;j<6;j++) m.ball(0xe4eaff,x,15+rand()*100,z+rand()*15,.1+rand()*.25,true);
     }
   }
-  m.box(SNOW?0xb0c7b7:0x83b265,45,-.3,45,300,.55,300);
+  m.box(parkSnow?0xb0c7b7:0x83b265,45,-.3,45,300,.55,300);
   for(let i=0;i<65;i++){
     const a=i*tau/65,x=50+94*Math.cos(a),z=50+94*Math.sin(a);
-    m.add('ball',SNOW?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);
+    m.add('ball',parkSnow?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);
   }
   const art=scenery(kit,material);
   function tower(x:number,z:number,r:number,h:number) {
