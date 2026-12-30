@@ -115,5 +115,5 @@ export function atlas(paths: readonly string[]) {
     }
     return {place,cards,dispose:sheets.dispose};
   }
-  return {load,build};
+  return {load,build,size:(id:number)=>({w:images[id].naturalWidth,h:images[id].naturalHeight})};
 }

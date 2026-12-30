@@ -1,13 +1,16 @@
-import { CatmullRomCurve3,PlaneGeometry,Quaternion,Vector3 as V,type ShaderMaterial } from 'three';
+import { PlaneGeometry,Quaternion,Vector3 as V,type ShaderMaterial } from 'three';
 import { red,teal,cream,iron,gold,tau } from '../kit/model';
+import { route } from './rail';
 import { chassis,onboard } from './midway';
 import type { Kit } from '../viewer';
 import {loadParts,paintwork} from './paintwork';
 export const load=loadParts('train','floors','fittings');
 export const view='ride';
 
-const route=new CatmullRomCurve3([[35,96],[12,96],[4,92],[3,80],[3,18],[4,8],[12,3],[86,3],[95,7],[96,17],[96,83],[94,93],[85,96]].map(([x,z])=>new V(x-35,0,z-93)),true,'catmullrom',.15);
-export function make(material:ShaderMaterial){
+/** 선로 한 바퀴에서 역이 있는 곳(맵의 HillRide.leg와 같다) */
+const STOPS=[0,.42,.85,1];
+export function make(material:ShaderMaterial,_seat?:number,angle=0){
+  const from=angle/tau,to=STOPS.find(at=>at>from+.01)??1;
   const {model:m,back,front,moving,seat}=chassis(material);
   const art=paintwork(material,'train');
   const floor=paintwork(material,'floors');
@@ -56,7 +59,7 @@ export function make(material:ShaderMaterial){
   seat.position.set(0,2.05,1.12);
   seat.rotation.x=-.065;
   const smoke=Array.from({length:3},()=>fittings.effect(moving,3,new PlaneGeometry(1,1)));
-  return {back,front,moving,seat,motion:(t:number)=>t*tau,frame(a:number){
+  return {back,front,moving,seat,motion:(t:number)=>(from+(to-from)*(t-Math.sin(t*tau)/tau*.45))*tau,frame(a:number){
     const u=a/tau;
     moving.position.copy(route.getPointAt(u));
     for(let j=0;j<smoke.length;j++){

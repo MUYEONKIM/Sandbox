@@ -482,7 +482,7 @@ export class CityTransit {
         if (this.inside !== pending || this.riding !== riding || performance.now() - riding.since >= ride.ms) return;
         this.inside = openView3D({
           root: this.host.root(), id: scene.id, since: riding.since, ms: ride.ms,
-          start: riding.start, seat: view.n, angle: ride.leg ? ride.leg[0] * 2 * Math.PI : scene.angle(view.n),
+          start: ride.leg ? undefined : riding.start, seat: view.n, angle: ride.leg ? ride.leg[0] * 2 * Math.PI : scene.angle(view.n),
           neighbor: () => view.riders[1]?.portrait() ?? this.host.neighbor(ride, view.n, scene.wrap ?? 0)?.portrait(),
           ...daylight(), cover: on => this.host.cover(on), onLeave: () => this.getOff(),
         });
