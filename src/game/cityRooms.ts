@@ -46,7 +46,7 @@ export interface RoomDef {
    */
   out?: { at: number; to: string; art?: keyof typeof EXIT_ROWS; sheet?: SpriteName };
   /** 뒤 오른쪽 벽(y 0 변)에 난 방 문: 문 두 칸의 첫 x와 가는 방. 그 방에도 이 방으로 오는 문이 있어야 한다. */
-  doors?: readonly { at: number; to: string }[];
+  doors?: readonly { at: number; to: string; sheet?: SpriteName }[];
   /** 방 문의 여닫는 그림(네 장). 없으면 villa/door-room-frames */
   doorArt?: SpriteName;
   /** 밟으면 넘어가는 칸(계단 끝): 가는 방과 이름표, 그 방에서 넘어와 서는 칸 */
@@ -124,7 +124,7 @@ export function roomClosed(id: unknown): { x: number; y: number }[] {
 
 /** 밖이 보이는 방들(통유리 벽이거나 벽 장식에 창·아치가 있음): 밤낮이 바뀌면 방 그림을 다시 굽는다. */
 export const VIEW_ROOMS: readonly CityRoomId[] = CITY_ROOM_IDS.filter(
-  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || 'roof' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji' || kind === 'pane' || kind === 'dial' || kind === 'tallwin'),
+  (id) => 'view' in ROOM_LOOKS[CITY_ROOMS[id].look] || ['parkTower', 'palace', 'ballroom'].includes(CITY_ROOMS[id].look) || 'roof' in ROOM_LOOKS[CITY_ROOMS[id].look] || CITY_ROOMS[id].walls?.some(([, kind]) => kind === 'window' || kind === 'view' || kind === 'arch' || kind === 'sash' || kind === 'shoji' || kind === 'pane' || kind === 'dial' || kind === 'tallwin'),
 );
 
 /** 엘리베이터 포탈이 여는 창 이름(maps.ts Portal.to) */
@@ -172,7 +172,7 @@ export function roomExitArt(id: CityRoomId): { u: number; v: number; row: number
 
 /** 뒤 오른쪽 벽의 방 문들: 문 그림 자리(GameScene.placeBackDoor의 x·u·top)와 그 문의 포탈이 가는 방 */
 export function roomBackDoors(id: CityRoomId) {
-  return (CITY_ROOMS[id].doors ?? []).map((door) => ({ to: door.to, x: [ROOM_AT + door.at, ROOM_AT + door.at + 1] as const, u: door.at * 16 + 1, top: 50 }));
+  return (CITY_ROOMS[id].doors ?? []).map((door) => ({ to: door.to, sheet: door.sheet, x: [ROOM_AT + door.at, ROOM_AT + door.at + 1] as const, u: door.at * 16 + 1, top: 50 }));
 }
 
 export function roomProps(id: unknown): { sprite: SpriteName; x: number; y: number; w: number; d: number }[] {
@@ -216,6 +216,7 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.look === 'rooftop') names.add('city/dt-r-view').add('city/dt-r-view-night');
     if (id === 'down_clock') names.add('city/dt-r-gears');
     if (room.rides) names.add('city/fr-blank');
+    for (const door of room.doors ?? []) if (door.sheet) names.add(door.sheet);
     if (room.out?.sheet) names.add(room.out.sheet);
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
   }

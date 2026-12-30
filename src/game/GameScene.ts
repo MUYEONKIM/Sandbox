@@ -3231,15 +3231,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const sheet = CITY_ROOMS[id]?.out?.sheet;
     const name = this.spriteTexture(sheet ?? 'doors/exit-doors');
     const texture = this.textures.get(name);
-    const { w, h } = EXIT_DOOR_FRAME;
+    const { w, h } = sheet ? { w: texture.source[0].width / 4, h: texture.source[0].height } : EXIT_DOOR_FRAME;
+    const dx = (EXIT_DOOR_FRAME.w - w) / 2;
+    const dy = EXIT_DOOR_FRAME.h - h - dx / 2;
     for (let f = 0; f < 4; f++) if (!texture.has(`${id}:${f}`)) texture.add(`${id}:${f}`, 0, f * w, sheet ? 0 : art.row, w, h);
     const back = portals[portals.length - 1];
     const image = this.add
-      .image(corner.x + art.u, corner.y + art.v, name, `${id}:0`)
+      .image(corner.x + art.u + dx, corner.y + art.v + dy, name, `${id}:0`)
       .setOrigin(0, 0)
       .setDepth(depthOf(back.x, back.y) + 2);
     this.mapImages.push(image);
-    this.walkDoors.push(new WalkDoor([image], portals, (f) => `${id}:${f}`, EXIT_DOOR_FRAME));
+    this.walkDoors.push(new WalkDoor([image], portals, (f) => `${id}:${f}`, { w, h }));
     if (TURN_FLOORS.has(id)) this.anchorExitDoor(id, image, portals);
     this.covers.add([image]);
   }
@@ -3251,7 +3253,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * (DEPTH_FLOOR_TILE − 0.01)이라 문 칸에 선 사람과 소품이 문보다 앞에 그려진다.
    */
   private anchorExitDoor(id: TowerId, image: Phaser.GameObjects.Image, portals: Portal[]) {
-    const art = EXIT_DOORS[id]!;
     const [x0, y0] = FLOORS[id].area;
     const first = portals[0];
     const normal = { dx: Math.sign(first.x - (first.landing?.x ?? first.x)), dy: Math.sign(first.y - (first.landing?.y ?? first.y)) };
@@ -3261,13 +3262,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 회전 0 투영에서 잰 문 그림 왼쪽 위와 가운데 점의 차이
     const corner0 = projectView(x0, y0);
     const mid0 = projectView(mid.x, mid.y);
-    const ox = corner0.x + art.u - mid0.x;
-    const oy = corner0.y + art.v - mid0.y;
+    const corner = gridToWorld(x0, y0);
+    const ox = image.x - corner.x + corner0.x - mid0.x;
+    const oy = image.y - corner.y + corner0.y - mid0.y;
     const place = () => {
       const at = gridToWorld(mid.x, mid.y);
       const turned = viewDir(normal.dx, normal.dy);
       const same = (turned.dx !== 0) === (normal.dx !== 0);
-      image.setFlipX(!same).setPosition(same ? at.x + ox : at.x - ox - EXIT_DOOR_FRAME.w, at.y + oy);
+      image.setFlipX(!same).setPosition(same ? at.x + ox : at.x - ox - image.width, at.y + oy);
       const back = turned.dx < 0 || turned.dy < 0;
       image.setDepth(back ? DEPTH_FLOOR_TILE - 0.01 : Math.max(...portals.map((p) => depthOf(p.x, p.y))) + 2);
     };
@@ -4337,13 +4339,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (isCityRoom(id)) {
       // 자료로 더한 방의 방 문(2026-12-24 건물 틀, cityRooms.ts): 빌라 방 현관문과 같은 그림·같은 셈으로 뒤 오른쪽 벽에 붙인다.
-      const name = ensureWalkDoorTexture(this, (isCityRoom(id) && CITY_ROOMS[id].doorArt) || 'villa/door-room-frames');
       const area = FLOORS[id as TowerId].area;
       for (const door of roomBackDoors(id)) {
+        const sheet = door.sheet && sprite(door.sheet);
+        const size = sheet ? { w: sheet.width / 4, h: sheet.height } : WALK_DOOR_SIZE;
+        const name = ensureWalkDoorTexture(this, door.sheet ?? CITY_ROOMS[id].doorArt ?? 'villa/door-room-frames', size);
         const image = this.add.image(0, 0, name, '0').setOrigin(0, 0).setDepth(DEPTH_FLOOR_TILE - 0.01);
         this.mapImages.push(image);
-        this.walkDoors.push(new WalkDoor([image], this.world.portals.filter((p) => p.door && !p.front && p.to === door.to)));
-        const place = () => this.placeBackDoor(image, door, area);
+        this.walkDoors.push(new WalkDoor([image], this.world.portals.filter((p) => p.door && !p.front && p.to === door.to), undefined, size));
+        // 성 안의 독립 아치는 벽이 사라지는 앞쪽에서도 문턱에 세운다.
+        if (door.sheet) this.covers.add([image]);
+        const place = () => {
+          if (!door.sheet) return this.placeBackDoor(image, door, area);
+          const at = gridToWorld(door.x[0] + 1, area[1]);
+          const side = viewDir(0, -1);
+          const back = side.dx < 0 || side.dy < 0;
+          image.setFlipX(side.dx !== 0).setPosition(at.x - size.w / 2, at.y - size.h + Math.floor(size.w / 4))
+            .setDepth(back ? DEPTH_FLOOR_TILE - 0.01 : Math.max(...door.x.map((x) => depthOf(x, area[1] - 1))) + 2);
+        };
         place();
         this.viewRelayout.push(place);
       }

@@ -4,6 +4,7 @@ import { depthOf, gridToWorld, viewDir } from '../iso';
 import { outlet, tone, type Outlet, type Tone } from '../play/synth';
 import { sound } from '../sound/engine';
 import { propArt, propStrips } from './interiorTurn';
+import { FAIR_MIRRORS as MIRRORS } from './rooms/fair';
 import type { PlaySpot } from './plays';
 
 /**
@@ -42,8 +43,6 @@ const outside = (id: string, name: string, hint: string, x: number, y: number, w
 });
 
 const ARMORS = [9, 14, 19, 24].flatMap((x) => [[x, 8], [x, 16]] as const);
-/** 거울의 뒤 왼쪽 칸(세 칸짜리, 앞은 +y) */
-const MIRRORS = [[0, 5], [5, 5], [12, 5], [17, 5], [4, 11], [13, 11]] as const;
 
 export const FAIR_FUN: Readonly<Record<string, readonly PlaySpot[]>> = {
   fair_castle: [
@@ -133,7 +132,20 @@ const random = (a: number, b: number) => a + Math.random() * (b - a);
 const REFLECT = ['길쭉', '납작', '거꾸로', '여럿', '커다랗게', '물결', '그림자', '조그맣게'] as const;
 interface Glass { parts: Image[]; flip: boolean; canvas: HTMLCanvasElement; key: string; mode: number; seen: string; trail: string[] }
 
+// 그림 차례는 시종, 안내인, 손님 둘, 기사, 화가, 악사 셋, 무도회 손님 셋.
+// 마지막 수는 춤추는 짝의 왼쪽과 오른쪽. 맵의 사람 목록과 충돌 판정에 넣지 않는다.
+type Visitor = readonly [frame: number, x: number, y: number, pair?: number];
+const COURT: Record<string, Visitor[]> = {
+  fair_castle: [[0, 16, 22], [1, 26, 9], [2, 7, 21], [3, 5, 22], [0, 10, 5], [2, 22, 5], [3, 20, 7]],
+  fair_ball: [[6, 2, 8], [7, 1, 10], [8, 2, 12], [9, 19, 6, -1], [10, 19, 6, 1], [9, 19, 14, -1], [11, 19, 14, 1]],
+  fair_mirror: [[3, 1.8, 5.6], [2, 15, 13]],
+  fair_treasure: [[4, 5, 4], [4, 12, 4]],
+  fair_tower: [[5, 8, 1]],
+};
+
 export class FairFun {
+  private court: { spec: Visitor; body: Image; x: number; y: number }[] = [];
+  private courtTick = -1;
   private map = '';
   private g: Graphics | null = null;
   private bits: Bit[] = [];
@@ -141,6 +153,7 @@ export class FairFun {
   private jobs: { until: number; every: number; next: number; run(): void }[] = [];
   private quiet: (() => void)[] = [];
   private timers: number[] = [];
+  private arches: Image[] = [];
   private armors: Image[] = [];
   private salute = -1e9;
   private lamps: Image[] = [];
@@ -169,7 +182,15 @@ export class FairFun {
     if (!FAIR_FUN[map]) return;
     this.map = map;
     live = this;
+    this.court = (COURT[map] ?? []).map((spec) => {
+      const body = this.add('city/fc-court');
+      const frame = String(spec[0]);
+      if (!body.texture.has(frame)) body.texture.add(frame, 0, spec[0] % 6 * 36, Math.floor(spec[0] / 6) * 48, 36, 48);
+      body.setFrame(frame);
+      return { spec, body, x: 0, y: 0 };
+    });
     if (map === 'fair_castle') {
+      this.arches = [this.add('city/fc-stars'), this.add('city/fc-ascent')];
       this.armors = ARMORS.map(() => this.add('city/fc-armor'));
       this.lamps = [0, 1].map(() => this.add('city/fc-chandelier'));
       this.flames = this.draw();
@@ -195,7 +216,8 @@ export class FairFun {
     this.map = '';
     this.g = this.flames = this.veil = this.pools = null;
     this.crown = this.worn = this.score = null;
-    this.armors = this.lamps = this.dolls = this.discs = [];
+    this.arches = this.armors = this.lamps = this.dolls = this.discs = [];
+    this.court = [];
     this.glasses = [];
     this.bits = [];
     this.jobs = [];
@@ -233,11 +255,28 @@ export class FairFun {
     if (!this.map) return;
     this.bits = [];
     this.g?.clear();
+    this.courtTick = -1;
+    for (const guest of this.court) {
+      const { spec: [frame, x, y], body } = guest;
+      const at = this.spot(x + 0.5, y + 0.5);
+      guest.x = at.x;
+      guest.y = at.y;
+      const face = this.map === 'fair_mirror' ? viewDir(0, -1) : viewDir(frame === 3 || frame === 1 ? -1 : 1, 0);
+      body.setPosition(at.x, at.y).setDepth(depthOf(x + ROOM, y + ROOM) + 1).setFlipX(face.dx > face.dy);
+    }
+    // 계단 뒤의 아치. 앞쪽으로 돌아와도 고리가 아치 위에 보이게 한다.
+    this.arches.forEach((image, i) => {
+      const x = 12 + i * 3;
+      const at = this.spot(x + 0.5, 0.5);
+      const side = viewDir(0, -1);
+      image.setFlipX(side.dx !== 0).setPosition(at.x, at.y + image.width / 4)
+        .setDepth(Math.min(depthOf(x + ROOM, ROOM), depthOf(x + ROOM, ROOM + 3)) - 1);
+    });
     ARMORS.forEach(([x, y], i) => this.armors[i] && this.place(this.armors[i], 'city/fc-armor', x + ROOM, y + ROOM));
     this.lamps.forEach((lamp, i) => {
-      const [x, y] = this.map === 'fair_ball' ? [11, 10] : [[8, 12.5], [21, 12.5]][i];
+      const [x, y] = this.map === 'fair_ball' ? [11, 10] : [[9, 16], [16, 16]][i];
       const p = gridToWorld(x + ROOM, y + ROOM);
-      lamp.setPosition(p.x, p.y - 104).setDepth(this.host.above - 0.1);
+      lamp.setScale(this.map === 'fair_ball' ? 1 : 0.82).setPosition(p.x, p.y - (this.map === 'fair_ball' ? 104 : 148)).setDepth(this.host.above - 0.1);
     });
     if (this.crown) this.place(this.crown, this.worn ? 'city/fc-plinth' : 'city/fc-crown', 8 + ROOM, 8 + ROOM);
     this.glasses.forEach((glass, i) => {
@@ -518,13 +557,23 @@ export class FairFun {
       glass.trail.push(frame);
       if (glass.trail.length > 12) glass.trail.shift();
       const flip = dir.dx > dir.dy, wave = glass.mode === 5 && near ? Math.floor(this.host.scene.time.now / 120) : 0;
-      const seen = frame && [frame, flip, dx, dy, glass.mode, wave, sprite.texture.key].join();
+      // 손님 앞의 두 거울은 내가 비켜나면 손님을 다시 비춘다.
+      const visitor = !near && (i === 0 || i === 5) ? this.court[i === 0 ? 0 : 1].body : null;
+      const seen = visitor ? 'guest' : frame && [frame, flip, dx, dy, glass.mode, wave, sprite.texture.key].join();
       if (seen === glass.seen) return;
       glass.seen = seen;
       const c = glass.canvas.getContext('2d')!, { width, height } = glass.canvas;
       c.globalCompositeOperation = 'source-over';
       c.clearRect(0, 0, width, height);
-      if (frame) {
+      if (visitor) {
+        const f = visitor.frame;
+        c.globalAlpha = 0.68;
+        c.imageSmoothingEnabled = false;
+        c.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 14, 29, 32, 43);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'destination-in';
+        c.drawImage(glassMask(glass.flip), 0, 0);
+      } else if (frame) {
         const f = sprite.texture.get(frame), w = f.cutWidth, h = f.cutHeight;
         const source = f.source.image as CanvasImageSource;
         c.imageSmoothingEnabled = false;
@@ -671,8 +720,27 @@ export class FairFun {
 
   /* ---------- 매 프레임 ---------- */
 
+  private moveCourt(now: number) {
+    const tick = Math.floor(now / 100);
+    if (tick === this.courtTick) return;
+    this.courtTick = tick;
+    const view = this.host.scene.cameras.main.worldView;
+    for (const { spec: [frame, , row, pair], body, x, y } of this.court) {
+      if (x < view.left - 40 || x > view.right + 40 || y < view.top - 12 || y > view.bottom + 60) continue;
+      if (pair) {
+        const beat = tick * 0.19 + row;
+        const dx = Math.round(12 * Math.cos(beat)) * pair;
+        body.setPosition(x + dx, y + Math.round(6 * Math.sin(beat)) * pair).setFlipX(dx < 0);
+      } else {
+        const musician = frame >= 6;
+        body.y = y - Number((tick + frame + Math.floor(row)) % (musician ? 6 : 31) < (musician ? 3 : 6));
+      }
+    }
+  }
+
   update(now: number) {
     if (!this.map) return;
+    if (this.court.length) this.moveCourt(now);
     if (this.worn) {
       const { sprite } = this.host.me();
       const top = sprite.y - sprite.displayHeight * sprite.originY + this.headTop(sprite) * Math.abs(sprite.scaleY);

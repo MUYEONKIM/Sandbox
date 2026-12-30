@@ -87,6 +87,8 @@ export const ROOM_FLOORS = {
   mustard_rug: { floor: 'carpet', tones: [0xd4aa4c, 0xdab256], grout: 0xa67e2c, border: 0x7a5426 },
   navy_rug: { floor: 'carpet', tones: [0x3f5578, 0x455c80], grout: 0x2f4160, border: 0xe6d3a8 },
   straw: { floor: 'carpet', tones: [0xcfbd7e, 0xc6b372], grout: 0xa4925a, border: 0x4a6a48 },
+  crest: { floor: 'medallion', tones: [0], grout: 0 },
+  roseCompass: { floor: 'medallion', tones: [0], grout: 0 },
   sun: { floor: 'sun', tones: [0xfff0b4], grout: 0 },
   // 밤에만: 등 밑에 번지는 불빛(칸 네모에 꽉 차는 둥근 빛). 이 구역이 있는 방은 밤에 바닥이 어둑해진다.
   lantern: { floor: 'lantern', tones: [0xffc878], grout: 0 },
@@ -294,6 +296,16 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
   const style: FloorStyle = ROOM_FLOORS[id];
   const { tones, grout, border } = style;
   const inside = (gx: number, gy: number) => gx >= x0 && gy >= y0 && gx < x1 + 1 && gy < y1 + 1;
+  if (id === 'crest' || id === 'roseCompass') {
+    const { width, height, data } = spritePixels(id === 'crest' ? 'city/fc-crest' : 'city/fc-compass');
+    return (gx, gy) => {
+      if (!inside(gx, gy)) return null;
+      const x = Math.floor((gx - x0) * width / (x1 + 1 - x0));
+      const y = Math.floor((gy - y0) * height / (y1 + 1 - y0));
+      const i = (y * width + x) * 4;
+      return data[i + 3] ? (data[i] << 16) | (data[i + 1] << 8) | data[i + 2] : null;
+    };
+  }
   if (style.floor === 'pool') {
     return (gx, gy, sx, sy) => {
       if (!inside(gx, gy)) return null;
@@ -525,11 +537,12 @@ const VIEW_FRAME = 0x6a5236;
 export const HANGINGS = [
   ['city/fc-w-window', 3], ['city/fc-w-glass', 3], ['city/fc-w-horse', 5], ['city/fc-w-star', 5],
   ['city/fc-w-mirror', 4], ['city/fc-w-paint', 14], ['city/fc-w-lamp', 34], ['city/fc-w-curtain', 4],
+  ['city/fc-portrait', 10], ['city/fc-shield', 14],
 ] as const;
 
 /** roomWall이 벽에 옮겨 그리는 그림들. 다 읽기 전에 벽을 구우면 오류가 나므로 방에 들어갈 때 이 그림부터 기다린다(GameScene.travel). */
 export const WALL_ART: ReadonlySet<string> = new Set([
-  'city/bf-view', 'city/dt-r-view', 'city/dt-r-view-night', 'city/lm-breach', 'city/lm-dragon', 'city/lm-hull', 'city/lm-islands', 'city/lm-views',
+  'city/fc-crest', 'city/fc-compass', 'city/bf-view', 'city/dt-r-view', 'city/dt-r-view-night', 'city/lm-breach', 'city/lm-dragon', 'city/lm-hull', 'city/lm-islands', 'city/lm-views',
   ...HANGINGS.map(([name]) => name),
 ]);
 
@@ -572,7 +585,11 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
       const x = Math.floor((u + length * side) * view.width / (length * 4)) % view.width;
       const y = Math.max(0, view.height - 1 - Math.floor(v * view.height / height));
       const i = (y * view.width + x) * 4;
-      return (view.data[i] << 16) | (view.data[i + 1] << 8) | view.data[i + 2];
+      const color = (view.data[i] << 16) | (view.data[i + 1] << 8) | view.data[i + 2];
+      if (!night) return color;
+      // 저녁에는 하늘과 숲에 남색 그늘이 지고 기구의 금빛 불은 남는다.
+      if (view.data[i] > 222 && view.data[i + 1] > 156 && view.data[i + 2] < 145) return 0xffda88;
+      return mix(color, 0x101748, 0.74);
     };
   }
   if (look.roof) {
