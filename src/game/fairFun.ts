@@ -59,7 +59,7 @@ export const FAIR_FUN: Readonly<Record<string, readonly PlaySpot[]>> = {
   fair_mirror: MIRRORS.map(([x, y], i) => inside('mirror', '', '비추기', x, y, 3, 1, [x + 1, y + 1], 108, i)),
   fair_treasure: [
     inside('crown', '왕관', '써 보기', 8, 8, 1, 1, [8, 9], 74),
-    inside('gems', '보석', '두드리기', 2, 3, 3, 1, [3, 4], 58),
+    inside('gems', '보석', '두드리기', 1, 4, 3, 1, [2, 5], 58),
     inside('map', '옛 지도', '펼치기', 13, 3, 3, 1, [14, 4], 58),
     inside('chest', '보물 상자', '뒤적이기', 14, 11, 2, 2, [14, 13], 70),
     inside('globe', '별 지구본', '돌리기', 2, 7, 1, 1, [2, 8], 54),
@@ -294,7 +294,7 @@ export class FairFun {
       gems: () => {
         const base = [72, 74, 76, 79, 81][Math.floor(Math.random() * 5)];
         ring([[0, base], [1, base + 7], [2, base + 12], [3, base + 16, 3]], 0.11, { type: 'sine', gain: 0.1, release: 0.9 });
-        const at = this.spot(3.5, 3.5, 34);
+        const at = this.spot(2.5, 4.5, 34);
         for (let i = 0; i < 30; i++) this.bit('spark', at.x + random(-26, 26), at.y + random(-14, 14), { vx: random(-24, 24), vy: random(-50, -10), life: random(0.6, 1.3), color: GEMS[i % 5], size: 2 });
       },
       map: () => {

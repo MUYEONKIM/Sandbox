@@ -6905,6 +6905,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.workAt(spot);
       return;
     }
+    if (this.plays.tapWide(goal, wx, wy)) return;
     if (this.transit.tap(goal, wx, wy)) return;
     if (this.sights.tap(goal, wx, wy)) return;
     if (this.barnGap.tap(wx, wy)) return;

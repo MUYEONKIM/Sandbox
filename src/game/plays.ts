@@ -440,6 +440,36 @@ export class Plays {
     return this.list.some((s) => this.inGate(s, wx, wy));
   }
 
+  /**
+   * 누르는 폭(half)이 적힌 것 가운데 누른 자리에 가장 가까운 것. 넓은 그림은 앞에 선 다른 물건의 자리까지 덮는다.
+   * sure면 앞에 서 있거나 그 물건의 칸을 바로 눌렀을 때만 준다.
+   */
+  private wideAt(cell: Tile, wx: number, wy: number, sure = false): PlaySpot | undefined {
+    let best: PlaySpot | undefined;
+    let distance = Infinity;
+    for (const s of this.list) {
+      if (!s.half || (s.live && !s.live())) continue;
+      const inCell = s.cells.some(([x, y]) => x === cell.x && y === cell.y);
+      if (sure && !inCell && !this.at(s, this.host.here())) continue;
+      for (const [x, y] of s.cells) {
+        const at = gridToWorld(x + 0.5, y + 0.5);
+        const foot = at.y - this.host.lift(x, y);
+        if (!inCell && (Math.abs(wx - at.x) > s.half || wy > foot + 8 || wy < foot - TALL)) continue;
+        const d = Math.hypot(wx - at.x, wy - foot + 14);
+        if (d < distance) {
+          best = s;
+          distance = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** 탈것의 넓은 그림보다 먼저 받을 것: 앞에 서서 누른 물건이나 칸을 바로 누른 물건 */
+  tapWide(cell: Tile, wx: number, wy: number) {
+    return !this.running && !!this.wideAt(cell, wx, wy, true) && this.tap(cell, wx, wy);
+  }
+
   /** 휴대폰에서 칸이나 물건 그림을 눌렀다: 옆에 있으면 바로, 아니면 서는 칸까지 걸어가서 연다. 받았으면 true */
   tap(cell: Tile, wx: number, wy: number) {
     this.goal = null;
@@ -472,7 +502,7 @@ export class Plays {
         distance = d;
       }
     }
-    const spot = picked ?? this.list.find((s) => s.kind !== 'replay' && (!s.inspect || !Number.isFinite(wx)) && (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s) || this.inGate(s, wx, wy)));
+    const spot = picked ?? this.wideAt(cell, wx, wy, true) ?? this.wideAt(cell, wx, wy) ?? this.list.find((s) => s.kind !== 'replay' && (!s.inspect || !Number.isFinite(wx)) && (!s.live || s.live()) && (s.cells.some(([x, y]) => x === cell.x && y === cell.y) || onArt(s) || this.inGate(s, wx, wy)));
     if (!spot) return false;
     const near = this.beside(this.host.here());
     // 나란한 포장마차 둘처럼 같은 가게의 다른 칸을 눌러도 바로 연다.

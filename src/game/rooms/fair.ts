@@ -104,7 +104,7 @@ export const FAIR_ROOMS = {
       ...hang('frontRight', [1, STAR], [4.6, LAMP], [6.6, CURTAIN], [11, LAMP], [13, STAR]),
     ],
     props: [
-      ['city/fc-gems', 2, 3, 3, 1], ['city/fc-map', 13, 3, 3, 1], ['city/fc-chest', 14, 11, 2, 2], ['ruin/y-globe', 2, 7, 1, 1], ['ruin/dr-coins', 13, 13, 1, 1], ['ruin/dr-coins', 16, 10, 1, 1], ['ruin/dr-goblet', 13, 10, 1, 1],
+      ['city/fc-gems', 1, 4, 3, 1], ['city/fc-map', 13, 3, 3, 1], ['city/fc-chest', 14, 11, 2, 2], ['ruin/y-globe', 2, 7, 1, 1], ['ruin/dr-coins', 13, 13, 1, 1], ['ruin/dr-coins', 16, 10, 1, 1], ['ruin/dr-goblet', 13, 10, 1, 1],
       ['city/ar-r-plinth-c', 1, 11, 1, 1], ['city/ar-r-plinth-b', 4, 13, 1, 1], ['city/ar-r-plinth-a', 16, 7, 1, 1],
       ['city/fc-rope', 6, 5, 2, 1], ['city/fc-rope', 10, 5, 2, 1], ['city/fc-rope', 6, 12, 2, 1], ['city/fc-rope', 10, 12, 2, 1],
       ['city/fc-candle', 6, 2, 1, 1], ['city/fc-candle', 11, 2, 1, 1], ['city/fc-candle', 1, 14, 1, 1], ['city/fc-candle', 16, 14, 1, 1],
