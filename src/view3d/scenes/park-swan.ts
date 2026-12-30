@@ -85,11 +85,8 @@ export function build(kit: Kit) {
     if (n % 8 === 0) continue;
     if (n % 4 === 2) {
       const u = x * 16.7, v = z * 16.7;
-      m.post(0x284740, u, 1.3, v, 0.11, 2.6);
-      m.post(0x223a3b, u, 0.25, v, 0.34, 0.5);
-      for (const y of [0.52, 2.36, 2.9]) m.post(0xd58b37, u, y, v, 0.3, 0.07);
-      m.box(0xffcc73, u, 2.63, v, 0.28, 0.44, 0.28, a, kit.night);
-      m.post(0x223a3b, u, 3.05, v, 0.54, 0.28, true);
+      land.lamp(u, 0, v, 2.63);
+      if (kit.night) m.ball(0xffda7d, u, 2.63, v, 0.2, true);
     } else {
       if (n % 3 === 0) tree(4 + (n % 2), x * 17.2, 0, z * 17.2, 0.85, 1.6);
       else for (let i = -1; i <= 1; i++) {

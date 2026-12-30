@@ -19,7 +19,7 @@ export const fogGLSL = `
     return smoothstep(3.,165.,distanceToEye)*.84*fog;
   }`;
 
-/** 돌, 벽돌, 나무, 천, 눈의 그린 무늬. 512×512 다섯 장을 세로로 이은 그림이고 저마다 네 변이 이어진다. 회색 158이 제 색이다 */
+/** 돌, 벽돌, 나무, 천, 눈, 풀의 그린 무늬. 512×512 여섯 장을 세로로 이은 그림이고 저마다 네 변이 이어진다. 회색 158이 제 색이다 */
 let sheet: HTMLImageElement | undefined;
 export async function loadGrain() {
   if (sheet) return;
@@ -38,7 +38,7 @@ function layers(image: HTMLImageElement) {
   map.magFilter = LinearFilter;
   map.minFilter = LinearMipmapLinearFilter;
   map.generateMipmaps = true;
-  map.anisotropy = 8;
+  map.anisotropy = 4;
   map.needsUpdate = true;
   return map;
 }
@@ -55,11 +55,11 @@ const LAY = `
           // 금빛 쇠는 둘레를 비춘다
           if(r>.6&&g>r*.42&&g<r*.85&&b<r*.42||r<.3&&abs(r-b)<.08&&g<r)kind=-2.;
         }
-        float near=step(4.5,kind);
-        if(near>0.)kind=6.-kind;
+        float near=step(5.5,kind);
+        if(near>0.)kind=7.-kind;
         // 둥근 자갈은 바닥에만 깐다. 벽은 네모난 돌이다
         if(kind==1.&&abs(normal.y)<.5)kind=0.;
-        float lay=kind<.5 ? 2.6 : kind<1.5 ? 2.2 : kind<2.5 ? 1.2 : kind<3.5 ? 1.1 : 4.;
+        float lay=kind<.5 ? 2.6 : kind<1.5 ? 2.2 : kind<2.5 ? 1.2 : kind<3.5 ? 1.1 : kind<4.5 ? 4. : 2.4;
         if(near>0.)lay=.85;
         vec2 many=face/lay;
         if(sphere||turned&&abs(normal.y)<.94)many.x=max(1.,floor(many.x+.5));
@@ -172,7 +172,7 @@ export function paint(kit: Kit) {
 }
 
 /** pave와 slab은 눈앞에 놓이는 촘촘한 brick과 stone */
-export type Pattern = 'stone' | 'brick' | 'wood' | 'cloth' | 'snow' | 'pave' | 'slab';
+export type Pattern = 'stone' | 'brick' | 'wood' | 'cloth' | 'snow' | 'grass' | 'pave' | 'slab';
 type Shape = 'box' | 'post' | 'roof' | 'ball' | 'sky' | 'tube' | 'orb';
 const shapes: Record<Shape, () => BufferGeometry> = {
   box: () => new BoxGeometry(),
@@ -190,7 +190,7 @@ export class Model {
   add(shape: Shape, color: number, p: V, w: number, h: number, d: number, q = new Quaternion(), lit = false, pattern?: Pattern) {
     if (!this.batches.has(shape)) this.batches.set(shape,[]);
     const c = new Color(color).convertLinearToSRGB();
-    if (pattern) c.g+=2+['stone','brick','wood','cloth','snow','pave','slab'].indexOf(pattern)*2;
+    if (pattern) c.g+=2+['stone','brick','wood','cloth','snow','grass','pave','slab'].indexOf(pattern)*2;
     if (lit) c.r += 1;
     if (shape === 'sky') { c.b = 4; c.r = 2; }
     this.batches.get(shape)!.push([new Matrix4().compose(p,q,new V(w,h,d)), c]);
@@ -213,9 +213,18 @@ export class Model {
     const q = new Quaternion().setFromUnitVectors(yAxis,b.clone().sub(a).normalize());
     this.add('tube',c,a.clone().lerp(b,.5),w,a.distanceTo(b)+w*.16,w,q);
   }
-  group(distant=false) {
+  /** eye를 주면 거기서 가까운 것부터 그려, 가린 자리의 무늬를 셈하지 않는다 */
+  group(distant=false, eye?: V) {
     const g = new Group();
     for (const [shape,items] of this.batches) {
+      if (eye) {
+        const gap = new Map(items.map(([m]) => {
+          const p = eye.clone().applyMatrix4(m.clone().invert());
+          p.clamp(new V(-.5,-.5,-.5),new V(.5,.5,.5)).applyMatrix4(m);
+          return [m,p.distanceTo(eye)] as const;
+        }));
+        items.sort(([a],[b]) => gap.get(a)! - gap.get(b)!);
+      }
       // 배경용 원기둥과 작은 전구는 가까운 부품처럼 잘게 나눌 필요가 없다.
       const geo = distant && shape==='ball' ? new IcosahedronGeometry(.5)
         : distant && (shape==='roof'||shape==='post') ? new CylinderGeometry(shape==='roof'?.025:.5,.5,1,8)

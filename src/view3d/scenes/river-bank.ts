@@ -74,10 +74,7 @@ export function riverBank(kit: Kit, high: boolean) {
   }
   const spark: number[] = [];
   function lamp(x: number, y: number, z: number, h = 2.8) {
-    m.post(0x3a3033, x, y + h * 0.5, z, 0.104, h);
-    m.post(0xbd8449, x, y + 0.29, z, 0.26, 0.58);
-    m.post(0x463033, x, y + h + 0.39, z, 0.65, 0.31, true);
-    m.box(0xffcb61, x, y + h, z, 0.37, 0.57, 0.37, 0, true);
+    land.lamp(x, y, z, h);
     spark.push(x, y + h, z);
   }
   for (const s of [-1, 1]) {

@@ -68,7 +68,7 @@ export function build(kit: Kit) {
   hall.quad('pagoda-floor', [new V(-4, 3.92, -4.1), new V(4, 3.92, -4.1), new V(4, 4.86, 1.8), new V(-4, 4.86, 1.8)], [0, 0, 3.6, 2.6], .62);
   hall.box('wind-beam', 0, 3.86, -4.16, 8, .16, .12, { scale: .7, turn: true, tint: 1.15 });
   hall.tube('cliff-rope', [new V(2.12, beam, back), new V(2.12, 2.9, back)], .018, { sides: 5, scale: 1.4 });
-  hall.lathe('cape-brass', [[.02, beam - .02], [.13, beam - .06], [.13, beam - .16], [.02, beam - .2]], { seg: 10 });
+  hall.lathe('cape-brass', [[.02, beam - .02], [.1, beam - .05], [.13, beam - .1], [.13, beam - .14], [.09, beam - .19], [.02, beam - .21]], { seg: 24, around: .12, up: .25 });
   scene.add(hall.group(place));
   const gate = place.card('pagoda-gate', 4.5, 4.67, { sway: 0 });
   gate.position.set(0, -.18, -3.2);

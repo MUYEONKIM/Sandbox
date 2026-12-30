@@ -16,6 +16,8 @@ export interface Kit extends Options {
   yaw: number;
   pitch: number;
   zoom: number;
+  /** 망원경의 최대 배율. 그림이 뭉개지지 않는 데까지만 장면이 정한다 */
+  zoomMax: number;
 }
 
 /** 화면의 점 하나에 이만큼까지 그린다. 휴대폰의 세 배 화면도 두 배면 충분히 선명하다 */
@@ -56,7 +58,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   const camera = new PerspectiveCamera(70, 1, .025, 320);
   scene.add(camera);
   const pick = picking(camera,module.view);
-  const kit: Kit = { invalidate, press: pick.press, grab: pick.grab, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1,
+  const kit: Kit = { invalidate, press: pick.press, grab: pick.grab, ...options, scene, camera, layer, yaw: 0, pitch: 0, zoom: 1, zoomMax: 10,
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? .5 : 1 };
   let renderer: WebGLRenderer | undefined;
   let world: World | undefined;
@@ -65,7 +67,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
   let outside = ride && localStorage.getItem('view3d.outside') === '1';
   let released = 0, fresh = true;
   const fingers = new Map<number, PointerEvent>();
-  function zoom(factor: number) { kit.zoom = Math.max(1,Math.min(10,kit.zoom * factor)); }
+  function zoom(factor: number) { kit.zoom = Math.max(1,Math.min(kit.zoomMax,kit.zoom * factor)); }
   if (scope) canvas.onwheel = e => { e.preventDefault(); zoom(Math.exp(-e.deltaY*.002)); };
   canvas.onpointerdown = e => {
     pick.down(e,fingers.size>0);

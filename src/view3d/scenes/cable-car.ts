@@ -52,7 +52,7 @@ export function build(kit: Kit) {
   const sash = new Group();
   sash.name = 'sash';
   cabin.add(sash);
-  const pane = new Mesh(new PlaneGeometry(2.7, 1.36), new MeshBasicMaterial({
+  const pane = new Mesh(new PlaneGeometry(3.1, 1.66), new MeshBasicMaterial({
     color: 0xa8e0fd, transparent: true, opacity: 0.13, depthWrite: false,
   }));
   pane.position.set(0, 0.075, -1.56);
@@ -81,8 +81,8 @@ export function build(kit: Kit) {
     p.setXYZ(i, x, y, z);
   }
   const trail = (j: number) => 512 + 29 * Math.sin(j * 0.051) + 6 * Math.cos(j * 0.017);
-  const snow = draw(2048, 2048, c => {
-    c.scale(2, 2);
+  const snow = draw(1536, 1536, c => {
+    c.scale(1.5, 1.5);
     const fleck = (x: number, y: number, w: number, h: number) => { c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); };
     c.fillStyle = SNOW ? '#b4ccdc' : '#85a56b';
     c.fillRect(0, 0, 1024, 1024);
