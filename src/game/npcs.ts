@@ -452,7 +452,9 @@ export class NpcCrew {
       npc.nextAt = time + gap();
     }
     const path = walk.path;
-    const i = Math.floor((time - walk.at) / ROAM_STEP_MS);
+    // loop.wake()의 첫 tick(performance.now)보다 같은 프레임의 rAF 시각이 이를 수 있다.
+    const progress = Math.max(0, time - walk.at) / ROAM_STEP_MS;
+    const i = Math.floor(progress);
     if (i >= path.length - 1) {
       walk.path = null;
       this.settle(npc, path[path.length - 1]);
@@ -460,7 +462,7 @@ export class NpcCrew {
     }
     const p = path[i];
     const q = path[i + 1];
-    const t = (time - walk.at) / ROAM_STEP_MS - i;
+    const t = progress - i;
     const at = t < 0.5 ? p : q;
     if (npc.spec.x !== at.x || npc.spec.y !== at.y) npc.spec = { ...npc.spec, x: at.x, y: at.y };
     const a = this.ground(p.x, p.y);
