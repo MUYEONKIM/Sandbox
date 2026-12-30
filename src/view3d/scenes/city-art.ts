@@ -2,9 +2,9 @@ import { CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, NearestFilte
 import type { Kit } from '../viewer';
 
 // Only decoded images are shared between visits. Textures live for one WebGL context.
-export function sheet(folder: string, names: string, extra: Record<string, string> = {}) {
+export function sheet(folder: string, names: string, extra: Record<string, string> = {}, extension = 'webp') {
   const urls: Record<string, string> = { ...extra };
-  for (const key of names.split(' ')) urls[key] = 'view3d/' + folder + '/' + key + '.webp';
+  for (const key of names.split(' ')) urls[key] = 'view3d/' + folder + '/' + key + '.' + extension;
   const images = new Map<string, HTMLImageElement>();
   let pending: Promise<void[]> | undefined;
   return {

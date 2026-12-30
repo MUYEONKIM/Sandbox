@@ -19,7 +19,7 @@ import { cutouts, sheet } from './city-art';
 export const view = 'seat',
   leave = '그만두기',
   grain = 0.68;
-const art = sheet('beat-stage', 'stage audience');
+const art = sheet('beat-stage', 'stage audience', {}, 'avif');
 export const load = art.load;
 
 // A lane is one unit wide. At the front edge one unit projects to exactly
@@ -29,8 +29,13 @@ const FRONT = 5.5,
   LINE = 0.765,
   START = 0.34;
 const colors = ['#ff567a', '#ffbe39', '#42e29a', '#559dff'];
-function material(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void) {
-  const map = new CanvasTexture(draw(w, h, paint));
+function material(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, scale = 2) {
+  const map = new CanvasTexture(
+    draw(w * scale, h * scale, (g) => {
+      g.scale(scale, scale);
+      paint(g);
+    }),
+  );
   map.colorSpace = SRGBColorSpace;
   const m = new MeshBasicMaterial({ map, alphaTest: 0.45 });
   m.addEventListener('dispose', () => map.dispose());
@@ -54,23 +59,28 @@ export function build(kit: Kit) {
   backdrop.geometry = new PlaneGeometry(1, 1, 64, 1);
   const floor = new Mesh(
     new PlaneGeometry(1, 1),
-    material(512, 256, (c) => {
-      const grad = c.createLinearGradient(0, 0, 0, 256);
-      grad.addColorStop(0, '#6d367e');
-      grad.addColorStop(0.3, '#341e60');
-      grad.addColorStop(1, '#100c29');
-      c.fillStyle = grad;
-      c.fillRect(0, 0, 512, 256);
-      c.strokeStyle = '#a969cc48';
-      for (let x = -16; x <= 16; x++) {
-        c.beginPath();
-        c.moveTo(256 + x * 13, 0);
-        c.lineTo(256 + x * 54, 256);
-        c.stroke();
-      }
-      c.fillStyle = '#d37ccc51';
-      for (let i = 0; i < 14; i++) c.fillRect(0, i * i * 1.6, 512, 1);
-    }),
+    material(
+      512,
+      256,
+      (c) => {
+        const grad = c.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, '#6d367e');
+        grad.addColorStop(0.3, '#341e60');
+        grad.addColorStop(1, '#100c29');
+        c.fillStyle = grad;
+        c.fillRect(0, 0, 512, 256);
+        c.strokeStyle = '#a969cc48';
+        for (let x = -16; x <= 16; x++) {
+          c.beginPath();
+          c.moveTo(256 + x * 13, 0);
+          c.lineTo(256 + x * 54, 256);
+          c.stroke();
+        }
+        c.fillStyle = '#d37ccc51';
+        for (let i = 0; i < 14; i++) c.fillRect(0, i * i * 1.6, 512, 1);
+      },
+      4,
+    ),
   );
   scene.add(floor);
   const crowd = Array.from({ length: 6 }, (_, i) => {
