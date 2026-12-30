@@ -90,6 +90,7 @@ export function build(kit: Kit) {
   core.lathe('cape-brass', [[.5, 0], [.57, .02], [.57, .1], [.5, .1]], { seg: 18, around: 6, tint: 1.3 });
   core.at.identity();
   lens.add(core.group(place, { 'cape-glass': { glow: .72 }, 'cape-brass': { glow: .16 } }));
+  lens.traverse(m => { m.renderOrder = -1; }); // 가장 가까이에 있어 먼저 그린다
   scene.add(lens);
   const heart = place.glow(0xffb757, 4.6, new V(0, 1.8, 0), lens);
 
@@ -142,6 +143,7 @@ export function build(kit: Kit) {
       }`,
   }));
   water.position.y = sea;
+  water.renderOrder = 2; // 방과 난간에 가린 물은 셈하지 않는다
   scene.add(water);
   const moon = place.stand('cape-moon', 13, around(moonAt, 150, 38), { middle: true, outside: false, glow: .15 });
   const halo = place.glow(0xa9b9f2, 62, moon.position);

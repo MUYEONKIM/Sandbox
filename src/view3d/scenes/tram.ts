@@ -11,7 +11,6 @@ import { flake, lights, weather } from './river-light';
 import { seatmate } from './seatmate';
 
 export const view = 'ride';
-export const grain = 0.56;
 const art = sheet('tram', 'fronts cab');
 // Pixel bounds of each front in the sheet, with an eight-pixel gutter for mipmaps.
 const tiles: Record<string, readonly [number, number, number, number]> = {
