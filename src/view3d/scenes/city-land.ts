@@ -8,7 +8,7 @@ import { sheet } from './city-art';
 const art = sheet('tram', 'scenery ridge');
 export const loadTrees = () => Promise.all([art.load(), loadGrain()]);
 
-/** 4x4칸: 참나무, 눈 쌓인 나무, 버드나무, 단풍 / 행인 둘, 자전거, 관람차 칸 / 꽃 넷 / 소나무, 전나무. 겨울이 아니면 눈 쌓인 나무 자리에 소나무를 둔다 */
+/** 4x4칸: 참나무, 눈 쌓인 나무, 버드나무, 단풍 / 행인 둘, 자전거, 관람차 칸 / 꽃 넷 / 소나무, 전나무, 가로등의 등. 겨울이 아니면 눈 쌓인 나무 자리에 소나무를 둔다 */
 function greens() {
   const image = art.image('scenery'), page = canvas(image.width, image.height), c = image.width / 4;
   page.drawImage(image, 0, 0);
@@ -46,8 +46,19 @@ export function outdoors(kit: Kit) {
     const a = rand() * tau;
     m.ball(0xfff1d8, Math.sin(a) * 125, 24 + rand() * 94, Math.cos(a) * 125, 0.16 + rand() * 0.32, true);
   }
+  /** 가로등: 돌려 깎은 기둥 위에 칠한 등을 얹는다. y는 기둥 밑, h는 등 가운데의 높이 */
+  function lamp(x: number, y: number, z: number, h: number) {
+    const post = (color: number, at: number, w: number, tall: number) => m.add('tube', color, new V(x, y + at, z), w, tall, w);
+    post(0x223a3b, 0.09, 0.42, 0.18);
+    post(0x284740, 0.36, 0.26, 0.4);
+    post(0xd58b37, 0.58, 0.3, 0.06);
+    post(0x284740, h * 0.5, 0.11, h - 0.5);
+    post(0xd58b37, h * 0.62, 0.17, 0.06);
+    post(0xd58b37, h - 0.42, 0.2, 0.08);
+    tree(14, x, y + h - 0.42, z, 0.92, 0.92);
+  }
   function finish() { scene.add(m.group()); }
-  return { m, tree, cards, light, rand, finish, dispose() {
+  return { m, tree, lamp, cards, light, rand, finish, dispose() {
     air.dispose();
     dispose();
   } };

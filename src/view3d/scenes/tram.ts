@@ -108,7 +108,7 @@ export function build(kit: Kit) {
     }
   }
   m.post(0xb1987a, 40, 0.1, 40, 13, 0.22);
-  m.post(0x81923b, 40, 0.25, 40, 12, 0.18);
+  m.add('tube', 0x8fae4a, new V(40, 0.25, 40), 12, 0.18, 12, undefined, false, 'grass');
   // Fronts sit slightly proud of the masonry so the eaves keep their silhouette.
   function building(name: string, x: number, z: number, w: number, d: number, a: number, h: number) {
     const tower = name === 'clock',
@@ -221,11 +221,7 @@ export function build(kit: Kit) {
       tree(0, x + (alongX ? 0 : Math.sign(x - 40)), 0, z + (alongX ? Math.sign(z - 40) : 0), 3.42, 3.82);
     }
     if (!b.sprite.startsWith('city/dt-lamp')) continue;
-    m.post(0x284740, x, 1.68, z, 0.13, 3.36);
-    m.post(0x223a3b, x, 0.35, z, 0.38, 0.7);
-    for (const y of [0.7, 2.99, 3.5]) m.post(brass, x, y, z, 0.37, 0.08);
-    m.box(0xffcc73, x, 3.24, z, 0.32, 0.47, 0.32);
-    m.post(iron, x, 3.68, z, 0.65, 0.33, true);
+    land.lamp(x, 0, z, 3.24);
     lamps.push([x, 3.24, z]);
     const a = Math.abs(x - 40) < 6 ? Math.PI / 2 : 0;
     if (b.sprite.endsWith('flag')) {

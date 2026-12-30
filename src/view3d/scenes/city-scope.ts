@@ -166,7 +166,8 @@ export function build(kit: Kit) {
   const look = new Vector3();
   const direction = opts?.work ?? (Number(query.get('start')) || 0);
   kit.yaw = -direction * arc + (direction === 0 ? 0.235 : 0);
-  kit.zoom = Math.max(1, Math.min(10, Number(query.get('zoom')) || 1));
+  kit.zoomMax = 6;
+  kit.zoom = Math.max(1, Math.min(kit.zoomMax, Number(query.get('zoom')) || 1));
 
   // Angular widths keep the painted roofs and nearby railing in proportion.
   const ring = new Group();

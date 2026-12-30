@@ -4,6 +4,7 @@ import { SNOW } from '../../game/season';
 import { seed, tau } from '../kit/model';
 import { cutouts, sheet, windows } from './city-art';
 import { draw, panel, params } from './arts';
+import { flake } from './river-light';
 
 export const view = 'scope';
 const art = sheet('homes-scope', 'train fir maple visitor town-a town-b town-c', {}, 'avif');
@@ -20,6 +21,7 @@ export function build(kit: Kit) {
   lens.className = 'view3d-lens';
   layer.classList.add('scope');
   layer.insertBefore(lens, layer.querySelector('button'));
+  kit.zoomMax = 4.5;
   const paper = cutouts(kit, art.image);
   const rand = seed(945),
     sunset = kit.phase === 'sunset',
@@ -212,14 +214,18 @@ export function build(kit: Kit) {
     xyz((rand() - 0.5) * arc * 3, rand() * 1.45 - 0.2, 4 + rand() * 16, point).toArray(flakes, i);
   }
   snowGeo.setAttribute('position', new Float32BufferAttribute(flakes, 3));
-  const snow = new Points(snowGeo, new PointsMaterial({ color: 0xfff9f3, transparent: true, opacity: 0.6, size: 0.039, depthWrite: false }));
+  const round = flake();
+  const snow = new Points(
+    snowGeo,
+    new PointsMaterial({ map: round, color: 0xfff9f3, transparent: true, opacity: 0.75, size: 0.05, depthWrite: false }),
+  );
   scene.add(snow);
   snow.visible = SNOW;
   const query = params();
   if (import.meta.env.DEV) {
     kit.yaw = -Number(query.get('angle') || 0);
     kit.pitch = Number(query.get('tilt') || 0);
-    kit.zoom = Math.min(10, Math.max(1, Number(query.get('zoom') || 1)));
+    kit.zoom = Math.min(kit.zoomMax, Math.max(1, Number(query.get('zoom') || 1)));
   }
   scene.background = new Color(colors[0]);
   const dir = new Vector3();
@@ -258,6 +264,7 @@ export function build(kit: Kit) {
       }
     },
     dispose() {
+      round.dispose();
       paper.dispose();
     },
   };

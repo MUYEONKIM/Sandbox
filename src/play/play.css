@@ -959,3 +959,10 @@
   .view3d.concert .beat-combo { top: 14%; }
   .view3d.concert .beat-judge { top: 22%; }
 }
+/* 넓은 화면에서는 멀리서도 곡 이름과 점수가 읽히게 두 배로 쓴다 */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .view3d.concert .beat-top { font: 400 30px/64px var(--font-body); }
+  .view3d.concert .beat-score { font: 400 48px/64px var(--font-head); }
+  .view3d.concert .beat-judge,
+  .view3d.concert .beat-combo { font: 400 48px/1.15 var(--font-head); }
+}
