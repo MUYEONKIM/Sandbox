@@ -2,6 +2,8 @@ import type { Kit } from './viewer';
 
 export interface World {
   update(t: number, dt: number): void;
+  /** Stop after this frame until an input or resize calls kit.invalidate(). */
+  idle?(): boolean;
   pause?(): void;
   /** 재워 둔 장면을 다시 열었다 */
   enter?(): void;
@@ -12,16 +14,17 @@ export interface SceneModule {
   view: 'ride' | 'scope' | 'seat' | 'room';
   /** 나가는 단추의 글. 빈 글이면 단추를 만들지 않는다(부르는 쪽의 창에 이미 있다) */
   leave?: string;
-  /** 도트의 촘촘함(화면 px에 곱한다). 없으면 .42 */
-  grain?: number;
   /** extra: 부르는 쪽이 preloadView3D에 준 것(어느 지역, 누구) */
   load?(extra?: unknown): Promise<void>;
   build(kit: Kit): World;
 }
 
 export const scenes = {
+  'beat-stage': () => import('./scenes/beat-stage'),
+  wheel: () => import('./scenes/wheel'),
   tram: () => import('./scenes/tram'),
   lanterns: () => import('./scenes/lanterns'),
+  'homes-scope': () => import('./scenes/homes-scope'),
   'river-scope': () => import('./scenes/river-scope'),
   'city-scope': () => import('./scenes/city-scope'),
   'cable-car': () => import('./scenes/cable-car'),
@@ -41,6 +44,7 @@ export const scenes = {
   'fair-flume': () => import('./scenes/fair-flume'),
   'fair-bump': () => import('./scenes/fair-bump'),
   'fair-train': () => import('./scenes/fair-train'),
+  'fair-scope': () => import('./scenes/fair-scope'),
   telescope: () => import('./scenes/telescope'),
   'hill-cape': () => import('./scenes/hill-cape'),
   'hill-wind': () => import('./scenes/hill-wind'),

@@ -1,4 +1,5 @@
-import { BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, MeshBasicMaterial, NearestFilter, SRGBColorSpace, Vector3 } from 'three';
+import { BoxGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, MeshBasicMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { cutout, cutoutPaint } from '../kit/clear';
 import { kitArts, draw, panel } from './arts';
 import { cutouts, sheet } from './city-art';
 import { riverBank, loadBank } from './river-bank';
@@ -9,7 +10,6 @@ import { kstHour, phaseOf } from '../../game/daylight';
 
 export const view = 'seat';
 export const leave = '일어나기';
-export const grain = 0.62;
 const art = sheet('lanterns', 'hand lantern shore');
 export async function load() {
   await Promise.all([loadBank(), art.load()]);
@@ -41,7 +41,8 @@ export function build(kit: Kit) {
     for (let i = 0; i < 14; i++) {
       const x = s * (1.1 + i * 0.65),
         z = -0.4 - i * 0.69;
-      m.ball(0x735e57, x, 0.08, z, 0.95 + rand() * 0.61);
+      const size = 0.95 + rand() * 0.61;
+      m.add('ball', 0x735e57, new Vector3(x, 0.08, z), size, size, size, undefined, false, 'stone');
       if (i > 0 && i % 3 === 0) paper.place(scene, 'shore', x, 0.39, z, 1.76, 1.12);
       if (i === 10 || i === 13) tree(i === 10 ? 0 : 1, x + s * 1.4, 0, z, 3.7, 3.6 + rand());
     }
@@ -60,13 +61,13 @@ export function build(kit: Kit) {
     hand.material.color.setHex(0xffd5b0);
     return arm;
   });
-  const texture = new CanvasTexture(art.image('lantern'));
-  texture.magFilter = NearestFilter;
+  const texture = cutout(new CanvasTexture(art.image('lantern')));
+  texture.anisotropy = 8;
   texture.colorSpace = SRGBColorSpace;
   // Keep the transparent corners outside the joins between the paper panels.
   texture.offset.set(0.044, 0.086);
   texture.repeat.set(0.912, 0.904);
-  const paperLight = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ map: texture, alphaTest: 0.37 }), list.length);
+  const paperLight = new InstancedMesh(new BoxGeometry(1, 1, 1), cutoutPaint({ map: texture }), list.length);
   const base = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0x773220 }), list.length);
   const mat = new Matrix4(),
     xyz = new Vector3();

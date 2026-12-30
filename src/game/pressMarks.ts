@@ -61,6 +61,8 @@ export class PressMarks {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly sources: () => Press[],
+    /** 서 있는 내 몸과 이름표의 자리(월드 px). 걷는 동안은 null */
+    private readonly name: () => { x: number; top: number; bottom: number; half: number } | null = () => null,
   ) {
     this.marks = new TodoMarks(scene, 'bang');
   }
@@ -70,10 +72,13 @@ export class PressMarks {
     this.nextAt = time + LOOK_MS;
     this.list = this.sources();
     const placed: { x: number; y: number }[] = [];
+    const name = this.name();
     const marks = this.list.map(({ id, x, y, lift, seen }): TodoMark => {
       const at = tileCenter(x, y);
       let up = Math.round(lift);
       while (placed.some((p) => Math.abs(p.x - at.x) < WIDE && Math.abs(p.y - (at.y - up)) < TALL)) up += 6;
+      // 앞에 서면 내 이름이 느낌표를 덮거나 느낌표가 얼굴을 덮는다: 이름 바로 위로 올린다.
+      if (name && Math.abs(at.x - name.x) < name.half + WIDE / 2 && at.y - up > name.top && at.y - up - TALL < name.bottom) up = Math.ceil(at.y - name.top) + 2;
       placed.push({ x: at.x, y: at.y - up });
       return { id, x, y, lift: up, bang: (seen ?? pressed.has(id)) ? 'seen' : 'new' };
     });

@@ -22,11 +22,11 @@ export const WALK_DOOR_STEP_MS = 180;
 export const WALK_DOOR_HOLD_MS = 250;
 
 /** 문 그림 텍스처에 장마다 프레임 '0'~'3'을 단다(처음 한 번). */
-export function ensureWalkDoorTexture(scene: Phaser.Scene, name: SpriteName) {
+export function ensureWalkDoorTexture(scene: Phaser.Scene, name: SpriteName, size: { w: number; h: number } = WALK_DOOR_SIZE) {
   if (!scene.textures.exists(name)) scene.textures.addImage(name, sprite(name));
   const texture = scene.textures.get(name);
   if (!texture.has(String(OPEN))) {
-    for (let i = 0; i < WALK_DOOR_SIZE.frames; i++) texture.add(String(i), 0, i * WALK_DOOR_SIZE.w, 0, WALK_DOOR_SIZE.w, WALK_DOOR_SIZE.h);
+    for (let i = 0; i < WALK_DOOR_SIZE.frames; i++) texture.add(String(i), 0, i * size.w, 0, size.w, size.h);
   }
   return name;
 }

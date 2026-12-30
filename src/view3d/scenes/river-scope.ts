@@ -60,14 +60,17 @@ export function build(kit: Kit) {
       z = Math.cos(a) * 1.93;
     rail.post(0xcb9972, x, 9.01, z, 0.145, 0.93);
     for (const y of [8.65, 9.34]) rail.post(0x9c654c, x, y, z, 0.19, 0.16);
-    rail.box(0xf2bd85, x, 9.46, z, 0.362, 0.125, 0.24, a, false, 'stone');
-    rail.box(0x9e5d41, x, 9.39, z, 0.352, 0.047, 0.24, a);
   }
-  rail.post(0x9a5540, 0, 8.53, 0, 4.52, 0.21);
+  for (let i = 0; i < 90; i++) {
+    const a = (tau * i) / 90, x = Math.sin(a) * 1.93, z = Math.cos(a) * 1.93;
+    rail.box(0xf2bd85, x, 9.46, z, 0.147, 0.125, 0.24, a, false, 'slab');
+    rail.box(0x9e5d41, x, 9.39, z, 0.143, 0.047, 0.24, a);
+  }
+  rail.add('tube', 0xc07a5c, new V(0, 8.53, 0), 4.52, 0.21, 4.52, undefined, false, 'pave');
   scene.add(rail.group());
   const scope = new Model(light);
   scope.post(0x92623e, 0, -0.51, 0, 0.244, 0.96);
-  scope.post(0xd1a37a, 0, -0.091, 0, 0.31, 0.1);
+  scope.post(0xd58b37, 0, -0.091, 0, 0.31, 0.1);
   scope.post(0x69351e, 0, 0, 0, 0.215, 0.09);
   scope.post(gold, 0, 0.09, 0, 0.157, 0.12);
   scope.post(0xca782c, 0, 0.225, 0, 0.074, 0.24);

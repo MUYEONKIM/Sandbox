@@ -272,6 +272,7 @@ export const PROP_SEATS: Partial<Record<string, readonly PropSeat[]>> = {
   citymarket: benchSeats(CITYMARKET.pieces ?? []),
   marketyard: benchSeats(MARKETYARD.pieces ?? []),
   ...Object.fromEntries(Object.entries(MARKET_ROOMS).map(([id, room]) => [id, roomSeats(room)])),
+  fair_castle: fairSeats('fair_castle'),
   fair_ticket: fairSeats('fair_ticket'),
   fair_snack: fairSeats('fair_snack'),
   cityarts: benchSeats(CITYARTS.pieces ?? []),

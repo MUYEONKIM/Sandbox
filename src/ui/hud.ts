@@ -581,6 +581,13 @@ export class Hud {
     this.popupBox = box;
   }
 
+  /** 맵을 떠난다: 그 방에서 띄운 큰 이름과 팝업을 닫는다. 새 방의 것은 이 뒤에 뜬다. */
+  clearMapNotices() {
+    this.announceBox.classList.remove('show');
+    this.popupBox?.remove();
+    this.popupBox = null;
+  }
+
   showDown(down: boolean) {
     this.downNotice.hidden = !down;
   }

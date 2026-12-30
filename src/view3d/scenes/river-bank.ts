@@ -1,8 +1,9 @@
 import { CircleGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector2 } from 'three';
+import { gritMap, RIPPLE } from '../kit/clear';
 import { Model } from '../kit/model';
 import type { Kit } from '../viewer';
 import { cutouts, sheet } from './city-art';
-import { loadStreet, street } from './street';
+import { loadTrees, outdoors } from './city-land';
 import { flurries, lights } from './river-light';
 
 const art = sheet('lanterns', 'bridge market', {
@@ -10,11 +11,11 @@ const art = sheet('lanterns', 'bridge market', {
   shops: 'view3d/river-boat/shops.webp',
 });
 export async function loadBank() {
-  await Promise.all([art.load(), loadStreet()]);
+  await Promise.all([art.load(), loadTrees()]);
 }
 
 export function riverBank(kit: Kit, high: boolean) {
-  const land = street(kit);
+  const land = outdoors(kit);
   const { m, tree, rand } = land,
     { scene } = kit;
   const paper = cutouts(kit, art.image);
@@ -26,34 +27,35 @@ export function riverBank(kit: Kit, high: boolean) {
   const water = new Mesh(
     new PlaneGeometry(70, 162),
     new ShaderMaterial({
-      uniforms: { time, ripple, age, dusk: { value: night ? 1 : kit.phase === 'sunset' ? 0.62 : 0 } },
+      uniforms: { grit: { value: gritMap() }, time, ripple, age, dusk: { value: night ? 1 : kit.phase === 'sunset' ? 0.62 : 0 } },
       vertexShader: `varying vec3 p;
       void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: `varying vec3 p;
       uniform float time,age,dusk;
       uniform vec2 ripple;
-      float noise(vec2 a){return fract(52.982*fract(dot(a,vec2(.06711,.00584))));}
+      ${RIPPLE}
       void main(){
         vec2 delta=p.xz-cameraPosition.xz;
         float d=length(delta);
         vec2 ray=delta/max(.01,d);
-        float wave=sin(p.z*2.+time*.87)+sin(p.x*3.-time);
-        vec2 cell=floor(vec2(p.x*4.+wave,p.z*22.+time*2.)/max(.42,d*.058));
-        float fleck=noise(cell), rippleNoise=noise(cell*vec2(.41,.8));
+        float calm=1.-smoothstep(.35,1.4,max(fwidth(p.z)*2.,fwidth(p.x)*3.));
+        float wave=(sin(p.z*2.+time*.87)+sin(p.x*3.-time))*calm;
+        vec2 r=ripples(p.xz+wave*.04,time);
+        float fleck=r.x, rippleNoise=mix(.5,noise(p.xz*vec2(.5,1.7)+time*.3),calm);
         vec3 c=mix(vec3(.085,.43,.59),vec3(.035,.13,.244),dusk);
         c+=vec3(.038,.064,.08)*(fleck+.44*wave+rippleNoise-.8);
-        c+=vec3(.21,.26,.26)*step(.962,fleck);
+        c+=vec3(.21,.26,.26)*r.y*(1.-.45*dusk);
         float x=ray.x/max(.04,abs(ray.y))+.009*wave+.046*(fleck-.5);
         float moon=1.-smoothstep(.01,.092,abs(x-.27));
         float span=abs(15.-abs(p.x));
-        float bank=(1.-smoothstep(0.,7.5,span))*smoothstep(.3,.92,rippleNoise);
+        float bank=(1.-smoothstep(0.,7.5,span))*smoothstep(.3,.8,rippleNoise);
         float bridge=(1.-smoothstep(.0,.046,abs(abs(x)-.155)+wave*.009))*smoothstep(4.,30.,d);
-        c+=vec3(.96,.55,.21)*(.14+dusk)*(.5*bank+.46*bridge)*fleck;
-        c+=vec3(1.,.82,.49)*moon*smoothstep(.37,.96,fleck)*smoothstep(.4,12.,d);
+        c+=vec3(.96,.55,.21)*(.14+dusk)*(.5*bank+.46*bridge)*(fleck*1.1+r.y*.4);
+        c+=vec3(1.,.82,.49)*moon*(smoothstep(.4,.72,fleck)*.8+r.y*.5)*smoothstep(.4,12.,d);
         float crest=length(p.xz-ripple)-age*1.14;
         c+=vec3(.47,.69,.73)*max(0.,1.-age*.49)*(1.-smoothstep(.0,.036,abs(crest+.012*wave)));
         c*=.74+.26*smoothstep(0.,4.,abs(p.z+33.));
-        gl_FragColor=vec4(floor(c*54.)/54.,1.);
+        gl_FragColor=vec4((c),1.);
       }`,
     }),
   );
@@ -72,10 +74,7 @@ export function riverBank(kit: Kit, high: boolean) {
   }
   const spark: number[] = [];
   function lamp(x: number, y: number, z: number, h = 2.8) {
-    m.post(0x3a3033, x, y + h * 0.5, z, 0.104, h);
-    m.post(0xbd8449, x, y + 0.29, z, 0.26, 0.58);
-    m.post(0x463033, x, y + h + 0.39, z, 0.65, 0.31, true);
-    m.box(0xffcb61, x, y + h, z, 0.37, 0.57, 0.37, 0, true);
+    land.lamp(x, y, z, h);
     spark.push(x, y + h, z);
   }
   for (const s of [-1, 1]) {

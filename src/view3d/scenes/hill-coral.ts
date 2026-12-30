@@ -78,7 +78,7 @@ export function build(kit: Kit) {
         vec3 p=vec3((id-4.)*3.3+position.y*w*(1.+position.z*.7)-position.z*5.,eye+13.-position.z*24.,-9.-mod(id*3.7,9.));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `${glsl}uniform float power;varying vec2 v;varying float id;
-      void main(){float a=sin(v.x*3.1416);a*=a*(1.-v.y)*(.35+.65*noise(vec2(id*7.+v.x*2.,time*.35)));a=floor(a*14.+.5)/14.;
+      void main(){float a=sin(v.x*3.1416);a*=a*(1.-v.y)*(.35+.65*noise(vec2(id*7.+v.x*2.,time*.35)));
         gl_FragColor=vec4(vec3(.55,.95,.9)*a*.36*power,1.);}`,
   }));
   rays.frustumCulled = false;
@@ -102,7 +102,7 @@ export function build(kit: Kit) {
   const trail = Array.from({ length: 8 }, () => new V(2, 0, -8));
   const fishU = { time: u.time, tone: u.tone, sat: u.sat, haze: u.haze, map: { value: place.texture('coral-fish') }, trail: { value: trail }, wide: { value: 1 }, whirl: { value: 0 }, reach: u.reach };
   const fish = new Mesh(school, new ShaderMaterial({
-    uniforms: fishU, side: DoubleSide,
+    uniforms: fishU, side: DoubleSide, alphaToCoverage: true,
     vertexShader: `attribute vec4 own;uniform vec3 trail[8];uniform float time,wide,whirl;varying vec2 v;varying float d;
       vec3 at(float back){
         float lag=own.x*6.+back*4.;int i=int(min(6.,lag));vec3 c=mix(trail[i],trail[i+1],clamp(lag-float(i),0.,1.));
@@ -117,7 +117,7 @@ export function build(kit: Kit) {
         d=length(p-cameraPosition);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 haze;uniform float reach;varying vec2 v;varying float d;
-      void main(){vec4 t=texture2D(map,v);if(t.a<.5)discard;gl_FragColor=vec4(mix(grade(t.rgb*1.1),haze,.7*(1.-exp(-d/reach))),1.);}`,
+      void main(){vec4 t=cut(map,v);t.a=edgeOf(t.a,.5);if(t.a<=0.)discard;gl_FragColor=vec4(mix(grade(t.rgb*1.1),haze,.7*(1.-exp(-d/reach))),t.a);}`,
   }));
   fish.frustumCulled = false;
   scene.add(fish);

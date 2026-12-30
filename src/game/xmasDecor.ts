@@ -251,6 +251,8 @@ function runTexture(scene: Phaser.Scene, a: ArtId, side: 'R' | 'L', n: number) {
 /** 처음 쓸 때 그림을 텍스처로 등록한다. */
 function ensureTexture(scene: Phaser.Scene, name: SpriteName) {
   if (!scene.textures.exists(name)) scene.textures.addImage(name, sprite(name));
+  // 다른 맵에서 띠로 나눈 그림이어도 전체를 쓴다(GameScene.spriteTexture와 같음).
+  scene.textures.get(name).firstFrame = '__BASE';
   return name;
 }
 

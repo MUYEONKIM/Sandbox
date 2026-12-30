@@ -1,4 +1,4 @@
-import { FrontSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 as V } from 'three';
+import { CatmullRomCurve3, FrontSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 as V } from 'three';
 import { CITYDOWN } from '../../game/hills/citydown';
 import { tramAt } from '../../game/trams';
 import { sound } from '../../sound/engine';
@@ -6,41 +6,43 @@ import { Model, iron, gold, tau } from '../kit/model';
 import type { Kit } from '../viewer';
 import { cutouts, sheet } from './city-art';
 import { brassGrip } from './brass';
-import { loadStreet, street } from './street';
-import { lights, weather } from './river-light';
+import { loadTrees, outdoors } from './city-land';
+import { flake, lights, weather } from './river-light';
 import { seatmate } from './seatmate';
 
 export const view = 'ride';
-export const grain = 0.56;
-const art = sheet('tram', 'fronts');
-// Pixel bounds of each front in the sheet, with a four-pixel gutter for mipmaps.
+const art = sheet('tram', 'fronts cab');
+// Pixel bounds of each front in the sheet, with an eight-pixel gutter for mipmaps.
 const tiles: Record<string, readonly [number, number, number, number]> = {
-  clock: [4, 4, 207, 386],
-  nose: [802, 212, 120, 166],
-  side: [792, 798, 200, 134],
-  driver: [219, 4, 237, 295],
-  depart: [464, 4, 330, 258],
-  'alley-a': [802, 4, 164, 192],
-  'alley-b': [4, 398, 175, 192],
-  'alley-c': [187, 398, 146, 192],
-  'dn-arcade': [341, 398, 128, 192],
-  'dn-photo': [477, 398, 100, 192],
-  'dn-wear': [585, 398, 132, 192],
-  noodle: [725, 398, 145, 192],
-  record: [878, 398, 138, 192],
-  'row-a': [4, 598, 132, 192],
-  'row-b': [144, 598, 133, 192],
-  'row-c': [285, 598, 138, 192],
-  cafe: [431, 598, 192, 188],
-  exchange: [631, 598, 192, 168],
-  casino: [4, 798, 192, 158],
-  stall: [204, 798, 376, 141],
-  clinic: [588, 798, 192, 138],
-  dash: [4, 964, 420, 107],
-  arch: [432, 964, 540, 79],
+  depart: [8, 8, 627, 490],
+  nose: [651, 8, 240, 332],
+  'alley-a': [907, 8, 279, 326],
+  'alley-b': [1202, 8, 298, 326],
+  'alley-c': [1516, 8, 248, 326],
+  'dn-arcade': [1780, 8, 218, 326],
+  'dn-photo': [8, 514, 170, 326],
+  'dn-wear': [194, 514, 224, 326],
+  noodle: [434, 514, 246, 326],
+  record: [696, 514, 235, 326],
+  'row-a': [947, 514, 224, 326],
+  'row-b': [1187, 514, 226, 326],
+  'row-c': [1429, 514, 235, 326],
+  cafe: [1680, 514, 326, 320],
+  side: [8, 856, 470, 315],
+  exchange: [494, 856, 326, 286],
+  casino: [836, 856, 326, 269],
+  stall: [1178, 856, 714, 268],
+  clinic: [8, 1187, 326, 235],
+};
+// The driver, the clock tower and the fittings within arm's reach have a sheet of their own.
+const near: Record<string, readonly [number, number, number, number]> = {
+  driver: [8, 8, 720, 896],
+  clock: [744, 8, 435, 811],
+  dash: [8, 920, 1600, 408],
+  arch: [8, 1344, 1600, 234],
 };
 export async function load() {
-  await Promise.all([art.load(), loadStreet()]);
+  await Promise.all([art.load(), loadTrees()]);
 }
 const wood = 0x994c28,
   dark = 0x57261f,
@@ -48,14 +50,15 @@ const wood = 0x994c28,
 
 export function build(kit: Kit) {
   const { scene, camera } = kit;
-  const land = street(kit),
+  const land = outdoors(kit),
     { m, light, tree, rand } = land;
   const paper = cutouts(kit, art.image),
     { dispose } = paper;
-  const atlas = art.image('fronts');
   function place(parent: Group | Kit['scene'], name: string, x: number, y: number, z: number, w: number, h: number, angle = 0, lo = 0, hi = 1) {
-    const mesh = paper.place(parent, 'fronts', x, y, z, w, h, angle);
-    const [u, v, width, height] = tiles[name];
+    const from = near[name] ? 'cab' : 'fronts',
+      atlas = art.image(from);
+    const mesh = paper.place(parent, from, x, y, z, w, h, angle);
+    const [u, v, width, height] = near[name] ?? tiles[name];
     const uv = mesh.geometry.getAttribute('uv');
     for (let k = 0; k < uv.count; k++) {
       const t = uv.getY(k) ? hi : lo;
@@ -104,7 +107,7 @@ export function build(kit: Kit) {
     }
   }
   m.post(0xb1987a, 40, 0.1, 40, 13, 0.22);
-  m.post(0x81923b, 40, 0.25, 40, 12, 0.18);
+  m.add('tube', 0x8fae4a, new V(40, 0.25, 40), 12, 0.18, 12, undefined, false, 'grass');
   // Fronts sit slightly proud of the masonry so the eaves keep their silhouette.
   function building(name: string, x: number, z: number, w: number, d: number, a: number, h: number) {
     const tower = name === 'clock',
@@ -177,7 +180,7 @@ export function build(kit: Kit) {
   }
   for (const b of [...CITYDOWN.buildings!, ...CITYDOWN.props!]) {
     const name = b.sprite.replace('city/', '').replace(/^dt-/, '').replace(/-x$/, '');
-    if (!tiles[name]) continue;
+    if (!tiles[name] && !near[name]) continue;
     const turn = b.sprite.endsWith('-x');
     const h = name === 'clock' ? 10 : name === 'depart' ? 11 : name === 'exchange' ? 9 : name === 'noodle' ? 2.5 : 6;
     building(name, b.x + b.w / 2, b.y + b.d / 2, turn ? b.d : b.w, turn ? b.w : b.d, turn ? tau / 4 : 0, h);
@@ -217,11 +220,7 @@ export function build(kit: Kit) {
       tree(0, x + (alongX ? 0 : Math.sign(x - 40)), 0, z + (alongX ? Math.sign(z - 40) : 0), 3.42, 3.82);
     }
     if (!b.sprite.startsWith('city/dt-lamp')) continue;
-    m.post(0x284740, x, 1.68, z, 0.13, 3.36);
-    m.post(0x223a3b, x, 0.35, z, 0.38, 0.7);
-    for (const y of [0.7, 2.99, 3.5]) m.post(brass, x, y, z, 0.37, 0.08);
-    m.box(0xffcc73, x, 3.24, z, 0.32, 0.47, 0.32);
-    m.post(iron, x, 3.68, z, 0.65, 0.33, true);
+    land.lamp(x, 0, z, 3.24);
     lamps.push([x, 3.24, z]);
     const a = Math.abs(x - 40) < 6 ? Math.PI / 2 : 0;
     if (b.sprite.endsWith('flag')) {
@@ -294,16 +293,17 @@ export function build(kit: Kit) {
     for (let i = 0; i < 6; i++) {
       const strap = new Model(light);
       strap.post(brass, 0, -0.055, 0, 0.043, 0.13);
-      const points = [
-        [0, -0.09],
-        [-0.063, -0.27],
-        [-0.044, -0.31],
-        [0, -0.326],
-        [0.044, -0.31],
-        [0.063, -0.27],
-        [0, -0.09],
+      const points: [number, number, number][] = [
+        [0, -0.09, 0],
+        [-0.063, -0.27, 0],
+        [-0.044, -0.31, 0],
+        [0, -0.326, 0],
+        [0.044, -0.31, 0],
+        [0.063, -0.27, 0],
+        [0, -0.09, 0],
       ];
-      for (let j = 1; j < points.length; j++) strap.beam(0x713322, new V(...points[j - 1]), new V(...points[j]), 0.023);
+      const loop = new CatmullRomCurve3(points.map((p) => new V(...p))).getPoints(22);
+      for (let j = 1; j < loop.length; j++) strap.rope(0x713322, loop[j - 1], loop[j], 0.023);
       const group = strap.group();
       group.position.set(s * 0.66, 2.04, -1.98 + i * 0.76);
       straps.push(group);
@@ -323,7 +323,8 @@ export function build(kit: Kit) {
     for (const s of [-1, 1]) cab.post(brass, s * 0.81, 0.72, z + 0.23, 0.056, 0.95);
   }
   cab.box(dark, 0, 0.79, -2.12, 1.76, 0.38, 0.34, 0, false, 'wood');
-  cab.box(brass, 0, 0.988, -2.12, 1.76, 0.028, 0.36);
+  cab.box(0xb5673a, 0, 0.985, -2.12, 1.78, 0.03, 0.38, 0, false, 'wood');
+  cab.box(brass, 0, 0.985, -1.928, 1.78, 0.034, 0.012);
   place(car, 'arch', 0, 1.954, -2.24, 1.95, 0.32);
   place(car, 'dash', 0, 0.893, -1.926, 1.56, 0.328);
   const driver = place(car, 'driver', -0.433, 1.131, -1.919, 0.608, 0.81);
@@ -368,21 +369,29 @@ export function build(kit: Kit) {
     if (!sweep) sweep = 1;
   });
   const wet = weather();
-  const drops = new Model(light),
-    beads: number[][] = [];
+  const beads: number[][] = [];
   if (wet)
     for (let i = 0; i < 180; i++) {
       const x = rand() * 1.8 - 0.9,
-        y = rand() * 0.825;
+        y = rand() * 0.72;
       beads.push([x, y]);
     }
   beads.sort(([x, y], [u, v]) => Math.atan2(u, v) - Math.atan2(x, y));
-  for (const [x, y] of beads) drops.box(0xdce7f3, x, y, 0, 0.005 + rand() * 0.01, wet === 'rain' ? 0.027 : 0.012, 0.008, 0, true);
   const angles = beads.map(([x, y]) => Math.atan2(x, y));
-  const glass = drops.group();
-  const pane = glass.children[0] as InstancedMesh | undefined;
-  glass.position.set(0, 1.05, -2.3);
-  car.add(glass);
+  let pane: InstancedMesh | undefined;
+  if (wet) {
+    const map = flake();
+    const wetPaint = new MeshBasicMaterial({ map, color: 0xe6eff9, transparent: true, depthWrite: false });
+    wetPaint.addEventListener('dispose', () => map.dispose());
+    pane = new InstancedMesh(new PlaneGeometry(), wetPaint, beads.length);
+    beads.forEach(([x, y], i) => {
+      const size = 0.011 + rand() * 0.015;
+      pane!.setMatrixAt(i, new Matrix4().makeScale(size * (wet === 'rain' ? 0.6 : 1), wet === 'rain' ? 0.034 : size, 1).setPosition(x, y, 0));
+    });
+    pane.frustumCulled = false;
+    pane.position.set(0, 1.05, -2.3);
+    car.add(pane);
+  }
   let elapsed = 0,
     nextWipe = 4,
     mist = -2,

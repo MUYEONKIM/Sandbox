@@ -3,7 +3,7 @@ import type { BarnActor, BarnAnimal } from '../net/barn';
 
 /**
  * 축사의 문틈에 모이는 동물의 그림(public/view3d/barn/<이름>.webp). 한 장에 두 모습이다: 왼쪽 반은 조용한 모습, 오른쪽 반은 말하는 모습.
- * 두 모습은 깔고 앉은 짚의 가운데와 폭, 밑줄을 맞춰 두어 그대로 바꿔 끼운다. 조용한 모습의 키는 그림 높이 256 가운데 212다.
+ * 두 모습은 깔고 앉은 짚의 가운데와 폭, 밑줄을 맞춰 두어 그대로 바꿔 끼운다. 조용한 모습의 키는 그림 높이를 256으로 볼 때 212다.
  */
 export const barnArt = (name: string) => assetUrl(`${import.meta.env.BASE_URL}view3d/barn/${name}.webp`);
 export const artName = ({ kind, id, color }: BarnActor) => (kind === 'guest' ? id ?? '' : kind.startsWith('sparrow') ? kind : `${kind}-${color ?? 'a'}`);
@@ -29,7 +29,7 @@ export function figureOf(actor: BarnActor) {
 
 /** 머리 위에 나무나 뿔이 있는 손님은 얼굴이 그만큼 아래에 있다 */
 const FACE_DOWN: Record<string, number> = { bear: 34, deer: 42, turtle: 88, bird: 10 };
-/** 얼굴을 잘라 쓸 때의 위 끝(그림 px) */
+/** 얼굴을 잘라 쓸 때의 위 끝(그림 높이를 256으로 본 px) */
 export const faceTop = ({ id = '' }: BarnActor) => 40 + (FACE_DOWN[id] ?? 0);
 
 const ready = new Map<string, HTMLImageElement>();

@@ -90,6 +90,7 @@ export function build(kit: Kit) {
   core.lathe('cape-brass', [[.5, 0], [.57, .02], [.57, .1], [.5, .1]], { seg: 18, around: 6, tint: 1.3 });
   core.at.identity();
   lens.add(core.group(place, { 'cape-glass': { glow: .72 }, 'cape-brass': { glow: .16 } }));
+  lens.traverse(m => { m.renderOrder = -1; }); // 가장 가까이에 있어 먼저 그린다
   scene.add(lens);
   const heart = place.glow(0xffb757, 4.6, new V(0, 1.8, 0), lens);
 
@@ -105,7 +106,7 @@ export function build(kit: Kit) {
         v=position.xy;far=s;p+=side*position.y*(.5+s*.02);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `${glsl}uniform float power;varying vec2 v;varying float far;
       void main(){float a=(.72*smoothstep(1.,.62,abs(v.y))+.28*pow(1.-v.y*v.y,2.))*(.5*exp(-far/75.)+.2)*smoothstep(1.,.7,v.x);
-        a*=.86+.2*noise(vec2(far*.35-time*.5,v.y*3.));a=floor(a*22.+dither())/22.;
+        a*=.86+.2*noise(vec2(far*.35-time*.5,v.y*3.));
         gl_FragColor=vec4(vec3(1.,.64,.24)*a*power,1.);}`,
   }));
   ray.frustumCulled = false;
@@ -126,7 +127,7 @@ export function build(kit: Kit) {
         float row=l*27.,n=noise(vec2(a*30.,row-time*.55))*.6+noise(vec2(a*74.+time*.2,row*2.1-time*.8))*.4;
         float crest=smoothstep(.58,.74,n),fine=noise(vec2(a*150.,row*3.4+time));
         vec3 c=mix(vec3(.026,.07,.18),vec3(.07,.145,.32),smoothstep(12.,240.,r));
-        c=mix(c,vec3(.17,.29,.52),floor(crest*3.+dither())/3.*.62);
+        c=mix(c,vec3(.17,.29,.52),(crest)*.62);
         c=mix(c,vec3(.35,.5,.72),step(.83,n)*.7);
         c=grade(c);c=mix(c,vec3(.24,.31,.4),day*.45);
         float m=a-moon;m*=mix(1.,.55,road);
@@ -134,7 +135,7 @@ export function build(kit: Kit) {
         float open=exp(-m*m/(width*width*2.6))*road;
         c+=vec3(1.,.8,.48)*(step(.6,fine)*step(.42,n)*path*.85+open*(.2+step(.42,fine)*.62));
         float d=a-atan(-aim.x,-aim.z),b=exp(-d*d/.0075)*smoothstep(9.,30.,r)*exp(-r/230.)*power;
-        c+=vec3(1.,.7,.34)*b*(.3+floor(n*6.+.5)/6.*.85);
+        c+=vec3(1.,.7,.34)*b*(.3+(n)*.85);
         for(int i=0;i<6;i++){vec3 q=lights[i];if(q.z<=0.)continue;float k=a-q.x;
           c+=vec3(1.,.66,.28)*q.z*exp(-k*k*900.)*smoothstep(q.y*1.02,q.y*.94,r)*smoothstep(q.y*.52,q.y*.9,r)*step(.5,fine)*.8;}
         c=mix(c,vec3(.12,.19,.36)+day*vec3(.16,.16,.1),smoothstep(130.,300.,r)*.8);
@@ -142,6 +143,7 @@ export function build(kit: Kit) {
       }`,
   }));
   water.position.y = sea;
+  water.renderOrder = 2; // 방과 난간에 가린 물은 셈하지 않는다
   scene.add(water);
   const moon = place.stand('cape-moon', 13, around(moonAt, 150, 38), { middle: true, outside: false, glow: .15 });
   const halo = place.glow(0xa9b9f2, 62, moon.position);

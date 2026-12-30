@@ -470,7 +470,8 @@ export class PetFollower {
         this.ownerMovedAt = now;
         this.resetBehind(now);
         return;
-      } else {
+      } else if (this.trail.length || !this.near || !this.owner.canStand || this.owner.canStand(this.ox, this.oy)) {
+        // 문 칸에서 걸어 나온 주인 곁에 이미 있으면 방 밖의 그 칸을 따라 밟지 않는다.
         this.trail.push({ x: this.ox, y: this.oy, jump: this.ownerJumped });
         if (this.trail.length > TRAIL_MAX) this.trail.splice(0, this.trail.length - TRAIL_MAX);
       }

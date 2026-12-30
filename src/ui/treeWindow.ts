@@ -43,7 +43,6 @@ const ICON_MAX = 32;
 const MAX_DEVICE_SCALE = 8;
 /** 이만큼(화면 px) 움직여야 끌기로 본다. 덜 움직이고 떼면 누르기 */
 const DRAG_START = 4;
-const NARROW = '(max-width: 600px)';
 
 /** 끄는 중인 것: 장식 칸의 종류(kind) 또는 내가 단 장식(id). grab은 잡은 점에서 매단 점까지(그림 px) */
 interface Drag {
@@ -273,7 +272,7 @@ export function openTreeWindow(root: HTMLElement, tree: XmasTreeView) {
     const bs = getComputedStyle(body);
     const colGap = parseFloat(bs.columnGap) || 0;
     const rowGap = parseFloat(bs.rowGap) || 0;
-    const narrow = window.matchMedia(NARROW).matches;
+    const narrow = bs.getPropertyValue('--tree-compact') === '1';
     const headH = narrow ? head.offsetHeight + rowGap : 0;
     const baseH = availH - (modal.box.offsetHeight - body.offsetHeight) - headH;
     const baseW = availW - (modal.box.offsetWidth - body.clientWidth) - side.offsetWidth - colGap;
@@ -281,7 +280,9 @@ export function openTreeWindow(root: HTMLElement, tree: XmasTreeView) {
     const treeDevice = (frameCss: number) => {
       const frame = FRAME_SLICE * frameCss * 2;
       const css = Math.max(0, Math.min((baseW - frame) / TREE_CROP.w, (baseH - frame) / TREE_CROP.h));
-      return Math.max(1, Math.min(MAX_DEVICE_SCALE, Math.floor(css * dpr + 1e-6)));
+      // 한 배도 안 들어가는 화면은 비율을 지켜 줄인다. 한 배로 올려 계산하면 더 두꺼운 틀까지 들어간다고 잘못 본다.
+      const fit = css * dpr;
+      return fit < 1 ? fit : Math.min(MAX_DEVICE_SCALE, Math.floor(fit + 1e-6));
     };
     // 틀 배율: 화면 픽셀 정수(frameDevice / dpr), 트리 배율을 줄이지 않는 것 가운데 가장 큰 것(PC 2배까지, 적어도 화면 픽셀 1배).
     const best = treeDevice(Math.max(1, Math.floor(dpr)) / dpr);
@@ -294,14 +295,14 @@ export function openTreeWindow(root: HTMLElement, tree: XmasTreeView) {
     }
     const frameCss = frameDevice / dpr;
     const device = treeDevice(frameCss);
-    scale = device;
+    scale = Math.max(1, device);
     modal.box.style.borderWidth = `${FRAME_SLICE * frameCss}px`;
     modal.box.style.setProperty('--deco-tile', `${BG_TILE * frameCss}px`);
     modal.box.style.setProperty('--deco-slot-b', `${SLOT_SLICE * frameCss}px`);
     modal.box.style.setProperty('--deco-sprig-w', `${26 * frameCss}px`);
     modal.box.style.setProperty('--deco-sprig-h', `${16 * frameCss}px`);
-    canvas.width = TREE_CROP.w * device;
-    canvas.height = TREE_CROP.h * device;
+    canvas.width = TREE_CROP.w * scale;
+    canvas.height = TREE_CROP.h * scale;
     const cssH = (TREE_CROP.h * device) / dpr;
     canvas.style.width = `${(TREE_CROP.w * device) / dpr}px`;
     canvas.style.height = `${cssH}px`;

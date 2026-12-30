@@ -59,13 +59,13 @@ export function build(kit: Kit) {
         vec2 p=vec2(deep.x*.125+.5,.5-(deep.y+1.9)*.25);
         vec3 water=mix(vec3(.05,.13,.27),vec3(.09,.25,.4),noise(deep*.7)*.6+.3)*(.75+.35*sky);
         for(int k=0;k<2;k++){float f=k==0?1.5:1.;vec2 o=(p-.5)*f+.5+(k==0?vec2(.21,.17):vec2(0.));
-          if(o.x>0.&&o.x<1.&&o.y>0.&&o.y<1.){vec4 t=texture2D(city,o);if(t.a>.5){float g=smoothstep(.36,.6,t.r-t.b*.55)*smoothstep(.45,.7,t.g+.1);
+          if(o.x>0.&&o.x<1.&&o.y>0.&&o.y<1.){vec4 t=cut(city,o);if(t.a>.5){float g=smoothstep(.36,.6,t.r-t.b*.55)*smoothstep(.45,.7,t.g+.1);
             vec3 c=t.rgb*vec3(.5,.72,.95)*(k==0?.62:1.);float cell=hash(floor(o*vec2(54.,30.)));c=mix(c,vec3(1.35,.95,.45),g*smoothstep(cell,cell+.08,lights)*(k==0?.6:1.)*(.8+.2*sin(time*2.+cell*40.)));water=mix(water,c,k==0?.7:.95);}}}
         water+=vec3(.5,.8,.9)*smoothstep(.1,0.,abs(noise(deep*1.6+time*.2)-noise(deep*1.6-time*.17+4.)))*.16;
         vec3 k=mix(top,water,open);
-        k+=vec3(.95,.86,.95)*sky*floor(crest*4.+dither())/4.*.55;
+        k+=vec3(.95,.86,.95)*sky*(crest)*.55;
         k*=mix(.55,1.,smoothstep(${R.toFixed(2)},${(R - .8).toFixed(2)},r));
-        gl_FragColor=vec4(floor(k*28.+dither())/28.,1.);}`,
+        gl_FragColor=vec4((k),1.);}`,
   }));
   pond.position.set(0, level, cz);
   scene.add(pond);

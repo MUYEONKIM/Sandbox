@@ -48,7 +48,7 @@ export function turned(parent: Object3D, light: ShaderMaterial, profile: Vector2
         vec3 reflection=mix(vec3(.46,.19,.1),vec3(1.,.8,.56),smoothstep(-.18,.12,mirror.y));
         vec3 c=tint*(shade*reflection+sun*lit*.69);
         c+=sun*(glint*1.1+rim*.46+vec3(.24,.17,.09)*exp(-14.*abs(mirror.y+.65)));
-        gl_FragColor=vec4(floor(c*24.+.5)/24.,1.);
+        gl_FragColor=vec4((c),1.);
       }`,
   });
   const grip = new Mesh(new LatheGeometry(profile, 28), metal);

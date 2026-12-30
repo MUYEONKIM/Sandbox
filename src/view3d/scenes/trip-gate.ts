@@ -10,7 +10,6 @@ import { blur, ease, figure, flicker, FULL, frame, Group, Heap, light, lit, Mote
  */
 export const view = 'seat';
 export const leave = '';
-export const grain = 0.6;
 
 /** 지역마다: 군주, 문틀이 휘기 시작하는 높이의 몫, 문 안의 빛, 횃불 빛깔, 돌과 깃발의 빛깔 */
 type Look = readonly [lord: string, bend: number, glow: number, fire: readonly [number, number, number], stone: readonly [number, number, number], cloth: readonly [number, number, number]];
@@ -67,10 +66,10 @@ export function build(kit: Kit) {
   const floor = new Heap();
   const near = 3;
   floor.quad([new V(-HALF, 0, near), new V(HALF, 0, near), new V(HALF, 0, DOOR - 6), new V(-HALF, 0, DOOR - 6)], [0, 0, HALF * 0.62, (near - DOOR + 6) * 0.31], tone(1.25));
-  scene.add(floor.mesh(lit(kit, all, tiled('slabs'))));
+  scene.add(floor.mesh(lit(all, tiled('slabs'))));
   const rug = new Heap();
   rug.quad([new V(-1.15, 0.015, near), new V(1.15, 0.015, near), new V(1.15, 0.015, DOOR + 0.4), new V(-1.15, 0.015, DOOR + 0.4)], [0.02, 0, 0.98, (near - DOOR) * 0.27], [cloth[0], cloth[1], cloth[2], 0.06]);
-  scene.add(rug.mesh(lit(kit, all, tiled('carpet'))));
+  scene.add(rug.mesh(lit(all, tiled('carpet'))));
   const brick = new Heap();
   const scale = 0.34;
   for (const s of [-1, 1]) {
@@ -106,26 +105,26 @@ export function build(kit: Kit) {
     const rim = (x: number, y: number, z: number) => new V(s * x, y, z);
     brick.quad([rim(bend0.x, 0, face), rim(bend0.x, 0, face - 0.5), rim(bend0.x, bend0.y, face - 0.5), rim(bend0.x, bend0.y, face)], [0, 0, 0.2, 1.4], tone(0.8));
     const post = [new V(s * (bend0.x + 0.12), 0, face), new V(s * (bend0.x + 0.12), bend0.y, face)] as const;
-    brick.tube(post[0], post[1], 0.2, 0.2, { sides: 8, wrap: [0.5, 1.4], tint: tone(1.35) });
+    brick.tube(post[0], post[1], 0.2, 0.2, { sides: 16, wrap: [0.5, 1.4], tint: tone(1.35) });
     for (let i = 0; i < steps; i++) {
       const [a, b] = [curve(i / steps), curve((i + 1) / steps)];
-      brick.tube(new V(s * (a.x + 0.1), a.y + 0.05, face), new V(s * (b.x + (i === steps - 1 ? 0 : 0.1)), b.y + 0.08, face), 0.2, 0.2, { sides: 7, wrap: [0.5, 0.22], tint: tone(i % 2 ? 1.2 : 1.5) });
+      brick.tube(new V(s * (a.x + 0.1), a.y + 0.05, face), new V(s * (b.x + (i === steps - 1 ? 0 : 0.1)), b.y + 0.08, face), 0.2, 0.2, { sides: 16, wrap: [0.5, 0.22], tint: tone(i % 2 ? 1.2 : 1.5) });
     }
   }
   // 갈빗대 아치가 복도를 가로지른다
   for (const z of [-1.5, -5.3, -9.1]) for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
     const at = (t: number) => new V(s * (HALF - 0.35) * Math.cos((t * Math.PI) / 2), 4.55 + 2.5 * Math.sin((t * Math.PI) / 2), z);
-    brick.tube(at(i / 6), at((i + 1) / 6), 0.19, 0.19, { sides: 6, wrap: [0.4, 0.4], tint: tone(0.9) });
+    brick.tube(at(i / 6), at((i + 1) / 6), 0.19, 0.19, { sides: 16, wrap: [0.4, 0.4], tint: tone(0.9) });
   }
-  scene.add(brick.mesh(lit(kit, all, tiled('wall'))));
+  scene.add(brick.mesh(lit(all, tiled('wall'))));
 
   // ── 기둥, 횃불, 깃발, 기사 ──
-  const paper = lit(kit, all, texture(pic('gate')));
+  const paper = lit(all, texture(pic('gate')));
   const g = (n: Parameters<typeof part<'gate'>>[1]) => part('gate', n);
   const flip = ([a, v0, b, v1]: Rect): Rect => [b, v0, a, v1];
   const hall = new Heap();
   const fires: { mesh: ReturnType<typeof figure>; halo: ReturnType<typeof blur>; at: number }[] = [];
-  const flame = lit(kit, all, texture(pic('fire')), { plain: true });
+  const flame = lit(all, texture(pic('fire')), { plain: true });
   const torch = [0, 1, 2, 3].map((i) => part('fire', `torch${i}` as 'torch0'));
   const mix = [Math.min(1, 0.16 + torchTint[0] * 0.84), 0.46 * torchTint[1], 0.16 * torchTint[2] ** 2].map((n) => Math.round(Math.min(1, n) * 255));
   const halos = (mix[0] << 16) | (mix[1] << 8) | mix[2];
@@ -170,13 +169,13 @@ export function build(kit: Kit) {
   const room = new Group();
   scene.add(room);
   const hallway = pic(court(trip.land));
-  const far = figure(lit(kit, all, texture(hallway), { plain: true }), [0.12, 0.2, 0.88, 1], 15.4, 10.8, [1.1, 1.1, 1.1, 1]);
+  const far = figure(lit(all, texture(hallway), { plain: true }), [0.12, 0.2, 0.88, 1], 15.4, 10.8, [1.1, 1.1, 1.1, 1]);
   far.position.set(0, -0.3, DOOR - 6);
   const sun = blur(11, 11, inner, 0.7);
   sun.position.set(0, 2.9, DOOR - 5.6);
   const image = pic(`trip/foe-${lord}`);
   const tall = 5;
-  const shade = lit(kit, all, texture(image), { plain: true, clear: true });
+  const shade = lit(all, texture(image), { plain: true, clear: true });
   const king = figure(shade, FULL, (tall * image.naturalWidth) / image.naturalHeight, tall, [0.12, 0.1, 0.17, 1]);
   king.position.set(0, 0.1, DOOR - 4.4);
   king.renderOrder = 3;
@@ -186,7 +185,7 @@ export function build(kit: Kit) {
   room.add(far, sun, king, veil);
 
   // ── 두 짝 문 ──
-  const leafMap = lit(kit, all, texture(pic(`door-${LOOK[trip.land] ? trip.land : 'plain'}`)));
+  const leafMap = lit(all, texture(pic(`door-${LOOK[trip.land] ? trip.land : 'plain'}`)));
   const leaves = [-1, 1].map((s) => {
     const hinge = new Group();
     hinge.position.set(s * LEAF, 0, DOOR);
@@ -219,7 +218,7 @@ export function build(kit: Kit) {
   (flood.material as { depthTest: boolean }).depthTest = false;
   camera.add(flood);
   scene.add(seam, spill, ...beams);
-  const dust = new Motes(kit, 80, inner, { drag: 0.5, sway: 0.5 });
+  const dust = new Motes(80, inner, { drag: 0.5, sway: 0.5 });
   scene.add(dust.points);
 
   // ── 앞에 선 셋 ──
@@ -229,7 +228,7 @@ export function build(kit: Kit) {
     const h = mine ? 1.62 : 1.74;
     const w = (h * back.naturalWidth) / back.naturalHeight;
     const group = new Group();
-    const body = figure(lit(kit, all, texture(back)), FULL, w, h, [0.95, 0.92, 0.95, 0]);
+    const body = figure(lit(all, texture(back)), FULL, w, h, [0.95, 0.92, 0.95, 0]);
     // 내 그림은 무릎 아래가 없어 바닥에 조금 묻는다
     body.position.y = mine ? -0.07 : 0;
     group.add(body, shadow(0, 0.02, 0.9, 0.42, 0.75));
