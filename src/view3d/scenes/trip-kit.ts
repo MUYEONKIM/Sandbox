@@ -20,7 +20,7 @@ export interface TripVisit {
   may?(): boolean;
   /** 상자: 뚜껑이 열리기 시작했다 */
   opened?(): void;
-  /** 상자: 떠오를 장비의 그림(gear.webp의 칸. sprites/trip/gear-96.png를 줄인 것이라 자리가 같다). 없으면 빛 셋 */
+  /** 상자: 떠오를 장비의 그림(sprites/trip/gear-96.png의 칸. gear.webp는 그것을 GEAR_K배로 매끈하게 키운 것이다). 없으면 빛 셋 */
   gear?(): readonly [x: number, y: number, w: number, h: number] | null;
   /** 문: 맵을 다 불러왔는지 */
   there?(): boolean;
@@ -36,6 +36,8 @@ export const visitOf = (given: unknown): TripVisit => {
   const q = new URLSearchParams(location.search);
   return { land: q.get('land') ?? 'forest', party: (q.get('party') ?? 'smith,shepherd').split(',') };
 };
+
+export const GEAR_K = 2;
 
 // ── 그림 ──
 const waiting = new Map<string, Promise<void>>();
@@ -200,7 +202,7 @@ export class Heap {
     return start;
   }
   /** 통의 끝에 붙는 둥근 그림 */
-  disc(o: V, normal: V, r: number, [u0, v0, u1, v1]: Rect, tint: Tint = WHITE, sides = 12) {
+  disc(o: V, normal: V, r: number, [u0, v0, u1, v1]: Rect, tint: Tint = WHITE, sides = 28) {
     const n = normal.clone().normalize();
     const one = (Math.abs(n.y) > 0.9 ? new V(1, 0, 0) : UP.clone()).cross(n).normalize();
     const two = n.clone().cross(one);

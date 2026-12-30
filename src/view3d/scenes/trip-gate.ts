@@ -106,16 +106,16 @@ export function build(kit: Kit) {
     const rim = (x: number, y: number, z: number) => new V(s * x, y, z);
     brick.quad([rim(bend0.x, 0, face), rim(bend0.x, 0, face - 0.5), rim(bend0.x, bend0.y, face - 0.5), rim(bend0.x, bend0.y, face)], [0, 0, 0.2, 1.4], tone(0.8));
     const post = [new V(s * (bend0.x + 0.12), 0, face), new V(s * (bend0.x + 0.12), bend0.y, face)] as const;
-    brick.tube(post[0], post[1], 0.2, 0.2, { sides: 8, wrap: [0.5, 1.4], tint: tone(1.35) });
+    brick.tube(post[0], post[1], 0.2, 0.2, { sides: 16, wrap: [0.5, 1.4], tint: tone(1.35) });
     for (let i = 0; i < steps; i++) {
       const [a, b] = [curve(i / steps), curve((i + 1) / steps)];
-      brick.tube(new V(s * (a.x + 0.1), a.y + 0.05, face), new V(s * (b.x + (i === steps - 1 ? 0 : 0.1)), b.y + 0.08, face), 0.2, 0.2, { sides: 7, wrap: [0.5, 0.22], tint: tone(i % 2 ? 1.2 : 1.5) });
+      brick.tube(new V(s * (a.x + 0.1), a.y + 0.05, face), new V(s * (b.x + (i === steps - 1 ? 0 : 0.1)), b.y + 0.08, face), 0.2, 0.2, { sides: 16, wrap: [0.5, 0.22], tint: tone(i % 2 ? 1.2 : 1.5) });
     }
   }
   // 갈빗대 아치가 복도를 가로지른다
   for (const z of [-1.5, -5.3, -9.1]) for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
     const at = (t: number) => new V(s * (HALF - 0.35) * Math.cos((t * Math.PI) / 2), 4.55 + 2.5 * Math.sin((t * Math.PI) / 2), z);
-    brick.tube(at(i / 6), at((i + 1) / 6), 0.19, 0.19, { sides: 6, wrap: [0.4, 0.4], tint: tone(0.9) });
+    brick.tube(at(i / 6), at((i + 1) / 6), 0.19, 0.19, { sides: 16, wrap: [0.4, 0.4], tint: tone(0.9) });
   }
   scene.add(brick.mesh(lit(all, tiled('wall'))));
 
