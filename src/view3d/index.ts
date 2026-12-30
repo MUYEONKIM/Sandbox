@@ -10,6 +10,7 @@ export interface Options {
   neighbor?(): Phaser.Textures.Frame | undefined;
   angle?: number;
   ready?(): void;
+  acted?(): void;
   failed?(): void;
   since: number;
   ms: number;

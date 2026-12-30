@@ -112,7 +112,7 @@ export function build(kit: Kit) {
       tug = Math.max(0, tug - dt * 2);
       const open = smooth(crown - 2.6, crown + .4, y + 1.6);
       if (Math.floor(y / 1.15) !== step) { step = Math.floor(y / 1.15); if (vy > .05) place.note(260 + step * 18, { to: 200, long: .07, gain: .03, wave: 'triangle' }); }
-      if (y > crown + .5 && !out) { out = true; [392, 523, 659, 784, 1047].forEach((f, i) => place.note(f, { long: 3.2, gain: .04, wave: 'triangle', delay: i * .19, rise: .2 })); }
+      if (y > crown + .5 && !out) { out = true; kit.acted?.(); [392, 523, 659, 784, 1047].forEach((f, i) => place.note(f, { long: 3.2, gain: .04, wave: 'triangle', delay: i * .19, rise: .2 })); }
       if (y < crown - 3) out = false;
 
       const swing = Math.sin(t * .9) * (.02 + .02 * open) + Math.sin(t * 5) * .006 * tug;

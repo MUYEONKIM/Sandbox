@@ -237,6 +237,7 @@ export function build(kit:Kit) {
       camera.getWorldDirection(center);
       const name=names.find(n=>center.dot(n.pos)>1-.002/kit.zoom)?.name??'';
       if(label.textContent!==name) label.textContent=name;
+      if (kit.acted && kit.zoom > 1.1) kit.acted();
     },
     dispose(){ textures.forEach(t=>t.dispose()); },
   };

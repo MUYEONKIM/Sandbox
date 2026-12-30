@@ -196,6 +196,7 @@ export function build(kit: Kit) {
         look = .15;
         for (const o of homes) if (!o.on && place.touched && clear(o) > .5) {
           o.on = true;
+          kit.acted?.();
           const n = homes.filter(q => q.on).length;
           place.note([392, 440, 523, 587, 659, 784, 880, 1047, 1175][n - 1], { long: 1.5, gain: .045, wave: 'triangle', rise: .03 });
           if (n >= homes.length - 2 && !done) {

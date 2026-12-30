@@ -112,7 +112,7 @@ export function build(kit: Kit) {
       held = false;
       if (jump >= 0) return;
       const d = Math.hypot(whale.x - hand.x, whale.y - hand.z);
-      if (hold > .7 && d < 5.5) { jump = 0; last.set(whale.x, 0, whale.y); plunge(whale.x, whale.y, .16); answer(); }
+      if (hold > .7 && d < 5.5) { jump = 0; last.set(whale.x, 0, whale.y); plunge(whale.x, whale.y, .16); answer(); kit.acted?.(); }
       else if (seen > .3) { blow = 1; place.note(900, { to: 400, long: .5, gain: .02 }); }
     },
   });

@@ -181,7 +181,7 @@ export function build(kit: Kit) {
     g.position.y = sea + bob(t, 1) * .35;
     c[0].rotation.z = Math.sin(t * .6) * .035;
     answer = Math.max(0, answer - dt);
-  }, () => { answer = 3.2; [0, .9, 1.8].forEach(d => place.bell(587, .06, d)); });
+  }, () => { answer = 3.2; kit.acted?.(); [0, .9, 1.8].forEach(d => place.bell(587, .06, d)); });
   const lantern = [-8.3, 8.6].map(x => place.glow(0xffb552, 7, new V(x, 5.1, .4), things[2].group));
   put(-.25, 44, .075, .1, [['bottle', 0, -.55, 0, 2.7]], (g, c, t) => { g.position.y = sea + bob(t, 3) * .25; c[0].rotation.z = Math.sin(t * 1.1) * .13; }, () => { [0, 1, 2, 3].forEach(i => place.note(1318 * [1, 1.26, 1.5, 2][i], { long: .5, gain: .035, delay: i * .09 })); });
   const spark = [0, 1, 2].map(() => place.glow(0xfff2c0, 1.6, new V(), things[3].group));

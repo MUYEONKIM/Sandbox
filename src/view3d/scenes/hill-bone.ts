@@ -76,7 +76,7 @@ export function build(kit: Kit) {
     down() { held = true; place.note(240, { to: 190, long: .08, gain: .035, wave: 'triangle' }); },
     move(_dx, dy) { want = clamp(want + dy * 2.6); },
     // 반쯤 끌면 제자리에 척 걸린다. 톡 눌러도 쓰거나 올린다
-    up(tapped) { held = false; const on = tapped ? want < .5 : want > .4; want = on ? 1 : 0; place.note(on ? 150 : 210, { to: on ? 90 : 260, long: .12, gain: .07, wave: 'triangle' }); },
+    up(tapped) { held = false; const on = tapped ? want < .5 : want > .4; want = on ? 1 : 0; if (on) kit.acted?.(); place.note(on ? 150 : 210, { to: on ? 90 : 260, long: .12, gain: .07, wave: 'triangle' }); },
   });
   place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.8; kit.pitch += dy * 1.6; } });
   const gale = place.noise('bandpass', 420, .6), hiss = place.noise('highpass', 3000, .5), low = place.noise('lowpass', 120, .8);

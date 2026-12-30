@@ -5,7 +5,7 @@ import { places } from '../../view3d/places';
 import { fishIcon } from '../../art/fishArt';
 import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
 import { gridToWorld, depthOf, viewDir, viewTurn } from '../../iso';
-import { landmarkBook, landmarkVisit, type Guest, type Visit } from '../../net/landmarkEvents';
+import { landmarkBook, landmarkVisit, type Act, type Guest, type Visit } from '../../net/landmarkEvents';
 import { SOUVENIR_SHEET, souvenirFrame } from '../../souvenirDecor';
 import { sound } from '../../sound/engine';
 import { anyModalOpen, Modal } from '../../ui/modal';
@@ -29,6 +29,7 @@ interface Host {
   scene: Phaser.Scene;
   here(): Tile;
   walk(tile: Tile): void;
+  stopWalk(): void;
   face(tile: Tile): void;
   nap(tile: Tile): void;
   say(text: string): void;
@@ -45,7 +46,7 @@ interface Host {
   walkable(tile: Tile): boolean;
   /** 문과 나가는 칸에서 가까운가 */
   door(tile: Tile): boolean;
-  meet(guest: Guest): void;
+  meet(guest: Guest, background?: string): Promise<boolean | undefined>;
 }
 
 const near = (a: Tile,b: Tile) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) <= 1;
@@ -62,7 +63,7 @@ const center = (a: Tile) => gridToWorld(a.x + .5, a.y + .5);
 export class EventRoom {
   private actions: Action[] = [];
   private goal?: Action;
-  private modal?: Modal;
+  private modal?: Pick<Modal, 'close'>;
   private visit?: Visit;
   private visitor?: Strip;
   private light?: Phaser.GameObjects.Graphics;
@@ -96,6 +97,13 @@ export class EventRoom {
   private burst?: Phaser.GameObjects.Graphics;
   private guests?: GuestRoom;
   private guestGoal?: Tile;
+  private prop?: Action;
+  private ready = false;
+  private walking?: AbortController;
+  private busy = false;
+  private pictures?: ReturnType<typeof import('../landmarkGuests/hand').prepare>;
+
+  get nextRoom() { return this.visit?.door?.room; }
   /** 지금 자리의 귀띔을 이미 보았다. 그 자리를 떠나거나 귀띔이 바뀌면 다시 살펴볼 수 있다 */
   private peeked = false;
   /** 흔들리는 물건이 원래 있던 자리 */
@@ -136,9 +144,13 @@ export class EventRoom {
     const next = [5,8,20,24].find(h => h>hour)!;
     this.resetTimer = window.setTimeout(() => void this.refresh(), next*3600000 - now%86400000 + 1500);
     let visit = await landmarkVisit(this.site);
-    if (!visit && !this.stopped) {
-      await new Promise(resolve => setTimeout(resolve, 850));
-      if (!this.stopped) visit = await landmarkVisit(this.site);
+    // 방 이동을 저장하는 동안 받은 답에는 방금 들어온 방이 다음 문으로 보일 수 있다.
+    for (const delay of [850, 1500, 2500]) {
+      if (visit && visit.door?.room !== map) break;
+      if (this.stopped || revision !== this.revision) return;
+      await new Promise(resolve => setTimeout(resolve, delay));
+      if (this.stopped || revision !== this.revision) return;
+      visit = await landmarkVisit(this.site);
     }
     if (!visit || this.stopped || revision !== this.revision) return;
     if (this.effect && !visit.allowed.includes(this.effect.event)) {
@@ -223,7 +235,11 @@ export class EventRoom {
       const id = Object.entries(this.script[this.map] ?? {}).find(([, rule]) => rule[0] === event)?.[0];
       return this.spots.find(s => s.id === id);
     };
-    const spot = spotOf(guest?.at ?? 4);
+    if (guest?.state !== 'act' || this.prop?.event !== -guest.seq) {
+      this.ready = false;
+      this.prop = this.pictures = undefined;
+    }
+    const spot = guest?.state === 'act' ? this.spots.find(s => s.id === guest.stand) : spotOf(guest?.at ?? 4);
     if (guest && !spot) return;
     const { GuestRoom } = await import('../landmarkGuests/room');
     if (this.stopped || this.visit?.guest !== guest) return;
@@ -235,11 +251,86 @@ export class EventRoom {
       art: this.host.art,
       kept: tile => this.host.door(tile) || this.spots.some(s => at(place(s),tile) || at(place({ x: s.stand[0], y: s.stand[1] }),tile)),
       watching: () => !anyModalOpen(),
-      meet: who => this.host.meet(who),
+      meet: who => who.state === 'act' ? void this.begin(who) : void this.host.meet(who),
     });
+    if (guest?.state === 'act') {
+      const s = this.spots.find(t => t.id === guest.hand.spot);
+      if (s) this.prop = { ...place(s), stand: place({ x: s.stand[0], y: s.stand[1] }), event: -guest.seq, verb: guest.hand.button };
+    } else this.prop = undefined;
     // 방의 가장 큰 볼거리(0)에서 나타나는 사람도 있다
     const big = spotOf(0) ?? spot;
-    await this.guests.set(guest, spot ? place(spot) : { x: 0, y: 0 }, big && place(big));
+    const approach = guest?.state === 'act' && spot ? place({ x: spot.stand[0], y: spot.stand[1] }) : undefined;
+    await this.guests.set(guest, spot ? place(spot) : { x: 0, y: 0 }, big && place(big), approach);
+  }
+
+  private async begin(act: Act) {
+    if (this.busy || !this.prop) return;
+    this.busy = true;
+    try {
+      const { prepare } = await import('../landmarkGuests/hand');
+      if (this.stopped) return;
+      this.pictures = prepare(this.site, act);
+      if (VIEW3D_ON && act.view) warmPlace(act.view.scene);
+      if (await this.host.meet(act) && !this.stopped && this.prop?.event === -act.seq) {
+        this.ready = true;
+        if (!at(this.host.here(), this.prop.stand)) {
+          this.walking?.abort();
+          const walk = this.walking = new AbortController();
+          const stop = () => {
+            walk.abort();
+            this.host.stopWalk();
+          };
+          const options = { capture: true, signal: walk.signal };
+          window.addEventListener('pointerdown', stop, options);
+          window.addEventListener('keydown', stop, options);
+          this.host.walk(this.prop.stand);
+        }
+      }
+    } finally { this.busy = false; }
+  }
+
+  private async conclude(act: Act, background: string) {
+    if (this.stopped || this.busy) return;
+    this.busy = true;
+    try {
+      if (!await this.host.meet(act, background) || this.stopped) return;
+      this.modal?.close();
+      this.ready = false;
+      this.prop = undefined;
+      this.pictures = undefined;
+      const next = landmarkVisit(this.site);
+      await this.guests?.brighten();
+      const visit = await next;
+      if (this.stopped || !this.visit) return;
+      if (!visit) return void this.refresh();
+      this.visit.door = visit.door;
+      this.visit.guest = visit.guest;
+      this.visit.look = visit.look;
+      await this.greet(this.visit);
+    } finally { this.busy = false; }
+  }
+
+  private async useProp(act: Act, v: Visit) {
+    if (this.busy || !this.ready || this.stopped) return;
+    if (act.hand.do !== 'device') {
+      const { handle, prepare } = await import('../landmarkGuests/hand');
+      if (!this.stopped && !anyModalOpen()) this.modal = handle(act.hand, this.pictures ?? prepare(this.site, act)!, url => this.conclude(act, url));
+      return;
+    }
+    const { finale } = await import('../landmarkGuests/finale');
+    if (this.stopped || anyModalOpen()) return;
+    let saved: Promise<Visit | null> | undefined;
+    this.modal = showStage(this.site, 4, { ...v, seen: v.seen.filter(n => n !== 4) }, this.host.storage, () => {
+      saved ??= landmarkVisit(this.site, 4);
+    }, async () => {
+      if (!saved || this.stopped) return;
+      const result = await saved;
+      if (this.stopped || !result || anyModalOpen()) return;
+      v.seen = result.seen;
+      this.relayout();
+      void landmarkBook.load();
+      this.modal = finale(act, this.site, on => this.host.scene.cameras.main.setVisible(!on), () => void this.conclude(act, ''));
+    });
   }
 
   /** 만남이 끝났다: 서버에서 다시 받아 그 자리에 있는 사람으로 둔다 */
@@ -620,6 +711,7 @@ export class EventRoom {
       this.shade.destroy();
     }
     this.modal?.close();
+    this.walking?.abort();
     this.guests?.leave();
     this.tale?.close();
     this.clearVeil();
@@ -636,7 +728,10 @@ export class EventRoom {
 
   /** 지금 할 수 있는 일과 살펴볼 자리. 둘이서 하는 일은 동료가 함께 있을 때만이다 */
   private get live() {
-    return this.actions.filter(a => a.wait || a.event !== 12 || !!this.host.mate());
+    const list = this.actions.filter(a => a.wait || a.event !== 12 || !!this.host.mate());
+    if (!this.prop) return list;
+    const prop = this.prop;
+    return [prop, ...list.filter(a => !at(a, prop))];
   }
 
   /** 그 자리에서 살펴보면 나올 귀띔. 이미 보았으면 원래 하는 일이 먼저다 */
@@ -657,8 +752,8 @@ export class EventRoom {
   presses(): Press[] {
     const seen = this.visit?.seen;
     if (!seen) return [];
-    const guest = this.guests?.press();
-    return [...this.live.map(a => ({ id: this.pressId(a), x: a.x, y: a.y, lift: this.topOf(a),
+    const guest = this.ready ? undefined : this.guests?.press();
+    return [...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), x: a.x, y: a.y, lift: this.topOf(a),
       // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다
       seen: a.wait ? undefined : seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })),
       ...(guest ? [{ ...guest, id: `${this.map}:guest`, press: () => void this.tap(guest,NaN,NaN) }] : [])];
@@ -708,6 +803,7 @@ export class EventRoom {
         warmPlace(place);
       }
     }
+    if (a === this.prop && a) return this.ready ? a.verb : this.guests?.hint() ?? LOOK;
     const met = this.guests?.hint();
     if (met) return met;
     if (a && this.peek(a)) return LOOK;
@@ -722,8 +818,8 @@ export class EventRoom {
   }
 
   key() {
-    if (this.guests?.key()) return true;
     const a = this.beside();
+    if (!(this.ready && a === this.prop) && this.guests?.key()) return true;
     if (a) this.open(a);
     return !!a;
   }
@@ -753,6 +849,7 @@ export class EventRoom {
   }
 
   arrived(tile: Tile) {
+    this.walking?.abort();
     const goal = this.goal;
     this.goal = undefined;
     if (goal && at(goal.stand,tile)) this.open(goal);
@@ -767,6 +864,11 @@ export class EventRoom {
     this.settle();
     if (this.activity) this.clearBurst();
     this.host.face(a);
+    if (a === this.prop && v.guest?.state === 'act') {
+      if (this.ready) void this.useProp(v.guest, v);
+      else this.host.tell(v.guest.hint);
+      return;
+    }
     const hint = this.peek(a);
     if (hint) {
       if (a.wait) markPressed(this.pressId(a));

@@ -1,0 +1,19 @@
+.lm-stage.act-closeup .lm-view,
+.lm-stage.act-closeup .lm-field,
+#hud:has(.act-closeup) .vn-bg { image-rendering:auto }
+.lm-stage .act-gleam {
+  position:absolute;
+  left:0;
+  top:0;
+  pointer-events:none;
+}
+.act-gleam::before {
+  content:'';
+  position:absolute;
+  width:clamp(70px,16vh,180px);
+  aspect-ratio:1;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,#fffdcf 0%,#ffdc795e 58%,transparent);
+  animation:act-light 1.1s ease-in-out infinite alternate;
+}
+@keyframes act-light { from { opacity:.25 } to { opacity:.93 } }

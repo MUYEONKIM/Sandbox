@@ -128,6 +128,7 @@ export function build(kit: Kit) {
       rest = place.touched ? 0 : rest + dt;
       quiet += dt;
       if (quiet > 1.7 && song.length > 2 && !place.holding) {
+        kit.acted?.();
         let at = 0;
         song.forEach((s, k) => { if (k) at += Math.min(.7, Math.max(.14, s.t - song[k - 1].t)); reply.push({ i: s.i, wait: at }); });
         song.length = 0;

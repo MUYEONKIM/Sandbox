@@ -156,6 +156,7 @@ export function build(kit: Kit) {
     swayV -= force * .55;
     shake = force;
     strikes++;
+    kit.acted?.();
     asleep = 0;
     // 낮은 종: 어긋난 두 음이 서로 밀며 길게 운다
     for (const [k, g, long] of [[1, .2, 7], [1.012, .15, 7], [2.02, .1, 5], [2.74, .06, 3.4], [4.1, .035, 2.2], [5.6, .02, 1.2]]) place.note(98 * k, { long: long * (.5 + force * .5), gain: g * (.35 + force * .65), rise: .006 });

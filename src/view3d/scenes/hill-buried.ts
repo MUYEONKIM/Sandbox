@@ -102,6 +102,7 @@ export function build(kit: Kit) {
     d.age = 0;
     (d.m.uniforms.at.value as V).set(at.x, level + .7, at.z);
     count++;
+    kit.acted?.();
     // 우물 벽에 되울리는 물소리
     for (let i = 0; i < 4; i++) { const g = .13 * .42 ** i; place.note(240 - i * 10, { to: 90, long: .22, gain: g, delay: i * .19 }); place.note(760, { to: 1500, long: .1, gain: g * .45, delay: .06 + i * .19 }); }
     place.note([262, 330, 392, 494, 523, 659][count % 6], { long: 2.6, gain: .035, wave: 'triangle', delay: .25, rise: .2 });

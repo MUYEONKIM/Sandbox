@@ -391,7 +391,7 @@ import { CableLines } from './cableLine';
 import type { EventRoom } from './landmarkEvents/room';
 import type { GuestLooks } from './landmarkGuests/looks';
 import type { GuestSigns } from './landmarkGuests/signs';
-import { landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
+import { guestAct, landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
 import { BarnGap } from './barnGap';
 import { Sights } from './sights';
 import { Plays } from './plays';
@@ -1478,6 +1478,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.mapId !== id || this.eventRoom) return;
     this.eventRoom = new EventRoom({
       scene: this,
+      stopWalk: () => this.clearRoute(),
       here: () => this.me.tile,
       walk: tile => { this.workGoal = null; this.walkTo(tile); },
       face: tile => this.me.face(Math.sign(tile.x - this.me.tile.x), Math.sign(tile.y - this.me.tile.y)),
@@ -1494,21 +1495,49 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       art: tile => this.eventArt.get(tile.x + ',' + tile.y) ?? [],
       walkable: tile => this.world.isWalkable(tile.x, tile.y),
       door: tile => this.world.portals.some(p => Math.abs(p.x - tile.x) <= 2 && Math.abs(p.y - tile.y) <= 2),
-      meet: guest => void this.meetGuest(guest),
+      meet: (guest, background) => this.meetGuest(guest, background),
     }, site);
     await this.eventRoom.enter(id, spots, script, cues);
   }
 
   /** 랜드마크의 손님에게 말 걸기: 아직 못 만났으면 만남의 이야기, 만난 뒤에는 보통 대화 */
-  private async meetGuest(guest: Guest) {
+  private async meetGuest(guest: Guest, background?: string) {
     const root = document.getElementById('hud');
-    if (!root || this.npcTalk || this.meetingGuest || anyModalOpen()) return;
+    if (!root || this.npcTalk || this.meetingGuest || (!background && anyModalOpen())) return;
     const world = this.world;
     this.meetingGuest = true;
     this.stopWork();
     this.clearRoute();
     this.keys.releaseDirections();
     try {
+      if (guest.state === 'act') {
+        const after = background !== undefined;
+        const { closeOnBack } = await import('../view3d/look');
+        if (world !== this.world) return;
+        const picks = await new Promise<Record<string, string> | null>(resolve => {
+          const modal = openHeartReplay(root, {
+            npc: guest.id, seq: 0, title: '', slot: 'any', backdrop: null, script: after ? guest.after : guest.before,
+            flags: {}, memory: {}, cast: { [guest.id]: '???' }, again: false, ending: false, join: guest.join,
+          }, {
+            still: background ? undefined : () => this.talkStill(), backdrop: background || undefined,
+            me: this.session.profile.nickname, slot: heartBook.slotNow(), portraitOf: storyPortrait, fond: () => true,
+            cover: on => this.cameras.main.setVisible(!on),
+            closed: result => { unhook(); resolve(result); },
+          });
+          const unhook = closeOnBack(() => modal.close());
+          const figure = modal.box.querySelector<HTMLElement>('.vn-char');
+          if (figure) figure.style.opacity = String(guest.clear / 100);
+        });
+        if (!picks || world !== this.world) return;
+        const ok = await guestAct(guest, after, picks);
+        if (!ok) {
+          this.tellMe('저장하지 못했습니다.');
+          void this.eventRoom?.refresh();
+        } else if (after && guest.seq === 5) {
+          await Promise.all([heartBook.load(true), loadNpcContent([guest.id])]);
+        }
+        return ok;
+      }
       if (guest.state === 'home') {
         await Promise.all([this.affinity.load().catch(() => undefined), loadNpcContent([guest.id]), heartBook.load()]);
         if (this.world !== world || this.npcTalk || anyModalOpen()) return;
@@ -11218,11 +11247,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 안에 아직 안 본 것이 남은 명소 건물의 바깥문 */
   private landmarkPresses(): Press[] {
-    if (isLandmarkRoom(this.mapId) || !landmarkBook.loaded) return [];
+    const next = this.eventRoom?.nextRoom;
+    if (next) {
+      const stair = this.world.portals.find(p => !p.door && p.to === next);
+      if (stair) return [{ id: 'door:' + next, x: stair.x, y: stair.y, lift: 48, seen: false, press: () => this.walkTo(stair) }];
+    } else if (isLandmarkRoom(this.mapId) || !landmarkBook.loaded) return [];
     return this.walkDoors.flatMap((door) => {
       const { portals } = door;
       const site = portals.length ? this.landmarkSites?.[portals[0].to]?.site : undefined;
-      if (!site || (landmarkBook.pages.find((page) => page.id === site)?.seen.length ?? 0) >= LANDMARK_EVENTS) return [];
+      if (next ? portals[0]?.to !== next : !site || (landmarkBook.pages.find((page) => page.id === site)?.seen.length ?? 0) >= LANDMARK_EVENTS) return [];
       const x = (portals[0].x + portals[portals.length - 1].x) / 2;
       const y = (portals[0].y + portals[portals.length - 1].y) / 2;
       const top = Math.min(...door.images.map((image) => image.getTopLeft().y));

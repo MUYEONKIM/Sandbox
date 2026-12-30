@@ -1,0 +1,311 @@
+import './hand.css';
+import { assetUrl } from '../../assetUrl';
+import type { Act, Hand, Point } from '../../net/landmarkEvents';
+import { sound } from '../../sound/engine';
+import { Modal } from '../../ui/modal';
+import { element } from '../../ui/dom';
+import { closeOnBack } from '../../view3d/look';
+import { sceneArt } from '../sceneArt';
+
+const url = (name: string) => assetUrl('sprites/guest-acts/' + name + '.webp');
+const exists = (name: string) => sceneArt.has('guest-acts/' + name);
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+const center: Point = [.5, .5];
+const defaults: Partial<Record<Hand['do'], Point[]>> = {
+  order: [[.29,.5],[.43,.5],[.57,.5],[.71,.5]],
+  pull: [[.45,.42],[.55,.72]],
+  page: [[.63,.62],[.37,.62]],
+  pour: [[.39,.43],[.55,.55]],
+  place: [[.4,.66],[.59,.42]],
+};
+
+function images(site: string, hand: Hand) {
+  const { art } = hand;
+  const load = (name: string, fallback: string) => {
+    const image = new Image();
+    image.src = art && exists(name) ? url(name) : import.meta.env.BASE_URL + 'landmark-events/' + site + fallback + '.webp';
+    return image;
+  };
+  const parts: HTMLImageElement[] = [];
+  for (let i = 1; art && exists(art + 'p' + i); i++) parts.push(load(art + 'p' + i, ''));
+  return { front: load(art ?? '', '-lock'), back: load(art + 'b', ''), parts };
+}
+
+export function prepare(site: string, act: Act) {
+  if (act.seq === 5) return;
+  const pictures = images(site, act.hand);
+  for (const image of [pictures.front, pictures.back, ...pictures.parts]) void image.decode().catch(() => {});
+  // 다음 그림만 낮은 우선순위로 받는다. 다음 막의 글이나 자리는 요청하지 않는다.
+  if (act.id && act.seq < 4) {
+    for (const suffix of ['', 'b']) {
+      const name = act.id + '-' + (act.seq + 1) + suffix;
+      if (!exists(name)) continue;
+      const image = new Image();
+      image.fetchPriority = 'low';
+      image.src = url(name);
+    }
+  }
+  return pictures;
+}
+
+/** 그림 기준 좌표. 좁은 화면은 지금 잡을 부분을 따라 잘라 내고, 손을 댄 동안은 고정한다. */
+export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (url: string) => Promise<void>) {
+  const modal = new Modal(document.getElementById('hud')!, 'lm-stage', '', 'paper');
+  const { box } = modal;
+  box.classList.add('act-closeup');
+  const { front, back, parts } = pictures;
+  const view = element('lm-view', box);
+  const canvas = element('lm-field', box, 'canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d')!;
+  const gleam = element('act-gleam', box);
+  const goal = element('act-gleam', box);
+  goal.hidden = true;
+  const close = element('lm-close', box, 'button');
+  close.textContent = '×';
+  close.setAttribute('aria-label', '닫기');
+  close.onclick = () => modal.close();
+  let unhook: (() => void) | undefined = closeOnBack(() => modal.close());
+  const kind = hand.do;
+  const at = hand.at?.length ? hand.at : defaults[kind] ?? [center];
+  const rub = kind === 'rub', order = kind === 'order', place = kind === 'place';
+  let step = 0, progress = 0, lastSound = 0, pointer = -1, angle = 0, clock = 0, solved = false;
+  let last: Point = center, moving: Point | undefined;
+  let changed = true;
+  let letter: HTMLCanvasElement | undefined;
+  let written: string | undefined;
+  if (hand.text?.length) {
+    const lines = hand.text;
+    void back.decode().then(() => {
+      if (!modal.isOpen) return;
+      letter = document.createElement('canvas');
+      letter.width = back.naturalWidth;
+      letter.height = back.naturalHeight;
+      const pen = letter.getContext('2d')!;
+      pen.drawImage(back,0,0);
+      pen.scale(letter.width/1280,letter.height/800);
+      pen.fillStyle = '#492510';
+      const size = Math.min(32, Math.floor(355 / Math.max(...lines.map(l => l.length))));
+      pen.font = size + 'px ' + getComputedStyle(box).fontFamily;
+      pen.textAlign = 'center';
+      lines.forEach((line,i) => {
+        const column = 640 + ((lines.length - 1)/2 - i) * size * 1.9;
+        [...line].forEach((char,j) => pen.fillText(char,column,255 + j * size));
+      });
+      letter.toBlob(blob => {
+        if (blob && modal.isOpen) written = URL.createObjectURL(blob);
+      });
+      changed = true;
+    }).catch(() => {});
+  }
+  let width = 0, height = 0, x = 0, y = 0;
+  const trails = new Set<number>();
+  const target = () => at[Math.min(step, at.length - 1)];
+  const end = () => at[Math.min(step + 1, at.length - 1)];
+  const handlePoint = (): Point => {
+    if (moving) return moving;
+    const [u,v] = target(), [a,b] = end();
+    const t = order || rub || place ? 0 : progress;
+    return [u + (a-u)*t, v + (b-v)*t];
+  };
+  let wide = 0, tall = 0;
+  const layout = () => {
+    const w = wide = box.clientWidth, h = tall = box.clientHeight;
+    const scale = Math.max(w / 1280, h / 800);
+    width = 1280 * scale;
+    height = 800 * scale;
+    let [u,v] = handlePoint();
+    if (place) {
+      u = (u+end()[0])/2;
+      v = (v+end()[1])/2;
+    }
+    changed = true;
+    x = Math.round(Math.max(w-width, Math.min(0, w/2 - width*u)));
+    y = Math.round(Math.max(h-height, Math.min(0, h/2 - height*v)));
+    // 뒤 그림도 앞 그림만큼 또렷하게: 화면의 점 하나하나에 그린다(두 배까지).
+    const dense = Math.min(2, Math.max(1, devicePixelRatio || 1));
+    const cw = Math.round(w * dense), ch = Math.round(h * dense);
+    if (canvas.width !== cw) canvas.width = cw;
+    if (canvas.height !== ch) canvas.height = ch;
+    ctx.setTransform(dense,0,0,dense,0,0);
+    view.style.backgroundSize = width+'px '+height+'px';
+    view.style.backgroundPosition = x+'px '+y+'px';
+  };
+  const draw = () => {
+    if (solved || !changed) return;
+    changed = false;
+    const [u,v] = handlePoint();
+    const px = x+u*width, py = y+v*height;
+    ctx.clearRect(0,0,wide,tall);
+    ctx.save();
+    if (back.naturalWidth) {
+      if (rub) {
+        ctx.beginPath();
+        for (const k of trails) {
+          const a = x+(k%32+.5)*width/32, b = y+(Math.floor(k/32)+.5)*height/20;
+          ctx.moveTo(a+width*.05,b);
+          ctx.arc(a,b,width*.05,0,Math.PI*2);
+        }
+        ctx.clip();
+      } else if (kind === 'page' || kind === 'pull') {
+        ctx.beginPath();
+        const [a,b] = end();
+        if (Math.abs(a-at[0][0]) > Math.abs(b-at[0][1])) ctx.rect(a < at[0][0] ? x+width*(1-progress) : x,y,width*progress,height);
+        else ctx.rect(x,b < at[0][1] ? y+height*(1-progress) : y,width,height*progress);
+        ctx.clip();
+      } else if (order) {
+        // 먼저 누른 자리만 뒤 그림으로 열어 둔다.
+        ctx.beginPath();
+        for (let i = 0; i < step; i++) {
+          const [a,b] = at[i];
+          const cx = x+a*width, cy = y+b*height;
+          ctx.moveTo(cx+width*.061,cy);
+          ctx.ellipse(cx,cy,width*.061,height*.205,0,0,Math.PI*2);
+        }
+        ctx.clip();
+      } else ctx.globalAlpha = progress;
+      ctx.drawImage(letter ?? back,x,y,width,height);
+    }
+    ctx.restore();
+    const part = parts[place ? step/2 : 0];
+    if (part?.naturalWidth) {
+      ctx.save();
+      ctx.translate(px,py);
+      ctx.rotate(kind === 'turn' ? progress*Math.PI*2 : kind === 'pour' ? progress*1.1 : 0);
+      const w = part.naturalWidth*width/(front.naturalWidth || 1280), h = part.naturalHeight*height/(front.naturalHeight || 800);
+      ctx.drawImage(part,-w/2,-h/2,w,h);
+      ctx.restore();
+    }
+    if (place && moving && !part && front.naturalWidth) {
+      // 따로 그린 조각이 없으면 앞 그림에서 손에 잡힌 부분을 쓴다.
+      const [a,b] = target();
+      const r = width*.063;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px,py,r,0,Math.PI*2);
+      ctx.clip();
+      ctx.drawImage(front,px-a*width,py-b*height,width,height);
+      ctx.restore();
+    }
+    if (kind === 'pour' && pointer >= 0 && progress > 0) {
+      // 떨어지는 점은 포물선을 따라가며 도착점으로 모인다.
+      const [a,b] = end();
+      ctx.fillStyle = '#ffefbd';
+      const unit = Math.max(2,Math.round(width/480));
+      for (let i=0; i<16; i++) {
+        const t = (i/16 + progress*2)%1;
+        ctx.fillRect(Math.round(px+(a-u)*width*t+Math.sin(i*4)*unit),Math.round(py+(b-v)*height*t*t),unit,unit);
+      }
+    }
+    gleam.style.transform = 'translate(' + px + 'px,' + py + 'px)';
+    goal.hidden = pointer < 0 || end() === target() || order || rub;
+    if (!goal.hidden) {
+      const [a,b] = end();
+      goal.style.transform = 'translate(' + (x+width*a) + 'px,' + (y+height*b) + 'px)';
+    }
+  };
+  const update = (value: number) => {
+    if (solved) return;
+    changed = true;
+    if (value > progress && (order || performance.now()-lastSound > 185)) {
+      sound.play(order ? (['sk_cup','level_tick','pickup','switch_on'] as const)[(step-1)%4] : 'paper');
+      lastSound = performance.now();
+    }
+    progress = clamp(value);
+    if (progress < 1) return;
+    solved = true;
+    sound.play('secret');
+    const picture = written ?? back.src;
+    view.style.backgroundImage = 'url(' + picture + ')';
+    gleam.hidden = goal.hidden = true;
+    canvas.hidden = close.hidden = true;
+    window.setTimeout(() => {
+      if (!modal.isOpen) return;
+      unhook?.();
+      unhook = undefined;
+      void after(picture).finally(() => modal.close());
+    }, hand.text?.length ? 2500 : 720);
+  };
+  const point = (e: PointerEvent): Point => {
+    const r = canvas.getBoundingClientRect();
+    return [((e.clientX-r.left)*wide/r.width-x)/width,((e.clientY-r.top)*tall/r.height-y)/height];
+  };
+  const distance = (a: Point,b: Point) => Math.hypot((a[0]-b[0])*width,(a[1]-b[1])*height);
+  const radius = () => Math.max(41,height*.085);
+  const release = () => {
+    pointer = -1;
+    moving = undefined;
+    if (!solved) layout();
+  };
+  canvas.onpointerdown = e => {
+    if (solved || pointer >= 0) return;
+    last = point(e);
+    const [u,v] = target();
+    if (distance(last,handlePoint()) > radius() * (rub || kind === 'turn' ? 2.8 : 1.4)) return;
+    if (order) {
+      step++;
+      update(step/at.length);
+      if (!solved) layout();
+      return;
+    }
+    changed = true;
+    pointer = e.pointerId;
+    canvas.setPointerCapture(pointer);
+    clock = performance.now();
+    angle = Math.atan2(last[1]-v,(last[0]-u)*1.6);
+    sound.play('switch_on');
+  };
+  canvas.onpointermove = e => {
+    if (solved || e.pointerId !== pointer) return;
+    const p = point(e), [u,v] = target(), [a,b] = end();
+    if (kind === 'hold' && distance(p,target()) > radius()*1.8) return release();
+    if (rub) {
+      if (distance(p,target()) <= height*.31) {
+        const cell = Math.floor(p[0]*32)+32*Math.floor(p[1]*20);
+        if (!trails.has(cell)) {
+          trails.add(cell);
+          update(trails.size/30);
+        }
+      }
+    } else if (kind === 'turn') {
+      const next = Math.atan2(p[1]-v,(p[0]-u)*1.6);
+      const delta = Math.abs(Math.atan2(Math.sin(next-angle),Math.cos(next-angle)));
+      if (delta < 1.5) update(progress+delta/(Math.PI*3));
+      angle = next;
+    } else if (place) {
+      changed = true;
+      moving = p;
+      if (distance(p,end()) < radius()) {
+        step += 2;
+        update(step/at.length);
+        release();
+      }
+    } else if (kind !== 'hold') {
+      const dx = (a-u)*1.6, dy = b-v;
+      const value = progress + ((p[0]-last[0])*1.6*dx+(p[1]-last[1])*dy)/(dx*dx+dy*dy || 1);
+      update(value > .94 ? 1 : value);
+    }
+    last = p;
+  };
+  canvas.onlostpointercapture = e => {
+    if (e.pointerId === pointer) release();
+  };
+  void back.decode().then(() => { changed = true; }).catch(() => {});
+  view.style.backgroundImage = 'url(' + front.src + ')';
+  layout();
+  draw();
+  const timer = window.setInterval(() => {
+    if (solved) return;
+    const now = performance.now();
+    if (pointer >= 0 && kind === 'hold') update(progress+(now-clock)/4800);
+    clock = now;
+    draw();
+  }, 50);
+  window.addEventListener('resize',layout);
+  modal.whenClosed(() => {
+    unhook?.();
+    if (written) URL.revokeObjectURL(written);
+    clearInterval(timer);
+    window.removeEventListener('resize',layout);
+  });
+  return modal;
+}
