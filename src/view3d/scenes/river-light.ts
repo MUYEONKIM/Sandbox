@@ -11,6 +11,20 @@ export function weather() {
   return SNOW && snowOn() ? 'snow' : '';
 }
 
+/** 둥글고 가장자리가 부드러운 눈송이 */
+export function flake() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(0.45, '#ffffffe0');
+  g.addColorStop(1, '#fff0');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return new CanvasTexture(canvas);
+}
+
 /** 모든 광원을 한 번에 그린다. 가까운 불부터 배열하면 개수만 바꿔 차례로 켤 수 있다. */
 export function lights(kit: Kit, xyz: number[], size: number) {
   const canvas = document.createElement('canvas');
@@ -44,7 +58,10 @@ export function flurries(kit: Kit) {
   );
   const geo = new BufferGeometry();
   geo.setAttribute('position', p);
-  const snow = new Points(geo, new PointsMaterial({ color: 0xf4faff, size: 0.045, transparent: true, opacity: 0.78, depthWrite: false }));
+  const map = flake();
+  const material = new PointsMaterial({ map, color: 0xf4faff, size: 0.075, transparent: true, opacity: 0.9, depthWrite: false });
+  material.addEventListener('dispose', () => map.dispose());
+  const snow = new Points(geo, material);
   snow.frustumCulled = false;
   snow.position.y = kit.id === 'river-scope' ? 10 : 0;
   kit.scene.add(snow);

@@ -5,7 +5,7 @@ import { around, clamp, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
 
 export const view = 'seat', leave = '그만 보기';
-const art = pictures('hill', [...['far', 'bell', 'gate', 'bamboo', 'crane'].map(n => 'pagoda-' + n), 'coral-bench', 'wind-beam', 'cliff-rope', 'ice-lantern', 'cape-brass']);
+const art = pictures('hill', [...['far', 'bell', 'gate', 'bamboo', 'crane'].map(n => 'pagoda-' + n), 'pagoda-floor', 'wind-beam', 'cliff-rope', 'ice-lantern', 'cape-brass']);
 export const load = art.load;
 
 const beam = 3.42, back = -1.75, bellX = -.92, rest = .34, knock = -.06;
@@ -54,7 +54,8 @@ export function build(kit: Kit) {
 
   // 종루: 이끼 낀 마루, 기둥, 들보와 서까래
   const hall = new Solid();
-  for (let i = 0; i < 13; i++) hall.box('coral-bench', 0, -.06, 1.7 - i * .42, 6.6, .12, .4, { scale: .62, tint: 1.55 - (i % 3) * .1, bevel: .02 });
+  hall.quad('pagoda-floor', [new V(-3.3, 0, 1.9), new V(3.3, 0, 1.9), new V(3.3, 0, -3.54), new V(-3.3, 0, -3.54)], [0, 0, 6.6 / 2.4, 5.44 / 2.4], 1.12);
+  hall.box('wind-beam', 0, -.07, -3.52, 6.7, .14, .1, { scale: .7, turn: true });
   for (const s of [-1, 1]) {
     for (const z of [-3, .6]) hall.box('wind-beam', s * 2.75, 1.75, z, .3, 3.9, .3, { scale: .7, tint: .92, bevel: .05 });
     hall.box('wind-beam', s * 2.75, .82, -1.2, .1, .1, 3.4, { scale: .8, turn: true, tint: 1.1 });
@@ -64,7 +65,7 @@ export function build(kit: Kit) {
   }
   for (const z of [-3, back, .6]) hall.box('wind-beam', 0, z === back ? beam + .1 : 3.72, z, 6.4, z === back ? .3 : .26, z === back ? .34 : .26, { scale: .7, turn: true, tint: z === back ? 1.1 : .85, bevel: .05 });
   for (let i = 0; i < 9; i++) hall.beam('wind-beam', new V(-3.6 + i * .9, 3.8, -4.1), new V(-3.6 + i * .9, 4.7, 1.8), .12, .16, { tint: .8, scale: .8 });
-  hall.quad('coral-bench', [new V(-4, 3.92, -4.1), new V(4, 3.92, -4.1), new V(4, 4.86, 1.8), new V(-4, 4.86, 1.8)], [0, 0, 5, 3.4], .85);
+  hall.quad('pagoda-floor', [new V(-4, 3.92, -4.1), new V(4, 3.92, -4.1), new V(4, 4.86, 1.8), new V(-4, 4.86, 1.8)], [0, 0, 3.6, 2.6], .62);
   hall.box('wind-beam', 0, 3.86, -4.16, 8, .16, .12, { scale: .7, turn: true, tint: 1.15 });
   hall.tube('cliff-rope', [new V(2.12, beam, back), new V(2.12, 2.9, back)], .018, { sides: 5, scale: 1.4 });
   hall.lathe('cape-brass', [[.02, beam - .02], [.13, beam - .06], [.13, beam - .16], [.02, beam - .2]], { seg: 10 });

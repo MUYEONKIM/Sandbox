@@ -159,6 +159,8 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
         if (!renderer) {
           if (!canvas.getContext('webgl2', { alpha: false, antialias: true })) return fail();
           renderer = new WebGLRenderer({ canvas });
+          // 가까운 것부터 그려 가린 자리를 다시 셈하지 않는다
+          renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
           world = module.build(kit);
           if (import.meta.env.DEV) Object.assign(layer, { renderer, kit });
         }
