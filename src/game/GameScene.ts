@@ -2974,7 +2974,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           .setFrame(face.frame)
           .setPosition(l.x + Math.sign(b.x - a.x) * slide, Math.min(a.y, b.y) + (slide * Math.sign(b.y - a.y)) / 2 - DOOR_MARK.lift - (spec ? this.world.groundLift(p.landing.x, p.landing.y) : 0))
           .setVisible(seen || isLandmarkRoom(p.to))
-          .setDepth(depthOf(p.landing.x, p.landing.y) - 1);
+          // 앞뒤도 비낀 만큼 옮긴다. 문 칸에 두면 비낀 쪽의 제 벽이 문을 가린 것이 되어 건물이 통째로 비친다(keepViewClear).
+          .setDepth(Math.max(depthOf(p.landing.x, p.landing.y), depthOf(p.landing.x + (n.dx ? 0 : slide / 16), p.landing.y + (n.dx ? slide / 16 : 0))) - 1);
         // 높은 건물은 지붕이 화면 밖으로 나가므로 문 위에 이름을 단다.
         if (sign && isLandmarkRoom(p.to)) {
           sign.x = mark.x + DOOR_MARK.w / 2;
