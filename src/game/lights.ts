@@ -501,7 +501,7 @@ export class Lights {
     if (this.blocks.delete(`${x},${y},${z}`)) this.queueChoose();
   }
 
-  /** 블록 덩어리가 화면 범위를 다시 볼 때(카메라가 32px 넘게 움직였거나 화면 크기가 바뀜) 부른다. */
+  /** 블록 덩어리가 화면 범위를 다시 볼 때(카메라가 16px 넘게 움직였거나 화면 크기가 바뀜) 부른다. */
   setView(view: Phaser.Geom.Rectangle) {
     this.view.setTo(view.x, view.y, view.width, view.height);
     this.hasView = true;
