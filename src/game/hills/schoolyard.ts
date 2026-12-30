@@ -966,7 +966,7 @@ export const SCHOOLYARD: HillMap = {
     { sprite: 'city/sg-library', x: 66, y: 30, w: 11, d: 5, name: '도서관', door: { to: 'school_lib', face: 'y', at: 5 } },
     { sprite: 'city/sc-gym', x: 78, y: 43, w: 8, d: 7, name: '강당', door: { to: 'school_gym', face: 'y', at: 4, nudge: -14 } },
     { sprite: 'city/sg-canteen', x: 64, y: 42, w: 6, d: 4, name: '급식실', door: { to: 'school_canteen', face: 'y', at: 2, nudge: -14 } },
-    { sprite: 'city/sg-kiosk', x: 74, y: 53, w: 4, d: 3, name: '매점' },
+    { sprite: 'city/sg-kiosk', x: 71, y: 53, w: 4, d: 3, name: '매점' },
     { sprite: 'city/sg-pool', x: 74, y: 65, w: 8, d: 7, name: '수영장', door: { to: 'school_pool', face: 'y', at: 4, nudge: -14 } },
   ],
   trees: [
