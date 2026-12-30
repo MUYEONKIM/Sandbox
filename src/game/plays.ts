@@ -3,6 +3,7 @@ import { experience } from './experience';
 import { VIEW3D_ON } from '../view3d/on';
 import { loadSoon } from '../view3d/look';
 import { openGramophone, stopGramophone } from './gramophone';
+import { STORE_SPOTS } from './storeLife';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SPOTS } from './rooms/arts';
 import type { StallId } from '../net/stalls';
@@ -100,6 +101,7 @@ function hauntedObject(name: string, x: number, y: number, w: number, d: number,
 }
 
 export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
+  ...STORE_SPOTS,
   down_arcade: [{ id: 'down-arcade', kind: 'beat', name: '박자 놀이', cells: [[15, 17]], stand: [16, 17] }],
   // 사진기와 서는 칸이 세 칸 떨어져 마주 본다: 배경지 위 서는 칸에서도 열린다.
   down_record: [{ id: 'down-gramophone', kind: 'nook', name: '축음기', hint: '음악 고르기', up: 74, cells: [[25, 23]], stand: [25, 24], run: openGramophone }],

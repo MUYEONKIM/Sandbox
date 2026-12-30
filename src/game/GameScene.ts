@@ -113,14 +113,16 @@ import { CITY_BLANK, CITY_PINNED, FLOOR_TINT, PhaseArt, Skyline, skylineArt, typ
 import { buildingSpec, checkCityBuildings, doorsInto, type BuildingSpec } from './cityBuildings';
 import { bakesAhead, dressFurniture, dressProps, dressSprites, DRESS_VIEW_ROOMS } from './roomDress';
 import { isLandmarkRoom } from './rooms/landmarks';
-import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomProps, roomSprites, VIEW_ROOMS } from './cityRooms';
+import { ROOM_AT, CITY_ROOMS, checkCityRooms, isCityRoom, LIFT, liftStops, roomBackDoors, roomFurniture, roomProps, roomSprites, VIEW_ROOMS, wellProps } from './cityRooms';
 import { setRoomNight, WALL_ART } from '../art/roomLook';
 import { OtherRides, type RideNote } from './otherRides';
 import type { Passenger, RideHost } from './rideView';
 import { VIEW3D_ON } from '../view3d/on';
 import { CityTransit, openPickList, ridesOf } from './cityTransit';
 import { FairRides } from './fairRides';
+import { LOOK_PRESETS } from './lookPresets';
 import { DownTown } from './downTown';
+import { escalatorRide, StoreLife } from './storeLife';
 import { tramDue } from './trams';
 import { openPictures } from '../ui/pictures';
 import { ensureWalkDoorTexture, intoDoor, WalkDoor, WALK_DOOR_HOLD_MS, WALK_DOOR_SIZE, WALK_DOOR_STEP_MS } from './walkDoor';
@@ -1364,7 +1366,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const other = this.otherRides.of(id);
         if (other?.ride.id !== ride.id) continue;
         const gap = Math.abs(n - other.n);
-        if (ride.id === 'fair-carousel' && Math.floor(n / 6) !== Math.floor(other.n / 6)) continue;
+        if (/-carousel$/.test(ride.id) && Math.floor(n / 6) !== Math.floor(other.n / 6)) continue;
         if ((ride.id === 'fair-train' || ride.id === 'fair-coaster') && Math.floor(n / 2) !== Math.floor(other.n / 2)) continue;
         if (gap === 1 || gap === wrap - 1) return other.riders[0];
       }
@@ -1793,6 +1795,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private fair: FairRides | null = null;
   /** 번화가에서 스스로 움직이는 것들(game/downTown.ts) */
   private downtown: DownTown | null = null;
+  private store: StoreLife | null = null;
   /** 분수의 움직이는 물줄기(hillMaps.ts fountains)와 지금 보이는 장 */
   private sprays: Phaser.GameObjects.Image[] = [];
   private sprayFrame = -1;
@@ -3285,6 +3288,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 맵 하나를 화면에 올린다. 블록과 다른 플레이어는 서버에서 받아 채운다. */
   private showMap(id: MapId) {
     this.mapId = id;
+    // 시간대와 바탕색을 정하기 전에 앞 층의 것을 치운다(옥상 바깥 색이 남지 않게).
+    this.store?.leave();
     // 맵마다 곡을 바꾸고(같은 곡이면 그대로 이어 틂, 보스 마당은 1초 겹침).
     window.clearTimeout(this.bossBgmTimer);
     this.syncBgm(isBossYard(id) ? 1 : BGM_FADE);
@@ -3562,6 +3567,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (isCityRoom(id)) {
       if (ridesOf(id).length) this.showFair(ridesOf(id), false);
       if (id === 'down_clock') this.showDowntown(id);
+      if (StoreLife.owns(id)) this.showStore(id);
     }
     if (id === 'kitchen' || id === 'campfire') {
       const steam = (this.cookSteam ??= new CookSteam(this));
@@ -4677,6 +4683,60 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (id === 'citydown') sound.needTown();
     this.downtown.enter(id);
     this.viewRelayout.push(() => this.downtown?.relayout());
+  }
+
+  /** 백화점과 옥상에서 움직이는 것(game/storeLife.ts). 그 방에 처음 들어갈 때 만든다. */
+  private showStore(id: MapId) {
+    const mine = () => {
+      const { id: me, skin } = this.session.profile;
+      return lookCache.known(me)?.look ?? presetLook(presetIndex(presetKey(me, skin)), lookBody());
+    };
+    let own: string | null = null;
+    this.store ??= new StoreLife({
+      scene: this,
+      texture: (name) => this.spriteTexture(name),
+      keep: (image) => this.mapImages.push(image),
+      now: () => this.serverNow(),
+      seen: this.rideHost.seen,
+      guestAtlas: () => guestAtlas(this),
+      night: () => this.dayPhase === 'evening' || this.dayPhase === 'dawn',
+      phase: () => this.dayPhase,
+      above: DEPTH_DAYLIGHT + 0.25,
+      here: () => this.me.tile,
+      face: (dx, dy) => {
+        if (!this.me.moving) this.me.face(dx, dy);
+      },
+      eat: (food) => this.me.eat(food),
+      looks: () => LOOK_PRESETS.length,
+      wear: (preset) => {
+        own ??= this.me.lookKey;
+        if (preset === null) this.me.setLook(own, mine());
+        else {
+          const { bottom, bf, bb } = presetLook(preset, lookBody());
+          this.me.setLook(`try-${preset}-${own}`, { ...mine(), bottom, bf, bb });
+        }
+        if (preset === null) own = null;
+      },
+    });
+    this.store.enter(id);
+    this.viewRelayout.push(() => this.store?.relayout());
+  }
+
+  /** 에스컬레이터의 디딤판을 밟았다: 저절로 실려 가고, 끝에 닿기 조금 전에 다음 층으로 넘어간다. */
+  private rideEscalator(portal: Portal) {
+    const ride = escalatorRide(this.mapId, portal);
+    if (!ride) return false;
+    this.stopWork();
+    this.clearRoute();
+    this.keys.releaseDirections();
+    const from = this.mapId;
+    this.me.face(Math.sign(ride.to.x - portal.x), 0);
+    this.me.glideTo(ride.to, ride.ms, true, false, false, false, ride);
+    sound.play('elevator');
+    this.time.delayedCall(ride.ms * ride.leave, () => {
+      if (this.mapId === from && !this.traveling) this.travel(portal.to as MapId, undefined, undefined, false);
+    });
+    return true;
   }
 
   private tintGlints() {
@@ -6318,6 +6378,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 놀이 기구를 먼저 옮긴다. 탄 사람은 방금 그린 자리에 앉는다.
     this.fair?.update(this.serverNow());
     this.downtown?.update(this.serverNow());
+    if (!this.turnMotion.busy) this.store?.update(this.serverNow());
     if (this.transit.busy) this.transit.update();
     else if (VIEW3D_ON && this.me) this.transit.preload(this.me.tile);
     if (this.otherRides.size) this.otherRides.update();
@@ -6553,6 +6614,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else if (portal.to === 'board') this.board.open();
       else if (portal.to === 'panel') this.elevator.open(this.elevatorFloor, this.mapId === 'villa_lift');
       else if (portal.to === LIFT) this.openLift();
+      else if (this.rideEscalator(portal)) return;
       else if (this.openNpcWindow(portal.to, null)) return;
       else if (isAdventure(portal.to)) void this.goAdventureMap(portal.to);
       else this.travel(portal.to, undefined, portal.arrive, portal.edge === true);
@@ -6582,7 +6644,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
               ? 'gallery'
               : isTower(this.mapId) && this.tilesInReach().some((t) => this.placedPiano(t))
                 ? 'piano'
-                : this.sights.nearScope(this.me.tile) ? 'city-scope' : undefined;
+                : this.sights.nearScope(this.me.tile);
       if (near && !this.artsReady.has(near)) {
         this.artsReady.add(near);
         void import('../view3d').then((api) => api.preloadView3D(near)).catch(() => this.artsReady.delete(near));
@@ -7980,22 +8042,38 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (shopArt.length) void ensureSprites(shopArt);
     // 가게 안 바닥과 벽 그림도 어두워지는 동안 나눠 굽는다(들어가는 프레임에 한 번에 굽지 않게). 덜 구웠으면 전처럼 들어가서 굽는다.
     // 시작마을 주점과 단독주택 안(2026-12-25, rooms/town.ts)도 같은 길이다.
-    if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to)) {
+    if (isShopRoom(to) || bakesAhead(to) || Object.hasOwn(TOWN_ROOMS, to) || isLandmarkRoom(to) || StoreLife.owns(to)) {
       const bake = () => this.floorBaker.want(to, savedTurn(to), mapSize(to), true);
       // 벽에 들어가는 그림은 바닥과 함께 굽기 전에 읽어야 한다.
-      if (roomReady && roomArt.some((name) => WALL_ART.has(name))) void roomReady.then(bake);
+      if (roomReady && roomArt.some((name) => WALL_ART.has(name) || wellProps(to).length > 0)) void roomReady.then(bake);
       else bake();
     }
     const dark = () => {
       if (this.ahead) this.ahead.arrive = arrive;
       else if (to === 'kitchen' && !kitchenRoomSprites().every(hasSprite)) void ensureSprites(kitchenRoomSprites()).then(arrive);
       else if (shopArt.length && !shopArt.every(hasSprite)) void ensureSprites(shopArt).then(arrive);
+      else if (StoreLife.owns(to)) void Promise.resolve(roomReady).then(() => this.storeBaked(to)).then(arrive);
       else if (roomReady) void roomReady.then(arrive);
       else arrive();
     };
     if (veiled) return dark();
     cam.once('camerafadeoutcomplete', dark);
     cam.fadeOut(FADE_MS);
+  }
+
+  /** 백화점의 넓은 층: 어두운 동안 손님 그림과 바닥을 프레임마다 나눠 다 구운 뒤에 들어간다(한 프레임에 하면 130~240ms 멈췄다). */
+  private storeBaked(to: MapId) {
+    guestAtlas(this);
+    const key = interiorKey(to, savedTurn(to));
+    const until = performance.now() + 4000;
+    return new Promise<void>((done) => {
+      const look = () => {
+        if (this.floorBaker.want(to, savedTurn(to), mapSize(to), true) || this.textures.exists(key) || performance.now() > until) return done();
+        this.floorBaker.step(DARK_BUDGET_MS, false);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
   }
 
   /**
@@ -10300,6 +10378,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.workBackdrop.setPhase(phase);
     this.tintGlints();
     this.fair?.phase();
+    this.store?.dusk();
     this.tintFloor();
     for (const key of this.windows) {
       const [x, y, z] = key.split(',').map(Number);

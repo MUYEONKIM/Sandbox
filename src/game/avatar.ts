@@ -236,7 +236,7 @@ export class Avatar {
   private lowerGunAt = Infinity;
   private airborne = false;
   /** 솟는 바람에 실려 가는 중이면 떠난 땅과 내릴 땅의 높이, 더 솟는 높이(px), 돌기 시작한 쪽과 지금까지 돈 번 수 */
-  private glide: { readonly a: number; readonly b: number; readonly arc: number; readonly dir: number; turned: number; readonly flat: boolean; readonly leap: boolean; readonly drift: boolean; readonly slip: boolean } | null = null;
+  private glide: { readonly a: number; readonly b: number; readonly arc: number; readonly dir: number; turned: number; readonly flat: boolean; readonly leap: boolean; readonly drift: boolean; readonly slip: boolean; readonly ride?: { lift(t: number): number; alpha(t: number): number } } | null = null;
   private swingT = 1;
   private knockX = 0;
   private knockY = 0;
@@ -548,7 +548,7 @@ export class Avatar {
   }
 
   /** 솟는 바람에 실려 to까지 떠 간다: 몸이 한 바퀴 돌고, 오를 때는 높이 솟고 내려올 때는 미끄러진다. 땅의 막힌 칸은 보지 않는다. flat이면 돌거나 뜨지 않고 선 채로 실려 간다(오가는 발판). leap이면 돌지 않고 가는 쪽을 보며 높이 뛴다(징검돌). drift면 물속이라 살짝 떠올랐다가 흔들리며 천천히 간다. slip이면 얼음 위라 몸이 뒤로 기운 채 빠르게 나가다가 느려진다(flat과 함께 준다). */
-  glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false, slip = false) {
+  glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false, slip = false, ride?: { lift(t: number): number; alpha(t: number): number }) {
     const from = this.position();
     const a = this.focus.y ? this.anchor.y - this.focus.y : (this.floorLift?.(this.tile.x, this.tile.y) ?? 0);
     const b = this.floorLift?.(to.x, to.y) ?? 0;
@@ -562,7 +562,7 @@ export class Avatar {
     this.ledge = null;
     if (leap || drift) this.face(Math.sign(to.x - Math.round(from.x)), Math.sign(to.y - Math.round(from.y)));
     const { dx, dy } = this.dir;
-    this.glide = { a, b, flat, leap, drift, slip, arc: drift ? DRIFT_ARC : leap ? LEAP_ARC : flat ? 0 : b > a + 4 ? 34 : b < a - 4 ? 10 : 46, dir: Math.max(0, SPIN.findIndex((d) => d.dx === (dy ? 0 : dx) && d.dy === dy)), turned: 0 };
+    this.glide = { a, b, flat, leap, drift, slip, ride, arc: drift ? DRIFT_ARC : leap ? LEAP_ARC : flat ? 0 : b > a + 4 ? 34 : b < a - 4 ? 10 : 46, dir: Math.max(0, SPIN.findIndex((d) => d.dx === (dy ? 0 : dx) && d.dy === dy)), turned: 0 };
   }
 
   /** 발판에 선 채 실려 가는 중인지 */
@@ -587,6 +587,7 @@ export class Avatar {
 
   private endGlide() {
     if (!this.glide) return;
+    if (this.glide.ride) this.image.setAlpha(1);
     this.glide = null;
     this.shadow.setAlpha(1);
   }
@@ -966,7 +967,7 @@ export class Avatar {
     // 바람에 실려 가는 동안: 오를 때는 먼저 솟고, 내려올 때는 늦게 가라앉는다.
     const rise = glide && (glide.b > glide.a ? 1 - (1 - this.t) ** 2 : this.t * this.t);
     const ledge = this.t < 1 && !this.airborne ? this.ledge : null;
-    const ground = glide ? glide.a + (glide.b - glide.a) * rise! : ledge ? hopLift(ledge, this.t) : this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
+    const ground = glide?.ride ? glide.ride.lift(this.t) : glide ? glide.a + (glide.b - glide.a) * rise! : ledge ? hopLift(ledge, this.t) : this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
     const air = glide?.leap ? this.eased : this.t;
     const float = !glide ? 0 : glide.drift ? glide.arc * (air < DRIFT_TOP ? Math.sin((air / DRIFT_TOP) * (Math.PI / 2)) : (1 + Math.cos(((air - DRIFT_TOP) / (1 - DRIFT_TOP)) * Math.PI)) / 2) : glide.arc * 4 * air * (1 - air);
     this.focus.x = pos.x;
@@ -990,7 +991,8 @@ export class Avatar {
       ? GLIDE_DEPTH
       : this.airborne
       ? (Avatar.onHills ? Math.max(depthOf(this.from.x, this.from.y), depthOf(this.tile.x, this.tile.y)) : stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y)) + 1
-      : (ledge ? hopDepth(ledge, ground, depthOf(x, y)) : depthOf(x, y)) + 1;
+      : (ledge ? hopDepth(ledge, ground, depthOf(x, y)) : depthOf(x, y)) + (glide?.ride ? 9 : 1);
+    if (glide?.ride) this.image.setAlpha(glide.ride.alpha(this.t));
     this.showFrame(frame);
     this.image
       .setPosition(drawX, drawY)
@@ -998,7 +1000,8 @@ export class Avatar {
       .setRotation(this.knockX * KNOCK_LEAN * knock + this.poseLean + (glide && !glide.flat && !glide.leap ? Math.sin(this.t * Math.PI * 2) * (glide.drift ? DRIFT_LEAN : 0.14) : 0) + (glide?.slip ? -Math.sign(gridToWorld(this.tile.x, this.tile.y).x - gridToWorld(this.from.x, this.from.y).x) * SLIP_LEAN * Math.min(1, this.t * 7, (1 - this.t) * 4) : 0));
     keepDepth(this.image, depth);
     keepDepth(this.shadow.setPosition(pos.x, pos.y - (ledge ? hopGround(ledge, ground, this.t) : ground)), ledge ? depth - 1 : depthOf(x, y));
-    if (glide?.leap) this.shadow.setAlpha(1 - 0.7 * Math.sin(Math.PI * air));
+    if (glide?.ride) this.shadow.setAlpha(0);
+    else if (glide?.leap) this.shadow.setAlpha(1 - 0.7 * Math.sin(Math.PI * air));
     else if (glide && !glide.flat) this.shadow.setAlpha(this.t < 0.08 || this.t > 0.92 ? 1 : 0);
 
     if (this.eating) this.syncEating(drawX, drawY - 8, depth, this.back, this.flip);
