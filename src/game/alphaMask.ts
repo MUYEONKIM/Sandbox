@@ -69,3 +69,8 @@ export function opaqueAt(frame: Phaser.Textures.Frame, px: number, py: number) {
   if (x < 0 || y < 0 || x >= mask.width || y >= mask.height) return false;
   return mask.alpha[y * mask.width + x] === 1;
 }
+
+/** 지운 텍스처의 알파를 버린다(지우고 다시 만드는 큰 장, mapSheet.ts). */
+export function forgetMasks(texture: string) {
+  for (const key of masks.keys()) if (key.startsWith(texture + '|')) masks.delete(key);
+}

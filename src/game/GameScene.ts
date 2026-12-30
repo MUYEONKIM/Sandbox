@@ -258,6 +258,7 @@ import type { PetAct } from '../net/pets';
 import { BULLET_HEIGHT, Bullets, type BulletTarget } from './bullets';
 import { sameArm, setGoldNight, type HeldArm } from './weaponGlow';
 import { BlockChunks } from './blockChunks';
+import { MapSheet } from './mapSheet';
 import { TurnMotion, type Mover, type TurnThing } from './turnMotion';
 import { CoverFader } from './covers';
 import { KEEP_CLEAR_ALPHA, KeepClear } from './keepClear';
@@ -1188,6 +1189,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private readonly xmasDecor = new XmasDecor(this);
   /** 화면 밖 블록 그림을 덩어리째 숨긴다(src/game/blockChunks.ts). */
   private readonly blockChunks = new BlockChunks();
+  private readonly mapSheet = new MapSheet(this);
   /** 언덕 맵의 뒤를 가리는 절벽 그림(hillLayer.ts). 평평한 맵에서는 비어 있다. */
   private readonly hills = new HillLayer(this, this.blockChunks);
   /** 먹구름 바다 위의 구름, 번개, 비(galeSky.ts). 그 하늘이 있는 맵에서만 움직인다. */
@@ -2334,6 +2336,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 카메라가 이번 프레임의 화면 범위를 정한 직후, 그리기 전에 화면 밖 블록 덩어리를 숨기거나 보인다.
     // 도시 풍경 층도 이때 카메라 가운데에 맞춘다(움직였을 때만 숫자를 바꿈).
     cam.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, (camera: Phaser.Cameras.Scene2D.Camera) => {
+      this.mapSheet.step();
       this.blockChunks.update(camera.worldView);
       this.skyline.update(camera);
       this.campSky.update(camera);
@@ -3713,6 +3716,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (turnFloor) this.enterTurnMap(id);
     // 크리스마스 작업장: 소품·나무·자원 그림 위쪽 가장자리에 눈을 얹은 사본으로 바꿔 낀다(그림마다 한 번, 그리는 수는 그대로).
     if (SNOW_MAPS.has(id)) this.capSnow(id !== DEFAULT_MAP && id !== 'fishing');
+    this.packMap(true);
+  }
+
+  /** 소품의 종류가 아주 많은 놀이공원은 고정된 그림을 텍스처 한 장에 모아 그린다(mapSheet.ts). */
+  private packMap(now = false) {
+    if (this.mapId === 'fairgate') this.mapSheet.pack(this.blockChunks.images(), new Set(this.walkDoors.flatMap((door) => door.images)), now);
   }
 
   /**
@@ -5530,6 +5539,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.glows.removeBlock(x, y, z);
       this.glows.addBlock(placed, x, y, z, image.depth, z === CEIL_Z ? 0 : this.world.supportOf(x, y, z).lift, this.world.groundLift(x, y));
     }
+    this.packMap();
     this.blockChunks.rebound();
     this.drops.relayout();
     this.souvenirs.relayout();
@@ -6281,6 +6291,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.denAir.leave();
     for (const image of this.mapImages) image.destroy();
     this.mapImages = [];
+    this.mapSheet.clear();
     // 도시 풍경 그림은 그 맵에 있을 때만 GPU에 둔다(그림 물체를 지운 뒤에 지움).
     this.phaseArt.leave();
     // 건물 안 나가는 문 그림도 건물 안에 있을 때만 둔다(다음 맵이 건물 안이면 showExitDoor가 다시 올림).

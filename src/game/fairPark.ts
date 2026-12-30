@@ -58,7 +58,7 @@ export class FairPark {
     this.show.destroy();
     // 그림은 맵이 지우고(host.keep), 깃발 줄의 텍스처는 그다음에 지운다.
     const { textures } = this.host.scene;
-    for (const image of this.flags) image.setVisible(false).setTexture(this.host.guestAtlas());
+    for (const image of this.flags) if (image.active) image.setVisible(false).setTexture(this.host.guestAtlas());
     FLAGS.forEach((_, i) => textures.exists(`fair-flags-${i}`) && textures.remove(`fair-flags-${i}`));
   }
 
