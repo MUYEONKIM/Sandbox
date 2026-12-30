@@ -131,6 +131,7 @@ export function pictures(id: string, names: string[]) {
 }
 
 export interface ArtsVisit {
+  lanterns?: { list: readonly import('../../game/riverSide').Lantern[]; mine: string; launch: boolean };
   done?(): void;
   upright?: boolean;
   low?: boolean;
