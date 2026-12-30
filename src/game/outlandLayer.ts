@@ -22,10 +22,10 @@ const LIT_FADE_MS = 2500;
 export const FARM_VIEW_PAD = { x: 160, y: 200 };
 
 /**
- * 네 방향의 바닥을 다 두기에는 무거운 맵인지: 휴대폰의 놀이공원(한 방향 45 MiB)은 지금 방향과 양옆 방향만 둔다.
+ * 네 방향의 바닥을 다 두기에는 무거운 맵인지: 휴대폰의 놀이공원(한 방향 45 MiB)과 강변(39 MiB)은 지금 방향과 양옆 방향만 둔다.
  * 다른 맵은 넷을 합쳐 142 MiB 아래라 모두 두고, 그래서 화면을 연달아 돌려도 기다리지 않는다.
  */
-export const threeSided = (id: string) => TOUCH && id === 'fairgate';
+export const threeSided = (id: string) => TOUCH && (id === 'fairgate' || id === 'cityriver');
 
 /** 맵 바깥의 땅(outland.ts) 그림 한 장을 바닥 밑에 깐다. 방향마다 한 장이고, 맵을 떠나면 그 맵의 것을 모두 내린다(한 번에 지금 맵 하나의 것만 남음). */
 export class OutlandLayer {
@@ -110,7 +110,7 @@ export class OutlandLayer {
   /** 그 방향 그림을 나눠 굽는 일(FloorBaker). 맵에 들어가는 프레임에 네 방향을 줄에 넣으므로 셈은 굽기 시작할 때 한다. */
   *job(id: HillMapId, r: number, snow: boolean): Generator<void, HTMLCanvasElement, void> {
     const data = hillMap(id);
-    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow, data.outland!.still || data.outland!.town ? this.things(id, r) : undefined, id);
+    const canvas = yield* paintOutlandSteps(data, data.outland!, hillView(generateMap(id).hill!, r), this.frame(id), snow, data.outland!.still || data.outland!.town || data.outland!.townSouth ? this.things(id, r) : undefined, id);
     const lit = outlandLit(canvas);
     if (lit.length) this.lit.set(this.key(id, r), lit);
     const town = outlandTownLit(canvas);
@@ -122,7 +122,7 @@ export class OutlandLayer {
   private things(id: HillMapId, r: number): StillThing[] {
     const { hill, size } = generateMap(id);
     const data = hillMap(id);
-    return [...(data.props ?? []), ...(data.outland!.town ? (data.buildings ?? []) : []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 }))].flatMap(({ sprite, x, y, w, d }) => {
+    return [...(data.props ?? []), ...(data.outland!.town || data.outland!.townSouth ? (data.buildings ?? []) : []), ...data.trees.map((t) => ({ ...t, w: 1, d: 1 }))].flatMap(({ sprite, x, y, w, d }) => {
       const { name, flip } = propArt(sprite, w, d, hasSprite, r);
       if (!hasSprite(name) || hill!.isOutside(x, y)) return [];
       const a = turnPoint(x, y, r, size);

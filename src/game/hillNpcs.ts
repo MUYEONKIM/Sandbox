@@ -84,8 +84,10 @@ export const HILL_NPCS: Partial<Record<MapId, readonly NpcSpec[]>> = {
   schoolyard: [spot('runner', 22, 50, '+y', [2, 3, 4, 3], 240, { roam: [[26, 52], [18, 51], [12, 50]] })],
   river_ticket: [room('ticketclerk', 7, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 7, y: 2 } })],
   river_cafe: [room('rivercafe', 11, 1, '+y', [2, 3, 4, 3], 260, { stand: { x: 11, y: 2 } })],
-  riverbridge: [spot('angler', 22, 13, '+x', [2, 3, 4, 3], 320, { roam: [[21, 13], [23, 13]] })],
-  cityriver: [spot('walker', 16, 23, '+y', [2, 3, 4, 3], 260, { roam: [[20, 22], [12, 22], [14, 20], [16, 19]] })],
+  cityriver: [
+    spot('walker', 52, 56, '+y', [2, 3, 4, 3], 260, { roam: [[52, 53], [48, 53], [56, 53]] }),
+    spot('angler', 75, 31, '+x', [2, 3, 4, 3], 320, { roam: [[74, 31], [74, 32]] }),
+  ],
   citydown: [
     spot('shoeshiner', 53, 51, '+y', [2, 3, 4, 3], 220, { pace: [[54, 52], [53, 53]] }),
     spot('florist', 74, 64, '+y', [2, 3, 4, 3], 260, { roam: [[73, 65], [73, 66]] }),

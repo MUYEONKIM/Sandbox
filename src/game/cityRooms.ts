@@ -53,6 +53,10 @@ export interface RoomDef {
   flights?: readonly { area: readonly [number, number, number, number]; up: 'x-' | 'y-' | 'y+' }[];
   /** 엘리베이터 칸: 같은 group을 적은 방들 가운데 골라 간다. floor는 고르는 창에 뜨는 층 이름, stand는 내려서 서는 칸 */
   lift?: { x: number; y: number; group: string; floor: string; stand: readonly [number, number] };
+  /** 에스컬레이터(9 × 2칸, x가 큰 쪽이 아래 끝): 오르는 것과 바닥 아래로 내려가는 것. 밟는 칸은 steps에, 막는 칸은 closed에 적는다(game/storeLife.ts) */
+  escalators?: readonly { kind: 'up' | 'down'; x: number; y: number }[];
+  /** 뚫린 바닥: 막는 칸은 난간 소품과 closed에 따로 적는다. below 방의 바닥과 소품이 그 칸으로 내려다보인다 */
+  well?: { area: readonly [number, number, number, number]; below: string };
   /**
    * 방 안의 타는 곳(2026-12-25): 이 칸 옆에서 F(휴대폰은 누르기)를 하면 map으로 나가 그 맵의 탈것(HillRide.id)을 바로 탄다. name은 칸 위 이름표다.
    * 칸에는 아무것도 놓지 않는다(소품으로 막지 않음).
@@ -91,10 +95,10 @@ export function roomArea({ size: [w, d] }: RoomDef): Area {
 
 /** 방의 겉모습: 겉모습 자료에 그 방의 구역 바닥과 벽 장식을 얹는다. */
 export function roomLook(id: CityRoomId): RoomLook {
-  const { look, zones, walls, closed, windowRow } = CITY_ROOMS[id];
+  const { look, zones, walls, closed, windowRow, well } = CITY_ROOMS[id];
   const style: RoomLook = ROOM_LOOKS[look];
   if (closed && style.formation) return { ...style, zones, decor: walls, margins: closed };
-  return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls, windowRow } : ROOM_LOOKS[look];
+  return zones || walls ? { ...ROOM_LOOKS[look], zones, decor: walls, windowRow, well } : ROOM_LOOKS[look];
 }
 
 // 소품 앞에서 일을 보거나 걸어 다니는 칸은 열어 두되, 플레이어 블록은 놓을 수 없다.
@@ -197,6 +201,15 @@ export function roomFlights(id: CityRoomId): { area: Area; up: 'x-' | 'y-' | 'y+
   return (CITY_ROOMS[id].flights ?? []).map(({ area: [x0, y0, x1, y1], up }) => ({ area: [ROOM_AT + x0, ROOM_AT + y0, ROOM_AT + x1, ROOM_AT + y1], up }));
 }
 
+/** 뚫린 바닥으로 내려다보이는 아래층(그 아래층까지)의 소품: 층이 하나 내려갈 때마다 floor가 1씩 커진다 */
+export function wellProps(id: unknown, floor = 1): { sprite: SpriteName; x: number; y: number; w: number; d: number; floor: number }[] {
+  const well = isCityRoom(id) ? CITY_ROOMS[id].well : undefined;
+  if (!well) return [];
+  const [x0, y0, x1, y1] = well.area;
+  const seen = (CITY_ROOMS[well.below].props ?? []).filter(([, x, y, w, d]) => x + w > x0 - 5 && x <= x1 + 5 && y + d > y0 - 5 && y <= y1 + 5);
+  return [...seen.map(([sprite, x, y, w, d]) => ({ sprite, x, y, w, d, floor })), ...wellProps(well.below, floor + 1)];
+}
+
 /** 처음에 읽지 않아(sprites.ts skipped의 city/, kroom/, shoproom/) 이 방에 들어가기 전에 읽어야 하는 그림 */
 export function roomSprites(id: unknown): SpriteName[] {
   const names = new Set(roomProps(id).map((p) => p.sprite));
@@ -208,9 +221,13 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.look === 'cabin') names.add('city/lm-hull');
     if (room.look === 'parkTower') names.add('city/bf-view');
     if (room.look === 'balcony') names.add('city/lm-islands');
-    if (room.look === 'rooftop') names.add('city/dt-r-view').add('city/dt-r-view-night');
     if (id === 'down_clock') names.add('city/dt-r-gears');
+    if (id === 'down_depart') names.add('city/st-r-chandelier');
+    if (id === 'river_mill') names.add('city/rg-r-millgears');
     if (room.rides) names.add('city/fr-blank');
+    for (const { sprite } of wellProps(id)) names.add(sprite);
+    for (const { kind } of room.escalators ?? []) names.add(kind === 'up' ? 'city/st-r-esc-up' : 'city/st-r-esc-dn');
+    if (room.zones?.some(([, , , , floor]) => floor === 'track')) names.add('city/st-r-train');
     if (room.out?.sheet) names.add(room.out.sheet);
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
   }

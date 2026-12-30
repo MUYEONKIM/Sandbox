@@ -6,7 +6,8 @@ import { VIEW3D_ON } from '../view3d/on';
 import { loadSoon } from '../view3d/look';
 import { markPressed, type Press } from './pressMarks';
 import { ARTS_SIGHTS } from './sights/arts';
-import { DOWN_SIGHTS } from './sights/down';
+import { DOWN_SCOPES, DOWN_SIGHTS } from './sights/down';
+import { RIVER_SIGHTS } from './sights/river';
 import { HOMES_SIGHTS } from './sights/homes';
 import { TOWER_SIGHTS } from './sights/tower';
 
@@ -30,7 +31,7 @@ export interface Sight {
   titles?: readonly string[];
 }
 
-const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS, ...ARTS_SIGHTS, ...DOWN_SIGHTS };
+const SIGHTS: Readonly<Record<string, readonly Sight[]>> = { ...TOWER_SIGHTS, ...HOMES_SIGHTS, ...ARTS_SIGHTS, ...DOWN_SIGHTS, ...RIVER_SIGHTS };
 
 interface Tile {
   x: number;
@@ -86,8 +87,10 @@ export class Sights {
     return this.beside(tile);
   }
 
+  /** 두 칸 안에 있는 망원경이 여는 장면(미리 받아 두려고 묻는다) */
   nearScope(tile: Tile) {
-    return this.list.some(s => isScope(s) && Math.max(Math.abs(tile.x - s.x), Math.abs(tile.y - s.y)) <= 2);
+    const near = this.list.find(s => isScope(s) && Math.max(Math.abs(tile.x - s.x), Math.abs(tile.y - s.y)) <= 2);
+    return near && (isRoof(near) ? 'roof-scope' as const : 'city-scope' as const);
   }
 
   /** 느낌표를 붙일 곳(pressMarks.ts): 이름표 위 */
@@ -152,12 +155,12 @@ export class Sights {
       const { x, y } = this.host.here();
       // 받는 사이에 다른 칸으로 걸어갔으면 열지 않는다.
       const still = () => this.list === here && !this.shown?.isOpen && this.host.here().x === x && this.host.here().y === y;
-      const id = isScope(sight) ? 'city-scope' : 'gallery';
+      const id = isRoof(sight) ? 'roof-scope' : isScope(sight) ? 'city-scope' : 'gallery';
       void Promise.all([import('../view3d/artsVisit'), loadSoon(id)])
         .then(([{ visit }]) => {
           if (!still()) return;
           this.shown = visit(this.host.root(), id,
-            { work: sight.start, low: sight.id === 'homes-lookout', now: this.host.now }, this.host.cover, flat);
+            { work: isRoof(sight) ? DOWN_SCOPES.indexOf(sight.id) : sight.start, low: sight.id === 'homes-lookout', now: this.host.now }, this.host.cover, flat);
         })
         .catch(() => {
           if (still()) this.shown = flat();
@@ -168,5 +171,10 @@ export class Sights {
 }
 
 function isScope(sight: Sight) {
-  return sight.id === 'homes-lookout' || /^tower-(scope|deck)-/.test(sight.id);
+  return isRoof(sight) || sight.id === 'homes-lookout' || /^tower-(scope|deck)-/.test(sight.id);
+}
+
+/** 번화가의 셋(백화점 옥상 망원경, 시계탑 꼭대기 창)은 옥상 장면을 쓴다. */
+function isRoof(sight: Sight) {
+  return DOWN_SCOPES.includes(sight.id);
 }

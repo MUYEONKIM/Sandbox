@@ -13,7 +13,7 @@ const { mus, herbs, gravel, autumn, petals, rocks, snowRocks, powder, straw, tra
 
 /** 바닥을 이 무늬로 칠하는 맵. 눈도 무늬에 들어 있어 서리나 눈 얼룩을 따로 얹지 않는다. */
 const FIELD_MAPS: ReadonlySet<string> = new Set([
-  'farm', 'orchard', 'backhill', 'cityhomes', 'citydown', 'citytower', 'cityriver', 'riverdock', 'riverbridge', 'citymarket', 'marketyard',
+  'farm', 'orchard', 'backhill', 'cityhomes', 'citydown', 'citytower', 'cityriver', 'citymarket', 'marketyard',
   'citygate', 'citypark', 'cityschool', 'schoolyard', 'homealley', 'homevilla', 'cityarts', 'artsway',
 ]);
 export const isField = (id: string) => FIELD_MAPS.has(id);

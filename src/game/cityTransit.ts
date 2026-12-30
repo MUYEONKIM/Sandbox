@@ -151,10 +151,11 @@ const turn = (count: number) => (seat: number) => seat * 2 * Math.PI / count;
 const views: Partial<Record<string, { map?: string; id: Options['id']; angle(seat: number): number; wrap?: number }>> = {
   'tower-cable-up': { map: 'citytower', id: 'cable-car', angle: fixed },
   'tower-cable-down': { map: 'citytower', id: 'cable-car', angle: () => Math.PI },
-  'river-boat': { map: 'riverdock', id: 'river-boat', angle: fixed },
+  'river-boat': { map: 'cityriver', id: 'river-boat', angle: fixed },
   'park-swan': { map: 'citypark', id: 'park-swan', angle: fixed },
   'fair-wheel': { id: 'fair-wheel', wrap: 12, angle: turn(12) },
   'fair-carousel': { id: 'fair-carousel', wrap: 6, angle: n => (n % 6 + (n >= 6 ? .5 : 0)) * Math.PI / 3 },
+  'roof-carousel': { map: 'down_roof', id: 'roof-carousel', wrap: 6, angle: n => (n % 6 + (n >= 6 ? .5 : 0)) * Math.PI / 3 },
   'fair-swing': { id: 'fair-swing', wrap: 12, angle: turn(12) },
   'fair-cups': { id: 'fair-cups', wrap: 8, angle: turn(8) },
   'fair-bump': { id: 'fair-bump', angle: fixed },

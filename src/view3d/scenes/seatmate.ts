@@ -6,7 +6,7 @@ import { seatPortrait, type SeatFrame } from './seatPortrait';
 
 // 눈에서 좌석까지의 앞쪽 거리. 안전바와 창 안에 둔다.
 const distances: Partial<Record<Kit['id'], number>> = {
-  'fair-ship': .64, 'fair-wheel': .49, 'fair-swing': 1.34, 'fair-carousel': 1.48,
+  'fair-ship': .64, 'fair-wheel': .49, 'fair-swing': 1.34, 'fair-carousel': 1.48, 'roof-carousel': 1.48,
   'fair-drop': .32, 'fair-cups': .53, 'fair-bump': .49, 'fair-swan': .42,
   'fair-flume': .39, 'fair-train': .75, 'fair-coaster': .42,
 };

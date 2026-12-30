@@ -51,7 +51,7 @@ export function preview(id: string) {
   const query = new URLSearchParams(location.search);
   const seconds: Partial<Record<Options['id'],number>> = {
     'fair-wheel':120, 'fair-ship':45, 'fair-swing':45, 'fair-cups':45, 'fair-drop':40,
-    'fair-swan':60, 'fair-flume':60, 'fair-carousel':60, 'fair-bump':45, 'fair-train':30,
+    'fair-swan':60, 'fair-flume':60, 'fair-carousel':60, 'roof-carousel':60, 'fair-bump':45, 'fair-train':30,
   };
   openView3D({
     root: document.querySelector('#hud')!, id: id as Options['id'], since: performance.now(), ms: (seconds[id as Options['id']] ?? 70)*1000,

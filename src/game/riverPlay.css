@@ -1,0 +1,68 @@
+/* 강변의 놀이(riverPlay.ts): 돌과 연의 큰 단추와 막대, 등불 네 빛깔 */
+.river-play {
+  position: absolute;
+  z-index: 6;
+  bottom: calc(var(--bottom-bar) + 24px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+#hud .river-play button {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 4px 14px;
+  font: 400 20px/26px var(--font-head);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#hud .river-play .river-hold {
+  min-width: 128px;
+  min-height: 56px;
+}
+
+.river-gauge {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  height: 14px;
+  background: var(--ink);
+  border: 2px solid var(--panel-edge);
+}
+
+.river-gauge i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.river-tints {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 4px;
+}
+
+#hud .river-tints button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 72px;
+  padding: 4px;
+}
+
+.river-tints img {
+  width: 64px;
+  max-width: 100%;
+  object-fit: contain;
+  height: 40px;
+  image-rendering: pixelated;
+}

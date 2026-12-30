@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { brightenBody } from '../art/moonlight';
+import type { SpriteName } from '../art/sprites';
 import { BASE_HP } from '../config';
 import { depthOf, gridToWorld, keepDepth, stepDepth, viewDir } from '../iso';
 import { WEAPONS, type WeaponId } from '../items';
@@ -42,6 +43,13 @@ const IDLE_FRAME_MS = 500;
  * 0이 아니면 예전처럼 걸음마다 뛴다.
  */
 const STEP_HOP = 0;
+
+/** 자전거 그림(48px 폭) 안에서 두 바퀴가 땅에 닿는 가운데와 안장 위(px). 앞모습은 오른쪽 아래, 뒷모습은 왼쪽 위로 달린다 */
+const BIKE = {
+  f: { name: 'city/rg-bike', over: 'city/rg-bike-over', ground: [23, 30], seat: [18, 5] },
+  b: { name: 'city/rg-bike-back', over: 'city/rg-bike-over-back', ground: [24, 32], seat: [30, 12] },
+} as const;
+const BIKE_W = 48;
 
 /** 서기·걷기 장 이름(앞 f, 뒤 b). 프레임마다 글자를 만들지 않으려고 표로 둔다. */
 const IDLE_FRAMES: Record<'f' | 'b', readonly LookStandFrame[]> = { f: ['f-idle0', 'f-idle1'], b: ['b-idle0', 'b-idle1'] };
@@ -236,7 +244,7 @@ export class Avatar {
   private lowerGunAt = Infinity;
   private airborne = false;
   /** 솟는 바람에 실려 가는 중이면 떠난 땅과 내릴 땅의 높이, 더 솟는 높이(px), 돌기 시작한 쪽과 지금까지 돈 번 수 */
-  private glide: { readonly a: number; readonly b: number; readonly arc: number; readonly dir: number; turned: number; readonly flat: boolean; readonly leap: boolean; readonly drift: boolean; readonly slip: boolean } | null = null;
+  private glide: { readonly a: number; readonly b: number; readonly arc: number; readonly dir: number; turned: number; readonly flat: boolean; readonly leap: boolean; readonly drift: boolean; readonly slip: boolean; readonly ride?: { lift(t: number): number; alpha(t: number): number } } | null = null;
   private swingT = 1;
   private knockX = 0;
   private knockY = 0;
@@ -320,6 +328,8 @@ export class Avatar {
   private muzzleFrame = -1;
   /** 성능 확인용: 모든 사람의 금빛 그림(손에 든 것, 빛, 칼자국, 총구) 칸을 바꾼 횟수 */
   static goldFrameSets = 0;
+  /** 타고 있는 자전거(강변, riverPlay.ts): 몸 뒤의 그림과 몸 앞의 조각. 타지 않으면 null */
+  private bike: { back: Phaser.GameObjects.Image; over: Phaser.GameObjects.Image; texture: (name: SpriteName) => string } | null = null;
   /** 가게에서 산 음식을 먹는 모습(2026-12-26, eating.ts). 먹지 않으면 null */
   private eating: Eating | null = null;
   private onAte: (() => void) | null = null;
@@ -373,6 +383,7 @@ export class Avatar {
     if (this.goldSlash) parts.push(this.goldSlash.box);
     if (this.muzzle) parts.push(this.muzzle);
     if (this.eating) parts.push(...this.eating.parts);
+    if (this.bike) parts.push(this.bike.back, this.bike.over);
     return parts;
   }
 
@@ -433,6 +444,48 @@ export class Avatar {
       this.hideGoldLights();
     }
     return true;
+  }
+
+  get cycling() {
+    return this.bike !== null;
+  }
+
+  /** 자전거에 태운다. texture는 그림의 텍스처 이름을 주는 함수, null이면 내린다 */
+  setBike(texture: ((name: SpriteName) => string) | null) {
+    if ((texture !== null) === this.cycling) return;
+    this.stopEating();
+    if (texture) {
+      const make = (name: SpriteName) => this.scene.add.image(0, 0, texture(name)).setOrigin(0, 0);
+      this.bike = { back: make(BIKE.f.name), over: make(BIKE.f.over), texture };
+    } else {
+      this.bike?.back.destroy();
+      this.bike?.over.destroy();
+      this.bike = null;
+      this.image.setOrigin(0.5, TEAM_FOOT_Y / TEAM_H);
+    }
+    this.sync();
+  }
+
+  /** 자전거와 안장에 앉은 몸을 (x, y) 땅 점에 맞춘다. */
+  private syncBike(x: number, y: number, depth: number) {
+    const { back, over, texture } = this.bike!;
+    const art = this.back ? BIKE.b : BIKE.f;
+    const mirrored = this.back === this.flip;
+    const side = (px: number) => (mirrored ? BIKE_W - px : px);
+    const left = Math.round(x) - side(art.ground[0]);
+    const top = Math.round(y) - art.ground[1];
+    for (const [image, name, d] of [[back, art.name, depth - 0.02], [over, art.over, depth + 0.02]] as const) {
+      const key = texture(name);
+      if (image.texture.key !== key) image.setTexture(key);
+      image.setVisible(!this.hidden).setFlipX(mirrored).setPosition(left, top);
+      keepDepth(image, d);
+    }
+    const frame = this.back ? 'sitBack' : 'sit';
+    const { w, h, ax, ay } = lookBody().frames[frame];
+    this.showFrame(frame);
+    const bob = this.t < 1 && this.stepFrame ? 1 : 0;
+    this.image.setFlipX(this.flip).setOrigin((this.flip ? w - ax : ax) / w, ay / h).setRotation(0).setPosition(left + side(art.seat[0]), top + art.seat[1] - bob);
+    keepDepth(this.image, depth);
   }
 
   /** 가구에 앉히거나 눕힌다. null이면 일어난다. */
@@ -548,7 +601,7 @@ export class Avatar {
   }
 
   /** 솟는 바람에 실려 to까지 떠 간다: 몸이 한 바퀴 돌고, 오를 때는 높이 솟고 내려올 때는 미끄러진다. 땅의 막힌 칸은 보지 않는다. flat이면 돌거나 뜨지 않고 선 채로 실려 간다(오가는 발판). leap이면 돌지 않고 가는 쪽을 보며 높이 뛴다(징검돌). drift면 물속이라 살짝 떠올랐다가 흔들리며 천천히 간다. slip이면 얼음 위라 몸이 뒤로 기운 채 빠르게 나가다가 느려진다(flat과 함께 준다). */
-  glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false, slip = false) {
+  glideTo(to: Tile, ms: number, flat = false, leap = false, drift = false, slip = false, ride?: { lift(t: number): number; alpha(t: number): number }) {
     const from = this.position();
     const a = this.focus.y ? this.anchor.y - this.focus.y : (this.floorLift?.(this.tile.x, this.tile.y) ?? 0);
     const b = this.floorLift?.(to.x, to.y) ?? 0;
@@ -562,7 +615,7 @@ export class Avatar {
     this.ledge = null;
     if (leap || drift) this.face(Math.sign(to.x - Math.round(from.x)), Math.sign(to.y - Math.round(from.y)));
     const { dx, dy } = this.dir;
-    this.glide = { a, b, flat, leap, drift, slip, arc: drift ? DRIFT_ARC : leap ? LEAP_ARC : flat ? 0 : b > a + 4 ? 34 : b < a - 4 ? 10 : 46, dir: Math.max(0, SPIN.findIndex((d) => d.dx === (dy ? 0 : dx) && d.dy === dy)), turned: 0 };
+    this.glide = { a, b, flat, leap, drift, slip, ride, arc: drift ? DRIFT_ARC : leap ? LEAP_ARC : flat ? 0 : b > a + 4 ? 34 : b < a - 4 ? 10 : 46, dir: Math.max(0, SPIN.findIndex((d) => d.dx === (dy ? 0 : dx) && d.dy === dy)), turned: 0 };
   }
 
   /** 발판에 선 채 실려 가는 중인지 */
@@ -587,6 +640,7 @@ export class Avatar {
 
   private endGlide() {
     if (!this.glide) return;
+    if (this.glide.ride) this.image.setAlpha(1);
     this.glide = null;
     this.shadow.setAlpha(1);
   }
@@ -966,7 +1020,7 @@ export class Avatar {
     // 바람에 실려 가는 동안: 오를 때는 먼저 솟고, 내려올 때는 늦게 가라앉는다.
     const rise = glide && (glide.b > glide.a ? 1 - (1 - this.t) ** 2 : this.t * this.t);
     const ledge = this.t < 1 && !this.airborne ? this.ledge : null;
-    const ground = glide ? glide.a + (glide.b - glide.a) * rise! : ledge ? hopLift(ledge, this.t) : this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
+    const ground = glide?.ride ? glide.ride.lift(this.t) : glide ? glide.a + (glide.b - glide.a) * rise! : ledge ? hopLift(ledge, this.t) : this.walkLift ? this.walkLift(this.from.x, this.from.y, this.tile.x, this.tile.y, this.t) : 0;
     const air = glide?.leap ? this.eased : this.t;
     const float = !glide ? 0 : glide.drift ? glide.arc * (air < DRIFT_TOP ? Math.sin((air / DRIFT_TOP) * (Math.PI / 2)) : (1 + Math.cos(((air - DRIFT_TOP) / (1 - DRIFT_TOP)) * Math.PI)) / 2) : glide.arc * 4 * air * (1 - air);
     this.focus.x = pos.x;
@@ -990,7 +1044,8 @@ export class Avatar {
       ? GLIDE_DEPTH
       : this.airborne
       ? (Avatar.onHills ? Math.max(depthOf(this.from.x, this.from.y), depthOf(this.tile.x, this.tile.y)) : stepDepth(this.from.x, this.from.y, this.tile.x, this.tile.y)) + 1
-      : (ledge ? hopDepth(ledge, ground, depthOf(x, y)) : depthOf(x, y)) + 1;
+      : (ledge ? hopDepth(ledge, ground, depthOf(x, y)) : depthOf(x, y)) + (glide?.ride ? 9 : 1);
+    if (glide?.ride) this.image.setAlpha(glide.ride.alpha(this.t));
     this.showFrame(frame);
     this.image
       .setPosition(drawX, drawY)
@@ -998,13 +1053,15 @@ export class Avatar {
       .setRotation(this.knockX * KNOCK_LEAN * knock + this.poseLean + (glide && !glide.flat && !glide.leap ? Math.sin(this.t * Math.PI * 2) * (glide.drift ? DRIFT_LEAN : 0.14) : 0) + (glide?.slip ? -Math.sign(gridToWorld(this.tile.x, this.tile.y).x - gridToWorld(this.from.x, this.from.y).x) * SLIP_LEAN * Math.min(1, this.t * 7, (1 - this.t) * 4) : 0));
     keepDepth(this.image, depth);
     keepDepth(this.shadow.setPosition(pos.x, pos.y - (ledge ? hopGround(ledge, ground, this.t) : ground)), ledge ? depth - 1 : depthOf(x, y));
-    if (glide?.leap) this.shadow.setAlpha(1 - 0.7 * Math.sin(Math.PI * air));
+    if (glide?.ride) this.shadow.setAlpha(0);
+    else if (glide?.leap) this.shadow.setAlpha(1 - 0.7 * Math.sin(Math.PI * air));
     else if (glide && !glide.flat) this.shadow.setAlpha(this.t < 0.08 || this.t > 0.92 ? 1 : 0);
 
+    if (this.bike) this.syncBike(drawX, drawY, depth);
     if (this.eating) this.syncEating(drawX, drawY - 8, depth, this.back, this.flip);
 
     if (this.torch) {
-      const lit = this.torchLit;
+      const lit = this.torchLit && !this.bike;
       this.torch.setVisible(lit);
       if (lit) {
         // 손잡이 칸을 그 장의 손 칸에(body.json hand, 뒤집으면 거울 자리). 점프는 drawY에 들어 있다.
@@ -1022,7 +1079,7 @@ export class Avatar {
 
     // 겨누는 중이면 겨눈 쪽, 아니면 고른 무기를 내려 든 자세(모든 맵, 2026-11-28 weapon-glow.md 14-1). 쓰러지면 숨긴다.
     const aiming = this.aimAngle !== null;
-    const armed = (aiming || this.carryKind !== null) && !this.isDown && !this.hidden && !this.eating;
+    const armed = (aiming || this.carryKind !== null) && !this.isDown && !this.hidden && !this.eating && !this.bike;
     this.gun.setVisible(armed);
     if (armed) {
       let angle: number;
@@ -1102,6 +1159,7 @@ export class Avatar {
 
   destroy() {
     this.stopEating();
+    this.setBike(null);
     this.pet?.destroy();
     this.pet = null;
     this.image.destroy();

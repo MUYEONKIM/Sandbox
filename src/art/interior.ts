@@ -20,7 +20,9 @@ import {
   type TowerId,
 } from '../game/tower';
 import { frac, hash2, Pixels, ramp, shade, type Color } from './pixels';
-import { CITY_ROOMS } from '../game/cityRooms';
+import { CITY_ROOMS, roomLook, wellProps } from '../game/cityRooms';
+import { propArt } from '../game/interiorTurn';
+import { spritePixels } from './sprites';
 import { ROOM_LOOKS, roomDecor, roomFloor, roomWall, zoneFloor, type RoomLook, type RoomZone } from './roomLook';
 import { shopProps } from '../game/shopRooms';
 import type { Art } from './props';
@@ -1966,6 +1968,125 @@ function* paintSlab(painter: Painter, shader: FloorShader, [leftEdge, rightEdge]
   }
 }
 
+/** 뚫린 바닥으로 본 아래층: 층마다 보이는 크기와 내려가 보이는 px, 바닥 두께 */
+const WELL_SCALE = [1, 0.62, 0.42] as const;
+const WELL_DROP = [0, 22, 34] as const;
+const WELL_THICK = 11;
+
+/**
+ * 뚫린 바닥(백화점 2층과 3층)으로 내려다보이는 아래층. 멀리 있는 만큼 작고 어둡게 그린다. 바닥 무늬는 아래층 것을 그대로 셈하고 소품은 그 그림을 줄여 얹는다.
+ * 방을 구울 때 한 번 칠하고 끝이다. 아래층도 뚫려 있으면 그 아래층까지 보인다.
+ */
+function* paintWell(painter: Painter, well: NonNullable<RoomLook['well']>, id: string): Generator<void, void, void> {
+  const { p, r, cx } = painter;
+  const [x0, y0, x1, y1] = well.area;
+  const view = (gx: number, gy: number) => {
+    if (!r) return { x: gx, y: gy };
+    const v = turnPoint(painter.x0 + gx, painter.y0 + gy, r, painter.n);
+    return { x: v.x - painter.vx0, y: v.y - painter.vy0 };
+  };
+  const world = (vx: number, vy: number) => {
+    if (!r) return { x: vx, y: vy };
+    const g = turnPoint(vx + painter.vx0, vy + painter.vy0, (4 - r) % 4, painter.n);
+    return { x: g.x - painter.x0, y: g.y - painter.y0 };
+  };
+  const a = view(x0, y0);
+  const b = view(x1 + 1, y1 + 1);
+  const box = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
+  const mid = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
+  const at = (gx: number, gy: number) => ({ x: cx + (gx - gy) * 16, y: WALL_H + (gx + gy) * 8 });
+  const center = at(mid.x, mid.y);
+  const looks: RoomLook[] = [];
+  for (let room: string | undefined = well.below; room; room = CITY_ROOMS[room].well?.below) looks.push(roomLook(room as Parameters<typeof roomLook>[0]));
+  const floors = looks.map((look) => roomFloor(look));
+  const dim = (c: Color, floor: number) => mix(shade(c, floor === 1 ? 0.84 : 0.7), 0x2a2440, floor * 0.07);
+
+  const left = Math.floor(at(box.x0, box.y1).x);
+  const right = Math.ceil(at(box.x1, box.y0).x);
+  const top = Math.floor(at(box.x0, box.y0).y);
+  const bottom = Math.ceil(at(box.x1, box.y1).y);
+  const wide = right - left;
+  const depth = new Uint8Array(wide * (bottom - top));
+  for (let sy = top; sy < bottom; sy++) {
+    for (let sx = left; sx < right; sx++) {
+      // 층마다 가운데를 두고 줄여 본 자리. 0층(이 방)에서 시작해 뚫린 칸 안이면 한 층 내려간다.
+      const spot = (floor: number) => {
+        const dx = (sx + 0.5 - center.x) / WELL_SCALE[floor] / 16;
+        const dy = (sy + 0.5 - center.y - WELL_DROP[floor]) / WELL_SCALE[floor] / 8;
+        return { x: mid.x + (dy + dx) / 2, y: mid.y + (dy - dx) / 2 };
+      };
+      let floor = 0;
+      let q = spot(0);
+      let face = -1;
+      while (floor <= looks.length && q.x >= box.x0 && q.y >= box.y0 && q.x < box.x1 && q.y < box.y1 && (floor === 0 || looks[floor - 1].well)) {
+        // 뒤쪽 두 변 아래로는 바닥의 두께가 보인다.
+        const back = Math.min(q.x - box.x0, q.y - box.y0) * 16;
+        if (back < WELL_THICK) {
+          face = q.x - box.x0 < q.y - box.y0 ? back + 100 : back;
+          break;
+        }
+        floor++;
+        q = spot(floor);
+      }
+      if (!floor && face < 0) continue;
+      if (face >= 0) {
+        const v = face % 100;
+        const c = shade(v < 2 ? 0xe6b860 : v < 8 ? 0xf0e4cc : 0xa8916c, face >= 100 ? 0.78 : 0.94);
+        p.set(sx, sy, floor ? dim(c, floor) : c);
+        continue;
+      }
+      const g = world(q.x, q.y);
+      depth[(sy - top) * wide + sx - left] = floor;
+      p.set(sx, sy, dim(floors[floor - 1](g.x, g.y, sx, sy), floor));
+    }
+    if (sy % SLAB_ROWS === 0) yield;
+  }
+
+  const things = wellProps(id).map((prop) => {
+    const m = view(prop.x, prop.y);
+    const n = view(prop.x + prop.w, prop.y + prop.d);
+    return { ...prop, vx: Math.min(m.x, n.x), vy: Math.min(m.y, n.y), vw: Math.abs(n.x - m.x), vd: Math.abs(n.y - m.y) };
+  });
+  things.sort((m, n) => n.floor - m.floor || m.vx + m.vy + (m.vw + m.vd) / 2 - (n.vx + n.vy + (n.vw + n.vd) / 2));
+  for (const { sprite, w, d, floor, vx, vy, vw, vd } of things) {
+    const { name, flip } = propArt(sprite, w, d, undefined, r);
+    const { width, height, data } = spritePixels(name);
+    const s = WELL_SCALE[floor];
+    const put = (gx: number, gy: number) => {
+      const o = at(gx, gy);
+      return { x: center.x + (o.x - center.x) * s, y: center.y + (o.y - center.y) * s + WELL_DROP[floor] };
+    };
+    const middle = (put(vx, vy + vd).x + put(vx + vw, vy).x) / 2;
+    const foot = put(vx + vw, vy + vd).y;
+    const w2 = Math.round(width * s);
+    const h2 = Math.round(height * s);
+    const ox = Math.round(middle - w2 / 2);
+    const oy = Math.round(foot - h2);
+    for (let j = Math.max(0, top - oy); j < h2 && oy + j < bottom; j++) {
+      for (let i = Math.max(0, left - ox); i < w2 && ox + i < right; i++) {
+        if (depth[(oy + j - top) * wide + ox + i - left] < floor) continue;
+        const [i0, i1] = [Math.floor(i / s), Math.max(Math.floor(i / s) + 1, Math.floor((i + 1) / s))];
+        const [j0, j1] = [Math.floor(j / s), Math.max(Math.floor(j / s) + 1, Math.floor((j + 1) / s))];
+        let [red, green, blue, solid, count] = [0, 0, 0, 0, 0];
+        for (let v = j0; v < Math.min(height, j1); v++) {
+          for (let u = i0; u < Math.min(width, i1); u++) {
+            const k = (v * width + (flip ? width - 1 - u : u)) * 4;
+            count++;
+            if (data[k + 3] < 128) continue;
+            red += data[k];
+            green += data[k + 1];
+            blue += data[k + 2];
+            solid++;
+          }
+        }
+        if (!solid || solid * 2 < count) continue;
+        p.set(ox + i, oy + j, dim((Math.round(red / solid) << 16) | (Math.round(green / solid) << 8) | Math.round(blue / solid), floor));
+      }
+    }
+    yield;
+  }
+}
+
 /** 앞 변 바닥 턱에 칠하는 문틀 조각 색(2026-12-05 Q/E 회전, 제가 정한 것): 문짝 나무색, 위 1px 밝은 줄 */
 export const DOOR_SILL = [0x6b4a32, 0x8a6446];
 
@@ -2012,6 +2133,8 @@ export function* paintInteriorJob(id: TowerId, r = 0, n = 0): Generator<void, HT
           : (gx, gy, sx, sy) => shader(n - vy0 - gy - ax, vx0 + gx - ay, sx, sy);
     yield* paintSlab(painter, turned, edge, sillCells(plan, interiorView(plan.area, r, n).view, r, n));
   }
+
+  if (plan.look?.well) yield* paintWell(painter, plan.look.well, id);
 
   // 시작마을로 나가는 문 앞 발판. 앞-오른쪽 변(x 끝)의 문이면 y로 길고, 앞-왼쪽 변(y 끝)의 문이면 x로 길다.
   // 나가는 문(2026-11-28, 걸어서 지나가는 문)은 발판 가운데 칸이 첫 문 포탈의 문 앞 칸이다. 문 그림은 발판 앞 변에 선다(GameScene).

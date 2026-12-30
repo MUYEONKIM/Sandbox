@@ -29,9 +29,13 @@ export interface RoomLook {
   mould?: true;
   /** 창밖 풍경(view, 벽 장식의 창과 아치)이 높은 데서 내려다본 것이 아니라 산기슭에서 올려다본 것이다 */
   low?: true;
+  /** 창밖과 열린 문밖이 강이다(강변의 배 창고, 물레방앗간, 등대): 물결, 건너편 둑의 단풍나무, 하늘 */
+  river?: true;
   slope?: number;
   balcony?: boolean;
   park?: boolean;
+  /** 뚫린 바닥(백화점 위층): 그 칸들로 아래층 방의 바닥과 소품이 내려다보인다(interior.ts paintWell) */
+  well?: { area: readonly [number, number, number, number]; below: string };
   /** 옥상(번화가 백화점): 벽 대신 돌난간이 서고 그 밖으로 시내 지붕들이 보인다. 밤에는 밤 그림이다 */
   roof?: true;
   margins?: readonly (readonly [number, number, number, number])[];
@@ -52,7 +56,7 @@ export interface RoomLook {
 
 /** 구역 바닥의 꼴: 방 바닥 꼴 다섯에 가운데 무늬(medallion), 탈것이 서는 낮은 바닥(pit), 승강장 끝의 노란 선(line)을 더했다. border는 구역 테두리 줄이다. */
 interface FloorStyle {
-  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun' | 'glow' | 'pool' | 'lanes' | 'lantern';
+  floor: RoomLook['floor'] | 'medallion' | 'pit' | 'line' | 'sun' | 'glow' | 'pool' | 'lanes' | 'lantern' | 'water' | 'track';
   tones: readonly Color[];
   grout: Color;
   border?: Color;
@@ -62,6 +66,8 @@ export const ROOM_FLOORS = {
   flood: { floor: 'pool', tones: [0x234659, 0x2a5362, 0x609ba2], grout: 0x4f4239 },
   drift: { floor: 'stone', tones: [0xc7e7f4, 0xd7f1fb, 0xcce7f3], grout: 0xb7d9e9 },
   pool_water: { floor: 'lanes', tones: [0x46a5c9, 0x55b3d4, 0xa9e3ef], grout: 0xf2f4ec, border: 0x2c7ea6 },
+  // 배 창고 안으로 들어온 강물(2026-12-30)
+  slip: { floor: 'pool', tones: [0x3a7388, 0x44809a, 0x8cc2cc], grout: 0x4f4239 },
   bilge: { floor: 'pool', tones: [0x285064, 0x325d69, 0x4d838a], grout: 0x4f4239 },
   waterlight: { floor: 'glow', tones: [0x83f4ff], grout: 0 },
   walnut: { floor: 'plank', tones: [0x9a6a42, 0x8f6039, 0xa5744a], grout: 0x5e3d22 },
@@ -117,6 +123,16 @@ export const ROOM_FLOORS = {
   // 백화점 옥상(2026-12-30): 잔디밭, 나무 널 자리
   lawn: { floor: 'hay', tones: [0x6f9a4c, 0x7fab58, 0x5c8540, 0x9cc070], grout: 0x55793a, border: 0xe6d6ba },
   deck: { floor: 'plank', tones: [0xb98a5c, 0xae7f52, 0xc59868], grout: 0x7c5836, border: 0x6e4c2e },
+  // 백화점 층과 옥상의 구역(2026-12-30, rooms/store.ts): 연못, 자갈길, 장난감 기찻길, 식품관의 큰 무늬와 체크, 옅은 깔개 셋
+  pond: { floor: 'water', tones: [0x3f8fa0, 0x4c9fae, 0x9fdde0], grout: 0xd8cbb2 },
+  garden_path: { floor: 'tile', tones: [0xe2cfae, 0xd8c39f, 0xecdcbf], grout: 0xb59f7a, border: 0x8f7a58 },
+  track: { floor: 'track', tones: [0xc9a878, 0x6b4a32], grout: 0x7d828c },
+  market_star: { floor: 'medallion', tones: [0xc8694e, 0x4f7a5e, 0xf6ecd4, 0xe8c98a], grout: 0x8a5a3a },
+  pink_check: { floor: 'check', tones: [0xfaf0e4, 0xe8a8a0], grout: 0xc99a90, border: 0xa85e5a },
+  mint_check_big: { floor: 'check', tones: [0xf6f0e0, 0x9cc8b0], grout: 0xa5b5a0, border: 0x5f8a72 },
+  sky_rug: { floor: 'carpet', tones: [0x8fbfd8, 0x97c6de], grout: 0x6f9fb8, border: 0xf6ecd0 },
+  violet_soft: { floor: 'carpet', tones: [0xb9a2c8, 0xc0aace], grout: 0x9a84aa, border: 0xf2e4c8 },
+  runner_soft: { floor: 'carpet', tones: [0xd8b0a6, 0xdeb8ae], grout: 0xb98e84, border: 0xc9a050 },
   steel_tile: { floor: 'tile', tones: [0xd9dde0, 0xcfd4d8, 0xe2e6e8], grout: 0xa9b0b6, border: 0x7d868e },
 } as const satisfies Record<string, FloorStyle>;
 
@@ -195,9 +211,16 @@ export const ROOM_LOOKS = {
   parkTower: { park: true, floor: 'stone', tones: [0xeddcc3, 0xe1d0b8], grout: 0xb8a382, wall: 0xbc9669, base: 0x967653, trim: 0xffda80, edge: [0x99805e, 0x88684a] },
   // 큰 번화가의 새 방 넷(2026-12-30, rooms/down.ts): 백화점(크림 대리석과 청록 판), 그 옥상(돌난간), 시계탑 안(따뜻한 돌벽), 음반 가게(붉은 널과 청록 판)
   salon: { floor: 'check', tones: [0xf5eddc, 0xe3cfb4], grout: 0xc4ab88, wall: 0xf6eddb, panel: 0x3f716f, base: 0x274c4c, trim: 0xe6b860, mould: true, edge: [0xa88a62, 0x8c7050] },
+  store_food: { brick: 0xb98a64, floor: 'check', tones: [0xf0dfbe, 0xd9a878], grout: 0xb08a60, wall: 0xdcb088, panel: 0x2f5a48, base: 0x1f3d32, trim: 0xf0c060, edge: [0x8a6040, 0x70492f] },
+  store_wear: { floor: 'plank', tones: [0xeadbc6, 0xe2d1ba, 0xf0e4d2], grout: 0xbfa88c, wall: 0xf9efe9, panel: 0xc98f98, base: 0x7c4a56, trim: 0xe6b860, mould: true, edge: [0xa88a72, 0x8c705c] },
+  store_toys: { floor: 'plank', tones: [0xdcb67e, 0xd3ab72, 0xe5c28e], grout: 0x9f7c4c, wall: 0xf6f0da, panel: 0x5f9fb0, base: 0x35606e, trim: 0xf0c060, mould: true, edge: [0x86684a, 0x6e543a] },
   rooftop: { roof: true, floor: 'stone', tones: [0xd6c8b2, 0xcabba4, 0xe0d4c0], grout: 0xa4937c, wall: 0xf0e4cc, base: 0xc2ab8a, trim: 0xe0b058, edge: [0xe6d6ba, 0xc8b492] },
   belfry: { brick: 0x9a7f62, floor: 'plank', tones: [0xa9794c, 0x9f6f43, 0xb38456], grout: 0x664420, wall: 0xd2b592, panel: 0xa58868, base: 0x6a4a30, trim: 0xe6b860, edge: [0x8a6c4c, 0x72583c] },
   records: { floor: 'plank', tones: [0xb07a50, 0xa67046, 0xbb865c], grout: 0x70462a, wall: 0xf3e6cc, panel: 0x2f6468, base: 0x1f4448, trim: 0xe6b860, mould: true, edge: [0x66462c, 0x553a24] },
+  // 큰 강변의 새 방 셋(2026-12-30, rooms/river.ts): 배 창고(꿀빛 세로 널과 막돌 밑단), 물레방앗간(크림 회벽과 돌바닥), 등대의 등실(흰 벽과 남색 판)
+  boatshed: { river: true, floor: 'plank', tones: [0xa67c52, 0x9c7249, 0xb0865c], grout: 0x64462c, wall: 0xc39a68, boards: 0x7c5836, base: 0x6a4a2e, trim: 0x4f6a92, edge: [0x5e4730, 0x4e3a26] },
+  millhouse: { river: true, floor: 'stone', tones: [0xcbbda2, 0xc0b196, 0xd6c9b0], grout: 0x94866c, wall: 0xf1e4c8, panel: 0xb98a58, base: 0x6e4a2c, trim: 0x8a6238, mould: true, edge: [0x857456, 0x706146] },
+  lamproom: { river: true, floor: 'plank', tones: [0xc29463, 0xb7895a, 0xcc9f70], grout: 0x7c5836, wall: 0xf6f2e8, panel: 0x4a6490, base: 0x2f4468, trim: 0xe6b860, mould: true, edge: [0x5c6c86, 0x4a5870] },
   balcony: { balcony: true, floor: 'stone', tones: [0x53658d, 0x4e5d7f, 0x5b7093], grout: 0x243152, wall: 0x40577e, base: 0x263155, trim: 0xf1ce84, edge: [0x52648a, 0x364468] },
   dome: { windowView: 'sky', floor: 'stone', tones: [0xd4dcea, 0xc4cde3, 0xe3e5f3], grout: 0x9ca8c6, wall: 0x435683, panel: 0x27365d, base: 0xb58e54, trim: 0xffe2a0, mould: true, edge: [0x52648a, 0x364468] },
   tavern: { floor: 'plank', tones: [0x7a5234, 0x70492d, 0x845b3b], grout: 0x3f2916, wall: 0xd9bf94, panel: 0x6a4428, base: 0x3f2716, trim: 0x8a6238, mould: true, edge: [0x4a3020, 0x3c2618] },
@@ -291,12 +314,13 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
   const { tones, grout, border } = style;
   const inside = (gx: number, gy: number) => gx >= x0 && gy >= y0 && gx < x1 + 1 && gy < y1 + 1;
   if (style.floor === 'pool') {
+    const full = id === 'flood' || id === 'slip';
     return (gx, gy, sx, sy) => {
       if (!inside(gx, gy)) return null;
       const depth = 1 - (gy - y0) / (y1 + 1 - y0) - Math.abs((gx - x0) / (x1 + 1 - x0) - 0.5);
       const edge = depth + hash2(Math.floor(gx * 3), Math.floor(gy * 4)) * 0.18;
-      if (id !== 'flood' && edge < 0.16) return null;
-      if (id !== 'flood' && edge < 0.22) return grout;
+      if (!full && edge < 0.16) return null;
+      if (!full && edge < 0.22) return grout;
       const glint = hash2(Math.floor(sx / 5), sy);
       return glint > 0.95 ? tones[2] : glint > 0.69 ? tones[1] : tones[0];
     };
@@ -315,6 +339,35 @@ export function zoneFloor([x0, y0, x1, y1, id]: RoomZone): (gx: number, gy: numb
       if (Math.abs(lane - 1) < 0.1 && u > 1.6 && x1 + 1 - gx > 1.6) return border ?? grout;
       const glint = hash2(Math.floor((sx + sy) / 6), sy);
       return glint > 0.94 ? tones[2] : glint > 0.6 ? tones[1] : tones[0];
+    };
+  }
+  if (style.floor === 'water') {
+    // 연못: 돌 테두리 안의 물. 가장자리는 얕아 밝고 잔물결이 화면 px로 흩어진다.
+    const [cx, cy, rx, ry] = [(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2, (x1 + 1 - x0) / 2, (y1 + 1 - y0) / 2];
+    return (gx, gy, sx, sy) => {
+      const a = Math.atan2((gy - cy) / ry, (gx - cx) / rx);
+      const r = Math.pow(Math.pow(Math.abs((gx - cx) / rx), 2.6) + Math.pow(Math.abs((gy - cy) / ry), 2.6), 1 / 2.6) + Math.sin(a * 5) * 0.025;
+      if (r > 1) return null;
+      if (r > 0.88) return hash2(Math.floor(a * 9), 5) > 0.5 ? grout : shade(grout, r > 0.95 ? 0.82 : 1.08);
+      if (r > 0.84) return shade(tones[0], 0.7);
+      const n = hash2(Math.floor((sx + sy * 3) / 7), sy);
+      return n > 0.95 ? tones[2] : n > 0.6 || r > 0.7 ? tones[1] : tones[0];
+    };
+  }
+  if (style.floor === 'track') {
+    // 장난감 기찻길: 네모의 테두리 한 칸만 칠한다. 침목과 쇠 두 줄이다.
+    return (gx, gy) => {
+      if (!inside(gx, gy)) return null;
+      const u = Math.min(gx - x0, x1 + 1 - gx);
+      const v = Math.min(gy - y0, y1 + 1 - gy);
+      const k = Math.min(u, v);
+      if (k > 1) return null;
+      const along = u < v ? gy : gx;
+      const at = Math.abs(k - 0.5);
+      if (at > 0.4) return null;
+      if (Math.abs(at - 0.2) < 0.045) return grout;
+      if (at < 0.33 && frac(along * 3) < 0.36) return tones[1];
+      return tones[0];
     };
   }
   if (style.floor === 'medallion') {
@@ -460,6 +513,29 @@ const mix = (a: Color, b: Color, t: number): Color =>
   (Math.round(((a >> 8) & 255) + ((((b >> 8) & 255) - ((a >> 8) & 255)) * t)) << 8) |
   Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
 
+/** 강변의 방에서 보이는 강: x는 벽을 따라 잰 px, t는 아래에서 위로 0~1 */
+function riverView(x: number, t: number, dark: boolean): Color {
+  const bank = 0.5 + Math.sin(x / 37) * 0.012;
+  if (t < bank) {
+    // 물결은 가까울수록 굵다. 밤에는 건너편 등불이 길게 비친다.
+    const row = Math.floor(Math.sqrt(t / bank) * 22);
+    const wave = hash2(Math.floor((x + row * 5) / (13 - row / 2.5)), row);
+    if (dark) return Math.abs((x % 58) - 20) < 2 && row % 2 ? 0xe0b06a : wave > 0.84 ? 0x3a5478 : mix(0x1b2f50, 0x263f63, t / bank);
+    return wave > 0.86 ? 0xc6e4e6 : wave < 0.12 ? 0x3f8196 : mix(0x4b90a5, 0x86bfc9, t / bank);
+  }
+  if (t < bank + 0.035) return dark ? 0x4a4860 : 0xe2d6bc;
+  const crown = bank + 0.16 + Math.abs(Math.sin(x / 9.5 + Math.sin(x / 31) * 2)) * 0.07;
+  if (t < crown) {
+    if (dark) return Math.abs((x % 58) - 20) < 1.5 && t < bank + 0.09 ? 0xffd88a : 0x232c48;
+    const tree = hash2(Math.floor(x / 19), 5);
+    const leaf = tree > 0.72 ? 0x4f7b56 : tree > 0.46 ? 0xd98f3a : tree > 0.24 ? 0xb9523a : 0xe2b250;
+    return hash2(x >> 1, Math.floor(t * 60)) > 0.62 ? shade(leaf, 1.14) : t < bank + 0.07 ? shade(leaf, 0.76) : leaf;
+  }
+  const k = (t - bank) / (1 - bank);
+  if (dark) return hash2(x, Math.floor(t * 70)) > 0.99 ? 0xfff3c4 : mix(0x344268, 0x18203f, k);
+  return Math.sin(x / 23) + Math.sin(x / 9) * 0.4 - Math.abs(t - 0.86) * 14 > 0.6 ? 0xfafdff : mix(0xe2f1f6, 0x92c8ea, k);
+}
+
 /**
  * 통유리 밖의 먼 풍경 한 점. 아래에서 위로 숲, 집들, 강이나 못(쪽마다 다름), 먼 산, 하늘이다. side는 벽마다 다른 수(0~3)다.
  * u는 벽을 따라 잰 px, t는 유리 안에서 아래 0 ~ 위 1이다.
@@ -536,7 +612,7 @@ const VIEW_FRAME = 0x6a5236;
 /** roomWall이 벽에 옮겨 그리는 그림들. 다 읽기 전에 벽을 구우면 오류가 나므로 방에 들어갈 때 이 그림부터 기다린다(GameScene.travel). */
 export const WALL_ART: ReadonlySet<string> = new Set([
   'city/sg-gallery',
-  'city/bf-view', 'city/dt-r-view', 'city/dt-r-view-night', 'city/lm-breach', 'city/lm-dragon', 'city/lm-hull', 'city/lm-islands', 'city/lm-views',
+  'city/bf-view', 'city/lm-breach', 'city/lm-dragon', 'city/lm-hull', 'city/lm-islands', 'city/lm-views',
 ]);
 
 /** 벽 한 점의 색. u는 벽을 따라 잰 px, v는 바닥에서 위로 잰 px, height는 벽 높이, length는 벽 길이, side는 벽마다 다른 수(통유리 풍경의 쪽)다. */
@@ -582,7 +658,7 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
     };
   }
   if (look.roof) {
-    const { width, height: h, data } = spritePixels(night ? 'city/dt-r-view-night' : 'city/dt-r-view');
+    // 난간 밖은 비워 두고 뒤에 깐 시내(game/roofView.ts)가 비치게 한다.
     return (u, v) => {
       // 돌난간: 받침, 배가 부른 기둥들, 갓돌. 여섯 칸마다 굵은 기둥이 갓돌 위로 솟는다.
       const post = u % 96;
@@ -592,10 +668,7 @@ export function roomWall(look: RoomLook, height: number, length: number, side = 
       const k = (u % 8) - 3.5;
       const belly = v < 9 || v > 19 ? 2.6 : 1.4 + Math.sin(((v - 9) / 10) * Math.PI) * 1.9;
       if (v < 22 && Math.abs(k) < belly) return k < -0.6 ? 0xfaf1de : k > 1 ? base : wall;
-      const x = (u + side * 416) % width;
-      const i = (Math.max(0, h - 1 - v) * width + x) * 4;
-      const c = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
-      return v < 22 ? shade(c, 0.82) : c;
+      return null;
     };
   }
   if (look.slope || look.balcony) {
@@ -814,11 +887,12 @@ export function roomDecor(look: RoomLook, [, kind, at, n = 0]: RoomDecor, side: 
           const sea = mix(0x145279, 0x77e4ea, j / h);
           return (u + v) % 23 < 2 ? mix(sea, 0xffffff, 0.5) : sea;
         }
-        if (kind === 'window' || look.windowView === 'sky') {
+        if ((kind === 'window' && !look.river) || look.windowView === 'sky') {
           if (dark || look.windowView === 'sky') return hash2(u, v) > 0.985 ? 0xfff3c4 : mix(0x2a3558, 0x141a36, j / h);
           const g = mix(0xdff3fb, 0x8fc6ea, j / h);
           return (u + v) % 23 < 2 ? mix(g, 0xffffff, 0.5) : g;
         }
+        if (look.river) return riverView(u + side * 311, open ? j / h : 0.28 + (j / h) * 0.72, dark);
         // 아치로는 하늘이 더 보이게 풍경을 조금 내려 잡는다.
         const far = farView(side, u, open ? 0.22 + (j / h) * 0.78 : j / h, dark, look.low);
         return !open && (u + v) % 41 < 2 && !dark ? mix(far, 0xffffff, 0.35) : far;

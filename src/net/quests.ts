@@ -70,7 +70,8 @@ class Quests {
     const { data } = await supabase.rpc('quest_next', { quest: scene.quest, picks: { ...picks, _ticket: scene.ticket } });
     if (!data) this.failed?.();
     if (data?.changes) this.apply?.(data.changes);
-    await this.load();
+    // 이어지는 말이 기다리지 않게 목록은 뒤에서 다시 받는다
+    void this.load();
     return data;
   }
   async quit(quest: string) {

@@ -51,6 +51,11 @@ export class OtherRides {
     return this.list.get(id)?.view;
   }
 
+  /** 그 탈것을 누가 타고 있는지 */
+  riding(ride: string) {
+    return [...this.list.values()].some(({ note }) => note.id === ride);
+  }
+
   /** 도는 놀이 기구에서 남이 앉은 자리 번호들 */
   taken(ride: string) {
     return [...this.list.values()].filter(({ note }) => note.id === ride).map(({ note }) => note.n);

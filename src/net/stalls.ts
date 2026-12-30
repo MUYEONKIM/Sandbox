@@ -5,7 +5,7 @@ import { supabase } from './supabase';
  * 가게에서 음식 사 먹기(2026-12-26, SQL 20270104110000_food_stalls.sql): 차림표, 사서 바로 먹기, 맛본 음식.
  * 이름, 값, 효과, 주인의 한마디는 모두 서버 표에서 온다. 골드와 효과는 서버가 셈하고 화면은 그 답을 따른다.
  */
-export type StallId = 'pojang' | 'noodle' | 'snack' | 'cotton';
+export type StallId = 'pojang' | 'noodle' | 'snack' | 'cotton' | 'rv-pojang' | 'rv-bread' | 'rv-cotton' | 'rv-noodle' | 'rv-snack' | 'rv-mandu';
 
 export interface StallItem extends Meal {
   price: number;

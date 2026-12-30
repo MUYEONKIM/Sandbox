@@ -1,5 +1,6 @@
 import type { RoomLookId } from '../../art/roomLook';
 import type { RoomDef } from '../cityRooms';
+import { STORE_ROOMS } from './store';
 
 /**
  * 다시 꾸민 건물 안 셋(거래소, 도박장, 성형외과)에 얹는 꾸밈과 새 가게 방(2026-12-25, 자리는 모두 제가 정한 것).
@@ -565,91 +566,14 @@ const SHOP_ROOMS = {
   },
 } as const satisfies Record<string, RoomDef>;
 
-/** 백화점의 벽: 기둥 사이마다 긴 창과 벽등. len은 벽 길이(칸) */
-function salonWall(side: 'left' | 'right' | 'frontLeft' | 'frontRight', len: number) {
-  const out: (readonly [typeof side, 'pillar' | 'tallwin' | 'lamp', number, number?])[] = [];
-  for (let at = 0; at + 1 <= len; at += 6) {
-    out.push([side, 'pillar', at]);
-    if (at + 6 <= len) out.push([side, 'tallwin', at + 1.2, 4], [side, 'lamp', at + 5.6]);
-  }
-  return out;
-}
-
 /**
  * 큰 번화가의 새 방 넷(2026-12-30 "좀 넓고 실사처럼 제대로 꾸며져있으면 좋겠다"). 자리는 모두 제가 정한 것이고 그림은 큰 번화가 그림의 크림, 청록, 금빛을 따른다.
- * - 백화점 28 × 24: 가운데 분수, 큰 샹들리에 둘, 뒤 벽은 향수와 모자, 왼쪽 벽은 시계. 뒤 귀퉁이 둥근 계단이 옥상으로 간다.
- * - 옥상 26 × 22: 하늘이 트인 방. 돌난간 밖은 시내 지붕들이고, 가운데 회전목마는 이 방 안에서 탄다(rides).
+ * - 백화점 네 층과 옥상은 store.ts에 있다.
  * - 시계탑 22 × 18: 벽을 따라 도는 계단 끝에 큰 시계판, 그 앞의 톱니 셋은 돈다(downTown.ts).
  * - 음반 가게 20 × 16: 가운데 축음기를 누르면 곡을 고른다(gramophone.ts).
  */
 export const BIG_TOWN_ROOMS = {
-  down_depart: {
-    name: '백화점',
-    size: [28, 24],
-    look: 'salon',
-    out: { at: 12, to: 'citydown', art: 'shop' },
-    steps: [{ x: 3, y: 5, to: 'down_roof', label: '옥상 정원', stand: [23, 17] }],
-    zones: [
-      [0, 0, 6, 6, 'compass'], [8, 6, 20, 18, 'star'], [20, 11, 27, 13, 'runner'], [8, 1, 14, 4, 'rose_rug'], [17, 1, 25, 5, 'mustard_rug'],
-      [1, 9, 5, 17, 'navy_rug'], [9, 19, 18, 22, 'green_rug'], [20, 17, 26, 22, 'cream_rug'], [2, 18, 6, 22, 'plum_rug'],
-    ],
-    walls: [
-      ...salonWall('right', 28), ...salonWall('left', 24), ...salonWall('frontLeft', 28),
-      ['frontRight', 'pillar', 0], ['frontRight', 'tallwin', 1.2, 4], ['frontRight', 'lamp', 5.6], ['frontRight', 'pillar', 6], ['frontRight', 'lamp', 9],
-      ['frontRight', 'lamp', 15.5], ['frontRight', 'pillar', 18], ['frontRight', 'tallwin', 18.8, 4],
-    ],
-    props: [
-      ['city/lm-stairs', 2, 2, 3, 3], ['city/bf-fountain', 12, 10, 5, 5],
-      ['land/kc-chandelier', 11, 3, 1, 1], ['land/kc-chandelier', 3, 12, 1, 1],
-      // 향수
-      ['city/dt-r-perfume', 8, 0, 2, 1], ['city/dt-r-perfume', 10, 0, 2, 1], ['city/dr-vanity', 13, 0, 2, 1], ['city/dt-r-perfume', 10, 3, 2, 1],
-      // 모자와 옷
-      ['city/dr-manq-a', 17, 0, 1, 1], ['city/dr-shoes', 18, 0, 2, 1], ['city/dr-manq-b', 20, 0, 1, 1], ['city/dr-rack-a', 21, 0, 3, 1], ['city/dr-manq-a', 24, 0, 1, 1],
-      ['city/dt-r-hats', 18, 3, 2, 1], ['city/dt-r-hats', 21, 3, 2, 1], ['city/dr-wcounter-x', 25, 3, 1, 3],
-      // 시계
-      ['city/dt-r-watch-x', 0, 9, 1, 2], ['city/dt-r-watch-x', 0, 11, 1, 2], ['city/dt-r-watch-x', 0, 14, 1, 2], ['city/dt-r-watch-x', 0, 16, 1, 2],
-      ['city/dt-r-watch-x', 3, 11, 1, 2], ['city/dt-r-watch-x', 3, 14, 1, 2],
-      // 안내대, 앞쪽 피아노와 여행 가방
-      ['city/dr-recept', 22, 8, 3, 1], ['city/dr-piano', 3, 19, 2, 2], ['city/gt-r-bags', 20, 21, 2, 1], ['city/dr-manq-b', 6, 23, 1, 1], ['city/dr-manq-a', 4, 23, 1, 1],
-    ],
-    furniture: [
-      ['rd_bench_wood_2', 14, 17], ['rd_bench_wood_2', 14, 8], ['rd_bench_wood_1', 10, 12],
-      ['rd_ottoman', 9, 3], ['rd_ottoman', 13, 3], ['rd_mirror_tall', 26, 0], ['rd_mirror_stand_1', 16, 0],
-      ['rd_sofa_chester_1', 10, 19], ['rd_table_marble', 11, 21], ['rd_armchair_2', 9, 21], ['rd_armchair_4', 16, 21], ['rd_sofa_two_1', 15, 19],
-      ['rd_vase_flowers', 11, 21], ['rd_gift_big', 23, 19], ['rd_gift_box', 24, 19], ['rd_gift_small', 23, 20], ['rd_bear', 25, 20], ['rd_balloons', 22, 18], ['rd_penguin_doll_1', 24, 21],
-      ['rd_plant_palm', 7, 0], ['rd_plant_palm', 15, 0], ['rd_plant_palm', 27, 0], ['rd_plant_palm', 0, 7], ['rd_plant_palm', 0, 23], ['rd_plant_palm', 27, 23],
-      ['rd_plant_monstera', 8, 23], ['rd_plant_monstera', 19, 23], ['rd_plant_round', 27, 9], ['rd_plant_round', 27, 15], ['rd_plant_tulip', 8, 18], ['rd_plant_tulip', 20, 18], ['rd_plant_tulip', 8, 6],
-    ],
-  },
-  down_roof: {
-    name: '옥상 정원',
-    size: [26, 22],
-    look: 'rooftop',
-    steps: [{ x: 23, y: 19, to: 'down_depart', label: '백화점', stand: [3, 7] }],
-    flights: [{ area: [22, 18, 24, 20], up: 'y-' }],
-    zones: [
-      [1, 1, 7, 8, 'lawn'], [1, 15, 7, 20, 'lawn'], [8, 6, 17, 15, 'deck'], [19, 4, 24, 12, 'deck'],
-    ],
-    props: [
-      // 온실과 텃밭
-      ['city/hm-greenhouse', 2, 2, 2, 2], ['city/hm-greenhouse', 4, 2, 2, 2], ['city/hm-potshelf', 1, 1, 1, 1], ['city/hm-potshelf', 6, 1, 1, 1],
-      ['city/hm-veg-tomato', 2, 6, 1, 1], ['city/hm-veg-lettuce', 3, 6, 1, 1], ['city/hm-veg-carrot', 4, 6, 1, 1], ['city/hm-veg-cabbage', 5, 6, 1, 1], ['city/hm-can', 6, 6, 1, 1],
-      ['land/y-scope', 18, 1, 2, 2], ['land/y-scope', 1, 11, 2, 2],
-      // 난간을 따라 선 돌 꽃밭과 나무
-      ['city/dt-bed', 9, 0, 2, 1], ['city/dt-bed', 12, 0, 2, 1], ['city/dt-bed', 15, 0, 2, 1], ['city/dt-bed', 22, 0, 2, 1], ['city/dt-bed-x', 0, 9, 1, 2], ['city/dt-bed-x', 0, 14, 1, 2], ['city/dt-bed-x', 0, 18, 1, 2],
-      ['city/dt-tree', 8, 0, 1, 1], ['city/dt-tree', 11, 0, 1, 1], ['city/dt-tree', 14, 0, 1, 1], ['city/dt-tree', 25, 0, 1, 1], ['city/dt-tree', 0, 13, 1, 1], ['city/dt-tree', 0, 21, 1, 1],
-      ['city/bf-planter-a', 8, 6, 1, 1], ['city/bf-planter-a', 17, 6, 1, 1], ['city/bf-planter-a', 8, 15, 1, 1], ['city/bf-planter-a', 17, 15, 1, 1],
-      ['city/dt-lamp', 8, 4, 1, 1], ['city/dt-lamp', 17, 4, 1, 1], ['city/dt-lamp', 8, 17, 1, 1], ['city/dt-lamp', 17, 17, 1, 1],
-      ['city/dt-bench', 11, 6, 1, 1], ['city/dt-bench', 14, 6, 1, 1], ['city/dt-seat', 11, 16, 1, 1], ['city/dt-seat', 14, 16, 1, 1],
-      ['city/dt-parasol', 20, 5, 1, 1], ['city/dt-parasol', 23, 7, 1, 1], ['city/dt-parasol', 20, 10, 1, 1], ['city/hm-swingseat', 3, 17, 2, 1],
-      ['city/hm-tree-a', 6, 19, 1, 1], ['city/hm-tree-b', 2, 19, 1, 1],
-    ],
-    closed: [[10, 8, 15, 13]],
-    rides: [{
-      id: 'roof-carousel', name: '옥상 회전목마', sprite: 'city/fr-blank', x: 10, y: 8, w: 6, d: 6, stand: [12, 14],
-      car: 'city/fr-blank', spin: true, path: [[12, 14, 0], [12, 14, 0]], ms: 60000, to: { at: [12, 14] },
-    }],
-  },
+  ...STORE_ROOMS,
   down_clock: {
     name: '시계탑',
     size: [22, 18],
