@@ -6279,6 +6279,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private clearMap(to: MapId) {
+    this.hud.clearMapNotices();
     this.otherRides.clear();
     this.plain?.leave(to);
     this.road?.leave(to);
