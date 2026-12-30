@@ -397,11 +397,14 @@ export class FairFun {
     this.play(ring(FANFARE, 0.17, { type: 'sawtooth', gain: 0.05, lowpass: 2400, attack: 0.02, release: 0.18, detune: 6 }));
     this.salute = this.host.scene.time.now;
     this.order = [...ARMORS.keys()];
-    const view = this.host.scene.cameras.main.worldView;
-    const fall = (top: number) => this.bit('petal', random(view.left, view.right), top, { vx: random(-14, 14), vy: random(38, 70), life: view.height / 45, color: PETALS[Math.floor(Math.random() * 4)], n: Math.random() * 9 });
-    // 첫 꽃잎은 화면 곳곳에서 바로 보인다.
-    for (let i = 0; i < 50; i++) fall(random(view.top, view.top + view.height * 0.6));
-    this.every(9000, 45, () => fall(view.top - 8));
+    // 홀의 바닥 칸마다 천장 높이에서 내려앉는다. 방 밖에는 날리지 않는다.
+    const fall = (from: number) => {
+      const at = this.spot(random(1, 29), random(1, 25)), vy = random(30, 52);
+      this.bit('petal', at.x, at.y - from, { vx: random(-8, 8), vy, life: from / vy, color: PETALS[Math.floor(Math.random() * 4)], n: Math.random() * 9 });
+    };
+    // 첫 꽃잎은 홀 곳곳에서 바로 보인다.
+    for (let i = 0; i < 70; i++) fall(random(20, 96));
+    this.every(9000, 26, () => fall(96));
   }
 
   private cake() {
