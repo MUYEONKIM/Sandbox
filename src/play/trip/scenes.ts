@@ -267,6 +267,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   let dye: Map<Hue, Hue> | undefined;
   /** 되비치는 동안: 이 세로줄을 가운데로 왼쪽과 오른쪽이 뒤집히고 수정의 빛깔이 된다 */
   let pane: number | null = null;
+  let framed = false;
   const flipped = (s: Piece, x: number): Piece => ({ ...s, x: 2 * x - s.x, turn: s.turn && -s.turn, spin: s.spin && -s.spin, vx: s.vx && -s.vx, bow: s.bow && -s.bow, flip: s.along ? s.flip : !s.flip, to: s.to && [2 * x - s.to[0], s.to[1]], path: s.path && ((u, t) => { const [px, py] = s.path!(u, t); return [2 * x - px, py]; }) });
   const glassy = (hue: Hue): Hue => (((hue[0] >> 16) & 255) + ((hue[0] >> 8) & 255) + (hue[0] & 255) < 330 ? hue : MIRRORED[hue[1] % 3 ? 0 : 1]);
   const put = (art: Art, hue: Hue, piece: Piece) => {
@@ -361,7 +362,7 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   /** 화면 전체의 옅은 빛. 1초에 세 번을 넘지 않는다(눈 보호) */
   let flashed = -1000;
   function flash(hue: Hue, a = 0.3, wait = 0) {
-    if (past) return;
+    if (past || framed) return;
     const [, cool] = dye?.get(hue) ?? hue;
     const now = performance.now() + wait;
     if (now - flashed < 360) return;
@@ -779,9 +780,9 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   const dyes = Object.fromEntries(Object.entries(GUEST_DYES).map(([who, [main, side]]) => [who, new Map<Hue, Hue>([...[SILVER, CREAM, COFFEE, MOLTEN, GLASS, NIGHT, FROST, FLAME, HEMP].map((h) => [h, main] as const), ...[GOLD, MINT, LEAF, STEAM].map((h) => [h, side] as const)])]));
   let doer = '';
   const forked = forkLooks(brush, { SILVER, CREAM, COFFEE, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, LEAF, DEEP, DUSK, SOIL });
-  /** 갈래의 크기와 색으로 그린다. 큰 강화는 조금 크다 */
+  /** 큰 강화는 조금 키우고, 갈래로 비춘 장면은 비추는 물건 곁에 작게 그린다. */
   function inFork(id: string, f: ForkOf | undefined, draw: () => void) {
-    slim = (SLIM[id] ?? SLIM_ONE) * (f?.fine ? 1.05 : 1);
+    slim = (SLIM[id] ?? SLIM_ONE) * (framed ? 0.72 : f?.fine ? 1.05 : 1);
     broad = BROAD.includes(id);
     dye = f ? forked.look(f).dye : id.startsWith('gs_') ? undefined : dyes[doer];
     draw();
@@ -5186,10 +5187,16 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
       guest.begin(at);
     },
     /** draw가 그리는 것을 x의 세로줄로 뒤집어 수정의 빛깔로 비춘다. x가 null이면 그대로 */
-    reflect(x: number | null, draw: () => void) {
+    reflect(x: number | null, draw: () => void, local = false) {
       pane = x;
-      draw();
-      pane = null;
+      // 갈래로 비춘 빛은 물건에만 남긴다. 본디 장면의 화면 전체 번쩍임은 옮기지 않는다.
+      framed = local;
+      try {
+        draw();
+      } finally {
+        pane = null;
+        framed = false;
+      }
     },
     /** 둘이 함께 쓰기 직전에: 두 사람과 우리 셋의 칸 */
     together(at: PairCast) {
