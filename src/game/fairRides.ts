@@ -194,11 +194,17 @@ class Assembly implements FairRide, Pen {
   }
 
   clear() {
+    this.shelve();
+    for (const sheet of this.ahead) sheet.clear();
+    this.ahead = [];
+  }
+
+  /** 화면 밖에 오래 있던 것의 그림을 내린다. 돌기 전에 받는 묶음(ahead)은 둔다: 받다가 버리면 그것을 기다리는 돌기가 끝나지 않는다. */
+  private shelve() {
     for (const image of [...this.images, ...this.glows]) image.destroy();
     this.images = [];
     this.glows = [];
-    for (const sheet of [...this.sheets, ...this.ahead]) sheet.clear();
-    this.ahead = [];
+    for (const sheet of this.sheets) sheet.clear();
   }
 
   /** 그 방향의 낮 묶음과 밤 불빛 묶음 */
@@ -296,7 +302,7 @@ class Assembly implements FairRide, Pen {
         this.load(night);
       }
       if (this.images.length || this.sheets[0].ready) {
-        if (time - this.lastSeen > KEEP_MS) this.clear();
+        if (time - this.lastSeen > KEEP_MS) this.shelve();
         else if (this.images[0]?.visible) for (const image of [...this.images, ...this.glows]) image.setVisible(false);
       }
       return;

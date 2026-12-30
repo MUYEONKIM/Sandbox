@@ -48,6 +48,8 @@ interface KeyActions {
   /** R: 들고 있는 가구를 돌린다. */
   onRotate(): void;
   onEscape(): void;
+  /** 3D로 타는 화면이 게임을 덮고 있는지. 그동안은 창을 여는 키를 받지 않는다(열려도 보이지 않는다). */
+  covered(): boolean;
   onChat(): void;
   /** M: 모험 지역 전체지도를 열고 닫는다(2026-11-25, 모험 지역 맵에서만 듣는다). */
   onMap(): void;
@@ -127,6 +129,7 @@ export class Keys {
       return;
     }
     if (e.repeat) return;
+    if (this.actions.covered() && !/^(?:Space|KeyF|Escape|Enter|NumpadEnter)$/.test(e.code)) return;
 
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (digit) {

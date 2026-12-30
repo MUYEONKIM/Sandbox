@@ -333,6 +333,22 @@ export const TRIP_ART = {
   crew: ['barista', 'smith', 'doctor', 'stargazer', 'explorer', 'chef'],
   /** 지역의 열넷: faces-folk.webp(14×3)의 세로줄 차례 */
   folk: ['shepherd', 'trapper', 'lamplighter', 'watcher', 'mirrorkeeper', 'rosekeeper', 'ringsmith', 'duneguide', 'cavepainter', 'letterdiver', 'eggkeeper', 'glassblower', 'gatekeeper', 'namekeeper'],
+  /** 랜드마크의 손님: faces-guests.webp(6×3)의 세로줄 차례. 아직 못 만났으면 이름도 그림도 화면에 두지 않는다 */
+  guests: ['visitor_01', 'visitor_02', 'visitor_03', 'visitor_04', 'visitor_05', 'visitor_06'],
+  /** marks-guests.webp(12×6)의 칸 가운데 기술이 아닌 것: 다른 모습의 네 표식과 새 효과의 표식. 손님이 화면에 나올 때만 받는다 */
+  guestSigns: { visitor_06_1d: 54, visitor_06_2d: 55, visitor_06_3d: 56, visitor_06_4d: 57, mirror: 58, chime: 59, encore: 60, shelling: 61, spring: 62, beast: 63, human: 64, toll: 65 } as Record<string, number>,
+  /** props-guests.webp(3×3)의 칸: 손에 쥔 것과 칸 위의 작은 것. 한 가지 색으로 칠하는 붓 그림이다 */
+  guestProps: ['blade', 'broom', 'pagoda', 'lantern', 'cannon', 'reticle', 'spade', 'claws', 'well'],
+  /** 필살기에 크게 나오는 그린 그림: ult-<사람>.webp에서의 자리 [사람, 왼쪽, 위, 너비, 높이(모두 0~1)]와 너비÷높이. 그 사람이 함께 간 판에서만 받는다 */
+  guestUlts: {
+    shard: ['visitor_01', 0, 0, 1, 1, 420 / 832],
+    tower: ['visitor_02', 0, 0, 560 / 968, 1, 560 / 841],
+    toller: ['visitor_02', 568 / 968, 0, 400 / 968, 404 / 841, 400 / 404],
+    train: ['visitor_03', 0, 0, 1, 1, 1000 / 669],
+    ship: ['visitor_04', 0, 0, 1, 1, 900 / 605],
+    crown: ['visitor_05', 0, 0, 1, 1, 620 / 407],
+    dragon: ['visitor_06', 0, 0, 1, 1, 1080 / 718],
+  } as Record<string, [string, number, number, number, number, number]>,
   /** 그림이 아직 없는 사람. 화면에는 이름만 나오고 파일도 부르지 않는다. <id>, mood-<id>, <id>-great, sit-<id>.webp와 faces-folk의 칸을 넣으면 여기서 지운다 */
   undrawn: [] as string[],
   /** seals.webp(3×2)의 칸: 등급의 봉인 */

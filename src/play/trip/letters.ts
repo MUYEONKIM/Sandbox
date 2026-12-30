@@ -47,7 +47,7 @@ const sheetOf = () => {
 };
 
 /** 등급의 빛은 두 곳에만 있다: 금이 간 봉인 밑(light)과 뒤에 번지는 붓 자국(marks, 높을수록 여러 겹). 흰 번쩍임은 어디에도 없다 */
-const BURST: Record<HeroGrade, { light: string; marks: string; power: number; sfx: SfxKey }> = {
+export const BURST: Record<HeroGrade, { light: string; marks: string; power: number; sfx: SfxKey }> = {
   R: { light: '#8f5a34', marks: '', power: 0.8, sfx: 'equip' },
   SR: { light: '#4f8796', marks: ink('splat', 2, '--c:#24434d'), power: 1.1, sfx: 'equip' },
   SSR: { light: '#d98a2f', marks: ink('splat', 0, '--c:#6a3413') + ink('splat', 3, '--c:#9c5a1b;transform:scale(.72)'), power: 1.5, sfx: 'forge_success' },

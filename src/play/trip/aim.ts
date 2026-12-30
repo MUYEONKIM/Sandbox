@@ -25,6 +25,12 @@ export function aimAlly(R: TripRun, id: string): string {
   // 낙뢰가 모인 사람에게 쓰면 막게 되는 기술이면 그 사람을 먼저 고른다
   const { bolt } = s.fight!;
   if (bolt && R.holds(id, bolt)) return bolt;
+  // 한 번 더 움직이게 하는 기술이면 이미 움직인 사람 가운데 피해가 가장 큰 사람
+  const spent = k.again ? up.filter((h) => h.acted && h.id !== k.who) : [];
+  if (spent.length) {
+    const might = (id: string) => Math.max(0, ...R.rules.heroes[id].skills.map((q) => R.skill(q)).map((q) => q.dmg * q.hits));
+    return spent.reduce((a, b) => (might(b.id) > might(a.id) ? b : a)).id;
+  }
   if (k.heal) return up.reduce((a, b) => (b.max - b.hp > a.max - a.hp ? b : a)).id;
   const energy = s.fight!.energy - k.cost;
   const near = R.reach().length > 0;

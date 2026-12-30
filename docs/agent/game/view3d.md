@@ -1,6 +1,6 @@
 # 3D 장면을 더하는 법
 
-개발 모드에서만 연다. `src/view3d/scenes.ts`의 `scenes` 표에 `'my-room': () => import('./scenes/my-room')`을 넣고 `src/view3d/scenes/my-room.ts`를 만든다. 첫 화면과 다른 장면에 모형이나 그림을 넣지 않는다.
+켜고 끄는 스위치는 `src/view3d/on.ts`의 `VIEW3D_ON` 하나다. 끄면 모두 예전 화면이다. 장면을 더할 때는 `src/view3d/scenes.ts`의 `scenes` 표에 `'my-room': () => import('./scenes/my-room')`을 넣고 `src/view3d/scenes/my-room.ts`를 만든다. 첫 화면과 다른 장면에 모형이나 그림을 넣지 않는다.
 
 ```ts
 import type { Kit } from '../viewer';
@@ -29,5 +29,7 @@ export function build(kit: Kit): World {
 - **나가는 단추 없이**: `leave = ''`이면 단추를 만들지 않는다(부르는 쪽의 창에 이미 있을 때). 도트의 촘촘함은 `export const grain`(기본 .42)으로 바꾼다.
 - **넘길 것이 있는 장면**: `preloadView3D(id, extra)`의 extra가 `load(extra)`로 간다. 어느 지역, 누구인지에 따라 그림을 다르게 받는다.
 - **재우고 다시 쓰기**: `viewer.mount(...)`가 준 것의 `rest()`는 그리기를 멈추고 화면에서 떼며, `wake(바뀐 것)`은 새 root에 붙여 바로 다시 그린다. 이때 장면의 `enter()`가 불린다. 다 쓰면 받은 것을 그대로 불러 버린다. 쓰는 곳은 `play/trip/view3d.ts`다.
+- **닫기와 키(2026-12-30)**: 장면은 `history`와 `keydown`을 직접 다루지 않는다. 휴대폰의 뒤로 가기는 `look.ts`의 `closeOnBack(close)`이 기록 한 칸으로 받고, 돌려받은 것을 닫힐 때 부르면 그 칸을 치운다. 탈것은 `cityTransit.ts`의 `hookBack`이 타자마자 건다(아직 내릴 수 없는 때면 다시 건다). Esc는 `main.ts`의 `onEscape`가 열린 창을 먼저 닫고, 없으면 내린다(`GameScene.leaveRideView`). 3D가 게임을 덮은 동안 `Keys`는 F, 빈칸, 엔터(채팅), Esc만 받는다(`covered`).
+- **열리는 때**: `viewer.ts`는 첫 장을 그린 뒤에 `cover(true)`와 `ready`를 부른다. 먼저 덮으면 장면을 짓는 0.1~0.4초 동안 까맣게 빈다. 사람이 눌러서 여는 것은 `look.ts`의 `loadSoon(id)`로 다 받은 뒤에 연다. 받는 사이에 자리를 떴으면 열지 않고, 4초가 넘으면 예전 화면을 연다.
 - 개발 주소는 `?view3d=my-room&phase=evening&clear`다. 시간대와 도트는 생략할 수 있다. 브라우저에서 PC·휴대폰과 닫기, 맵 복귀를 확인한다. 화면에는 조작법이나 조건을 적지 않는다.
 - 그리기 120회, 삼각형 18만, 텍스처 48MB 이내. 실시간 그림자와 후처리는 쓰지 않는다. GT 730에서 1920×1080 50fps, 812×794 배율 2.5 55fps가 목표다.

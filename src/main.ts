@@ -491,7 +491,10 @@ function enterGame(
   };
   const showToggle = uiToggle(root, () => setUiHidden(!root.classList.contains('ui-hidden')));
   const showUi = () => setUiHidden(false);
+  const windowOpen = () =>
+    hud.isOpen || office.isOpen || dungeon.isOpen || adventureWindow.isOpen || coop.isOpen || shop.isOpen || forge.isOpen || castle.isOpen || fame.isOpen || board.isOpen || exchange.isOpen || elevator.isOpen || casino.isOpen || anyModalOpen();
   const keys = new Keys({
+    covered: () => scene.rideCovers,
     onScoreboard: (open) => (open ? void killBoard.show() : killBoard.hide()),
     onSlot: (index) => {
       hud.onBarUse?.();
@@ -544,6 +547,7 @@ function enterGame(
         worldMap.close();
         return;
       }
+      if (!windowOpen() && scene.leaveRideView()) return;
       hud.close();
       office.close();
       dungeon.close();
@@ -561,9 +565,7 @@ function enterGame(
     },
     onChat: () => {
       showUi();
-      const windowOpen =
-        hud.isOpen || office.isOpen || dungeon.isOpen || adventureWindow.isOpen || coop.isOpen || shop.isOpen || forge.isOpen || castle.isOpen || fame.isOpen || board.isOpen || exchange.isOpen || elevator.isOpen || casino.isOpen || anyModalOpen();
-      if (!windowOpen) chat.open();
+      if (!windowOpen()) chat.open();
     },
   });
 

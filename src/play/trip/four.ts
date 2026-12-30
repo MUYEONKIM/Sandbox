@@ -1,4 +1,5 @@
 import { folkScene } from './folk';
+import { guestScene } from './guests';
 import type { TripRun } from './run';
 
 /** 네 기술 원정의 전투에만 쓰는 것(2026-12-29): 새 기술이 빌려 쓰는 장면, 얼굴에 차는 필살기, 도발과 반격과 부르기의 표식 */
@@ -13,7 +14,8 @@ const LIKE: Record<string, string> = {
   hawk: 'stand', hook: 'pick', snare: 'rope', windcoat: 'stand', leap: 'pick', avalanche: 'gale',
   sear: 'flame', chop: 'pan', simmer: 'meal', lid: 'stand', taste: 'meal', feast: 'meal',
 };
-export const likeOf = (id: string) => LIKE[id] ?? folkScene(id) ?? id;
+/** other면 다른 모습일 때의 장면 */
+export const likeOf = (id: string, other = false) => LIKE[id] ?? folkScene(id) ?? guestScene(id, other) ?? id;
 
 /** 사람마다 고르는 기술이 넷인 판 */
 export const isFour = (R: TripRun) => R.s.party.some((h) => R.rules.heroes[h.id].skills.length === 4);

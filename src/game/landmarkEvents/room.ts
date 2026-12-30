@@ -5,7 +5,7 @@ import { places } from '../../view3d/places';
 import { fishIcon } from '../../art/fishArt';
 import { ensureSprites, sprite, type SpriteName } from '../../art/sprites';
 import { gridToWorld, depthOf, viewDir, viewTurn } from '../../iso';
-import { landmarkBook, landmarkVisit, type Visit } from '../../net/landmarkEvents';
+import { landmarkBook, landmarkVisit, type Guest, type Visit } from '../../net/landmarkEvents';
 import { SOUVENIR_SHEET, souvenirFrame } from '../../souvenirDecor';
 import { sound } from '../../sound/engine';
 import { anyModalOpen, Modal } from '../../ui/modal';
@@ -13,7 +13,8 @@ import { tellTale, type Tale } from '../../ui/tale';
 import { bitmapFlipWorks } from '../adventureBackdrop';
 import { ROOM_AT } from '../cityRooms';
 import { alphaMask } from '../alphaMask';
-import type { Press } from '../pressMarks';
+import type { GuestRoom } from '../landmarkGuests/room';
+import { markPressed, type Press } from '../pressMarks';
 import { constellation, incident, inRoomTalk, readTrace, showStage } from './stage';
 
 type Tile = { x: number; y: number };
@@ -21,7 +22,8 @@ type Spot = Tile & { id: string; stand: readonly [number, number] };
 export type Script = Record<string, Record<string, readonly [number, string, boolean?]>>;
 type Movement = 'tilt' | 'rise' | 'fall' | 'grow' | 'roll' | 'slide' | 'light' | 'shade';
 export type Cues = Partial<Record<number, readonly [SpriteName, Movement, string?]>>;
-type Action = Tile & { stand: Tile; event: number; verb: string };
+/** wait: 아직 때가 아니라 살펴보기만 되는 자리의 귀띔 */
+type Action = Tile & { stand: Tile; event: number; verb: string; wait?: string };
 type Strip = Phaser.GameObjects.Image;
 interface Host {
   scene: Phaser.Scene;
@@ -30,6 +32,8 @@ interface Host {
   face(tile: Tile): void;
   nap(tile: Tile): void;
   say(text: string): void;
+  /** 내 머리 위의 귀띔 */
+  tell(text: string): void;
   mate(): string | undefined;
   names(): [string, string];
   storage: string;
@@ -38,10 +42,20 @@ interface Host {
   floor(): Strip | null;
   texture(name: SpriteName): string;
   art(tile: Tile): readonly Strip[];
+  walkable(tile: Tile): boolean;
+  /** 문과 나가는 칸에서 가까운가 */
+  door(tile: Tile): boolean;
+  meet(guest: Guest): void;
 }
 
 const near = (a: Tile,b: Tile) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) <= 1;
 const at = (a: Tile,b: Tile) => a.x === b.x && a.y === b.y;
+const LOOK = '살펴보기';
+/** 때를 기다리는 일의 귀띔. 뜻밖의 일(10, 14)에는 없다 */
+const waiting = (event: number, visit: Visit) => event === 5 ? '새벽에 오면 다른 모습이 보일지도..?'
+  : event === 6 ? '밤에 오면 다른 모습이 보일지도..?'
+  : event === 12 ? '누군가와 함께 오면 좋을지도..?'
+  : event === 13 ? `${visit.events[13][0]}에 다시 오면 달라져 있을지도..?` : undefined;
 const KINDS = ['새벽','밤','입장','봄','여름','가을','겨울','둘이서','두 번째 사건'];
 const center = (a: Tile) => gridToWorld(a.x + .5, a.y + .5);
 
@@ -60,7 +74,7 @@ export class EventRoom {
   private hidden: readonly Strip[] = [];
   private wash?: Strip;
   private plankton?: Phaser.GameObjects.Graphics;
-  waterStep?: (tile: Tile) => void;
+  private waterStep?: (tile: Tile) => void;
   private washState = '';
   private washRevision = 0;
   private bitmap?: ImageBitmap;
@@ -80,6 +94,10 @@ export class EventRoom {
   private motion?: Phaser.Tweens.Tween;
   private stopped = false;
   private burst?: Phaser.GameObjects.Graphics;
+  private guests?: GuestRoom;
+  private guestGoal?: Tile;
+  /** 지금 자리의 귀띔을 이미 보았다. 그 자리를 떠나거나 귀띔이 바뀌면 다시 살펴볼 수 있다 */
+  private peeked = false;
   /** 흔들리는 물건이 원래 있던 자리 */
   private rest: [Strip,number,number][] = [];
   private tops = new Map<string,number>();
@@ -134,21 +152,27 @@ export class EventRoom {
     this.goal = undefined;
     this.visitor?.destroy();
     this.visitor = undefined;
+    if (this.visit?.look?.text !== visit.look?.text) this.peeked = false;
     this.visit = visit;
     for (const spot of spots) {
       const rule = script[map]?.[spot.id];
       if (!rule) continue;
       const [event,verb] = rule;
-      if (!visit.allowed.includes(event) || (event === 9 && this.host.mate() === visit.visitor)) continue;
-      this.actions.push({ x: spot.x + ROOM_AT, y: spot.y + ROOM_AT, event, verb,
+      const on = visit.allowed.includes(event);
+      const wait = (on && (event !== 12 || this.host.mate())) || visit.seen.includes(event) ? undefined : waiting(event,visit);
+      if (!wait && (!on || (event === 9 && this.host.mate() === visit.visitor))) continue;
+      this.actions.push({ x: spot.x + ROOM_AT, y: spot.y + ROOM_AT, event, verb, wait,
         stand: { x: spot.stand[0] + ROOM_AT, y: spot.stand[1] + ROOM_AT } });
     }
+    // 나란한 두 자리에서는 지금 할 수 있는 일이 먼저다
+    this.actions.sort((a,b) => Number(!!a.wait) - Number(!!b.wait));
     if (this.actions.some(a => a.event === 4)) {
       const name = this.site === 'sky' ? 'land/st-chest-open' : 'land/fo-chest-open';
       await ensureSprites([name]);
       if (this.stopped || revision !== this.revision) return;
       this.chest ??= this.host.scene.add.image(0,0,this.host.texture(name)).setOrigin(.5,.8);
     }
+    void this.greet(visit);
     this.relayout();
     const surprise = this.actions.find(a => a.event === 10 || a.event === 14);
     if (surprise) this.arrival(surprise);
@@ -191,7 +215,44 @@ export class EventRoom {
     this.flash(a);
   }
 
+  /** 랜드마크의 손님: 서버가 보인다고 한 때만 그리는 코드를 받는다 */
+  private async greet(visit: Visit) {
+    const { guest } = visit;
+    if (!guest && !this.guests) return;
+    const spotOf = (event: number) => {
+      const id = Object.entries(this.script[this.map] ?? {}).find(([, rule]) => rule[0] === event)?.[0];
+      return this.spots.find(s => s.id === id);
+    };
+    const spot = spotOf(guest?.at ?? 4);
+    if (guest && !spot) return;
+    const { GuestRoom } = await import('../landmarkGuests/room');
+    if (this.stopped || this.visit?.guest !== guest) return;
+    const place = (t: Tile) => ({ x: t.x + ROOM_AT, y: t.y + ROOM_AT });
+    this.guests ??= new GuestRoom({
+      scene: this.host.scene,
+      here: this.host.here,
+      walkable: this.host.walkable,
+      art: this.host.art,
+      kept: tile => this.host.door(tile) || this.spots.some(s => at(place(s),tile) || at(place({ x: s.stand[0], y: s.stand[1] }),tile)),
+      watching: () => !anyModalOpen(),
+      meet: who => this.host.meet(who),
+    });
+    // 방의 가장 큰 볼거리(0)에서 나타나는 사람도 있다
+    const big = spotOf(0) ?? spot;
+    await this.guests.set(guest, spot ? place(spot) : { x: 0, y: 0 }, big && place(big));
+  }
+
+  /** 만남이 끝났다: 서버에서 다시 받아 그 자리에 있는 사람으로 둔다 */
+  async met() {
+    const visit = await landmarkVisit(this.site);
+    if (!visit || this.stopped || !this.visit) return;
+    this.visit.guest = visit.guest;
+    this.visit.look = visit.look;
+    await this.greet(this.visit);
+  }
+
   relayout() {
+    this.guests?.relayout();
     this.clearBurst();
     this.motion?.stop();
     this.markers.forEach(g => g.destroy());
@@ -215,6 +276,7 @@ export class EventRoom {
         }
         this.chest.setVisible(true).setPosition(pos.x,pos.y).setDepth(depthOf(a.x,a.y)+19);
       }
+      if (a.wait) continue;
       if (a.event===this.lasting && this.glow) this.object(a,false);
       if (![5,6,10,13,14].includes(a.event)) continue;
       if (this.object(a,false)) continue;
@@ -312,7 +374,7 @@ export class EventRoom {
       ctx.globalAlpha = event === 6 ? .95 : .44;
       ctx.drawImage(this.sky,0,0,w,h);
       ctx.globalAlpha = 1;
-      const p = center(this.actions.find(a=>a.event===6) ?? this.effect ?? this.host.here());
+      const p = center(this.actions.find(a=>a.event===6 && !a.wait) ?? this.effect ?? this.host.here());
       const origin = { x:p.x-floor.x+200, y:p.y-floor.y+200 };
       const {dx,dy} = viewDir(0,1);
       const x = origin.x + (dx-dy)*29;
@@ -558,6 +620,7 @@ export class EventRoom {
       this.shade.destroy();
     }
     this.modal?.close();
+    this.guests?.leave();
     this.tale?.close();
     this.clearVeil();
     this.removeWash();
@@ -571,16 +634,38 @@ export class EventRoom {
     this.markers.forEach(m => m.destroy());
   }
 
-  /** 지금 할 수 있는 일. 둘이서 하는 일은 동료가 함께 있을 때만이다 */
+  /** 지금 할 수 있는 일과 살펴볼 자리. 둘이서 하는 일은 동료가 함께 있을 때만이다 */
   private get live() {
-    return this.actions.filter(a => a.event !== 12 || !!this.host.mate());
+    return this.actions.filter(a => a.wait || a.event !== 12 || !!this.host.mate());
+  }
+
+  /** 그 자리에서 살펴보면 나올 귀띔. 이미 보았으면 원래 하는 일이 먼저다 */
+  private peek(a: Action) {
+    const look = this.visit?.look;
+    return a.wait ?? (look?.at === a.event && !this.peeked ? look.text : undefined);
+  }
+
+  /** 한 칸 걸을 때마다: 살펴본 자리를 떠났으면 다시 살펴볼 수 있다 */
+  step(tile: Tile) {
+    this.waterStep?.(tile);
+    if (!this.peeked) return;
+    const a = this.actions.find(a => a.event === this.visit?.look?.at);
+    if (!a || !(near(tile,a) || at(a.stand,tile))) this.peeked = false;
   }
 
   /** 느낌표를 붙일 곳(pressMarks.ts): 지금 할 수 있는 일 모두 */
   presses(): Press[] {
     const seen = this.visit?.seen;
-    return seen ? this.live.map(a => ({ id: `${this.map}:${a.event}`, x: a.x, y: a.y, lift: this.topOf(a),
-      seen: seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })) : [];
+    if (!seen) return [];
+    const guest = this.guests?.press();
+    return [...this.live.map(a => ({ id: this.pressId(a), x: a.x, y: a.y, lift: this.topOf(a),
+      // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다
+      seen: a.wait ? undefined : seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })),
+      ...(guest ? [{ ...guest, id: `${this.map}:guest`, press: () => void this.tap(guest,NaN,NaN) }] : [])];
+  }
+
+  private pressId(a: Action) {
+    return `${this.map}:${a.event}${a.wait ? ':look' : ''}`;
   }
 
   /** 칸 바닥에서 그 칸의 물건 그림 맨 위까지. 보기 방향마다 한 번 잰다 */
@@ -612,6 +697,7 @@ export class EventRoom {
   }
 
   private warmed = false;
+  /** 지금 F를 누르면 하는 일: 만난 손님, 살펴보기, 그 자리의 일 차례다 */
   hint() {
     const a = this.beside();
     // 전경 자리에서 여섯 칸 안에 들면 그 장면을 미리 받는다
@@ -622,6 +708,9 @@ export class EventRoom {
         warmPlace(place);
       }
     }
+    const met = this.guests?.hint();
+    if (met) return met;
+    if (a && this.peek(a)) return LOOK;
     const name = a && this.title(a.event);
     return name ? `${a.verb} · ${name}` : a?.verb;
   }
@@ -633,6 +722,7 @@ export class EventRoom {
   }
 
   key() {
+    if (this.guests?.key()) return true;
     const a = this.beside();
     if (a) this.open(a);
     return !!a;
@@ -640,6 +730,14 @@ export class EventRoom {
 
   tap(tile: Tile, x: number, y: number) {
     this.goal = undefined;
+    this.guestGoal = undefined;
+    const met = this.guests?.tap(tile,x,y);
+    if (met === 'met') return true;
+    if (met) {
+      this.guestGoal = met;
+      this.host.walk(met);
+      return true;
+    }
     const a = this.live.find(a => at(a,tile)) ?? this.live.find(a => {
       const p = center(a);
       const large = a.event === 0;
@@ -658,20 +756,32 @@ export class EventRoom {
     const goal = this.goal;
     this.goal = undefined;
     if (goal && at(goal.stand,tile)) this.open(goal);
+    const met = this.guestGoal;
+    this.guestGoal = undefined;
+    if (met && at(met,tile)) this.guests?.key();
   }
 
   private open(a: Action) {
     const v = this.visit, event = a.event;
-    if (!v || anyModalOpen() || (a.event === 12 && !this.host.mate())) return;
+    if (!v || anyModalOpen() || (a.event === 12 && !a.wait && !this.host.mate())) return;
     this.settle();
     if (this.activity) this.clearBurst();
     this.host.face(a);
+    const hint = this.peek(a);
+    if (hint) {
+      if (a.wait) markPressed(this.pressId(a));
+      else this.peeked = true;
+      this.host.tell(hint);
+      return;
+    }
     const finish = () => {
       if (event <= 4 && this.host.mate() && v.lines[event]) {
         if (event === 0 || event === 4) this.pendingSay = v.lines[event];
         else this.host.say(v.lines[event]);
       }
-      if (v.seen.includes(event) && event !== 10 && event !== 14) return;
+      // 며칠에 걸쳐 비치는 손님은 이미 겪은 일이라도 오늘 다시 본 것을 알린다
+      const look = v.guest?.state === 'step' && v.guest.at === event && !v.guest.today;
+      if (v.seen.includes(event) && !look && event !== 10 && event !== 14) return;
       void landmarkVisit(this.site,event).then(result => {
         if (!result) return;
         void landmarkBook.load();
@@ -679,6 +789,10 @@ export class EventRoom {
         if (!v.seen.includes(event)) this.fresh = event;
         this.noted();
         v.seen = result.seen;
+        v.guest = result.guest;
+        if (v.look?.text !== result.look?.text) this.peeked = false;
+        v.look = result.look;
+        void this.greet(v);
         if (event === 10 || event === 14) this.actions = this.actions.filter(item => item !== a);
         if (event === 4 || event === 10 || event === 14) {
           this.relayout();

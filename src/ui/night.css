@@ -1,0 +1,27 @@
+/* 밤손님(2026-12-30): 따라온 날의 카드와 도감의 묶음 */
+#hud .modal.night-card { width: auto; padding: 0; overflow: visible; background: none; border: 0; box-shadow: none; }
+.night-card .modal-title { display: none; }
+#hud .night-card .night-card-face { display: grid; justify-items: center; gap: 10px; padding: 0; background: none; border: 0; border-image: none; box-shadow: none; cursor: pointer; outline: none; }
+.night-card-face img { width: min(512px, 86vw, 74dvh); aspect-ratio: 1; object-fit: cover; }
+.night-card-name { color: var(--paper-light); font: var(--t-title); font-size: 24px; text-shadow: var(--thick); }
+
+/* 열매 고르는 창 */
+#hud .modal.fruit-window { width: min(312px, calc(100vw - 16px)); padding-bottom: 10px; color: var(--word); font: var(--t-body); }
+.fruit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding-top: 8px; }
+#hud .fruit-grid .modal-button { position: relative; display: grid; justify-items: center; height: auto; padding: 4px 0; white-space: nowrap; }
+.fruit-grid img { width: 32px; height: 32px; image-rendering: pixelated; }
+.fruit-count { position: absolute; top: 2px; right: 5px; }
+#hud .fruit-grid .last-fruit { grid-column: span 2; box-shadow: inset 0 0 10px rgb(255 214 110 / 70%); }
+.fruit-grid .last-fruit img { filter: drop-shadow(0 0 3px #ffe08a); }
+
+.night-page { grid-column: 1 / -1; }
+.night-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-width: 480px; }
+#hud .sb-cell.night-cell { width: auto; height: auto; aspect-ratio: 1; overflow: hidden; }
+.night-cell img { width: 100%; height: 100%; object-fit: cover; }
+.night-cell-name { position: absolute; inset: auto 0 1px; color: var(--paper-light); font: var(--t-small); text-shadow: var(--thick); }
+.night-print { image-rendering: pixelated; opacity: 0.75; }
+.night-hint, .night-looks { grid-column: 1 / -1; }
+.night-hint { padding: 3px 2px 5px; font: var(--t-body); word-break: keep-all; }
+.night-looks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 2px 0 6px; }
+.night-looks > div { aspect-ratio: 8 / 9; background: var(--slot); }
+@media (max-width: 620px) { .night-looks { grid-template-columns: repeat(4, 1fr); } }

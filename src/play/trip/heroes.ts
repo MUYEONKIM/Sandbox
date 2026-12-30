@@ -1,5 +1,6 @@
 import { buffText, foodIconUrl, loadFoodIcons } from '../../game/cooking';
-import { heroEquip, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type HeroRoster, runLunches } from '../../net/run';
+import { heroEquip, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type HeroRoster, type Pal, runLunches, runPals } from '../../net/run';
+import { guestPicture } from '../../art/nightGuests';
 import { TripError } from '../../net/trip';
 import type { SfxKey } from '../../sound/catalog';
 import { sound } from '../../sound/engine';
@@ -10,8 +11,10 @@ import { dot, ink } from './ink';
 import { load, markOf, numbersOf, sealOf, src, titled, tripKit, word } from './kit';
 import { paint, rise, shake, stamp } from './motion';
 import { KNOT } from './pairs';
+import { palFace } from './pals';
 import type { TripRun } from './run';
 import css from './heroes.css?inline';
+import palSkin from './pals.css?inline';
 
 /**
  * 네 기술 원정의 편성(2026-12-29): 함께 갈 둘(team)과 한 사람(soul). 두 칸은 빈 채로 열리고, 칸을 누르면 들일 사람의 목록이 펼쳐진다. 화면을 이끄는 것은 사람의 큰 그림이고 나머지는 먹과 가죽 위에 작게 놓는다.
@@ -29,7 +32,7 @@ export interface HeroScreenOptions {
   back: string;
   two?: readonly string[];
   /** 떠난다(거절은 TripError) */
-  leave(two: readonly string[], food: string | null): Promise<void>;
+  leave(two: readonly string[], food: string | null, pal: string | null): Promise<void>;
   /** 쉼터의 동료 바꾸기: 이 사람들 가운데 둘만 고른다. 도시락과 한 사람 화면은 없다 */
   swap?: readonly string[];
   /** 첫 화면인지, 한 사람을 보고 있는지가 바뀌었다 */
@@ -39,6 +42,8 @@ export interface HeroScreenOptions {
 const TWO_KEY = 'trip-two';
 /** 함께 떠난 사람들(최근 차례). 사람이 많을 때 목록의 앞에 선다 */
 const LATE_KEY = 'trip-late';
+/** 지난번 길동무 */
+const PAL_KEY = 'trip-pal';
 /** 이보다 많으면 최근에 함께 간 사람이 목록의 앞에 선다 */
 const MANY = 6;
 const ERRORS: Record<string, string> = {
@@ -48,6 +53,7 @@ const ERRORS: Record<string, string> = {
   'not enough scrap': '재료가 모자랍니다.',
   'bad piece': '짐이 바뀌었습니다.',
   'bad food': '도시락에 담을 음식이 없습니다.',
+  'bad pal': '지금은 함께 갈 수 없습니다.',
 };
 const FAILED = '서버에 닿지 못했습니다. 다시 해 주세요.';
 const why = (e: unknown) => (e instanceof TripError && ERRORS[e.message]) || FAILED;
@@ -108,7 +114,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   const app = document.createElement('div');
   app.id = 'app';
   app.className = 'heroes';
-  app.innerHTML = `<style>${css}</style><div id="back" aria-hidden="true"><img class="on" src="${src(options.back)}" alt=""></div><div id="veil" aria-hidden="true"></div><main id="screen"></main>`;
+  app.innerHTML = `<style>${css}${palSkin}</style><div id="back" aria-hidden="true"><img class="on" src="${src(options.back)}" alt=""></div><div id="veil" aria-hidden="true"></div><main id="screen"></main>`;
   for (const n of ['shade', 'ask']) app.style.setProperty(`--img-${n}`, `url(${new URL(src(`team-${n}`), location.href).href})`);
   app.style.setProperty('--paper', `url(${new URL(src('map/paper'), location.href).href})`);
   root.append(app);
@@ -135,6 +141,19 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     );
   loadFoodIcons();
   if (!options.swap) void readLunch();
+  /** 데려갈 수 있는 손님들. 없으면 자리도 없다 */
+  let friends: Pal[] = [];
+  let pal: Pal | null = null;
+  const readPals = () =>
+    runPals().then(
+      (all) => {
+        friends = all ?? [];
+        pal = friends.find((f) => f.id === pal?.id) ?? null;
+        if (!dead && app.dataset.at === 'team') drawPal();
+      },
+      () => undefined,
+    );
+  if (!options.swap) void readPals();
   const saved = (key = TWO_KEY): string[] => {
     try {
       const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -144,7 +163,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     }
   };
   /** 온 사람들. 여섯까지는 늘 같은 차례이고, 더 많으면 지난번에 간 둘과 최근에 함께 간 사람이 앞에 선다. 화면을 연 동안에는 차례가 바뀌지 않는다 */
-  const met = [...new Set([...R.rules.crew, ...Art.folk])].filter((id) => book.roster[id] && (!options.swap || options.swap.includes(id)));
+  const met = [...new Set([...R.rules.crew, ...Art.folk, ...Art.guests])].filter((id) => book.roster[id] && (!options.swap || options.swap.includes(id)));
   const last = [...new Set(options.two?.length === 2 ? options.two : saved())].filter((id) => met.includes(id));
   const people = met.length > MANY ? [...new Set([...last, ...saved(LATE_KEY), ...met])].filter((id) => met.includes(id)) : met;
   /** 바꾼 편성은 book에 남아, 지도에 다녀와도 그대로다 */
@@ -152,12 +171,12 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   /** 두 칸. 빈 채로 열리고, 쉼터에서 바꿀 때만 지금의 둘이 서 있다 */
   const pair: (string | null)[] = options.swap ? [last[0] ?? null, last[1] ?? null] : [null, null];
   /** 목록을 펼친 칸 */
-  let picking: 0 | 1 | null = null;
+  let picking: 0 | 1 | 'pal' | null = null;
 
   // ── 함께 갈 둘 ──
   const seal = (id: string) => (book.roster[id].grade ? sealOf(book.roster[id].grade, 'small') : '');
-  /** 지역에서 만난 사람은 하는 일을 작게, 이름을 크게 쓴다. 마을 사람은 하는 일이 곧 이름이다 */
-  const shown = (id: string) => (Art.folk.includes(id) ? titled(name(id)) : name(id));
+  /** 지역이나 랜드마크에서 만난 사람은 하는 일을 작게, 이름을 크게 쓴다. 마을 사람은 하는 일이 곧 이름이다 */
+  const shown = (id: string) => (Art.folk.includes(id) || Art.guests.includes(id) ? titled(name(id)) : name(id));
   const plate = (id: string, n: number, color = 'blood') => `<b class="nm">${ink('stroke', n, `--c:var(--${color})`)}<span>${shown(id)}</span>${id === 'me' ? '' : seal(id)}${options.swap ? '' : `<button type="button" class="look" aria-label="${name(id)} 살펴보기">${markOf('lens')}</button>`}</b>`;
   const EMPTY = '<i class="shade" aria-hidden="true"></i><i class="ask" aria-hidden="true"></i>';
   const mug = (id: string, n: number) => `<button type="button" class="mug" data-id="${id}">${ink('stroke', n, '--c:var(--blood)', 'under')}${face(id)}${seal(id)}<span>${shown(id)}</span></button>`;
@@ -168,7 +187,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     options.onPlace?.('team');
     picking = null;
     screen.innerHTML = `<section class="team"><h1>${options.swap ? '동료 바꾸기' : '동료 원정'}</h1><div class="stage"><div class="fig f0"><button type="button" class="hit"></button><div class="stand"></div></div><div class="fig me" data-id="me" data-tone="me"><button type="button" class="hit" aria-label="나" ${options.swap ? 'disabled' : ''}></button><div class="stand">${stand('me')}${plate('me', 2, 'umber')}</div></div><div class="fig f1"><button type="button" class="hit"></button><div class="stand"></div></div></div>
-      <div class="deck">${ink('pool', 0, '', 'floor')}<button type="button" class="br again" hidden>${ink('stroke', 3)}<span>지난번 둘</span></button><div class="leave"><p class="rec" role="status"></p><button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">${options.swap ? '바꾸기' : '떠나기'}</button></div></div></section>`;
+      <div class="deck">${ink('pool', 0, '', 'floor')}<button type="button" class="br again" hidden>${ink('stroke', 3)}<span>지난번 둘</span></button><div class="leave"><p class="rec" role="status"></p><button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">${options.swap ? '바꾸기' : '떠나기'}</button></div></div><button type="button" class="pal-slot" aria-expanded="false" hidden></button></section>`;
     for (const n of [0, 1] as const) $<HTMLButtonElement>(`.f${n} .hit`).onclick = () => (picking === n ? (play('ui_tab'), fold(true)) : spreadPeople(n));
     if (!options.swap) for (const el of [$('.me .hit'), $('.me .look')]) el.onclick = () => soul('me');
     $<HTMLButtonElement>('.go').onclick = () => void go();
@@ -177,11 +196,14 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       play('trip_pick');
       [pair[0], pair[1]] = last;
       drawPair([0, 1]);
+      if (!pal && (pal = friends.find((f) => f.id === saved(PAL_KEY)[0]) ?? null)) drawPal(true);
       $<HTMLButtonElement>('.go').focus({ preventScroll: true });
     };
     // 목록 밖을 누르면 목록만 접힌다
-    $('.team').addEventListener('click', (e) => picking !== null && !(e.target as Element).closest('.people, .hit, .look') && fold(true));
+    $('.team').addEventListener('click', (e) => picking !== null && !(e.target as Element).closest('.people, .hit, .look, .pal-slot') && fold(true));
+    $<HTMLButtonElement>('.pal-slot').onclick = () => (picking === 'pal' ? (play('ui_tab'), fold(true)) : spreadPals());
     drawLunch();
+    drawPal();
     drawPair();
     rise($('.floor'), 300);
     $$('.fig .nm').forEach((el, n) => paint(el, 240, 160 + n * 70));
@@ -260,6 +282,48 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     first?.focus({ preventScroll: true });
     if (first) reveal(first);
   }
+  /** 길동무의 자리: 비었으면 흐린 그림자와 물음표, 골랐으면 얼굴과 이름 */
+  function drawPal(came = false) {
+    const b = $<HTMLButtonElement>('.pal-slot');
+    b.hidden = !friends.length;
+    if (b.hidden) return;
+    b.setAttribute('aria-label', pal ? `길동무 ${pal.name} 바꾸기` : '길동무 고르기');
+    b.innerHTML = `${ink('face', 2, '', 'bed')}${pal ? `${palFace(pal)}<b class="nm">${ink('stroke', 1)}<span></span></b>` : '<i class="ask" aria-hidden="true"></i>'}`;
+    if (pal) {
+      b.querySelector('.nm > span')!.textContent = pal.name;
+      if (came) stamp($('.pal-face', b), 220);
+      return;
+    }
+    const [one] = friends;
+    void guestPicture(one.id, one.fruit).then((shade) => !pal && b.isConnected && !b.querySelector('canvas') && b.querySelector('.bed')?.after(shade), () => undefined);
+  }
+  function spreadPals() {
+    play('ui_tab');
+    fold();
+    picking = 'pal';
+    $('.pal-slot').setAttribute('aria-expanded', 'true');
+    const el = document.createElement('div');
+    el.className = 'people';
+    el.innerHTML = `${ink('pool', 0, '', 'floor')}<button type="button" class="shut" aria-label="접기">${ink('tick')}${ink('tick')}</button><div class="faces" role="group" aria-label="길동무">${friends.map((f, n) => `<button type="button" class="mug" data-id="${f.id}" aria-pressed="${f.id === pal?.id}">${ink('stroke', n, '--c:var(--blood)', 'under')}${palFace(f)}<span></span></button>`).join('')}</div>`;
+    $$<HTMLButtonElement>('.mug', el).forEach((b, n) => {
+      const one = friends[n];
+      b.querySelector('span')!.textContent = one.name;
+      b.onclick = () => {
+        // 고른 손님을 다시 누르면 비운다
+        pal = pal?.id === one.id ? null : one;
+        play('trip_pick');
+        fold(true);
+        drawPal(true);
+        $<HTMLButtonElement>('.pal-slot').focus({ preventScroll: true });
+      };
+    });
+    $<HTMLButtonElement>('.shut', el).onclick = () => void back();
+    $('.team').append(el);
+    rise(el, 260);
+    const first = el.querySelector<HTMLElement>('.mug[aria-pressed=true]') ?? el.querySelector<HTMLElement>('.mug');
+    first?.focus({ preventScroll: true });
+    if (first) reveal(first);
+  }
   /** 목록만 밀어 그 얼굴이 보이게 한다(scrollIntoView는 올라오는 중인 창까지 민다) */
   function reveal(el: HTMLElement) {
     const list = el.parentElement!;
@@ -305,7 +369,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   /** 펼친 것(요리나 사람)을 걷는다. slow면 사람의 목록이 내려가는 것을 보인다 */
   function fold(slow = false) {
     screen.querySelector('.dishes')?.remove();
-    $('.lunch').setAttribute('aria-expanded', 'false');
+    for (const q of ['.lunch', '.pal-slot']) $(q).setAttribute('aria-expanded', 'false');
     const list = screen.querySelector<HTMLElement>('.people:not(.gone)');
     picking = null;
     delete $('.team').dataset.pick;
@@ -346,17 +410,19 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     try {
       localStorage.setItem(TWO_KEY, JSON.stringify(two));
       localStorage.setItem(LATE_KEY, JSON.stringify([...new Set([...two, ...saved(LATE_KEY)])].slice(0, MANY)));
+      if (friends.length) localStorage.setItem(PAL_KEY, JSON.stringify(pal ? [pal.id] : []));
     } catch {
       // 저장소를 못 쓰면 고른 것을 기억하지 않는다
     }
     try {
-      await options.leave(two, food);
+      await options.leave(two, food, pal?.id ?? null);
     } catch (e) {
       if (dead || !b.isConnected) return;
       $('.rec').innerHTML = `<span class="bad">${why(e)}</span>`;
       play('deny');
       b.disabled = false;
       if (e instanceof TripError && e.message === 'bad food') void readLunch();
+      if (e instanceof TripError && e.message === 'bad pal') void readPals();
     }
   }
 
@@ -604,7 +670,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       const n = picking;
       play('ui_tab');
       fold(true);
-      $(`.f${n} .hit`).focus({ preventScroll: true });
+      $(n === 'pal' ? '.pal-slot' : `.f${n} .hit`).focus({ preventScroll: true });
       return true;
     }
     if (screen.querySelector('.dishes')) {
@@ -668,7 +734,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
       return void ((side || up) && to(all[(all.indexOf(now!) + (side || up) + all.length) % all.length]));
     }
     const top = [$('.f0 .hit'), ...(options.swap ? [] : [$('.me .hit')]), $('.f1 .hit')];
-    const low = $$<HTMLButtonElement>('.again, .lunch, .go').filter((b) => !b.hidden && !b.disabled);
+    const low = $$<HTMLButtonElement>('.pal-slot, .again, .lunch, .go').filter((b) => !b.hidden && !b.disabled);
     const empty = pair.indexOf(null);
     if (e.key === 'Enter') return void (now ?? (to(empty < 0 ? $('.go') : $(`.f${empty} .hit`)), 0));
     if (!side && !up) return;

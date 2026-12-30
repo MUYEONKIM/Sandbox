@@ -7,8 +7,11 @@ begin
   end if;
 end $$;
 
--- 첫 실행 때만 기존 입구의 저장 위치도 새 광장으로 옮긴다.
+-- 옛 맵에 있던 사람과 떨어진 물건은 새 광장으로 옮긴다. 옛 입구(fairgate)의 자리는 첫 실행 때만 옮긴다.
 update public.profiles set map='fairgate', x=50, y=95
+where map in ('fairround','fairwheel')
+   or (map='fairgate' and not exists (select 1 from public.map_closed_rows where map='fairgate' and y=99));
+update public.ground_items set map='fairgate', x=50, y=95
 where map in ('fairround','fairwheel')
    or (map='fairgate' and not exists (select 1 from public.map_closed_rows where map='fairgate' and y=99));
 
@@ -114,6 +117,9 @@ insert into public.map_closed_rows (map,y,cells) values
   ('fairgate', 97, '1010000100100000000111101010000011111000100000111111110000000000000100010000010100100100100000000000'),
   ('fairgate', 98, '0000000000000010010001000010000000000000000100111111110100110011010000000010010000000100000110010010'),
   ('fairgate', 99, '0000000001100010000000101010010010010110001000111111111001000000000101101011000001100000100100100001');
+
+-- 없앤 맵은 한 줄로 모두 막는다. 옛 화면을 켜 둔 사람도 블록을 놓지 못한다.
+insert into public.map_closed_rows (map,y,cells) values ('fairround',0,'1'), ('fairwheel',0,'1');
 
 -- 풍선 장수가 옮겨 간 한 칸만 연다.
 update public.map_closed_rows set cells=overlay(cells placing '0' from 21 for 1)

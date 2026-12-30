@@ -1,4 +1,5 @@
 import type { TripGift } from '../../game/tripRules';
+import { folkLooks } from './forkFolk';
 import type { Art, Spark } from './vfx';
 import type { Box } from './scenes';
 
@@ -7,18 +8,18 @@ import type { Box } from './scenes';
  * - 바탕: 본디 기술의 장면(scenes.ts의 casts, hits, helps)을 dye로 물들인다
  * - 대상이 바뀐 갈래: cast, hit, help를 새로 적는다. 한 적 → 모두면 첫 대에 한 번 크게 지나가고(over) 적마다 작게 터진다
  * - 표시 여덟의 층(signs): 마지막 한 대나 도움을 받은 사람에게 하나 덧붙는다. 하트와 방패는 쓴 사람에게 돌아온다
- * 큰 강화(fine)는 같은 모양에 표시의 층이 한 겹 많다. 새 갈래는 looks에 한 줄을 더한다(없으면 바탕과 표시만 보인다).
+ * 큰 강화(fine)는 같은 모양에 표시의 층이 한 겹 많다. 새 갈래는 looks에 한 줄을 더한다(없으면 바탕과 표시만 보인다). 지역 동료의 갈래는 forkFolk.ts에 있다.
  */
 export interface ForkOf {
   id: string;
   sign: NonNullable<TripGift['sign']>;
   fine: boolean;
 }
-type Hue = readonly [number, number];
+export type Hue = readonly [number, number];
 type Piece = Omit<Spark, 'art' | 'hot' | 'cool'>;
-type Cast = (c: Box, t: Box[], ms: number) => void;
-type Hit = (b: Box, n: number, last: boolean) => void;
-type Help = (t: Box[]) => void;
+export type Cast = (c: Box, t: Box[], ms: number) => void;
+export type Hit = (b: Box, n: number, last: boolean) => void;
+export type Help = (t: Box[]) => void;
 interface Bits {
   dir?: number;
   wide?: number;
@@ -36,6 +37,8 @@ export interface Brush {
   slim(): number;
   /** 두 점 사이를 잇는 조각의 길이: 줄이지 않고 그대로 닿는다 */
   far(w: number): number;
+  /** 넓은 화면의 크기(배). 효과 층이 아니라 화면에 바로 놓는 그림에 곱한다 */
+  lens(): number;
   put(art: Art, hue: Hue, s: Piece): void;
   size(b: Box): number;
   footOf(b: Box): number;
@@ -909,6 +912,8 @@ const pulse = [[-0.85, 0], [-0.5, 0], [-0.34, -0.42], [-0.16, 0.34], [0.02, -0.2
       },
     },
   };
+
+  Object.assign(looks, folkLooks(k, Object.values(hue), { front, stage, home, me: () => me, aims: () => aims, wide: true1 }));
 
   /** 갈래의 장면. base는 본디 장면의 이름 */
   return {

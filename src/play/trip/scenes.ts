@@ -1,6 +1,7 @@
 import { FEEL, type Tier } from './feel';
 import { forkLooks, type ForkOf } from './forkScenes';
 import { PAIR_CAST, PAIR_GAP, pairScenes, type PairCast } from './pairScenes';
+import { GUEST_CAST, GUEST_DYES, GUEST_GAP, GUEST_SLIM, guestScenes, MIRRORED, type GuestCast } from './guestScenes';
 import type { Art, Spark, Vfx } from './vfx';
 
 /**
@@ -16,14 +17,14 @@ export interface Box {
 /** 기술을 쓴 때부터 첫 터짐까지(ms) */
 export const CAST: Record<string, number> = {
   cut: 90, flurry: 230, stand: 120, pour: 170, shot: 200, cup: 260, hammer: 170, forge: 420, anvil: 200, point: 170, dose: 340, aid: 220,
-  ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220, bloom: 120, lantern: 160, ...PAIR_CAST,
+  ray: 170, meteor: 300, chart: 150, pick: 100, rope: 300, gale: 330, pan: 150, flame: 260, meal: 220, bloom: 120, lantern: 160, ...PAIR_CAST, ...GUEST_CAST,
 };
 /** 여러 번 때리는 기술에서 다음 터짐까지 */
-export const GAP: Record<string, number> = { flurry: 130, meteor: 90, pick: 130, flame: 90, gale: 70, ...PAIR_GAP };
+export const GAP: Record<string, number> = { flurry: 130, meteor: 90, pick: 130, flame: 90, gale: 70, ...PAIR_GAP, ...GUEST_GAP };
 /** 기술과 적의 공격의 크기(배, 2026-12-29): 적과 배경이 보이게 조금 작게 그린다. 화면을 덮던 기술은 더 줄인다 */
 const SLIM_ONE = 0.84;
 const SLIM_FOE = 0.86;
-const SLIM: Record<string, number> = { flurry: 0.72, shot: 0.74, cup: 0.76, forge: 0.7, dose: 0.7, meteor: 0.72, gale: 0.74, flame: 0.76 };
+const SLIM: Record<string, number> = { flurry: 0.72, shot: 0.74, cup: 0.76, forge: 0.7, dose: 0.7, meteor: 0.72, gale: 0.74, flame: 0.76, ...GUEST_SLIM };
 /** 넓은 화면의 크기(배, 2026-12-30): 폭이 이 값을 넘는 만큼 조각을 줄인다. 휴대폰과 접는 폰은 1이라 그대로다. 1280에서 0.82, 1920에서 0.71 */
 const LENS_FROM = 820;
 const lensOf = (W: number) => (W <= LENS_FROM ? 1 : Math.max(0.68, 1 - 0.5 * (1 - LENS_FROM / W)));
@@ -264,10 +265,15 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   };
   /** 고른 갈래의 색: 본디 색 → 갈래의 색 */
   let dye: Map<Hue, Hue> | undefined;
+  /** 되비치는 동안: 이 세로줄을 가운데로 왼쪽과 오른쪽이 뒤집히고 수정의 빛깔이 된다 */
+  let pane: number | null = null;
+  const flipped = (s: Piece, x: number): Piece => ({ ...s, x: 2 * x - s.x, turn: s.turn && -s.turn, spin: s.spin && -s.spin, vx: s.vx && -s.vx, bow: s.bow && -s.bow, flip: s.along ? s.flip : !s.flip, to: s.to && [2 * x - s.to[0], s.to[1]], path: s.path && ((u, t) => { const [px, py] = s.path!(u, t); return [2 * x - px, py]; }) });
+  const glassy = (hue: Hue): Hue => (((hue[0] >> 16) & 255) + ((hue[0] >> 8) & 255) + (hue[0] & 255) < 330 ? hue : MIRRORED[hue[1] % 3 ? 0 : 1]);
   const put = (art: Art, hue: Hue, piece: Piece) => {
-    const [hot, cool] = dye?.get(hue) ?? hue;
+    const [hot, cool] = pane === null ? (dye?.get(hue) ?? hue) : glassy(hue);
     const k = scale();
-    const s = k === 1 || art === 'flat' ? piece : slimmed(piece, k, view().W, art === 'slamarm' || (art === 'foe' && piece.n === 2));
+    let s = k === 1 || art === 'flat' ? piece : slimmed(piece, k, view().W, art === 'slamarm' || (art === 'foe' && piece.n === 2));
+    if (pane !== null) s = flipped(s, pane);
     if (!past) return v.add({ art, hot, cool, ...s });
     const dark = ((hot >> 16) & 255) + ((hot >> 8) & 255) + (hot & 255) < 330;
     const [h, c] = dark ? CHAR : ECHOED;
@@ -760,17 +766,24 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
   }
 
   /** 판마다 고른 기술의 갈래(forkScenes.ts)와 둘이 함께 쓰는 필살기(pairScenes.ts) */
-  const brush = { view, slim: () => slim, far: (w: number) => w / scale(), put, size, footOf, shade, spray, drift, gather, arc, boom, wave, smoke, flare, fire, beam, line, casts, hits, helps };
+  const brush = { view, slim: () => slim, far: (w: number) => w / scale(), lens: () => lensOf(view().W), put, size, footOf, shade, spray, drift, gather, arc, boom, wave, smoke, flare, fire, beam, line, casts, hits, helps };
   const paired = pairScenes(brush, { SILVER, CREAM, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, DEEP, DUSK });
   Object.assign(casts, paired.casts);
   Object.assign(hits, paired.hits);
   Object.assign(helps, paired.helps);
+  const guest = guestScenes(brush, { DEEP, DUST });
+  Object.assign(casts, guest.casts);
+  Object.assign(hits, guest.hits);
+  Object.assign(helps, guest.helps);
+  /** 빌린 장면을 랜드마크의 손님의 두 색으로 물들인다 */
+  const dyes = Object.fromEntries(Object.entries(GUEST_DYES).map(([who, [main, side]]) => [who, new Map<Hue, Hue>([...[SILVER, CREAM, COFFEE, MOLTEN, GLASS, NIGHT, FROST, FLAME, HEMP].map((h) => [h, main] as const), ...[GOLD, MINT, LEAF, STEAM].map((h) => [h, side] as const)])]));
+  let doer = '';
   const forked = forkLooks(brush, { SILVER, CREAM, COFFEE, STEAM, MOLTEN, GLASS, MINT, NIGHT, GOLD, FROST, HEMP, FLAME, IRON, DUST, LEAF, DEEP, DUSK, SOIL });
   /** 갈래의 크기와 색으로 그린다. 큰 강화는 조금 크다 */
   function inFork(id: string, f: ForkOf | undefined, draw: () => void) {
     slim = (SLIM[id] ?? SLIM_ONE) * (f?.fine ? 1.05 : 1);
     broad = BROAD.includes(id);
-    dye = f && forked.look(f).dye;
+    dye = f ? forked.look(f).dye : id.startsWith('gs_') ? undefined : dyes[doer];
     draw();
     dye = undefined;
     broad = false;
@@ -5164,6 +5177,19 @@ export function scenes(v: Vfx, view: () => { W: number; H: number; floor: number
     wilted(b: Box) {
       smoke(SOOT, b.x, b.y + b.h * 0.2, Math.max(150, b.w * 1.3), { ms: 760, a: 0.7, cover: 1, vy: -40 });
       drift(14, [LEAF5, LEAF1], MAPLE, b, { art: 'chips', vy: [-40, 130], vx: [-90, 90], big: [20, 44], ms: [620, 1050], spin: 220, late: 160 });
+    },
+    /** 랜드마크의 손님의 것(guestScenes.ts) */
+    guest,
+    /** 지금 기술을 쓰는 사람. 손님이면 그 색으로 물든다 */
+    by(at: GuestCast) {
+      doer = at.who;
+      guest.begin(at);
+    },
+    /** draw가 그리는 것을 x의 세로줄로 뒤집어 수정의 빛깔로 비춘다. x가 null이면 그대로 */
+    reflect(x: number | null, draw: () => void) {
+      pane = x;
+      draw();
+      pane = null;
     },
     /** 둘이 함께 쓰기 직전에: 두 사람과 우리 셋의 칸 */
     together(at: PairCast) {

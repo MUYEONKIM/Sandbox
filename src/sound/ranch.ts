@@ -1,16 +1,29 @@
 import type { RanchSpecies } from '../art/ranchAnimals';
 import { sound } from './engine';
 
+/** 벽 너머의 소리: 여기에 이으면 낮은 소리만 작게 지나간다 */
+export function muffle({ ctx, tone }: NonNullable<ReturnType<typeof sound.synth>>, below = 640, level = 0.7): AudioNode {
+  const low = ctx.createBiquadFilter();
+  low.type = 'lowpass';
+  low.frequency.value = below;
+  const quiet = ctx.createGain();
+  quiet.gain.value = level;
+  low.connect(quiet).connect(tone);
+  return low;
+}
+
 // 짧은 울음의 높낮이를 움직인다. 다른 효과음과 같은 음량·음소거를 따른다.
 const calls = {
   hen: [740, 1320, 720, .09], duck: [420, 290, 180, .16], pig: [125, 235, 96, .17],
   sheep: [330, 480, 270, .39], goat: [510, 370, 265, .25], cow: [115, 165, 88, .55],
 } as const;
 
-export function ranchSound(kind: RanchSpecies | 'pour' | 'milk') {
+/** wall: 벽 너머로 들린다(낮은 소리만, 작게) */
+export function ranchSound(kind: RanchSpecies | 'pour' | 'milk', wall = false) {
   const bus = sound.synth();
   if (!bus) return;
-  const { ctx, tone } = bus;
+  const { ctx } = bus;
+  const tone = wall ? muffle(bus) : bus.tone;
   const start = ctx.currentTime;
   function voice(delay: number, wave: OscillatorType, a: number, b: number, c: number, duration: number, gain: number) {
     const osc = ctx.createOscillator();

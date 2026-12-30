@@ -61,6 +61,26 @@
   display: none;
 }
 
+/* 새로 함께하는 사람의 그림(joinArt.ts): 화면을 다 쓰고, 뒤의 인물과 말 칸은 물러난다 */
+#hud .vn-talk .join-art {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+#hud .vn-talk .join-art:focus-visible {
+  outline: 0;
+}
+
+.vn-talk:has(> .join-art) > :not(.join-art, .vn-stage) {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
 /* 부탁을 건네지 못했을 때 선택지 위의 한 줄 */
 .vn-favor-error {
   padding: 6px 16px;
