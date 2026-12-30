@@ -483,7 +483,11 @@ export class StoreLife {
   private tune(notes: readonly (readonly [number, number])[], beat: number, age: number) {
     const act = this.act!;
     const order = notes === CHIME ? CHIME : [...notes].sort((a, b) => a[0] - b[0]);
-    while (act.played < order.length && order[act.played][0] * beat <= age) this.strike?.(order[act.played++][1]);
+    while (act.played < order.length && order[act.played][0] * beat <= age) {
+      const [at, note] = order[act.played++];
+      // 소리를 처음 받아 오는 사이에 지나간 음은 건너뛴다
+      if (age - at * beat < 250) this.strike?.(note);
+    }
   }
 
   private perform(time: number) {
