@@ -10,7 +10,15 @@
 
 ## 피아노
 
-`?view3d=piano&dots`로 보고 업라이트는 `&upright`를 붙입니다. 피아노 자판과 소리, 도장 기준은 기존 피아노와 공유합니다. 세로 화면은 C4~C5, G4~G5를 번갈아 보여 줍니다. 스무 건반 안에서 흰 건반 여덟 개씩을 보여 주기 위해 가운데가 겹칩니다.
+`?view3d=piano&dots`로 보고 업라이트는 `&upright`를 붙입니다. 다섯 옥타브(C2~C7)이고 자리를 옮기는 것은 좌우 단추, 띠, Z와 X입니다.
+
+- 셈은 한곳에 있습니다: `play/pianoDesk.ts`(건반, 페달, 녹음, 곡), `play/pianoSound.ts`(소리), `play/pianoBar.ts`(단추와 책). 3D 장면과 평평한 창(`play/piano.ts`)은 건반만 저마다 그립니다. 기능을 더할 때는 앞의 셋을 고칩니다.
+- 건반 크기는 `keyPx`(너비 600 아래 48px, 그 위 65px 이상)가 정하고 카메라가 거기에 맞춰 풀립니다. 카메라 숫자를 손으로 바꾸지 않습니다.
+- 소리는 CC0 그랜드 피아노 음 열여섯을 두 세기로 묶은 `public/sound/piano/grand.m4a`입니다. 두 배 빠르게 담아 반으로 늦춰 틉니다. 출처는 `public/licenses/piano-sound.md`이고, 받는 동안은 만든 소리로 칩니다.
+- 녹음은 이 기기의 `localStorage`(`piano.takes`)에 세 자리, 한 자리에 네 겹까지입니다. 서버에 보내지 않습니다.
+- 저절로 치는 여섯 곡은 새로 지은 곡이고 음 정보만 `public/sound/piano/songs.json`에 있습니다. 창밖(`SONG_SKY`)은 곡을 따릅니다.
+- 도장은 직접 친 음 열한 개(`ENOUGH`)입니다. 저절로 친 음은 세지 않습니다.
+- 다른 피아노: 방 소품이 `city/dr-piano*`, `city/sc-r-stagepiano*`이거나 가구가 `rd_piano_upright*`이면 저절로 열립니다.
 
 ### 연습곡의 출처
 
