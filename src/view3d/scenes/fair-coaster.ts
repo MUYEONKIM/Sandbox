@@ -28,7 +28,9 @@ export function coaster(material: ShaderMaterial, night: boolean) {
       along(x,.06,.042,0xffbc80);
       if (night && !(i%2)) m.add('ball',0xffde79,at(x*1.28,0),.115,.115,.115,undefined,true);
     }
-    m.add('box',i%4 ? 0x843334 : 0xa5442c,at(0,-.105),1.19,.13,.145,q);
+    // 굴 안에서는 넓은 침목이 가운데 받침쇠를 덮어 작은 검은 틈이 줄지어 보이지 않는다.
+    const tie=i/steps>.93 && i/steps<.98 ? .25 : .145;
+    m.add('box',i%4 ? 0x843334 : 0xa5442c,at(0,-.105),1.19,.13,tie,q);
     along(0,-.23,.18,iron);
     if(idx<5){
       m.add('box',0x72604f,at(0,-.013),.16,.12,.22,q);
@@ -64,7 +66,7 @@ export function coaster(material: ShaderMaterial, night: boolean) {
     }
     m.box(teal,x,3.8,56.6,.4,.22,8.4);
   }
-  return m.group();
+  return m.group(true);
 }
 
 function car(material:ShaderMaterial) {
@@ -84,6 +86,7 @@ function car(material:ShaderMaterial) {
   m.add('tube',iron,new V(0,-.275,-.52),.056,.78,.056,horizontal);
   for(const x of [-.36,.36]) m.add('tube',gold,new V(x,-.275,-.52),.07,.073,.07,horizontal);
   const body=m.group();
+  body.renderOrder=-4;
   body.position.set(0,-.176,.022);
   return body;
 }
@@ -96,6 +99,7 @@ export function build(kit: Kit) {
   const head=new Group();
   scene.remove(camera);
   scene.add(track,head,mineTunnel(material,figure.image('basalt')));
+  head.renderOrder=-3;
   head.add(camera,car(material));
   const hood=animate.panel(2,3,1.01,.335,head);
   hood.rotation.x=-Math.PI/2;

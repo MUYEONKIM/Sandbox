@@ -55,17 +55,17 @@ export function horizon(paintHills?: (ctx: CanvasRenderingContext2D) => void) {
 
 export function surfaces(light:ShaderMaterial) {
   const maps: Texture[]=[];
-  function surface(ctx:CanvasRenderingContext2D,billboard=false,far=false){
+  function surface(ctx:CanvasRenderingContext2D,billboard=false,far=false,opaque=false){
     const map=cutout(new CanvasTexture(ctx.canvas));
     maps.push(map);
     if(far)map.wrapS=RepeatWrapping;
     return new ShaderMaterial({
       uniforms:{ ...light.uniforms, map:{value:map}},
-      side:DoubleSide,transparent:far,depthWrite:!far,alphaToCoverage:!far,
+      side:DoubleSide,transparent:far,depthWrite:!far,alphaToCoverage:!far&&!opaque,
       vertexShader:`
-        varying vec2 v;varying vec3 offset;
+        varying vec2 v;varying vec3 offset;varying float level;
         void main(){
-          v=uv;
+          v=uv;level=.01+uv.y*.98;
           vec4 p=modelMatrix*vec4(position,1.);
           #ifdef USE_INSTANCING
             vec3 base=instanceMatrix[3].xyz;
@@ -76,7 +76,7 @@ export function surfaces(light:ShaderMaterial) {
             vec3 up=cross(back,right);
             vec3 vertical=normalize(mix(vec3(0.,1.,0.),up,abs(eye.y)*.32));
             p=vec4(base+right*position.x*instanceMatrix[0].x+vertical*uv.y*instanceMatrix[1].y,1.);
-            v=(uv*.98+.01+instanceMatrix[2].xy)/4.;
+            v=((uv*.98+.01)*instanceMatrix[2].z+instanceMatrix[2].xy)/4.;
           #endif
           offset=cameraPosition-p.xyz;
           gl_Position=projectionMatrix*viewMatrix*p;
@@ -84,12 +84,13 @@ export function surfaces(light:ShaderMaterial) {
       fragmentShader:`${CUT}
         uniform sampler2D map;uniform vec3 shade,sun,haze;
         ${fogGLSL}
-        varying vec2 v;varying vec3 offset;
+        varying vec2 v;varying vec3 offset;varying float level;
         void main(){
+          ${opaque?'vec4 t=texture2D(map,v);float a=1.;':`
           vec4 t=cut(map,v);
           float a=${far?'t.a':'edgeOf(t.a,.46)'};
-          if(a<=.01)discard;
-          vec3 c=t.rgb*(shade*.88+sun*.39)*${billboard?'(.76+.24*fract(v.y*4.))':'1.'};
+          if(a<=.01)discard;`}
+          vec3 c=t.rgb*(shade*.88+sun*.39)*${billboard?'(.76+.24*level)':'1.'};
           c=mix(c,haze,${far?'.36':'hazeAt(length(offset))'});
           gl_FragColor=vec4(c,a);
         }`,
@@ -118,15 +119,19 @@ export function atlas(paths: readonly string[]) {
     cards.count=0;
     cards.frustumCulled=false;
     kit.scene.add(cards);
-    function place(id:number,x:number,y:number,z:number,w:number,h:number) {
-      const mat=new Matrix4().makeScale(w,h,1);
-      mat.elements[8]=id%4;
-      mat.elements[9]=3-(id>>2);
+    // 한 칸을 단위로 한 그림의 왼쪽 위와 한 변. 일반 그림은 4×4의 한 칸이다.
+    function region(u:number,v:number,size:number,x:number,y:number,z:number,w:number,h:number) {
+      const mat=new Matrix4().makeScale(w,h,size);
+      mat.elements[8]=u;
+      mat.elements[9]=4-v-size;
       mat.setPosition(x,y,z);
       cards.setMatrixAt(cards.count,mat);
       return cards.count++;
     }
-    return {place,cards,dispose:sheets.dispose};
+    function place(id:number,x:number,y:number,z:number,w:number,h:number){
+      return region(id%4,id>>2,1,x,y,z,w,h);
+    }
+    return {place,region,cards,dispose:sheets.dispose};
   }
   return {load,build,size:(id:number)=>({w:images[id].naturalWidth,h:images[id].naturalHeight})};
 }

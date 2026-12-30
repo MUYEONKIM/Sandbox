@@ -19,7 +19,7 @@ export function make(material:ShaderMaterial, wheel?:Group){
   m.box(red,0,.69,.21,.81,.16,.85);
   for(const x of [-.48,.48]){
     m.add('orb',0xf9e7c6,new V(x,.54,.05),.23,.39,1.16,undefined,true);
-    m.box(gold,x,.64,0,.11,.05,1.32);
+    m.box(gold,x,.64,0,.087,.05,1.06);
   }
   for(const side of [-1,1]){
     art.panel(moving,3,.58*side,.74,.01,.62*side,.49,-side*.76);

@@ -88,7 +88,7 @@ export function make(material:ShaderMaterial){
     for(let j=0;j<7;j++){
       const h=1.82+.85*Math.cos(j*1.91),z=1.61-j*.55;
       art.panel(back,3,sign*3.46,.47,z,.65,.79,Math.PI/2);
-      for(const turn of [-1,1])trim.panel(back,1,sign*4.14,.56+h/2,z,h*.68,h,turn*Math.PI/5);
+      for(const turn of [-1,1])trim.panel(back,1,sign*4.86,.56+h/2,z,h*.68,h,turn*Math.PI/5);
     }
   }
   for(let j=0;j<10;j++){

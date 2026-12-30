@@ -31,7 +31,7 @@ export function make(material:ShaderMaterial,_seat?:number,angle=0){
     }
     m.add('tube',0xae6427,new V(.531*side,1.104,-.7),.035,.96,.035,new Quaternion().setFromAxisAngle(new V(1,0,0),Math.PI/2));
   }
-  art.panel(moving,2,0,1.01,1.27,1.43,2);
+  art.panel(moving,2,0,1.554,1.211,1.32,.57);
   const across=new Quaternion().setFromAxisAngle(new V(1,0,0),Math.PI/2);
   m.add('tube',teal,new V(0,.972,-.63),.92,1.29,.92,across);
   for(const z of [-1.17,-.53,-.09]){
@@ -47,11 +47,14 @@ export function make(material:ShaderMaterial,_seat?:number,angle=0){
   fittings.panel(moving,1,.354,1.479,-.59,.224,.278);
   fittings.finish();
   for(const x of [-.62,.62]){
-    for(const z of [-.12,1.14])m.post(gold,x,1.63,z,.08,1.82);
+    for(const z of [-.12,1.14]){
+      m.add('tube',0xb4682f,new V(x,1.63,z),.08,1.82,.08,undefined,false,'wood');
+      for(const h of [1.38,1.41,2.32,2.36])m.add('tube',gold,new V(x,h,z),.099,.027,.099);
+    }
     for(const z of [-.92,0,.91])m.ball(red,x,.33,z,.54);
     m.box(cream,x,1.26,.52,.086,.09,1.33);
   }
-  m.box(gold,0,2.48,.49,1.62,.09,1.73);
+  m.box(0x975831,0,2.48,.49,1.62,.09,1.73,0,false,'wood');
   for(let i=-5;i<=5;i++){
     m.box(i%4===0?0xb24228:red,i*.14,2.63-.006*i*i,.49,.15,.14,1.72,0,false,'wood');
   }

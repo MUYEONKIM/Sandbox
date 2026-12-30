@@ -53,17 +53,15 @@ export function make(material:ShaderMaterial, seatIndex=0){
       m.add('orb',0xe69a35,new V(s*.423,.876,-.48),.137,.064,.204);
     }
     const car=m.group();
-    for(let side=0;side<4;side++){
-      const geo=new PlaneGeometry(1,1,10,1);
-      const {position,uv}=geo.attributes;
-      for(let k=0;k<position.count;k++){
-        const a=(side+uv.getX(k)-.5)*Math.PI/2;
-        position.setXYZ(k,.744*Math.sin(a),.467+.39*uv.getY(k),.845*Math.cos(a));
-        uv.setXY(k,.126+.748*uv.getX(k),.236+uv.getY(k)*(side===2?.379:.282));
-      }
-      geo.computeVertexNormals();
-      art.piece(car,[2,1,0,1][side],geo,0,0,0);
+    const band=new PlaneGeometry(1,1,48,1);
+    const {position,uv}=band.attributes;
+    for(let k=0;k<position.count;k++){
+      const u=uv.getX(k),a=u*tau;
+      position.setXYZ(k,.738*Math.sin(a),.553+.221*uv.getY(k),.847*Math.cos(a));
+      uv.setX(k,Math.abs((u*4+1)%2-1));
     }
+    band.computeVertexNormals();
+    art.piece(car,0,band,0,0,0);
     if(!j){
       art.panel(car,10,0,.972,-.49,1.18,.842);
       m.add('orb',red,new V(0,.729,-.5),1.37,.31,.643);

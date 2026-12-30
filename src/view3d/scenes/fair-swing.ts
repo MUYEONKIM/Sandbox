@@ -25,7 +25,7 @@ export function make(material:ShaderMaterial){
   art.ring(moving,0,2.96,6.154,.76,12);
   for(let i=0;i<12;i++){
     const a=i*tau/12,x=Math.sin(a),z=Math.cos(a);
-    art.panel(moving,1,x*1.61,6.354,z*1.61,1.53,2.8,a,Math.PI/2);
+    art.panel(moving,1,x*1.61,6.354,z*1.61,1.32,2.8,a,-Math.PI/2);
     for(const s of [-1,1]){
       const u=s*.31*x,v=s*.31*z;
       const upper=new V(x*2.47+u,6.31,z*2.47+v),lower=new V(x*3.29+u,3.66,z*3.29+v);
@@ -49,7 +49,7 @@ export function make(material:ShaderMaterial){
     if(i)m.box(gold,x*3.29-.36*z,3.83,z*3.29+.36*x,.055,.07,.71,a);
   }
   moving.add(m.group());
-  art.panel(ring,8,.438,3.835,3.052,1.19,.342,1.353);
+  art.panel(ring,8,.438,3.739,2.95,1.19,.427,Math.PI-1.125);
   art.finish();
   chains.finish();
   riders.finish();

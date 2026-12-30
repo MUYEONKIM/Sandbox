@@ -36,6 +36,9 @@ export function onboard(kit:Kit, id:Lot, make:(material:ShaderMaterial, seat?:nu
   origin.position.set(x,level*STEP,z);
   origin.add(back,moving,front);
   kit.scene.add(origin);
+  // 눈앞의 객차를 먼저 그려 덮이는 받침대와 풍경에 들어갈 픽셀 계산을 덜어낸다.
+  moving.traverse(child=>{if(child instanceof Group&&child.renderOrder===0)child.renderOrder=-2;});
+  seat.renderOrder=-5;
   seat.add(kit.camera);
   const lights=kit.night?[back,front,moving].map(obj=>lamps(obj,true)):[];
   return {

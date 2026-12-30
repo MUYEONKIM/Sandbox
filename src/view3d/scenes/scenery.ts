@@ -4,7 +4,7 @@ import { onTrack } from './track';
 import { railGap } from './rail';
 import { FAIR_LOTS } from '../../game/fairLots';
 import { bulbs } from './lamps';
-import { type Object3D, CylinderGeometry, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
+import { type Object3D, Group, CylinderGeometry, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
 import { canvas, atlas, surfaces, horizon } from '../kit/art';
 import { SNOW } from '../../game/season';
 import type { Kit } from '../viewer';
@@ -58,6 +58,27 @@ function embankment(ctx:CanvasRenderingContext2D, stone:Model) {
       stone.box((x+z)%3?0xffe2b0:0xe6c395,u,.196,v,length-.019,.093,.34,a);
     }
   }
+}
+
+// 단차가 양쪽에 없는 줄은 한 면으로 잇는다. 모든 줄이 꼭짓점을 공유해 이음매에 틈이 없다.
+function terrain(){
+  const levels=new Uint8Array(101*101);
+  const columns=new Set([0,100]), rows=new Set([0,100]);
+  for(let z=0;z<=100;z++)for(let x=0;x<=100;x++){
+    const at=x+z*101;
+    const h=levels[at]=Math.max(step(x,z),step(x-1,z),step(x,z-1),step(x-1,z-1));
+    if(x&&h!==levels[at-1])columns.add(x-1).add(x);
+    if(z&&h!==levels[at-101])rows.add(z-1).add(z);
+  }
+  const xs=[...columns].sort((a,b)=>a-b),zs=[...rows].sort((a,b)=>a-b);
+  const land=new PlaneGeometry(100,100,xs.length-1,zs.length-1);
+  const positions=land.getAttribute('position'),uv=land.getAttribute('uv');
+  let at=0;
+  for(const z of zs)for(const x of xs){
+    positions.setXYZ(at,x,.04+STEP*levels[x+z*101],z);
+    uv.setXY(at++,x/102.4,1-z/102.4);
+  }
+  return land;
 }
 
 function ground(night:boolean,stone:Model) {
@@ -187,13 +208,40 @@ prop(47,5.36,5.1,'city/pg-harbor-x');
 const blank=atlas([]);
 const LIT=/lamp|lantern|bulbtree|n-light/;
 let images:HTMLImageElement[];
+let pending:Promise<void[]>|undefined;
 export async function load(){
-  images??=['grove','streets','props','guests','facades'].map(id=>{
+  if(pending)return void await pending;
+  images=['trees','fair/streets','fair/props','fair/guests','fair/facades'].map(id=>{
     const image=new Image();
-    image.src=import.meta.env.BASE_URL+'view3d/fair/'+id+'.webp';
+    image.src=import.meta.env.BASE_URL+'view3d/'+id+'.webp';
     return image;
   });
-  await Promise.all(images.map(image=>image.decode()));
+  pending=Promise.all(images.map(image=>image.decode()));
+  try { await pending; } catch(error){ pending=undefined; throw error; }
+}
+
+// 각 기구에서 크게 보이는 두 종류는 원본 512px, 다음 여섯은 256px, 원경은 128px.
+// 1024px 한 장에 담아 같은 나무를 멀리서 볼 때도 같은 그림을 쓴다.
+function canopySheet(kit:Kit, image:HTMLImageElement){
+  const lot=FAIR_LOTS[kit.id.slice(5) as keyof typeof FAIR_LOTS];
+  const sizes=Array.from({length:16},(_,i)=>({i,weight:0}));
+  for(const t of [...(FAIRGATE.trees??[]),...(FAIRGATE.props??[])]){
+    const p=stands.get(t.sprite??'pinetree');
+    if(!p||p[0]>=16)continue;
+    const [i,,h]=p;
+    const d=kit.id==='fair-train'?railGap(t.x,t.y)
+      :kit.id==='fair-wheel'?Math.hypot(t.x-72,Math.max(0,Math.abs(t.y-13)-12))
+      :lot?Math.hypot(t.x-lot.x,t.y-lot.z):Math.hypot(t.x-50,t.y-39);
+    sizes[i].weight=Math.max(sizes[i].weight,h/(1+d));
+  }
+  const page=canvas(1024,1024),regions:[number,number,number][]=[];
+  sizes.sort((a,b)=>b.weight-a.weight).forEach(({i},j)=>{
+    const [u,v,size]=j<2?[j*2,0,2]:j<8?[(j-2)%4,2+Math.floor((j-2)/4),1]
+      :[2+(j%4)*.5,j<12?3:3.5,.5];
+    page.drawImage(image,i%4*512,(i>>2)*512,512,512,u*256,v*256,size*256,size*256);
+    regions[i]=[u,v,size];
+  });
+  return {page,regions};
 }
 
 export function scenery(kit:Kit,light:ShaderMaterial) {
@@ -203,11 +251,18 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
   const stones=new Model(light);
   const floor=ground(kit.night,stones);
   scene.add(stones.group());
+  const trees=canopySheet(kit,images[0]);
   const cards=images.slice(0,4).map((image,i)=>{
-    const page=canvas(image.width,image.height);
-    page.drawImage(image,0,0);
-    return blank.build(kit,light,[1800,720,560,240][i],page);
+    const page=i===0 ? trees.page : canvas(image.width,image.height);
+    if(i)page.drawImage(image,0,0);
+    const parts=blank.build(kit,light,[1800,720,560,240][i],page);
+    parts.cards.renderOrder=i===0?4:3;
+    return parts;
   });
+  const garden=new Group();
+  garden.renderOrder=3;
+  for(const batch of cards)garden.add(batch.cards);
+  scene.add(garden);
   const [forest,,,people]=cards;
   const looks=new Int8Array(10000).fill(-1);
   const walkers:{index:number;z:number;speed:number}[]=[];
@@ -248,7 +303,8 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
     if(!info)return;
     const [id,W,H]=info;
     if(!clear(u,v,Math.min(W,3),H))return;
-    cards[id>>4].place(id&15,u,.05+height(u,v),v,W,H);
+    if(id<16)forest.region(...trees.regions[id],u,.05+height(u,v),v,W,H);
+    else cards[id>>4].place(id&15,u,.05+height(u,v),v,W,H);
     shade(u,v,W,H);
     if(kit.night&&LIT.test(sprite)){lit.at.push(u,height(u,v)+H*.8,v);lit.radius.push(.7);}
   }
@@ -281,27 +337,22 @@ export function scenery(kit:Kit,light:ShaderMaterial) {
     const a=i*tau/640,d=58+rand()*22,x=50+Math.cos(a)*d,z=50+Math.sin(a)*d;
     if(x>-1&&x<101&&z>-1&&z<101||z>95&&x>46&&x<54)continue;
     const h=4+rand()*6;
-    if(clear(x,z,h*.76,h))forest.place([1,10,4,11,9,0][i%6],x,.05,z,h*.76,h);
+    if(clear(x,z,h*.76,h))forest.region(...trees.regions[[1,10,4,11,9,0][i%6]],x,.05,z,h*.76,h);
   }
   if(kit.night) scene.add(bulbs(lit.at,lit.radius));
   if(kit.night) for(const sheet of cards) sheet.cards.material.uniforms.shade={value:light.uniforms.shade.value.clone().setRGB(.12,.19,.38)};
-  // 땅의 단: 칸의 모서리마다 둘레 네 칸 가운데 가장 높은 단에 맞춰 올린다.
-  const land=new PlaneGeometry(100,100,100,100),spots=land.getAttribute('position'),uv=land.getAttribute('uv');
-  for(let j=0;j<=100;j++)for(let i=0;i<=100;i++){
-    const at=i+j*101;
-    spots.setXYZ(at,i,.04+STEP*Math.max(step(i,j),step(i-1,j),step(i,j-1),step(i-1,j-1)),j);
-    uv.setXY(at,i/102.4,1-j/102.4);
-  }
-  const base=new Mesh(land,surface(floor));
-  scene.add(base);
-  const sky=canvas(3072,384);
+  const base=new Mesh(terrain(),surface(floor,false,false,true));
+  base.renderOrder=2;
+  garden.add(base);
+  const sky=canvas(2304,288);
   sky.imageSmoothingEnabled=true;
-  sky.drawImage(horizon().canvas,0,0,3072,384);
+  sky.drawImage(horizon().canvas,0,0,sky.canvas.width,sky.canvas.height);
   const ridge=new Mesh(new CylinderGeometry(142,142,112,96,1,true),surface(sky,false,true));
+  ridge.material.forceSinglePass=true;
   ridge.position.set(46,22,46);
   scene.add(ridge);
-  const faces=images[4],sheet=canvas(faces.width,faces.height);
-  sheet.drawImage(faces,0,0);
+  const faces=images[4],sheet=canvas(896,600);
+  sheet.drawImage(faces,0,0,sheet.canvas.width,sheet.canvas.height);
   const walls=surface(sheet);
   walls.uniforms.shade={value:light.uniforms.shade.value.clone().multiplyScalar(kit.night?1.36:1.13)};
   function panel(id:number,cell:number,w:number,h:number,parent:Object3D=scene){

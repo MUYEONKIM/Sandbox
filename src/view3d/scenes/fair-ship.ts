@@ -34,7 +34,7 @@ export function make(material:ShaderMaterial){
     m.box(0x632a19,x,y,0,.52,.47,1.64,0,false,'wood');
     for(const side of [-1,1]){
       m.box(red,x,y+.38,side*.8,.53,.36,.1,0,false,'wood');
-      m.box(gold,x,y+.57,side*.8,.53,.063,.1);
+      m.box(0xd2933c,x,y+.57,side*.8,.53,.063,.1,0,false,'wood');
       m.post(0x834328,x,y+.52,side*.78,.086,.47);
       if(i!==3&&i!==4)m.ball(gold,x,y+.78,side*.78,.13,true);
     }
@@ -52,8 +52,10 @@ export function make(material:ShaderMaterial){
   for(let j=-3;j<=3;j++){
     const x=j*.62,y=-4.44+.14*x*x;
     m.box(0x692e1b,x,y,0,.09,.42,1.42,0,false,'wood');
-    m.box(gold,x,y+.21,0,.11,.04,1.42);
+    m.box(0x9d5829,x,y+.21,0,.112,.043,1.42,0,false,'wood');
+    m.box(gold,x+.057,y+.198,0,.015,.025,1.42);
     art.panel(moving,3,x+.057,y,0,1.39,.5,Math.PI/2);
+    art.panel(moving,11,x+.069,y+.204,0,1.42,.114,Math.PI/2);
     if(j<3 && j!==0)for(const side of [-1,1]){
       const row=rows[side>0?1:0];
       row.forEach((group,pose)=>guests.panel(group,pose*4+(j+4+(side>0?2:0))%4,x-.23,y+.36,side*.34,.66,.79,Math.PI/2));

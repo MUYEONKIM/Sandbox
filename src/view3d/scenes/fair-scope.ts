@@ -1,12 +1,11 @@
 import type { Kit } from '../viewer';
 import { paint } from '../kit/model';
 import { park } from './park';
-import { loadMachine } from './paintwork';
 import { load as landscape } from './scenery';
 
 /** 성의 탑에서 망원경으로 본 놀이공원: 둘레는 탈것 장면과 같고, 눈은 성 꼭대기에서 난간 밖으로 조금 나간 곳에 있다. */
 export const view = 'scope';
-export const load = async () => { await Promise.all([landscape(), loadMachine('wheel')()]); };
+export const load = landscape;
 
 const X = 50, Z = 37, UP = 24, OUT = 6.5;
 

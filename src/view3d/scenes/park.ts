@@ -20,17 +20,24 @@ export function park(kit: Kit, material: ShaderMaterial) {
   const bulb = glow ? 0xffec99 : gold;
   const lamp = (x:number,y:number,z:number,r=.22) => m.ball(bulb,x,y,z,r,glow);
   m.add('sky',0xffffff,new V(40,0,40),350,350,350);
+  const sky=m.group();
+  sky.renderOrder=6;
+  kit.scene.add(sky);
   for (let i=0;i<58;i++) {
     const a = i*tau/58, x=45+115*Math.sin(a), z=45+115*Math.cos(a);
     if (kit.night) {
       for (let j=0;j<6;j++) m.ball(0xe4eaff,x,15+rand()*100,z+rand()*15,.1+rand()*.25,true);
     }
   }
-  m.box(parkSnow?0xb0c7b7:0x5a7c42,45,-.3,45,300,.55,300);
+  m.box(parkSnow?0xb0c7b7:0x5a7c42,45,-.075,45,300,.1,300);
   for(let i=0;i<65;i++){
     const a=i*tau/65,x=50+94*Math.cos(a),z=50+94*Math.sin(a);
     m.add('ball',parkSnow?0xd5ded5:0x8ebb73,new V(x,-2,z),32,6+rand()*8,26);
   }
+  // 가까운 객차와 건물이 가린 자리에서 먼 숲과 하늘을 다시 칠하지 않도록 한다.
+  const outskirts=m.group(true);
+  outskirts.renderOrder=5;
+  kit.scene.add(outskirts);
   const art=scenery(kit,material);
   function tower(x:number,z:number,r:number,h:number) {
     m.post(cream,x,h/2,z,r,h);
@@ -164,11 +171,24 @@ export function park(kit: Kit, material: ShaderMaterial) {
     for(const x of [-5.5,5.5])for(const z of [-4.5,4.5])m.post(red,lots.bump.x+x,2,lots.bump.z+z,.39,4.4);
   }
   if(kit.id!=='fair-swing'){
-    m.post(red,lots.swing.x,2.6+STEP,lots.swing.z,1.34,5.2);
-    m.post(cream,lots.swing.x,5.9+STEP,lots.swing.z,6.8,1.75,true);
+    const {x:cx,z:cz}=lots.swing;
+    m.post(red,cx,2.6+STEP,cz,1.34,5.2);
+    m.post(cream,cx,5.9+STEP,cz,6.8,1.75,true);
+    m.post(0x165657,cx,4.96+STEP,cz,6.92,.19);
+    for(const y of [.3,.48,4.48,4.77])m.post(gold,cx,y+STEP,cz,1.53,.09);
     for(let i=0;i<12;i++){
-      const a=i*tau/12,x=lots.swing.x+Math.sin(a)*2.95,z=lots.swing.z+Math.cos(a)*2.95;
-      m.post(gold,x,3+STEP,z,.07,4.1);m.box(red,x,1+STEP,z,.76,.46,.85,a);
+      const a=i*tau/12,s=Math.sin(a),c=Math.cos(a),x=cx+s*2.95,z=cz+c*2.95;
+      const seat=i%2?red:0x1e7773;
+      m.beam(gold,new V(cx,4.86+STEP,cz),new V(cx+3.4*s,4.86+STEP,cz+3.4*c),.051);
+      lamp(cx+3.37*s,4.79+STEP,cz+3.37*c,.18);
+      for(const t of [-.32,.32]){
+        m.post(gold,x+c*t,2.94+STEP,z-s*t,.036,3.9);
+        m.box(gold,x+c*t,1.24+STEP,z-s*t,.04,.048,.64,a);
+      }
+      m.box(seat,x,1+STEP,z,.71,.13,.71,a);
+      m.box(gold,x,.927+STEP,z,.73,.038,.72,a);
+      m.box(seat,x-s*.31,1.265+STEP,z-c*.31,.69,.48,.09,a);
+      m.box(gold,x-s*.31,1.5+STEP,z-c*.31,.71,.05,.095,a);
     }
   }
   if(kit.id!=='fair-cups'){
@@ -178,7 +198,8 @@ export function park(kit: Kit, material: ShaderMaterial) {
       m.post(i%2?red:0x278c89,84.5+3*Math.sin(a),.88,lots.cups.z+3*Math.cos(a),1.51,.82);
     }
   }
-  const streets=m.group();
+  const streets=m.group(true);
+  streets.renderOrder=1;
   kit.scene.add(streets);
   if(kit.night)lamps(streets);
   for(let j=0;j<32;j++){
@@ -205,7 +226,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
       lamp(x,.74,z,.112);
     }
   }
-  const cabins=m.group();
+  const cabins=m.group(kit.id!=='fair-wheel');
   cabins.scale.setScalar(wheelScale);
   cabins.position.set(75,14*wheelScale,13);
   kit.scene.add(cabins);
@@ -233,7 +254,7 @@ export function park(kit: Kit, material: ShaderMaterial) {
       m.ball(cream,x+.65*Math.cos(a),y+.42,z-.65*Math.sin(a),.63);
     }
   }
-  const carousel=m.group();
+  const carousel=m.group(true);
   for(let i=0;i<12;i++){
     const a=tau*i/12;
     const trim=art.panel(2,0,2.94,.72,carousel);

@@ -149,10 +149,14 @@ export class Model {
     const q = new Quaternion().setFromUnitVectors(yAxis,b.clone().sub(a).normalize());
     this.add('box',c,a.clone().lerp(b,.5),w,a.distanceTo(b)+.01,w,q,lit);
   }
-  group() {
+  group(distant=false) {
     const g = new Group();
     for (const [shape,items] of this.batches) {
-      const mesh = new InstancedMesh(shapes[shape](),this.material,items.length);
+      // 배경용 원기둥과 작은 전구는 가까운 부품처럼 잘게 나눌 필요가 없다.
+      const geo = distant && shape==='ball' ? new IcosahedronGeometry(.5)
+        : distant && (shape==='roof'||shape==='post') ? new CylinderGeometry(shape==='roof'?.025:.5,.5,1,8)
+        : shapes[shape]();
+      const mesh = new InstancedMesh(geo,this.material,items.length);
       items.forEach(([m,c],i) => { mesh.setMatrixAt(i,m); mesh.setColorAt(i,c); });
       g.add(mesh);
     }

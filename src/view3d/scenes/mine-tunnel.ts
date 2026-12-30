@@ -79,7 +79,7 @@ export function mineTunnel(light:ShaderMaterial, image:HTMLImageElement){
       }`,
   });
   shell.addEventListener('dispose',()=>map.dispose());
-  const group=m.group();
+  const group=m.group(true);
   group.add(new Mesh(tube,shell));
   return group;
 }

@@ -28,7 +28,7 @@ export function make(material:ShaderMaterial, seatIndex=6){
   ring.add(...horses);
   for(let j=0;j<12;j++){
     const a=tau*j/12,x=Math.sin(a),z=Math.cos(a);
-    art.panel(ring,5,x*1.54,4.768,z*1.54,1.53,2.8,a,Math.PI/2);
+    art.panel(ring,5,x*1.54,4.768,z*1.54,1.32,2.8,a,-Math.PI/2);
     const floorIndex=(j+level)%2;
     const y=1.53+floorIndex*2.24;
     if(j===0) continue;

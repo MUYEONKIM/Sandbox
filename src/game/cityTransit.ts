@@ -202,6 +202,7 @@ export class CityTransit {
   private wait: { ride: HillRide; at: Tile } | null = null;
   private inside?: { close(): void; readonly isOpen?: boolean };
   private unhook?: () => void;
+  private parkWarmed = false;
   private readonly warmed = new Set<Options['id']>();
   private lastX = -1;
   private lastY = -1;
@@ -350,7 +351,15 @@ export class CityTransit {
       const scene = viewFor(this.host.mapId(), rideKey(ride));
       if (!scene || this.warmed.has(scene.id)) continue;
       const dx = x - ride.stand[0], dy = y - ride.stand[1];
-      if (dx * dx + dy * dy > 36) continue;
+      const distance2 = dx * dx + dy * dy;
+      // 공원에서는 첫 승강장이 보일 때 공통 풍경과 3D 코드를 겹쳐 받는다.
+      // 기구마다 다른 부품은 종전처럼 여섯 칸 안에서만 받는다.
+      if (!this.parkWarmed && distance2 <= 225 && scene.id.startsWith('fair-')) {
+        this.parkWarmed = true;
+        void Promise.all([import('../view3d/viewer'), import('../view3d/scenes/scenery').then(m => m.load())])
+          .catch(() => { this.parkWarmed = false; });
+      }
+      if (distance2 > 36) continue;
       this.warmed.add(scene.id);
       void import('../view3d').then(m => m.preloadView3D(scene.id)).catch(() => this.warmed.delete(scene.id));
     }

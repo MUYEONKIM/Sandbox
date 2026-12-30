@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, Mesh,
+  BufferGeometry, DoubleSide, FrontSide, Float32BufferAttribute, LatheGeometry, Mesh,
   PlaneGeometry, ShaderMaterial, Texture, Vector2, Vector3, type Group,
 } from 'three';
 import { CUT, cutout } from '../kit/clear';
@@ -23,7 +23,8 @@ export function loadMachine(id:Lot,..._extras:string[]) {
     const image=images.get(id) ?? new Image();
     if(!image.src)image.src=import.meta.env.BASE_URL+'view3d/fair/'+id+'-kit.webp';
     images.set(id,image);
-    await image.decode();
+    try { await image.decode(); }
+    catch(error){ if(images.get(id)===image)images.delete(id); throw error; }
   };
 }
 
@@ -33,7 +34,8 @@ function texture(light:ShaderMaterial,id:Lot){
   let map=set.get(id);
   if(!map){
     map=cutout(new Texture(images.get(id)));
-    map.anisotropy=8;
+    // 부품은 대개 눈앞을 향한다. 비스듬한 면에만 두 번까지 추가 표본을 쓴다.
+    map.anisotropy=2;
     map.needsUpdate=true;
     set.set(id,map);
   }
@@ -41,7 +43,7 @@ function texture(light:ShaderMaterial,id:Lot){
 }
 
 // 부품마다 해상도를 다르게 쓰되 한 덩어리로 움직이는 부품끼리 합친다.
-export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
+export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base',solid=section==='floors') {
   const map=texture(light,id);
   const cells=rideParts[id][section];
   function rect(cell:number) {
@@ -49,7 +51,9 @@ export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
     return [x/image.width,1-(y+h)/image.height,w/image.width,h/image.height];
   }
   const material=new ShaderMaterial({
-    side:DoubleSide,alphaToCoverage:true,
+    // 유약과 바닥은 빈 곳이 없는 앞면이다. 오려낸 그림만 양면과 알파 검사를 쓴다.
+    side:solid?FrontSide:DoubleSide,alphaToCoverage:!solid,
+    defines:solid?{SOLID:1}:{},
     uniforms:{...light.uniforms,map:{value:map}},
     vertexShader:`
       varying vec2 st; varying vec3 offset; varying vec3 light;
@@ -67,9 +71,14 @@ export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
       uniform sampler2D map; uniform vec3 haze;
       ${fogGLSL}
       void main(){
-        vec4 c=cut(map,st);
-        float a=edgeOf(c.a,.46);
-        if(a<=0.)discard;
+        #ifdef SOLID
+          vec4 c=texture2D(map,st);
+          float a=1.;
+        #else
+          vec4 c=cut(map,st);
+          float a=edgeOf(c.a,.46);
+          if(a<=0.)discard;
+        #endif
         gl_FragColor=vec4(mix(c.rgb*light,haze,hazeAt(length(offset))),a);
       }`,
   });
@@ -132,7 +141,9 @@ export function paintwork(light:ShaderMaterial,id:Lot,section:Section='base') {
       geo.setAttribute('position',new Float32BufferAttribute(data.points,3));
       geo.setAttribute('normal',new Float32BufferAttribute(data.normals,3));
       geo.setAttribute('uv',new Float32BufferAttribute(data.uv,2));
-      parent.add(new Mesh(geo,material));
+      const mesh=new Mesh(geo,material);
+      if(solid)mesh.renderOrder=-1;
+      parent.add(mesh);
     }
     batches.clear();
   }
