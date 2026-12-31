@@ -401,7 +401,7 @@ import type { GuestSigns } from './landmarkGuests/signs';
 import { mineState } from '../net/mine';
 import { loadFarm, loadEconomy } from '../net/auth';
 import type { JourneyPlace, JourneyStep } from '../net/guestJourney';
-import { destination, guestName, journeyText } from './landmarkGuests/route';
+import { destination, guestName, journeyText, journeyWork, missingGoal } from './landmarkGuests/route';
 import { guestAct, guestTasks, guestTodos, landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
 import { BarnGap } from './barnGap';
 import { Sights } from './sights';
@@ -1660,6 +1660,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!now) this.endTrail();
       else {
         this.trail.journey = now;
+        this.trail.place = journeyWork(now);
         this.trail.map = '';
       }
     }
@@ -1948,7 +1949,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return;
       }
       void this.eventRoom?.showJourney();
-      return this.startTrail({ key: line, name: journeyText(journey), journey });
+      return this.startTrail({ key: line, name: journeyText(journey), journey, place: journeyWork(journey) });
     }
     const task = readTask(line);
     if (task) this.startTrail({ key: line, name: line.slice(0, line.indexOf(' · ')), task });
@@ -2032,8 +2033,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 그 일이 끝났으면 가던 길도 끝난다 */
   private checkTrail() {
-    const { key, who, task, place } = this.trail ?? {};
+    const { key, who, task, place, journey } = this.trail ?? {};
     this.pressMarks?.soon();
+    if (journey) return;
     if (place) {
       const quest = quests.book?.active.find((q) => q.id === key);
       if (!quest || questPlace(quest, this.economy)?.name !== place.name) this.endTrail();
@@ -2042,7 +2044,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 찾아가는 이야기의 랜드마크 안이거나 그 건물이 선 맵 */
   private get trailStory() {
-    if (this.trail?.journey) return destination(this.trail.journey, this.escort).map === this.mapId;
+    if (this.trail?.journey) return !this.trail.place && destination(this.trail.journey, this.escort).map === this.mapId;
     const map = this.trail?.task?.map;
     return !!map && landmarkMap(this.mapId) === map;
   }
@@ -2147,10 +2149,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * (2026-12-31, 채집장에 와서 무엇을 할지 안 보인다는 보고). busy는 그리로 걷거나 일하는 중
    */
   private trailJob(): { count: string; verb: string; spot: Tile; lift: number; busy: boolean; go(): void } | undefined {
-    const { key, place } = this.trail ?? {};
+    const { key, place, journey } = this.trail ?? {};
     if (!place || place.map !== this.mapId || (!place.work && !place.fish)) return undefined;
     const quest = quests.book?.active.find((q) => q.id === key);
-    const goal = quest && questGoal(quest);
+    const goal = journey ? missingGoal(journey) : quest && questGoal(quest);
     if (!goal) return undefined;
     const count = `${goal.label} ${goal.have}/${goal.count}`;
     if (place.fish) {
