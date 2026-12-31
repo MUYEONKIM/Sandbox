@@ -1,0 +1,165 @@
+import { sound } from '../../sound/engine';
+import { ink } from '../trip/ink';
+import { load } from '../trip/kit';
+import { paint, press, shake, stamp } from '../trip/motion';
+import { readyBrush } from '../trip/roadInk';
+import { figureArt, foePic, foesOf, level, mark, push, short, standing, star } from './parts';
+import { chapterMap, type ChapterMap } from './map';
+import { boxed } from './loot';
+import { click, pageOf, type Page, type Stage } from './stage';
+
+/**
+ * 챕터 화면(2026-12-31): 위에 챕터 띠, 가운데 그 지역의 종이 지도와 에피소드 열, 아래에 고른 에피소드와 내 다섯.
+ * 처음 열면 지금 도전할 에피소드가 골라져 있어 [출발]만 눌러도 된다. 가만히 있을 때는 아무것도 그리지 않는다.
+ */
+export function bookPage(stage: Stage): Page {
+  const { saga, shell, signal } = stage;
+  const { book } = saga;
+  const el = pageOf('ch-book', `<nav class="ch-tabs" aria-label="챕터"></nav><div class="ch-strip"></div><div class="ch-ways">${push('ch-tell-again', '이야기', 1)}${push('ch-cross', '갈림길', 3)}</div><section class="ch-foot">${ink('pool', 0, '', 'spill')}<div class="ch-info"></div><div class="ch-five"></div><div class="ch-acts"></div></section>`, 'ch');
+  const $ = <T extends HTMLElement>(q: string) => el.querySelector<T>(q)!;
+  const tabs = $('.ch-tabs');
+  const strip = $('.ch-strip');
+  let map: ChapterMap | null = null;
+  let busy = false;
+
+  const doorOf = (no: number) => {
+    const c = saga.chapter(no)!;
+    if (!c.ready) return '준비하고 있습니다';
+    return c.open ? '' : `${no - 1}챕터를 깨면 열림`;
+  };
+  function drawTabs() {
+    tabs.innerHTML = book.chapters
+      .map((c) => {
+        const shut = doorOf(c.no);
+        const on = c.no === saga.at.chapter;
+        const ready = c.boxes.some((b) => b.ready && !b.got);
+        const chests = on && !shut && c.boxes.length ? `<button type="button" class="ch-box ${ready ? 'ready' : ''}" ${ready ? '' : 'tabindex="-1"'} aria-label="별 상자 ${c.boxes.map((b) => `${b.stars}${b.got ? ' 받음' : ''}`).join(', ')}">${c.boxes.map((b) => `<i class="${b.got ? 'got' : b.ready ? 'can' : ''}">${mark('chest')}<small>${b.stars}</small></i>`).join('')}${ready ? '<b class="ch-ask">!</b>' : ''}</button>` : '';
+        return `<div class="ch-tab ${on ? 'on' : ''} ${shut ? 'shut' : ''}" data-no="${c.no}">${ink('stroke', on ? 5 : c.no % 4)}<button type="button" class="ch-land-pick" ${on ? 'aria-current="true"' : ''}><b><small>${c.no}챕터</small>${c.name}</b><span>${shut || `${star(true)}${c.stars} / 30${!on && ready ? '<b class="ch-ask">!</b>' : ''}`}</span></button>${chests}</div>`;
+      })
+      .join('');
+    const on = tabs.querySelector<HTMLElement>('.on');
+    if (on) tabs.scrollLeft = on.offsetLeft - Math.max(8, (tabs.clientWidth - on.offsetWidth) / 2);
+  }
+  function drawMap() {
+    const c = saga.chapter(saga.at.chapter)!;
+    const asked = stage.asked().filter((a) => a.chapter === c.no).map((a) => a.no);
+    map = chapterMap(c.region, c.name, saga.episodes(c.no), { asked });
+    strip.replaceChildren(map.el);
+    map.size();
+    map.aim(saga.at.no);
+  }
+  const mean = () => Math.floor(saga.team.reduce((n, id) => n + (saga.hero(id)?.level ?? 1), 0) / saga.team.length);
+  function drawInfo() {
+    const e = saga.episode(saga.at)!;
+    $('.ch-info').innerHTML = `<h1><b class="ch-num">${e.chapter}-${e.no}</b><b class="nm">${e.title}</b></h1><p>${e.line.join('<br>')}</p><div class="ch-foes">${foesOf(e.fights).map((id) => foePic(id, book.foes[id] ?? '')).join('')}<span class="ch-need ${mean() < e.level ? 'low' : ''}"><small>권장</small><b>Lv. ${e.level}</b></span></div>`;
+    const before = e.no > 1 ? `${e.chapter}-${e.no - 1}` : `${e.chapter - 1}챕터`;
+    const { n, max } = book.again;
+    $('.ch-acts').innerHTML = `${e.open ? push('ch-start red', '출발', 5) : `<b class="ch-shut">${before}${e.no > 1 && /[136780]$/.test(before) ? '을' : '를'} 깨면 열림</b>`}
+      ${e.wins ? `<div class="ch-again"><small>되풀이 <b>${n}</b> / ${max}</small>${push('ch-times', '×1', 2)}${push('ch-times', '×5', 3)}</div>` : ''}${push('ch-mates', '동료', 2)}`;
+    for (const b of el.querySelectorAll<HTMLButtonElement>('.ch-times')) b.disabled = n >= max;
+  }
+  function drawFive() {
+    $('.ch-five').innerHTML = saga.team.map((id, i) => `<button type="button" class="ch-mate ${i < 3 ? 'front' : 'back'}" data-id="${id}" aria-label="${saga.name(id)} 레벨 ${saga.hero(id)?.level}, ${i < 3 ? '앞' : '뒤'}">${standing(id, i)}<span class="ch-who">${short(saga.name(id))}</span>${level(saga.hero(id)?.level ?? 1)}</button>`).join('');
+  }
+  function choose(no: number) {
+    if (no === saga.at.no) return;
+    saga.at = { ...saga.at, no };
+    sound.play('run_brush');
+    map!.aim(no);
+    stamp(el.querySelector('.ch-here > b')!, 180);
+    drawInfo();
+    paint($('.ch-info h1'), 220);
+  }
+
+  tabs.addEventListener('click', async (event) => {
+    const b = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!b || busy) return;
+    const tab = b.closest<HTMLElement>('.ch-tab')!;
+    const no = +tab.dataset.no!;
+    if (b.matches('.ch-box.ready')) {
+      const box = saga.chapter(no)!.boxes.find((x) => x.ready && !x.got)!;
+      busy = true;
+      press(b);
+      let got: Awaited<ReturnType<typeof saga.box>> = null;
+      if (await stage.ask(async () => void (got = await saga.box(no, box.stars)))) {
+        drawTabs();
+        if (got) await boxed(stage, el, got);
+      }
+      busy = false;
+      return;
+    }
+    if (doorOf(no)) {
+      sound.play('deny');
+      return void shake(tab, 0.6);
+    }
+    if (no === saga.at.chapter) return void press(tab);
+    sound.play('paper');
+    const list = saga.episodes(no);
+    saga.at = { chapter: no, no: (list.find((e) => e.open && !e.wins) ?? list.filter((e) => e.open).at(-1) ?? list[0]).no };
+    drawTabs();
+    await Promise.race([load(`ink-map-${saga.chapter(no)!.region}`), new Promise((r) => setTimeout(r, 500))]);
+    if (signal.aborted) return;
+    drawMap();
+    drawInfo();
+    paint(map!.el, 320);
+  });
+  click(el, '.ch-ways .ch-go', (b) => {
+    if (busy) return;
+    sound.play('ui_click');
+    press(b);
+    if (b.matches('.ch-cross')) stage.crossroads();
+    else stage.next('tales');
+  });
+  strip.addEventListener('click', (event) => {
+    const b = (event.target as Element).closest<HTMLButtonElement>('.ch-spot');
+    if (b && !busy) choose(+b.dataset.no!);
+  });
+  el.addEventListener('click', async (event) => {
+    const b = (event.target as Element).closest<HTMLButtonElement>('.ch-foot button');
+    if (!b || busy) return;
+    if (b.matches('.ch-mate, .ch-mates')) {
+      sound.play('ui_click');
+      press(b);
+      return stage.next(b.matches('.ch-mates') ? 'mate' : 'team', b.dataset.id);
+    }
+    busy = true;
+    sound.play(b.matches('.ch-start') ? 'run_take' : 'ui_click');
+    press(b);
+    b.classList.add('on');
+    const times = b.textContent!.includes('5') ? 5 : 1;
+    const ok = await stage.ask(() => (b.matches('.ch-start') ? saga.start() : saga.again(times)));
+    if (ok) return stage.next();
+    b.classList.remove('on');
+    busy = false;
+  });
+
+  // 왼쪽과 오른쪽은 에피소드를, Enter는 출발을
+  shell.root.addEventListener('trip-key', (event) => {
+    const e = (event as CustomEvent<KeyboardEvent>).detail;
+    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (by && !busy) {
+      e.preventDefault();
+      const to = Math.max(1, Math.min(saga.episodes(saga.at.chapter).length, saga.at.no + by));
+      choose(to);
+    } else if (e.key === 'Enter' && !e.repeat && !shell.root.activeElement) el.querySelector<HTMLButtonElement>('.ch-start')?.click();
+  }, { signal });
+
+  return {
+    el,
+    ready: Promise.all([readyBrush(), ...['map-paper', 'map-edge', 'way-marks', 'marks-forks', `ink-map-${saga.chapter(saga.at.chapter)!.region}`, ...saga.team.map(figureArt), ...foesOf(saga.episode(saga.at)!.fights).map((id) => `foe-${id}`)].map(load)]),
+    size() {
+      if (!map) {
+        drawTabs();
+        drawInfo();
+        drawFive();
+        drawMap();
+      } else map.size();
+    },
+    shown() {
+      stamp(el.querySelector('.ch-here > b')!, 220, 120);
+      paint($('.ch-info h1'), 240, 60);
+      const go = el.querySelector('.ch-start');
+      if (go) paint(go, 260, 160);
+    },
+  };
+}

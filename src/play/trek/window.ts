@@ -28,7 +28,7 @@ const LATE_MS = 400;
 const PAGES: Record<string, (stage: Stage) => Page> = { start: pickPage, gift: pickPage, rest: pickPage, road: wayPage, fight: fightPage, odd: oddPage, lord: campPage, end: endPage };
 
 /** 이 화면에서 시작한 누름만 받는다: 앞의 화면에서 누르다 만 것, 꾹 누르고 있던 자판은 버린다. 돌려주는 것은 잠시 아무것도 받지 않게 하는 함수다 */
-function steady(el: HTMLElement) {
+export function steady(el: HTMLElement) {
   let until = 0;
   let mine = false;
   const early = () => performance.now() < until;
