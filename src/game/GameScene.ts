@@ -2081,6 +2081,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.storyRoad = undefined;
     this.trail = { ...goal, walking: false, map: '', passed: new Set(), shut: new Set(), absent: '', retryAt: 0, tries: 0, from: '' };
     if (walk) this.goTrail();
+    else this.markJobTile();
     this.tellTrail();
   }
 
@@ -2158,6 +2159,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private pauseTrail(trail: Trail) {
     this.restTrail();
     trail.begun = false;
+    this.markJobTile();
     this.tellTrail();
   }
 
@@ -2399,7 +2401,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 화살표가 설 자리. 일하는 중이거나 자리가 없는 일(나가기)이면 없다 */
   private jobPress(job: Job, press: () => void): Press | undefined {
     this.storyJob = job;
-    this.jobTile = `${this.mapId}:${this.me.tile.x},${this.me.tile.y}`;
+    this.markJobTile();
     const { spot, lift, busy } = job;
     if (busy || !spot) return undefined;
     return { id: `job:${spot.x},${spot.y}`, x: spot.x, y: spot.y, lift: this.world.groundLift(Math.floor(spot.x), Math.floor(spot.y)) + lift, press };
@@ -2415,8 +2417,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 지금 이 맵에서 하는 일(findStory가 정한다) */
   private storyJob?: Job;
-  /** 그 일을 하던 칸. 다 하고 그대로 서 있으면 불이나 옆 사람보다 다음 갈 곳이 먼저다 */
+  /** 그 일이나 말을 하던 칸. 다 하고 그대로 서 있으면 불이나 옆 사람보다 다음 갈 곳이 먼저다 */
   private jobTile = '';
+  private markJobTile() {
+    this.jobTile = `${this.mapId}:${this.me.tile.x},${this.me.tile.y}`;
+  }
+
   /** 가진 것이 바뀔 때마다 는다. 이 수와 맵이 같으면 할 일을 다시 고르지 않는다 */
   private stockSeq = 0;
   private errandSeen?: { of: object; map: string; seq: number; farm: number; until: number; errand?: Errand };
