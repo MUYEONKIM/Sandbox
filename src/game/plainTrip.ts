@@ -672,6 +672,9 @@ export class PlainTrip {
     return () => this.mobs?.goalOf(spot, from);
   }
 
+  /** 여기서 누르는 것은 모두 몬스터다(runTrip.ts의 chasing) */
+  readonly chasing = true;
+
   showTags(on: boolean) {
     this.tagsShown = on;
     this.mobs?.showTags(on);

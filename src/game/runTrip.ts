@@ -1196,6 +1196,7 @@ export class RunTrip {
   /** 누른 점에 문이 있으면 그 문으로 가기 시작하고, 그 앞에 서는 칸을 준다 */
   doorAt(wx: number, wy: number): Tile | null {
     if (this.held || !this.door?.hit(wx, wy)) return null;
+    this.tapped = null;
     const [x, y] = this.door.stand;
     void this.pass();
     return { x, y };
@@ -1218,6 +1219,11 @@ export class RunTrip {
     }
     const from = this.host.tile();
     return () => this.mobs?.goalOf(spot, from);
+  }
+
+  /** 누른 것이 몬스터인지: 문과 기믹은 그 칸까지만 가고, 몬스터는 닿을 때까지 따라간다 */
+  get chasing() {
+    return this.tapped !== null;
   }
 
   showTags(on: boolean) {
