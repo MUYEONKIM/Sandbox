@@ -830,7 +830,9 @@ insert into public.content_chapters(no,region,name,part,enabled,rich)
  select g.sort,g.id,case g.id when 'plain' then '버려진 평원' else g.name end,case when g.sort<=3 then 1 when g.sort<=7 then 2 when g.sort<=10 then 3 else 4 end,g.sort<=3,g.sort>3
  from public.content_plain_regions g where g.sort between 1 and 14
 on conflict(no) do update set name=excluded.name,part=excluded.part,enabled=excluded.enabled,rich=excluded.rich;
-insert into public.content_chapter_growth(hero,atk,def,hp,atk_up,def_up,hp_up) values
+-- 명단에 있는 사람만 넣는다. 명단이 늘면 이 파일을 다시 돌려 채운다
+insert into public.content_chapter_growth(hero,atk,def,hp,atk_up,def_up,hp_up)
+ select v.* from (values
  ('barista',109,100,235,240,100,260),
  ('cavepainter',102,100,268,270,100,230),
  ('chef',100,100,240,270,100,230),
@@ -872,6 +874,7 @@ insert into public.content_chapter_growth(hero,atk,def,hp,atk_up,def_up,hp_up) v
  ('visitor_12',93,100,208,230,110,260),
  ('visitor_13',91,100,184,270,100,230),
  ('watcher',103,100,229,270,100,230)
+ ) v(hero,atk,def,hp,atk_up,def_up,hp_up) join public.content_hero_roster r on r.hero=v.hero
 on conflict(hero) do update set atk=excluded.atk,def=excluded.def,hp=excluded.hp,atk_up=excluded.atk_up,def_up=excluded.def_up,hp_up=excluded.hp_up;
 insert into public.content_chapter_levels(level,need) select l,(array[50,60,70,80,90,105,120,135,150,170,190,210,230,250,270,295,320,345,370,400,430,460,490,520,550,585,620,655,690,730,770,810,850,890,930,975,1020,1065,1110,1160,1210,1260,1310,1360,1410,1465,1520,1575,1630,1690,1750,1810,1870,1930,1990,2055,2120,2185,2250,2320,2390,2460,2530,2600,2670,2745,2820,2895,2970,3050,3130,3210,3290,3370,3450,3535,3620,3705,3790,3880,3970,4060,4150,4240,4330,4425,4520,4615,4710,4810,4910,5010,5110,5210,5310,5415,5520,5625,5730,5840,5950,6060,6170,6280,6390,6505,6620,6735,6850,6970,7090,7210,7330,7450,7570,7695,7820,7945,8070,8200,8330,8460,8590,8720,8850,8985,9120,9255,9390,9530,9670,9810,9950,10090,10230,10375,10520,10665,10810,10960])[l] from generate_series(1,140) l
 on conflict(level) do update set need=excluded.need;

@@ -1,5 +1,6 @@
 // 챕터 원정의 처음부터 끝까지를 로컬 DB(사본: PGDB=이름)에서 한 사람으로 해 본다. 남긴 것은 지우지 않으니 사본에서만 돌린다.
 //   PGDB=tmp_chapters node scripts/chapter-check.mjs <플레이어 id> [레벨=60]
+//   실제 서버의 사본은 표의 주인이 달라 PGROLE=supabase_admin도 준다
 import { isDeepStrictEqual } from 'node:util';
 import { writeFileSync } from 'node:fs';
 import { arr, botNext, botTurn, carry, lit, psql, session, tripPlay } from './chapter-db.mjs';
@@ -73,7 +74,7 @@ ok('시작을 다시', isDeepStrictEqual(start, await rpc(`chapter_start(1,1,${a
 await refuse('하던 판', `chapter_start(1,1,${arr(team.slice(0, 3))})`, 'already on');
 await refuse('싸우는 중에 닫기', `chapter_done('${start.run.id}')`, 'not now');
 ok('앞 이야기', isDeepStrictEqual(start.run.before, ['ch1.1']));
-const story = await rpc(`chapter_story('ch1.1')`); ok('이야기 글', story.script.length > 0 && story.companion === team[1]);
+const story = await rpc(`chapter_story('ch1.1')`); ok('이야기 글', story.script.length > 0 && (story.again ? !!story.companion : story.companion === team[1])); // 전에 본 장면은 그때의 동료로 나온다
 await refuse('아직 못 볼 이야기', `chapter_story('e1.2.a')`, 'no story');
 const quit = await rpc(`chapter_quit('${start.run.id}')`); ok('그만두기', quit.run.status === 'quit' && quit.run.end.heroes.every((h) => isDeepStrictEqual(h.was, h.now)));
 await refuse('끝난 판의 명령', `chapter_moves('${start.run.fight.run.id}',0,array['t'])`, 'run over');
