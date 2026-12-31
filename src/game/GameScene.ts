@@ -7901,7 +7901,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const picking = this.updateUseHint(time);
     this.updateFarmPanel(picking);
     this.tickHillPosts(time);
-    this.placeNameTags();
+    // 창이 게임 화면을 덮은 동안(카메라를 끔)에는 이름표를 옮기지 않는다. 걷힌 프레임에 바로 맞춘다.
+    if (this.cameras.main.visible) this.placeNameTags();
     if (time >= this.nextTagRangeAt) {
       this.nextTagRangeAt = time + TAG_RANGE_MS;
       const pointer = this.input.activePointer;
@@ -9998,7 +9999,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     for (const { image, tag, exit } of this.portalSprites) place(tag, image.x, image.y - (exit ? EXIT_TAG_HEIGHT : PORTAL_TAG_HEIGHT));
-    for (const { tag, x, y } of this.signs) place(tag, x, y);
+    // 가까운 길 끝 이름은 placeWayEnds만 놓는다. 여기서도 놓으면 프레임마다 두 자리를 오가며 다시 쓴다.
+    for (const sign of this.signs) if (!this.wayEnds.some((way) => way.near && way.sign === sign)) place(sign.tag, sign.x, sign.y);
     this.placeStoryWay(view);
     if (this.wayEnds.length) this.placeWayEnds(view);
     this.npcs.placeTags(place, HEAD_HEIGHT);
