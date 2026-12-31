@@ -1710,6 +1710,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.mates.sync('journey', this.me, { kind: 'npc', id: s.id, name: guestName(s) });
   }
 
+  private stepText(step: JourneyStep) {
+    return journeyText(step, false, this.escort?.id === step.id);
+  }
+
   private escortLine() {
     const s = this.escort;
     if (!s || this.said.has(this.mapId) || !this.canAct || this.meetingGuest) return;
@@ -1845,7 +1849,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 다른 맵의 다음 일은 출구만 먼저 가리킨다. 길 찾기는 맵이나 목표가 바뀔 때 한 번이다. */
   private storyRoad?: { from: string; to: MapId; line: string; label: string; next?: MapId };
-  private showRoad(line: string, text: string, to: MapId) {
+  private showRoad(line: string, text: string, to: MapId, meeting = false) {
     let road = this.storyRoad;
     if (!road || road.from !== this.mapId || road.to !== to || road.line !== line) {
       const shut = new Set<string>();
@@ -1855,6 +1859,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       road = { from: this.mapId, to, line, label: josaRo(MAPS[map].name) + ' 가기', next: next ?? undefined };
     }
     const exit = road.next && this.trailExitPress(road.next, () => this.aimStory(line));
+    if (meeting && road.next) text += ' · ' + MAPS[road.next].name;
     return this.setStory(text, exit, { line, text }, true, road);
   }
 
@@ -1868,9 +1873,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const step = this.trail?.journey ?? (!this.trail && (!room?.next() || this.roomStep()) ? this.currentStep : undefined);
     if (step) {
       const target = destination(step, this.escort);
-      const text = journeyText(step);
+      const text = this.stepText(step);
       if (!this.trail && target.map !== this.mapId && isMapId(target.map) && !isRunMap(this.mapId)) {
-        return this.showRoad(step.line, text, target.map);
+        return this.showRoad(step.line, text, target.map, step.kind === 'walk' && target === step.place);
       }
       const place = this.stepPress(step, target);
       return this.setStory(text, place, { line: step.line, text });
@@ -2015,7 +2020,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return;
       }
       void this.eventRoom?.showJourney();
-      return this.startTrail({ key: line, name: journeyText(journey), journey, place: journeyWork(journey) });
+      return this.startTrail({ key: line, name: this.stepText(journey), journey, place: journeyWork(journey) });
     }
     const task = readTask(line);
     if (task) this.startTrail({ key: line, name: line.slice(0, line.indexOf(' · ')), task });
@@ -2189,11 +2194,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const person = this.trailPerson()?.at;
       const gate = !person && place?.trip ? this.tripGate() : undefined;
       const at = person ?? gate;
-      const text = trail.journey ? journeyText(trail.journey) : walking ? `${to} 가는 길` : this.restText(trail);
+      const text = trail.journey ? this.stepText(trail.journey) : walking ? `${to} 가는 길` : this.restText(trail);
       return { text, place: at && { id: `who:${who ?? name}`, ...at, lift: this.world.groundLift(at.x, at.y) + (person ? HEAD_HEIGHT + 22 : 48), press } };
     }
     const by = next === place?.map ? '' : ` · ${MAPS[next].name}`;
-    const text = trail.journey ? journeyText(trail.journey) + by : walking ? `${to} 가는 길${by}` : this.restText(trail);
+    const text = trail.journey ? this.stepText(trail.journey) + by : walking ? `${to} 가는 길${by}` : this.restText(trail);
     return { text, place: this.trailExitPress(next, press) };
   }
 
@@ -10855,6 +10860,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (place.id.startsWith('journey:')) {
       const step = this.currentStep;
       if (!step || destination(step, this.escort) !== step.place) return '찾아가기';
+      if (step.kind === 'walk') return '말 걸기';
       return step.ready && step.hand?.button ? step.hand.button : '말 걸기';
     }
     if (place.id.startsWith('job:')) return this.trail?.place?.fish ? '낚시하기' : (WORK_HINTS[this.mapId] ?? '채집하기');

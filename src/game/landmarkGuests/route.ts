@@ -31,7 +31,13 @@ export function destination(step: JourneyStep, walking?: JourneyStep) {
   return missingGoal(step)?.target ?? step.place;
 }
 
-export function journeyText(step: JourneyStep, all = false) {
+export function journeyText(step: JourneyStep, all = false, walking = step.started) {
+  if (step.kind === 'walk' && !walking) {
+    // 이름을 밝히기 전에는 할 일에 적힌 호칭을 쓰고, 시간 안내는 그대로 둔다.
+    const match = step.todo.match(/^(.*?사이에 )?(.+?)[과와] 함께 /);
+    const name = guestName(step);
+    return (match?.[1] ?? '') + (name === '???' ? match?.[2] ?? '그 사람' : name) + '에게 가기';
+  }
   const missing = missingGoal(step);
   const todo = missing?.todo || step.todo;
   if (all && step.goals.length) return todo + ' · ' + progress(step);
