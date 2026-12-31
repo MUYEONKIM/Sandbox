@@ -1,5 +1,6 @@
 import { guestTasks, guestTodos, type Hand } from '../../net/landmarkEvents';
 import type { JourneyStep } from '../../net/guestJourney';
+import { live } from '../errand';
 
 export function guestName(person: { id: string; hand?: Hand }) {
   const value = 'guestName' in person ? person.guestName
@@ -8,7 +9,7 @@ export function guestName(person: { id: string; hand?: Hand }) {
 }
 
 export function progress(step: JourneyStep) {
-  return step.goals.map(g => g.label + '\u00a0' + Math.min(g.have, g.count) + '/' + g.count).join(' · ');
+  return step.goals.map(g => g.label + '\u00a0' + Math.min(live.have(g), g.count) + '/' + g.count).join(' · ');
 }
 
 export const missingGoal = (step: JourneyStep) => step.goals.find(g => g.have < g.count);

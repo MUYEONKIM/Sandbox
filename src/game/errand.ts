@@ -5,6 +5,7 @@ import type { Goal } from '../net/quests';
 import type { JourneyGoal, JourneyPlace } from '../net/guestJourney';
 import type { Economy } from './economy';
 import { formatLeft, isCropId, landPrice, ripeAt, type CropId, type Plot } from './farm';
+import { josa } from '../ui/notice';
 import { goldText } from './gold';
 import { itemPlace, type QuestPlace } from './questPlaces';
 
@@ -60,18 +61,39 @@ export interface Stock {
 
 const isWant = (kind: string | undefined): kind is Want['kind'] => ['crop', 'food', 'fish', 'stash', 'ore', 'goods'].includes(kind ?? '');
 
-/** 아직 모자란 목표를 지금 가진 수로 다시 센 것. 작물은 등급을 가리지 않는다 */
-function wantOf(goal: Goal | JourneyGoal, { economy, ore }: Stock): Want | undefined {
+/** 그 목표를 지금 가진 수로 다시 센 것. 작물은 등급을 가리지 않는다. 물건을 구하는 목표가 아니면 서버의 수 그대로 */
+function countOf(goal: Goal | JourneyGoal, { economy, ore }: Stock): number {
   const kind = goal.kind === 'item' ? (goal as Goal).what : goal.kind;
-  const { id = '', label, count, have } = goal;
-  if (!isWant(kind) || have >= count) return undefined;
-  const now = kind === 'crop' ? (isCropId(id) ? economy.cropCount(id) : have)
+  const { id = '', have } = goal;
+  return kind === 'crop' ? (isCropId(id) ? economy.cropCount(id) : have)
     : kind === 'food' ? (cookBook.loaded ? cookBook.count(id) : have)
     : kind === 'fish' ? (fishBook.get(id)?.count ?? have)
     : kind === 'stash' ? economy.stashCount(id)
     : kind === 'ore' ? (ore(id) ?? have) : have;
-  return { kind, id, label, count, have: now };
 }
+
+/** 아직 모자란 목표 */
+function wantOf(goal: Goal | JourneyGoal, stock: Stock): Want | undefined {
+  const kind = goal.kind === 'item' ? (goal as Goal).what : goal.kind;
+  const { id = '', label, count, have } = goal;
+  return isWant(kind) && have < count ? { kind, id, label, count, have: countOf(goal, stock) } : undefined;
+}
+
+/** 퀘스트 칸과 위쪽 한 줄이 같은 수와 말을 쓰게 하는 것. stock은 GameScene이 넣는다(광산 가방까지 센다) */
+export const live = {
+  stock: undefined as (() => Stock) | undefined,
+  have(goal: Goal | JourneyGoal) {
+    return goal.have >= goal.count || !live.stock ? goal.have : countOf(goal, live.stock());
+  },
+  /** 작물이 다 자랐거나 자라는 중이면 그 말. 자라는 중이면 다 자라는 때(until)도 준다. 칸은 매분 고치지 않으므로 남은 시간은 적지 않는다 */
+  crop(goals: readonly (Goal | JourneyGoal)[]) {
+    if (!live.stock || !goals.some((goal) => goal.have < goal.count)) return undefined;
+    const errand = pickErrand(errandsOf(goals, live.stock(), false), '');
+    if (errand?.kind !== 'crop') return undefined;
+    const text = errand.until ? errand.what : cropLine(errand);
+    return text ? { text, until: errand.until } : undefined;
+  },
+};
 
 /** 작물 여럿을 한 번에: 거두기, 땅, 씨앗, 심기 차례. 모자란 만큼 다 자라는 중이면 기다린다 */
 function farmStep(wants: Want[], { economy, plots, blocked }: Stock, now: number): Pick<Errand, 'farm' | 'until' | 'what'> {
@@ -215,6 +237,12 @@ export function needLine({ of, wants, kind }: Errand) {
 
 /** 기다리는 한 줄: "옥수수 자라는 중 · 3시간 12분" */
 export const waitLine = ({ what, until }: Errand, now = Date.now()) => `${what} · ${formatLeft(until! - now)}`;
+
+/** 밭에 다 자란 것이 있으면 거두라는 말, 자라는 중이면 남은 시간 */
+export function cropLine(errand: Errand) {
+  if (errand.farm?.act === 'harvest') return `${josa(errand.farm.name, '이', '가')} 다 자랐습니다 · 농장에서 거두기`;
+  return errand.until ? waitLine(errand) : undefined;
+}
 
 /** 밭에서 할 일의 글과 단추 */
 export function farmWords(errand: Errand): { verb: string; button: string } | undefined {

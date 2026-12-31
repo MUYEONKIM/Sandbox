@@ -236,7 +236,7 @@ export function build(kit: Kit) {
     shine.power.value = 1.6;
   }
   return {
-    guide: { verb: '썰매 출발', spot: () => started ? null : sled.localToWorld(bellAt.set(.56, -.47, -1.56)), act },
+    guide: { verb: '썰매 출발', press: true, spot: () => started ? null : sled.localToWorld(bellAt.set(.56, -.47, -1.56)), act },
     update(_: number, dt: number) {
       if (!away) { waited = 0; if (swingV > 3) away = true; }
       else down = ease(down, 0, 1.2, dt);

@@ -56,6 +56,21 @@ export class Coach {
   }
 }
 
+/** 끝난 그림이 바로 닫히지 않게, 마지막 손짓에 이어진 누름을 흘려보내는 시간(ms) */
+const END_MS = 900;
+/** 끝난 그림 아래의 큰 단추. 이야기가 이어지면 다음, 아니면 돌아가기 */
+export function endButton(parent: HTMLElement, on: boolean, close: () => void) {
+  const button = element('act-do act-end', parent, 'button') as HTMLButtonElement;
+  button.type = 'button';
+  button.textContent = on ? '다음' : '돌아가기';
+  button.disabled = true;
+  button.onclick = e => {
+    e.stopPropagation();
+    close();
+  };
+  window.setTimeout(() => { button.disabled = false; }, END_MS);
+}
+
 type Point = readonly [number, number];
 export interface Show {
   kind: 'rub' | 'drag' | 'turn' | 'tap' | 'hold';

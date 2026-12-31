@@ -1,7 +1,7 @@
 import { closeOnBack } from '../../view3d/look';
 import { HAND_TIP, handArt } from '../../art/guideArt';
 import { mechanism, playActivity, type Move } from './activities';
-import { Coach } from './coach';
+import { Coach, endButton } from './coach';
 import { ending, prepareOpening } from './ending';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
@@ -209,6 +209,8 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       tale?.(layer);
       complete();
       coach.done();
+      // 글이 없으면 이야기의 장치라, 닫으면 다음 장면이 이어진다
+      endButton(layer, !tale, () => modal.close());
       sound.play('box_open');
       box.classList.add('lm-solved');
       if (open) {

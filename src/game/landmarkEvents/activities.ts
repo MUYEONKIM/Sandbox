@@ -2,7 +2,7 @@ import { element } from '../../ui/dom';
 import type { Modal } from '../../ui/modal';
 import type { Hand } from '../../net/landmarkEvents';
 import type { Reveal } from './reveal';
-import { Coach, HandShow } from './coach';
+import { Coach, endButton, HandShow } from './coach';
 
 import { spriteUrl } from '../../art/sprites';
 import { sound } from '../../sound/engine';
@@ -708,6 +708,7 @@ export function playActivity(site: string, modal: Modal, signal: AbortSignal, st
     if (signal.aborted || box.classList.contains('lm-ended')) return;
     box.classList.add('lm-ended');
     finish(result);
+    endButton(box, false, () => modal.close());
     box.querySelector<HTMLElement>('.act-tale')?.addEventListener('click', () => modal.close());
     if (!toy) {
       box.addEventListener('pointerdown', () => {

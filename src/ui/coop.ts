@@ -283,6 +283,9 @@ export class CoopWindow extends PurchaseWindow {
     show();
     if (need) map.suggest(need, GATE);
     // 창이 화면에 붙어 크기가 정해진 뒤 전체 배율로 맞춘다.
-    requestAnimationFrame(() => map.fit());
+    requestAnimationFrame(() => {
+      map.fit();
+      map.focus();
+    });
   }
 }

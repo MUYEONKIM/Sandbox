@@ -21,6 +21,26 @@
   animation: finale-breathe 1.8s ease-in-out infinite;
 }
 
+/* 단추의 오른쪽 끝을 옆에서 가리킨다. 아래의 대사를 가리지 않게 */
+.finale-ring.on-button {
+  z-index: 1;
+  rotate: -90deg;
+}
+
+.finale-ring.on-button::before {
+  display: none;
+}
+
+.finale-act.pointed {
+  animation: finale-point 1.6s ease-in-out infinite;
+}
+
+@keyframes finale-point {
+  50% {
+    filter: brightness(1.3) drop-shadow(0 0 12px #ffdf6b);
+  }
+}
+
 @keyframes finale-breathe {
   50% {
     transform: scale(1.18);

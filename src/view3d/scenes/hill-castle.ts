@@ -204,7 +204,7 @@ export function build(kit: Kit) {
     place.bell(1047, .055, .65);
   }
   return {
-    guide: { verb: '잔 놓기', spot: () => placing < 0 ? seat : null, act },
+    guide: { verb: '잔 놓기', press: true, spot: () => placing < 0 ? seat : null, act },
     update(_: number, dt: number) {
       place.update(dt);
       if (placing >= 0) {

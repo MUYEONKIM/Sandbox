@@ -73,6 +73,11 @@ const ORDER_CLIPS: Record<string, Point[][]> = {
     [[0,0],[.65,0],[.65,1],[0,1]],
   ],
 };
+/** 끌어다 놓을 자리로 함께 받아 주는 곳(그림 안의 자리와, 그림 높이를 1로 본 반지름) */
+const DROPS: Record<string, readonly [Point, number]> = {
+  // 받는 쪽이 있는 그림 가운데
+  'visitor_08-5': [[.6, .46], .25],
+};
 /** 위의 한 줄과 아래의 단추가 덮는 높이(px). 낮은 화면은 둘 다 작다(coach.css) */
 const covers = (tall: number) => (tall <= 480 ? { top: 56, bottom: 58 } : { top: 74, bottom: 82 });
 
@@ -191,7 +196,8 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
   const field = element('lm-field', box, painting || direction ? 'div' : 'canvas');
   const ctx = field instanceof HTMLCanvasElement ? field.getContext('2d')! : undefined;
   const gleam = element('act-gleam', box);
-  const goal = element('act-gleam', box);
+  // 끌어다 놓을 자리는 처음부터 고리로 보인다
+  const goal = element(hand.do === 'place' ? 'act-goal' : 'act-gleam', box);
   goal.hidden = true;
   const close = box.querySelector<HTMLElement>('.lm-close') ?? element('lm-close', box, 'button');
   close.textContent = '×';
@@ -315,8 +321,9 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
     const [u,v] = painting && rub && pointer >= 0 ? last : handlePoint();
     const px = x+u*width, py = y+v*height;
     gleam.style.transform = 'translate(' + px + 'px,' + py + 'px)';
-    goal.hidden = pointer < 0 || end() === target() || order || rub;
+    goal.hidden = !place && (pointer < 0 || end() === target() || order || rub);
     if (!goal.hidden) {
+      if (place) goal.style.setProperty('--r', Math.max(34, dropRadius() * .62) + 'px');
       const [a,b] = end();
       goal.style.transform = 'translate(' + (x+width*a) + 'px,' + (y+height*b) + 'px)';
     }
@@ -449,6 +456,17 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
   };
   const distance = (a: Point,b: Point) => Math.hypot((a[0]-b[0])*width,(a[1]-b[1])*height);
   const radius = () => Math.max(41,height*.085);
+  /** 손을 뗄 때 놓은 것으로 받는 넓이. 짧게 끄는 것은 제자리에서 놓이지 않게 거리의 절반까지만 */
+  const dropRadius = () => Math.max(radius(), Math.min(height*.17, distance(target(),end())*.5));
+  const dropped = (p: Point) => {
+    if (distance(p,end()) < dropRadius()) return true;
+    const more = DROPS[hand.art ?? ''];
+    return !!more && distance(p,more[0]) < height*more[1];
+  };
+  const put = () => {
+    step += 2;
+    update(step/at.length);
+  };
   const nearGrip = (p: Point, range: number) => at.some(a => distance(p,a) <= radius()*range);
   const reach = () => height * (rub ? .17 : .13);
   /** 지나간 칸을 닦는다. 이미 닦았거나 먼지가 없는 칸이면 가장 가까운 먼지를 닦아, 어디를 문질러도 넓어진다 */
@@ -596,8 +614,7 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
       changed = true;
       moving = [p[0]+grab[0],p[1]+grab[1]];
       if (distance(moving,end()) < radius()) {
-        step += 2;
-        update(step/at.length);
+        put();
         release();
       }
     } else if (kind !== 'hold') {
@@ -608,6 +625,17 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
     last = p;
   };
   field.onpointerup = e => {
+    if (place && moving && e.pointerId === pointer && !solved) {
+      if (dropped(moving) || dropped(point(e))) {
+        put();
+        release();
+      } else if (distance(moving,target()) > 12) {
+        // 빗나갔다: 놓을 자리가 한 번 크게 반짝인다
+        goal.classList.remove('miss');
+        void goal.offsetWidth;
+        goal.classList.add('miss');
+      }
+    }
     if (painting && e.pointerId === pointer && kind === 'hold' && progress+(performance.now()-clock)/4800 >= .8) update(1);
   };
   field.onlostpointercapture = e => {

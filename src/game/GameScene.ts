@@ -411,7 +411,7 @@ import { Spotlight } from './spotlight';
 import { StoryGuide } from './storyGuide';
 import { firstRoom, landmarkMap, landmarkPin, readTask, storyTaskAt } from './storyTasks';
 import { questPlace } from './questPlaces';
-import { errandKey, errandsOf, farmWords, gathered, needLine, pickErrand, waitLine, type Errand, type Stock, type Want } from './errand';
+import { cropLine, errandKey, errandsOf, farmWords, gathered, live, needLine, pickErrand, waitLine, type Errand, type Stock, type Want } from './errand';
 import { going, shutKey, trailExit, wayTo, type Trail } from './questTrail';
 import { worldDir } from '../iso';
 import {
@@ -494,6 +494,9 @@ const LOOK = '살펴보기';
 const DIG = '캐기';
 /** 광산에서 이만큼(칸) 다가온 몬스터부터 상대한다 */
 const FOE_TILES = 4;
+/** 광산에서 이만큼(칸) 가까이 산 몬스터가 있으면 캐기보다 공격하기가 먼저다. 방금 맞았으면 벽이나 바위 너머까지 더 넓게 본다 */
+const NEAR_TILES = 3;
+const HURT_TILES = 5;
 /** 구해 오기에서 지금 이 맵에서 할 일. first면 옆 사람이나 문보다 큰 단추가 먼저다 */
 type Job = MineJob & { first?: boolean };
 /** 포탈 그림, 이름표, 미니맵 점이 있는 포탈인지 */
@@ -1572,6 +1575,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       story: () => !!storyTaskAt(id),
       journey: () => this.roomStep(),
       start: step => this.stepPress(step, step.place)?.press(),
+      passing: () => this.passing,
     }, site);
     await this.eventRoom.enter(id, spots, script, cues);
   }
@@ -1587,7 +1591,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keys.releaseDirections();
     try {
       if (guest.state === 'act') {
+        this.pass();
         const after = background !== undefined;
+        const line = storyTaskAt(this.mapId)?.line;
         const { closeOnBack } = await import('../view3d/look');
         const letter = background && guest.hand.text?.length && guest.hand.journey
           ? await import('./landmarkGuests/hand') : undefined;
@@ -1615,7 +1621,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (!ok) {
           this.tellMe('저장하지 못했습니다.');
           void this.eventRoom?.refresh();
-        } else if (after && guest.seq === 5) {
+        } else if (after) guestTasks.drop(line);
+        if (ok && after && guest.seq === 5) {
           await Promise.all([heartBook.load(true), loadNpcContent([guest.id])]);
         }
         return ok;
@@ -1644,11 +1651,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       await heartBook.done(scene, picks);
       if (this.world === world) await Promise.all([this.eventRoom?.met(), loadNpcContent([guest.id])]);
     } finally {
-      this.meetingGuest = false;
+      this.meetingGuest = this.passing = false;
+      this.pressMarks?.soon();
     }
   }
 
   private meetingGuest = false;
+  /** 이야기의 한 걸음을 하고 다음 걸음을 받을 때까지. 그동안 위의 줄, 화살표, 큰 단추가 없다 */
+  private passing = false;
+
+  private pass() {
+    this.passing = true;
+    this.setStory('', undefined);
+  }
 
   private journey?: string;
   private escort?: JourneyStep;
@@ -1721,6 +1736,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private stepText(step: JourneyStep) {
     const errand = this.errandOf(step);
+    const crop = errand && !this.farm && cropLine(errand);
+    if (crop) return crop;
     if (errand?.until) return waitLine(errand);
     if (errand?.of) return needLine(errand);
     if (errand) {
@@ -1774,6 +1791,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.journey = step.id;
     this.endTrail();
     this.meetingGuest = true;
+    this.pass();
     this.stopWork();
     this.clearRoute();
     this.keys.releaseDirections();
@@ -1792,7 +1810,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       await this.eventRoom?.refresh();
       if (done.next) follow = next?.line ?? this.nextAct;
     } finally {
-      this.meetingGuest = false;
+      this.meetingGuest = this.passing = false;
       this.pressMarks?.soon();
     }
     if (host.alive() && follow) this.aimStory(follow);
@@ -1861,12 +1879,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 이야기를 하던 중이면 다음 자리 하나와 할 일 한 줄을 정한다(느낌표를 다시 물을 때마다) */
   private findStory(): Press | undefined {
-    this.changingAct = !!this.eventRoom?.turning;
+    this.changingAct = this.passing || !!this.eventRoom?.turning;
     this.storyJob = undefined;
+    // 끝난 걸음의 줄과 화살표를 다음 걸음이 올 때까지 남기지 않는다
+    if (this.changingAct) return this.setStory('', undefined);
     const trail = this.trailFirst ? this.trailPlace() : undefined;
     if (trail) return this.setStory(trail.text, trail.place, undefined, trail.rest ?? !this.trail?.walking);
     const room = this.eventRoom;
-    if (this.changingAct) return this.storyPlace;
     const step = this.trail?.journey ?? (!this.trail && (!room?.next() || this.roomStep()) ? this.currentStep : undefined);
     if (step) {
       const target = this.goalOf(step);
@@ -2212,15 +2231,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { name, who, next, place, walking } = trail;
     const to = who ? `${name}에게` : place ? name : josaRo(name);
     const press = () => this.goStory();
+    const ripe = errand && !walking && !this.farm ? cropLine(errand) : undefined;
     if (!next) {
       const person = this.trailPerson()?.at;
       const gate = !person && place?.trip ? this.tripGate() : undefined;
       const at = person ?? gate;
-      const text = trail.journey ? this.stepText(trail.journey) : errand?.of ? needLine(errand) : walking ? `${to} 가는 길` : this.restText(trail);
+      const text = trail.journey ? this.stepText(trail.journey) : ripe ?? (errand?.of ? needLine(errand) : walking ? `${to} 가는 길` : this.restText(trail));
       return { text, place: at && { id: `who:${who ?? name}`, ...at, lift: this.world.groundLift(at.x, at.y) + (person ? HEAD_HEIGHT + 22 : 48), press } };
     }
     const by = next === place?.map ? '' : ` · ${MAPS[next].name}`;
-    const text = trail.journey ? this.stepText(trail.journey) + by : errand?.of ? needLine(errand) + by : walking ? `${to} 가는 길${by}` : this.restText(trail);
+    const text = trail.journey ? this.stepText(trail.journey) + by : ripe ?? (errand?.of ? needLine(errand) + by : walking ? `${to} 가는 길${by}` : this.restText(trail));
     return { text, place: this.trailExitPress(next, press) };
   }
 
@@ -2377,6 +2397,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private stockChanged() {
     this.stockSeq++;
+    guestTasks.dispatchEvent(new Event('count'));
     this.pressMarks?.soon();
   }
 
@@ -2855,6 +2876,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     walking: () => this.me.moving || this.route.length > 0,
     changed: () => this.stockChanged(),
     foe: () => !!this.nearFoe(),
+    foeNear: (hurt) => this.nearFoe(hurt ? HURT_TILES : NEAR_TILES, hurt),
     fight: () => {
       const foe = this.nearFoe();
       if (!foe || !this.canAct) return;
@@ -2895,7 +2917,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private fightSlot: number | null = null;
 
   /** 든 무기(없으면 단축키 칸의 첫 무기)가 닿는 가장 가까운 몬스터와 그 무기의 칸. 벽 너머는 치지 않는다 */
-  private nearFoe() {
+  private nearFoe(within?: number, through = false) {
     const { inventory, monsters } = this;
     const armed = inventory.selectedArm;
     const slot = armed ? inventory.selected : inventory.slots.findIndex((stack) => !!stack && !!inventory.armOf(stack.id));
@@ -2904,7 +2926,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { x, y } = this.me.position();
     const from = { x: x + 0.5, y: y + 0.5 };
     const { melee, range } = WEAPONS[arm.kind];
-    const reach = melee ? range : Math.min(range, FOE_TILES);
+    const reach = within ?? (melee ? range : Math.min(range, FOE_TILES));
     const far = (to: Point) => Math.hypot(to.x - from.x, to.y - from.y);
     const level = this.world.shotLevelAt(Math.floor(from.x), Math.floor(from.y));
     const clear = (to: Point) => {
@@ -2912,7 +2934,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (let i = 1; i < n; i++) if (this.world.blocksShots(Math.floor(from.x + ((to.x - from.x) * i) / n), Math.floor(from.y + ((to.y - from.y) * i) / n), level)) return false;
       return true;
     };
-    const [foe] = monsters.targets().filter((each) => far(each) <= reach && clear(each)).sort((a, b) => far(a) - far(b));
+    const [foe] = monsters.targets().filter((each) => far(each) <= reach && (through || clear(each))).sort((a, b) => far(a) - far(b));
     return foe && { x: foe.x, y: foe.y, slot };
   }
 
@@ -3355,6 +3377,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       play: (scene, valid) => this.playQuest(scene, valid),
     };
     quests.onChange(() => this.refreshNpcMarks());
+    live.stock = () => this.errandStock();
     let counts = '', refresh = 0;
     const journeyStock = () => {
       if (!guestTasks.journeys.length) return;

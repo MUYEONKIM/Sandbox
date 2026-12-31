@@ -74,6 +74,7 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
       hand?.play({ kind: 'tap', at: [0, 0] });
     }
     canvas.addEventListener('pointerdown', e => { fingers.add(e.pointerId); idle = 0; }, { signal });
+    window.addEventListener('resize', () => { placed = ''; }, { signal });
     for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => fingers.delete(e.pointerId), { signal, capture: true });
     unhelp = () => {
       unhelp = undefined;
@@ -99,6 +100,15 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
       if (waiting && button.hidden) {
         button.style.bottom = 'calc(6% + ' + (line.offsetHeight + 10) + 'px)';
         button.hidden = false;
+      }
+      if (guide.press) {
+        ring.hidden = !waiting;
+        if (!waiting || placed) return;
+        const { left, top, width, height } = button.getBoundingClientRect();
+        ring.classList.add('on-button');
+        button.classList.add('pointed');
+        ring.style.translate = placed = Math.round(left + width - 6) + 'px ' + Math.round(top + height * .45) + 'px';
+        return;
       }
       const spot = waiting ? guide.spot() : null, seen = spot && point.copy(spot).project(camera);
       ring.hidden = !seen || seen.z > 1;

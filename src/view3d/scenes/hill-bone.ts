@@ -9,6 +9,8 @@ const art = pictures('hill', [...['far', 'giant', 'dune', 'ribs', 'flag', 'twist
 export const load = art.load;
 
 const gz = -.46;
+/** 이야기의 장면에서 누르기 전의 모래바람: 앞의 뼈가 비쳐 보일 만큼만 덮는다 */
+const THIN = .62;
 
 /** 모래바람 속의 뼈 골짜기. 이마의 고글을 끌어내려 쓰면 렌즈 너머로 모래가 가라앉고 걸어가는 거인이 보인다 */
 export function build(kit: Kit) {
@@ -33,7 +35,7 @@ export function build(kit: Kit) {
   const puffs = giants.map(g => { const p = place.glow(0xe0a860, g.h * .55, new V(), scene, .35); p.power.value = 0; return p; });
 
   // 모래바람: 눈앞을 덮는 껍질. 렌즈 안쪽만 걷힌다
-  const storm = { lens: { value: new V(0, 1.6, 0) }, wide: { value: 1 }, worn: { value: 0 }, size: { value: new Vector2(1, 1) }, amount: { value: kit.acted ? 1 : .74 } };
+  const storm = { lens: { value: new V(0, 1.6, 0) }, wide: { value: 1 }, worn: { value: 0 }, size: { value: new Vector2(1, 1) }, amount: { value: kit.acted ? THIN : .74 } };
   const veil = new Mesh(new SphereGeometry(8, 24, 14), new ShaderMaterial({
     uniforms: { ...u, ...storm }, side: BackSide, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 ray;varying vec4 c;void main(){ray=position;c=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=c;}',
@@ -100,7 +102,7 @@ export function build(kit: Kit) {
     place.note(150, { to: 90, long: .12, gain: .07, wave: 'triangle' });
   }
   return {
-    guide: { verb: '불씨 잇기', spot: () => lit < 0 ? sparks[0].position : null, act },
+    guide: { verb: '불씨 잇기', press: true, spot: () => lit < 0 ? sparks[0].position : null, act },
     update(_: number, dt: number) {
       place.update(dt);
       if (lit >= 0) {
@@ -139,7 +141,8 @@ export function build(kit: Kit) {
       for (const f of flags) f.material.uniforms.sway.value = .06 + wind * .05 + .03 * Math.sin(t * 2.7);
       grit.uniforms.alpha.value = .85 * (1 - on * .75);
       grit.speed.x = 5.2 * wind;
-          storm.worn.value = on;
+      storm.worn.value = on;
+      if (kit.acted) storm.amount.value = THIN + (1 - THIN) * smooth(0, .8, Math.max(0, lit));
 
       shake = Math.max(0, shake - dt * 1.6);
       camera.position.set(0, 1.62 + Math.sin(t * 38) * .006 * shake * kit.motion, narrow ? .6 : .2);

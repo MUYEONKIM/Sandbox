@@ -1,6 +1,6 @@
 import type { TripRules } from '../game/tripRules';
 import type { HeartLine } from './heartScene';
-import { guestTodos, type Act, type Hand, type Point } from './landmarkEvents';
+import { guestTasks, guestTodos, type Act, type Hand, type Point } from './landmarkEvents';
 import { supabase } from './supabase';
 import type { TripRunRow } from './trip';
 
@@ -65,6 +65,7 @@ const args = ({ id, act, step }: JourneyKey) => ({ person: id, part: act, num: s
 export async function journeyStep(key: JourneyKey, action: 'read' | 'start' | 'finish',
   choices: Record<string, string> = {}): Promise<JourneyStep | null> {
   const { data } = await supabase.rpc('guest_journey', { ...args(key), action, choices });
+  if (action === 'finish' && data) guestTasks.drop(guestTasks.journeys.find(({ id, act, step }) => id === key.id && act === key.act && step === key.step)?.line);
   if (action !== 'read' || !data) await guestTodos();
   return data ?? null;
 }

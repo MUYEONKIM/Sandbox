@@ -5,6 +5,8 @@ import type { Kit } from './viewer';
 export interface Guide {
   /** 큰 단추의 글 */
   verb: string;
+  /** 손을 댈 물건이 눈에 띄지 않는 장면: 고리 대신 손가락이 큰 단추를 가리킨다 */
+  press?: boolean;
   /** 지금 손을 댈 자리. 손짓하는 중이면 null */
   spot(): Vector3 | null;
   /** 장면이 스스로 손짓한다. 끝에는 kit.acted가 불린다 */
