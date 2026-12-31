@@ -36,7 +36,7 @@ export interface TripScreenOptions {
   /** 평원: 전투의 배경에만 얹는 밤 색(CSS) */
   shade?: string;
   /** 깊은 원정(play/trek): 전투에 더하는 것(fight.ts FightHost) */
-  more?: Pick<FightHost, 'absent' | 'auto' | 'bustOf'>;
+  more?: Pick<FightHost, 'absent' | 'auto' | 'bustOf' | 'headroom'>;
 }
 
 const KIND: Record<string, string> = { easy: '싸움', mid: '싸움', hard: '큰 무리', elite: '강적', event: '낯선 곳', rest: '쉼터', boss: '군주' };

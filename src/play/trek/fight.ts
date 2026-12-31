@@ -116,7 +116,7 @@ export function fightPage(stage: Stage): Page {
       over: () => void settle(),
       back,
       fresh,
-      more: { absent, auto, bustOf: (id) => (great.includes(id) ? greatBust(id) : undefined) },
+      more: { absent, auto, headroom: true, bustOf: (id) => (great.includes(id) ? greatBust(id) : undefined) },
     });
     // 들어오는 움직임이 지나간 뒤에 스스로 시작한다
     window.setTimeout(() => !signal.aborted && wake(), fresh ? 1500 : 700);

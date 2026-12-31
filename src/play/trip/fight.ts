@@ -50,6 +50,8 @@ export interface FightHost {
   auto?: () => string | null;
   /** 얼굴 칸에 다른 그림을 쓸 사람의 HTML */
   bustOf?: (id: string) => string | undefined;
+  /** 오른쪽 위에 단추가 하나 더 있다: 할 일이 다 보이고 단추에 가리지 않게 자리를 비운다 */
+  headroom?: boolean;
 }
 export const TRIP_AUTO = 'trip-auto';
 export interface FightScreen {
@@ -182,7 +184,7 @@ const WIDE_FOUR: [number, number][] = [[0.385, 0.19], [0.865, 0.15], [0.135, 0.0
 const TALL_FOUR = { plan: 58, base: 42, corner: 56 };
 
 /** line: 군주를 보고 한마디 하는 사람. fresh: 막 들어왔는지(이어 하기면 아니다) */
-export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over, absent, auto, bustOf }: FightHost, line: string | null, fresh: boolean): FightScreen {
+export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over, absent, auto, bustOf, headroom }: FightHost, line: string | null, fresh: boolean): FightScreen {
   const { name, short, icon, giftIcon, itemIcon, face, bust, setMood, low, numbers } = kit;
   const $ = <T extends Element = HTMLElement>(q: string, at: Element = screen) => at.querySelector<T>(q)!;
   const $$ = <T extends Element = HTMLElement>(q: string, at: Element = screen) => [...at.querySelectorAll<T>(q)];
@@ -1660,9 +1662,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     f0.foes.forEach((_, i) => {
       const h = u * art[i][2];
       const at = order.indexOf(i);
-      const x = 0.5 + (spots[at][0] - 0.5) * near;
+      // 낮은 화면에서는 단추가 하나 더 있는 만큼 왼쪽으로 비킨다
+      const x = 0.5 + (spots[at][0] - 0.5) * near - (headroom && all <= 500 ? 0.07 : 0);
       const lift = spots[at][1];
-      const big = elite && !i ? Math.min(h * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), (H - (wild ? 114 : 96) - spare - (sky ? 34 : 0)) / (1 + liftOf(i))) : h;
+      const big = elite && !i ? Math.min(h * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), (H - (headroom && all > 500 ? (tall ? 240 : 156) : wild ? 114 : 96) - spare - (sky ? 34 : 0)) / (1 + liftOf(i))) : h;
       // 할 일 표시가 오른쪽 위 단추와 겹치지 않게
       place(i, big, x, Math.max(60 + spare, Math.min(lift * H + 60 + spare, H - big * (1 + (wood ? (Art.hover[f0.foes[i].kind] ?? 0) : liftOf(i))) - (liftOf(i) ? 30 : 0) - (x > 0.55 ? (tall ? 168 : 112) : tall ? 112 : 104))));
       // 겹쳐도 이름과 할 일은 모든 몸 위에 보인다(.plan, .base의 z-index): 앞뒤는 몸에만 준다
