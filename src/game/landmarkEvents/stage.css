@@ -49,6 +49,11 @@
 }
 .lm-view.lm-train { animation:lm-train 15s linear infinite alternate }
 @keyframes lm-train { from {transform:scale(1.25) translateX(9%)} to {transform:scale(1.25) translateX(-9%)} }
+#hud .lm-bench > .lm-close { z-index:5; width:48px; height:48px; padding:0; font:26px/1 sans-serif }
+/* 끝나면 할 일 대신 결과 글을 단추 자리에 보인다 */
+.lm-bench .act-how.done { display:none }
+#hud .modal-backdrop.lm-bench .act-tale { top:auto; bottom:14px; z-index:4; max-width:min(620px,calc(100% - 16px)) }
+#hud .modal.lm-lock.lm-solved { cursor:pointer; box-shadow:0 0 0 3px #26140a,0 0 0 8px #ffd15c,0 0 0 11px #26140a,0 0 54px 14px #ffcf5c66 }
 /* 장치 위아래의 한 줄과 단추(coach.ts)가 들 자리 */
 @media (max-height:480px) {
   #hud .modal.lm-lock { width:min(60vw,calc(100dvh - 134px)); box-shadow:0 0 0 2px #26140a,0 0 0 5px #b57f38,0 0 0 7px #26140a }
@@ -172,5 +177,17 @@
   .lm-ended.play-pair .lm-view::after {
     margin:auto; height:96.875vw; background-size:155vw auto;
     mask-image:linear-gradient(transparent,#000 8% 92%,transparent);
+  }
+}
+
+/* 풀무는 왼쪽 끝 손잡이를 누른 뒤 반대편 화덕을 보여 준다. */
+@media (max-aspect-ratio:8/5) {
+  .lm-painting.lm-ended .lm-view[style*="/scenes/volcano-3b.webp"] {
+    background-position-x:100% !important;
+  }
+}
+@media (max-aspect-ratio:8/5) and (prefers-reduced-motion:no-preference) {
+  .lm-painting.lm-ended .lm-view[style*="/scenes/volcano-3b.webp"] {
+    transition:background-position-x .85s ease-in-out;
   }
 }

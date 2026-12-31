@@ -2,6 +2,7 @@ import { closeOnBack } from '../../view3d/look';
 import { HAND_TIP, handArt } from '../../art/guideArt';
 import { mechanism, playActivity, type Move } from './activities';
 import { Coach } from './coach';
+import { ending } from './ending';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
 import { createVnScreen } from '../../ui/vnScreen';
@@ -88,6 +89,9 @@ export function constellation(key: string): Link[] {
 
 /** 장치에서 손을 뗀 채 이만큼 지나면 손이 시범을 보인다(ms) */
 const HAND_REST = 3000;
+/** 장치가 열리는 동안과, 다 열린 모습을 보이는 동안(ms). 누르면 먼저 닫힌다 */
+const OPENING = 900;
+const SHOWN = 3000;
 
 /** 장치 뒤에 까는 바탕: 같은 그림을 아주 작게 그려 화면 가득 늘린다. 한 번만 그린다 */
 function backdrop(layer: HTMLElement, name: string) {
@@ -143,7 +147,6 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     playActivity(site, modal, life.signal, storage, sky ? constellation(storage) : [], result => { tale?.(box, result); finish(); });
     return modal;
   }
-  if (puzzle) box.classList.add('lm-'+site);
   const view = element('lm-view', box);
   view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : '')) + ')';
   const close = element('lm-close', puzzle ? box.parentElement! : box, 'button');
@@ -198,14 +201,21 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     layer.classList.add('lm-bench');
     backdrop(layer, site + '-lock');
     let auto = 0, touchedAt = -HAND_REST, glow: CanvasGradient | undefined;
+    const solved = ending(site, ctx, asset(site + '-lock'));
+    let solvedAt = 0;
     const device = mechanism(site, { ...board, finish: () => {
+      solvedAt = performance.now();
+      tale?.(layer);
       complete();
       coach.progress(1);
       coach.done();
       canvas.style.pointerEvents = 'none';
       sound.play('box_open');
       box.classList.add('lm-solved');
-      window.setTimeout(() => { if (modal.isOpen) modal.close(); }, 2000);
+      const shut = () => { if (modal.isOpen) modal.close(); };
+      window.setTimeout(shut, OPENING + SHOWN);
+      // 끝낸 손짓에서 이어지는 누름은 흘려보낸다
+      window.setTimeout(() => layer.addEventListener('click', shut), OPENING);
     } });
     if (import.meta.env.DEV) Object.assign(window, { __device: device });
     const coach = new Coach(layer, line4.how, line4.verb, 3, () => { auto = performance.now(); canvas.style.pointerEvents = 'none'; });
@@ -213,11 +223,20 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     // 헛손질이면 시범 손이 바로 다시 나온다
     let missed = 0;
     canvas.addEventListener('pointerup', () => {
-      touchedAt = performance.now() - (device.misses() > missed ? HAND_REST : 0);
+      const slipped = device.misses() > missed;
+      touchedAt = performance.now() - (slipped ? HAND_REST : 0);
       missed = device.misses();
+      if (slipped && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+        box.animate([0,-7,6,-4,2,0].map(x => ({ transform:`translateX(${x}px)` })), 320);
     });
     paint = t => {
       const now = performance.now(), move = device.next();
+      if (solvedAt) {
+        if (solved.keep) device.paint(t);
+        solved.open(1 - (1 - Math.min(1,(now - solvedAt) / OPENING))**3, t);
+        return;
+      }
+      solved.shut?.();
       if (move) {
         // 다음에 만질 것이 빛난다
         const [x,y] = move.to ?? move.at;
