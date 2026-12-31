@@ -13,7 +13,8 @@ const url = (n: string) => `url(${new URL(assetUrl(`${import.meta.env.BASE_URL}s
 const FACES: readonly (readonly [sheet: string, order: readonly string[]])[] = [
   ['faces', Art.crew],
   ['faces-folk', Art.folk],
-  ['faces-guests', Art.guests],
+  ['faces-guests', Art.guests.slice(0, 6)],
+  ['faces-next7', Art.guests.slice(6)],
 ];
 
 /**

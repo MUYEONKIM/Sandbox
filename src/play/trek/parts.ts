@@ -14,6 +14,13 @@ const GREAT: Record<string, [number, number, number]> = {
   me: [0.79, 0.01, 0.27], barista: [0.735, 0, 0.3], smith: [0.745, 0.01, 0.31], doctor: [0.785, 0.02, 0.29], stargazer: [0.735, 0.02, 0.31], explorer: [0.705, 0.02, 0.34], chef: [0.71, 0, 0.35],
   shepherd: [0.75, 0.01, 0.31], trapper: [0.765, 0.01, 0.31], lamplighter: [0.7, 0.03, 0.29], watcher: [0.73, 0.01, 0.35], mirrorkeeper: [0.68, 0.03, 0.31], rosekeeper: [0.715, 0.01, 0.3], ringsmith: [0.74, 0.02, 0.29],
   duneguide: [0.735, 0.01, 0.3], cavepainter: [0.68, 0.03, 0.33], letterdiver: [0.74, 0.02, 0.31], eggkeeper: [0.75, 0.04, 0.34], glassblower: [0.72, 0.02, 0.3], gatekeeper: [0.73, 0.02, 0.29], namekeeper: [0.8, 0.02, 0.32],
+  visitor_07: [0.72, 0.04, 0.30],
+  visitor_08: [0.72, 0.04, 0.30],
+  visitor_09: [0.72, 0.04, 0.30],
+  visitor_10: [0.72, 0.04, 0.30],
+  visitor_11: [0.72, 0.04, 0.30],
+  visitor_12: [0.72, 0.04, 0.30],
+  visitor_13: [0.72, 0.04, 0.30],
   visitor_01: [0.7, 0.03, 0.33], visitor_02: [0.74, 0.03, 0.25], visitor_03: [0.72, 0.02, 0.32], visitor_04: [0.7, 0.04, 0.29], visitor_05: [0.7, 0.04, 0.3], visitor_06: [0.72, 0.1, 0.31],
 };
 /** 서 있는 그림에서 얼굴의 자리. 모두 비슷해 하나로 쓴다 */

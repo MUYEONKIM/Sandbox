@@ -44,7 +44,9 @@ const nothing = () => undefined;
 
 /** 전투로 넘어가는 동안 비어 보이지 않게 그림을 미리 읽는다 */
 export function warmFight(map: PlainMapId | null, party: readonly string[], foes: readonly string[]) {
-  return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...(party.some((id) => Art.folk.includes(id)) ? ['marks-folk'] : []), ...(party.some((id) => Art.guests.includes(id)) ? ['marks-guests', 'props-guests', 'faces-guests', ...party.filter((id) => Art.guests.includes(id)).map((id) => `ult-${id}`)] : []), ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
+  return Promise.all([...(map ? [BACKS[map]] : []), 'marks', 'states', 'ink-fx', 'faces', ...(party.some((id) => Art.folk.includes(id)) ? ['marks-folk'] : []), ...(party.some((id) => Art.guests.slice(0, 6).includes(id)) ? ['marks-guests', 'props-guests', 'faces-guests'] : []),
+    ...(party.some((id) => Art.guests.indexOf(id) >= 6) ? ['marks-next7', 'props-next7', 'faces-next7'] : []),
+    ...party.filter((id) => Art.guests.includes(id)).map((id) => `ult-${id}`), ...INK_ART, 'me', ...party, ...foes.map((f) => `foe-${f}`)].map(load));
 }
 /** 갈림길의 전투(배경 이름을 바로 준다) */
 export function warmRunFight(back: string, party: readonly string[], foes: readonly string[]) {

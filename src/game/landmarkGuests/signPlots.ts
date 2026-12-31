@@ -1,6 +1,48 @@
 import { clamp, ease, lot, swell, TAU, type Plot } from './dots';
 
 /** 신호의 그림 셈. 작업 스레드(bakeWorker.ts)에서 돈다. 치수는 signs.ts도 쓴다 */
+export const v07: Plot = (x, y, t, put) => {
+  if (y < 8 || y > 33) return;
+  const a = (y - 8) / 25;
+  for (const s of [-1, 1]) {
+    const d = Math.abs(x - 24 - s * (2 + 3 * a) - Math.round(a * 5 * Math.sin(t * TAU * 2 - 4 * a + s * .3)));
+    if (d <= (a > .84 ? 3 : 2)) put(d >= 2 ? 0x845834 : (x + y) % 5 < 2 ? 0xffd994 : 0xfffbed, 1);
+  }
+};
+export const v08: Plot = (x, y, t, put) => {
+  const u = Math.abs(x - 24), v = y - 17, a = 1 + swell(t, .5, .45);
+  const d = ((u - 10) / (5 * a)) ** 2 + ((v - u * .45) / 5) ** 2;
+  if (d < 1.26) put(d > 1 ? 0x285530 : Math.abs(v - u * .45) < 1 ? 0xffef99 : v < u * .45 ? 0xbbec64 : 0x63b849, 1);
+};
+export const v09: Plot = (x, y, t, put) => {
+  const light = x < 24 ? swell(t, .2, .2) : swell(t, .51, .11) + swell(t, .74, .11);
+  const d = Math.hypot(Math.abs(x - 24) - 10, y - (x < 24 ? 14 : 24));
+  if (d < 10) put(d < 3 ? 0xfffdda : 0xff8850, (.22 + light) * (d < 3 ? 1 : 1 - d / 10));
+};
+export const v10: Plot = (x, y, t, put) => {
+  for (let i = 0; i < 3; i++) {
+    const u = Math.abs(x - 12 - i * 12), v = Math.abs(y - 24 + (i === 1 ? 9 : 0));
+    if (u + v < 7 && u * v < 4) put(i === 1 ? 0xffed9b : 0xb6eeff, .32 + swell(t, .22 + .24 * i, .22));
+  }
+};
+export const v11: Plot = (x, y, t, put) => {
+  const u = Math.abs(x - 24), v = y - 18, a = x < 24 ? 1 : 1 - .8 * swell(t, .5, .12);
+  if (Math.abs(u - 7) < 3 && v > 2 && v < 10) put(0xffe8bf, a);
+  const d = Math.hypot(u - 7 + Math.sin(t * TAU * 3 + x * .1), (v + 2) * .66);
+  if (d < 9) put(d < 2 ? 0xfff8c6 : 0xff9135, a * (d < 3 ? 1 : 1 - d / 9));
+};
+export const v12: Plot = (x, y, t, put) => {
+  const a = (t * 2) % 1, u = x - (t < .5 ? 15 : 31), v = y - 22 + a * 5;
+  const d = Math.hypot(u + v * .45, v * .7);
+  if (d < (v < 0 ? 6 : 4) && Math.abs(v - 3) > 1) put(d < 3 ? 0xffeaae : 0xc99054, (1 - a) * 1.4);
+};
+export const v13: Plot = (x, y, t, put) => {
+  for (let i = 0; i < 3; i++) {
+    const u = Math.abs(x - 11 - 13 * i), v = Math.abs(y - [24, 12, 21][i]);
+    if (u + v <= 6 && (!u || !v || u === v)) put(u + v < 4 ? 0xffffff : 0x92dfff, .8 + .2 * Math.sin(t * TAU + i));
+  }
+};
+
 export const BEAM_W = 132, BEAM_H = 140;
 /** 틈에서 부챗살로 새는 빛줄기 셋이 천천히 기운다 */
 export const beam: Plot = (x, y, t, put) => {
