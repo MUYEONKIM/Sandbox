@@ -1767,7 +1767,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const box = cookSpot(this.mapId, this.mapId === 'campfire' ? 'campfire' : cookBook.foods.find(f => f.id === goal.id)?.station) ?? KITCHEN_STATIONS[0];
       const [x, y, , bottom] = box;
       const foot = { x, y: bottom + 1 };
-      return { id, x, y, lift: 42, foot, press: () => this.walkJourney(foot, () => this.cookKey()) };
+      return { id, x, y, lift: 42, foot, press: () => this.walkJourney(foot, () => {
+        if (!this.cookWindow || !cookPlaceAt(this.mapId, this.me.tile.x, this.me.tile.y)) return;
+        void this.session.flush();
+        this.cookWindow.open(this.mapId === 'kitchen' ? 'kitchen' : 'campfire', goal.id);
+      }) };
     }
     const spot = this.eventRoom?.journeySpot(target.spot);
     const npc = target.npc && this.npcs.all.find(n => n.spec.id === target.npc || talkId(n.spec.id) === target.npc);
