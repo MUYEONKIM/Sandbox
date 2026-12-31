@@ -1,7 +1,7 @@
 import { TRIP_ART as Art } from './art';
 import { STOREYS } from './guestScenes';
 import { isGuest } from './guests';
-import { load, maskAt, src } from './kit';
+import { GLYPH, load, maskAt, src } from './kit';
 import type { TripRun } from './run';
 
 /**
@@ -15,7 +15,8 @@ const RETICLE = maskAt(28, 12, 6);
 /** 우물의 물 높이(남은 차례 0~3): 위에서 잘라 낼 비율 */
 const LEVELS = [1, 0.8, 0.6, 0];
 
-export function guestMarks(R: TripRun, mates: readonly HTMLElement[], foes: readonly HTMLElement[]) {
+export function guestMarks(R: TripRun, mates: readonly HTMLElement[], foes: readonly HTMLElement[], energy: HTMLElement) {
+  const seven = R.s.party.some(h => Art.guests.indexOf(h.id) >= 6);
   const seat = (who: string) => mates.find((m) => m.dataset.hero === who)!;
   const flag = (el: Element, name: string, on: boolean) => void (el.classList.contains(name) !== on && el.classList.toggle(name, on));
   /** 그 자리에 있는 것. 처음 쓸 때 만든다 */
@@ -76,7 +77,7 @@ export function guestMarks(R: TripRun, mates: readonly HTMLElement[], foes: read
     aim,
     form,
     again,
-    sync() {
+    sync(loose: ReadonlyMap<number, number>) {
       const f = R.fight!;
       let on = -1;
       let dots = 0;
@@ -92,6 +93,39 @@ export function guestMarks(R: TripRun, mates: readonly HTMLElement[], foes: read
         again(h.id, live && !!fx?.encore && !h.acted);
       }
       aim(on, dots);
+      if (!seven) return;
+      const fx = f.fx ?? {};
+      const badge = (host: HTMLElement, kind: string, n: number, number = true) => {
+        const key = 'gs-' + kind;
+        if (!n || R.over) {
+          host.querySelector(':scope > .' + key)?.remove();
+          return;
+        }
+        const el = made(host, key, GLYPH[kind] + '<b></b>');
+        const label = el.querySelector('b')!;
+        if (number && label.textContent !== String(n)) label.textContent = String(n);
+        return el;
+      };
+      const bank = fx.visitor_07?.bank ?? 0;
+      const bag = badge(energy, 'bank', bank);
+      if (bag) bag.style.scale = String(.86 + Math.min(bank, f.energy, 4) * .08);
+      const mate = fx.visitor_11?.mate;
+      const owner = mates.findIndex(m => m.dataset.hero === 'visitor_11');
+      const other = mates.findIndex(m => m.dataset.hero === mate);
+      mates.forEach((m, i) => {
+        const h = R.s.party[i];
+        badge(m, 'bud', h.hp ? fx[h.id]?.bud ?? 0 : 0);
+        const cup = badge(m, 'join', Number(other >= 0 && (i === owner || i === other)), false);
+        if (cup) {
+          const end = i === Math.min(other, owner) ? mates[Math.max(other, owner)] : null;
+          cup.style.setProperty('--tie', end ? (end.offsetLeft - m.offsetLeft) + 'px' : '0px');
+        }
+      });
+      foes.forEach((foe, i) => {
+        const n = fx.visitor_13?.pins?.[i];
+        const arrow = badge(foe, 'pin', f.foes[i]?.hp && n ? loose.get(i) ?? n : 0);
+        if (arrow) flag(arrow, 'ready', loose.has(i));
+      });
     },
   };
 }

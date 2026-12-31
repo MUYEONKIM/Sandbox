@@ -208,6 +208,7 @@ export function build(kit: Kit) {
     move(dx, dy) { goal = clamp(goal - dx * 1.5 * Math.max(.6, camera.aspect), -reach, reach); tiltGoal = clamp(tiltGoal + dy * .9, -.16, .3); },
     up(tapped, p) {
       if (!tapped) return;
+      if (kit.acted) return act();
       const half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
       goal = clamp(goal - Math.atan(p.x * half) * .9, -reach, reach);
     },
@@ -215,9 +216,20 @@ export function build(kit: Kit) {
   const surf = place.noise('lowpass', 420, .4), wind = place.noise('bandpass', 700, .6), gear = place.noise('bandpass', 180, 3), spray = place.noise('highpass', 2400);
   kit.pitch = 0;
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(v: number) { hold = 1; goal = v; }, get found() { return things.map(o => o.found); } } });
+  const beacon = things[2].group.position.clone().setY(sea + 6);
+  let guiding = false;
+  function act() {
+    place.touch();
+    guiding = true;
+    hold = 1;
+    tiltGoal = 0;
+    goal = things[2].angle;
+  }
   return {
+    guide: { verb: '불빛 보내기', spot: () => things[2].found ? null : beacon, act },
     update(_: number, dt: number) {
       place.update(dt);
+      if (guiding && !things[2].found) goal = things[2].angle;
       const t = u.time.value;
       // 손대기 전에는 스스로 느리게 훑는다
       if (!hold) goal = -.02 - .08 * smooth(.6, 1.4, camera.aspect) + Math.sin(t * .22) * (.16 + .14 * smooth(.6, 1.4, camera.aspect)) * kit.motion;

@@ -916,7 +916,7 @@ const pulse = [[-0.85, 0], [-0.5, 0], [-0.34, -0.42], [-0.16, 0.34], [0.02, -0.2
   };
 
   Object.assign(looks, folkLooks(k, Object.values(hue), { front, stage, home, me: () => me, aims: () => aims, wide: true1 }));
-  const tools = toolLooks(k, stage);
+  const tools = toolLooks(k, stage, Object.values(hue));
   const find = (f: ForkOf): Look | undefined => looks[f.id] ?? tools(f);
 
   /** 갈래의 장면. base는 본디 장면의 이름 */

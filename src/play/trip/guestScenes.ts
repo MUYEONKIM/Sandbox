@@ -1,3 +1,4 @@
+import { CAST7, GAP7, VOICE7, SLIM7, DYES7, scenes7 } from './guestScenes7';
 import type { Brush } from './forkScenes';
 import type { Box } from './scenes';
 
@@ -21,6 +22,9 @@ export interface GuestHost {
 }
 export interface GuestCast {
   who: string;
+  skill?: string;
+  fork?: import('./forkScenes').ForkOf['sign'];
+  energy?: Box;
   /** 우리 셋의 칸 */
   all: Box[];
   /** 때리는 수 */
@@ -28,14 +32,14 @@ export interface GuestCast {
 }
 
 /** 기술을 쓴 때부터 첫 터짐까지, 다음 터짐까지(ms) */
-export const GUEST_CAST: Record<string, number> = {
+export const GUEST_CAST: Record<string, number> = { ...CAST7,
   gs_blade: 170, gs_echo: 260, gs_shards: 300, gs_faces: 700, gs_broom: 190, gs_bell: 260, gs_tower: 860, gs_lantern: 210, gs_again: 280, gs_train: 260, gs_arrive: 760,
   gs_cannon: 230, gs_aim: 280, gs_ship: 720, gs_spade: 190, gs_well: 280, gs_geyser: 250, gs_crown: 520, gs_claw: 130, gs_breath: 330, gs_wings: 640,
 };
-export const GUEST_GAP: Record<string, number> = { gs_blade: 150, gs_shards: 60, gs_faces: 80, gs_broom: 70, gs_tower: 50, gs_train: 130, gs_arrive: 60, gs_cannon: 90, gs_ship: 190, gs_geyser: 80, gs_breath: 50, gs_wings: 60 };
-export const GUEST_SLIM: Record<string, number> = { gs_faces: 0.74, gs_tower: 0.72, gs_arrive: 0.72, gs_ship: 0.76, gs_wings: 0.7, gs_breath: 0.78, gs_geyser: 0.8 };
+export const GUEST_GAP: Record<string, number> = { ...GAP7, gs_blade: 150, gs_shards: 60, gs_faces: 80, gs_broom: 70, gs_tower: 50, gs_train: 130, gs_arrive: 60, gs_cannon: 90, gs_ship: 190, gs_geyser: 80, gs_breath: 50, gs_wings: 60 };
+export const GUEST_SLIM: Record<string, number> = { ...SLIM7, gs_faces: 0.74, gs_tower: 0.72, gs_arrive: 0.72, gs_ship: 0.76, gs_wings: 0.7, gs_breath: 0.78, gs_geyser: 0.8 };
 /** 있는 소리에서 고른 것 */
-export const GUEST_VOICE: Record<string, string> = {
+export const GUEST_VOICE: Record<string, string> = { ...VOICE7,
   gs_blade: 'cut', gs_echo: 'dose', gs_shards: 'dose', gs_faces: 'dose', gs_broom: 'gale', gs_bell: 'anvil', gs_tower: 'anvil', gs_lantern: 'ray', gs_again: 'chart', gs_train: 'hammer', gs_arrive: 'forge',
   gs_cannon: 'forge', gs_aim: 'point', gs_ship: 'forge', gs_spade: 'hammer', gs_well: 'aid', gs_geyser: 'pour', gs_crown: 'aid', gs_claw: 'cut', gs_breath: 'gale', gs_wings: 'gale',
 };
@@ -58,7 +62,7 @@ const AURORA: Hue = [0xdcffea, 0x3cc68e];
 const ROSY: Hue = [0xffe6f6, 0xe07ac0];
 
 /** 빌린 장면을 물들일 두 색: 밝은 쪽과 곁들이는 쪽 */
-export const GUEST_DYES: Record<string, readonly [Hue, Hue]> = {
+export const GUEST_DYES: Record<string, readonly [Hue, Hue]> = { ...DYES7,
   visitor_01: [LILAC, PEARL], visitor_02: [BAMBOO, BRASS], visitor_03: [WINDOW, STEAM], visitor_04: [SEAFIRE, BRASS], visitor_05: [WATER, SUNGOLD], visitor_06: [FROST, AURORA],
 };
 /** 되비친 장면의 두 색 */
@@ -490,6 +494,10 @@ export function guestScenes(k: Brush, dark: { DEEP: Hue; DUST: Hue }) {
     }),
   };
 
+  const seven = scenes7(k, { prop, pic }, () => us);
+  Object.assign(casts, seven.casts);
+  Object.assign(hits, seven.hits);
+  Object.assign(helps, seven.helps);
   return {
     casts,
     hits,

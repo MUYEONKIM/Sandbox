@@ -139,20 +139,35 @@ export function build(kit: Kit) {
     move(dx, dy) { kit.yaw += dx * 2.2; kit.pitch += dy * 2.2; },
     up(tapped) {
       if (!tapped) return;
+      if (kit.acted) return act();
       if (riding >= 0) { more = true; seeds.uniforms.alpha.value = 1; place.note(520, { to: 780, long: .5, gain: .04, wave: 'triangle' }); }
       else { wanted = true; place.note(150, { to: 105, long: .16, gain: .1, wave: 'triangle' }); }
     },
   });
   const wind = place.noise('bandpass', 420, .5), cloth = place.noise('lowpass', 300, .8);
   const phaseOf = (i: number) => ((angle + i * tau / 4) % tau + tau) % tau;
+  const blade = new V(0, 9.5, -1);
+  let gust = -1;
+  function act() {
+    if (gust >= 0) return;
+    place.touch();
+    gust = 0;
+    seeds.uniforms.alpha.value = 1;
+    place.note(150, { to: 520, long: 1, gain: .045, rise: .3 });
+  }
   return {
+    guide: { verb: '날개 돌리기', spot: () => gust < 0 ? blade : null, act },
     update(_: number, dt: number) {
       place.update(dt);
+      if (gust >= 0) {
+        if (gust < 1.25 && gust + dt >= 1.25) kit.acted?.();
+        gust += dt;
+      }
       const t = u.time.value;
       // 꼭대기에서 잠깐 머문다
       const own = riding >= 0 ? phaseOf(riding) : 0, off = Math.min(own, tau - own);
       const pace = riding >= 0 && blend > .9 ? 1 - .955 * Math.exp(-((off / .055) ** 2)) : 1;
-      const step = dt * tau / turnTime * pace;
+      const step = dt * tau / turnTime * pace * (gust < 0 ? 1 : 1 + 4 * smooth(0, .55, gust) * smooth(3, 1, gust));
       angle += step;
       mill.rotation.z = -angle;
       spindle.rotation.z = -angle;

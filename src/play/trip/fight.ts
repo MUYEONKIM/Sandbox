@@ -293,6 +293,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const skillsOf = (id: string) => commandsOf(R, id);
   const four = isFour(R);
   /** 랜드마크의 손님이 함께 있는 판. 없으면 아래의 것은 아무것도 만들지 않는다 */
+  const seven = party.some(h => Art.guests.indexOf(h.id) >= 6);
   const guestly = party.some((h) => isGuest(h.id));
   /** 함께 간 둘의 열린 필살기. 없으면 화면은 아무것도 달라지지 않는다 */
   const duo = R.rules.pair && party.length === 3 ? R.rules.pair : undefined;
@@ -389,7 +390,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 이 사람이 이번에 잃을 체력: 방패를 뺀 피해와 차례 끝에 닳을 독 */
   function coming(id: string) {
-    if (storm || star || caves || sea || court || manor || dune || !!heat || nest) return ahead.get(id) ?? 0;
+    if (seven || storm || star || caves || sea || court || manor || dune || !!heat || nest) return Math.max(0, ahead.get(id) ?? 0);
     let { shield, poison = 0 } = hero(id);
     let n = 0;
     for (const i of R.foes()) {
@@ -408,10 +409,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 낙뢰가 치는 판에서 차례를 마치면 사람마다 잃을 체력. 비에 젖는 차례와 막는 사람까지 규칙으로 한 번 돌려 본다 */
   let ahead = new Map<string, number>();
+  const arrows = new Map<number, number>();
   function foresee() {
+    arrows.clear();
     ahead = new Map();
     if (R.over) return;
-    for (const e of tripPlay(R.rules, structuredClone(R.s), 't')) if (e.e === 'hurt' || e.e === 'bolt' || e.e === 'poisoned') ahead.set(e.who, (ahead.get(e.who) ?? 0) + e.n);
+    for (const e of tripPlay(R.rules, structuredClone(R.s), 't')) {
+      if (e.e === 'hurt' || e.e === 'bolt' || e.e === 'poisoned') ahead.set(e.who, (ahead.get(e.who) ?? 0) + e.n);
+      if (e.e === 'bloom' && e.bud) ahead.set(e.who, (ahead.get(e.who) ?? 0) - e.n);
+      if (e.e === 'loose') arrows.set(e.i, e.n);
+    }
   }
   /** 화면에 보이는 먹구름: 누구 위에 모였고 막아 두었는지 */
   let omen: { who: string; held: boolean } | null = null;
@@ -909,7 +916,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (heat) $$('.hp > em').forEach((el, i) => el.insertAdjacentHTML('beforebegin', `<span class="vc-loss">${ink('bar', i % 2)}<b></b></span>`));
   const energy = $('.en');
   /** 종탑, 우물, 과녁, 다른 모습의 얼굴(guestMarks.ts) */
-  const marks = guestly ? guestMarks(R, mates, foes) : null;
+  const marks = guestly ? guestMarks(R, mates, foes, energy) : null;
   const pack = $('.list');
   const rows = $('.rows', pack);
   const field = $('.field');
@@ -1202,7 +1209,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       foresee();
       drawSky();
     }
-    if (caves || sea || court || manor || dune || !!heat || nest) foresee();
+    if (caves || sea || court || manor || dune || !!heat || nest || (seven && !storm && !star)) foresee();
     drawPress();
     foes.forEach((b, i) => {
       const e = f.foes[i];
@@ -1262,7 +1269,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (four) vowed.set(b, vowsOf(R, h.id));
       worn(b, h.shield, h.boost, h.poison ?? 0, f.cover === h.id, h.wet ?? 0);
     });
-    marks?.sync();
+    marks?.sync(arrows);
     spikes();
     if (prism) badges();
     if (!sky && !prism && !storm && !star && !caves && !sea && !court && !manor && !dune && !heat && !nest) return;
@@ -2181,7 +2188,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const props: GuestHost = {
     prop(what, color, { x, y, w, wait: late = 0, cut: top0 = 0, back }, ms, steps) {
       if (gone()) return;
-      const p = maskAt(Art.guestProps.indexOf(what), 3, 3);
+      const next = Art.nextProps.indexOf(what);
+      const p = next < 0 ? maskAt(Art.guestProps.indexOf(what), 3, 3) : maskAt(next, 5, 4) + ';--img-props-guests:var(--img-props-next7);mask-size:500% 400%;-webkit-mask-size:500% 400%';
       const clip = top0 ? `;clip-path:inset(${(top0 * 100).toFixed(1)}% 0 0 0)` : '';
       const e = put(`${top0 ? '' : `<i class="gs-prop back" style="${p}"></i>`}<i class="gs-prop" style="${p}${clip};background:${color}"></i>`, x, y, w, w);
       if (back) foes[0].before(e);
@@ -3313,22 +3321,34 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           play1(duet ? (PAIR_SOUND[id as keyof typeof PAIR_SOUND] ?? 'trip_great') : (`sk_${VOICE[id] ?? id}` as SfxKey));
           {
             const to = stage();
-            if (!to) break;
-            vfx?.free();
+            if (!to && !id.startsWith('g7_')) break;
+            if (to) vfx?.free();
             const at = [...new Set(ev.filter((x) => x.e === 'foeHit').slice(0, all + (redraws ? 1 : 0)).flatMap((x) => (x.e === 'foeHit' ? [x.i] : [])))];
-            const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' ? [x.who] : [])))];
+            const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' || x.e === 'join' || x.e === 'bud' || x.e === 'send' ? [x.who] : [])))];
+            if (id.startsWith('g7_')) {
+              for (const x of ev) if (x.e === 'pin' && !at.includes(x.i)) at.push(x.i);
+              if (calm.matches) {
+                const seat = at.length ? foes[at[0]] : mates.find(m => m.dataset.hero === (whom[0] ?? e.who));
+                const badge = document.createElement('span');
+                badge.className = 'gs-still';
+                badge.innerHTML = markOf(e.id);
+                seat?.append(badge);
+                window.setTimeout(() => badge.remove(), 300);
+              }
+            }
+            if (!to) break;
             if (heavy) spotlight(at.map((i) => foes[i]), 1250, isGuest(e.who) && !duet);
-            if (guestly) to.by({ who: e.who, all: party.map((p) => mateBox(p.id)), hits: all });
+            if (guestly) to.by({ who: e.who, skill: e.id, fork: fork?.sign, energy: id === 'g7_sack' ? boxOf(energy) : undefined, all: party.map((p) => mateBox(p.id)), hits: all });
             if (glassy && !fork) to.guest.paned(mateBox(e.who));
-            const seen = glassy ? (all ? at.map(artBox) : whom.map(mateBox)) : [];
+            const seen = glassy ? (at.length ? at.map(artBox) : whom.map(mateBox)) : [];
             const axis = seen.length ? seen.reduce((n, b) => n + b.x, 0) / seen.length : null;
             if (duet) to.together({ two: [mateBox(duet[0]), mateBox(duet[1])], all: party.map((p) => mateBox(p.id)), hits: R.skill(id).hits });
             // 비친 장면의 좌우를 바꾸기 전에 쓴 사람 쪽에만 갈래를 그린다.
             if (glassy && fork) to.cast(likeOf(e.id), mateBox(e.who), [], fork);
             if (drawSword) to.lair.drawSword(mateBox(e.who), artBox(at[0]), id === 'flurry');
-            else to.reflect(axis, () => to.cast(id, mateBox(e.who), all ? at.map(artBox) : whom.map(mateBox), glassy ? undefined : fork), glassy && !!fork);
+            else to.reflect(axis, () => to.cast(id, mateBox(e.who), at.length ? at.map(artBox) : whom.map(mateBox), glassy ? undefined : fork), glassy && !!fork);
             await wait(CAST[id] ?? 120);
-            if (all) break;
+            if (all || id === 'g7_hold') break;
             helped = true;
             stage()?.reflect(axis, () => stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox), glassy ? undefined : fork), glassy && !!fork);
             if (heavy) quake('mid');
@@ -3347,13 +3367,59 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           brisk(e.who, 'accessory');
           await wait(90);
           break;
+        case 'bank':
+          brisk(e.who, 'bank');
+          break;
+        case 'carry':
+          pop(energy, `+${e.n}`, 'gold', 32);
+          break;
+        case 'bud':
+        case 'join':
+        case 'send':
+          if (e.n) brisk(e.who, e.e);
+          break;
+        case 'bloom':
+          if (!e.bud) break;
+          who?.querySelector('.gs-bud')?.remove();
+          stage()?.healed(mateBox(e.who));
+          if (e.n) pop(spot, `+${e.n}`, 'good', 38);
+          play1('trip_heal');
+          await wait(130);
+          break;
+        case 'lend':
+          pop(spot, `−${e.n}`, 'gold', 29);
+          break;
+        case 'pull':
+          pop(spot, `−${e.n}`, 'gold', 30);
+          break;
+        case 'pass':
+          if (foe) {
+            const badge = document.createElement('span');
+            badge.className = 'gs-still';
+            badge.innerHTML = GLYPH.pass;
+            foe.append(badge);
+            window.setTimeout(() => badge.remove(), 350);
+          }
+          break;
+        case 'pin':
+          marks?.sync(arrows);
+          if (ev[at + 1]?.e !== 'pin') await wait(250);
+          break;
+        case 'loose': {
+          const arrow = foe?.querySelector<HTMLElement>('.gs-pin');
+          if (arrow && !calm.matches) arrow.animate([{ translate: '-50% -50%' }, { translate: '80% -50%', opacity: 0 }], { duration: 120, fill: 'forwards' });
+          play1('sk_shot');
+          await wait(180);
+          arrow?.remove();
+          break;
+        }
         case 'foeHit':
           // 적의 차례에 우리가 때린 것: 적이 움직인 뒤면 반격이고, 그 앞이면 부른 것이다
           if (falling === 'shell') {
             // 다음 포탄은 앞의 것이 터지는 사이에 이미 떨어지고 있다
             stage()?.guest.shell(artBox(e.i), fallen, 170);
             await wait(170);
-          } else if (four && theirs && !rung && ev[at - 1]?.e !== 'gear') {
+          } else if (four && theirs && !rung && ev[at - 1]?.e !== 'gear' && ev[at - 1]?.e !== 'loose') {
             brisk(e.by, swung ? 'counter' : 'summon');
             await wait(110);
           }
@@ -3372,7 +3438,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const veiled = foe!.classList.contains('veiled');
             const cut = e.cut || veiled;
             const next = ev[at + 1]?.e;
-            if (to && falling) falling === 'toll' ? to.guest.toll(box) : to.guest.burst(box, fallen);
+            if (to && ev[at - 1]?.e === 'loose') to.hit('g7_arrow', box, 0, true, 'mid');
+            else if (to && falling) falling === 'toll' ? to.guest.toll(box) : to.guest.burst(box, fallen);
             else if (to && redrawn) to.retraced(box);
             else if (to && drawSword) {
               to.lair.slash(box, hits, id === 'flurry' && lastOne);

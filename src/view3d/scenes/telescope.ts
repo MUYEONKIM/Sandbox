@@ -215,9 +215,29 @@ export function build(kit:Kit) {
   const meteor=new Line(new BufferGeometry().setFromPoints([new V(),new V(.65,.28,0)]),new LineBasicMaterial({color:0xc6efff,transparent:true}));
   camera.add(meteor);
   const center=new V();
-  let elapsed=0;
+  let elapsed=0, trace=-1;
+  const focus=direction(-.12,-.22,86);
+  function act() { if(trace<0) trace=0; }
+  if(kit.acted) {
+    const target=new Mesh(new SphereGeometry(9,8,6));
+    target.visible=false;
+    target.position.copy(focus);
+    scene.add(target);
+    kit.press(target,act);
+  }
   return {
+    guide:{verb:'별 잇기',spot:()=>trace<0?focus:null,act},
     update(_t:number,dt:number){
+      if(kit.acted && kit.zoom>1.1) act();
+      if(trace>=0){
+        if(trace<1.65 && trace+dt>=1.65) kit.acted?.();
+        trace+=dt;
+        const k=1-Math.exp(-dt*5);
+        kit.yaw+=Math.atan2(Math.sin(-.12-kit.yaw),Math.cos(-.12-kit.yaw))*k;
+        kit.pitch+=(-.22-kit.pitch)*k;
+        kit.zoom+=(3.35-kit.zoom)*k;
+        lines[0].geometry.setDrawRange(0,Math.min(5,1+Math.floor(trace*3)));
+      }
       elapsed+=dt;
       const phase=(elapsed+6)%17;
       meteor.visible=phase<.58;
@@ -234,7 +254,7 @@ export function build(kit:Kit) {
       camera.getWorldDirection(center);
       const name=names.find(n=>center.dot(n.pos)>1-.002/kit.zoom)?.name??'';
       if(label.textContent!==name) label.textContent=name;
-      if (kit.acted && kit.zoom > 1.1) kit.acted();
+      if(trace>=0) (lines[0].material as LineBasicMaterial).opacity=.84;
     },
     dispose(){ textures.forEach(t=>t.dispose()); },
   };
