@@ -1,0 +1,5 @@
+begin read only;
+select (select md5(prosrc)='90e56d5b1d8da4861f29b29694d7bf92' from pg_proc where oid='public.hero_scale(jsonb,integer,integer)'::regprocedure) as hero_scale,
+(select md5(prosrc)='13386f8de3dda399e0b609af37345033' from pg_proc where oid='public.hero_rules(jsonb,jsonb,jsonb)'::regprocedure) as hero_rules,
+(select md5(prosrc)='2d1f90c93e5989a0aca335e730843ebf' from pg_proc where oid='public.trip_play(jsonb,jsonb,text[])'::regprocedure) as trip_play;
+rollback;
