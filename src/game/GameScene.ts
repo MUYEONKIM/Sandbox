@@ -36,7 +36,7 @@ import { onExperience } from './experience';
 import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
-import { Mine } from './mine';
+import { Mine, MINE_DOOR } from './mine';
 import { cookSpot, cookPlaceAt, cookPlaceTapped, cookTileNear } from './cooking';
 import { CookSteam } from './cookSteam';
 import type { CookWindow } from '../ui/cooking';
@@ -1752,7 +1752,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private stepPress(step: JourneyStep, target: JourneyPlace): Press | undefined {
     if (target.map !== this.mapId) return;
-    if (target.gate === 'mine') return this.mine.presses()[0];
+    if (target.gate === 'mine') {
+      const door = this.mine.presses()[0];
+      if (!door) return;
+      const foot = MINE_DOOR.find(t => t.x === this.me.tile.x && t.y === this.me.tile.y);
+      if (foot) return door;
+      return { ...door, foot: MINE_DOOR[0], press: () => this.walkTo(MINE_DOOR[0]) };
+    }
     if (target.gate === 'trip') {
       const gate = this.tripGate();
       return { id: 'journey:trip', ...gate, lift: 48, press: () => this.walkTo(gate) };
@@ -9050,7 +9056,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.me.teleport(tile);
       this.journeyGoal = undefined;
       if (this.escort && !this.escort.bubbles?.[to] && to !== this.escort.end?.map && landmarkMap(to) !== landmarkMap(this.escort.place.map)) this.setEscort();
-      this.showEscort();
+      else this.showEscort();
       this.showMyMate();
       this.myMate.arrived();
       if (!onFoot) this.keys.releaseDirections();
@@ -10596,7 +10602,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private storyUse() {
     const place = this.seated ? undefined : this.storyPlace;
     if (!place) return undefined;
-    if (place.id.startsWith('journey:')) return this.currentStep?.hand?.button ?? '말걸기';
+    if (place.id.startsWith('journey:')) {
+      const step = this.currentStep;
+      if (!step || destination(step, this.escort) !== step.place) return '찾아가기';
+      return step.ready && step.hand?.button ? step.hand.button : '말걸기';
+    }
     if (place.id.startsWith('who:') && this.trail) return this.trail.who ? `${this.trail.name}에게 가기` : `${josaRo(this.trail.name)} 가기`;
     const next = this.trailFirst && this.trail?.next ? undefined : this.eventRoom?.next();
     if (next) return next.talk ? '말걸기' : next.verb;
@@ -11843,7 +11853,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkTo(npc: Npc) {
     this.npcGoal = null;
     this.stopWork();
-    const step = guestTasks.journeys.find(s => s.place.map === this.mapId && (s.place.npc === npc.spec.id || s.place.npc === talkId(npc.spec.id)));
+    const here = (place?: JourneyPlace) => place?.map === this.mapId && (place.npc === npc.spec.id || place.npc === talkId(npc.spec.id));
+    const step = here(this.escort?.end) ? this.escort : guestTasks.journeys.find(s => here(s.place));
     if (step) return void this.meetStep(step);
     // 부탁의 작업장으로 가던 길이면 이야기 없이 업무 창을 연다
     const { trail } = this;

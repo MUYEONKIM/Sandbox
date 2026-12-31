@@ -855,7 +855,7 @@ export class EventRoom {
       }
     }
     if (a === this.prop && a) return this.ready ? a.verb : this.guests?.hint() ?? (this.next() ? '말걸기' : LOOK);
-    const met = this.ready ? undefined : this.guests?.hint();
+    const met = this.walker?.hint() ?? (this.ready ? undefined : this.guests?.hint());
     if (met) return met;
     if (a && this.peek(a)) return LOOK;
     const name = a && this.title(a.event);
@@ -870,7 +870,7 @@ export class EventRoom {
 
   key() {
     const a = this.beside();
-    if (!this.ready && this.guests?.key()) return true;
+    if (this.walker?.key() || (!this.ready && this.guests?.key())) return true;
     if (a) this.open(a);
     return !!a;
   }
