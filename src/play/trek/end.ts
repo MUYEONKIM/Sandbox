@@ -1,4 +1,4 @@
-import type { TrekStatus } from '../../net/trek';
+import type { TrekView } from '../../net/trek';
 import { sound } from '../../sound/engine';
 import { gearPic } from '../trip/bag';
 import { ink } from '../trip/ink';
@@ -6,12 +6,21 @@ import { load, maskAt, sealOf, src } from '../trip/kit';
 import { paint, press, stamp } from '../trip/motion';
 import { arrows } from '../trip/road';
 import { brush, readyBrush, type Point } from '../trip/roadInk';
+import type { TripRun } from '../trip/run';
 import { shardBar } from './cards';
 import { meet } from './meet';
 import { act, figure, named, rising, shard } from './parts';
 import { click, pageOf, type Page, type Stage } from './stage';
 
-const TITLE: Record<TrekStatus, string> = { on: '', won: '돌아왔습니다', lost: '쓰러졌습니다', quit: '그만두었습니다' };
+/** 머리글: 어디서 이기고 졌는지. 야영지에서 스스로 돌아온 판만 '돌아왔습니다'다 */
+function titleOf({ rules }: TripRun, run: TrekView): string {
+  if (run.status === 'quit') return '그만두었습니다';
+  const at = run.road.find((n) => n.id === run.at);
+  const names = (at?.kind === 'boss' && at.foes ? at.foes : []).map((id) => rules.foes[id]?.name ?? '');
+  const lord = names.find((name) => name.endsWith('군주')) ?? (at?.kind === 'boss' ? '군주' : '');
+  if (run.status === 'lost') return lord ? `${lord}에게 졌습니다` : '전투에서 졌습니다';
+  return lord && at!.land === run.lands.at(-1) ? `${lord}를 이겼습니다` : '돌아왔습니다';
+}
 /** way-marks.webp(3×2)의 칸 */
 const MARK = { fight: 0, elite: 1, boss: 2, rest: 3, chest: 4, odd: 5 } as const;
 /** 한 땅의 자리 일곱: 여섯 층과 군주 */
@@ -54,8 +63,8 @@ export function endPage(stage: Stage): Page {
   const meetBar = (b: (typeof run.bars)[number], i: number) => `<div class="tk-one unknown" style="--i:${mates.length + i}">${rising('', i + 1)}${run.joined.includes(b.who) ? `<span class="tk-pic">${figure(b.who, 1)}</span>` : '<i class="shade"></i><i class="ask"></i>'}<b class="nm"><span>${run.joined.includes(b.who) ? (trek.owned[b.who]?.name ?? kit.short(b.who)) : trek.landName(b.land)}</span></b><span class="tk-fill" data-was="${b.was}" data-now="${b.n}">${shardBar(b.n, b.need, b.was)}</span><span class="tk-plus"><b>+${b.n - b.was}</b></span></div>`;
   const el = pageOf(
     'tk-end',
-    `<div class="tk-strip"><div class="tk-paper">${lands.map((l) => `<i class="land" data-land="${l}" style="background-image:url(${src(`ink-map-${l}`)})"></i>`).join('')}</div><canvas aria-hidden="true"></canvas>${lands.map((l, i) => `<h2 data-i="${i}">${named(trek.landName(l), i * 2 + 1)}</h2>`).join('')}${Array.from({ length: wide }, (_, i) => spot(i)).join('')}${flag >= 0 ? `<span class="tk-flag" data-slot="${flag}"><img src="${src('map/flag')}" alt="가장 멀리 간 곳"><b>${best!.wins}</b></span>` : ''}</div>
-    <h1 class="tk-title">${named(TITLE[run.status], 1, run.status === 'won' ? '--c:var(--blood)' : '')}</h1>${end.fresh && run.wins ? `<p class="tk-fresh">${named('새 기록', 3, '--c:var(--clot)')}</p>` : ''}
+    `<div class="tk-strip"><div class="tk-paper">${lands.map((l) => `<i class="land" data-land="${l}" style="background-image:url(${src(`ink-map-${l}`)})"></i>`).join('')}</div><canvas aria-hidden="true"></canvas>${lands.map((l, i) => `<h2 data-i="${i}">${named(trek.landName(l), i * 2 + 1)}${!i && end.fresh && run.wins ? `<span class="tk-fresh">${named('새 기록', 3, '--c:var(--clot)')}</span>` : ''}</h2>`).join('')}${Array.from({ length: wide }, (_, i) => spot(i)).join('')}${flag >= 0 ? `<span class="tk-flag" data-slot="${flag}"><img src="${src('map/flag')}" alt="가장 멀리 간 곳"><b>${best!.wins}</b></span>` : ''}</div>
+    <h1 class="tk-title">${named(titleOf(stage.R, run), 1, run.status === 'won' ? '--c:var(--blood)' : '')}</h1>
     <div class="tk-sum"><div class="tk-ones n${mates.length + bars.length}">${mates.map((m, i) => column(m.id, m.tier, i)).join('')}${bars.map(meetBar).join('')}</div>
     <div class="tk-acts">${end.gear.length ? `<span class="tk-gears">${end.gear.slice(0, 6).map((g) => gearPic(g, 96)).join('')}</span>` : ''}${act('again red', '다시 떠나기', 5)}${act('town', '마을로', 2)}</div></div>`,
   );
@@ -156,7 +165,7 @@ export function endPage(stage: Stage): Page {
       el.classList.add('told');
       const here = strip.querySelector('.here > b');
       if (here) stamp(here, 240, 200);
-      el.querySelectorAll('.tk-title, .tk-fresh').forEach((x, i) => paint(x, 240, 80 + i * 160));
+      ['.tk-title', '.tk-fresh'].forEach((q, i) => el.querySelector(q) && paint(el.querySelector(q)!, 240, 80 + i * 160));
       paint(again, 260, 260);
       el.querySelectorAll('.tk-plus').forEach((x, i) => stamp(x, 200, 420 + i * 110));
       window.setTimeout(() => !signal.aborted && offers(), 1100);
