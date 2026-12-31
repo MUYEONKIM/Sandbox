@@ -16,13 +16,14 @@ import { alphaMask } from '../alphaMask';
 import type { GuestRoom } from '../landmarkGuests/room';
 import { markPressed, type Press } from '../pressMarks';
 import { Spotlight } from '../spotlight';
+import { openPainting, type Painting } from './painting';
 import { constellation, incident, inRoomTalk, readTrace, showStage } from './stage';
 
 type Tile = { x: number; y: number };
 type Spot = Tile & { id: string; stand: readonly [number, number] };
 export type Script = Record<string, Record<string, readonly [number, string, boolean?]>>;
 type Movement = 'tilt' | 'rise' | 'fall' | 'grow' | 'roll' | 'slide' | 'light' | 'shade';
-export type Cues = Partial<Record<number, readonly [SpriteName, Movement, string?]>>;
+export type Cues = Partial<Record<number, readonly [SpriteName, Movement, string?, Painting?]>>;
 /** wait: 아직 때가 아니라 살펴보기만 되는 자리의 귀띔 */
 type Action = Tile & { stand: Tile; event: number; verb: string; wait?: string };
 type Strip = Phaser.GameObjects.Image;
@@ -204,7 +205,9 @@ export class EventRoom {
       const [event,verb] = rule;
       const on = visit.allowed.includes(event);
       const wait = (on && (event !== 12 || this.host.mate())) || visit.seen.includes(event) ? undefined : waiting(event,visit);
-      if (!wait && (!on || (event === 9 && this.host.mate() === visit.visitor))) continue;
+      // 때가 지나도 이미 본 그림은 다시 연다. 이때 서버의 오늘 몫은 건드리지 않는다.
+      const replay = this.cues[event]?.[3] && visit.seen.includes(event);
+      if (!wait && !replay && (!on || (event === 9 && this.host.mate() === visit.visitor))) continue;
       this.actions.push({ x: spot.x + ROOM_AT, y: spot.y + ROOM_AT, event, verb, wait,
         stand: { x: spot.stand[0] + ROOM_AT, y: spot.stand[1] + ROOM_AT } });
     }
@@ -218,7 +221,7 @@ export class EventRoom {
     }
     void this.greet(visit);
     this.relayout();
-    const surprise = this.actions.find(a => a.event === 10 || a.event === 14);
+    const surprise = this.actions.find(a => (a.event === 10 || a.event === 14) && visit.allowed.includes(a.event));
     if (surprise) this.arrival(surprise);
     if (this.actions.some(a => a.event === 9)) {
       const name = ('npc/' + visit.visitor) as SpriteName;
@@ -614,10 +617,10 @@ export class EventRoom {
   }
 
   /** 누른 것의 이름과 글을 띠로 보인다. 서버의 글에는 마침표가 없다 */
-  private tell(a: Action) {
+  private tell(a: Action, parent?: HTMLElement) {
     const text = this.visit?.events[a.event]?.[1];
     if (!text) return;
-    this.tale = tellTale(this.title(a.event), /[.?!…]$/.test(text) ? text : text + '.');
+    this.tale = tellTale(parent ? '' : this.title(a.event), parent || /[.?!…]$/.test(text) ? text : text + '.', parent);
     this.telling = a.event;
     this.noted();
   }
@@ -897,7 +900,9 @@ export class EventRoom {
       this.host.tell(hint);
       return;
     }
+    const painting = this.cues[event]?.[3];
     const finish = () => {
+      if (painting && !v.allowed.includes(event)) return;
       if (event <= 4 && this.host.mate() && v.lines[event]) {
         if (event === 0 || event === 4) this.pendingSay = v.lines[event];
         else this.host.say(v.lines[event]);
@@ -916,6 +921,10 @@ export class EventRoom {
         if (v.look?.text !== result.look?.text) this.peeked = false;
         v.look = result.look;
         void this.greet(v);
+        if (painting && (event === 10 || event === 14)) {
+          v.allowed = v.allowed.filter(n => n !== event);
+          return;
+        }
         if (event === 10 || event === 14) this.actions = this.actions.filter(item => item !== a);
         if (event === 4 || event === 10 || event === 14) {
           this.relayout();
@@ -923,6 +932,23 @@ export class EventRoom {
         }
       });
     };
+    if (painting) {
+      this.modal = openPainting(this.site, event, painting, this.cues[event]?.[2] ?? a.verb, this.sky.src, (box, signal) => {
+        if (event === this.lasting) this.illuminate(a);
+        if ([5,6,13].includes(event) && v.allowed.includes(event)) {
+          this.effect = a;
+          this.relayout();
+        }
+        this.tell(a, box);
+        const tale = this.tale;
+        signal.addEventListener('abort', () => {
+          tale?.close();
+          if (this.tale === tale) this.tale = undefined;
+        }, { once:true });
+        finish();
+      }, () => this.tell(a));
+      return;
+    }
     if (event === 4 && v.seen.includes(4)) {
       sound.play('box_open');
       this.flash(a);

@@ -104,6 +104,10 @@ export class HandShow {
                   { transform: put(dx, dy), opacity: 1, offset: 0.82 },
                   { transform: put(dx, dy, up), opacity: 0 },
                 ];
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.hand.style.transform = put(0, 0);
+      return;
+    }
     this.motion = this.hand.animate(frames, { duration: { rub: 2100, turn: 1700, tap: 1000, hold: 2600, drag: 2200 }[kind], iterations: Infinity, easing: kind === 'rub' || kind === 'turn' ? 'linear' : 'ease-in-out' });
   }
 
