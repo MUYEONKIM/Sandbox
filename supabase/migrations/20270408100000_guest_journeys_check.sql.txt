@@ -1,7 +1,8 @@
 select
  exists(select from public.content_settings where key='run.journeys') as setting,
  (select count(*)=2 and bool_and(relrowsecurity and not has_table_privilege('authenticated',oid,'select')) from pg_class where oid in ('public.content_guest_journeys'::regclass,'public.player_guest_fights'::regclass)) as tables,
- exists(select from pg_trigger where tgrelid='public.player_runs'::regclass and tgname='journey_hunt' and tgenabled='O') as hunt,
+ (select md5(prosrc)='f12838f28830e579011c4a803e733d00' from pg_proc where oid='public.journey_hunt()'::regprocedure) as hunt_body,
+ (select count(*)=2 from pg_trigger where tgrelid in ('public.player_runs'::regclass,'public.player_treks'::regclass) and tgname='journey_hunt' and tgfoid='public.journey_hunt()'::regprocedure and tgenabled='O' and tgtype=17 and tgqual is not null) as hunt,
  (select md5(prosrc)='e2546d027a22dcee0fcf55744f5931b2' from pg_proc where oid='public.guest_act(text,integer,boolean,jsonb)'::regprocedure) as guest_act,
  (select md5(prosrc)='c71f6f5d990abccf738e952b37325fdf' from pg_proc where oid='public.landmark_visit(text,integer)'::regprocedure) as landmark_visit,
  (select md5(prosrc)='9b6d1fb78d0fb5d3b305ea09edd45e3d' from pg_proc where oid='public.guest_todos()'::regprocedure) as guest_todos,

@@ -116,7 +116,13 @@ create or replace function public.journey_hunt() returns trigger language plpgsq
 declare p public.player_landmark_guests; j public.content_guest_journeys; g jsonb; n int; node jsonb; counts jsonb;
 begin
  if public.run_setting('journeys',0)<>1 then return new; end if;
- node:=public.run_pack_node(new);
+ if tg_table_name='player_treks' then
+  if public.trek_setting('on',0)<1 then return new; end if;
+  node:=new.road->new.at;
+  if node->>'land' is distinct from new.land then return new; end if;
+ else
+  node:=public.run_pack_node(new);
+ end if;
  for p in select h.* from public.player_landmark_guests h join public.content_landmark_guests c on c.id=h.guest
   where h.player=new.player and h.met_at is null and h.act=h.journey_act and public.guest_acts_on(c) for update of h loop
   j:=public.journey_current(p);
@@ -134,9 +140,15 @@ begin
   end if;
  end loop;
  return new;
+exception when others then
+ raise warning 'journey_hunt: % (%)',tg_table_name,sqlstate;
+ return new;
 end $$;
 drop trigger if exists journey_hunt on public.player_runs;
 create trigger journey_hunt after update of wins on public.player_runs for each row
+ when(new.wins>old.wins and new.fight_status='won') execute function public.journey_hunt();
+drop trigger if exists journey_hunt on public.player_treks;
+create trigger journey_hunt after update of wins on public.player_treks for each row
  when(new.wins>old.wins and new.fight_status='won') execute function public.journey_hunt();
 
 create or replace function public.journey_take(uid uuid,g jsonb)
