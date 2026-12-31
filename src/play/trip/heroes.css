@@ -76,9 +76,6 @@ button.tell:hover .ln1 b { color: var(--glow); }
 .thing { position: relative; width: 82px; height: 82px; display: grid; place-items: center; --s: 46px; color: #8d7a68; } .thing .bed { inset: 0; --c: #14100e; opacity: .82; } .thing .ic { position: relative; } .thing:hover .ic { color: var(--glow); } .thing:focus-visible { outline: 0; } .thing:focus-visible .bed { --c: var(--clot); opacity: 1; }
 .turn { position: absolute; z-index: 4; top: calc(10px + env(safe-area-inset-top)); width: 48px; height: 52px; opacity: .85; } .turn .k { inset: auto; left: 8px; width: 30px; height: 12px; --c: var(--bone); } .turn .k:first-child { top: 13px; transform: rotate(-42deg); } .turn .k:last-child { top: 28px; transform: rotate(42deg); } .turn.prev { left: 12px; } .turn.next { left: 66px; transform: scaleX(-1); } .turn:hover { opacity: 1; } .turn:hover .k { --c: var(--glow); }
 
-.rite { position: absolute; inset: 0; z-index: 20; } .rite .dim { position: absolute; inset: 0; background: #0b0605; opacity: .72; } .rite .dim::after { content: ''; position: absolute; inset: 0; }
-.spot { --seal: min(46vh, 62vw); } .rite .spot { position: absolute; left: 50%; top: 50%; width: var(--seal); height: var(--seal); inset: auto; left: calc(50% - var(--seal) / 2); top: calc(50% - var(--seal) / 2); } .rite .spot > * { position: absolute; inset: 0; } .rite .old > span { position: absolute; inset: 0; } .rite .burst { inset: -46%; }
-.rite .dim { background: #0b0605bf; opacity: 1; }
 
 /* 떠나기 옆의 도시락 상자와, 누르면 펼치는 요리 */
 .team .leave { display: flex; flex-direction: row; align-items: center; gap: 14px; }

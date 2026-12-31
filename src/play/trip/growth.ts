@@ -54,7 +54,7 @@ const stateOf = (view: GrowthRun, gifts: readonly string[]) =>
   ({ gifts, party: crewIn(view).map((id) => ({ id, ...view.hp[id], shield: 0, boost: 0, acted: false, bond: 0 })), fight: null, step: 0 }) as unknown as TripState;
 const valueOf = (k: TripSkill, key: string) => Number((k as unknown as Record<string, unknown>)[key] ?? 0);
 /** 한 기술의 앞뒤에서 바뀐 숫자들. skip은 빼고 */
-const between = (before: TripSkill, after: TripSkill, skip: readonly string[] = []): Change[] =>
+export const between = (before: TripSkill, after: TripSkill, skip: readonly string[] = []): Change[] =>
   WORDS.flatMap(([key, word, unit = '']) => {
     const [a, b] = [valueOf(before, key), valueOf(after, key)];
     const say = (n: number) => (key === 'hits' ? times(n) : `${n}${unit}`);
