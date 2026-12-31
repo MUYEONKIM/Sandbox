@@ -116,7 +116,7 @@ begin
   ('castle',3,'맞은편 촛불까지 켜진다.','이쪽 촛불을 켜자 맞은편 촛불도 켜진다.'),
   ('castle',4,'방패 그림자가 문장에 포개지고 벽장이 열린다.','방패와 투구와 등이 제자리에 서고 벽장이 열린다.'),
   ('castle',7,'먼지 쌓인 긴 식탁에 둥근 자국이 둘 있다. 잔을 오래 놓았던 자리다.','(먼지 쌓인 긴 식탁에 둥근 잔 자국이 둘 있다. 잔 두 개를 오래 놓아둔 자리다.)'),
-  ('castle',8,'오늘도 하나 놓고 / 하나 더 놓았다. / 누구 것인지는 모른다.','오늘도 내 잔을 놓고 / 잔 하나를 더 놓았다. / 누구의 잔인지는 모르겠다.')
+  ('castle',8,'오늘도 하나 놓고 / 하나 더 놓았다. / 누구 것인지는 모른다.','오늘도 잔을 하나 놓고 / 잔 하나를 더 놓았다. / 누구의 잔인지는 모르겠다.')
  ) v(place,i,old,new) loop
   select c.events->r.i->>1 into t from public.content_landmark_events c where c.place=r.place;
   if t is null or t not in (r.old,r.new) then raise exception '랜드마크 글이 예상과 다르다: % %', r.place, r.i; end if;
