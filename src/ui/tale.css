@@ -44,6 +44,11 @@
   white-space: nowrap;
 }
 
+:is(.view3d, .lm-stage, .lm-bench) .act-tale-note {
+  display: block;
+  margin-left: 0;
+}
+
 @keyframes act-tale {
   from {
     clip-path: inset(0 50%);
