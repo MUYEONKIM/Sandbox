@@ -227,7 +227,7 @@
 /* 고른 적의 발밑에 붓으로 그은 동그라미 */
 .foe.aim::before { content: ''; position: absolute; left: -7%; right: -7%; bottom: -26px; height: clamp(34px, 7vh, 64px); background: var(--fire); -webkit-mask: var(--tk-ring) 0 0 / 100% 100% no-repeat; mask: var(--tk-ring) 0 0 / 100% 100% no-repeat; }
 /* 숫자와 그림에 붙는 작은 낱말 */
-.tk-stop.here > b { white-space: nowrap; } .tk-stop.here > b > small { margin-left: .2em; font-size: .4em; letter-spacing: 0; color: var(--bone); text-shadow: 1px 1px 0 var(--ink), -1px 1px 0 var(--ink), 1px -1px 0 var(--ink), -1px -1px 0 var(--ink); }
+.tk-stop.here > b { white-space: nowrap; } .tk-stop.here > b > small { display: block; margin-top: -.1em; font-size: max(15px, .36em); letter-spacing: 0; color: var(--bone); text-shadow: 1px 1px 0 var(--ink), -1px 1px 0 var(--ink), 1px -1px 0 var(--ink), -1px -1px 0 var(--ink); }
 .tk-acts > .tk-gears > small { margin-right: 6px; font-size: 17px; white-space: nowrap; color: var(--bone); } .tk-acts .tk-thing { --s: clamp(32px, 5vh, 58px); min-height: 44px; } .tk-acts .tk-tip { right: 50%; bottom: calc(100% + 16px); translate: 50% 0; left: auto; }
 .tk-last { position: absolute; z-index: 1; left: 50%; top: -8px; translate: -50% 0; font-size: 16px; line-height: 1; white-space: nowrap; color: var(--bone); }
 .tk-own { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; } .tk-own > small { flex: none; font-size: 17px; line-height: 1; color: var(--dun); } .tk-own > .tk-shards { flex: 0 1 250px; }
