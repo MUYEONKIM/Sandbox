@@ -23,6 +23,9 @@ const N = 2600, G = 4.2;
 export function build(kit: Kit) {
   const place = hill(kit, art, 'morning', 85), { scene, camera } = kit, { u } = place, rand = seed(91);
   const dark = place.night;
+  // 전경은 계단 중턱에서 멈춰 남은 계단과 숲을 함께 보여 준다.
+  const count = kit.acted ? steps : 6, duration = kit.acted ? 9 : 5;
+  const stop = kit.acted ? last - 1.15 : foot - count * deep;
   u.sunDir.value.set(.4, .8, .3).normalize();
   u.lamp.value.set(1.3, .78, .36).multiplyScalar(dark ? 1 : .3);
   u.lampAt.value.set(0, 2.2, -3.4);
@@ -159,12 +162,15 @@ export function build(kit: Kit) {
         l.glow.power.value = l.lit * (dark ? .95 : .7) * (1 + .07 * Math.sin(t * 8 + i * 2));
       });
       // 계단이 드러나면 한 걸음씩 올라간다
-      if (bare > .8 && !climbing && !place.holding) climbing = true;
+      if (bare > .8 && !climbing && !place.holding) {
+        climbing = true;
+        if (!kit.acted) place.face(-.2, 0);
+      }
       const before = climb;
-      if (climbing) climb = Math.min(1, climb + dt / 9);
-      const go = smooth(0, 1, climb), z = (narrow ? 1.5 : 1.05) + (last - 1.15 - (narrow ? 1.5 : 1.05)) * go, walk = go > 0 && go < 1 ? 1 : 0;
-      if (walk && Math.floor(climb * steps) !== Math.floor(before * steps)) place.note(130, { to: 80, long: .08, gain: .045, wave: 'triangle' });
-      camera.position.set(0, 1.58 + clamp((foot - z + .2) / deep, 0, steps) * high * (z < foot + .2 ? 1 : 0) + Math.abs(Math.sin(climb * steps * Math.PI)) * .025 * walk, z);
+      if (climbing) climb = Math.min(1, climb + dt / duration);
+      const go = smooth(0, 1, climb), z = (narrow ? 1.5 : 1.05) + (stop - (narrow ? 1.5 : 1.05)) * go, walk = go > 0 && go < 1 ? 1 : 0;
+      if (walk && Math.floor(climb * count) !== Math.floor(before * count)) place.note(130, { to: 80, long: .08, gain: .045, wave: 'triangle' });
+      camera.position.set(0, 1.58 + clamp((foot - z + .2) / deep, 0, steps) * high * (z < foot + .2 ? 1 : 0) + Math.abs(Math.sin(climb * count * Math.PI)) * .025 * walk, z);
       place.look([-1.05, 1.05], [-.36, .36], 62, 46, 0, .07 * (1 - go) - .02 * go);
       u.lampAt.value.set(0, camera.position.y + .6, z - 3.4);
       twig.material.uniforms.sway.value = .03 + gust * .1;
