@@ -1933,7 +1933,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     let place = next?.press;
-    const textForTalk = next?.talk ? '화살표 아래 사람에게 말 걸기' : undefined;
+    const textForTalk = next?.talk ? '화살표가 가리키는 사람에게 말 걸기' : undefined;
     let text = next?.todo ?? textForTalk ?? task?.todo ?? next?.verb ?? '';
     if (task && !next) {
       if (this.mapId === task.map) {
@@ -12895,7 +12895,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return this.aimQuest(next, false);
     }
     const ended = quests.book?.done.find((q) => q.id === id);
-    if (ended) this.tellSoon(() => this.hud.toast('부탁을 마쳤습니다', [ended.title, gain].filter(Boolean).join(' · '), true, QUEST_TOAST_MS));
+    if (!ended) return;
+    this.tellSoon(() => this.hud.toast('부탁을 마쳤습니다', [ended.title, gain].filter(Boolean).join(' · '), true, QUEST_TOAST_MS));
+    if (this.trail?.key === id) this.endTrail();
+    this.nextQuest();
+  }
+
+  /** 부탁 하나를 마쳤다: 남은 부탁을 위쪽 한 줄에 이어서 보인다(걷지는 않는다). 알리러 갈 것이 먼저다 */
+  private nextQuest() {
+    for (const quest of [...(quests.book?.active ?? [])].sort((a, b) => +b.ready - +a.ready)) {
+      if (this.trail) return;
+      this.aimQuest(quest, false);
+    }
   }
 
   /** 부탁의 장면에서 받은 것. 알림은 대화창이 닫힌 뒤에 한다(afterQuest) */

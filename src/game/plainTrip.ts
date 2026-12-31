@@ -1,8 +1,6 @@
 import type Phaser from 'phaser';
 import { chapterOn } from '../net/chapter';
 import { heartBook, type HeartScene } from '../net/heartScene';
-import { guestTasks } from '../net/landmarkEvents';
-import { quests } from '../net/quests';
 import { BETWEEN_MAPS, type BetweenMap } from './run/betweenMaps';
 import type { MateNote } from '../net/mates';
 import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainRegion, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
@@ -17,6 +15,7 @@ import { dropVeil, type Veil } from '../play/trip/veil';
 import { showNewVersion } from '../ui/newVersion';
 import { PlainHud } from '../ui/plainHud';
 import { hillMap } from './hillMaps';
+import { huntsNow } from './landmarkGuests/route';
 import { setGates } from './mapLinks';
 import { portalsOf, type MapId } from './maps';
 import { foeSheetOf, isPlainMap, PLAIN_CAMPS, PLAIN_ENTRY, PLAIN_NOOKS, regionOf } from './plainMaps';
@@ -102,9 +101,6 @@ export interface PlainHost {
   /** 이야기 한 편을 창으로 보인다. 끝까지 봤으면 고른 말, 닫았으면 null */
   tell(scene: HeartScene): Promise<Record<string, string> | null>;
 }
-
-/** 남아 있는 사냥 부탁의 적(id나 이름) */
-const hunted = () => [...(quests.book?.active ?? []), ...guestTasks.journeys].flatMap((q) => q.goals.filter((g) => g.kind === 'hunt' && g.have < g.count).flatMap((g) => [g.id ?? '', g.label])).filter(Boolean);
 
 /** 갈림길로 하는 지역들(runTrip.ts). 그 지역을 고르면 걷는 여정 대신 go를 부른다 */
 export interface RoadGate {
@@ -266,7 +262,7 @@ export class PlainTrip {
         this.host.travel(to, this.wake(to));
       }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined, home);
       // 챕터 원정이 켜져 있으면 바로 챕터 화면이고, 깊은 원정(시험판)만 켜져 있으면 문이 먼저 뜬다
-      if (chapters) this.open = (await import('../play/chapter/window')).openChapters({ ...this.frame, tell: (scene) => this.host.tell(scene), crossroads: usual, hunted });
+      if (chapters) this.open = (await import('../play/chapter/window')).openChapters({ ...this.frame, tell: (scene) => this.host.tell(scene), crossroads: usual, hunts: huntsNow });
       else this.open = deep ? (await import('../play/trek/door')).openDoor(this.frame, usual) : usual();
     } catch {
       this.host.toast('서버에 닿지 못했습니다');
