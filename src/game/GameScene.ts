@@ -405,7 +405,7 @@ import { calledName, destination, guestName, journeyText, UNNAMED } from './land
 import { guestAct, guestTasks, guestTodos, landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
 import { BarnGap } from './barnGap';
 import { Sights } from './sights';
-import { Plays } from './plays';
+import { PLAY_HINTS, Plays } from './plays';
 import { markPressed, PressMarks, type Press } from './pressMarks';
 import { Spotlight } from './spotlight';
 import { StoryGuide } from './storyGuide';
@@ -1829,11 +1829,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.world.portals.filter(p => isLandmarkRoom(p.to) && far(p) < 8).sort((a, b) => far(a) - far(b))[0] ?? at;
   }
 
+  /** 이야기의 싸움을 하러 와서 원정의 돌문 앞에 섰다: 곁에 온 사람보다 돌문이 먼저다 */
+  private get atStoryGate() {
+    return this.storyPlace?.id === 'journey:trip' && this.campGate?.world === this.world && this.plays.atTripGate();
+  }
+
   private stepPress(step: JourneyStep, target: JourneyPlace): Press | undefined {
     if (target.map !== this.mapId) return;
     if (target.gate === 'trip') {
       const gate = this.tripGate();
-      return { id: 'journey:trip', ...gate, lift: 48, press: () => this.walkTo(gate) };
+      return { id: 'journey:trip', ...gate, lift: 48, press: () => this.atStoryGate ? this.campGate!.open() : this.walkTo(gate) };
     }
     const id = 'journey:' + step.id;
     const spot = this.eventRoom?.journeySpot(target.spot);
@@ -11195,6 +11200,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.storyJob && !this.seated) return this.storyJob.busy ? undefined : this.storyJob.button;
     const place = this.seated ? undefined : this.storyPlace;
     if (!place) return undefined;
+    if (this.atStoryGate) return PLAY_HINTS.trip;
     if (place.id.startsWith('journey:')) {
       const step = this.currentStep;
       if (!step || this.goalOf(step) !== step.place) return '찾아가기';
@@ -11241,6 +11247,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private get storyBeforeDoor() {
     // 바위 옆의 캐기는 광산 밖으로 가라는 단추에 밀리지 않는다
     if (this.storyJob) return !!this.storyJob.first;
+    if (this.atStoryGate) return true;
     if (this.mine.beside) return false;
     if (this.jobTile === `${this.mapId}:${this.me.tile.x},${this.me.tile.y}`) return true;
     // 밭에서 그 칸에 할 일이 없으면 다음 갈 곳을 보인다
