@@ -10,6 +10,9 @@ export type Place = 'book' | 'mate' | 'team' | 'tales';
 export interface Stage {
   readonly saga: Saga;
   readonly shell: TripShell;
+  /** 싸움을 멈추는 까닭들(설명, 물음, 안내, 가려진 탭). 바뀌면 shell.root에 TRIP_HALT를 보낸다 */
+  readonly halts: ReadonlySet<string>;
+  halt(why: string, on: boolean): void;
   /** 이 화면이 치워지면 끊긴다 */
   readonly signal: AbortSignal;
   /** 서버에 부탁하는 동안 누르기를 막는다. 거절되면 알리고 false */

@@ -7,7 +7,7 @@ import { josa } from '../../ui/notice';
  * 처음 안내(2026-12-30): 첫 전투, 첫 지도, 첫 고르기에서 기기마다 한 번. 볼 곳 하나만 밝히고 글 한 줄을 적는다.
  * 판은 건드리지 않는다: 누르는 것은 모두 사람이 하고, 여기서는 밝힌 곳 밖의 누르기를 막을 뿐이다. 할 수 없는 걸음은 건너뛴다.
  */
-const KEYS = { fight: 'trip-guide-fight', brk: 'trip-guide-brk', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
+const KEYS = { fight: 'trip-guide-fight', brk: 'trip-guide-brk', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', flow: 'chapter-guide-fight', flowBrk: 'chapter-guide-brk', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
 export type GuideId = keyof typeof KEYS;
 /** 이 기기에서 이미 보았는지. 저장소가 막힌 기기에서는 매번 나오지 않게 본 것으로 친다 */
 export function guided(id: GuideId) {
@@ -270,10 +270,17 @@ export async function palGuide(root: ShadowRoot, button: Element, stop: AbortSig
   else lamp.close();
 }
 /** 주황 눈금이 처음 보일 때 */
-export async function breakGuide(root: ShadowRoot, row: Element, stop: AbortSignal) {
-  if (guided('brk')) return;
-  const lamp = new Lamp(root, 'brk', stop);
+export async function breakGuide(root: ShadowRoot, row: Element, stop: AbortSignal, id: 'brk' | 'flowBrk' = 'brk') {
+  if (guided(id)) return;
+  const lamp = new Lamp(root, id, stop);
   if (await lamp.show({ at: () => [row], text: '이 눈금을 모두 없애면 휘청하고, 큰 공격이 멈춥니다.' })) lamp.done();
+  else lamp.close();
+}
+/** 스스로 흘러가는 싸움의 첫 안내(챕터 원정, 2027-01-01): 적의 예고와 스킬 칸, 둘뿐이다 */
+export async function flowGuide(root: ShadowRoot, plan: Element | null, cells: readonly Element[], stop: AbortSignal) {
+  const lamp = new Lamp(root, 'flow', stop);
+  if (plan) await lamp.show({ at: () => [plan], text: '이번 차례에 받을 공격입니다.' });
+  if (await lamp.show({ at: () => cells, text: '스킬을 누르면 바로 씁니다. 누르지 않으면 스스로 싸웁니다.' })) lamp.done();
   else lamp.close();
 }
 /** 전투 화면이 안내에 보여 주는 것(fight.ts) */

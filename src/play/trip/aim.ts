@@ -48,3 +48,12 @@ export function aimHurt(R: TripRun): string {
   const worth = (h: TripState['party'][number]) => h.hp / h.max - (h.bound || h.poison ? 1e-6 : 0);
   return tripUp(R.s).reduce((a, b) => (worth(b) < worth(a) ? b : a)).id;
 }
+
+/** 스스로 흘러가는 싸움에서 누른 스킬을 받을 사람. 방패는 이번에 가장 크게 다칠 사람(coming), 나머지는 aimAlly와 같다 */
+export function aimHelp(R: TripRun, id: string, coming: (who: string) => number): string {
+  const k = R.skill(id);
+  const best = aimAlly(R, id);
+  if (!k.shield || k.heal || k.again || R.s.fight!.bolt) return best;
+  const worst = tripUp(R.s).reduce((a, b) => (coming(b.id) > coming(a.id) ? b : a));
+  return coming(worst.id) > 0 ? worst.id : best;
+}

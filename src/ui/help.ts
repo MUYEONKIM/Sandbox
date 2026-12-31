@@ -35,6 +35,13 @@ export function onOtherHelp(close: () => void) {
   others.push(close);
 }
 
+/** 설명 판이 열리고 닫힐 때 알린다(챕터 원정의 싸움이 그동안 멈춘다). 돌려준 것을 부르면 그만 듣는다 */
+const watchers = new Set<(open: boolean) => void>();
+export function watchHelp(told: (open: boolean) => void) {
+  watchers.add(told);
+  return () => void watchers.delete(told);
+}
+
 function hudRoot() {
   return document.getElementById('hud') ?? document.body;
 }
@@ -81,6 +88,7 @@ function ensurePanel() {
 export function closeHelp(quiet = false) {
   if (!panel || panel.hidden) return;
   panel.hidden = true;
+  for (const told of watchers) told(false);
   shownBy = null;
   shownId = null;
   anchorEl = null;
@@ -139,6 +147,7 @@ function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement, more?:
   }
   const wasHidden = p.hidden;
   p.hidden = false;
+  for (const told of watchers) told(true);
   p.scrollTop = 0;
   place(p, button, anchor);
   shownBy = button;
