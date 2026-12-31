@@ -6,6 +6,8 @@ export interface Hand {
   do: 'pull' | 'rub' | 'order' | 'turn' | 'place' | 'hold' | 'pour' | 'page' | 'device';
   spot: string;
   button: string;
+  /** 화면 위에 보이는 할 일 한 줄. 없으면 button */
+  how?: string;
   art?: string;
   at?: Point[];
   text?: string[];
@@ -51,7 +53,8 @@ export interface Visit {
   look?: { at: number; text: string };
   seen: number[];
   allowed: number[];
-  events: [string, string, string?][];
+  /** 이름이나 갈래, 글, 도감 이름, 장치의 할 일 한 줄 */
+  events: [string, string, (string | null)?, string?][];
   day: string;
   visitor: string;
   name: string;
@@ -92,7 +95,19 @@ export async function landmarkSigns(): Promise<Signs | null> {
   return error ? null : data;
 }
 
-export const guestTasks = Object.assign(new EventTarget(), { lines: [] as string[] });
+/** 하던 이야기의 줄. 퀘스트 목록에서 누르면 'aim'(detail은 그 줄)을 알리고 GameScene이 자리를 비춘다 */
+export const guestTasks = Object.assign(new EventTarget(), {
+  lines: [] as string[],
+  /** 그 랜드마크 안에 있는 동안: 위쪽 한 줄과 같은 말로 보일 이야기 줄 */
+  now: undefined as { line: string; text: string } | undefined,
+  tell(now: { line: string; text: string } | undefined) {
+    guestTasks.now = now;
+    guestTasks.dispatchEvent(new Event('change'));
+  },
+  aim(line: string) {
+    guestTasks.dispatchEvent(new CustomEvent('aim', { detail: line }));
+  },
+});
 let revision = 0;
 
 export async function guestAct(act: Act, finish: boolean, choices: Record<string, string>) {

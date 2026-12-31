@@ -126,6 +126,12 @@ export class EventRoom {
     this.map = map;
     this.sky.src = import.meta.env.BASE_URL + 'landmark-events/' + this.site + '.webp';
     this.icon.src = import.meta.env.BASE_URL + 'landmark-events/icons.webp';
+    // 장치의 그림: 여는 순간 빈 채로 보이지 않게 미리 받아 둔다
+    if (Object.values(script[map]).some(rule => rule[0] === 4)) {
+      const lock = new Image();
+      lock.fetchPriority = 'low';
+      lock.src = import.meta.env.BASE_URL + 'landmark-events/' + this.site + '-lock.webp';
+    }
     void Promise.all([this.sky.decode(),this.icon.decode()]).then(() => {
       if (!this.stopped && this.visit) this.relayout();
     }).catch(() => {});
@@ -331,7 +337,7 @@ export class EventRoom {
       this.relayout();
       void landmarkBook.load();
       this.modal = finale(act, this.site, on => this.host.scene.cameras.main.setVisible(!on), () => void this.conclude(act, ''));
-    });
+    }, { how: act.hand.how ?? v.events[4][3] ?? act.hand.button, verb: act.hand.button });
   }
 
   /** 만남이 끝났다: 서버에서 다시 받아 그 자리에 있는 사람으로 둔다 */
@@ -920,7 +926,7 @@ export class EventRoom {
         this.pendingSay = undefined;
       };
       const stage = () => {
-        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed);
+        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed,{ how: v.events[4][3] ?? a.verb, verb: a.verb });
       };
       const place = VIEW3D_ON && event === 0 ? places[this.site] : undefined;
       if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage });
@@ -928,7 +934,7 @@ export class EventRoom {
       return;
     }
     if (event === 7 || event === 8 || event === 9) {
-      this.modal = event === 9 ? inRoomTalk(v,this.host.names()) : readTrace(this.site,v.events[event][1],event===8);
+      this.modal = event === 9 ? inRoomTalk(v,this.host.names()) : readTrace(v.events[event][0].replace(/^✎ /,''),v.events[event][1]);
       finish();
       return;
     }

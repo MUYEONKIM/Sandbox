@@ -5,6 +5,7 @@ import { sound } from '../../sound/engine';
 import { Modal } from '../../ui/modal';
 import { element } from '../../ui/dom';
 import { closeOnBack } from '../../view3d/look';
+import { Coach, HandShow, type Show } from '../landmarkEvents/coach';
 import { sceneArt } from '../sceneArt';
 
 const url = (name: string) => assetUrl('sprites/guest-acts/' + name + '.webp');
@@ -18,6 +19,17 @@ const defaults: Partial<Record<Hand['do'], Point[]>> = {
   pour: [[.39,.43],[.55,.55]],
   place: [[.4,.66],[.59,.42]],
 };
+
+/** 만지지 않은 채 이만큼 지나면 손이 다시 시범을 보인다(ms) */
+const REST_MS = 3000;
+/** 단추를 눌러 스스로 해낼 때 걸리는 시간(ms) */
+const AUTO_MS = 1900;
+/** 끝난 그림 위에 글이 뜨는 자리(그림 1280×800 안의 가운데와 너비, 글자 크기와 색, 기운 각도). 없으면 그림 한가운데의 밝은 종이 */
+const PAGES: Record<string, { x: number; y: number; w: number; size: number; ink: string; turn: number }> = {
+  'visitor_06-2': { x: 768, y: 322, w: 235, size: 27, ink: '#eaf7ff', turn: .07 },
+};
+/** 위의 한 줄과 아래의 단추가 덮는 높이(px). 낮은 화면은 둘 다 작다(coach.css) */
+const covers = (tall: number) => (tall <= 480 ? { top: 56, bottom: 58 } : { top: 74, bottom: 82 });
 
 function images(site: string, hand: Hand) {
   const { art } = hand;
@@ -67,12 +79,18 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   let unhook: (() => void) | undefined = closeOnBack(() => modal.close());
   const kind = hand.do;
   const at = hand.at?.length ? hand.at : defaults[kind] ?? [center];
+  const count = kind === 'order' ? at.length : kind === 'place' ? at.length / 2 : 0;
+  const coach = new Coach(box, hand.how ?? hand.button, hand.button, count > 1 ? count : 0, () => help());
+  const demo = new HandShow(box);
+  /** 마지막으로 손을 댄 때와, 단추로 스스로 하기 시작한 때 */
+  let touchedAt = -REST_MS, autoAt = 0;
   const rub = kind === 'rub', order = kind === 'order', place = kind === 'place';
   let step = 0, progress = 0, lastSound = 0, pointer = -1, angle = 0, clock = 0, solved = false;
   let last: Point = center, moving: Point | undefined;
   let changed = true;
   let letter: HTMLCanvasElement | undefined;
   let written: string | undefined;
+  const page = PAGES[hand.art ?? ''] ?? { x: 640, y: 400, w: 345, size: 33, ink: '#492510', turn: 0 };
   if (hand.text?.length) {
     const lines = hand.text;
     void back.decode().then(() => {
@@ -83,14 +101,21 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       const pen = letter.getContext('2d')!;
       pen.drawImage(back,0,0);
       pen.scale(letter.width/1280,letter.height/800);
-      pen.fillStyle = '#492510';
-      const size = Math.min(32, Math.floor(355 / Math.max(...lines.map(l => l.length))));
+      const { x: cx, y: cy, w, size, ink, turn } = page;
+      pen.fillStyle = ink;
       pen.font = size + 'px ' + getComputedStyle(box).fontFamily;
       pen.textAlign = 'center';
-      lines.forEach((line,i) => {
-        const column = 640 + ((lines.length - 1)/2 - i) * size * 1.9;
-        [...line].forEach((char,j) => pen.fillText(char,column,255 + j * size));
-      });
+      pen.textBaseline = 'middle';
+      // 가로로 쓰고, 자리보다 길면 낱말에서 줄을 바꾼다. 좁은 휴대폰에서도 한눈에 든다
+      const rows = lines.flatMap(line => line.split(' ').reduce<string[]>((made, word) => {
+        const joined = made.length ? made[made.length-1] + ' ' + word : word;
+        if (made.length && pen.measureText(joined).width <= w) made[made.length-1] = joined;
+        else made.push(word);
+        return made;
+      }, []));
+      pen.translate(cx, cy);
+      pen.rotate(turn);
+      rows.forEach((row,i) => pen.fillText(row, 0, (i - (rows.length-1)/2) * size * 1.45));
       letter.toBlob(blob => {
         if (blob && modal.isOpen) written = URL.createObjectURL(blob);
       });
@@ -110,7 +135,13 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   let wide = 0, tall = 0;
   const layout = () => {
     const w = wide = box.clientWidth, h = tall = box.clientHeight;
-    const scale = Math.max(w / 1280, h / 800);
+    const cover = covers(h);
+    // 잡을 자리가 한 줄이나 단추에 덮이면 그림을 조금 키워 옮길 틈을 만든다.
+    const heights = (order ? [target()] : [target(), end()]).map(([, v]) => v);
+    const low = Math.max(...heights), high = Math.min(...heights);
+    const least = Math.max((cover.bottom + 14) / (1 - low), (cover.top + 14) / high) / 800;
+    const cut = Math.max(w / 1280, h / 800);
+    const scale = Math.max(cut, Math.min(least, cut * 1.45));
     width = 1280 * scale;
     height = 800 * scale;
     let [u,v] = handlePoint();
@@ -120,7 +151,10 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     }
     changed = true;
     x = Math.round(Math.max(w-width, Math.min(0, w/2 - width*u)));
-    y = Math.round(Math.max(h-height, Math.min(0, h/2 - height*v)));
+    const middle = (cover.top + h - cover.bottom) / 2;
+    const from = h - cover.bottom - 14 - height * low, to = cover.top + 14 - height * high;
+    y = Math.max(Math.min(from, to), Math.min(Math.max(from, to), middle - height*v));
+    y = Math.round(Math.max(h-height, Math.min(0, y)));
     // 뒤 그림도 앞 그림만큼 또렷하게: 화면의 점 하나하나에 그린다(두 배까지).
     const dense = Math.min(2, Math.max(1, devicePixelRatio || 1));
     const cw = Math.round(w * dense), ch = Math.round(h * dense);
@@ -206,6 +240,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   const update = (value: number) => {
     if (solved) return;
     changed = true;
+    coach.progress(count ? Math.min(1, step / at.length) : clamp(value));
     if (value > progress && (order || performance.now()-lastSound > 185)) {
       sound.play(order ? (['sk_cup','level_tick','pickup','switch_on'] as const)[(step-1)%4] : 'paper');
       lastSound = performance.now();
@@ -217,13 +252,23 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     const picture = written ?? back.src;
     view.style.backgroundImage = 'url(' + picture + ')';
     gleam.hidden = goal.hidden = true;
+    demo.hide();
+    coach.done();
+    // 달라진 그림을 한 번 크게 보인다
+    view.classList.add('act-changed');
+    if (hand.text?.length) {
+      // 글이 화면 가운데에 오게 그림을 옮긴다(좁은 화면에서는 손이 있던 자리에서 글이 보이지 않는다)
+      x = Math.round(Math.max(wide-width, Math.min(0, wide/2 - width*page.x/1280)));
+      y = Math.round(Math.max(tall-height, Math.min(0, tall/2 - height*page.y/800)));
+      view.style.backgroundPosition = x+'px '+y+'px';
+    }
     canvas.hidden = close.hidden = true;
     window.setTimeout(() => {
       if (!modal.isOpen) return;
       unhook?.();
       unhook = undefined;
       void after(picture).finally(() => modal.close());
-    }, hand.text?.length ? 2500 : 720);
+    }, hand.text?.length ? 3200 : 1250);
   };
   const point = (e: PointerEvent): Point => {
     const r = canvas.getBoundingClientRect();
@@ -231,13 +276,63 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   };
   const distance = (a: Point,b: Point) => Math.hypot((a[0]-b[0])*width,(a[1]-b[1])*height);
   const radius = () => Math.max(41,height*.085);
+  const reach = () => height * (rub ? .17 : .13);
+  /** 지금 할 손짓 하나를 시범으로 보인다 */
+  const show = () => {
+    const spot = ([u,v]: Point) => [x+u*width, y+v*height] as const;
+    const kinds: Record<Hand['do'], Show['kind']> = { rub: 'rub', turn: 'turn', order: 'tap', hold: 'hold', pull: 'drag', page: 'drag', pour: 'drag', place: 'drag', device: 'tap' };
+    demo.play({ kind: kinds[kind], at: spot(handlePoint()), to: kinds[kind] === 'drag' ? spot(end()) : undefined, r: reach() });
+  };
+  /** 큰 단추: 손을 대지 않아도 스스로 해낸다. 다시 눌러도 한 번이다 */
+  const help = () => {
+    if (solved || autoAt) return;
+    release();
+    demo.hide();
+    autoAt = performance.now();
+  };
+  const cells: number[] = [];
+  if (rub) {
+    // 가운데에서 바깥으로 훑는 차례
+    const [u,v] = at[0];
+    for (let k = 0; k < 640; k++) if (Math.hypot(((k%32+.5)/32-u)*1.6, (Math.floor(k/32)+.5)/20-v) <= .29) cells.push(k);
+    cells.sort((p,q) => Math.floor(p/32)-Math.floor(q/32) || (Math.floor(p/32)%2 ? q-p : p-q));
+    cells.splice(0, Math.max(0, Math.floor(cells.length/2) - 20));
+  }
+  const autoStep = (now: number, gap: number) => {
+    const t = now - autoAt;
+    if (rub) {
+      while (!solved && trails.size < 30 * Math.min(1, t/AUTO_MS) && cells.length) {
+        trails.add(cells.shift()!);
+        update(trails.size/30);
+      }
+    } else if (order) {
+      if (t < (AUTO_MS/at.length)*(step+1)*.92) return;
+      step++;
+      update(step/at.length);
+      if (!solved) layout();
+    } else if (place) {
+      const each = AUTO_MS/(at.length/2);
+      const part = clamp((t - each*(step/2)) / (each*.86));
+      const [u,v] = target(), [a,b] = end();
+      changed = true;
+      moving = [u+(a-u)*part, v+(b-v)*part];
+      if (part < 1) return;
+      moving = undefined;
+      step += 2;
+      update(step/at.length);
+      if (!solved) layout();
+    } else update(progress + gap/AUTO_MS);
+  };
   const release = () => {
+    touchedAt = performance.now();
     pointer = -1;
     moving = undefined;
     if (!solved) layout();
   };
   canvas.onpointerdown = e => {
-    if (solved || pointer >= 0) return;
+    if (solved || autoAt || pointer >= 0) return;
+    touchedAt = performance.now();
+    demo.hide();
     last = point(e);
     const [u,v] = target();
     if (distance(last,handlePoint()) > radius() * (rub || kind === 'turn' ? 2.8 : 1.4)) return;
@@ -293,12 +388,17 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   view.style.backgroundImage = 'url(' + front.src + ')';
   layout();
   draw();
+  show();
   const timer = window.setInterval(() => {
     if (solved) return;
     const now = performance.now();
-    if (pointer >= 0 && kind === 'hold') update(progress+(now-clock)/4800);
+    if (autoAt) autoStep(now, now - clock);
+    else if (pointer >= 0 && kind === 'hold') update(progress+(now-clock)/4800);
     clock = now;
     draw();
+    coach.tick(now);
+    if (solved || autoAt || pointer >= 0) return;
+    if (now - touchedAt >= REST_MS) show();
   }, 50);
   window.addEventListener('resize',layout);
   modal.whenClosed(() => {

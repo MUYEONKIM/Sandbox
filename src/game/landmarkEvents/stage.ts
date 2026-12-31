@@ -1,5 +1,7 @@
 import { closeOnBack } from '../../view3d/look';
-import { activity, mechanism } from './activities';
+import { HAND_TIP, handArt } from '../../art/guideArt';
+import { activity, mechanism, type Move } from './activities';
+import { Coach } from './coach';
 import { fishIcon } from '../../art/fishArt';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
@@ -13,16 +15,17 @@ type Link = [Point, Point];
 const root = () => document.getElementById('hud')!;
 const asset = (id: string) => import.meta.env.BASE_URL + 'landmark-events/' + id + '.webp';
 
-export function readTrace(site: string, text: string, right: boolean) {
+export function readTrace(title: string, text: string) {
   const modal = new Modal(root(), 'lm-paper', '', 'paper');
-  const book = ['sky','castle','tree','cape','pagoda','train','wind','tea','maple'].includes(site);
-  modal.box.style.backgroundImage = 'url(' + asset((book?'sky':'wreck') + '-paper') + ')';
-  if (book) modal.box.classList.add(right ? 'lm-right' : 'lm-left');
-  const body = element('lm-writing',modal.box);
-  body.textContent = text.replaceAll(' / ', '\n');
-  const close = element('lm-close',modal.box,'button');
+  const sheet = element('lm-sheet', modal.box);
+  sheet.style.borderImageSource = 'url(' + asset('wreck-paper') + ')';
+  if (title) element('lm-heading', sheet).textContent = title;
+  const body = element('lm-writing', sheet);
+  // 괄호로 묶은 줄은 보이는 모습의 설명이고, 나머지는 적힌 글이다
+  for (const line of text.split(' / ')) element(/^\(.*\)$/.test(line) ? 'lm-aside' : 'lm-written', body).textContent = line;
+  const close = element('lm-close', modal.box, 'button');
   close.textContent = '×';
-  close.setAttribute('aria-label','닫기');
+  close.setAttribute('aria-label', '닫기');
   close.onclick = () => modal.close();
   return modal;
 }
@@ -79,8 +82,32 @@ export function constellation(key: string): Link[] {
   return [];
 }
 
-/** 전경과 놀이만 전체 화면. 장치는 방 위에서 물건 크기로 연다. */
-export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void) {
+/** 장치에서 손을 뗀 채 이만큼 지나면 손이 시범을 보이고(ms), 이만큼 지나면 스스로 하는 단추가 나온다(초) */
+const HAND_REST = 3000;
+const HELP_AFTER = 20;
+
+/** 다음 손짓을 되풀이해 보이는 손 */
+function drawHand(ctx: CanvasRenderingContext2D, { kind, at, to = at, ok }: Move, t: number) {
+  const size = 42, art = handArt();
+  let [x,y] = at, up = 0, alpha = 1;
+  if (kind === 'drag') {
+    const u = (t % 1.7) / 1.7, k = Math.max(0, Math.min(1, (u-.2)/.55));
+    x += (to[0]-x)*k;
+    y += (to[1]-y)*k;
+    alpha = u < .12 ? u/.12 : u > .88 ? (1-u)/.12 : 1;
+  } else if (kind === 'rub') {
+    x += Math.sin(t*4.2)*82;
+    y += Math.sin(t*2.1)*14;
+  } else if (kind === 'hold') up = t % 1.9 < .3 ? 9 : 0;
+  else up = ok === undefined ? 5 + 5*Math.sin(t*6) : ok ? 0 : 13;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(art, x - size*HAND_TIP[0] + up*.6, y - size*HAND_TIP[1] + up, size, size);
+  ctx.restore();
+}
+
+/** 전경과 놀이만 전체 화면. 장치는 방 위에서 물건 크기로 연다. line4는 장치의 할 일 한 줄과 큰 단추의 말이다 */
+export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void, line4 = { how: '', verb: '' }) {
   const sky = site === 'sky', puzzle = event === 4;
   const modal = new Modal(root(), puzzle ? 'lm-stage lm-lock' : 'lm-stage', '', 'paper');
   const box = modal.box;
@@ -131,73 +158,51 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     ctx.strokeStyle = color;
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
   };
-  if (event !== 0 && site !== 'sky' && site !== 'wreck') {
-    const solve = () => {
+  const board = { ctx, canvas, point, icon, line };
+  if (puzzle) {
+    const layer = box.parentElement!;
+    layer.classList.add('lm-bench');
+    let auto = 0, touchedAt = -HAND_REST, glow: CanvasGradient | undefined;
+    const device = mechanism(site, { ...board, finish: () => {
       complete();
-      if (puzzle) {
-        sound.play('box_open');
-        box.classList.add('lm-solved');
-        window.setTimeout(() => { if (modal.isOpen) modal.close(); },1000);
-      }
-    };
-    paint = (puzzle ? mechanism : activity)(site,{ctx,canvas,point,icon,line,finish:solve});
-  } else if (puzzle) {
-    let steps = visit.seen.includes(4) ? 3 : 0;
-    const solved = () => {
+      coach.progress(1);
+      coach.done();
+      canvas.style.pointerEvents = 'none';
       sound.play('box_open');
-      complete();
-      canvas.onpointerdown = null;
       box.classList.add('lm-solved');
       window.setTimeout(() => { if (modal.isOpen) modal.close(); }, 1000);
-    };
-    if (sky) {
-      const polar = (angle: number, r: number): Point => [r*Math.cos(angle),r*Math.sin(angle)];
-      const radii = [49,78,106];
-      const target = [1.1,3.8,5.5];
-      const angles = target.map((a,i) => a - (i%2 ? -1 : 1) * Math.PI/3);
-      paint = t => {
-        radii.forEach((r,i) => {
-          const a = target[i];
-          if (i >= steps) icon(2,polar(a,r),34);
-          icon(1,polar(i < steps ? a : angles[i],r),i === steps ? 34+3*Math.sin(4*t) : 31);
-          if (i < steps) icon(0,polar(a,r),24);
-        });
-      };
-      canvas.onpointerdown = e => {
-        const [x,y] = point(e);
-        if (Math.abs(Math.hypot(x,y)-radii[steps])>20 || steps===3) return;
-        sound.play('switch_on');
-        if (++steps === 3) solved();
-      };
-    } else {
-      let wave = 0;
-      paint = t => {
-        wave = Math.sin(t*2.4);
-        for (let i=0;i<3;i++) {
-          const x = i*77-77;
-          icon(i<steps?4:3,[x,i<steps?-24:0],i===steps?62+Math.sin(4*t)*4:55);
+    } });
+    if (import.meta.env.DEV) Object.assign(window, { __device: device });
+    const coach = new Coach(layer, line4.how, line4.verb, 3, () => { auto = performance.now(); canvas.style.pointerEvents = 'none'; });
+    coach.button.hidden = true;
+    for (const type of ['pointerdown','pointermove','pointerup'] as const) canvas.addEventListener(type, e => { if (type !== 'pointermove' || e.buttons) touchedAt = performance.now(); });
+    paint = t => {
+      const now = performance.now(), move = device.next();
+      if (move) {
+        // 다음에 만질 것이 빛난다
+        const [x,y] = move.to ?? move.at;
+        if (!glow) {
+          glow = ctx.createRadialGradient(0,0,8,0,0,46);
+          glow.addColorStop(0,'#fff3b0c0');
+          glow.addColorStop(.6,'#ffd45c78');
+          glow.addColorStop(1,'#ffcc4400');
         }
         ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(-118,-112,236,219,9);
-        ctx.clip();
-        ctx.beginPath();
-        for (let x=-160;x<=160;x+=2) {
-          const y = wave*67 + Math.sin(x/14+t*3)*6 + Math.cos(x/8+t*2)*3;
-          ctx.lineTo(x,y);
-        }
-        ctx.strokeStyle='#c7ffffae'; ctx.stroke();
-        ctx.lineTo(160,160);ctx.lineTo(-160,160);ctx.closePath();
-        ctx.fillStyle='#074968bc';ctx.fill();ctx.restore();
-      };
-      canvas.onpointerdown = e => {
-        const [x,y] = point(e);
-        if (steps === 3 || Math.hypot(x - steps*77 + 77,y)>34) return;
-        if (wave<.22) return sound.play('fish_cast');
-        sound.play('switch_on');
-        if (++steps===3) solved();
-      };
-    }
+        ctx.translate(x,y);
+        ctx.globalAlpha = move.ok === false ? .25 : .65 + .35*Math.sin(t*5);
+        ctx.fillStyle = glow;
+        ctx.fillRect(-46,-46,92,92);
+        ctx.restore();
+      }
+      device.paint(t);
+      coach.progress(device.steps() / 3);
+      coach.tick(now);
+      if (coach.button.hidden && !done && (device.misses() >= 2 || t >= HELP_AFTER)) coach.button.hidden = false;
+      if (auto && now - auto > 430) { auto = now; device.help(); }
+      if (move && (auto || now - touchedAt > HAND_REST)) drawHand(ctx, move, t);
+    };
+  } else if (event !== 0 && site !== 'sky' && site !== 'wreck') {
+    paint = activity(site, { ...board, finish: complete });
   } else if (event === 11 && sky) {
     const stars: Point[] = Array.from({length: 22}, (_, i) => [Math.sin(i*17)*56, (i*67%211)-105] as Point)
       .filter((_,i)=>![1,13,18].includes(i));
