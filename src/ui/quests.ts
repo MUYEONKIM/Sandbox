@@ -126,7 +126,7 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
         guestTasks.aim(line);
       });
       const step = guestTasks.journeys.find(s => s.line === line);
-      element('q-name', b).textContent = step ? journeyText(step) : guestTasks.now?.line === line ? guestTasks.now.text : line;
+      element('q-name', b).textContent = step ? journeyText(step, true) : guestTasks.now?.line === line ? guestTasks.now.text : line;
       where(b, line);
     }
   }

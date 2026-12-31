@@ -166,18 +166,31 @@ export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnT
     const w = wide = box.clientWidth, h = tall = box.clientHeight;
     const cover = covers(h);
     // 잡을 자리가 한 줄이나 단추에 덮이면 그림을 조금 키워 옮길 틈을 만든다.
-    const heights = (order ? [target()] : [target(), end()]).map(([, v]) => v);
-    const low = Math.max(...heights), high = Math.min(...heights);
-    const least = Math.max((cover.bottom + 14) / (1 - low), (cover.top + 14) / high) / 800;
     const cut = Math.max(w / 1280, h / 800);
-    const scale = Math.max(cut, Math.min(least, cut * 1.45));
+    const frame = (points: Point[]) => {
+      const heights = points.map(([, v]) => v);
+      const low = Math.max(...heights), high = Math.min(...heights);
+      const least = Math.max((cover.bottom + 14) / (1 - low), (cover.top + 14) / high) / 800;
+      return { low, high, scale: Math.max(cut, Math.min(least, cut * 1.45)) };
+    };
+    let { low, high, scale } = frame(order ? at : [target(), end()]);
+    let [u,v] = handlePoint();
+    if (order) {
+      const xs = at.map(([a]) => a);
+      const left = Math.min(...xs), right = Math.max(...xs);
+      if ((right-left)*1280*scale <= w-80 && (low-high)*800*scale <= h-cover.top-cover.bottom-28) {
+        u = (left+right)/2;
+        v = (low+high)/2;
+      } else {
+        ({ low, high, scale } = frame([target()]));
+      }
+    }
     width = 1280 * scale;
     height = 800 * scale;
-    let [u,v] = handlePoint();
     if (place || (painting && kind === 'pull')) {
       u = (u+end()[0])/2;
       v = (v+end()[1])/2;
-    } else if (at.length === 2 && Math.abs(at[1][0]-at[0][0])*width < w-80) {
+    } else if (!order && at.length === 2 && Math.abs(at[1][0]-at[0][0])*width < w-80) {
       // 끌기 시작하는 자리와 끝나는 자리를 함께 보인다
       u = (at[0][0]+at[1][0])/2;
     }

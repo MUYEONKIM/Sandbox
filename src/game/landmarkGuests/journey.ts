@@ -1,4 +1,5 @@
 import './finale.css';
+import { guestName } from './route';
 import { journeyActs, journeyFight, journeyReplay, journeyStep, type JourneyStep } from '../../net/guestJourney';
 import { heartBook, type HeartLine, type HeartScene } from '../../net/heartScene';
 import { loadNpcContent } from '../../net/npcContent';
@@ -29,7 +30,7 @@ async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: 
   if (!host.alive()) return null;
   if (!script.length) return {};
   const npc = person.speaker ?? person.id;
-  const name = npc !== person.id && (await loadNpcContent([npc]))?.get(npc);
+  const name = npc === person.id ? guestName(person) : (await loadNpcContent([npc]))?.get(npc);
   if (!host.alive()) return null;
   const cast: Record<string, string> = { [npc]: name || '???' };
   for (const line of script) if (line.누가) cast[line.누가] = line.누가;
@@ -39,7 +40,7 @@ async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: 
       cast, again: false, ending: false, join: person.join,
     }, {
       still: backdrop ? undefined : host.still, backdrop, me: host.me, slot: heartBook.slotNow(),
-      portraitOf: id => backdrop ? undefined : storyPortrait(id === name ? npc : id === npc ? id : person.id), fond: () => true,
+      portraitOf: id => backdrop || ('alone' in person && person.alone) ? undefined : storyPortrait(id === name ? npc : id === npc ? id : person.id), fond: () => true,
       cover: host.cover, closed: result => { unhook(); resolve(result); },
     });
     const unhook = closeOnBack(() => modal.close());

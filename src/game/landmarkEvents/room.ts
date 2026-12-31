@@ -124,7 +124,7 @@ export class EventRoom {
   async showJourney() {
     const step = this.host.journey();
     const spot = step && this.journeySpot(step.place.stand ?? step.place.spot);
-    if (!step || !spot) {
+    if (!step || !spot || ('alone' in step && step.alone)) {
       this.walker?.leave();
       this.walker = undefined;
       return;

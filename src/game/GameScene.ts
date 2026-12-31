@@ -401,7 +401,7 @@ import type { GuestSigns } from './landmarkGuests/signs';
 import { mineState } from '../net/mine';
 import { loadFarm, loadEconomy } from '../net/auth';
 import type { JourneyPlace, JourneyStep } from '../net/guestJourney';
-import { destination, journeyText } from './landmarkGuests/route';
+import { destination, guestName, journeyText } from './landmarkGuests/route';
 import { guestAct, guestTasks, guestTodos, landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
 import { BarnGap } from './barnGap';
 import { Sights } from './sights';
@@ -1569,16 +1569,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const picks = await new Promise<Record<string, string> | null>(resolve => {
           const modal = openHeartReplay(root, {
             npc: guest.id, seq: 0, title: '', slot: 'any', backdrop: null, script: after ? guest.after : guest.before,
-            flags: {}, memory: {}, cast: { [guest.id]: '???' }, again: false, ending: false, join: guest.join,
+            flags: {}, memory: {}, cast: { [guest.id]: guestName(guest) }, again: false, ending: false, join: guest.join,
           }, {
             still: background ? undefined : () => this.talkStill(), backdrop: background || undefined,
-            me: this.session.profile.nickname, slot: heartBook.slotNow(), portraitOf: storyPortrait, fond: () => true,
+            me: this.session.profile.nickname, slot: heartBook.slotNow(),
+            portraitOf: id => background && 'guestName' in guest.hand ? undefined : storyPortrait(id), fond: () => true,
             cover: on => this.cameras.main.setVisible(!on),
             closed: result => { unhook(); resolve(result); },
           });
           const unhook = closeOnBack(() => modal.close());
           // 확대한 그림이 뒤에 남아 있다: 지문에서는 그림만, 말하는 줄에서는 그림을 물리고 사람을 세운다(heartScene.css)
-          if (background) modal.box.classList.add('act-after');
+          if (background && !('guestName' in guest.hand)) modal.box.classList.add('act-after');
           const figure = modal.box.querySelector<HTMLElement>('.vn-char');
           if (figure) figure.style.opacity = String(guest.clear / 100);
         });
@@ -1676,7 +1677,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private showEscort() {
     const s = this.escort;
     if (!s) return;
-    this.mates.sync('journey', this.me, { kind: 'npc', id: s.id, name: '???' });
+    this.mates.sync('journey', this.me, { kind: 'npc', id: s.id, name: guestName(s) });
   }
 
   private escortLine() {
