@@ -1896,7 +1896,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     let place = next?.press;
-    let text = next?.talk ? '화살표 아래 사람에게 말 걸기' : next?.todo ?? task?.todo ?? next?.verb ?? '';
+    const textForTalk = next?.talk ? '화살표 아래 사람에게 말 걸기' : undefined;
+    let text = next?.todo ?? textForTalk ?? task?.todo ?? next?.verb ?? '';
     if (task && !next) {
       if (this.mapId === task.map) {
         text = task.line;

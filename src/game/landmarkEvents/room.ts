@@ -15,6 +15,7 @@ import { bitmapFlipWorks } from '../adventureBackdrop';
 import { WALL_H } from '../../art/interior';
 import { CITY_ROOMS, ROOM_AT, roomProps } from '../cityRooms';
 import { alphaMask, opaqueAt } from '../alphaMask';
+import { guestName } from '../landmarkGuests/route';
 import type { GuestRoom } from '../landmarkGuests/room';
 import { markPressed, type Press } from '../pressMarks';
 import { Spotlight } from '../spotlight';
@@ -201,7 +202,10 @@ export class EventRoom {
         foot: prop.stand, press: () => void this.tap(prop,NaN,NaN) } };
     }
     const who = this.guests?.press();
-    return who && { talk: true, verb: '말 걸기', press: { ...who, id: `${this.map}:guest`, press: () => void this.tap(who,NaN,NaN) } };
+    const guest = this.visit?.guest;
+    const name = guest?.state === 'act' ? guestName(guest) : undefined;
+    const todo = name && name !== '???' ? name + '에게 말 걸기' : undefined;
+    return who && { talk: true, todo, verb: '말 걸기', press: { ...who, id: `${this.map}:guest`, press: () => void this.tap(who,NaN,NaN) } };
   }
 
   /** 지금 자리의 귀띔을 이미 보았다. 그 자리를 떠나거나 귀띔이 바뀌면 다시 살펴볼 수 있다 */
