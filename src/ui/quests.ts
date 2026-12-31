@@ -2,6 +2,10 @@ import './quests.css';
 import { guestTasks, guestTodos } from '../net/landmarkEvents';
 import { storyPortrait } from '../game/npcPortrait';
 import { giftIcon } from '../game/npcGift';
+import { questPlace } from '../game/questPlaces';
+import { going } from '../game/questTrail';
+import { cookBook } from '../net/cooking';
+import { goodsKnown } from '../net/goods';
 import { fishIcon } from '../art/fishArt';
 import type { Economy } from '../game/economy';
 import { MAPS, isMapId } from '../game/maps';
@@ -76,9 +80,29 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
       }
     }
   }
+  /** 좁은 화면에서는 줄을 누르면 목록을 접는다: 가는 길의 한 줄과 화살표가 목록에 가리지 않게 */
+  const narrow = matchMedia('(max-width: 640px)');
+  function away() {
+    if (folded || !narrow.matches) return;
+    folded = true;
+    paint();
+  }
+  /** 줄 아래의 한 줄: 하러 가는 곳과, 지금 가는 일이면 걷는 중인지 멈췄는지 */
+  function where(parent: HTMLElement, key: string, place = '') {
+    const now = going.key === key && going.begun ? (going.walking ? '가는 중' : '이어서 가기') : '';
+    parent.classList.toggle('q-going', !!now && going.walking);
+    parent.classList.toggle('q-rest', !!now && !going.walking);
+    const text = [place, now].filter(Boolean).join(' · ');
+    if (text) element('q-where', parent).textContent = text;
+  }
   function row(parent: HTMLElement, q: Entry) {
+    const place = questPlace(q, economy)?.name;
     const b = button(parent, 'q-row' + (q.ready ? ' ready' : '') + (q.id === selected && modal ? ' q-selected' : ''), '', () => {
-      if (!modal) return q.ready && quests.aim ? quests.aim(q.next) : toggle(q.id);
+      if (!modal) {
+        if ((!q.ready && !place) || !quests.aim) return toggle(q.id);
+        away();
+        return quests.aim(q);
+      }
       selected = q.id;
       confirm = '';
       paint();
@@ -90,15 +114,18 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
     if (todo) {
       if (parent !== strip) element('q-count', b).textContent = q.title;
     } else if (q.goals.length) element('q-count', b).textContent = q.ready ? q.cast[q.next] : q.goals.map(task).join(' · ');
+    where(b, q.id, place);
     if (parent === strip && b.classList.contains('hunt')) element('q-hunt-count', b).textContent = q.goals.filter(g => g.kind === 'hunt').map(task).join(' · ');
   }
   function extras(parent: HTMLElement) {
     for (const line of guestTasks.lines) {
       const b = button(parent, 'q-row q-story', '', () => {
         modal?.close();
+        away();
         guestTasks.aim(line);
       });
       element('q-name', b).textContent = guestTasks.now?.line === line ? guestTasks.now.text : line;
+      where(b, line);
     }
   }
   function paint() {
@@ -109,14 +136,16 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
     strip.replaceChildren();
     if (!book) return modal?.close();
     strip.classList.toggle('fold', folded);
-    const fold = button(strip, 'q-fold', '', () => {
+    const head = element('q-head', strip);
+    if (!folded) button(head, 'q-open', `퀘스트 ${count} · 자세히`, () => toggle());
+    const fold = button(head, 'q-fold', '', () => {
       folded = !folded;
       localStorage.setItem(key, String(folded));
       paint();
     });
-    element('q-caption', fold, 'span').textContent = '퀘스트 ';
-    fold.append(count + (folded ? ' ▼' : ' ▲'));
-    fold.setAttribute('aria-label', '퀘스트 ' + count);
+    if (folded) element('q-caption', fold, 'span').textContent = '퀘스트 ';
+    fold.append(folded ? count + ' ▼' : '▲');
+    fold.setAttribute('aria-label', folded ? '퀘스트 ' + count : '접기');
     fold.setAttribute('aria-expanded', String(!folded));
     extras(strip);
     for (const q of book.active) row(strip, q);
@@ -142,13 +171,18 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
         else { confirm = selected; paint(); }
       }, () => {
         modal?.close();
-        quests.aim?.(current.next);
-      });
+        away();
+        quests.aim?.(current);
+      }, questPlace(current, economy)?.name);
     });
   }
   guestTasks.addEventListener('change', paint);
   void guestTodos();
   quests.onChange(paint);
+  going.changed = paint;
+  // 곳의 이름은 음식과 물건 목록을 받아야 안다
+  void cookBook.load().then(paint);
+  void goodsKnown.then(paint);
   paint();
   void quests.start();
   return toggle;

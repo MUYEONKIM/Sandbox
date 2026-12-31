@@ -21,6 +21,27 @@
   cursor: pointer;
 }
 
+/* 걷다가 멈췄다: 밝은 단추와 세모. 걷는 동안의 어두운 판과 모양이 다르다 */
+#hud .story-line.rest {
+  color: var(--word);
+  text-shadow: none;
+  background: var(--paper-light);
+  border: 2px solid var(--ink);
+  border-image: none;
+  box-shadow: inset 0 -3px var(--paper-edge), 0 3px var(--wood-dark);
+}
+
+#hud .story-line.rest::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  background: var(--green);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
 #hud .story-line[hidden],
 #hud .story-way[hidden] {
   display: none;

@@ -290,14 +290,29 @@ export class Fishing {
       }
     }
     if (!best) return false;
-    if (this.phase === 'land') this.reset();
-    if (!me.moving && me.tile.x === best.stand.x && me.tile.y === best.stand.y) {
-      this.cast(best);
-      return true;
-    }
-    this.host.walkTo(best.stand);
-    this.goal = best;
+    this.go(best);
     return true;
+  }
+
+  /** 던질 수 있는 자리 가운데 나에게서 가장 가까운 것 */
+  nearest(): Throw | undefined {
+    const { tile } = this.host.me();
+    const far = ({ stand }: Throw) => Math.hypot(stand.x - tile.x, stand.y - tile.y);
+    return this.goal ?? (this.throws.length ? this.throws.reduce((a, b) => (far(b) < far(a) ? b : a)) : undefined);
+  }
+
+  /** 던지러 걸어가는 중이거나 낚시하는 중 */
+  get busy() {
+    return this.goal !== null || this.phase !== 'idle';
+  }
+
+  /** 그 자리에 서 있으면 던지고, 아니면 걸어가서 던진다 */
+  go(to: Throw) {
+    const me = this.host.me();
+    if (this.phase === 'land') this.reset();
+    if (!me.moving && me.tile.x === to.stand.x && me.tile.y === to.stand.y) return this.cast(to);
+    this.host.walkTo(to.stand);
+    this.goal = to;
   }
 
   /** 걸어서 칸에 닿았다. left는 남은 길 */

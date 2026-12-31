@@ -673,7 +673,7 @@ export class NpcCrew {
    * 진행 중 사건(4단계)과 계정 첫 만남 슬롯은 직업 NPC에 없다. [대화창 전용]·물음표 줄도 쓴다. 바로 앞 DIALOG_RECENT줄과 말풍선 바로 앞 줄들은 빼고 고른다.
    * 단계별 슬롯: 낯선 처음 온 사람, 안면 안면, 친숙 친숙(+ 단골), 친구 친구(+ 안면·친숙·단골), 가까운 친구 가까운 친구(+ 친구·친숙·안면·단골).
    */
-  dialogLine(npcId: string, points: number | null, firstToday: boolean, nowMs: number): string {
+  dialogLine(npcId: string, points: number | null, firstToday: boolean, nowMs: number, met = false): string {
     const lines = npcLinesOf(npcId);
     if (!lines) return SAFE_GREET;
     const id = talkId(npcId);
@@ -687,8 +687,11 @@ export class NpcCrew {
     if (points !== null) {
       const stage = affinityStage(points);
       const bond = bondLinesOf(id);
-      if (stage === 0) tiers.push([dialogText(lines.newcomer)]);
-      else if (bond) {
+      if (stage === 0) {
+        // met: 부탁을 함께한 사이라 처음 보는 사람에게 하는 말은 하지 않는다
+        if (!met) tiers.push([dialogText(lines.newcomer)]);
+      }
+      if (stage > 0 && bond) {
         tiers.push([[bond.acquaint, bond.familiar, bond.friend, bond.close][stage - 1]]);
         const lower: (string | null)[] = [];
         if (stage >= 2) lower.push(dialogText(lines.regular));

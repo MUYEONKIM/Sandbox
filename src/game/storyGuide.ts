@@ -12,6 +12,7 @@ export class StoryGuide {
   private readonly text: HTMLElement;
   private readonly way: HTMLButtonElement;
   private known = '';
+  private rest = false;
   private spot = '';
 
   constructor(root: HTMLElement, go: () => void) {
@@ -33,10 +34,12 @@ export class StoryGuide {
     this.way.style.backgroundImage = `url(${arrowUrl()})`;
   }
 
-  /** 보일 줄. 창이 떠 있는 동안은 그대로 두었다가, 닫히면 바꾸고 한 번 빛난다. 바뀌었으면 true */
-  show(text: string) {
-    if (text === this.known || (text && anyModalOpen())) return false;
+  /** 보일 줄. rest면 걷다가 멈춘 것이라 단추 모양이다. 창이 떠 있는 동안은 그대로 두었다가, 닫히면 바꾸고 한 번 빛난다. 바뀌었으면 true */
+  show(text: string, rest = false) {
+    if ((text === this.known && rest === this.rest) || (text && anyModalOpen())) return false;
     this.known = text;
+    this.rest = rest;
+    this.line.classList.toggle('rest', rest);
     this.line.hidden = !text;
     if (!text) {
       this.point(null);

@@ -831,8 +831,11 @@ export class EventRoom {
     const met = this.ready ? undefined : this.guests?.hint();
     if (met) return met;
     if (a && this.peek(a)) return LOOK;
-    const name = a && this.title(a.event);
-    return name ? `${a.verb} · ${name}` : a?.verb;
+    if (!a) return undefined;
+    const name = this.title(a.event);
+    // 이미 한 것은 끝난 일로 보이게 '다시'를 붙인다. 사람과의 말은 할 때마다 새 말이다
+    const verb = this.visit?.seen.includes(a.event) && a.event !== 9 ? `다시 ${a.verb}` : a.verb;
+    return name ? `${verb} · ${name}` : verb;
   }
 
   /** 도감 이름, 없으면 첫째 칸. 때와 갈래를 뜻하는 말은 이름이 아니다 */
@@ -969,8 +972,10 @@ export class EventRoom {
     if (event === 0 || event === 4 || event === 11) {
       let done = false;
       const end = () => { done = true; finish(); };
+      let told = false;
       const closed = () => {
-        if (done && !this.stopped) this.tell(a);
+        if (told) this.tale = undefined;
+        else if (done && !this.stopped) this.tell(a);
         if (!this.stopped && this.pendingSay && this.host.mate()) this.host.say(this.pendingSay);
         this.pendingSay = undefined;
       };
@@ -978,7 +983,12 @@ export class EventRoom {
         if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed,{ how: v.events[4][3] ?? a.verb, verb: a.verb });
       };
       const place = VIEW3D_ON && event === 0 ? places[this.site] : undefined;
-      if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage });
+      if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage,
+        tale: layer => {
+          if (this.stopped) return;
+          told = true;
+          this.tell(a, layer);
+        } });
       else stage();
       return;
     }

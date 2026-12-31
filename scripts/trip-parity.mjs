@@ -19,6 +19,12 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+// Node에서 브라우저와 같은 규칙 모듈을 불러온다.
+import { registerHooks } from 'node:module';
+const hooks = registerHooks({ resolve(id, ctx, next) { return next(id === './tripRules' ? './tripRules.ts' : id, ctx); } });
+const { botTurn, botNext } = await import('../src/game/tripBot.ts');
+hooks.deregister();
+
 const T = await import(process.env.TRIP_RULES ? pathToFileURL(process.env.TRIP_RULES).href : '../src/game/tripRules.ts');
 const { tripCanItem, tripCanUse, tripFoes, tripNew, tripPlay, tripSkill, tripUp } = T;
 const tripReach = T.tripReach ?? tripFoes;
@@ -30,7 +36,7 @@ const psql = (input) => {
   if (out.status !== 0) throw new Error(out.stderr || out.error?.message);
   return out.stdout.trim();
 };
-const mode = ['rates', 'plain', 'balance', 'grade'].includes(process.argv[2]) ? process.argv[2] : '';
+const mode = ['trek', 'rates', 'plain', 'balance', 'grade'].includes(process.argv[2]) ? process.argv[2] : '';
 const setup = process.env.PLAIN_SQL ? readFileSync(process.env.PLAIN_SQL, 'utf8') : '';
 /** 되돌리는 트랜잭션 안에서 묻는다 */
 const ask = (sql) => psql(`begin;\nset client_min_messages = error;\n${setup}\n${sql}\nrollback;`).split('\n').filter((l) => l.startsWith('{') || l.startsWith('['));
@@ -63,6 +69,7 @@ const score = (s) => {
 /** 한 차례 안의 순서를 여러 번 떠올려 보고 가장 나은 것(앞으로 나올 난수는 모른다) */
 const glowBot = { seek: 60, avoid: -60 }[process.env.GLOW] ?? 0;
 function think(s, tries) {
+  if (!glowBot && !process.env.TRIP_RULES) return botTurn(R, s, tries, rand);
   let best = [];
   let top = -Infinity;
   for (let i = 0; i < tries; i++) {
@@ -166,7 +173,72 @@ function oneFight(spot, how, bags, items) {
   return fightOut(plainStart(spot, spot.step, party, 1 + int(2147483645), heroes, bag, items ? Object.fromEntries(R.items.map((it) => [it.id, it.n])) : {}), how);
 }
 
-if (mode === 'grade') {
+if (mode === 'trek') {
+  // 가상의 장비와 필살기가 있는 빈 자리도 검증한다. 모든 변경은 마지막에 원복한다.
+  const count = +(process.argv[3] ?? 60);
+  const fixtures = ask(`
+    update public.content_settings set value=55 where key='trek.follow';
+    with crew as (
+      select jsonb_object_agg(hero,v) roster from (
+        select hero,jsonb_build_object('level',3,'hearts',1,'gauge',2,
+          'skills',jsonb_agg(id order by pos) filter(where pos<=4),
+          'traits',jsonb_agg(id order by pos) filter(where act='trait'),
+          'special',max(id) filter(where act='special'),'gear',
+          '{"effects":{"firstShield":{"id":"gear","strength":54,"level":1,"wide":false}},"power":{"atk":10,"hp":10}}'::jsonb) v
+        from public.content_hero_moves where hero in ('me','smith','barista','doctor') and grade<=3 group by hero
+      ) x
+    ), teams as (
+      select i,case when i%2=0 then array['smith'] else array['doctor','smith'] end front,
+        case when i%4<2 then 'plain' else 'forest' end land,
+        case when i%8>=4 then 'boss' else 'fight' end kind,1+(i/8)%3 tier
+      from generate_series(0,23) i
+    ), data as (
+      select i,jsonb_populate_record(null::public.player_treks,jsonb_build_object(
+        'land',land,'hp','{}'::jsonb,'front',front,'player',gen_random_uuid(),'bag',array['boots'],'items',public.plain_items(),
+        'pow0',public.gear_pow(public.trek_power(331,307,roster)),
+        'team',(select jsonb_agg(public.trek_mate(h)||jsonb_build_object('tier',tier,'fork',
+          case when tier>1 then (select forks->0->>'id' from public.content_hero_moves where hero=h and pos=1) end)) from unnest(array['me']||front) h),
+        'at',0,'road',jsonb_build_array(jsonb_build_object('kind',kind,'part',145,'hp',117,'floor',case when kind='fight' then 1 else 8 end,
+          'foes',(select x.foes from public.content_run_packs x where x.region=t.land and x.kind=t.kind and x.enabled order by sort limit 1))))) p
+      from teams t,crew
+    ), rules as materialized (select i,p,public.trek_rules(p,(p).road->0) r from data)
+    select jsonb_build_object('r',r,'s',public.trek_fight(public.trek_fit(p,r),r,77+i)) from rules order by i;`).map(JSON.parse.bind(JSON));
+  if (fixtures.length !== 24) throw Error('trek fixtures');
+  let checked = 0;
+  let bad = 0;
+  for (let i = 0; i < count; i++) {
+    const { r, s } = fixtures[i % fixtures.length];
+    const state = copy(s);
+    state.seed = 1 + int(2147483645);
+    const initial = copy(state);
+    const moves = [], states = [];
+    for (let j = 0; j < 80 && state.phase === 'fight'; j++) {
+      const plan = botTurn(r, state, 5, rand);
+      for (let m = ''; m !== 't' && state.phase === 'fight'; ) {
+        m = botNext(r, state, plan);
+        tripPlay(r, state, m);
+        moves.push(m);
+        states.push(copy(state));
+      }
+    }
+    if (state.phase !== 'end') throw Error('unfinished');
+    const literal = (x) => "'" + JSON.stringify(x).replaceAll("'", "''") + "'::jsonb";
+    const result = ask(`with recursive play(i,v) as (select 0,${literal(initial)}
+      union all select i+1,public.trip_play(${literal(r)},v,array[${literal(moves)}->>i]) from play where i<${moves.length})
+      select jsonb_agg(v order by i) from play where i>0;`);
+    const actual = JSON.parse(result[0]);
+    const { isDeepStrictEqual } = await import('node:util');
+    for (let j = 0; j < states.length; j++) {
+      if (!isDeepStrictEqual(states[j], actual[j])) {
+        if (!bad) console.error('첫 차이', i, j, moves[j]);
+        bad++;
+      }
+      checked++;
+    }
+  }
+  console.log(`깊은 원정 ${count}판, 견준 모습 ${checked}개, 다른 것 ${bad}개`);
+  process.exitCode = bad ? 1 : 0;
+} else if (mode === 'grade') {
   const N = +(process.argv[3] ?? 40);
   const at = process.argv[5] ?? 'field';
   const people = (REGION === 'prism' ? [570, 800, 940, 1100, 1300, 1500, 1700, 1900, 2500, 3500, 5000] : REGION === 'cliff' ? [399, 570, 700, 800, 940, 1100, 1375, 1568, 2000, 3000, 5000] : REGION === 'forest' ? [160, 262, 399, 570, 700, 800, 940, 1075, 1375, 1568] : [0, 30, 60, 100, 150, 200, 250, 300, 375, 475, 600, 800, 1000]).map((sum) => [sum, 0, 0]);

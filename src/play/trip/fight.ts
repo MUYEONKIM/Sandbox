@@ -44,7 +44,16 @@ export interface FightHost {
   root: ShadowRoot;
   /** 싸움이 끝나고 움직임도 다 보였다 */
   over(): Promise<void> | void;
+  /** 비어 있는 자리의 사람. 칸을 숨긴다 */
+  absent?: string | null;
+  /** 내 차례에 스스로 할 것 하나('a:hammer:0', 'i:salve:me', 't'). 없으면 null. 켠 뒤에는 root에 TRIP_AUTO를 보내 깨운다 */
+  auto?: () => string | null;
+  /** 얼굴 칸에 다른 그림을 쓸 사람의 HTML */
+  bustOf?: (id: string) => string | undefined;
+  /** 오른쪽 위에 단추가 하나 더 있다: 할 일이 다 보이고 단추에 가리지 않게 자리를 비운다 */
+  headroom?: boolean;
 }
+export const TRIP_AUTO = 'trip-auto';
 export interface FightScreen {
   size(): void;
   close(): void;
@@ -175,7 +184,7 @@ const WIDE_FOUR: [number, number][] = [[0.385, 0.19], [0.865, 0.15], [0.135, 0.0
 const TALL_FOUR = { plan: 58, base: 42, corner: 56 };
 
 /** line: 군주를 보고 한마디 하는 사람. fresh: 막 들어왔는지(이어 하기면 아니다) */
-export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over }: FightHost, line: string | null, fresh: boolean): FightScreen {
+export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over, absent, auto, bustOf, headroom }: FightHost, line: string | null, fresh: boolean): FightScreen {
   const { name, short, icon, giftIcon, itemIcon, face, bust, setMood, low, numbers } = kit;
   const $ = <T extends Element = HTMLElement>(q: string, at: Element = screen) => at.querySelector<T>(q)!;
   const $$ = <T extends Element = HTMLElement>(q: string, at: Element = screen) => [...at.querySelectorAll<T>(q)];
@@ -865,7 +874,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const standing = (e: TripFoe, i: number) => `<div class="foe ${wets0[i] ? 'wade' : Art.hover[e.kind] ? 'hover' : ''}${boss && i !== chief ? ' kin' : ''}${twin(i) ? ' twin' : ''}${spined && i === chief ? ' swim' : ''}${rider && i === chief ? ' rider' : ''}${tusked && i === chief ? ' cv-lord' : ''}${armed && i === chief ? ' ab-lord' : ''}" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}${wets0[i] ? water(i) : ''}${steps(i)}<div class="art">${dial}${ghosted(i)}${briar(i)[0]}${glass(0, 2, 'back')}<div class="body" style="animation-delay:${i * -0.9}s">${limp(e.kind)}${limbs(i, 0)}<img src="${src((rider || tusked || armed) && i === chief ? `${e.kind}-body` : `foe-${e.kind}`)}" alt="" draggable="false">${limbs(i, 1)}${cloth(i)}${trunk(i)}${splits(i)}${husk(i)}${seam(i)}${horns(i)}${damp(i)}<i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil flare" style="${mask(`foe-${e.kind}`)}"></i>${prone(e.kind)}${scales(e.kind)}</div>${briar(i)[1]}${glass(2, 6, 'front')}${orbs()}<div class="spot"></div></div>${wets0[i] ? shore(i) : ''}${sky || prism || storm || star || caves || sea || court || manor || dune || nest || !!heat ? '<div class="deal"></div>' : ''}${caves ? '<div class="cv-say"></div>' : ''}${storm || star ? '<div class="rebound"></div>' : ''}${lordly(i) ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`;
   const SACK = `<button class="sack" aria-label="아이템">${ink('stroke', 1, '', 'lay')}<span></span></button>`;
   screen.innerHTML = `<section class="fight ${four ? 'four ' : ''}${duo ? 'paired ' : ''}${boss ? 'boss' : elite ? 'elite' : ''}${wood ? ' deep' : ''}${sky ? ' sky' : ''}${prism ? ' prism' : ''}${storm ? ' storm' : ''}${star ? ' star' : ''}${caves ? ' caves' : ''}${sea ? ' seabed' : ''}${court ? ' court' : ''}${manor ? ' manor' : ''}${dune ? ' dune' : ''}${nest ? ' nest' : ''}${heat ? ' volcanic' : ''}"${prism ? ` style="--img-prism:url(${src('marks-prism')})"` : storm ? ` style="--img-cloud:url(${src('marks-cloud')})"` : star ? ` style="--img-star:url(${src('marks-star')})"` : caves ? ` style="--img-cave:url(${src('marks-cave')})"` : sea ? ` style="--img-abyss:url(${src('marks-abyss')})"` : court ? ` style="--img-hell:url(${src('marks-hell')});--img-brand:url(${src('brand')})"` : manor ? ` style="--img-castle:url(${src('marks-castle')})"` : heat ? ` style="--img-volcano:url(${src('marks-volcano')});--fissure:url(${src('fissure')})"` : dune ? ` style="--img-bone:url(${src('marks-bone')});--img-sand:url(${src('sandbank')})"` : ''}><div class="field">${heat ? '<div class="vc-ground" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}${HEAVEN}${DEPTHS}${sky ? `<div class="breeze" aria-hidden="true">${'<i></i>'.repeat(7)}</div>` : ''}<div class="dark"></div>${court ? '<div class="jd-lines" aria-hidden="true"></div>' : ''}${f0.foes.map(standing).join('')}</div>${boss ? LORD_BAR : ''}
-    <div class="hud">${heat ? `<div class="vc-rift"><span>${'<i></i>'.repeat(heat.max)}</span><b></b>${GLYPH.eruption}</div>` : ''}${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bust(h.id)}<i class="tint"></i><i class="tint venom"></i>${gaugeOf(R, h.id) === null ? '' : '<i class="gauge"></i>'}${storm ? '<i class="damp"></i>' : ''}</span>${dune ? `<span class="bn-pit" aria-hidden="true" style="--n:${i}"><i class="bn-thin"></i><i class="bn-run"><i></i><i></i></i><i class="bn-deep"></i></span>` : ''}${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm${short(h.id).length > 5 ? ' long' : ''}">${short(h.id)}</span>${prism ? `<i class="lamp l${i}">${GLYPH[`light${i}`]}</i>` : ''}${nimbus}${caves ? `<i class="cv-face" style="background-image:url(${src('echoring')})"></i><span class="cv-gain"></span>` : ''}${court ? '<i class="jd-mark"></i><i class="jd-stamp"></i><span class="jd-dealt"></span>' : ''}<span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}${duo ? seamHtml(duo.need, duo.name) : ''}</div>
+    <div class="hud">${heat ? `<div class="vc-rift"><span>${'<i></i>'.repeat(heat.max)}</span><b></b>${GLYPH.eruption}</div>` : ''}${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bustOf?.(h.id) ?? bust(h.id)}<i class="tint"></i><i class="tint venom"></i>${gaugeOf(R, h.id) === null ? '' : '<i class="gauge"></i>'}${storm ? '<i class="damp"></i>' : ''}</span>${dune ? `<span class="bn-pit" aria-hidden="true" style="--n:${i}"><i class="bn-thin"></i><i class="bn-run"><i></i><i></i></i><i class="bn-deep"></i></span>` : ''}${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm${short(h.id).length > 5 ? ' long' : ''}">${short(h.id)}</span>${prism ? `<i class="lamp l${i}">${GLYPH[`light${i}`]}</i>` : ''}${nimbus}${caves ? `<i class="cv-face" style="background-image:url(${src('echoring')})"></i><span class="cv-gain"></span>` : ''}${court ? '<i class="jd-mark"></i><i class="jd-stamp"></i><span class="jd-dealt"></span>' : ''}<span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="spot"></span></button>`).join('')}${duo ? seamHtml(duo.need, duo.name) : ''}</div>
       <div class="en" role="status"><small>기력</small><b></b><span></span>${sky ? `<i class="winds"><i>${GLYPH.wind}</i><i class="next">${GLYPH.wind}</i></i>` : ''}</div>${four && plain ? SACK : ''}
       <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
       <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>
@@ -877,6 +886,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   const foes = $$('.foe');
   const mates = $$('.mate');
+  // 칸의 자리는 남긴다: 모두에게 하는 것의 움직임이 칸마다 자리를 묻는다
+  if (absent) for (const m of mates) if (m.dataset.hero === absent) m.style.cssText += ';visibility:hidden;order:9';
   const cmds = $$('.cmd');
   /** 단추는 그대로 두고 안쪽만 긋는다: 자른 자리는 눌리지 않기 때문이다 */
   const wets = $$('.cmd .wet');
@@ -1232,6 +1243,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       }
       flag(b, 'aim', many && target === i);
       const base = bodyOf(i);
+      if (lordly(i)) flag(base, 'aim', many && target === i);
       hpBar(base, e.hp, e.max, String(e.hp));
       set($('.tags', base), tags([['guard', e.shield], ['mark', e.mark ? '' : 0], ['burn', e.burn], ['weak', e.weak], ['up', e.up], ['thorn', e.thorn ?? 0], ['harden', e.crust ?? 0], ['wet', e.wet ?? 0]]));
     });
@@ -1651,9 +1663,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     f0.foes.forEach((_, i) => {
       const h = u * art[i][2];
       const at = order.indexOf(i);
-      const x = 0.5 + (spots[at][0] - 0.5) * near;
+      // 낮은 화면에서는 단추가 하나 더 있는 만큼 왼쪽으로 비킨다
+      const x = 0.5 + (spots[at][0] - 0.5) * near - (headroom && all <= 500 ? 0.07 : 0);
       const lift = spots[at][1];
-      const big = elite && !i ? Math.min(h * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), (H - (wild ? 114 : 96) - spare - (sky ? 34 : 0)) / (1 + liftOf(i))) : h;
+      const big = elite && !i ? Math.min(h * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), (H - (headroom && all > 500 ? (tall ? 240 : 156) : wild ? 114 : 96) - spare - (sky ? 34 : 0)) / (1 + liftOf(i))) : h;
       // 할 일 표시가 오른쪽 위 단추와 겹치지 않게
       place(i, big, x, Math.max(60 + spare, Math.min(lift * H + 60 + spare, H - big * (1 + (wood ? (Art.hover[f0.foes[i].kind] ?? 0) : liftOf(i))) - (liftOf(i) ? 30 : 0) - (x > 0.55 ? (tall ? 168 : 112) : tall ? 112 : 104))));
       // 겹쳐도 이름과 할 일은 모든 몸 위에 보인다(.plan, .base의 z-index): 앞뒤는 몸에만 준다
@@ -2060,7 +2073,20 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const q = queued;
     queued = null;
     if (q) submit(q);
+    else self();
   }
+  /** 저절로: 내 차례에 하나씩 낸다. 끝나면 done()이 다시 부른다 */
+  function self() {
+    if (!auto || busy || theirs || queued || R.over || gone()) return;
+    const m = auto();
+    if (!m) return;
+    if (m === 't') return submit('end');
+    const [k, id, at] = m.split(':');
+    // use()는 늘 겨눈 적을 때린다
+    if (k === 'a' && R.skill(id).to === 'foe') aim = +at;
+    submit(k === 'i' ? { id, item: true, at } : { id, at: aim !== null && R.skill(id).to === 'foe' ? aim : at });
+  }
+  if (auto) root.addEventListener(TRIP_AUTO, self, { signal: stop });
   /** 누구의 차례인지 붓글씨 한 줄. 누르기를 막지 않고 스스로 치운다 */
   function turnSign(text: string, foe = false) {
     const e = keep(text, () => {

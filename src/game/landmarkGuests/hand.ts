@@ -29,6 +29,12 @@ const AUTO_MS = 1900;
 const PAGES: Record<string, { x: number; y: number; w: number; size: number; ink: string; turn: number }> = {
   'visitor_06-2': { x: 768, y: 322, w: 235, size: 27, ink: '#eaf7ff', turn: .07 },
 };
+/** 할 일 한 줄이 말하는 자리와 어긋나 그림에서 다시 잰 손짓의 자리. 그 밖은 서버가 준 자리를 쓴다 */
+const SPOTS: Record<string, Point[]> = {
+  'visitor_04-1': [[.46,.69],[.46,.82]],
+  'visitor_04-4': [[.5,.7]],
+  'visitor_05-2': [[.612,.66],[.42,.54]],
+};
 /** 위의 한 줄과 아래의 단추가 덮는 높이(px). 낮은 화면은 둘 다 작다(coach.css) */
 const covers = (tall: number) => (tall <= 480 ? { top: 56, bottom: 58 } : { top: 74, bottom: 82 });
 
@@ -89,7 +95,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   close.onclick = () => modal.close();
   let unhook: (() => void) | undefined = painting ? undefined : closeOnBack(() => modal.close());
   const kind = hand.do;
-  const at = hand.at?.length ? hand.at : defaults[kind] ?? [center];
+  const at = SPOTS[hand.art ?? ''] ?? (hand.at?.length ? hand.at : defaults[kind] ?? [center]);
   const layers = painting && reveal(field, back.src, painting.direction);
   const count = kind === 'order' ? at.length : kind === 'place' ? at.length / 2 : 0;
   const coach = new Coach(box, hand.how ?? hand.button, hand.button, count > 1 ? count : 0, () => help());
@@ -139,6 +145,8 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   const trails = new Set<number>();
   const dirty: number[] = [];
   let need = 30, under = -1;
+  /** 두 그림이 눈에 띄게 다른 칸 */
+  let diff: number[] = [];
   const away = (k: number, [u,v]: Point) => Math.hypot((k%32+.5)/32*1.6 - u*1.6, (Math.floor(k/32)+.5)/20 - v);
   const target = () => at[Math.min(step, at.length - 1)];
   const end = () => at[Math.min(step + 1, at.length - 1)];
@@ -164,6 +172,9 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     if (place || (painting && (kind === 'pull' || kind === 'page' || kind === 'pour'))) {
       u = (u+end()[0])/2;
       v = (v+end()[1])/2;
+    } else if (at.length === 2 && Math.abs(at[1][0]-at[0][0])*width < w-80) {
+      // 끌기 시작하는 자리와 끝나는 자리를 함께 보인다
+      u = (at[0][0]+at[1][0])/2;
     }
     changed = true;
     x = Math.round(Math.max(w-width, Math.min(0, w/2 - width*u)));
@@ -175,7 +186,8 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     view.style.backgroundPosition = x+'px '+y+'px';
     if (layers) {
       const spot = ([a,b]: Point): Point => [x+a*width, y+b*height];
-      layers.layout(w, h, spot(at[0]), spot(at[at.length-1]));
+      const seen = diff.map((k): Point => spot([(k%32+.5)/32, (Math.floor(k/32)+.5)/20])).filter(([a,b]) => a > 0 && a < w && b > 0 && b < h);
+      layers.layout(w, h, spot(at[0]), spot(at[at.length-1]), seen);
       layers.image.style.backgroundSize = view.style.backgroundSize;
       layers.image.style.backgroundPosition = view.style.backgroundPosition;
     }
@@ -202,7 +214,9 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     if (!ctx) {
       // 옮기는 동안에도 목적지에 다가간 만큼 그림이 열린다.
       const part = place && moving ? clamp(1-distance(moving,end()) / (distance(target(),end()) || 1)) : 0;
-      layers?.draw(progress + 2*part/at.length);
+      const amount = progress + 2*part/at.length;
+      if (place) coach.progress(amount);
+      layers?.draw(amount);
       return;
     }
     ctx.clearRect(0,0,wide,tall);
@@ -280,10 +294,22 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     solved = true;
     sound.play('secret');
     const picture = written ?? back.src;
-    view.style.backgroundImage = 'url(' + picture + ')';
     gleam.hidden = goal.hidden = true;
     demo.hide();
     coach.done();
+    if (layers && typeof after !== 'function') {
+      clearInterval(timer);
+      layers.draw(1);
+      void layers.finish(420).then(() => {
+        if (!modal.isOpen) return;
+        view.style.backgroundImage = 'url(' + picture + ')';
+        view.classList.add('act-changed');
+        field.hidden = true;
+        after.done(!!autoAt);
+      });
+      return;
+    }
+    view.style.backgroundImage = 'url(' + picture + ')';
     // 달라진 그림을 한 번 크게 보인다
     view.classList.add('act-changed');
     if (hand.text?.length) {
@@ -293,17 +319,12 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       view.style.backgroundPosition = x+'px '+y+'px';
     }
     field.hidden = true;
-    if (typeof after !== 'function') {
-      clearInterval(timer);
-      after.done(!!autoAt);
-      return;
-    }
     close.hidden = true;
     window.setTimeout(() => {
       if (!modal.isOpen) return;
       unhook?.();
       unhook = undefined;
-      void after(picture).finally(() => modal.close());
+      if (typeof after === 'function') void after(picture).finally(() => modal.close());
     }, hand.text?.length ? 3200 : 1250);
   };
   const point = (e: PointerEvent): Point => {
@@ -341,11 +362,10 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     demo.hide();
     autoAt = performance.now();
   };
-  if (rub) {
-    for (let k = 0; k < 640; k++) if (away(k,at[0]) <= .31) dirty.push(k);
-    // 두 그림이 다른 칸이 먼지가 보이는 칸이다
+  if (rub) for (let k = 0; k < 640; k++) if (away(k,at[0]) <= .31) dirty.push(k);
+  if (rub || layers) {
     void Promise.all([front.decode(),back.decode()]).then(() => {
-      if (!modal.isOpen || trails.size || autoAt) return;
+      if (!modal.isOpen || trails.size || autoAt || pointer >= 0) return;
       const small = document.createElement('canvas');
       small.width = 32;
       small.height = 20;
@@ -356,8 +376,15 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
         return pen.getImageData(0,0,32,20).data;
       });
       const change = Array.from({ length: 640 }, (_,k) => [0,1,2].reduce((sum,i) => sum + Math.abs(a[k*4+i]-b[k*4+i]), 0));
-      const least = Math.max(...change)*.2;
-      const seen = change.flatMap((value,k) => value > least ? [k] : []);
+      const most = Math.max(...change);
+      const over = (part: number) => change.flatMap((value,k) => value > most*part ? [k] : []);
+      if (layers) {
+        diff = over(.5);
+        layout();
+      }
+      if (!rub) return;
+      // 문지르는 것은 다른 칸이 먼지가 보이는 칸이다
+      const seen = over(.2);
       if (seen.length < 12) return;
       dirty.splice(0,dirty.length,...seen);
       need = Math.min(seen.length,30,Math.max(16,Math.ceil(seen.length/3)));

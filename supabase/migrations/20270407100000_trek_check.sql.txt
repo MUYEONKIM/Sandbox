@@ -1,0 +1,17 @@
+begin read only;
+select count(*)=6 and bool_and(relrowsecurity and not has_table_privilege('anon',oid,'select')
+ and not has_table_privilege('authenticated',oid,'select,insert,update,delete')) as protected_tables
+ from pg_class where relnamespace='public'::regnamespace and relname in
+ ('player_treks','player_trek_book','player_trek_goals','player_trek_meets','content_trek_stops','content_trek_goals');
+select count(*) filter(where prosecdef)=10 and bool_and(not has_function_privilege('anon',oid,'execute') and
+ has_function_privilege('authenticated',oid,'execute')=prosecdef and proconfig @> array['search_path=""']) as restricted_functions
+ from pg_proc where pronamespace='public'::regnamespace and proname like 'trek\_%';
+select count(*)=20 and bool_and(value between min_value and max_value) as settings from public.content_settings where key like 'trek.%';
+select count(*)=14 and count(distinct land)=2 as roads from public.content_trek_stops where land=any(public.trek_lands());
+select count(*)=5 as goals from public.content_trek_goals;
+select public.trek_town(100)=100 and public.trek_town(499)>=100 as growth;
+with road as materialized (select public.trek_road() r)
+select count(*) filter(where n->>'kind'='boss')=2 and bool_and(n->'id'=to_jsonb(i-1) and
+ case when n->>'kind'='boss' then n->>'floor'='8' and n->'to'='[]' else jsonb_array_length(n->'to') between 1 and 3 end) as nodes
+ from road,jsonb_array_elements(r) with ordinality x(n,i);
+rollback;

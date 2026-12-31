@@ -683,14 +683,17 @@ export class Hud {
     if (this.isOpen && this.view === 'info') this.renderInfo?.();
   }
 
-  /** 화면 아래쪽에 잠깐 뜨는 알림 */
-  toast(title: string, detail = '', rare = false): Toast {
+  /** 화면 아래쪽에 잠깐 뜨는 알림. 오래 두는 것(ms)은 뒤에 온 것보다 아래에 남는다 */
+  toast(title: string, detail = '', rare = false, ms = TOAST_MS): Toast {
     const box = element(rare ? 'toast rare' : 'toast', this.toastBox);
+    const last = box.previousElementSibling;
+    if (ms > TOAST_MS) box.classList.add('stay');
+    else if (last?.classList.contains('stay')) last.before(box);
     const head = element('toast-title', box);
     head.textContent = title;
     if (detail) element('toast-detail', box).textContent = detail;
     while (this.toastBox.childElementCount > TOAST_LIMIT) this.toastBox.firstElementChild?.remove();
-    let timer = window.setTimeout(() => box.remove(), TOAST_MS);
+    let timer = window.setTimeout(() => box.remove(), ms);
     return {
       get alive() {
         return box.isConnected;

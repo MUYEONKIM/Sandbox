@@ -1,0 +1,11 @@
+select
+ (select md5(prosrc)='bb27ea7f63171f6cc0281948e01f7007' and prosecdef and 'search_path=""'=any(proconfig)
+    and not has_function_privilege('authenticated',oid,'execute')
+    and not has_function_privilege('anon',oid,'execute')
+  from pg_proc where oid='public.quest_progress()'::regprocedure) as body,
+ exists(select from pg_trigger where tgrelid='public.player_treks'::regclass and tgname='quest_progress'
+  and tgfoid='public.quest_progress()'::regprocedure and tgenabled='O' and tgtype=17
+  and tgqual is not null and tgattr::text=(select string_agg(attnum::text,' ' order by attname desc)
+   from pg_attribute where attrelid='public.player_treks'::regclass and attname in ('wins','at'))) as trek,
+ exists(select from pg_trigger where tgrelid='public.player_runs'::regclass and tgname='quest_progress'
+  and tgfoid='public.quest_progress()'::regprocedure and tgenabled='O') as run;

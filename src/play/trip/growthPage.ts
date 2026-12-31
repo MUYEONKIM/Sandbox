@@ -26,18 +26,20 @@ const styled = (app: Element) => {
   app.append(style);
 };
 
-/** 값 하나: 이름, 지금 값, 출처대로 색이 나뉜 붓 자국, 그 셈. most는 가장 긴 줄의 값 */
-function row(g: Growth, most: number) {
+/** 붓 자국의 길이. 깊은 원정(renew)은 여러 번 치는 것을 합으로 잰다 */
+const reach = (g: Growth, renew: boolean) => g.now * (renew ? g.hits : 1);
+/** 값 하나: 이름, 지금 값, 출처대로 색이 나뉜 붓 자국, 그 셈(바뀐 기술이면 하는 일). most는 가장 긴 줄의 값 */
+function row(g: Growth, most: number, renew: boolean) {
   const parts = g.parts.map((n, i) => ({ n, i })).filter(({ n, i }) => n || !i);
   const from = parts.map(({ n, i }) => `${PARTS[i]} ${n}`).join(', ');
-  return `<li><span class="gw-name">${g.name ? `<small>${g.label}</small>${g.name}` : g.label}</span><b class="gw-now">${hit(g.now, g.hits)}</b><span class="gw-from" role="img" aria-label="${from}"><span class="gw-bar" style="width:${Math.max(14, Math.min(100, (g.now / most) * 100)).toFixed(1)}%">${parts.filter(({ n }) => n > 0).map(({ n, i }) => `<i class="gw${i}" style="flex:${n}"></i>`).join('')}</span><span class="gw-sum">${parts.map(({ n, i }, k) => `<span class="gw${i}">${k ? (n < 0 ? '− ' : '+ ') : ''}${k ? Math.abs(n) : n}</span>`).join('')}${g.more.map((c) => `<span class="gw3">${c.word} ${c.was} → ${c.now}</span>`).join('')}</span></span></li>`;
+  return `<li><span class="gw-name">${g.name ? `<small>${g.label}</small>${g.name}` : g.label}</span><b class="gw-now">${g.now ? hit(g.now, g.hits) : ''}</b><span class="gw-from" role="img" aria-label="${g.text ?? from}"><span class="gw-bar" style="width:${Math.max(14, Math.min(100, (reach(g, renew) / most) * 100)).toFixed(1)}%">${parts.filter(({ n }) => n > 0).map(({ n, i }) => `<i class="gw${i}" style="flex:${n}"></i>`).join('')}</span><span class="gw-sum">${g.text ? `<span class="gw-does">${g.text}</span>` : parts.map(({ n, i }, k) => `<span class="gw${i}">${k ? (n < 0 ? '− ' : '+ ') : ''}${k ? Math.abs(n) : n}</span>`).join('')}${g.more.map((c) => `<span class="gw3">${c.word} ${c.was} → ${c.now}</span>`).join('')}</span></span></li>`;
 }
 
-function page(R: TripRun, kit: TripKit, view: GrowthView) {
+function page(R: TripRun, kit: TripKit, view: GrowthView, renew = false) {
   const r = R.rules;
-  const crew = crewIn(view).map((who) => ({ who, rows: growthOf(r, view, who) }));
+  const crew = crewIn(view).map((who) => ({ who, rows: growthOf(r, view, who, renew) }));
   // 기술과 체력은 크기가 달라 따로 견준다
-  const top = (life: boolean) => Math.max(1, ...crew.flatMap(({ rows }) => rows.filter((g) => !g.skill === life).map((g) => g.now)));
+  const top = (life: boolean) => Math.max(1, ...crew.flatMap(({ rows }) => rows.filter((g) => !g.skill === life).map((g) => reach(g, renew))));
   const [skill, life] = [top(false), top(true)];
   const traits = (who: string) => Object.entries(r.heroes[who].perks ?? {}).flatMap(([key, n]) => (TRAITS[key] ? [`<span>${TRAITS[key](n)}</span>`] : []));
   const box = document.createElement('section');
@@ -45,7 +47,7 @@ function page(R: TripRun, kit: TripKit, view: GrowthView) {
   box.setAttribute('aria-label', '내 성장');
   box.innerHTML = `<h1>${ink('stroke', 1)}<span>내 성장</span></h1><div class="gw-in" tabindex="-1">
     <p class="gw-key">${PARTS.map((name, i) => `<span class="gw${i}">${name}</span>`).join('')}</p>
-    ${crew.map(({ who, rows }) => `<article><h2>${kit.face(who)}<span>${kit.short(who)}</span></h2><ul>${rows.map((g) => row(g, g.skill ? skill : life)).join('')}</ul>${traits(who).length ? `<p class="gw-perk">${traits(who).join('')}</p>` : ''}</article>`).join('')}
+    ${crew.map(({ who, rows }) => `<article><h2>${kit.face(who)}<span>${kit.short(who)}</span></h2><ul>${rows.map((g) => row(g, g.skill ? skill : life, renew)).join('')}</ul>${traits(who).length ? `<p class="gw-perk">${traits(who).join('')}</p>` : ''}</article>`).join('')}
     <div class="gw-team">${ink('pool', 0, '', 'spill')}${teamGrowth(r, view).map(({ word, was, now, unit }) => `<span>${word} ${was === now ? `<b>${now}${unit}</b>` : arrow(`${was}${unit}`, `${now}${unit}`)}</span>`).join('')}</div>
     ${view.bag.length ? `<ul class="gw-bag">${view.bag.map((id) => { const g = R.gift(id); return `<li>${kit.giftIcon(id)}<span><b>${g.name}</b>${g.fork ? `<small>${r.skills[g.skill!].name}</small>` : ''}<em>${g.text}</em></span></li>`; }).join('')}</ul>` : ''}</div>`;
   return box;
@@ -53,8 +55,8 @@ function page(R: TripRun, kit: TripKit, view: GrowthView) {
 
 /** 챙긴 것 곁의 단추 */
 export const growthButton = () => `<button type="button" class="gw-open" aria-expanded="false">${ink('stroke', 3)}<span>내 성장</span></button>`;
-/** 단추를 누르면 그 창 위에 펼치고 접는다. 펼친 동안의 자판은 여기서만 받는다. 다른 자판보다 먼저 건다 */
-export function growthOver(app: HTMLElement, root: ShadowRoot, R: TripRun, view: GrowthView) {
+/** 단추를 누르면 그 창 위에 펼치고 접는다. 펼친 동안의 자판은 여기서만 받는다. 다른 자판보다 먼저 건다. renew면(깊은 원정) 갈래로 바뀐 기술을 새 이름과 새 숫자로만 적는다 */
+export function growthOver(app: HTMLElement, root: ShadowRoot, R: TripRun, view: GrowthView, renew = false) {
   const b = app.querySelector<HTMLButtonElement>('.gw-open')!;
   styled(app);
   let box: HTMLElement | null = null;
@@ -70,7 +72,7 @@ export function growthOver(app: HTMLElement, root: ShadowRoot, R: TripRun, view:
       box = null;
       window.removeEventListener('keydown', esc, true);
     } else {
-      box = page(R, tripKit(R), view);
+      box = page(R, tripKit(R), view, renew);
       app.append(box);
       paint(box, 260);
       window.addEventListener('keydown', esc, true);
