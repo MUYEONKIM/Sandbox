@@ -528,7 +528,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const at = takes(id);
       tripPlay(R.rules, s, `a:${id}${at === undefined ? '' : ':' + at}`);
       total = new Map();
-      for (const e of tripPlay(R.rules, s, 't')) if (e.e === 'hurt') total.set(e.who, (total.get(e.who) ?? 0) + e.n);
+      for (const e of tripPlay(R.rules, s, 't')) {
+        if (e.e === 'hurt') total.set(e.who, (total.get(e.who) ?? 0) + e.n);
+        if (e.e === 'bloom' && e.bud) total.set(e.who, (total.get(e.who) ?? 0) - e.n);
+      }
     }
     rift(R.fight!.heat!, next?.now, !!next?.erupts);
     const show = next && (next.erupts || next.now === next.max - 1);
@@ -546,7 +549,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const h = party[i];
       const x = next?.party.find(p => p.who === h.id);
       loss(m, h.max, x);
-      const hit = next && total.get(h.id);
+      const hit = next && Math.max(0, total.get(h.id) ?? 0);
       const el = $('.in', m);
       set(el, hit && h.hp > 0 ? `${next.erupts && x?.n ? GLYPH.eruption : ''}−${hit}` : '');
       flag(el, 'fatal', !!hit && hit >= h.hp);
@@ -3376,11 +3379,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         case 'bud':
         case 'join':
         case 'send':
-          if (e.n) brisk(e.who, e.e);
+          if (e.n && (e.e !== 'send' || calm.matches)) brisk(e.who, e.e);
           break;
         case 'bloom':
           if (!e.bud) break;
-          who?.querySelector('.gs-bud')?.remove();
+          const bud = who?.querySelector<HTMLElement>('.gs-bud');
+          if (bud) {
+            bud.innerHTML = GLYPH.heal;
+            bud.style.color = '#ff9abc';
+            fleeting(bud, timed(bud, [{ scale: .8 }, { scale: 1.3 }, { scale: 1, opacity: 0 }], 250));
+          }
           stage()?.healed(mateBox(e.who));
           if (e.n) pop(spot, `+${e.n}`, 'good', 38);
           play1('trip_heal');
@@ -3389,16 +3397,33 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         case 'lend':
           pop(spot, `−${e.n}`, 'gold', 29);
           break;
-        case 'pull':
-          pop(spot, `−${e.n}`, 'gold', 30);
+        case 'pull': {
+          const from = artBox(e.i), to = mateBox(e.who);
+          const piece = put(`<span class="gs-transfer">${GLYPH.guard}${e.n}</span>`, from.x, from.y, 54, 30);
+          if (!calm.matches) fleeting(piece, timed(piece, [
+            { translate: '0 0', opacity: 1 },
+            { translate: `${to.x - from.x}px ${to.y - from.y}px`, opacity: 1, offset: .76 },
+            { translate: `${to.x - from.x}px ${to.y - from.y}px`, opacity: 0 },
+          ], 305));
+          else {
+            piece.remove();
+            pop(spot, `−${e.n}`, 'gold', 30);
+            pop(who, `+${e.n}`, 'gold', 30);
+          }
           break;
+        }
         case 'pass':
           if (foe) {
             const badge = document.createElement('span');
-            badge.className = 'gs-still';
+            badge.className = 'gs-pass';
             badge.innerHTML = GLYPH.pass;
-            foe.append(badge);
-            window.setTimeout(() => badge.remove(), 350);
+            planOf(e.i).append(badge);
+            if (!calm.matches) {
+              const b = artBox(e.i);
+              const w = Math.min(95, b.w * .45);
+              props.prop('gull', '#ffe0c8', { x: b.x, y: b.y, w }, 260, [[0, -w, 0, .5, 0, 0], [.5, 0, 0, 1, 0, 1], [1, w * .5, -w * .3, .8, -18, 0]]);
+            }
+            window.setTimeout(() => badge.remove(), 300);
           }
           break;
         case 'pin':
