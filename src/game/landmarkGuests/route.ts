@@ -22,10 +22,13 @@ export function destination(step: JourneyStep, walking?: JourneyStep) {
 /** 함께하는 걸음의 할 일에 적힌 호칭과 그 앞의 시간 안내 */
 const calling = (step: JourneyStep) => step.todo.match(/^(.*?사이에 )?(?:.*에서 )?(.+?)[과와] 함께 /);
 
+/** 이름도 호칭도 없을 때 */
+export const UNNAMED = '그 사람';
+
 /** 이름을 밝히기 전에는 할 일에 적힌 호칭 */
 export function calledName(step: JourneyStep) {
   const name = guestName(step);
-  return name === '???' ? calling(step)?.[2] ?? '그 사람' : name;
+  return name === '???' ? calling(step)?.[2] ?? UNNAMED : name;
 }
 
 export function journeyText(step: JourneyStep, all = false, walking = step.started, returning = false) {
