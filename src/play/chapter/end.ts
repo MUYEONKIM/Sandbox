@@ -75,6 +75,7 @@ export function endPage(stage: Stage): Page {
     const best = end.heroes.some((h) => h.now.level > h.was.level) ? 're' : doable() || hungry() ? 'raise' : redo && end.mean < end.level ? 'redo' : 're';
     const ways = [['re', '다시 도전'], ['raise', '동료 키우기'], ...(redo ? [['redo', `${before!.chapter}-${before!.no} 되풀이`]] : [])];
     box.innerHTML = ways.sort((a, b) => Number(b[0] === best) - Number(a[0] === best)).map(([cls, text], i) => push(`${cls} ${i ? '' : 'red'}`, text, i ? 2 + i : 5)).join('');
+    bind();
   }
   const strip = el.querySelector<HTMLElement>('.ch-strip')!;
   strip.append(map.el);
@@ -101,17 +102,21 @@ export function endPage(stage: Stage): Page {
   click(el, '.to-book', async (b) => {
     if (await leave(b, () => undefined)) stage.next('book');
   });
-  click(el, '.raise', async (b) => {
-    if (await leave(b, () => undefined)) stage.next('mate', doable() ?? end.lowest ?? ready);
-  });
-  click(el, '.redo', async (b) => {
-    if (await leave(b, () => void (saga.at = { chapter: before!.chapter, no: before!.no }))) stage.next('book');
-  });
-  click(el, '.re', async (b) => {
-    saga.at = at;
-    const times = run.again > 1 ? 5 : 1;
-    if (await leave(b, () => (again ? saga.again(times) : saga.start()))) stage.next();
-  });
+  /** 진 화면의 단추는 나중에 생기므로 그때 다시 붙인다 */
+  function bind() {
+    click(el, '.raise', async (b) => {
+      if (await leave(b, () => undefined)) stage.next('mate', doable() ?? end.lowest ?? ready);
+    });
+    click(el, '.redo', async (b) => {
+      if (await leave(b, () => void (saga.at = { chapter: before!.chapter, no: before!.no }))) stage.next('book');
+    });
+    click(el, '.re', async (b) => {
+      saga.at = at;
+      const times = run.again > 1 ? 5 : 1;
+      if (await leave(b, () => (again ? saga.again(times) : saga.start()))) stage.next();
+    });
+  }
+  if (end.won) bind();
   arrows(shell.root, () => (el.isConnected ? [...el.querySelectorAll<HTMLButtonElement>('.ch-go')] : []));
 
   /** 막대가 차고 레벨이 찍힌다. 여러 레벨이 올라도 한 번에 */
