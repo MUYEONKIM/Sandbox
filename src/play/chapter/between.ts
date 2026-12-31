@@ -2,9 +2,10 @@ import { sound } from '../../sound/engine';
 import { ink } from '../trip/ink';
 import { load, src } from '../trip/kit';
 import { paint, press, rise, stamp } from '../trip/motion';
+import { guided, swapGuide } from '../trip/guide';
 import { runBack } from '../trip/runBack';
 import { foePic, push, short, standing } from './parts';
-import { calm, pageOf, type Page, type Stage } from './stage';
+import { calm, pageOf, wait, type Page, type Stage } from './stage';
 
 /** 가만히 두면 이어지는 시간. 누르면 그때부터 다시 센다(자리를 고르는 동안에는 가지 않는다) */
 const GO_MS = 2000;
@@ -82,6 +83,15 @@ export function betweenPage(stage: Stage): Page {
     count(held ? PICK_MS : GO_MS);
   });
 
+  /** 처음 한 번: 자리를 바꿀 수 있는 두 사람을 밝힌다. 떠 있는 동안에는 이어지지 않는다 */
+  async function teach() {
+    const pair = () => [[...five.querySelectorAll('.front:not([data-id=me])')].at(-1), five.querySelector('.back')].filter((x) => !!x);
+    if (guided('flowSwap') || pair().length < 2) return;
+    await wait(500);
+    // 기다리는 사이에 스스로 알아낸 사람에게는 밝히지 않는다
+    if (!signal.aborted && !busy && !held) await swapGuide(stage.shell.root, pair, signal);
+  }
+
   return {
     el,
     ready: Promise.all([back, ...run.fights[run.at].map((id) => `foe-${id}`), ...run.team.map((m) => m.id)].map(load)),
@@ -90,7 +100,7 @@ export function betweenPage(stage: Stage): Page {
       el.querySelectorAll('.ch-foe').forEach((x, i) => rise(x, 260, i * 60));
       stamp(el.querySelector('.ch-num')!, 220, 60);
       paint(go, 240, 80);
-      count(GO_MS);
+      void teach().then(() => !busy && !signal.aborted && count(held ? PICK_MS : GO_MS));
     },
     close: () => clearTimeout(timer),
   };
