@@ -34,6 +34,8 @@ export const PACE = {
   /** 받아 둔 것이 앞의 움직임 뒤에 나갈 때까지, 차례의 띠가 지나갈 때까지 */
   stored: 220,
   sign: 660,
+  /** 별자리가 뜬 차례: 읽고 누를 동안 첫 사람이 더 기다린다 */
+  star: 3400,
   /** '적의 차례' 띠에서 첫 적까지, 적 하나의 시작에서 다음 적의 시작까지, 마지막 적의 시작에서 내 차례까지 */
   foes: 950,
   foe: 1900,
@@ -74,6 +76,16 @@ export class Orders {
   }
   drop(id: string) {
     this.list = this.list.filter((x) => x.id !== id);
+  }
+  clear() {
+    this.list = [];
+  }
+  /** 누른 차례대로 */
+  get ids(): readonly string[] {
+    return this.list.map((x) => x.id);
+  }
+  of(who: string) {
+    return this.list.find((x) => x.who === who)?.id;
   }
 }
 
@@ -142,7 +154,7 @@ const TILT = [-0.7, 0.6, -0.4];
 /** 얼굴(face)의 옆에 놓이는 한 사람의 칸들 */
 export const manHtml = (R: TripRun, who: string, n: number, face: string) =>
   `<div class="ch-man">${face}<div class="ch-cells">${cellsOf(R, who)
-    .map((id, k) => `<button type="button" class="ch-cell" data-skill="${id}" style="--tilt:${TILT[(n + k) % 3]}deg">${ink('stroke', n * 3 + k * 2 + 1, '', 'lay')}${ink('stroke', n * 3 + k * 2 + 1, '', 'lay red')}<span class="c"></span><em class="ch-ord"></em></button>`)
+    .map((id, k) => `<button type="button" class="ch-cell" data-skill="${id}" style="--tilt:${TILT[(n + k) % 3]}deg">${ink('stroke', n * 3 + k * 2 + 1, '', 'lay')}${ink('stroke', n * 3 + k * 2 + 1, '', 'lay red')}<span class="c"></span><i class="ch-mark"></i><em class="ch-ord"></em></button>`)
     .join('')}</div></div>`;
 /** 다음에 스스로 움직일 사람의 테. 틈이 지나는 동안 아래에서 차오른다 */
 export const ringHtml = (n: number, turn: number) => `<i class="ch-ring" aria-hidden="true"><i>${ink('face', n, `transform:rotate(${turn}deg)`)}</i></i>`;
@@ -159,6 +171,8 @@ export interface PanelView {
   price(cost: number, bound: number, lack: number): string;
   /** 바람과 수압까지 셈할지 */
   blown: boolean;
+  /** 이 지역의 규칙에 드는 스킬의 표시(별자리의 다음 별, 번개를 튕기는 방패). 없으면 빈 글 */
+  mark(id: string): string;
   press(id: string): void;
 }
 /** 아래 칸: 그리기, 누르기, 꾹 누르기 */
@@ -190,8 +204,14 @@ export function flowPanel(v: PanelView) {
       set(b.querySelector('.ch-ord')!, at && host.orders.size > 1 ? String(at) : '');
     }
   }
+  /** 지역 규칙의 표시. 적의 차례에는 없다 */
+  function marks() {
+    const off = v.theirs() || !!R.over;
+    for (const b of cells) set(b.querySelector('.ch-mark')!, off ? '' : v.mark(b.dataset.skill!));
+  }
   function draw() {
     lit();
+    marks();
     const theirs = v.theirs();
     for (const b of cells) {
       const id = b.dataset.skill!;
@@ -268,6 +288,7 @@ export function flowPanel(v: PanelView) {
   return {
     draw,
     lit,
+    marks,
     /** 할 수 없는 누름: 칸이 고개를 젓는다 */
     refuse: (id: string) => cells.find((b) => b.dataset.skill === id)?.animate([0, -7, 6, -4, 3, 0].map((x) => ({ translate: `${x}px 0` })), 260),
     /** 자판의 1~9 */

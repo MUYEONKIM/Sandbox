@@ -1,3 +1,4 @@
+import { botAfter } from '../../game/tripBot';
 import { tripUp, type TripFoe, type TripState } from '../../game/tripRules';
 import type { TripRun } from './run';
 
@@ -56,4 +57,62 @@ export function aimHelp(R: TripRun, id: string, coming: (who: string) => number)
   if (!k.shield || k.heal || k.again || R.s.fight!.bolt) return best;
   const worst = tripUp(R.s).reduce((a, b) => (coming(b.id) > coming(a.id) ? b : a));
   return coming(worst.id) > 0 ? worst.id : best;
+}
+
+/** 사람이 이번 차례에 고른 적에게 힘을 모은다(흐르는 싸움): 빛을 모으거나 떨어뜨릴 적이면, 아직 움직이지 않은 사람이 그 적을 때리는 기술('a:hammer:0'). 모을 까닭이 없거나 다 모일 수 없으면 null이고 plan대로 한다. kept는 그 사람에게 눌러 둔 것 */
+export function joinIn(R: TripRun, i: number, plan: string, kept: (who: string) => string | undefined): string | null {
+  const foe = R.fight!.foes[i];
+  if (!R.reach().includes(i)) return null;
+  const glow = R.glow(i);
+  const need = glow ? glow.need : foe.air && !foe.broken ? tripUp(R.s).map((h) => h.id) : [];
+  const free = tripUp(R.s).filter((h) => !h.acted && need.includes(h.id));
+  const hits = (id: string) => R.skill(id).dmg > 0 && R.skill(id).to === 'foe';
+  const cost = (id: string) => R.skill(id).cost;
+  const own = free.filter((h) => !kept(h.id)).map((h) => ({ who: h.id, list: R.rules.heroes[h.id].skills.filter((id) => hits(id) && R.canUse(id)).sort((a, b) => cost(a) - cost(b)) }));
+  // 빛은 서 있는 모두의 것이 모여야 터진다
+  if (glow && (free.length < need.length || own.some((x) => !x.list.length) || free.some((h) => kept(h.id) && !R.skill(kept(h.id)!).dmg))) return null;
+  const able = own.filter((x) => x.list.length);
+  if (!able.length) return null;
+  const orders = tripUp(R.s).reduce((n, h) => n + (h.acted || !kept(h.id) ? 0 : cost(kept(h.id)!)), 0);
+  const room = R.fight!.energy - orders - able.reduce((n, x) => n + cost(x.list[0]), 0);
+  if (glow && room < 0) return null;
+  const fits = (x: (typeof able)[number]) => x.list.filter((id, n) => !n || cost(id) - cost(x.list[0]) <= room);
+  const mean = plan.split(':')[1];
+  const same = able.find((x) => fits(x).includes(mean));
+  if (same) return `a:${mean}:${i}`;
+  // 떨어뜨릴 때는 횟수가 먼저다
+  const worth = (id: string) => R.skill(id).dmg * R.skill(id).hits + (glow ? 0 : R.skill(id).hits * 1e5);
+  return `a:${fits(able[0]).reduce((a, b) => (worth(b) > worth(a) ? b : a))}:${i}`;
+}
+
+/** 남은 별을 차례로 켤 기술들. 아직 움직이지 않은 사람과 남은 기력으로 이을 수 있는 것 가운데 차례가 끝난 뒤가 가장 나은 것이고, 다 이을 수 없으면 null. act는 그 기술을 지금 받을 이까지 적은 것('a:ram:0') */
+export function signTeam(R: TripRun, act: (id: string) => string): string[] | null {
+  const sky = R.sky();
+  if (!sky || sky.lit >= sky.stars.length) return null;
+  const left = sky.stars.slice(sky.lit);
+  const free = tripUp(R.s).filter((h) => !h.acted);
+  const all: string[][] = [];
+  const go = (energy: number, ids: string[]) => {
+    if (ids.length === left.length) return void all.push(ids);
+    for (const h of free) {
+      if (ids.some((id) => R.skill(id).who === h.id)) continue;
+      for (const id of R.rules.heroes[h.id].skills) if (R.act(id) === left[ids.length] && R.skill(id).cost <= energy && R.canUse(id)) go(energy - R.skill(id).cost, [...ids, id]);
+    }
+  };
+  go(R.fight!.energy, []);
+  return bestOf(R, all, act);
+}
+/** 먹구름이 모인 사람을 지킬 스킬 가운데 차례가 끝난 뒤가 가장 나은 하나. 지키지 않는 것이 나으면 없다: 군주의 큰 공격이 겹친 차례에는 셋이 눈금을 깨는 것이 낫다 */
+export function shelter(R: TripRun, ids: readonly string[], act: (id: string) => string): string | undefined {
+  const best = bestOf(R, ids.map((id) => [id]), act)?.[0];
+  if (!best) return;
+  const rules = { ...R.rules, items: [] };
+  return botAfter(rules, R.s, [act(best)], 14) >= botAfter(rules, R.s, [], 14) ? best : undefined;
+}
+function bestOf(R: TripRun, all: readonly string[][], act: (id: string) => string): string[] | null {
+  if (all.length < 2) return all[0] ?? null;
+  // 물건은 셈에 넣지 않는다: 스스로 쓰지 않는다
+  const rules = { ...R.rules, items: [] };
+  const by = all.map((ids) => botAfter(rules, R.s, ids.map(act)));
+  return all[by.indexOf(Math.max(...by))];
 }

@@ -1,7 +1,7 @@
 import { sound } from '../../sound/engine';
 import { SFX, type SfxKey } from '../../sound/catalog';
 import { tripGuard, tripPlay, tripVenom, type TripEvent, type TripFoe, type TripMove } from '../../game/tripRules';
-import { aimAlly, aimFoe, aimHelp, aimHurt } from './aim';
+import { aimAlly, aimFoe, aimHelp, aimHurt, joinIn, shelter, signTeam } from './aim';
 import { TRIP_ART as Art } from './art';
 import { signOf } from './forks';
 import { folkScene } from './folk';
@@ -16,10 +16,11 @@ import { PAIR_SOFT, PAIR_SOUND } from './pairScenes';
 import { guestMarks } from './guestMarks';
 import { isGuest } from './guests';
 import { GUEST_VOICE, type GuestHost } from './guestScenes';
-import { breakGuide, fightGuide, flowGuide, forgetGuides, GUIDE_AGAIN, guided } from './guide';
+import { breakGuide, fightGuide, flowGuide, landGuide, forgetGuides, GUIDE_AGAIN, guided } from './guide';
 import { flowClock, flowPanel, manHtml, PACE, ringHtml, type FlowHost } from './flow';
 import { paint, press as dab, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
+import type { LandGuide, LandStep } from './guide';
 import { signAt } from './signs';
 import { CAST, GAP, scenes, type Box, type Scenes, type Tie } from './scenes';
 import { shardsOf } from './shards';
@@ -1229,7 +1230,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     p.style.translate = '';
     const a = p.getBoundingClientRect();
     if (!a.width) return;
-    let down = 0;
+    // 낮은 화면에서 떠 있는 적의 할 일이 위로 넘치면 내려온다
+    let down = Math.max(0, Math.ceil(4 - ($('.in-plan', p).getBoundingClientRect().top - root.host.getBoundingClientRect().top)));
     for (const c of root.host.parentElement!.querySelectorAll('.trip-corner > *')) {
       const b = c.getBoundingClientRect();
       if (b.width && b.left < a.right + 4 && b.right > a.left - 4 && b.top < a.bottom + down) down = Math.max(down, Math.round(b.bottom + 2 - a.top));
@@ -1337,7 +1339,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       signEl.innerHTML = `${at.slice(1).map(([x, y], i) => {
         const [x0, y0] = at[i];
         return `<i class="ln" style="left:${x0}px;top:${y0}px;width:${Math.hypot(x - x0, y - y0).toFixed(1)}px;rotate:${Math.atan2(y - y0, x - x0).toFixed(3)}rad"><i></i></i>`;
-      }).join('')}${stars.map((a, i) => `<span class="st" style="left:${xs[i]}px;top:${ys[i]}px"><i class="sl">${GLYPH.unlit}${GLYPH.lit}</i><span class="do">${icon(SIGN_ACTS[a][1])}<b>${COMMANDS[SIGN_ACTS[a][0]]}</b></span></span>`).join('')}<span class="beam" style="left:${(xs.at(-1) ?? 0) + 30}px;top:${(ys.at(-1) ?? 0) + 17}px">${GLYPH.needle}${shine}</span>`;
+      }).join('')}${stars.map((a, i) => `<span class="st" style="left:${xs[i]}px;top:${ys[i]}px"><i class="sl">${GLYPH.unlit}${GLYPH.lit}</i><span class="do">${icon(SIGN_ACTS[a][1])}<b>${COMMANDS[SIGN_ACTS[a][0]]}</b></span>${flow ? '<span class="by"></span>' : ''}</span>`).join('')}<span class="beam" style="left:${(xs.at(-1) ?? 0) + 30}px;top:${(ys.at(-1) ?? 0) + 17}px">${GLYPH.needle}${shine}</span>`;
       signEl.setAttribute('aria-label', stars.map((a) => COMMANDS[SIGN_ACTS[a][0]]).join(', '));
     }
     $$('.st', signEl).forEach((s, i) => {
@@ -1362,7 +1364,21 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const s = R.over ? null : R.sky();
     flag(signEl, 'on', s && s.stars.length && !theirs);
     if (s) drawSign(s.stars, s.lit, s.shine);
+    if (flow) drawWoven();
     drawComet(s?.comet ?? null);
+  }
+  /** 눌러 둔 스킬이 켤 별마다 그 사람의 얼굴. 아직 아무도 맡지 않은 첫 별을 돌려준다 */
+  function woven() {
+    const s = theirs || R.over ? null : R.sky();
+    if (!s || !flow) return null;
+    const by: Record<number, string> = {};
+    let at = s.lit;
+    for (const id of flow.orders.ids) if (at < s.stars.length && R.act(id) === s.stars[at]) by[at++] = R.skill(id).who;
+    return { by, next: s.stars[at] };
+  }
+  function drawWoven() {
+    const w = woven();
+    $$('.by', signEl).forEach((e, i) => set(e, w?.by[i] ? face(w.by[i]) : ''));
   }
   const starsAt = () => $$('.sl', signEl).map((e): [number, number] => {
     const { x, y } = boxOf(e);
@@ -1930,7 +1946,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   screen.addEventListener(
     'click',
     (e) => {
-      const sign = pending ? undefined : (flow && foretold(e.target as Element)) || signAt(e.target as Element, (i) => {
+      const sign = pending ? undefined : flow && (e.target as Element).closest('.sign') ? weave() : (flow && foretold(e.target as Element)) || signAt(e.target as Element, (i) => {
         const f = R.fight?.foes[i < 0 ? chief : i];
         return !f || f.hp <= 0 ? null : f.broken ? 'broken' : delayed(R, i < 0 ? chief : i) ? 'delay' : R.moveOf(f).t;
       }, !!flow) || (flow && faceNote(e.target as Element));
@@ -2165,7 +2181,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (flow.orders.size) free = Math.max(free, clock!.now() + PACE.stored);
     }
     draw();
-    if (flow) return void teachBreak().then(run);
+    if (flow) return void teachLand().then((shown) => (shown ? undefined : teachBreak())).then(run);
     const q = queued;
     queued = null;
     if (q) submit(q);
@@ -2201,13 +2217,35 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 다음에 스스로 할 것. 사람이 누르면 버리고 다시 묻는다 */
   let soon: string | null = null;
   const full = (id: string) => hero(id).hp > 0 && (gaugeOf(R, id) ?? 0) >= 1;
-  const panel = flow && flowPanel({ R, kit, host: flow, stop, hud, theirs: () => theirs, blown: sky || sea, price: (cost, bound, lack) => price(cost, bound, 0, lack), press: order });
+  const panel = flow && flowPanel({ R, kit, host: flow, stop, hud, theirs: () => theirs, blown: sky || sea, price: (cost, bound, lack) => price(cost, bound, 0, lack), mark: suits, press: order });
+  /** 이 지역의 규칙에 드는 스킬: 별자리의 다음 별을 켜는 것, 먹구름이 모인 사람의 번개를 튕기는 것 */
+  function suits(id: string) {
+    if (!R.canUse(id)) return '';
+    if (star) return R.act(id) === woven()?.next ? GLYPH.lit : '';
+    if (!storm || !R.storm()?.bolt || omen?.held) return '';
+    // 막는 것이 여럿이면 가장 나은 하나만 가리킨다. 판이 그대로인 동안은 다시 셈하지 않는다
+    const now = `${R.fight!.turn} ${R.fight!.energy} ${party.map((h) => +hero(h.id).acted + hero(h.id).hp).join()}`;
+    if (now !== shelterAt) {
+      shelterAt = now;
+      sheltered = shelter(R, panel!.cells.map((b) => b.dataset.skill!).filter((k) => R.canUse(k) && guards(k)), aimedAt);
+    }
+    return id === sheltered ? GLYPH.back : '';
+  }
+  let shelterAt = '';
+  let sheltered: string | undefined;
+  /** 누른 스킬이 지금 나가면 받을 이까지('a:ram:0') */
+  function aimedAt(id: string) {
+    const { to } = R.skill(id);
+    return to === 'foe' ? `a:${id}:${mine !== null && R.reach().includes(mine) ? mine : aimFoe(R)}` : to === 'ally' ? `a:${id}:${aimHelp(R, id, coming)}` : `a:${id}`;
+  }
+  /** 사람이 적을 누른 차례. 그 차례에는 누르지 않은 사람도 그 적에게 빛을 모으거나 그 적을 떨어뜨린다 */
+  let pull = -1;
   /** 차례가 열렸다: 띠가 지나가면 누른 것이 나가고, 조금 더 있으면 스스로 움직인다 */
   function openTurn(first = false, after = 0) {
     if (!clock) return;
     const at = clock.now() + after;
     free = at + PACE.sign;
-    due = at + (first ? PACE.first : PACE.turn);
+    due = at + (star && R.sky()?.stars.length ? PACE.star : first ? PACE.first : PACE.turn);
     soon = null;
   }
   /** 다음 것을 잡아 둔다. 누른 것이 먼저이고, 없으면 틈이 지난 뒤 스스로 */
@@ -2230,7 +2268,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       aim = mine;
       return void use({ id: told, at: to === 'ally' ? aimHelp(R, told, coming) : undefined });
     }
-    soon ??= flow.next();
+    if (soon === null) {
+      soon = flow.next();
+      const join = mine !== null && pull === R.fight!.turn && soon ? joinIn(R, mine, soon, (who) => flow.orders.of(who)) : null;
+      if (join && join !== soon) {
+        soon = join;
+        flow.again();
+      }
+    }
     const at = Math.max(due, lastAt + PACE.step);
     if (now < at) {
       ring(soon === 't' ? null : R.skill(soon.split(':')[1]).who, at - now);
@@ -2281,10 +2326,37 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     play1(flow.orders.press(who, id) ? 'trip_pick' : 'ui_close');
     flow.again();
     soon = null;
-    panel!.lit();
-    for (const m of mates) flag(m, 'kept', !!specialOf(R, m.dataset.hero!) && flow.orders.at(specialOf(R, m.dataset.hero!)!));
-    drawSeam(theirs || !!R.over);
+    relit();
     run();
+  }
+  /** 줄이 바뀌었다: 켜진 칸과 얼굴, 별마다 맡은 사람 */
+  function relit() {
+    panel!.lit();
+    for (const m of mates) flag(m, 'kept', !!specialOf(R, m.dataset.hero!) && flow!.orders.at(specialOf(R, m.dataset.hero!)!));
+    drawSeam(theirs || !!R.over);
+    if (!star) return;
+    panel!.marks();
+    drawWoven();
+  }
+  /** 별자리를 누르면 남은 별을 셋이 차례로 잇는다. 다시 누르면 거둔다. 할 말이 있으면 돌려준다 */
+  function weave(): readonly [string, string] | undefined {
+    if (!flow || theirs || R.over || !R.sky()?.stars.length) return;
+    const ids = signTeam(R, aimedAt);
+    if (!ids) {
+      play1('deny');
+      if (R.sky()!.full) return;
+      return ['별자리', '이번 차례에는 다 이을 수 없습니다.'];
+    }
+    const off = ids.every((id, i) => flow.orders.at(id) === i + 1);
+    flow.orders.clear();
+    if (!off) for (const id of ids) flow.orders.press(R.skill(id).who, id);
+    play1(off ? 'ui_close' : 'trip_pick');
+    dab(signEl);
+    flow.again();
+    soon = null;
+    relit();
+    run();
+    return undefined;
   }
   /** 겨눈 적의 둘레. 판의 다른 것은 다시 그리지 않아 누가 움직이는 동안에도 부른다 */
   function aimed(i: number | null) {
@@ -2300,6 +2372,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     mine = i;
     if (!busy) aim = i;
     aimed(i);
+    if (!flow || (!sky && !prism)) return;
+    pull = R.fight!.turn;
+    soon = null;
+    run();
   }
   /** 이만큼 받으면 쓰러진다: 붉은 수 곁의 깨진 하트 */
   function dread(hit: number, hp: number) {
@@ -5290,6 +5366,27 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     await breakGuide(root, row, stop, flow ? 'flowBrk' : 'brk');
     flow?.halt('guide', false);
   }
+  /** 지역의 규칙이 처음 보일 때 한 번(챕터 원정): 밝힐 곳과 글 한 줄, 많아야 둘 */
+  async function teachLand(): Promise<boolean> {
+    if (!flow || busy || theirs || gone() || R.over || !guided('flow')) return false;
+    const list = R.reach();
+    const body = (i: number) => (lordly(i) ? bodyOf(i) : $('.body', foes[i]));
+    const near = (i: number) => (list.length > 1 ? [{ at: () => [body(i)], text: '적을 누르면 이번 차례에 모두 그 적을 때립니다.' }] : []);
+    const flier = sky ? list.find((i) => R.fight!.foes[i].air && !R.fight!.foes[i].broken) : undefined;
+    const bolt = storm ? R.storm()?.bolt : null;
+    const [id, steps] = ((): readonly [LandGuide, readonly LandStep[]] | readonly [] => {
+      if (flier !== undefined) return ['flowFly', [{ at: () => [planOf(flier).querySelector('.wing')], text: '깃털 수만큼 맞히면 떨어집니다.' }, ...near(flier)]];
+      if (prism && list.length) return ['flowLight', [{ at: () => [planOf(list[0]).querySelector('.lights')], text: '셋이 같은 적을 때리면 흰빛이 터집니다.' }, ...near(list[0])]];
+      if (bolt) return ['flowBolt', [{ at: () => mates.filter((m) => m.dataset.hero === omen?.who), text: '차례가 끝나면 이 사람에게 번개가 떨어집니다.' }, { at: () => panel!.cells.filter((b) => R.canUse(b.dataset.skill!) && guards(b.dataset.skill!)), text: '방패를 들면 번개가 적에게 튕깁니다.' }]];
+      if (star && R.sky()?.stars.length && signEl.classList.contains('on')) return ['flowSign', [{ at: () => [signEl], text: '누르면 셋이 이 순서대로 움직입니다. 다 이으면 별빛이 적을 때립니다.' }]];
+      return [];
+    })();
+    if (!id || !steps || guided(id)) return false;
+    flow.halt('guide', true);
+    await landGuide(root, id, steps, stop);
+    flow.halt('guide', false);
+    return true;
+  }
   const teach = (delay: number) => {
     tutor?.close();
     pending = null;
@@ -5342,7 +5439,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   // 들어오는 움직임과 '내 차례'가 지나간 뒤에
   if (flow) {
     if (!guided('flow')) void first();
-    else if (!(fresh && boss)) window.setTimeout(() => void teachBreak().then(run), fresh ? 1500 : 300);
+    else if (!(fresh && boss)) window.setTimeout(() => void teachLand().then((shown) => (shown ? undefined : teachBreak())).then(run), fresh ? 1500 : 300);
   } else if (!guided('fight')) teach(fresh && !boss ? 1600 : 500);
   // 저절로가 켜져 있으면 그것이 먼저 움직인다(chapter/fight.ts는 fresh에서 1500ms 뒤에 깨운다)
   if (!flow) window.setTimeout(teachBreak, fresh ? 1900 : 1000);
