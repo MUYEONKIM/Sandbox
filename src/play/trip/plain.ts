@@ -101,6 +101,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
     const mine = heroes?.lands.has(region?.id ?? 'plain') ? await heroes.book : null;
     // 기다리는 사이에 닫거나 지도로 돌아갔다
     if (!shell.modal.isOpen || screen || (region && back.hidden)) return;
+    if (title) title.hidden = true;
     if (mine) {
       screen = heroScreen(shell.root, {
         R: viewOf(book),
@@ -145,8 +146,16 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
     });
     if (el) on.lay(el);
   };
+  // 챕터에서 왔을 때만: 떠날 곳을 고르는 지도에 이 원정의 이름을 적는다(사람을 고르는 화면에는 제 제목이 있다)
+  const title = home && document.createElement('b');
+  if (title) {
+    title.className = 'tm-title';
+    title.textContent = '갈림길 원정';
+    shell.root.append(title);
+  }
   const places = () => {
     clear();
+    if (title) title.hidden = false;
     map?.destroy();
     back.hidden = true;
     const landOf = (id: string) => lands.find((l) => l.id === id)!;

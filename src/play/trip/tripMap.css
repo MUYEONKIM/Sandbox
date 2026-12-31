@@ -22,6 +22,8 @@
 .tm-mist.thick.part { opacity: 0; } .hiding .tm-mist.part, .hiding .tm-mist.thick.part { opacity: .9; }
 @keyframes tm-drift { from { transform: translateX(-4%); } to { transform: translateX(5%); } }
 
+/* 챕터에서 들어왔을 때의 원정 이름 */
+.tm-title { position: absolute; z-index: 36; left: calc(18px + env(safe-area-inset-left)); top: calc(18px + env(safe-area-inset-top)); font: 400 clamp(23px, 2.5vw, 40px)/1.1 var(--head); color: #efe3cb; text-shadow: 0 2px 0 #140d0a, 0 0 6px #140d0a, 0 0 12px #140d0a; pointer-events: none; } .tm-title[hidden] { display: none; }
 /* 누르는 자리: 깃발(야영)과 이름. 점(left, top)이 길이 지나는 자리다 */
 .tm-lantern { position: absolute; z-index: 35; width: 48px; height: 48px; transform: translate(-50%,-50%); display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; }
 .tm-lantern img { height: clamp(31px, 4.7vw, 44px); width: auto; image-rendering: pixelated; filter: drop-shadow(0 2px 1px #271005) drop-shadow(0 0 6px #ffad3b); }
