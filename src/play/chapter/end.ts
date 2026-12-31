@@ -85,7 +85,9 @@ export function endPage(stage: Stage): Page {
     const line = el.querySelector<HTMLElement>('.ch-hunt')!;
     const list = stage.hunts(run.fights);
     line.hidden = !list.length;
-    line.innerHTML = list.map(huntText).join('');
+    // 다 채운 부탁은 누구에게 가야 하는지 함께
+    const to = [...new Set(list.flatMap((h) => h.to ?? []))];
+    line.innerHTML = list.map(huntText).join('') + to.map((name) => `<span>${name}에게 가기</span>`).join('');
   };
   guestTasks.addEventListener('change', drawHunt, { signal });
   /** 바로 앞의 이긴 에피소드: 오늘 되풀이할 수 있을 때만 */

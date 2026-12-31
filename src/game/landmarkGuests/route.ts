@@ -56,11 +56,13 @@ export interface Hunt {
   label: string;
   have: number;
   count: number;
+  /** 부탁을 다 채워 찾아갈 수 있게 된 사람 */
+  to?: string;
 }
 
 /** 하는 부탁과 이야기의 사냥 모두. 다 이긴 것도 알리러 갈 때까지 남아 있다 */
 export const huntsNow = (): Hunt[] => [...(quests.book?.active ?? []), ...guestTasks.journeys].flatMap(q => q.goals.filter(g => g.kind === 'hunt')
-  .map(({ id, label, have, count }) => ({ id: id ?? '', label, have: Math.min(have, count), count })));
+  .map(({ id, label, have, count }) => ({ id: id ?? '', label, have: Math.min(have, count), count, to: 'cast' in q && q.ready ? q.cast[q.next] : undefined })));
 
 /** 싸움에 이겼다: 사냥이 있는 부탁과 이야기의 수를 새로 받는다. 다 받으면 끝난다 */
 export function refreshHunt(): Promise<unknown> {
